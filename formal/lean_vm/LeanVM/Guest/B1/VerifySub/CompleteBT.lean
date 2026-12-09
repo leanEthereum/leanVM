@@ -35,7 +35,7 @@ theorem vs_names {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
   .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
     (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
       (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
-        (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil)))))))))))))
+        (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil))))))))))))))
 
 /-! ## Callees by id -/
 
@@ -100,7 +100,7 @@ and `Pvt`, `open_stacked`'s `Pos`, the terminal's weights. -/
 noncomputable def vsPsR (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) : List (Reader → Tree → Prop) :=
   List.replicate 3 (fun _ _ ↦ True) ++ [Pcp] ++ List.replicate 5 (fun _ _ ↦ True) ++
     [fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧ Pvt rd t] ++
-    List.replicate 2 (fun _ _ ↦ True) ++ [Pos] ++
+    List.replicate 3 (fun _ _ ↦ True) ++ [Pos] ++
     [fun _ t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t]
 
 /-- The predicates of the memory give `vsPs`', `open_stacked`'s when `Pos` gives its callees within their bounds. -/
@@ -109,7 +109,7 @@ theorem vsPsR_imp (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) (r
     List.Forall₂ (fun P P' => ∀ t, P t → P' t) ((vsPsR W Pcp Pvt Pos).map (· rd)) (vsPs W μ) := by
   simp only [vsPsR, vsPs, List.replicate_succ, List.replicate_zero, List.cons_append, List.nil_append,
     List.map_cons, List.map_nil, List.forall₂_cons, List.Forall₂.nil, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first | exact fun _ _ => trivial | exact hPos | exact fun _ h => h.1 | exact fun _ h => h
 
 /-- The certification's, the tables' and the opening's entries, by id. -/
@@ -160,7 +160,7 @@ theorem vsNames_kidQ (W : VsWordsOs fs) (Bvk μ r d : ℕ) (Pcp Pvt Pos : Reader
     fun t hn _ => vsKidQ_of hn (by decide), fun t hn _ => vsKidQ_of hn (busGrind_not_mem _),
     fun t hn _ => vsKidQ_of hn (by decide), fun t hn hp => ⟨fun h => absurd (hn.symm.trans h) (by decide),
       fun _ => hp.2, fun h => absurd (hn ▸ h) (by decide)⟩, fun t hn _ => vsKidQ_of hn (by decide),
-    fun t hn _ => vsKidQ_of hn (by decide), fun t hn hp => ⟨fun h =>
+    fun t hn _ => vsKidQ_of hn (by decide), fun t hn _ => vsKidQ_of hn (by decide), fun t hn hp => ⟨fun h =>
       absurd (by rw [← hn, h]; exact List.mem_cons_self) (openName_ne μ), fun h =>
       absurd (by rw [← hn, h]; exact List.mem_cons_of_mem _ List.mem_cons_self) (openName_ne μ), fun _ => hp⟩,
     fun t hn _ => vsKidQ_of hn (by decide)⟩

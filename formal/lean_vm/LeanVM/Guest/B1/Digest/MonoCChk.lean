@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
 /-!
 # `child_claim_list_mono`, evaluated
 
-A claim of the gap walk, on its fourteen atoms (`monoWin`), evaluated (`mRecW`): its gap hinted
+A claim of the gap walk, on its eleven atoms (`monoWin`), evaluated (`mRecW`): its gap hinted
 (`isWitO`), its pointers by pure products (`mPtrOk`), its cells loaded, and its side atoms
 (`mSide`): the gap's touch, the mark's store at the coverage pointer, the cells' reads at the
 table pointer. Stores go through a coverage pointer or the record pointer from offset `15`
@@ -34,8 +34,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-/-- `.n q` is a coverage pointer of the walk from the gap at `g0`, `.n (g0 + 13 j + 2)`. -/
-def covPtrB (g0 q : ℕ) : Bool := decide (g0 + 2 ≤ q) && (q - (g0 + 2)) % 13 == 0
+/-- `.n q` is a coverage pointer of the walk from the gap at `g0`, `.n (g0 + 10 j + 2)`. -/
+def covPtrB (g0 q : ℕ) : Bool := decide (g0 + 2 ≤ q) && (q - (g0 + 2)) % 10 == 0
 
 /-- A store: a mark's (through a coverage pointer) or the next record's (through `.n stp` from
 offset `15`). -/
@@ -48,28 +48,27 @@ reads. -/
 def mSide (j gap : ℕ) (mark : V) : Atom → Bool
   | .touch _ p => decide (p = .n gap)
   | .load d p off => (decide (p = .n (gap + 2)) && off == j && decide (d = mark)) ||
-      (decide (p = .n (gap + 6)) && decide (6 * j ≤ off) && decide (off < 6 * j + 6))
+      (decide (p = .n (gap + 5)) && decide (4 * j ≤ off) && decide (off < 4 * j + 4))
   | _ => false
 
-/-- Claim `j`'s pointers by pure products: `cov = pc · gap`, `ent = pe · (gap² · gap)²`. -/
+/-- Claim `j`'s pointers by pure products: `cov = pc · gap`, `ent = pe · (gap²)²`. -/
 def mPtrOk (F : List Atom) (gap pc pe : ℕ) : Bool :=
   decide (mulOf F (.n (gap + 2)) = some (.n pc, .n gap)) &&
   decide (mulOf F (.n (gap + 3)) = some (.n gap, .n gap)) &&
-  decide (mulOf F (.n (gap + 4)) = some (.n (gap + 3), .n gap)) &&
-  decide (mulOf F (.n (gap + 5)) = some (.n (gap + 4), .n (gap + 4))) &&
-  decide (mulOf F (.n (gap + 6)) = some (.n pe, .n (gap + 5)))
+  decide (mulOf F (.n (gap + 4)) = some (.n (gap + 3), .n (gap + 3))) &&
+  decide (mulOf F (.n (gap + 5)) = some (.n pe, .n (gap + 4)))
 
 /-- **Claim `j` of the walk, evaluated on its atoms `W`**: its gap hinted, its pointers, its cells
 loaded, its side atoms. -/
 def mRecW (W : List Atom) (j gap pc pe : ℕ) (mark : V) : Bool :=
   W.any (isWitO (.n gap)) && mPtrOk (W.filter pureB) gap pc pe &&
-    (List.range 6).all (fun c => W.any (isLoadAt (.n (gap + 7 + c)) (.n (gap + 6)) (6 * j + c))) &&
+    (List.range 4).all (fun c => W.any (isLoadAt (.n (gap + 6 + c)) (.n (gap + 5)) (4 * j + c))) &&
     W.all (fun a => !needsSide a || mSide j gap mark a)
 
 /-- Claims `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
 noncomputable def mRecsC (A : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
   (List.range' lo w).all fun j => decide (n ≤ j) ||
-    mRecW (monoWin A p0 j) j (g0 + 13 * j) (mCov g0 cov0 j) (mEnt g0 ent0 j) mark
+    mRecW (monoWin A p0 j) j (g0 + 10 * j) (mCov g0 cov0 j) (mEnt g0 ent0 j) mark
 
 /-- A read or write of the record through `.n stp`: below offset `15` a read, then the next state
 `outs`, the next coverage pointer `.n o28` and table pointer `.n o29`. -/
@@ -96,16 +95,16 @@ noncomputable def mOuts (m st0 : ℕ) (A : List Atom) : List V :=
 
 /-- **A frame loop's atoms around its claims**: the stores the next record's or marks', the rest
 with a side condition the record's reads and writes; the record at `chain · x^15`, the next
-pointers `cov · g^m`, `ent · g^(6m)`. -/
+pointers `cov · g^m`, `ent · g^(4m)`. -/
 noncomputable def mcEdge (fn : Fn) (m p0 st0 cw ew : ℕ) : Bool :=
   (storesOf 4 fn.body).all (mStoresOk 13 10) &&
     ((loopAtoms fn).take p0).all (fun a => !needsSide a ||
-      mRecLd 10 (mOuts m st0 (loopAtoms fn)) (14 + 13 * m) (16 + 13 * m) a) &&
-    ((loopAtoms fn).drop (p0 + 14 * m)).all (fun a => !needsSide a ||
-      mRecLd 10 (mOuts m st0 (loopAtoms fn)) (14 + 13 * m) (16 + 13 * m) a) &&
+      mRecLd 10 (mOuts m st0 (loopAtoms fn)) (14 + 10 * m) (16 + 10 * m) a) &&
+    ((loopAtoms fn).drop (p0 + 11 * m)).all (fun a => !needsSide a ||
+      mRecLd 10 (mOuts m st0 (loopAtoms fn)) (14 + 10 * m) (16 + 10 * m) a) &&
     monoIs ((loopAtoms fn).filter pureB) (.n 10) (.n 2) (.n 0) 15 &&
-    mOutOk ((loopAtoms fn).filter pureB) (14 + 13 * m) (mCov 13 11 m) cw &&
-    mOutOk ((loopAtoms fn).filter pureB) (16 + 13 * m) (mEnt 13 12 m) ew
+    mOutOk ((loopAtoms fn).filter pureB) (14 + 10 * m) (mCov 13 11 m) cw &&
+    mOutOk ((loopAtoms fn).filter pureB) (16 + 10 * m) (mEnt 13 12 m) ew
 
 /-- **A frame loop of `m` claims, evaluated** (`[x, N, chain, mark]`). -/
 noncomputable def mcOk (fn : Fn) (f : FnId) (m p0 st0 cw ew : ℕ) : Bool :=
@@ -127,7 +126,7 @@ noncomputable def mlcOk (k : ℕ) (f : Fn) : Bool :=
   | some (A, _) =>
     (storesOf 4 f.body).all (mStoresOk 6 0) &&
       (A.take 2).all (fun a => !needsSide a || mlcSide k (endOf A (.n (mlEnd k))) a) &&
-      (A.drop (2 + 14 * k)).all (fun a => !needsSide a || mlcSide k (endOf A (.n (mlEnd k))) a) &&
+      (A.drop (2 + 11 * k)).all (fun a => !needsSide a || mlcSide k (endOf A (.n (mlEnd k))) a) &&
       mRecsC A 2 6 4 5 (.n (valf% «child_claim_list_mono_last» "mark")) k 0 k &&
       (if k = 0 then true else mOutOk (A.filter pureB) (mlEnd k) (mCov 6 4 k) (2 ^ k))
   | none => false
@@ -144,13 +143,13 @@ theorem mlc_hi : ∀ k < 8, mlcOk (9 + k) (coreProgram.getD (idx% «child_claim_
   decide +kernel
 
 theorem mc17_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop1» default)
-    fn_idx% «child_claim_list_mono_loop1» 17 9 238 131072 7421703487488 = true := by
+    fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
   decide +kernel
 
 /-- `child_claim_list_mono_loop0`'s head and edge, in one evaluation: both read its stores. -/
 private theorem mc136_parts : (mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
     fn_idx% «child_claim_list_mono_loop0» && mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-    136 9 1785 83200 76842783181812139) = true := by
+    136 9 1377 83200 72058697844523035) = true := by
   have hs : (splitLoop (coreProgram.getD idx% «child_claim_list_mono_loop0» default).body).isSome = true := by
     decide +kernel
   rw [mcHead, loopHeadF_eq _ _ hs, mcEdge, ← loopShapeK_eq, mono136Atoms_eq, mono136Idx_eq]
@@ -160,8 +159,8 @@ theorem mc136_head : mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0
     fn_idx% «child_claim_list_mono_loop0» = true :=
   (Bool.and_eq_true _ _).mp mc136_parts |>.1
 
-theorem mc136_edge : mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default) 136 9 1785
-    83200 76842783181812139 = true :=
+theorem mc136_edge : mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default) 136 9 1377
+    83200 72058697844523035 = true :=
   (Bool.and_eq_true _ _).mp mc136_parts |>.2
 
 end

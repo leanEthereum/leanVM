@@ -270,7 +270,7 @@ theorem mainGoalL3R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have hX' : rX s w ≤ 2 ^ 23 := by omega
   have hr : (hRawX s w).length < 2 ^ 34 := by omega
-  have e : l2ArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 3) (hPos iv s w fs fp 0) =
+  have e : l2ArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0) =
       [1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] := by
     rw [l2ArgsAt, pow_zero]

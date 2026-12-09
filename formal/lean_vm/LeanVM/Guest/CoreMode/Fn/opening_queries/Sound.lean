@@ -49,8 +49,9 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
 /-! ## The run before -/
 
 /-- Nothing is read through `0`. -/
-theorem runWins_zero {κ : ℕ} (L : MemoryImage κ) (pd : ℕ) : RunWins L.read pd 0 :=
-  fun _ _ _ hv ↦ absurd rfl (load_ne_zero hv)
+theorem runWins_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd.read = L.read) (pd : ℕ) :
+    RunWins rd pd 0 :=
+  fun _ _ _ hv ↦ absurd rfl (load_ne_zero hrd hv)
 
 /-- **A path's run holds path windows.** -/
 theorem runWins_of_runHolds {rd : Reader} {p : E} {pd cd : ℕ} {w : QW} (h : RunHolds rd p pd cd w) :
@@ -61,10 +62,10 @@ theorem runWins_of_runHolds {rd : Reader} {p : E} {pd cd : ℕ} {w : QW} (h : Ru
   exact ⟨_, Nat.mod_lt _ (by norm_num), hv'⟩
 
 /-- **The word at a link cell holds path windows**, `0` or a path's run. -/
-theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {pd cd : ℕ} {link v : E} (h : PrevRun L.read pd cd link)
-    (hv : LoadHolds L.read link 0 v) : RunWins L.read pd v := by
+theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd.read = L.read) {pd cd : ℕ}
+    {link v : E} (h : PrevRun rd pd cd link) (hv : LoadHolds rd link 0 v) : RunWins rd pd v := by
   rcases h v hv with rfl | ⟨w, -, hw⟩
-  · exact runWins_zero L pd
+  · exact runWins_zero hrd pd
   · exact runWins_of_runHolds hw
 
 /-- A loop's first ghost word is its first walk's previous run. -/
@@ -84,7 +85,7 @@ theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ opening
   unfold OqTail at htail
   rcases hb01 with hb0 | hb1
   · rw [hb0] at htail
-    have hbl : fn.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 := htail
+    have hbl : fn.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true) p.2.1 := htail
     rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat (oqLoop0A_flat _))] at hb
     have hA := hb.1
     have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) :=
@@ -116,15 +117,16 @@ specialization's parity on its own path. -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨args, rets, hv⟩ := hr.instValidT hI ht
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
   obtain ⟨fn', hfn', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
   rcases List.mem_append.mp hc with hc | hc
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
-    obtain ⟨n, cd, ⟨hn1, hn11, -, -, hnl, -, hwin, -⟩, hprev⟩ := (oqQ_all hr I hI _ σ bufs kids ht p hp).2.1 rfl
-    exact winFam_holds hκ r.img hw hh hnl (by omega) hwin
-      (runWins_of_prevRun hprev (loop_prev_load hp hf hb)) hx
+    obtain ⟨n, cd, ⟨hn1, hn11, -, -, hnl, -, hwin, -⟩, hprev⟩ :=
+      (oqQ_all hr I hI _ σ bufs kids ht p hp).2.1 rfl
+    exact winFam_holds hκ r.img rfl hw hh hnl (by omega) hwin
+      (runWins_of_prevRun (L := r.img) rfl hprev (loop_prev_load hp hf hb)) hx
   · obtain ⟨p, -, rfl⟩ := List.mem_map.mp hc
     exact oddFam_holds hw hh hx
 
@@ -162,19 +164,20 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
   rcases hc with (⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩) | ⟨f, hf, rfl⟩
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ σ' hag _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
     exact oqMain_semAt (oqM_all hr I hI) hp hIt hfind (by rw [hsm]; exact (sems_main hp).1)
       (by rw [hsm]; exact (sems_main hp).2) (fun hb1 ↦ by rw [hsm]; exact sems_first hp hb1) hxpre hxpost hag hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ σ' hag hvg hB
-    exact oqLoop_semAt hr hI (oqM_all hr I hI) (oqQ_all hr I hI) hp hIt hfind (by rw [hsm]; exact (sems_main hp).2)
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag hvg hB
+    exact oqLoop_semAt hr hI (oqM_all hr I hI) (oqQ_all hr I hI) hp hIt hfind
+      (by rw [hsm]; exact (sems_main hp).2)
       (fun f hf ↦ by rw [hsm]; exact sems_rows.2 f hf) (by rw [vgK, Program.id_of_find? hfind]; exact vg_loops p hp)
-      hxpre hxpost hag hvg hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ σ' hag _ hB
+      hxpre hxpost hwo hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag _ hB
     rcases hf with hf | hf
     · obtain ⟨z, hz, rfl⟩ := level0RowFns_idx f hf
-      exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost
+      exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost hwo
     · obtain ⟨z, hz, rfl⟩ := level0RowsFns_idx f hf
-      exact l0Rows_semAt hz hfind (by rw [hsm]; exact sems_rows.2 _ hf) hxpre hxpost
+      exact l0Rows_semAt hz hfind (by rw [hsm]; exact sems_rows.2 _ hf) hxpre hxpost hwo
 
 end
 

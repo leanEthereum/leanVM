@@ -66,17 +66,17 @@ theorem finFold : ∀ k < ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel d
   set lv := (osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default with hlv
   have hrw : L.rw = rw := by unfold LvAt.rw; rw [hd]
   have hfw : L.fw = W := by unfold LvAt.fw; rw [hd]
-  have hqs : L.qs μ = W.qs (rsF L.level L.cap rw)
-      (μ - (rsSt L.level L.s L.cap rw).alphas.length + L.level.logInvRate) L.level.queries := by
+  have hqs : L.qs μ = W.qs (rsF L.level L.S rw)
+      (μ - (rsSt L.level L.s L.S rw).alphas.length + L.level.logInvRate) L.level.queries := by
     unfold LvAt.qs; rw [hd]; simp only [LvAt.F, LvAt.mu, LvAt.dp, LvAt.s1, hrw]
   have hph : L.phase = W.phase := by unfold LvAt.phase; rw [hd]
-  have hrd : L.rounds = rsRounds L.level L.s L.cap rw := by simp only [LvAt.rounds, hrw]
-  have hmu : μ - (rsSt L.level L.s L.cap rw).alphas.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by
+  have hrd : L.rounds = rsRounds L.level L.s L.S rw := by simp only [LvAt.rounds, hrw]
+  have hmu : μ - (rsSt L.level L.s L.S rw).alphas.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by
     have := hB.mu
     simp only [LvAt.mu, LvAt.s1, hrw] at this
     rw [this, hlc]
-  have hk' : k < (W.qs (rsF L.level L.cap rw)
-      (μ - (rsSt L.level L.s L.cap rw).alphas.length + L.level.logInvRate) L.level.queries).length := by
+  have hk' : k < (W.qs (rsF L.level L.S rw)
+      (μ - (rsSt L.level L.s L.S rw).alphas.length + L.level.logInvRate) L.level.queries).length := by
     rw [← hqs]; exact hk
   have ho : k < W.phase.length := by rw [hfin.plen]; exact hk'
   have hreq := (hfin.req k hk' ho).trans

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Memory.Alloc
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Digest.MonoDefs
+public import LeanVM.Guest.B1.Digest.ChildListDefs
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -62,33 +63,43 @@ def dvP : ℕ := 4 + iterK fs SK fn_idx% «da_pad_loop0» + dlK SB
 
 /-! ## The claim lists -/
 
-/-- A claim list's digest's constant words. -/
+/-- A claim list's digest's constant words: its frame, its first record (`KECCAK_STATE` words),
+`list_split`, `claim_list_chain`'s frame, its three loops' frames (a run's phantom or an untaken
+call's) and the larger of its two tails. -/
 def clC : ℕ :=
-  fs fn_idx% «claim_list_digest» + 13 + SB fn_idx% «list_split» + fs fn_idx% «claim_list_chain» + fs fn_idx% «claim_list_chain_loop0» + fs
-      fn_idx% «claim_list_chain_loop1» + SB fn_idx% «claim_list_tail»
+  fs fn_idx% «claim_list_digest» + guest_const% KECCAK_STATE + SB fn_idx% «list_split» +
+    fs fn_idx% «claim_list_chain» + fs fn_idx% «claim_list_chain_loop1» + fs fn_idx% «claim_list_chain_loop2» +
+    fs fn_idx% «claim_list_chain_loop0» + max (SB fn_idx% «claim_list_tail__L0») (SB fn_idx% «claim_list_tail__L1»)
 
-/-- A claim list's digest's words per claim: `13` and a `claim_list_chain_loop0` iteration per
-`136` claims (`CLAIM_BIG`), `13` and a `claim_list_chain_loop1` iteration per `17` claims
-(`CLAIM_GROUP`), the loops' runs'
-phantom frames in the constant (`clC`). -/
-def clS : ℕ := 1 + (iterK fs SK fn_idx% «claim_list_chain_loop0» + 135) / 136 + (iterK fs SK
-    fn_idx% «claim_list_chain_loop1» + 16) / 17
+/-- A claim list's digest's words per claim: a record, a `claim_list_chain_loop1` iteration per
+`CLAIM_BIG` claims and the larger of `claim_list_chain_loop2`'s and `claim_list_chain_loop0`'s per
+`CLAIM_GROUP`, the loops' runs' phantom frames in the constant (`clC`). -/
+def clS : ℕ :=
+  1 + (iterK fs SK fn_idx% «claim_list_chain_loop1» + guest_const% CLAIM_BIG - 1) / guest_const% CLAIM_BIG +
+    max ((iterK fs SK fn_idx% «claim_list_chain_loop2» + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+      ((iterK fs SK fn_idx% «claim_list_chain_loop0» + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
 
-/-- A child's claim list's digest's constant words, on either walk: its frame, `list_split`, the
-walk's frame and its chain's first record (at most `15` words), its two loops' frames twice and
-its last group's helper, each the larger of the two walks'. -/
+/-- A child's claim list's digest's constant words, on either walk: its frame, its chain's first
+record (`MONO_REC` words at most), `list_split`, the walk's frame, its three loops' frames twice and
+its last digests' frames (`cclNames`, `mlNames`), each the larger of the two walks'. -/
 def ccC : ℕ :=
-  fs fn_idx% «child_claim_list_digest» + 15 + SB fn_idx% «list_split» +
+  fs fn_idx% «child_claim_list_digest» + guest_const% MONO_REC + SB fn_idx% «list_split» +
     max (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono») +
-    2 * max (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0») +
     2 * max (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1») +
-    max (nameSum (fun g => fs g) B1.Digest.cclNames 17) (nameSum (fun g => fs g) B1.Digest.mlNames 17)
+    2 * max (fs fn_idx% «child_claim_list_any_loop2») (fs fn_idx% «child_claim_list_mono_loop2») +
+    2 * max (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0») +
+    max (nameSum (fun g => fs g) B1.Digest.cclNames (2 * guest_const% CLAIM_GROUP))
+      (nameSum (fun g => fs g) B1.Digest.mlNames (2 * guest_const% CLAIM_GROUP))
 
-/-- A child's claim list's digest's words per claim, on either walk: a record (at most `15` words)
-and a big loop's frame per `136` claims, a record and a group loop's frame per `17` claims. -/
+/-- A child's claim list's digest's words per claim, on either walk: a record, a big loop's frame
+per `CLAIM_BIG` claims and the larger group loop's frame per `CLAIM_GROUP` claims. -/
 def ccS : ℕ :=
-  1 + (max (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0») + 135) / 136 +
-    (max (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1») + 16) / 17
+  1 + (max (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1») +
+      guest_const% CLAIM_BIG - 1) / guest_const% CLAIM_BIG +
+    max ((max (fs fn_idx% «child_claim_list_any_loop2») (fs fn_idx% «child_claim_list_mono_loop2») +
+        guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+      ((max (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0») +
+        guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
 
 /-! ## The children's loop -/
 

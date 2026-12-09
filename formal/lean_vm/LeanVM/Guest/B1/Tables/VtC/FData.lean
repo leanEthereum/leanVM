@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 public import LeanVM.Guest.B1.Tables.VtC.FDataD
+public import LeanVM.Guest.B1.Tables.Vt.SelFw
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Tables.VtC.Hon
@@ -64,7 +65,7 @@ end LeanVM.Guest.B1.Tables
 # The window's statements, by kind
 
 `vtAirD[t]`: table `t`'s weight block (position, value `x`): `g^n = x·g^τ` (a division, `g^τ` the
-`kappa_base` frame variable `σ (27 + t)`), `cprod` read at `zc_cprod·x`, `peq` read at
+`kappa_base` word `kb[2 + t]`), `cprod` read at `zc_cprod·x`, `peq` read at
 `zc_peq·g^τ` (`vtAirT`). `vtEvRest k`: evaluation `k`'s read at the cursor.
 `vtF_cover`: the window's statements not settled by evaluation (`autoB`) nor reads of `fp_w`
 (`rdFpw`) are, in order, those of `vtFTags` (evaluations, permutations, weight blocks; generated
@@ -78,8 +79,8 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- Table `t`'s `g^τ`: the `kappa_base` frame variable `28 + t`. -/
-def vtTauV (t : ℕ) : ℕ := 28 + t
+/-- Table `t`'s `g^τ`: its `kappa_base` word `kb[2 + t]`. -/
+def vtTauV (t : ℕ) : ℕ := val% «verify_tables» "kb[2]" + t
 
 /-- Table `t`'s weight block's first value. -/
 def vtAirX (t : ℕ) : ℕ := (vtAirD.getD t (0, 0)).2
@@ -102,22 +103,24 @@ def vtEvRest (k : ℕ) : List Stmt :=
 
 /-- A read of `fp_w`. -/
 def rdFpw : Stmt → Bool
-  | .atom (.load _ (.n 13) _) => true
+  | .atom (.load _ (.n p) _) => p == val% «verify_tables» "fp_w"
   | _ => false
 
 /-- A kind of statement to settle: an evaluation's (`0`), a permutation (`1`), a weight
-block's (`3`). -/
+block's (`3`), table `t`'s row index MLE at `chi`, `KECCAK`'s `idx` the verifier evaluates (`4`). -/
 def vtFTagT : ℕ × ℕ → List Stmt
   | (0, k) => vtEvRest k
   | (1, j) => [vtPermT j]
+  | (4, t) => [.dispatch (.n (vtTauV t)) vtImNames [.n (val% «verify_tables» "chi")]
+      [.n (val% «verify_tables» "col_evals[105]")]]
   | (_, t) => (vtAirT t).filter fun s ↦ !autoB s
 
 theorem vtF_cover : stmtsEqb (((vtPre.drop vtFLo).take (vtFHi - vtFLo)).filter
     (fun s ↦ !(autoB s || rdFpw s))) (vtFTags.flatMap vtFTagT) = true := by
   simp only [vtPre_drop]; decide +kernel
 
-theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < 171) ∨ (q.1 = 1 ∧ q.2 < 42) ∨
-    (q.1 = 3 ∧ q.2 < 6) := by
+theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < 219) ∨ (q.1 = 1 ∧ q.2 < 54) ∨
+    (q.1 = 3 ∧ q.2 < 6) ∨ q = (4, 5) := by
   decide +kernel
 
 /-- No store goes through the pointer `.n p`. -/
@@ -131,11 +134,14 @@ theorem not_mem_vtSL {p : ℕ} (h : noStoreB p = true) (d : V) (off : ℕ) :
   have := List.all_eq_true.mp h _ hm
   simp at this
 
-theorem vtF_noStore : noStoreB 13 = true ∧ noStoreB (val% «verify_tables» "cursor@5") = true ∧
+theorem vtF_noStore : noStoreB (val% «verify_tables» "fp_w") = true ∧
+    noStoreB (val% «verify_tables» "cursor@5") = true ∧
     ∀ t < 6, noStoreB (vtAirX t + 1) = true ∧ noStoreB (vtAirX t + 3) = true := by
   decide +kernel
 
-theorem vtF_loadsBelow : loadsBelow [(13, 16), (val% «verify_tables» "cursor@5", 171)] = true := by decide +kernel
+theorem vtF_loadsBelow :
+    loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@5", 219)] = true := by
+  decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables

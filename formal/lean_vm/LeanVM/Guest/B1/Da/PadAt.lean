@@ -119,11 +119,11 @@ theorem padL_rel (hrL : r < 2 ^ L) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L s
   · rw [hp, loadHolds_mul_gen_pow]
     exact loadHolds_of_reads hT (by rw [length_rootsCells]; omega) hl2
 
-/-- **The tree over the roots** returns `daTree`'s cells. -/
-theorem dl_rel (hL : L = guest_const% DA_LOG_MAX_ROWS) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L syms)) :
+/-- **The tree over the roots** returns `daTree`'s cells, on a free reader. -/
+theorem dl_rel (hfr : rd.free = true) (hL : L = guest_const% DA_LOG_MAX_ROWS) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L syms)) :
     coreProgram.Rel rd (daLevelsName L) [gen ^ bT] (digestCells (daTree r L syms)) := by
   rw [rootsCells, readsAt_append] at hT
-  have hc := da_levels_complete L (Or.inl hL) rd (gen ^ bT) (rootLeaves r L syms) (length_rootLeaves r L syms)
+  have hc := da_levels_complete L (Or.inl hL) rd hfr (gen ^ bT) (rootLeaves r L syms) (length_rootLeaves r L syms)
     (treeMem_of_reads (length_rootLeaves r L syms) hT.1)
   rw [rootLeaves, cellRoot_mRoot] at hc
   exact hc
@@ -175,7 +175,7 @@ theorem pad_completeAtB {SK : FnId → ℕ}
       (namedP_forall₂ _ _ _ rfl rfl)))
   · have h0 : 2 ^ L - r ≠ 0 := by simpa [padKids] using ht
     simp only [h0, ne_eq, not_false_eq_true, ↓reduceIte]
-    exact pureB_loop daPure (by simp [daPureSet]) (fun rd hm => padL_rel (by omega)
+    exact pureB_loop daPure (by simp [daPureSet]) (fun rd _ hm => padL_rel (by omega)
       (reads_of_memL hm List.mem_cons_self)) hpad (by omega) (by omega)
   · have h0 : 2 ^ L - r = 0 := by simpa [padKids] using ht
     simpa [h0] using htk fn_idx% «da_pad_loop0»

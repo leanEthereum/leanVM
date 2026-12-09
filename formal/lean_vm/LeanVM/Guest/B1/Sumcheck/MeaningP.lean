@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Sponge
+public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.Data.NameStrings
 
@@ -21,7 +21,7 @@ return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/S
 
 | function | meaning |
 | --- | --- |
-| `sumcheck_round4` (inlined) | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), the sponge in a round record |
+| `sumcheck_round4` | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), the sponge's token in a round record |
 | `batch_sumcheck__L23` | `batchRounds`, 23 rounds |
 
 Each round's `fs_grind_squeeze` grinds `ROUND3_GRIND_BITS`, `ROUND5_GRIND_BITS`,
@@ -29,9 +29,14 @@ Each round's `fs_grind_squeeze` grinds `ROUND3_GRIND_BITS`, `ROUND5_GRIND_BITS`,
 challenge is a plain squeeze (`Fs.grindSqueeze`), and the window table `tabs` each takes is
 not read.
 
-A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 5`, `ROUND_CLAIM = 6`, `ROUND_SLOTS = 7`) holds a
-sponge's five capacity cells, a stream cursor and a claim in consecutive words (`fs_load`,
-`fs_store` at stride `1`), the next record `7` words on.
+A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 1`, `ROUND_CLAIM = 2`, `ROUND_SLOTS = 3`) holds the
+token of a sponge's state (`fs_load`, `fs_store` at stride `1`), a stream cursor and a claim in
+consecutive words, the next record `3` words on.
+
+A meaning holds of any reader, so it states each permutation as the `KECCAK` it is (`PermR`,
+`B1/Fs/Templates.lean`), with its challenge and next token among the meaning's words; the
+`…R_sound` theorems give, on a table's reader and a token naming the carried state, the Spec's
+sponge run (`gkrRun`, `bsRun`) and the token naming its final state.
 -/
 
 namespace LeanVM.Guest.B1
@@ -41,34 +46,18 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- A record's five capacity cells, its fields `stride` words apart from offset `off`. -/
-def CapAt (rd : Reader) (rec : E) (off stride : ℕ) (cap : List E) : Prop :=
-  cap.length = 5 ∧ ∀ j (hj : j < cap.length), LoadHolds rd rec (off + j * stride) cap[j]
-
-theorem capAt_mul_gen_pow {rd : Reader} {rec : E} {a off stride : ℕ} {cap : List E} :
-    CapAt rd (rec * gen ^ a) off stride cap ↔ CapAt rd rec (a + off) stride cap := by
-  simp only [CapAt, loadHolds_mul_gen_pow, Nat.add_assoc]
-
-/-- A record holds one capacity at an offset and stride. -/
-theorem capAt_eq {rd : Reader} {rec : E} {off stride : ℕ} {c1 c2 : List E}
-    (h1 : CapAt rd rec off stride c1) (h2 : CapAt rd rec off stride c2) : c1 = c2 :=
-  List.ext_getElem (h1.1.trans h2.1.symm) fun j hj1 hj2 =>
-    loadHolds_unique (h1.2 j hj1) (h2.2 j hj2)
-
 /-! ## `sumcheck_round4` -/
 
-/-- **`sumcheck_round4(rd, msg_cursor, claim, tabs)`**: the record at `rd` carries the sponge's
-capacity; the three stream words at the cursor are the round polynomial's
-`c0, c2, c3` (`sumcheckRoundPoly 4 claim none`: `c1 = claim + c2 + c3`), absorbed, then the
-challenge `y` squeezed; the next record (`rd·g^7`) carries the sponge after it; the function
-returns the cursor three words on, the polynomial at `y` (`polyEval`) and `y`. -/
+/-- **`sumcheck_round4(rd, msg_cursor, claim, tabs)`**: the record at `rd` holds the sponge's
+token `t`; the three stream words at the cursor are the round polynomial's `c0, c2, c3`
+(`sumcheckRoundPoly 4 claim none`: `c1 = claim + c2 + c3`), absorbed, then the challenge `y`
+squeezed (`PermR`); the next record (`rd·g^3`) holds the token `t'` of the state after it; the
+function returns the cursor three words on, the polynomial at `y` (`polyEval`) and `y`. -/
 def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
   | [rec, cur, claim, _], rets =>
-      ∃ (cap : List E) (c0 c2 c3 : E), CapAt rd rec 0 1 cap ∧ ReadsAt rd cur [c0, c2, c3] ∧
-        let s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve
-        CapAt rd (rec * gen ^ 7) 0 1 s.squeeze.2.cap ∧
-        rets = [cur * gen ^ 3, polyEval [c0, claim + sumE [c2, c3], c2, c3] s.squeeze.1,
-          s.squeeze.1]
+      ∃ (t c0 c2 c3 : E), LoadHolds rd rec 0 t ∧ ReadsAt rd cur [c0, c2, c3] ∧
+        ∃ y d t', PermR rd t (obsMsgs [c0, c2, c3] dsObserve) y d t' ∧ LoadHolds rd rec 3 t' ∧
+          rets = [cur * gen ^ 3, polyEval [c0, claim + sumE [c2, c3], c2, c3] y, y]
   | _, _ => False
 
 /-! ## GKR rounds
@@ -76,9 +65,6 @@ def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
 `gkr_layer`'s equality-mode rounds of `sumcheck _ 5` (`sumcheckRoundPoly 5 claim (some e)`), as
 in `gkrStep 2`: each `gkr_round`, inlined, so not a function of its own; runs of them between
 round records are `B1/Gkr/Rounds.lean`'s. -/
-
-/-- `MU_CAP + 2`: where the rounds' challenges go in the point buffer. -/
-abbrev gkrChallengeAt : ℕ := 42
 
 /-- The equality-mode rounds from the claim and the sponge, round `q` on its four coefficients
 `c1 .. c4` (absorbed) and the previous point's coordinate `es[q]`: `c0 = claim + e·Σ c` (the
@@ -91,22 +77,35 @@ def gkrRun : List (List E) → List E → E → Fs → List E × E × Fs
     (r.1 :: res.1, res.2)
   | _, _, claim, s => ([], claim, s)
 
-/-- **`n` GKR rounds between records**: the record at `rec` carries a sponge's capacity and a
-claim; the `4n` stream words at the cursor `cur` are the rounds' coefficients `c1 .. c4`, the words
-`pt[q]`, `q < n`, the previous point's coordinates; the rounds (`gkrRun`) store their challenges at
-`pt[42 + q]` (and a zero at `pt[42 + n]` when `n` is odd), and the next record `rec·g^7` carries
-the sponge, the cursor `4n` words on and the claim after them. -/
-def GkrRoundsOut (n : ℕ) (rd : Reader) (rec pt cur : E) : Prop :=
-  ∃ (cap : List E) (claim : E) (cs : List (List E)) (es : List E),
-    CapAt rd rec 0 1 cap ∧ LoadHolds rd rec 6 claim ∧
-    cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧ ReadsAt rd cur cs.flatten ∧
-    es.length = n ∧ ReadsAt rd pt es ∧
-    let res := gkrRun cs es claim ⟨cap, []⟩
-    ReadsAt rd (pt * gen ^ gkrChallengeAt) res.1 ∧
-    (n % 2 = 1 → LoadHolds rd pt (gkrChallengeAt + n) 0) ∧
-    CapAt rd rec 7 1 res.2.2.cap ∧
-    LoadHolds rd rec 12 (cur * gen ^ (4 * n)) ∧
-    LoadHolds rd rec 13 res.2.1
+/-- `gkrRun` as the guest performs it from the token `t`: each round's permutation (`PermR`), its
+challenge among `rs`, the final claim `fin` and the final token `t'`. -/
+def GkrRunR (rd : Reader) : List (List E) → List E → E → E → List E → E → E → Prop
+  | cs :: rest, e :: es, claim, t, rs, fin, t' =>
+    ∃ r d t1 rs', PermR rd t (obsMsgs cs dsObserve) r d t1 ∧ rs = r :: rs' ∧
+      GkrRunR rd rest es (polyEval ((claim + e * sumE cs) :: cs) r) t1 rs' fin t'
+  | _, _, claim, t, rs, fin, t' => rs = [] ∧ fin = claim ∧ t' = t
+
+/-- **`GkrRunR` is `gkrRun`** on a table's reader, from a token naming the state `S` with nothing
+waiting. -/
+theorem GkrRunR.sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) :
+    ∀ {cs : List (List E)} {es : List E} {claim t : E} {rs : List E} {fin t' : E}
+      {S : KeccakState}, (∀ c ∈ cs, c.length ≤ 4) → GkrRunR rd cs es claim t rs fin t' →
+      rd.TokenOf t S →
+      rs = (gkrRun cs es claim ⟨S, []⟩).1 ∧ fin = (gkrRun cs es claim ⟨S, []⟩).2.1 ∧
+        rd.TokenOf t' (gkrRun cs es claim ⟨S, []⟩).2.2.state ∧
+        (gkrRun cs es claim ⟨S, []⟩).2.2.pend = []
+  | [], _, _, _, _, _, _, _, _, ⟨h1, h2, h3⟩, ht => by subst h1 h2 h3; exact ⟨rfl, rfl, ht, rfl⟩
+  | _ :: _, [], _, _, _, _, _, _, _, ⟨h1, h2, h3⟩, ht => by subst h1 h2 h3; exact ⟨rfl, rfl, ht, rfl⟩
+  | c :: cs, e :: es, claim, t, rs, fin, t', S, hc, ⟨r, d, t1, rs', hp, hrs, hrest⟩, ht => by
+    obtain ⟨h1, h2, h3⟩ := hp.absorbSqueeze hf hrows (hc c (List.mem_cons_self ..)) ht
+    have hs : (((⟨S, []⟩ : Fs).absorbAll c dsObserve).squeeze.2 : Fs) =
+        ⟨((⟨S, []⟩ : Fs).absorbAll c dsObserve).squeeze.2.state, []⟩ := rfl
+    obtain ⟨i1, i2, i3, i4⟩ := GkrRunR.sound hf hrows (fun c' hc' ↦ hc c' (List.mem_cons_of_mem _ hc'))
+      hrest h2
+    subst hrs h1
+    simp only [gkrRun]
+    rw [hs]
+    exact ⟨by rw [i1], i2, i3, i4⟩
 
 /-! ## `batch_sumcheck` -/
 
@@ -120,16 +119,44 @@ def bsRun : List (E × E) → E → Fs → (List E × E) × Fs
     let res := bsRun rest ((gInf * r.1 + (g0 + g1 + gInf)) * r.1 + g0) r.2
     ((r.1 :: res.1.1, res.1.2), res.2)
 
-/-- **`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, n)`**: from the carried capacity
-(nothing waiting), the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are
-`batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function
-returns the final sponge's capacity and the final claim. -/
+/-- `bsRun` as the guest performs it from the token `t`: each round's permutation (`PermR`), its
+challenge among `rs`, the final claim `fin` and the final token `t'`. -/
+def BsRunR (rd : Reader) : List (E × E) → E → E → List E → E → E → Prop
+  | [], claim, t, rs, fin, t' => rs = [] ∧ fin = claim ∧ t' = t
+  | (g1, gInf) :: rest, claim, t, rs, fin, t' =>
+    ∃ r d t1 rs', PermR rd t (obsMsgs [g1, gInf] dsObserve) r d t1 ∧ rs = r :: rs' ∧
+      BsRunR rd rest ((gInf * r + (claim + g1 + g1 + gInf)) * r + (claim + g1)) t1 rs' fin t'
+
+/-- **`BsRunR` is `bsRun`** on a table's reader, from a token naming the state `S` with nothing
+waiting. -/
+theorem BsRunR.sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) :
+    ∀ {rounds : List (E × E)} {claim t : E} {rs : List E} {fin t' : E} {S : KeccakState},
+      BsRunR rd rounds claim t rs fin t' → rd.TokenOf t S →
+      rs = (bsRun rounds claim ⟨S, []⟩).1.1 ∧ fin = (bsRun rounds claim ⟨S, []⟩).1.2 ∧
+        rd.TokenOf t' (bsRun rounds claim ⟨S, []⟩).2.state ∧
+        (bsRun rounds claim ⟨S, []⟩).2.pend = []
+  | [], _, _, _, _, _, _, ⟨h1, h2, h3⟩, ht => by subst h1 h2 h3; exact ⟨rfl, rfl, ht, rfl⟩
+  | (g1, gInf) :: rounds, claim, t, rs, fin, t', S, ⟨r, d, t1, rs', hp, hrs, hrest⟩, ht => by
+    obtain ⟨h1, h2, h3⟩ := hp.absorbSqueeze hf hrows (by simp) ht
+    have hs : (((⟨S, []⟩ : Fs).absorbAll [g1, gInf] dsObserve).squeeze.2 : Fs) =
+        ⟨((⟨S, []⟩ : Fs).absorbAll [g1, gInf] dsObserve).squeeze.2.state, []⟩ := rfl
+    obtain ⟨i1, i2, i3, i4⟩ := BsRunR.sound hf hrows hrest h2
+    subst hrs h1
+    simp only [bsRun]
+    rw [show ((⟨S, []⟩ : Fs).absorb g1 dsObserve).absorb gInf dsObserve =
+      (⟨S, []⟩ : Fs).absorbAll [g1, gInf] dsObserve from rfl, hs]
+    exact ⟨by rw [i1], i2, i3, i4⟩
+
+/-- **`batch_sumcheck(fs0, msgs, running, point, tabs, n)`**: from the token `fs0` (nothing
+waiting), the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are `batchRounds running
+rounds` (`BsRunR`, `bsRun`), its challenges stored at `point`; the function returns the final
+token and the final claim. -/
 def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, msgs, running, point, _], rets =>
+  | [fs0, msgs, running, point, _], rets =>
       ∃ rounds : List (E × E), rounds.length = n ∧
         ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]) ∧
-        let res := bsRun rounds running ⟨[f0, f1, f2, f3, f4], []⟩
-        ReadsAt rd point res.1.1 ∧ rets = res.2.cap ++ [res.1.2]
+        ∃ (rs : List E) (fin t' : E), BsRunR rd rounds running fs0 rs fin t' ∧
+          ReadsAt rd point rs ∧ rets = [t', fin]
   | _, _ => False
 
 /-- `batch_sumcheck__L23`'s function in `P` is its meaning. -/

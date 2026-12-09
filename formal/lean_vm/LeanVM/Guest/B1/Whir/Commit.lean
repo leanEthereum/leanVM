@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.Folds
 public import LeanVM.Guest.B1.Fs.Message
-import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Common.Vc
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -18,14 +18,14 @@ import Mathlib.Tactic.Ring
 /-!
 # The level's message
 
-`osCommit_sound`: `opening_message` reads the next root's two cells, the high part and the OOD
-nonce at the cursor, stores the words in `sent` (the root also in `level_roots`), absorbs them and
-permutes with the nonce; the grind passes on the permutation's cell `1` (`levelOodGrind` bits),
-its cell `0` is the OOD point's first coordinate (`squeeze_point_from`); the value and the query
-nonce are read at the cursor past the message and absorbed, the nonce's permutation leaving the
-first query word and the proof of work in its cells `0`, `1` and the sponge's capacity. The
-padding's zero run is allocated here at its first use (`PadOk`). `osFinalMsg_sound`: the final
-lane and the nonce, by `opening_message` with a nonce.
+`osCommit_sound`: on a table's reader, from the token naming `S`, `opening_message` reads the next
+root's two cells, the high part and the OOD nonce at the cursor, stores the words in `sent` (the
+root also in `level_roots`), absorbs them and permutes with the nonce; the grind passes on the
+permutation's second cell (`levelOodGrind` bits), its first is the OOD point's first coordinate
+(`squeeze_point_from`); the value and the query nonce are read at the cursor past the message and
+permuted, leaving the first query word, the proof of work and the token of the query nonce's
+permutation (`oodQ`). `osFinalMsg_sound`: the final lane and the nonce, by `opening_message` with
+a nonce.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -37,44 +37,39 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-/-- An output cell of a permutation. -/
-theorem outCellK {k : ℕ} {S : KeccakState} (h : cells13 ((osRun k 13).map σ) = cellsOfState S false)
-    (i : Fin 13) : σ (.n (k + i.val)) = cellsOfState S false i := by
-  simpa [osRun] using outs_eq h i (by simp [osRun])
-
 /-- `osMatS_val`, the statements first, so that they name the state. -/
 theorem osMatS_val' {P : List (ℕ × ℕ × ℕ)} {base off : ℕ} {s : OsSt}
     (hok : AllOk C rd σ (osMatS P base off s).1) (hm : MatsOk σ s.mats) (h : off < u128Bound) :
     σ (.n (osMatS P base off s).2.1) = σ (.n base) * gen ^ off ∧
       MatsOk σ (osMatS P base off s).2.2.mats := osMatS_val hm h hok
 
+/-! ## Runs of squeezes -/
+
 /-- `n` squeezes from a sponge with nothing waiting are the first, then `n - 1` more. -/
 theorem squeezeN_succ' (s : Fs) (n : ℕ) :
     s.squeezeN (n + 1) = (s.squeeze.1 :: (s.squeeze.2.squeezeN n).1, (s.squeeze.2.squeezeN n).2) :=
   rfl
 
-/-- A sponge is its capacity and what waits. -/
-theorem fs_mk_eq {s : Fs} {c : List E} {p : List (E × ℕ)} (h1 : s.cap = c) (h2 : s.pend = p) :
-    s = ⟨c, p⟩ := by
+theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
+  | 0, _ => rfl
+  | n + 1, s => by simp only [Fs.squeezeN, List.length_cons, squeezeN_length n]
+
+theorem squeezeN_snoc : ∀ (n : ℕ) (s : Fs), s.squeezeN (n + 1) =
+    ((s.squeezeN n).1 ++ [(s.squeezeN n).2.squeeze.1], (s.squeezeN n).2.squeeze.2)
+  | 0, s => rfl
+  | n + 1, s => by
+    rw [Fs.squeezeN, squeezeN_snoc n s.squeeze.2]
+    rfl
+
+theorem squeezeN_pend {s : Fs} (hs : s.pend = []) : ∀ n, (s.squeezeN n).2.pend = []
+  | 0 => hs
+  | n + 1 => by rw [squeezeN_snoc]; rfl
+
+/-- A sponge with nothing waiting is its state. -/
+theorem fs_of_pend {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
   cases s; simp_all
 
-/-- The zero run's cells past its first are zero, once it is allocated. -/
-def PadOk (σ : Val) (pad : Option ℕ) : Prop :=
-  ∀ p, pad = some p → σ (.n (p + 1)) = 0 ∧ σ (.n (p + 2)) = 0 ∧ σ (.n (p + 3)) = 0 ∧
-    σ (.n (p + 4)) = 0
-
-/-- The zero run, allocated if it was not: its cells are zero. -/
-theorem osPad_ok {pad : Option ℕ} {k : ℕ} (hp : PadOk σ pad) (hok : AllOk C rd σ (osPad pad k).1) :
-    PadOk σ (some (osPad pad k).2.1) := by
-  intro p hpe
-  simp only [Option.some.injEq] at hpe
-  subst hpe
-  cases pad with
-  | some q => exact hp q rfl
-  | none =>
-    simp only [osPad, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst] at hok ⊢
-    obtain ⟨-, h1, h2, h3, h4⟩ := hok
-    exact ⟨h1.trans word_zero, h2.trans word_zero, h3.trans word_zero, h4.trans word_zero⟩
+/-! ## A non-final level's message -/
 
 /-- The sponge after a non-final level's message `xs` and its OOD nonce `n1`: the message absorbed
 and the OOD grind's challenge drawn (`Fs.grindSqueeze`). -/
@@ -90,129 +85,105 @@ def oodPt (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) : List E × Fs :=
 def oodQ (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) (y0 nn : E) : KeccakState :=
   ((oodPt F xs n1 mu).2.absorbAll [y0] dsObserve).nonceState nn
 
-/-- What a non-final level's message leaves: the root's two cells `x0, x1` and the
-high part read at the cursor, stored at `sent` and the root in `level_roots`; the OOD nonce `n1`
-read past them, its grind passing; the OOD point squeezed from its permutation and stored in
-`ood_z`; the value `y0` and the query nonce `nn` read past it; the query nonce's permutation. -/
-structure CommitOut (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st st' : OsSt)
-    (x0 x1 : E) (high : List E) (n1 y0 nn : E) : Prop where
+/-- What a non-final level's message leaves, from the state `S`: the root's two cells `x0, x1` and
+the high part read at the cursor, stored at `sent` and the root in `level_roots`; the OOD nonce
+`n1` read past them, its grind passing; the OOD point squeezed from its permutation and stored in
+`ood_z`; the value `y0` and the query nonce `nn` read past it; the query nonce's permutation's
+first cell, second cell and token. -/
+structure CommitOut (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (S : KeccakState)
+    (st st' : OsSt) (x0 x1 : E) (high : List E) (n1 y0 nn : E) : Prop where
   high_len : high.length = lv.folds
   reads : ReadsAt rd (st.cur σ) (x0 :: x1 :: high ++ [n1, y0, nn])
   sent : ReadsAt rd (σ (.n st'.sent)) (x0 :: x1 :: high)
   root0 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 2) x0
   root1 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 3) x1
-  oodOk : ((st.F σ).absorbAll (x0 :: x1 :: high) dsObserve).GrindOk levelOodGrind n1
+  oodOk : ((⟨S, []⟩ : Fs).absorbAll (x0 :: x1 :: high) dsObserve).GrindOk levelOodGrind n1
   ood : ReadsAt rd (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap))
-    (oodPt (st.F σ) (x0 :: x1 :: high) n1 lv.logCols).1
+    (oodPt ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols).1
   ys : st'.ys = [st'.ys.getD 0 0] ∧ σ (.n (st'.ys.getD 0 0)) = y0
-  word0 : σ (.n st'.word0) = cellsOfState (oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn)
-    false 0
-  pow0 : σ (.n st'.pow0) = cellsOfState (oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn)
-    false 1
-  F : st'.F σ = ⟨capOf (oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn), []⟩
+  word0 : σ (.n st'.word0) = challengeOf (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
+  pow0 : σ (.n st'.pow0) = powCell (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
+  tok : rd.TokenOf (σ (.n st'.tok)) (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
   cur : st'.cur σ = st.cur σ * gen ^ (lv.folds + 5)
-  fs : st'.fs.length = 5
   mats : MatsOk σ st'.mats
   co : st'.co = 2
-  pad : PadOk σ st'.pad
 
-/-- **A non-final level's message, soundly**. -/
-theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
+/-- **A non-final level's message, soundly**, on a table's reader, from the token naming `S`. -/
+theorem osCommit_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hz : PadZ σ c)
+    {lvl : ℕ} {lv : OsLv} {st : OsSt} {S : KeccakState} (ht : rd.TokenOf (σ (.n st.tok)) S)
     (hom : ∀ a r, C (omName (2 + lv.folds, 1)) a r →
       MeaningOpeningMessage (2 + lv.folds) 1 rd a r)
     (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
     (hspf : ∀ a r, C (spfName lv.logCols) a r →
       MeaningSqueezePointFrom lv.logCols rd a r)
-    (hfs : st.fs.length = 5) (hm : MatsOk σ st.mats)
-    (hpad : PadOk σ st.pad) (hco : st.co < u128Bound)
+    (hm : MatsOk σ st.mats) (hco : st.co < u128Bound)
     (hoff : (lvl + 1) * ligColsCap < u128Bound)
     (hok : AllOk C rd σ (osCommit c lvl lv st).1) :
     ∃ x0 x1 high n1 y0 nn,
-      CommitOut rd σ c lvl lv st (osCommit c lvl lv st).2 x0 x1 high n1 y0 nn := by
-  obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
+      CommitOut rd σ c lvl lv S st (osCommit c lvl lv st).2 x0 x1 high n1 y0 nn := by
   unfold osCommit at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨-, hcu, hmsg, hgi, hld, ho0, hspf', hcp, hn, hpd, hlast⟩ := hok
+  obtain ⟨-, hcu, hmsg, hgi, hld, ho0, hrest⟩ := hok
   set s0 : OsSt := { st with k := st.k + 2 } with hs0
   set r := (osCurS s0).2.2.k with hr
-  set g := r + 8 + gcLen levelOodGrind - 2 with hgdef
+  set g := r + 4 + gcLen levelOodGrind - 2 with hgdef
   set s1 : OsSt := { (osCurS s0).2.2 with k := g + 2 } with hs1
   set q := (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.k with hq
-  set b := q + 10 with hb
-  have hP := osPad_ok hpad hpd
-  set p := (osPad (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.pad (b + 6)).2.1 with hp
-  set j := (osPad (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.pad (b + 6)).2.2 with hj
-  obtain ⟨z1, z2, z3, z4⟩ := hP p rfl
+  set b := q + 1 with hb
   have ecu := osCurS_val (s := s0) hco hcu
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call] at hmsg
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd] at hld
-  obtain ⟨ls0, lr0, ls1, lr1⟩ := hld
-  have hcall := hmsg
-  have hM := hom _ _ hcall
-  have hfm : List.map V.n st.fs = [.n f0, .n f1, .n f2, .n f3, .n f4] := by rw [hf]; rfl
-  simp only [List.map_append, hfm, List.cons_append, List.nil_append, List.map_cons, List.map_nil, osRun,
-    List.range_succ, List.range_zero, Nat.add_zero, MeaningOpeningMessage] at hM
-  obtain ⟨xs, hxl, hrd, hsent, n1, hn1, hret⟩ := hM
+  -- the message and the OOD nonce
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil, osRun,
+    List.range_succ, List.range_zero, List.nil_append, List.cons_append, Nat.add_zero] at hmsg
+  obtain ⟨xs, hxl, hrd, hsent, n1, hn1, t1, ht1, hret⟩ :=
+    (hom _ _ hmsg).sound hf hrows ht
   obtain ⟨x0, x1, high, rfl⟩ : ∃ x0 x1 high, xs = x0 :: x1 :: high := by
     rcases xs with _ | ⟨x0, _ | ⟨x1, high⟩⟩
     · simp only [List.length_nil] at hxl; omega
     · simp only [List.length_cons, List.length_nil] at hxl; omega
     · exact ⟨x0, x1, high, rfl⟩
-  simp only [↓reduceIte, omState, capOf, List.cons_append, List.nil_append, List.cons.injEq] at hret
-  obtain ⟨e0, e1, c0, c1, c2, c3, c4, ecur, -⟩ := hret
-  rw [ecu] at hrd ecur hn1
-  have hF : st.F σ = ⟨[σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)], []⟩ := by
-    simp [OsSt.F, hf]
-  set F1 := (st.F σ).absorbAll (x0 :: x1 :: high) dsObserve with hF1
+  simp only [↓reduceIte, omState, List.cons.injEq, and_true] at hret ht1 hn1
+  obtain ⟨e0, e1, et1, ecur⟩ := hret
+  rw [ecu] at hrd hn1 ecur
+  rw [← et1] at ht1
+  set F1 := (⟨S, []⟩ : Fs).absorbAll (x0 :: x1 :: high) dsObserve with hF1
   -- the OOD grind
-  have e0' : σ (.n r) = cellsOfState (F1.nonceState n1) false 0 := by rw [hF1, hF]; exact e0
-  have e1' : σ (.n (r + 1)) = cellsOfState (F1.nonceState n1) false 1 := by rw [hF1, hF]; exact e1
   have hlb : levelOodGrind ≠ 0 := by decide
-  obtain ⟨gok, hgα, hgs⟩ := grindSqueeze_cells hlb n1 _ _ e0' e1' (hgc levelOodGrind (r + 8) (.n (r + 1)) (.n osTabs) (by decide) hwt hgi)
-  have hG : oodG (st.F σ) (x0 :: x1 :: high) n1 =
-      (σ (.n r), ⟨[σ (.n (r + 2)), σ (.n (r + 3)), σ (.n (r + 4)), σ (.n (r + 5)), σ (.n (r + 6))],
-        []⟩) := by
+  obtain ⟨gok, hgα, hgs⟩ := grindSqueeze_cells hlb n1 _ _ e0 e1
+    (hgc levelOodGrind (r + 4) (.n (r + 1)) (.n osTabs) (by decide) hwt hgi)
+  have hG : oodG ⟨S, []⟩ (x0 :: x1 :: high) n1 = (σ (.n r), ⟨F1.nonceState n1, []⟩) := by
     rw [oodG, ← hF1, Prod.ext_iff]
-    refine ⟨hgα, ?_⟩
-    rw [hgs]
-    simp only [capOf, hF1, hF, c0, c1, c2, c3, c4]
+    exact ⟨hgα, hgs⟩
+  -- the root
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd] at hld
+  obtain ⟨ls0, lr0, ls1, lr1⟩ := hld
   -- the OOD point
   obtain ⟨ev0, hm0⟩ := osMatS_val' ho0 hm hoff
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil, osRun,
-    List.range_succ, List.range_zero] at hspf'
-  have hP1 := hspf _ _ hspf'
-  simp only [MeaningSqueezePointFrom] at hP1
-  obtain ⟨rP1, eP1⟩ := hP1
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, stmtOk_atom, holds_load, holds_copy,
+    holds_const, osLd, osCp, osCst, List.map_cons, List.map_nil] at hrest
+  obtain ⟨hspf', ly0, cy0, ky0, lnn, cnn, knn, hK⟩ := hrest
+  obtain ⟨rP1, tq, htq, eq⟩ := (hspf _ _ hspf').sound hf hrows ht1
+  simp only [List.cons.injEq, and_true] at eq
   rw [ev0] at rP1
-  simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil, Nat.add_zero] at eP1
-  set G1 := (⟨[σ (.n (r + 2)), σ (.n (r + 3)), σ (.n (r + 4)), σ (.n (r + 5)), σ (.n (r + 6))], []⟩ :
-    Fs).squeezeN (lv.logCols - 1) with hG1d
-  have hG1 : G1.2 = ⟨[σ (.n q), σ (.n (q + 1)), σ (.n (q + 2)), σ (.n (q + 3)), σ (.n (q + 4))], []⟩ :=
-    fs_mk_eq eP1.symm (squeezeN_pend rfl _)
-  have hPt : oodPt (st.F σ) (x0 :: x1 :: high) n1 lv.logCols = (σ (.n r) :: G1.1, G1.2) := by
+  rw [← eq] at htq
+  set G1 := (⟨F1.nonceState n1, []⟩ : Fs).squeezeN (lv.logCols - 1) with hG1d
+  have hG1 : G1.2 = ⟨G1.2.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
+  have hPt : oodPt ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols = (σ (.n r) :: G1.1, G1.2) := by
     rw [oodPt, hG]
   -- the value, the query nonce and its permutation
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_copy, holds_load, holds_const,
-    osCp, osLd, osCst, osKeccak, List.map_cons, List.map_nil, List.range_succ, List.range_zero,
-    List.nil_append, List.cons_append, Nat.add_zero] at hcp hn hlast
-  obtain ⟨c5, c6, c7, c8, c9⟩ := hcp
-  obtain ⟨ly0, p1, p2, lnn, q1, q2⟩ := hn
-  simp only [Nat.add_assoc, Nat.reduceAdd] at c5 c6 c7 c8 c9 p1 p2 lnn q1 q2
   set y0 := σ (.n b)
   set nn := σ (.n (b + 3))
-  have hQ : oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn =
-      (⟨[σ (.n (q + 5)), σ (.n (q + 6)), σ (.n (q + 7)), σ (.n (q + 8)), σ (.n (q + 9))],
-        [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs).perm := by
-    rw [oodQ, hPt, hG1, c5, c6, c7, c8, c9]
+  rw [stmtOk_osKeccak (osMsg_length _ _), osMsg_tag hz.1 hz.2
+    (ps := [(y0, dsObserve), (nn, dsPowNonce)]) rfl (by simp)
+    (by simp [cy0, ky0, cnn, knn, word_dsObserve]; rfl)] at hK
+  have hQ : oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn =
+      (⟨G1.2.state, [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs).perm := by
+    rw [oodQ, hPt]
+    dsimp only
+    rw [hG1]
     simp [Fs.absorbAll, Fs.nonceState, Fs.absorb, rateScalars]
-  have hout := keccakA_fs (s := (⟨[σ (.n (q + 5)), σ (.n (q + 6)), σ (.n (q + 7)), σ (.n (q + 8)),
-      σ (.n (q + 9))], [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs)) hlast (by simp) (by
-    simp [pendCells, Keccak.scalarCells, p1, p2, q1, q2, z1, z2, z3, z4, dsObserve,
-      dsPowNonce, word, y0, nn]
-    rfl)
-  rw [← hQ] at hout
-  have o : ∀ i : Fin 13, σ (.n (j + i.val)) =
-      cellsOfState (oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn) false i := outCellK hout
+  obtain ⟨q0, q1, q2⟩ := hK.sound (s := ⟨G1.2.state, [(y0, dsObserve), (nn, dsPowNonce)]⟩) hf
+    hrows (by simp) htq
+  rw [← hQ] at q0 q1 q2
   have hxl' : high.length = lv.folds := by simp only [List.length_cons] at hxl; omega
   have hx0 : σ (.n g) = x0 := loadHolds_unique ls0 (hsent 0 (by simp))
   have hx1 : σ (.n (g + 1)) = x1 := loadHolds_unique ls1 (hsent 1 (by simp))
@@ -230,83 +201,56 @@ theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
       rw [loadHolds_mul_gen_pow, hxl]; simpa [Nat.add_assoc] using this
   refine ⟨x0, x1, high, n1, y0, nn, ?_⟩
   dsimp only
-  refine ⟨hxl', readsAt_append hrd h2, hsent, hx0 ▸ lr0, hx1 ▸ lr1, gok, ?_, ⟨rfl, rfl⟩, ?_, ?_, ?_,
-    ?_, rfl, hm0, rfl, ?_⟩
+  refine ⟨hxl', readsAt_append hrd h2, hsent, hx0 ▸ lr0, hx1 ▸ lr1, gok, ?_, ⟨rfl, rfl⟩, q0, q1,
+    q2, ?_, hm0, rfl⟩
   · rw [hPt]; exact rP1
-  · simpa using o 0
-  · simpa using o 1
-  · have e8 : σ (.n (j + 8)) = _ := o 8
-    have e9 : σ (.n (j + 9)) = _ := o 9
-    have e10 : σ (.n (j + 10)) = _ := o 10
-    have e11 : σ (.n (j + 11)) = _ := o 11
-    have e12 : σ (.n (j + 12)) = _ := o 12
-    show (⟨[σ (.n (j + 8)), σ (.n (j + 9)), σ (.n (j + 10)), σ (.n (j + 11)), σ (.n (j + 12))], []⟩ :
-      Fs) = _
-    rw [e8, e9, e10, e11, e12]
-    rfl
-  · simp only [OsSt.cur]
-    rw [ecur]
-    simp only [OsSt.cur, hs0]
-    rw [mul_assoc, ← pow_add]
+  · show σ (.n (r + 3)) * gen ^ 2 = st.cur σ * gen ^ (lv.folds + 5)
+    rw [ecur, show OsSt.cur σ s0 = st.cur σ from rfl, mul_assoc, ← pow_add]
     ring_nf
-  · intro q' hq'
-    simp only [Option.some.injEq] at hq'
-    subst hq'
-    exact ⟨z1, z2, z3, z4⟩
 
-/-- What the final level's message leaves: the lane `xs` read at the cursor and
-stored in `final_msg`, the nonce `nn` after it, the nonce's permutation `S` leaving the first
-query word and the proof of work in its cells `0`, `1` and the sponge's capacity. -/
-structure FinalOut (rd : Reader) (σ : Val) (c : OsCfg) (n : ℕ) (st st' : OsSt) (xs : List E) (nn : E) :
-    Prop where
+/-! ## The final level's message -/
+
+/-- What the final level's message leaves, from the state `S`: the lane `xs` read at the cursor
+and stored in `final_msg`, the nonce `nn` after it, the nonce's permutation's first cell (the first
+query word), second cell (the proof of work) and token. -/
+structure FinalOut (rd : Reader) (σ : Val) (c : OsCfg) (n : ℕ) (S : KeccakState) (st st' : OsSt)
+    (xs : List E) (nn : E) : Prop where
   len : xs.length = n
   reads : ReadsAt rd (st.cur σ) (xs ++ [nn])
   fmsg : ReadsAt rd (σ (.n (osFmsg c))) xs
-  word0 : σ (.n st'.word0) = cellsOfState (((st.F σ).absorbAll xs dsObserve).nonceState nn) false 0
-  pow0 : σ (.n st'.pow0) = cellsOfState (((st.F σ).absorbAll xs dsObserve).nonceState nn) false 1
-  F : st'.F σ = ⟨capOf (((st.F σ).absorbAll xs dsObserve).nonceState nn), []⟩
+  word0 : σ (.n st'.word0) = challengeOf (((⟨S, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn)
+  pow0 : σ (.n st'.pow0) = powCell (((⟨S, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn)
+  tok : rd.TokenOf (σ (.n st'.tok)) (((⟨S, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn)
   cur : st'.cur σ = st.cur σ * gen ^ (n + 1)
-  fs : st'.fs.length = 5
   mats : MatsOk σ st'.mats
   co : st'.co = 0
-  pad : st'.pad = st.pad
 
-/-- **The final level's message, soundly**. -/
-theorem osFinalMsg_sound {c : OsCfg} {lv : OsLv} {st : OsSt}
+/-- **The final level's message, soundly**, on a table's reader, from the token naming `S`. -/
+theorem osFinalMsg_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {lv : OsLv} {st : OsSt}
+    {S : KeccakState} (ht : rd.TokenOf (σ (.n st.tok)) S)
     (hom : ∀ a r, C (omName (c.yrLen + lv.folds, 1)) a r →
       MeaningOpeningMessage (c.yrLen + lv.folds) 1 rd a r)
-    (hfs : st.fs.length = 5) (hm : MatsOk σ st.mats) (hco : st.co < u128Bound)
+    (hm : MatsOk σ st.mats) (hco : st.co < u128Bound)
     (hok : AllOk C rd σ (osFinalMsg c lv st).1) :
-    ∃ xs nn, FinalOut rd σ c (c.yrLen + lv.folds) st (osFinalMsg c lv st).2 xs nn := by
-  obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
+    ∃ xs nn, FinalOut rd σ c (c.yrLen + lv.folds) S st (osFinalMsg c lv st).2 xs nn := by
   unfold osFinalMsg at hok ⊢
   simp only [allOk_append] at hok
   obtain ⟨hcu, hcall⟩ := hok
   have ecu := osCurS_val hco hcu
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call] at hcall
-  have hM := hom _ _ hcall
-  have hfm : List.map V.n st.fs = [.n f0, .n f1, .n f2, .n f3, .n f4] := by rw [hf]; rfl
-  simp only [List.map_append, hfm, List.cons_append, List.nil_append, List.map_cons, List.map_nil,
-    osRun, List.range_succ, List.range_zero, MeaningOpeningMessage] at hM
-  obtain ⟨xs, hxl, hrd, hfmsg, nn, hnn, hret⟩ := hM
-  simp only [↓reduceIte, omState, capOf, List.cons_append, List.nil_append, List.cons.injEq] at hret
-  obtain ⟨e0, e1, c0, c1, c2, c3, c4, ecur, -⟩ := hret
-  rw [ecu] at hrd ecur hnn
-  have hF : st.F σ = ⟨[σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)], []⟩ := by
-    simp [OsSt.F, hf]
-  refine ⟨xs, nn, hxl, readsAt_append hrd ?_, hfmsg, ?_, ?_, ?_, ?_, rfl, hm, rfl, rfl⟩
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil, osRun,
+    List.range_succ, List.range_zero, List.nil_append, List.cons_append, Nat.add_zero] at hcall
+  obtain ⟨xs, hxl, hrd, hfmsg, nn, hnn, t1, ht1, hret⟩ := (hom _ _ hcall).sound hf hrows ht
+  simp only [↓reduceIte, omState, List.cons.injEq, and_true] at hret ht1 hnn
+  obtain ⟨e0, e1, et1, ecur⟩ := hret
+  rw [ecu] at hrd hnn ecur
+  refine ⟨xs, nn, hxl, readsAt_append hrd ?_, hfmsg, e0, e1, et1 ▸ ht1, ?_, hm, rfl⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     interval_cases k
     rw [hxl]
     exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr (by simpa using hnn trivial)
-  · rw [hF]; exact e0
-  · rw [hF]; exact e1
-  · rw [hF]
-    simp only [OsSt.F, capOf, List.map_cons, List.map_nil, c0, c1, c2, c3, c4]
   · simp only [OsSt.cur, pow_zero, mul_one]
-    rw [ecur]
-    rfl
+    exact ecur
 
 end
 end LeanVM.Guest.B1.Whir

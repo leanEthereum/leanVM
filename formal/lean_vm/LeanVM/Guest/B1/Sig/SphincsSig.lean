@@ -1,125 +1,161 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsSig
 
-  The leanSPHINCS signature `verify_sig_lean_sphincs` checks, read off its names' words and the
-  frames of its three `sp_wots` calls.
+  What `verify_lean_sphincs`'s soundness reads off its names: the claim's cells, the signature, and
+  the rows whose hinted values the signature takes, in the check and in its three `sp_layer` calls.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsLinksOwn
-public import LeanVM.Guest.B1.Sig.SpWotsLinks3
-public import LeanVM.Guest.B1.Sig.SpWotsSem
+public import LeanVM.Guest.B1.Sig.SphincsRef
+public import LeanVM.Guest.B1.Sig.XmssSig
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# The signature `verify_sig_lean_sphincs` checks
+# The signature of `verify_lean_sphincs`
 
-`sphincsSigOf σ V` reads the signature off `verify_sig_lean_sphincs`'s valuation `σ`, through its
-names' words `sphMap.rho σ` (`SphincsLinks`), and off the frames the frame map `V` names for its
-three calls of `sp_wots`, through theirs (`spMap.rho`, `SpWotsLinks`); it mentions no hash. An
-18-byte value is the value of its name's two cells (`valueOf`); a path's window takes the arm its
-hinted word names (`logG`), and a value hinted in an arm is read in that arm.
+The check hashes its claim's eight hinted cells (`spCs`). A canonical claim's cells
+(`Node.LeanSphincsClaim.cells`) carry the key and the message, so the soundness statement asks
+nothing of the cells but that they be some key's and message's.
 
-* the randomizer `R`: `rand`;
-* FORS tree `c`'s opening (`sphForsOpening`): its secret, hinted in the arm of its first window,
-  and at each height `z` the sibling hinted in the arm of `z`'s window (`pathWin`);
-* layer `l`'s signature (`sphLayerOf`): its counter, its four bytes hinted in the exponent, the
-  first the most significant (`sphCounter`); its chain values, the chain starts the frame of its
-  call of `sp_wots` hints in the arms its groups take (`spChainOf`); its path, as FORS's.
-
-The frame of layer `l`'s call is the one at the words of the call's arguments and returns in
-`σ` (`sphCallOf`, read off the body's piece that is the call).
+A signature's values that the guest takes as `KeccakFree` hints are in no cell: each is the hinted
+value of one `KECCAK` row (`SpSlot`): a FORS tree's secret and its path, in the check's names; a
+layer's counter, its chain starts below the top digit and its path's first eight siblings, in the
+names of that layer's `sp_layer` call; the top layer's last two siblings, in the check's. A chain at
+its top digit takes the stream's window, which the one-time key hashes. Soundness holds for every
+value that fits its row (`SpFits`, `CmdFitsG`: some row of the table where the command holds with
+that value), and for every valuation of a call's names that satisfies `sp_layer`'s reference
+function with the call's words (`SpLayerAt`), so a decoder may take each value from the row its
+instruction ran at, and each call's names from its frame.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-- The window of a path's level `z`: three levels a window, the last window the rest. -/
-def pathWin (z : ℕ) : ℕ := min (z / 3) 2
+/-! ## Read off the names -/
 
-/-- The arms window `w` of a path of height `h` dispatches on. -/
-def winArms (h w : ℕ) : ℕ := 2 ^ winBits h w
+/-- The claim's eight hinted cells. -/
+def spCs (ρ : SphName → E) : List E := (List.range 8).map fun i => ρ (.c i)
 
-/-- **FORS tree `c`'s opening**, off the names' words `ρ`: its secret in the arm of its first
-window, the sibling at height `z` in the arm of `z`'s window. -/
-noncomputable def sphForsOpening (ρ : SphName → E) (c : ℕ) : Sphincs.ForsTreeOpening where
-  secret := valueOf (ρ (.fsec c (logG (ρ (.fwin c 0)) 16) 0))
-    (ρ (.fsec c (logG (ρ (.fwin c 0)) 16) 1))
-  path z := valueOf (ρ (.fsib c z.val (logG (ρ (.fwin c (pathWin z.val))) 16) 0))
-    (ρ (.fsib c z.val (logG (ρ (.fwin c (pathWin z.val))) 16) 1))
+/-- Window `w`'s value in the exponent of a FORS tree's dispatch: `fw[w]`'s arm. -/
+noncomputable def spFw (ρ : SphName → E) (w : ℕ) : ℕ := logG (ρ (.fw w)) spArms
 
-/-- **Layer `l`'s counter**: its four bytes, hinted as the exponents of their marks, the first the
-most significant. -/
-noncomputable def sphCounter (ρ : SphName → E) (l : ℕ) : Sphincs.EncodingCounter :=
-  BitVec.ofNat 32 (logG (ρ (.ctr l 0)) 256 * 2 ^ 24 + logG (ρ (.ctr l 1)) 256 * 2 ^ 16 +
-    logG (ρ (.ctr l 2)) 256 * 2 ^ 8 + logG (ρ (.ctr l 3)) 256)
+/-- Byte `j` of the randomizer's tail: `rt[j]`'s arm. -/
+noncomputable def spRt (ρ : SphName → E) (j : ℕ) : ℕ := logG (ρ (.rt j)) 256
 
-/-- Layer `l`'s sibling at height `z`, in the arm of `z`'s window. -/
-noncomputable def sphLayerSib (ρ : SphName → E) (l z : ℕ) : Sphincs.Digest :=
-  valueOf (ρ (.lsib l z (logG (ρ (.lwin l (pathWin z))) (winArms (layerHeightN l) (pathWin z))) 0))
-    (ρ (.lsib l z (logG (ρ (.lwin l (pathWin z))) (winArms (layerHeightN l) (pathWin z))) 1))
+/-- The top window's byte: `wins[3]`'s arm. -/
+noncomputable def spTopH (ρ : SphName → E) : ℕ := logG (ρ (.win 3)) 256
 
-/-- **Chain `i`'s start in `sp_wots`'s frame `w`**: hinted in the arm its group takes. -/
-noncomputable def spChainOf (w : Val) (i : ℕ) : Sphincs.Digest :=
-  valueOf (spMap.rho w (.start i (spArm (spMap.rho w) (i / 3)) 0))
-    (spMap.rho w (.start i (spArm (spMap.rho w) (i / 3)) 1))
+/-- The randomizer's 18 bytes: the cell `r0`, then its last two bytes from the byte table. -/
+noncomputable def spRBytes (ρ : SphName → E) : List UInt8 :=
+  (ρ .r0).toBytes ++ [UInt8.ofNat (spRt ρ 0), UInt8.ofNat (spRt ρ 1)]
 
-/-- **Layer `l`'s call of `sp_wots`**: its arguments' and its returns' values, read off the body's
-piece that is the call (`32 + 3 l`). -/
-noncomputable def sphCallOf (l : ℕ) : List V × List V :=
-  match sphP (32 + 3 * l) with
-  | [.call _ a r] => (a, r)
-  | _ => ([], [])
+/-! ## A layer's call -/
 
-/-- The frame of layer `l`'s call of `sp_wots`, at its arguments' and returns' words. -/
-noncomputable def sphWotsFrame (σ : Val) (V : FrameMap) (l : ℕ) : Val :=
-  V fn_idx% «sp_wots» ((sphCallOf l).1.map σ) ((sphCallOf l).2.map σ)
+/-- Layer `l`'s call's argument terms (`spLayers`). -/
+def spLayerArgs (l : ℕ) : List (Tm SphName) :=
+  if l = 0 then [.v (.c 0), .v (.c 1), .v (.hx spK0), spLayerCell spT0, .v (.fk 6), .v (.win 0)]
+  else if l = 1 then [.v (.c 0), spC1, .v (.hx spK1), spLayerCell spT1, .v (.t 0), .v (.win 1)]
+  else [.v (.c 0), spC2, .v (.hx spT1), .add (nc spTreeType) (.mul (yShl 8) (.v (.hx spH3))), .v (.t 1),
+    .v (.win 2)]
 
-/-- **Layer `l`'s one-time signature and path**, its chain values off the frame of its call. -/
-noncomputable def sphLayerOf (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    Sphincs.LayerSignature l where
-  counter := sphCounter (sphMap.rho σ) l.val
-  chainValues i := spChainOf (sphWotsFrame σ V l.val) i.val
-  authenticationPath j := sphLayerSib (sphMap.rho σ) l.val j.val
+/-- **`ρ'` is a valuation of layer `l`'s call**: of `sp_layer`'s names, satisfying its reference
+function with the call's words. -/
+def SpLayerAt (rd : Reader) (ρ : SphName → E) (l : ℕ) (ρ' : XName → E) : Prop :=
+  spLayerRef.params.map ρ' = (spLayerArgs l).map (Tm.eval ρ) ∧ Cmd.SatList rd ρ' spLayerRef.body ∧
+    spLayerRef.rets.map (Tm.eval ρ') = [ρ (.t l), ρ (.b l)]
 
-/-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, read off its valuation `σ` and
-the frame map `V`. -/
-noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Sphincs.SignatureFields where
-  randomizer := valueOf (sphMap.rho σ (.rand 0)) (sphMap.rho σ (.rand 1))
-  forsOpening c := sphForsOpening (sphMap.rho σ) c.val
-  layers l := sphLayerOf σ V l
+/-! ## The rows of the hinted values -/
 
-/-! ## The names' words at their owners -/
+/-- The signature's values the guest takes as `KeccakFree` hints, and the chains at their top
+digit, which take the stream's window. -/
+inductive SpSlot where
+  /-- FORS tree `ch`'s secret. -/
+  | forsSecret (ch : ℕ)
+  /-- FORS tree `ch`'s sibling at height `z`. -/
+  | forsSib (ch z : ℕ)
+  /-- Layer `l`'s counter: the hinted value's first four bytes. -/
+  | ctr (l : ℕ)
+  /-- Layer `l`'s chain `i`. -/
+  | chain (l i : ℕ)
+  /-- Layer `l`'s sibling at height `z`. -/
+  | sib (l z : ℕ)
+  deriving DecidableEq
 
-/-- Whether the value `k` owns the name `x`, a `Bool` the kernel evaluates. -/
-def ownsAt {X : Type} [DecidableEq X] (m : Map X) (k : ℕ) (x : X) : Bool :=
-  match m.e k with
-  | (.v y, true) => decide (y = x)
-  | _ => false
+/-- **The value `v` fits the row of the command `c`**: some row of the table where the command's
+`KECCAK` holds with the hinted value `v`. -/
+def CmdFitsG {X : Type} (rd : Reader) (ρ : X → E) (c : Cmd X) (v : List UInt8) : Prop :=
+  match c with
+  | .keccak msgs tok outs imm flags =>
+    ∃ p, p < rd.rows ∧ KeccakAt rd p (msgs.map (Tm.eval ρ)) (tok.eval ρ) (outs.map (Tm.eval ρ)) imm flags ∧
+      ∃ input, keccakInput flags (cellsOf flags (msgs.map (Tm.eval ρ))) (K.ofBits imm) (rd.prev p) v =
+        some input ∧ rd.out p = keccakF1600 input
+  | _ => False
 
-theorem ownsAt_spec {X : Type} [DecidableEq X] {m : Map X} {k : ℕ} {x : X}
-    (h : ownsAt m k x = true) : m.e k = (.v x, true) := by
-  unfold ownsAt at h
-  split at h
-  · rename_i y he
-    rw [he, of_decide_eq_true h]
-  · cases h
+/-- FORS tree `ch`'s leaf row, the `start` row over its secret, in its low window's arm. -/
+noncomputable def spSecretCmd (ρ : SphName → E) (ch : ℕ) : Cmd SphName :=
+  (spForsLow ch (spFw ρ (2 * ch))).headD (.eq (nc 0) (nc 0))
 
-/-- A name's word is its owner's, `verify_sig_lean_sphincs`'s. -/
-theorem sph_rho_at (σ : Val) {k : ℕ} {x : SphName} (h : ownsAt sphMap k x = true) :
-    sphMap.rho σ x = σ (.n k) :=
-  Map.rho_owner sph_distinct σ (ownsAt_spec h)
+/-- FORS tree `ch`'s node at height `z + 1`, which takes the sibling at height `z`: in the low
+window's arm below `SP_FORS_HALF`, else in the high window's. -/
+noncomputable def spForsSibCmd (ρ : SphName → E) (ch z : ℕ) : Cmd SphName :=
+  if z < spHalf then (spForsLow ch (spFw ρ (2 * ch))).getD (z + 1) (.eq (nc 0) (nc 0))
+  else (spForsHigh ch (spFw ρ (2 * ch + 1))).getD (z - spHalf) (.eq (nc 0) (nc 0))
 
-/-- A name's word is its owner's, `sp_wots`'s. -/
-theorem sp_rho_at (w : Val) {k : ℕ} {x : SpName} (h : ownsAt spMap k x = true) :
-    spMap.rho w x = w (.n k) :=
-  Map.rho_owner sp_distinct w (ownsAt_spec h)
+/-- The top layer's node at height `9 + z`, which takes its sibling at height `8 + z`. -/
+noncomputable def spTopSibCmd (ρ : SphName → E) (z : ℕ) : Cmd SphName :=
+  (spTopArm (spTopH ρ)).getD z (.eq (nc 0) (nc 0))
+
+/-- **A layer's values fit its call's rows**: the counter the encoding row's, a chain below its top
+digit its first row's and at it the stream's window, the path's first eight siblings the window's
+nodes'. -/
+def SpLayerFits (rd : Reader) (ρ' : XName → E) (l : ℕ) (vals : SpSlot → List UInt8) : Prop :=
+  CmdFitsG rd ρ' spEncCmd (vals (.ctr l)) ∧
+    (∀ i < Sphincs.chainCount, if xDigit ρ' i = 3 then vals (.chain l i) = xEnd ρ' i
+      else CmdFitsG rd ρ' (xChainCmd ρ' i) (vals (.chain l i))) ∧
+    ∀ z < 8, CmdFitsG rd ρ' (spNode (xWin ρ' 0) (z + 1)) (vals (.sib l z))
+
+/-- **The values fit their rows**: each FORS secret and sibling, each layer's values in some
+valuation of its call, the top layer's last two siblings. -/
+def SpFits (rd : Reader) (ρ : SphName → E) (vals : SpSlot → List UInt8) : Prop :=
+  (∀ s, (vals s).length = 18) ∧
+    (∀ ch < spTrees, CmdFitsG rd ρ (spSecretCmd ρ ch) (vals (.forsSecret ch)) ∧
+      ∀ z < spHeight, CmdFitsG rd ρ (spForsSibCmd ρ ch z) (vals (.forsSib ch z))) ∧
+    (∀ l < Sphincs.layerCount, ∃ ρ', SpLayerAt rd ρ l ρ' ∧ SpLayerFits rd ρ' l vals) ∧
+    ∀ z < 2, CmdFitsG rd ρ (spTopSibCmd ρ z) (vals (.sib 2 (8 + z)))
+
+/-- **The signature the check reads**, from the names and the hinted values. -/
+noncomputable def spSigOf (ρ : SphName → E) (vals : SpSlot → List UInt8) : Sphincs.SignatureFields where
+  randomizer := HashSig.ofLittleEndianBytes 18 (spRBytes ρ)
+  forsOpening ch := ⟨HashSig.ofLittleEndianBytes 18 (vals (.forsSecret ch.val)),
+    fun z => HashSig.ofLittleEndianBytes 18 (vals (.forsSib ch.val z.val))⟩
+  layers l := ⟨Sphincs.ofBigEndianBytes 4 ((vals (.ctr l.val)).take 4),
+    fun i => HashSig.ofLittleEndianBytes 18 (vals (.chain l.val i.val)),
+    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib l.val z.val))⟩
+
+/-! ## What the check establishes -/
+
+/-- **`verify_lean_sphincs(signer, byte_bits)` is sound, inline in its loop as the statements
+`seg`**: at a table reader of a small memory (`SigReader`, which the range checks of `R`'s tail and
+`H_msg`'s unused byte need), its calls `sp_layer`'s reference function, the byte table at
+`σ bb`, whenever `seg` holds of `σ` before `rest`, `rest` holds, the claim at the pointer `σ signer`
+is the Keccak-256 of the eight cells `csOf σ`, and when those cells are a key's and a message's
+(`Node.LeanSphincsClaim.cells`), every signature the check's rows fit (`Fits`) verifies the message
+under the key. -/
+def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V) (csOf : Val → List E)
+    (Fits : Reader → Val → (SpSlot → List UInt8) → Prop)
+    (sigOf : Val → (SpSlot → List UInt8) → Sphincs.SignatureFields) : Prop :=
+  ∀ (C : CallRel) (rd : Reader), SigReader rd →
+    (∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) →
+    ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop), ByteBits rd.read (σ bb) →
+      Stmt.HoldsList C rd σ (seg ++ rest) next kret →
+      Stmt.HoldsList C rd σ rest next kret ∧ ClaimAt rd.read (σ signer) (Node.cellsDigest (csOf σ)) ∧
+        ∀ (pk : Sphincs.PublicKey) (m : HashSig.Message), csOf σ = Node.LeanSphincsClaim.cells (pk, m) →
+          ∀ vals, Fits rd σ vals → Sphincs.verifyWithKeccak pk m (sigOf σ vals).toSignature = true
 
 end
 end LeanVM.Guest.B1.Sig

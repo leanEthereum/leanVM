@@ -26,7 +26,7 @@ import LeanVM.Guest.Value.FieldBits
 /-!
 # A child's claim list, placed with its pops
 
-* `KidsAtR`, `kidsAtR_of_kidsDTBR`: callees complete at their running offsets, by predicates of the memory;
+* `kidsT_impD`: callees' predicates weakened; `KidsAtR`, `kidsAtR_of_kidsDTBR`: callees complete at their running offsets, by predicates of the memory;
 * `ccTsP`, `cc_nonemptyMP`: the nonempty list placed on either arm, its callees' trees popping `ls` and `wp`, its
   tree popping `ls`, the hint, `wp`;
 * `ccPopsW`: the list's entries; `child_claim_list_digest_completeAtTBP_any`, `_mono`: the two walks with their pops.
@@ -45,6 +45,15 @@ open LeanVM.Guest.B1.Da (exists_of_length_succ slEvs_holds)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
+
+theorem kidsT_impD : ∀ {cs : List Call} {Ts Ts' : List (Tree → Prop)} {ks : List Tree},
+    KidsT cs Ts ks → List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts' → KidsT cs Ts' ks
+  | _ :: _, _ :: _, _ :: _, _ :: _, ⟨h, hs⟩, .cons hT hTs => ⟨fun ht => hT _ (h ht), kidsT_impD hs hTs⟩
+  | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
+  | [], _, _, _, _, _ => trivial
+  | _ :: _, [], [], _, _, _ => trivial
+  | _ :: _, _ :: _, [], _, _, h => nomatch h
+  | _ :: _, [], _ :: _, _, _, h => nomatch h
 
 /-- **Callees complete at their running offsets**, by predicates of the memory. -/
 def KidsAtR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (ks : List Kid)
@@ -194,7 +203,31 @@ noncomputable def ccPopsW (n : ℕ) (h : E) (ws : List Pop) : List Pop :=
   if n = 0 then [] else ("signers_split", [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]) ::
     ("child_mono", [h]) :: ws
 
+/-- `list_split`'s entries on `g^n`. -/
+noncomputable def lsPops (n : ℕ) : List Pop :=
+  [("signers_split", [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)])]
+
 theorem cc_zero_popS : (ccdHead ++ (cc25Zero ++ ccdTail)).filterMap Main.Stmt.popS = [] := by decide +kernel
+
+/-- **A tree predicate on the declared returns.** -/
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoRet {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
+    {f : FnId} {Lin : Main.Layout} {args R : List E} {B : ℕ} {T T' : Reader → Tree → Prop}
+    (h : CompleteAtDTBR fs cert k f Lin args (Returns R) T B)
+    (hT : ∀ rd t, t.name = f → t.Valid coreProgram rd args R → T rd t → T' rd t) :
+    CompleteAtDTBR fs cert k f Lin args (Returns R) T' B := fun fp =>
+  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm =>
+    let ⟨t, ht, hTt⟩ := hr rd hl hm
+    ⟨t, ht, hT rd t ht.1 (ho.1 ▸ ht.2.1) hTt⟩⟩
+
+/-- **`list_split` on `g^n` within its static bound, by a tree popping its split.** -/
+theorem list_split_nBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ n : ℕ} (hκ : 20 ≤ κ)
+    (hn : n < claimBig * bigFramesCap) {Bls : ℕ}
+    (hT : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => Bls)) :
+    CompleteAtDTBR fs cert κ fn_idx% «list_split» [] [gen ^ n]
+      (Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)])
+      (fun rd t => t.pops coreProgram rd = lsPops n) Bls :=
+  (list_split_nB fs cert hκ hn hT).toR.monoRet fun _ _ hn hv _ => list_split_pops hn hv
 
 /-- **The empty list, placed**: a leaf within its frame. -/
 theorem cc_emptyP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.Layout}
@@ -300,11 +333,11 @@ theorem cc_emptyP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.La
 theorem child_claim_list_digest_completeAtTBP_any (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     {κ : ℕ} (hκ : 20 ≤ κ) {Lin : Main.Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ}
     {cells : List E} {h : E} (hh : h + word 2 0 ≠ 0 ∧ IsInK (h + word 2 0))
-    (hn : n < claimBig * bigFramesCap) (hl : cells.length = 6 * n)
+    (hn : n < claimBig * bigFramesCap) (hl : cells.length = 4 * n)
     (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
     (hrec : ∀ rd, MemL rd Lin → RecMem rd (gen ^ rg) (gen ^ L) (gen ^ eP) base n o cells)
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < n, ∀ c < 6, RegionL Lin (eP + 6 * o j + c)) {SB : FnId → ℕ}
+    (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) {SB : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
@@ -338,11 +371,11 @@ theorem child_claim_list_digest_completeAtTBP_any (fs : FnId → ℕ) (cert : Fn
 /-- **`child_claim_list_digest` on the gap walk** (the hint `g`), with its pops. -/
 theorem child_claim_list_digest_completeAtTBP_mono (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     {κ : ℕ} (hκ : 20 ≤ κ) {Lin : Main.Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ}
-    {cells : List E} (hn : n < claimBig * bigFramesCap) (hl : cells.length = 6 * n)
+    {cells : List E} (hn : n < claimBig * bigFramesCap) (hl : cells.length = 4 * n)
     (hLκ : L < 2 ^ κ) (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L)
     (hrec : ∀ rd, MemL rd Lin → MRec rd (gen ^ rg) L (gen ^ eP) base n o cells)
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < n, ∀ c < 6, RegionL Lin (eP + 6 * o j + c)) {SB : FnId → ℕ}
+    (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) {SB : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]

@@ -182,7 +182,7 @@ theorem mainGoalDvTBP (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs
   simp only [Option.map_some, Option.getD_some]
   have hN : LeanDa.maxRows = 32 := rfl
   exact (Da.da_verify_completeAtTBP cert hrf hw hS (Lin := hLmain fs fp iv s w)
-    (tb := hPos iv s w fs fp 2) (fun _ hM v hv => bytes_hold hM v (by omega))
+    (tb := hPos iv s w fs fp 3) (fun _ hM v hv => bytes_hold hM v (by omega))
     (fun v hv => bytes_region (by omega))).lowMono (by norm_num)
 
 /-- **`MainGoalsRR.dv`**, `q` popping `da_verify`'s honest entries. -/
@@ -213,7 +213,8 @@ theorem mainGoalAgTBR (SB SK : FnId → ℕ)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => aggHonest (hm fs fp iv s w).nc t ∧ t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
+        (fun rd t => aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
+          t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
         (aggB fs SB SK (hm fs fp iv s w).nc) := fun h0 =>
   (mainGoalAgTBRE fs fp cert SB SK h25 h26 h27 hbs hbl hrel hl h0).mono le_rfl fun _ _ h => h.1
 

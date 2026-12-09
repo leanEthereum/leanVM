@@ -322,13 +322,13 @@ theorem osHA_of_lk {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} {c
     (hlow : LowDef κ rd) (hm : MemL rd (osLkA c b own Lin)) :
     OsHA (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b own Lin))) rd c b own cur tabs xs := by
   obtain ⟨h1, h2⟩ := hLin rd hlow (memL_lin_of_lkA hm)
-  refine ⟨h1, h2, osMemA_of_lk hl hm, fun f K hK a r hp hx ↦ osCR_named hK hp ?_,
+  refine ⟨hlow.free, h1, h2, osMemA_of_lk hl hm, fun f K hK a r hp hx ↦ osCR_named hK hp ?_,
     fun f a r hK ↦ osCR_special hK trivial⟩
   intro q hq
   obtain ⟨ws, hw, hr⟩ := hx q hq
   refine ⟨ws, hw, fun rd' hl' hm' ↦ ?_⟩
   obtain ⟨g1, g2⟩ := hLin rd' hl' (memL_lin_of_lkA hm')
-  exact hr rd' g1 g2 (osMemA_of_lk hl hm')
+  exact hr rd'.read g1 g2 (osMemA_of_lk hl hm')
 
 /-- A buffer's word, loaded. -/
 theorem osMemA_load {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} (hM : OsMemA rd c b own)

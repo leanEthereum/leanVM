@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Whir.LqMarks
 public import LeanVM.Guest.B1.Whir.Facts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Whir.HelperAll
 import Clean.Circuit.Basic
@@ -81,7 +82,7 @@ variable {r : Ref}
 /-- **The level's marks pass down**: from `level_queries` to `level_repeats`, from it to its loop, and from one
 iteration to the next. -/
 theorem lmQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LmQ r) := by
+    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LmQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -98,10 +99,10 @@ theorem lmQ_step (hr : r.Ok) :
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
     -- the caller's records and tables, its body: the level's marks
     obtain ⟨hrec, hst⟩ := lqQ_all hr I hI e.1 σI bufsI kidsI hIt e he rfl
-    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+    obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
     obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-    obtain ⟨R, hRn, hR, hlast, hM⟩ := Whir.lq_marks (by omega) (le_trans (by decide) h23) r.img
-      (fun _ _ _ h ↦ Res.KidRel.rel h) he hfI hb hrec hst
+    obtain ⟨R, hRn, hR, hlast, hM⟩ := Whir.lq_marks (by omega) (le_trans (by decide) h23) r.img rfl
+      r.rdT_free r.rdT_rows (fun _ _ _ h ↦ Res.KidRel.rel h) he hfI hb hrec hst
     obtain ⟨hq1, hq11⟩ := Whir.lq_queries he
     -- the call's arguments, the callee's parameters
     obtain ⟨fn', hfn', -, hbody⟩ := Whir.lqTable_ok e he
@@ -124,7 +125,7 @@ theorem lmQ_step (hr : r.Ok) :
     obtain ⟨hlp, hend, hnc⟩ := loop_of lrp_loopsB.2 hfn
     -- the counter below the bound, at the callee
     suffices H : ∃ n R, 1 ≤ n ∧ n ≤ 2 ^ 11 ∧ R ≤ n ∧ σ (.n 1) = gen ^ R ∧ σ (.n 2) = gen ^ (n - 1) ∧
-        LevelMarks r.img.read (σ (.n 3)) n R by
+        LevelMarks r.rdT (σ (.n 3)) n R by
       obtain ⟨n, R, hn1, hn11, hRn, h1, h2, hM⟩ := H
       obtain ⟨d, hd, h0⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend hpsL h1 (by omega)
       exact ⟨n, R, d, hn1, hn11, hd, hRn, h0, h1, h2, hM⟩
@@ -156,7 +157,7 @@ theorem lmQ_step (hr : r.Ok) :
 
 /-- **The level's marks at every honest instance of `level_repeats` and of its loop.** -/
 theorem lmQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LmQ r J := by
-  refine insts_all hr (lmQ_step hr) fun J hroot ↦ ⟨fun σ bufs kids hJt ↦ ?_, fun σ bufs kids hJt ↦ ?_⟩
+  refine hr.instsAllT (lmQ_step hr) fun J hroot ↦ ⟨fun σ bufs kids hJt ↦ ?_, fun σ bufs kids hJt ↦ ?_⟩
   · exact absurd (hroot _ _ _ _ hJt) (by decide)
   · exact absurd (hroot _ _ _ _ hJt) (by decide)
 

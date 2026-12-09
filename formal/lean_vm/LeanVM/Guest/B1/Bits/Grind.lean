@@ -139,16 +139,17 @@ theorem holds_gcInlineT {C : CallRel} {rd : Reader} {σ : Val} (b o : ℕ) (w ta
 /-! ## Soundness -/
 
 /-- **The running value**: after Horner step `i ≤ W` it is `E(V)` with `V < 2^(T + 11 i)`. -/
-theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {σ : Val} {W T : ℕ}
-    (hT : T ≤ 11) (hWT : T + 11 * W ≤ 64) (ht : WinTabs L.read (σ (.n 1)))
-    (hh : GcHeadOk L.read σ W T) (hi : ∀ i < W, GcIterOk L.read σ W (i + 1)) :
+theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) {σ : Val} {W T : ℕ}
+    (hT : T ≤ 11) (hWT : T + 11 * W ≤ 64) (ht : WinTabs rd (σ (.n 1)))
+    (hh : GcHeadOk rd σ W T) (hi : ∀ i < W, GcIterOk rd σ W (i + 1)) :
     ∀ i ≤ W, ∃ V < 2 ^ (T + 11 * i), σ (.n (W + 9 * i + 8)) = eOfNat V := by
   intro i
   induction i with
   | zero =>
     intro _
     obtain ⟨h1, ⟨r1, r2, r3⟩, h3, h4⟩ := hh
-    obtain ⟨e, he, hx⟩ := rc_sound hκ L hT (by omega) r1 (by rw [← h1, r2]) r3
+    obtain ⟨e, he, hx⟩ := rc_sound hκ L hT (by omega) (hrd ▸ r1) (by rw [← h1, r2]) (hrd ▸ r3)
     have he' : e < 2 ^ 11 := lt_of_lt_of_le he (Nat.pow_le_pow_right (by decide) hT)
     rw [h3, hx] at h4
     exact ⟨e, by simpa using he, winTab_read ht he' h4⟩
@@ -156,7 +157,7 @@ theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage
     intro hiW
     obtain ⟨V, hV, hacc⟩ := ih (by omega)
     obtain ⟨g1, ⟨r1, r2, r3⟩, g4, g5, g6, g7, g8⟩ := hi i (by omega)
-    obtain ⟨e, he, hx⟩ := rc_sound hκ L (le_refl 11) hκ11 r1 (by rw [← g1, r2]) r3
+    obtain ⟨e, he, hx⟩ := rc_sound hκ L (le_refl 11) hκ11 (hrd ▸ r1) (by rw [← g1, r2]) (hrd ▸ r3)
     rw [g6, hx] at g7
     have hr := winTab_read ht he g7
     have hidx : W + 9 * (i + 1) - 1 = W + 9 * i + 8 := by omega
@@ -173,13 +174,14 @@ theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage
     · rw [g8, g5, hr, horner_step hV64 he]
 
 /-- **`grind_check` is sound.** -/
-theorem gc_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {σ : Val} {b : ℕ}
+theorem gc_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) {σ : Val} {b : ℕ}
     (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64)
-    (ht : WinTabs L.read (σ (.n 1))) (hh : GcHeadOk L.read σ (gcW b) (gcTop b))
-    (hi : ∀ i < gcW b, GcIterOk L.read σ (gcW b) (i + 1)) (htl : GcTailOk σ (gcW b) b) :
+    (ht : WinTabs rd (σ (.n 1))) (hh : GcHeadOk rd σ (gcW b) (gcTop b))
+    (hi : ∀ i < gcW b, GcIterOk rd σ (gcW b) (i + 1)) (htl : GcTailOk σ (gcW b) b) :
     ((σ (.n 0)).limb 0).lane.toNat % 2 ^ b = 0 := by
   obtain ⟨-, hT, hsum⟩ := hs
-  obtain ⟨N, hN, hacc⟩ := gc_acc hκ hκ11 L hT (by omega) ht hh hi (gcW b) le_rfl
+  obtain ⟨N, hN, hacc⟩ := gc_acc hκ hκ11 L hrd hT (by omega) ht hh hi (gcW b) le_rfl
   obtain ⟨t1, t2, t3, t4, t5, t6, t7, k13, k15⟩ := htl
   have hidx : 10 * gcW b + 8 = gcW b + 9 * gcW b + 8 := by ring
   have hbN : 2 ^ b * N < 2 ^ 64 := by
@@ -443,12 +445,13 @@ theorem gcRen_vals {rd : Reader} {b o : ℕ} {w tabs : V} {σ : Val}
 /-- **`grind_check` inlined is sound**: on a memory image of `2^κ ≥ 2^11` words whose `tabs` holds
 the windows, the word passes the proof of work. -/
 theorem gcInline_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
-    {σ : Val} {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V} (ht : WinTabs L.read (σ tabs))
+    {rd : Reader} (hrd : rd.read = L.read)
+    {σ : Val} {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V} (ht : WinTabs rd (σ tabs))
     {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C L.read σ (gcInlineT b o w tabs) next kret) :
+    (h : Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret) :
     ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next := by
   obtain ⟨hh, hi, htl, hn⟩ := (holds_gcInlineT b o w tabs next kret).mp h
-  have hw := gc_sound hκ hκ11 L (gc_shape b hb) ht hh hi htl
+  have hw := gc_sound hκ hκ11 L hrd (gc_shape b hb) ht hh hi htl
   exact ⟨hw, hn⟩
 
 /-- **`grind_check` inlined is sound on a reader**: wherever the tables are at `tabs`, the word
@@ -458,9 +461,9 @@ def GcSoundOn (rd : Reader) (b : ℕ) : Prop :=
     WinTabs rd (σ tabs) → Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret →
       ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next
 
-theorem gcSoundOn_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {b : ℕ}
-    (hb : b ∈ grindBitsDeployed) : GcSoundOn L.read b :=
-  fun ht h => gcInline_sound hκ hκ11 L hb ht h
+theorem gcSoundOn_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) {b : ℕ} (hb : b ∈ grindBitsDeployed) : GcSoundOn rd b :=
+  fun ht h => gcInline_sound hκ hκ11 L hrd hb ht h
 
 /-- **The expansion is complete** wherever the windows' range checks pass: on a valuation holding
 the honest values on its values, it holds. -/

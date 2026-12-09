@@ -3,7 +3,7 @@
 
   `verify_sub`'s instructions on a child, per opcode, by its callees at the child's opening arm:
   the static callees' counts (`Count/VsCountData`), `verify_tables`', the terminal's and its opening
-  arm's by their trees' shapes (`kcVtW`, `kcTermW`, `Count.osCnt`), and its two callees with no
+  arm's by their trees' shapes (`kcVtW`, `kcTermW`, `Count.osCnt`), and its three callees with no
   static bound within ratios of their words.
 -/
 
@@ -27,18 +27,18 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_sub`'s instructions per opening arm
 
-`B1.VerifySub.vsNames μ r d`: `verify_sub`'s fourteen callees in call order, the squeeze's arm at the
+`B1.VerifySub.vsNames μ r d`: `verify_sub`'s fifteen callees in call order, the squeeze's arm at the
 stack log `μ` sixth, the bus grind's at the depth `d` eighth, its opening arm `openName μ`
-thirteenth. `vsWs op c Bs`: a bound on each callee's instructions of `op`, the static ones' from the
+fourteenth. `vsWs op c Bs`: a bound on each callee's instructions of `op`, the static ones' from the
 `V` certificates, the two dispatches' the largest of their arms'
 (`vsSqMax`, `vsBgMax`), `verify_tables`' and the terminal's from the `W` certificates (`kcVtW`,
-`kcTermW`: their trees within B1's `vtWB`, `termWB`), `verify_bus_gkr`'s and `verify_keccak`'s
-within their ratios of their words `Bs[8]`, `Bs[10]`, the arm's (arm `c`, stack log `20 + c`) callee
-by callee (`kcOsT`, which is `Count.osCnt`: `level_queries`, whose loops' counts are hinted, within
+`kcTermW`: their trees within B1's `vtWB`, `termWB`), `verify_bus_gkr`'s, `verify_shift`'s and
+`verify_keccak`'s within their ratios of their words `Bs[8]`, `Bs[10]`, `Bs[11]`, the arm's (arm `c`,
+stack log `20 + c`) callee by callee (`kcOsT`, which is `Count.osCnt`: `level_queries`, whose loops' counts are hinted, within
 its ratio of its words). `vs_weight_le`: a `verify_sub` node of
 B1-d's shape (`vsTs` at `Count.vsWordsOs`) weighs at most its frame's weight and `vsWs`.
-`vs_weight_le_vsTs`: with `verify_bus_gkr` and `verify_keccak` within `39767` and `56404` words,
-at most `vsCountT op c`.
+`vs_weight_le_vsTs`: with `verify_bus_gkr`, `verify_shift` and `verify_keccak` within their ratio words
+`Count.vsRatioWords`, at most `vsCountT op c`.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -56,12 +56,13 @@ def vsSqMax (op : Opcode) : ℕ :=
 def vsBgMax (op : Opcode) : ℕ :=
   B1.lmax ((List.range 14).map fun j ↦ (kcVsStT op).getD (17 + j) 0)
 
-/-- **The callees' instructions of `op`** at the arm `c`, the two ratio-bounded ones within
+/-- **The callees' instructions of `op`** at the arm `c`, the three ratio-bounded ones within
 the words `Bs`. -/
 def vsWs (op : Opcode) (c : ℕ) (Bs : List ℕ) : List ℕ :=
   [(kcVsStT op).getD 0 0, (kcVsStT op).getD 0 0, (kcVsStT op).getD 1 0, (kcVsStT op).getD 2 0,
     (kcVsStT op).getD 3 0, vsSqMax op, (kcVsStT op).getD 4 0, vsBgMax op,
-    krVbgA op * Bs.getD 8 0 / 1000, kcVtW op, krVkA op * Bs.getD 10 0 / 1000,
+    krVbgA op * Bs.getD 8 0 / 1000, kcVtW op, krVshA op * Bs.getD 10 0 / 1000,
+    krVkA op * Bs.getD 11 0 / 1000,
     (kcVsStT op).getD 5 0, (kcOsT op).getD c 0, kcTermW op]
 
 theorem vsTab_ok (op : Opcode) : vsTabOk op = true := by
@@ -100,19 +101,22 @@ theorem loopWeightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
 theorem vsTab_parts (op : Opcode) :
     (∀ i < 31, (kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&
       kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0) = true) ∧
-    (∀ k < 17, (kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&
+    (∀ k < 34, (kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&
       kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0) = true) ∧
+    (∀ k < 34, (kvOkB op (ccmJ.getD k 0) (B1.Digest.mlNames.getD k 0) &&
+      kvSBJ op (ccmJ.getD k 0) == (kcCcmT op).getD k 0) = true) ∧
     (kvOkB op lsJ fn_idx% «list_split» && kvSBJ op lsJ == kcLs op) = true ∧
-    (∀ i < 4, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
+    (∀ i < 6, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
       kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0) = true) ∧
     (∀ i < 5, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
       (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 = (omT op).getD i 0) := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨h2, h3⟩, -⟩, h4a⟩, h4b⟩, h5⟩, h6⟩ := h
-  refine ⟨fun i hi => ?_, fun k hk => ?_, ?_, fun i hi => ?_, fun i hi => h6 i hi⟩
+  obtain ⟨⟨⟨⟨⟨⟨h2, h3⟩, hm⟩, h4a⟩, h4b⟩, h5⟩, h6⟩ := h
+  refine ⟨fun i hi => ?_, fun k hk => ?_, fun k hk => ?_, ?_, fun i hi => ?_, fun i hi => h6 i hi⟩
   · have := h2 i hi; simp only [Bool.and_eq_true, beq_iff_eq]; exact this
   · have := h3 k hk; simp only [Bool.and_eq_true, beq_iff_eq]; exact this
+  · have := hm k hk; simp only [Bool.and_eq_true, beq_iff_eq]; exact this
   · simp only [Bool.and_eq_true, beq_iff_eq]; exact ⟨h4a, h4b⟩
   · have := h5 i hi; simp only [Bool.and_eq_true, beq_iff_eq]; exact this
 
@@ -122,61 +126,34 @@ theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 31) :
       fun _ => (kcVsStT op).getD i 0 :=
   weightLe_tab ((vsTab_parts op).1 i hi)
 
-/-- **`child_claim_list_last__L{k}`.** -/
-theorem ccl_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
+/-- **`child_claim_list_last__L{k}_L{f}`**, at `17 f + k`. -/
+theorem ccl_weightLe (op : Opcode) {k : ℕ} (hk : k < 34) :
     WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.cclNames.getD k 0)
       fun _ => (kcCclT op).getD k 0 :=
   weightLe_tab ((vsTab_parts op).2.1 k hk)
 
+/-- **`child_claim_list_mono_last__L{k}_L{f}`**, at `17 f + k`. -/
+theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 34) :
+    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.mlNames.getD k 0)
+      fun _ => (kcCcmT op).getD k 0 :=
+  weightLe_tab ((vsTab_parts op).2.2.1 k hk)
+
 /-- **`list_split`.** -/
 theorem ls_weightLe (op : Opcode) :
     WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) fn_idx% «list_split» fun _ => kcLs op :=
-  weightLe_tab (vsTab_parts op).2.2.1
+  weightLe_tab (vsTab_parts op).2.2.2.1
 
-/-- `child_claim_list_any`'s loops' instructions per iteration: `child_claim_list_any_loop0` per `136` claims,
-`child_claim_list_any_loop1` per `17`. -/
-def kcL17 (op : Opcode) : ℕ := (kcCcLpT op).getD 0 0
-
-/-- See `kcL17`. -/
-def kcL18 (op : Opcode) : ℕ := (kcCcLpT op).getD 1 0
-
-/-- **`child_claim_list_any_loop0`, per iteration.** -/
-theorem l17_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_any_loop0) (kcL17 op) :=
-  loopWeightLe_tab (by simpa [ccLpNames, kcL17] using (vsTab_parts op).2.2.2.1 0 (by norm_num))
-
-/-- **`child_claim_list_any_loop1`, per iteration.** -/
-theorem l18_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_any_loop1) (kcL18 op) :=
-  loopWeightLe_tab (by simpa [ccLpNames, kcL18] using (vsTab_parts op).2.2.2.1 1 (by norm_num))
-
-/-- `child_claim_list_mono`'s loops' instructions per iteration: `child_claim_list_mono_loop0`
-per `136` claims, `child_claim_list_mono_loop1` per `17`. -/
-def kcL19 (op : Opcode) : ℕ := (kcCcLpT op).getD 2 0
-
-/-- See `kcL19`. -/
-def kcL20 (op : Opcode) : ℕ := (kcCcLpT op).getD 3 0
-
-/-- **`child_claim_list_mono_loop0`, per iteration.** -/
-theorem l19_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_mono_loop0) (kcL19 op) :=
-  loopWeightLe_tab (by simpa [ccLpNames, kcL19] using (vsTab_parts op).2.2.2.1 2 (by norm_num))
-
-/-- **`child_claim_list_mono_loop1`, per iteration.** -/
-theorem l20_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_mono_loop1) (kcL20 op) :=
-  loopWeightLe_tab (by simpa [ccLpNames, kcL20] using (vsTab_parts op).2.2.2.1 3 (by norm_num))
-
-/-- **`child_claim_list_mono_last__L{k}`.** -/
-theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.mlNames.getD k 0)
-      fun _ => (kcCcmT op).getD k 0 := by
-  have h := vsTab_ok op
-  simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
-  have := h.1.1.1.1.2 k hk
-  exact weightLe_tab (by simp only [Bool.and_eq_true, beq_iff_eq]; exact this)
+/-- **The claim lists' loops, per iteration** (`ccLpNames`: `child_claim_list_any`'s and
+`child_claim_list_mono`'s). -/
+theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 6) :
+    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (ccLpNames.getD i 0) ((kcCcLpT op).getD i 0) :=
+  loopWeightLe_tab ((vsTab_parts op).2.2.2.2.1 i hi)
 
 /-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop4`,
 `child_claim_list_any`, `child_claim_list_mono`. -/
 theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 5) :
     B2C.ωArm B2C.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
-  obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2 i hi
+  obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
 
 theorem squeezeName_eq {j : ℕ} (hj : j < 11) :
@@ -205,7 +182,7 @@ theorem vs_weight_le (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ 
     (by simp [B1.VerifySub.vsTs, B1.namedP, B1.VerifySub.vsNames, B1.VerifySub.vsBsAt,
       B1.VerifySub.vsBsWith, B1.VerifySub.vsPs, vsWs]) ?_
   intro i hT hW rd' t' args' rets' hv' hb' hTi
-  have hi : i < 14 := by simpa [vsWs] using hW
+  have hi : i < 15 := by simpa [vsWs] using hW
   have st := fun (k : ℕ) (hk : k < 31) (hnk : t'.name = vsStNames.getD k 0) =>
     vsSt_weightLe op hk rd' t' args' rets' hnk hv' hb'
   interval_cases i <;>
@@ -223,6 +200,7 @@ theorem vs_weight_le (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ 
   · exact (st (17 + d) (by omega) (hTi.1.1.trans (busGrindName_eq hd))).trans (le_vsBgMax op hd)
   · exact ratio_le (krVbg_weight op rd' t' args' rets' hTi.1.1 hv' hb') hTi.1.2
   · exact (hTi.2 op rd' args' rets' hv' hb').trans (vtWB_eq op).le
+  · exact ratio_le (krVsh_weight op rd' t' args' rets' hTi.1.1 hv' hb') hTi.1.2
   · exact ratio_le (krVk_weight op rd' t' args' rets' hTi.1.1 hv' hb') hTi.1.2
   · exact st 5 (by norm_num) hTi.1.1
   · have harm : μ - 20 < B1.osArms := by simp only [B1.osArms, B1.Whir.openArms]; omega
@@ -230,18 +208,22 @@ theorem vs_weight_le (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ 
     exact (os_weight_le op hok hTi.2 hv' hb').trans hcnt.le
   · exact (hTi.2 op rd' args' rets' hv' hb').trans (termWB_eq op).le
 
-/-- The ratio-bounded callees' words at their deployed bounds, `39767` and `56404`. -/
-def vsBs0 : List ℕ := [0, 0, 0, 0, 0, 0, 0, 0, 39767, 0, 56404, 0, 0, 0]
+/-- The ratio-bounded callees' words at their deployed bounds (`Count.vsRatioWords`), at their callee
+slots `8`, `10` and `11`. -/
+def vsBs0 : List ℕ :=
+  [0, 0, 0, 0, 0, 0, 0, 0, Count.vsRatioWords.getD 0 0, 0, Count.vsRatioWords.getD 1 0, Count.vsRatioWords.getD 2 0,
+    0, 0, 0]
 
-/-- `vsCountT` is the frame's weight and `vsWs` at the two ratio-bounded callees' words. -/
+/-- `vsCountT` is the frame's weight and `vsWs` at the three ratio-bounded callees' words. -/
 theorem vsCountT_eq (op : Opcode) : ∀ c < 11, (omT op).getD 0 0 +
     (vsWs op c vsBs0).sum = (vsCountT op).getD c 0 := by
   cases op <;> decide +kernel
 
 theorem vsWs_mono (op : Opcode) (c : ℕ) {Bs Bs' : List ℕ} (h8 : Bs.getD 8 0 ≤ Bs'.getD 8 0)
-    (h10 : Bs.getD 10 0 ≤ Bs'.getD 10 0) : (vsWs op c Bs).sum ≤ (vsWs op c Bs').sum := by
+    (h10 : Bs.getD 10 0 ≤ Bs'.getD 10 0) (h11 : Bs.getD 11 0 ≤ Bs'.getD 11 0) :
+    (vsWs op c Bs).sum ≤ (vsWs op c Bs').sum := by
   have m := fun (A x y : ℕ) (h : x ≤ y) => Nat.div_le_div_right (c := 1000) (Nat.mul_le_mul_left A h)
-  have := m (krVbgA op) _ _ h8; have := m (krVkA op) _ _ h10
+  have := m (krVbgA op) _ _ h8; have := m (krVshA op) _ _ h10; have := m (krVkA op) _ _ h11
   simp only [vsWs, List.sum_cons, List.sum_nil]
   omega
 
@@ -249,23 +231,29 @@ theorem vsWs_mono (op : Opcode) (c : ℕ) {Bs Bs' : List ℕ} (h8 : Bs.getD 8 0 
 theorem vsBsAt_getD8 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
     (B1.VerifySub.vsBsAt W Bvk μ r).getD 8 0 = B1.Tables.vbgMax fs W.vbg := rfl
 
-/-- `verify_keccak`'s bound among `verify_sub`'s callees' (`B1.VerifySub.vsBsWith`). -/
+/-- `verify_shift`'s bound among `verify_sub`'s callees' (`B1.VerifySub.vsBsWith`). -/
 theorem vsBsAt_getD10 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
-    (B1.VerifySub.vsBsAt W Bvk μ r).getD 10 0 = Bvk := rfl
+    (B1.VerifySub.vsBsAt W Bvk μ r).getD 10 0 = W.Bsh := rfl
+
+/-- `verify_keccak`'s bound among `verify_sub`'s callees' (`B1.VerifySub.vsBsWith`). -/
+theorem vsBsAt_getD11 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
+    (B1.VerifySub.vsBsAt W Bvk μ r).getD 11 0 = Bvk := rfl
 
 /-- **`verify_sub`'s instructions of `op` on a tree of B1-d's shape** (`vsTs` at
-`Count.vsWordsOs`), `verify_bus_gkr`'s and `verify_keccak`'s bounds within `39767` and `56404`
-words: at most `vsCountT op` at the arm `μ - 20`. -/
+`Count.vsWordsOs`), `verify_bus_gkr`'s, `verify_shift`'s and `verify_keccak`'s bounds within their ratio words
+(`vsBs0`): at most `vsCountT op` at the arm `μ - 20`. -/
 theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     (hd : d < 14)
-    (h5 : B1.Tables.vbgMax B2C.fs vsWords.vbg ≤ 39767) (h7 : Bvk ≤ 56404)
+    (h5 : B1.Tables.vbgMax B2C.fs vsWords.vbg ≤ vsBs0.getD 8 0) (h6 : vsWords.Bsh ≤ vsBs0.getD 10 0)
+    (h7 : Bvk ≤ vsBs0.getD 11 0)
     {rd : Reader} {t : Tree} {args rets : List E}
     (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs B2C.fs vsWordsOs Bvk μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ (vsCountT op).getD (μ - 20) 0 := by
   have h1 := vs_weight_le op hμ1 hμ2 hd h hv hb
   have h2 := vsWs_mono op (μ - 20) (Bs := B1.VerifySub.vsBsAt vsWordsOs Bvk μ r)
-    (Bs' := vsBs0) (by rw [vsBsAt_getD8]; exact h5) (by rw [vsBsAt_getD10]; exact h7)
+    (Bs' := vsBs0) (by rw [vsBsAt_getD8]; exact h5) (by rw [vsBsAt_getD10]; exact h6)
+    (by rw [vsBsAt_getD11]; exact h7)
   have h3 := vsCountT_eq op _ (by omega : μ - 20 < 11)
   have h4 := om_eq op (i := 0) (by norm_num)
   simp only [omNames, List.getD_cons_zero] at h4

@@ -28,11 +28,11 @@ def osWordsLen (c : OsCfg) : ℕ :=
 def osPreQ (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=
   let fin := lvl = c.yrLevel
   let rt := osRates c lvl s
-  let f := osRounds c true lv.foldsOff lv.folds rt.2
+  let f := osRounds c lv.foldsOff lv.folds rt.2
   let m := if fin then osFinalMsg c lv f.2 else osCommit c lvl lv f.2
   let gr := osQGrind m.2
   let sq := osPositions c lvl gr.2
-  let la := if fin then (([] : List Stmt), sq.2) else osLam sq.2
+  let la := if fin then (([] : List Stmt), sq.2) else osLam c sq.2
   let h := if fin then osHsFinal c lv la.2 else osHsMid c lvl lv la.2
   h.2
 

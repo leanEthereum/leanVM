@@ -194,8 +194,8 @@ theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
     (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (slOf σ K rx rs)) {c : ℕ}
     (hc : c < lg σ 6) :
     kidStmt rd σ c =
-      ⟨⟨(List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),
-        (List.range (K c).es).map fun j => sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j),
+      ⟨⟨(List.range (K c).ex).map fun j => claimAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),
+        (List.range (K c).es).map fun j => claimAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j),
         daDigestAt rd σ c⟩,
        deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩ := by
   have hT := MF.total.2

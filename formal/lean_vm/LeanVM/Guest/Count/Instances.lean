@@ -3,7 +3,7 @@
 
   The budget's static hypotheses at the deployed frame sizes, from the certificate families: the
   words of `main`'s statically bounded callees and of its non-static callees' static callees
-  (`mainStatics`). `main`'s callees' instruction counts (`mainCounts`) are `Budget/MvCount`'s;
+  (`mainStatics`). `main`'s callees' instruction counts (`mainCounts`) are `Budget/DeployedBudget`'s;
   `open_stacked`'s callees' words (`osLeafBounds`) are `Count/VsOsAll`'s.
 -/
 

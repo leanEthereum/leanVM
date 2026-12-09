@@ -17,7 +17,6 @@ public import LeanVM.Guest.B1.Main.AggAtTB
 import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.AggAtT
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Da.Witness
 import LeanVM.Guest.B1.Main.AggComplete
@@ -43,7 +42,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDT Returns)
 /-- **`main`'s callees' predicates for the budget.** -/
 def mainPredsH (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
     MainPreds :=
-  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd, aggHonest w.children.length,
+  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd, aggHonest w.children.length w.batchingHints,
     L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
       (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
 
@@ -166,7 +165,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => (aggHonest (hm fs fp iv s w).nc t ∧
+        (fun rd t => (aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints) ∧ t.Every (ExactAt coreProgram rd))
         (aggB fs SB SK (hm fs fp iv s w).nc) := by
   intro hnc
@@ -181,9 +180,9 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
     exact hpt
   have hdst := mem_hLmain fs fp iv s w (i := 9) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
-  have := aggregate_claims_completeAtTBRE fs cert SB SK h25 h26 h27 hbs
+  have := aggregate_claims_completeAtTBR fs cert SB SK h25 h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
-    (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
+    (by rw [List.length_map]) hrl hb.2 (fun _ => 0) (fun rd hM => hkids_words fs fp hbl hrel hM)
     (fun rd _ hM => hLmain_winTabs fs fp hM) (hLmain_tabsIn fs fp) hdst
   exact this.lowMono (by norm_num)
 
@@ -258,7 +257,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp iv s w).a77 = gen ^ mfB fs fp iv s w 0 := rfl
   have hn' : (hm fs fp iv s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp iv s w).xd = claimListDigest xmssClaimValues s.claims.xmss := rfl
+  have hd : (hm fs fp iv s w).xd = claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss := rfl
   unfold MainGoalClXTB clHonest
   rw [ha, hn', hd, xmssList_cells]
   exact key.lowMono (by norm_num)
@@ -294,7 +293,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp iv s w).a80 = gen ^ mfB fs fp iv s w 1 := rfl
   have hn' : (hm fs fp iv s w).nls = s.claims.sphincs.length := rfl
-  have hd : (hm fs fp iv s w).sd = claimListDigest sphincsClaimValues s.claims.sphincs := rfl
+  have hd : (hm fs fp iv s w).sd = claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs := rfl
   unfold MainGoalClSTB clHonest
   rw [ha, hn', hd, sphincsList_cells]
   exact key.lowMono (by norm_num)

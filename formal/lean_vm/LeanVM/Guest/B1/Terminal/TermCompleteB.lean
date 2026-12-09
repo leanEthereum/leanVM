@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Terminal.TermCompleteB
 
   **`check_opening_terminal` is complete, placed, within a bound** (`CompleteAtB`): its frame, its
-  five buffers (`177` words) and its 101 callees' bounds, before the memory.
+  four buffers (`136` words) and its callees' bounds, before the memory.
 -/
 
 module
@@ -72,8 +72,8 @@ structure TermFacts (κ : ℕ) (Lin : Main.Layout) (D : TermData) : Prop where
   zl : D.zs.length ≤ 34
   cl : D.chis.length ≤ 34
   xl : D.x.length ≤ 32
-  τl : D.τ + 5 ≤ 34
-  rl : D.ringPoint.length = D.τ + 5
+  τl : D.τ + 6 ≤ 34
+  rl : D.ringPoint.length = D.τ + 6
   cf : D.coeffs.length = 64
   gmu : D.gmu = gen ^ D.zs.length
   gz : D.gzcn = gen ^ D.chis.length
@@ -84,7 +84,8 @@ structure TermFacts (κ : ℕ) (Lin : Main.Layout) (D : TermData) : Prop where
   KC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31
   OF : ∀ c < Tables.nCommittedCols, D.OF.getD c 0 < 2 ^ 32 ∧ 2 ^ D.KC.getD c 0 ∣ D.OF.getD c 0
   rd : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex D.B.zeta)) D.zs ∧
-    ReadsAt rd (ofK (addressOfIndex D.B.chi)) D.chis ∧ ReadsAt rd (ofK (addressOfIndex D.B.pt1)) (p1Of D.x)
+    ReadsAt rd (ofK (addressOfIndex D.B.chi)) D.chis ∧
+    ReadsAt rd (ofK (addressOfIndex D.B.pt1)) (p1Of D.x)
   odl : D.ood.length ≤ 30
   gm : D.gm = gen ^ D.ood.length
   rdO : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex D.B.oz)) D.ood
@@ -102,19 +103,19 @@ end LeanVM.Guest.B1.VerifySub
 direction of `MeaningTerminal`, its hypotheses above), with the size at most
 
   `fs fn_idx% «check_opening_terminal» + 136 + 3·Beqc + (32·K15 + fs "check_opening_terminal_loop0")
-    + (fs fn_idx% «selector_tables» + 512) + 110·Bcs + (fs fn_idx% «ring_switch_weight» + termRswChain + Brs)`
+    + (fs fn_idx% «selector_tables» + 512) + N_COMMITTED_COLS·Bcs + (fs fn_idx% «ring_switch_weight» + termRswChain + Brs)`
 
 (`completeAt_flatDepRBPR`, the callees within `termBs`, `termKids_completeB`). The pure callees'
 words are fs-generic hypotheses, in the forms the words certificates give at `B2C.fs`:
 
-* `hEqc`: `eq_prefix_chain` within `Beqc` (`TotalLe`, constant; its certificate: `160`), three calls;
+* `hEqc`: `eq_prefix_chain` within `Beqc` (`TotalLe`, constant), three calls;
 * `hL15`: `check_opening_terminal_loop0`'s run within `K15` per unit of its end's exponent and its
   one phantom frame (`TotalLeOn … LoopPre`, as `Count.wSKt_totalLeOn`; its certificate: `19`); its
   end is `g^m`, `m ≤ 32`, so `32·K15` and its frame (its frame alone when skipped, `m = 1`);
 * `hCsF`: each `column_selector__L{κ}`, `κ < 31`, has its frame within `Bcs` (it has no buffer and
-  no callee: `cs_completeAtB`), `110` calls;
+  no callee: `cs_completeAtB`), one call per committed column;
 * `hrs`: `rs_eq_run`'s callees' words and its own on at most `34` coordinates within `Brs` (`RsBound`; it has no words
-  certificate), through `ring_switch_weight` (`rsw_completeAtB`, its bound's chain term `64·(τ + 6) ≤ termRswChain` a slack);
+  certificate), through `ring_switch_weight` (`rsw_completeAtB`, its bound's chain term `64·(τ + 7) ≤ termRswChain` a slack);
 * `selector_tables` within its frame and buffer (`selector_tables_completeAtB`: `512`).
 -/
 
@@ -135,7 +136,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- **A prefix chain, complete, placed, within `Beqc`**, `eq_prefix_chain`'s
 words at most `Beqc`. -/
 theorem eqc_kid_completeB (κ : ℕ) (hκ : 6 ≤ κ) {b ba bb : ℕ} {s : E} {as bs : List E} {cg : E}
-    {L : Main.Layout} (hn : as.length ≤ 34) (hbs : bs.length = as.length) (hcg : cg = gen ^ as.length)
+    {L : Main.Layout} (hn : as.length ≤ 40) (hbs : bs.length = as.length) (hcg : cg = gen ^ as.length)
     (hrd : ∀ rd, LowDef κ rd → MemL rd L → ReadsAt rd (ofK (addressOfIndex ba)) as ∧ ReadsAt rd (ofK (addressOfIndex bb)) bs)
     (hR : ∀ i, (ba ≤ i ∧ i < ba + as.length) ∨ (bb ≤ i ∧ i < bb + as.length) → RegionL L i)
     {Beqc : ℕ} (hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ => Beqc) :
@@ -211,16 +212,17 @@ def termBs (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) : List ℕ :=
 theorem termBs_sum (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) :
     (termBs fs Beqc K15 Bcs Brs).sum = 3 * Beqc + (32 * K15 + fs
         fn_idx% «check_opening_terminal_loop0») +
-      (fs fn_idx% «selector_tables» + 512) + 110 * Bcs + (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs) := by
+      (fs fn_idx% «selector_tables» + 512) + Tables.nCommittedCols * Bcs +
+        (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs) := by
   simp only [termBs, List.sum_append, List.sum_cons, List.sum_nil, List.sum_replicate,
-    smul_eq_mul, Tables.nCommittedCols]
+    smul_eq_mul]
   omega
 
 /-- **The terminal's callees are complete, placed, within `termBs`.** -/
 theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)
     (hzl : D.zs.length ≤ 34) (hcl : D.chis.length ≤ 34) (hxl : D.x.length ≤ 32)
-    (hτ : D.τ + 5 ≤ 34) (hrl : D.ringPoint.length = D.τ + 5)
+    (hτ : D.τ + 6 ≤ 34) (hrl : D.ringPoint.length = D.τ + 6)
     (hcf : D.coeffs.length = 64) (hgmu : D.gmu = gen ^ D.zs.length)
     (hgz : D.gzcn = gen ^ D.chis.length) (hglm : D.glm = gen ^ D.m) (hgtau : D.gtau = gen ^ D.τ)
     (_hm1 : 1 ≤ D.m) (hm : D.m ≤ 32) (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31)
@@ -236,9 +238,9 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
     (hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs)
     (hrs : RsBound fs Brs) :
     KidsDepB fs cert κ (termKids Lin D b0) (termBs fs Beqc K15 Bcs Brs) := by
-  have hpl : (p1Of D.x).length = 39 := p1Of_length (by simp only [termPointCap]; omega)
-  have hpt : (padPoint D.x).length = 39 := padPoint_length (by simp only [termPointCap]; omega)
-  have hw32 : word 32 0 = gen ^ 5 := word_two_pow (a := 5) (by decide)
+  have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
+  have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
+  have hw64 : slotW = gen ^ 6 := word_two_pow (a := 6) (by decide)
   unfold termKids termBs
   refine KidsDepB.append (KidsDepB.append ?_ ?_) ?_
   · refine ⟨fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩, fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩,
@@ -285,10 +287,10 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
     rwa [List.length_map, List.length_range] at h
   · refine ⟨fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩,
       fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩, trivial⟩
-    · have e2 : D.gtau * word 32 0 = gen ^ (D.τ + 5) := by rw [hgtau, hw32, ← pow_add]
+    · have e2 : D.gtau * slotW = gen ^ (D.τ + 6) := by rw [hgtau, hw64, ← pow_add]
       show CompleteAtB fs cert κ fn_idx% «ring_switch_weight» _
         [ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), ofK (addressOfIndex D.B.ct),
-          D.gtau * word 32 0] _ _
+          D.gtau * slotW] _ _
       rw [e2]
       exact (rsw_completeAtB κ (by omega) hrl (by simp; omega) hcf hrs).mono le_rfl
         (by omega)
@@ -302,7 +304,8 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
 def termBound (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) : ℕ :=
   fs fn_idx% «check_opening_terminal» + 136 + 3 * Beqc + (32 * K15 + fs
       fn_idx% «check_opening_terminal_loop0») +
-    (fs fn_idx% «selector_tables» + 512) + 110 * Bcs + (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs)
+    (fs fn_idx% «selector_tables» + 512) + Tables.nCommittedCols * Bcs +
+      (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs)
 
 end
 end LeanVM.Guest.B1.VerifySub

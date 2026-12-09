@@ -14,12 +14,14 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # The fold rounds, honestly
 
-* `OsSt.Below`: the state's carried values and materializations lie below its next free value.
+* `OsSt.Below`: the state's carried values (its token, cursor, claim) and materializations lie
+  below its next free value.
 * `osCurS_blk`, `osMatS_blk`: a materialized pointer (the cursor; a fixed buffer's, as the plan
   says) at its values (`matVal`, `matPVal`), the base times `g^off`, the materializations kept.
-* `roundRets`: what a fold round returns on the carried capacity, the cursor, the claim and its
-  five words (`opening_round`'s meaning's formula).
-* `roundsTr`: the capacity and claim after `n` rounds; `RoundsMem`: what the memory holds for them;
+* `roundState`, `roundClaimOf`: the state a fold round leaves from the sponge's state `S` and its
+  five words, and its claim (`opening_round`'s meaning's formula). The guest's tokens are any
+  words: on the completeness side's free reader a `KECCAK` holds of any words.
+* `roundsTr`: the state and claim after `n` rounds; `RoundsMem`: what the memory holds for them;
   `RoundsOut`: what they leave (`Whir/CRoundsA` proves the inline rounds).
 -/
 
@@ -36,22 +38,15 @@ variable {C : CallRel} {rd : Reader}
 
 /-- The state's carried values and materializations lie below its next free value. -/
 structure OsSt.Below (st : OsSt) : Prop where
-  fs : ∀ f ∈ st.fs, f < st.k
+  tok : st.tok < st.k
   cb : st.cb < st.k
   claim : st.claim < st.k
   mats : MatsBelow st.k st.mats
 
-/-- The carried capacity's values. -/
-def OsSt.fsv (σ : Val) (st : OsSt) : List E := st.fs.map fun i ↦ σ (.n i)
-
+/-- The carried token, claim and cursor on a valuation agreeing below the next free value. -/
 theorem OsSt.agree {st : OsSt} (hb : st.Below) {σ σ' : Val} (ha : AgreeBelow st.k σ σ') :
-    st.fsv σ' = st.fsv σ ∧ st.F σ' = st.F σ ∧ σ' (.n st.claim) = σ (.n st.claim) ∧
-      st.cur σ' = st.cur σ := by
-  have hfsv : st.fsv σ' = st.fsv σ :=
-    List.map_congr_left fun f hf ↦ ha f (hb.fs f hf)
-  refine ⟨hfsv, ?_, ha _ hb.claim, ?_⟩
-  · simp only [OsSt.F]; exact congrArg (fun l ↦ (⟨l, []⟩ : Fs)) hfsv
-  · simp only [OsSt.cur, ha _ hb.cb]
+    σ' (.n st.tok) = σ (.n st.tok) ∧ σ' (.n st.claim) = σ (.n st.claim) ∧ st.cur σ' = st.cur σ :=
+  ⟨ha _ hb.tok, ha _ hb.claim, by simp only [OsSt.cur, ha _ hb.cb]⟩
 
 /-! ## Materialized pointers -/
 
@@ -122,24 +117,24 @@ theorem osMatS_k (P : List (ℕ × ℕ × ℕ)) (base off : ℕ) (s : OsSt) :
 
 /-! ## One round -/
 
-/-- A fold round's returns (`opening_round`, inline) on the capacity `fs`, the cursor, the claim and its five words. -/
-def roundRets (fs : List E) (cur claim : E) (xs : List E) : List E :=
+/-- The round's point coordinate `α`, then its `α`, `β`, from the state `S` and its five words. -/
+def roundChs (S : KeccakState) (xs : List E) : E × E × E :=
   let m := [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]
   let n2 := xs.getD 4 0
-  let ga := rdG2 fs m n2
-  let gb := ga.2.squeeze
-  gb.2.cap ++ [cur * gen ^ 5, roundClaim claim ga.1 gb.1
-    (xs.getD 0 0) (xs.getD 1 0) (xs.getD 2 0) (xs.getD 3 0)]
+  ((rdG2 S m n2).1, (rdG2 S m n2).1, (rdG2 S m n2).2.squeeze.1)
 
-/-- The round's point coordinate `α`, then its `α`, `β`. -/
-def roundChs (fs xs : List E) : E × E × E :=
-  let m := [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]
-  let n2 := xs.getD 4 0
-  ((rdG2 fs m n2).1, (rdG2 fs m n2).1, (rdG2 fs m n2).2.squeeze.1)
+/-- The state a fold round (`opening_round`, inline) leaves, after `β`. -/
+def roundState (S : KeccakState) (xs : List E) : KeccakState :=
+  (rdG2 S [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0] (xs.getD 4 0)).2.squeeze.2.state
+
+/-- The claim a fold round leaves (`opening_round`'s meaning's formula). -/
+def roundClaimOf (S : KeccakState) (claim : E) (xs : List E) : E :=
+  roundClaim claim (roundChs S xs).1 (roundChs S xs).2.2 (xs.getD 0 0) (xs.getD 1 0) (xs.getD 2 0)
+    (xs.getD 3 0)
 
 /-- The round's grind passes. -/
-def RoundGrinds (fs xs : List E) : Prop :=
-  (rdS2 fs [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]).GrindOk
+def RoundGrinds (S : KeccakState) (xs : List E) : Prop :=
+  (rdS2 S [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]).GrindOk
     _root_.LeanVM.Parameters.Whir.foldGrindingBits (xs.getD 4 0)
 
 theorem osMat_ptr_lt (base off k : ℕ) (hb : base < k) : (osMat base off k).2.1 < (osMat base off k).2.2 := by
@@ -151,36 +146,33 @@ theorem osMatS_ptr_lt (P : List (ℕ × ℕ × ℕ)) (base off : ℕ) (s : OsSt)
 
 /-! ## The rounds -/
 
-/-- **The honest rounds**: from the capacity `fs` and the claim `cl`, on the words `xs`, `n`
-rounds' capacity and claim. -/
-def roundsTr : ℕ → List E → E → List E → List E × E
-  | 0, fs, cl, _ => (fs, cl)
-  | n + 1, fs, cl, xs =>
-    roundsTr n ((roundRets fs 0 cl (xs.take 5)).take 5) ((roundRets fs 0 cl (xs.take 5)).getD 6 0)
-      (xs.drop 5)
+/-- **The honest rounds**: from the state `S` and the claim `cl`, on the words `xs`, `n` rounds'
+state and claim. -/
+def roundsTr : ℕ → KeccakState → E → List E → KeccakState × E
+  | 0, S, cl, _ => (S, cl)
+  | n + 1, S, cl, xs => roundsTr n (roundState S (xs.take 5)) (roundClaimOf S cl (xs.take 5)) (xs.drop 5)
 
 /-- What the memory holds for `n` rounds from `i`: each round's grind passes, its `α` at
 `fch·g^i`, its `α, β` at `coefs·g^(2i)`. -/
-def RoundsMem (rd : Reader) (fch coefs : E) : ℕ → ℕ → List E → E → List E → Prop
+def RoundsMem (rd : K → Option E) (fch coefs : E) : ℕ → ℕ → KeccakState → E → List E → Prop
   | 0, _, _, _, _ => True
-  | n + 1, i, fs, cl, xs =>
-    RoundGrinds fs (xs.take 5) ∧
-      LoadHolds rd (fch * gen ^ i) 0 (roundChs fs (xs.take 5)).1 ∧
-      LoadHolds rd (coefs * gen ^ (2 * i)) 0 (roundChs fs (xs.take 5)).2.1 ∧
-      LoadHolds rd (coefs * gen ^ (2 * i)) 1 (roundChs fs (xs.take 5)).2.2 ∧
-      RoundsMem rd fch coefs n (i + 1) ((roundRets fs 0 cl (xs.take 5)).take 5)
-        ((roundRets fs 0 cl (xs.take 5)).getD 6 0) (xs.drop 5)
+  | n + 1, i, S, cl, xs =>
+    RoundGrinds S (xs.take 5) ∧
+      LoadHolds rd (fch * gen ^ i) 0 (roundChs S (xs.take 5)).1 ∧
+      LoadHolds rd (coefs * gen ^ (2 * i)) 0 (roundChs S (xs.take 5)).2.1 ∧
+      LoadHolds rd (coefs * gen ^ (2 * i)) 1 (roundChs S (xs.take 5)).2.2 ∧
+      RoundsMem rd fch coefs n (i + 1) (roundState S (xs.take 5)) (roundClaimOf S cl (xs.take 5))
+        (xs.drop 5)
 
-/-- What the rounds leave. -/
-structure RoundsOut (σ σ' : Val) (st st' : OsSt) (r : List E × E) (n : ℕ) : Prop where
-  F : st'.F σ' = ⟨r.1, []⟩
+/-- What the rounds leave: the claim `r.2` (`r.1` is the sponge's state, its token free). -/
+structure RoundsOut (σ σ' : Val) (st st' : OsSt) (r : KeccakState × E) (n : ℕ) : Prop where
   cur : st'.cur σ' = st.cur σ * gen ^ (5 * n)
+  /-- The token, the last permutation's (zero) after a round. -/
+  tok : σ' (.n st'.tok) = if n = 0 then σ (.n st.tok) else 0
   claim : σ' (.n st'.claim) = r.2
-  fs : st'.fs.length = 5
   co : st'.co = st.co + 5 * n
   below : st'.Below
   mats : MatsOk σ' st'.mats
-  pad : st'.pad = st.pad
   k : st.k ≤ st'.k
 
 end

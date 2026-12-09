@@ -20,12 +20,12 @@ import LeanVM.Guest.LitRef
 What the budget's instances (`Count/VsWords`, `Count/VsWB`) and `verify_tables`' bounded
 completeness need of `VerifySub/CompleteB`, without its proof's imports.
 
-`VsWords fs`: the words facts of `verify_sub`'s callees' pure callees, at the frame sizes `fs`
+`VsWords fs`: the words facts of `verify_sub`'s callees' pure callees and of `verify_shift`, at the frame sizes `fs`
 (`TotalLe`, `TotalLeOn`), with their constants, and the weights of `verify_tables`' and the
 terminal's callees. `vsStaticS`: the statically bounded callees `Kst` bounds, the grind checks,
 the opening message and the arms of the `squeeze_point_from` and `bus_grind_check` dispatches
 (`armMax`: a dispatch's bound). `VerifySub/CompleteB` adds `open_stacked`'s facts (`VsWordsOs`)
-and the bounds over the sixteen callees.
+and the bounds over the fifteen callees.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -62,7 +62,7 @@ theorem le_armMax (K : FnId → ℕ) {names : List FnId} {f : FnId} (h : f ∈ n
 
 /-- **`verify_sub`'s callees' words facts**, at the frame sizes `fs`: `g_power_of_word`'s (`Bg`),
 the statically bounded callees' (`Kst`), `verify_bus_gkr`'s and `verify_tables`' words interfaces (`vbg`,
-`vt`), `ring_switch_target`'s loop (`B14`),
+`vt`), `verify_shift`'s on a table of height `2^τ`, `0 < τ ≤ 28` (`Bsh`), `ring_switch_target`'s loop (`B14`),
 the terminal's pure callees (`Beqc`,
 `K15`, `Bcs`, `Brs`) — a loop's words per iteration, its run's one phantom frame charged once by the
 `TotalLeOn … LoopPre` fact; and, at the weights `ωv op` (an opcode's instructions per frame), the
@@ -75,6 +75,9 @@ structure VsWords (fs : FnId → ℕ) : Type where
   hst : ∀ g ∈ vsStaticS, TotalLe coreProgram fs g fun _ ↦ Kst g
   vbg : Tables.VbgWords fs
   vt : Tables.VtWords fs
+  Bsh : ℕ
+  hsh : TotalLeOn coreProgram fs fn_idx% «verify_shift»
+    (fun a ↦ ∃ τ, 0 < τ ∧ τ ≤ 28 ∧ a.getD 2 0 = gen ^ τ) fun _ ↦ Bsh
   B14 : ℕ
   hl14 : TotalLeOn coreProgram fs fn_idx% «ring_switch_target_loop0» (fun a ↦ a.getD 0 0 = 1) fun _ ↦
       B14

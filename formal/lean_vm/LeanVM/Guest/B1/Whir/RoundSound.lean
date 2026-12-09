@@ -8,22 +8,25 @@ module
 
 public import LeanVM.Guest.B1.Whir.Round
 public import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.B1.Bits.Grind
-import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.B1.Bits.GrindT
+public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Bits.MeaningP
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Data.List.GetD
 
 /-!
 # The inline fold round, soundly
 
-`GcOk C rd σ`: every inline `grind_check` holding at `σ` passes its proof of work (`gcOk_of`, on a
-memory image whose tables hold the windows). `osRoundCore_mean`: the round's statements at `σ`,
-its capacity cells `cap` holding `fs`, the zero run's cells past its first zero, give
-`MeaningOpeningRound` on the words `fs ++ [cb·g^co, claim, tabs, fold_challenges·g^i,
-round_coefs·g^(2i)]` and the capacity after `β`, the cursor five words on and the folded claim.
+`GcOk C rd σ`: every inline `grind_check` holding at `σ` passes its proof of work (`gcOk_of`,
+where every deployed grind's expansion is sound). `osRoundCore_mean`: on a table's reader, the
+round's statements at `σ`, its token naming `S`, the zero run's cells zero (`PadZ`), give
+`MeaningOpeningRound rd S` on the words `[tok, cb·g^co, claim, tabs, fold_challenges·g^i,
+round_coefs·g^(2i)]` and the token after `β`, the cursor five words on and the folded claim. A
+permutation's atom is its words' `PermR` (`stmtOk_osKeccak`), its message the scalars' cells then
+zeros (`osMsg_tag`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -77,91 +80,108 @@ theorem gcPre_flat (b : ℕ) : (gcPre b).all Stmt.flat = true := by
 theorem gcInlineT_flat (b o : ℕ) (w tabs : V) : (gcInlineT b o w tabs).all Stmt.flat = true :=
   renameList_flat _ _ (gcPre_flat b)
 
-/-- **Inline grinds pass** on a memory image of `2^κ ≥ 2^11` words. -/
-theorem gcOk_of {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) : GcOk C L.read σ := by
+/-- **Inline grinds pass** on a reader where every deployed grind's expansion passes its proof
+of work (`gcInline_sound` on a memory image of `2^κ ≥ 2^11` words). -/
+theorem gcOk_of (hs : ∀ b ∈ grindBitsDeployed, ∀ (σ : Val) (o : ℕ) (w tabs : V),
+    WinTabs rd (σ tabs) → Stmt.HoldsList C rd σ (gcInlineT b o w tabs) True (fun _ ↦ True) →
+      ((σ w).limb 0).lane.toNat % 2 ^ b = 0) : GcOk C rd σ := by
   intro b o w tabs hb ht h
-  have hh := (holdsList_flat (C := C) (rd := L.read) (σ := σ) _ (gcInlineT_flat b o w tabs) True
-    (fun _ ↦ True)).mpr ⟨h, trivial⟩
-  exact (gcInline_sound hκ hκ11 L hb ht hh).1
+  exact hs b hb σ o w tabs ht ((holdsList_flat (C := C) (rd := rd) (σ := σ) _
+    (gcInlineT_flat b o w tabs) True (fun _ ↦ True)).mpr ⟨h, trivial⟩)
 
-/-- **A fold round inline gives `opening_round`'s meaning.** -/
-theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
-    {b p cb co claim i : ℕ} {cap : List ℕ} {f0 f1 f2 f3 f4 : E}
-    (hcap : cap.map (fun j ↦ σ (.n j)) = [f0, f1, f2, f3, f4])
-    (hp : σ (.n (p + 1)) = 0 ∧ σ (.n (p + 2)) = 0 ∧ σ (.n (p + 3)) = 0 ∧ σ (.n (p + 4)) = 0)
-    (hok : AllOk C rd σ (osRoundCore c b p cb co claim i cap)) :
-    MeaningOpeningRound rd
-      [f0, f1, f2, f3, f4, σ (.n cb) * gen ^ co, σ (.n claim), σ (.n osTabs),
+/-- The zero run's cells, the head's constants: a permutation's zero message cells read them. -/
+def PadZ (σ : Val) (c : OsCfg) : Prop := σ (.n (osZ c)) = 0 ∧ σ (.n (osZ c + 1)) = 0
+
+/-- A permutation's message cells read through `σ`: the scalars' cells, then zeros. -/
+theorem osMsg_map {xs : List ℕ} {z : ℕ} (hz : σ (.n z) = 0) (hz1 : σ (.n (z + 1)) = 0)
+    (hl : xs.length ≤ 8) :
+    (osMsg xs z).map (fun j ↦ σ (.n j)) =
+      xs.map (fun j ↦ σ (.n j)) ++ List.replicate (9 - xs.length) 0 := by
+  apply List.ext_getElem (by simp [osMsg]; omega)
+  intro i h1 h2
+  simp only [osMsg, List.map_map, List.getElem_map, List.getElem_range, Function.comp_apply]
+  by_cases hi : i < xs.length
+  · rw [List.getElem_append_left (by simpa using hi)]
+    simp [hi]
+  · rw [List.getElem_append_right (by simpa using hi)]
+    simp only [hi, ↓reduceIte, List.getElem_replicate]
+    split_ifs <;> assumption
+
+theorem osMsg_length (xs : List ℕ) (z : ℕ) : (osMsg xs z).length = 9 := by simp [osMsg]
+
+/-- **The sponge's `KECCAK` holds** exactly when its words are one permutation's. -/
+theorem stmtOk_osKeccak {ins : List ℕ} {tok out : ℕ} (h9 : ins.length = 9) :
+    StmtOk C rd σ (osKeccak ins tok out) ↔
+      PermR rd (σ (.n tok)) (ins.map fun j ↦ σ (.n j)) (σ (.n out)) (σ (.n (out + 1)))
+        (σ (.n (out + 2))) := by
+  simp only [osKeccak, StmtOk, Atom.Holds, PermR, List.length_map, h9, osRun, List.range_succ,
+    List.range_zero, List.map_cons, List.map_nil, List.map_map, Function.comp_def,
+    List.nil_append, List.cons_append, List.length_cons, List.length_nil, Nat.add_zero, true_and,
+    Nat.reduceAdd, Nat.le_refl]
+
+/-- The message words of a permutation of the scalars `ps` (their cells read through `σ`). -/
+theorem osMsg_tag {xs : List ℕ} {z : ℕ} (hz : σ (.n z) = 0) (hz1 : σ (.n (z + 1)) = 0)
+    {ps : List (E × ℕ)} (hl : xs.length = 2 * ps.length) (hp : ps.length ≤ 4)
+    (hx : xs.map (fun j ↦ σ (.n j)) = ps.flatMap fun p ↦ [p.1, word 0 p.2]) :
+    (osMsg xs z).map (fun j ↦ σ (.n j)) = permMsgs ps := by
+  rw [osMsg_map hz hz1 (by omega), hx, ← tagMsgs_eq ps hp, tagMsgs, hl]
+
+/-- **A fold round inline gives `opening_round`'s meaning**, on a table's reader, from the token
+naming `S`: its arguments the token, the cursor `cb·g^co`, the claim, the window table and the
+slots of `α` and of `α, β`; its returns the token after `β`, the cursor five words on and the
+folded claim. -/
+theorem osRoundCore_mean (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hgc : GcOk C rd σ)
+    (hwt : WinTabs rd (σ (.n osTabs))) (hz : PadZ σ c) {b cb co claim i tok : ℕ}
+    {S : KeccakState} (ht : rd.TokenOf (σ (.n tok)) S)
+    (hok : AllOk C rd σ (osRoundCore c b cb co claim i tok)) :
+    MeaningOpeningRound rd S
+      [σ (.n tok), σ (.n cb) * gen ^ co, σ (.n claim), σ (.n osTabs),
         σ (.n (osFch c)) * gen ^ i, σ (.n (osCoefs c)) * gen ^ (2 * i)]
-      ((List.range 5).map (fun j ↦ σ (.n (osRoundC b + 8 + j))) ++
-        [σ (.n cb) * gen ^ co * gen ^ 5, σ (.n (osRoundD b + 9))]) := by
-  obtain ⟨p1, p2, p3, p4⟩ := hp
-  obtain ⟨c0, c1, c2, c3, c4, rfl⟩ : ∃ c0 c1 c2 c3 c4, cap = [c0, c1, c2, c3, c4] := by
-    match cap, hcap with
-    | [c0, c1, c2, c3, c4], _ => exact ⟨c0, c1, c2, c3, c4, rfl⟩
-  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hcap
-  obtain ⟨h0, h1, h2, h3, h4⟩ := hcap
+      [σ (.n (osRoundC b + 2)), σ (.n cb) * gen ^ co * gen ^ 5, σ (.n (osRoundD b + 9))] := by
+  obtain ⟨z0, z1⟩ := hz
   unfold osRoundCore at hok
   simp only [allOk_append] at hok
   obtain ⟨hrd, hka, hg, hkc⟩ := hok
   simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
     List.cons_append, List.flatten_cons, List.flatten_nil, List.append_nil, allOk_cons, allOk_nil,
-    and_true, stmtOk_atom, holds_load, holds_copy, holds_const, osLd, osCp, osCst] at hrd
+    and_true, stmtOk_atom, holds_load, holds_copy, holds_const, osLd, osCp, osCst, Nat.mul_zero,
+    Nat.add_zero, Nat.reduceMul, Nat.reduceAdd, Nat.add_assoc] at hrd
   obtain ⟨lu, cu, ku, lw, cw, kw, lc0, cc0, kc0, lc1, cc1, kc1⟩ := hrd
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_copy, holds_const,
-    osLd, osCp, osCst, osKeccak] at hka
+    osLd, osCp, osCst] at hka
   obtain ⟨kA, ln, cn, kn, kB⟩ := hka
-  have G := hgc foldGrind (b + 46) (.n (b + 33 + 1)) (.n osTabs) (by decide) hwt hg
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_mul, holds_add,
-    osLd, osMul, osAdd, osKeccak] at hkc
+    osLd, osMul, osAdd] at hkc
   obtain ⟨kC, sα, sα', sβ, m0, a1, a2, m3, a4, a5, m6, a7, m8, a9⟩ := hkc
-  set u0 := σ (.n (b + 5))
-  set w := σ (.n (b + 8))
-  set x0 := σ (.n (b + 11))
-  set x1 := σ (.n (b + 14))
-  set n2 := σ (.n (b + 30))
+  rw [stmtOk_osKeccak (osMsg_length _ _)] at kA kB kC
+  set u0 := σ (.n b)
+  set w := σ (.n (b + 3))
+  set x0 := σ (.n (b + 6))
+  set x1 := σ (.n (b + 9))
+  set n2 := σ (.n (b + 15))
+  set ps : List (E × ℕ) := [(u0, dsObserve), (w, dsObserve), (x0, dsObserve), (x1, dsObserve)]
   -- the four scalars' permutation
-  have oA := (keccakA_perm kA).2.2
-  simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, cu, ku, cw, kw, cc0, kc0,
-    cc1, kc1, h0, h1, h2, h3, h4] at oA
-  set S1 := permOf [u0, word 0 1, w, word 0 1, x0, word 0 1, x1, word 0 1, f0, f1, f2, f3, f4]
-  have oA' : ∀ k (hk : k < 13), σ (.n (b + 17 + k)) = cellsOfState S1 false ⟨k, hk⟩ := fun k hk ↦ by
-    simpa [osRun] using outs_eq oA ⟨k, hk⟩ (by simp [osRun, hk])
+  rw [osMsg_tag z0 z1 (ps := ps) rfl (by simp [ps])
+    (by simp [ps, cu, ku, cw, kw, cc0, kc0, cc1, kc1, word_dsObserve])] at kA
+  obtain ⟨-, -, t1⟩ := kA.sound (s := ⟨S, ps⟩) hf hrows (by simp [ps]) ht
   -- the nonce's permutation
-  have hs2 : rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1] =
-      ⟨[f0, f1, f2, f3, f4], [(u0, dsObserve), (w, dsObserve), (x0, dsObserve), (x1, dsObserve)]⟩ := by
+  rw [osMsg_tag z0 z1 (ps := [(n2, dsPowNonce)]) rfl (by simp)
+    (by simp [cn, kn]; rfl)] at kB
+  have hN : (⟨(⟨S, ps⟩ : Fs).perm, [(n2, dsPowNonce)]⟩ : Fs).perm =
+      (rdS2 S [u0, w, x0, x1]).nonceState n2 := by
     rw [rdS2, absorbAll_four]
-  have hN : (rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2 =
-      permOf [n2, word 0 4, 0, 0, 0, 0, 0, 0, cellsOfState S1 false 8, cellsOfState S1 false 9,
-        cellsOfState S1 false 10, cellsOfState S1 false 11, cellsOfState S1 false 12] := by
-    rw [hs2]
-    simp [Fs.nonceState, Fs.absorb, rateScalars, perm_eq_cells, pendCells, capOf, scalarCells_eq, S1]
-    rfl
-  have oB := (keccakA_perm kB).2.2
-  simp only [List.map_cons, List.map_nil, cn, kn, p1, p2, p3, p4] at oB
-  rw [oA' 8 (by decide), oA' 9 (by decide), oA' 10 (by decide), oA' 11 (by decide),
-    oA' 12 (by decide)] at oB
-  rw [show (⟨8, _⟩ : Fin 13) = 8 from rfl, show (⟨9, _⟩ : Fin 13) = 9 from rfl,
-    show (⟨10, _⟩ : Fin 13) = 10 from rfl, show (⟨11, _⟩ : Fin 13) = 11 from rfl,
-    show (⟨12, _⟩ : Fin 13) = 12 from rfl, ← hN] at oB
-  have oB' : ∀ k (hk : k < 13), σ (.n (b + 33 + k)) =
-      cellsOfState ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2) false ⟨k, hk⟩ := fun k hk ↦ by
-    simpa [osRun] using outs_eq oB ⟨k, hk⟩ (by simp [osRun, hk])
+    simp [Fs.nonceState, Fs.absorb, rateScalars, ps]
+  obtain ⟨a1', a2', t2⟩ := kB.sound (s := ⟨(⟨S, ps⟩ : Fs).perm, [(n2, dsPowNonce)]⟩) hf hrows
+    (by simp) t1
+  rw [hN] at a1' a2' t2
   have hb7 : foldGrind ≠ 0 := by decide
   have hfg : _root_.LeanVM.Parameters.Whir.foldGrindingBits = foldGrind := rfl
-  obtain ⟨gok, hα, hs3⟩ := grindSqueeze_cells hb7 n2 _ _ (oB' 0 (by decide)) (oB' 1 (by decide)) G
+  obtain ⟨gok, hα, hs3⟩ := grindSqueeze_cells hb7 n2 _ _ a1' a2'
+    (hgc foldGrind (b + 21) (.n (b + 19)) (.n osTabs) (by decide) hwt hg)
   -- the squeeze of `β`
-  have oC := (keccakA_perm kC).2.2
-  simp only [List.map_cons, List.map_nil, p1, p2, p3, p4] at oC
-  rw [oB' 8 (by decide), oB' 9 (by decide), oB' 10 (by decide), oB' 11 (by decide),
-    oB' 12 (by decide)] at oC
-  have hsq : ((⟨capOf ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2), []⟩ : Fs)).perm = permOf ([0, 0, 0, 0, 0, 0, 0, 0] ++ capOf ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2)) := by
-    rw [perm_eq_cells _ (by simp)]; rfl
-  have oC' : ∀ k (hk : k < 13), σ (.n (osRoundC b + k)) =
-      cellsOfState ((⟨capOf ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2), []⟩ : Fs)).perm false ⟨k, hk⟩ := by
-    intro k hk
-    rw [hsq]
-    simpa [osRun, capOf] using outs_eq oC ⟨k, hk⟩ (by simp [osRun, hk])
+  rw [osMsg_tag z0 z1 (ps := []) rfl (by simp) (by simp)] at kC
+  obtain ⟨b1, t3, -⟩ := kC.squeeze (s := ⟨(rdS2 S [u0, w, x0, x1]).nonceState n2, []⟩) hf hrows
+    (by simp) t2
   refine ⟨u0, w, x0, x1, n2, ?_, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
@@ -172,30 +192,12 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
     · simpa using lc0
     · simpa using lc1
     · simpa using ln
-  · simp only [rdG2, hfg, hα, hs3, Fs.squeeze]
-    have q0 : σ (.n (osRoundC b)) =
-        cellsOfState ((⟨capOf ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2), []⟩ : Fs)).perm
-          false 0 := oC' 0 (by decide)
-    have hcapP : capOf ((⟨capOf ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2), []⟩ : Fs)).perm =
-        (List.range 5).map (fun j ↦ σ (.n (osRoundC b + 8 + j))) := by
-      have e8 : σ (.n (osRoundC b + 8 + 0)) = _ := oC' 8 (by decide)
-      have e9 : σ (.n (osRoundC b + 8 + 1)) = _ := oC' 9 (by decide)
-      have e10 : σ (.n (osRoundC b + 8 + 2)) = _ := oC' 10 (by decide)
-      have e11 : σ (.n (osRoundC b + 8 + 3)) = _ := oC' 11 (by decide)
-      have e12 : σ (.n (osRoundC b + 8 + 4)) = _ := oC' 12 (by decide)
-      rw [List.range_succ, List.range_succ, List.range_succ, List.range_succ, List.range_succ,
-        List.range_zero]
-      simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil]
-      rw [e8, e9, e10, e11, e12]
-      rfl
-    refine ⟨hfg ▸ gok, ?_, ?_, ?_, ?_⟩
+  · simp only [rdG2, hfg, hα, hs3]
+    refine ⟨hfg ▸ gok, ?_, ?_, ?_, σ (.n (osRoundC b + 2)), t3, ?_⟩
     · rw [loadHolds_mul_gen_pow, Nat.add_zero]; simpa using sα
     · rw [loadHolds_mul_gen_pow, Nat.add_zero]; simpa using sα'
-    · rw [loadHolds_mul_gen_pow, Keccak.challengeOf_cells, ← q0]; simpa using sβ
-    · rw [hcapP]
-      simp only [List.append_cancel_left_eq, List.cons.injEq, and_true]
-      refine ⟨trivial, ?_⟩
-      rw [a9, a1, m0, m8, a7, a4, a2, m3, m6, a5, Keccak.challengeOf_cells, ← q0]
+    · rw [loadHolds_mul_gen_pow, ← b1]; simpa using sβ
+    · rw [a9, a1, m0, m8, a7, a4, a2, m3, m6, a5, ← b1]
       simp only [roundClaim]
 
 end

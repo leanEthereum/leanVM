@@ -38,26 +38,26 @@ open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of
 
 /-! ## The closing rounds -/
 
-theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (cap : List E) (claim : E) :
-    tailRun ((c0, c2) :: rest) cap claim =
-      let s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve
-      let t := tailRun rest s.squeeze.2.cap (c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2))
+theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (S : KeccakState) (claim : E) :
+    tailRun ((c0, c2) :: rest) S claim =
+      let s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve
+      let t := tailRun rest s.squeeze.2.state (c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2))
       (s.squeeze.1 :: t.1, t.2.1, t.2.2) := rfl
 
 /-- **`n` plain closing rounds, backwards.** -/
-theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {cap xs : List E} {os : List (List Opening)}
+theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {S : KeccakState} {xs : List E} {os : List (List Opening)}
     {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
-    (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
-    runTc (sumcheck claim 3 (List.replicate n none)) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some (a, st1) →
+    (∃ sp, (⟨S, []⟩ : Fs).Carries sp) →
+    runTc (sumcheck claim 3 (List.replicate n none)) ⟨⟨S, []⟩, none, xs, os, R⟩ = some (a, st1) →
     ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
-      a = ((tailRun pairs cap claim).1, (tailRun pairs cap claim).2.1) ∧
-      st1 = ⟨⟨(tailRun pairs cap claim).2.2, []⟩, none, xs', os, R⟩
-  | 0, claim, cap, xs, os, R, a, st1, _, h => by
+      a = ((tailRun pairs S claim).1, (tailRun pairs S claim).2.1) ∧
+      st1 = ⟨⟨(tailRun pairs S claim).2.2, []⟩, none, xs', os, R⟩
+  | 0, claim, S, xs, os, R, a, st1, _, h => by
     have e := runTc_ret_inv (α := List E × E) h
     simp only [Prod.mk.injEq] at e
     obtain ⟨rfl, rfl⟩ := e
     exact ⟨[], xs, rfl, rfl, rfl, rfl⟩
-  | n + 1, claim, cap, xs, os, R, a, st1, hc, h => by
+  | n + 1, claim, S, xs, os, R, a, st1, hc, h => by
     rw [List.replicate_succ] at h
     unfold sumcheck at h
     obtain ⟨msg, st2, h1, h2⟩ := runTc_bind_some h
@@ -71,17 +71,17 @@ theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {cap xs : List E} {os : List (L
     simp only at hs1 hs2
     have hxs : xs = [c0, c2] ++ xs2 := by rw [hs1, hs2]; rfl
     rw [hxs] at h1c
-    have hf := runsTo_roundPolyNone ⟨cap, []⟩ claim c0 [c2] 3 rfl (by decide)
+    have hf := runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl (by decide)
     obtain ⟨emsg, est2⟩ := runTc_detTo h1c hf hc
     subst emsg est2
-    set s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve with hs
-    have es : ((⟨cap, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve = s := rfl
+    set s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve with hs
+    have es : ((⟨S, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve = s := rfl
     rw [es] at h2
     have h3 := runTc_sampleE_none h2 rfl
     obtain ⟨p, st3, h4, h5⟩ := runTc_bind_some h3
-    have hc1 : ∃ sp, (⟨s.squeeze.2.cap, []⟩ : Fs).Carries sp := ⟨⟨s.perm, [], none⟩, rfl, rfl, rfl⟩
+    have hc1 : ∃ sp, (⟨s.squeeze.2.state, []⟩ : Fs).Carries sp := ⟨⟨s.perm, [], none⟩, rfl, rfl, rfl⟩
     have h4' : runTc (sumcheck (polyEval [c0, claim + sumE [c2], c2] s.squeeze.1) 3
-        (List.replicate n none)) ⟨⟨s.squeeze.2.cap, []⟩, none, xs2, os, R⟩ = some (p, st3) := h4
+        (List.replicate n none)) ⟨⟨s.squeeze.2.state, []⟩, none, xs2, os, R⟩ = some (p, st3) := h4
     rw [← tail_eval] at h4'
     obtain ⟨pairs, xs', hl, hx, ea, est⟩ := sumcheck_inv n hc1 h4'
     subst ea est
@@ -114,13 +114,13 @@ def words : List E := W.fold ++ [W.nn] ++ tailWords W.pairs
 def qS : KeccakState := (F.absorbAll W.fold dsObserve).nonceState W.nn
 
 /-- The positions. -/
-def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F)) (capOf (W.qS F))) Q
+def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F)) (W.qS F)) Q
 
 /-- The sponge after the positions' squeezes. -/
-def F3 : Fs := ((⟨capOf (W.qS F), []⟩ : Fs).squeezeN (sqCount (128 / d) Q - 1)).2
+def F3 : Fs := ((⟨W.qS F, []⟩ : Fs).squeezeN (sqCount (128 / d) Q - 1)).2
 
-/-- The closing rounds from the claim `claim`: challenges, final claim, capacity. -/
-def tail (claim : E) : List E × E × List E := tailRun W.pairs (W.F3 F d Q).cap claim
+/-- The closing rounds from the claim `claim`: challenges, final claim, state. -/
+def tail (claim : E) : List E × E × KeccakState := tailRun W.pairs (W.F3 F d Q).state claim
 
 end FinW
 
@@ -190,9 +190,9 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
   have eS : (F.absorbAll fold dsObserve).nonceState nn = W0.qS F := rfl
   have hq2 := runTc_runT _ _ _ hq1
   rw [show xs2 = [] ++ xs2 from rfl] at hq2
-  have hcq : ∃ sp, Fs.CarriesGround (capOf (W0.qS F)) (challengeOf (W0.qS F)) sp :=
+  have hcq : ∃ sp, Fs.CarriesGround (W0.qS F) (challengeOf (W0.qS F)) sp :=
     ⟨⟨W0.qS F, [], some (challengeOf (W0.qS F))⟩, rfl, rfl, rfl⟩
-  have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (capOf (W0.qS F))
+  have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (W0.qS F)
     (challengeOf (W0.qS F))) hcq xs2 os R
   rw [eS] at hq2
   rw [hq2] at hfq
@@ -200,7 +200,7 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
   obtain ⟨eqs, est2⟩ := hfq
   subst eqs est2
   have hqs : sqPositions d (fun j ↦ if j = 0 then challengeOf (W0.qS F) else
-      ((⟨capOf (W0.qS F), []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
+      ((⟨W0.qS F, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
       W0.qs F d level.queries := rfl
   rw [hqs] at h
   obtain ⟨root, height, width, row, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
@@ -216,8 +216,8 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
     rwa [Nat.sub_add_cancel hrw] at this
   obtain ⟨hreq0, h⟩ := runTc_require h
   obtain ⟨p, st3, h4, -⟩ := runTc_bind_some h
-  have e3 := squeezeN_mk (capOf (W0.qS F)) (sqCount (128 / d) level.queries - 1)
-  have hc3 : ∃ sp, (⟨((⟨capOf (W0.qS F), []⟩ : Fs).squeezeN (sqCount (128 / d) level.queries - 1)).2.cap,
+  have e3 := squeezeN_mk (W0.qS F) (sqCount (128 / d) level.queries - 1)
+  have hc3 : ∃ sp, (⟨((⟨W0.qS F, []⟩ : Fs).squeezeN (sqCount (128 / d) level.queries - 1)).2.state,
       []⟩ : Fs).Carries sp := by
     rw [eS] at hq1
     obtain ⟨sp, hsp⟩ := runTc_carries hq1
@@ -225,7 +225,7 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
     rw [e3] at hsp
     exact ⟨sp, tcar_none.mp hsp⟩
   have h4' : runTc (sumcheck s.claim 3 (List.replicate mu none))
-      ⟨⟨((⟨capOf (W0.qS F), []⟩ : Fs).squeezeN (sqCount (128 / d) level.queries - 1)).2.cap, []⟩,
+      ⟨⟨((⟨W0.qS F, []⟩ : Fs).squeezeN (sqCount (128 / d) level.queries - 1)).2.state, []⟩,
         none, xs2, orest, R⟩ = some (p, st3) := by
     rw [← e3]; exact h4
   obtain ⟨pairs, xs', hpl, hx, -, -⟩ := sumcheck_inv mu hc3 h4'

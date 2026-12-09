@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ClaimListCLast
 
-  `claim_list_last__L{k}`'s and a frame loop's block's honest valuations.
+  `claim_list_last__L{k}` and a frame loop's block, completely.
 -/
 
 module
@@ -23,13 +23,12 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # The last claims and a group of claims, completely
 
-`clLast_core`: from a state at `sp` after whole blocks `pre` and `6k` cells at `blk`, their tail
-cells canonical, `claim_list_last__L{k}`'s evaluated valuation (`Fwd.ev`, the honest marks
-`tailOrc`) loads them, every atom holds (`Fwd.atoms_holds`), and soundness (`claimLast_sound`)
-names the returns, the digest of `pre ++` the cells. `grp_core`: a frame loop's block (`m` claims)
-at the counter `x` holds when the state after `pre` is at `chain · x^13`, the `6m` cells at
-`entries · x^(6m)`, and the state after them at offset `13` (its stores, `chain_whole` on the block
-without them, `check_filter`).
+`claimLast_complete`: from a state at `sp` after whole blocks `pre` and `4k` cells at
+`blk`, `claim_list_last__L{k}` returns the digest of `pre ++` the cells: its evaluated valuation
+(`Fwd.ev`) loads them, every atom holds (`Fwd.atoms_holds`), and soundness (`claimLast_sound`)
+names the returns. `grp_block`: a frame loop's block (`m` claims) at the counter `x` holds when
+the state after `pre` is at `chain · x^13`, the `4m` cells at `entries · x^(4m)`, and the state
+after them at offset `13` (its stores, `chain_whole` on the block without them, `check_filter`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -82,127 +81,80 @@ theorem cl_cells_unique {blk : E} {cells cells' : List E} (h : ReadsAt rd blk ce
     (h' : ReadsAt rd blk cells') (hl : cells.length = cells'.length) : cells' = cells := by
   rw [readsAt_memRun h, readsAt_memRun h', hl]
 
-/-- A load that is not a tail cell's store is not among a body's stores, when those are
-tail cells' stores. -/
-theorem load_notS {S : List Atom} {ep : V} {c m : ℕ} (hS : ∀ a ∈ S, a ∈ tailStores ep c m) {d p : V}
-    {o : ℕ} (h : Atom.load d p o ∉ tailStores ep c m) : Atom.load d p o ∉ S := fun hm => h (hS _ hm)
-
-theorem load_notTS_ptr {ep d p : V} {o c m : ℕ} (h : p ≠ ep) : Atom.load d p o ∉ tailStores ep c m :=
-  fun hm => by
-    obtain ⟨_, _, he, -⟩ := mem_tailStores hm
-    simp only [Atom.load.injEq] at he
-    exact h he.2.1
-
-theorem load_notTS_dst {ep p : V} {d o c m : ℕ} (h : c + 34 * m ≤ d) :
-    Atom.load (.n d) p o ∉ tailStores ep c m := fun hm => by
-  obtain ⟨_, _, he, -, hlt⟩ := mem_tailStores hm
-  simp only [Atom.load.injEq] at he
-  have := congrArg V.idx he.1
-  simp at this
-  omega
-
-/-- **`claim_list_last__L{k}`'s honest valuation**: from the state after whole blocks `pre` at `sp` and
-`6k` cells at `blk`, their tail cells words below `2^16`, with the byte table at `bb`, its atoms hold
-and it returns the digest of `pre ++` the cells; its marks are the bytes of the tail cells, its
-loads its tails', the state's and the cells'. -/
-theorem clLast_core {k : ℕ} (hk : k < 17) {sp blk bb : E} {n : ℕ} {pre : List UInt8}
+/-- **`claim_list_last__L{k}` is complete**: from the state after whole blocks `pre` at `sp` and
+`4k` cells at `blk`, it returns the digest of `pre ++` the cells. -/
+theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre : List UInt8}
     (hpre : pre.length = rate * n) (hS : StateAt rd sp 0 (absorbChunks n zeroState pre))
-    {cells : List E} (hl : cells.length = 6 * k) (hr : ReadsAt rd blk cells)
-    (hbb : Sig.ByteBits rd bb) (hmem : Sig.MemOK rd 256) (hcan : TailWords cells k) :
-    ∃ (atoms : List Atom) (vs : List V) (σ : Val),
-      splitBody (coreProgram.getD (idx% «claim_list_last__L0» + k) default).body = some (atoms, vs) ∧
-      (coreProgram.getD (idx% «claim_list_last__L0» + k) default).body = atoms.map Stmt.atom ++ [.ret vs] ∧
-      (coreProgram.getD (idx% «claim_list_last__L0» + k) default).params.map σ = [sp, blk, bb] ∧
-      (∀ a ∈ atoms, a.Holds rd σ) ∧ vs.map σ = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
-      σ (.n 0) = sp ∧ σ (.n 1) = blk ∧ σ (.n 2) = bb ∧
-      (∀ i < k, ∀ v < 2,
-        σ (.n (3 + 34 * i + 17 * v)) = gen ^ (Sig.cellNat (cells.getD (6 * i + 2 * v + 1) 0) % 256) ∧
-        σ (.n (3 + 34 * i + 17 * v + 1)) = gen ^ (Sig.cellNat (cells.getD (6 * i + 2 * v + 1) 0) / 256)) ∧
-      ∀ a ∈ atoms, needsSide a = true → a ∈ tailsAll (.n 2) (.n 1) 3 k ∨ isLoadBelow 0 13 a = true ∨
-        isLoadBelow 1 (6 * k) a = true := by
+    {cells : List E} (hl : cells.length = 4 * k) (hr : ReadsAt rd blk cells) :
+    coreProgram.Rel rd (clNames.getD k 0) [sp, blk]
+      (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
   have hf := cl_idx k hk
   have hok := cl_all k hk
   have hcok := clc_all hk
   set fn := coreProgram.getD (idx% «claim_list_last__L0» + k) default
   simp only [clOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hpar, hok⟩ := hok
-  simp only [clcOk, Bool.and_eq_true, Option.isSome_iff_exists] at hcok
+  simp only [clcOk, Bool.and_eq_true, Option.isSome_iff_exists, List.isEmpty_iff] at hcok
   obtain ⟨⟨⟨c', hchk⟩, hS0⟩, hcok⟩ := hcok
   split at hok
   · rename_i atoms r0 r1 hsb
     rw [hsb] at hcok
-    simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
-      decide_eq_true_eq] at hok hcok hS0
-    obtain ⟨⟨⟨⟨-, -⟩, hl1⟩, hst⟩, -⟩ := hok
-    obtain ⟨hT, hneeds⟩ := hcok
-    let args : List E := [sp, blk, bb]
-    let w : ℕ → E := tailOrc cells 3
-    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
-    obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
-    rw [show args.length = 3 from rfl, ← hσ] at hgs
-    set S := storesOf 3 fn.body with hSdef
+    simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hok hcok
+    obtain ⟨⟨⟨-, -⟩, hl1⟩, hst⟩ := hok
+    have hneeds := hcok
+    let args : List E := [sp, blk]
+    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+    obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
+    rw [show args.length = 2 from rfl, hS0, ← hσ] at hgs
     have hbody := splitBody_eq hsb
-    have hg : ∀ a ∈ atoms, Good rd S w σ a := fun a ha =>
+    have hg : ∀ a ∈ atoms, Good rd [] (fun _ => 0) σ a := fun a ha =>
       hgs (.atom a) (by rw [hbody]; exact List.mem_append_left _ (List.mem_map_of_mem ha))
     have e0 : σ (.n (valf% «claim_list_last» "state")) = sp := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
     have e1 : σ (.n (valf% «claim_list_last» "blk")) = blk := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
-    have e2 : σ (.n (valf% «claim_list_last» "byte_bits")) = bb := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
     have vst : ∀ c : Fin 13, σ ((clSt k).getD c default) =
         cellsOfState (absorbChunks n zeroState pre) false c := by
       intro c
       simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
-      rw [load_val (hst.2 c c.isLt) hg (load_notS hS0 (load_notTS_ptr (by simp))), e0,
-        rdAt_of_load (hS c)]
-    have vc : ∀ i < 6 * k, σ (.n (i + 3 + 34 * k)) = cells.getD i 0 := by
+      rw [load_val (hst.2 c c.isLt) hg (by simp), e0, rdAt_of_load (hS c)]
+    have vc : ∀ i < 4 * k, σ (.n (i + 2)) = cells.getD i 0 := by
       intro i hi
       simp only [loadsOk, List.all_eq_true, List.mem_range] at hl1
       have := hl1 i (by simp [clSpec]; omega)
       simp only [clSpec, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
         Option.map_some, Option.getD_some] at this
-      rw [load_val this hg (load_notS hS0 (load_notTS_dst (by omega))), e1,
-        rdAt_of_load (hr i (by omega)), List.getD_eq_getElem _ _ (by omega)]
-    have htails := tailsAll_holds (cells := cells) (by simp)
-      (fun a ha => hg a (hT a ha)) (tailStores_notS (by simp) hS0) (fun _ _ => rfl) (by rw [e2]; exact hbb) hmem
-      (by rw [e1]; exact hr) (by omega) hcan
+      rw [load_val this hg (by simp), e1, rdAt_of_load (hr i (by omega)),
+        List.getD_eq_getElem _ _ (by omega)]
     have hat : ∀ a ∈ atoms, a.Holds rd σ := by
       refine atoms_holds hg fun a ha hn => Or.inl ?_
-      rcases hneeds a ha with ((h | h) | h) | h
+      rcases hneeds a ha with (h | h) | h
       · rw [hn] at h; exact absurd h (by simp)
-      · exact htails a h
       · cases a <;> simp only [isLoadBelow, Bool.false_eq_true, Bool.and_eq_true,
           decide_eq_true_eq] at h
         rename_i d p o
         obtain ⟨rfl, ho⟩ := h
         have hv := hS ⟨o, ho⟩
         rw [Nat.zero_add, ← e0] at hv
-        exact load_holds_of (load_notS hS0 (load_notTS_ptr (by simp))) (hg _ ha) hv
-      · obtain ⟨h, hnt⟩ := h
-        cases a <;> simp only [isLoadBelow, Bool.false_eq_true, Bool.and_eq_true,
+        exact load_holds_of (by simp) (hg _ ha) hv
+      · cases a <;> simp only [isLoadBelow, Bool.false_eq_true, Bool.and_eq_true,
           decide_eq_true_eq] at h
         rename_i d p o
         obtain ⟨rfl, ho⟩ := h
         have hv := hr o (by omega)
         rw [← e1] at hv
-        exact load_holds_of (load_notS hS0 hnt) (hg _ ha) hv
-    have hrel : coreProgram.Rel rd (clNames.getD k 0) [sp, blk, bb] [σ r0, σ r1] := by
+        exact load_holds_of (by simp) (hg _ ha) hv
+    have hrel : coreProgram.Rel rd (clNames.getD k 0) [sp, blk] [σ r0, σ r1] := by
       refine (rel_iff_sem hf _ _).mpr ⟨σ, ?_, ?_⟩
       · rw [hpar]
-        simp only [List.map_cons, List.map_nil, e0, e1, e2]
+        simp only [List.map_cons, List.map_nil, e0, e1]
       · rw [hbody, holdsList_atoms_ret]
         exact ⟨hat, rfl⟩
-    obtain ⟨sp', blk', bb', hargs, hlast, -⟩ := claimLast_sound hk hrel
+    obtain ⟨sp', blk', hargs, hlast⟩ := claimLast_sound hk hrel
     simp only [List.cons.injEq, and_true] at hargs
-    obtain ⟨rfl, rfl, rfl⟩ := hargs
+    obtain ⟨rfl, rfl⟩ := hargs
     obtain ⟨cells', hl', hr', hd⟩ := hlast n pre hpre hS
     rw [cl_cells_unique hr hr' (by rw [hl, hl'])] at hd
-    refine ⟨atoms, [r0, r1], σ, hsb, hbody, ?_, hat, hd, e0, e1, e2,
-      tailsAll_marks (fun a ha => hg a (hT a ha)) (fun _ _ => rfl), fun a ha hns => ?_⟩
-    · rw [hpar]; simp only [List.map_cons, List.map_nil, e0, e1, e2]
-    · rcases hneeds a ha with ((h | h) | h) | h
-      · rw [hns] at h; exact absurd h (by simp)
-      · exact .inl h
-      · exact .inr (.inl h)
-      · exact .inr (.inr h.1)
+    rw [← hd]
+    exact hrel
   · exact absurd hok (by simp)
 
 theorem cl_pre_mem {fn : Fn} {s : Stmt} (h : s ∈ loopPre fn) : s ∈ fn.body := by
@@ -225,117 +177,87 @@ theorem cl_mem_atoms {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a �
   List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
 /-- **A frame of `m` claims** (a frame loop's block at the counter `x`, `grpOk`, `grpcOk`): the
-state after whole blocks `pre` at `chain · x^13`, the `6m` cells at `entries · x^(6m)`, their tail
-cells words below `2^16`, the byte table at `bb`, the state after them (`nb` blocks) at
-`chain · x^13` from offset `13`; with its pointers and its marks, the bytes of its tail cells. -/
-theorem grp_core {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
+state after whole blocks `pre` at `chain · x^13`, the `4m` cells at `entries · x^(4m)`,
+the state after them (`nb` blocks) at `chain · x^13` from offset `13`. -/
+theorem grp_block {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hcok : grpcOk (coreProgram.getD j default) f m c0 st0 ep = true)
-    (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hep : 10 < ep)
-    (hc0 : ep + 1 + 34 * m ≤ c0)
-    {x N chain entries bb : E} {n : ℕ} {pre : List UInt8}
+    (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hep : ep ≠ 9)
+    {x N chain entries : E} {n : ℕ} {pre : List UInt8}
     (hpre : pre.length = rate * n) (hS : StateAt rd (chain * x ^ 13) 0 (absorbChunks n zeroState pre))
-    {cells : List E} (hl : cells.length = 6 * m) (hr : ReadsAt rd (entries * x ^ (6 * m)) cells)
-    (hbb : Sig.ByteBits rd bb) (hmem : Sig.MemOK rd 256) (hcan : TailWords cells m)
+    {cells : List E} (hl : cells.length = 4 * m) (hr : ReadsAt rd (entries * x ^ (4 * m)) cells)
+   
     (hS' : StateAt rd (chain * x ^ 13) 13
       (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))) :
-    ∃ σ : Val, (coreProgram.getD j default).params.map σ = [x, N, chain, entries, bb] ∧
-      (∀ a ∈ loopAtoms (coreProgram.getD j default), a.Holds rd σ) ∧ σ (.n 10) = chain * x ^ 13 ∧
-      σ (.n ep) = entries * x ^ (6 * m) ∧ σ (.n 4) = bb ∧
-      ∀ i < m, ∀ v < 2,
-        σ (.n (ep + 1 + 34 * i + 17 * v)) = gen ^ (Sig.cellNat (cells.getD (6 * i + 2 * v + 1) 0) % 256) ∧
-        σ (.n (ep + 1 + 34 * i + 17 * v + 1)) = gen ^ (Sig.cellNat (cells.getD (6 * i + 2 * v + 1) 0) / 256) := by
+    LoopBlock rd (coreProgram.getD j default) x N [chain, entries] := by
   set fn := coreProgram.getD j default
   set A := loopAtoms fn with hAdef
-  set S := storesOf 5 fn.body with hSdef
-  set TS := tailStores (.n ep) (ep + 1) m with hTSdef
+  set S := storesOf 4 fn.body with hSdef
   simp only [grpOk, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, hlen5⟩, hck⟩, hst⟩, hl1⟩, -⟩, -⟩, -⟩, -⟩ := hok
-  simp only [grpcOk, grpcHead, grpcStores, grpcTails, grpcSides, grpcLoads, Bool.and_eq_true,
-    Option.isSome_iff_exists, List.all_eq_true,
+  obtain ⟨⟨⟨⟨⟨⟨⟨-, hlen4⟩, hck⟩, hst⟩, hl1⟩, -⟩, -⟩, -⟩ := hok
+  simp only [grpcOk, Bool.and_eq_true, Option.isSome_iff_exists, List.all_eq_true,
     Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hcok
-  obtain ⟨⟨⟨⟨⟨⟨⟨hshape, c', hchk⟩, -⟩, heqA⟩, hSsh⟩, hT⟩, hneeds⟩, ⟨hstF, hm9⟩, hmE⟩ :=
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hshape, c', hchk⟩, hpreA⟩, heqA⟩, hSsh⟩, hneeds⟩, hstF⟩, hm9⟩, hmE⟩ :=
     hcok
   have heqA' := atomsEqbL_sound heqA
-  let args : List E := [x, N, chain, entries, bb]
-  let w : ℕ → E := tailOrc cells (ep + 1)
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
-  obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
-  rw [show args.length = 5 from rfl, ← hσ] at hgs
-  have hg : ∀ a ∈ A, Good rd S w σ a := fun a ha =>
+  let args : List E := [x, N, chain, entries]
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+  obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
+  rw [show args.length = 4 from rfl, ← hσ] at hgs
+  have hg : ∀ a ∈ A, Good rd S (fun _ => 0) σ a := fun a ha =>
     hgs (.atom a) (cl_pre_mem (cl_atom_mem (by rw [heqA']; exact ha)))
-  have hpar : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4] := by
+  have hpar : fn.params = [.n 0, .n 1, .n 2, .n 3] := by
     have hs2 := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs2
-    rw [hs2.1.2, hlen5]; rfl
-  have par : ∀ i (hi : i < 5), σ (.n i) = args.getD i 0 := fun i hi => by
+    rw [hs2.1.2, hlen4]; rfl
+  have par : ∀ i (hi : i < 4), σ (.n i) = args.getD i 0 := fun i hi => by
     rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args]; omega)
   have e0 : σ (.n 0) = x := par 0 (by omega)
   have e2 : σ (.n 2) = chain := par 2 (by omega)
   have e3 : σ (.n 3) = entries := par 3 (by omega)
-  have e4 : σ (.n 4) = bb := par 4 (by omega)
   have hP := pure_holds hg
-  have v9 : σ (.n 10) = chain * x ^ 13 := by rw [monoIs_sound hm9 hP, e2, e0]
-  have vE : σ (.n ep) = entries * x ^ (6 * m) := by rw [monoIs_sound hmE hP, e3, e0]
-  have hSof : ∀ a ∈ S, a ∈ TS ∨ ∃ c < 13,
-      a = .load ((grpSpec m c0 st0 A).outV ((grpSpec m c0 st0 A).nb - 1) c) (.n 10) (13 + c) := by
+  have v9 : σ (.n 9) = chain * x ^ 13 := by rw [monoIs_sound hm9 hP, e2, e0]
+  have vE : σ (.n ep) = entries * x ^ (4 * m) := by rw [monoIs_sound hmE hP, e3, e0]
+  have hSof : ∀ a ∈ S, ∃ c < 13,
+      a = .load ((grpSpec m c0 st0 A).outV ((grpSpec m c0 st0 A).nb - 1) c) (.n 9) (13 + c) := by
     intro a ha
-    rcases hSsh a ha with h | h
-    · exact .inl h
-    · obtain ⟨c, hc', he⟩ := List.any_eq_true.mp h
-      exact .inr ⟨c, List.mem_range.mp hc', atomEqb_sound he⟩
-  have hnS9 : ∀ d o, o < 13 → Atom.load d (.n 10) o ∉ S := by
+    obtain ⟨c, hc', he⟩ := List.any_eq_true.mp (hSsh a ha)
+    exact ⟨c, List.mem_range.mp hc', atomEqb_sound he⟩
+  have hnS9 : ∀ d o, o < 13 → Atom.load d (.n 9) o ∉ S := by
     intro d o ho h
-    rcases hSof _ h with h | ⟨c, -, he⟩
-    · exact load_notTS_ptr (by simp; omega) h
-    · simp only [Atom.load.injEq] at he
-      omega
-  have hnSE : ∀ d o, Atom.load d (.n ep) o ∉ TS → Atom.load d (.n ep) o ∉ S := by
-    intro d o hd h
-    rcases hSof _ h with h | ⟨c, -, he⟩
-    · exact hd h
-    · simp only [Atom.load.injEq] at he
-      have := congrArg V.idx he.2.1
-      simp at this
-      omega
-  have hnSb : ∀ d (p : V) o, ep + 1 ≤ p.idx → Atom.load d p o ∉ S := by
-    intro d p o hp h
-    rcases hSof _ h with h | ⟨c, -, he⟩
-    · obtain ⟨_, _, he, -⟩ := mem_tailStores h
-      simp only [Atom.load.injEq] at he
-      rw [he.2.1] at hp; simp at hp
-    · simp only [Atom.load.injEq] at he
-      rw [he.2.1] at hp; simp at hp; omega
+    obtain ⟨c, -, he⟩ := hSof _ h
+    simp only [Atom.load.injEq] at he
+    omega
+  have hnSE : ∀ d o, Atom.load d (.n ep) o ∉ S := by
+    intro d o h
+    obtain ⟨c, -, he⟩ := hSof _ h
+    simp only [Atom.load.injEq] at he
+    exact hep (congrArg V.idx he.2.1)
   have hq : ∀ a, isLoadB a = false → decide (a ∉ S) = true := by
     intro a ha
     simp only [decide_eq_true_eq]
     intro hm
-    rcases hSof a hm with h | ⟨c, -, rfl⟩
-    · obtain ⟨_, _, rfl, -⟩ := mem_tailStores h
-      simp [isLoadB] at ha
-    · simp [isLoadB] at ha
+    obtain ⟨c, -, rfl⟩ := hSof a hm
+    simp [isLoadB] at ha
   have vst : ∀ c : Fin 13, σ ((grpSt st0).getD c default) =
       cellsOfState (absorbChunks n zeroState pre) false c := by
     intro c
     simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
     have hc13 := c.isLt
     rw [load_val (hst.2 c c.isLt) hg (hnS9 _ _ (by omega)), v9, rdAt_of_load (hS c)]
-  have vc : ∀ i < 6 * m, σ (.n (i + c0)) = cells.getD i 0 := by
+  have vc : ∀ i < 4 * m, σ (.n (i + c0)) = cells.getD i 0 := by
     intro i hi
     simp only [loadsOk, List.all_eq_true, List.mem_range] at hl1
     have := hl1 i (by simp [grpSpec]; omega)
     simp only [grpSpec, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
       Option.map_some, Option.getD_some] at this
-    rw [load_val this hg (hnSE _ _ (load_notTS_dst (by omega))), vE, rdAt_of_load (hr i (by omega)),
+    rw [load_val this hg (hnSE _ _), vE, rdAt_of_load (hr i (by omega)),
       List.getD_eq_getElem _ _ (by omega)]
-  have htails := tailsAll_holds (cells := cells) (by simp; omega) (fun a ha => hg a (hT a ha)) hnSb
-    (fun _ _ => rfl) (by rw [e4]; exact hbb) hmem (by rw [vE]; exact hr) (by omega) hcan
   have hat : ∀ a ∈ A, a.Holds rd σ := by
-    refine atoms_holds_stores (S := S) (w := w) hg
+    refine atoms_holds_stores (S := S) (w := fun _ => 0) hg
       (fun a ha hnS' hns => Or.inl ?_) (fun h1 a ha haS => ?_)
-    · rcases hneeds a ha with ((((h | h) | h) | h) | h)
+    · rcases hneeds a ha with ((h | h) | h) | h
       · rw [hns] at h; exact absurd h (by simp)
-      · exact htails a h
       · exact absurd h hnS'
       · cases a <;> simp only [isLoadBelow, Bool.false_eq_true, Bool.and_eq_true,
           decide_eq_true_eq] at h
@@ -344,17 +266,14 @@ theorem grp_core {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
         have hv := hS ⟨o, ho⟩
         rw [Nat.zero_add, ← v9] at hv
         exact load_holds_of hnS' (hg _ ha) hv
-      · obtain ⟨h, -⟩ := h
-        cases a <;> simp only [isLoadBelow, Bool.false_eq_true, Bool.and_eq_true,
+      · cases a <;> simp only [isLoadBelow, Bool.false_eq_true, Bool.and_eq_true,
           decide_eq_true_eq] at h
         rename_i d p o
         obtain ⟨rfl, ho⟩ := h
         have hv := hr o (by omega)
         rw [← vE] at hv
         exact load_holds_of hnS' (hg _ ha) hv
-    · rcases hSof a haS with hts | ⟨c, hc13, rfl⟩
-      · exact htails a (tailStores_sub hts)
-      have hF : ∀ b ∈ A.filter (fun a => decide (a ∉ S)), b.Holds rd σ :=
+    · have hF : ∀ b ∈ A.filter (fun a => decide (a ∉ S)), b.Holds rd σ :=
         fun b hb => h1 b (List.mem_filter.mp hb).1 (by simpa using (List.mem_filter.mp hb).2)
       have hchk' : (grpSpec m c0 st0 A).check (A.filter (fun a => decide (a ∉ S))) = true := by
         rw [check_filter hq]; exact hck
@@ -363,19 +282,36 @@ theorem grp_core {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
       obtain ⟨hw, -⟩ := chain_whole hchk' rfl hF hpre h0
       have hv : (grpSpec m c0 st0 A).vals σ = cells := by
         refine List.ext_getElem (by simp [grpSpec, ChainSpec.vals, hl]) fun i h1 h2 => ?_
-        have hi : i < 6 * m := by omega
+        have hi : i < 4 * m := by omega
         simp only [grpSpec, ChainSpec.vals, List.getElem_map, List.getElem_range, srcVal]
         rw [vc i hi, List.getD_eq_getElem _ _ h2]
-      show LoadHolds rd (σ (.n 10)) (13 + c) (σ ((grpSpec m c0 st0 A).outV ((grpSpec m c0 st0 A).nb - 1) c))
+      obtain ⟨c, hc13, rfl⟩ := hSof a haS
+      show LoadHolds rd (σ (.n 9)) (13 + c) (σ ((grpSpec m c0 st0 A).outV ((grpSpec m c0 st0 A).nb - 1) c))
       have hwc := hw ⟨c, hc13⟩
       rw [hv, hnb, show ((⟨c, hc13⟩ : Fin 13) : ℕ) = c from rfl] at hwc
       rw [hnb, hwc, v9]
       exact hS' ⟨c, hc13⟩
-  refine ⟨σ, ?_, hat, v9, vE, e4, tailsAll_marks (fun a ha => hg a (hT a ha)) (fun _ _ => rfl)⟩
-  rw [hpar]
-  simp only [List.map_cons, List.map_nil]
-  rw [e0, par 1 (by omega), e2, e3, e4]
-  rfl
+  refine ⟨σ, ?_, fun s hs => ?_⟩
+  · rw [hpar]
+    simp only [List.map_cons, List.map_nil]
+    rw [e0, par 1 (by omega), e2, e3]
+    rfl
+  · have := hpreA s hs
+    cases s <;> simp only [isAtomS, Bool.false_eq_true] at this
+    rename_i a
+    exact ⟨hat a (by have := cl_mem_atoms hs; rwa [heqA'] at this), trivial⟩
+
+/-! ## `claim_list_tail` -/
+
+/-- **`claim_list_tail` on `rest = g^k`** returns what `claim_list_last__L{k}` does. -/
+theorem tail_rel_of {k : ℕ} (hk : k < 17) {sp blk d0 d1 : E}
+    (h : coreProgram.Rel rd (clNames.getD k 0) [sp, blk] [d0, d1]) :
+    coreProgram.Rel rd fn_idx% «claim_list_tail» [sp, blk, gen ^ k] [d0, d1] :=
+  (tail_iff rd _ _).mpr ⟨sp, blk, k, d0, d1, by rw [gen_pow_eq_ofK], hk, rfl, h⟩
+
+/-- `claim_list_tail` and the last groups place nothing and call among themselves. -/
+theorem tail_pure : coreProgram.PureIn (fn_idx% «claim_list_tail» :: clNames) :=
+  Tables.pureIn_of_pureInB (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Digest

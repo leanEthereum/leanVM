@@ -114,7 +114,7 @@ def LvlStep (rd : Reader) (tree : E) (offA offB : ℕ) (x : E) : Prop :=
     (nodeCells (memAt rd (tree * gen ^ offA * x ^ 4) 0, memAt rd (tree * gen ^ offA * x ^ 4) 1)
       (memAt rd (tree * gen ^ offA * x ^ 4) 2, memAt rd (tree * gen ^ offA * x ^ 4) 3)).2
 
-theorem lvl_step {f : FnId} {j offA offB : ℕ} (hidx : f = j + 1)
+theorem lvl_step (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {f : FnId} {j offA offB : ℕ} (hidx : f = j + 1)
     (hj : j < coreProgram.length) (hok : lvlOk (coreProgram.getD j default) f offA offB = true)
     (hA : offA < 2 ^ 64) (hB : offB < 2 ^ 64) {x : E} {ps : List E}
     (h : coreProgram.Rel rd f (x :: ps) []) :
@@ -136,7 +136,7 @@ theorem lvl_step {f : FnId} {j offA offB : ℕ} (hidx : f = j + 1)
   have ea := ptr_sound hpa hat hA
   have eb := ptr_sound hpb hat hB
   rw [h2, hx] at ea eb
-  obtain ⟨h0, h1⟩ := pairHash_sound hph hat
+  obtain ⟨h0, h1⟩ := pairHash_sound hfr hrows hph hat
   have hl : ∀ i < 4, LoadHolds rd (tree * gen ^ offA * x ^ 4) i
       (σ (.n ((if offA = 0 then 10 else 12) + i))) := fun i hi => by
     have := load_sound (hld i hi) hat

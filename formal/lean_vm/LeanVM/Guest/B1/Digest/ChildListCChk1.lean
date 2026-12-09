@@ -20,7 +20,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
 /-- `child_claim_list_any_loop0`'s head and edge, in one evaluation: both read its stores. -/
 private theorem any136c_parts : (anycHead (coreProgram.getD idx% «child_claim_list_any_loop0» default)
     fn_idx% «child_claim_list_any_loop0» && anycEdge (coreProgram.getD idx% «child_claim_list_any_loop0» default)
-    136 22 15 21 2332) = true := by
+    136 22 15 21 1924) = true := by
   have hs : (splitLoop (coreProgram.getD idx% «child_claim_list_any_loop0» default).body).isSome = true := by
     decide +kernel
   rw [anycHead, loopHeadF_eq _ _ hs]
@@ -32,7 +32,7 @@ theorem any136c_head : anycHead (coreProgram.getD idx% «child_claim_list_any_lo
   (Bool.and_eq_true _ _).mp any136c_parts |>.1
 
 theorem any136c_edge : anycEdge (coreProgram.getD idx% «child_claim_list_any_loop0» default) 136 22
-    15 21 2332 = true :=
+    15 21 1924 = true :=
   (Bool.and_eq_true _ _).mp any136c_parts |>.2
 
 end

@@ -14,10 +14,6 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Bits.Meaning
 import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.B1.Digest.Lists
-public import LeanVM.Guest.B1.Digest.Interface
-import LeanVM.Guest.CoreRef
-import LeanVM.Guest.B1.Digest.ClaimList
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
@@ -47,23 +43,6 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 @[expose] public section
 
 /-! ## Exponents -/
-
-/-- On at most `2^63` words, the search is `addressIndex?`. -/
-theorem indexSearch_eq {κ : ℕ} (hκ : κ < 64) (a : K) : indexSearch κ a = addressIndex? κ a := by
-  rcases h : indexSearch κ a with _ | i
-  · unfold indexSearch at h
-    exact (gLog?_eq_none_iff.mpr fun i hi ↦ by
-      simpa [hi] using List.find?_eq_none.mp h i (List.mem_finRange i)).symm
-  · unfold indexSearch at h
-    have hi := List.find?_some h
-    exact ((gLog?_spec hκ).mpr (of_decide_eq_true hi)).symm
-
-theorem gLog_gen_pow {e : ℕ} (he : e < 2 ^ 34) : gLog (gen ^ e) = e := by
-  unfold gLog
-  rw [indexSearch_eq (by norm_num), gen_pow_eq_ofK, limb_ofK]
-  simp only [Fin.isValue, Fin.val_zero, ↓reduceIte]
-  rw [(gLog?_spec (κ := 34) (by norm_num) (i := ⟨e, he⟩)).mpr rfl]
-  rfl
 
 /-- The exponent of `main`'s value `v`. -/
 @[irreducible] noncomputable def lg (σ : Val) (v : ℕ) : ℕ := gLog (σ (.n v))
@@ -95,8 +74,10 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   spcov : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g"))
   rawx : ∀ i < lg σ 2, C fn_idx% «main_loop2» (gen ^ i :: l2Args σ) [] ∧
     ∃ s, BelowLog (σ (.n (val% «main» "lx_slots_g"))) s ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) s (gen ^ i)
-  raws : ∀ j < lg σ 5, RawSStepC C rd (σ (.n (val% «main» "lean_sphincs_slots_g"))) (σ (.n (val% «main» "cover"))) (σ (.n (val% «main» "lx_slots_g"))) (σ (.n (val% «main» "meta[2]"))) (σ (.n (val% «main» "lean_sphincs_table")))
-    (σ (.n (val% «main» "byte_bits"))) (gen ^ j)
+  raws : ∀ j < lg σ 5, C fn_idx% «main_loop3» (gen ^ j :: l3Args σ) [] ∧
+    ∃ s, BelowLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) s ∧
+      LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
+        (σ (.n (val% «main» "meta[2]")) * gen ^ j)
   own : σ (.n (val% «main» "own_da")) = σ (.n (val% «main» "da_digests")) * gen ^ (2 * lg σ 6)
   da : lg σ 7 = 1 →
     C fn_idx% «da_verify» [σ (.n (val% «main» "byte_bits"))] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] ∧
@@ -120,14 +101,6 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
     [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1")), σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1")), σ (.n (val% «main» "own_0~2")), σ (.n (val% «main» "own_0~3")),
       σ (.n (val% «main» "defer_stmt"))] [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))]
   pub : LoadHolds rd 1 0 (σ (.n (val% «main» "own_0"))) ∧ LoadHolds rd 1 1 (σ (.n (val% «main» "own_1")))
-  /-- The declared lists' tail cells, rebuilt where they are hinted (`claim_tails`). -/
-  xtails : ClaimTailsOut rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "byte_bits"))) (lg σ 0)
-  stails : ClaimTailsOut rd (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "byte_bits"))) (lg σ 3)
-  /-- The duplicate slots' tail cells (`main_loop0`, `main_loop1`). -/
-  xdup : ∀ i < lg σ 1, DupStepC rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "meta[0]")))
-    (σ (.n (val% «main» "byte_bits"))) (gen ^ i)
-  sdup : ∀ i < lg σ 4, DupStepC rd (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "meta[3]")))
-    (σ (.n (val% «main» "byte_bits"))) (gen ^ i)
 
 end
 end LeanVM.Guest.B1.Main
@@ -158,11 +131,14 @@ theorem gen_add_one_ne : gen + (1 : E) ≠ 0 := by
   exact absurd (gen_pow_inj' (by norm_num) (by norm_num) h1) (by norm_num)
 
 set_option maxRecDepth 100000 in
-/-- **The facts of a run of `main`'s body**, on a memory image, given `exponent_tables`' statement
-(B1-a). -/
+/-- **The facts of a run of `main`'s body**, on a memory image read through a table's reader,
+given `exponent_tables`' (B1-a) and `claim_list_digest`'s statements. -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
-    (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hexp : exponent_tables_Spec)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ sig, Loop2Out C rd args sig)
+    (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hf : rd.free = false)
+    (hrows : rd.rows ≤ 2 ^ 30) (hexp : exponent_tables_Spec)
+    (hcld : Digest.claim_list_digest_sound_Spec)
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cs sig, Loop2Out C rd args cs sig)
+    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cs sig, Loop3Out C rd args cs sig)
     {σ : Val} (h : Stmt.HoldsList C rd σ (Fn.body fn% «main») False (fun rs => rs = [])) :
     MainFacts C rd σ := by
   rw [main_shape] at h
@@ -180,7 +156,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   simp only [leafOk, Bool.and_eq_true, and_assoc, List.all_eq_true, List.mem_range] at hL
   simp only [postOk, Bool.and_eq_true, and_assoc] at hQ
   obtain ⟨pflat, prc, prc6, prc7, prc42, pm40, pm41, pm42, pexp, pxl, psl, pbytes, pm67, pl3, pl4,
-    pm335, pm336, pa338, pc337, pl1, pl2⟩ := hP
+    pm335, pm336, pa338, pc337⟩ := hP
   obtain ⟨dflat, dver, dz, dph⟩ := hD
   obtain ⟨zflat, zc362, zl362, zc363, zl363⟩ := hZ
   obtain ⟨mflat, mm381, ml381, ml5, mm385, ml386, meq, mrc, ma395, ma397, mc396,
@@ -234,9 +210,13 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   have hguard3 := guard_soundC pl3 hpre
   have hguard4 := guard_soundC pl4 hpre
   have h67 : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g")) := isMul_sound pm67 atP
+  have hbytes : Sig.ByteBits rd (σ (.n (val% «main» "byte_bits"))) := by
+    intro v hv
+    obtain ⟨hcv, hlv⟩ := pbytes v hv
+    have := load_sound hlv fun a ha => atP a (B2C.mem_of_mem_dropR ha)
+    rwa [const_sound hcv fun a ha => atP a (B2C.mem_of_mem_dropR ha)] at this
   refine ⟨fun v hv => ?_, ⟨l6, by omega⟩, ⟨l7, by omega⟩, h40, h41, ⟨h42', by omega⟩, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, h67, ?_, ?_, h336, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_⟩
+    ?_, ?_, h67, ?_, ?_, h336, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl | rfl | rfl <;> exact hcl _ (by omega)
   · intro v hv
@@ -252,22 +232,19 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     exact ((hexp rd _ _).mp this).2.1
   · have := hle _ _ _ (call_of_flat hpre pexp)
     exact ((hexp rd _ _).mp this).2.2
-  · obtain ⟨n, hn, hng, hout, -⟩ :=
-      claim_list_digest_sound rd hm _ _ (hle _ _ _ (call_of_flat hpre pxl))
+  · obtain ⟨n, hn, hng, hout⟩ :=
+      hcld rd hm _ _ (hle _ _ _ (call_of_flat hpre pxl))
     rw [c0] at hng
     have hn' : n < 136 * 2 ^ 32 := hn
     have := gen_pow_inj (by omega) (by omega) hng
     rwa [this]
-  · obtain ⟨n, hn, hng, hout, -⟩ :=
-      claim_list_digest_sound rd hm _ _ (hle _ _ _ (call_of_flat hpre psl))
+  · obtain ⟨n, hn, hng, hout⟩ :=
+      hcld rd hm _ _ (hle _ _ _ (call_of_flat hpre psl))
     rw [c3] at hng
     have hn' : n < 136 * 2 ^ 32 := hn
     have := gen_pow_inj (by omega) (by omega) hng
     rwa [this]
-  · intro v hv
-    obtain ⟨hcv, hlv⟩ := pbytes v hv
-    have := load_sound hlv fun a ha => atP a (B2C.mem_of_mem_dropR ha)
-    rwa [const_sound hcv fun a ha => atP a (B2C.mem_of_mem_dropR ha)] at this
+  · exact hbytes
   · -- raw leanXMSS
     refine loop_soundC (f := fn_idx% «main_loop2») (ps := l2Args σ)
       (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) [] ∧
@@ -275,24 +252,28 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       (by unfold ordG; omega) c2 (fun x hx => ?_)
       (fun hne => by simpa [l2Args] using hguard3 hne)
     obtain ⟨h1, h2⟩ := l3_stepC hX hx
-    obtain ⟨sig, hout⟩ := hX _ hx
+    obtain ⟨cs, sig, hout⟩ := hX _ hx
     obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ rfl
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- raw leanSPHINCS
-    refine loop_soundC (f := fn_idx% «main_loop3»)
-      (ps := [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "byte_bits"))])
-      (N := σ (.n (val% «main» "meta[5]")))
-      (B := RawSStepC C rd (σ (.n (val% «main» "lean_sphincs_slots_g"))) (σ (.n (val% «main» "cover"))) (σ (.n (val% «main» "lx_slots_g"))) (σ (.n (val% «main» "meta[2]"))) (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "byte_bits"))))
-      (by unfold ordG; omega) c5 (fun x hx => ?_) (fun hne => by simpa using hguard4 hne)
-    obtain ⟨h1, h2⟩ := l4_stepC hC hm hx
-    exact ⟨h1 _ _ _ _ _ _ _ (by rw [h67]), h2⟩
+    refine loop_soundC (f := fn_idx% «main_loop3») (ps := l3Args σ)
+      (N := σ (.n (val% «main» "meta[5]"))) (B := fun x => C fn_idx% «main_loop3» (x :: l3Args σ) [] ∧
+        ∃ s, BelowLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) s ∧
+          LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
+            (σ (.n (val% «main» "meta[2]")) * x))
+      (by unfold ordG; omega) c5 (fun x hx => ?_) (fun hne => by simpa [l3Args] using hguard4 hne)
+    obtain ⟨h1, h2⟩ := l4_stepC hS hbytes hx
+    obtain ⟨cs, sig, hout⟩ := hS _ hx
+    rw [l3Args, h67] at hout
+    obtain ⟨s, hbl, hl, -⟩ := rawS_of_out hm hbytes hout
+    exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- the direct DA check
     intro h71
     have h338 : σ (.n (val% «main» "s48#1")) = 0 := by
       rw [add_sound pa338 atP, const_sound pc337 atP, word_gen, l7, h71, pow_one, e_add_self]
     obtain ⟨hdall, -⟩ := holdsList_flat mDa dflat _ _ (hdz h338)
     have atD := atoms_of_flat hdall
-    obtain ⟨h0, h1⟩ := pairHash_sound dph atD
+    obtain ⟨h0, h1⟩ := pairHash_sound hf hrows dph atD
     have e0 : σ (.n (val% «main» "s48.t.s1#1[1]")) = 0 := (const_sound dz atD).trans word_zero
     rw [e0] at h0 h1
     exact ⟨call_of_flat hdall dver, h0, h1⟩
@@ -363,32 +344,6 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     have l2' : LoadHolds rd (1 * gen ^ 1) 0 (σ (.n (val% «main» "own_1"))) := by rwa [one_mul, pow_one]
     have := (loadHolds_mul_gen_pow rd 1 1 0 _).mp l2'
     simpa using this
-  · -- the declared lists' tails
-    obtain ⟨n, hn, hng, -, ht⟩ :=
-      claim_list_digest_sound rd hm _ _ (hle _ _ _ (call_of_flat hpre pxl))
-    rw [c0] at hng
-    have hn' : n < 136 * 2 ^ 32 := hn
-    rwa [gen_pow_inj (by omega) (by omega) hng]
-  · obtain ⟨n, hn, hng, -, ht⟩ :=
-      claim_list_digest_sound rd hm _ _ (hle _ _ _ (call_of_flat hpre psl))
-    rw [c3] at hng
-    have hn' : n < 136 * 2 ^ 32 := hn
-    rwa [gen_pow_inj (by omega) (by omega) hng]
-  · -- the duplicate slots
-    refine loop_soundC (f := fn_idx% «main_loop0»)
-      (ps := [σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "meta[0]")),
-        σ (.n (val% «main» "byte_bits"))])
-      (N := σ (.n (val% «main» "meta[1]"))) (by unfold ordG; omega) c1 (fun x hx => ?_)
-      (fun hne => by simpa using guard_soundC pl1 hpre hne)
-    obtain ⟨h1, h2⟩ := dup_stepC hC hm (j := idx% «main_loop0») find_of_idx dup0_ok hx
-    exact ⟨h1 _ _ _ _ rfl, h2⟩
-  · refine loop_soundC (f := fn_idx% «main_loop1»)
-      (ps := [σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "meta[3]")),
-        σ (.n (val% «main» "byte_bits"))])
-      (N := σ (.n (val% «main» "meta[4]"))) (by unfold ordG; omega) c4 (fun x hx => ?_)
-      (fun hne => by simpa using guard_soundC pl2 hpre hne)
-    obtain ⟨h1, h2⟩ := dup_stepC hC hm (j := idx% «main_loop1») find_of_idx dup1_ok hx
-    exact ⟨h1 _ _ _ _ rfl, h2⟩
 
 end
 end LeanVM.Guest.B1.Main

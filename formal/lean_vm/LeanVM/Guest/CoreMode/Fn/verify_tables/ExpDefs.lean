@@ -18,7 +18,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **A linear form** over `verify_tables`' nine slacks (`a = μ - 19`, `b = μ - n`, `c_t = n - τ_t`, `d = μ - lm`): a
+/-- **A linear form** over `verify_tables`' nine slacks (`N_TABLES + 3`) (`a = μ - 19`, `b = μ - n`, `c_t = n - τ_t`, `d = μ - lm`): a
 constant and the coefficients. -/
 abbrev VtL := ℤ × List ℤ
 
@@ -105,7 +105,7 @@ def vtAtoms : List Atom :=
     .const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0),
     .mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0")),
     .mul (.n (val% «verify_tables» "g_bus_mu")) (.n (val% «verify_tables» "sel_len_g@3")) (.n (val% «verify_tables» "kappa_g@2")),
-    .mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s57.u0.s1#1")) (.n (val% «verify_tables» "kb[2]")),
+    .mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s51.u0.s1#1")) (.n (val% «verify_tables» "kb[2]")),
     .mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "air_acc@1~0")) (.n (val% «verify_tables» "kb[2]")),
     .mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "air_acc@2~0")) (.n (val% «verify_tables» "kb[3]")),
     .mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "air_acc@3~0")) (.n (val% «verify_tables» "kb[4]")),

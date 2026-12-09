@@ -19,11 +19,13 @@ import Mathlib.Data.List.GetD
 /-!
 # The product polynomial
 
-Position `k < 47` (`PPos`): the coefficient read into `a` (`cursor[k]`), with a full queue first
-the permutation of the waiting scalars (`kc`: its thirteen inputs and its first output), the
-coefficient packed (`fs_pack` from `fb`), the reader `Σ_{i ∈ idx} μ_i` (a chain of additions from
-`rb`, `readerT`), the product `r = reader·a` and the running projection `acc = accPrev + r`
-(`prodPosT`). `prodPos_facts` reads the facts off a position.
+Position `k < 47` (`PPos`): the coefficient read into `a` (`cursor[k]`); with a full queue first
+the permutation of the waiting scalars (`kc`: its nine message values, the token it continues and
+its first output), the first one after the padding run (`pad`, `padRunT`); the coefficient packed
+(`fs_pack` from `fb`), the reader `Σ_{i ∈ idx} μ_i` (a chain of additions from `rb`, `readerT`), the
+product `r = reader·a` and the running projection `acc = accPrev + r` (`prodPosT`).
+`prodPos_facts` reads the facts off a position; `spChain_sound` follows the sponge through the
+positions (its token and its waiting cells, `SpOk`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -39,7 +41,8 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 /-- One position of the product's section: its value numbers. -/
 structure PPos where
   a : ℕ
-  kc : Option (List ℕ × ℕ)
+  pad : Option ℕ
+  kc : Option (List ℕ × ℕ × ℕ)
   fb : ℕ
   idx : List ℕ
   rb : ℕ
@@ -68,8 +71,11 @@ def readerOut (muB : ℕ) (idx : List ℕ) (rb : ℕ) : ℕ :=
 /-- Position `k`. -/
 def prodPosT (cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
   [.atom (.load (.n p.a) cur k)] ⧺
+    (match p.pad with
+      | some b => padRunT b
+      | none => []) ⧺
     (match p.kc with
-      | some (ins, o) => [keccakA (ins.map .n) ((List.range 13).map fun j ↦ .n (o + j))]
+      | some (ins, t, o) => [permA (ins.map .n) (.n t) [.n o, .n (o + 1), .n (o + 2)]]
       | none => []) ⧺
     fsPackT (.n p.a) p.fb dsObserve ⧺ readerT muB p.idx p.rb ⧺
     [.atom (.mul (.n p.r) (.n (readerOut muB p.idx p.rb)) (.n p.a))] ⧺
@@ -137,8 +143,8 @@ theorem allAtoms_fsPackT (x : V) (b t : ℕ) : AllAtoms (fsPackT x b t) := by
 theorem prodPos_facts {cur : V} {muB k : ℕ} {p : PPos}
     (H : ∀ a, Stmt.atom a ∈ prodPosT cur muB k p → a.Holds rd σ) :
     LoadHolds rd (σ cur) k (σ (.n p.a)) ∧
-    (∀ ins o, p.kc = some (ins, o) →
-      (Atom.keccak (ins.map .n) ((List.range 13).map fun j ↦ .n (o + j)) false false).Holds rd σ) ∧
+    (∀ ins t o, p.kc = some (ins, t, o) →
+      (Atom.keccak (ins.map .n) (.n t) [.n o, .n (o + 1), .n (o + 2)] 0 fsFlags).Holds rd σ) ∧
     FsPackOk σ (.n p.a) p.fb dsObserve ∧
     (∀ a, Stmt.atom a ∈ readerT muB p.idx p.rb → a.Holds rd σ) ∧
     σ (.n p.r) = σ (.n (readerOut muB p.idx p.rb)) * σ (.n p.a) ∧
@@ -152,8 +158,8 @@ theorem prodPos_facts {cur : V} {muB k : ℕ} {p : PPos}
     · exact Or.inl (Or.inl (Or.inr ha))
   refine ⟨?_, ?_, ?_, fun a ha ↦ H a (hm a (Or.inr ha)), ?_, ?_⟩
   · exact H (.load (.n p.a) cur k) (by simp [prodPosT])
-  · intro ins o hk
-    exact H _ (by simp [prodPosT, hk, keccakA])
+  · intro ins t o hk
+    exact H _ (by simp [prodPosT, hk, permA])
   · have := (holdsList_atoms (C := fun _ _ _ ↦ True) (allAtoms_fsPackT (.n p.a) p.fb dsObserve) True
       (fun _ ↦ False)).2 ⟨fun a ha ↦ H a (hm a (Or.inl ha)), trivial⟩
     exact ((holds_fsPackT (C := fun _ _ _ ↦ True) _ _ _ _ _).1 this).1
@@ -191,25 +197,22 @@ def pendCellsV (pv : List (V × V)) : List V := pv.flatMap fun c ↦ [c.1, c.2]
 /-- The cells a position's `fs_pack` writes. -/
 def cellsOfPos (p : PPos) : V × V := (.n p.fb, .n (p.fb + 1))
 
-/-- The capacity cells of a permutation's outputs from `o`. -/
-def capOuts (o : ℕ) : List V := (List.range 5).map fun j ↦ .n (o + 8 + j)
-
-/-- One position on the guest's sponge (capacity cells, waiting cells): with a full queue, the
-permutation of the waiting cells and the capacity first. -/
-def spStep (st : List V × List (V × V)) (p : PPos) : Option (List V × List (V × V)) :=
+/-- One position on the guest's sponge (its token, its waiting cells), the zero cell `z`: with a
+full queue, the permutation of the waiting cells continuing the token first. -/
+def spStep (z : ℕ) (st : V × List (V × V)) (p : PPos) : Option (V × List (V × V)) :=
   match p.kc with
-  | some (ins, o) =>
-      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ++ st.1 then
-        some (capOuts o, [cellsOfPos p])
+  | some (ins, t, o) =>
+      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ++ [.n z] ∧ V.n t = st.1 then
+        some (.n (o + 2), [cellsOfPos p])
       else none
   | none => if st.2.length < 4 then some (st.1, st.2 ++ [cellsOfPos p]) else none
 
 /-- The positions on the guest's sponge. -/
-def spChain : List V × List (V × V) → List PPos → Option (List V × List (V × V))
+def spChain (z : ℕ) : V × List (V × V) → List PPos → Option (V × List (V × V))
   | st, [] => some st
   | st, p :: ps =>
-      match spStep st p with
-      | some st' => spChain st' ps
+      match spStep z st p with
+      | some st' => spChain z st' ps
       | none => none
 
 /-- The waiting scalars against their cells' values: the scalar's rate cells. -/
@@ -219,9 +222,10 @@ def PendOk (σ : Val) : List (E × ℕ) → List (V × V) → Prop
       (σ c.1, σ c.2) = Keccak.scalarCells q.1 q.2 ∧ PendOk σ qs cs
   | _, _ => False
 
-/-- The sponge `s` against the guest's cells. -/
-def SpOk (σ : Val) (s : Fs) (st : List V × List (V × V)) : Prop :=
-  s.cap = st.1.map σ ∧ PendOk σ s.pend st.2
+/-- The sponge `s` against the guest's cells: its token names `s.state`, and its waiting cells
+are `s.pend`'s. -/
+def SpOk (rd : Reader) (σ : Val) (s : Fs) (st : V × List (V × V)) : Prop :=
+  rd.TokenOf (σ st.1) s.state ∧ PendOk σ s.pend st.2
 
 theorem pendOk_length : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk σ qs cs →
     qs.length = cs.length
@@ -252,58 +256,46 @@ theorem pendOk_cells : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk �
   | [], _ :: _, h => h.elim
   | _ :: _, [], h => h.elim
 
-/-- **A permutation of the guest's cells**: on the waiting cells (zeros past them) and the
-capacity, its outputs are the cells of the sponge's next permutation. -/
-theorem spOk_perm {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st) {ins outs : List V}
-    (hk : (Atom.keccak ins outs false false).Holds rd σ) {zs : List V}
-    (hin : ins = pendCellsV st.2 ++ zs ++ st.1)
-    (hz : zs.map σ = List.replicate (8 - 2 * st.2.length) 0) (hl : st.2.length ≤ 4)
-    (ho : outs.length = 13 := by first | rfl | simp) :
-    s.perm = permOf (ins.map σ) ∧
-      ∀ k (hk : k < 13), σ (outs.getD k default) = cellsOfState s.perm false ⟨k, hk⟩ := by
-  obtain ⟨-, -, hout⟩ := keccak_outs hk ho
+/-- **A permutation of the guest's cells**: on the waiting cells (zeros past them) continuing the
+token, its words are the sponge's next permutation's challenge and second cell, and a token
+naming it. -/
+theorem spOk_perm (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {s : Fs}
+    {st : V × List (V × V)} (h : SpOk rd σ s st) {ins : List V} {c d t' : E}
+    (hk : PermR rd (σ st.1) (ins.map σ) c d t') {zs : List V}
+    (hin : ins = pendCellsV st.2 ++ zs)
+    (hz : zs.map σ = List.replicate (9 - 2 * st.2.length) 0) (hl : st.2.length ≤ 4) :
+    c = challengeOf s.perm ∧ d = powCell s.perm ∧ rd.TokenOf t' s.perm := by
   have hlen := pendOk_length h.2
-  have hp : s.perm = permOf (ins.map σ) := by
-    rw [perm_eq_cells s (by omega), hin, List.map_append, List.map_append, pendOk_cells h.2,
-      hz, hlen, h.1]
-  exact ⟨hp, fun k hk ↦ by rw [hp]; exact hout k hk⟩
-
-theorem capOf_outs {S : KeccakState} {o : ℕ}
-    (h : ∀ k (hk : k < 13), σ (((List.range 13).map fun j ↦ V.n (o + j)).getD k default) =
-      cellsOfState S false ⟨k, hk⟩) :
-    capOf S = (capOuts o).map σ := by
-  have e : ∀ j (hj : j < 5), σ (.n (o + 8 + j)) = cellsOfState S false ⟨8 + j, by omega⟩ := by
-    intro j hj
-    have := h (8 + j) (by omega)
-    rw [List.getD_eq_getElem _ _ (by simp; omega)] at this
-    simpa [Nat.add_assoc] using this
-  simp only [capOf, capOuts, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
-    List.map_nil, List.cons_append]
-  rw [e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega), e 4 (by omega)]
-  rfl
+  have hm : ins.map σ = permMsgs s.pend := by
+    rw [permMsgs_eq _ (by omega), hin, List.map_append, pendOk_cells h.2, hz, hlen]
+  rw [hm] at hk
+  exact hk.sound hf hrows (by omega) h.1
 
 /-- One position on the sponge. -/
-theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep st p = some st')
-    {s : Fs} (h : SpOk σ s st)
-    (hk : ∀ ins o, p.kc = some (ins, o) →
-      (Atom.keccak (ins.map .n) ((List.range 13).map fun j ↦ .n (o + j)) false false).Holds rd σ)
+theorem spStep_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {z : ℕ}
+    (hz : σ (.n z) = 0) {st st' : V × List (V × V)} {p : PPos} (hs : spStep z st p = some st')
+    {s : Fs} (h : SpOk rd σ s st)
+    (hk : ∀ ins t o, p.kc = some (ins, t, o) →
+      (Atom.keccak (ins.map .n) (.n t) [.n o, .n (o + 1), .n (o + 2)] 0 fsFlags).Holds rd σ)
     (hp : FsPackOk σ (.n p.a) p.fb dsObserve) :
-    SpOk σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
+    SpOk rd σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
   have hcells : (σ (cellsOfPos p).1, σ (cellsOfPos p).2) =
       Keccak.scalarCells (σ (.n p.a)) dsObserve := fsPackT_cells hp
   have hlen := pendOk_length h.2
   unfold spStep at hs
   split at hs
-  · rename_i ins o hkc
+  · rename_i ins t o hkc
     split at hs
     · rename_i hc
       cases hs
-      obtain ⟨hl4, hin⟩ := hc
-      obtain ⟨hperm, hout⟩ := spOk_perm h (hk ins o hkc) (zs := []) (by rw [hin, List.append_nil])
-        (by rw [hl4]; rfl) (by omega)
+      obtain ⟨hl4, hin, ht⟩ := hc
+      have hk' := hk ins t o hkc
+      rw [ht] at hk'
+      obtain ⟨-, -, htok⟩ := spOk_perm hf hrows h hk'.2.2 (zs := [.n z]) hin
+        (by rw [hl4]; simp [hz]) (by omega)
       have hfull : s.pend.length = rateScalars := by rw [hlen, hl4]; rfl
       simp only [Fs.absorb, hfull, ↓reduceIte]
-      exact ⟨capOf_outs hout, hcells, trivial⟩
+      exact ⟨htok, hcells, trivial⟩
     · cases hs
   · split at hs
     · rename_i hl
@@ -315,10 +307,11 @@ theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep 
 
 /-- **The positions on the sponge**: from the guest's cells of `s`, the positions absorb their
 coefficients, to the cells `spChain` computes. -/
-theorem spChain_sound {cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ)
-    (st stF : List V × List (V × V)) (s : Fs), spChain st ps = some stF → SpOk σ s st →
+theorem spChain_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {z : ℕ}
+    (hz : σ (.n z) = 0) {cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ)
+    (st stF : V × List (V × V)) (s : Fs), spChain z st ps = some stF → SpOk rd σ s st →
     (∀ a, Stmt.atom a ∈ prodTFrom cur muB k ps → a.Holds rd σ) →
-    SpOk σ (s.absorbAll (ps.map fun p ↦ σ (.n p.a)) dsObserve) stF
+    SpOk rd σ (s.absorbAll (ps.map fun p ↦ σ (.n p.a)) dsObserve) stF
   | [], _, st, stF, s, hc, h, _ => by
     simp only [spChain, Option.some.injEq] at hc
     subst hc; exact h
@@ -328,7 +321,8 @@ theorem spChain_sound {cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ)
     simp only [spChain] at hc
     split at hc
     · rename_i st' hs
-      exact spChain_sound ps (k + 1) st' stF _ hc (spStep_sound hs h hk hp) H1
+      exact spChain_sound hf hrows hz ps (k + 1) st' stF _ hc
+        (spStep_sound hf hrows hz hs h hk hp) H1
     · cases hc
 
 /-! ## The projection -/

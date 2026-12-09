@@ -61,15 +61,15 @@ theorem busGrindMax_eq : B1.VerifySub.busGrindMax B2C.fs = busGrindMaxV := by
 callees' bounds in call order (`B1.VerifySub.vsBsWith`). -/
 kernel_lit vsFixed : ℕ :=
   fsVs + B1.VerifySub.vsOwnBufs + (vsBg + vsBg + (fsL0 + 2 * fsAsg) + (fsCp + B1.Tables.cpSizes.sum) + (fsL16 + 2 * fsAsg) +
-    wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + vkBoundV + (fsRst + B1.VerifySub.rstBufs + vsWords.B14) +
-    termBoundV)
+    wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + vsWords.Bsh + vkBoundV +
+    (fsRst + B1.VerifySub.rstBufs + vsWords.B14) + termBoundV)
 
 /-- The bound's sum regrouped, over variables: regrouped at the callees' literal bounds, the kernel
 adds them in unary. -/
-private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq om bus vbg vt vk rst rb b14 x tb : ℕ) :
-    s0 + s1 + [bg, bg, l0 + 2 * asg, cp + c, l16 + 2 * asg, sq, om, bus, vbg, vt, vk, rst + rb + b14, x,
+private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq om bus vbg vt sh vk rst rb b14 x tb : ℕ) :
+    s0 + s1 + [bg, bg, l0 + 2 * asg, cp + c, l16 + 2 * asg, sq, om, bus, vbg, vt, sh, vk, rst + rb + b14, x,
       tb].sum =
-    s0 + s1 + (bg + bg + (l0 + 2 * asg) + (cp + c) + (l16 + 2 * asg) + sq + om + bus + vbg + vt + vk +
+    s0 + s1 + (bg + bg + (l0 + 2 * asg) + (cp + c) + (l16 + 2 * asg) + sq + om + bus + vbg + vt + sh + vk +
       (rst + rb + b14) + tb) + x := by
   simp only [List.sum_cons, List.sum_nil]
   omega

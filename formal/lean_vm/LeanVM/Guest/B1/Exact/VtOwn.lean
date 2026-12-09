@@ -16,10 +16,6 @@ public import LeanVM.Guest.Exact.Atoms
 public import LeanVM.Guest.Exact.Every
 import LeanVM.Guest.B1.Tables.VtC.BStack
 import LeanVM.Guest.B1.Tables.Vt.SelsAll
-import LeanVM.Guest.B1.Tables.VtC.AMain
-import LeanVM.Guest.B1.Tables.VtC.ZSetup
-import LeanVM.Guest.B1.Bits.GrindPlaced
-import LeanVM.Guest.B1.Bits.GrindRc
 
 /-!
 # `verify_tables`' own computed hints, exact
@@ -51,17 +47,6 @@ def vtDigA (b w t : ℕ) : Atom :=
 /-- A framework block's bits hint. -/
 def vtBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (vtFwW b + 6)) 0 34))
 
-/-- The grind's two windows hints. -/
-def vtWinA : List Atom :=
-  [.hint (.windowsExp (.n (val% «verify_tables» "nxt[1]@3")) 2 11 5 (.stack ((List.range 5).map fun j ↦ .n ((val% «verify_tables» "wins[0]") + j)))),
-    .hint (.windowsExp (.n (val% «verify_tables» "nxt[1]@3")) 57 7 1 (.stack [.n (val% «verify_tables» "wins[5]")]))]
-
-theorem vtWinA_take : stmtsEqb (vtWinA.map Stmt.atom) (zGc.take 2) = true := by decide +kernel
-
-theorem vtWinA_mem {a : Atom} (ha : a ∈ vtWinA) : Stmt.atom a ∈ zGc := by
-  have e := stmtsEqb_sound vtWinA_take
-  exact List.mem_of_mem_take (e ▸ List.mem_map_of_mem ha)
-
 /-- The two limbs hints. -/
 def vtLimbA : List Atom := [.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]), .hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")])]
 
@@ -71,7 +56,7 @@ def vtSites : List Atom :=
     (List.range 51).map (fun i ↦ vtDigA (vtPushSel.getD i default).1 (vtPushSel.getD i default).2.2.1
       (vtPushSel.getD i default).2.2.2.1) ++
     (List.range 45).map (fun i ↦ vtDigA (vtCountSel.getD i default).1 (vtCountSel.getD i default).2.2.1
-      (vtCountSel.getD i default).2.2.2.1) ++ vtLimbA ++ vtWinA
+      (vtCountSel.getD i default).2.2.2.1) ++ vtLimbA
 
 theorem vt_sites_ok : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ vtSites)) pinsInverse
     (core% «verify_tables» body) = true := by
@@ -132,8 +117,8 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
 theorem vt_limbs_exact (hl : args.length = 21) : ∀ a ∈ vtLimbA, a.Exact rd (vtσ rd w args) := by
-  have g1 := vt_goodL (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@1") [.atom (.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))] (by decide +kernel)
-  have g2 := vt_goodL (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@2") [.atom (.hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))] (by decide +kernel)
+  have g1 := vt_goodL (rd := rd) (w := w) hl 5210 [.atom (.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))] (by decide +kernel)
+  have g2 := vt_goodL (rd := rd) (w := w) hl 5215 [.atom (.hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))] (by decide +kernel)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodL, GoodS, fixNe, Good, and_true] at g1 g2
   intro a ha
@@ -150,7 +135,7 @@ end
 
 /-- **Every site is exact** on the honest valuation of a memory holding the caller's buffers and the own buffers at
 `o`. -/
-theorem vt_sites_exact {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) {o : ℕ} {rd : Reader} (hlow : LowDef 14 rd)
+theorem vt_sites_exact {H : VtHonest} (hs : VtShape H) (B : VtBases) {o : ℕ} {rd : Reader} (hlow : LowDef 14 rd)
     (hlin : MemL rd (H.linL B)) (hown : MemL rd (bufL o H.sizes (H.ownW B))) :
     ∀ a ∈ vtSites, a.Exact rd (vtσ rd (vtW H (B.at o)) (H.args B)) := by
   set B' := B.at o
@@ -196,7 +181,7 @@ theorem vt_sites_exact {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) 
   obtain ⟨dP, dC, dF⟩ := vt_sel_data
   intro a ha
   simp only [vtSites, List.mem_append, List.mem_map, List.mem_range] at ha
-  rcases ha with (((⟨b, hb, rfl⟩ | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩) | ha) | ha
+  rcases ha with ((⟨b, hb, rfl⟩ | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩) | ha
   · have hr := vt_own_reads' hm hw (j := 19 + b) (by omega) (vtAllocVars_F b hb) (ownW_getD_F H B' hb)
     exact bitsExp_exact (hfP b (by omega)) (hP' b (by omega)) (vt_alloc_var hl (dF b hb)) hr
   · obtain ⟨e1, ht, hav⟩ := dP i hi
@@ -210,21 +195,10 @@ theorem vt_sites_exact {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) 
         gen ^ H.offC.getD i 0 := by rw [e1]; exact hC' _ hi
     exact digits_exact (hfC i hi) (hτ _ ht) hv (hkbt _ ht) (vt_alloc_var hl hav) hr
   · exact vt_limbs_exact hl a ha
-  · -- the grind's windows: the honest ones of its permutation's cell `1`
-    have hgw := (vt_rel_completeF h hs B' hw hlow hm).2.2
-    have hGc : ∀ s ∈ zGc, GoodS rd vtSL (vtW H B') (vtσ rd (vtW H B') (H.args B')) s := fun s hs' ↦ by
-      have := vt_goodS (rd := rd) (w := vtW H B') hl (vt_mem_slice zGc_at hs')
-      rwa [fixNe_of_plain (List.all_eq_true.mp zGc_plain s hs')] at this
-    have ht : WinTabs rd ((vtσ rd (vtW H B') (H.args B')) (.n (val% «verify_tables» "tabs"))) := by
-      rw [p 18 (by norm_num)]; exact (vt_expTablesAt mSq).2.2.2
-    exact gcInline_exact_of_good (by decide) (by decide) (by decide) hGc
-      (fun a ha ↦ by simpa using List.all_eq_true.mp zGc_noLoadInto a ha)
-      (gcRc_of_lowDef (κ := 14) (by norm_num) hlow) ht (fun j hj ↦ by rw [hgw]; exact hw.hwin j hj)
-      a (vtWinA_mem ha)
 
 /-- **`verify_tables`' own computed hints are exact at its honest valuation**, on a memory holding its caller's
 buffers. -/
-theorem vt_own_exact {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) {rd : Reader} {σ : Val} {bufs : List ℕ}
+theorem vt_own_exact {H : VtHonest} (hs : VtShape H) (B : VtBases) {rd : Reader} {σ : Val} {bufs : List ℕ}
     {ks : List Tree} {args rets : List E} (hq : vtQn H B rd σ) (hlow : LowDef 14 rd) (hlin : MemL rd (H.linL B))
     (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs ks).Valid coreProgram rd args rets) :
     ExactAt coreProgram rd fn_idx% «verify_tables» σ := by
@@ -235,7 +209,7 @@ theorem vt_own_exact {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) {r
   subst e
   have hpin : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ vtSites)) pinsInverse fn.body = true := by
     rw [hb, ← verify_tables_body]; exact vt_sites_ok
-  exact exactAt_of_walk hf hw (exact_of_sites hpin hw hes fun a ha _ ↦ vt_sites_exact h hs B hlow hlin hown a ha)
+  exact exactAt_of_walk hf hw (exact_of_sites hpin hw hes fun a ha _ ↦ vt_sites_exact hs B hlow hlin hown a ha)
 
 end
 end LeanVM.Guest.B1.Tables

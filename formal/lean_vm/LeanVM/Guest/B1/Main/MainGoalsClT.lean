@@ -6,25 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListAt
+public import LeanVM.Guest.B1.Digest.ListShapes
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.Hints
 
 /-!
 # `claim_list_digest`'s trees of honest shape
 
 `clHonest n`: the honest shape of `claim_list_digest` on a list of `n` claims
-(`Digest/ClaimListAt.lean`).
+(`Digest/ListShapes.lean`).
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDT Returns)
-open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section

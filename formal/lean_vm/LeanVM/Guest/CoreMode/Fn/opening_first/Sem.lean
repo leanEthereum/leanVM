@@ -83,30 +83,31 @@ template over the rows' functions `row` (contract `l0RowSem`, none of them itsel
 `oqFirstSem pd`, whose runs exempt at entry are the run before's windows at its two ghost words, none at return,
 whose frame run cells are guaranteed at return (`faNeed`); given that a marked query with none below it is its own
 (`hF`). -/
-theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {s : Oq} (hpd : s.pd ≤ 24) {row : List FnId} {Cf : CFun}
+theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read) {s : Oq} (hpd : s.pd ≤ 24)
+    {row : List FnId} {Cf : CFun}
     (hbody : Cf.fn.body = oqFirstT s row) (hpar : Cf.fn.params = oqFirstParams)
     (hsm : Cf.sm Cf.fn.id = some (oqFirstSem s.pd)) (hrow : ∀ f ∈ row, Cf.sm f = some l0RowSem)
     (hrow' : Cf.fn.id ∉ row) (hxpre : ∀ q ∈ Cf.xpre, oqXpre 8 s.pd q = true) (hxpost : Cf.xpost = [])
     (hfa : faNeed Cf = true) (hgh : Cf.H.sig.ghosts = 2) (hg0 : σ (.n GB) = σ (oqPv s oqAf))
     (hg1 : σ (.n (GB + 1)) = σ (.n 9)) (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
-    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds L.read σ)
+    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     {n : ℕ} (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqFNLast) = gen ^ (n - 1))
-    (hF : ∀ j < n, Mk L.read (σ (.n oqFQueries)) j → ltCnt L.read (σ (.n oqFQueries)) n j = 0 →
+    (hF : ∀ j < n, Mk rd (σ (.n oqFQueries)) j → ltCnt rd (σ (.n oqFQueries)) n j = 0 →
       σ (.n 13) = σ (.n oqFQueries) * gen ^ j) :
-    SemF Cf L.read σ := by
+    SemF Cf rd σ := by
   have hFC := oqFirstA_flatC s row
   have hps : Cf.fn.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6),
       σ (.n 7)] := by rw [hpar]; rfl
   -- the block's statements hold
   obtain ⟨es0, vs0, hw0⟩ := hpath
   obtain ⟨hA0, -⟩ := first_walk (hbody ▸ hw0)
-  have hAC : BlockOkC (fun _ _ _ ↦ True) L.read σ (oqFirstA s row) :=
+  have hAC : BlockOkC (fun _ _ _ ↦ True) rd σ (oqFirstA s row) :=
     blockOkC_of_walk hFC hA0 (hholds _ _ hw0) fun _ _ _ ↦ trivial
-  have hW : B1.BlockOk L.read σ (oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap)
+  have hW : B1.BlockOk rd σ (oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap)
       (.n oqFFlags) true 0 15 (oqBd s oqAf + 4) oqAf true) :=
     (hAC.mono fun a ha ↦ oqFirstA_mem_walk ha).blockOk (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
-  have hstore : LoadHolds L.read (σ (.n oqFLinks)) 1 (σ (.n oqAf)) := hW.atom oqWalkT_mem_store
-  have hprev : LoadHolds L.read (σ (.n oqFLinks)) 0 (σ (oqPv s oqAf)) := hW.atom oqWalkT_mem_prev
+  have hstore : LoadHolds rd (σ (.n oqFLinks)) 1 (σ (.n oqAf)) := hW.atom oqWalkT_mem_store
+  have hprev : LoadHolds rd (σ (.n oqFLinks)) 0 (σ (oqPv s oqAf)) := hW.atom oqWalkT_mem_prev
   have hdisp : Stmt.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16] ∈ oqFirstA s row := by
     unfold oqFirstA; simp
   refine
@@ -177,9 +178,9 @@ theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {s : Oq} (hpd : s.pd ≤ 24
     rw [show (9 : ℕ) = 8 + 1 from rfl, hw9, hg1, show addressOfIndex 0 = 1 from pow_zero _, ofK_one,
       mul_one] at hhi
     obtain ⟨hyE, htie⟩ := rep_spec hhi
-    have hne := tie_prev_ne_zero hW htie (by omega) hyE hpd
+    have hne := tie_prev_ne_zero hrd hW htie (by omega) hyE hpd
     refine .inl ⟨_, hsm, σ (oqPv s oqAf), hne, ?_, off - (4 * s.pd + 2), by omega, ?_⟩
-    · show LoadHolds L.read ((Cf.fn.params.map σ).getD 4 0) 0 _
+    · show LoadHolds rd ((Cf.fn.params.map σ).getD 4 0) 0 _
       rw [hps]
       exact hprev
     · simp only [CCell.valW, prodW, pow_one, mul_one, zero_mul]

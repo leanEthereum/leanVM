@@ -37,34 +37,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {rd : Reader} {σ : Val}
 
-/-! ## A walk with its padding run -/
-
-/-- The padding run a walk emits, at its cells. -/
-theorem WV.pad_of_vals {W : WV} {A : ℕ}
-    (hv : ∀ o < W.len true, σ (.n (A + o)) = W.val true o) :
-    σ (.n (oqBd W.s A + 4)) = word 1 0 ∧ ∀ i < 4, σ (.n (oqBd W.s A + 4 + 1 + i)) = word 0 0 := by
-  have h : ∀ k < 5, σ (.n (oqBd W.s A + 4 + k)) =
-      [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
-    rw [show oqBd W.s A + 4 + k = A + (W.mid + (6 + k)) by rw [W.oqBd_eq]; omega,
-      hv _ (by simp only [WV.len, WV.tieAt, WV.hoAt, padN]; omega), WV.val,
-      ite_neg' (by omega), ite_pos' (by simp only [WV.hoAt, padN]; omega),
-      Nat.add_sub_cancel_left]
-    interval_cases k <;> rfl
-  refine ⟨h 0 (by omega), fun i hi ↦ ?_⟩
-  have := h (1 + i) (by omega)
-  rw [← Nat.add_assoc] at this
-  rw [this]
-  interval_cases i <;> rfl
-
-/-- **A walk emitting its padding run** holds its values with the run. -/
-theorem WV.at_pad {W : WV} {A d0 : ℕ} (hv : ∀ o < W.len true, σ (.n (A + o)) = W.val true o)
-    (h0 : σ (.n d0) = (digestHalves (merkleLeafDigest W.w.2.1)).1)
-    (h1 : σ (.n (d0 + 1)) = (digestHalves (merkleLeafDigest W.w.2.1)).2) :
-    W.At σ true A A d0 (oqBd W.s A + 4) (oqPv W.s A) :=
-  WV.At.of_vals hv (by rw [halfOf_zero, qwNode, climbNode_zero]; exact h0)
-    (by rw [halfOf_one, qwNode, climbNode_zero]; exact h1) (WV.pad_of_vals hv).1
-    (WV.pad_of_vals hv).2
-
 /-! ## A level-0 iteration -/
 
 /-- **A level-0 iteration before its rows**: its link `links·x²` and its two slots. -/

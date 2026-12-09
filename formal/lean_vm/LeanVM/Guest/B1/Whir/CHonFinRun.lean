@@ -139,7 +139,7 @@ theorem finStatic_run :
     hs1, ?_, clane, cmu, fun i hi ↦ ?_, fun i hi ↦ (hHS.mid hi).1⟩
   · show (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel).length = _
     simp only [lvsRecs, List.length_map, List.length_take]; omega
-  · show (tailRun Lf.fw.pairs (Lf.F3 μ).cap (hdOf μ r lanes Ls).cl1F).1.length = _
+  · show (tailRun Lf.fw.pairs (Lf.F3 μ).state (hdOf μ r lanes Ls).cl1F).1.length = _
     rw [tailRun_length, hfw, hok.plen2]
     show μ - Lf.s1.alphas.length = _
     rw [hs1]; omega

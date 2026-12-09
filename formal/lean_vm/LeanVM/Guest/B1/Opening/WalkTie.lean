@@ -38,7 +38,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-variable {κ : ℕ} {L : MemoryImage κ} {σ : Val}
+variable {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val}
 
 theorem oqGInv_mul_gen : oqGInv * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl, show oqGInv = ofK (K.ofBits 9223372036854775821) from
@@ -110,16 +110,17 @@ end Arms
 
 /-- **A walk's tie.** With `0` for the previous run the path lands on its cap leaf; with a
 previous path's run it is tied to that path. -/
-theorem oqTie_sound (hκ : κ ≤ 32) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ} (hcd8 : cd ≤ 8)
+theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd.read = L.read) {s : Oq} (hpd : s.pd = 6 * oqNpw s)
+    {cd : ℕ} (hcd8 : cd ≤ 8)
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
-    (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
-    (hT : SplitTabs L.read (σ tabs)) {q : ℕ} (hq : q < 2 ^ (s.pd + cd)) {row : List K}
+    (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
+    (hT : SplitTabs rd (σ tabs)) {q : ℕ} (hq : q < 2 ^ (s.pd + cd)) {row : List K}
     (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row)) :
     (σ prev = 0 →
-      CapPinned L.read s.pd (σ cap) (σ flags) (q, row, oqSibsOf s.pd A σ)) ∧
+      CapPinned rd s.pd (σ cap) (σ flags) (q, row, oqSibsOf s.pd A σ)) ∧
     ∀ w0 : QW, w0.1 < 2 ^ (s.pd + cd) →
-      RunHolds L.read (σ prev) s.pd cd w0 →
-      PathTied L.read s.pd (σ cap) (σ flags) w0 (q, row, oqSibsOf s.pd A σ) := by
+      RunHolds rd (σ prev) s.pd cd w0 →
+      PathTied rd s.pd (σ cap) (σ flags) w0 (q, row, oqSibsOf s.pd A σ) := by
   obtain ⟨c, hcl, -, harm⟩ := oqWalk_tie hW
   have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
   have hcapv : ∀ x : ℕ, x < 2 ^ (s.pd + cd) →
@@ -146,9 +147,9 @@ theorem oqTie_sound (hκ : κ ≤ 32) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : 
     rw [oqTieT_one] at harm
     have hcap := oqCap_sound (fun a ha ↦ harm a (by
       simp only [List.mem_append]; exact Or.inl (Or.inr ha))) hidx
-    have hld : LoadHolds L.read (σ prev) (oqRunWin s (oqNpw s))
+    have hld : LoadHolds rd (σ prev) (oqRunWin s (oqNpw s))
         (σ (.n (oqTi s (oqAt A ld) pad + 9))) := harm (.load _ _ _) (by simp)
-    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hld), fun w0 hq0 hrun ↦
+    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd hld), fun w0 hq0 hrun ↦
       Or.inl ⟨?_, capPinned_of hc hcap⟩⟩
     have hv := (hrun.2 _ _ hld).2.2 (s.pd / 6) le_rfl (by unfold oqRunWin oqNpw; rfl)
     rw [show s.pd / 6 = oqNpw s from rfl, hcapv w0.1 hq0] at hv
@@ -157,7 +158,7 @@ theorem oqTie_sound (hκ : κ ≤ 32) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : 
       harm (.mul _ _ _) (by simp)
     have hrc := harm (.rangeCheck (.n (oqTi s (oqAt A ld) pad + 9)) (.n (oqTi s (oqAt A ld) pad + 10))
       (.n (oqTi s (oqAt A ld) pad + 11)) (.n (oqTi s (oqAt A ld) pad + 12)) (.n (oqTi s (oqAt A ld) pad + 8))) (by simp)
-    obtain ⟨e, he, hxe⟩ := rangeCheck_lt hκ (c := q / 2 ^ s.pd)
+    obtain ⟨e, he, hxe⟩ := rangeCheck_lt hκ hrd (c := q / 2 ^ s.pd)
       (lt_trans (hlt8 q hq) (by norm_num)) hrc
       (by rw [h8, h7, hidx, mul_assoc, oqGInv_mul_gen, mul_one])
     rw [hv] at hxe
@@ -176,23 +177,23 @@ theorem oqTie_sound (hκ : κ ≤ 32) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : 
           .atom (.load (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 3)) (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 1))
             (splitTab + 64 * (t % 6))),
           .atom (.load (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 3)) (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 2))
-            (splitTab + splitTabLen + 64 * (t % 6)))]) → a.Holds L.read σ := fun a ha ↦
+            (splitTab + splitTabLen + 64 * (t % 6)))]) → a.Holds rd σ := fun a ha ↦
       harm a (by
         simp only [List.mem_append]
         exact Or.inl (Or.inl (Or.inl (Or.inr ha))))
-    have hk : LoadHolds L.read (σ prev) (oqRunWin s (t / 6))
+    have hk : LoadHolds rd (σ prev) (oqRunWin s (t / 6))
         (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t))) := hmem (.load _ _ _) (by simp)
-    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hk), fun w0 hq0 hrun ↦ Or.inr ⟨t, ht, ?_⟩⟩
+    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd hk), fun w0 hq0 hrun ↦ Or.inr ⟨t, ht, ?_⟩⟩
     have hi : t / 6 < oqNpw s := by omega
     -- the windows
     have hk1 : σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 1)) =
         σ tabs * σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t)) := hmem (.mul _ _ _) (by simp)
     have hk2 : σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 2)) = σ tabs * σ (.n (oqW s A + t / 6)) :=
       hmem (.mul _ _ _) (by simp)
-    have hl1 : LoadHolds L.read (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 1)))
+    have hl1 : LoadHolds rd (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 1)))
         (splitTab + 64 * (t % 6)) (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 3))) :=
       hmem (.load _ _ _) (by simp)
-    have hl2 : LoadHolds L.read (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 2)))
+    have hl2 : LoadHolds rd (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 2)))
         (splitTab + splitTabLen + 64 * (t % 6)) (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 3))) :=
       hmem (.load _ _ _) (by simp)
     have hnpv := (hrun.2 _ _ hk).2.2 (t / 6) (by unfold oqNpw at hi; omega)
@@ -209,7 +210,7 @@ theorem oqTie_sound (hκ : κ ≤ 32) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : 
     have habove : ∀ j, t / 6 < j → j ≤ oqNpw s →
         qwVal (s.pd + cd) cd q j = qwVal (s.pd + cd) cd w0.1 j := by
       intro j hj hjw
-      have hld : LoadHolds L.read (σ prev) (oqRunWin s (t / 6 + 1 + (j - (t / 6 + 1))))
+      have hld : LoadHolds rd (σ prev) (oqRunWin s (t / 6 + 1 + (j - (t / 6 + 1))))
           (σ (.n (oqW s A + (t / 6 + 1 + (j - (t / 6 + 1)))))) := harm (.load _ _ _) (by
         simp only [List.mem_append, List.mem_map, List.mem_range]
         exact Or.inl (Or.inl (Or.inl (Or.inl ⟨j - (t / 6 + 1), by omega, rfl⟩))))

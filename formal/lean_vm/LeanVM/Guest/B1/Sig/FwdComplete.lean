@@ -145,13 +145,13 @@ theorem fwdA_holds {σ : Val} {a : Atom} (hd : DefOK a) (hr : ∀ v ∈ aOuts a,
       have hins : ins.map (updL σ outs (kOut (ins.map σ) inOdd outOdd)) = ins.map σ :=
         List.map_congr_left fun v hv => updL_of_not_mem σ outs _ fun h => hr v h hv
       refine ⟨hl, oc, ho, ?_⟩
-      show KeccakCellsRelation (cells13 (ins.map (updL σ outs (kOut (ins.map σ) inOdd outOdd)))) (cells13 (outs.map (updL σ outs (kOut (ins.map σ) inOdd outOdd)))) (.cells inOdd outOdd oc)
+      show KeccakCellsRelation (cells13 (ins.map (updL σ outs (kOut (ins.map σ) inOdd outOdd)))) inOdd
+        (cells13 (outs.map (updL σ outs (kOut (ins.map σ) inOdd outOdd)))) outOdd oc
       rw [hins]
       intro c hco
-      rw [KeccakMode.cellCount_cells] at hco
       simp only [cells13, List.getD_eq_getElem?_getD, List.getElem?_map]
       rw [List.getElem?_eq_getElem (by omega), Option.map_some, Option.getD_some,
-        updL_at σ outs _ hn c (by omega), kOut, keccakWrittenCells_cells]
+        updL_at σ outs _ hn c (by omega), kOut]
       simp [c.isLt]
   case hint h =>
       cases h

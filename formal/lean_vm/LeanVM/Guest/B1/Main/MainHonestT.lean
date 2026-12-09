@@ -145,7 +145,7 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
       ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap xmssCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap sphincsCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 3) (hCover s w) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 4)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 5)
@@ -155,7 +155,7 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
   have r0 := reads_hLmain fs fp iv s w hM (i := 0) (by omega)
   have r1 := reads_hLmain fs fp iv s w hM (i := 1) (by omega)
-  have r2 := reads_hLmain fs fp iv s w hM (i := 3) (by omega)
+  have r2 := reads_hLmain fs fp iv s w hM (i := 2) (by omega)
   have r4 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
   have r5 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
   have r7 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)

@@ -32,9 +32,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- The layout's words at its addresses, `0` elsewhere. -/
-noncomputable def freshRd (L : Layout) : Reader := fun a ↦ some ((Tables.layRd L a).getD 0)
+noncomputable def freshRd (L : Layout) : Reader := Reader.freeOf fun a ↦ some ((Tables.layRd L a).getD 0)
 
-theorem lowDef_freshRd (κ : ℕ) (L : Layout) : LowDef κ (freshRd L) := fun _ _ ↦ rfl
+theorem lowDef_freshRd (κ : ℕ) (L : Layout) : LowDef κ (freshRd L) := ⟨rfl, fun _ _ ↦ rfl⟩
 
 theorem memL_freshRd {L : Layout} (hd : DisjL L) (hl : ∀ q ∈ L, q.1 + q.2.length < 2 ^ 64 - 1) :
     MemL (freshRd L) L := by
@@ -109,21 +109,20 @@ theorem lpN_lt {name loop : FnId} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (h
 
 /-- **A words bound of `level_positions`' trees bounds `lpN`**, frames below `2^32`. -/
 theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
-    (hlp : FnIs name (osParams 9) (lpBody d cd loop))
+    (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hSQ : S * (128 / d) ≤ qWins)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
     (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
-    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 8 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
+    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
     lpN fs name loop S d cd ≤ B := by
   set Q := 128 / d with hQ
   set M := S * Q with hM
   have hQle : Q ≤ 128 := Nat.div_le_self _ _
   have hMle : M ≤ 64 * 128 := Nat.mul_le_mul hSB hQle
-  set cap : List E := [0, 0, 0, 0, 0] with hcap
   set fp0 := 2048 + qWins + M with hfp0
   set tabW : List E := (List.range 2048).map eOfNat with htabW
-  set posW : List E := (List.range M).map fun k ↦ eOfNat (qwPosOf d (sqSample 0 cap (k / Q)) (k % Q))
+  set posW : List E := (List.range M).map fun k ↦ eOfNat (qwPosOf d 0 (k % Q))
     with hposW
   set ptrW : List E := (List.range M).map fun k ↦
     qwPtrAt cert (dqwName d cd) (lpDecPos fs name loop S d cd fp0 (k / Q)) d cd (k % Q) with hptrW
@@ -157,8 +156,8 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     · rw [Nat.add_comm, Nat.add_mul_div_right _ _ hQ0, Nat.div_eq_of_lt hi, Nat.zero_add]
     · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
   obtain ⟨Lown, hW, hD, hR⟩ := lp_placed fs cert κ hlp hl hS hSo hSB hpw hdec
-    (w0 := 0) (cap := cap) (eq := 2048) (tabs := ofK (addressOfIndex 0))
-    (Lin := Lin0) rfl fp0
+    (w := fun _ ↦ 0) (t0 := 0) (eq := 2048) (tabs := ofK (addressOfIndex 0))
+    (Lin := Lin0) fp0
     (fun k hk ↦ ⟨⟨(2048, posW), by simp [hLin0], Nat.le_add_right _ _, by rw [hlP]; exact Nat.add_lt_add_left hk _⟩,
       ⟨(2048 + qWins, ptrW), by simp [hLin0], by omega, by
         rw [hlR, Nat.add_assoc]
@@ -173,8 +172,7 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
       · have h := hT0 n (by simp [htabW]; norm_num [winTabBits] at hn; omega)
         simpa [htabW] using h
       · have h := hP0 (j * Q + i) (by simp [hposW]; exact hmemQ j hj i hi)
-        simp only [hposW, List.getElem_map, List.getElem_range, (hdm j hj i hi).1,
-          (hdm j hj i hi).2] at h
+        simp only [hposW, List.getElem_map, List.getElem_range, (hdm j hj i hi).2] at h
         exact h
       · have h := hW0 (j * Q + i) (by simp [hptrW]; exact hmemQ j hj i hi)
         simp only [hptrW, List.getElem_map, List.getElem_range, (hdm j hj i hi).1,
@@ -185,7 +183,7 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
   have hlt := lpN_lt (name := name) (loop := loop) (d := d) (cd := cd) hfs hSB
   have hqW : qWins < 2 ^ 20 := by decide
   obtain ⟨rd, hlow, hm⟩ := fresh_pair κ hD hW hLD hLW (by omega)
-  exact relAtIn_leOn (hR rd hlow hm) hT (by simp [cap, gen_pow_eq_ofK])
+  exact relAtIn_leOn (hR rd hlow hm) hT (by simp [gen_pow_eq_ofK])
 
 end
 end LeanVM.Guest.B1

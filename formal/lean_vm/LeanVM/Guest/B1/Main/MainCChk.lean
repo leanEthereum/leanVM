@@ -20,8 +20,8 @@ public import LeanVM.Guest.Data.NameStrings
 (`mPre`, `mDa`, `mDaZ`, `mMid`, `mLeaf`, `mPost`), every value defined at its first occurrence
 (`chk`). The atoms needing a side condition are the range
 checks, the loads through `main`'s buffers and the header, the touches through the counts
-(`assert_gpow`), and the four equality checks
-(`mSideOk`).
+(`assert_gpow`), the four equality checks, and the `KECCAK` of the direct DA check, which holds on a
+free reader (`mSideOk`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -39,7 +39,7 @@ noncomputable def mFlatE : List Stmt := mFlat
 /-- `main`'s stores: the byte table, the own DA digest (both branches), the first running count,
 the leaf's deferred claim. -/
 def mStoresL : List Atom :=
-  (List.range 256).map (fun v => Atom.load (.n ((val% «main» "s37.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v) ++
+  (List.range 256).map (fun v => Atom.load (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v) ++
     [Atom.load (.n (val% «main» "s48.t.s1#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s48.t.s1#0[1]")) (.n (val% «main» "own_da")) 1, .load (.n (val% «main» "s48.e.s0#0")) (.n (val% «main» "own_da")) 0,
       .load (.n (val% «main» "s48.e.s1#0")) (.n (val% «main» "own_da")) 1, .load (.n (val% «main» "s53#0")) (.n (val% «main» "written")) 0] ++
     (List.range 23).map (fun k => Atom.load (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++ [Atom.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23]
@@ -49,7 +49,7 @@ def mLoadOk (d p o : ℕ) : Bool :=
   decide ((d, p, o) ∈ [(val% «main» "s55#1", val% «main» "s55#0", 0), (val% «main» "own_0~2", val% «main» "da", 0),
     (val% «main» "own_0~3", val% «main» "da", 1), (val% «main» "s64#1", val% «main» "s64#0", 0),
     (val% «main» "s65#1", val% «main» "s65#0", 0)]) ||
-  (decide (p = val% «main» "byte_bits") && decide (d = (val% «main» "s37.u0.s0#0") + o) && decide (o < 256)) ||
+  (decide (p = val% «main» "byte_bits") && decide (d = (val% «main» "s43.u0.s0#0") + o) && decide (o < 256)) ||
   decide ((d, p, o) ∈ [(val% «main» "s48.t.s1#0", val% «main» "own_da", 0), (val% «main» "s48.t.s1#0[1]", val% «main» "own_da", 1),
     (val% «main» "s48.e.s0#0", val% «main» "own_da", 0), (val% «main» "s48.e.s1#0", val% «main» "own_da", 1),
     (val% «main» "s53#0", val% «main» "written", 0)]) ||
@@ -69,6 +69,7 @@ def mSideOk : Atom → Bool
       decide ((t.idx, p.idx) ∈ [(8, 0), (9, 1), (10, 2), (11, 3), (12, 4), (13, 5), (25, 24)])
   | .assertEq x y => decide ((x, y) ∈ [(V.n (val% «main» "s55#1"), V.n (val% «main» "n_total_g")), (.n (val% «main» "s58#3"), .n (val% «main» "s58#4")), (.n (val% «main» "s64#1"), .n (val% «main» "own_0")),
       (.n (val% «main» "s65#1"), .n (val% «main» "own_1"))])
+  | .keccak .. => true
   | _ => false
 
 /-- The stores of `main`'s body. -/
@@ -85,14 +86,19 @@ noncomputable def mainCOk : Bool :=
 
 theorem mainc_ok : mainCOk = true := by decide +kernel
 
-/-- The statements defining `main`'s oracle values: hints, `HeapBuf`s, calls' returns. -/
-def mOrcStmts : List Stmt :=
+/-- A `KECCAK` statement. -/
+def isKeccakS : Stmt → Bool
+  | .atom (.keccak ..) => true
+  | _ => false
+
+/-- The listed statements of `mOrcStmts`. -/
+def mOrcStmtsL : List Stmt :=
   [.atom (.hint (.witness "meta" (.stack [.n (val% «main» "meta[0]"), .n (val% «main» "meta[1]"), .n (val% «main» "meta[2]"), .n (val% «main» "meta[3]"), .n (val% «main» "meta[4]"), .n (val% «main» "meta[5]"), .n (val% «main» "meta[6]"), .n (val% «main» "meta[7]")]))),
     .atom (.hint (.witness "fiat_shamir_iv" (.stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]))),
     .call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")], .atom (.hint (.allocDyn (.n (val% «main» "lx_table")) (.n (val% «main» "lx_table_size")))),
     .atom (.hint (.allocDyn (.n (val% «main» "lean_sphincs_table")) (.n (val% «main» "lean_sphincs_table_size")))),
-    .call fn_idx% «claim_list_digest» [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]"), .n (val% «main» "byte_bits")] [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")],
-    .call fn_idx% «claim_list_digest» [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]"), .n (val% «main» "byte_bits")] [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")],
+    .call fn_idx% «claim_list_digest» [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")],
+    .call fn_idx% «claim_list_digest» [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")] [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")],
     .atom (.hint (.allocDyn (.n (val% «main» "cover")) (.n (val% «main» "n_total_g")))), .atom (.hint (.alloc (.n (val% «main» "byte_bits")) 256)),
     .atom (.hint (.allocDyn (.n (val% «main» "da_digests")) (.n (val% «main» "da_digests_size")))),
     .call fn_idx% «da_verify» [.n (val% «main» "byte_bits")] [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")],
@@ -103,15 +109,17 @@ def mOrcStmts : List Stmt :=
     .call fn_idx% «statement_digest» [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")]
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")]]
 
+/-- The statements defining `main`'s oracle values: hints, `HeapBuf`s, calls' returns, and the
+direct DA check's `KECCAK` (its outputs the oracle's on an honest run). -/
+noncomputable def mOrcStmts : List Stmt := mOrcStmtsL ++ mDa.filter isKeccakS
+
 /-- The atoms defining `main`'s words the proof reads. -/
 def mDefAtoms : List Atom :=
   [Atom.mul (.n (val% «main» "lx_slots_g")) (.n (val% «main» "meta[0]")) (.n (val% «main» "meta[1]")), .mul (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "meta[3]")) (.n (val% «main» "meta[4]")), .mul (.n (val% «main» "n_total_g")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")),
-    .mul (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lx_slots_g")), .mul (.n (val% «main» "lx_table_size~1")) (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_slots_g")),
-    .mul (.n (val% «main» "lx_table_size")) (.n (val% «main» "lx_table_size~1")) (.n (val% «main» "lx_table_size~1")),
-    .mul (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")), .mul (.n (val% «main» "lean_sphincs_table_size~1")) (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_slots_g")),
-    .mul (.n (val% «main» "lean_sphincs_table_size")) (.n (val% «main» "lean_sphincs_table_size~1")) (.n (val% «main» "lean_sphincs_table_size~1")), .mul (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")),
-    .const (.n (val% «main» "s40#0")) (word 1 0), .add (.n (val% «main» "s40#1")) (.n (val% «main» "s40#0")) (.n (val% «main» "meta[1]")), .const (.n (val% «main» "s40#2")) (word 1 0),
-    .const (.n (val% «main» "s41#0")) (word 1 0), .add (.n (val% «main» "s41#1")) (.n (val% «main» "s41#0")) (.n (val% «main» "meta[4]")), .const (.n (val% «main» "s41#2")) (word 1 0),
+    .mul (.n (val% «main» "lx_table_size")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lx_slots_g")),
+    .mul (.n (val% «main» "lean_sphincs_table_size")) (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")), .mul (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")),
+    .const (.n (val% «main» "s38#0")) (word 1 0), .add (.n (val% «main» "s38#1")) (.n (val% «main» "s38#0")) (.n (val% «main» "meta[1]")), .const (.n (val% «main» "s38#2")) (word 1 0),
+    .const (.n (val% «main» "s39#0")) (word 1 0), .add (.n (val% «main» "s39#1")) (.n (val% «main» "s39#0")) (.n (val% «main» "meta[4]")), .const (.n (val% «main» "s39#2")) (word 1 0),
     .const (.n (val% «main» "s44#0")) (word 1 0), .add (.n (val% «main» "s44#1")) (.n (val% «main» "s44#0")) (.n (val% «main» "meta[2]")), .const (.n (val% «main» "s44#2")) (word 1 0),
     .const (.n (val% «main» "s45#0")) (word 1 0), .add (.n (val% «main» "s45#1")) (.n (val% «main» "s45#0")) (.n (val% «main» "meta[5]")), .const (.n (val% «main» "s45#2")) (word 1 0),
     .const (.n (val% «main» "da_digests_size~0")) (word 2 0), .mul (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "meta[6]")) (.n (val% «main» "da_digests_size~0")), .mul (.n (val% «main» "da_digests_size")) (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "da_digests_size~1")),

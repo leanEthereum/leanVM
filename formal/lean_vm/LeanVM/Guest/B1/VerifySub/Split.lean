@@ -21,7 +21,7 @@ phases grouped as `verify_sub` runs them: the announced sizes (`readAnnouncedSiz
 commitment and its out-of-domain sample (`readOod`: a grind, the point, the value), the bus's
 depth check, grind, slot weights and `β`, the bus's GKR (`gkrPhase`, `verify_bus_gkr`), the bus's
 rest, the table sumcheck and the public input (`tablesSeg`, `verify_tables`), the output lanes'
-check and the Keccak reduction (`keccakPhaseClaims`, `verify_keccak`), the ring switch (a grind
+sumcheck and the Keccak reduction (`keccakPhaseClaims`, `verify_shift` and `verify_keccak`), the ring switch (a grind
 and its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
 `open_stacked`, and the terminal's check, `check_opening_terminal`), then the bus's bytecode claim.
 
@@ -56,12 +56,8 @@ theorem verifyBusBalance_split (layout : Layout) :
   simp only [verifyBusBalance, Tables.gkrPhase, Tables.busRest, noCheck, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
-/-- The output lanes' claims. -/
-def lanesOf (claims : List ColumnClaim) : List ColumnClaim :=
-  claims.filter fun c ↦ c.column ∈ keccakOutputColumns
-
 /-- The claims the stacked opening batches: the ring switch's, the column claims with a
-placement (the output lanes' replaced by the Keccak reduction's), the out-of-domain one. -/
+placement (the virtual columns' replaced by the Keccak reduction's), the out-of-domain one. -/
 def stackClaims (layout : Layout) (claims : List ColumnClaim) (target : E)
     (weight : List E → E) (ood : StackClaim) : List StackClaim :=
   ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout) ++ [ood]
@@ -81,7 +77,7 @@ def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : Veri
   (busChallenges (busDepth ls.1)).bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
-  (keccakPhaseClaims bc.2).bind fun kc ↦
+  (keccakPhaseClaims ls.1 bc.2).bind fun kc ↦
   (ringSwitch kc.2.1 kc.2.2).bind fun rs ↦
   (verifyStackedOpening ls.1.stackLog ls.2 (stackClaims ls.1 kc.1 rs.1 rs.2 ood)).bind fun _ ↦
   (claimedBytecodeValue c ls.1.bytecode bc.1.bytecodePoint bc.1.bytecodeValue).bind fun _ ↦

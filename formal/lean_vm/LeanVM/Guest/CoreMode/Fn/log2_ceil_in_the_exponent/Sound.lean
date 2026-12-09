@@ -44,7 +44,7 @@ theorem nzVal_lce {name : FnId} {fl : ℕ} {f : Fn} (hfind : coreProgram.find? n
   subst hpar
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have h23 : 23 ≤ r.κ := twentyThree_le_logMem _
-  obtain ⟨L, -, -, ⟨e, -, he⟩, -⟩ := (hspec (by omega) (by omega) r.img _ _ ht rets).mp hrel
+  obtain ⟨L, -, -, ⟨e, -, he⟩, -⟩ := (hspec (by omega) (by omega) r.img _ _ ht r.rd0 rfl rets).mp hrel
   intro h0
   rw [h0, zero_mul] at he
   exact Value.gen_pow_ne_zero _ he

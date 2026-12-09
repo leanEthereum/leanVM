@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Whir.FinishSound
 /-!
 # The run's levels, indexed
 
-`LvAt`: a level of the honest run, its Spec level, the Spec's state, the carried capacity and the
+`LvAt`: a level of the honest run, its Spec level, the Spec's state, the carried sponge state and the
 roots at its start, the words and phases from it on, its data (`LvD`). `lvsAt`: the levels of a
 `LvsRunD`, in order; `lvsAt_run`: their count, levels, start, each non-final level's step to the
 next (`LvAt.NextStep`) and the final one's end (`LvAt.FinStep`).
@@ -35,7 +35,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 structure LvAt where
   level : Whir.Level
   s : WhirState
-  cap : List E
+  S : KeccakState
   R : List (Digest256 × ℕ × ℕ × ℕ)
   xs : List E
   os : List (List Opening)
@@ -43,7 +43,7 @@ structure LvAt where
   /-- The level's index. -/
   ix : ℕ
 
-instance : Inhabited LvAt := ⟨⟨⟨0, 0, 0⟩, ⟨0, [], []⟩, [], [], [], [], .fin [] ⟨[], 0, [], []⟩, 0⟩⟩
+instance : Inhabited LvAt := ⟨⟨⟨0, 0, 0⟩, ⟨0, [], []⟩, default, [], [], [], .fin [] ⟨[], 0, [], []⟩, 0⟩⟩
 
 namespace LvAt
 
@@ -55,13 +55,13 @@ def rw : List E := match L.d with
   | .fin rw _ => rw
 
 /-- The Spec's state after the level's folds. -/
-abbrev s1 : WhirState := rsSt L.level L.s L.cap L.rw
+abbrev s1 : WhirState := rsSt L.level L.s L.S L.rw
 
 /-- The sponge after the level's folds. -/
-abbrev F : Fs := rsF L.level L.cap L.rw
+abbrev F : Fs := rsF L.level L.S L.rw
 
 /-- The level's fold rounds. -/
-abbrev rounds : List FoldRound := rsRounds L.level L.s L.cap L.rw
+abbrev rounds : List FoldRound := rsRounds L.level L.s L.S L.rw
 
 /-- The message log after the level's folds. -/
 abbrev mu : ℕ := logN - L.s1.alphas.length
@@ -77,46 +77,46 @@ def qs : List ℕ := match L.d with
 end LvAt
 
 /-- **The levels of a run, in order.** -/
-def lvsAt (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ × ℕ) → List E →
+def lvsAt (logN : ℕ) : ℕ → List Whir.Level → WhirState → KeccakState → List (Digest256 × ℕ × ℕ × ℕ) → List E →
     List (List Opening) → List LvD → List LvAt
-  | index, [level], s, cap, R, xs, os, [LvD.fin rw W] => [⟨level, s, cap, R, xs, os, .fin rw W, index⟩]
-  | index, level :: next :: rest, s, cap, R, xs, os, LvD.next rw W :: ds =>
-    ⟨level, s, cap, R, xs, os, .next rw W, index⟩ ::
+  | index, [level], s, S, R, xs, os, [LvD.fin rw W] => [⟨level, s, S, R, xs, os, .fin rw W, index⟩]
+  | index, level :: next :: rest, s, S, R, xs, os, LvD.next rw W :: ds =>
+    ⟨level, s, S, R, xs, os, .next rw W, index⟩ ::
       lvsAt logN (index + 1) (next :: rest)
-        (W.glued logN index level (rsSt level s cap rw) (rsF level cap rw) (rsRounds level s cap rw))
-        (W.F3 (rsF level cap rw) (logN - (rsSt level s cap rw).alphas.length)
-          (logN - (rsSt level s cap rw).alphas.length + level.logInvRate) level.queries).squeeze.2.cap
-        (W.roots (logN - (rsSt level s cap rw).alphas.length) next R)
+        (W.glued logN index level (rsSt level s S rw) (rsF level S rw) (rsRounds level s S rw))
+        (W.F3 (rsF level S rw) (logN - (rsSt level s S rw).alphas.length)
+          (logN - (rsSt level s S rw).alphas.length + level.logInvRate) level.queries).squeeze.2.state
+        (W.roots (logN - (rsSt level s S rw).alphas.length) next R)
         (xs.drop (rw.length + W.words.length)) os.tail ds
   | _, _, _, _, _, _, _, _ => []
 
 /-- **A non-final level's step**: its reads and checks, and the next level's start. -/
 def LvAt.NextStep (logN index : ℕ) (L L' : LvAt) : Prop :=
   ∃ (rw : List E) (W : NextW), L.d = .next rw W ∧ rw.length = 5 * L.level.fold ∧
-    RoundsOk L.level.fold L.cap rw ∧ L.xs = rw ++ W.words ++ L'.xs ∧ L.os = W.phase :: L'.os ∧
-    NextOk logN index L.level (rsSt L.level L.s L.cap rw) (rsF L.level L.cap rw) L.R W ∧
-    L'.s = W.glued logN index L.level (rsSt L.level L.s L.cap rw) (rsF L.level L.cap rw)
-      (rsRounds L.level L.s L.cap rw) ∧
-    L'.cap = (W.F3 (rsF L.level L.cap rw) (logN - (rsSt L.level L.s L.cap rw).alphas.length)
-      (logN - (rsSt L.level L.s L.cap rw).alphas.length + L.level.logInvRate)
-      L.level.queries).squeeze.2.cap ∧
-    L'.R = W.roots (logN - (rsSt L.level L.s L.cap rw).alphas.length) L'.level L.R
+    RoundsOk L.level.fold L.S rw ∧ L.xs = rw ++ W.words ++ L'.xs ∧ L.os = W.phase :: L'.os ∧
+    NextOk logN index L.level (rsSt L.level L.s L.S rw) (rsF L.level L.S rw) L.R W ∧
+    L'.s = W.glued logN index L.level (rsSt L.level L.s L.S rw) (rsF L.level L.S rw)
+      (rsRounds L.level L.s L.S rw) ∧
+    L'.S = (W.F3 (rsF L.level L.S rw) (logN - (rsSt L.level L.s L.S rw).alphas.length)
+      (logN - (rsSt L.level L.s L.S rw).alphas.length + L.level.logInvRate)
+      L.level.queries).squeeze.2.state ∧
+    L'.R = W.roots (logN - (rsSt L.level L.s L.S rw).alphas.length) L'.level L.R
 
 /-- **The final level's end.** -/
 def LvAt.FinStep (logN lane index : ℕ) (L : LvAt) (w : WhirEnd) : Prop :=
   ∃ (rw : List E) (W : FinW), L.d = .fin rw W ∧ rw.length = 5 * L.level.fold ∧
-    RoundsOk L.level.fold L.cap rw ∧ L.xs = rw ++ W.words ∧ L.os = [W.phase] ∧
-    FinOk logN index L.level (rsSt L.level L.s L.cap rw) (rsRounds L.level L.s L.cap rw)
-      (rsF L.level L.cap rw) L.R W ∧
-    w = W.wend logN lane L.level (rsSt L.level L.s L.cap rw) (rsF L.level L.cap rw)
+    RoundsOk L.level.fold L.S rw ∧ L.xs = rw ++ W.words ∧ L.os = [W.phase] ∧
+    FinOk logN index L.level (rsSt L.level L.s L.S rw) (rsRounds L.level L.s L.S rw)
+      (rsF L.level L.S rw) L.R W ∧
+    w = W.wend logN lane L.level (rsSt L.level L.s L.S rw) (rsF L.level L.S rw)
 
 /-- What `lvsAt_run` gives. -/
-structure LvsAtRun (logN lane index : ℕ) (levels : List Whir.Level) (s : WhirState) (cap : List E)
+structure LvsAtRun (logN lane index : ℕ) (levels : List Whir.Level) (s : WhirState) (S : KeccakState)
     (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
     (L : List LvAt) : Prop where
   len : L.length = levels.length
   level : ∀ i < L.length, levels[i]? = some (L.getD i default).level
-  start : 0 < L.length → (L.getD 0 default).s = s ∧ (L.getD 0 default).cap = cap ∧
+  start : 0 < L.length → (L.getD 0 default).s = s ∧ (L.getD 0 default).S = S ∧
     (L.getD 0 default).R = R ∧ (L.getD 0 default).xs = xs ∧ (L.getD 0 default).os = os
   next : ∀ i, i + 1 < L.length → LvAt.NextStep logN (index + i) (L.getD i default) (L.getD (i + 1) default)
   fin : 0 < L.length → LvAt.FinStep logN lane (index + (L.length - 1)) (L.getD (L.length - 1) default) w
@@ -127,11 +127,11 @@ theorem drop_words {rw ws xs' : List E} : (rw ++ ws ++ xs').drop (rw.length + ws
 
 /-- **The levels of a run, indexed.** -/
 theorem lvsAt_run (logN lane : ℕ) :
-    ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
+    ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (S : KeccakState)
       (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
-      (ds : List LvD), LvsRunD logN lane index levels s cap R xs os w ds →
-      LvsAtRun logN lane index levels s cap R xs os w (lvsAt logN index levels s cap R xs os ds)
-  | [level], index, s, cap, R, xs, os, w, [LvD.fin rw W], hD => by
+      (ds : List LvD), LvsRunD logN lane index levels s S R xs os w ds →
+      LvsAtRun logN lane index levels s S R xs os w (lvsAt logN index levels s S R xs os ds)
+  | [level], index, s, S, R, xs, os, w, [LvD.fin rw W], hD => by
     obtain ⟨hrl, hrok, hxs, hos, hfin, hw⟩ := hD
     refine ⟨rfl, fun i h ↦ ?_, fun _ ↦ ⟨rfl, rfl, rfl, rfl, rfl⟩, fun i h ↦ absurd h (by simp [lvsAt]),
       fun _ ↦ ⟨rw, W, rfl, hrl, hrok, hxs, hos, by simpa [lvsAt] using hfin, hw⟩, fun i h ↦ ?_⟩
@@ -139,20 +139,20 @@ theorem lvsAt_run (logN lane : ℕ) :
       rfl
     · obtain rfl : i = 0 := by simp [lvsAt] at h; omega
       rfl
-  | level :: next :: rest, index, s, cap, R, xs, os, w, LvD.next rw W :: ds, hD => by
+  | level :: next :: rest, index, s, S, R, xs, os, w, LvD.next rw W :: ds, hD => by
     obtain ⟨xs', os', hrl, hrok, hxs, hos, hnext, hD'⟩ := hD
     have hxs' : xs.drop (rw.length + W.words.length) = xs' := by rw [hxs]; exact drop_words
     have hos' : os.tail = os' := by rw [hos]; rfl
     have ih := lvsAt_run logN lane (next :: rest) (index + 1) _ _ _ xs' os' w ds hD'
     rw [← hxs', ← hos'] at ih
     set L' := lvsAt logN (index + 1) (next :: rest)
-      (W.glued logN index level (rsSt level s cap rw) (rsF level cap rw) (rsRounds level s cap rw))
-      (W.F3 (rsF level cap rw) (logN - (rsSt level s cap rw).alphas.length)
-        (logN - (rsSt level s cap rw).alphas.length + level.logInvRate) level.queries).squeeze.2.cap
-      (W.roots (logN - (rsSt level s cap rw).alphas.length) next R)
+      (W.glued logN index level (rsSt level s S rw) (rsF level S rw) (rsRounds level s S rw))
+      (W.F3 (rsF level S rw) (logN - (rsSt level s S rw).alphas.length)
+        (logN - (rsSt level s S rw).alphas.length + level.logInvRate) level.queries).squeeze.2.state
+      (W.roots (logN - (rsSt level s S rw).alphas.length) next R)
       (xs.drop (rw.length + W.words.length)) os.tail ds with hL'
-    have e : lvsAt logN index (level :: next :: rest) s cap R xs os (LvD.next rw W :: ds) =
-        ⟨level, s, cap, R, xs, os, .next rw W, index⟩ :: L' := rfl
+    have e : lvsAt logN index (level :: next :: rest) s S R xs os (LvD.next rw W :: ds) =
+        ⟨level, s, S, R, xs, os, .next rw W, index⟩ :: L' := rfl
     rw [e]
     have hl0 : 0 < L'.length := by rw [ih.len]; simp
     obtain ⟨s0, c0, r0, x0, o0⟩ := ih.start hl0
@@ -196,9 +196,9 @@ end LeanVM.Guest.B1.Whir
 /-!
 # A level, in the guest's terms
 
-On a level `L : LvAt` of the honest run (`Whir/CHon`): the capacity after its folds `cap1`, its
+On a level `L : LvAt` of the honest run (`Whir/CHon`): the sponge's state after its folds `S1`, its
 query grind's permutation `qS`, the sponge after its positions' squeezes `F3`, its samples `word j`
-and the squeezes' capacities `capSq j`, `λ` (`0` at the final level), its phase, its record
+and the squeezes' states `sqS j`, `λ` (`0` at the final level), its phase, its record
 (`OsRec`, `Whir/Level`), its non-final (`nw`) or final (`fw`) reads; the guest's data of the level
 (`midW`, `finWD`) and its claim at the level's start, the Spec's less the deficit (`gcl`).
 -/
@@ -214,8 +214,8 @@ namespace LvAt
 
 variable (L : LvAt) (logN : ℕ)
 
-/-- The capacity after the level's folds. -/
-def cap1 : List E := roundsCap L.level.fold L.cap L.rw
+/-- The sponge's state after the level's folds. -/
+def S1 : KeccakState := roundsCap L.level.fold L.S L.rw
 
 /-- The non-final level's reads (dummy at the final one). -/
 def nw : NextW := match L.d with
@@ -238,10 +238,10 @@ def F3 : Fs := match L.d with
   | .fin _ W => W.F3 L.F (L.dp logN) L.level.queries
 
 /-- Sample `j` of the positions. -/
-def word (j : ℕ) : E := sqSample (challengeOf (L.qS logN)) (capOf (L.qS logN)) j
+def word (j : ℕ) : E := sqSample (challengeOf (L.qS logN)) (L.qS logN) j
 
-/-- The capacity before sample `j ≥ 1`. -/
-def capSq (j : ℕ) : List E := sqCapD (capOf (L.qS logN)) (j - 1)
+/-- The sponge's state before sample `j ≥ 1`. -/
+def sqS (j : ℕ) : KeccakState := sqStateD (L.qS logN) (j - 1)
 
 /-- `λ`, `0` at the final level. -/
 def lam : E := match L.d with

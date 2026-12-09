@@ -140,10 +140,10 @@ theorem vt_loopVals (H : VtHonest) (B B' : VtBases) (rd : Reader) :
       vtσ rd (vtW H B') (H.args B) (.n (val% «verify_tables» "s73#1")) = 1 + gen ^ H.n ∧
       vtσ rd (vtW H B') (H.args B) (.n (val% «verify_tables» "s73#2")) = 1 := by
   have hl : (H.args B).length = 21 := rfl
-  have g1 := vt_goodL (rd := rd) (w := vtW H B') hl (pos% «verify_tables» "g_zc_n")
+  have g1 := vt_goodL (rd := rd) (w := vtW H B') hl 2286
     [.atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")])))] (by decide +kernel)
-  have g2 := vt_goodL (rd := rd) (w := vtW H B') hl (pos% «verify_tables» "s73#0")
-    [.atom (.const (.n (val% «verify_tables» "s73#0")) (word 1 0)), .atom (.add (.n (val% «verify_tables» "s73#1")) (.n (val% «verify_tables» "s73#0")) (.n (val% «verify_tables» "g_zc_n"))),
+  have g2 := vt_goodL (rd := rd) (w := vtW H B') hl 2351
+    [.atom (.const (.n (val% «verify_tables» "cursor@5")) (word 1 0)), .atom (.add (.n (val% «verify_tables» "s73#1")) (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "g_zc_n"))),
       .atom (.const (.n (val% «verify_tables» "s73#2")) (word 1 0))] (by decide +kernel)
   generalize vtσ rd (vtW H B') (H.args B) = σ' at g1 g2 ⊢
   simp only [GoodL, GoodS, fixNe, Good, List.mem_cons, List.not_mem_nil, or_false,

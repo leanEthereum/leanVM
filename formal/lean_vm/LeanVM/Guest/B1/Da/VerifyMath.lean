@@ -13,7 +13,7 @@ import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
 import LeanVM.ToMathlib.Finset
 import LeanDa.WithHashBridge
-import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.B1.Main.DigestCells
 
 /-!
 # The claim `da_verify` returns is opened

@@ -1,46 +1,47 @@
 /-
   LeanVM.Guest.B1.VerifySub.SoundOf
 
-  **`verify_sub` is sound**, given `open_stacked`'s soundness with its witness: a run of its body
-  gives a child proof, read off its valuation, the memory and the frame map, that the deferring
-  verifier accepts. Its call of `open_stacked` first: its returns, at the witness the frame map
-  gives.
+  `verify_sub`'s run accepts what it read: the front, the Keccak phase, the ring switch, the
+  batching, the stacked opening and its terminal, given its callees' soundness.
 -/
 
 module
 
-import LeanVM.Guest.B1.VerifySub.SoundFront
+public import LeanVM.Guest.B1.VerifySub.SoundFront
+public import LeanVM.Guest.B1.VerifySub.Proof
+public import LeanVM.Guest.B1.VerifySub.Interface
+public import LeanVM.Guest.B1.Main.Interface
+public import LeanVM.Guest.B1.Main.Frames
+public import LeanVM.Guest.B1.Whir.InterfaceAt
+public import LeanVM.Guest.B1.Shift.Sound
+public import LeanVM.Guest.B1.KeccakGkr.Interface
+public import LeanVM.Guest.B1.Ring.Interface
+public import LeanVM.Guest.B1.Terminal.InterfaceP
 import LeanVM.Guest.B1.VerifySub.Ctab
 import LeanVM.Guest.B1.VerifySub.Lam
 import LeanVM.Guest.B1.VerifySub.Lanes
 import LeanVM.Guest.B1.VerifySub.TermGlue
 import LeanVM.Guest.B1.VerifySub.Body
-import LeanVM.Guest.B1.Terminal.Holds
-import LeanVM.Guest.B1.Ring.Target
-import LeanVM.Guest.B1.Selectors.ColumnSelector
-import LeanVM.Guest.B1.Selectors.SelectorTables
-import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.B1.Main.Frames
+import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Guest.B1.Bits.Tables
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.DecodeR.Bytes
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
-public import LeanVM.Guest.B1.VerifySub.Split
-import LeanVM.Guest.B1.Whir.Run
-import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.Proof
-public import LeanVM.Guest.B1.Whir.InterfaceAt
-public import LeanVM.Guest.B1.VerifySub.Interface
-import LeanVM.Guest.B1.VerifySub.Tail
-import LeanVM.Guest.B1.Bits.Tables
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
-# The call of `open_stacked`
+# The call of `open_stacked`, the Keccak phase, the stream
 
 * `vs_dispatch`: given `open_stacked`'s soundness with its witness (`open_stacked_sound_w_Spec`),
   a call of the specialization of the stack log `m` and the rate `lir` on `verify_sub`'s argument
   words (`vsOsArgs`) returns `OpenOutW` at the words and openings `vsOsW` reads off the frame map,
   the stack's root committed with the lanes the `placed` words of `g_total` fill.
 * `cfg_cons`: every admissible stack log and rate has a WHIR ladder of at least one level.
+* `keccakPhase_runs`: `keccakPhaseClaims` from `verifyShift`'s and `verifyKeccak`'s runs.
+* `readsAt_cursor`: the words a run read at `p`, the cursor having moved to `p·g^n` past them,
+  are `wordsAt p (cursorLen p q)`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -50,46 +51,50 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-variable {C : CallRel} {σ : Val}
+theorem vsWords_length (σ : Val) : (vsWords σ).length = 8 := by simp [vsWords]
 
-/-- **The call of `open_stacked`**: the stack log's arm on the rate's selector; its
-returns are `OpenOutW` at the witness of the frame map `V`. -/
+theorem vsOsArgs_eq (σ : Val) : vsOsArgs σ = [σ (.n 44), σ (.n 1044), σ (.n 1535), σ (.n 197),
+    σ (.n 200), σ (.n 203), σ (.n 1537), σ (.n 1539), σ (.n 4)] := rfl
+
+theorem vsOsRets_eq (σ : Val) :
+    vsOsRets σ = [σ (.n 1540), σ (.n 1541), σ (.n 1542), σ (.n 1543), σ (.n 1544)] := rfl
+
+/-- **The call of `open_stacked`**: the stack log's arm on the rate's selector; its returns are
+`OpenOutW` at the witness of the frame map `V`. -/
 theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW) {κ : ℕ}
-    (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L : MemoryImage κ) {V : FrameMap}
-    (hU : UnfoldsV L.read C V) (hC : CallRel.Le C (coreProgram.Rel L.read)) {m lir : ℕ}
-    (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4) {root : Digest256}
-    {placed : ℕ} (hplaced : placed ≤ 2 ^ m)
-    (h66 : σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel lir)
-    (hroot : (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))) = digestHalves root)
-    (htotal : σ (.n (val% «verify_sub» "g_total")) = gen ^ placed)
-    (hwin : WinTabs L.read (σ (.n (val% «verify_sub» "sumcheck_target~4"))))
-    (hsp : SplitTabs L.read (σ (.n (val% «verify_sub» "sumcheck_target~4"))))
-    (hexp : ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
+    (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
+    {V : FrameMap} {σ : Val} (hU : UnfoldsV rd C V) (hC : CallRel.Le C (coreProgram.Rel rd))
+    {m lir : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
+    {placed : ℕ} (hplaced : placed ≤ 2 ^ m) {S : KeccakState}
+    (ht : rd.TokenOf (σ (.n 1044)) S) (h44 : σ (.n 44) = Whir.rateSel lir)
+    (h203 : σ (.n 203) = gen ^ placed) (hwin : WinTabs rd (σ (.n 1539)))
+    (hsp : SplitTabs rd (σ (.n 1539))) (hexp : ExpTables rd (σ (.n 4)))
     (hc : C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ)) :
-    Whir.OpenOutW L.read m lir (committedLanes placed m) root
-      [σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36"))] (σ (.n (val% «verify_sub» "target@144")))
-      (σ (.n (val% «verify_sub» "sumcheck_target~2"))) (vsOsRets σ) (vsOsW L.read V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
-      (vsOsW L.read V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
-  have hA : Whir.openArms = 11 := rfl
-  have hM : Whir.minOpenLog = 20 := rfl
+    Whir.OpenOutW rd m lir (committedLanes placed m) (digestFromHalves (σ (.n 197), σ (.n 200))) S
+      (σ (.n 1535)) (σ (.n 1537)) (vsOsRets σ)
+      (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
+      (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
   have hn : Whir.openNames.getD (m - Whir.minOpenLog) 0 = Whir.openName m := by
-    rw [Whir.openNames, List.getD_eq_getElem _ _ (by simp only [List.length_map, List.length_range]; omega)]
+    have hA : Whir.openArms = 11 := rfl
+    have hM : Whir.minOpenLog = 20 := rfl
+    rw [Whir.openNames, List.getD_eq_getElem _ _ (by
+      simp only [List.length_map, List.length_range]; omega)]
     simp only [List.getElem_map, List.getElem_range]
     rfl
   rw [← hn] at hc
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
-  refine hos hκ hκw L C V hU hC m lir placed hm20 hm30 hl1 hl4 hplaced root _ (σ (.n (val% «verify_sub» "target@144"))) (σ (.n (val% «verify_sub» "x@9")))
-    (σ (.n (val% «verify_sub» "x@10"))) (σ (.n (val% «verify_sub» "sumcheck_target~2"))) (σ (.n (val% «verify_sub» "sumcheck_target~4")))
-    (σ (.n (val% «verify_sub» "g_squares"))) _ fn _ rfl hroot hwin hsp hexp (hn ▸ hfind) ?_ hbody
-  rw [hpar, vsOsArgs, h66, htotal]
-  rfl
+  refine hos hκ hκw L rd hrd hf hrows C V hU hC m lir placed hm20 hm30 hl1 hl4 hplaced _
+    (σ (.n 1044)) S (σ (.n 1535)) (σ (.n 197)) (σ (.n 200)) (σ (.n 1537)) (σ (.n 1539)) (σ (.n 4))
+    _ fn _ ht (digestScalars_digestOfScalars _).symm hwin hsp hexp (hn ▸ hfind) ?_ hbody
+  rw [hpar, vsOsArgs_eq, h44, h203]
 
 /-- Every admissible ladder has a level. -/
 theorem ladder_cons_all : ∀ μ < 31, ∀ r < 5, 20 ≤ μ → 1 ≤ r →
     ((Whir.ladder μ r).map List.isEmpty) = some false := by
   decide +kernel
 
-theorem cfg_cons {μ r : ℕ} (h1 : B1.Whir.minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem cfg_cons {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ∃ level rest, Whir.ladder μ r = some (level :: rest) := by
   have h := ladder_cons_all μ (by omega) r (by omega) h1 h3
   rcases e : Whir.ladder μ r with _ | _ | ⟨level, rest⟩
@@ -97,33 +102,77 @@ theorem cfg_cons {μ r : ℕ} (h1 : B1.Whir.minOpenLog ≤ μ) (h2 : μ ≤ 30) 
   · rw [e] at h; simp at h
   · exact ⟨level, rest, rfl⟩
 
-end
-end LeanVM.Guest.B1.VerifySub
+/-! ## The Keccak phase -/
 
-/-!
-# The stream before the opening
+/-- The virtual columns' claims. -/
+abbrev vsVirt (claims : List ColumnClaim) : List ColumnClaim :=
+  claims.filter fun c ↦ c.column ∈ keccakVirtualColumns
 
-`readsAt_cursor`: the words a run read at `p`, the cursor having moved to `p·g^n` past them, are
-`wordsAt p (cursorLen p q)`: the memory bounds their count by `2^κ ≤ 2^32` (`mem_size_le`), so
-`cursorLen` finds it. `readsAt_append` (KeccakGkr's) puts consecutive runs together.
--/
+/-- The output words' values the shift sumcheck takes. -/
+abbrev vsOuts (claims : List ColumnClaim) : List E :=
+  (List.range keccakOutputWords).map fun w ↦ ((vsVirt claims).map (·.value)).getD w 0
 
-namespace LeanVM.Guest.B1.VerifySub
+/-- The input words' values the shift sumcheck takes. -/
+abbrev vsIns (claims : List ColumnClaim) : List E :=
+  (List.range keccakInputWords).map fun v ↦
+    ((vsVirt claims).map (·.value)).getD (keccakInw - keccakOut + v) 0
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+/-- The previous words' values the shift sumcheck takes. -/
+abbrev vsPrevs (claims : List ColumnClaim) : List E :=
+  (List.range keccakPrevWords.length).map fun p ↦
+    ((vsVirt claims).map (·.value)).getD (keccakPrev - keccakOut + p) 0
 
-@[expose] public section
+/-- **`keccakPhaseClaims` runs**: the virtual columns' check, the shift sumcheck, then the
+Keccak reduction on its output and input claims. -/
+theorem keccakPhase_runs {layout : Layout} {claims : List ColumnClaim}
+    (hreq : (vsVirt claims).map (·.column) = keccakVirtualColumns ∧
+      ∀ c ∈ vsVirt claims, c.point = ((vsVirt claims).headD default).point)
+    {s s1 s2 : Fs} {xs1 xs2 pt : List E} {output input : List E × E} {point slices : List E}
+    (h1 : RunsTo (verifyShift ((vsVirt claims).headD default).point (vsOuts claims)
+      (vsIns claims) (vsPrevs claims)) s xs1 (pt, output, input) s1)
+    (h2 : RunsTo (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) pt output input) s1 xs2
+      (point, slices) s2) :
+    RunsTo (keccakPhaseClaims layout claims) s (xs1 ++ xs2)
+      (claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns), point, slices) s2 := by
+  refine RunsTo.of_eq (xs := xs1 ++ (xs2 ++ [])) ?_ rfl (by simp) rfl rfl
+  unfold keccakPhaseClaims
+  refine sz_runsTo_require_bind hreq ?_
+  refine RunsTo.bind h1 ?_
+  refine RunsTo.bind h2 ?_
+  exact runsTo_ret _ _
+
+/-- `claimLowDim` of the first virtual column's claim is the `KECCAK` table's log-height. -/
+theorem claimLowDim_lane (logMem : ℕ) (taus : List ℕ) :
+    Tables.claimLowDim logMem taus 106 = taus.getD opKeccak 0 := by
+  have h1 : Tables.claimKappaSrc.getD 106 0 = 7 := claimKappaSrc_lanes 0 (by decide)
+  have h2 : Tables.claimKappaAdj 106 = 0 := by decide +kernel
+  simp only [Tables.claimLowDim, h1, h2, Nat.add_zero, List.getD_cons_succ]
+  rfl
+
+/-- The sent claims without the virtual columns' are all the claims without them. -/
+theorem sent_filter_notVirt (claims : List ColumnClaim) :
+    (Tables.sentClaims claims).filter (fun c ↦ c.column ∉ keccakVirtualColumns) =
+      claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns) := by
+  unfold Tables.sentClaims
+  rw [List.filter_filter]
+  refine List.filter_congr fun c _ ↦ ?_
+  by_cases h : c.column = Tables.keccakIdxColumn
+  · simp [h, idx_virtual]
+  · simp [h]
+
+/-! ## The stream before the opening -/
 
 /-- **The words up to the cursor**: a run of words read at `p`, the cursor `q = p·g^n` past
 them. -/
-theorem readsAt_cursor {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p q : E} {xs : List E}
-    (hr : ReadsAt L.read p xs) (hq : q = p * gen ^ xs.length) (hne : xs ≠ []) :
-    wordsAt L.read p (cursorLen p q) = xs := by
+theorem readsAt_cursor {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) {p q : E} {xs : List E} (hr : ReadsAt rd p xs)
+    (hq : q = p * gen ^ xs.length) (hne : xs ≠ []) :
+    wordsAt rd p (cursorLen p q) = xs := by
+  have hr' : ReadsAt L.read p xs := hrd ▸ hr
   have hp : p ≠ 0 := by
     obtain ⟨x, xs', rfl⟩ := List.exists_cons_of_ne_nil hne
-    exact ne_zero_of_load (by omega) L (hr 0 (by simp))
-  rw [cursorLen_eq hp hq (mem_size_le hκ L hr), wordsAt_eq hr]
+    exact ne_zero_of_load (by omega) L (hr' 0 (by simp))
+  rw [cursorLen_eq hp hq (mem_size_le hκ L hr'), wordsAt_eq hr]
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -168,7 +217,7 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
     {xsT : List E} {bc : BusResult × List ColumnClaim} {s5 : Fs}
     (h5 : RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi wb.1 wb.2 r.2.1 r.2.2) s4 xsT bc s5)
     {xsK : List E} {kc : List ColumnClaim × List E × List E} {s6 : Fs}
-    (h6 : RunsTo (keccakPhaseClaims bc.2) s5 xsK kc s6)
+    (h6 : RunsTo (keccakPhaseClaims L bc.2) s5 xsK kc s6)
     {xsR : List E} {rs : E × (List E → E)} {s7 : Fs}
     (h7 : RunsTo (ringSwitch kc.2.1 kc.2.2) s6 xsR rs s7)
     {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
@@ -221,38 +270,6 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
   rw [← deferred_eq] at hsp
   exact ⟨_, hsp, rfl⟩
 
-end
-end LeanVM.Guest.B1.VerifySub
-
-/-!
-# `verify_sub` is sound
-
-`VerifySubRun`: what a call establishes of what it read (`vsPiOf`): the deferring verifier's typed
-run on it accepts with no scalar left, and each phase of openings agrees (`PhaseAgrees`).
-`verify_sub_run_of` proves it, and `VerifySubRun.out` gives `Main.VerifySubOut` at the bytes.
-
-`verify_sub_sound_of`: given `open_stacked`'s soundness with its witness
-(`Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW`, S1a's), for a bytecode of `2^23` words,
-on a memory image of at most `2^32` words, under any call relation below `coreProgram.Rel` that
-unfolds at the frame map `V`, a run of `verify_sub`'s body under `VerifySubPre` returns nothing,
-and the deferring verifier accepts the child proof `vsBytesOf bytecode L.read σ V` for the statement
-at its arguments (`Main.SubSoundW`, unfolded).
-
-The front (`vs_front`) gives the phases up to `tablesSeg`; here `verify_keccak`'s meaning and the
-output lanes give `keccakPhaseClaims`' run, the ring map's grind and challenges `ringSwitch`'s,
-`λ` and the target, the dispatch `open_stacked`'s, and the terminal its check, which together are
-`verifyStackedOpening`'s run (`deferred_accepts`). The decoded scalars are the stream's up to
-the cursor handed to `open_stacked`, then `open_stacked`'s, whose openings agree, and
-`DecodeR.verifyDeferred_decoderBytes` gives their bytes' acceptance.
--/
-
-namespace LeanVM.Guest.B1.VerifySub
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-@[expose] public section
-
 theorem runsTo_require_true {c : Prop} [Decidable c] (h : c) (s : Fs) :
     RunsTo (VerifierProgram.require c) s [] () s := by
   rw [require_true h]; exact runsTo_ret () s
@@ -297,37 +314,46 @@ theorem runsWith_stacked {m lir : ℕ} {claims : List StackClaim} (hlen : claims
       (stackedOk_of (by unfold maxStackedClaims; omega)) s) roots) h2
   exact Whir.RunsWith.of_eq h rfl (by simp) (by simp) rfl rfl rfl rfl
 
-/-- **`keccakPhaseClaims` runs**: the output words' check, then the Keccak reduction's run. -/
-theorem keccakPhase_runs {claims : List ColumnClaim} {pt : List E}
-    (hcol : (claims.filter fun c ↦ c.column ∈ keccakOutputColumns).map (·.column) =
-      keccakOutputColumns)
-    (hpt : ∀ c ∈ claims.filter (fun c ↦ c.column ∈ keccakOutputColumns), c.point = pt)
-    (hhead : ((claims.filter fun c ↦ c.column ∈ keccakOutputColumns).headD default).point = pt)
-    {s s' : Fs} {xs : List E} {point slices : List E}
-    (h : RunsTo (verifyKeccak pt
-      ((claims.filter fun c ↦ c.column ∈ keccakOutputColumns).map (·.value))) s xs
-      (point, slices) s') :
-    RunsTo (keccakPhaseClaims claims) s xs
-      (claims.filter (fun c ↦ c.column ∉ keccakOutputColumns), point, slices) s' := by
-  unfold keccakPhaseClaims
-  refine sz_runsTo_require_bind ⟨hcol, fun c hc ↦ (hpt c hc).trans hhead.symm⟩ ?_
-  dsimp only
-  rw [hhead]
-  have hb := RunsTo.bind (f := fun x ↦ (pure (claims.filter (fun c ↦ c.column ∉
-    keccakOutputColumns), x.1, x.2) : VerifierProgram _)) h (runsTo_ret _ _)
-  rw [List.append_nil] at hb
-  exact hb
+end
+end LeanVM.Guest.B1.VerifySub
 
-/-- The pooled claims the opening batches: all but the `34` output words'. -/
-theorem filter_lanes_length {claims : List ColumnClaim}
-    (hcol : claims.map (·.column) = Tables.claimColumns) :
-    (claims.filter fun c ↦ c.column ∉ keccakOutputColumns).length = 143 := by
-  have h : (claims.filter fun c ↦ c.column ∉ keccakOutputColumns).length =
-      (Tables.claimColumns.filter fun x ↦ x ∉ keccakOutputColumns).length := by
-    rw [← hcol, List.filter_map, List.length_map]
-    rfl
-  rw [h]
-  decide +kernel
+/-!
+# `verify_sub` is sound
+
+`VsCallees bytecode rd`: the soundness of `verify_sub`'s callees on the reader `rd`
+(`certify_placement`, `verify_bus_gkr`, `verify_tables`, `verify_shift`, `verify_keccak`,
+`ring_switch_target`, `check_opening_terminal`).
+
+`VerifySubRun`: what a call establishes of what it read (`vsPiOf`): the deferring verifier's typed
+run on it accepts with no scalar left, and each phase of openings agrees (`PhaseAgrees`).
+`verify_sub_run_of` proves it, and `VerifySubRun.out` gives `Main.VerifySubOut` at the bytes.
+
+The front (`vs_front`) gives the phases up to `tablesSeg`. Here the virtual columns' claims
+(`Lanes.lanes_facts`) feed `verify_shift`, whose sponge, its state named by its token and the
+input words' value waiting, is the one `verify_keccak` starts from; the two make
+`keccakPhaseClaims`' run. The ring map's grind and challenges give `ringSwitch`'s run, `λ` and the
+target the batched claim of the ring claim, the `122` kept claims and the out-of-domain claim, the dispatch `open_stacked`'s run, and the terminal its check, which together
+are `verifyStackedOpening`'s run (`deferred_accepts`). The decoded scalars are the stream's up to
+the cursor handed to `open_stacked`, then `open_stacked`'s, whose openings agree, and
+`DecodeR.verifyDeferred_decoderBytes` gives their bytes' acceptance.
+-/
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- **`verify_sub`'s callees are sound** on the reader `rd`. -/
+structure VsCallees (bytecode : List K) (rd : Reader) : Prop where
+  cp : Tables.certify_placement_Spec rd
+  bg : Tables.verify_bus_gkr_SpecP coreProgram rd
+  vt : Tables.verify_tables_SpecP coreProgram bytecode rd
+  sh : verify_shift_SpecP coreProgram rd
+  vk : verify_keccak_Spec rd
+  rt : ring_switch_target_Spec
+  term : check_opening_terminal_SpecP coreProgram rd
 
 /-- **What a `verify_sub` call establishes of what it read**: its first four cells hold a public
 input and an IV, its sixth argument the child proof's claim on the bytecode, and the deferring
@@ -351,185 +377,198 @@ theorem VerifySubRun.out {bytecode : List K} {rd : Reader} {args : List E} {r : 
   exact ⟨pi0, pi1, s0, s1, gsq, out, hargs, iv, pi, fresh, hiv, hpi, hfl, hfr,
     DecodeR.verifyDeferred_decoderBytes hrun hag⟩
 
-/-- **`verify_sub`'s run accepts what it read**, given `open_stacked`'s soundness with its
-witness. -/
+/-- **`verify_sub`'s run accepts what it read**, given its callees' soundness and
+`open_stacked`'s with its witness. -/
 theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     (bytecode : List K) (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (L : MemoryImage κ)
-    (hκ : κ ≤ 32) (C : CallRel) (V : FrameMap) (hU : UnfoldsV L.read C V)
-    (hLe : CallRel.Le C (coreProgram.Rel L.read)) (σ : Val) (rets : List E)
-    (hb : Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))
-    (hpre : VerifySubPre L.read ((fn% «verify_sub»).params.map σ)) :
-    rets = [] ∧ VerifySubRun bytecode L.read ((fn% «verify_sub»).params.map σ)
-      (vsPiOf L.read σ V) := by
-  obtain ⟨hexp, hwin, hsplit⟩ : ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) ∧
-      ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) ∧
-      ExpSplitTab L.read (σ (.n (val% «verify_sub» "g_squares"))) := by
+    (hκ : κ ≤ 32) (rd : Reader) (hrd : rd.read = L.read) (hf : rd.free = false)
+    (hrows : rd.rows ≤ 2 ^ 30) (hcs : VsCallees bytecode rd) (C : CallRel) (V : FrameMap)
+    (hU : UnfoldsV rd C V) (hLe : CallRel.Le C (coreProgram.Rel rd)) (σ : Val) (rets : List E)
+    (hb : Stmt.HoldsList C rd σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))
+    (hpre : VerifySubPre rd ((fn% «verify_sub»).params.map σ)) :
+    rets = [] ∧ VerifySubRun bytecode rd ((fn% «verify_sub»).params.map σ) (vsPiOf rd σ V) := by
+  obtain ⟨hexp, hwin, hsplit⟩ : ExpTables rd (σ (.n 4)) ∧ ExpWinTab rd (σ (.n 4)) ∧
+      ExpSplitTab rd (σ (.n 4)) := by
     simpa [VerifySubPre, vs_params] using hpre
-  have hκw := winTab_kappa hκ L hwin
+  have hκw : winTabBits ≤ κ := winTab_kappa hκ L (by rw [← hrd]; exact hwin)
   have hbl' : bytecode.length = 2 ^ 23 := hbl
   rw [show Fn.body fn% «verify_sub» = vsT from vs_body] at hb
-  obtain ⟨⟨F⟩, hb⟩ := vs_front hκ L hLe hbl' hexp hwin hb
-  simp only [vsBackT, holdsList_append] at hb
-  have hHL := tableHeights_length F.rowsN F.hrowsL
+  obtain ⟨⟨F⟩, hb⟩ := vs_front hf hrows hκ L hrd hLe hbl' hcs.cp hcs.bg hcs.vt hexp hwin hb
+  have hHL := tableHeights_length F.hrowsL
   -- the tables' context
-  have hctx := F.hctx
-  obtain ⟨chis, hbpR, hgmu, hchi, -, -, -, hcol, hpts⟩ := hctx
-  have hpts' : ∀ j (p : List E), (F.claims.map (·.point))[j]? = some p →
-      (j < Tables.nPooled → p.length = Tables.claimLowDim F.logMem (Tables.tableHeightsOf F.rowsN) j) ∧
+  obtain ⟨chis, hbpR, hgmu, hchi, -, -, -, hcol, hpts⟩ := F.hctx
+  -- the virtual columns' claims
+  have hall := allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 386)⟩)
+    (layoutOf_ok bytecode F.logMem F.hrowsL) F.pi F.weights (σ (.n 336)) F.r.2.1 F.r.2.2
+  obtain ⟨row, hvirt⟩ := RunsTo.allRet F.hT (sp := ⟨F.S3, [], none⟩) ⟨rfl, rfl, rfl⟩ hall
+  have hpts' : ∀ j (p : List E), ((Tables.sentClaims F.claims).map (·.point))[j]? = some p →
+      (j < Tables.nPooled →
+        p.length = Tables.claimLowDim F.logMem (Tables.tableHeightsOf F.rowsN) j) ∧
       (Tables.nBusClaims ≤ j → j < Tables.nPooled → p = chis.take p.length) :=
     fun j p hp ↦ ⟨(hpts j p hp).1, (hpts j p hp).2.2.1⟩
-  obtain ⟨hlcol, hlpt, hhead, hl25, hlR⟩ := lanes_facts F.hcl hcol hpts' F.hcew
-  -- `((Tables.tableHeightsOf F.rowsN).getD 5 0) ≤ |chis|`, from the first output lane's claim
-  have hτc : ((Tables.tableHeightsOf F.rowsN).getD 5 0) ≤ chis.length := by
-    have h105 : 114 < (F.claims.map (·.point)).length := by simp [F.hcl]
-    obtain ⟨hl, -, ht, -⟩ := hpts 114 _ (List.getElem?_eq_getElem h105)
-    have hsrc : Tables.claimKappaSrc.getD 114 0 = 7 := by decide +kernel
-    have hcd : Tables.claimLowDim (Tables.layoutOf bytecode F.logMem F.rowsN).logMemory
-        (Tables.layoutOf bytecode F.logMem F.rowsN).tableLogHeights 114 = ((Tables.tableHeightsOf F.rowsN).getD 5 0) := by
-      rw [layoutOf_heights]
-      unfold Tables.claimLowDim
-      rw [hsrc]
-      simp [Tables.claimKappaAdj]
+  obtain ⟨hreq, hhead, hlR⟩ := lanes_facts hvirt F.hcl hcol hpts' F.hcew
+  -- the `KECCAK` table's height is at most the table point's length
+  have hτc : (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 ≤ chis.length := by
+    have h106 : 106 < ((Tables.sentClaims F.claims).map (·.point)).length := by
+      rw [List.length_map, F.hcl]; decide
+    obtain ⟨hl, -, ht, -⟩ := hpts 106 _ (List.getElem?_eq_getElem h106)
     have e1 := hl (by decide)
+    rw [show (Tables.layoutOf bytecode F.logMem F.rowsN).logMemory = F.logMem from rfl,
+      show (Tables.layoutOf bytecode F.logMem F.rowsN).tableLogHeights =
+        Tables.tableHeightsOf F.rowsN from rfl, claimLowDim_lane] at e1
     have e2 := congrArg List.length (ht (by decide) (by decide))
-    rw [hcd] at e1
     rw [List.length_take] at e2
     omega
-  -- `verify_keccak`
-  have hK := verify_keccak_holds hκ hκw L _ _ (hLe _ _ _ F.hkc)
-  have hτ9 := tau_ge F.hrowsL
-  have hτ28 : (Tables.tableHeightsOf F.rowsN).getD 5 0 ≤ 28 := by
-    have := tau_le_of_kappasBelow (tableHeights_length _ F.hrowsL) F.hKB
-    omega
-  obtain ⟨xsK, point, slices, s', hxsK, hrunK, hpend, hpt, hslR, hptL, hslL, hretK⟩ :=
-    hK (by rw [F.h589]; exact winTabs_of hwin) ((Tables.tableHeightsOf F.rowsN).getD 5 0) chis _ hτ9 (by omega) F.h583 hτc hchi hl25
-      (by rw [F.h587]; exact hlR)
-  obtain ⟨hcapK, hK2⟩ := List.append_inj' (show [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")),
-    σ (.n (val% «verify_sub» "fs4@5"))] ++ [σ (.n (val% «verify_sub» "cursor@4"))] = _ from hretK) rfl
-  simp only [List.cons.injEq, and_true] at hK2
-  have e595 := hK2
-  -- `keccakPhaseClaims`
-  have h6 : RunsTo (keccakPhaseClaims F.claims)
-      ⟨[σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4"))], []⟩ xsK
-      (F.claims.filter (fun c ↦ c.column ∉ keccakOutputColumns), point, slices) s' := by
-    rw [← hhead] at hrunK
-    exact keccakPhase_runs hlcol (fun c hc ↦ (hlpt c hc).trans hhead.symm) rfl hrunK
+  have hτ9 : 9 ≤ (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 := tau_ge F.hrowsL
+  have hτ28 : (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 ≤ 28 := by
+    have := F.hτ24; omega
+  -- `verify_shift`
+  have hS := hcs.sh _ _ (hLe _ _ _ F.hshc)
+  simp only [List.map_cons, List.map_nil] at hS
+  obtain ⟨xsS, ptS, cs, ins, X, I, t5, s5, hxsS, hrunS, hpend5, ht5, hrho, hptL, hwts, hcsL, hinsL,
+      hretS⟩ :=
+    hS hf hrows F.S4 F.ht383 _ chis (vsOuts F.claims) (vsIns F.claims) (vsPrevs F.claims) (by omega)
+      hτ28 F.h389 hτc hchi (by simp) (by simp) (by simp) (by rw [F.h395]; exact hlR)
+  simp only [List.cons.injEq, and_true] at hretS
+  obtain ⟨e398, e399, e400, e401⟩ := hretS
+  -- `verify_keccak`, from the sponge `verify_shift` leaves, its input word waiting
+  obtain ⟨hcsR, hinsR⟩ := readsAt_append.1 hwts
+  have hK := hcs.vk _ _ (hLe _ _ _ F.hvkc)
+  simp only [List.map_cons, List.map_nil] at hK
+  obtain ⟨xsK, point, slices, t6, s6, hxsK, hrunK, hpend6, hzv, hslR, hptL', hslL, ht6, hretK⟩ :=
+    hK hf hrows s5.state (by rw [e398]; exact ht5) (by rw [F.h403]; exact winTabs_of_expWinTab hwin)
+      _ ptS cs ins hτ9 hτ28 F.h389 (le_of_eq hptL.symm) hrho hcsL hcsR hinsL
+      (by rw [← hcsL]; exact hinsR)
+  simp only [List.cons.injEq, and_true] at hretK
+  obtain ⟨e404, e405⟩ := hretK
+  rw [List.take_of_length_le (le_of_eq hptL), e400, e401] at hrunK
+  have hs5 : (⟨s5.state, [(I, dsObserve)]⟩ : Fs) = s5 := by rw [← hpend5]
+  rw [hs5] at hrunK
+  have hhead' : ((vsVirt F.claims).headD default).point =
+      chis.take ((Tables.tableHeightsOf F.rowsN).getD opKeccak 0) := hhead
+  rw [← hhead'] at hrunS
+  have h6 := keccakPhase_runs (layout := Tables.layoutOf bytecode F.logMem F.rowsN) hreq hrunS hrunK
   -- the ring map
-  obtain ⟨chs, hchL, hchV, h847, h602, hRS, hb⟩ :=
-    vsMapsT_holds hκ hκw L hwin F.h8 F.h9 F.h10 F.h11 (s := s') (by rw [hpend]; rfl) hcapK hb
+  rw [holdsList_append] at hb
+  obtain ⟨chs, S7, hchL, hchV, h527, h406, hRS, ht525, hb⟩ :=
+    vsMapsT_holds hf hrows hκ hκw L hrd hwin F.h8 F.h9 (s := s6) hpend6 (by rw [e404]; exact ht6) hb
+  rw [holdsList_append] at hb
   obtain ⟨hct, hrst, hb⟩ := vsCtabT_holds hchL hchV hb
-  obtain ⟨sl', ch', hsl'L, hch'L, hsl'R, hch'R, hrt⟩ := ring_switch_target_holds L.read _ _ (hLe _ _ _ hrst)
+  obtain ⟨sl', ch', hsl'L, hch'L, hsl'R, hch'R, hrt⟩ := hcs.rt rd _ _ (hLe _ _ _ hrst)
   have esl : sl' = slices := readsAt_ext (by rw [hsl'L, hslL]; rfl) hsl'R hslR
-  have ech : ch' = chs := readsAt_ext (by rw [hch'L, hchL]; rfl) hch'R h847
+  have ech : ch' = chs := readsAt_ext (by rw [hch'L, hchL]; rfl) hch'R h527
   rw [esl, ech] at hrt
   simp only [List.cons.injEq, and_true] at hrt
   have hcoL : (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)).length = kBits := by
     rw [ringCoefficients_eq (by simp [hchL, ringMapWidth])]
     simp [List.length_flatMap, hchL, ringMapWidth, kBits]
   -- the batching
-  obtain ⟨hlam, htarget, hb⟩ := vsLamT_holds F.h8 F.h9 F.h10 F.h11 F.hcl hcol F.hpool F.hcew F.hpiv F.hv hb
+  rw [holdsList_append] at hb
+  obtain ⟨hlam, ht1044, htarget, hb⟩ :=
+    vsLamT_holds hf hrows F.h8 F.h9 ht525 F.hcl F.hpool F.hcew F.hpiv F.hv hb
   -- the tail
-  obtain ⟨hrets, h1928, h1930, hopen, hterm, hd1, hd2, hd3⟩ :=
-    vsTailT_holds F.hst20 F.hst30 F.h278 hb
+  obtain ⟨hrets, h1537, h1539, hopen, hterm, hd1, hd2, hd3⟩ :=
+    vsTailT_holds F.hst20 F.hst30 F.h207 hb
   -- the opening
-  have hroot : (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))) = digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")))) :=
-    (digestScalars_digestOfScalars _).symm
   have hplaced : Tables.stackTotal (columnKappas F.logMem 19 (Tables.tableHeightsOf F.rowsN)) ≤
       2 ^ (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog := by
     rw [stackLog_eq hbl']
     exact le_pow_of_log2Ceil (le_max_right _ _)
-  obtain ⟨w, s'', roots', hxsW, hW, hwL, hagW, pt, pt1, hretW, hptR, hpt1R⟩ :=
-    vs_dispatch hos hκ hκw L hU hLe F.hst20 F.hst30 F.hl1 F.hl4 hplaced
-      (by rw [F.h66, Whir.rateSel, gen_pow_eq_ofK]) hroot F.htot
-      (by rw [h1930]; exact winTabs_of hwin)
-      (by rw [h1930]; exact splitTabs_of_expSplitTab hsplit) hexp hopen
+  obtain ⟨w, s8, roots', hxsW, hW, hwL, hagW, pt, pt1, hretW, hptR, hpt1R⟩ :=
+    vs_dispatch hos hκ hκw L hrd hf hrows hU hLe F.hst20 F.hst30 F.hl1 F.hl4 hplaced ht1044
+      (by rw [F.h44, Whir.rateSel, gen_pow_eq_ofK]) F.h203
+      (by rw [h1539]; exact winTabs_of_expWinTab hwin)
+      (by rw [h1539]; exact splitTabs_of_expSplitTab hsplit) hexp hopen
   rw [← stackLanes_eq hbl'] at hW
-  simp only [vsOsRets, List.cons.injEq, and_true] at hretW
-  obtain ⟨e1931, e1932, e1933, e1934, e1935⟩ := hretW
+  rw [vsOsRets_eq] at hretW
+  simp only [List.cons.injEq, and_true] at hretW
+  obtain ⟨e1540, e1541, e1542, e1543, e1544⟩ := hretW
   -- the terminal
-  obtain ⟨-, hTacc⟩ := check_opening_terminal_holds Tables.column_selector_holds
-    Tables.selector_tables_holds hκ L _ _ (hLe _ _ _ hterm)
+  simp only [List.map_cons, List.map_nil] at hterm
+  obtain ⟨-, hTacc⟩ := hcs.term _ _ (hLe _ _ _ hterm)
   have hbusL : F.bus.point.length = busDepth (Tables.layoutOf bytecode F.logMem F.rowsN) := by
-    have := hgmu.symm.trans F.h253
-    exact gen_pow_inj (by have := mem_size_le hκ L hbpR; omega) (by have := F.hdep34; omega) this
-  have hacc := hTacc (Tables.layoutOf bytecode F.logMem F.rowsN) F.bus F.claims (σ (.n (val% «verify_sub» "nxt[0]@36"))) point
-    (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z w.point (by
+    have hbpR' : ReadsAt L.read (σ (.n 193)) F.bus.point := hrd ▸ hbpR
+    exact gen_pow_inj (by have := mem_size_le hκ L hbpR'; omega) (by have := F.hdep34; omega)
+      (hgmu.symm.trans F.h192)
+  have hacc := hTacc (Tables.layoutOf bytecode F.logMem F.rowsN) F.bus (Tables.sentClaims F.claims)
+    (σ (.n 1042)) point (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z
+    w.point (by
       refine ⟨termCtx_of_tctx F.hctx, F.hP, F.hKB, layoutOf_placements hbl' _ _,
-        layoutOf_stackLog hbl' _ _, F.hst30, F.hm1,
-        by have := F.hm30; have e : (Tables.layoutOf bytecode F.logMem F.rowsN).logMemory = F.logMem := rfl
-           omega,
-        by rw [hbusL]; have := F.hdep34; omega, hHL, fun x hx ↦ by have := F.hh31 x hx; omega, F.h72, F.h583, F.hkb, gTabs_of_exp hexp, rfl,
-        hptL, hpt, hcoL, hct, hwL, ?_, ?_, F.hzL, F.hz,
-        F.h276⟩
-      · rw [e1932, padPoint, hwL]; exact hptR
-      · rw [e1933, padPoint, hwL, List.map_append, List.map_replicate, add_zero]; exact hpt1R)
+        layoutOf_stackLog hbl' _ _, F.hst30, F.hm1, by show F.logMem ≤ 32; have := F.hm30; omega,
+        by rw [hbusL]; have := F.hdep34; omega, hHL, fun x hx ↦ by have := F.hh31 x hx; omega,
+        F.h50, F.h389, F.hkb, gTabs_of_exp hexp, rfl, hptL', hzv, hcoL, hct, hwL,
+        ?_, ?_, F.hzL, F.hz, F.h205⟩
+      · rw [e1541, padPoint, hwL]; exact hptR
+      · rw [e1542, padPoint, hwL, List.map_append, List.map_replicate, add_zero]; exact hpt1R)
   simp only [List.getD_cons_succ, List.getD_cons_zero] at hacc
-  -- the stacked opening's claims
-  set kc1 := F.claims.filter (fun c ↦ c.column ∉ keccakOutputColumns) with hkc1
+  -- the stacked opening's claims: the ring claim, the kept claims, the sample's
+  have hnl := notLanes_eq hcol
+  set kc1 := F.claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns) with hkc1
   set rs : E × (List E → E) := (ringTarget slices (chs.take ringMapWidth) (chs.drop ringMapWidth),
     fun r ↦ ringWeight point r (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)))
     with hrs
   set ood : StackClaim := (fun x ↦ eqEval F.z x, F.v) with hood
-  have hcl8 : (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).length = 145 := by
-    have := filter_lanes_length hcol
-    simp only [decide_not] at this
-    rw [hkc1]
-    simp [stackClaims, this]
-  have hW' : Whir.RunsWith (Whir.whirOpen (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog F.lir (dot (powers (σ (.n (val% «verify_sub» "nxt[0]@36")))
-      (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).length) ((stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).map (·.2))))
-      ⟨[σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36"))], []⟩
-      (vsOsW L.read V ((Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1
-      (vsOsW L.read V ((Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2
-      [(digestFromHalves (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))), Whir.stackRow (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog F.lir
-        (Tables.layoutOf bytecode F.logMem F.rowsN).stackLanes)] w s''
-      roots' := by
-    have hvals : (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).map
-        (·.2) = σ (.n (val% «verify_sub» "target_in")) :: ((F.claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)).map
-          (·.value) ++ [F.v]) := by
-      rw [hkc1, hrs, hood, hrt]
-      simp only [stackClaims, ringSwitchClaim, ColumnClaim.stackClaim, List.map_cons,
-        List.map_append, List.map_map, Function.comp_def, List.map_nil, List.cons_append]
-    have ht : dot (powers (σ (.n (val% «verify_sub» "nxt[0]@36"))) (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN)
-        kc1 rs.1 rs.2 ood).length) ((stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1
-        rs.1 rs.2 ood).map (·.2)) = σ (.n (val% «verify_sub» "target@144")) := by
-      rw [hvals, hcl8, htarget]
-    rw [ht]; exact hW
-  have hAcc : w.Accepts fun x ↦ dot (powers (σ (.n (val% «verify_sub» "nxt[0]@36"))) (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).length)
-      ((stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).map fun c ↦ c.1 x) := by
+  set lay := Tables.layoutOf bytecode F.logMem F.rowsN with hlay
+  have hcl8 : (stackClaims lay kc1 rs.1 rs.2 ood).length = 124 := by
+    rw [hnl]
+    simp [stackClaims, F.hcl, Tables.nClaims]
+  have hvals : (stackClaims lay kc1 rs.1 rs.2 ood).map (·.2) =
+      σ (.n 1041) :: (((Tables.sentClaims F.claims).take 106 ++
+        (Tables.sentClaims F.claims).drop 209).map (·.value) ++ [F.v]) := by
+    rw [hrs, hood, hnl, hrt]
+    simp only [stackClaims, ringSwitchClaim, ColumnClaim.stackClaim, List.map_cons,
+      List.map_append, List.map_map, Function.comp_def, List.map_nil, List.cons_append,
+      List.append_assoc]
+  have hW' : Whir.RunsWith (Whir.whirOpen lay.stackLog F.lir
+      (dot (powers (σ (.n 1042)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
+        ((stackClaims lay kc1 rs.1 rs.2 ood).map (·.2))))
+      ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩
+      (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1
+      (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2
+      [(digestFromHalves (σ (.n 197), σ (.n 200)), Whir.stackRow lay.stackLog F.lir lay.stackLanes)]
+      w s8 roots' := by
+    rw [hvals, hcl8, ← htarget]; exact hW
+  have hAcc : w.Accepts fun x ↦ dot (powers (σ (.n 1042)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
+      ((stackClaims lay kc1 rs.1 rs.2 ood).map fun c ↦ c.1 x) := by
     unfold Whir.WhirEnd.Accepts
-    have e : (fun x ↦ dot (powers (σ (.n (val% «verify_sub» "nxt[0]@36"))) (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).length)
-        ((stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).map fun c ↦ c.1 x)) =
-        stackWeight (Tables.layoutOf bytecode F.logMem F.rowsN) (openedClaims F.claims) point
-          (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z (σ (.n (val% «verify_sub» "nxt[0]@36"))) := by
+    have e : (fun x ↦ dot (powers (σ (.n 1042)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
+        ((stackClaims lay kc1 rs.1 rs.2 ood).map fun c ↦ c.1 x)) =
+        stackWeight lay (openedClaims (Tables.sentClaims F.claims)) point
+          (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z (σ (.n 1042)) := by
       funext x
-      simp [stackWeight, stackClaims, openedClaims, kc1, rs, ood, ringSwitchClaim]
-    rw [e, ← e1934, ← e1935, ← e1931]
+      rw [openedClaims, sent_filter_notVirt]
+      simp [stackWeight, stackClaims, kc1, rs, ood, ringSwitchClaim]
+    rw [e, ← e1543, ← e1544, ← e1540]
     exact hacc
-  have h8 := runsWith_stacked (m := (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog) (lir := F.lir) (by omega) hlam hW' hAcc
+  have hsq : (⟨S7, []⟩ : Fs).squeeze = (σ (.n 1042), ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩) := by
+    rw [hlam]; rfl
+  have h8 := runsWith_stacked (m := lay.stackLog) (lir := F.lir) (by rw [hcl8]; decide) hsq hW' hAcc
   -- the runs
   obtain ⟨level, rest, hcfg⟩ := cfg_cons F.hst20 F.hst30 F.hl1 F.hl4
   have h1 := readSizes_runsTo hbl' F.hm1 F.hm30 F.hrowsL F.hh31 F.hl1 F.hl4 F.hst30
-    (⟨[σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))], []⟩ : Fs)
-  rw [← F.hwords, F.habs1] at h1
-  have hacc' := deferred_accepts (c := ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩)
-    (s0 := ⟨[σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))], []⟩) ⟨F.hcap0.symm, rfl, rfl⟩
-    h1 hcfg (σ (.n (val% «verify_sub» "x@9"))) (σ (.n (val% «verify_sub» "x@10"))) (by rw [F.habs2]; exact F.hO) (by have := F.hdep34; omega)
-    F.hB F.hG F.hT h6 (hRS point slices) h8
+    (⟨keccakF1600 (seedInput F.iv F.pi), []⟩ : Fs)
+  rw [← F.hwords] at h1
+  obtain ⟨st', hacc', hst'⟩ := deferred_accepts (c := ⟨F.bus.bytecodePoint, σ (.n 386)⟩)
+    (s0 := ⟨keccakF1600 (seedInput F.iv F.pi), []⟩) ⟨rfl, rfl, rfl⟩ h1 hcfg (σ (.n 197))
+    (σ (.n 200)) F.hO (by have := F.hdep34; omega) F.hB F.hG F.hT h6 (hRS point slices) h8
   -- the decoded proof
-  have hcand : (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog < 11 := by
-    have := F.hst30; have : Whir.minOpenLog = 20 := rfl; omega
-  have hidx : dispatchIdx (σ (.n (val% «verify_sub» "size_sel"))) = (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog :=
-    dispatchIdx_eq hcand (by rw [F.h278, gen_pow_eq_ofK])
+  have hidx : dispatchIdx (σ (.n 207)) = lay.stackLog - Whir.minOpenLog :=
+    dispatchIdx_eq (by
+      have h30 : lay.stackLog ≤ 30 := F.hst30
+      have : Whir.minOpenLog = 20 := rfl
+      omega)
+      (by rw [F.h207, gen_pow_eq_ofK])
+  have hrate : rateOf (σ (.n 44)) = F.lir := by
+    rw [show σ (.n 44) = Whir.rateSel F.lir by rw [F.h44, Whir.rateSel, gen_pow_eq_ofK],
+      rateOf_eq F.hl1 F.hl4]
   -- the stream before the opening
-  have e320 : σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "stream")) * gen ^ 13 := by rw [F.h320, F.h312]; ring
-  have e567 : σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "stream")) * gen ^ (13 + F.xsG.length) := by rw [F.h567, e320]; ring
-  have e578 : σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "stream")) * gen ^ (13 + F.xsG.length + F.xsT.length) := by
-    rw [F.h578, e567]; ring
-  have e595' : σ (.n (val% «verify_sub» "cursor@4")) = σ (.n (val% «verify_sub» "stream")) * gen ^ (13 + F.xsG.length + F.xsT.length + xsK.length) := by
-    rw [e595, e578]; ring
-  have r11 : ReadsAt L.read (σ (.n (val% «verify_sub» "stream"))) (vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))]) := by
+  have r13 : ReadsAt rd (σ (.n 13))
+      (vsWords σ ++ [σ (.n 197), σ (.n 200)] ++ [σ (.n 212), F.v] ++ [F.nn]) := by
+    have hv11 := (loadHolds_mul_gen_pow _ _ 11 0 _).1 (F.h276 ▸ F.hv276)
+    have hn12 := (loadHolds_mul_gen_pow _ _ 11 1 _).1 (F.h276 ▸ F.hnn)
     intro k hk
-    simp only [vsWords, List.cons_append, List.nil_append, List.length_cons, List.length_nil] at hk
+    simp only [vsWords, List.length_append, List.length_map, List.length_range, List.length_cons,
+      List.length_nil] at hk
     interval_cases k
     · exact (F.hw 0 (by decide)).1
     · exact (F.hw 1 (by decide)).1
@@ -539,94 +578,96 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     · exact (F.hw 5 (by decide)).1
     · exact (F.hw 6 (by decide)).1
     · exact (F.hw 7 (by decide)).1
-    · exact F.w268.1
-    · exact F.w271.1
-    · exact F.hn283
-  have r13 : ReadsAt L.read (σ (.n (val% «verify_sub» "stream")))
-      (vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))] ++ [F.v, F.nn]) := by
-    refine readsAt_append.2 ⟨r11, fun k hk ↦ ?_⟩
-    rw [show (vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))]).length = 11 from rfl,
-      ← F.h312]
-    simp only [List.length_cons, List.length_nil] at hk
-    interval_cases k
-    · exact F.hv312
-    · exact F.hnn
-  have rG := readsAt_append.2 ⟨r13, by
-    rw [show (vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))] ++ [F.v, F.nn]).length = 13
-      from rfl, ← e320]; exact F.hxsG⟩
-  have rT := readsAt_append.2 ⟨rG, by
-    rw [List.length_append, show (vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))] ++
-      [F.v, F.nn]).length = 13 from rfl, ← e567]; exact F.hxsT⟩
-  have rK := readsAt_append.2 ⟨rT, by
-    rw [List.length_append, List.length_append, show (vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++
-      [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))] ++ [F.v, F.nn]).length = 13 from rfl, ← e578]; exact hxsK⟩
-  have rR := (readsAt_append (ys := [σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))])).2 ⟨rK, by
-    rw [List.length_append, List.length_append, List.length_append, show (vsWords σ ++
-      [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))] ++ [F.v, F.nn]).length = 13 from rfl, ← e595']
-    intro k hk
-    simp only [List.length_cons, List.length_nil] at hk
-    interval_cases k
-    exact h602⟩
-  have hstream := readsAt_cursor (q := σ (.n (val% «verify_sub» "sumcheck_target~2"))) hκ L rR (by
-    rw [h1928, e595']
-    simp only [List.length_append, List.length_cons, List.length_nil,
-      show (vsWords σ).length = 8 from rfl]
-    ring_nf) (by simp)
+    · exact F.w197.1
+    · exact F.w200.1
+    · exact F.hn212
+    · exact hv11
+    · exact hn12
+  have hl13 : (vsWords σ ++ [σ (.n 197), σ (.n 200)] ++ [σ (.n 212), F.v] ++ [F.nn]).length = 13 :=
+    rfl
+  have e280 : σ (.n 280) = σ (.n 13) * gen ^ 13 := by
+    rw [F.h280, F.h276, mul_assoc, ← pow_add]
+  have rG := (readsAt_append (ys := F.xsG)).2 ⟨r13, by convert F.hxsG using 2; rw [hl13, e280]⟩
+  have rT := (readsAt_append (ys := F.xsT)).2 ⟨rG, by
+    convert F.hxsT using 2
+    rw [F.h342, e280]; simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]; ring⟩
+  have rK := (readsAt_append (ys := xsS ++ xsK)).2 ⟨rT, by
+    refine readsAt_append.2 ⟨?_, ?_⟩
+    · convert hxsS using 2
+      rw [F.h384, F.h342, e280]
+      simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]; ring
+    · convert hxsK using 2
+      rw [e399, F.h384, F.h342, e280]
+      simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]; ring⟩
+  have rR := (readsAt_append (ys := [σ (.n 406)])).2 ⟨rK, by
+    have h406' : ReadsAt rd (σ (.n 405)) [σ (.n 406)] := by
+      intro k hk
+      simp only [List.length_cons, List.length_nil] at hk
+      interval_cases k
+      exact h406
+    convert h406' using 2
+    rw [e405, e399, F.h384, F.h342, e280]
+    simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]
+    ring⟩
+  have hstream := readsAt_cursor hκ L hrd (q := σ (.n 1537)) rR (by
+    rw [h1537, e405, e399, F.h384, F.h342, e280]
+    simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]
+    ring) (by simp)
   -- the deferred claim
-  have hdep := F.hdep19
+  have hdep := F.hdep20
   have hrL := F.hrL
   have htake : (F.r.2.1.take 19).length = 19 := by rw [List.length_take]; omega
-  have hcells : ReadsAt L.read (σ (.n (val% «verify_sub» "defer_out")))
-      (Protocol.Verifier.BytecodeClaim.toWords (⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩ : BytecodeClaim)) := by
-    show ReadsAt L.read (σ (.n (val% «verify_sub» "defer_out"))) (F.bus.bytecodePoint ++ [σ (.n (val% «verify_sub» "bc_value"))])
+  have hcells : ReadsAt rd (σ (.n 5))
+      (BytecodeClaim.toWords (⟨F.bus.bytecodePoint, σ (.n 386)⟩ : BytecodeClaim)) := by
+    show ReadsAt rd (σ (.n 5)) (F.bus.bytecodePoint ++ [σ (.n 386)])
     rw [F.hbp]
     refine readsAt_append.2 ⟨readsAt_append.2 ⟨fun k hk ↦ ?_, fun k hk ↦ ?_⟩, fun k hk ↦ ?_⟩
     · rw [htake] at hk
-      obtain ⟨w', h254, h5⟩ := hd1 k hk
+      obtain ⟨w', h193, h5⟩ := hd1 k hk
       rw [List.getElem_take]
-      rwa [loadHolds_unique h254 (F.hzeta k (by omega))] at h5
+      rwa [loadHolds_unique h193 (F.hzeta k (by omega))] at h5
     · rw [htake, loadHolds_mul_gen_pow]
       have hk4 : k < 4 := by rw [F.hslL] at hk; exact hk
-      obtain ⟨w', h570, h5⟩ := hd2 k hk4
-      rwa [loadHolds_unique h570 (F.hsl k hk)] at h5
+      obtain ⟨w', h380, h5⟩ := hd2 k hk4
+      rwa [loadHolds_unique h380 (F.hsl k hk)] at h5
     · simp only [List.length_cons, List.length_nil] at hk
       obtain rfl : k = 0 := by omega
       rw [List.length_append, htake, F.hslL, loadHolds_mul_gen_pow]
       exact hd3
   -- the statement
-  obtain ⟨st', hacc', hst'⟩ := hacc'
-  refine ⟨hrets, σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "defer_out")), rfl, F.iv, F.pi,
-    ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩, st', F.hiv, F.hpi, ?_, hcells, ?_,
-    hst', ?_⟩
-  · show (F.bus.bytecodePoint).length = 23
+  refine ⟨hrets, σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), by rw [vs_params]; rfl,
+    F.iv, F.pi, ⟨F.bus.bytecodePoint, σ (.n 386)⟩, st', F.hiv, F.hpi, ?_, hcells, ?_, hst', ?_⟩
+  · show F.bus.bytecodePoint.length = 23
     rw [F.hbp, List.length_append, htake, F.hslL]; rfl
-  · have hπ : vsPiOf L.read σ V = ⟨vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")), F.v] ++
-        [F.nn] ++ F.xsG ++ F.xsT ++ xsK ++ [σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))] ++
-        (vsOsW L.read V ((Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1,
-        (vsOsW L.read V ((Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2⟩ := by
-      have hrate : rateOf (σ (.n (val% «verify_sub» "rate_sel"))) = F.lir := by
-        rw [show σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel F.lir by rw [F.h66, Whir.rateSel, gen_pow_eq_ofK],
-          rateOf_eq F.hl1 F.hl4]
-      simp only [vsPiOf, piOfW, hidx, hrate, hstream, List.append_assoc, List.cons_append,
-        List.nil_append]
+  · have hπ : vsPiOf rd σ V = ⟨vsWords σ ++ [σ (.n 197), σ (.n 200)] ++ [σ (.n 212), F.v] ++
+        [F.nn] ++ F.xsG ++ F.xsT ++ (xsS ++ xsK) ++ [σ (.n 406)] ++
+        (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1,
+        (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2⟩ := by
+      have hs := hstream
+      simp only [vsPiOf, piOfW]
+      rw [show σ (.n (val% «verify_sub» "size_sel")) = σ (.n 207) from rfl,
+        show σ (.n (val% «verify_sub» "rate_sel")) = σ (.n 44) from rfl,
+        show σ (.n (val% «verify_sub» "stream")) = σ (.n 13) from rfl,
+        show σ (.n (val% «verify_sub» "sumcheck_target~2")) = σ (.n 1537) from rfl, hidx, hrate, hs]
     rw [hπ]
-    exact hacc'
-  · have hrate : rateOf (σ (.n (val% «verify_sub» "rate_sel"))) = F.lir := by
-      rw [show σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel F.lir by rw [F.h66, Whir.rateSel, gen_pow_eq_ofK],
-        rateOf_eq F.hl1 F.hl4]
-    simpa only [vsPiOf, piOfW, hidx, hrate] using hagW
+    simpa only [List.append_assoc] using hacc'
+  · show ∀ phase ∈ (vsPiOf rd σ V).openings, PhaseAgrees keccak256 phase
+    simpa only [vsPiOf, piOfW, show σ (.n (val% «verify_sub» "size_sel")) = σ (.n 207) from rfl,
+      show σ (.n (val% «verify_sub» "rate_sel")) = σ (.n 44) from rfl, hidx, hrate] using hagW
 
-/-- **`verify_sub` is sound**, given `open_stacked`'s soundness with its witness, its child proof
-the bytes of what it read off its valuation, the memory and the frame map. -/
+/-- **`verify_sub` is sound**, given its callees' soundness and `open_stacked`'s with its witness:
+its child proof is the bytes of what it read off its valuation, the memory and the frame map. -/
 theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     (bytecode : List K) (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (L : MemoryImage κ)
-    (hκ : κ ≤ 32) (C : CallRel) (V : FrameMap) (hU : UnfoldsV L.read C V)
-    (hLe : CallRel.Le C (coreProgram.Rel L.read)) (σ : Val) (rets : List E)
-    (hb : Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))
-    (hpre : VerifySubPre L.read ((fn% «verify_sub»).params.map σ)) :
-    rets = [] ∧ Main.VerifySubOut bytecode L.read ((fn% «verify_sub»).params.map σ)
-      (vsBytesOf bytecode L.read σ V) :=
-  let ⟨h1, h2⟩ := verify_sub_run_of hos bytecode hbl L hκ C V hU hLe σ rets hb hpre
+    (hκ : κ ≤ 32) (rd : Reader) (hrd : rd.read = L.read) (hf : rd.free = false)
+    (hrows : rd.rows ≤ 2 ^ 30) (hcs : VsCallees bytecode rd) (C : CallRel) (V : FrameMap)
+    (hU : UnfoldsV rd C V) (hLe : CallRel.Le C (coreProgram.Rel rd)) (σ : Val) (rets : List E)
+    (hb : Stmt.HoldsList C rd σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))
+    (hpre : VerifySubPre rd ((fn% «verify_sub»).params.map σ)) :
+    rets = [] ∧ Main.VerifySubOut bytecode rd ((fn% «verify_sub»).params.map σ)
+      (vsBytesOf bytecode rd σ V) :=
+  let ⟨h1, h2⟩ :=
+    verify_sub_run_of hos bytecode hbl L hκ rd hrd hf hrows hcs C V hU hLe σ rets hb hpre
   ⟨h1, h2.out⟩
 
 end

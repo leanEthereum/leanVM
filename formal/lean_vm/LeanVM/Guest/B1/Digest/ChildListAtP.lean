@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 
 * `idxPops o s m`: claims `s ..< s + m`'s indices (`o`); `idxPops_append`, `idxPops_flatMap`, `idxPops_shift`;
 * `anyLoop_blocksP`: at every frame `q ≤ M` of a frame loop of `m` claims a frame (`nb` blocks), the sponge state
-  after whole blocks and the first `6mq` cells at `chain · g^(13q)` (`any_core` at each counter `g^q`);
+  after whole blocks and the first `4mq` cells at `chain · g^(13q)` (`any_core` at each counter `g^q`);
   `anyLoop_completeAtBP`: the loop run over `M` frames from the counter `1` is `CompleteAtDTBR` within `M` frames
   and the tail; `ccl_completeAtBP`: `child_claim_list_last__L{k}` is complete, placed, a leaf within its frame
   (`relAtIn_atoms` on `ccl_core`); each by trees popping their claims' indices (`any_core`'s, `ccl_core`'s oracle
@@ -93,17 +93,17 @@ theorem anyLoop_blocksP {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (hrecs : ∀ i < m,
       recW (ccOwn (loopAtoms (coreProgram.getD j default)) p0 i) (anyP mk) o0 i = true)
     (hnb : (anySpec m o0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
-    (h64 : 96 * m = 136 * nb) {κ : ℕ} {Lin : Main.Layout} {chain entries region base last : E}
+    (h64 : 64 * m = 136 * nb) {κ : ℕ} {Lin : Main.Layout} {chain entries region base last : E}
     {chP eP rg L M n0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ} {cells : List E}
     (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 6 * m * M ≤ cells.length)
+    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, StateAt rd (chain * gen ^ (13 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre0 ++ cellsBytes (cells.take (6 * m * q))))) ∧
+        (absorbChunks (n0 + nb * q) zeroState (pre0 ++ cellsBytes (cells.take (4 * m * q))))) ∧
       RecMem rd region (gen ^ L) entries base (m * M) o cells)
     (hR1 : ∀ q < M, ∀ c < 26, RegionL Lin (chP + 13 * q + c))
     (hR2 : ∀ i < m * M, RegionL Lin (rg + o i))
-    (hR3 : ∀ i < m * M, ∀ c < 6, RegionL Lin (eP + 6 * o i + c))
+    (hR3 : ∀ i < m * M, ∀ c < 4, RegionL Lin (eP + 4 * o i + c))
     (hwit : (loopPre (coreProgram.getD j default)).filterMap Main.Stmt.popS =
       ((List.range m).map fun i => ("child_claim_index", [V.n (ccOV o0 i)])).map fun x => some (x.1, .stack x.2)) :
     ∀ q < M, LoopBlockInP κ (coreProgram.getD j default) Lin q (gen ^ M)
@@ -111,23 +111,23 @@ theorem anyLoop_blocksP {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
   intro q hq rd hlow hLin
   obtain ⟨hS, hrec⟩ := hmem rd hLin
   have hmq : m * q + m ≤ m * M := by nlinarith
-  have h1 : 6 * m * q ≤ cells.length := le_trans (by nlinarith) hl
-  have h2 : 6 * m * q + 6 * m ≤ cells.length := le_trans (by nlinarith) hl
-  have hpre : (pre0 ++ cellsBytes (cells.take (6 * m * q))).length = rate * (n0 + nb * q) := by
+  have h1 : 4 * m * q ≤ cells.length := le_trans (by nlinarith) hl
+  have h2 : 4 * m * q + 4 * m ≤ cells.length := le_trans (by nlinarith) hl
+  have hpre : (pre0 ++ cellsBytes (cells.take (4 * m * q))).length = rate * (n0 + nb * q) := by
     rw [List.length_append, length_cellsBytes, List.length_take, Nat.min_eq_left h1, hpre0]
-    show 136 * n0 + 16 * (6 * m * q) = 136 * (n0 + nb * q)
-    have : 16 * (6 * m * q) = (96 * m) * q := by ring
+    show 136 * n0 + 16 * (4 * m * q) = 136 * (n0 + nb * q)
+    have : 16 * (4 * m * q) = (64 * m) * q := by ring
     rw [this, h64]; ring
   have hS0 := hS q (by omega)
   have hS1 := hS (q + 1) (by omega)
-  rw [show 6 * m * (q + 1) = 6 * m * q + 6 * m by ring, List.take_add, cellsBytes_append,
+  rw [show 4 * m * (q + 1) = 4 * m * q + 4 * m by ring, List.take_add, cellsBytes_append,
     ← List.append_assoc, show nb * (q + 1) = nb * q + nb by ring, ← Nat.add_assoc] at hS1
   have hr := recMem_group hrec (s := m * q) (k := m) hmq
-  rw [show 6 * (m * q) = 6 * m * q by ring, show base * gen ^ (m * q) = base * (gen ^ q) ^ m by
+  rw [show 4 * (m * q) = 4 * m * q by ring, show base * gen ^ (m * q) = base * (gen ^ q) ^ m by
     rw [gen_pow_pow]] at hr
   obtain ⟨σ, hp, hat, hload, hg⟩ := any_core hok hhd hedge hrecs hnb (x := gen ^ q) (N := gen ^ M)
     rfl hch hen hrg hpre (by rw [gen_pow_pow]; exact hS0)
-    (cells := (cells.drop (6 * m * q)).take (6 * m))
+    (cells := (cells.drop (4 * m * q)).take (4 * m))
     (by simp only [List.length_take, List.length_drop]; omega)
     hr hlast hL33 (boundMem_of_low hlow hLκ) (fun c => by
       have := hS1 c
@@ -154,18 +154,18 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j 
       recW (ccOwn (loopAtoms (coreProgram.getD j default)) p0 i) (anyP mk) o0 i = true)
     (hnb : (anySpec m o0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     (hun : (atomsIn (loopPre (coreProgram.getD j default))).all atomUnplaced = true)
-    (h64 : 96 * m = 136 * nb) {κ : ℕ} {Lin : Main.Layout} {chain entries region base last : E}
+    (h64 : 64 * m = 136 * nb) {κ : ℕ} {Lin : Main.Layout} {chain entries region base last : E}
     {chP eP rg L M n0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ} {cells : List E}
     (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 6 * m * M ≤ cells.length)
+    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ) (hM : M < 2 ^ 34)
     (hM0 : 0 < M)
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, StateAt rd (chain * gen ^ (13 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre0 ++ cellsBytes (cells.take (6 * m * q))))) ∧
+        (absorbChunks (n0 + nb * q) zeroState (pre0 ++ cellsBytes (cells.take (4 * m * q))))) ∧
       RecMem rd region (gen ^ L) entries base (m * M) o cells)
     (hR1 : ∀ q < M, ∀ c < 26, RegionL Lin (chP + 13 * q + c))
     (hR2 : ∀ i < m * M, RegionL Lin (rg + o i))
-    (hR3 : ∀ i < m * M, ∀ c < 6, RegionL Lin (eP + 6 * o i + c))
+    (hR3 : ∀ i < m * M, ∀ c < 4, RegionL Lin (eP + 4 * o i + c))
     (hwit : (loopPre (coreProgram.getD j default)).filterMap Main.Stmt.popS =
       ((List.range m).map fun i => ("child_claim_index", [V.n (ccOV o0 i)])).map fun x => some (x.1, .stack x.2)) :
     CompleteAtDTBR fs cert κ f Lin [1, gen ^ M, chain, entries, region, base, last] (Returns [])
@@ -188,12 +188,12 @@ theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
     {Lin : Main.Layout} {sp entries region marks last : E} {sP eP rg L n : ℕ}
     {pre : List UInt8} {os : ℕ → ℕ} {cells : List E}
     (hsp : sp = gen ^ sP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre : pre.length = rate * n) (hl : cells.length = 6 * k)
+    (hpre : pre.length = rate * n) (hl : cells.length = 4 * k)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
     (hmem : ∀ rd, MemL rd Lin → StateAt rd sp 0 (absorbChunks n zeroState pre) ∧
       RecMem rd region (gen ^ L) entries marks k os cells)
     (hR1 : ∀ o < 13, RegionL Lin (sP + o)) (hR2 : ∀ j < k, RegionL Lin (rg + os j))
-    (hR3 : ∀ j < k, ∀ c < 6, RegionL Lin (eP + 6 * os j + c)) :
+    (hR3 : ∀ j < k, ∀ c < 4, RegionL Lin (eP + 4 * os j + c)) :
     CompleteAtDTBR fs cert κ (cclNames.getD k 0) Lin [sp, entries, region, marks, last]
       (Returns (digestCells (keccak256 (pre ++ cellsBytes cells))))
       (fun rd t => t.pops coreProgram rd = idxPops os 0 k) (fs (cclNames.getD k 0)) := by

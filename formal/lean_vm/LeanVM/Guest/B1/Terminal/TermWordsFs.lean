@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Selectors.InterfaceP
 The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and `rsw_completeAtB` at
 `B2C.fs`:
 
-* `eqc_totalLe_fs`: `eq_prefix_chain` within `160` (its certificate);
+* `eqc_totalLe_fs`: `eq_prefix_chain` within `184` (its certificate);
 * `l15_totalLeOn_fs`, `l6_totalLeOn_fs`: `check_opening_terminal_loop0`, `rs_eq_run_loop0` within
   `19` (their certificate: `17`), `1641` words per iteration and their runs' one phantom frame,
   `17`, `25`;
@@ -68,10 +68,10 @@ theorem fs_l14 : B2C.fs fn_idx% «ring_switch_target_loop0» = 354 := by
 
 /-! ## The callees' words -/
 
-/-- `eq_prefix_chain` within `160` words. -/
-theorem eqc_totalLe_fs : TotalLe coreProgram B2C.fs fn_idx% «eq_prefix_chain» fun _ => 160 :=
+/-- `eq_prefix_chain` within `184` words. -/
+theorem eqc_totalLe_fs : TotalLe coreProgram B2C.fs fn_idx% «eq_prefix_chain» fun _ => 184 :=
   fs_totalLe (by rw [wcertOf_of_idx (j := idx% «eq_prefix_chain») (by decide +kernel)]; rfl :
-    wcertOf fn_idx% «eq_prefix_chain» = .stat [] ⟨160, []⟩ [])
+    wcertOf fn_idx% «eq_prefix_chain» = .stat [] ⟨184, []⟩ [])
 
 /-- A loop helper ending at its argument `1`, `K` words per iteration by its certificate: its run
 from a start below its end within `K` per unit of its end's exponent and its one phantom frame,

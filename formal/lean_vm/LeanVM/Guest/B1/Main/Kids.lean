@@ -8,13 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Statement
-import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.Facts
 import LeanVM.Guest.Value.Pigeonhole
-import LeanVM.Guest.B1.Digest.ClaimList
 import LeanVM.Guest.B1.Digest.Range
 
 /-!
@@ -412,16 +410,18 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
   base : LoadHolds rd (σ (.n (val% «main» "written"))) c k.base
   next : LoadHolds rd (σ (.n (val% «main» "written"))) (c + 1) (k.base * (gen ^ k.ex * gen ^ k.es))
   bounds : k.ex < 2 ^ 32 ∧ k.es < 2 ^ 32
-  xlen : k.cellsx.length = 6 * k.ex
+  xlen : k.cellsx.length = claimCells * k.ex
   xrec : ∀ j < k.ex, SlotBelow (σ (.n (val% «main» "lx_slots_g"))) (k.ox j) ∧
     LoadHolds rd (σ (.n (val% «main» "cover"))) (k.ox j) (k.base * gen ^ (if k.mx then 0 else j)) ∧
-    ∀ i < 6, LoadHolds rd (σ (.n (val% «main» "lx_table"))) (6 * k.ox j + i) (k.cellsx.getD (6 * j + i) 0)
+    ∀ i < claimCells, LoadHolds rd (σ (.n (val% «main» "lx_table"))) (claimCells * k.ox j + i)
+      (k.cellsx.getD (claimCells * j + i) 0)
   xmono : k.mx = true → ∀ i j, i < j → j < k.ex → k.ox i < k.ox j
   xdig : [k.cx0, k.cx1] = digestCells (keccak256 (cellsBytes k.cellsx))
-  slen : k.cellss.length = 6 * k.es
+  slen : k.cellss.length = claimCells * k.es
   srec : ∀ j < k.es, SlotBelow (σ (.n (val% «main» "lean_sphincs_slots_g"))) (k.os j) ∧
     LoadHolds rd (σ (.n (val% «main» "sp_cover"))) (k.os j) (k.base * gen ^ k.ex * gen ^ (if k.ms then 0 else j)) ∧
-    ∀ i < 6, LoadHolds rd (σ (.n (val% «main» "lean_sphincs_table"))) (6 * k.os j + i) (k.cellss.getD (6 * j + i) 0)
+    ∀ i < claimCells, LoadHolds rd (σ (.n (val% «main» "lean_sphincs_table"))) (claimCells * k.os j + i)
+      (k.cellss.getD (claimCells * j + i) 0)
   smono : k.ms = true → ∀ i j, i < j → j < k.es → k.os i < k.os j
   sdig : [k.cs0, k.cs1] = digestCells (keccak256 (cellsBytes k.cellss))
   da0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c) k.d0
@@ -435,27 +435,30 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
   sub : C fn_idx% «verify_sub»
     [k.p0, k.p1, σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")), σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)] []
 
+private theorem gen_pow_pow (q e : ℕ) : (gen ^ q) ^ e = gen ^ (e * q) := by rw [← pow_mul, mul_comm]
+
 theorem loadHolds_gen_pow_iff {rd : Reader} {p : E} {c k : ℕ} {w : E} :
     LoadHolds rd (p * gen ^ c) k w ↔ LoadHolds rd p (c + k) w :=
   loadHolds_mul_gen_pow rd p c k w
 
-/-- **Each child's records.** -/
-theorem kid_rec {rd : Reader} (hm : MemOk rd) {σ : Val} (MF : MainFacts C rd σ) :
+/-- **Each child's records**, given `child_claim_list_digest`'s statement. -/
+theorem kid_rec {rd : Reader} (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (hccl : Digest.child_claim_list_digest_sound_Spec) {σ : Val} (MF : MainFacts C rd σ) :
     ∀ c < lg σ 6, ∃ k : KidRec, KidOk C rd σ c k := by
   intro c hc
   obtain ⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, hb, hex, hes, hcx, hcs, hd0, hd1, hsd,
     hp0, hp1, hsub, hnext⟩ := MF.children c hc
   -- the leanXMSS records
   obtain ⟨mx, ox, cellsx, hlx, hmonox, hrecx, hdigx⟩ :=
-    child_claim_list_digest_sound rd hm _ _ hcx ex (by omega) rfl
+    hccl rd hm _ _ hcx ex (by omega) rfl
   -- the leanSPHINCS records
   obtain ⟨ms, os, cellss, hls, hmonos, hrecs, hdigs⟩ :=
-    child_claim_list_digest_sound rd hm _ _ hcs es (by omega) rfl
+    hccl rd hm _ _ hcs es (by omega) rfl
   -- the statement's digest
-  obtain ⟨defer, hdlen, hdefr, hpdig⟩ := statement_digest_sound rd _ _ hsd
+  obtain ⟨defer, hdlen, hdefr, hpdig⟩ := MeaningStatementDigest.sound hf hrows (statement_digest_sound rd _ _ hsd)
   refine ⟨⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, ox, cellsx, os, cellss, defer, mx, ms⟩,
     ?_⟩
-  refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx, hls, hrecs, hmonos, hdigs,
+  refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx hf hrows, hls, hrecs, hmonos, hdigs hf hrows,
     ?_, ?_, hdlen, ?_, hpdig, ?_, ?_, ?_⟩
   · have := loadHolds_gen_pow_iff.mp hb; simpa using this
   · have := loadHolds_gen_pow_iff.mp hnext; exact this

@@ -21,7 +21,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The framework blocks' selectors
 
-The push side's framework blocks `0, 1, 2` (state, memory, bytecode) take their selector from
+The push side's framework blocks `0 .. 2` (state, memory, bytecode) take their selector from
 `block_selector` over `1 + ζ` and the index MLE's factors above their `κ` (`vtFwSelT`).
 `vt_fwblock`: the block's eq weight is `eqAbove ⟨κ, offset⟩` at the bus point.
 -/
@@ -60,23 +60,23 @@ def vtFwSelT (w b kv : ℕ) (prev : Option ℕ) : List Stmt :=
     .atom (.assertEq (.n (w + 11)) (.n (vtBoffV b)))] ⧺
   vtFwTail w prev
 
-theorem vtFw0_check : stmtsEqb (vtFwSelT 823 0 26 none)
-    ((vtAt 810).take (vtFwSelT 823 0 26 none).length) = true := by
+theorem vtFw0_check : stmtsEqb (vtFwSelT 752 0 18 none)
+    ((vtAt 708).take (vtFwSelT 752 0 18 none).length) = true := by
   decide +kernel
 
-theorem vtFw1_check : stmtsEqb (vtFwSelT 839 1 27 (some 833))
-    ((vtAt 825).take (vtFwSelT 839 1 27 (some 833)).length) = true := by
+theorem vtFw1_check : stmtsEqb (vtFwSelT 768 1 19 (some 762))
+    ((vtAt 723).take (vtFwSelT 768 1 19 (some 762)).length) = true := by
   decide +kernel
 
-theorem vtFw2_check : stmtsEqb (vtFwSelT 867 2 866 (some 851))
-    ((vtAt 855).take (vtFwSelT 867 2 866 (some 851)).length) = true := by
+theorem vtFw2_check : stmtsEqb (vtFwSelT 796 2 795 (some 780))
+    ((vtAt 753).take (vtFwSelT 796 2 795 (some 780)).length) = true := by
   decide +kernel
 
-/-- Block `2`'s `kappa_g = kb[0]·g^19`. -/
+/-- Block `2`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
 theorem vt_fw2_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
     σ (.n (val% «verify_tables» "kappa_g@2")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 19 := by
-  have c := h.atomAt 853 (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
-  have m := h.atomAt 854 (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
+  have c := h.atomAt 751 (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
+  have m := h.atomAt 752 (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
   simp only [Atom.Holds] at c m
   rw [m, c, show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num)]
 
@@ -100,11 +100,12 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 /-- **A framework block's selector.** -/
-theorem vt_fwblock {σ : Val} (h : VtH Lm.read σ) {w b kv pos : ℕ} {prev : Option ℕ}
+theorem vt_fwblock {rd : Reader} (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ)
+    {w b kv pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
       true) {point : List E} (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
-    (hz1 : ReadsAt Lm.read (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hidxc : ∀ t < 34, LoadHolds Lm.read (σ (.n (val% «verify_tables» "idxc_tab"))) t (1 + gen ^ 2 ^ t))
+    (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
+    (hidxc : ∀ t < 34, LoadHolds rd (σ (.n (val% «verify_tables» "idxc_tab"))) t (1 + gen ^ 2 ^ t))
     {κ : ℕ} (hκ : σ (.n kv) = gen ^ κ) (hκb : κ < 34)
     {off : ℕ} (hoff : σ (.n (vtBoffV b)) = gen ^ off) (hob : off < 2 ^ 62) :
     κ ≤ point.length ∧ σ (.n (w + 10)) = Placement.eqAbove ⟨κ, off⟩ point ∧
@@ -116,7 +117,7 @@ theorem vt_fwblock {σ : Val} (h : VtH Lm.read σ) {w b kv pos : ℕ} {prev : Op
     List.map_nil] at hs
   obtain ⟨m8, c9, rc8, -, -, -, m13, m14, m15, hdisp, q, hr⟩ := hs
   simp only [Atom.Holds] at m8 c9 m13 m14 m15 q
-  obtain ⟨d, hd, hdv⟩ := vt_rc hμ Lm (K := 34) (by omega) (by norm_num)
+  obtain ⟨d, hd, hdv⟩ := vt_rc hμ Lm hrd (K := 34) (by omega) (by norm_num)
     (by rw [c9]; exact vt_word_g33) rc8
   rw [hmu, hdv, hκ, ← pow_add] at m8
   have hpl := gen_pow_inj (by omega) (by omega) m8
@@ -126,14 +127,14 @@ theorem vt_fwblock {σ : Val} (h : VtH Lm.read σ) {w b kv pos : ℕ} {prev : Op
   have hjd : d = j := gen_pow_inj (by omega) (by omega) hjv
   subst hjd
   simp only [vtBsNames, List.getElem_map, List.getElem_range] at hrel
-  have hb := block_selector_holds _ hj34 _ _ _ hrel
+  have hb := block_selector_sound hj34 hrel
   simp only [BlockSelOut] at hb
   obtain ⟨bs, zs1, cs, hbl, hz1l, hcl, -, hrz1, hrc, he, hg⟩ := hb
   rw [m14, hκ] at hrz1
   rw [m15, hκ] at hrc
   have ez1 : zs1 = (point.map (1 + ·)).drop κ :=
     tbReadsAt_unique hrz1 (tbReadsAt_drop hz1 κ) (by simp; omega)
-  have hidl : ReadsAt Lm.read (σ (.n (val% «verify_tables» "idxc_tab"))) vtIdxcList := fun t ht => by
+  have hidl : ReadsAt rd (σ (.n (val% «verify_tables» "idxc_tab"))) vtIdxcList := fun t ht => by
     simp only [vtIdxcList, List.length_map, List.length_range] at ht
     simp only [vtIdxcList, List.getElem_map, List.getElem_range]
     exact hidxc t ht

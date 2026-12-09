@@ -13,12 +13,12 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_bus_gkr`: the interface
 
-`verify_bus_gkr(fs0, …, fs4, cursor, g_bus_mu, zeta, tabs, stream)` (`lean_ethereum.py`) runs the bus's one GKR grand product over the push, pull and
+`verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, tabs, stream)` (`lean_ethereum.py`) runs the bus's one GKR grand product over the push, pull and
 count trees (`verifyGkrGrandProducts`): it reads the shared root and the count root (asserted
 nonzero), runs the root-most layer on its own (binary at an odd depth, else radix four, with
 `gkr_children`, `gkr_product_check`), then the radix-four layers of `verify_bus_gkr_loop0`
 (`gkrLayers`), writes the final point to `zeta` (`zeta[g^k]`, `k < depth`) and returns the carried
-capacity, the cursor past the words it read and a heap buffer of the three trees' values at the
+token, the cursor past the words it read and a heap buffer of the three trees' values at the
 point.
 
 Every grind of the walk is of `0` bits at the deployed parameters (`grindingBits` of `2`, `3`, `4`
@@ -41,24 +41,25 @@ def gkrPhase (depth : ℕ) : VerifierProgram (E × List E × List E) := do
   VerifierProgram.require (r.1 ≠ 0)
   return r
 
-/-- **`verify_bus_gkr`'s outcome** on its arguments `[fs0, …, fs4, cursor, g_bus_mu, zeta, tabs, stream]`:
-`g_bus_mu = g^depth` with `depth < 33`; from the carried capacity, the words `xs` at the cursor
-run `gkrPhase depth` to `(count, point, values)`; the point, of `depth` coordinates, is at
-`zeta`; and the function returns the new capacity, the cursor past `xs` and a pointer to the
-three values. -/
+/-- **`verify_bus_gkr`'s outcome** on its arguments `[fs0, cursor, g_bus_mu, zeta, tabs, stream]`,
+on a table's reader: `g_bus_mu = g^depth` with `depth < 33`; from the state `S` the token `fs0`
+names, the words `xs` at the cursor run `gkrPhase depth` to `(count, point, values)`, ending at a
+state `S'` with nothing waiting; the point, of `depth` coordinates, is at `zeta`; and the function
+returns a token naming `S'`, the cursor past `xs` and a pointer to the three values. -/
 def GkrOut (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, cur, gmu, zeta, _tabs, _stream], rets =>
-      ∃ (depth : ℕ) (xs : List E) (r : E × List E × List E) (cap' : List E) (leaves : E),
+  | [fs0, cur, gmu, zeta, _tabs, _stream], rets =>
+      rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ S : KeccakState, rd.TokenOf fs0 S →
+      ∃ (depth : ℕ) (xs : List E) (r : E × List E × List E) (S' : KeccakState) (t' leaves : E),
         gmu = gen ^ depth ∧ depth < 33 ∧ ReadsAt rd cur xs ∧
-        RunsTo (gkrPhase depth) ⟨[f0, f1, f2, f3, f4], []⟩ xs r ⟨cap', []⟩ ∧
+        RunsTo (gkrPhase depth) ⟨S, []⟩ xs r ⟨S', []⟩ ∧ rd.TokenOf t' S' ∧
         r.2.1.length = depth ∧ r.2.2.length = 3 ∧ ReadsAt rd zeta r.2.1 ∧
-        ReadsAt rd leaves r.2.2 ∧ rets = cap' ++ [cur * gen ^ xs.length, leaves]
+        ReadsAt rd leaves r.2.2 ∧ rets = [t', cur * gen ^ xs.length, leaves]
   | _, _ => False
 
 /-- **`verify_bus_gkr` is sound**: at a depth other than `0`, its relation implies `GkrOut`.
 Proved for every memory of at most `2^32` words (`verify_bus_gkr_holds`). -/
 def verify_bus_gkr_SpecP (P : Program) (rd : Reader) : Prop :=
-  ∀ args rets, args.getD 6 0 ≠ 1 →
+  ∀ args rets, args.getD 2 0 ≠ 1 →
     P.Rel rd fn_idx% «verify_bus_gkr» args rets → GkrOut rd args rets
 
 end

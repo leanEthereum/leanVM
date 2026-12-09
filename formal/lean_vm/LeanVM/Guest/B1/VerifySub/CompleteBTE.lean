@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.VerifySub.CompleteBTE
 
   `verify_sub` complete within its child's bound by a node exact at every node, given its `verify_tables`,
-  `verify_keccak`, `open_stacked` and `check_opening_terminal` callees' trees exact.
+  `verify_shift`, `verify_keccak`, `open_stacked` and `check_opening_terminal` callees' trees exact.
 -/
 
 module
@@ -19,7 +19,6 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.CompleteE
 public import LeanVM.Guest.Exact.Ok
 import LeanVM.Guest.B1.VerifySub.H.KidsB
-import LeanVM.Guest.B1.VerifySub.H.Keccak
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.Bits.GrindPlaced
@@ -35,7 +34,8 @@ import LeanVM.Guest.B1.Bits.GrindData
 `g_power_of_word` (`gpw_exactOk`) and the callees without a computed hint in their subtrees (`certify_placement`, the
 squeeze's arms, `opening_message__L1_L1`, `verify_bus_gkr`, `ring_switch_target`) exact on every valid tree, the two
 `log2_ceil_in_the_exponent`s and the bus grind's arm by their E forms, `verify_tables`,
-`verify_keccak` (`VkCompleteAtBKE`), `open_stacked` and the terminal given. `verify_sub_completeBTGE`:
+`verify_keccak` (`VkCompleteAtBKE`), `open_stacked` and the terminal given, `verify_shift` on every honest child
+(`VshKidExact`). `verify_sub_completeBTGE`:
 on an honest child, `verify_sub` is complete within the bound at its stack log and rate by a node of `vsTsAny`
 (`completeAt_flatDepRBPR` with `vs_obligations` and `vs_kidsDepBPRE`), its valuation the honest one, its own buffers
 held (`vsQn`), exact at every node (`flatShape_every_sites`, `verify_sub`'s own computed hints pinned but
@@ -169,18 +169,27 @@ theorem vs_sites_exactD {rd : Reader} {w : ℕ → E} {args : List E} (D : VsSec
 
 /-- **`verify_keccak`'s bounded completeness, exact at every node.** -/
 def VkCompleteAtBKE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ) : Prop :=
-  ∀ (τ : ℕ) (f chis outs xs point slices : List E) (s' : Fs)
-    (curE chiE owE ipE slE tbE stE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length →
-    outs.length = keccakOutputWords → f.length = 5 → (∃ sp, (⟨f, []⟩ : Fs).Carries sp) →
-    RunsTo (verifyKeccak (chis.take τ) outs) ⟨f, []⟩ xs (point, slices) s' →
+  ∀ (τ : ℕ) (f chis outs xs op point slices : List E) (word : E) (s' : Fs)
+    (curE chiE olE zvE slE tbE stE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length → outs.length = 25 →
+    f.length = 5 → (∃ sp, (⟨f, []⟩ : Fs).Carries sp) →
+    RunsTo (verifyKeccak τ (chis.take τ) outs) ⟨f, []⟩ xs ([⟨qkeccak, op, word⟩], point, slices) s' →
     CompleteAtDTBR fs cert κ fn_idx% «verify_keccak»
-      [(curE, xs), (chiE, chis), (owE, outs), (ipE, point), (slE, slices), (tbE, winTabWords)]
+      [(curE, xs), (chiE, chis), (olE, outs), (zvE, op), (zvE + qkeccakVarsCap, point),
+        (slE, slices), (tbE, winTabWords)]
       (f ++ [ofK (Parameters.addressOfIndex curE), gen ^ τ, ofK (Parameters.addressOfIndex chiE),
-        ofK (Parameters.addressOfIndex owE), ofK (Parameters.addressOfIndex ipE),
+        ofK (Parameters.addressOfIndex olE), ofK (Parameters.addressOfIndex zvE),
         ofK (Parameters.addressOfIndex slE), ofK (Parameters.addressOfIndex tbE),
         ofK (Parameters.addressOfIndex stE)])
-      (Returns (capOf s'.perm ++ [ofK (Parameters.addressOfIndex curE) * gen ^ xs.length]))
+      (Returns (capOf s'.perm ++ [ofK (Parameters.addressOfIndex curE) * gen ^ xs.length, word]))
       (fun rd t => t.Every (ExactAt coreProgram rd)) Bvk
+
+/-- **`verify_shift` on every honest child within `W.Bsh` words, exact at every node.** -/
+def VshKidExact (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (W : VsWordsOs fs) : Prop :=
+  ∀ {bytecode : List K}, bytecode.length = 2 ^ 23 → ∀ {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
+    (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout)),
+    CompleteAtDTBR fs cert κ fn_idx% «verify_shift» ((S.kids bs sqE).getD 10 noKid pv).Lin
+      ((S.kids bs sqE).getD 10 noKid pv).args ((S.kids bs sqE).getD 10 noKid pv).Out
+      (fun rd t => t.Every (ExactAt coreProgram rd)) W.Bsh
 
 namespace ChildSegs
 
@@ -200,15 +209,15 @@ theorem busGrind_kidE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 11 ≤ 
 /-- **`verify_keccak` on the honest child, exact.** -/
 theorem vk_kidBE (hbl : bytecode.length = 2 ^ 23) {κ Bvk : ℕ} (hvk : VkCompleteAtBKE fs cert κ Bvk)
     (bs : List ℕ) (sqE : ℕ) :
-    CompleteAtDTBR fs cert κ fn_idx% «verify_keccak» ((S.kids bs sqE).getD 10 noKid []).Lin
-      ((S.kids bs sqE).getD 10 noKid []).args ((S.kids bs sqE).getD 10 noKid []).Out
+    CompleteAtDTBR fs cert κ fn_idx% «verify_keccak» ((S.kids bs sqE).getD 11 noKid []).Lin
+      ((S.kids bs sqE).getD 11 noKid []).args ((S.kids bs sqE).getD 11 noKid []).Out
       (fun rd t => t.Every (ExactAt coreProgram rd)) Bvk := by
-  obtain ⟨-, hrun⟩ := S.keccak_run hbl
+  obtain ⟨-, -, hrun⟩ := S.keccak_run hbl
   obtain ⟨h9, h22, hn, ho, hf, -⟩ := S.keccak_facts hbl
   obtain ⟨-, -, h5⟩ := S.H_spec hbl
   have hc : ∃ sp, (⟨S.H.s3.squeeze.2.cap, []⟩ : Fs).Carries sp := by rw [← h5]; exact S.c5
-  exact hvk S.τ _ S.H.chiW S.outs S.xsK S.kc.2.1 S.kc.2.2 S.s6 (S.cK bs) (vb bs 9) (S.cL bs)
-    (vb bs 11) (vb bs 12) (sqE + winTabAt) (vb bs 1) h9 (by omega) hn ho hf hc hrun
+  exact hvk S.τ _ S.H.chiW S.outs S.xsK S.kOut.point S.kc.2.1 S.kc.2.2 S.kOut.value S.s6 (S.cK bs)
+    (vb bs 9) (S.cL bs) (vb bs 11) (vb bs 12) (sqE + winTabAt) (vb bs 1) h9 (by omega) hn ho hf hc hrun
 
 end ChildSegs
 
@@ -235,30 +244,31 @@ theorem vsPsRE_every (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop)
   exact hPt.2
 
 /-- **`verify_sub`'s callees on an honest child, each within its bound by a tree of its predicate of the memory and
-exact**, given `verify_tables`', `verify_keccak`'s, `open_stacked`'s and the terminal's. -/
+exact**, given `verify_tables`', `verify_shift`'s, `verify_keccak`'s, `open_stacked`'s and the terminal's. -/
 theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
     {c : Child} (S : ChildSegs bytecode iv c) {κ : ℕ} (hκ : 16 ≤ κ) (W : VsWordsOs fs) {Bvk : ℕ}
-    (hvk : VkCompleteAtBKE fs cert κ Bvk) (bs : List ℕ) (sqE : ℕ) {Pcp Pvt Pos : Reader → Tree → Prop}
+    (hvk : VkCompleteAtBKE fs cert κ Bvk) (hsh : VshKidExact fs cert κ W) (bs : List ℕ) (sqE : ℕ)
+    {Pcp Pvt Pos : Reader → Tree → Prop}
     (hcp : CompleteAtDTBR fs cert κ fn_idx% «certify_placement» (Tables.cpLin S.logMem S.hs (vb bs 4) sqE)
       [ptr (vb bs 4), ptr sqE] (Tables.cpOut S.logMem S.hs) Pcp (fs fn_idx% «certify_placement» + Tables.cpSizes.sum))
     (hvt : ∀ B, CompleteAtDTBR fs cert κ fn_idx% «verify_tables» (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
       (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧ Pvt rd t) ∧
         t.Every (ExactAt coreProgram rd))
       (Tables.vtMax fs W.vt))
-    (hos : ∀ pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
-      ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
+    (hos : ∀ pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 13 noKid pv).Lin
+      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out
       (fun rd t => Pos rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs))
-    (hterm : ∀ pv, ((S.kids bs sqE).getD 13 noKid pv).taken = true →
-      CompleteAtDTBR fs cert κ ((S.kids bs sqE).getD 13 noKid pv).f
-        ((S.kids bs sqE).getD 13 noKid pv).Lin ((S.kids bs sqE).getD 13 noKid pv).args
-        ((S.kids bs sqE).getD 13 noKid pv).Out
+    (hterm : ∀ pv, ((S.kids bs sqE).getD 14 noKid pv).taken = true →
+      CompleteAtDTBR fs cert κ ((S.kids bs sqE).getD 14 noKid pv).f
+        ((S.kids bs sqE).getD 14 noKid pv).Lin ((S.kids bs sqE).getD 14 noKid pv).args
+        ((S.kids bs sqE).getD 14 noKid pv).Out
         (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
           t.Every (ExactAt coreProgram rd))
         (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) :
     KidsDepBPR fs cert κ (S.kids bs sqE) (vsBsAt W Bvk S.μs S.rate) (vsPsRE W Pcp Pvt Pos) := by
   refine kidsDepBPR_of _ _ _ (by rw [ChildSegs.kids_length]; rfl) (by rw [ChildSegs.kids_length]; rfl)
     fun j hj pv ↦ ?_
-  have hj14 : j < 14 := by simpa [ChildSegs.kids_length] using hj
+  have hj15 : j < 15 := by simpa [ChildSegs.kids_length] using hj
   have hμ1 := S.hmu20
   have hμ2 := S.hmu30
   have hd := S.d_bounds hbl
@@ -288,8 +298,9 @@ theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv 
   · exact ⟨fun _ ↦ (S.vbg_kidB hbl (by omega) W bs sqE).toDTB.toR.andEvery (everyOn_exactOk (.free vbg_exactFree)),
       fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ hvt _, fun h ↦ by cases h⟩
+  · exact ⟨fun _ ↦ (hsh hbl S bs sqE pv).mono le_rfl fun _ _ h => ⟨trivial, h⟩, fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ (S.vk_kidBE hbl hvk bs sqE).mono le_rfl fun _ _ h => ⟨trivial, h⟩, fun h ↦ by cases h⟩
-  · exact ⟨fun _ ↦ (rst_completeAtB κ (S.keccak_facts hbl).2.2.2.2.2.2 S.rchs_length W.hl14).toDTB.toR.andEvery
+  · exact ⟨fun _ ↦ (rst_completeAtB κ (S.keccak_facts hbl).2.2.2.2.2.2.2 S.rchs_length W.hl14).toDTB.toR.andEvery
       (everyOn_exactOk (.free rst_exactFree)), fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ hos pv, fun h ↦ by cases h⟩
   · refine ⟨fun ht ↦ hterm pv ht, fun _ ↦ ?_⟩
@@ -365,9 +376,10 @@ theorem vs_allocs_events {σ : Val} (hdo : ∀ s ∈ vsCPre, DispOk σ s)
 
 /-- **`verify_sub` is complete on an honest child within its own bound, exact at every node**, generic in what its
 `certify_placement`, `verify_tables` and `open_stacked` callees' trees satisfy, given
-`verify_tables`', `verify_keccak`'s, `open_stacked`'s and the terminal's trees exact. -/
+`verify_tables`', `verify_shift`'s, `verify_keccak`'s, `open_stacked`'s and the terminal's trees exact. -/
 theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hvk : VkCompleteAtBKE fs cert κ Bvk) {iv : Digest256} {c : Child}
+    (hκ : 16 ≤ κ) (hvk : VkCompleteAtBKE fs cert κ Bvk) (hsh : VshKidExact fs cert κ W) {iv : Digest256}
+    {c : Child}
     (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
@@ -378,14 +390,14 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
       (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧ Pvt rd t) ∧
         t.Every (ExactAt coreProgram rd))
       (Tables.vtMax fs W.vt))
-    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
-      ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
+    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 13 noKid pv).Lin
+      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out
       (fun rd t => Pos rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs))
     (hPos : ∀ rd t, Pos rd t → OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t)
-    (hterm : ∀ bs pv, ((S.kids bs sqE).getD 13 noKid pv).taken = true →
-      CompleteAtDTBR fs cert κ ((S.kids bs sqE).getD 13 noKid pv).f
-        ((S.kids bs sqE).getD 13 noKid pv).Lin ((S.kids bs sqE).getD 13 noKid pv).args
-        ((S.kids bs sqE).getD 13 noKid pv).Out
+    (hterm : ∀ bs pv, ((S.kids bs sqE).getD 14 noKid pv).taken = true →
+      CompleteAtDTBR fs cert κ ((S.kids bs sqE).getD 14 noKid pv).f
+        ((S.kids bs sqE).getD 14 noKid pv).Lin ((S.kids bs sqE).getD 14 noKid pv).args
+        ((S.kids bs sqE).getD 14 noKid pv).Out
         (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
           t.Every (ExactAt coreProgram rd))
         (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) :
@@ -404,7 +416,7 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (fun rd σ ↦ vsQn S sqE outE rd σ ∧ allocs σ ((Memory.Tree.node fn_idx% «verify_sub» σ [] []).events coreProgram) =
       vsSizes ∧ ∀ a ∈ vsSPg1 ++ vsSPg2, a.Exact rd σ)
     (fun _ ↦ vs_names S _ sqE)
-    (fun fp ↦ vs_kidsDepBPRE hbl S hκ W hvk _ sqE (hcp _ _) hvt (hos _) (hterm _))
+    (fun fp ↦ vs_kidsDepBPRE hbl S hκ W hvk hsh _ sqE (hcp _ _) hvt (hos _) (hterm _))
     hkr hkm fun fp outs hlen ho rd hlow hB hL hLo =>
       let ⟨σ, e, h⟩ := hσ fp outs hlen ho rd hlow hB hL hLo
       ⟨σ, ⟨⟨_, outs, e, hB⟩, vs_allocs_events h.2.1 h.2.2.2.1, by

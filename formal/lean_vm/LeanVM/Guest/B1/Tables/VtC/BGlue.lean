@@ -42,7 +42,7 @@ section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **The honest valuation satisfies `VtP`.** -/
-theorem vtP_honest (hl : args.length = 21) {W : List E} (hW16 : 16 ≤ W.length)
+theorem vtP_honest (hl : args.length = 18) {W : List E} (hW16 : 16 ≤ W.length)
     (hW : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "fp_w"))) W) : VtP rd (vtσ rd w args) := by
   intro n a heq hok
   have hs : Stmt.atom a ∈ vtPre := vt_mem_slice (blk := [_]) heq List.mem_cons_self
@@ -74,7 +74,7 @@ theorem vtP_honest (hl : args.length = 21) {W : List E} (hW16 : 16 ≤ W.length)
 /-! ## By membership -/
 
 /-- A read of a word the memory holds, the statement in `vtPre`. -/
-theorem vtB_readM (hl : args.length = 21) {d p : V} {off : ℕ}
+theorem vtB_readM (hl : args.length = 18) {d p : V} {off : ℕ}
     (hs : Stmt.atom (.load d p off) ∈ vtPre) (hS : Atom.load d p off ∉ vtSL) {v : E}
     (hm : LoadHolds rd (vtσ rd w args p) off v) :
     vtσ rd w args d = v ∧ VSH (coreProgram.Rel rd) rd (vtσ rd w args) (.atom (.load d p off)) := by
@@ -86,12 +86,12 @@ theorem vtB_readM (hl : args.length = 21) {d p : V} {off : ℕ}
   rw [e]; exact hm
 
 /-- The returns of a dispatch in `vtPre`: the oracle's. -/
-theorem vtB_retsM (hl : args.length = 21) {x : V} {fs : List FnId} {args' rets : List V}
+theorem vtB_retsM (hl : args.length = 18) {x : V} {fs : List FnId} {args' rets : List V}
     (hs : Stmt.dispatch x fs args' rets ∈ vtPre) : ∀ v ∈ rets, vtσ rd w args v = w v.idx :=
   vt_goodS (rd := rd) (w := w) hl hs
 
 /-- **A block's statements hold** when those evaluation alone does not settle do. -/
-theorem vtB_blockA (hl : args.length = 21) (n : ℕ) (blk : List Stmt)
+theorem vtB_blockA (hl : args.length = 18) (n : ℕ) (blk : List Stmt)
     (heq : stmtsEqb blk ((vtPre.drop n).take blk.length) = true)
     (h : ∀ s ∈ blk, autoB s = false → VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) :
     ∀ s ∈ blk, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s := by
@@ -123,15 +123,17 @@ open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protoco
 section
 variable {rd : Reader} {wo : ℕ → E} {args : List E}
 
-/-- A `KECCAK` holds by evaluation: its outputs are the permutation of its inputs. -/
-theorem vtB_keccakAt (hl : args.length = 21) (n : ℕ) {ins outs : List V} {i o : Bool}
-    (heq : stmtsEqb [.atom (.keccak ins outs i o)] ((vtAt n).take 1) = true) :
-    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak ins outs i o)) := by
-  have hg := vt_goodAt (rd := rd) (w := wo) hl n _ heq
-  exact holds_of_good (S := vtSL) (show Good rd vtSL wo _ (.keccak ins outs i o) from hg) trivial
+/-- A `KECCAK` holds by evaluation on a free reader. -/
+theorem vtB_keccakAt (hf : rd.free = true) (hl : args.length = 18) (n : ℕ) {msgs : List V} {tok : V}
+    {outs : List V} {imm : ℕ} {flags : KeccakFlags}
+    (heq : stmtsEqb [.atom (.keccak msgs tok outs imm flags)] ((vtAt n).take 1) = true) :
+    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak msgs tok outs imm flags)) := by
+  have hg : Good rd vtSL wo (vtσ rd wo args) (.keccak msgs tok outs imm flags) :=
+    vt_goodAt (rd := rd) (w := wo) hl n _ heq
+  exact ⟨hg.1, hg.2.1, Or.inl hf⟩
 
 /-- **A stream read, complete.** -/
-theorem vtc_fsNext (hl : args.length = 21) {cur : V} {off b pos : ℕ}
+theorem vtc_fsNext (hl : args.length = 18) {cur : V} {off b pos : ℕ}
     (hcheck : stmtsEqb (fsNextT cur off b) ((vtPre.drop pos).take (fsNextT cur off b).length) =
       true) (hS : Atom.load (.n b) cur off ∉ vtSL) {x : E}
     (hx : LoadHolds rd (vtσ rd wo args cur) off x) :

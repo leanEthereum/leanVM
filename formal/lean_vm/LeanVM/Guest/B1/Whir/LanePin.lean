@@ -36,15 +36,15 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The head's squarings: value `15 + i` is `lanes[0]^(2^i)`. -/
+/-- The head's squarings: value `osLanesV + i` is `lanes[0]^(2^i)`. -/
 theorem osLanes_squares {C : CallRel} {rd : Reader} {σ : Val} {ll : ℕ}
-    (h : AllOk C rd σ ((List.range ll).map fun i ↦ osMul (16 + i) (15 + i) (15 + i))) :
-    ∀ i ≤ ll, σ (.n (15 + i)) = σ (.n osLanesV) ^ 2 ^ i
+    (h : AllOk C rd σ ((List.range ll).map fun i ↦ osMul (12 + i) (11 + i) (11 + i))) :
+    ∀ i ≤ ll, σ (.n (11 + i)) = σ (.n osLanesV) ^ 2 ^ i
   | 0, _ => by rw [pow_zero, pow_one]
   | i + 1, hi => by
     have hm := (holds_mul _ _ _).mp ((stmtOk_atom _).mp
       (h _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)))
-    rw [show 15 + (i + 1) = 16 + i by omega, hm, osLanes_squares h i (by omega), pow_succ, pow_mul,
+    rw [show 11 + (i + 1) = 12 + i by omega, hm, osLanes_squares h i (by omega), pow_succ, pow_mul,
       sq]
 
 /-- **The lane count's divisors are nonzero** wherever its statements hold: `lanes[0]` divides
@@ -70,11 +70,12 @@ theorem osLanes_ne_zero {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 `μ ≤ 30` (a lane of `2^(μ - 6)` words), a memory image holding the exponent table at `g_squares`,
 `zeros` is `g^z` for the `z < ZERO_LANES_CAP` lanes `committedLanes placed μ` leaves of the
 `LANES_0`. -/
-theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) {C : CallRel}
-    (hle : CallRel.Le C (coreProgram.Rel L.read)) {σ : Val} {c : OsCfg} {μ placed : ℕ}
+theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) {C : CallRel}
+    (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} {c : OsCfg} {μ placed : ℕ}
     (hll : c.laneLog = μ - Whir.initialFold) (hμ : μ ≤ 30) (hpl : placed ≤ 2 ^ μ)
     (hg : σ (.n osGTotal) = gen ^ placed) (hexp : ExpTables L.read (σ (.n osGSq)))
-    (h1 : AllOk C L.read σ (osLanes c)) (h2 : AllOk C L.read σ (osLanesChk c)) :
+    (h1 : AllOk C rd σ (osLanes c)) (h2 : AllOk C rd σ (osLanesChk c)) :
     committedLanes placed μ ≤ lanes0 ∧ lanes0 - committedLanes placed μ < zeroLanesCap ∧
       σ (.n (osZeros c)) = gen ^ (lanes0 - committedLanes placed μ) := by
   have hl24 : c.laneLog ≤ 24 := by rw [hll, show Whir.initialFold = 6 from rfl]; omega
@@ -92,7 +93,8 @@ theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryIm
   -- `zeros = g^z`, `z < 32`, and `lanes[0] = g^(64 - z)`
   obtain ⟨z, hz, hzeros⟩ := (rangeCheck_gen_iff hκ L (σ (.n (osZeros c))) (K := zeroLanesCap)
     (by decide) (le_trans (by decide) (Nat.pow_le_pow_right (by norm_num) hκ6)) (by decide)).mp
-    ⟨_, _, _, rc1, by rw [← rc2, c6, gw_eq (by decide)]; exact word_two_pow (by decide), rc3⟩
+    ⟨_, _, _, by rw [← hrd]; exact rc1, by rw [← rc2, c6, gw_eq (by decide)]; exact word_two_pow (by decide),
+      by rw [← hrd]; exact rc3⟩
   have hz' : z < 32 := hz
   have hlan : σ (.n osLanesV) = gen ^ (64 - z) := by
     rw [c4, gw_eq (by decide), hzeros, show lanes0 = z + (64 - z) by simp only [lanes0]; omega,
@@ -103,8 +105,10 @@ theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryIm
     rw [osSpread, osLanes_squares hsq c.laneLog le_rfl, hlan, ← pow_mul]
   have hN : (64 - z) * 2 ^ c.laneLog ≤ 64 * 2 ^ 24 := Nat.mul_le_mul (by omega) hL
   -- the two small powers
-  obtain ⟨⟨e, he, hrest⟩, -⟩ := (assert_small_g_power_holds hκ hκ6 L _ _ hexp []).mp (hle _ _ _ a1)
-  obtain ⟨⟨e', he', hover⟩, -⟩ := (assert_small_g_power_holds hκ hκ6 L _ _ hexp []).mp (hle _ _ _ a2)
+  obtain ⟨⟨e, he, hrest⟩, -⟩ :=
+    (assert_small_g_power_holds hκ hκ6 L _ _ hexp rd hrd []).mp (hle _ _ _ a1)
+  obtain ⟨⟨e', he', hover⟩, -⟩ :=
+    (assert_small_g_power_holds hκ hκ6 L _ _ hexp rd hrd []).mp (hle _ _ _ a2)
   have e1 : placed + 2 ^ c.laneLog - 1 = e + (64 - z) * 2 ^ c.laneLog := by
     rw [m2, c1, gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hL (by decide))), hg,
       hrest, hsp, ← pow_add, ← pow_add] at m3

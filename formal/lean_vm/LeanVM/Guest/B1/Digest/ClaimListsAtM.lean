@@ -8,7 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListAtTB
+import LeanVM.Guest.B1.Digest.ClaimListAtTB
+public import LeanVM.Guest.B1.Digest.ListShapes
 public import LeanVM.Guest.B1.Digest.MonoAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.child_claim_list_digest
@@ -26,6 +27,7 @@ import LeanVM.Guest.Value.FieldBits
 
 `ccQH n h`: `ccQ n` with the hint `h` at `v29`. `ccCallsM mono n`, `ccTsM mono n`: `list_split`,
 then `child_claim_list_mono` (by `monoHonest n`) or `child_claim_list_any` (by `anyHonest n`).
+`list_split_nB`: `list_split` on `g^n` within its static bound (a hypothesis, `TotalLe`).
 `ccBM fs SB mono n`: the words, `monoB` or `anyB` after `list_split`. The placed completeness on
 either walk is `ClaimListsAtMP.lean`'s.
 -/
@@ -207,9 +209,6 @@ def ccCalls (n : ℕ) (_ : Val) : List Call :=
     [⟨fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")], [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], true⟩,
       ⟨fn_idx% «child_claim_list_any», [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩]
 
-/-- No `HeapBuf` of its own: `child_claim_list_any` places the chain buffer. -/
-def ccBufs (_ : ℕ) (_ : Val) : List ℕ := []
-
 /-- `child_claim_list_any`'s tree of honest shape. -/
 def ccTs (n : ℕ) : List (Tree → Prop) := [fun _ => True, anyHonest n]
 
@@ -230,30 +229,6 @@ open LeanVM.Guest.Budget (NodeHonest)
 @[expose] public section
 
 /-! ## The honest shape -/
-
-/-- `ccQ n` with the hint `child_mono = h`. -/
-def ccQH (n : ℕ) (h : E) (σ : Val) : Prop :=
-  σ (.n (val% «child_claim_list_digest» "n_g")) = gen ^ n ∧ (n ≠ 0 → σ (.n (val% «child_claim_list_digest» "bigs")) = gen ^ (n / 136) ∧ σ (.n (val% «child_claim_list_digest» "groups")) = gen ^ (n % 136 / 17) ∧
-    σ (.n (val% «child_claim_list_digest» "rest")) = gen ^ (n % 17) ∧ σ (.n (val% «child_claim_list_digest» "mono")) = h)
-
-/-- The walk's call: `child_claim_list_mono` or `child_claim_list_any`. -/
-def ccWalkCall (mono : Bool) : Call :=
-  if mono then ⟨fn_idx% «child_claim_list_mono», [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
-      [.n (val% «child_claim_list_digest» "d0@1"), .n (val% «child_claim_list_digest» "d1@1")], true⟩
-  else ⟨fn_idx% «child_claim_list_any», [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩
-
-/-- `child_claim_list_digest`'s calls on either walk. -/
-def ccCallsM (mono : Bool) (n : ℕ) (_ : Val) : List Call :=
-  if n = 0 then [] else [⟨fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")], [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], true⟩, ccWalkCall mono]
-
-/-- The walk's tree of honest shape. -/
-def ccTsM (mono : Bool) (n : ℕ) : List (Tree → Prop) :=
-  [fun _ => True, if mono then monoHonest n else anyHonest n]
-
-/-- **`child_claim_list_digest`'s honest shape** on `n` claims, the walk `mono`, the hint `h`. -/
-def ccHonestH (n : ℕ) (mono : Bool) (h : E) : Tree → Prop :=
-  NodeHonest coreProgram fn_idx% «child_claim_list_digest» (ccQH n h) (ccCallsM mono n) (ccBufs n)
-    (ccTsM mono n)
 
 theorem ccQ_eq (n : ℕ) : ccQ n = ccQH n 0 := rfl
 
@@ -291,6 +266,18 @@ def ccKidsM (Lin : Main.Layout) (eP rg L n : ℕ) (base : E) (D : Digest256) (mo
 def ccArm (mono : Bool) : List Stmt := if mono then ccMonoArm else ccAnyArm
 
 /-! ## Within bounds -/
+
+/-- `list_split` on `g^n`, within its static bound. -/
+theorem list_split_nB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ n : ℕ} (hκ : 20 ≤ κ)
+    (hn : n < claimBig * bigFramesCap) {Bls : ℕ}
+    (hT : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => Bls)) :
+    CompleteAtDTB fs cert κ fn_idx% «list_split» [] [gen ^ n]
+      (Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]) (fun _ => True) Bls := by
+  simp only [claimBig, bigFramesCap] at hn
+  have := list_split_completeAtDTB fs cert (a := n / 136) (b := n % 136 / 17) (c := n % 17) hκ
+    (by simp [bigFramesCap]; omega) (by simp [bigGroups]; omega) (by simp [claimGroup]; omega) hT
+  rwa [show claimBig * (n / 136) + claimGroup * (n % 136 / 17) + n % 17 = n by
+    simp [claimBig, claimGroup]; omega] at this
 
 /-- **`child_claim_list_digest`'s words** on `n` claims, on the walk `mono`. -/
 def ccBM (fs : FnId → ℕ) (SB : FnId → ℕ) (mono : Bool) (n : ℕ) : ℕ :=

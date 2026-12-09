@@ -25,7 +25,7 @@ open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC termsEval Coef)
 def paddingRowK (t : Table) : List K :=
   (List.range t.width).map fun i ↦
     if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + keccakOutputWords then
-      K.ofBits (keccakOutputWord Keccak.keccakFZero (i - keccakOut))
+      K.ofBits ((outputWords Keccak.keccakFZero).getD (i - keccakOut) 0).toNat
     else 0
 
 theorem paddingRow_eq (t : Table) : paddingRow t = (paddingRowK t).map ofK := by
@@ -91,21 +91,11 @@ def vtPads04 : List (List ℕ) :=
   [[1, 0, 0], [4, 0, 0, 16, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0]]
 
 def vtPads05 : List (List ℕ) :=
-  [[1, 0, 0], [4, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
+  [[1, 0, 0], [4, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
     [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
-    [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
-    [2, 0, 0, 0, 0], [2, 0, 0, 17376452488221285863, 9571781953733019530],
-    [2, 0, 0, 15391093639620504046, 13624874521033984333],
-    [2, 0, 0, 10027350355371872343, 18417369716475457492],
-    [2, 0, 0, 10448040663659726788, 10113917136857017974],
-    [2, 0, 0, 12479658147685402012, 3500241080921619556],
-    [2, 0, 0, 16959053435453822517, 12224711289652453635],
-    [2, 0, 0, 9342009439668884831, 4879704952849025062],
-    [2, 0, 0, 140226327413610143, 424854978622500449], [2, 0, 0, 7259519967065370866, 0],
-    [2, 0, 0, 7004910057750291985, 13293599522548616907],
-    [2, 0, 0, 10105770293752443592, 10668034807192757780],
-    [2, 0, 0, 1747952066141424100, 1654286879329379778],
-    [2, 0, 0, 8500057116360352059, 16929593379567477321]]
+    [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
+    [2, 0, 0, 17376452488221285863, 9571781953733019530],
+    [2, 0, 0, 15391093639620504046, 13624874521033984333], [2, 0, 0, 0, 0]]
 
 /-! The padding ties of each table, push side and pull side, in one kernel evaluation of its padding row. -/
 
@@ -141,8 +131,12 @@ theorem vtPadTie5 :
 
 /-- The tables' count columns (`refCountColumns`). -/
 def vtCountCols : List (List ℕ) :=
-  [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11],
-    (List.range 27).map (129 + ·)]
+  [[9, 10, 11, 12],
+    [9, 10, 11, 12],
+    [5, 6],
+    [10, 11, 12, 13],
+    [8, 9, 10, 11],
+    (List.range 14).map (145 + ·)]
 
 /-- The count columns are zero on their table's padding row. -/
 theorem vtPadCount : (List.range 6).all (fun t ↦ (vtCountCols.getD t []).all fun l ↦

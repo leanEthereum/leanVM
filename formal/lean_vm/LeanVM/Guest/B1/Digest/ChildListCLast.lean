@@ -25,7 +25,7 @@ import Mathlib.Tactic.IntervalCases
 `any_core`: a frame loop's block at the counter `x = g^xj` (`child_claim_list_any_loop0`, 136
 claims, or `child_claim_list_any_loop1`, 17), from the state after whole blocks `pre` at `chain ·
 x^13`, `m` honest records (`RecMem`: slots `os j` below the bound `g^L = last · g`, marks `base ·
-x^m · g^j` at `region · g^(os j)`, cells at `entries · g^(6 os j)`) and the state after their cells
+x^m · g^j` at `region · g^(os j)`, cells at `entries · g^(4 os j)`) and the state after their cells
 at `chain · x^13` from offset `13`: the body's evaluated valuation (`Fwd.ev`, the slots from
 `slotW`) holds its atoms, and every load reads the state's or the next state's words, a record's
 mark or a record's cells. Soundness's `anyOk` gives the chain's check, completeness's `anycOk` parts
@@ -93,13 +93,13 @@ theorem ccc_all {k : ℕ} (hk : k < 17) : cccOk k (coreProgram.getD (idx% «chil
       idx% «child_claim_list_last__L0» + k by omega] at this
 
 /-- The records' message is their cells. -/
-theorem ccMsg_vals {σ : Val} {o0 K : ℕ} {cells : List E} (hl : cells.length = 6 * K)
-    (hv : ∀ j < K, ∀ c < 6, σ (.n (ccCell o0 j c)) = cells.getD (6 * j + c) 0) :
+theorem ccMsg_vals {σ : Val} {o0 K : ℕ} {cells : List E} (hl : cells.length = 4 * K)
+    (hv : ∀ j < K, ∀ c < 4, σ (.n (ccCell o0 j c)) = cells.getD (4 * j + c) 0) :
     (ccMsg o0 K).map (srcVal σ) = cells := by
   refine List.ext_getElem (by simp [ccMsg, hl]) fun i h1 h2 => ?_
-  have hi : i < 6 * K := by simpa [ccMsg] using h1
+  have hi : i < 4 * K := by simpa [ccMsg] using h1
   simp only [ccMsg, List.getElem_map, List.getElem_range, srcVal]
-  rw [hv (i / 6) (by omega) (i % 6) (by omega), show 6 * (i / 6) + i % 6 = i by omega,
+  rw [hv (i / 4) (by omega) (i % 4) (by omega), show 4 * (i / 4) + i % 4 = i by omega,
     List.getD_eq_getElem _ _ h2]
 
 theorem edge_parts {A S : List Atom} {o0 p0 K stp : ℕ} {outs : List V}
@@ -114,13 +114,13 @@ theorem edge_parts {A S : List Atom} {o0 p0 K stp : ℕ} {outs : List V}
     (fun h => Or.inr (Or.inr h))⟩
 
 /-- **A record's load reads** its mark's slot `region · g^(os j)` or a cell at
-`entries · g^(6 os j)`. -/
+`entries · g^(4 os j)`. -/
 theorem sideW_addr {σ : Val} {F : List Atom} {P : ClaimVs} {o0 j : ℕ} {e rg eP : ℕ} {d p : V}
     {off : ℕ} (hF : ∀ a ∈ F, a.Holds rd σ) (hwit : σ (.n (ccOV o0 j)) = gen ^ e)
     (hrg : σ P.region = gen ^ rg) (hen : σ P.entries = gen ^ eP)
     (h : sideW F P o0 j (.load d p off) = true) :
     (σ p).limb 0 * addressOfIndex off = addressOfIndex (rg + e) ∨
-      ∃ c < 6, (σ p).limb 0 * addressOfIndex off = addressOfIndex (eP + 6 * e + c) := by
+      ∃ c < 4, (σ p).limb 0 * addressOfIndex off = addressOfIndex (eP + 4 * e + c) := by
   simp only [sideW, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
   rcases h with ⟨⟨rfl, -⟩, hperm⟩ | ⟨hoff, hc⟩
   · left
@@ -140,7 +140,7 @@ theorem isStSt_nil {stp : ℕ} {a : Atom} (h : isStSt [] stp a = true) : False :
 set_option maxHeartbeats 4000000 in
 /-- **A frame of child claims' honest valuation** (a frame loop's block at `x = g^xj`), with
 where its loads read: the state's `13` words and the next state's at `chain · x^13`, a record's
-mark at `region · g^(os j)`, a record's cells at `entries · g^(6 os j)`. -/
+mark at `region · g^(os j)`, a record's cells at `entries · g^(4 os j)`. -/
 theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (hok : anyOk (coreProgram.getD j default) f m o0 p0 mk st0 = true)
     (hhd : anycHead (coreProgram.getD j default) f = true)
@@ -152,7 +152,7 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (hx : x = gen ^ xj) (hch : chain = gen ^ chP) (hen : entries = gen ^ eP)
     (hrg : region = gen ^ rg) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
     (hS : StateAt rd (chain * x ^ 13) 0 (absorbChunks n zeroState pre))
-    {os : ℕ → ℕ} {cells : List E} (hl : cells.length = 6 * m)
+    {os : ℕ → ℕ} {cells : List E} (hl : cells.length = 4 * m)
     (hrec : RecMem rd region (gen ^ L) entries (base * x ^ m) m os cells)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hdef : BoundMem rd L)
     (hS' : StateAt rd (chain * x ^ 13) 13
@@ -163,8 +163,8 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
       (∀ q ∈ (loopPre (coreProgram.getD j default)).filterMap B1.Stmt.loadS,
         (∃ o < 26, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (chP + 13 * xj + o)) ∨
         (∃ i < m, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + os i)) ∨
-        (∃ i < m, ∃ c < 6,
-          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 6 * os i + c))) ∧
+        (∃ i < m, ∃ c < 4,
+          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 4 * os i + c))) ∧
       ∀ a ∈ atomsIn (loopPre (coreProgram.getD j default)),
         Good rd (storesOf 7 (coreProgram.getD j default).body) (slotW o0 os) σ a := by
   set fn := coreProgram.getD j default
@@ -318,7 +318,7 @@ theorem any136c_recs : ∀ i < 136,
 
 theorem any17c_parts : anycHead (coreProgram.getD idx% «child_claim_list_any_loop1» default)
     fn_idx% «child_claim_list_any_loop1» = true ∧
-    anycEdge (coreProgram.getD idx% «child_claim_list_any_loop1» default) 17 19 12 18 306 = true ∧
+    anycEdge (coreProgram.getD idx% «child_claim_list_any_loop1» default) 17 19 12 18 255 = true ∧
     ∀ i < 17, recW (ccOwn (loopAtoms (coreProgram.getD idx% «child_claim_list_any_loop1» default))
         12 i) (anyP 18) 19 i = true := by
   have h := any17c_ok

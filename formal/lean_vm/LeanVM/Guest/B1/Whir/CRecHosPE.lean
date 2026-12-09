@@ -7,14 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRecHos
+public import LeanVM.Guest.B1.Whir.CRecHosOs
 import LeanVM.Guest.B1.Place.ArmPops
-import LeanVM.Guest.B1.Place.OsFinal
 import LeanVM.Guest.B1.Place.ArmWithin
+import LeanVM.Guest.B1.Place.ArmExactAll
+import LeanVM.Guest.B1.Whir.Flatness
+import LeanVM.Guest.B1.Place.OsFinal
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 import LeanVM.Guest.B1.Exact.Terminal
 public import LeanVM.Guest.B1.Exact.VerifyTables
-import LeanVM.Guest.B1.Place.ArmExactAll
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.CHonest
 public import LeanVM.Guest.B1.Place.ArmLift
@@ -23,23 +24,18 @@ import LeanVM.Guest.B1.VerifySub.GroupOrderCol
 import LeanVM.Guest.B1.VerifySub.H.KidsB
 import LeanVM.Guest.B1.VerifySub.H.TermCtx
 import LeanVM.Guest.B1.Whir.Sound
-import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Facts.Layout
 
 /-!
 # `verify_sub`, popping its hints, every node exact
 
-`open_stacked_completeAtBPE_Spec`: `open_stacked` complete within its bound by trees popping its levels' entries
-(`OsPopsT`), their callees within their bounds (`OsWithin`), exact at every node; `open_stacked_completeAtBPE`
-proves it (the arm's node of `Arm.open_stacked_completeAtOT_of`, exact at every node by `Arm.flatNodeT_every`, its
-callees' trees satisfying `armXT`: `Arm.armTs_xt`, its window hints the honest valuation's:
-`Arm.winHint_exact_of_winEx`); `vs_hos_ofE`: from it, on segments whose query steps are
+`vs_hos_ofE`: from `open_stacked_completeAtBPE_Spec` (`Whir/CRecHosOs`), on segments whose query steps are
 the child's, the `hos` `verify_sub_completeBTPE` takes. `VsKidsExact`: `verify_keccak`
-(`VkCompleteAtBKE`) and `open_stacked` by trees exact on the memory, and `verify_tables`' own computed hints exact at
-its honest valuation (`VtOwnExact`; its callees are `vt_callees_ok`, the terminal `ChildSegs.term_kidBWE`);
-`vs_kids_exact_of_vk`: from `verify_keccak`'s alone. `verify_sub_completeBTPE`: `verify_sub` complete
-on an honest child by a node popping `childHints` and exact (`verify_sub_completeBTGE`, `vs_hon_child_pops`);
-`verify_sub_completeBTSE`: with its `hos` discharged.
+(`VkCompleteAtBKE`), `verify_shift` (`VshKidExact`) and `open_stacked` by trees exact on the memory, and
+`verify_tables`' own computed hints exact at its honest valuation (`VtOwnExact`; its callees are `vt_callees_ok`, the
+terminal `ChildSegs.term_kidBWE`); `vs_kids_exact_of_vk`: from `verify_keccak`'s and `verify_shift`'s alone.
+`verify_sub_completeBTPE`: `verify_sub` complete on an honest child by a node popping `childHints` and exact
+(`verify_sub_completeBTGE`, `vs_hon_child_pops`); `verify_sub_completeBTSE`: with its `hos` discharged.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -49,88 +45,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
-
-/-- **`open_stacked` complete placed within its bound by a tree popping its levels' `level_queries` entries, exact at
-every node on the memory.** -/
-def open_stacked_completeAtBPE_Spec : Prop :=
-  ∀ (μ r placed : ℕ), Whir.minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 →
-    2 ^ (μ - 1) < placed → placed ≤ 2 ^ μ →
-    ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bnd : FnId → ℕ),
-      Lift.RunsFit fs cert → RunsConsec cert → RunsInj cert → 11 ≤ κ → OsLeafBounds fs Bnd →
-      OsLqBounds fs Bnd → (∀ f, fs f < 2 ^ 32) → (∀ f, fs (tailKey f) ≤ fs f) →
-      ∀ (S : KeccakState) (root : Digest256) (target cur tabs : E) (sqE : ℕ) (xs : List E)
-        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)),
-        Whir.RunsWith (Whir.whirOpen μ r target) ⟨capOf S, []⟩ xs os
-          [(root, Whir.stackRow μ r (committedLanes placed μ))] w s' roots' →
-        Whir.StepsAgree μ r (committedLanes placed μ) target S xs os root →
-        ∀ Lin : Main.Layout, (∀ rd, LowDef κ rd → Main.MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs) →
-          ∀ etabs : ℕ, Arm.SplitAt κ Lin tabs etabs →
-          (∀ rd, Main.MemL rd Lin → Main.MemL rd (log2Lin sqE)) →
-          (∀ i, Main.RegionL (log2Lin sqE) i → Main.RegionL Lin i) →
-          CompleteAtDTBR fs cert κ (Whir.openName μ) Lin
-            (Whir.rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2,
-              gen ^ placed, cur, tabs, ofK (addressOfIndex sqE)])
-            (OsOut μ w) (fun rd t => (OsPopsT μ r (committedLanes placed μ) target S root xs os w rd t ∧
-              OsWithin fs Bnd (μ - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
-            (osBosAt fs Bnd μ)
-
-/-- **`open_stacked` is complete placed within its bound by a tree popping its levels' `level_queries` entries and
-exact at every node.** -/
-theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
-  intro μ r placed h1 h2 h3 h4 hlo hhi fs cert κ Bnd hrf hcons hinj hκ hleaf hlq hfs htl S root target cur tabs sqE
-    xs os w s' roots' hrun hcaps Lin hLin etabs hTabs hLsq hRsq
-  have h20 : 20 ≤ μ := h1
-  have hlanes : committedLanes placed μ ≤ 2 ^ Whir.initialFold :=
-    committedLanes_le hhi (le_trans (by decide) h20)
-  obtain ⟨cfg, Ls, hR, hst⟩ := Whir.honRunS_of h1 h2 h3 h4 hlanes hrun hcaps
-  have hm : μ - Whir.minOpenLog < 11 := hR.m11
-  obtain ⟨fn, hf, hbody, h⟩ := Arm.open_stacked_completeAtOT_of (Bd := some Bnd) level_residual_completeAt
-    level_residual_slow_completeAt h2 h3 h4 hrf hcons hinj hκ (fun _ hB ↦ by cases hB; exact hleaf)
-    (fun _ hB ↦ by cases hB; exact hlq)
-    (fun _ _ ↦ helperBounds fs cert κ hrf hcons hinj hκ hfs htl) (fun _ _ ↦ hfs) (fun _ _ ↦ htl)
-    (hR.osHonest (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi rfl) hLin hTabs hLsq hRsq
-  obtain ⟨fn', hf', hmu⟩ := Arm.armMute_all hm
-  have hf0 := hf
-  rw [Whir.openName_eq hm] at hf0
-  rw [hf0, Option.some.injEq] at hf'
-  subst hf'
-  intro fp
-  obtain ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
-  refine ⟨n, Lown, rets, Lout, hn _ rfl, ho, hw, hd, fun rd hl hmem ↦ ?_⟩
-  obtain ⟨t, ht, hT⟩ := hr rd hl hmem
-  have hT0 := hT
-  rw [Whir.openName_eq hm] at hT0
-  refine ⟨t, ht, ⟨⟨cfg, Ls, hR, hst, ?_⟩, osWithin_of_flatNodeT hf0 hT0 ht.2.1 ?hlen
-      (fun σ ↦ Arm.armTs_total _ σ rd) (fun σ hQ ↦ hQ.2.2)⟩,
-    Arm.flatNodeT_every hm hf hT ht.2.1 (fun σ _ _ hQ hw ↦ Arm.winHint_exact_of_winEx
-        (hbody.trans (Whir.osBody_eq _)) (Whir.osBodyA_flat _) hQ.2.1 hw rd) ?hlen
-      fun σ c T hc _ hx t' hn' _ hT' ↦ Arm.armTs_xt _ σ rd T (List.of_mem_zip hc).2 t' hT' (by rw [hn']; exact hx)⟩
-  case hlen =>
-    intro σ
-    have e := congrArg List.length (Arm.osBodyA_calls σ (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)))
-    rw [List.length_map] at e
-    rw [e]
-    simp only [Arm.armTs, Arm.armRest, List.length_append, List.length_map, Arm.lvTs_length, le_refl]
-  · have hP : (List.range (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)).levels.length).flatMap
-        (Arm.osLvPops (hR.osHonest (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi
-          rfl)) =
-        (List.range (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)).levels.length).flatMap
-          (Whir.lvPops Ls μ r (committedLanes placed μ)) := by
-      obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9⟩ := hR.osHonest_fields (cur := cur) (tabs := tabs)
-        (sq := ofK (addressOfIndex sqE)) h1 hlo hhi rfl
-      refine List.flatMap_congr fun l hl ↦ ?_
-      rw [List.mem_range] at hl
-      simp only [Arm.osLvPops, Whir.lvPops, e1, e2, e3, e4, e5, e6, e7, e8, e9]
-      by_cases h0 : l = 0
-      · subst h0
-        rfl
-      · have hb : (oqSA (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)) l).base ≠ 1 := by
-          rw [(hR.cdpd hl).2.2.2]
-          simp [Whir.lvBase, h0]
-        simp only [lqPopsE, oqPops, hb, ↓reduceIte]
-        rfl
-    rw [Arm.arm_pops hm hR.r4 hf hmu ht.2.1 hT, hP]
-    exact SameStreams.refl _
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
@@ -151,8 +65,8 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
       c.freshClaim c.proof = true)
     {κ : ℕ} (hκ : 11 ≤ κ) (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hinj : RunsInj cert)
     (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout)) :
-    CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
-      ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
+    CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 13 noKid pv).Lin
+      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out
       (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
         OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
       (osBosAt fs W.Bnd S.μs) := by
@@ -191,19 +105,21 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
   exact hss.trans (child_merkle_sameStreams S hS hvd hR rfl hst)
 
 /-- **What `verify_sub`'s exactness still needs**: the certificates' frame runs holding one value a cell
-(`RunsInj`, which `opening_queries` takes), `verify_keccak` within `Bvk` and `open_stacked` by trees exact on
-the memory, `verify_tables`' own computed hints exact at its honest valuation. -/
+(`RunsInj`, which `opening_queries` takes), `verify_keccak` within `Bvk`, `verify_shift` within `W.Bsh`
+and `open_stacked` by trees exact on the memory, `verify_tables`' own computed hints exact at its honest valuation. -/
 structure VsKidsExact (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (W : VsWordsOs fs) (Bvk : ℕ) : Prop where
   inj : RunsInj cert
   vk : VkCompleteAtBKE fs cert κ Bvk
+  vsh : VshKidExact fs cert κ W
   vt : VtOwnExact
   os : open_stacked_completeAtBPE_Spec
 
-/-- **`VsKidsExact` from `verify_keccak`'s alone**: `verify_tables`' own hints by `vtOwnExact`, `open_stacked` by
-`open_stacked_completeAtBPE`. -/
+/-- **`VsKidsExact` from `verify_keccak`'s and `verify_shift`'s alone**: `verify_tables`' own hints by
+`vtOwnExact`, `open_stacked` by `open_stacked_completeAtBPE`. -/
 theorem vs_kids_exact_of_vk {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {W : VsWordsOs fs} {Bvk : ℕ}
-    (hinj : RunsInj cert) (hvk : VkCompleteAtBKE fs cert κ Bvk) : VsKidsExact fs cert κ W Bvk :=
-  ⟨hinj, hvk, vtOwnExact, open_stacked_completeAtBPE⟩
+    (hinj : RunsInj cert) (hvk : VkCompleteAtBKE fs cert κ Bvk) (hvsh : VshKidExact fs cert κ W) :
+    VsKidsExact fs cert κ W Bvk :=
+  ⟨hinj, hvk, hvsh, vtOwnExact, open_stacked_completeAtBPE⟩
 
 /-- **`verify_sub` is complete on an honest child within its own bound by a node popping `childHints` and exact at
 every node**, given its `open_stacked` callee's trees popping the child's Merkle hints and
@@ -213,8 +129,8 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
-    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
-      ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
+    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 13 noKid pv).Lin
+      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out
       (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
         OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
       (osBosAt fs W.Bnd S.μs)) :
@@ -223,7 +139,7 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk S.μs S.rate) := by
-  refine CompleteAtDTBR.monoV (verify_sub_completeBTGE hbl W hκ hK.vk S sqE outE Lin hst hexp hout
+  refine CompleteAtDTBR.monoV (verify_sub_completeBTGE hbl W hκ hK.vk hK.vsh S sqE outE Lin hst hexp hout
     (fun _ _ ↦ S.cp_kidBP hbl (by omega) _ _) (fun B => S.vt_kidBWPE hbl (by omega) W hK.vt B) hos (fun _ _ h ↦ h.2)
     (fun bs pv => S.term_kidBWE hbl (by omega) W bs sqE pv)) le_rfl
     fun rd t rets hv ⟨⟨hT, σ, ks, e, hQn, hKq⟩, hE⟩ ↦ ?_

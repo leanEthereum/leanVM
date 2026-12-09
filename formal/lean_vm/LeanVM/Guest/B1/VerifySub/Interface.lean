@@ -7,6 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `verify_sub`: the interface
@@ -15,8 +18,9 @@ public import LeanVM.Guest.B1.Common.Basic
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by
 `keccak_cells(…, final=0)`, the announced sizes (`readAnnouncedSizes`), the stack's root
 (`commitStack`), the bus challenges and GKR (`verify_bus_gkr`), the bus leaves, the table
-sumcheck and the public input (`verify_tables`), the Keccak reduction (`verify_keccak`), the
-ring switch (`ring_switch_target`, `c_table`), the batching challenge, the placement
+sumcheck and the public input (`verify_tables`), the shift sumcheck (`verify_shift`), the Keccak
+reduction (`verify_keccak`), the ring switch (`ring_switch_target`, `c_table`), the batching
+challenge, the placement
 (`certify_placement`), the stacked opening (`open_stacked__L{j}`) and its terminal
 (`check_opening_terminal`); it stores the claim on the bytecode the run leaves at `defer_out`
 (`Protocol.Verifier.BytecodeClaim.toWords`: the bus point's `BYTECODE_LOG = 19` row coordinates, the four bus challenges,
@@ -35,7 +39,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- `BYTECODE_VARS`: the deferred claim's point has `23` coordinates. -/
-abbrev bytecodeVars : ℕ := 23
+abbrev bytecodeVars : ℕ := guest_const% BYTECODE_VARS
 
 /-- What `verify_sub`'s callers establish: the exponent table at `g_squares` with its window
 section and its split tables (`exponent_tables`, B1-a's `ExpTables`, `ExpWinTab` and

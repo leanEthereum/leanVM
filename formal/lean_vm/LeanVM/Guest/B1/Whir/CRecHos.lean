@@ -132,7 +132,7 @@ theorem noQuery_flatPre (bytecode : List K) (pi : Digest256) : NoQuery (flatPre 
   refine NoQuery.bind (noQuery_of_nc (noCommit_gkrPhase (busDepth ls.1))) fun rg ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_tablesSeg ls.1 pi wb.1 wb.2 rg.2.1
     rg.2.2)) fun bc ↦ ?_
-  refine NoQuery.bind (noQuery_of_nc (noCommit_keccakPhaseClaims bc.2)) fun kc ↦ ?_
+  refine NoQuery.bind (noQuery_of_nc (noCommit_keccakPhaseClaims ls.1 bc.2)) fun kc ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_ringSwitch kc.2.1 kc.2.2)) fun rs ↦ ?_
   exact (noQuery_iff _).2 trivial
 
@@ -203,7 +203,26 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
-    seg_runsTo (noCommit_keccakPhaseClaims _) (endsAny_keccakPhaseClaims _).clear hg6 hG
+    seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
+  unfold keccakPhaseClaims at hG
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq] at hG
+  obtain ⟨-, hG⟩ := runId_require_bind hG
+  obtain ⟨sh, stSh, hSh, hG⟩ := runId_bind_some hG
+  obtain ⟨xsSh, hxsSh, -, -, hgSh, runSh⟩ :=
+    seg_runsTo (noCommit_verifyShift _ _ _ _) (endsAny_verifyShift _ _ _ _).clear hg6 hSh
+  obtain ⟨i1, o1, n1⟩ := sh
+  obtain ⟨kp, stKk, hKk, hG⟩ := runId_bind_some hG
+  obtain ⟨xsKk, hxsKk, -, -, -, runKk⟩ :=
+    seg_runsTo (noCommit_verifyKeccak _ _ _ _) (endsAny_verifyKeccak _ _ _ _).clear hgSh hKk
+  obtain ⟨pt, sl⟩ := kp
+  obtain ⟨hkc, hst7⟩ := runId_ret_inv hG
+  subst hst7
+  have e : (pt, sl) = (kc.2.1, kc.2.2) := by rw [hkc]
+  rw [e] at runKk
+  have hxsK2 : xsK = xsSh ++ xsKk := by
+    have e := hxsK
+    rw [hxsSh, hxsKk, ← List.append_assoc] at e
+    exact (List.append_cancel_right e).symm
   obtain ⟨rs, st8, hH, h⟩ := runId_bind_some h
   obtain ⟨xsR, hxsR, hO8, hR8, hg8, runR⟩ :=
     seg_runsTo (noCommit_ringSwitch _ _) (endsAny_ringSwitch _ _).clear hg7 hH
@@ -220,7 +239,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     rw [Keccak.squeeze_id st8.sponge hg8, perm_eq hc8]
     rfl
   rw [hsq] at hW hacc
-  have hcS : (⟨capOf s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
+  have hcS : (⟨s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have hO : st8.openings = Coverage.childOpenings bytecode iv c := by
     rw [hO8, hO7, hO6, hO5, hO4, hO3, hoB, hO1]; rfl
   have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackRow L.stackLog r L.stackLanes)] := by
@@ -267,7 +286,8 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
     hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
-    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsR, rs, s7, runR, hcl, stream8, w, _, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7,
+    runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩, hsteps⟩
   have h0 : Coverage.childStream bytecode iv c =

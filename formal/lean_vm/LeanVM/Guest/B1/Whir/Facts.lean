@@ -127,7 +127,7 @@ theorem lrp_fn : FnIs levelRepeatsName (osParams 3) (lrpBody lrpLoop) ∧
   lrpTable_ok (levelRepeatsName, lrpLoop) (by decide)
 
 theorem lpOk_fn {lv : OsLv} (h : LpOk lv) :
-    FnIs (osPositionsName lv) (osParams 9)
+    FnIs (osPositionsName lv) (osParams 5)
         (lpBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) ∧
       FnIs (lpLoopOf (osPositionsName lv)) (osParams 5)
         (lpLoopBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) := by

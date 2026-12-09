@@ -17,7 +17,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 * `fsNext_complete`: `fs_next`'s word read from memory (not a store), so the word is the
   memory's, its packed cells the scalar's rate cells (`Keccak.scalarCells`), and the template
   holds.
-* `keccakA_complete`: a `KECCAK` atom holds.
+* `keccakA_complete`: a `KECCAK` atom holds under a free reader.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -60,10 +60,11 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
   · rw [← eb]; exact fsPackT_cells hok
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- **A `KECCAK` atom on an evaluated valuation** holds. -/
-theorem keccakA_complete {ins outs : List V} (hg : Good rd S w σ (.keccak ins outs false false)) :
-    (Atom.keccak ins outs false false).Holds rd σ :=
-  holds_of_good hg trivial
+/-- **A `KECCAK` atom on an evaluated valuation** holds under a free reader. -/
+theorem keccakA_complete {msgs : List V} {tok : V} {outs : List V} {imm : ℕ} {flags : KeccakFlags}
+    (hf : rd.free = true) (hg : Good rd S w σ (.keccak msgs tok outs imm flags)) :
+    (Atom.keccak msgs tok outs imm flags).Holds rd σ :=
+  holds_of_good hg (Or.inl hf)
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -55,7 +55,7 @@ theorem loopPre_pow {i e : ℕ} (hie : i < e) (he : e < 2 ^ 64 - 1) (rest : List
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`main_loop2` within its static bound**, from every counter below the count. -/
-theorem rawX_completeAtB (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ} {Lin : Layout}
+theorem rawX_completeAtB {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
@@ -66,7 +66,7 @@ theorem rawX_completeAtB (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb 
     (fun rd t rets' hn hv hb => by
       have := hT rd t _ rets' hn (loopPre_pow hi (by omega) _) hv hb
       simpa [logG_gen_pow (show nrx < 2 ^ 64 - 1 by omega)] using this)
-    fun rd hl hL => rawX_relIn hc D hX hnrx hl hL i hi
+    fun rd hl hL => rawX_relIn D hX hnrx hl hL i hi
 
 /-- **`main_loop3` within its static bound**, from every counter below the count. -/
 theorem rawS_completeAtB (hc : Sig.SphincsCompleteSpecs)
@@ -194,7 +194,7 @@ theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   intro h0
   have hpos : 0 < (hRawX s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld
+  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld hl.noOtherCells
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have h := rawX_completeAtB fs cert hc (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [pow_zero] at h
@@ -209,10 +209,10 @@ theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   intro h0
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
+  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld hl.noOtherCells
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have h := rawS_completeAtB fs cert hc (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
-  rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 3)] at h
+  rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2)] at h
   exact h
 
 end

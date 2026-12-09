@@ -58,7 +58,7 @@ def qwVal (d cd q i : ℕ) : ℕ := (q >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i
 
 /-- `p` names a frame run of `n` cells holding `f`: every readable word at `p·g^i`, `i < n`, is
 `f i` (`addr(run)`). -/
-def FrameRun (rd : Reader) (p : E) (n : ℕ) (f : ℕ → E) : Prop :=
+def FrameRun (rd : K → Option E) (p : E) (n : ℕ) (f : ℕ → E) : Prop :=
   IsInK p ∧ ∀ i < n, ∀ v, rd (p.limb 0 * Parameters.addressOfIndex i) = some v → v = f i
 
 /-- The range check's bound for a window of `w` bits: `g^(2^w - 1)`. -/

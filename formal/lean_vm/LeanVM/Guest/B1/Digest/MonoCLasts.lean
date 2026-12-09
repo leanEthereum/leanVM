@@ -131,7 +131,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
     {o : ℕ → ℕ} (hrc : rec = gen ^ rP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
     (hlim : limit = gen ^ L) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
     (hR : MonoRecAt rd rec n pre region entries (mStart o s)) {cells : List E}
-    (hl : cells.length = 6 * k) (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i))
+    (hl : cells.length = 4 * k) (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i))
     (hrec : MRec rd region L entries mark k (fun i => o (s + i)) cells)
     (hend : mStart o (s + k) ≤ L) (hdef : BoundMem rd (L + 1)) :
     ∃ (vs : List V) (σ : Val),
@@ -144,10 +144,10 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
       (∀ q ∈ (mlAtoms k).filterMap Memory.atomLoad?,
         (∃ c < 15, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rP + c)) ∨
         (∃ i < k, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + o (s + i))) ∨
-        (∃ i < k, ∃ c < 6,
-          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 6 * o (s + i) + c))) ∧
+        (∃ i < k, ∃ c < 4,
+          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 4 * o (s + i) + c))) ∧
       ∀ a ∈ mlAtoms k, Good rd (storesOf 4 (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default).body)
-        (fun i => gen ^ mGap o (s + (i - 6) / 13)) σ a := by
+        (fun i => gen ^ mGap o (s + (i - 6) / 10)) σ a := by
   obtain ⟨hS, h13, h14⟩ := hR
   have hok := ml_all k hk
   have hcok := mlc_all hk
@@ -168,7 +168,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
     obtain ⟨⟨⟨⟨hSt, hhd⟩, htl⟩, hrecs⟩, hout⟩ := hcok
     set S := storesOf 4 fn.body with hSdef
     let args : List E := [rec, region, mark, limit]
-    let w : ℕ → E := fun i => gen ^ mGap o (s + (i - 6) / 13)
+    let w : ℕ → E := fun i => gen ^ mGap o (s + (i - 6) / 10)
     obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
     have hidx : ∀ v, σ v = σ (.n v.idx) := fun v => by rw [hσ]; rfl
     obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
@@ -196,9 +196,9 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
         · exact ⟨_, h13⟩
         · exact ⟨_, h14⟩
     -- the claims
-    have hclaims : (∀ j < k, σ (.n (6 + 13 * j + 2)) = region * gen ^ (o (s + j) - j)) ∧
-        (∀ j < k, σ (.n (6 + 13 * j + 6)) = entries * gen ^ (6 * (o (s + j) - j))) ∧
-        (∀ j < k, ∀ c < 6, σ (.n (6 + 13 * j + 7 + c)) = cells.getD (6 * j + c) 0) ∧
+    have hclaims : (∀ j < k, σ (.n (6 + 10 * j + 2)) = region * gen ^ (o (s + j) - j)) ∧
+        (∀ j < k, σ (.n (6 + 10 * j + 5)) = entries * gen ^ (4 * (o (s + j) - j))) ∧
+        (∀ j < k, ∀ c < 4, σ (.n (6 + 10 * j + 6 + c)) = cells.getD (4 * j + c) 0) ∧
         ∀ j < k, ∀ a ∈ monoWin atoms 2 j, needsSide a = true → a.Holds rd σ := by
       rcases Nat.eq_zero_or_pos k with rfl | hk0
       · exact ⟨fun _ h => absurd h (by omega), fun _ h => absurd h (by omega),
@@ -207,7 +207,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
       obtain ⟨⟨⟨hl4, hl5⟩, -⟩, -⟩ := hwalk
       have v4 : σ (.n 4) = region * gen ^ mStart o s := by
         rw [load_val hl4 hg (hnSl rfl (by omega)), e0, rdAt_of_load h13]
-      have v5 : σ (.n 5) = entries * gen ^ (6 * mStart o s) := by
+      have v5 : σ (.n 5) = entries * gen ^ (4 * mStart o s) := by
         rw [load_val hl5 hg (hnSl rfl (by omega)), e0, rdAt_of_load h14]
       exact mRecs_core (A := atoms) (p0 := 2) (g0 := 6) (cov0 := 4) (ent0 := 5) (stp := 0)
         (K := k) (s := s) (fun i hi => mRecsC_at hrecs hi) hg hS4 (by norm_num)
@@ -222,7 +222,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
           rdAt_of_load h13, Nat.add_zero]
       · simp only [Nat.ne_of_gt hk0, ↓reduceIte] at hout
         have hle := mStart_le hinc (k - 1) (by omega)
-        rw [mOutOk_val hout hF, show mCov 6 4 k = 6 + 13 * (k - 1) + 2 by simp [mCov]; omega,
+        rw [mOutOk_val hout hF, show mCov 6 4 k = 6 + 10 * (k - 1) + 2 by simp [mCov]; omega,
           hcv (k - 1) (by omega), word_two_pow (by omega), mul_assoc, ← pow_add,
           show s + k = s + (k - 1) + 1 by omega, mStart_succ]
         congr 2; omega
@@ -313,11 +313,11 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
           have hli := mStart_le hinc i hi
           rcases hs' with ⟨⟨rfl, rfl⟩, -⟩ | ⟨⟨rfl, h1⟩, h2⟩
           · refine Or.inr (Or.inl ⟨off, hi, ?_⟩)
-            show (σ (.n (6 + 13 * off + 2))).limb 0 * addressOfIndex off = _
+            show (σ (.n (6 + 10 * off + 2))).limb 0 * addressOfIndex off = _
             rw [hcv off hi, hrg, ← pow_add, limb0_gen_pow_mul]
             congr 1; omega
-          · refine Or.inr (Or.inr ⟨i, hi, off - 6 * i, by omega, ?_⟩)
-            show (σ (.n (6 + 13 * i + 6))).limb 0 * addressOfIndex off = _
+          · refine Or.inr (Or.inr ⟨i, hi, off - 4 * i, by omega, ?_⟩)
+            show (σ (.n (6 + 10 * i + 5))).limb 0 * addressOfIndex off = _
             rw [hev i hi, hen, ← pow_add, limb0_gen_pow_mul]
             congr 1; omega
         · rcases htl _ h with h' | h'

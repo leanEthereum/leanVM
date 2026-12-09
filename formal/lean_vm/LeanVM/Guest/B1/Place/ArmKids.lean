@@ -705,7 +705,7 @@ def winW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (b0 l p : �
 def runsS (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (D : ℕ → OsLvData) (l p : ℕ) :
     Layout :=
   lpRuns fs cert (osPositionsName (osLvA c l)) (lpLoopA c l) (osLvA c l).squeezes
-    (osLvA c l).depth (osLvA c l).capDepth (D l).w0 (D l).capL p
+    (osLvA c l).depth (osLvA c l).capDepth (sqSample (D l).w0 (D l).S) p
 
 theorem winPtrsA_length (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (l p : ℕ) :
     (winPtrsA fs cert c l p).length = (osLvA c l).squeezes * (128 / (osLvA c l).depth) := by
@@ -912,7 +912,7 @@ theorem arm_lq_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
   subst hc'
   have hE := hlq _ hlqE hnm
   simp only at hE
-  obtain ⟨-, -, ha, hr, -⟩ := hHV l hl
+  obtain ⟨-, ha, hr, -⟩ := hHV l hl
   set ehs : ℕ := if l = c.yrLevel then baseA c b0 (osIxLaneA c) else baseA c b0 osIxHsA + l * hsStride
     with hehs
   have hhs : osHsPtrA c b0 l = ofK (addressOfIndex ehs) := by
@@ -1064,13 +1064,13 @@ theorem arm_lp_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
     rw [← hsel l osPositionsName]
     exact this
   have hE := hlp l hl hnm
-  obtain ⟨ha, hr, -⟩ := hHV l hl
+  obtain ⟨⟨t, ha, hr⟩, -⟩ := hHV l hl
   show CompleteAtPOE fs cert κ (selName σ c l osPositionsName) (fun p ↦ Lk ++ winW fs cert c b0 l p)
     ((osLpCallOf c l).1.map σ) ((osLpCallOf c l).2.map σ) (runsS fs cert c H.D l)
     (Bd.map (· (selName σ c l osPositionsName)))
   rw [hsel, ha, hr, osPtrA_mul]
-  refine hE (H.D l).w0 (H.D l).capL (baseA c b0 osIxQposA + (osLvA c l).posOff) tabs
-    (fun p ↦ Lk ++ winW fs cert c b0 l p) (H.capL_len l hl) (fun fp k hk ↦ ⟨?_, ?_⟩)
+  refine hE (sqSample (H.D l).w0 (H.D l).S) t (baseA c b0 osIxQposA + (osLvA c l).posOff) tabs
+    (fun p ↦ Lk ++ winW fs cert c b0 l p) (fun fp k hk ↦ ⟨?_, ?_⟩)
     (fun fp t ht ↦ ?_) (fun fp rd hlow hm ↦ ?_)
   · have := hposR k hk
     rw [← Nat.add_assoc] at this
@@ -1290,7 +1290,7 @@ theorem arm_rest_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cu
   · -- a slow call
     have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
     have hjl : j < c.levels.length := by omega
-    obtain ⟨-, -, -, -, hlrv⟩ := hHV j hjl
+    obtain ⟨-, -, -, hlrv⟩ := hHV j hjl
     obtain ⟨-, -, hsa, hsr⟩ := hlrv hjy
     obtain ⟨-, -, -, hpo, hqS, hper, -⟩ := hLv j hjl
     obtain ⟨hyl, hsl⟩ := hsf
@@ -1336,7 +1336,7 @@ theorem arm_rest_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cu
   -- a residual dispatch
   have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
   have hjl : j < c.levels.length := by omega
-  obtain ⟨-, -, -, -, hlrv⟩ := hHV j hjl
+  obtain ⟨-, -, -, hlrv⟩ := hHV j hjl
   obtain ⟨ha, hr, -, -⟩ := hlrv hjy
   obtain ⟨-, -, -, hpo, hqS, -, -, -, -, -, hcols, hfolds⟩ := hLv j hjl
   have hE := hlr j hjy (osKids_names hdo _ hin)

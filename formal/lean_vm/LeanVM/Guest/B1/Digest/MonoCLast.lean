@@ -47,13 +47,13 @@ open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
 variable {rd : Reader}
 
 /-- The walk's message is its cells. -/
-theorem monoMsg_vals {σ : Val} {g0 K : ℕ} {cells : List E} (hl : cells.length = 6 * K)
-    (hv : ∀ j < K, ∀ c < 6, σ (.n (g0 + 13 * j + 7 + c)) = cells.getD (6 * j + c) 0) :
+theorem monoMsg_vals {σ : Val} {g0 K : ℕ} {cells : List E} (hl : cells.length = 4 * K)
+    (hv : ∀ j < K, ∀ c < 4, σ (.n (g0 + 10 * j + 6 + c)) = cells.getD (4 * j + c) 0) :
     (monoMsg g0 K).map (srcVal σ) = cells := by
   refine List.ext_getElem (by simp [monoMsg, hl]) fun i h1 h2 => ?_
-  have hi : i < 6 * K := by simpa [monoMsg] using h1
+  have hi : i < 4 * K := by simpa [monoMsg] using h1
   simp only [monoMsg, List.getElem_map, List.getElem_range, srcVal]
-  rw [hv (i / 6) (by omega) (i % 6) (by omega), show 6 * (i / 6) + i % 6 = i by omega,
+  rw [hv (i / 4) (by omega) (i % 4) (by omega), show 4 * (i / 4) + i % 4 = i by omega,
     List.getD_eq_getElem _ _ h2]
 
 theorem mOutOk_val {F : List Atom} {σ : Val} {o last w : ℕ} (h : mOutOk F o last w = true)
@@ -86,34 +86,34 @@ theorem mRecLd_load {stp : ℕ} {outs : List V} {o28 o29 : ℕ} {a : Atom}
 
 /-- **A frame of the gap walk's honest valuation** (a frame loop's block at `x = g^xj`), with
 where its loads read: the record's thirty words at `chain · x^15`, a claim's coverage slot at
-`region · g^(o (s + i))`, a claim's cells at `entries · g^(6 o (s + i))`. -/
+`region · g^(o (s + i))`, a claim's cells at `entries · g^(4 o (s + i))`. -/
 theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hc : mcOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
-    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (6 * m))
+    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hm0 : 0 < m)
     {x N chain mark region entries : E} {xj chP eP rg L s : ℕ} {o : ℕ → ℕ}
     (hx : x = gen ^ xj) (hch : chain = gen ^ chP) (hen : entries = gen ^ eP)
     (hrg : region = gen ^ rg) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
     (hS : StateAt rd (chain * x ^ 15) 0 (absorbChunks n zeroState pre))
     (h13 : LoadHolds rd (chain * x ^ 15) 13 (region * gen ^ mStart o s))
-    (h14 : LoadHolds rd (chain * x ^ 15) 14 (entries * gen ^ (6 * mStart o s)))
-    {cells : List E} (hl : cells.length = 6 * m)
+    (h14 : LoadHolds rd (chain * x ^ 15) 14 (entries * gen ^ (4 * mStart o s)))
+    {cells : List E} (hl : cells.length = 4 * m)
     (hinc : ∀ i < m, mStart o (s + i) ≤ o (s + i))
     (hrec : MRec rd region L entries mark m (fun i => o (s + i)) cells) (hdef : BoundMem rd L)
     (hS' : StateAt rd (chain * x ^ 15) 15
       (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)))
     (h28 : LoadHolds rd (chain * x ^ 15) 28 (region * gen ^ mStart o (s + m)))
-    (h29 : LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (6 * mStart o (s + m)))) :
+    (h29 : LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (4 * mStart o (s + m)))) :
     ∃ σ : Val, (coreProgram.getD j default).params.map σ = [x, N, chain, mark] ∧
       (∀ a ∈ atomsIn (loopPre (coreProgram.getD j default)), a.Holds rd σ) ∧
       (∀ q ∈ (loopPre (coreProgram.getD j default)).filterMap B1.Stmt.loadS,
         (∃ c < 30, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (chP + 15 * xj + c)) ∨
         (∃ i < m, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + o (s + i))) ∨
-        (∃ i < m, ∃ c < 6,
-          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 6 * o (s + i) + c))) ∧
+        (∃ i < m, ∃ c < 4,
+          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 4 * o (s + i) + c))) ∧
       ∀ a ∈ atomsIn (loopPre (coreProgram.getD j default)),
-        Good rd (storesOf 4 (coreProgram.getD j default).body) (fun i => gen ^ mGap o (s + (i - 13) / 13)) σ a := by
+        Good rd (storesOf 4 (coreProgram.getD j default).body) (fun i => gen ^ mGap o (s + (i - 13) / 10)) σ a := by
   set fn := coreProgram.getD j default
   set A := loopAtoms fn with hAdef
   set S := storesOf 4 fn.body with hSdef
@@ -125,7 +125,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     hrecs⟩ := hc
   have heqA' := atomsEqbL_sound heqA
   let args : List E := [x, N, chain, mark]
-  let w : ℕ → E := fun i => gen ^ mGap o (s + (i - 13) / 13)
+  let w : ℕ → E := fun i => gen ^ mGap o (s + (i - 13) / 10)
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
   have hidx : ∀ v, σ v = σ (.n v.idx) := fun v => by rw [hσ]; rfl
   obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
@@ -149,9 +149,9 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     fun hp ho => notS_of_mStores hS4 (by rw [hp]; rfl) (Or.inr ho)
   have v11 : σ (.n 11) = region * gen ^ mStart o s := by
     rw [load_val hl11 hg (hnSl rfl (by omega)), v10, rdAt_of_load h13]
-  have v12 : σ (.n 12) = entries * gen ^ (6 * mStart o s) := by
+  have v12 : σ (.n 12) = entries * gen ^ (4 * mStart o s) := by
     rw [load_val hl12 hg (hnSl rfl (by omega)), v10, rdAt_of_load h14]
-  have hw : ∀ i < m, w (13 + 13 * i) = gen ^ mGap o (s + i) := fun i _ => by
+  have hw : ∀ i < m, w (13 + 10 * i) = gen ^ mGap o (s + i) := fun i _ => by
     simp only [w]; congr 3; omega
   have hrecM : MRec rd region L entries (σ (.n 3)) m (fun i => o (s + i)) cells := by
     rw [e3]; exact hrec
@@ -178,7 +178,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
     rw [load_val (hst.2 c c.isLt) hg (hnSl rfl (by have := c.isLt; omega)), v10,
       rdAt_of_load (hS c)]
-  have hedgeN : ∀ a ∈ A, a ∉ S → mRecLd 10 (mOuts m st0 A) (14 + 13 * m) (16 + 13 * m) a = true →
+  have hedgeN : ∀ a ∈ A, a ∉ S → mRecLd 10 (mOuts m st0 A) (14 + 10 * m) (16 + 10 * m) a = true →
       a.Holds rd σ := by
     intro a ha haS hr
     obtain ⟨d, p, off, rfl⟩ := mRecLd_load hr
@@ -187,13 +187,13 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
       rcases hoff with h | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> omega
     obtain ⟨v, hv⟩ := hrecDef off ho
     exact load_holds_of haS (hg _ ha) (by rw [hpv hp]; exact hv)
-  have hm1 : mCov 13 11 m = 13 + 13 * (m - 1) + 2 := by simp [mCov]; omega
-  have hm2 : mEnt 13 12 m = 13 + 13 * (m - 1) + 6 := by simp [mEnt]; omega
+  have hm1 : mCov 13 11 m = 13 + 10 * (m - 1) + 2 := by simp [mCov]; omega
+  have hm2 : mEnt 13 12 m = 13 + 10 * (m - 1) + 5 := by simp [mEnt]; omega
   have hsm : mStart o (s + m) = o (s + (m - 1)) - (m - 1) + m := by
     rw [show s + m = s + (m - 1) + 1 by omega, mStart_succ]
     have := hle (m - 1) (by omega); omega
   have hedgeS : (∀ a ∈ A, a ∉ S → a.Holds rd σ) → ∀ a ∈ A, a ∈ S →
-      mRecLd 10 (mOuts m st0 A) (14 + 13 * m) (16 + 13 * m) a = true → a.Holds rd σ := by
+      mRecLd 10 (mOuts m st0 A) (14 + 10 * m) (16 + 10 * m) a = true → a.Holds rd σ := by
     intro h1 a ha haS hr
     obtain ⟨d, p, off, rfl⟩ := mRecLd_load hr
     obtain ⟨hp, hoff⟩ := mRecLd_parts hr
@@ -238,7 +238,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     · rw [mOutOk_val ho28 hF, hm1, hcv (m - 1) (by omega), hcw, mul_assoc, ← pow_add, ← hsm]
       exact h28
     · rw [mOutOk_val ho29 hF, hm2, hev (m - 1) (by omega), hew, mul_assoc, ← pow_add,
-        show 6 * (o (s + (m - 1)) - (m - 1)) + 6 * m = 6 * mStart o (s + m) by rw [hsm]; ring]
+        show 4 * (o (s + (m - 1)) - (m - 1)) + 4 * m = 4 * mStart o (s + m) by rw [hsm]; ring]
       exact h29
   have hat : ∀ a ∈ A, a.Holds rd σ := by
     refine atoms_holds_stores hg (fun a ha haS hns => Or.inl ?_) (fun h1 a ha haS => ?_)
@@ -276,7 +276,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
       simp only [B1.Stmt.loadS, Option.some.injEq] at hsq
       subst hsq
       have ha : Atom.load d p off ∈ A := by have := cl_mem_atoms hs; rwa [heqA'] at this
-      have hedgeA : mRecLd 10 (mOuts m st0 A) (14 + 13 * m) (16 + 13 * m) (.load d p off) = true →
+      have hedgeA : mRecLd 10 (mOuts m st0 A) (14 + 10 * m) (16 + 10 * m) (.load d p off) = true →
           ∃ c < 30, (σ p).limb 0 * addressOfIndex off = addressOfIndex (chP + 15 * xj + c) := by
         intro hr
         obtain ⟨hp, hoff⟩ := mRecLd_parts hr
@@ -291,11 +291,11 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
         have hli := hle i hi
         rcases hs' with ⟨⟨rfl, rfl⟩, -⟩ | ⟨⟨rfl, h1⟩, h2⟩
         · refine Or.inr (Or.inl ⟨off, hi, ?_⟩)
-          show (σ (.n (13 + 13 * off + 2))).limb 0 * addressOfIndex off = _
+          show (σ (.n (13 + 10 * off + 2))).limb 0 * addressOfIndex off = _
           rw [hcv off hi, hrg, ← pow_add, limb0_gen_pow_mul]
           congr 1; omega
-        · refine Or.inr (Or.inr ⟨i, hi, off - 6 * i, by omega, ?_⟩)
-          show (σ (.n (13 + 13 * i + 6))).limb 0 * addressOfIndex off = _
+        · refine Or.inr (Or.inr ⟨i, hi, off - 4 * i, by omega, ?_⟩)
+          show (σ (.n (13 + 10 * i + 5))).limb 0 * addressOfIndex off = _
           rw [hev i hi, hen, ← pow_add, limb0_gen_pow_mul]
           congr 1; omega
       · rcases htl _ h with h' | h'
@@ -306,36 +306,36 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
 /-! ## The two frame loops -/
 
 /-- **A record of the walk** at `p`: the state after whole blocks `pre`, the coverage pointer
-`region · g^O` at `13` and the table pointer `entries · g^(6O)` at `14`. -/
+`region · g^O` at `13` and the table pointer `entries · g^(4O)` at `14`. -/
 def MonoRecAt (rd : Reader) (p : E) (n : ℕ) (pre : List UInt8) (region entries : E) (O : ℕ) :
     Prop :=
   StateAt rd p 0 (absorbChunks n zeroState pre) ∧ LoadHolds rd p 13 (region * gen ^ O) ∧
-    LoadHolds rd p 14 (entries * gen ^ (6 * O))
+    LoadHolds rd p 14 (entries * gen ^ (4 * O))
 
 /-- The claims `s, …, s + k - 1` of honest claims. -/
 theorem mRec_group {region entries mark : E} {L n : ℕ} {o : ℕ → ℕ} {cells : List E}
     (h : MRec rd region L entries mark n o cells) {s k : ℕ} (hsk : s + k ≤ n) :
-    MRec rd region L entries mark k (fun j => o (s + j)) ((cells.drop (6 * s)).take (6 * k)) := by
+    MRec rd region L entries mark k (fun j => o (s + j)) ((cells.drop (4 * s)).take (4 * k)) := by
   intro j hj
   obtain ⟨h1, h2, h3⟩ := h (s + j) (by omega)
   refine ⟨h1, h2, fun c hc => ?_⟩
-  have e : ((cells.drop (6 * s)).take (6 * k)).getD (6 * j + c) 0 =
-      cells.getD (6 * (s + j) + c) 0 := by
+  have e : ((cells.drop (4 * s)).take (4 * k)).getD (4 * j + c) 0 =
+      cells.getD (4 * (s + j) + c) 0 := by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop]
-    rw [ite_pos' (by omega), show 6 * s + (6 * j + c) = 6 * (s + j) + c by ring]
+    rw [ite_pos' (by omega), show 4 * s + (4 * j + c) = 4 * (s + j) + c by ring]
   rw [e]
   exact h3 c hc
 
 /-- The claims after the first `s`. -/
 theorem mRec_drop {region entries mark : E} {L n : ℕ} {o : ℕ → ℕ} {cells : List E}
     (h : MRec rd region L entries mark n o cells) {s k : ℕ} (hsk : s + k ≤ n) :
-    MRec rd region L entries mark k (fun j => o (s + j)) (cells.drop (6 * s)) := by
+    MRec rd region L entries mark k (fun j => o (s + j)) (cells.drop (4 * s)) := by
   intro j hj
   obtain ⟨h1, h2, h3⟩ := h (s + j) (by omega)
   refine ⟨h1, h2, fun c hc => ?_⟩
-  have e : (cells.drop (6 * s)).getD (6 * j + c) 0 = cells.getD (6 * (s + j) + c) 0 := by
+  have e : (cells.drop (4 * s)).getD (4 * j + c) 0 = cells.getD (4 * (s + j) + c) 0 := by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
-    rw [show 6 * s + (6 * j + c) = 6 * (s + j) + c by ring]
+    rw [show 4 * s + (4 * j + c) = 4 * (s + j) + c by ring]
   rw [e]
   exact h3 c hc
 
@@ -348,7 +348,7 @@ theorem mono17_unplaced :
         atomUnplaced = true := by decide +kernel
 
 theorem mc136_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-    fn_idx% «child_claim_list_mono_loop0» 136 9 1785 83200 76842783181812139 = true := by
+    fn_idx% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
   have hw : ∀ i < 16, mcWin i = true := by
     intro i hi
     interval_cases i

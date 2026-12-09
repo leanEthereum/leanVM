@@ -68,7 +68,7 @@ def searchKeyE (a : Expr) : MetaM (Option Nat) := do
   if c == ``Atom.const || c == ``Atom.add || c == ``Atom.mul || c == ``Atom.copy ||
       c == ``Atom.load || c == ``Atom.rangeCheck then key args[0]!
   else if c == ``Atom.keccak then
-    match args[1]!.getAppFnArgs with
+    match args[2]!.getAppFnArgs with
     | (``List.cons, #[_, h, _]) => key h
     | _ => pure none
   else pure none

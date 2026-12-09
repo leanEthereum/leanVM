@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
 
-  Where `verify_keccak`'s steps start, and what the kernel checks of its first record and steps.
+  `verify_keccak`'s steps: their cores, and what the kernel checks of them.
 -/
 
 module
@@ -12,107 +12,124 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
 public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-public import LeanVM.Guest.B1.KeccakGkr.EqTreeC
-public import LeanVM.Guest.B1.KeccakGkr.LoadsC
 
 /-!
-# The steps' positions, and the kernel's checks
+# The steps' cores
 
-`vkStepB s`: where step `s` starts (the first step at `iota@1~0`, a later one at `stepLEnd` of the step
-before). For a later step, `vkStepC s` and `vkStepO s` are the values its claim and next claim are
-`KC_SIZE` words past (`stepLT`), so `vkStepsT` is the steps' blocks in order (`vkStepsT_eq`).
+`stepCore s b`: step `s` but its call (`stepT = stepCore ++ stepTailT`). `stepKer`: what the
+kernel checks of it (the loads that are not stores, the residual loads' pointers), checked for the
+twelve steps in one evaluation in `VkCDK.lean` (`step_ker`).
+-/
 
-What the kernel checks: the loads of the first record (`vkFirstT`) that are not stores
-(`vkFirst_ker`), and of each step's `ι` term (`vkSteps_ker`), with the steps' values in order.
+/-!
+# The first claim's record, completely
+
+`loads_complete`: a block of atoms whose only residual atoms are loads, not stores, through
+pointers whose words the memory holds, holds on an evaluated valuation.
+
+`vkFirst_complete`: on `verify_keccak`'s evaluated valuation, the instance coordinates at `z_vals`,
+the lane coordinates at `86`, the segment coordinate at `67`, the output lanes at `8` and the three
+equality trees' levels in memory, the record's words are computed (the instance weights, the lanes'
+pointer, the claim's value) and the section holds once its stores do.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset
 
 @[expose] public section
 
+variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
+
+/-- A load through one of the pointers `ps`, at an offset in its range. -/
+def ldR (ps : List (V × ℕ × ℕ)) : Atom → Bool
+  | .load _ p off => ps.any fun q ↦ q.1 == p && decide (q.2.1 ≤ off) && decide (off < q.2.2)
+  | _ => false
+
+/-- **A block whose residual atoms are loads, not stores**, through pointers whose words the
+memory holds. -/
+theorem loads_complete {B : List Stmt} (hall : B.all isAtom = true) (hσ : ∀ v, σ v = σ (.n v.idx))
+    (hg : ∀ s ∈ B, GoodS rd S w σ s)
+    {ps : List (V × ℕ × ℕ)} (hl : (resid (atomsL B)).all (ldR ps) = true)
+    (hS : noneIn (resid (atomsL B)) S = true)
+    (hW : ∀ q ∈ ps, ∀ off, q.2.1 ≤ off → off < q.2.2 → ∃ v, LoadHolds rd (σ q.1) off v) :
+    ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ B next kret := by
+  refine fun hn ↦ block_holds hall hσ hg (fun a ha ↦ Or.inr ?_) hn
+  have hl' := List.all_eq_true.mp hl a ha
+  have hS' := not_mem_of_noneIn hS a ha
+  cases a with
+  | load d p off =>
+    simp only [ldR, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hl'
+    obtain ⟨q, hq, ⟨rfl, h1⟩, h2⟩ := hl'
+    obtain ⟨v, hv⟩ := hW q hq off h1 h2
+    exact side_load hS' hv
+  | _ => simp [ldR] at hl'
+
+/-- The pairs' dot product of the first record: the lane weights and the output lanes. -/
+abbrev vkFirstPD : List Stmt := pairsDotT (.n (val% «verify_keccak» "lane_tree")) (.n (val% «verify_keccak» "output_lanes")) (consecOffs 30 0 25) 341
+
+end
+end LeanVM.Guest.B1.VerifySub
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset
+
+@[expose] public section
+
+variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
+
 /-- Where step `s` starts. -/
-def vkStepB : ℕ → ℕ
-  | 0 => val% «verify_keccak» "iota@1~0"
-  | 1 => val% «verify_keccak» "claim_flips@1"
-  | s + 2 => stepLEnd (s + 1) (vkStepB (s + 1))
+def stepB (s : ℕ) : ℕ :=
+  [443, 484, 519, 553, 596, 637, 680, 713, 754, 792, 835, 876].getD s 0
 
-/-- The value a later step's next claim is `KC_SIZE` words past. -/
-def vkStepO : ℕ → ℕ
-  | 0 => 0
-  | 1 => iota0V (val% «verify_keccak» "iota@1~0") + 2
-  | s + 2 => iotaLV (s + 1) (vkStepB (s + 1)) + 4
+/-- The capacity step `s` passes. -/
+def stepCap (s : ℕ) : List ℕ :=
+  if s = 0 then [148, 149, 150, 151, 152] else (List.range 5).map fun j ↦ stepB s - 6 + j
 
-/-- The value a later step's claim is `KC_SIZE` words past. -/
-def vkStepC : ℕ → ℕ
-  | 0 => 0
-  | 1 => val% «verify_keccak» "claims"
-  | s + 2 => vkStepO (s + 1)
+/-- The cursor step `s ≥ 1` passes. -/
+def stepCur (s : ℕ) : ℕ := if s = 0 then 0 else stepB s - 1
 
-/-- The later steps from `s ≥ 1`, block by block. -/
-theorem stepsLT_eq : ∀ (k s : ℕ), 1 ≤ s →
-    stepsLT k s (vkStepB s) (vkStepC s) (vkStepO s) =
-      (List.range k).flatMap fun j ↦ stepLT (s + j) (vkStepB (s + j)) (vkStepC (s + j)) (vkStepO (s + j))
-  | 0, _, _ => rfl
-  | _ + 1, 0, h => absurd h (by omega)
-  | k + 1, s + 1, _ => by
-    rw [stepsLT, List.range_succ_eq_map, List.flatMap_cons, Nat.add_zero]
-    congr 1
-    rw [show stepLEnd (s + 1) (vkStepB (s + 1)) = vkStepB (s + 1 + 1) from rfl,
-      show vkStepO (s + 1) = vkStepC (s + 1 + 1) from rfl,
-      show iotaLV (s + 1) (vkStepB (s + 1)) + 4 = vkStepO (s + 1 + 1) from rfl,
-      stepsLT_eq k (s + 1 + 1) (by omega), List.flatMap_map]
-    congr 1
-    funext j
-    rw [show s + 1 + 1 + j = s + 1 + (j + 1) by omega]
+/-- The value step `s ≥ 1` reads its claim's pointer from (`cb`: `claims·g^(22 (s - 1))`). -/
+def stepCb (s : ℕ) : ℕ := if s ≤ 1 then 156 else stepB (s - 1) - 7
 
-/-- **The steps**: the first, then the twenty-three others' blocks. -/
-theorem vkStepsT_eq : vkStepsT = step0T (vkStepB 0) ++
-    (List.range 23).flatMap fun j ↦ stepLT (1 + j) (vkStepB (1 + j)) (vkStepC (1 + j)) (vkStepO (1 + j)) := by
-  rw [vkStepsT, ← stepsLT_eq 23 1 le_rfl]
-  rfl
+/-- The value step `s ≥ 1` reads the next claim's pointer from (`pn`: `claims·g^(22 s)`). -/
+def stepPn (s : ℕ) : ℕ := if s = 0 then 0 else stepB s - 7
 
-/-- The first record's dot product: the word table's first words and the output words. -/
-abbrev vkFirstPD : List Stmt :=
-  pairsDotT (.n (val% «verify_keccak» "word_tree")) (.n (val% «verify_keccak» "output_words"))
-    (consecOffs 62 0 34) (val% «verify_keccak» "output@1~0")
+/-- Step `s` but its call. -/
+def stepCore (s b : ℕ) : List Stmt :=
+  [.atom (.load (.n b) (.n (val% «verify_keccak» "claims")) (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n (val% «verify_keccak» "pack_g")))] ⧺
+  eqfLevel0T (.n (b + 1)) 0 (b + 2) ⧺ flipsT s (b + 6) ⧺
+  iotaSegT s (b + 6) (b + 6 + flipSz s * (iotaUsed s).length) (b + 4) (b + 5)
 
-/-- The pointers the first record's dot product reads through, and their ranges. -/
-def vkFirstPs : List (V × ℕ × ℕ) :=
-  [(.n (val% «verify_keccak» "word_tree"), 62, 126), (.n (val% «verify_keccak» "output_words"), 0, 34)]
+/-- Where step `s`'s call starts. -/
+def stepT0 (s b : ℕ) : ℕ := iotaSegEnd s (b + 6 + flipSz s * (iotaUsed s).length)
 
-/-- The pointer the first step's `ι` term reads through, and its range: the word table. -/
-def vkStep0Ps : List (V × ℕ × ℕ) := [(.n (val% «verify_keccak» "word_tree"), 62, 126)]
+theorem stepT_split (s b : ℕ) (cap : List ℕ) (cur cb pn : ℕ) :
+    stepT s b cap cur cb pn =
+      stepCore s b ++ stepTailT s (stepT0 s b) cap cur cb pn (stepT0 s b - 1) := rfl
 
-/-- The loads of the first record that read memory: the points and the trees' earlier levels, the
-instance weights copied, the word table and the output words of the dot product. -/
-def vkFirstReads : List Atom :=
-  eqtreeReads (.n (val% «verify_keccak» "chi")) (.n (val% «verify_keccak» "mu_tree")) 0
-      (val% «verify_keccak» "mu_tree" + 1) 4 ++
-    (List.range 16).map (fun i ↦ .load (.n (eqtreeS (val% «verify_keccak» "mu_tree" + 1) 4 + i))
-      (.n (val% «verify_keccak» "mu_tree")) (14 + i)) ++
-    eqtreeReads (.n (val% «verify_keccak» "r_word")) (.n (val% «verify_keccak» "word_tree")) 0
-      (val% «verify_keccak» "word_tree" + 1) 6 ++
-    resid (atomsL vkFirstPD)
+/-- The pointers the flips load through, and their ranges. -/
+def flipPs (s b : ℕ) : List (V × ℕ × ℕ) :=
+  if s = 0 then [(.n (val% «verify_keccak» "lane_tree"), 30, 31)]
+  else (.n (val% «verify_keccak» "claims"), 22 * s + 5, 22 * s + 6) :: (List.range (iotaUsed s).length).map fun j ↦
+    (.n (b + 6 + 2 * j), 0, 7)
 
-/-- **The first record's reads are no stores**, and its dot product reads through `vkFirstPs`. -/
-theorem vkFirst_ker : noneIn vkFirstReads vkSt = true ∧ vkFirstPD.all isAtom = true ∧
-    (resid (atomsL vkFirstPD)).all (ldR vkFirstPs) = true ∧ noneIn (resid (atomsL vkFirstPD)) vkSt = true := by
-  decide +kernel
+/-- What the kernel checks of step `s`'s core. -/
+def stepKer (s b : ℕ) : Prop :=
+  noneIn [.load (.n b) (.n (val% «verify_keccak» "claims")) (22 * s + 2), .load (.n (b + 2)) (.n (b + 1)) 0] vkSt = true ∧
+  (flipsT s (b + 6)).all isAtom = true ∧
+  (resid (atomsL (flipsT s (b + 6)))).all (ldR (flipPs s b)) = true ∧
+  noneIn (resid (atomsL (flipsT s (b + 6)))) vkSt = true ∧
+  (iotaSegT s (b + 6) (b + 6 + flipSz s * (iotaUsed s).length) (b + 4) (b + 5)).all isAtom = true ∧
+  resid (atomsL (iotaSegT s (b + 6) (b + 6 + flipSz s * (iotaUsed s).length) (b + 4) (b + 5)))
+    = []
 
-/-- **The steps' `ι` terms read no stores**, the first through the word table, and a later step's
-claim values come before it. -/
-theorem vkSteps_ker :
-    (constDotT (.n (val% «verify_keccak» "word_tree")) iota0Terms (vkStepB 0)).all isAtom = true ∧
-      (resid (atomsL (constDotT (.n (val% «verify_keccak» "word_tree")) iota0Terms (vkStepB 0)))).all
-        (ldR vkStep0Ps) = true ∧
-      noneIn (resid (atomsL (constDotT (.n (val% «verify_keccak» "word_tree")) iota0Terms (vkStepB 0))))
-        vkSt = true ∧
-      val% «verify_keccak» "claims" < vkStepB 0 ∧
-      ∀ s < 24, 1 ≤ s → noneIn (atomsL (iotaLT s (vkStepB s))) vkSt = true ∧
-        vkStepC s < vkStepB s ∧ vkStepO s < vkStepB s := by
-  decide +kernel
+instance (s b : ℕ) : Decidable (stepKer s b) := by unfold stepKer; infer_instance
 
 end
 end LeanVM.Guest.B1.VerifySub

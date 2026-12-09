@@ -113,9 +113,9 @@ def MeaningDaLevels (k : ℕ) (rd : Reader) : List E → List E → Prop
       rets = [(cellRoot k leaves).1, (cellRoot k leaves).2]
   | _, _ => False
 
-/-- `da_levels`' specializations (`DlDepth`) compute their meanings. -/
+/-- `da_levels`' specializations (`DlDepth`) compute their meanings, on a table's reader. -/
 def da_levels_sound_Spec : Prop :=
-  ∀ k, DlDepth k → ∀ (rd : Reader) (args rets : List E),
+  ∀ k, DlDepth k → ∀ (rd : Reader), rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ (args rets : List E),
     coreProgram.Rel rd (daLevelsName k) args rets → MeaningDaLevels k rd args rets
 
 /-! ## The functions, found -/

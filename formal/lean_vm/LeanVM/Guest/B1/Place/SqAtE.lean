@@ -107,22 +107,21 @@ in `R`. -/
 theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv} {name : FnId}
     {fn : Fn} (hfind : coreProgram.find? name = some fn) (hp : fn.params = osParams 5)
     (hb : fn.body = sqLoopBody lv name) (hlp : coreProgram.loop name = true) (hit : SqIterC lv)
-    {rd : Reader} {R Rd Dd Dt : ℕ → Prop} {X N sqz queries tabs : E}
-    {cap : List E} (hcl : cap.length = 5) (fp c : ℕ) {Bt m : ℕ}
-    (hrow : ∀ i < 5, LoadHolds rd (sqz * X ^ 5) i (cap.getD i 0))
-    (hnext : ∀ i < 5, LoadHolds rd (sqz * X ^ 5) (5 + i) ((⟨cap, []⟩ : Fs).squeeze.2.cap.getD i 0))
+    {rd : Reader} (hfr : rd.free = true) {R Rd Dd Dt : ℕ → Prop} {X N sqz queries tabs : E}
+    {t t' ch : E} (fp c : ℕ) {Bt m : ℕ}
+    (hrow : LoadHolds rd (sqz * X) 0 t) (hnext : LoadHolds rd (sqz * X) 1 t')
     (hdec : RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) Rd Dd c (fs (sqDecName lv))
-      (sqDecName lv) [(⟨cap, []⟩ : Fs).squeeze.1, queries * X ^ (128 / lv.depth), tabs] [] [])
+      (sqDecName lv) [ch, queries * X ^ (128 / lv.depth), tabs] [] [])
     (hRd : ∀ i, Rd i → R i) (hK : IsInK (X * gen + N))
     (htail : if X * gen + N ≠ 0 then
       RelAtInCPE coreProgram fs cert rd (ExactAt coreProgram rd) R Dt (fp + fs name) (c + fs (sqDecName lv)) Bt m
         name [X * gen, N, sqz, queries, tabs] [] []
       else Bt = fs (Memory.tailKey name) ∧ m = 0)
-    (hreg : ∀ t < 10, ∃ i, (sqz * X ^ 5).limb 0 * Parameters.addressOfIndex t =
+    (hreg : ∀ o < 2, ∃ i, (sqz * X).limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ R i) :
     RelAtInCPE coreProgram fs cert rd (ExactAt coreProgram rd) R (fun i => Dd i ∨ (X * gen + N ≠ 0 ∧ Dt i)) fp c
       (fs name + Bt) (fs (sqDecName lv) + m) name [X, N, sqz, queries, tabs] [] [] := by
-  obtain ⟨σ, hpar, hA, h8, hdargs, hg, hta⟩ := hit rd X N sqz queries tabs cap hcl hrow hnext
+  obtain ⟨σ, hpar, hA, h8, hdargs, hg, hta⟩ := hit rd hfr X N sqz queries tabs t t' ch hrow hnext
   have hpre : fn.body = sqLoopPre lv name ⧺ [.ret []] := hb.trans (sqLoopBody_pre lv name)
   have hst := sqLoopPre_straight lv name
   set es := (sqLoopPre lv name).flatMap (Main.slEvs σ) with hes_def
@@ -187,45 +186,40 @@ theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv}
       exact decide_eq_true ht
 
 /-- **A level's squeeze loop, placed and exact** from its first iteration `x = g^e` at `fp`, `m = n - e`
-iterations: on every memory holding the capacities `cap j` in the rows `sqz·(g^j)^5` (each the
-previous one's squeeze), the window table at `tabs` and, in the records at `queries`, what each
-decoder stores (the positions and, `qWins` past them, the pointers into its `wins` run at
-`sqDecAt`), the loop holds, its
-decoders' runs its data (`sqRuns`, decoder `t` decoding `w t`, the word of squeeze `e + t`). -/
+iterations: on every memory holding tokens in the rows `sqz·g^j`, `sqz·g^(j+1)`, the window table
+at `tabs` and, in the records at `queries`, what each decoder stores (the positions of `w t` and,
+`qWins` past them, the pointers into its `wins` run at `sqDecAt`), the loop holds, its decoders'
+runs its data (`sqRuns`, decoder `t` decoding `w t`, any words). -/
 theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) {lv : OsLv}
     {name : FnId} {fn : Fn} (hfind : coreProgram.find? name = some fn)
     (hp : fn.params = osParams 5) (hb : fn.body = sqLoopBody lv name)
     (hlp : coreProgram.loop name = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert k lv.depth lv.capDepth (sqDecName lv))
-    {e n : ℕ} (hen : e < n) (hn' : n < ordG) {sqz queries tabs : E} {cap : ℕ → List E}
-    (hcl : ∀ j, (cap j).length = 5) {Lin : Layout} (fp : ℕ)
+    {e n : ℕ} (hen : e < n) (hn' : n < ordG) {sqz queries tabs : E} (w : ℕ → E) {Lin : Layout} (fp : ℕ)
     (hmem : ∀ rd, LowDef k rd → MemL rd Lin → ∀ j, e ≤ j → j < n →
-      (∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) i ((cap j).getD i 0)) ∧
-        ∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) (5 + i)
-          (((⟨cap j, []⟩ : Fs).squeeze.2.cap).getD i 0))
+      ∃ t t', LoadHolds rd (sqz * gen ^ j) 0 t ∧ LoadHolds rd (sqz * gen ^ j) 1 t')
     (hdmem : ∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - e, ∀ i < 128 / lv.depth,
       LoadHolds rd (queries * (gen ^ (e + t)) ^ (128 / lv.depth)) i
-          (eOfNat (qwPosOf lv.depth ((⟨cap (e + t), []⟩ : Fs).squeeze.1) i)) ∧
+          (eOfNat (qwPosOf lv.depth (w t) i)) ∧
         LoadHolds rd (queries * (gen ^ (e + t)) ^ (128 / lv.depth)) (qWins + i)
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv name (n - e) fp t) lv.depth lv.capDepth i))
-    (hreg : ∀ j, e ≤ j → j < n → ∀ t < 10, ∃ i,
-      (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
+    (hreg : ∀ j, e ≤ j → j < n → ∀ o < 2, ∃ i,
+      (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
-    (hregd : ∀ t < n - e, QwRegs lv.depth [(⟨cap (e + t), []⟩ : Fs).squeeze.1,
+    (hregd : ∀ t < n - e, QwRegs lv.depth [w t,
         queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] (RegionL Lin)) :
     ∃ Lown : Layout,
-      Within (sqRuns fs cert lv name (n - e) fp (fun t ↦ (⟨cap (e + t), []⟩ : Fs).squeeze.1) 0 ++ Lown)
+      Within (sqRuns fs cert lv name (n - e) fp w 0 ++ Lown)
         fp (sqTot fs lv name (n - e) 0) ∧
-      DisjL (sqRuns fs cert lv name (n - e) fp (fun t ↦ (⟨cap (e + t), []⟩ : Fs).squeeze.1) 0 ++ Lown) ∧
+      DisjL (sqRuns fs cert lv name (n - e) fp w 0 ++ Lown) ∧
       ∀ rd, LowDef k rd →
-        MemL rd (sqRuns fs cert lv name (n - e) fp (fun t ↦ (⟨cap (e + t), []⟩ : Fs).squeeze.1) 0 ++
+        MemL rd (sqRuns fs cert lv name (n - e) fp w 0 ++
           Lown ++ Lin) →
         RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL Lin)
-          (RegionL (sqRuns fs cert lv name (n - e) fp (fun t ↦ (⟨cap (e + t), []⟩ : Fs).squeeze.1) 0))
+          (RegionL (sqRuns fs cert lv name (n - e) fp w 0))
           fp (sqTot fs lv name (n - e) 0) name [gen ^ e, gen ^ n, sqz, queries, tabs] [] [] := by
   have hn2 : n < 2 ^ 64 - 1 := hn'
   set m := n - e with hm
-  set w : ℕ → E := fun t ↦ (⟨cap (e + t), []⟩ : Fs).squeeze.1 with hwdef
   have hdecj : ∀ t < m, ∃ Lj : Layout,
       Within (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t) ++ Lj)
         (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) ∧
@@ -310,12 +304,12 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     induction s with
     | zero =>
       intro t ht
-      obtain ⟨hr0, hn0⟩ := hd (e + t) (by omega) (by omega)
+      obtain ⟨t0, t1, hr0, hn0⟩ := hd (e + t) (by omega) (by omega)
       have h0 : gen ^ (e + t) * gen + gen ^ n = 0 := by
         rw [gen_pow_add_eq_zero_iff]; congr 1; omega
-      have := sqLoop_iterE fs cert hfind hp hb hlp hit (rd := rd) (R := RegionL Lin)
+      have := sqLoop_iterE fs cert hfind hp hb hlp hit hlow.free_eq (R := RegionL Lin)
         (Dt := fun _ => False) (N := gen ^ n) (sqz := sqz) (queries := queries) (tabs := tabs)
-        (hcl (e + t)) (fp + t * fs name) (sqDecAt fs lv name m fp t) (Bt := fs (Memory.tailKey name)) (m := 0) hr0 hn0
+        (ch := w t) (fp + t * fs name) (sqDecAt fs lv name m fp t) (Bt := fs (Memory.tailKey name)) (m := 0) hr0 hn0
         (hrel t (by omega)) (fun i h => h) (hKj (e + t)) (by simp [h0])
         (fun t' ht' => hreg (e + t) (by omega) (by omega) t' ht')
       rw [show (m - t) * fs name + fs (Memory.tailKey name) = fs name + fs (Memory.tailKey name) by
@@ -327,7 +321,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
       exact Or.inl hi'
     | succ s ih =>
       intro t ht
-      obtain ⟨hr0, hn0⟩ := hd (e + t) (by omega) (by omega)
+      obtain ⟨t0, t1, hr0, hn0⟩ := hd (e + t) (by omega) (by omega)
       have hne : gen ^ (e + t) * gen + gen ^ n ≠ 0 := by
         rw [ne_eq, gen_pow_add_eq_zero_iff]
         intro he
@@ -335,10 +329,10 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         omega
       have ht' := ih (t + 1) (by omega)
       rw [Nat.add_mul, Nat.one_mul, ← Nat.add_assoc, ← Nat.add_assoc, sqDecAt_succ] at ht'
-      have := sqLoop_iterE fs cert hfind hp hb hlp hit (rd := rd) (R := RegionL Lin)
+      have := sqLoop_iterE fs cert hfind hp hb hlp hit hlow.free_eq (R := RegionL Lin)
         (Dt := fun i => RegionL (sqRuns fs cert lv name m fp w (t + 1)) i)
         (N := gen ^ n) (sqz := sqz) (queries := queries) (tabs := tabs)
-        (hcl (e + t)) (fp + t * fs name) (sqDecAt fs lv name m fp t)
+        (ch := w t) (fp + t * fs name) (sqDecAt fs lv name m fp t)
         (Bt := (m - (t + 1)) * fs name + fs (Memory.tailKey name)) (m := (m - (t + 1)) * fs (sqDecName lv))
         hr0 hn0
         (hrel t (by omega)) (fun i h => h) (hKj (e + t))

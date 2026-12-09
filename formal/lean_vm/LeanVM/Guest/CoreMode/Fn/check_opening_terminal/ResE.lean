@@ -77,7 +77,7 @@ open LeanVM.Prover.Exec
 /-- **What `verify_sub` hands `check_opening_terminal`, at its instances.** -/
 def TermQ (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «check_opening_terminal» → ∀ fn,
-    coreProgram.find? f = some fn → TermFront r.img.read (fn.params.map σ)
+    coreProgram.find? f = some fn → TermFront r.rdT (fn.params.map σ)
 
 end
 

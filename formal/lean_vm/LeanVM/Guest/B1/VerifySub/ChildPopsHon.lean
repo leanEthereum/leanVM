@@ -103,7 +103,7 @@ theorem vsPops_honest {b1 b3 lm : ℕ} {stream : List E} {hs : List ℕ} (h1 : �
     simp only [vsStreamW, List.length_append, List.length_replicate]
     have : Coverage.childStreamCap = 8192 := rfl
     omega
-  rw [vsPops, heap_words h1 hm1 (by omega), heap_words h3 hm3 (by simp [vsDimsW, hl]), List.drop_zero,
+  rw [vsPops, heap_words h1 hm1 (by omega), heap_words h3 hm3 (by simp [vsDimsW, hl, Tables.nTables]), List.drop_zero,
     List.take_of_length_le (by omega)]
   simp [vsDimsW, hl]
 
@@ -129,10 +129,10 @@ theorem vs_child_pops {bytecode : List K} {iv : Digest256} {c : Child} {layout :
       tcp.name = fn_idx% «certify_placement» ∧ tcp.Valid coreProgram rd [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] [σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "col_offsets"))] ∧
       tvt.name = fn_idx% «verify_tables» ∧
       tvt.Valid coreProgram rd
-        (([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map V.n).map σ)
-        (((List.range 10).map fun k => V.n ((val% «verify_sub» "fs0@4") + k)).map σ) ∧
+        (([341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344, 345, 343, 382, 380, 13].map V.n).map σ)
+        (((List.range 6).map fun k => V.n (383 + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
-      tos.Valid coreProgram rd (([66, 1440, 1441, 1442, 1443, 1444, 2019, 268, 271, 274, 2021, 2023, 4].map V.n).map σ)
+      tos.Valid coreProgram rd (([44, 1044, 1535, 197, 200, 203, 1537, 1539, 4].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧
       (tcp.pops coreProgram rd = [("col_group_order", Hints.colGroupOrder layout)] →
         tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder layout),
@@ -158,21 +158,13 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 @[expose] public section
 
 /-- **The honest valuation's stream and `dims_g` pointers** are their buffers' bases. -/
-theorem vs_hon_ptrs {rd : Reader} {args : List E} (hl : args.length = 6) (gw : E × E) (bs : List ℕ)
-    (outs : List (List E × Main.Layout)) (hbs : bs.length = 15) :
-    vsσ rd (vsW gw bs outs) args (.n (val% «verify_sub» "stream")) = ofK (addressOfIndex (bs.getD 1 0)) ∧
-      vsσ rd (vsW gw bs outs) args (.n (val% «verify_sub» "dims_g")) = ofK (addressOfIndex (bs.getD 3 0)) := by
-  have h := vs_alloc_bases (rd := rd) hl gw bs outs hbs
-  rw [vs_allocs] at h
-  have h1 := congrArg (·[1]?) h
-  have h3 := congrArg (·[3]?) h
-  simp only [vsAllocVars, List.zip_cons_cons, List.zip_nil_right, List.map_cons, List.map_nil,
-    List.getElem?_cons_succ, List.getElem?_cons_zero, List.getElem?_map] at h1 h3
-  obtain ⟨b0, b1, b2, b3, rest, rfl⟩ : ∃ b0 b1 b2 b3 rest, bs = b0 :: b1 :: b2 :: b3 :: rest := by
-    match bs, hbs with
-    | b0 :: b1 :: b2 :: b3 :: rest, _ => exact ⟨b0, b1, b2, b3, rest, rfl⟩
-  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq] at h1 h3
-  exact ⟨h1, h3⟩
+theorem vs_hon_ptrs {rd : Reader} {args : List E} (hl : args.length = 6) (kw : ℕ → E) (bs : List ℕ)
+    (outs : List (List E × Main.Layout)) :
+    vsσ rd (vsW kw bs outs) args (.n (val% «verify_sub» "stream")) = ofK (addressOfIndex (bs.getD 1 0)) ∧
+      vsσ rd (vsW kw bs outs) args (.n (val% «verify_sub» "dims_g")) = ofK (addressOfIndex (bs.getD 3 0)) := by
+  refine ⟨?_, ?_⟩
+  · rw [vs_w hl (by decide)]; exact vsW_alloc kw bs outs (i := 1) (by norm_num)
+  · rw [vs_w hl (by decide)]; exact vsW_alloc kw bs outs (i := 3) (by norm_num)
 
 /-- **The honest valuation pops the child's stream and heights**, then its callees' entries: on a memory holding
 the own buffers, a valid `verify_sub` node of `vsσ` pops `childHints`, stream by stream, given its
@@ -181,7 +173,7 @@ theorem vs_hon_child_pops {bytecode : List K} {iv : Digest256} {c : Child} (S : 
     {rd : Reader} {args : List E} (hl : args.length = 6) (b : ℕ) (outs : List (List E × Main.Layout))
     (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     {bufs : List ℕ} {kids : List Memory.Tree} {args' rets : List E}
-    (hv : (Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs kids).Valid
+    (hv : (Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) args) bufs kids).Valid
       coreProgram rd args' rets) :
     ∃ (tcp tvt tos : Memory.Tree), tcp.name = fn_idx% «certify_placement» ∧ tvt.name = fn_idx% «verify_tables» ∧
       tos.name ∈ vsOpen ∧ (∀ t ∈ [tcp, tvt, tos], t ∈ kids ∧ ∃ a r, t.Valid coreProgram rd a r) ∧
@@ -191,10 +183,9 @@ theorem vs_hon_child_pops {bytecode : List K} {iv : Digest256} {c : Child} (S : 
         SameStreams (tos.pops coreProgram rd)
           (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes)
             (Coverage.childOpenings bytecode iv c)) →
-        SameStreams ((Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs
+        SameStreams ((Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) args) bufs
           kids).pops coreProgram rd) (Hints.childHints bytecode iv c)) := by
-  have hbl : (bases b (vsSizes)).length = 15 := by rw [bases_length]; rfl
-  obtain ⟨p1, p3⟩ := vs_hon_ptrs (rd := rd) hl _ _ outs hbl
+  obtain ⟨p1, p3⟩ := vs_hon_ptrs (rd := rd) hl S.kw (bases b (vsSizes)) outs
   have hm1 := hB _ (vs_own_mem S b (i := 1) (by norm_num))
   have hm3 := hB _ (vs_own_mem S b (i := 3) (by norm_num))
   have hh : S.layout.tableLogHeights = S.hs := by rw [S.hlayout]; rfl

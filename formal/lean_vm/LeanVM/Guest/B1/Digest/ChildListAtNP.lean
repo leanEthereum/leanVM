@@ -29,7 +29,7 @@ import Mathlib.Tactic.Ring
 
 `child_claim_list_any_completeAtTBP`: for `n = 136a + 17b + c < 136 · 2^20` honest records
 (`RecMem`: slots `o j` below `L`, marks `base · g^j` at `region · g^(o j)`, cells at
-`entries · g^(6 o j)`) among the caller's words, with `L ≤ 2^κ` (the range checks read below
+`entries · g^(4 o j)`) among the caller's words, with `L ≤ 2^κ` (the range checks read below
 `2^κ`), `child_claim_list_any` on `[g^eP, g^rg, base, g^L, g^a, g^b, g^c]` is complete returning
 the cells' digest: its chain buffer (`chainCells`, `13 (a + b + 1)` words) after its frame, then
 `child_claim_list_any_loop0` over the `a` big frames, `child_claim_list_any_loop1` over the `b`
@@ -64,11 +64,11 @@ noncomputable def anyPss (o : ℕ → ℕ) (a b r : ℕ) : List (List Pop) :=
 holding the states after each frame; it returns their cells' digest. -/
 theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 20 ≤ κ)
     {Lin : Main.Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
-    (hn : n < claimBig * bigFramesCap) (hl : cells.length = 6 * n)
+    (hn : n < claimBig * bigFramesCap) (hl : cells.length = 4 * n)
     (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
     (hrec : ∀ rd, MemL rd Lin → RecMem rd (gen ^ rg) (gen ^ L) (gen ^ eP) base n o cells)
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < n, ∀ c < 6, RegionL Lin (eP + 6 * o j + c)) :
+    (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
       (Returns (digestCells (keccak256 (cellsBytes cells))))
@@ -123,20 +123,20 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
         (fun i hi c hc => regionL_append_left (hR3 i (by omega) c hc))
       · have := state_of_reads (hmOwn rd (memL_append.mp hm).2) (t := q) (by omega)
         rw [clU_big hq] at this
-        rw [List.nil_append, show 0 + 96 * q = 12 * (8 * q) by ring,
-          show 6 * 136 * q = 102 * (8 * q) by ring]
+        rw [List.nil_append, show 0 + 64 * q = 8 * (8 * q) by ring,
+          show 4 * 136 * q = 68 * (8 * q) by ring]
         exact this
       · rw [Nat.add_assoc]; exact hOR _ (by omega)
     · simp only [decide_eq_true_eq] at ht
       refine anyLoop_completeAtBP (hwit := any17_wits) fs cert (j := idx% «child_claim_list_any_loop1»)
         (any17_idx) any17_ok any17c_parts.1
         any17c_parts.2.1 any17c_parts.2.2 any17_nb any17_unplaced
-        (by norm_num) (chP := b0 + 13 * a) (n0 := 96 * a)
-        (pre0 := cellsBytes (cells.take (816 * a))) (o := fun i => o (136 * a + i))
-        (cells := cells.drop (816 * a)) (by rw [hchain, ← pow_add]) rfl rfl
+        (by norm_num) (chP := b0 + 13 * a) (n0 := 64 * a)
+        (pre0 := cellsBytes (cells.take (544 * a))) (o := fun i => o (136 * a + i))
+        (cells := cells.drop (544 * a)) (by rw [hchain, ← pow_add]) rfl rfl
         (by
           rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
-          show 16 * (816 * a) = 136 * (96 * a); ring)
+          show 16 * (544 * a) = 136 * (64 * a); ring)
         (by rw [List.length_drop, hl]; omega) hlast hL33 hLκ (by omega)
         (by omega)
         (fun rd hm => ⟨fun q hq => ?_, ?_⟩) (fun q hq c hc => ?_)
@@ -144,22 +144,22 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
         (fun i hi c hc => regionL_append_left (hR3 _ (by omega) c hc))
       · have := state_of_reads (hmOwn rd (memL_append.mp hm).2) (t := a + q) (by omega)
         rw [clU_grp] at this
-        rw [mul_assoc, ← pow_add, ← Nat.mul_add, show 96 * a + 12 * q = 12 * (8 * a + q) by ring,
-          ← cellsBytes_append, ← List.take_add, show 816 * a + 6 * 17 * q = 102 * (8 * a + q) by ring]
+        rw [mul_assoc, ← pow_add, ← Nat.mul_add, show 64 * a + 8 * q = 8 * (8 * a + q) by ring,
+          ← cellsBytes_append, ← List.take_add, show 544 * a + 4 * 17 * q = 68 * (8 * a + q) by ring]
         exact this
       · have := recMem_drop (hrec rd (memL_append.mp hm).1) (s := 136 * a) (k := 17 * b) (by omega)
-        rwa [show 6 * (136 * a) = 816 * a by ring] at this
+        rwa [show 4 * (136 * a) = 544 * a by ring] at this
       · rw [show b0 + 13 * a + 13 * q + c = b0 + (13 * a + 13 * q + c) by ring]
         exact hOR _ (by omega)
     · show CompleteAtDTBR fs cert κ cclNames[r]! (Lin ++ Own) _ _ _ _
       rw [cclNames_get hr17]
-      have hpre : (cellsBytes (cells.take (102 * (8 * a + b)))).length = rate * (12 * (8 * a + b)) := by
+      have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length = rate * (8 * (8 * a + b)) := by
         rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
-        show 16 * (102 * (8 * a + b)) = 136 * (12 * (8 * a + b)); ring
+        show 16 * (68 * (8 * a + b)) = 136 * (8 * (8 * a + b)); ring
       have := ccl_completeAtBP fs cert hr17 (Lin := Lin ++ Own) (sP := b0 + 13 * (a + b))
         (sp := chain * gen ^ (13 * (a + b)))
-        (os := fun j => o (136 * a + 17 * b + j)) (cells := cells.drop (102 * (8 * a + b)))
-        (n := 12 * (8 * a + b)) (pre := cellsBytes (cells.take (102 * (8 * a + b))))
+        (os := fun j => o (136 * a + 17 * b + j)) (cells := cells.drop (68 * (8 * a + b)))
+        (n := 8 * (8 * a + b)) (pre := cellsBytes (cells.take (68 * (8 * a + b))))
         (marks := base * gen ^ (136 * a + 17 * b)) (by rw [hchain, ← pow_add]) rfl rfl hpre
         (by rw [List.length_drop, hl]; omega) hlast hL33 hLκ
         (fun rd hm => ⟨by
@@ -167,7 +167,7 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
             rwa [clU_last] at this, by
             have := recMem_drop (hrec rd (memL_append.mp hm).1) (s := 136 * a + 17 * b) (k := r)
               (by omega)
-            rwa [show 6 * (136 * a + 17 * b) = 102 * (8 * a + b) by ring] at this⟩)
+            rwa [show 4 * (136 * a + 17 * b) = 68 * (8 * a + b) by ring] at this⟩)
         (fun c hc => by rw [Nat.add_assoc]; exact hOR _ (by omega))
         (fun j hj => regionL_append_left (hR2 _ (by omega)))
         (fun j hj c hc => regionL_append_left (hR3 _ (by omega) c hc))

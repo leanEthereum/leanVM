@@ -26,8 +26,8 @@ import LeanVM.Guest.B1.Digest.ChildListLasts
 placing nothing and not a loop helper (`ccl_shape_all`). `ccl_core`: from the state after whole
 blocks `pre` at `sp = g^sP` and `k` honest records, the body's evaluated valuation (`Fwd.ev`, the
 slots from `slotW`) holds its atoms and returns the digest, and every load reads the state's
-`13` words, a record's mark at `region · g^(os j)`, or a record's six cells at
-`entries · g^(6 os j)`.
+`13` words, a record's mark at `region · g^(os j)`, or a record's four cells at
+`entries · g^(4 os j)`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -79,7 +79,7 @@ theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP 
     (hsp : sp = gen ^ sP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
     {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
     (hS : StateAt rd sp 0 (absorbChunks n zeroState pre)) {os : ℕ → ℕ} {cells : List E}
-    (hl : cells.length = 6 * k)
+    (hl : cells.length = 4 * k)
     (hrec : RecMem rd region (gen ^ L) entries marks k os cells)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hdef : BoundMem rd L) :
     ∃ (vs : List V) (σ : Val),
@@ -92,8 +92,8 @@ theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP 
       (∀ q ∈ (cclAtoms k).filterMap Memory.atomLoad?,
         (∃ o < 13, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (sP + o)) ∨
         (∃ j < k, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + os j)) ∨
-        (∃ j < k, ∃ c < 6,
-          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 6 * os j + c))) ∧
+        (∃ j < k, ∃ c < 4,
+          (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (eP + 4 * os j + c))) ∧
       ∀ a ∈ cclAtoms k, Good rd (storesOf 5 (coreProgram.getD (idx% «child_claim_list_last__L0» + k) default).body)
         (slotW 5 os) σ a := by
   have hok := ccl_all k hk

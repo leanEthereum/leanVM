@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
 
 namespace LeanVM.Guest.B1.Digest
 
@@ -16,8 +17,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-theorem big_c2 : grpcStores bigFn 136 4648 5464 23 = true := by
-  rw [grpcStores, bigLA]
+theorem big_c2 : bigS.all (fun a => (List.range 13).any fun c =>
+    atomEqb a (.load (bigCSpec.outV (bigCSpec.nb - 1) c) (.n (val% «claim_list_chain_loop0» "st")) (13 + c))) = true := by
   decide +kernel
 
 end

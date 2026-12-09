@@ -18,7 +18,7 @@ import Mathlib.Data.List.Basic
 * `walk_rename`, `FallPops.rename`: a renamed block pops what the original pops under the renamed valuation;
 * `SplicePops`: a block falling through, its calls' entries `ks` spliced in; `SplicePops.append`, `SplicePops.call`;
 * `retPops_of_fallPops`: a block returning after a block popping `ps` pops `ps`;
-* `SameStreams.refl`, `.symm`, `.trans`, `sameStreams_flatMap_split`: stream-by-stream equality.
+* `sameStreams_flatMap_split`: interleaved blocks of distinct streams, stream by stream.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -381,33 +381,25 @@ end Splice
 
 section Streams
 
-variable {a b c : List Pop}
-
-theorem SameStreams.refl (a : List Pop) : SameStreams a a := fun _ => rfl
-
-theorem SameStreams.trans (h : SameStreams a b) (h' : SameStreams b c) : SameStreams a c :=
-  fun s => (h s).trans (h' s)
-
-theorem SameStreams.of_eq (h : a = b) : SameStreams a b := h ▸ SameStreams.refl a
-
 /-- **Interleaved blocks of distinct streams** pop, stream by stream, all of the first, then all of the second. -/
-theorem sameStreams_flatMap_split {α : Type} (A B : α → List Pop)
-    (hd : ∀ x y, ∀ p ∈ A x, ∀ q ∈ B y, p.1 ≠ q.1) :
-    ∀ l : List α, SameStreams (l.flatMap fun x => A x ++ B x) (l.flatMap A ++ l.flatMap B)
-  | [] => SameStreams.refl _
+theorem flatMap_split_filter {α : Type} (A B : α → List Pop) (hd : ∀ x y, ∀ p ∈ A x, ∀ q ∈ B y, p.1 ≠ q.1)
+    (s : String) : ∀ l : List α,
+    (l.flatMap fun x => A x ++ B x).filter (·.1 == s) = (l.flatMap A ++ l.flatMap B).filter (·.1 == s)
+  | [] => rfl
   | x :: l => by
-      simp only [List.flatMap_cons]
-      have ih := sameStreams_flatMap_split A B hd l
-      have hc : SameStreams (B x ++ l.flatMap A) (l.flatMap A ++ B x) :=
-        sameStreams_append_comm fun p hp q hq => by
+      have ih := flatMap_split_filter A B hd s l
+      simp only [List.flatMap_cons, List.filter_append] at ih ⊢
+      rw [ih]
+      simp only [List.append_assoc]
+      rw [← List.append_assoc ((B x).filter (·.1 == s)),
+        filter_comm_of_disjoint (fun p hp q hq => by
           obtain ⟨y, -, hy⟩ := List.mem_flatMap.mp hq
-          exact (hd y x q hy p hp).symm
-      rw [List.append_assoc, List.append_assoc]
-      refine (SameStreams.refl (A x)).append ?_
-      rw [← List.append_assoc]
-      refine ((SameStreams.refl (B x)).append ih).trans ?_
-      simp only [← List.append_assoc]
-      exact hc.append (SameStreams.refl _)
+          exact (hd y x q hy p hp).symm) s, List.append_assoc]
+
+theorem sameStreams_flatMap_split {α : Type} (A B : α → List Pop)
+    (hd : ∀ x y, ∀ p ∈ A x, ∀ q ∈ B y, p.1 ≠ q.1) (l : List α) :
+    SameStreams (l.flatMap fun x => A x ++ B x) (l.flatMap A ++ l.flatMap B) :=
+  .of_filter fun s => flatMap_split_filter A B hd s l
 
 end Streams
 

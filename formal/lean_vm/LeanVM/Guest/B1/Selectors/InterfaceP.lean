@@ -201,9 +201,9 @@ def BlockSelTabOut (n : ℕ) (rd : Reader) : List E → List E → Prop
 
 /-- **`block_selector_tab`** (its digits' range checks `assert_digit`) is sound, on a memory of at most `2^32` words (the range checks). -/
 def block_selector_tab_SpecP (P : Program) : Prop :=
-  ∀ n < 34, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) args rets,
-    P.Rel Lm.read (lName blockSelectorTabS n) args rets →
-      BlockSelTabOut n Lm.read args rets
+  ∀ n < 34, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd.read = Lm.read → ∀ args rets,
+    P.Rel rd (lName blockSelectorTabS n) args rets →
+      BlockSelTabOut n rd args rets
 
 /-- The converse, for completeness: the `g`-power digits of `n` bits at `digits`, every digit's
 range check passing (the memory defined below `2^4`), and the nibble tables of a run of `n` coordinates, complements and
@@ -254,13 +254,13 @@ def selEqOff (w : ℕ) : ℕ := [4, 2, 1, 16].getD w 0
 /-- The opening point's eq tables (`selector_tables`): nibble `j`'s level-`w` table,
 over its top `w + 1` coordinates, at `sel_eq·g^(32j + selEqOff w)` (`SEL_EQ_STRIDE = 32`),
 strided: its entries `u < 16` that are multiples of `2^(3 - w)`. -/
-def EqTabsAt (rd : Reader) (se : E) (p p1 : List E) : Prop :=
+def EqTabsAt (rd : K → Option E) (se : E) (p p1 : List E) : Prop :=
   ∀ j < selNibbles, ∀ w < 4, ∀ u < 16, 2 ^ (3 - w) ∣ u →
     LoadHolds rd se (32 * j + selEqOff w + u) (selEqEntry p p1 j w u)
 
 /-- The opening selector's nibble shares (`exponent_tables`; `check_opening_terminal`
 reads them at `g_squares·g^SIZE_BITS`): `g^(u·16^j)` at `sel_g·g^(16j + u)`. -/
-def GTabsAt (rd : Reader) (sg : E) : Prop :=
+def GTabsAt (rd : K → Option E) (sg : E) : Prop :=
   ∀ j < selNibbles, ∀ u < 16, LoadHolds rd sg (16 * j + u) (gen ^ (u * 16 ^ j))
 
 /-- `selector_tables(point, point1)`: for the point and its complements read at `point`,
@@ -279,7 +279,7 @@ def selector_tables_SpecP (P : Program) : Prop :=
 `offset = g^o` with `o < 2^32` a multiple of `16^(κ / 4)`, and, `o` a multiple of `2^κ` (the
 caller's placement), for any point whose eq tables are at `sel_eq` the selector is the eq weight of
 `o`'s bits `κ .. 31` against the point's coordinates there. -/
-def ColSelOut (κ : ℕ) (rd : Reader) : List E → List E → Prop
+def ColSelOut (κ : ℕ) (rd : K → Option E) : List E → List E → Prop
   | [off, se, sg], [sel] =>
       GTabsAt rd sg → ∃ o : ℕ, o < 2 ^ 32 ∧ 2 ^ (4 * (κ / 4)) ∣ o ∧ off = gen ^ o ∧
         (2 ^ κ ∣ o → ∀ p p1 : List E, p.length = 32 → p1.length = 32 → EqTabsAt rd se p p1 →
@@ -290,8 +290,8 @@ def ColSelOut (κ : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`column_selector`** is sound, `κ ≤ 32`, on a memory of at most
 `2^32` words (its digits' range checks). -/
 def column_selector_SpecP (P : Program) : Prop :=
-  ∀ κ < 31, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) args rets,
-    P.Rel Lm.read (lName columnSelectorS κ) args rets → ColSelOut κ Lm.read args rets
+  ∀ κ < 31, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd.read = Lm.read → ∀ args rets,
+    P.Rel rd (lName columnSelectorS κ) args rets → ColSelOut κ rd args rets
 
 end
 end LeanVM.Guest.B1.Tables

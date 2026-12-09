@@ -17,10 +17,10 @@ import LeanVM.Guest.Data.ValNames.child_claim_list_last__L
 /-!
 # `child_claim_list_any`, evaluated
 
-A claim record (`ChildListDefs.claimOk`), evaluated on its own atoms (`ccOwn`, fourteen or
-sixteen from its hint, as soundness's windows): its slot hinted (`isWitO`), its mark `marks`
-(claim `0`) or the previous claim's mark times `g` (`markC`), its six cells read at
-`entries · o^6` through a pointer no mark's (`isCellLd`), its side atoms (`sideW`): the range
+A claim record (`ChildListDefs.claimOk`), evaluated on its own atoms (`ccOwn`, eleven or
+thirteen from its hint, as soundness's windows): its slot hinted (`isWitO`), its mark `marks`
+(claim `0`) or the previous claim's mark times `g` (`markC`), its four cells read at
+`entries · o^4` through a pointer no mark's (`isCellLd`), its side atoms (`sideW`): the range
 check against `last`, the mark's store at `region · o`, the cells' reads (`recW`). No check
 decides membership in the stores (`decide (a ∈ S)` on atoms is a costly kernel evaluation):
 `edgeOk` checks the stores' pointers instead (`storesOk`: a mark's or the state's from offset
@@ -49,7 +49,7 @@ def markC (F : List Atom) (P : ClaimVs) (o0 j : ℕ) : Bool :=
     | none => false
 
 /-- A mark's store pointer `region · o`: claim `0`'s at `o0 + 4`, claim `j`'s at `ccOV o0 j + 6`. -/
-def markPtrB (o0 q : ℕ) : Bool := q == o0 + 4 || (decide (o0 + 21 ≤ q) && (q - (o0 + 21)) % 17 == 0)
+def markPtrB (o0 q : ℕ) : Bool := q == o0 + 4 || (decide (o0 + 18 ≤ q) && (q - (o0 + 18)) % 14 == 0)
 
 /-- A store: a mark's (through a mark pointer) or the next state's (through `.n stp` from
 offset `13`). -/
@@ -57,10 +57,10 @@ def storesOk (o0 stp : ℕ) : Atom → Bool
   | .load _ p off => (p.idx == stp && decide (13 ≤ off)) || markPtrB o0 p.idx
   | _ => false
 
-/-- Claim `j`'s cell `c`, read through `entries · o^6` (a pointer no mark's: not a store). -/
+/-- Claim `j`'s cell `c`, read through `entries · o^4` (a pointer no mark's: not a store). -/
 def isCellLd (F : List Atom) (P : ClaimVs) (o0 j c : ℕ) : Atom → Bool
   | .load d p off => decide (d = .n (ccCell o0 j c)) && off == c && !markPtrB o0 p.idx &&
-      (monoOf F 40 p).isPerm (P.entries :: List.replicate 6 (.n (ccOV o0 j)))
+      (monoOf F 40 p).isPerm (P.entries :: List.replicate 4 (.n (ccOV o0 j)))
   | _ => false
 
 /-- Claim `j`'s side atoms: the range check of its slot against `last`, the store of its mark at
@@ -70,10 +70,10 @@ def sideW (F : List Atom) (P : ClaimVs) (o0 j : ℕ) : Atom → Bool
       decide (x = .n (ccOV o0 j))
   | .load d p off => (off == 0 && decide (d = ccMark o0 P.marks j) &&
         (monoOf F 40 p).isPerm [P.region, .n (ccOV o0 j)]) ||
-      (decide (off < 6) && isCellLd F P o0 j off (.load d p off))
+      (decide (off < 4) && isCellLd F P o0 j off (.load d p off))
   | _ => false
 
-/-- Claim `j`'s own atoms: from its hint, fourteen for the first claim, sixteen for each other. -/
+/-- Claim `j`'s own atoms: from its hint, eleven for the first claim, thirteen for each other. -/
 noncomputable def ccOwn (A : List Atom) (p0 j : ℕ) : List Atom :=
   (B2C.dropR A (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j)
 
@@ -85,7 +85,7 @@ theorem ccOwn_eq (A : List Atom) (p0 j : ℕ) :
 read, its side atoms. -/
 def recW (W : List Atom) (P : ClaimVs) (o0 j : ℕ) : Bool :=
   W.any (isWitO (.n (ccOV o0 j))) && markC (W.filter pureB) P o0 j &&
-    (List.range 6).all (fun c => W.any (isCellLd (W.filter pureB) P o0 j c)) &&
+    (List.range 4).all (fun c => W.any (isCellLd (W.filter pureB) P o0 j c)) &&
     W.all (fun a => !needsSide a || sideW (W.filter pureB) P o0 j a)
 
 /-- Records `lo ≤ j < lo + w` of `K` (those from `K` on pass). -/
@@ -155,7 +155,7 @@ theorem ccc_hi : ∀ k < 8, cccOk (9 + k) (coreProgram.getD (idx% «child_claim_
   decide +kernel
 
 theorem any17c_ok : anycOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
-    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 306 = true := by
+    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
   decide +kernel
 
 end

@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Terminal.KidsDep
 import LeanVM.KernelRfl
 public import LeanVM.Guest.B1.Selectors.SelectorTablesAt
 public import LeanVM.Guest.B1.Terminal.InterfaceP
+public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.Memory.GuestWf
@@ -195,11 +196,12 @@ end LeanVM.Guest.B1.VerifySub
 
 The caller's words: `TermBases` names the bases of the pointer arguments (`termArgs`), `TermRegion`
 the words the terminal and its callees read there. `TermData` gathers the honest data: the bus
-point `zs`, the tables' point `chis`, the ring switch's point and coefficients, the terminal point `x`, the committed columns' logs `KC` and offsets `OF`, the memory's
+point `zs`, the tables' point `chis`, the outputs' point, the ring switch's point and
+coefficients, the terminal point `x`, the committed columns' logs `KC` and offsets `OF`, the memory's
 log `m` and `KECCAK`'s `τ`.
 
 The honest buffers: `eqChain s as bs`, the prefix products `eq_prefix_chain` writes from the seed
-`s`; `piW`, the public input's chain. `termKids`: the 116 callees in order, each column selector reading the selector
+`s`; `piW`, the public input's chain. `termKids`: the callees in order, each column selector reading the selector
 tables' result (`selKid`); the last the out-of-domain claim's chain, seeded with the next power of `λ`; each is complete,
 placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
 -/
@@ -238,13 +240,14 @@ def termArgs (B : TermBases) (rm gmu gzcn glm gtau lamCl inner yr target gm : E)
 
 /-- **The caller's words the terminal reads**: the bus point (`nz` words) and the tables' point
 (`nc`), the base `kappa_base`, the columns' offsets, the selector's nibble shares at
-`g_squares·g^34`, the ring switch's point (`τ + 5` words at `z_vals`), the ring map's
-coefficients, the terminal point and its complements, the out-of-domain point (`nm` words). -/
+`g_squares·g^34`, the ring switch's point (`τ + 6` words), the ring map's coefficients, the
+terminal point and its complements, the out-of-domain point (`nm` words). -/
 def TermRegion (B : TermBases) (nz nc τ nm : ℕ) (i : ℕ) : Prop :=
   (B.zeta ≤ i ∧ i < B.zeta + nz) ∨ (B.chi ≤ i ∧ i < B.chi + nc) ∨
-    (B.kb ≤ i ∧ i < B.kb + 8) ∨ (B.off ≤ i ∧ i < B.off + Tables.nCommittedCols) ∨
-    (B.gsq + 34 ≤ i ∧ i < B.gsq + 34 + 128) ∨ (B.zv ≤ i ∧ i < B.zv + (τ + 5)) ∨
-    (B.ct ≤ i ∧ i < B.ct + 64) ∨ (B.pt ≤ i ∧ i < B.pt + 39) ∨ (B.pt1 ≤ i ∧ i < B.pt1 + 39) ∨
+    (B.kb ≤ i ∧ i < B.kb + kbLen) ∨ (B.off ≤ i ∧ i < B.off + Tables.nCommittedCols) ∨
+    (B.gsq + 34 ≤ i ∧ i < B.gsq + 34 + 128) ∨
+    (B.zv ≤ i ∧ i < B.zv + (τ + 6)) ∨
+    (B.ct ≤ i ∧ i < B.ct + 64) ∨ (B.pt ≤ i ∧ i < B.pt + 40) ∨ (B.pt1 ≤ i ∧ i < B.pt1 + 40) ∨
     (B.oz ≤ i ∧ i < B.oz + nm)
 
 /-- A goal `TermRegion … i`, one range at a time by `omega` (on the whole disjunction `omega` splits on every
@@ -301,7 +304,7 @@ def eqChain (s : E) (as bs : List E) : List E := (List.range (as.length + 1)).ma
 def piW (rm : E) (ps : List E) (m : ℕ) : List E :=
   (List.range (m + 1)).map fun k => if k = 0 then 1 else (rm + ps.getD 0 0) * ∏ i ∈ Ico 1 k, ps.getD i 0
 
-theorem p1Of_length {x : List E} (h : x.length ≤ termPointCap) : (p1Of x).length = 39 := by
+theorem p1Of_length {x : List E} (h : x.length ≤ termPointCap) : (p1Of x).length = 40 := by
   simp [p1Of, padPoint_length h]
 
 theorem eqChain_length (s : E) (as bs : List E) : (eqChain s as bs).length = as.length + 1 := by
@@ -364,17 +367,17 @@ noncomputable def termKids (Lin : Main.Layout) (D : TermData) (b0 : ℕ) : List 
   (List.range Tables.nCommittedCols).map (selKid D) ++
   [fun _ => ⟨fn_idx% «ring_switch_weight», true,
       [ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), ofK (addressOfIndex D.B.ct),
-        D.gtau * word 32 0],
-      [(D.B.zv, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 5)), (D.B.ct, D.coeffs)],
-      Returns [ringWeight D.ringPoint (((p1Of D.x).take (D.τ + 5)).map (1 + ·)) D.coeffs]⟩,
+        D.gtau * slotW],
+      [(D.B.zv, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)), (D.B.ct, D.coeffs)],
+      Returns [ringWeight D.ringPoint (((p1Of D.x).take (D.τ + 6)).map (1 + ·)) D.coeffs]⟩,
     fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 105)), D.sO, ofK (addressOfIndex D.B.oz), ofK (addressOfIndex D.B.pt1),
         D.gm],
       (b0 + 105, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩]
 
 theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).length = 116 := by
-  simp [termKids, Tables.nCommittedCols]
+    (termKids Lin D b0).length = Tables.nCommittedCols + 6 := by
+  simp [termKids]
 
 /-! ## Each callee, complete -/
 
@@ -384,16 +387,16 @@ theorem eqc_pure : coreProgram.PureIn (fn_idx% «eq_prefix_chain» :: eqPrefixRu
 theorem l15_pure : coreProgram.PureIn [fn_idx% «check_opening_terminal_loop0»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
-theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 34) :
-    RangeChecked rd (gen ^ n) (gen ^ 34) := by
-  have h34 : 34 < 2 ^ κ := lt_of_lt_of_le (by norm_num) (Nat.pow_le_pow_right (by norm_num) hκ)
+theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 40) :
+    RangeChecked rd (gen ^ n) (gen ^ 40) := by
+  have h40 : 40 < 2 ^ κ := lt_of_lt_of_le (by norm_num) (Nat.pow_le_pow_right (by norm_num) hκ)
   have l1 := hl n (by omega)
-  have l2 := hl (34 - n) (by omega)
+  have l2 := hl (40 - n) (by omega)
   have a : ∀ a, (gen ^ a).limb 0 * addressOfIndex 0 = addressOfIndex a := fun a => by
     rw [gen_pow_eq_ofK, Main.addr_ofK, Nat.add_zero]
   obtain ⟨t1, h1⟩ := Option.isSome_iff_exists.mp l1
   obtain ⟨t2, h2⟩ := Option.isSome_iff_exists.mp l2
-  exact ⟨gen ^ (34 - n), t1, t2, ⟨gen_pow_isInK n, by rw [a]; exact h1⟩,
+  exact ⟨gen ^ (40 - n), t1, t2, ⟨gen_pow_isInK n, by rw [a]; exact h1⟩,
     by rw [← pow_add, Nat.add_sub_cancel' hn], ⟨gen_pow_isInK _, by rw [a]; exact h2⟩⟩
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
@@ -473,12 +476,12 @@ theorem termKid3 (Lin : Main.Layout) (D : TermData) (b0 : ℕ) (outs : List (Lis
 /-- **The callees read the caller's words, the buffers and `selector_tables`' result.** -/
 theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)
-    (hτ : D.τ + 5 ≤ 34) (hrl : D.ringPoint.length = D.τ + 5) (hcf : D.coeffs.length = 64)
+    (hτ : D.τ + 6 ≤ 34) (hrl : D.ringPoint.length = D.τ + 6) (hcf : D.coeffs.length = 64)
     (hxl : D.x.length ≤ 32) (outs : List (List E × Main.Layout)) :
     RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 31] (termOwn D)) i)
       (fun _ => False) (kidsAt (termKids Lin D b0) [] outs) outs := by
-  have hpl : (p1Of D.x).length = 39 := p1Of_length (by simp only [termPointCap]; omega)
-  have hpt : (padPoint D.x).length = 39 := padPoint_length (by simp only [termPointCap]; omega)
+  have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
+  have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
   have hst : ∀ i, RegionL (Tables.stLin D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)) i → RegionL Lin i := by
     intro i hi
     obtain ⟨q, hq, h⟩ := hi
@@ -541,7 +544,7 @@ theorem termKids_mem (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {rd : Reader}
     (hO : MemL rd (outsL (kidsAt (termKids Lin D b0) [] outs) outs))
     (hst : MemL rd (Tables.stLin D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)))
     (hgt : MemL rd [(D.B.gsq + 34, gTabW)])
-    (hrs : MemL rd [(D.B.zv, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 5)),
+    (hrs : MemL rd [(D.B.zv, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)),
       (D.B.ct, D.coeffs)]) :
     MemL rd (Kid.lins (kidsAt (termKids Lin D b0) [] outs)) := by
   rw [termBuf_eq] at hB

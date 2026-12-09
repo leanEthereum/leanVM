@@ -109,22 +109,22 @@ def oqsOf (s : Oq) (odd : ℕ) (row rows : List FnId) (first loop : FnId) (N : �
 /-- **`opening_queries` is sound with its opened positions named**, in the program `P`, at the
 specialization `name` (loop helper `loop`, first position's function `first`, shape `sh`, the
 level-0 rows' functions `row` and `rows`) at a cap depth `2 ≤ cd ≤ 8` and a level of `n ≥ 1`
-queries: on a memory image of at most `2^32` words, under a call relation `C ≤ Rel` unfolding at
-`V`, a valuation `σ` holding its body on `args` returning `rets`, with `n_last = g^(n - 1)`, the
-records naming positions of depth `pd + cd` and the split tables at `tabs`, its meaning holds for
-some iterations `N` and odd count `odd`, with the positions
+queries: on a table's reader `rd` of a memory image of at most `2^32` words, under a call relation
+`C ≤ Rel` unfolding at `V`, a valuation `σ` holding its body on `args` returning `rets`, with
+`n_last = g^(n - 1)`, the records naming positions of depth `pd + cd` and the split tables at
+`tabs`, its meaning holds for some iterations `N` and odd count `odd`, with the positions
 `oqsOf sh.oq odd row rows first loop N rd σ V`. -/
 def opening_queries_sound_SpecP (P : Program) (row rows : List FnId) (name loop first : FnId)
     (sh : OqShape) : Prop :=
   ∀ (cd n : ℕ), 2 ≤ cd → cd ≤ 8 → 1 ≤ n → n < 2 ^ 32 → ∀ {κ : ℕ}, κ ≤ 32 →
-    ∀ (L : MemoryImage κ) (C : CallRel) (V : FrameMap),
-    UnfoldsVP P L.read C V → CallRel.Le C (P.Rel L.read) →
+    ∀ (L : MemoryImage κ) (rd : Reader), rd.read = L.read → rd.free = false → rd.rows ≤ 2 ^ 30 →
+    ∀ (C : CallRel) (V : FrameMap), UnfoldsVP P rd C V → CallRel.Le C (P.Rel rd) →
     ∀ (fm : Fn) (σ : Val) (args rets : List E), P.find? name = some fm →
-      fm.params.map σ = args → Stmt.HoldsList C L.read σ fm.body False (fun rs ↦ rs = rets) →
-      args.getD 7 0 = gen ^ (n - 1) → QueryRecsOk L.read (args.getD 3 0) n (sh.pd + cd) cd →
-      SplitTabs L.read (args.getD 4 0) →
-      ∃ N odd, MeaningOpeningQueries sh cd n N odd L.read
-        (oqsOf sh.oq odd row rows first loop N L.read σ V) args rets
+      fm.params.map σ = args → Stmt.HoldsList C rd σ fm.body False (fun rs ↦ rs = rets) →
+      args.getD 7 0 = gen ^ (n - 1) → QueryRecsOk rd (args.getD 3 0) n (sh.pd + cd) cd →
+      SplitTabs rd (args.getD 4 0) →
+      ∃ N odd, MeaningOpeningQueries sh cd n N odd rd
+        (oqsOf sh.oq odd row rows first loop N rd σ V) args rets
 
 /-- Every deployed specialization of `opening_queries` is sound with its opened positions
 named. -/

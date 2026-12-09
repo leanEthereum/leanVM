@@ -272,7 +272,7 @@ loop's route R form its E form's.
 `VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHypL5_of_vs`:
 `MainExactHypL5` from it (`mainGoalsRR_l5E`); `vsExactHyp_of`: `VsExactHyp` from `verify_sub`'s callees with computed
 hints exact (`VsKidsExact`, `verifySubGoalsTBR_deployedE`). `mainExactHypL5_of_vk`: `MainExactHypL5` from
-`verify_keccak`'s trees exact alone (`vs_kids_exact_of_vk`).
+`verify_keccak`'s and `verify_shift`'s trees exact alone (`vs_kids_exact_of_vk`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -368,10 +368,11 @@ theorem mainExactHypL5_of_kids
     (hK : B1.VerifySub.VsKidsExact B2C.fs B2C.cert 16 Count.vsWordsOs vkBound) : MainExactHypL5 :=
   mainExactHypL5_of_vs (vsExactHyp_of hK)
 
-/-- **The children's loop, every node exact**, given `verify_keccak`'s trees exact: `verify_sub`'s other callees by
-`vs_kids_exact_of_vk`. -/
-theorem mainExactHypL5_of_vk (hvk : B1.VerifySub.VkCompleteAtBKE B2C.fs B2C.cert 16 vkBound) : MainExactHypL5 :=
-  mainExactHypL5_of_kids (B1.VerifySub.vs_kids_exact_of_vk B2C.runsInj hvk)
+/-- **The children's loop, every node exact**, given `verify_keccak`'s and `verify_shift`'s trees exact:
+`verify_sub`'s other callees by `vs_kids_exact_of_vk`. -/
+theorem mainExactHypL5_of_vk (hvk : B1.VerifySub.VkCompleteAtBKE B2C.fs B2C.cert 16 vkBound)
+    (hvsh : B1.VerifySub.VshKidExact B2C.fs B2C.cert 16 Count.vsWordsOs) : MainExactHypL5 :=
+  mainExactHypL5_of_kids (B1.VerifySub.vs_kids_exact_of_vk B2C.runsInj hvk hvsh)
 
 end
 end LeanVM.Guest.Budget

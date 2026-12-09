@@ -107,10 +107,12 @@ theorem loadsEv_mem {σ : Val} {q : V × ℕ} (h : q ∈ F.pre.flatMap (loadsEv 
   obtain ⟨s, hs, hq⟩ := List.mem_flatMap.mp h
   have hld : ∀ t : Stmt, Stmt.loadS t = some q → ∃ d, t = .atom (.load d q.1 q.2) := by
     intro t ht
-    match t, ht with
-    | .atom (.load d p off), ht =>
-      simp only [Stmt.loadS, Option.some.injEq] at ht
-      subst ht; exact ⟨d, rfl⟩
+    cases t with
+    | atom a =>
+      cases a <;> simp only [Stmt.loadS, reduceCtorEq] at ht
+      simp only [Option.some.injEq] at ht
+      subst ht; exact ⟨_, rfl⟩
+    | _ => simp only [Stmt.loadS, reduceCtorEq] at ht
   rw [F.hevL]
   cases s with
   | ite c z n =>
@@ -386,7 +388,7 @@ theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.lengt
   -- one memory holding the layout, where there is one
   obtain ⟨rdS, hS⟩ : ∃ rdS : ℕ → Reader, ∀ fp, (∃ rd, LowDef κ rd ∧ MemL rd (L fp)) →
       LowDef κ (rdS fp) ∧ MemL (rdS fp) (L fp) :=
-    ⟨fun fp ↦ if h : ∃ rd, LowDef κ rd ∧ MemL rd (L fp) then h.choose else fun _ ↦ none,
+    ⟨fun fp ↦ if h : ∃ rd, LowDef κ rd ∧ MemL rd (L fp) then h.choose else Reader.freeOf fun _ ↦ none,
       fun fp h ↦ by simp only [h, ↓reduceDIte]; exact h.choose_spec⟩
   refine ⟨fun fp ↦ F.σ (rdS fp) (w fp) args, fun fp rd0 hl0 hL0 ↦ ?_⟩
   beta_reduce

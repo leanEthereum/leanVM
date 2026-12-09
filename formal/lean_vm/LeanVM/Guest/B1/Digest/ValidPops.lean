@@ -44,9 +44,10 @@ theorem valid_holds {f : FnId} {σ : Val} {bufs : List ℕ} {ks : List Tree} {ar
 
 /-! ## Atoms -/
 
-/-- An atom's witness hint, its stream and destination. -/
+/-- An atom's witness hint, its stream and destination (a `KECCAK` hinted value's none). -/
 def atomWit : Atom → List (String × Dest)
   | .hint (.witness s d) => [(s, d)]
+  | .hint (.keccakFree s) => [(s, .stack [])]
   | _ => []
 
 theorem atom_pops (σ : Val) (a : Atom) : a.pops rd σ = (atomWit a).map fun p => (p.1, p.2.words rd σ) := by

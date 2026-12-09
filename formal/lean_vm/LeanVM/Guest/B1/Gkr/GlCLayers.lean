@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Gkr.GlLayerS
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
@@ -71,7 +71,7 @@ def glcXj (x0 c0 p : ℕ) : ℕ := if p = 0 then x0 else c0 + 2 * p - 1
 def glcStep (o : ℕ) (hd : List V) (x0 c0 p : ℕ) : List Stmt :=
   (if p = 0 then [] else [.atom (.const (.n (c0 + 2 * p - 2)) (word 2 0)),
       .atom (.mul (.n (c0 + 2 * p - 1)) (.n (glcXj x0 c0 (p - 1))) (.n (c0 + 2 * p - 2)))]) ⧺
-  [.call (glName p o) (hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8]) []]
+  [.call (glLayerName p o) (hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8]) []]
 
 /-- Calls `0 .. r - 1`. -/
 def glcChain (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List Stmt :=
@@ -166,7 +166,7 @@ theorem holds_glcChain {o : ℕ} {hd : List V} {x0 : ℕ} {X : E} (hX : σ (.n x
     {c0 : ℕ} :
     ∀ (r : ℕ) {next : Prop},
       (∀ p, 1 ≤ p → p < r → σ (.n (c0 + 2 * p - 2)) = gen ∧ σ (.n (c0 + 2 * p - 1)) = X * gen ^ p) →
-      (∀ p < r, C (glName p o) (hd.map σ ++ [X * gen ^ p, σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)])
+      (∀ p < r, C (glLayerName p o) (hd.map σ ++ [X * gen ^ p, σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)])
         []) → next → Stmt.HoldsList C rd σ (glcChain o hd x0 c0 r) next kret
   | 0, _, _, _, hn => hn
   | r + 1, next, hc, hcall, hn => by
@@ -181,7 +181,7 @@ theorem holds_glcChain {o : ℕ} {hd : List V} {x0 : ℕ} {X : E} (hX : σ (.n x
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil,
       glcStep]
     rw [holdsList_append]
-    have hcl : Stmt.HoldsList C rd σ [.call (glName r o) (hd ++ [.n (glcXj x0 c0 r), .n 5, .n 6,
+    have hcl : Stmt.HoldsList C rd σ [.call (glLayerName r o) (hd ++ [.n (glcXj x0 c0 r), .n 5, .n 6,
         .n 7, .n 8]) []] next kret := by
       simp only [Stmt.HoldsList, Stmt.Holds, List.map_append, List.map_cons, List.map_nil, hxj r (by omega)]
       exact ⟨hcall r (by omega), hn⟩
@@ -198,7 +198,7 @@ end Sem
 
 /-- **Layer `j`'s relation**: `gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j/4)`, `x_j = g^j`. -/
 def GlLay (rd : Reader) (o : ℕ) (layers rounds pts start gmu tabs stream : E) (j : ℕ) : Prop :=
-  coreProgram.Rel rd (glName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start, gmu,
+  coreProgram.Rel rd (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start, gmu,
     tabs, stream] []
 
 theorem glc_pow4 (m : ℕ) : gen ^ m * gen ^ m * (gen ^ m * gen ^ m) = gen ^ (4 * m) := by ring

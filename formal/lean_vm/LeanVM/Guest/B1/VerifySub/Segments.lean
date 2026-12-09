@@ -123,7 +123,7 @@ theorem readSizes_inv {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     ∃ (logMem : ℕ) (rowsN : List ℕ),
       st.stream = (eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat r]) ++ st'.stream ∧
       L = Tables.layoutOf bytecode logMem rowsN ∧ 1 ≤ logMem ∧ logMem ≤ 30 ∧
-      rowsN.length = 6 ∧ (∀ n ∈ rowsN, n ≤ 2 ^ 30) ∧ 1 ≤ r ∧ r ≤ 4 ∧
+      rowsN.length = Tables.nTables ∧ (∀ n ∈ rowsN, n ≤ 2 ^ 30) ∧ 1 ≤ r ∧ r ≤ 4 ∧
       Whir.minLogStack ≤ L.stackLog ∧ L.stackLog ≤ Whir.maxLogStack := by
   rw [readAnnouncedSizes_eq] at h
   simp only [VerifierProgram.bind_eq] at h
@@ -159,7 +159,7 @@ theorem readSizes_inv {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     split at hcond
     · rename_i hc
       obtain ⟨-, h16, h30, hall30, -, hlen⟩ := hc
-      have hlen' : rowsN.length = 6 := by rw [hlen]; rfl
+      have hlen' : rowsN.length = Tables.nTables := by rw [hlen]; rfl
       have hr30 : ∀ n ∈ rowsN, n ≤ 2 ^ 30 := by simpa using hall30
       have hLe := buildLayout_eq hbl h16 h30 hlen' hr30
       rw [hL'] at hLe
@@ -324,18 +324,22 @@ theorem commitStack_runId {μ r lanes : ℕ} {st : TypedState} {u : Unit}
 /-! ## The segments -/
 
 /-- The carried sponge the child's run starts from. -/
-def seedFs (iv pi : Digest256) : Fs := ⟨capOf (keccakF1600 (seedInput iv pi)), []⟩
+def seedFs (iv pi : Digest256) : Fs := ⟨keccakF1600 (seedInput iv pi), []⟩
 
-/-- The announced words: the memory's log-size, the six row counts, the rate. -/
+/-- The announced words: the memory's log-size, the row counts, the rate. -/
 def sizeWords (logMem : ℕ) (rowsN : List ℕ) (rate : ℕ) : List E :=
   eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat rate]
+
+/-- The claims on `KECCAK`'s virtual columns, which `keccakPhaseClaims` gives the shift. -/
+def keccakVirt (claims : List ColumnClaim) : List ColumnClaim :=
+  claims.filter fun c ↦ c.column ∈ keccakVirtualColumns
 
 /-- **An honest child's accepted run, cut into `verify_sub`'s segments** (`pi` the child's
 statement's digest): the announced sizes, the stack's root, the out-of-domain sample, the bus's
 challenges, its GKR, the tables, the Keccak reduction, the ring switch, then the stacked opening
 from the batching challenge's state. -/
 structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type where
-  /-- The memory's log-size, the six tables' row counts, the rate. -/
+  /-- The memory's log-size, the tables' row counts, the rate. -/
   logMem : ℕ
   rowsN : List ℕ
   rate : ℕ
@@ -344,7 +348,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   hlayout : layout = Tables.layoutOf bytecode logMem rowsN
   hlm1 : 1 ≤ logMem
   h30 : logMem ≤ 30
-  hrowsL : rowsN.length = 6
+  hrowsL : rowsN.length = Tables.nTables
   hrows30 : ∀ n ∈ rowsN, n ≤ 2 ^ 30
   hr1 : 1 ≤ rate
   hr4 : rate ≤ 4
@@ -385,7 +389,21 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   xsK : List E
   kc : List ColumnClaim × List E × List E
   s6 : Fs
-  runK : RunsTo (keccakPhaseClaims claims) s5 xsK kc s6
+  runK : RunsTo (keccakPhaseClaims layout claims) s5 xsK kc s6
+  /-- The same segment cut in two: the shift's run, then the reduction's. -/
+  xsSh : List E
+  sh : List E × (List E × E) × (List E × E)
+  sSh : Fs
+  runSh : RunsTo (verifyShift ((keccakVirt claims).headD default).point
+    ((List.range keccakOutputWords).map fun w ↦ ((keccakVirt claims).map (·.value)).getD w 0)
+    ((List.range keccakInputWords).map fun v ↦
+      ((keccakVirt claims).map (·.value)).getD (keccakInw - keccakOut + v) 0)
+    ((List.range keccakPrevWords.length).map fun p ↦
+      ((keccakVirt claims).map (·.value)).getD (keccakPrev - keccakOut + p) 0)) s5 xsSh sh sSh
+  xsKk : List E
+  runKk : RunsTo (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) sh.1 sh.2.1 sh.2.2) sSh xsKk
+    (kc.2.1, kc.2.2) s6
+  hxsK : xsK = xsSh ++ xsKk
   /-- The ring switch. -/
   xsR : List E
   rs : E × (List E → E)
@@ -401,7 +419,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   roots' : List (Digest256 × ℕ × ℕ × ℕ)
   runW : Whir.RunsWith (Whir.whirOpen layout.stackLog rate
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1))
-    ⟨capOf s7.perm, []⟩ xsW (Coverage.childOpenings bytecode iv c)
+    ⟨s7.perm, []⟩ xsW (Coverage.childOpenings bytecode iv c)
     [(root, Whir.stackRow layout.stackLog rate layout.stackLanes)] w s' roots'
   agreeW : Whir.StepsAgree layout.stackLog rate layout.stackLanes
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1) s7.perm xsW
@@ -504,7 +522,27 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   -- the Keccak reduction
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
-    seg_runsTo (noCommit_keccakPhaseClaims _) (endsAny_keccakPhaseClaims _).clear hg6 hG
+    seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
+  -- the shift and the reduction
+  unfold keccakPhaseClaims at hG
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq] at hG
+  obtain ⟨-, hG⟩ := runId_require_bind hG
+  obtain ⟨sh, stSh, hSh, hG⟩ := runId_bind_some hG
+  obtain ⟨xsSh, hxsSh, -, -, hgSh, runSh⟩ :=
+    seg_runsTo (noCommit_verifyShift _ _ _ _) (endsAny_verifyShift _ _ _ _).clear hg6 hSh
+  obtain ⟨i1, o1, n1⟩ := sh
+  obtain ⟨kp, stKk, hKk, hG⟩ := runId_bind_some hG
+  obtain ⟨xsKk, hxsKk, -, -, -, runKk⟩ :=
+    seg_runsTo (noCommit_verifyKeccak _ _ _ _) (endsAny_verifyKeccak _ _ _ _).clear hgSh hKk
+  obtain ⟨pt, sl⟩ := kp
+  obtain ⟨hkc, hst7⟩ := runId_ret_inv hG
+  subst hst7
+  have e : (pt, sl) = (kc.2.1, kc.2.2) := by rw [hkc]
+  rw [e] at runKk
+  have hxsK2 : xsK = xsSh ++ xsKk := by
+    have e := hxsK
+    rw [hxsSh, hxsKk, ← List.append_assoc] at e
+    exact (List.append_cancel_right e).symm
   -- the ring switch
   obtain ⟨rs, st8, hH, h⟩ := runId_bind_some h
   obtain ⟨xsR, hxsR, hO8, hR8, hg8, runR⟩ :=
@@ -523,7 +561,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     rw [Keccak.squeeze_id st8.sponge hg8, perm_eq hc8]
     rfl
   rw [hsq] at hW hacc
-  have hcS : (⟨capOf s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
+  have hcS : (⟨s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have hO : st8.openings = Coverage.childOpenings bytecode iv c := by
     rw [hO8, hO7, hO6, hO5, hO4, hO3, hoB, hO1]; rfl
   have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackRow L.stackLog r L.stackLanes)] := by
@@ -561,7 +599,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
     hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
-    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsR, rs, s7, runR, hcl, stream8, w, _, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩⟩
   have h0 : Coverage.childStream bytecode iv c =

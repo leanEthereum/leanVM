@@ -370,7 +370,7 @@ theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
   · -- each loop
     have hb7 := List.mem_range.mp hb'
     refine pureB_loop daPure (by interval_cases b <;> simp [daPureSet, offKid, offLoopName])
-      (fun rd hm => offLoop_rel hb7 (reads_of_memL hm List.mem_cons_self)
+      (fun rd _ hm => offLoop_rel hb7 (reads_of_memL hm List.mem_cons_self)
         (reads_of_memL hm (List.mem_cons_of_mem _ List.mem_cons_self))) (hT b hb7)
       (Nat.two_pow_pos b) (by
         have : 2 ^ b ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)

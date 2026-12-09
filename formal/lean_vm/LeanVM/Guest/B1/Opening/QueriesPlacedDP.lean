@@ -274,7 +274,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
       (fun _ => (List.range N).flatMap (oqPosE s slot tie (oqQW qs rows sibs))) := by
   refine CompleteAtEP.of_eq fun fp ↦ ?_
   set lb := fp + fs name with hlb
-  set c0 := cert loop (.n (oqDig s oqB0 true)) with hc0
+  set c0 := cert loop (.n (oqDig s oqB0)) with hc0
   set ra : ℕ → ℕ := fun j ↦ lb + (N + 2) + j * fs loop + c0 with hra
   set W := oqQW qs rows sibs with hW
   have hfitL : c0 + oqL s ≤ fs loop := oqRun_fit hfit hfl (A := oqA0 s) (by
