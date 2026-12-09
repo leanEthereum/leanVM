@@ -192,6 +192,13 @@ build() {
   fi
 }
 
+# Any warning of lean_vm's own files in the log $1, by the paths Lake prints for its three source folders. Every
+# other warning is an error there (`warningAsError`), so one left is an import's deprecation, whose first line is the
+# deprecation's message when it has one, not "has been deprecated".
+lean_vm_warned() {
+  grep -E "^warning: (LeanVM|tests/LeanVMTests|cli)/" "$1"
+}
+
 # Check the listed declarations in the workspace that built them, or in lean_vm's workspace
 # after `together`.
 axioms_in=""
@@ -401,7 +408,8 @@ together() {
   step "all six projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt" ||
+    lean_vm_warned "$log/build.txt"; then
     fail "deprecated API"
   fi
   # Not `Statement`: it builds on its own, in a workspace with no package (`statement`), where nothing
@@ -413,7 +421,10 @@ together() {
 executables() {
   once executables || return 0
   step "lean_vm: the executables"
-  python3 -I lake-build.py lean_vm "${EXES[@]}"
+  python3 -I lake-build.py lean_vm "${EXES[@]}" 2>&1 | tee "$log/exes.txt"
+  if lean_vm_warned "$log/exes.txt"; then
+    fail "lean_vm: deprecated API"
+  fi
   touch "$log/exes.ok"
 }
 
@@ -429,7 +440,10 @@ lean_vm() {
   # (`LeanVM.lean`'s `#guard_msgs`).
   if once "build:lean_vm"; then
     step "lean_vm: build, its modules admitted by memory"
-    python3 -I lake-build.py lean_vm LeanVM LeanVMTests
+    python3 -I lake-build.py lean_vm LeanVM LeanVMTests 2>&1 | tee "$log/build.txt"
+    if lean_vm_warned "$log/build.txt"; then
+      fail "lean_vm: deprecated API"
+    fi
   fi
   # The end theorems, and the lean_vm theorems `lean_vm/axiom-pins.txt` lists.
   local pins
