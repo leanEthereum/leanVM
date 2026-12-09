@@ -135,6 +135,10 @@ ALLOWED = {
         "a script that prints the decoder tables' entries",
     ("formal/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
         "a script that prints the decoder tables' inputs",
+    ("formal/lean_vm/scripts/decoder-owners.lean", "run_meta"):
+        "a script that prints the values owning leanXMSS's reader's names; it adds nothing",
+    ("formal/lean_vm/scripts/decoder-owners-sphincs.lean", "run_meta"):
+        "a script that prints the values owning leanSPHINCS's reader's names; it adds nothing",
     ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
         "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
     ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
