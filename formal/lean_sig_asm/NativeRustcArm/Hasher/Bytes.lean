@@ -4,12 +4,13 @@ public import NativeRustcArm.Spec.Keccak
 public import Elf.Arm.Sym
 
 /-!
-# Bytes in memory, for `Hasher::update` and `Hasher::finalize`
+# Bytes in memory, for `Hasher::update`, `Hasher::finalize` and `keccak256::hash`
 
 The bytes `bytesOf` reads (`getD_bytesOf`, `bytesOf_of_bytesAt`, `bytesOf_congr`,
 `bytesOf_add`), the bytes of a write (`getD_writeAt`), of stored and loaded 64-bit values
-(`wordBytes_ofBitVec`, `byteOf_xor`, `byteOf_ofBytes`), of `xorBlock` (`getD_xorBlock`), and the
-addresses a range holds (`inRange_add_iff`).
+(`wordBytes_ofBitVec`, `byteOf_xor`, `byteOf_ofBytes`), of `xorBlock` (`getD_xorBlock`), of the
+final block (`getD_finalBlock`) and of the XORs the executor computes (`byteOf_eorW32`,
+`byteOf_eorW64`), and the addresses a range holds (`inRange_add_iff`).
 -/
 
 namespace NativeRustcArm.Hasher
@@ -112,6 +113,12 @@ theorem bytesOf_add (d : DataMem) (a : BitVec 64) {c t n : Nat} (h : c + t ≤ n
 theorem toNat_add_ofNat' {a : BitVec 64} {i : Nat} (h : a.toNat + i < 2 ^ 64) :
     (a + BitVec.ofNat 64 i).toNat = a.toNat + i := by
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+theorem toNat_sub_ofNat' {a : BitVec 64} {j : Nat} (h : j ≤ a.toNat) :
+    (a - BitVec.ofNat 64 j).toNat = a.toNat - j := by
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  have := a.isLt
   omega
 
 /-- **The bytes a range from `a + o` holds**, as offsets from `a`. -/
@@ -316,6 +323,75 @@ theorem getD_xorBlock (st blk : List UInt8) {j : Nat} (hj : j < 200) :
   · rw [ite_pos' (by omega), ite_pos' h, littleEndianLane_eq, littleEndianLane_eq, ← laneOf_xor,
       laneOf_byte _ (by omega), hj8]
   · rw [ite_neg' (by omega), ite_neg' h, littleEndianLane_eq, laneOf_byte _ (by omega), hj8]
+
+/-! ## The final block, XORs and small values -/
+
+theorem getD_modify (l : List UInt8) (i j : Nat) (f : UInt8 → UInt8) :
+    (l.modify i f).getD j 0 = if j = i ∧ j < l.length then f (l.getD j 0) else l.getD j 0 := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_modify]
+  by_cases h : j < l.length
+  · rw [List.getElem?_eq_getElem h]
+    by_cases hij : j = i
+    · subst hij
+      simp [h]
+    · simp [hij, Ne.symm hij]
+  · rw [List.getElem?_eq_none (by omega)]
+    simp [h]
+
+/-- **A byte of the final block**: the remaining byte, or `0`, XOR `PAD_FIRST` after them, XOR
+`PAD_LAST` at the end. -/
+theorem getD_finalBlock {T : List UInt8} (hT : T.length < 136) {j : Nat} (hj : j < 136) :
+    (finalBlock T).getD j 0 =
+      ((if j < T.length then T.getD j 0 else 0) ^^^ (if j = T.length then 1 else 0)) ^^^
+        (if j = 135 then 0x80 else 0) := by
+  have hl : (T ++ List.replicate (136 - T.length) 0).length = 136 := by simp; omega
+  have hpad : (T ++ List.replicate (136 - T.length) 0).getD j 0 = if j < T.length then T.getD j 0
+      else 0 := by
+    simp only [List.getD_eq_getElem?_getD]
+    by_cases h : j < T.length
+    · rw [List.getElem?_append_left h, ite_pos' h]
+    · rw [List.getElem?_append_right (by omega), List.getElem?_replicate, ite_neg' h]
+      split <;> rfl
+  rw [finalBlock, getD_modify, List.length_modify, hl, getD_modify, hl, hpad]
+  by_cases h2 : j = 135
+  · rw [ite_pos' ⟨h2, hj⟩, ite_pos' h2]
+    by_cases h1 : j = T.length
+    · rw [ite_pos' ⟨h1, hj⟩, ite_pos' h1]
+    · rw [ite_neg' (fun h => h1 h.1), ite_neg' h1, UInt8.xor_zero]
+  · rw [ite_neg' (fun h => h2 h.1), ite_neg' h2, UInt8.xor_zero]
+    by_cases h1 : j = T.length
+    · rw [ite_pos' ⟨h1, hj⟩, ite_pos' h1]
+    · rw [ite_neg' (fun h => h1 h.1), ite_neg' h1, UInt8.xor_zero]
+
+/-- Byte 0 of a 32-bit XOR. -/
+theorem byteOf_eorW32 (x y : BitVec 64) :
+    byteOf (BinOp.apply .eor .W32 x y) 0 = byteOf x 0 ^^^ byteOf y 0 := by
+  apply UInt8.toNat_inj.mp
+  simp only [BinOp.apply, ext, low, byteOf, UInt8.toNat_ofNat', UInt8.toNat_xor, Nat.mul_zero,
+    Nat.pow_zero, Nat.div_one]
+  apply Nat.eq_of_testBit_eq
+  intro j
+  simp only [Nat.testBit_mod_two_pow, BitVec.toNat_setWidth, BitVec.toNat_xor, Nat.testBit_xor,
+    BitVec.take, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
+  by_cases hj : j < 8
+  · simp [hj, show j < 32 by omega, show j < 64 by omega]
+  · simp [hj]
+
+/-- The byte `t` of the value of bytes `bs`. -/
+theorem byteOf_ofNat_ofBytes (bs : List UInt8) (hn : bs.length ≤ 8) (t : Nat) :
+    byteOf (BitVec.ofNat 64 (Nat.ofBytes bs)) t = bs.getD t 0 := by
+  have := byteOf_ofBytes_of_le bs hn t
+  rwa [ofBytes_natCast, BitVec.ofInt_natCast] at this
+
+theorem byteOf_eorW64 (x y : BitVec 64) (t : Nat) :
+    byteOf (BinOp.apply .eor .W64 x y) t = byteOf x t ^^^ byteOf y t := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  exact byteOf_xor x y t
+
+theorem byteOf_ofNat_lt (c : Nat) (hc : c < 256) : byteOf (BitVec.ofNat 64 c) 0 = UInt8.ofNat c := by
+  simp only [byteOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+  congr 1
+  omega
 
 /-! ## The model -/
 

@@ -38,16 +38,6 @@ end
 
 public section
 
-theorem byteOf_eorW64 (x y : BitVec 64) (t : Nat) :
-    byteOf (BinOp.apply .eor .W64 x y) t = byteOf x t ^^^ byteOf y t := by
-  simp only [BinOp.apply, low_W64, ext_W64]
-  exact byteOf_xor x y t
-
-theorem byteOf_ofNat_lt (c : Nat) (hc : c < 256) : byteOf (BitVec.ofNat 64 c) 0 = UInt8.ofNat c := by
-  simp only [byteOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  congr 1
-  omega
-
 variable [Host] {k : Nat}
 
 /-- **`PAD_FIRST`.** -/
