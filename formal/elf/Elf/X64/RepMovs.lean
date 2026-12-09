@@ -23,7 +23,7 @@ abbrev repMovsq : Directive := .instr (.regular .W64 .W64 (.movs true))
 namespace SState
 
 /-- One iteration of `rep movsq`: the word at RSI to RDI, both pointers 8 up, RCX one down. -/
-def movsqStep (S : SState) : Option SState := do
+@[expose] def movsqStep (S : SState) : Option SState := do
   let src ← S.reg .rsi
   let dst ← S.reg .rdi
   let cnt ← S.reg .rcx
@@ -33,12 +33,12 @@ def movsqStep (S : SState) : Option SState := do
     (some (mkAdd64 dst (.lit 8)))).setReg .rcx (some (mkSub64 cnt (.lit 1))))
 
 /-- `n` iterations of `rep movsq`. -/
-def movsqIter : Nat → SState → Option SState
+@[expose] def movsqIter : Nat → SState → Option SState
   | 0, S => some S
   | n + 1, S => S.movsqStep.bind (movsqIter n)
 
 /-- **`rep movsq`** of the count RCX holds, a literal. -/
-def repMovsq (S : SState) : Option SState :=
+@[expose] def repMovsq (S : SState) : Option SState :=
   match S.reg .rcx with
   | some (.lit n) => if n < 2 ^ 64 then S.movsqIter n else none
   | _ => none
