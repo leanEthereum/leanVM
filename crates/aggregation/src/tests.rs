@@ -4,8 +4,8 @@ use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, byte
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{
-    FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, digit_hints, lean_sphincs_hints, lean_xmss_ends, lean_xmss_hints,
-    value_cells, wots_stream,
+    FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, WOTS_STREAM, digit_hints, lean_sphincs_hints, lean_xmss_ends,
+    lean_xmss_hints, value_cells, wots_stream,
 };
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
@@ -484,31 +484,62 @@ fn forged_lean_sphincs_hints_are_rejected() {
     }
 }
 
-/// A leanXMSS signature's leaf index, codeword and hashed values are bound in-circuit: a node whose hints change the
-/// index, dispatch a path window other than the index's, dispatch a digit group other than the digest's, or flip a bit
-/// of the randomizer, a chain's start, a sibling, a cell of the stream or of the claim fails the guest's run.
+/// A leanXMSS signature's leaf index, codeword and hashed values are bound in-circuit: a node whose hints change a
+/// byte of the index or move all of it consistently, dispatch a path window other than the index's, dispatch a digit
+/// group other than the digest's, or flip a bit of the randomizer, a chain's start, the end of a chain walked or not, a
+/// sibling, the stream's padding or a cell of the claim fails the guest's run.
 #[test]
 fn forged_lean_xmss_hints_are_rejected() {
+    use lean_xmss::internals::*;
     let signers = get_signers::<StableProver>(1);
-    // The first chain the guest walks: a chain at its last digit is its own end, its value unread.
-    let walked = {
-        use lean_xmss::internals::*;
-        let (pk, message, sig) = &signers[0];
-        let (p, e) = (pk_public_param(pk), sig.leaf_index());
-        let x = codeword(&message_digest(sig_randomizer(sig), p, pk_root(pk), e, message)).unwrap();
-        x.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap()
-    };
-    let forgeries: [Forgery; 9] = [
+    let (pk, message, sig) = &signers[0];
+    let (p, e) = (pk_public_param(pk), sig.leaf_index());
+    let x = codeword(&message_digest(sig_randomizer(sig), p, pk_root(pk), e, message)).unwrap();
+    // A chain at its last digit is its own end, its value unread; the guest walks the others.
+    let walked = x.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap();
+    let unwalked = x.iter().position(|&digit| usize::from(digit) == CHAIN_LEN - 1).unwrap();
+    let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[0] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F128::new(1 << 15, 0)),
         Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", walked)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_sib", 5)[0] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[40] += F128::new(0, 1 << 60)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[WOTS_STREAM - 1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[WOTS_STREAM - 1] += F128::new(0, 1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_claim", 0)[0] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_claim", 0)[2] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_claim", 0)[3] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_claim", 0)[4] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_claim", 0)[7] += F128::new(1 << 48, 0)),
     ];
+    for k in 1..4 {
+        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_index", 0)[k] += F128::ONE));
+        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_windows", 0)[k] *= count(1)));
+    }
+    for bit in [0, 7, 8, 15, 16, 23, 24, 31] {
+        let (moved, path) = (e ^ 1 << bit, forge_path_index(e ^ 1 << bit));
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            path(hints);
+            hints.entry_mut("lx_index", 0)[0] = F128::new(moved.into(), 0);
+        }));
+    }
+    for group in [7, 8, 15, 16, 17] {
+        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_digits", 0)[group] *= count(1)));
+    }
+    // Byte `b` of chain `i`'s end, the input's byte `40 + 18 i + b`: stream cell `m` holds bytes `40 + 16 m` on.
+    for (i, b) in [walked, unwalked].into_iter().flat_map(|i| [0, 9, 17].map(|b| (i, b))) {
+        let (m, at) = ((18 * i + b) / 16, (18 * i + b) % 16);
+        let bit = if at < 8 { F128::new(1 << (8 * at), 0) } else { F128::new(0, 1 << (8 * (at - 8))) };
+        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_stream", 0)[m] += bit));
+    }
+    for z in [0, 7, 8, 31] {
+        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_sib", z)[1] += F128::ONE));
+    }
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], signers.clone(), vec![], &[]);
     }
