@@ -118,7 +118,7 @@ impl PublicKey {
 /// A leanXMSS secret key.
 ///
 /// - Building it is slow ([`Self::generate`]): build it once and keep its cache.
-/// - It keeps the upper levels of its tree: about 128 MiB for the specification's key.
+/// - It keeps the upper levels of its tree: about 144 MiB for the specification's key.
 /// - The key holds no record of used leaf indices: the caller must keep one.
 ///
 /// Its memory is not zeroized on drop.
