@@ -302,6 +302,7 @@ elf_checks() {
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
 modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
 elf() {
+  local axioms_in=""
   no_escapes elf
   lakefiles
   build elf '(Elf|RustcIngest)'
