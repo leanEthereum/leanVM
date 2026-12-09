@@ -16,6 +16,7 @@ public import NativeRustcX64.Mem.Memset
 public import NativeRustcX64.KeccakF.Spec
 public import NativeRustcX64.Hasher.Update
 public import NativeRustcX64.Hasher.Finalize
+public import NativeRustcX64.Hasher.Hash
 public import Elf.X64.Restrict
 public import Elf.X64.Frame
 
@@ -23,8 +24,8 @@ public import Elf.X64.Frame
 # The rustc-compiled leanXMSS verifier on x86-64 is correct
 
 `NativeRustcX64.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
-`Hasher::finalize`) as the host's program: from `xmss_verify`'s entry with the raw public key
-(`rdi`, 32 bytes), message (`rsi`, 32 bytes), and signature (`rdx`, 1556 bytes), with its ABI
+`Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry with the
+raw public key (`rdi`, 36 bytes), message (`rsi`, 36 bytes), and signature (`rdx`, 1894 bytes), with its ABI
 stack, round constants and loader-provided GOT slots in place, the machine returns
 `LeanXmss.verifyWithKeccak` of the bytes in RAX, RSP 8 above, preserving its callee-saved
 registers, its vector registers, the direction flag and every byte outside its stack
@@ -43,13 +44,13 @@ open NativeRustc NativeRustc.Keccak NativeRustcX64.XmssVerifyProof Native.Keccak
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Byte length of a leanXMSS public key (the root, then `P`). -/
-abbrev pkSize : Nat := 32
+abbrev pkSize : Nat := 36
 
 /-- Byte length of a leanXMSS message. -/
-abbrev msgSize : Nat := 32
+abbrev msgSize : Nat := 36
 
 /-- Byte length of a leanXMSS signature. -/
-abbrev sigSize : Nat := 1556
+abbrev sigSize : Nat := 1894
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -60,7 +61,7 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `xmss_verify` and its callees (5,456 bytes). -/
+/-- Total stack bytes below entry RSP used by `xmss_verify` and its callees. -/
 abbrev xmssStackSize : Nat := xmssStack
 
 /-- The bytes rustc's assembly holds at the round-constants label. -/
@@ -98,7 +99,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem xmssStackSize_eq : xmssStackSize = 5456 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 6368 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
@@ -137,7 +138,7 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
 
 /-- **The rustc-compiled leanXMSS verifier is correct** (x86-64). -/
 theorem verify_correct
-    -- 1. Loaded program: a Kraken `Host` containing `xmss_verify` and its five callees.
+    -- 1. Loaded program: a Kraken `Host` containing `xmss_verify` and its six callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Xmss.XmssVerify.code kVerify)
     {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -145,7 +146,8 @@ theorem verify_correct
     {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Byte inputs (32 B pk, 32 B msg, 1556 B sig).
+    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -199,6 +201,7 @@ theorem verify_correct
   have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
   have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
   have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
+  have hnoHash : Common.Hash.code.all noZmmsDf = true := Common.Hash.code_noZmmsDf
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
@@ -224,7 +227,8 @@ theorem verify_correct
     (hVerify.toStripZmmsDf hnoVerify)
     (@callees (stripZmmsDfHost host) _ (hMemcpy.toStripZmmsDf hnoMemcpy)
       _ (hMemset.toStripZmmsDf hnoMemset) _ (hKeccakF.toStripZmmsDf hnoKeccakF)
-      _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize))
+      _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize)
+      _ (hHash.toStripZmmsDf hnoHash))
     (@parse_spec (stripZmmsDfHost host))
     (@digest_spec (stripZmmsDfHost host))
     (@codeword_spec (stripZmmsDfHost host))
@@ -240,7 +244,7 @@ theorem verify_correct
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined
-    -- 1. Loaded program: a Kraken `Host` containing `xmss_verify` and its five callees.
+    -- 1. Loaded program: a Kraken `Host` containing `xmss_verify` and its six callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Xmss.XmssVerify.code kVerify)
     {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -248,7 +252,8 @@ theorem verify_confined
     {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Byte inputs (32 B pk, 32 B msg, 1556 B sig).
+    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -274,7 +279,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame plus 8-byte return address at entry RSP.
       (stackBottomAddr initState xmssStackSize, xmssStackSize + retAddrSize),
-      -- Caller input buffers (pk: 32 B, msg: 32 B, sig: 1556 B).
+      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 1894 B).
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       -- Read-only program table (.rodata: the Keccak round constants).
       (roundConstsAddr, roundConstsSize),
@@ -327,7 +332,7 @@ theorem verify_confined
       (by simp [allowedRegions]) (by unfold retAddrSize; omega), ← haddr]
     exact hRetAddr i hi
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
-  exact verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+  exact verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash
     pkBytes msgBytes sigBytes confinedState retAddr hs hRetConfined
     (hRoundConsts.restrict (by simp [allowedRegions]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))

@@ -16,14 +16,15 @@ public import NativeRustcArm.Mem.Memset
 public import NativeRustcArm.KeccakF.Spec
 public import NativeRustcArm.Hasher.Update
 public import NativeRustcArm.Hasher.Finalize
+public import NativeRustcArm.Hasher.Hash
 public import Elf.Arm.Restrict
 
 /-!
 # The rustc-compiled leanXMSS verifier on AArch64 is correct
 
 `NativeRustcArm.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
-`Hasher::finalize`) as the host's program: from `xmss_verify`'s entry on raw byte buffers `pk`
-(32 bytes at X0), `msg` (32 bytes at X1) and `sig` (1556 bytes at X2), with its ABI stack and
+`Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry on raw byte
+buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig` (1894 bytes at X2), with its ABI stack and
 round constants in place and a return address in X30 other than the entry, the machine returns
 `LeanXmss.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved registers, SP and
 every byte outside its stack (`verify_correct`). `verify_confined` removes every data-memory byte
@@ -42,18 +43,18 @@ open NativeRustc NativeRustc.Keccak NativeRustcArm.XmssVerifyProof Native.Keccak
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Byte length of a leanXMSS public key (the root, then `P`). -/
-abbrev pkSize : Nat := 32
+abbrev pkSize : Nat := 36
 
 /-- Byte length of a leanXMSS message. -/
-abbrev msgSize : Nat := 32
+abbrev msgSize : Nat := 36
 
 /-- Byte length of a leanXMSS signature. -/
-abbrev sigSize : Nat := 1556
+abbrev sigSize : Nat := 1894
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
 
-/-- Total stack bytes below entry SP used by `xmss_verify` and its callees (5,360 bytes). -/
+/-- Total stack bytes below entry SP used by `xmss_verify` and its callees. -/
 abbrev xmssStackSize : Nat := xmssStack
 
 /-- The bytes rustc's assembly holds at the round-constants label. -/
@@ -61,6 +62,16 @@ abbrev roundConstsBytes : List UInt8 := rcTable
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
+
+/-- The bytes rustc's assembly holds at the framed context's label (`framedContext_data`):
+leanXMSS's `FRAME`, which the digest's input copies. -/
+abbrev framedContextBytes : List UInt8 := NativeRustc.Xmss.frame
+
+/-- Byte length of the framed context (28 bytes). -/
+abbrev framedContextSize : Nat := 28
+
+/-- Address of the framed context in `.rodata`. -/
+abbrev framedContextAddr' [Labels] : BitVec 64 := framedContextAddr
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
@@ -88,7 +99,8 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem xmssStackSize_eq : xmssStackSize = 5360 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 6256 := rfl
+theorem length_framedContextBytes : framedContextBytes.length = framedContextSize := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
@@ -104,16 +116,18 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
 /-- **The rustc-compiled leanXMSS verifier is correct** (AArch64). -/
 theorem verify_correct
     -- 1. Loaded program: an AArch64 `Host` containing `xmss_verify` and its
-    --    five callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`).
+    --    six callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
+    --    `keccak256::hash`).
     [NativeRustcArm.Host]
-    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash : Nat}
     (hpVerify : Placed Xmss.XmssVerify.code kVerify)
     (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
     (hpMemset : Placed Common.Memset.code kMemset)
     (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (hpUpdate : Placed Common.Update.code kUpdate)
     (hpFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Byte inputs (32 B pk, 32 B msg, 1556 B sig).
+    (hpHash : Placed Common.Hash.code kHash)
+    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -127,6 +141,8 @@ theorem verify_correct
     -- 4. Read-only program data (.rodata) and caller input buffers (X0, X1, X2),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
+      initState xmssStackSize)
+    (hFramedContext : ReadOnlyBuf initState.dmem framedContextAddr' framedContextBytes
       initState xmssStackSize)
     (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList
       initState xmssStackSize)
@@ -167,27 +183,30 @@ theorem verify_correct
   obtain ⟨hpkb, hpkw, hpka⟩ := hPkBuf
   obtain ⟨hmsgb, hmsgw, hmsga⟩ := hMsgBuf
   obtain ⟨hsigb, hsigw, hsiga⟩ := hSigBuf
+  obtain ⟨hfcb, hfcw, hfca⟩ := hFramedContext
   rw [hPkLen] at hpkw hpka
   rw [hMsgLen] at hmsgw hmsga
   rw [hSigLen] at hsigw hsiga
-  exact verify_correct_of hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize)
+  exact verify_correct_of hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash)
     parse_spec digest_spec codeword_spec chains_spec leaf_spec fold_spec hPkLen hMsgLen hSigLen
-    ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga⟩
+    ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga, hfcb, hfcw, hfca⟩
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined
     -- 1. Loaded program: an AArch64 `Host` containing `xmss_verify` and its
-    --    five callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`).
+    --    six callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
+    --    `keccak256::hash`).
     [NativeRustcArm.Host]
-    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash : Nat}
     (hpVerify : Placed Xmss.XmssVerify.code kVerify)
     (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
     (hpMemset : Placed Common.Memset.code kMemset)
     (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (hpUpdate : Placed Common.Update.code kUpdate)
     (hpFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Byte inputs (32 B pk, 32 B msg, 1556 B sig).
+    (hpHash : Placed Common.Hash.code kHash)
+    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -202,6 +221,8 @@ theorem verify_confined
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState xmssStackSize)
+    (hFramedContext : ReadOnlyBuf initState.dmem framedContextAddr' framedContextBytes
+      initState xmssStackSize)
     (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList
       initState xmssStackSize)
     (hMsgBuf : ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList
@@ -212,11 +233,11 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame below entry SP (return address lives in X30, not on the stack).
       (stackBottomAddr initState xmssStackSize, xmssStackSize),
-      -- Caller input buffers (pk: 32 B, msg: 32 B, sig: 1556 B).
+      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 1894 B).
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
-      -- Read-only program table (.rodata: the Keccak round constants).
-      (roundConstsAddr, roundConstsSize)]
+      -- Read-only program tables (.rodata: the Keccak round constants, the framed context).
+      (roundConstsAddr, roundConstsSize), (framedContextAddr', framedContextSize)]
     -- Restricted entry state: identical registers, data memory masked down to `allowedRegions`.
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     -- Statement:
@@ -243,14 +264,15 @@ theorem verify_confined
   let allowedRegions := [(stackBottomAddr initState xmssStackSize, xmssStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize)]
+      (roundConstsAddr, roundConstsSize), (framedContextAddr', framedContextSize)]
   let confinedState : MachineData := { initState with dmem := restrictMemory initState.dmem allowedRegions }
   have hs : StackOk confinedState xmssStackSize :=
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (by simp [allowedRegions, stackBelow])⟩
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
-  exact verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize
+  exact verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash
     pkBytes msgBytes sigBytes confinedState _hRet hs
     (hRoundConsts.restrict (by simp [allowedRegions]))
+    (hFramedContext.restrict (by simp [allowedRegions, length_framedContextBytes]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))
     (hMsgBuf.restrict (by simp [allowedRegions, msgBytes.length_toList]))
     (hSigBuf.restrict (by simp [allowedRegions, sigBytes.length_toList]))

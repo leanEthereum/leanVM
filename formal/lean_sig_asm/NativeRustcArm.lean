@@ -6,6 +6,7 @@ public import NativeRustcArm.Mem.Memset
 public import NativeRustcArm.KeccakF.Spec
 public import NativeRustcArm.Hasher.Update
 public import NativeRustcArm.Hasher.Finalize
+public import NativeRustcArm.Hasher.Hash
 public import NativeRustcArm.InlineTh.Model
 public import NativeRustcArm.InlineTh.Final
 public import NativeRustcArm.Sym.Test.Keccak
@@ -16,7 +17,7 @@ public import NativeRustcArm.Xmss
 /-!
 # rustc's machine code for the shared functions and leanXMSS's verifier (AArch64)
 
-The five shared functions meet their contracts wherever they are placed (`callees`), and the round
+The six shared functions meet their contracts wherever they are placed (`callees`), and the round
 constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). rustc's leanXMSS
 verifier `xmss_verify` returns `LeanXmss.verifyWithKeccak` of its byte inputs
 (`XmssVerifier.verify_correct`), also with every byte outside its stated regions unmapped
