@@ -2310,6 +2310,62 @@ fn an_unsorted_request_is_refused() {
     }
 }
 
+/// Repeated and single-scheme children aggregate: a leaf of each scheme alone, the same child twice, and a mixed child
+/// twice beside a single-scheme child and raw signatures overlapping both. A node of more than `MAX_RECURSIONS`
+/// children is refused before proving.
+#[test]
+fn aggregate_repeated_and_single_scheme_children() {
+    let lean_xmss = get_signers::<StableProver>(4);
+    let lean_sphincs = get_lean_sphincs_signers::<StableProver>(3);
+    let one_xmss = prove(&[], &lean_xmss[..1], &[]);
+    let one_sphincs = prove(&[], &[], &lean_sphincs[..1]);
+    assert_eq!((one_xmss.0.lean_xmss.len(), one_xmss.0.lean_sphincs.len()), (1, 0));
+    assert_eq!((one_sphincs.0.lean_xmss.len(), one_sphincs.0.lean_sphincs.len()), (0, 1));
+    assert_eq!(prove(&[one_xmss.clone(), one_xmss.clone()], &[], &[]).0, one_xmss.0);
+    let mixed = prove(&[], &lean_xmss[..3], &lean_sphincs[..2]);
+    let node = prove(&[mixed.clone(), mixed, one_sphincs], &lean_xmss[2..], &lean_sphincs[1..]);
+    assert_eq!((node.0.lean_xmss.len(), node.0.lean_sphincs.len()), (4, 3));
+    let children = vec![one_xmss; MAX_RECURSIONS + 1];
+    assert_eq!(
+        aggregate(&children, vec![], vec![], None, OutputClaims::All).err(),
+        Some(AggregateError::InvalidInput("more than MAX_RECURSIONS children"))
+    );
+}
+
+/// A proof's bytes truncated, extended, with a bit flipped or replaced by random bytes never verify, nor panic.
+#[test]
+fn malformed_proof_bytes_never_verify() {
+    let leaf = prove(
+        &[],
+        &get_signers::<StableProver>(2),
+        &get_lean_sphincs_signers::<StableProver>(1),
+    );
+    let bytes = leaf.1.to_bytes();
+    let n = bytes.len();
+    let refused = |b: &[u8], what: String| {
+        let verdict = std::panic::catch_unwind(|| AggregateProof::from_bytes(b).map(|proof| proof.verify(&leaf.0)));
+        assert!(matches!(verdict, Ok(None | Some(false))), "{what}: {verdict:?}");
+    };
+    for len in (0..n).step_by(n / 97 + 1).chain([1, 15, 16, 17, n - 17, n - 16, n - 1]) {
+        refused(&bytes[..len], format!("cut to {len} bytes"));
+    }
+    for extra in [1, 16] {
+        refused(&[&bytes[..], &vec![0; extra]].concat(), format!("{extra} bytes more"));
+    }
+    let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
+    let mut random = |below: usize| rand::Rng::random_range(&mut rng, 0..below);
+    let flips: Vec<usize> = (0..64).chain(n - 64..n).chain((0..200).map(|_| random(n))).collect();
+    for at in flips {
+        let mut flipped = bytes.clone();
+        let bit = random(8);
+        flipped[at] ^= 1 << bit;
+        refused(&flipped, format!("bit {bit} of byte {at} flipped"));
+    }
+    for _ in 0..4 {
+        refused(&(0..n).map(|_| random(256) as u8).collect::<Vec<_>>(), "random bytes".into());
+    }
+}
+
 /// Two messages in one tree. Signer `i` holds the same pubkey under both, at
 /// different leaf indices, so its claims on B are distinct from those on A; the
 /// left leaf holds one message, the right both, and the node needs a duplicate
