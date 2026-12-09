@@ -160,8 +160,8 @@ The path of key $e$ is $\pi_\lambda=X_{\lambda,\lfloor e/2^\lambda\rfloor\oplus1
 \]
 the two values swapped when bit $\lambda$ of $e$ is one, and compares $V_{32}$ with $\rt$.
 
-\step{8. Leaf ranges}{\nofips}
-A key over the leaf indices $a$ to $b$, for testnets and custom setups such as distributed validators, which compute a key in MPC at a cost per one-time key, is hypertree pruning~\cite{pruning} on one tree. A leaf or node $X_{\lambda,j}$, $\lambda<32$, above no index of the range, that is with $j<\lfloor a/2^\lambda\rfloor$ or $j>\lfloor b/2^\lambda\rfloor$, is a surrogate node, one SHAKE256 call each:
+\step{8. Pruning}{\nofips}
+A key may be pruned~\cite{pruning} to the leaf indices $a$ to $b$, for testnets and custom setups such as distributed validators, which compute a key in MPC at a cost per one-time key. A leaf or node $X_{\lambda,j}$, $\lambda<32$, above no index of the range, that is with $j<\lfloor a/2^\lambda\rfloor$ or $j>\lfloor b/2^\lambda\rfloor$, is a surrogate node, one SHAKE256 call each:
 \[
   X_{\lambda,j}=\mathsf{SHAKE}_{n}\bigl(P\cat\A(0,0,8,0,\lambda,j)\cat S\bigr).
 \]
