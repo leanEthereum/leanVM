@@ -115,7 +115,7 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 
 ## Where each check runs
 
-`.github/workflows/sig-asm-proofs.yml` is one job that `lean.yml` calls (job `lean-sig-asm-formalization`, on every pull request and every push to `main`) and that `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
+`.github/workflows/sig-asm-proofs.yml` is one job that `lean.yml` calls (job `lean-sig-asm-formalization`, on every push to `main` and on each pull request that changes a file the job reads, as `.github/scripts/affected.py` selects it) and that `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
 
 1. `rustc/build.sh --check` (through `.github/actions/proved-assembly`);
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
@@ -123,7 +123,7 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `NativeRustcArm.SphincsVerify.Axioms`, `SphincsAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
 5. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
 6. the axiom footprint of `theorems_hold`, `linkedElfVerifyConfined`, `verifyConfined_iff_verifyCorrect`, `verify_correct` and `verify_confined` on both architectures;
-7. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`;
+7. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
 8. `run/empirical-check.sh --callers native,go`: `check-sphincs-bytes-kat`, live snapshots and kernel-checked witnesses for the native library and a Go caller with `assert-proved-entry.sh`, the AArch64 witness, the x86-64 CPU comparisons and fuzzer, the linked-ELF checkers on test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of the stack budget in the bindings' headers and documents against the Lean values), `run/test-gates-mutation.sh`, `run/lockstep-arm.sh` with `run-elf-arm`, and `run/kraken-tests.sh`.
 
 `run/empirical-check.sh --callers python,node` (live snapshots of the Python and Node.js extensions) runs only by hand.
