@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.HelperAt
 import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Merkle.CapRef
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Place.OsMean
 import LeanVM.Guest.Memory.GuestFresh
@@ -94,7 +95,7 @@ theorem completeAtE_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : Fn
   have hL' : MemL rd Lin := by simpa using hL
   have hr := relAtIn_transfer (fs := fs) (cert := cert) (D := fun _ => False) (fp := fp)
     coreProgram_fresh hn hv hb (placed_of_pure hS t hv hb (hn ▸ hg) _)
-    (loadsIn_of_loadsR t _ _ hlr) (fun _ h => h.elim) rd
+    (loadsIn_of_loadsR t _ _ hlr) (fun _ h => h.elim) rd (LowDef.table_eq hl hl1 :)
     (fun i hi => hi.elim (fun hi => ?_) fun hd => (not_data_of_pure hS t hv hb (hn ▸ hg) _ i hd).elim)
     (fun A hA => ?_)
   · refine relAtIn_dmono hr fun i hi => ?_
@@ -139,7 +140,8 @@ theorem verify_merkle_cap_completeAtE {p : FnId × ℕ} (hp : p ∈ merkleCapNam
     {args rets : List E} {Lin : Layout} (hreg : RegPtrs (merkleCapSpec p.2) args (RegionL Lin))
     (hpre : ∀ rd, LowDef κ rd → MemL rd Lin → MeaningVerifyMerkleCap p.2 rd args rets) :
     CompleteAtE fs cert κ p.1 Lin args (Returns rets) (fs p.1) :=
-  completeAtE_of_leaf (leafSpecOk_all merkleCap_leafSpec p hp) (verify_merkle_cap_holds p hp) κ hreg hpre
+  completeAtE_of_leaf (leafSpecOk_all merkleCap_leafSpec p hp) (verify_merkle_cap_holds p hp) κ hreg
+    fun rd hl hL ↦ (hpre rd hl hL).toR hl.free_eq
 
 /-- **`verify_merkle_cap__L{cd}`, by exactly its frame**, at a cap depth `osKindOf` names. -/
 theorem verify_merkle_cap_completeAtE_of_kind {cd : ℕ}

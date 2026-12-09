@@ -48,7 +48,31 @@ fn expr(e: &Expr) -> String {
         Expr::ListComp(body, var, lo, hi) => {
             format!("(.listComp {} {} {} {})", expr(body), string(var), expr(lo), expr(hi))
         }
+        Expr::Str(s) => format!("(.str {})", string(s)),
     }
+}
+
+/// Arm lists longer than this become definitions of their own: a function's definition compiles each subterm
+/// as a `let`, whose chain the compiler walks one recursion level a link, so a body holding several 256-arm
+/// dispatches passes Lean's `maxRecDepth`.
+const HOISTED_ARMS: usize = 64;
+
+thread_local! {
+    /// The function being written, and the arm lists hoisted out of it so far, each `(name, list)`.
+    static HOISTED: std::cell::RefCell<(String, Vec<(String, String)>)> = const { std::cell::RefCell::new((String::new(), Vec::new())) };
+}
+
+/// A `match`'s arm list in place, or, past [`HOISTED_ARMS`] arms, the name of a definition holding it.
+fn hoist_arms(arms: String, count: usize) -> String {
+    if count <= HOISTED_ARMS {
+        return arms;
+    }
+    HOISTED.with(|h| {
+        let mut h = h.borrow_mut();
+        let name = format!("arms_{}_{}", h.0, h.1.len());
+        h.1.push((name.clone(), arms));
+        name
+    })
 }
 
 fn exprs(es: &[Expr]) -> String {
@@ -106,8 +130,9 @@ fn stmt(s: &Stmt, indent: usize) -> String {
         // so a long line of references costs time quadratic in its length
         StmtKind::Match { targets, x, arms } => {
             let pad = " ".repeat(inner);
-            let arms: Vec<String> = arms.iter().map(|a| format!("{pad}{}", expr(a))).collect();
-            format!(".match_ {} {} [\n{}]", exprs(targets), expr(x), arms.join(",\n"))
+            let items: Vec<String> = arms.iter().map(|a| format!("{pad}{}", expr(a))).collect();
+            let arms = format!("[\n{}]", items.join(",\n"));
+            format!(".match_ {} {} {}", exprs(targets), expr(x), hoist_arms(arms, items.len()))
         }
         StmtKind::Store(a, i, v) => format!(".store {} {} {}", expr(a), expr(i), expr(v)),
         StmtKind::For { var, lo, hi, body } => format!(
@@ -225,14 +250,17 @@ fn render(ast: &Ast) -> String {
     )
     .unwrap();
     for f in &ast.funcs {
-        writeln!(
-            out,
-            "/-- `{}`. -/\ndef fn_{} : Func :=\n  {}\n",
-            f.name,
-            f.name,
-            func(f)
-        )
-        .unwrap();
+        HOISTED.with(|h| *h.borrow_mut() = (f.name.clone(), Vec::new()));
+        let body = func(f);
+        for (name, arms) in HOISTED.with(|h| std::mem::take(&mut h.borrow_mut().1)) {
+            writeln!(
+                out,
+                "/-- A `match`'s arms in `{}`. -/\ndef {name} : List Expr :=\n  data% {arms}\n",
+                f.name
+            )
+            .unwrap();
+        }
+        writeln!(out, "/-- `{}`. -/\ndef fn_{} : Func :=\n  {}\n", f.name, f.name, body).unwrap();
     }
     let funcs = list(ast.funcs.iter().map(|f| format!("fn_{}", f.name)));
     let arrays = list(

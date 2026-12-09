@@ -129,10 +129,10 @@ theorem run_final_unique {n m : ℕ} {s : Registers K} (hn : run prog L n s = so
   · exact absurd hn (key h hm)
 
 /-- **A counted run to the final registers counts the trace that halts there.** -/
-theorem count_eq_of_runC {n : ℕ} {c : Opcode → ℕ}
+theorem count_eq_of_runC {n : ℕ} {c : Opcode → ℕ} {rows : List (Registers K × Vector UInt8 18)}
     (hc : RunC prog L Registers.initial (Registers.final prog) c)
     (hn : run prog L n Registers.initial = some (Registers.final prog)) (op : Opcode) :
-    (⟨κ, L, n⟩ : Execution prog).opcodeCount op = c op := by
+    (⟨κ, L, n, rows⟩ : Execution prog).opcodeCount op = c op := by
   obtain ⟨m, hm, hcm⟩ := hc
   obtain rfl := run_final_unique hn hm
   exact hcm op

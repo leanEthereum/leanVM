@@ -29,6 +29,8 @@ public import FORS.LargeBudget.RouteH
 public import FORS.LargeBudget.RouteStartH
 public import FORS.Certificates.Build
 public import FORS.Certificates.VerifyCost
+public import FORS.TwoOracle.SeedFree
+public import FORS.TwoOracle.Main
 
 /-!
 # FORS
@@ -72,8 +74,22 @@ theorem h26_layered_adversary (adversary : Security.Adversary) (q : ℕ)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     33586377597498128606890559402490816626688
     H0.rho_h26_L H0.tab_h26_L H0.small_h26_L H0.near_h26_L H0.tab_h26_L_ok H0.rate_h26_L_ok H0.small_h26_L_ok
-    H0.near_h26_L_ok H0.check_h26_L_ok [H0.cover_h26_L_0] H0.covers_h26_L_ok 995
-    (fun pk message signature => h26_verifyCalls ▸ Concrete.verify_calls pk message signature) adversary q hq
+    H0.near_h26_L_ok H0.check_h26_L_ok [H0.cover_h26_L_0] H0.covers_h26_L_ok 995 _ q (prEvent_le_one _)
+    (AdvCount.seedFreeReduction_forgeAdvantage adversary q 995 hq
+      (fun pk message signature => h26_verifyCalls ▸ Concrete.verify_calls pk message signature))
+
+/-- **The crate with SHAKE256 secrets, 143 bits at the adversary's own count**, in the deployed
+configuration: in the random-oracle model with Keccak-256 and SHAKE256, an adversary making at most
+`q` calls of either hash forges `Crate2.scheme` with chance at most `(q + 297956) / 2^143`. -/
+theorem _root_.FORS.Crate2.romBoundAdv :
+    Common.TwoHash.RomBoundAdv Crate2.xofCut Crate2.scheme 143 297956 signatureLimit :=
+  fun q main hq _ => det_bitsF (by decide) 26 26 28 10 296961 1182000000
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    33586377597498128606890559402490816626688
+    H0.rho_h26_L H0.tab_h26_L H0.small_h26_L H0.near_h26_L H0.tab_h26_L_ok H0.rate_h26_L_ok H0.small_h26_L_ok
+    H0.near_h26_L_ok H0.check_h26_L_ok [H0.cover_h26_L_0] H0.covers_h26_L_ok 995 _ q (prEvent_le_one _)
+    (TwoOracle.seedFreeReduction_crate2 main q 995 hq
+      (fun pk message signature => h26_verifyCalls ▸ Concrete.verify_calls pk message signature))
 
 end Adversary
 

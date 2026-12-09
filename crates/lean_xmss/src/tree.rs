@@ -20,6 +20,13 @@ pub fn node_adrs(level: usize, j: u32) -> Adrs {
     adrs(ADRS_TREE, 0, level as u32, j)
 }
 
+/// The root that `leaf`, at leaf index `e`, and its `path` reach.
+pub(crate) fn tree_fold(pp: &PublicParam, e: LeafIndex, leaf: Digest, path: &[Digest]) -> Digest {
+    keccak256::path_fold(leaf, e as usize, path, |level, j, children| {
+        node(pp, level, j as u32, children)
+    })
+}
+
 /// The index of the node of `level` above `leaf`.
 pub(crate) fn above(leaf: LeafIndex, level: usize) -> u32 {
     (u64::from(leaf) >> level) as u32

@@ -66,11 +66,15 @@ theorem loadsHold_of_allOk {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stm
     LoadsHold rd σ ss := by
   intro q hq
   obtain ⟨s, hs, he⟩ := List.mem_filterMap.mp hq
-  match s, he with
-  | .atom (.load d p off), he =>
-    simp only [ldT, Option.some.injEq] at he
-    subst he
-    exact h _ hs
+  cases s with
+  | atom a =>
+    cases a with
+    | load d p off =>
+      simp only [ldT, Option.some.injEq] at he
+      subst he
+      exact h _ hs
+    | _ => simp [ldT] at he
+  | _ => simp [ldT] at he
 
 /-- **A block at fixed values**: some values `f` on `[k, k')`, independent of the call relation and
 the memory, make `ss` and `Out` hold wherever `H` does, its loads holding on every memory
@@ -93,6 +97,14 @@ theorem HM.ex {C : CallRel} {rd : Reader} (h : HM M H C rd) : ∃ C0 rd0, H C0 r
 /-- A fact independent of the memory and the callees, from `H`. -/
 theorem HM.indep {Q : Prop} (h : ∀ C rd, H C rd → Q) : ∀ C rd, HM M H C rd → Q :=
   fun _ _ hh ↦ let ⟨C0, rd0, h0⟩ := hh.ex; h C0 rd0 h0
+
+/-- **The readers `HM M H` holds on are free readers** (`Reader.freeOf`, the completeness side's):
+a `KECCAK` holds there of any words. -/
+def FreeHM (M : Reader → Prop) (H : CallRel → Reader → Prop) : Prop :=
+  ∀ C rd, HM M H C rd → rd = Reader.freeOf rd.read
+
+theorem FreeHM.free (h : FreeHM M H) {C : CallRel} {rd : Reader} (hH : HM M H C rd) : rd.free = true := by
+  rw [h C rd hH]; rfl
 
 /-- **A block without range checks**: holding on `HM M H`, its loads hold on `M`; without window hints. -/
 theorem BlkA.ofHM {σ : Val} {k k' : ℕ} {ss : List Stmt} {Out : Val → Prop} (f : ℕ → E)
@@ -243,38 +255,38 @@ theorem call_blk {σ : Val} {r n : ℕ} {f : FnId} {args : List ℕ} (rets : Lis
 
 /-! ## The running state -/
 
-/-- **The running state's static facts**: five capacity cells, the carried values and
-materializations below the next free value, the cursor's offset a word, the zero run below it,
-the fixed buffers' values below it. -/
+/-- **The running state's static facts**: the carried values and materializations below the next
+free value, the cursor's offset a word, the head's values (the fixed buffers', the zero run's)
+below it. -/
 structure OsSt.Sf (c : OsCfg) (st : OsSt) : Prop where
-  fs : st.fs.length = 5
   below : st.Below
   co : st.co < u128Bound
-  padB : ∀ p, st.pad = some p → p + 4 < st.k
-  k : osB c + 44 ≤ st.k
+  k : osZ c + 2 ≤ st.k
+
+/-- The fixed buffers' values lie below the next free value. -/
+theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 39 ≤ st.k := by
+  have := h.k; simp only [osZ, osPadV] at this; omega
 
 /-- **The running state's invariants**: its static facts, the materializations holding, the zero
 run's cells zero. -/
 structure OsSt.Ok (c : OsCfg) (σ : Val) (st : OsSt) : Prop where
   sf : st.Sf c
   mats : MatsOk σ st.mats
-  pad : PadOk σ st.pad
+  pad : PadZ σ c
 
 /-- The state's invariants on a valuation agreeing below its next free value. -/
 theorem OsSt.Ok.agree {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Ok c σ)
     (ha : AgreeBelow st.k σ σ') : st.Ok c σ' := by
+  have hk := h.sf.k
   refine ⟨h.sf, matsOk_agree h.mats h.sf.below.mats fun i hi ↦ ha i hi, ?_⟩
-  intro p hp
-  have hb := h.sf.padB p hp
-  obtain ⟨a, b, c, d⟩ := h.pad p hp
-  rw [ha _ (by omega), ha _ (by omega), ha _ (by omega), ha _ (by omega)]
-  exact ⟨a, b, c, d⟩
+  obtain ⟨a, b⟩ := h.pad
+  exact ⟨by rw [ha _ (by omega)]; exact a, by rw [ha _ (by omega)]; exact b⟩
 
-/-- The sponge, cursor and claim on a valuation agreeing below the next free value. -/
+/-- The cursor and claim on a valuation agreeing below the next free value. -/
 theorem OsSt.Sf.vals {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Sf c) (ha : AgreeBelow st.k σ σ') :
-    st.F σ' = st.F σ ∧ st.cur σ' = st.cur σ ∧ σ' (.n st.claim) = σ (.n st.claim) := by
-  obtain ⟨-, e2, e3, e4⟩ := OsSt.agree h.below ha
-  exact ⟨e2, e4, e3⟩
+    st.cur σ' = st.cur σ ∧ σ' (.n st.claim) = σ (.n st.claim) := by
+  obtain ⟨-, e3, e4⟩ := OsSt.agree h.below ha
+  exact ⟨e4, e3⟩
 
 end
 end LeanVM.Guest.B1.Whir

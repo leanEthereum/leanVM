@@ -56,18 +56,12 @@ theorem vt_foldl_max {rows : List ℕ} (hr : rows.length = 6) {n : ℕ}
   obtain ⟨t, ht, he⟩ := hex
   interval_cases t <;> omega
 
-theorem vt_powersFrom (ξ : E) : ∀ (n : ℕ) (a : E),
-    powersFrom a ξ n = (List.range n).map fun k ↦ a * ξ ^ k
-  | 0, _ => rfl
-  | n + 1, a => by
-    rw [powersFrom, vt_powersFrom ξ n, List.range_succ_eq_map, List.map_cons, List.map_map]
-    simp only [pow_zero, mul_one, Function.comp_def, pow_succ', mul_assoc]
+/-- The batching challenge's last three powers, the sides' weights. -/
+theorem vt_powers_drop (ξ : E) : (powers ξ 14).drop 11 = [ξ ^ 11, ξ ^ 12, ξ ^ 13] := by
+  simp only [powers, powersFrom, List.drop_succ_cons, List.drop_zero, List.cons.injEq, and_true]
+  refine ⟨by ring, by ring, by ring⟩
 
-theorem vt_powers (ξ : E) (n : ℕ) : powers ξ n = (List.range n).map (ξ ^ ·) := by
-  rw [powers, vt_powersFrom]
-  simp
-
-theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 15 := by
+theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 11 := by
   rw [LeanVM.Protocol.EndToEnd.Complete.refNConstraints]; rfl
 
 end

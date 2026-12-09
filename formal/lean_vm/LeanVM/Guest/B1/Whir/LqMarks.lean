@@ -125,14 +125,15 @@ theorem lq_last_mem (q base folds leaf d cd mu nhs hbits fin : ℕ) :
 /-- **A level's marks at `level_queries`' frame.** Where the body of an entry of `lqTable` holds at `σ`, its
 queries' records decoded and its tables the split tables: `level_repeats`' bound's word is `g^R`, `R` at most the
 entry's queries `q`, its last query's `g^(q - 1)`, and the level has its marks at the records. -/
-theorem lq_marks {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {C : CallRel}
-    (hle : CallRel.Le C (coreProgram.Rel L.read)) {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
+theorem lq_marks {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd.read = L.read) (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
+    (hle : CallRel.Le C (coreProgram.Rel rd)) {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
     (he : e ∈ lqTable) {fn : Fn} (hf : coreProgram.find? e.1 = some fn) {σ : Val} {rets : List E}
-    (hh : Stmt.HoldsList C L.read σ fn.body False (fun rs ↦ rs = rets))
-    (hrec : QueryRecsOk L.read (σ (.n 3)) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1)
-    (hst : SplitTabs L.read (σ (.n 5))) :
+    (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets))
+    (hrec : QueryRecsOk rd (σ (.n 3)) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1)
+    (hst : SplitTabs rd (σ (.n 5))) :
     ∃ R ≤ e.2.1, σ (.n (lqAll e.2.2.1 + 1)) = gen ^ R ∧ σ (.n (lqAll e.2.2.1 + 2)) = gen ^ (e.2.1 - 1) ∧
-      LevelMarks L.read (σ (.n 3)) e.2.1 R := by
+      LevelMarks rd (σ (.n 3)) e.2.1 R := by
   obtain ⟨hent, hbase, -, -, hcd8, -, hdig, hq1, -, -, -⟩ := lqTable_facts e he
   obtain ⟨hpd, hcd2, hd64, hq11⟩ := lq_shape e he
   have hFn := lqTable_ok e he
@@ -141,7 +142,7 @@ theorem lq_marks {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Memo
   obtain ⟨fn', hf', hps, hb⟩ := id hFn
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   have hqu : q < u128Bound := lt_of_le_of_lt hq11 (by decide)
-  have hh' : Stmt.HoldsList (coreProgram.Rel L.read) L.read σ fn.body False (fun rs ↦ rs = rets) :=
+  have hh' : Stmt.HoldsList (coreProgram.Rel rd) rd σ fn.body False (fun rs ↦ rs = rets) :=
     holdsList_mono hle fn.body id (fun _ h ↦ h) hh
   -- `level_repeats`' last argument, an atom of the body
   have hlast : σ (.n (lqAll base + 2)) = gen ^ (q - 1) := by
@@ -152,7 +153,7 @@ theorem lq_marks {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Memo
     rw [this, gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) hqu)]
   -- the body, unfolded at a frame map naming `σ`
   obtain ⟨V, hU, hV⟩ := frameMap_at hf rfl hh'
-  have hc : coreProgram.Rel L.read name (fn.params.map σ) rets := (rel_iff_sem hf _ _).mpr ⟨σ, rfl, hh'⟩
+  have hc : coreProgram.Rel rd name (fn.params.map σ) rets := (rel_iff_sem hf _ _).mpr ⟨σ, rfl, hh'⟩
   have hun := lq_unfold hU hFn hqu
     (lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (show cd + 1 ≤ 9 by omega)) (by decide)) hdig hc
   simp only [hV] at hun
@@ -160,13 +161,13 @@ theorem lq_marks {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Memo
   rw [← ha 3 (by decide)] at hrepC
   rw [← ha 1 (by decide), ← ha 3 (by decide), ← ha 5 (by decide), ← ha 4 (by decide)] at hoq
   -- the callees' meanings
-  have hcal := callees_of hκ hw L (fun _ _ _ h ↦ h) (C := coreProgram.Rel L.read) (σ := σ)
+  have hcal := callees_of hκ hw L hrd hfr hrows (fun _ _ _ h ↦ h) (C := coreProgram.Rel rd) (σ := σ)
   have hshape : oqShapeOf (oqName base folds leaf (d - cd)) = oqShapeK (oqKey base folds leaf (d - cd)) :=
     oqShapeOf_oqName ..
   obtain ⟨N, odd, hm⟩ := hcal.oq _ (oq_mem_of_entry hent) V hU cd q hcd2 hcd8 hq1
     (lt_of_le_of_lt hq11 (by decide)) _ hoq hl (by rw [hshape, hpd]; exact hrec) hst
   set ws := oqsOf (oqShapeOf (oqName base folds leaf (d - cd))).oq odd level0RowFns level0RowsFns
-    (oqFirstOf (oqName base folds leaf (d - cd))) (oqLoopOf (oqName base folds leaf (d - cd))) N L.read
+    (oqFirstOf (oqName base folds leaf (d - cd))) (oqLoopOf (oqName base folds leaf (d - cd))) N rd
     (V (oqName base folds leaf (d - cd)) [σ (.n (lqCapL base)), σ (.n (lqFlagsL base)), σ (.n 1), σ (.n 3),
       σ (.n 5), σ (.n lqItersG), σ (.n (lqOddG base)), σ (.n (lqLast base)), σ (.n 4)] []) V with hws
   have hrep := hcal.lrp q hq1 hq11 _ _ hrepC

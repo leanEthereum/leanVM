@@ -56,14 +56,11 @@ fn decode_claims<K, const P: usize, const M: usize>(
     let count = usize::try_from(u64::from_le_bytes(*count)).ok()?;
     let (pairs, rest) = rest.split_at_checked(count.checked_mul(P + M)?)?;
     *bytes = rest;
-    let pairs = pairs
-        .chunks_exact(P + M)
-        .map(|pair| pair.split_first_chunk::<P>().unwrap());
-    Some(
-        pairs
-            .map(|(key, message)| (pk(key), message.try_into().unwrap()))
-            .collect(),
-    )
+    let pair = |pair: &[u8]| {
+        let (key, message) = pair.split_first_chunk::<P>().unwrap();
+        (pk(key), message.try_into().unwrap())
+    };
+    Some(pairs.chunks_exact(P + M).map(pair).collect())
 }
 
 impl AggregateClaims {
@@ -75,7 +72,8 @@ impl AggregateClaims {
 
     /// Encode claims, which [`Self::from_bytes`] reads back: for leanXMSS, then leanSPHINCS, a little-endian `u64`
     /// count and that many pubkey ([`lean_xmss::PUB_KEY_SIZE`] or [`lean_sphincs::PUB_KEY_SIZE`] bytes) and message
-    /// ([`lean_xmss::MESSAGE_LEN`] or [`lean_sphincs::MESSAGE_LEN`] bytes) pairs; then `0`, or `1` and the 32-byte DA root.
+    /// ([`lean_xmss::MESSAGE_LEN`] or [`lean_sphincs::MESSAGE_LEN`] bytes) pairs; then `0`, or `1` and the 32-byte DA
+    /// root.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
         encode_claims(&mut out, &self.lean_xmss, LeanXmssPublicKey::to_bytes);

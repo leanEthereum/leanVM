@@ -5,11 +5,11 @@ import LeanVM.ToMathlib.List
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.Data.ValNames.aggregate_claims
-import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Sites.Cells
 import LeanVM.Guest.DecoderTables.LanesCheck
 public import LeanVM.Guest.DecoderTables.Lanes
 import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.SoundBase
 
 /-!
 # The sites' cells, as the readers read them
@@ -71,15 +71,9 @@ open LeanVM.Guest.Sites
 /-- **The sites' packed cells**, one array a site (`Sites.all`'s order). -/
 structure CellTabs where
   main : Array ℕ
-  xmssWords : Array ℕ
-  xmssStarts : Array ℕ
-  xmssSibs : Array ℕ
-  sphincsWords : Array ℕ
-  forsSecrets : Array ℕ
-  forsSibs : Array ℕ
-  layerSibs : Array ℕ
-  wotsGroups : Array ℕ
-  wotsStarts : Array ℕ
+  xmssFrame : Array ℕ
+  sphincsFrame : Array ℕ
+  layerFrame : Array ℕ
   daWords : Array ℕ
   aggWords : Array ℕ
   verifySubWords : Array ℕ
@@ -99,9 +93,8 @@ structure CellTabs where
 
 /-- **The sites' packed cells**, built from the literals. -/
 def cellTabs : CellTabs :=
-  ⟨mainRowCells.toArray, xmssWordsCells.toArray, xmssStartsCells.toArray, xmssSibsCells.toArray,
-    sphincsWordsCells.toArray, forsSecretsCells.toArray, forsSibsCells.toArray,
-    layerSibsCells.toArray, wotsGroupsCells.toArray, wotsStartsCells.toArray, daWordsCells.toArray,
+  ⟨mainRowCells.toArray, xmssFrameCells.toArray, sphincsFrameCells.toArray,
+    layerFrameCells.toArray, daWordsCells.toArray,
     aggWordsCells.toArray, verifySubWordsCells.toArray, osWord9Cells.toArray,
     osCallWordsCells.toArray, lqWordsCells.toArray, oqFnOddCells.toArray, oqFnSibsCells.toArray,
     oqFnArgsCells.toArray, oqLoopL0Cells.toArray, oqLoopHeadsCells.toArray,
@@ -116,35 +109,6 @@ theorem siteAt_toArray (cs : List ℕ) (k : ℕ) : siteAt cs.toArray k = cell cs
 
 /-- A site's first `n` cells. -/
 def siteList (a : Array ℕ) (n : ℕ) : List ℕ := (List.range n).map (siteAt a)
-
-section Fused
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Ram
-
-variable {κ : ℕ}
-
-/-- The words at a site's cells `k, k + 1, …`, `n` of them, off the frame `fo`, read cell by cell
-(`fwList` over `siteList`, `fwSitesFrom_zero`): no list of cells built. -/
-def fwSitesFrom (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ℕ → ℕ → List E
-  | _, 0 => []
-  | k, n + 1 => fwR d L fo (siteAt a k) :: fwSitesFrom d L fo a (k + 1) n
-
-theorem fwSitesFrom_eq (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
-    ∀ n k, fwSitesFrom d L fo a k n = (List.range' k n).map fun j ↦ fwR d L fo (siteAt a j)
-  | 0, _ => rfl
-  | n + 1, k => by
-    rw [fwSitesFrom, fwSitesFrom_eq d L fo a n (k + 1), List.range'_succ, List.map_cons]
-
-@[simp] theorem length_fwSitesFrom (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
-    ∀ n k, (fwSitesFrom d L fo a k n).length = n
-  | 0, _ => rfl
-  | n + 1, k => congrArg (· + 1) (length_fwSitesFrom d L fo a n (k + 1))
-
-theorem fwSitesFrom_zero (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) (n : ℕ) :
-    fwSitesFrom d L fo a 0 n = fwList d L fo (siteList a n) := by
-  rw [fwSitesFrom_eq, siteList, fwList_map, List.range_eq_range']
-
-end Fused
 
 /-! ## A site's fact, as the readers read it -/
 
@@ -204,109 +168,34 @@ theorem aggWords_at :
   ⟨siteAt_line (aggWords_ok conts) (k := 0) (by omega),
     siteAt_line (aggWords_ok conts) (k := 1) (by omega)⟩
 
-/-! ## leanXMSS's sites -/
+/-! ## The signature checks' sites -/
 
-section Xmss
+section Sigs
 
-open LeanVM.Guest.Fast LeanVM.Guest.Exec
+open LeanVM.Guest.Fast
 
-theorem xmssWords_list : siteList cellTabs.xmssWords 31 =
-    (List.range 31).map fun k ↦ cellOf (fn_idx% main_loop2) (lxWords.getD k 0) :=
-  (siteList_line (xmssWords_ok conts)).trans (List.map_congr_left fun _ _ ↦ by rw [getN_eq])
-
-/-- Cell `j` of chain `i`'s start in `main_loop2`'s frame at arm `k`. -/
-theorem xmssStarts_at {i k j : ℕ} (hi : i < 72) (hk : k < 64) (hj : j < 2) :
-    siteAt cellTabs.xmssStarts (64 * (2 * i + j) + k) = cellOf (fn_idx% main_loop2)
-      (lxStartBase.getD (i / 3) 0 + j + offAt lxStartRel (3 * lxTabIdx (i / 3) + i % 3) k) := by
-  rw [show 64 * (2 * i + j) + k = (2 * i + j) * 64 + k by omega]
-  refine (siteAt_rows (xmssStarts_ok conts) (by omega) hk).trans ?_
-  have e1 : (2 * i + j) / 2 = i := by omega
-  have e2 : (2 * i + j) % 2 = j := by omega
-  rw [xmssStartRow, natSeq_eq, e1, e2, row_val, getN_eq, getN_eq, offAt]
-
-theorem length_lxSibRel : ∀ z < 32, (lxSibRel.getD (lxSibIdx z) []).length = lxSibArms z := by
-  decide +kernel
-
-/-- Cell `j` of level `z`'s sibling, at every arm `k` of its window. -/
-theorem xmssSibs_at {z k j : ℕ} (hz : z < 32) (hk : k < lxSibArms z) (hj : j < 2) :
-    siteAt cellTabs.xmssSibs (2 * z + j) = cellOf (fn_idx% main_loop2)
-      (lxSibBase.getD (lxSibWin z) 0 + j + offAt lxSibRel (lxSibIdx z) k) := by
-  have hk' : k < 256 := hk.trans_le (by unfold lxSibArms; split <;> omega)
-  have h := Site.Ok.arms (xmssSibs_ok conts) (q := 2 * z + j) (by omega) hk'
-  have e1 : (2 * z + j) / 2 = z := by omega
-  have e2 : (2 * z + j) % 2 = j := by omega
-  rw [xmssSibRow, natSeq_eq, e1, e2, row_val, getN_eq, getN_eq, padArms,
-    List.getD_append _ _ _ _ (by rw [length_lxSibRel z hz]; exact hk)] at h
-  rw [show cellTabs.xmssSibs = xmssSibsCells.toArray from rfl, siteAt_toArray]
-  exact h.symm
-
-end Xmss
-
-/-! ## leanSPHINCS's sites -/
-
-section Sphincs
-
-open LeanVM.Guest.Fast LeanVM.Guest.Exec LeanVM.Guest.B1.Sig
-
-theorem sphincsWords_list : siteList cellTabs.sphincsWords 41 =
-    (List.range 41).map fun k ↦ cellOf (fn_idx% verify_sig_lean_sphincs) (spWords.getD k 0) := by
-  refine (siteList_line (sphincsWords_ok conts)).trans ?_
-  simp only [getN_eq]
-  rfl
-
-/-- Cell `j` of FORS tree `c`'s secret, at every arm `k` of its first window. -/
-theorem forsSec_at {c k j : ℕ} (hc : c < 28) (hk : k < 16) (hj : j < 2) :
-    siteAt cellTabs.forsSecrets (2 * c + j) =
-      cellOf (fn_idx% verify_sig_lean_sphincs) (spFwin.getD (3 * c) 0 + j + spSecRel.getD k 0) := by
-  have h := Site.Ok.arms (forsSecrets_ok conts) (q := 2 * c + j) (by omega) hk
-  have e1 : (2 * c + j) / 2 = c := by omega
-  have e2 : (2 * c + j) % 2 = j := by omega
-  rw [forsSecRow, natSeq_eq, e1, e2, row_val, getN_eq] at h
-  rw [show cellTabs.forsSecrets = forsSecretsCells.toArray from rfl, siteAt_toArray]
-  exact h.symm
-
-/-- Cell `j` of FORS tree `c`'s sibling at height `z`, at every arm `k` of `z`'s window. -/
-theorem forsSib_at {c z k j : ℕ} (hc : c < 28) (hz : z < 10) (hk : k < 16) (hj : j < 2) :
-    siteAt cellTabs.forsSibs (2 * (10 * c + z) + j) =
-      cellOf (fn_idx% verify_sig_lean_sphincs)
-        (spFwin.getD (3 * c + pathWin z) 0 + j + offAt spForsRel z k) := by
-  have h := Site.Ok.arms (forsSibs_ok conts) (q := 2 * (10 * c + z) + j) (by omega) hk
-  have e1 : (2 * (10 * c + z) + j) / 20 = c := by omega
-  have e2 : (2 * (10 * c + z) + j) / 2 % 10 = z := by omega
-  have e3 : (2 * (10 * c + z) + j) % 2 = j := by omega
-  rw [forsSibRow, natSeq_eq, natSeq_eq, e1, e2, e3, row_val, getN_eq, getN_eq] at h
-  rw [show cellTabs.forsSibs = forsSibsCells.toArray from rfl, siteAt_toArray]
-  exact h.symm
-
-/-- Cell `j` of layer `l`'s sibling at height `z`, at every arm `k` of `z`'s window. -/
-theorem layerSib_at {l z k j : ℕ} (hl : l < 3) (hz : z < 10) (hk : k < 16) (hj : j < 2) :
-    siteAt cellTabs.layerSibs (2 * (10 * l + z) + j) =
-      cellOf (fn_idx% verify_sig_lean_sphincs)
-        (spLwin.getD (3 * l + pathWin z) 0 + j + offAt spLayerRel (10 * l + z) k) := by
-  have h := Site.Ok.arms (layerSibs_ok conts) (q := 2 * (10 * l + z) + j) (by omega) hk
-  have e1 : (2 * (10 * l + z) + j) / 20 = l := by omega
-  have e2 : (2 * (10 * l + z) + j) / 2 % 10 = z := by omega
-  have e3 : (2 * (10 * l + z) + j) % 2 = j := by omega
-  rw [layerSibRow, natSeq_eq, natSeq_eq, e1, e2, e3, row_val, getN_eq, getN_eq] at h
-  rw [show cellTabs.layerSibs = layerSibsCells.toArray from rfl, siteAt_toArray]
-  exact h.symm
-
-theorem wotsGroups_list : siteList cellTabs.wotsGroups 24 =
-    (List.range 24).map fun p ↦ cellOf (fn_idx% sp_wots) (spGroups.getD p 0) := by
-  refine (siteList_line (wotsGroups_ok conts)).trans ?_
+/-- `main_loop2`'s words leanXMSS's reader reads, at their cells. -/
+theorem xmssFrame_list : siteList cellTabs.xmssFrame xmssWordsList.length =
+    (List.range xmssWordsList.length).map fun j ↦
+      cellOf (fn_idx% main_loop2) (xmssWordsList.getD j 0) := by
+  refine (siteList_line (xmssFrame_ok conts)).trans ?_
   simp only [getN_eq]
 
-/-- Cell `j` of chain `i`'s start in `sp_wots`' frame at arm `k`. -/
-theorem wotsStarts_at {i k j : ℕ} (hi : i < 72) (hk : k < 64) (hj : j < 2) :
-    siteAt cellTabs.wotsStarts (64 * (2 * i + j) + k) = cellOf (fn_idx% sp_wots)
-      (spGroups.getD (i / 3) 0 + j + offAt spStartRel (3 * spTabIdx (i / 3) + i % 3) k) := by
-  rw [show 64 * (2 * i + j) + k = (2 * i + j) * 64 + k by omega]
-  refine (siteAt_rows (wotsStarts_ok conts) (by omega) hk).trans ?_
-  have e1 : (2 * i + j) / 2 = i := by omega
-  have e2 : (2 * i + j) % 2 = j := by omega
-  rw [spStartRow, natSeq_eq, e1, e2, row_val, getN_eq, getN_eq, offAt]
+/-- `main_loop3`'s words leanSPHINCS's reader reads, at their cells. -/
+theorem sphincsFrame_list : siteList cellTabs.sphincsFrame spWordsList.length =
+    (List.range spWordsList.length).map fun j ↦
+      cellOf (fn_idx% main_loop3) (spWordsList.getD j 0) := by
+  refine (siteList_line (sphincsFrame_ok conts)).trans ?_
+  simp only [getN_eq]
 
-end Sphincs
+/-- `sp_layer`'s words leanSPHINCS's reader reads, at their cells. -/
+theorem layerFrame_list : siteList cellTabs.layerFrame spLayerWordsList.length =
+    (List.range spLayerWordsList.length).map fun j ↦
+      cellOf (fn_idx% sp_layer) (spLayerWordsList.getD j 0) := by
+  refine (siteList_line (layerFrame_ok conts)).trans ?_
+  simp only [getN_eq]
+
+end Sigs
 
 /-! ## DA's sites -/
 
@@ -355,8 +244,8 @@ section Whir
 
 open LeanVM.Guest.Fast LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
-theorem verifySubWords_list : siteList cellTabs.verifySubWords 22 =
-    (List.range 22).map fun k ↦ cellOf (fn_idx% verify_sub) (vsWords.getD k 0) := by
+theorem verifySubWords_list : siteList cellTabs.verifySubWords 18 =
+    (List.range 18).map fun k ↦ cellOf (fn_idx% verify_sub) (vsWords.getD k 0) := by
   refine (siteList_line (verifySubWords_ok conts)).trans ?_
   simp only [getN_eq]
   rfl

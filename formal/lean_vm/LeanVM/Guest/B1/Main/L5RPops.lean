@@ -23,10 +23,11 @@ public import LeanVM.Guest.B1.Da.DaPops
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
 public import LeanVM.Guest.B1.Main.MainPops
 import LeanVM.Guest.B1.Main.MainNoWit
-import LeanVM.Guest.B1.Digest.ClaimListPops
+import LeanVM.Guest.B1.Digest.ClaimPops
 import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.Bits
 import Clean.Circuit.Explicit
 
 /-!
@@ -182,7 +183,7 @@ theorem mainGoalDvTBP (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs
   simp only [Option.map_some, Option.getD_some]
   have hN : LeanDa.maxRows = 32 := rfl
   exact (Da.da_verify_completeAtTBP cert hrf hw hS (Lin := hLmain fs fp iv s w)
-    (tb := hPos iv s w fs fp 2) (fun _ hM v hv => bytes_hold hM v (by omega))
+    (tb := hPos iv s w fs fp 3) (fun _ hM v hv => bytes_hold hM v (by omega))
     (fun v hv => bytes_region (by omega))).lowMono (by norm_num)
 
 /-- **`MainGoalsRR.dv`**, `q` popping `da_verify`'s honest entries. -/
@@ -190,7 +191,7 @@ theorem mainGoalsRR_dv (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit f
     {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pd rd = daPopsH w) : (hm fs fp iv s w).nd = 1 →
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
-      (Returns (hm fs fp iv s w).daR) (mainPredsHP fs SB SK Bv Pvs s w q).Pd (mainBsH fs SB SK Bv s w).Bd :=
+      (Returns (hm fs fp iv s w).daR) (mainPredsHP fs SB SK Bv Pvs iv s w q).Pd (mainBsH fs SB SK Bv s w).Bd :=
   fun h1 => ((mainGoalDvTBP fs cert fp hn hrf hS.dv h1).with_total.withPops (ps := fun _ => daPopsH w)
     fun rd _ _ _ _ hv hT => hT.1.2 rd _ _ hv).mono le_rfl fun rd _ h => ⟨⟨h.1.1.1, h.1.2⟩, h.2.trans (hq rd).symm⟩
 
@@ -213,7 +214,8 @@ theorem mainGoalAgTBR (SB SK : FnId → ℕ)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => aggHonest (hm fs fp iv s w).nc t ∧ t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
+        (fun rd t => aggHonest (hm fs fp iv s w).nc (hKids iv w) w.batchingHints t ∧
+          t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
         (aggB fs SB SK (hm fs fp iv s w).nc) := fun h0 =>
   (mainGoalAgTBRE fs fp cert SB SK h25 h26 h27 hbs hbl hrel hl h0).mono le_rfl fun _ _ h => h.1
 
@@ -225,7 +227,7 @@ theorem mainGoalsRR_ag (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytec
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-      (mainPredsHP fs SB SK Bv Pvs s w q).Pa (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
+      (mainPredsHP fs SB SK Bv Pvs iv s w q).Pa (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
   (mainGoalAgTBR fs cert fp SB SK hS.l25 hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨h.1.1, h.2⟩, h.1.2.trans (hq rd).symm⟩
 
@@ -237,7 +239,7 @@ theorem mainGoalsRR_agE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-      (fun rd t => (mainPredsHP fs SB SK Bv Pvs s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
+      (fun rd t => (mainPredsHP fs SB SK Bv Pvs iv s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
       (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
   (mainGoalAgTBRE fs fp cert SB SK hS.l25 hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨⟨h.1.1.1, h.2⟩, h.1.1.2.trans (hq rd).symm⟩, h.1.2⟩
@@ -292,12 +294,12 @@ theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {
     SameStreams ((List.range' 0 w.children.length).flatMap fun c =>
       l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)) (childSeg bytecode iv s w) := by
   have hx : (xPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1))
+    have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.xmss)))
     simp only [List.length_map] at this
     exact this
   have hs : (sPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.sphincs (w.sphincsSignatures.map (·.1))
+    have := congrArg List.length (plan_children_lengths s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.sphincs)))
     simp only [List.length_map] at this
     exact this

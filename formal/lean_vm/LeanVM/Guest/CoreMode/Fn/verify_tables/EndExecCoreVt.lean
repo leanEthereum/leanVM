@@ -21,13 +21,12 @@ public import LeanVM.Guest.B1.Tables.Vt.SortT
 import LeanVM.Guest.CoreMode.Fam.ResExp
 import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.CoreMode.Fam.ResA
-import LeanVM.Guest.EndExecW
-import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.B1.Placement.Common
-import LeanVM.Guest.B1.Sig.Decide
-import Clean.Circuit.Explicit
-import Mathlib.RingTheory.SimpleRing.Principal
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.HeapCSound
 public import LeanVM.Guest.B1.Lmax
@@ -35,8 +34,9 @@ public import LeanVM.Guest.B1.Lmax
 /-!
 # `verify_tables`' exponents
 
-`vt_exps`: at an honest instance, `g_bus_mu = g^μ` (`19 ≤ μ < 33`), `dims_g[0] = g^lm` (`lm ≤ μ`), `dims_g[1 + t] =
-g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_inst`), `vt_pads`, `vt_sels`, `vt_zc_n`.
+`vt_exps_of`: at an honest instance, `g_bus_mu = g^μ` (`19 ≤ μ < 33`), `dims_g[0] = g^lm` (`lm ≤ μ`), `dims_g[1 + t] =
+g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_inst_of`, given `VtPQAll`), `vt_pads`, `vt_sels`,
+`vt_zc_n`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -63,19 +63,17 @@ structure VtExps (σ : Core.Val) (μ lm n : ℕ) (τ : ℕ → ℕ) : Prop where
 
 variable {r : Ref}
 
-/-- **`verify_tables`' exponents at an honest instance.** -/
-theorem vt_exps (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+/-- **`verify_tables`' exponents at an honest instance**, given its precondition (`VtPQAll`). -/
+theorem vt_exps_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     ∃ μ lm n τ, VtExps σ μ lm n τ := by
-  obtain ⟨h, pi, lm, w, pt, vals, hP⟩ := vt_inst hr hJ hJt
-  rw [show (List.range 21).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4")),
-    σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")),
-    σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "tabs")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hP
-  obtain ⟨-, hz, hmu, hml, -, hlm, ⟨ds, -, hds⟩, hE, -⟩ := hP
+  obtain ⟨h, pi, lm, w, pt, vals, hPre⟩ := vt_inst_of hP hr hJ hJt
+  rw [vt_args] at hPre
+  obtain ⟨-, hz, hmu, hml, -, hlm, ⟨ds, -, hds⟩, hE, -, -, -, hidxc, -⟩ := hPre
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hμ : r.κ ≤ 32 := by omega
   obtain ⟨k0, kl⟩ := vt_kb h
-  have hpads := vt_pads hμ r.img σ h
+  have hpads := vt_pads hμ r.img rfl σ h
   obtain ⟨τ, hτ⟩ := tb_exists_fun_of_forall (α := ℕ) (n := 6)
     (P := fun t τ ↦ τ < 31 ∧ σ (.n ((val% «verify_tables» "kb[1]") + 1 + t)) = gen ^ τ) (fun t ht ↦ by
       obtain ⟨τ, n, zs, h1, h2, -⟩ := hpads t ht
@@ -95,11 +93,11 @@ theorem vt_exps (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.f
       have ht : t < 6 := by omega
       rw [show val% «verify_tables» "kb[0]" + (t + 2) = (val% «verify_tables» "kb[1]") + 1 + t by omega, (hτ t ht).2]
       simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
-      rw [List.getD_eq_getElem _ _ (by simp [vtTauList]; omega)]
+      rw [List.getD_eq_getElem _ _ (by simp [vtTauList, nTables]; omega)]
       simp [vtTauList]
   have hτ33 : ∀ t < 6, τ t < 33 := fun t ht ↦ by have := (hτ t ht).1; omega
-  obtain ⟨hl1, hl2, -⟩ := vt_sels hμ r.img h hz hmu hml hE hlm hτ33 hkb
-  obtain ⟨n, hn, htn, -, hnm⟩ := vt_zc_n hμ r.img h hτ33 (fun t ht ↦ (hτ t ht).2) hml hmu
+  obtain ⟨hl1, hl2, -⟩ := vt_sels hμ r.img rfl h hz hmu hml hE hidxc hlm hτ33 hkb
+  obtain ⟨n, hn, htn, -, hnm⟩ := vt_zc_n hμ r.img rfl h hτ33 (fun t ht ↦ (hτ t ht).2) hml hmu
   exact ⟨pt.length, lm, n, τ, hmu, k1, fun t ht ↦ (hτ t ht).2, hn, hl2, hml, hl1, fun t ht ↦ (hτ t ht).1, htn,
     hnm⟩
 
@@ -115,8 +113,14 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
     ← ofK_gpow]
   ring_nf
 
-/-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance: `vt_groups_at`. -/
-theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+/-- `verify_tables`' sides, as numbers. -/
+theorem vtSides_eq : CoreMode.vtSides =
+    [((List.range 9).map (CoreMode.vtRvC 104), 0, 9), ((List.range 6).map (CoreMode.vtRvC 386), 18, 24)] := by
+  decide +kernel
+
+/-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance, given its precondition
+(`VtPQAll`): `vt_groups_at_of`. -/
+theorem vtPerm_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CoreMode.CRes} (h : CoreMode.vtPerm fn x = true) : x.Holds σ := by
   match x, h with
@@ -125,12 +129,12 @@ theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B
     obtain ⟨hn, p, hp, hc⟩ := h
     have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
-    obtain ⟨hPs, hCs, -, -, hPr, hCr⟩ := vt_groups_at hr hI ht
+    obtain ⟨hPs, hCs, -, -, hPr, hCr⟩ := vt_groups_at_of hP hr hI ht
     -- each side: its ranks' values name groups in `[lo, hi)`, and every group there is some rank's
     have hside : ∀ p ∈ CoreMode.vtSides, (∀ v ∈ p.1, ∃ e, p.2.1 ≤ e ∧ e < p.2.2 ∧ σ (.n v) = gen ^ e) ∧
         ∀ e, p.2.1 ≤ e → e < p.2.2 → ∃ v ∈ p.1, σ (.n v) = gen ^ e := by
       intro p hp
-      simp only [CoreMode.vtSides, List.mem_cons, List.not_mem_nil, or_false] at hp
+      simp only [vtSides_eq, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl <;> dsimp only
       · refine ⟨fun v hv ↦ ?_, fun e _ he ↦ ?_⟩
         · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hv
@@ -659,9 +663,9 @@ private theorem mem_of_subAtomsR : ∀ (ys xs : List Atom), subAtomsR ys xs = tr
 theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body :=
   mem_of_subAtomsR _ _ (by decide +kernel)
 
-/-- **`verify_tables`' exponent family at an honest instance**, at a valuation `σ'` agreeing with its own below `GB`
+/-- **`verify_tables`' exponent family at an honest instance**, given its precondition (`VtPQAll`), at a valuation `σ'` agreeing with its own below `GB`
 whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/
-theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vtExp_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {σ' : Core.Val} (hag : ∀ v : V, v.idx < CoreMode.GB → σ' v = σ v)
     (hng : CoreMode.ngB fn = true) {G : CoreMode.HSig} (hgw : CoreMode.GwR r.img G σ') {x : CoreMode.CRes}
@@ -670,24 +674,25 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   obtain ⟨⟨hn, hG⟩, h⟩ := h
   have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
   subst hf'
-  obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps hr hI ht
-  obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
+  obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps_of hP hr hI ht
+  obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := hr.instValidT hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf'')
-  obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
-  have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.img.read σ :=
+  obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
+  have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.rdT σ :=
     fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   -- the family's atoms hold at `σ'`: they name no ghost
   have hng' := CoreMode.ngB_spec hng
-  have hall' : ∀ a ∈ CoreMode.vtAtoms, a.Holds r.img.read σ' := fun a ha ↦ by
+  have hall' : ∀ a ∈ CoreMode.vtAtoms, a.Holds r.rdT σ' := fun a ha ↦ by
     have ha' := vtAtoms_top a ha
     exact (Memory.atom_holds_congr a fun v hv ↦ hag v (hng'.1.2 v (topAtoms_uses ha' v hv))).mpr (hall a ha')
   -- ghost `GB + j` is `dims_g[j]`'s word
-  obtain ⟨-, hkl⟩ := vt_kb (vt_inst hr hI ht).1
+  obtain ⟨-, hkl⟩ := vt_kb (vt_inst_of hP hr hI ht).1
   have hg : ∀ j < 7, σ' (V.n (CoreMode.GB + j)) = σ (V.n ((val% «verify_tables» "kb[1]") + j)) := fun j hj ↦ by
     have hmem : ((⟨[(val% «verify_tables» "dims_g", 1)], j⟩ : CoreMode.CCell), j) ∈ G.gw := by
       rw [hG]; exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     have e1 := hgw _ _ hmem
     obtain ⟨hK, hrd⟩ := hkl j hj
+    change r.img.read _ = _ at hrd
     simp only [CoreMode.vw] at e1
     rw [e1]
     simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, CoreMode.vw, pow_one, mul_one,

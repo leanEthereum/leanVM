@@ -133,7 +133,7 @@ theorem dv_pops {rd : Reader} {r L : ℕ} {z : E} {Tb : Memory.Tree → Prop} (h
     (hv : t.Valid coreProgram rd args rets) :
     ∃ k3 args3, k3.Valid coreProgram rd args3 [] ∧ Tb k3 ∧
       t.pops coreProgram rd = ("da_n_blobs", [gen ^ r]) :: ("da_challenge", [z]) :: k3.pops coreProgram rd := by
-  obtain ⟨σ, ks, rfl, ⟨⟨s1, -, s12, -⟩, s3⟩, hc, -, hT⟩ := ht
+  obtain ⟨σ, ks, rfl, ⟨⟨⟨s1, -, s12, -⟩, s3⟩, -⟩, hc, -, hT⟩ := ht
   obtain ⟨fn, hf, -, es, vs, hw, -, -, hkv⟩ := id hv
   rw [find_da_verify] at hf
   cases hf
@@ -179,7 +179,11 @@ theorem daPops_sameStreams (c : LeanVM.Node.DaClaim) (w : LeanVM.Da.MatrixWitnes
     rw [← List.flatMap_range_getD _ [] w.rows, daSymPops]
     refine List.flatMap_congr fun i hi => List.map_congr_left fun j hj => ?_
     rw [wSyms, ite_eq_left ⟨List.mem_range.mp hi, List.mem_range.mp hj⟩]
-  rw [Hints.daHints, count_gen hr, e3]
+  have e4 : (fun row : List E => (List.range LeanDa.cellsPerRow).map fun j =>
+      (("da_symbols" : String), (row.drop (j * LeanDa.cellSymbols)).take LeanDa.cellSymbols)) =
+      fun row => (List.range LeanDa.cellsPerRow).map fun j =>
+        (("da_symbols" : String), LeanDa.listCell row j) := rfl
+  rw [Hints.daHints, count_gen hr, e4, e3]
   exact (sameStreams_append_comm (a := [("da_n_blobs", [gen ^ w.rows.length])])
     (b := [("da_challenge", [c.membershipChallenge])]) (by simp)).append (SameStreams.refl _)
 

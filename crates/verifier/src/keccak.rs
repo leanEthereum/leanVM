@@ -50,21 +50,16 @@ const fn value_windows(s: isize) -> [Option<Window>; 2] {
     let mut out = [None; 2];
     let mut k = 0;
     // The value's bit ranges: [0, 128) in lanes 0 and 1, [128, 144) in lane 2.
-    let ranges: [(isize, isize, usize, usize); 3] = [(0, 64, 0, 0), (64, 128, 1, 0), (128, 144, 2, 0)];
-    let mut r = 0;
-    while r < 3 {
-        let (a, b, lane, base) = ranges[r];
+    let ranges: [(isize, isize); 3] = [(0, 64), (64, 128), (128, 144)];
+    let mut lane = 0;
+    while lane < 3 {
+        let (a, b) = ranges[lane];
         let (x, y) = (if a > lo { a } else { lo }, if b < hi { b } else { hi });
         if x < y {
-            out[k] = Some(window(
-                lane,
-                (x - a) as usize + base,
-                (y - x) as usize,
-                (x - lo) as usize,
-            ));
+            out[k] = Some(window(lane, (x - a) as usize, (y - x) as usize, (x - lo) as usize));
             k += 1;
         }
-        r += 1;
+        lane += 1;
     }
     out
 }
@@ -197,8 +192,8 @@ pub const FILL_SLOT: usize = QKECCAK_SLOTS + KECCAK_FILL1_COL;
 /// The flags, each a bit of `F`.
 pub const N_FLAGS: usize = KECCAK_FLAGS;
 /// The input words: the flags, then `lo16(in_2)`, `lo16(in_7)`, `lo32(in_9)`, `Usw(in_3)`, `Vsw(in_4)`, `lo16`, `lo32`
-/// and `lo48` of `fill1`, then bits 16..48 of `in_7`. `Usw` and `Vsw` are the lane read big endian (its bytes reversed):
-/// an address lane's two fields as integers, the first in the high half.
+/// and `lo48` of `fill1`, then bits 16..48 of `in_7`. `Usw` and `Vsw` are the lane read big endian (its bytes
+/// reversed): an address lane's two fields as integers, the first in the high half.
 pub const INPUT_WORDS: usize = N_FLAGS + 9;
 pub const IW_LO16_2: usize = N_FLAGS;
 pub const IW_LO16_7: usize = N_FLAGS + 1;

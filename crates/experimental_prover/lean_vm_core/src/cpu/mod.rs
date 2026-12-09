@@ -248,9 +248,9 @@ pub fn prove(
     // KECCAK table is filled to the reduction's floor, so the proof shape is uniform
     // and there is no has/hasn't-KECCAK fork). The Keccak reduction's claims and
     // EVERY leanVM point claim are discharged together by ONE
-    // WHIR over this commitment (below). Input and output lanes bind through the
-    // memory bus: their virtual value columns route to q_keccak (inputs) and to the
-    // reduction's output claim (outputs), so no separate pin claims are needed.
+    // WHIR over this commitment (below). Input lanes and output words bind through the
+    // memory bus: their value columns route to q_keccak (inputs) and through the shift
+    // sumcheck to the reduction's output claim (outputs), so no separate pin claims are needed.
     let (owners, spans) = bus_wiring(program, &w.layout);
     // The columns are windows into `w.q`, so both stages read them in place: the
     // table sumcheck builds a table's few `E` state columns from them on the round
@@ -289,12 +289,12 @@ pub fn prove(
     let output = crate::stage!("Keccak shift", || {
         keccak_output_claim(&mut ps, &table_claims, &w.columns())
     });
-    // The shift sumcheck was the output words' last reader.
+    // The shift sumcheck was the virtual columns' last reader.
     drop(std::mem::take(&mut w.virt));
     let l = &w.layout;
-    // Memory binds every step's input and output words. Their value columns are
-    // virtual: the inputs route to q_keccak through `slot_claims`, the outputs are
-    // the reduction's claim on the permutation's output.
+    // Memory binds every step's input and output words. Their value columns have no
+    // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
+    // columns' claims are the shift sumcheck's.
     let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
@@ -321,7 +321,7 @@ pub fn prove(
 
 /// Everything the PCS has to open, in the ORDER that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// `KECCAK` output lanes', which go to the reduction), then the two public-input limb
+/// virtual `KECCAK` columns', which go to the shift sumcheck or the verifier), then the two public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order.
 fn finish_claims(
@@ -590,11 +590,11 @@ mod tests {
     #[test]
     fn flagged_keccak_rows_prove() {
         let pi = [w(7), w(11)];
-        let p: Vec<u8> = (0..18u8).map(|i| i * 13 + 5).collect();
-        let v: Vec<u8> = (0..18u8).map(|i| i * 29 + 1).collect();
-        let sib1: Vec<u8> = (0..18u8).map(|i| i * 31 + 7).collect();
-        let sib2: Vec<u8> = (0..18u8).map(|i| i * 37 + 11).collect();
-        let r: Vec<u8> = (0..18u8).map(|i| i * 41 + 3).collect();
+        let p: Vec<u8> = (0..18u32).map(|i| (i * 13 + 5) as u8).collect();
+        let v: Vec<u8> = (0..18u32).map(|i| (i * 29 + 1) as u8).collect();
+        let sib1: Vec<u8> = (0..18u32).map(|i| (i * 31 + 7) as u8).collect();
+        let sib2: Vec<u8> = (0..18u32).map(|i| (i * 37 + 11) as u8).collect();
+        let r: Vec<u8> = (0..18u32).map(|i| (i * 41 + 3) as u8).collect();
         let (e, i, j) = (0x0102_0304u32, 5u32, 1u32);
         let adrs = |typ: u8, kp: u32, w2: u32, w3: u32| {
             let mut a = vec![0u8; 9];

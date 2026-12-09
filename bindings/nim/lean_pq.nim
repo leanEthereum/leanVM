@@ -363,6 +363,9 @@ proc sphincsVerify*(
     publicKey: SphincsPublicKey, message: LeanPqMessage, signature: SphincsSignature
 ): bool =
   ## Whether `signature` is `publicKey`'s leanSPHINCS signature of `message`.
+  ## The native verifier reads all three arrays in place: keep them readable and
+  ## unchanged, by every thread, until the call returns, or pass copies the call
+  ## alone owns.
   lpqSphincsVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
@@ -446,6 +449,14 @@ proc leanPqProtocolVersion*(): uint32 =
 proc leanPqSetLowMemory*(on: bool) =
   ## When `on`, lower peak memory, slower proving. Off by default.
   lpqSetLowMemory(int32(on))
+
+proc leanPqWarmMemory*(bytes: int): Result[void, string] =
+  ## Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
+  ## until that aggregation ends. Call `leanPqSetup` first to choose the thread count. Does nothing
+  ## on Windows.
+  if bytes < 0:
+    return err("bytes must not be negative")
+  check(lpqWarmMemory(csize_t(bytes)))
 
 proc leanPqSetup*(threads: int): Result[void, string] =
   ## Starts the prover on `threads` threads (0: one per physical core). Fails if the prover already runs

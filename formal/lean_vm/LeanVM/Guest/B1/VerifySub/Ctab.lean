@@ -10,9 +10,7 @@ module
 import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.B1.Common.Run
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_sub
-public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.VerifySub.Bus
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -21,10 +19,11 @@ import Mathlib.Tactic.Ring
 /-!
 # The ring map's challenges and `c_table`
 
-* `vsMapsT_holds`: the ring grind's nonce absorbed over the full queue `verify_keccak` leaves,
-  the inlined `grind_check` on the permutation's cell `1`, the ground challenge and fifteen squeezes,
-  stored in `map_challenges`: from the sponge `s`, `ringSwitch` reads the nonce and returns the
-  target and weight of these sixteen challenges.
+* `vsMapsT_holds`: on a table's reader, the ring grind's nonce absorbed on the sponge
+  `verify_keccak` leaves (a full queue, its token naming its permutation), the inlined
+  `grind_check` on the permutation's second cell, the ground challenge and fifteen squeezes,
+  stored in `map_challenges`: from that sponge, `ringSwitch` reads the nonce and returns the target
+  and weight of these sixteen challenges.
 * `vsCtabT_holds`: `c_table[8p + b] = f_p · g_b^(2^(8p))`, by eight squarings per block, is
   `ringCoefficients f g`; then the call of `ring_switch_target`.
 -/
@@ -38,43 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E → Prop}
 
-theorem vsRun5_map (b : ℕ) :
-    (vsRun b 5).map σ = [σ (.n b), σ (.n (b + 1)), σ (.n (b + 2)), σ (.n (b + 3)), σ (.n (b + 4))] :=
-  rfl
-
 /-! ## The ring map's challenges -/
-
-/-- `vsSqzT_holds` with the capacity left as a run. -/
-theorem vsSqzT_holds' {capb o : ℕ} (h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0)
-    (h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0)
-    (h : Stmt.HoldsList C rd σ (vsSqzT capb o) next kret) :
-    (⟨(vsRun capb 5).map σ, []⟩ : Fs).squeeze = (σ (.n (o + 13)), ⟨(vsRun (o + 8) 5).map σ, []⟩) ∧
-      next := by
-  obtain ⟨e, hn⟩ := vsSqzT_holds h8 h9 h10 h11 h
-  exact ⟨e, hn⟩
-
-/-- The block of the ring map's squeeze `i`. -/
-def vsMapSqz (i : ℕ) : List Stmt :=
-  vsSqzT (vsChCap i) (707 + 14 * i)
-
-/-- **The fifteen squeezes** from the capacity at `vsChCap j`. -/
-theorem maps_chain (h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0) (h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0)
-    (h11 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0) : ∀ (k j : ℕ) {nx : Prop},
-      Stmt.HoldsList C rd σ ((List.range' j k).flatMap vsMapSqz) nx kret →
-      (⟨(vsRun (vsChCap j) 5).map σ, []⟩ : Fs).squeezeN k =
-          ((List.range' j k).map fun i ↦ σ (.n (vsCh (i + 1))),
-            ⟨(vsRun (vsChCap (j + k)) 5).map σ, []⟩) ∧ nx
-  | 0, j, _, h => ⟨by simp [Fs.squeezeN], h⟩
-  | k + 1, j, _, h => by
-    rw [List.range'_succ, List.flatMap_cons, holdsList_append, vsMapSqz] at h
-    obtain ⟨e, h⟩ := vsSqzT_holds' h8 h9 h10 h11 h
-    obtain ⟨ih, hn⟩ := maps_chain h8 h9 h10 h11 k (j + 1) h
-    refine ⟨?_, hn⟩
-    have e1 : vsChCap (j + 1) = 707 + 14 * j + 8 := by simp only [vsChCap]; split <;> omega
-    rw [Fs.squeezeN, e]
-    dsimp only
-    rw [← e1, ih, List.range'_succ, List.map_cons, show j + 1 + k = j + (k + 1) by omega,
-      show 707 + 14 * j + 13 = vsCh (j + 1) by simp only [vsCh]; omega]
 
 theorem loads_map {p : ℕ} (f : ℕ → ℕ) : ∀ (l : List ℕ) {nx : Prop},
     Stmt.HoldsList C rd σ (l.map fun i ↦ vsLd (f i) p i) nx kret →
@@ -88,91 +51,103 @@ theorem loads_map {p : ℕ} (f : ℕ → ℕ) : ∀ (l : List ℕ) {nx : Prop},
       · exact li
       · exact hl x hx, hn⟩
 
-/-- The sixteen challenges, from the sponge's ground challenge. -/
-theorem runsFromG_sample16 (cap : List E) (c : E) :
-    RunsFromG (VerifierProgram.sampleChallenges 16) cap c [] (c :: ((⟨cap, []⟩ : Fs).squeezeN 15).1)
-      ((⟨cap, []⟩ : Fs).squeezeN 15).2 :=
-  (runsFromG_sample cap c).bind (f := fun x ↦ do
-      let xs ← VerifierProgram.sampleChallenges 15
-      return x :: xs)
-    ((runsTo_sampleN 15 _).bind (f := fun xs ↦ (pure (c :: xs) : VerifierProgram (List E)))
-      (runsTo_ret _ _))
+/-- The block of the ring map's squeeze `i`: the permutation, its challenge copied. -/
+def vsMapSqz (i : ℕ) : List Stmt :=
+  [permA vsZeroMsgs (.n (vsChTok i)) (vsRun (467 + 4 * i) 3), vsCopy (470 + 4 * i) (467 + 4 * i)]
 
-/-- **The ring map's challenges**: from the sponge `s` with a full queue, the
-nonce at the cursor `σ 630`, `ringSwitch` returns the target and weight of the sixteen challenges
-stored at `map_challenges`. -/
-theorem vsMapsT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L : MemoryImage κ)
-    (hwin : ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))))
-    (h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0) (h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0)
-    {s : Fs} (hs : s.pend.length = 4)
-    (hcap : [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5"))] = capOf s.perm)
-    (h : Stmt.HoldsList C L.read σ vsMapsT next kret) :
-    ∃ chs : List E, chs.length = 16 ∧ (∀ i < 16, σ (.n (vsCh i)) = chs.getD i 0) ∧
-      ReadsAt L.read (σ (.n (val% «verify_sub» "map_challenges"))) chs ∧ LoadHolds L.read (σ (.n (val% «verify_sub» "cursor@4"))) 0 (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) ∧
-      (∀ point sl : List E, RunsTo (ringSwitch point sl) s [σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))]
+/-- **The fifteen squeezes**: after `n` of them, a run of squeezes from the token `411` to the
+token `vsChTok n`, squeeze `i` the challenge `i + 1`. -/
+theorem maps_loop (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0) : ∀ (n : ℕ) {nx : Prop},
+    Stmt.HoldsList C rd σ ((List.range n).flatMap vsMapSqz) nx kret →
+      SqueezesR rd n (σ (.n 411)) ((List.range n).map fun i ↦ σ (.n (vsCh (i + 1))))
+        (σ (.n (vsChTok n))) ∧ nx := by
+  intro n
+  induction n with
+  | zero => exact fun h ↦ ⟨⟨rfl, rfl⟩, h⟩
+  | succ n ih =>
+    intro nx h
+    rw [List.range_succ, List.flatMap_append, holdsList_append] at h
+    obtain ⟨hs, h'⟩ := ih h
+    rw [List.flatMap_singleton, vsMapSqz, holds_cons1] at h'
+    obtain ⟨hp, h''⟩ := (holds_permA (by rfl) _ _).1 h'
+    obtain ⟨hc, hn⟩ := holds_atom1.1 h''
+    rw [vsZeroMsgs_map h8 h9] at hp
+    have ht : vsChTok (n + 1) = 467 + 4 * n + 2 := by
+      simp only [vsChTok, Nat.add_one_ne_zero, ↓reduceIte]; omega
+    refine ⟨?_, hn⟩
+    rw [List.range_succ, List.map_append, ht]
+    have hc' : σ (.n (vsCh (n + 1))) = σ (.n (467 + 4 * n)) := by
+      rw [show vsCh (n + 1) = 470 + 4 * n by simp only [vsCh]; omega]
+      exact hc
+    simp only [List.map_cons, List.map_nil, hc']
+    exact SqueezesR.snoc hs hp
+
+/-- The sixteen challenges, from the sponge's ground challenge. -/
+theorem runsFromG_sample16 (S : KeccakState) (c : E) :
+    RunsFromG (VerifierProgram.sampleChallenges 16) S c [] (c :: ((⟨S, []⟩ : Fs).squeezeN 15).1)
+      ((⟨S, []⟩ : Fs).squeezeN 15).2 :=
+  runsFromG_sampleN_succ 15 S c
+
+/-- **The ring map's challenges**, on a table's reader: from the token `404` naming the
+permutation of the sponge `s` `verify_keccak` leaves (a full queue), the nonce at the cursor `405`,
+`ringSwitch` returns the target and weight of the sixteen challenges stored at `map_challenges`
+(`527`), and the token `525` names the state it leaves. -/
+theorem vsMapsT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {κ : ℕ} (hκ : κ ≤ 32)
+    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd.read = L.read)
+    (hwin : ExpWinTab rd (σ (.n 4))) (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0)
+    {s : Fs} (hs : s.pend.length = rateScalars) (ht : rd.TokenOf (σ (.n 404)) s.perm)
+    (h : Stmt.HoldsList C rd σ vsMapsT next kret) :
+    ∃ (chs : List E) (S' : KeccakState), chs.length = 16 ∧ (∀ i < 16, σ (.n (vsCh i)) = chs.getD i 0) ∧
+      ReadsAt rd (σ (.n 527)) chs ∧ LoadHolds rd (σ (.n 405)) 0 (σ (.n 406)) ∧
+      (∀ point sl : List E, RunsTo (ringSwitch point sl) s [σ (.n 406)]
         (ringTarget sl (chs.take ringMapWidth) (chs.drop ringMapWidth),
           fun r ↦ ringWeight point r
-            (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)))
-        ⟨[σ (.n (val% «verify_sub» "nxt[8]@35")), σ (.n (val% «verify_sub» "nxt[9]@35")), σ (.n (val% «verify_sub» "nxt[10]@35")), σ (.n (val% «verify_sub» "nxt[11]@35")), σ (.n (val% «verify_sub» "nxt[12]@35"))], []⟩) ∧ next := by
+            (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth))) ⟨S', []⟩) ∧
+      rd.TokenOf (σ (.n 525)) S' ∧ next := by
   simp only [vsMapsT, holdsList_append] at h
-  rw [show List.range 5 = [0, 1, 2, 3, 4] from rfl] at h
-  simp only [List.map_cons, List.map_nil] at h
-  obtain ⟨c0, c1, c2, c3, c4, h⟩ := h
-  simp only [Atom.Holds] at c0 c1 c2 c3 c4
   obtain ⟨⟨ln, pk⟩, h⟩ := (holds_fsNonceT _ _ _ _ _).1 h
-  obtain ⟨hk, h⟩ := holds_atom1.1 h
-  obtain ⟨hpow, h⟩ := gcInlineO_sound hκ hκw L (by decide) (winTabs_of_expWinTab hwin) h
-  obtain ⟨c603, h⟩ := h
-  simp only [Atom.Holds] at c603
-  rw [List.range_eq_range'] at h
-  obtain ⟨hsq, h⟩ := maps_chain h8 h9 h10 h11 15 0 h
+  obtain ⟨hp, h⟩ := (holds_permA (by rfl) _ _).1 h
+  obtain ⟨hpow, h⟩ := gcInlineO_sound hκ hκw L hrd (by decide) (winTabs_of_expWinTab hwin) h
+  obtain ⟨c466, h⟩ := holds_atom1.1 h
+  obtain ⟨hsq, h⟩ := maps_loop h8 h9 15 h
   obtain ⟨-, h⟩ := h
   obtain ⟨hl, hn⟩ := loads_map vsCh (List.range 16) h
   -- the nonce's permutation
-  set S := s.nonceState (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) with hS
-  have habs : s.absorb (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) dsPowNonce = ⟨capOf s.perm, [(σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")), dsPowNonce)]⟩ := by
-    simp [Fs.absorb, hs, rateScalars]
-  have hcells : cells13 ((vsRun 639 13).map σ) = cellsOfState S false := by
-    rw [hS, Fs.nonceState, habs]
-    refine keccakA_fs hk (by simp) ?_
-    have hp := fsPackT_cells pk
-    simp only [List.map_cons, List.map_nil, h8, h9, h10, h11, c0, c1, c2, c3, c4]
-    rw [show [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5"))] = capOf s.perm from hcap]
-    simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.append_nil, ← hp,
-      List.length_cons, List.length_nil]
+  set nn := σ (.n 406)
+  have hab : s.absorb nn dsPowNonce = ⟨s.perm, [(nn, dsPowNonce)]⟩ := by simp [Fs.absorb, hs]
+  have hl1 : (s.absorb nn dsPowNonce).pend.length ≤ 4 := by simp [hab]
+  have hm : (permIns 1 [.n 407, .n 408] 8).map σ = permMsgs (s.absorb nn dsPowNonce).pend := by
+    have e : (s.absorb nn dsPowNonce).pend = [(nn, dsPowNonce)] := by simp [hab]
+    rw [e, ← tagMsgs_eq _ (by simp)]
+    obtain ⟨a, b⟩ := pk
+    simp only [permIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
+    rw [a, b, h8, h9]
     rfl
-  have hc : ∀ c : Fin 13, σ (.n (639 + c.val)) = cellsOfState S false c := fun c ↦ by
-    have := congrFun hcells c
-    simpa [cells13, vsRun, c.isLt] using this
-  have hc0 : σ (.n (val% «verify_sub» "nxt[0]@20")) = cellsOfState S false 0 := hc 0
-  have hc1 : σ (.n (val% «verify_sub» "nxt[1]@20")) = cellsOfState S false 1 := hc 1
+  rw [hm] at hp
+  have hst : (s.absorb nn dsPowNonce).state = s.perm := by simp [hab]
+  obtain ⟨c409, c410, t411⟩ := hp.sound hf hrows hl1 (by rw [hst]; exact ht)
+  replace c409 : σ (.n 409) = challengeOf (s.nonceState nn) := c409
+  replace c410 : σ (.n 410) = powCell (s.nonceState nn) := c410
+  replace t411 : rd.TokenOf (σ (.n 411)) (s.nonceState nn) := t411
+  set S := s.nonceState nn
   -- the grind
   have hb : _root_.LeanVM.Parameters.Whir.batchGrindingBits ≠ 0 := by decide
-  have hok : s.GrindOk _root_.LeanVM.Parameters.Whir.batchGrindingBits (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) := by
-    refine (grindOk_iff hb _).2 ?_
-    rw [← hS, ← hc1]
-    exact hpow
-  have g := runsToG_grind hb s (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) (hok.resolve_left hb)
+  have hok : s.GrindOk _root_.LeanVM.Parameters.Whir.batchGrindingBits nn :=
+    (grindOk_iff hb _).2 (by rw [← c410]; exact hpow)
+  have g := runsToG_grind hb s nn (hok.resolve_left hb)
   -- the challenges
-  have hcap0 : capOf S = (vsRun (vsChCap 0) 5).map σ := by
-    simp only [capOf, vsChCap, ↓reduceIte, vsRun5_map]
-    rw [← hc 8, ← hc 9, ← hc 10, ← hc 11, ← hc 12]
-    rfl
-  have hch0 : challengeOf S = σ (.n (vsCh 0)) := by
-    rw [Keccak.challengeOf_cells, ← hc0]
-    simp only [vsCh]
-    rw [c603]
+  obtain ⟨hrs, ht525, hp525⟩ := hsq.sound hf hrows t411
   set chs := (List.range 16).map fun i ↦ σ (.n (vsCh i)) with hchs
-  have hchs' : challengeOf S :: ((⟨capOf S, []⟩ : Fs).squeezeN 15).1 = chs := by
-    rw [hcap0, hsq, hch0, hchs, List.range_succ_eq_map, List.map_cons, List.map_map,
-      List.range_eq_range']
+  have hchs' : challengeOf S :: ((⟨S, []⟩ : Fs).squeezeN 15).1 = chs := by
+    rw [← hrs, ← c409, ← c466, hchs, List.range_succ_eq_map, List.map_cons, List.map_map]
     rfl
-  have hend : ((⟨capOf S, []⟩ : Fs).squeezeN 15).2 =
-      ⟨[σ (.n (val% «verify_sub» "nxt[8]@35")), σ (.n (val% «verify_sub» "nxt[9]@35")), σ (.n (val% «verify_sub» "nxt[10]@35")), σ (.n (val% «verify_sub» "nxt[11]@35")), σ (.n (val% «verify_sub» "nxt[12]@35"))], []⟩ := by
-    rw [hcap0, hsq]
-    rfl
-  refine ⟨chs, by simp [chs], fun i hi ↦ by simp [chs, List.getD_eq_getElem?_getD, hi], fun k hk ↦ ?_,
-    ln, fun point sl ↦ ?_, hn⟩
+  have hend : ((⟨S, []⟩ : Fs).squeezeN 15).2 = ⟨((⟨S, []⟩ : Fs).squeezeN 15).2.state, []⟩ := by
+    cases hT : ((⟨S, []⟩ : Fs).squeezeN 15).2
+    rw [hT] at hp525
+    simp only at hp525 ⊢
+    rw [hp525]
+  refine ⟨chs, _, by simp [chs], fun i hi ↦ by simp [chs, List.getD_eq_getElem?_getD, hi],
+    fun k hk ↦ ?_, ln, fun point sl ↦ ?_, ht525, hn⟩
   · simp only [chs, List.length_map, List.length_range] at hk
     simpa [chs] using hl k (List.mem_range.2 hk)
   · have r := g.bindFrom (f := fun _ ↦ do
@@ -182,7 +157,7 @@ theorem vsMapsT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L
         let coefficients := ringCoefficients f g
         let target := ringTarget sl f g
         return (target, fun rPrime ↦ ringWeight point rPrime coefficients))
-      ((runsFromG_sample16 (capOf S) (challengeOf S)).bind (runsTo_ret _ _))
+      ((runsFromG_sample16 S (challengeOf S)).bind (runsTo_ret _ _))
     refine RunsTo.of_eq r rfl rfl ?_ hend
     rw [hchs']
 
@@ -210,8 +185,8 @@ theorem ctab_chain {b s : ℕ} : ∀ (k j : ℕ) {nx : Prop},
       σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * j) →
     Stmt.HoldsList C rd σ ((List.range' j k).flatMap fun q ↦
       vsSqT b s q ++ [vsMul (s + 1 + 9 * q + 8) (vsCh (q + 1)) (s + 1 + 9 * q + 7),
-        vsLd (s + 1 + 9 * q + 8) 918 (8 * (q + 1) + b)]) nx kret →
-    (∀ q, j ≤ q → q < j + k → LoadHolds rd (σ (.n (val% «verify_sub» "c_table"))) (8 * (q + 1) + b)
+        vsLd (s + 1 + 9 * q + 8) 528 (8 * (q + 1) + b)]) nx kret →
+    (∀ q, j ≤ q → q < j + k → LoadHolds rd (σ (.n 528)) (8 * (q + 1) + b)
       (σ (.n (vsCh (q + 1))) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * (q + 1)))) ∧ nx
   | 0, j, _, _, h => ⟨fun q h1 h2 ↦ absurd h2 (by omega), h⟩
   | k + 1, j, _, ha, h => by
@@ -235,13 +210,13 @@ theorem ctab_chain {b s : ℕ} : ∀ (k j : ℕ) {nx : Prop},
 
 /-- **Block `b` of `c_table`**: `c[8p + b] = f_p · g_b^(2^(8p))`. -/
 theorem ctab_block {b : ℕ} {nx : Prop} (h : Stmt.HoldsList C rd σ (vsCtabBlock b) nx kret) :
-    (∀ p < 8, LoadHolds rd (σ (.n (val% «verify_sub» "c_table"))) (8 * p + b)
+    (∀ p < 8, LoadHolds rd (σ (.n 528)) (8 * p + b)
       (σ (.n (vsCh p)) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * p))) ∧ nx := by
   simp only [vsCtabBlock, holdsList_append] at h
   obtain ⟨m0, l0, h⟩ := h
   simp only [Atom.Holds] at m0 l0
   rw [List.range_eq_range'] at h
-  obtain ⟨hc, hn⟩ := ctab_chain (b := b) (s := 919 + 64 * b) 7 0 (by simp) h
+  obtain ⟨hc, hn⟩ := ctab_chain (b := b) (s := 529 + 64 * b) 7 0 (by simp) h
   refine ⟨fun p hp ↦ ?_, hn⟩
   rcases p with _ | q
   · rw [m0] at l0
@@ -250,7 +225,7 @@ theorem ctab_block {b : ℕ} {nx : Prop} (h : Stmt.HoldsList C rd σ (vsCtabBloc
 
 theorem ctab_blocks : ∀ (l : List ℕ) {nx : Prop},
     Stmt.HoldsList C rd σ (l.flatMap vsCtabBlock) nx kret →
-      (∀ b ∈ l, ∀ p < 8, LoadHolds rd (σ (.n (val% «verify_sub» "c_table"))) (8 * p + b)
+      (∀ b ∈ l, ∀ p < 8, LoadHolds rd (σ (.n 528)) (8 * p + b)
         (σ (.n (vsCh p)) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * p))) ∧ nx
   | [], _, h => ⟨fun _ h ↦ absurd h (by simp), h⟩
   | b :: l, _, h => by
@@ -317,8 +292,8 @@ call of `ring_switch_target`. -/
 theorem vsCtabT_holds {chs : List E} (hl : chs.length = 16)
     (hch : ∀ i < 16, σ (.n (vsCh i)) = chs.getD i 0)
     (h : Stmt.HoldsList C rd σ vsCtabT next kret) :
-    ReadsAt rd (σ (.n (val% «verify_sub» "c_table"))) (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) ∧
-      C fn_idx% «ring_switch_target» [σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "map_challenges"))] [σ (.n (val% «verify_sub» "target_in"))] ∧ next := by
+    ReadsAt rd (σ (.n 528)) (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) ∧
+      C fn_idx% «ring_switch_target» [σ (.n 391), σ (.n 527)] [σ (.n 1041)] ∧ next := by
   simp only [vsCtabT, holdsList_append] at h
   obtain ⟨-, h⟩ := h
   obtain ⟨hb, h⟩ := ctab_blocks (List.range 8) h

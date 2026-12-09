@@ -287,7 +287,7 @@ fn keccak_cell_past_len_is_rejected() {
 #[test]
 #[should_panic(expected = "keccak_cells final=0 absorbs whole cells: it takes no len=")]
 fn keccak_cells_non_final_len_is_rejected() {
-    let src = "def main():\n    out = StackBuf(13)\n    keccak_cells([1, 2], out, final=0, len=16)\n    return\n";
+    let src = "def main():\n    out = StackBuf(3)\n    keccak_cells([1, 2], out, final=0, len=16)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 

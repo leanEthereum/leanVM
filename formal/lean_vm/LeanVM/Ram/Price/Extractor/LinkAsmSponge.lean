@@ -4,6 +4,7 @@ import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmSponge
 import LeanVM.Ram.Price.Extractor.LinkAsmBytes
+import LeanVM.Ram.Price.Extractor.LinkAsmRead
 public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -15,7 +16,7 @@ dictionary whose forward table holds packed states (`FwdOK`) and a sponge the re
 
 * the keys: `tagKey` within `gTagKey`, `packLanes` within `gPack`, `unpackState` within
   `gUnpack`, a forward lookup `fwdD` within `gFwd` (`22000`);
-* the duplex `48700` (`duplexM = 64729`), and `absorbD`, `squeezeD`, `absorbNonceD`, which the
+* the duplex `52900` (`duplexM = 64729`), and `absorbD`, `squeezeD`, `absorbNonceD`, which the
   partial replay calls (`LinkAsmUpTo.lean`);
 * **`skelReplayD_roots`**, `skelReplayD_spOK`: a replay appends its skeleton's commitments' shapes
   (`commitShapes`) and keeps the sponge reachable;
@@ -196,24 +197,23 @@ theorem pendingLanes_length (l : List (E × ℕ)) : (pendingLanes l).length = 4 
       List.length_nil] at ih ⊢
     omega
 
-/-- `duplexInputD sp`: the waiting scalars' lanes once, then per lane an entry or the state's. -/
-theorem duplexInputD_price_le {sp : Sponge} (h : SpOK sp) : duplexInputD.c0.price sp ≤ 26400 := by
+/-- `duplexInputD sp`: the waiting scalars' lanes once, then per lane the state's lane plus an entry. -/
+theorem duplexInputD_price_le {sp : Sponge} (h : SpOK sp) : duplexInputD.c0.price sp ≤ 30600 := by
   have := pendingLanes_price_le h.1 h.2
   have := pendingLanes_length sp.pending
   have := h.1
   rw [duplexInputD.c0.price_eq, length_ofFnFrom]
   calc _ ≤ field + 12994 + call 1 + arrOfList (pendingLanes sp.pending).length + closure 2 +
-        loop 25 33 + call 3 + arrOfList 25 + letIn + body := by
+        loop 25 200 + call 3 + arrOfList 25 + letIn + body := by
         gcongr
         refine ofFnFrom_zero_le _ _ (by norm_num) fun i ↦ ?_
-        have := op_lt_le_word (a := i) (show 16 < 2 ^ 64 by norm_num)
         rw [duplexInputD.c0.lam0.price_eq]
-        split_ifs <;> kit_omega [sponge_atoms]
-    _ ≤ 26400 := by simp only [loop, arrOfList, A] at *; kit_omega [sponge_atoms]
+        kit_omega [sponge_atoms]
+    _ ≤ 30600 := by simp only [loop, arrOfList, A] at *; kit_omega [sponge_atoms]
 
 /-- `duplexD d sp`: the input, the lookup. -/
 theorem duplexD_price_le {d : Dict} (hd : FwdOK d) {sp : Sponge} (h : SpOK sp) :
-    duplexD.c0.price d sp ≤ 48700 := by
+    duplexD.c0.price d sp ≤ 52900 := by
   have := duplexInputD_price_le h
   have := fwdD_price_le hd (duplexInputD sp)
   rw [duplexD.c0.price_eq]
@@ -232,7 +232,7 @@ theorem spOK_of_duplexD {d : Dict} {sp v : Sponge} (h : duplexD d sp = some v) :
 
 /-- `absorbD d sp x tag`: a duplex if the pending list is full, the scalar appended. -/
 theorem absorbD_price_le {d : Dict} (hd : FwdOK d) {sp : Sponge} (h : SpOK sp) (x : E)
-    (tag : ℕ) : absorbD.c0.price d sp x tag ≤ 51500 := by
+    (tag : ℕ) : absorbD.c0.price d sp x tag ≤ 55700 := by
   have h1 := (length_le sp.pending (by have := h.1; omega)).trans (loop_mono h.1 le_rfl)
   have h2 := (append_le [(x, tag)] sp.pending).trans (loop_mono h.1 le_rfl)
   have h3 := op_le_word (o := .equal) (a := sp.pending.length) (b := rateScalars)
@@ -272,7 +272,7 @@ theorem spOK_of_absorbD {d : Dict} {sp v : Sponge} {x : E} {tag : ℕ} (h : SpOK
 
 /-- `squeezeD d sp`: the ground challenge, or a duplex. -/
 theorem squeezeD_price_le {d : Dict} (hd : FwdOK d) {sp : Sponge} (h : SpOK sp) :
-    squeezeD.c0.price d sp ≤ 49100 := by
+    squeezeD.c0.price d sp ≤ 53300 := by
   have := duplexD_price_le hd h
   rw [squeezeD.c0.price_eq]
   rcases sp.ground with _ | g
@@ -290,7 +290,7 @@ theorem spOK_of_squeezeD {d : Dict} {sp : Sponge} {c : E × Sponge} (h : SpOK sp
 
 /-- `absorbNonceD d sp n`: an absorption, a duplex. -/
 theorem absorbNonceD_price_le {d : Dict} (hd : FwdOK d) {sp : Sponge} (h : SpOK sp) (n : E) :
-    absorbNonceD.c0.price d sp n ≤ 100900 := by
+    absorbNonceD.c0.price d sp n ≤ 109300 := by
   have := absorbD_price_le hd h n dsPowNonce
   rw [absorbNonceD.c0.price_eq]
   rcases hv : absorbD d sp n dsPowNonce with _ | v
@@ -409,27 +409,23 @@ theorem queryShapes_skSizes : queryShapes skSizes = [] := by
 
 /-! ## Small constants -/
 
-theorem finOfNat_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 := by
+theorem finOfNat1_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c1.price a ≤ 47 := by
   have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by decide)
-  rw [Fin.ofNat.c0.price_eq]; price_omega
+  rw [Fin.ofNat.c1.price_eq]; price_omega
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
     LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price input ≤ 863 := by
-  have := finOfNat_price_le (a := 0) (by decide)
-  have := finOfNat_price_le (a := 1) (by decide)
-  have := finOfNat_price_le (a := 2) (by decide)
-  have := finOfNat_price_le (a := 3) (by decide)
+  have := finOfNat1_price_le (a := 0) (by decide)
+  have := finOfNat1_price_le (a := 1) (by decide)
+  have := finOfNat1_price_le (a := 2) (by decide)
+  have := finOfNat1_price_le (a := 3) (by decide)
   rw [LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]; price_omega
 
 /-! ## The bytecode's words -/
 
 theorem busEntry_price_le (i : LeanIsaInstruction) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 2193 := by
-  have h0 := finOfNat_price_le (a := 0) (by decide)
-  have h1 := finOfNat_price_le (a := 1) (by decide)
-  have h2 := finOfNat_price_le (a := 2) (by decide)
-  have h3 := finOfNat_price_le (a := 3) (by decide)
+    LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   have hd (m : DerefMode) :
       LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price m ≤ 91 := by
     rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price_eq]
@@ -437,34 +433,16 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
-  | keccak om otail ob8 ocap oout mode =>
-    have hs (k : Fin 8) : 1 <<< (5 + k.val) < 2 ^ 13 := by
-      rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) (by omega)
-    cases mode with
-    | cells i o n =>
-      cases i <;> cases o <;> cases n <;> dsimp only <;> simp only [ite_self] <;> bound_ops <;>
-        price_omega
-    | window i wd w =>
-      have := w.k.isLt; have := hs w.k
-      have : 2 ^ (5 + w.k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
-      have : (if w.pad = true then 8192 else 0) ≤ 8192 := by split <;> omega
-      have hkp : KeccakWindow.k.c0.price w ≤ 100 := by
-        rw [KeccakWindow.k.c0.price_eq]; cases w <;> dsimp only <;> price_omega
-      cases i <;> cases wd <;> cases w <;> dsimp only <;>
-        simp only [ite_self, Bool.false_eq_true, ↓reduceIte] <;> bound_ops <;> price_omega
-    | place wd w =>
-      have := w.k.isLt; have := hs w.k
-      have : 2 ^ (5 + w.k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
-      have : (if w.pad = true then 8192 else 0) ≤ 8192 := by split <;> omega
-      have hkp : KeccakWindow.k.c0.price w ≤ 100 := by
-        rw [KeccakWindow.k.c0.price_eq]; cases w <;> dsimp only <;> price_omega
-      cases wd <;> cases w <;> dsimp only <;>
-        simp only [ite_self, Bool.false_eq_true, ↓reduceIte] <;> bound_ops <;> price_omega
+  | keccak om orun ob8 otok oout imm flags =>
+    have := flagBitsNat_price_le flags.toKeccakFlagBits
+    have := op_le_word (o := .bitwiseAnd) (LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits)
+      (b := 18446744073709551615) (by norm_num)
+    dsimp only; price_omega
   | _ => dsimp only; price_omega
 
 /-- `instructionSlots`: its bus entry, sixteen slots. -/
 theorem instructionSlots_price_le (i : LeanIsaInstruction) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price i ≤ 3904 := by
+    LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price i ≤ 7911 := by
   have := busEntry_price_le i
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price_eq]; price_omega
 
@@ -481,7 +459,7 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval]
     price_omega
   rw [bytecodeWordsFC.price_eq, length_ofFnFrom]
-  refine le_trans (b := field + 22 + closure 1 + loop (2 ^ prog.logSize) 3902 + call 3 +
+  refine le_trans (b := field + 22 + closure 1 + loop (2 ^ prog.logSize) 7909 + call 3 +
     arrOfList (2 ^ prog.logSize) + field + 22 + loop (2 ^ prog.logSize) 0 + call 2 +
     closure 3 + loop 16 0 + call 2 + loop 16 (674 * 2 ^ prog.logSize + 290) + call 2 +
     (loop (16 * 2 ^ prog.logSize) 0 + loop 16 stop) + call 1 + letIn + letIn + body) ?_ ?_

@@ -105,7 +105,7 @@ theorem osLevels_split (c : OsCfg) : ∀ (lvl : ℕ) (lvs : List OsLv) (s : OsSt
 level's normalized lane (after its positions). -/
 def lvAllocsV (c : OsCfg) (l : ℕ) : List (V × (ℕ ⊕ V)) :=
   let lv := c.levels.getD l default
-  let s1 := (osRounds c true lv.foldsOff lv.folds (osRates c l (osStAt c l)).2).2
+  let s1 := (osRounds c lv.foldsOff lv.folds (osRates c l (osStAt c l)).2).2
   if l = c.yrLevel then
     let s4 := (osPositions c l (osQGrind (osFinalMsg c lv s1).2).2).2
     [(.n (s4.k + 1), .inr (.n s4.k))]
@@ -207,9 +207,6 @@ theorem allocs_osMatP (plan : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (bas
     (osMatP plan mats base off k).1.filterMap Stmt.allocSz = [] := by
   unfold osMatP; split <;> rfl
 
-theorem allocs_osPad (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.filterMap Stmt.allocSz = [] := by
-  cases pad <;> rfl
-
 theorem allocs_osHsCoefs (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) : ∀ n i k,
     (osHsCoefs src dst sc si di n i k).1.filterMap Stmt.allocSz = []
   | 0, _, _ => rfl
@@ -217,16 +214,14 @@ theorem allocs_osHsCoefs (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) : ∀ 
     simp only [osHsCoefs, List.filterMap_append, allocs_osHsCoefs src dst sc si di n, List.append_nil]
     unfold osHsCoef; split <;> rfl
 
-theorem allocs_round (c : OsCfg) (cp last : Bool) (i : ℕ) (s : OsSt) :
-    (osRound c cp last i s).1.filterMap Stmt.allocSz = [] := by
+theorem allocs_round (c : OsCfg) (i : ℕ) (s : OsSt) : (osRound c i s).1.filterMap Stmt.allocSz = [] := by
   simp only [osRound, osRoundCore, List.filterMap_append, allocs_gcInlineT]
-  cases cp <;> cases last <;> rfl
+  rfl
 
-theorem allocs_rounds (c : OsCfg) (cp : Bool) :
-    ∀ i n s, (osRounds c cp i n s).1.filterMap Stmt.allocSz = []
+theorem allocs_rounds (c : OsCfg) : ∀ i n s, (osRounds c i n s).1.filterMap Stmt.allocSz = []
   | _, 0, _ => rfl
   | i, n + 1, s => by
-    simp only [osRounds, List.filterMap_append, allocs_round, allocs_rounds c false (i + 1) n, List.append_nil]
+    simp only [osRounds, List.filterMap_append, allocs_round, allocs_rounds c (i + 1) n, List.append_nil]
 
 theorem allocs_rates (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.filterMap Stmt.allocSz = [] :=
   rfl
@@ -238,8 +233,7 @@ theorem allocs_finalMsg (c : OsCfg) (lv : OsLv) (s : OsSt) :
 
 theorem allocs_commit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osCommit c lvl lv s).1.filterMap Stmt.allocSz = [(.n (s.k + 1), .inr (.n s.k))] := by
-  simp only [osCommit, osCurS, osMatS, List.filterMap_append, allocs_osMat, allocs_osMatP, allocs_osPad,
-    allocs_gcInlineT]
+  simp only [osCommit, osCurS, osMatS, List.filterMap_append, allocs_osMat, allocs_osMatP, allocs_gcInlineT]
   rfl
 
 theorem allocs_qgrind (s : OsSt) : (osQGrind s).1.filterMap Stmt.allocSz = [] := allocs_gcInlineT ..
@@ -247,10 +241,7 @@ theorem allocs_qgrind (s : OsSt) : (osQGrind s).1.filterMap Stmt.allocSz = [] :=
 theorem allocs_positions (c : OsCfg) (lvl : ℕ) (s : OsSt) :
     (osPositions c lvl s).1.filterMap Stmt.allocSz = [] := rfl
 
-theorem allocs_lam (s : OsSt) : (osLam s).1.filterMap Stmt.allocSz = [] := by
-  simp only [osLam, List.filterMap_append, allocs_osPad,
-    allocs_map s.fs.zipIdx (fun x ↦ osCp (s.k + x.2) x.1) fun _ ↦ rfl]
-  rfl
+theorem allocs_lam (c : OsCfg) (s : OsSt) : (osLam c s).1.filterMap Stmt.allocSz = [] := rfl
 
 theorem allocs_hsMid (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osHsMid c lvl lv s).1.filterMap Stmt.allocSz = [] :=
@@ -297,8 +288,8 @@ theorem allocs_lanes (c : OsCfg) : (osLanes c).filterMap Stmt.allocSz = [] := by
   rcases ha with ((rfl | rfl | rfl) | ⟨i, -, rfl⟩) | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 theorem osHead_allocs (c : OsCfg) : (osHead c).1.filterMap Stmt.allocSz = headAllocsV c := by
-  simp only [osHead, List.filterMap_append, allocs_osPad, allocs_osHeap, allocs_lanes, List.filterMap_flatten,
-    List.map_map, List.append_nil, List.nil_append]
+  simp only [osHead, List.filterMap_append, allocs_osHeap, allocs_lanes, List.filterMap_flatten,
+    List.map_map, List.nil_append]
   rw [List.flatten_eq_nil_iff.mpr fun l hl ↦ by obtain ⟨i, -, rfl⟩ := List.mem_map.mp hl; rfl]
   rfl
 

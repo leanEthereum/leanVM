@@ -50,7 +50,7 @@ theorem rdAt_of_loadHolds {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds
 
 /-- The honest window `j ≤ gcW b` of the word `w` (`gcVals`' value `2 + j`, which reads neither the
 memory nor the tables). -/
-noncomputable def gcWin (b : ℕ) (w : E) (j : ℕ) : E := gcVals (fun _ => none) b w 0 (2 + j)
+noncomputable def gcWin (b : ℕ) (w : E) (j : ℕ) : E := gcVals (Reader.freeOf fun _ => none) b w 0 (2 + j)
 
 theorem gcVals_win {rd : Reader} {b : ℕ} {w tabs : E} {j : ℕ} (hj : j ≤ gcW b) :
     gcVals rd b w tabs (2 + j) = gcWin b w j := by

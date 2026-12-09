@@ -6,12 +6,12 @@ public import Statement.Verifier.Bus
 # Keccak, by GKR over its rounds
 
 The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
-permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. The claim on the output
-weighs its words (`keccakOutputWord`): the `25` lanes, then the pieces of its six `18`-byte values
-(`keccakValueOffsets`) that `KECCAK` windows write. A claim is a weighted sum of the bits of one
-state, the weight of bit `j` of instance `i` of pack `y` (sixteen consecutive steps) being
-`eq(point, y) · weights[j] · mu[i]`; each layer turns a claim on the states after a round into one
-on the states before it.
+permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. A claim is a weighted sum of
+the bits of one state per segment, the weight of bit `j` of instance `i` of pack `y` (sixteen
+consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
+a claim on the states after a round into one on the states before it. The claim on the output
+weighs its bits; the VM's weighs its words (`outputWords`, `Layout.lean`): the `25` lanes, the
+piece of its bytes `16` and `17` that `KECCAK`'s truncated output writes, then the value windows.
 -/
 
 @[expose] public section
@@ -51,7 +51,7 @@ structure KeccakClaim where
   value : E
   /-- The weight of each instance of a pack. -/
   mu : List E
-  /-- Its point: a pack index. -/
+  /-- Its point: a pack index, then a segment index. -/
   point : List E
   /-- The weight of each bit position. -/
   weights : List E
@@ -87,18 +87,22 @@ def keccakInstanceWeights (s : E) : List E :=
 
 /-! ### A layer -/
 
-/-- A layer: a claim on the states `step` layers below the output becomes one on the states a
-layer further down. -/
-def verifyKeccakLayer (step : Nat) (claim : KeccakClaim) : VerifierProgram KeccakClaim := do
+/-- A layer: a claim on the states `step` layers below the committed outputs becomes one on the
+states a layer further down. -/
+def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaim) :
+    VerifierProgram KeccakClaim := do
+  let packBits := logSteps - 4
   -- 1] The product polynomial: the claim's weighted sum of the packs' unprojected chi.
   let product ← VerifierProgram.readScalars productBits
   let projected := sumE ((List.range productBits).map fun c ↦
     sumE ((List.zip claim.mu rmfeProject).filterMap fun (m, mask) ↦
       if mask.testBit c then some m else none) * product.getD c 0)
   -- iota flips known positions of lane 0 in every instance.
-  let constant := keccakRC.getD (24 - step - 1) 0
-  let iota := sumE ((List.range 64).filterMap fun z ↦
-    if constant.toNat.testBit z then some (claim.weights.getD z 0) else none)
+  let segments := eqKernel (claim.point.drop packBits)
+  let iota := sumE ((List.range keccakSegments).map fun segment ↦
+    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    segments.getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
+      if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
   -- claim. The polynomial has degree `productBits - 1`.
@@ -106,7 +110,7 @@ def verifyKeccakLayer (step : Nat) (claim : KeccakClaim) : VerifierProgram Kecca
   let s ← VerifierProgram.sampleChallenge
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
-  -- 3] The pack: an equality-mode round per coordinate of the claim's point.
+  -- 3] The pack and the segment: an equality-mode round per coordinate of the claim's point.
   let (point, value) ← sumcheck (polyEval product s) 3 (claim.point.map some)
   -- 4] The bit position: `Σ_j w[j] (κ T[j] + (κ + T[j + 1]) T[j + 2])`.
   let (localPoint, value) ← sumcheck value 4 (List.replicate keccakLocalBits none)
@@ -125,53 +129,96 @@ def verifyKeccakLayer (step : Nat) (claim : KeccakClaim) : VerifierProgram Kecca
     eq.getD j 0 + beta * (eq.getD (keccakAlong j 4) 0 + beta * eq.getD (keccakAlong j 3) 0)
   return ⟨t0 + beta * (t1 + beta * t2), mu, point, keccakLinearTranspose weights⟩
 
-/-- The layers `steps`, in order. -/
-def keccakLayers : List Nat → KeccakClaim → VerifierProgram KeccakClaim
+/-- The layers, `step` from `0` to `keccakDepth - 1`. -/
+def keccakLayers (logSteps : Nat) : List Nat → KeccakClaim → VerifierProgram KeccakClaim
   | [], claim => return claim
   | step :: steps, claim => do
-    let claim ← verifyKeccakLayer step claim
-    keccakLayers steps claim
+    let claim ← verifyKeccakLayer logSteps step claim
+    keccakLayers logSteps steps claim
 
 /-! ### Opening `q_keccak` -/
 
-/-- The weight a claim puts on each slice `z < 64` of `q_keccak` at the slot point `slot`: lane
-`l`'s row of position weights scaled by `eq(slot, l)`. The slots past the lanes, which carry
-`KECCAK` columns, weigh nothing. -/
-def keccakSlotWeights (slot weights : List E) : List E :=
-  let slots := eqKernel slot
-  (List.range 64).map fun z ↦
-    sumE ((List.range 25).map fun lane ↦ slots.getD lane 0 * weights.getD (64 * lane + z) 0)
+/-- The weight a claim puts on each of the `64` slices at the slot point whose equality table is
+`slots`: the segment's eq times the claim's position weight, on the slots of the states the claim
+speaks of. Segment `m` holds lane `l` at slot `25·(first + m) + l`, for the first `count`
+segments. -/
+def keccakSlotRow (logSteps : Nat) (claim : KeccakClaim) (first count : Nat) (slots : List E) :
+    List E :=
+  let segments := eqKernel (claim.point.drop (logSteps - 4))
+  let weights := claim.weights.toArray
+  (List.range 64).map fun z ↦ sumE ((List.range count).flatMap fun segment ↦
+    (List.range 25).map fun lane ↦ segments.getD segment 0 *
+      slots.getD (25 * (first + segment) + lane) 0 * weights.getD (64 * lane + z) 0)
 
-/-- The first claim of `verifyKeccak`, on the permutation's output at `inst`: the table's claims
-`output` on the output words combined at `wordPoint`, bit `z` of a word weighing `x^z`, so that bit
-`j` weighs its lane's `eq(wordPoint, ⌊j/64⌋) x^(j mod 64)` and, within a value, its piece `p`'s
-(`keccakPieceOfBit`) `eq(wordPoint, 25 + p) x^(j mod 16)`. -/
-def keccakFirstClaim (inst wordPoint output : List E) : KeccakClaim :=
-  let words := eqKernel wordPoint
-  let piece := fun j ↦ match keccakPieceOfBit j with
-    | some p => words.getD (25 + p) 0 * eOfNat (2 ^ (j % 16))
-    | none => 0
-  let weights := (List.range keccakBits).map fun j ↦
-    words.getD (j / 64) 0 * eOfNat (2 ^ (j % 64)) + piece j
-  ⟨dot (words.take keccakOutputWords) output, eqKernel (inst.take 4), inst.drop 4, weights⟩
+/-- The bit weights of a claim combining the output words by `words`: bit `z` of a word weighs
+`x^z`, at the bit of the output its window reads (`outputWordWindows`). -/
+def keccakOutputWeights (words : List E) : List E :=
+  let weights := (List.range keccakOutputWords).foldl (fun (acc : Array E) w ↦
+    (outputWordWindows w).foldl (fun acc win ↦
+      (List.range win.len).foldl (fun acc z ↦
+        acc.modify (64 * win.slot + win.fromBit + z)
+          (· + words.getD w 0 * eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+    (Array.replicate keccakBits 0)
+  weights.toList
 
-/-- The reduction: a random claim on the permutation's output at `inst`, its words
-(`keccakOutputWord`) claimed by the table's `output` there, one layer per round down to the
-committed inputs. It leaves a point of `q_keccak` and the column's `64` slices there, for ring
-switching. The `KECCAK` table's point and output words always have the shape the reduction needs,
-its log-height at least `keccakMinStepsLog`, so the shape is not checked. -/
-def verifyKeccak (inst output : List E) : VerifierProgram (List E × List E) := do
-  -- The first claim is multilinear in the output word.
-  VerifierProgram.grindProofOfWork (grindingBits keccakOutputWordBits)
-  let wordPoint ← VerifierProgram.sampleChallenges keccakOutputWordBits
-  let claim ← keccakLayers (List.range 24) (keccakFirstClaim inst wordPoint output)
-  -- The inputs: the instances of a pack first, then the slot.
-  let (low, value) ← sumcheck claim.value 3 (List.replicate 4 none)
-  let (slot, value) ← sumcheck value 3 (List.replicate keccakLaneBits none)
+/-- The weight a claim combining the input words by `rho` puts on each of the `64` slices at the
+slot point whose equality table is `slots`: bit `z` of an input word weighs `x^z`, at the bit of
+the slot its window reads (`inputWordWindows`). -/
+def keccakInputSliceWeights (rho slots : List E) : List E :=
+  let row := (List.range keccakInputWords).foldl (fun (acc : Array E) v ↦
+    (inputWordWindows v).foldl (fun acc win ↦
+      let scale := rho.getD v 0 * slots.getD win.slot 0
+      (List.range win.len).foldl (fun acc z ↦
+        acc.modify (win.fromBit + z) (· + scale * eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+    (Array.replicate 64 0)
+  row.toList
+
+/-- The first claim of `verifyKeccak`, on every segment's output at `inst` and the segment
+`segment`: the last segment's output is the permutation's, weighed by `output.1` and claimed by
+`output.2`; the other segments' outputs are committed, their part `committed`. -/
+def keccakFirstClaim (inst segment : List E) (output : List E × E) (committed : E) :
+    KeccakClaim :=
+  ⟨committed + (eqKernel segment).getD (keccakSegments - 1) 0 * output.2, eqKernel (inst.take 4),
+    inst.drop 4 ++ segment, output.1⟩
+
+/-- **The reduction**: a claim on every segment's output at `inst`, `keccakDepth` layers down to
+the committed states, then one opening of them. Of the two segments (`keccakSegments`), the
+last's output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane
+`j / 64`) and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part
+`committed` sent after the segment's challenge. `inputs.1` weighs the input words (`inputWords`)
+and `inputs.2` claims their weighted sum at `inst`. Three claims on `q_keccak`, the inputs' the
+layers leave and at `inst` the committed outputs' and the input words', batched by the powers of
+`gamma`: one sumcheck over the step then the slot, then the `64` slices there. It returns the
+opening's point and its slices (for ring switching). The shift sumcheck's point and claims always
+have the shape the reduction needs, the `KECCAK` table's log-height at least `keccakMinStepsLog`,
+so the shape is not checked. -/
+def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) :
+    VerifierProgram (List E × List E) := do
+  let packBits := logSteps - 4
+  -- The first claim, at a random segment, is multilinear in it.
+  VerifierProgram.grindProofOfWork (grindingBits keccakSegmentBits)
+  let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
+  let committed ← VerifierProgram.readScalar
+  let first := keccakFirstClaim inst segment output committed
+  let claim ← keccakLayers logSteps (List.range keccakDepth) first
+  -- The batch is quadratic in `gamma`; each round of the sumcheck has degree `2`.
+  VerifierProgram.grindProofOfWork (grindingBits 2)
+  let gamma ← VerifierProgram.sampleChallenge
+  let (point, value) ← sumcheck (claim.value + gamma * (committed + gamma * inputs.2)) 3
+    (List.replicate (logSteps + qkeccakSlotBits) none)
   let slices ← VerifierProgram.readScalars kBits
-  VerifierProgram.require
-    (multilinearEval claim.mu low * dot (keccakSlotWeights slot claim.weights) slices = value)
-  return (low ++ claim.point ++ slot, slices)
+  let step := point.take logSteps
+  let slots := eqKernel (point.drop logSteps)
+  let onInputs := multilinearEval claim.mu (step.take 4) *
+    eqEval (claim.point.take packBits) (step.drop 4)
+  let onInstance := eqEval inst step
+  let inputsRow := keccakSlotRow logSteps claim 0 keccakSegments slots
+  let committedRow := keccakSlotRow logSteps first 1 (keccakSegments - 1) slots
+  let wordsRow := keccakInputSliceWeights inputs.1 slots
+  let weights := (List.range kBits).map fun z ↦ onInputs * inputsRow.getD z 0 +
+    onInstance * gamma * (committedRow.getD z 0 + gamma * wordsRow.getD z 0)
+  VerifierProgram.require (dot weights slices = value)
+  return (point, slices)
 
 end LeanVM.Protocol.Verifier
 

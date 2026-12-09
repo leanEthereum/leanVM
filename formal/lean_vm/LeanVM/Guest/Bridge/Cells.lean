@@ -66,11 +66,12 @@ theorem hintOk_inverse {loc : ℕ → ℕ} {x d : V} {x' d' : ℕ}
     (h : compiles loc (.inverse x d) (.inverse x' d') = true) {C : Ctx} {M : ℕ → E} {st : St}
     {σ : Val} (hx : st.mem.peek (st.fp + loc x.idx) = σ x) (hxc : st.fp + loc x.idx < maxCells)
     (hd : M (st.fp + loc d.idx) = σ d)
-    (hc : st.fp + loc d.idx < maxCells) (hex : σ d = if σ x = 0 then 0 else (σ x)⁻¹) :
+    (hc : st.fp + loc d.idx < maxCells) (hex : σ d = if σ x = 0 then 0 else (σ x)⁻¹)
+    (htok : st.mem.tokenOf (st.fp + loc d.idx) = none) :
     HintOk C M st (.inverse x' d') := by
   simp only [compiles, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact ⟨hxc, hc, by rw [hd, hex, hx]⟩
+  exact ⟨hxc, hc, by rw [hd, hex, hx], htok⟩
 
 /-! ## Destinations -/
 

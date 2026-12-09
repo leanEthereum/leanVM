@@ -1,8 +1,8 @@
-//! `memcpy`, `memset` and `bcmp`, which LLVM lowers large copies, fills and array comparisons to (an array's
-//! initializer, a struct's move, `==` on byte arrays), defined here so that the assembly holds every instruction a
-//! verification runs. The crate is `no_builtins`, so these loops are not turned back into calls of themselves. A word
-//! at a time when the operands allow it. The empty `asm!` in each loop keeps LLVM from unrolling it: one load and one
-//! store (or one comparison) per iteration, the shape the proofs follow.
+//! `memcpy`, `memset` and `bcmp`, which LLVM lowers large copies, fills and comparisons to (an array's initializer, a
+//! struct's move, an array's `==`), defined here so that the assembly holds every instruction a verification runs. The
+//! crate is `no_builtins`, so these loops are not turned back into calls of themselves. A word at a time when the
+//! operands allow it. The empty `asm!` in each loop keeps LLVM from unrolling it: one load and one store per iteration,
+//! the shape the proofs follow.
 
 use core::arch::asm;
 use core::ffi::c_void;
@@ -60,8 +60,6 @@ pub unsafe extern "C" fn memset(dest: *mut c_void, c: i32, n: usize) -> *mut c_v
     dest
 }
 
-/// `0` when the `n` bytes at `a` and at `b` are equal, else `1`.
-///
 /// # Safety
 /// `a` and `b` hold `n` bytes each.
 #[unsafe(no_mangle)]

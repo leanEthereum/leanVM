@@ -50,6 +50,14 @@ def scalarsOfBytes (bytes : ByteArray) : Option (Array E) :=
       E.ofLimbs (K.ofLane (laneAt bytes (16 * i))) (K.ofLane (laneAt bytes (16 * i + 8))))
   else none
 
+/-- The `KECCAK` table's rows of `keccak_rows.txt` (`scripts/export-rust.sh`): a `<pc> <fp>` line per
+row, as indices, read as the registers `(g^pc, g^fp)`. -/
+def keccakRowsOf (text : String) : Except String (List (LeanVM.Semantics.Registers K)) :=
+  ((text.splitOn "\n").filter (· ≠ "")).mapM fun line ↦
+    match (line.splitOn " ").map String.toNat? with
+    | [some pc, some fp] => pure ⟨addressOfIndex pc, addressOfIndex fp⟩
+    | _ => throw s!"bad keccak_rows.txt line: {line}"
+
 /-! ## Test cases -/
 
 /-- A hexadecimal digit's value. -/
@@ -71,6 +79,10 @@ open LeanVM.Semantics LeanVM.Arithmetization
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
 
+/-- A flag word. -/
+def flagOf? (c : K) : Option Bool :=
+  if c = 0 then some false else if c = 1 then some true else none
+
 /-- The `DEREF` mode of its two flags. -/
 def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   if fpc = 0 ∧ ffp = 0 then some .cell
@@ -78,21 +90,17 @@ def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
-/-- Every `KECCAK` window: at byte `2k`, `k < 8`, or padded at byte `2k`, `k < 7`. -/
-def keccakWindows : List KeccakWindow :=
-  (List.finRange 8).map .plain ++ (List.finRange 7).map .padded
-
-/-- Every `KECCAK` mode. -/
-def keccakModes : List KeccakMode :=
-  ([false, true].flatMap fun i ↦ [false, true].flatMap fun o ↦
-      [KeccakOutputCells.one, .two, .all].map (.cells i o)) ++
-    ([false, true].flatMap fun i ↦ [false, true].flatMap fun wide ↦
-      keccakWindows.map (.window i wide)) ++
-    [false, true].flatMap fun wide ↦ keccakWindows.map (.place wide)
-
-/-- The `KECCAK` mode of its flag slot (`keccakFlagWord`). -/
-def keccakModeOf? (w : K) : Option KeccakMode :=
-  keccakModes.find? (keccakFlagWord · = w)
+/-- The `KECCAK` flags of a flag word (`keccakFlagWord`'s inverse where it is one; a word it does
+not give decodes to flags of another word, which `decodeProgram`'s re-encoding rejects). -/
+def keccakFlagsOf? (word : K) : Option KeccakFlags :=
+  let bit (k : Nat) : Bool := (word.lane >>> k.toUInt64) &&& 1 == 1
+  let one (k : Nat) : Option (Fin 8) := (List.finRange 8).find? fun s ↦ bit (k + s.val)
+  if 2 ^ 30 ≤ word.lane.toNat then none
+  else
+    -- the fields in order: odd w0 w1 trunc more cont kp start chain nodeL nodeR shift dig sw enc
+    let f : KeccakFlagBits := ⟨bit 0, bit 1, bit 2, bit 3, bit 4, bit 5 || bit 6, bit 7, bit 8,
+      bit 9, bit 10, bit 11, one 12, bit 20, one 21, bit 29⟩
+    if h : f.valid = true then some ⟨f, h⟩ else none
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
 def instrOf? (e : Array K) : Option LeanIsaInstruction := do
@@ -107,8 +115,8 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
     some (.deref (x 1) (x 2) (x 3) mode)
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
-    let mode ← keccakModeOf? (x 9)
-    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) mode)
+    let flags ← keccakFlagsOf? (x 11)
+    some (.keccak #v[x 1, x 2, x 3, x 4, x 5, x 6] (x 7) (x 8) (x 9) (x 10) (x 12) flags)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

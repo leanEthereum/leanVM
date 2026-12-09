@@ -390,57 +390,64 @@ theorem ChainTo.append {ℓ : Log} : ∀ {i i₁ i' : ℕ} {ys zs : List KeccakS
 variable {X : Type} {σ : Seeds X} {ℓ : Log}
 
 theorem duplex_chainTo (hf : ¬ Fail σ ℓ) {i : ℕ} {sp sp' : Sponge} (hs : OutAt ℓ i sp.state)
-    (h : duplex (m := Option) (lookF ℓ) sp = some sp') :
-    ∃ i', ChainTo ℓ i [duplexInput sp] i' ∧ OutAt ℓ i' sp'.state := by
-  obtain ⟨j, hij, hj, hout⟩ := duplex_chain hf hs h
-  exact ⟨j, ⟨j, hij, hj, rfl⟩, hout⟩
+    (hp : sp.pending.length ≤ 4) (h : duplex (m := Option) (lookF ℓ) sp = some sp') :
+    ∃ i', ChainTo ℓ i [duplexInput sp] i' ∧ OutAt ℓ i' sp'.state ∧ sp'.pending = [] := by
+  obtain ⟨j, hij, hj, hout⟩ := duplex_chain hf hs hp h
+  refine ⟨j, ⟨j, hij, hj, rfl⟩, hout, ?_⟩
+  simp only [duplex, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
+  obtain ⟨st, -, rfl⟩ := h
+  rfl
 
 theorem absorb_chainTo (hf : ¬ Fail σ ℓ) {i : ℕ} {sp sp' : Sponge} {x : E} {tag : ℕ}
-    (hs : OutAt ℓ i sp.state) (h : absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
-    ∃ i', ChainTo ℓ i (absorbIn sp) i' ∧ OutAt ℓ i' sp'.state := by
+    (hs : OutAt ℓ i sp.state) (hp : sp.pending.length ≤ 4)
+    (h : absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
+    ∃ i', ChainTo ℓ i (absorbIn sp) i' ∧ OutAt ℓ i' sp'.state ∧ sp'.pending.length ≤ 4 := by
   unfold absorb absorbIn at *
-  split_ifs at h ⊢ with hp
+  split_ifs at h ⊢ with h4
   · simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
     obtain ⟨sp1, h1, rfl⟩ := h
-    obtain ⟨i', hc, ho⟩ := duplex_chainTo hf hs h1
-    exact ⟨i', hc, ho⟩
+    obtain ⟨i', hc, ho, he⟩ := duplex_chainTo hf hs hp h1
+    exact ⟨i', hc, ho, by simp [he]⟩
   · simp only [bind, pure, Option.bind_some, Option.some.injEq] at h
     subst h
-    exact ⟨i, rfl, hs⟩
+    simp only [rateScalars] at h4
+    exact ⟨i, rfl, hs, by simp; omega⟩
 
 theorem squeeze_chainTo (hf : ¬ Fail σ ℓ) {i : ℕ} {sp : Sponge} {r : E × Sponge}
-    (hs : OutAt ℓ i sp.state) (h : squeeze (m := Option) (lookF ℓ) sp = some r) :
-    ∃ i', ChainTo ℓ i (squeezeIn sp) i' ∧ OutAt ℓ i' r.2.state := by
+    (hs : OutAt ℓ i sp.state) (hp : sp.pending.length ≤ 4)
+    (h : squeeze (m := Option) (lookF ℓ) sp = some r) :
+    ∃ i', ChainTo ℓ i (squeezeIn sp) i' ∧ OutAt ℓ i' r.2.state ∧ r.2.pending.length ≤ 4 := by
   unfold squeeze squeezeIn at *
   split at h
   · rename_i c hg
     simp only [hg, pure, Option.some.injEq] at h ⊢
     subst h
-    exact ⟨i, rfl, hs⟩
+    exact ⟨i, rfl, hs, hp⟩
   · rename_i hg
     simp only [hg, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h ⊢
     obtain ⟨sp1, h1, rfl⟩ := h
-    obtain ⟨i', hc, ho⟩ := duplex_chainTo hf hs h1
-    exact ⟨i', hc, ho⟩
+    obtain ⟨i', hc, ho, he⟩ := duplex_chainTo hf hs hp h1
+    exact ⟨i', hc, ho, by simp [he]⟩
 
 /-- **One operation's chain**: without failure, a step on the log's answers from a state holding
 the answer of the entry `i` makes its inputs first answered in order past `i`, and ends holding
 the last one's answer. -/
 theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : VerifierProgramState}
     {r : Ev × VerifierProgramState} {i : ℕ} (hr : opStep (lookF ℓ) op cs s = some r)
-    (hs : OutAt ℓ i s.sponge.state) :
-    ∃ i', ChainTo ℓ i (opIn (lookF ℓ) op cs s) i' ∧ OutAt ℓ i' r.2.sponge.state := by
+    (hs : OutAt ℓ i s.sponge.state) (hp : s.sponge.pending.length ≤ 4) :
+    ∃ i', ChainTo ℓ i (opIn (lookF ℓ) op cs s) i' ∧ OutAt ℓ i' r.2.sponge.state ∧
+      r.2.sponge.pending.length ≤ 4 := by
   cases op with
   | read =>
     rcases hst : takeScalar s.proof with _ | ⟨x, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, opIn, hst, hg, reduceCtorEq] at hr ⊢
     obtain ⟨sp, hsp, rfl⟩ := Option.map_eq_some_iff.mp hr
-    exact absorb_chainTo hf hs hsp
+    exact absorb_chainTo hf hs hp hsp
   | sample =>
     simp only [opStep, opIn] at hr ⊢
     obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp hr
-    exact squeeze_chainTo hf hs hc
+    exact squeeze_chainTo hf hs hp hc
   | grind b =>
     rcases hst : takeScalar s.proof with _ | ⟨n, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
@@ -448,10 +455,10 @@ theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : Verifi
     obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp hr
     simp only [absorbNonce, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hc
     obtain ⟨sp1, hsp1, sp2, hsp2, rfl⟩ := hc
-    obtain ⟨i₁, hc₁, hout₁⟩ := absorb_chainTo hf hs hsp1
-    obtain ⟨i₂, hc₂, hout₂⟩ := duplex_chainTo hf hout₁ hsp2
+    obtain ⟨i₁, hc₁, hout₁, hp₁⟩ := absorb_chainTo hf hs hp hsp1
+    obtain ⟨i₂, hc₂, hout₂, he₂⟩ := duplex_chainTo hf hout₁ hp₁ hsp2
     rw [hsp1]
-    exact ⟨i₂, hc₁.append hc₂, hout₂⟩
+    exact ⟨i₂, hc₁.append hc₂, hout₂, by simp [he₂]⟩
   | commit ht w row =>
     rcases hst : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
@@ -459,15 +466,15 @@ theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : Verifi
     rcases hst1 : takeScalar rest0 with _ | ⟨x1, rest⟩ <;> simp only [hst1, reduceCtorEq] at hr ⊢
     obtain ⟨sp0, hsp0, hr⟩ := Option.bind_eq_some_iff.mp hr
     obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp hr
-    obtain ⟨i₀, hc₀, hout₀⟩ := absorb_chainTo hf hs hsp0
-    obtain ⟨i₁, hc₁, hout₁⟩ := absorb_chainTo hf hout₀ hsp1
+    obtain ⟨i₀, hc₀, hout₀, hp₀⟩ := absorb_chainTo hf hs hp hsp0
+    obtain ⟨i₁, hc₁, hout₁⟩ := absorb_chainTo hf hout₀ hp₀ hsp1
     rw [hsp0]
     exact ⟨i₁, hc₀.append hc₁, hout₁⟩
   | query idx depth count =>
     rcases hro : s.roots[idx]? with _ | ⟨root, height, width, row⟩ <;>
       simp only [opStep, hro, reduceCtorEq] at hr
     obtain ⟨o, -, rfl⟩ := Option.map_eq_some_iff.mp hr
-    exact ⟨i, rfl, hs⟩
+    exact ⟨i, rfl, hs, hp⟩
 
 /-- **The skeleton's chain**: without failure, a replay on the log's answers from a state holding
 the answer of the entry `i` makes its inputs first answered in order past `i`, and ends holding
@@ -475,19 +482,21 @@ the last one's answer. -/
 theorem skel_chainTo (hf : ¬ Fail σ ℓ) : ∀ {sk : List Op} {cs : List E}
     {s : VerifierProgramState} {h : List Ev} {s' : VerifierProgramState} {i : ℕ},
     skelReplay (lookF ℓ) sk cs s = some (h, s') → OutAt ℓ i s.sponge.state →
-      ∃ i', ChainTo ℓ i (skelIn (lookF ℓ) sk cs s) i' ∧ OutAt ℓ i' s'.sponge.state
-  | [], cs, s, h, s', i, hr, hs => by
+      s.sponge.pending.length ≤ 4 →
+      ∃ i', ChainTo ℓ i (skelIn (lookF ℓ) sk cs s) i' ∧ OutAt ℓ i' s'.sponge.state ∧
+        s'.sponge.pending.length ≤ 4
+  | [], cs, s, h, s', i, hr, hs, hp => by
     simp only [skelReplay, Option.some.injEq, Prod.mk.injEq] at hr
     obtain ⟨-, rfl⟩ := hr
-    exact ⟨i, rfl, hs⟩
-  | op :: sk, cs, s, h, s', i, hr, hs => by
+    exact ⟨i, rfl, hs, hp⟩
+  | op :: sk, cs, s, h, s', i, hr, hs, hp => by
     rw [skelReplay_cons] at hr
     obtain ⟨r, hstep, hr⟩ := Option.bind_eq_some_iff.mp hr
     obtain ⟨r', hr', he⟩ := Option.map_eq_some_iff.mp hr
     simp only [Prod.mk.injEq] at he
     obtain ⟨-, rfl⟩ := he
-    obtain ⟨i₁, hc₁, hout₁⟩ := opStep_chainTo hf hstep hs
-    obtain ⟨i', hc', hout'⟩ := skel_chainTo hf hr' hout₁
+    obtain ⟨i₁, hc₁, hout₁, hp₁⟩ := opStep_chainTo hf hstep hs hp
+    obtain ⟨i', hc', hout'⟩ := skel_chainTo hf hr' hout₁ hp₁
     rw [skelIn_cons_of_step _ hstep]
     exact ⟨i', hc₁.append hc', hout'⟩
 

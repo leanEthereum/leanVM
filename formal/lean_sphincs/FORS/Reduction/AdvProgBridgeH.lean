@@ -11,7 +11,7 @@ public import FORS.CoverPotential.GenericWitness
 the same inputs; the charged program has extra ticks and records more. So every finished stopped
 run of the honest rich program at a budget `Q` is a finished stopped run of the charged rich program
 at a budget the charged program cannot exhaust, with the same outcome, reveals and final cache, and
-with at most `Q` recorded inputs of a seed's length (44 or 82 bytes): the signer reads none. The
+with at most `Q` recorded inputs of a seed's length (65 or 72 bytes): the signer reads none. The
 charged win implication, whose only use of its budget is to avoid the seed in those inputs, then
 holds of the honest program (`win_implies_bad`). -/
 
@@ -152,7 +152,7 @@ end Sim
 /-! ### The coupling of the honest and the charged programs -/
 
 /-- An input of a seed's length (`Stop.seedHit_length`). -/
-def SeedLength (input : HashInput) : Prop := input.length = 44 ∨ input.length = 82
+def SeedLength (input : HashInput) : Prop := input.length = 65 ∨ input.length = 72
 
 /-- The recorded inputs of a seed's length. -/
 noncomputable def seedMarks (entries : List (Entry HashInput)) : ℕ :=

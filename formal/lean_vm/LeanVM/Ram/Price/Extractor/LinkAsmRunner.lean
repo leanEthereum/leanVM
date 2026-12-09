@@ -1,6 +1,5 @@
 module
 
-import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
 public import LeanVM.Ram.Price.Extractor.AsmRunner
 public import LeanVM.Facts.LayoutBound
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
@@ -12,8 +11,9 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 
 The compiled run (`candidateDC`, `Ram/Extractor/CompiledRunner.lean`) within the model's closed
 form (`candidateM_le`, `AsmRunner.lean`): `runStepM` per step, `memPerM` per memory word,
-`codePerM` per instruction, `candBaseM` (**`candidateD_price_le`**), hence `2^21.5·2^μ` with the
-layout's bounds (`RunShape`, from the sizes' check: **`runShape_of_decSizesL`**).
+`codePerM` per instruction, `rowPerM` per `KECCAK` row, `candBaseM` (**`candidateD_price_le`**),
+hence `2^13.8·2^μ` with the layout's bounds (`RunShape`, from the sizes' check:
+**`runShape_of_decSizesL`**).
 
 A table read's price depends on the value it reads (`gLogD` decrements it), so the address
 tables hold small values (`TableBelow`): from an empty table, `powTableD` writes indices.
@@ -28,6 +28,13 @@ open LeanVM.CostMachine (Op limbs)
 @[expose] public section
 
 /-! ## Generic -/
+
+/-- An element's price with its closure's `k ≤ cap` captured values. -/
+theorem add_capture_le {x c k : ℕ} (h : x ≤ c) (hk : k ≤ cap := by decide) :
+    x + capture k ≤ c + capture cap := by
+  unfold capture
+  have := Nat.mul_le_mul_left (5 * A + 2) hk
+  omega
 
 /-- The constants the run's prices read, beyond `kit_atoms`. -/
 theorem run_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 105 ∧ call 9 = 129 ∧
@@ -199,368 +206,11 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
       simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
       split <;> kit_omega [run_atoms]
 
-/-! ## Bounding the primitives -/
-
-/-! ## Cells -/
-
-/-- `laneCellIdx odd l` and `laneLimbIdx odd l`, `l < 25`. -/
-theorem laneIdx_price_le (odd : Bool) {l : ℕ} (hl : l < 25) :
-    Auto.LeanVM.Guest.Value.Keccak.laneCellIdx.c0.price odd l ≤ 178 ∧
-      Auto.LeanVM.Guest.Value.Keccak.laneLimbIdx.c0.price odd l ≤ 178 := by
-  rw [Auto.LeanVM.Guest.Value.Keccak.laneCellIdx.c0.price_eq,
-    Auto.LeanVM.Guest.Value.Keccak.laneLimbIdx.c0.price_eq]
-  bound_ops
-  constructor <;> split_ifs <;> kit_omega [run_atoms]
-
-/-- A lane of `stateOfCellsD`: its cell read twice, its limb, a cell's read within `83`. -/
-theorem stateOfCellsLam0_price_le (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
-    (hp : ∀ c, pcells c ≤ 83) (odd : Bool) (l : Fin 25) :
-    stateOfCellsD.c0.lam0.price cells pcells odd l ≤ 2432 := by
-  have hl := l.isLt
-  have := laneIdx_price_le odd hl
-  have := hp (Guest.Value.Keccak.laneCell odd l)
-  have hb := (Guest.Value.Keccak.laneLimb odd l).isLt
-  have := (getD_le [(cells (Guest.Value.Keccak.laneCell odd l)).limb 0,
-    (cells (Guest.Value.Keccak.laneCell odd l)).limb 1]
-    (i := Guest.Value.Keccak.laneLimb odd l) (by omega) 0).trans
-    (nth_mono (show (Guest.Value.Keccak.laneLimb odd l : ℕ) ≤ 1 by omega))
-  rw [stateOfCellsD.c0.lam0.price_eq, Auto.LeanVM.Guest.Value.Keccak.laneCell.c0.price_eq]
-  simp only [nth_eq] at *
-  kit_omega [run_atoms]
-
-/-- `stateOfCellsD cells odd`. -/
-theorem stateOfCells_price_le (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
-    (hp : ∀ c, pcells c ≤ 83) (odd : Bool) :
-    stateOfCellsD.c0.price cells pcells odd ≤ 72809 := by
-  rw [stateOfCellsD.c0.price_eq, length_ofFnFrom]
-  grw [ofFnFrom_zero_le _ _ (by decide) fun l ↦
-    add_capture_le (stateOfCellsLam0_price_le cells hp odd l)]
-  simp only [loop, arrOfList, A]
-  kit_omega [run_atoms]
-
-/-- `cellLanes odd c`, `c < 13`. -/
-theorem cellLanes_price_le (odd : Bool) {c : ℕ} (hc : c < 13) :
-    cellLanes.c0.price odd c ≤ 400 := by
-  rw [cellLanes.c0.price_eq]
-  bound_ops
-  split_ifs <;> kit_omega [run_atoms]
-
-/-- `cellsOfState s odd c`. -/
-theorem cellsOfState_price_le (s : KeccakState) (odd : Bool) (c : Fin 13) :
-    cellsOfState.c0.price s odd c ≤ 1152 := by
-  have := cellLanes_price_le odd c.isLt
-  rw [cellsOfState.c0.price_eq]
-  cases (cellLanes odd c).1 <;> cases (cellLanes odd c).2 <;> simp only [] <;> kit_omega [run_atoms]
-
-/-- `cellsAgree` over the cells `cs`, an output cell's read within `83`. -/
-theorem cellsAgree_price_le (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E)
-    {poutput : Fin 13 → ℕ} (hp : ∀ c, poutput c ≤ 83) {count : ℕ} (hc : count < 2 ^ 64) :
-    ∀ cs : List (Fin 13), cellsAgreeC.price s outOdd output poutput count cs ≤
-      cs.length * 4985 + 54
-  | [] => by rw [cellsAgreeC.price_eq]; simp only [List.length_nil]; kit_omega [run_atoms]
-  | c :: cs => by
-    have ih := cellsAgree_price_le s outOdd output hp hc cs
-    have := cellsOfState_price_le s outOdd c
-    have := hp c
-    have := op_lt_le_word (a := c.val) hc
-    rw [cellsAgreeC.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
-    split_ifs <;> kit_omega [run_atoms]
-
-theorem cellCount_le (m : KeccakMode) : m.cellCount ≤ 13 := by
-  rcases m with ⟨_, _, ⟨⟩⟩ | ⟨_, _ | _, _⟩ | ⟨_ | _, _⟩ <;>
-    simp [KeccakMode.cellCount, KeccakOutputCells.cellCount]
-
-/-- Below `2^256`: at most four limbs. -/
-theorem limbs_le_four {x : ℕ} (h : x < 2 ^ 256) : limbs x ≤ 4 :=
-  (LeanVM.Ram.Lang.limbs_le_iff (L := 4) (by omega)).2 h
-
-/-- A shift left on four limbs, its result on four limbs. -/
-theorem op_shl_le_word_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 64)
-    (hr : a <<< b < 2 ^ 256) : op .shiftLeft a b ≤ word := by
-  have := limbs_le_four ha
-  have := limbs_le_four hr
-  have := limbs_eq_one hb
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-/-- A shift right of four limbs. -/
-theorem op_shr_le_word_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 64) :
-    op .shiftRight a b ≤ word := by
-  have := limbs_le_four ha
-  have := limbs_le_four (lt_of_le_of_lt (Nat.shiftRight_le a b) ha)
-  have := limbs_eq_one hb
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-/-- A sum on four limbs. -/
-theorem op_add_le_word_256 {a b : ℕ} (hr : a + b < 2 ^ 256) : op .add a b ≤ word := by
-  have := limbs_le_four (show a < 2 ^ 256 by omega)
-  have := limbs_le_four (show b < 2 ^ 256 by omega)
-  have := limbs_le_four hr
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-/-- An `and` of four limbs. -/
-theorem op_and_le_word_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 256) :
-    op .bitwiseAnd a b ≤ word := by
-  have := limbs_le_four ha
-  have := limbs_le_four hb
-  have := limbs_le_four (show a &&& b < 2 ^ 256 from lt_of_le_of_lt Nat.and_le_left ha)
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-/-- `windowValueD s l`, `l < 23`: three lanes, two shifts, a remainder. -/
-theorem windowValueD_price_le (s : KeccakState) {l : ℕ} (hl : l < 23) :
-    windowValueD.c0.price s l ≤ 3500 := by
-  have h0 := (Keccak.lane s l).toNat_lt
-  have h1 := (Keccak.lane s (l + 1)).toNat_lt
-  have h2 := (Keccak.lane s (l + 2)).toNat_lt
-  have hm : (Keccak.lane s (l + 2)).toNat % 2 ^ 16 < 2 ^ 16 := Nat.mod_lt _ (by decide)
-  have e1 : (Keccak.lane s (l + 1)).toNat <<< 64 < 2 ^ 128 := by
-    rw [Nat.shiftLeft_eq]; omega
-  have e2 : ((Keccak.lane s (l + 2)).toNat % 2 ^ 16) <<< 128 < 2 ^ 144 := by
-    rw [Nat.shiftLeft_eq]; omega
-  rw [windowValueD.c0.price_eq]
-  have := op_le_word (o := .add) (a := l) (b := 1) (by omega) (by omega)
-  have := op_le_word (o := .add) (a := l) (b := 2) (by omega) (by omega)
-  have := op_shl_le_word_256 (a := (Keccak.lane s (l + 1)).toNat) (b := 64) (by omega) (by omega)
-    (e1.trans (by norm_num))
-  have := op_shl_le_word_256 (a := (Keccak.lane s (l + 2)).toNat % 2 ^ 16) (b := 128) (by omega)
-    (by omega) (e2.trans (by norm_num))
-  have := op_add_le_word_256 (a := (Keccak.lane s l).toNat)
-    (b := (Keccak.lane s (l + 1)).toNat <<< 64) (by omega)
-  have := op_add_le_word_256 (a := (Keccak.lane s l).toNat + (Keccak.lane s (l + 1)).toNat <<< 64)
-    (b := ((Keccak.lane s (l + 2)).toNat % 2 ^ 16) <<< 128) (by omega)
-  have := op_le_word (o := .modulo) (a := (Keccak.lane s (l + 2)).toNat) (b := 2 ^ 16) (by omega)
-    (by omega)
-  have := op_shl_one_le_word (k := 16) (by omega)
-  kit_omega [run_atoms]
-
-theorem windowValueD_lt (s : KeccakState) (l : ℕ) : windowValueD s l < 2 ^ 144 := by
-  have h0 := (Keccak.lane s l).toNat_lt
-  have h1 := (Keccak.lane s (l + 1)).toNat_lt
-  have hm : (Keccak.lane s (l + 2)).toNat % 2 ^ 16 < 2 ^ 16 := Nat.mod_lt _ (by decide)
-  unfold windowValueD
-  rw [Nat.shiftLeft_eq, Nat.shiftLeft_eq]
-  omega
-
-/-- A window's number is below `2^256`: the value at most at bit `112`, the padding byte below
-bit `256`. -/
-theorem windowNumD_lt (s : KeccakState) {k : ℕ} (hk : k < 8) {pad : Bool}
-    (hpad : pad = true → k < 7) (l : ℕ) :
-    (windowValueD s l <<< (16 * k)) + (pad.toNat <<< (16 * k + 144)) < 2 ^ 256 := by
-  have hv := windowValueD_lt s l
-  rw [Nat.shiftLeft_eq, Nat.shiftLeft_eq]
-  have h1 : windowValueD s l * 2 ^ (16 * k) < 2 ^ 144 * 2 ^ (16 * k) :=
-    Nat.mul_lt_mul_of_pos_right hv (Nat.two_pow_pos _)
-  cases pad
-  · have : 2 ^ 144 * 2 ^ (16 * k) ≤ 2 ^ 256 := by
-      rw [← pow_add]; exact Nat.pow_le_pow_right (by omega) (by omega)
-    simp; omega
-  · have hk7 := hpad rfl
-    have : 2 ^ 144 * 2 ^ (16 * k) ≤ 2 ^ 255 := by
-      rw [← pow_add]; exact Nat.pow_le_pow_right (by omega) (by omega)
-    have : 2 ^ (16 * k + 144) ≤ 2 ^ 255 := Nat.pow_le_pow_right (by omega) (by omega)
-    simp; omega
-
-/-- `windowNumD k pad s v`, `v < 6`: the value's lanes, two shifts, a sum. -/
-theorem windowNumD_price_le (s : KeccakState) {k : ℕ} (hk : k < 8) {pad : Bool}
-    (hpad : pad = true → k < 7) {v : ℕ} (hv : v < 6) :
-    windowNumD.c0.price k pad s v ≤ 12000 := by
-  have hl : (if v < 4 then 4 * v else 4 * v + 1) < 23 := by split <;> omega
-  have := windowValueD_price_le s hl
-  have hn := windowNumD_lt s hk hpad (if v < 4 then 4 * v else 4 * v + 1)
-  have hv' := windowValueD_lt s (if v < 4 then 4 * v else 4 * v + 1)
-  have hp : pad.toNat ≤ 1 := Bool.toNat_le _
-  have hs1 : windowValueD s (if v < 4 then 4 * v else 4 * v + 1) <<< (16 * k) < 2 ^ 256 :=
-    lt_of_le_of_lt (Nat.le_add_right _ _) hn
-  have hs2 : pad.toNat <<< (16 * k + 144) < 2 ^ 256 := lt_of_le_of_lt (Nat.le_add_left _ _) hn
-  rw [windowNumD.c0.price_eq]
-  have := op_le_word (o := .multiply) (a := 16) (b := k) (by omega) (by omega)
-  have := op_le_word (o := .add) (a := 16 * k) (b := 144) (by omega) (by omega)
-  have := op_lt_le_word (a := v) (b := 4) (by omega)
-  have := op_le_word (o := .multiply) (a := 4) (b := v) (by omega) (by omega)
-  have := op_le_word (o := .add) (a := 4 * v) (b := 1) (by omega) (by omega)
-  have := op_shl_le_word_256 (a := windowValueD s (if v < 4 then 4 * v else 4 * v + 1))
-    (b := 16 * k) (by omega) (by omega) hs1
-  have := op_shl_le_word_256 (a := pad.toNat) (b := 16 * k + 144) (by omega) (by omega) hs2
-  have := op_add_le_word_256 hn
-  split_ifs at * <;> simp only [Bool.cond_self] at * <;> kit_omega [run_atoms]
-
-/-- `windowLimbD x t`, `x < 2^256`, `t < 4`: a shift and the word. -/
-theorem windowLimbD_price_le {x : ℕ} (hx : x < 2 ^ 256) {t : ℕ} (ht : t < 4) :
-    windowLimbD.c0.price x t ≤ 1000 := by
-  have hr : x >>> (64 * t) < 2 ^ 256 := lt_of_le_of_lt (Nat.shiftRight_le _ _) hx
-  rw [windowLimbD.c0.price_eq]
-  have := op_le_word (o := .multiply) (a := 64) (b := t) (by omega) (by omega)
-  have := op_shr_le_word_256 (a := x) (b := 64 * t) hx (by omega)
-  have := op_and_le_word_256 (a := x >>> (64 * t)) (b := 18446744073709551615) hr (by norm_num)
-  kit_omega [run_atoms]
-
-/-- `valueOfCellD c`, `c < 13`: two tests and the pair. -/
-theorem valueOfCellD_price_le {c : ℕ} (hc : c < 13) : valueOfCellD.c0.price c ≤ 600 := by
-  rw [valueOfCellD.c0.price_eq]
-  have := op_lt_le_word (a := c) (b := 8) (by omega)
-  have := op_le_word (o := .equal) (a := c) (b := 8) (by omega) (by omega)
-  have := op_le_word (o := .divide) (a := c) (b := 2) (by omega) (by omega)
-  have := op_le_word (o := .modulo) (a := c) (b := 2) (by omega) (by omega)
-  have := op_le_word (o := .truncatedSubtract) (a := c) (b := 1) (by omega) (by omega)
-  have := op_le_word (o := .divide) (a := c - 1) (b := 2) (by omega) (by omega)
-  have := op_le_word (o := .modulo) (a := c - 1) (b := 2) (by omega) (by omega)
-  split_ifs <;> kit_omega [run_atoms]
-
-/-- `windowCellD k pad s c`: the value of the cell, its window's number, two limbs; or cell `8`. -/
-theorem windowCellD_price_le (s : KeccakState) {k : ℕ} (hk : k < 8) {pad : Bool}
-    (hpad : pad = true → k < 7) (c : Fin 13) : windowCellD.c0.price k pad s c ≤ 16000 := by
-  have hc := c.isLt
-  have := valueOfCellD_price_le hc
-  have := cellsOfState_price_le s false c
-  rw [windowCellD.c0.price_eq]
-  have hv : ∀ v h, valueOfCellD c.val = some (v, h) → v < 6 ∧ h < 2 := by
-    intro v h he
-    unfold valueOfCellD at he
-    split_ifs at he <;> simp only [Option.some.injEq, Prod.mk.injEq] at he <;> omega
-  rcases he : valueOfCellD c.val with _ | ⟨v, h⟩
-  · dsimp only; kit_omega [run_atoms]
-  · obtain ⟨hv6, hh⟩ := hv v h he
-    have := windowNumD_price_le s hk hpad hv6
-    have hn := windowNumD_lt s hk hpad (if v < 4 then 4 * v else 4 * v + 1)
-    have hn' : windowNumD k pad s v < 2 ^ 256 := hn
-    have := windowLimbD_price_le hn' (t := 2 * h) (by omega)
-    have := windowLimbD_price_le hn' (t := 2 * h + 1) (by omega)
-    have := op_le_word (o := .multiply) (a := 2) (b := h) (by omega) (by omega)
-    have := op_le_word (o := .add) (a := 2 * h) (b := 1) (by omega) (by omega)
-    dsimp only
-    kit_omega [run_atoms]
-
-/-- `windowsAgree` over the cells `cs`, an output cell's read within `83`: a cell's window
-built for each limb compared. -/
-theorem windowsAgree_price_le (s : KeccakState) {k : ℕ} (hk : k < 8) {pad : Bool}
-    (hpad : pad = true → k < 7) (output : Fin 13 → E) {poutput : Fin 13 → ℕ}
-    (hp : ∀ c, poutput c ≤ 83) {count : ℕ} (hc : count < 2 ^ 64) :
-    ∀ cs : List (Fin 13), windowsAgreeC.price k pad s output poutput count cs ≤
-      cs.length * 33000 + 54
-  | [] => by rw [windowsAgreeC.price_eq]; simp only [List.length_nil]; kit_omega [run_atoms]
-  | c :: cs => by
-    have ih := windowsAgree_price_le s hk hpad output hp hc cs
-    have := windowCellD_price_le s hk hpad c
-    have := hp c
-    have := op_lt_le_word (a := c.val) hc
-    rw [windowsAgreeC.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
-    split_ifs <;> kit_omega [run_atoms]
-
-theorem windowKD_lt (w : KeccakWindow) : windowKD w < 8 := by
-  cases w <;> simp only [windowKD] <;> omega
-
-theorem windowPadD_lt (w : KeccakWindow) : windowPadD w = true → windowKD w < 7 := by
-  cases w <;> simp [windowPadD, windowKD]
-
-/-- `Keccak-f`'s check on the cells: the state, Keccak-f, the cells compared, or a window's. -/
-theorem keccakCellsOK_price_le (input : Fin 13 → E) {pinput : Fin 13 → ℕ}
-    (hi : ∀ c, pinput c ≤ 83) (output : Fin 13 → E) {poutput : Fin 13 → ℕ}
-    (ho : ∀ c, poutput c ≤ 83) (mode : KeccakMode) :
-    keccakCellsOKC.price KConsts.std input pinput output poutput mode ≤ 2432000 := by
-  have hpi : KConsts.std.pi = piTable := rfl
-  have hrho : KConsts.std.rho = rhoTable := rfl
-  have hrc : KConsts.std.rc = keccakRC := rfl
-  have hcs : KConsts.std.cells = List.finRange 13 := rfl
-  have := ho ⟨0, by decide⟩
-  have := ho ⟨1, by decide⟩
-  rw [keccakCellsOKC.price_eq]
-  cases mode with
-  | cells inOdd outOdd outCells =>
-    have := stateOfCells_price_le input hi inOdd
-    have := keccakFD_price_le_rounds piTable rotsBelow_rhoTable keccakRC
-      (stateOfCellsD input inOdd)
-    have := cellsAgree_price_le (keccakFD piTable rhoTable keccakRC (stateOfCellsD input inOdd))
-      outOdd output ho (count := outCells.cellCount)
-      (by have := cellCount_le (.cells inOdd outOdd outCells); simp only [KeccakMode.cellCount] at this; omega)
-      (List.finRange 13)
-    simp only [hpi, hrho, hrc, hcs, KeccakOutputCells.cellCount.c0.price_eq,
-      List.length_finRange, show keccakRC.length = 24 from rfl] at *
-    cases outCells <;> dsimp only at * <;> kit_omega [run_atoms]
-  | window inOdd wide w =>
-    have := stateOfCells_price_le input hi inOdd
-    have := keccakFD_price_le_rounds piTable rotsBelow_rhoTable keccakRC
-      (stateOfCellsD input inOdd)
-    have := windowsAgree_price_le (keccakFD piTable rhoTable keccakRC (stateOfCellsD input inOdd))
-      (windowKD_lt w) (windowPadD_lt w) output ho (count := wideCount wide)
-      (by unfold wideCount; split <;> omega) (List.finRange 13)
-    simp only [hpi, hrho, hrc, hcs, List.length_finRange, show keccakRC.length = 24 from rfl] at *
-    rcases w with k | k <;> cases wide <;> dsimp only at * <;>
-      simp only [windowKD.c0.price_plain, windowKD.c0.price_padded, ite_self] at * <;>
-      kit_omega [run_atoms]
-  | place wide w =>
-    have := stateOfCells_price_le input hi false
-    have := windowsAgree_price_le (stateOfCellsD input false) (windowKD_lt w) (windowPadD_lt w)
-      output ho (count := wideCount wide) (by unfold wideCount; split <;> omega) (List.finRange 13)
-    simp only [hcs, List.length_finRange] at *
-    rcases w with k | k <;> cases wide <;> dsimp only at * <;>
-      simp only [windowKD.c0.price_plain, windowKD.c0.price_padded, ite_self] at * <;>
-      kit_omega [run_atoms]
-
-/-- An input cell's offset (`keccakInputCellOffset`, the operand `om`'s entries read). -/
-theorem inOffset_price_le (om : Fin 4 → K) (otail ob8 ocap : K) (c : Fin 13) :
-    execDC.lam0.price om otail ob8 ocap c ≤ 3338 := by
-  have hc := c.isLt
-  have h1 := powSq_price_le g 4 (c.val - 4) (by omega) (by omega)
-  have h2 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
-  have := op_g_le
-  rw [execDC.lam0.price_eq, keccakInputCellOffset.c0.price_eq]
-  simp only [execDC.lam0.lam0.price_eq]
-  bound_ops
-  split_ifs <;> kit_omega [run_atoms]
-
-/-- An output cell's offset, `g ^ c * oout`. -/
-theorem outOffset_price_le (oout : K) (c : Fin 13) : execDC.lam1.price oout c ≤ 3006 := by
-  have := powSq_price_le g 4 c.val (by omega) (by omega)
-  have := op_g_le
-  rw [execDC.lam1.price_eq]
-  kit_omega [run_atoms]
-
-/-- `readCellsD` over the cells `cs`, an offset within `P`. -/
-theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
-    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 13 → K)
-    {poffset : Fin 13 → ℕ} {P : ℕ} (hp : ∀ c, poffset c ≤ P) {count : ℕ}
-    (hc : count < 2 ^ 64) :
-    ∀ cs : List (Fin 13), readCellsDC.price d κ mem fp offset poffset count cs ≤
-      cs.length * (P + 9392) + 7277
-  | [] => by
-    rw [readCellsDC.price_eq, length_ofFnFrom]
-    simp only [readCellsDC.lam0.price_eq]
-    grw [ofFnFrom_zero_le (c := 62) _ _ (by decide) fun _ ↦ by kit_omega [run_atoms]]
-    simp only [List.length_nil, loop, arrOfList, A]
-    kit_omega [run_atoms]
-  | c :: cs => by
-    have ih := readCellsD_price_le hB hd hκ mem fp offset hp hc cs
-    have := hp c
-    have := op_lt_le_word (a := c.val) hc
-    have := readD_price_le hB hd hκ mem (fp * offset c)
-    rw [readCellsDC.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, length_ofFnFrom]
-    rw [Nat.succ_mul]
-    split_ifs
-    · cases_opts
-      all_goals try grw [ofFnFrom_zero_le (c := 117) _ _ (by decide) fun c' ↦ add_capture_le (by
-        rw [readCellsDC.lam1.price_eq]; bound_ops; split_ifs <;> kit_omega [run_atoms])]
-      all_goals try simp only [loop, arrOfList, A]
-      all_goals kit_omega [run_atoms]
-    · kit_omega [run_atoms]
-
-/-- `Keccak-f`'s check on two cell arrays. -/
-theorem keccakCellsOK_lam2_le (vi vo : Fin 13 → E) (mode : KeccakMode) :
-    keccakCellsOKC.price KConsts.std vi (fun a ↦ execDC.lam2.price vi a + capture 1) vo
-      (fun a ↦ execDC.lam2.price vo a + capture 1) mode ≤ 2432000 := by
-  refine keccakCellsOK_price_le vi (fun c ↦ ?_) vo (fun c ↦ ?_) mode <;>
-    rw [execDC.lam2.price_eq] <;> kit_omega [run_atoms]
-
 /-! ## The step -/
+
+/-- A branch's price is at most its taken side's. -/
+theorem ite_zero_le (p : Prop) [Decidable p] (a : ℕ) : (if p then a else 0) ≤ a := by
+  split <;> omega
 
 /-- `derefSource mode r v`. -/
 theorem derefSource_price_le (mode : DerefMode) (r : Registers K) (v : E) :
@@ -570,10 +220,10 @@ theorem derefSource_price_le (mode : DerefMode) (r : Registers K) (v : E) :
   rw [derefSource.c0.price_eq]
   cases mode <;> dsimp only <;> kit_omega [run_atoms]
 
-/-- An instruction's execution, `KECCAK` the dearest: both cell lists read, Keccak-f. -/
+/-- An instruction's execution, a three-read one the dearest. -/
 theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (i : LeanIsaInstruction) :
-    execDC.price d KConsts.std κ mem r i ≤ 2792000 := by
+    execDC.price d κ mem r i ≤ 8131 := by
   have hR := readD_price_le hB hd hκ mem
   rw [execDC.price_eq]
   cases i with
@@ -599,28 +249,17 @@ theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     have := hR (r.fp * oc); have := hR (r.fp * od); have := hR (r.fp * of); have := op_g_le
     dsimp only
     cases_opts <;> (try split_ifs) <;> kit_omega [run_atoms]
-  | keccak om otail ob8 ocap oout mode =>
-    have hc := cellCount_le mode
-    have := readCellsD_price_le hB hd hκ mem r.fp (keccakInputCellOffset om otail ob8 ocap)
-      (fun c ↦ add_capture_le (inOffset_price_le om otail ob8 ocap c) (k := 4)) (count := 13)
-      (by decide)
-      (List.finRange 13)
-    have := readCellsD_price_le hB hd hκ mem r.fp (fun c ↦ g ^ c.val * oout)
-      (fun c ↦ add_capture_le (outOffset_price_le oout c) (k := 1)) (count := mode.cellCount)
-      (by omega) (List.finRange 13)
+  | keccak om orun ob8 otok oout imm flags =>
     have := op_g_le
+    have : fields 7 = 84 := rfl
     dsimp only
-    simp only [show KConsts.std.cells = List.finRange 13 from rfl, List.length_finRange,
-      KeccakMode.cellCount.c0.price_eq, KeccakOutputCells.cellCount.c0.price_eq] at *
-    cases_opts <;> (try split_ifs) <;> bound_by [keccakCellsOK_lam2_le] <;>
-      rcases mode with ⟨_, _, ⟨⟩⟩ | ⟨_, _ | _, _⟩ | ⟨_ | _, _⟩ <;> (try dsimp only) <;>
-      (try simp only [ite_self] at *) <;> kit_omega [run_atoms, show fields 6 = 72 from rfl]
+    kit_omega [run_atoms]
 
 /-- A step: the instruction's index from table `tagCode`, its execution. -/
 theorem stepD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) {C : ℕ} (hC : C < 2 ^ 64) (hc : TableBelow d tagCode C)
     (prog : LeanIsaProgram) (mem : Vector E (2 ^ κ)) (r : Registers K) :
-    stepD.c0.price d KConsts.std prog κ mem r ≤ 2792774 := by
+    stepD.c0.price d prog κ mem r ≤ 9262 := by
   have hℓ : prog.logSize < 64 := by have := prog.logSize_le; unfold maxLogBytecode at this; omega
   have := gLogD_price_le (by decide) hC hc hℓ r.pc
   rw [stepD.c0.price_eq]
@@ -631,14 +270,14 @@ theorem stepD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     kit_omega [run_atoms]
 
 /-- A round of the halting loop. -/
-def loopRoundC : ℕ := 2793400
+def loopRoundC : ℕ := 9821
 
 /-- The halting loop, `fuel` steps from step `n`. -/
 theorem haltLoopD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) {C : ℕ} (hC : C < 2 ^ 64) (hc : TableBelow d tagCode C)
     (prog : LeanIsaProgram) (mem : Vector E (2 ^ κ)) (fin : Registers K) :
     ∀ (fuel n : ℕ) (r : Registers K), n + fuel < 2 ^ 64 →
-      haltLoopDC.price d KConsts.std prog κ mem fin fuel n r ≤ fuel * loopRoundC + 275
+      haltLoopDC.price d prog κ mem fin fuel n r ≤ fuel * loopRoundC + 275
   | 0, n, r, _ => by
     have := op_eq0_le_word (a := 0) (by decide)
     rw [haltLoopDC.price_eq]
@@ -649,6 +288,7 @@ theorem haltLoopD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Table
     have := op_le_word (o := .truncatedSubtract) (a := fuel + 1) (b := 1) (by omega) (by decide)
     have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by decide)
     have := stepD_price_le hB hd hκ hC hc prog mem r
+    have : call 8 = 117 := rfl
     rw [haltLoopDC.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, Nat.succ_mul, loopRoundC]
     split_ifs
@@ -664,7 +304,8 @@ theorem haltLoopD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Table
 /-! ## A stack's execution -/
 
 /-- What the run's price needs of the layout: `buildLayoutLite`'s facts (sizes at most `2^30`,
-six tables, every offset below `2^48`), the step cap at most `2^30`. -/
+six tables, every offset below `2^48`, the `KECCAK` rows within its height), the step cap at
+most `2^30`. -/
 structure RunShape (lay : LayoutLite) : Prop where
   facts : LayoutFacts lay
   steps : stepCapLite lay ≤ 2 ^ 30
@@ -705,7 +346,7 @@ theorem memoryImage_price_le {lay : LayoutLite} (hs : RunShape lay) {μ : ℕ}
 theorem word01_price_le (p : PublicInput) :
     PublicInput.word0.c0.price p ≤ 400 ∧ PublicInput.word1.c0.price p ≤ 400 := by
   rw [PublicInput.word0.c0.price_eq, PublicInput.word1.c0.price_eq]
-  simp only [Fin.ofNat.c0.price_eq]
+  simp only [Fin.ofNat.c1.price_eq]
   bound_ops
   constructor <;> kit_omega [run_atoms]
 
@@ -769,7 +410,7 @@ theorem sum_map_pow_le : ∀ l : List ℕ, (∀ x ∈ l, x ≤ 30) →
 
 /-- The step cap: the tables' sizes summed, the memory's and the bytecode's. -/
 theorem stepCap_price_le {lay : LayoutLite} (hs : RunShape lay) :
-    stepCapLite.c0.price lay ≤ 7000 := by
+    stepCapLite.c0.price lay ≤ 7700 := by
   have hm := hs.memory
   have hb := hs.bytecode
   have ht := hs.tables
@@ -793,14 +434,132 @@ theorem stepCap_price_le {lay : LayoutLite} (hs : RunShape lay) :
   simp only [loop] at *
   kit_omega [run_atoms]
 
+/-- The `KECCAK` table's rows within the step cap: its height is one of the cap's terms. -/
+theorem RunShape.keccakRows_le {lay : LayoutLite} (hs : RunShape lay) :
+    lay.keccakRows < stepCapLite lay := by
+  have h := hs.facts.keccakRows_le
+  have hx : 2 ^ lay.tableLogHeights.getD LeanVM.Protocol.Verifier.opKeccak 0 ≤
+      (lay.tableLogHeights.map fun x ↦ 2 ^ x).sum + 1 := by
+    by_cases hk : LeanVM.Protocol.Verifier.opKeccak < lay.tableLogHeights.length
+    · rw [List.getD_eq_getElem _ _ hk]
+      exact (List.le_sum_of_mem (List.mem_map_of_mem (List.getElem_mem hk))).trans (Nat.le_succ _)
+    · rw [List.getD_eq_default _ _ (by omega)]
+      omega
+  have := Nat.one_le_two_pow (n := lay.logMemory)
+  have := Nat.one_le_two_pow (n := lay.logBytecode)
+  unfold stepCapLite
+  omega
+
+/-- A row's value offset (`hintedOffset`): three bit tests. -/
+theorem hintedOffset_price_le (flags : UInt64) :
+    LeanVM.Extraction.hintedOffset.c0.price flags ≤ 600 := by
+  rw [LeanVM.Extraction.hintedOffset.c0.price_eq]
+  bound_ops
+  beta_reduce
+  split
+  · kit_omega [run_atoms]
+  · split <;> split <;> kit_omega [run_atoms]
+
+/-- A byte of a row's input lanes. -/
+theorem laneByteD_price_le {μ : ℕ} (q : Vector K (2 ^ μ)) (inAt : Array ℕ) (x i : ℕ)
+    (hin : ∀ l, inAt.getD l 0 < 2 ^ 48) (hx : x < 2 ^ 48) (hi : i < 2 ^ 48) :
+    LeanVM.Extraction.AS.Direct.laneByteD.c0.price q inAt x i ≤ 400 := by
+  have := hin (i / 8)
+  have : i % 8 < 8 := Nat.mod_lt _ (by omega)
+  rw [LeanVM.Extraction.AS.Direct.laneByteD.c0.price_eq]
+  bound_ops
+  kit_omega [run_atoms]
+
+/-- A `KECCAK` row: its three entries, its value's offset, its `18` bytes. -/
+theorem keccakRowD_price_le {μ : ℕ} (q : Vector K (2 ^ μ)) {pcAt fpAt fAt : ℕ} (inAt : Array ℕ)
+    (hp : pcAt < 2 ^ 48) (hf : fpAt < 2 ^ 48) (hF : fAt < 2 ^ 48)
+    (hin : ∀ l, inAt.getD l 0 < 2 ^ 48) (x : ℕ) (hx : x < 2 ^ 48) :
+    LeanVM.Extraction.AS.Direct.keccakRowD.c0.price q pcAt fpAt fAt inAt x ≤ 23000 := by
+  have ho := hintedOffset_le (q.getD (fAt + x) 0).lane
+  have := hintedOffset_price_le (q.getD (fAt + x) 0).lane
+  have hl := Sharp.ofFnFrom_le_const (n := 18) (c := 700) (by decide)
+    (fun b ↦ laneByteD q inAt x (LeanVM.Extraction.hintedOffset (q.getD (fAt + x) 0).lane + b.val))
+    (fun b ↦ LeanVM.Extraction.AS.Direct.keccakRowD.c0.lam0.price q inAt x
+      (LeanVM.Extraction.hintedOffset (q.getD (fAt + x) 0).lane) b + capture 5) fun b ↦ by
+        have := laneByteD_price_le q inAt x
+          (LeanVM.Extraction.hintedOffset (q.getD (fAt + x) 0).lane + b.val) hin hx (by omega)
+        rw [LeanVM.Extraction.AS.Direct.keccakRowD.c0.lam0.price_eq]
+        bound_ops
+        kit_omega [run_atoms]
+  have : last = 76 := rfl
+  have : arrOfList 18 = 484 := rfl
+  have : get = 63 := rfl
+  rw [LeanVM.Extraction.AS.Direct.keccakRowD.c0.price_eq, length_ofFnFrom]
+  bound_ops
+  kit_omega [run_atoms]
+
+/-- `keccakRowsD`: the columns' placements, then a row at a time. -/
+theorem keccakRowsD_price_le {lay : LayoutLite} (hs : RunShape lay) {μ : ℕ}
+    (q : Vector K (2 ^ μ)) :
+    keccakRowsDC.price lay q ≤ lay.keccakRows * rowPerM + rowsBaseM := by
+  have hR : lay.keccakRows < 2 ^ 30 := by have := hs.keccakRows_le; have := hs.steps; omega
+  have hidx := hs.index
+  have hb : LeanVM.Protocol.Verifier.globalColumnBases.getD LeanVM.Protocol.Verifier.opKeccak 0 =
+      66 := by decide +kernel
+  have hk : LeanVM.Protocol.Verifier.keccakIn = 16 := by decide +kernel
+  have hF : LeanVM.Protocol.Verifier.keccakFlagColumn = 2 := by decide +kernel
+  have hin : ∀ l, (Array.ofFn fun l : Fin 25 ↦ (lay.placement (66 + 16 + l.val)).index).getD l 0 <
+      2 ^ 48 := fun l ↦ by
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+    split
+    · exact hidx _
+    · simp
+  have hmap := Sharp.map_le (c := 31890)
+    (keccakRowD q (lay.placement 66).index (lay.placement (66 + 1)).index
+      (lay.placement (66 + 2)).index
+      (Array.ofFn fun l : Fin 25 ↦ (lay.placement (66 + 16 + l.val)).index))
+    (fun x ↦ keccakRowsDC.lam1.price q
+      (Array.ofFn fun l : Fin 25 ↦ (lay.placement (66 + 16 + l.val)).index)
+      (lay.placement (66 + 2)).index (lay.placement (66 + 1)).index (lay.placement 66).index x +
+        capture 6) (List.range lay.keccakRows) fun x hx ↦ by
+      have := List.mem_range.mp hx
+      have := keccakRowD_price_le q
+        (Array.ofFn fun l : Fin 25 ↦ (lay.placement (66 + 16 + l.val)).index)
+        (hidx 66) (hidx (66 + 1)) (hidx (66 + 2)) hin x (by omega)
+      rw [keccakRowsDC.lam1.price_eq]
+      have : capture 6 = 102 := rfl
+      kit_omega [run_atoms]
+  have hlanes := Sharp.ofFnFrom_le_const (n := 25) (c := 33000) (by decide)
+    (fun l : Fin 25 ↦ (lay.placement (66 + 16 + l.val)).index)
+    (fun l ↦ keccakRowsDC.lam0.price lay 66 l + capture 2) fun l ↦ by
+      have := Sharp.getD_le lay.placements (i := 66 + 16 + l.val) (by omega) none
+      rw [keccakRowsDC.lam0.price_eq, hk]
+      bound_ops
+      cases_opts <;> kit_omega [run_atoms]
+  have g0 := Sharp.getD_le LeanVM.Protocol.Verifier.globalColumnBases
+    (i := LeanVM.Protocol.Verifier.opKeccak) (by decide) 0
+  have g1 := Sharp.getD_le lay.placements (i := 66) (by decide) none
+  have g2 := Sharp.getD_le lay.placements (i := 66 + 1) (by decide) none
+  have g3 := Sharp.getD_le lay.placements (i := 66 + 2) (by decide) none
+  have hr := Sharp.rangeLoop_le (n := lay.keccakRows) (by omega) []
+  rw [keccakRowsDC.price_eq]
+  simp only [hb, hk, hF, List.length_range, length_ofFnFrom] at *
+  have : last = 76 := rfl
+  have : arrOfList 25 = 659 := rfl
+  have : LeanVM.Protocol.Verifier.opKeccak = 5 := rfl
+  have : closure 6 = 92 := rfl
+  have e : lay.keccakRows * step + lay.keccakRows * (31890 + step) = lay.keccakRows * 2 ^ 15 := by
+    rw [← Nat.mul_add]; rfl
+  unfold rowPerM rowsBaseM
+  bound_ops
+  cases_opts <;> kit_omega [run_atoms]
+
 /-- **The run within the model's closed form** (`candidateM_le`): `runStepM` per step of the cap,
-`memPerM` per memory word, `codePerM` per instruction, `candBaseM`, from empty address tables. -/
+`memPerM` per memory word, `codePerM` per instruction, `rowPerM` per `KECCAK` row, `candBaseM`,
+from empty address tables. -/
+
 theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
     (hm : Fresh d tagMem) (hc : Fresh d tagCode) (prog : LeanIsaProgram) (input : PublicInput)
     (q : Vector K (2 ^ lay.stackLog)) :
-    candidateDC.price d KConsts.std prog input lay q ≤ stepCapLite lay * runStepM +
-      2 ^ lay.logMemory * memPerM + 2 ^ prog.logSize * codePerM + candBaseM := by
-  obtain ⟨-, e₁, e₂, e₃, e₄⟩ := runner_eq
+    candidateDC.price d prog input lay q ≤ stepCapLite lay * runStepM +
+      2 ^ lay.logMemory * memPerM + 2 ^ prog.logSize * codePerM + lay.keccakRows * rowPerM +
+        candBaseM := by
+  obtain ⟨-, e₁, e₂, e₃, e₅, e₄⟩ := runner_eq
   have hκ := hs.memory
   have hℓ := prog.logSize_le
   unfold maxLogBytecode at hℓ
@@ -826,26 +585,37 @@ theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
   have := pcFinal_price_le prog
   have := stepCap_price_le hs
   have := boundary_price_le hs input q
+  have := keccakRowsD_price_le hs q
   have := op_shl_one_le_word (k := lay.logMemory) (by omega)
   have := op_shl_one_le_word (k := prog.logSize) (by omega)
   have := op_lt_le_word (a := lay.logMemory) (b := 64) (by decide)
-  rw [candidateDC.price_eq, e₁, e₂, e₃, e₄]
-  simp only [tableEntryC, loopRoundC] at *
+  have : gPlacement = 2 ^ 17 := rfl
+  have : call 8 = 117 := rfl
+  have : rowsBaseM = 2 ^ 23 := rfl
+  rw [candidateDC.price_eq, e₁, e₂, e₃, e₄, e₅]
+  simp only [tableEntryC, loopRoundC, e₅] at *
   split_ifs <;> cases_opts <;> kit_omega [run_atoms]
 
-/-- **The run in the stack's size**: with the step cap, the memory and the program within the
-stack, about `2^21.5` per stack word. -/
+/-- **The run in the stack's size**: with the step cap, the memory, the program and the `KECCAK`
+rows within the stack, within `2555276` per stack word. -/
 theorem candidateD_price_le_stack {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
     (hm : Fresh d tagMem) (hc : Fresh d tagCode) (prog : LeanIsaProgram) (input : PublicInput)
     (q : Vector K (2 ^ lay.stackLog)) (hS : stepCapLite lay ≤ 2 ^ lay.stackLog)
     (hκ : lay.logMemory ≤ lay.stackLog) (hℓ : prog.logSize ≤ lay.stackLog) :
-    candidateDC.price d KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * 2937308 + 535353 := by
-  obtain ⟨-, e₁, e₂, e₃, e₄⟩ := runner_eq
-  calc _ ≤ _ := candidateD_price_le hs hm hc prog input q
-    _ ≤ 2 ^ lay.stackLog * runStepM + 2 ^ lay.stackLog * memPerM +
-        2 ^ lay.stackLog * codePerM + candBaseM := by
-      gcongr
-    _ = _ := by rw [e₁, e₂, e₃, e₄]; ring
+    candidateDC.price d prog input lay q ≤ 2 ^ lay.stackLog * 2555276 + 8923961 := by
+  obtain ⟨-, e₁, e₂, e₃, e₅, e₄⟩ := runner_eq
+  have hR := hs.keccakRows_le
+  have h1 := Nat.pow_le_pow_right (show 0 < 2 by omega) hκ
+  have h2 := Nat.pow_le_pow_right (show 0 < 2 by omega) hℓ
+  have h := candidateD_price_le hs hm hc prog input q
+  rw [e₁, e₂, e₃, e₄, e₅] at h
+  have : stepCapLite lay * 9821 ≤ 2 ^ lay.stackLog * 9821 := Nat.mul_le_mul_right _ hS
+  have : 2 ^ lay.logMemory * 1572 ≤ 2 ^ lay.stackLog * 1572 := Nat.mul_le_mul_right _ h1
+  have : 2 ^ prog.logSize * 1266 ≤ 2 ^ lay.stackLog * 1266 := Nat.mul_le_mul_right _ h2
+  have : lay.keccakRows * 32768 ≤ 2 ^ lay.stackLog * 32768 := Nat.mul_le_mul_right _ (hR.le.trans hS)
+  have := Nat.one_le_two_pow (n := lay.stackLog)
+  -- `omega` reaches the recursion limit on these products of `2 ^ lay.stackLog`
+  exact h.trans (by linarith)
 
 /-! ## The layout the sizes' check admits -/
 
@@ -871,12 +641,13 @@ theorem runShape_of_decSizesL {prog : LeanIsaProgram}
   refine ⟨⟨hf, hS.trans (Nat.pow_le_pow_right (by omega) h30')⟩, hS, hκ.le, by omega, h30'⟩
 
 open LeanVM.Extraction.AS in
-/-- **The run after the sizes' check**, from empty address tables: `2^21.5` per stack word. -/
+/-- **The run after the sizes' check**, from empty address tables: within `2555276` per stack
+word. -/
 theorem candidateD_price_le_of_decSizesL {prog : LeanIsaProgram}
     {h : List LeanVM.Protocol.EndToEnd.Sound.EvP} {lay : LayoutLite} {ρ : ℕ}
     (hd : decSizesL (bytecodeWordsF prog) h = some (lay, ρ)) {d : Dict} (hm : Fresh d tagMem)
     (hc : Fresh d tagCode) (input : PublicInput) (q : Vector K (2 ^ lay.stackLog)) :
-    candidateDC.price d KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * 2937308 + 535353 :=
+    candidateDC.price d prog input lay q ≤ 2 ^ lay.stackLog * 2555276 + 8923961 :=
   have ⟨hs, hS, hκ, hℓ, _⟩ := runShape_of_decSizesL hd
   candidateD_price_le_stack hs hm hc prog input q hS hκ hℓ
 

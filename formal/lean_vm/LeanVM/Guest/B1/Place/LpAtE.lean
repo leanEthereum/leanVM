@@ -44,16 +44,14 @@ theorem CompleteAtPOE.toPO {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : 
 the memory.** -/
 def LpAtOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop : FnId) (S d cd : ℕ)
     (Bd : Option ℕ) : Prop :=
-  ∀ (w0 : E) (cap : List E) (eq : ℕ) (tabs : E) (Lin : ℕ → Layout), cap.length = 5 →
+  ∀ (w : ℕ → E) (t0 : E) (eq : ℕ) (tabs : E) (Lin : ℕ → Layout),
     (∀ fp, ∀ k < S * (128 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
     (∀ fp, ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧
       RegionL (Lin fp) i) →
     (∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
-      LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w0 cap (ofK (addressOfIndex eq)) tabs
-        rd) →
-    CompleteAtPOE fs cert κ name Lin
-      (w0 :: cap ++ [ofK (addressOfIndex eq), tabs, gen ^ S])
-      ((⟨cap, []⟩ : Fs).squeezeN (S - 1)).2.cap (lpRuns fs cert name loop S d cd w0 cap) Bd
+      LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) →
+    CompleteAtPOE fs cert κ name Lin [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [t0]
+      (lpRuns fs cert name loop S d cd w) Bd
 
 end
 end LeanVM.Guest.B1

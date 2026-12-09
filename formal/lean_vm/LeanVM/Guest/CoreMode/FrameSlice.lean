@@ -46,9 +46,9 @@ theorem sym_beq_refl : ∀ x : Sym, Sym.beq x x = true
 
 theorem fst_sub_reset (S : FSt) : S.sub S.reset = true := by
   simp only [FSt.sub, FSt.reset, Exec.St.init, Bool.and_eq_true]
-  exact ⟨⟨⟨⟨⟨⟨trie_sub_refl sym_beq_refl _, Bits.sub_refl _⟩, Bits.sub_refl _⟩,
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨trie_sub_refl sym_beq_refl _, Bits.sub_refl _⟩, Bits.sub_refl _⟩,
     trie_sub_refl (fun _ ↦ rfl) _⟩, trie_sub_refl (fun _ ↦ rfl) _⟩, trie_sub_refl Nat.beq_refl _⟩,
-    trie_sub_refl Nat.beq_refl _⟩
+    trie_sub_refl Nat.beq_refl _⟩, Bits.sub_refl _⟩, trie_sub_refl (fun _ ↦ rfl) _⟩
 
 theorem pendSub_reset : ∀ P : FPend, pendSub P (P.map fun g ↦ (g.1, g.2.1, g.2.2.reset)) = true
   | [] => rfl

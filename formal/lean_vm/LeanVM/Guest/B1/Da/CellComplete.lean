@@ -42,23 +42,17 @@ private theorem check_bwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f
     {C : CallRel} {rd : Reader} {ρ : X → E} {kret : List E → Prop}
     (hsat : Cmd.SatList rd ρ r.body) (hret : kret (r.rets.map (Tm.eval ρ))) :
     f.params.map (m.sig ρ) = r.params.map ρ ∧ (∀ p ∈ pos, m.sig ρ (.n p.1) = ρ p.2) ∧
-      Stmt.HoldsList C rd (m.sig ρ) f.body False kret := by
-  unfold Map.check at h
-  rw [Bool.and_eq_true] at h
-  split at h
-  · rw [Bool.and_eq_true] at h
-    exact Map.pieces_bwd_at (Kc := 0) (P := [f.body]) (Q := [r.body]) (Tm.eqbs_sound h.2.1)
-      (by simp) (by simp) h.2.2 hpos hsat hret
-  · exact absurd h.2 (by simp)
+      Stmt.HoldsList C rd (m.sig ρ) f.body False kret :=
+  Map.check_bwd_at h hpos hsat hret
 
-/-- **`da_verify_cell` is complete, its hinted symbols exposed**: a valuation of its parameter `lv`
+/-- **`da_verify_cell` is complete, its hinted symbols exposed**, on a free reader: a valuation of its parameter `lv`
 holding the symbols at `.n 1 ..= .n 128`, on which its body holds under every call relation,
 returning `cellRets syms ws`. -/
-theorem da_verify_cell_complete_vals (rd : Reader) (lv : E) (syms : List E) (ws : List E)
+theorem da_verify_cell_complete_vals (rd : Reader) (hfr : rd.free = true) (lv : E) (syms : List E) (ws : List E)
     (hsl : syms.length = LeanDa.cellSymbols) (hwl : ws.length = LeanDa.cellSymbols) (hreads : ReadsAt rd lv ws) :
     ∃ σ : Val, σ (.n (val% «da_verify_cell» "lvals")) = lv ∧ (∀ j < 128, σ (.n (j + (val% «da_verify_cell» "sym[0]"))) = syms.getD j 0) ∧ ∀ C : CallRel,
       Stmt.HoldsList C rd σ (Fn.body fn% «da_verify_cell») False (fun rs => rs = cellRets syms ws) := by
-  obtain ⟨ρ, hp, hs, hr, hsym⟩ := cellRef_honest hsl hreads hwl
+  obtain ⟨ρ, hp, hs, hr, hsym⟩ := cellRef_honest hsl hreads hwl (Digest.HashR.free hfr _ _)
   have h := fun C => check_bwd_at (C := C) cell_linked cell_owners hs (kret := (· = cellRets syms ws)) hr
   refine ⟨cellMap.sig ρ, ?_, fun j hj => ?_, fun C => (h C).2.2⟩
   · have e : [cellMap.sig ρ (.n 0)] = [lv] := ((h fun _ _ _ => True).1).trans hp

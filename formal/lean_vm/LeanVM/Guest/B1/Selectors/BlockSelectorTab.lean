@@ -127,8 +127,8 @@ variable {C : CallRel} {σ : Val} {kret : List E → Prop}
 include hμ in
 /-- **A nibble**: its digit `g^u` read at `digits`, `u < 2^w`; the eq weight and the share it
 reads, at `g^u` past the tables' offsets; the running products. -/
-theorem holds_btNib {n k : ℕ} (hk : k < btN n)
-    (h : Stmt.HoldsList C Lm.read σ (btNibT n k) True kret) :
+theorem holds_btNib {rd : Reader} (hrd : rd.read = Lm.read) {n k : ℕ} (hk : k < btN n)
+    (h : Stmt.HoldsList C rd σ (btNibT n k) True kret) :
     ∃ u < 2 ^ btW n k, LoadHolds Lm.read (σ (.n (valf% «block_selector_tab» "digits"))) k (gen ^ u) ∧
       ∃ xe xg, LoadHolds Lm.read (σ (.n (valf% «block_selector_tab» "eq_tab"))) (u + (32 * k + 2 ^ btW n k - 2)) xe ∧
         LoadHolds Lm.read (σ (.n (valf% «block_selector_tab» "g_tab"))) (u + 16 * k) xg ∧
@@ -139,7 +139,7 @@ theorem holds_btNib {n k : ℕ} (hk : k < btN n)
   unfold btNibT at h
   rw [tb_holdsList_append_noRet rfl] at h
   obtain ⟨h1, h2⟩ := h
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h1
+  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, hrd] at h1
   obtain ⟨hld, hc, ⟨r1, r2, r3⟩, hm, hl⟩ := h1
   have hK : 2 ≤ 2 ^ btW n k := by
     calc 2 = 2 ^ 1 := by norm_num
@@ -151,11 +151,11 @@ theorem holds_btNib {n k : ℕ} (hk : k < btN n)
   rw [hm, hd, loadHolds_mul_gen_pow] at hl
   by_cases hk0 : k = 0
   · subst hk0
-    simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h2
+    simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, hrd] at h2
     obtain ⟨hm2, hl2⟩ := h2
     rw [hm2, hd, loadHolds_mul_gen_pow] at hl2
     refine ⟨_, _, hl, hl2, ?_, ?_⟩ <;> simp [btSel, btRb]
-  · simp only [hk0, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h2
+  · simp only [hk0, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, hrd] at h2
     obtain ⟨hs, hm2, hl2, hr⟩ := h2
     rw [hm2, hd, loadHolds_mul_gen_pow] at hl2
     exact ⟨_, _, hl, hl2, by simp only [btSel, hk0, ↓reduceIte]; exact hs,
@@ -210,8 +210,9 @@ theorem nib_length {l : List E} {n k : ℕ} (hl : l.length = n) (hk : k < btN n)
 
 /-- **`block_selector_tab` is sound** at its 34 specializations. -/
 theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-    {args rets : List E} (h : coreProgram.Rel Lm.read (lName blockSelectorTabS n) args rets) :
-    BlockSelTabOut n Lm.read args rets := by
+    (rd : Reader) (hrd : rd.read = Lm.read) {args rets : List E}
+    (h : coreProgram.Rel rd (lName blockSelectorTabS n) args rets) :
+    BlockSelTabOut n rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := btFound hn
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (btPre_noRet n) args rets).mp h
   rw [hp] at hpar
@@ -220,7 +221,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
   by_cases h0 : n = 0
   · subst h0
     simp only [btPre, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hpre
-    simp only [btRet, ↓reduceIte, List.map_cons, List.map_nil, BlockSelTabOut]
+    simp only [btRet, ↓reduceIte, List.map_cons, List.map_nil, BlockSelTabOut, hrd]
     refine ⟨[], rfl, readsAt_nil _ _, fun zs zs1 gs hz hz1 hg _ => ?_⟩
     rw [List.length_eq_zero_iff] at hz hz1 hg
     subst hz hz1 hg
@@ -233,7 +234,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
   obtain ⟨hc1, hc2⟩ := htail
   set N := btN n with hNdef
   have hN1 : 1 ≤ N := by simp only [hNdef, btN]; omega
-  have hNib : ∀ k < N, _ := fun k hk => holds_btNib hμ Lm (C := coreProgram.Rel Lm.read)
+  have hNib : ∀ k < N, _ := fun k hk => holds_btNib hμ Lm hrd (C := coreProgram.Rel rd)
     (σ := σ) (kret := fun rs => rs = (btRet n).map σ) hk (hnibs k hk)
   choose U hU hdig xe xg hxe hxg hsel hrb using hNib
   let U' : ℕ → ℕ := fun k ↦ if hk : k < N then U k hk else 0
@@ -273,7 +274,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
     rw [hU' k hk]
     apply Nat.testBit_lt_two_pow
     exact lt_of_lt_of_le (hU k hk) (Nat.pow_le_pow_right (by norm_num) ht)
-  simp only [btRet, h0, ↓reduceIte, List.map_cons, List.map_nil, BlockSelTabOut]
+  simp only [btRet, h0, ↓reduceIte, List.map_cons, List.map_nil, BlockSelTabOut, hrd]
   refine ⟨bs, by simp [bs], fun k hk => ?_, fun zs zs1 gs hz hz1 hg hRT => ⟨?_, ?_⟩⟩
   · -- the digits
     have hk' : k < N := by simpa [nibDigits, bs, hNdef, btN] using hk
@@ -308,6 +309,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
       rw [show U k hk + (32 * k + 2 ^ btW n k - 2) = 32 * k + (2 ^ btW n k - 2 + U k hk) by omega]
         at h2
       simp only [xe', hk, ↓reduceDIte]
+      rw [hrd] at h1
       rw [loadHolds_unique h2 h1]
       refine Finset.prod_congr rfl fun t ht => ?_
       have ht' := Finset.mem_range.mp ht
@@ -330,6 +332,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
       have h2 := hxg k hk
       rw [show U k hk + 16 * k = 16 * k + U k hk by omega] at h2
       simp only [xg', hk, ↓reduceDIte]
+      rw [hrd] at h1
       rw [loadHolds_unique h2 h1]
       refine Finset.prod_congr rfl fun t ht => ?_
       have ht' := Finset.mem_range.mp ht
@@ -342,7 +345,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
     exact Finset.prod_congr rfl fun i hi => by rw [hbs i (Finset.mem_range.mp hi)]
 
 theorem block_selector_tab_holds : block_selector_tab_Spec :=
-  fun _ hn _ hμ Lm _ _ h => block_selector_tab_sound hn hμ Lm h
+  fun _ hn _ hμ Lm rd hrd _ _ h => block_selector_tab_sound hn hμ Lm rd hrd h
 
 end
 end LeanVM.Guest.B1.Tables

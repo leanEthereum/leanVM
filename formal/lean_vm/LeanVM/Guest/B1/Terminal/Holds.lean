@@ -27,12 +27,12 @@ open LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
 @[expose] public section
 
 /-- **`check_opening_terminal` is sound**, given the selectors, on a memory image of at most
-`2^32` words. -/
+`2^32` words, through any reader of it. -/
 theorem check_opening_terminal_holds (hcs : Tables.column_selector_Spec)
-    (hst : Tables.selector_tables_Spec) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) :
-    check_opening_terminal_Spec Lm.read :=
+    (hst : Tables.selector_tables_Spec) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) (rd : Reader)
+    (hrd : rd.read = Lm.read) : check_opening_terminal_Spec rd :=
   check_opening_terminal_holds_of eq_prefix_chain_holds ring_switch_weight_holds
-    hcs hst hμ Lm
+    hcs hst hμ Lm rd hrd
 
 end
 end LeanVM.Guest.B1.VerifySub

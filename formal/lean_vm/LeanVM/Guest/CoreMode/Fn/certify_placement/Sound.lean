@@ -4,7 +4,7 @@
   `certify_placement`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its divisor, its family.
 
   `certify_placement`'s residuals at its honest frames: a rank's key nonzero, and the hinted group
-  order onto the nine groups, so its ranks write every cell of `group_base`.
+  order onto the groups, so its ranks write every cell of `group_base`.
 -/
 
 module
@@ -35,14 +35,14 @@ import Mathlib.RingTheory.SimpleRing.Principal
 At an honest frame (`TopAt`) the frame's function is `certify_placement`, an instance whose body
 holds at its valuation (`Res.holds_of_valid`) and whose `g_squares` is the exponent tables
 (`(certify_placement, 1, .tab)` in `Res.carried`, `carryQ_all`). B1's decomposition of the body
-(`holds_cpGroup`, `CpFacts`) then gives (`cp_keys`): each group's key word, `g^(κ·263)` over
-`INV_GEN^c₀`, nonzero, stored at `group_key[g^gi]`; each rank's group `g^(π r)`, `π r < 9`, read
+(`holds_cpGroup`, `CpFacts`) then gives (`cp_keys`): each group's key word, `g^(κ·RANK_STRIDE)`
+over `INV_GEN^c₀`, nonzero, stored at `group_key[g^gi]`; each rank's group `g^(π r)`, `π r < 9`, read
 from `group_order[g^r]`, and its key the word at `group_key[g^(π r)]`, each key `g^(e+1)` times
 the next.
 
 The keys strictly descend (`cp_desc`), so the ranks' keys are distinct, and the keys being the
-words of their groups' cells, the ranks' groups are (`Value.cover_of_writeOnce`): nine ranks into
-nine groups, onto (`cp_onto`), which the core route's `cpPerm` family reads (`EndExec.cpPerm_inst`).
+words of their groups' cells, the ranks' groups are (`Value.cover_of_writeOnce`): `N_COL_GROUPS`
+ranks into as many groups, onto (`cp_onto`), which the core route's `cpPerm` family reads (`EndExec.cpPerm_inst`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -62,8 +62,8 @@ public section
 /-- **What `certify_placement`'s body gives** on a memory of at most `2^32` words with the
 exponent tables at `g_squares`: each group's key word nonzero at `group_key[g^gi]`, each rank's
 facts, and each rank's group read from `group_order[g^r]`. -/
-theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel} {σ : Core.Val} {kret : List E → Prop}
-    (hpre : Stmt.HoldsList C Lm.read σ cpPre True kret) (ht : B1.ExpTables Lm.read (σ (.n (val% «certify_placement» "g_squares")))) :
+theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd.read = Lm.read) {C : CallRel}
+    {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C rd σ cpPre True kret) (ht : B1.ExpTables Lm.read (σ (.n (val% «certify_placement» "g_squares")))) :
     (∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_key"))) gi K) ∧ (∀ r < 9, CpFacts Lm.read σ r) ∧
       ∀ r < 9, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_order"))) r (σ (.n (cpRB r))) := by
   simp only [cpPre, holdsList_append,
@@ -71,12 +71,13 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel}
     tb_holdsList_range_flatten 9 cpGroup cpGroup_noRet,
     tb_holdsList_range_flatten 8 (fun r ↦ cpRank (r + 1)) (fun _ ↦ rfl),
     tb_holdsList_range_flatten 9 cpCols cpCols_noRet, holds_cpRank, cpRank0,
-    Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, true_and] at hpre
+    Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, true_and, hrd] at hpre
   obtain ⟨-, hgroups, l138, c139, rc138, m143, l144, c145, m146, l145, m147, l148, hranks, -⟩ := hpre
-  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * B1.rankStride)) :=
-    ht.2.2.1
+  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * 196)) := fun k hk ↦ by
+    have := ht.2.2.1 k hk
+    simpa only [B1.rankKeysAt, B1.rankStride] using this
   refine ⟨fun gi hgi ↦ ?_, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
-  · obtain ⟨-, hq, hrc, hload, hkey, hkeyL, -⟩ := holds_cpGroup hgi (hgroups gi hgi)
+  · obtain ⟨-, hq, hrc, hload, hkey, hkeyL, -⟩ := hrd ▸ holds_cpGroup hgi (hgroups gi hgi)
     obtain ⟨x, hx, ex⟩ := cp_rc34 hμ Lm hq hrc
     rw [ex, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hload
     have e5 := LeanVM.Guest.B1.loadHolds_unique hload (by rw [add_comm]; exact hrk x hx)
@@ -105,10 +106,10 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel}
 
 /-! ## The order -/
 
-/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 8942`, so an earlier
+/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 6664`, so an earlier
 key is `g^D` times a later one, `1 ≤ D`. -/
-theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 8942, k r = gen ^ (e + 1) * k (r + 1)) :
-    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 8942 * s ∧ k r = gen ^ D * k s := by
+theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 6664, k r = gen ^ (e + 1) * k (r + 1)) :
+    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 6664 * s ∧ k r = gen ^ D * k s := by
   intro r s hrs hs
   induction s with
   | zero => omega
@@ -122,7 +123,7 @@ theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 8942, k r = g
 
 /-- **The keys are distinct**: nonzero and strictly descending. -/
 theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
-    (hd : ∀ r, r + 1 < 9 → ∃ e < 8942, k r = gen ^ (e + 1) * k (r + 1)) :
+    (hd : ∀ r, r + 1 < 9 → ∃ e < 6664, k r = gen ^ (e + 1) * k (r + 1)) :
     ∀ r < 9, ∀ s < 9, k r = k s → r = s := by
   have key : ∀ r s, r < s → s < 9 → k r ≠ k s := fun r s hrs hs he ↦ by
     obtain ⟨D, hD1, hD2, hD⟩ := cp_desc hd r s hrs hs
@@ -140,7 +141,7 @@ theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
   · exact absurd he.symm (key s r h hr)
 
 /-- **The ranks' groups are onto**: from distinct keys, each the word of its group's cell. -/
-theorem cp_onto {rd : Reader} {σ : Core.Val}
+theorem cp_onto {rd : K → Option E} {σ : Core.Val}
     (hK : ∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds rd (σ (.n (val% «certify_placement» "group_key"))) gi K) (hf : ∀ r < 9, CpFacts rd σ r) :
     ∃ π : ℕ → ℕ, (∀ r < 9, σ (.n (cpRB r)) = gen ^ π r) ∧ ∀ g < 9, ∃ r < 9, π r = g := by
   obtain ⟨π, hπ⟩ := tb_exists_fun_of_forall (n := 9) fun r hr ↦ (hf r hr).1
@@ -163,7 +164,7 @@ theorem cp_onto {rd : Reader} {σ : Core.Val}
 
 
 /-- **Rank `1`'s key is nonzero** at every honest instance: the word at its group's cell (`cp_keys`). -/
-theorem nzVal_cp156 : NzVal fn_idx% «certify_placement» (.n (val% «certify_placement» "key@2")) := by
+theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_placement» "key@2")) := by
   intro r hr I hI σ bufs kids hIt
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
@@ -173,9 +174,9 @@ theorem nzVal_cp156 : NzVal fn_idx% «certify_placement» (.n (val% «certify_pl
   have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
     (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
       (by rw [hps]; rfl)).1
-  obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img hb.1 htab
+  obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
-  have eK : cpRK 1 = 156 := rfl
+  have eK : cpRK 1 = 153 := rfl
   rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
   rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]
@@ -192,7 +193,7 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC base
 
 public section
 
-/-- **`certify_placement`'s cell `[138]·g^k`, `k < 9`, is one of `[138]·[v]` over its ranks' groups** (`cpPerm`): the
+/-- **`certify_placement`'s cell `[group_base]·g^k`, `k < 9`, is one of `[group_base]·[v]` over its ranks' groups** (`cpPerm`): the
 ranks' groups are onto (`cp_onto`). -/
 theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
@@ -213,7 +214,7 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
       (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
         (by rw [hps]; rfl)).1
     have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-    obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img hb.1 htab
+    obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
     obtain ⟨π, hπ, hon⟩ := cp_onto hK hfc
     obtain ⟨r0, hr0, hπr⟩ := hon k hco
     have hranks : CoreMode.cpRanks = (List.range 9).map B1.Tables.cpRB := by decide
@@ -238,7 +239,7 @@ public section
 /-- **Its divisor, nonzero.** -/
 theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
   simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
-  exact nzVal_cp156
+  exact nzVal_cpKey2
 
 /-- **Its family.** -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by

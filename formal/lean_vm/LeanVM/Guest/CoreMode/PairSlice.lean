@@ -58,10 +58,10 @@ noncomputable def kstEqK (K L : KSt) : Bool :=
 /-- **A window of the pairing over a slice**: from the named state `Ka`, the pass over the code's
 chunks `C` between the cuts `a` and `b`, with the hints of the advice's parts `A` between the cuts
 `ha` and `hb`, consumes them all and reaches `Kb`. -/
-noncomputable def winOkHS (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : List Stmt)
+noncomputable def winOkHS (X : AlignCtx) (H : HCert) (O S OT ST : Trie Unit) (body : List Stmt)
     (C : List (List OffsetInstruction)) (A : List (List (ℕ × List Prover.Exec.Hint))) (a b ha hb : PCut)
     (Ka Kb : KSt) : Bool :=
-  sliceOkK C a b && sliceOkK A ha hb && (PairCtx.ofH X H O S).seq fun P ↦
+  sliceOkK C a b && sliceOkK A ha hb && (PairCtx.ofH X H O S OT ST).seq fun P ↦
     (pairGoK P (sliceK C a b) (stOfK body (sliceK A ha hb) Ka) []).any fun p ↦
       p.1.hs.isEmpty && kstEqK (keyOfSt p.1) Kb
 
@@ -72,11 +72,11 @@ def chainEndS (C : List (List OffsetInstruction)) (A : List (List (ℕ × List P
 
 /-- **A chain of cuts and named states**: each window over the slices from one to the next, the last
 at the end. -/
-def ChainHS (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : List Stmt) (C : List (List OffsetInstruction))
+def ChainHS (X : AlignCtx) (H : HCert) (O S OT ST : Trie Unit) (body : List Stmt) (C : List (List OffsetInstruction))
     (A : List (List (ℕ × List Prover.Exec.Hint))) : PCut × PCut × KSt → List (PCut × PCut × KSt) → Prop
   | (c, h, K), [] => chainEndS C A c h K = true
   | (c, h, K), (c', h', K') :: ks =>
-    winOkHS X H O S body C A c c' h h' K K' = true ∧ ChainHS X H O S body C A (c', h', K') ks
+    winOkHS X H O S OT ST body C A c c' h h' K K' = true ∧ ChainHS X H O S OT ST body C A (c', h', K') ks
 
 end
 
@@ -126,11 +126,11 @@ theorem kstEqK_iff (K L : KSt) : kstEqK K L = true ↔ K = L := by
   rw [rec_and_iff (beq_iff' _ _) (rec_and_iff hcur (rec_and_iff (eqLK_iff hp pend pend') (eqLK_iff ht tabs tabs'))),
     KSt.mk.injEq]
 
-theorem winOkHS_run {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
+theorem winOkHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} {a b ha hb : PCut}
-    {Ka Kb : KSt} (h : winOkHS X H O S body C A a b ha hb Ka Kb = true) :
+    {Ka Kb : KSt} (h : winOkHS X H O S OT ST body C A a b ha hb Ka Kb = true) :
     sliceOk C a b = true ∧ sliceOk A ha hb = true ∧ ∃ st acc,
-      pairGo (PairCtx.ofH X H O S) (slice C a b) (stOfK body (slice A ha hb) Ka) [] = some (st, acc) ∧
+      pairGo (PairCtx.ofH X H O S OT ST) (slice C a b) (stOfK body (slice A ha hb) Ka) [] = some (st, acc) ∧
         st.hs = [] ∧ keyOfSt st = Kb := by
   simp only [winOkHS, Bool.and_eq_true, PairCtx.seq_eq, sliceOkK_eq, sliceK_eq, pairGoK_eq] at h
   obtain ⟨⟨hc, ha⟩, h⟩ := h
@@ -142,9 +142,9 @@ theorem winOkHS_run {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List St
     exact ⟨st, acc, rfl, h⟩
 
 /-- The hints a chain leaves are at its first state's offsets or later. -/
-theorem chainHS_rest {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
+theorem chainHS_rest {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} :
-    ∀ (ks : List (PCut × PCut × KSt)) (c h : PCut) (K : KSt), ChainHS X H O S body C A (c, h, K) ks →
+    ∀ (ks : List (PCut × PCut × KSt)) (c h : PCut) (K : KSt), ChainHS X H O S OT ST body C A (c, h, K) ks →
       ∀ p ∈ restL A h, X.entry + K.i ≤ p.1
   | [], c, h, K, hc => by
     simp only [ChainHS, chainEndS, Bool.and_eq_true, List.isEmpty_iff] at hc
@@ -166,11 +166,11 @@ theorem chainHS_rest {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List S
       change _ = K.i + _ at hi
       omega
 
-theorem chainHS_go {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
+theorem chainHS_go {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} :
     ∀ (ks : List (PCut × PCut × KSt)) (c h : PCut) (K : KSt) (acc : List (ℕ × Zip)),
-      ChainHS X H O S body C A (c, h, K) ks → StOk body (restL A h) (stOfK body (restL A h) K) →
-      ((pairGo (PairCtx.ofH X H O S) (restL C c) (stOfK body (restL A h) K) acc).bind
+      ChainHS X H O S OT ST body C A (c, h, K) ks → StOk body (restL A h) (stOfK body (restL A h) K) →
+      ((pairGo (PairCtx.ofH X H O S OT ST) (restL C c) (stOfK body (restL A h) K) acc).bind
         fun p ↦ alignEnd p.1 p.2).isSome
   | [], c, h, K, acc, hc, _ => by
     simp only [ChainHS, chainEndS, Bool.and_eq_true, Nat.beq_eq, Option.isNone_iff_eq_none,
@@ -190,7 +190,7 @@ theorem chainHS_go {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stm
     obtain ⟨hst1, hi⟩ := pairGo_ok _ _ hst0 h1
     have happ : stOfK body (restL A h) K = appHs (restL A h') (stOfK body (slice A h h') K) := by
       simp only [stOfK, appHs, ← slice_rest hhs]
-    have hrun := pairGo_appHs (PairCtx.ofH X H O S) (restL A h') (slice C c c') (stOfK body (slice A h h') K) acc
+    have hrun := pairGo_appHs (PairCtx.ofH X H O S OT ST) (restL A h') (slice C c c') (stOfK body (slice A h h') K) acc
       fun p hp ↦ by
         have := hrest p hp
         rw [← hK] at this
@@ -213,13 +213,13 @@ theorem chainHS_go {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stm
     · exact hst1.tabs
 
 /-- **A chain of windows over slices is the whole pass.** -/
-theorem pairOk_of_chainS {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
+theorem pairOk_of_chainS {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hpre : alignPre X d = true)
     {A : List (List (ℕ × List Prover.Exec.Hint))} (hA : A.flatten = d.2.2) {ks : List (PCut × PCut × KSt)}
-    (hc : ChainHS X H O S body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
-    pairOk X H O S body C.flatten d = true := by
+    (hc : ChainHS X H O S OT ST body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
+    pairOk X H O S OT ST body C.flatten d = true := by
   rw [pairOk, PairCtx.seq_eq, pairRunK_eq]
-  change (alignPre X d && (pairRun (PairCtx.ofH X H O S) body C.flatten d).isSome) = true
+  change (alignPre X d && (pairRun (PairCtx.ofH X H O S OT ST) body C.flatten d).isSome) = true
   rw [hpre, Bool.true_and]
   have h0 : stOfK body (restL A (0, 0)) ⟨0, some ([], 0), [], []⟩ = ⟨0, d.2.2, some (Zip.init body), [], []⟩ := by
     simp [stOfK, zipOfR_eq, zipOf, zUp, blockAt, Zip.init, restL, hA]

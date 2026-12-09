@@ -37,11 +37,10 @@ theorem keccak_layer_holds_of (rd : Reader) (hgr : GcSoundOn rd 3) : keccak_laye
   · exact layer_sound (first := 1) (by decide) (weightOk_one _) find_layer264 layer_body264 rfl rd
       hgr args rets h
 
-/-- **`keccak_layer`**: its two specializations compute their meanings
-on a memory image. -/
-theorem keccak_layer_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ' : winTabBits ≤ κ) (L : MemoryImage κ) :
-    keccak_layer_Spec L.read :=
-  keccak_layer_holds_of L.read (gcSoundOn_image hκ (le_trans (by decide) hκ') L (by decide))
+/-- **`keccak_layer`**: its two specializations are sound on a reader of a memory image. -/
+theorem keccak_layer_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ' : winTabBits ≤ κ) (L : MemoryImage κ)
+    {rd : Reader} (hrd : rd.read = L.read) : keccak_layer_Spec rd :=
+  keccak_layer_holds_of rd (gcSoundOn_image hκ (le_trans (by decide) hκ') L hrd (by decide))
 
 end
 end LeanVM.Guest.B1.VerifySub

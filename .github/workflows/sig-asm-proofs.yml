@@ -1,38 +1,54 @@
-name: Signature assembly proofs
+name: Signature assembly proofs (shared functions)
 
-# The proofs of rustc's machine code for the functions that the leanXMSS and leanSPHINCS verifiers share and for
-# leanXMSS's verifier (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the
-# scanners and their tests, the build, leanXMSS's known answers, the ingestion's faithfulness, and the kernel replay. The replay adds every module of
-# `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach, again through the
-# kernel. It does not replay Mathlib or `Statement`. `lean.yml` calls it (job `lean-sig-asm-formalization`).
+# The proofs of rustc's machine code for the functions that the leanSPHINCS and leanXMSS verifiers share
+# (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
+# tests, the build, the ingestion's faithfulness, the axiom footprint and the kernel replay (input `replay`). The
+# replay adds every module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports
+# reach, again through the kernel. The machine-code proof of the leanSPHINCS verifier itself is not built: it is about
+# the previous (128-bit) Rust (`formal/lean_sig_asm/README.md`).
+# `lean.yml` calls it (job `lean-sig-asm-formalization`).
 on:
   workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing, as `lean.yml`'s nightly run does
+        type: boolean
+        default: false
+      # `false` skips the job inside this workflow, so that its check keeps one name,
+      # `lean-sig-asm-formalization / proofs`, whether it runs or is skipped.
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
+      # `lean.yml`'s nightly and manual runs replay every module through the kernel, as for its other projects.
+      replay:
+        description: Replay every module through the kernel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# As `lean.yml`, whose environment a called workflow does not inherit.
+# As `lean.yml`, whose environment a called workflow does not inherit (`COLD`: no Lake build restored or saved).
 env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
 
 jobs:
   proofs:
+    if: inputs.run
     runs-on: ubuntu-latest
     timeout-minutes: 360
-    env:
-      # The kernel replay on a pull request: `full` replays every module, as a push to `main`, a manual run and a
-      # release always do; any other value leaves the replay to those runs.
-      PULL_REQUEST_KERNEL_REPLAY: full
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang
+        with:
+          components: llvm-tools
+      - name: Install llvm tools
+        run: sudo apt-get update && sudo apt-get install -y clang llvm
       - name: Check proved assembly reproducibility
         uses: ./.github/actions/proved-assembly
-        with:
-          check: "true"
       - name: Test the scanners
         run: |
           formal/tools/test-statement-scan.sh
@@ -43,6 +59,7 @@ jobs:
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       - name: Restore the Lake build
+        if: env.COLD != 'true'
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
@@ -63,20 +80,22 @@ jobs:
         run: |
           bash formal/tools/test-axiom-footprint.sh
           formal/tools/test-kernel-replay.sh
-      - name: Build the ELF package and the shared functions' proofs
+      - name: Build the ELF package and the signature assembly proofs
         run: |
           (cd formal/elf && lake build)
           (cd formal/lean_sig_asm && lake build)
       - name: Check leanXMSS's byte model and statement on its known answers
         run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
-      # Every declaration of every module of both projects (`ROOT.*`), and each theorem that the shared base states,
-      # depends on Lean's three standard axioms at most, as `check-all.sh` checks it. Kraken's x86-64 and AArch64
-      # modules cannot be loaded together, so each architecture has its own run.
+      # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
+      # `NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem that the shared base states, depends on Lean's three
+      # standard axioms at most, as `check-all.sh` checks it. The leanSPHINCS verifier's proof is not built. Kraken's x86-64 and AArch64 modules cannot be loaded together,
+      # so each architecture has its own run.
       - name: Check the axiom footprint
         working-directory: formal
         run: |
           set -o pipefail
-          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+          SPHINCS_PROOF='^Native\.Sphincs\|^NativeRustc\.Sphincs\|^NativeRustc\.Axioms\|^SphincsAsm\|^NativeRustc\(Arm\|X64\)\.\(Sphincs\|SphincsVerify\|LayerRead\|Wrapper\.Exec\|Wrapper\.Proof\)\(\.\|$\)'
+          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | grep -v "$SPHINCS_PROOF" | sort | paste -sd ' ' -); }
           footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake env bash ../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
           {
             footprint elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
@@ -112,15 +131,15 @@ jobs:
           ./rustc/ingest/faithful.sh
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
-      # for it.
+      # for it. After every build above.
       - name: Replay every module through the kernel
-        if: github.event_name != 'pull_request' || env.PULL_REQUEST_KERNEL_REPLAY == 'full'
+        if: inputs.replay
         timeout-minutes: 120
         run: |
           set -o pipefail
           formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/elf formal/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
       - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
         with:
           path: |

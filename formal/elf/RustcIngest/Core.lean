@@ -130,6 +130,16 @@ def functions (ls : Array String) : Except String (Array AsmFn) := do
         fns := fns.push { name, index := n.toNat!, lines := ls.extract i j }
         i := j
       else i := i + 1
+    | some name, none =>
+      if trimStr ls[i+1]! == ".cfi_startproc" then
+        let mut j := i + 2
+        while j < ls.size && !(trimStr ls[j]!).startsWith ".Lfunc_end" do j := j + 1
+        if j == ls.size then throw s!"{name}: no .Lfunc_end"
+        let endLabel := (labelOf? ls[j]!).getD ""
+        let n := (endLabel.drop ".Lfunc_end".length).toString
+        fns := fns.push { name, index := n.toNat!, lines := ls.extract i j }
+        i := j
+      else i := i + 1
     | _, _ => i := i + 1
   return fns
 
@@ -343,12 +353,11 @@ def shortName (sym : String) : Option String :=
   else if sym == "xmss_verify" then some "XmssVerify"
   else if sym == "sphincs_verify" then some "SphincsVerify"
   else if sym.endsWith "9keccak2568keccak_f" then some "KeccakF"
-  else if sym.endsWith "9keccak2564hash" then some "Hash"
   else if sym.endsWith "6Hasher6update" then some "Update"
   else if sym.endsWith "6Hasher8finalize" then some "Finalize"
+  else if sym.endsWith "9keccak2564hash" then some "Hash"
   else if sym.endsWith "4wots9wots_leaf" then some "WotsLeaf"
   else if sym.endsWith "6scheme9tree_fold" then some "TreeFold"
-  else if sym.endsWith "14LayerSignature4read" then some "LayerRead"
   else none
 
 /-- A scheme's entry: `<scheme>_verify`. -/

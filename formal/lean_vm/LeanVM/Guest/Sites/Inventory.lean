@@ -3,17 +3,17 @@ module
 public import LeanVM.Guest.Sites.Check
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.Data.ValNames.aggregate_claims
-import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Fast.WhirTables
-public import LeanVM.Guest.Fast.Sphincs
-public import LeanVM.Guest.Fast.Xmss
+public import LeanVM.Guest.Fast.XmssTables
+public import LeanVM.Guest.Fast.SphincsTables
+public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Whir.Calls
 import Clean.Circuit.Explicit
+import Mathlib.Data.List.GetD
 
 /-!
 # The decoder's frame reads
@@ -25,12 +25,8 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
 (`Site.Ok`).
 
 * `main`: its whole row (its cells are few, its readers many);
-* `main_loop2` (leanXMSS): the windows' and digit groups' words, the randomizer, each chain's
-  start at each arm of its group's dispatch, each level's sibling (the same cell at every arm of its
-  window);
-* `verify_sig_lean_sphincs` and `sp_wots` (leanSPHINCS): the randomizer, the counters' marks,
-  each layer's call's words, the FORS trees' secrets and siblings and the layers' siblings (the
-  same cell at every arm of their window), `sp_wots`' groups' words and chain starts at each arm;
+* `main_loop2` (leanXMSS), `main_loop3` and `sp_layer` (leanSPHINCS): the words of their owner
+  tables (`Fast.xmssTabs`, `Fast.spTabs`); the signatures' hinted values are in the `KECCAK` rows;
 * `da_verify` and its callees, `aggregate_claims`, `verify_sub`: their words;
 * WHIR (`vsPiOfN`): `open_stacked`'s cursor word and its dispatches' arguments and returns
   (`osCallsTab`), `level_queries`' words, and per `opening_queries` shape its words, its first
@@ -40,8 +36,9 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
 the part of a key the row depends on (`natSeq`); `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers'
-forms. `all` lists the sites in order and `splits` those whose cells are a two-level table:
-`scripts/decoder-table-chunks` names their cells by them.
+forms. `all` lists the sites
+in order and `splits` those whose cells are a two-level table: `scripts/decoder-table-chunks`
+names their cells by them.
 -/
 
 namespace LeanVM.Guest.Sites
@@ -59,91 +56,21 @@ def pts (n : ℕ) (f : ℕ → ℕ × ℕ) : Site := .rows n 1 fun d ↦ ⟨(f d
 /-- The reads of a list, one a key. -/
 def ofList (l : List (ℕ × ℕ)) : Site := pts l.length (getN l · (0, 0))
 
-/-- Entry `k` of row `r` (`offAt`). -/
-def offR (t : List (List ℕ)) (r k : ℕ) : ℕ := getN (getN t r []) k 0
-
-theorem offR_eq (t : List (List ℕ)) (r k : ℕ) : offR t r k = offAt t r k := by
-  rw [offR, getN_eq, getN_eq, offAt]
-
 /-! ## `main` -/
 
 /-- `main`'s cells. -/
 def mainRow : Site := .whole (fn_idx% «main»)
 
-/-! ## leanXMSS (`Fast/Xmss.lean`) -/
+/-! ## leanXMSS (`Fast/Xmss.lean`) and leanSPHINCS (`Fast/Sphincs.lean`) -/
 
-/-- `main_loop2`'s leanXMSS words: the windows', the randomizer's two cells, the digit groups'
-(`lxWords`). -/
-def xmssWords : Site := line 31 (fn_idx% main_loop2) (getN lxWords · 0)
+/-- `main_loop2`'s words leanXMSS's reader reads (`xmssWordsList`). -/
+def xmssFrame : Site := line xmssWordsList.length (fn_idx% main_loop2) (getN xmssWordsList · 0)
 
-/-- Row `2 i + j`: cell `j` of chain `i`'s start, at each arm of its group's dispatch. -/
-def xmssStartRow (q : ℕ) : Row :=
-  natSeq (q / 2) fun i ↦ ⟨fn_idx% main_loop2, getN lxStartBase (i / 3) 0 + q % 2,
-    getN lxStartRel (3 * lxTabIdx (i / 3) + i % 3) []⟩
+/-- `main_loop3`'s words leanSPHINCS's reader reads (`spWordsList`). -/
+def sphincsFrame : Site := line spWordsList.length (fn_idx% main_loop3) (getN spWordsList · 0)
 
-/-- Row `2 i + j`, read `k < 64`: cell `j` of chain `i`'s start at arm `k` (`xmssStartRow`). -/
-def xmssStarts : Site := .rows 144 64 xmssStartRow
-
-/-- A level's offsets, its window's arms', then arm `0`'s up to `256` reads. -/
-def padArms (offs : List ℕ) : List ℕ := offs ++ List.replicate (256 - offs.length) (offs.headD 0)
-
-/-- Row `2 z + j`: cell `j` of level `z`'s sibling, at each arm of its window's dispatch (the top
-window's rows past its `16` arms read arm `0`'s). -/
-def xmssSibRow (q : ℕ) : Row :=
-  natSeq (q / 2) fun z ↦ ⟨fn_idx% main_loop2, getN lxSibBase (lxSibWin z) 0 + q % 2,
-    padArms (getN lxSibRel (lxSibIdx z) [])⟩
-
-/-- The siblings: one cell at every arm (`xmssSibRow`). -/
-def xmssSibs : Site := .arms 64 256 xmssSibRow
-
-/-! ## leanSPHINCS (`Fast/Sphincs.lean`) -/
-
-/-- `verify_sig_lean_sphincs`' words: the randomizer's two cells, the counters' marks
-(`2 + 4 l + t`), then each layer's call's six arguments and three returns (`14 + 9 l`). -/
-def spWords : List ℕ :=
-  [spRandPos, spRandPos + 1] ++ spCtrPos ++
-    (List.range 3).flatMap fun l ↦ spCallArgs.getD l [] ++ spCallRets.getD l []
-
-/-- `verify_sig_lean_sphincs`' words (`spWords`). -/
-def sphincsWords : Site := line spWords.length (fn_idx% verify_sig_lean_sphincs) (getN spWords · 0)
-
-/-- Row `2 c + j`: cell `j` of FORS tree `c`'s secret, at each arm of its first window. -/
-def forsSecRow (q : ℕ) : Row :=
-  natSeq (q / 2) fun c ↦ ⟨fn_idx% verify_sig_lean_sphincs, getN spFwin (3 * c) 0 + q % 2, spSecRel⟩
-
-/-- FORS's secrets: one cell at every arm (`forsSecRow`). -/
-def forsSecrets : Site := .arms 56 16 forsSecRow
-
-/-- Row `2 (10 c + z) + j`: cell `j` of FORS tree `c`'s sibling at height `z`, at each arm of `z`'s
-window. -/
-def forsSibRow (q : ℕ) : Row :=
-  natSeq (q / 20) fun c ↦ natSeq (q / 2 % 10) fun z ↦
-    ⟨fn_idx% verify_sig_lean_sphincs, getN spFwin (3 * c + Sig.pathWin z) 0 + q % 2,
-      getN spForsRel z []⟩
-
-/-- FORS's siblings: one cell at every arm (`forsSibRow`). -/
-def forsSibs : Site := .arms 560 16 forsSibRow
-
-/-- Row `2 (10 l + z) + j`: cell `j` of layer `l`'s sibling at height `z`, at each arm of `z`'s
-window (the bottom layers' rows past their height repeat row `7`'s). -/
-def layerSibRow (q : ℕ) : Row :=
-  natSeq (q / 20) fun l ↦ natSeq (q / 2 % 10) fun z ↦
-    ⟨fn_idx% verify_sig_lean_sphincs, getN spLwin (3 * l + Sig.pathWin z) 0 + q % 2,
-      getN spLayerRel (10 * l + z) []⟩
-
-/-- The layers' siblings: one cell at every arm (`layerSibRow`). -/
-def layerSibs : Site := .arms 60 16 layerSibRow
-
-/-- `sp_wots`' group `p`'s digit word. -/
-def wotsGroups : Site := line 24 (fn_idx% sp_wots) (getN spGroups · 0)
-
-/-- Row `2 i + j`: cell `j` of `sp_wots`' chain `i`'s start, at each arm of its group. -/
-def spStartRow (q : ℕ) : Row :=
-  natSeq (q / 2) fun i ↦ ⟨fn_idx% sp_wots, getN spGroups (i / 3) 0 + q % 2,
-    getN spStartRel (3 * spTabIdx (i / 3) + i % 3) []⟩
-
-/-- Row `2 i + j`, read `k < 64`: cell `j` of chain `i`'s start at arm `k` (`spStartRow`). -/
-def wotsStarts : Site := .rows 144 64 spStartRow
+/-- `sp_layer`'s words leanSPHINCS's reader reads in each layer's frame (`spLayerWordsList`). -/
+def layerFrame : Site := line spLayerWordsList.length (fn_idx% sp_layer) (getN spLayerWordsList · 0)
 
 /-! ## DA, the batching's hints, `verify_sub` -/
 
@@ -166,11 +93,10 @@ arguments and returns (`vsOsArgs`, `vsOsRets`). -/
 def vsWords : List ℕ :=
   [val% «verify_sub» "size_sel", val% «verify_sub» "rate_sel", val% «verify_sub» "stream",
     val% «verify_sub» "sumcheck_target~2",
-    val% «verify_sub» "rate_sel", val% «verify_sub» "nxt[8]@36", val% «verify_sub» "nxt[9]@36",
-    val% «verify_sub» "nxt[10]@36", val% «verify_sub» "nxt[11]@36", val% «verify_sub» "nxt[12]@36",
-    val% «verify_sub» "target@144", val% «verify_sub» "x@9", val% «verify_sub» "x@10",
-    val% «verify_sub» "g_total", val% «verify_sub» "sumcheck_target~2",
-    val% «verify_sub» "sumcheck_target~4", val% «verify_sub» "g_squares",
+    val% «verify_sub» "rate_sel", val% «verify_sub» "nxt[2]@36", val% «verify_sub» "target@124",
+    val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total",
+    val% «verify_sub» "sumcheck_target~2", val% «verify_sub» "sumcheck_target~4",
+    val% «verify_sub» "g_squares",
     val% «verify_sub» "sumcheck_target", val% «verify_sub» "point", val% «verify_sub» "point1",
     val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail"]
 
@@ -334,8 +260,7 @@ def splits : List (ℕ × Split) := []
 /-- **Every site**, in order. -/
 def all : List Site := [
   mainRow,
-  xmssWords, xmssStarts, xmssSibs,
-  sphincsWords, forsSecrets, forsSibs, layerSibs, wotsGroups, wotsStarts,
+  xmssFrame, sphincsFrame, layerFrame,
   daWords, aggWords, verifySubWords,
   osWord9, osCallWords, lqWords,
   oqFnOdd, oqFnSibs, oqFnArgs, oqLoopL0, oqLoopHeads, oqLoopRows, oqLoopSibs,

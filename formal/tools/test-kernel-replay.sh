@@ -111,6 +111,17 @@ mkdir -p "$work/needs/.lake/packages/Kraken/.lake/build/lib/lean"
 expect 1 needs
 grep -F "no module that the project imports lies in" "$work/needs.out"
 
+# `Up`'s source directory is its parent, as `formal/Statement`'s is: its modules are `Up.*`, with
+# their sources in `Up/`.
+mkdir -p "$work/Up"
+cp "$here/../lean-toolchain" "$work/Up/lean-toolchain"
+printf 'name = "up"\ndefaultTargets = ["Up"]\n\n[[lean_lib]]\nname = "Up"\nsrcDir = ".."\nglobs = ["Up.+"]\n' \
+  > "$work/Up/lakefile.toml"
+printf 'module\npublic theorem u : (3 : Nat) = 3 := rfl\n' > "$work/Up/A.lean"
+(cd "$work/Up" && lake build -q)
+expect 0 Up
+grep -Fx "replayed 1 modules" "$work/Up.out"
+
 actual=0
 "$here/kernel-replay.sh" --jobs 0 "$work/clean" > "$work/usage.out" 2>&1 || actual=$?
 [ "$actual" = 2 ] || { cat "$work/usage.out"; echo "usage: expected exit 2, got $actual" >&2; exit 1; }

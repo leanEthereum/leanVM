@@ -504,24 +504,44 @@ theorem TrackOk.pops_next {T : Tree} {done : List Pop} {e : Ent} {st : List Ent}
     T.pops P rd = done ++ a.pops rd e.σ ++ remS P rd (e.adv ps 1 :: st) :=
   (h.move (s' := (done ++ a.pops rd e.σ, e.adv ps 1 :: st)) (.atom hpos)).pops.symm
 
-/-- **The next entry of a stream**: where the pushes agree with the pops stream by stream, the entry
-after `done` in the pops is its stream's, past as many as `done` has of it. -/
+/-- **The next entry of a stream**: where the pushes match the pops stream by stream, the entry
+after `done` in the pops matches its stream's, past as many as `done` has of it. -/
 theorem stream_next {pops qs done rest : List Pop} {p : Pop} (hs : SameStreams pops qs)
     (h : pops = done ++ p :: rest) :
-    (qs.filter (·.1 == p.1))[(done.filter (·.1 == p.1)).length]? = some p := by
-  rw [← hs p.1, h, List.filter_append, List.filter_cons, ite_eq_left (beq_self_eq_true p.1),
+    ∃ q, (qs.filter (·.1 == p.1))[(done.filter (·.1 == p.1)).length]? = some q ∧ PopMatch p q := by
+  refine (hs p.1).getElem? ?_
+  rw [h, List.filter_append, List.filter_cons, ite_eq_left (beq_self_eq_true p.1),
     List.getElem?_append_right le_rfl, Nat.sub_self]
   rfl
 
-/-- **A witness hint at the top frame pops the next entry of its stream**, where the pushes agree
-with the tree's pops stream by stream. -/
+/-- **A witness hint at the top frame pops the next entry of its stream**, where the pushes match
+the tree's pops stream by stream, its words not empty. -/
 theorem TrackOk.witness_next {T : Tree} {done : List Pop} {e : Ent} {st : List Ent}
     (h : TrackOk P rd Is T done (e :: st)) {s : String} {dst : Dest} {ps : List Stmt}
-    (hpos : e.pos = .atom (.hint (.witness s dst)) :: ps) {qs : List Pop} (hs : SameStreams (T.pops P rd) qs) :
+    (hpos : e.pos = .atom (.hint (.witness s dst)) :: ps) {qs : List Pop} (hs : SameStreams (T.pops P rd) qs)
+    (hne : dst.words rd e.σ ≠ []) :
     (qs.filter (·.1 == s))[(done.filter (·.1 == s)).length]? = some (s, dst.words rd e.σ) := by
   have := h.pops_next hpos
   simp only [Atom.pops, Core.Hint.pops, List.append_assoc, List.singleton_append] at this
-  exact stream_next hs this
+  obtain ⟨q, hq, hm⟩ := stream_next hs this
+  rcases hm with rfl | ⟨-, h0, -⟩
+  · exact hq
+  · exact absurd h0 hne
+
+/-- **A `KECCAK`'s hinted value at the top frame is the next entry of its stream**, where the pushes
+match the tree's pops stream by stream: an entry of two words, if not empty. -/
+theorem TrackOk.free_next {T : Tree} {done : List Pop} {e : Ent} {st : List Ent}
+    (h : TrackOk P rd Is T done (e :: st)) {s : String} {ps : List Stmt}
+    (hpos : e.pos = .atom (.hint (.keccakFree s)) :: ps) {qs : List Pop} (hs : SameStreams (T.pops P rd) qs) :
+    ∃ w, (qs.filter (·.1 == s))[(done.filter (·.1 == s)).length]? = some (s, w) ∧ (w ≠ [] → w.length = 2) := by
+  have := h.pops_next hpos
+  simp only [Atom.pops, Core.Hint.pops, List.append_assoc, List.singleton_append] at this
+  obtain ⟨q, hq, hm⟩ := stream_next hs this
+  rcases hm with rfl | ⟨h1, -, h2⟩
+  · exact ⟨[], hq, fun h ↦ absurd rfl h⟩
+  · obtain ⟨s', w⟩ := q
+    obtain rfl : s = s' := h1
+    exact ⟨w, hq, fun _ ↦ h2⟩
 
 /-- **The callee of a call left**: an instance at the frame's next callee frame. -/
 theorem EntOk.callee {e : Ent} (h : EntOk P Is e)

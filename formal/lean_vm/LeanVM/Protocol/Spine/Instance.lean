@@ -22,11 +22,12 @@ separator first (§5.1); a bound `d` on the total degree of both (leanVM's is 2)
 columns whose cells must be nonzero (§6.2); the boundary blocks, tuples the verifier's side of
 the bus provides or consumes, with constant, publicly known or committed coordinates (§5.4); the
 layout of every column inside the one committed stack `q`; the columns that are not committed but
-derived from the stack (`derived`: for leanISA, the `KECCAK` table's output words, Keccak-f[1600]
+derived from the stack (`derived`: for leanISA, the `KECCAK` table's output lanes, Keccak-f[1600]
 of its input lanes, which no opening reads; their claims are the Keccak reduction's); the columns
 whose first two cells the public statement fixes (§8.2); and, where the arithmetization has one,
-the region of the stack the Keccak reduction owns (for leanISA, `q_keccak`, the inputs of the
-permutations; the toy has none). Nothing here knows leanISA: leanISA is one
+the region of the stack the Keccak reduction owns, with the predicate it establishes of it (for
+leanISA, that every step's state after twelve rounds, committed in `q_keccak`, is the first
+twelve rounds of its input state; the toy has none). Nothing here knows leanISA: leanISA is one
 instance, built by the adaptor.
 
 Four kinds of quantity are read off an instance by the protocol's schedule. The *sumcheck
@@ -41,7 +42,7 @@ public row `padRow j` (§8.3). `M3Holds I input q` is the relation: constraints 
 row, the tuples the executed rows and the boundary push and pull are one multiset (a
 permutation, counted in the integers: in characteristic two a tuple pushed twice and never
 pulled would sum to zero), executed count cells are nonzero, the public lines hold, the Keccak
-predicate holds of its region (`KeccakRegion.Holds`, which asks nothing). A padding row is free (Proposition `prop:pad`); completeness
+predicate holds of its region. A padding row is free (Proposition `prop:pad`); completeness
 starts from `M3Honest`, which also asks the padding rows to be `padRow` (`PaddingHonest`). It is decidable, and every value is read from `q` through
 `I.layout`, so knowledge of `q` is exactly as strong as the layout is. Polynomials are CompPoly's
 computable `CMvPolynomial` and degrees its `totalDegree`; `fromCMvPolynomial` bridges to
@@ -147,35 +148,34 @@ structure PublicLine (S : Shape) where
   /-- The column has a cell 1. -/
   pos : 0 < S.τ col.1
 
-/-- Where the Keccak reduction's committed column sits: a column of height `2 ^ (h + 5)`, `32`
-slots of `2^h` words, slot `l < 25` lane `l` of each step's input state (`QKECCAK`,
-`crates/verifier/src/layout.rs`). -/
+/-- Where the Keccak reduction's committed column sits: a column of height `2 ^ (h + 6)`, `64`
+slots of `2^h` words, slot `l < 25` lane `l` of each step's input state and slot `25 + l` lane `l`
+of its state after twelve rounds (`QKECCAK`, `crates/verifier/src/layout.rs`). -/
 structure KeccakRegion (S : Shape) where
   /-- The column. -/
   col : S.ColumnId
   /-- The log-count of steps. -/
   logSteps : ℕ
-  /-- The column holds `32` slots of `2 ^ logSteps` words. -/
-  height : S.τ col.1 = logSteps + 5
+  /-- The column holds `64` slots of `2 ^ logSteps` words. -/
+  height : S.τ col.1 = logSteps + 6
 
 /-- Word `x` of slot `slot` of the region's column: cell `x + 2^logSteps · slot`. -/
-def KeccakRegion.word {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 5)) (slot : ℕ)
+def KeccakRegion.word {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) (slot : ℕ)
     (x : Fin (2 ^ r.logSteps)) : K :=
   c.values.toArray.getD (x.val + 2 ^ r.logSteps * slot) 0
 
 /-- The state a slot range of the region holds at step `x`: lane `l` is slot `base + l`. -/
-def KeccakRegion.state {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 5))
+def KeccakRegion.state {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6))
     (base : ℕ) (x : Fin (2 ^ r.logSteps)) : KeccakState :=
   laneState fun l ↦ r.word c (base + l) x
 
-/-- What the relation asks of the region itself: nothing. The Keccak reduction relates the
-derived output words to the committed inputs directly, so no committed state of the region is
-tied to another. -/
-def KeccakRegion.Holds {S : Shape} (_r : KeccakRegion S) (_c : Column (_r.logSteps + 5)) : Prop :=
-  True
+/-- What the Keccak reduction establishes of the region: at every step, the state committed
+after twelve rounds is the first segment of Keccak-f[1600] of the input state. -/
+def KeccakRegion.Holds {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) : Prop :=
+  ∀ x, r.state c 25 x = keccakSegment 0 (r.state c 0 x)
 
-instance {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 5)) : Decidable (r.Holds c) :=
-  inferInstanceAs (Decidable True)
+instance {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) : Decidable (r.Holds c) :=
+  inferInstanceAs (Decidable (∀ y, r.state c 25 y = keccakSegment 0 (r.state c 0 y)))
 
 /-! ## The instance -/
 
@@ -210,7 +210,7 @@ structure M3Instance extends Shape where
   /-- The stack layout. -/
   layout : Layout μ toShape.ColumnId (fun c ↦ τ c.1)
   /-- The columns derived from the stack rather than read off it, with how: for leanISA, the
-  `KECCAK` table's output words. A derived column's claims are never opened against the stack. -/
+  `KECCAK` table's output lanes. A derived column's claims are never opened against the stack. -/
   derived : (c : toShape.ColumnId) → Option (Column μ → Column (τ c.1))
   /-- How many columns the statement fixes cells of: a constant of the instance, so that the
   number of claims the public-input phase pools is one. -/
@@ -286,7 +286,7 @@ def tuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
   I.flushTuples q s ++ I.boundaryTuples q s
 
 /-- The Keccak region, read off the stack at its height. -/
-def keccakColumn (r : KeccakRegion I.toShape) (q : Column I.μ) : Column (r.logSteps + 5) :=
+def keccakColumn (r : KeccakRegion I.toShape) (q : Column I.μ) : Column (r.logSteps + 6) :=
   ⟨Vector.cast (congrArg (2 ^ ·) r.height) (I.column q r.col).values⟩
 
 /-! ## What the schedule reads off the instance -/
@@ -371,10 +371,16 @@ def CountsNonzero (q : Column I.μ) : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j →
     (I.column q ⟨j, i⟩).values.get x ≠ 0
 
-/-- Every padding row holds its table's public padding row: what an honest prover commits
-(§8.3), and what completeness, not soundness, needs. -/
+/-- Every padding row agrees with its table's public padding row where the bus reads it: its
+committed cells and its count cells are the padding row's, and each of its flushes' tuples is the
+padding row's (§8.3). A derived cell need not be (the `KECCAK` index is `g^x` there); what an
+honest prover commits, and what completeness, not soundness, needs. -/
 def PaddingHonest (q : Column I.μ) : Prop :=
-  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val → I.row q j x = I.padRow j
+  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val →
+    (∀ i, (I.derived ⟨j, i⟩).isNone = true → I.row q j x i = I.padRow j i) ∧
+    (∀ c ∈ I.counts j, I.row q j x c = I.padRow j c) ∧
+    ∀ f : Fin (I.flushes j).length,
+      (I.flushes j)[f].2.map (·.eval (I.row q j x)) = (I.flushes j)[f].2.map (·.eval (I.padRow j))
 
 /-- Cells 0 and 1 of every column the statement fixes hold their values (§8.2). -/
 def PublicLinesHold (input : I.Stmt) (q : Column I.μ) : Prop :=
@@ -382,7 +388,10 @@ def PublicLinesHold (input : I.Stmt) (q : Column I.μ) : Prop :=
     (I.column q l.col).values.get ⟨0, Nat.two_pow_pos _⟩ = l.cell0 ∧
       (I.column q l.col).values.get ⟨1, Nat.one_lt_two_pow l.pos.ne'⟩ = l.cell1
 
-/-- The Keccak predicate holds of the Keccak region, if there is one (`KeccakRegion.Holds`). -/
+/-- The Keccak predicate holds of the Keccak region, if there is one: what the Keccak reduction
+establishes of the committed column (for leanISA, every step's state after twelve rounds is the
+first segment of its input state's permutation; that the `KECCAK` rows permute is then the
+derived output lanes'). -/
 def aux (q : Column I.μ) : Prop := ∀ r ∈ I.keccak, r.Holds (I.keccakColumn r q)
 
 instance instDecidableAux (q : Column I.μ) : Decidable (I.aux q) :=

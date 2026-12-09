@@ -164,10 +164,10 @@ theorem not_row_encoding (parameterOutput : HashOutput) (highs : CoordinateHighs
   | some query =>
       obtain ⟨heq, _⟩ := (HiddenGraph.parse_some_iff _ _ _ query).1 h
       have hfields := (tweakableInput_injective heq).1
-      have htag := congrArg TweakFields.tag hfields
+      have htype := congrArg Adrs.type hfields
       rcases query with ⟨address, value⟩
-      cases address <;>
-        simp [Address.position, Position.domain, hashDomainFields, tweakFields, treeFields, forsFields] at htag
+      exact absurd htype (type_ne_of_kind_ne (by
+        cases address <;> simp [Address.position, Position.domain, HashDomain.kind]))
 
 /-- Every prepared search result was recorded inside the prepared cache. -/
 theorem preparation_parts (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -376,7 +376,7 @@ theorem noQ_sequenceFin {bad : HashInput → Prop} [DecidablePred bad] {α : Typ
 
 /-- A message-digest input is no tweakable input with a payload of other than 40 bytes. -/
 theorem msg_not_graph (parameter : PublicParameter) (position : Position) (payload x : HashInput)
-    (hpayload : payload.length ≠ 40) (hx : IsMsgInput x) :
+    (hpayload : payload.length < 92 ∨ 96 ≤ payload.length) (hx : IsMsgInput x) :
     x ≠ tweakableHashInput parameter position.domain payload := by
   obtain ⟨p', root', message', randomness', call', rfl⟩ := hx
   exact messageDigestInput_ne_tweakableHashInput _ _ _ _ _ _ _ hpayload
@@ -399,12 +399,12 @@ theorem prepared_clean (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
         (fun counter => not_msg_tweakable _ _ _ (by
           rw [List.length_append, bytesBE_length]
           unfold keyMessages PublicData.keyMessage
-          split <;> simp only [rootPayload, bytesLE_length] <;> omega)) _ _)
+          split <;> simp only [rootPayload, valueBytes_length] <;> omega)) _ _)
       fun _ => trivial
   rw [randomOracle_run_avoid (P := IsMsgInput) _ hnoQ _ prepared hrun x hx]
   unfold structCache
   exact programGraphCache_empty_none _ _ _ _ _ x fun position _ =>
-    msg_not_graph _ position _ x (by rw [flatMap_bytesLE_length]; omega) hx
+    msg_not_graph _ position _ x (by rw [flatMap_valueBytes_length]; omega) hx
 
 end Clean
 
@@ -452,8 +452,8 @@ theorem encoding_not_graph (parameter parameter' : PublicParameter) (position : 
     tweakableHashInput parameter' (.encoding lay tree leaf) payload' ≠
       tweakableHashInput parameter position.domain payload := by
   intro heq
-  have htag := congrArg TweakFields.tag (tweakableInput_injective heq).1
-  cases position <;> simp [Position.domain, hashDomainFields, tweakFields, treeFields, forsFields] at htag
+  have htype := congrArg Adrs.type (tweakableInput_injective heq).1
+  exact absurd htype (type_ne_of_kind_ne (by cases position <;> simp [Position.domain, HashDomain.kind]))
 
 /-- **One prepared search fails rarely.** -/
 theorem prep_fail_le (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)

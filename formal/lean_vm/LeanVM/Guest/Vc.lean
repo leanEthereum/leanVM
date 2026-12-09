@@ -163,7 +163,7 @@ def Atom.vars : Atom → List V
   | .assertEq a b | .assertInK a b => [a, b]
   | .assertNe x i p => [x, i, p]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak ins outs _ _ | .keccakMode ins outs _ => ins ++ outs
+  | .keccak msgs tok outs _ _ => msgs ++ tok :: outs
   | .frameAddr p run => p :: run
   | .hint _ => []
   | .touch t p => [p, t]
@@ -180,12 +180,9 @@ def Atom.rel (rd : Reader) : Atom → List E → Prop
   | .assertNe .., [x, i, p] => p = x * i ∧ p = 1
   | .rangeCheck .., [x, y, t1, t2, k] => LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2
   | .assertInK .., [a, b] => IsInK a ∧ IsInK b
-  | .keccak ins outs inOdd outOdd, ws => ins.length = 13 ∧ ∃ outCells : KeccakOutputCells,
-      outs.length = outCells.cellCount ∧
-        KeccakCellsRelation (cells13 (ws.take 13)) (cells13 (ws.drop 13))
-          (.cells inOdd outOdd outCells)
-  | .keccakMode ins outs mode, ws => ins.length = 13 ∧ outs.length = mode.cellCount ∧
-        KeccakCellsRelation (cells13 (ws.take 13)) (cells13 (ws.drop 13)) mode
+  | .keccak msgs _ outs imm flags, ws => msgs.length = 9 ∧ outs.length ≤ 3 ∧ (rd.free = true ∨
+      ∃ p, p < rd.rows ∧ KeccakAt rd p (ws.take msgs.length) (ws.getD msgs.length 0)
+        (ws.drop (msgs.length + 1)) imm flags)
   | .frameAddr _ run, p :: ws => IsInK p ∧ ∀ (k : Nat) (_ : k < run.length) (w : E),
       rd (p.limb 0 * addressOfIndex k) = some w → w = ws.getD k 0
   | .hint _, _ => True
@@ -370,18 +367,17 @@ theorem reads_iff {ρ : Env} {vs : List V} {P : List E → Prop} {Q : Env → Pr
 theorem Atom.rel_map (rd : Reader) (σ : Val) (a : Atom) :
     a.rel rd (a.vars.map σ) ↔ a.Holds rd σ := by
   cases a with
-  | keccak ins outs i o =>
-    simp only [Atom.vars, List.map_append, Atom.rel, Atom.Holds]
-    refine and_congr_right fun hi => ?_
-    have hl : (ins.map σ).length = 13 := by rw [List.length_map, hi]
-    rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
-      List.drop_append_of_le_length (by omega), List.drop_of_length_le (by omega), List.nil_append]
-  | keccakMode ins outs mode =>
-    simp only [Atom.vars, List.map_append, Atom.rel, Atom.Holds]
-    refine and_congr_right fun hi => ?_
-    have hl : (ins.map σ).length = 13 := by rw [List.length_map, hi]
-    rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
-      List.drop_append_of_le_length (by omega), List.drop_of_length_le (by omega), List.nil_append]
+  | keccak msgs tok outs imm f =>
+    simp only [Atom.vars, List.map_append, List.map_cons, Atom.rel, Atom.Holds]
+    have hl : (msgs.map σ).length = msgs.length := List.length_map _
+    have ht : (msgs.map σ ++ σ tok :: outs.map σ).take msgs.length = msgs.map σ := by
+      rw [← hl, List.take_left' rfl]
+    have hd : (msgs.map σ ++ σ tok :: outs.map σ).drop (msgs.length + 1) = outs.map σ := by
+      rw [← hl, ← List.drop_drop, List.drop_left' rfl, List.drop_one, List.tail_cons]
+    have hg : (msgs.map σ ++ σ tok :: outs.map σ).getD msgs.length 0 = σ tok := by
+      rw [List.getD_eq_getElem?_getD, ← hl, List.getElem?_append_right (le_refl _), Nat.sub_self]
+      rfl
+    rw [ht, hd, hg]
   | frameAddr p run =>
     simp only [Atom.vars, List.map_cons, Atom.rel, Atom.Holds]
     refine and_congr_right fun _ => forall_congr' fun k => forall_congr' fun hk => ?_
@@ -466,80 +462,13 @@ theorem Stmt.wpList_iff (C : CallRel) (rd : Reader) (kret : List E → Prop) :
     simp only [Stmt.HoldsList]
 end
 
-/-! ## A `KECCAK`'s written cells
+/-! ## A `KECCAK`'s relation
 
-Rules for the condition: an atom writing one, two or thirteen cells defines them as cells of
-Keccak-f of the cells it reads, so each is substituted. `keccak_cells_all_fn`, on request, keeps
-thirteen written cells as words, so that a chain of thirteen-cell permutations nests none in
-another. -/
-
-section Keccak
-
-variable {I : Fin 13 → E} {i o : Bool}
-
-theorem keccak_cells_one {y : E} :
-    (∃ oc : KeccakOutputCells, 1 = oc.cellCount ∧
-      KeccakCellsRelation I (cells13 [y]) (.cells i o oc)) ↔
-      y = cellsOfState (keccakF1600 (stateOfCells I i)) o 0 := by
-  constructor
-  · rintro ⟨oc, h, hk⟩
-    exact hk 0 (by simp only [KeccakMode.cellCount]; omega)
-  · intro h
-    exact ⟨.one, rfl, fun c hc => by
-      obtain rfl : c = 0 := Fin.ext (by
-        simp [KeccakMode.cellCount, KeccakOutputCells.cellCount] at hc; omega)
-      exact h⟩
-
-theorem keccak_cells_two {y₀ y₁ : E} :
-    (∃ oc : KeccakOutputCells, 2 = oc.cellCount ∧
-      KeccakCellsRelation I (cells13 [y₀, y₁]) (.cells i o oc)) ↔
-      y₀ = cellsOfState (keccakF1600 (stateOfCells I i)) o 0 ∧
-        y₁ = cellsOfState (keccakF1600 (stateOfCells I i)) o 1 := by
-  constructor
-  · rintro ⟨oc, h, hk⟩
-    exact ⟨hk 0 (by simp only [KeccakMode.cellCount]; omega),
-      hk 1 (by simp only [KeccakMode.cellCount]; omega)⟩
-  · rintro ⟨h₀, h₁⟩
-    refine ⟨.two, rfl, fun c hc => ?_⟩
-    simp only [KeccakMode.cellCount, KeccakOutputCells.cellCount] at hc
-    match c, hc with
-    | 0, _ => exact h₀
-    | 1, _ => exact h₁
-
-theorem keccak_cells_all {O : List E} (hO : O.length = 13) :
-    (∃ oc : KeccakOutputCells, 13 = oc.cellCount ∧
-      KeccakCellsRelation I (cells13 O) (.cells i o oc)) ↔
-      let F := cellsOfState (keccakF1600 (stateOfCells I i)) o
-      O = [F 0, F 1, F 2, F 3, F 4, F 5, F 6, F 7, F 8, F 9, F 10, F 11, F 12] := by
-  have hall : ∀ oc : KeccakOutputCells, 13 = oc.cellCount → oc = .all := by
-    intro oc h; cases oc <;> simp [KeccakOutputCells.cellCount] at h ⊢
-  match O, hO with
-  | [_, _, _, _, _, _, _, _, _, _, _, _, _], _ =>
-    constructor
-    · rintro ⟨oc, h, hk⟩
-      obtain rfl := hall oc h
-      simp only [List.cons.injEq, and_true]
-      have hk : ∀ c : Fin 13, cells13 _ c = _ := fun c ↦ hk c c.isLt
-      exact ⟨hk 0, hk 1, hk 2, hk 3, hk 4, hk 5, hk 6, hk 7, hk 8, hk 9, hk 10, hk 11, hk 12⟩
-    · intro h
-      refine ⟨.all, rfl, fun c _ => ?_⟩
-      simp only [List.cons.injEq, and_true] at h
-      obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
-      fin_cases c <;> assumption
-
-/-- A `KECCAK` writing thirteen cells, as one equation between cell functions. Unlike
-`keccak_cells_all` it defines no cell, so under `vc [-keccak_cells_all, keccak_cells_all_fn]` the
-written cells stay words. Without `-keccak_cells_all`, that rule fires first and this one never
-does. -/
-theorem keccak_cells_all_fn {O : List E} :
-    (∃ oc : KeccakOutputCells, 13 = oc.cellCount ∧
-      KeccakCellsRelation I (cells13 O) (.cells i o oc)) ↔
-      cells13 O = cellsOfState (keccakF1600 (stateOfCells I i)) o := by
-  refine ⟨fun ⟨oc, h, hk⟩ => ?_, fun h => ⟨.all, rfl, fun c _ => congrFun h c⟩⟩
-  obtain rfl : oc = .all := by cases oc <;> simp [KeccakOutputCells.cellCount] at h ⊢
-  exact funext fun c => hk c c.isLt
-
-end Keccak
+A `KECCAK` atom's condition on a reader that is not free is its relation at some row `p` of the
+table (`Core.KeccakAt`), which the condition unfolds: its flags are the program's, so the written
+cells' equations are unconditional and each written cell's word is substituted, a function of the
+row's output `rd.out p`; the output itself is Keccak-f of the message plus what the row carries
+from `rd.prev p`, which a token names (`CoreKeccak`). -/
 
 /-- **A function's relation is its forward condition**: its parameters read from the empty
 environment are the arguments, and its body's condition holds, returning `rets`. -/

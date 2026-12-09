@@ -166,6 +166,12 @@ theorem adv_wDerefL : ∀ (cs : List ℕ) (st : St), Adv st (wDerefL cs st)
   | [], _ => Adv.refl _
   | c :: cs, st => (adv_wDeref c st).trans (adv_wDerefL cs _)
 
+theorem adv_kTok (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : St) : Adv st (kTok f t st) := by
+  unfold kTok
+  cases f.linked
+  · exact Adv.refl _
+  · exact adv_rdC _ _
+
 theorem adv_eff (i : EInstr) (st : St) : Adv st (eff i st) := by
   cases i with
   | xor a b c => exact adv_wArith a b c st
@@ -178,7 +184,7 @@ theorem adv_eff (i : EInstr) (st : St) : Adv st (eff i st) := by
       · exact adv_rdC _ _
   | slot x f d => exact (adv_rdC _ _).trans (adv_freshW _ _)
   | jump oc od of => exact ((adv_rdC _ _).trans (adv_rdC _ _)).trans (adv_rdC _ _)
-  | keccak m0 m1 m2 m3 t b8 cap out mode => exact (adv_rdL _ _).trans (adv_wDerefL _ _)
+  | keccak m0 m1 m2 m3 m4 m5 r b8 t out imm f => exact ((adv_rdL _ _).trans (adv_kTok _ _ _)).trans (adv_wDerefL _ _)
   | fail _ => exact Adv.refl _
 
 theorem adv_fileLoad (i : EInstr) (st : St) : Adv st (fileLoad i st) := by
@@ -276,14 +282,13 @@ theorem pop_snd {st st0 : St} {s : Site} (h : pop st = (s, st0)) :
 theorem adv_pop' {st st0 : St} {s : Site} (h : pop st = (s, st0)) : Adv st st0 := by
   have := adv_pop st; rw [h] at this; exact this
 
-theorem adv_emitKeccak (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : St) : Adv st (emitKeccak ins outs mo st) := by
+theorem adv_emitKeccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags)
+    (st : St) : Adv st (emitKeccak msgs tok outs imm f st) := by
   unfold emitKeccak
   split
   · simp only [Bool.cond_eq_ite]
     split
-    · split
-      · exact adv_put _ _
-      · exact adv_push _ _
+    · exact adv_put _ _
     · exact adv_push _ _
   · exact adv_push _ _
 
@@ -322,7 +327,7 @@ macro "adv" : tactic => `(tactic| repeat' first
   | refine Adv.trans ?_ (adv_plumbs _ _ _)
   | refine Adv.trans ?_ (adv_fileFa _ _ _ _)
   | refine Adv.trans ?_ (adv_putArith _ _ _ _)
-  | refine Adv.trans ?_ (adv_emitKeccak _ _ _ _)
+  | refine Adv.trans ?_ (adv_emitKeccak _ _ _ _ _ _)
   | exact adv_same rfl rfl rfl rfl rfl)
 
 theorem adv_destWK (cl : Core.V → ℕ) (d : Core.Dest) (st : St) : Adv st (destWK cl d st) := by

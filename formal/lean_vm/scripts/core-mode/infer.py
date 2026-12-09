@@ -93,9 +93,11 @@ FEATURES = {
     'nohs': 'no read of a run\'s bound shifted by one (`fact` at `hi + 1`)',
     'rcpts': 'an index a top-level range check bounds among the points it can be (`CoreMode.rcPts`)',
     'vthi': 'a run up to a bound over bases before one up to a constant',
+    'fam': 'facts from top-level range checks and the function\'s own families, and runs its own families place '
+           '(`callcres.fam_facts`, `fam_runs`), after every other source',
 }
 # the features the core route turns on per function (`callc.py`, `callcres.py`): off by default
-PER_FN = {'der', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
+PER_FN = {'der', 'fam', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
 F = set(FEATURES) - PER_FN
 WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
@@ -297,7 +299,6 @@ SIGS = {}
 PFR = ('__pfr__',)   # the key of a selector arm's pointer runs among its kept heap words (`cond`)
 PF = ('__pf__',)     # and of its pointer facts
 GB = 1 << 20   # ghost slot j is the value `GB + j`
-DB = 1 << 19   # value `DB + k` is the word at the cell `ders[k]` (`HCert.ders`)
 
 
 # ---- the pass
@@ -448,7 +449,6 @@ class Pass:
         self.path = []                   # the branch conditions in scope: ('ite', c, zero?) or ('arm', x, j)
         self.rpath = collections.defaultdict(list)   # residual -> the paths it was asked under
         self.sites = []                  # (callee, args, ghost instantiation, path), every call met (`emitc.py`)
-        self.ders = []                   # words at cells never loaded: value `DB + k` is the word at `ders[k]` (`HCert.ders`)
         for s in stmts(self.body):
             if s[0] == 'a' and s[1][0] in ('add', 'mul', 'const', 'copy'):
                 self.defs.setdefault(s[1][1], s[1])
@@ -1003,7 +1003,7 @@ class Pass:
             ci = (('val', x), ('num', mk_[1] + 1)) if mk_ is not None and not mk_[0] and 0 <= mk_[1] < 2 ** 40 else None
             self.fact(st, self.mono(st, x), shift(mk_, 1), 'rangeCheck', cidx=ci)
         elif k == 'keccak':
-            for v in a[2]:
+            for v in coreir.BD.keccak_written(a[3], a[5]):
                 self.define(st, v, None, 'keccak')
         elif k == 'frameAddr':
             p, run = a[1], a[2]
@@ -1213,22 +1213,10 @@ class Pass:
 
     def argword(self, st, args, a):
         """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there
-        (`CoreMode.hpValS`), as its monomial; else the word at that cell, the value `DB + k` of the cell `ders[k] =
-        [arg]·g^d` (`CoreMode.ghostW`), its runs at words (a callee's `postQ`) in scope at their word
-        (`CoreMode.derSt`)."""
+        (`CoreMode.hpValS`), as its monomial."""
         import callc
         n = callc.hp_val_s(self.body, args[a[1] - 2], a[2])
-        if n is not None:
-            return self.mono(st, n)
-        c = mk(((args[a[1] - 2], 1),), a[2])
-        if c not in self.ders:
-            self.ders.append(c)
-        m = mk(((DB + self.ders.index(c), 1),), 0)
-        cn = mmul(self.mono(st, args[a[1] - 2]), mk((), a[2]))
-        for c2, r in st.dq:
-            if c2 == cn:
-                self.pushR(st, (mmul(m, r[0]), r[1], r[2], r[3]))
-        return m
+        return self.mono(st, n) if n is not None else None
 
     def call(self, st, f, args, rets, cond=None, conditional=False, conds=None, record=True):
         G = SIGS.get(f)
@@ -1760,36 +1748,43 @@ DUPCALL = [False]
 
 
 def dup_guards(key):
-    """The guards of the top-level `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a
-    loop) whose `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`."""
+    """The guards of the `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a loop) whose
+    `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`; again in each
+    branch with that continuation (`dupN`)."""
     params, body = CORE[key][0], arm_body(key)
     if key in IS_LOOP:
         return []
-    adds, consts = {}, set()
-    for i, s in enumerate(body):
-        if s[0] == 'a' and s[1][0] == 'add':
-            adds[s[1][1]] = (s[1][2], s[1][3])
-        elif s[0] == 'a' and s[1][0] == 'const':
-            consts.add(s[1][1])
-        elif s[0] == 'ite':
-            rest = body[i + 1:]
-            a = adds.get(s[1])
-            if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
-                    any(x < len(params) for x in a) and any(x in consts for x in a):
-                return [s[1]]
-            # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
-            if DUPCALL[0] and rest and rest[-1][0] == 'ret' and all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
-                return [s[1]]
-    return []
+    out = []
+
+    def go(body, adds, consts):
+        adds, consts = dict(adds), set(consts)
+        for i, s in enumerate(body):
+            if s[0] == 'a' and s[1][0] == 'add':
+                adds[s[1][1]] = (s[1][2], s[1][3])
+            elif s[0] == 'a' and s[1][0] == 'const':
+                consts.add(s[1][1])
+            elif s[0] == 'ite':
+                rest = body[i + 1:]
+                a = adds.get(s[1])
+                if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
+                        any(x < len(params) for x in a) and any(x in consts for x in a):
+                    out.append(s[1])
+                    go(list(s[2]) + list(rest), adds, consts)
+                    go(list(s[3]) + list(rest), adds, consts)
+                    return
+                # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
+                if DUPCALL[0] and not out and rest and rest[-1][0] == 'ret' and \
+                        all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
+                    out.append(s[1])
+                    return
+    go(list(body), {}, set())
+    return list(dict.fromkeys(out))
 
 
 def dup_body(ds, ss):
-    """`dupB` (`heapc.dupB`)."""
-    for i, s in enumerate(ss):
-        if s[0] == 'ite' and s[1] in ds:
-            rest = list(ss[i + 1:])
-            return list(ss[:i]) + [('ite', s[1], list(s[2]) + rest, list(s[3]) + rest)]
-    return ss
+    """`dupN` (`heapc.dupB`)."""
+    import heapc
+    return heapc.dupB(ds, ss)
 
 
 # ---- inference of one function
@@ -2358,6 +2353,516 @@ def main():
         print('  retM', G.retM)
         print('  unc', len(P.unc), cut(P.unc, 1500))
         print('  res', len(P.res), cut(P.res))
+
+
+# ---- the heap's token kinds (`HCert.tv`, `HSig.tk`)
+
+def heap_kinds():
+    """`(TV, TOK)`: by function, the values holding a token (`HCert.tv`: the `load`s its pairing consumes at its token
+    reads and stores, `tokens.py`'s `OT` and `ST`) and the heap entries holding one (`emitc.marks`), computed once while
+    their inputs are unchanged (`memo.py`)."""
+    import memo
+    return memo.cached('infer.heap_kinds', _heap_kinds)
+
+
+def _heap_kinds():
+    import tokens
+    names, R = route_names()
+    TV, TOK, extra = kinds_at(tokens.infer(names, R))
+    if extra:
+        raise SystemExit('heap_kinds: loads of a token outside the token reads (`tokens.infer` closes them): %s' %
+                         sorted(extra)[:8])
+    return TV, TOK
+
+
+_KINDS = {}
+
+
+def kinds_at(T):
+    """`(TV, TOK, extra)` at the token reads and stores `T` (`tokens.infer`'s): the token values, the token entries
+    (`_Kinds`, then `repair`) and the `load`s of a value joined to a token entry outside `TV`."""
+    key = repr(sorted((k, sorted(v.items())) for k, v in T.items()))
+    if key in _KINDS:
+        return _KINDS[key]
+    import callc, loopcc
+    CR, _ = callc.results_w()
+    LCR, _ = loopcc.results_w()
+    TV = token_values(set(CR) | set(LCR), T)
+    if not TV:
+        out = ({}, {}, set())
+    else:
+        K = _Kinds(TV)
+        TOK = repair(TV, K.marks(CR, LCR), CR, LCR)
+        out = (TV, TOK, K.extra_at(TOK))
+    _KINDS[key] = out
+    return out
+
+
+def route_names():
+    """The functions on the core route, by name, and the route keyed by name too (`tokens.infer`'s arguments)."""
+    import route
+    import frame_data as FD
+    R, D = route.route_sub(), FD.load()
+    names = []
+    for n, g in D['fns'].items():
+        rt = R.get(n) or R.get(g['ns'])
+        if rt:
+            R[n] = rt
+            names.append(n)
+    return sorted(names), R
+
+
+def token_values(keys, T):
+    """`HCert.tv` of the functions `keys`: the `load`s their pairings (`pair.collect`) consume at their token reads and
+    stores (`T`, `tokens.infer`'s)."""
+    import pair
+    import frame_data as FD
+    D = FD.load()
+    PC, _ = pair.collect()
+    out = {}
+    for n in route_names()[0]:
+        k = D['fns'][n]['ns']
+        if k not in keys or k not in PC:
+            continue
+        used = PC[k]['used']
+        tv = sorted({used[i][0] for i in set(T['ot'].get(n, ())) | set(T['st'].get(n, ())) if i in used})
+        if tv:
+            out[k] = tv
+    return out
+
+
+def token_reads(T):
+    """By name, the reads (`DEREF` offsets) whose `load` the word certificates join to a heap entry holding a token
+    (`kinds_at`) though `T` (`tokens.infer`'s) has them read a word: a token returned unused, say."""
+    import pair
+    import frame_data as FD
+    extra = kinds_at(T)[2]
+    if not extra:
+        return {}
+    D = FD.load()
+    PC, _ = pair.collect()
+    out = {}
+    for n in route_names()[0]:
+        k = D['fns'][n]['ns']
+        vs = {d for g, d in extra if g == k}
+        if vs and k in PC:
+            out[n] = {i for i, u in PC[k]['used'].items() if u[0] in vs}
+    return {n: s for n, s in out.items() if s}
+
+
+class _Kinds:
+    """The word certificates replayed with each pushed cell's and run's origin (an own entry, a callee's guarantee, a
+    `load`'s value, a hint, a frame run), each witness joining what it witnesses with its origin, each call's, return's
+    and tail call's requirements their entries with their witnesses' origins: an entry holds a token when its
+    component holds a token value (`TV`). Every token entry so found is a whole entry (no entry joins both kinds)."""
+
+    def __init__(self, TV):
+        import heapc
+        self.C, self.TV = heapc, TV
+        self.G = {}
+        self.orig = collections.defaultdict(set)
+        self.rorg, self.porg = {}, {}
+        self.edges, self.wordv = [], set()
+        self.why = {}
+        self.reqs = []
+        self.cnt = 0
+        self.depth = 0
+
+    def nxt(self):
+        self.cnt += 1
+        return self.cnt
+
+    @staticmethod
+    def idx(c, R):
+        b, S, _, _ = R
+        if c[0] == b[0] and S > 0 and (c[1] - b[1]) % S == 0 and c[1] >= b[1]:
+            return (c[1] - b[1]) // S
+        return '*'
+
+    def run_node(self, R, c, key):
+        o = self.rorg.get(key)
+        if o is None:
+            return ('unk', 'run')
+        if o[0] in ('hint', 'unk', 'fa'):
+            return o
+        return ('mk', o[0], ('run', o[1], self.idx(c, R) if c is not None else '*'))
+
+    def resolve(self, X, st, c, w):
+        C, k = self.C, w[0]
+        if k == 'ev':
+            return set(self.orig.get((w[1], st.sc.get(w[1])), {('unk', 'ev')}))
+        if k == 'pre':
+            return {('mk', self.G['k'], ('cell', X.sig.pre[w[1]]))}
+        if k in ('run', 'back'):
+            R = st.rs.get(w[1])
+            return {self.run_node(R, c, (w[1], R))}
+        if k in ('pf', 'pfr'):
+            p = (st.pf if k == 'pf' else st.pr).get(w[1])
+            o = self.porg.get(('P' if k == 'pf' else 'PR', w[1], p))
+            ok = o and o[0] not in ('unk', 'hint', 'fa')
+            return {('mk', o[0], ('ptr' if k == 'pf' else 'ptrR', o[1], c[1])) if ok else ('unk', k)}
+        if k == 'perm':
+            out = set()
+            for n in w[2]:
+                out |= self.orig.get((n, st.sc.get(n)), {('unk', 'perm')})
+            return out
+        if k in ('prep', 'app', 'prep2'):
+            R = st.rs.get(w[1])
+            q = C.prepQ(R) if k != 'app' else C.appQ(R)
+            if c == q:
+                return self.resolve(X, st, q, w[2])
+            if k == 'prep2' and c == R[0]:
+                return self.resolve(X, st, R[0], w[3])
+            return {self.run_node(R, c, (w[1], R))}
+        if k == 'evs':
+            for t in range(min(w[2], 4096)):
+                if st.sc.get(w[1] + t) == c:
+                    return set(self.orig.get((w[1] + t, c), {('unk', 'evs')}))
+            return {('unk', 'evs')}
+        if k == 'der':
+            out = {self.run_node(st.rs.get(x[1]), c, (x[1], st.rs.get(x[1]))) for x in w[3] if x[0] == 'run'}
+            return out or {('unk', 'der')}
+        return {('unk', k)}
+
+    def patch(self):
+        """The checker (`heapc`) instrumented; returns its undo."""
+        C, me = self.C, self
+        saved = dict(ptOk=C.ptOk, rnOk=C.rnOk, push=C.St.push, pushR=C.St.pushR, pushP=C.St.pushP,
+                     pushPR=C.St.pushPR, atom=C.Pass.atom, call=C.Pass.call, callIf=C.Pass.callIf,
+                     dispatch=C.Pass.dispatch, ret=C.Pass.ret, ret1=C.Pass.ret1, tail=C.Pass.tail, heapOkC=C.heapOkC)
+
+        def ptOk(X, st, c, w):
+            me.depth += 1
+            try:
+                r = saved['ptOk'](X, st, c, w)
+            finally:
+                me.depth -= 1
+            if r and me.depth == 0 and me.G.get('ctx') is not None:
+                me.G['ctx'].append(('pt', c, me.resolve(X, st, c, w)))
+            return r
+
+        def rnOk(X, st, Q, w):
+            r = saved['rnOk'](X, st, Q, w)
+            if r and me.G.get('ctx') is not None and w[0] == 'run':
+                R = st.rs.get(w[1])
+                if not Q[2][0] and not Q[3][0] and Q[3][1] - Q[2][1] <= 4096:
+                    for j in range(Q[2][1], Q[3][1]):
+                        c = C.cshift(Q[0], Q[1] * j)
+                        me.G['ctx'].append(('pt', c, {me.run_node(R, c, (w[1], R))}))
+                else:
+                    me.G['ctx'].append(('rn', Q, {me.run_node(R, None, (w[1], R))}))
+            return r
+
+        def push(st, c):
+            me.orig[(st.n, c)] |= me.G['cur'](st, 'post', c)
+            saved['push'](st, c)
+
+        def pushR(st, r):
+            me.rorg[(st.nr, r)] = me.G['cur'](st, 'postR', r)
+            saved['pushR'](st, r)
+
+        def pushP(st, p):
+            me.porg[('P', st.n, p)] = me.G['cur'](st, 'postP', p)
+            saved['pushP'](st, p)
+
+        def pushPR(st, p):
+            me.porg[('PR', st.nr, p)] = me.G['cur'](st, 'postPR', p)
+            saved['pushPR'](st, p)
+
+        inst = {'postP': C.instPP, 'postR': C.instAllR, 'postPR': C.instPRL}
+
+        def cur_init(st, f, x):
+            sig = me.G['X'].sig
+            fld = {'postP': 'preP', 'postR': 'preR', 'postPR': 'prePR'}[f]
+            ms = C.monos(st.env, me.G['X'].params) + [C.baseC(C.GB + j) for j in range(sig.ghosts)]
+            for i, y in enumerate(inst[f](ms, getattr(sig, fld)) or []):
+                if y == x:
+                    return (me.G['k'], getattr(sig, fld)[i])
+            return ('unk', 'init')
+
+        def cur_call(fs, args, rets):
+            def h(st, f, x):
+                ms = C.monos(st.env, args) + C.monos(st.env, rets)
+                out = set() if f == 'post' else None
+                for g in fs:
+                    Gg = me.G['X'].sigOf(g)
+                    ga = C.gargsOf(me.G['X'].H.gargs, g, args)
+                    ys = (C.instAll(ms + ga, Gg.post) if f == 'post' else inst[f](ms + ga, getattr(Gg, f))) or []
+                    for i, y in enumerate(ys):
+                        if y == x:
+                            e = getattr(Gg, f)[i]
+                            if f == 'post':
+                                out.add(('mk', callee(g), ('cell', e)))
+                            else:
+                                return (callee(g), e)
+                return (out or {('unk', 'cpost')}) if f == 'post' else ('unk', 'kept')
+            return h
+
+        def atom(self_, st, a):
+            X = self_.X
+            if a[0] == 'load':
+                d, p, off = a[1:]
+                c = C.cshift(C.mono(st.env, p), off)
+                w = X.H.reads.get((d, p, off))
+                vn = ('val', me.G['k'], d)
+                if d not in me.TV.get(me.G['k'], ()) and (w is None or w[0] == 'fail'):
+                    me.wordv.add(vn)
+                if w is not None and w[0] != 'fail':
+                    o = me.resolve(X, st, c, w)
+                    me.edges.extend((vn, n) for n in o)
+                    me.why.update({(vn, n): (me.G['k'], 'read') for n in o})
+                else:
+                    o = {vn}
+                me.G['cur'] = lambda st_, f, x, o=o: set(o) if f == 'post' else ('unk', 'promoteQ')
+            elif a[0] == 'hint':
+                hn = ('hint', me.nxt())
+                me.G['cur'] = lambda st_, f, x, hn=hn: {hn} if f == 'post' else hn
+            try:
+                return saved['atom'](self_, st, a)
+            finally:
+                me.G['cur'] = None
+
+        def with_ctx(kind, g, args, rets, fn):
+            def run(self_, st, *a):
+                outer = me.G.get('ctx')
+                me.G['ctx'] = []
+                st0 = st.copy()
+                try:
+                    return fn(self_, st, *a)
+                finally:
+                    me.reqs.append((me.G['k'], kind, g(a), args(a), rets(a), me.G['ctx'], st0, self_.X))
+                    me.G['ctx'] = outer
+            return run
+
+        def calling(fs, args, rets, kind, fn):
+            def run(self_, st, *a):
+                me.G['cur'] = cur_call(fs(a), args(a), rets(a))
+                try:
+                    return with_ctx(kind, lambda a: fs(a) if kind == 'disp' else fs(a)[0], args, rets, fn)(self_, st, *a)
+                finally:
+                    me.G['cur'] = None
+            return run
+
+        def ret(self_, st, vs):
+            fa = ('fa', me.nxt())
+            me.G['cur'] = lambda st_, f, x, fa=fa: {fa} if f == 'post' else fa
+            try:
+                return saved['ret'](self_, st, vs)
+            finally:
+                me.G['cur'] = None
+
+        def heapOkC(pows, sigOf, name, params, body, H, solver=None):
+            X0 = C.X(pows, H, sigOf, params, solver)
+            me.G['X'], me.G['cur'] = X0, cur_init
+            mk = C.X
+            C.X = lambda *a, **kw: X0
+            try:
+                return saved['heapOkC'](pows, sigOf, name, params, body, H, solver)
+            finally:
+                C.X = mk
+                me.G['cur'] = None
+
+        C.ptOk, C.rnOk, C.heapOkC = ptOk, rnOk, heapOkC
+        C.St.push, C.St.pushR, C.St.pushP, C.St.pushPR = push, pushR, pushP, pushPR
+        C.Pass.atom, C.Pass.ret = atom, ret
+        C.Pass.call = calling(lambda a: [a[0]], lambda a: a[1], lambda a: a[2], 'call', saved['call'])
+        C.Pass.callIf = calling(lambda a: [a[1]], lambda a: a[2], lambda a: [], 'call', saved['callIf'])
+        C.Pass.dispatch = calling(lambda a: list(a[1]), lambda a: a[2], lambda a: a[3], 'disp', saved['dispatch'])
+        C.Pass.ret1 = with_ctx('ret', lambda a: None, lambda a: None, lambda a: a[0], saved['ret1'])
+        C.Pass.tail = with_ctx('tail', lambda a: None, lambda a: a[0], lambda a: [], saved['tail'])
+
+        def undo():
+            C.ptOk, C.rnOk, C.heapOkC = saved['ptOk'], saved['rnOk'], saved['heapOkC']
+            C.St.push, C.St.pushR, C.St.pushP, C.St.pushPR = saved['push'], saved['pushR'], saved['pushP'], saved['pushPR']
+            C.Pass.atom, C.Pass.call, C.Pass.callIf, C.Pass.dispatch = saved['atom'], saved['call'], saved['callIf'], \
+                saved['dispatch']
+            C.Pass.ret, C.Pass.ret1, C.Pass.tail = saved['ret'], saved['ret1'], saved['tail']
+        return undo
+
+    def entry_edges(self, fn, sig, ms, cm, rn, pre, at=None):
+        """Edges between `fn`'s entries (`sig`, instantiated at `ms`) and the requirements' origins."""
+        C = self.C
+        cf, rf = ('pre', 'preR') if pre else ('post', 'postR')
+        for c0 in getattr(sig, cf):
+            c = C.instC(ms, c0)
+            for n in cm.get(c, ()) if c is not None else ():
+                self.edges.append((('mk', fn, ('cell', c0)), n))
+                self.why[(('mk', fn, ('cell', c0)), n)] = at
+        for e in getattr(sig, rf):
+            q = C.instR(ms, e)
+            if q is None:
+                continue
+            if not q[2][0] and not q[3][0] and q[3][1] - q[2][1] <= 4096:
+                for j in range(q[2][1], q[3][1]):
+                    for n in cm.get(C.cshift(q[0], q[1] * j), ()):
+                        self.edges.append((('mk', fn, ('run', e, j)), n))
+                        self.why[(('mk', fn, ('run', e, j)), n)] = at
+            for Q, ns in rn:
+                if Q[0][0] == q[0][0] and Q[1] == q[1]:
+                    self.edges.extend((('mk', fn, ('run', e, '*')), n) for n in ns)
+
+    def path(self, bad, find, byrun):
+        """A shortest chain of edges from a token value to a word's origin, in a component of both (a report)."""
+        adj = collections.defaultdict(set)
+        for a, b in self.edges:
+            if a[0] != 'unk' and b[0] != 'unk':
+                adj[a].add(b); adj[b].add(a)
+        for xs in byrun.values():
+            if any(x[2][2] == '*' for x in xs):
+                for x in xs[1:]:
+                    adj[x].add(xs[0]); adj[xs[0]].add(x)
+        c = sorted(bad, key=str)[0]
+        srcs = [('val', k, d) for k, tv in self.TV.items() for d in tv if find(('val', k, d)) == c]
+        dst = {x for x in self.wordv if find(x) == c} | {x for x in adj if x[0] in ('hint', 'fa') and find(x) == c}
+        prev, todo = {x: None for x in srcs}, list(srcs)
+        while todo:
+            x = todo.pop(0)
+            if x in dst:
+                out = []
+                while x is not None:
+                    y = prev[x]
+                    out.append((x, self.why.get((x, y), self.why.get((y, x))) if y is not None else None))
+                    x = y
+                return out[::-1]
+            for y in adj[x]:
+                if y not in prev:
+                    prev[y] = x; todo.append(y)
+        return srcs[:3]
+
+    def extra_at(self, TOK):
+        """The `load`s of a value whose component holds a token value or an entry of `TOK`, outside `TV`."""
+        find, par = self.find, self.par
+        ent = lambda x: x[0] == 'mk' and x[2][0] in ('cell', 'run') and \
+            (x[2][:2] if x[2][0] == 'cell' else x[2][:2] + ('*',)) in TOK.get(x[1], ())
+        tok = self.tok | {find(x) for x in list(par) if ent(x)}
+        if tok & self.word:
+            raise SystemExit('heap_kinds: a heap entry holds a token on one path and a word on another: %s' %
+                             self.path(tok & self.word, find, self.byrun))
+        return {x[1:] for x in list(par) if x[0] == 'val' and find(x) in tok and x[2] not in self.TV.get(x[1], ())}
+
+    def marks(self, CR, LCR):
+        import callc
+        C = self.C
+        undo = self.patch()
+        try:
+            for src in (CR, LCR):
+                for k, r in sorted(src.items()):
+                    sigs = {callee(f): h for f, h in r['cs'].items()}
+                    sigs[k] = r['cert'].sig
+                    self.G['k'] = k
+                    # the origins are the replay's own: its push serials restart at each certificate
+                    self.orig.clear(); self.rorg.clear(); self.porg.clear()
+                    e = callc.split_check(k, r['cert'], lambda g, sigs=sigs: sigs.get(callee(g), C.EMPTY))
+                    if e is not None:
+                        raise SystemExit(f'heap_kinds: {k}: its certificate fails on replay: {e}')
+        finally:
+            undo()
+        for k, kind, g, args, rets, recs, st, X in self.reqs:
+            cm, rn = collections.defaultdict(set), []
+            for r in recs:
+                if r[0] == 'pt':
+                    cm[r[1]] |= r[2]
+                else:
+                    rn.append((r[1], r[2]))
+            if kind in ('call', 'disp'):
+                for f in ([g] if kind == 'call' else list(g)):
+                    ms = C.monos(st.env, args) + C.gargsOf(X.H.gargs, f, args)
+                    self.entry_edges(callee(f), X.sigOf(f), ms, cm, rn, True, (k, kind))
+            elif kind == 'ret':
+                self.entry_edges(k, X.sig, C.monos(st.env, X.params) + C.monos(st.env, rets), cm, rn, False, (k, kind))
+            elif kind == 'tail':
+                mp = C.monos(st.env, X.params)
+                mx = C.setNth(mp, 1, C.mono(st.env, args[0])) + [C.baseC(C.GB + j) for j in range(X.sig.ghosts)]
+                self.entry_edges(k, X.sig, mx, cm, rn, True, (k, kind))
+                self.entry_edges(k, X.sig, mp, cm, rn, False, (k, kind))
+        # the components; a run named at no index (`*`) joins all its indices
+        par = {}
+
+        def find(x):
+            par.setdefault(x, x)
+            while par[x] != x:
+                par[x] = par[par[x]]
+                x = par[x]
+            return x
+        for a, b in self.edges:
+            if a[0] != 'unk' and b[0] != 'unk':
+                par[find(a)] = find(b)
+        byrun = collections.defaultdict(list)
+        for x in list(par):
+            if x[0] == 'mk' and x[2][0] == 'run':
+                byrun[(x[1], x[2][1])].append(x)
+        for xs in byrun.values():
+            if any(x[2][2] == '*' for x in xs):
+                for x in xs[1:]:
+                    par[find(x)] = find(xs[0])
+        tok = {find(('val', k, d)) for k, tv in self.TV.items() for d in tv}
+        word = {find(x) for x in self.wordv} | {find(x) for x in list(par) if x[0] in ('hint', 'fa')}
+        if tok & word:
+            raise SystemExit('heap_kinds: a heap entry holds a token on one path and a word on another: %s' %
+                             self.path(tok & word, find, byrun))
+        self.par, self.find, self.tok, self.word, self.byrun = par, find, tok, word, byrun
+        out = collections.defaultdict(set)
+        for x in list(par):
+            if x[0] == 'mk' and find(x) in tok and x[2][0] in ('cell', 'run'):
+                out[x[1]].add(x[2][:2] + (('*',) if x[2][0] == 'run' else ()))
+        return {k: sorted(v, key=str) for k, v in out.items()}
+
+
+def repair(TV, TOK, CR, LCR, rounds=6):
+    """The token entries the replay misses (a loop's tail or return guarantees, its runs over its iterations): a kinded
+    certificate's word pass missing an own entry at a return or tail call marks it a token where the token pass then
+    witnesses it, the certificate then solving (`kinded_one`)."""
+    import callc
+    EM = callc._em()
+    TOK = {k: set(v) for k, v in TOK.items()}
+    for _ in range(rounds):
+        new = False
+        for k in sorted(k for k in set(CR) | set(LCR) if callc.affected(k, TV, TOK)):
+            if kinded_one(k, TV, TOK, k in LCR) is not None:
+                continue
+            miss = [m for m in EM.MISS.get(k, {}).get(False, []) if m[0] in ('ret', 'tail') and
+                    m[1] in ('post', 'pre', 'postR', 'preR')]
+            for m in dict.fromkeys(miss):
+                mk = ('cell', m[2]) if m[1] in ('post', 'pre') else ('run', m[2], '*')
+                if mk in TOK.get(k, ()):
+                    continue
+                TOK.setdefault(k, set()).add(mk)
+                if kinded_one(k, TV, TOK, k in LCR) is not None or \
+                        m[2] not in [x[2] for x in EM.MISS.get(k, {}).get(True, [])] + \
+                        [x[2] for x in EM.MISS.get(k, {}).get(False, [])]:
+                    new = True
+                    break
+                TOK[k].discard(mk)
+        if not new:
+            break
+    return {k: sorted(v, key=str) for k, v in TOK.items() if v}
+
+
+def kinded_one(k, TV, TOK, loop):
+    """`k`'s kinded certificate at the marks `TOK`, at its feature sets in turn (`callcres.solve`), or None."""
+    import callc, loopcc, callcres, route
+    EM = callc._em()
+    EM.TV.clear(); EM.TV.update(TV)
+    EM.TOK.clear(); EM.TOK.update({g: sorted(v, key=str) for g, v in TOK.items()})
+    S = route.sigs()
+    saved = set(F)
+    try:
+        F.clear(); F.update({'ptr', 'pfr'})
+        try:
+            return (loopcc.infer_one if loop else callc.infer_one)(k, S)
+        except callc.No:
+            pass
+        if loop:
+            F.update({'idx', 'rules'})
+            try:
+                return loopcc.infer_one(k, S)
+            except callc.No:
+                return loopcc.with_families(k, S)
+        with callcres.hooked() as fs:
+            return callcres.solve(k, fs, lambda: callc.infer_one(k, S, allow=lambda k, res: callcres.res_ok(k, res, S)))[0]
+    finally:
+        F.clear(); F.update(saved)
+        EM.TV.clear(); EM.TOK.clear()
 
 
 if __name__ == '__main__':

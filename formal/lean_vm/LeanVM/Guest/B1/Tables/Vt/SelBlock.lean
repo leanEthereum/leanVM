@@ -40,12 +40,13 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 /-- **A table block's selector.** -/
-theorem vt_selblock {σ : Val} (h : VtH Lm.read σ) {w b t pos : ℕ} {prev : Option ℕ}
+theorem vt_selblock {rd : Reader} (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ)
+    {w b t pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtSelT w b t prev)
       ((vtAt pos).take (vtSelT w b t prev).length) = true)
     {point : List E} {d τ : ℕ} (hpl : point.length = d + τ) (hd34 : d + τ ≤ 34)
     (hdv : σ (.n (vtShLen t)) = gen ^ d)
-    (hrun : RunTables Lm.read (σ (.n (vtEqV t))) (σ (.n (vtGV t))) d
+    (hrun : RunTables rd (σ (.n (vtEqV t))) (σ (.n (vtGV t))) d
       (point.drop τ) ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take d))
     {off : ℕ} (hoff : σ (.n (vtBoffV b)) = gen ^ off) (hob : off < 2 ^ 62) :
     σ (.n (vtSelE w t)) = Placement.eqAbove ⟨τ, off⟩ point ∧
@@ -64,7 +65,7 @@ theorem vt_selblock {σ : Val} (h : VtH Lm.read σ) {w b t pos : ℕ} {prev : Op
   rw [hdv, ← gen_pow_eq_ofK] at hjv
   obtain rfl := gen_pow_inj (by omega) (by omega) hjv
   simp only [vtBstNames, List.getElem_map, List.getElem_range] at hrel
-  have hb := block_selector_tab_holds _ hj34 _ hμ Lm _ _ hrel
+  have hb := block_selector_tab_sound hj34 hμ Lm rd hrd hrel
   simp only [BlockSelTabOut] at hb
   obtain ⟨bs, hbl, -, hout⟩ := hb
   obtain ⟨he, hg⟩ := hout _ _ _ (by simp; omega) (by simp; omega)

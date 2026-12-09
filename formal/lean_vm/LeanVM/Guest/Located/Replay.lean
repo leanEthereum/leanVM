@@ -61,16 +61,16 @@ theorem readIn_powIndex {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   funext fun a ↦ by rw [readIn, gLogIn_powIndex hκ]; rfl
 
 /-- The word in cell `o` of the frame `fp`, read with `rd`, `0` if none (`Check.wd`). -/
-def wordWith (rd : Reader) (fp : K) (o : ℕ) : E := (rd (fp * addressOfIndex o)).getD 0
+def wordWith (rd : K → Option E) (fp : K) (o : ℕ) : E := (rd (fp * addressOfIndex o)).getD 0
 
 /-- The `n` words of the frame `fp` from cell `o`, read with `rd` (`Check.frameWords`). -/
-def wordsWith (rd : Reader) (fp : K) (o n : ℕ) : List E := (List.range n).map fun i ↦ wordWith rd fp (o + i)
+def wordsWith (rd : K → Option E) (fp : K) (o n : ℕ) : List E := (List.range n).map fun i ↦ wordWith rd fp (o + i)
 
 /-! ## The run, replayed -/
 
 section Replay
 
-variable {memIdx codeIdx : Std.HashMap UInt64 ℕ} {prog : Semantics.LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
+variable {memIdx codeIdx : Std.HashMap UInt64 ℕ} {prog : Semantics.LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows}
 
 /-- **The states of the run from `r`**, stepped through the indices: `r`, then, unless `r` is the
 final state, the states from its step, for `fuel` steps at most. -/
@@ -193,18 +193,18 @@ end Replay
 /-! ## The precondition, decided -/
 
 /-- The entry environment holds of the frame, decided: every key the environment lists. -/
-noncomputable def envTest (rd : Reader) (fp : K) (env : List (ℕ × Sym)) : Bool :=
+noncomputable def envTest (rd : K → Option E) (fp : K) (env : List (ℕ × Sym)) : Bool :=
   env.all fun p ↦ match (envOf env).get p.1 with
     | some v => decide (rd (fp * addressOfIndex p.1) = some (v.val fp))
     | none => true
 
 /-- The bounds hold, decided. -/
-def bndTest (rd : Reader) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
+def bndTest (rd : K → Option E) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
   bnd.all fun p ↦ (List.range p.2).any fun e ↦ decide (rd (fp * addressOfIndex p.1) = some (ofK
       (addressOfIndex e)))
 
 /-- The memory bounds hold, decided. -/
-def memTest (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
+def memTest (rd : K → Option E) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
   mem.all fun m ↦ match rd (fp * addressOfIndex m.1) with
     | some p => decide (IsInK p) &&
         (List.range m.2.2).any fun e ↦ decide (rd (p.limb 0 * addressOfIndex m.2.1) = some (ofK
@@ -215,7 +215,7 @@ def memTest (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
 writes first, and the semantic tuples (`Check.Pre`): those are on argument cells (`sigSem_args`),
 and the replay matches the call's argument words, so they carry over from the frame B2 locates
 (`semHolds_of_args`). -/
-noncomputable def preTest (rd : Reader) (j : ℕ) (fp : K) : Bool :=
+noncomputable def preTest (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
   glob.good j && envTest rd fp (glob.sig j).env && bndTest rd fp (glob.sig j).pre &&
     memTest rd fp (glob.sig j).mem
 
@@ -241,7 +241,7 @@ theorem envOf_get_mem {env : List (ℕ × Sym)} {n : ℕ} {v : Sym} (h : (envOf 
 
 section Tests
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K}
 
 theorem envTest_iff {env : List (ℕ × Sym)} : envTest L.read fp env = true ↔ EnvHolds L fp (envOf env) := by
   unfold envTest
@@ -272,8 +272,8 @@ theorem memTest_iff {mem : List (ℕ × ℕ × ℕ)} : memTest L.read fp mem = t
     simp [hp]
 
 /-- **The decided precondition is `Check.Pre`**, the jump table and the semantic tuples holding. -/
-theorem preTest_iff (hjt : JTHolds glob L) {j : ℕ} (hsem : SemHolds glob L fp (glob.sig j).sem) :
-    preTest L.read j fp = true ↔ Pre glob L j fp := by
+theorem preTest_iff (hjt : JTHolds glob L) {j : ℕ} (hsem : SemHolds glob L R fp (glob.sig j).sem) :
+    preTest L.read j fp = true ↔ Pre glob L R j fp := by
   unfold preTest Pre
   simp only [Bool.and_eq_true, envTest_iff, bndTest_iff, memTest_iff]
   exact ⟨fun ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ ↦ ⟨h1, hjt, h2, h3, h4, hsem⟩,
@@ -290,8 +290,8 @@ theorem frameWords_getD {n o : ℕ} (h1 : 2 ≤ o) (h2 : o < 2 + n) :
 words: a tuple's relation reads only the memory and the tuple's words. -/
 theorem semHolds_of_args {fp' : K} {n : ℕ} {sems : List (ℕ × List ℕ)}
     (hcells : ∀ s ∈ sems, ∀ o ∈ s.2, 2 ≤ o ∧ o < 2 + n)
-    (hargs : frameWords L fp 2 n = frameWords L fp' 2 n) (h : SemHolds glob L fp sems) :
-    SemHolds glob L fp' sems := by
+    (hargs : frameWords L fp 2 n = frameWords L fp' 2 n) (h : SemHolds glob L R fp sems) :
+    SemHolds glob L R fp' sems := by
   intro s hs
   have hw : s.2.map (wd L fp') = s.2.map (wd L fp) := List.map_congr_left fun o ho ↦ by
     obtain ⟨h1, h2⟩ := hcells s hs o ho
@@ -306,7 +306,7 @@ end Tests
 /-- **Function `j` was entered at the state `r` on the words `args`, `rets`**, decided: `r` is at
 `j`'s entry, `j` is `f`, its precondition holds at `r`'s frame (but the jump table), and the
 frame's argument and return cells hold `args` and `rets`. -/
-noncomputable def enteredTest (rd : Reader) (f : FnId) (args rets : List E) (r : Registers K)
+noncomputable def enteredTest (rd : K → Option E) (f : FnId) (args rets : List E) (r : Registers K)
     (j : ℕ) : Bool :=
   decide (r.pc = addressOfIndex (glob.sig j).entry) && decide ((glob.sig j).id = f) && preTest rd
       j r.fp &&
@@ -314,13 +314,13 @@ noncomputable def enteredTest (rd : Reader) (f : FnId) (args rets : List E) (r :
     decide (wordsWith rd r.fp (2 + (glob.sig j).nargs) (glob.sig j).nret = rets)
 
 /-- **The first frame of `states` at which function `f` was entered on `args`, `rets`**. -/
-noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : FnId)
+noncomputable def firstEntered (states : List (Registers K)) (rd : K → Option E) (f : FnId)
     (args rets : List E) : Option K :=
   states.findSome? fun r ↦ if (List.range nFns).any (enteredTest rd f args rets r) then some r.fp else none
 
 /-- The frame map of the states `states`, read with `rd`: a call's valuation is that of the first
 frame of `states` its callee was entered at on the call's words. -/
-noncomputable def frameVWith (states : List (Registers K)) (rd : Reader) : FrameMap :=
+noncomputable def frameVWith (states : List (Registers K)) (rd : K → Option E) : FrameMap :=
   fun f args rets ↦ match firstEntered states rd f args rets with
     | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
     | none => fun _ ↦ 0

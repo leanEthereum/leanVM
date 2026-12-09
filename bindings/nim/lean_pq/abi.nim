@@ -55,8 +55,10 @@ when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
 {.passl: quoteShell(nativeArchive).}
 
 # The libraries the Rust standard library links against (`--print native-static-libs`).
+# Disable linker relaxation on Linux so GNU ld.bfd / lld preserves the exact pinned leanSPHINCS
+# machine instructions (`GOTPCREL` on x86_64, `ADRP+ADD` on aarch64).
 when defined(linux):
-  {.passl: "-lgcc_s -lutil -lrt -lpthread -lm -ldl".}
+  {.passl: "-Wl,--no-relax -lgcc_s -lutil -lrt -lpthread -lm -ldl".}
 elif defined(macosx):
   {.passl: "-lm".}
 elif defined(windows):
@@ -87,6 +89,7 @@ const
 
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}
+proc lpqWarmMemory*(bytes: csize_t): int32 {.importc: "lpq_warm_memory", header: lpqHeader.}
 proc lpqProtocolVersion*(): uint32 {.importc: "lpq_protocol_version", header: lpqHeader.}
 proc lpqLastError*(output: ptr LpqBuffer): int32 {.importc: "lpq_last_error", header: lpqHeader.}
 proc lpqBufferFree*(data: ptr byte, len: csize_t) {.importc: "lpq_buffer_free", header: lpqHeader.}

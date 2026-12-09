@@ -75,7 +75,8 @@ Each step is marked FIPS~205~\cite{fips205} or not, up to Keccak-256 in place of
 where $x$ is the $n$-byte values hashed, concatenated, and FIPS~205's compressed address $\mathit{ADRS}^c$ is 22 bytes, its fields $0$ when omitted:
 \[
   \A(l,\tau,t,e,w_2,w_3)=\BE_8(l)\cat\BE_{64}(\tau)\cat\BE_8(t)\cat\BE_{32}(e)\cat\BE_{32}(w_2)\cat\BE_{32}(w_3).
-\] Value $k$ of $x$ starts at byte $40+nk$ of the input.
+\]
+Value $k$ of $x$ starts at byte $40+nk$ of the input.
 
 \begin{table}[H]
 \centering\small
@@ -200,7 +201,7 @@ Model Keccak-f[1600] as a random permutation that the adversary queries forward 
 \]
 about $2^{-146.9}$ for $q_s=1\,182\,000\,000\approx2^{30.14}$.
 
-\paragraph{The Lean proof.} Lean~4 proves this bound with $\Keccak$ a random oracle, for $q_s=1\,182\,000\,000$ and $c=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, in the theorem \texttt{FORS.Lifetimes.h26\_layered\_adversary} of \texttt{formal/lean\_sphincs/}. Its model of this scheme lays out its bytes and derives its secrets otherwise than this document does: the proof is being ported to this document's layout. It is a step of the proof: the end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/Statement/LeanSphincs.lean}, is for that model's signer, in the random-permutation model above, and bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
+\paragraph{The Lean proof.} Lean~4 proves this bound with $\Keccak$ a random oracle, for $q_s=1\,182\,000\,000$ and $c=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, in the theorem \texttt{FORS.Lifetimes.h26\_layered\_adversary} of \texttt{formal/lean\_sphincs/}. Its model of this scheme lays out its bytes and derives its secrets otherwise than this document does. It is a step of the proof: the end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/Statement/LeanSphincs.lean}, is for that model's signer, in the random-permutation model above, and bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
 
 \paragraph{Completeness.} Signing fails only if all $2^{32}$ counters of a layer fail, and verification accepts every signature it returns. A uniform 144-bit string is a codeword with probability
 \[

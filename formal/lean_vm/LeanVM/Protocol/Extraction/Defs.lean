@@ -108,9 +108,10 @@ open Classical in
 /-- The execution of `prog` on a memory image: the image, run from the initial state
 `(pcInitial, fpInitial)` for the least number of steps after which it halts in the final state
 `(pcFinal, fpFinal)`; `none` if it never does. -/
-noncomputable def haltingRun (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) : Option (Execution prog) :=
+noncomputable def haltingRun (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ)
+    (rows : List (Registers K × Vector UInt8 18)) : Option (Execution prog) :=
   if h : ∃ n, Semantics.run prog image n Registers.initial = some (Registers.final prog) then
-    some ⟨κ, image, Nat.find h⟩
+    some ⟨κ, image, Nat.find h, rows⟩
   else none
 
 /-- One step, computably: `stepIn` with fresh indices. It is `step` when `κ < 64`. -/
@@ -126,8 +127,9 @@ def runC {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) : ℕ → Regis
   | n + 1, r => if r = Registers.final prog then none else stepC prog L r >>= runC prog L n
 
 /-- **The capped halting run**, with the indices built per search. -/
-def haltingRunC (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) (cap : ℕ) : Option (Execution prog) :=
-  haltingRunIn (powIndex κ) (powIndex prog.logSize) prog image cap
+def haltingRunC (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) (cap : ℕ)
+    (rows : List (Registers K × Vector UInt8 18)) : Option (Execution prog) :=
+  haltingRunIn (powIndex κ) (powIndex prog.logSize) prog image cap rows
 
 /-- **The execution of a candidate**, with the indices built per call. -/
 def candidateExecution (prog : LeanIsaProgram) (input : PublicInput) (layout : Layout) {μ : ℕ}

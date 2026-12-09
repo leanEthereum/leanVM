@@ -130,8 +130,8 @@ theorem level_positions_completeAtE (fs : FnId → ℕ) (cert : FnId → V → �
   obtain ⟨hpw, hmem⟩ := lpTable_facts e he
   have hSo : S < ordG := by rw [show ordG = 2 ^ 64 - 1 from rfl]; omega
   have hdec := qwDecodeAtDE_holds hfit hcons hκ _ hmem
-  intro w0 cap eq tabs Lin hcl hreg hregt hmemL fp
-  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec hcl fp
+  intro w t0 eq tabs Lin hreg hregt hmemL fp
+  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec (t0 := t0) fp
     (fun k hk ↦ hreg fp k hk) (hregt fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
   exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B hB ↦ absurd hB (by simp), hR⟩
 
@@ -141,7 +141,7 @@ theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → 
     (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 8 ≤ κ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
     ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
-      TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 8 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
+      TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
       LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B) := by
   intro e he S hS hSB hSQ B hT
   obtain ⟨hlp, hl⟩ := lpTable_ok e he
@@ -149,8 +149,8 @@ theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → 
   have hSo : S < ordG := by rw [show ordG = 2 ^ 64 - 1 from rfl]; omega
   have hdec := qwDecodeAtDE_holds hfit hcons hκ _ hmem
   have hb := lp_bound κ hlp hl hS hSo hSB hSQ hpw hdec hfs hT
-  intro w0 cap eq tabs Lin hcl hreg hregt hmemL fp
-  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec hcl fp
+  intro w t0 eq tabs Lin hreg hregt hmemL fp
+  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec (t0 := t0) fp
     (fun k hk ↦ hreg fp k hk) (hregt fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
   exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B' hB' ↦ by cases hB'; exact hb, hR⟩
 
@@ -199,8 +199,9 @@ theorem kindDB {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B)
       (squeeze_point_from_holds _ hm) κ hb
   | cap d =>
     simp only [osKindEntryOk, decide_eq_true_eq] at he
-    exact completeRelRegDB_of_iff (leafSpecOk_all merkleCap_leafSpec _ he)
-      (verify_merkle_cap_holds _ he) κ hb
+    exact fun args rets Lin hreg hpre ↦ completeRelRegDB_of_iff (leafSpecOk_all merkleCap_leafSpec _ he)
+      (verify_merkle_cap_holds _ he) κ hb args rets Lin hreg fun rd hl hL ↦
+        (hpre rd hl hL).toR hl.free_eq
   | ffm n =>
     simp only [osKindEntryOk, decide_eq_true_eq] at he
     exact completeRelRegDB_of_iff (leafSpecOk_all foldFinal_leafSpec _ he)
@@ -354,7 +355,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 placed within any `B` bounding its valid trees, each of `lqTable` within any `B` bounding its words `lqNB`. -/
 def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Prop :=
   (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
-    TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 8 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
+    TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
     LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
   (∀ e ∈ lqTable, ∀ B,
     lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
@@ -408,9 +409,9 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     {Bd : Option (FnId → ℕ)} (hleaf : ∀ Bk ∈ Bd, OsLeafBounds fs Bk) (hleafQ : ∀ Bk ∈ Bd, OsLqBounds fs Bk)
     (hHB : ∀ Bk ∈ Bd, HelperBounds fs cert κ) (hfs : ∀ Bk ∈ Bd, ∀ f, fs f < 2 ^ 32)
     (htl : ∀ Bk ∈ Bd, ∀ f, fs (tailKey f) ≤ fs f)
-    {S : KeccakState} {root : Digest256} {target cur tabs : E} {placed sqE : ℕ} {xs : List E} {w : WhirEnd}
+    {tok : E} {root : Digest256} {target cur tabs : E} {placed sqE : ℕ} {xs : List E} {w : WhirEnd}
     (H : OsHonestA (osCfgR (μ - minOpenLog) (r - 1))
-      (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
+      ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
         ofK (addressOfIndex sqE)])
       cur tabs xs w.target w.inner w.residual (w.point ++ List.replicate (pointCap - μ) 0)
       (w.point.map (1 + ·) ++ List.replicate (pointCap - μ) 1))
@@ -420,7 +421,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     (hRsq : ∀ i, RegionL (log2Lin sqE) i → RegionL Lin i) :
     ∃ fn : Fn, coreProgram.find? (openName μ) = some fn ∧ fn.body = osBody (osCfgR (μ - minOpenLog) (r - 1)) ∧
       CompleteAtOT fs cert κ (openName μ) Lin
-        (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
+        ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
           ofK (addressOfIndex sqE)])
         (OsOut μ w) (Bd.map fun Bk ↦ osBosAt fs Bk μ)
         (FlatNodeT (openName μ) fn (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
@@ -435,7 +436,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
   intro H
   have hm : m < 11 := by simp only [hmd, minOpenLog]; omega
   have hri : ri < 4 := by omega
-  have hd : FnIs (openStackedName m) (osParams 13) (osBody (osCfgR m ri)) := by
+  have hd : FnIs (openStackedName m) (osParams 9) (osBody (osCfgR m ri)) := by
     have := osData_all m hm
     unfold OsData at this
     rwa [osBody_rate m ri] at this
@@ -553,10 +554,10 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
       TotalLe coreProgram fs fn_idx% «assert_small_g_power» (fun _ ↦ Bk fn_idx% «assert_small_g_power») :=
     fun Bk hBk hn ↦ totalLe_of_free (hTotOn Bk hBk _ hn notLq_kinds.2) (asg_free m hm).1 (asg_free m hm).2.1
       (asg_free m hm).2.2
-  have hargs : (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur,
-      tabs, ofK (addressOfIndex sqE)]).length = 13 := by simp [capOf]
+  have hargs : ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur,
+      tabs, ofK (addressOfIndex sqE)]).length = 9 := rfl
   have h := arm_completeAtO (Bd := Bd) hm hri hκ htl hf' hps hbody hasg hnamed hnamedT hlp hlq hlr hls hargs rfl
-    (by simp [capOf]) H hLin hTabs hLsq hRsq
+    rfl H hLin hTabs hLsq hRsq
   refine ⟨fn, hf', hbody, fun fp ↦ ?_⟩
   obtain ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   refine ⟨n, Lown, rets, Lout, ho, hw, hd, fun B hB ↦ ?_, hr⟩

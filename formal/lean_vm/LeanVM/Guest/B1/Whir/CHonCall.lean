@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.CTail
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Whir.CAtoms
+import LeanVM.Guest.B1.Fs.SqueezesW
 
 /-!
 # The named callees, honestly
@@ -33,8 +35,8 @@ variable {C : CallRel} {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)}
 
 /-! ## Reads -/
 
-theorem readsAt_shift {p : E} {ys : List E} (h : ReadsAt rd p ys) (o m : ℕ) (hm : o + m ≤ ys.length) :
-    ReadsAt rd (p * gen ^ o) ((ys.drop o).take m) := fun k hk ↦ by
+theorem readsAt_shift {rd : K → Option E} {p : E} {ys : List E} (h : ReadsAt rd p ys) (o m : ℕ)
+    (hm : o + m ≤ ys.length) : ReadsAt rd (p * gen ^ o) ((ys.drop o).take m) := fun k hk ↦ by
   simp only [List.length_take, List.length_drop] at hk
   rw [loadHolds_mul_gen_pow, List.getElem_take, List.getElem_drop]
   exact h _ (by omega)
@@ -44,7 +46,7 @@ theorem readsAt_shift {p : E} {ys : List E} (h : ReadsAt rd p ys) (o m : ℕ) (h
 /-- **`m` words at `p` fixed** on every memory holding the caller's words. -/
 def FixedAt (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (p : E) (m : ℕ) :
     Prop :=
-  ∃ ws : List E, ws.length = m ∧ ∀ rd', ReadsAt rd' cur xs → WinTabs rd' tabs → OsMemA rd' c b own →
+  ∃ ws : List E, ws.length = m ∧ ∀ rd' : K → Option E, ReadsAt rd' cur xs → WinTabs rd' tabs → OsMemA rd' c b own →
     ReadsAt rd' p ws
 
 theorem fixedAt_cur {o m : ℕ} (h : o + m ≤ xs.length) : FixedAt c b own cur tabs xs (cur * gen ^ o) m :=
@@ -65,12 +67,12 @@ theorem fixedAt_buf0 {j m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osI
 theorem osH_named (hH : OsHA C rd c b own cur tabs xs) {f : FnId} {K : OsKind}
     (hK : osKindOf f = some K) {a r : List E} (hp : K.Pre rd a r)
     (hx : ∀ q ∈ K.spec, FixedAt c b own cur tabs xs (a.getD q.1 0) q.2) : C f a r :=
-  hH.2.2.2.1 f K hK a r hp hx
+  hH.2.2.2.2.1 f K hK a r hp hx
 
 /-- **A special callee holds**. -/
 theorem osH_special (hH : OsHA C rd c b own cur tabs xs) {f : FnId} (hK : osKindOf f = none)
     (a r : List E) : C f a r :=
-  hH.2.2.2.2 f a r hK
+  hH.2.2.2.2.2 f a r hK
 
 /-- **`is_zero` holds on every word**, a named callee of no loads. -/
 theorem osHA_iz : IsZeroC (fun C rd ↦ OsHA C rd c b own cur tabs xs) := fun _ _ hH w ↦
@@ -90,31 +92,24 @@ theorem osHA_izHM {H : CallRel → Reader → Prop} (hH : ∀ C rd, H C rd → O
 
 /-! ## The meanings at the honest arguments -/
 
-theorem five_of {cap : List E} (h : cap.length = 5) :
-    ∃ f0 f1 f2 f3 f4, cap = [f0, f1, f2, f3, f4] := by
-  match cap, h with
-  | [f0, f1, f2, f3, f4], _ => exact ⟨f0, f1, f2, f3, f4, rfl⟩
+/-- `opening_message` with a nonce, on a free reader: its permutations any words, its token
+returned `0`. -/
+theorem omN_pre (hf : rd.free = true) (S : KeccakState) {ms : List E} {t p out nn : E} {n : ℕ}
+    (hl : ms.length = n) (hr : ReadsAt rd p ms) (hn : LoadHolds rd p n nn) (ho : ReadsAt rd out ms) :
+    MeaningOpeningMessage n 1 rd [t, p, out] (omRets S ms (some nn) p (n + 1)) :=
+  ⟨ms, hl, hr, ho, nn, fun _ ↦ hn, _, _, _, MsgR.free hf _ _ _ _ _, rfl⟩
 
-/-- `opening_message` with a nonce. -/
-theorem omN_pre {cap ms : List E} {p out nn : E} {n : ℕ} (hc : cap.length = 5) (hl : ms.length = n)
-    (hr : ReadsAt rd p ms) (hn : LoadHolds rd p n nn) (ho : ReadsAt rd out ms) :
-    MeaningOpeningMessage n 1 rd (cap ++ [p, out]) (omRets cap ms (some nn) p (n + 1)) := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨ms, hl, hr, ho, nn, fun _ ↦ hn, by simp [omRets]⟩
+/-- `squeeze_point_from` on a free reader from the Spec's sponge state `S`: its permutations write their sponges'
+words, the token returned any word past the first squeeze. -/
+theorem spf_pre (hf : rd.free = true) (S : KeccakState) {n : ℕ} {t t' first p : E} (ht : n - 1 = 0 → t' = t)
+    (hr : ReadsAt rd p (first :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)) :
+    MeaningSqueezePointFrom n rd [t, first, p] [t'] :=
+  ⟨_, t', (SqueezesW.free hf (n - 1) S t t' ht).toR, hr, rfl⟩
 
-/-- `squeeze_point_from`. -/
-theorem spf_pre {cap : List E} {first p : E} {n : ℕ} (hc : cap.length = 5)
-    (hr : ReadsAt rd p (first :: ((⟨cap, []⟩ : Fs).squeezeN (n - 1)).1)) :
-    MeaningSqueezePointFrom n rd (cap ++ [first, p]) ((⟨cap, []⟩ : Fs).squeezeN (n - 1)).2.cap := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨hr, rfl⟩
-
-/-- `opening_tail_round`. -/
-theorem tail_pre {cap : List E} {p cl t : E} {pr : E × E} (hc : cap.length = 5)
-    (hr : ReadsAt rd p [pr.1, pr.2]) :
-    MeaningOpeningTailRound rd (cap ++ [p, cl, t]) (tailRets cap p cl pr) := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨pr.1, pr.2, hr, rfl⟩
+/-- `opening_tail_round` on a free reader, at the Spec's sponge state `S`. -/
+theorem tail_pre (hf : rd.free = true) (S : KeccakState) {t p cl x : E} {pr : E × E}
+    (hr : ReadsAt rd p [pr.1, pr.2]) : MeaningOpeningTailRound rd [t, p, cl, x] (tailRets S p cl pr) :=
+  ⟨pr.1, pr.2, hr, _, 0, _, PermR.free hf _ _ _ _ _, rfl⟩
 
 /-- `fold_final_msg`. -/
 theorem ffm_pre {n : ℕ} {m ps : List E} {pm pp : E} (hm : m.length = 2 ^ n) (hp : ps.length = n)
@@ -123,10 +118,6 @@ theorem ffm_pre {n : ℕ} {m ps : List E} {pm pp : E} (hm : m.length = 2 ^ n) (h
   ⟨m, ps, hm, hp, hrm, hrp, rfl⟩
 
 /-! ## The fold rounds -/
-
-theorem roundRets_take_length (fs : List E) (cur cl : E) (w : List E) :
-    ((roundRets fs cur cl w).take 5).length = 5 := by
-  simp [roundRets, Fs.squeeze, capOf]
 
 theorem mul_gen_pow_add (p : E) (a b : ℕ) : p * gen ^ a * gen ^ b = p * gen ^ (a + b) := by
   rw [mul_assoc, ← pow_add]

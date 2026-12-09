@@ -33,13 +33,15 @@ open LeanVM.CostMachine (Op limbs)
 @[expose] public section
 
 /-- **What the readers take from the core**: a memory word within `cW`, a table logarithm within
-`cL`, the entry map's values at most `2^64` (a frame plus one), the lane table's below `2^64`. -/
+`cL`, the entry map's values at most `2^64` (a frame plus one), the lane table's below `2^64`, the
+rows index's below `2^152` (a row's `18` bytes packed). -/
 structure ReadOK {κ : ℕ} (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (pdl₀ : K → ℕ)
     (cW cL : ℕ) : Prop where
   word : ∀ a, wordRC.price d L a ≤ cW
   dl : ∀ x, dlRC.price d dl₀ pdl₀ x ≤ cL
   ent : ∀ k, d.get (Guest.DecodeR.callAddr k) ≤ 2 ^ 64
   lanes : LanesSmall d
+  rows : ∀ pc fp, d.get (rowKey pc fp) < 2 ^ 152
 
 /-- **The reads at the core's numbers**, at every memory: a word `1074`, a logarithm `306` and
 the fallback's `Dl`. -/
@@ -230,26 +232,130 @@ theorem decIvR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
   link_norm
   link_omega
 
-/-- **A run of a site's cells read off a frame** (`fwSitesFrom`), `n` of them. -/
-theorem fwSitesFrom_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
-    (ha : Small a) : ∀ n k, k + n < 2 ^ 62 →
-      Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price d L fo a k n ≤ n * (cW + 1600) + 100
-  | 0, k, _ => by
-    rw [Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price_eq]
+/-! ## The rows index -/
+
+theorem limbs_le_three' {x : ℕ} (h : x < 2 ^ 192) : limbs x ≤ 3 :=
+  (LeanVM.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
+
+/-- A primitive on a number below `2^192` and a word, whose result is at most the first: `27`. -/
+theorem op_le_192 {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 64)
+    (ho : o = .modulo ∨ o = .divide ∨ o = .equal ∨ o = .bitwiseAnd ∨ o = .truncatedSubtract) :
+    op o a b ≤ 27 := by
+  have h1 := limbs_le_three' ha
+  have h2 := limbs_eq_one hb
+  have h3 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.div_le_self a b) ha)
+  have h4 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.and_le_left (n := a) (m := b)) ha)
+  have h5 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.sub_le a b) ha)
+  have h6 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.mul_div_le a b) ha)
+  have h7 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.sub_le a (b * (a / b))) ha)
+  have h8 := limbs_le_three' (show a ^^^ b < 2 ^ 192 from Nat.xor_lt_two_pow ha (by omega))
+  rcases ho with rfl | rfl | rfl | rfl | rfl <;>
+    simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h2, Nat.mul_one, Nat.one_mul] <;>
+    omega
+
+/-- The dictionary's read and write at a key below `2^191`: `28`, `34`. -/
+theorem dict_le_191 {k : ℕ} (hk : k < 2 ^ 191) : Price.dictGet k ≤ 28 ∧ Price.dictSet k ≤ 34 := by
+  have := limbs_le_three' (x := k + 1) (by omega)
+  simp only [Price.dictGet, Price.dictSet, Price.dictCell, fetch, put, A]
+  omega
+
+/-- A row's key: below `2^136`. -/
+theorem rowKey_lt (pc fp : K) : rowKey pc fp < 2 ^ 136 := by
+  have h1 := laneCode_lt64 pc
+  have h2 := laneCode_lt64 fp
+  have ht : tagRows = 2 := rfl
+  rw [rowKey, tagKey_eq (by decide), ht]
+  omega
+
+/-- **A row's key**: two lanes, the tag. -/
+theorem rowKey_c0_le (pc fp : K) : Auto.LeanVM.Guest.DecodeR.rowKey.c0.price pc fp ≤ 250 := by
+  have h1 := laneCode_lt64 pc
+  have h2 := laneCode_lt64 fp
+  have e1 := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
+  have e2 := op_mul_le_128 (a := 2 ^ 64) (b := Guest.Located.laneCode fp) (by norm_num) (by omega)
+    (by omega)
+  have e3 := op_add_le_128 (a := Guest.Located.laneCode pc) (b := 2 ^ 64 * Guest.Located.laneCode fp)
+    (by omega)
+  have e4 := tagKey.priceModel_le (t := tagRows) (m := 3)
+    (k := Guest.Located.laneCode pc + 2 ^ 64 * Guest.Located.laneCode fp) (by decide) (by omega)
+    (by omega)
+  rw [Auto.LeanVM.Guest.DecodeR.rowKey.c0.price_eq, tagKey_c0_eq]
+  link_norm
+  omega
+
+/-- **`n` bytes of a number below `2^152`**: `400` a byte. -/
+theorem unpackBytes_c0_le : ∀ (n c : ℕ), c < 2 ^ 152 → n < 2 ^ 64 →
+    Auto.LeanVM.Guest.DecodeR.unpackBytes.c0.price n c ≤ 400 * n + 100
+  | 0, c, _, _ => by
+    rw [Auto.LeanVM.Guest.DecodeR.unpackBytes.c0.price_eq]
+    have := op_le_192 (o := .equal) (a := 0) (b := 0) (by norm_num) (by norm_num) (by simp)
     simp only [Nat.rec_zero]
-    bound_ops
     link_norm
     omega
-  | n + 1, k, hk => by
-    have := fwSitesFrom_le h fo ha n (k + 1) (by omega)
-    have := siteAt_le ha (k := k) (by omega)
-    have := fwR_le h fo (siteAt_lt14 ha k)
-    rw [Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price_eq]
+  | n + 1, c, hc, hn => by
+    have ih := unpackBytes_c0_le n (c / 256) (Nat.lt_of_le_of_lt (Nat.div_le_self c 256) hc)
+      (by omega)
+    have e1 := op_le_192 (o := .equal) (a := n + 1) (b := 0) (by omega) (by norm_num) (by simp)
+    have e2 := op_le_192 (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by norm_num)
+      (by simp)
+    have e3 := op_le_192 (o := .modulo) (a := c) (b := 256) (by omega) (by norm_num) (by simp)
+    have e4 := op_le_192 (o := .bitwiseAnd) (a := c % 256) (b := 255) (by omega) (by norm_num)
+      (by simp)
+    have e5 := op_le_192 (o := .divide) (a := c) (b := 256) (by omega) (by norm_num) (by simp)
+    rw [Auto.LeanVM.Guest.DecodeR.unpackBytes.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
     link_norm
-    rw [Nat.succ_mul]
     omega
+
+@[simp] theorem length_unpackBytes : ∀ n c, (unpackBytes n c).length = n
+  | 0, _ => rfl
+  | n + 1, c => by rw [unpackBytes, List.length_cons, length_unpackBytes n]
+
+@[simp] theorem length_rowValR (d : Dict) (pc fp : K) : (rowValR d pc fp).length = 18 := by
+  unfold rowValR; split <;> simp
+
+/-- **A row's value off the index**: the key, the read, `18` bytes. -/
+theorem rowValR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (pc fp : K) :
+    Auto.LeanVM.Guest.DecodeR.rowValR.c0.price d pc fp ≤ 9000 := by
+  have hv := h.rows pc fp
+  have e1 := rowKey_c0_le pc fp
+  have e2 := dict_le_191 (Nat.lt_trans (rowKey_lt pc fp) (by norm_num))
+  have e3 := op_le_192 (o := .equal) (a := d.get (rowKey pc fp)) (b := 0) (by omega) (by norm_num)
+    (by simp)
+  have e4 := unpackBytes_c0_le 18 (d.get (rowKey pc fp)) hv (by norm_num)
+  have e5 := replicate_le_closed (0 : UInt8) (n := 18) (by norm_num)
+  rw [Auto.LeanVM.Guest.DecodeR.rowValR.c0.price_eq]
+  split <;> link_norm <;> omega
+
+/-- Digits below `256`, packed: below `256` to their number plus one. -/
+theorem packDigits_lt : ∀ l : List ℕ, (∀ x ∈ l, x < 256) → packDigits 256 l < 256 ^ (l.length + 1)
+  | [], _ => by simp [packDigits]
+  | x :: l, h => by
+    have ih := packDigits_lt l fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
+    have hx := h x List.mem_cons_self
+    rw [packDigits, List.length_cons, pow_succ' 256 (l.length + 1)]
+    omega
+
+/-- **A row's value packed**: below `2^152`. -/
+theorem packRow_lt (v : Vector UInt8 18) : packRow v < 2 ^ 152 := by
+  have h := packDigits_lt (v.toList.map UInt8.toNat) fun x hx ↦ by
+    obtain ⟨b, -, rfl⟩ := List.mem_map.1 hx
+    exact b.toNat_lt
+  simp only [List.length_map, Vector.length_toList] at h
+  unfold packRow
+  exact h.trans_le (by norm_num)
+
+/-- **The rows index the decoder files**, then its tables and its replay: below `2^152`. -/
+theorem rows_replay_lt (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) (L : MemoryImage κ) (Pw : Array E)
+    (S : ℕ) (R : List (Registers K × Vector UInt8 18)) (r : Registers K) (pc fp : K) :
+    (replayR dl₀ prog L Pw S (tablesR (fileRows Dict.empty R) κ prog) r).get (rowKey pc fp) <
+      2 ^ 152 := by
+  rw [get_replayR_rows, get_tablesR_rows, get_fileRows,
+    show Dict.empty.get (rowKey pc fp) = 0 from fresh_empty tagRows _, ite_eq_left rfl]
+  unfold firstRow
+  split
+  · exact packRow_lt _
+  · norm_num
 
 /-! ## Logarithms off the lane table, cells -/
 
@@ -267,6 +373,21 @@ theorem logGTR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) {b : ℕ} (hb : b 
     | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
     | succ k => simp only []; bound_ops; dl_omega
   · dl_omega
+
+/-- `logGTR` of each word of a list. -/
+theorem logGTList_le (h : ReadOK d L dl₀ pdl₀ cW cL) {b : ℕ} (hb : b < 2 ^ 64) :
+    ∀ l : List E, Auto.LeanVM.Guest.DecodeR.logGTList.c0.price d b l ≤ l.length * 700 + 60
+  | [] => by
+    rw [Auto.LeanVM.Guest.DecodeR.logGTList.c0.price_eq]
+    link_norm
+    omega
+  | x :: l => by
+    have := logGTR_le h x hb
+    have := logGTList_le h hb l
+    rw [Auto.LeanVM.Guest.DecodeR.logGTList.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    link_norm
+    omega
 
 /-- The deferred claim off its cells. -/
 theorem deferOfCells_le (cs : List E) :

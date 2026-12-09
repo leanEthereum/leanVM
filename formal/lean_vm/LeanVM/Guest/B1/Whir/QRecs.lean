@@ -36,7 +36,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 covering its queries. -/
 structure LvPos (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) : Prop where
   rate : LvRate σ c lvl lv
-  lp : ∀ a r, WinTabs rd (a.getD 7 0) → a.getD 8 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
+  lp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
   P1 : 1 ≤ 128 / lv.depth
   sq : lv.squeezes = sqCount (128 / lv.depth) lv.queries
@@ -61,19 +61,17 @@ theorem levelsOk_pos {logN : ℕ} : ∀ (lvl : ℕ) (lvs : List OsLv) (cfg : Lis
   | _, _ :: _ :: _, [], h, _, _ => by simp [LevelsOk] at h
   | _, _ :: _ :: _, [_], h, _, _ => by simp [LevelsOk] at h
 
-/-- A level's state at its positions keeps the cells and the values its `level_rate` set, and has five capacity
-cells. -/
+/-- A level's state at its positions keeps the cells and the values its `level_rate` set. -/
 theorem lvPosSt_st (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (Arm.lvPosSt c lvl lv s).lp = (osRates c lvl s).2.lp ∧
-      (Arm.lvPosSt c lvl lv s).rts = (osRates c lvl s).2.rts ∧
-      ∃ f0 f1 f2 f3 f4, (Arm.lvPosSt c lvl lv s).fs = [f0, f1, f2, f3, f4] := by
-  obtain ⟨k, fs, co, cl, h⟩ := osRounds_snd (c := c) true lv.foldsOff lv.folds (osRates c lvl s).2
+      (Arm.lvPosSt c lvl lv s).rts = (osRates c lvl s).2.rts := by
+  obtain ⟨k, tok, co, cl, h⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds (osRates c lvl s).2
   unfold Arm.lvPosSt
   dsimp only
   rw [h]
   split_ifs
-  · exact ⟨rfl, rfl, _, _, _, _, _, rfl⟩
-  · exact ⟨rfl, rfl, _, _, _, _, _, rfl⟩
+  · exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
 
 /-- A level's `level_queries` call receives the cells its `level_rate` set. -/
 theorem osPreQ_lp (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
@@ -100,7 +98,7 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
       QWins rd (lv.depth - lv.capDepth) (σ (.n (osPreQ c lvl lv st).lp)) (gen ^ (lv.queries - 1)) := by
   rw [Arm.osLevel_split, allOk_append, allOk_append] at hok
   obtain ⟨hpre, hsq, -⟩ := hok
-  obtain ⟨hlp, hrts, f0, f1, f2, f3, f4, hfs⟩ := lvPosSt_st c lvl lv st
+  obtain ⟨hlp, hrts⟩ := lvPosSt_st c lvl lv st
   -- the rate's squeezes
   have hoR : AllOk C rd σ (osRates c lvl st).1 := fun s hs ↦ hpre s (by
     simp only [Arm.lvPre, List.mem_append]
@@ -115,9 +113,8 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
   -- the positions' dispatch, on the same cells
   have hc := dispatch_rate hF.rate osPositionsName
     (hsq _ (show _ ∈ (osPositions c lvl (Arm.lvPosSt c lvl lv st)).1 from List.mem_singleton.mpr rfl))
-  rw [hfs] at hc
   have hM := hF.lp _ _ (by simpa using hwt) (by simpa using hS) hc
-  have hm := hM.1
+  obtain ⟨rs, -, -, hm, -⟩ := id hM
   have hcov : lv.queries - 1 + 1 ≤ lv.squeezes * (128 / lv.depth) := by
     have := le_sqCount_mul hF.P1 lv.queries
     have := hF.q0
@@ -126,7 +123,7 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
   have hW := End.qWins_of_lp hF.P1 hcov (by have := hF.q0; omega) hM
   have hpos := sq_positions (rd := rd) (d := lv.depth) (cd := lv.capDepth) (po := 0) (S := lv.squeezes)
     (Q := lv.queries)
-    (w := sqSample (σ (.n (Arm.lvPosSt c lvl lv st).word0)) [σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)])
+    (w := fun j ↦ (σ (.n (Arm.lvPosSt c lvl lv st).word0) :: rs).getD j 0)
     (queries := σ (.n (Arm.lvPosSt c lvl lv st).lp)) (tabs := σ (.n osTabs)) hF.P1 hF.sq
     (fun j hj ↦ by simpa using hm j hj)
   rw [osPreQ_lp, ← hlp]

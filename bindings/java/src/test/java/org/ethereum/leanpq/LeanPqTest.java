@@ -220,6 +220,16 @@ class LeanPqTest {
     }
 
     @Test
+    void warmsMemory() {
+        LeanPq.warmMemory(1 << 20);
+        assertThrows(IllegalArgumentException.class, () -> LeanPq.warmMemory(-1));
+        // Warming does nothing on Windows.
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            assertThrows(LeanPqException.class, () -> LeanPq.warmMemory(Long.MAX_VALUE));
+        }
+    }
+
+    @Test
     void setupKeepsItsFirstThreadCount() {
         // 0, the count aggregating starts the prover with.
         LeanPq.setup(0);

@@ -174,8 +174,9 @@ theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl
   obtain ⟨⟨⟨⟨⟨⟨⟨hbe, hflat⟩, hnd⟩, hni⟩, haddr⟩, halloc⟩, hcall⟩, hloads⟩ := hok
   have hb := stmtsEqb_sound hbe
   intro fp
-  refine ⟨fs fn_idx% «da_verify_cell», fun rd _ hm => ?_⟩
-  obtain ⟨σ, e0, hsym, hh⟩ := da_verify_cell_complete_vals rd (gen ^ b) syms ws hsl hwl (hreads rd hm)
+  refine ⟨fs fn_idx% «da_verify_cell», fun rd hlow hm => ?_⟩
+  obtain ⟨σ, e0, hsym, hh⟩ :=
+    da_verify_cell_complete_vals rd hlow.free_eq (gen ^ b) syms ws hsl hwl (hreads rd hm)
   have hdo : ∀ s ∈ cellPre, B1.DispOk σ s := fun s hs => by
     have := List.all_eq_true.mp hnd s hs
     cases s with

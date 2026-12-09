@@ -242,17 +242,10 @@ pub fn adrs(layer: usize, tree: u64, typ: u8, keypair: u32, word2: u32, word3: u
     out
 }
 
-/// A hasher that has absorbed `P | A`, the start of [`th`].
-pub fn th_hasher<const N: usize>(p: &[u8; N], a: &Adrs) -> Hasher {
-    let mut hasher = Hasher::new();
-    hasher.update(p).update(a);
-    hasher
-}
-
 /// The tweakable hash of leanXMSS and leanSPHINCS, `Th(P, A, x) = Truncate_N(Keccak-256(P | A | x))`: `P` the key's
 /// `N`-byte public parameter (`PK.seed`), `A` a compressed address and `x` the values concatenated, no padding.
 pub fn th<const N: usize>(p: &[u8; N], a: &Adrs, x: &[u8]) -> [u8; N] {
-    truncate(th_hasher(p, a).update(x).finalize())
+    truncate(Hasher::new().update(p).update(a).update(x).finalize())
 }
 
 /// [`th`] over `K` values, concatenated.

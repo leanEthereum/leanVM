@@ -103,9 +103,56 @@ class HSig:
             setattr(self, f, list(kw.get(f, ())))
         self.ghosts = kw.get('ghosts', 0)
         self.gw = list(kw.get('gw', ()))   # own parameter words: (cell, j), ghost `j` the word at the cell (`HSig.gw`)
+        # the token entries `(f, i)`: entry `i` of the field coded `f` (`HSig.tk`, `TK_FIELDS`)
+        self.tk = sorted(set(map(tuple, kw.get('tk', ()))))
 
 
 EMPTY = HSig()
+# `HSig.tk`'s field codes
+TK_FIELDS = ('pre', 'preR', 'preP', 'post', 'postR', 'postP')
+
+
+def view(G, kappa):
+    """`HSig.view`: the entries of kind `kappa` (`False` words, `True` tokens)."""
+    tk = set(G.tk)
+    if kappa:
+        V = HSig(term=G.term, retM=G.retM, retEq=G.retEq, nv=G.nv, gw=G.gw)
+        if not tk:
+            return V
+    else:
+        if not tk:
+            return G
+        V = HSig(**{f: getattr(G, f) for f in HSig.FIELDS}, ghosts=G.ghosts, gw=G.gw)
+    for c, f in enumerate(TK_FIELDS):
+        setattr(V, f, [e for i, e in enumerate(getattr(G, f)) if ((c, i) in tk) == kappa])
+    return V
+
+
+def sigK(kappa, sigOf):
+    """`sigK`: the callees' signatures of the pass of kind `kappa`."""
+    return lambda g: view(sigOf(g), kappa)
+
+
+def own(tok, tv, a):
+    """`kindB`: an atom of the pass's kind, a `load` of a value of that kind, a hint of a word."""
+    if a[0] == 'load':
+        return (a[1] in tv) == tok
+    if a[0] == 'hint':
+        return not tok
+    return True
+
+
+def atK(H, kappa):
+    """`HCert.atK`: the certificate of the pass of kind `kappa` (its parts shared with `H`'s, the reads included)."""
+    A = HCert(view(H.sig, kappa))
+    for k, v in H.__dict__.items():
+        if k != 'sig':
+            setattr(A, k, v)
+    A.tok = kappa
+    if kappa:
+        A.calls, A.rets, A.fas, A.ders, A.gargs = H.callsT, H.retsT, [], [], []
+        A.arms = [atK(a, True) for a in getattr(H, 'arms', [])] if getattr(H, 'arms', None) else getattr(H, 'arms', [])
+    return A
 
 
 class HCert:
@@ -122,6 +169,10 @@ class HCert:
         self.fas = []            # frame run cells guaranteed at return: `(kp, i)`, cell `i` of `frameAddr kp run`
         self.ders = []           # words at cells: value `DB + k` is the word at the cell `ders[k]`
         self.dups = []           # `ite`s (by guard) whose continuation is checked in each branch (`dupB`)
+        self.tv = []             # the values holding a token (`HCert.tv`)
+        self.tok = False         # the pass's kind (`HCert.tok`)
+        self.callsT = []         # the token pass's witnesses (`HCert.callsT`, `retsT`)
+        self.retsT = []
 
 
 def nth(l, n):
@@ -549,6 +600,7 @@ class X:
         self.pows, self.H, self.sigOf, self.params = pows, H, sigOf, params
         self.sig = H.sig
         self.dv, self.hv, self.eqk = set(H.divs), set(H.hvs), set(H.eqs)
+        self.tok, self.tv = getattr(H, 'tok', False), set(getattr(H, 'tv', ()))
         self.solver = solver
         self.path = [('arm',) + SEL] if SEL is not None else []
 
@@ -688,8 +740,14 @@ def runOkD(X, st, Q, ws, i):
         if j is None:
             return None
         F = X.facts(st.env, res)
-        return j if runRun(F, st.eqs, Q, R) or X.subRun(st.env, res, Q, R) else None
+        return j if runRun(F, st.eqs, Q, R) or X.subRun(st.env, res, Q, R) or ptsIn(F, Q, R) else None
     return runOk(X, st, Q, ws, i)
+
+
+def ptsIn(F, Q, R):
+    """`ptsIn`: `Q`'s cells, constant bounds, at most `64`, each a cell of `R` (`ptRun`)."""
+    return constR(Q) and Q[3][1] - Q[2][1] <= 64 and \
+        all(ptRun(F, R, cshift(Q[0], Q[1] * j)) for j in range(Q[2][1], Q[3][1]))
 
 
 def rnOk(X, st, Q, w):
@@ -763,7 +821,7 @@ def ptrROk(X, st, Q, offs, ws, i):
 def reqP(X, st, ms, cs, ws, i):
     for c in cs:
         c2 = instC(ms, c)
-        if c2 is None or i >= len(ws) or not ptOk(X, st, c2, ws[i]):
+        if c2 is None or i >= len(ws) or not ptOkD(X, st, c2, ws[i]):
             return None
         i += 1
     return i
@@ -785,13 +843,20 @@ def runOk1(X, st, Q, ws, i):
     return i + 1 if rnOk(X, st, Q, ws[i]) else None
 
 
-def runOk0(X, st, Q, ws, i):
+def runOkC(X, st, Q, ws, i):
+    """`runOkC`: `cat k` and the parts below and from the constant index `k` (`runOk1` each), else `runOk1`."""
     if i < len(ws) and ws[i][0] == 'cat':
         k = ws[i][1]
         if k >= CAPE:
             return None
         j = runOk1(X, st, (Q[0], Q[1], Q[2], ((), k)), ws, i + 1)
         return None if j is None else runOk1(X, st, (Q[0], Q[1], ((), k), Q[3]), ws, j)
+    return runOk1(X, st, Q, ws, i)
+
+
+def runOk0(X, st, Q, ws, i):
+    if i < len(ws) and ws[i][0] == 'cat':
+        return runOkC(X, st, Q, ws, i)
     if i < len(ws) and ws[i][0] in ('mrg', 'mrgE'):
         S, res = ws[i][1], ws[i][-1]
         lo, hi = Q[2], Q[3]
@@ -806,7 +871,7 @@ def runOk0(X, st, Q, ws, i):
             return None
         j = i + 1
         for r in range(S):
-            j = runOk1(X, st, mrgPart(Q, S, r, ((), lo[1] // S), rt), ws, j)
+            j = runOkC(X, st, mrgPart(Q, S, r, ((), lo[1] // S), rt), ws, j)
             if j is None:
                 return None
         return j
@@ -920,17 +985,10 @@ def derKs(ms):
     return out
 
 
-def derCell(env, c):
-    """`derCell`: a word's cell `[a]·g^d` at `a`'s monomial."""
-    if len(c[0]) == 1 and c[0][0][1] == 1:
-        return cmul(mono(env, c[0][0][0]), ((), c[1]))
-    return c
-
-
 def derWs(X, st, ks, ws, i):
     for k in ks:
         c = nth(X.H.ders, k)
-        if c is None or i >= len(ws) or not ptOk(X, st, derCell(st.env, c), ws[i]):
+        if c is None or i >= len(ws) or not ptOk(X, st, c, ws[i]):
             return None
         i += 1
     return i
@@ -943,9 +1001,7 @@ def derSt(X, ks, st):
     for k in ks:
         c = nth(X.H.ders, k)
         if c is not None:
-            c = derCell(st.env, c)
             st.src[DB + k] = c
-            promoteQ(st, c, (((DB + k, 1),), 0))
     return st
 
 
@@ -1100,6 +1156,9 @@ class Pass:
         self.eqAt(st, a)
         k = a[0]
         X = self.X
+        if not own(X.tok, X.tv, a):
+            self.atomO(st, a)
+            return
         if k == 'load':
             d, p, off = a[1:]
             c = cshift(mono(st.env, p), off)
@@ -1175,6 +1234,24 @@ class Pass:
                     w = S.bit(self, st, c, key) if S is not None else X.H.reads.get(key)
                     if w is None or w[0] == 'fail' or not ptOk(X, st, c, w):
                         self.fail('log2Ceil-bit', key, c, w)
+
+    def atomO(self, st, a):
+        """`atomO`: an atom of the other kind; a `load` names its value as a read would (`hvDef`, `gwDef`, its cell its
+        source), no read checked, no write event."""
+        if a[0] != 'load':
+            return
+        X = self.X
+        d, p, off = a[1:]
+        c = cshift(mono(st.env, p), off)
+        w = X.H.reads.get((d, p, off))
+        if w is not None and w[0] == 'ev' and d in X.hv:
+            p2 = st.sv.get(w[1])
+            if p2 is not None and p2[0] == c:
+                st.define(d, p2[1])
+        if getattr(X.sig, 'gw', None):
+            gw_def(st, X.sig.gw, c, d)
+        if d not in st.src:
+            st.src[d] = c
 
     # -- calls
     def call(self, st, g, args, rets):
@@ -1679,7 +1756,7 @@ def values(params, body):
                  'assertInK': 2, 'touch': 2, 'frameAddr': 1}.get(a[0], 0)
             out.update(a[1:1 + n])
             if a[0] == 'keccak':
-                out.update(a[1]); out.update(a[2])
+                out.update(a[1]); out.add(a[2]); out.update(a[3])
             elif a[0] == 'frameAddr':
                 out.update(a[2])
         elif k in ('ite', 'match'):
@@ -1756,13 +1833,17 @@ def zeroEq(st, c):
     return st
 
 
-def dupB(ds, ss):
-    """`dupB`: a top-level `ite` whose guard is listed takes its continuation into each branch."""
+def dupB(ds, ss, n=None):
+    """`dupN`: a top-level `ite` whose guard is listed takes its continuation into each branch, and so on in the
+    branches, `len(ds)` levels deep."""
+    n = len(ds) if n is None else n
+    if not n:
+        return list(ss)
     out = []
     for i, s in enumerate(ss):
         if s[0] == 'ite' and s[1] in ds:
             rest = list(ss[i + 1:])
-            return out + [('ite', s[1], list(s[2]) + rest, list(s[3]) + rest)]
+            return out + [('ite', s[1], dupB(ds, list(s[2]) + rest, n - 1), dupB(ds, list(s[3]) + rest, n - 1))]
         out.append(s)
     return out
 

@@ -8,11 +8,12 @@
 module
 
 import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
 import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.B1.Main.RelAtInP
-public import LeanVM.Guest.B1.Main.MainPops
+public import LeanVM.Guest.B1.Main.SpliceS
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.Budget.BoundedL
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Da.LevelsComplete
@@ -71,6 +72,7 @@ theorem popS_atoms {ss : List Stmt} (h : ss.all isAtomS = true) : ∀ x ∈ ss.f
     | hint hh =>
       cases hh with
       | witness s d => simp only [Main.Stmt.popS, Option.some.injEq] at hx; rw [← hx]; rfl
+      | keccakFree s => simp only [Main.Stmt.popS, Option.some.injEq] at hx; rw [← hx]; rfl
       | _ => simp [Main.Stmt.popS] at hx
     | _ => simp [Main.Stmt.popS] at hx
   | _ => simp [isAtomS] at this
@@ -113,6 +115,10 @@ theorem blockPops_wit {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
           simp only [Main.Stmt.popS, Option.some.injEq, Prod.mk.injEq] at hpop
           obtain ⟨rfl, rfl⟩ := hpop
           exact hg _ (Da.mem_atomsIn hst) v hv
+        | keccakFree s =>
+          simp [Main.Stmt.popS] at hpop
+          rw [hpop.2] at hv
+          cases hv
         | _ => simp [Main.Stmt.popS] at hpop
       | _ => simp [Main.Stmt.popS] at hpop
     | _ => simp [Main.Stmt.popS] at hpop

@@ -15,8 +15,9 @@ import LeanVM.Guest.Bridge.Pair
 
 `witChk_sound`: on a path of a checked body, a witness hint's stack values, and its heap pointer
 unless at a hint-only cell, are at their cells of the context's map in the frame. `ptrOk_sound`: a heap
-pointer the spine pins is allocated on the path or loaded through by it, and loaded through at
-offset `0` or written through from offset `0` by a heap hint on it.
+pointer the spine and its branches' arms pin is allocated on the path or loaded through by it, and loaded
+through at offset `0` or written through from offset `0` by a heap hint on it (`pins_sound`: an atom on
+the spine, or in every arm of one of its branches, is on the path).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -54,34 +55,49 @@ theorem witChk_sound {X : AlignCtx} {n : ℕ} {body : List Stmt}
     · exact Or.inl (hcell v h)
     · exact Or.inr ⟨v, off, len, rfl, rfl, h⟩
 
+/-- An atom `pins` names is on every returning path. -/
+theorem pins_sound {body : List Stmt} {t : Atom → Bool} (h : pins (spine body) (armSpines body) t = true)
+    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) : ∃ a, t a = true ∧ Ev.atom a ∈ es := by
+  simp only [pins, Bool.or_eq_true, List.any_eq_true, List.all_eq_true] at h
+  rcases h with ⟨a, ha, ht⟩ | ⟨g, hg, hall⟩
+  · exact ⟨a, ht, spine_on_path body hw a ha⟩
+  · obtain ⟨arm, harm, hin⟩ := armSpines_on_path body hw g hg
+    obtain ⟨a, ha, ht⟩ := hall arm harm
+    exact ⟨a, ht, hin a ha⟩
+
 /-- **A pinned heap pointer on a path**: allocated on it or loaded through by it, and loaded
 through at offset `0` or written through from offset `0` by a heap hint on it. -/
-theorem ptrOk_sound {body : List Stmt} {p : V} (hp : ptrOk (spine body) p = true) {es : List Ev} {vs : List V}
-    (hw : walk σ body = .ret es vs) :
+theorem ptrOk_sound {body : List Stmt} {p : V} (hp : ptrOk (spine body) (armSpines body) p = true) {es : List Ev}
+    {vs : List V} (hw : walk σ body = .ret es vs) :
     (p ∈ allocDsts es ∨ ∃ d off, Ev.atom (.load d p off) ∈ es) ∧
       ((∃ d, Ev.atom (.load d p 0) ∈ es) ∨ ∃ a len, Ev.atom a ∈ es ∧ atomHeapDest? a = some (p, 0, len + 1)) := by
-  simp only [ptrOk, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq] at hp
+  simp only [ptrOk, Bool.and_eq_true, Bool.or_eq_true] at hp
   obtain ⟨h1, h2⟩ := hp
   refine ⟨?_, ?_⟩
-  · rcases h1 with ⟨a, ha, hal⟩ | ⟨a, ha, hl⟩
-    · exact Or.inl (allocDsts_of_mem (spine_on_path body hw a ha) hal)
-    · cases a with
+  · rcases h1 with h | h
+    · obtain ⟨a, ha, hal⟩ := List.any_eq_true.mp h
+      exact Or.inl (allocDsts_of_mem (spine_on_path body hw a ha) (beq_iff_eq.mp hal))
+    · obtain ⟨a, hl, ha⟩ := pins_sound h hw
+      cases a with
       | load d q off =>
-        simp only [loadPtr, Option.some.injEq] at hl
+        simp only [loadPtr, beq_iff_eq, Option.some.injEq] at hl
         subst hl
-        exact Or.inr ⟨d, off, spine_on_path body hw _ ha⟩
+        exact Or.inr ⟨d, off, ha⟩
       | _ => simp [loadPtr] at hl
-  · rcases h2 with ⟨a, ha, hl⟩ | ⟨a, ha, hh⟩
-    · cases a with
+  · rcases h2 with h | h
+    · obtain ⟨a, hl, ha⟩ := pins_sound h hw
+      cases a with
       | load d q off =>
         cases off with
         | zero =>
-          simp only [loadPtr0, Option.some.injEq] at hl
+          simp only [loadPtr0, beq_iff_eq, Option.some.injEq] at hl
           subst hl
-          exact Or.inl ⟨d, spine_on_path body hw _ ha⟩
+          exact Or.inl ⟨d, ha⟩
         | succ _ => simp [loadPtr0] at hl
       | _ => simp [loadPtr0] at hl
-    · unfold heapPtr0 at hh
+    · obtain ⟨a, ha, hh⟩ := List.any_eq_true.mp h
+      rw [beq_iff_eq] at hh
+      unfold heapPtr0 at hh
       split at hh
       · rename_i q len hq
         cases hh

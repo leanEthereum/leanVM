@@ -93,15 +93,15 @@ theorem l0HalfT_atoms (z R F : ℕ) (x : V) (b j r : ℕ) : AllAtoms (l0HalfT z 
 
 theorem l0RowA_atoms (z : ℕ) : AllAtoms (l0RowA z) := by
   unfold l0RowA
-  exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append (l0PrepT_atoms _ _)
-    (oqPadT_atoms _)) (oqLeafT_atoms _ _ _ _)) (by l0_atoms)) (allAtoms_map_flatten fun _ _ ↦
+  exact allAtoms_append (allAtoms_append (allAtoms_append (l0PrepT_atoms _ _)
+    (oqLeafT_atoms _ _ _)) (by l0_atoms)) (allAtoms_map_flatten fun _ _ ↦
       allAtoms_append (l0LoadsT_atoms _ _ _ _ _) (l0HalfT_atoms _ _ _ _ _ _ _))
 
 theorem l0RowsA_atoms (z : ℕ) : AllAtoms (l0RowsA z) := by
   unfold l0RowsA
-  exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
-    (allAtoms_append (l0PrepT_atoms _ _) (oqPadT_atoms _)) (oqLeafT_atoms _ _ _ _))
-    (l0PrepT_atoms _ _)) (oqLeafT_atoms _ _ _ _)) (by l0_atoms))
+  exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
+    (allAtoms_append (l0PrepT_atoms _ _) (oqLeafT_atoms _ _ _))
+    (l0PrepT_atoms _ _)) (oqLeafT_atoms _ _ _)) (by l0_atoms))
     (allAtoms_map_flatten fun _ _ ↦ allAtoms_append (allAtoms_append
       (l0LoadsT_atoms _ _ _ _ _) (l0HalfT_atoms _ _ _ _ _ _ _)) (l0HalfT_atoms _ _ _ _ _ _ _))
 
@@ -187,16 +187,15 @@ theorem l0Prep_sound {z b : ℕ} (hz : z < 32)
 /-- The leaf's shape is level 0's. -/
 theorem l0Oq_rowShape : l0Oq.RowShape := Or.inl ⟨rfl, rfl⟩
 
-/-- **The leaf hash**: with the padding run `1, 0, 0, 0, 0` at `pr`, the digest is the row's,
+/-- **The leaf hash**: in a table of at most `2^30` rows, the digest is the row's,
 `digestHalves (merkleLeafDigest (l0Row z b σ))`. -/
-theorem l0Leaf_sound {z b pr kL : ℕ} (hz : z < 32)
+theorem l0Leaf_sound {z b kL : ℕ} (hz : z < 32) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
     (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
-    (hL : ∀ a, Stmt.atom a ∈ oqLeafT l0Oq (l0Pk z b) pr kL → a.Holds rd σ)
-    (hpad : σ (.n pr) = word 1 0) (hzr : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) :
+    (hL : ∀ a, Stmt.atom a ∈ oqLeafT l0Oq (l0Pk z b) kL → a.Holds rd σ) :
     (σ (.n (l0Dig kL)), σ (.n (l0Dig kL + 1))) =
       digestHalves (merkleLeafDigest (l0Row z b σ)) := by
   have hn : l0Oq.ncells = 32 := rfl
-  have h := oqLeaf_sound l0Oq_rowShape hL hpad hzr
+  exact oqLeaf_sound l0Oq_rowShape hf hrows hL
     (cs := (List.range 32).map fun c ↦
       E.ofLimbs ((l0Row z b σ).getD (2 * c) 0) ((l0Row z b σ).getD (2 * c + 1) 0))
     (by simp [hn])
@@ -205,10 +204,6 @@ theorem l0Leaf_sound {z b pr kL : ℕ} (hz : z < 32)
       rw [(l0Prep_sound hz hP).2 j hj]
       simp [List.getD_eq_getElem?_getD, hj])
     (cellsBytes_packed _ 32 (by rw [length_l0Row (by omega)]))
-  have e1 : oqOut l0Oq kL (l0Oq.B - 1) 1 = l0Dig kL + 1 := by
-    simp [l0Dig, oqOut, oqBs, Oq.B, Oq.ncells, Oq.I, l0Oq, rate]
-  rw [e1] at h
-  exact h
 
 /-! ## The fold -/
 
@@ -354,16 +349,16 @@ def L0RowOk (rd : Reader) (z : ℕ) (coefs x : E) (row : List K) (d0 d1 v : E) :
       v = foldRowE (lanesOf 1 row) x rounds
 
 /-- A row's pieces give `L0RowOk`: its cells, its leaf hash and its part of the fold. -/
-theorem l0RowOk_of {z R F : ℕ} (hz : z < 32) {coefs x : V} {b r pr kL : ℕ}
+theorem l0RowOk_of {z R F : ℕ} (hz : z < 32)
+    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {coefs x : V} {b r kL : ℕ}
     (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
-    (hL : ∀ a, Stmt.atom a ∈ oqLeafT l0Oq (l0Pk z b) pr kL → a.Holds rd σ)
-    (hpad : σ (.n pr) = word 1 0) (hzr : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
+    (hL : ∀ a, Stmt.atom a ∈ oqLeafT l0Oq (l0Pk z b) kL → a.Holds rd σ)
     (hLd : ∀ j < 6, ∀ a, Stmt.atom a ∈ l0LoadsT z R F coefs j → a.Holds rd σ)
     (hH : ∀ j < 6, ∀ a, Stmt.atom a ∈ l0HalfT z R F x b j r → a.Holds rd σ) :
     L0RowOk rd z (σ coefs) (σ x) (l0Row z b σ) (σ (.n (l0Dig kL))) (σ (.n (l0Dig kL + 1)))
       (σ (.n (l0Val z R F r))) := by
   obtain ⟨hRA, hv⟩ := l0Fold_sound hz hLd hH (l0Prep_sound hz hP).1
-  exact ⟨length_l0Row (by omega) b σ, take_l0Row z b σ, l0Leaf_sound hz hP hL hpad hzr,
+  exact ⟨length_l0Row (by omega) b σ, take_l0Row z b σ, l0Leaf_sound hz hf hrows hP hL,
     _, by simp [l0Rounds], hRA, hv⟩
 
 theorem mem_l0RoundsT {α : Type} {f : ℕ → List α} {j : ℕ} (hj : j < 6) {a : α} (h : a ∈ f j) :
@@ -373,13 +368,10 @@ theorem mem_l0RoundsT {α : Type} {f : ℕ → List α} {j : ℕ} (hj : j < 6) {
 /-! ### Where a piece's atoms sit in the bodies -/
 
 theorem mem_l0RowA_prep {z : ℕ} {s : Stmt} (h : s ∈ l0PrepT z 2) : s ∈ l0RowA z := by
-  simp only [l0RowA, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inl h)))
-
-theorem mem_l0RowA_pad {z : ℕ} {s : Stmt} (h : s ∈ oqPadT (l0K1 z 2)) : s ∈ l0RowA z := by
-  simp only [l0RowA, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+  simp only [l0RowA, List.mem_append]; exact Or.inl (Or.inl (Or.inl h))
 
 theorem mem_l0RowA_leaf {z : ℕ} {s : Stmt}
-    (h : s ∈ oqLeafT l0Oq (l0Pk z 2) (l0K1 z 2) (l0K1 z 2 + 5)) : s ∈ l0RowA z := by
+    (h : s ∈ oqLeafT l0Oq (l0Pk z 2) (l0K1 z 2)) : s ∈ l0RowA z := by
   simp only [l0RowA, List.mem_append]; exact Or.inl (Or.inl (Or.inr h))
 
 theorem mem_l0RowA_point (z : ℕ) : Stmt.atom (.load (.n (l0X1 z)) (.n 1) 0) ∈ l0RowA z := by
@@ -393,18 +385,15 @@ theorem mem_l0RowA_round {z j : ℕ} (hj : j < 6) {s : Stmt}
 theorem mem_l0RowsA_prep0 {z : ℕ} {s : Stmt} (h : s ∈ l0PrepT z 3) : s ∈ l0RowsA z := by
   simp only [l0RowsA, List.mem_append]; tauto
 
-theorem mem_l0RowsA_pad {z : ℕ} {s : Stmt} (h : s ∈ oqPadT (l0K1 z 3)) : s ∈ l0RowsA z := by
-  simp only [l0RowsA, List.mem_append]; tauto
-
 theorem mem_l0RowsA_leaf0 {z : ℕ} {s : Stmt}
-    (h : s ∈ oqLeafT l0Oq (l0Pk z 3) (l0K1 z 3) (l0K1 z 3 + 5)) : s ∈ l0RowsA z := by
+    (h : s ∈ oqLeafT l0Oq (l0Pk z 3) (l0K1 z 3)) : s ∈ l0RowsA z := by
   simp only [l0RowsA, List.mem_append]; tauto
 
 theorem mem_l0RowsA_prep1 {z : ℕ} {s : Stmt} (h : s ∈ l0PrepT z (l0B1 z)) : s ∈ l0RowsA z := by
   simp only [l0RowsA, List.mem_append]; tauto
 
 theorem mem_l0RowsA_leaf1 {z : ℕ} {s : Stmt}
-    (h : s ∈ oqLeafT l0Oq (l0Pk z (l0B1 z)) (l0K1 z 3) (l0K1 z (l0B1 z))) : s ∈ l0RowsA z := by
+    (h : s ∈ oqLeafT l0Oq (l0Pk z (l0B1 z)) (l0K1 z (l0B1 z))) : s ∈ l0RowsA z := by
   simp only [l0RowsA, List.mem_append]; tauto
 
 theorem mem_l0RowsA_points {z : ℕ} {s : Stmt}
@@ -419,46 +408,45 @@ theorem mem_l0RowsA_round {z j : ℕ} (hj : j < 6) {s : Stmt}
 
 /-- **`level0_row`'s atoms** at `z` zero lanes: the point `x` is read at the query's cell `0`,
 and the row's leaf digest and fold at `x` are `L0RowOk`'s. -/
-theorem l0RowA_sound {z : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0RowA z → a.Holds rd σ) :
+theorem l0RowA_sound {z : ℕ} (hz : z < 32) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (hA : ∀ a, Stmt.atom a ∈ l0RowA z → a.Holds rd σ) :
     LoadHolds rd (σ (.n 1)) 0 (σ (.n (l0X1 z))) ∧
-      L0RowOk rd z (σ (.n 0)) (σ (.n (l0X1 z))) (l0Row z 2 σ) (σ (.n (l0Dig (l0K1 z 2 + 5))))
-        (σ (.n (l0Dig (l0K1 z 2 + 5) + 1))) (σ (.n (l0Val z 1 (l0F1 z) 0))) := by
-  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := l0K1 z 2) fun a ha ↦
-    hA a (mem_l0RowA_pad ha)
-  exact ⟨hA _ (mem_l0RowA_point z), l0RowOk_of hz (fun a ha ↦ hA a (mem_l0RowA_prep ha))
-    (fun a ha ↦ hA a (mem_l0RowA_leaf ha)) hpadA.1 hpadA.2
+      L0RowOk rd z (σ (.n 0)) (σ (.n (l0X1 z))) (l0Row z 2 σ) (σ (.n (l0Dig (l0K1 z 2))))
+        (σ (.n (l0Dig (l0K1 z 2) + 1))) (σ (.n (l0Val z 1 (l0F1 z) 0))) := by
+  exact ⟨hA _ (mem_l0RowA_point z), l0RowOk_of hz hf hrows (fun a ha ↦ hA a (mem_l0RowA_prep ha))
+    (fun a ha ↦ hA a (mem_l0RowA_leaf ha))
     (fun j hj a ha ↦ hA a (mem_l0RowA_round hj (List.mem_append_left _ ha)))
     (fun j hj a ha ↦ hA a (mem_l0RowA_round hj (List.mem_append_right _ ha)))⟩
 
 /-- **`level0_rows`' atoms** at `z` zero lanes: each row's point is read at its query's cell `0`,
 and its leaf digest and fold at the point are `L0RowOk`'s. -/
-theorem l0RowsA_sound {z : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0RowsA z → a.Holds rd σ) :
+theorem l0RowsA_sound {z : ℕ} (hz : z < 32) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (hA : ∀ a, Stmt.atom a ∈ l0RowsA z → a.Holds rd σ) :
     LoadHolds rd (σ (.n 1)) 0 (σ (.n (l0X2 z))) ∧
       LoadHolds rd (σ (.n 2)) 0 (σ (.n (l0X2 z + 1))) ∧
-      L0RowOk rd z (σ (.n 0)) (σ (.n (l0X2 z))) (l0Row z 3 σ) (σ (.n (l0Dig (l0K1 z 3 + 5))))
-        (σ (.n (l0Dig (l0K1 z 3 + 5) + 1))) (σ (.n (l0Val z 2 (l0F2 z) 0))) ∧
+      L0RowOk rd z (σ (.n 0)) (σ (.n (l0X2 z))) (l0Row z 3 σ) (σ (.n (l0Dig (l0K1 z 3))))
+        (σ (.n (l0Dig (l0K1 z 3) + 1))) (σ (.n (l0Val z 2 (l0F2 z) 0))) ∧
       L0RowOk rd z (σ (.n 0)) (σ (.n (l0X2 z + 1))) (l0Row z (l0B1 z) σ)
         (σ (.n (l0Dig (l0K1 z (l0B1 z))))) (σ (.n (l0Dig (l0K1 z (l0B1 z)) + 1)))
         (σ (.n (l0Val z 2 (l0F2 z) 1))) := by
-  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := l0K1 z 3) fun a ha ↦
-    hA a (mem_l0RowsA_pad ha)
   refine ⟨hA _ (mem_l0RowsA_points (List.mem_cons_self ..)),
     hA _ (mem_l0RowsA_points (List.mem_cons_of_mem _ (List.mem_cons_self ..))), ?_, ?_⟩
-  · exact l0RowOk_of hz (fun a ha ↦ hA a (mem_l0RowsA_prep0 ha))
-      (fun a ha ↦ hA a (mem_l0RowsA_leaf0 ha)) hpadA.1 hpadA.2
+  · exact l0RowOk_of hz hf hrows (fun a ha ↦ hA a (mem_l0RowsA_prep0 ha))
+      (fun a ha ↦ hA a (mem_l0RowsA_leaf0 ha))
       (fun j hj a ha ↦ hA a (mem_l0RowsA_round hj
         (List.mem_append_left _ (List.mem_append_left _ ha))))
       (fun j hj a ha ↦ hA a (mem_l0RowsA_round hj
         (List.mem_append_left _ (List.mem_append_right _ ha))))
-  · exact l0RowOk_of hz (fun a ha ↦ hA a (mem_l0RowsA_prep1 ha))
-      (fun a ha ↦ hA a (mem_l0RowsA_leaf1 ha)) hpadA.1 hpadA.2
+  · exact l0RowOk_of hz hf hrows (fun a ha ↦ hA a (mem_l0RowsA_prep1 ha))
+      (fun a ha ↦ hA a (mem_l0RowsA_leaf1 ha))
       (fun j hj a ha ↦ hA a (mem_l0RowsA_round hj
         (List.mem_append_left _ (List.mem_append_left _ ha))))
       (fun j hj a ha ↦ hA a (mem_l0RowsA_round hj (List.mem_append_right _ ha)))
 
 /-- **`level0_row`'s body** at `z` zero lanes: it returns its row's leaf digest, the row's point
 read at the query's cell `0` and its fold at the query's cell `qFold`. -/
-theorem l0Row_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
+theorem l0Row_holds {C : CallRel} {z : ℕ} (hz : z < 32)
+    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rets : List E}
     (h : Stmt.HoldsList C rd σ (l0RowT z) False (fun rs ↦ rs = rets)) :
     ∃ d0 d1 x v, rets = [d0, d1] ∧ LoadHolds rd (σ (.n 1)) 0 x ∧
       LoadHolds rd (σ (.n 1)) qFold v ∧ L0RowOk rd z (σ (.n 0)) x (l0Row z 2 σ) d0 d1 v := by
@@ -467,14 +455,15 @@ theorem l0Row_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
   obtain ⟨hA, hT⟩ := h
   simp only [l0RowE, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hT
   obtain ⟨hst, c0, c1, rfl⟩ := hT
-  obtain ⟨hx, hok⟩ := l0RowA_sound hz hA
+  obtain ⟨hx, hok⟩ := l0RowA_sound hz hf hrows hA
   refine ⟨_, _, _, _, rfl, hx, hst, ?_⟩
   rw [c0, c1]
   exact hok
 
 /-- **`level0_rows`' body** at `z` zero lanes: it returns each row's leaf digest, the row's point
 read at its query's cell `0` and its fold at that query's cell `qFold`. -/
-theorem l0Rows_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
+theorem l0Rows_holds {C : CallRel} {z : ℕ} (hz : z < 32)
+    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rets : List E}
     (h : Stmt.HoldsList C rd σ (l0RowsT z) False (fun rs ↦ rs = rets)) :
     ∃ a0 a1 b0 b1 x0 v0 x1 v1, rets = [a0, a1, b0, b1] ∧
       LoadHolds rd (σ (.n 1)) 0 x0 ∧ LoadHolds rd (σ (.n 1)) qFold v0 ∧
@@ -486,7 +475,7 @@ theorem l0Rows_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
   obtain ⟨hA, hT⟩ := h
   simp only [l0RowsE, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hT
   obtain ⟨hs0, hs1, c0, c1, c2, c3, rfl⟩ := hT
-  obtain ⟨hx0, hx1, hok0, hok1⟩ := l0RowsA_sound hz hA
+  obtain ⟨hx0, hx1, hok0, hok1⟩ := l0RowsA_sound hz hf hrows hA
   refine ⟨_, _, _, _, _, _, _, _, rfl, hx0, hs0, hx1, hs1, ?_, ?_⟩
   · rw [c0, c1]; exact hok0
   · rw [c2, c3]; exact hok1
@@ -512,7 +501,9 @@ structure L0All (P : Program) (row rows : List FnId) : Prop where
 `[coefs, query]` returning `[d0, d1]` it reads the row's point `x` at the query's cell `0` and
 its fold `v` at the query's cell `qFold`, with `L0RowOk` of the row in the callee's frame. -/
 theorem l0Row_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V)
-    {row rows : List FnId} {z : ℕ} (hz : z < 32) (hfn : L0FnsP P row rows z) {coefs query d0 d1 : E}
+    {row rows : List FnId} {z : ℕ} (hz : z < 32)
+    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hfn : L0FnsP P row rows z)
+    {coefs query d0 d1 : E}
     (h : C (row.getD z 1) [coefs, query] [d0, d1]) :
     ∃ x v, LoadHolds rd query 0 x ∧ LoadHolds rd query qFold v ∧
       L0RowOk rd z coefs x (l0Row z 2 (V (row.getD z 1) [coefs, query] [d0, d1])) d0 d1 v := by
@@ -522,7 +513,7 @@ theorem l0Row_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P 
   cases hfn'
   rw [hbr] at hb
   rw [hpr] at hp
-  obtain ⟨e0, e1, x, v, he, hx, hv, hok⟩ := l0Row_holds hz hb
+  obtain ⟨e0, e1, x, v, he, hx, hv, hok⟩ := l0Row_holds hz hf hrows hb
   simp only [l0RowParams, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp he
   obtain ⟨rfl, rfl⟩ := he
   rw [hp.2] at hx hv
@@ -533,7 +524,8 @@ theorem l0Row_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P 
 `[coefs, qa, qb]` it reads each row's point at its query's cell `0` and its fold at that query's
 cell `qFold`, with `L0RowOk` of each row in the callee's frame. -/
 theorem l0Rows_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V)
-    {row rows : List FnId} {z : ℕ} (hz : z < 32) (hfn : L0FnsP P row rows z)
+    {row rows : List FnId} {z : ℕ} (hz : z < 32)
+    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hfn : L0FnsP P row rows z)
     {coefs qa qb a0 a1 b0 b1 : E} (h : C (rows.getD z 1) [coefs, qa, qb] [a0, a1, b0, b1]) :
     ∃ x0 v0 x1 v1, LoadHolds rd qa 0 x0 ∧ LoadHolds rd qa qFold v0 ∧
       LoadHolds rd qb 0 x1 ∧ LoadHolds rd qb qFold v1 ∧
@@ -548,7 +540,7 @@ theorem l0Rows_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P
   rw [hbr] at hb
   rw [hpr] at hp
   obtain ⟨e0, e1, e2, e3, x0, v0, x1, v1, he, hx0, hv0, hx1, hv1, hok0, hok1⟩ :=
-    l0Rows_holds hz hb
+    l0Rows_holds hz hf hrows hb
   simp only [l0RowsParams, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp he
   obtain ⟨rfl, rfl, rfl, rfl⟩ := he
   rw [hp.2.1] at hx0 hv0

@@ -134,6 +134,13 @@ pub enum Error {
         reason: String,
     },
 
+    /// `warm_memory` could not reserve the memory.
+    #[error("cannot allocate {bytes} bytes to warm memory")]
+    WarmMemory {
+        /// The bytes asked for.
+        bytes: usize,
+    },
+
     /// The bytes do not start with an aggregate proof's deferred claim. A damaged proof past it is [`Error::AggregateRejected`].
     #[error("malformed aggregate: the bytes are not a leanVM aggregate proof")]
     MalformedAggregate,

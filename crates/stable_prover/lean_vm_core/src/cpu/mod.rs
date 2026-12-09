@@ -136,8 +136,8 @@ fn keccak_output_claim(
 }
 
 /// Prove the program on `public_input` and `witness` ([`execute`]) at the PCS rate `2^-log_inv_rate`: run it, commit
-/// its witness, and prove, in transcript order, the bus, the table sumcheck, the public input's binding, the Keccak
-/// reduction and the opening. Returns the proof and the run's [`Stats`], or why no proof was made.
+/// its witness, and prove, in transcript order, the bus, the table sumcheck, the public input's binding, the shift
+/// sumcheck, the Keccak reduction and the opening. Returns the proof and the run's [`Stats`], or why no proof was made.
 #[tracing::instrument(name = "Prove", skip_all, fields(log_inv_rate))]
 pub fn prove(
     program: &Program,
@@ -214,7 +214,7 @@ fn prove_execution(
     let output = crate::stage!("Keccak shift", || {
         keccak_output_claim(&mut ps, &table_claims, &w.columns())
     });
-    // The output words' last reader was the shift sumcheck.
+    // The virtual columns' last reader was the shift sumcheck.
     drop(std::mem::take(&mut w.virt));
     let slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
 
@@ -231,7 +231,7 @@ fn prove_execution(
 
 /// Everything the PCS has to open, in the order that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// `KECCAK` output lanes', which go to the reduction), then the two public-input limb
+/// virtual `KECCAK` columns', which go to the shift sumcheck or the verifier), then the two public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order. The opening needs only each claim's column and point: the values were
 /// sent with the claims, or are the verifier's own.
@@ -244,7 +244,7 @@ fn finish_claims(
     let bus = bus_claims.into_iter().map(|c| (c.col, c.point));
     let tables = (0..tables::N_TABLES).flat_map(|t| {
         (GLOBAL_COLUMN_BASES[t]..GLOBAL_COLUMN_BASES[t] + TABLE_WIDTHS[t])
-            // the Keccak reduction's claim on the output (`keccak_output_claim`)
+            // the shift sumcheck's (`keccak_output_claim`), or the verifier's own
             .filter(|&col| !keccak_value(col).is_some_and(KeccakLane::is_virtual))
             .map(move |col| (col, table_claims[t].chi.clone()))
     });
@@ -636,11 +636,11 @@ mod tests {
     #[test]
     fn flagged_keccak_rows_prove() {
         let pi = [w(7), w(11)];
-        let p: Vec<u8> = (0..18u8).map(|i| i * 13 + 5).collect();
-        let v: Vec<u8> = (0..18u8).map(|i| i * 29 + 1).collect();
-        let sib1: Vec<u8> = (0..18u8).map(|i| i * 31 + 7).collect();
-        let sib2: Vec<u8> = (0..18u8).map(|i| i * 37 + 11).collect();
-        let r: Vec<u8> = (0..18u8).map(|i| i * 41 + 3).collect();
+        let p: Vec<u8> = (0..18u32).map(|i| (i * 13 + 5) as u8).collect();
+        let v: Vec<u8> = (0..18u32).map(|i| (i * 29 + 1) as u8).collect();
+        let sib1: Vec<u8> = (0..18u32).map(|i| (i * 31 + 7) as u8).collect();
+        let sib2: Vec<u8> = (0..18u32).map(|i| (i * 37 + 11) as u8).collect();
+        let r: Vec<u8> = (0..18u32).map(|i| (i * 41 + 3) as u8).collect();
         let (e, i, j) = (0x0102_0304u32, 5u32, 1u32);
         let adrs = |typ: u8, kp: u32, w2: u32, w3: u32| {
             let mut a = vec![0u8; 9];

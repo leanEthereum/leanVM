@@ -214,8 +214,14 @@ theorem cellsAtK_eq (X : AlignCtx) (o1 o2 o3 : ℕ) (d p : V) (off : ℕ) :
   rw [locAtK_eq, locAtK_eq]
   cases Nat.beq (X.locAt p.idx) o1 <;> cases Nat.beq off o2 <;> cases Nat.beq (X.locAt d.idx) o3 <;> rfl
 
-theorem scanStepK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (r : Zip → Option (Zip × Bool)) (z : Zip) :
-    scanStepK P o1 o2 o3 r z = scanStep P o1 o2 o3 r z := by
+theorem cellsTK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (t : Bool) (d p : V) (off : ℕ) :
+    cellsTK P o1 o2 o3 t d p off = (cellsAt P.X o1 o2 o3 d p off && (isTvL P.tv d == t)) := by
+  unfold cellsTK
+  rw [cellsAtK_eq]
+  cases cellsAt P.X o1 o2 o3 d p off <;> cases isTvL P.tv d <;> cases t <;> rfl
+
+theorem scanStepK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (t : Bool) (r : Zip → Option (Zip × Bool)) (z : Zip) :
+    scanStepK P o1 o2 o3 t r z = scanStep P o1 o2 o3 t r z := by
   obtain ⟨up, k, cur⟩ := z
   cases cur with
   | nil => rfl
@@ -224,21 +230,21 @@ theorem scanStepK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (r : Zip → Option (Zip × 
     | atom a =>
       cases a with
       | load d p off =>
-        change scanLoadK P o1 o2 o3 r up k ss d p off = _
+        change scanLoadK P o1 o2 o3 t r up k ss d p off = _
         unfold scanLoadK
-        rw [cellsAtK_eq, isReadK_eq, nL_eqK,
+        rw [cellsTK_eq, isReadK_eq, nL_eqK,
           show zNext up k ss = (⟨up, k, .atom (.load d p off) :: ss⟩ : Zip).next ss from rfl]
         simp only [scanStep]
-        cases cellsAt P.X o1 o2 o3 d p off <;> cases isRead P.R (.load d p off) <;>
+        cases cellsAt P.X o1 o2 o3 d p off && (isTvL P.tv d == t) <;> cases isRead P.R (.load d p off) <;>
           cases P.nL ((⟨up, k, .atom (.load d p off) :: ss⟩ : Zip).next ss) <;> rfl
       | _ => rfl
     | _ => rfl
 
-theorem scanK_eq (P : PairCtx) (o1 o2 o3 : ℕ) : ∀ f, scanK P o1 o2 o3 f = scan P o1 o2 o3 f
+theorem scanK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (t : Bool) : ∀ f, scanK P o1 o2 o3 t f = scan P o1 o2 o3 t f
   | 0 => rfl
   | f + 1 => funext fun z ↦ by
-    show scanStepK P o1 o2 o3 (scanK P o1 o2 o3 f) z = scanStep P o1 o2 o3 (scan P o1 o2 o3 f) z
-    rw [scanK_eq P o1 o2 o3 f, scanStepK_eq]
+    show scanStepK P o1 o2 o3 t (scanK P o1 o2 o3 t f) z = scanStep P o1 o2 o3 t (scan P o1 o2 o3 t f) z
+    rw [scanK_eq P o1 o2 o3 t f, scanStepK_eq]
 
 theorem hintStepK_eq (P : PairCtx) (r : Zip → Option Zip) (h : Prover.Exec.Hint) (z : Zip) :
     hintStepK P r h z = hintStepH P r h z := by
@@ -272,12 +278,12 @@ theorem hintsPK_eq (P : PairCtx) : ∀ hs, hintsPK P hs = hintsStepH P hs
     rw [hintsPK_eq P hs, hintStepK_eq]
 
 theorem kindNoneK_eq (P : PairCtx) (i : ℕ) : kindNoneK P i = P.kindOk i none := by
-  unfold kindNoneK PairCtx.kindOk
-  cases hasB P.O i <;> cases hasB P.S i <;> rfl
+  unfold kindNoneK noTkK PairCtx.kindOk PairCtx.noTk
+  cases hasB P.O i <;> cases hasB P.S i <;> cases hasB P.OT i <;> cases hasB P.ST i <;> rfl
 
 theorem kindK_eq (P : PairCtx) (i : ℕ) (b : Bool) : kindK P i b = P.kindOk i (some b) := by
   unfold kindK PairCtx.kindOk
-  cases b <;> cases hasB P.O i <;> cases hasB P.S i <;> rfl
+  cases b <;> cases hasB P.O i <;> cases hasB P.S i <;> cases hasB P.OT i <;> cases hasB P.ST i <;> rfl
 
 theorem allKeyK_eq (c : Zip) : ∀ here : List (ℕ × Zip), allKeyK here c = allKey here c
   | [] => rfl
@@ -316,8 +322,8 @@ theorem visitK_eq (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : Lis
         unfold visitDeref
         rw [scanK_eq, kindNoneK_eq]
         simp only [plainStep]
-        cases scan P o1 o2 o3 P.X.fuel z with
-        | none => cases P.kindOk i none <;> cases jtd P.X o1 o2 o3 && !hasB P.S i <;> rfl
+        cases scan P o1 o2 o3 (P.tkAt i) P.X.fuel z with
+        | none => cases P.kindOk i none <;> cases jtd P.X o1 o2 o3 && !hasB P.S i && P.noTk i <;> rfl
         | some q =>
           obtain ⟨z', b⟩ := q
           simp only [kindK_eq]

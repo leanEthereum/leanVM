@@ -16,7 +16,7 @@ public import LeanVM.Guest.Fast.GPow
 `bytecodeWords` reads an instruction's sixteen slots once per slot, and each read builds its bus
 entry, whose opcode's code `Opcode.busCode` is a power of `g` compiled with bit-vector products
 (`LeanVM.Guest.Fast.GPow`): for the guest's `2^19` instructions, eight million powers.
-`busCodeFast` reads the six codes from a table computed once (`busCode_eq_busCodeFast`);
+`busCodeFast` reads the seven codes from a table computed once (`busCode_eq_busCodeFast`);
 `busEntryFast` and `instructionSlotsFast` are the definitions restated so that they compile with
 it; `bytecodeWordsFast` builds each instruction's slots once. Each compiles the original by
 `@[csimp]` where this module is visible, `deployedIv` (an abbreviation of
@@ -30,7 +30,8 @@ namespace LeanVM.Cli.FastBytecode
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Guest.Fast
 
 /-- The six bus codes, `g^0, …, g^5`, computed once. -/
-def busCodeTable : Array K := #[gpowFast 0, gpowFast 1, gpowFast 2, gpowFast 3, gpowFast 4, gpowFast 5]
+def busCodeTable : Array K :=
+  #[gpowFast 0, gpowFast 1, gpowFast 2, gpowFast 3, gpowFast 4, gpowFast 5]
 
 /-- `Opcode.busCode`, from the table. -/
 def busCodeFast : Opcode → K
@@ -56,9 +57,9 @@ def busEntryFast : LeanIsaInstruction → Vector K 13
       #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
         0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .keccak om otail ob8 ocap oout mode =>
-      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout,
-        keccakFlagWord mode, 0, 0, 0]
+  | .keccak om orun ob8 otok oout imm flags =>
+      #v[Opcode.keccak.busCode, om[0], om[1], om[2], om[3], om[4], om[5], orun, ob8, otok, oout,
+        keccakFlagWord flags, imm]
 
 /-- `busEntry` compiles as `busEntryFast`. -/
 @[csimp] theorem busEntry_eq_busEntryFast : @busEntry = @busEntryFast := by

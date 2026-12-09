@@ -402,7 +402,8 @@ passes it. -/
 theorem hit_of_grind {ℓ : Log} (hf : ¬ Fail σ ℓ) {sk : List Op} {cs : List E}
     {s : VerifierProgramState} {h : List Ev} {s' : VerifierProgramState} {i₀ : ℕ}
     (hr : skelReplay (lookF ℓ) sk cs s = some (h, s')) (hs : OutAt ℓ i₀ s.sponge.state)
-    (hpow : PowOk (lookF ℓ) sk cs s) {m b : ℕ} (hop : sk[m]? = some (.grind b)) :
+    (hp : s.sponge.pending.length ≤ 4) (hpow : PowOk (lookF ℓ) sk cs s) {m b : ℕ}
+    (hop : sk[m]? = some (.grind b)) :
     ∃ j t u h₁ s₁, i₀ < j ∧ ∃ hj : j < ℓ.length, ℓ[j] = .inr (t, u) ∧
       skelReplay (lookF (ℓ.take j)) (sk.take m) cs s = some (h₁, s₁) ∧
       opChalIn (lookF (ℓ.take j)) (.grind b) s₁ = some t ∧ powOk b (Keccak.lane u 2) = true := by
@@ -418,7 +419,7 @@ theorem hit_of_grind {ℓ : Log} (hf : ¬ Fail σ ℓ) {sk : List Op} {cs : List
   obtain ⟨n, rest, c, t, u, hsc, hg, hc, ht, hu, hcu⟩ := grind_step hst
   have hpw : powOk b c.1 = true := grindPass_of_powOk hpow h₁r hop n rest c hsc hg hc
   -- The replay's inputs: the prefix's, the nonce's absorption, the challenge's.
-  obtain ⟨i', hch, -⟩ := skel_chainTo hf hr hs
+  obtain ⟨i', hch, -⟩ := skel_chainTo hf hr hs hp
   have hsplit : skelIn (lookF ℓ) sk cs s =
       (skelIn (lookF ℓ) (sk.take m) cs s ++ opPreIn (.grind b) s₁) ++
         t :: skelIn (lookF ℓ) (sk.drop (m + 1)) (ctxStep (ctxAfter cs h₁) r.1) r.2 := by
@@ -484,7 +485,8 @@ theorem seedFresh_chain {ℓ₀ ℓ : Log} (hf : ¬ Fail σ ℓ) (hpre : ℓ₀ 
     List.getElem?_eq_getElem hi
   obtain ⟨-, hop⟩ := grindsFrom_get hg
   rw [Nat.sub_zero] at hop
-  obtain ⟨j, t, u, h₁', s₁', hj, hjl, hej, hr', ht', hpw⟩ := hit_of_grind hf hsk' hout hpow hop
+  obtain ⟨j, t, u, h₁', s₁', hj, hjl, hej, hr', ht', hpw⟩ :=
+    hit_of_grind hf hsk' hout (by simp [startState]) hpow hop
   refine ⟨j, by omega, hjl, t, u, hej, ?_, ?_⟩
   · unfold seedTarget
     rw [hseedk j hj, Option.bind_some, hsz, Option.bind_some, hg, Option.bind_some, hr',

@@ -42,7 +42,7 @@ structure TSt where
 
 /-- The Spec's sponge `sp` is the one the guest carries as `s`, with the ground challenge `g`. -/
 def TCar (s : Fs) (g : Option E) (sp : Sponge) : Prop :=
-  capOf sp.state = s.cap ∧ sp.pending = s.pend ∧ sp.ground = g
+  sp.state = s.state ∧ sp.pending = s.pend ∧ sp.ground = g
 
 theorem tcar_none {s : Fs} {sp : Sponge} : TCar s none sp ↔ s.Carries sp := Iff.rfl
 
@@ -60,7 +60,7 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | n :: xs, none =>
       if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
         runT k { s with
-          sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
+          sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
           stream := xs }
       else none
@@ -203,7 +203,7 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
           exact hf zs orest
 
 /-- The `Fs` a sponge's carrier is. -/
-def fsOfT (sp : Sponge) : Fs := ⟨capOf sp.state, sp.pending⟩
+def fsOfT (sp : Sponge) : Fs := ⟨sp.state, sp.pending⟩
 
 theorem eq_fsOfT {s : Fs} {g : Option E} {sp : Sponge} (h : TCar s g sp) :
     s = fsOfT sp ∧ g = sp.ground := by
@@ -264,13 +264,15 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | [], _, h => simp [runT] at h
     | _ :: _, some _, h => simp [runT] at h
     | n :: xs, none, h =>
+      have hs' : s.Carries sp := hs
+      have hg := run_grind_carried b k hs' n xs os R
       simp only [runT] at h
+      generalize s.nonceState n = S at h hg
       split at h
       · rename_i hp
-        obtain ⟨sp', c1, c2⟩ := ih _ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩
-          ⟨rfl, rfl, rfl⟩ a st' h
+        obtain ⟨sp', c1, c2⟩ := ih _ ⟨S, [], some (challengeOf S)⟩ ⟨rfl, rfl, rfl⟩ a st' h
         refine ⟨sp', c1, ?_⟩
-        rw [run_grind_carried b k (s := s) hs n xs os R, ite_eq_left hp]
+        rw [hg, ite_eq_left hp]
         exact c2
       · simp at h
   | commit hh ww rr k ih =>
@@ -374,10 +376,10 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       rw [run_grind_carried b k hs' n xs os roots] at h
       by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
       · simp only [hp, ↓reduceIte] at h
-        have e := ih ⟨Fs.mk (capOf (s.nonceState n)) [], some (challengeOf (s.nonceState n)), xs, os,
+        have e := ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os,
           roots⟩ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩ a t h
         show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then
-          runT k ⟨Fs.mk (capOf (s.nonceState n)) [], some (challengeOf (s.nonceState n)), xs, os,
+          runT k ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os,
             roots⟩ else none) = _
         simp only [hp, ↓reduceIte]
         exact e
@@ -453,7 +455,7 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     | n :: xs, none, h =>
       simp only [runT] at h
       split at h
-      · exact ih ⟨Fs.mk (capOf (s.nonceState n)) [], some (challengeOf (s.nonceState n)), xs, os, R⟩ a st' h
+      · exact ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os, R⟩ a st' h
       · simp at h
   | commit hh ww rr k ih =>
     intro st a st' h
@@ -519,7 +521,7 @@ theorem runT_noRoots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : 
       split at h
       · rename_i hp
         simp only [hp, ↓reduceIte]
-        exact ih ⟨Fs.mk (capOf (s.nonceState n)) [], some (challengeOf (s.nonceState n)), xs, os, R0⟩ a st' h0 h1 h R
+        exact ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os, R0⟩ a st' h0 h1 h R
       · simp at h
   | commit hh ww rr k ih =>
     intro st a st' h0 h1 h R

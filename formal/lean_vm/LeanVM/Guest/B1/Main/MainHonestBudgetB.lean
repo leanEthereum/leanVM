@@ -8,16 +8,16 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
+public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
 public import LeanVM.Guest.B1.Da.DvBound
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsClT
-public import LeanVM.Guest.B1.Digest.ClaimListAtTB
+public import LeanVM.Guest.B1.Digest.ClaimDigestPlaced
+public import LeanVM.Guest.B1.Digest.ListWords
 public import LeanVM.Guest.B1.Main.AggAtTB
 import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.AggAtT
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Da.Witness
 import LeanVM.Guest.B1.Main.AggComplete
@@ -27,7 +27,7 @@ import LeanVM.Guest.Value.Bits
 /-!
 # `main` on an honest run, for the budget
 
-`mainPredsH w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
+`mainPredsH iv s w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
 each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pvs c` on child `c`'s
 `verify_sub`'s.
 -/
@@ -40,10 +40,15 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDT Returns)
 
 @[expose] public section
 
+/-- The children's claims as `aggregate_claims` batches them. -/
+abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
+  w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
+
 /-- **`main`'s callees' predicates for the budget.** -/
-def mainPredsH (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
+def mainPredsH (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
     MainPreds :=
-  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd, aggHonest w.children.length,
+  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd,
+    aggHonest w.children.length (hKids iv w) w.batchingHints,
     L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
       (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
 
@@ -70,10 +75,6 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 @[expose] public section
 
 variable (fs : FnId → ℕ) (fp : ℕ) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-
-/-- The children's claims as `aggregate_claims` batches them. -/
-abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
-  w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
 /-- **`main`'s words hold every child's words** where `aggregate_claims` reads them. -/
 theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
@@ -166,7 +167,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => (aggHonest (hm fs fp iv s w).nc t ∧
+        (fun rd t => (aggHonest (hm fs fp iv s w).nc (hKids iv w) w.batchingHints t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints) ∧ t.Every (ExactAt coreProgram rd))
         (aggB fs SB SK (hm fs fp iv s w).nc) := by
   intro hnc
@@ -181,9 +182,9 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
     exact hpt
   have hdst := mem_hLmain fs fp iv s w (i := 9) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
-  have := aggregate_claims_completeAtTBRE fs cert SB SK h25 h26 h27 hbs
+  have := aggregate_claims_completeAtTBR fs cert SB SK h25 h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
-    (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
+    (by rw [List.length_map]) hrl hb.2 (fun _ => 0) (fun rd hM => hkids_words fs fp hbl hrel hM)
     (fun rd _ hM => hLmain_winTabs fs fp hM) (hLmain_tabsIn fs fp) hdst
   exact this.lowMono (by norm_num)
 
@@ -195,7 +196,8 @@ end LeanVM.Guest.B1.Main
 
 `MainGoalClXTB … SB SK`, `MainGoalClSTB`: the leanXMSS and leanSPHINCS lists' digests complete by
 trees of shape `clHonest` (`CompleteAtDTB`), within `clB fs SB SK` of the declared lists' lengths.
-`mainGoalClXTB`, `mainGoalClSTB`.
+`ClStatics`: the static bounds of the lists' callees; `mainGoalClTB` (`claim_list_digest_completeAtTB` on
+a buffer of `main`), `mainGoalClXTB`, `mainGoalClSTB`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -205,7 +207,6 @@ open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDT CompleteAtDTB Returns)
-open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -227,77 +228,56 @@ def MainGoalClSTB (SB SK : FnId → ℕ) : Prop :=
     (Returns (digestCells (hm fs fp iv s w).sd)) (clHonest (hm fs fp iv s w).nls)
     (clB fs SB SK (hm fs fp iv s w).nls)
 
-/-- **`claim_list_digest` on the leanXMSS table's declared claims, by a tree of honest shape, within
-`clB`.** -/
-theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
-    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
-    (hL15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
-          fn_idx% «claim_list_chain_loop0»))
-    (hL16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
-          fn_idx% «claim_list_chain_loop1»))
-    (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
+/-- The claim lists' static callees: `list_split`, `claim_list_chain`'s three loops and two tails. -/
+structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
+  ls : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)
+  l0 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre (fun a => logG (a.getD 1 0) *
+    iterK fs SK fn_idx% «claim_list_chain_loop0» + fs fn_idx% «claim_list_chain_loop0»)
+  l1 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre (fun a => logG (a.getD 1 0) *
+    iterK fs SK fn_idx% «claim_list_chain_loop1» + fs fn_idx% «claim_list_chain_loop1»)
+  l2 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop2» LoopPre (fun a => logG (a.getD 1 0) *
+    iterK fs SK fn_idx% «claim_list_chain_loop2» + fs fn_idx% «claim_list_chain_loop2»)
+  t0 : TotalLe coreProgram fs fn_idx% «claim_list_tail__L0» (fun _ => SB fn_idx% «claim_list_tail__L0»)
+  t1 : TotalLe coreProgram fs fn_idx% «claim_list_tail__L1» (fun _ => SB fn_idx% «claim_list_tail__L1»)
+
+/-- **`claim_list_digest` on the declared claims of buffer `i` (`0` leanXMSS, `1` leanSPHINCS), by a
+tree of honest shape, within `clB`.** -/
+theorem mainGoalClTB {i : ℕ} (hi : i < 2) {L : List Claim} {dups : List Claim}
+    (he : (hOwn iv s w).getD i [] = L.flatMap digestCells ++ dups.flatMap digestCells) (hn : L.length < 2 ^ 23)
+    {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
+    CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+      [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest L))) (clHonest L.length)
+      (clB fs SB SK L.length) := by
+  have hl : (L.flatMap digestCells).length = claimCells * L.length :=
+    mf_length_flatMap digestCells (fun _ => rfl) L
+  exact claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w) (eP := mfB fs fp iv s w i) hn hl
+    (fun rd h => by
+      have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
+      rw [he] at h1
+      exact (readsAt_append'.mp h1).1)
+    (fun k hk => B1.Da.regionL_of_mem (List.mem_append_left _ (mf_mem fs fp iv s w (i := i) (by omega)))
+      (by rw [he, List.length_append]; omega))
+    hS.ls hS.l0 hS.l1 hS.l2 hS.t0 hS.t1 (by rw [claimList_cells]; rfl)
+
+/-- **`claim_list_digest` on the leanXMSS table's declared claims.** -/
+theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClXTB fs cert fp iv s w SB SK := by
   have hn : s.claims.xmss.length < 2 ^ 23 := by
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  have e : (hOwn iv s w).getD 0 [] =
-      s.claims.xmss.flatMap xmssCells ++
-        (xPlan s w).duplicates.flatMap xmssCells := by
-    rw [← List.flatMap_append]; rfl
-  have hl := mf_length_flatMap xmssCells
-    (fun c => claimCells_length _ _ _) s.claims.xmss
-  have key := claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w)
-    (eP := mfB fs fp iv s w 0) hn hl
-    (fun rd h => by
-      have h1 := mf_reads fs fp iv s w h (i := 0) (by omega)
-      rw [e] at h1
-      exact (readsAt_append'.mp h1).1)
-    hLS hL15 hL16 hCL
-  have ha : (hm fs fp iv s w).a77 = gen ^ mfB fs fp iv s w 0 := rfl
-  have hn' : (hm fs fp iv s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp iv s w).xd = claimListDigest xmssClaimValues s.claims.xmss := rfl
-  unfold MainGoalClXTB clHonest
-  rw [ha, hn', hd, xmssList_cells]
-  exact key.lowMono (by norm_num)
+  exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) (dups := (xPlan s w).duplicates)
+    (by rw [← List.flatMap_append]; rfl) hn hS
 
-/-- **`claim_list_digest` on the leanSPHINCS table's declared claims, by a tree of honest shape,
-within `clB`.** -/
-theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
-    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
-    (hL15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
-          fn_idx% «claim_list_chain_loop0»))
-    (hL16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
-          fn_idx% «claim_list_chain_loop1»))
-    (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
+/-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
+theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClSTB fs cert fp iv s w SB SK := by
   have hn : s.claims.sphincs.length < 2 ^ 23 := by
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  have e : (hOwn iv s w).getD 1 [] =
-      s.claims.sphincs.flatMap sphincsCells ++
-        (sPlan s w).duplicates.flatMap sphincsCells := by
-    rw [← List.flatMap_append]; rfl
-  have hl := mf_length_flatMap sphincsCells
-    (fun c => claimCells_length _ _ _) s.claims.sphincs
-  have key := claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w)
-    (eP := mfB fs fp iv s w 1) hn hl
-    (fun rd h => by
-      have h1 := mf_reads fs fp iv s w h (i := 1) (by omega)
-      rw [e] at h1
-      exact (readsAt_append'.mp h1).1)
-    hLS hL15 hL16 hCL
-  have ha : (hm fs fp iv s w).a80 = gen ^ mfB fs fp iv s w 1 := rfl
-  have hn' : (hm fs fp iv s w).nls = s.claims.sphincs.length := rfl
-  have hd : (hm fs fp iv s w).sd = claimListDigest sphincsClaimValues s.claims.sphincs := rfl
-  unfold MainGoalClSTB clHonest
-  rw [ha, hn', hd, sphincsList_cells]
-  exact key.lowMono (by norm_num)
+  exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) (dups := (sPlan s w).duplicates)
+    (by rw [← List.flatMap_append]; rfl) hn hS
 
 end
 end LeanVM.Guest.B1.Main
@@ -325,14 +305,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB Returns)
 structure MainStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
   main : MainStaticsMain fs SB SK
   dv : Da.DvStaticB fs SB SK
-  ls : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)
-  l15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
-        fn_idx% «claim_list_chain_loop0»)
-  l16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
-        fn_idx% «claim_list_chain_loop1»)
-  cl : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)
+  cl : ClStatics fs SB SK
   l25 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop0» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs
         fn_idx% «aggregate_claims_loop0»)

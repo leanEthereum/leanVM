@@ -19,8 +19,8 @@ import Mathlib.Tactic.Continuity
 # Small blocks at fixed values
 
 * `heap_blk`: `HeapBuf(g^e)` at `k`: its size `g^e`, its pointer any given word.
-* `keccak_blk`: a `KECCAK` reading the cells of a sponge: its outputs the sponge's permutation's
-  cells (`rdCell`).
+* `keccak_blk`: a `KECCAK` on a free reader: its outputs any words; `MsgR.free`,
+  `SqueezesR.free`: a message's and a run of squeezes' permutations likewise.
 * `osMatS_blkA`: a fixed buffer's pointer materialized as the plan says.
 * `stores_blk`: loads of values already fixed (stores into memory), holding where memory does.
 -/
@@ -45,29 +45,33 @@ theorem heap_blk (σ : Val) (e k : ℕ) (p : E) :
   simp only [osHeap, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst]
   exact ⟨e0, trivial⟩
 
-/-- **A permutation of a sponge's cells**: the inputs the sponge's waiting scalars' cells, zeros
-and its capacity; the outputs its permutation's cells. -/
-theorem keccak_blk {σ : Val} {ins : List ℕ} {out : ℕ} (s : Fs) (hs : s.pend.length ≤ 4)
-    (hl : ins.length = 13) (hin : ∀ i ∈ ins, i < out)
-    (hins : ∀ C rd, HM M H C rd → ins.map (fun i ↦ σ (.n i)) =
-      pendCells s.pend ++ List.replicate (8 - 2 * s.pend.length) 0 ++ s.cap) :
-    BlkA M H σ out (out + 13) [osKeccak ins out]
-      (fun σ' ↦ ∀ j < 13, σ' (.n (out + j)) = rdCell s.perm j) := by
-  refine BlkA.ofHM (fun i ↦ rdCell s.perm (i - out)) fun C rd hH σ' ha hr ↦ ?_
-  have hv : ∀ j < 13, σ' (.n (out + j)) = rdCell s.perm j := fun j hj ↦ by
-    rw [hr _ (by omega) (by omega)]; simp only [Nat.add_sub_cancel_left]
-  refine ⟨?_, hv⟩
-  simp only [osKeccak, allOk_cons, allOk_nil, and_true, stmtOk_atom]
-  refine keccakA_of (by simp [hl]) (by simp [osRun]) ?_
-  have e1 : (ins.map V.n).map σ' = ins.map (fun i ↦ σ (.n i)) := by
-    simp only [List.map_map]
-    exact List.map_congr_left fun i hi ↦ ha i (hin i hi)
-  rw [e1, hins C rd hH, ← perm_eq_cells s hs]
-  funext c
-  simp only [cells13, osRun, List.map_map]
-  rw [List.getD_eq_getElem _ _ (by simp), List.getElem_map, List.getElem_range]
-  simp only [Function.comp]
-  rw [hv c.val c.isLt, rdCell_eq]
+/-- **A permutation**, on readers where a `KECCAK` holds of any words (the completeness side's
+free reader): its three outputs, the challenge cell, the second cell and the token, any words `vs`. -/
+theorem keccak_blk {σ : Val} {ins : List ℕ} {tok out : ℕ} (vs : List E) (hl : ins.length = 9)
+    (hfr : FreeHM M H) :
+    BlkA M H σ out (out + 3) [osKeccak ins tok out]
+      (fun σ' ↦ ∀ j < 3, σ' (.n (out + j)) = vs.getD j 0) := by
+  refine BlkA.ofHM (lstF out vs) fun C rd hH σ' _ hr ↦ ⟨?_, fun j hj ↦ ?_⟩
+  · simp only [allOk_cons, allOk_nil, and_true]
+    exact (stmtOk_osKeccak hl).mpr (PermR.free (hfr.free hH) _ _ _ _ _)
+  · rw [hr _ (by omega) (by omega)]; simp [lstF]
+
+/-- A message's permutations hold of any words on a free reader. -/
+theorem MsgR.free {rd : Reader} (hf : rd.free = true) :
+    ∀ (ps : List (E × ℕ)) (t c d t' : E), MsgR rd ps t c d t'
+  | _ :: _ :: _ :: _ :: g :: rest, _, c, d, t' =>
+    ⟨0, 0, 0, PermR.free hf _ _ _ _ _, MsgR.free hf (g :: rest) 0 c d t'⟩
+  | [], _, _, _, _ => PermR.free hf _ _ _ _ _
+  | [_], _, _, _, _ => PermR.free hf _ _ _ _ _
+  | [_, _], _, _, _, _ => PermR.free hf _ _ _ _ _
+  | [_, _, _], _, _, _, _ => PermR.free hf _ _ _ _ _
+  | [_, _, _, _], _, _, _, _ => PermR.free hf _ _ _ _ _
+
+/-- Squeezes hold of any challenges on a free reader, the last token any word past the first. -/
+theorem SqueezesR.free {rd : Reader} (hf : rd.free = true) :
+    ∀ (rs : List E) (t t' : E), (rs = [] → t' = t) → SqueezesR rd rs.length t rs t'
+  | [], _, _, h => ⟨rfl, h rfl⟩
+  | r :: rs, _, t', _ => ⟨r, 0, t', rs, PermR.free hf _ _ _ _ _, rfl, SqueezesR.free hf rs t' t' fun _ ↦ rfl⟩
 
 /-- A fixed buffer's pointer, as a block at fixed values. -/
 theorem osMatS_blkA {P : List (ℕ × ℕ × ℕ)} {base off : ℕ} {s : OsSt} (σ : Val)

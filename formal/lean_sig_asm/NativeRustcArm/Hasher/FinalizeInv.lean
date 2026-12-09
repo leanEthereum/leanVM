@@ -12,8 +12,9 @@ From the entry state `m0` (output at `oAt m0`, hasher at `hAt m0`, SP `spAt m0`;
 bytes at `frAt m0`): `FinalizePre`'s addresses as numbers (`Geo`, `geo_of`); what every state
 after the prologue `m1` keeps (`Fr`: the output pointer, SP, X29, X22 to X27, memory as `m1`'s but in
 the frame's first 336 bytes and `keccak_f`'s stack (`ChgF`), every mapped byte); the hasher and
-the round constants stay as at the entry (`hasher_same`, `rc_same`). The blocks' places and labels
-(`hb<k>`, `lbl_*`).
+the round constants stay as at the entry (`hasher_same`, `rc_same`). The byte facts of the final
+block (`getD_finalBlock`) and of the values the executor computes (`byteOf_eorW32`,
+`byteOf_ofNat_ofBytes`). The blocks' places and labels (`hb<k>`, `lbl_*`).
 -/
 
 namespace NativeRustcArm.Hasher.Finalize
@@ -67,6 +68,12 @@ structure GeoRc [Labels] (m0 : MachineData) : Prop where
 end
 
 public section
+
+theorem toNat_sub_ofNat' {a : BitVec 64} {j : Nat} (h : j ≤ a.toNat) :
+    (a - BitVec.ofNat 64 j).toNat = a.toNat - j := by
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  have := a.isLt
+  omega
 
 theorem geo_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, -, -, -, hh, -, ho, hoh, hhs, hos, -⟩ := hpre
@@ -151,6 +158,65 @@ theorem Fr.update {m0 m1 m m' : MachineData} (hf : Fr m0 m1 m)
     rw [hr r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)), hf.saved r h]
   same p hp := by rw [hs p hp]; exact hf.same p hp
   kept p hp := hk p (hf.kept p hp)
+
+/-! ## Bytes -/
+
+theorem getD_modify (l : List UInt8) (i j : Nat) (f : UInt8 → UInt8) :
+    (l.modify i f).getD j 0 = if j = i ∧ j < l.length then f (l.getD j 0) else l.getD j 0 := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_modify]
+  by_cases h : j < l.length
+  · rw [List.getElem?_eq_getElem h]
+    by_cases hij : j = i
+    · subst hij
+      simp [h]
+    · simp [hij, Ne.symm hij]
+  · rw [List.getElem?_eq_none (by omega)]
+    simp [h]
+
+/-- **A byte of the final block**: the remaining byte, or `0`, XOR `PAD_FIRST` after them, XOR
+`PAD_LAST` at the end. -/
+theorem getD_finalBlock {T : List UInt8} (hT : T.length < 136) {j : Nat} (hj : j < 136) :
+    (finalBlock T).getD j 0 =
+      ((if j < T.length then T.getD j 0 else 0) ^^^ (if j = T.length then 1 else 0)) ^^^
+        (if j = 135 then 0x80 else 0) := by
+  have hl : (T ++ List.replicate (136 - T.length) 0).length = 136 := by simp; omega
+  have hpad : (T ++ List.replicate (136 - T.length) 0).getD j 0 = if j < T.length then T.getD j 0
+      else 0 := by
+    simp only [List.getD_eq_getElem?_getD]
+    by_cases h : j < T.length
+    · rw [List.getElem?_append_left h, ite_pos' h]
+    · rw [List.getElem?_append_right (by omega), List.getElem?_replicate, ite_neg' h]
+      split <;> rfl
+  rw [finalBlock, getD_modify, List.length_modify, hl, getD_modify, hl, hpad]
+  by_cases h2 : j = 135
+  · rw [ite_pos' ⟨h2, hj⟩, ite_pos' h2]
+    by_cases h1 : j = T.length
+    · rw [ite_pos' ⟨h1, hj⟩, ite_pos' h1]
+    · rw [ite_neg' (fun h => h1 h.1), ite_neg' h1, UInt8.xor_zero]
+  · rw [ite_neg' (fun h => h2 h.1), ite_neg' h2, UInt8.xor_zero]
+    by_cases h1 : j = T.length
+    · rw [ite_pos' ⟨h1, hj⟩, ite_pos' h1]
+    · rw [ite_neg' (fun h => h1 h.1), ite_neg' h1, UInt8.xor_zero]
+
+/-- Byte 0 of a 32-bit XOR. -/
+theorem byteOf_eorW32 (x y : BitVec 64) :
+    byteOf (BinOp.apply .eor .W32 x y) 0 = byteOf x 0 ^^^ byteOf y 0 := by
+  apply UInt8.toNat_inj.mp
+  simp only [BinOp.apply, ext, low, byteOf, UInt8.toNat_ofNat', UInt8.toNat_xor, Nat.mul_zero,
+    Nat.pow_zero, Nat.div_one]
+  apply Nat.eq_of_testBit_eq
+  intro j
+  simp only [Nat.testBit_mod_two_pow, BitVec.toNat_setWidth, BitVec.toNat_xor, Nat.testBit_xor,
+    BitVec.take, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
+  by_cases hj : j < 8
+  · simp [hj, show j < 32 by omega, show j < 64 by omega]
+  · simp [hj]
+
+/-- The byte `t` of the value of bytes `bs`. -/
+theorem byteOf_ofNat_ofBytes (bs : List UInt8) (hn : bs.length ≤ 8) (t : Nat) :
+    byteOf (BitVec.ofNat 64 (Nat.ofBytes bs)) t = bs.getD t 0 := by
+  have := byteOf_ofBytes_of_le bs hn t
+  rwa [ofBytes_natCast, BitVec.ofInt_natCast] at this
 
 /-! ## Places -/
 

@@ -33,7 +33,8 @@ variable {j : ℕ} {X : Ctx} {cl : V → ℕ} {q : Q} {fin : St} {σ : Val} {es 
 theorem concl_seq {p0 p1 p2 : St × CplK.CS} {pre e1 : List Ev} {o2 : Out} {w1 w2 : Opcode → ℕ}
     (h1 : ConclW j X σ es vs w1 p0 p1 pre (.fall e1)) (h2 : ConclW j X σ es vs w2 p1 p2 (pre ++ e1) o2)
     (a1 : Adv p0.1 p1.1) (a2 : Adv p1.1 p2.1) (ho : o2 ≠ .stuck)
-    (hm : ∀ op, Eff p1.2 p1.1 op ≤ Eff p2.2 p2.1 op) : ConclW j X σ es vs (w1 + w2) p0 p2 pre (o2.pre e1) := by
+    (hm : ∀ op, Eff p1.2 p1.1 op ≤ Eff p2.2 p2.1 op) (htl : p1.1.tail = true → o2 = .ret [] []) :
+    ConclW j X σ es vs (w1 + w2) p0 p2 pre (o2.pre e1) := by
   obtain ⟨-, g1, r1⟩ := h1
   obtain ⟨n2, g2, r2⟩ := h2
   refine ⟨fun e he ↦ ?_, ?_, fun L fp kfps hdr ck M hsc r0 h0 ↦ ?_⟩
@@ -42,21 +43,21 @@ theorem concl_seq {p0 p1 p2 : St × CplK.CS} {pre e1 : List Ev} {o2 : Out} {w1 w
   · rw [pre_evs ho]
     exact g1.append g2 a1.may a2.may
   · obtain ⟨r, c1, hr1, hb1, hd1⟩ := r1 L fp kfps hdr ck M hsc r0 h0
-    rcases hd1 with hd | ⟨-, hat1, hsc1⟩
-    · refine ⟨r, c1, hr1, fun op ↦ ?_, Or.inl hd⟩
+    rcases hd1 with ⟨hd, hk⟩ | ⟨-, hat1, hsc1⟩
+    · obtain rfl := htl (hk.resolve_left (by rintro ⟨_, _, h⟩; cases h))
+      refine ⟨r, c1, hr1.congrD (by simp [Out.pre, Out.evs]), fun op ↦ ?_, Or.inl ⟨hd, Or.inl ⟨_, _, rfl⟩⟩⟩
       have := hb1 op; have := hm op
-      have := kS_mono ck (show (calls (pre ++ e1)).length ≤ (calls (pre ++ (o2.pre e1).evs)).length by
-        rw [pre_evs ho, ← List.append_assoc, calls_append (pre ++ e1)]; simp) op
-      simp only [Out.evs, Pi.add_apply] at *
+      simp only [Out.evs, Out.pre, List.append_nil, Pi.add_apply] at *
       omega
     · obtain ⟨r', c2, hr2, hb2, hd2⟩ := r2 L fp kfps hdr ck M hsc1 r hat1
-      refine ⟨r', c1 + c2, hr1.trans hr2, fun op ↦ ?_, ?_⟩
+      refine ⟨r', c1 + c2, (hr1.trans hr2).congrD (by
+        rw [pre_evs ho, evDems_append, calls_append, List.length_append]; rfl), fun op ↦ ?_, ?_⟩
       · have := hb1 op; have := hb2 op
         rw [pre_evs ho, ← List.append_assoc]
         simp only [Pi.add_apply, Out.evs] at *
         omega
-      · rcases hd2 with hd | ⟨⟨e, he⟩, hat2, hsc2⟩
-        · exact Or.inl hd
+      · rcases hd2 with ⟨hd, hk⟩ | ⟨⟨e, he⟩, hat2, hsc2⟩
+        · exact Or.inl ⟨hd, hk.imp (fun ⟨e, v, h⟩ ↦ ⟨e1 ++ e, v, by rw [h]; rfl⟩) id⟩
         · exact Or.inr ⟨⟨e1 ++ e, by rw [he]; rfl⟩, hat2, hsc2⟩
 
 /-- More weight, the same step. -/
@@ -74,8 +75,8 @@ theorem concl_ret {p0 p1 p2 : St × CplK.CS} {pre e1 : List Ev} {v1 : List V} {w
   obtain ⟨-, g1, r1⟩ := h1
   refine ⟨fun e he ↦ (by cases he), g1.mono (MayLe.refl _) a2.may, fun L fp kfps hdr ck M hsc r0 h0 ↦ ?_⟩
   obtain ⟨r, c1, hr1, hb1, hd1⟩ := r1 L fp kfps hdr ck M hsc r0 h0
-  rcases hd1 with hd | ⟨⟨e, he⟩, -⟩
-  · exact ⟨r, c1, hr1, fun op ↦ by have := hb1 op; have := hm op; omega, Or.inl hd⟩
+  rcases hd1 with ⟨hd, -⟩ | ⟨⟨e, he⟩, -⟩
+  · exact ⟨r, c1, hr1, fun op ↦ by have := hb1 op; have := hm op; omega, Or.inl ⟨hd, Or.inl ⟨e1, v1, rfl⟩⟩⟩
   · cases he
 
 /-- A statement's `chainOk`, passed: the same offset, scope, cells and chain. -/
@@ -222,7 +223,7 @@ theorem run_blk : ∀ (ss : List Stmt), BOk j X q.acs fin σ es vs (walkLH H X c
       refine ⟨fun e he ↦ by cases he; rw [List.append_nil]; exact hnm, good_nil rfl,
         fun L fp kfps hdr ck M hsc r0 h0 ↦ ?_⟩
       rw [at_of_chain (p := (st, c)) hch h0]
-      refine ⟨reg X fp st.pc, 0, RunC.refl _, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, (at_reg rfl).mpr (by
+      refine ⟨reg X fp st.pc, 0, RunT.refl _, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, (at_reg rfl).mpr (by
         show reg X fp st.pc = reg X fp (lNil st).pc; rw [hl]), by show ScOk X L fp (lNil st).sc; rw [hl]; exact hsc⟩⟩
       have := (mono_nil X cl (coreOf j).params.length q c hb).cnt op
       show _ ≤ Eff ((H).nil st c) (lNil st) op + _ + _
@@ -266,7 +267,9 @@ theorem run_blk : ∀ (ss : List Stmt), BOk j X q.acs fin σ es vs (walkLH H X c
         have IH2 := run_blk ss p1.1 p1.2 (pre ++ e1) post (Memory.walk σ ss) rfl hoss
           (by rw [hes']; simp) hpost m1.base (IH1.1 e1 rfl) hW hok
         rw [← hw, show costW q.acs σ (s :: ss) = cost1 q.acs σ s + costW q.acs σ ss by simp only [costW]]
-        exact concl_seq IH1 IH2 a1 a2 hoss m2.cnt
+        exact concl_seq IH1 IH2 a1 a2 hoss m2.cnt fun ht ↦ by
+          obtain ⟨rest, rfl⟩ := tail_next q.fs ht hW S.nofail
+          rfl
       · -- the statement returns
         rw [← hw]
         have IH1 := run_stm s (chainOk s st) c pre post (.ret e1 v1) h1 (by simp) (by rw [hes, ← hw]; rfl)

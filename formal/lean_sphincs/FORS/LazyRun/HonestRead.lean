@@ -3030,13 +3030,13 @@ theorem NoMsg.query {input : HashInput} (h : ¬IsMsgInput input) :
   exact fun hm => absurd hm h
 
 theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hpayload : payload.length ≠ 40) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
+    (hpayload : payload.length < 92 ∨ 96 ≤ payload.length) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
   rintro ⟨parameter', root, message, randomness, call, heq⟩
   exact messageDigestInput_ne_tweakableHashInput parameter' parameter root message randomness call domain
     hpayload heq.symm
 
 theorem NoMsg.tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hpayload : payload.length ≠ 40) :
+    (hpayload : payload.length < 92 ∨ 96 ≤ payload.length) :
     NoMsg (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
   exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hpayload)) fun _ => NoMsg.pure' _
@@ -3255,7 +3255,7 @@ theorem avoids_layerCostSearch (parameter : PublicParameter) (data : PublicData)
   unfold layerCostSearch layerSearch
   have hmessage : (data.keyMessage lay (treeIndexAt index lay) (leafIndexAt index lay)).length = 18 := by
     unfold PublicData.keyMessage
-    split <;> exact bytesLE_length 18 _
+    split <;> exact valueBytes_length _
   refine avoids_bind _ (avoids_liftHash _ _ (NoMsg.search _ _ _ _ _ hmessage _ _)) fun found => ?_
   rcases found with _ | pair
   · exact avoids_pure _ _
@@ -3697,7 +3697,7 @@ def TreeHit (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSeed)
 /-- The verifier gives every layer's key an 18-byte message, a `rootPayload`. -/
 theorem verificationMessage_length (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (k : Nat) : (verificationMessage f pk message signature k).length = 18 := by
-  cases k <;> exact bytesLE_length 18 _
+  cases k <;> exact valueBytes_length _
 
 /-- The canonical opening of one layer with its chosen counter. -/
 def ChosenLayer (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSeed)
@@ -3819,7 +3819,7 @@ theorem walk_classification (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed :
         rw [canonicalMessage_bottom] at hmsg
         have h : rootPayload (evalWithAnswerFn f (forsPublicKey pk.parameter (index f pk message signature)
             (verificationFors f pk message signature) : OracleComp HashSpec Digest)) = _ := hmsg
-        exact bytesLE_injective h
+        exact valueBytes_injective h
       · exact Or.inr (Or.inl ⟨0, le_rfl, htree⟩)
       · exact Or.inr (Or.inr ⟨0, le_rfl, hwots⟩)
   | succ j ih =>
@@ -3833,7 +3833,7 @@ theorem walk_classification (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed :
               (keyTree (index f pk message signature) (layerUp j)) seed : OracleComp HashSpec Digest) := by
           have h : rootPayload (walkFold f pk.parameter (index f pk message signature) signature
               (verificationFors f pk message signature) j) = _ := hmsg
-          exact bytesLE_injective h
+          exact valueBytes_injective h
         rcases ih (by omega) hbelow with ⟨hall, hfors⟩ | ⟨j', hj', htree⟩ | ⟨j', hj', hwots⟩
         · refine Or.inl ⟨fun j' hj' => ?_, hfors⟩
           rcases Nat.lt_or_ge j' (j + 1) with hlt | hge
@@ -4030,12 +4030,12 @@ theorem chainOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
       targets parameter (graphTable f parameter seed labels) input ∧ ¬ForsSigner.IsMsgInput input := by
   obtain ⟨index, step, payload, hmem, hne, hout⟩ := h
   refine ⟨_, hmem, active_hit f parameter seed labels (.chain lay tree leaf index step) hactive _ ?_ ?_,
-    ForsSigner.not_msg_tweakable _ _ _ (by rw [bytesLE_length]; omega)⟩
+    ForsSigner.not_msg_tweakable _ _ _ (by rw [valueBytes_length]; omega)⟩
   · rw [chain_input f parameter seed labels hconsistent lay tree leaf hactive index step]
     intro heq
-    exact hne (bytesLE_injective (tweakableInput_injective heq).2.2)
+    exact hne (valueBytes_injective (tweakableInput_injective heq).2.2)
   · change truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf index step)
-      (bytesLE 18 payload))) = _
+      (valueBytes payload))) = _
     rw [hout, chain_value f parameter seed labels hconsistent lay tree leaf hactive index step]
     rfl
 
@@ -4059,7 +4059,7 @@ theorem froots_input (index : Index) :
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn, rootsPayload]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 18))
+  apply congrArg (fun values : List Digest => values.flatMap valueBytes)
   apply congrArg List.ofFn
   funext κ'
   simp only [Function.comp_apply, Completeness.rootValue]
@@ -4138,10 +4138,10 @@ theorem forsException_hit (index : Index) (leaves : FTree → FLeaf) (opening : 
   rcases h with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, hm⟩ | hroots
   · refine ⟨_, queriedInputs_mono_bind_left f _ _ (Fors.leafInput_mem f parameter index leaves opening κ),
       active_hit f parameter seed labels (.fleaf index κ (leaves κ)) trivial _ ?_ ?_,
-      ForsSigner.not_msg_tweakable _ _ _ (by rw [bytesLE_length]; omega)⟩
+      ForsSigner.not_msg_tweakable _ _ _ (by rw [valueBytes_length]; omega)⟩
     · rw [fleaf_input f parameter seed labels index κ (leaves κ)]
       intro hinput
-      exact hne (bytesLE_injective (tweakableInput_injective hinput).2.2)
+      exact hne (valueBytes_injective (tweakableInput_injective hinput).2.2)
     · rw [fleaf_value f parameter seed labels hconsistent, ← hcanon, ← heq]
       simp only [Fors.leafValue, forsLeafHash, Completeness.eval_tweakableHash]
       rfl
@@ -4254,7 +4254,7 @@ theorem encoding_fields_injective {key key' : OtsKey}
   simp_all
 
 /-- The key of an encoding tweak. -/
-noncomputable def encodingAt (fields : TweakFields) : Option OtsKey :=
+noncomputable def encodingAt (fields : Adrs) : Option OtsKey :=
   if h : ∃ key : OtsKey, fields = hashDomainFields (.encoding key.1 key.2.1 key.2.2) then
     some h.choose else none
 

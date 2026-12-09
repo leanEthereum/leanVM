@@ -56,13 +56,13 @@ theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierPr
   runTc_query (k := f) h
 
 /-- **A forward run from a grind's ground challenge is the carried run** on any rest. -/
-theorem runT_of_runsFromG {p : VerifierProgram α} {cap : List E} {c : E} {F' : Fs} {xs : List E}
-    {a : α} (h : RunsFromG p cap c xs a F') (hc : ∃ sp, Fs.CarriesGround cap c sp)
+theorem runT_of_runsFromG {p : VerifierProgram α} {S : KeccakState} {c : E} {F' : Fs} {xs : List E}
+    {a : α} (h : RunsFromG p S c xs a F') (hc : ∃ sp, Fs.CarriesGround S c sp)
     (rest : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
-    runT p ⟨⟨cap, []⟩, some c, xs ++ rest, os, R⟩ = some (a, ⟨F', none, rest, os, R⟩) := by
+    runT p ⟨⟨S, []⟩, some c, xs ++ rest, os, R⟩ = some (a, ⟨F', none, rest, os, R⟩) := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', e⟩ := h sp hsp rest os R
-  have := runT_of_runId p ⟨⟨cap, []⟩, some c, xs ++ rest, os, R⟩ sp hsp a _ e
+  have := runT_of_runId p ⟨⟨S, []⟩, some c, xs ++ rest, os, R⟩ sp hsp a _ e
   obtain ⟨e1, e2⟩ := eq_fsOfT (tcar_none.mpr hc')
   rw [this, ← e1, ← e2]
 
@@ -129,11 +129,11 @@ def ood : List E := (oodPt F (W.x0 :: W.x1 :: W.high) W.n1 mu).1
 def qS : KeccakState := oodQ F (W.x0 :: W.x1 :: W.high) W.n1 mu W.y0 W.nn
 
 /-- The positions, at the depth `d`, `Q` of them. -/
-def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F mu)) (capOf (W.qS F mu))) Q
+def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F mu)) (W.qS F mu)) Q
 
 /-- The sponge after the positions' squeezes. -/
 def F3 : Fs :=
-  ((⟨capOf (W.qS F mu), []⟩ : Fs).squeezeN (sqCount (128 / d) Q - 1)).2
+  ((⟨W.qS F mu, []⟩ : Fs).squeezeN (sqCount (128 / d) Q - 1)).2
 
 /-- `λ`. -/
 def lam : E := (W.F3 F mu d Q).squeeze.1
@@ -210,8 +210,8 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
       F.absorbAll (x0 :: x1 :: high) dsObserve := rfl
   have hPt := oodPt_eq F (x0 :: x1 :: high) n1 mu
   rw [hm, Nat.add_sub_cancel] at hPt
-  have eS2 : (((⟨capOf ((((F.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high
-      dsObserve).nonceState n1), []⟩ : Fs).squeezeN m).2.absorb y0 dsObserve).nonceState nn =
+  have eS2 : (((⟨(((F.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high
+      dsObserve).nonceState n1, []⟩ : Fs).squeezeN m).2.absorb y0 dsObserve).nonceState nn =
         W0.qS F mu := by
     show _ = ((oodPt F (x0 :: x1 :: high) n1 mu).2.absorbAll [y0] dsObserve).nonceState nn
     rw [hm, hPt]
@@ -220,7 +220,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
     rw [← eS2]; exact hp1
   have hq2 := runTc_runT _ _ _ hq1
   rw [show xs5 = [] ++ xs5 from rfl] at hq2
-  have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (capOf (W0.qS F mu))
+  have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (W0.qS F mu)
     (challengeOf (W0.qS F mu))) ⟨⟨W0.qS F mu, [], some (challengeOf (W0.qS F mu))⟩, rfl, rfl, rfl⟩
     xs5 os (R ++ [(digestFromHalves (x0, x1),
       (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])
@@ -234,7 +234,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   simp only at hos hroot
   set W : NextW := ⟨x0, x1, high, n1, y0, nn, phase⟩ with hW
   have hqs : sqPositions d (fun j ↦ if j = 0 then challengeOf (W0.qS F mu) else
-      ((⟨capOf (W0.qS F mu), []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
+      ((⟨W0.qS F mu, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
       W.qs F mu d level.queries := rfl
   rw [hqs] at hop
   obtain ⟨hl, hshape, hopen, hidx, -⟩ := phase_of_some hop

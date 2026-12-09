@@ -23,7 +23,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The index factors, `1 + ζ` and the shared tables
 
-`vtIdxcW`: `idxc_tab`'s words `1 + g^(2^t)`; `idxc_ok`: its stores hold on a memory holding them.
+`vtIdxcW`: `idxc_tab`'s words `1 + g^(2^t)` (`verify_sub` writes them).
 `zeta1_ok`: `plus_one_run` on `g^μ` holds when `zeta1` holds `1 + ζ_k`. `sh_call`: a table's
 `shared_selector_tables` call on a run of `μ - τ` coordinates, its nibble tables in place
 (`RunTables`). `vtc_shA`: table `t`'s run and allocations (`vtShAT`) hold, `shared_len[t] = g^(μ - τ)`,
@@ -48,35 +48,11 @@ theorem vtIdxc_word {t : ℕ} (ht : t < 34) :
 
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-/-- **`idxc_tab`'s stores.** -/
-theorem idxc_ok (hl : args.length = 21) (h : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "idxc_tab"))) vtIdxcW) :
-    ∀ st ∈ vtIdxcT, VSH (coreProgram.Rel rd) rd (vtσ rd w args) st := by
-  intro st hst
-  have hst' := hst
-  simp only [vtIdxcT, List.mem_flatten, List.mem_map, List.mem_range] at hst'
-  obtain ⟨_, ⟨t, ht, rfl⟩, hm⟩ := hst'
-  have hc : vtσ rd w args (.n (768 + t)) = 1 + gen ^ 2 ^ t := by
-    have := vt_goodS (rd := rd) (w := w) hl (vt_mem_slice (vtPre_drop (pos% «verify_tables» "s21.u0.s0#0") ▸ vtIdxc_check)
-      (show Stmt.atom (.const (.n (768 + t)) (word (tbGSquaresBits.getD t 0 ^^^ 1) 0)) ∈
-        vtIdxcT by
-          simp only [vtIdxcT, List.mem_flatten, List.mem_map, List.mem_range]
-          exact ⟨_, ⟨t, ht, rfl⟩, List.mem_cons_self⟩))
-    simp only [fixNe, GoodS, Good] at this
-    rw [this, vtIdxc_word ht]
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-  rcases hm with rfl | rfl
-  · show _ = _
-    rw [hc, vtIdxc_word ht]
-  · show LoadHolds rd _ _ _
-    rw [hc]
-    have := h t (by simp [vtIdxcW]; exact ht)
-    simpa [vtIdxcW] using this
-
 /-- **`zeta1`'s `plus_one_run`.** -/
-theorem zeta1_ok (hl : args.length = 21) {point : List E}
+theorem zeta1_ok (hl : args.length = 18) {point : List E}
     (h9 : vtσ rd w args (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hμ : point.length ≤ 33)
     (hz : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta"))) point)
-    (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·))) (hw : w 803 = 0) :
+    (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·))) (hw : w (val% «verify_tables» "zeta1_done") = 0) :
     VSH (coreProgram.Rel rd) rd (vtσ rd w args)
       (.dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOneRunNames [.n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "zeta1_done")]) := by
   have hg := vt_goodS (rd := rd) (w := w) hl (vt_mem_slice (blk := [_]) (vtPre_drop (pos% «verify_tables» "zeta1_done") ▸ vtZeta1_check)
@@ -122,7 +98,7 @@ theorem vt_good_rc {σ : Val} {S : List Atom} {x y t1 t2 k : ℕ}
   rwa [ite_pos' hk] at h
 
 theorem vtShAT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShA t)).take 15).filter (fun s ↦ !autoB s))
-    [.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n (vtShV t)) (.n (28 + t))),
+    [.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n (vtShV t)) (.n (val% «verify_tables» "kb[2]" + t))),
       .atom (.rangeCheck (.n (vtShV t + 1)) (.n (vtShV t + 3)) (.n (vtShV t + 4)) (.n (vtShV t + 5))
         (.n (vtShV t + 2)))] = true := by
   decide +kernel
@@ -135,8 +111,8 @@ theorem vtShCT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShC t)).take 4).filter (fun
 local notation "σv" => vtσ rd w args
 
 /-- **Table `t`'s run and allocations.** -/
-theorem vtc_shA (hl : args.length = 21) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
-    (hkb : σv (.n (28 + t)) = gen ^ τ) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ) (hμ33 : μ < 33)
+theorem vtc_shA (hl : args.length = 18) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
+    (hkb : σv (.n (20 + t)) = gen ^ τ) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ) (hμ33 : μ < 33)
     (hτμ : τ ≤ μ) :
     (∀ s ∈ (vtPre.drop (vtShA t)).take 15, VSH (coreProgram.Rel rd) rd σv s) ∧
       σv (.n (vtShLen t)) = gen ^ (μ - τ) ∧
@@ -144,11 +120,11 @@ theorem vtc_shA (hl : args.length = 21) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
       σv (.n (vtShV t + 14)) = gen ^ (4 * (μ - τ + 1)) ∧
       σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15) := by
   obtain ⟨eL, eE, eG⟩ := vtSh_vals t ht
-  have hv : 579 ≤ vtShV t := by unfold vtShV; omega
+  have hv : 543 ≤ vtShV t := by unfold vtShV; omega
   have hG : ∀ s ∈ vtShAT t, GoodS rd vtSL w σv (fixNe s) := fun s hs ↦
     vt_goodS hl (vt_mem_slice (n := vtShA t) (by rw [vtPre_drop]; exact vtShAT_check t ht) hs)
   set v := vtShV t with hvdef
-  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n v) (.n (28 + t)))) (by simp [vtShAT, v])
+  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n v) (.n (20 + t)))) (by simp [vtShAT, v])
   have g1 := hG (.atom (.copy (.n (v + 1)) (.n v))) (by simp [vtShAT, v])
   have g2 := hG (.atom (.const (.n (v + 2)) vtW33)) (by simp [vtShAT, v])
   have g3 := hG (.atom (.rangeCheck (.n (v + 1)) (.n (v + 3)) (.n (v + 4)) (.n (v + 5)) (.n (v + 2))))
@@ -189,8 +165,8 @@ theorem vtc_shA (hl : args.length = 21) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
   · rw [g12, g11, e1]; ring
 
 /-- **Table `t`'s products and `shared_selector_tables` call.** -/
-theorem vtc_shC (hl : args.length = 21) {t μ τ : ℕ} (ht : t < 6) {point : List E}
-    (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n (28 + t)) = gen ^ τ)
+theorem vtc_shC (hl : args.length = 18) {t μ τ : ℕ} (ht : t < 6) {point : List E}
+    (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n (20 + t)) = gen ^ τ)
     (hlen : σv (.n (vtShLen t)) = gen ^ (μ - τ))
     (hz : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) point)
     (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
@@ -201,11 +177,11 @@ theorem vtc_shC (hl : args.length = 21) {t μ τ : ℕ} (ht : t < 6) {point : Li
     ∀ s ∈ (vtPre.drop (vtShC t)).take 4, VSH (coreProgram.Rel rd) rd σv s := by
   have hG : ∀ s ∈ vtShCT t, GoodS rd vtSL w σv (fixNe s) := fun s hs ↦
     vt_goodS hl (vt_mem_slice (n := vtShC t) (by rw [vtPre_drop]; exact vtShCT_check t ht) hs)
-  have hz0 : 804 ≤ vtShZ t := by unfold vtShZ; omega
+  have hz0 : 733 ≤ vtShZ t := by unfold vtShZ; omega
   set z := vtShZ t with hzdef
-  have g0 := hG (.atom (.mul (.n z) (.n (val% «verify_tables» "zeta")) (.n (28 + t)))) (by simp [vtShCT, z])
-  have g1 := hG (.atom (.mul (.n (z + 1)) (.n (val% «verify_tables» "zeta1")) (.n (28 + t)))) (by simp [vtShCT, z])
-  have g2 := hG (.atom (.mul (.n (z + 2)) (.n (val% «verify_tables» "g_squares")) (.n (28 + t)))) (by simp [vtShCT, z])
+  have g0 := hG (.atom (.mul (.n z) (.n (val% «verify_tables» "zeta")) (.n (20 + t)))) (by simp [vtShCT, z])
+  have g1 := hG (.atom (.mul (.n (z + 1)) (.n (val% «verify_tables» "zeta1")) (.n (20 + t)))) (by simp [vtShCT, z])
+  have g2 := hG (.atom (.mul (.n (z + 2)) (.n (val% «verify_tables» "g_squares")) (.n (20 + t)))) (by simp [vtShCT, z])
   replace g0 := vt_good_mul g0 (by omega) (by omega)
   replace g1 := vt_good_mul g1 (by omega) (by omega)
   replace g2 := vt_good_mul g2 (by omega) (by omega)

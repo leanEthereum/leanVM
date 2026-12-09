@@ -464,7 +464,8 @@ def atomItemsK (g : G) (q : ℕ) (c : Local.Ctx) (a : Atom) : SI :=
   Atom.rec (motive := fun _ => SI) (fun d e => constItem g q c d e) (fun d a b => addItem q c d a b)
     (fun d a b => mulItem q c d a b) (fun d s0 => copyItem q c d s0) (fun d ptr off => loadItem g q c d ptr off)
     (fun a b => copyItem q c a b) (fun _ _ _ => noItem) (fun _ _ _ _ _ => noItem) (fun _ _ => noItem)
-    (fun _ _ _ _ => noItem) (fun _ _ _ => noItem) (fun _ _ => noItem) (fun h => hintItemsK q c h) (fun _ _ => noItem) a
+    (fun _ _ _ _ _ => noItem) (fun _ _ => noItem) (fun h => hintItemsK q c h)
+    (fun _ _ => noItem) a
 
 theorem atomItemsK_eq : atomItemsK = atomItems := by
   funext g q c a
@@ -481,15 +482,14 @@ def hintFinK (h : Hint) : ℕ → Bool :=
     (fun _ _ _ _ _ _ _ _ => true) (fun _ _ _ _ _ _ => true) (fun _ _ _ => true)
     (fun bits nbits _ _ => Dest.rec (motive := fun _ => ℕ → Bool) (fun _ _ => true)
       (fun _ _ len k => Nat.beq k (min nbits len)) bits)
-    (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) h
+    (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true) h
 
 /-- **An atom's obligations** (`atomFin`), by the recursor. -/
 def atomFinK (a : Atom) : ℕ → Bool :=
   Atom.rec (motive := fun _ => ℕ → Bool) (fun _ _ _ => true) (fun _ _ _ _ => true) (fun _ _ _ _ => true)
     (fun _ _ _ => true) (fun _ _ _ k => !Nat.beq k 0) (fun _ _ _ => true) (fun _ _ _ _ => true)
-    (fun _ _ _ _ _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ _ _ => true) (fun _ _ _ => true)
-    (fun h => hintFinK h)
-    (fun _ _ _ => true) a
+    (fun _ _ _ _ _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ _ => true)
+    (fun _ _ _ => true) (fun h => hintFinK h) (fun _ _ _ => true) a
 
 theorem atomFinK_eq : atomFinK = atomFin := by
   funext a

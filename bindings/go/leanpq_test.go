@@ -3,6 +3,7 @@ package leanpq
 import (
 	"bytes"
 	"encoding/hex"
+	"math"
 	"reflect"
 	"runtime"
 	"strings"
@@ -493,6 +494,22 @@ func TestRejectsEmptyAggregation(t *testing.T) {
 func TestProtocolVersion(t *testing.T) {
 	if ProtocolVersion() < 1 {
 		t.Fatal("the protocol version starts at 1")
+	}
+}
+
+func TestWarmsMemory(t *testing.T) {
+	if err := WarmMemory(1 << 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := WarmMemory(-1); err == nil {
+		t.Fatal("WarmMemory must reject a negative size")
+	}
+	// Warming does nothing on Windows.
+	if runtime.GOOS != "windows" {
+		err := WarmMemory(math.MaxInt)
+		if err == nil || !strings.Contains(err.Error(), "cannot allocate") {
+			t.Fatalf("WarmMemory must fail to allocate math.MaxInt bytes, got %v", err)
+		}
 	}
 }
 

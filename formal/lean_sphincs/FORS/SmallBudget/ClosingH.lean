@@ -7,6 +7,7 @@ public import FORS.SmallBudget.Linear.HonestSignerFrom
 public import FORS.LazyRun.PreparedEncodings
 public import FORS.SmallBudget.Closing
 public import FORS.ScanSigner.Scan
+public import FORS.TwoOracle.SeedFree
 
 /-!
 # Closing h
@@ -398,7 +399,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
         obtain ⟨hx, -⟩ := (parse_some_iff _ _ _ qq).1 h
         obtain ⟨p', root', message', randomness', call', heq⟩ := msgInput_digestInput param data.root p.1 p.2 call
         exact messageDigestInput_ne_tweakableHashInput p' param root' message' randomness' call' _
-          (by rw [bytesLE_length]; omega) (heq.symm.trans hx)
+          (by rw [valueBytes_length]; omega) (heq.symm.trans hx)
   have hdigest : ∀ p call, tgA.digest (pblk param data p call) := fun p call =>
     msgInput_digestInput param data.root p.1 p.2 call
   have hclean : ∀ p call, prepared.2 (pblk param data p call) = none := fun p call =>
@@ -635,9 +636,8 @@ end
 /-! **Small budgets with the honest signer, at the adversary's own hash-call count.** The sample
 bound of the honest game (`sample_boundF`) averaged over the prepared samples, given the program
 bridge from the seed-free honest experiment to the interpreted honest game (`SmallBridgeH`:
-`seedFree_le_exposeP` followed by `stopped_le_interp_exposeV`); then the
-forgery advantage through `forgeAdvantage_le_seedFree` at the budget
-`Q = keygenHashCost + q + V`. -/
+`seedFree_le_exposeP` followed by `stopped_le_interp_exposeV`); then a probability reduced to the
+seed-free game at the budget `Q` (`AdvCount.SeedFreeReduction`). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -741,31 +741,22 @@ theorem small_seedFree_allFH (adversary : Adversary) (Q : ℕ)
   rw [add_right_comm]
   exact add_le_add (add_le_add le_rfl (mul_le_mul_right expectedFail_le _)) le_rfl
 
-/-- **Small budgets with the honest signer, at the adversary's own hash-call count**: an adversary
-making at most `q` hash calls on every path, against a verifier making at most `V`, forges with
-chance at most the small-budget bound at `Q = keygenHashCost + q + V`. -/
-theorem det_smallF (adversary : Adversary) (q V : ℕ)
-    (hq : ∀ pk, (adversary.main pk).IsQueryBoundP AdvCount.AdvHash q)
-    (hV : ∀ pk message signature,
-      (Concrete.verify pk message signature : OracleComp HashSpec Bool).IsQueryBoundP (fun _ => True) V)
-    (hbridge : ∀ steps, SmallBridgeH (internalize (Memo.memoAdv adversary)) (Prefix.keygenHashCost + q + V) steps)
-    (ρ : ℝ) (hN : Numeric ρ ((((Prefix.keygenHashCost + q + V) - keygenCost : ℕ) : ℝ) / 2 ^ 144))
-    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + (((Prefix.keygenHashCost + q + V) - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
+/-- **Small budgets with the honest signer**: a probability reduced to the seed-free game at the
+budget `Q` is at most the small-budget bound at `Q`. -/
+theorem det_smallF (p : ℝ≥0∞) (Q : ℕ) (hred : AdvCount.SeedFreeReduction p Q)
+    (hbridge : ∀ adversary steps, SmallBridgeH (internalize (Memo.memoAdv adversary)) Q steps)
+    (ρ : ℝ) (hN : Numeric ρ (((Q - keygenCost : ℕ) : ℝ) / 2 ^ 144))
+    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + ((Q - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
       (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ (κ : ℝ))
     (H b k a N : ℕ) (hHH : totalHeight = H) (hbb : subtreeHeight = b) (hkk : forsTrees = k)
     (haa : forsHeight = a) (hNN : signatureLimit = N)
     (t : H0.PoisT) (o : H0.Opt) (on : H0.OptN) (hpt : H0.checkPT t = true) (qtop : ℕ)
-    (hrt : H0.checkRate H b N qtop t = true) (hqtop : (Prefix.keygenHashCost + q + V) - keygenCost ≤ qtop)
+    (hrt : H0.checkRate H b N qtop t = true) (hqtop : Q - keygenCost ≤ qtop)
     (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 144) :
-    forgeAdvantage adversary ≤
-      smallMainFF ρ (Prefix.keygenHashCost + q + V) o.B (κ * ((2 ^ b * on.En : ℚ) / 2)) +
-        smallFailF (Prefix.keygenHashCost + q + V) * (2 : ℝ≥0∞)⁻¹ ^ 217 +
-        2 * lam (H0.LmaxOf ((Prefix.keygenHashCost + q + V) - keygenCost)) 0
-          ((Prefix.keygenHashCost + q + V) - keygenCost) +
-        3 * (((Prefix.keygenHashCost + q + V : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
-  refine le_trans (AdvCount.forgeAdvantage_le_seedFree adversary q V hq hV _
-    (small_seedFree_allFH adversary _ hbridge ρ hN κ hκ0 hκ1 hκ H b k a N hHH hbb hkk haa hNN t o on hpt qtop hrt
-      hqtop ho hon hcthr)) (add_le_add le_rfl ?_)
+    p ≤ smallMainFF ρ Q o.B (κ * ((2 ^ b * on.En : ℚ) / 2)) + smallFailF Q * (2 : ℝ≥0∞)⁻¹ ^ 217 +
+        2 * lam (H0.LmaxOf (Q - keygenCost)) 0 (Q - keygenCost) + 3 * ((Q : ℝ≥0∞) / 2 ^ 256) := by
+  refine le_trans (hred _ fun adversary => small_seedFree_allFH adversary Q (hbridge adversary) ρ hN κ hκ0 hκ1 hκ
+    H b k a N hHH hbb hkk haa hNN t o on hpt qtop hrt hqtop ho hon hcthr) (add_le_add le_rfl ?_)
   gcongr
   norm_num
 

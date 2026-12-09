@@ -2,9 +2,9 @@
   LeanVM.Guest.Count.VsWords
 
   `verify_sub`'s callees' words at the deployed frame sizes (`VsWords B2C.fs`), from the words
-  certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`) and `verify_bus_gkr`'s and
-  `verify_tables`' words interfaces (`Count/Fn/verify_bus_gkr`, `Count/Fn/verify_tables`), and the terminal's
-  callees' weights (`Count/Fn/check_opening_terminal`).
+  certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`), `verify_bus_gkr`'s and
+  `verify_tables`' words interfaces (`Count/Fn/verify_bus_gkr`, `Count/Fn/verify_tables`) and `verify_shift`'s
+  words (`Count/Fn/verify_shift`), and the terminal's callees' weights (`Count/Fn/check_opening_terminal`).
 -/
 
 module
@@ -14,6 +14,7 @@ public import LeanVM.Guest.Count.StaticW
 public import LeanVM.Guest.B1.VerifySub.WordsB
 public import LeanVM.Guest.Count.Fn.verify_tables
 public import LeanVM.Guest.Count.Fn.verify_bus_gkr
+public import LeanVM.Guest.Count.Fn.verify_shift
 public import LeanVM.Guest.Count.Fn.check_opening_terminal
 public import LeanVM.Guest.B1.Terminal.TermWordsFs
 public import LeanVM.Guest.Count.RatioV
@@ -39,9 +40,11 @@ noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   hst := st_totalLe
   vbg := vbgWords
   vt := vtWords
+  Bsh := _
+  hsh := vsh_totalLeOn_fs
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
-  Beqc := 160
+  Beqc := 184
   K15 := 19
   Bcs := 157
   Brs := 8526

@@ -15,7 +15,7 @@ The extractor program reads its whole input,
 stack size and the number of permutation queries. Where the verifier accepts, the input is at most
 `inputBound N` numbers, `N` the permutation queries:
 
-* the program: its log-size, then `2^logSize ≤ 2^30` instructions of at most `14` numbers;
+* the program: its log-size, then `2^logSize ≤ 2^30` instructions of at most `13` numbers;
 * the public input: `4`; the queries: their count, then `51` numbers each (a direction and two
   states of `25` lanes);
 * the proof: its length, then its bytes. Every run of the verifier costs at most `leanVmCost`
@@ -289,12 +289,12 @@ end Run
 @[expose] public section
 
 /-- **The extractor input's length bound** at `N` permutation queries: the program's
-`1 + 14 · 2^30`, the public input's `4`, the queries' `1 + 51 · N`, the proof's
+`1 + 13 · 2^30`, the public input's `4`, the queries' `1 + 51 · N`, the proof's
 `1 + 2^20`. -/
-def inputBound (N : ℕ) : ℕ := 51 * N + 14 * 2 ^ 30 + 1048583
+def inputBound (N : ℕ) : ℕ := 51 * N + 13 * 2 ^ 30 + 1048583
 
 /-- The extractor input's length bound at a program of at most `2^ℓ` instructions. -/
-def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 14 * 2 ^ ℓ + 1048583
+def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 13 * 2 ^ ℓ + 1048583
 
 theorem inputBoundAt_le {ℓ N : ℕ} (h : ℓ ≤ 30) : inputBoundAt ℓ N ≤ inputBound N := by
   have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) h
@@ -322,8 +322,8 @@ theorem proof_length_of_accepts {program : LeanIsaProgram} {input : PublicInput}
   have hc := costLE_leanVmProgram (bytecodeWords program) (publicInputDigest input)
   have hb := run_consumes π (show 14 ≤ costHeight by decide) _ _ _ hc
     (fun _ he ↦ absurd he List.not_mem_nil) hr
-  rw [hs] at hb
-  exact hb.trans (by rw [leanVmCost_eq]; decide)
+  rw [hs, List.length_nil, Nat.add_zero] at hb
+  exact hb.trans (show 16 * leanVmCost ≤ 2 ^ 20 by decide +kernel)
 
 end Accepts
 
@@ -347,19 +347,16 @@ theorem encode_list_length_le {α : Type} [Encode α] (l : List α) (c : ℕ)
   simp only [List.length_cons]
   omega
 
-theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).length ≤ 14 := by
+theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).length ≤ 13 := by
   cases i with
-  | keccak _ _ _ _ _ m =>
-    cases m with
-    | cells => simp [CostMachine.encode_fun, CostMachine.encode_keccakOutputCells]
-    | window _ _ w | place _ w => cases w <;> simp [CostMachine.encode_fun]
+  | keccak om r b t o imm f => simp [CostMachine.encode_vector, CostMachine.encode_keccakFlags]
   | _ => simp [CostMachine.encode_E, CostMachine.encode_derefMode]
 
-/-- The input's program: its log-size and `14` numbers an instruction at most. -/
+/-- The input's program: its log-size and `13` numbers an instruction at most. -/
 public theorem encode_program_length_le (program : LeanIsaProgram) :
-    (encode program).length ≤ 1 + 14 * 2 ^ program.logSize := by
+    (encode program).length ≤ 1 + 13 * 2 ^ program.logSize := by
   show (encode program.logSize ++ (List.ofFn program.instructions).flatMap encode).length ≤ _
-  have h := flatMap_length_le encode 14 (List.ofFn program.instructions) fun i _ ↦
+  have h := flatMap_length_le encode 13 (List.ofFn program.instructions) fun i _ ↦
     encode_instruction_length_le i
   rw [List.length_ofFn] at h
   rw [List.length_append]

@@ -15,7 +15,7 @@ open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
 
 /-! ## Access
 
-By index, by id and against the compiled functions, at `main`, at three specialized functions, at the two largest (`__loop2_main`, the raw leanXMSS loop with `verify_lean_xmss` inlined, and `sp_wots`) and at `verify_sig_lean_sphincs`, the first function past `sp_wots`; each named by its stable name (`idx%`, `fn_idx%`, `name%`), so another function's change moves none. The id `fn_idx% s` indexes the compiled function of name `name% s`. -/
+By index, by id and against the compiled functions, at `main`, at three specialized functions, at the two largest (`__loop2_main`, the raw leanXMSS loop with `verify_lean_xmss` inlined, and `sp_wots`) and at `main_loop3`, the leanSPHINCS loop with `verify_lean_sphincs` inlined; each named by its stable name (`idx%`, `fn_idx%`, `name%`), so another function's change moves none. The id `fn_idx% s` indexes the compiled function of name `name% s`. -/
 
 set_option maxRecDepth 100000
 
@@ -30,8 +30,8 @@ example : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
 example : coreProgram.find? fn_idx% «sp_wots» = some fn% «sp_wots» :=
   (coreProgram_find_succ (j := idx% «sp_wots») (by decide +kernel)).trans rfl
 
-example : coreProgram.find? fn_idx% «verify_sig_lean_sphincs» = some fn% «verify_sig_lean_sphincs» :=
-  (coreProgram_find_succ (j := idx% «verify_sig_lean_sphincs») (by decide +kernel)).trans rfl
+example : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
+  (coreProgram_find_succ (j := idx% «main_loop3») (by decide +kernel)).trans rfl
 
 example : coreProgram.find? fn_idx% «squeeze_point_from__L18» = some fn% «squeeze_point_from__L18» :=
   (coreProgram_find_succ (j := idx% «squeeze_point_from__L18») (by decide +kernel)).trans rfl
@@ -45,8 +45,8 @@ example : coreProgram.find? fn_idx% «residual_query_slow__L20_L4_L300» = some 
 example : (fn% «sp_wots»).id = fn_idx% «sp_wots» ∧
     (Data.functions[fn_idx% «sp_wots»]'(by decide +kernel)).name = name% «sp_wots» := ⟨rfl, rfl⟩
 
-example : (fn% «verify_sig_lean_sphincs»).id = fn_idx% «verify_sig_lean_sphincs» ∧
-    (Data.functions[fn_idx% «verify_sig_lean_sphincs»]'(by decide +kernel)).name = name% «verify_sig_lean_sphincs» := ⟨rfl, rfl⟩
+example : (fn% «main_loop3»).id = fn_idx% «main_loop3» ∧
+    (Data.functions[fn_idx% «main_loop3»]'(by decide +kernel)).name = name% «main_loop3» := ⟨rfl, rfl⟩
 
 example : (fn% «main_loop2»).id = fn_idx% «main_loop2» ∧
     (Data.functions[fn_idx% «main_loop2»]'(by decide +kernel)).name = name% «main_loop2» := ⟨rfl, rfl⟩

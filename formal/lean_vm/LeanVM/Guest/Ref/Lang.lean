@@ -11,6 +11,7 @@ public import LeanVM.Guest.Core
 public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Ref.Attr
+public import LeanVM.Guest.Word
 
 /-!
 # Reference functions
@@ -31,16 +32,23 @@ nothing is assumed of a frame cell before the command that writes it, so a store
 a `keccak` whose output lands on it are assertions about one word.
 
 * `x[GEN ** k]` read into `d`, and `x[GEN ** k] = d`: `Cmd.load d x k`, one relation.
-* `keccak(l, r, out)` on two-cell runs: `Cmd.hash2`, the output cells are the digest of the 64
-  bytes of the input cells (`HashesPair`).
+* `keccak(l, r, out)` on two-cell runs: `Cmd.hash2`, one fresh `KECCAK` of the 64 bytes and their
+  padding, whose output cells are the digest of the input cells' bytes (`hash2_pair`,
+  `LeanVM.Guest.Ref.Keccak`).
 * `if c != 0: N else: Z` on a word: `Cmd.ifNz c Z N`; `c` is in `K`, as the branch instruction
   asks.
 * `assert a == b`, and a store into a cell written in every arm of a `match`: `Cmd.eq a b`.
 * `assert log x < n`: `Cmd.range` against `k = g^(n-1)`, its complement and the two words it
   reads named.
 * `match log c`: `Cmd.match_ c arms`, arm `j` at `c = g^j`.
-* One `KECCAK` instruction on cells: `Cmd.keccak`, its own relation (`KeccakWords`); the builtins
-  that lower to chains of them are Lean functions of these (`LeanVM.Guest.Ref.Keccak`).
+* A call `f(args)` of a function whose relation is `R` (its meaning, proved): `Cmd.call f R args
+  rets`, `R` on the argument and return words. A loop's conditional call `if c != 0: f(args)` is
+  `Cmd.ifNz c [] [Cmd.call f R args []]`, a `match` of calls a `Cmd.match_` of one call per arm.
+  A reference function with calls means its core function when every call's `R` is its callee's
+  relation (`Cmd.CallsOk`).
+* One `KECCAK` instruction on cells: `Cmd.keccak`, its own relation (`KeccakWords`, at a row of
+  the `KECCAK` table); the builtins that lower to chains of them are Lean functions of these
+  (`LeanVM.Guest.Ref.Keccak`).
 * A hint is a name: it emits no command, and the commands that read it constrain it.
 
 `LeanVM.Guest.Ref.Link` ties a compiled specialization to its reference function.
@@ -71,17 +79,32 @@ def Tm.eval (ρ : X → E) : Tm X → E
   | .add a b => a.eval ρ + b.eval ρ
   | .mul a b => a.eval ρ * b.eval ρ
 
-/-- One `KECCAK` on words (`Atom.keccak`'s relation): thirteen read, one, two or thirteen
-written. -/
-def KeccakWords (ins outs : List E) (inOdd outOdd : Bool) : Prop :=
-  ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-    KeccakCellsRelation (cells13 ins) (cells13 outs) (.cells inOdd outOdd oc)
+/-- `t ** k` within `f` halvings of `k`: `t ** (k / 2)` squared, times `t` at an odd `k`. -/
+def Tm.powF (t : Tm X) : Nat → Nat → Tm X
+  | 0, _ => t
+  | f + 1, k => if k < 2 then t else
+      let a := t.powF f (k / 2)
+      if k % 2 = 1 then .mul (.mul a a) t else .mul a a
 
-/-- One `KECCAK` on words in the mode `mode` (`Atom.keccakMode`'s relation): thirteen read, the
-mode's written. -/
-def KeccakWordsM (ins outs : List E) (mode : KeccakMode) : Prop :=
-  ins.length = 13 ∧ outs.length = mode.cellCount ∧
-    KeccakCellsRelation (cells13 ins) (cells13 outs) mode
+/-- **`t ** k`, `k ≥ 1`, as the compiler raises a runtime word**: square and multiply over `k`'s
+bits from the top. -/
+def Tm.powC (t : Tm X) (k : Nat) : Tm X := t.powF k k
+
+/-- One `KECCAK` on words (`Atom.keccak`'s relation): nine message words, its token word, at most
+three written, and, unless the reader is free, at some row of the `KECCAK` table (`KeccakAt`). -/
+def KeccakWords (rd : Reader) (msgs : List E) (tok : E) (outs : List E) (imm : Nat)
+    (flags : KeccakFlags) : Prop :=
+  msgs.length = 9 ∧ outs.length ≤ 3 ∧
+    (rd.free = true ∨ ∃ p, p < rd.rows ∧ KeccakAt rd p msgs tok outs imm flags)
+
+/-- The message words of `keccak(l, r, out)` on two-cell runs, the 64 bytes then their padding:
+the `0x01`, zeros, and the last rate byte's `0x80`. -/
+def hash2Msgs (l0 l1 r0 r1 : E) : List E :=
+  [l0, l1, r0, r1, LeanVM.Guest.word 1 0, 0, 0, 0, LeanVM.Guest.word 9223372036854775808 0]
+
+/-- The flags of `keccak(l, r, out)`: a fresh block in the even layout, the digest's two cells
+written. -/
+def hash2Flags : KeccakFlags := { w0 := true, w1 := true }
 
 /-- A runtime command. -/
 inductive Cmd (X : Type) where
@@ -96,29 +119,34 @@ inductive Cmd (X : Type) where
   /-- `assert log x < n`, `k = g^(n-1)`: `x` and its complement `y`, `k = x·y`, are pointers to the
   words `t1` and `t2`. -/
   | range (x y t1 t2 k : Tm X)
-  /-- One `KECCAK` of thirteen read cells into one, two or thirteen written cells, in the given
-  layouts. -/
-  | keccak (ins outs : List (Tm X)) (inOdd outOdd : Bool)
-  /-- One `KECCAK` of thirteen read cells in the mode `mode`: a window, or place mode. -/
-  | keccakM (ins outs : List (Tm X)) (mode : KeccakMode)
+  /-- One `KECCAK`: nine message cells, its token cell, at most three written cells, its
+  immediate and flags. -/
+  | keccak (msgs : List (Tm X)) (tok : Tm X) (outs : List (Tm X)) (imm : Nat) (flags : KeccakFlags)
   /-- `match log c`: arm `j` at `c = g^j`. -/
   | match_ (c : Tm X) (arms : List (List (Cmd X)))
+  /-- A call of the function `f`, whose relation on the memory, the argument and the return words
+  is `R`. -/
+  | call (f : FnId) (R : Reader → List E → List E → Prop) (args rets : List (Tm X))
+  /-- `assert_in_k(a, b)`: both words in `K`. -/
+  | inK (a b : Tm X)
 
 mutual
 /-- The relation of a command. -/
 def Cmd.Sat (rd : Reader) (ρ : X → E) : Cmd X → Prop
   | .load d p off => LoadHolds rd (p.eval ρ) off (d.eval ρ)
-  | .hash2 l0 l1 r0 r1 o0 o1 =>
-      HashesPair (l0.eval ρ) (l1.eval ρ) (r0.eval ρ) (r1.eval ρ) (o0.eval ρ) (o1.eval ρ)
+  | .hash2 l0 l1 r0 r1 o0 o1 => ∃ tok, KeccakWords rd
+      (hash2Msgs (l0.eval ρ) (l1.eval ρ) (r0.eval ρ) (r1.eval ρ)) tok [o0.eval ρ, o1.eval ρ] 0
+      hash2Flags
   | .ifNz c z n =>
       IsInK (c.eval ρ) ∧ (c.eval ρ = 0 → Cmd.SatList rd ρ z) ∧ (c.eval ρ ≠ 0 → Cmd.SatList rd ρ n)
   | .eq a b => a.eval ρ = b.eval ρ
   | .range x y t1 t2 k => LoadHolds rd (x.eval ρ) 0 (t1.eval ρ) ∧ k.eval ρ = x.eval ρ * y.eval ρ ∧
       LoadHolds rd (y.eval ρ) 0 (t2.eval ρ)
-  | .keccak ins outs inOdd outOdd =>
-      KeccakWords (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) inOdd outOdd
-  | .keccakM ins outs mode => KeccakWordsM (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) mode
+  | .keccak msgs tok outs imm flags =>
+      KeccakWords rd (msgs.map (Tm.eval ρ)) (tok.eval ρ) (outs.map (Tm.eval ρ)) imm flags
+  | .inK a b => IsInK (a.eval ρ) ∧ IsInK (b.eval ρ)
   | .match_ c arms => Cmd.SatArms rd ρ (c.eval ρ) 0 arms
+  | .call _ R args rets => R rd (args.map (Tm.eval ρ)) (rets.map (Tm.eval ρ))
 
 /-- Every command of a block holds. -/
 def Cmd.SatList (rd : Reader) (ρ : X → E) : List (Cmd X) → Prop
@@ -151,6 +179,91 @@ def unroll (lo hi : Nat) (body : Nat → List (Cmd X)) : List (Cmd X) :=
 theorem unroll_def (lo hi : Nat) (body : Nat → List (Cmd X)) :
     unroll lo hi body = (List.range' lo (hi - lo)).flatMap body := by
   rw [unroll, flatR_eq, B2C.mapR_eq, List.flatMap_def]
+
+/-! ## Calls -/
+
+mutual
+/-- A command's calls name their callees' relations under the call relation `C`. -/
+def Cmd.CallOk (C : CallRel) (rd : Reader) : Cmd X → Prop
+  | .call f R _ _ => ∀ args rets, C f args rets ↔ R rd args rets
+  | .ifNz _ z n => Cmd.CallsOk C rd z ∧ Cmd.CallsOk C rd n
+  | .match_ _ arms => Cmd.CallsOkArms C rd arms
+  | .load .. | .hash2 .. | .eq .. | .range .. | .keccak .. | .inK .. => True
+
+/-- Every call of a block names its callee's relation under `C`. -/
+def Cmd.CallsOk (C : CallRel) (rd : Reader) : List (Cmd X) → Prop
+  | [] => True
+  | c :: cs => Cmd.CallOk C rd c ∧ Cmd.CallsOk C rd cs
+
+/-- Every call of a `match`'s arms names its callee's relation under `C`. -/
+def Cmd.CallsOkArms (C : CallRel) (rd : Reader) : List (List (Cmd X)) → Prop
+  | [] => True
+  | a :: as => Cmd.CallsOk C rd a ∧ Cmd.CallsOkArms C rd as
+end
+
+mutual
+/-- A command calls no function. -/
+def Cmd.noCall : Cmd X → Bool
+  | .call .. => false
+  | .ifNz _ z n => Cmd.noCalls z && Cmd.noCalls n
+  | .match_ _ arms => Cmd.noCallsArms arms
+  | .load .. | .hash2 .. | .eq .. | .range .. | .keccak .. | .inK .. => true
+
+/-- A block calls no function. -/
+def Cmd.noCalls : List (Cmd X) → Bool
+  | [] => true
+  | c :: cs => Cmd.noCall c && Cmd.noCalls cs
+
+/-- A `match`'s arms call no function. -/
+def Cmd.noCallsArms : List (List (Cmd X)) → Bool
+  | [] => true
+  | a :: as => Cmd.noCalls a && Cmd.noCallsArms as
+end
+
+mutual
+theorem Cmd.callOk_of_noCall {C : CallRel} {rd : Reader} :
+    ∀ c : Cmd X, Cmd.noCall c = true → Cmd.CallOk C rd c
+  | .call .., h => by simp [Cmd.noCall] at h
+  | .ifNz _ z n, h => by
+    rw [Cmd.noCall, Bool.and_eq_true] at h
+    exact ⟨Cmd.callsOk_of_noCalls z h.1, Cmd.callsOk_of_noCalls n h.2⟩
+  | .match_ _ arms, h => Cmd.callsOkArms_of_noCallsArms arms h
+  | .load .., _ | .hash2 .., _ | .eq .., _ | .range .., _ | .keccak .., _
+  | .inK .., _ => trivial
+
+/-- **A block without calls names every callee's relation**, under any call relation. -/
+theorem Cmd.callsOk_of_noCalls {C : CallRel} {rd : Reader} :
+    ∀ cs : List (Cmd X), Cmd.noCalls cs = true → Cmd.CallsOk C rd cs
+  | [], _ => trivial
+  | c :: cs, h => by
+    rw [Cmd.noCalls, Bool.and_eq_true] at h
+    exact ⟨Cmd.callOk_of_noCall c h.1, Cmd.callsOk_of_noCalls cs h.2⟩
+
+theorem Cmd.callsOkArms_of_noCallsArms {C : CallRel} {rd : Reader} :
+    ∀ arms : List (List (Cmd X)), Cmd.noCallsArms arms = true → Cmd.CallsOkArms C rd arms
+  | [], _ => trivial
+  | a :: as, h => by
+    rw [Cmd.noCallsArms, Bool.and_eq_true] at h
+    exact ⟨Cmd.callsOk_of_noCalls a h.1, Cmd.callsOkArms_of_noCallsArms as h.2⟩
+end
+
+/-- `ref_no_calls` proves `Cmd.CallsOk C rd body` for a closed block without calls, by the
+kernel's evaluation of `Cmd.noCalls`. -/
+macro "ref_no_calls" : tactic =>
+  `(tactic| exact Cmd.callsOk_of_noCalls _ (by decide +kernel))
+
+theorem Cmd.callsOk_append {C : CallRel} {rd : Reader} (as bs : List (Cmd X)) :
+    Cmd.CallsOk C rd (as ++ bs) ↔ Cmd.CallsOk C rd as ∧ Cmd.CallsOk C rd bs := by
+  induction as <;> simp [Cmd.CallsOk, *, and_assoc]
+
+theorem Cmd.callsOk_unroll {C : CallRel} {rd : Reader} (lo hi : Nat) (body : Nat → List (Cmd X)) :
+    Cmd.CallsOk C rd (unroll lo hi body) ↔ ∀ i, lo ≤ i → i < hi → Cmd.CallsOk C rd (body i) := by
+  have h : ∀ l : List Nat, Cmd.CallsOk C rd (l.flatMap body) ↔
+      ∀ i ∈ l, Cmd.CallsOk C rd (body i) := fun l ↦ by
+    induction l <;> simp [Cmd.CallsOk, Cmd.callsOk_append, *]
+  rw [unroll_def, h]
+  exact ⟨fun H i h1 h2 ↦ H i (List.mem_range'_1.mpr ⟨h1, by omega⟩),
+    fun H i hm ↦ by have := List.mem_range'_1.mp hm; exact H i this.1 (by omega)⟩
 
 /-! ## Blocks -/
 

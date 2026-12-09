@@ -11,8 +11,9 @@ import LeanVMTests.Runs
   verifier's `build_layout`, announced as full tables, the verifier program builds its layout, its
   stacked size is the instance's, every committed column's placement is at the instance's block
   offset with the instance's log-size, every `KECCAK` input lane and every column riding a spare
-  slot (the table's columns `0 … 6`) is the column of `QKECCAK`'s block at its slot, and every
-  output word has no placement (it is derived, never opened).
+  slot (the table's columns `0 … 13`) is the column of `QKECCAK`'s block at its slot, and every
+  derived column (the output words, the previous words, the index and the input words) has no
+  placement (it is derived from the stack, never opened).
 * **Row counts.** Row counts that are not powers of two give the placements and the stacked size
   of the least powers of two holding them.
 * **The announced sizes.** `readAnnouncedSizes` returns on the announcement of admissible sizes, and
@@ -36,11 +37,11 @@ open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 /-- Four `XOR` instructions. -/
 def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
 
-/-- The first size vector of the instance's tests, heights `16, 3, 16, 4, 16, 16`: a table as
-tall as the memory. -/
+/-- The first size vector, heights `16, 3, 16, 4, 16, 16`: tables as tall as the memory. -/
 def s₁ : Sizes := ⟨16, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩
 
-/-- The second size vector, heights `2, 18, 5, 0, 7, 9` (`KECCAK` at its floor): mixed heights. -/
+/-- The second size vector, heights `2, 18, 5, 0, 7, 9` (`KECCAK` at its floor): mixed
+heights. -/
 def s₂ : Sizes := ⟨18, by decide, ![4, 262144, 32, 1, 128, 8]⟩
 
 /-- The second size vector's heights, from row counts that are not powers of two. -/
@@ -60,14 +61,14 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
 #guard decide ((verifierLayout prog4 s₃).placements = (verifierLayout prog4 s₂).placements)
 #guard decide (LayoutOk s₁)
 
-/-- The placement the instance gives a column: none for an output word; for an input lane or a
+/-- The placement the instance gives a column: none for a derived column; for an input lane or a
 column riding a spare slot, the column of `QKECCAK`'s block at its slot (input lane `l`, the
-table's column `25 + l`: `l`; the `KECCAK` table's columns `0 … 6`: `25 … 31`, written out here
+table's column `16 + l`: `l`; the `KECCAK` table's columns `0 … 13`: `50 … 63`, written out here
 rather than read off `qSlot`); otherwise its block's offset. -/
 def instancePlacement (prog : LeanIsaProgram) (s : Sizes) (c : Col) : Option Placement :=
-  if IsOut c then none
+  if IsDerived c then none
   else if h : IsVirtual c then
-    let slot := if c.2.val < 7 then 25 + c.2.val else c.2.val - 25
+    let slot := if c.2.val < 14 then 50 + c.2.val else c.2.val - 16
     some
       { variableCount := s.τ 5,
         index := (blocks prog s).offset (keccakBlock prog s) + slot * 2 ^ s.τ 5 }
@@ -90,10 +91,11 @@ example (c : Col) (h : ¬ IsVirtual c) :
       { variableCount := kappa prog4 s₂ c, index := (blocks prog4 s₂).offset (blockOf c h) } :=
   placement_committed prog4 s₂ c h
 
-example (c : Col) (h : IsOut c) : (verifierLayout prog4 s₂).placements.getD (refCol c) none = none :=
-  placements_outLane prog4 s₂ c h
+example (c : Col) (h : IsDerived c) :
+    (verifierLayout prog4 s₂).placements.getD (refCol c) none = none :=
+  placements_derived prog4 s₂ c h
 
-example (c : Col) (hc : ¬ IsOut c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
+example (c : Col) (hc : ¬ IsDerived c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
     (q : Column (leanIsaμ prog4 s₁)) :
     StackClaim.Holds (leanIsaμ prog4 s₁)
         ((⟨refCol c, z.toList, v⟩ : Verifier.ColumnClaim).stackClaim (verifierLayout prog4 s₁)) q ↔

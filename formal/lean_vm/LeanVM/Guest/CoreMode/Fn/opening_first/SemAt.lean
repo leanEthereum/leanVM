@@ -61,7 +61,7 @@ theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId 
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
+    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.rd0 σ' := by
   obtain ⟨n, hn1, hn11, hnl, hU, hmin⟩ := (hM _ σ bufs kids hIt p hp).2.2 rfl hb1
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨-, -, -, -, hpd24⟩ := oqSide_all p hp
@@ -97,23 +97,23 @@ theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId 
     rfl
   have hfa' : faNeed Cf = true := by simpa [hloop, hfaT] using hfa
   -- the marked query with none below it is its own
-  have hF : ∀ j < n, Mk r.img.read (σ' (.n oqFQueries)) j → ltCnt r.img.read (σ' (.n oqFQueries)) n j = 0 →
+  have hF : ∀ j < n, Mk r.rd0 (σ' (.n oqFQueries)) j → ltCnt r.rd0 (σ' (.n oqFQueries)) n j = 0 →
       σ' (.n 13) = σ' (.n oqFQueries) * gen ^ j := by
     intro j hj hm hlt
     obtain ⟨hA, -⟩ := first_walk (hbf ▸ hw0)
-    have hAC : BlockOkC (fun _ _ _ ↦ True) r.img.read σ' (oqFirstA p.2.2.2.oq level0RowFns) :=
+    have hAC : BlockOkC (fun _ _ _ ↦ True) r.rd0 σ' (oqFirstA p.2.2.2.oq level0RowFns) :=
       blockOkC_of_walk (oqFirstA_flatC _ _) hA (hB.holds _ _ hw0) fun _ _ _ ↦ trivial
-    obtain ⟨s, hs, h13, hms⟩ := oqSlot_sound (L := r.img) (k := 8) (by omega) hn1 (by omega)
+    obtain ⟨s, hs, h13, hms⟩ := oqSlot_sound (L := r.img) (k := 8) (by omega) rfl hn1 (by omega)
       (fun a ha ↦ hAC.atom (by unfold oqFirstA; simp only [List.mem_append]; tauto)) hnl'
     rw [hQ'] at hm hlt hms h13 ⊢
     have hle := hmin s hs (by rw [← hag' 13 (by decide)]; exact h13) j hj hm
-    have hge : posOf r.img.read (σ (.n oqFQueries)) j ≤ posOf r.img.read (σ (.n oqFQueries)) s := by
+    have hge : posOf r.rd0 (σ (.n oqFQueries)) j ≤ posOf r.rd0 (σ (.n oqFQueries)) s := by
       by_contra h
       have := ltCnt_pos hs hms (not_le.mp h)
       omega
     obtain rfl := hU j hj s hs hm hms (le_antisymm hge hle)
     exact h13
-  exact oqFirst_semF r.img hpd24 hbf hpf (by rw [hid]; exact hsm) hsmR (by rw [hid]; exact hnrow) hxpre hxpost'
+  exact oqFirst_semF r.img rfl hpd24 hbf hpf (by rw [hid]; exact hsm) hsmR (by rw [hid]; exact hnrow) hxpre hxpost'
     hfa' (by rw [hgh]; rfl) hg0 hg1 ⟨es0, vs0, hw0⟩ hB.holds (by omega) hn1 hnl' hF
 
 end

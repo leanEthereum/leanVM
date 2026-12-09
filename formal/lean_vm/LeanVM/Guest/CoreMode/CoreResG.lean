@@ -231,79 +231,10 @@ noncomputable def vgGl (Cf : CFun) : Bool :=
   (vgK Cf.fn).any (fun vs ↦ Nat.beq Cf.H.sig.ghosts vs.length && vs.all (Nat.blt · GB)) && Cf.gl.isEmpty &&
     ngB Cf.fn && (mlK Cf.fn).isNone && (stK Cf.fn).isNone && (cmK Cf.fn).isNone
 
-/-- **Words at cells** (`HCert.ders`) only where the honest valuation sets them after the instance's (`setD`): a
-function of no ghost family, no ghost slot and no own parameter word, naming no value from `DB` on (`ngBB`), its
-residuals naming none. -/
-noncomputable def derGl (Cf : CFun) : Bool :=
-  Cf.H.ders.isEmpty || ((vgK Cf.fn).isNone && (cmK Cf.fn).isNone && (stK Cf.fn).isNone && (mlK Cf.fn).isNone &&
-    Nat.beq Cf.H.sig.ghosts 0 && Cf.H.sig.gw.isEmpty && (FnReg.semFns.lookup Cf.fn.id).isNone &&
-    ngBB DB Cf.fn && (Cf.H.res.all fun x ↦ x.vals.all (Nat.blt · DB)) &&
-    Cf.H.ders.all fun c ↦ c.bases.all fun b ↦ Nat.blt b.1 DB)
-
-/-- **A valuation with words at cells**: the values `V.n (DB + k)`, `k < n`, hold `w k`. -/
-def setD (σ : Val) (w : ℕ → E) (n : ℕ) : Val := fun v ↦
-  if v.path = [] ∧ v.tag = 0 ∧ DB ≤ v.idx ∧ v.idx < DB + n then w (v.idx - DB) else σ v
-
-theorem setD_eq {σ : Val} {w : ℕ → E} {n : ℕ} {v : V} (h : v.idx < DB) : setD σ w n v = σ v := by
-  unfold setD
-  split_ifs with h'
-  · omega
-  · rfl
-
-theorem setD_der {σ : Val} {w : ℕ → E} {n k : ℕ} (h : k < n) : setD σ w n (V.n (DB + k)) = w k := by
-  unfold setD
-  split_ifs with h'
-  · exact congrArg w (Nat.add_sub_cancel_left (n := DB) (m := k))
-  · exact absurd ⟨rfl, rfl, Nat.le_add_right DB k, Nat.add_lt_add_left h DB⟩ h'
-
-/-- **An honest valuation with its words at cells** (`HonF.der`): from one with all else, the words at the cells
-`HCert.ders` set after it (`setD`), where `derGl` allows them. -/
-theorem honF_setD {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} (hdg : derGl Cf = true)
-    (hpN : Cf.fn.params = (List.range Cf.fn.params.length).map V.n) (hB : HonB img Cf fp σ)
-    (hres : ExpW img Cf.xc fp → ResF Cf.H σ) (hgl : GlF img Cf.gl fp (Cf.fn.params.map σ ++ ownG Cf.H.sig σ))
-    (hgw : GwR img Cf.H.sig σ) (hsem : SemF Cf img.read σ)
-    (hsemN : (FnReg.semFns.lookup Cf.fn.id).isNone = true → ∀ σ', SemF Cf img.read σ') :
-    ∃ σ', HonF img Cf fp σ' := by
-  cases hd : Cf.H.ders with
-  | nil =>
-    exact ⟨σ,
-      { toHonB := hB, res := hres, gl := hgl, gw := hgw, derw := fun k c hc ↦ (by rw [hd] at hc; cases hc)
-        sem := hsem }⟩
-  | cons c0 cs =>
-    have hne : Cf.H.ders.isEmpty = false := by rw [hd]; rfl
-    simp only [derGl, hne, Bool.false_or, Bool.and_eq_true, Option.isNone_iff_eq_none, Nat.beq_eq,
-      List.isEmpty_iff, List.all_eq_true, Nat.blt_eq] at hdg
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hgh⟩, hgw0⟩, hsf⟩, hng⟩, hrv⟩, hdb⟩ := hdg
-    set w : ℕ → E := fun k ↦ ((Cf.H.ders[k]?).map fun c ↦ (img.read (c.addrW (vw σ))).getD 0).getD 0 with hw
-    have hag : ∀ v : V, v.idx < DB → setD σ w Cf.H.ders.length v = σ v := fun v hv ↦ setD_eq hv
-    have hown : ownG Cf.H.sig (setD σ w Cf.H.ders.length) = ownG Cf.H.sig σ := by simp [ownG, hgh]
-    have hpar : Cf.fn.params.map (setD σ w Cf.H.ders.length) = Cf.fn.params.map σ := by
-      have hl := (ngBB_spec hng).1.1
-      rw [hpN, List.map_map, List.map_map]
-      refine List.map_congr_left fun k hk ↦ ?_
-      exact hag _ (by show k < DB; have := List.mem_range.mp hk; omega)
-    refine ⟨setD σ w Cf.H.ders.length,
-      { toHonB := honB_agree hB hng hag
-        res := fun hx x hx' ↦ ?_
-        gl := by rw [hpar, hown]; exact hgl
-        gw := fun c j hc ↦ by rw [hgw0] at hc; cases hc
-        derw := fun k c hc ↦ ?_
-        sem := hsemN (by rw [hsf]; rfl) _ }⟩
-    · exact (CRes.holds_congr fun m hm ↦ hag (V.n m) (hrv x hx' m hm)).mpr (hres hx x hx')
-    · have hk : k < Cf.H.ders.length := (List.getElem?_eq_some_iff.mp hc).1
-      have hc' : c ∈ Cf.H.ders := List.mem_of_getElem? hc
-      have hcv : c.addrW (vw (setD σ w Cf.H.ders.length)) = c.addrW (vw σ) := by
-        unfold CCell.addrW
-        exact congrArg (fun x : E ↦ x.limb 0) (valW_congr (w' := vw σ) fun b hb ↦ hag (V.n b.1) (hdb c hc' b hb))
-      rw [hcv]
-      show setD σ w Cf.H.ders.length (V.n (DB + k)) = _
-      rw [setD_der hk, hw]
-      simp [hc]
-
 /-- **The ghost slots and linked cells of a family**: those of a function whose ghost words are values of its body
 (`vgGl`), else `glOk0`'s. -/
 noncomputable def glOk (Cf : CFun) : Bool :=
-  (bif (vgK Cf.fn).isSome then vgGl Cf && Cf.H.sig.gw.isEmpty else glOk0 Cf) && derGl Cf
+  bif (vgK Cf.fn).isSome then vgGl Cf && Cf.H.sig.gw.isEmpty else glOk0 Cf
 
 end
 

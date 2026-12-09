@@ -129,9 +129,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
 theorem spliceS_sameStreams : ∀ (xs : List (Option (String × Dest))) {ks ks' : List (List Pop)},
     List.Forall₂ SameStreams ks ks' → SameStreams (spliceS rd σ xs ks) (spliceS rd σ xs ks')
   | [], _, _, _ => SameStreams.refl _
-  | some (_, _) :: xs, _, _, h => fun s => by
-      simp only [spliceS, List.filter_cons]
-      rw [spliceS_sameStreams xs h s]
+  | some (_, _) :: xs, _, _, h => (SameStreams.refl [_]).append (spliceS_sameStreams xs h)
   | none :: xs, [], [], _ => by
       simp only [spliceS]
       exact (SameStreams.refl _).append (spliceS_sameStreams xs .nil)
@@ -212,9 +210,9 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
 @[expose] public section
 
 /-- **`main`'s callees' predicates for the budget, with their pops.** -/
-def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (s : NodeStatement)
-    (w : NodeWitness) (q : MainPops) : MainPredsR :=
-  ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
+def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (iv : Digest256)
+    (s : NodeStatement) (w : NodeWitness) (q : MainPops) : MainPredsR :=
+  ((mainPredsH iv s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)

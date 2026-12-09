@@ -1,236 +1,187 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsLinks
 
-  `verify_sig_lean_sphincs`'s link, in pieces: the map, the cuts, the known values between pieces
-  and each piece's check.
+  `verify_lean_sphincs`'s link, in pieces: its statements in `main_loop3`, the map, the cuts and
+  each piece's check.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsRef
-public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
+public import LeanVM.Guest.Ref.Link
+public import LeanVM.Guest.Pack.main_loop3.Core
 public import LeanVM.KernelRfl
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main_loop3
 meta import LeanVM.Guest.Ref.Elab
+meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.SphincsRef
 
 /-!
-# `verify_sig_lean_sphincs`, linked in pieces
+# `verify_lean_sphincs`, linked in pieces
 
-The segmented link (`LeanVM.Guest.Ref.Map.PiecesS`, `SpSeg`) of `verify_sig_lean_sphincs` against
-`sphincsRef`: the segments cut into pieces (`sphSegCuts`: the head in two, FORS a tree a piece,
-each layer's path and the next layer's encoding apart), the body cut where each piece's commands
-end (`sphCuts`), each piece checked from the values known after the one before (`sphKs`), all
-against one map, `sphMap`. The map, the body's cuts and the known values are computed when this
-module is elaborated (`sph_map%`, `sph_cuts%`, `sph_ks%`: the inference `inferSeg` and the check's
-walk, run on the core function read off its definition), unverified: a wrong entry can only make
-a piece's check fail. A piece's check is `sphPiece`, the last one's `sphPieceLast`; each is
-decided against the piece as a literal (`sphQs`, `sph_ref_pieces%`), which `sphPiece_of` and
-`sphPieceLast_of` tie to the reference function by a definitional equality the kernel checks
-(`kernel_rfl`). `SphincsLinks0` to `SphincsLinks7` check the pieces; `SphincsLinksAll` assembles
-them.
-
-`sphPositions` are the values the signature's decoder reads (the randomizer, each window's word,
-the FORS secrets and siblings, the counters' bytes, the layers' siblings) and the names they own.
+`verify_lean_sphincs(signer, byte_bits)` is inline in `main_loop3`: its statements `sphSeg`, from
+the claim's hint to the loop counter's step, read values defined before them, the claim's pointer
+and the byte table's, and the index's and the FORS trees' hinted pieces (`sphPre`), which
+definitions read before any command names them. The link check (`LeanVM.Guest.Ref.Link`) of
+`sphSeg` against `sphincsRef` is checked in pieces (`Map.segOk`): the prologue with the first FORS
+tree, three trees a piece, and the FORS key with the layers, the top window and the digest; the
+commands likewise (`sphRefCuts`), all against one map, `sphMap`, computed when this module is
+elaborated (`sphincs_map%`: the inference `inferA` run on the statements read off `main_loop3`'s
+definition), unverified: a wrong entry can only make a piece's check fail. Each piece but the first
+starts from the values the first leaves known (`sphKc`). A piece's check is `sphPiece`, decided
+against the piece's commands as a literal (`sphQs`, `sphincs_ref_pieces%`, a call's relation the
+constant `spLayerR`), which `sphPiece_of` ties to the reference commands by a definitional equality
+the kernel checks (`kernel_rfl`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
-@[expose] public section
-
-/-- The reference function's pieces. -/
-def sphQ (i : ℕ) : Seg SphName := (segPieces sphincsRef.segs sphSegCuts).getD i (.cmds [])
-
-end
-
 meta section
-
-/-- The commands a top-level statement answers: a definition into an owner, or into a value of
-another term, answers one; a read, a `KECCAK`, an `assert`, a range check and a `match` one. -/
-def topCmds (m : Map SphName) (s : Stmt) : ℕ :=
-  let assign (d : V) (t : Tm SphName) : ℕ :=
-    if (m.e d.idx).2 || !(Tm.eqbS (m.h d) t) then 1 else 0
-  match s with
-  | .atom (.const d c) => assign d (.const c)
-  | .atom (.copy d x) => assign d (m.h x)
-  | .atom (.add d a b) => assign d (.add (m.h a) (m.h b))
-  | .atom (.mul d a b) => assign d (.mul (m.h a) (m.h b))
-  | .atom (.load ..) | .atom (.keccak ..) | .atom (.keccakMode ..) | .atom (.assertEq ..)
-  | .atom (.rangeCheck ..) | .match_ .. => 1
-  | _ => 0
-
-/-- The values a top-level statement defines (their bits): a definition the check makes. -/
-def topDefs (m : Map SphName) (s : Stmt) : ℕ :=
-  let def_ (d : V) : ℕ := if (m.e d.idx).2 then 0 else Nat.shiftLeft 1 d.idx
-  match s with
-  | .atom (.const d _) => if topCmds m s = 0 then def_ d else 0
-  | .atom (.copy d _) | .atom (.add d _ _) | .atom (.mul d _ _) =>
-      if topCmds m s = 0 then def_ d else 0
-  | _ => 0
-
-/-- The body's cuts and the values known before each piece, by counting the commands each
-top-level statement answers (`topCmds`): a run of commands' piece ends after its last command and
-the definitions after it, up to the next command or call; a call's or an `assert_in_k`'s piece is
-its statement. The known values grow by each piece's top-level definitions. Unverified: the
-pieces' checks decide it. -/
-def sphWalk (m : Map SphName) (f : Fn) (Q : List (Seg SphName)) : List ℕ × List ℕ := Id.run do
-  let some K0 := m.uses 0 f.params | return ([], [])
-  let mut K := K0
-  let mut ks : Array ℕ := #[K0]
-  let mut cuts : Array ℕ := #[]
-  let mut ss := f.body
-  for q in Q.dropLast do
-    let mut n := 0
-    match q with
-    | .cmds rs =>
-      let mut left := rs.length
-      let mut more := true
-      while more do
-        match ss with
-        | s :: rest =>
-          let c := topCmds m s
-          let special := match s with
-            | .call .. | .atom (.assertInK ..) => true
-            | _ => false
-          if special || (left == 0 && c != 0) then more := false
-          else
-            left := left - c
-            K := K ||| topDefs m s
-            ss := rest
-            n := n + 1
-        | [] => more := false
-    | _ =>
-      ss := ss.drop 1
-      n := 1
-    cuts := cuts.push n
-    ks := ks.push K
-  return (cuts.toList, ks.toList)
 
 deriving instance Lean.ToExpr for SphName
 
-open Lean Elab Term
+/-- The statements of `main_loop3` from `a` to `b`. -/
+def sphSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
+  let f ← Ref.Elab.decFn ``Fn.«main_loop3».core
+  return (f.body.drop a).take (b - a)
 
-/-- The map, inferred. -/
-def sphMapOf : MetaM (Map SphName × Fn) := do
-  let f ← Ref.Elab.decFn ``Fn.«verify_sig_lean_sphincs».core
-  return (inferSeg f sphincsRef, f)
+/-- The values the segment's names start from (`sphPre`). -/
+def sphPreM : List V :=
+  [.n 16, .n 6] ++ (List.range 5).map (fun j => .n (33 + j)) ++ (List.range 28).map fun c => .n (366 + c)
 
-/-- `sph_map%`: `inferSeg` of `verify_sig_lean_sphincs`'s core function and `sphincsRef`, as a
-literal map. -/
-syntax (name := sphMapStx) "sph_map%" : term
+/-- The function of the segment: the values it starts from its parameters. -/
+def sphFnOf (ss : List Stmt) : Fn := ⟨44, sphPreM, ss ++ [.ret []]⟩
 
-def elabSphMap : TermElab := fun _ _ => do
-  return Ref.Elab.mapE (← sphMapOf).1
+/-- The reference commands as a function of those words. -/
+def sphFuncM : Func SphName := ⟨spPreNames, sphincsRef, []⟩
 
-/-- `sph_cuts%`: the body's cuts. -/
-syntax (name := sphCutsStx) "sph_cuts%" : term
+/-- A command's literal; a call's relation is `spLayerR`, the only one the commands call. -/
+def sphCmdE (c : Cmd SphName) : Lean.Expr :=
+  match c with
+  | .call f _ args rets =>
+    let tmTy := Lean.mkApp (Lean.mkConst ``Tm) (Lean.toTypeExpr SphName)
+    Lean.mkAppN (Lean.mkConst ``Cmd.call) #[Lean.toTypeExpr SphName, Lean.mkNatLit f,
+      Lean.mkConst ``spLayerR, Ref.Elab.listE tmTy (args.map Ref.Elab.tmE),
+      Ref.Elab.listE tmTy (rets.map Ref.Elab.tmE)]
+  | c => Ref.Elab.cmdE c
 
-def elabSphCuts : TermElab := fun _ _ => do
-  let (m, f) ← sphMapOf
-  return toExpr (sphWalk m f (segPieces sphincsRef.segs sphSegCuts)).1
+syntax (name := sphincsMapStx) "sphincs_map%" num num : term
 
-/-- `sph_ks%`: the values known before each piece. -/
-syntax (name := sphKsStx) "sph_ks%" : term
+open Lean Elab Term in
+def elabSphincsMap : TermElab := fun stx _ => do
+  let a := stx[1].isNatLit?.getD 0
+  let b := stx[2].isNatLit?.getD 0
+  return Ref.Elab.mapE (inferA (sphFnOf (← sphSegOfM a b)) sphFuncM)
 
-def elabSphKs : TermElab := fun _ _ => do
-  let (m, f) ← sphMapOf
-  return toExpr (sphWalk m f (segPieces sphincsRef.segs sphSegCuts)).2
+/-- The commands' cuts (`sphRefCuts`). -/
+def sphRefCutsM : List Nat := 72 :: List.replicate 9 6
 
-/-- The term of a segment. -/
-def segE (q : Seg SphName) : Expr :=
-  let ty := toTypeExpr SphName
-  let tmTy := mkApp (mkConst ``Tm) ty
-  match q with
-  | .cmds cs => mkApp2 (mkConst ``LeanVM.Guest.Ref.Seg.cmds) ty
-      (Ref.Elab.listE (mkApp (mkConst ``Cmd) ty) (cs.map Ref.Elab.cmdE))
-  | .call f a r => mkApp4 (mkConst ``LeanVM.Guest.Ref.Seg.call) ty (mkNatLit f)
-      (Ref.Elab.listE tmTy (a.map Ref.Elab.tmE)) (Ref.Elab.listE ty (r.map toExpr))
-  | .inK a b => mkApp3 (mkConst ``LeanVM.Guest.Ref.Seg.inK) ty (Ref.Elab.tmE a) (Ref.Elab.tmE b)
+/-- The statements' cuts (`sphCuts`). -/
+def sphCutsM : List Nat := 169 :: List.replicate 9 33
 
-/-- `sph_ref_pieces%`: the reference function's pieces, as a literal. -/
-syntax (name := sphRefPiecesStx) "sph_ref_pieces%" : term
+/-- `sphincs_ref_pieces%`: `sphincsRef`'s commands cut at `sphRefCutsM`, as a literal. -/
+syntax (name := sphincsRefPiecesStx) "sphincs_ref_pieces%" : term
 
-def elabSphRefPieces : TermElab := fun _ _ => do
-  return Ref.Elab.listE (mkApp (mkConst ``LeanVM.Guest.Ref.Seg) (toTypeExpr SphName))
-    ((segPieces sphincsRef.segs sphSegCuts).map segE)
+open Lean Elab Term in
+def elabSphincsRefPieces : TermElab := fun _ _ => do
+  let ty := mkApp (mkConst ``Cmd) (toTypeExpr SphName)
+  return Ref.Elab.listE (mkApp (mkConst ``List [.zero]) ty)
+    ((cutAt sphRefCutsM sphincsRef).map fun q => Ref.Elab.listE ty (q.map sphCmdE))
 
-/-- `sph_positions%`: the values owning the names the signature's decoder reads, in chunks of
-`256` joined by `flatR`. -/
-syntax (name := sphPositionsStx) "sph_positions%" : term
+/-- `sphincs_kc% a b`: the values known after the first piece, as a literal. -/
+syntax (name := sphincsKcStx) "sphincs_kc%" num num : term
 
-def elabSphPositions : TermElab := fun _ _ => do
-  let (m, _) ← sphMapOf
-  let pos := m.ent.zipIdx.filterMap fun ((t, b), k) => match t, b with
-    | .v x, true => match x with
-      | .rand .. | .fwin .. | .fsec .. | .fsib .. | .ctr .. | .lwin .. | .lsib .. | .unMark =>
-          some (k, x)
-      | _ => none
-    | _, _ => none
-  let ty := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (toTypeExpr SphName)
-  let es := pos.map fun (k, x) =>
-    mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Nat) (toTypeExpr SphName) (mkNatLit k)
-      (toExpr x)
-  let chunks := (List.range ((es.length + 255) / 256)).map fun j => (es.drop (256 * j)).take 256
-  return mkApp2 (mkConst ``Core.flatR [.zero]) ty
-    (Ref.Elab.listE (mkApp (mkConst ``List [.zero]) ty) (chunks.map (Ref.Elab.listE ty)))
+open Lean Elab Term in
+def elabSphincsKc : TermElab := fun stx _ => do
+  let a := stx[1].isNatLit?.getD 0
+  let b := stx[2].isNatLit?.getD 0
+  let ss ← sphSegOfM a b
+  let m := inferA (sphFnOf ss) sphFuncM
+  let A := m.arr
+  let some K0 := usesA A 0 sphPreM | throwError "sphincs_kc%: the starting values"
+  let p0 := (cutAt sphCutsM ss).headD []
+  let q0 := (cutAt sphRefCutsM sphincsRef).headD []
+  match stmtsA A K0 p0 q0 with
+  | some (K, []) => return mkNatLit K
+  | _ => throwError "sphincs_kc%: the first piece fails"
 
 end
 
-attribute [local term_elab sphMapStx] elabSphMap
-attribute [local term_elab sphCutsStx] elabSphCuts
-attribute [local term_elab sphKsStx] elabSphKs
-attribute [local term_elab sphRefPiecesStx] elabSphRefPieces
-attribute [local term_elab sphPositionsStx] elabSphPositions
+attribute [local term_elab sphincsMapStx] elabSphincsMap
+attribute [local term_elab sphincsRefPiecesStx] elabSphincsRefPieces
+attribute [local term_elab sphincsKcStx] elabSphincsKc
 
 @[expose] public section
 
-/-- `verify_sig_lean_sphincs`'s map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sph_map%
+/-- Where the check starts: the claim's hint. -/
+def sphPP : ℕ := pos% «main_loop3» "s3.i2:verify_lean_sphincs.s0#0"
 
-/-- The body's cuts, computed at elaboration. -/
-def sphCuts : List ℕ := sph_cuts%
+/-- Where it ends: the counter's step. -/
+def sphEndPos : ℕ := pos% «main_loop3» "s5#0"
 
-/-- The values known before each piece, computed at elaboration. -/
-def sphKs : List ℕ := sph_ks%
+/-- **`verify_lean_sphincs`'s statements in `main_loop3`.** -/
+noncomputable def sphSeg : List Stmt := ((Fn.«main_loop3».core).body.drop sphPP).take (sphEndPos - sphPP)
 
-/-- The number of pieces but the last. -/
-def sphN : ℕ := sphCuts.length
+/-- The claim's pointer, an entry of the coverage table. -/
+def sphSigner : V := .n (val% «main_loop3» "s3#1")
 
-/-- Piece `i` of the body. -/
-noncomputable def sphP (i : ℕ) : List Stmt := (cutAt sphCuts Fn.«verify_sig_lean_sphincs».core.body).getD i []
+/-- The byte table's pointer. -/
+def sphBb : V := .n (val% «main_loop3» "byte_bits")
 
-/-- The reference function's pieces, as literals. -/
-noncomputable def sphQs : List (Seg SphName) := sph_ref_pieces%
+/-- The positions the elaborators below read the statements at. -/
+theorem sphPP_eq : sphPP = 9 ∧ sphEndPos = 539 := ⟨rfl, rfl⟩
 
-/-- Piece `i`'s check against the segment `q`. -/
-noncomputable def sphPieceQ (i : ℕ) (q : Seg SphName) : Bool :=
-  sphMap.pieceOk (sphKs.getD i 0) (sphKs.getD (i + 1) 0) (sphP i) q
+/-- The map, computed at elaboration. -/
+noncomputable def sphMap : Map SphName := sphincs_map% 9 539
+
+/-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
+with the layers, the top window and the digest. -/
+def sphCuts : List ℕ := 169 :: List.replicate 9 33
+
+/-- The commands' pieces, likewise. -/
+def sphRefCuts : List ℕ := 72 :: List.replicate 9 6
+
+/-- The number of pieces. -/
+abbrev sphN : ℕ := 11
+
+/-- The values every piece after the first reads known: the first's, computed at elaboration. -/
+def sphKc : ℕ := sphincs_kc% 9 539
+
+/-- The values the check starts from: the pointers, the index's pieces and the FORS trees' high
+halves. -/
+def sphPre : List V :=
+  [sphSigner, sphBb] ++
+    (List.range 5).map (fun j => .n (val% «main_loop3» "s3.i2:verify_lean_sphincs.s12#0" + j)) ++
+    (List.range 28).map fun c => .n (val% «main_loop3» "s3.i2:verify_lean_sphincs.s30#0" + c)
+
+/-- The known values from those. -/
+noncomputable def sphK0 : ℕ := (sphMap.uses 0 sphPre).getD 0
+
+/-- Piece `i` of the statements. -/
+noncomputable def sphP (i : ℕ) : List Stmt := (cutAt sphCuts sphSeg).getD i []
+
+/-- Piece `i` of the commands. -/
+def sphQ (i : ℕ) : List (Cmd SphName) := (cutAt sphRefCuts sphincsRef).getD i []
+
+/-- The commands' pieces, as literals. -/
+noncomputable def sphQs : List (List (Cmd SphName)) := sphincs_ref_pieces%
+
+/-- Piece `i`'s check against the commands `q`. -/
+noncomputable def sphPieceQ (i : ℕ) (q : List (Cmd SphName)) : Bool :=
+  sphMap.segOk (if i = 0 then sphK0 else sphKc) sphKc (sphP i) q
 
 /-- Piece `i`'s check. -/
 noncomputable def sphPiece (i : ℕ) : Bool := sphPieceQ i (sphQ i)
 
-/-- The last piece's check against the segment `q`: the root's check and the return. -/
-noncomputable def sphPieceLastQ (q : Seg SphName) : Bool :=
-  match q with
-  | .cmds rs => sphMap.body (sphKs.getD sphN 0) (sphP sphN) rs sphincsRef.rets
-  | _ => false
+/-- The values every owner of the starting names is. -/
+noncomputable def sphPreOwners : List (ℕ × SphName) := sphPre.zip spPreNames |>.map fun p => (p.1.idx, p.2)
 
-/-- The last piece's check. -/
-noncomputable def sphPieceLast : Bool := sphPieceLastQ (sphQ sphN)
-
-theorem sphPieceLast_of (hq : sphQ sphN = (sfx sphQs sphN).headD (.cmds []))
-    (h : sphPieceLastQ ((sfx sphQs sphN).headD (.cmds [])) = true) :
-    sphPieceLast = true := by
-  rw [sphPieceLast, hq, h]
-
-theorem sphPiece_of {i : ℕ} (hq : sphQ i = (sfx sphQs i).headD (.cmds []))
-    (h : sphPieceQ i ((sfx sphQs i).headD (.cmds [])) = true) :
-    sphPiece i = true := by
+theorem sphPiece_of {i : ℕ} (hq : sphQ i = (sfx sphQs i).headD [])
+    (h : sphPieceQ i ((sfx sphQs i).headD []) = true) : sphPiece i = true := by
   rw [sphPiece, hq, h]
-
-/-- The values the signature's decoder reads and the names they own. -/
-noncomputable def sphPositions : List (ℕ × SphName) := sph_positions%
 
 end
 end LeanVM.Guest.B1.Sig

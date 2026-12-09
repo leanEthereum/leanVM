@@ -17,7 +17,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The pack rounds (`keccak_layer`)
 
-`keccak_layer` writes the record `rounds` (the capacity after the squeeze, the cursor past the
+`keccak_layer` writes the record `rounds` (the token after the squeeze, the cursor past the
 product and the product's value at `s`), runs
 `keccak_layer__L1_loop0`/`keccak_layer__L0_loop0` for `xs = g^j`, `j < ⌊y/8⌋` (`Pack8Step`: eight
 rounds on the coordinates `8j ..`), then `keccak_layer__L1_loop1`/`keccak_layer__L0_loop1` for `x1 =
@@ -25,8 +25,9 @@ g^k`, `k < y % 8`, on `rounds·g^⌊y/8⌋` (`PackRemStep`: one round on the coo
 and reads the record `rounds·g^⌊y/8⌋·g^(y % 8)`.
 
 * `PackInv j n`: after `j` records and `n` coordinates, the messages and challenges so far, the
-  record `j`, and `packRunF` of the first `n` coordinates; `packInv_extend`: a chain of rounds
-  (`EqChain`) from record `j` to record `j + 1` extends it;
+  record `j`, and `packRunF` of the first `n` coordinates, ending at the state record `j`'s token
+  names; `packInv_extend`: a chain of rounds (`EqChainR`) from record `j` to record `j + 1`
+  extends it;
 * `pack_chain`: the records chain into `packRunF` of the claim's point, the messages read from the
   cursor and the challenges stored at `point`.
 -/
@@ -63,28 +64,18 @@ theorem packRunF_append :
     simp only [List.cons_append]
   | [], _, _ :: _, _, _, _, h | _ :: _, _, [], _, _, _, h => by simp at h
 
-theorem capAt_unique {rec : E} {k : ℕ} {cap cap' : List E} (h : CapAt rd rec k krCap cap)
-    (h' : CapAt rd rec k krCap cap') : cap = cap' := by
-  apply List.ext_getElem (by rw [h.1, h'.1])
-  intro j hj hj'
-  exact loadHolds_unique (h.2 j hj) (h'.2 j hj')
-
-theorem roundRec_unique {rec : E} {k : ℕ} {cap cap' : List E} {cur cur' cl cl' : E}
-    (h : RoundRec rd rec k cap cur cl) (h' : RoundRec rd rec k cap' cur' cl') :
-    cap = cap' ∧ cur = cur' ∧ cl = cl' :=
-  ⟨capAt_unique h.1 h'.1, loadHolds_unique h.2.1 h'.2.1, loadHolds_unique h.2.2 h'.2.2⟩
+theorem roundRec_unique {rec : E} {k : ℕ} {t t' cur cur' cl cl' : E}
+    (h : RoundRec rd rec k t cur cl) (h' : RoundRec rd rec k t' cur' cl') :
+    t = t' ∧ cur = cur' ∧ cl = cl' :=
+  ⟨loadHolds_unique h.1 h'.1, loadHolds_unique h.2.1 h'.2.1, loadHolds_unique h.2.2 h'.2.2⟩
 
 /-- A record written at offset `1` from `rec·g^j` is the record at `rec·g^(j+1)`. -/
-theorem roundRec_succ {rec : E} {j : ℕ} {cap : List E} {cur cl : E}
-    (h : RoundRec rd (rec * gen ^ j) 1 cap cur cl) :
-    RoundRec rd (rec * gen ^ (j + 1)) 0 cap cur cl := by
-  obtain ⟨⟨hl, hc⟩, h1, h2⟩ := h
-  refine ⟨⟨hl, fun i hi => ?_⟩, ?_, ?_⟩
-  · have := hc i hi
-    rw [show 1 + i * krCap = 1 + (0 + i * krCap) by omega, loadHolds_rec_succ] at this
-    exact this
-  · rw [show 0 + 5 * krCap = 5 * krCap by omega, ← loadHolds_rec_succ]; exact h1
-  · rw [show 0 + 6 * krCap = 6 * krCap by omega, ← loadHolds_rec_succ]; exact h2
+theorem roundRec_succ {rec : E} {j : ℕ} {t cur cl : E}
+    (h : RoundRec rd (rec * gen ^ j) 1 t cur cl) :
+    RoundRec rd (rec * gen ^ (j + 1)) 0 t cur cl := by
+  obtain ⟨h0, h1, h2⟩ := h
+  exact ⟨(loadHolds_rec_succ (off := 0)).1 h0, (loadHolds_rec_succ (off := krCap)).1 h1,
+    (loadHolds_rec_succ (off := 2 * krCap)).1 h2⟩
 
 theorem gen_pow_ne_one {h : ℕ} (h0 : 0 < h) (hlt : h < ordG) : 1 + gen ^ h ≠ 0 := by
   intro e
@@ -99,31 +90,36 @@ theorem flatMap_pairs_length (msgs : List (E × E)) :
   | cons m ms ih => simp [List.flatMap_cons, ih]; ring
 
 /-- The invariant after `j` records and `n` coordinates: the messages and challenges so far, the
-record `j`, and `packRunF` of the first `n` coordinates. -/
-def PackInv (rd : Reader) (rec pt cur hv : E) (capS pts : List E) (j n : ℕ) : Prop :=
-  ∃ (msgs : List (E × E)) (chs cap : List E) (cl : E), msgs.length = n ∧
+record `j`, and `packRunF` of the first `n` coordinates from `S₀`, ending at the state its token
+names. -/
+def PackInv (rd : Reader) (rec pt cur hv : E) (S0 : KeccakState) (pts : List E) (j n : ℕ) :
+    Prop :=
+  ∃ (msgs : List (E × E)) (chs : List E) (t cl : E) (S : KeccakState), msgs.length = n ∧
     chs.length = n ∧ ReadsAt rd cur (msgs.flatMap fun m ↦ [m.1, m.2]) ∧ ReadsAt rd pt chs ∧
-    RoundRec rd (rec * gen ^ j) 0 cap (cur * gen ^ (2 * n)) cl ∧
-    packRunF (pts.take n) msgs hv ⟨capS, []⟩ = ((cl, chs), ⟨cap, []⟩)
+    RoundRec rd (rec * gen ^ j) 0 t (cur * gen ^ (2 * n)) cl ∧
+    packRunF (pts.take n) msgs hv ⟨S0, []⟩ = ((cl, chs), ⟨S, []⟩) ∧ rd.TokenOf t S
 
-theorem packInv_zero {rec pt cur hv : E} {capS pts : List E} (h0 : RoundRec rd rec 0 capS cur hv) :
-    PackInv rd rec pt cur hv capS pts 0 0 :=
-  ⟨[], [], capS, hv, rfl, rfl, readsAt_nil _ _, readsAt_nil _ _, by simpa using h0, rfl⟩
+theorem packInv_zero {rec pt cur hv t0 : E} {S0 : KeccakState} {pts : List E}
+    (h0 : RoundRec rd rec 0 t0 cur hv) (ht : rd.TokenOf t0 S0) :
+    PackInv rd rec pt cur hv S0 pts 0 0 :=
+  ⟨[], [], t0, hv, S0, rfl, rfl, readsAt_nil _ _, readsAt_nil _ _, by simpa using h0, rfl, ht⟩
 
 /-- **A chain of rounds extends the invariant**: from record `j`, the coordinates `n ..` of the
 point, the messages at the cursor and the challenges at `point·g^n`, to record `j + 1`. -/
-theorem packInv_extend {rec pt cur hv : E} {capS pts : List E} {j n : ℕ}
-    (hI : PackInv rd rec pt cur hv capS pts j n) {rs : List E} {ms : List (E × E)}
-    {chs' cap0 cap' : List E} {cur0 cl0 cl' : E}
-    (hrec0 : RoundRec rd (rec * gen ^ j) 0 cap0 cur0 cl0)
+theorem packInv_extend (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec pt cur hv : E}
+    {S0 : KeccakState} {pts : List E} {j n : ℕ}
+    (hI : PackInv rd rec pt cur hv S0 pts j n) {rs : List E} {ms : List (E × E)}
+    {chs' : List E} {t0 t' cur0 cl0 cl' : E}
+    (hrec0 : RoundRec rd (rec * gen ^ j) 0 t0 cur0 cl0)
     (hrs : ∀ k (hk : k < rs.length), pts[n + k]? = some rs[k]) (hlen : n + rs.length ≤ pts.length)
     (hms : ReadsAt rd cur0 (ms.flatMap fun m ↦ [m.1, m.2]))
-    (hch : EqChain rs ms cl0 cap0 chs' cl' cap') (hchs : ReadsAt rd (pt * gen ^ n) chs')
-    (hnext : RoundRec rd (rec * gen ^ j) 1 cap' (cur0 * gen ^ (2 * rs.length)) cl') :
-    PackInv rd rec pt cur hv capS pts (j + 1) (n + rs.length) := by
-  obtain ⟨msgs, chs, cap, cl, hml, hcl, hrm, hrc, hrec, hrun⟩ := hI
+    (hch : EqChainR rd rs ms cl0 t0 chs' cl' t') (hchs : ReadsAt rd (pt * gen ^ n) chs')
+    (hnext : RoundRec rd (rec * gen ^ j) 1 t' (cur0 * gen ^ (2 * rs.length)) cl') :
+    PackInv rd rec pt cur hv S0 pts (j + 1) (n + rs.length) := by
+  obtain ⟨msgs, chs, t, cl, S, hml, hcl, hrm, hrc, hrec, hrun, htk⟩ := hI
   obtain ⟨rfl, hcur, rfl⟩ := roundRec_unique hrec0 hrec
-  obtain ⟨hmsl, hchl⟩ := packEqChain_length hch
+  obtain ⟨hmsl, hchl⟩ := eqChainR_length hch
+  obtain ⟨S', hrun', htk'⟩ := hch.sound hf hrows htk
   have htake : pts.take (n + rs.length) = pts.take n ++ rs := by
     apply List.ext_getElem?
     intro k
@@ -140,8 +136,8 @@ theorem packInv_extend {rec pt cur hv : E} {capS pts : List E} {j n : ℕ}
         rw [this, List.getElem?_eq_getElem (by omega)]
       · simp only [show ¬ k < n + rs.length by omega, ↓reduceIte]
         rw [List.getElem?_eq_none (by omega)]
-  refine ⟨msgs ++ ms, chs ++ chs', cap', cl', by simp [hml, hmsl], by simp [hcl, hchl], ?_, ?_,
-    ?_, ?_⟩
+  refine ⟨msgs ++ ms, chs ++ chs', t', cl', S', by simp [hml, hmsl], by simp [hcl, hchl], ?_, ?_,
+    ?_, ?_, htk'⟩
   · rw [List.flatMap_append, readsAt_append, flatMap_pairs_length, hml]
     exact ⟨hrm, hcur ▸ hms⟩
   · rw [readsAt_append, hcl]
@@ -150,8 +146,9 @@ theorem packInv_extend {rec pt cur hv : E} {capS pts : List E} {j n : ℕ}
     rw [hcur, mul_assoc, ← pow_add, show 2 * n + 2 * rs.length = 2 * (n + rs.length) by ring]
       at this
     exact this
-  · rw [htake, packRunF_append _ _ _ _ _ _ (by simp [hml]; omega), hrun,
-      packRunF_of_chain _ _ _ _ _ _ _ hch]
+  · rw [htake, packRunF_append _ _ _ _ _ _ (by simp [hml]; omega), hrun]
+    simp only
+    rw [hrun']
 
 /-- The coordinates read at `pp·g^n` are the point's from `n`. -/
 theorem coords_of_reads {pp : E} {pts rs : List E} {n : ℕ} (hpp : ReadsAt rd pp pts)
@@ -165,62 +162,62 @@ theorem coords_of_reads {pp : E} {pts rs : List E} {n : ℕ} (hpp : ReadsAt rd p
 theorem gen_pow_pow (j m : ℕ) : (gen ^ j) ^ m = gen ^ (m * j) := by rw [← pow_mul, mul_comm]
 
 /-- **An iteration of the eight-round loop extends the invariant.** -/
-theorem packInv_succ8 {rec pp pt cur hv : E} {capS pts : List E} {j : ℕ}
-    (hI : PackInv rd rec pt cur hv capS pts j (8 * j)) (hS : Pack8Step rd rec pp pt (gen ^ j))
+theorem packInv_succ8 (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec pp pt cur hv : E}
+    {S0 : KeccakState} {pts : List E} {j : ℕ}
+    (hI : PackInv rd rec pt cur hv S0 pts j (8 * j)) (hS : Pack8Step rd rec pp pt (gen ^ j))
     (hpp : ReadsAt rd pp pts) (hj : 8 * j + 8 ≤ pts.length) :
-    PackInv rd rec pt cur hv capS pts (j + 1) (8 * (j + 1)) := by
-  obtain ⟨cap, cur0, cl0, rs, ms, chs, cl', cap', hrec0, hrl, hrr, hms, hch, hchs, hnext⟩ :=
+    PackInv rd rec pt cur hv S0 pts (j + 1) (8 * (j + 1)) := by
+  obtain ⟨t0, cur0, cl0, rs, ms, chs, cl', t', hrec0, hrl, hrr, hms, hch, hchs, hnext⟩ :=
     hS
   rw [gen_pow_pow] at hrr hchs
-  have := packInv_extend hI hrec0 (coords_of_reads hpp hrr (by omega)) (by omega) hms hch hchs
+  have := packInv_extend hf hrows hI hrec0 (coords_of_reads hpp hrr (by omega)) (by omega) hms hch hchs
     (by rw [hrl]; exact hnext)
   rwa [hrl, show 8 * j + 8 = 8 * (j + 1) by ring] at this
 
 /-- **An iteration of the remainder loop extends the invariant.** -/
-theorem packInv_succR {rec pp pt cur hv : E} {capS pts : List E} {s k : ℕ}
-    (hI : PackInv rd rec pt cur hv capS pts (s + k) (8 * s + k))
+theorem packInv_succR (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec pp pt cur hv : E}
+    {S0 : KeccakState} {pts : List E} {s k : ℕ}
+    (hI : PackInv rd rec pt cur hv S0 pts (s + k) (8 * s + k))
     (hS : PackRemStep rd (rec * gen ^ s) (pp * gen ^ (8 * s)) (pt * gen ^ (8 * s)) (gen ^ k))
     (hpp : ReadsAt rd pp pts) (hk : 8 * s + k + 1 ≤ pts.length) :
-    PackInv rd rec pt cur hv capS pts (s + k + 1) (8 * s + k + 1) := by
-  obtain ⟨cap, cur0, cl0, r, g1, g2, hrec0, hr, hms, hS'⟩ := hS
-  obtain ⟨hst, hnext⟩ := hS'
+    PackInv rd rec pt cur hv S0 pts (s + k + 1) (8 * s + k + 1) := by
+  obtain ⟨t0, cur0, cl0, r, g1, g2, ch, d, t', hrec0, hr, hms, hp, hst, hnext⟩ := hS
   rw [mul_assoc, ← pow_add] at hrec0 hr hst hnext
   have hrr : ReadsAt rd (pp * gen ^ (8 * s + k)) [r] := by
     intro i hi
     simp only [List.length_cons, List.length_nil] at hi
     interval_cases i
     exact hr
-  have hch : EqChain [r] [(g1, g2)] cl0 cap
-      [(eqRound ⟨cap, []⟩ g1 g2 r cl0).1] (eqRound ⟨cap, []⟩ g1 g2 r cl0).2.1
-      (eqRound ⟨cap, []⟩ g1 g2 r cl0).2.2.cap :=
-    ⟨_, _, _, [], rfl, rfl, rfl, rfl, rfl⟩
-  have hchs : ReadsAt rd (pt * gen ^ (8 * s + k)) [(eqRound ⟨cap, []⟩ g1 g2 r cl0).1] := by
+  have hch : EqChainR rd [r] [(g1, g2)] cl0 t0 [ch] (cl0 + (r + ch) * g1 + (r + ch * ch) * g2)
+      t' := ⟨ch, d, t', [], hp, rfl, rfl, rfl, rfl⟩
+  have hchs : ReadsAt rd (pt * gen ^ (8 * s + k)) [ch] := by
     intro i hi
     simp only [List.length_cons, List.length_nil] at hi
     interval_cases i
     exact hst
-  have := packInv_extend hI (by rwa [show s + k = s + k from rfl]) (coords_of_reads hpp hrr (by simp; omega))
+  have := packInv_extend hf hrows hI hrec0 (coords_of_reads hpp hrr (by simp; omega))
     (by simp; omega) (by simpa using hms) hch hchs (by simpa using hnext)
   simpa using this
 
 /-- **The pack rounds**: the loops' records chain into `packRunF` of the claim's point `pts`, the
 messages read from the cursor and the challenges stored at `point`; the last record
 (`rounds·step_g·rem_g`) holds its result. -/
-theorem pack_chain {first : ℕ} (hfirst : first < 2)
-    {rec pp pt sg rg cur hv curL vL : E} {capS pts capL : List E} {y : ℕ}
+theorem pack_chain (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first : ℕ}
+    (hfirst : first < 2) {rec pp pt sg rg cur hv curL vL t0 tL : E} {S0 : KeccakState}
+    {pts : List E} {y : ℕ}
     (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep)) (hy32 : y < 32)
     (hpts : pts.length = y) (hpp : ReadsAt rd pp pts)
-    (h0 : RoundRec rd rec 0 capS cur hv) {tb : E}
+    (h0 : RoundRec rd rec 0 t0 cur hv) (ht0 : rd.TokenOf t0 S0) {tb : E}
     (hloop : IsInK (1 + sg) ∧
       (1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt, tb] []))
     (hrem : IsInK (1 + rg) ∧
       (1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec * sg, pp * sg ^ 8, tb,
         pt * sg ^ 8] []))
-    (hlast : RoundRec rd (rec * sg * rg) 0 capL curL vL) :
+    (hlast : RoundRec rd (rec * sg * rg) 0 tL curL vL) :
     ∃ (msgs : List (E × E)) (chs : List E), msgs.length = y ∧
       ReadsAt rd cur (msgs.flatMap fun m ↦ [m.1, m.2]) ∧ ReadsAt rd pt chs ∧ chs.length = y ∧
-      curL = cur * gen ^ (2 * y) ∧ (packRunF pts msgs hv ⟨capS, []⟩).1 = (vL, chs) ∧
-      (packRunF pts msgs hv ⟨capS, []⟩).2 = ⟨capL, []⟩ := by
+      curL = cur * gen ^ (2 * y) ∧ ∃ S', packRunF pts msgs hv ⟨S0, []⟩ = ((vL, chs), ⟨S', []⟩) ∧
+        rd.TokenOf tL S' := by
   have hlt : ∀ m, m < 32 → m < ordG := fun m hm ↦ by unfold ordG; omega
   have hsteps : ∀ j < y / krStep, Pack8Step rd rec pp pt (gen ^ j) := by
     intro j hj
@@ -241,29 +238,29 @@ theorem pack_chain {first : ℕ} (hfirst : first < 2)
       (B := PackRemStep rd (rec * sg) (pp * sg ^ 8) (pt * sg ^ 8))
       (fun d x h' => packRem_step hf hb hp d x rg _ _ tb _ h') hrg (hlt _ (by simp [krStep]; omega))
       0 (by rw [pow_zero]; exact hrel) k (Nat.zero_le _) hk
-  have hinv8 : ∀ j ≤ y / krStep, PackInv rd rec pt cur hv capS pts j (8 * j) := by
+  have hinv8 : ∀ j ≤ y / krStep, PackInv rd rec pt cur hv S0 pts j (8 * j) := by
     intro j hj
     induction j with
-    | zero => exact packInv_zero h0
+    | zero => exact packInv_zero h0 ht0
     | succ j ih =>
-      exact packInv_succ8 (ih (by omega)) (hsteps j (by omega)) hpp (by simp [krStep] at hj; omega)
-  have hinvR : ∀ k ≤ y % krStep, PackInv rd rec pt cur hv capS pts (y / krStep + k)
+      exact packInv_succ8 hf hrows (ih (by omega)) (hsteps j (by omega)) hpp (by simp [krStep] at hj; omega)
+  have hinvR : ∀ k ≤ y % krStep, PackInv rd rec pt cur hv S0 pts (y / krStep + k)
       (8 * (y / krStep) + k) := by
     intro k hk
     induction k with
     | zero => exact hinv8 _ le_rfl
     | succ k ih =>
-      have := packInv_succR (s := y / krStep) (k := k) (ih (by omega))
+      have := packInv_succR hf hrows (s := y / krStep) (k := k) (ih (by omega))
         (by rw [← gen_pow_pow, ← hsg]; exact hrems k (by omega)) hpp
         (by simp [krStep] at hk ⊢; omega)
       simpa [Nat.add_assoc] using this
-  obtain ⟨msgs, chs, cap, cl, hml, hcl, hrm, hrc, hrec, hrun⟩ := hinvR _ le_rfl
+  obtain ⟨msgs, chs, t, cl, S, hml, hcl, hrm, hrc, hrec, hrun, htk⟩ := hinvR _ le_rfl
   have hy : 8 * (y / krStep) + y % krStep = y := by simp only [krStep]; omega
   rw [hy] at hml hcl hrec hrun
   rw [hsg, hrg, mul_assoc, ← pow_add] at hlast
   obtain ⟨rfl, hcur, rfl⟩ := roundRec_unique hlast hrec
   rw [List.take_of_length_le (by omega)] at hrun
-  exact ⟨msgs, chs, hml, hrm, hrc, hcl, hcur, by rw [hrun], by rw [hrun]⟩
+  exact ⟨msgs, chs, hml, hrm, hrc, hcl, hcur, S, hrun, htk⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

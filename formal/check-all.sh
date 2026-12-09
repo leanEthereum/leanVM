@@ -212,10 +212,10 @@ axioms_of() {
 # Its generated guest data is heavy, so its modules are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
-  step "lakefiles: no option that skips the kernel, the statement requires nothing, the proofs require it alone"
+  step "lakefiles: no option that skips the kernel or loads code into Lean, pinned requirements, the statement requires nothing, the proofs require it alone"
   bash tools/test-lakefile-scan.sh >&2 || fail "lakefile-scan.py misses a planted violation"
   python3 -I tools/lakefile-scan.py . \
-    || fail "a lakefile skips the kernel, the statement requires a package, or a proof project can build against another statement"
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
 }
 
 statement() {
@@ -283,16 +283,26 @@ lean_da() {
     LeanDa.leanDaPositionBinding_iff_vcv LeanDa.leanDaMembershipSound_iff_vcv
 }
 
-# The machine-code proofs of the functions that the signature verifiers share: the ELF and ingestion package (`elf`)
-# and the proofs over the pinned assembly (`lean_sig_asm`), each its own workspace outside lean_vm's, so built and
-# asked for their axioms there, as `.github/workflows/sig-asm-proofs.yml` does. Every module of each, and of its
-# Kraken closure, is replayed through the kernel (`tools/kernel-replay.sh`): a declaration that the build added
-# without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build writes `elf`'s
-# modules too, so with both projects `lean_sig_asm` builds `elf` first and replays both after its own build.
+# The machine-code proofs of the functions that the signature verifiers share and of the leanSPHINCS verifier: the ELF
+# and ingestion package (`elf`) and the proofs over the pinned assembly (`lean_sig_asm`), each its own workspace outside
+# lean_vm's, so built and asked for their axioms there, as `.github/workflows/sig-asm-proofs.yml` does. Every module of
+# each, and of its Kraken closure, is replayed through the kernel (`tools/kernel-replay.sh`): a declaration that the
+# build added without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build
+# writes `elf`'s modules too, so with both projects `lean_sig_asm` builds `elf` first and runs `elf`'s checks that read
+# its build after its own build.
 replay() { bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"; }
+elf_checks() {
+  local axioms_in=""
+  axioms elf Elf.X64.BinaryBridge NativeRustcX64.BinaryBridge.verifyX64Elf_layout \
+    NativeRustcX64.BinaryBridge.checkLinkedElfX64_verify
+  axioms elf Elf.Arm.BinaryBridge NativeRustcArm.BinaryBridge.verifyArmElf_layout \
+    NativeRustcArm.BinaryBridge.checkLinkedElfArm_verify
+}
 # The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
-modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+# The leanSPHINCS machine-code proof is not built (`lean_sig_asm/README.md`): its modules are skipped.
+SPHINCS_PROOF='^Native\.Sphincs\|^NativeRustc\.Sphincs\|^NativeRustc\.Axioms\|^SphincsAsm\|^NativeRustc\(Arm\|X64\)\.\(Sphincs\|SphincsVerify\|LayerRead\|Wrapper\.Exec\|Wrapper\.Proof\)\(\.\|$\)'
+modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | grep -v "$SPHINCS_PROOF" | sort | paste -sd ' ' -); }
 elf() {
   no_escapes elf
   lakefiles
@@ -300,7 +310,10 @@ elf() {
   axioms elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
     NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
   axioms elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
-  if ! wants lean_sig_asm; then replay elf; fi
+  if ! wants lean_sig_asm; then
+    elf_checks
+    replay elf
+  fi
 }
 
 # The assembly the proofs read is rustc's, reproduced from this commit's Rust in two fresh trees and pinned by
@@ -325,15 +338,17 @@ lean_sig_asm() {
   assembly
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
-  build lean_sig_asm '(Native)'
+  build lean_sig_asm 'Native'
   step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
   (cd lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../crates) ||
     fail "lean_sig_asm: leanXMSS's known answers"
   step "lakefiles: again, with the packages the build fetched"
-  python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
+  python3 -I tools/lakefile-scan.py . \
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
+  if wants elf; then elf_checks; fi
   axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
     NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
@@ -469,7 +484,7 @@ vectors() {
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # leanSPHINCS's key generation and signing are run by hand (lean_sphincs' `lake exe signature-kat`)
-  bg "leanvm: the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
+  bg "leanvm: EthLib's vectors, the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff

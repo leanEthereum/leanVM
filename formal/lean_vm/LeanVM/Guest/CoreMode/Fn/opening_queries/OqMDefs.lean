@@ -43,15 +43,15 @@ def OqM (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ p ∈ openingQueriesLoops,
     (f = p.1 → ∃ n N odd, N < ordG ∧ N ≤ n ∧ σ (.n oqMN) = gen ^ N ∧ odd ≤ p.2.2.2.base ∧
       (p.2.2.2.base = 1 → σ (.n oqMOdd) = gen ^ odd) ∧
-      MarksAt r.img.read (σ (.n oqMQueries)) (σ (.n oqMNLast)) n (odd + oqC p.2.2.2.base * N)) ∧
+      MarksAt r.rdT (σ (.n oqMQueries)) (σ (.n oqMNLast)) n (odd + oqC p.2.2.2.base * N)) ∧
     (f = p.2.1 → ∃ n N odd i, N < ordG ∧ N ≤ n ∧ σ (.n oqN) = gen ^ N ∧ i < N ∧ σ (.n oqX) = gen ^ i ∧
-      odd ≤ p.2.2.2.base ∧ MarksAt r.img.read (σ (.n oqQueries)) (σ (.n oqNLast)) n (odd + oqC p.2.2.2.base * N) ∧
-      LinkBefore r.img.read p.2.2.2.pd (σ (.n oqQueries)) (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) n
+      odd ≤ p.2.2.2.base ∧ MarksAt r.rdT (σ (.n oqQueries)) (σ (.n oqNLast)) n (odd + oqC p.2.2.2.base * N) ∧
+      LinkBefore r.rdT p.2.2.2.pd (σ (.n oqQueries)) (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) n
         (odd + oqC p.2.2.2.base * i)) ∧
     (f = p.2.2.1 → p.2.2.2.base = 1 → ∃ n, 1 ≤ n ∧ n ≤ 2 ^ 11 ∧ σ (.n oqFNLast) = gen ^ (n - 1) ∧
-      MarkUniq r.img.read (σ (.n oqFQueries)) n ∧
-      ∀ s < n, σ (.n 13) = σ (.n oqFQueries) * gen ^ s → ∀ j < n, Mk r.img.read (σ (.n oqFQueries)) j →
-        posOf r.img.read (σ (.n oqFQueries)) s ≤ posOf r.img.read (σ (.n oqFQueries)) j)
+      MarkUniq r.rdT (σ (.n oqFQueries)) n ∧
+      ∀ s < n, σ (.n 13) = σ (.n oqFQueries) * gen ^ s → ∀ j < n, Mk r.rdT (σ (.n oqFQueries)) j →
+        posOf r.rdT (σ (.n oqFQueries)) s ≤ posOf r.rdT (σ (.n oqFQueries)) j)
 
 end
 

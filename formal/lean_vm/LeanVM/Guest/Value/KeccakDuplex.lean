@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Value.KeccakDuplex
 
-  The guest's Fiat-Shamir duplex step, one `KECCAK` with `cap=`, is the Spec's `duplex`; its
-  challenge cells are `challengeOf`.
+  The guest's Fiat-Shamir duplex step, one continued `KECCAK`, is the Spec's `duplex`; its
+  challenge is the first output cell.
 -/
 
 module
@@ -17,20 +17,19 @@ import Mathlib.Tactic.Ring
 /-!
 # The duplex sponge in cells
 
-The verifier's transcript (`Statement/Verifier/Transcript.lean`, `Sponge`, `duplex`, `absorb`, `squeeze`) is a
-duplex over Keccak-f[1600] in overwrite mode: up to four waiting scalars, each its two limbs, a
-zero lane and its tag (`pendingLanes`), overwrite the rate lanes `0..16`, zeros after them, and
-lanes `16..25` are kept (`duplexInput`). The guest (`guests/lean_ethereum.py`,
-G below) holds the sponge as the thirteen-cell output of its last permutation, of which only the
-five cells `8..12` (lanes `16..24`, `fs0 .. fs4`) travel; a waiting scalar `x` with tag `t` is two
-rate cells, `x` itself and `y·t` (`fs_pack`); a permutation is `keccak(a, b, out, tail=, cap=sp)`
-(`fs_perm`), lowered as one `KECCAK` in the even layouts whose eight rate cells are the waiting
-cells (zeros past them) and whose cells `8..12` are `sp`'s last five.
+The verifier's transcript (`Statement/Verifier/Transcript.lean`, `Sponge`, `duplex`, `absorb`,
+`squeeze`) is a duplex over Keccak-f[1600]: up to four waiting scalars, each its two limbs, a zero
+lane and its tag (`pendingLanes`), are added to the rate lanes `0..16`, and the other lanes are
+kept (`duplexInput`). The guest holds the sponge as a token naming its last permutation's output;
+a waiting scalar `x` with tag `t` is two rate cells, `x` itself and `y·t` (`scalarCells`); a
+permutation is `keccak(a, b, out, tail=, state=tok)`, lowered as one `KECCAK` continuing the state
+the token names (`.cont false`), in the even layout, whose cells `0..7` are the waiting cells (zeros
+past them) and whose cell `8` is zero.
 
-* `keccak_duplex`: that `KECCAK` writes the cells of `keccakF1600 (duplexInput ⟨S, pending⟩)`;
+* `messageState_duplex`: that `KECCAK`'s input is `duplexInput ⟨S, pending⟩`;
 * `squeeze_id`, `absorb_id_full`: the Spec's operations at `m = Id`, `F = keccakF1600`;
-* `challengeOf_cells`: `challenge_from_state` reads `challengeOf`, the state's cell `0`;
-* `powLane_cells`: the proof of work, lane `2`, is the low limb of cell `1` (`grind_check`).
+* `challengeOf_eq`: `challenge_from_state` reads `challengeOf`, the first output cell;
+* `powLane_eq`: the proof of work, lane `2`, is the low limb of the second output cell.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -99,43 +98,46 @@ theorem rateCell_past (ps : List (E × ℕ)) {c : ℕ} (hc : 2 * ps.length ≤ c
 
 /-! ## The duplex step -/
 
-/-- The cells of a duplex step's input hold `duplexInput`. -/
-theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : Fin 13 → E}
-    (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
-    (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c) :
-    stateOfCells I false = Compile.duplexInput ⟨S, pending, none⟩ := by
+/-- Lanes past the waiting scalars' are zero. -/
+theorem getD_pendingLanes_past (ps : List (E × ℕ)) {i : ℕ} (h : 4 * ps.length ≤ i) :
+    (Compile.pendingLanes ps).getD i 0 = 0 := by
+  simp only [List.getD_eq_getElem?_getD,
+    List.getElem?_eq_none (show (Compile.pendingLanes ps).length ≤ i by rw [length_pendingLanes]; omega),
+    Option.getD_none]
+
+/-- **The duplex step's input is `duplexInput`**: nine message cells in the even layout, cells
+`0..7` the waiting scalars' rate cells (`rateCell`, at most four scalars) and cell `8` zero, added
+to the state `S` a sponge block continues, are `duplexInput ⟨S, pending⟩`. -/
+theorem messageState_duplex {S : KeccakState} {pending : List (E × ℕ)} {cells : Fin 9 → E}
+    (hlen : pending.length ≤ 4) (hrate : ∀ c : Fin 9, c.val < 8 → cells c = rateCell pending c)
+    (h8 : cells 8 = 0) :
+    addStates (messageState cells false) S =
+      Compile.duplexInput ⟨S, pending, none⟩ := by
   apply Vector.ext
   intro i hi
-  have e := lane_fin (stateOfCells I false) ⟨i, hi⟩
+  have hl := lane_addStates (messageState cells false) S ⟨i, hi⟩
+  have e := lane_fin (addStates (messageState cells false) S) ⟨i, hi⟩
   simp only [Fin.getElem_fin] at e
-  rw [← e, lane_stateOfCells I false ⟨i, hi⟩, Compile.duplexInput, Vector.getElem_ofFn]
+  rw [← e, hl, lane_messageState cells false ⟨i, hi⟩]
+  simp only [Compile.duplexInput, Vector.getElem_ofFn]
+  rw [UInt64.xor_comm (Keccak.lane S i)]
+  refine congrArg (· ^^^ Keccak.lane S i) ?_
   by_cases h : i < 16
-  · have hc : (laneCell false ⟨i, hi⟩).val < 8 := by
-      simp only [laneCell, laneCellIdx, Bool.false_eq_true, false_or]; split <;> omega
+  · have hc : laneCellIdx false i < 8 := by simp only [laneCellIdx, Bool.false_eq_true, ↓reduceIte]; omega
+    simp only [show i < 17 by omega, ↓reduceDIte]
     rw [hrate _ hc]
-    simp only [h, ↓reduceIte, laneCell, laneLimb, laneCellIdx, laneLimbIdx,
-      show ¬ (false = true ∨ 17 ≤ i) by simp; omega, rateCell]
+    simp only [rateCell, laneCellIdx, laneLimb, laneLimbIdx, Bool.false_eq_true, ↓reduceIte]
     rcases Nat.mod_two_eq_zero_or_one i with h2 | h2
     · simp only [h2, Fin.zero_eta, limb_ofLimbs, Matrix.cons_val_zero, lane_ofLane,
         show 2 * (i / 2) = i by omega]
     · simp only [h2, Fin.mk_one, limb_ofLimbs, Matrix.cons_val_one, Matrix.cons_val_zero,
         lane_ofLane, show 2 * (i / 2) + 1 = i by omega]
-  · have hc : 8 ≤ (laneCell false ⟨i, hi⟩).val := by
-      simp only [laneCell, laneCellIdx, Bool.false_eq_true, false_or]; split <;> omega
-    rw [hcap _ hc, limb_cellsOfState, lane_ofLane]
-    simp [h]
-
-/-- **The guest's duplex step is the Spec's** (`keccak(…, cap=sp)`, `fs_perm`,
-`fs_perm_pending`): a `KECCAK` in the even layouts whose rate cells `0..7` are the waiting
-scalars' (`rateCell`) and whose cells `8..12` are those of a state `S` writes the cells of
-`keccakF1600 (duplexInput ⟨S, pending⟩)`. -/
-theorem keccak_duplex {S : KeccakState} {pending : List (E × ℕ)} {I O : Fin 13 → E}
-    (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
-    (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c)
-    (hK : KeccakCellsRelation I O (.cells false false .all)) :
-    O = cellsOfState (keccakF1600 (Compile.duplexInput ⟨S, pending, none⟩)) false := by
-  funext c
-  rw [hK c c.isLt, keccakWrittenCells_cells, stateOfCells_duplex hrate hcap]
+  · rw [getD_pendingLanes_past pending (by omega)]
+    by_cases h16 : i = 16
+    · subst h16
+      have h8' : cells ⟨laneCellIdx false 16, by decide⟩ = 0 := h8
+      simp only [show (16 : ℕ) < 17 by omega, ↓reduceDIte, h8', limb_zero, lane_zero]
+    · simp only [show ¬ i < 17 by omega, ↓reduceDIte]
 
 /-- `squeeze` with Keccak-f and no ground challenge: a permutation, its challenge. -/
 theorem squeeze_id (sp : Compile.Sponge) (hg : sp.ground = none) :
@@ -157,14 +159,14 @@ theorem absorb_id_full (sp : Compile.Sponge) (x : E) (t : ℕ) (h : sp.pending.l
 
 /-! ## Reading a challenge, packing a scalar -/
 
-/-- **`challenge_from_state`**: the challenge of a state is its cell `0`. -/
-theorem challengeOf_cells (S : KeccakState) : Compile.challengeOf S = cellsOfState S false 0 := by
-  simp [Compile.challengeOf, cellsOfState, cellLanes]
+/-- **`challenge_from_state`**: the challenge of a state is its first output cell. -/
+theorem challengeOf_eq (S : KeccakState) : Compile.challengeOf S = firstOutputCell S := rfl
 
-/-- **The proof of work** (`absorbNonce`'s lane `2`) is the low limb of cell `1` (`grind_check`
-reads it from `nxt[1]`). -/
-theorem powLane_cells (S : KeccakState) : Keccak.lane S 2 = ((cellsOfState S false 1).limb 0).lane := by
-  simp [cellsOfState, cellLanes]
+/-- **The proof of work** (`absorbNonce`'s lane `2`) is the low limb of the full second output
+cell (`grind_check`). -/
+theorem powLane_eq (S : KeccakState) :
+    Keccak.lane S 2 =
+      ((E.ofLimbs (K.ofLane (Keccak.lane S 2)) (K.ofLane (Keccak.lane S 3))).limb 0).lane := rfl
 
 /-- A `K` literal's lane. -/
 @[simp] theorem ofLane_toUInt64 (t : ℕ) : K.ofLane t.toUInt64 = K.ofBits t := rfl

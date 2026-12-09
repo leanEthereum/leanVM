@@ -3,6 +3,7 @@ module
 public import Common.RandomPermutation
 public import Common.FieldLaws
 public import Statement.Prover.Witness
+public import LeanVM.Protocol.Extraction.Hinted
 
 /-!
 # The knowledge extractor's pieces
@@ -28,7 +29,8 @@ deterministic.
    for at most as many steps as the announced tables have rows (`stepCap`; a halting run never
    repeats a state and each of its steps takes a row of its own, so a valid execution a stack
    represents halts within the cap, proved), kept if it halts with the public input at its
-   boundary.
+   boundary, its `KECCAK` table the stack's (`keccakRowsOf`: each announced row's `pc`, `fp` and
+   hinted value).
 6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): the
    byte strings whose whole padded sponge path the transcript holds as a chain of forward queries.
 
@@ -203,10 +205,12 @@ def haltLoop (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) {
       | some r' => haltLoop memIdx codeIdx prog L fuel (n + 1) r'
 
 /-- The image, run from the initial state `(pcInitial, fpInitial)` for the least number `n ≤ cap`
-of steps after which it is in the final state `(pcFinal, fpFinal)`, if any. -/
+of steps after which it is in the final state `(pcFinal, fpFinal)`, if any, with the `KECCAK`
+table `rows`. -/
 def haltingRunIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (image : MemoryImage κ) (cap : ℕ) : Option (Execution prog) :=
-  (haltLoop memIdx codeIdx prog image cap 0 Registers.initial).map fun n ↦ ⟨κ, image, n⟩
+    (image : MemoryImage κ) (cap : ℕ) (rows : List (Registers K × Vector UInt8 18)) :
+    Option (Execution prog) :=
+  (haltLoop memIdx codeIdx prog image cap 0 Registers.initial).map fun n ↦ ⟨κ, image, n, rows⟩
 
 /-- **The step cap of a layout**: the rows its tables hold, `2^τ_j` for each opcode table's
 log-height `τ_j`, the `2^logMemory` words of the memory and the `2^logBytecode` slots of the
@@ -214,14 +218,33 @@ bytecode. -/
 def stepCap (layout : Layout) : ℕ :=
   (layout.tableLogHeights.map (2 ^ ·)).sum + 2 ^ layout.logMemory + 2 ^ layout.logBytecode
 
+/-- The `KECCAK` table's announced row count: its push blocks' rows. -/
+def keccakRowCount (layout : Layout) : ℕ :=
+  ((layout.push.find? (·.owner = opKeccak)).map (·.rows)).getD 0
+
+/-- Row `x` of the `KECCAK` table, its columns at the stack offsets `off c` of the global columns
+`c`: its `pc` and `fp`, and its hinted value (`hintedValueOf` of its flag word and input lanes). -/
+def keccakStackRow {μ : ℕ} (q : Vector K (2 ^ μ)) (off : ℕ → ℕ) (x : ℕ) :
+    Registers K × Vector UInt8 18 :=
+  let base := globalColumnBases.getD opKeccak 0
+  let cell (c : ℕ) : K := q.getD (off c + x) 0
+  (⟨cell base, cell (base + 1)⟩,
+    hintedValueOf (cell (base + keccakFlagColumn)).lane fun l ↦ (cell (base + keccakIn + l)).lane)
+
+/-- **The `KECCAK` table of a stack**: each announced row's `pc`, `fp` and hinted value
+(`keccakStackRow`), in order, read at their columns' placements (`q_keccak`'s slots). -/
+def keccakRowsOf (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
+    List (Registers K × Vector UInt8 18) :=
+  (List.range (keccakRowCount layout)).map (keccakStackRow q fun c ↦ (layout.placement c).index)
+
 /-- **The execution of a stack**: the halting run of its memory image within the layout's step
-cap, if it has the public boundary of `input`; `memIdx` and `codeIdx` index the memory's and the
-bytecode's addresses. -/
+cap, if it has the public boundary of `input`, with the stack's `KECCAK` table; `memIdx` and
+`codeIdx` index the memory's and the bytecode's addresses. -/
 def candidateExecutionIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram)
     (input : PublicInput) (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
       Option (Execution prog) :=
-  (haltingRunIn memIdx codeIdx prog (memoryImage layout q) (stepCap layout)).filter
-    (boundaryOK input)
+  (haltingRunIn memIdx codeIdx prog (memoryImage layout q) (stepCap layout)
+    (keccakRowsOf layout q)).filter (boundaryOK input)
 
 end LeanVM.Extraction
 

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Sponge
+public import LeanVM.Guest.Value.KeccakChain
 import LeanVM.Guest.Value.KeccakLayout
 import LeanVM.Guest.Value.Tower
 import LeanVM.Semantics.Lemmas
@@ -18,8 +19,10 @@ import Mathlib.Tactic.FinCases
 # Runs on the carried sponge
 
 * `perm_eq`: the Spec's permutation input of a sponge the guest carries as `s` permutes to
-  `s.perm`; `carries_absorb`, `carries_squeeze`: `Fs.absorb` and `Fs.squeeze` are `absorb` and
-  `squeeze` (`Statement/Verifier/Transcript.lean`, at `Id` and `keccakF1600`) on the carried cells.
+  `s.perm`; `KeccakAt.out_perm`: so does the guest's `KECCAK` continuing the state its token names
+  over the waiting scalars' rate cells (`fs_perm`); `carries_absorb`, `carries_squeeze`:
+  `Fs.absorb` and `Fs.squeeze` are `absorb` and `squeeze` (`Statement/Verifier/Transcript.lean`,
+  at `Id` and `keccakF1600`) on the carried sponge.
 * `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsToG.bindFrom`, `RunsFromG.bind` through a ground challenge); `runsTo_readE`, `runsTo_readN`, `runsTo_sampleE`,
   `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
   (`Fs.absorb … dsObserve`, `Fs.squeeze`).
@@ -38,26 +41,28 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The operations -/
 
-/-- The cells of the permutation input: the rate cells of the waiting scalars, then the
-capacity's. -/
-theorem stateOfCells_carried (S : KeccakState) (pend : List (E × ℕ)) :
-    stateOfCells (cells13 (rateOf pend ++ capOf S)) false = duplexInput ⟨S, pend, none⟩ := by
-  apply Keccak.stateOfCells_duplex
-  · intro c hc
-    simp only [cells13, rateOf]
-    rw [List.getD_append _ _ _ _ (by simpa using hc), List.getD_eq_getElem?_getD,
-      List.getElem?_map, List.getElem?_range hc]
-    rfl
-  · intro c hc
-    fin_cases c <;> simp_all [cells13, rateOf, capOf]
-
 /-- **The carried sponge permutes as the Spec's.** -/
 theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF1600 (duplexInput sp) = s.perm := by
   obtain ⟨st, p, g⟩ := sp
   obtain ⟨h1, h2, h3⟩ := h
   simp only at h1 h2 h3
-  subst h3
-  rw [Fs.perm, permOf, ← h1, stateOfCells_carried, ← h2]
+  subst h1 h2 h3
+  rfl
+
+/-- **A permutation of the carried sponge** (`fs_perm`): a `KECCAK` atom continuing, in the even
+layout, the state `s.state` its token names, its cells `0..7` the waiting scalars' rate cells and
+cell `8` zero, outputs `s.perm`. -/
+theorem _root_.LeanVM.Guest.Core.KeccakAt.out_perm {rd : Reader} {p imm : ℕ} {msgs outs : List E}
+    {tok : E} {flags : KeccakFlags} (hrows : rd.rows ≤ 2 ^ 30) (hp : p < rd.rows)
+    (h : KeccakAt rd p msgs tok outs imm flags) (hf : Keccak.plainFlags flags = true) (hc : flags.cont = true)
+    (hodd : flags.odd = false) {s : Fs} (ht : rd.TokenOf tok s.state) (hlen : s.pend.length ≤ 4)
+    (hcells : ∀ c : Fin 9, withImmediate (cells9 msgs) (K.ofBits imm) c = (rateOf s.pend).getD c 0) :
+    rd.out p = s.perm := by
+  refine h.out_duplex hrows hp hf hc hodd ht hlen (fun c hc ↦ ?_) ?_
+  · rw [hcells, rateOf, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc]
+    rfl
+  · rw [hcells]
+    simp [rateOf]
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
@@ -164,8 +169,8 @@ theorem runsTo_sampleN (n : ℕ) (s : Fs) :
 /-! ## Through a ground challenge -/
 
 theorem RunsToG.bindFrom {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s s2 : Fs} {xs ys : List E} {a : α} {b : β} {cap : List E} {c : E}
-    (h1 : RunsToG p s xs a cap c) (h2 : RunsFromG (f a) cap c ys b s2) :
+    {s s2 : Fs} {xs ys : List E} {a : α} {b : β} {S : KeccakState} {c : E}
+    (h1 : RunsToG p s xs a S c) (h2 : RunsFromG (f a) S c ys b s2) :
     RunsTo (p >>= f) s (xs ++ ys) b s2 := by
   intro sp hs rest os roots
   obtain ⟨sp1, hs1, e1⟩ := h1 sp hs (ys ++ rest) os roots
@@ -175,9 +180,9 @@ theorem RunsToG.bindFrom {α β : Type} {p : VerifierProgram α} {f : α → Ver
   exact e2
 
 theorem RunsFromG.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s1 s2 : Fs} {xs ys : List E} {a : α} {b : β} {cap : List E} {c : E}
-    (h1 : RunsFromG p cap c xs a s1) (h2 : RunsTo (f a) s1 ys b s2) :
-    RunsFromG (p >>= f) cap c (xs ++ ys) b s2 := by
+    {s1 s2 : Fs} {xs ys : List E} {a : α} {b : β} {S : KeccakState} {c : E}
+    (h1 : RunsFromG p S c xs a s1) (h2 : RunsTo (f a) s1 ys b s2) :
+    RunsFromG (p >>= f) S c (xs ++ ys) b s2 := by
   intro sp hs rest os roots
   obtain ⟨sp1, hs1, e1⟩ := h1 sp hs (ys ++ rest) os roots
   obtain ⟨sp2, hs2, e2⟩ := h2 sp1 hs1 rest os roots
@@ -220,7 +225,7 @@ theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s :
 `powOk` of the permutation's lane `2`; the permutation's challenge is ground. -/
 theorem runsToG_grind {bits : ℕ} (hb : bits ≠ 0) (s : Fs) (n : E)
     (hok : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
-    RunsToG (VerifierProgram.grindProofOfWork bits) s [n] () (capOf (s.nonceState n))
+    RunsToG (VerifierProgram.grindProofOfWork bits) s [n] () (s.nonceState n)
       (challengeOf (s.nonceState n)) := by
   intro sp hs rest os roots
   refine ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, ⟨rfl, rfl, rfl⟩, ?_⟩
@@ -229,8 +234,8 @@ theorem runsToG_grind {bits : ℕ} (hb : bits ≠ 0) (s : Fs) (n : E)
   rfl
 
 /-- **A sample returns the ground challenge.** -/
-theorem runsFromG_sample (cap : List E) (c : E) :
-    RunsFromG VerifierProgram.sampleChallenge cap c [] c ⟨cap, []⟩ := by
+theorem runsFromG_sample (S : KeccakState) (c : E) :
+    RunsFromG VerifierProgram.sampleChallenge S c [] c ⟨S, []⟩ := by
   intro sp hs rest os roots
   obtain ⟨st, p, g⟩ := sp
   obtain ⟨h1, h2, h3⟩ := hs
@@ -247,7 +252,7 @@ def grindSample (bits : ℕ) : VerifierProgram E := do
 def grindWords (bits : ℕ) (n : E) : List E := if bits = 0 then [] else [n]
 
 /-- **A grind then a challenge is `Fs.grindSqueeze`**: at zero bits a plain squeeze, otherwise the
-nonce's permutation, its challenge and capacity, when its proof of work passes. -/
+nonce's permutation, its challenge and state, when its proof of work passes. -/
 theorem runsTo_grindSample (bits : ℕ) (s : Fs) (n : E) (hok : s.GrindOk bits n) :
     RunsTo (grindSample bits) s (grindWords bits n) (s.grindSqueeze bits n).1
       (s.grindSqueeze bits n).2 := by
@@ -281,30 +286,18 @@ theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
   | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
       pendCells, Keccak.scalarCells, ofLimbs_limb]
 
-/-- A sponge's next permutation, its cells written out. -/
-theorem perm_eq_cells (s : Fs) (h : s.pend.length ≤ 4) :
-    s.perm = permOf (pendCells s.pend ++ List.replicate (8 - 2 * s.pend.length) 0 ++ s.cap) := by
-  rw [Fs.perm, rateOf_eq_cells _ h]
-
 /-- Absorbing below a full queue appends. -/
 theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs.length ≤ 4) :
-    s.absorbAll xs t = ⟨s.cap, s.pend ++ xs.map (·, t)⟩ := by
+    s.absorbAll xs t = ⟨s.state, s.pend ++ xs.map (·, t)⟩ := by
   induction xs generalizing s with
   | nil => simp [Fs.absorbAll]
   | cons x xs ih =>
     simp only [List.length_cons] at h
     have hl : s.pend.length ≠ rateScalars := by unfold rateScalars; omega
     simp only [Fs.absorbAll, List.foldl_cons] at ih ⊢
-    rw [show s.absorb x t = ⟨s.cap, s.pend ++ [(x, t)]⟩ by simp [Fs.absorb, hl],
+    rw [show s.absorb x t = ⟨s.state, s.pend ++ [(x, t)]⟩ by simp [Fs.absorb, hl],
       ih _ (by simp; omega)]
     simp
-
-/-- The cells of a `KECCAK` atom's outputs, one by one. -/
-theorem outs_eq {σ : Val} {outs : List V} {f : Fin 13 → E}
-    (h : cells13 (outs.map σ) = f) (k : Fin 13) (hk : k.val < outs.length) :
-    σ outs[k.val] = f k := by
-  rw [← h]
-  simp [cells13, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk]
 
 end
 end LeanVM.Guest.B1

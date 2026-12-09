@@ -5,6 +5,7 @@ public import FORS.LargeBudget.RouteStartH
 public import FORS.SmallBudget.Linear.Step
 public import FORS.SmallBudget.Linear.HonestSignerFrom
 public import FORS.CoverPotential.GenericWitness
+public import FORS.TwoOracle.SeedFree
 
 @[expose] public section
 
@@ -12,8 +13,8 @@ public import FORS.CoverPotential.GenericWitness
 are honest (free), the adversary's and the verifier's charged. As `Route`, with the honest program's
 potential (`goodWH_advProgH`), the saturation under `HonestOkFrom` (the signer reads only
 message-digest inputs and prepared trials), and the honest seed-free win in the interpreted run
-(`seedFree_le_prep`, `stopped_le_interp`). The closing is `forgeAdvantage_le_largeWH`, at the
-budget `keygenHashCost + q + V` of an adversary making `q` hash queries and a verifier making `V`. -/
+(`seedFree_le_prep`, `stopped_le_interp`). The closing is `forgeAdvantage_le_largeWH`, for a
+probability reduced to the seed-free game at the budget `q` (`AdvCount.SeedFreeReduction`). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -415,22 +416,17 @@ theorem large_slack_le (q' : ℕ) (cap : ℝ≥0∞) (hcap : cap ≤ (2 : ℝ≥
         mul_le_mul' hnat le_rfl
     _ = _ := by rw [mul_comm (2 : ℝ≥0∞), mul_assoc, two_mul_inv_pow_succ]
 
-/-- **Large budgets, weighted baseline, honest-reading game.** For an adversary making at most `qA`
-hash queries and a verifier making at most `V`, at the budget `q = keygenHashCost + qA + V`: if the
-large-budget inequality `hH0` with the weighted baseline holds at `q`,
-the forging advantage is at most `q / 2^143`. -/
-theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (adversary : Adversary)
-    (qA V : ℕ) (hqA : ∀ pk, (adversary.main pk).IsQueryBoundP AdvCount.AdvHash qA)
-    (hV : ∀ pk message signature,
-      (Concrete.verify pk message signature : OracleComp HashSpec Bool).IsQueryBoundP (fun _ => True) V)
-    (q : ℕ) (hqdef : q = Prefix.keygenHashCost + qA + V) (hq : q < 2 ^ 143)
+/-- **Large budgets, weighted baseline, honest-reading game.** For a probability `p` reduced to the
+seed-free game at the budget `q`: if the large-budget inequality `hH0` with the weighted baseline
+holds at `q`, `p` is at most `q / 2^143`. -/
+theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (p : ℝ≥0∞) (q : ℕ)
+    (hred : AdvCount.SeedFreeReduction p q) (hK : keygenCost ≤ q) (hq : q < 2 ^ 143)
     (hfairq : q - keygenCost + 2 ^ 32 + (H0.scanM - 1) * H0.LmaxOf (q - keygenCost) + (2 * H0.scanM - 1) ≤ 2 ^ 144)
     (hH0 : (1 - budget 0 (q - keygenCost)) + ((q - keygenCost : ℕ) : ℝ≥0∞) *
         startExcessO (H0.wbarOf (q - keygenCost)) (baselineW (q - keygenCost)) (q - keygenCost) +
         ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216 ≤
       ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 143) :
-    forgeAdvantage adversary ≤ q / 2 ^ 143 := by
-  have hK : keygenCost ≤ q := by unfold keygenCost; omega
+    p ≤ q / 2 ^ 143 := by
   set q' := q - keygenCost
   have hsum : q' + keygenCost = q := by omega
   have hq'le : 2 * q' ≤ 2 ^ 144 := by omega
@@ -438,11 +434,9 @@ theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (adversary : Ad
     unfold spaceReal
     have : (2 * q' + 2 : ℕ) ≤ 2 ^ 144 := by omega
     exact_mod_cast this
-  have hmain := fun steps => large_seedFree_boundW hb (Memo.memoAdv adversary) (Memo.memoAdv_noRepeat adversary) q
-    steps (by omega) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
+  have hF := hred _ fun adversary steps => large_seedFree_boundW hb (Memo.memoAdv adversary)
+    (Memo.memoAdv_noRepeat adversary) q steps (by omega) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
     (fun _ _ _ _ _ hprep => prepared_clean _ _ _ _ _ hprep) (H0.wbarOf q') (H0.LmaxOf q') (H0.fair_of q' hfairq) htotal
-  have hF := AdvCount.forgeAdvantage_le_seedFree adversary qA V hqA hV _ (by rw [← hqdef]; exact hmain)
-  rw [← hqdef] at hF
   refine le_trans hF (le_trans (add_le_add le_rfl (mul_le_mul_left (by norm_num : (2 : ℝ≥0∞) ≤ 3) _)) ?_)
   -- the negligible terms fit in the slack
   have hlam : lam (H0.LmaxOf q') 0 q' ≤ (2 : ℝ≥0∞)⁻¹ ^ 217 := by

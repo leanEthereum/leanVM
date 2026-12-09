@@ -58,6 +58,7 @@ def UsedOk (B : ℕ) (s : St) : Hint → Prop
   | .digitDecomposeExp _ d _ ndigits _ _ _ => DstB B s d 0 ndigits
   | .fieldLimbs _ base len => ∀ k < len, s.fp + base + k < B
   | .inverse _ dst => s.fp + dst < B
+  | .keccakFree _ => True
 
 /-- **The runs from a buffer pointer hint `h` writes from `s` are below `B`.** -/
 def HeapB (B : ℕ) (s : St) : Hint → Prop
@@ -269,6 +270,11 @@ theorem usedOk_run {B : ℕ} {C : Ctx} {s s' : St} {h : Hint} (hs : s.Good) (e :
       have hpk : s.mem.peek (s.fp + stop) = ofK ((s.mem.peek (s.fp + stop)).limb 0) :=
         E.ext fun i ↦ by fin_cases i <;> simp [hl]
       exact allocate_used e h0 (by rw [hsm.2.1]; exact hu.1) (by rw [hsm.2.2]; exact hu.2 _ n h3 hpk h2.symm)
+  | keccakFree name =>
+    simp only [runHint, bind_ok, pure_ok] at e
+    obtain ⟨⟨v, s1⟩, h1, rfl⟩ := e
+    rw [← (pop_sm h1).1.1] at h0
+    exact h0
   | witnessStack S base len =>
     simp only [runHint, bind_ok] at e
     obtain ⟨bs, hbs, ⟨v, s1⟩, h1, e⟩ := e
@@ -363,7 +369,7 @@ theorem usedOk_of {B fs : ℕ} {s : St} {h : Hint} (hc : Bridge.hintCellsOk fs h
   | windowsExp v d pos st w count => exact hd d pos count hc fun ptr h ↦ by subst h; exact hH
   | digitDecomposeExp v d nb nd db st sc => exact hd d 0 nd (by rw [Nat.zero_add]; exact hc) fun ptr h ↦ by subst h; exact hH
   | witnessHeap => exact hH
-  | frameAddress => trivial
+  | frameAddress | keccakFree => trivial
   | witnessStack _ base len =>
     simp only [Bridge.hintCellsOk, decide_eq_true_eq] at hc
     intro k hk; omega

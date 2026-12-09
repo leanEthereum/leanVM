@@ -399,7 +399,7 @@ fn keccak_f_many_with<S: Lane>(states: &mut [[u64; STATE_LANES]]) {
     groups.into_remainder().iter_mut().for_each(keccak_f);
 }
 
-/// The first of `nonces` that, added to lane `at` of `template`, leaves lane `out` of the permuted state zero under
+/// The first of `nonces` that, XORed into lane `at` of `template`, leaves lane `out` of the permuted state zero under
 /// `mask`.
 pub fn first_nonce(template: &[u64; STATE_LANES], at: usize, nonces: Range<u64>, out: usize, mask: u64) -> Option<u64> {
     assert!(

@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Arithmetization.Soundness.Rows
-public import LeanVM.Arithmetization.Completeness.Satisfied
 import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
@@ -39,10 +38,9 @@ prover's and nothing constrains them; the balance does.
 **The counts** (`opRecs_counts_nonzero`). The nonzero count product (`CountsNonzero`) makes every
 read count and every bytecode count of the six tables nonzero.
 
-**Without the permutation** (`SatisfiedByB`). Nothing here, in the channels or in the state walk
-uses the `KECCAK` validity: their lemmas take the constraint statement without it, which
-`SatisfiedBy.toB` gives, and the rows' records carry their reduction-blind step as well
-(`OpRecs`, from `OpRow`).
+**Without the validity** (`SatisfiedByB`). Nothing here uses the `KECCAK` validity: the lemmas take
+the constraint statement without it, which `SatisfiedBy.toB` gives. The rows' gates are bits under
+the components' assumptions (`OpRecs`), which the memory channel takes from the validity.
 
 ## Wrong readings excluded
 
@@ -157,19 +155,19 @@ theorem environment_data {w : EnsembleWitness (leanIsaEnsemble prog κ)} {t : Ai
 
 /-! ## The records of the rows -/
 
-/-- What the rows of the six tables are: each sends its record, reads at most nine cells, emits
-on the six channels only, and is a step under its table's assumptions, constraints and pull
-guarantees. -/
+/-- What the rows of the six tables are: each sends its record, reads at most twenty-six cells,
+has gates that are bits under its table's assumptions and an instruction's entry, emits on the six
+channels only, and is a step under its table's assumptions, constraints and pull guarantees. -/
 def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K × Array K → RowRec) :
     Prop :=
   ∀ p ∈ opPairs w,
-    rowSends p.1.component (p.1.environment p.2) = (f p).sends ∧
+    (∀ n, chanOf n (rowSends p.1.component (p.1.environment p.2)) = chanOf n (f p).sends) ∧
       (f p).reads.length + (f p).gated.length ≤ 26 ∧
       (∀ i ∈ p.1.component.rowOperations.interactions.map
           (AbstractInteraction.eval (p.1.environment p.2)),
         i.channel.name = MemPull.name → i.mult = 1 →
           i.msg ∈ (f p).real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ∧
-      (p.1.component.operations.ConstraintsHold (p.1.environment p.2) →
+      (p.1.component.CircuitAssumptions (p.1.environment p.2) → (∃ ins, (f p).e = busEntry ins) →
         ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1) ∧
       (∀ a ∈ p.1.component.operations.interactions, ChannelOk a.channel) ∧
       (p.1.component.CircuitAssumptions (p.1.environment p.2) →
@@ -177,40 +175,50 @@ def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K
         p.1.component.operations.FullGuarantees (p.1.environment p.2) →
         ∃ ins, (f p).e = busEntry ins ∧ execute (imageOf w.data).2 (f p).src ins = some (f p).next ∧
           (ins.opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩)) ∧
-      (p.1.component.operations.ConstraintsHold (p.1.environment p.2) →
-        p.1.component.operations.FullGuarantees (p.1.environment p.2) →
-        ∃ ins, (f p).e = busEntry ins ∧
-          executeWithB keccakFree (imageOf w.data).2.read (f p).src ins = some (f p).next ∧
-          (ins.opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩))
+      ((f p).e[0] = Opcode.keccak.busCode → p.1 = tableAt w 5)
 
 /-- Every witness has records for its rows. -/
 theorem exists_opRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) : ∃ f, OpRecs w f := by
   classical
-  have hrow : ∀ p ∈ opPairs w, OpRow p.1.component (p.1.environment p.2) ∧
+  have hrow : ∀ p ∈ opPairs w, ∃ j : Fin 8, (j : ℕ) < 6 ∧ p.1 = tableAt w j ∧
+      OpRow (tableOp j) p.1.component (p.1.environment p.2) ∧
       ∀ a ∈ p.1.component.operations.interactions, ChannelOk a.channel := by
     intro p hp
     obtain ⟨ht, -⟩ := mem_opPairs hp
     obtain ⟨j, hj, hjt⟩ := mem_take_six ht
     rw [← hjt]
-    exact ⟨(tableAt_opRow w j hj).1 _, (tableAt_opRow w j hj).2⟩
-  refine ⟨fun p ↦ if h : OpRow p.1.component (p.1.environment p.2) then h.choose else default,
-    fun p hp ↦ ?_⟩
-  obtain ⟨h, hch⟩ := hrow p hp
+    exact ⟨j, hj, rfl, (tableAt_opRow w j hj).1 _, (tableAt_opRow w j hj).2⟩
+  refine ⟨fun p ↦ if h : ∃ op, OpRow op p.1.component (p.1.environment p.2) then
+    (Classical.choose_spec h).choose else default, fun p hp ↦ ?_⟩
+  obtain ⟨j, hj, hpj, h, hch⟩ := hrow p hp
   have hdata := environment_data (List.mem_of_mem_take (mem_opPairs hp).1) p.2
-  simp only [h, ↓reduceDIte]
-  obtain ⟨hs, hl, hgu, hbits, hstep, hfree⟩ := h.choose_spec
-  refine ⟨hs, hl, hgu, hbits, hch, fun ha hc hg ↦ ?_, fun hc hg ↦ ?_⟩
+  have hex : ∃ op, OpRow op p.1.component (p.1.environment p.2) := ⟨_, h⟩
+  simp only [hex, ↓reduceDIte]
+  obtain ⟨hs, hl, hgu, hbits, hstep, he⟩ := (Classical.choose_spec hex).choose_spec
+  refine ⟨hs, hl, hgu, hbits, hch, fun ha hc hg ↦ ?_, fun hk ↦ ?_⟩
   · rw [← hdata]
     exact hstep ha hc hg
-  · rw [← hdata]
-    exact hfree hc hg
+  · -- The row's bytecode pull fixes its entry, whichever record names it: the table's opcode is
+    -- `KECCAK`, so the table is.
+    obtain ⟨x, hxs, -, -, -, -, hxe⟩ := h
+    have hb := (hs BytecodePull.name).symm.trans (hxs BytecodePull.name)
+    rw [RowRec.chanOf_bcPull, RowRec.chanOf_bcPull, List.singleton_inj] at hb
+    have h0 := congrArg (fun a : Array K ↦ a.getD 2 0) hb
+    simp only [bcMsgOf] at h0
+    have hop : tableOp j = .keccak := by
+      have := opcode?_code (tableOp j)
+      rw [← hxe, ← show (Classical.choose_spec hex).choose.e[0] = x.e[0] from by simpa using h0, hk,
+        opcode?_code] at this
+      exact (Option.some.inj this).symm
+    rw [hpj]
+    congr 1
+    revert hop hj
+    fin_cases j <;> simp [tableOp]
 
-/-! ## The statement without the permutation -/
+/-! ## The statement without the `KECCAK` validity -/
 
 /-- **The constraint statement without the `KECCAK` validity**: every conjunct of `SatisfiedBy`
-but `keccak_valid`, what a proof establishes when nothing binds the `KECCAK` rows to the
-permutation (the reduction-blind instance). The bus, the channels
-and the state walk need no more. -/
+but `keccak_valid`. The bus, the channels and the state walk need no more. -/
 structure SatisfiedByB (prog : LeanIsaProgram) (input : PublicInput)
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop where
   /-- The public input is the run's. -/
@@ -237,13 +245,6 @@ theorem SatisfiedBy.toB {input : PublicInput} {w : EnsembleWitness (leanIsaEnsem
     (h : SatisfiedBy prog input w) : SatisfiedByB prog input w :=
   ⟨h.public_input_eq, h.constraints, h.state_balanced, h.mem_balanced, h.bytecode_balanced,
     h.counts_nonzero, h.caps, h.word0_eq, h.word1_eq⟩
-
-/-- With the `KECCAK` validity, the constraint statement. -/
-theorem SatisfiedByB.toSatisfiedBy {input : PublicInput}
-    {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : SatisfiedByB prog input w)
-    (hv : KeccakRowsValid w) : SatisfiedBy prog input w :=
-  ⟨h.public_input_eq, h.constraints, h.state_balanced, h.mem_balanced, h.bytecode_balanced,
-    h.counts_nonzero, h.caps, hv, h.word0_eq, h.word1_eq⟩
 
 namespace SatisfiedByB
 
@@ -327,60 +328,66 @@ theorem bcBlock_sends_eq {input : PublicInput} {w : EnsembleWitness (leanIsaEnse
       (varFromOffset BytecodeRow 0 : Var BytecodeRow K) = _ from eval_rowVar _ _)]
   simp [bcMsgOf, bytecodeRowOf]
 
-/-- **Everything a satisfying witness sends**, for the finalize counts its two blocks carry: the
-verifier's two states, the records of the rows of the six tables, the memory block's seed and
-finalize of the image the data names, and the bytecode block's seed and finalize of the program. -/
-theorem allSends_eq_of {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
-    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f)
-    {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
-    (hmem : tableSends (tableAt w 6) = memSeedSends (imageOf w.data).2 mfin)
-    (hbc : tableSends (tableAt w 7) = bcSeedSends prog bfin) :
-    allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
-      memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin := by
-  have _ := h
-  unfold allSends
-  rw [tables_eq w, List.flatMap_append, List.flatMap_cons, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil, ← List.append_assoc, ← List.append_assoc]
-  refine congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) rfl ?_) hmem) hbc
-  -- The six tables.
-  unfold opPairs
-  rw [List.flatMap_assoc]
-  refine List.flatMap_congr fun t ht ↦ ?_
-  rw [List.flatMap_map]
-  refine List.flatMap_congr fun row hrow ↦ ?_
-  exact (hf (t, row) (List.mem_flatMap.mpr ⟨t, ht, List.mem_map_of_mem hrow⟩)).1
-
-/-- **Everything a satisfying witness sends**: the verifier's two states, the records of the rows
-of the six tables, the memory block's seed and finalize of the image the data names, and the
-bytecode block's seed and finalize of the program. -/
-theorem allSends_eq {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
-    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
-    ∃ (mfin : Fin (2 ^ (imageOf w.data).1) → K) (bfin : Fin (2 ^ prog.logSize) → K),
-      allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
-        memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin := by
-  obtain ⟨mfin, hmem⟩ := memBlock_sends_eq h
-  obtain ⟨bfin, hbc⟩ := bcBlock_sends_eq h
-  exact ⟨mfin, bfin, allSends_eq_of h hf hmem hbc⟩
-
-/-! ## The messages of each piece -/
-
 /-- The messages of a `flatMap` over any universe (`chanOf_flatMap` takes `α : Type`; a table
 lives in `Type 1`). -/
 theorem chanOf_flatMap' {α : Type*} (n : String) (l : List α) (F : α → List (String × Array K)) :
     chanOf n (l.flatMap F) = l.flatMap fun a ↦ chanOf n (F a) := by
   simp only [chanOf, List.filter_flatMap, List.map_flatMap]
 
+/-- **Everything a satisfying witness sends, channel by channel**, for the finalize counts its two
+blocks carry: the verifier's two states, the records of the rows of the six tables, the memory
+block's seed and finalize of the image the data names, and the bytecode block's seed and finalize
+of the program. -/
+theorem allSends_eq_of {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
+    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f)
+    {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
+    (hmem : tableSends (tableAt w 6) = memSeedSends (imageOf w.data).2 mfin)
+    (hbc : tableSends (tableAt w 7) = bcSeedSends prog bfin) (n : String) :
+    chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+      (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
+      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := by
+  have _ := h
+  unfold allSends
+  rw [tables_eq w, List.flatMap_append, List.flatMap_cons, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil]
+  simp only [chanOf_append]
+  rw [← hmem, ← hbc]
+  simp only [List.append_assoc]
+  congr 1
+  congr 1
+  -- The six tables.
+  unfold opPairs
+  rw [chanOf_flatMap', List.flatMap_assoc]
+  refine List.flatMap_congr fun t ht ↦ ?_
+  rw [chanOf_flatMap', List.flatMap_map]
+  refine List.flatMap_congr fun row hrow ↦ ?_
+  exact (hf (t, row) (List.mem_flatMap.mpr ⟨t, ht, List.mem_map_of_mem hrow⟩)).1 n
+
+/-- **Everything a satisfying witness sends**, channel by channel: the verifier's two states, the
+records of the rows of the six tables, the memory block's seed and finalize of the image the data
+names, and the bytecode block's seed and finalize of the program. -/
+theorem allSends_eq {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
+    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
+    ∃ (mfin : Fin (2 ^ (imageOf w.data).1) → K) (bfin : Fin (2 ^ prog.logSize) → K),
+      ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+        (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
+        chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := by
+  obtain ⟨mfin, hmem⟩ := memBlock_sends_eq h
+  obtain ⟨bfin, hbc⟩ := bcBlock_sends_eq h
+  exact ⟨mfin, bfin, allSends_eq_of h hf hmem hbc⟩
+
+/-! ## The messages of each piece -/
+
 /-- The messages on a channel are those of each piece of `allSends_eq`. -/
 theorem chanOf_allSends {w : EnsembleWitness (leanIsaEnsemble prog κ)} (n : String)
     {f : Air.Flat.Table K × Array K → RowRec} {mfin : Fin (2 ^ (imageOf w.data).1) → K}
     {bfin : Fin (2 ^ prog.logSize) → K}
-    (h : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
-      memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin) :
+    (h : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+      (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
+      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin)) :
     chanOf n (allSends w) = chanOf n (verifierSends prog) ++
       (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
-      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := by
-  rw [h]
-  simp only [chanOf_append, chanOf_flatMap']
+      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := h n
 
 /-- The verifier pushes `(1, 1)` and nothing else. -/
 theorem chanOf_verifier_statePush : chanOf StatePush.name (verifierSends prog) = [#[1, 1]] := by
@@ -451,20 +458,12 @@ theorem chanOf_bcSeed_eq_nil (fin : Fin (2 ^ prog.logSize) → K) {n : String}
 /-- A read a row makes is a memory pull of its sends. -/
 theorem RowRec.mem_chan_of_real {x : RowRec} {y : K × K × Vector K 2} (hy : y ∈ x.real) :
     memMsgOf y.1 y.2.1 y.2.2 ∈ chanOf MemPull.name x.sends := by
-  rw [RowRec.sends, chanOf, List.filter_append, List.map_append, sendsOf_memPull,
-    gatedSends_memPull]
+  rw [RowRec.chanOf_memPull]
   rcases List.mem_append.mp hy with hy | hy
   · exact List.mem_append_left _ (List.mem_map_of_mem hy)
   · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hy
     exact List.mem_append_right _
       (List.mem_map_of_mem (f := fun y ↦ memMsgOf y.2.1 y.2.2.1 y.2.2.2) (List.mem_filter.mp hz).1)
-
-/-- A row's messages on a channel other than the memory pair are those of its reads' `sendsOf`. -/
-theorem RowRec.chanOf_sends_of_ne (x : RowRec) {n : String} (h1 : n ≠ MemPull.name)
-    (h2 : n ≠ MemPush.name) :
-    chanOf n x.sends = chanOf n (sendsOf x.pc x.fp x.next x.rbc x.e x.reads) := by
-  rw [RowRec.sends, chanOf, chanOf, List.filter_append, List.map_append,
-    gatedSends_filter_eq_nil _ h1 h2, List.append_nil]
 
 /-- **The nonzero count product, per row**: every memory read count and the bytecode count of a
 row of the six tables is nonzero (`CountsNonzero`). -/
@@ -479,17 +478,15 @@ theorem opRecs_counts_nonzero {input : PublicInput} {w : EnsembleWitness (leanIs
     fun n msg hm ↦ by
       rw [chanOf_flatMap]
       exact List.mem_flatMap.mpr ⟨p.2, hrow, by rw [hsends]; exact hm⟩
-  constructor
-  · intro x hx
-    have hm : memMsgOf x.1 x.2.1 x.2.2 ∈ chanOf MemPull.name (f p).sends :=
+  refine ⟨fun x hx ↦ ?_, ?_⟩
+  · have hm : memMsgOf x.1 x.2.1 x.2.2 ∈ chanOf MemPull.name (f p).sends :=
       RowRec.mem_chan_of_real hx
     obtain ⟨i, hi, hn, hmsg⟩ := mem_interactions_of_chanOf (hsub _ _ hm)
     have := h.counts_nonzero p.1 ht i hi (Or.inl hn) (by rw [hmsg]; simp [memMsgOf])
     simpa [hmsg, memMsgOf] using this
   · have hm : bcMsgOf (f p).pc (f p).rbc (f p).e ∈ chanOf BytecodePull.name (f p).sends := by
-      rw [RowRec.sends, chanOf, List.filter_append, List.map_append, sendsOf_bcPull,
-        gatedSends_filter_eq_nil _ (by simp [BytecodePull, MemPull])
-          (by simp [BytecodePull, MemPush])]
+      rw [RowRec.chanOf_sends_of_ne _ (by simp [BytecodePull, MemPull])
+        (by simp [BytecodePull, MemPush]), chanOf, sendsOf_bcPull]
       exact List.mem_singleton_self _
     obtain ⟨i, hi, hn, hmsg⟩ := mem_interactions_of_chanOf (hsub _ _ hm)
     have := h.counts_nonzero p.1 ht i hi (Or.inr hn) (by rw [hmsg]; simp [bcMsgOf])
@@ -512,8 +509,8 @@ theorem opPairs_length_le {input : PublicInput} {w : EnsembleWitness (leanIsaEns
   calc _ ≤ (w.tables.take 6).length * 2 ^ 30 := hsum
     _ ≤ 6 * 2 ^ 30 := Nat.mul_le_mul_right _ h6
 
-/-- The rows of the six tables read at most `26 · 6 · 2^30` cells, fewer than `2^64 - 1`: the read
-bound of specification Lemma 6.3, derived from the caps. -/
+/-- The rows of the six tables read at most `26 · 6 · 2^30` cells, fewer than `2^64 - 1`: the
+read bound of specification Lemma 6.3, derived from the caps. -/
 theorem opReads_length_lt {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
     ((opPairs w).flatMap fun p ↦ (f p).real).length < 2 ^ 64 - 1 := by

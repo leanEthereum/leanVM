@@ -137,16 +137,14 @@ pub use witness::{Shape, Witness};
 /// A claim on the permutation's output, from outside the reduction, at `instance` (an instance index's low four
 /// variables first): `weights` weighs the output's bits, bit `j` being bit `j % 64` of lane `j / 64`, and `value` is
 /// the weighted sum of their multilinears there. With it, the caller's claim on the committed block at `instance`:
-/// `block_weights` weighs bit `z` of slot `s` at `64 s + z`, all zero if the caller claims nothing, and `block_value`
-/// is the weighted sum. All are bound to the transcript before [`Witness::prove`] runs, the point being a challenge
-/// drawn after the commitment.
+/// `block_weights` weighs bit `z` of slot `s` at `64 s + z`, all zero if the caller claims nothing. Both claims' values
+/// are bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
     pub weights: Vec<F128>,
     pub value: F128,
     pub block_weights: Vec<F128>,
-    pub block_value: F128,
 }
 
 impl OutputClaim {
@@ -176,7 +174,6 @@ impl OutputClaim {
             weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
             value: value.reduce(),
             block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
-            block_value: F128::ZERO,
         }
     }
 }

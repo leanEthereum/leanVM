@@ -48,13 +48,13 @@ entered popping `[]`. -/
 structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
     (rd : Reader) : Prop where
   cx : SameStreams (q.px rd) (Hints.listPushes "claims"
-    (s.claims.xmss.map Hints.xmssCells))
+    (s.claims.xmss.map digestCells))
   cs : SameStreams (q.ps rd) (Hints.listPushes "claims"
-    (s.claims.sphincs.map Hints.sphincsCells))
+    (s.claims.sphincs.map digestCells))
   d0 : SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
-    ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.xmssCells c))
+    ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", digestCells c))
   d1 : SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
-    ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.sphincsCells c))
+    ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", digestCells c))
   r2 : SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
     ((w.xmssSignatures.zip (B1.Main.xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦

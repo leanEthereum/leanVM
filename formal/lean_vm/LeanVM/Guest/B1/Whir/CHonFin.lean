@@ -39,13 +39,12 @@ theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
   set st := osLvsEnd c with hst
   set k := st.k with hk
   set s0 : OsSt := { st with k := k + 2 } with hs0
-  have hsf0 : s0.Sf c := ⟨hsf.fs, ⟨fun x hx ↦ by have := hsf.below.fs x hx; show x < k + 2; omega,
+  have hsf0 : s0.Sf c := ⟨⟨by have := hsf.below.tok; show st.tok < k + 2; omega,
     by have := hsf.below.cb; show st.cb < k + 2; omega, by have := hsf.below.claim; show st.claim < k + 2; omega,
     fun x hx ↦ by
       obtain ⟨a, b, d⟩ := hsf.below.mats x hx
       exact ⟨show x.out < k + 2 by omega, show x.src < k + 2 by omega, show x.base < k + 2 by omega⟩⟩,
-    hsf.co, fun p hp ↦ by have := hsf.padB p hp; show p + 4 < k + 2; omega,
-    by have := hsf.k; show osB c + 44 ≤ k + 2; omega⟩
+    hsf.co, by have := hsf.k; show osZ c + 2 ≤ k + 2; omega⟩
   set f := osTailRounds (k + 1) 0 c.yrLog s0 with hf
   have hsf1 : f.2.Sf c := osTailRounds_sf (k + 1) c.yrLog 0 s0 hsf0
   have kj : k + 2 ≤ f.2.k := osTailRounds_k (k + 1) c.yrLog 0 s0
@@ -53,7 +52,8 @@ theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
   have e2 : (osFinSt c).k = f.2.k + (yrLogCap - c.yrLog) := rfl
   have e3 : (osFinSt c).claim = f.2.claim := rfl
   have := hsf1.below.claim
-  have := hsf1.k
+  have := hsf.k
+  simp only [osZ, osPadV, ligNRates] at this
   rw [e1, e2, e3]
   omega
 
@@ -131,7 +131,7 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
       (∀ l < h.c.levels.length, RtVals σ (osFinSt h.c).rts (osFinSt h.c).k l (h.c.levels.getD l default)) →
       (∀ i < 9, σ (.n (osB h.c + 12 + 2 * i)) = osPtrA h.c b i) → σ (.n (osQpos h.c)) = osPtrA h.c b osIxQposA →
       σ (.n osTabs) = tabs → σ (.n (osFinTch h.c)) = osPtrA h.c b (12 + h.c.yrLevel) →
-      σ (.n (osFinSt h.c).claim) = (tailRun h.Lf.fw.pairs (h.capAt h.c.levels.length)
+      σ (.n (osFinSt h.c).claim) = (tailRun h.Lf.fw.pairs (h.SAt h.c.levels.length)
         (h.claimAt h.c.levels.length)).2.1 →
       BlkA (OsM h.c b h.own cur tabs xs) (fun C rd ↦ OsHA C rd h.c b h.own cur tabs xs) σ (osFinSt h.c).k
         (finEnd h.c (osFinSt h.c) (osFinTch h.c)) (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1
@@ -167,7 +167,7 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
   obtain ⟨k1, k2, k3⟩ := osFin_k hsf
   have hcl' : σ (.n (osFinSt c).claim) = h.tr.2.1 := by
     have hnn : ¬ n ≤ h.c.yrLevel := by rw [← hc]; omega
-    rw [hcl, OsHD.capAt, OsHD.claimAt]
+    rw [hcl, OsHD.SAt, OsHD.claimAt]
     simp only [hnn, ↓reduceIte]
     rfl
   have p2 : σ (.n (osFmsg c)) = osPtrA c b 0 := hp 0 (by omega)
@@ -186,7 +186,7 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
     (LS := osPtrA c b (16 + c.yrLevel)) (LA := osPtrA c b (17 + c.yrLevel)) (ICH := osPtrA c b (18 + c.yrLevel))
     hF k1 k2 k3 hok.sf.below.mats (fun _ _ _ ↦ hok.mats) (osHA_izHM fun _ _ h ↦ h) (fun i hi ↦ hrv i (by omega)) fun C rd hH ↦ by
       replace hH := osHA_of_hm (fun _ _ h ↦ h) hH
-      have hm : OsMemA rd c b h.own := hH.2.2.1
+      have hm : OsMemA rd c b h.own := hH.2.2.2.1
       have i1 : 12 + c.yrLevel + 1 = 13 + c.yrLevel := by omega
       have i2 : 12 + c.yrLevel + 2 = 14 + c.yrLevel := by omega
       have i3 : 12 + c.yrLevel + 3 = 15 + c.yrLevel := by omega

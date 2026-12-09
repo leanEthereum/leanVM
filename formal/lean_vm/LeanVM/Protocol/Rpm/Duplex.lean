@@ -25,9 +25,9 @@ state or into the answer of an earlier call, keeping the capacity. On leanVM's s
 
 leanVM's Fiat-Shamir sponge (`Statement/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
-`F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
-state, itself the seed or a later answer. Hence `duplexVm_verifier` and, for the honest prover,
-`duplexVm_romHonestComp`.
+`F (duplexInput sp)`, which adds at most four waiting scalars to lanes `0..15` and keeps lanes
+`16..24` of the sponge's state, itself the seed or a later answer (`SpIn`). Hence
+`duplexVm_verifier` and, for the honest prover, `duplexVm_romHonestComp`.
 
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
@@ -231,39 +231,50 @@ end Rules
 theorem lane_eq_getElem_fin (a : KeccakState) (i : Fin 25) : Keccak.lane a i = a[i] := by
   simp [Keccak.lane, Array.getD_eq_getD_getElem?]
 
-/-- A permutation of the sponge keeps lanes `16..24` of its state. -/
-theorem admissibleVm_duplexInput {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
-    AdmissibleVm h (duplexInput sp) := by
-  refine Or.inr ⟨sp.state, hs, fun i hi ↦ ?_⟩
-  have : ¬ (i.val < 16) := by omega
-  simp [duplexInput, lane_eq_getElem_fin, this]
+/-- A sponge the honest parties keep after the answers `h`: its state an earlier answer, at most
+four scalars waiting. -/
+def SpIn (h : List KeccakState) (sp : Sponge) : Prop := sp.state ∈ h ∧ sp.pending.length ≤ 4
 
-theorem duplexP_duplex {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
-    DuplexP (duplex callKeccakF1600 sp) h fun sp' h' ↦ sp'.state ∈ h' := by
+theorem SpIn.mono {h h' : List KeccakState} (hh : h ⊆ h') {sp : Sponge} (hs : SpIn h sp) :
+    SpIn h' sp :=
+  ⟨hh hs.1, hs.2⟩
+
+/-- A permutation of the sponge keeps lanes `16..24` of its state. -/
+theorem admissibleVm_duplexInput {h : List KeccakState} {sp : Sponge} (hs : SpIn h sp) :
+    AdmissibleVm h (duplexInput sp) := by
+  refine Or.inr ⟨sp.state, hs.1, fun i hi ↦ ?_⟩
+  rw [← lane_eq_getElem_fin, ← lane_eq_getElem_fin, duplexInput_eq, lane_xorState _ _ i.isLt,
+    lane_blockOf _ i.isLt, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_none (by rw [length_pendingLanes]; have := hs.2; omega), Option.getD_none,
+    UInt64.xor_zero]
+
+theorem duplexP_duplex {h : List KeccakState} {sp : Sponge} (hs : SpIn h sp) :
+    DuplexP (duplex callKeccakF1600 sp) h fun sp' h' ↦ sp'.state ∈ h' ∧ sp'.pending = [] := by
   simp only [duplex]
   exact (duplexP_queryF_bind _ _ _ _).mpr
-    ⟨admissibleVm_duplexInput hs, fun y ↦ List.mem_cons_self⟩
+    ⟨admissibleVm_duplexInput hs, fun y ↦ ⟨List.mem_cons_self, rfl⟩⟩
 
-theorem duplexP_absorb {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (x : E) (tag : ℕ) :
-    DuplexP (Compile.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
+theorem duplexP_absorb {h : List KeccakState} {sp : Sponge} (hs : SpIn h sp) (x : E) (tag : ℕ) :
+    DuplexP (Compile.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ SpIn h' sp' := by
   simp only [Compile.absorb]
   split
-  · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ hsp
-  · exact hs
+  · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ ⟨hsp.1, by simp [hsp.2]⟩
+  · rename_i h4
+    exact ⟨hs.1, by simp only [rateScalars] at h4; simp; have := hs.2; omega⟩
 
-theorem duplexP_squeeze {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
-    DuplexP (squeeze callKeccakF1600 sp) h fun r h' ↦ r.2.state ∈ h' := by
+theorem duplexP_squeeze {h : List KeccakState} {sp : Sponge} (hs : SpIn h sp) :
+    DuplexP (squeeze callKeccakF1600 sp) h fun r h' ↦ SpIn h' r.2 := by
   simp only [squeeze]
   split
   · exact hs
-  · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ hsp
+  · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ ⟨hsp.1, by simp [hsp.2]⟩
 
 /-- A proof of work's nonce: an absorption, then one permutation of the sponge. -/
-theorem duplexP_absorbNonce {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (n : E) :
-    DuplexP (absorbNonce callKeccakF1600 sp n) h fun r h' ↦ r.2.state ∈ h' := by
+theorem duplexP_absorbNonce {h : List KeccakState} {sp : Sponge} (hs : SpIn h sp) (n : E) :
+    DuplexP (absorbNonce callKeccakF1600 sp n) h fun r h' ↦ SpIn h' r.2 := by
   simp only [absorbNonce]
   exact (duplexP_absorb hs _ _).bind fun sp' h' hsp ↦ (duplexP_duplex hsp).bind
-    fun sp'' h'' hsp' ↦ hsp'
+    fun sp'' h'' hsp' ↦ ⟨hsp'.1, by simp [hsp'.2]⟩
 
 /-! ## The verifier -/
 
@@ -276,7 +287,7 @@ theorem hOnly_open (root : Digest256) (height width row : ℕ) (ps : List ℕ) (
 
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_run {α : Type} (P : VerifierProgram α) :
-    ∀ (s : VerifierProgramState) (h : List KeccakState), s.sponge.state ∈ h →
+    ∀ (s : VerifierProgramState) (h : List KeccakState), SpIn h s.sponge →
       DuplexP (Compile.runWithHash callKeccak256 callKeccakF1600 P s) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro s h _; trivial
@@ -324,7 +335,7 @@ theorem duplexP_runProof (P : VerifierProgram Bool) {seed : KeccakState} {h : Li
     : seed ∈ h)
     (π : Proof) : DuplexP (runProofWithHash callKeccak256 callKeccakF1600 P seed π) h fun _ _ ↦ True := by
   simp only [runProofWithHash]
-  refine (duplexP_run P _ h hs).bind fun r h' _ ↦ ?_
+  refine (duplexP_run P _ h ⟨hs, by simp⟩).bind fun r h' _ ↦ ?_
   split <;> trivial
 
 theorem hOnly_fiatShamirIvWith (bytecode : List K) :
@@ -376,25 +387,25 @@ theorem hOnly_buildTreeM (height : ℕ) (word : Word) : HOnly (buildTreeWithHash
 
 /-- The nonce search keeps the discipline, and the sponge it searches at. -/
 theorem duplexP_searchM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
-    (hs : sp.state ∈ h) :
-    ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits o sp n count) h fun _ h' ↦ sp.state ∈ h'
+    (hs : SpIn h sp) :
+    ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits o sp n count) h fun _ h' ↦ SpIn h' sp
   | 0, _ => hs
   | count + 1, n => by
     simp only [searchM]
     refine (duplexP_absorbNonce hs _).grow.bind fun r h' hr ↦ ?_
     split
-    · exact hr.2 hs
-    · exact duplexP_searchM bits o (hr.2 hs) count (n + 1)
+    · exact hs.mono hr.2
+    · exact duplexP_searchM bits o (hs.mono hr.2) count (n + 1)
 
 theorem duplexP_findNonceM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
-    (hs : sp.state ∈ h) (fuel : ℕ) :
-    DuplexP (findNonceM callKeccakF1600 bits o sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
+    (hs : SpIn h sp) (fuel : ℕ) :
+    DuplexP (findNonceM callKeccakF1600 bits o sp fuel) h fun _ h' ↦ SpIn h' sp := by
   simp only [findNonceM]
   exact duplexP_searchM bits o hs _ _
 
 /-- **The honest prover keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : VerifierProgram α) :
-    ∀ (sp : Sponge) (ev : List Ev) (cs : List (Tree × ℕ)) (h : List KeccakState), sp.state ∈ h →
+    ∀ (sp : Sponge) (ev : List Ev) (cs : List (Tree × ℕ)) (h : List KeccakState), SpIn h sp →
       DuplexP (proveFromM callKeccak256 callKeccakF1600 S fuel P sp ev cs) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro sp ev cs h _; trivial
@@ -440,7 +451,7 @@ theorem duplexVm_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S 
   rw [duplexVm_iff_duplexP]
   simp only [Rom.honestComp, seedRun_leanVmSeed, proveM]
   exact (duplexP_seedWith _ _ []).bind fun seed h' hs ↦
-    (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ duplexP_pure trivial
+    (duplexP_proveFromM _ _ _ _ _ _ _ ⟨hs, by simp⟩).bind fun _ _ _ ↦ duplexP_pure trivial
 
 end LeanVM.RpmVcv
 

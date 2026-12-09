@@ -107,7 +107,8 @@ theorem heapK_params {Cf : CFun} (hk : HeapK Cf) : Cf.fn.params = (List.range Cf
   | m1 hok _ _ _ _ _ =>
     unfold heapOk at hok; simp only [Bool.and_eq_true] at hok
     rw [List.range_eq_range']; exact paramsN_eq _ 0 hok.1.1.1
-  | c hok _ _ _ => exact hok.params
+  | c hok _ _ _ _ => exact hok.word.params
+
 
 theorem fwdOff_spec {X : AlignCtx} {i t o : ℕ} (h : X.fwdOff i t = some o) : X.entry + i < t ∧ o = t - X.entry := by
   unfold AlignCtx.fwdOff at h
@@ -149,14 +150,14 @@ theorem jumpCallOk_spec {Cf : CFun} {oc od of t : ℕ} {f : FnId} (h : jumpCallO
     (hpt : Cf.X.pcAt od = some t) (hent : getF Cf.X.ents t = some f) :
     ¬ (Cf.frame.entry ≤ t ∧ t < Cf.frame.entry + Cf.frame.len) ∧ t < 2 ^ 30 ∧ Cf.X.selfAt of = false ∧
       ∃ G s, Cf.frame.sigs.get t = some G ∧ getF Cf.X.sites of = some s ∧ s.r < 2 ^ 30 ∧
-        callOkC Cf G f s.args.length s.rets.length = true := by
+        callOkC Cf G f s.args.length s.rets.length = true ∧ callTokC Cf t f s.args.length s.rets.length = true := by
   simp only [jumpCallOk, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, Exec.natSeq_eq] at h
   obtain ⟨-, ⟨⟨⟨hout, ht⟩, hsf⟩, -⟩, h⟩ := h
   refine ⟨fun ⟨h1, h2⟩ ↦ by simp [h1, h2] at hout, ht, hsf, ?_⟩
   split at h
   · rename_i G s hG hs
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨G, s, hG, hs, h.1, h.2⟩
+    exact ⟨G, s, hG, hs, h.1, h.2.1, h.2.2⟩
   · cases h
 
 /-- **A `JUMP` through its call site's target cell** goes through no `0`, no pc, no table target cell,
@@ -329,10 +330,33 @@ theorem jump_events {img : MemoryImage κ} (hκ : κ ≤ 28) {X : AlignCtx} {H :
       · exact absurd (List.mem_filter.mpr ⟨ha, hfa⟩) hn
     · exact hbs a ha
   intro y hy
-  rcases written_extendC (fs := as.filter flowAtom) hrw hside hy with h | ⟨a, ha, hwa⟩
+  rcases written_extendC (fs := as.filter flowAtom) hrw hside hy with h | ⟨a, ha, -, hwa⟩
   · exact (hW y h).mono hm.le
   · rw [List.mem_filter] at ha
     exact flow_wrk hκ e1 hs0 hm hpairs ha.1 ha.2 (hptr a ha.1) hwa
+
+/-- **A jump's events at the token pass**: its atoms are its hints' (no token's) and reads, so the cells the token
+pass knows after them are those it knew before. -/
+theorem jump_eventsT {s s1 : St} (hm : s.mem ≤ s1.mem) {H : HCert} (htok : H.tok = true)
+    {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {as bs : List Atom}
+    (hq : ∀ a ∈ as, flowAtom a = false → stopS H.readT a = false) (hbs : ∀ a ∈ bs, stopS H.readT a = false)
+    {pre rest : List Ev} (hrw : ReadsAt sigOf H rd σ ws0 pre ((as ++ bs).map Ev.atom ++ rest))
+    (hT : ∀ y, WrittenC sigOf H rd σ ws0 pre y → TokK s.mem y) :
+    ∀ y, WrittenC sigOf H rd σ ws0 (pre ++ (as ++ bs).map Ev.atom) y → TokK s1.mem y := by
+  have hside : ∀ a ∈ as ++ bs, a ∉ as.filter flowAtom → stopS H.readT a = false := by
+    intro a ha hn
+    rcases List.mem_append.mp ha with ha | ha
+    · cases hfa : flowAtom a
+      · exact hq a ha hfa
+      · exact absurd (List.mem_filter.mpr ⟨ha, hfa⟩) hn
+    · exact hbs a ha
+  intro y hy
+  rcases written_extendC (fs := as.filter flowAtom) hrw hside hy with h | ⟨a, ha, hka, -⟩
+  · exact (hT y h).mono hm
+  · have hfa := (List.mem_filter.mp ha).2
+    cases a with
+    | hint h => simp [HCert.kindOk, kindB, htok] at hka
+    | _ => simp [flowAtom] at hfa
 
 theorem lookup_mem {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
     ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
@@ -393,7 +417,8 @@ theorem honF_dsp {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} (hσ :
 a table for is a `match`'s, its target the slot of the arm the selector picks, or a dispatch's, its
 target the entry of the callee the path calls. -/
 theorem core_tgt {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstruction}
-    {pa : ℕ → Option (List Stmt)} (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body code Cf.d pa)
+    {pa : ℕ → Option (List Stmt)}
+    (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body code Cf.d pa)
     (htgt : tgtOk Cf code = true)
     (hcb : (stmtsOf Cf.fn.body).all (dspB Cf) = true) {fp i : ℕ} {σ : Val} (hσ : HonF img Cf fp σ) {pos : List Stmt} {pre es : List Ev}
     {vs : List V} (hat : pa i = some pos)
@@ -484,17 +509,21 @@ theorem core_tgt {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstructi
 /-- **A jump falling through**, its condition cell `0`: the next offset's position, the events since
 this offset's its hints' atoms and reads, a branch's condition, atoms writing nothing. -/
 theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction}
-    {pa : ℕ → Option (List Stmt)} (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body code Cf.d pa)
+    {pa : ℕ → Option (List Stmt)}
+    (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body code Cf.d pa)
     {C : Ctx} {s s1 : St} {i oc od of : ℕ} (hins : code[i]? = some (.jump oc od of)) (hoc : oc < 2 ^ 28)
     (e1 : ((Cf.d.2.2.lookup (Cf.X.entry + i)).getD []).foldlM (Prover.Exec.runHint C) s = .ok s1)
     (hs : Fine (refMem img) s) (hm : Moves (refMem img) s s1) (hc0 : s1.mem.get (s1.fp + oc) = some 0)
     {σ : Val} (hσ : HonF img Cf s.fp σ) {pos : List Stmt} {pre es : List Ev} {vs : List V}
     (hat : pa i = some pos) (hb : walk σ Cf.fn.body = .ret (pre ++ es) vs)
     (hwp : walk σ pos = .ret es vs) {rd : Reader} (hrw : ReadsAt Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre es)
-    (hW : ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK s.mem y) :
+    (hW : ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK s.mem y)
+    (hrwT : ReadsAt (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (Cf.fn.params.map σ) pre es)
+    (hT : ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre y → TokK s.mem y) :
     ∃ pos', pa (i + 1) = some pos' ∧ ∃ evs es', es = evs ++ es' ∧
       walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
-      ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) y → WrK s1.mem y := by
+      (∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) y → WrK s1.mem y) ∧
+      ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) (pre ++ evs) y → TokK s1.mem y := by
   obtain ⟨as, p, hpos, hq, hpairs, hj⟩ := hpair.jump hat hins
   rw [hpos] at hwp
   obtain ⟨es1, hes1, rfl⟩ := walk_atoms_ret hwp
@@ -505,11 +534,16 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     exact hw0 (rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hw) hc0).symm
   rcases hj with ⟨-, hat'⟩ | ⟨-, -, hnz', -⟩ | ⟨-, -, bs, s, rest, hbs, hp, hin, hh⟩
   · have hev := jump_events hκ e1 hs hm hq (bs := []) (by simp) hpairs hptr (rest := es1) (by simpa using hrw) hW
-    exact ⟨p, hat', as.map Ev.atom, es1, rfl, hes1, quiet_atoms _, fun y hy ↦ hev y (by simpa using hy)⟩
+    have hevT := jump_eventsT (sigOf := sigK true Cf.sigOfF) (H := Cf.hF.atK true) hm.le rfl hq (bs := [])
+      (by simp) (rest := es1) (by simpa using hrwT) hT
+    exact ⟨p, hat', as.map Ev.atom, es1, rfl, hes1, quiet_atoms _, fun y hy ↦ hev y (by simpa using hy),
+      fun y hy ↦ hevT y (by simpa using hy)⟩
   · exact absurd hnz' hnz
   rw [hp] at hes1
   obtain ⟨es2, hes2, rfl⟩ := walk_atoms_ret hes1
   have hev := jump_events hκ e1 hs hm hq hbs hpairs hptr (rest := es2) (by simpa [List.append_assoc] using hrw) hW
+  have hevT := jump_eventsT (sigOf := sigK true Cf.sigOfF) (H := Cf.hF.atK true) hm.le rfl hq hbs (rest := es2)
+    (by simpa [List.append_assoc] using hrwT) hT
   cases s with
   | atom a => exact hh.elim
   | dispatch x fs args rets => exact absurd hh.1 hnz
@@ -524,18 +558,22 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     have hcond := hσ.jc.cond _ _ hb c (by simp)
     rw [hloc] at hcond
     have hσc : σ c = 0 := (rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hcond) hc0).symm
-    refine ⟨p', hat', (as ++ bs).map Ev.atom ++ [Ev.inK c, Ev.skip f args] ++ cs.map Ev.atom, es4,
+    have hcs' : ∀ (sigOf' : FnId → HSig) (H' : HCert) y, WrittenC sigOf' H' rd σ (Cf.fn.params.map σ)
+        (pre ++ ((as ++ bs).map Ev.atom ++ [Ev.inK c, Ev.skip f args] ++ cs.map Ev.atom)) y →
+        WrittenC sigOf' H' rd σ (Cf.fn.params.map σ) (pre ++ (as ++ bs).map Ev.atom) y := by
+      intro sigOf' H' y hy
+      have h2 : WrittenC sigOf' H' rd σ (Cf.fn.params.map σ)
+          (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c] ++ [Ev.skip f args]) y := by
+        rcases writtenC_append (a := pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c] ++ [Ev.skip f args])
+            (b := cs.map Ev.atom) (by simpa [List.append_assoc] using hy) with h | ⟨e, he, hwe⟩
+        · exact h
+        · obtain ⟨b, hb', rfl⟩ := List.mem_map.mp he
+          exact absurd hwe.2 (no_writes_of_stopL (hcs b hb'))
+      exact writtenC_noAtom (e := Ev.inK c) (fun a h ↦ by cases h) (fun f a r h ↦ by cases h)
+        (writtenC_noAtom (e := Ev.skip f args) (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2)
+    exact ⟨p', hat', (as ++ bs).map Ev.atom ++ [Ev.inK c, Ev.skip f args] ++ cs.map Ev.atom, es4,
       by simp [hσc], hes4, quiet_app (quiet_app (quiet_atoms _) (quiet_inK_cons (quiet_skip_cons quiet_nil))) (quiet_atoms _),
-      fun y hy ↦ ?_⟩
-    have h2 : WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ)
-        (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c] ++ [Ev.skip f args]) y := by
-      rcases writtenC_append (a := pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c] ++ [Ev.skip f args])
-          (b := cs.map Ev.atom) (by simpa [List.append_assoc] using hy) with h | ⟨e, he, hwe⟩
-      · exact h
-      · obtain ⟨b, hb', rfl⟩ := List.mem_map.mp he
-        exact absurd hwe (no_writes_of_stopL (hcs b hb'))
-    exact hev y (writtenC_noAtom (e := Ev.inK c) (fun a h ↦ by cases h) (fun f a r h ↦ by cases h)
-      (writtenC_noAtom (e := Ev.skip f args) (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2))
+      fun y hy ↦ hev y (hcs' _ _ y hy), fun y hy ↦ hevT y (hcs' _ _ y hy)⟩
   | ite c zb nb =>
     obtain ⟨hloc, -, t, o, -, -, ⟨p', hsk, hat'⟩, -⟩ := hh
     obtain ⟨es3, rfl, hes3⟩ := side_ite hes2
@@ -543,18 +581,23 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     rw [hloc] at hcond
     have hσc : σ c = 0 := (rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hcond) hc0).symm
     simp only [hσc, ↓reduceIte] at hes3
-    obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skips hsk hes3
+    obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skipsK (rd := rd) (ws0 := Cf.fn.params.map σ) hsk hes3
     refine ⟨p', hat', (as ++ bs).map Ev.atom ++ Ev.inK c :: evs, es4, by simp, hes4,
-      quiet_app (quiet_atoms _) (quiet_inK_cons hevN), fun y hy ↦ ?_⟩
-    have h2 := hWn (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y (by simpa [List.append_assoc] using hy)
-    exact hev y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2)
+      quiet_app (quiet_atoms _) (quiet_inK_cons hevN), fun y hy ↦ ?_, fun y hy ↦ ?_⟩
+    · have h2 := hWn Cf.sigOf Cf.H (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y
+        (by simpa [List.append_assoc] using hy)
+      exact hev y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2)
+    · have h2 := hWn (sigK true Cf.sigOfF) (Cf.hF.atK true) (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y
+        (by simpa [List.append_assoc] using hy)
+      exact hevT y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2)
 
 /-- **A jump taken**, its condition cell nonzero: a return (`od = 0`, `of = 1`, the events past the
 position writing what is written once its hints ran), or a jump in the frame, through its own frame
 pointer, to the offset of the side the run takes, the events to there its hints' atoms and reads, a
 branch's condition, atoms writing nothing. -/
 theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction}
-    {pa : ℕ → Option (List Stmt)} (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body code Cf.d pa)
+    {pa : ℕ → Option (List Stmt)}
+    (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body code Cf.d pa)
     (hlen : ∀ o < code.length, Cf.X.entry + o < 2 ^ 30)
     {C : Ctx} {s s1 s' : St} {i oc od of : ℕ} (hins : code[i]? = some (.jump oc od of))
     (hcj : ∀ t f, Cf.X.pcAt od = some t → getF Cf.X.ents t = some f → Cf.X.selfAt of = false)
@@ -567,14 +610,18 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     {σ : Val} (hσ : HonF img Cf s.fp σ) {pos : List Stmt} {pre es : List Ev} {vs : List V}
     (hat : pa i = some pos) (hb : walk σ Cf.fn.body = .ret (pre ++ es) vs)
     (hwp : walk σ pos = .ret es vs) {rd : Reader} (hrw : ReadsAt Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre es)
-    (hW : ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK s.mem y) :
+    (hW : ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK s.mem y)
+    (hrwT : ReadsAt (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (Cf.fn.params.map σ) pre es)
+    (hT : ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre y → TokK s.mem y) :
     ((if Cf.X.main then Cf.X.selfAt of = true ∧ Cf.X.pcAt od = some Cf.X.halt else od = 0 ∧ of = 1) ∧
       (∀ e ∈ es, Quiet e) ∧
-      ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ es) y → WrK s1.mem y) ∨
+      (∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ es) y → WrK s1.mem y) ∧
+      ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) (pre ++ es) y → TokK s1.mem y) ∨
     (Cf.X.selfAt of = true ∧ ∃ o pos', s'.pc = Cf.X.entry + o ∧ i < o ∧
       pa o = some pos' ∧ ∃ evs es', es = evs ++ es' ∧
         walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
-        ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) y → WrK s1.mem y) := by
+        (∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) y → WrK s1.mem y) ∧
+        ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) (pre ++ evs) y → TokK s1.mem y) := by
   obtain ⟨as, p, hpos, hq, hpairs, hj⟩ := hpair.jump hat hins
   rw [hpos] at hwp
   obtain ⟨es1, hes1, rfl⟩ := walk_atoms_ret hwp
@@ -588,14 +635,19 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
   rcases hj with ⟨hz, -⟩ | ⟨-, -, -, hself, t, o, ht, ho, hat'⟩ | ⟨-, -, bs, s, rest, hbs, hp, hin, hh⟩
   · exact absurd (rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hσ.jc.zero oc hz) hcv) hv0
   · have hev := jump_events hκ e1 hs hm hq (bs := []) (by simp) hpairs hptr (rest := es1) (by simpa using hrw) hW
+    have hevT := jump_eventsT (sigOf := sigK true Cf.sigOfF) (H := Cf.hF.atK true) hm.le rfl hq (bs := [])
+      (by simp) (rest := es1) (by simpa using hrwT) hT
     obtain ⟨rfl, hlt⟩ := fwdOff_eq (X := Cf.X) ho
     have ho' := hpair.lt hat'
     have hto : Cf.X.entry + (t - Cf.X.entry) = t := by omega
     exact Or.inr ⟨hself, t - Cf.X.entry, p, by rw [hpcw t ht (by have := hlen _ ho'; omega), hto], by omega,
-      hat', as.map Ev.atom, es1, rfl, hes1, quiet_atoms _, fun y hy ↦ hev y (by simpa using hy)⟩
+      hat', as.map Ev.atom, es1, rfl, hes1, quiet_atoms _, fun y hy ↦ hev y (by simpa using hy),
+      fun y hy ↦ hevT y (by simpa using hy)⟩
   rw [hp] at hes1
   obtain ⟨es2, hes2, rfl⟩ := walk_atoms_ret hes1
   have hev := jump_events hκ e1 hs hm hq hbs hpairs hptr (rest := es2) (by simpa [List.append_assoc] using hrw) hW
+  have hevT := jump_eventsT (sigOf := sigK true Cf.sigOfF) (H := Cf.hF.atK true) hm.le rfl hq hbs (rest := es2)
+    (by simpa [List.append_assoc] using hrwT) hT
   cases s with
   | atom a => exact hh.elim
   | dispatch x fs args rets =>
@@ -617,20 +669,24 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     rw [hloc] at hcond
     have hσc : σ c ≠ 0 := fun h0 ↦ hv0 (by rw [rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hcond) hcv, h0])
     simp only [hσc, ↓reduceIte] at hes3
-    obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skips hsk hes3
+    obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skipsK (rd := rd) (ws0 := Cf.fn.params.map σ) hsk hes3
     obtain ⟨rfl, hlt⟩ := fwdOff_eq (X := Cf.X) ho
     have ho' := hpair.lt hat'
     refine Or.inr ⟨hself, t - Cf.X.entry, p', by rw [hpcw t ht (by have := hlen _ ho'; omega)]; omega,
       by omega, hat', (as ++ bs).map Ev.atom ++ Ev.inK c :: evs, es4, by simp, hes4,
-      quiet_app (quiet_atoms _) (quiet_inK_cons hevN), fun y hy ↦ ?_⟩
-    have h2' := hWn (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y (by simpa [List.append_assoc] using hy)
-    exact hev y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2')
+      quiet_app (quiet_atoms _) (quiet_inK_cons hevN), fun y hy ↦ ?_, fun y hy ↦ ?_⟩
+    · have h2' := hWn Cf.sigOf Cf.H (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y
+        (by simpa [List.append_assoc] using hy)
+      exact hev y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2')
+    · have h2' := hWn (sigK true Cf.sigOfF) (Cf.hF.atK true) (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y
+        (by simpa [List.append_assoc] using hy)
+      exact hevT y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2')
   | match_ x arms =>
     obtain ⟨-, hself, a, ha, hax, harms⟩ := hh
     obtain ⟨k0, hk0, hσx, hes3⟩ := side_arm hes2
     have hmem := hin.mem
     obtain ⟨t, hjt, hlt, p', hsk, hat'⟩ := harms k0 hk0
-    obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skips hsk hes3
+    obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skipsK (rd := rd) (ws0 := Cf.fn.params.map σ) hsk hes3
     have ho' := hpair.lt hat'
     have ht30 : t < 2 ^ 30 := by have := hlen _ ho'; omega
     have hpct : s'.pc = t := by
@@ -638,14 +694,15 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
       have hgt : (g : K) ^ s'.pc = g ^ t := by simpa using congrArg (fun e : E ↦ e.limb 0) h
       exact gpow_lt_inj (by omega) (by omega) hgt
     refine Or.inr ⟨hself, t - Cf.X.entry, p', by omega, by omega, hat', (as ++ bs).map Ev.atom ++ evs, es4,
-      by simp, hes4, quiet_app (quiet_atoms _) hevN, fun y hy ↦ ?_⟩
-    exact hev y (hWn _ y (by simpa [List.append_assoc] using hy))
+      by simp, hes4, quiet_app (quiet_atoms _) hevN, fun y hy ↦ ?_, fun y hy ↦ ?_⟩
+    · exact hev y (hWn Cf.sigOf Cf.H _ y (by simpa [List.append_assoc] using hy))
+    · exact hevT y (hWn (sigK true Cf.sigOfF) (Cf.hF.atK true) _ y (by simpa [List.append_assoc] using hy))
   | ret vs' =>
     obtain ⟨-, h01⟩ := hh
     rw [walk_ret_cons, Out.ret.injEq] at hes2
     obtain ⟨rfl, -⟩ := hes2
     exact Or.inl ⟨h01, by simpa using quiet_atoms (as ++ bs),
-      fun y hy ↦ hev y (by simpa using hy)⟩
+      fun y hy ↦ hev y (by simpa using hy), fun y hy ↦ hevT y (by simpa using hy)⟩
 
 theorem slotsIn_at {E : Mode.Env} {b n : ℕ} (h : slotsIn E b n = true) {j : ℕ} (hj : j < n) :
     E.jtLo ≤ b + j ∧ b + j < E.jtHi ∧ (E.jt.get (b + j)).isSome = true := by
@@ -710,7 +767,8 @@ theorem side_dsp {σ : Val} {x : V} {fs : List FnId} {args rets : List V} {rest 
 /-- **A `DEREF` reading the jump table reads a written cell**: its table jump follows, by a `match` on
 its selector, whose arm the path takes is a slot of the table; the selector's word its pointer. -/
 theorem core_jtd {img : MemoryImage κ} (hκ : κ ≤ 28) {K : Mode.Cert} {Cf : CFun}
-    {pa : ℕ → Option (List Stmt)} (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d pa)
+    {pa : ℕ → Option (List Stmt)}
+    (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body K.code Cf.d pa)
     (hjtd : jtdOk Cf K.E K.code = true)
     (hdsp : ∀ (j oc od of : ℕ) (s : B2C.Site), K.code[j]? = some (OffsetInstruction.jump oc od of) → Cf.X.zeroAt oc = false →
       Cf.X.nzAt oc = true →
@@ -1433,7 +1491,7 @@ theorem nzr_hnz {img : MemoryImage κ} (hκ : κ ≤ 28) {K : Mode.Cert} {Cf : C
     simp only [Bool.and_eq_true, List.contains_iff_mem] at ho'
     obtain ⟨hu, hr⟩ := ho'
     have hw := hH.2.w o hu
-    obtain ⟨v, hv, hv0⟩ := hres s ⟨hs, Mem.le_refl _, rfl, rfl, rfl⟩ (.nz o) hr hw
+    obtain ⟨v, hv, hv0⟩ := hres s ⟨hs, Mem.le_refl _, rfl, rfl, rfl, rfl, rfl⟩ (.nz o) hr hw
     exact ⟨v, rdE_of_get hκ hs.agree hv hv0, hv0⟩
 
 /-- `main`'s own precondition at the constant cell `g^o`, `o` an entry cell of its frame `0`, written. -/
@@ -1468,7 +1526,8 @@ theorem hintsD_of {K : Mode.Cert} {Cf : CFun} (hd : Cf.d.2.2 = Cf.frame.hints) (
 writes before it (`hW`) or by a hint's flow (`flow_wrk`). -/
 theorem heapRd_pair {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction} {C : Ctx}
     {s s1 : St} {i a o c : ℕ} {pos : List Stmt} {σ : Val} {rd : Reader} {pre es : List Ev} {vs : List V}
-    {pa : ℕ → Option (List Stmt)} (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body code Cf.d pa)
+    {pa : ℕ → Option (List Stmt)}
+    (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body code Cf.d pa)
     (hpos : pa i = some pos) (hci : code[i]? = some (.deref a o c .cell))
     (hO : hasP Cf.frame.O i = true) (hj : jtd Cf.X a o c = false) (ha : a < 2 ^ 28) (hσ : HonF img Cf s.fp σ)
     (hb : walk σ Cf.fn.body = .ret (pre ++ es) vs) (hwp : walk σ pos = .ret es vs)
@@ -1476,11 +1535,12 @@ theorem heapRd_pair {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     (hW : ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x → WrK s.mem x)
     (hhd : (Cf.d.2.2.lookup (Cf.X.entry + i)).getD [] = Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i))
     (hs : Fine (refMem img) s) (hm : Moves (refMem img) s s1)
-    (e1 : (Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1) :
+    (e1 : (Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1)
+    (hOT : hasP Cf.frame.OT i = false) :
     HeapRd s1 (.deref a o c .cell) := by
-  obtain ⟨as, dv, pv, off, hpairs, hcell, -, hmem, hwr⟩ := pair_readC hpair hpos hci hO hj hwp hrw
+  obtain ⟨as, dv, pv, off, hpairs, hcell, -, hmem, htv, hwr⟩ := pair_readC hpair hpos hci hO hj hwp hrw
   have hwk : WrK s1.mem (cellAt σ pv off) := by
-    rcases hwr with h | ⟨a', ha', hfa', hma, hwa⟩
+    rcases hwr (by rw [CFun.kindOk_load, htv, hOT]; rfl) with h | ⟨a', ha', hfa', -, hma, hwa⟩
     · exact (hW _ h).mono hm.le
     · rw [hhd] at hpairs
       exact flow_wrk hκ e1 hs hm hpairs ha' hfa'
@@ -1498,9 +1558,46 @@ theorem heapRd_pair {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
   rw [hxx]
   exact hw'
 
+/-- **A `DEREF` of the token oracle finds a token**: the token pass's pairing read (`pair_readT` at `CoreOk.specT`),
+its cell holding a token by the path's token writes before it (`hT`); a hint's flow is no atom of the token pass. -/
+theorem heapTk_pair {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction}
+    {s s1 : St} {i a o c : ℕ} {pos : List Stmt} {σ : Val} {rd : Reader} {pre es : List Ev} {vs : List V}
+    {pa : ℕ → Option (List Stmt)}
+    (hpair : PairSpec Cf.X (Cf.hF.atK true) Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body code Cf.d pa)
+    (hpos : pa i = some pos) (hci : code[i]? = some (.deref a o c .cell)) (hOT : hasP Cf.frame.OT i = true)
+    (ha : a < 2 ^ 28) (hσ : HonF img Cf s.fp σ)
+    (hb : walk σ Cf.fn.body = .ret (pre ++ es) vs) (hwp : walk σ pos = .ret es vs)
+    (hrw : ReadsAt (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (Cf.fn.params.map σ) pre es)
+    (hT : ∀ x, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre x → TokK s.mem x)
+    (hm : Moves (refMem img) s s1) :
+    HeapTk s1 (.deref a o c .cell) := by
+  obtain ⟨as, dv, pv, off, hcell, hmem, htv, hwr⟩ := pair_readT hpair hpos hci hOT hwp hrw
+  have htok : (Cf.hF.atK true).tok = true := by simp [HCert.atK]
+  have hk : (Cf.hF.atK true).kindOk (.load dv pv off) = true := by
+    simp only [HCert.kindOk, kindB, htok]
+    simpa [HCert.isTv] using htv
+  have htk : TokK s1.mem (cellAt σ pv off) := by
+    rcases hwr hk with h | ⟨a', -, hfa', hka, -, -⟩
+    · exact (hT _ h).mono hm.le
+    · cases a' with
+      | hint h => simp [HCert.kindOk, kindB, htok] at hka
+      | _ => simp [flowAtom] at hfa'
+  simp only [cellsAt, Bool.and_eq_true, Nat.beq_eq] at hcell
+  obtain ⟨⟨hloc, hoff⟩, -⟩ := hcell
+  intro p x hp hx
+  have hrd : Rd img s1.fp a = some (σ pv) := by
+    rw [hm.fp, ← hloc]; exact hσ.ptr _ _ hb (.load dv pv off) pv (List.mem_append_right _ hmem) rfl
+  have hpv : p = σ pv := rd_get hκ hm.fine ha hrd hp
+  obtain ⟨x', hx', hlt', hw'⟩ := htk
+  have h1 := hx.1
+  rw [limb0_mul_ofK, hpv, ← hoff] at h1
+  have hxx : x = x' := gpow_inj (lt_maxCells_63 hx.2) (lt_maxCells_63 hlt') (h1.symm.trans hx')
+  rw [hxx]
+  exact hw'
+
 /-- **A fall-through's writes**: a cell the pairing says the path has written by the next position
 (`pair_fallC`) is written after the step: by the path before it (`hW`), by a hint's flow (`flow_wrk`), or as a
-store's heap cell (`StoreW`). -/
+data store's heap cell (`StoreW`). -/
 theorem fall_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction} {C : Ctx}
     {s s1 s' : St} {i : ℕ} {σ : Val} {rd : Reader} {pre evs es : List Ev} {vs : List V} {as : List Atom} {y : K}
     (hi : i < code.length) (hsmall : SmallOps code[i]) (hσ : HonF img Cf s.fp σ)
@@ -1514,16 +1611,62 @@ theorem fall_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : Li
     (e1 : (Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1)
     (hstw : StoreW Cf.frame code i s')
     (hy : WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨
-      (∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a y) ∨
-      ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧ hasP Cf.frame.S i = true ∧
-        cellsAt Cf.X o1 o2 o3 dv pv off = true ∧ Ev.atom (.load dv pv off) ∈ evs ∧ y = cellAt σ pv off) :
+      (∃ a ∈ as, flowAtom a = true ∧ Cf.H.kindOk a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a y) ∨
+      ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧
+        hasP Cf.frame.S i = !Cf.H.isTv dv ∧ hasP Cf.frame.ST i = Cf.H.isTv dv ∧
+        cellsAt Cf.X o1 o2 o3 dv pv off = true ∧ Cf.H.kindOk (.load dv pv off) = true ∧ Ev.atom (.load dv pv off) ∈ evs ∧
+        y = cellAt σ pv off) :
     WrK s'.mem y := by
-  rcases hy with h | ⟨a, ha', hfa', hma, hwa⟩ | ⟨o1, o2, o3, dv, pv, off, hci, hS, hcell, hmem, rfl⟩
+  rcases hy with h | ⟨a, ha', hfa', -, hma, hwa⟩ | ⟨o1, o2, o3, dv, pv, off, hci, hS, hST, hcell, hk, hmem, rfl⟩
   · exact (hW y h).mono (Mem.le_trans hm.le hle')
   · rw [hhd] at hpairs
     exact (flow_wrk hκ e1 hs hm hpairs ha' hfa' (fun q hq ↦ hσ.ptr _ _ hb a q
       (List.mem_append_right _ (List.mem_append_left _ hma)) hq) hwa).mono hle'
-  · obtain ⟨p, x, hp, hx, hw⟩ := hstw o1 o2 o3 hci (by rw [has_hasP]; exact hS)
+  · have htv : Cf.H.isTv dv = false := by simpa [CFun.kindOk_load] using hk
+    have hS' : has Cf.frame.S i = true := by rw [has_hasP, hS, htv]; rfl
+    obtain ⟨p, x, hp, hx, hw⟩ := hstw.1 o1 o2 o3 hci hS'
+    simp only [cellsAt, Bool.and_eq_true, Nat.beq_eq] at hcell
+    obtain ⟨⟨hloc, hoff⟩, -⟩ := hcell
+    rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hci
+    rw [hci] at hsmall
+    obtain ⟨so1, -, -⟩ := hsmall
+    have hrd : Rd img s'.fp o1 = some (σ pv) := by
+      rw [hfp', ← hloc]
+      exact hσ.ptr _ _ hb (.load dv pv off) pv (List.mem_append_right _ (List.mem_append_left _ hmem)) rfl
+    have hpv : p = σ pv := rd_get hκ hf' so1 hrd hp
+    refine ⟨x, ?_, hx.2, hw⟩
+    have h1 := hx.1
+    rw [limb0_mul_ofK, hpv, ← hoff] at h1
+    exact h1
+
+/-- **A fall-through's token writes**: a cell the token pass's pairing (`pair_fallC` at `CoreOk.specT`) says holds a
+token by the next position holds one after the step: by the path before it (`hT`), or as a token store's heap cell
+(`StoreW`); a hint's flow is no token-pass atom. -/
+theorem fall_tok {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction}
+    {s s1 s' : St} {i : ℕ} {σ : Val} {rd : Reader} {pre evs es : List Ev} {vs : List V} {as : List Atom} {y : K}
+    (hi : i < code.length) (hsmall : SmallOps code[i]) (hσ : HonF img Cf s.fp σ)
+    (hb : walk σ Cf.fn.body = .ret (pre ++ (evs ++ es)) vs)
+    (hT : ∀ x, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre x → TokK s.mem x)
+    (hm : Moves (refMem img) s s1) (hle' : s1.mem ≤ s'.mem) (hfp' : s'.fp = s.fp) (hf' : Fine (refMem img) s')
+    (hstw : StoreW Cf.frame code i s')
+    (hy : TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre y ∨
+      (∃ a ∈ as, flowAtom a = true ∧ (Cf.hF.atK true).kindOk a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a y) ∨
+      ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧
+        hasP Cf.frame.S i = !(Cf.hF.atK true).isTv dv ∧ hasP Cf.frame.ST i = (Cf.hF.atK true).isTv dv ∧
+        cellsAt Cf.X o1 o2 o3 dv pv off = true ∧ (Cf.hF.atK true).kindOk (.load dv pv off) = true ∧
+        Ev.atom (.load dv pv off) ∈ evs ∧ y = cellAt σ pv off) :
+    TokK s'.mem y := by
+  have htok : (Cf.hF.atK true).tok = true := by simp [HCert.atK]
+  rcases hy with h | ⟨a, -, hfa, hka, -, -⟩ | ⟨o1, o2, o3, dv, pv, off, hci, -, hST, hcell, hk, hmem, rfl⟩
+  · exact (hT y h).mono (Mem.le_trans hm.le hle')
+  · cases a with
+    | hint h => simp [HCert.kindOk, kindB, htok] at hka
+    | _ => simp [flowAtom] at hfa
+  · have htv : (Cf.hF.atK true).isTv dv = true := by
+      simp only [HCert.kindOk, kindB, htok] at hk
+      simpa [HCert.isTv] using hk
+    have hST' : has Cf.frame.ST i = true := by rw [has_hasP, hST, htv]
+    obtain ⟨p, x, hp, hx, hw⟩ := hstw.2 o1 o2 o3 hci hST'
     simp only [cellsAt, Bool.and_eq_true, Nat.beq_eq] at hcell
     obtain ⟨⟨hloc, hoff⟩, -⟩ := hcell
     rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hci
@@ -1671,10 +1814,10 @@ theorem post_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {G : Mode.Sig} {h : HS
     split at hrq
     · rename_i q hq
       obtain rfl := of_decide_eq_true hrq
-      rw [hrd, ← hos] at hpa
+      rw [← hos] at hpa
       exact pw_slotX (s := Mode.stOf m' fp) hκ ham' hq (hSE hmS)
         (Mode.PW.mono (s := Mode.stOf m fp) (s' := Mode.stOf m' fp) hm' rfl (hPL r' hr'))
-        y ⟨a, ha', hpa⟩
+        y ⟨a, ha', PtrSet.of_read hrd hpa⟩
     · cases hrq
   · -- a run at a cell's word, one of the guaranteed runs over one pointer base (`rngQIn`)
     obtain ⟨r', hr', hrq⟩ := List.any_eq_true.mp (hpostQ p hp)
@@ -1685,36 +1828,12 @@ theorem post_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {G : Mode.Sig} {h : HS
       (Mode.RW.mono (s := Mode.stOf m fp) (s' := Mode.stOf m' fp) hm' rfl (hR.2.2.1 r' hr'))
       y ⟨w', hw', hrs⟩
 
-/-- **The cell `derIdx` finds** is the one asked for, at the index it returns. -/
-theorem derIdx_some : ∀ {l : List CCell} {x : CCell} {k : ℕ}, derIdx l x 0 = some k → ∃ c, l[k]? = some c ∧ c.beq x = true := by
-  suffices h : ∀ {l : List CCell} {x : CCell} {i k : ℕ}, derIdx l x i = some k → i ≤ k ∧
-      ∃ c, l[k - i]? = some c ∧ c.beq x = true by
-    intro l x k hk
-    simpa using (h hk).2
-  intro l
-  induction l with
-  | nil => intro x i k h; cases h
-  | cons c l ih =>
-    intro x i k h
-    simp only [derIdx] at h
-    cases hb : c.beq x with
-    | true =>
-      rw [hb, Bool.cond_true, Option.some.injEq] at h
-      subst h
-      exact ⟨le_rfl, c, by simp, hb⟩
-    | false =>
-      rw [hb, Bool.cond_false] at h
-      obtain ⟨hle, c', hc', hb'⟩ := ih h
-      refine ⟨by omega, c', ?_, hb'⟩
-      rw [show k - i = (k - (i + 1)) + 1 by omega, List.getElem?_cons_succ]
-      exact hc'
-
 /-- **A callee's entry facts at a call through `fitB`**, its ghost slots the caller's pointer bases (`hpArgOk`): the
 callee frame's entry cells written, its preconditions at the call's words and its ghosts' (`gargsW`) from the
 caller's writes `hW` and the words in the reference, its termination facts and the jump table's run. -/
 theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mode.Sig} {E0 : Mode.Env} {f : FnId}
     {args rets : List V} {σ : Val} {rd : Reader} {pre es evs : List Ev} {vs : List V} {s s' : St}
-    (hf' : Fine (refMem img) s') (hle : s.mem ≤ s'.mem) (hu : s'.mem.used ≤ 2 ^ κ) (hentry : EntryFr img G s')
+    (hf' : Fine (refMem img) s') (hle : s.mem ≤ s'.mem) (hu : s'.mem.used ≤ 2 ^ κ) {T : TSig} (hentry : EntryFr img G T s')
     (hwsE : ∀ b < args.length + rets.length, Rd img s'.fp (2 + b) = some (slotW ((args ++ rets).map σ) b))
     (hk1 : Rd img s'.fp 1 = some (ofK (g ^ s.fp))) (hG1 : 1 ∈ G.entry)
     (hentw : ∀ o ∈ Cf.frame.sig.entry, s.mem.written (s.fp + o) = true) (hσ : HonF img Cf s.fp σ)
@@ -1769,8 +1888,8 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     intro q d hqd hq1 h2 hqn
     obtain ⟨ks, c, hks, hc, hget⟩ := hGL.2 _ _ (List.getElem?_idxOf hqd)
     have hqb : Nat.beq q 1 = false := Bool.eq_false_iff.mpr fun h ↦ hq1 (Nat.eq_of_beq_eq_true h)
-    simp only [ghostW, hqb, Bool.cond_false, Option.bind_eq_some_iff] at hc
-    obtain ⟨a, ha, hm⟩ := hc
+    simp only [ghostW, hqb, Bool.cond_false, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
+    obtain ⟨a, ha, n, hn, rfl⟩ := hc
     have harg := keyOk_get hks ha
     -- the argument's cell, a precondition of the callee
     have hpc := hGpb (q, d) hqd
@@ -1787,29 +1906,15 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     rw [CCell.addrW, hval] at hWc
     obtain ⟨x, hxn, hxw⟩ := names_wrk hWc
     refine ⟨x, by rw [hsa]; exact hxn, hxw, ?_⟩
+    -- the word there, the caller's value the `load` names
+    have hL2 := hpValS_rd hp htop hb hh hn
+    rw [hrd] at hL2
     have hx := hxn.1
     rw [Mode.limb_mul_ofK] at hx
-    cases hn : hpValS Cf.pows Cf.fn.body a d with
-    | some n =>
-      -- the word there, the caller's value the `load` names
-      rw [hn, Option.some.injEq] at hm
-      subst hm
-      have hL2 := hpValS_rd hp htop hb hh hn
-      rw [hrd] at hL2
-      simp only [addressOfIndex] at hL2
-      rw [slotW_app_get (List.length_map _) (by simpa using hget), wordNf_val hp htop hb hh,
-        ← readD_ref hκ hxn.2, ← hx, hL2]
-      rfl
-    | none =>
-      -- the word there, the value `DB + k` of the cell `ders[k]` (`DerR`)
-      rw [hn, Option.map_eq_some_iff] at hm
-      obtain ⟨k, hk, rfl⟩ := hm
-      obtain ⟨c0, hc0, hbeq⟩ := derIdx_some hk
-      rw [CCell.beq_eq hbeq] at hc0
-      rw [slotW_app_get (List.length_map _) (by simpa using hget), valW_baseC, hσ.derw k _ hc0,
-        ← readD_ref hκ hxn.2, ← hx]
-      congr 2
-      simp [CCell.addrW, CCell.valW, prodW, vw, addressOfIndex, Mode.limb_mul_ofK]
+    simp only [addressOfIndex] at hL2
+    rw [slotW_app_get (List.length_map _) (by simpa using hget), wordNf_val hp htop hb hh,
+      ← readD_ref hκ hxn.2, ← hx, hL2]
+    rfl
   refine ⟨fun o ho ↦ hentry.w o (foldlT_nil_get ho), fun o x hx ↦ (by rw [trieNil_get rfl] at hx; cases hx),
     fun o hx ↦ (by rw [trieNil_get rfl] at hx; cases hx), fun p hp ↦ (by cases hp), fun m hm' ↦ ?_,
     fun r hr ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ (by cases hp), fun c a b hx ↦ (by rw [trieNil_get rfl] at hx; cases hx),
@@ -1926,8 +2031,8 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
         (fun x hx ↦ hW x (hrpreR q' hq2 x hx)) fun x hx ↦ ?_
       obtain ⟨a, ha, hpa⟩ := hx
       refine hW x (hrptr x (Or.inr ⟨p', hp', a, ?_⟩))
-      rw [← hpq, ← hos, hrd]
-      exact ⟨ha, hpa⟩
+      rw [← hpq, ← hos]
+      exact ⟨ha, PtrSet.of_read hrd.symm hpa⟩
     · cases hrq
 
 /-- **A call's split, and the callee frame**: the path's events at a call's position are the events up to the
@@ -1941,26 +2046,27 @@ theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s'
     (hrw : ReadsAt Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre es)
     (hk : ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev), es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧
       walk σ pos' = .ret es' vs ∧ (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-      (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
+      (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
         WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨
-        ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) :
+        ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧
+      TokQuiet Cf.H rd σ (Cf.fn.params.map σ) pre es evs) :
     ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev), es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧
       walk σ pos' = .ret es' vs ∧ (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
       (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
         WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨
         ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧
-      ReqOk Cf.sigOf Cf.H rd σ (WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs))
+      TokQuiet Cf.H rd σ (Cf.fn.params.map σ) pre es evs ∧ ReqOk Cf.sigOf Cf.H rd σ (WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs))
         (.call f args rets) ∧
       ∃ kfp, (g : Parameters.K) ^ s'.fp = g ^ kfp ∧
         (∀ b < args.length + rets.length, Rd img s'.fp (2 + b) = some (slotW ((args ++ rets).map σ) b)) ∧
         Rd img s'.fp 0 = some (ofK (g ^ st.r)) ∧ Rd img s'.fp 1 = some (ofK (g ^ s.fp)) := by
-  obtain ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW'⟩ := hk
+  obtain ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW', hTq⟩ := hk
   have hreq := hrw evs (.call f args rets) (cs.map Ev.atom ++ es') rfl (evM_of_quiet hevM)
   obtain ⟨kfp, hq, hk0, hk1, hargs, hrets⟩ := hσ.kid _ _ hb ((calls (pre ++ evs)).length)
     ⟨f, args, rets, true⟩ of st (by rw [← List.append_assoc]; exact calls_mid) rfl hsite
   have hfpE : (g : Parameters.K) ^ s'.fp = g ^ kfp :=
     (pow_of_ofK (rd_get hκ hm.fine sof (by rw [hm.fp]; exact hq) h1)).symm.symm
-  refine ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW', hreq, kfp, hfpE, fun b hb' ↦ ?_,
+  refine ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW', hTq, hreq, kfp, hfpE, fun b hb' ↦ ?_,
     by rw [rd_pow hfpE]; exact hk0, by rw [rd_pow hfpE]; exact hk1⟩
   rw [rd_pow hfpE, List.map_append]
   by_cases hb1 : b < args.length
@@ -1984,7 +2090,7 @@ theorem resume_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {C : Ctx
     (hW : ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x → WrK s.mem x)
     (hW' : ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
       WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨ ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x)
-    (hcs : ∀ a ∈ cs, stopL a = false) (hcall : EvW Cf.sigOf rd σ (.call f args rets) y → WrK m' y)
+    (hcs : ∀ a ∈ cs, stopL a = false) (hcall : EvW Cf.sigOf Cf.H rd σ (.call f args rets) y → WrK m' y)
     (hy : WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs ++ Ev.call f args rets :: cs.map Ev.atom) y) :
     WrK m' y := by
   rcases writtenC_append hy with h | ⟨e, he, hwe⟩
@@ -1995,7 +2101,25 @@ theorem resume_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {C : Ctx
   rcases List.mem_cons.mp he with rfl | he
   · exact hcall hwe
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
-    exact absurd hwe (no_writes_of_stopL (hcs a ha))
+    exact absurd hwe.2 (no_writes_of_stopL (hcs a ha))
+
+/-- **The caller's tokens once a call returns**: what the token pass knew before the events up to the call (`hq`),
+the callee's token guarantees (`hcall`), atoms after the call writing nothing. -/
+theorem resume_tok {Cf : CFun} {rd : Reader} {σ : Val} {pre evs : List Ev} {cs : List Atom} {f : FnId}
+    {args rets : List V} {m m' : Mem} {y : K} (hle : m ≤ m')
+    (hT : ∀ x, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre x → TokK m x)
+    (hq : ∀ x, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
+      TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre x)
+    (hcs : ∀ a ∈ cs, stopL a = false)
+    (hcall : EvW (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (.call f args rets) y → TokK m' y)
+    (hy : TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) (pre ++ evs ++ Ev.call f args rets :: cs.map Ev.atom) y) :
+    TokK m' y := by
+  rcases writtenC_append hy with h | ⟨e, he, hwe⟩
+  · exact (hT y (hq y h)).mono hle
+  rcases List.mem_cons.mp he with rfl | he
+  · exact hcall hwe
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
+    exact absurd hwe.2 (no_writes_of_stopL (hcs a ha))
 
 end
 

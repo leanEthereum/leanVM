@@ -22,11 +22,11 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 * `plus_one_run__L{n}` (`n ≤ 33`), `[out, src]`: `n` words each;
 * `index_mle__L{n}` (`n < 34`), `[zeta]`: `n` words;
 * `block_selector__L{n}` (`n < 34`), `[sel_bits, zeta1_hi, idxc_hi]`: `n` words each;
-* `eq_prefix_run__L{n}` (`n ≤ 34`), `[chain, seed, a, b1]`: the chain's `n + 1`, `a`'s and
+* `eq_prefix_run__L{n}` (`n ≤ 40`), `[chain, seed, a, b1]`: the chain's `n + 1`, `a`'s and
   `b1`'s `n`;
 * `sel_partial_nibble__L{w}` (`w < 4`), `[eq_out, g_out, z, z1, gs]`: the padded tables' `8w` and
   `4w`, and `w` each;
-* `opening_tail_round`, `[f0, f1, f2, f3, f4, cur, claim, tabs]`: the cursor's `2` words.
+* `opening_tail_round`, `[fs, cur, claim, tabs]`: the cursor's `2` words.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -46,7 +46,7 @@ theorem im_dload : ∀ n < 34, dloadCheck (lName indexMleS n) [n] = true := by d
 theorem bs_dload : ∀ n < 34, dloadCheck (lName blockSelectorS n) [n, n, n] = true := by
   decide +kernel
 
-theorem epr_dload : ∀ n < 35, dloadCheck (eqPrefixRunNames.getD n 0) [n + 1, 0, n, n] = true := by
+theorem epr_dload : ∀ n < 41, dloadCheck (eqPrefixRunNames.getD n 0) [n + 1, 0, n, n] = true := by
   decide +kernel
 
 /-- `sel_partial_nibble__L{w}`'s runs: the eq levels and the `g` table, padded to `8w` and `4w`, the
@@ -56,7 +56,7 @@ def spnB (w : ℕ) : List ℕ := [8 * w, 4 * w, w, w, w]
 theorem spn_dload : ∀ w < 4, dloadCheck (lName selPartialNibbleS w) (spnB w) = true := by
   decide +kernel
 
-theorem otr_dload : dloadCheck fn_idx% «opening_tail_round» [0, 0, 0, 0, 0, 2, 0, 0] = true := by
+theorem otr_dload : dloadCheck fn_idx% «opening_tail_round» [0, 2, 0, 0] = true := by
   decide +kernel
 
 section
@@ -100,7 +100,7 @@ theorem block_selector_relIn {n : ℕ} (hn : n < 34) {sb z1 ic : E} {rets : List
     · exact fun _ ↦ hz1
     · exact fun _ ↦ hic) h
 
-theorem eq_prefix_run_relIn {n : ℕ} (hn : n ≤ 34) {chain seed a b1 : E} {rets : List E}
+theorem eq_prefix_run_relIn {n : ℕ} (hn : n ≤ 40) {chain seed a b1 : E} {rets : List E}
     (hc : PtrIn R chain (n + 1)) (ha : PtrIn R a n) (hb : PtrIn R b1 n)
     (h : coreProgram.Rel rd (eqPrefixRunNames.getD n 0) [chain, seed, a, b1] rets) :
     coreProgram.RelIn rd R (eqPrefixRunNames.getD n 0) [chain, seed, a, b1] rets :=
@@ -128,10 +128,10 @@ theorem sel_partial_nibble_relIn {w : ℕ} (hw : w < 4) {eqo go z z1 gs : E} {re
     · exact fun _ ↦ hz1
     · exact fun _ ↦ hgs) h
 
-theorem opening_tail_round_relIn {f0 f1 f2 f3 f4 cur claim tabs : E} {rets : List E}
+theorem opening_tail_round_relIn {fs cur claim tabs : E} {rets : List E}
     (hc : PtrIn R cur 2)
-    (h : coreProgram.Rel rd fn_idx% «opening_tail_round» [f0, f1, f2, f3, f4, cur, claim, tabs] rets) :
-    coreProgram.RelIn rd R fn_idx% «opening_tail_round» [f0, f1, f2, f3, f4, cur, claim, tabs] rets :=
+    (h : coreProgram.Rel rd fn_idx% «opening_tail_round» [fs, cur, claim, tabs] rets) :
+    coreProgram.RelIn rd R fn_idx% «opening_tail_round» [fs, cur, claim, tabs] rets :=
   relIn_of_dload otr_dload (fun p hp ↦ by
     simp only [List.length_cons, List.length_nil] at hp
     interval_cases p

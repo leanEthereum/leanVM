@@ -68,9 +68,8 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the batching's. -/
 noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : MainPops :=
   B1.Main.mainPopsH
-    (fun _ => Hints.listPushes "claims" (s.claims.xmss.map Hints.xmssCells))
-    (fun _ => Hints.listPushes "claims"
-      (s.claims.sphincs.map Hints.sphincsCells))
+    (fun _ => Hints.listPushes "claims" (s.claims.xmss.map digestCells))
+    (fun _ => Hints.listPushes "claims" (s.claims.sphincs.map digestCells))
     (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode iv w) s w) s w
 
@@ -80,7 +79,7 @@ def MainExactHyp : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     B1.Main.MainGoalsRE B2C.fs B2C.cert 0 iv s w Count.wSK
       (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD iv s w))
+        (deployedVsT w) iv s w (mainPopsD iv s w))
       (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end

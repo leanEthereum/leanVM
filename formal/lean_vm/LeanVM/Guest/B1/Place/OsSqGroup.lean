@@ -158,20 +158,17 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
     {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 5)
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
-    {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E} {cap : ℕ → List E}
-    (hcl : ∀ j, (cap j).length = 5) (hcw : ∀ j, 1 ≤ j → (⟨cap j, []⟩ : Fs).squeeze.1 = w j)
+    {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E}
     {sqz queries tabs : E} {Lin : Layout} (fp : ℕ)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ j, 1 ≤ j → j < n →
-      (∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) i ((cap j).getD i 0)) ∧
-        ∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) (5 + i)
-          (((⟨cap j, []⟩ : Fs).squeeze.2.cap).getD i 0))
+      ∃ t t', LoadHolds rd (sqz * gen ^ j) 0 t ∧ LoadHolds rd (sqz * gen ^ j) 1 t')
     (hdmem : ∀ rd, LowDef κ rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - 1, ∀ i < sqPer lv,
       LoadHolds rd (queries * (gen ^ (1 + t)) ^ sqPer lv) i
           (eOfNat (qwPosOf lv.depth (w (1 + t)) i)) ∧
         LoadHolds rd (queries * (gen ^ (1 + t)) ^ sqPer lv) (qWins + i)
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv L (n - 1) fp t) lv.depth lv.capDepth i))
-    (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 10, ∃ i,
-      (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
+    (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 2, ∃ i,
+      (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex t =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hreg : ∀ t < n - 1, QwRegs lv.depth [w (1 + t),
         queries * (gen ^ (1 + t)) ^ sqPer lv, tabs] (RegionL Lin))
@@ -187,8 +184,6 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
           (RegionL (sqRuns fs cert lv L (n - 1) fp (fun t ↦ w (1 + t)) 0)) fp
           (sqTot fs lv L (n - 1) 0) c2.f (c2.args.map σ) (c2.rets.map σ) []
         else sqTot fs lv L (n - 1) 0 = fs (Memory.tailKey c2.f) := by
-  have hw : (fun t ↦ (⟨cap (1 + t), []⟩ : Fs).squeeze.1) = fun t ↦ w (1 + t) :=
-    funext fun t ↦ hcw (1 + t) (by omega)
   by_cases h2 : 2 ≤ n
   · have hne : gen + gen ^ n ≠ 0 := by
       intro he
@@ -197,12 +192,10 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
       omega
     obtain ⟨L1, hW1, hD1, hrel1⟩ := sqLoop_relAtInE fs cert κ hfind hp hb hlp hit hdec
       (e := 1) (n := n) (by omega) hn (sqz := sqz) (queries := queries) (tabs := tabs)
-      (cap := cap) hcl (Lin := Lin) fp
+      (fun t ↦ w (1 + t)) (Lin := Lin) fp
       (fun rd hl hm j hj1 hj ↦ hmem rd hl hm j hj1 hj)
-      (fun rd hl hm ↦ ⟨(hdmem rd hl hm).1, fun t ht i hi ↦ by
-        rw [hcw (1 + t) (by omega)]; exact (hdmem rd hl hm).2 t ht i hi⟩)
-      hrow (fun t ht ↦ by rw [hcw (1 + t) (by omega)]; exact hreg t ht)
-    rw [hw] at hW1 hD1 hrel1
+      (fun rd hl hm ↦ ⟨(hdmem rd hl hm).1, fun t ht i hi ↦ (hdmem rd hl hm).2 t ht i hi⟩)
+      hrow (fun t ht ↦ hreg t ht)
     refine ⟨L1, hW1, hD1, fun rd hl hm ↦ ?_⟩
     rw [h2t, decide_eq_true hne]
     simp only [↓reduceIte, h2f, h2a, h2r, List.map_nil]
@@ -222,19 +215,15 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 5)
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
-    {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E} {cap : ℕ → List E}
-    (hcl : ∀ j, (cap j).length = 5) (hcw : ∀ j, 1 ≤ j → (⟨cap j, []⟩ : Fs).squeeze.1 = w j)
+    {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E}
     {sqz tabs : E} {eq : ℕ} {Lk : Layout}
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lk → WinTabs rd tabs ∧
-      (∀ j, 1 ≤ j → j < n →
-        (∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) i ((cap j).getD i 0)) ∧
-        ∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) (5 + i)
-          (((⟨cap j, []⟩ : Fs).squeeze.2.cap).getD i 0)) ∧
+      (∀ j, 1 ≤ j → j < n → ∃ t t', LoadHolds rd (sqz * gen ^ j) 0 t ∧ LoadHolds rd (sqz * gen ^ j) 1 t') ∧
       ∀ j < n, ∀ i < sqPer lv,
         LoadHolds rd (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
           (eOfNat (qwPosOf lv.depth (w j) i)))
-    (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 10, ∃ i,
-      (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
+    (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 2, ∃ i,
+      (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex t =
         Parameters.addressOfIndex i ∧ RegionL Lk i)
     (hrp : ∀ j < n, ∀ t < sqPer lv, RegionL Lk (eq + lv.posOff + j * sqPer lv + t))
     (hrt : ∀ t < 256, ∃ i, tabs.limb 0 * Parameters.addressOfIndex t =
@@ -291,7 +280,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
         simp only [pow_zero, one_pow, mul_one] at this
         simpa [sqDecPos] using this
   -- the loop
-  obtain ⟨L1, hW1, hD1, hrel1⟩ := os_sq_loopE fs cert κ hfind hp hb hlp hit hdec hn1 hn hcl hcw
+  obtain ⟨L1, hW1, hD1, hrel1⟩ := os_sq_loopE fs cert κ hfind hp hb hlp hit hdec hn1 hn
     (sqz := sqz) (queries := queries) (tabs := tabs) (Lin := Lin) (b + fs D)
     (fun rd hl hm j hj1 hj ↦ (hmem rd hl (hLk rd hm)).2.1 j hj1 hj)
     (fun rd hl hm ↦ ⟨(hmem rd hl (hLk rd hm)).1, fun t ht i hi ↦

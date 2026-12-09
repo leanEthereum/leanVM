@@ -105,7 +105,7 @@ def sizeOf (words : ℕ) (instrs : Opcode → ℕ) : ℕ :=
   let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (instrs .keccak)) 9
   3 * 2 ^ Memory.logMem words + 2 ^ guestProgram.logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
-    14 * height .jump + 44 * keccakHeight + 2 ^ 5 * keccakHeight
+    14 * height .jump + 16 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- The committed size of a run within the budget at the work `u`. -/
 def Budget.size (b : Budget) (u : Work) : ℕ := sizeOf (b.words.eval u) fun op ↦ (b.instrs op).eval u
@@ -138,9 +138,10 @@ theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 30) :
   omega
 
 /-- The committed size of a run on `2^logMem n` words is `sizeOf n` at its counts. -/
-theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ) :
-    (⟨_, L, steps⟩ : Execution guestProgram).committedSize =
-      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := by
+theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ)
+    (rows : List (Registers K × Vector UInt8 18)) :
+    (⟨_, L, steps, rows⟩ : Execution guestProgram).committedSize =
+      sizeOf n (⟨_, L, steps, rows⟩ : Execution guestProgram).opcodeCount := by
   simp only [Execution.committedSize_eq_clog, sizeOf]
 
 /-! ## The statement -/
@@ -151,7 +152,7 @@ verifier's committed size. -/
 def GuestComplete (budget : NodeStatement → NodeWitness → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → budget s w ≤ 2 ^ 30 →
     ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
-      t.committedSize ≤ 2 ^ 30
+      t.KeccakRowsExact ∧ t.committedSize ≤ 2 ^ 30
 
 /-- **Completeness within a linear budget**, the final statement's form. -/
 abbrev GuestCompleteWithin (b : Budget) : Prop := GuestComplete fun s w ↦ b.size (work s w)
@@ -177,11 +178,21 @@ structure CompletePieces (fs : FnId → ℕ) (H : Memory.Inst → ℕ → E × E
   b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (Memory.honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
+  /-- The `KECCAK` table: a halting run on the honest memory has one holding its `KECCAK` steps
+  alone. -/
+  rows : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+    Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
+      run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
+        ∃ rows : List (Registers K × Vector UInt8 18),
+          (keccakStepsInRun guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial).Perm
+            (rows.map (·.1)) ∧
+          rows.length ≤ 2 ^ 30 ∧ KeccakRowsHold guestProgram (Memory.honest coreProgram fs H C hdr T).read 0 zeroState rows
   /-- B2 (counting): a halting run on the honest memory commits at most the tree's cost. -/
   size : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
-        (⟨_, Memory.honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).committedSize ≤
+        ∀ rows : List (Registers K × Vector UInt8 18),
+          (⟨_, Memory.honest coreProgram fs H C hdr T, n, rows⟩ : Execution guestProgram).committedSize ≤
           cost T
 
 /-- **What completeness within the budget `b` rests on**: `CompletePieces` with the size split
@@ -201,12 +212,20 @@ structure CompletePiecesWithin (fs : FnId → ℕ) (H : Memory.Inst → ℕ → 
   b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (Memory.honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
+  /-- As `CompletePieces.rows`. -/
+  rows : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+    Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
+      run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
+        ∃ rows : List (Registers K × Vector UInt8 18),
+          (keccakStepsInRun guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial).Perm
+            (rows.map (·.1)) ∧
+          rows.length ≤ 2 ^ 30 ∧ KeccakRowsHold guestProgram (Memory.honest coreProgram fs H C hdr T).read 0 zeroState rows
   /-- B2 (counting): a halting run on the honest memory executes at most the tree's
   instructions of each opcode. -/
   count : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
-        ∀ op, (⟨_, Memory.honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op
+        ∀ op, (⟨_, Memory.honest coreProgram fs H C hdr T, n, []⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op
 
 theorem CompletePiecesWithin.pieces {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × E}
     {C : Memory.Inst → List (ℕ × E)} {cert : FnId → V → ℕ} {cnt : Memory.Tree → Opcode → ℕ}
@@ -217,7 +236,8 @@ theorem CompletePiecesWithin.pieces {fs : FnId → ℕ} {H : Memory.Inst → ℕ
     exact ⟨rd, T, hname, hH, sizeOf_mono hw hc⟩
   table := h.table
   b2 := h.b2
-  size hdr rd T hname hH n hrun := by
+  rows := h.rows
+  size hdr rd T hname hH n hrun rows := by
     rw [committedSize_eq_sizeOf]
     exact sizeOf_mono le_rfl (h.count hdr rd T hname hH n hrun)
 
@@ -246,11 +266,16 @@ theorem guest_complete_of {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × 
     {budget : NodeStatement → NodeWitness → ℕ} (h : CompletePieces fs H C cert cost budget) :
     GuestComplete budget := fun iv s w hrel hlim hok hbudget ↦ by
   obtain ⟨rd, T, hname, hH, hcost⟩ := h.honest iv s w hrel hlim hok hbudget
-  have hb := hH.toHonest.publicBoundary (prog := guestProgram)
   have hreach := (reach_jumpTables (jumpTables_honest hH.toHonest hname h.table)).trans
     (h.b2 _ rd T hname hH)
-  obtain ⟨n, hv⟩ := validExecution_of_reach hb hreach
-  exact ⟨_, hv, (h.size _ rd T hname hH n hv.2).trans (hcost.trans hbudget)⟩
+  obtain ⟨n, hn⟩ := hreach
+  have hn' : run guestProgram (Memory.honest coreProgram fs H C (hdrOf (statementDigest iv s)) T) n
+      Registers.initial = some (Registers.final guestProgram) := by
+    rw [← hn, addressOfIndex, pow_zero]; rfl
+  obtain ⟨rows, hperm, hlen, hold⟩ := h.rows _ rd T hname hH n hn'
+  have hb := hH.toHonest.publicBoundary (prog := guestProgram)
+  exact ⟨⟨_, _, n, rows⟩, ⟨hb, hn', ⟨[], by simpa using hperm⟩, hlen, hold⟩, hperm,
+    (h.size _ rd T hname hH n hn' rows).trans (hcost.trans hbudget)⟩
 
 /-- **Completeness within the budget `b`, from its pieces.** -/
 theorem guest_complete_within {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × E}

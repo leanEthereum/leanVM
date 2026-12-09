@@ -76,7 +76,7 @@ theorem vtEvL_load_mem {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ 
 noncomputable def vtFlat : FlatFn where
   name := fn_idx% «verify_tables»
   fn := vtFound.choose
-  k := 21
+  k := 18
   pre := vtPre
   rets := vtRets
   evL := vtEvL

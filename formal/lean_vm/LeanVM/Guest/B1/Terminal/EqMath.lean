@@ -133,7 +133,7 @@ theorem bitsEq_sel (o : ℕ) {κ : ℕ} (hκ : κ ≤ 32) {x : List E} (hx : x.l
   rw [bitsEq_prod, selProd]
   simp only [List.length_map, List.length_range, List.length_drop, List.length_take, hp,
     termPointCap]
-  rw [show min (32 - κ) (min (min 32 39 - κ) (min 32 39 - κ)) = 32 - κ by omega]
+  rw [show min (32 - κ) (min (min 32 40 - κ) (min 32 40 - κ)) = 32 - κ by omega]
   refine prod_congr rfl fun i hi ↦ ?_
   have hi' := mem_range.mp hi
   rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range,
@@ -182,26 +182,26 @@ theorem map_one_take {x : List E} {n : ℕ} (hn : n ≤ x.length) :
     List.getD_eq_getElem _ _ (by simp at h2; omega)] at this
   exact this
 
-/-- **A `q_keccak` lane's bits**: its offset `oq + s·2^τ`, `oq` a multiple of `2^(τ + 5)`, carries
-the slot `s`'s five bits above `τ`, then `oq`'s. -/
-theorem selProd_lane {oq s τ n : ℕ} (hq : 2 ^ (τ + 5) ∣ oq) (hs : s < 32) (hn : 5 ≤ n)
+/-- **A `q_keccak` lane's bits**: its offset `oq + s·2^τ`, `oq` a multiple of `2^(τ + 6)`, carries
+the slot `s`'s six bits above `τ`, then `oq`'s. -/
+theorem selProd_lane {oq s τ n : ℕ} (hq : 2 ^ (τ + 6) ∣ oq) (hs : s < 64) (hn : 6 ≤ n)
     (x : List E) :
     selProd (oq + s * 2 ^ τ) τ n x =
-      (∏ i ∈ range 5, bitF (s.testBit i) (x.getD (τ + i) 0)) * selProd oq (τ + 5) (n - 5) x := by
+      (∏ i ∈ range 6, bitF (s.testBit i) (x.getD (τ + i) 0)) * selProd oq (τ + 6) (n - 6) x := by
   obtain ⟨q, rfl⟩ := hq
   have hT : ∀ m i, (2 ^ τ * m).testBit (τ + i) = m.testBit i := by
     intro m i; rw [Nat.testBit_two_pow_mul]; simp
-  have e1 : 2 ^ (τ + 5) * q + s * 2 ^ τ = 2 ^ τ * (2 ^ 5 * q + s) := by ring
-  have e2 : 2 ^ (τ + 5) * q = 2 ^ τ * (2 ^ 5 * q) := by ring
+  have e1 : 2 ^ (τ + 6) * q + s * 2 ^ τ = 2 ^ τ * (2 ^ 6 * q + s) := by ring
+  have e2 : 2 ^ (τ + 6) * q = 2 ^ τ * (2 ^ 6 * q) := by ring
   unfold selProd
-  rw [show n = 5 + (n - 5) by omega, prod_range_add, show 5 + (n - 5) - 5 = n - 5 by omega]
+  rw [show n = 6 + (n - 6) by omega, prod_range_add, show 6 + (n - 6) - 6 = n - 6 by omega]
   refine congrArg₂ (· * ·) ?_ ?_
   · refine prod_congr rfl fun i hi ↦ ?_
     have hi' := mem_range.mp hi
     rw [e1, hT, Nat.testBit_two_pow_mul_add _ hs]
     simp only [hi', ↓reduceIte]
   · refine prod_congr rfl fun i _ ↦ ?_
-    rw [e1, e2, show τ + 5 + i = τ + (5 + i) by omega, hT, hT,
+    rw [e1, e2, show τ + 6 + i = τ + (6 + i) by omega, hT, hT,
       Nat.testBit_two_pow_mul_add _ hs, Nat.testBit_two_pow_mul]
     simp
 

@@ -143,7 +143,7 @@ mod tests {
         }
     }
 
-    /// The committed column holds every step's input lanes, a word per step. The output lanes
+    /// The committed column holds every step's input lanes, a word per step. The output words
     /// have no slot.
     #[test]
     fn qkeccak_words_match_layout() {

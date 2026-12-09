@@ -1,39 +1,38 @@
 /-
   LeanVM.Guest.B1.Sig.XmssLinks
 
-  `verify_lean_xmss`'s link, in pieces: the segment, the map, the cuts and each piece's check.
+  `verify_lean_xmss`'s link, in pieces: its statements in `main_loop2`, the map, the cuts and each
+  piece's check.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.XmssRef
-public import LeanVM.Guest.B1.Sig.LxLink
+public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Pack.main_loop2.Core
 public import LeanVM.KernelRfl
-public import LeanVM.Guest.CoreRef
-meta import LeanVM.Guest.Ref.Elab
-meta import LeanVM.Guest.B1.Sig.XmssRef
-meta import LeanVM.Guest.B1.Sig.LxLink
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
+meta import LeanVM.Guest.Ref.Elab
+meta import LeanVM.Guest.B1.Sig.XmssInfer
+meta import LeanVM.Guest.B1.Sig.XmssRef
+meta import LeanVM.Guest.B1.Sig.XNameToExpr
 
 /-!
 # `verify_lean_xmss`, linked in pieces
 
-`xSeg` is the check as `main_loop2` inlines it: its statements from `p_lo`'s load up to the
-counter's step (`s5#0`), which fall through to the rest of the loop's body. The link
-(`LeanVM.Guest.Ref.Link`) of the segment against `lxRef`'s commands is too large for one kernel
-evaluation; it is checked in pieces (`Map.Chain`, `B1/Sig/LxLink.lean`): the prologue up to the
-first digit dispatch, that dispatch, then each next digit dispatch with what precedes it, the
-leaf's dispatch with what precedes it, each path window (its bound, its range check and its
-dispatch), and the root's loads (`xCuts`), against the commands cut likewise (`lxRefCuts`).
-
-Everything the kernel would recompute is computed when this module is elaborated and written as
-literal data, unverified: the map (`lx_map%`: the inference `infer` run on the segment, after
-naming `main_loop2`'s values before the check `pre k` and the hinted shifts `his[w]`, which the segment
-reads first through arithmetic), the cuts (`lx_cuts%`), the values known between pieces
-(`lx_ks%`, each the set the previous piece leaves) and the commands' pieces (`lx_ref_pieces%`,
-tied to `lxRef` by `kernel_rfl`). A wrong datum can only make a piece's check fail.
+`verify_lean_xmss(signer)` is inline in `main_loop2`: its statements `xSeg`, from the claim's cells'
+hint to the counter's step, read one value defined before them, the claim's pointer
+`xSigner`. The link check (`LeanVM.Guest.Ref.Link`) of `xSeg` against `xmssRef` is too large for one
+kernel evaluation, so it is checked in pieces (`Map.segOk`): the statements cut before each digit
+group's `match` after the first (`xCuts`), and before the digest's checks and each window;
+the commands likewise (`xRefCuts`), all against one map, `xMap`. The map is computed when this
+module is elaborated (`xmss_map%`: the inference `infer` run on the statements read off
+`main_loop2`'s definition, as a function of the pointer alone), unverified: a wrong entry can only
+make a piece's check fail. Each piece but the first starts from the values the first leaves known
+(`xKc`). A piece's check is `xPiece`; each is decided against the piece's commands as a literal
+(`xQs`, `xmss_ref_pieces%`), which `xPiece_of` ties to the reference commands by a definitional
+equality the kernel checks (`kernel_rfl`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -42,176 +41,126 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 meta section
 
-deriving instance Lean.ToExpr for LxName
+/-- The statements of `main_loop2` from `a` to `b`. -/
+def xSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
+  let f ← Ref.Elab.decFn ``Fn.«main_loop2».core
+  return (f.body.drop a).take (b - a)
 
-open Lean Elab Term Meta
+/-- The statements' cuts (`xCuts`). -/
+def xCutsM : List Nat := 97 :: List.replicate 15 1 ++ [2, 1, 16, 8, 8, 8]
 
-/-- The number a term (`pos%`, `span%`, `val%`) elaborates to. -/
-def lxNat (s : Syntax) : TermElabM ℕ := do
-  let e ← instantiateMVars (← elabTerm s (some (mkConst ``Nat)))
-  let e := if e.isAppOfArity ``OfNat.ofNat 3 then e.appFn!.appArg! else e
-  let some n := e.rawNatLit? | throwError "lx: not a numeral: {e}"
-  return n
+/-- The values the segment's names start from (`xPre`). -/
+def xPreM : List V := [.n 13, .n 30, .n 31, .n 32, .n 33]
 
-/-- The elements of a list term, undecoded. -/
-partial def lxListE (e : Expr) : MetaM (List Expr) := do
-  match e.getAppFnArgs with
-  | (``List.cons, #[_, h, t]) => return h :: (← lxListE t)
-  | (``List.nil, #[_]) => return []
-  | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← lxListE a) ++ (← lxListE b)
-  | (``Core.flatR, #[_, cs]) => return (← (← lxListE cs).mapM lxListE).flatten
-  | _ => match e with
-    | .const n _ =>
-        let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "lxListE: {n}"
-        lxListE v
-    | .mdata _ e => lxListE e
-    | _ => throwError "lxListE: {e.getAppFn}"
+/-- The function of the segment: the pointer and the hints its definitions read first its
+parameters. -/
+def xFnOf (ss : List Stmt) : Fn := ⟨43, xPreM, ss ++ [.ret []]⟩
 
-/-- A value. -/
-def lxV (e : Expr) : MetaM V := do
-  match e.getAppFnArgs with
-  | (``V.n, #[k]) => return V.n (← Ref.Elab.decNat k)
-  | _ => throwError "lxV: {e}"
+/-- The reference commands as a function of those words. -/
+def xFuncM : Func XName := ⟨xPreNames, xmssRef, []⟩
 
-/-- A statement of the segment: atoms and `match`es. -/
-partial def lxStmt (e : Expr) : MetaM Stmt := do
-  match e.getAppFnArgs with
-  | (``Stmt.atom, #[a]) => return .atom (← Ref.Elab.decAtom a)
-  | (``Stmt.match_, #[x, arms]) =>
-      return .match_ (← lxV x) (← Ref.Elab.decList (Ref.Elab.decList lxStmt) arms)
-  | _ => throwError "lxStmt: {e.getAppFn}"
+syntax (name := xmssMapStx) "xmss_map%" num num : term
 
-/-- The segment of `main_loop2`'s body of `len` statements from `lo`, as a function of its first
-`lxPreN` values. -/
-def lxSegFn (lo len : ℕ) : MetaM Fn := do
-  let some v := (← getEnv).find? ``Fn.«main_loop2».core |>.bind (·.value?) | throwError "lxSegFn"
-  let (``Fn.mk, #[f, _, b]) := v.getAppFnArgs | throwError "lxSegFn: {v.getAppFn}"
-  let ss ← (((← lxListE b).drop lo).take len).mapM lxStmt
-  return ⟨← Ref.Elab.decNat f, (List.range lxPreN).map .n, ss⟩
+open Lean Elab Term in
+def elabXmssMap : TermElab := fun stx _ => do
+  let a := stx[1].isNatLit?.getD 0
+  let b := stx[2].isNatLit?.getD 0
+  return Ref.Elab.mapE (inferA (xFnOf (← xSegOfM a b)) xFuncM)
 
-/-- The map inferred on the segment, the values `seeds` named by the names `ns`: the values below
-the first seed as a first inference gives them, the seeds, then the inference again past them, so
-that the definitions reading a seed read its name. -/
-def lxInfer (f : Fn) (seeds : List V) (ns : List LxName) : Map LxName :=
-  let a1 := (((⟨[], 0, 0⟩ : Acc LxName).names f.params (lxRef.params.map .v)).stmts f.body
-    lxRef.body).1
-  let lo := (seeds.map (·.idx)).foldl min a1.n
-  let pre := (List.range lo).map a1.entry
-  let used := pre.foldl (fun u e => match e.bind ownerCode with
-    | some c => u ||| 1 <<< c
-    | none => u) 0
-  let a2 := (⟨pre.reverse, lo, used⟩ : Acc LxName).names seeds (ns.map .v)
-  match (a2.stmts f.body lxRef.body).1 with
-  | ⟨rev, _, _⟩ => Map.ofList (rev.reverse.map (·.getD (.const 0, false)))
+/-- `xmss_ref_pieces% c`: `xmssRef`'s commands cut at `xRefCutsM`, as a literal. -/
+syntax (name := xmssRefPiecesStx) "xmss_ref_pieces%" : term
 
-/-- The segment's pieces: before the first `match`, that `match`, then up to each next `match`
-included (a digit group's, the leaf's, a window's), the rest. -/
-def lxCutsOf (ss : List Stmt) : List ℕ :=
-  let ms := (List.range ss.length).filter fun i =>
-    match ss.getD i (.ret []) with
-    | .match_ .. => true
-    | _ => false
-  let m := fun j => ms.getD j 0
-  m 0 :: 1 :: (List.range 29).map fun j => m (j + 1) - m j
+/-- The commands' cuts (`xRefCuts`). -/
+def xRefCutsM : List Nat := 23 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
 
-/-- The known values before each piece: the parameters', then, after each piece, those its
-top-level statements read or define (a `match`'s selector, every value of an atom but a hint),
-which a piece that answers its commands leaves known; read off the statements, not by running the
-check. -/
-def lxKsOf (f : Fn) (cuts : List ℕ) : List (List ℕ) :=
-  let top := fun (ss : List Stmt) => ss.flatMap fun
-    | .atom (.hint _) => []
-    | .atom a => a.vals.map (·.idx)
-    | .match_ x _ => [x.idx]
-    | _ => []
-  let go := fun (acc : List (List ℕ)) (ss : List Stmt) =>
-    ((acc.headD []) ++ top ss).eraseDups.mergeSort :: acc
-  ((cutAt cuts f.body).foldl go [f.params.map (·.idx)]).reverse
-
-/-- The segment and its map. -/
-def lxSeg (lo len : Syntax) (seeds : Array Syntax) : TermElabM (Fn × Map LxName) := do
-  let g ← lxSegFn (← lxNat lo) (← lxNat len)
-  let hs ← seeds.mapM lxNat
-  return (g, lxInfer g (hs.toList.map .n) ((List.range hs.size).map .his))
-
-/-- `lx_map% lo len seeds`: the inferred map, as a literal. -/
-syntax (name := lxMapStx) "lx_map% " term:max term:max "[" term,* "]" : term
-
-def elabLxMap : TermElab := fun stx _ => do
-  let (_, m) ← lxSeg stx[1] stx[2] stx[4].getSepArgs
-  return Ref.Elab.mapE m
-
-/-- `lx_cuts% lo len`: the segment's cuts, as a literal. -/
-syntax (name := lxCutsStx) "lx_cuts% " term:max term:max : term
-
-def elabLxCuts : TermElab := fun stx _ => do
-  let g ← lxSegFn (← lxNat stx[1]) (← lxNat stx[2])
-  return toExpr (lxCutsOf g.body)
-
-/-- `lx_ks% lo len seeds`: the values known before each piece, as literal lists. -/
-syntax (name := lxKsStx) "lx_ks% " term:max term:max "[" term,* "]" : term
-
-def elabLxKs : TermElab := fun stx _ => do
-  let (g, m) ← lxSeg stx[1] stx[2] stx[4].getSepArgs
-  return toExpr (lxKsOf g (lxCutsOf g.body))
-
-/-- `lx_ref_pieces%`: `lxRef`'s commands in their pieces, as a literal. -/
-syntax (name := lxRefPiecesStx) "lx_ref_pieces%" : term
-
-def elabLxRefPieces : TermElab := fun _ _ => do
-  let ty := mkApp (mkConst ``Cmd) (toTypeExpr LxName)
+open Lean Elab Term in
+def elabXmssRefPieces : TermElab := fun _ _ => do
+  let ty := mkApp (mkConst ``Cmd) (toTypeExpr XName)
   return Ref.Elab.listE (mkApp (mkConst ``List [.zero]) ty)
-    ((cutAt lxRefCuts lxRef.body).map fun q => Ref.Elab.listE ty (q.map Ref.Elab.cmdE))
+    ((cutAt xRefCutsM xmssRef).map fun q => Ref.Elab.listE ty (q.map Ref.Elab.cmdE))
+
+/-- `xmss_kc% a b`: the values known after the first piece, as a literal. -/
+syntax (name := xmssKcStx) "xmss_kc%" num num : term
+
+open Lean Elab Term in
+def elabXmssKc : TermElab := fun stx _ => do
+  let a := stx[1].isNatLit?.getD 0
+  let b := stx[2].isNatLit?.getD 0
+  let ss ← xSegOfM a b
+  let m := inferA (xFnOf ss) xFuncM
+  let A := m.arr
+  let some K0 := usesA A 0 xPreM | throwError "xmss_kc%: the pointer"
+  let p0 := (cutAt xCutsM ss).headD []
+  let q0 := (cutAt xRefCutsM xmssRef).headD []
+  match stmtsA A K0 p0 q0 with
+  | some (K, []) => return mkNatLit K
+  | _ => throwError "xmss_kc%: the first piece fails"
 
 end
 
-attribute [local term_elab lxMapStx] elabLxMap
-attribute [local term_elab lxCutsStx] elabLxCuts
-attribute [local term_elab lxKsStx] elabLxKs
-attribute [local term_elab lxRefPiecesStx] elabLxRefPieces
+attribute [local term_elab xmssMapStx] elabXmssMap
+attribute [local term_elab xmssRefPiecesStx] elabXmssRefPieces
+attribute [local term_elab xmssKcStx] elabXmssKc
 
 @[expose] public section
 
-/-- Where the check starts in `main_loop2`'s body: `p_lo`'s load. -/
-def xLo : ℕ := pos% «main_loop2» "p_lo"
+/-- Where the check starts: the claim's cells' hint. -/
+def xPP : ℕ := pos% «main_loop2» "s3.i2:verify_lean_xmss.s0#0"
 
-/-- The check's statements: up to the counter's step. -/
-def xLen : ℕ := span% «main_loop2» "p_lo" "s5#0"
+/-- Where it ends: the counter's step. -/
+def xEndPos : ℕ := pos% «main_loop2» "s5#0"
 
-/-- **The leanXMSS check in `main_loop2`**: its statements from `p_lo`'s load to the counter's
-step. -/
-noncomputable def xSeg : List Stmt := (Fn.«main_loop2».core.body.drop xLo).take xLen
+/-- **`verify_lean_xmss`'s statements in `main_loop2`.** -/
+noncomputable def xSeg : List Stmt := ((Fn.«main_loop2».core).body.drop xPP).take (xEndPos - xPP)
 
-/-- The check's map, computed at elaboration. -/
-noncomputable def lxMap : Map LxName :=
-  lx_map% (pos% «main_loop2» "p_lo") (span% «main_loop2» "p_lo" "s5#0")
-    [val% «main_loop2» "his[0]", val% «main_loop2» "his[1]", val% «main_loop2» "his[2]",
-      val% «main_loop2» "his[3]", val% «main_loop2» "his[4]"]
+/-- The claim's pointer, an entry of the coverage table. -/
+def xSigner : V := .n (val% «main_loop2» "s3#1")
 
-/-- The segment's cuts. -/
-def xCuts : List ℕ := lx_cuts% (pos% «main_loop2» "p_lo") (span% «main_loop2» "p_lo" "s5#0")
+/-- The positions the elaborators below read the statements at. -/
+theorem xPP_eq : xPP = 8 ∧ xEndPos = 167 := ⟨rfl, rfl⟩
 
-/-- The values known before each piece. -/
-def xKs : List (List ℕ) :=
-  lx_ks% (pos% «main_loop2» "p_lo") (span% «main_loop2» "p_lo" "s5#0")
-    [val% «main_loop2» "his[0]", val% «main_loop2» "his[1]", val% «main_loop2» "his[2]",
-      val% «main_loop2» "his[3]", val% «main_loop2» "his[4]"]
+/-- The map, computed at elaboration. -/
+noncomputable def xMap : Map XName := xmss_map% 8 167
 
-/-- Piece `i` of the segment. -/
+/-- The statements' pieces: the prologue with the first group, each other group (the seventeenth
+with the constant before it), the digest's checks with the leaf, each window. -/
+def xCuts : List ℕ := 97 :: List.replicate 15 1 ++ [2, 1, 16, 8, 8, 8]
+
+/-- The commands' pieces, likewise. -/
+def xRefCuts : List ℕ := 23 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
+
+/-- The values every piece after the first reads known: the first's, computed at elaboration. -/
+def xKc : ℕ := xmss_kc% 8 167
+
+/-- The values the check starts from: the pointer, and the index's hints, which the digest's cell
+`7` reads before any command names them. -/
+def xPre : List V :=
+  [xSigner, .n (val% «main_loop2» "s3.i2:verify_lean_xmss.s12#0"),
+    .n (val% «main_loop2» "s3.i2:verify_lean_xmss.s12#0[1]"),
+    .n (val% «main_loop2» "s3.i2:verify_lean_xmss.s12#0[2]"),
+    .n (val% «main_loop2» "s3.i2:verify_lean_xmss.s12#0[3]")]
+
+/-- The known values from those. -/
+noncomputable def xK0 : ℕ := (xMap.uses 0 xPre).getD 0
+
+/-- Piece `i` of the statements. -/
 noncomputable def xP (i : ℕ) : List Stmt := (cutAt xCuts xSeg).getD i []
 
 /-- Piece `i` of the commands. -/
-def xQ (i : ℕ) : List (Cmd LxName) := (cutAt lxRefCuts lxRef.body).getD i []
+def xQ (i : ℕ) : List (Cmd XName) := (cutAt xRefCuts xmssRef).getD i []
 
 /-- The commands' pieces, as literals. -/
-noncomputable def xQs : List (List (Cmd LxName)) := lx_ref_pieces%
+noncomputable def xQs : List (List (Cmd XName)) := xmss_ref_pieces%
 
-/-- Piece `i`'s check against the commands `q`. -/
-noncomputable def xPieceQ (i : ℕ) (q : List (Cmd LxName)) : Bool :=
-  lxMap.segOk (bitsOf (xKs.getD i [])) (bitsOf (xKs.getD (i + 1) [])) (xP i) q
+/-- Piece `i`'s check against the commands `q`, `i < 23`, which call nothing. -/
+noncomputable def xPieceQ (i : ℕ) (q : List (Cmd XName)) : Bool :=
+  xMap.segOk (if i = 0 then xK0 else xKc) xKc (xP i) q && Cmd.noCalls q
 
 /-- Piece `i`'s check. -/
 noncomputable def xPiece (i : ℕ) : Bool := xPieceQ i (xQ i)
+
+/-- The values every owner of the starting names is. -/
+noncomputable def xPreOwners : List (ℕ × XName) := xPre.zip xPreNames |>.map fun p => (p.1.idx, p.2)
 
 theorem xPiece_of {i : ℕ} (hq : xQ i = (sfx xQs i).headD [])
     (h : xPieceQ i ((sfx xQs i).headD []) = true) : xPiece i = true := by

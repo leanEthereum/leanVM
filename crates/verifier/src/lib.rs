@@ -52,8 +52,7 @@ use layout::{
 use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval, next_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
-use transcript::Transcript;
-use transcript::sumcheck;
+use transcript::{Transcript, sumcheck};
 use whir::verify_whir;
 
 /// Why a proof was rejected.
@@ -207,8 +206,8 @@ pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u
 /// committed every `depth` rounds, the committed states the stack's first words and zero past their last lane.
 ///
 /// The proof is the commitment root and its OOD sample, a random combination of the output lanes claimed at a
-/// challenge point, the reduction, then the ring switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`, `depth`,
-/// `log_inv_rate` and zero, so a proof of one shape verifies for no other.
+/// challenge point, the reduction, then the ring switch and its opening, as in an execution proof. Its public input is
+/// the shape, the words `log_steps`, `depth`, `log_inv_rate` and zero, so a proof of one shape verifies for no other.
 pub fn verify_keccak_batch(
     fiat_shamir_iv: &[u8; 32],
     log_steps: usize,

@@ -67,6 +67,7 @@ def Hint.Exact (rd : Reader) (σ : Val) : Hint → Prop
   | .witness .. => True
   | .alloc .. => True
   | .allocDyn .. => True
+  | .keccakFree _ => True
 
 /-- An atom is exact: a hint's words, nothing for the others. -/
 def Atom.Exact (rd : Reader) (σ : Val) : Atom → Prop

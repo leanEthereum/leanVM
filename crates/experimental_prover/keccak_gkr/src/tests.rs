@@ -6,7 +6,7 @@ use primitives::hash::positions::iota_bit;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
-use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS, along};
+use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS, PRODUCT_BITS, along};
 use verifier::{MIN_LOG_INV_RATE, VerifierError, WhirConfig};
 
 use crate::kernels::SKIP;
@@ -27,7 +27,6 @@ fn state_words(witness: &Witness, round: usize, g: usize, j: usize) -> [u64; BLO
     let iota = if j < 64 && iota_bit(round, j) { !0 } else { 0 };
     std::array::from_fn(|w| a[w] ^ (!b[w] & c[w]) ^ iota)
 }
-use verifier::keccak::PRODUCT_BITS;
 
 /// The sliced state after `round` rounds.
 fn state_after(witness: &Witness, round: usize) -> Vec<u64> {

@@ -315,7 +315,7 @@ theorem NamesOk.free {m : ℕ} (h : NamesOk m) {f : FnId}
 at any other callee. -/
 theorem osArgsOk_pos {m : ℕ} {f : FnId} {a : List E} (h : f ∈ osPosNames m)
     (h' : ∃ r < ligNRates, ∃ l < osNLevels m, f = osPositionsName (osLvR m r l) ∧
-      a.getD 8 0 = ofK (addressOfIndex (osLvR m r l).squeezes)) : osArgsOk m f a := by
+      a.getD 4 0 = ofK (addressOfIndex (osLvR m r l).squeezes)) : osArgsOk m f a := by
   simp only [osArgsOk, h, ↓reduceIte]
   exact h'
 
@@ -337,12 +337,6 @@ theorem osArgsOk_slow {m : ℕ} {f : FnId} {a : List E} (h1 : f ∉ osPosNames m
 theorem osArgsOk_free {m : ℕ} {f : FnId} {a : List E} (h1 : f ∉ osPosNames m) (h2 : f ∉ osResNames m)
     (h3 : f ∉ osSlowNames m) : osArgsOk m f a := by
   simp only [osArgsOk, h1, h2, h3, ↓reduceIte]
-
-/-- `level_positions`' argument `8`, past the first word and the capacity's five. -/
-theorem getD_lpArgs (w p t g : E) {cap : List E} (h : cap.length = 5) :
-    (w :: cap ++ [p, t, g]).getD 8 0 = g := by
-  rw [List.getD_append_right _ _ _ _ (by rw [List.length_cons, h]; decide), List.length_cons, h]
-  rfl
 
 /-- **The arm passes every callee the arguments `osArgsOk` asks**, at a valuation on the rate's selector with the
 helpers' dispatches at their honest values: `level_positions` its squeezes, the residuals their batches. -/
@@ -385,15 +379,17 @@ theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
     · obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ lvPre_sub_body hi' hs) hA
       exact hkind _ K hK _
     rcases List.mem_cons.mp hsB with rfl | hBm
-    · -- `level_positions`, its squeezes at argument `8`
+    · -- `level_positions`, its squeezes at argument `4`
       show osArgsOk m (selName σ (osCfgR m ri) i osPositionsName) ((osLpCallOf (osCfgR m ri) i).1.map σ)
       have hmem : osPositionsName (osLvA (osCfgR m ri) i) ∈ osPosNames m := by
         rw [hrow i hi']
         exact List.mem_flatMap.mpr ⟨ri, List.mem_range.mpr (by unfold ligNRates; omega),
           List.mem_map.mpr ⟨i, List.mem_range.mpr (hlen ▸ hi'), rfl⟩⟩
-      rw [selName_rate hri hR, (hHV i hi').1]
+      obtain ⟨t, ha, -⟩ := (hHV i hi').1
+      rw [selName_rate hri hR, ha]
       refine osArgsOk_pos hmem ⟨ri, by unfold ligNRates; omega, i, hlen ▸ hi', by rw [hrow i hi'], ?_⟩
-      rw [getD_lpArgs _ _ _ _ (H.capL_len i hi'), ← hrow i hi', gen_pow_eq_ofK]
+      simp only [List.getD_cons_succ, List.getD_cons_zero]
+      rw [← hrow i hi', gen_pow_eq_ofK]
     · rcases mem_lvK_B hBm with hiz | rfl
       · exact hkind _ .iz (by rw [hiz]; exact osKindOf_isZero) _
       · show osArgsOk m (selName σ (osCfgR m ri) i (osQueriesName (osCfgR m ri) i)) _
@@ -415,7 +411,7 @@ theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
     have hmem : osResidualName (osLvA (osCfgR m ri) j) ∈ osResNames m := by
       rw [hrow j hjl, osResidualName_rate]
       exact List.mem_map.mpr ⟨j, List.mem_range.mpr (hyrm ▸ hjy), rfl⟩
-    rw [((hHV j hjl).2.2.2.2 hjy).1]
+    rw [((hHV j hjl).2.2.2 hjy).1]
     exact osArgsOk_res (hN.1 _ hmem) hmem ⟨ri, by unfold ligNRates; omega, j, hyrm ▸ hjy, by rw [hrow j hjl, osResidualName_rate],
       by rw [← hrow j hjl, ← gen_pow_eq_ofK]; rfl, by rw [← hrow j hjl, ← gen_pow_eq_ofK]; rfl⟩
   · -- a slow residual, its batches at arguments `5` and `6`
@@ -430,7 +426,7 @@ theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       rw [hname]
       exact List.mem_map.mpr ⟨j, List.mem_range.mpr (hyrm ▸ hjy), rfl⟩
     obtain ⟨hp, hr⟩ := hN.2.1 _ hmem
-    rw [((hHV j hjl).2.2.2.2 hjy).2.2.1]
+    rw [((hHV j hjl).2.2.2 hjy).2.2.1]
     exact osArgsOk_slow hp hr hmem ⟨ri, by unfold ligNRates; omega, j, hyrm ▸ hjy, hname,
       by rw [← hrow j hjl, ← gen_pow_eq_ofK]; rfl, by rw [← hrow j hjl, ← gen_pow_eq_ofK]; rfl⟩
 
@@ -439,7 +435,7 @@ within each bound its levels' `level_queries` popping their honest entries. -/
 theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (hκ : 11 ≤ κ)
     (htl : ∀ Bk ∈ Bd, ∀ f, fs (tailKey f) ≤ fs f)
     {name : FnId} {fn : Fn} (hfind : coreProgram.find? name = some fn)
-    (hp : fn.params = osParams 13) (hb : fn.body = osBody (osCfgR m ri))
+    (hp : fn.params = osParams 9) (hb : fn.body = osBody (osCfgR m ri))
     (hasg : ∀ Bk ∈ Bd, fn_idx% «assert_small_g_power» ∈ osCalleeNames (osCfgR m ri) →
       TotalLe coreProgram fs fn_idx% «assert_small_g_power» (fun _ ↦ Bk fn_idx% «assert_small_g_power»))
     (hnamed : ∀ f ∈ osCalleeNames (osCfgR m ri), ∀ K, osKindOf f = some K → ∀ (args rets : List E)
@@ -467,8 +463,8 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
       LsAtO fs cert κ (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) (osLvA (osCfgR m ri) j).queries
         (osLvA (osCfgR m ri) j).prefixLen (osCfgR m ri).yrLog (osLvA (osCfgR m ri) j).vanish
         (Bd.map (· (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)))))
-    {args : List E} (hargs : args.length = 13) (hsel0 : args.getD 0 0 = ofK (addressOfIndex ri))
-    {sqE : ℕ} (hsq : args.getD 12 0 = ofK (addressOfIndex sqE))
+    {args : List E} (hargs : args.length = 9) (hsel0 : args.getD 0 0 = ofK (addressOfIndex ri))
+    {sqE : ℕ} (hsq : args.getD 8 0 = ofK (addressOfIndex sqE))
     {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
     (hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs)
@@ -532,7 +528,7 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
       WinEx (osBodyA c) σ := by
     intro rd hlow hm
     obtain ⟨kEnd, f, hf⟩ := hbody rd (hlow.mono hκ)
-    set σ := fill (Val.ofArgs args) 13 kEnd f with hσd
+    set σ := fill (Val.ofArgs args) 9 kEnd f with hσd
     obtain ⟨hA, hO, hCV, hLd, hWx⟩ := hf _ rd (osHA_of_lk hl hLin hlow hm) (fun _ _ ↦ rfl) σ (agree_fill _ _ _ _)
       (range_fill _ _ _ _)
     have hR : σ (.n osRate) = ofK (addressOfIndex ri) := by
@@ -540,7 +536,7 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
     refine ⟨σ, hR, ?_, fun s hs ↦ ?_, hA, hO, hCV, hLd, hWx⟩
     · rw [hp]
       refine List.ext_getElem (by simp [osParams, hargs]) fun j h1 h2 ↦ ?_
-      have hj : j < 13 := by simpa [osParams] using h1
+      have hj : j < 9 := by simpa [osParams] using h1
       simp only [osParams, List.getElem_map, List.getElem_range]
       rw [hσd, fill_lt hj, ofArgs_n, List.getD_eq_getElem _ _ h2]
     · match s, hs with

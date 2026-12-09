@@ -40,15 +40,9 @@ theorem small_of_all {l : List ℕ} (h : l.all smallCells = true) : Small l.toAr
 /-- **The sites' packed cells are below `2^64`**, every table's. -/
 structure TabsSmall (T : CellTabs) : Prop where
   main : Small T.main
-  xmssWords : Small T.xmssWords
-  xmssStarts : Small T.xmssStarts
-  xmssSibs : Small T.xmssSibs
-  sphincsWords : Small T.sphincsWords
-  forsSecrets : Small T.forsSecrets
-  forsSibs : Small T.forsSibs
-  layerSibs : Small T.layerSibs
-  wotsGroups : Small T.wotsGroups
-  wotsStarts : Small T.wotsStarts
+  xmssFrame : Small T.xmssFrame
+  sphincsFrame : Small T.sphincsFrame
+  layerFrame : Small T.layerFrame
   daWords : Small T.daWords
   aggWords : Small T.aggWords
   verifySubWords : Small T.verifySubWords
@@ -68,15 +62,9 @@ structure TabsSmall (T : CellTabs) : Prop where
 
 theorem cellTabs_small : TabsSmall cellTabs where
   main := small_of_all (l := Guest.Sites.mainRowCells) (by decide +kernel)
-  xmssWords := small_of_all (l := Guest.Sites.xmssWordsCells) (by decide +kernel)
-  xmssStarts := small_of_all (l := Guest.Sites.xmssStartsCells) (by decide +kernel)
-  xmssSibs := small_of_all (l := Guest.Sites.xmssSibsCells) (by decide +kernel)
-  sphincsWords := small_of_all (l := Guest.Sites.sphincsWordsCells) (by decide +kernel)
-  forsSecrets := small_of_all (l := Guest.Sites.forsSecretsCells) (by decide +kernel)
-  forsSibs := small_of_all (l := Guest.Sites.forsSibsCells) (by decide +kernel)
-  layerSibs := small_of_all (l := Guest.Sites.layerSibsCells) (by decide +kernel)
-  wotsGroups := small_of_all (l := Guest.Sites.wotsGroupsCells) (by decide +kernel)
-  wotsStarts := small_of_all (l := Guest.Sites.wotsStartsCells) (by decide +kernel)
+  xmssFrame := small_of_all (l := Guest.Sites.xmssFrameCells) (by decide +kernel)
+  sphincsFrame := small_of_all (l := Guest.Sites.sphincsFrameCells) (by decide +kernel)
+  layerFrame := small_of_all (l := Guest.Sites.layerFrameCells) (by decide +kernel)
   daWords := small_of_all (l := Guest.Sites.daWordsCells) (by decide +kernel)
   aggWords := small_of_all (l := Guest.Sites.aggWordsCells) (by decide +kernel)
   verifySubWords := small_of_all (l := Guest.Sites.verifySubWordsCells) (by decide +kernel)

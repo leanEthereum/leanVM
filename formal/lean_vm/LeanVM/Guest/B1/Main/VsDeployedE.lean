@@ -11,6 +11,7 @@ import LeanVM.Guest.Budget.ClosedP
 public import LeanVM.Guest.B1.Whir.CRecHosPE
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.VerifySubGoals
+public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 public import LeanVM.Guest.Budget.ClosedDefs
 import LeanVM.Guest.B2C.RunsConsec
 import LeanVM.Guest.B2C.RunsFit

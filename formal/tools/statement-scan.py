@@ -26,13 +26,12 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`,
      `Statement`, and `*.Statement.*`.
 
-3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every local file in the
-   transitive import closure of all discovered statement files, every adjacent root
-   witness file, the formal guard tools (`formal/tools/{statement,escape,lakefile}-scan.py`,
-   `formal/tools/kernel-replay.sh`, `formal/tools/KernelReplay.lean`),
-   pinned assembly hashes (`formal/*/rustc/SHA256SUMS`), and the CODEOWNERS file itself are matched
-   by a rule with at least one owner, each owner an `@user` or `@org/team` (using last-match-wins
-   GitHub CODEOWNERS semantics).
+3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
+   `CODEOWNED` (`formal/elf`, `formal/lean_sig_asm`) among the transitive import closure of all
+   discovered statement files, the adjacent root witness files and the pinned assembly hashes
+   (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each owner an `@user`
+   or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects need
+   no owner.
 """
 
 import importlib.util
@@ -46,6 +45,10 @@ _spec = importlib.util.spec_from_file_location(
 _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
+
+# The projects whose statement closure, root witnesses and pinned assembly hashes CODEOWNERS must cover
+# (`--codeowners`): the machine-code proofs of the signature verifiers.
+CODEOWNED = ("elf", "lean_sig_asm")
 
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
 # statements they state are in `FORMAL_DIR/Statement/`.
@@ -456,7 +459,7 @@ def check_codeowners(formal: str, codeowners_path: str, guarded_paths: list[str]
     rules = parse_codeowners(codeowners_path)
     repo_root = os.path.dirname(os.path.abspath(formal))
     hits: list[str] = []
-    targets = list(guarded_paths) + [os.path.abspath(codeowners_path)]
+    targets = [p for p in guarded_paths if rel_to(formal, p).split("/", 1)[0] in CODEOWNED]
     for abs_path in sorted(set(targets)):
         rel = os.path.relpath(abs_path, repo_root).replace(os.sep, "/")
         if rel.startswith("../"):

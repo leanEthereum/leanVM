@@ -8,66 +8,44 @@
 
 module
 
-import LeanVM.Arithmetization.Completeness.Bus
-public import Statement.LeanIsa
-public import LeanVM.Facts.IsaWith
-public import LeanVM.Arithmetization.Completeness.Rows
+public import LeanVM.Arithmetization.Sends
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
 
 @[expose] public section
 
 /-!
 # The rows of a satisfying witness
 
-At leanVM pin `4af2cdddd7cd41b9df2cc7e123e314a91b0b4462` and Clean pin `b41c196b`. Specification
-§7 (the six AIRs, `doc/leanvm/body/07-*`) and §6 (their bus interactions): the per-row soundness
-of the six opcode tables, from the tables of `Arithmetization.Tables` and their Clean soundness
-theorems; the bus is `Soundness.Bus`'s.
+Specification §7 (the six AIRs, `doc/leanvm/body/07-*`) and §6 (their bus interactions): the
+per-row soundness of the opcode tables, from the tables of `Arithmetization.Tables` and their Clean
+soundness theorems; the bus is `Soundness.Bus`'s.
 
 **The shape of a row** (`OpRow`). A raw row of a witness is an arbitrary array, read by its
-component as the typed row `rowInput` (the first cells, a missing cell `0`). Whatever its cells,
-the row circuit of each opcode table sends the messages `sendsOf pc fp next rbc e reads` of
-`Completeness.Rows`: the state pull `(pc, fp)` and push `next`, the bytecode pull and push of the
-thirteen coordinates `e` at `pc`, and per memory read a pull of `(addr, count, v)` and a push of
-`(addr, g·count, v)`; then, for `KECCAK`'s output cells `1..13` (leanVM main `40f877dc`),
-per gated read `(flag, addr, count, v)` a pull of `(addr, count, v)` and a push of
-`(addr, count + g·(flag·count) + flag·count, v)` (`gatedSends`): at most twenty-six reads, plain
-or gated. A gated read at flag `1` is a read (`RowRec.real`); at flag `0` a cancelled pair
-(`RowRec.skips`). A memory pull of multiplicity `1`, the one whose guarantee a soundness proof
-assumes, is a read the row makes (the gated pull's multiplicity is `flag`), and under the row's constraints every gate is
-`0` or `1` (a `KECCAK` flag is a bit).
-The memory and bytecode pairs need nothing more of the rows than this shape
-(`Soundness.MemChannel`, `Soundness.BytecodeChannel`).
+component as the typed row `rowInput`. Whatever its cells, each opcode table's row circuit sends,
+channel by channel, the messages of a record `RowRec` (`RowRec.sends`): the state pull `(pc, fp)`
+and push `next`, the bytecode pull and push of the thirteen coordinates `e` at `pc`, per memory
+read a pull of `(addr, count, v)` and a push of `(addr, g·count, v)`, and per gated read
+`(flag, addr, count, v)` (`KECCAK`'s thirteen reads, the six it always makes at flag `1`) a pull of
+`(addr, count, v)` and a push of `(addr, gatedCount flag count, v)`. A gated read at flag `1` is a
+read (`RowRec.real`); at flag `0` a cancelled pair (`RowRec.skips`). A memory pull of multiplicity
+`1` is a read the row makes, and under the row's assumptions and a bytecode entry that is an
+instruction's every gate is `0` or `1` (`KECCAK`'s flags are the bits of a valid combination's
+word).
 
-**The step** (also `OpRow`). Under the table's `Assumptions` (the permutation, for `KECCAK`), its
-constraints (the `JUMP` residuals), and the guarantees of its pulls (that the memory reads are the
-image's words and the bytecode entry decodes, which `Soundness.MemChannel` and
-`Soundness.BytecodeChannel` derive from the bus), Clean's instantiated soundness theorem
-(`Component.weakSoundness`) gives the table's `Spec`: the row refines the table's relation, so some
-instruction `ins` with `entry ins = e` executes from `(pc, fp)` to `next` (`execute`), and
-to the fall-through `(g·pc, fp)` unless it is a `JUMP`. The pushed successor is the table's output,
-which for `JUMP` reads the indicator, the row's second local witness (`jump_output_gen`).
-
-**The guarantees** (`ChannelOk`). Of the six channels only the memory pull and the bytecode pull
-carry a guarantee; every interaction a table emits is on one of the six (`*_channelOk`), so the
-guarantees of a row are those of its memory and bytecode pulls.
-
-**Without the permutation** (`OpRow`'s last clause). Under its constraints and the guarantees
-alone a row is a step of the reduction-blind semantics `keccakFree` (`Statement.LeanIsa`), whose
-`KECCAK` asks only the written cells' free limb zero: a `KECCAK` row is bound
-to the image by the table's circuit without its assumption (`keccakTableFree`), and its cells are
-cells of lanes (`keccak_free_exec`); every other table assumes nothing, and a deployed step is a
-reduction-blind one (`executeWithB_free_of_executeWith`).
+**The step.** Under its constraints and the guarantees of its pulls (the memory reads are the
+image's words, the bytecode entry decodes), Clean's
+instantiated soundness theorem (`Component.weakSoundness`) gives the table's `Spec`: some
+instruction `ins` with `entry ins = e` executes from `(pc, fp)` to `next`, and to the fall-through
+`(g·pc, fp)` unless it is a `JUMP`. A `KECCAK` step moves on (`executeWith`); what its row binds of
+the image is `keccak_row_bound`, which `Soundness.Theorem` reads at the row's position.
 
 ## Wrong readings excluded
 
 * A row is not assumed to be a typed row written by an honest prover: the shape holds for every
   array, the step only under the guarantees, which the bus supplies.
 * The table does not know which instruction the program holds at `pc`: `e = entry ins` names the
-  instruction the row's own columns encode, and that it is the program's is the bytecode pair's
-  (`Soundness.BytecodeChannel`).
-* The `JUMP` successor is not read from the row's columns alone: it is the output, a function of
-  the indicator, forced by the residuals (`flags_sound`) inside the table's soundness.
+  instruction the row's own columns encode, and that it is the program's is the bytecode pair's.
 -/
 
 namespace LeanVM.Arithmetization
@@ -83,8 +61,8 @@ theorem rowOperations_opcodeComponent {Row : TypeMap} [ProvableType Row]
 
 /-! ## The shape of a row -/
 
-/-- The parameters of what an opcode-table row sends (`sendsOf`): the pulled state, the pushed
-successor, the bytecode count and coordinates, and the memory reads. -/
+/-- The parameters of what an opcode-table row sends: the pulled state, the pushed successor, the
+bytecode count and coordinates, the memory reads and the gated memory reads. -/
 structure RowRec where
   /-- The pulled program counter. -/
   pc : K
@@ -98,8 +76,8 @@ structure RowRec where
   e : Vector K 13
   /-- The memory reads `(addr, count, limbs)`. -/
   reads : List (K × K × Vector K 2)
-  /-- The gated memory reads `(flag, addr, count, limbs)` (`memReadIf`): a `KECCAK` row's output
-  cells past the first, after the reads. -/
+  /-- The gated memory reads `(flag, addr, count, limbs)` (`memReadIf`): a `KECCAK` row's reads,
+  after the reads. -/
   gated : List (K × K × K × Vector K 2)
 
 /-- A record exists. -/
@@ -121,46 +99,52 @@ def RowRec.skips (x : RowRec) : List (K × K × Vector K 2) :=
 /-- The pulled state of a record. -/
 def RowRec.src (x : RowRec) : Registers K := ⟨x.pc, x.fp⟩
 
-/-- A component's row in the environment `env` has the shape of an opcode-table row, with at
-most twenty-six memory reads, plain or gated; a memory pull of multiplicity `1` is a read the row
-makes; its gates are `0` or `1` when its bytecode coordinates are an instruction's; and under the
-table's assumptions, constraints and pull guarantees it is
-a step: an instruction encoded by its bytecode coordinates executes from its pulled state to its
-pushed state over the image the data names, to the fall-through unless it is a `JUMP`. Without
-the assumptions (the permutation, for `KECCAK`) it is a step under the reduction-blind semantics
-`keccakFree` (`Statement.LeanIsa`). -/
-def OpRow (c : Component K) (env : Environment K) : Prop :=
-  ∃ x : RowRec, rowSends c env = x.sends ∧ x.reads.length + x.gated.length ≤ 26 ∧
-    -- A memory pull of multiplicity `1`, the one whose guarantee a soundness proof assumes, is a
-    -- read the row makes: a read or a gated read at flag `1`.
+/-- A row's messages on a channel other than the memory pair are those of its reads'
+`sendsOf`. -/
+theorem RowRec.chanOf_sends_of_ne (x : RowRec) {n : String} (h1 : n ≠ MemPull.name)
+    (h2 : n ≠ MemPush.name) :
+    chanOf n x.sends = chanOf n (sendsOf x.pc x.fp x.next x.rbc x.e x.reads) := by
+  rw [RowRec.sends, chanOf_append, chanOf, chanOf, gatedSends_filter_eq_nil _ h1 h2,
+    List.append_nil]
+
+/-- A row's memory pulls: its reads' and its gated reads' tuples. -/
+theorem RowRec.chanOf_memPull (x : RowRec) :
+    chanOf MemPull.name x.sends = x.reads.map (fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ++
+      x.gated.map fun y ↦ memMsgOf y.2.1 y.2.2.1 y.2.2.2 := by
+  rw [RowRec.sends, chanOf_append, chanOf, chanOf, sendsOf_memPull, gatedSends_memPull]
+
+/-- A row's memory pushes: its reads' with the count `g·count`, its gated reads' with the gated
+counter. -/
+theorem RowRec.chanOf_memPush (x : RowRec) :
+    chanOf MemPush.name x.sends = x.reads.map (fun y ↦ memMsgOf y.1 (g * y.2.1) y.2.2) ++
+      x.gated.map fun y ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2 := by
+  rw [RowRec.sends, chanOf_append, chanOf, chanOf, sendsOf_memPush, gatedSends_memPush]
+
+/-- A row's bytecode pull: its entry at its counter, with its count. -/
+theorem RowRec.chanOf_bcPull (x : RowRec) :
+    chanOf BytecodePull.name x.sends = [bcMsgOf x.pc x.rbc x.e] := by
+  rw [RowRec.chanOf_sends_of_ne _ (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
+    chanOf, sendsOf_bcPull]
+
+/-- A component's row in the environment `env` has the shape of an opcode-table row: channel by
+channel it sends a record's messages, with at most twenty-six memory reads, plain or gated; a
+memory pull of multiplicity `1` is a read the row makes; under its assumptions, with a bytecode
+entry that is an instruction's, its gates are `0` or `1`; and under its assumptions, constraints
+and pull guarantees
+it is a step: an instruction encoded by its bytecode coordinates executes from its pulled state to
+its pushed state over the image the data names, to the fall-through unless it is a `JUMP`; its
+bytecode coordinates name the opcode `op`, the table's. -/
+def OpRow (op : Opcode) (c : Component K) (env : Environment K) : Prop :=
+  ∃ x : RowRec, (∀ n, chanOf n (rowSends c env) = chanOf n x.sends) ∧
+    x.reads.length + x.gated.length ≤ 26 ∧
     (∀ i ∈ c.rowOperations.interactions.map (AbstractInteraction.eval env),
       i.channel.name = MemPull.name → i.mult = 1 →
         i.msg ∈ x.real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ∧
-    -- Under its constraints every gate is `0` or `1`.
-    (c.operations.ConstraintsHold env → ∀ y ∈ x.gated, y.1 = 0 ∨ y.1 = 1) ∧
+    (c.CircuitAssumptions env → (∃ ins, x.e = busEntry ins) → ∀ y ∈ x.gated, y.1 = 0 ∨ y.1 = 1) ∧
     (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
       ∃ ins, x.e = busEntry ins ∧ execute (imageOf env.data).2 x.src ins = some x.next ∧
         (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩)) ∧
-    (c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
-      ∃ ins, x.e = busEntry ins ∧
-        executeWithB keccakFree (imageOf env.data).2.read x.src ins = some x.next ∧
-        (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩))
-
-/-- **A deployed step is a reduction-blind step**: the cells Keccak-f writes have their free limb
-zero. -/
-theorem executeWithB_free_of_executeWith {read : K → Option E} {r next : Registers K} {ins :
-    LeanIsaInstruction}
-    (h : executeWith read r ins = some next) : executeWithB keccakFree read r ins = some next := by
-  cases ins with
-  | keccak om otail ob8 ocap oout mode =>
-    simp only [executeWith, executeWithB, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
-    obtain ⟨input, hin, output, hout, u, hu, hnext⟩ := h
-    refine ⟨input, hin, output, hout, (), ?_, hnext⟩
-    have hc := freeLimbZero_of_keccakCells (guard_eq_some hu)
-    unfold guard
-    simp only [keccakFree, hc, ↓reduceIte]
-    rfl
-  | _ => exact h
+    x.e[0] = op.busCode
 
 /-- A row with no gated read: its memory pulls are its reads. -/
 theorem guarded_of_sends {c : Component K} {env : Environment K} {x : RowRec}
@@ -171,37 +155,35 @@ theorem guarded_of_sends {c : Component K} {env : Environment K} {x : RowRec}
   intro i hi hn _
   have hm : (i.channel.name, i.msg) ∈ rowSends c env :=
     List.mem_map.mpr ⟨i, hi, rfl⟩
-  rw [hs, RowRec.sends, hg, gatedSends, List.flatMap_nil, List.append_nil] at hm
-  have hm' : i.msg ∈ ((sendsOf x.pc x.fp x.next x.rbc x.e x.reads).filter
-      (·.1 = MemPull.name)).map (·.2) :=
+  rw [hs] at hm
+  have hm' : i.msg ∈ chanOf MemPull.name x.sends :=
     List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨hm, by simp [hn]⟩, rfl⟩
-  rw [sendsOf_memPull] at hm'
+  rw [RowRec.chanOf_memPull, hg] at hm'
   simpa [RowRec.real, hg] using hm'
 
-/-- A row of a table whose assumptions hold, with no gated read, is a reduction-blind step where it
-is a step. -/
-theorem opRow_of_assumptions {c : Component K} {env : Environment K} (hA : c.CircuitAssumptions env)
-    (h : ∃ x : RowRec, rowSends c env = x.sends ∧ x.gated = [] ∧ x.reads.length ≤ 26 ∧
+/-- A row with no gated read is an opcode-table row where it is a step. -/
+theorem opRow_of_assumptions {op : Opcode} {c : Component K} {env : Environment K}
+    (h : ∃ x : RowRec, rowSends c env = x.sends ∧ x.gated = [] ∧
+      x.reads.length ≤ 26 ∧
       (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
         ∃ ins, x.e = busEntry ins ∧ execute (imageOf env.data).2 x.src ins = some x.next ∧
-          (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩))) :
-    OpRow c env := by
-  obtain ⟨x, hs, hg, hl, hd⟩ := h
-  refine ⟨x, hs, by simpa [hg] using hl, guarded_of_sends hs hg, fun _ ↦ by simp [hg], hd,
-    fun hc hg ↦ (hd hA hc hg).imp fun _ h ↦
-      ⟨h.1, executeWithB_free_of_executeWith h.2.1, h.2.2⟩⟩
+          (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩)) ∧ x.e[0] = op.busCode) :
+    OpRow op c env := by
+  obtain ⟨x, hs, hg, hl, hd, he⟩ := h
+  exact ⟨x, fun n ↦ by rw [hs], by simpa [hg] using hl, guarded_of_sends hs hg,
+    fun _ _ ↦ by simp [hg], hd, he⟩
 
-/-! ## The six tables -/
+/-! ## The opcode tables -/
 
 /-- An `XOR` row has the shape and, under the guarantees, steps. -/
-theorem xor_opRow (env : Environment K) : OpRow (opcodeComponent xorTable) env := by
+theorem xor_opRow (env : Environment K) : OpRow .xor (opcodeComponent xorTable) env := by
   set r := (opcodeComponent xorTable).rowInput env with hr
   have hx : eval env (varFromOffset XorRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine opRow_of_assumptions trivial
+  refine opRow_of_assumptions
     ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.xor r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
      (r.fp * r.oC, r.rC, #v[r.vA[0] + r.vB[0], r.vA[1] + r.vB[1]])], []⟩,
-    ?_, rfl, by simp, ?_⟩
+    ?_, rfl, by simp, ?_, by simp [busEntry]⟩
   · rw [rowSends_mk, xor_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
   · intro ha hc hg
@@ -213,12 +195,12 @@ theorem xor_opRow (env : Environment K) : OpRow (opcodeComponent xorTable) env :
     exact hs'.exec_eq
 
 /-- A `SET_CONSTANT` row has the shape and, under the guarantees, steps. -/
-theorem set_opRow (env : Environment K) : OpRow (opcodeComponent setTable) env := by
+theorem set_opRow (env : Environment K) : OpRow .setConstant (opcodeComponent setTable) env := by
   set r := (opcodeComponent setTable).rowInput env with hr
   have hx : eval env (varFromOffset SetRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine opRow_of_assumptions trivial ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
+  refine opRow_of_assumptions ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Opcode.setConstant.busCode, r.o, r.k[0], r.k[1], 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [(r.fp * r.o, r.r, r.k)], []⟩, ?_, rfl, by simp, ?_⟩
+    [(r.fp * r.o, r.r, r.k)], []⟩, ?_, rfl, by simp, ?_, by simp⟩
   · rw [rowSends_mk, set_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf]
   · intro ha hc hg
@@ -231,15 +213,15 @@ theorem set_opRow (env : Environment K) : OpRow (opcodeComponent setTable) env :
     exact hs'.exec_eq
 
 /-- A `MUL_NATIVE` row has the shape and, under the guarantees, steps. -/
-theorem mul_opRow (env : Environment K) : OpRow (opcodeComponent mulTable) env := by
+theorem mul_opRow (env : Environment K) : OpRow .mulNative (opcodeComponent mulTable) env := by
   set r := (opcodeComponent mulTable).rowInput env with hr
   have hx : eval env (varFromOffset MulRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine opRow_of_assumptions trivial
+  refine opRow_of_assumptions
     ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.mulNative r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
      (r.fp * r.oC, r.rC, #v[r.vA[0] * r.vB[0] + r.vA[1] * r.vB[1],
           r.vA[0] * r.vB[1] + r.vA[1] * r.vB[0] + g * (r.vA[1] * r.vB[1])])], []⟩,
-    ?_, rfl, by simp, ?_⟩
+    ?_, rfl, by simp, ?_, by simp [busEntry]⟩
   · rw [rowSends_mk, mul_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
   · intro ha hc hg
@@ -252,16 +234,16 @@ theorem mul_opRow (env : Environment K) : OpRow (opcodeComponent mulTable) env :
 
 /-- A `DEREF` row has the shape and, under the guarantees, steps: the mode is the one its flags
 name. -/
-theorem deref_opRow (env : Environment K) : OpRow (opcodeComponent derefTable) env := by
+theorem deref_opRow (env : Environment K) : OpRow .deref (opcodeComponent derefTable) env := by
   set r := (opcodeComponent derefTable).rowInput env with hr
   have hx : eval env (varFromOffset DerefRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine opRow_of_assumptions trivial ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
+  refine opRow_of_assumptions ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Opcode.deref.busCode, r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0, 0, 0],
     [(r.fp * r.o1, r.r1, #v[r.p, 0]),
      (r.p * r.o2, r.r2, #v[(1 + r.fpc + r.ffp) * r.v3[0] + r.fpc * (g ^ 2 * r.pc) + r.ffp * r.fp,
           (1 + r.fpc + r.ffp) * r.v3[1]]),
      (r.fp * r.o3, r.r3, r.v3)], []⟩,
-    ?_, rfl, by simp, ?_⟩
+    ?_, rfl, by simp, ?_, by simp⟩
   · rw [rowSends_mk, deref_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf]
   · intro ha hc hg
@@ -283,73 +265,36 @@ theorem deref_opRow (env : Environment K) : OpRow (opcodeComponent derefTable) e
     · rw [← show ((opcodeComponent derefTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
       exact hexec
 
-/-- The cells a bound row writes satisfy the reduction-blind check: the written cells' free limb
-is zero; the cells past those written are not read and are `0`. -/
-theorem freeLimbZero_writtenCells (r : KeccakRow K) (mode : KeccakMode) :
-    FreeLimbZero (fun c ↦ if c.val < mode.cellCount then r.writtenCells mode c else 0) mode := by
-  rcases mode with ⟨_, outOdd, outCells⟩ | ⟨_, wide, w⟩ | ⟨wide, w⟩
-  · have h0 : 0 < outCells.cellCount := by cases outCells <;> decide
-    cases outOdd
-    · intro h8
-      simp [KeccakMode.cellCount, h8, KeccakRow.writtenCells, laneCells, cellLanes, laneLimb,
-        limb_ofLimbs]
-    · simp [FreeLimbZero, KeccakMode.cellCount, h0, KeccakRow.writtenCells, laneCells, cellLanes,
-        laneLimb, limb_ofLimbs]
-  all_goals
-    have := pieceCells_free r.pieceWords w (laneCells r.outLanes false 0 8)
-    cases wide <;> simpa [FreeLimbZero, KeccakMode.cellCount, KeccakRow.writtenCells] using this
+/-- The output of the `JUMP` row circuit at a row variable that evaluates to `r`: the successor
+selected by the indicator `b`, the local witness at slot `n + 1`. -/
+theorem jump_output_gen (x : Var JumpRow K) (env : Environment K) (n : ℕ) (r : JumpRow K)
+    (hx : eval env x = r) (b : K) (hb : env.get (n + 1) = b) :
+    eval env ((jumpTable.main x).output n) =
+      (⟨b * r.vpc + b * (g * r.pc) + g * r.pc, b * r.vfp + b * r.fp + r.fp⟩ : Registers K) := by
+  subst hx
+  obtain ⟨pc, fp, oc, od, of, vcond, vpc, vfp, rc, rd, rf, rbc⟩ := x
+  dsimp only [jumpTable]
+  simp only [circuit_norm, memRead, bytecodeRead, hb, -BitVec.reduceNeg]
 
-/-- A bound `KECCAK` row executes under the reduction-blind semantics. -/
-theorem keccak_free_exec {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {mode : KeccakMode}
-    (h : KeccakBindings mem r mode) :
-    executeWithB keccakFree mem.read ⟨r.pc, r.fp⟩
-      (.keccak r.oms r.otail r.ob8 r.ocap r.oout mode) =
-        some (Registers.next ⟨r.pc, r.fp⟩) := by
-  have hin := (readAllCells_eq_some_iff mem.read r.fp (keccakInputCellOffset r.oms r.otail r.ob8
-      r.ocap) (r.readCells mode)).mpr h.in_eq
-  have hout := (readFirstCells_eq_some_iff mem.read r.fp (fun c ↦ g ^ c.val * r.oout)
-    mode.cellCount
-    (fun c ↦ if c.val < mode.cellCount then r.writtenCells mode c else 0)).mpr
-      ⟨fun c hc ↦ by simp only [hc, ↓reduceIte]; exact h.out_eq c hc,
-        fun c hc ↦ by split_ifs <;> first | omega | rfl⟩
-  simp only [executeWithB, keccakFree, hin, hout, Option.bind_eq_bind, Option.bind_some]
-  unfold guard
-  simp only [freeLimbZero_writtenCells, ↓reduceIte]
-  rfl
-
-/-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
-the thirteen cells read and output cell `0` as reads, and output cells `1` (gate `out_two`) and
-`2..13` (gate `out_all`) as gated reads, each with the limbs the circuit forms. -/
-def keccakRecOf (r : KeccakRow K) : RowRec :=
-  ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
-    #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8, r.ocap, r.oout,
-      r.flagWord, 0, 0, 0],
-    [(r.fp * r.om[0], r.cnt[0], #v[r.readLo 0, r.readHi 0]),
-     (r.fp * r.om[1], r.cnt[1], #v[r.readLo 1, r.readHi 1]),
-     (r.fp * r.om[2], r.cnt[2], #v[r.readLo 2, r.readHi 2]),
-     (r.fp * r.om[3], r.cnt[3], #v[r.readLo 3, r.readHi 3]),
-     (r.fp * (g ^ 0 * r.otail), r.cnt[4], #v[r.readLo 4, r.readHi 4]),
-     (r.fp * (g ^ 1 * r.otail), r.cnt[5], #v[r.readLo 5, r.readHi 5]),
-     (r.fp * (g ^ 2 * r.otail), r.cnt[6], #v[r.readLo 6, r.readHi 6]),
-     (r.fp * (g ^ 3 * r.otail), r.cnt[7], #v[r.readLo 7, r.readHi 7]),
-     (r.fp * r.ob8, r.cnt[8], #v[r.readLo 8, r.readHi 8]),
-     (r.fp * (g ^ 0 * r.ocap), r.cnt[9], #v[r.readLo 9, r.readHi 9]),
-     (r.fp * (g ^ 1 * r.ocap), r.cnt[10], #v[r.readLo 10, r.readHi 10]),
-     (r.fp * (g ^ 2 * r.ocap), r.cnt[11], #v[r.readLo 11, r.readHi 11]),
-     (r.fp * (g ^ 3 * r.ocap), r.cnt[12], #v[r.readLo 12, r.readHi 12]),
-     (r.fp * (g ^ 0 * r.oout), r.cnt[13], #v[r.writeLo 0, r.writeHi 0])],
-    [(r.outTwo, r.fp * (g ^ 1 * r.oout), r.cnt[14], #v[r.writeLo 1, r.writeHi 1]),
-     (r.outAll, r.fp * (g ^ 2 * r.oout), r.cnt[15], #v[r.writeLo 2, r.writeHi 2]),
-     (r.outAll, r.fp * (g ^ 3 * r.oout), r.cnt[16], #v[r.writeLo 3, r.writeHi 3]),
-     (r.outAll, r.fp * (g ^ 4 * r.oout), r.cnt[17], #v[r.writeLo 4, r.writeHi 4]),
-     (r.outAll, r.fp * (g ^ 5 * r.oout), r.cnt[18], #v[r.writeLo 5, r.writeHi 5]),
-     (r.outAll, r.fp * (g ^ 6 * r.oout), r.cnt[19], #v[r.writeLo 6, r.writeHi 6]),
-     (r.outAll, r.fp * (g ^ 7 * r.oout), r.cnt[20], #v[r.writeLo 7, r.writeHi 7]),
-     (r.outAll, r.fp * (g ^ 8 * r.oout), r.cnt[21], #v[r.writeLo 8, r.writeHi 8]),
-     (r.outAll, r.fp * (g ^ 9 * r.oout), r.cnt[22], #v[r.writeLo 9, r.writeHi 9]),
-     (r.outAll, r.fp * (g ^ 10 * r.oout), r.cnt[23], #v[r.writeLo 10, r.writeHi 10]),
-     (r.outAll, r.fp * (g ^ 11 * r.oout), r.cnt[24], #v[r.writeLo 11, r.writeHi 11]),
-     (r.outAll, r.fp * (g ^ 12 * r.oout), r.cnt[25], #v[r.writeLo 12, r.writeHi 12])]⟩
+/-- A `JUMP` row has the shape, its pushed successor the table's output, and under the residuals
+and the guarantees steps. -/
+theorem jump_opRow (env : Environment K) : OpRow .jump (opcodeComponent jumpTable) env := by
+  set r := (opcodeComponent jumpTable).rowInput env with hr
+  have hx : eval env (varFromOffset JumpRow 0) = r := eval_varFromOffset_valueFromOffset ..
+  refine opRow_of_assumptions
+    ⟨⟨r.pc, r.fp, (opcodeComponent jumpTable).rowOutput env, r.rbc,
+    busEntry (.jump r.oc r.od r.of),
+    [(r.fp * r.oc, r.rc, #v[r.vcond, 0]), (r.fp * r.od, r.rd, #v[r.vpc, 0]),
+     (r.fp * r.of, r.rf, #v[r.vfp, 0])], []⟩, ?_, rfl, by simp, ?_, by simp [busEntry]⟩
+  · have ho : (opcodeComponent jumpTable).rowOutput env = _ :=
+      jump_output_gen _ env (size JumpRow) r hx _ rfl
+    rw [rowSends_mk, jump_sends_gen _ _ _ _ hx _ rfl, ho]
+    simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
+  · intro ha hc hg
+    obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
+    have hs' : JumpRefines (imageOf env.data).2 r
+      ((opcodeComponent jumpTable).rowOutput env) := hs
+    exact ⟨_, rfl, hs'.exec_eq, fun h ↦ absurd rfl h⟩
 
 /-- A read is a read the row makes. -/
 theorem RowRec.mem_real_of_read {x : RowRec} {y : K × K × Vector K 2} (h : y ∈ x.reads) :
@@ -367,9 +312,9 @@ theorem RowRec.mem_real_of_gated {x : RowRec} {y : K × K × K × Vector K 2} (h
 each of multiplicity `1` but a gated read's pull, of multiplicity its flag. -/
 def RowRec.mults (x : RowRec) : List ((String × Array K) × K) :=
   (sendsOf x.pc x.fp x.next x.rbc x.e x.reads).map (·, 1) ++
-    x.gated.flatMap fun y ↦
+    x.gated.flatMap (fun y ↦
       [((MemPull.name, memMsgOf y.2.1 y.2.2.1 y.2.2.2), y.1),
-        ((MemPush.name, memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2), 1)]
+        ((MemPush.name, memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2), 1)])
 
 /-- Without the multiplicities, a row's interactions are what it sends. -/
 theorem RowRec.mults_map_fst (x : RowRec) : x.mults.map (·.1) = x.sends := by
@@ -392,25 +337,55 @@ theorem RowRec.mem_real_of_mults {x : RowRec} {t : (String × Array K) × K} (ht
     · exact RowRec.mem_real_of_gated hy hm
     · exact absurd (show MemPush.name = MemPull.name from hn) (by decide)
 
+/-- The limbs of a `KECCAK` row's message cell `c`, as its circuit reads them. -/
+def keccakCellVec (r : KeccakRow K) (c : Fin 9) : Vector K 2 :=
+  #v[(keccakCells r.lin r.prev r.inw r.fill0 r.imm c).c0,
+    (keccakCells r.lin r.prev r.inw r.fill0 r.imm c).c1]
+
+/-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
+and its thirteen reads as gated reads: the nine message cells (gate `1` but cells `0`, `3`, `4`,
+read unless their gates), the token read (gate the link) and the three writes (gates `w0`, `w1`,
+`more`). -/
+def keccakRecOf (r : KeccakRow K) : RowRec :=
+  ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
+    #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.orun, r.ob8,
+      r.otok, r.oout, r.fword, r.imm], [],
+    [(1 + r.inw[20], r.fp * r.om[0], r.cnt[0], keccakCellVec r 0),
+     (1, r.fp * r.om[1], r.cnt[1], keccakCellVec r 1),
+     (1, r.fp * r.om[2], r.cnt[2], keccakCellVec r 2),
+     (1 + r.inw[8] + r.inw[11], r.fp * r.om[3], r.cnt[3], keccakCellVec r 3),
+     (1 + r.inw[10], r.fp * r.om[4], r.cnt[4], keccakCellVec r 4),
+     (1, r.fp * r.om[5], r.cnt[5], keccakCellVec r 5),
+     (1, r.fp * (g ^ 0 * r.orun), r.cnt[6], keccakCellVec r 6),
+     (1, r.fp * (g ^ 1 * r.orun), r.cnt[7], keccakCellVec r 7),
+     (1, r.fp * r.ob8, r.cnt[8], keccakCellVec r 8),
+     (r.inw[5] + r.inw[6] + r.inw[9] + r.inw[10] + r.inw[11], r.fp * r.otok, r.cnt[9],
+       #v[r.inw[5] * r.idx + r.inw[6] * r.idx + r.inw[9] * r.idx + r.inw[10] * r.idx +
+         r.inw[11] * r.idx, 0]),
+     (r.inw[1], r.fp * r.oout, r.cnt[10],
+       #v[(keccakWrites r.out r.inw r.fill0 r.fill1)[0], (keccakWrites r.out r.inw r.fill0 r.fill1)[1]]),
+     (r.inw[2], r.fp * (g * r.oout), r.cnt[11],
+       #v[(keccakWrites r.out r.inw r.fill0 r.fill1)[2], (keccakWrites r.out r.inw r.fill0 r.fill1)[3]]),
+     (r.inw[4], r.fp * (g ^ 2 * r.oout), r.cnt[12], #v[g * (r.inw[4] * r.idx), 0])]⟩
+
 /-- The interactions of the `KECCAK` row circuit, as `((channel name, message), multiplicity)`, are
-its record's (`keccakRecOf`): a memory pull's multiplicity is `1`, or `out_two`, `out_all` for a
-gated output cell. -/
+its record's (`keccakRecOf`): a gated pull's multiplicity is its gate. -/
 theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
     (hx : eval env x = r) :
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ ((i.channel.name, i.msg), i.mult)) = (keccakRecOf r).mults := by
   subst hx
-  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, pad,
-    free, lin, lout, pieces, cnt, rbc⟩ := x
-  simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf,
-    bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
-    bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, KeccakRow.readLo,
-    KeccakRow.readHi, KeccakRow.writeLo, KeccakRow.writeHi, KeccakRow.flagWord, -BitVec.reduceNeg]
-  rfl
+  obtain ⟨pc, fp, fword, fill1, om, orun, ob8, otok, oout, imm, fill0, lin, out, prev, idx, inw,
+    cnt, rbc⟩ := x
+  simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
+    bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
+    memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, sendsOf,
+    memMsgOf, bcMsgOf, keccakCellVec, keccakCells, keccakWrites, List.flatMap_cons,
+    List.flatMap_nil, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
+    List.append_nil, gatedCount_one, -BitVec.reduceNeg]
+  simp only [gatedCount]
 
-/-- A `KECCAK` memory pull of multiplicity `1` is a read the row makes: the thirteen cells read and
-output cell `0` always, output cell `c ≥ 1` when its gate, which is the pull's multiplicity,
-is `1`. -/
+/-- A `KECCAK` memory pull of multiplicity `1` is a read the row makes. -/
 theorem keccak_guarded_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
     (hx : eval env x = r) :
     ∀ i ∈ ((keccakTable.main x).operations n).interactionValues env,
@@ -428,75 +403,115 @@ theorem keccak_rowInteractions (env : Environment K) :
       ((keccakTable.main (varFromOffset KeccakRow 0)).operations (size KeccakRow)).interactionValues
         env := rfl
 
-/-- A `KECCAK` row has the shape and, under the permutation and the guarantees, steps; without the
-permutation it is a reduction-blind step. Its gates are flags, so `0` or `1` under its
-constraints. -/
-theorem keccak_opRow (env : Environment K) : OpRow (opcodeComponent keccakTable) env := by
-  set r := (opcodeComponent keccakTable).rowInput env with hr
-  have hx : eval env (varFromOffset KeccakRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine ⟨keccakRecOf r, ?_, by simp [keccakRecOf], ?_, ?_, ?_, ?_⟩
-  · rw [rowSends_mk, ← RowRec.mults_map_fst, ← keccak_mults_gen _ env (size KeccakRow) r hx,
-      List.map_map]
-    rfl
-  · rw [keccak_rowInteractions]
-    exact keccak_guarded_gen _ env _ r hx
-  · intro hc y hy
-    rw [Component.constraintsHold_iff] at hc
-    obtain ⟨-, -, hb2, hb3, -⟩ := (keccak_constraints_iff _ env _ r hx).mp hc
-    simp only [keccakRecOf, List.mem_cons, List.not_mem_nil, or_false] at hy
-    rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact bit_cases hb2
-    all_goals exact bit_cases hb3
-  · intro ha hc hg
-    obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
-    have hs' : KeccakRefines (imageOf env.data).2 r
-      ((opcodeComponent keccakTable).rowOutput env) := hs
-    have hnext := hs'.bindings.2
-    obtain ⟨mode, hf, -, hexec⟩ := hs'
-    refine ⟨.keccak r.oms r.otail r.ob8 r.ocap r.oout mode, ?_, ?_, fun _ ↦ rfl⟩
-    · simp [keccakRecOf, busEntry, hf.flagWord, KeccakRow.oms]
-    · show execute (imageOf env.data).2 ⟨r.pc, r.fp⟩ _ = some ⟨g * r.pc, r.fp⟩
-      rw [← show ((opcodeComponent keccakTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
-      exact hexec
-  · intro hc hg
-    obtain ⟨⟨⟨mode, hf, hb⟩, -⟩, -⟩ :=
-      Component.weakSoundness (component := (opcodeComponent keccakTableFree)) trivial hc hg
-    have hf' : KeccakFlags r mode := hf
-    have hb' : KeccakBindings (imageOf env.data).2 r mode := hb
-    exact ⟨.keccak r.oms r.otail r.ob8 r.ocap r.oout mode,
-      by simp [keccakRecOf, busEntry, hf'.flagWord, KeccakRow.oms], keccak_free_exec hb',
-      fun _ ↦ rfl⟩
+/-- A `KECCAK` row sends its record's messages, channel by channel. -/
+theorem keccak_sends_eq (env : Environment K) (n : String) :
+    chanOf n (rowSends (opcodeComponent keccakTable) env) =
+      chanOf n (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).sends := by
+  have hx : eval env (varFromOffset KeccakRow 0) = (opcodeComponent keccakTable).rowInput env :=
+    eval_varFromOffset_valueFromOffset ..
+  congr 1
+  rw [rowSends_mk, ← RowRec.mults_map_fst, ← keccak_mults_gen _ env (size KeccakRow) _ hx,
+    List.map_map]
+  rfl
 
-/-- The output of the `JUMP` row circuit at a row variable that evaluates to `r`: the successor
-selected by the indicator `b`, the local witness at slot `n + 1`. -/
-theorem jump_output_gen (x : Var JumpRow K) (env : Environment K) (n : ℕ) (r : JumpRow K)
-    (hx : eval env x = r) (b : K) (hb : env.get (n + 1) = b) :
-    eval env ((jumpTable.main x).output n) =
-      (⟨b * r.vpc + b * (g * r.pc) + g * r.pc, b * r.vfp + b * r.fp + r.fp⟩ : Registers K) := by
-  subst hx
-  obtain ⟨pc, fp, oc, od, of, vcond, vpc, vfp, rc, rd, rf, rbc⟩ := x
-  dsimp only [jumpTable]
-  simp only [circuit_norm, memRead, bytecodeRead, hb, -BitVec.reduceNeg]
+/-- **A `KECCAK` row's gates are bits**, under its words and a flag word that is a combination's:
+its flags are the word's bits. -/
+theorem keccak_gates_bits {r : KeccakRow K} (hv : KeccakRowValid r) {f : KeccakFlags}
+    (hF : r.fword = keccakFlagWord f) : ∀ y ∈ (keccakRecOf r).gated, y.1 = 0 ∨ y.1 = 1 := by
+  have hW : ∀ k (hk : k < 30), r.inw[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) :=
+    fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact inputWordK_flag _ f _ hk)
+  have hl := keccak_link f r.inw hW
+  have hg3 := keccak_gate3 f r.inw hW
+  have g0 : 1 + r.inw[20] = bitK !f.dig := by
+    rw [hW 20 (by decide)]; simp only [keccakFlagBit]
+    cases f.dig <;> simp [bitK, CharTwo.add_self_eq_zero]
+  have g4 : 1 + r.inw[10] = bitK !f.nodeL := by
+    rw [hW 10 (by decide)]; simp only [keccakFlagBit]
+    cases f.nodeL <;> simp [bitK, CharTwo.add_self_eq_zero]
+  have e : (keccakRecOf r).gated.map (·.1) = [1 + r.inw[20], 1, 1, 1 + r.inw[8] + r.inw[11],
+      1 + r.inw[10], 1, 1, 1, 1, r.inw[5] + r.inw[6] + r.inw[9] + r.inw[10] + r.inw[11], r.inw[1],
+      r.inw[2], r.inw[4]] := rfl
+  intro y hy
+  have hm : y.1 ∈ (keccakRecOf r).gated.map (·.1) := List.mem_map_of_mem hy
+  rw [e] at hm
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with h | h | h | h | h | h | h | h | h | h | h | h | h <;> rw [h]
+  · rw [g0]; exact bitK_bit _
+  · exact Or.inr rfl
+  · exact Or.inr rfl
+  · rw [hg3]; exact bitK_bit _
+  · rw [g4]; exact bitK_bit _
+  · exact Or.inr rfl
+  · exact Or.inr rfl
+  · exact Or.inr rfl
+  · exact Or.inr rfl
+  · rw [hl]; exact bitK_bit _
+  · rw [hW 1 (by decide)]; exact bitK_bit _
+  · rw [hW 2 (by decide)]; exact bitK_bit _
+  · rw [hW 4 (by decide)]; exact bitK_bit _
 
-/-- A `JUMP` row has the shape, its pushed successor the table's output, and under the residuals
-and the guarantees steps. -/
-theorem jump_opRow (env : Environment K) : OpRow (opcodeComponent jumpTable) env := by
-  set r := (opcodeComponent jumpTable).rowInput env with hr
-  have hx : eval env (varFromOffset JumpRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine opRow_of_assumptions trivial
-    ⟨⟨r.pc, r.fp, (opcodeComponent jumpTable).rowOutput env, r.rbc,
-    busEntry (.jump r.oc r.od r.of),
-    [(r.fp * r.oc, r.rc, #v[r.vcond, 0]), (r.fp * r.od, r.rd, #v[r.vpc, 0]),
-     (r.fp * r.of, r.rf, #v[r.vfp, 0])], []⟩, ?_, rfl, by simp, ?_⟩
-  · have ho : (opcodeComponent jumpTable).rowOutput env = _ :=
-      jump_output_gen _ env (size JumpRow) r hx _ rfl
-    rw [rowSends_mk, jump_sends_gen _ _ _ _ hx _ rfl, ho]
-    simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
-  · intro ha hc hg
-    obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
-    have hs' : JumpRefines (imageOf env.data).2 r
-      ((opcodeComponent jumpTable).rowOutput env) := hs
-    exact ⟨_, rfl, hs'.exec_eq, fun h ↦ absurd rfl h⟩
+/-- **What a `KECCAK` row binds**, under its words, its constraints and its pull guarantees: its
+flag word is a combination's and the row is bound to the image the data names under it
+(`KeccakBound`). -/
+theorem keccak_row_bound (env : Environment K)
+    (ha : (opcodeComponent keccakTable).CircuitAssumptions env)
+    (hc : (opcodeComponent keccakTable).operations.ConstraintsHold env)
+    (hg : (opcodeComponent keccakTable).operations.FullGuarantees env) :
+    KeccakBound (imageOf env.data).2 ((opcodeComponent keccakTable).rowInput env) :=
+  (Component.weakSoundness ha hc hg).1.1
+
+/-- A `KECCAK` row's gates are bits under its words and an instruction's entry. -/
+theorem keccak_opRow_gates (env : Environment K)
+    (ha : (opcodeComponent keccakTable).CircuitAssumptions env)
+    (he : ∃ ins, (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).e = busEntry ins) :
+    ∀ y ∈ (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).gated, y.1 = 0 ∨ y.1 = 1 := by
+  obtain ⟨ins, he⟩ := he
+  have hv : KeccakRowValid ((opcodeComponent keccakTable).rowInput env) := ha
+  generalize (opcodeComponent keccakTable).rowInput env = r at he hv ⊢
+  have hdec : decode (keccakRecOf r).e = some ins := by rw [he]; exact decode_entry ins
+  have hdec' : decode #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4],
+      r.om[5], r.orun, r.ob8, r.otok, r.oout, r.fword, r.imm] = some ins := hdec
+  obtain ⟨f, hf⟩ := keccak_flags_of_decode hdec'
+  exact keccak_gates_bits hv hf
+
+/-- A `KECCAK` row's bytecode coordinates are its instruction's entry. -/
+theorem keccakRecOf_e (r : KeccakRow K) (f : KeccakFlags) (hf : r.fword = keccakFlagWord f) :
+    (keccakRecOf r).e = busEntry (.keccak r.om r.orun r.ob8 r.otok r.oout r.imm f) := by
+  show #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.orun, r.ob8,
+      r.otok, r.oout, r.fword, r.imm] = #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3],
+      r.om[4], r.om[5], r.orun, r.ob8, r.otok, r.oout, keccakFlagWord f, r.imm]
+  rw [hf]
+
+/-- A `KECCAK` moves to the fall-through. -/
+theorem execute_keccak {κ : ℕ} (img : MemoryImage κ) (pc fp : K) (om : Vector K 6)
+    (orun ob8 otok oout imm : K) (f : KeccakFlags) :
+    execute img ⟨pc, fp⟩ (.keccak om orun ob8 otok oout imm f) = some ⟨g * pc, fp⟩ := rfl
+
+/-- A `KECCAK` row steps to the fall-through under its words, its constraints and its pull
+guarantees. -/
+theorem keccak_opRow_step (env : Environment K)
+    (ha : (opcodeComponent keccakTable).CircuitAssumptions env)
+    (hc : (opcodeComponent keccakTable).operations.ConstraintsHold env)
+    (hg : (opcodeComponent keccakTable).operations.FullGuarantees env) :
+    ∃ ins, (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).e = busEntry ins ∧
+      execute (imageOf env.data).2 (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).src
+        ins = some (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).next ∧
+      (ins.opcode ≠ .jump → (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).next =
+        ⟨g * (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).pc,
+          (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).fp⟩) := by
+  obtain ⟨f, hf, -⟩ := keccak_row_bound env ha hc hg
+  generalize (opcodeComponent keccakTable).rowInput env = r at hf ⊢
+  exact ⟨.keccak r.om r.orun r.ob8 r.otok r.oout r.imm f, keccakRecOf_e r f hf,
+    execute_keccak _ _ _ _ _ _ _ _ _ _, fun _ ↦ rfl⟩
+
+/-- **A `KECCAK` row has the shape and, under the guarantees, steps**: it moves to the
+fall-through. Its gates are bits under its words and an instruction's entry. -/
+theorem keccak_opRow (env : Environment K) : OpRow .keccak (opcodeComponent keccakTable) env :=
+  ⟨keccakRecOf ((opcodeComponent keccakTable).rowInput env), keccak_sends_eq env,
+    by simp [keccakRecOf], by
+      rw [keccak_rowInteractions]
+      exact keccak_guarded_gen _ env _ _ (eval_varFromOffset_valueFromOffset ..),
+    keccak_opRow_gates env, keccak_opRow_step env, by simp [keccakRecOf]⟩
 
 /-! ## The guarantees of a row -/
 
@@ -572,7 +587,7 @@ theorem jump_channelOk : ∀ a ∈ (opcodeComponent jumpTable).operations.intera
 theorem keccak_channelOk : ∀ a ∈ (opcodeComponent keccakTable).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  simp only [opcodeComponent, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead,
+  simp only [opcodeComponent, circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead,
     -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
@@ -582,11 +597,15 @@ theorem keccak_channelOk : ∀ a ∈ (opcodeComponent keccakTable).operations.in
 
 variable {prog : LeanIsaProgram} {κ : ℕ}
 
+/-- The opcode of the table at component `j` (`XOR` past the six opcode tables). -/
+def tableOp (j : Fin 8) : Opcode :=
+  [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].getD j .xor
+
 /-- Each of the first six tables of a witness has rows of the opcode-table shape, and every
 interaction it emits is on one of the six channels. -/
 theorem tableAt_opRow (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)) (j : Fin 8)
     (hj : (j : ℕ) < 6) :
-    (∀ env, OpRow (tableAt w j).component env) ∧
+    (∀ env, OpRow (tableOp j) (tableAt w j).component env) ∧
       ∀ a ∈ (tableAt w j).component.operations.interactions, ChannelOk a.channel := by
   rw [tableAt_component]
   fin_cases j
@@ -596,7 +615,8 @@ theorem tableAt_opRow (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)) (
   · exact ⟨deref_opRow, deref_channelOk⟩
   · exact ⟨jump_opRow, jump_channelOk⟩
   · exact ⟨keccak_opRow, keccak_channelOk⟩
-  · exact absurd hj (by decide)
-  · exact absurd hj (by decide)
+  all_goals exact absurd hj (by decide)
 
 end LeanVM.Arithmetization
+
+end

@@ -24,8 +24,9 @@ reference), and a word of the memory by a load through it at offset `0` or a hea
 (`Ref.Ok.hintWords`).
 
 Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a power below
-`maxCells`. The deployed guest has three: `dup_claims` in `main_loop0` and `main_loop1`, and
-`child_defer` in `main_loop4`, each a pointer into `main`'s buffers computed from parameters.
+`maxCells`. In the deployed guest: `dup_claims` in `main_loop0` and `main_loop1`, `child_defer` in
+`main_loop4` and the claims of `claim_list_chain`'s first frame, each a pointer into `main`'s buffers
+computed from or passed as parameters.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -41,7 +42,8 @@ def WitPtrRes : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ S p off len,
       Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram →
-        Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
+        Bridge.ptrOk (Bridge.spine fn.body) (Bridge.armSpines fn.body) p = false →
+          ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
 
 end
 
@@ -65,14 +67,14 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   -- the tree's atoms hold on the reference
-  have hholds : ∀ a, Ev.atom a ∈ I.t.events coreProgram → a.Holds r.img.read σ := by
+  have hholds : ∀ a, Ev.atom a ∈ I.t.events coreProgram → a.Holds r.rd0 σ := by
     intro a ha
     have hv := hHX.covers.valid hHon.toHonest
     rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hv'⟩ | ⟨_, _, hph⟩
     · rw [hIt] at hv' ha
       obtain ⟨fn, hf, -, es, vs, hwk, -, hall, -⟩ := hv'
       rw [events_node hf hwk] at ha
-      exact hall _ ha
+      exact Ev.Holds.toFree (hall _ ha)
     · rw [hIt] at hph; cases hph
   -- in `K`
   have hK : IsInK (σ p) := by

@@ -65,54 +65,58 @@ def toI (q : Column (verifierLayout prog s).stackLog) : Column (leanIsaμ prog s
 
 /-! ## Reading a claim of the program -/
 
+/-- The `KECCAK` table's derived column `k`: the output words, the previous-row words, the index,
+the input words. -/
+def derivedCol (k : Fin 104) : Col := ⟨opIdx 5, ⟨41 + k, by rw [width_keccak]; omega⟩⟩
+
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
-output word, which the layout does not place, is read as the claim on the derived column it names
-(word `column − 116`, at the point, on `τ_KECCAK` variables); every other claim on the stack, at
-its placement (`ColumnClaim.onStack`). -/
+derived column, which the layout does not place, is read as the claim on the instance's derived
+column it names (`column − 107`, at the point, on `τ_KECCAK` variables); every other claim on the
+stack, at its placement (`ColumnClaim.onStack`). -/
 def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) : Prop :=
-  if c.column ∈ keccakOutputColumns then
+  if c.column ∈ keccakVirtualColumns then
     ∃ hl : c.point.length = s.τ 5,
       eval₂Mle ((leanIsaInstance prog s).column (toI prog s q)
-          (outCol ⟨(c.column - 116) % 79, Nat.mod_lt _ (by norm_num)⟩)).values (algebraMap K E)
-        (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
+          (derivedCol ⟨(c.column - 107) % 104, Nat.mod_lt _ (by norm_num)⟩)).values
+        (algebraMap K E) (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
 
-/-- A claim off the output words is read on the stack. -/
-theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ keccakOutputColumns)
+/-- A claim off the derived columns is read on the stack. -/
+theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ keccakVirtualColumns)
     (q : Column (verifierLayout prog s).stackLog) :
     WireHolds prog s c q ↔
       StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q := by
   unfold WireHolds
   rw [ite_eq_right hc]
 
-/-- An output lane is `outCol` of its lane. -/
-theorem eq_outCol_of_isOut {c : Col} (h : IsOut c) :
-    c = outCol ⟨(refCol c - 116) % 79, Nat.mod_lt _ (by norm_num)⟩ := by
+/-- A derived column is `derivedCol` of its index. -/
+theorem eq_derivedCol_of_isDerived {c : Col} (h : IsDerived c) :
+    c = derivedCol ⟨(refCol c - 107) % 104, Nat.mod_lt _ (by norm_num)⟩ := by
   obtain ⟨-, -, -, hv⟩ := refCol_lanes c
   have hp := hv h.isVirtual
   obtain ⟨j, i⟩ := c
   obtain ⟨hj, h1, h2⟩ := h
   simp only at hj h1 h2 hp
   subst hj
-  simp only [outCol, Sigma.mk.injEq, heq_eq_eq, true_and]
+  simp only [derivedCol, Sigma.mk.injEq, heq_eq_eq, true_and]
   ext
   simp only [hp]
   omega
 
 /-- **The wire's reading of a claim on an instance column is the instance's claim**: the program's
 claim on global column `refCol col` at `z` holds of a candidate exactly when the instance's claim on
-`col` holds of its reading, output words included. -/
+`col` holds of its reading, derived columns included. -/
 theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     (q : Column (verifierLayout prog s).stackLog) :
     WireHolds prog s ⟨refCol col, z.toList, v⟩ q ↔
       (⟨col, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds (toI prog s q) := by
-  by_cases ho : IsOut col
-  · have hm : refCol col ∈ keccakOutputColumns := (mem_keccakOutputColumns_pyCol col).mpr ho
-    have he := eq_outCol_of_isOut ho
+  by_cases ho : IsDerived col
+  · have hm : refCol col ∈ keccakVirtualColumns := (mem_keccakVirtualColumns_pyCol col).mpr ho
+    have he := eq_derivedCol_of_isDerived ho
     unfold WireHolds
     rw [ite_eq_left hm]
     simp only
-    generalize hl : (⟨(refCol col - 116) % 79, Nat.mod_lt _ (by norm_num)⟩ : Fin 79) = l at he ⊢
+    generalize hl : (⟨(refCol col - 107) % 104, Nat.mod_lt _ (by norm_num)⟩ : Fin 104) = l at he ⊢
     subst he
     unfold LeanVM.Protocol.ColumnClaim.Holds
     constructor
@@ -120,9 +124,13 @@ theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
       exact h
     · intro h
       exact ⟨by simp; rfl, h⟩
-  · have hm : refCol col ∉ keccakOutputColumns := (mem_keccakOutputColumns_pyCol col).not.mpr ho
+  · have hm : refCol col ∉ keccakVirtualColumns := (mem_keccakVirtualColumns_pyCol col).not.mpr ho
     rw [wireHolds_of_not_mem prog s hm, holds_castColumn (stackLog_verifierLayout prog s)]
     exact onStack_holds_iff prog s col ho z v (toI prog s q)
+
+/- `WireHolds` is read through `wireHolds_of_not_mem` and `wireHolds_iff` only: unfolded, its
+membership test runs the `KECCAK` table's column names. -/
+attribute [irreducible] WireHolds
 
 /-! ## The facts -/
 
@@ -152,16 +160,25 @@ theorem pubPoint_eq (r : E) :
   · simp
   · simp
 
+/-- `wireHolds_iff` on a memory column, at a point of the memory's own variables, its global
+number `n` given by an equation. -/
+theorem wireHolds_memCol (i : Fin 3) (z : Vector E s.logMem) (v : E)
+    (q : Column (verifierLayout prog s).stackLog) (n : ℕ) (hn : n = refCol (memCol i)) :
+    WireHolds prog s ⟨n, z.toList, v⟩ q ↔
+      (⟨memCol i, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds
+        (toI prog s q) := by
+  subst hn
+  exact wireHolds_iff prog s (memCol i) z v q
+
 /-- **The memory claims at the public point** (`pubLayoutHyp`): the program's claim on memory
 column `j < 2` at `(r, 0, …, 0)` holding of a candidate is the instance's claim on `MEM_j` at
 `linePoint r` holding of its reading. -/
 theorem pubLayoutHyp_verifierLayout :
     pubLayoutHyp prog s (verifierLayout prog s) (toI prog s) (WireHolds prog s) := by
   intro j r v q h
-  have hcol : (j.val : ℕ) = refCol (memCol j.castSucc) := by
-    rw [refCol_memCol]; rfl
-  rw [hcol, pubPoint_eq] at h
-  exact (wireHolds_iff prog s (memCol j.castSucc) (PublicInput.linePoint s.logMem_pos r) v q).mp h
+  rw [pubPoint_eq] at h
+  exact (holds_leanIsaWith_some prog s (toI prog s q) (memCol j.castSucc) _ v).mpr
+    ((wireHolds_memCol prog s j.castSucc _ v q j.val (by rw [refCol_memCol]; rfl)).mp h)
 
 end
 end LeanVM.Protocol.EndToEnd.Front

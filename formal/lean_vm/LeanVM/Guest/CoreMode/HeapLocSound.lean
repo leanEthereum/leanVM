@@ -147,14 +147,15 @@ theorem callReq_ok {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} 
 
 variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
-theorem semOf_ok {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
-    (hh : ∀ e ∈ es, e.Holds rd σ) : (semOf sigOf H rd σ f).Ok where
+theorem semOf_ok {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hk : ∀ a, H.kindOk a = true)
+    (hw : Memory.walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) : (semOf sigOf H rd σ f).Ok where
   ns := by
     show Memory.walk σ (bodyC H.dups f.body) ≠ _
     rw [walk_bodyC, hw]; intro h; cases h
   hold := by
     show ∀ e ∈ (Memory.walk σ (bodyC H.dups f.body)).evs, _
     rw [walk_bodyC, hw]; exact hh
+  kd := hk
 
 /-- **Every event's needs are written before it** on a returning path of a walked body, given the rows live at each
 position it runs. -/
@@ -176,7 +177,7 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
   cases s with
   | atom a =>
     subst hev
-    intro x hx
+    rintro - x hx
     unfold Reads at hx
     split at hx
     · rename_i d ptr off
@@ -284,10 +285,11 @@ theorem ret_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.dups
 theorem okBody_spec (h : okBody T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
   obtain ⟨-, W, -⟩ := okBody_wk h
   obtain ⟨-, -, hfa, -, hterm, he, -⟩ := okBody_parts h
+  have hk := entryOk_kind he
   refine ⟨okBody_params h, okBody_loop h, fun hpw _ _ _ _ _ hw hh _ hres _ hgw ↦
-    ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hgw hr hm,
+    ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦ body_good h hpw (semOf_ok hk hw hh) hres hgw hr hm,
       fun hM ↦ ret_of (R := []) W hfa hterm he (okBody_params h) hw hres nofun hM fun _ hr hm ↦
-        body_good h hpw (semOf_ok hw hh) hres hgw hr hm⟩⟩
+        body_good h hpw (semOf_ok hk hw hh) hres hgw hr hm⟩⟩
 
 /-- **`HeapCSpec` from `okSplit`**: each arm's function by its certificate (`armsGo_spec`, `okBody_spec`). -/
 theorem okSplit_spec {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSplit pows sigOf f H Ts = true) :
@@ -397,7 +399,8 @@ theorem okArm_spec {x r : ℕ} (h : okArm T pows sigOf f H x r n ends I = true) 
   obtain ⟨-, W, -⟩ := okArm_wk h
   obtain ⟨hpar, hfa, -, hterm, he⟩ := preBody_parts (okArm_parts h).2.1
   have hroot : ∀ cd ∈ [CCond.arm x r], cd.Holds σ := fun cd hcd ↦ by rw [List.mem_singleton.mp hcd]; exact hx
-  have hG := fun q hr hm ↦ arm_good h hpw hx (semOf_ok (f := selF x r f) hw hh) hres hgw (q := q) hr hm
+  have hG := fun q hr hm ↦
+    arm_good h hpw hx (semOf_ok (f := selF x r f) (entryOk_kind he) hw hh) hres hgw (q := q) hr hm
   exact ⟨reads_of W he hw hres hroot hG, fun hM ↦ ret_of W hfa hterm he hpar hw hres hroot hM hG⟩
 
 /-- **`HeapCSpec` from `okSel`**: on a returning path the dispatch runs, so the selector's word is `g^r` for the

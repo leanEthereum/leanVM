@@ -18,8 +18,7 @@ The tactics and the small bounds every link of the decoder's prices uses:
 * the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
   with the extractor's kit's `powSq_le`);
 * a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
-* an 18-byte value of two cells (`valueOps_le`, `op_mask_le`);
-* a cell's number (`cellNat_le`), a digest of two cells (`digestOfCells_le`) or of two halves
+* a digest of two cells (`digestOfCells_le`) or of two halves
   (`digestFromHalves_le`).
 -/
 
@@ -104,90 +103,6 @@ theorem op_mod_le_128 {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
   simp only [op, opBody, fetch, put, A]
   omega
 
-/-! Primitives on three limbs (`18`-byte values): at most `word`. -/
-
-theorem limbs_le_three {x : ℕ} (h : x < 2 ^ 192) : limbs x ≤ 3 :=
-  (LeanVM.Ram.Lang.limbs_le_iff (by omega)).2 h
-
-theorem op_and_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) :
-    op .bitwiseAnd a b ≤ word := by
-  have := limbs_le_three ha
-  have := limbs_le_three hb
-  have := limbs_le_three (x := a &&& b) (lt_of_le_of_lt Nat.and_le_left ha)
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-theorem op_shr_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) :
-    op .shiftRight a b ≤ word := by
-  have := limbs_le_three ha
-  have := limbs_le_three hb
-  have := limbs_le_three (x := a >>> b) (lt_of_le_of_lt (Nat.shiftRight_le a b) ha)
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-theorem op_shl_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) (h : a <<< b < 2 ^ 192) :
-    op .shiftLeft a b ≤ word := by
-  have := limbs_le_three ha
-  have := limbs_le_three hb
-  have := limbs_le_three h
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-theorem op_add_le_192 {a b : ℕ} (h : a + b < 2 ^ 192) : op .add a b ≤ word := by
-  have := limbs_le_three (x := a) (by omega)
-  have := limbs_le_three (x := b) (by omega)
-  have := limbs_le_three h
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-theorem op_mul_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 64) (h : a * b < 2 ^ 192) :
-    op .multiply a b ≤ word := by
-  have h3 := limbs_le_three ha
-  have h1 : limbs b ≤ 1 := (LeanVM.Ram.Lang.limbs_le_iff (by omega)).2 hb
-  have := limbs_le_three h
-  have := Nat.mul_le_mul h3 h1
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
-
-/-- **An 18-byte value of two cells** (`B1.Sig.valueOf`, as `Decoder.valueOf_eq` compiles it):
-`2^128`, `2^16`, the tail's low two bytes, their place, the sum. -/
-theorem valueOps_le {lo tl : ℕ} (hlo : lo < 2 ^ 128) (htl : tl < 2 ^ 128) :
-    op .shiftLeft 1 128 ≤ word ∧ op .shiftLeft 1 16 ≤ word ∧ op .modulo tl (2 ^ 16) ≤ 30 ∧
-      op .multiply (2 ^ 128) (tl % 2 ^ 16) ≤ word ∧ op .add lo (2 ^ 128 * (tl % 2 ^ 16)) ≤ word := by
-  have hm : tl % 2 ^ 16 < 2 ^ 16 := Nat.mod_lt _ (by norm_num)
-  exact ⟨op_shl_le_192 (by norm_num) (by norm_num) (by rw [Nat.one_shiftLeft]; norm_num),
-    op_shl_le_128 (by norm_num) (by norm_num) (by rw [Nat.one_shiftLeft]; norm_num),
-    op_mod_le_128 htl (by norm_num), op_mul_le_192 (by norm_num) (by omega) (by omega),
-    op_add_le_192 (by omega)⟩
-
-/-- `value_ops lo, tl`: `valueOps_le`'s bounds for the cells `lo`, `tl`, their primitives
-generalized (`bound_ops` would try them on words). -/
-macro "value_ops " lo:term:max ", " tl:term:max : tactic => `(tactic| (
-  obtain ⟨_, _, _, _, _⟩ := valueOps_le (Guest.B1.Sig.cellNat_lt $lo) (Guest.B1.Sig.cellNat_lt $tl)
-  generalize op .shiftLeft 1 128 = v1 at *
-  generalize op .shiftLeft 1 16 = v2 at *
-  generalize op .modulo (Guest.B1.Sig.cellNat $tl) (2 ^ 16) = v3 at *
-  generalize op .multiply (2 ^ 128) (Guest.B1.Sig.cellNat $tl % 2 ^ 16) = v4 at *
-  generalize op .add (Guest.B1.Sig.cellNat $lo) (2 ^ 128 * (Guest.B1.Sig.cellNat $tl % 2 ^ 16)) = v5
-    at *))
-
-/-- An 18-byte value's mask (`BitVec.ofNat 144`), `144` bits wide or less. -/
-theorem op_mask_le {x w : ℕ} (hx : x < 2 ^ 192) (hw : w ≤ 144) :
-    op .bitwiseAnd x (2 ^ w - 1) ≤ word :=
-  op_and_le_192 hx (lt_of_le_of_lt (Nat.sub_le _ _)
-    (lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) hw) (by norm_num)))
-
-/-- `mask_op x, hx, w`: `op_mask_le`'s bound for `x < 2^192` (`hx`) and the width `w`, the
-primitive generalized. -/
-macro "mask_op " x:term:max ", " hx:term:max ", " w:term:max : tactic => `(tactic| (
-  have := op_mask_le (x := $x) (w := $w) $hx (by decide)
-  generalize op .bitwiseAnd $x (2 ^ $w - 1) = v at *))
-
 /-! ## Powers of `g` -/
 
 /-- An array of words. -/
@@ -260,19 +175,6 @@ theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ si
   simp [siteList]
 
 /-! ## Cells' numbers -/
-
-/-- **A cell's number** (`B1.Sig.cellNat`): its two limbs, `2^64` and its product, the sum. -/
-theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127 := by
-  have h0 := Guest.Value.kToNat_lt (x.limb 0)
-  have h1 := Guest.Value.kToNat_lt (x.limb 1)
-  have := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
-  have := op_mul_le_128 (a := 2 ^ 64) (b := Protocol.Verifier.kToNat (x.limb 1)) (by norm_num)
-    (by omega) (by omega)
-  have := op_add_le_128 (a := Protocol.Verifier.kToNat (x.limb 0))
-    (b := 2 ^ 64 * Protocol.Verifier.kToNat (x.limb 1)) (by omega)
-  rw [Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price_eq]
-  link_norm
-  omega
 
 /-- A digest of two cells (`B1.Main.digestOfCells`). -/
 theorem digestOfCells_le (a b : E) :

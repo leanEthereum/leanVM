@@ -10,11 +10,10 @@ module
 public import LeanVM.Guest.B1.Terminal.TermWeight
 import LeanVM.Guest.B1.Exact.ColumnSelector
 import LeanVM.Guest.B1.Exact.RsEqRun
-import LeanVM.Guest.B1.VerifySub.CompleteBTE
+import LeanVM.Guest.B1.Exact.FlatShape
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.B1.VerifySub.H.TermC
+public import LeanVM.Guest.B1.VerifySub.H.TermC
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.VerifySub.H.Kids
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.VerifySub.BoundsB
 import LeanVM.Guest.B1.VerifySub.H.TermCtx
@@ -30,7 +29,7 @@ import LeanVM.Guest.B1.Placement.Kappas
 `cs_completeAtDTBRE`, the prefix chains, `check_opening_terminal_loop0`, `selector_tables` and `ring_switch_weight`
 (`rsw_exactOk`) exact on every valid tree (`KidsDepB.toE`). `check_opening_terminal_completeAtBWE`:
 `check_opening_terminal` complete within its bound by a tree within its weights and also exact (`completeAt_flatDepRBPR`, the terminal's own body without a
-computed hint); `ChildSegs.term_kidBWE`: so on an honest child.
+computed hint); `ChildSegs.term_kidBWE`: so on an honest child, `verify_sub`'s slot `honQ.term`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -120,8 +119,8 @@ theorem selKids_E (κ : ℕ) (hκ : 6 ≤ κ) (D : TermData) (hxl : D.x.length �
     (hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs) (htl : ∀ f, fs (tailKey f) ≤ fs f) :
     KidsDepBPR fs cert κ ((List.range Tables.nCommittedCols).map (selKid D))
       (List.replicate Tables.nCommittedCols Bcs) (List.replicate Tables.nCommittedCols everyE) := by
-  have hpl : (p1Of D.x).length = 39 := p1Of_length (by simp only [termPointCap]; omega)
-  have hpt : (padPoint D.x).length = 39 := padPoint_length (by simp only [termPointCap]; omega)
+  have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
+  have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
   have h : KidsDepBPR fs cert κ ((List.range Tables.nCommittedCols).map (selKid D))
       (List.replicate ((List.range Tables.nCommittedCols).map (selKid D)).length Bcs)
       (List.replicate ((List.range Tables.nCommittedCols).map (selKid D)).length everyE) := by
@@ -149,7 +148,7 @@ theorem selKids_E (κ : ℕ) (hκ : 6 ≤ κ) (D : TermData) (hxl : D.x.length �
 theorem termKids_completeBE (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)
     (hzl : D.zs.length ≤ 34) (hcl : D.chis.length ≤ 34) (hxl : D.x.length ≤ 32)
-    (hτ : D.τ + 5 ≤ 34) (hrl : D.ringPoint.length = D.τ + 5)
+    (hτ : D.τ + 6 ≤ 34) (hrl : D.ringPoint.length = D.τ + 6)
     (hcf : D.coeffs.length = 64) (hgmu : D.gmu = gen ^ D.zs.length)
     (hgz : D.gzcn = gen ^ D.chis.length) (hglm : D.glm = gen ^ D.m) (hgtau : D.gtau = gen ^ D.τ)
     (hm1 : 1 ≤ D.m) (hm : D.m ≤ 32) (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31)
@@ -186,6 +185,8 @@ theorem termKids_completeBE (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D :
     · exact rsw_exactOk
     · exact .free eqc_exactFree
 
+/-- **`check_opening_terminal` complete within `termBound`** by a tree within its weights `termWs` at
+each `ω i` and exact at every node. -/
 theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : TermBases)
     (Lin : Main.Layout)
     {layout : Layout} {bus : BusResult} {claims : List ColumnClaim} {lam : E}
@@ -218,7 +219,8 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
     CompleteAtDTBR fs cert κ fn_idx% «check_opening_terminal» Lin
       (termArgs B rm gmu gzcn glm gtau lamCl inner yr target gm) (Returns [])
       (fun rd t => (∀ i, Budget.WeighsLe coreProgram (ω i)
-        (ω i fn_idx% «check_opening_terminal» + (termWs Weqc W15 Wst Wcs Wrsw i).sum) t) ∧ t.Every (ExactAt coreProgram rd))
+        (ω i fn_idx% «check_opening_terminal» + (termWs Weqc W15 Wst Wcs Wrsw i).sum) t) ∧
+          t.Every (ExactAt coreProgram rd))
       (termBound fs Beqc K15 Bcs Brs) := by
   by_cases hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 Lin
   swap
@@ -228,7 +230,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   obtain ⟨rd0, hl0, hm0⟩ := hex
   have P0 := hpre rd0 hl0 hm0
   simp only [TermPre, termArgs] at P0
-  obtain ⟨hT, hPC, -, hP, hSL, hSL30, hlm1, hlm32, hbus40, hHL, -, hglm, hgtau, -, -, -, hrpl, -, hcfl,
+  obtain ⟨hT, hPC, -, -, hSL, hSL30, hlm1, hlm32, hbus40, hHL, -, hglm, hgtau, -, -, -, hrpl, -, hcfl,
     -, hxl, -, -, hodl, -, hgm⟩ := P0
   have hSL28 : layout.stackLog ≤ 32 := by omega
   obtain ⟨chis, -, hgmu, hchR, hgzc, hchL, -⟩ := hT
@@ -238,26 +240,31 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   have hchis : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex B.chi)) chis :=
     fun rd _ hm => readsAt_transfer hm0 hm hchR fun k hk =>
       hreg _ (Or.inr (Or.inl ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hk _⟩))
-  set kappas := columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights
-    with hkdef
-  set KC := Tables.committedKappas kappas with hKCdef
-  set τ := layout.tableLogHeights.getD opKeccak 0 with hτ
-  have hLdef : layout.stackLog = max Whir.minLogStack (stackOffsets KC).2 := by
-    rw [hSL, placementsOf_snd]
-  have hKClen : KC.length = Tables.nCommittedCols := Tables.committedKappas_length _ hkap
-  have hK : ∀ c < Tables.nCommittedCols, KC.getD c 0 ≤ layout.stackLog := fun c hc ↦ by
-    have := size_le_stackOffsets KC (i := c) (by omega); rw [hLdef]; omega
-  have hO : ∀ c, (stackOffsets KC).1.getD c 0 < 2 ^ layout.stackLog := fun c ↦
-    lt_of_lt_of_le (stackOffsets_lt KC c) (Nat.pow_le_pow_right (by decide) (by rw [hLdef]; omega))
-  have hk5 : kappas.take 5 = [layout.logMemory, layout.logMemory, layout.logMemory,
-      Tables.guestLogBytecode, τ + 5] := kappas_small hHL
-  have hK4 : KC.getD 4 0 = τ + 5 := by
-    rw [committedKappas_small hkap (by decide), ← getD_take_nat (n := 5) (by decide), hk5]; rfl
-  have hK4L := hK 4 (by decide)
-  rw [hK4] at hK4L
-  have hxl40 : x.length ≤ termPointCap := by simp only [termPointCap]; omega
+  -- `D`'s sizes go by `D` alone: unifying them with a second local name evaluates `committedKappas`.
   set D := termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm gtau gm lamCl
     with hD
+  have hKC : D.KC = Tables.committedKappas
+      (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights) := by
+    simp only [hD, termD]
+  have hOF : D.OF = (stackOffsets D.KC).1 := by simp only [hD, termD]
+  have hτD : D.τ = layout.tableLogHeights.getD opKeccak 0 := by simp only [hD, termD]
+  have hLdef : layout.stackLog = max Whir.minLogStack (stackOffsets D.KC).2 := by
+    rw [hSL, placementsOf_snd, hKC]
+  have hKClen : D.KC.length = Tables.nCommittedCols := by
+    rw [hKC]; exact Tables.committedKappas_length _ hkap
+  have hK : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 ≤ layout.stackLog := fun c hc ↦ by
+    have := size_le_stackOffsets D.KC (i := c) (by omega); rw [hLdef]; omega
+  have hO : ∀ c, D.OF.getD c 0 < 2 ^ layout.stackLog := fun c ↦ by
+    rw [hOF]
+    exact lt_of_lt_of_le (stackOffsets_lt D.KC c)
+      (Nat.pow_le_pow_right (by decide) (by rw [hLdef]; omega))
+  have hk5 : (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights).take 5 =
+      [layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode, D.τ + 6] := by
+    rw [hτD]; exact kappas_small hHL
+  have hK4 : D.KC.getD 4 0 = D.τ + 6 := by
+    rw [hKC, committedKappas_small hkap (by decide), ← getD_take_nat (n := 5) (by decide), hk5]; rfl
+  have hK4L := hK 4 (by decide)
+  rw [hK4] at hK4L
   have hst : ∀ rd, LowDef κ rd → MemL rd Lin →
       MemL rd (Tables.stLin B.pt B.pt1 (pt32 x) (pt132 x)) := fun rd hl hm q hq => by
     have P := hpre rd hl hm
@@ -267,21 +274,19 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
     rcases hq with rfl | rfl
     · exact readsAt_take hpt 32
     · exact readsAt_take hpt1 32
-  have f1 : D.τ + 5 ≤ 34 := by show τ + 5 ≤ 34; omega
-  have f2 : D.ringPoint.length = D.τ + 5 := by
-    show ringPoint.length = τ + 5; rw [hrpl]; rfl
+  have f1 : D.τ + 6 ≤ 34 := by omega
+  have f2 : D.ringPoint.length = D.τ + 6 := by
+    show ringPoint.length = D.τ + 6; rw [hrpl, Tables.qkeccakSlotBits_eq, hτD]
   have f3 : D.coeffs.length = 64 := by show coeffs.length = 64; rw [hcfl]; rfl
   have f4 : D.x.length ≤ 32 := by show x.length ≤ 32; omega
   have f7 : D.chis.length ≤ 34 := by show chis.length ≤ 34; omega
   have f8 : D.ood.length ≤ 30 := by show oodPoint.length ≤ 30; omega
   have f9 : D.gm = gen ^ D.ood.length := by show gm = gen ^ oodPoint.length; rw [hgm, hodl]
   have hreg' : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i := by
-    show ∀ i, TermRegion B bus.point.length chis.length τ oodPoint.length i → RegionL Lin i
-    rw [hodl]; exact hreg
-  have hDKC : D.KC = KC := by rw [hKCdef, hkdef, hD]; simp only [termD]
-  have hDOF : D.OF = (stackOffsets KC).1 := by rw [hKCdef, hkdef, hD]; simp only [termD]
+    show ∀ i, TermRegion B bus.point.length chis.length D.τ oodPoint.length i → RegionL Lin i
+    rw [hodl, hτD]; exact hreg
   have hKC31 : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31 := fun c hc => by
-    have := hK c hc; rw [hDKC]; omega
+    have := hK c hc; omega
   refine (completeAt_flatDepRBPR find_term term_not_loop κ Lin _ [] term_body' term_flat term_addrs
     (by decide +kernel)
     [35, 35, 35, 31] (fun _ => termOwn D) (fun _ => ?_)
@@ -303,20 +308,20 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   · refine termKids_completeBE κ hκ Lin D _ hreg' hbus f7 f4 f1 f2 f3 hgmu hgzc hglm hgtau hlm1
       hlm32 hKC31 (fun c hc => ?_)
       (fun rd hl hm => ?_) f8 f9 (fun rd hl hm => ?_) hEqc hL15 hCsF hrs
-    · rw [hDKC, hDOF]
-      exact ⟨lt_of_lt_of_le (hO c) (Nat.pow_le_pow_right (by decide) hSL28),
-        dvd_stackOffset KC (by omega)⟩
+    · refine ⟨lt_of_lt_of_le (hO c) (Nat.pow_le_pow_right (by decide) hSL28), ?_⟩
+      rw [hOF]; exact dvd_stackOffset D.KC (by omega)
     · have P := hpre rd hl hm
       simp only [TermPre, termArgs] at P
-      obtain ⟨⟨chis', hzR, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpt1, -⟩ := P
+      obtain ⟨⟨chis', hzR, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+        hpt1, -⟩ := P
       exact ⟨hzR, hchis rd hl hm, hpt1⟩
     · have P := hpre rd hl hm
       simp only [TermPre, termArgs] at P
-      exact P.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hoz, -⟩ := P
+      exact hoz
   · have P := hpre rd hl hLin
     simp only [TermPre, termArgs] at P
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hgt, -, -, hrp, -, hct, -, -, hpt1, -⟩ :=
-      P
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hgt, -, -, hrp, -, hct, -, -, hpt1, -⟩ := P
     refine termKids_mem Lin D _ outs hB hLin hLo (hst rd hl hLin) ?_ fun q hq => ?_
     · intro q hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -339,22 +344,22 @@ namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
-/-- **The terminal on an honest child, entered, within `termBound` by a tree within its weights and exact.** -/
+/-- **The terminal's slot on an honest child, entered, within `termBound` by a tree within its
+weights and exact.** -/
 theorem term_kidBWE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
-    (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout))
-    (ht : ((S.kids bs sqE).getD 13 noKid pv).taken = true) :
-    CompleteAtDTBR fs cert κ ((S.kids bs sqE).getD 13 noKid pv).f
-      ((S.kids bs sqE).getD 13 noKid pv).Lin ((S.kids bs sqE).getD 13 noKid pv).args
-      ((S.kids bs sqE).getD 13 noKid pv).Out
+    (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (pv : List (List E × Main.Layout))
+    (ht : ((S.honQ bs sqE tk).term pv).taken = true) :
+    CompleteAtDTBR fs cert κ ((S.honQ bs sqE tk).term pv).f ((S.honQ bs sqE tk).term pv).Lin
+      ((S.honQ bs sqE tk).term pv).args ((S.honQ bs sqE tk).term pv).Out
       (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
         t.Every (ExactAt coreProgram rd))
       (termBound fs W.Beqc W.K15 W.Bcs W.Brs) :=
-  S.term_via hbl bs sqE pv ht (fun f L a O ↦ CompleteAtDTBR fs cert κ f L a O
+  S.term_via hbl bs sqE tk pv ht (fun f L a O ↦ CompleteAtDTBR fs cert κ f L a O
     (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
       t.Every (ExactAt coreProgram rd))
     (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
     check_opening_terminal_completeAtBWE κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) (S.fin hbl) W.hEqc W.hL15 W.hCsF
+      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) S.fin W.hEqc W.hL15 W.hCsF
       W.hrs W.ωv W.Weqc W.W15 W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.h15W W.hrswW
 
 end ChildSegs

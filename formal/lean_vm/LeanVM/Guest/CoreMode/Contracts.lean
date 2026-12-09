@@ -166,22 +166,24 @@ theorem ctBase_of_ctB {img : MemoryImage κ} {tab : List HcEnt} {K : Mode.Cert} 
 contract (`CFun.sm` at its own index), if any, over its mode signature in the environment `E0`. -/
 noncomputable def ctOfS (img : MemoryImage κ) (tab : List HcEnt) (E0 : Mode.Env) (T : List CFun) : Mode.Cts := fun t ↦
   match T.find? fun C ↦ C.frame.entry == t with
-  | some C => semCt img E0 C.frame.sig (C.sm C.fn.id) (ctOf img tab t)
+  | some C => semCt img E0 C.frame.sig (C.sm C.fn.id) C.frame.tsig (ctOf img tab t)
   | none => ctOf img tab t
 
 /-- **Core data `Cf` of `K` among the program's core data `T`**: it is the one at its entry, of `K`'s mode signature,
 `K`'s jump table `E0`'s; and each callee its context names by entry is the function of the core data of `T` there, of
-the signature `K`'s environment holds, with the semantic contract `Cf` assumes of it. -/
+the signature `K`'s environment holds, with the semantic contract and the tokens `Cf` assumes of it. -/
 structure CtLink (E0 : Mode.Env) (T : List CFun) (K : Mode.Cert) (Cf : CFun) : Prop where
   own : T.find? (fun C ↦ C.frame.entry == K.F.entry) = some Cf
   fsig : Cf.frame.sig = K.F.sig
   jt : K.E.jtLo = E0.jtLo ∧ K.E.jtHi = E0.jtHi
   callee : ∀ t G f, K.E.sigs.get t = some G → getF Cf.X.ents t = some f →
-    ∃ C, T.find? (fun C ↦ C.frame.entry == t) = some C ∧ C.frame.sig = G ∧ C.fn.id = f ∧ C.sm f = Cf.sm f
+    ∃ C, T.find? (fun C ↦ C.frame.entry == t) = some C ∧ C.frame.sig = G ∧ C.fn.id = f ∧ C.sm f = Cf.sm f ∧
+      C.frame.tsig = Cf.frame.tsigAt t
 
 /-- A contract with a semantic contract reads only the environment's jump table bounds. -/
 theorem semCt_env {img : MemoryImage κ} {E E' : Mode.Env} (h3 : E.jtLo = E'.jtLo) (h4 : E.jtHi = E'.jtHi)
-    (G : Mode.Sig) (S : Option SemC) (base : Option Mode.Ctr) : semCt img E G S base = semCt img E' G S base := by
+    (G : Mode.Sig) (S : Option SemC) (T : TSig) (base : Option Mode.Ctr) :
+    semCt img E G S T base = semCt img E' G S T base := by
   unfold semCt semCtr
   simp only [Mode.entryAbs_congr h3 h4 G]
 
@@ -193,9 +195,9 @@ theorem ctOk_of {img : MemoryImage κ} {tab : List HcEnt} {E0 : Mode.Env} {T : L
   refine ⟨?_, fun t G f hG hf ↦ ?_⟩
   · simp only [ctOfS, hl.own]
     rw [hl.fsig, hb1, semCt_env hl.jt.1 hl.jt.2]
-  · obtain ⟨C, hC, hCs, hCf, hCm⟩ := hl.callee t G f hG hf
+  · obtain ⟨C, hC, hCs, hCf, hCm, hCt⟩ := hl.callee t G f hG hf
     simp only [ctOfS, hC]
-    rw [hCs, hCf, hCm, hb2 t G f hG hf, semCt_env hl.jt.1 hl.jt.2]
+    rw [hCs, hCf, hCm, hCt, hb2 t G f hG hf, semCt_env hl.jt.1 hl.jt.2]
 
 /-- **The core data at an entry**, when no two of `T` share one. -/
 theorem find_entry {T : List CFun} (hn : (T.map (·.frame.entry)).Nodup) {Cf : CFun} (hT : Cf ∈ T) :

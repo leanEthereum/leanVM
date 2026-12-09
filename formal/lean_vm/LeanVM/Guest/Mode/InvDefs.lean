@@ -64,7 +64,7 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- The state with memory `m` and frame `fp`, for the facts that read only those. -/
-def stOf (m : Mem) (fp : ℕ) : St := ⟨m, Dlog.empty, 0, fp, 0, ∅, 0⟩
+def stOf (m : Mem) (fp : ℕ) : St := ⟨m, Dlog.empty, 0, fp, 0, ∅, 0, #[], ∅, none⟩
 
 /-- The signature's termination facts hold at frame `fp`. -/
 def TermAt (m : Mem) (fp : ℕ) (G : Sig) : Prop := ∀ p ∈ G.term, LTF (stOf m fp) p.1 p.2
@@ -99,10 +99,13 @@ def PostAt (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp : ℕ) : Prop :=
   | some c => c.post m fp
   | none => RetAll m fp G
 
+/-- No cell holding a token holds a value, as in the executor's memory until the run ends (`Core.tagged`). -/
+def TokFree (m : Mem) : Prop := ∀ c, (m.tokenOf c).isSome = true → m.get c = none
+
 /-- A loop's iteration in frame `fp` guarantees at its return what the next one, in frame `nx`, does,
 in any memory past `m`. -/
 def Back (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp nx : ℕ) : Prop :=
-  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → PostAt Ct t G m' nx → PostAt Ct t G m' fp
+  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → TokFree m' → PostAt Ct t G m' nx → PostAt Ct t G m' fp
 
 /-- A loop's earlier iteration: its frame. -/
 structure Iter where
@@ -242,7 +245,7 @@ theorem PreAt.congr {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s s' : St} (hm : s
 
 /-- `Back` for a mode contract: the signature's guarantees at the next frame give them at this one. -/
 def BackM (m : Mem) (G : Sig) (fp nx : ℕ) : Prop :=
-  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → RetAll m' nx G → RetAll m' fp G
+  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → TokFree m' → RetAll m' nx G → RetAll m' fp G
 
 theorem Back.mono {Ct : Cts} {t : ℕ} {m m' : Mem} (hle : m ≤ m') {G : Sig} {fp nx : ℕ}
     (h : Back Ct t G m fp nx) : Back Ct t G m' fp nx :=
@@ -342,11 +345,11 @@ theorem Chain.term {Ct : Cts} {m : Mem} {K : Cert} :
 
 /-- **A loop's guarantees at return, down its iterations**: each iteration returns what the next one
 does (`Back`). -/
-theorem Chain.back {Ct : Cts} {m : Mem} {K : Cert} (hwf : m.WF) (hu : m.used ≤ maxCells) :
+theorem Chain.back {Ct : Cts} {m : Mem} {K : Cert} (hwf : m.WF) (hu : m.used ≤ maxCells) (htf : TokFree m) :
     ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct m K its top fp0 → PostAt Ct K.F.entry K.F.sig m top →
       PostAt Ct K.F.entry K.F.sig m fp0
   | [], _, _, h, ht => h ▸ ht
-  | _ :: _, _, _, ⟨h1, h2⟩, ht => Chain.back hwf hu h2 (h1.back m (Mem.le_refl _) hwf hu ht)
+  | _ :: _, _, _, ⟨h1, h2⟩, ht => Chain.back hwf hu htf h2 (h1.back m (Mem.le_refl _) hwf hu htf ht)
 
 end
 

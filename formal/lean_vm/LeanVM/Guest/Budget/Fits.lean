@@ -26,7 +26,7 @@ raw signatures and the blob matrix's rows; the coverage table is `coverageSlots`
 (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le`, the
 sub-multisets of `SignatureClaimsHeld`). At the caps, the words are at most `2^26` and each opcode's instructions at most
 `2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`) and the coverage
-table below `2^23` (`GuestLimits.of_limits`), what `guest_complete_on_acceptable_children` needs.
+table below `2^23` (`GuestLimits.of_limits`), what the executor's completeness on the guest needs (`EndExec.execute_guest_complete`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -64,14 +64,14 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
 
 /-- The log of the bound on each opcode's instructions at the deployed limits' caps. -/
 def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 24 | .jump => 21 | .keccak => 21
+  | .xor => 23 | .mulNative => 24 | .setConstant => 23 | .deref => 24 | .jump => 21 | .keccak => 21
 
 section
 
 variable {s : NodeStatement} {w : NodeWitness}
 
 /-- The fields of `work` the bounds read. -/
-theorem work_fields (held : SignatureClaimsHeld s w) :
+theorem work_fields (held : SignatureClaimsHeld s w) (hno : B1.Main.NoOther w) :
     (work s w).declared = s.claims.xmss.length + s.claims.sphincs.length ∧
       (work s w).coverage = coverageSlots w ∧
       (work s w).rawXmss = w.xmssSignatures.length ∧
@@ -83,7 +83,7 @@ theorem work_fields (held : SignatureClaimsHeld s w) :
       (work s w).childClaims = (w.children.map fun child ↦
         child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ∧
       (work s w).childShapes.length = w.children.length :=
-  ⟨rfl, B1.Main.planSlots_eq held, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
+  ⟨rfl, B1.Main.planSlots_eq held hno, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
 
 /-- The blob matrix checked directly: at most one, of at most `DA_MAX_ROWS` rows (`LeanDa.maxRows`),
 padded to `DA_MAX_ROWS`. -/
@@ -97,29 +97,31 @@ theorem da_le (hlim : DeployedLimitsB s w) :
     exact ⟨le_rfl, hr, by simp [LeanDa.maxRows, LeanDa.logMaxRows]⟩
 
 /-- The coverage table at the caps. -/
-theorem coverageSlots_le (hlim : DeployedLimitsB s w) : coverageSlots w ≤ 2048 + 256 + 2 ^ 17 := by
-  have := hlim.atMost2048Xmss; have := hlim.atMost256Sphincs; have := hlim.atMost2Pow17ChildClaims
+theorem coverageSlots_le (hlim : DeployedLimitsB s w) : coverageSlots w ≤ 2048 + 512 + 2 ^ 17 := by
+  have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs; have := hlim.atMost2Pow17ChildClaims
   unfold coverageSlots
   omega
 
 /-- The declared claims, at most the claims held (`SignatureClaimsHeld`'s sub-multisets). -/
-theorem declared_le (held : SignatureClaimsHeld s w) :
+theorem declared_le (held : SignatureClaimsHeld s w) (hno : B1.Main.NoOther w) :
     s.claims.xmss.length + s.claims.sphincs.length ≤ coverageSlots w := by
-  have h1 := List.Subperm.length_le held.2.2.1
-  have h2 := List.Subperm.length_le held.2.2.2
+  have h1 := List.Subperm.length_le held.2.2.2.2.1
+  have h2 := List.Subperm.length_le held.2.2.2.2.2
+  rw [hno.1] at h1
+  rw [hno.2] at h2
   simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
-    Function.comp_def] at h1 h2
+    Function.comp_def, List.length_nil] at h1 h2
   simp only [coverageSlots, List.sum_map_add]
   omega
 
 /-- **The deployed budget's words at the caps**, a child charged at the largest arm. -/
 theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
     (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 26 := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held hlim.noOtherCells
   obtain ⟨d1, d2, d3⟩ := da_le hlim
-  have := declared_le held; have := coverageSlots_le hlim
+  have := declared_le held hlim.noOtherCells; have := coverageSlots_le hlim
   have := hlim.children_le_sixteen; have := hlim.atMost2Pow17ChildClaims
-  have := hlim.atMost2048Xmss; have := hlim.atMost256Sphincs
+  have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
   simp only [End.Linear.eval, Count.deployedWords, deployedBvMax] at hb ⊢
   omega
@@ -128,11 +130,11 @@ theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
 largest arm. -/
 theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (op : Opcode) :
     (Count.deployedInstrs op).eval (work s w) ≤ 2 ^ instrLog op := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held hlim.noOtherCells
   obtain ⟨d1, d2, d3⟩ := da_le hlim
-  have := declared_le held; have := coverageSlots_le hlim
+  have := declared_le held hlim.noOtherCells; have := coverageSlots_le hlim
   have := hlim.children_le_sixteen; have := hlim.atMost2Pow17ChildClaims
-  have := hlim.atMost2048Xmss; have := hlim.atMost256Sphincs
+  have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs
   have hb := shapes_sum_le (ps := (work s w).childShapes) (Count.deployedInstrs op).childShape
     (childShape_le_childMax op)
   cases op <;>

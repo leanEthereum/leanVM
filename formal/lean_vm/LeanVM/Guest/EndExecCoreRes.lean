@@ -15,6 +15,7 @@ public import LeanVM.Guest.EndExecCoreSplit
 import LeanVM.Guest.CoreMode.Fam.ResExp
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.Fam.Path
 import LeanVM.Guest.B1.Sig.Decide
 import Clean.Circuit.Basic
 import Mathlib.RingTheory.SimpleRing.Principal
@@ -33,6 +34,9 @@ its arms (`topSels_sound`).
 dereferences, has `e < 2^28`.
 
 `EndExecCoreSplit`'s `splitRes_sound`: a split `g`-power's residuals from its bits on the instance's path.
+
+`pathRc_sound` (`path`): a range check among the atoms of the path the branch conditions name, from those atoms
+being the path's events (`Res.pathAtoms_evs`).
 
 `resFam_inst`: at an honest instance (a `node` of the honest tree), in a frame holding its parameters
 whose entry runs' exponent cells are powers, every residual of a family holds at its valuation; `resOk_inst`: every residual of a heap certificate whose residuals are of families
@@ -55,7 +59,7 @@ theorem ltF_of_pow {σ : Val} {x n e : ℕ} (hn : n < capE) (he : e < n) (hσ : 
 
 /-- A word read at offset `0` through `p` (on a memory of at most `2^28` words) is `p = g^i`, `i < 2^μ`. -/
 theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
-    (hh : ∀ a ∈ as, a.Holds Lm.read σ) {p : V} (h : CoreMode.expDiff.expLd as p = true) :
+    (hh : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) {p : V} (h : CoreMode.expDiff.expLd as p = true) :
     ∃ i < 2 ^ μ, σ p = ofK (addressOfIndex i) := by
   simp only [CoreMode.expDiff.expLd, List.any_eq_true] at h
   obtain ⟨a, ha, hl⟩ := h
@@ -73,7 +77,7 @@ theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val}
 /-- **A quotient of two dereferenced addresses** (`exp`): `x = g^e`, `e < 2^62`, and `q = b·x` with
 `b`, `q` addresses of a memory of at most `2^28` words make `e` their difference, below `2^28`. -/
 theorem exp_lt {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
-    (hh : ∀ a ∈ as, a.Holds Lm.read σ) {x e : ℕ} (he : e < 2 ^ 62) (hσx : σ (V.n x) = ofK (Parameters.g ^ e))
+    (hh : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) {x e : ℕ} (he : e < 2 ^ 62) (hσx : σ (V.n x) = ofK (Parameters.g ^ e))
     (hd : CoreMode.expDiff as (V.n x) = true) : e < 2 ^ 28 := by
   simp only [CoreMode.expDiff, List.any_eq_true] at hd
   obtain ⟨a, ha, hm⟩ := hd
@@ -99,7 +103,7 @@ theorem exp_lt {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as
 /-- A `DEREF` through `p` at offset `0` (`load` or `touch`) on a memory of at most `2^28` words: `p = g^i`,
 `i < 2^μ`. -/
 theorem derefAt_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
-    (hh : ∀ a ∈ as, a.Holds Lm.read σ) {p : V} (h : CoreMode.derefAt as p = true) :
+    (hh : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) {p : V} (h : CoreMode.derefAt as p = true) :
     ∃ i < 2 ^ μ, σ p = ofK (addressOfIndex i) := by
   simp only [CoreMode.derefAt, List.any_eq_true] at h
   obtain ⟨a, ha, hl⟩ := h
@@ -168,7 +172,7 @@ theorem bitPow_sound {rd : Reader} {σ : Val} {as : List Atom} (hh : ∀ a ∈ a
 /-- **An exponent's bound** (`expM`): `x = g^e`, `e ≤ M`, from atoms that hold on a memory of at most `2^28`
 words. -/
 theorem expM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
-    (hh : ∀ a ∈ as, a.Holds Lm.read σ) : ∀ (f : ℕ) (x : V) {M : ℕ}, CoreMode.expM as f x = some M →
+    (hh : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) : ∀ (f : ℕ) (x : V) {M : ℕ}, CoreMode.expM as f x = some M →
       ∃ e ≤ M, σ x = ofK (addressOfIndex e)
   | 0, x, M, h => by simp [CoreMode.expM] at h
   | f + 1, x, M, h => by
@@ -220,7 +224,7 @@ theorem expM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val}
 the function whose events hold on a memory of at most `2^28` words, its frame's parameter cells holding
 its parameters and its entry runs' exponent cells powers of `g` (`ExpW`). -/
 theorem resLt_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {xc : List ℕ} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {fp : ℕ}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {fp : ℕ}
     (hx : CoreMode.ExpW Lm xc fp)
     (hpar : ∀ k < fn.params.length, CoreMode.Rd Lm fp (2 + k) = some (σ (V.n k))) {x n : ℕ}
     (h : resFam fn xc (.lt (.val x) (.num n)) = true) : (CRes.lt (.val x) (.num n)).Holds σ := by
@@ -230,7 +234,7 @@ theorem resLt_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn}
   · split at h
     · rename_i N hN
       simp only [decide_eq_true_eq] at h
-      have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+      have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
       obtain ⟨e, he, hσ⟩ := rcBound_sound (by omega) Lm hall hN
       exact ltF_of_pow (e := e) hn (by omega) (by rw [hσ, Value.gen_pow_eq_ofK])
     · cases h
@@ -240,27 +244,27 @@ theorem resLt_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn}
     exact ltF_of_pow (e := e) hn (by omega) hσ
   · obtain ⟨e, he, hr⟩ := hx _ hxc
     have hσx : σ (V.n x) = ofK (Parameters.g ^ e) := Option.some.inj ((hpar x hxp).symm.trans hr)
-    have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+    have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     have := exp_lt hμ Lm hall he hσx hd
     exact ltF_of_pow (e := e) hn (by omega) hσx
   · obtain ⟨M, hM, hMn⟩ : ∃ M, CoreMode.expM (Res.topAtoms fn.body) CoreMode.expFuel (V.n x) = some M ∧ M < n := by
       cases hm : CoreMode.expM (Res.topAtoms fn.body) CoreMode.expFuel (V.n x) with
       | none => simp [hm] at hM
       | some M => simp only [hm, Option.any_some, decide_eq_true_eq] at hM; exact ⟨M, rfl, hM⟩
-    have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+    have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨e, he, hσ⟩ := expM_sound hμ Lm hall _ _ hM
     exact ltF_of_pow (e := e) hn (by omega) hσ
 
 /-- **The `rcv` family holds** (`e(x) < e(p·g)`, `x` range checked against `p`) at a valuation along a returning
 path of the function whose events hold on a memory of at most `2^28` words. -/
 theorem resLtM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {xc : List ℕ} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {x : ℕ} {c : CoreMode.CCell}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {x : ℕ} {c : CoreMode.CCell}
     (h : resFam fn xc (.lt (.val x) (.mono c)) = true) : (CRes.lt (.val x) (.mono c)).Holds σ := by
   simp only [resFam] at h
   split at h
   · rename_i p hb ho
     obtain ⟨a, ha, hm⟩ := List.any_eq_true.mp h
-    have hal : a.Holds Lm.read σ := hh _ (topAtoms_on_path hw ha)
+    have hal : a.Holds (Reader.freeOf Lm.read) σ := hh _ (topAtoms_on_path hw ha)
     cases a with
     | rangeCheck x' y t1 t2 k =>
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
@@ -292,9 +296,9 @@ theorem resLtM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
 path of the function whose events hold on a memory of at most `2^28` words: `x = g^i`, the check's other factor
 `g^j`, so `p = g^(i + j + 1)`. -/
 theorem resLtV_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {xc : List ℕ} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {x p : ℕ}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {x p : ℕ}
     (h : resFam fn xc (.lt (.val x) (.val p)) = true) : (CRes.lt (.val x) (.val p)).Holds σ := by
-  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   simp only [resFam, List.any_eq_true] at h
   obtain ⟨a, ha, hm⟩ := h
   cases a with
@@ -332,7 +336,7 @@ theorem resLtV_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
 
 /-- **A product's bound from the top-level atoms holds** (`CoreMode.topProd`): `Π xᵢ^aᵢ = g^e`, `e ≤ Σ aᵢ·Mᵢ`. -/
 theorem topProd_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val}
-    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ) : ∀ {bs : List (ℕ × ℕ)} {M : ℕ},
+    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ) : ∀ {bs : List (ℕ × ℕ)} {M : ℕ},
       CoreMode.topProd fn bs = some M → ∃ e ≤ M, CoreMode.prodW (vw σ) bs = ofK (addressOfIndex e)
   | [], M, h => by
     simp only [CoreMode.topProd, Option.some.injEq] at h
@@ -360,7 +364,7 @@ theorem topProd_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : F
 of `m` arms, `m + c ≤ n`, or range checked against `g^(N - 1)`, `N + c ≤ n`) at a valuation along a returning path
 of the function whose events hold on a memory of at most `2^28` words. -/
 theorem resSelM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {xc : List ℕ} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ)
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ)
     {c : CoreMode.CCell} {n : ℕ} (h : resFam fn xc (.lt (.mono c) (.num n)) = true) :
     (CRes.lt (.mono c) (.num n)).Holds σ := by
   obtain ⟨cb, k⟩ := c
@@ -373,7 +377,7 @@ theorem resSelM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : F
     | none => simp [hP] at hM
     | some M =>
       simp only [hP, Option.any_some, decide_eq_true_eq] at hM
-      have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+      have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
       obtain ⟨e, he, hp⟩ := topProd_sound hμ Lm hall hP
       refine ⟨e + k, n, ?_, CoreMode.rep_const hn, by omega⟩
       simp only [idxC, CoreMode.CCell.valW]
@@ -397,7 +401,7 @@ theorem resSelM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : F
     · split at h
       · rename_i N hN
         simp only [decide_eq_true_eq] at h
-        have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+        have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
         obtain ⟨e, he, hσ⟩ := rcBound_sound (by omega) Lm hall hN
         exact fin e (by omega) (by rw [hσ, Value.gen_pow_eq_ofK]) hn
       · cases h
@@ -549,10 +553,10 @@ theorem nzAtoms_on_path {σ : Val} {c : V} (hc : σ c ≠ 0) : ∀ {ss : List St
 returning path whose events hold on a memory of at most `2^28` words: `x = g^e` and `y = x·g^off = g^(e + off)`
 range checked, `e ≠ 0` (else `k = y + g^off = 0`), `v·g = 1`, so `x·v·g^off = g^(e + off - 1)`. -/
 theorem negPair_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {k x v off n : ℕ}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {k x v off n : ℕ}
     (hk : σ (V.n k) ≠ 0) (h : CoreMode.negPair fn k x v off n = true) :
     ∃ y, σ (V.n x) * σ (V.n v) * ofK (addressOfIndex off) = ofK (addressOfIndex y) ∧ y < n := by
-  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   simp only [CoreMode.negPair, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Option.isSome_iff_exists] at h
   obtain ⟨⟨⟨hoff, N1, hN1⟩, ⟨av, hav, hv⟩⟩, ⟨aa, haa, hadd⟩⟩ := h
   -- `x = g^e`
@@ -642,9 +646,9 @@ theorem negPair_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : F
 /-- **An arm's exponent bound holds** (`CoreMode.armM`) where its condition is nonzero, along a returning path whose
 events hold on a memory of at most `2^28` words (`nzAtoms_on_path`, `rcBound_sound`, `expM_sound`). -/
 theorem armM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {k x M : ℕ}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {k x M : ℕ}
     (hk : σ (V.n k) ≠ 0) (h : CoreMode.armM fn k x = some M) : ∃ e ≤ M, σ (V.n x) = ofK (addressOfIndex e) := by
-  have hall : ∀ a ∈ CoreMode.nzAtoms (V.n k) fn.body, a.Holds Lm.read σ :=
+  have hall : ∀ a ∈ CoreMode.nzAtoms (V.n k) fn.body, a.Holds (Reader.freeOf Lm.read) σ :=
     fun a ha ↦ hh _ (nzAtoms_on_path hk hw ha)
   unfold CoreMode.armM at h
   split at h
@@ -656,7 +660,7 @@ theorem armM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} 
 
 /-- **An arm's bound of a product holds** (`CoreMode.armProd`): `Π xᵢ^aᵢ = g^e`, `e ≤ Σ aᵢ·Mᵢ`. -/
 theorem armProd_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {k : ℕ}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {k : ℕ}
     (hk : σ (V.n k) ≠ 0) : ∀ {bs : List (ℕ × ℕ)} {M : ℕ}, CoreMode.armProd fn k bs = some M →
       ∃ e ≤ M, CoreMode.prodW (vw σ) bs = ofK (addressOfIndex e)
   | [], M, h => by
@@ -681,10 +685,125 @@ theorem armProd_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : F
         rw [h1, h2, hpw, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_mul, ← pow_add,
           mul_comm e1 a]
 
+/-- **The atoms of the arm a zero condition takes** (`CoreMode.zAtoms`) are on a returning path. -/
+theorem zAtoms_on_path {σ : Val} {c : V} (hc : σ c = 0) : ∀ {ss : List Stmt} {es : List Ev} {vs : List V},
+    walk σ ss = .ret es vs → ∀ {a : Atom}, a ∈ CoreMode.zAtoms c ss → Ev.atom a ∈ es
+  | [], _, _, _, _, h => by simp [CoreMode.zAtoms] at h
+  | s :: ss, es, vs, hw, a, ha => by
+    simp only [CoreMode.zAtoms, List.mem_append] at ha
+    rcases ha with ha | ha
+    · cases s with
+      | ite c' z n =>
+        simp only at ha
+        split_ifs at ha with hcn
+        · obtain ⟨rfl, hn⟩ := hcn
+          obtain ⟨es1, es2, h1, -, rfl⟩ := Res.walk_cons_noRet (by rw [← Memory.noRetR_eq]; exact hn) hw
+          simp only [walk1, hc, ↓reduceIte] at h1
+          cases hz : walk σ z with
+          | fall esz =>
+            rw [hz] at h1
+            simp only [Out.pre, Out.fall.injEq] at h1
+            subst h1
+            exact List.mem_append_left _ (List.mem_cons_of_mem _ (topAtoms_on_fall hz ha))
+          | ret _ _ => rw [hz] at h1; cases h1
+          | stuck => rw [hz] at h1; cases h1
+        · simp at ha
+      | _ => simp at ha
+    · split_ifs at ha with hn
+      · obtain ⟨es1, es2, -, h2, rfl⟩ := Res.walk_cons_noRet (by rw [← Memory.noRetR_eq]; exact hn) hw
+        exact List.mem_append_right _ (zAtoms_on_path hc h2 ha)
+      · simp at ha
+
+/-- **The atoms the branch conditions give** (`CoreMode.condAtoms`) are on a returning path where the conditions
+hold. -/
+theorem condAtoms_on_path {fn : Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
+    {cs : List CoreMode.CCond} (hcs : ∀ c ∈ cs, c.Holds σ) {a : Atom} (ha : a ∈ CoreMode.condAtoms fn cs) :
+    Ev.atom a ∈ es := by
+  simp only [CoreMode.condAtoms, List.mem_append, List.mem_flatMap] at ha
+  rcases ha with ha | ⟨c, hc, ha⟩
+  · exact topAtoms_on_path hw ha
+  · cases c with
+    | zero k => exact zAtoms_on_path (hcs _ hc) hw ha
+    | nonzero k => exact nzAtoms_on_path (hcs _ hc) hw ha
+    | arm _ _ => simp at ha
+
+/-- **A product's bound, positive** (`CoreMode.topProd`): `Π xᵢ^aᵢ = g^e`, `e ≤ Σ aᵢ·Mᵢ`, and `0 < e` when a base
+`x ≠ 1` has `a > 0`. -/
+theorem topProd_pos {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val}
+    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ) : ∀ {bs : List (ℕ × ℕ)} {M : ℕ},
+      CoreMode.topProd fn bs = some M → ∃ e ≤ M, CoreMode.prodW (vw σ) bs = ofK (addressOfIndex e) ∧
+        ∀ p ∈ bs, 0 < p.2 → σ (V.n p.1) ≠ 1 → 0 < e
+  | [], M, h => by
+    simp only [CoreMode.topProd, Option.some.injEq] at h
+    subst h
+    exact ⟨0, le_rfl, by simp [CoreMode.prodW, addressOfIndex], by simp⟩
+  | (x, a) :: bs, M, h => by
+    simp only [CoreMode.topProd] at h
+    cases hx : CoreMode.expM (Res.topAtoms fn.body) CoreMode.expFuel (V.n x) with
+    | none => simp [hx] at h
+    | some Mx =>
+      cases hb : CoreMode.topProd fn bs with
+      | none => simp [hx, hb] at h
+      | some Mb =>
+        simp only [hx, hb, Option.bind_some, Option.map_some, Option.some.injEq] at h
+        subst h
+        obtain ⟨e1, he1, h1⟩ := expM_sound hμ Lm hall _ _ hx
+        obtain ⟨e2, he2, h2, hpos⟩ := topProd_pos hμ Lm hall hb
+        refine ⟨a * e1 + e2, Nat.add_le_add (Nat.mul_le_mul_left a he1) he2, ?_, fun p hp ha hne ↦ ?_⟩
+        · have hpw : ∀ (y : K) (n : ℕ), ofK y ^ n = ofK (y ^ n) := fun y n ↦ (map_pow (algebraMap K E) y n).symm
+          simp only [CoreMode.prodW, vw]
+          rw [h1, h2, hpw, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_mul, ← pow_add,
+            mul_comm e1 a]
+        · rcases List.mem_cons.mp hp with rfl | hp
+          · dsimp only at ha hne
+            have : e1 ≠ 0 := by
+              rintro rfl
+              apply hne
+              rw [h1, show addressOfIndex 0 = 1 from pow_zero _]
+              exact map_one (algebraMap K E)
+            have : 0 < a * e1 := Nat.mul_pos ha (Nat.pos_of_ne_zero this)
+            omega
+          · have := hpos p hp ha hne
+            omega
+
+/-- **The `nzLo` arm of the `neg` family holds** where its branch condition `k` is nonzero: `k = x + 1` (so `x ≠ 1`)
+on the path, `Π xᵢ^aᵢ = g^e` with `0 < e` (`topProd_pos`), so `j ≤ off < e + off`. -/
+theorem nzLo_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ)
+    {cs : List CoreMode.CCond} (hcs : ∀ c ∈ cs, c.Holds σ) {k j : ℕ} (hk : σ (V.n k) ≠ 0) {c : CoreMode.CCell}
+    (h : CoreMode.nzLo fn k j cs c = true) : LtF (vw σ) (idxC (.num j)) c := by
+  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+  have hca : ∀ a ∈ CoreMode.condAtoms fn cs, a.Holds (Reader.freeOf Lm.read) σ :=
+    fun a ha ↦ hh _ (condAtoms_on_path hw hcs ha)
+  obtain ⟨cb, off⟩ := c
+  simp only [CoreMode.nzLo, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+  obtain ⟨⟨hj, hM⟩, aa, haa, hadd⟩ := h
+  cases hP : CoreMode.topProd fn cb with
+  | none => simp [hP] at hM
+  | some M =>
+    simp only [hP, Option.any_some, decide_eq_true_eq] at hM
+    obtain ⟨e, he, hp, hpos⟩ := topProd_pos hμ Lm hall hP
+    cases aa with
+    | add d x o =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hadd
+      obtain ⟨⟨rfl, ho⟩, p, hpb, hpx, hpa⟩ := hadd
+      have hσo : σ o = 1 := hca _ (EndExec.constOf_sound ho)
+      have hσk : σ (V.n k) = σ x + σ o := hca _ haa
+      have hx1 : σ (V.n p.1) ≠ 1 := by
+        intro h1
+        apply hk
+        rw [hσk, hσo, ← hpx, h1, CharTwo.add_self_eq_zero]
+      have he0 := hpos p hpb hpa hx1
+      refine ⟨j, e + off, CoreMode.rep_const (by omega), ?_, by omega⟩
+      simp only [CoreMode.CCell.valW]
+      rw [hp, ← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add]
+      exact rep_of (by omega)
+    | _ => simp at hadd
+
 /-- **The `neg` family holds** where its branch condition does (`CoreMode.negFam`): `negPair`'s, and the bounds the arm
 the condition takes gives (`armM_sound`, `armProd_sound`). -/
 theorem negFam_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {cs : List CoreMode.CCond}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {cs : List CoreMode.CCond}
     (hcs : ∀ c ∈ cs, c.Holds σ) : ∀ {r : CRes}, CoreMode.negFam fn cs r = true → r.Holds σ
   | .lt (.mono c) (.num n), h => by
     simp only [CoreMode.negFam, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
@@ -737,9 +856,85 @@ theorem negFam_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
         obtain ⟨e, he, hσ⟩ := armM_sound hμ Lm hw hh hk hM
         exact ltF_of_pow (e := e) hn (by omega) hσ
     | _ => simp at hc
-  | .lt (.val _) (.val _), h | .lt (.val _) (.mono _), h | .lt (.num _) _, h | .lt (.mono _) (.val _), h
+  | .lt (.num j) (.mono c), h => by
+    simp only [CoreMode.negFam, List.any_eq_true] at h
+    obtain ⟨cd, hcd, hc⟩ := h
+    cases cd with
+    | nonzero k => exact nzLo_sound hμ Lm hw hh hcs (hcs _ hcd) hc
+    | _ => simp at hc
+  | .lt (.num j) (.val x), h => by
+    simp only [CoreMode.negFam, List.any_eq_true] at h
+    obtain ⟨cd, hcd, hc⟩ := h
+    cases cd with
+    | nonzero k =>
+      exact nzLo_sound hμ Lm hw hh hcs (hcs _ hcd) hc
+    | _ => simp at hc
+  | .lt (.val _) (.val _), h | .lt (.val _) (.mono _), h | .lt (.num _) (.num _), h | .lt (.mono _) (.val _), h
   | .lt (.mono _) (.mono _), h | .nz _, h | .sub _ _, h | .subR _ _, h | .subP _ _, h | .under _ _, h => by
     simp [CoreMode.negFam] at h
+
+/-- **`rcGen` holds** of atoms that hold on a memory of at most `2^28` words: `x = g^i`, the check's other factor
+`g^j`, so `p = g^(i + j + 1)`. -/
+theorem rcGen_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
+    (hall : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) {x p : ℕ} (h : CoreMode.rcGen as x p = true) :
+    (CRes.lt (.val x) (.val p)).Holds σ := by
+  simp only [CoreMode.rcGen, List.any_eq_true] at h
+  obtain ⟨a, ha, hm⟩ := h
+  cases a with
+  | rangeCheck x' y t1 t2 k =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hm
+    obtain ⟨rfl, b, hb, hbm⟩ := hm
+    obtain ⟨⟨hxK, hxr⟩, hk, ⟨hyK, hyr⟩⟩ := hall _ ha
+    obtain ⟨i, hi, hσx⟩ := Exec.deref0_addr (by omega) hxK hxr
+    obtain ⟨j, hj, hσy⟩ := Exec.deref0_addr (by omega) hyK hyr
+    have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
+    have hcap : (2 : ℕ) ^ 28 + 2 ^ 28 + 1 < capE := by unfold capE; norm_num
+    cases b with
+    | mul p' k' w =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hbm
+      obtain ⟨⟨rfl, rfl⟩, hw'⟩ := hbm
+      split at hw'
+      · rename_i w' hc
+        simp only [decide_eq_true_eq] at hw'
+        subst hw'
+        have hσw : σ w = ofK (addressOfIndex 1) := hall _ (EndExec.constOf_sound hc)
+        have hmul : σ (V.n p) = σ k' * σ w := hall _ hb
+        have hσp : σ (V.n p) = ofK (addressOfIndex (i + j + 1)) := by
+          rw [hmul, hk, hσx, hσy, hσw, ← ofK_mul, ← ofK_mul]
+          congr 1
+          simp only [addressOfIndex, ← pow_add]
+        refine ⟨i, i + j + 1, ?_, ?_, by omega⟩
+        · simp only [idxC, CoreMode.valW_baseC, vw, hσx]
+          exact rep_of (by omega)
+        · simp only [idxC, CoreMode.valW_baseC, vw, hσp]
+          exact rep_of (by omega)
+      · cases hw'
+    | _ => simp at hbm
+  | _ => simp at hm
+
+/-- **The `path` family holds** where its branch conditions do (`CoreMode.pathRc`): along a returning path whose events
+hold on a memory of at most `2^28` words, the atoms of the path the conditions name are among its events. -/
+theorem pathRc_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {cs : List CoreMode.CCond}
+    (hcs : ∀ c ∈ cs, c.Holds σ) : ∀ {r : CRes}, CoreMode.pathRc fn cs r = true → r.Holds σ
+  | .lt (.val x) (.val p), h => by
+    simp only [CoreMode.pathRc, List.any_eq_true, List.mem_cons, List.not_mem_nil, or_false] at h
+    obtain ⟨g, hg, hq⟩ := h
+    split at hq
+    · rename_i q hc
+      have hg' : ∀ c ∈ g, c.Holds σ := by
+        rcases hg with rfl | rfl
+        · exact hcs
+        · exact fun c hc' ↦ hcs c (List.mem_reverse.mp hc')
+      have hns : walk σ fn.body ≠ .stuck := by rw [hw]; simp
+      have hall : ∀ a ∈ Res.pathAtoms fn.body q, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ by
+        have := Res.pathAtoms_evs _ _ hns (CoreMode.condPath_taken hc hg') a ha
+        rw [hw] at this
+        exact hh _ this
+      exact rcGen_sound hμ Lm hall hq
+    · cases hq
+  | .lt (.val _) (.num _), h | .lt (.val _) (.mono _), h | .lt (.num _) _, h | .lt (.mono _) _, h | .nz _, h
+  | .sub _ _, h | .subR _ _, h | .under _ _, h | .subP _ _, h => by simp [CoreMode.pathRc] at h
 
 /-- **A residual of a family holds** at an honest instance's valuation, in a frame `fp` holding its
 parameters whose entry runs' exponent cells are powers of `g` (`ExpW`). -/
@@ -766,11 +961,14 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     exact resSelN_sound hw h
   | .under cs r', h => fun hcs ↦ by
     simp only [resFam, Bool.or_eq_true] at h
-    rcases h with h | h
+    rcases h with (h | h) | h
     · exact resFam_inst hr hI ht hf hx hpar r' h
     · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
       obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
       exact negFam_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
+    · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
+      obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
+      exact pathRc_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
   | .subR q r', h => by
     simp only [resFam, Bool.or_eq_true] at h
     rcases h with h | h
@@ -810,7 +1008,7 @@ variable {r : Ref} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : Li
 
 /-- **A value of an exponent fact** (`expQ1`) is `g^e` below its bound, at an instance with the facts. -/
 theorem expQ1_sound (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn)
-    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ) {x : V} {b : ℕ} (h : CoreMode.expQ1 fn x = some b) :
+    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ) {x : V} {b : ℕ} (h : CoreMode.expQ1 fn x = some b) :
     ∃ e < b, σ x = gen ^ e := by
   unfold CoreMode.expQ1 at h
   obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
@@ -834,7 +1032,7 @@ theorem expQ1_sound (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids) (hf : core
         obtain rfl := Option.some.inj hcf
         rw [ho] at hH
         obtain ⟨e, he, hld⟩ := hH
-        have hx : (Atom.load x p k).Holds r.img.read σ := hall _ (loadAt_mem hl)
+        have hx : (Atom.load x p k).Holds r.rd0 σ := hall _ (loadAt_mem hl)
         exact ⟨e, he, loadHolds_det hx hld⟩
   · simp [hn] at hcf
 
@@ -854,7 +1052,7 @@ theorem expVal_sound (hV : ExpVQ I) (ht : I.t = .node f σ bufs kids) (hf : core
 /-- **A value of an exponent fact** (`expQ0`) is `g^e` below its bound. -/
 theorem expQ0_sound (hV : ExpVQ I) (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids)
     (hf : coreProgram.find? f = some fn)
-    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ) {x : V} {b : ℕ} (h : CoreMode.expQ0 fn x = some b) :
+    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ) {x : V} {b : ℕ} (h : CoreMode.expQ0 fn x = some b) :
     ∃ e < b, σ x = gen ^ e := by
   unfold CoreMode.expQ0 at h
   rcases h1 : CoreMode.expQ1 fn x with _ | b'
@@ -868,7 +1066,7 @@ theorem expQ0_sound (hV : ExpVQ I) (hE : ExpQ r I) (ht : I.t = .node f σ bufs k
 below its bound. -/
 theorem expQB_sound (hV : ExpVQ I) (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids)
     (hf : coreProgram.find? f = some fn)
-    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ) {x : V} {b : ℕ} (h : CoreMode.expQB fn x = some b) :
+    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ) {x : V} {b : ℕ} (h : CoreMode.expQB fn x = some b) :
     ∃ e < b, σ x = gen ^ e := by
   unfold CoreMode.expQB at h
   rcases h1 : CoreMode.expQ0 fn x with _ | b'
@@ -920,7 +1118,7 @@ theorem rep_mono_gen {x c e : ℕ} (hσ : σ (V.n x) = gen ^ e) (h : e + c < cap
 
 /-- **A dimension fact's word** (`dimLt`): `x = g^e` and `p = g^m`, `e + t < m + u`, both below `2^34`. -/
 theorem dimLt_sound (hD : DimQ r I) (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn)
-    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ) {x p t u : ℕ}
+    (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ) {x p t u : ℕ}
     (h : CoreMode.dimLt fn (V.n x) t (V.n p) u = true) :
     ∃ e m, σ (V.n x) = gen ^ e ∧ σ (V.n p) = gen ^ m ∧ e + t < m + u ∧ m + u < 2 ^ 34 := by
   simp only [CoreMode.dimLt, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
@@ -932,13 +1130,13 @@ theorem dimLt_sound (hD : DimQ r I) (ht : I.t = .node f σ bufs kids) (hf : core
     obtain ⟨rfl, q, hq, hl, htq⟩ := hm
     obtain ⟨m, hm33, hgm, hps⟩ := hD f σ bufs kids ht fn hf c hc hn' kb (V.n p) hkb hgb
     obtain ⟨e, hld, hem⟩ := hps q hq
-    have hx : (Atom.load (V.n x) kb q.1).Holds r.img.read σ := hall _ (loadAt_mem hl)
+    have hx : (Atom.load (V.n x) kb q.1).Holds r.rd0 σ := hall _ (loadAt_mem hl)
     exact ⟨e, m, loadHolds_det hx hld, hgm, by omega, by omega⟩
   · simp at hm
 
 /-- **The `expQ` and `dim` families hold** at an instance with the exponent and dimension facts. -/
 theorem resQ_sound (hV : ExpVQ I) (hE : ExpQ r I) (hD : DimQ r I) (ht : I.t = .node f σ bufs kids)
-    (hf : coreProgram.find? f = some fn) (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ) :
+    (hf : coreProgram.find? f = some fn) (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ) :
     ∀ x : CRes, CoreMode.resQ fn x = true → x.Holds σ
   | .lt (.val x) (.num n), h => by
     simp only [CoreMode.resQ, Bool.and_eq_true, decide_eq_true_eq, Option.any_eq_true] at h
@@ -1000,7 +1198,7 @@ theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts c
     (h : CoreMode.splitRes sp [] x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  obtain ⟨a, b, hv⟩ := hs r.img.read σ es vs hw hh
+  obtain ⟨a, b, hv⟩ := hs r.rd0 σ es vs hw hh
   exact splitRes_sound hv x [] (by simp) h
 
 /-! ## A range-checked index -/
@@ -1011,7 +1209,7 @@ theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.rcPts fn x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have key : ∀ {B J o : ℕ} {cs : List CoreMode.CCell}, CoreMode.rcPtsAt fn B J o cs = true →
       ∃ c' ∈ cs, σ (V.n B) * σ (V.n J) * ofK (addressOfIndex o) = CoreMode.CCell.valW (vw σ) c' := by
@@ -1145,7 +1343,7 @@ theorem tabEv_rep {σ : Val} {ev : ℕ → Option ℕ}
     exact rep_of hu
 
 /-- **A table read at a row** at an honest path: its index `g^t`, then `x` the row's entry `g^(k_t)`. -/
-theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
+theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ)
     {x T J N t : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) (hJ : σ (V.n J) = Protocol.Verifier.gen ^ t) :
     ∀ k, CoreMode.tabK fn T t = some k → σ (V.n x) = Protocol.Verifier.gen ^ k := by
   unfold CoreMode.tabOf at h
@@ -1154,19 +1352,19 @@ theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms f
   obtain ⟨N', -, he⟩ := Option.map_eq_some_iff.mp h
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
-  have hld : LoadHolds r.img.read (σ (V.n p)) 0 (σ (V.n x)) := hall _ (ldAt_mem hp)
+  have hld : LoadHolds r.rd0 (σ (V.n p)) 0 (σ (V.n x)) := hall _ (ldAt_mem hp)
   have hmul : σ (V.n p) = σ (V.n T') * σ (V.n J') := hall _ (mulAt_mem hm)
   intro k hk
   unfold CoreMode.tabK at hk
   obtain ⟨c, hc, hk⟩ := Option.bind_eq_some_iff.mp hk
   obtain ⟨w, hw, hpw⟩ := Option.bind_eq_some_iff.mp hk
-  have hst : LoadHolds r.img.read (σ (V.n T')) t (σ (V.n c)) := hall _ (stAt_mem hc)
+  have hst : LoadHolds r.rd0 (σ (V.n T')) t (σ (V.n c)) := hall _ (stAt_mem hc)
   have hcw : σ (V.n c) = w := hall _ (constOf_sound hw)
   rw [hmul, hJ, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   rw [B1.loadHolds_unique hld hst, hcw, powOf1_sound hpw, Value.gen_pow_eq_ofK]
 
 /-- **A table read's row** at an honest path: its index `g^t`, `t < N`. -/
-theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
+theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ)
     {x T J N : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) : ∃ t < N, σ (V.n J) = Protocol.Verifier.gen ^ t := by
   unfold CoreMode.tabOf at h
   obtain ⟨p, -, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1178,7 +1376,7 @@ theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ R
   exact rcBound_sound (by omega) r.img hall hN
 
 /-- **The exponents at a table's row** (`tabRowEv`) are the words' at an honest path whose index is `g^t`. -/
-theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
+theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ)
     {J t : ℕ} (hJ : σ (V.n J) = Protocol.Verifier.gen ^ t) :
     ∀ v e, CoreMode.tabRowEv fn J t v = some e → σ (V.n v) = Protocol.Verifier.gen ^ e := by
   intro v e h
@@ -1206,7 +1404,7 @@ theorem rcTab_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   | .lt a b, h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+    have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     simp only [CoreMode.rcTab, List.any_eq_true] at h
     obtain ⟨x, -, h⟩ := h
     split at h

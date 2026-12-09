@@ -55,29 +55,37 @@ theorem sqArm_val {rd : Reader} {σ : Val} {arm : List Stmt} {sv : V} {S : ℕ} 
     (h : sqArmOk arm sv S = true) (hall : ∀ a, .atom a ∈ arm → a.Holds rd σ) :
     σ sv = Protocol.Verifier.gen ^ S := by
   obtain ⟨s1, hs1, h1⟩ := List.any_eq_true.mp h
-  match s1, h1 with
-  | .atom (.copy a c), h1 =>
-    simp only [Bool.and_eq_true] at h1
-    obtain ⟨ha, h2⟩ := h1
-    obtain ⟨s2, hs2, h2'⟩ := List.any_eq_true.mp h2
-    match s2, h2' with
-    | .atom (.const c' x), h2' =>
-      simp only [Bool.and_eq_true] at h2'
-      obtain ⟨hc, hx⟩ := h2'
-      obtain rfl := vEqb_iff.mp ha
-      obtain rfl := vEqb_iff.mp hc
-      have e1 := hall _ hs1
-      have e2 := hall _ hs2
-      simp only [Atom.Holds] at e1 e2
-      rw [e1, e2, eEqb_sound hx, B1.Whir.gw_eq (lt_trans hS (by unfold u128Bound ordG; norm_num))]
+  cases s1 with
+  | atom a0 =>
+    cases a0 with
+    | copy a c =>
+      simp only [Bool.and_eq_true] at h1
+      obtain ⟨ha, h2⟩ := h1
+      obtain ⟨s2, hs2, h2'⟩ := List.any_eq_true.mp h2
+      cases s2 with
+      | atom b0 =>
+        cases b0 with
+        | const c' x =>
+          simp only [Bool.and_eq_true] at h2'
+          obtain ⟨hc, hx⟩ := h2'
+          obtain rfl := vEqb_iff.mp ha
+          obtain rfl := vEqb_iff.mp hc
+          have e1 := hall _ hs1
+          have e2 := hall _ hs2
+          simp only [Atom.Holds] at e1 e2
+          rw [e1, e2, eEqb_sound hx, B1.Whir.gw_eq (lt_trans hS (by unfold u128Bound ordG; norm_num))]
+        | _ => simp at h2'
+      | _ => simp at h2'
+    | _ => simp at h1
+  | _ => simp at h1
 
 /-- **A tuple `osTupOk` accepts holds**: at arm `r`, the records `level_positions`' arm `r`
 decodes at the dispatch's `queries`, in the tuple's cell, in the squeezes the level's match sets
 at arm `r`. -/
-theorem os_tup {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) {fp : K} {C : Cert} {body : List Stmt}
-    {start : ℕ} (hall : ∀ s ∈ body.take start, StmtOkD (coreProgram.Rel L.read) L.read (valG L fp C) s)
+theorem os_tup {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} (hκ : κ ≤ 32) {fp : K} {C : Cert} {body : List Stmt}
+    {start : ℕ} (hall : ∀ s ∈ body.take start, StmtOkD (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp C) s)
     (hwt : WinTabs L.read (valG L fp C (.n (valf% «open_stacked» "tabs")))) {w : ℕ × ℕ × ℕ × List ℕ}
-    {t : ℕ × List ℕ} (hw' : osTupOk C body start w t = true) : SemRel glob t.1 L.read (t.2.map (wd L fp)) := by
+    {t : ℕ × List ℕ} (hw' : osTupOk C body start w t = true) : SemRel glob t.1 (rdG L R) (t.2.map (wd L fp)) := by
   obtain ⟨pP, qv, pM, Ss⟩ := w
   obtain ⟨tg, cells⟩ := t
   unfold osTupOk at hw'
@@ -118,21 +126,21 @@ theorem os_tup {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) {fp : K} {C : C
     have hri := hsr i (by omega) hxi
     subst hri
     rw [List.getD_eq_getElem _ _ hi] at hsq
-    have hSg : (args.map (valG L fp C)).getD 8 0 = Protocol.Verifier.gen ^ S := by
+    have hSg : (args.map (valG L fp C)).getD 4 0 = Protocol.Verifier.gen ^ S := by
       rw [getD_mapV (by omega)]
       exact sqArm_val hS hsq harm
     have hname : names[i]'he' = e.1 := by rw [he1, List.getD_eq_getElem _ _ he']
     rw [hname] at hrel
-    have hwt' : WinTabs L.read ((args.map (valG L fp C)).getD 7 0) := by
+    have hwt' : WinTabs L.read ((args.map (valG L fp C)).getD 3 0) := by
       rw [getD_mapV (by omega), h7]; exact hwt
-    have := lp_walk hκ L he hn hcov hwt' hSg hrel
+    have := lp_walk hκ L rfl he hn hcov hwt' hSg hrel
     rw [getD_mapV (by omega), h6, he2] at this
     exact this
   · simp at hdisp
 
 /-- **`open_stacked`'s cut obligations**, from its certificate's check against the core IR. -/
 theorem os_cutsKnown {j : ℕ} {W : List (ℕ × ℕ × ℕ × List ℕ)} (hok : osOk j W = true) : CutsKnown j := by
-  intro κ L _ h32 fp _ hsem i hi h0 hl
+  intro κ L R _ h32 fp _ hsem i hi h0 hl
   simp only [osOk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨hs, hcuts⟩ := hok
   have hwt : WinTabs L.read (valG L fp (certOf j) (.n (valf% «open_stacked» "tabs"))) := by

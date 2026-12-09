@@ -13,9 +13,9 @@ public import LeanVM.Protocol.Compile.Rom.Extract
 # One link of the replay's chain
 
 A permutation input carries the capacity of the state the sponge holds, the answer of the
-permutation before it. Without failure, a permutation entry whose answer's capacity an input
-carries comes before the input's entry (`lt_of_cap`), so a duplex's input is first logged past
-the entry whose answer the sponge holds (`chain_step`, `duplex_chain`).
+permutation before it, when at most four scalars wait. Without failure, a permutation entry whose
+answer's capacity an input carries comes before the input's entry (`lt_of_cap`), so a duplex's input
+is first logged past the entry whose answer the sponge holds (`chain_step`, `duplex_chain`).
 `EndToEnd.Sound.ReplayUpTo` chains these links along a replay.
 
 * `OutAt ℓ i u`: `u` is the answer of the permutation entry `i`.
@@ -56,11 +56,11 @@ theorem chain_step (hf : ¬ Fail σ ℓ) {i : ℕ} {u t v : KeccakState} (hu : O
   exact ⟨j, lt_of_cap hf hi hj hei hej hc, ⟨hj, v, hej, hn⟩, ⟨hj, t, hej⟩⟩
 
 theorem duplex_chain (hf : ¬ Fail σ ℓ) {i : ℕ} {sp sp' : Sponge} (hs : OutAt ℓ i sp.state)
-    (h : duplex (m := Option) (lookF ℓ) sp = some sp') :
+    (hp : sp.pending.length ≤ 4) (h : duplex (m := Option) (lookF ℓ) sp = some sp') :
     ∃ j, i < j ∧ FirstAt ℓ j (duplexInput sp) ∧ OutAt ℓ j sp'.state := by
   simp only [duplex, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
   obtain ⟨st, hst, rfl⟩ := h
-  exact chain_step hf hs (capOf_duplexInput sp) hst
+  exact chain_step hf hs (capOf_duplexInput sp hp) hst
 
 end
 end LeanVM.Protocol.Compile.Rom

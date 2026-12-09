@@ -581,7 +581,7 @@ end
 @[expose] public section
 
 /-! Long adversarial hash inputs are simulated privately by the adversary. No honest party or
-verifier queries an input longer than 2086 bytes, so the adversary can answer its long inputs from
+verifier queries an input longer than 1336 bytes, so the adversary can answer its long inputs from
 a private cache. This file defines the internalized adversary, the run relation (`Block`) between
 the original and the internalized executions with their short and total query counts, and shows
 that the internalized game only queries short inputs. `Reduction/InternalizeGame` applies it to the
@@ -1547,12 +1547,12 @@ theorem preparedCache_other (material : Material) (seed : MasterSeed) (answers :
 theorem preparedCache_parameter (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels) :
     preparedCache material seed answers (parameterInput seed) = some (parameterOutput material) := by
   rw [preparedCache_other material seed answers (parameterInput seed)
-    (fun position => keySeedInput_ne_tweakableHashInput _ _ _ _ _), programCache_parameter]
+    (fun position => keySeedInput_ne_tweakableHashInput _ _ _ _ (by rw [flatMap_valueBytes_length]; omega)), programCache_parameter]
 
 theorem preparedCache_prf (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels) :
     preparedCache material seed answers (prfInput seed) = some (prf material) := by
   rw [preparedCache_other material seed answers (prfInput seed)
-    (fun position => keySeedInput_ne_tweakableHashInput _ _ _ _ _), programCache_prf]
+    (fun position => keySeedInput_ne_tweakableHashInput _ _ _ _ (by rw [flatMap_valueBytes_length]; omega)), programCache_prf]
 
 theorem preparedCache_secret (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels)
     (position : SecretPosition) :
@@ -1632,7 +1632,7 @@ end
 
 /-! Internalizing long adversarial hash inputs for the deterministic-randomizer game, and the
 fixed-function form of the game from its uniform `SK.seed`. `Seeded.sign` only makes short queries
-(its randomizer derivation is 95 bytes), so the argument of `Reduction/Internalize` applies verbatim
+(its randomizer derivation is 128 bytes), so the argument of `Reduction/Internalize` applies verbatim
 with `signingOracle`. -/
 
 open OracleComp OracleSpec ENNReal
@@ -2701,8 +2701,7 @@ theorem preparedCache_randomizer (material : Material) (seed : MasterSeed) (answ
     · exact keySeedInput_ne_randomizerHashInput _ _ _ _ _ h.symm
     · exact randomizerHashInput_ne_keygenHashInput _ _ _ _ _ _ h
   · refine randomizerHashInput_ne_tweakableHashInput _ _ _ _ _ ?_
-    rw [List.length_flatMap]
-    simp only [bytesLE_length, List.map_const', List.sum_replicate, smul_eq_mul]
+    rw [flatMap_valueBytes_length]
     omega
 
 theorem sampleFn_randomizer (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels)
@@ -2740,10 +2739,10 @@ end
 @[expose] public section
 
 /-!
-## The crate's algorithms make short queries only
+## The crate's Keccak-256 computations make short queries only
 
-Every hash input of the crate's key generation and signer (`RandomOracle.lean`) has at most
-`Short.bound = 2086` bytes, as FORS's own (`Short.Seeded.Only.keygen`, `Det.Only.seededSign`).
+Every hash input of the crate's Merkle levels and randomizer has at most `Short.bound = 1336` bytes;
+`LazyRun/Crate2Short.lean` builds the two-hash crate's bounds on them (`FORS.Crate2.Only2`).
 -/
 
 open OracleComp
@@ -2753,8 +2752,6 @@ namespace FORS.Crate
 variable [Params]
 
 open Concrete Security Security.Short
-
-attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
 theorem Only.mapM {α β : Type} (φ : α → OracleComp HashSpec β) (h : ∀ a, Short.Only (φ a)) :
     ∀ l : List α, Short.Only (l.mapM φ)
@@ -2773,63 +2770,6 @@ theorem Only.merkleLevelsFrom (node : Nat → Nat → HashInput → OracleComp H
       exact Short.Only.bind (Only.mapM _ (fun _ => hnode _ _ _ _) _) fun _ =>
         Short.Only.bind (Only.merkleLevelsFrom node hnode remaining _ _) fun _ => Short.Only.pure' _
 
-theorem Only.expandKey (seed : MasterSeed) :
-    Short.Only (expandKey seed : OracleComp HashSpec ExpandedKey) := by
-  unfold Crate.expandKey
-  exact Short.Only.bind (Short.Only.derivePrf seed) fun _ =>
-    Short.Only.bind (Short.Only.derivePublicSeed seed) fun _ => Short.Only.pure' _
-
-theorem Only.treeLevels (key : ExpandedKey) (lay : Layer) (tree : TreeIndex) :
-    Short.Only (treeLevels key lay tree : OracleComp HashSpec (List (List Digest))) := by
-  unfold Crate.treeLevels Crate.otsPublicLeaf merkleLevels
-  exact Short.Only.bind (Only.mapM _ (fun _ => Short.Only.bind
-      (Short.Seeded.Only.oneTimePublicKey _ _ _ _ _) fun _ => Short.Only.leafHash _ _ _ _ _) _)
-    fun _ => Only.merkleLevelsFrom _ (fun _ _ _ _ => Short.Only.tweakableHash _ _ _
-      (by rw [nodePayload_length]; omega)) _ _ _
-
-theorem Only.keygenInternal (key : ExpandedKey) :
-    Short.Only (keygenInternal key : OracleComp HashSpec (PublicKey × List (List Digest))) := by
-  unfold Crate.keygenInternal
-  exact Short.Only.bind (Only.treeLevels _ _ _) fun _ => Short.Only.pure' _
-
-theorem Only.keygen (seed : MasterSeed) :
-    Short.Only (keygen seed : OracleComp HashSpec (PublicKey × MasterSeed)) := by
-  unfold Crate.keygen
-  exact Short.Only.bind (Only.expandKey seed) fun _ =>
-    Short.Only.bind (Only.keygenInternal _) fun _ => Short.Only.pure' _
-
-theorem Only.forsTreeOpen (key : ExpandedKey) (index : Index) (κ : FTree) (leaf : FLeaf) :
-    Short.Only (forsTreeOpen key index κ leaf : OracleComp HashSpec (Digest × TreeOpening)) := by
-  unfold Crate.forsTreeOpen merkleLevels
-  refine Short.Only.bind (Only.mapM _ (fun _ => Short.Only.deriveKey _ _ _) _) fun _ =>
-    Short.Only.bind (Only.mapM _ (fun _ => Short.Only.forsLeafHash _ _ _ _ _) _) fun _ =>
-      Short.Only.bind (Only.merkleLevelsFrom _ (fun _ _ _ _ => ?_) _ _ _) fun _ => Short.Only.pure' _
-  unfold forsNodeHash
-  split
-  · exact Short.Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
-  · exact Short.Only.pure' _
-
-theorem Only.forsOpen (key : ExpandedKey) (index : Index) (leaves : FTree → FLeaf) :
-    Short.Only (forsOpen key index leaves : OracleComp HashSpec (Digest × (FTree → TreeOpening))) := by
-  unfold Crate.forsOpen
-  exact Short.Only.bind (Short.Only.sequenceFin _ fun _ => Only.forsTreeOpen _ _ _ _) fun _ =>
-    Short.Only.bind (Short.Only.forsPublicKey _ _ _) fun _ => Short.Only.pure' _
-
-theorem Only.signLayer (key : ExpandedKey) (top : List (List Digest)) (index : Index) (lay : Layer)
-    (message : Digest) :
-    Short.Only (signLayer key top index lay message :
-      OracleComp HashSpec (Option (LayerSignature lay × Digest))) := by
-  unfold Crate.signLayer Crate.otsSign Seeded.otsSign
-  refine Short.Only.bind (Short.Seeded.Only.otsSignFrom _ _ _ _ _ _ (shortMessage_root message) _ _)
-    fun result => ?_
-  rcases result with _ | result
-  · exact Short.Only.pure' _
-  · obtain ⟨counter, values⟩ := result
-    dsimp only
-    split
-    · exact Short.Only.bind (Short.Only.pure' _) fun _ => Short.Only.pure' _
-    · exact Short.Only.bind (Only.treeLevels _ _ _) fun _ => Short.Only.pure' _
-
 theorem Only.prfMessage (secretPrfKey : HashOutput) (publicSeed : PublicParameter)
     (message : Message) :
     Short.Only (prfMessage secretPrfKey publicSeed message : OracleComp HashSpec Randomness) := by
@@ -2837,18 +2777,6 @@ theorem Only.prfMessage (secretPrfKey : HashOutput) (publicSeed : PublicParamete
   exact Short.Only.bind (Short.Only.query (Det.randomizerHashInput_short _ _ _)) fun _ =>
     Short.Only.pure' _
 
-theorem Only.sign (seed : MasterSeed) (message : Message) :
-    Short.Only (sign seed message : OracleComp HashSpec (Option Signature)) := by
-  unfold Crate.sign Crate.signWithExpandedKey
-  refine Short.Only.bind (Only.expandKey seed) fun key => ?_
-  refine Short.Only.bind (Only.keygenInternal key) fun pair => ?_
-  refine Short.Only.bind (Only.prfMessage _ _ _) fun randomizer => ?_
-  refine Short.Only.bind (Short.Only.messageDigest _ _ _ _) fun digest => ?_
-  refine Short.Only.bind (Only.forsOpen _ _ _) fun opened => ?_
-  refine Short.Only.bind (Short.Only.sequenceThread
-    (fun i state => Only.signLayer key pair.2 (digestIndex digest) i state) _)
-    fun layers => ?_
-  rcases layers with _ | layers <;> exact Short.Only.pure' _
 
 end FORS.Crate
 end

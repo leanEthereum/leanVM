@@ -23,10 +23,10 @@ one's word `g^(n-1)`, and `R ≤ n` repeats, the bound's word `g^R`, with the le
 (`B1.LevelMarks`); at the loop, the counter's word is `g^d`, `d < R`. -/
 def LmQ (r : Ref) (J : Inst) : Prop :=
   (∀ σ bufs kids, J.t = .node (fn_idx% «level_repeats») σ bufs kids → ∃ n R, 1 ≤ n ∧ n ≤ 2 ^ 11 ∧ R ≤ n ∧
-    σ (.n 1) = gen ^ R ∧ σ (.n 2) = gen ^ (n - 1) ∧ B1.LevelMarks r.img.read (σ (.n 0)) n R) ∧
+    σ (.n 1) = gen ^ R ∧ σ (.n 2) = gen ^ (n - 1) ∧ B1.LevelMarks r.rdT (σ (.n 0)) n R) ∧
   ∀ σ bufs kids, J.t = .node (fn_idx% «level_repeats_loop0») σ bufs kids → ∃ n R d, 1 ≤ n ∧ n ≤ 2 ^ 11 ∧ d < R ∧
     R ≤ n ∧ σ (.n 0) = gen ^ d ∧ σ (.n 1) = gen ^ R ∧ σ (.n 2) = gen ^ (n - 1) ∧
-    B1.LevelMarks r.img.read (σ (.n 3)) n R
+    B1.LevelMarks r.rdT (σ (.n 3)) n R
 
 end
 

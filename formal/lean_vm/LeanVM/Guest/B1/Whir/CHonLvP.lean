@@ -22,12 +22,13 @@ import Mathlib.Algebra.CharP.Two
 # The guest's sponges are the Spec's
 
 On a level `L : LvAt` of the honest run and the guest's data of it (`LvAt.midW`, `LvAt.finWD`),
-with the level's row `lv` of the tables matching the Spec's level: the capacity after the folds
-(`cap1`), the query grind's permutation (`S2` = `qS`), the capacity after the squeezes (`cap3` =
-`F3`), `λ` and its squeeze's permutation, the out-of-domain point (`MidEqs`); the
-samples and the squeezes' capacities (`lvAt_words`); the rounds' challenges in memory
-(`roundsMem_of`); a non-final level's claim, the next level's less the deficit (`midClaim`); the final level's sponges (`FinEqs`), its terminal (`finEnd_w`) and closing rounds'
-calls (`tailC_of`).
+with the level's row `lv` of the tables matching the Spec's level, from the state `L.S` entering
+it: the state after the folds (`S1`), the query grind's permutation (`S2` = `qS`), the state after
+the squeezes (`S3` = `F3`), `λ` and its squeeze's permutation, the out-of-domain point
+(`MidEqs`); the samples and the squeezes' states (`lvAt_words`); the rounds' challenges in memory
+(`roundsMem_of`); a non-final level's claim, the next level's less the deficit (`midClaim`); the
+final level's sponges (`FinEqs`), its terminal (`finEnd_w`) and closing rounds' calls
+(`tailC_of`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -38,176 +39,163 @@ open LeanVM.Guest.Value
 
 @[expose] public section
 
-theorem rdCell_zero (S : KeccakState) : rdCell S 0 = challengeOf S := by
-  rw [Keccak.challengeOf_cells]; rfl
-
 /-- What a non-final level's guest data and the Spec agree on. -/
 structure MidEqs (logN : ℕ) (L L' : LvAt) (lv : OsLv) (cl : E) (M : MidW) : Prop where
-  cap1 : M.cap1 lv L.cap cl = L.cap1
-  S2 : M.S2 lv L.cap cl = L.qS logN
-  cap3 : M.cap3 lv L.cap cl = (L.F3 logN).cap
+  S1 : M.S1 lv L.S cl = L.S1
+  S2 : M.S2 lv L.S cl = L.qS logN
+  S3 : M.S3 lv L.S cl = (L.F3 logN).state
   F3pend : (L.F3 logN).pend = []
-  SL : M.SL lv L.cap cl = (L.F3 logN).perm
-  lam : M.lam lv L.cap cl = L.lam logN
-  cap' : L'.cap = capOf (M.SL lv L.cap cl)
-  z0 : cellsOfState (omState L.cap1 M.msg (some M.n1)) false 0 ::
-      ((⟨capOf (omState L.cap1 M.msg (some M.n1)), []⟩ : Fs).squeezeN (lv.logCols - 1)).1 =
-        (L.osRec logN).z0
+  SL : M.SL lv L.S cl = (L.F3 logN).perm
+  lam : M.lam lv L.S cl = L.lam logN
+  S' : L'.S = M.SL lv L.S cl
+  z0 : challengeOf (omState L.S1 M.msg (some M.n1)) ::
+      ((⟨omState L.S1 M.msg (some M.n1), []⟩ : Fs).squeezeN (lv.logCols - 1)).1 = (L.osRec logN).z0
 
 /-- **A non-final level: the guest's sponges are the Spec's.** -/
 theorem midEqs {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index L L') {lv : OsLv}
     (hfold : L.level.fold = lv.folds) (hmu : L.mu logN = lv.logCols) (hdep : lv.depth = L.dp logN)
     (hq : L.level.queries = lv.queries) (hsq : lv.squeezes = sqCount (128 / lv.depth) lv.queries)
-    (_hcols : 1 ≤ lv.logCols) (r0 r1 pS cl : E) :
-    MidEqs logN L L' lv cl (L.midW r0 r1 pS) := by
-  obtain ⟨rw, W, hd, -, -, -, -, -, -, hcap', -⟩ := hN
+    (r0 r1 pS cl : E) : MidEqs logN L L' lv cl (L.midW r0 r1 pS) := by
+  obtain ⟨rw, W, hd, -, -, -, -, -, -, hS', -⟩ := hN
   have hrw : L.rw = rw := by simp [LvAt.rw, hd]
   have hnw : L.nw = W := by simp [LvAt.nw, hd]
   set M := L.midW r0 r1 pS with hM
-  have hc1 : M.cap1 lv L.cap cl = L.cap1 := by
-    simp only [hM, MidW.cap1, LvAt.midW, LvAt.cap1, roundsTr_cap, hfold]
-  have hF : L.F = ⟨L.cap1, []⟩ := by simp [LvAt.F, LvAt.cap1]
+  have hc1 : M.S1 lv L.S cl = L.S1 := by
+    simp only [hM, MidW.S1, LvAt.midW, LvAt.S1, roundsTr_cap, hfold]
+  have hF : L.F = ⟨L.S1, []⟩ := rfl
   have hmsg : M.msg = W.x0 :: W.x1 :: W.high := by simp [hM, MidW.msg, LvAt.midW, hnw]
   have hn1 : M.n1 = W.n1 := by simp [hM, LvAt.midW, hnw]
-  -- the message's permutation and the out-of-domain point
-  have hF1 : L.F.absorbAll (W.x0 :: W.x1 :: W.high) dsObserve =
-      (⟨L.cap1, []⟩ : Fs).absorbAll M.msg dsObserve := by
-    rw [hF, hmsg]
+  -- the out-of-domain point
   have hpt : oodPt L.F (W.x0 :: W.x1 :: W.high) W.n1 (L.mu logN) =
-      (cellsOfState (omState L.cap1 M.msg (some M.n1)) false 0 ::
-        ((⟨capOf (omState L.cap1 M.msg (some M.n1)), []⟩ : Fs).squeezeN (lv.logCols - 1)).1,
-        ⟨spfRets L.cap1 M.msg M.n1 lv.logCols, []⟩) := by
-    rw [oodPt_eq, hmu, hF1, ← hn1, Keccak.challengeOf_cells, Prod.mk.injEq]
+      (challengeOf (omState L.S1 M.msg (some M.n1)) ::
+        ((⟨omState L.S1 M.msg (some M.n1), []⟩ : Fs).squeezeN (lv.logCols - 1)).1,
+        ⟨spfState L.S1 M.msg M.n1 lv.logCols, []⟩) := by
+    rw [oodPt_eq, hmu, hF, hmsg, hn1, Prod.mk.injEq]
     exact ⟨rfl, squeezeN_mk _ _⟩
-  have hS2 : M.S2 lv L.cap cl = L.qS logN := by
+  have hS2 : M.S2 lv L.S cl = L.qS logN := by
     simp only [MidW.S2, hc1, commitS, LvAt.qS, hd, NextW.qS, oodQ]
     rw [hpt]
     simp [hM, LvAt.midW, hnw]
   have hqS : L.qS logN = W.qS L.F (L.mu logN) := by simp [LvAt.qS, hd]
-  have hF3 : L.F3 logN = ⟨M.cap3 lv L.cap cl, []⟩ := by
-    simp only [LvAt.F3, hd, NextW.F3, MidW.cap3, sqCapD]
+  have hF3 : L.F3 logN = ⟨M.S3 lv L.S cl, []⟩ := by
+    simp only [LvAt.F3, hd, NextW.F3, MidW.S3, sqStateD]
     rw [← hqS, ← hS2, hsq, hdep, hq]
     exact squeezeN_mk _ _
-  have hSL : M.SL lv L.cap cl = (L.F3 logN).perm := by
+  have hSL : M.SL lv L.S cl = (L.F3 logN).perm := by
     rw [hF3]; rfl
   have hF3' : L.F3 logN = W.F3 L.F (L.mu logN) (L.dp logN) L.level.queries := by simp [LvAt.F3, hd]
   have hrec : L.osRec logN = W.osRec logN L.ix L.level L.s1 L.F L.rounds := by simp [LvAt.osRec, hd]
   refine ⟨hc1, hS2, by rw [hF3], by rw [hF3], hSL, ?_, ?_, ?_⟩
   · simp only [MidW.lam, LvAt.lam, hd, NextW.lam]
-    rw [rdCell_zero, hSL, hF3']
+    rw [hSL, hF3']
     rfl
-  · rw [hcap', hSL, hF3']
+  · rw [hS', hSL, hF3']
     simp only [LvAt.F, LvAt.mu, LvAt.dp, LvAt.s1, hrw]
     rfl
   · rw [hrec]
     simp only [NextW.osRec, NextW.ood]
     rw [hpt]
 
-/-- **A level's samples and the squeezes' capacities**: sample `0` is the query grind's
-challenge, sample `j ≥ 1` the next squeeze from `capSq j`; `capSq 1` is the grind's capacity and
-`capSq S` the capacity after the positions' squeezes. -/
+/-- **A level's samples and the squeezes' states**: sample `0` is the query grind's challenge,
+sample `j ≥ 1` the next squeeze from `sqS j`; `sqS 1` is the grind's permutation and
+`sqS squeezes` the state after the positions' squeezes. -/
 theorem lvAt_words (L : LvAt) (logN : ℕ) {lv : OsLv} (hdep : lv.depth = L.dp logN)
     (hq : L.level.queries = lv.queries) (hsq : lv.squeezes = sqCount (128 / lv.depth) lv.queries) :
-    L.word logN 0 = rdCell (L.qS logN) 0 ∧
-      (∀ j, 1 ≤ j → (⟨L.capSq logN j, []⟩ : Fs).squeeze.1 = L.word logN j) ∧
-      L.capSq logN 1 = capOf (L.qS logN) ∧ L.capSq logN lv.squeezes = (L.F3 logN).cap := by
-  refine ⟨?_, fun j hj ↦ ?_, rfl, ?_⟩
-  · rw [rdCell_zero]; rfl
-  · simp only [LvAt.word, LvAt.capSq, sqSample, show j ≠ 0 by omega, ↓reduceIte, sqCapD]
+    L.word logN 0 = challengeOf (L.qS logN) ∧
+      (∀ j, 1 ≤ j → (⟨L.sqS logN j, []⟩ : Fs).squeeze.1 = L.word logN j) ∧
+      L.sqS logN 1 = L.qS logN ∧ L.sqS logN lv.squeezes = (L.F3 logN).state := by
+  refine ⟨rfl, fun j hj ↦ ?_, rfl, ?_⟩
+  · simp only [LvAt.word, LvAt.sqS, sqSample, show j ≠ 0 by omega, ↓reduceIte, sqStateD]
     rw [← squeezeN_mk]
-  · simp only [LvAt.capSq, sqCapD, LvAt.F3]
+  · simp only [LvAt.sqS, sqStateD, LvAt.F3]
     rcases hd : L.d with ⟨rw, W⟩ | ⟨rw, W⟩
     · simp only [NextW.F3, LvAt.qS, hd, hsq, hdep, hq]
     · simp only [FinW.F3, LvAt.qS, hd, hsq, hdep, hq]
 
-/-! ## The rounds' challenges -/
+/-! ## The rounds' reads -/
 
-theorem roundsSpec_rounds_length : ∀ (n : ℕ) (s : WhirState) (fs xs : List E),
-    (roundsSpec n s fs xs).2.length = n
+theorem roundsSpec_rounds_length : ∀ (n : ℕ) (s : WhirState) (S : KeccakState) (xs : List E),
+    (roundsSpec n s S xs).2.length = n
   | 0, _, _, _ => rfl
-  | n + 1, s, fs, xs => by
+  | n + 1, s, S, xs => by
     simp only [roundsSpec, List.length_cons, roundsSpec_rounds_length n]
 
 /-- **The rounds' challenges in memory**: from the Spec's `α`s at `fch·g^i` on and its rounds'
 `α, β` at `coefs·g^(2i)` on, every round's grind passing, `RoundsMem`. -/
-theorem roundsMem_of {rd : Reader} {fch coefs : E} : ∀ (n i : ℕ) (s : WhirState) (fs : List E)
-    (cl : E) (xs : List E), RoundsOk n fs xs →
-    (∀ j < n, LoadHolds rd fch (i + j) ((roundsSpec n s fs xs).1.alphas.getD (s.alphas.length + j) 0)) →
-    (∀ j < n, LoadHolds rd coefs (2 * (i + j)) ((roundsSpec n s fs xs).2.getD j ⟨0, 0⟩).alpha ∧
-      LoadHolds rd coefs (2 * (i + j) + 1) ((roundsSpec n s fs xs).2.getD j ⟨0, 0⟩).beta) →
-    RoundsMem rd fch coefs n i fs cl xs
+theorem roundsMem_of {rd : K → Option E} {fch coefs : E} : ∀ (n i : ℕ) (s : WhirState) (S : KeccakState)
+    (cl : E) (xs : List E), RoundsOk n S xs →
+    (∀ j < n, LoadHolds rd fch (i + j) ((roundsSpec n s S xs).1.alphas.getD (s.alphas.length + j) 0)) →
+    (∀ j < n, LoadHolds rd coefs (2 * (i + j)) ((roundsSpec n s S xs).2.getD j ⟨0, 0⟩).alpha ∧
+      LoadHolds rd coefs (2 * (i + j) + 1) ((roundsSpec n s S xs).2.getD j ⟨0, 0⟩).beta) →
+    RoundsMem rd fch coefs n i S cl xs
   | 0, _, _, _, _, _, _, _, _ => trivial
-  | n + 1, i, s, fs, cl, xs, hok, hg, hc => by
+  | n + 1, i, s, S, cl, xs, hok, hg, hc => by
     obtain ⟨hgr, hok'⟩ := hok
     set w := xs.take 5 with hw
-    set s1 := (roundSpec s fs w).1 with hs1
-    obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas n s1 (roundSponge fs w).cap (xs.drop 5)
-    have hspec : roundsSpec (n + 1) s fs xs =
-        ((roundsSpec n s1 (roundSponge fs w).cap (xs.drop 5)).1,
-          (roundSpec s fs w).2 :: (roundsSpec n s1 (roundSponge fs w).cap (xs.drop 5)).2) := rfl
-    have hs1g : s1.alphas = s.alphas ++ [(roundChs fs w).1] := rfl
-    have hG : (roundsSpec (n + 1) s fs xs).1.alphas = s.alphas ++ (roundChs fs w).1 :: gs := by
+    set s1 := (roundSpec s S w).1 with hs1
+    obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas n s1 (roundSponge S w).state (xs.drop 5)
+    have hspec : roundsSpec (n + 1) s S xs =
+        ((roundsSpec n s1 (roundSponge S w).state (xs.drop 5)).1,
+          (roundSpec s S w).2 :: (roundsSpec n s1 (roundSponge S w).state (xs.drop 5)).2) := rfl
+    have hs1g : s1.alphas = s.alphas ++ [(roundChs S w).1] := rfl
+    have hG : (roundsSpec (n + 1) s S xs).1.alphas = s.alphas ++ (roundChs S w).1 :: gs := by
       rw [hspec]
-      show (roundsSpec n s1 (roundSponge fs w).cap (xs.drop 5)).1.alphas = _
+      show (roundsSpec n s1 (roundSponge S w).state (xs.drop 5)).1.alphas = _
       rw [hgs, hs1g, List.append_assoc]
       rfl
     have g0 := hg 0 (by omega)
-    rw [hG, show (s.alphas ++ (roundChs fs w).1 :: gs).getD (s.alphas.length + 0) 0 = (roundChs fs w).1 by
+    rw [hG, show (s.alphas ++ (roundChs S w).1 :: gs).getD (s.alphas.length + 0) 0 = (roundChs S w).1 by
       simp [List.getD_eq_getElem?_getD]] at g0
-    have hR : (roundsSpec (n + 1) s fs xs).2.getD 0 ⟨0, 0⟩ =
-        ⟨(roundChs fs w).2.1, (roundChs fs w).2.2⟩ := by
+    have hR : (roundsSpec (n + 1) s S xs).2.getD 0 ⟨0, 0⟩ = ⟨(roundChs S w).2.1, (roundChs S w).2.2⟩ := by
       rw [hspec]; rfl
     obtain ⟨c0, c1⟩ := hc 0 (by omega)
     rw [hR] at c0 c1
     simp only [Nat.add_zero] at c0 c1
-    refine ⟨hgr, by rw [loadHolds_mul_gen_pow]; simpa using g0, ?_, ?_, ?_⟩
-    · rw [loadHolds_mul_gen_pow]; simpa using c0
-    · rw [loadHolds_mul_gen_pow]; exact c1
-    · rw [roundRets_take5]
-      refine roundsMem_of n (i + 1) s1 _ _ _ hok' (fun j hj ↦ ?_) (fun j hj ↦ ?_)
-      · have := hg (j + 1) (by omega)
-        rw [hspec] at this
-        rw [show s1.alphas.length = s.alphas.length + 1 by simp [hs1g],
-          show i + 1 + j = i + (j + 1) by ring, show s.alphas.length + 1 + j = s.alphas.length + (j + 1) by ring]
-        exact this
-      · have := hc (j + 1) (by omega)
-        rw [hspec] at this
-        simp only [List.getD_cons_succ] at this
-        rw [show i + 1 + j = i + (j + 1) by ring]
-        exact this
+    refine ⟨hgr, by rw [loadHolds_mul_gen_pow]; simpa using g0, by rw [loadHolds_mul_gen_pow]; simpa using c0,
+      by rw [loadHolds_mul_gen_pow]; exact c1, ?_⟩
+    refine roundsMem_of n (i + 1) s1 _ _ _ hok' (fun j hj ↦ ?_) (fun j hj ↦ ?_)
+    · have := hg (j + 1) (by omega)
+      rw [hspec] at this
+      rw [show s1.alphas.length = s.alphas.length + 1 by simp [hs1g],
+        show i + 1 + j = i + (j + 1) by ring, show s.alphas.length + 1 + j = s.alphas.length + (j + 1) by ring]
+      exact this
+    · have := hc (j + 1) (by omega)
+      rw [hspec] at this
+      simp only [List.getD_cons_succ] at this
+      rw [show i + 1 + j = i + (j + 1) by ring]
+      exact this
 
 /-! ## The claims -/
 
-theorem roundsSpec_glued : ∀ (n : ℕ) (s : WhirState) (fs xs : List E),
-    (roundsSpec n s fs xs).1.glued = s.glued
+theorem roundsSpec_glued : ∀ (n : ℕ) (s : WhirState) (S : KeccakState) (xs : List E),
+    (roundsSpec n s S xs).1.glued = s.glued
   | 0, _, _, _ => rfl
   | n + 1, _, _, _ => roundsSpec_glued n _ _ _
 
 /-- **The guest's rounds' claim is the Spec's** but for the deficit `D` times the rounds' `α`s. -/
-theorem roundsTr_claim : ∀ (n : ℕ) (s : WhirState) (fs xs : List E) (D : E),
-    (roundsTr n fs (s.claim + D) xs).2 = (roundsSpec n s fs xs).1.claim +
-      ((roundsSpec n s fs xs).1.alphas.drop s.alphas.length).prod * D
+theorem roundsTr_claim : ∀ (n : ℕ) (s : WhirState) (S : KeccakState) (xs : List E) (D : E),
+    (roundsTr n S (s.claim + D) xs).2 = (roundsSpec n s S xs).1.claim +
+      ((roundsSpec n s S xs).1.alphas.drop s.alphas.length).prod * D
   | 0, s, _, _, D => by simp [roundsTr, roundsSpec]
-  | n + 1, s, fs, xs, D => by
+  | n + 1, s, S, xs, D => by
     set w := xs.take 5 with hw
-    set s1 := (roundSpec s fs w).1 with hs1
-    have hcl : (roundRets fs 0 (s.claim + D) w).getD 6 0 = s1.claim + (roundChs fs w).1 * D := by
-      simp only [roundRets, hs1, roundSpec, roundChs, List.cons_append, List.nil_append,
-        List.getD_cons_succ, List.getD_cons_zero, Fs.squeeze, capOf]
+    set s1 := (roundSpec s S w).1 with hs1
+    have hcl : roundClaimOf S (s.claim + D) w = s1.claim + (roundChs S w).1 * D := by
+      simp only [roundClaimOf, hs1, roundSpec, roundChs]
       rw [roundClaim_add]
-    have ih := roundsTr_claim n s1 (roundSponge fs w).cap (xs.drop 5) ((roundChs fs w).1 * D)
-    obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas n s1 (roundSponge fs w).cap (xs.drop 5)
-    have hs1g : s1.alphas = s.alphas ++ [(roundChs fs w).1] := rfl
-    show (roundsTr n ((roundRets fs 0 (s.claim + D) w).take 5) ((roundRets fs 0 (s.claim + D) w).getD 6 0)
-      (xs.drop 5)).2 = (roundsSpec n s1 (roundSponge fs w).cap (xs.drop 5)).1.claim +
-        ((roundsSpec n s1 (roundSponge fs w).cap (xs.drop 5)).1.alphas.drop s.alphas.length).prod * D
-    rw [roundRets_take5, hcl, ih, hgs, hs1g]
+    have ih := roundsTr_claim n s1 (roundSponge S w).state (xs.drop 5) ((roundChs S w).1 * D)
+    obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas n s1 (roundSponge S w).state (xs.drop 5)
+    have hs1g : s1.alphas = s.alphas ++ [(roundChs S w).1] := rfl
+    show (roundsTr n (roundState S w) (roundClaimOf S (s.claim + D) w) (xs.drop 5)).2 =
+      (roundsSpec n s1 (roundSponge S w).state (xs.drop 5)).1.claim +
+        ((roundsSpec n s1 (roundSponge S w).state (xs.drop 5)).1.alphas.drop s.alphas.length).prod * D
+    rw [hcl, roundState_eq, ih, hgs, hs1g]
     simp only [List.append_assoc, List.cons_append, List.nil_append,
       List.length_append, List.length_singleton, List.drop_append_of_le_length le_rfl, List.drop_length,
       List.nil_append, List.prod_cons]
-    have e : List.drop (s.alphas.length + 1) (s.alphas ++ (roundChs fs w).1 :: gs) = gs := by
-      rw [show s.alphas ++ (roundChs fs w).1 :: gs = (s.alphas ++ [(roundChs fs w).1]) ++ gs by simp,
-        show s.alphas.length + 1 = (s.alphas ++ [(roundChs fs w).1]).length by simp, List.drop_left]
+    have e : List.drop (s.alphas.length + 1) (s.alphas ++ (roundChs S w).1 :: gs) = gs := by
+      rw [show s.alphas ++ (roundChs S w).1 :: gs = (s.alphas ++ [(roundChs S w).1]) ++ gs by simp,
+        show s.alphas.length + 1 = (s.alphas ++ [(roundChs S w).1]).length by simp, List.drop_left]
     rw [e]
     ring
 
@@ -218,12 +206,12 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
     (hix : L.ix = index)
     (hfold : L.level.fold = lv.folds) (hmu : L.mu logN = lv.logCols) (hdep : lv.depth = L.dp logN)
     (hq : L.level.queries = lv.queries) (hsq : lv.squeezes = sqCount (128 / lv.depth) lv.queries)
-    (hcols : 1 ≤ lv.logCols) {recs : List OsRec} (hrecF : ∀ r ∈ recs, r.F ≤ L.s.alphas.length)
+    {recs : List OsRec} (hrecF : ∀ r ∈ recs, r.F ≤ L.s.alphas.length)
     (r0 r1 pS : E) :
-    (L.midW r0 r1 pS).claimOut lv L.cap (L.gcl recs) = L'.gcl (recs ++ [L.osRec logN]) ∧
+    (L.midW r0 r1 pS).claimOut lv L.S (L.gcl recs) = L'.gcl (recs ++ [L.osRec logN]) ∧
       L'.s.alphas = L.s1.alphas ∧ L'.s.glued = L.s.glued ++ recGlued (L.osRec logN) ∧
       (L.osRec logN).F = L.s1.alphas.length := by
-  have hE := midEqs hN hfold hmu hdep hq hsq hcols r0 r1 pS (L.gcl recs)
+  have hE := midEqs hN hfold hmu hdep hq hsq r0 r1 pS (L.gcl recs)
   obtain ⟨rw, W, hd, -, -, -, -, hok, hs', -, -⟩ := hN
   have hrw : L.rw = rw := by simp [LvAt.rw, hd]
   have hnw : L.nw = W := by simp [LvAt.nw, hd]
@@ -232,9 +220,9 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
   have hlam : L.lam logN = W.lam L.F (L.mu logN) (L.dp logN) L.level.queries := by simp [LvAt.lam, hd]
   have hqs : L.qs logN = W.qs L.F (L.mu logN) (L.dp logN) L.level.queries := by simp [LvAt.qs, hd]
   have hph : L.phase = W.phase := by simp [LvAt.phase, hd]
-  have hs1 : L.s1 = rsSt L.level L.s L.cap rw := by simp only [LvAt.s1, hrw]
-  have hF : L.F = rsF L.level L.cap rw := by simp only [LvAt.F, hrw]
-  have hrd : L.rounds = rsRounds L.level L.s L.cap rw := by simp only [LvAt.rounds, hrw]
+  have hs1 : L.s1 = rsSt L.level L.s L.S rw := by simp only [LvAt.s1, hrw]
+  have hF : L.F = rsF L.level L.S rw := by simp only [LvAt.F, hrw]
+  have hrd : L.rounds = rsRounds L.level L.s L.S rw := by simp only [LvAt.rounds, hrw]
   -- the next state
   have hs'' : L'.s = W.glued logN index L.level L.s1 L.F L.rounds := by rw [hs', hs1, hF, hrd]
   have hgl : W.glued logN index L.level L.s1 L.F L.rounds = glueLevel L.s1 (L.lam logN) (L.mu logN)
@@ -255,12 +243,12 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
     rw [hs'', hrecGl, hs1, roundsSpec_glued]
   refine ⟨?_, hgam, hglued, hrecF'⟩
   -- the claims
-  obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas L.level.fold L.s L.cap rw
+  obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas L.level.fold L.s L.S rw
   have hs1g : L.s1.alphas = L.s.alphas ++ gs := by rw [hs1]; exact hgs
-  have hcl1 : (L.midW r0 r1 pS).cl1 lv L.cap (L.gcl recs) =
+  have hcl1 : (L.midW r0 r1 pS).cl1 lv L.S (L.gcl recs) =
       L.s1.claim + gs.prod * recsDeficit recs L.s.alphas := by
     simp only [MidW.cl1, LvAt.midW, LvAt.gcl, hrw, ← hfold]
-    have hs1' : L.s1 = (roundsSpec L.level.fold L.s L.cap rw).1 := hs1
+    have hs1' : L.s1 = (roundsSpec L.level.fold L.s L.S rw).1 := hs1
     rw [roundsTr_claim, ← hs1', hs1g, List.drop_left]
   have hB := levelBatched_eq (L.mu logN) index L.rounds W.high (L.qs logN) (W.phase.map (·.leaf))
     (by have hpl := hok.plen; rw [← hrw] at hpl; rw [List.length_map, hqs]; exact hpl) (L.lam logN)
@@ -294,9 +282,9 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
 
 /-- What the final level's guest data and the Spec agree on. -/
 structure FinEqs (logN : ℕ) (L : LvAt) (lv : OsLv) (cl : E) (M : FinWD) : Prop where
-  cap1 : M.cap1 lv L.cap cl = L.cap1
-  S2 : M.S2 lv L.cap cl = L.qS logN
-  cap3 : M.cap3 lv L.cap cl = (L.F3 logN).cap
+  S1 : M.S1 lv L.S cl = L.S1
+  S2 : M.S2 lv L.S cl = L.qS logN
+  S3 : M.S3 lv L.S cl = (L.F3 logN).state
   F3pend : (L.F3 logN).pend = []
 
 /-- **The final level: the guest's sponges are the Spec's.** -/
@@ -307,21 +295,21 @@ theorem finEqs {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.FinSt
   obtain ⟨rw, W, hd, -⟩ := hF
   have hfw : L.fw = W := by simp [LvAt.fw, hd]
   set M := L.finWD r0 r1 pH with hM
-  have hc1 : M.cap1 lv L.cap cl = L.cap1 := by
-    simp only [hM, FinWD.cap1, LvAt.finWD, LvAt.cap1, roundsTr_cap, hfold]
-  have hF : L.F = ⟨L.cap1, []⟩ := by simp [LvAt.F, LvAt.cap1]
+  have hc1 : M.S1 lv L.S cl = L.S1 := by
+    simp only [hM, FinWD.S1, LvAt.finWD, LvAt.S1, roundsTr_cap, hfold]
+  have hF : L.F = ⟨L.S1, []⟩ := rfl
   have hqS : L.qS logN = W.qS L.F := by simp [LvAt.qS, hd]
-  have hS2 : M.S2 lv L.cap cl = L.qS logN := by
+  have hS2 : M.S2 lv L.S cl = L.qS logN := by
     rw [hqS, FinWD.S2, hc1, hF]
     simp [hM, LvAt.finWD, hfw, omState, FinW.qS]
-  have hF3 : L.F3 logN = ⟨M.cap3 lv L.cap cl, []⟩ := by
-    simp only [LvAt.F3, hd, FinW.F3, FinWD.cap3, sqCapD]
+  have hF3 : L.F3 logN = ⟨M.S3 lv L.S cl, []⟩ := by
+    simp only [LvAt.F3, hd, FinW.F3, FinWD.S3, sqStateD]
     rw [← hqS, ← hS2, hsq, hdep, hq]
     exact squeezeN_mk _ _
   exact ⟨hc1, hS2, by rw [hF3], by rw [hF3]⟩
 
-theorem tailRun_length : ∀ (pairs : List (E × E)) (cap : List E) (cl : E),
-    (tailRun pairs cap cl).1.length = pairs.length
+theorem tailRun_length : ∀ (pairs : List (E × E)) (S : KeccakState) (cl : E),
+    (tailRun pairs S cl).1.length = pairs.length
   | [], _, _ => rfl
   | (_, _) :: rest, _, _ => by simp only [tailRun, List.length_cons, tailRun_length rest]
 
@@ -332,36 +320,36 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
     (hq : L.level.queries = lv.queries) (hsq : lv.squeezes = sqCount (128 / lv.depth) lv.queries)
     {recs : List OsRec} (hrecF : ∀ r ∈ recs, r.F ≤ L.s.alphas.length)
     (hglued : L.s.glued = recs.flatMap recGlued) (r0 r1 pH : E) :
-    w.target = (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
-        ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).2.1 +
-      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
-        ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1.prod * recsDeficit recs L.s1.alphas ∧
+    w.target = (tailRun L.fw.pairs ((L.finWD r0 r1 pH).S3 lv L.S (L.gcl recs))
+        ((L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs))).2.1 +
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).S3 lv L.S (L.gcl recs))
+        ((L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs))).1.prod * recsDeficit recs L.s1.alphas ∧
     w.inner = (recs.flatMap recGlued).foldl (fun x g ↦ x + g.scalar * g.weightAt ((L.s1.alphas ++
-      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
-        ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1).drop g.foldStart)) 0 ∧
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).S3 lv L.S (L.gcl recs))
+        ((L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs))).1).drop g.foldStart)) 0 ∧
     w.residual = multilinearEval (L.fw.fold.take (2 ^ L.mu logN))
-      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
-        ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1 ∧
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).S3 lv L.S (L.gcl recs))
+        ((L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs))).1 ∧
     w.point = rotPt L.s1.alphas
-      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
-        ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1 lane ∧
-    (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
-        ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1.length = L.mu logN := by
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).S3 lv L.S (L.gcl recs))
+        ((L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs))).1 lane ∧
+    (tailRun L.fw.pairs ((L.finWD r0 r1 pH).S3 lv L.S (L.gcl recs))
+        ((L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs))).1.length = L.mu logN := by
   have hE := finEqs hF hfold hdep hq hsq r0 r1 pH (L.gcl recs)
   obtain ⟨rw, W, hd, -, -, -, -, hok, hw⟩ := hF
   have hrw : L.rw = rw := by simp [LvAt.rw, hd]
   have hfw : L.fw = W := by simp [LvAt.fw, hd]
   rw [← hrw] at hw
   have hF3 : L.F3 logN = W.F3 L.F (L.dp logN) L.level.queries := by simp [LvAt.F3, hd]
-  obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas L.level.fold L.s L.cap L.rw
+  obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas L.level.fold L.s L.S L.rw
   have hs1g : L.s1.alphas = L.s.alphas ++ gs := hgs
-  have hcl1 : (L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs) =
+  have hcl1 : (L.finWD r0 r1 pH).cl1 lv L.S (L.gcl recs) =
       L.s1.claim + recsDeficit recs L.s1.alphas := by
     simp only [FinWD.cl1, LvAt.finWD, LvAt.gcl, ← hfold]
     rw [roundsTr_claim, hs1g, List.drop_left, recsDeficit_append_alphas _ _ _ hrecF]
-  rw [hE.cap3, hcl1, hfw]
-  obtain ⟨t1, t2, -⟩ := tailRun_add W.pairs (L.F3 logN).cap L.s1.claim (recsDeficit recs L.s1.alphas)
-  have hT : W.tail L.F (L.dp logN) L.level.queries L.s1.claim = tailRun W.pairs (L.F3 logN).cap L.s1.claim := by
+  rw [hE.S3, hcl1, hfw]
+  obtain ⟨t1, t2, -⟩ := tailRun_add W.pairs (L.F3 logN).state L.s1.claim (recsDeficit recs L.s1.alphas)
+  have hT : W.tail L.F (L.dp logN) L.level.queries L.s1.claim = tailRun W.pairs (L.F3 logN).state L.s1.claim := by
     rw [hF3]; rfl
   have hgl : L.s1.glued = recs.flatMap recGlued := by
     rw [← hglued]; exact roundsSpec_glued _ _ _ _
@@ -372,38 +360,27 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
   rw [hT, t1, t2, hgl]
   refine ⟨?_, rfl, rfl, rfl, by rw [tailRun_length, hpl]⟩
   have h2 : ∀ x : E, x + x = 0 := fun x ↦ CharTwo.add_self_eq_zero x
-  linear_combination -h2 ((tailRun W.pairs (L.F3 logN).cap L.s1.claim).1.prod * recsDeficit recs L.s1.alphas)
+  linear_combination -h2 ((tailRun W.pairs (L.F3 logN).state L.s1.claim).1.prod * recsDeficit recs L.s1.alphas)
 
 /-- **The closing rounds' calls**, from each round's call at the state `tailRun` reaches before
-it and the challenges' loads. -/
-theorem tailC_of {C : CallRel} {rd : Reader} {pT tabs : E} : ∀ (pairs : List (E × E)) (j0 : ℕ)
-    (cap : List E) (cl cur : E),
-    (∀ j < pairs.length, C fn_idx% «opening_tail_round» ((tailRun (pairs.take j) cap cl).2.2 ++
-      [cur * gen ^ (2 * j), (tailRun (pairs.take j) cap cl).2.1, tabs])
-      (tailRets (tailRun (pairs.take j) cap cl).2.2 (cur * gen ^ (2 * j)) (tailRun (pairs.take j) cap cl).2.1
+it, at any token, and the challenges' loads. -/
+theorem tailC_of {C : CallRel} {rd : K → Option E} {pT tabs : E} : ∀ (pairs : List (E × E)) (j0 : ℕ)
+    (S : KeccakState) (tok cl cur : E),
+    (∀ j < pairs.length, ∀ t, C fn_idx% «opening_tail_round»
+      [t, cur * gen ^ (2 * j), (tailRun (pairs.take j) S cl).2.1, tabs]
+      (tailRets (tailRun (pairs.take j) S cl).2.2 (cur * gen ^ (2 * j)) (tailRun (pairs.take j) S cl).2.1
         (pairs.getD j (0, 0)))) →
-    (∀ j < pairs.length, LoadHolds rd pT (j0 + j) ((tailRun pairs cap cl).1.getD j 0)) →
-    TailC C rd pT tabs j0 pairs cap cl cur
-  | [], _, _, _, _, _, _ => trivial
-  | (c0, c2) :: rest, j0, cap, cl, cur, hc, hl => by
-    have h0 := hc 0 (by simp)
+    (∀ j < pairs.length, LoadHolds rd pT (j0 + j) ((tailRun pairs S cl).1.getD j 0)) →
+    TailC C rd pT tabs j0 pairs S tok cl cur
+  | [], _, _, _, _, _, _, _ => trivial
+  | (c0, c2) :: rest, j0, S, tok, cl, cur, hc, hl => by
+    have h0 := hc 0 (by simp) tok
     simp only [List.take_zero, tailRun, Nat.mul_zero, pow_zero, mul_one, List.getD_cons_zero] at h0
     have l0 := hl 0 (by simp)
     simp only [tailRun_cons, List.getD_cons_zero, Nat.add_zero] at l0
-    have e7 : (tailRets cap cur cl (c0, c2)).getD 7 0 =
-        ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 := by
-      simp [tailRets, Fs.squeeze, capOf]
-    refine ⟨h0, by rw [e7]; exact l0, ?_⟩
-    have e5 : (tailRets cap cur cl (c0, c2)).take 5 =
-        ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap := by
-      simp [tailRets, Fs.squeeze, capOf]
-    have e6 : (tailRets cap cur cl (c0, c2)).getD 6 0 =
-        c0 + ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-          (cl + (1 + ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2) := by
-      simp [tailRets, Fs.squeeze, capOf]
-    rw [e5, e6]
-    refine tailC_of rest (j0 + 1) _ _ _ (fun j hj ↦ ?_) (fun j hj ↦ ?_)
-    · have := hc (j + 1) (by simp; omega)
+    refine ⟨h0, l0, ?_⟩
+    refine tailC_of rest (j0 + 1) _ 0 _ _ (fun j hj t ↦ ?_) (fun j hj ↦ ?_)
+    · have := hc (j + 1) (by simp; omega) t
       simp only [List.take_succ_cons, tailRun_cons, List.getD_cons_succ] at this
       rw [show cur * gen ^ (2 * (j + 1)) = cur * gen ^ 2 * gen ^ (2 * j) by ring] at this
       exact this

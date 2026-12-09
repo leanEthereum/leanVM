@@ -229,12 +229,14 @@ structure XOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (f : Fn) (σ : V
   ders : X.ders = H.ders
   der : DerOk H rd σ
   gw : GwOk H.sig rd σ
+  tok : X.tok = H.tok
+  tv : X.tv = H.tv
 
 /-- The site under further branch conditions that hold. -/
 theorem XOk.ext {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {l : List CCond}
     (hl : ∀ c ∈ l, c.Holds σ) : XOk sigOf H rd f σ (X.ext l) :=
   ⟨hX.R, hX.pre, hX.pows, hX.sigOf, hX.ga, hX.sig, hX.params, hX.res, hX.term, hX.resF,
-    fun c hc ↦ (List.mem_append.mp hc).elim (hl c) (hX.path c), hX.fas, hX.ders, hX.der, hX.gw⟩
+    fun c hc ↦ (List.mem_append.mp hc).elim (hl c) (hX.path c), hX.fas, hX.ders, hX.der, hX.gw, hX.tok, hX.tv⟩
 
 theorem CCond.beq_eq : ∀ {a b : CCond}, CCond.beq a b = true → a = b
   | .arm x j, .arm x' j', h => by
@@ -927,26 +929,6 @@ theorem ptrROk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XO
 
 variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX}
 
-theorem reqP_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
-    {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) :
-    ∀ {cs : List CCell} {wl wl' : List Wit}, reqP X st ms cs wl = some wl' → ∀ c ∈ cs, W (c.addrW (slotW ws))
-  | [], _, _, _, c, hc => by simp at hc
-  | c :: cs, [], _, h, _, _ => by simp [reqP] at h
-  | c :: cs, w :: wl, wl', h, c0, hc0 => by
-    simp only [reqP] at h
-    cases hi : instC ms c with
-    | none => rw [hi] at h; cases h
-    | some c' =>
-      simp only [hi] at h
-      cases hp : ptOk X st c' w with
-      | false => rw [hp] at h; cases h
-      | true =>
-        rw [hp, Bool.cond_true] at h
-        rcases List.mem_cons.mp hc0 with rfl | hc0
-        · have := ptOk_ok hX hpre hs hp
-          rwa [addr_eq, CCell.addrW, instC_ok hms hi] at this
-        · exact reqP_ok hX hpre hs hms h c0 hc0
-
 /-- Points witnessed at a run's cells: written. -/
 theorem ptsRun_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) {b : CCell} {S : ℕ} : ∀ {j n : ℕ} {wl wl' : List Wit},
@@ -992,6 +974,33 @@ theorem runOk1_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
       | false => rw [hp] at h'; cases h'
       | true => exact rnOk_ok hX hs hp
 
+/-- One part or two (`runOkC`): the run written. -/
+theorem runOkC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
+    (hs : StOk rd W σ st) {Q : PRun} {wl wl' : List Wit} (h : runOkC X st Q wl = some wl') :
+    RunF W (vw σ) Q.base Q.stride Q.lo Q.hi := by
+  by_cases hw : ∃ k wl1, wl = .cat k :: wl1
+  · obtain ⟨k, wl1, rfl⟩ := hw
+    simp only [runOkC] at h
+    cases hk : Nat.blt k capE with
+    | false => rw [hk] at h; simp at h
+    | true =>
+      rw [hk, Bool.cond_true] at h
+      split at h
+      · rename_i ws1 h1
+        have R1 := runOk1_ok hX hpre hs h1
+        have R2 := runOk1_ok hX hpre hs h
+        have hkc := Nat.blt_eq.mp hk
+        rintro x ⟨ylo, yhi, j, h1', h2', h3, h4, rfl⟩
+        by_cases hj : j < k
+        · exact R1 _ ⟨ylo, k, j, h1', rep_const hkc, h3, hj, rfl⟩
+        · exact R2 _ ⟨k, yhi, j, rep_const hkc, h2', by omega, h4, rfl⟩
+      · cases h
+  · have h' : runOk1 X st Q wl = some wl' := by
+      cases wl with
+      | nil => exact h
+      | cons w wl1 => cases w <;> first | exact absurd ⟨_, _, rfl⟩ hw | exact h
+    exact runOk1_ok hX hpre hs h'
+
 theorem mrgW_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) {Q : PRun} {S : ℕ} {lo hi : CCell} : ∀ {r n : ℕ} {wl wl' : List Wit},
       mrgW X st Q S lo hi r n wl = some wl' → ∀ r', r ≤ r' → r' < r + n →
@@ -999,13 +1008,13 @@ theorem mrgW_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.a
   | _, 0, _, _, _, r', h1, h2 => by omega
   | r, n + 1, wl, wl', h, r', h1, h2 => by
     simp only [mrgW] at h
-    cases hp : runOk1 X st (mrgPart Q S r lo hi) wl with
+    cases hp : runOkC X st (mrgPart Q S r lo hi) wl with
     | none => rw [hp] at h; cases h
     | some ws' =>
       rw [hp] at h
       by_cases hr : r' = r
       · subst hr
-        exact runOk1_ok hX hpre hs hp
+        exact runOkC_ok hX hpre hs hp
       · exact mrgW_ok hX hpre hs h r' (by omega) (by omega)
 
 /-- **A merge**: a run of stride `S'` whose cells are those of its `S` residue runs of stride `S'·S`, its
@@ -1059,20 +1068,7 @@ theorem runOk0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
     by_cases hw : ∃ k, w = .cat k
     · obtain ⟨k, rfl⟩ := hw
       simp only [runOk0] at h
-      cases hk : Nat.blt k capE with
-      | false => rw [hk] at h; simp at h
-      | true =>
-        rw [hk, Bool.cond_true] at h
-        split at h
-        · rename_i ws1 h1
-          have R1 := runOk1_ok hX hpre hs h1
-          have R2 := runOk1_ok hX hpre hs h
-          have hkc := Nat.blt_eq.mp hk
-          rintro x ⟨ylo, yhi, j, h1', h2', h3, h4, rfl⟩
-          by_cases hj : j < k
-          · exact R1 _ ⟨ylo, k, j, h1', rep_const hkc, h3, hj, rfl⟩
-          · exact R2 _ ⟨k, yhi, j, rep_const hkc, h2', by omega, h4, rfl⟩
-        · cases h
+      exact runOkC_ok hX hpre hs h
     · by_cases hm : ∃ S res, w = .mrg S res
       · obtain ⟨S, res, rfl⟩ := hm
         simp only [runOk0] at h
@@ -1228,6 +1224,39 @@ theorem ptOkD_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     · cases h2
   | _ => exact ptOk_ok hX hpre hs h
 
+theorem reqP_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
+    {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) :
+    ∀ {cs : List CCell} {wl wl' : List Wit}, reqP X st ms cs wl = some wl' → ∀ c ∈ cs, W (c.addrW (slotW ws))
+  | [], _, _, _, c, hc => by simp at hc
+  | c :: cs, [], _, h, _, _ => by simp [reqP] at h
+  | c :: cs, w :: wl, wl', h, c0, hc0 => by
+    simp only [reqP] at h
+    cases hi : instC ms c with
+    | none => rw [hi] at h; cases h
+    | some c' =>
+      simp only [hi] at h
+      cases hp : ptOkD X st c' w with
+      | false => rw [hp] at h; cases h
+      | true =>
+        rw [hp, Bool.cond_true] at h
+        rcases List.mem_cons.mp hc0 with rfl | hc0
+        · have := ptOkD_ok hX hpre hs hp
+          rwa [addr_eq, CCell.addrW, instC_ok hms hi] at this
+        · exact reqP_ok hX hpre hs hms h c0 hc0
+
+/-- **A run's cells, each a cell of a run written** (`ptsIn`): the run written. -/
+theorem ptsIn_ok {w : ℕ → E} {F : List (CCell × CCell)} (hF : FOk w F) {Q R : PRun}
+    (hR : RunF W w R.base R.stride R.lo R.hi) (h : ptsIn F Q R = true) : RunF W w Q.base Q.stride Q.lo Q.hi := by
+  unfold ptsIn constR at h
+  simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
+  obtain ⟨⟨⟨⟨⟨hl, hh⟩, hlc⟩, hhc⟩, -⟩, hall⟩ := h
+  rintro x ⟨ylo, yhi, j, h1, h2, h3, h4, rfl⟩
+  rw [rep_nil hl (by simpa [Nat.blt_eq] using hlc), Option.some.injEq] at h1
+  rw [rep_nil hh (by simpa [Nat.blt_eq] using hhc), Option.some.injEq] at h2
+  subst h1 h2
+  have := ptRun_ok hF hR (hall (j - Q.lo.off) (by omega))
+  rwa [CCell.addrW, valW_shift, show Q.lo.off + (j - Q.lo.off) = j by omega] at this
+
 /-- **A run needed's witnesses** (`runOkD`): the run written. -/
 theorem runOkD_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) {Q : PRun} {wl wl' : List Wit} (h : runOkD X st Q wl = some wl') :
@@ -1238,12 +1267,15 @@ theorem runOkD_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
     split at h
     · rename_i ws' hr
       have hR := runOk_ok hX hpre hs hr
-      cases hb : (runRun (facts X st.env res) st.eqs Q ⟨b, S, lo, hi⟩ || subRun X st.env res Q ⟨b, S, lo, hi⟩) with
+      cases hb : (runRun (facts X st.env res) st.eqs Q ⟨b, S, lo, hi⟩ || subRun X st.env res Q ⟨b, S, lo, hi⟩ ||
+          ptsIn (facts X st.env res) Q ⟨b, S, lo, hi⟩) with
       | false => rw [hb] at h; cases h
       | true =>
         rcases Bool.or_eq_true_iff.mp hb with hb | hb
-        · exact runRun_ok (facts_ok hX hs.env res) hs.eqs hR hb
-        · exact subRun_ok hX hs.env hR hb
+        · rcases Bool.or_eq_true_iff.mp hb with hb | hb
+          · exact runRun_ok (facts_ok hX hs.env res) hs.eqs hR hb
+          · exact subRun_ok hX hs.env hR hb
+        · exact ptsIn_ok (facts_ok hX hs.env res) hR hb
     · cases h
   · have h' : runOk X st Q wl = some wl' := by
       cases wl with
@@ -1338,44 +1370,6 @@ theorem reqS_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.a
         exact ⟨⟨reqP_ok hX hpre hs hms h1, reqR_ok hX hpre hs hms h2⟩,
           ptrOk_of (reqPP_ok hX hpre hs hms h3) (reqPR_ok hX hpre hs hms h)⟩
 
-/-- **The runs at a word read**: the cell `c` holding `m`'s word, its runs at words into the run scope. -/
-theorem promoteQ_ok {st : CSt} (hs : StOk rd W σ st) {c m : CCell} (hm : rd (c.addr σ) = some (m.valW (vw σ))) :
-    StOk rd W σ (promoteQ c m st) := by
-  unfold promoteQ
-  refine pushRL_ok hs (fun _ h ↦ h) fun q hq x hx ↦ ?_
-  obtain ⟨p, hp, he⟩ := List.mem_filterMap.mp hq
-  cases hb : p.1.beq c with
-  | false => rw [hb] at he; cases he
-  | true =>
-    rw [hb] at he
-    simp only [Bool.cond_true, Option.some.injEq] at he
-    subst he
-    obtain ⟨ylo, yhi, j, h1, h2, h3, h4, h5⟩ := hx
-    refine hs.dq p hp _ (by rw [CCell.beq_eq hb]; exact hm) x ⟨ylo, yhi, j, h1, h2, h3, h4, ?_⟩
-    rw [h5, valW_mul]
-
-/-- **A word's cell at its base's monomial** names the same word (`derCell`). -/
-theorem derCell_valW {env : Trie CCell} (he : EnvOk σ env) (c : CCell) :
-    (derCell env c).valW (vw σ) = c.valW (vw σ) := by
-  obtain ⟨bs, o⟩ := c
-  unfold derCell
-  split
-  · rename_i a hb
-    simp only at hb
-    subst hb
-    rw [valW_mul, valW_const]
-    have hm : ((getF env a).getD (baseC a)).valW (vw σ) = vw σ a := by
-      cases hg : getF env a with
-      | none => exact valW_baseC a
-      | some m => rw [Option.getD_some, ← val_eq, ← he a m hg]; rfl
-    rw [hm]
-    simp [CCell.valW, prodW]
-  · rfl
-
-theorem derCell_addr {env : Trie CCell} (he : EnvOk σ env) (c : CCell) :
-    (derCell env c).addr σ = c.addrW (vw σ) := by
-  rw [addr_eq, CCell.addrW, CCell.addrW, derCell_valW he]
-
 /-- The cells of the words at cells, each witnessed: written. -/
 theorem derWs_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) : ∀ {ks : List ℕ} {wl wl' : List Wit}, derWs X st ks wl = some wl' →
@@ -1391,14 +1385,14 @@ theorem derWs_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
       | some c =>
         rw [hn] at h
         dsimp only at h
-        cases hb : ptOk X st (derCell st.env c) w with
+        cases hb : ptOk X st c w with
         | false => rw [hb] at h; cases h
         | true =>
           rw [hb, Bool.cond_true] at h
           rcases List.mem_cons.mp hk' with rfl | hk'
           · rw [hX.ders, nth_eq, hc', Option.some.injEq] at hn
             subst hn
-            rw [← derCell_addr hs.env]
+            rw [← addr_eq]
             exact ptOk_ok hX hpre hs hb
           · exact derWs_ok hX hpre hs h k' hk' c' hc'
 
@@ -1425,17 +1419,13 @@ theorem derSt_ok (hX : XOk sigOf H rd f σ X) : ∀ {ks : List ℕ} {st : CSt}, 
     | none => exact derSt_ok hX hs hd'
     | some c =>
       dsimp only
-      rw [CSt.seq_eq, CSt.seq_eq]
+      rw [CSt.seq_eq]
+      refine derSt_ok hX (setSrc_stOk hs ?_) hd'
       have hc : H.ders[k]? = some c := by rw [← hX.ders, ← nth_eq]; exact hn
       have hsome := hd k List.mem_cons_self c hc
       obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hsome
-      have hrd : rd ((derCell st.env c).addr σ) = some (σ (V.n (DB + k))) := by
-        rw [derCell_addr hs.env, hw]
-        exact congrArg some (hX.der k c hc w hw).symm
-      have h1 := setSrc_stOk hs hrd
-      refine derSt_ok hX (promoteQ_ok h1 ?_) hd'
-      rw [valW_baseC]
-      exact hrd
+      rw [addr_eq, hw]
+      exact congrArg some (hX.der k c hc w hw).symm
 
 /-- **A callee's preconditions at a call**, witnessed: the cells its ghost words read written, and, those in
 memory, its preconditions written, at its arguments and ghost words. -/

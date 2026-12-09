@@ -57,6 +57,15 @@ theorem memoryImageLite_layoutLite (layout : Verifier.Layout) {μ : ℕ} (q : Ve
     memoryImageLite (layoutLite layout) q = memoryImage layout q :=
   rfl
 
+/-- `keccakRowsOf` on the lighter layout. -/
+@[expose] def keccakRowsLite (layout : LayoutLite) {μ : ℕ} (q : Vector K (2 ^ μ)) :
+    List (Registers K × Vector UInt8 18) :=
+  (List.range layout.keccakRows).map (keccakStackRow q fun c ↦ (layout.placement c).index)
+
+theorem keccakRowsLite_layoutLite (layout : Verifier.Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
+    keccakRowsLite (layoutLite layout) q = keccakRowsOf layout q :=
+  rfl
+
 /-- `stepCap` on the lighter layout. -/
 @[expose] def stepCapLite (layout : LayoutLite) : ℕ :=
   (layout.tableLogHeights.map (2 ^ ·)).sum + 2 ^ layout.logMemory + 2 ^ layout.logBytecode
@@ -134,11 +143,11 @@ words `0` and `1`, not the number of steps. -/
 boundary of the stack, then running. -/
 theorem filter_boundaryOK_map {prog : LeanIsaProgram} (input : PublicInput) (layout :
     Verifier.Layout)
-    {μ : ℕ} (q : Vector K (2 ^ μ)) (o : Option ℕ) :
-    (o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n⟩ : Execution prog)).filter
+    {μ : ℕ} (q : Vector K (2 ^ μ)) (o : Option ℕ) (rows : List (Registers K × Vector UInt8 18)) :
+    (o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n, rows⟩ : Execution prog)).filter
         (boundaryOK input) =
       if boundaryOfStack input (layoutLite layout) q then
-        o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n⟩ : Execution prog)
+        o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n, rows⟩ : Execution prog)
       else none := by
   cases o with
   | none =>
@@ -173,7 +182,7 @@ vector built and the halting loop run, from the final registers `fin` and the st
   if boundaryOfStack input layout q then
     let mem := memoryVec layout q
     (haltLoopVec memT codeT prog mem fin cap 0 Registers.initial).map
-      fun n ↦ ⟨layout.logMemory, mem.get, n⟩
+      fun n ↦ ⟨layout.logMemory, mem.get, n, keccakRowsLite layout q⟩
   else none
 
 theorem candidateExecutionVec_eq (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram)
@@ -182,7 +191,8 @@ theorem candidateExecutionVec_eq (memT codeT : Array (ℕ × ℕ)) (prog : LeanI
         (stepCap layout) q =
       candidateExecutionTable memT codeT prog input layout q := by
   rewrite [candidateExecutionTable, filter_boundaryOK_map, candidateExecutionVec]
-  simp only [haltLoopVec_eq, memoryVec_get_eq, memoryImageLite_layoutLite]
+  simp only [haltLoopVec_eq, memoryVec_get_eq, memoryImageLite_layoutLite,
+    keccakRowsLite_layoutLite]
   rfl
 
 /-- **The search over the stacks**: the address tables, the final registers and the step cap

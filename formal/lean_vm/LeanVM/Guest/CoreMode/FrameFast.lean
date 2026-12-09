@@ -34,7 +34,7 @@ namespace LeanVM.Guest.CoreMode.FK
 kernel_copy frameOkK frameWinK pairGoK codeOkK callsBK callsBLK ownOk retVOk bodyCoreK shapeRestK nzrOkK faRetK faTailK
     loopCodeK frameCoreK
     within LeanVM.Guest.CoreMode
-  keep instDecidableEqCRun instDecidableEqCCell CIdx.ctorIdx CRes.ctorIdx stmtsAll armsAll subAll allTopK
+  keep instDecidableEqCRun instDecidableEqCCell instDecidableEqCIdx CIdx.ctorIdx CRes.ctorIdx stmtsAll armsAll subAll allTopK
   replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq
   lift_lambdas 8
 

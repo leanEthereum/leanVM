@@ -71,7 +71,7 @@ def RunAt (rd : Reader) (p : E) (pd cd : ℕ) (w : QW) : Prop :=
 
 /-- The padding run's cells, when a walk emits it. -/
 def padN : Bool → ℕ
-  | true => 5
+  | true => 3
   | false => 0
 
 /-- **An honest walk** of the path `w` after the path `pw`, tied by the class `tie`: the run's
@@ -129,7 +129,7 @@ def valRun (o : ℕ) : E := if o = 0 then W.ra else runV W.s.pd W.cd W.w (o + 1)
 /-- The pointers, the tie's bound and range check, the padding run. -/
 def valMid (k : ℕ) : E :=
   [W.bp, W.prev, word (2 ^ (W.s.pd + 1)) 0, gen ^ (W.s.pd + 1 - W.tie), W.t1, W.t2, word 1 0,
-    word 0 0, word 0 0, word 0 0, word 0 0].getD k 0
+    word 0 0, word 0 0].getD k 0
 
 /-- The windows' dispatches: every constant `0x80`, a window's result the node it reaches. -/
 def valWin (k : ℕ) : E :=
@@ -167,7 +167,7 @@ structure At (W : WV) (σ : Val) (pad : Bool) (A Ta d0 pr : ℕ) (prevV : V) : P
   leaf0 : σ (.n d0) = halfOf (qwNode W.w 0) 0
   leaf1 : σ (.n (d0 + 1)) = halfOf (qwNode W.w 0) 1
   pad1 : σ (.n pr) = word 1 0
-  zeros : ∀ i < 4, σ (.n (pr + 1 + i)) = word 0 0
+  zeros : ∀ i < 2, σ (.n (pr + 1 + i)) = word 0 0
 
 /-! ## The cells -/
 
@@ -199,7 +199,7 @@ variable {W} {σ : Val} {pad : Bool} {A At d0 pr : ℕ} {prevV : V}
 cell. -/
 theorem At.of_vals (hv : ∀ o < W.len pad, σ (.n (A + o)) = W.val pad o)
     (h0 : σ (.n d0) = halfOf (qwNode W.w 0) 0) (h1 : σ (.n (d0 + 1)) = halfOf (qwNode W.w 0) 1)
-    (hp : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = word 0 0) :
+    (hp : σ (.n pr) = word 1 0) (hz : ∀ i < 2, σ (.n (pr + 1 + i)) = word 0 0) :
     W.At σ pad A A d0 pr (oqPv W.s A) where
   front := fun o ho ↦ hv o (by simp only [len, tieAt, hoAt]; omega)
   tail := fun o _ ho ↦ hv o ho

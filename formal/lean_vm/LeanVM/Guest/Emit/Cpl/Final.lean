@@ -118,34 +118,35 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
       ConclW j X σ es vs (costW q.acs σ (coreOf j).body) (st0, c0) R [] (.ret es vs) :=
     fun σ es vs hw ↦ run_blk (S σ es vs hw) (coreOf j).body st0 c0 [] [] (.ret es vs) hw (by simp) (by simp [Out.evs])
       (fun e v h ↦ by cases h; exact ⟨rfl, rfl⟩) (Grows.refl _) hnm0 hWf hok0
-  refine ⟨?_, hlast, fun σ es vs hw ↦ sitesApart_of_nodup (key σ es vs hw).2.1.1⟩
-  intro κ L hκ hjt htab fp hfp σ es vs hw hev kfps hdr hfh ck hkr
-  have SE := S σ es vs hw
-  have M : MEnv j L fp σ es vs kfps hdr ck := ⟨hκ, hjt, htab, hfp, hev, hfh, hkr⟩
-  have hS := statOk_of (L := L) (fp := fp) SE.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (SE.fs ▸ hf)
-  have hsc0 : ScOk X L fp st0.sc := by
-    refine ⟨fun hh ↦ ?_, fun c o k h ↦ ?_, fun c b e w h ↦ ?_⟩
-    · have := statFpg_sound hS (hfp0 hh)
-      rwa [Nat.add_zero] at this
-    · simp [hst0, init, getF_eq, Trie.get] at h
-    · simp [hst0, init, getF_eq, Trie.get] at h
-  obtain ⟨r, c', hr, hbd, hd⟩ := (key σ es vs hw).2.2 L fp kfps hdr ck M hsc0 _ ((at_reg rfl).mpr rfl)
-  rcases hd with hd | ⟨⟨e, he⟩, -⟩
-  swap
-  · cases he
-  refine ⟨r, c', hd.1, ?_, fun op ↦ ?_, hd.2⟩
-  · have : reg X fp st0.pc = ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ := by
-      simp only [reg, hst0, init, Nat.add_zero, hX.1]
-    rw [← this]; exact hr
-  · have h1 := hbd op
-    have h2 : Eff c0 st0 op = 0 := by
-      show c0.cnt.f op + spanC st0 st0 op = 0
-      rw [spanC_refl]; simp only [hc0, c0Of, C6.zero_f]
-    have h3 : Eff R.2 R.1 op = R.2.cnt.f op := eff_base (endW_pc (walkLH_end q.fs _ _ st0 c0) hWf SE.nofail) op
-    have h4 := C6.le_sound hle op
-    have h5 := kS_le_sum ck (calls ([] ++ (Out.ret es vs).evs)).length op
-    have h6 : (plumbOf j).pmax.getD (opIdx op) 0 + costW q.acs σ (coreOf j).body op = pathCount j σ op := by
-      unfold pathCount; rfl
-    have h7 : kS ck (calls []).length op = 0 := kS_zero ck op
-    dsimp only at h1
-    omega
+  have hT : CplRunT j := by
+    intro P Dk κ L hκ hjt htab fp hfp σ es vs hw hev kfps hdr hfh ck hkr hown
+    have SE := S σ es vs hw
+    have M : MEnv j L fp σ es vs kfps hdr ck P Dk := ⟨hκ, hjt, htab, hfp, hev, hfh, hkr, hown⟩
+    have hS := statOk_of (L := L) (fp := fp) SE.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (SE.fs ▸ hf)
+    have hsc0 : ScOk X L fp st0.sc := by
+      refine ⟨fun hh ↦ ?_, fun c o k h ↦ ?_, fun c b e w h ↦ ?_⟩
+      · have := statFpg_sound hS (hfp0 hh)
+        rwa [Nat.add_zero] at this
+      · simp [hst0, init, getF_eq, Trie.get] at h
+      · simp [hst0, init, getF_eq, Trie.get] at h
+    obtain ⟨r, c', hr, hbd, hd⟩ := (key σ es vs hw).2.2 L fp kfps hdr ck M hsc0 _ ((at_reg rfl).mpr rfl)
+    rcases hd with ⟨hd, -⟩ | ⟨⟨e, he⟩, -⟩
+    swap
+    · cases he
+    refine ⟨r, c', hd.1, ?_, fun op ↦ ?_, hd.2⟩
+    · have : reg X fp st0.pc = ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ := by
+        simp only [reg, hst0, init, Nat.add_zero, hX.1]
+      rw [← this]; exact hr
+    · have h1 := hbd op
+      have h2 : Eff c0 st0 op = 0 := by
+        show c0.cnt.f op + spanC st0 st0 op = 0
+        rw [spanC_refl]; simp only [hc0, c0Of, OpCounts.zero_f]
+      have h3 : Eff R.2 R.1 op = R.2.cnt.f op := eff_base (endW_pc (walkLH_end q.fs _ _ st0 c0) hWf SE.nofail) op
+      have h4 := OpCounts.le_sound hle op
+      have h5 := kS_le_sum ck (calls ([] ++ (Out.ret es vs).evs)).length op
+      have h6 : (plumbOf j).pmax.getD (opIdx op) 0 + costW q.acs σ (coreOf j).body op = pathCount j σ op := by
+        unfold pathCount; rfl
+      have h7 : kS ck (calls []).length op = 0 := kS_zero ck op
+      dsimp only at h1
+      omega
+  exact ⟨hT.cplRun, hlast, fun σ es vs hw ↦ sitesApart_of_nodup (key σ es vs hw).2.1.1, hT⟩

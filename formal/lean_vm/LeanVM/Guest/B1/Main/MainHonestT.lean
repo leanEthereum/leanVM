@@ -41,7 +41,6 @@ open LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
-open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
 open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
@@ -73,7 +72,7 @@ variable {s : NodeStatement} {w : NodeWitness}
 
 theorem kid_hMarkX_child {c j : ℕ} (hc : c < w.children.length)
     (hj : j < w.children[c].statement.claims.xmss.length) :
-    hMarkX s w (base (w.xmssSignatures.map (·.1))
+    hMarkX s w (base (w.xmssSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.xmss)) c + j) =
         hW s w c + (if hMonoX s w c then 0 else j) := by
   have e := kid_segOf_sum (w.children.map (·.statement.claims.xmss.length)) c j (by simpa using hc)
@@ -85,7 +84,7 @@ theorem kid_hMarkX_child {c j : ℕ} (hc : c < w.children.length)
 
 theorem kid_hMarkS_child {c j : ℕ} (hc : c < w.children.length)
     (hj : j < w.children[c].statement.claims.sphincs.length) :
-    hMarkS s w (base (w.sphincsSignatures.map (·.1))
+    hMarkS s w (base (w.sphincsSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.sphincs)) c + j) =
         hW s w c + hEx w c + (if hMonoS s w c then 0 else j) := by
   have e := kid_segOf_sum (w.children.map (·.statement.claims.sphincs.length)) c j (by simpa using hc)
@@ -142,10 +141,10 @@ abbrev hP (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
     ReadsAt rd (gen ^ hP fs fp iv s w 0)
-      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap xmssCells) ∧
+      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
-      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap sphincsCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 3) (hCover s w) ∧
+      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 4)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 5)
@@ -155,7 +154,7 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
   have r0 := reads_hLmain fs fp iv s w hM (i := 0) (by omega)
   have r1 := reads_hLmain fs fp iv s w hM (i := 1) (by omega)
-  have r2 := reads_hLmain fs fp iv s w hM (i := 3) (by omega)
+  have r2 := reads_hLmain fs fp iv s w hM (i := 2) (by omega)
   have r4 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
   have r5 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
   have r7 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)

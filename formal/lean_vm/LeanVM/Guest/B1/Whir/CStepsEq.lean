@@ -104,9 +104,9 @@ theorem rqe_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} 
     {r : α × TSt} (h : runT ((VerifierProgram.grindProofOfWork b).bind f) st = some r)
     (hq : qstT ((VerifierProgram.grindProofOfWork b).bind f) st = T) :
     ∃ n xs, st.stream = n :: xs ∧ st.ground = none ∧
-      runT (f ()) ⟨⟨capOf (st.sponge.nonceState n), []⟩, some (challengeOf (st.sponge.nonceState n)),
+      runT (f ()) ⟨⟨st.sponge.nonceState n, []⟩, some (challengeOf (st.sponge.nonceState n)),
         xs, st.openings, st.roots⟩ = some r ∧
-      qstT (f ()) ⟨⟨capOf (st.sponge.nonceState n), []⟩, some (challengeOf (st.sponge.nonceState n)),
+      qstT (f ()) ⟨⟨st.sponge.nonceState n, []⟩, some (challengeOf (st.sponge.nonceState n)),
         xs, st.openings, st.roots⟩ = T := by
   unfold VerifierProgram.grindProofOfWork at h hq
   simp only [hb, ↓reduceIte] at h hq
@@ -258,18 +258,18 @@ theorem getD_of_getElem? {β : Type} {l : List β} {i : ℕ} {d b : β} (h : l[i
 
 /-- **The honest run's steps are its levels'.** -/
 theorem lvSteps_of_run (logN lane : ℕ) :
-    ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
+    ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (S : KeccakState)
       (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
-      (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
-      (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s cap R xs os w ds →
-      runT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some r →
-      qstT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ =
-        lvSteps logN index (lvsAt logN index levels s cap R xs os ds) := by
+      (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨S, []⟩ : Fs).Carries sp) →
+      (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s S R xs os w ds →
+      runT (whirLevelsOpen logN lane index levels s) ⟨⟨S, []⟩, none, xs, os, R⟩ = some r →
+      qstT (whirLevelsOpen logN lane index levels s) ⟨⟨S, []⟩, none, xs, os, R⟩ =
+        lvSteps logN index (lvsAt logN index levels s S R xs os ds) := by
   intro levels
   induction levels with
   | nil => intro _ _ _ _ _ _ _ _ _ _ _ hD; simp [LvsRunD] at hD
   | cons level rest ih =>
-    intro index s cap R xs os w ds r hc hlv hD h
+    intro index s S R xs os w ds r hc hlv hD h
     obtain _ | ⟨d, ds⟩ := ds
     · simp [LvsRunD] at hD
     cases rest with
@@ -281,12 +281,12 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       · simp [LvsRunD] at hD
       have hl := hlv level (by simp)
       obtain ⟨hrl, hrok, hxs, hos, hfin, -⟩ := hD
-      generalize hT : qstT (whirLevelsOpen logN lane index [level] s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = T
+      generalize hT : qstT (whirLevelsOpen logN lane index [level] s) ⟨⟨S, []⟩, none, xs, os, R⟩ = T
       rw [whirLevelsOpen] at h hT
       obtain ⟨p, st1, h1, h2, hq⟩ := rqe_bind_nc (Child.noCommit_foldRounds _ _) h hT
       rw [hxs] at h1
       obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
-      set mu := logN - (rsSt level s cap rw).alphas.length with hmu
+      set mu := logN - (rsSt level s S rw).alphas.length with hmu
       set d := mu + level.logInvRate with hd
       obtain ⟨fold, xs1, hfl, hs1, h, hq⟩ := rqe_readScalars (2 ^ mu + level.fold) _ _ rfl h2 hq
       obtain ⟨nn, xs2, hs2, -, h, hq⟩ := rqe_grindPoW (by decide) h hq
@@ -299,11 +299,11 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       simp only [List.singleton_append, List.cons.injEq] at e2
       obtain ⟨e2, -⟩ := e2
       subst e1 e2
-      have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw)))
-          (challengeOf (W.qS (rsF level cap rw))) sp :=
-        ⟨⟨W.qS (rsF level cap rw), [], some (challengeOf (W.qS (rsF level cap rw)))⟩, rfl, rfl, rfl⟩
+      have hcq : ∃ sp, Fs.CarriesGround ((W.qS (rsF level S rw)))
+          (challengeOf (W.qS (rsF level S rw))) sp :=
+        ⟨⟨W.qS (rsF level S rw), [], some (challengeOf (W.qS (rsF level S rw)))⟩, rfl, rfl, rfl⟩
       have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
-        (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq xs2 os R
+        ((W.qS (rsF level S rw))) (challengeOf (W.qS (rsF level S rw)))) hcq xs2 os R
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
@@ -331,12 +331,12 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       have hxs' : xs.drop (rw.length + W.words.length) = xs' := by rw [hxs]; exact drop_words
       have hos'' : os.tail = os' := by rw [hos]; rfl
       generalize hT : qstT (whirLevelsOpen logN lane index (level :: next :: rest) s)
-        ⟨⟨cap, []⟩, none, xs, os, R⟩ = T
+        ⟨⟨S, []⟩, none, xs, os, R⟩ = T
       rw [whirLevelsOpen] at h hT
       obtain ⟨p, st1, h1, h2, hq⟩ := rqe_bind_nc (Child.noCommit_foldRounds _ _) h hT
       rw [hxs, List.append_assoc] at h1
       obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
-      set mu := logN - (rsSt level s cap rw).alphas.length with hmu
+      set mu := logN - (rsSt level s S rw).alphas.length with hmu
       set d := mu + level.logInvRate with hd
       obtain ⟨x0, x1, xs1, hs1, -, h, hq⟩ := rqe_commitB h2 hq
       obtain ⟨high, xs2, hhl, hs2, h, hq⟩ := rqe_readScalars level.fold _ _ rfl h hq
@@ -360,21 +360,21 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       simp only [List.cons.injEq] at e2
       obtain ⟨rfl, rfl, rfl, e3⟩ := e2
       subst e3
-      have hPt := oodPt_eq (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu
+      have hPt := oodPt_eq (rsF level S rw) (W.x0 :: W.x1 :: W.high) W.n1 mu
       rw [hm, Nat.add_sub_cancel] at hPt
-      have eS2 : (((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
+      have eS2 : (((⟨(((((rsF level S rw).absorb W.x0 dsObserve).absorb W.x1
           dsObserve).absorbAll W.high dsObserve).nonceState W.n1), []⟩ : Fs).squeezeN m).2.absorb W.y0
-          dsObserve).nonceState W.nn = W.qS (rsF level cap rw) mu := by
-        show _ = ((oodPt (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).2.absorbAll [W.y0]
+          dsObserve).nonceState W.nn = W.qS (rsF level S rw) mu := by
+        show _ = ((oodPt (rsF level S rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).2.absorbAll [W.y0]
           dsObserve).nonceState W.nn
         rw [hm, hPt]
         rfl
       rw [eS2] at hq1
-      have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw) mu))
-          (challengeOf (W.qS (rsF level cap rw) mu)) sp :=
-        ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
+      have hcq : ∃ sp, Fs.CarriesGround ((W.qS (rsF level S rw) mu))
+          (challengeOf (W.qS (rsF level S rw) mu)) sp :=
+        ⟨⟨W.qS (rsF level S rw) mu, [], some (challengeOf (W.qS (rsF level S rw) mu))⟩, rfl, rfl, rfl⟩
       have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
-        (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
+        ((W.qS (rsF level S rw) mu)) (challengeOf (W.qS (rsF level S rw) mu))) hcq
         xs' os (R ++ [(digestFromHalves (W.x0, W.x1),
           (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])
       have e := hq1.symm.trans hfq
@@ -388,18 +388,18 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       simp only [List.cons.injEq] at hos'
       obtain ⟨rfl, rfl⟩ := hos'
       obtain ⟨-, -, -, -, rfl⟩ := phase_of_some hop
-      have hood : challengeOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
+      have hood : challengeOf (((((rsF level S rw).absorb W.x0 dsObserve).absorb W.x1
           dsObserve).absorbAll W.high dsObserve).nonceState W.n1) ::
-          ((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
+          ((⟨(((((rsF level S rw).absorb W.x0 dsObserve).absorb W.x1
           dsObserve).absorbAll W.high dsObserve).nonceState W.n1), []⟩ : Fs).squeezeN m).1 =
-            W.ood (rsF level cap rw) mu := by
-        show _ = (oodPt (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).1
+            W.ood (rsF level S rw) mu := by
+        show _ = (oodPt (rsF level S rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).1
         rw [hm, hPt]
         rfl
       rw [hood] at h hT'
       have ih := ih (index + 1)
-        (W.glued logN index level (rsSt level s cap rw) (rsF level cap rw) (rsRounds level s cap rw))
-        (W.F3 (rsF level cap rw) mu d level.queries).squeeze.2.cap (W.roots mu next R) xs' os' w ds r (carries_capOf _)
+        (W.glued logN index level (rsSt level s S rw) (rsF level S rw) (rsRounds level s S rw))
+        (W.F3 (rsF level S rw) mu d level.queries).squeeze.2.state (W.roots mu next R) xs' os' w ds r (carries_state _)
         (fun l hl' ↦ hlv l (List.mem_cons_of_mem _ hl')) hD' h
       rw [hT']
       refine Eq.trans (congrArg (List.cons _) ih) ?_

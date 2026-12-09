@@ -114,11 +114,11 @@ theorem levelHintsAt_sameStreams (first : Bool) (z depth count : ℕ) (phase : L
     rw [h1, repEntries, repeatsOf, hop, List.map_flatMap]
     simp only [List.map_map, Function.comp_def]
   rw [hgen, hW, hR]
-  have hsplit : SameStreams (Z.flatMap W ++ Z.flatMap R) (Z.flatMap fun p ↦ W p ++ R p) := fun s ↦
-    (sameStreams_flatMap_split W R (fun x y p hp q hq ↦ by
+  have hsplit : SameStreams (Z.flatMap W ++ Z.flatMap R) (Z.flatMap fun p ↦ W p ++ R p) := .of_filter fun s ↦
+    (flatMap_split_filter W R (fun x y p hp q hq ↦ by
       obtain ⟨_, -, rfl⟩ := List.mem_map.mp hq
       simp only [W, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hp
-      rcases hp with (rfl | rfl) | ⟨_, -, rfl⟩ <;> (dsimp only; decide)) Z s).symm
+      rcases hp with (rfl | rfl) | ⟨_, -, rfl⟩ <;> (dsimp only; decide)) s Z).symm
   refine (sameStreams_append_comm fun p hp q hq ↦ ?_).trans
     ((SameStreams.refl [distinctEntry first op.length]).append
       (hsplit.append (SameStreams.refl _)))

@@ -32,8 +32,8 @@ def LowAgree (rd rd0 : Reader) : Prop := ∀ i < 2 ^ 11, rd (addressOfIndex i) =
 
 variable {rd rd0 : Reader}
 
-theorem LowAgree.lowDef (h : LowAgree rd rd0) (h0 : LowDef 11 rd0) : LowDef 11 rd := fun i hi ↦ by
-  rw [h i hi]; exact h0 i hi
+theorem LowAgree.lowDef (h : LowAgree rd rd0) (hfr : rd = Reader.freeOf rd.read) (h0 : LowDef 11 rd0) :
+    LowDef 11 rd := ⟨hfr, fun i hi ↦ by rw [h i hi]; exact h0 i hi⟩
 
 theorem loadHolds_gpow_iff (r : Reader) (j : ℕ) (t : E) :
     LoadHolds r (gen ^ j) 0 t ↔ r (addressOfIndex j) = some t := by

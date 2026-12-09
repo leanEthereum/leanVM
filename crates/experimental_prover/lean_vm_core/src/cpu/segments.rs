@@ -421,7 +421,7 @@ fn merge(
         }
     }
     m.counts = m.counts.max(seg.counts);
-    (run.fp, run.next_free) = (end.fp, end.next_free);
+    (run.fp, run.next_free, run.free_value) = (end.fp, end.next_free, r.free_value);
     for (s, &next) in run.streams.iter_mut().zip(&end.cursors) {
         s.next = next;
     }

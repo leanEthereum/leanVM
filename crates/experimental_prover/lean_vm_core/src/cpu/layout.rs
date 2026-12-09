@@ -54,16 +54,17 @@ pub enum KeccakLane {
 }
 
 impl KeccakLane {
-    /// Whether the column has no words in the commitment: an output word, a previous lane or the index.
+    /// Whether the column has no words in the commitment: an output, previous or input word, or the index.
     pub fn is_virtual(self) -> bool {
         !matches!(self, Self::Slot(_))
     }
 }
 
 /// Slots of `q_keccak` no committed state occupies: the lanes of the states a step commits,
-/// `crate::keccak::SLOTS`, rounded up to the power of two the slot index needs. The reduction
-/// weighs nothing there, so they carry the KECCAK table's own first columns instead of zeros,
-/// which is `QKECCAK_SPARE` columns the stack does not have to hold twice.
+/// `crate::keccak::SLOTS`, rounded up to the power of two the slot index needs. The layers weigh
+/// nothing there and the input-word claim only `F`'s and `fill1`'s slots, so they carry the KECCAK
+/// table's own first columns instead of zeros, which is `QKECCAK_SPARE` columns the stack does not
+/// have to hold twice.
 pub const QKECCAK_SPARE: usize = (1 << crate::keccak::SLOT_LOG) - crate::keccak::SLOTS;
 
 /// The local KECCAK column riding spare slot `k`: its committed columns in local order, which
@@ -93,8 +94,7 @@ const _: () = {
     }
 };
 
-/// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of
-/// the KECCAK table, or one of its columns riding a spare slot.
+/// The global column `col` as a KECCAK column with no placement of its own, if it is one.
 pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     let local = col.checked_sub(schema().base[verifier::layout::OP_KECCAK])?;
     if local >= tables::keccakt::N {
@@ -171,7 +171,7 @@ pub(crate) struct Witness {
 impl Witness {
     /// One read-only view per column, in global column order: the window into the
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
-    /// the private buffer for an output lane.
+    /// the private buffer for a virtual column.
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
         let q_keccak = self.layout.placements[QKECCAK].offset;
         let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
@@ -236,12 +236,11 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
         let base = sch.base[t];
         k[base..base + table.n_committed_columns()].fill(Some((2 + t, 0)));
     }
-    // The columns `q_keccak` carries are ALWAYS virtual: it already holds the input words at
-    // fixed slots and the KECCAK columns riding its spare ones, and the output words are the
-    // reduction's to prove. A slot column's bus claims route directly to the matching
-    // `q_keccak` slot evaluation (`slot_claims`), the output lanes' to the reduction's output
-    // claim, which binds both to the proven witness with no separate value-binding
-    // sub-protocol.
+    // The columns `q_keccak` carries are ALWAYS virtual: it already holds the input lanes at
+    // fixed slots and the KECCAK columns riding its spare ones, and the virtual columns are the
+    // shift sumcheck's to prove. A slot column's bus claims route directly to the matching
+    // `q_keccak` slot evaluation (`slot_claims`), the virtual columns' to the shift sumcheck,
+    // which binds both to the proven witness with no separate value-binding sub-protocol.
     for (col, k) in k.iter_mut().enumerate() {
         if keccak_value(col).is_some() {
             *k = None;

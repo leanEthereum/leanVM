@@ -73,9 +73,9 @@ theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv B1.Da.find_da_verify
   rw [B1.stmtsEqb_sound hbody, holdsList_append] at hb
   obtain ⟨hallC, -⟩ := B1.Digest.holdsList_flat B1.Da.dvP hflat _ _ hb
-  have hall : ∀ s ∈ B1.Da.dvP, Stmt.Holds (coreProgram.Rel r.img.read) r.img.read σ s True _ :=
+  have hall : ∀ s ∈ B1.Da.dvP, Stmt.Holds (coreProgram.Rel r.rd0) r.rd0 σ s True _ :=
     fun s hs => holds_mono (fun _ _ _ h ↦ Res.KidRel.rel h) s id (fun _ h => h) (hallC s hs)
-  have hpd' := B1.Da.da_padding_holds r.img.read (ref_memOk hr) _ _ (B1.Digest.call_of_flat hall hpd)
+  have hpd' := B1.Da.da_padding_holds r.rd0 (ref_memOk hr) _ _ (B1.Digest.call_of_flat hall hpd)
   simp only [List.map_cons, List.map_nil, B1.Da.MeaningDaPadding, List.cons.injEq, and_true] at hpd'
   obtain ⟨n, hn1, hn, e1, e2⟩ := hpd'
   rw [B1.Da.maxRows_eq] at hn e2
@@ -83,7 +83,7 @@ theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
 
 /-- **`da_pad`'s gap passes down from `da_verify`**: `da_padding`'s `g^(DA_MAX_ROWS - r)`, `1 ≤ r`. -/
 theorem daPadQ_step {r : Ref} (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) DaPadQ := by
+    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) DaPadQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -128,9 +128,9 @@ theorem daPadQ_step {r : Ref} (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [B1.stmtsEqb_sound hbody, holdsList_append] at hb
   obtain ⟨hallC, -⟩ := B1.Digest.holdsList_flat B1.Da.dvP hflat _ _ hb
-  have hall : ∀ s ∈ B1.Da.dvP, Stmt.Holds (coreProgram.Rel r.img.read) r.img.read σI s True _ :=
+  have hall : ∀ s ∈ B1.Da.dvP, Stmt.Holds (coreProgram.Rel r.rd0) r.rd0 σI s True _ :=
     fun s hs => holds_mono (fun _ _ _ h ↦ Res.KidRel.rel h) s id (fun _ h => h) (hallC s hs)
-  have hpd' := B1.Da.da_padding_holds r.img.read (ref_memOk hr) _ _ (B1.Digest.call_of_flat hall hpd)
+  have hpd' := B1.Da.da_padding_holds r.rd0 (ref_memOk hr) _ _ (B1.Digest.call_of_flat hall hpd)
   simp only [List.map_cons, List.map_nil, B1.Da.MeaningDaPadding, List.cons.injEq, and_true] at hpd'
   obtain ⟨n, hn1, hn, -, e2⟩ := hpd'
   rw [B1.Da.maxRows_eq] at hn e2

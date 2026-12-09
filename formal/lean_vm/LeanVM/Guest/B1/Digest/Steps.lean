@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.Steps
 
-  Memory runs, sponge states held in memory, `mul_range` loops read forward, and `KECCAK` chains
-  between states held in memory.
+  Memory runs, `mul_range` loops read forward, and flat blocks' atoms and calls.
 -/
 
 module
@@ -14,16 +13,12 @@ import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
 
 /-!
-# Steps: memory, loops, chains between states
+# Steps: memory, loops, flat blocks
 
 * `memAt rd p k`, `memRun rd p n`: the word at `p · g^k`, the `n` words from `p`; a run that
   `ReadsAt` describes is the memory's (`readsAt_memRun`).
-* `StateAt rd p off S`: the thirteen cells of the sponge state `S` (even layout) at
-  `p · g^off`, … (`claim_list_digest`'s heap chain).
 * `splitLoop`, `holds_loopBody`: a `mul_range` helper's body, atoms then the conditional call;
   `loop_sound`: a guarded loop read forward, through `Program.Rel` only.
-* `stLoadsOk`; `chain_whole_mem`, `chain_final_mem`: a chain from a state read from memory, over
-  cells read from memory, to a state written to memory (`final=0`) or a digest.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -74,22 +69,6 @@ theorem readsAt_append {rd : Reader} {p : E} {xs ys : List E} :
     · rw [List.getElem_append_right (by omega)]
       have := (loadHolds_mul_gen_pow rd p _ _ _).mp (h2 (k - xs.length) (by omega))
       rwa [show xs.length + (k - xs.length) = k by omega] at this
-
-/-! ## Sponge states in memory -/
-
-/-- The thirteen cells of the state `S` (even layout) at `p · g^off`, …, `p · g^(off + 12)`. -/
-def StateAt (rd : Reader) (p : E) (off : ℕ) (S : KeccakState) : Prop :=
-  ∀ c : Fin 13, LoadHolds rd p (off + c) (cellsOfState S false c)
-
-/-- The thirteen values `vs` are loaded through `p` at offsets `off`, …, `off + 12`. -/
-def stLoadsOk (atoms : List Atom) (p : V) (vs : List V) (off : ℕ) : Bool :=
-  vs.length == 13 && (List.range 13).all fun c => atoms.any (isLoadAt (vs.getD c default) p (off + c))
-
-theorem stLoads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {vs : List V} {off : ℕ}
-    (h : stLoadsOk atoms p vs off = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) (c : Fin 13) :
-    LoadHolds rd (σ p) (off + c) (σ (vs.getD c default)) := by
-  simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
-  exact load_sound (h.2 c c.isLt) hat
 
 /-! ## Loop bodies -/
 
@@ -254,92 +233,6 @@ def loopShape (fn : Fn) (f : FnId) : Bool :=
 /-- The atoms of a loop helper's body. -/
 def loopAtoms (fn : Fn) : List Atom := ((splitLoop fn.body).map (·.1)).getD []
 
-/-! ## The kernel's forms of a loop's split
-
-`splitLoop` recurses before it conses, so the kernel's stack grows with the body; on a body of
-thousands of atoms it overflows. `splitLoopR` walks the body by the recursor, the atoms gathered
-reversed in an accumulator (`revOnto`), each step through a constant (`slStep`, `revStep`) so that
-the kernel's head reduction returns to its outer loop at each element (`notes/kernel-cost.md`). -/
-
-/-- One step of `revOnto`. -/
-def revStep (a : Atom) (r : List Atom → List Atom) (acc : List Atom) : List Atom := r (a :: acc)
-
-/-- `l` reversed, then `acc`, by the recursor. -/
-noncomputable def revOnto (l acc : List Atom) : List Atom :=
-  List.rec (motive := fun _ => List Atom → List Atom) (fun acc => acc) (fun a _ r => revStep a r) l acc
-
-theorem revOnto_eq : ∀ l acc : List Atom, revOnto l acc = l.reverse ++ acc
-  | [], _ => rfl
-  | a :: l, acc => by
-    show revOnto l (a :: acc) = _
-    rw [revOnto_eq l]; simp
-
-/-- One step of `splitLoopR`: the body from `s`, the split of the rest `r`, the atoms before `acc`. -/
-noncomputable def slStep (s : Stmt) (rest : List Stmt) (r : List Atom → Option (List Atom × V × FnId × List V))
-    (acc : List Atom) : Option (List Atom × V × FnId × List V) :=
-  match s :: rest with
-  | [Stmt.callIf c f args, Stmt.ret []] => some (revOnto acc [], c, f, args)
-  | Stmt.atom a :: _ => r (a :: acc)
-  | _ => none
-
-/-- `splitLoop`, by the recursor, after the atoms `acc` (reversed) (`splitLoopR_eq`). -/
-noncomputable def splitLoopR (body : List Stmt) : List Atom → Option (List Atom × V × FnId × List V) :=
-  List.rec (motive := fun _ => List Atom → Option (List Atom × V × FnId × List V)) (fun _ => none)
-    (fun s rest r => slStep s rest r) body
-
-theorem splitLoopR_eq : ∀ (body : List Stmt) (acc : List Atom),
-    splitLoopR body acc = (splitLoop body).map fun p => (acc.reverse ++ p.1, p.2)
-  | [], _ => rfl
-  | s :: rest, acc => by
-    show slStep s rest (splitLoopR rest) acc = _
-    unfold slStep
-    split
-    · rename_i heq
-      rw [heq]
-      simp [splitLoop, revOnto_eq]
-    · rename_i a tl heq
-      obtain ⟨rfl, rfl⟩ := List.cons.inj heq
-      rw [splitLoopR_eq rest]
-      simp [splitLoop, Option.map_map, Function.comp_def]
-    · rename_i h1 h2
-      cases h : splitLoop (s :: rest) with
-      | none => rfl
-      | some p =>
-        obtain ⟨as, c, f, args⟩ := p
-        have he := splitLoop_eq h
-        rcases as with _ | ⟨a, as⟩
-        · exact absurd he (h1 c f args)
-        · exact absurd he (h2 a _)
-
-/-- `loopAtoms`, by `splitLoopR`. -/
-noncomputable def loopAtomsR (fn : Fn) : List Atom := ((splitLoopR fn.body []).map (·.1)).getD []
-
-theorem loopAtomsR_eq (fn : Fn) : loopAtomsR fn = loopAtoms fn := by
-  simp [loopAtomsR, loopAtoms, splitLoopR_eq]
-
-/-- `a && b`, a constant for the kernel's walks. -/
-def andStep (a b : Bool) : Bool := Bool.rec false b a
-
-theorem andStep_eq (a b : Bool) : andStep a b = (a && b) := by cases a <;> rfl
-
-/-- One step of `atomsEqR`. -/
-def eqStep (x : Atom) (r : List Atom → Bool) : List Atom → Bool
-  | [] => false
-  | y :: ys => andStep (atomEqb x y) (r ys)
-
-/-- Two lists of atoms are equal, compared by the recursor (`atomsEqR_sound`). -/
-noncomputable def atomsEqR (xs : List Atom) : List Atom → Bool :=
-  List.rec (motive := fun _ => List Atom → Bool) (fun ys => ys.isEmpty) (fun x _ r => eqStep x r) xs
-
-theorem atomsEqR_sound : ∀ {xs ys : List Atom}, atomsEqR xs ys = true → xs = ys
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp [atomsEqR] at h
-  | _ :: _, [], h => by simp [atomsEqR, eqStep] at h
-  | x :: xs, y :: ys, h => by
-    have h' : andStep (atomEqb x y) (atomsEqR xs ys) = true := h
-    simp only [andStep_eq, Bool.and_eq_true] at h'
-    rw [atomEqb_sound h'.1, atomsEqR_sound h'.2]
-
 /-- The arguments of a loop helper whose parameters are `0, 1, …`, at least two: the counter at `0`,
 the rest its later parameters, the bound at `1`. -/
 theorem loop_params {fn : Fn} {σ : Val} {x : E} {ps : List E} (h2 : 2 ≤ fn.params.length)
@@ -465,49 +358,6 @@ theorem dispatch_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt}
   obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
   rw [stmtEqb_sound he] at hs
   exact (h _ hs).1
-
-/-! ## Chains between states in memory -/
-
-theorem initCell_of_loads {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainSpec} {st : List V}
-    {sp : V} (hinit : s.init = some st) (hst : stLoadsOk atoms sp st 0 = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) {S : KeccakState} (hS : StateAt rd (σ sp) 0 S) (c : Fin 13) :
-    s.initCell σ c = cellsOfState S false c := by
-  rw [ChainSpec.initCell, hinit]
-  have h1 := stLoads_sound hst hat c
-  have h2 := hS c
-  exact loadHolds_unique h1 h2
-
-/-- **A `final=0` chain from a state in memory to a state in memory**, over cells read from
-memory. -/
-theorem chain_whole_mem {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainSpec} {st : List V}
-    {sp mp op : V} {oo : ℕ} (hc : s.check atoms = true) (hfin : s.final = false)
-    (hinit : s.init = some st) (hst : stLoadsOk atoms sp st 0 = true)
-    (hmsg : loadsOk atoms mp s.msg = true)
-    (hout : stLoadsOk atoms op ((List.range 13).map (s.outV (s.nb - 1))) oo = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd (σ sp) 0 (absorbChunks n zeroState pre)) :
-    ReadsAt rd (σ mp) (s.vals σ) ∧
-      StateAt rd (σ op) oo (absorbChunks (n + s.nb) zeroState (pre ++ cellsBytes (s.vals σ))) ∧
-      (pre ++ cellsBytes (s.vals σ)).length = rate * (n + s.nb) := by
-  obtain ⟨hw, hl⟩ := chain_whole hc hfin hat hpre (initCell_of_loads hinit hst hat hS)
-  refine ⟨loads_sound hmsg hat, fun c => ?_, hl⟩
-  have := stLoads_sound hout hat c
-  rw [← hw c]
-  simpa [List.getD_eq_getElem?_getD, c.isLt] using this
-
-/-- **A padded chain from a state in memory**, over cells read from memory, returning the digest. -/
-theorem chain_final_mem {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainSpec} {st : List V}
-    {sp mp : V} {r0 r1 : V} (hc : s.check atoms = true) (hfin : s.final = true)
-    (hinit : s.init = some st) (hst : stLoadsOk atoms sp st 0 = true)
-    (hmsg : loadsOk atoms mp s.msg = true) (hr : retOk atoms s r0 r1 = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd (σ sp) 0 (absorbChunks n zeroState pre)) :
-    ReadsAt rd (σ mp) (s.vals σ) ∧
-      [σ r0, σ r1] = digestCells (keccak256 (pre ++ cellsBytes ((s.vals σ).take (s.len / 16)))) := by
-  have hd := chain_final hc hfin hat hpre (initCell_of_loads hinit hst hat hS)
-  simp only [retOk, Bool.and_eq_true] at hr
-  refine ⟨loads_sound hmsg hat, ?_⟩
-  rw [copy_sound hr.1 hat, copy_sound hr.2 hat, digestCells, ← hd]
 
 end
 end LeanVM.Guest.B1.Digest

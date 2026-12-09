@@ -10,10 +10,10 @@ public import NativeRustcArm.Hasher.Hash
 /-!
 # The shared functions' contracts in one place
 
-`Callees`: the contracts of `memcpy`, `memset`, `Hasher::update`, `Hasher::finalize`,
-`keccak256::hash` and `keccak_f`, each at its entry. `callees`: the six functions meet them
-wherever they are placed, from their `Placed` facts alone; it supplies the contracts that
-`update_spec`, `finalize_spec` and `hash_spec` take as hypotheses.
+`Callees`: the contracts of `memcpy`, `memset`, `Hasher::update`, `Hasher::finalize`, `keccak_f`
+and `keccak256::hash`, each at its entry. `callees`: the six functions meet them wherever they are
+placed, from their `Placed` facts alone; it supplies the contracts that `update_spec`,
+`finalize_spec` and `hash_spec` take as hypotheses.
 -/
 
 namespace NativeRustcArm
@@ -26,8 +26,8 @@ def Callees [NativeRustcArm.Host] : Prop :=
     Spec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
     Spec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost ∧
     Spec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost ∧
-    Spec (label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost
+    Spec (label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
+    Spec (label NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost
 
 end
 
@@ -47,8 +47,8 @@ theorem callees [NativeRustcArm.Host]
   have hkf := keccakF_spec hpKeccakF
   ⟨hmemcpy, hmemset,
     Hasher.Update.update_spec hpUpdate hmemcpy hkf,
-    Hasher.Finalize.finalize_spec hpFinalize hmemcpy hkf,
-    Hasher.Hash.hash_spec hpHash hmemset hmemcpy hkf, hkf⟩
+    Hasher.Finalize.finalize_spec hpFinalize hmemcpy hkf, hkf,
+    Hasher.Hash.hash_spec hpHash hmemcpy hmemset hkf⟩
 
 end
 

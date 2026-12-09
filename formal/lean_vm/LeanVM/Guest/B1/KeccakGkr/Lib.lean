@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.Lib
 
-  The vocabulary of the Keccak GKR proofs: functions found by index, a `KECCAK` atom in the even layouts
-  as a squeeze of the carried sponge, the rate cells of waiting scalars, and `fs_next`'s cells.
+  The vocabulary of the Keccak GKR proofs: the rate cells of waiting scalars, runs of words,
+  blocks of atoms, loops and `fs_next`'s cells.
 -/
 
 module
@@ -17,12 +17,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The Keccak GKR proofs' shared lemmas
 
-* `keccak_outs`: a `KECCAK` atom in the even layouts writes the cells of the permutation of the
-  cells it reads (`permOf`), output `k` its cell `k`;
 * `rateOf_nil` … `rateOf_four`: the rate cells of `k ≤ 4` waiting scalars (`Keccak.scalarCells`);
-* `squeeze_atom`: the atom on the rate cells of `s.pend` and the capacity `s.cap`, followed by
-  `challenge_from_state` on its output `0`, is `s.squeeze`: the challenge, and the capacity
-  cells `8..12` of its outputs;
 * `fsNext_scalar`: `fs_next`'s two cells are the scalar's rate cells.
 -/
 
@@ -34,22 +29,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
-
-/-! ## A `KECCAK` atom -/
-
-/-- **A `KECCAK` atom in the even layouts**: it reads thirteen cells and writes, as output `k`,
-cell `k` of their permutation. -/
-theorem keccak_outs {ins outs : List V} (h : (Atom.keccak ins outs false false).Holds rd σ)
-    (ho : outs.length = 13 := by first | rfl | simp) :
-    ins.length = 13 ∧ outs.length = 13 ∧
-      ∀ k (hk : k < 13), σ (outs.getD k default) = cellsOfState (permOf (ins.map σ)) false ⟨k, hk⟩ := by
-  obtain ⟨hi, -, hout⟩ := keccakA_perm h ho
-  refine ⟨hi, ho, fun k hk => ?_⟩
-  have := congrFun hout ⟨k, hk⟩
-  simp only [cells13, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_eq_getElem (show k < outs.length by omega), Option.map_some,
-    Option.getD_some] at this ⊢
-  exact this
 
 /-! ## Rate cells -/
 
@@ -127,45 +106,7 @@ theorem rateOf_four (a b c d : E × ℕ) :
     rateCell_snd [a, b, c, d] 3 (by simp)
   simp only [rateOf, range8, List.map_cons, List.map_nil, h0, h1, h2, h3, h4, h5, h6, h7]
 
-/-! ## A squeeze -/
-
-/-- **A squeeze as atoms**: a `KECCAK` atom in the even layouts on the rate cells of the waiting
-scalars and the capacity, then `challenge_from_state` on its output `0` into the value `b`: the
-challenge is `s.squeeze`'s, and the outputs `8..12` its capacity. -/
-theorem squeeze_atom {ins outs : List V} {b : ℕ} {s : Fs}
-    (hk : (Atom.keccak ins outs false false).Holds rd σ) (hin : ins.map σ = rateOf s.pend ++ s.cap)
-    (hch : ChallengeOk σ (outs.getD 0 default) b)
-    (ho : outs.length = 13 := by first | rfl | simp) :
-    σ (.n b) = s.squeeze.1 ∧ (outs.drop 8).map σ = s.squeeze.2.cap := by
-  obtain ⟨-, -, hout⟩ := keccak_outs hk ho
-  rw [hin] at hout
-  refine ⟨challengeT_value hch (hout 0 (by omega)), ?_⟩
-  apply List.ext_getElem
-  · simp [ho, Fs.squeeze, capOf]
-  · intro i h1 h2
-    simp only [List.length_map, List.length_drop, ho] at h1
-    simp only [List.getElem_map, List.getElem_drop]
-    have e := hout (8 + i) (by omega)
-    rw [List.getD_eq_getElem _ _ (by omega)] at e
-    rw [e]
-    simp only [Fs.squeeze, Fs.perm]
-    interval_cases i <;> rfl
-
 /-! ## Records and runs -/
-
-/-- Five capacity cells `krCap` words apart. -/
-theorem capAt_five {rec : E} {k : ℕ} {c0 c1 c2 c3 c4 : E} (h0 : LoadHolds rd rec k c0)
-    (h1 : LoadHolds rd rec (k + 11) c1) (h2 : LoadHolds rd rec (k + 22) c2)
-    (h3 : LoadHolds rd rec (k + 33) c3) (h4 : LoadHolds rd rec (k + 44) c4) :
-    CapAt rd rec k krCap [c0, c1, c2, c3, c4] := by
-  refine ⟨rfl, fun j hj => ?_⟩
-  simp only [List.length_cons, List.length_nil] at hj
-  interval_cases j
-  · simpa [krCap] using h0
-  · simpa [krCap] using h1
-  · simpa [krCap] using h2
-  · simpa [krCap] using h3
-  · simpa [krCap] using h4
 
 /-- Words read at `p·g^a` are words read at `p` from offset `a`. -/
 theorem readsAt_gen_pow_mul {p : E} {a : ℕ} {xs : List E} :
@@ -255,6 +196,11 @@ theorem loop_sound {P : Core.Program} {f : FnId} {ps : List E} {N : E} {B : E �
       have := hnext hne
       rw [gen_pow_mul_gen] at this
       exact ih (k + 1) this j hlt hjm
+
+/-- A sponge with nothing waiting is its state's. -/
+theorem Fs.eq_of_pend {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
+  cases s
+  simp_all
 
 /-! ## `fs_pack`'s cells -/
 

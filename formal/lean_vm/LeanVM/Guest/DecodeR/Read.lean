@@ -38,10 +38,11 @@ def wordsFromR (d : Dict) (L : MemoryImage κ) : K → ℕ → List E
   | _, 0 => []
   | a, n + 1 => wordR d L a :: wordsFromR d L (a * Parameters.g) n
 
-theorem wordsFromR_eq (d : Dict) (L : MemoryImage κ) :
-    ∀ a n, wordsFromR d L a n = wordsFrom (rdR d L) a n
+/-- They are `wordsFrom` of the reader of the dictionary's memory and any rows. -/
+theorem wordsFromR_eq (d : Dict) (L : MemoryImage κ) (R : KeccakRows) :
+    ∀ a n, wordsFromR d L a n = wordsFrom (End.rowsReader (rdR d L) R) a n
   | _, 0 => rfl
-  | _, n + 1 => congrArg (_ :: ·) (wordsFromR_eq d L _ n)
+  | _, n + 1 => congrArg (_ :: ·) (wordsFromR_eq d L R _ n)
 
 /-! ## Frames -/
 
@@ -156,6 +157,15 @@ theorem logGTR_eq {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 
       simp only [decide_eq_true_eq, eq_ofK_iff]
       exact fun h ↦ h1 h.1]
     rfl
+
+/-- `logGTR` of each word, by recursion: no closure holds the dictionary. -/
+def logGTList (d : Dict) (b : ℕ) : List E → List ℕ
+  | [] => []
+  | x :: xs => logGTR d x b :: logGTList d b xs
+
+theorem logGTList_eq (d : Dict) (b : ℕ) : ∀ l, logGTList d b l = l.map (logGTR d · b)
+  | [] => rfl
+  | _ :: l => congrArg (_ :: ·) (logGTList_eq d b l)
 
 /-- **The lane table holds the first `256` powers** (or more): every bound of the readers'
 `logGTR`. -/

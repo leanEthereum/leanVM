@@ -68,18 +68,12 @@ theorem atom_holds_congr : ∀ (a : Atom), (∀ v ∈ atomUses a ++ atomTmps a, 
       simp only [Atom.Holds, LoadHolds, h x (by simp [atomUses]), h y (by simp [atomUses]),
         h t1 (by simp [atomTmps]), h t2 (by simp [atomTmps]), h k (by simp [atomUses])]
   | .assertInK x y, h => by simp only [Atom.Holds, h x (by simp [atomUses]), h y (by simp [atomUses])]
-  | .keccak ins outs inOdd outOdd, h => by
-      have hi : ins.map σ' = ins.map σ :=
+  | .keccak msgs tok outs imm flags, h => by
+      have hi : msgs.map σ' = msgs.map σ :=
         List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
       have ho : outs.map σ' = outs.map σ :=
         List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
-      simp only [Atom.Holds, hi, ho]
-  | .keccakMode ins outs mode, h => by
-      have hi : ins.map σ' = ins.map σ :=
-        List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
-      have ho : outs.map σ' = outs.map σ :=
-        List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
-      simp only [Atom.Holds, hi, ho]
+      simp only [Atom.Holds, hi, ho, h tok (by simp [atomUses])]
   | .frameAddr p run, h => by
       have hp := h p (by simp [atomUses])
       have hr : ∀ (k : ℕ) (hk : k < run.length), σ' run[k] = σ run[k] := fun k hk =>
@@ -91,8 +85,9 @@ theorem atom_holds_congr : ∀ (a : Atom), (∀ v ∈ atomUses a ++ atomTmps a, 
   | .touch t p, h => by
       simp only [Atom.Holds, LoadHolds, h t (by simp [atomTmps]), h p (by simp [atomUses])]
 
-/-- An atom holds on any reader agreeing with one it holds on where it reads. -/
-theorem atom_holds_agree : ∀ (a : Atom), a.Holds rd0 σ →
+/-- An atom holds on any reader with the same `KECCAK` table agreeing with one it holds on where
+it reads. -/
+theorem atom_holds_agree (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free) : ∀ (a : Atom), a.Holds rd0 σ →
     (∀ q ∈ atomEqns σ a, rd q.1 = rd0 q.1) → a.Holds rd σ
   | .load .., h, he => ⟨h.1, (he _ (List.mem_singleton_self _)).trans h.2⟩
   | .rangeCheck .., h, he =>
@@ -110,8 +105,9 @@ theorem atom_holds_agree : ∀ (a : Atom), a.Holds rd0 σ →
   | .assertEq .., h, _ => h
   | .assertNe .., h, _ => h
   | .assertInK .., h, _ => h
-  | .keccak .., h, _ => h
-  | .keccakMode .., h, _ => h
+  | .keccak .., h, _ => by
+      have hp : rd.prev = rd0.prev := by funext p; simp [Reader.prev, hT.2.1]
+      simpa [Atom.Holds, KeccakAt, hT.1, hT.2.1, hT.2.2, hp] using h
   | .hint _, h, _ => h
 
 /-- **An atom's temporary reads**: a range check's two and a touch's one, each temporary with
@@ -207,7 +203,7 @@ def EvAgree (σ σ' : Val) (es : List Ev) : Prop := ∀ e ∈ es, ∀ v ∈ e.us
 
 theorem allocs_congr {es : List Ev} (h : EvAgree σ σ' es) : allocs σ' es = allocs σ es := by
   refine filterMap_congr' fun e he => ?_
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
     try rfl
   rename_i d s
   simp only [Ev.alloc?, h _ he s (by simp [Ev.uses, atomUses, hintUses])]
@@ -216,7 +212,7 @@ theorem allocDsts_congr {es : List Ev} (h : EvAgree σ σ' es) :
     (allocDsts es).map σ' = (allocDsts es).map σ := by
   refine List.map_congr_left fun d hd => ?_
   obtain ⟨e, he, hed⟩ := List.mem_filterMap.mp hd
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
     simp only [Ev.allocDst?, reduceCtorEq, Option.some.injEq] at hed
   · subst hed; exact h _ he _ (by simp [Ev.uses, atomUses, hintUses])
   · subst hed; exact h _ he _ (by simp [Ev.uses, atomUses, hintUses])
@@ -224,7 +220,7 @@ theorem allocDsts_congr {es : List Ev} (h : EvAgree σ σ' es) :
 theorem addrs_congr {es : List Ev} (h : EvAgree σ σ' es) : ∀ q ∈ addrs es, σ' q.1 = σ q.1 := by
   intro q hq
   obtain ⟨e, he, heq⟩ := List.mem_filterMap.mp hq
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨p, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨p, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
     simp only [Ev.addr?, reduceCtorEq, Option.some.injEq] at heq
   subst heq
   exact h _ he p (by simp [Ev.uses, atomUses])
@@ -410,7 +406,7 @@ theorem mem_temps_of_event {fn : Fn} {f : FnId} (hf : P.find? f = some fn) {σ :
 section Valid
 
 /-- The events of a re-chosen path hold on the new reader. -/
-theorem events_holds_retemp (hF : P.Fresh) {fn : Fn} {f : FnId} (hf : P.find? f = some fn) {fp : ℕ} {σ : Val}
+theorem events_holds_retemp (hF : P.Fresh) (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free) {fn : Fn} {f : FnId} (hf : P.find? f = some fn) {fp : ℕ} {σ : Val}
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hes : ∀ e ∈ es, e.Holds rd0 σ)
     (hna : ∀ a, Ev.atom a ∈ es → atomTmps a = [] → ∀ q ∈ atomEqns σ a, rd q.1 = rd0 q.1)
@@ -421,7 +417,7 @@ theorem events_holds_retemp (hF : P.Fresh) {fn : Fn} {f : FnId} (hf : P.find? f 
   cases e with
   | atom a =>
       by_cases ht : atomTmps a = []
-      · have h1 := atom_holds_agree a (hes _ he) (hna a he ht)
+      · have h1 := atom_holds_agree hT a (hes _ he) (hna a he ht)
         refine (atom_holds_congr a fun v hv => ?_).mpr h1
         rw [ht, List.append_nil] at hv
         exact hag _ he v hv
@@ -438,7 +434,7 @@ theorem events_holds_retemp (hF : P.Fresh) {fn : Fn} {f : FnId} (hf : P.find? f 
 
 mutual
 /-- **The re-chosen tree is valid** on a reader giving it what it reads. -/
-theorem retemp_valid (hF : P.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) {args rets : List E}, t.Valid P rd0 args rets →
+theorem retemp_valid (hF : P.Fresh) (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free) : ∀ (t : Tree) (pos : ℕ × ℕ) {args rets : List E}, t.Valid P rd0 args rets →
     t.ReadsAs P fs ν rd rd0 pos → (t.retemp P fs ν pos).Valid P rd args rets
   | .node f σ bufs kids, pos, args, rets, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩, hra => by
       have hag := evAgree_retemp (ν := ν) hF hf (fp := pos.1) hw
@@ -452,8 +448,8 @@ theorem retemp_valid (hF : P.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) {args re
         exact List.map_congr_left fun v hv => retempVal_uses hF hf (this.2.2 v hv)
       rw [retemp_node]
       refine ⟨fn, hf, by rw [retempVal_params hF hf]; exact hp, es, vs, hw', by rw [hvs]; exact hr,
-        events_holds_retemp hF hf hw hes hra.1 hra.2.1, ?_⟩
-      refine retempKids_valid hF kids σ _ (calls es) _ (by rw [length_kidPos, List.length_map])
+        events_holds_retemp hF hT hf hw hes hra.1 hra.2.1, ?_⟩
+      refine retempKids_valid hF hT kids σ _ (calls es) _ (by rw [length_kidPos, List.length_map])
         (fun c hc v hv => ?_) hk hra.2.2
       obtain ⟨e, he, hce⟩ := List.mem_filterMap.mp hc
       cases e with
@@ -468,7 +464,8 @@ theorem retemp_valid (hF : P.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) {args re
   | .phantom .., _, _, _, h, _ => h.elim
 
 /-- `retemp_valid` for the callees. -/
-theorem retempKids_valid (hF : P.Fresh) : ∀ (ks : List Tree) (σ σ' : Val) (cs : List Call) (ps : List (ℕ × ℕ)),
+theorem retempKids_valid (hF : P.Fresh) (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free) :
+    ∀ (ks : List Tree) (σ σ' : Val) (cs : List Call) (ps : List (ℕ × ℕ)),
     ps.length = ks.length → (∀ c ∈ cs, ∀ v ∈ c.args ++ c.rets, σ' v = σ v) →
     Tree.KidsValid P rd0 σ cs ks → Tree.ReadsAsKids P fs ν rd rd0 ps ks →
       Tree.KidsValid P rd σ' cs (Tree.retempKids P fs ν ps ks)
@@ -481,12 +478,12 @@ theorem retempKids_valid (hF : P.Fresh) : ∀ (ks : List Tree) (σ σ' : Val) (c
         List.map_congr_left fun v hv => hag c List.mem_cons_self v (List.mem_append_left _ hv)
       have hrets : c.rets.map σ' = c.rets.map σ :=
         List.map_congr_left fun v hv => hag c List.mem_cons_self v (List.mem_append_right _ hv)
-      refine ⟨by rw [name_retemp]; exact hn, ?_, retempKids_valid hF ks σ σ' cs ps (by simpa using hl)
+      refine ⟨by rw [name_retemp]; exact hn, ?_, retempKids_valid hF hT ks σ σ' cs ps (by simpa using hl)
         (fun c' hc' => hag c' (List.mem_cons_of_mem _ hc')) hks hra.2⟩
       by_cases ht : c.taken = true
       · rw [ite_eq_left ht] at hc ⊢
         rw [hargs, hrets]
-        exact retemp_valid hF k p hc hra.1
+        exact retemp_valid hF hT k p hc hra.1
       · rw [ite_eq_right ht] at hc ⊢
         obtain ⟨⟨f, σk, rfl⟩, hph⟩ := hc
         rw [retemp_phantom, hargs]
@@ -747,8 +744,7 @@ theorem readsAs_nuRead (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).i
         | assertEq _ _ => exact (List.not_mem_nil hq).elim
         | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
         | assertInK _ _ => exact (List.not_mem_nil hq).elim
-        | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
-        | keccakMode _ _ _ => exact (List.not_mem_nil hq).elim
+        | keccak _ _ _ _ _ => exact (List.not_mem_nil hq).elim
         | hint _ => exact (List.not_mem_nil hq).elim
       · have hmem : Ev.atom a ∈ (Tree.node f σ [] []).events P := by
           show Ev.atom _ ∈ (Tree.node f σ bufs kids).events P
@@ -786,9 +782,10 @@ theorem readsAsKids_nuRead (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd 
   | _ :: _, _, [], _, _ :: _, h, _, _, _ => h.elim
 end
 
-/-- **A tree moves to another reader** agreeing with its own on its region and data and defined
-wherever it is: its temporaries re-read, it keeps everything else. -/
-theorem transfer (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) {t : Tree}
+/-- **A tree moves to another reader** with the same `KECCAK` table, agreeing with its own on its
+region and data and defined wherever it is: its temporaries re-read, it keeps everything else. -/
+theorem transfer (hF : P.Fresh) (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free)
+    (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) {t : Tree}
     {R : ℕ → Prop} {pos : ℕ × ℕ} {args rets : List E} (hv : t.Valid P rd0 args rets)
     (hp : t.Placed P fs cert pos) (hl : t.LoadsIn P fs cert R pos)
     (hag : ∀ i, R i ∨ t.Data P fs cert pos i → rd (addressOfIndex i) = rd0 (addressOfIndex i)) :
@@ -799,21 +796,23 @@ theorem transfer (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome)
       (t.retemp P fs (nuRead P rd) pos).total fs = t.total fs ∧
       (t.retemp P fs (nuRead P rd) pos).LoadsIn P fs cert R pos ∧
       ∀ i, (t.retemp P fs (nuRead P rd) pos).Data P fs cert pos i ↔ t.Data P fs cert pos i :=
-  ⟨name_retemp pos t, retemp_valid hF t pos hv (readsAs_nuRead hF hdef t R pos hv hp hl hag),
+  ⟨name_retemp pos t, retemp_valid hF hT t pos hv (readsAs_nuRead hF hdef t R pos hv hp hl hag),
     bufsOk_retemp hF t pos hv, placed_retemp hF t pos hv hp, total_retemp t pos,
     loadsIn_retemp hF t R pos hv hl, data_retemp hF t pos⟩
 
-/-- **The placed relation of a tree on every reader** agreeing on its region and data. -/
+/-- **The placed relation of a tree on every reader** with the same `KECCAK` table agreeing on its
+region and data. -/
 theorem relAtIn_transfer (hF : P.Fresh) {t : Tree} {R D : ℕ → Prop} {fp : ℕ} {f : FnId}
     {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd0 args rets) (hb : t.BufsOk P)
     (hp : t.Placed P fs cert (fp, fp + t.block fs P.loop))
     (hl : t.LoadsIn P fs cert R (fp, fp + t.block fs P.loop))
     (hD : ∀ i, D i → t.Data P fs cert (fp, fp + t.block fs P.loop) i) (rd : Reader)
+    (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free)
     (hag : ∀ i, R i ∨ t.Data P fs cert (fp, fp + t.block fs P.loop) i →
       rd (addressOfIndex i) = rd0 (addressOfIndex i))
     (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) :
     RelAtIn P fs cert rd R D fp (t.total fs) f args rets := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := transfer (rd := rd) hF hdef hv hp hl hag
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := transfer (rd := rd) hF hT hdef hv hp hl hag
   refine ⟨_, h1.trans hn, h2, h3 hb, ?_, h5, ?_, fun i hi => ?_⟩ <;>
     rw [block_retemp]
   · exact h4
@@ -877,16 +876,18 @@ theorem not_dataKids_of_pure (hS : P.PureIn S) : ∀ (ks : List Tree) (σ : Val)
 end
 
 /-- **A function of a pure set loading from `R`, on every reader**: the size is fixed first, then
-on any reader agreeing with `rd0` on `R` and defined wherever it is, at any frame pointer. -/
+on any reader with the same `KECCAK` table agreeing with `rd0` on `R` and defined wherever it is,
+at any frame pointer. -/
 theorem relAtIn_uniform_pure (hF : P.Fresh) (hS : P.PureIn S) {g : FnId} (hg : g ∈ S)
     {R : ℕ → Prop} {args rets : List E} (h : P.RelIn rd0 R g args rets) :
-    ∃ n, ∀ (fp : ℕ) (rd : Reader), (∀ i, R i → rd (addressOfIndex i) = rd0 (addressOfIndex i)) →
+    ∃ n, ∀ (fp : ℕ) (rd : Reader), rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free →
+      (∀ i, R i → rd (addressOfIndex i) = rd0 (addressOfIndex i)) →
       (∀ A, (rd0 A).isSome → (rd A).isSome) →
       RelAtIn P fs cert rd R (fun _ => False) fp n g args rets := by
   obtain ⟨t, hn, hv, hb, hl⟩ := h
-  refine ⟨t.total fs, fun fp rd hag hdef => ?_⟩
+  refine ⟨t.total fs, fun fp rd hT hag hdef => ?_⟩
   exact relAtIn_transfer hF hn hv hb (placed_of_pure hS t hv hb (hn ▸ hg) _)
-    (loadsIn_of_loadsR t R _ hl) (fun _ h => h.elim) rd
+    (loadsIn_of_loadsR t R _ hl) (fun _ h => h.elim) rd hT
     (fun i hi => hi.elim (hag i) fun hd => (not_data_of_pure hS t hv hb (hn ▸ hg) _ i hd).elim) hdef
 
 end Pure

@@ -64,19 +64,12 @@ fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
 }
 
 // The fixed cases: three per rate, the chain at three loop counts and suite programs that hash
-// (`hash_*`, `wots_walk`, `keccak_windows`, which writes `KECCAK` windows and runs place mode,
-// `keccak_wide`, six windows at once, and `keccak_window_pad`, windows with the padding byte),
-// branch (`conditionals`, `match_arms`), read hints (`hint`), allocate (`heapbuf_dyn`) and unroll
-// (`unroll`).
+// (`hash_*`, `wots_walk`), branch (`conditionals`, `match_arms`), read hints (`hint`), allocate
+// (`heapbuf_dyn`) and unroll (`unroll`).
 fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
-    // A program without a declared public input runs on the empty one, two zeros, as the suite runs it.
     let suite = |name: &str| {
-        let path = checkout.join(format!("crates/zkdsl_compiler/tests/programs/{name}.py"));
-        suite_program(&path).unwrap_or_else(|| {
-            let source = std::fs::read_to_string(&path).expect("read suite program");
-            let program = Program::from(compile(&parse(&source).expect("parse suite program")));
-            (program, py_source::witness(&source), [F128::ZERO; 2])
-        })
+        suite_program(&checkout.join(format!("crates/zkdsl_compiler/tests/programs/{name}.py")))
+            .expect("a suite program with a declared public input")
     };
     vec![
         ("chain4-rate1".to_string(), chain_case(4), 1usize),
@@ -85,15 +78,12 @@ fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
         ("chain300-rate2".to_string(), chain_case(300), 2),
         ("conditionals-rate2".to_string(), suite("conditionals"), 2),
         ("heapbuf-dyn-rate2".to_string(), suite("heapbuf_dyn"), 2),
-        ("keccak-windows-rate2".to_string(), suite("keccak_windows"), 2),
         ("hash-heap-chain-rate3".to_string(), suite("hash_heap_chain"), 3),
         ("match-arms-rate3".to_string(), suite("match_arms"), 3),
-        ("keccak-wide-rate3".to_string(), suite("keccak_wide"), 3),
         ("chain1000-rate3".to_string(), chain_case(1000), 3),
         ("fibonacci-rate4".to_string(), suite("fibonacci"), 4),
         ("hint-rate4".to_string(), suite("hint"), 4),
         ("unroll-rate4".to_string(), suite("unroll"), 4),
-        ("keccak-window-pad-rate4".to_string(), suite("keccak_window_pad"), 4),
     ]
 }
 
@@ -174,6 +164,8 @@ fn main() {
             format!("{log_mem} {} {log_inv_rate}\n", exec.cycles),
         )
         .expect("write trace");
+        let rows: String = exec.keccak_rows().iter().map(|(pc, fp)| format!("{pc} {fp}\n")).collect();
+        std::fs::write(directory.join("keccak_rows.txt"), rows).expect("write the KECCAK rows");
         std::fs::write(directory.join("rust.txt"), format!("{seconds}\n")).expect("write time");
         println!(
             "{name}: {} instructions, 2^{log_mem} cells, {} cycles, Rust prover {seconds:.3} s",

@@ -110,6 +110,7 @@ noncomputable def hintWK (cl : Core.V → ℕ) : Core.Hint → St → St
   | .inverse _ dst, st => freshW (cl dst) st
   | .alloc dst _, st => freshW (cl dst) st
   | .allocDyn dst _, st => freshW (cl dst) st
+  | .keccakFree _, st => st
 
 /-- `emitS` at `.ite`, its blocks walked by `rz` and `rn`. -/
 noncomputable def sIte (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Core.V) (z n : List Core.Stmt) (rz rn : St → St) (st : St) : St :=
@@ -301,12 +302,8 @@ noncomputable def atAssertInK (X : Ctx) (cl : Core.V → ℕ) (s : Site) (a : Co
       put (.jump (cell0 s) (cl a) (cl b)) (need (holds st.sc (cell0 s) 0) 15 st)
 
 /-- `emitAtom` at `.keccak`. -/
-noncomputable def atKeccak (X : Ctx) (cl : Core.V → ℕ) (s : Site) (ins : List Core.V) (outs : List Core.V) (iO : Bool) (oO : Bool) (st : St) : St :=
-  emitKeccak (cellsOfK cl ins) (cellsOfK cl outs) (cellsMode iO oO) st
-
-/-- `emitAtom` at `.keccakMode`. -/
-noncomputable def atKeccakMode (X : Ctx) (cl : Core.V → ℕ) (s : Site) (ins : List Core.V) (outs : List Core.V) (mode : KeccakMode) (st : St) : St :=
-  emitKeccak (cellsOfK cl ins) (cellsOfK cl outs) (modeAt mode) st
+noncomputable def atKeccak (X : Ctx) (cl : Core.V → ℕ) (s : Site) (msgs : List Core.V) (tok : Core.V) (outs : List Core.V) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
+      emitKeccak (cellsOfK cl msgs) (cl tok) (cellsOfK cl outs) imm f st
 
 /-- `emitAtom` at `.frameAddr`. -/
 noncomputable def atFrameAddr (X : Ctx) (cl : Core.V → ℕ) (s : Site) (p : Core.V) (run : List Core.V) (st : St) : St :=
@@ -336,8 +333,7 @@ noncomputable def emitAtomK (X : Ctx) (cl : Core.V → ℕ) (s : Site) (a : Core
     (fun x0 x1 x2 ↦ atAssertNe X cl s x0 x1 x2 st)
     (fun x0 x1 x2 x3 x4 ↦ atRangeCheck X cl s x0 x1 x2 x3 x4 st)
     (fun x0 x1 ↦ atAssertInK X cl s x0 x1 st)
-    (fun x0 x1 x2 x3 ↦ atKeccak X cl s x0 x1 x2 x3 st)
-    (fun x0 x1 x2 ↦ atKeccakMode X cl s x0 x1 x2 st)
+    (fun x0 x1 x2 x3 x4 ↦ atKeccak X cl s x0 x1 x2 x3 x4 st)
     (fun x0 x1 ↦ atFrameAddr X cl s x0 x1 st)
     (fun x0 ↦ atHint X cl s x0 st)
     (fun x0 x1 ↦ atTouch X cl s x0 x1 st)
@@ -572,20 +568,22 @@ def okJump (a b c : ℕ) : EInstr → Bool
   | _ => false
 
 /-- `instrOk` at a `KECCAK`. -/
-def okKeccak (m0 m1 m2 m3 t b8 cap out : ℕ) (mode : KeccakMode) : EInstr → Bool
-  | .keccak n0 n1 n2 n3 t' b8' cap' out' mode' =>
-      Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq t t' &&
-        Nat.beq b8 b8' && Nat.beq cap cap' && Nat.beq out out' && kmodeEq mode mode'
+def okKeccak (m0 m1 m2 m3 m4 m5 r b8 t o i : ℕ) (f : LeanVM.Semantics.KeccakFlags) : EInstr → Bool
+  | .keccak n0 n1 n2 n3 n4 n5 r' b8' t' o' i' f' =>
+      Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq m4 n4 &&
+        Nat.beq m5 n5 && Nat.beq r r' && Nat.beq b8 b8' && (!f.linked || Nat.beq t t') &&
+        Nat.beq o o' && Nat.beq i i' && flagsEq f f'
   | _ => false
 
 /-- `instrOk`, one dispatch on each side. -/
 noncomputable def instrOkK (X : Ctx) (i : OffsetInstruction) (e : EInstr) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) i (fun a b c ↦ okXor a b c e) (fun a b c ↦ okMul a b c e)
     (fun o k0 k1 ↦ okSet X o k0 k1 e) (fun o1 o2 o3 m ↦ okDeref X o1 o2 o3 m e) (fun a b c ↦ okJump a b c e)
-    (fun m0 m1 m2 m3 t b8 cap out mode ↦ okKeccak m0 m1 m2 m3 t b8 cap out mode e)
+    (fun m0 m1 m2 m3 m4 m5 r b8 t o i f ↦ okKeccak m0 m1 m2 m3 m4 m5 r b8 t o i f e)
 
 theorem instrOkK_eq (X : Ctx) (i : OffsetInstruction) (e : EInstr) : instrOkK X i e = instrOk X i e := by
-  cases i <;> cases e <;> simp only [instrOkK, okXor, okMul, okSet, okDeref, okJump, okKeccak, instrOk, perm3K_eq, immOkK_eq]
+  cases i <;> cases e <;>
+    simp only [instrOkK, okXor, okMul, okSet, okDeref, okJump, okKeccak, instrOk, perm3K_eq, immOkK_eq]
 
 /-- `lockstep` on the recursor. -/
 noncomputable def lockstepK (X : Ctx) (code : List OffsetInstruction) : List EInstr → Bool :=

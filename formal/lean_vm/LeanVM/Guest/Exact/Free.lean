@@ -16,8 +16,9 @@ public import LeanVM.Guest.Memory.Family
 /-!
 # Exact for free
 
-A computed hint (`isComputed`: every hint but a witness entry and an allocation) is pinned locally when the next atom
-of its block pins it (`pinsInverse`: an `inverse` followed by `assertNe` on its two values). A body passing
+A computed hint (`isComputed`: every hint but a witness entry, an allocation and a hinted `KECCAK` value) is pinned
+locally when the next atom of its block pins it (`pinsInverse`: an `inverse` followed by `assertNe` on its two
+values). A body passing
 `Stmt.blockNextOk isComputed pinsInverse` has every computed hint pinned so; then each of its paths that holds is
 exact on every reader (`exact_of_pinned`), a hint other than a computed one being exact by definition;
 `exact_of_pinned_except` leaves out the hints satisfying `p2`, which the caller supplies, `exact_of_sites` the atoms of a
@@ -36,11 +37,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
 @[expose] public section
 
 theorem exact_of_not_computed {rd : Reader} {σ : Val} : ∀ {a : Atom}, isComputed a = false → a.Exact rd σ
-  | .hint (.witness ..), _ | .hint (.alloc ..), _ | .hint (.allocDyn ..), _ => trivial
+  | .hint (.witness ..), _ | .hint (.alloc ..), _ | .hint (.allocDyn ..), _ | .hint (.keccakFree ..), _ => trivial
   | .hint (.bits ..), h | .hint (.bitsExp ..), h | .hint (.digitsExp ..), h | .hint (.windowsExp ..), h
   | .hint (.limbs ..), h | .hint (.log2Ceil ..), h | .hint (.inverse ..), h => by simp [isComputed] at h
   | .const .., _ | .add .., _ | .mul .., _ | .copy .., _ | .load .., _ | .assertEq .., _ | .assertNe .., _
-  | .rangeCheck .., _ | .assertInK .., _ | .keccak .., _ | .keccakMode .., _ | .touch .., _ | .frameAddr .., _ => trivial
+  | .rangeCheck .., _ | .assertInK .., _ | .keccak .., _ | .touch .., _ | .frameAddr .., _ => trivial
 
 /-- **A path of a body whose computed hints are pinned locally is exact**, on every reader. -/
 theorem exact_of_pinned {rd : Reader} {σ : Val} {body : List Stmt} {es : List Ev} {vs : List V}

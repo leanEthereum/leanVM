@@ -8,10 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Loops
+public import LeanVM.Guest.B1.Whir.Commit
 import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Bits.QueryWindows
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.DataSpecP
 public import LeanVM.Guest.B1.Common.Sponge
@@ -22,12 +21,12 @@ import Mathlib.Tactic.Ring
 /-!
 # The squeeze loop
 
-At `x = g^j`, the iteration loads the sponge's capacity from the squeeze run's row `sqz·x^5`,
-squeezes with nothing waiting, stores the next capacity in the next row, and decodes the
-challenge's positions and their windows into the records at `queries·x^(128/depth)`
-(`decode_query_windows`, reading the window table `tabs`). `SqIter` is that meaning;
-`sqLoop_sound`: from the loop's relation, it holds at every iteration; `sqChain`: the rows hold
-the sponge's capacities after `j` squeezes, iteration `j` decoding the `j + 1`-th challenge.
+At `x = g^j`, the iteration loads the sponge's token from the squeeze run's row `sqz·x`, squeezes
+with nothing waiting, stores the next token after it, and decodes the challenge's positions and
+their windows into the records at `queries·x^(128/depth)` (`decode_query_windows`, reading the
+window table `tabs`). `SqIter` is that meaning; `sqLoop_sound`: from the loop's relation, it holds
+at every iteration; `sqChain`: the iterations from a row squeeze from its token (`SqueezesR`),
+each decoding its challenge.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -39,30 +38,24 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 variable {P : Program} {rd : Reader}
 
-/-- **One iteration of the squeeze loop at `x`**: the capacity at the row `sqz·x^5`, its squeeze's
-next capacity stored after it, the challenge's positions and windows decoded into the records at
-`queries·x^(128/d)`. -/
+/-- **One iteration of the squeeze loop at `x`**: the token at the row `sqz·x`, one squeeze from
+it (`PermR`, nothing waiting), its next token stored after it, the challenge's positions and windows
+decoded into the records at `queries·x^(128/d)`. -/
 def SqIter (rd : Reader) (d cd : ℕ) (sqz queries tabs x : E) : Prop :=
-  ∃ cap : List E, cap.length = 5 ∧
-    (∀ i < 5, LoadHolds rd (sqz * x ^ 5) i (cap.getD i 0)) ∧
-    (∀ i < 5, LoadHolds rd (sqz * x ^ 5) (5 + i) ((⟨cap, []⟩ : Fs).squeeze.2.cap.getD i 0)) ∧
-    MeaningDecodeQueryWindows d cd rd [(⟨cap, []⟩ : Fs).squeeze.1,
-      queries * x ^ (128 / d), tabs] []
+  ∃ t ch pw t' : E, LoadHolds rd (sqz * x) 0 t ∧ PermR rd t (permMsgs []) ch pw t' ∧
+    LoadHolds rd (sqz * x) 1 t' ∧
+    MeaningDecodeQueryWindows d cd rd [ch, queries * x ^ (128 / d), tabs] []
 
 /-- The value of the records' pointer, where the loop's tail starts one on. -/
-def sqLoopE (lv : OsLv) : ℕ := 32 + osPowLen (128 / lv.depth)
+def sqLoopE (lv : OsLv) : ℕ := 13 + osPowLen (128 / lv.depth)
 
 /-- The squeeze loop's body before its tail. -/
 def sqLoopA (lv : OsLv) : List Stmt :=
-  let pw := osPowSteps 0 (osPowDigits (128 / lv.depth)) 0 32
-  [osMul 5 0 0, osMul 6 5 5, osMul 7 6 0, osMul 8 2 7] ⧺
-    ((List.range 5).map fun i ↦ osLd (9 + i) 8 i) ⧺
-    [osCst 14 (word 1 0), osCst 15 (word 0 0), osCst 16 (word 0 0), osCst 17 (word 0 0),
-      osCst 18 (word 0 0), osKeccak [15, 15, 15, 15, 15, 16, 17, 18, 9, 10, 11, 12, 13] 19] ⧺
-    ((List.range 5).map fun i ↦ osLd (27 + i) 8 (5 + i)) ⧺
+  let pw := osPowSteps 0 (osPowDigits (128 / lv.depth)) 0 13
+  [osMul 5 2 0, osLd 6 5 0, osCst 7 (word 1 0), osCst 8 (word 0 0), osCst 9 (word 0 0),
+    osKeccak (osMsg [] 8) 6 10, osLd 12 5 1] ⧺
     pw.1 ⧺ [osMul (sqLoopE lv) 3 pw.2] ⧺
-    [.call (dqwName lv.depth lv.capDepth)
-      [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqLoopE lv), .n (valf% «level_positions» «_loop0» "tabs")] []]
+    [.call (dqwName lv.depth lv.capDepth) [.n 10, .n (sqLoopE lv), .n 4] []]
 
 theorem sqLoopBody_split (lv : OsLv) (name : FnId) :
     sqLoopBody lv name = (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ⧺
@@ -98,42 +91,18 @@ theorem sqLoop_step (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 
   obtain ⟨t2, t4⟩ := osLoopTailA_val hT
   unfold sqLoopA at hA
   simp only [allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_mul,
-    holds_load, holds_const, osMul, osLd, osCst, osKeccak, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
-    List.nil_append, List.cons_append, Nat.add_zero, and_assoc] at hA
-  obtain ⟨m5, m6, m7, m8, l9, l10, l11, l12, l13, c14, c15, c16, c17, c18, hK, s27, s28, s29,
-    s30, s31, hpw1, hmul, hdc⟩ := hA
-  have hrow : σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * x ^ 5 := by
-    rw [m8, m7, m6, m5, h0, h2]; ring
-  set cap := [σ (.n (valf% «level_positions» «_loop0» "sp[0]")), σ (.n (valf% «level_positions» «_loop0» "sp[1]")), σ (.n (valf% «level_positions» «_loop0» "sp[2]")), σ (.n (valf% «level_positions» «_loop0» "sp[3]")), σ (.n (valf% «level_positions» «_loop0» "sp[4]"))]
-  have hout := keccakA_fs (s := (⟨cap, []⟩ : Fs)) hK (by simp) (by
-    simp [pendCells, c15, c16, c17, c18, word_zero, cap])
-  have e : ∀ c : Fin 13, σ (.n (19 + c.val)) = cellsOfState (⟨cap, []⟩ : Fs).perm false c :=
-    fun c ↦ by simpa [osRun] using outs_eq hout c (by simp [osRun])
-  have hw : σ (.n (valf% «level_positions» «_loop0» "nxt[0]")) = (⟨cap, []⟩ : Fs).squeeze.1 := by
-    rw [Fs.squeeze, Keccak.challengeOf_cells]; exact e 0
-  have hpwv := osPowSteps_val (C := P.Rel rd) (σ := σ) 0 (osPowDigits (128 / lv.depth)) 0 32
+    holds_load, holds_const, osMul, osLd, osCst, List.map_cons, List.map_nil, and_assoc] at hA
+  obtain ⟨m5, l6, -, c8, c9, hK, l12, hpw1, hmul, hdc⟩ := hA
+  rw [stmtOk_osKeccak (osMsg_length _ _), osMsg_tag (c8.trans word_zero) (c9.trans word_zero)
+    (ps := []) rfl (by simp) (by simp)] at hK
+  have hrow : σ (.n 5) = sqz * x := by rw [m5, h0, h2, mul_comm]
+  have hpwv := osPowSteps_val (C := P.Rel rd) (σ := σ) 0 (osPowDigits (128 / lv.depth)) 0 13
     1 (by rw [pow_one]) hpw1
   rw [hpw, h0] at hpwv
   rw [hpwv, h3] at hmul
-  refine ⟨⟨cap, rfl, fun i hi ↦ ?_, fun i hi ↦ ?_, ?_⟩, ?_, ?_⟩
-  · rw [← hrow]
-    rcases i with _ | _ | _ | _ | _ | i
-    · exact l9
-    · exact l10
-    · exact l11
-    · exact l12
-    · exact l13
-    · omega
-  · rw [← hrow]
-    rcases i with _ | _ | _ | _ | _ | i
-    · simpa [Fs.squeeze, capOf, ← e 8] using s27
-    · simpa [Fs.squeeze, capOf, ← e 9] using s28
-    · simpa [Fs.squeeze, capOf, ← e 10] using s29
-    · simpa [Fs.squeeze, capOf, ← e 11] using s30
-    · simpa [Fs.squeeze, capOf, ← e 12] using s31
-    · omega
+  refine ⟨⟨σ (.n 6), σ (.n 10), σ (.n 11), σ (.n 12), hrow ▸ l6, hK, hrow ▸ l12, ?_⟩, ?_, ?_⟩
   · have := hdec _ _ (by simpa [h4] using hwt) hdc
-    rwa [hw, hmul, h4] at this
+    simpa [hmul, h4] using this
   · rw [t2, h0, h1]
   · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
       List.cons_append, Nat.zero_add, t4, h0, h1, h2, h3, h4]
@@ -158,86 +127,39 @@ theorem sqLoop_sound {name : FnId} {fn : Fn} (hf : P.find? name = some fn)
 
 /-! ## The chain of squeezes -/
 
-theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
-  | 0, _ => rfl
-  | n + 1, s => by simp only [Fs.squeezeN, List.length_cons, squeezeN_length n]
-
-theorem squeezeN_snoc : ∀ (n : ℕ) (s : Fs), s.squeezeN (n + 1) =
-    ((s.squeezeN n).1 ++ [(s.squeezeN n).2.squeeze.1], (s.squeezeN n).2.squeeze.2)
-  | 0, s => rfl
-  | n + 1, s => by
-    rw [Fs.squeezeN, squeezeN_snoc n s.squeeze.2]
-    rfl
-
-theorem squeezeN_pend {s : Fs} (hs : s.pend = []) : ∀ n, (s.squeezeN n).2.pend = []
-  | 0 => hs
-  | n + 1 => by rw [squeezeN_snoc]; rfl
-
-/-- Five words at `p` from `o` are determined. -/
-theorem five_eq {p : E} {o : ℕ} {a b : List E} (ha : a.length = 5) (hb : b.length = 5)
-    (h1 : ∀ i < 5, LoadHolds rd p (o + i) (a.getD i 0))
-    (h2 : ∀ i < 5, LoadHolds rd p (o + i) (b.getD i 0)) : a = b := by
-  apply List.ext_getElem (by rw [ha, hb])
-  intro i hi hi'
-  have := loadHolds_unique (h1 i (by omega)) (h2 i (by omega))
-  rwa [List.getD_eq_getElem _ _ hi, List.getD_eq_getElem _ _ hi'] at this
-
 theorem sqIter_at {d cd : ℕ} {sqz queries tabs : E} {j : ℕ}
     (h : SqIter rd d cd sqz queries tabs (gen ^ j)) :
-    ∃ cap : List E, cap.length = 5 ∧
-      (∀ i < 5, LoadHolds rd sqz (5 * j + i) (cap.getD i 0)) ∧
-      (∀ i < 5, LoadHolds rd sqz (5 * (j + 1) + i) ((⟨cap, []⟩ : Fs).squeeze.2.cap.getD i 0)) ∧
-      MeaningDecodeQueryWindows d cd rd [(⟨cap, []⟩ : Fs).squeeze.1,
-        queries * gen ^ (j * (128 / d)), tabs] [] := by
-  obtain ⟨cap, hl, h1, h2, h3⟩ := h
-  have hp : (gen ^ j) ^ 5 = gen ^ (5 * j) := by rw [← pow_mul, Nat.mul_comm]
-  refine ⟨cap, hl, fun i hi ↦ ?_, fun i hi ↦ ?_, ?_⟩
-  · have := h1 i hi; rwa [hp, loadHolds_mul_gen_pow] at this
-  · have := h2 i hi
-    rwa [hp, loadHolds_mul_gen_pow, show 5 * j + (5 + i) = 5 * (j + 1) + i by ring] at this
-  · rwa [← pow_mul] at h3
+    ∃ t ch pw t' : E, LoadHolds rd sqz j t ∧ PermR rd t (permMsgs []) ch pw t' ∧
+      LoadHolds rd sqz (j + 1) t' ∧
+      MeaningDecodeQueryWindows d cd rd [ch, queries * gen ^ (j * (128 / d)), tabs] [] := by
+  obtain ⟨t, ch, pw, t', h1, h2, h3, h4⟩ := h
+  rw [loadHolds_mul_gen_pow, Nat.add_zero] at h1
+  rw [loadHolds_mul_gen_pow] at h3
+  exact ⟨t, ch, pw, t', h1, h2, h3, by rwa [← pow_mul] at h4⟩
 
-/-- **The chain**: from the capacity stored at the squeeze run's row `e`, the capacity stored at
-row `e + j` is the sponge's after `j` squeezes; iteration `e + j` decodes the `j + 1`-th
-challenge. -/
-theorem sqChain {d cd : ℕ} {sqz queries tabs : E} {e n : ℕ} (fs : List E) (hfs : fs.length = 5)
-    (h0 : ∀ i < 5, LoadHolds rd sqz (5 * e + i) (fs.getD i 0))
-    (hit : ∀ j, e ≤ j → j < e + n → SqIter rd d cd sqz queries tabs (gen ^ j)) :
-    (∀ j ≤ n, ∀ i < 5, LoadHolds rd sqz (5 * (e + j) + i)
-      (((⟨fs, []⟩ : Fs).squeezeN j).2.cap.getD i 0)) ∧
-    ∀ j < n, MeaningDecodeQueryWindows d cd rd [((⟨fs, []⟩ : Fs).squeezeN j).2.squeeze.1,
-        queries * gen ^ ((e + j) * (128 / d)), tabs] [] := by
-  have hcl : ∀ j, (((⟨fs, []⟩ : Fs).squeezeN j).2.cap).length = 5 := by
-    intro j; rcases j with _ | j
-    · exact hfs
-    · rw [squeezeN_snoc]; simp [Fs.squeeze, capOf]
-  have hcap : ∀ j, ∀ cap : List E, cap.length = 5 →
-      (∀ i < 5, LoadHolds rd sqz (5 * (e + j) + i) (cap.getD i 0)) →
-      (∀ i < 5, LoadHolds rd sqz (5 * (e + j) + i) (((⟨fs, []⟩ : Fs).squeezeN j).2.cap.getD i 0)) →
-      ((⟨fs, []⟩ : Fs).squeezeN j).2 = ⟨cap, []⟩ := by
-    intro j cap hl h1 h2
-    have := five_eq hl (hcl j) h1 h2
-    have hp := squeezeN_pend (s := (⟨fs, []⟩ : Fs)) rfl j
-    cases hq : ((⟨fs, []⟩ : Fs).squeezeN j).2
-    rw [hq] at hp this
-    simp only at hp this
-    rw [hp, this]
-  have P : ∀ j ≤ n, ∀ i < 5, LoadHolds rd sqz (5 * (e + j) + i)
-      (((⟨fs, []⟩ : Fs).squeezeN j).2.cap.getD i 0) := by
-    intro j
-    induction j with
-    | zero => intro _ i hi; simpa [Fs.squeezeN] using h0 i hi
-    | succ j ih =>
-      intro hj i hi
-      obtain ⟨cap, hl, h1, h2, -⟩ := sqIter_at (hit (e + j) (by omega) (by omega))
-      have e' := hcap j cap hl h1 (ih (by omega))
-      rw [squeezeN_snoc, e']
-      have := h2 i hi
-      rwa [show e + j + 1 = e + (j + 1) by ring] at this
-  refine ⟨P, fun j hj ↦ ?_⟩
-  obtain ⟨cap, hl, h1, -, h3⟩ := sqIter_at (hit (e + j) (by omega) (by omega))
-  rw [hcap j cap hl h1 (P j hj.le)]
-  exact h3
+/-- **The chain**: from the token `t0` at the squeeze run's row `e`, the `n` iterations from `e`
+squeeze `n` times from it (`SqueezesR`), the last token at row `e + n`; iteration `e + j` decodes
+the `j`-th challenge. -/
+theorem sqChain {d cd : ℕ} {sqz queries tabs : E} :
+    ∀ (n e : ℕ) (t0 : E), LoadHolds rd sqz e t0 →
+      (∀ j, e ≤ j → j < e + n → SqIter rd d cd sqz queries tabs (gen ^ j)) →
+      ∃ (rs : List E) (t' : E), SqueezesR rd n t0 rs t' ∧ LoadHolds rd sqz (e + n) t' ∧
+        ∀ j < n, MeaningDecodeQueryWindows d cd rd
+          [rs.getD j 0, queries * gen ^ ((e + j) * (128 / d)), tabs] []
+  | 0, e, t0, h0, _ => ⟨[], t0, ⟨rfl, rfl⟩, h0, fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
+  | n + 1, e, t0, h0, hit => by
+    obtain ⟨t, ch, pw, t1, l1, hK, l2, hd⟩ := sqIter_at (hit e le_rfl (by omega))
+    rw [loadHolds_unique l1 h0] at hK
+    obtain ⟨rs, t', hs, hl, hdec⟩ :=
+      sqChain n (e + 1) t1 l2 fun j h1 h2 ↦ hit j (by omega) (by omega)
+    refine ⟨ch :: rs, t', ⟨ch, pw, t1, rs, ?_, rfl, hs⟩, by rwa [← Nat.add_assoc,
+      Nat.add_right_comm], fun j hj ↦ ?_⟩
+    · rw [obsMsgs_eq [] 0 (by simp)]
+      exact hK
+    · rcases j with _ | j
+      · simpa using hd
+      · have := hdec j (by omega)
+        rwa [show e + 1 + j = e + (j + 1) by omega] at this
 
 end
 end LeanVM.Guest.B1.Whir

@@ -79,7 +79,7 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
   intro j hT hW rd' t' args' rets' hv' hb' hTj
   rw [List.getElem_zipWith] at hTj
   obtain ⟨hn, htot⟩ := hTj
-  have hj : j < 116 := by simpa [termWs, Tables.nCommittedCols] using hW
+  have hj : j < Tables.nCommittedCols + 6 := by simp [termWs] at hW; omega
   by_cases h4 : j < 4
   · interval_cases j <;>
       simp only [termNames, termBs, termWs, List.append_assoc, List.cons_append,
@@ -88,24 +88,22 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
     · exact hEqcW i rd' t' args' rets' hn hv' hb'
     · exact h15W i rd' t' args' rets' hn hv' hb' htot
     · exact hStW i rd' t' args' rets' hn hv' hb'
-  by_cases h114 : j < 114
-  · have e1 : (termNames D)[j]'(by simp [termNames, Tables.nCommittedCols]; omega) =
+  by_cases hT : j < Tables.nCommittedCols + 4
+  · have e1 : (termNames D)[j]'(by simp [termNames]; omega) =
         Tables.lName columnSelectorS (D.KC.getD (j - 4) 0) := by
       simp only [termNames, List.append_assoc]
-      rw [List.getElem_append_right (by simp; omega), List.getElem_append_left
-        (by simp [Tables.nCommittedCols]; omega)]
+      rw [List.getElem_append_right (by simp; omega), List.getElem_append_left (by simp; omega)]
       simp
     have e2 : (termWs Weqc W15 Wst Wcs Wrsw i)[j]'hW = Wcs i := by
       simp only [termWs, List.append_assoc]
-      rw [List.getElem_append_right (by simp; omega), List.getElem_append_left
-        (by simp [Tables.nCommittedCols]; omega)]
+      rw [List.getElem_append_right (by simp; omega), List.getElem_append_left (by simp; omega)]
       simp
     rw [e1] at hn
     rw [e2]
-    exact hCsW i _ (hKC _ (by simp [Tables.nCommittedCols]; omega)) rd' t' args' rets' hn hv' hb'
-  · have hj' : j = 114 ∨ j = 115 := by omega
+    exact hCsW i _ (hKC _ (by omega)) rd' t' args' rets' hn hv' hb'
+  · have hj' : j = Tables.nCommittedCols + 4 ∨ j = Tables.nCommittedCols + 5 := by omega
     rcases hj' with rfl | rfl <;>
-      simp [termNames, termBs, termWs, Tables.nCommittedCols, List.getElem_append_right] at hn htot ⊢
+      simp [termNames, termBs, termWs, List.getElem_append_right] at hn htot ⊢
     · exact hrswW i rd' t' args' rets' hn hv' hb' htot
     · exact hEqcW i rd' t' args' rets' hn hv' hb'
 

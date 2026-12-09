@@ -80,10 +80,11 @@ theorem imageOf_hdr {κ : ℕ} (hκ : κ < 64) (h1 : 1 ≤ κ) (L : Layout) (hdr
 
 theorem memL_imageOf {κ : ℕ} (hκ : κ < 64) {L : Layout} (hc : LConsistent L)
     (hin : ∀ q ∈ L, 2 ≤ q.1 ∧ q.1 + q.2.length ≤ 2 ^ κ) (hdr : E × E) :
-    MemL (imageOf κ L hdr).read L := by
+    MemL (Reader.freeOf (imageOf κ L hdr).read) L := by
   intro q hq k hk
   obtain ⟨h2, hle⟩ := hin q hq
   refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
+  change (imageOf κ L hdr).read _ = _
   rw [addr_ofK]
   have hi : q.1 + k < 2 ^ κ := by omega
   rw [MemoryImage.read_gpow hκ (imageOf κ L hdr) ⟨q.1 + k, hi⟩]
@@ -138,7 +139,7 @@ theorem read_some_gpow {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {a : K} {
 
 /-- **Every equation names a word of the memory**. -/
 theorem dischargeAddr {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {T : Tree} {args rets : List E}
-    (hv : T.Valid P M.read args rets) (hp : T.Placed P fs cert (0, T.block fs P.loop))
+    (hv : T.Valid P (Reader.freeOf M.read) args rets) (hp : T.Placed P fs cert (0, T.block fs P.loop))
     (hrun : ∀ I ∈ honestInsts P fs H hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
       ∀ p r rs, Ev.atom (.frameAddr p (r :: rs)) ∈ I.t.events P →
         ∀ k < (r :: rs).length, I.fp + (cert f r + k) < 2 ^ κ) :
@@ -147,7 +148,7 @@ theorem dischargeAddr {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {T : Tree}
   obtain ⟨I, hI, ⟨f, σ, bufs, kids, ht⟩, a, ha, hqa⟩ := eqns_insts (lp := P.loop) (H := H) T _ hdr q hq
   have hgood := insts_good (H := H) T _ hdr hv I hI
   obtain ⟨fn, es, vs, hf, hw, hes⟩ : ∃ fn es vs, P.find? f = some fn ∧ walk σ fn.body = .ret es vs ∧
-      ∀ e ∈ es, e.Holds M.read σ := by
+      ∀ e ∈ es, e.Holds (Reader.freeOf M.read) σ := by
     rcases hgood with ⟨_, _, hv'⟩ | ⟨_, _, hph⟩
     · rw [ht] at hv'
       obtain ⟨fn, hf, _, es, vs, hw, _, hes, _⟩ := hv'
@@ -161,16 +162,16 @@ theorem dischargeAddr {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {T : Tree}
   | load d p off =>
     simp only [atomEqns, List.mem_singleton] at hqa
     subst hqa
-    exact read_some_gpow hκ hh.2
+    exact read_some_gpow (M := M) hκ hh.2
   | rangeCheck x y t1 t2 k =>
     simp only [atomEqns, List.mem_cons, List.not_mem_nil, or_false] at hqa
     rcases hqa with rfl | rfl
-    · exact read_some_gpow hκ hh.1.2
-    · exact read_some_gpow hκ hh.2.2.2
+    · exact read_some_gpow (M := M) hκ hh.1.2
+    · exact read_some_gpow (M := M) hκ hh.2.2.2
   | touch t p =>
     simp only [atomEqns, List.mem_singleton] at hqa
     subst hqa
-    exact read_some_gpow hκ hh.2
+    exact read_some_gpow (M := M) hκ hh.2
   | frameAddr p run =>
     match run, hqa, ha with
     | r :: rs, hqa, ha =>

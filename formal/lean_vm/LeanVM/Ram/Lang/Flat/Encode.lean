@@ -15,7 +15,7 @@ from index `i` on, by recursion on `n - i`; a vector of bytes (a key, a message,
 list's; no type class.
 
 * `flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
-  limbs, the steps;
+  limbs, the steps, the `KECCAK` table's rows;
 * `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the
   witness.
 -/
@@ -97,14 +97,45 @@ theorem flatDigest_eq (d : Digest256) (tail : List ℕ) : flatDigest d tail = en
 
 /-! ## The execution -/
 
-/-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps. -/
+/-- Bytes, then `tail`. -/
+def flatBytes : List UInt8 → List ℕ → List ℕ
+  | [], tail => tail
+  | b :: bs, tail => b.toNat :: flatBytes bs tail
+
+theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
+    l.length :: flatBytes l tail = encode l ++ tail :=
+  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
+    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-- A vector of bytes, then `tail`. -/
+theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
+    flatBytes v.toList tail = encode v ++ tail := by
+  rw [encode_vector]
+  exact (List.cons.inj (flatBytes_eq v.toList tail)).2
+
+/-- `KECCAK` rows, each its `pc` and `fp` lanes then its hinted value's bytes, then `tail`. -/
+def flatKeccakRows : List (Registers K × Vector UInt8 18) → List ℕ → List ℕ
+  | [], tail => tail
+  | r :: rs, tail =>
+    r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: flatBytes r.2.toList (flatKeccakRows rs tail)
+
+theorem flatKeccakRows_eq (l : List (Registers K × Vector UInt8 18)) (tail : List ℕ) :
+    l.length :: flatKeccakRows l tail = encode l ++ tail :=
+  listLoop_eq flatKeccakRows
+    (fun r t ↦ r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: flatBytes r.2.toList t)
+    (fun r t ↦ by rw [flatBytes_vector]; rfl) (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps, its
+`KECCAK` table's length and rows. -/
 def flatExecution {prog : LeanIsaProgram} (t : Execution prog) : List ℕ :=
-  t.logMemorySize :: flatMemoryFrom t.memory 0 [t.stepCount]
+  t.logMemorySize :: flatMemoryFrom t.memory 0
+    (t.stepCount :: t.keccakRows.length :: flatKeccakRows t.keccakRows [])
 
 theorem flatExecution_eq {prog : LeanIsaProgram} (t : Execution prog) :
     flatExecution t = encode t := by
-  rw [flatExecution, flatMemory_eq]
-  rfl
+  rw [flatExecution, flatKeccakRows_eq, List.append_nil, flatMemory_eq]
+  show _ = [t.logMemorySize] ++ encode t.memory ++ [t.stepCount] ++ encode t.keccakRows
+  simp only [List.append_assoc, List.cons_append, List.nil_append]
 
 /-! ## Lists -/
 
@@ -137,24 +168,6 @@ theorem flatRows_eq (l : List (List E)) (tail : List ℕ) :
   listLoop_eq flatRows (fun r t ↦ r.length :: flatEs r t) flatEs_eq
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-! ## Bytes -/
-
-/-- Bytes, then `tail`. -/
-def flatBytes : List UInt8 → List ℕ → List ℕ
-  | [], tail => tail
-  | b :: bs, tail => b.toNat :: flatBytes bs tail
-
-theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
-    l.length :: flatBytes l tail = encode l ++ tail :=
-  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- A vector of bytes, then `tail`. -/
-theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
-    flatBytes v.toList tail = encode v ++ tail := by
-  rw [encode_vector]
-  exact (List.cons.inj (flatBytes_eq v.toList tail)).2
-
 /-! ## Claims and statements -/
 
 /-- A leanXMSS claim: the key's bytes, the message's. -/
@@ -175,25 +188,20 @@ theorem flatSphincsClaim_eq (c : LeanSphincsClaim) (tail : List ℕ) :
   rw [flatSphincsClaim, flatBytes_vector, flatBytes_vector, ← List.append_assoc]
   rfl
 
-/-- leanXMSS claims, then `tail`. -/
-def flatXmssClaims : List LeanXmssClaim → List ℕ → List ℕ
+/-- A statement's claim: its digest. -/
+def flatClaim (c : Claim) (tail : List ℕ) : List ℕ := flatDigest c tail
+
+theorem flatClaim_eq (c : Claim) (tail : List ℕ) : flatClaim c tail = encode c ++ tail :=
+  flatDigest_eq c tail
+
+/-- A statement's claims, then `tail`. -/
+def flatClaims : List Claim → List ℕ → List ℕ
   | [], tail => tail
-  | c :: cs, tail => flatXmssClaim c (flatXmssClaims cs tail)
+  | c :: cs, tail => flatClaim c (flatClaims cs tail)
 
-theorem flatXmssClaims_eq (l : List LeanXmssClaim) (tail : List ℕ) :
-    l.length :: flatXmssClaims l tail = encode l ++ tail :=
-  listLoop_eq flatXmssClaims flatXmssClaim flatXmssClaim_eq
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- leanSPHINCS claims, then `tail`. -/
-def flatSphincsClaims : List LeanSphincsClaim → List ℕ → List ℕ
-  | [], tail => tail
-  | c :: cs, tail => flatSphincsClaim c (flatSphincsClaims cs tail)
-
-theorem flatSphincsClaims_eq (l : List LeanSphincsClaim) (tail : List ℕ) :
-    l.length :: flatSphincsClaims l tail = encode l ++ tail :=
-  listLoop_eq flatSphincsClaims flatSphincsClaim flatSphincsClaim_eq
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+theorem flatClaims_eq (l : List Claim) (tail : List ℕ) :
+    l.length :: flatClaims l tail = encode l ++ tail :=
+  listLoop_eq flatClaims flatClaim flatClaim_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- A claim on the bytecode: its point, its value. -/
 def flatBytecodeClaim (c : BytecodeClaim) (tail : List ℕ) : List ℕ :=
@@ -207,14 +215,13 @@ theorem flatBytecodeClaim_eq (c : BytecodeClaim) (tail : List ℕ) :
 
 /-- A node statement: its claims' lists, its DA digest, its deferred claim. -/
 def flatStatement (s : NodeStatement) (tail : List ℕ) : List ℕ :=
-  s.claims.xmss.length :: flatXmssClaims s.claims.xmss
-    (s.claims.sphincs.length :: flatSphincsClaims s.claims.sphincs
+  s.claims.xmss.length :: flatClaims s.claims.xmss
+    (s.claims.sphincs.length :: flatClaims s.claims.sphincs
       (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail)))
 
 theorem flatStatement_eq (s : NodeStatement) (tail : List ℕ) :
     flatStatement s tail = encode s ++ tail := by
-  rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatSphincsClaims_eq,
-    flatXmssClaims_eq]
+  rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatClaims_eq, flatClaims_eq]
   rw [encode_nodeStatement, encode_nodeClaims]
   simp only [List.append_assoc]
 
@@ -298,17 +305,20 @@ theorem flatHints_eq (h : BatchingHints) (tail : List ℕ) :
     encode h.finalBytecodeValue) ++ tail
   simp only [List.append_assoc]
 
-/-- A node's witness: its children, its raw signatures, its DA matrix, its hints. -/
+/-- A node's witness: its children, its raw signatures, its DA matrix, its hints, the raw checks'
+other cells. -/
 def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
   w.children.length :: flatChildren w.children
     (w.xmssSignatures.length :: flatXmssRaws w.xmssSignatures
       (w.sphincsSignatures.length :: flatSphincsRaws w.sphincsSignatures
-        (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))
+        (flatDaMatrix w.daMatrix (flatHints w.batchingHints
+          (w.xmssOtherCells.length :: flatRows w.xmssOtherCells
+            (w.sphincsOtherCells.length :: flatRows w.sphincsOtherCells tail))))))
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq, flatXmssRaws_eq,
-    flatChildren_eq]
+  rw [flatWitness, flatRows_eq, flatRows_eq, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq,
+    flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]
 

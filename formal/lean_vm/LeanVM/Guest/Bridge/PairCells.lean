@@ -20,19 +20,32 @@ The reference's and the executor's hold on a destination, `DestR` and `DestM`, a
 namespace LeanVM.Guest.Bridge
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Prover.Exec (Ctx St HintOk StreamNext RunOk maxCells PtrAt DestOk ExpAt AllocOk log2CeilOf
-  wordNat bitWord)
+open LeanVM.Prover.Exec (Ctx St HintOk StreamNext RunOk RunOkT maxCells PtrAt DestOk ExpAt AllocOk
+  log2CeilOf wordNat bitWord)
 
 public section
 
 /-! ## Destinations -/
 
 /-- **The reference holds a destination's words**: frame values at their cells, below `maxCells`,
-or a buffer's words from its pointer `g^b` plus the offset. -/
+or a buffer's words from its pointer `g^b` plus the offset; no cell a token's. -/
 @[expose] def DestR (loc : ℕ → ℕ) (M : ℕ → E) (st : St) (rd : Reader) (σ : Val) : Dest → Prop
-  | .stack vs => ∀ v ∈ vs, st.fp + loc v.idx < maxCells ∧ M (st.fp + loc v.idx) = σ v
+  | .stack vs => ∀ v ∈ vs, st.fp + loc v.idx < maxCells ∧ M (st.fp + loc v.idx) = σ v ∧
+      st.mem.tokenOf (st.fp + loc v.idx) = none
   | .heap p off len => ∃ b, PtrAt st (st.fp + loc p.idx) b ∧
-      RunOk M (b + off) ((Dest.heap p off len).words rd σ)
+      RunOkT M st (b + off) ((Dest.heap p off len).words rd σ)
+
+/-- Frame values in consecutive cells from `base`, held by the reference and no token's, are a
+run from `fp + base`. -/
+theorem runOkT_vals {loc : ℕ → ℕ} {base : ℕ} {vs : List V} (hc : consecutive loc base vs = true)
+    {M : ℕ → E} {st : St} {σ : Val}
+    (hM : ∀ v ∈ vs, st.fp + loc v.idx < maxCells ∧ M (st.fp + loc v.idx) = σ v ∧
+      st.mem.tokenOf (st.fp + loc v.idx) = none) :
+    RunOkT M st (st.fp + base) (vs.map σ) := by
+  refine ⟨runOk_vals hc fun v hv ↦ ⟨(hM v hv).1, (hM v hv).2.1⟩, fun k hk ↦ ?_⟩
+  rw [List.length_map] at hk
+  have h := (hM _ (List.getElem_mem hk)).2.2
+  rwa [consecutive_get hc k hk, ← Nat.add_assoc] at h
 
 /-- **The executor's memory holds a destination's words**: frame values at their cells, or a
 buffer's words from its pointer `g^b` plus the offset. -/
@@ -44,15 +57,15 @@ buffer's words from its pointer `g^b` plus the offset. -/
 /-- **A compiled destination's run holds the words the reference holds at its cells.** -/
 theorem destOk_runR {loc : ℕ → ℕ} {d : Dest} {bd : Prover.Exec.BitsDest} {pos n : ℕ}
     (h : destOk loc d bd pos n = true) {M : ℕ → E} {st : St} {rd : Reader} {σ : Val}
-    (hd : DestR loc M st rd σ d) : DestOk st (fun b ↦ RunOk M (b + pos) (d.words rd σ)) bd := by
+    (hd : DestR loc M st rd σ d) : DestOk st (fun b ↦ RunOkT M st (b + pos) (d.words rd σ)) bd := by
   cases d with
   | stack vs =>
     cases bd with
     | stack base =>
       simp only [destOk, Bool.and_eq_true, beq_iff_eq] at h
-      show RunOk M (st.fp + base + pos) (vs.map σ)
+      show RunOkT M st (st.fp + base + pos) (vs.map σ)
       rw [Nat.add_assoc]
-      exact runOk_vals h.2 hd
+      exact runOkT_vals h.2 hd
     | heap ptr => simp [destOk] at h
   | heap p off len =>
     cases bd with
@@ -101,7 +114,7 @@ theorem hintOkR_limbs {loc : ℕ → ℕ} {x : V} {ds : List V} {x' base len : �
     HintOk C M st (.fieldLimbs x' base len) := by
   simp only [compiles, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨rfl, rfl⟩, hc⟩ := h
-  have hr := runOk_vals hc hd
+  have hr := runOkT_vals hc hd
   simp only [Core.Hint.Exact] at hex
   rw [hex, ← hx] at hr
   exact ⟨hxc, hpos, hr⟩
@@ -188,22 +201,23 @@ theorem hintOkR_log2Ceil {loc : ℕ → ℕ} {b : Dest} {nbits floor : ℕ} {dst
     {C : Ctx} {M : ℕ → E} {st : St} {rd : Reader} {σ : Val} (hb : DestM loc st rd σ b)
     (hbn : ∀ a, DestOk st (fun x ↦ x = a) bd → a + nbits' ≤ maxCells)
     (hdst : st.fp + loc dst.idx < maxCells) (hM : M (st.fp + loc dst.idx) = σ dst)
+    (htok : st.mem.tokenOf (st.fp + loc dst.idx) = none)
     (hex : (Core.Hint.log2Ceil b nbits floor dst).Exact rd σ) :
     HintOk C M st (.log2Ceil bd dst' nbits' floor') := by
   simp only [compiles, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨hd', rfl⟩, rfl⟩, rfl⟩ := h
   simp only [Core.Hint.Exact] at hex
   show DestOk st (fun a ↦ a + nbits ≤ maxCells ∧ st.fp + loc dst.idx < maxCells ∧ M (st.fp + loc dst.idx) =
-    ofK (g ^ max (log2CeilOf st.mem a nbits) floor)) bd
+    ofK (g ^ max (log2CeilOf st.mem a nbits) floor) ∧ st.mem.tokenOf (st.fp + loc dst.idx) = none) bd
   have key : ∀ a, (∀ k < nbits, st.mem.peek (a + 0 + k) = (b.words rd σ).getD k 0) →
       M (st.fp + loc dst.idx) = ofK (g ^ max (log2CeilOf st.mem a nbits) floor) := fun a ha ↦ by
     rw [hM, hex, log2CeilOf_eq (fun k hk ↦ by simpa using ha k hk)]
   have hm := destOk_memR hd' hb
   cases bd with
-  | stack base => exact ⟨hbn _ rfl, hdst, key _ hm⟩
+  | stack base => exact ⟨hbn _ rfl, hdst, key _ hm, htok⟩
   | heap ptr =>
     obtain ⟨a, hpa, ha⟩ := hm
-    exact ⟨a, hpa, hbn a ⟨a, hpa, rfl⟩, hdst, key a ha⟩
+    exact ⟨a, hpa, hbn a ⟨a, hpa, rfl⟩, hdst, key a ha, htok⟩
 
 end
 

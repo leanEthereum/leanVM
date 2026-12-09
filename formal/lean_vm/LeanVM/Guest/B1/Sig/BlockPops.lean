@@ -1,21 +1,21 @@
 /-
   LeanVM.Guest.B1.Sig.BlockPops
 
-  The witness-stream entries the signature templates' blocks pop: a block of atoms its hints', a block without witness hints none (the Keccak message among them), a WOTS chain walk and a codeword arm their chains' starts.
+  The witness-stream entries blocks of atoms pop: their hints', none for a block without witness hints or `KECCAK` hinted values.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
 public import LeanVM.Guest.Pops
+public import LeanVM.Guest.CoreLemmas
 
 /-!
 # The templates' pops
 
+* `atomsOnly`: a block of atoms;
 * `atomsPops`, `fallPops_atoms`: a block of atoms pops its hints' entries;
-* `quiet`, `fallPops_quiet`, `kMsg_quiet`: a block of atoms without witness hints pops nothing;
-* `fallPops_map`: statements in turn pop their entries in turn;
-* `walkT_pops`, `walksT_pops`, `armT_pops`: a codeword arm pops its chains' starts, in chain order.
+* `quiet`, `fallPops_quiet`: a block of atoms without witness hints or `KECCAK` hinted values pops nothing;
+* `fallPops_map`: statements in turn pop their entries in turn.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -27,6 +27,26 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 variable {rd : Reader}
 
 /-! ## Blocks of atoms -/
+
+/-- All statements are atoms. -/
+def atomsOnly : List Stmt → Bool
+  | [] => true
+  | .atom _ :: ss => atomsOnly ss
+  | _ :: _ => false
+
+theorem noRetList_of_atomsOnly : ∀ {ss : List Stmt}, atomsOnly ss = true → Stmt.noRetList ss = true
+  | [], _ => rfl
+  | .atom _ :: ss, h => by
+      simp only [atomsOnly] at h
+      simp only [Stmt.noRetList, Stmt.noRet, noRetList_of_atomsOnly h, Bool.and_self]
+  | .ite .. :: _, h | .match_ .. :: _, h | .call .. :: _, h | .callIf .. :: _, h
+  | .dispatch .. :: _, h | .ret _ :: _, h => by simp [atomsOnly] at h
+
+theorem atomsOnly_append : ∀ (xs ys : List Stmt), atomsOnly (xs ++ ys) = (atomsOnly xs && atomsOnly ys)
+  | [], _ => by simp [atomsOnly]
+  | .atom _ :: xs, ys => by simp only [List.cons_append, atomsOnly, atomsOnly_append xs ys]
+  | .ite .. :: _, _ | .match_ .. :: _, _ | .call .. :: _, _ | .callIf .. :: _, _
+  | .dispatch .. :: _, _ | .ret _ :: _, _ => by simp [atomsOnly]
 
 /-- The entries a block's atoms pop. -/
 def atomsPops (rd : Reader) (σ : Val) (ss : List Stmt) : List Pop :=
@@ -54,9 +74,9 @@ theorem FallPops.congr_pops {σ : Val} {ss : List Stmt} {p q : List Pop} (h : Fa
 
 /-! ## Blocks without witness hints -/
 
-/-- An atom that is no witness hint. -/
+/-- An atom that pops nothing: no witness hint, no `KECCAK`'s hinted value. -/
 def atomQuiet : Atom → Bool
-  | .hint (.witness ..) => false
+  | .hint (.witness ..) | .hint (.keccakFree ..) => false
   | _ => true
 
 /-- All statements are atoms, none a witness hint. -/
@@ -88,123 +108,6 @@ theorem fallPops_quiet (σ : Val) : ∀ {ss : List Stmt}, quiet ss = true → Fa
       simpa [hp] using (fallPops_quiet σ h.2).cons_atom (a := a)
   | .ite .. :: _, h | .match_ .. :: _, h | .call .. :: _, h | .callIf .. :: _, h
   | .dispatch .. :: _, h | .ret _ :: _, h => by simp [quiet] at h
-
-/-! ## The Keccak message -/
-
-theorem kCell_quiet (pad : Nat) (k : KC) (b : Nat) : quiet (kCell pad k b).1 = true := by
-  cases k with
-  | zero => rfl
-  | const c => rw [kCell_const]; split <;> rfl
-  | cell v => rfl
-
-theorem kRunFresh_quiet : ∀ (ks : List KC) (b : Nat), quiet (kRunFresh ks b) = true
-  | [], _ => rfl
-  | .zero :: ks, b => kRunFresh_quiet ks (b + 1)
-  | .const _ :: ks, b => kRunFresh_quiet ks (b + 1)
-  | .cell _ :: ks, b => kRunFresh_quiet ks (b + 1)
-
-theorem kRun_quiet (pad : Nat) (ks : List KC) (tailRun : Bool) (b : Nat) :
-    quiet (kRun pad ks tailRun b).1 = true := by
-  unfold kRun
-  split_ifs
-  · rfl
-  · rfl
-  · split
-    · split_ifs
-      · rfl
-      · exact kRunFresh_quiet _ _
-    · exact kRunFresh_quiet _ _
-
-theorem kXor_quiet (pad : Nat) (st : V) (k : KC) (b : Nat) : quiet (kXor pad st k b).1 = true := by
-  cases k with
-  | zero => rfl
-  | const c =>
-      show quiet ((kCell pad _ b).1 ++ _) = true
-      rw [quiet_append, kCell_quiet]; rfl
-  | cell v => rfl
-
-theorem kTailXor_quiet (pad : Nat) : ∀ (sts : List V) (ks : List KC) (b : Nat),
-    quiet (kTailXor pad sts ks b).1 = true
-  | [], _, _ => rfl
-  | _ :: _, [], _ => rfl
-  | st :: sts, k :: ks, b => by
-      cases k with
-      | zero =>
-          show quiet ([copyS (.n b) st] ++ _) = true
-          rw [quiet_append, kTailXor_quiet pad sts ks]; rfl
-      | const c =>
-          show quiet ((kXor pad st (.const c) b).1 ++ _) = true
-          rw [quiet_append, kXor_quiet, kTailXor_quiet pad sts ks]; rfl
-      | cell v =>
-          show quiet ((kXor pad st (.cell v) b).1 ++ _) = true
-          rw [quiet_append, kXor_quiet, kTailXor_quiet pad sts ks]; rfl
-
-theorem kIns_quiet (pad : Nat) (blk : List KC) (tailRun : Bool) (st : Option (List V)) (b : Nat) :
-    quiet (kIns pad blk tailRun st b).1 = true := by
-  cases st with
-  | none => simp [kIns, quiet_append, kCell_quiet, kRun_quiet]
-  | some st =>
-      simp only [kIns]
-      split <;> simp [quiet_append, kXor_quiet, kTailXor_quiet]
-
-theorem kBlocks_quiet (pad : Nat) (cs : List KC) (B : Nat) (tailRun : Bool) (out : Option Nat)
-    (n : Nat) : ∀ m k st b, quiet (kBlocks pad cs B tailRun out n m k st b).1 = true
-  | 0, _, _, _ => rfl
-  | m + 1, k, st, b => by
-      simp only [kBlocks, quiet_append, kIns_quiet, kBlocks_quiet pad cs B tailRun out n m]
-      rfl
-
-theorem kXorByte_quiet (cs : List KC) (pos v b : Nat) : quiet (kXorByte cs pos v b).1 = true := by
-  simp only [kXorByte]
-  split <;> rfl
-
-/-- **The Keccak message pops nothing.** -/
-theorem kMsg_quiet (pad : Nat) (cells : List KC) (len : Nat) (tailRun : Bool) (out : Option Nat)
-    (b n : Nat) : quiet (kMsg pad cells len tailRun out b n).1 = true := by
-  simp only [kMsg, quiet_append, kXorByte_quiet, kBlocks_quiet, Bool.and_self]
-
-/-! ## A codeword arm -/
-
-/-- A scheme's chain step pops nothing. -/
-def StepQuiet (W : WotsT) : Prop := ∀ i s v c o, quiet (W.step i s v c o) = true
-
-/-- The entry of a chain's start. -/
-abbrev startPop (x : E) : Pop := ("chain_starts", [x])
-
-theorem walkT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
-    FallPops rd σ (walkT W i slot stride d b) [startPop (σ (walkStartV slot d b))] := by
-  rw [walkT_def]; unfold walkStartV
-  split
-  · simpa [hintW, Atom.pops, Hint.pops, Dest.words] using FallPops.atom (rd := rd) (σ := σ)
-      (.hint (.witness "chain_starts" (.stack [.n (slot 2)])))
-  · simpa [hintW, Atom.pops, Hint.pops, Dest.words] using
-      (fallPops_quiet (rd := rd) σ (quiet_flatMap _ (fun j => hW _ _ _ _ _) _)).cons_atom
-        (a := .hint (.witness "chain_starts" (.stack [.n b])))
-
-theorem walksT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → Nat → Nat) (first k : Nat)
-    (stride : Nat → Nat) :
-    ∀ m r b, FallPops rd σ (walksT W slots first k stride m r b).1 ((List.range m).map fun j =>
-      startPop (σ (walkStartV (slots (r + j)) (k / 4 ^ (r + j) % 4) (walkBase stride k r j b))))
-  | 0, _, _ => FallPops.nil
-  | m + 1, r, b => by
-      simp only [walksT_succ]
-      rw [List.range_succ_eq_map, List.map_cons, List.map_map, ← List.singleton_append]
-      refine (walkT_pops hW σ _ _ (stride r) _ b).append ?_
-      convert walksT_pops hW σ slots first k stride m (r + 1) (b + walkSize (stride r) (k / 4 ^ r % 4)) using 2
-      funext j
-      simp only [Function.comp_apply, walkBase, show r + (j + 1) = r + 1 + j by omega]
-
-/-- **An arm pops its chains' starts**, in chain order. -/
-theorem armT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → Nat → Nat) (first n : Nat)
-    (fold : Bool) (prodIn encIn prodOut encOut : V) (k b : Nat) :
-    FallPops rd σ (armT W slots first n fold prodIn encIn prodOut encOut k b).1
-      ((List.range n).map fun t => startPop (σ (armStart W slots first fold k b t))) := by
-  have hw := walksT_pops (rd := rd) hW σ slots first k (armStride W first k) n 0 b
-  simp only [Nat.zero_add] at hw
-  rw [← List.append_nil ((List.range n).map _)]
-  unfold armT armStart
-  cases fold <;> by_cases hk : k = 0 <;> simp only [hk, ↓reduceIte, Bool.false_eq_true] at hw ⊢ <;>
-    refine hw.append (fallPops_quiet σ ?_) <;> rfl
 
 end
 end LeanVM.Guest.B1.Sig

@@ -18,8 +18,9 @@ import LeanVM.Guest.Data.ValNames.da_levels__L
 `treeLvl leaves l`: level `l` of the tree (`cellLevel` iterated). `TreeMem rd tree k leaves`: the
 memory an honest run of `da_levels(tree, 2^k, k)` reads and writes, every level's cells at its
 offset. `lvlCOk`: a level loop evaluates (`Fwd.chk`), its keccak inputs are its four loaded cells,
-its only other side conditions those loads and its two stores of the pair's digest through the
-next level's pointer, and its pointers are products of pure atoms. `dlCEntryOk k`: the
+its only other side conditions those loads, its `KECCAK`s and its two stores of the hash's two
+output values (at two indices) through the next level's pointer, and its pointers are products of
+pure atoms. `dlCEntryOk k`: the
 specialization evaluates, its side conditions its two loads of the root, its calls the guarded
 level loops, every loop checked.
 -/
@@ -45,6 +46,11 @@ def isLoadVia (p : V) (c0 : ℕ) : Atom → Bool
   | .load d q i => decide (q = p) && decide (d = .n (c0 + i)) && decide (i < 4)
   | _ => false
 
+/-- A `KECCAK` atom: on a free reader it holds of any words. -/
+def isKeccakA : Atom → Bool
+  | .keccak .. => true
+  | _ => false
+
 /-- The non-store atoms of a loop's block. -/
 noncomputable def lvlA' (fn : Fn) : List Atom :=
   (atomsIn (loopPre fn)).filter (fun a => decide (a ∉ storesOf 3 fn.body))
@@ -59,11 +65,12 @@ noncomputable def lvlCOk (fn : Fn) (offA offB : ℕ) : Bool :=
   let pa := if offA = 0 then 5 else 7
   let pb := if offA = 0 then 9 else 11
   let c0 := if offA = 0 then 10 else 12
+  let o := (lvlSp fn c0).lastOuts
   (chk 3 fn.body).isSome &&
   (loopPre fn).all (fun s => match s with | .atom _ => true | _ => false) &&
-  A.all (fun a => !needsSide a || decide (a ∈ storesOf 3 fn.body) || isLoadVia (.n pa) c0 a) &&
-  decide (storesOf 3 fn.body = [.load ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 0) (.n pb) 0,
-    .load ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 1) (.n pb) 1]) &&
+  A.all (fun a => !needsSide a || isKeccakA a || decide (a ∈ storesOf 3 fn.body) || isLoadVia (.n pa) c0 a) &&
+  decide (o.length = 2) && decide ((o.getD 0 default).idx ≠ (o.getD 1 default).idx) &&
+  decide (storesOf 3 fn.body = [.load (o.getD 0 default) (.n pb) 0, .load (o.getD 1 default) (.n pb) 1]) &&
   ptrOk (A.filter pureB) (.n pa) (.n 2) (.n 0) offA 4 &&
   ptrOk (A.filter pureB) (.n pb) (.n 2) (.n 0) offB 2 &&
   (lvlSp fn c0).check (lvlA' fn)

@@ -133,7 +133,7 @@ theorem mem_runsE {f : FnId} {σ : Val} {es : List Ev} {x : ℕ × E} (h : x ∈
       x = (cert f r + k, σ (r :: rs)[k]) := by
   simp only [runsE, List.mem_flatMap] at h
   obtain ⟨e, he, hx⟩ := h
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨p, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨p, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
     simp only [List.not_mem_nil] at hx
   obtain ⟨k, hk, rfl⟩ := List.mem_mapIdx.mp hx
   exact ⟨p, r, rs, he, k, hk, rfl⟩

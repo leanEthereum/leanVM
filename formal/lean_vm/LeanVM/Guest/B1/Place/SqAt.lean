@@ -21,17 +21,17 @@ import Mathlib.Tactic.Ring
 A squeeze loop helper's body (`sqLoopBody lv name`) is straight-line: before its `ret []`
 (`sqLoopPre`) it allocates nothing, has no `frameAddr`, calls
 `decode_query_windows__L{depth}_L{capDepth}` (`sqDecName`, at `sqDecArgs`) and its tail
-(`sqLoopPre_calls`), and loads only through the row `sqz·x^5`, at offsets below `10`
-(`sqLoopPre_loads`). A loop entered at `fp` has its `m + 1` frames at `fp + t·fs L`, then its
+(`sqLoopPre_calls`), and loads only through the row `sqz·x`, at offsets `0` and `1` (`sqLoopPre_loads`). A loop entered at `fp` has its `m + 1` frames at `fp + t·fs L`, then its
 iterations' decoders in order, decoder `t` at `sqDecAt`; from iteration `t` on it takes
 `(m - t + 1)·fs L + (m - t)·fs D` words (`sqTot`).
 
-`SqIterC lv`: one iteration's honest values on a memory holding its row and the next (the loop's
-body at them with every call unconstrained), what `Whir/CSqLoop` proves; `SqAtE.lean` places the loop entered
-at `g^e` with the bound `g^n`, `e < n`, from `decode_query_windows`' placed completeness
-(`QwDecodeAtDE`), on every memory holding the capacity chain at `sqz`, the window table at `tabs`
-and, in the records at `queries`, what each decoder stores: the positions and, `qWins` past
-them, the pointers into its `wins` run (`qwPtrAt`).
+`SqIterC lv`: one iteration's honest values on a free reader and a memory holding its row's token
+and the next (the loop's body at them with every call unconstrained, the squeeze's challenge any
+word), what `Whir/CSqLoop` proves; `SqAtE.lean` places the loop entered at `g^e` with the bound
+`g^n`, `e < n`, from `decode_query_windows`' placed completeness (`QwDecodeAtDE`), on every memory
+holding tokens in the rows of `sqz`, the window table at `tabs` and, in the records at `queries`,
+what each decoder stores: the positions and, `qWins` past them, the pointers into its `wins` run
+(`qwPtrAt`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -134,14 +134,14 @@ theorem sqLoopPre_calls (lv : OsLv) (name : FnId) :
 
 theorem sqLoopPre_loadsEq (lv : OsLv) (name : FnId) :
     (sqLoopPre lv name).filterMap Stmt.loadS =
-      (List.range 10).map fun i => ((.n (valf% «level_positions» «_loop0» "row") : V), i) := by
+      (List.range 2).map fun i => ((.n (valf% «level_positions» «_loop0» "row") : V), i) := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Stmt.loadS (fun _ _ _ => rfl),
     List.append_nil]
   rfl
 
 theorem sqLoopPre_loads (lv : OsLv) (name : FnId) :
-    ∀ q ∈ (sqLoopPre lv name).filterMap Stmt.loadS, q.1 = .n (valf% «level_positions» «_loop0» "row") ∧ q.2 < 10 := by
+    ∀ q ∈ (sqLoopPre lv name).filterMap Stmt.loadS, q.1 = .n (valf% «level_positions» «_loop0» "row") ∧ q.2 < 2 := by
   intro q hq
   rw [sqLoopPre_loadsEq] at hq
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
@@ -149,18 +149,17 @@ theorem sqLoopPre_loads (lv : OsLv) (name : FnId) :
 
 /-! ## One iteration -/
 
-/-- **One iteration's honest values** at `x = X`, on a memory holding its row's capacity `cap`
-and the next row its squeeze's: the loop's body before its tail call holds with every call
-unconstrained, the row at `sqz·X^5`, the decoder at the squeeze's word and the records
+/-- **One iteration's honest values** at `x = X`, on a free reader and a memory holding its row's
+token `t` and the next row's `t'`: the loop's body before its tail call holds with every call
+unconstrained, the row at `sqz·X`, the decoder at any word `ch` and the records
 `queries·X^(128/d)`, the guard `X·g + N`, the tail at `X·g`. -/
 def SqIterC (lv : OsLv) : Prop :=
-  ∀ (rd : Reader) (X N sqz queries tabs : E) (cap : List E), cap.length = 5 →
-    (∀ i < 5, LoadHolds rd (sqz * X ^ 5) i (cap.getD i 0)) →
-    (∀ i < 5, LoadHolds rd (sqz * X ^ 5) (5 + i) ((⟨cap, []⟩ : Fs).squeeze.2.cap.getD i 0)) →
+  ∀ (rd : Reader), rd.free = true → ∀ (X N sqz queries tabs t t' ch : E),
+    LoadHolds rd (sqz * X) 0 t → LoadHolds rd (sqz * X) 1 t' →
     ∃ σ : Val, (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧
       AllOk (fun _ _ _ ↦ True) rd σ (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ∧
-      σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ^ 5 ∧
-      (sqDecArgs lv).map σ = [(⟨cap, []⟩ : Fs).squeeze.1, queries * X ^ (128 / lv.depth), tabs] ∧
+      σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ∧
+      (sqDecArgs lv).map σ = [ch, queries * X ^ (128 / lv.depth), tabs] ∧
       σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
       (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs]
 

@@ -33,11 +33,11 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- Each hint at `s.pc` meets its needs once its inputs are written, at the state its predecessors
-reach. -/
+/-- Each hint at `s.pc` meets its needs once its inputs are written and the cells it writes hold no
+token, at the state its predecessors reach. -/
 def HintsAt (C : Ctx) (M : ℕ → E) (s : St) : Prop :=
   ∀ pre h post, (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-    Moves M s s1 → HintIn s1 h → HintOk C M s1 h
+    Moves M s s1 → HintIn s1 h → HintTok s1 h → HintOk C M s1 h
 
 /-- The residuals of `K`'s certificate at offset `i` hold once their cells are written. -/
 def ResAt (M : ℕ → E) (K : Cert) (i : ℕ) (s : St) : Prop :=

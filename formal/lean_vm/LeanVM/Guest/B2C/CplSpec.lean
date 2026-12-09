@@ -124,7 +124,7 @@ def CplRun (j : ℕ) : Prop :=
     (∀ q ∈ Memory.tableCells, L.read (addressOfIndex q.1) = some q.2) → ∀ (fp : ℕ), (j = 1 →
         fp = 0) →
     ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ (coreOf j).body = .ret es vs →
-    (∀ e ∈ es, e.Holds L.read σ) → ∀ (kfps : List ℕ) (hdr : E × E),
+    (∀ e ∈ es, e.Holds (Reader.freeOf L.read) σ) → ∀ (kfps : List ℕ) (hdr : E × E),
     FrameHolds L j fp σ es vs kfps hdr → ∀ ck : List (Opcode → ℕ), KidsRun L σ es kfps ck →
     ∃ (r : Registers K) (c : Opcode → ℕ), (if j = 1 then r = Registers.final guestProgram else retRegs L (addressOfIndex fp) = some r) ∧
       RunC guestProgram L ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ r c ∧

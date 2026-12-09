@@ -16,7 +16,7 @@ below RSP (`keccakFStack`, `updateStack`, `finalizeStack`, `hashStack` bytes: it
 zone and its callees' stacks with their return addresses; `StackOk` also maps the return address
 at RSP). Each returns with the callee-saved registers kept (and RSP 8 above, `Spec`), and changes no
 byte outside its outputs and its stack.
-The hasher and hash entry points also require the loader's GOT slots, disjoint from their full stack
+The hasher entry points also require the loader's GOT slots, disjoint from their full stack
 budget and their input/output areas. `keccak_f` does not use the GOT.
 
 - `keccak_f(a)` (RDI): the 200 bytes at `a` become `Keccak.keccakF` of them.
@@ -25,9 +25,8 @@ budget and their input/output areas. `keccak_f` does not use the GOT.
   in RAX.
 - `Hasher::finalize(out, h)` (RDI, RSI): the 32 bytes at `out` become `Keccak.finalize` of the
   hasher at `h`, `keccak256` of what it has absorbed (`Keccak.finalize_eq`).
-- `keccak256::hash(out, data, n)` (RDI, RSI, RDX), as LTO specialized it to an input shorter
-  than one 136-byte block: the 32 bytes at `out` become `Keccak.hashBytes` of the `n` bytes at
-  `data`, Keccak-256 of them.
+- `keccak256::hash(out, data, n)` (RDI, RSI, RDX), `n < 136`: the 32 bytes at `out` become
+  `Keccak.hashBytes` of the `n` bytes at `data`, their Keccak-256.
 -/
 
 namespace NativeRustcX64
@@ -51,8 +50,9 @@ def updateStack : Nat := 48 + 56 + 8 + keccakFStack
 /-- The stack `Hasher::finalize` uses: 4 pushes, a 344-byte frame, then `keccak_f`'s return
 address and stack. -/
 def finalizeStack : Nat := 32 + 344 + 8 + keccakFStack
-/-- The stack `keccak256::hash` uses: 3 pushes, a 336-byte frame, then `keccak_f`'s return
-address and stack (`memcpy` and `memset` use only their return addresses). -/
+
+/-- The stack `keccak256::hash` uses: 3 pushes, a 336-byte frame, then a callee's return address
+and `keccak_f`'s stack (`memset` and `memcpy` use only their return address). -/
 def hashStack : Nat := 24 + 336 + 8 + keccakFStack
 
 /-- The `n` bytes below RSP. -/
@@ -118,16 +118,13 @@ def FinalizePost (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun p ↦ InRange o 32 p ∨ InRange (stackBelow m finalizeStack)
       finalizeStack p) ∧ Saved m m'
 
-/-- `keccak256::hash`'s precondition, for an input shorter than a block, including the read-only
-memory-routine GOT slots (apart from the writable stack and output, not from the read-only input
-`d`). -/
+/-- `keccak256::hash`'s precondition: the input shorter than a block (rustc compiles it as one
+block), the read-only `memcpy` and `memset` GOT slots apart from the stack. -/
 def HashPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let d := reg m .rsi; let n := (reg m .rdx).toNat
-  StackOk m hashStack ∧ RcAt m hashStack ∧ n < 136 ∧ Mapped m.dmem d n ∧ NoWrap d n ∧
-    Mapped m.dmem o 32 ∧ NoWrap o 32 ∧ Apart o 32 d n ∧
-    Apart d n (stackBelow m hashStack) (hashStack + 8) ∧
-    Apart o 32 (stackBelow m hashStack) (hashStack + 8) ∧ Apart o 32 rcAddr 192 ∧
-    GotAt m hashStack [(o, 32)] ["memcpy", "memset"]
+  n < 136 ∧ StackOk m hashStack ∧ RcAt m hashStack ∧ Mapped m.dmem d n ∧ NoWrap d n ∧
+    Mapped m.dmem o 32 ∧ NoWrap o 32 ∧ Apart d n (stackBelow m hashStack) (hashStack + 8) ∧
+    Apart o 32 (stackBelow m hashStack) (hashStack + 8) ∧ GotAt m hashStack [] ["memcpy", "memset"]
 
 /-- `keccak256::hash`'s postcondition. -/
 def HashPost (m m' : MachineData) : Prop :=

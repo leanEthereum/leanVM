@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsF
 import LeanVM.Guest.B1.Main.MainGoalsG
 import LeanVM.Guest.B1.Main.KidCoverAtB
 public import LeanVM.Guest.B1.Main.RawAt
+public import LeanVM.Guest.B1.Main.RawAtSP
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
@@ -32,7 +33,7 @@ The static bounds' convention: `SB g` bounds every valid tree of a statically bo
 helper `g` (`TotalLeOn coreProgram fs g LoopPre (fun a => logG (a.getD 1 0) * SK g)`), the phantom
 frame `fs g` its run leaves once (its last iteration's untaken tail call) charged to each iteration;
 a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for the run.
-`rawX_completeAtB`, `rawS_completeAtB`: the raw signatures' loops within those bounds
+`rawX_completeAtB`: `main_loop2` within those bounds (`main_loop3`'s is `RawAtSP`'s `rawS_completeAtB`)
 (`statement_completeAtB` is in `KidCoverAtB`).
 -/
 
@@ -47,15 +48,10 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append
 
 @[expose] public section
 
-/-- A loop helper's call from `g^i` to `g^e`, `i < e < 2^64 - 1`, satisfies `LoopPre`. -/
-theorem loopPre_pow {i e : ℕ} (hie : i < e) (he : e < 2 ^ 64 - 1) (rest : List E) :
-    LoopPre (gen ^ i :: gen ^ e :: rest) :=
-  ⟨i, e, by simp [gen_pow_eq_ofK], by simp [gen_pow_eq_ofK], hie, he⟩
-
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`main_loop2` within its static bound**, from every counter below the count. -/
-theorem rawX_completeAtB (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ} {Lin : Layout}
+theorem rawX_completeAtB {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
@@ -66,22 +62,7 @@ theorem rawX_completeAtB (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb 
     (fun rd t rets' hn hv hb => by
       have := hT rd t _ rets' hn (loopPre_pow hi (by omega) _) hv hb
       simpa [logG_gen_pow (show nrx < 2 ^ 64 - 1 by omega)] using this)
-    fun rd hl hL => rawX_relIn hc D hX hnrx hl hL i hi
-
-/-- **`main_loop3` within its static bound**, from every counter below the count. -/
-theorem rawS_completeAtB (hc : Sig.SphincsCompleteSpecs)
-    {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin)
-    (hY : Y ≤ 2 ^ 23) (hnrs : nrs < 2 ^ 34) {SK : FnId → ℕ}
-    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)) :
-    ∀ j < nrs, CompleteAtDTB fs cert 23 fn_idx% «main_loop3» Lin
-      [gen ^ j, gen ^ nrs, gen ^ Y, gen ^ (cv + X), gen ^ nrx, gen ^ tb, gen ^ bb] (Returns [])
-      (fun _ => True) (nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun j hj =>
-  completeAtDTB_of_relIn raw4_pure (by simp)
-    (fun rd t rets' hn hv hb => by
-      have := hT rd t _ rets' hn (loopPre_pow hj (by omega) _) hv hb
-      simpa [logG_gen_pow (show nrs < 2 ^ 64 - 1 by omega)] using this)
-    fun rd hl hL => rawS_relIn hc D hY hnrs hl hL j hj
+    fun rd hl hL => rawX_relIn D hX hnrx hl hL i hi
 
 end
 end LeanVM.Guest.B1.Main
@@ -179,40 +160,36 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     have h1 : s.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := hR.hasBytecodeShape
     rw [hbl, Nat.log2_two_pow] at h1
     simp [BytecodeClaim.toWords, h1, bytecodeVars]
-  refine statement_completeAtB fs cert _ hT fun rd h => ?_
+  refine statement_completeAtB fs cert _ hT fun rd hf h => ?_
   have h9 := mf_reads fs fp iv s w h (i := 9) (by omega)
-  exact ⟨s.deferredClaim.toWords, hlen, h9, congrArg digestCells (statementDigest_of_parts
-    (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _)
-    (digestBytes_eq_cells _) rfl)⟩
+  exact ⟨s.deferredClaim.toWords, hlen, h9, HashR.free hf _ _⟩
 
 /-- **`main_loop2` on an honest run.** -/
-theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hc : Sig.verify_lean_xmss_complete_Spec) {SK : FnId → ℕ}
+theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
     MainGoalL3B fs cert fp iv s w SK := by
   intro h0
   have hpos : 0 < (hRawX s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld
+  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld hl.noOtherCells
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
-  have h := rawX_completeAtB fs cert hc (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
+  have h := rawX_completeAtB fs cert (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [pow_zero] at h
   exact h
 
 /-- **`main_loop3` on an honest run.** -/
-theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hc : Sig.SphincsCompleteSpecs) {SK : FnId → ℕ}
+theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)) :
     MainGoalL4B fs cert fp iv s w SK := by
   intro h0
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
+  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld hl.noOtherCells
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
-  have h := rawS_completeAtB fs cert hc (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
-  rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 3)] at h
+  have h := rawS_completeAtB fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
+  rw [l3ArgsAt, pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2)] at h
   exact h
 
 end
@@ -292,13 +269,11 @@ structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop wher
 
 /-- **`main`'s static callees on the honest run, within their bounds.** -/
 theorem mainStaticGoalsB_of {SB SK : FnId → ℕ} (hbl : bytecode.length = 2 ^ 23)
-    (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hxc : Sig.verify_lean_xmss_complete_Spec)
-    (hsc : Sig.SphincsCompleteSpecs) (hS : MainStaticsMain fs SB SK) :
+    (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w) (hS : MainStaticsMain fs SB SK) :
     MainStaticGoalsB fs cert fp iv s w SB SK := by
   have hb : MainBounds (2 ^ 23) (hm fs fp iv s w) := hData_bounds hl fs fp
   exact ⟨mainGoalL1B hS.l1 (by have := hb.xd; omega), mainGoalL2B hS.l2 (by have := hb.sd; omega),
-    mainGoalL3B hr hl hxc hS.l3, mainGoalL4B hr hl hsc hS.l4, mainGoalStB hr hbl hS.st⟩
+    mainGoalL3B hr hl hS.l3, mainGoalL4B hr hl hS.l4, mainGoalStB hr hbl hS.st⟩
 
 end
 end LeanVM.Guest.B1.Main

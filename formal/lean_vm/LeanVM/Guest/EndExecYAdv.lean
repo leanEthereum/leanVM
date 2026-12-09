@@ -17,7 +17,7 @@ public import Statement.LeanVmGuest
 /-!
 # The advice's streams
 
-`advHintOk h`: a heap witness run's offset and length are below `2^30`. `adviceHints_ok`: every hint of the advice passes it. `posHintOk h`: the run a hint writes or
+`advHintOk h`: a heap witness run's offset and length are below `2^30`, a `KECCAK` hinted value's stream one of `freeStreams`. `adviceHints_ok`: every hint of the advice passes it. `posHintOk h`: the run a hint writes or
 reads is nonempty, so its last cell bounds it (`runAt`); `hints_pos`: every hint the executor runs
 passes it.
 -/
@@ -28,9 +28,14 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- What the hint track reads of an advice hint's constants. -/
+/-- The streams of the `KECCAK` hinted values, each entry two words (`honestPushes_free`). -/
+def freeStreams : List String := ["wots_chain", "lx_sib", "lx_rand", "sp_fors", "sp_sib", "sp_ctr"]
+
+/-- What the hint track reads of an advice hint's constants: a heap witness run's bounds, a `KECCAK`
+hinted value's stream. -/
 def advHintOk : Hint → Bool
   | .witnessHeap _ _ lo len => Nat.blt (lo + len) (2 ^ 30)
+  | .keccakFree name => freeStreams.contains name
   | _ => true
 
 /-- The run a hint writes or reads is nonempty. -/

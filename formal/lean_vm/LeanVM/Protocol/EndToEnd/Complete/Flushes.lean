@@ -15,7 +15,8 @@ import CompPoly.Multivariate.Eval
 # The verifier tables are the instance's
 
 Fidelity of the six instruction tables of `crates/verifier/src/layout.rs` (`Flushes`, `flushes_arith`, `flushes_set`, `flushes_deref`, `flushes_jump`,
-`jump_constraints`, `keccak_cell_lanes`, `layout_limb`, `flushes_keccak`, `tables`), transcribed as
+`jump_constraints`, `keccak_cell_lanes`, `layout_limb`, `flushes_keccak`, `keccak_constraints`,
+`tables`), transcribed as
 `LeanVM.Protocol.Verifier.tables`, against the leanISA instance's opcode tables (`LeanIsa.flushes`,
 `LeanIsa.counts`, `LeanIsa.constraints` at `opIdx t`), which are Clean's components through
 `Component.toM3`.
@@ -26,7 +27,8 @@ Fidelity of the six instruction tables of `crates/verifier/src/layout.rs` (`Flus
 * `refCountColumns` (`FlushesCount.lean`): the verifier's count columns (`cnt*`) are the instance's
   count columns.
 * `refConstraints_eval`: the verifier's constraints of a row are the instance's constraint
-  polynomials on the row, in order; `refNConstraints`: only `JUMP` has any, two.
+  polynomials on the row, in order; `refNConstraints`: `JUMP` has two, `KECCAK` nine, the others
+  none.
 * `refForm_terms`: every verifier flush has at most sixteen coordinates, each a form of terms of at
   most two column indices below the table's width.
 
@@ -143,13 +145,6 @@ theorem constraints_opIdx_ne_jump : ∀ t : Fin 6, t ≠ 4 → t ≠ 5 →
     (opcodeComponent t).rowOperations.constraints = [] := by
   decide +kernel
 
-/-- `KECCAK`'s fourteen assertions in canonical form: `f + f·f` for each flag, its columns
-`10 … 23`. -/
-theorem keccak_constraints_canon :
-    (opcodeComponent 5).rowOperations.constraints.map (canon ∘ exprTerms) =
-      (List.range 14).map fun k ↦ [([10 + k], 1), ([10 + k, 10 + k], 1)] := by
-  decide +kernel
-
 /-- `JUMP`'s two assertions in canonical form: `b + v_cond·w` and `v_cond·(b + 1)`. -/
 theorem jump_constraints_canon :
     (opcodeComponent 4).rowOperations.constraints.map (canon ∘ exprTerms) =
@@ -176,6 +171,46 @@ theorem getD_finRange_map {n : ℕ} (f : Fin n → E) (i : ℕ) (h : i < n) :
     ((List.finRange n).map f).getD i 0 = f ⟨i, h⟩ := by
   rw [List.getD_eq_getElem _ _ (by simpa using h), List.getElem_map, List.getElem_finRange]
   rfl
+
+/-- `KECCAK`'s nine assertions in canonical form: each capacity lane's
+`in_l + (cont_e + cont_o)·prev_l`, then `nodeL·(lo16(in_7) + prev_piece)`. -/
+theorem keccak_constraints_canon :
+    (opcodeComponent 5).rowOperations.constraints.map (canon ∘ exprTerms) =
+      (List.range 8).map (fun l ↦ [([33 + l], (1 : K)), ([93 + l, 111], 1), ([93 + l, 112], 1)]) ++
+      [[([101, 116], 1), ([116, 137], 1)]] := by
+  decide +kernel
+
+/-- `KECCAK`'s constraints: the verifier's, on a row's values, are the instance's on the row. -/
+theorem keccak_refConstraints_eval (row : Fin (width (opIdx 5)) → K) :
+    (tables.getD 5 default).constraints
+        ((List.finRange (width (opIdx 5))).map fun i ↦ ofK (row i)) =
+      (LeanIsa.constraints (opIdx 5)).map fun P ↦ ofK (P.eval row) := by
+  rw [instConstraints_eval, keccak_constraints_canon]
+  have hw : width (opIdx 5) = 159 := width_keccak
+  have hg : ∀ i (h : i < 159),
+      ((List.finRange (width (opIdx 5))).map fun i ↦ ofK (row i)).getD i 0 =
+        ofK (rowK row i) := fun i h ↦ by
+    rw [getD_finRange_map _ i (hw ▸ h)]
+    simp [rowK, hw ▸ h]
+  have hin : keccakIn = 16 := by decide +kernel
+  have hpr : keccakPrev = 76 := by decide +kernel
+  have hiw : keccakInw = 106 := by decide +kernel
+  show keccakConstraints _ = _
+  simp only [keccakConstraints, hin, hpr, hiw, keccakFlagContEven, keccakFlagContOdd,
+    keccakFlagNodeL, iwLo16In7, keccakFlagCount, List.map_append, List.map_map]
+  refine congrArg₂ (· ++ ·) ?_ ?_
+  · refine List.map_congr_left fun l hl ↦ ?_
+    have hl8 : l < 8 := List.mem_range.mp hl
+    simp only [Function.comp_apply, termsEval_cons, termsEval_nil, List.map_cons, List.map_nil,
+      List.prod_cons, List.prod_nil, show 16 + 17 + l = 33 + l by omega,
+      show 76 + 17 + l = 93 + l by omega, hg 111 (by omega), hg 112 (by omega),
+      hg (33 + l) (by omega), hg (93 + l) (by omega)]
+    simp only [mul_one, one_mul, add_zero, ofK_add, ofK_mul]
+    ring
+  · simp only [List.map_cons, List.map_nil, termsEval_cons, termsEval_nil,
+      List.prod_cons, List.prod_nil, hg 101 (by omega), hg 116 (by omega), hg 137 (by omega)]
+    simp only [mul_one, one_mul, add_zero, ofK_add, ofK_mul]
+    ring_nf
 
 /-- **The verifier's constraints are the instance's**: on every row, the verifier table's
 constraints of the row's values are the instance's constraint polynomials on the row, in
@@ -206,23 +241,12 @@ theorem refConstraints_eval (t : Fin 6) (row : Fin (width (opIdx t)) → K) :
       ofK_mul, List.cons.injEq, and_true]
     simp only [mul_one, one_mul, ofK_one, ofK_zero, add_zero]
     constructor <;> ring
-  · by_cases h5 : t = 5
-    · subst h5
-      rw [keccak_constraints_canon]
-      have hf : keccakFlag = 10 := by decide +kernel
-      have hw : width (opIdx 5) = 156 := by decide +kernel
-      show keccakConstraints _ = _
-      simp only [keccakConstraints, hf, List.map_map]
-      refine List.map_congr_left fun k hk ↦ ?_
-      have hk' : 10 + k < width (opIdx 5) := by rw [hw]; simp at hk; omega
-      have r : rowK row (10 + k) = row ⟨10 + k, hk'⟩ := by simp [rowK, hk']
-      simp only [Function.comp_apply, getD_finRange_map _ _ hk', termsEval_cons, termsEval_nil,
-        List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, r, ofK_add, ofK_mul, mul_one,
-        one_mul, add_zero]
-      ring
-    · rw [constraints_opIdx_ne_jump t ht h5]
+  · by_cases hk : t = 5
+    · subst hk
+      exact (keccak_refConstraints_eval row).trans (instConstraints_eval 5 row)
+    · rw [constraints_opIdx_ne_jump t ht hk]
       fin_cases t
-      all_goals first | exact absurd rfl ht | exact absurd rfl h5 | rfl
+      all_goals first | exact absurd rfl ht | exact absurd rfl hk | rfl
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

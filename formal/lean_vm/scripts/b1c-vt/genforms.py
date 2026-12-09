@@ -9,21 +9,74 @@ _ed = open(os.path.join(VT_LEAN, 'EvalsT.lean')).read()
 _ed = _ed[_ed.index('def vtEvalData'):]
 _ed = _ed[_ed.index(':=') + 2:_ed.index('\n\n')]
 EV = [(p, b, k) for k, (p, b) in enumerate(ast.literal_eval(' '.join(_ed.split())))]
+from vtconst import KB, NT, P, arr, const
+from vtanchor import WLO, WHI, totals
+BASE = arr('TABLE_COL_BASE')[:NT]; WIDTH = arr('N_TABLE_EVALS')[:NT]
+ECOL = arr('EVAL_COL')
+TK, IDXC = const('TABLE_KECCAK'), const('KECCAK_IDX_COL')
 evvar={}   # copy var -> k
 for (p,b,k) in EV: evvar[b+3]=k
-BASE=[0,13,26,33,47,61]; WIDTH=[13,13,7,14,14,110]
-# The forms' window, the ξ powers multiplying the push/pull/count forms, W's and β's variables.
-from vtanchor import WLO, WHI
-XI = (2388, 2389, 2390)
-WV, BV = 13, 14
+# KECCAK's row index MLE, the verifier's own: the value its `index_mle` dispatch returns, its column `IDXC`
+_idx = [int(re.findall(r'\.n (\d+)', IR[p])[-1]) for p in range(WLO, WHI + 1)
+        if IR[p].startswith('.dispatch') and 'vtImNames' in IR[p] and int(re.findall(r'\.n (\d+)', IR[p])[0]) == KB[2 + TK]]
+assert len(_idx) == 1, _idx
+IDXV = _idx[0]
+EVS = set(evvar) | {IDXV}  # the values that are column evaluations
+WV, BV = P['fp_w'], P['beta']
+
+
+# The ξ powers multiplying the push/pull/count forms: those multiplying the sides' totals in `bus_target`.
+def _xi():
+    out = []
+    for tot, _ in totals():
+        ms = [parse_atom(IR[p])[1] for p in sorted(IR) if parse_atom(IR[p]) and parse_atom(IR[p])[0] == 'mul'
+              and parse_atom(IR[p])[1][2] == tot]
+        assert len(ms) == 1, (tot, ms)
+        out.append(ms[0][1])
+    return tuple(out)
+
+
+XI = _xi()
+
+
+def ev_hyp(t):
+    """Table `t`'s column evaluations as `ev`: its evaluations at the cursor by column (`EVAL_COL`), and KECCAK's
+    row index MLE."""
+    if t != TK:
+        return f'(hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c)'
+    return (f'(hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev (if c < {IDXC} then c else c + 1))\n'
+            f'    (hidx : σ (.n {IDXV}) = ev {IDXC})')
+
+
+def ev_args(t):
+    return 'hev hidx' if t == TK else 'hev'
+
+
+def ev_have(x, t):
+    """`v{x} : σ x = ev col`, for a column evaluation `x` of table `t`."""
+    if x == IDXV:
+        assert t == TK
+        return [f'  have v{x} : σ (.n {x}) = ev {IDXC} := hidx'], IDXC
+    k = evvar[x]; c = k - BASE[t]
+    assert 0 <= c < WIDTH[t]
+    col = ECOL[k]
+    if t != TK:
+        assert col == c
+        return [f'  have v{x} : σ (.n {x}) = ev {c} := by',
+                f'    rw [← hev {c} (by norm_num)]; exact (vt_eval h (k := {k}) (by norm_num)).2.2'], c
+    return [f'  have v{x} : σ (.n {x}) = ev {col} := by',
+            f'    rw [show ({col} : ℕ) = if {c} < {IDXC} then {c} else {c} + 1 by decide, ← hev {c} (by norm_num)]',
+            f'    exact (vt_eval h (k := {k}) (by norm_num)).2.2'], col
+
+
 # Each table's form values per side: the operands of its `ξ²·F0`, `ξ³·F1`, `ξ⁴·F2`, in table order.
 def _formvals():
-    res = {str(t): [] for t in range(6)}
+    res = {str(t): [] for t in range(NT)}
     for sd, xi in enumerate(XI):
         ms = [parse_atom(IR[p])[1] for p in range(WLO, WHI + 1)
               if parse_atom(IR[p]) and parse_atom(IR[p])[0] == 'mul' and parse_atom(IR[p])[1][1] == xi]
-        assert len(ms) == 6, (sd, ms)
-        for t in range(6): res[str(t)].append(ms[t][2])
+        assert len(ms) == NT, (sd, ms)
+        for t in range(NT): res[str(t)].append(ms[t][2])
     return res
 # defs over whole IR, first def wins but only for positions in a window
 def defs_window(lo,hi):
@@ -103,14 +156,14 @@ def slices(pos):
         L.append('  obtain ⟨'+wrapl(', '.join([f'a{q}' for q in r]+['-']),'    ',96)+f'⟩ := hs{i}')
     return L
 def block_lemma(t,sd,bi,s,B,blk,ch,diff=False):
-    acc=set(); deps_stop(B,D,acc,set(evvar))
+    acc=set(); deps_stop(B,D,acc,EVS)
     lo,hi0=min(acc),max(acc)
     mv=ch[bi][2]
     hi=hi0+1 if bi==0 else hi0+2
     accv=mv if bi==0 else parse_atom(RAW[hi])[1][0]
     prev=None
     if bi>=1:
-        pb=ch[bi-1]; a2=set(); deps_stop(pb[1],D,a2,set(evvar)); ph=max(a2)
+        pb=ch[bi-1]; a2=set(); deps_stop(pb[1],D,a2,EVS); ph=max(a2)
         prev=pb[2] if bi==1 else parse_atom(RAW[ph+2])[1][0]
     pos=sorted(acc|set(range(hi0+1,hi+1)))
     name=f'vtD{t}_{bi}' if diff else f'vtB{sd}{t}_{bi}'
@@ -118,7 +171,7 @@ def block_lemma(t,sd,bi,s,B,blk,ch,diff=False):
     L=[]
     L.append(f'theorem {name} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ) {{W ev : ℕ → E}}')
     L.append(f'    (hw : ∀ i < 16, LoadHolds rd (σ (.n {WV})) i (W i))')
-    L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c) :')
+    L.append(f'    {ev_hyp(t)} :')
     lhs=f'σ (.n {accv}) = ' + (f'σ (.n {prev}) + ' if bi>=1 else '') + f'σ (.n {s}) * '+val('').rstrip()
     L.append(f'    {lhs}')
     L.append(f'      {pylit(blk)} := by')
@@ -132,12 +185,9 @@ def block_lemma(t,sd,bi,s,B,blk,ch,diff=False):
         else:
             rws.append(f'a{q}')
             for x in o[1][1:] if o[0] in ('add','mul','copy') else []:
-                if x in evvar: evs.add(x)
+                if x in EVS: evs.add(x)
     for x in sorted(evs):
-        k=evvar[x]; c=k-BASE[t]
-        assert 0<=c<WIDTH[t]
-        L.append(f'  have v{x} : σ (.n {x}) = ev {c} := by')
-        L.append(f'    rw [← hev {c} (by norm_num)]; exact (vt_eval h (k := {k}) (by norm_num)).2.2')
+        L += ev_have(x, t)[0]
         rws.append(f'v{x}')
     L.append(f'  have hB : σ (.n {B}) = {val(pylit(blk))} := by')
     L.append('    simp only ['+wrapl(', '.join(reversed(rws)),'      ',94)+']')
@@ -156,29 +206,26 @@ def side_lemma(t,sd,blocks_lits,ch,bnames):
     sels='['+', '.join(f'σ (.n {s})' for s,B,mv in ch)+']'
     L.append(f'theorem {name} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ) {{'+('W ' if sd<2 else '')+'ev : ℕ → E}')
     if sd<2: L.append(f'    (hw : ∀ i < 16, LoadHolds rd (σ (.n {WV})) i (W i))')
-    L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c) :')
+    L.append(f'    {ev_hyp(t)} :')
     beta=f'σ (.n {BV})' if sd<2 else '0'
     Wn='W' if sd<2 else '(fun _ ↦ 1)'
     L.append(f'    σ (.n {F}) =')
     L.append('      vtSideVal '+wrapl(sels,'        ',90)+f'\n        ({beta}) {Wn} ev vtBTerms{sd}{t} := by')
     assoc=', add_assoc' if len(ch)>=3 else ''
     if sd<2:
-        L.append('  rw ['+wrapl(', '.join(f'{b} h hw hev' for b in reversed(bnames)),'    ',96)+']')
+        L.append('  rw ['+wrapl(', '.join(f'{b} h hw {ev_args(t)}' for b in reversed(bnames)),'    ',96)+']')
         L.append(f'  simp only [vtSideVal, vtBTerms{sd}{t}, List.zipWith_cons_cons, List.zipWith_nil_left,')
         L.append(f'    List.sum_cons, List.sum_nil, add_zero{assoc}]')
         return name,'\n'.join(L)
-    acc=set(); deps_stop(F,D,acc,set(evvar))
+    acc=set(); deps_stop(F,D,acc,EVS)
     L+=slices(acc)
     evs=set(); rws=[]
     for q in sorted(acc):
         o=parse_atom(RAW[q]); rws.append(f'a{q}')
         for x in o[1][1:] if o[0] in ('add','mul','copy') else []:
-            if x in evvar: evs.add(x)
+            if x in EVS: evs.add(x)
     for x in sorted(evs):
-        k=evvar[x]; c=k-BASE[t]
-        assert 0<=c<WIDTH[t]
-        L.append(f'  have v{x} : σ (.n {x}) = ev {c} := by')
-        L.append(f'    rw [← hev {c} (by norm_num)]; exact (vt_eval h (k := {k}) (by norm_num)).2.2')
+        L += ev_have(x, t)[0]
         rws.append(f'v{x}')
     L.append('  simp only ['+wrapl(', '.join(reversed(rws)),'    ',96)+']')
     L.append(f'  simp only [vtSideVal, vtBTerms{sd}{t}, List.zipWith_cons_cons, List.zipWith_nil_left,')
@@ -248,15 +295,15 @@ def pull_side(t,with_side=True,blocks=None):
         L=[f'theorem vtSide1{t} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ)']
         L.append(f'    (hq : {hq}) {{W ev : ℕ → E}}')
         L.append(f'    (hw : ∀ i < 16, LoadHolds rd (σ (.n {WV})) i (W i))')
-        L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c) :')
+        L.append(f'    {ev_hyp(t)} :')
         L.append(f'    σ (.n {F1}) =')
         L.append('      vtSideVal '+wrapl(sels,'        ',90)+f'\n        (σ (.n {BV})) W ev vtBTerms1{t} := by')
         L.append(f'  have hF0 : σ (.n {F0}) =')
         L.append('      vtSideVal '+wrapl(sels,'        ',90)+f'\n        (σ (.n {BV})) W ev vtBTerms0{t} := by')
-        L.append(f'    rw [hq]; exact vtSide0{t} h hw hev')
+        L.append(f'    rw [hq]; exact vtSide0{t} h hw {ev_args(t)}')
         L.append(f'  have a{p1} := h.atomAt {p1} {RAW[p1][len(".atom "):]} (by decide +kernel)')
         L.append(f'  simp only [Atom.Holds] at a{p1}')
-        L.append(f'  rw [vtSideVal_pull _ _ _ _ _ _ _ vtPull{t}, ← hF0, a{p1}, '+wrapl(', '.join(f'{b} h hw hev' for b in reversed(bn)),'    ',96)+']')
+        L.append(f'  rw [vtSideVal_pull _ _ _ _ _ _ _ vtPull{t}, ← hF0, a{p1}, '+wrapl(', '.join(f'{b} h hw {ev_args(t)}' for b in reversed(bn)),'    ',96)+']')
         assoc=', add_assoc' if len(ch)>=3 else ''
         L.append(f'  simp only [vtDiffSum, vtDTerms{t}, List.zipWith_cons_cons, List.zipWith_nil_left,')
         L.append(f'    List.sum_cons, List.sum_nil, add_zero{assoc}]')

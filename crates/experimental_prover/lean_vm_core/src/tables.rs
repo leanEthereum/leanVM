@@ -145,22 +145,24 @@ impl FlushBuilder {
         self.memory_pushing(GCol(count, 1), addr, count, vals);
     }
 
-    /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter is
-    /// `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
+    /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter
+    /// is `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches
+    /// no cell.
     pub(crate) fn memory_coords_if_any(&mut self, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![Col(count)];
-        for &flag in flags {
-            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
-        }
-        self.memory_pushing(Coord::Sum(counter), addr, count, vals);
+        self.memory_toggled(Col(count), flags, addr, count, vals);
     }
 
-    /// `memory_coords` unless one of the columns `gates` is 1: then the push's counter is the pull's and the pair
-    /// cancels.
+    /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's
+    /// counter is the pull's and the pair cancels.
     pub(crate) fn memory_coords_unless(&mut self, gates: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![GCol(count, 1)];
-        for &gate in gates {
-            counter.extend([Prod(gate, count, 1), Prod(gate, count, 0)]);
+        self.memory_toggled(GCol(count, 1), gates, addr, count, vals);
+    }
+
+    /// A memory pair whose push counter is `counter`, swapped between `count` and `g·count` by each of `flags` at 1.
+    fn memory_toggled(&mut self, counter: Coord, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
+        let mut counter = vec![counter];
+        for &flag in flags {
+            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
         }
         self.memory_pushing(Coord::Sum(counter), addr, count, vals);
     }
@@ -819,12 +821,12 @@ impl Table for JumpTable {
 
 // ---- KECCAK ---------------------------------------------------------------------
 
-/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the six `m` cells and
-/// `b8` addressed independently, the `run` cells consecutive, in the layout `IN_ODD` names. A continued row's state is
-/// the previous row's output, its message cells the input lanes plus the previous row's output lanes (`V_PREV`), and
-/// it reads the token `IDX` the previous row wrote as `g·IDX`. The input lanes are `q_keccak`'s slots, the output and
-/// previous lanes' claims go to the shift sumcheck, and the verifier evaluates `IDX` itself
-/// ([`crate::cpu::keccak_value`]).
+/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the six `m` cells
+/// and `b8` addressed independently, the `run` cells consecutive, in the layout the flag `in_odd` names. A continued
+/// row's state is the previous row's output, its message cells the input lanes plus the previous row's output lanes
+/// (`V_PREV`), and it reads the token `IDX` the previous row wrote as `g·IDX`. The input lanes are `q_keccak`'s
+/// slots, the output, previous and input words' claims go to the shift sumcheck, and the verifier evaluates `IDX`
+/// itself ([`crate::cpu::keccak_value`]).
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -843,17 +845,17 @@ pub(crate) mod keccakt {
     pub const V_PREV: usize = V_OUT + OUTPUT_WORDS; // the previous row's words
     pub const IDX: usize = V_PREV + PREV_WORDS.len(); // g^row
     pub const V_INW: usize = IDX + 1; // the input words: the flags, then words of the input and fill1
-    pub const R0: usize = V_INW + INPUT_WORDS; // one read count per cell, in flush order: nine read, the token, three written
+    pub const R0: usize = V_INW + INPUT_WORDS; // a read count per cell, in flush order
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
-const _: () = assert!(
-    keccakt::V_IN == verifier::layout::KECCAK_IN
-        && keccakt::IDX == verifier::layout::KECCAK_IDX
-        && keccakt::V_INW == verifier::layout::KECCAK_INW
-        && keccakt::R0 == verifier::layout::KECCAK_CNT
-        && keccakt::FLAG_WORD == verifier::layout::KECCAK_FLAG_COL
-);
+// The KECCAK columns where the verifier expects them.
+const _: () = {
+    use verifier::layout::{KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_IDX, KECCAK_IN, KECCAK_INW, KECCAK_OUT, KECCAK_PREV};
+    assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
+    assert!(keccakt::V_PREV == KECCAK_PREV && keccakt::IDX == KECCAK_IDX);
+    assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
+};
 
 fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usize, missing: Option<usize>) -> Coord {
     let col = |lane: Option<usize>| lane.map(|l| values + l).or(missing);
@@ -867,11 +869,6 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usi
             .flatten()
             .collect(),
     )
-}
-
-/// `flag` times a sum of columns.
-fn times(flag: usize, cols: &[usize]) -> Vec<Coord> {
-    cols.iter().map(|&c| Prod(flag, c, 0)).collect()
 }
 
 /// A stream write's limb `k` under case `c`, as columns: the output windows and fill words it sums.
@@ -1039,7 +1036,7 @@ impl Table for KeccakTable {
         let gated = |mut terms: Vec<Coord>, k: usize| {
             for (c, &f) in sw.iter().enumerate() {
                 terms.push(Prod(f, V_OUT + k, 0));
-                terms.extend(times(f, &stream_limb(c, k)));
+                terms.extend(stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
             }
             Coord::Sum(terms)
         };
@@ -1108,8 +1105,44 @@ pub(crate) const MIN_COMMITTED_COLUMNS: usize = {
 mod tests {
     use super::*;
     use primitives::field::powers;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use verifier::layout::{BusBlock, build_layout};
+    use verifier::{Bytecode, E};
 
     const C: F128 = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
+
+    /// Random rows each bus block is evaluated on, on top of the table's padding row.
+    const ROWS: usize = 4;
+
+    /// The verifier's copy of an `E` element.
+    fn to_e(v: F128) -> E {
+        let [c0, c1] = v.to_limbs();
+        E::new(c0, c1)
+    }
+
+    /// A table coordinate's value on one row of its local columns.
+    fn coord_at(c: &Coord, row: &[F64]) -> F64 {
+        match c {
+            Coord::Const(v) => *v,
+            Coord::Col(i) => row[*i],
+            Coord::GCol(i, k) => g_pow(*k as usize) * row[*i],
+            Coord::Prod(i, j, k) => g_pow(*k as usize) * row[*i] * row[*j],
+            Coord::Sum(cs) => cs.iter().map(|c| coord_at(c, row)).sum(),
+            Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
+        }
+    }
+
+    /// The verifier's push, pull and count blocks of the smallest execution of a one-instruction program, each over
+    /// its owner's local columns.
+    fn verifier_blocks() -> [Vec<BusBlock>; 3] {
+        // One `XOR` in the sixteen words of the least stacked bytecode: its opcode slot holds `g^OP_XOR`, every
+        // other slot zero.
+        let mut stacked = [0u64; 1 << verifier::layout::BUS_BITS];
+        stacked[3] = OP_XOR.0;
+        let bytecode = Bytecode::new(&stacked).expect("a one-instruction program");
+        let layout = build_layout(&bytecode, 1, &[1; N_TABLES]).expect("the least sizes are valid");
+        [layout.push, layout.pull, layout.count]
+    }
 
     /// The hand-unrolled tower product IS `E`'s multiplication, lane by lane. `MUL`'s
     /// result coordinate is written out from [`TOWER_LANES`] and rides the bus, where
@@ -1140,6 +1173,84 @@ mod tests {
                 F128::ZERO,
                 "cond = {cond:?}"
             );
+        }
+    }
+
+    #[test]
+    fn flushes_match_the_verifier_layout() {
+        // Invariant: every table's push, pull and count blocks are the verifier's (`verifier::layout`), block by
+        // block and coordinate by coordinate, as polynomials in the table's local columns.
+        //
+        // Both sides are of degree at most two with coefficients in K: agreeing on a random K row pins them up to
+        // a `2/2^64` chance per coordinate.
+        // Values are compared rather than terms, since the verifier merges `g*x + x` into one monomial `(g + 1)*x`.
+        let blocks = verifier_blocks();
+        let mut rng = StdRng::seed_from_u64(0x51ab_1e5e_7ab1_e5e5);
+        for (t, table) in tables().iter().enumerate() {
+            let mut flushes = FlushBuilder::new();
+            table.flushes(&mut flushes);
+            let counts: Vec<Vec<Coord>> = table.count_columns().iter().map(|&c| vec![Col(c)]).collect();
+            let width = table.n_committed_columns();
+            // Fixture state: the padding row, then `ROWS` rows of uniform K values.
+            let rows: Vec<Vec<F64>> = std::iter::once(table.padding())
+                .chain((0..ROWS).map(|_| (0..width).map(|_| rng.random()).collect()))
+                .collect();
+            for ((side, ours), theirs) in ["push", "pull", "count"]
+                .into_iter()
+                .zip([&flushes.push, &flushes.pull, &counts])
+                .zip(&blocks)
+            {
+                let theirs: Vec<&Vec<_>> = theirs.iter().filter(|b| b.owner == t).map(|b| &b.coordinates).collect();
+                assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block count");
+                for (b, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
+                    assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block {b}'s arity");
+                    for row in &rows {
+                        let lifted: Vec<E> = row.iter().map(|&v| E::new(v.0, 0)).collect();
+                        for (i, (coord, form)) in ours.iter().zip(theirs).enumerate() {
+                            assert_eq!(
+                                E::new(coord_at(coord, row).0, 0),
+                                form.evaluate(&lifted),
+                                "table {t}: {side} block {b}, coordinate {i}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn padding_and_identities_match_the_verifier_tables() {
+        // Invariant: each table's padding row and identities are the verifier's.
+        //
+        // The identities are compared as this side folds them, `sum_i pows[i] * C_i`.
+        // They are evaluated on random E rows, as the table sumcheck evaluates the columns at a point in E.
+        let theirs = verifier::layout::tables();
+        assert_eq!(theirs.len(), N_TABLES, "the verifier's table count");
+        let mut rng = StdRng::seed_from_u64(0x1de7_7171_e5a7_0000);
+        for (t, (ours, theirs)) in tables().iter().zip(&theirs).enumerate() {
+            assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
+            let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0)).collect();
+            assert_eq!(padding, theirs.padding, "table {t}: padding row");
+            assert_eq!(
+                ours.n_constraints(),
+                theirs.n_constraints(),
+                "table {t}: identity count"
+            );
+            let pows: Vec<F128> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
+            for _ in 0..ROWS {
+                let row: Vec<F128> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
+                let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();
+                let folded = (theirs.constraints)(&lifted)
+                    .into_iter()
+                    .zip(&pows)
+                    .fold(E::new(0, 0), |acc, (c, &w)| acc + to_e(w) * c);
+                assert_eq!(
+                    to_e(ours.constraint(&pows).eval(&row, false)),
+                    folded,
+                    "table {t}: identities"
+                );
+            }
         }
     }
 }

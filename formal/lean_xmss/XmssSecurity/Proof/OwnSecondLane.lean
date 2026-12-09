@@ -1,6 +1,7 @@
 module
 
 public import XmssSecurity.Proof.Bridge.Seed
+public import Common.Codec
 public import XmssSecurity.Proof.ForgeryCases
 public import LeanXmss.Statement
 public import LeanXmss.Code
@@ -16,7 +17,6 @@ public import XmssSecurity.Proof.ChainTableTrajectories
 In parts:
 
 * From the clean table game to the model
-* The real game's hash calls
 * The number of codewords
 * The adversary phase with a ghost query count
 * The partner potential
@@ -49,11 +49,11 @@ namespace XmssSecurity.Bridge
 open Seeded DeterministicSigning
 
 /-- The model's adversary: the statement's, translated and memoized. -/
-noncomputable def modelAdversary (adversary : LeanXmss.Security.Adversary) : Adversary :=
+noncomputable def modelAdversary (adversary : Adversary1) : Adversary :=
   memoAdversary (toModelAdversary adversary)
 
 /-- The clean game with the model's signer. -/
-noncomputable def refGame (adversary : LeanXmss.Security.Adversary) : ProbComp Bool := do
+noncomputable def refGame (adversary : Adversary1) : ProbComp Bool := do
   let d ← drawDerivations
   let p ← (simulateQ randomOracle (honestRun d).withQueryLog).run ∅
   (simulateQ romImpl (Seeded.gameRest Concrete.scheme (modelAdversary adversary)
@@ -64,23 +64,22 @@ private theorem prob_bind_mono {α : Type} {mx : ProbComp α} {f g : α → Prob
     Pr{let x ← mx >>= f}[x = true] ≤ Pr{let x ← mx >>= g}[x = true] :=
   prEvent_bind_mono_of_forall_le_of_support mx f g _ _ h
 
-theorem cleanGame_le_ref (adversary : LeanXmss.Security.Adversary) :
+theorem cleanGame_le_ref (adversary : Adversary1) :
     Pr{let x ← cleanGame adversary}[x = true] ≤ Pr{let x ← refGame adversary}[x = true] := by
   unfold cleanGame refGame drawDerivations modelAdversary
-  simp only [bind_assoc, pure_bind, honestRun, modelSecretKey, modelPublicKey, Derivations.parameter,
-    secret_eq]
-  refine prob_bind_mono fun param _ => prob_bind_mono fun ots _ => ?_
+  simp only [bind_assoc, pure_bind, honestRun, modelSecretKey, modelPublicKey]
+  refine prob_bind_mono fun parameter _ => prob_bind_mono fun secret _ => ?_
   conv_rhs => rw [(evalDist_drop_randomizers _).prEvent_eq (· = true)]
   conv_lhs => rw [(OracleComp.EvalDistEq.bind_bind_swap _ _ _).prEvent_eq (· = true)]
   refine prob_bind_mono fun p _ => ?_
   calc _ ≤ Pr{let x ← (sampleRandomizerOutputs >>= fun rnd => (simulateQ romImpl (Seeded.gameRest
-        (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1, truncateHash param⟩
-          (Concrete.precomputedSecretKey (truncateHash param) (startsEquiv LeafIndex ots).2
-            (hashCacheOfLog p.1.2)))).run' p.2)}[x = true] :=
+        (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1, parameter⟩
+          (Concrete.precomputedSecretKey parameter p.1.1 secret (hashCacheOfLog p.1.2)))).run'
+            p.2)}[x = true] :=
         prob_bind_mono fun rnd _ => prob_table_le_memo _ _ _ _ _
     _ = _ := (evalDist_table_memo _ _ _ _).prEvent_eq (· = true)
 
-theorem refGame_eq (adversary : LeanXmss.Security.Adversary) :
+theorem refGame_eq (adversary : Adversary1) :
     Pr{let x ← refGame adversary}[x = true] = forgeAdvantage Concrete.scheme (modelAdversary adversary) := by
   unfold refGame forgeAdvantage gameCore
   refine ((evalDist_keygen (fun pk sk cache => (simulateQ romImpl (Seeded.gameRest Concrete.scheme
@@ -90,232 +89,6 @@ theorem refGame_eq (adversary : LeanXmss.Security.Adversary) :
   rfl
 
 /-! ## Budget -/
-
-end XmssSecurity.Bridge
-end
-
-@[expose] public section
-
-/-!
-## The real game's hash calls
-
-Static bounds on the real scheme's hash calls: key generation makes `keygenQueries`, a signature at
-most `realSignCalls` (its `2^32` randomizer trials and the path it rebuilds), and verification
-`realVerifyCalls`. With the adversary's own calls and requests bounded, so is the whole game.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Bridge
-
-set_option backward.isDefEq.respectTransparency false
-
-local notation "RH" => OracleComp LeanXmss.HashSpec
-
-/- A tree node at the literal height `32` unfolds to `2^32` leaves under `whnf`. -/
-attribute [local irreducible] LeanXmss.logLifetime
-
-theorem QueryCount.total {ι : Type} {spec : OracleSpec ι} {α : Type} {c : OracleComp spec α} {n : Nat}
-    (h : QueryCount c n) : IsTotalQueryBound c n := by
-  induction h with
-  | pure a => exact isQueryBound_pure _ _ _ _
-  | query x next n _ ih =>
-      rw [isTotalQueryBound_query_bind_iff]
-      exact ⟨Nat.succ_pos _, fun a => by simpa using ih a⟩
-
-theorem tbind {ι : Type} {spec : OracleSpec ι} {α β : Type} {first : OracleComp spec α}
-    {next : α → OracleComp spec β} {a b n : Nat}
-    (h1 : IsTotalQueryBound first a) (h2 : ∀ value, IsTotalQueryBound (next value) b) (h : a + b ≤ n) :
-    IsTotalQueryBound (first >>= next) n :=
-  (isTotalQueryBound_bind h1 h2).mono h
-
-theorem tpure {ι : Type} {spec : OracleSpec ι} {α : Type} (a : α) (n : Nat) :
-    IsTotalQueryBound (pure a : OracleComp spec α) n :=
-  isQueryBound_pure _ _ _ _
-
-theorem total_thWithHash (parameter : PublicParameter) (fields : LeanXmss.TweakFields) (payload : HashInput) :
-    IsTotalQueryBound (LeanXmss.Verification.thWithHash parameter fields payload : RH HashSig.Digest) 1 := by
-  unfold LeanXmss.Verification.thWithHash
-  have h := (queryCount_oracleHash (LeanXmss.thInput parameter fields payload)).bind
-    (f := fun output => (pure (HashSig.truncateHash output) : OracleComp HashSpec HashSig.Digest))
-    fun _ => QueryCount.pure _
-  exact h.total
-
-theorem total_realChainWalk (parameter : PublicParameter)
-    (key : LeanXmss.LeafIndex) (chain : ChainIndex) (start steps : Nat)
-    (hsteps : start + steps ≤ chainLength - 1) (value : Digest) :
-    IsTotalQueryBound (LeanXmss.Verification.chainWalkWithHash parameter key chain start steps value :
-      RH HashSig.Digest) 3 :=
-  (queryCount_realChainWalk parameter key chain start steps hsteps value).total.mono (by
-    simp only [chainLength, winternitzBits] at hsteps; omega)
-
-theorem total_chains {f : LeanXmss.ChainIndex → RH HashSig.Digest} (h : ∀ chain, IsTotalQueryBound (f chain) 3) :
-    IsTotalQueryBound (HashSig.OverPermutation.sequenceFin f) 216 := by
-  rw [sequenceFin_eq]
-  exact total_sequenceFin 3 f h
-
-/-- The hash calls of a real one-time signature: the trials, then the secrets and chains. -/
-theorem total_otsSignFrom (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
-    (seed : SchemeSeed) (message : HashSig.Message) (base : HashSig.Randomizer) :
-    ∀ attempts trial, IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash parameter
-      key seed message base attempts trial : RH _) (attempts + 288)
-  | 0, _ => tpure _ _
-  | attempts + 1, trial => by
-      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash_succ]
-      refine tbind (total_thWithHash _ _ _) (b := attempts + 288) (fun digest => ?_) (by omega)
-      split
-      · refine tbind (queryCount_otsSecrets parameter key seed).total (b := 216) (fun secrets => ?_)
-          (by omega)
-        refine tbind (total_chains fun chain => total_realChainWalk _ _ _ 0 _ ?_ _) (b := 0)
-          (fun _ => tpure _ _) le_rfl
-        have := (‹LeanXmss.Encoding› chain).isLt
-        simp only [HashSig.chainLength, HashSig.winternitzBits, chainLength, winternitzBits] at this ⊢
-        omega
-      · exact total_otsSignFrom parameter key seed message base attempts (trial + 1)
-
-theorem nodeQueries_le {level : Nat} (h : level ≤ 32) : nodeQueries level ≤ nodeQueries 32 := by
-  have hp : 2 ^ level ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) h
-  have h1 : 1 ≤ 2 ^ level := Nat.one_le_two_pow
-  simp only [nodeQueries]
-  have := Nat.mul_le_mul_right (72 + 216 + 1) hp
-  omega
-
-theorem total_treeNode (parameter : PublicParameter) (seed : SchemeSeed) :
-    ∀ (level node : Nat), level ≤ 32 →
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed level node :
-      RH HashSig.Digest) (nodeQueries 32) := fun level node h =>
-  (queryCount_realTreeNode parameter seed level node).total.mono (nodeQueries_le h)
-
-theorem total_treePath (parameter : PublicParameter) (seed : SchemeSeed)
-    (key : LeanXmss.LeafIndex) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treePathWithHash parameter seed key :
-      RH (Fin LeanXmss.logLifetime → HashSig.Digest)) (32 * nodeQueries 32) := by
-  unfold LeanXmss.KeyGenerationAndSigning.treePathWithHash
-  rw [sequenceFin_eq]
-  refine (total_sequenceFin (nodeQueries 32) _ fun level =>
-    total_treeNode _ _ _ _ (by have := level.isLt; simp only [LeanXmss.logLifetime] at this; omega)).mono ?_
-  simp only [LeanXmss.logLifetime, le_refl]
-
-/-- A real signature: the randomizer, the trials, the chains and the path. -/
-def realSignCalls : Nat := 1 + (2 ^ 32 + 288) + 32 * nodeQueries 32
-
-theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXmss.LeafIndex)
-    (message : HashSig.Message) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.signWithHash secretKey index message :
-      RH (Option LeanXmss.SignatureFields)) realSignCalls := by
-  unfold LeanXmss.KeyGenerationAndSigning.signWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash
-  rw [bind_assoc]
-  refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 288) + 32 * nodeQueries 32) (fun base => ?_)
-    (by simp only [realSignCalls]; omega)
-  refine tbind (total_otsSignFrom _ _ _ _ _ _ _) (b := 32 * nodeQueries 32) (fun result => ?_) le_rfl
-  split
-  · exact tbind (total_treePath _ _ _) (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-theorem queryCount_keygen (secretKey : LeanXmss.SecretKey) :
-    QueryCount (LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey : RH _)
-      keygenQueries := by
-  rw [keygen_eq, show keygenQueries = 1 + (keygenQueries - 1) by decide]
-  have h := (queryCount_oracleHash (LeanXmss.seedTag ++ secretKey.bytes.toList)).bind
-    (f := realKeygen) fun seed => queryCount_realKeygen seed
-  exact h
-
-/-! ## Verification -/
-
-theorem total_treeFold (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
-    (path : Fin LeanXmss.logLifetime → HashSig.Digest) :
-    ∀ (levels : Nat) (value : HashSig.Digest),
-      IsTotalQueryBound (LeanXmss.Verification.treeFoldWithHash parameter key path levels value :
-        RH HashSig.Digest) levels
-  | 0, _ => tpure _ _
-  | levels + 1, value => by
-      rw [LeanXmss.Verification.treeFold_eq_succ]
-      refine tbind (total_treeFold parameter key path levels value) (b := 1) (fun current => ?_) le_rfl
-      dsimp only
-      split <;> exact (queryCount_realHash _ _ _).total
-
-theorem total_otsLeaf (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
-    (message : HashSig.Message) (randomness : HashSig.Randomizer)
-    (values : LeanXmss.ChainIndex → HashSig.Digest) :
-    IsTotalQueryBound (LeanXmss.Verification.otsLeafWithHash parameter key message randomness values :
-      RH (Option HashSig.Digest)) (1 + (216 + 1)) := by
-  unfold LeanXmss.Verification.otsLeafWithHash
-  refine tbind (queryCount_realHash _ _ _).total (b := 216 + 1) (fun digest => ?_) le_rfl
-  split
-  · refine tbind (total_chains fun chain => total_realChainWalk _ _ _ _ _ ?_ _) (b := 1)
-      (fun endpoints => ?_) le_rfl
-    · have := (‹LeanXmss.Encoding› chain).isLt
-      simp only [HashSig.chainLength, HashSig.winternitzBits, chainLength, winternitzBits] at this ⊢
-      omega
-    · exact tbind (queryCount_realHash _ _ _).total (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-/-- Verification: the digest, the chains, the leaf and the path. -/
-def realVerifyCalls : Nat := 1 + (216 + 1) + 32
-
-theorem total_verifyWithHash (publicKey : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (signature : LeanXmss.SignatureFields) :
-    IsTotalQueryBound (LeanXmss.Verification.verifyWithHash publicKey message signature : RH Bool)
-      realVerifyCalls := by
-  unfold LeanXmss.Verification.verifyWithHash
-  refine tbind (total_otsLeaf _ _ _ _ _) (b := 32) (fun leaf => ?_) le_rfl
-  split
-  · refine tbind ((total_treeFold _ _ _ _ _).mono (show LeanXmss.logLifetime ≤ 32 by
-      simp only [LeanXmss.logLifetime, le_refl])) (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-/-! ## The real game -/
-
-theorem realOwn_iff (t : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields).Domain) :
-    (t matches .inl (.inr _)) = true ↔ OnWorld IsWorldHashQuery t := by
-  rcases t with (_ | _) | _ <;> simp [OnWorld, IsWorldHashQuery]
-
-theorem real_forward_bound (t : LeanXmss.OracleWorld.Domain) :
-    IsQueryBoundP ((QueryImpl.ofLift LeanXmss.OracleWorld
-        (WriterT (QueryLog LeanXmss.SigningOracleSpecFields)
-          (OracleComp LeanXmss.OracleWorld))) t).run
-      IsWorldHashQuery (if IsWorldHashQuery t then 1 else 0) := by
-  change IsQueryBoundP ((fun a => (a, (∅ : QueryLog LeanXmss.SigningOracleSpecFields))) <$>
-    (liftM (LeanXmss.OracleWorld.query t) : OracleComp LeanXmss.OracleWorld _)) IsWorldHashQuery _
-  rw [isQueryBoundP_map_iff, ← bind_pure (liftM _), isQueryBoundP_query_bind_iff]
-  refine ⟨?_, fun _ => isQueryBoundP_pure _ _ _⟩
-  by_cases h : IsWorldHashQuery t <;> simp [h]
-
-theorem real_signing_bound (secretKey : LeanXmss.SchemeSeedKey) (request : LeanXmss.SigningRequest) :
-    IsQueryBoundP (LeanXmss.Security.signingOracle secretKey request).run IsWorldHashQuery realSignCalls := by
-  simp only [LeanXmss.Security.signingOracle, QueryImpl.withLogging_apply]
-  simp [WriterT.run_bind, WriterT.run_liftM, WriterT.run_tell]
-  exact isQueryBoundP_liftM_of_total _ _ (total_signWithHash _ _ _)
-
-/-- The real game's hash calls: key generation, the adversary's own, its requests' and verification. -/
-theorem realGame_bound (adversary : LeanXmss.Security.Adversary) (q s : Nat)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
-    (hsign : LeanXmss.Security.SigningRequestBound adversary s) :
-    IsQueryBoundP (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool) IsWorldHashQuery
-      (keygenQueries + (q + s * realSignCalls) + realVerifyCalls) := by
-  unfold LeanXmss.Security.gameCore
-  rw [show keygenQueries + (q + s * realSignCalls) + realVerifyCalls =
-    0 + (keygenQueries + ((q + s * realSignCalls) + (realVerifyCalls + 0))) by omega]
-  refine isQueryBoundP_bind (isQueryBoundP_liftM_probComp _ _) fun seed _ => ?_
-  refine isQueryBoundP_bind (isQueryBoundP_liftM_of_total _ _ (queryCount_keygen seed).total) fun keys _ => ?_
-  obtain ⟨publicKey, secretKey⟩ := keys
-  refine isQueryBoundP_bind (isQueryBoundP_simulateQ_writer_run IsWorldHashQuery _ realSignCalls
-    real_forward_bound (real_signing_bound secretKey) _ q s
-    ((isQueryBoundP_congr_pred realOwn_iff).mp (hadv _))
-    ((isQueryBoundP_congr_pred fun t => by rcases t with _ | _ <;> simp [OnSecond]).mp (hsign _)))
-    fun result _ => ?_
-  obtain ⟨forgery, log⟩ := result
-  exact isQueryBoundP_bind (isQueryBoundP_liftM_of_total _ _ (total_verifyWithHash _ _ _)) fun _ _ =>
-    isQueryBoundP_pure _ _ _
-
-theorem realGame_hasHashQueryBound (adversary : LeanXmss.Security.Adversary) (q s : Nat)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
-    (hsign : LeanXmss.Security.SigningRequestBound adversary s) :
-    LeanXmss.Security.HasHashQueryBound adversary (keygenQueries + (q + s * realSignCalls) + realVerifyCalls) := by
-  intro result hresult
-  have h := hashQueryBound_of_isQueryBoundP _ _ (realGame_bound adversary q s hadv hsign) ∅
-  simp only [HashQueryBound, simulateQ_countHashQueries] at h
-  exact h result hresult
 
 end XmssSecurity.Bridge
 end
@@ -397,11 +170,13 @@ def IsAdvHash : (OracleWorld + SigningSpec).Domain → Prop
 noncomputable instance : DecidablePred IsAdvHash := Classical.decPred _
 
 /-- An encoding query of the adversary. -/
-def IsAdvEncoding (parameter : PublicParameter) : (OracleWorld + SigningSpec).Domain → Prop
-  | .inl input => CappedEncodingMonitor.IsEncodingHashQuery parameter input
+def IsAdvEncoding (parameter : PublicParameter) (root : Digest) :
+    (OracleWorld + SigningSpec).Domain → Prop
+  | .inl input => CappedEncodingMonitor.IsEncodingHashQuery parameter root input
   | .inr _ => False
 
-noncomputable instance (parameter : PublicParameter) : DecidablePred (IsAdvEncoding parameter) :=
+noncomputable instance (parameter : PublicParameter) (root : Digest) :
+    DecidablePred (IsAdvEncoding parameter root) :=
   Classical.decPred _
 
 abbrev State := (QueryCache HashSpec × SigningCacheTrace) × ℕ
@@ -508,6 +283,46 @@ end
 @[expose] public section
 
 /-!
+## The randomizer trials
+
+`Concrete.trialRandomness base trial` adds `trial` to `base` read big-endian: byte reversal
+(`reverseRandomness`, an involution) conjugates the addition. The trials from `base` are the orbit
+of `base` under the successor `nextRandomness`.
+-/
+
+namespace XmssSecurity.Concrete
+
+theorem reverseRandomness_reverseRandomness (ρ : Randomness) :
+    reverseRandomness (reverseRandomness ρ) = ρ := by
+  unfold reverseRandomness
+  rw [HashSig.littleEndianBytes_ofLittleEndianBytes
+      (by rw [List.length_reverse]; exact HashSig.length_littleEndianBytes 18 ρ),
+    List.reverse_reverse]
+  exact HashSig.ofLittleEndianBytes_littleEndianBytes 18 ρ
+
+theorem reverseRandomness_injective : Function.Injective reverseRandomness :=
+  Function.LeftInverse.injective reverseRandomness_reverseRandomness
+
+@[simp] theorem trialRandomness_zero (base : Randomness) : trialRandomness base 0 = base := by
+  simp [trialRandomness, reverseRandomness_reverseRandomness]
+
+/-- The successor `ρ ↦ ρ + 1`, read big-endian. -/
+def nextRandomness : Equiv.Perm Randomness :=
+  ((Function.Involutive.toPerm _ reverseRandomness_reverseRandomness).trans (Equiv.addRight 1)).trans
+    (Function.Involutive.toPerm _ reverseRandomness_reverseRandomness)
+
+theorem nextRandomness_trial (base : Randomness) (trial : ℕ) :
+    nextRandomness (trialRandomness base trial) = trialRandomness base (trial + 1) := by
+  show reverseRandomness (reverseRandomness (trialRandomness base trial) + 1) = _
+  simp only [trialRandomness, reverseRandomness_reverseRandomness, BitVec.ofNat_add, add_assoc]
+  rfl
+
+end XmssSecurity.Concrete
+end
+
+@[expose] public section
+
+/-!
 ## The partner potential
 
 For one leaf index, the cached encoding inputs `(message, randomness)` and the scan walk on each
@@ -526,53 +341,53 @@ open Common.LoopWalk LoopWalk
 noncomputable def landing : ℝ≥0∞ :=
   (TargetSum.validDigests.card : ℝ≥0∞) * ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹
 
-/-- The successor of a randomizer. -/
-def nextRand : Equiv.Perm Randomness := Equiv.addRight 1
+/-- The successor of a randomizer, read big-endian. -/
+def nextRand : Equiv.Perm Randomness := Concrete.nextRandomness
 
 abbrev Position := Message × Randomness
 
-variable (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex)
+variable (cache : QueryCache HashSpec) (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex)
 
 def input (y : Position) : HashInput :=
-  Concrete.CacheView.encodingInput parameter leafIndex y
+  Concrete.CacheView.encodingInput parameter root leafIndex y
 
 noncomputable def status (y : Position) : St :=
-  match cache (input parameter leafIndex y) with
+  match cache (input parameter root leafIndex y) with
   | none => .fresh
   | some output => if TargetSum.ValidDigest (truncateHash output) then .hit else .miss
 
 def IsHit (y : Position) : Prop :=
-  ∃ output, cache (input parameter leafIndex y) = some output ∧
+  ∃ output, cache (input parameter root leafIndex y) = some output ∧
     TargetSum.ValidDigest (truncateHash output)
 
 def IsPartnered (y : Position) : Prop :=
-  ∃ output, cache (input parameter leafIndex y) = some output ∧
+  ∃ output, cache (input parameter root leafIndex y) = some output ∧
     TargetSum.ValidDigest (truncateHash output) ∧
-    ∃ z ≠ y, ∃ other, cache (input parameter leafIndex z) = some other ∧
+    ∃ z ≠ y, ∃ other, cache (input parameter root leafIndex z) = some other ∧
       truncateHash other = truncateHash output
 
 /-- The start mass the scan on `y`'s message carries to `y`. -/
 noncomputable def W (y : Position) : ℝ≥0∞ :=
-  ∑ r, reach nextRand landing (fun ρ => status cache parameter leafIndex (y.1, ρ)) y.2
+  ∑ r, reach nextRand landing (fun ρ => status cache parameter root leafIndex (y.1, ρ)) y.2
     signingAttemptLimit r
 
 open Classical in
 noncomputable def Φ : ℝ≥0∞ :=
-  ∑ y, if IsPartnered cache parameter leafIndex y then W cache parameter leafIndex y else 0
+  ∑ y, if IsPartnered cache parameter root leafIndex y then W cache parameter root leafIndex y else 0
 
 open Classical in
 noncomputable def H : ℝ≥0∞ :=
-  ∑ y, if IsHit cache parameter leafIndex y then W cache parameter leafIndex y else 0
+  ∑ y, if IsHit cache parameter root leafIndex y then W cache parameter root leafIndex y else 0
 
 open Classical in
 /-- The cached inputs of the leaf index. -/
 noncomputable def C : Nat :=
-  (Finset.univ.filter fun y : Position => (cache (input parameter leafIndex y)).isSome).card
+  (Finset.univ.filter fun y : Position => (cache (input parameter root leafIndex y)).isSome).card
 
 open Classical in
 /-- The cached hits of the leaf index. -/
 noncomputable def V : Nat :=
-  (Finset.univ.filter fun y : Position => IsHit cache parameter leafIndex y).card
+  (Finset.univ.filter fun y : Position => IsHit cache parameter root leafIndex y).card
 
 end XmssSecurity.Partner
 end
@@ -627,10 +442,9 @@ theorem attempt_run (secretKey : SecretKey) (leafIndex : LeafIndex) (message : M
     (simulateQ randomOracle (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
       OracleComp HashSpec (Option Signature))).run cache =
       (fun z => (attemptResult secretKey leafIndex randomness z.1, z.2)) <$>
-        (randomOracle (Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+        (randomOracle (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
           (message, randomness))).run cache := by
-  unfold Concrete.precomputedSignAttempt Concrete.encodingHash Concrete.tweakableHash
-    Concrete.oracleHash
+  unfold Concrete.precomputedSignAttempt Concrete.encodingHash Concrete.oracleHash
   simp only [simulateQ_bind, StateT.run_bind, map_eq_bind_pure_comp, bind_assoc, pure_bind]
   simp [-QueryImpl.withCaching_apply, Concrete.CacheView.encodingInput]
   refine bind_congr fun z => ?_
@@ -662,7 +476,7 @@ theorem attemptResult_of_valid (secretKey : SecretKey) (leafIndex : LeafIndex)
 /-- The status of the scan position `randomness` for one message in `cache`. -/
 noncomputable def scanStatus (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
     (cache : QueryCache HashSpec) (randomness : Randomness) : St :=
-  match cache (Concrete.CacheView.encodingInput secretKey.parameter leafIndex (message, randomness)) with
+  match cache (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex (message, randomness)) with
   | none => .fresh
   | some output => if TargetSum.ValidDigest (truncateHash output) then .hit else .miss
 
@@ -670,25 +484,25 @@ theorem scanStatus_cacheQuery_of_ne (secretKey : SecretKey) (leafIndex : LeafInd
     (message : Message) (cache : QueryCache HashSpec) {randomness other : Randomness}
     (h : other ≠ randomness) (output : HashOutput) :
     scanStatus secretKey leafIndex message
-        (cache.cacheQuery (Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+        (cache.cacheQuery (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
           (message, randomness)) output) other =
       scanStatus secretKey leafIndex message cache other := by
   unfold scanStatus
   rw [QueryCache.cacheQuery_of_ne]
   intro heq
-  exact h (congrArg Prod.snd (Concrete.CacheView.encodingInput_injective _ _ heq))
+  exact h (congrArg Prod.snd (Concrete.CacheView.encodingInput_injective _ _ _ heq))
 
-/-- The scan's successor `ρ ↦ ρ + 1`. -/
-def nextRand : Equiv.Perm Randomness := Equiv.addRight 1
+/-- The scan's successor, `ρ ↦ ρ + 1` read big-endian. -/
+def nextRand : Equiv.Perm Randomness := Concrete.nextRandomness
 
 theorem nextRand_trial (base : Randomness) (trial : ℕ) :
-    nextRand (base + BitVec.ofNat randomnessBits trial) =
-      base + BitVec.ofNat randomnessBits (trial + 1) := by
-  simp [nextRand, BitVec.ofNat_add, add_assoc]
+    nextRand (Concrete.trialRandomness base trial) = Concrete.trialRandomness base (trial + 1) :=
+  Concrete.nextRandomness_trial base trial
 
 theorem trial_ne (base : Randomness) (trial k : ℕ) (hk : 0 < k) (hk' : k < 2 ^ randomnessBits) :
-    base + BitVec.ofNat randomnessBits (trial + k) ≠ base + BitVec.ofNat randomnessBits trial := by
+    Concrete.trialRandomness base (trial + k) ≠ Concrete.trialRandomness base trial := by
   intro h
+  replace h := Concrete.reverseRandomness_injective h
   rw [BitVec.ofNat_add, ← add_assoc, add_eq_left] at h
   have := congrArg BitVec.toNat h
   simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk'] at this
@@ -716,28 +530,28 @@ theorem selection_eq_reach (secretKey : SecretKey) (leafIndex : LeafIndex) (mess
     ∀ (A trial : ℕ) (cache : QueryCache HashSpec), A ≤ 2 ^ randomnessBits →
       scanStatus secretKey leafIndex message cache y = .hit →
       (∀ j < A, scanStatus secretKey leafIndex message cache
-          (base + BitVec.ofNat randomnessBits (trial + j)) =
-        st (base + BitVec.ofNat randomnessBits (trial + j))) →
+          (Concrete.trialRandomness base (trial + j)) =
+        st (Concrete.trialRandomness base (trial + j))) →
       Pr{let result ← ((simulateQ romImpl
           (Concrete.precomputedSignBoundedAttempts secretKey leafIndex message base A trial)).run
             cache)}[∃ s, result.1 = some s ∧ s.randomness = y] =
-        reach nextRand landing st y A (base + BitVec.ofNat randomnessBits trial)
+        reach nextRand landing st y A (Concrete.trialRandomness base trial)
   | 0, trial, cache, _, _, _ => by
       simp [Concrete.precomputedSignBoundedAttempts, reach]
   | A + 1, trial, cache, hA, hy, hst => by
-      set r := base + BitVec.ofNat randomnessBits trial with hr
-      have hnext : nextRand r = base + BitVec.ofNat randomnessBits (trial + 1) :=
+      set r := Concrete.trialRandomness base trial with hr
+      have hnext : nextRand r = Concrete.trialRandomness base (trial + 1) :=
         nextRand_trial base trial
       have hstr : scanStatus secretKey leafIndex message cache r = st r := by
         simpa using hst 0 (Nat.succ_pos A)
       have hshift : ∀ j < A, scanStatus secretKey leafIndex message cache
-          (base + BitVec.ofNat randomnessBits (trial + 1 + j)) =
-            st (base + BitVec.ofNat randomnessBits (trial + 1 + j)) := fun j hj => by
+          (Concrete.trialRandomness base (trial + 1 + j)) =
+            st (Concrete.trialRandomness base (trial + 1 + j)) := fun j hj => by
         rw [show trial + 1 + j = trial + (j + 1) by omega]
         exact hst (j + 1) (by omega)
       have ih := selection_eq_reach secretKey leafIndex message base st y A (trial + 1)
       rw [Concrete.precomputedSignBoundedAttempts_run_succ_eq, attempt_run]
-      cases hc : cache (Concrete.CacheView.encodingInput secretKey.parameter leafIndex (message, r)) with
+      cases hc : cache (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex (message, r)) with
       | some output =>
           rw [randomOracle, QueryImpl.withCaching_run_some _ hc, map_pure, pure_bind]
           by_cases hv : TargetSum.ValidDigest (truncateHash output)
@@ -853,24 +667,21 @@ namespace XmssSecurity.Partner
 
 open Common.LoopWalk LoopWalk
 
-theorem nextRand_pow_apply (j : ℕ) (ρ : Randomness) : (nextRand ^ j) ρ = ρ + BitVec.ofNat _ j := by
+theorem nextRand_pow_apply (j : ℕ) (ρ : Randomness) :
+    (nextRand ^ j) ρ = Concrete.trialRandomness ρ j := by
   induction j with
   | zero => simp
   | succ j ih =>
     rw [pow_succ', Equiv.Perm.mul_apply, ih]
-    simp only [nextRand, Equiv.coe_addRight]
-    rw [BitVec.add_assoc]
-    congr 1
-    apply BitVec.eq_of_toNat_eq
-    simp [BitVec.toNat_add]
+    exact Concrete.nextRandomness_trial ρ j
 
 theorem nextRand_no_return (ρ : Randomness) (j : ℕ) (h0 : 0 < j) (hj : j < signingAttemptLimit) :
     (nextRand ^ j) ρ ≠ ρ := by
   rw [nextRand_pow_apply]
   intro h
-  have h2 : BitVec.ofNat randomnessBits j = 0 := by
-    have := congrArg (· - ρ) h
-    simpa using this
+  conv_rhs at h => rw [← Concrete.trialRandomness_zero ρ]
+  replace h := Concrete.reverseRandomness_injective h
+  have h2 : BitVec.ofNat randomnessBits j = 0 := by simpa using h
   have := congrArg BitVec.toNat h2
   simp [randomnessBits] at this
   simp [signingAttemptLimit] at hj
@@ -958,52 +769,52 @@ theorem ex_outcome (F : St → ℝ≥0∞) :
 
 open Classical
 
-variable (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex)
+variable (cache : QueryCache HashSpec) (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex)
 
 /-- The statuses on a message's line. -/
-noncomputable def line (m : Message) (ρ : Randomness) : St := status cache parameter leafIndex (m, ρ)
+noncomputable def line (m : Message) (ρ : Randomness) : St := status cache parameter root leafIndex (m, ρ)
 
 /-- The digest cached at a position, `0` if none. -/
-def dig (y : Position) : Digest := ((cache (input parameter leafIndex y)).map truncateHash).getD 0
+def dig (y : Position) : Digest := ((cache (input parameter root leafIndex y)).map truncateHash).getD 0
 
-theorem input_injective : Function.Injective (input parameter leafIndex) :=
-  Concrete.CacheView.encodingInput_injective parameter leafIndex
+theorem input_injective : Function.Injective (input parameter root leafIndex) :=
+  Concrete.CacheView.encodingInput_injective parameter root leafIndex
 
-variable {cache parameter leafIndex}
+variable {cache parameter root leafIndex}
 
 theorem W_eq (y : Position) :
-    W cache parameter leafIndex y = ∑ r, reach nextRand landing (line cache parameter leafIndex y.1) y.2
+    W cache parameter root leafIndex y = ∑ r, reach nextRand landing (line cache parameter root leafIndex y.1) y.2
       signingAttemptLimit r := rfl
 
-theorem isHit_iff (y : Position) : IsHit cache parameter leafIndex y ↔ status cache parameter leafIndex y = .hit := by
+theorem isHit_iff (y : Position) : IsHit cache parameter root leafIndex y ↔ status cache parameter root leafIndex y = .hit := by
   unfold IsHit status
-  cases h : cache (input parameter leafIndex y) with
+  cases h : cache (input parameter root leafIndex y) with
   | none => simp
   | some o => by_cases hv : TargetSum.ValidDigest (truncateHash o) <;> simp [hv]
 
 theorem status_ne_fresh_iff (y : Position) :
-    status cache parameter leafIndex y ≠ .fresh ↔ (cache (input parameter leafIndex y)).isSome := by
+    status cache parameter root leafIndex y ≠ .fresh ↔ (cache (input parameter root leafIndex y)).isSome := by
   unfold status
-  cases cache (input parameter leafIndex y) with
+  cases cache (input parameter root leafIndex y) with
   | none => simp
   | some o => simp only [Option.isSome_some, iff_true]; split_ifs <;> simp
 
 theorem cacheQuery_input_of_ne (x y : Position) (u : HashOutput) (h : y ≠ x) :
-    cache.cacheQuery (input parameter leafIndex x) u (input parameter leafIndex y) =
-      cache (input parameter leafIndex y) :=
-  QueryCache.cacheQuery_of_ne _ _ fun he => h (input_injective parameter leafIndex he)
+    cache.cacheQuery (input parameter root leafIndex x) u (input parameter root leafIndex y) =
+      cache (input parameter root leafIndex y) :=
+  QueryCache.cacheQuery_of_ne _ _ fun he => h (input_injective parameter root leafIndex he)
 
 theorem status_cacheQuery (x y : Position) (u : HashOutput) :
-    status (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y =
-      if y = x then outcome u else status cache parameter leafIndex y := by
+    status (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y =
+      if y = x then outcome u else status cache parameter root leafIndex y := by
   split_ifs with h
   · subst h; simp [status, outcome]
   · unfold status; rw [cacheQuery_input_of_ne x y u h]
 
 /-- **Line facts.** The query rewrites the status of `x` on its line by the outcome. -/
 theorem line_cacheQuery_self (x : Position) (u : HashOutput) :
-    line (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex x.1 =
-      Function.update (line cache parameter leafIndex x.1) x.2 (outcome u) := by
+    line (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex x.1 =
+      Function.update (line cache parameter root leafIndex x.1) x.2 (outcome u) := by
   funext ρ
   rw [line, status_cacheQuery]
   by_cases h : ρ = x.2
@@ -1012,8 +823,8 @@ theorem line_cacheQuery_self (x : Position) (u : HashOutput) :
 
 /-- **Line facts.** Other messages' lines are unchanged. -/
 theorem line_cacheQuery_of_ne (x : Position) (u : HashOutput) {m : Message} (hm : m ≠ x.1) :
-    line (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex m =
-      line cache parameter leafIndex m := by
+    line (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex m =
+      line cache parameter root leafIndex m := by
   funext ρ
   rw [line, status_cacheQuery, ite_eq_right fun he => hm (by rw [← he]), line]
 
@@ -1023,40 +834,40 @@ theorem line_cacheQuery_of_ne (x : Position) (u : HashOutput) {m : Message} (hm 
 section Agree
 
 variable {c₁ c₂ : QueryCache HashSpec}
-  (h : ∀ y, c₁ (input parameter leafIndex y) = c₂ (input parameter leafIndex y))
+  (h : ∀ y, c₁ (input parameter root leafIndex y) = c₂ (input parameter root leafIndex y))
 include h
 
-theorem status_congr : status c₁ parameter leafIndex = status c₂ parameter leafIndex := by
+theorem status_congr : status c₁ parameter root leafIndex = status c₂ parameter root leafIndex := by
   funext y; simp only [status, h]
 
-theorem W_congr : W c₁ parameter leafIndex = W c₂ parameter leafIndex := by
+theorem W_congr : W c₁ parameter root leafIndex = W c₂ parameter root leafIndex := by
   funext y; simp only [W, status_congr h]
 
-theorem Φ_congr : Φ c₁ parameter leafIndex = Φ c₂ parameter leafIndex := by
+theorem Φ_congr : Φ c₁ parameter root leafIndex = Φ c₂ parameter root leafIndex := by
   refine Finset.sum_congr rfl fun y _ => if_congr ?_ (by rw [W_congr h]) rfl
   simp only [IsPartnered, h]
 
-theorem H_congr : H c₁ parameter leafIndex = H c₂ parameter leafIndex := by
+theorem H_congr : H c₁ parameter root leafIndex = H c₂ parameter root leafIndex := by
   refine Finset.sum_congr rfl fun y _ => if_congr ?_ (by rw [W_congr h]) rfl
   simp only [IsHit, h]
 
-theorem C_congr : C c₁ parameter leafIndex = C c₂ parameter leafIndex := by
+theorem C_congr : C c₁ parameter root leafIndex = C c₂ parameter root leafIndex := by
   simp only [C, h]
 
-theorem V_congr : V c₁ parameter leafIndex = V c₂ parameter leafIndex := by
+theorem V_congr : V c₁ parameter root leafIndex = V c₂ parameter root leafIndex := by
   unfold V
   exact congrArg Finset.card (Finset.filter_congr fun y _ => by simp only [IsHit, h])
 
 end Agree
 
 /-- **Other inputs.** A query outside the leaf index's encoding inputs changes none of the potentials. -/
-theorem potentials_cacheQuery_of_not_input {i : HashInput} (hi : ∀ y, i ≠ input parameter leafIndex y)
+theorem potentials_cacheQuery_of_not_input {i : HashInput} (hi : ∀ y, i ≠ input parameter root leafIndex y)
     (u : HashOutput) :
-    Φ (cache.cacheQuery i u) parameter leafIndex = Φ cache parameter leafIndex ∧
-      H (cache.cacheQuery i u) parameter leafIndex = H cache parameter leafIndex ∧
-      C (cache.cacheQuery i u) parameter leafIndex = C cache parameter leafIndex ∧
-      V (cache.cacheQuery i u) parameter leafIndex = V cache parameter leafIndex := by
-  have h : ∀ y, cache.cacheQuery i u (input parameter leafIndex y) = cache (input parameter leafIndex y) :=
+    Φ (cache.cacheQuery i u) parameter root leafIndex = Φ cache parameter root leafIndex ∧
+      H (cache.cacheQuery i u) parameter root leafIndex = H cache parameter root leafIndex ∧
+      C (cache.cacheQuery i u) parameter root leafIndex = C cache parameter root leafIndex ∧
+      V (cache.cacheQuery i u) parameter root leafIndex = V cache parameter root leafIndex := by
+  have h : ∀ y, cache.cacheQuery i u (input parameter root leafIndex y) = cache (input parameter root leafIndex y) :=
     fun y => QueryCache.cacheQuery_of_ne _ _ fun he => hi y he.symm
   exact ⟨Φ_congr h, H_congr h, C_congr h, V_congr h⟩
 
@@ -1068,29 +879,29 @@ theorem card_filter_prod (P : Position → Prop) [DecidablePred P] :
   simp only [Finset.natCast_card_filter]
   rw [Fintype.sum_prod_type]
 
-theorem C_eq : (C cache parameter leafIndex : ℝ≥0∞) =
-    ∑ m, ((Finset.univ.filter fun ρ => line cache parameter leafIndex m ρ ≠ .fresh).card : ℝ≥0∞) := by
+theorem C_eq : (C cache parameter root leafIndex : ℝ≥0∞) =
+    ∑ m, ((Finset.univ.filter fun ρ => line cache parameter root leafIndex m ρ ≠ .fresh).card : ℝ≥0∞) := by
   rw [C, card_filter_prod]
   refine Finset.sum_congr rfl fun m _ => ?_
   rw [Finset.filter_congr fun ρ _ => (status_ne_fresh_iff (m, ρ)).symm]
   rfl
 
-theorem V_eq : (V cache parameter leafIndex : ℝ≥0∞) =
-    ∑ m, ((Finset.univ.filter fun ρ => line cache parameter leafIndex m ρ = .hit).card : ℝ≥0∞) := by
+theorem V_eq : (V cache parameter root leafIndex : ℝ≥0∞) =
+    ∑ m, ((Finset.univ.filter fun ρ => line cache parameter root leafIndex m ρ = .hit).card : ℝ≥0∞) := by
   rw [V, card_filter_prod]
   refine Finset.sum_congr rfl fun m _ => ?_
   rw [Finset.filter_congr fun ρ _ => isHit_iff (m, ρ)]
   rfl
 
-theorem H_eq : H cache parameter leafIndex =
-    ∑ m, ∑ z, if line cache parameter leafIndex m z = .hit then
-      ∑ r, reach nextRand landing (line cache parameter leafIndex m) z signingAttemptLimit r else 0 := by
+theorem H_eq : H cache parameter root leafIndex =
+    ∑ m, ∑ z, if line cache parameter root leafIndex m z = .hit then
+      ∑ r, reach nextRand landing (line cache parameter root leafIndex m) z signingAttemptLimit r else 0 := by
   rw [H, Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun m _ => Finset.sum_congr rfl fun z _ => ?_
   exact if_congr (isHit_iff (m, z)) rfl rfl
 
-theorem H_eq_hitReach : H cache parameter leafIndex =
-    ∑ m, ∑ r, hitReach nextRand landing (line cache parameter leafIndex m) signingAttemptLimit r := by
+theorem H_eq_hitReach : H cache parameter root leafIndex =
+    ∑ m, ∑ r, hitReach nextRand landing (line cache parameter root leafIndex m) signingAttemptLimit r := by
   rw [H_eq]
   refine Finset.sum_congr rfl fun m _ => ?_
   simp only [hitReach]
@@ -1100,11 +911,11 @@ theorem H_eq_hitReach : H cache parameter leafIndex =
 
 /-- **Mass bound.** -/
 theorem landing_mul_H_le :
-    landing * H cache parameter leafIndex ≤
-      landing * C cache parameter leafIndex + V cache parameter leafIndex * (1 - landing) := by
+    landing * H cache parameter root leafIndex ≤
+      landing * C cache parameter root leafIndex + V cache parameter root leafIndex * (1 - landing) := by
   rw [H_eq, C_eq, V_eq, Finset.mul_sum, Finset.mul_sum, Finset.sum_mul, ← Finset.sum_add_distrib]
   exact Finset.sum_le_sum fun m _ =>
-    mass_hit_le landing_le_one (line cache parameter leafIndex m) signingAttemptLimit nextRand_no_return
+    mass_hit_le landing_le_one (line cache parameter root leafIndex m) signingAttemptLimit nextRand_no_return
 
 
 /-- A new hit only cuts walks. -/
@@ -1130,24 +941,24 @@ section Query
 variable (x : Position)
 
 theorem W_cacheQuery_of_ne (u : HashOutput) {y : Position} (hm : y.1 ≠ x.1) :
-    W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y = W cache parameter leafIndex y := by
+    W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y = W cache parameter root leafIndex y := by
   rw [W_eq, W_eq, line_cacheQuery_of_ne x u hm]
 
 theorem W_cacheQuery_line (u : HashOutput) (ρ : Randomness) :
-    W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex (x.1, ρ) =
-      ∑ r, reach nextRand landing (Function.update (line cache parameter leafIndex x.1) x.2 (outcome u)) ρ
+    W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex (x.1, ρ) =
+      ∑ r, reach nextRand landing (Function.update (line cache parameter root leafIndex x.1) x.2 (outcome u)) ρ
         signingAttemptLimit r := by
   rw [W_eq, line_cacheQuery_self]
 
 theorem W_cacheQuery_self (u : HashOutput) :
-    W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex x = W cache parameter leafIndex x := by
-  have := W_cacheQuery_line (cache := cache) (parameter := parameter) (leafIndex := leafIndex) x u x.2
+    W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex x = W cache parameter root leafIndex x := by
+  have := W_cacheQuery_line (cache := cache) (parameter := parameter) (root := root) (leafIndex := leafIndex) x u x.2
   rw [this, W_eq]
   exact Finset.sum_congr rfl fun r _ => reach_update_self _ _ _ _ _
 
 /-- A landing at `x` does not raise the reach to any position. -/
 theorem W_cacheQuery_le_of_hit {u : HashOutput} (hu : outcome u = .hit) (y : Position) :
-    W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y ≤ W cache parameter leafIndex y := by
+    W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y ≤ W cache parameter root leafIndex y := by
   by_cases hm : y.1 = x.1
   · obtain ⟨m, ρ⟩ := y
     simp only at hm
@@ -1156,34 +967,34 @@ theorem W_cacheQuery_le_of_hit {u : HashOutput} (hu : outcome u = .hit) (y : Pos
     exact Finset.sum_le_sum fun r _ => reach_update_hit_le _ _ _ _ _
   · rw [W_cacheQuery_of_ne x u hm]
 
-variable {x} (hx : cache (input parameter leafIndex x) = none)
+variable {x} (hx : cache (input parameter root leafIndex x) = none)
 include hx
 
-theorem line_fresh : line cache parameter leafIndex x.1 x.2 = .fresh := by
+theorem line_fresh : line cache parameter root leafIndex x.1 x.2 = .fresh := by
   simp [line, status, hx]
 
 /-- **Martingale.** The mean reach to any position is unchanged by the query. -/
 theorem ex_W (y : Position) :
-    ex (fun u => W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y) =
-      W cache parameter leafIndex y := by
+    ex (fun u => W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y) =
+      W cache parameter root leafIndex y := by
   by_cases hm : y.1 = x.1
   · obtain ⟨m, ρ⟩ := y
     simp only at hm
     subst hm
     simp_rw [W_cacheQuery_line]
-    rw [ex_outcome (fun s => ∑ r, reach nextRand landing (Function.update (line cache parameter leafIndex x.1) x.2 s)
+    rw [ex_outcome (fun s => ∑ r, reach nextRand landing (Function.update (line cache parameter root leafIndex x.1) x.2 s)
       ρ signingAttemptLimit r), Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, W_eq]
     exact Finset.sum_congr rfl fun r _ => reach_probe landing_le_one _ (line_fresh hx) ρ _
       (fun j h0 hj => nextRand_no_return _ j h0 hj) r
   · simp_rw [W_cacheQuery_of_ne x _ hm]
     exact ex_const _
 
-theorem not_isHit_x : ¬ IsHit cache parameter leafIndex x := by
+theorem not_isHit_x : ¬ IsHit cache parameter root leafIndex x := by
   rw [isHit_iff]; simp [status, hx]
 
 theorem isHit_cacheQuery (u : HashOutput) (y : Position) :
-    IsHit (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y ↔
-      (y = x ∧ outcome u = .hit) ∨ IsHit cache parameter leafIndex y := by
+    IsHit (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y ↔
+      (y = x ∧ outcome u = .hit) ∨ IsHit cache parameter root leafIndex y := by
   rw [isHit_iff, isHit_iff, status_cacheQuery]
   by_cases h : y = x
   · subst h
@@ -1193,11 +1004,11 @@ theorem isHit_cacheQuery (u : HashOutput) (y : Position) :
   · simp [h]
 
 theorem V_cacheQuery (u : HashOutput) :
-    (V (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex : ℝ≥0∞) =
-      V cache parameter leafIndex + if outcome u = .hit then 1 else 0 := by
+    (V (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex : ℝ≥0∞) =
+      V cache parameter root leafIndex + if outcome u = .hit then 1 else 0 := by
   rw [V, V, Finset.natCast_card_filter, Finset.natCast_card_filter]
-  have h : ∀ y, (if IsHit (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y then
-      (1 : ℝ≥0∞) else 0) = (if IsHit cache parameter leafIndex y then 1 else 0) +
+  have h : ∀ y, (if IsHit (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y then
+      (1 : ℝ≥0∞) else 0) = (if IsHit cache parameter root leafIndex y then 1 else 0) +
         if y = x then (if outcome u = .hit then 1 else 0) else 0 := fun y => by
     by_cases hy : y = x
     · subst hy; simp [isHit_cacheQuery hx, not_isHit_x hx]
@@ -1206,16 +1017,16 @@ theorem V_cacheQuery (u : HashOutput) :
   rw [Finset.sum_add_distrib, Finset.sum_ite_eq', ite_eq_left (Finset.mem_univ _)]
 
 theorem H_cacheQuery (u : HashOutput) :
-    H (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex =
-      (∑ y, if IsHit cache parameter leafIndex y then
-        W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y else 0) +
-      if outcome u = .hit then W cache parameter leafIndex x else 0 := by
+    H (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex =
+      (∑ y, if IsHit cache parameter root leafIndex y then
+        W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y else 0) +
+      if outcome u = .hit then W cache parameter root leafIndex x else 0 := by
   rw [H]
-  have h : ∀ y, (if IsHit (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y then
-      W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y else 0) =
-      (if IsHit cache parameter leafIndex y then
-        W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y else 0) +
-        if y = x then (if outcome u = .hit then W cache parameter leafIndex x else 0) else 0 := fun y => by
+  have h : ∀ y, (if IsHit (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y then
+      W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y else 0) =
+      (if IsHit cache parameter root leafIndex y then
+        W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y else 0) +
+        if y = x then (if outcome u = .hit then W cache parameter root leafIndex x else 0) else 0 := fun y => by
     by_cases hy : y = x
     · subst hy; simp [isHit_cacheQuery hx, not_isHit_x hx, W_cacheQuery_self]
     · simp [isHit_cacheQuery hx, hy]
@@ -1224,18 +1035,18 @@ theorem H_cacheQuery (u : HashOutput) :
 
 /-- The mean hit mass grows by the landing mass at `x`. -/
 theorem ex_H :
-    ex (fun u => H (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex) =
-      H cache parameter leafIndex + landing * W cache parameter leafIndex x := by
+    ex (fun u => H (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex) =
+      H cache parameter root leafIndex + landing * W cache parameter root leafIndex x := by
   simp_rw [H_cacheQuery hx]
   rw [ex_add, ex_sum]
   simp_rw [ex_ite, ex_W hx]
-  rw [ex_outcome (fun s => if s = .hit then W cache parameter leafIndex x else 0), ite_eq_left rfl,
+  rw [ex_outcome (fun s => if s = .hit then W cache parameter root leafIndex x else 0), ite_eq_left rfl,
     ite_eq_right (by decide), mul_zero, add_zero, H]
 
 omit hx in
 /-- A landing at `x` never lowers the hit mass. -/
 theorem H_le_cacheQuery_of_hit {u : HashOutput} (hu : outcome u = .hit) :
-    H cache parameter leafIndex ≤ H (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex := by
+    H cache parameter root leafIndex ≤ H (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex := by
   rw [H_eq_hitReach, H_eq_hitReach]
   refine Finset.sum_le_sum fun m _ => Finset.sum_le_sum fun r _ => ?_
   by_cases hm : m = x.1
@@ -1246,45 +1057,45 @@ theorem H_le_cacheQuery_of_hit {u : HashOutput} (hu : outcome u = .hit) :
 
 /-- **The compensator step.** -/
 theorem ex_V_mul_H :
-    (V cache parameter leafIndex : ℝ≥0∞) * H cache parameter leafIndex +
-        landing * (H cache parameter leafIndex + V cache parameter leafIndex * W cache parameter leafIndex x) ≤
-      ex (fun u => (V (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex : ℝ≥0∞) *
-        H (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex) := by
+    (V cache parameter root leafIndex : ℝ≥0∞) * H cache parameter root leafIndex +
+        landing * (H cache parameter root leafIndex + V cache parameter root leafIndex * W cache parameter root leafIndex x) ≤
+      ex (fun u => (V (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex : ℝ≥0∞) *
+        H (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex) := by
   simp_rw [V_cacheQuery hx, add_mul]
   rw [ex_add, ex_const_mul, ex_H hx]
-  have hlow : ex (fun u => (if outcome u = .hit then (1 : ℝ≥0∞) else 0) * H cache parameter leafIndex) ≤
+  have hlow : ex (fun u => (if outcome u = .hit then (1 : ℝ≥0∞) else 0) * H cache parameter root leafIndex) ≤
       ex (fun u => (if outcome u = .hit then (1 : ℝ≥0∞) else 0) *
-        H (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex) :=
+        H (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex) :=
     ex_mono fun u => by
       split_ifs with hu
       · simpa using H_le_cacheQuery_of_hit (x := x) hu
       · simp
-  rw [ex_outcome (fun s => (if s = .hit then (1 : ℝ≥0∞) else 0) * H cache parameter leafIndex)] at hlow
+  rw [ex_outcome (fun s => (if s = .hit then (1 : ℝ≥0∞) else 0) * H cache parameter root leafIndex)] at hlow
   simp only [ite_true, one_mul, reduceCtorEq, ite_false, zero_mul, mul_zero, add_zero] at hlow
-  calc _ = (V cache parameter leafIndex : ℝ≥0∞) * (H cache parameter leafIndex + landing * W cache parameter leafIndex x) +
-        landing * H cache parameter leafIndex := by ring
+  calc _ = (V cache parameter root leafIndex : ℝ≥0∞) * (H cache parameter root leafIndex + landing * W cache parameter root leafIndex x) +
+        landing * H cache parameter root leafIndex := by ring
     _ ≤ _ := add_le_add le_rfl hlow
 
 /-- A partnered position after the query was partnered before, or is `x` with the digest of a hit, or is a
 hit whose digest the query repeats. -/
 theorem Φ_cacheQuery_le (u : HashOutput) :
-    Φ (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex ≤
-      (∑ y, if IsPartnered cache parameter leafIndex y then
-        W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y else 0) +
-      (∑ y, if IsHit cache parameter leafIndex y then
-        (if truncateHash u = dig cache parameter leafIndex y then 1 else 0) * W cache parameter leafIndex y else 0) +
-      (∑ z, if IsHit cache parameter leafIndex z then
-        (if truncateHash u = dig cache parameter leafIndex z then 1 else 0) else 0) * W cache parameter leafIndex x := by
-  set K := ∑ z, if IsHit cache parameter leafIndex z then
-    (if truncateHash u = dig cache parameter leafIndex z then (1 : ℝ≥0∞) else 0) else 0
-  have hterm : ∀ y, (if IsPartnered (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y then
-      W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y else 0) ≤
-      ((if IsPartnered cache parameter leafIndex y then
-        W (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y else 0) +
-      (if IsHit cache parameter leafIndex y then
-        (if truncateHash u = dig cache parameter leafIndex y then 1 else 0) * W cache parameter leafIndex y else 0)) +
-      if y = x then K * W cache parameter leafIndex x else 0 := fun y => by
-    by_cases hP : IsPartnered (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex y
+    Φ (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex ≤
+      (∑ y, if IsPartnered cache parameter root leafIndex y then
+        W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y else 0) +
+      (∑ y, if IsHit cache parameter root leafIndex y then
+        (if truncateHash u = dig cache parameter root leafIndex y then 1 else 0) * W cache parameter root leafIndex y else 0) +
+      (∑ z, if IsHit cache parameter root leafIndex z then
+        (if truncateHash u = dig cache parameter root leafIndex z then 1 else 0) else 0) * W cache parameter root leafIndex x := by
+  set K := ∑ z, if IsHit cache parameter root leafIndex z then
+    (if truncateHash u = dig cache parameter root leafIndex z then (1 : ℝ≥0∞) else 0) else 0
+  have hterm : ∀ y, (if IsPartnered (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y then
+      W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y else 0) ≤
+      ((if IsPartnered cache parameter root leafIndex y then
+        W (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y else 0) +
+      (if IsHit cache parameter root leafIndex y then
+        (if truncateHash u = dig cache parameter root leafIndex y then 1 else 0) * W cache parameter root leafIndex y else 0)) +
+      if y = x then K * W cache parameter root leafIndex x else 0 := fun y => by
+    by_cases hP : IsPartnered (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex y
     swap
     · rw [ite_eq_right hP]; exact bot_le
     rw [ite_eq_left hP]
@@ -1293,31 +1104,31 @@ theorem Φ_cacheQuery_le (u : HashOutput) :
     · subst hy
       rw [QueryCache.cacheQuery_self, Option.some_inj] at ho
       subst ho
-      have hz' : cache (input parameter leafIndex z) = some other := by
+      have hz' : cache (input parameter root leafIndex z) = some other := by
         rwa [cacheQuery_input_of_ne y z _ hzy] at hz
-      have hzhit : IsHit cache parameter leafIndex z := ⟨other, hz', htr ▸ hv⟩
-      have hdz : truncateHash u = dig cache parameter leafIndex z := by simp [dig, hz', htr]
+      have hzhit : IsHit cache parameter root leafIndex z := ⟨other, hz', htr ▸ hv⟩
+      have hdz : truncateHash u = dig cache parameter root leafIndex z := by simp [dig, hz', htr]
       have hK : 1 ≤ K := by
-        have h1 := Finset.single_le_sum (f := fun z => if IsHit cache parameter leafIndex z then
-          (if truncateHash u = dig cache parameter leafIndex z then (1 : ℝ≥0∞) else 0) else 0)
+        have h1 := Finset.single_le_sum (f := fun z => if IsHit cache parameter root leafIndex z then
+          (if truncateHash u = dig cache parameter root leafIndex z then (1 : ℝ≥0∞) else 0) else 0)
           (fun _ _ => bot_le) (@Finset.mem_univ Position _ z)
         rw [ite_eq_left hzhit, ite_eq_left hdz] at h1
         exact h1
       rw [ite_eq_left rfl, W_cacheQuery_self]
       exact le_add_left (le_mul_of_one_le_left bot_le hK)
-    · have ho' : cache (input parameter leafIndex y) = some o := by
+    · have ho' : cache (input parameter root leafIndex y) = some o := by
         rwa [cacheQuery_input_of_ne x y u hy] at ho
       rw [ite_eq_right hy, add_zero]
       by_cases hzx : z = x
       · subst hzx
         rw [QueryCache.cacheQuery_self, Option.some_inj] at hz
         subst hz
-        have hhit : IsHit cache parameter leafIndex y := ⟨o, ho', hv⟩
-        have hd : truncateHash u = dig cache parameter leafIndex y := by simp [dig, ho', htr]
+        have hhit : IsHit cache parameter root leafIndex y := ⟨o, ho', hv⟩
+        have hd : truncateHash u = dig cache parameter root leafIndex y := by simp [dig, ho', htr]
         have hu : outcome u = .hit := by simp [outcome, htr, hv]
         rw [ite_eq_left hhit, ite_eq_left hd, one_mul]
         exact le_add_left (W_cacheQuery_le_of_hit z hu y)
-      · have hz' : cache (input parameter leafIndex z) = some other := by
+      · have hz' : cache (input parameter root leafIndex z) = some other := by
           rwa [cacheQuery_input_of_ne x z _ hzx] at hz
         rw [ite_eq_left ⟨o, ho', hv, z, hzy, other, hz', htr⟩]
         exact le_self_add
@@ -1327,20 +1138,20 @@ theorem Φ_cacheQuery_le (u : HashOutput) :
 
 /-- **The partner step.** -/
 theorem ex_Φ_le :
-    ex (fun u => Φ (cache.cacheQuery (input parameter leafIndex x) u) parameter leafIndex) ≤
-      Φ cache parameter leafIndex +
-        ((V cache parameter leafIndex : ℝ≥0∞) * W cache parameter leafIndex x + H cache parameter leafIndex) *
+    ex (fun u => Φ (cache.cacheQuery (input parameter root leafIndex x) u) parameter root leafIndex) ≤
+      Φ cache parameter root leafIndex +
+        ((V cache parameter root leafIndex : ℝ≥0∞) * W cache parameter root leafIndex x + H cache parameter root leafIndex) *
           ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
   refine (ex_mono (Φ_cacheQuery_le hx)).trans_eq ?_
   rw [ex_add, ex_add, ex_mul_const, ex_sum, ex_sum, ex_sum]
   simp_rw [ex_ite, ex_W hx, ex_mul_const, ex_digest]
-  have hV : (∑ z, if IsHit cache parameter leafIndex z then ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ else 0) =
-      (V cache parameter leafIndex : ℝ≥0∞) * ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
+  have hV : (∑ z, if IsHit cache parameter root leafIndex z then ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ else 0) =
+      (V cache parameter root leafIndex : ℝ≥0∞) * ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
     rw [V, Finset.natCast_card_filter, Finset.sum_mul]
     exact Finset.sum_congr rfl fun z _ => by split_ifs <;> simp
-  have hH : (∑ y, if IsHit cache parameter leafIndex y then
-      ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ * W cache parameter leafIndex y else 0) =
-      ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ * H cache parameter leafIndex := by
+  have hH : (∑ y, if IsHit cache parameter root leafIndex y then
+      ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ * W cache parameter root leafIndex y else 0) =
+      ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ * H cache parameter root leafIndex := by
     rw [H, Finset.mul_sum]
     exact Finset.sum_congr rfl fun z _ => by split_ifs <;> simp
   rw [hV, hH, ← Φ]
@@ -1420,30 +1231,30 @@ theorem frozen_of_some {cache : QueryCache HashSpec} {trace : SigningCacheTrace}
     frozen cache trace leafIndex = entry.initialCache := by
   simp [frozen, h]
 
-variable (parameter : PublicParameter)
+variable (parameter : PublicParameter) (root : Digest)
 
 theorem input_ne_of_ne {leafIndex other : LeafIndex} (h : leafIndex ≠ other) (y z : Position) :
-    input parameter leafIndex y ≠ input parameter other z := fun he =>
-  h (Concrete.CacheView.leafIndex_eq_of_encodingInput_eq parameter he)
+    input parameter root leafIndex y ≠ input parameter root other z := fun he =>
+  h (Concrete.CacheView.leafIndex_eq_of_encodingInput_eq parameter root he)
 
 /-- An encoding input's leaf index and position. -/
 noncomputable def dec (x : HashInput) : Option (LeafIndex × Position) :=
-  if h : ∃ p : LeafIndex × Position, input parameter p.1 p.2 = x then some h.choose else none
+  if h : ∃ p : LeafIndex × Position, input parameter root p.1 p.2 = x then some h.choose else none
 
 theorem dec_input (leafIndex : LeafIndex) (y : Position) :
-    dec parameter (input parameter leafIndex y) = some (leafIndex, y) := by
-  have h : ∃ p : LeafIndex × Position, input parameter p.1 p.2 = input parameter leafIndex y :=
+    dec parameter root (input parameter root leafIndex y) = some (leafIndex, y) := by
+  have h : ∃ p : LeafIndex × Position, input parameter root p.1 p.2 = input parameter root leafIndex y :=
     ⟨(leafIndex, y), rfl⟩
   rw [dec, dite_eq_left h]
   have hspec := h.choose_spec
-  have hleaf := Concrete.CacheView.leafIndex_eq_of_encodingInput_eq parameter hspec
+  have hleaf := Concrete.CacheView.leafIndex_eq_of_encodingInput_eq parameter root hspec
   rw [hleaf] at hspec
-  have hy := input_injective parameter leafIndex hspec
+  have hy := input_injective parameter root leafIndex hspec
   rw [Option.some.injEq]
   exact Prod.ext hleaf hy
 
-theorem dec_eq_some {x : HashInput} {p : LeafIndex × Position} (h : dec parameter x = some p) :
-    x = input parameter p.1 p.2 := by
+theorem dec_eq_some {x : HashInput} {p : LeafIndex × Position} (h : dec parameter root x = some p) :
+    x = input parameter root p.1 p.2 := by
   unfold dec at h
   split at h
   · rename_i hx
@@ -1451,20 +1262,20 @@ theorem dec_eq_some {x : HashInput} {p : LeafIndex × Position} (h : dec paramet
     exact hx.choose_spec.symm
   · cases h
 
-theorem dec_eq_none {x : HashInput} (h : dec parameter x = none) (leafIndex : LeafIndex) (y : Position) :
-    x ≠ input parameter leafIndex y := by
+theorem dec_eq_none {x : HashInput} (h : dec parameter root x = none) (leafIndex : LeafIndex) (y : Position) :
+    x ≠ input parameter root leafIndex y := by
   rintro rfl
   rw [dec_input] at h
   cases h
 
-variable {parameter}
+variable {parameter root}
 
 /-- A query at `x` leaves the frozen cache of a leaf index that is signed or does not own `x`. -/
 theorem frozen_cacheQuery_agree {cache : QueryCache HashSpec} {trace : SigningCacheTrace}
     {x : HashInput} (u : HashOutput) {leafIndex : LeafIndex}
-    (h : first trace leafIndex ≠ none ∨ ∀ y, x ≠ input parameter leafIndex y) (y : Position) :
-    frozen (cache.cacheQuery x u) trace leafIndex (input parameter leafIndex y) =
-      frozen cache trace leafIndex (input parameter leafIndex y) := by
+    (h : first trace leafIndex ≠ none ∨ ∀ y, x ≠ input parameter root leafIndex y) (y : Position) :
+    frozen (cache.cacheQuery x u) trace leafIndex (input parameter root leafIndex y) =
+      frozen cache trace leafIndex (input parameter root leafIndex y) := by
   cases hf : first trace leafIndex with
   | some entry => rw [frozen_of_some hf, frozen_of_some hf]
   | none =>
@@ -1530,8 +1341,8 @@ theorem sign_other_leaf {leafIndex other : LeafIndex} {message : Message} {cache
     {r : Option Signature × QueryCache HashSpec}
     (hr : r ∈ support ((simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache))
     (hne : leafIndex ≠ other) (y : Position) :
-    r.2 (input secretKey.parameter other y) = cache (input secretKey.parameter other y) := by
-  cases hc : cache (input secretKey.parameter other y) with
+    r.2 (input secretKey.parameter secretKey.root other y) = cache (input secretKey.parameter secretKey.root other y) := by
+  cases hc : cache (input secretKey.parameter secretKey.root other y) with
   | none =>
       exact Concrete.precomputedCappedSign_preserves_other_leafIndex_encodingInput secretKey leafIndex
         other message y cache r.2 r.1 hr hne hc
@@ -1542,16 +1353,16 @@ theorem sign_selected_valid {leafIndex : LeafIndex} {message : Message} {cache :
     {r : Option Signature × QueryCache HashSpec}
     (hr : r ∈ support ((simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache))
     {signature : Signature} (hs : r.1 = some signature) {o : HashOutput}
-    (ho : cache (input secretKey.parameter leafIndex (message, signature.randomness)) = some o) :
+    (ho : cache (input secretKey.parameter secretKey.root leafIndex (message, signature.randomness)) = some o) :
     TargetSum.ValidDigest (truncateHash o) := by
   obtain ⟨result, final⟩ := r
   simp only at hs
   subst hs
   obtain ⟨encoding, hdecode⟩ := Concrete.precomputedCappedSign_success_decode secretKey ⟨leafIndex, message⟩
     cache final signature hr
-  have hfinal : final (input secretKey.parameter leafIndex (message, signature.randomness)) = some o :=
+  have hfinal : final (input secretKey.parameter secretKey.root leafIndex (message, signature.randomness)) = some o :=
     xmssRom_cache_le _ cache _ hr ho
-  have hfinal' : final (Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+  have hfinal' : final (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
       (message, signature.randomness)) = some o := hfinal
   unfold Concrete.CacheView.encodingHash Concrete.CacheView.digestAt at hdecode
   rw [hfinal'] at hdecode
@@ -1562,8 +1373,8 @@ theorem frozen_sign_agree {request : SignRequest} {cache : QueryCache HashSpec}
     {trace : SigningCacheTrace} {r : Option Signature × QueryCache HashSpec}
     (hr : r ∈ support ((simulateQ romImpl (Concrete.scheme.sign secretKey request.leafIndex
       request.message)).run cache)) (leafIndex : LeafIndex) (y : Position) :
-    frozen r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) leafIndex (input secretKey.parameter leafIndex y) =
-      frozen cache trace leafIndex (input secretKey.parameter leafIndex y) := by
+    frozen r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) leafIndex (input secretKey.parameter secretKey.root leafIndex y) =
+      frozen cache trace leafIndex (input secretKey.parameter secretKey.root leafIndex y) := by
   cases hf : first trace leafIndex with
   | some entry => rw [frozen_of_some hf, frozen_of_some (first_append_of_some hf _)]
   | none =>
@@ -1611,7 +1422,7 @@ theorem N_ne_top : N ≠ ⊤ := ENNReal.natCast_ne_top _
 
 theorem N_mul_inv : N * N⁻¹ = 1 := ENNReal.mul_inv_cancel N_ne_zero N_ne_top
 
-variable (parameter : PublicParameter)
+variable (parameter : PublicParameter) (root : Digest)
 
 /-- No entry at the leaf index yet. -/
 def Unsigned (trace : SigningCacheTrace) (leafIndex : LeafIndex) : Prop := first trace leafIndex = none
@@ -1620,40 +1431,40 @@ instance (trace : SigningCacheTrace) (leafIndex : LeafIndex) : Decidable (Unsign
   decidable_of_iff ((first trace leafIndex).isNone = true) Option.isNone_iff_eq_none
 
 noncomputable def nCount (cache : QueryCache HashSpec) (trace : SigningCacheTrace) : ℕ :=
-  ∑ e, C (frozen cache trace e) parameter e
+  ∑ e, C (frozen cache trace e) parameter root e
 
 noncomputable def vCount (cache : QueryCache HashSpec) (trace : SigningCacheTrace) : ℕ :=
-  ∑ e, V (frozen cache trace e) parameter e
+  ∑ e, V (frozen cache trace e) parameter root e
 
 noncomputable def hvSum (cache : QueryCache HashSpec) (trace : SigningCacheTrace) : ℝ≥0∞ :=
-  ∑ e, (V (frozen cache trace e) parameter e : ℝ≥0∞) * H (frozen cache trace e) parameter e
+  ∑ e, (V (frozen cache trace e) parameter root e : ℝ≥0∞) * H (frozen cache trace e) parameter root e
 
 noncomputable def openΦ (cache : QueryCache HashSpec) (trace : SigningCacheTrace) : ℝ≥0∞ :=
-  ∑ e, if Unsigned trace e then Φ cache parameter e else 0
+  ∑ e, if Unsigned trace e then Φ cache parameter root e else 0
 
 /-- The partner step's cost of a query. -/
 noncomputable def aCost (x : HashInput) (cache : QueryCache HashSpec) (trace : SigningCacheTrace) :
     ℝ≥0∞ :=
-  (dec parameter x).elim 0 fun p => if cache x = none ∧ Unsigned trace p.1 then
-    (V cache parameter p.1 : ℝ≥0∞) * W cache parameter p.1 p.2 + H cache parameter p.1 else 0
+  (dec parameter root x).elim 0 fun p => if cache x = none ∧ Unsigned trace p.1 then
+    (V cache parameter root p.1 : ℝ≥0∞) * W cache parameter root p.1 p.2 + H cache parameter root p.1 else 0
 
 /-- A fresh encoding query at an unsigned leaf index. -/
 noncomputable def openInd (x : HashInput) (cache : QueryCache HashSpec) (trace : SigningCacheTrace) :
     ℝ≥0∞ :=
-  (dec parameter x).elim 0 fun p => if cache x = none ∧ Unsigned trace p.1 then 1 else 0
+  (dec parameter root x).elim 0 fun p => if cache x = none ∧ Unsigned trace p.1 then 1 else 0
 
 /-- An encoding query at a signed leaf index. -/
 noncomputable def signedInd (x : HashInput) (trace : SigningCacheTrace) : ℝ≥0∞ :=
-  (dec parameter x).elim 0 fun p => if Unsigned trace p.1 then 0 else 1
+  (dec parameter root x).elim 0 fun p => if Unsigned trace p.1 then 0 else 1
 
 /-- The digest a signature selected, `0` if none. -/
 noncomputable def selDigest (leafIndex : LeafIndex) (entry : SigningCacheEntry) : Digest :=
   entry.signature.elim 0 fun signature =>
-    dig entry.initialCache parameter leafIndex (entry.request.message, signature.randomness)
+    dig entry.initialCache parameter root leafIndex (entry.request.message, signature.randomness)
 
 /-- The digest a query at `x` must hit to repeat a selected one. -/
 noncomputable def target (x : HashInput) (trace : SigningCacheTrace) : Digest :=
-  (dec parameter x).elim 0 fun p => (first trace p.1).elim 0 fun entry => selDigest parameter p.1 entry
+  (dec parameter root x).elim 0 fun p => (first trace p.1).elim 0 fun entry => selDigest parameter root p.1 entry
 
 def PreBad (secretKey : SecretKey) (trace : SigningCacheTrace) : Prop :=
   ∃ (e : LeafIndex) (entry : SigningCacheEntry), first trace e = some entry ∧
@@ -1663,18 +1474,18 @@ def PostBad (trace : SigningCacheTrace) (cache : QueryCache HashSpec) : Prop :=
   ∃ e entry, first trace e = some entry ∧
     ∃ (signature : Signature) (o : HashOutput) (z : Position) (o' : HashOutput),
     entry.signature = some signature ∧
-    entry.initialCache (input parameter e (entry.request.message, signature.randomness)) = some o ∧
-    entry.finalCache (input parameter e z) = none ∧ cache (input parameter e z) = some o' ∧
+    entry.initialCache (input parameter root e (entry.request.message, signature.randomness)) = some o ∧
+    entry.finalCache (input parameter root e z) = none ∧ cache (input parameter root e z) = some o' ∧
     truncateHash o = truncateHash o'
 
-variable {parameter}
+variable {parameter root}
 
 theorem openInd_add_signedInd_le (x : HashInput) (cache : QueryCache HashSpec)
     (trace : SigningCacheTrace) :
-    openInd parameter x cache trace + signedInd parameter x trace ≤
-      if (dec parameter x).isSome then 1 else 0 := by
+    openInd parameter root x cache trace + signedInd parameter root x trace ≤
+      if (dec parameter root x).isSome then 1 else 0 := by
   unfold openInd signedInd
-  cases dec parameter x with
+  cases dec parameter root x with
   | none => simp
   | some p =>
       rw [Option.elim_some, Option.elim_some, Option.isSome_some, ite_eq_left rfl]
@@ -1688,11 +1499,11 @@ theorem openInd_add_signedInd_le (x : HashInput) (cache : QueryCache HashSpec)
 /-! ### Counts under one fresh answer -/
 
 theorem C_cacheQuery {cache : QueryCache HashSpec} {leafIndex : LeafIndex} {y : Position}
-    (hx : cache (input parameter leafIndex y) = none) (u : HashOutput) :
-    C (cache.cacheQuery (input parameter leafIndex y) u) parameter leafIndex =
-      C cache parameter leafIndex + 1 := by
+    (hx : cache (input parameter root leafIndex y) = none) (u : HashOutput) :
+    C (cache.cacheQuery (input parameter root leafIndex y) u) parameter root leafIndex =
+      C cache parameter root leafIndex + 1 := by
   unfold C
-  have hy : y ∉ Finset.univ.filter fun z : Position => (cache (input parameter leafIndex z)).isSome := by
+  have hy : y ∉ Finset.univ.filter fun z : Position => (cache (input parameter root leafIndex z)).isSome := by
     rw [Finset.mem_filter, hx]; simp
   rw [← Finset.card_insert_of_notMem hy]
   refine congrArg Finset.card (Finset.ext fun z => ?_)
@@ -1705,29 +1516,29 @@ theorem C_cacheQuery {cache : QueryCache HashSpec} {leafIndex : LeafIndex} {y : 
     simp only [hz, false_or]
 
 theorem V_cacheQuery_nat {cache : QueryCache HashSpec} {leafIndex : LeafIndex} {y : Position}
-    (hx : cache (input parameter leafIndex y) = none) (u : HashOutput) :
-    V (cache.cacheQuery (input parameter leafIndex y) u) parameter leafIndex =
-      V cache parameter leafIndex + if outcome u = .hit then 1 else 0 := by
+    (hx : cache (input parameter root leafIndex y) = none) (u : HashOutput) :
+    V (cache.cacheQuery (input parameter root leafIndex y) u) parameter root leafIndex =
+      V cache parameter root leafIndex + if outcome u = .hit then 1 else 0 := by
   have h := V_cacheQuery hx u
   split_ifs at h ⊢ <;> exact_mod_cast h
 
 /-- Off the queried leaf index, or at a signed one, the frozen caches agree. -/
 theorem frozen_agree_of_dec {cache : QueryCache HashSpec} {trace : SigningCacheTrace} {x : HashInput}
     (u : HashOutput) {leafIndex : LeafIndex}
-    (h : ∀ p, dec parameter x = some p → p.1 = leafIndex → first trace leafIndex ≠ none) (y : Position) :
-    frozen (cache.cacheQuery x u) trace leafIndex (input parameter leafIndex y) =
-      frozen cache trace leafIndex (input parameter leafIndex y) := by
+    (h : ∀ p, dec parameter root x = some p → p.1 = leafIndex → first trace leafIndex ≠ none) (y : Position) :
+    frozen (cache.cacheQuery x u) trace leafIndex (input parameter root leafIndex y) =
+      frozen cache trace leafIndex (input parameter root leafIndex y) := by
   refine frozen_cacheQuery_agree u ?_ y
   by_cases hf : first trace leafIndex = none
   · refine Or.inr fun z hz => ?_
     subst hz
-    exact h _ (dec_input parameter leafIndex z) rfl hf
+    exact h _ (dec_input parameter root leafIndex z) rfl hf
   · exact Or.inl hf
 
 theorem frozen_agree_of_ne {cache : QueryCache HashSpec} {trace : SigningCacheTrace} (u : HashOutput)
     {leafIndex other : LeafIndex} (z : Position) (hne : other ≠ leafIndex) (y : Position) :
-    frozen (cache.cacheQuery (input parameter leafIndex z) u) trace other (input parameter other y) =
-      frozen cache trace other (input parameter other y) :=
+    frozen (cache.cacheQuery (input parameter root leafIndex z) u) trace other (input parameter root other y) =
+      frozen cache trace other (input parameter root other y) :=
   frozen_agree_of_dec u (fun p hp hp1 => by
     rw [dec_input, Option.some.injEq] at hp
     subst hp
@@ -1735,17 +1546,17 @@ theorem frozen_agree_of_ne {cache : QueryCache HashSpec} {trace : SigningCacheTr
 
 theorem frozen_agree_of_signed {cache : QueryCache HashSpec} {trace : SigningCacheTrace} (u : HashOutput)
     {leafIndex other : LeafIndex} (z : Position) (hs : ¬Unsigned trace leafIndex) (y : Position) :
-    frozen (cache.cacheQuery (input parameter leafIndex z) u) trace other (input parameter other y) =
-      frozen cache trace other (input parameter other y) :=
+    frozen (cache.cacheQuery (input parameter root leafIndex z) u) trace other (input parameter root other y) =
+      frozen cache trace other (input parameter root other y) :=
   frozen_agree_of_dec u (fun p hp hp1 => by
     rw [dec_input, Option.some.injEq] at hp
     subst hp hp1
     exact hs) y
 
 theorem frozen_agree_of_none {cache : QueryCache HashSpec} {trace : SigningCacheTrace} {x : HashInput}
-    (hd : dec parameter x = none) (u : HashOutput) (other : LeafIndex) (y : Position) :
-    frozen (cache.cacheQuery x u) trace other (input parameter other y) =
-      frozen cache trace other (input parameter other y) :=
+    (hd : dec parameter root x = none) (u : HashOutput) (other : LeafIndex) (y : Position) :
+    frozen (cache.cacheQuery x u) trace other (input parameter root other y) =
+      frozen cache trace other (input parameter root other y) :=
   frozen_agree_of_dec u (fun p hp _ => by rw [hd] at hp; cases hp) y
 
 /-! ### One fresh answer -/
@@ -1755,27 +1566,27 @@ section Fresh
 variable {cache : QueryCache HashSpec} {trace : SigningCacheTrace}
 
 theorem openΦ_fresh {x : HashInput} (hx : cache x = none) :
-    ex (fun u => openΦ parameter (cache.cacheQuery x u) trace) ≤
-      openΦ parameter cache trace + aCost parameter x cache trace * N⁻¹ := by
-  cases hd : dec parameter x with
+    ex (fun u => openΦ parameter root (cache.cacheQuery x u) trace) ≤
+      openΦ parameter root cache trace + aCost parameter root x cache trace * N⁻¹ := by
+  cases hd : dec parameter root x with
   | none =>
-      have h : ∀ u, openΦ parameter (cache.cacheQuery x u) trace = openΦ parameter cache trace := fun u =>
+      have h : ∀ u, openΦ parameter root (cache.cacheQuery x u) trace = openΦ parameter root cache trace := fun u =>
         Finset.sum_congr rfl fun e _ => by
-          rw [(potentials_cacheQuery_of_not_input (fun y => dec_eq_none parameter hd e y) u).1]
+          rw [(potentials_cacheQuery_of_not_input (fun y => dec_eq_none parameter root hd e y) u).1]
       simp_rw [h]
       rw [ex_const, aCost, hd, Option.elim_none, zero_mul, add_zero]
   | some p =>
       obtain ⟨e, z⟩ := p
-      have hxe := dec_eq_some parameter hd
+      have hxe := dec_eq_some parameter root hd
       simp only at hxe
       subst hxe
       unfold openΦ
       rw [ex_sum]
       have hterm : ∀ e' ∈ (Finset.univ : Finset LeafIndex),
           ex (fun u => if Unsigned trace e' then
-            Φ (cache.cacheQuery (input parameter e z) u) parameter e' else 0) ≤
-          (if Unsigned trace e' then Φ cache parameter e' else 0) +
-            if e' = e then aCost parameter (input parameter e z) cache trace * N⁻¹ else 0 := by
+            Φ (cache.cacheQuery (input parameter root e z) u) parameter root e' else 0) ≤
+          (if Unsigned trace e' then Φ cache parameter root e' else 0) +
+            if e' = e then aCost parameter root (input parameter root e z) cache trace * N⁻¹ else 0 := by
         intro e' _
         rw [ex_ite]
         by_cases hu : Unsigned trace e'
@@ -1786,7 +1597,7 @@ theorem openΦ_fresh {x : HashInput} (hx : cache x = none) :
             exact ex_Φ_le hx
           · rw [ite_eq_right he, add_zero]
             have h := fun u => (potentials_cacheQuery_of_not_input (cache := cache)
-              (fun y => input_ne_of_ne parameter (Ne.symm he) z y) u).1
+              (fun y => input_ne_of_ne parameter root (Ne.symm he) z y) u).1
             simp_rw [h]
             rw [ex_const]
         · rw [ite_eq_right hu, ite_eq_right hu, zero_add]
@@ -1795,41 +1606,41 @@ theorem openΦ_fresh {x : HashInput} (hx : cache x = none) :
       rw [Finset.sum_add_distrib, Finset.sum_ite_eq', ite_eq_left (Finset.mem_univ e)]
 
 theorem hvSum_fresh {x : HashInput} (hx : cache x = none) :
-    hvSum parameter cache trace + landing * aCost parameter x cache trace ≤
-      ex (fun u => hvSum parameter (cache.cacheQuery x u) trace) := by
-  cases hd : dec parameter x with
+    hvSum parameter root cache trace + landing * aCost parameter root x cache trace ≤
+      ex (fun u => hvSum parameter root (cache.cacheQuery x u) trace) := by
+  cases hd : dec parameter root x with
   | none =>
-      have h : ∀ u, hvSum parameter (cache.cacheQuery x u) trace = hvSum parameter cache trace := fun u =>
+      have h : ∀ u, hvSum parameter root (cache.cacheQuery x u) trace = hvSum parameter root cache trace := fun u =>
         Finset.sum_congr rfl fun e _ => by
           rw [V_congr (frozen_agree_of_none hd u e), H_congr (frozen_agree_of_none hd u e)]
       simp_rw [h]
       rw [ex_const, aCost, hd, Option.elim_none, mul_zero, add_zero]
   | some p =>
       obtain ⟨e, z⟩ := p
-      have hxe := dec_eq_some parameter hd
+      have hxe := dec_eq_some parameter root hd
       simp only at hxe
       subst hxe
       unfold hvSum
       rw [ex_sum]
       have hterm : ∀ e' ∈ (Finset.univ : Finset LeafIndex),
-          (V (frozen cache trace e') parameter e' : ℝ≥0∞) * H (frozen cache trace e') parameter e' +
-            (if e' = e then landing * aCost parameter (input parameter e z) cache trace else 0) ≤
-          ex (fun u => (V (frozen (cache.cacheQuery (input parameter e z) u) trace e') parameter e' : ℝ≥0∞) *
-            H (frozen (cache.cacheQuery (input parameter e z) u) trace e') parameter e') := by
+          (V (frozen cache trace e') parameter root e' : ℝ≥0∞) * H (frozen cache trace e') parameter root e' +
+            (if e' = e then landing * aCost parameter root (input parameter root e z) cache trace else 0) ≤
+          ex (fun u => (V (frozen (cache.cacheQuery (input parameter root e z) u) trace e') parameter root e' : ℝ≥0∞) *
+            H (frozen (cache.cacheQuery (input parameter root e z) u) trace e') parameter root e') := by
         intro e' _
         by_cases hopen : e' = e ∧ Unsigned trace e
         · obtain ⟨rfl, hu⟩ := hopen
           rw [ite_eq_left rfl, aCost, dec_input, Option.elim_some, ite_eq_left ⟨hx, hu⟩]
           simp only [frozen_of_none hu]
           refine le_of_eq_of_le ?_ (ex_V_mul_H hx)
-          rw [add_comm (_ * W _ _ _ _)]
-        · have hagree : ∀ u y, frozen (cache.cacheQuery (input parameter e z) u) trace e'
-              (input parameter e' y) = frozen cache trace e' (input parameter e' y) := fun u y => by
+          rw [add_comm (_ * W _ _ _ _ _)]
+        · have hagree : ∀ u y, frozen (cache.cacheQuery (input parameter root e z) u) trace e'
+              (input parameter root e' y) = frozen cache trace e' (input parameter root e' y) := fun u y => by
             by_cases he : e' = e
             · subst he
               exact frozen_agree_of_signed u z (fun hu => hopen ⟨rfl, hu⟩) y
             · exact frozen_agree_of_ne u z he y
-          have hzero : (if e' = e then landing * aCost parameter (input parameter e z) cache trace else 0) = 0 := by
+          have hzero : (if e' = e then landing * aCost parameter root (input parameter root e z) cache trace else 0) = 0 := by
             split_ifs with he
             · subst he
               rw [aCost, dec_input, Option.elim_some, ite_eq_right (fun h => hopen ⟨rfl, h.2⟩), mul_zero]
@@ -1841,23 +1652,23 @@ theorem hvSum_fresh {x : HashInput} (hx : cache x = none) :
       rw [Finset.sum_add_distrib, Finset.sum_ite_eq', ite_eq_left (Finset.mem_univ e)]
 
 theorem counts_fresh_closed {x : HashInput}
-    (h : ∀ p, dec parameter x = some p → ¬Unsigned trace p.1) (u : HashOutput) :
-    nCount parameter (cache.cacheQuery x u) trace = nCount parameter cache trace ∧
-      vCount parameter (cache.cacheQuery x u) trace = vCount parameter cache trace := by
-  have hagree : ∀ e y, frozen (cache.cacheQuery x u) trace e (input parameter e y) =
-      frozen cache trace e (input parameter e y) := fun e y =>
+    (h : ∀ p, dec parameter root x = some p → ¬Unsigned trace p.1) (u : HashOutput) :
+    nCount parameter root (cache.cacheQuery x u) trace = nCount parameter root cache trace ∧
+      vCount parameter root (cache.cacheQuery x u) trace = vCount parameter root cache trace := by
+  have hagree : ∀ e y, frozen (cache.cacheQuery x u) trace e (input parameter root e y) =
+      frozen cache trace e (input parameter root e y) := fun e y =>
     frozen_agree_of_dec u (fun p hp hp1 => by subst hp1; exact h p hp) y
   exact ⟨Finset.sum_congr rfl fun e _ => C_congr (hagree e),
     Finset.sum_congr rfl fun e _ => V_congr (hagree e)⟩
 
-theorem counts_fresh_open {e : LeafIndex} {z : Position} (hx : cache (input parameter e z) = none)
+theorem counts_fresh_open {e : LeafIndex} {z : Position} (hx : cache (input parameter root e z) = none)
     (hu : Unsigned trace e) (u : HashOutput) :
-    nCount parameter (cache.cacheQuery (input parameter e z) u) trace = nCount parameter cache trace + 1 ∧
-      vCount parameter (cache.cacheQuery (input parameter e z) u) trace =
-        vCount parameter cache trace + if outcome u = .hit then 1 else 0 := by
+    nCount parameter root (cache.cacheQuery (input parameter root e z) u) trace = nCount parameter root cache trace + 1 ∧
+      vCount parameter root (cache.cacheQuery (input parameter root e z) u) trace =
+        vCount parameter root cache trace + if outcome u = .hit then 1 else 0 := by
   have hrest : ∀ e' ∈ (Finset.univ : Finset LeafIndex).erase e, ∀ y,
-      frozen (cache.cacheQuery (input parameter e z) u) trace e' (input parameter e' y) =
-        frozen cache trace e' (input parameter e' y) := fun e' he' y =>
+      frozen (cache.cacheQuery (input parameter root e z) u) trace e' (input parameter root e' y) =
+        frozen cache trace e' (input parameter root e' y) := fun e' he' y =>
     frozen_agree_of_ne u z (Finset.ne_of_mem_erase he') y
   unfold nCount vCount
   rw [← Finset.add_sum_erase _ _ (Finset.mem_univ e), ← Finset.add_sum_erase _ _ (Finset.mem_univ e),
@@ -1869,11 +1680,11 @@ theorem counts_fresh_open {e : LeafIndex} {z : Position} (hx : cache (input para
   constructor <;> ring
 
 theorem postBad_fresh {x : HashInput} (hx : cache x = none) (u : HashOutput)
-    (h : PostBad parameter trace (cache.cacheQuery x u)) :
-    PostBad parameter trace cache ∨
-      (signedInd parameter x trace = 1 ∧ truncateHash u = target parameter x trace) := by
+    (h : PostBad parameter root trace (cache.cacheQuery x u)) :
+    PostBad parameter root trace cache ∨
+      (signedInd parameter root x trace = 1 ∧ truncateHash u = target parameter root x trace) := by
   obtain ⟨e, entry, hf, signature, o, z, o', hs, ho, hfin, hc, ht⟩ := h
-  by_cases hxz : input parameter e z = x
+  by_cases hxz : input parameter root e z = x
   · subst hxz
     rw [QueryCache.cacheQuery_self, Option.some.injEq] at hc
     subst hc
@@ -1888,18 +1699,18 @@ end Fresh
 
 open Classical in
 /-- The post-signing collision, as an indicator. -/
-noncomputable def postPot (parameter : PublicParameter) (trace : SigningCacheTrace) (cache : QueryCache HashSpec) : ℝ≥0∞ :=
-  if trace.leafIndices.Nodup ∧ PostBad parameter trace cache then 1 else 0
+noncomputable def postPot (parameter : PublicParameter) (root : Digest) (trace : SigningCacheTrace) (cache : QueryCache HashSpec) : ℝ≥0∞ :=
+  if trace.leafIndices.Nodup ∧ PostBad parameter root trace cache then 1 else 0
 
 theorem postPot_fresh {cache : QueryCache HashSpec} {trace : SigningCacheTrace} {x : HashInput}
     (hx : cache x = none) :
-    ex (fun u => postPot parameter trace (cache.cacheQuery x u)) ≤
-      postPot parameter trace cache + signedInd parameter x trace * N⁻¹ := by
-  have hpoint : ∀ u, postPot parameter trace (cache.cacheQuery x u) ≤ postPot parameter trace cache +
-      signedInd parameter x trace * if truncateHash u = target parameter x trace then 1 else 0 := by
+    ex (fun u => postPot parameter root trace (cache.cacheQuery x u)) ≤
+      postPot parameter root trace cache + signedInd parameter root x trace * N⁻¹ := by
+  have hpoint : ∀ u, postPot parameter root trace (cache.cacheQuery x u) ≤ postPot parameter root trace cache +
+      signedInd parameter root x trace * if truncateHash u = target parameter root x trace then 1 else 0 := by
     intro u
     unfold postPot
-    by_cases h1 : trace.leafIndices.Nodup ∧ PostBad parameter trace (cache.cacheQuery x u)
+    by_cases h1 : trace.leafIndices.Nodup ∧ PostBad parameter root trace (cache.cacheQuery x u)
     · rw [ite_eq_left h1]
       rcases postBad_fresh hx u h1.2 with h | ⟨hs, ht⟩
       · rw [ite_eq_left ⟨h1.1, h⟩]; exact le_self_add
@@ -1937,21 +1748,21 @@ variable (hr : r ∈ support ((simulateQ romImpl (Concrete.scheme.sign secretKey
 include hr
 
 theorem counts_sign :
-    nCount secretKey.parameter r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
-        nCount secretKey.parameter cache trace ∧
-      vCount secretKey.parameter r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
-        vCount secretKey.parameter cache trace ∧
-      hvSum secretKey.parameter r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
-        hvSum secretKey.parameter cache trace := by
+    nCount secretKey.parameter secretKey.root r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
+        nCount secretKey.parameter secretKey.root cache trace ∧
+      vCount secretKey.parameter secretKey.root r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
+        vCount secretKey.parameter secretKey.root cache trace ∧
+      hvSum secretKey.parameter secretKey.root r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
+        hvSum secretKey.parameter secretKey.root cache trace := by
   have h := fun e => frozen_sign_agree secretKey (trace := trace) hr e
   exact ⟨Finset.sum_congr rfl fun e _ => C_congr (h e),
     Finset.sum_congr rfl fun e _ => V_congr (h e),
     Finset.sum_congr rfl fun e _ => by rw [V_congr (h e), H_congr (h e)]⟩
 
 theorem openΦ_sign :
-    openΦ secretKey.parameter r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) +
-        (if Unsigned trace request.leafIndex then Φ cache secretKey.parameter request.leafIndex else 0) =
-      openΦ secretKey.parameter cache trace := by
+    openΦ secretKey.parameter secretKey.root r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) +
+        (if Unsigned trace request.leafIndex then Φ cache secretKey.parameter secretKey.root request.leafIndex else 0) =
+      openΦ secretKey.parameter secretKey.root cache trace := by
   unfold openΦ
   rw [← Finset.add_sum_erase _ _ (Finset.mem_univ request.leafIndex),
     ← Finset.add_sum_erase _ _ (Finset.mem_univ request.leafIndex),
@@ -1980,8 +1791,8 @@ theorem preBad_sign (h : PreBad secretKey (trace ++ [⟨request, r.1, cache, r.2
       cases hf
 
 theorem postPot_sign :
-    postPot secretKey.parameter (trace ++ [⟨request, r.1, cache, r.2⟩]) r.2 ≤
-      postPot secretKey.parameter trace cache := by
+    postPot secretKey.parameter secretKey.root (trace ++ [⟨request, r.1, cache, r.2⟩]) r.2 ≤
+      postPot secretKey.parameter secretKey.root trace cache := by
   unfold postPot
   split_ifs with h1 h2
   · exact le_rfl
@@ -2036,17 +1847,17 @@ variable (secretKey : SecretKey)
 
 theorem scanStatus_eq (leafIndex : LeafIndex) (message : Message) (cache : QueryCache HashSpec) :
     Scan.scanStatus secretKey leafIndex message cache =
-      fun ρ => status cache secretKey.parameter leafIndex (message, ρ) := by
+      fun ρ => status cache secretKey.parameter secretKey.root leafIndex (message, ρ) := by
   funext ρ
   unfold Scan.scanStatus status input
-  cases cache (Concrete.CacheView.encodingInput secretKey.parameter leafIndex (message, ρ)) with
+  cases cache (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex (message, ρ)) with
   | none => rfl
   | some o => by_cases hv : TargetSum.ValidDigest (truncateHash o) <;> simp [hv]
 
 theorem sign_select_le (leafIndex : LeafIndex) (message : Message) (cache : QueryCache HashSpec)
-    (ρ : Randomness) (hy : IsHit cache secretKey.parameter leafIndex (message, ρ)) :
+    (ρ : Randomness) (hy : IsHit cache secretKey.parameter secretKey.root leafIndex (message, ρ)) :
     Pr{let r ← (simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache}[∃ s, r.1 = some s ∧ s.randomness = ρ] ≤
-      W cache secretKey.parameter leafIndex (message, ρ) * ((2 ^ digestBits : ℕ) : ℝ≥0∞)⁻¹ := by
+      W cache secretKey.parameter secretKey.root leafIndex (message, ρ) * ((2 ^ digestBits : ℕ) : ℝ≥0∞)⁻¹ := by
   have hsample :
       (simulateQ romImpl (liftM Concrete.signingRandomness)).run cache =
         (fun base => (base, cache)) <$> Concrete.signingRandomness := by
@@ -2071,9 +1882,9 @@ open Classical in
 theorem sign_collision_le (leafIndex : LeafIndex) (message : Message) (cache : QueryCache HashSpec) :
     Pr{let r ← (simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache}[(⟨⟨leafIndex, message⟩, r.1, cache, r.2⟩ : SigningCacheEntry).CachedSelectionCollision
           secretKey cache] ≤
-      Φ cache secretKey.parameter leafIndex * ((2 ^ digestBits : ℕ) : ℝ≥0∞)⁻¹ := by
+      Φ cache secretKey.parameter secretKey.root leafIndex * ((2 ^ digestBits : ℕ) : ℝ≥0∞)⁻¹ := by
   set S : Finset Randomness :=
-    Finset.univ.filter fun ρ => IsPartnered cache secretKey.parameter leafIndex (message, ρ)
+    Finset.univ.filter fun ρ => IsPartnered cache secretKey.parameter secretKey.root leafIndex (message, ρ)
   calc _ ≤ Pr{let r ← (simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache}[∃ ρ ∈ S, ∃ s, r.1 = some s ∧ s.randomness = ρ] := by
         refine prEvent_mono_of_support _ _ _ fun r hr hcol => ?_
         obtain ⟨sig, so, z, oo, hsig, hso, hoo, hz, htrunc⟩ := hcol
@@ -2081,7 +1892,7 @@ theorem sign_collision_le (leafIndex : LeafIndex) (message : Message) (cache : Q
         exact ⟨so, hso, sign_selected_valid secretKey hr hsig hso, z, hz, oo, hoo, htrunc.symm⟩
     _ ≤ ∑ ρ ∈ S, Pr{let r ← (simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache}[∃ s, r.1 = some s ∧ s.randomness = ρ] :=
         prEvent_exists_finset_le S _ _
-    _ ≤ ∑ ρ ∈ S, W cache secretKey.parameter leafIndex (message, ρ) * ((2 ^ digestBits : ℕ) : ℝ≥0∞)⁻¹ := by
+    _ ≤ ∑ ρ ∈ S, W cache secretKey.parameter secretKey.root leafIndex (message, ρ) * ((2 ^ digestBits : ℕ) : ℝ≥0∞)⁻¹ := by
         refine Finset.sum_le_sum fun ρ hρ => sign_select_le secretKey leafIndex message cache ρ ?_
         obtain ⟨o, ho, hv, -⟩ := (Finset.mem_filter.mp hρ).2
         exact ⟨o, ho, hv⟩
@@ -2090,8 +1901,8 @@ theorem sign_collision_le (leafIndex : LeafIndex) (message : Message) (cache : Q
         refine mul_le_mul' ?_ le_rfl
         rw [Φ, Fintype.sum_prod_type, Finset.sum_filter]
         exact Finset.single_le_sum (f := fun m => ∑ ρ : Randomness,
-          if IsPartnered cache secretKey.parameter leafIndex (m, ρ) then
-            W cache secretKey.parameter leafIndex (m, ρ) else 0)
+          if IsPartnered cache secretKey.parameter secretKey.root leafIndex (m, ρ) then
+            W cache secretKey.parameter secretKey.root leafIndex (m, ρ) else 0)
           (fun _ _ => zero_le) (Finset.mem_univ message)
 
 end XmssSecurity.Ghost
@@ -2194,13 +2005,13 @@ theorem tsum_eq_of_support {β : Type} (mx : ProbComp β) (g : β → ℝ≥0∞
     (h : ∀ r ∈ support mx, g r = a) : ∑' r, Pr{let x ← mx}[x = r] * g r = a :=
   OracleComp.tsum_prEvent_mul_of_const_on_support mx h
 
-theorem W_ne_top (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex)
-    (y : Position) : W cache parameter leafIndex y ≠ ⊤ :=
+theorem W_ne_top (cache : QueryCache HashSpec) (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex)
+    (y : Position) : W cache parameter root leafIndex y ≠ ⊤ :=
   ENNReal.sum_ne_top.2 fun _ _ => Common.LoopWalk.reach_ne_top _ _ _ _
 
-theorem Φ_ne_top (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex) :
-    Φ cache parameter leafIndex ≠ ⊤ :=
-  ENNReal.sum_ne_top.2 fun y _ => by split_ifs; exacts [W_ne_top _ _ _ y, ENNReal.zero_ne_top]
+theorem Φ_ne_top (cache : QueryCache HashSpec) (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex) :
+    Φ cache parameter root leafIndex ≠ ⊤ :=
+  ENNReal.sum_ne_top.2 fun y _ => by split_ifs; exacts [W_ne_top _ _ _ _ y, ENNReal.zero_ne_top]
 
 /-! ### `f1`: the pre-signing collision -/
 
@@ -2208,10 +2019,10 @@ variable (publicKey : PublicKey) (secretKey : SecretKey)
 
 open Classical in
 noncomputable def f1 (s : State) : ℝ≥0∞ :=
-  N * N * (if PreBad secretKey s.1.2 then 1 else 0) + N * openΦ secretKey.parameter s.1.1 s.1.2
+  N * N * (if PreBad secretKey s.1.2 then 1 else 0) + N * openΦ secretKey.parameter secretKey.root s.1.1 s.1.2
 
 noncomputable def cost1 : (OracleWorld + SigningSpec).Domain → State → ℝ≥0∞ :=
-  onHash fun x s => aCost secretKey.parameter x s.1.1 s.1.2
+  onHash fun x s => aCost secretKey.parameter secretKey.root x s.1.1 s.1.2
 
 theorem f1_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
     ∑' r, Pr{let x ← (impl publicKey secretKey input).run s}[x = r] * f1 secretKey r.2 ≤
@@ -2237,27 +2048,27 @@ theorem f1_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
               classical
               rw [ex_add, ex_const (N * N * (if PreBad secretKey trace then 1 else 0)), ex_const_mul, add_assoc]
               refine add_le_add le_rfl ((mul_le_mul' le_rfl (openΦ_fresh hc)).trans (le_of_eq ?_))
-              have hN : N * (aCost secretKey.parameter x cache trace * N⁻¹) =
-                  aCost secretKey.parameter x cache trace := by
-                rw [mul_comm (aCost _ _ _ _), ← mul_assoc, N_mul_inv, one_mul]
+              have hN : N * (aCost secretKey.parameter secretKey.root x cache trace * N⁻¹) =
+                  aCost secretKey.parameter secretKey.root x cache trace := by
+                rw [mul_comm (aCost _ _ _ _ _), ← mul_assoc, N_mul_inv, one_mul]
               rw [mul_add, hN]
   | inr request =>
       rw [expect_sign]
       classical
       set e := request.leafIndex
-      set U : ℝ≥0∞ := if Unsigned trace e then Φ cache secretKey.parameter e else 0
-      have hU : U ≤ openΦ secretKey.parameter cache trace := by
+      set U : ℝ≥0∞ := if Unsigned trace e then Φ cache secretKey.parameter secretKey.root e else 0
+      have hU : U ≤ openΦ secretKey.parameter secretKey.root cache trace := by
         rw [openΦ]
-        exact Finset.single_le_sum (f := fun e' => if Unsigned trace e' then Φ cache secretKey.parameter e' else 0)
+        exact Finset.single_le_sum (f := fun e' => if Unsigned trace e' then Φ cache secretKey.parameter secretKey.root e' else 0)
           (fun _ _ => zero_le) (Finset.mem_univ e)
-      have hUtop : U ≠ ⊤ := by unfold U; split_ifs; exacts [Φ_ne_top _ _ _, ENNReal.zero_ne_top]
+      have hUtop : U ≠ ⊤ := by unfold U; split_ifs; exacts [Φ_ne_top _ _ _ _, ENNReal.zero_ne_top]
       refine (tsum_le_add_mul_probEvent _ _
-        (N * N * (if PreBad secretKey trace then 1 else 0) + N * (openΦ secretKey.parameter cache trace - U))
+        (N * N * (if PreBad secretKey trace then 1 else 0) + N * (openΦ secretKey.parameter secretKey.root cache trace - U))
         (N * N * if Unsigned trace e then 1 else 0)
         (fun r => (⟨request, r.1, cache, r.2⟩ : SigningCacheEntry).CachedSelectionCollision secretKey cache)
         fun r hr => ?_).trans ?_
-      · have hΦ : openΦ secretKey.parameter r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
-            openΦ secretKey.parameter cache trace - U :=
+      · have hΦ : openΦ secretKey.parameter secretKey.root r.2 (trace ++ [⟨request, r.1, cache, r.2⟩]) =
+            openΦ secretKey.parameter secretKey.root cache trace - U :=
           ENNReal.eq_sub_of_add_eq hUtop (openΦ_sign secretKey hr)
         unfold f1
         rw [hΦ, add_right_comm]
@@ -2272,12 +2083,12 @@ theorem f1_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
         · rw [ite_eq_right h1]; exact zero_le
       · rw [add_assoc, f1, cost1, onHash_sign, add_zero]
         refine add_le_add le_rfl ?_
-        calc N * (openΦ secretKey.parameter cache trace - U) +
+        calc N * (openΦ secretKey.parameter secretKey.root cache trace - U) +
               N * N * (if Unsigned trace e then 1 else 0) *
                 Pr{let x ← (simulateQ romImpl (Concrete.scheme.sign secretKey request.leafIndex
                   request.message)).run cache}[(⟨request, x.1, cache, x.2⟩ :
                     SigningCacheEntry).CachedSelectionCollision secretKey cache] ≤
-            N * (openΦ secretKey.parameter cache trace - U) + N * U := by
+            N * (openΦ secretKey.parameter secretKey.root cache trace - U) + N * U := by
               refine add_le_add le_rfl ?_
               unfold U
               split_ifs
@@ -2286,26 +2097,26 @@ theorem f1_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
                   cache)).trans (le_of_eq ?_))
                 rw [mul_comm, mul_assoc, mul_comm _ N, N_mul_inv, mul_one]
               · rw [mul_zero, mul_zero, zero_mul]
-          _ = N * openΦ secretKey.parameter cache trace := by
+          _ = N * openΦ secretKey.parameter secretKey.root cache trace := by
               rw [← mul_add, tsub_add_cancel_of_le hU]
 
-theorem aCost_cached {parameter : PublicParameter} {x : HashInput} {cache : QueryCache HashSpec}
+theorem aCost_cached {parameter : PublicParameter} {root : Digest} {x : HashInput} {cache : QueryCache HashSpec}
     {o : HashOutput} (hc : cache x = some o) (trace : SigningCacheTrace) :
-    aCost parameter x cache trace = 0 := by
+    aCost parameter root x cache trace = 0 := by
   unfold aCost
-  cases dec parameter x with
+  cases dec parameter root x with
   | none => rfl
   | some p => rw [Option.elim_some, ite_eq_right fun h => by rw [hc] at h; exact Option.some_ne_none _ h.1]
 
-theorem counts_fresh_le {parameter : PublicParameter} {x : HashInput} {cache : QueryCache HashSpec}
+theorem counts_fresh_le {parameter : PublicParameter} {root : Digest} {x : HashInput} {cache : QueryCache HashSpec}
     {trace : SigningCacheTrace} (hx : cache x = none) (u : HashOutput) :
-    nCount parameter (cache.cacheQuery x u) trace ≤ nCount parameter cache trace + 1 := by
-  cases hd : dec parameter x with
+    nCount parameter root (cache.cacheQuery x u) trace ≤ nCount parameter root cache trace + 1 := by
+  cases hd : dec parameter root x with
   | none =>
       rw [(counts_fresh_closed (fun p hp => by rw [hd] at hp; cases hp) u).1]; omega
   | some p =>
       obtain ⟨e, z⟩ := p
-      have hxe := dec_eq_some parameter hd
+      have hxe := dec_eq_some parameter root hd
       simp only at hxe
       subst hxe
       by_cases hu : Unsigned trace e
@@ -2321,7 +2132,7 @@ theorem tick_world_unif (n : ℕ) (k : ℕ) : tick (.inl (.inl n)) k = k := by
 
 /-! ### `f2`: the compensator -/
 
-noncomputable def f2 (s : State) : ℝ≥0∞ := hvSum secretKey.parameter s.1.1 s.1.2
+noncomputable def f2 (s : State) : ℝ≥0∞ := hvSum secretKey.parameter secretKey.root s.1.1 s.1.2
 
 theorem f2_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
     f2 secretKey s + landing * cost1 secretKey input s ≤
@@ -2354,13 +2165,13 @@ theorem f2_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
 variable (Q : ℕ)
 
 noncomputable def f3 (s : State) : ℝ≥0∞ :=
-  F3 pReal Q (nCount secretKey.parameter s.1.1 s.1.2) (vCount secretKey.parameter s.1.1 s.1.2) s.2
+  F3 pReal Q (nCount secretKey.parameter secretKey.root s.1.1 s.1.2) (vCount secretKey.parameter secretKey.root s.1.1 s.1.2) s.2
 
 noncomputable def cost3 (input : (OracleWorld + SigningSpec).Domain) (s : State) : ℝ≥0∞ :=
   overBudget Q input s +
-    ENNReal.ofReal (momentA pReal Q) * onHash (fun x s => openInd secretKey.parameter x s.1.1 s.1.2) input s
+    ENNReal.ofReal (momentA pReal Q) * onHash (fun x s => openInd secretKey.parameter secretKey.root x s.1.1 s.1.2) input s
 
-def Inv (s : State) : Prop := nCount secretKey.parameter s.1.1 s.1.2 ≤ s.2
+def Inv (s : State) : Prop := nCount secretKey.parameter secretKey.root s.1.1 s.1.2 ≤ s.2
 
 theorem inv_step (input : (OracleWorld + SigningSpec).Domain) (s : State) (hs : Inv secretKey s)
     (r) (hr : r ∈ support ((impl publicKey secretKey input).run s)) : Inv secretKey r.2 := by
@@ -2414,42 +2225,42 @@ theorem f3_step (hQ : Q ≤ 2 ^ 143) (input : (OracleWorld + SigningSpec).Domain
           | none =>
               rw [romImpl_expect_fresh hc (fun c => f3 secretKey Q ((c, trace), tick (.inl (.inr x)) k)),
                 tick_world_hash]
-              have hclosed : (∀ p, dec secretKey.parameter x = some p → ¬Unsigned trace p.1) →
+              have hclosed : (∀ p, dec secretKey.parameter secretKey.root x = some p → ¬Unsigned trace p.1) →
                   (ex fun u : HashOutput => f3 secretKey Q ((cache.cacheQuery x u, trace), k + 1)) ≤
                     f3 secretKey Q ((cache, trace), k) + cost3 secretKey Q (.inl (.inr x)) ((cache, trace), k) := by
                 intro h
                 have hconst : ∀ u : HashOutput, f3 secretKey Q ((cache.cacheQuery x u, trace), k + 1) =
-                    F3 pReal Q (nCount secretKey.parameter cache trace) (vCount secretKey.parameter cache trace)
+                    F3 pReal Q (nCount secretKey.parameter secretKey.root cache trace) (vCount secretKey.parameter secretKey.root cache trace)
                       (k + 1) := fun u => by
                   unfold f3
                   rw [(counts_fresh_closed h u).1, (counts_fresh_closed h u).2]
                 rw [show (fun u : HashOutput => f3 secretKey Q ((cache.cacheQuery x u, trace), k + 1)) =
-                  fun _ => F3 pReal Q (nCount secretKey.parameter cache trace)
-                    (vCount secretKey.parameter cache trace) (k + 1) from funext hconst, ex_const]
+                  fun _ => F3 pReal Q (nCount secretKey.parameter secretKey.root cache trace)
+                    (vCount secretKey.parameter secretKey.root cache trace) (k + 1) from funext hconst, ex_const]
                 exact le_add_right (F3_budget hk)
-              cases hd : dec secretKey.parameter x with
+              cases hd : dec secretKey.parameter secretKey.root x with
               | none => exact hclosed fun p hp => by rw [hd] at hp; cases hp
               | some p =>
                   obtain ⟨e, z⟩ := p
-                  have hxe := dec_eq_some secretKey.parameter hd
+                  have hxe := dec_eq_some secretKey.parameter secretKey.root hd
                   simp only at hxe
                   subst hxe
                   by_cases hu : Unsigned trace e
                   · have hopen : ∀ u : HashOutput, f3 secretKey Q ((cache.cacheQuery
-                        (input secretKey.parameter e z) u, trace), k + 1) =
-                        (fun st : Common.LoopWalk.St => F3 pReal Q (nCount secretKey.parameter cache trace + 1)
-                          (vCount secretKey.parameter cache trace + if st = .hit then 1 else 0) (k + 1))
+                        (input secretKey.parameter secretKey.root e z) u, trace), k + 1) =
+                        (fun st : Common.LoopWalk.St => F3 pReal Q (nCount secretKey.parameter secretKey.root cache trace + 1)
+                          (vCount secretKey.parameter secretKey.root cache trace + if st = .hit then 1 else 0) (k + 1))
                           (outcome u) := fun u => by
                       unfold f3
                       rw [(counts_fresh_open hc hu u).1, (counts_fresh_open hc hu u).2]
                     rw [show (fun u : HashOutput => f3 secretKey Q ((cache.cacheQuery
-                        (input secretKey.parameter e z) u, trace), k + 1)) = _ from funext hopen,
-                      ex_outcome (fun st : Common.LoopWalk.St => F3 pReal Q (nCount secretKey.parameter cache trace + 1)
-                          (vCount secretKey.parameter cache trace + if st = .hit then 1 else 0) (k + 1)),
+                        (input secretKey.parameter secretKey.root e z) u, trace), k + 1)) = _ from funext hopen,
+                      ex_outcome (fun st : Common.LoopWalk.St => F3 pReal Q (nCount secretKey.parameter secretKey.root cache trace + 1)
+                          (vCount secretKey.parameter secretKey.root cache trace + if st = .hit then 1 else 0) (k + 1)),
                       ite_eq_left (rfl : Common.LoopWalk.St.hit = .hit),
                       ite_eq_right (show ¬Common.LoopWalk.St.miss = .hit by decide), add_zero,
                       cost3, overBudget, ite_eq_right hover, zero_add, onHash_hash, openInd, hd, Option.elim_some,
-                      ite_eq_left (show cache (input secretKey.parameter e z) = none ∧ Unsigned trace e from ⟨hc, hu⟩),
+                      ite_eq_left (show cache (input secretKey.parameter secretKey.root e z) = none ∧ Unsigned trace e from ⟨hc, hu⟩),
                       mul_one, one_sub_landing, landing_eq_ofReal]
                     exact F3_encoding pReal_ge pReal_le hQ hs hk
                   · exact hclosed fun p hp hup => by
@@ -2463,38 +2274,38 @@ theorem f3_step (hQ : Q ≤ 2 ^ 143) (input : (OracleWorld + SigningSpec).Domain
       rw [(counts_sign secretKey hr).1, (counts_sign secretKey hr).2.1]
 
 /-- **The mass bound.** -/
-theorem landing_mul_hvSum_le {k : ℕ} (parameter : PublicParameter) (cache : QueryCache HashSpec)
+theorem landing_mul_hvSum_le {k : ℕ} (parameter : PublicParameter) (root : Digest) (cache : QueryCache HashSpec)
     (trace : SigningCacheTrace) :
-    landing * hvSum parameter cache trace ≤
-      landing ^ 2 * F3 pReal Q (nCount parameter cache trace) (vCount parameter cache trace) k := by
-  set n := nCount parameter cache trace
-  set v := vCount parameter cache trace
-  have h1 : landing * hvSum parameter cache trace ≤
-      landing * ((∑ e, V (frozen cache trace e) parameter e * C (frozen cache trace e) parameter e : ℕ) : ℝ≥0∞) +
-        (1 - landing) * ((∑ e, V (frozen cache trace e) parameter e * V (frozen cache trace e) parameter e : ℕ) :
+    landing * hvSum parameter root cache trace ≤
+      landing ^ 2 * F3 pReal Q (nCount parameter root cache trace) (vCount parameter root cache trace) k := by
+  set n := nCount parameter root cache trace
+  set v := vCount parameter root cache trace
+  have h1 : landing * hvSum parameter root cache trace ≤
+      landing * ((∑ e, V (frozen cache trace e) parameter root e * C (frozen cache trace e) parameter root e : ℕ) : ℝ≥0∞) +
+        (1 - landing) * ((∑ e, V (frozen cache trace e) parameter root e * V (frozen cache trace e) parameter root e : ℕ) :
           ℝ≥0∞) := by
     unfold hvSum
     push_cast
     rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun e _ => ?_
-    calc landing * ((V (frozen cache trace e) parameter e : ℝ≥0∞) * H (frozen cache trace e) parameter e) =
-          V (frozen cache trace e) parameter e * (landing * H (frozen cache trace e) parameter e) := by ring
-      _ ≤ V (frozen cache trace e) parameter e * (landing * C (frozen cache trace e) parameter e +
-            V (frozen cache trace e) parameter e * (1 - landing)) := mul_le_mul' le_rfl landing_mul_H_le
+    calc landing * ((V (frozen cache trace e) parameter root e : ℝ≥0∞) * H (frozen cache trace e) parameter root e) =
+          V (frozen cache trace e) parameter root e * (landing * H (frozen cache trace e) parameter root e) := by ring
+      _ ≤ V (frozen cache trace e) parameter root e * (landing * C (frozen cache trace e) parameter root e +
+            V (frozen cache trace e) parameter root e * (1 - landing)) := mul_le_mul' le_rfl landing_mul_H_le
       _ = _ := by ring
-  have hVC : (∑ e, V (frozen cache trace e) parameter e * C (frozen cache trace e) parameter e) ≤ v * n := by
-    refine (Finset.sum_le_sum fun e _ => Nat.mul_le_mul_left (V (frozen cache trace e) parameter e) ?_).trans
+  have hVC : (∑ e, V (frozen cache trace e) parameter root e * C (frozen cache trace e) parameter root e) ≤ v * n := by
+    refine (Finset.sum_le_sum fun e _ => Nat.mul_le_mul_left (V (frozen cache trace e) parameter root e) ?_).trans
       (Finset.sum_mul _ _ _).symm.le
-    exact Finset.single_le_sum (f := fun e => C (frozen cache trace e) parameter e) (fun _ _ => Nat.zero_le _)
+    exact Finset.single_le_sum (f := fun e => C (frozen cache trace e) parameter root e) (fun _ _ => Nat.zero_le _)
       (Finset.mem_univ e)
-  have hVV : (∑ e, V (frozen cache trace e) parameter e * V (frozen cache trace e) parameter e) ≤ v * v := by
-    refine (Finset.sum_le_sum fun e _ => Nat.mul_le_mul_left (V (frozen cache trace e) parameter e) ?_).trans
+  have hVV : (∑ e, V (frozen cache trace e) parameter root e * V (frozen cache trace e) parameter root e) ≤ v * v := by
+    refine (Finset.sum_le_sum fun e _ => Nat.mul_le_mul_left (V (frozen cache trace e) parameter root e) ?_).trans
       (Finset.sum_mul _ _ _).symm.le
-    exact Finset.single_le_sum (f := fun e => V (frozen cache trace e) parameter e) (fun _ _ => Nat.zero_le _)
+    exact Finset.single_le_sum (f := fun e => V (frozen cache trace e) parameter root e) (fun _ _ => Nat.zero_le _)
       (Finset.mem_univ e)
   refine h1.trans ?_
-  calc landing * ((∑ e, V (frozen cache trace e) parameter e * C (frozen cache trace e) parameter e : ℕ) : ℝ≥0∞) +
-        (1 - landing) * ((∑ e, V (frozen cache trace e) parameter e * V (frozen cache trace e) parameter e : ℕ) :
+  calc landing * ((∑ e, V (frozen cache trace e) parameter root e * C (frozen cache trace e) parameter root e : ℕ) : ℝ≥0∞) +
+        (1 - landing) * ((∑ e, V (frozen cache trace e) parameter root e * V (frozen cache trace e) parameter root e : ℕ) :
           ℝ≥0∞) ≤ landing * ((v * n : ℕ) : ℝ≥0∞) + (1 - landing) * ((v * v : ℕ) : ℝ≥0∞) := by
         gcongr
     _ = ENNReal.ofReal (pReal * v * n + (1 - pReal) * v ^ 2) := by
@@ -2510,48 +2321,48 @@ theorem landing_mul_hvSum_le {k : ℕ} (parameter : PublicParameter) (cache : Qu
 
 /-! ### `f4`: the post-signing collision -/
 
-noncomputable def worldSigned (parameter : PublicParameter) (trace : SigningCacheTrace) :
+noncomputable def worldSigned (parameter : PublicParameter) (root : Digest) (trace : SigningCacheTrace) :
     OracleWorld.Domain → ℝ≥0∞
-  | .inr x => signedInd parameter x trace
+  | .inr x => signedInd parameter root x trace
   | _ => 0
 
-theorem worldSigned_inr (parameter : PublicParameter) (trace : SigningCacheTrace) (x : HashInput) :
-    worldSigned parameter trace (.inr x) = signedInd parameter x trace := rfl
+theorem worldSigned_inr (parameter : PublicParameter) (root : Digest) (trace : SigningCacheTrace) (x : HashInput) :
+    worldSigned parameter root trace (.inr x) = signedInd parameter root x trace := rfl
 
-theorem worldSigned_inl (parameter : PublicParameter) (trace : SigningCacheTrace) (n : ℕ) :
-    worldSigned parameter trace (.inl n) = 0 := rfl
+theorem worldSigned_inl (parameter : PublicParameter) (root : Digest) (trace : SigningCacheTrace) (n : ℕ) :
+    worldSigned parameter root trace (.inl n) = 0 := rfl
 
-theorem postPot_romImpl (parameter : PublicParameter) (trace : SigningCacheTrace) (w : OracleWorld.Domain)
+theorem postPot_romImpl (parameter : PublicParameter) (root : Digest) (trace : SigningCacheTrace) (w : OracleWorld.Domain)
     (cache : QueryCache HashSpec) :
-    ∑' r, Pr{let x ← (romImpl w).run cache}[x = r] * postPot parameter trace r.2 ≤
-      postPot parameter trace cache + worldSigned parameter trace w * N⁻¹ := by
+    ∑' r, Pr{let x ← (romImpl w).run cache}[x = r] * postPot parameter root trace r.2 ≤
+      postPot parameter root trace cache + worldSigned parameter root trace w * N⁻¹ := by
   cases w with
   | inl n =>
-      rw [romImpl_expect_unif n cache (postPot parameter trace)]
+      rw [romImpl_expect_unif n cache (postPot parameter root trace)]
       exact le_self_add
   | inr x =>
       cases hc : cache x with
       | some o =>
-          rw [romImpl_expect_cached hc (postPot parameter trace)]
+          rw [romImpl_expect_cached hc (postPot parameter root trace)]
           exact le_self_add
       | none =>
-          rw [romImpl_expect_fresh hc (postPot parameter trace), worldSigned_inr]
+          rw [romImpl_expect_fresh hc (postPot parameter root trace), worldSigned_inr]
           exact postPot_fresh hc
 
-theorem worldSigned_le (parameter : PublicParameter) (trace : SigningCacheTrace) (w : OracleWorld.Domain) :
-    worldSigned parameter trace w ≤ if CappedEncodingMonitor.IsEncodingHashQuery parameter w then 1 else 0 := by
+theorem worldSigned_le (parameter : PublicParameter) (root : Digest) (trace : SigningCacheTrace) (w : OracleWorld.Domain) :
+    worldSigned parameter root trace w ≤ if CappedEncodingMonitor.IsEncodingHashQuery parameter root w then 1 else 0 := by
   cases w with
   | inl n => exact zero_le
   | inr x =>
       rw [worldSigned_inr]
       unfold signedInd
-      cases hd : dec parameter x with
+      cases hd : dec parameter root x with
       | none => exact zero_le
       | some p =>
-          have hx := dec_eq_some parameter hd
-          have henc : CappedEncodingMonitor.IsEncodingHashQuery parameter (.inr x) := by
-            have h := encodingInputLeafIndex?_encodingInput parameter p.1 p.2
-            have h' : encodingInputLeafIndex? parameter x = some p.1 := by rw [hx]; exact h
+          have hx := dec_eq_some parameter root hd
+          have henc : CappedEncodingMonitor.IsEncodingHashQuery parameter root (.inr x) := by
+            have h := encodingInputLeafIndex?_encodingInput parameter root p.1 p.2
+            have h' : encodingInputLeafIndex? parameter root x = some p.1 := by rw [hx]; exact h
             rw [CappedEncodingMonitor.IsEncodingHashQuery_inr, h']
             rfl
           rw [ite_eq_left henc, Option.elim_some]
@@ -2562,10 +2373,10 @@ theorem worldSigned_le (parameter : PublicParameter) (trace : SigningCacheTrace)
 theorem N_mul_N_mul_inv (a : ℝ≥0∞) : N * N * (a * N⁻¹) = N * a := by
   rw [mul_comm a, mul_assoc, ← mul_assoc N N⁻¹ a, N_mul_inv, one_mul]
 
-noncomputable def f4 (s : State) : ℝ≥0∞ := N * N * postPot secretKey.parameter s.1.2 s.1.1
+noncomputable def f4 (s : State) : ℝ≥0∞ := N * N * postPot secretKey.parameter secretKey.root s.1.2 s.1.1
 
 noncomputable def cost4 (input : (OracleWorld + SigningSpec).Domain) (s : State) : ℝ≥0∞ :=
-  N * onHash (fun x s => signedInd secretKey.parameter x s.1.2) input s
+  N * onHash (fun x s => signedInd secretKey.parameter secretKey.root x s.1.2) input s
 
 theorem f4_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
     ∑' r, Pr{let x ← (impl publicKey secretKey input).run s}[x = r] * f4 secretKey r.2 ≤
@@ -2574,13 +2385,13 @@ theorem f4_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
   cases input with
   | inl w =>
       rw [expect_world]
-      calc _ = N * N * ∑' r, Pr{let x ← (romImpl w).run cache}[x = r] * postPot secretKey.parameter trace r.2 := by
+      calc _ = N * N * ∑' r, Pr{let x ← (romImpl w).run cache}[x = r] * postPot secretKey.parameter secretKey.root trace r.2 := by
             rw [← ENNReal.tsum_mul_left]
             refine tsum_congr fun r => ?_
             rw [mul_left_comm]
             rfl
-        _ ≤ N * N * (postPot secretKey.parameter trace cache + worldSigned secretKey.parameter trace w * N⁻¹) :=
-            mul_le_mul' le_rfl (postPot_romImpl _ _ _ _)
+        _ ≤ N * N * (postPot secretKey.parameter secretKey.root trace cache + worldSigned secretKey.parameter secretKey.root trace w * N⁻¹) :=
+            mul_le_mul' le_rfl (postPot_romImpl _ _ _ _ _)
         _ = f4 secretKey ((cache, trace), k) + cost4 secretKey (.inl w) ((cache, trace), k) := by
             rw [mul_add, N_mul_N_mul_inv, f4, cost4]
             cases w with
@@ -2614,20 +2425,20 @@ open Partner
 local notation "N" => ((2 ^ digestBits : ℕ) : ℝ≥0∞)
 
 variable (publicKey : PublicKey) (secretKey : SecretKey) {cache0 : QueryCache HashSpec}
-  (hc0 : ∀ e y, cache0 (input secretKey.parameter e y) = none)
+  (hc0 : ∀ e y, cache0 (input secretKey.parameter secretKey.root e y) = none)
 
 section Initial
 
 include hc0
 
-theorem C_initial (e : LeafIndex) : C cache0 secretKey.parameter e = 0 := by
+theorem C_initial (e : LeafIndex) : C cache0 secretKey.parameter secretKey.root e = 0 := by
   unfold C
   rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
   intro y _ h
   rw [hc0] at h
   exact Bool.false_ne_true h
 
-theorem V_initial (e : LeafIndex) : V cache0 secretKey.parameter e = 0 := by
+theorem V_initial (e : LeafIndex) : V cache0 secretKey.parameter secretKey.root e = 0 := by
   classical
   unfold V
   rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
@@ -2635,7 +2446,7 @@ theorem V_initial (e : LeafIndex) : V cache0 secretKey.parameter e = 0 := by
   rw [hc0] at ho
   cases ho
 
-theorem Φ_initial (e : LeafIndex) : Φ cache0 secretKey.parameter e = 0 := by
+theorem Φ_initial (e : LeafIndex) : Φ cache0 secretKey.parameter secretKey.root e = 0 := by
   unfold Φ
   refine Finset.sum_eq_zero fun y _ => ite_eq_right ?_
   rintro ⟨o, ho, -⟩
@@ -2654,7 +2465,7 @@ theorem f2_initial : f2 secretKey ((cache0, []), 0) = 0 := by
     rw [show frozen cache0 [] e = cache0 from rfl, V_initial secretKey hc0, Nat.cast_zero, zero_mul]
 
 theorem counts_initial :
-    nCount secretKey.parameter cache0 [] = 0 ∧ vCount secretKey.parameter cache0 [] = 0 :=
+    nCount secretKey.parameter secretKey.root cache0 [] = 0 ∧ vCount secretKey.parameter secretKey.root cache0 [] = 0 :=
   ⟨Finset.sum_eq_zero fun e _ => C_initial secretKey hc0 e,
     Finset.sum_eq_zero fun e _ => V_initial secretKey hc0 e⟩
 
@@ -2669,7 +2480,7 @@ theorem inv_initial : Inv secretKey ((cache0, []), 0) := by
 
 end Initial
 
-theorem postPot_nil (cache : QueryCache HashSpec) : postPot secretKey.parameter [] cache = 0 := by
+theorem postPot_nil (cache : QueryCache HashSpec) : postPot secretKey.parameter secretKey.root [] cache = 0 := by
   unfold postPot
   rw [ite_eq_right]
   rintro ⟨-, e, entry, h, -⟩
@@ -2677,11 +2488,11 @@ theorem postPot_nil (cache : QueryCache HashSpec) : postPot secretKey.parameter 
 
 /-- The adversary's fresh encoding queries at unsigned leaf indices. -/
 noncomputable def openCost : (OracleWorld + SigningSpec).Domain → State → ℝ≥0∞ :=
-  onHash fun x s => openInd secretKey.parameter x s.1.1 s.1.2
+  onHash fun x s => openInd secretKey.parameter secretKey.root x s.1.1 s.1.2
 
 /-- The adversary's encoding queries at signed leaf indices. -/
 noncomputable def signedCost : (OracleWorld + SigningSpec).Domain → State → ℝ≥0∞ :=
-  onHash fun x s => signedInd secretKey.parameter x s.1.2
+  onHash fun x s => signedInd secretKey.parameter secretKey.root x s.1.2
 
 include hc0 in
 /-- **Before signing.** -/
@@ -2712,7 +2523,8 @@ theorem preBad_le {α : Type _} (Q : ℕ) (hQ : Q ≤ 2 ^ 143) (computation : Or
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left]
     refine tsum_le_tsum fun r => ?_
     rw [mul_left_comm, mul_left_comm (landing ^ 2)]
-    exact mul_le_mul' le_rfl (landing_mul_hvSum_le Q (k := r.2.2) secretKey.parameter r.2.1.1 r.2.1.2)
+    exact mul_le_mul' le_rfl (landing_mul_hvSum_le Q (k := r.2.2) secretKey.parameter secretKey.root r.2.1.1
+      r.2.1.2)
   have h3 : expectedFinal I (f3 secretKey Q) computation s0 ≤
       ENNReal.ofReal (momentA pReal Q) * expectedSimulatedCost I (openCost secretKey) computation s0 := by
     refine (expectedFinal_le I (inv_step publicKey secretKey) (f3 secretKey Q) (cost3 secretKey Q)
@@ -2736,23 +2548,23 @@ theorem preBad_le {α : Type _} (Q : ℕ) (hQ : Q ≤ 2 ^ 143) (computation : Or
 probability `2^-144`. -/
 theorem postPot_final_le {β : Type _} (trace : SigningCacheTrace) (computation : OracleComp OracleWorld β)
     (cache : QueryCache HashSpec) :
-    ∑' y, Pr{let x ← (simulateQ romImpl computation).run cache}[x = y] * (N * N * postPot secretKey.parameter trace y.2) ≤
-      N * N * postPot secretKey.parameter trace cache +
+    ∑' y, Pr{let x ← (simulateQ romImpl computation).run cache}[x = y] * (N * N * postPot secretKey.parameter secretKey.root trace y.2) ≤
+      N * N * postPot secretKey.parameter secretKey.root trace cache +
         N * expectedSimulatedQueryCount romImpl
-          (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter) computation cache := by
+          (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter secretKey.root) computation cache := by
   refine (expectedFinal_le romImpl (Inv := fun _ => True) (fun _ _ _ _ _ => trivial)
-    (fun c => N * N * postPot secretKey.parameter trace c)
-    (fun w _ => N * worldSigned secretKey.parameter trace w) (fun w c _ => ?_) computation cache trivial).trans ?_
-  · calc _ = N * N * ∑' r, Pr{let x ← (romImpl w).run c}[x = r] * postPot secretKey.parameter trace r.2 := by
+    (fun c => N * N * postPot secretKey.parameter secretKey.root trace c)
+    (fun w _ => N * worldSigned secretKey.parameter secretKey.root trace w) (fun w c _ => ?_) computation cache trivial).trans ?_
+  · calc _ = N * N * ∑' r, Pr{let x ← (romImpl w).run c}[x = r] * postPot secretKey.parameter secretKey.root trace r.2 := by
           rw [← ENNReal.tsum_mul_left]
           exact tsum_congr fun r => mul_left_comm _ _ _
-      _ ≤ N * N * (postPot secretKey.parameter trace c + worldSigned secretKey.parameter trace w * N⁻¹) :=
-          mul_le_mul' le_rfl (postPot_romImpl _ _ _ _)
+      _ ≤ N * N * (postPot secretKey.parameter secretKey.root trace c + worldSigned secretKey.parameter secretKey.root trace w * N⁻¹) :=
+          mul_le_mul' le_rfl (postPot_romImpl _ _ _ _ _)
       _ = _ := by rw [mul_add, N_mul_N_mul_inv]
   · refine add_le_add le_rfl ?_
     rw [expectedSimulatedCost_const_mul, ← expectedSimulatedCost_indicator]
     exact mul_le_mul' le_rfl (expectedSimulatedCost_mono romImpl
-      (fun w _ => worldSigned_le secretKey.parameter trace w) computation cache)
+      (fun w _ => worldSigned_le secretKey.parameter secretKey.root trace w) computation cache)
 
 theorem momentA_le_N {Q : ℕ} (hQ : Q < 2 ^ 143) : ENNReal.ofReal (momentA pReal Q) ≤ N := by
   have hd : digestBits = 144 := rfl
@@ -2770,7 +2582,7 @@ theorem momentA_le_N {Q : ℕ} (hQ : Q < 2 ^ 143) : ENNReal.ofReal (momentA pRea
 
 theorem openCost_add_signedCost_le (input : (OracleWorld + SigningSpec).Domain) (s : State) :
     openCost secretKey input s + signedCost secretKey input s ≤
-      if IsAdvEncoding secretKey.parameter input then 1 else 0 := by
+      if IsAdvEncoding secretKey.parameter secretKey.root input then 1 else 0 := by
   rcases input with (n | x) | request
   · rw [openCost, signedCost, onHash_unif, onHash_unif, add_zero]; exact zero_le
   · rw [openCost, signedCost, onHash_hash, onHash_hash]
@@ -2779,11 +2591,11 @@ theorem openCost_add_signedCost_le (input : (OracleWorld + SigningSpec).Domain) 
     · exact le_rfl
     · exfalso
       obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hd
-      have h := encodingInputLeafIndex?_encodingInput secretKey.parameter p.1 p.2
-      have h' : encodingInputLeafIndex? secretKey.parameter x = some p.1 := by
-        rw [dec_eq_some secretKey.parameter hp]; exact h
+      have h := encodingInputLeafIndex?_encodingInput secretKey.parameter secretKey.root p.1 p.2
+      have h' : encodingInputLeafIndex? secretKey.parameter secretKey.root x = some p.1 := by
+        rw [dec_eq_some secretKey.parameter secretKey.root hp]; exact h
       apply henc
-      change (encodingInputLeafIndex? secretKey.parameter x).isSome
+      change (encodingInputLeafIndex? secretKey.parameter secretKey.root x).isSome
       rw [h']
       rfl
     · exact zero_le
@@ -2797,23 +2609,24 @@ theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 14
     (hover : expectedSimulatedCost (impl publicKey secretKey) (overBudget Q) computation ((cache0, []), 0) = 0) :
     N * N * Pr{let y ← ((simulateQ (impl publicKey secretKey) computation).run ((cache0, []), 0) >>= fun r =>
         (fun v => (r, v)) <$> (simulateQ romImpl (cont r.1)).run r.2.1.1)}[y.1.2.1.2.leafIndices.Nodup ∧
-        (PreBad secretKey y.1.2.1.2 ∨ PostBad secretKey.parameter y.1.2.1.2 y.2.2)] ≤
+        (PreBad secretKey y.1.2.1.2 ∨ PostBad secretKey.parameter secretKey.root y.1.2.1.2 y.2.2)] ≤
       N * (expectedSimulatedCost (impl publicKey secretKey)
-          (fun input _ => if IsAdvEncoding secretKey.parameter input then 1 else 0) computation ((cache0, []), 0) +
+          (fun input _ => if IsAdvEncoding secretKey.parameter secretKey.root input then 1 else 0) computation ((cache0, []), 0) +
         ∑' y, Pr{let x ← ((simulateQ romImpl (simulateQ (cappedSourceUnloggedMappedAdversaryImpl publicKey
           secretKey) computation)).run cache0)}[x = y] *
-          expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter)
+          expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter secretKey.root)
             (cont y.1) y.2) := by
   classical
   set s0 : State := ((cache0, []), 0)
   set I := impl publicKey secretKey
   set run := (simulateQ I computation).run s0
   set P := secretKey.parameter
+  set R := secretKey.root
   set Ecount := fun (r : α × State) =>
-    expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery P) (cont r.1) r.2.1.1
+    expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery P R) (cont r.1) r.2.1.1
   -- the event against the two potentials
   have hsplit : N * N * Pr{let y ← run >>= fun r => (fun v => (r, v)) <$> (simulateQ romImpl (cont r.1)).run r.2.1.1}[y.1.2.1.2.leafIndices.Nodup ∧
-        (PreBad secretKey y.1.2.1.2 ∨ PostBad P y.1.2.1.2 y.2.2)] ≤
+        (PreBad secretKey y.1.2.1.2 ∨ PostBad P R y.1.2.1.2 y.2.2)] ≤
       ∑' r, Pr{let x ← run}[x = r] * (N * N * (if PreBad secretKey r.2.1.2 then 1 else 0) +
         (f4 secretKey r.2 + N * Ecount r)) := by
     rw [OracleComp.prEvent_bind_eq_tsum, ← ENNReal.tsum_mul_left]
@@ -2822,13 +2635,13 @@ theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 14
     refine mul_le_mul' le_rfl ?_
     rw [prEvent_map, OracleComp.prEvent_eq_tsum_ite, ← ENNReal.tsum_mul_left]
     calc ∑' v, N * N * (if (fun y : (α × State) × (β × QueryCache HashSpec) => y.1.2.1.2.leafIndices.Nodup ∧
-            (PreBad secretKey y.1.2.1.2 ∨ PostBad P y.1.2.1.2 y.2.2)) ((fun v => (r, v)) v) then
+            (PreBad secretKey y.1.2.1.2 ∨ PostBad P R y.1.2.1.2 y.2.2)) ((fun v => (r, v)) v) then
             Pr{let x ← (simulateQ romImpl (cont r.1)).run r.2.1.1}[x = v] else 0) ≤
           ∑' v, Pr{let x ← (simulateQ romImpl (cont r.1)).run r.2.1.1}[x = v] *
-            (N * N * (if PreBad secretKey r.2.1.2 then 1 else 0) + N * N * postPot P r.2.1.2 v.2) := by
+            (N * N * (if PreBad secretKey r.2.1.2 then 1 else 0) + N * N * postPot P R r.2.1.2 v.2) := by
           refine tsum_le_tsum fun v => ?_
           dsimp only
-          by_cases h1 : r.2.1.2.leafIndices.Nodup ∧ (PreBad secretKey r.2.1.2 ∨ PostBad P r.2.1.2 v.2)
+          by_cases h1 : r.2.1.2.leafIndices.Nodup ∧ (PreBad secretKey r.2.1.2 ∨ PostBad P R r.2.1.2 v.2)
           · rw [ite_eq_left h1, mul_comm]
             refine mul_le_mul' le_rfl ?_
             by_cases h2 : PreBad secretKey r.2.1.2
@@ -2839,11 +2652,11 @@ theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 14
           · rw [ite_eq_right h1, mul_zero]; exact zero_le
       _ = (∑' v, Pr{let x ← (simulateQ romImpl (cont r.1)).run r.2.1.1}[x = v]) *
               (N * N * (if PreBad secretKey r.2.1.2 then 1 else 0)) +
-            ∑' v, Pr{let x ← (simulateQ romImpl (cont r.1)).run r.2.1.1}[x = v] * (N * N * postPot P r.2.1.2 v.2) := by
+            ∑' v, Pr{let x ← (simulateQ romImpl (cont r.1)).run r.2.1.1}[x = v] * (N * N * postPot P R r.2.1.2 v.2) := by
           simp_rw [mul_add]
           rw [tsum_add, ENNReal.tsum_mul_right]
       _ ≤ 1 * (N * N * (if PreBad secretKey r.2.1.2 then 1 else 0)) +
-            (N * N * postPot P r.2.1.2 r.2.1.1 + N * Ecount r) :=
+            (N * N * postPot P R r.2.1.2 r.2.1.1 + N * Ecount r) :=
           add_le_add (mul_le_mul' (OracleComp.tsum_prEvent_le_one _) le_rfl)
             (postPot_final_le secretKey r.2.1.2 (cont r.1) r.2.1.1)
       _ = _ := by rw [one_mul]; rfl
@@ -2856,13 +2669,13 @@ theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 14
     rfl
   have hadv : expectedSimulatedCost I (openCost secretKey) computation s0 +
       expectedSimulatedCost I (signedCost secretKey) computation s0 ≤
-      expectedSimulatedCost I (fun input _ => if IsAdvEncoding P input then 1 else 0) computation s0 := by
+      expectedSimulatedCost I (fun input _ => if IsAdvEncoding P R input then 1 else 0) computation s0 := by
     rw [← expectedSimulatedCost_add]
     exact expectedSimulatedCost_mono I (openCost_add_signedCost_le secretKey) computation s0
   have hcont : ∑' r, Pr{let x ← run}[x = r] * Ecount r =
       ∑' y, Pr{let x ← ((simulateQ romImpl (simulateQ (cappedSourceUnloggedMappedAdversaryImpl publicKey secretKey)
         computation)).run cache0)}[x = y] *
-        expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery P) (cont y.1) y.2 := by
+        expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery P R) (cont y.1) y.2 := by
     rw [← impl_run_proj, OracleComp.tsum_prEvent_map_mul]
   refine hsplit.trans ?_
   calc ∑' r, Pr{let x ← run}[x = r] * (N * N * (if PreBad secretKey r.2.1.2 then 1 else 0) +
@@ -2908,7 +2721,7 @@ namespace XmssSecurity
 /-- Every signature selected an input whose initially cached digest, if any, is valid. -/
 def SigningCacheTrace.SelectedValid (secretKey : SecretKey) (trace : SigningCacheTrace) : Prop :=
   ∀ entry ∈ trace, ∀ signature, entry.signature = some signature → ∀ o,
-    entry.initialCache (Concrete.CacheView.encodingInput secretKey.parameter entry.request.leafIndex
+    entry.initialCache (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root entry.request.leafIndex
       (entry.request.message, signature.randomness)) = some o →
     TargetSum.ValidDigest (truncateHash o)
 
@@ -2970,7 +2783,7 @@ theorem cachedSelection_event_le (adversary : Adversary) (publicKey : PublicKey)
     (hevent : WinningOutcomeBadEventOccurs x.2.1 x.1 .encoding ∧
       ∃ entry ∈ x.2.2, entry.CachedSelectionCollision x.1.secretKey x.2.1) :
     x.2.2.leafIndices.Nodup ∧
-      (PreBad secretKey x.2.2 ∨ PostBad secretKey.parameter x.2.2 x.2.1) := by
+      (PreBad secretKey x.2.2 ∨ PostBad secretKey.parameter secretKey.root x.2.2 x.2.1) := by
   obtain ⟨hsk, hlog, hle, -⟩ :=
     cappedDetailedGameAfterKeygenWithSigningTrace_invariants adversary publicKey secretKey initialCache x hx
   have hpres := cappedDetailedGameAfterKeygenWithSigningTrace_preservesOtherValidEncodingInputs
@@ -2988,7 +2801,7 @@ theorem cachedSelection_event_le (adversary : Adversary) (publicKey : PublicKey)
   have hfirst := first_of_nodup hnodup hentry
   refine ⟨hnodup, ?_⟩
   cases hz0 : entry.initialCache
-      (Concrete.CacheView.encodingInput secretKey.parameter entry.request.leafIndex z) with
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root entry.request.leafIndex z) with
   | some o =>
       have hoo' : oo = o := Option.some.inj (hoo.symm.trans ((hle entry hentry).1 hz0))
       subst hoo'
@@ -2996,22 +2809,22 @@ theorem cachedSelection_event_le (adversary : Adversary) (publicKey : PublicKey)
   | none =>
       refine Or.inr ⟨entry.request.leafIndex, entry, hfirst, signature, so, z, oo, hs, hso, ?_, hoo, ht⟩
       cases hlocal : entry.finalCache
-          (Concrete.CacheView.encodingInput secretKey.parameter entry.request.leafIndex z) with
+          (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root entry.request.leafIndex z) with
       | none => exact hlocal
       | some o3 =>
           have houtput : o3 = oo := Option.some.inj (((hle entry hentry).2 hlocal).symm.trans hoo)
           have hvalid := hsel entry hentry signature hs so hso
           obtain ⟨encoding, hdecode⟩ := hvalid
           have hdecodeLocal : TargetSum.decodeDigest
-              (Concrete.CacheView.encodingHash entry.finalCache secretKey.parameter
+              (Concrete.CacheView.encodingHash entry.finalCache secretKey.parameter secretKey.root
                 entry.request.leafIndex z) = some encoding := by
             rw [Concrete.CacheView.encodingHash, Concrete.CacheView.digestAt_eq_of_cache_eq_some hlocal,
               houtput, ← ht]
             exact hdecode
-          have hne : Concrete.CacheView.encodingInput secretKey.parameter entry.request.leafIndex
+          have hne : Concrete.CacheView.encodingInput secretKey.parameter secretKey.root entry.request.leafIndex
               (entry.request.message, signature.randomness) ≠
-              Concrete.CacheView.encodingInput secretKey.parameter entry.request.leafIndex z := fun h =>
-            hz (Concrete.CacheView.encodingInput_injective _ _ h).symm
+              Concrete.CacheView.encodingInput secretKey.parameter secretKey.root entry.request.leafIndex z := fun h =>
+            hz (Concrete.CacheView.encodingInput_injective _ _ _ h).symm
           have hnone := hpres entry hentry signature hs entry.request.leafIndex z encoding hdecodeLocal hne hz0
           rw [hlocal] at hnone
           cases hnone
@@ -3104,12 +2917,12 @@ theorem isQueryBoundP_liftM_probComp_zero {α : Type} (computation : ProbComp α
 
 theorem precomputedSignAttempt_zero (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
     (randomness : Randomness) (p : OracleWorld.Domain → Prop) [DecidablePred p]
-    (henc : ∀ payload, ¬p (.inr (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload))) :
+    (henc : ∀ payload, ¬p (.inr (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload))) :
     IsQueryBoundP (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
       OracleComp HashSpec (Option Signature)) : OracleComp OracleWorld _) p 0 := by
   have hhash : IsQueryBoundP (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
       OracleComp HashSpec (Option Signature)) (fun x => p (.inr x)) 0 := by
-    unfold Concrete.precomputedSignAttempt Concrete.encodingHash Concrete.tweakableHash Concrete.oracleHash
+    unfold Concrete.precomputedSignAttempt Concrete.encodingHash Concrete.oracleHash
     rw [HasQuery.instOfMonadLift_query, bind_assoc, isQueryBoundP_query_bind_iff]
     refine ⟨Or.inl (henc (message, randomness)), fun u => ?_⟩
     simp only [pure_bind]
@@ -3118,7 +2931,7 @@ theorem precomputedSignAttempt_zero (secretKey : SecretKey) (leafIndex : LeafInd
 
 theorem precomputedSignBoundedAttempts_zero (secretKey : SecretKey) (leafIndex : LeafIndex)
     (message : Message) (base : Randomness) (p : OracleWorld.Domain → Prop) [DecidablePred p]
-    (henc : ∀ payload, ¬p (.inr (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload))) :
+    (henc : ∀ payload, ¬p (.inr (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload))) :
     ∀ attempts trial, IsQueryBoundP (Concrete.precomputedSignBoundedAttempts secretKey leafIndex message
       base attempts trial) p 0
   | 0, _ => isQueryBoundP_pure _ _ _
@@ -3132,7 +2945,7 @@ theorem precomputedSignBoundedAttempts_zero (secretKey : SecretKey) (leafIndex :
 /-- The model signer makes no query outside its leaf index's encoding inputs. -/
 theorem precomputedCappedSign_zero (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
     (p : OracleWorld.Domain → Prop) [DecidablePred p] (hunif : ∀ n, ¬p (.inl n))
-    (henc : ∀ payload, ¬p (.inr (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload))) :
+    (henc : ∀ payload, ¬p (.inr (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload))) :
     IsQueryBoundP (Concrete.precomputedCappedSign secretKey leafIndex message) p 0 := by
   rw [Concrete.precomputedCappedSign]
   exact isQueryBoundP_bind_zero _ _ (isQueryBoundP_liftM_probComp_zero _ p hunif) fun base =>
@@ -3224,11 +3037,11 @@ end Ghost
 noncomputable def ownDigestTerm (adversary : Adversary)
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec) : ℝ≥0∞ :=
   expectedSimulatedCost (Ghost.impl keyResult.1.1 keyResult.1.2)
-      (fun input _ => if Ghost.IsAdvEncoding keyResult.1.2.parameter input then 1 else 0)
+      (fun input _ => if Ghost.IsAdvEncoding keyResult.1.2.parameter keyResult.1.2.root input then 1 else 0)
       (adversary.main keyResult.1.1) ((keyResult.2, []), 0) +
     ∑' y, Pr{let x ← ((simulateQ romImpl (simulateQ (cappedSourceUnloggedMappedAdversaryImpl keyResult.1.1
       keyResult.1.2) (adversary.main keyResult.1.1))).run keyResult.2)}[x = y] *
-      expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery keyResult.1.2.parameter)
+      expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery keyResult.1.2.parameter keyResult.1.2.root)
         (verifyCont keyResult.1.1 y.1) y.2
 
 open Ghost in
@@ -3250,7 +3063,7 @@ theorem capped_cachedSelection_le (q : Nat) (adversary : Adversary)
   · rw [mul_assoc]
     refine mul_le_mul' le_rfl ?_
     obtain ⟨⟨publicKey, secretKey⟩, cache0⟩ := keyResult
-    have hc0 : ∀ e y, cache0 (Partner.input secretKey.parameter e y) = none := fun e y =>
+    have hc0 : ∀ e y, cache0 (Partner.input secretKey.parameter secretKey.root e y) = none := fun e y =>
       Concrete.precomputedKeygen_cache_none_encodingInput _ (by simpa [Concrete.scheme] using hkey) e y
     have hcore := Ghost.collision_le_core publicKey secretKey hc0 _ hq (adversary.main publicKey)
       (verifyCont publicKey)
@@ -3294,22 +3107,22 @@ theorem sign_structural_zero (keyResult : (PublicKey × SecretKey) × QueryCache
 
 theorem advEncoding_add_structural_le (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
     (input : (OracleWorld + SigningSpec).Domain) :
-    ((if Ghost.IsAdvEncoding keyResult.1.2.parameter input then 1 else 0) +
+    ((if Ghost.IsAdvEncoding keyResult.1.2.parameter keyResult.1.2.root input then 1 else 0) +
       (if OnWorld (StructuralQuery keyResult) input then 1 else 0) : ℝ≥0∞) ≤
       if IsAdvHashAction input then 1 else 0 := by
   rcases input with (n | x) | request
-  · rw [ite_eq_right (show ¬Ghost.IsAdvEncoding _ (.inl (.inl n)) from id),
+  · rw [ite_eq_right (show ¬Ghost.IsAdvEncoding _ _ (.inl (.inl n)) from id),
       ite_eq_right (show ¬OnWorld (StructuralQuery keyResult) (.inl (.inl n)) from id), zero_add]
     exact zero_le
   · rw [ite_eq_left (show IsAdvHashAction (.inl (.inr x) : (OracleWorld + SigningSpec).Domain) from rfl)]
     have hdisj := encodingHashQuery_structuralQuery_disjoint keyResult.1.2 keyResult.2 (.inr x)
-    by_cases henc : Ghost.IsAdvEncoding keyResult.1.2.parameter (.inl (.inr x))
+    by_cases henc : Ghost.IsAdvEncoding keyResult.1.2.parameter keyResult.1.2.root (.inl (.inr x))
     · have hstr : ¬OnWorld (StructuralQuery keyResult) (.inl (.inr x) : (OracleWorld + SigningSpec).Domain) :=
         fun h => hdisj ⟨henc, h⟩
       rw [ite_eq_left henc, ite_eq_right hstr, add_zero]
     · rw [ite_eq_right henc, zero_add]
       split <;> simp
-  · rw [ite_eq_right (show ¬Ghost.IsAdvEncoding _ (.inr request) from id),
+  · rw [ite_eq_right (show ¬Ghost.IsAdvEncoding _ _ (.inr request) from id),
       ite_eq_right (show ¬OnWorld (StructuralQuery keyResult) (.inr request) from id), zero_add]
     exact zero_le
 
@@ -3331,7 +3144,7 @@ theorem ownDigestTerm_add_structural_le (q : Nat) (adversary : Adversary) (hown 
     (StructuralQuery ((publicKey, secretKey), cache0))
     (fun request cache => sign_structural_zero ((publicKey, secretKey), cache0) request cache)
     (adversary.main publicKey) cache0 [] 0
-  have hadv : expectedSimulatedCost I (fun input _ => if Ghost.IsAdvEncoding secretKey.parameter input then 1 else 0)
+  have hadv : expectedSimulatedCost I (fun input _ => if Ghost.IsAdvEncoding secretKey.parameter secretKey.root input then 1 else 0)
         (adversary.main publicKey) ((cache0, []), 0) +
       expectedSimulatedCost I (fun input _ => if OnWorld (StructuralQuery ((publicKey, secretKey), cache0)) input
         then 1 else 0) (adversary.main publicKey) ((cache0, []), 0) ≤ q := by
@@ -3339,7 +3152,7 @@ theorem ownDigestTerm_add_structural_le (q : Nat) (adversary : Adversary) (hown 
     exact expectedSimulatedCost_le_of_isQueryBoundP I IsAdvHashAction _
       (fun input _ => advEncoding_add_structural_le ((publicKey, secretKey), cache0) input) _ q _ (hown publicKey)
   have hverify : (∑' y, Pr{let x ← run}[x = y] *
-        expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter)
+        expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter secretKey.root)
           (verifyCont publicKey y.1) y.2) +
       (∑' y, Pr{let x ← run}[x = y] *
         expectedSimulatedQueryCount romImpl (StructuralQuery ((publicKey, secretKey), cache0))

@@ -657,7 +657,7 @@ noncomputable def defsOf (l : List Stmt) : List Atom :=
     (fun s _ r ↦ Stmt.casesOn (motive_1 := fun _ ↦ List Atom) s
       (fun a ↦ Atom.casesOn (motive := fun _ ↦ List Atom) a (fun _ _ ↦ a :: r) (fun _ _ _ ↦ a :: r)
         (fun _ _ _ ↦ a :: r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ _ ↦ r)
-        (fun _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ ↦ r) (fun _ _ ↦ r))
+        (fun _ _ ↦ r) (fun _ _ _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ ↦ r) (fun _ _ ↦ r))
       (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ ↦ r)) l
 
 /-- The first of the atoms `as` defining `d`, by the recursor. -/

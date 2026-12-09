@@ -17,14 +17,13 @@ import data as BD  # noqa: E402
 
 
 def load():
-    # an instruction's operands, a `KECCAK`'s mode one of them, in its parentheses, its window in its own
+    # an instruction, its operands with up to two levels of parentheses (a `KECCAK`'s flags)
     ins_re=re.compile(r'\(\.(\w+) ((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)')
-    arg_re=re.compile(r'\((?:[^()]|\([^()]*\))*\)|[^\s()]+')
     fns={}
     for name, (pack, blk) in BD.bundle_blocks().items():
         ds=BD.defs(blk)
         nm,entry,cnt,cl=BD.code_of(blk)
-        code=[(im.group(1),arg_re.findall(im.group(2))) for c in cl for im in ins_re.finditer(ds[c])]
+        code=[(im.group(1),im.group(2).split()) for c in cl for im in ins_re.finditer(ds[c])]
         assert len(code)==cnt,(nm,len(code),cnt)
         fns[nm]=dict(name=nm,entry=entry,count=cnt,code=code,pack=pack,ns=name)
     for b in sorted(glob.glob(ROOT+'/Pack/*/Sig.lean')):
@@ -37,13 +36,18 @@ def load():
     hints = {pc: hs for A in BD.advice().values() for pc, hs in A['hints']}
     g = open(os.path.join(ROOT, 'Data', 'Pows.lean')).read()
     pows = {int(k): int(e) for k, e in re.findall(r'\.node (\d+) (\d+)', g)}
-    t = open(os.path.join(STATEMENT, 'Data', 'Bytecode00.lean')).read()
-    blk = t[t.index('def f0c0'):]
     t0 = open(os.path.join(ROOT, 'Data', 'Functions.lean')).read()
     n0 = int(re.search(r'def f0 : CompiledFunction :=\s*data% CompiledFunction.mk "[^"]*" \d+ (\d+)', t0).group(1))
-    sets = re.findall(r'LeanIsaInstruction\.setConstant \(a (\d+)\) \(k (\d+) (\d+)\)', blk)
+    # the jump table's chunks, `f0c0`, `f0c1`, ..., which may run past `Bytecode00`
+    sets = []
+    for b in sorted(glob.glob(os.path.join(STATEMENT, 'Data', 'Bytecode[0-9][0-9].lean'))):
+        t = open(b).read()
+        for m in re.finditer(r'def f0c\d+ : List LeanIsaInstruction := \[(.*?\))\]\n', t, re.S):
+            sets += re.findall(r'LeanIsaInstruction\.setConstant \(a (\d+)\) \(k (\d+) (\d+)\)', m.group(1))
+        if len(sets) >= n0 or 'def f1c0' in t:
+            break
     f0 = [(int(a), int(b)) for a, b, _ in sets][:n0]
-    assert len(f0) == n0, 'the jump table is not the first %d instructions of Bytecode00 as SETs' % n0
+    assert len(f0) == n0, 'the jump table is not the first %d instructions of the bytecode as SETs' % n0
     jt = {s: pows.get(k) for s, k in f0}
     return dict(fns=fns, hints=hints, pows=pows, jt=jt)
 
@@ -60,7 +64,7 @@ JT_LO, HALT = _jt_lo(), BD.HALT
 def conv(op, a):
     if op in ('xor', 'mul', 'set', 'jump'): return tuple(map(int, a))
     if op == 'deref': return (int(a[0]), int(a[1]), int(a[2]), a[3])
-    if op == 'keccak': return tuple(map(int, a[:8])) + (BD.kmode(BD.parse(a[8])),)
+    if op == 'keccak': return tuple(map(int, a[:11])) + (BD.keccak_flags(BD.parse(' '.join(a[11:]))),)
     raise Exception(op)
 
 

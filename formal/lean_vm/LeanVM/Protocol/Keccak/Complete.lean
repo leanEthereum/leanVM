@@ -27,7 +27,7 @@ open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
 On a claim that holds of the states after the round, the honest prover sends (`hLayer`)
 
 * the coefficients of the product polynomial `G` (`gList (Gpoly …)`);
-* per pack round, the round polynomial `x ↦ FP(acc ++ [x])` without its
+* per pack and segment round, the round polynomial `x ↦ FP(acc ++ [x])` without its
   constant coefficient (`hPack`, equality mode);
 * the position rounds' polynomials (`hSumcheck` on the family `FX`);
 * `T_0, T_1, T_2` at the position point.
@@ -37,7 +37,7 @@ the soundness proof reads backwards: `claimSum_round` and the final check), and 
 returns holds of the states before the round (`batch_eq`).
 -/
 
-/-! ### The pack rounds -/
+/-! ### The pack and segment rounds -/
 
 /-- The honest normalized equality-mode rounds of `keccakPackRounds` for the family `F`: each round sends `F(acc ++ [x])` without its constant coefficient, grinds, and returns the challenges. -/
 noncomputable def hPack (F : List E → E) : List E → List E → Script (List E)
@@ -114,7 +114,7 @@ the claim returned holds of the states before the round. -/
 theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (htrue : ClaimTrue (afterRound T step) P claim) (cs : Commits) :
     Follows (fun cs' a c ↦ cs' = cs ∧ a = c ∧ ClaimShape P c ∧ ClaimTrue T P c)
-      (hLayer T P claim) (verifyKeccakLayer step claim) cs := by
+      (hLayer T P claim) (verifyKeccakLayer (P + 4) step claim) cs := by
   let G := Gpoly T P claim.point claim.weights
   rw [verifyKeccakLayer_eq, layerProg, show productBits = (gList G).length from
     (gList_length G).symm]
@@ -122,10 +122,10 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
   refine Follows.bind_of (Follows.sendList_readN cs (gList G)) fun cs₁ _ product h₁ ↦ ?_
   obtain ⟨rfl, rfl⟩ := h₁
   -- the product check passes
-  have hcheck : projectedOf claim (gList G) + iotaOf step claim * sumE claim.mu = claim.value := by
+  have hcheck : projectedOf claim (gList G) + iotaOf P step claim * sumE claim.mu = claim.value := by
     rw [htrue, claimSum_round T step P _ _ _ hshape.2.1, projectedOf,
-      projected_eq claim.mu _ hshape.1 _ (fun c hc ↦ gList_getD G hc), iotaOf, iota_eq step,
-      sumE_mu hshape.1]
+      projected_eq claim.mu _ hshape.1 _ (fun c hc ↦ gList_getD G hc), iotaOf,
+      iota_eq step P _ _ hshape.2.1, sumE_mu hshape.1]
   refine Follows.bind_of (Follows.ret_require (R := fun cs' _ _ ↦ cs' = cs₁) hcheck rfl)
     fun cs₂ _ _ h₂ ↦ ?_
   subst h₂
@@ -179,7 +179,7 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
   simp only [Follows, List.getD_cons_zero, List.getD_cons_succ]
   refine ⟨trivial, by rw [hpt], ⟨keccakInstanceWeights_length s, ?_,
     keccakLinearTranspose_length _⟩, ?_⟩
-  · show res.2.length = P
+  · show res.2.length = P + 1
     rw [hlen, hshape.2.1]
   · show _ = claimSum T P res.2 (keccakInstanceWeights s) (keccakLinearTranspose (batchW ps.1 b))
     rw [hpt]
@@ -188,11 +188,13 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
 /-!
 ## The honest Keccak prover
 
-For a column whose output-word claims hold at `inst` (`outClaimsTrue`), the honest prover
-`hKeccak` sends
+For a column `col` whose output's claim holds (`OutTrue`), whose middle state agrees with the first
+segment's output under the output's weights (`MidTrue`) and whose input words' claim holds
+(`InTrue`), all at `inst`, the honest prover `hKeccak` passes the grinds and sends
 
-* the twenty-four layers' messages (`hLayers`, `hLayer`);
-* the inputs' instance and slot rounds (`hSumcheck` on `Fl`, `Fs`) and the `64` slices.
+* `committed`, the middle state's share of the first claim (`committedOf`);
+* the twelve layers' messages (`hLayers`, `hLayer`);
+* the opening's rounds (`hSumcheck` on `openF`) and the `64` slices (`slicesOf`).
 
 `follows_keccak`: it follows `verifyKeccak`, and the verifier's result is `64` true slice claims
 (`Follows`, `LeanVM.Protocol.Whir.Complete.Script`).
@@ -210,18 +212,19 @@ noncomputable def hLayers (col : ℕ → K) : List ℕ → KeccakClaim → Scrip
   | d :: ds, claim => hLayer (statesAt (P + 4) col (d + 1)) P claim >>= fun c ↦ hLayers col ds c
 
 theorem follows_layers (col : ℕ → K) (cs : Commits) :
-    ∀ (n d : ℕ), d + n = 24 → ∀ claim, ClaimShape P claim →
+    ∀ (n d : ℕ), d + n = 12 → ∀ claim, ClaimShape P claim →
       ClaimTrue (statesAt (P + 4) col d) P claim →
       Follows (fun cs' a c ↦ cs' = cs ∧ a = c ∧ ClaimShape P c ∧
-          ClaimTrue (statesAt (P + 4) col 24) P c)
-        (hLayers P col (List.range' d n) claim) (keccakLayers (List.range' d n) claim) cs
+          ClaimTrue (statesAt (P + 4) col 12) P c)
+        (hLayers P col (List.range' d n) claim) (keccakLayers (P + 4) (List.range' d n) claim) cs
   | 0, d, hd, claim, hs, ht => by
-    rw [show d = 24 by omega] at ht
+    rw [show d = 12 by omega] at ht
     exact ⟨rfl, rfl, hs, ht⟩
   | n + 1, d, hd, claim, hs, ht => by
     show Follows _ (hLayer (statesAt (P + 4) col (d + 1)) P claim >>= fun c ↦
       hLayers P col (List.range' (d + 1) n) c)
-      (verifyKeccakLayer d claim >>= fun c ↦ keccakLayers (List.range' (d + 1) n) c) cs
+      (verifyKeccakLayer (P + 4) d claim >>= fun c ↦ keccakLayers (P + 4) (List.range' (d + 1) n) c)
+      cs
     refine Follows.bind_of (follows_layer _ d P claim hs
       ((claimTrue_round (P + 4) col (by omega) P claim).1 ht) cs) fun cs₁ a c h₁ ↦ ?_
     obtain ⟨rfl, rfl, hs', ht'⟩ := h₁
@@ -229,117 +232,115 @@ theorem follows_layers (col : ℕ → K) (cs : Commits) :
 
 /-! ### The first claim -/
 
-/-- **The honest first claim holds**: on true output-word claims, the first claim is their
-combination at the word challenges. -/
-theorem first_true (col : ℕ → K) {inst wordPt output : List E}
-    (hi : inst.length = P + 4) (hl : wordPt.length = 7) (ho : output.length = keccakOutputWords)
-    (hout : outClaimsTrue (P + 4) col inst output) :
-    ClaimTrue (statesAt (P + 4) col 0) P (keccakFirstClaim inst wordPt output) := by
-  rw [ClaimTrue, firstClaim_sum P col hi hl, firstClaim_value, ← ho,
-    dot_eqKernel wordPt output (by rw [ho, hl]; decide), ho]
-  exact Finset.sum_congr rfl fun w hw ↦ congrArg _ (hout w (Finset.mem_range.1 hw)).symm
+/-- The honest `committed`: the middle state's share of the first claim. -/
+noncomputable def committedOf (col : ℕ → K) (inst segment W : List E) : E :=
+  eqAt segment 0 * wSum (P + 4) inst W (inState (P + 4) col 1)
 
-/-! ### The inputs' opening -/
+/-- **The honest first claim holds.** -/
+theorem first_true (col : ℕ → K) {inst segment : List E} {output : List E × E}
+    (hi : inst.length = P + 4) (hs : segment.length = 1)
+    (hout : OutTrue (P + 4) col inst output) (hmid : MidTrue (P + 4) col inst output.1) :
+    ClaimTrue (statesAt (P + 4) col 0) P
+      (keccakFirstClaim inst segment output (committedOf P col inst segment output.1)) := by
+  rw [ClaimTrue, firstClaim_sum (P + 4) P rfl col hi]
+  have hseg : (eqKernel segment).getD (keccakSegments - 1) 0 = eqAt segment 1 := by
+    rw [eqKernel_getD, hs]; rfl
+  change committedOf P col inst segment output.1 +
+      (eqKernel segment).getD (keccakSegments - 1) 0 * output.2 = _
+  rw [hseg, committedOf, Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_zero,
+    zero_add, hmid, hout]
 
-/-- The honest slices: slice `z` of the column at `(a, ρ)`. -/
-@[irreducible] noncomputable def slicesOf (col : ℕ → K) (a slot : List E) : List E :=
-  (List.range 64).map fun z ↦ Qs P col a z slot
+/-! ### The opening -/
 
-theorem slicesOf_length (col : ℕ → K) (a slot : List E) : (slicesOf P col a slot).length = 64 := by
+/-- The honest slices: slice `z` of the column at `pt`. -/
+@[irreducible] noncomputable def slicesOf (col : ℕ → K) (pt : List E) : List E :=
+  (List.range 64).map fun z ↦ ∑ n ∈ range (2 ^ (P + 4 + 6)), eqAt pt n * qBit col z n
+
+theorem slicesOf_length (col : ℕ → K) (pt : List E) : (slicesOf P col pt).length = 64 := by
   unfold slicesOf; simp
 
-theorem slicesOf_getD (col : ℕ → K) (a slot : List E) {z : ℕ} (hz : z < 64) :
-    (slicesOf P col a slot).getD z 0 = Qs P col a z slot := by
-  unfold slicesOf; simp [List.getD_eq_getElem?_getD, hz]
-
-/-- The honest inputs' opening, returning what the verifier returns: the point and the
-slices. -/
-noncomputable def hInput (col : ℕ → K) (claim : KeccakClaim) : Script (List E × List E) :=
-  hSumcheck 3 (Fl P col claim) (List.replicate 4 none) [] >>= fun y ↦
-  hSumcheck 3 (Fs P col claim y.1) (List.replicate keccakLaneBits none) [] >>= fun x ↦
-  Script.sendList (slicesOf P col (y.1 ++ claim.point) x.1) >>= fun _ ↦
-  Script.ret () >>= fun _ ↦
-  Script.ret (y.1 ++ claim.point ++ x.1, slicesOf P col (y.1 ++ claim.point) x.1)
-
-theorem follows_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape P claim)
-    (htrue : ClaimTrue (statesAt (P + 4) col 24) P claim) (cs : Commits) :
-    Follows (fun cs' a res ↦ cs' = cs ∧ a = res ∧ slicesTrue (P + 4) col res.1 res.2)
-      (hInput P col claim) (inputTail claim) cs := by
-  have hv : claim.value = Fl P col claim [] := by rw [htrue, Fl_nil]
-  unfold inputTail hInput
-  rw [hv]
-  refine Follows.bind_of (follows_sumcheck 3 (by norm_num) (Fl P col claim) (List.replicate 4 none)
-    [] cs
-    (fun ext hext ↦ by
-      simpa using (Fl_plainFamily P (fun _ : Unit ↦ col) claim () ext (by simpa using hext)).1)
-    (fun ext hext ↦ by
-      simp only [List.getElem_replicate, RoundSplit, List.nil_append]
-      exact (Fl_plainFamily P (fun _ : Unit ↦ col) claim () ext (by simpa using hext)).2.symm))
-    fun cs₁ y y' h₁ ↦ ?_
-  obtain ⟨rfl, rfl, hl4, hf4⟩ := h₁
-  have hy : y.1.length = 4 := by simpa using hl4
-  rw [List.nil_append] at hf4
-  have hv2 : y.2 = Fs P col claim y.1 [] := by
-    rw [hf4, Fl, cubeSum_full _ hy, Fs_nil P col claim hy]
-  rw [hv2]
-  refine Follows.bind_of (follows_sumcheck 3 (by norm_num) (Fs P col claim y.1)
-    (List.replicate keccakLaneBits none) [] cs₁
-    (fun ext hext ↦ by
-      simpa using (Fs_plainFamily P (fun _ : Unit ↦ col) claim y.1 () ext
-        (by simpa [keccakLaneBits] using hext)).1)
-    (fun ext hext ↦ by
-      simp only [List.getElem_replicate, RoundSplit, List.nil_append]
-      exact (Fs_plainFamily P (fun _ : Unit ↦ col) claim y.1 () ext
-        (by simpa [keccakLaneBits] using hext)).2.symm))
-    fun cs₂ x x' h₂ ↦ ?_
-  obtain ⟨rfl, rfl, hl5, hf5⟩ := h₂
-  have hx : x.1.length = 5 := by simpa [keccakLaneBits] using hl5
-  rw [List.nil_append] at hf5
-  rw [show kBits = (slicesOf P col (y.1 ++ claim.point) x.1).length from
-    (slicesOf_length P col _ _).symm]
-  refine Follows.bind_of (Follows.sendList_readN cs₂ _) fun cs₃ _ slices h₃ ↦ ?_
-  obtain ⟨rfl, rfl⟩ := h₃
-  have ha' : (y.1 ++ claim.point).length = P + 4 := by
-    simp [hy, hshape.2.1]; omega
-  have hcheck : multilinearEval claim.mu y.1 *
-      dot (keccakSlotWeights x.1 claim.weights) (slicesOf P col (y.1 ++ claim.point) x.1) =
-        x.2 := by
-    rw [hf5, Fs, cubeSum_full _ hx, multilinearEval_mu hshape.1 hy,
-      dot_eq _ _ (by rw [keccakSlotWeights_length, slicesOf_length]), keccakSlotWeights_length]
-    refine congrArg (HMul.hMul _) (Finset.sum_congr rfl fun z hz ↦ ?_)
-    have hz' := Finset.mem_range.1 hz
-    rw [fold_in claim hx hz', slicesOf_getD P col _ _ hz']
-  refine Follows.bind_of (Follows.ret_require (R := fun cs' _ _ ↦ cs' = cs₃) hcheck rfl)
-    fun cs₄ _ _ h₄ ↦ ?_
-  subst h₄
-  refine ⟨rfl, rfl, ?_, slicesOf_length P col _ _, fun i hi ↦ ?_⟩
-  · simp [hy, hshape.2.1, hx]; omega
-  · rw [slicesOf_getD P col _ _ hi, ← slices_eq P col ha' hx i]
+theorem slicesOf_getD (col : ℕ → K) (pt : List E) {z : ℕ} (hz : z < 64) :
+    (slicesOf P col pt).getD z 0 =
+      ∑ n ∈ range (2 ^ (P + 4 + 6)), eqAt pt n * bitE ((col n).toBitVec.getLsbD z) := by
+  unfold slicesOf; simp [List.getD_eq_getElem?_getD, hz, qBit]
 
 /-! ### The whole reduction -/
 
 /-- **The honest Keccak prover**, returning what the verifier returns. -/
-noncomputable def hKeccak (col : ℕ → K) (inst output : List E) : Script (List E × List E) :=
-  Script.sampleN 7 >>= fun wordPt ↦
-  hLayers P col (List.range' 0 24) (keccakFirstClaim inst wordPt output) >>= fun claim ↦
-  hInput P col claim
+noncomputable def hKeccak (col : ℕ → K) (inst : List E) (output inputs : List E × E) :
+    Script (List E × List E) :=
+  Script.grindBits (grindingBits keccakSegmentBits) >>= fun _ ↦
+  Script.sampleN keccakSegmentBits >>= fun segment ↦
+  Script.sendE (committedOf P col inst segment output.1) >>= fun _ ↦
+  hLayers P col (List.range' 0 12)
+    (keccakFirstClaim inst segment output (committedOf P col inst segment output.1))
+    >>= fun claim ↦
+  Script.grindBits (grindingBits 2) >>= fun _ ↦
+  Script.sampleE >>= fun gamma ↦
+  hSumcheck 3 (openF P col claim
+      (keccakFirstClaim inst segment output (committedOf P col inst segment output.1)) inst
+      inputs.1 gamma) (List.replicate (P + 4 + qkeccakSlotBits) none) [] >>= fun r ↦
+  Script.sendList (slicesOf P col r.1) >>= fun _ ↦
+  Script.ret () >>= fun _ ↦
+  Script.ret (r.1, slicesOf P col r.1)
 
-/-- **Completeness of the Keccak reduction.** For a column whose output-word claims hold at
-`inst`, the honest prover follows `verifyKeccak` (every check passes, for every challenge), and
-the verifier returns `64` true slice claims. -/
-theorem follows_keccak (col : ℕ → K) {inst output : List E} (hi : inst.length = P + 4)
-    (ho : output.length = keccakOutputWords) (hout : outClaimsTrue (P + 4) col inst output)
-    (cs : Commits) :
+/-- **Completeness of the Keccak reduction.** For a column whose output's claim, middle state and
+input words' claim hold at `inst`, the honest prover follows `verifyKeccak` (every check passes,
+for every challenge), and the verifier returns `64` true slice claims. -/
+theorem follows_keccak (col : ℕ → K) {inst : List E} {output inputs : List E × E}
+    (hi : inst.length = P + 4) (hw : output.1.length = 1600)
+    (hout : OutTrue (P + 4) col inst output) (hmid : MidTrue (P + 4) col inst output.1)
+    (hin : InTrue (P + 4) col inst inputs) (cs : Commits) :
     Follows (fun cs' a res ↦ cs' = cs ∧ a = res ∧ slicesTrue (P + 4) col res.1 res.2)
-      (hKeccak P col inst output) (verifyKeccak inst output) cs := by
-  rw [verifyKeccak_eq, gkrProg, show keccakOutputWordBits = 7 from rfl, List.range_eq_range']
+      (hKeccak P col inst output inputs) (verifyKeccak (P + 4) inst output inputs) cs := by
+  rw [verifyKeccak_split]
   unfold hKeccak
-  refine Follows.bind_of (Follows.sampleN_sampleN cs 7) fun cs₁ wp wp' h₁ ↦ ?_
-  obtain ⟨rfl, rfl, hl⟩ := h₁
-  refine Follows.bind_of (follows_layers P col cs₁ 24 0 rfl _ (firstClaim_shape _ _ hi)
-    (first_true P col hi hl ho hout)) fun cs₂ claim claim' h₂ ↦ ?_
-  obtain ⟨rfl, rfl, hshape, htrue⟩ := h₂
-  exact follows_input P col claim hshape htrue cs₂
+  refine Follows.bind_of (Follows.grindBits_grindP _ _) fun cs₀ _ _ h₀ ↦ ?_
+  subst h₀
+  refine Follows.bind_of (Follows.sampleN_sampleN _ keccakSegmentBits) fun cs₁ seg seg' h₁ ↦ ?_
+  obtain ⟨rfl, rfl, hs⟩ := h₁
+  rw [keccakSegmentBits_eq] at hs
+  refine Follows.bind_of (Follows.sendE_readE _ _) fun cs₂ _ c h₂ ↦ ?_
+  obtain ⟨rfl, rfl⟩ := h₂
+  rw [show List.range keccakDepth = List.range' 0 12 from List.range_eq_range']
+  refine Follows.bind_of (follows_layers P col _ 12 0 rfl _ (firstClaim_shape _ hi hs hw)
+    (first_true P col hi hs hout hmid)) fun cs₃ claim claim' h₃ ↦ ?_
+  obtain ⟨rfl, rfl, hshape, htrue⟩ := h₃
+  refine Follows.bind_of (Follows.grindBits_grindP _ _) fun cs₄ _ _ h₄ ↦ ?_
+  subst h₄
+  refine Follows.bind_of (Follows.sampleE_sampleE _) fun cs₅ g g' h₅ ↦ ?_
+  obtain ⟨rfl, rfl⟩ := h₅
+  unfold openTail
+  have hv : claim.value + g * (committedOf P col inst seg output.1 + g * inputs.2) =
+      openF P col claim (keccakFirstClaim inst seg output (committedOf P col inst seg output.1))
+        inst inputs.1 g [] := by
+    rw [InTrue, InComb] at hin
+    rw [openF_nil, openW_sum P col claim _ hshape (firstClaim_drop hi seg output _) hs, ← htrue,
+      hin]
+    rfl
+  rw [hv]
+  have hfam := openF_plainFamily P (fun _ : Unit ↦ col) claim
+    (keccakFirstClaim inst seg output (committedOf P col inst seg output.1)) inst inputs.1 g
+  refine Follows.bind_of (follows_sumcheck 3 (by norm_num) _
+    (List.replicate (P + 4 + qkeccakSlotBits) none) [] _
+    (fun ext hext ↦ by simpa using (hfam () ext (by simpa [qkeccakSlotBits_eq] using hext)).1)
+    (fun ext hext ↦ by
+      simp only [List.getElem_replicate, RoundSplit, List.nil_append]
+      exact (hfam () ext (by simpa [qkeccakSlotBits_eq] using hext)).2.symm))
+    fun cs₆ r r' h₆ ↦ ?_
+  obtain ⟨rfl, rfl, hl, hval⟩ := h₆
+  rw [List.nil_append] at hval
+  have hl' : r.1.length = P + 4 + 6 := by simpa [qkeccakSlotBits_eq] using hl
+  have hst : slicesTrue (P + 4) col r.1 (slicesOf P col r.1) :=
+    ⟨hl', slicesOf_length P col _, fun i hi' ↦ slicesOf_getD P col _ hi'⟩
+  rw [show kBits = (slicesOf P col r.1).length from (slicesOf_length P col _).symm]
+  refine Follows.bind_of (Follows.sendList_readN _ _) fun cs₇ _ sl h₇ ↦ ?_
+  obtain ⟨rfl, rfl⟩ := h₇
+  refine Follows.bind_of (Follows.ret_require (R := fun cs' _ _ ↦ cs' = cs₇) (by
+    rw [hval]
+    exact final_open P col claim _ hshape hi inputs.1 g hst rfl) rfl) fun cs₈ _ _ h₈ ↦ ?_
+  subst h₈
+  exact ⟨rfl, rfl, hst⟩
 
 end
 

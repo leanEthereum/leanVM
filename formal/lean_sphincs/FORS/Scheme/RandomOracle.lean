@@ -1851,21 +1851,22 @@ the top have one height (`lowerHeight`, at least 6); key generation builds the w
 * a FORS leaf is `F` of a secret, and every secret is one `PRF` call on `SK.seed`;
 * a tree is hashed up to its root, and the FORS public key is `T_k` of the `k` roots, the 18-byte
   message the bottom WOTS+C key signs;
-* the digest `H_msg` is `⌈m / 32⌉` calls on `R || PK.seed || PK.root || M || BE_32(i)`, the message unframed
-  (only `PRF_msg` frames it as `M'`), split as FIPS 205's
-  Algorithm 19: the FORS leaves read most significant bit first, then the tree index and the bottom
-  leaf as big-endian integers;
+* the digest `H_msg` is `⌈m / 32⌉` calls, call `i` on `X || 0x01^i` with
+  `X = R || PK.seed || PK.root || M'`, split as FIPS 205's Algorithm 19: the FORS leaves read most
+  significant bit first, then the tree index and the bottom leaf as big-endian integers;
 * an opening reveals, per tree, the secret of the selected leaf and its `a` auth nodes.
 
 At every layer a WOTS+C key (72 chains of length 4, target sum 142) signs the 18-byte message of the
 layer below: the FORS public key at the bottom layer, the root of the tree below at a layer above.
 Layers are numbered from the top (`topLayer = 0`), as in leanVM. The secret key is a 32-byte seed
-`SK.seed`, which is also FIPS 205's `SK.seed`: `PK.seed = Trunc_18(H(leanSPHINCS || SK.seed || 0))` and
-`SK.prf = H(leanSPHINCS || SK.seed || 1)`. An addressed hash input is `PK.seed || ADRS || payload`, ADRS
-being FIPS 205's 32-byte address of eight big-endian words: layer, three words of tree, type, key pair,
-chain or height, hash or index. Every hash value (`PK.seed`, `PK.root`, `R`, a node, a chain value, a
-secret) has `n = 18` bytes. The randomizer is `R = Trunc_18(H(SK.prf || PK.seed || M'))`, with
-`M' = 0x00 || 11 || leanSPHINCS || M`.
+`SK.seed`, which is also FIPS 205's `SK.seed`:
+`PK.seed = Trunc_18(H(leanSPHINCS || ADRS_keys(0) || SK.seed))` and
+`SK.prf = H(leanSPHINCS || ADRS_keys(1) || SK.seed)` (`keySeedInput`). An addressed hash input is
+`PK.seed || ADRS || payload`, ADRS FIPS 205's 22-byte compressed address (`adrsBytes`), and the
+hash values of a payload concatenated (`valueBytes`). Every hash value (`PK.seed`, `PK.root`, `R`, a
+node, a chain value, a secret) has `n = 18` bytes. The randomizer is
+`R = Trunc_18(H(SK.prf || PK.seed || M'))`, with `M' = 0x00 || 40 || ctx || M` and `ctx` a fixed
+40-byte context (`framedMessage`).
 
 The model is one random oracle on these inputs; only the costs depend on the hash
 (`GraphView/Position.lean`).
@@ -1916,7 +1917,7 @@ class Params where
   below_le : lowerHeight * (numLayers - 1) ≤ subtreeHeight
   subtreeHeight_le : subtreeHeight ≤ totalHeight
   forsTrees_pos : 0 < forsTrees
-  /-- The trees' node indices fit their address word (`forsTreeIndex`). -/
+  /-- A FORS tree's nodes, `2^a κ + j`, fit their 32-bit address word. -/
   forsTrees_le : forsTrees ≤ 64
   /-- A tree has at least two levels. -/
   forsHeight_ge : 2 ≤ forsHeight
@@ -2117,47 +2118,56 @@ def digestFieldsValue (bytes : List UInt8) : Nat :=
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=
   BitVec.ofNat messageDigestBits (digestFieldsValue (digestOutputBytes outputs))
 
-/-- FIPS 205's address `ADRS` (`Adrs` in `crates/lean_sphincs`): the layer, counted from the bottom, the
-tree, the type `tag`, the key pair, the chain or height, and the hash address or tree index. -/
-structure TweakFields where
-  layer : BitVec 32
-  tree : BitVec 96
-  tag : BitVec 32
+/-- The address `ADRS`, FIPS 205's 22-byte compressed address: the layer, the tree, the type, the
+key pair and two words, whose meaning the type gives. -/
+structure Adrs where
+  layer : BitVec 8
+  tree : BitVec 64
+  type : BitVec 8
   keyPair : BitVec 32
-  height : BitVec 32
-  index : BitVec 32
+  word2 : BitVec 32
+  word3 : BitVec 32
 deriving DecidableEq
 
-/-- The 32 address bytes: eight big-endian words, the tree taking three. -/
-def fieldBytes (fields : TweakFields) : HashInput :=
-  bytesBE 4 fields.layer ++ bytesBE 12 fields.tree ++ bytesBE 4 fields.tag ++ bytesBE 4 fields.keyPair ++
-    bytesBE 4 fields.height ++ bytesBE 4 fields.index
+/-- The 22 address bytes `layer || tree || type || keyPair || word2 || word3`, each field
+big-endian. -/
+def adrsBytes (address : Adrs) : HashInput :=
+  bytesBE 1 address.layer ++ bytesBE 8 address.tree ++ bytesBE 1 address.type ++
+    bytesBE 4 address.keyPair ++ bytesBE 4 address.word2 ++ bytesBE 4 address.word3
 
 /-- An address from its integer fields. -/
-def tweakFields (tag layer tree keyPair height index : Nat) : TweakFields :=
-  ⟨BitVec.ofNat 32 layer, BitVec.ofNat 96 tree, BitVec.ofNat 32 tag, BitVec.ofNat 32 keyPair,
-    BitVec.ofNat 32 height, BitVec.ofNat 32 index⟩
+def makeAdrs (layer tree type keyPair word2 word3 : Nat) : Adrs :=
+  ⟨BitVec.ofNat 8 layer, BitVec.ofNat 64 tree, BitVec.ofNat 8 type, BitVec.ofNat 32 keyPair,
+    BitVec.ofNat 32 word2, BitVec.ofNat 32 word3⟩
+
+/-- A hash value in a payload: its 18 bytes. -/
+def valueBytes (value : Digest) : HashInput := bytesLE 18 value
 
 /-- The layer word of layer `lay`: the layers are counted from the bottom on the wire. -/
 def layerByte (lay : Layer) : Nat := numLayers - 1 - lay.val
 
-/-- An address in tree `tree` of layer `lay`. -/
-def treeFields (tag : Nat) (lay : Layer) (tree : TreeIndex) (keyPair height index : Nat) : TweakFields :=
-  tweakFields tag (layerByte lay) tree.val keyPair height index
+/-- The address of the one-time key at leaf `leaf` of tree `tree` of layer `lay`, of type `type`,
+with its two words. -/
+def keyFields (type : Nat) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (word2 word3 : Nat) :
+    Adrs :=
+  makeAdrs (layerByte lay) tree.val type leaf.val word2 word3
 
 /-! ### FORS addresses -/
 
-/-- The address of instance `idx` of type `tag`: the bottom layer, the bottom key's tree, its leaf as
-the key pair (`fors_adrs`). -/
-def forsFields (tag : Nat) (index : Index) (height treeIdx : Nat) : TweakFields :=
-  tweakFields tag 0 (index.val / 2 ^ bottomHeight) (index.val % 2 ^ bottomHeight) height treeIdx
+/-- The address of FORS instance `idx`, that of its bottom key (the tree `idx / 2^h_0` and the leaf
+`idx mod 2^h_0` of the bottom layer), of type `type`, with its two words. -/
+def forsFields (type : Nat) (index : Index) (word2 word3 : Nat) : Adrs :=
+  makeAdrs 0 (index.val / 2 ^ bottomHeight) type (index.val % 2 ^ bottomHeight) word2 word3
 
-/-- The tree index of node `node` at height `height` of tree `κ`: FIPS 205's `κ 2^(a - height) + node`,
-counting across the trees. A node index past its tree's width, which no algorithm computes, is placed
-above `2^31`, so that every position has its own address. -/
-def forsTreeIndex (κ : FTree) (height node : Nat) : Nat :=
-  if node < 2 ^ (forsHeight - height) then κ.val * 2 ^ (forsHeight - height) + node
-  else 2 ^ 31 + κ.val * 2 ^ 12 + node
+/-- The address of node `node` at height `height` of tree `κ` of instance `idx`, height `0` the
+leaves: the height in `word2`, the node's index among the instance's nodes of its height,
+`2^(a - height) κ + node`, in `word3`. A node outside its tree's level, which no algorithm
+computes, takes the type `10` and `2^a κ + node`, so that every node has an address of its own. -/
+def forsNodeFields (index : Index) (κ : FTree) (height node : Nat) : Adrs :=
+  if node < 2 ^ (forsHeight - height) then
+    forsFields 3 index height (κ.val * 2 ^ (forsHeight - height) + node)
+  else
+    forsFields 10 index height (κ.val * 2 ^ forsHeight + node)
 
 /-- The verification hash domains. Seed derivation uses `KeygenDomain`. A `forsNode` at `level` is the
 node of FORS tree level `level + 1`; at the last level, the tree's root. -/
@@ -2171,22 +2181,22 @@ inductive HashDomain where
   | forsRoots (index : Index)
 deriving DecidableEq
 
-/-- The address of a hash domain, with FIPS 205's types: `WOTS_HASH = 0` (the chain and the position
-a step leaves), `WOTS_PK = 1`, `TREE = 2` (the height and the node index), `FORS_TREE = 3` (the height
-and the tree index), `FORS_ROOTS = 4`, and WOTS+C's encoding, `7`. -/
-def hashDomainFields : HashDomain → TweakFields
-  | .chain lay tree leaf chainIdx step => treeFields 0 lay tree leaf chainIdx step
-  | .leaf lay tree leaf => treeFields 1 lay tree leaf 0 0
-  | .node lay tree level nodeIdx => treeFields 2 lay tree 0 level nodeIdx
-  | .encoding lay tree leaf => treeFields 7 lay tree leaf 0 0
-  | .forsLeaf index κ leaf => forsFields 3 index 0 (forsTreeIndex κ 0 leaf.val)
-  | .forsNode index κ level node =>
-      forsFields 3 index (level.val + 1) (forsTreeIndex κ (level.val + 1) node.val)
+/-- The address of a hash domain, with FIPS 205's types: `WOTS_HASH = 0` (the chain in `word2`, the
+position a step leaves in `word3`), `WOTS_PK = 1`, `TREE = 2` (key pair `0`, the height in `word2`,
+the node's index in its tree in `word3`), `FORS_TREE = 3` (`forsNodeFields`), `FORS_ROOTS = 4`, and
+WOTS+C's encoding, `7`. -/
+def hashDomainFields : HashDomain → Adrs
+  | .chain lay tree leaf chainIdx step => keyFields 0 lay tree leaf chainIdx step
+  | .leaf lay tree leaf => keyFields 1 lay tree leaf 0 0
+  | .node lay tree level nodeIdx => makeAdrs (layerByte lay) tree.val 2 0 level nodeIdx
+  | .encoding lay tree leaf => keyFields 7 lay tree leaf 0 0
+  | .forsLeaf index κ leaf => forsNodeFields index κ 0 leaf.val
+  | .forsNode index κ level node => forsNodeFields index κ (level.val + 1) node.val
   | .forsRoots index => forsFields 4 index 0 0
 
-/-- The exact 32 address bytes of a hash domain. -/
+/-- The exact 22 address bytes of a hash domain. -/
 def tweakBytes (domain : HashDomain) : HashInput :=
-  fieldBytes (hashDomainFields domain)
+  adrsBytes (hashDomainFields domain)
 
 /-- The random-oracle input `PK.seed || ADRS || payload` of every tweakable hash call. -/
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
@@ -2202,40 +2212,50 @@ inductive KeygenDomain where
   | surrogate (level : Fin maxLayerHeight)
 deriving DecidableEq
 
-def keygenDomainFields : KeygenDomain → TweakFields
-  | .ots lay tree leaf chain => treeFields 5 lay tree leaf chain 0
-  | .fors index κ leaf => forsFields 6 index 0 (forsTreeIndex κ 0 leaf.val)
-  | .surrogate level => tweakFields 8 0 0 0 level 0
+def keygenDomainFields : KeygenDomain → Adrs
+  | .ots lay tree leaf chain => keyFields 5 lay tree leaf chain 0
+  | .fors index κ leaf => forsFields 6 index 0 (κ.val * 2 ^ forsHeight + leaf.val)
+  | .surrogate level => makeAdrs 0 0 8 0 level 0
 
 /-- `SEED_TAG`, the 11 ASCII bytes of `leanSPHINCS`. -/
 def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
 
-/-- `leanSPHINCS || SK.seed || domain`, 44 bytes: domain `0` gives `PK.seed`, its first 18 bytes, and
-domain `1` gives `SK.prf`, all 32 (`ExpandedKey::new`). It has no parameter and no address. -/
+/-- The address of a key derivation, type `9`, the domain in `word2`. -/
+def keysFields (domain : Nat) : Adrs := makeAdrs 0 0 9 0 domain 0
+
+/-- `leanSPHINCS || ADRS_keys(domain) || SK.seed`, 65 bytes: domain `0` gives `PK.seed`, its first 18
+bytes, and domain `1` gives `SK.prf`, all 32 (`ExpandedKey::new`). It has no parameter. -/
 def keySeedInput (seed : MasterSeed) (domain : Nat) : HashInput :=
-  seedTag ++ seed.toList ++ [UInt8.ofNat domain]
+  seedTag ++ adrsBytes (keysFields domain) ++ seed.toList
 
 /-- `PRF(PK.seed, SK.seed, ADRS)`'s input, `PK.seed || ADRS || SK.seed`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : HashInput :=
-  bytesLE 18 parameter ++ fieldBytes (keygenDomainFields domain) ++ seed.toList
+  bytesLE 18 parameter ++ adrsBytes (keygenDomainFields domain) ++ seed.toList
 
-/-- `M' = 0x00 || 11 || leanSPHINCS || M`, pure SLH-DSA's framing of the message under the context
-`leanSPHINCS` (FIPS 205 Algorithms 22 and 24), 45 bytes. -/
+/-- `ctx`, the 40 ASCII bytes of `leanSPHINCS:n18:h8.8.10:k28a10:w4v72T142`. -/
+def contextString : HashInput :=
+  [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43,
+    0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x38, 0x2e, 0x38,
+    0x2e, 0x31, 0x30, 0x3a, 0x6b, 0x32, 0x38, 0x61, 0x31, 0x30,
+    0x3a, 0x77, 0x34, 0x76, 0x37, 0x32, 0x54, 0x31, 0x34, 0x32]
+
+/-- `M' = 0x00 || 40 || ctx || M`, pure SLH-DSA's framing of the message under the context `ctx`
+(FIPS 205 Algorithms 22 and 24), 78 bytes. -/
 def framedMessage (message : Message) : HashInput :=
-  [0x00, 0x0b] ++ seedTag ++ message.bytes.toList
+  [0x00, 0x28] ++ contextString ++ message.bytes.toList
 
-/-- `PRF_msg(SK.prf, PK.seed, M')`'s input, `SK.prf || PK.seed || M'`, 95 bytes: the randomizer of a
-message. -/
+/-- `PRF_msg(SK.prf, PK.seed, M')`'s input, `SK.prf || PK.seed || M'`, 128 bytes: the randomizer of
+a message. -/
 def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter) (message : Message) : HashInput :=
   bytesLE 32 prf ++ bytesLE 18 parameter ++ framedMessage message
 
-/-- Call `call` of `H_msg(R, PK.seed, PK.root, M)`: `R || PK.seed || PK.root || M || BE_32(call)`,
-90 bytes, the 32-byte message unframed. -/
+/-- Call `call` of `H_msg(R, PK.seed, PK.root, M')`: `X || 0x01^call`, `X = R || PK.seed || PK.root || M'`
+of 132 bytes. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  bytesLE 18 randomness ++ bytesLE 18 parameter ++ bytesLE 18 root ++ message.bytes.toList ++
-    bytesBE 4 (BitVec.ofNat 32 call.val)
+  valueBytes randomness ++ valueBytes parameter ++ valueBytes root ++ framedMessage message ++
+    List.replicate call.val 1
 
 /-! ### The target-sum code
 
@@ -2346,7 +2366,7 @@ def chainWalk (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (le
       let previous ← chainWalk parameter lay tree leaf chainIdx start steps value
       if hstep : start + steps < chainLength - 1 then
         tweakableHash parameter (.chain lay tree leaf chainIdx ⟨start + steps, hstep⟩)
-          (bytesLE 18 previous)
+          (valueBytes previous)
       else
         pure 0
 
@@ -2357,27 +2377,27 @@ def recoverChain (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) 
 
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
-  (List.ofFn endpoints).flatMap (bytesLE 18)
+  (List.ofFn endpoints).flatMap valueBytes
 
 /-- The one-time leaf: the hash of the `v` chain ends (`wots_leaf_hash`). -/
 def leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (endpoints : ChainIndex → Digest) : m Digest :=
   tweakableHash parameter (.leaf lay tree leaf) (leafPayload endpoints)
 
-/-- The two children of a Merkle node. -/
+/-- The two children of a Merkle node, concatenated. -/
 def nodePayload (left right : Digest) : HashInput :=
-  bytesLE 18 left ++ bytesLE 18 right
+  valueBytes left ++ valueBytes right
 
 /-- `root_0 || ... || root_{k-1}`, the FORS key as bytes: what `T_k` compresses. -/
 def rootsPayload (roots : ForsKey) : HashInput :=
-  (List.ofFn roots).flatMap (bytesLE 18)
+  (List.ofFn roots).flatMap valueBytes
 
-/-- The message a layer's WOTS+C key signs, as bytes: the 18-byte FORS public key at the bottom layer,
-the 18-byte root of the tree below at a layer above. -/
-def rootPayload (root : Digest) : HashInput := bytesLE 18 root
+/-- The message a layer's WOTS+C key signs, its 18 bytes: the FORS public key at the bottom
+layer, the 18-byte root of the tree below at a layer above. -/
+def rootPayload (root : Digest) : HashInput := valueBytes root
 
 /-- `Enc(K, M, c)`: hash the message, then the counter, `BE_32(c)`, under the leaf's encoding address,
-and decode: `PK.seed || ADRS || M || BE_32(c)`, 72 bytes. -/
+and decode: `PK.seed || ADRS || M || BE_32(c)`, 62 bytes. -/
 def encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : HashInput) (counter : Counter) : m (Option Encoding) := do
   let digest ← tweakableHash parameter (.encoding lay tree leaf)
@@ -2413,7 +2433,7 @@ def treeFold (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (lea
 /-- A FORS leaf: the hash of its secret. -/
 def forsLeafHash (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (secret : Digest) : m Digest :=
-  tweakableHash parameter (.forsLeaf index κ leaf) (bytesLE 18 secret)
+  tweakableHash parameter (.forsLeaf index κ leaf) (valueBytes secret)
 
 /-- Fold a FORS leaf and a path over `levels` levels. -/
 def forsFold (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
@@ -3866,7 +3886,7 @@ theorem leaf_lt_two_pow_32 (leaf : LeafIndex) : leaf.val < 2 ^ 32 :=
     (two_pow_totalHeight_le.trans (by decide)))
 
 /-- The layer byte names the layer. -/
-theorem layerByte_lt (lay : Layer) : layerByte lay < 2 ^ 32 := by
+theorem layerByte_lt (lay : Layer) : layerByte lay < 2 ^ 16 := by
   have := numLayers_le
   unfold layerByte
   omega
@@ -3876,9 +3896,9 @@ theorem layerByte_injective {lay lay' : Layer} (h : layerByte lay = layerByte la
   unfold layerByte at h
   exact Fin.ext (by omega)
 
-/-- The layer word, as encoded, names the layer. -/
+/-- The layer field, as encoded, names the layer. -/
 theorem layerByte_ofNat_injective {lay lay' : Layer}
-    (h : BitVec.ofNat 32 (layerByte lay) = BitVec.ofNat 32 (layerByte lay')) : lay = lay' :=
+    (h : BitVec.ofNat 16 (layerByte lay) = BitVec.ofNat 16 (layerByte lay')) : lay = lay' :=
   layerByte_injective (ofNat_inj_of_lt (layerByte_lt lay) (layerByte_lt lay') h)
 
 end FORS
@@ -3935,6 +3955,13 @@ theorem bytesLE_digest_length (x : Digest) : (bytesLE 18 x).length = 18 :=
 theorem bytesLE_parameter_length (x : PublicParameter) : (bytesLE 18 x).length = 18 :=
   bytesLE_length 18 x
 
+theorem valueBytes_length (x : Digest) : (valueBytes x).length = 18 :=
+  bytesLE_digest_length x
+
+/-- A value's bytes give it back. -/
+theorem valueBytes_injective {x y : Digest} (h : valueBytes x = valueBytes y) : x = y :=
+  bytesLE_injective (n := 18) h
+
 theorem flatMap_bytesLE_length_of {n : Nat} (values : List (BitVec (8 * n))) :
     (values.flatMap (bytesLE n)).length = n * values.length := by
   induction values with
@@ -3951,41 +3978,56 @@ theorem ofFn_flatMap_bytesLE_length {n : Nat} (values : Fin n → Digest) :
     ((List.ofFn values).flatMap (bytesLE 18)).length = 18 * n := by
   rw [flatMap_bytesLE_length, List.length_ofFn]
 
+theorem flatMap_valueBytes_length (values : List Digest) :
+    (values.flatMap valueBytes).length = 18 * values.length := by
+  induction values with
+  | nil => rfl
+  | cons value values ih =>
+    rw [List.flatMap_cons, List.length_append, valueBytes_length, ih, List.length_cons]
+    ring
+
+theorem ofFn_flatMap_valueBytes_length {n : Nat} (values : Fin n → Digest) :
+    ((List.ofFn values).flatMap valueBytes).length = 18 * n := by
+  rw [flatMap_valueBytes_length, List.length_ofFn]
+
 theorem nodePayload_length (left right : Digest) : (Concrete.nodePayload left right).length = 36 := by
-  simp [Concrete.nodePayload, bytesLE_digest_length]
+  simp [Concrete.nodePayload, valueBytes_length]
 
 theorem leafPayload_length (endpoints : ChainIndex → Digest) : (Concrete.leafPayload endpoints).length = 1296 := by
-  rw [Concrete.leafPayload, ofFn_flatMap_bytesLE_length]
+  rw [Concrete.leafPayload, ofFn_flatMap_valueBytes_length]
   rfl
 
 theorem rootsPayload_length (roots : ForsKey) : (Concrete.rootsPayload roots).length = 18 * forsTrees := by
-  rw [Concrete.rootsPayload, ofFn_flatMap_bytesLE_length]
+  rw [Concrete.rootsPayload, ofFn_flatMap_valueBytes_length]
 
 theorem rootPayload_length (root : Digest) : (Concrete.rootPayload root).length = 18 :=
-  bytesLE_length 18 root
+  valueBytes_length root
+
+theorem adrsBytes_length (address : Adrs) : (adrsBytes address).length = 22 := by
+  simp [adrsBytes, bytesBE_length]
 
 theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
-    (tweakableHashInput parameter domain payload).length = 50 + payload.length := by
-  simp only [tweakableHashInput, tweakBytes, fieldBytes, List.length_append, bytesLE_parameter_length,
-    bytesBE_length]
+    (tweakableHashInput parameter domain payload).length = 40 + payload.length := by
+  simp only [tweakableHashInput, tweakBytes, List.length_append, bytesLE_parameter_length,
+    adrsBytes_length]
 
 theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
-    (keygenHashInput parameter domain seed).length = 82 := by
-  simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_parameter_length,
-    bytesBE_length, Vector.length_toList]
+    (keygenHashInput parameter domain seed).length = 72 := by
+  simp only [keygenHashInput, List.length_append, bytesLE_parameter_length, adrsBytes_length,
+    Vector.length_toList]
 
-/-- The 32 address bytes determine every word of the address. -/
-theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldBytes t2) : t1 = t2 := by
-  obtain ⟨layer1, tree1, tag1, key1, height1, index1⟩ := t1
-  obtain ⟨layer2, tree2, tag2, key2, height2, index2⟩ := t2
-  simp only [fieldBytes] at h
-  obtain ⟨h, hindex⟩ := List.append_inj' h (by simp [bytesBE_length])
-  obtain ⟨h, hheight⟩ := List.append_inj' h (by simp [bytesBE_length])
-  obtain ⟨h, hkey⟩ := List.append_inj' h (by simp [bytesBE_length])
-  obtain ⟨h, htag⟩ := List.append_inj' h (by simp [bytesBE_length])
-  obtain ⟨hlayer, htree⟩ := List.append_inj' h (by simp [bytesBE_length])
-  simp only [bytesBE_injective hlayer, bytesBE_injective htree, bytesBE_injective htag,
-    bytesBE_injective hkey, bytesBE_injective hheight, bytesBE_injective hindex]
+/-- The 22 address bytes determine every field of the address. -/
+theorem adrsBytes_injective {a1 a2 : Adrs} (h : adrsBytes a1 = adrsBytes a2) : a1 = a2 := by
+  obtain ⟨l1, t1, y1, k1, w1, v1⟩ := a1
+  obtain ⟨l2, t2, y2, k2, w2, v2⟩ := a2
+  simp only [adrsBytes] at h
+  obtain ⟨h, hv⟩ := List.append_inj' h (by simp [bytesBE_length])
+  obtain ⟨h, hw⟩ := List.append_inj' h (by simp [bytesBE_length])
+  obtain ⟨h, hk⟩ := List.append_inj' h (by simp [bytesBE_length])
+  obtain ⟨h, hy⟩ := List.append_inj' h (by simp [bytesBE_length])
+  obtain ⟨hl, ht⟩ := List.append_inj' h (by simp [bytesBE_length])
+  rw [bytesBE_injective (n := 1) hl, bytesBE_injective (n := 8) ht, bytesBE_injective (n := 1) hy,
+    bytesBE_injective (n := 4) hk, bytesBE_injective (n := 4) hw, bytesBE_injective (n := 4) hv]
 
 end FORS
 end

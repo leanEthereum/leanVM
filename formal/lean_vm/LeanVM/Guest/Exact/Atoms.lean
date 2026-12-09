@@ -31,6 +31,7 @@ def isComputed : Atom → Bool
   | .hint (.witness ..) => false
   | .hint (.alloc ..) => false
   | .hint (.allocDyn ..) => false
+  | .hint (.keccakFree ..) => false
   | .hint _ => true
   | _ => false
 

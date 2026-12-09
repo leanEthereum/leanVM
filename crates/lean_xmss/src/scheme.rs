@@ -210,10 +210,8 @@ impl LeanXmssExpandedSecretKey {
 /// verifies a signature for a given message and public key
 pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSignature) -> bool {
     let (pp, root, e) = (&pk.public_param, &pk.merkle_root, signature.leaf_index);
-    wots_leaf(pp, root, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
-        let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        keccak256::path_fold(leaf, e as usize, &signature.path, node) == *root
-    })
+    wots_leaf(pp, root, e, message, &signature.randomizer, &signature.chain_values)
+        .is_some_and(|leaf| tree_fold(pp, e, leaf, &signature.path) == *root)
 }
 
 #[cfg(all(test, feature = "std"))]
@@ -254,13 +252,8 @@ mod tests {
     ) -> ([u8; V], Digest) {
         let e = signature.leaf_index;
         let x = digits(&message_digest(&signature.randomizer, pp, root, e, message));
-        let end = |i| {
-            let at = x[i] as usize;
-            chain(pp, e, i, at, CHAIN_LEN - 1 - at, signature.chain_values[i])
-        };
-        let leaf = wots_pk(pp, e, &core::array::from_fn(end));
-        let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        (x, keccak256::path_fold(leaf, e as usize, &signature.path, node))
+        let leaf = wots_pk(pp, e, &chain_ends(pp, e, &x, &signature.chain_values));
+        (x, tree_fold(pp, e, leaf, &signature.path))
     }
 
     /// The target-sum check alone rejects a signature: every chain opened at its digit, under the key's path, of a
@@ -308,13 +301,8 @@ mod tests {
             chain_values: wots_open(pp, &seed, 6, &x),
             path: sk.tree.path(pp, &seed, 6),
         };
-        let end = |i: usize| {
-            let at = x[i] as usize;
-            chain(pp, 6, i, at, CHAIN_LEN - 1 - at, moved.chain_values[i])
-        };
-        let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        let leaf = wots_pk(pp, 6, &core::array::from_fn(end));
-        assert_eq!(keccak256::path_fold(leaf, 6, &moved.path, node), *root);
+        let leaf = wots_pk(pp, 6, &chain_ends(pp, 6, &x, &moved.chain_values));
+        assert_eq!(tree_fold(pp, 6, leaf, &moved.path), *root);
         assert!(verify(&pk, &message, &signed));
         assert!(!verify(&pk, &message, &moved));
     }
@@ -351,9 +339,7 @@ mod tests {
             &signature.chain_values,
         )
         .unwrap();
-        let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        level[above(e, CACHED_LEVEL) as usize] =
-            keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], node);
+        level[above(e, CACHED_LEVEL) as usize] = tree_fold(pp, e, leaf, &signature.path[..CACHED_LEVEL]);
         let cached = Some((&pk, level.as_flattened()));
         let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, cached).unwrap();
         let signed = sign(&sk, &message, e);

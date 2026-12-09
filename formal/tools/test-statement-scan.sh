@@ -382,29 +382,37 @@ cat > "$TMP/co_repo/formal/lean_sig_asm/Native/Sphincs/Layout.lean" <<'EOF'
 module
 def pkSize : Nat := 32
 EOF
+echo "module" > "$TMP/co_repo/formal/elf/Elf/ReadRegions.lean"
 stmt_x64 "$TMP/co_repo/formal" <<'EOF'
 module
 public import Statement.LeanSphincs
 public import Native.Sphincs.Layout
+public import Elf.ReadRegions
 def Foo : Prop := True
 EOF
 cat > "$TMP/co_repo/formal/lean_sig_asm/SphincsAsm/X64.lean" <<'EOF'
 module
 public import SphincsAsm.Statement.X64
 EOF
+# Only the files of `formal/elf` and `formal/lean_sig_asm` need owners: the statement's
+# `Statement.LeanSphincs`, in the closure, and the CODEOWNERS file itself have none here.
 cat > "$TMP/co_repo/.github/CODEOWNERS" <<'EOF'
-/.github/CODEOWNERS @owner
-/formal/Statement/ @owner
 /formal/lean_sig_asm/SphincsAsm/ @owner
 /formal/lean_sig_asm/Native/Sphincs/Layout.lean @owner
+/formal/elf/Elf/ReadRegions.lean @owner
 EOF
-NAME="--codeowners: full transitive closure covered" \
+NAME="--codeowners: the assembly projects' closure covered, nothing else owned" \
   expect_accept statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/formal"
 
 grep -v 'Layout.lean' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing"
 NAME="--codeowners: missing transitive Layout.lean" \
   EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing" "$TMP/co_repo/formal"
+
+grep -v 'ReadRegions.lean' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing-elf"
+NAME="--codeowners: missing formal/elf file in the closure" \
+  EXPECT="statement/guard file \`formal/elf/Elf/ReadRegions.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing-elf" "$TMP/co_repo/formal"
 
 cp "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/.github/CODEOWNERS.cleared"
 echo "/formal/lean_sig_asm/Native/Sphincs/Layout.lean" >> "$TMP/co_repo/.github/CODEOWNERS.cleared"

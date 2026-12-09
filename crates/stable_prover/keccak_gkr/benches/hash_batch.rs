@@ -12,9 +12,8 @@ extern crate stable_keccak_gkr as keccak_gkr;
 use bench_harness::{Plan, env_usize};
 use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness, commit_states};
-use primitives::field::{F64, F128, F128Unreduced};
+use primitives::field::F64;
 use primitives::hash::STATE_LANES;
-use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
@@ -94,30 +93,5 @@ fn main() {
 fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
     ps.grind(fiat_shamir::grinding_bits((shape.n_log() + LANE_BITS) as u128));
     let instance = ps.sample_vec(shape.n_log());
-    let lanes = eq_table(&ps.sample_vec(LANE_BITS));
-    let permute = |mut state: [u64; STATE_LANES]| {
-        primitives::hash::keccak_f(&mut state);
-        state
-    };
-    let padding = permute([0; STATE_LANES]);
-    let eq = eq_table(&instance);
-    let value = parallel::fold_reduce(
-        shape.n(),
-        || F128Unreduced::ZERO,
-        |acc, i| {
-            let output = inputs.get(i).map_or(padding, |&x| permute(x));
-            let word: F128 = lanes.iter().zip(&output).map(|(lane, &w)| lane.mul_base(F64(w))).sum();
-            *acc ^= eq[i].mul_unreduced(word);
-        },
-        |a, b| a ^ b,
-    );
-    OutputClaim {
-        instance,
-        weights: (0..verifier::keccak::BITS)
-            .map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0))
-            .collect(),
-        value: value.reduce(),
-        block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
-        block_value: F128::ZERO,
-    }
+    OutputClaim::of_inputs(shape, inputs, instance, &ps.sample_vec(LANE_BITS))
 }

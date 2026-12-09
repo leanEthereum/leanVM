@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.VerifySub.Front
 
-  `verify_sub`'s front sections: the seed, the announced words, the root's words, squeezes, and
-  the lemmas every section uses.
+  `verify_sub`'s front sections: the seed, the announced words, the root's words, and the lemmas
+  every section uses.
 -/
 
 module
@@ -12,9 +12,8 @@ public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Word
+public import LeanVM.Guest.CoreKeccak
 import LeanVM.Protocol.KeccakHash
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_sub
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
@@ -23,14 +22,14 @@ import Mathlib.Tactic.NormNum
 /-!
 # The front of `verify_sub`
 
-* `vs_seed`: the seed's `KECCAK` (`keccak_cells([iv_0, iv_1, pi_0, pi_1], sp, final=0)`):
-  its capacity is `keccakF (seedInput iv pi)`'s, the digests read off the four cells;
-* `vsReadsT_holds`, `vs_absorb8`: the eight announced words read from the stream and absorbed from
-  the seed's capacity (the first four permuted in);
-* `vsRootsT_holds`, `vs_absorbRoot`: the last four announced words permuted in, the root's two
-  words read and waiting;
-* `vsSqzT_holds`: a squeeze with nothing waiting; `vsTabsT_holds`: `tabs = g_squares·g^236`;
-* `mem_size`, `mem_size_le`: a memory image holding `n` words at one pointer has at least `n`.
+* `vsHeadT_holds`, `vs_seed`: the seed's `KECCAK` (`keccak_cells([iv_0, iv_1, pi_0, pi_1], sp,
+  final=0)`) on a table's reader: its token names `keccakF (seedInput iv pi)`, the digests read off
+  the four cells;
+* `vsReadsT_holds`, `vs_reads`: the eight announced words read from the stream; from the seed's
+  token, the first permutation leaves the sponge `absorbAll` of them, the last four waiting;
+* `vsRootsT_holds`: the last four words' permutation, the root's two words read;
+* `vsTabsT_holds`: `tabs = g_squares·g^WIN_TAB_AT`;
+* `mem_size_le`, `winTab_kappa`: a memory image holding `n` words at one pointer has at least `n`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -43,25 +42,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E → Prop}
 
 /-! ## Atoms -/
-
-/-- **The capacity a `KECCAK` atom writes**: outputs `8 .. 12`, the capacity of the permutation
-of the cells it reads. -/
-theorem keccak_cap {ins outs : List V} (hk : (Atom.keccak ins outs false false).Holds rd σ)
-    (ho13 : outs.length = 13 := by first | rfl | simp) :
-    (outs.drop 8).map σ = capOf (permOf (ins.map σ)) := by
-  obtain ⟨-, ho, hout⟩ := keccak_outs hk ho13
-  apply List.ext_getElem (by simp [ho, capOf])
-  intro k h1 h2
-  simp only [List.length_map, List.length_drop, ho] at h1
-  have e := hout (8 + k) (by omega)
-  rw [List.getD_eq_getElem _ _ (by omega)] at e
-  simp only [List.getElem_map, List.getElem_drop, e]
-  simp only [capOf]
-  interval_cases k <;> rfl
-
-theorem vsRun_drop8 (b : ℕ) :
-    ((vsRun b 13).drop 8).map σ =
-      [σ (.n (b + 8)), σ (.n (b + 9)), σ (.n (b + 10)), σ (.n (b + 11)), σ (.n (b + 12))] := rfl
 
 theorem holds_ld1 {d p off : ℕ} {X : Prop} :
     Stmt.HoldsList C rd σ [vsLd d p off] X kret ↔ LoadHolds rd (σ (.n p)) off (σ (.n d)) ∧ X :=
@@ -82,14 +62,14 @@ theorem readsAt_ext {p : E} {xs ys : List E} (hl : xs.length = ys.length)
 /-! ## The window table -/
 
 set_option maxRecDepth 100000 in
-/-- `tabs = g_squares · g^236`'s word. -/
+/-- `tabs = g_squares · g^WIN_TAB_AT`'s word. -/
 theorem vsWinWord_eq : vsWinWord = gen ^ winTabAt := by
   rw [vsWinWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound winTabAt; omega)]
   congr 1
 
-/-- `tabs` into `d`: `g_squares · g^236`. -/
+/-- `tabs` into `d`: `g_squares · g^WIN_TAB_AT`. -/
 theorem vsTabsT_holds {c d : ℕ} {X : Prop}
-    (h : Stmt.HoldsList C rd σ (vsTabsT c d) X kret) : σ (.n d) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ X := by
+    (h : Stmt.HoldsList C rd σ (vsTabsT c d) X kret) : σ (.n d) = σ (.n 4) * gen ^ winTabAt ∧ X := by
   simp only [vsTabsT, vsConst, vsMul, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨hc, hm, hX⟩ := h
   exact ⟨by rw [hm, hc, vsWinWord_eq], hX⟩
@@ -98,234 +78,155 @@ theorem vsTabsT_holds {c d : ℕ} {X : Prop}
 
 /-- The seed's `KECCAK` atom. -/
 abbrev vsSeedAtom : Atom :=
-  .keccak [.n (val% «verify_sub» "iv_0"), .n (val% «verify_sub» "iv_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")]
-    (vsRun 12 13) false false
+  .keccak [.n 2, .n 3, .n 0, .n 1, .n 8, .n 8, .n 8, .n 9, .n 8] (.n 8) (vsRun 10 3) 0 seedFlags
 
-/-- The head: the zero cells, the seed's atom. -/
+/-- The head: the padding run, the seed's atom. -/
 theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
-    σ (.n (val% «verify_sub» "s3#0[1]")) = 0 ∧ σ (.n (val% «verify_sub» "s3#0[2]")) = 0 ∧ σ (.n (val% «verify_sub» "s3#0[3]")) = 0 ∧ σ (.n (val% «verify_sub» "s3#0[4]")) = 0 ∧ vsSeedAtom.Holds rd σ ∧ next := by
-  simp only [vsHeadT, vsAlloc, vsConst, keccakA, Stmt.HoldsList, Stmt.Holds] at h
-  obtain ⟨-, -, h10, h11, h12, h13, hk, -, -, -, hn⟩ := h
-  simp only [Atom.Holds, word_zero] at h10 h11 h12 h13
-  exact ⟨h10, h11, h12, h13, hk, hn⟩
+    PadRunOk σ 7 ∧ vsSeedAtom.Holds rd σ ∧ next := by
+  rw [vsHeadT, holdsList_append, holdsList_append] at h
+  obtain ⟨-, h⟩ := h
+  obtain ⟨hp, hk, -, -, -, hn⟩ := (holds_padRunT 7 _ _).1 h
+  exact ⟨hp, hk, hn⟩
 
-/-- **The seed**: the four cells are two digests' halves, and the capacity
-the atom writes is the seed state's. -/
-theorem vs_seed (hk : vsSeedAtom.Holds rd σ) (h10 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0)
-    (h12 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h13 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0) :
-    ∃ iv pi : Digest256, (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv ∧
-      (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi ∧
-      [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
-        capOf (keccakF1600 (seedInput iv pi)) := by
-  refine ⟨digestFromHalves (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))), digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))),
+/-- **The seed**, on a table's reader: the four cells are two digests' halves, and the token the
+atom writes names the seed state. -/
+theorem vs_seed (hf : rd.free = false) (hpad : PadRunOk σ 7) (hk : vsSeedAtom.Holds rd σ) :
+    ∃ iv pi : Digest256, (σ (.n 2), σ (.n 3)) = digestHalves iv ∧
+      (σ (.n 0), σ (.n 1)) = digestHalves pi ∧
+      rd.TokenOf (σ (.n 12)) (keccakF1600 (seedInput iv pi)) := by
+  obtain ⟨-, -, hK⟩ := hk
+  obtain ⟨p, hp, hK⟩ := hK.resolve_left (by rw [hf]; decide)
+  obtain ⟨-, h8, h9⟩ := hpad
+  refine ⟨digestFromHalves (σ (.n 2), σ (.n 3)), digestFromHalves (σ (.n 0), σ (.n 1)),
     (digestScalars_digestOfScalars _).symm, (digestScalars_digestOfScalars _).symm, ?_⟩
-  obtain ⟨-, -, hK⟩ := (keccak_holds_13 (outs := vsRun 12 13) (by simp [vsRun])).mp hk
-  have hch := Keccak.keccak_chain (P := [σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))])
-    (S0 := Keccak.zeroState) (B := 1)
-    (I := fun _ ↦ cells13 ([.n (val% «verify_sub» "iv_0"), .n (val% «verify_sub» "iv_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"),
-      .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")].map σ))
-    (O := fun k ↦ if k = 0 then cellsOfState Keccak.zeroState false else cells13 ((vsRun 12 13).map σ))
-    (by simp)
-    (fun k hk c hc ↦ by
-      obtain rfl : k = 0 := by omega
-      fin_cases c <;> simp_all [cells13, Keccak.cellsOfState_zero])
-    (fun k hk c hc ↦ by
-      obtain rfl : k = 0 := by omega
-      fin_cases c <;> simp_all [cells13, Keccak.cellsOfState_zero])
-    (fun k hk ↦ by
-      obtain rfl : k = 0 := by omega
-      exact hK)
-  simp only [one_ne_zero, ↓reduceIte] at hch
-  rw [show [σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))] =
-      [(digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))))).1,
-        (digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))))).2,
-        (digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))))).1,
-        (digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))))).2] by
-      simp only [digestScalars_digestOfScalars],
-    Keccak.absorbChunks_seed] at hch
-  simp only [capOf]
-  rw [← congrFun hch 8, ← congrFun hch 9, ← congrFun hch 10, ← congrFun hch 11, ← congrFun hch 12]
-  rfl
+  have ht := hK.tokenOf_more hp rfl
+  have hcells : withImmediate (cells9 (([.n 2, .n 3, .n 0, .n 1, .n 8, .n 8, .n 8, .n 9, .n 8] :
+      List V).map σ)) (K.ofBits 0) = Keccak.blockMsg [σ (.n 2), σ (.n 3), σ (.n 0), σ (.n 1)] := by
+    rw [Keccak.withImmediate_zero]
+    funext c
+    fin_cases c <;> simp [cells9, Keccak.blockMsg, h8, h9]
+  have hseed := Keccak.absorbChunks_seed (digestFromHalves (σ (.n 2), σ (.n 3)))
+    (digestFromHalves (σ (.n 0), σ (.n 1)))
+  rw [digestScalars_digestOfScalars, digestScalars_digestOfScalars] at hseed
+  rw [Keccak.absorbChunks, Keccak.absorbChunks, Keccak.absorbBlock_take, Keccak.absorbBlock_eq] at hseed
+  rw [hK.out_fresh (by decide) (by decide) (odd := false) (by decide) hcells, Keccak.absorbBlock_eq] at ht
+  have e : keccakF1600 (Keccak.xorRate zeroState
+      (Keccak.blockBytes false [σ (.n 2), σ (.n 3), σ (.n 0), σ (.n 1)])) =
+      keccakF1600 (seedInput (digestFromHalves (σ (.n 2), σ (.n 3)))
+        (digestFromHalves (σ (.n 0), σ (.n 1)))) := by
+    rw [← hseed]
+    rfl
+  rw [← e]
+  exact ht
 
 /-! ## The announced words -/
 
-/-- The values of the eight announced words. -/
-def vsX (i : ℕ) : ℕ := [27, 30, 33, 36, 52, 55, 58, 61].getD i 0
+/-- The stream word at offset `off` read into `b`, packed (`fs_next`). -/
+def WordAt (rd : Reader) (σ : Val) (off b : ℕ) : Prop :=
+  LoadHolds rd (σ (.n 13)) off (σ (.n b)) ∧ FsPackOk σ (.n b) (b + 1) dsObserve
 
-/-- The stream word at offset `off` read into `x`, packed (`fs_next`). -/
-def WordAt (rd : Reader) (σ : Val) (off x : ℕ) : Prop :=
-  LoadHolds rd (σ (.n (val% «verify_sub» "stream"))) off (σ (.n x)) ∧ FsPackOk σ (.n x) (x + 1) dsObserve
+theorem vsRead_holds {k : ℕ} {X : Prop} (h : Stmt.HoldsList C rd σ (vsRead k) X kret) :
+    WordAt rd σ k (vsRB k) ∧ (1 ≤ k → k ≤ Tables.nTables → LoadHolds rd (σ (.n 14)) (k - 1) (σ (.n (vsRB k)))) ∧
+      X := by
+  rw [vsRead, holdsList_append, holds_fsNextT] at h
+  obtain ⟨hw, h⟩ := h
+  split at h
+  · obtain ⟨hl, hX⟩ := holds_ld1.1 h
+    exact ⟨hw, fun _ _ ↦ hl, hX⟩
+  · rename_i hn
+    exact ⟨hw, fun h1 h2 ↦ absurd (And.intro h1 h2) hn, h⟩
 
-/-- The first four announced words' permutation. -/
-abbrev vsAtom39 : Atom :=
-  .keccak [.n (val% «verify_sub» "rate[0]@1"), .n (val% «verify_sub» "rate[1]@1"), .n (val% «verify_sub» "rate[2]@1"), .n (val% «verify_sub» "rate[3]@1"), .n (val% «verify_sub» "rate[4]@1"), .n (val% «verify_sub» "rate[5]@1"), .n (val% «verify_sub» "rate[6]@1"), .n (val% «verify_sub» "rate[7]@1"), .n (val% «verify_sub» "sp[8]"), .n (val% «verify_sub» "sp[9]"), .n (val% «verify_sub» "sp[10]"), .n (val% «verify_sub» "sp[11]"), .n (val% «verify_sub» "sp[12]")]
-    (vsRun 39 13) false false
+/-- The two permutations' message words. -/
+def vsMsgs (σ : Val) (i : ℕ) : List E := (vsRateOf i ++ [V.n 8]).map σ
 
 theorem vsReadsT_holds (h : Stmt.HoldsList C rd σ vsReadsT next kret) :
-    (∀ i < 8, WordAt rd σ i (vsX i)) ∧
-      (∀ i < 6, LoadHolds rd (σ (.n (val% «verify_sub» "table_rows"))) i (σ (.n (vsX (i + 1))))) ∧ vsAtom39.Holds rd σ ∧ next := by
-  rw [vsReadsT] at h
-  simp only [holdsList_append] at h
-  obtain ⟨w0, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨w1, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨r1, h⟩ := holds_ld1.1 h
-  obtain ⟨w2, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨r2, h⟩ := holds_ld1.1 h
-  obtain ⟨w3, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨r3, h⟩ := holds_ld1.1 h
-  obtain ⟨hk, h⟩ := holds_atom1.1 h
-  obtain ⟨w4, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨r4, h⟩ := holds_ld1.1 h
-  obtain ⟨w5, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨r5, h⟩ := holds_ld1.1 h
-  obtain ⟨w6, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨r6, h⟩ := holds_ld1.1 h
-  obtain ⟨w7, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, hk, hn⟩
-  · interval_cases i
-    · exact w0
-    · exact w1
-    · exact w2
-    · exact w3
-    · exact w4
-    · exact w5
-    · exact w6
-    · exact w7
-  · interval_cases i
-    · exact r1
-    · exact r2
-    · exact r3
-    · exact r4
-    · exact r5
-    · exact r6
+    (∀ k < 8, WordAt rd σ k (vsRB k)) ∧
+      (∀ k < Tables.nTables, LoadHolds rd (σ (.n 14)) k (σ (.n (vsRB (k + 1))))) ∧
+      PermR rd (σ (.n 12)) (vsMsgs σ 0) (σ (.n 27)) (σ (.n 28)) (σ (.n 29)) ∧ next := by
+  rw [vsReadsT, show (List.range 4).flatMap vsRead = vsRead 0 ++ (vsRead 1 ++ (vsRead 2 ++ vsRead 3))
+      by simp [List.range_succ],
+    show (List.range 4).flatMap (fun k ↦ vsRead (4 + k)) =
+      vsRead 4 ++ (vsRead 5 ++ (vsRead 6 ++ vsRead 7)) by simp [List.range_succ]] at h
+  simp only [holdsList_append, List.append_assoc] at h
+  obtain ⟨w0, -, h⟩ := vsRead_holds h
+  obtain ⟨w1, r1, h⟩ := vsRead_holds h
+  obtain ⟨w2, r2, h⟩ := vsRead_holds h
+  obtain ⟨w3, r3, h⟩ := vsRead_holds h
+  obtain ⟨p0, h⟩ := (holds_permA (by rfl) _ _).1 h
+  obtain ⟨w4, r4, h⟩ := vsRead_holds h
+  obtain ⟨w5, r5, h⟩ := vsRead_holds h
+  obtain ⟨w6, r6, h⟩ := vsRead_holds h
+  obtain ⟨w7, -, hn⟩ := vsRead_holds h
+  refine ⟨fun k hk ↦ ?_, fun k hk ↦ ?_, p0, hn⟩
+  · interval_cases k
+    exacts [w0, w1, w2, w3, w4, w5, w6, w7]
+  · change k < 6 at hk
+    interval_cases k
+    · exact r1 le_rfl (by decide)
+    · exact r2 (by decide) (by decide)
+    · exact r3 (by decide) (by decide)
+    · exact r4 (by decide) (by decide)
+    · exact r5 (by decide) (by decide)
+    · exact r6 (by decide) (by decide)
 
 /-- The eight announced words' values. -/
-def vsWords (σ : Val) : List E :=
-  [σ (.n (val% «verify_sub» "x@1")), σ (.n (val% «verify_sub» "x@2")), σ (.n (val% «verify_sub» "x@3")), σ (.n (val% «verify_sub» "x@4")), σ (.n (val% «verify_sub» "x@5")), σ (.n (val% «verify_sub» "x@6")), σ (.n (val% «verify_sub» "x@7")), σ (.n (val% «verify_sub» "x@8"))]
+def vsWords (σ : Val) : List E := (List.range 8).map fun k ↦ σ (.n (vsRB k))
 
-/-- A word's two packed cells. -/
-theorem wordAt_cells {off x : ℕ} (h : WordAt rd σ off x) :
-    (σ (.n (x + 1)), σ (.n (x + 2))) = Keccak.scalarCells (σ (.n x)) dsObserve :=
-  fsPackT_cells h.2
+theorem vsMsgs_eq (hw : ∀ k < 8, WordAt rd σ k (vsRB k)) (hz : σ (.n 8) = 0) {i : ℕ} (hi : i < 2) :
+    vsMsgs σ i = tagMsgs (((vsWords σ).drop (4 * i)).take 4 |>.map (·, dsObserve)) := by
+  have hc := fun k hk ↦ (hw k hk).2
+  obtain ⟨a0, b0⟩ : σ (.n 16) = σ (.n 15) ∧ σ (.n 17) = word 0 dsObserve := hc 0 (by decide)
+  obtain ⟨a1, b1⟩ : σ (.n 19) = σ (.n 18) ∧ σ (.n 20) = word 0 dsObserve := hc 1 (by decide)
+  obtain ⟨a2, b2⟩ : σ (.n 22) = σ (.n 21) ∧ σ (.n 23) = word 0 dsObserve := hc 2 (by decide)
+  obtain ⟨a3, b3⟩ : σ (.n 25) = σ (.n 24) ∧ σ (.n 26) = word 0 dsObserve := hc 3 (by decide)
+  obtain ⟨a4, b4⟩ : σ (.n 31) = σ (.n 30) ∧ σ (.n 32) = word 0 dsObserve := hc 4 (by decide)
+  obtain ⟨a5, b5⟩ : σ (.n 34) = σ (.n 33) ∧ σ (.n 35) = word 0 dsObserve := hc 5 (by decide)
+  obtain ⟨a6, b6⟩ : σ (.n 37) = σ (.n 36) ∧ σ (.n 38) = word 0 dsObserve := hc 6 (by decide)
+  obtain ⟨a7, b7⟩ : σ (.n 40) = σ (.n 39) ∧ σ (.n 41) = word 0 dsObserve := hc 7 (by decide)
+  interval_cases i
+  · show [σ (.n 16), σ (.n 17), σ (.n 19), σ (.n 20), σ (.n 22), σ (.n 23), σ (.n 25), σ (.n 26),
+      σ (.n 8)] = _
+    rw [a0, b0, a1, b1, a2, b2, a3, b3, hz]
+    rfl
+  · show [σ (.n 31), σ (.n 32), σ (.n 34), σ (.n 35), σ (.n 37), σ (.n 38), σ (.n 40), σ (.n 41),
+      σ (.n 8)] = _
+    rw [a4, b4, a5, b5, a6, b6, a7, b7, hz]
+    rfl
 
-theorem absorb8_shape (cap : List E) (a0 a1 a2 a3 a4 a5 a6 a7 : E) :
-    (⟨cap, []⟩ : Fs).absorbAll [a0, a1, a2, a3, a4, a5, a6, a7] dsObserve =
-      ⟨capOf (Fs.perm ⟨cap, [(a0, dsObserve), (a1, dsObserve), (a2, dsObserve), (a3, dsObserve)]⟩),
-        [(a4, dsObserve), (a5, dsObserve), (a6, dsObserve), (a7, dsObserve)]⟩ := by
-  simp [Fs.absorbAll, Fs.absorb, rateScalars]
-
-theorem absorb2_shape (cap : List E) (a4 a5 a6 a7 b0 b1 : E) :
-    ((⟨cap, [(a4, dsObserve), (a5, dsObserve), (a6, dsObserve), (a7, dsObserve)]⟩ : Fs).absorb b0
-        dsObserve).absorb b1 dsObserve =
-      ⟨capOf (Fs.perm ⟨cap, [(a4, dsObserve), (a5, dsObserve), (a6, dsObserve), (a7, dsObserve)]⟩),
-        [(b0, dsObserve), (b1, dsObserve)]⟩ := by
-  simp [Fs.absorb, rateScalars]
-
-/-- **The announced words absorbed** from the seed's capacity: the first four permuted in by the
-atom, the last four waiting. -/
-theorem vs_absorb8 (hw : ∀ i < 8, WordAt rd σ i (vsX i)) (hk : vsAtom39.Holds rd σ) :
-    (⟨[σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))], []⟩ : Fs).absorbAll (vsWords σ)
-        dsObserve =
-      ⟨[σ (.n (val% «verify_sub» "nxt[8]@1")), σ (.n (val% «verify_sub» "nxt[9]@1")), σ (.n (val% «verify_sub» "nxt[10]@1")), σ (.n (val% «verify_sub» "nxt[11]@1")), σ (.n (val% «verify_sub» "nxt[12]@1"))],
-        [(σ (.n (val% «verify_sub» "x@5")), dsObserve), (σ (.n (val% «verify_sub» "x@6")), dsObserve), (σ (.n (val% «verify_sub» "x@7")), dsObserve),
-          (σ (.n (val% «verify_sub» "x@8")), dsObserve)]⟩ := by
-  have hcap := keccak_cap hk
-  rw [vsRun_drop8] at hcap
-  have c0 := wordAt_cells (hw 0 (by omega))
-  have c1 := wordAt_cells (hw 1 (by omega))
-  have c2 := wordAt_cells (hw 2 (by omega))
-  have c3 := wordAt_cells (hw 3 (by omega))
-  simp only [vsX, List.getD_cons_zero, List.getD_cons_succ] at c0 c1 c2 c3
-  have e := absorb8_shape [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] (σ (.n (val% «verify_sub» "x@1")))
-    (σ (.n (val% «verify_sub» "x@2"))) (σ (.n (val% «verify_sub» "x@3"))) (σ (.n (val% «verify_sub» "x@4"))) (σ (.n (val% «verify_sub» "x@5"))) (σ (.n (val% «verify_sub» "x@6"))) (σ (.n (val% «verify_sub» "x@7"))) (σ (.n (val% «verify_sub» "x@8")))
-  have hl : rateOf [(σ (.n (val% «verify_sub» "x@1")), dsObserve), (σ (.n (val% «verify_sub» "x@2")), dsObserve), (σ (.n (val% «verify_sub» "x@3")), dsObserve),
-      (σ (.n (val% «verify_sub» "x@4")), dsObserve)] ++ [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
-      List.map σ [.n (val% «verify_sub» "rate[0]@1"), .n (val% «verify_sub» "rate[1]@1"), .n (val% «verify_sub» "rate[2]@1"), .n (val% «verify_sub» "rate[3]@1"), .n (val% «verify_sub» "rate[4]@1"), .n (val% «verify_sub» "rate[5]@1"), .n (val% «verify_sub» "rate[6]@1"), .n (val% «verify_sub» "rate[7]@1"), .n (val% «verify_sub» "sp[8]"), .n (val% «verify_sub» "sp[9]"), .n (val% «verify_sub» "sp[10]"),
-        .n (val% «verify_sub» "sp[11]"), .n (val% «verify_sub» "sp[12]")] := by
-    rw [rateOf_four, ← c0, ← c1, ← c2, ← c3]; rfl
-  rw [vsWords, e, Fs.perm, hl, ← hcap]
+/-- **The announced words absorbed**, on a table's reader: from the seed's token naming `S`, the
+first permutation's token names the state of `absorbAll` of the eight words, the last four
+waiting. -/
+theorem vs_reads (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (hw : ∀ k < 8, WordAt rd σ k (vsRB k)) (hz : σ (.n 8) = 0)
+    (p0 : PermR rd (σ (.n 12)) (vsMsgs σ 0) (σ (.n 27)) (σ (.n 28)) (σ (.n 29)))
+    {S : KeccakState} (ht : rd.TokenOf (σ (.n 12)) S) :
+    rd.TokenOf (σ (.n 29)) ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).state ∧
+      ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).pend =
+        ((vsWords σ).drop 4).map (·, dsObserve) := by
+  rw [vsMsgs_eq hw hz (by decide)] at p0
+  have hm : MsgR rd (((vsWords σ).take 4).map (·, dsObserve)) (σ (.n 12)) (σ (.n 27)) (σ (.n 28))
+      (σ (.n 29)) := p0
+  obtain ⟨-, -, hT⟩ := MsgR.sound hf hrows hm ht
+  have e : (⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve =
+      ⟨(⟨S, []⟩ : Fs).absorbPairs (((vsWords σ).take 4).map (·, dsObserve)) |>.perm,
+        ((vsWords σ).drop 4).map (·, dsObserve)⟩ := by
+    simp [vsWords, vsRB, List.range_succ, Fs.absorbAll, Fs.absorbPairs, Fs.absorb, rateScalars]
+  rw [e]
+  exact ⟨hT, rfl⟩
 
 /-! ## The root -/
 
-/-- The last four announced words' permutation. -/
-abbrev vsAtom255 : Atom :=
-  .keccak [.n (val% «verify_sub» "rate[0]@2"), .n (val% «verify_sub» "rate[1]@2"), .n (val% «verify_sub» "rate[2]@2"), .n (val% «verify_sub» "rate[3]@2"), .n (val% «verify_sub» "rate[4]@2"), .n (val% «verify_sub» "rate[5]@2"), .n (val% «verify_sub» "rate[6]@2"), .n (val% «verify_sub» "rate[7]@2"), .n (val% «verify_sub» "nxt[8]@1"), .n (val% «verify_sub» "nxt[9]@1"), .n (val% «verify_sub» "nxt[10]@1"), .n (val% «verify_sub» "nxt[11]@1"),
-    .n (val% «verify_sub» "nxt[12]@1")] (vsRun 255 13) false false
-
 theorem vsRootsT_holds (h : Stmt.HoldsList C rd σ vsRootsT next kret) :
-    vsAtom255.Holds rd σ ∧ WordAt rd σ 8 268 ∧ WordAt rd σ 9 271 ∧ next := by
-  rw [vsRootsT] at h
-  simp only [holdsList_append] at h
-  obtain ⟨hk, h⟩ := holds_atom1.1 h
-  obtain ⟨w8, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨w9, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  exact ⟨hk, w8, w9, hn⟩
+    PermR rd (σ (.n 29)) (vsMsgs σ 1) (σ (.n 194)) (σ (.n 195)) (σ (.n 196)) ∧
+      WordAt rd σ 8 197 ∧ WordAt rd σ 9 200 ∧ next := by
+  rw [vsRootsT, holdsList_append, holds_cons1] at h
+  obtain ⟨p1, h⟩ := (holds_permA (by rfl) _ _).1 h
+  rw [holds_fsNextT, holds_fsNextT] at h
+  exact ⟨p1, h⟩
 
-/-- **The root's words absorbed** after the announced ones: the last four permuted in. -/
-theorem vs_absorbRoot (hw : ∀ i < 8, WordAt rd σ i (vsX i)) (hk : vsAtom255.Holds rd σ) :
-    (((⟨[σ (.n (val% «verify_sub» "nxt[8]@1")), σ (.n (val% «verify_sub» "nxt[9]@1")), σ (.n (val% «verify_sub» "nxt[10]@1")), σ (.n (val% «verify_sub» "nxt[11]@1")), σ (.n (val% «verify_sub» "nxt[12]@1"))],
-        [(σ (.n (val% «verify_sub» "x@5")), dsObserve), (σ (.n (val% «verify_sub» "x@6")), dsObserve), (σ (.n (val% «verify_sub» "x@7")), dsObserve),
-          (σ (.n (val% «verify_sub» "x@8")), dsObserve)]⟩ : Fs).absorb (σ (.n (val% «verify_sub» "x@9"))) dsObserve).absorb (σ (.n (val% «verify_sub» "x@10")))
-        dsObserve) =
-      ⟨[σ (.n (val% «verify_sub» "nxt[8]@2")), σ (.n (val% «verify_sub» "nxt[9]@2")), σ (.n (val% «verify_sub» "nxt[10]@2")), σ (.n (val% «verify_sub» "nxt[11]@2")), σ (.n (val% «verify_sub» "nxt[12]@2"))],
-        [(σ (.n (val% «verify_sub» "x@9")), dsObserve), (σ (.n (val% «verify_sub» "x@10")), dsObserve)]⟩ := by
-  have hcap := keccak_cap hk
-  rw [vsRun_drop8] at hcap
-  have c4 := wordAt_cells (hw 4 (by omega))
-  have c5 := wordAt_cells (hw 5 (by omega))
-  have c6 := wordAt_cells (hw 6 (by omega))
-  have c7 := wordAt_cells (hw 7 (by omega))
-  simp only [vsX, List.getD_cons_zero, List.getD_cons_succ] at c4 c5 c6 c7
-  have e := absorb2_shape [σ (.n (val% «verify_sub» "nxt[8]@1")), σ (.n (val% «verify_sub» "nxt[9]@1")), σ (.n (val% «verify_sub» "nxt[10]@1")), σ (.n (val% «verify_sub» "nxt[11]@1")), σ (.n (val% «verify_sub» "nxt[12]@1"))] (σ (.n (val% «verify_sub» "x@5")))
-    (σ (.n (val% «verify_sub» "x@6"))) (σ (.n (val% «verify_sub» "x@7"))) (σ (.n (val% «verify_sub» "x@8"))) (σ (.n (val% «verify_sub» "x@9"))) (σ (.n (val% «verify_sub» "x@10")))
-  have hl : rateOf [(σ (.n (val% «verify_sub» "x@5")), dsObserve), (σ (.n (val% «verify_sub» "x@6")), dsObserve), (σ (.n (val% «verify_sub» "x@7")), dsObserve),
-      (σ (.n (val% «verify_sub» "x@8")), dsObserve)] ++ [σ (.n (val% «verify_sub» "nxt[8]@1")), σ (.n (val% «verify_sub» "nxt[9]@1")), σ (.n (val% «verify_sub» "nxt[10]@1")), σ (.n (val% «verify_sub» "nxt[11]@1")), σ (.n (val% «verify_sub» "nxt[12]@1"))] =
-      List.map σ [.n (val% «verify_sub» "rate[0]@2"), .n (val% «verify_sub» "rate[1]@2"), .n (val% «verify_sub» "rate[2]@2"), .n (val% «verify_sub» "rate[3]@2"), .n (val% «verify_sub» "rate[4]@2"), .n (val% «verify_sub» "rate[5]@2"), .n (val% «verify_sub» "rate[6]@2"), .n (val% «verify_sub» "rate[7]@2"), .n (val% «verify_sub» "nxt[8]@1"), .n (val% «verify_sub» "nxt[9]@1"), .n (val% «verify_sub» "nxt[10]@1"),
-        .n (val% «verify_sub» "nxt[11]@1"), .n (val% «verify_sub» "nxt[12]@1")] := by
-    rw [rateOf_four, ← c4, ← c5, ← c6, ← c7]; rfl
-  rw [e, Fs.perm, hl, ← hcap]
+/-! ## Memory sizes -/
 
-/-! ## Squeezes -/
-
-/-- **A squeeze with nothing waiting** (`vsSqzT`), on the zero cells. -/
-theorem vsSqzT_holds {capb o : ℕ} (h10 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0)
-    (h12 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h13 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0)
-    (h : Stmt.HoldsList C rd σ (vsSqzT capb o) next kret) :
-    (⟨(vsRun capb 5).map σ, []⟩ : Fs).squeeze =
-        (σ (.n (o + 13)), ⟨[σ (.n (o + 8)), σ (.n (o + 9)), σ (.n (o + 10)), σ (.n (o + 11)),
-          σ (.n (o + 12))], []⟩) ∧ next := by
-  simp only [vsSqzT, Stmt.HoldsList, Stmt.Holds, keccakA] at h
-  obtain ⟨hk, h⟩ := h
-  obtain ⟨hch, hn⟩ := (holds_challengeT _ _ _ _).1 h
-  have hs := squeeze_atom (s := ⟨(vsRun capb 5).map σ, []⟩) (b := o + 13) hk
-    (by simp only [List.map_append, List.map_cons, List.map_nil, h10, h11, h12, h13, rateOf_nil])
-    hch
-  rw [vsRun_drop8] at hs
-  obtain ⟨e1, e2⟩ := hs
-  simp only [Fs.squeeze] at e1 e2 ⊢
-  rw [← e1, ← e2]
-  exact ⟨rfl, hn⟩
-
-/-- **A permutation with nothing waiting** (`vsPermT`), on the zero cells: its first output is
-the squeeze's challenge. -/
-theorem vsPermT_holds {capb o : ℕ} (h10 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0)
-    (h12 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h13 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0)
-    (h : Stmt.HoldsList C rd σ [vsPermT capb o] next kret) :
-    (⟨(vsRun capb 5).map σ, []⟩ : Fs).squeeze =
-        (σ (.n o), ⟨[σ (.n (o + 8)), σ (.n (o + 9)), σ (.n (o + 10)), σ (.n (o + 11)),
-          σ (.n (o + 12))], []⟩) ∧ next := by
-  simp only [vsPermT, Stmt.HoldsList, Stmt.Holds, keccakA] at h
-  obtain ⟨hk, hn⟩ := h
-  have hs := squeeze_atom (s := ⟨(vsRun capb 5).map σ, []⟩) (b := o) hk
-    (by simp only [List.map_append, List.map_cons, List.map_nil, h10, h11, h12, h13, rateOf_nil])
-    rfl
-  rw [vsRun_drop8] at hs
-  obtain ⟨e1, e2⟩ := hs
-  simp only [Fs.squeeze] at e1 e2 ⊢
-  rw [← e1, ← e2]
-  exact ⟨rfl, hn⟩
-
-/-- A run of words read at one pointer is at most `2^32` long. -/
+/-- A memory image holding `xs` at one pointer has at least `|xs|` words. -/
 theorem mem_size_le {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p : E} {xs : List E}
     (h : ReadsAt L.read p xs) : xs.length ≤ 2 ^ 32 := by
   by_contra hlt
@@ -334,7 +235,7 @@ theorem mem_size_le {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p : E} {x
   have : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) hκ
   omega
 
-/-- The window table at `g_squares·g^236` gives the memory at least `2^11` words. -/
+/-- The window table at `g_squares·g^WIN_TAB_AT` gives the memory at least `2^11` words. -/
 theorem winTab_kappa {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {q : E} (h : ExpWinTab L.read q) :
     winTabBits ≤ κ := by
   have hs := mem_size hκ L (p := q * gen ^ winTabAt) (n := 2 ^ winTabBits) (by norm_num)

@@ -62,7 +62,7 @@ end
 noncomputable def cxOf (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : CX :=
   ⟨pows, H.readT, trieFrom H.sig.pre 0 .nil, trieFrom H.calls 0 .nil, trieFrom H.rets 0 .nil,
     trieFrom H.res 0 .nil, keysT H.divs .nil, keysT H.hvs .nil, H.gargs, sigOf, H.sig, f.params, [],
-    keysT H.eqs .nil, H.fas, H.ders⟩
+    keysT H.eqs .nil, H.fas, H.ders, H.tok, H.tv⟩
 
 /-- `k (cxOf pows sigOf f H)`, the context's tries evaluated first (as `heapOkC` does). -/
 noncomputable def withCx {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β) :
@@ -70,7 +70,7 @@ noncomputable def withCx {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f
   H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
     (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦
       (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
-        k ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩
+        k ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩
 
 theorem withCx_eq {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β) :
     withCx pows sigOf f H k = k (cxOf pows sigOf f H) := by
@@ -94,9 +94,7 @@ theorem allV_eq (l : List V) : allV l = l.all okV := by
   | cons v l ih => simp only [allV] at ih ⊢; simp only [List.all_cons, ih]
 
 /-- An atom's values below the ghosts'. -/
-noncomputable def atomOkV : Atom → Bool
-  | .keccak ins outs _ _ | .keccakMode ins outs _ => allV ins && allV outs
-  | a => allV (atomUses a ++ atomTmps a)
+noncomputable def atomOkV (a : Atom) : Bool := allV (atomUses a ++ atomTmps a)
 
 theorem atomOkV_eq (a : Atom) : atomOkV a = ((atomUses a).all okV && (atomTmps a).all okV) := by
   cases a <;> simp [atomOkV, allV_eq, atomUses, atomTmps, List.all_append, Bool.and_assoc]
@@ -227,7 +225,7 @@ theorem cxOf_lit {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (hR : H.readT = R) (hP : trieFrom H.sig.pre 0 .nil = P) (hC : trieFrom H.calls 0 .nil = C)
     (hT : trieFrom H.rets 0 .nil = T) (hRS : trieFrom H.res 0 .nil = RS) (hDV : keysT H.divs .nil = DV)
     (hHV : keysT H.hvs .nil = HV) (hEQ : keysT H.eqs .nil = EQ) :
-    cxOf pows sigOf f H = ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ := by
+    cxOf pows sigOf f H = ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩ := by
   subst hR hP hC hT hRS hDV hHV hEQ; rfl
 
 /-- `withCx` at a stated context. -/

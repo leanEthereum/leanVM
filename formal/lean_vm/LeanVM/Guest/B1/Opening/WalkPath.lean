@@ -40,12 +40,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-variable {κ : ℕ} {L : MemoryImage κ} {σ : Val}
+variable {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val}
 
 /-! ## Readable addresses -/
 
 /-- A pointer something is loaded through is not `0`: address `0` reads nothing. -/
-theorem load_ne_zero {p v : E} {off : ℕ} (h : LoadHolds L.read p off v) : p ≠ 0 := by
+theorem load_ne_zero (hrd : rd.read = L.read) {p v : E} {off : ℕ} (h : LoadHolds rd p off v) :
+    p ≠ 0 := by
+  rw [hrd] at h
   intro h0
   have h2 := h.2
   rw [h0, ← ofK_zero, limb_ofK] at h2
@@ -53,9 +55,10 @@ theorem load_ne_zero {p v : E} {off : ℕ} (h : LoadHolds L.read p off v) : p �
 
 /-- **A range check against `k` with `k·g = g^c`** puts its value below `g^c`, on a memory of at
 most `2^32` words. -/
-theorem rangeCheck_lt (hκ : κ ≤ 32) {x y t1 t2 k : E} {c : ℕ} (hc : c < 2 ^ 63)
-    (h : LoadHolds L.read x 0 t1 ∧ k = x * y ∧ LoadHolds L.read y 0 t2)
+theorem rangeCheck_lt (hκ : κ ≤ 32) (hrd : rd.read = L.read) {x y t1 t2 k : E} {c : ℕ}
+    (hc : c < 2 ^ 63) (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2)
     (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
+  rw [hrd] at h
   have hκ64 : κ < 64 := by omega
   have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
   obtain ⟨⟨hx, h1⟩, hxy, ⟨hy, h2⟩⟩ := h
@@ -112,9 +115,9 @@ theorem oqWalkT_mem_tie :
   simp [oqWalkT]
 
 /-- The walk's tie: its class `c`, and the atoms of its arm. -/
-theorem oqWalk_tie (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad)) :
+theorem oqWalk_tie (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad)) :
     ∃ c < s.pd + 2, σ tie = gen ^ c ∧
-      ∀ a, Stmt.atom a ∈ oqTieT s A (oqAt A ld) pad prev tabs cap flags d0 c → a.Holds L.read σ := by
+      ∀ a, Stmt.atom a ∈ oqTieT s A (oqAt A ld) pad prev tabs cap flags d0 c → a.Holds rd σ := by
   obtain ⟨j, hj, hx, harm⟩ := hW _ oqWalkT_mem_tie
   simp only [List.length_map, List.length_range] at hj
   simp only [List.getElem_map, List.getElem_range] at harm
@@ -143,17 +146,17 @@ theorem testBit_window (q i r : ℕ) (hr : r < 6) :
 
 /-- **The walk's cells**: with the padding run, the record's windows' pointer naming the windows
 of `q` and the leaf's digest in its cells. -/
-theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
+theorem walkCells_of (hf : rd.free = false) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
-    (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
-    (hwins : FrameRun L.read (σ (.n (oqWp s A))) (qwN (s.pd + cd) cd)
+    (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 2, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
+    (hwins : FrameRun rd (σ (.n (oqWp s A))) (qwN (s.pd + cd) cd)
       fun i ↦ gen ^ qwVal (s.pd + cd) cd q i)
     {leaf : Digest256} (hleaf : NodeAt σ d0 leaf) : WalkCells s cd σ A d0 q leaf := by
   have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
   have hwin : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j := fun j hj ↦
     hwins.2 j (by rw [qwN, hnp]; omega) _ (hW.atom (oqWalkT_mem_window hj)).2
-  refine ⟨hwin, oqPath_nodes hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
+  refine ⟨hwin, oqPath_nodes hf hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
   refine ⟨qwVal (s.pd + cd) cd q i, ?_, hwin i hi.le, fun r hr ↦ ?_⟩
   · rw [qwVal_path (by rw [hnp]; exact hi)]
     exact Nat.mod_lt _ (by norm_num)
@@ -190,12 +193,13 @@ theorem oqRun_length (s : Oq) (A d0 : ℕ) : (oqRun s A d0).length = 4 * s.pd + 
   simp [oqRun]
 
 /-- **The walk's run**, as the next path reads it. -/
-theorem runHolds_of {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ}
-    {pad : Bool} (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
+theorem runHolds_of (hrd : rd.read = L.read) {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V}
+    {ld : Bool} {lo d0 pr A : ℕ}
+    {pad : Bool} (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
     {q : ℕ} {row : List K} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row)) :
-    RunHolds L.read (σ (.n A)) s.pd cd (q, row, oqSibsOf s.pd A σ) := by
+    RunHolds rd (σ (.n A)) s.pd cd (q, row, oqSibsOf s.pd A σ) := by
   obtain ⟨c, -, -, harm⟩ := oqWalk_tie hW
-  have hret : (Atom.load (.n (oqTi s (oqAt A ld) pad + 6)) (.n A) (oqRunWin s (oqNpw s))).Holds L.read σ :=
+  have hret : (Atom.load (.n (oqTi s (oqAt A ld) pad + 6)) (.n A) (oqRunWin s (oqNpw s))).Holds rd σ :=
     harm _ (by
       unfold oqTieT
       simp only
@@ -203,12 +207,13 @@ theorem runHolds_of {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V}
   have hF := hW.atom (oqWalkT_mem_addr (s := s) (query := query) (link := link) (prev := prev) (ld := ld) (tie := tie)
     (tabs := tabs) (cap := cap) (flags := flags) (lo := lo) (d0 := d0) (pr := pr) (A := A)
     (pad := pad))
-  have hread : ∀ off v, LoadHolds L.read (σ (.n A)) off v → off < 4 * s.pd + oqNpw s + 3 →
+  have hread : ∀ off v, LoadHolds rd (σ (.n A)) off v → off < 4 * s.pd + oqNpw s + 3 →
       v = σ (if off = 0 then V.n d0 else if off = 1 then V.n (d0 + 1) else V.n (A + off - 1)) :=
     fun off v h ho ↦ by
       have := hF.2 off (by rw [oqRun_length]; exact ho) v h.2
       rw [this, oqRun_getElem]
-  refine ⟨load_ne_zero hret, fun off v h ↦ ⟨fun l hl ↦ ⟨?_, ?_⟩, fun l hl ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_⟩⟩
+  refine ⟨load_ne_zero hrd hret, fun off v h ↦
+    ⟨fun l hl ↦ ⟨?_, ?_⟩, fun l hl ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_⟩⟩
   · rintro rfl
     have hn := hc.node l hl
     unfold NodeAt at hn

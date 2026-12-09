@@ -46,7 +46,7 @@ def runTc {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | n :: xs, none =>
       if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
         runTc k { s with
-          sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
+          sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
           stream := xs }
       else none
@@ -266,7 +266,7 @@ theorem runTc_grind {b : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt
     (h : runTc (.grind b k) st = some r) :
     ∃ n xs, st.stream = n :: xs ∧ st.ground = none ∧
       powOk b (Keccak.lane (st.sponge.nonceState n) 2) = true ∧
-      runTc k ⟨⟨capOf (st.sponge.nonceState n), []⟩, some (challengeOf (st.sponge.nonceState n)), xs,
+      runTc k ⟨⟨st.sponge.nonceState n, []⟩, some (challengeOf (st.sponge.nonceState n)), xs,
         st.openings, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   rcases stream with _ | ⟨n, xs⟩ <;> rcases g with _ | c <;> simp only [runTc, reduceCtorEq] at h

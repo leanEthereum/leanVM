@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.B1.Digest.Interface
 
-  The interface of B1's digest functions (the statement's digest, the claim lists' digests, the
-  DA root list's digest, a DA slot's coverage): what each computes, and the statements that its
-  core IR computes it.
+  The interface of B1's digest functions (the statement's digest, the claim lists' split): what
+  each computes, and the statements that its core IR computes it. The claim lists' own are in
+  `Digest/ClaimSpecs.lean`.
 -/
 
 module
@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -32,8 +32,6 @@ family's modules.
 | --- | --- |
 | `statement_digest` | Keccak-256 of the eight header cells and the 24 deferred cells, two limbs each (`statementDigest`) |
 | `list_split` | `n = 136 · bigs + 17 · groups + rest`, `bigs < 2^20`, `groups < 8`, `rest < 17` |
-| `claim_list_digest` | Keccak-256 of the `6n` cells of the list, `CLAIM_CELLS = 6` a claim, each claim's tail cells canonical (`ClaimListOut`, `ClaimTailsOut`) |
-| `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`) |
 
 **Cells and bytes.** A cell holds sixteen bytes, its two limbs (`Value.Keccak.cellsBytes`, the
 cell's `E.toBytes`). A digest's two cells are `digestHalves` (`digestCells`).
@@ -52,8 +50,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 /-! ## Shared vocabulary -/
 
-/-- The reader is a memory image of `2^κ` words, `1 ≤ κ ≤ 32`, as every valid execution's is. -/
-def MemOk (rd : Reader) : Prop := ∃ κ, 1 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
+/-- The memory is a memory image of `2^κ` words, `1 ≤ κ ≤ 32`, as every valid execution's is. -/
+def MemOk (rd : K → Option E) : Prop := ∃ κ, 1 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
+
+/-- The memory holds a word at each of the first `n` addresses `g^i`: a range check below `n` has
+its witnesses. -/
+def MemFilled (rd : K → Option E) (n : ℕ) : Prop := ∀ i < n, (rd (addressOfIndex i)).isSome
 
 /-- `x = g^e` with `e` below the log of the bound `b`, as a range check against `b · g⁻¹`
 establishes on a memory image of at most `2^32` words: `b = g^(e + e' + 1)`, `e, e' < 2^32`. -/
@@ -73,9 +75,18 @@ the DA digest), then the deferred cells, two limbs each. -/
 def stmtBytes (hdr defer : List E) : List UInt8 := cellsBytes hdr ++ defer.flatMap E.toBytes
 
 /-- **`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
-deferred cells at `defer`; the function returns the two cells of the Keccak-256 digest of the
-header cells and the deferred cells. -/
+deferred cells at `defer`; the function returns the two words of `HashR` of the header cells and
+the deferred cells, on a table's reader the two cells of their Keccak-256 digest
+(`StatementDigestOut`, `MeaningStatementDigest.sound`). -/
 def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
+  | [s0, s1, x0, x1, y0, y1, a0, a1, dp], [d0, d1] => ∃ cells : List E,
+      cells.length = deferStmtCells ∧ ReadsAt rd dp cells ∧
+      HashR rd ([s0, s1, x0, x1, y0, y1, a0, a1] ++ cells) [d0, d1]
+  | _, _ => False
+
+/-- The digest `statement_digest` returns: the two cells of the Keccak-256 digest of the header
+cells and the 24 deferred cells at `defer`. -/
+def StatementDigestOut (rd : Reader) : List E → List E → Prop
   | [s0, s1, x0, x1, y0, y1, a0, a1, dp], rets => ∃ cells : List E,
       cells.length = deferStmtCells ∧ ReadsAt rd dp cells ∧
       rets = digestCells (keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, a0, a1] cells))
@@ -126,65 +137,6 @@ def list_split_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd fn_idx% «list_split» args rets → MeaningListSplit args rets
 
-/-! ## `claim_list_digest` -/
-
-/-- `rets` is the two cells of the Keccak-256 digest of the `6n` cells of `n` claims at `entries`,
-`CLAIM_CELLS = 6` a claim (an empty list: the empty string's). -/
-def ClaimListOut (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ cells : List E, cells.length = 6 * n ∧ ReadsAt rd entries cells ∧
-    rets = digestCells (keccak256 (cellsBytes cells))
-
-/-- Each of the `n` claims at `entries` holds canonical tail cells (`Sig.ClaimTailsAt`), when `bb`
-holds the byte table (`Sig.ByteBits`): what `claim_tails` pins where a claim is hinted. -/
-def ClaimTailsOut (rd : Reader) (entries bb : E) (n : ℕ) : Prop :=
-  Sig.ByteBits rd bb → ∀ j < n, Sig.ClaimTailsAt rd (entries * gen ^ (6 * j))
-
-/-- **`claim_list_digest(entries, n_g, byte_bits)`**: `n_g = g^n` for a count `n < 136 · 2^32`,
-and the function returns the digest of the `n` claims at `entries` (`ClaimListOut`), each claim's
-tail cells canonical (`ClaimTailsOut`). -/
-def MeaningClaimListDigest (rd : Reader) : List E → List E → Prop
-  | [entries, ng, bb], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut rd entries n rets ∧
-      ClaimTailsOut rd entries bb n
-  | _, _ => False
-
-/-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
-def claim_list_digest_sound_Spec : Prop :=
-  ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd fn_idx% «claim_list_digest» args rets → MeaningClaimListDigest rd args rets
-
-/-! ## `child_claim_list_digest` -/
-
-/-- The slot `e` lies below the log of the region's size `b`: `b = g^L`, `e < L < 2^33`. -/
-def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L
-
-/-- **A child's claim list rebuilt from this node's table**: claim `j < n` sits at slot `o j` of
-the table at `entries` (its six cells at `entries · g^(6 o j)`), the slot below the log of
-`limit` and marked in the region's coverage slot `region · g^(o j)`. The walk by hinted indices
-(`child_claim_list_any`) marks claim `j` with `base · g^j`; the walk by hinted gaps
-(`child_claim_list_mono`, `mono`) marks every claim with `base`, its slots strictly increasing.
-`rets` is the two cells of the Keccak-256 digest of the `6n` cells. -/
-def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = 6 * n ∧
-    (mono = true → ∀ i j, i < j → j < n → o i < o j) ∧
-    (∀ j < n, SlotBelow limit (o j) ∧
-      LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
-      ∀ c < 6, LoadHolds rd entries (6 * o j + c) (cells.getD (6 * j + c) 0)) ∧
-    rets = digestCells (keccak256 (cellsBytes cells))
-
-/-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,
-`n < 2^32` (the caller's `assert_gpow`), the function returns the digest of the claims rebuilt at
-hinted slots (`ChildListOut`), by either walk (the prover's hint `child_mono`). -/
-def MeaningChildClaimListDigest (rd : Reader) : List E → List E → Prop
-  | [entries, region, base, limit, ng], rets => ∀ n < 2 ^ 32,
-      ng = gen ^ n → ChildListOut rd entries region base limit n rets
-  | _, _ => False
-
-/-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image. -/
-def child_claim_list_digest_sound_Spec : Prop :=
-  ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd fn_idx% «child_claim_list_digest» args rets →
-      MeaningChildClaimListDigest rd args rets
-
 /-! ## The functions, found -/
 
 theorem find_statement_digest : coreProgram.find? fn_idx% «statement_digest» = some fn% «statement_digest»
@@ -193,14 +145,6 @@ theorem find_statement_digest : coreProgram.find? fn_idx% «statement_digest» =
 
 theorem find_list_split : coreProgram.find? fn_idx% «list_split» = some fn% «list_split» :=
   coreProgram_find?_at (j := idx% «list_split») rfl
-
-theorem find_claim_list_digest : coreProgram.find? fn_idx% «claim_list_digest» = some
-    fn% «claim_list_digest» :=
-  coreProgram_find?_at (j := idx% «claim_list_digest») rfl
-
-theorem find_child_claim_list_digest :
-    coreProgram.find? fn_idx% «child_claim_list_digest» = some fn% «child_claim_list_digest» :=
-  coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl
 
 end
 end LeanVM.Guest.B1.Digest

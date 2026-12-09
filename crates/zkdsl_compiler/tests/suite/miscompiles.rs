@@ -84,7 +84,7 @@ fn ill_formed_calls_are_rejected_when_lowered() {
         ),
         // Collected one word per integer, and the failed allocation aborted the process.
         (
-            "def main():\n    out = StackBuf(13)\n    keccak_cells([0 for k in unroll(0, 1048577)], out)\n    return\n",
+            "def main():\n    out = StackBuf(2)\n    keccak_cells([0 for k in unroll(0, 1048577)], out)\n    return\n",
             "at most 1048576 words",
         ),
         (

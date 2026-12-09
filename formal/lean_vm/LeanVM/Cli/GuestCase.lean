@@ -53,19 +53,21 @@ def many {α : Type} (item : R α) : R (List α) := do
 
 def eR : R E := do return word (← hex) (← hex)
 
+/-- The bytes of hex digits read in pairs onto `acc`, or `none` on a non-digit or an odd count. -/
+def hexBytes? (acc : Array UInt8) : List Char → Option (Array UInt8)
+  | [] => some acc
+  | a :: b :: rest => do hexBytes? (acc.push (16 * (← hexDigit? a) + (← hexDigit? b)).toUInt8) rest
+  | [_] => none
+
 def bytesR : R (List UInt8) := do
   let t ← tok
-  let cs := t.toList
-  if cs.length % 2 != 0 then throw s!"`{t}` is not bytes"
-  (List.range (cs.length / 2)).mapM fun i => do
-    let some hi := hexDigit? cs[2 * i]! | throw s!"`{t}` is not bytes"
-    let some lo := hexDigit? cs[2 * i + 1]! | throw s!"`{t}` is not bytes"
-    return (16 * hi + lo).toUInt8
+  let some bytes := hexBytes? (Array.mkEmpty (t.length / 2)) t.toList | throw s!"`{t}` is not bytes"
+  return bytes.toList
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-/-- An 18-byte hash value. -/
-def dValue : R (BitVec 144) := do return bitsLE 144 ((← bytesR).map (·.toNat))
+/-- A scheme's `18`-byte value, little endian. -/
+def digR : R HashSig.Digest := do return bitsLE HashSig.digestBits ((← bytesR).map (·.toNat))
 
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
 def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
@@ -73,7 +75,7 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
   return a
 
-/-- A claim: its key's 36 bytes (`to_bytes`), read by `key`, then its message's 32. -/
+/-- A claim: its key's 32 bytes (`to_bytes`), read by `key`, then its message's 32. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
     R (PublicKey × HashSig.Message) := do
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?)
@@ -89,7 +91,7 @@ def statementR : R NodeStatement := do
   let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
   expect "da"
   let da ← digestR
-  return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
+  return ⟨⟨xmss.map LeanXmssClaim.toClaim, sphincs.map LeanSphincsClaim.toClaim, da⟩, ← deferR⟩
 
 def childR : R Child := do
   expect "child"
@@ -99,33 +101,42 @@ def childR : R Child := do
   expect "proof"
   return ⟨statement, fresh, ← bytesR⟩
 
-def fnValue {n : Nat} (xs : List (BitVec 144)) : Fin n → BitVec 144 := fun i => xs.getD i 0
+def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
 
 /-- A leanXMSS signature's fields. -/
 def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← dValue, fnValue (← many dValue),
-    fnValue (← many dValue)⟩
+  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
+    fnDig (← many digR)⟩
 
 /-- A leanSPHINCS signature's fields. -/
 def sphincsSigR : R Sphincs.SignatureFields := do
-  let randomizer ← dValue
+  let randomizer ← digR
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
-    return (⟨← dValue, fnValue (← many dValue)⟩ : Sphincs.ForsTreeOpening)
+    return (⟨← digR, fnDig (← many digR)⟩ : Sphincs.ForsTreeOpening)
   let layers ← (List.range Sphincs.layerCount).mapM fun _ => do
-    return (BitVec.ofNat 32 (← nat), (← many dValue), (← many dValue))
+    return (BitVec.ofNat 32 (← nat), (← many digR), (← many digR))
   let layer := fun (l : Sphincs.Layer) =>
     let (counter, values, path) := layers.getD l.val (0, [], [])
-    (⟨counter, fnValue values, fnValue path⟩ : Sphincs.LayerSignature l)
+    (⟨counter, fnDig values, fnDig path⟩ : Sphincs.LayerSignature l)
   return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
+
+/-- `fields.toSignature`, its bytes computed once. -/
+def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
+    (ofBytes? : List UInt8 → Option Signature) (fields : Fields) : R Signature := do
+  let bytes := toBytes fields
+  let some s := ofBytes? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
+  return s
 
 /-- A raw leanXMSS signature with its claim. -/
 def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  return (← claimR LeanXmss.PublicKey.ofBytes?, (← xmssSigR).toSignature)
+  return (← claimR LeanXmss.PublicKey.ofBytes?,
+    ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? (← xmssSigR))
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
-  return (← claimR Sphincs.PublicKey.ofBytes?, (← sphincsSigR).toSignature)
+  return (← claimR Sphincs.PublicKey.ofBytes?,
+    ← signatureR Sphincs.SignatureFields.toBytes Sphincs.Signature.ofBytes? (← sphincsSigR))
 
 def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
 
@@ -149,6 +160,11 @@ structure Case where
   witness : NodeWitness
   streams : Streams
 
+/-- The list's elements in pairs, an odd last one dropped. -/
+def pairs : List E → List (E × E)
+  | a :: b :: rest => (a, b) :: pairs rest
+  | _ => []
+
 def caseR : R Case := do
   expect "leanvm-guest-diff"; expect "5"
   expect "case"; let name ← tok
@@ -161,7 +177,6 @@ def caseR : R Case := do
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
   expect "da_witness"; let da ← daR
   expect "batch"
-  let pairs := fun (xs : List E) => (List.range (xs.length / 2)).map fun i => (xs[2 * i]!, xs[2 * i + 1]!)
   let bc ← many eR
   let stars ← many eR
   -- The lambda grind's nonce, if it grinds, leads `bc_sumcheck_msgs`, then the rounds' pairs (a
@@ -177,7 +192,7 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints, [], []⟩, streams⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

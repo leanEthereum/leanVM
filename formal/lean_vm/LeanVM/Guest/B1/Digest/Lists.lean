@@ -54,11 +54,11 @@ theorem splitBody_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
   | .call .. :: _, _, _, h | .callIf .. :: _, _, _, h | .dispatch .. :: _, _, _, h => by
     simp [splitBody] at h
 
-/-- The blocks of the `KECCAK` atoms of a list, in order. -/
-noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
-  List.rec (motive := fun _ => List (List V × List V)) []
+/-- The blocks of the `KECCAK` atoms of a list, in order: message, token and written values. -/
+noncomputable def keccakBlocks (atoms : List Atom) : List (List V × V × List V) :=
+  List.rec (motive := fun _ => List (List V × V × List V)) []
     (fun a _ r => match a with
-      | .keccak i o _ _ => (i, o) :: r
+      | .keccak i t o _ _ => (i, t, o) :: r
       | _ => r) atoms
 
 /-! ## Loads -/
@@ -101,7 +101,8 @@ theorem loads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {msg : 
 
 /-- The returned values are copies of the chain's digest cells. -/
 noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :=
-  atoms.any (isCopyAt r0 (s.outV (s.nb - 1) 0)) && atoms.any (isCopyAt r1 (s.outV (s.nb - 1) 1))
+  atoms.any (isCopyAt r0 (s.lastOuts.getD 0 default)) &&
+    atoms.any (isCopyAt r1 (s.lastOuts.getD 1 default))
 
 theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; decide) :
     coreProgram.find? (j + 1) = some (coreProgram.getD j default) := by

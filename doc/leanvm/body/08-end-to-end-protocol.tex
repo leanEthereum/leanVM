@@ -82,7 +82,10 @@ The table sumcheck (\S\ref{sec:air}) ends at the \texttt{KECCAK} table's point $
 $\kbatch$ rounds of degree two, each sending two $\E$-elements, the coefficient of degree one following from the claim (\S\ref{sec:prelim}). It ends at a point $\rho\in\E^{\kbatch}$.
 \item \textbf{Final.} The prover sends the input words' share $I=\sum_{v<39}e_{48+v}\,\mle{\kinw{v}}(\rho)$. What the last round's value $V$ claims is then linear in the output words at $\rho$:
 \[
-  V+\eq(\tau,\rho)\,I=\sum_{w<35}c_w\,\mle{\kout{w}}(\rho),\qquad c_w=\eq(\tau,\rho)\,e_w+\mle{\ksucc}(\rho,\tau)\sum_{p<29,\ \omega(p)=w}e_{96+p},
+  \begin{gathered}
+  V+\eq(\tau,\rho)\,I=\sum_{w<35}c_w\,\mle{\kout{w}}(\rho),\\
+  c_w=\eq(\tau,\rho)\,e_w+\mle{\ksucc}(\rho,\tau)\sum_{p<29,\ \omega(p)=w}e_{96+p},
+  \end{gathered}
 \]
 the verifier evaluating $\mle{\ksucc}$ by Lemma~\ref{lem:next}. It checks nothing here.
 \end{enumerate}
@@ -92,13 +95,13 @@ The Keccak reduction starts from the two claims at $\rho$ (\S\ref{keccak:stateme
 
 \subsection{Fiat-Shamir instantiation}\label{sec:e2e-fiat-shamir}
 
-The transcript is a duplex sponge~\cite{BDPV11}, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). The \emph{rate} is lanes $0,\dots,15$ and the \emph{capacity} lanes $16,\dots,24$, $576$ bits.
+The transcript is a duplex sponge~\cite{BDPV11}, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). Its \emph{duplex rate} is lanes $0,\dots,15$ and its \emph{duplex capacity} lanes $16,\dots,24$, $576$ bits: one lane fewer than the hash's rate of \S\ref{sec:vm}.
 
 \paragraph{Seed.} The first permutation takes, from the zero state, the $256$-bit IV in lanes $0,\dots,3$ and the $256$-bit public input in lanes $4,\dots,7$. The IV is the hash of a fixed tag naming the proof system's version, \texttt{leanvm-v1}, followed by the bytecode: the tag has a fixed length and comes first, and the padding binds the preimage's length, so no length field is needed. The statement is bound before any challenge is drawn.
 
 \paragraph{Absorbing.} A scalar of $\E$ sent by the prover waits until a permutation takes it, at most four of them. A permutation adds the $i$-th waiting scalar $c_0+c_1y$ to lanes $4i,\dots,4i+3$ as $[c_0,c_1,0,\mathit{tag}]$: its two $\K$-limbs, a zero lane and a domain tag ($1$ for a sent scalar, $4$ for a grinding nonce). It keeps the other lanes. A fifth scalar first permutes the four waiting. The tags are nonzero, so a sent zero never reads as no scalar.
 
-\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits, a grinding nonce included; the challenge is lanes $0$ and $1$ of its output, read as the limbs $c_0+c_1y$ of an element of $\E$. So a round's message and its challenge cost one permutation, and the recursion guest replays a permutation as one \texttt{KECCAK} instruction with $\mathit{cont}_{\mathrm{e}}=1$, whose message cells are the waiting scalars, cell $8$ zero, and which continues the previous permutation's state through its token (\S\ref{sec:vm}). A grind of $b\ge1$ bits (\S\ref{sec:grinding}) absorbs the prover's nonce, and the permutation drawing the next challenge must leave the low $b$ bits of its lane $2$ zero; a grind of $0$ bits sends nothing.
+\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits, a grinding nonce included; the challenge is lanes $0$ and $1$ of its output, read as the limbs $c_0+c_1y$ of an element of $\E$. So a round's message and its challenge cost one permutation, and the recursion guest replays a permutation as one \texttt{KECCAK} instruction with $\kflag{cont}_{\mathrm{e}}=1$, whose message cells are the waiting scalars, cell $8$ zero, and which continues the previous permutation's state through its token (\S\ref{sec:vm}). A grind of $b\ge1$ bits (\S\ref{sec:grinding}) absorbs the prover's nonce, and the permutation drawing the next challenge must leave the low $b$ bits of its lane $2$ zero; a grind of $0$ bits sends nothing.
 
 \subsection{The proof}\label{sec:e2e-proof}
 

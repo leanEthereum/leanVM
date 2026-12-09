@@ -11,6 +11,9 @@ public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.ExpTables
+public import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 
 namespace LeanVM.Guest.CoreMode
 
@@ -19,21 +22,22 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **`verify_tables`' reads past its table sumcheck's last record's cursor** (`verify_tables.py`'s `vt_st_sub`):
-the cell `c` words past the cursor, the value `cursor@5`, `c < 171`, one of its stream's, parameter `stream`'s
+the cell `c` words past the cursor, the value `cursor@5`, `c < N_COL_EVALS`, one of its stream's, parameter `stream`'s
 `[0, 8192)` (`EndExec.vtStC_inst`). -/
 def vtStC (fn : Fn) : CRes → Bool
-  | .sub c q => fn.id == fn_idx% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@5", 1)]) && decide (c.off < 171) &&
+  | .sub c q => fn.id == fn_idx% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@5", 1)]) && decide (c.off < guest_const% N_COL_EVALS) &&
       decide (q = ⟨⟨[(val% «verify_tables» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
 /-- `verify_tables`' rank `r`'s group value from the side's first `v0`, by its sort's template (`B1.Tables.vtRv`). -/
 def vtRvC (v0 r : ℕ) : ℕ := if r = 0 then v0 else v0 + 13 + 20 * (r - 1)
 
-/-- **`verify_tables`' sides**: each side's ranks' group values (from `gi@1`, `gi@10`) and the side's groups
-`[lo, hi)`. -/
+/-- **`verify_tables`' sides**: the push and the count side's ranks' group values (from `gi@1`, `gi@10`) and the
+side's groups `[lo, hi)` (`SIDE_GROUP_START`). -/
 def vtSides : List (List ℕ × ℕ × ℕ) :=
-  [((List.range 9).map (vtRvC (val% «verify_tables» "gi@1")), 0, 9),
-    ((List.range 6).map (vtRvC (val% «verify_tables» "gi@10")), 18, 24)]
+  let sg := B1.sideGroupStart
+  [((List.range (sg.getD 1 0 - sg.getD 0 0)).map (vtRvC (val% «verify_tables» "gi@1")), sg.getD 0 0, sg.getD 1 0),
+    ((List.range (sg.getD 3 0 - sg.getD 2 0)).map (vtRvC (val% «verify_tables» "gi@10")), sg.getD 2 0, sg.getD 3 0)]
 
 /-- **`verify_tables`' buffers indexed by group, through its hinted order** (`vtPerm`):
 a cell `[B]·[v]` at a rank's group value `v` is one of `[B]·g^e` over the side's groups (each rank's group
@@ -49,8 +53,8 @@ def vtPerm (fn : Fn) : CRes → Bool
 
 /-! ## `verify_tables`' exponent family -/
 
-/-- `verify_tables`' own parameter words as ghost slots: `dims_g[j]`, `j < 7` (`HSig.gw`). -/
-def vtGw : List (CCell × ℕ) := (List.range 7).map fun j ↦ (⟨[(val% «verify_tables» "dims_g", 1)], j⟩, j)
+/-- `verify_tables`' own parameter words as ghost slots: `dims_g[j]`, `j ≤ N_TABLES` (`HSig.gw`). -/
+def vtGw : List (CCell × ℕ) := (List.range (guest_const% N_TABLES + 1)).map fun j ↦ (⟨[(val% «verify_tables» "dims_g", 1)], j⟩, j)
 
 /-- **`verify_tables`' exponent family**, its ghost slots its `dims_g` words, at its words' forms (`vtForms`). -/
 def vtExp (fn : Fn) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=

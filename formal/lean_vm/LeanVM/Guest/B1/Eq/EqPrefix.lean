@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Eq.EqPrefix
 
-  B1 for `eq_prefix_run` (35 specializations) and `eq_prefix_chain`, its dispatch.
+  B1 for `eq_prefix_run` (41 specializations) and `eq_prefix_chain`, its dispatch.
 -/
 
 module
@@ -25,7 +25,7 @@ import Mathlib.Data.List.GetD
 
 `eq_prefix_run__L{n}` stores the seed at `chain[0]`, then per coordinate `k < n` (`epBlk k`) reads
 `a[k]`, `b1[k]`, multiplies the running product by their sum and stores it at `chain[k + 1]`; it
-returns `0`. `eq_prefix_chain` range-checks `count_g = g^n` below `g^35` and dispatches to
+returns `0`. `eq_prefix_chain` range-checks `count_g = g^n` below `g^41` and dispatches to
 `eq_prefix_run__L{n}`.
 -/
 
@@ -172,9 +172,9 @@ theorem ep_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunNames.g
 
 /-! ## The specializations -/
 
-/-- The deployed `eq_prefix_run__L{n}`, `n ≤ 34`, are the template. -/
+/-- The deployed `eq_prefix_run__L{n}`, `n ≤ 40`, are the template. -/
 private theorem eq_prefix_run_found :
-    coreRunB (idxs% «eq_prefix_run__L» 0 35) (eqPrefixRunNames.getD · 0)
+    coreRunB (idxs% «eq_prefix_run__L» 0 41) (eqPrefixRunNames.getD · 0)
     (shapeB [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"),
       .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")] epBody) = true := by
   decide +kernel
@@ -190,12 +190,12 @@ theorem find_eq_prefix_chain : coreProgram.find? fn_idx% «eq_prefix_chain» = s
   coreProgram_find?_at (j := idx% «eq_prefix_chain») rfl
 
 theorem eq_prefix_chain_body : Fn.body fn% «eq_prefix_chain» =
-    [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 34) 0)),
+    [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 40) 0)),
       .atom (.rangeCheck (.n (val% «eq_prefix_chain» "count_g")) (.n (val% «eq_prefix_chain» "s0#1")) (.n (val% «eq_prefix_chain» "s0#2")) (.n (val% «eq_prefix_chain» "s0#3")) (.n (val% «eq_prefix_chain» "s0#0"))),
       .dispatch (.n (val% «eq_prefix_chain» "count_g")) eqPrefixRunNames [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")], .ret []] := by
   kernel_rfl
 
-theorem word_g34 : word 17179869184 0 = gen ^ 34 := word_two_pow (a := 34) (by decide)
+theorem word_g40 : word 1099511627776 0 = gen ^ 40 := word_two_pow (a := 40) (by decide)
 
 /-- **`eq_prefix_chain`'s core IR is its meaning.** -/
 theorem eq_prefix_chain_holds : eq_prefix_chain_Spec := by
@@ -203,10 +203,10 @@ theorem eq_prefix_chain_holds : eq_prefix_chain_Spec := by
   rw [rel_iff_fnSem find_eq_prefix_chain]
   rcases args with _ | ⟨chain, _ | ⟨seed, _ | ⟨a, _ | ⟨b1, _ | ⟨cg, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;> vc [] <;>
     simp only [MeaningEqPrefixChain]
-  have hrun : ∀ j (hj : j < 35) (r : List E), coreProgram.Rel rd eqPrefixRunNames[j]
+  have hrun : ∀ j (hj : j < 41) (r : List E), coreProgram.Rel rd eqPrefixRunNames[j]
       [chain, seed, a, b1] r ↔ EqPrefix rd chain seed a b1 j ∧ r = [0] := fun j hj r =>
     List.getD_eq_getElem eqPrefixRunNames 0 hj ▸ eq_prefix_run_holds j (by omega) rd _ r
-  rw [word_g34]
+  rw [word_g40]
   constructor
   · rintro ⟨y, t1, r1, r2, t2, r3, _, ⟨j, hx, hj, hcall⟩, rfl⟩
     exact ⟨rfl, ⟨y, t1, t2, r1, r2, r3⟩, j, hj, by rw [hx, gen_pow_eq_ofK],

@@ -37,13 +37,13 @@ cell its first path reads the run before from, `links·x^paths`; at `opening_fir
 def OqQ (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ p ∈ openingQueriesLoops,
     (f = p.1 → ∃ n cd,
-      OqRecs r.img.read p.2.2.2.pd (σ (.n oqMQueries)) (σ (.n oqMNLast)) (σ (.n oqMTabs)) n cd) ∧
+      OqRecs r.rdT p.2.2.2.pd (σ (.n oqMQueries)) (σ (.n oqMNLast)) (σ (.n oqMTabs)) n cd) ∧
     (f = p.2.1 → ∃ n cd,
-      OqRecs r.img.read p.2.2.2.pd (σ (.n oqQueries)) (σ (.n oqNLast)) (σ (.n oqTabs)) n cd ∧
-        PrevRun r.img.read p.2.2.2.pd cd (σ (.n oqLinks) * σ (.n oqX) ^ oqPaths p.2.2.2)) ∧
+      OqRecs r.rdT p.2.2.2.pd (σ (.n oqQueries)) (σ (.n oqNLast)) (σ (.n oqTabs)) n cd ∧
+        PrevRun r.rdT p.2.2.2.pd cd (σ (.n oqLinks) * σ (.n oqX) ^ oqPaths p.2.2.2)) ∧
     (f = p.2.2.1 → p.2.2.2.base = 1 → ∃ n cd,
-      OqRecs r.img.read p.2.2.2.pd (σ (.n oqFQueries)) (σ (.n oqFNLast)) (σ (.n oqFTabs)) n cd ∧
-        LoadHolds r.img.read (σ (.n oqFLinks)) 0 0)
+      OqRecs r.rdT p.2.2.2.pd (σ (.n oqFQueries)) (σ (.n oqFNLast)) (σ (.n oqFTabs)) n cd ∧
+        LoadHolds r.rdT (σ (.n oqFLinks)) 0 0)
 
 end
 

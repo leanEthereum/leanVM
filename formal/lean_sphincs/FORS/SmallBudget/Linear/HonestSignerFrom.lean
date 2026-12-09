@@ -54,14 +54,15 @@ theorem secondOrder_tweakable {parameter : PublicParameter} {results : OtsKey �
     refine ⟨lay, tree, leaf, chain, step, ?_, hnot⟩
     cases domain with
     | chain => exact hashFields_injective trivial trivial hf
-    | _ => simp [hashDomainFields, tweakFields, treeFields, forsFields] at hf
+    | _ => exact absurd (congrArg Adrs.type hf) (type_ne_of_kind_ne (by simp [HashDomain.kind]))
   · unfold fleafInput at heq
     have hf := (tweakableInput_injective heq).1
     right
     refine ⟨index, κ, leaf, ?_⟩
     cases domain with
     | forsLeaf => exact hashFields_injective trivial trivial hf
-    | node => simp [hashDomainFields, tweakFields, treeFields, forsFields] at hf
+    | node =>
+      exact absurd (congrArg Adrs.type hf) (type_ne_of_kind_ne (by simp [HashDomain.kind]))
     | _ => exact absurd (hashFields_injective (by trivial) (by trivial) hf) (by simp)
 
 /-- A tweakable input outside the chain and FORS leaf domains is first order. -/
@@ -201,11 +202,11 @@ theorem queried_fleaf_revealedA (table : HiddenGraph.Table) (reveals : List Coor
     (hguess : NoHiddenGuess (sampleModel parameterOutput highs) table known reveals entries)
     (index : Index) (κ : FTree) (leaf : FLeaf)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-      (bytesLE 18 (table (.fors index κ leaf 0)))) ∈ entries) :
+      (valueBytes (table (.fors index κ leaf 0)))) ∈ entries) :
     Coordinate.fors index κ leaf 0 ∈ reveals := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-        (bytesLE 18 (table (.fors index κ leaf 0)))) =
+        (valueBytes (table (.fors index κ leaf 0)))) =
       some (.fleaf index κ leaf, table (.fors index κ leaf 0)) := by
     rw [sampleModel_parse]
     exact parse_input _ _ (.fleaf index κ leaf, _) trivial
@@ -228,12 +229,12 @@ theorem queried_chain_reachA (table : HiddenGraph.Table) (reveals : List Coordin
         (preparedWord results key chain).val ≤ position.val)
     (chain : ChainIndex) (step : ChainStep)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.chain key.1 key.2.1 key.2.2 chain step)
-      (bytesLE 18 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
+      (valueBytes (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
         entries) :
     (preparedWord results key chain).val ≤ step.val := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.chain key.1 key.2.1 key.2.2 chain step)
-        (bytesLE 18 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) =
+        (valueBytes (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) =
       some (.chain key.1 key.2.1 key.2.2 chain step,
         table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)) := by
     rw [sampleModel_parse]
@@ -603,7 +604,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
       · obtain ⟨input, hinput, hhit', hmsgC⟩ := chainOutput_hit f (truncateHash parameterOutput) seed _ hcons _ _ _
           hactive
           [tweakableHashInput (truncateHash parameterOutput)
-            (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 18 payload)]
+            (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (valueBytes payload)]
           ⟨chain, step, payload, List.mem_singleton_self _, hhit⟩
         rw [List.mem_singleton] at hinput
         subst hinput
@@ -611,7 +612,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
           rw [← hwordK]; exact hle
         have hns : ¬SecondOrderInput (truncateHash parameterOutput) results
             (tweakableHashInput (truncateHash parameterOutput)
-              (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 18 payload)) :=
+              (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (valueBytes payload)) :=
           not_secondOrder_chain _ _ (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain step payload ⟨hactive, hle'⟩
         exact hfirst _ hmem hhit' hns hmsgC
       · have hsw' : second.val + 1 = (preparedWord results (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain).val := by

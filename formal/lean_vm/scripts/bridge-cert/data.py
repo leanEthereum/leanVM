@@ -1,6 +1,7 @@
 """The guest's generated data as the bridge's certificates read it: each compiled function's core body
 (`Pack/*/Core*.lean`), code and certificate cells (`Pack/*/Bundle.lean`, `Cells*.lean`) and plumbing
 (`Bundle.lean`'s `plumb`), and its advice (`Statement/Data/AdviceHints*.lean`), parsed from the Lean text."""
+import collections
 import re, glob, os, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -39,7 +40,7 @@ def advice_text():
     names = sorted(n for n in os.listdir(STATEMENT_DATA) if n.startswith('AdviceHints') and n.endswith('.lean'))
     return ''.join(open(os.path.join(STATEMENT_DATA, n), encoding='utf-8').read() for n in names)
 
-TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|\+\+|[()\[\],⟨⟩])|([A-Za-z_.][A-Za-z0-9_.!?\']*)|(0x[0-9a-fA-F]+|\d+))')
+TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|:=|\+\+|[()\[\],⟨⟩{}])|([A-Za-z_.][A-Za-z0-9_.!?\']*)|(0x[0-9a-fA-F]+|\d+))')
 
 
 def tokens(s):
@@ -109,7 +110,7 @@ class P:
         t = self.t
         while True:
             k, v = t[self.k]
-            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨')):
+            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨', '{')):
                 xs.append(self.atom())
             else:
                 break
@@ -129,6 +130,25 @@ class P:
             self.eat(close)
             return xs
 
+    def fields(self):
+        """A structure instance's `field := term` pairs, after its `{`."""
+        xs = []
+        t = self.t
+        if t[self.k] == ('p', '}'):
+            self.k += 1
+            return xs
+        while True:
+            k, v = t[self.k]
+            assert k == 'i', t[self.k]
+            self.k += 1
+            self.eat(':=')
+            xs.append((v, self.expr()))
+            if t[self.k] == ('p', ','):
+                self.k += 1
+                continue
+            self.eat('}')
+            return xs
+
     def atom(self):
         k, v = self.t[self.k]
         self.k += 1
@@ -140,6 +160,8 @@ class P:
                 return ('list', self.seq(']'))
             if v == '⟨':
                 return ('tuple', self.seq('⟩'))
+            if v == '{':
+                return ('struct', self.fields())
             raise ValueError((k, v))
         if k == 's':
             return ('str', v)
@@ -234,6 +256,8 @@ def core_hint(e, env):
         return ('alloc', val(a[0]), a[1])
     if h == '.allocDyn':
         return ('allocDyn', val(a[0]), val(a[1]))
+    if h == '.keccakFree':
+        return ('keccakFree', a[0][1])
     raise ValueError(h)
 
 
@@ -249,41 +273,75 @@ def _word(e):
     return (a[0], a[1])
 
 
-_OUT_CELLS = {'.one': 1, '.two': 2, '.all': 13}
+KF_BITS = ('odd', 'w0', 'w1', 'trunc', 'more', 'cont', 'kp', 'start', 'chain', 'nodeL', 'nodeR', 'dig', 'enc')
 
 
-def _kwin(e):
-    """A `KECCAK` window (`KeccakWindow`) from its term: `(k, pad)`."""
+class KF(collections.namedtuple('KF', KF_BITS + ('shift', 'sw'))):
+    """A `KECCAK`'s flags (`KeccakFlagBits`): the thirteen bits, then `shift` and `sw`, each `None` or `0..7`."""
+
+    @property
+    def linked(self):
+        """`KeccakFlagBits.linked`: the row reads a token."""
+        return self.cont or self.chain or self.nodeL or self.nodeR
+
+    @property
+    def free(self):
+        """`KeccakFlagBits.free`: the row takes a hinted value."""
+        return self.start or self.nodeL or self.nodeR or self.dig or self.enc
+
+    def skips(self, c):
+        """`KeccakFlagBits.skips`: message cell `c` is not read."""
+        return (c == 0 and self.dig) or (c == 3 and (self.start or self.nodeR)) or (c == 4 and self.nodeL)
+
+    def writes(self):
+        """Which of the output cells `out`, `out + 1`, `out + 2` the row writes: both value cells under a stream
+        write, else the first under `w0` and the second under `w1`; the token cell under `more`."""
+        sw = self.sw is not None
+        return (sw or self.w0, sw or self.w1, self.more)
+
+
+def kf(**bits):
+    """The flags with the bits `bits` set, the others clear."""
+    d = {k: False for k in KF_BITS}
+    d.update(shift=None, sw=None)
+    d.update(bits)
+    return KF(**d)
+
+
+def keccak_flags(e):
+    """A `KECCAK`'s flags term `(.ofBits { odd := true, shift := some 3, ... })` (or `KeccakFlags.ofBits`) as a
+    `KF`."""
     h, a = head(e)
-    assert h in ('.plain', '.padded'), e
-    return a[0], h == '.padded'
+    assert h in ('.ofBits', 'KeccakFlags.ofBits') and len(a) == 1 and a[0][0] == 'struct', e
+    d = {}
+    for k, v in a[0][1]:
+        if k in ('shift', 'sw'):
+            hs, av = head(v)
+            assert hs == 'some' and len(av) == 1, v
+            d[k] = av[0]
+        else:
+            assert k in KF_BITS, k
+            d[k] = _bool(v)
+    return kf(**d)
 
 
-def kmode(e):
-    """A `KECCAK` mode (`KeccakMode`) from its term: `('cells', inOdd, outOdd, n)`, `n` the cells written (1, 2 or
-    13), `('window', inOdd, wide, k, pad)`, `('place', wide, k, pad)`."""
-    h, a = head(e)
-    if h == '.cells':
-        return ('cells', _bool(a[0]), _bool(a[1]), _OUT_CELLS[a[2][1]])
-    if h == '.window':
-        return ('window', _bool(a[0]), _bool(a[1])) + _kwin(a[2])
-    if h == '.place':
-        return ('place', _bool(a[0])) + _kwin(a[1])
-    raise ValueError(e)
+def keccak_written(outs, f):
+    """The output values a `KECCAK` atom with the flags `f` writes (`KF.writes`)."""
+    return [v for k, (v, w) in enumerate(zip(outs, f.writes())) if w]
 
 
-def kmode_count(m):
-    """The cells a `KECCAK` in the mode `m` (`kmode`) writes (`KeccakMode.cellCount`)."""
-    if m[0] == 'cells':
-        return m[3]
-    return 13 if m[2 if m[0] == 'window' else 1] else 2
+def keccak_flags_text(f):
+    """The Lean term of the flags `keccak_flags` reads (`Offset.keccakFlagsTerm`)."""
+    xs = ['%s := true' % k for k in KF_BITS if getattr(f, k)]
+    xs += ['%s := some %d' % (k, getattr(f, k)) for k in ('shift', 'sw') if getattr(f, k) is not None]
+    return '(.ofBits { %s })' % ', '.join(xs)
 
 
 def core_atom(e, env):
     """An atom as `Core.Atom`, values by number: `('const', x, word)`, `('add'|'mul', x, a, b)`, `('copy', x, a)`,
     `('load', p, o, w)`, `('assertEq', a, b)`, `('assertNe', a, b, c)`, `('rangeCheck', ...)`, `('assertInK', a, b)`,
-    `('keccak', ins, outs, b, b)`, `('keccakMode', ins, outs, kmode)`, `('frameAddr', x, xs)`, `('hint', core_hint)`,
-    `('touch', p, o)`."""
+    `('keccak', msgs, tok, outs, imm, flags)` (`keccak_flags`), `('frameAddr', x, xs)`,
+    `('hint', core_hint)`, `('touch', p, o)`."""
     h, a = head(e)
     k = h[1:]
     if k == 'const':
@@ -303,9 +361,7 @@ def core_atom(e, env):
     if k == 'assertInK':
         return ('assertInK', val(a[0]), val(a[1]))
     if k == 'keccak':
-        return ('keccak', vals(a[0], env), vals(a[1], env), _bool(a[2]), _bool(a[3]))
-    if k == 'keccakMode':
-        return ('keccakMode', vals(a[0], env), vals(a[1], env), kmode(a[2]))
+        return ('keccak', vals(a[0], env), val(a[1]), vals(a[2], env), a[3], keccak_flags(a[4]))
     if k == 'frameAddr':
         return ('frameAddr', val(a[0]), vals(a[1], env))
     if k == 'hint':
@@ -644,7 +700,7 @@ def bdest(e):
 def isa_hint(e):
     h, a = head(e)
     h = ctor(h, 'Hint')
-    if h in ('witnessStack', 'witnessHeap'):
+    if h in ('witnessStack', 'witnessHeap', 'keccakFree'):
         return (h,) + tuple(x[1] if isinstance(x, tuple) and x[0] == 'str' else x for x in a)
     if h in ('log2Ceil',):
         return (h, bdest(a[0])) + tuple(a[1:])
@@ -683,7 +739,7 @@ def fn_thms(thms, ns='LeanVM.Guest'):
 
 # the ISA hints that compile a core flow hint
 FLOW = {'witnessStack', 'witnessHeap', 'log2Ceil', 'bitDecompose', 'bitDecomposeExp', 'windowsExp',
-        'digitDecomposeExp', 'fieldLimbs', 'inverse'}
+        'digitDecomposeExp', 'fieldLimbs', 'inverse', 'keccakFree'}
 
 
 def run_need(vs, b):
@@ -739,6 +795,8 @@ def need(c, h):
         return None if dn is None else dn + [(dst, h[2])]
     if k == 'inverse' and t == 'inverse':
         return [(c[1], h[1]), (c[2], h[2])]
+    if k == 'keccakFree' and t == 'keccakFree':
+        return [] if c[1] == h[1] else None
     if k == 'limbs' and t == 'fieldLimbs':
         return [(c[1], h[1])] + run_need(c[2], h[2]) if len(c[2]) == h[3] else None
     return None

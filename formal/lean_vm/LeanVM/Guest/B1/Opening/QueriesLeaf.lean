@@ -10,6 +10,7 @@ public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.B1.Opening.QueriesT
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.Value.KeccakChain
 import VCVio.EvalDist.ProbabilityNotation
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -18,11 +19,12 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A query's leaf hash (`opening_query`)
 
-`keccak_cells(packed_row[0:leaf_cells], leaf_hash_state)` over the `n = R / 2` packed cells is
-`B = 16n/136 + 1` chained `KECCAK`s (`oqLeafT`): block `k` reads the previous output plus the
-cells from `17k / 2`, the padding `0x01` at cell `n` (the zero/padding run's first cell) and
-`0x80` at cell `n + 1`. `oqLeaf_sound`: its digest cells are `digestHalves (merkleLeafDigest row)`
-(G3's `keccak_final_digest`, the packed cells' bytes being the row's words' bytes).
+`keccak_cells(row[0:leaf_cells], walk[0:2])` over the leaf's `n` cells is `B = 16n/136 + 1`
+`KECCAK`s chained through tokens (`oqLeafT`): block `k` reads the padded leaf's cells from
+`17k / 2` (`padCells`: the padding `0x01` at cell `n` and `0x80` in the last block's cell `8`)
+and continues the block before. `oqLeaf_sound`: its digest cells are
+`digestHalves (merkleLeafDigest row)` (`final_chain`, the leaf's cells' bytes being the row's
+words' bytes).
 -/
 
 namespace LeanVM.Guest.B1
@@ -112,24 +114,102 @@ theorem getD_padCells_leaf {s : Oq} (hL : LeafShape s) (cells : List E)
 
 /-! ## The chain -/
 
-/-- The state the leaf's block `k` starts from: zero, then block `k - 1`'s outputs. -/
-def oqLeafO (s : Oq) (kL : ℕ) (σ : Val) : ℕ → Fin 13 → E
-  | 0, _ => 0
-  | k + 1, c => σ (.n (oqOut s kL k c))
+theorem mem_oqLeafT_block {s : Oq} {pk : ℕ → ℕ} {kL k : ℕ} (hk : k + 1 < s.B) {a : Atom}
+    (ha : Stmt.atom a ∈ oqBlockT pk kL k) : Stmt.atom a ∈ oqLeafT s pk kL :=
+  List.mem_append_left _
+    (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨k, List.mem_range.mpr (by omega), rfl⟩, ha⟩)
 
-/-- The cells the leaf's block `k` reads. -/
-def oqLeafI (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) (σ : Val) : ℕ → Fin 13 → E
-  | 0, c => if c.val < 9 then σ (.n (pk c.val)) else σ (.n (pr + (c.val - 8)))
-  | k + 1, c => if c.val < 9 then σ (.n (oqIn s kL (k + 1) c.val)) else σ (.n (oqOut s kL k c.val))
+theorem mem_oqLeafT_last {s : Oq} {pk : ℕ → ℕ} {kL : ℕ} {a : Atom}
+    (ha : Stmt.atom a ∈ oqLastT s pk kL) : Stmt.atom a ∈ oqLeafT s pk kL :=
+  List.mem_append_right _ ha
 
-theorem cells13_block (f g : ℕ → V) (c : Fin 13) :
-    cells13 ((((List.range 9).map f) ++ ((List.range 4).map g)).map σ) c =
-      if c.val < 9 then σ (f c.val) else σ (g (c.val - 9)) := by
-  fin_cases c <;> simp [cells13, List.range_succ]
+/-- The padded leaf's cell `j` below the leaf's end is the leaf's value there. -/
+theorem getD_padCells_data {s : Oq} (hL : LeafShape s) {pk : ℕ → ℕ} {cs : List E}
+    (hcl : cs.length = s.ncells) (hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0) {j : ℕ}
+    (hj : j < s.ncells) : (padCells cs (16 * s.ncells)).getD j 0 = σ (.n (pk j)) := by
+  rw [getD_padCells_leaf hL cs hcl j (by have := hL.last; omega)]
+  simp [hj, hpk j hj]
 
-theorem mem_oqLeafT {s : Oq} {pk : ℕ → ℕ} {pr kL k : ℕ} (hk : k < s.B) {a : Atom}
-    (ha : Stmt.atom a ∈ oqBlockT s pk pr kL k) : Stmt.atom a ∈ oqLeafT s pk pr kL :=
-  List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩, ha⟩
+/-- The message cells of a block reading `blk`, read from the list of their values. -/
+theorem cells9_eq_blockMsg {ws blk : List E} (h : ∀ c < 9, ws.getD c 0 = blk.getD c 0) :
+    withImmediate (cells9 ws) (K.ofBits 0) = blockMsg blk := by
+  rw [withImmediate_zero]
+  funext c
+  exact h c.val c.isLt
+
+/-- **A middle block of the leaf hash** (`k + 1 < B`): a `KECCAK` whose message cells are the
+padded leaf's from `17k/2`. -/
+theorem oqBlockT_keccak (hf : rd.free = false) {s : Oq} (hL : LeafShape s) {pk : ℕ → ℕ}
+    {kL k : ℕ} {cs : List E} (hk : k + 1 < s.B) (hA : ∀ a, Stmt.atom a ∈ oqBlockT pk kL k → a.Holds rd σ)
+    (hcl : cs.length = s.ncells) (hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0) :
+    ∃ msgs p, p < rd.rows ∧
+      KeccakAt rd p msgs (σ (.n (if k = 0 then pk 8 else kL + k + 1)))
+        [σ (.n (kL + k)), σ (.n (kL + k + 1)), σ (.n (kL + k + 2))] 0
+        (oqBlockFlags k) ∧
+      withImmediate (cells9 msgs) (K.ofBits 0) = blockMsg ((padCells cs (16 * s.ncells)).drop (17 * k / 2)) := by
+  obtain ⟨-, -, hK | ⟨p, hp, hK⟩⟩ := hA _ (List.mem_singleton_self _)
+  · rw [hf] at hK; cases hK
+  refine ⟨((List.range 9).map fun c ↦ V.n (pk (17 * k / 2 + c))).map σ, p, hp,
+    by simpa [List.range_succ] using hK, cells9_eq_blockMsg fun c hc ↦ ?_⟩
+  have hm := hL.mid k hk
+  have hr := getD_padCells_data hL hcl hpk (j := 17 * k / 2 + c) (by omega)
+  rw [List.getD_eq_getElem?_getD] at hr
+  simp [List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_range hc, hr]
+
+/-- **The last block of the leaf hash**: a `KECCAK` continuing the block before, whose message
+cells are the padded leaf's from `Oq.lastAt`, writing the digest's two cells. -/
+theorem oqLastT_keccak (hf : rd.free = false) {s : Oq} (hL : LeafShape s) {pk : ℕ → ℕ} {kL : ℕ}
+    {cs : List E}
+    (hA : ∀ a, Stmt.atom a ∈ oqLastT s pk kL → a.Holds rd σ)
+    (hcl : cs.length = s.ncells) (hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0) :
+    ∃ msgs p, p < rd.rows ∧
+      KeccakAt rd p msgs (σ (.n (kL + s.B))) [σ (.n (oqDigAt s kL)), σ (.n (oqDigAt s kL + 1))] 0
+        (oqLastFlags s) ∧
+      withImmediate (cells9 msgs) (K.ofBits 0) = blockMsg ((padCells cs (16 * s.ncells)).drop s.lastAt) := by
+  have hlc : s.lc = s.lastAt + 8 := rfl
+  have hpad := getD_padCells_leaf hL cs hcl
+  have hdat := fun j ↦ getD_padCells_data (σ := σ) hL hcl hpk (j := j)
+  have hdat' : ∀ j < s.ncells, ((padCells cs (16 * s.ncells))[j]?).getD 0 = σ (.n (pk j)) :=
+    fun j hj ↦ by rw [← List.getD_eq_getElem?_getD]; exact hdat j hj
+  have hpad' : ∀ j ≤ s.lc, ((padCells cs (16 * s.ncells))[j]?).getD 0 =
+      if j < s.ncells then cs.getD j 0
+      else if j = s.ncells then (if j = s.lc then oqW81 s else word 1 0) else oqW80 s :=
+    fun j hj ↦ by rw [← List.getD_eq_getElem?_getD]; exact hpad j hj
+  by_cases h8 : s.ncells = s.lastAt + 8
+  · simp only [oqLastT, h8, ↓reduceIte] at hA
+    have hc : (Atom.const (.n (kL + s.B + 1)) (oqW81 s)).Holds rd σ := hA _ (by simp)
+    obtain ⟨-, -, hK | ⟨p, hp, hK⟩⟩ := hA (.keccak (((List.range 8).map fun c ↦ V.n (pk (s.lastAt + c))) ++
+      [.n (kL + s.B + 1)]) (.n (kL + s.B)) [.n (kL + s.B + 1 + 1), .n (kL + s.B + 1 + 2)] 0
+      (oqLastFlags s)) (by simp)
+    · rw [hf] at hK; cases hK
+    have hD : oqDigAt s kL = kL + s.B + 1 + 1 := by simp [oqDigAt, Oq.lastN, h8]
+    refine ⟨_, p, hp, by simpa [hD] using hK, cells9_eq_blockMsg fun c hc9 ↦ ?_⟩
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
+    simp only [Atom.Holds] at hc
+    interval_cases c
+    case «8» => simp [List.range_succ, hc]; rw [hpad' _ (by omega)]; simp [← h8, hlc]
+    all_goals simp [List.range_succ]; rw [hdat' _ (by omega)]
+  · have h7 : s.ncells = s.lastAt + 7 := by have := hL.last; omega
+    simp only [oqLastT, h8, ↓reduceIte] at hA
+    have hcp : (Atom.copy (.n (kL + s.B + 1)) (.n (pk (s.lastAt + 6)))).Holds rd σ := hA _ (by simp)
+    have hc1 : (Atom.const (.n (kL + s.B + 1 + 1)) (word 1 0)).Holds rd σ := hA _ (by simp)
+    have hc2 : (Atom.const (.n (kL + s.B + 1 + 2)) (oqW80 s)).Holds rd σ := hA _ (by simp)
+    obtain ⟨-, -, hK | ⟨p, hp, hK⟩⟩ := hA (.keccak (((List.range 6).map fun c ↦ V.n (pk (s.lastAt + c))) ++
+      [.n (kL + s.B + 1), .n (kL + s.B + 1 + 1), .n (kL + s.B + 1 + 2)]) (.n (kL + s.B))
+      [.n (kL + s.B + 1 + 3), .n (kL + s.B + 1 + 4)] 0
+      (oqLastFlags s)) (by simp)
+    · rw [hf] at hK; cases hK
+    have hD : oqDigAt s kL = kL + s.B + 1 + 3 := by simp [oqDigAt, Oq.lastN, h8]
+    refine ⟨_, p, hp, by simpa [hD] using hK, cells9_eq_blockMsg fun c hc9 ↦ ?_⟩
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
+    simp only [Atom.Holds] at hcp hc1 hc2
+    interval_cases c
+    case «6» => simp [List.range_succ, hcp]; rw [hdat' _ (by omega)]
+    case «7» => simp [List.range_succ, hc1]; rw [hpad' _ (by omega)]; simp [← h7, hlc, h8]
+    case «8» =>
+      simp [List.range_succ, hc2]; rw [hpad' _ (by omega)]
+      simp [show ¬ s.lastAt + 8 < s.ncells by omega, show s.lastAt + 8 ≠ s.ncells by omega]
+    all_goals simp [List.range_succ]; rw [hdat' _ (by omega)]
 
 /-- The packed cells' bytes are the row's words' bytes. -/
 theorem cellsBytes_packed (row : List K) (n : ℕ) (hn : row.length = 2 * n) :
@@ -177,158 +257,72 @@ theorem cellsBytes_limbs (cs : List E) :
     rw [cellsBytes_cons, ih, List.flatMap_cons, List.flatMap_append]
     simp [cellBytes]
 
-/-- **The leaf hash** (`keccak_cells` of the leaf's cells): with the padding run `1, 0, 0, 0, 0` at
-`pr` and the leaf's cells `cs` whose bytes are the row's words' bytes, the last block's first two
-cells are the digest of the row, `digestHalves (merkleLeafDigest row)` (the leaf of
-`openOneWithHash`). -/
-theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ} {row : List K} {cs : List E}
-    (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk pr kL → a.Holds rd σ)
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
+/-- **The leaf hash** (`keccak_cells` of the leaf's cells): in a table of at most `2^30` rows, with
+the leaf's cells `cs` whose bytes are the row's words' bytes, the digest's two cells are the digest
+of the row, `digestHalves (merkleLeafDigest row)` (the leaf of `openOneWithHash`). -/
+theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {kL : ℕ} {row : List K} {cs : List E}
+    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk kL → a.Holds rd σ)
     (hcl : cs.length = s.ncells) (hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0)
     (hbytes : cellsBytes cs = row.flatMap K.toBytes) :
-    (σ (.n (oqOut s kL (s.B - 1) 0)), σ (.n (oqOut s kL (s.B - 1) 1))) =
-      digestHalves (merkleLeafDigest row) := by
+    (σ (.n (oqDigAt s kL)), σ (.n (oqDigAt s kL + 1))) = digestHalves (merkleLeafDigest row) := by
   have hL := leafShape_of s hs
-  have hn9 : 9 ≤ s.ncells := by have := hL.mid 0 (by have := hL.B2; omega); omega
-  -- each block's permutation: its written cells the first of its Keccak-f
-  have hblk : ∀ k < s.B, ∀ c : Fin 13, c.val < oqOutN s k → σ (.n (oqOut s kL k c)) = cellsOfState
-        (keccakF1600 (stateOfCells (oqLeafI s pk pr kL σ k) (Keccak.inLayout k)))
-        (Keccak.outLayout s.B k) c := by
+  have hB2 := hL.B2
+  -- the blocks' positions in the table
+  have hmid : ∀ k, ∃ p, k + 1 < s.B → ∃ msgs, p < rd.rows ∧
+      KeccakAt rd p msgs (σ (.n (if k = 0 then pk 8 else kL + k + 1)))
+        [σ (.n (kL + k)), σ (.n (kL + k + 1)), σ (.n (kL + k + 2))] 0
+        (oqBlockFlags k) ∧
+      withImmediate (cells9 msgs) (K.ofBits 0) =
+        blockMsg ((padCells cs (16 * s.ncells)).drop (17 * k / 2)) := fun k ↦ by
+    by_cases hk : k + 1 < s.B
+    · obtain ⟨msgs, p, h⟩ := oqBlockT_keccak hf hL hk (fun a ha ↦ hA a (mem_oqLeafT_block hk ha)) hcl hpk
+      exact ⟨p, fun _ ↦ ⟨msgs, h⟩⟩
+    · exact ⟨0, fun h ↦ absurd h hk⟩
+  choose pm hpm using hmid
+  obtain ⟨msgsL, pl, hpl, hKl, hcL⟩ :=
+    oqLastT_keccak hf hL (fun a ha ↦ hA a (mem_oqLeafT_last ha)) hcl hpk
+  let O : ℕ → KeccakState := fun k ↦ rd.out (if k + 1 < s.B then pm k else pl)
+  -- each block's token names the state of the block before
+  have htok : ∀ k, k + 1 < s.B → rd.TokenOf (σ (.n (kL + k + 2))) (O k) := fun k hk ↦ by
+    obtain ⟨_, hp, hK, -⟩ := hpm k hk
+    simpa [O, hk] using Core.KeccakAt.tokenOf_more hp hK rfl
+  have hO : ∀ k < 16 * s.ncells / rate + 1, O k = absorbBlock (chainPrev (absorbChunks 0
+      zeroState []) O k) (blockBytes (inLayout k) ((padCells cs (16 * s.ncells)).drop
+      (17 * k / 2))) := by
     intro k hk
-    rcases k with _ | k
-    · have h := hA _ (mem_oqLeafT hk (by simp [oqBlockT] : Stmt.atom (.keccak
-        (((List.range 9).map fun c ↦ V.n (pk c)) ++
-          [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-        ((List.range (oqOutN s 0)).map fun c ↦ V.n (oqOut s kL 0 c)) (Keccak.inLayout 0)
-        (Keccak.outLayout s.B 0)) ∈ _))
-      obtain ⟨-, -, O, hK, hw⟩ := keccak_holds_full h
-      have eI : cells13 ((((List.range 9).map fun c ↦ V.n (pk c)) ++
-          [V.n (pr + 1), V.n (pr + 2), V.n (pr + 3), V.n (pr + 4)]).map σ) = oqLeafI s pk pr kL σ 0 := by
-        funext c
-        fin_cases c <;> simp [cells13, List.range_succ, oqLeafI]
-      rw [eI] at hK
-      intro c hc
-      have := hw c (by simpa using hc)
-      simp only [List.getElem_map, List.getElem_range] at this
-      rw [this, hK c c.isLt]; rfl
-    · have h := hA _ (mem_oqLeafT hk (by simp [oqBlockT] : Stmt.atom (.keccak
-        (((List.range 9).map fun c ↦ V.n (oqIn s kL (k + 1) c)) ++
-          ((List.range 4).map fun c ↦ V.n (oqOut s kL k (9 + c))))
-        ((List.range (oqOutN s (k + 1))).map fun c ↦ V.n (oqOut s kL (k + 1) c))
-        (Keccak.inLayout (k + 1)) (Keccak.outLayout s.B (k + 1))) ∈ _))
-      obtain ⟨-, -, O, hK, hw⟩ := keccak_holds_full h
-      have eI : cells13 ((((List.range 9).map fun c ↦ V.n (oqIn s kL (k + 1) c)) ++
-          ((List.range 4).map fun c ↦ V.n (oqOut s kL k (9 + c)))).map σ) =
-            oqLeafI s pk pr kL σ (k + 1) := by
-        funext c; rw [cells13_block]
-        simp only [oqLeafI]
-        split
-        · rfl
-        · rename_i hc
-          rw [show 9 + (c.val - 9) = c.val by omega]
-      rw [eI] at hK
-      intro c hc
-      have := hw c (by simpa using hc)
-      simp only [List.getElem_map, List.getElem_range] at this
-      rw [this, hK c c.isLt]; rfl
-  -- the true states: block `k - 1`'s Keccak-f; before the last block, its written cells
-  let O' : ℕ → Fin 13 → E := fun k c => if k = 0 then 0 else
-    cellsOfState (keccakF1600 (stateOfCells (oqLeafI s pk pr kL σ (k - 1)) (Keccak.inLayout (k - 1))))
-      (Keccak.outLayout s.B (k - 1)) c
-  have hOO : ∀ k < s.B, O' k = oqLeafO s kL σ k := by
-    intro k hk
-    funext c
-    rcases k with _ | k
-    · rfl
-    · simp only [O', Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, oqLeafO]
-      exact (hblk k (by omega) c (by simp [oqOutN, show k + 1 ≠ s.B by omega])).symm
-  have hB : 16 * s.ncells / rate + 1 = s.B := rfl
-  have hcg : ∀ m < s.ncells, cs.getD m 0 = σ (.n (pk m)) := fun m hm => (hpk m hm).symm
-  -- the cell a block reads, by where it lies
-  have hpos : ∀ k, k + 1 < s.B + 1 → ∀ c < 9, 17 * k / 2 + c < s.ncells ∨
-      (17 * k / 2 + c = s.ncells ∧ c ≠ 8 ∧ 17 * k / 2 + c ≠ s.lc) ∨
-      (17 * k / 2 + c = s.lc ∧ k + 1 = s.B ∧ c = 8 ∧ s.ncells ≤ s.lc) := by
-    intro k hk c hc
-    have hlast := hL.last
-    have : k + 1 = s.B ∨ k + 1 < s.B := by omega
-    rcases this with e | e
-    · have : 17 * k / 2 + 8 = s.lc := by simp only [Oq.lc, ← e, Nat.add_sub_cancel]
-      omega
-    · have := hL.mid k e; omega
-  have key := keccak_final_digest (cells := cs) (len := 16 * s.ncells) (pre := []) (n := 0)
-    (I := oqLeafI s pk pr kL σ) (O := O') (by rfl) (by rw [hcl])
-    (getD_cellsBytes_of_le (by rw [hcl]))
-    (by funext c; simp [O', absorbChunks, cellsOfState_zero])
-    (by
-      intro k hk c hc
-      rw [hB] at hk
-      rw [hOO k hk]
-      have hp := hpos k (by omega) c.val hc
-      have hlast : 17 * k / 2 + c.val ≤ s.lc := by have := hL.last; omega
-      rw [getD_padCells_leaf hL cs hcl _ hlast]
-      rcases k with _ | k
-      · simp only [oqLeafI, oqLeafO, hc, ↓reduceIte, zero_add, Nat.mul_zero, Nat.zero_div,
-          show c.val < s.ncells by omega, hcg c.val (by omega)]
-      · have hxor : ∀ a, Stmt.atom a ∈ oqXorT s pk pr kL (k + 1) c.val → a.Holds rd σ :=
-          fun a ha => hA a (mem_oqLeafT (k := k + 1) hk (by
-            simp only [oqBlockT, Nat.succ_ne_zero, ↓reduceIte, List.mem_append]
-            exact Or.inl (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨c.val, List.mem_range.mpr hc,
-              rfl⟩, ha⟩)))
-        simp only [oqLeafI, oqLeafO, hc, ↓reduceIte]
-        rcases hp with h1 | ⟨h2, h8, hl⟩ | ⟨hm, -, h8, hle⟩
-        · have := hxor _ (by simp [oqXorT, h1] : Stmt.atom (.add (.n (oqBs kL (k + 1) + c.val))
-            (.n (oqOut s kL k c.val)) (.n (pk (17 * (k + 1) / 2 + c.val)))) ∈ _)
-          simp only [Atom.Holds] at this
-          have h3 : oqTwo s (k + 1) c.val = false := by simp [oqTwo]; omega
-          simp only [h1, ↓reduceIte, hcg _ h1, oqIn, h3, Bool.false_eq_true]
-          exact this
-        · have h3 : oqTwo s (k + 1) c.val = false := by simp [oqTwo]; omega
-          have := hxor _ (by simp [oqXorT, h3, show ¬ 17 * (k + 1) / 2 + c.val < s.ncells by omega] :
-            Stmt.atom (.add (.n (oqBs kL (k + 1) + c.val)) (.n (oqOut s kL k c.val)) (.n pr)) ∈ _)
-          simp only [Atom.Holds] at this
-          simp only [h2, lt_self_iff_false, ↓reduceIte, oqIn, h3, Bool.false_eq_true]
-          have hne : ¬ s.ncells = s.lc := by omega
-          simp only [hne, ↓reduceIte]
-          rw [← hpad]
-          exact this
-        · have h1 : ¬ 17 * (k + 1) / 2 + c.val < s.ncells := by have := hL.last; omega
-          have h3 : oqTwo s (k + 1) c.val = true := by
-            simp only [oqTwo, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true]
-            have := hL.last
-            omega
-          have e1 := hxor _ (by simp [oqXorT, h1, h3] :
-            Stmt.atom (.const (.n (oqBs kL (k + 1) + c.val))
-              (if 17 * (k + 1) / 2 + c.val = s.ncells then oqW81 s else oqW80 s)) ∈ _)
-          have e2 := hxor _ (by simp [oqXorT, h1, h3] :
-            Stmt.atom (.add (.n (oqBs kL (k + 1) + c.val + 1)) (.n (oqOut s kL k c.val))
-              (.n (oqBs kL (k + 1) + c.val))) ∈ _)
-          simp only [Atom.Holds] at e1 e2
-          simp only [h1, ↓reduceIte, oqIn, h3]
-          rw [e2, e1, hm]
-          by_cases h5 : s.lc = s.ncells
-          · simp [h5]
-          · simp [h5])
-    (by
-      intro k hk c hc
-      rw [hOO k (by rw [hB] at hk; exact hk)]
-      rcases k with _ | k
-      · simp only [oqLeafI, oqLeafO, show ¬ c.val < 9 by omega, ↓reduceIte]
-        have := hz (c.val - 9) (by omega)
-        rwa [show pr + 1 + (c.val - 9) = pr + (c.val - 8) by omega] at this
-      · simp [oqLeafI, oqLeafO, show ¬ c.val < 9 by omega])
-    (by
-      intro k hk
-      rw [hB] at hk ⊢
-      exact fun c _ => by simp [O', keccakWrittenCells])
-  rw [hB, List.nil_append, List.take_of_length_le (by simp [hcl]), hbytes] at key
-  have hlast : ∀ c : Fin 13, c.val < 2 → O' s.B c = σ (.n (oqOut s kL (s.B - 1) c)) := fun c hc => by
-    have := hblk (s.B - 1) (by have := hL.B2; omega) c
-      (by simp [oqOutN, show s.B - 1 + 1 = s.B by have := hL.B2; omega]; omega)
-    simp only [O', show s.B ≠ 0 by have := hL.B2; omega, ↓reduceIte]
-    exact this.symm
-  rw [hlast 0 (by decide), hlast 1 (by decide)] at key
-  rw [merkleLeafDigest, ← key]
-  rfl
+    change k < s.B at hk
+    by_cases hkl : k + 1 < s.B
+    · obtain ⟨_, hp, hK, hc⟩ := hpm k hkl
+      simp only [O, hkl, ↓reduceIte]
+      rcases Nat.eq_zero_or_pos k with rfl | hk0
+      · simpa [chainPrev, absorbChunks, inLayout] using
+          Core.KeccakAt.out_fresh hK rfl rfl (odd := false) rfl hc
+      · have ht := htok (k - 1) (by omega)
+        rw [show kL + (k - 1) + 2 = kL + k + 1 by omega] at ht
+        simp only [show k ≠ 0 by omega, ↓reduceIte] at hK
+        rw [Core.KeccakAt.out_cont hrows hp hK rfl (by simp [oqBlockFlags, show k ≠ 0 by omega])
+          (odd := inLayout k) rfl ht hc]
+        simp [chainPrev, show k ≠ 0 by omega, O, show k - 1 + 1 < s.B by omega]
+    · obtain rfl : k = s.B - 1 := by omega
+      have ht := htok (s.B - 2) (by omega)
+      rw [show kL + (s.B - 2) + 2 = kL + s.B by omega] at ht
+      simp only [O, hkl, ↓reduceIte]
+      rw [Core.KeccakAt.out_cont hrows hpl hKl rfl rfl (odd := inLayout (s.B - 1)) rfl ht hcL]
+      simp [chainPrev, show s.B - 1 ≠ 0 by omega, show s.B - 1 - 1 = s.B - 2 by omega, O, Oq.lastAt,
+        show s.B - 2 + 1 < s.B by omega]
+  have hfin := (final_chain (cells := cs) (len := 16 * s.ncells) (pre := []) (n := 0) rfl
+    (by omega) (getD_cellsBytes_of_le (by omega)) hO).2
+  have hlast : 16 * s.ncells / rate = s.B - 1 := by
+    show 16 * s.ncells / rate = 16 * s.ncells / rate + 1 - 1
+    exact (Nat.add_sub_cancel _ _).symm
+  rw [hlast, List.nil_append, List.take_of_length_le (by simp [hcl]), hbytes] at hfin
+  simp only [O, show ¬ s.B - 1 + 1 < s.B by omega, ↓reduceIte] at hfin
+  have h0 := Core.KeccakAt.first hKl rfl rfl
+  have h1 := Core.KeccakAt.second_full hKl rfl rfl rfl
+  rw [hfin] at h0 h1
+  rw [merkleLeafDigest]
+  exact Prod.ext h0 h1
 
 /-! ## Atoms and the padding run -/
 
@@ -336,38 +330,28 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ}
 theorem allAtoms_of_forall {ss : List Stmt} (h : ∀ s ∈ ss, ∃ a, s = .atom a) : AllAtoms ss := h
 
 theorem oqPadT_atoms (pr : ℕ) : AllAtoms (oqPadT pr) :=
-  allAtoms_of_forall fun x hx => by simp [oqPadT] at hx; rcases hx with h | h | h | h | h <;> exact ⟨_, h⟩
+  allAtoms_of_forall fun x hx => by simp [oqPadT] at hx; rcases hx with h | h | h <;> exact ⟨_, h⟩
 
-theorem oqXorT_atoms (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) :
-    AllAtoms (oqXorT s pk pr kL k c) := by
-  unfold oqXorT
+theorem oqBlockT_atoms (pk : ℕ → ℕ) (kL k : ℕ) : AllAtoms (oqBlockT pk kL k) :=
+  allAtoms_cons allAtoms_nil
+
+theorem oqLastT_atoms (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : AllAtoms (oqLastT s pk kL) := by
+  unfold oqLastT
   dsimp only
   split
-  · exact allAtoms_cons allAtoms_nil
-  · split
-    · exact allAtoms_cons (allAtoms_cons allAtoms_nil)
-    · exact allAtoms_cons allAtoms_nil
+  · exact allAtoms_of_forall fun x hx => by simp at hx; rcases hx with h | h <;> exact ⟨_, h⟩
+  · exact allAtoms_of_forall fun x hx => by simp at hx; rcases hx with h | h | h | h <;> exact ⟨_, h⟩
 
-theorem oqBlockT_atoms (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) :
-    AllAtoms (oqBlockT s pk pr kL k) := by
-  unfold oqBlockT
-  split
-  · exact allAtoms_cons allAtoms_nil
-  · exact allAtoms_append (allAtoms_map_flatten fun _ _ => oqXorT_atoms _ _ _ _ _ _)
-      (allAtoms_cons allAtoms_nil)
+theorem oqLeafT_atoms (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : AllAtoms (oqLeafT s pk kL) :=
+  allAtoms_append (allAtoms_map_flatten fun _ _ => oqBlockT_atoms _ _ _) (oqLastT_atoms _ _ _)
 
-theorem oqLeafT_atoms (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : AllAtoms (oqLeafT s pk pr kL) :=
-  allAtoms_map_flatten fun _ _ => oqBlockT_atoms _ _ _ _ _
-
-/-- The padding run's values: `1, 0, 0, 0, 0`. -/
+/-- The padding run's values: `0x01, 0, 0`. -/
 theorem oqPad_values {pr : ℕ} (hA : ∀ a, Stmt.atom a ∈ oqPadT pr → a.Holds rd σ) :
-    σ (.n pr) = word 1 0 ∧ ∀ i < 4, σ (.n (pr + 1 + i)) = 0 := by
+    σ (.n pr) = word 1 0 ∧ ∀ i < 2, σ (.n (pr + 1 + i)) = 0 := by
   refine ⟨hA _ (by simp [oqPadT] : Stmt.atom (.const (.n pr) (word 1 0)) ∈ _), fun i hi => ?_⟩
   interval_cases i
   · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 1)) (word 0 0)) ∈ _)).trans word_zero
   · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 2)) (word 0 0)) ∈ _)).trans word_zero
-  · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 3)) (word 0 0)) ∈ _)).trans word_zero
-  · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 4)) (word 0 0)) ∈ _)).trans word_zero
 
 end
 end LeanVM.Guest.B1

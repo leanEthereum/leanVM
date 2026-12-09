@@ -33,7 +33,7 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEn
 /-- `duplexInput`, the waiting scalars' lanes built once. -/
 def duplexInputD (sp : Sponge) : KeccakState :=
   let lanes := (pendingLanes sp.pending).toArray
-  Vector.ofFn fun i ↦ if i.val < 16 then lanes.getD i 0 else Keccak.lane sp.state i
+  Vector.ofFn fun i ↦ Keccak.lane sp.state i ^^^ lanes.getD i 0
 
 theorem duplexInputD_eq (sp : Sponge) : duplexInputD sp = duplexInput sp := by
   simp [duplexInputD, duplexInput, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]

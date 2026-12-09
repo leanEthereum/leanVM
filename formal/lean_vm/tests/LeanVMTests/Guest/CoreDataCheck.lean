@@ -92,6 +92,31 @@ def option {α : Type} (f : Expr → R α) (e : Expr) : R (Option α) := do
   | (``Option.some, #[_, a]) => return some (← f a)
   | _ => bad "an Option" e
 
+/-- A shift or stream-write field: `none` or `some k`, `k < 8`. -/
+def fin8 (e : Expr) : R (Option (Fin 8)) := do
+  let k ← option (fun e ↦ do
+    match ← app e with
+    | (``Fin.mk, #[_, k, _]) => nat k
+    | _ => nat e) e
+  match k with
+  | none => return none
+  | some k => if h : k < 8 then return some ⟨k, h⟩ else bad "a field below 8" e
+
+def keccakFlagBits (e : Expr) : R LeanVM.Semantics.KeccakFlagBits := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR,
+      shift, dig, sw, enc]) =>
+      return ⟨← bool odd, ← bool w0, ← bool w1, ← bool trunc, ← bool more, ← bool cont, ← bool kp,
+        ← bool start, ← bool chain, ← bool nodeL, ← bool nodeR, ← fin8 shift, ← bool dig, ← fin8 sw, ← bool enc⟩
+  | _ => bad "KECCAK flag bits" e
+
+/-- A `KECCAK`'s flags, `KeccakFlags.ofBits` of their bits (a valid combination, or none set). -/
+def keccakFlags (e : Expr) : R LeanVM.Semantics.KeccakFlags := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakFlags.ofBits, #[b]) => return .ofBits (← keccakFlagBits b)
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) => return .ofBits (← keccakFlagBits b)
+  | _ => bad "KECCAK flags" e
+
 def dest (e : Expr) : R Dest := do
   match ← app e with
   | (``Dest.stack, #[cs]) => return .stack (← vals cs)
@@ -112,33 +137,8 @@ def hint (e : Expr) : R Hint := do
   | (``Hint.inverse, #[x, d]) => return .inverse (← val x) (← val d)
   | (``Hint.alloc, #[d, n]) => return .alloc (← val d) (← nat n)
   | (``Hint.allocDyn, #[d, s]) => return .allocDyn (← val d) (← val s)
+  | (``Hint.keccakFree, #[s]) => return .keccakFree (← str s)
   | _ => bad "a hint" e
-
-def outCells (e : Expr) : R LeanVM.Semantics.KeccakOutputCells := do
-  match ← app e with
-  | (``LeanVM.Semantics.KeccakOutputCells.one, #[]) => return .one
-  | (``LeanVM.Semantics.KeccakOutputCells.two, #[]) => return .two
-  | (``LeanVM.Semantics.KeccakOutputCells.all, #[]) => return .all
-  | _ => bad "output cells" e
-
-def fin8 (e : Expr) : R (Fin 8) := do
-  let n ← nat e
-  if h : n < 8 then return ⟨n, h⟩ else bad "a window" e
-
-def kwin (e : Expr) : R LeanVM.Semantics.KeccakWindow := do
-  match ← app e with
-  | (``LeanVM.Semantics.KeccakWindow.plain, #[k]) => return .plain (← fin8 k)
-  | (``LeanVM.Semantics.KeccakWindow.padded, #[k]) =>
-      let n ← nat k
-      if h : n < 7 then return .padded ⟨n, h⟩ else bad "a padded window" k
-  | _ => bad "a window" e
-
-def kmode (e : Expr) : R LeanVM.Semantics.KeccakMode := do
-  match ← app e with
-  | (``LeanVM.Semantics.KeccakMode.cells, #[i, o, n]) => return .cells (← bool i) (← bool o) (← outCells n)
-  | (``LeanVM.Semantics.KeccakMode.window, #[i, w, k]) => return .window (← bool i) (← bool w) (← kwin k)
-  | (``LeanVM.Semantics.KeccakMode.place, #[w, k]) => return .place (← bool w) (← kwin k)
-  | _ => bad "a KECCAK mode" e
 
 def atom (e : Expr) : R Atom := do
   match ← app e with
@@ -152,9 +152,8 @@ def atom (e : Expr) : R Atom := do
   | (``Atom.rangeCheck, #[x, y, t1, t2, k]) =>
       return .rangeCheck (← val x) (← val y) (← val t1) (← val t2) (← val k)
   | (``Atom.assertInK, #[a, b]) => return .assertInK (← val a) (← val b)
-  | (``Atom.keccak, #[ins, outs, i, o]) =>
-      return .keccak (← vals ins) (← vals outs) (← bool i) (← bool o)
-  | (``Atom.keccakMode, #[ins, outs, m]) => return .keccakMode (← vals ins) (← vals outs) (← kmode m)
+  | (``Atom.keccak, #[msgs, tok, outs, imm, f]) =>
+      return .keccak (← vals msgs) (← val tok) (← vals outs) (← nat imm) (← keccakFlags f)
   | (``Atom.frameAddr, #[p, r]) => return .frameAddr (← val p) (← vals r)
   | (``Atom.hint, #[h]) => return .hint (← hint h)
   | (``Atom.touch, #[t, p]) => return .touch (← val t) (← val p)
@@ -180,11 +179,13 @@ def fn (e : Expr) : R Fn := do
 /-! ## The whole guest against its bytecode
 
 The guest expands to one core function per compiled function, in the compiler's order (after
-`__jump_tables`), with the compiled function's name (`Expand.expandProgramN`) and index (`FnId`); and its `KECCAK` atoms are the compiled
-function's `KECCAK` instructions, one for one and in order: the same layouts, as many written
-cells as the instruction's `outCells`, and every value an atom reads or writes at one frame offset
-of the instructions (`keccakIns`, `keccakOuts`) throughout the function, each constant among them
-`SET` at its offset to its word (checked below with the data, the expansion run once). -/
+`__jump_tables`), with the compiled function's name (`Expand.expandProgramN`) and index (`FnId`);
+its `KECCAK` atoms are the compiled function's `KECCAK` instructions, one for one and in order: the
+same flags and immediate, nine message values, at most three outputs at the consecutive cells from
+`o_out`, and every value an atom names in a cell the instruction reads or writes (`keccakUsed`) at
+one frame offset of the instructions (`keccakMsgs`, `o_tok`, `o_out + k`) throughout the function,
+each constant among them `SET` at its offset to its word (checked below with the data, the
+expansion run once). -/
 
 mutual
 /-- The atoms of a statement, every branch and arm. -/
@@ -201,37 +202,42 @@ def atomsArms : List (List Core.Stmt) → List Core.Atom
   | a :: as => atomsList a ++ atomsArms as
 end
 
-/-- The `KECCAK` atoms of a core function: their read and written values, and the modes they
-admit (an atom writing cells, any count of them in its layouts). -/
-def keccakAtoms (f : Core.Fn) :
-    List (List Core.V × List Core.V × (LeanVM.Semantics.KeccakMode → Bool)) :=
+/-- The `KECCAK` atoms of a core function, as the values they name in operand order (none if the
+atom is malformed) with the immediate and flags. -/
+def keccakAtoms (f : Core.Fn) : List (List Core.V × Nat × LeanVM.Semantics.KeccakFlags) :=
   (atomsList f.body).filterMap fun
-    | .keccak ins outs i o => some (ins, outs, fun
-      | .cells i' o' _ => i' == i && o' == o
-      | _ => false)
-    | .keccakMode ins outs m => some (ins, outs, (· == m))
+    | .keccak msgs tok outs imm fl =>
+        some (if msgs.length == 9 && outs.length ≤ 3 then msgs ++ tok :: outs else [], imm, fl)
     | _ => none
 
-/-- The `KECCAK` instructions of a compiled function: their read and written offsets and
-modes. -/
-def keccakInstrs (c : CompiledFunction) : List (List Nat × List Nat × LeanVM.Semantics.KeccakMode) :=
+/-- The `KECCAK` instructions of a compiled function, their offsets in operand order (`n` outputs
+from `o_out` for the atom's `n`) with the immediate and flags. -/
+def keccakInstrs (c : CompiledFunction) : List ((Nat → List Nat) × Nat × LeanVM.Semantics.KeccakFlags) :=
   c.chunks.flatten.filterMap fun
-    | .keccak m0 m1 m2 m3 tail b8 cap out m =>
-        some (keccakIns m0 m1 m2 m3 tail b8 cap, keccakOuts out m.cellCount, m)
+    | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out imm fl =>
+        some (fun n ↦ keccakMsgs m0 m1 m2 m3 m4 m5 run b8 ++ tok :: (List.range n).map (out + ·), imm, fl)
     | _ => none
 
-/-- Whether a core function's `KECCAK` atoms are a compiled function's `KECCAK` instructions. -/
+/-- Whether a `KECCAK` reads or writes each operand, in operand order: the message cells the flags
+do not skip, the token cell if linked, and the output cells it writes (`KeccakAt`). -/
+def keccakUsed (f : LeanVM.Semantics.KeccakFlags) : List Bool :=
+  (List.finRange 9).map (!f.skips ·) ++ [f.linked, f.w0 || f.sw.isSome, f.w1 || f.sw.isSome, f.more]
+
+/-- Whether a core function's `KECCAK` atoms are a compiled function's instructions. -/
 def keccakAgree (f : Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let as := keccakAtoms f
   let is := keccakInstrs c
   if as.length != is.length then return false
   let mut off : Std.HashMap Core.V Nat := {}
-  for ((ins, outs, ok), (ci, co, m)) in as.zip is do
-    if !ok m || ins.length != 13 || outs.length != co.length then return false
-    for (v, k) in (ins ++ outs).zip (ci ++ co) do
-      match off[v]? with
-      | some k' => if k != k' then return false
-      | none => off := off.insert v k
+  for ((vs, ka), (cs, ki)) in as.zip is do
+    if ka != ki || vs.isEmpty then return false
+    let cs := cs (vs.length - 10)
+    if vs.length != cs.length then return false
+    for ((v, k), u) in (vs.zip cs).zip (keccakUsed ka.2) do
+      if u then
+        match off[v]? with
+        | some k' => if k != k' then return false
+        | none => off := off.insert v k
   let code := c.chunks.flatten
   return (atomsList f.body).all fun
     | .const v x => match off[v]? with
@@ -254,8 +260,9 @@ def check (env : Environment) : Except String Unit := do
   let Q ← Expand.resolve N
   unless P.length == n && P == Q.map Fn.renumber do
     throw "coreProgram is not the renumbered expansion"
-  unless N.head?.map (·.name) == some "main" && N.map (·.name) == LeanVM.Cli.guestFunctions.tail.map (·.name) &&
-      (Q.zip LeanVM.Cli.guestFunctions.tail).all fun (f, c) => keccakAgree f c do
-    throw "the expansion is not the compiled functions"
+  unless N.head?.map (·.name) == some "main" && N.map (·.name) == LeanVM.Cli.guestFunctions.tail.map (·.name) do
+    throw "the expansion's functions are not the compiled functions"
+  if let some (_, c) := (Q.zip LeanVM.Cli.guestFunctions.tail).find? fun (f, c) => !keccakAgree f c then
+    throw s!"the KECCAKs of {c.name} are not the compiled function's"
 
 end LeanVMTests.Guest.CoreData

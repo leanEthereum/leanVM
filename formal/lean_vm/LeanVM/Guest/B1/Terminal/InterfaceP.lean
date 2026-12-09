@@ -10,8 +10,9 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `check_opening_terminal`: the interface
@@ -22,26 +23,26 @@ sumcheck_target, ood_z, gmv)` evaluates the stacked opening's transparent weight
 terminal point and checks the terminal (`whirLevels`' last `require`):
 `(inner + basis(point)) · residual = target`, `basis` the weight `verifyStackedOpening` hands WHIR
 for the claims `verifyExecution` opens: the ring switch's, then every column claim but the `KECCAK`
-output words' (which the Keccak reduction consumed, `keccakPhase`), then the stack commitment's
-out-of-domain claim `eq(z, ·)` (`readOod`),
-batched by the powers of one challenge `λ` (`lam_cl`, the guest multiplying its running power by
-it after each claim).
+virtual columns' (which the Keccak reduction consumed, `keccakPhase`), then the stack commitment's
+out-of-domain claim `eq(z, ·)` (`readOod`), batched by the powers of one challenge `λ` (`lam_cl`,
+the guest multiplying its running power by it after each claim).
 
 Every low dimension is a `kappa_base` entry times a baked power of `g`: a committed column's `κ`
 at `COL_KAPPA_SRC`, `COL_KAPPA_ADJ` (`Tables.colKappaSrc`, `Tables.colKappaAdj`), a claim's low
 point's length at `CLAIM_KAPPA_SRC`, `CLAIM_KAPPA_ADJ` (`Tables.claimKappaSrc`,
 `Tables.claimKappaAdj`), over `kappa_base = [1, g^log_mem, g^τ_0, …, g^τ_5]`.
 
-* `openedClaims claims`: the column claims the opening batches;
+* `openedClaims claims outs`: the column claims the opening batches;
 * `stackWeight layout claims ringPoint coeffs oodPoint lam x`: `basis(x)`;
 * `TermCtx`: what `verify_tables` hands the terminal (`Tables.TCtx`);
 * `TermPre`: what `verify_sub` establishes before the call: `TermCtx`, `certify_placement`'s
   context (`PCtx`, `KappasBelow`), the layout's placement being `placementsOf`'s, the base
-  `kappa_base`, the selector's nibble shares at `g_squares·g^34`, `lam_cl = λ`, the ring
+  `kappa_base`, the selector's nibble shares at `g_squares·g^SIZE_BITS`, `lam_cl = λ`, the ring
   switch's point at `z_vals`, the ring map's coefficients at `c_table`, the terminal point at
-  `point` (zero-padded to `SIZE_BITS + QKECCAK_SLOT_LOG = 39` words) and `1 + point` at `point1`,
-  the out-of-domain point at `ood_z` and `gmv = g^m` for the stack's `m` variables; the memory
-  nonempty and the bus point at most `34` long (`eq_prefix_chain`'s range);
+  `point` (zero-padded to
+  `SIZE_BITS + QKECCAK_SLOT_LOG = 40` words) and `1 + point` at `point1`, the out-of-domain point
+  at `ood_z` and `gmv = g^m` for the stack's `m` variables; the memory nonempty and the bus point
+  at most `40` long (`eq_prefix_chain`'s range);
 * `check_opening_terminal_Spec`: under `TermPre`, the relation gives the terminal check.
 -/
 
@@ -55,9 +56,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## The opening's weight -/
 
 /-- The column claims the stacked opening batches after the Keccak phase: every claim but the
-output words'. -/
+`KECCAK` virtual columns'. -/
 def openedClaims (claims : List ColumnClaim) : List ColumnClaim :=
-  claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)
+  claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
 
 /-- The stacked opening's transparent weight at `x`: the ring switch's claim (`ringSwitchClaim`,
 its weight `ringWeight ringPoint · coeffs`), every column claim on the stack, then the
@@ -71,14 +72,14 @@ def stackWeight (layout : Layout) (claims : List ColumnClaim) (ringPoint coeffs 
 /-! ## The terminal's precondition -/
 
 /-- `SIZE_BITS + QKECCAK_SLOT_LOG`: the terminal point's buffers' length. -/
-abbrev termPointCap : ℕ := 39
+abbrev termPointCap : ℕ := 40
 
-/-- The number of pooled claims before claim `j` that the opening batches (not an output
-word's): claim `j`'s power of `λ` is `λ^(1 + poolRank j)`. -/
+/-- The number of pooled claims before claim `j` that the opening batches (not a `KECCAK`
+virtual column's): claim `j`'s power of `λ` is `λ^(1 + poolRank j)`. -/
 def poolRank (j : ℕ) : ℕ :=
-  ((List.range j).filter fun i ↦ Tables.claimColumns.getD i 0 ∉ keccakOutputColumns).length
+  ((List.range j).filter fun i ↦ Tables.claimColumns.getD i 0 ∉ keccakVirtualColumns).length
 
-/-- The terminal point, zero-padded to `39` words. -/
+/-- The terminal point, zero-padded to `40` words. -/
 def padPoint (x : List E) : List E := x ++ List.replicate (termPointCap - x.length) 0
 
 /-- Claim `j`'s low point's length, as the guest reads it (`cplen_g`). -/
@@ -105,12 +106,12 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
       Tables.PCtx rd kappas off ∧ Tables.KappasBelow kappas ∧
       layout.placements = (placementsOf kappas).1 ∧ layout.stackLog = (placementsOf kappas).2.1 ∧
       layout.stackLog ≤ 30 ∧ 1 ≤ layout.logMemory ∧ layout.logMemory ≤ 32 ∧
-      bus.point.length ≤ 34 ∧ layout.tableLogHeights.length = 6 ∧
+      bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = Tables.nPlaceTables ∧
       (∀ h ∈ layout.tableLogHeights, h < 33) ∧
       glm = gen ^ layout.logMemory ∧ gtau = gen ^ τ ∧
       LeanVM.Guest.B1.ReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
-      Tables.GTabsAt rd (gsq * gen ^ 34) ∧ lamCl = lam ∧
-      ringPoint.length = τ + keccakLaneBits ∧ ReadsAt rd zv ringPoint ∧
+      Tables.GTabsAt rd (gsq * gen ^ guest_const% SIZE_BITS) ∧ lamCl = lam ∧
+      ringPoint.length = τ + qkeccakSlotBits ∧ ReadsAt rd zv ringPoint ∧
       coeffs.length = kBits ∧ ReadsAt rd ct coeffs ∧
       x.length = layout.stackLog ∧ ReadsAt rd pt (padPoint x) ∧
       ReadsAt rd pt1 ((padPoint x).map (1 + ·)) ∧

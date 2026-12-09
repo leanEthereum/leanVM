@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.CSig
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.VerifySub.BoundsB
+public import LeanVM.Guest.B1.VerifySub.H.Slots
+public import LeanVM.Guest.B1.Exact.FlatShape
 
 /-!
 # `verify_sub` by its callees' trees
@@ -30,12 +32,13 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 theorem vs_names {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-    (bs : List ℕ) (sqE : ℕ) :
-    List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE) (vsNames S.μs S.rate (S.d - 20)) :=
+    (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) :
+    List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE tk (S.honQ bs sqE tk))
+      (vsNames S.μs S.rate (S.d - 20)) :=
   .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
     (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
       (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
-        (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil)))))))))))))
+        (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil))))))))))))))
 
 /-! ## Callees by id -/
 
@@ -67,21 +70,6 @@ theorem namedP_imp {fs : FnId → ℕ} {Q : Tree → Prop} : ∀ (ns : List FnId
   | _ :: _, [], _, _, _, hT, _, _ => by simp [namedP] at hT
   | _ :: _, _ :: _, [], _, _, hT, _, _ => by simp [namedP] at hT
 
-theorem kidsT_mono' : ∀ (cs : List Call) (Ts Ts' : List (Tree → Prop)) (ks : List Tree),
-    List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts' → KidsT cs Ts ks → KidsT cs Ts' ks
-  | _ :: cs, _ :: Ts, _ :: Ts', k :: ks, .cons h hs, ⟨h1, h2⟩ =>
-    ⟨fun ht => h k (h1 ht), kidsT_mono' cs Ts Ts' ks hs h2⟩
-  | [], _, _, _, _, _ => trivial
-  | _ :: _, [], [], _, _, _ => trivial
-  | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
-
-theorem flatShape_mono {f : FnId} {Ts Ts' : List (Tree → Prop)} {t : Tree}
-    (h : Budget.FlatShape coreProgram f Ts t) (hT : List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts') :
-    Budget.FlatShape coreProgram f Ts' t := by
-  obtain ⟨σ, bufs, ks, rfl, hw⟩ := h
-  exact ⟨σ, bufs, ks, rfl, fun fn es vs hf hw' => ⟨by rw [← hT.length_eq]; exact (hw fn es vs hf hw').1,
-    kidsT_mono' _ _ _ _ hT (hw fn es vs hf hw').2⟩⟩
-
 theorem namedP_mono {fs : FnId → ℕ} : ∀ (ns : List FnId) (Bs : List ℕ) (Ps Ps' : List (Tree → Prop)),
     List.Forall₂ (fun P P' => ∀ t, P t → P' t) Ps Ps' →
     List.Forall₂ (fun T T' => ∀ t, T t → T' t) (namedP fs ns Bs Ps) (namedP fs ns Bs Ps')
@@ -100,7 +88,7 @@ and `Pvt`, `open_stacked`'s `Pos`, the terminal's weights. -/
 noncomputable def vsPsR (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) : List (Reader → Tree → Prop) :=
   List.replicate 3 (fun _ _ ↦ True) ++ [Pcp] ++ List.replicate 5 (fun _ _ ↦ True) ++
     [fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧ Pvt rd t] ++
-    List.replicate 2 (fun _ _ ↦ True) ++ [Pos] ++
+    List.replicate 3 (fun _ _ ↦ True) ++ [Pos] ++
     [fun _ t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t]
 
 /-- The predicates of the memory give `vsPs`', `open_stacked`'s when `Pos` gives its callees within their bounds. -/
@@ -109,7 +97,7 @@ theorem vsPsR_imp (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) (r
     List.Forall₂ (fun P P' => ∀ t, P t → P' t) ((vsPsR W Pcp Pvt Pos).map (· rd)) (vsPs W μ) := by
   simp only [vsPsR, vsPs, List.replicate_succ, List.replicate_zero, List.cons_append, List.nil_append,
     List.map_cons, List.map_nil, List.forall₂_cons, List.Forall₂.nil, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first | exact fun _ _ => trivial | exact hPos | exact fun _ h => h.1 | exact fun _ h => h
 
 /-- The certification's, the tables' and the opening's entries, by id. -/
@@ -160,7 +148,7 @@ theorem vsNames_kidQ (W : VsWordsOs fs) (Bvk μ r d : ℕ) (Pcp Pvt Pos : Reader
     fun t hn _ => vsKidQ_of hn (by decide), fun t hn _ => vsKidQ_of hn (busGrind_not_mem _),
     fun t hn _ => vsKidQ_of hn (by decide), fun t hn hp => ⟨fun h => absurd (hn.symm.trans h) (by decide),
       fun _ => hp.2, fun h => absurd (hn ▸ h) (by decide)⟩, fun t hn _ => vsKidQ_of hn (by decide),
-    fun t hn _ => vsKidQ_of hn (by decide), fun t hn hp => ⟨fun h =>
+    fun t hn _ => vsKidQ_of hn (by decide), fun t hn _ => vsKidQ_of hn (by decide), fun t hn hp => ⟨fun h =>
       absurd (by rw [← hn, h]; exact List.mem_cons_self) (openName_ne μ), fun h =>
       absurd (by rw [← hn, h]; exact List.mem_cons_of_mem _ List.mem_cons_self) (openName_ne μ), fun _ => hp⟩,
     fun t hn _ => vsKidQ_of hn (by decide)⟩
@@ -185,11 +173,12 @@ theorem kidsDepBPR_of {κ : ℕ} : ∀ (ks : List KidD) (Bs : List ℕ) (Ps : Li
 
 /-! ## `verify_sub` -/
 
-/-- The honest valuation, its own buffers held. -/
+/-- The honest valuation, its own buffers held, `verify_keccak`'s returned cursor the reduction's end. -/
 def vsQn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (sqE outE : ℕ)
     (rd : Reader) (σ : Val) : Prop :=
-  ∃ b outs, σ = vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) ∧
-    Main.MemL rd (bufL b (vsSizes) S.ownW)
+  ∃ b outs, σ = vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) ∧
+    Main.MemL rd (bufL b (vsSizes) S.ownW) ∧
+    (outs.getD 11 ([], [])).1.getD 1 0 = ptr (S.cK (bases b (vsSizes))) * gen ^ S.xsKk.length
 
 end
 end LeanVM.Guest.B1.VerifySub

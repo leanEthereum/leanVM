@@ -272,26 +272,31 @@ theorem RdM.rdW {rd : Reader} {m : Mem} (h : RdM rd m) : RdW rd m := fun x hx u 
   rw [h x hx (Mode.written_of_get hu), hu] at hv
   exact Option.some.inj hv
 
-theorem rdW_img {img : MemoryImage κ} (hκ : κ ≤ 28) {m : Mem} (ha : Agree m (refMem img)) :
-    RdW img.read m := fun x hx u v hu hv ↦ by
+theorem rdW_img {img : MemoryImage κ} (hκ : κ ≤ 28) {rd : Reader} (hrd : rd.read = img.read) {m : Mem}
+    (ha : Agree m (refMem img)) : RdW rd m := fun x hx u v hu hv ↦ by
+  replace hv : img.read (g ^ x) = some v := by rw [← hrd]; exact hv
   have h1 := ha.get _ _ hu
   have h2 := (refRd_img hκ img x v (by unfold maxCells at hx; omega) hv).2
   rw [← h1, h2]
 
-theorem rdM_img {img : MemoryImage κ} (hκ : κ ≤ 28) {m : Mem} (ha : Agree m (refMem img))
-    (hu : m.used ≤ 2 ^ κ) : RdM img.read m := fun x _ hw ↦ by
+theorem rdM_img {img : MemoryImage κ} (hκ : κ ≤ 28) {rd : Reader} (hrd : rd.read = img.read) {m : Mem}
+    (ha : Agree m (refMem img)) (hu : m.used ≤ 2 ^ κ) : RdM rd m := fun x _ hw ↦ by
+  show rd.read (g ^ x) = m.get x
+  rw [hrd]
   obtain ⟨p, hp⟩ := Mem.get_of_written hw
   have hlt : x < 2 ^ κ := lt_of_lt_of_le (ha.wf.get_lt hp) hu
   rw [hp, read_refMem hκ hlt, ← ha.get _ _ hp]
 
 open Classical in
 /-- **A memory's words where written, the reader's elsewhere.** -/
-noncomputable def memRd (m : Mem) (rd : Reader) : Reader := fun y ↦
-  if h : ∃ x, x < maxCells ∧ y = g ^ x ∧ m.written x = true then m.get h.choose else rd y
+noncomputable def memRd (m : Mem) (rd : Reader) : Reader :=
+  { rd with read := fun y ↦
+    if h : ∃ x, x < maxCells ∧ y = g ^ x ∧ m.written x = true then m.get h.choose else rd y }
 
 theorem rdM_memRd (m : Mem) (rd : Reader) : RdM (memRd m rd) m := fun x hx hw ↦ by
   have he : ∃ x', x' < maxCells ∧ (g : K) ^ x = g ^ x' ∧ m.written x' = true := ⟨x, hx, rfl, hw⟩
   unfold memRd
+  dsimp only
   rw [dite_eq_left_of_eq_true (eq_true he)]
   obtain ⟨h1, h2, -⟩ := he.choose_spec
   rw [gpow_inj (lt63_of h1) (lt63_of hx) h2.symm]

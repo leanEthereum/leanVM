@@ -20,7 +20,9 @@ const lean_pq = b.dependency("lean_pq", .{ .target = target, .optimize = optimiz
 exe.root_module.addImport("lean_pq", lean_pq.module("lean_pq"));
 ```
 
-Prebuilt for Linux x86_64 and aarch64 (glibc), macOS (universal) and Windows `x86_64-windows-gnu` (not MSVC). For any other target, pass `-Dnative-dir=DIR` holding your own `liblean_pq_native.a`.
+Prebuilt for Linux x86_64 and aarch64 (glibc), macOS (universal) and Windows `x86_64-windows-gnu` (not MSVC). For any other target, pass `-Dnative-dir=DIR` holding your own `liblean_pq_native.a`. Zig links a `-linux-musl` target statically, and the checker rejects the writable GOT of a static executable: set `.linkage = .dynamic` on the executable that imports `lean_pq`.
+
+On Linux `x86_64` and `aarch64`, leanSPHINCS verification runs the pinned 144-bit assembly, reproducible from the Rust, whose machine-code proof is being redone (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)), and the final link must keep its instructions as they are. On `x86_64`, `lld` keeps them in a release build (`-Doptimize=ReleaseSafe`, `ReleaseFast` or `ReleaseSmall`); a Debug build links with Zig's own linker, whose GOT is not read-only, and the checker rejects it. On `aarch64`, `lld` rewrites their `adrp` and `add` pairs to `nop` and `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them: on Linux `aarch64`, set `exe.use_lld = false` on the executable that imports `lean_pq`, as this package's `build.zig` does for its tests. The Lean checkers (`check-linked-elf-x64`, `check-linked-elf-arm`) are not built while the machine-code proof is redone.
 
 ## Example
 

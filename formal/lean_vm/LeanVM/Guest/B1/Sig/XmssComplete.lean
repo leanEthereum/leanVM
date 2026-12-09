@@ -1,65 +1,70 @@
 /-
   LeanVM.Guest.B1.Sig.XmssComplete
 
-  `verify_lean_xmss`, inline in `main_loop2`, is complete: on a claim whose signature verifies, the
-  check holds of a valuation changing only its own values.
+  `verify_lean_xmss` inline in `main_loop2`, completely: names satisfying its commands make its
+  statements hold, changing only the values it defines.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSound
-public import LeanVM.Guest.B1.Sig.XmssNb
-public import LeanVM.Guest.B1.Sig.LxComplete
-import LeanVM.Guest.B1.Sig.XmssHonestPath
-import LeanVM.Guest.B1.Sig.XmssLinksR
+public import LeanVM.Guest.B1.Sig.XmssLinks
+public import LeanVM.Guest.B1.Sig.Frame
+import LeanVM.Guest.B1.Sig.XmssLinksAll
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main_loop2
 
 /-!
-# `verify_lean_xmss` in `main_loop2`, complete
+# `verify_lean_xmss`, completely
 
-`verify_lean_xmss_complete_Spec`, `verify_lean_xmss_complete_holds`: for a claim held at
-`σ xSigner` in its canonical cells and a signature that verifies it, on a memory of at least `256`
-words (the windows and the digit words are range checked below `g^255`), the check `xSeg` holds of
-a valuation changing `σ` only on its own values (`lxPreN ..< xEndV`), under any call relation: the
-honest names' words (`lxHonest`, `lxRef_complete`) through the link (`Map.chain_completes`).
+`xSeg` reads one value it does not define, the claim's pointer `xSigner`, and defines values
+numbered `xLo ..< xHi` (`x_frame`, decided). So names `ρ` satisfying `xmssRef`, the pointer's the
+claim's, complete it (`xmss_complete_of_sat`): the valuation taking `xMap.sig ρ` on `xLo ..< xHi`
+and `σ` elsewhere satisfies the statements.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
 @[expose] public section
 
-/-- **The check is complete**: for a claim held at `σ xSigner` in its canonical cells and a
-signature that verifies it, on a memory of at least `256` words, it holds of a valuation changing
-`σ` only on its own values, under any call relation. -/
-def verify_lean_xmss_complete_Spec : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (σ : Val) (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
-    (sig : LeanXmss.SignatureFields), MemOK rd 256 →
-    ClaimAt rd (σ xSigner) (valueCellsOf pk.parameter).1 (valueCellsOf pk.parameter).2
-      (valueCellsOf pk.root).1 (valueCellsOf pk.root).2 (msgLo m) (msgHi m) →
-    LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true →
-      Completes C rd lxPreN xEndV xSeg σ (fun _ => True)
+/-- The first value `xSeg` defines, the claim's first hinted cell. -/
+def xLo : ℕ := val% «main_loop2» "s3.i2:verify_lean_xmss.s0#0"
 
-/-- The values before the check take their own words under the honest names. -/
-theorem lx_sig_pre (ρ : LxName → E) (σ : Val) (hρ : ∀ k, ρ (.pre k) = σ (.n k)) :
-    ∀ k < lxPreN, lxMap.sig ρ (.n k) = σ (.n k) := by
-  intro k hk
-  have hp := Tm.eqbs_sound x_params.2
-  have e := congrArg (fun l => l[k]?) hp
-  simp only [List.map_map, List.getElem?_map, lxRef, List.getElem?_range hk, Option.map_some,
-    Option.some.injEq, Function.comp_apply] at e
-  show (lxMap.h (.n k)).eval ρ = _
-  rw [e, Tm.eval, hρ]
+/-- The first value after it, the counter's step. -/
+def xHi : ℕ := val% «main_loop2» "s5#0"
 
-/-- **`verify_lean_xmss` is complete.** -/
-theorem verify_lean_xmss_complete_holds : verify_lean_xmss_complete_Spec := by
-  intro C rd σ pk m sig hmem hclaim hv
-  obtain ⟨hsat, hpre⟩ := lxRef_complete (fun k => σ (.n k)) pk m sig hmem hclaim hv
-  have h := Map.chain_completes (C := C) x_chain (lo := lxPreN) (hi := xEndV)
-    (by rw [flatten_cutAt]; exact x_nb) (σ := σ) (lx_sig_pre _ σ hpre)
-    (by rw [flatten_cutAt]; exact hsat)
-  rw [flatten_cutAt] at h
-  exact h.mono le_rfl le_rfl fun _ _ => trivial
+/-- A value `xSeg` may name: the pointer, or one numbered `xLo ..< xHi`. -/
+def xValOk (v : V) : Bool := v == xSigner || (v.path == [] && v.tag == 0 && xLo ≤ v.idx && v.idx < xHi)
+
+/-- **The values of `xSeg`**: the pointer, and those it defines. -/
+theorem x_frame : (Stmt.valsList xSeg).all xValOk = true := by
+  decide +kernel
+
+/-- The valuation taking `xMap.sig ρ` on `xLo ..< xHi` and `σ` elsewhere. -/
+noncomputable def xPatch (σ : Val) (ρ : XName → E) : Val := fun v =>
+  if v.path = [] ∧ v.tag = 0 ∧ xLo ≤ v.idx ∧ v.idx < xHi then xMap.sig ρ v else σ v
+
+/-- **`verify_lean_xmss` is complete, given names satisfying its commands**: with the pointer's
+word the claim's, the statements hold of `xPatch σ ρ`, which changes `σ` only on `xLo ..< xHi`. -/
+theorem xmss_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : XName → E}
+    (hs : Cmd.SatList rd ρ xmssRef) (hsg : ρ .signer = σ xSigner) :
+    Completes C rd xLo xHi xSeg σ (fun σ' => σ' = xPatch σ ρ) := by
+  refine ⟨xPatch σ ρ, fun v hv => ?_, rfl, fun next kret hn => ?_⟩
+  · refine ite_eq_right fun ⟨h1, h2, h3, h4⟩ => hv v.idx h3 h4 ?_
+    cases v
+    simp_all [V.n]
+  · have hb := xmss_bwd (C := C) (rest := []) (next := next) (kret := kret) hs
+      (by rw [Stmt.HoldsList]; exact hn)
+    rw [List.append_nil] at hb
+    refine (holdsList_congr xSeg (fun v hv => ?_) next kret).mp hb
+    have hok := List.all_eq_true.mp x_frame v hv
+    simp only [xValOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    rcases hok with rfl | ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
+    · have hp := xmss_sig_pre (ρ := ρ) (xSigner.idx, .signer) (List.mem_cons_self ..)
+      rw [xPatch, ite_eq_right (by decide), ← hsg]
+      exact hp
+    · rw [xPatch, ite_eq_left ⟨h1, h2, h3, h4⟩]
 
 end
 end LeanVM.Guest.B1.Sig

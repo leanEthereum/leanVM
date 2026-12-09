@@ -61,11 +61,9 @@ where the condition meets the composed proof. The words are tracked as terms of 
 where generalizing would tell apart two terms that are one word of the body, `vc` computes again
 without generalizing (`trace.vc` says so).
 
-By default a `KECCAK`'s written cells are substituted (`keccak_cells_one`, `keccak_cells_two`,
-`keccak_cells_all`), so a chain of permutations is a deep word. A body that chains many
-thirteen-cell `KECCAK`s takes `vc [-keccak_cells_all, keccak_cells_all_fn]` instead: each such
-`KECCAK` is one equation between its written cells, kept as existential words, and the permuted
-state of the cells it reads, so no word nests one thirteen-cell permutation in another.
+A `KECCAK`'s relation is unfolded (`Core.KeccakAt`): its written cells' words are substituted,
+functions of its row's output, a word of the table, so a sponge chain nests no permutation in
+another; the token lemmas of `CoreKeccak` relate a row's output to the state it continues.
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
 let-variable may stand anywhere in the goal (the function, a statement, an argument, `rets`, a
@@ -577,7 +575,7 @@ syntax (name := vcTac) "vc"
     true_and, and_assoc, false_and, and_false, exists_false, false_implies, implies_true,
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
-    Nat.reduceAdd, keccak_cells_one, keccak_cells_two, keccak_cells_all, $rules,*])
+    Nat.reduceAdd, Core.KeccakAt, $rules,*])
   let { ctx, simprocs, .. } ← mkSimpContext simpStx (eraseLocal := false)
   let goal ← getMainGoal
   let target ← instantiateMVars (← goal.getType)

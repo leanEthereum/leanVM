@@ -176,7 +176,8 @@ theorem modeCerts_of {Ks : List Cert} {Km : Cert} {tab : List CoreMode.HcEnt} {T
     (hfn : ∀ K ∈ Ks, FnLink K) (hsig : ∀ K ∈ Ks, SigsIn Ks K) (hu : nodupB (Ks.map (·.F.entry)) 0 = true)
     (hm : Km ∈ Ks) (hmF : Km.F.main = true) (hmR : Km.code.all (fun i ↦ !isRet i) = true)
     (hmT : Km.F.sig.term = []) (hmc : CoreMode.hcNone tab Km.F.entry = true)
-    (hms : ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none) : ModeCerts Ks Km guestE0 where
+    (hms : ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true) :
+    ModeCerts Ks Km guestE0 where
   fn K hK := by
     obtain ⟨⟨f, hf, hc, he⟩, hs⟩ := hfn K hK
     exact ⟨f, hf, hc, he, hs⟩

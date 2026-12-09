@@ -250,6 +250,22 @@ theorem run_intermediate {n : ℕ} {r r' : Registers K} (h : run prog L n r = so
   obtain ⟨r₁, h₁, h₂⟩ := run_prefix h
   exact ⟨r₁, h₁, ne_final_of_run_succ h₂⟩
 
+/-- The `KECCAK` steps of a run in two parts. -/
+theorem keccakStepsInRun_add {m n : ℕ} {s r : Registers K} (h : run prog L m s = some r) :
+    keccakStepsInRun prog L (m + n) s = keccakStepsInRun prog L m s ++ keccakStepsInRun prog L n r := by
+  induction m generalizing s with
+  | zero => simp at h; subst h; simp [keccakStepsInRun]
+  | succ m ih =>
+    have hne := ne_final_of_run_succ h
+    rw [run_succ_of_ne_final hne, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨s', hs', hrest⟩ := h
+    obtain ⟨ins, hins⟩ : ∃ ins, prog.fetch s.pc = some ins := by
+      cases hf : prog.fetch s.pc with
+      | none => rw [step_eq_none_of_fetch_eq_none hf] at hs'; exact absurd hs' (by simp)
+      | some ins => exact ⟨ins, rfl⟩
+    rw [show m + 1 + n = (m + n) + 1 by omega]
+    simp only [keccakStepsInRun, hins, hs', ih hrest, List.append_assoc]
+
 end
 
 /-- A trace that runs has `steps + 1` register states. -/

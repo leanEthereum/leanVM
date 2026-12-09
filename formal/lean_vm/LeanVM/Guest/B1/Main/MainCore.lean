@@ -11,6 +11,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Main.MainCChk
 public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Digest.ClaimSpecs
+public import LeanVM.Guest.B1.Common.HashPair
 import LeanVM.Guest.Value.Bits
 
 /-!
@@ -88,11 +90,13 @@ noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
   else if j = 26 then (digestHalves m.iv).1 else if j = 27 then (digestHalves m.iv).2
   else if j = (val% «main» "g_squares") then m.et
   else if j = (val% «main» "lx_table") then m.a77 else if j = (val% «main» "lean_sphincs_table") then m.a80
-  else if j = (val% «main» "byte_bits") then m.a119
   else if j = (val% «main» "xd_0") then (digestHalves m.xd).1 else if j = (val% «main» "xd_1") then (digestHalves m.xd).2
   else if j = (val% «main» "sd_0") then (digestHalves m.sd).1 else if j = (val% «main» "sd_1") then (digestHalves m.sd).2
-  else if j = (val% «main» "cover") then m.a117 else if j = (val% «main» "da_digests") then m.aDa
+  else if j = (val% «main» "cover") then m.a117 else if j = (val% «main» "byte_bits") then m.a119
+  else if j = (val% «main» "da_digests") then m.aDa
   else if (val% «main» "root_0") ≤ j ∧ j < (val% «main» "s48.t.s1#1") then m.daR.getD (j - (val% «main» "root_0")) 0
+  else if j = (val% «main» "s48.t.s1#0") then (digestHalves (keccak256 (cellsBytes (m.daR ++ [0])))).1
+  else if j = (val% «main» "s48.t.s1#0[1]") then (digestHalves (keccak256 (cellsBytes (m.daR ++ [0])))).2
   else if j = (val% «main» "child_pi") then m.a394 else if j = (val% «main» "child_fresh") then m.a400 else if j = (val% «main» "child_carried") then m.a406
   else if j = (val% «main» "written") then m.a409 else if j = (val% «main» "da_pick") then gen ^ m.pick else if j = (val% «main» "defer_stmt") then m.a417
   else if j = (val% «main» "leaf_value") then m.leaf
@@ -129,6 +133,14 @@ structure MainMem (rd : Reader) (m : MainIn) : Prop where
   h0 : LoadHolds rd 1 0 (digestHalves m.sdg).1
   h1 : LoadHolds rd gen 0 (digestHalves m.sdg).2
 
+/-- The oracle's values, as `MVals.orc` lists them. -/
+def mOrcIdx : List ℕ := (List.range 8).map ((val% «main» "meta[0]") + ·) ++
+  [(val% «main» "fiat_shamir_iv[0]"), (val% «main» "fiat_shamir_iv[1]"), (val% «main» "g_squares"),
+  (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "xd_0"), (val% «main» "xd_1"),
+  (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "cover"), (val% «main» "byte_bits"), (val% «main» "da_digests"),
+  (val% «main» "s48.t.s1#0"), (val% «main» "s48.t.s1#0[1]"),
+  (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
+
 /-- **What holds of `main`'s honest valuation.** -/
 structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   pre : ∀ a ∈ atomsIn mPre, a.Holds rd σ
@@ -138,18 +150,16 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   daZ : m.nd ≠ 1 → ∀ a ∈ atomsIn mDaZ, a.Holds rd σ
   leaf : m.nc = 0 → ∀ a ∈ atomsIn mLeaf, a.Holds rd σ
   agg : ∀ a ∈ atomsIn mAgg, a.Holds rd σ
-  orc : ∀ j ∈ [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "byte_bits"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "cover"),
-    (val% «main» "da_digests"), (val% «main» "root_0"),
-    (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")], σ (.n j) = mOrc m j
+  orc : ∀ j ∈ mOrcIdx, σ (.n j) = mOrc m j
   v40 : σ (.n (val% «main» "lx_slots_g")) = gen ^ (m.nlx + m.nxd)
   v41 : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (m.nls + m.nsd)
   v42 : σ (.n (val% «main» "n_total_g")) = gen ^ m.total
-  v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (6 * (m.nlx + m.nxd))
-  v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (6 * (m.nls + m.nsd))
-  g61 : σ (.n (val% «main» "s40#1")) = 1 + gen ^ m.nxd
-  g62 : σ (.n (val% «main» "s40#2")) = 1
-  g64 : σ (.n (val% «main» "s41#1")) = 1 + gen ^ m.nsd
-  g65 : σ (.n (val% «main» "s41#2")) = 1
+  v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd))
+  v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd))
+  g61 : σ (.n (val% «main» "s38#1")) = 1 + gen ^ m.nxd
+  g62 : σ (.n (val% «main» "s38#2")) = 1
+  g64 : σ (.n (val% «main» "s39#1")) = 1 + gen ^ m.nsd
+  g65 : σ (.n (val% «main» "s39#2")) = 1
   v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd)
   g377 : σ (.n (val% «main» "s44#1")) = 1 + gen ^ m.nrx
   g378 : σ (.n (val% «main» "s44#2")) = 1
@@ -173,6 +183,10 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2
   v480 : σ (.n (val% «main» "s64#0")) = 1
   v484 : σ (.n (val% «main» "s65#0")) = gen
+  /-- The direct DA check's pair hash writes the digest of the claim's cells and the zero. -/
+  pair : σ (.n (val% «main» "s48#1")) = 0 → HashesPair (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1")))
+    (σ (.n (val% «main» "z"))) (σ (.n (val% «main» "s48.t.s1#1[1]"))) (σ (.n (val% «main» "s48.t.s1#0")))
+    (σ (.n (val% «main» "s48.t.s1#0[1]")))
 
 /-! ## Helpers -/
 
@@ -211,6 +225,7 @@ theorem good_mul' {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d x 
 
 /-- The values a statement defines from the oracle. -/
 def defsOf : Stmt → List V
+  | .atom (.keccak _ _ outs _ _) => outs
   | .atom (.hint (.witness _ (.stack vs))) => vs
   | .atom (.hint (.alloc d _)) => [d]
   | .atom (.hint (.allocDyn d _)) => [d]
@@ -238,14 +253,11 @@ theorem goodS_defs {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {s :
         subst hv
         exact h
       | _ => simp [defsOf] at hv
+    | keccak msgs tok outs imm flags => exact h.2.2 v hv
     | _ => simp [defsOf] at hv
   | call f args rets => exact h v hv
   | _ => simp [defsOf] at hv
 
-/-- The oracle's values, as `MVals.orc` lists them. -/
-def mOrcIdx : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "byte_bits"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "cover"),
-    (val% «main» "da_digests"),
-  (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
 theorem mOrcIdx_defs : ∀ j ∈ mOrcIdx, ∃ s ∈ mOrcStmts, V.n j ∈ defsOf s := by decide +kernel
 

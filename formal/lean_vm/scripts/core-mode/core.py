@@ -11,6 +11,8 @@ of long functions (`SPLIT_N`) has its core data in `Gen/<pack>/Defs.lean` and it
 Usage: python3 -I scripts/core-mode/core.py [--check]  (with `CORE_MODE_CACHE` as for `heap.py`)"""
 import os, re, sys, glob, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
+# `CoreMode.constTS`' bitset of the cheap residuals' range-check bounds passes the default digit limit
+sys.set_int_max_str_digits(0)
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
@@ -44,8 +46,8 @@ def quote(mod):
 
 # a function's frame walk checked whole, the function with frame runs: decided here with the route's checks of its
 # states, one walk (`CoreMode.frameCoreK`, `core_frame`), its facts read back (`frameCore_spec`)
-FRAME_K = 'CoreMode.frameCoreK cfun frameSl funC.res code.chunks'
-FRAME_S = '(CoreMode.frameCore_spec frameSO.1 frameSO.2 core_frame)'
+FRAME_K = 'CoreMode.frameCoreK cfun frameSl frameSTl frameLo funC.res code.chunks'
+FRAME_S = '(CoreMode.frameCore_spec frameSO.1 frameSO.2.1 frameSO.2.2.1 frameSO.2.2.2 core_frame)'
 
 
 def frame_term(mod, k):
@@ -440,7 +442,9 @@ K = '⟨envC, funC, code.chunks.flatten⟩'
 
 
 # the heap check with calls and loops as the route takes it (`CoreMode/HeapCSpec.lean`)
-HSPEC = 'CoreMode.HeapCSpec cfun.pows cfun.sigOf core hcert'
+HSPEC = 'CoreMode.HeapCSpecK cfun.pows cfun.sigOfF core hcert'
+# a pass's check (`HeapCSpecK.word`, `.tok`): at the signatures' views of its kind (`CoreMode.sigK`, `HCert.atK`)
+HSPEC_AT = 'CoreMode.HeapCSpec cfun.pows (CoreMode.sigK %s cfun.sigOfF) core (hcert.atK %s)'
 
 
 # a function's lean heap check in its `GenHL` module: its name, its check
@@ -462,13 +466,35 @@ def hl_index():
 HL = {}
 
 
+def kinded(k):
+    """Whether `k`'s certificate has a token pass (`callc.affected`): else no token is in sight (`CFun.noTok`)."""
+    import infer
+    TV, TOK = infer.heap_kinds()
+    return callc.affected(k, TV, TOK)
+
+
 def heap_spec(k, prf):
-    """`HeapCSpec` (`HSPEC`): from the lean items (`HLoc.okBody_spec` and the others, at `Fn.«k».heap_okL`), or for
-    `heaploc.HEAPC`'s functions from `prf`, a proof of `heapOkC … = true` (`CoreMode.heapOkC_spec`)."""
-    if k in heaploc.HEAPC:
-        return f'CoreMode.heapOkC_spec ({prf})'
-    assert k in HL, f'{k}: no lean heap check (heaploc.py)'
-    return f'CoreMode.HLoc.{HL[k][1]}_spec Fn.«{k}».heap_okL'
+    """`HeapCSpecK` (`HSPEC`): with no token in sight (`HeapCSpecK.of_noTok`), the check's `HeapCSpec`, from the lean
+    items (`HLoc.okBody_spec` and the others, at `Fn.«k».heap_okL`), or for `heaploc.HEAPC`'s functions from `prf`, a
+    proof of `heapOkC … = true` (`CoreMode.heapOkC_spec`); else `heapOkC` per pass (`HeapTokSpec.of_spec`)."""
+    if kinded(k):
+        assert heaploc.in_heapc(k) and prf in (DK, DKH), \
+            f'{k}: a token pass, checked per pass by one kernel evaluation or its windows only (heaploc.py, heap_proof)'
+
+        def one(j):
+            if heap_win_kind(k, j):
+                return f'(CoreMode.heapOkC_specK Fn.«{k}».K{j}.heap_okW)'
+            b = 'true' if j else 'false'
+            return f'(CoreMode.heapOkC_spec ({prf}) : {HSPEC_AT % (b, b)})'
+        return f'⟨{one(0)}, CoreMode.HeapTokSpec.of_spec {one(1)}⟩'
+
+    if heaploc.in_heapc(k):
+        base = f'CoreMode.heapOkC_spec ({prf})'
+    else:
+        assert k in HL, f'{k}: no lean heap check (heaploc.py)'
+        base = f'CoreMode.HLoc.{HL[k][1]}_spec Fn.«{k}».heap_okL'
+    return f'CoreMode.HeapCSpecK.of_noTok (Cf := cfun) ({base}) {DK}'
+
 
 
 def inst(prf):
@@ -632,7 +658,8 @@ def checks(k, j, frame, heap, split=False, pre=()):
     code, codep, shape = code_checks(k)
     nzr = 'CoreMode.nzrOk cfun funC.res code.chunks.flatten'
     whole = frame_whole(frame)
-    parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep]
+    parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'),
+             ('core_tsigH', 'CoreMode.tokOwn cfun'), *codep]
     if not whole:
         # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
         parts += [('core_nzrc', nzr, NZR_K, f'CoreMode.nzrOk_of_preK {NZR_N} %s'), FARET]
@@ -646,12 +673,12 @@ def checks(k, j, frame, heap, split=False, pre=()):
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
                 f'shape := core_shape, calls := core_calls, jtd := core_jtd, fsig := rfl, fsigs := rfl, fmain := {DK}, '
                 f'fhalt := {DK}, xhalt := {DK}, fentry := rfl, flen := {LEN}, xentry := {DK}, dhints := rfl, {common(k)}, '
-                f'faret := core_faret, nzrc := core_nzrc }}', {**shape, **refs})))
+                f'faret := core_faret, nzrc := core_nzrc, tsigH := core_tsigH }}', {**shape, **refs})))
 
 
 def dsp_arg(k):
-    """`CFun.dsp`: callc's `dsp` for a body with a dispatch, else none."""
-    return 'dsp' if any(s[0] == 'dispatch' for s in heap.CORE[k][1]) else '[]'
+    """`CFun.dsp`: callc's `dsp` for a body with a dispatch, nested ones included, else none."""
+    return 'dsp' if any(s[0] == 'dispatch' for s in callc.I.stmts(heap.CORE[k][1])) else '[]'
 
 
 def sem_fields(k):
@@ -671,7 +698,7 @@ def cfun_c(k, j, frame):
     kernel's checks."""
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, hcFlag, hcCallees, {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
-            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl', True,
+            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl rfl', True,
                    [('core_callsB', 'CoreMode.callsB cfun', 'CoreMode.callsBK cfun', 'CoreMode.callsB_of_K %s')]))
 
 
@@ -708,6 +735,12 @@ def heap_win_arm(k, r):
     return _win_mod('GenW', k, 'A%d' % r)
 
 
+def heap_win_kind(k, j):
+    """The module of pass `j`'s heap check in windows, of a certificate with a token pass (`callc.windows`), if it has
+    one."""
+    return _win_mod('GenW', k, 'K%d' % j)
+
+
 def heap_win_arms(k):
     """The modules of a split certificate's arms in windows."""
     sp = callc.split_of(k)
@@ -715,7 +748,7 @@ def heap_win_arms(k):
 
 
 def loop_tail(k, frame):
-    return (f'pair := pair_ok, frame := {frame}, sig := loop_sig, shape := loop_shape, sigE := rfl, fsig := rfl, fentry := rfl, '
+    return (f'pair := pair_ok, frame := {frame}, sig := loop_sig, shape := loop_shape, sigE := rfl, tsigE := {DK}, tout0 := rfl, tsigH := {DK}, fsig := rfl, fentry := rfl, '
             f'flen := {LEN}, xentry := {DK}, xlen := {LEN}, dhints := rfl, {common(k)}, hc := rfl, hcs := rfl')
 
 
@@ -725,7 +758,7 @@ def cfun_lc(k, j, frame):
     if k in LONG:
         # its core data apart (`Gen/<pack>/Cfun.lean`), its passes in windows
         return ('', thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) +
-                thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
+                thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig cfun.H.sig core.params.length (CoreMode.tailPass core.body) '
                     'cfun.gl cfun.xpre = true') +
                 thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true',
                     f"CoreMode.loopCodeC_of_K {dk('CoreMode.loopCodeK')}") + LONG[k][3] + loop_long(k, j, frame))
@@ -751,7 +784,7 @@ def cfun_lc(k, j, frame):
     whole = frame_whole(frame)
     if whole:
         fields = [f for f in fields if f[0] not in ('nzrc', 'fat')]
-    parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl cfun.xpre'),
+    parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig cfun.H.sig core.params.length (CoreMode.tailPass core.body) cfun.gl cfun.xpre'),
              # the code by one walk of its chunks (`CoreMode.loopCodeK`)
              ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten', 'CoreMode.loopCodeK cfun code.chunks',
               'CoreMode.loopCodeC_of_K %s'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
@@ -1010,7 +1043,7 @@ def loop_long(k, j, frame):
                      f'tgt := {f}.2.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2.2, '
                      'ders := rfl, gw := rfl, fas := rfl, fat := loop_fat, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
                      f'pair := {"pair_okP" if align_ctx(k)[1] == "alignCtxP" else "pair_ok"}, '
-                     f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, fsig := rfl, '
+                     f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, tsigE := {DK}, tout0 := rfl, tsigH := {DK}, fsig := rfl, '
                      'fentry := rfl, flen := loop_flen, xentry := loop_xentry, xlen := loop_xlen, dhints := rfl, '
                      'hints := loop_hints, fetch := loop_fetch, small := loop_small, '
                      f'pows := Exec.PowTree.ok_of_okW Fn.«{k}».pows_ok, fpows := Exec.PowTree.ok_of_okW Fn.«{k}».fpows_ok, '
@@ -1162,6 +1195,13 @@ def main(check=False):
     frames = index(r'^(?:namespace LeanVM\.Guest\.Fn\.|noncomputable def Fn\.|frame_fn% )«([^»]+)»(?:$|\.frameFun\b| )', glob.glob(os.path.join(GUEST, 'CoreMode', 'Pack', '*', 'Frame*.lean')))
     # a long function's frame walk: its windows chained (`FrameL<k>`), not one of its windows (`FrameD<k>W<m>`)
     frames.update(index(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', glob.glob(os.path.join(GUEST, 'CoreMode', 'Pack', '*', 'FrameL*.lean'))))
+    for k in [k for k in R if k not in frames]:
+        genfiles.keep_going('core: no frame walk for %s' % k)
+        R.pop(k)
+        ROUTE.pop(k, None)
+    packs = {}
+    for k in sorted(R):
+        packs.setdefault(R[k]['bpack'], []).append(k)
     codes = index(r'^kernel_rfl code(\d+) :', glob.glob(os.path.join(GUEST, 'Checked', 'Link*.lean')))
     tabs = index(r'^theorem tab(\d+) :', glob.glob(os.path.join(GUEST, 'Bridge', 'ProgAl', 'Tab*.lean')))
     files = {}
@@ -1200,7 +1240,7 @@ def main(check=False):
                 imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
                 imps |= {'LeanVM.Guest.CoreMode.CoreLoopC', 'LeanVM.Guest.CoreMode.NzrNil'}
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
-                if k not in heaploc.HEAPC:
+                if not heaploc.in_heapc(k):
                     pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocLoop'}
                 if k in LONG:
                     imps.add(LONG[k][0][0])
@@ -1211,11 +1251,12 @@ def main(check=False):
                 imps.add(genfiles.pack_module('CoreMode.GenDataC', po[k][0]))
                 if sig_split(k) is not None:
                     imps.add('LeanVM.Guest.CoreMode.SigSplit')
-                if k not in heaploc.HEAPC:
+                if not heaploc.in_heapc(k):
                     pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocSound'}
                 if heap_win(k):
                     pimps.add(heap_win(k))
                 pimps |= set(heap_win_arms(k))
+                pimps |= {m for m in (heap_win_kind(k, 0), heap_win_kind(k, 1)) if m}
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
                 body.append(cfun_c(k, j, frame_term(frames[k], k)))
                 continue
@@ -1395,6 +1436,4 @@ def main(check=False):
 
 
 if __name__ == '__main__':
-    # `constTS`'s bitset has a bit at each range check's bound, up to 2^16.
-    sys.set_int_max_str_digits(0)
     main('--check' in sys.argv)

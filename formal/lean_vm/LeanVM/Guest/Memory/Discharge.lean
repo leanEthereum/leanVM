@@ -416,19 +416,22 @@ theorem atomEqns_congr {σ σ' : Val} : ∀ (a : Atom), atomTmps a = [] →
   | .assertNe .., _, _ => rfl
   | .assertInK .., _, _ => rfl
   | .keccak .., _, _ => rfl
-  | .keccakMode .., _, _ => rfl
   | .hint _, _, _ => rfl
 
 variable (P fs cert) in
-/-- **What the discharge needs**: a placed tree valid on a memory image, its loads in its data
+/-- **What the discharge needs**: a placed tree valid on a memory image (with a `KECCAK` table, the
+reader `rd`), its loads in its data
 or in a region `R` outside every frame but `main`'s header cells `0`, `1`, which the image holds,
 and the certificate's facts about the cells (for every re-choice `ν` of the temporaries): the
 cells fit, a temporary's cells hold only it, the other cells are the old tree's, `frameAddr` runs
 at their certificate cells, none a temporary's. -/
 structure DischargeHyps (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E)) (hdr : E × E)
-    (T : Tree) (R : ℕ → Prop) (M : MemoryImage (logMem (T.total fs))) (args rets : List E) : Prop where
+    (T : Tree) (R : ℕ → Prop) (M : MemoryImage (logMem (T.total fs))) (rd : Reader)
+    (args rets : List E) : Prop where
   fresh : P.Fresh
-  valid : T.Valid P M.read args rets
+  /-- The reader is the memory with a `KECCAK` table. -/
+  read_eq : rd.read = M.read
+  valid : T.Valid P rd args rets
   bufsOk : T.BufsOk P
   placed : T.Placed P fs cert (0, T.block fs P.loop)
   loads : T.LoadsIn P fs cert R (0, T.block fs P.loop)
@@ -453,7 +456,7 @@ structure DischargeHyps (H : Inst → ℕ → E × E) (C : Inst → List (ℕ ×
       q ∈ I.cells C
 
 variable {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {hdr : E × E} {T : Tree}
-  {R : ℕ → Prop} {M : MemoryImage (logMem (T.total fs))} {args rets : List E}
+  {R : ℕ → Prop} {M : MemoryImage (logMem (T.total fs))} {rd : Reader} {args rets : List E}
 
 variable (P fs cert H C hdr T) in
 /-- The words fixed independently of the temporaries: frame cells other than temporaries', and
@@ -480,7 +483,7 @@ theorem honestInsts_retemp {ν : ℕ → FnId → Val → V → E} :
 
 section Proof
 
-variable (h : DischargeHyps P fs cert H C hdr T R M args rets)
+variable (h : DischargeHyps P fs cert H C hdr T R M rd args rets)
 include h
 
 theorem DischargeHyps.within {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {o : ℕ}
@@ -509,7 +512,7 @@ theorem DischargeHyps.lt_64 : logMem (T.total fs) < 64 := by
   have := logMem_le_maxLogMem h.size; unfold maxLogMem at this; omega
 
 theorem DischargeHyps.eqns_consistent : Consistent (T.eqns P) :=
-  h.valid.eqns_consistent h.lt_64 h.addr
+  h.valid.eqns_consistent h.lt_64 h.read_eq h.addr
 
 /-- **Where a non-range-check equation lies**: a `HeapBuf`, the region, or a run cell whose
 `frameAddr` equation is the tree's. -/
@@ -556,7 +559,7 @@ theorem DischargeHyps.classify {q : Write}
           data_insts (H := H) T _ hdr i hd
         · exact Or.inl ⟨K, hK, i, hb, hi⟩
         · obtain ⟨e, he, hre⟩ := List.mem_filterMap.mp hqr
-          rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨pK, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
+          rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨pK, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
             simp only [Ev.run?, reduceCtorEq, Option.some.injEq] at hre
           subst hre
           simp only at h1 h2
@@ -598,8 +601,7 @@ theorem DischargeHyps.classify {q : Write}
   | assertEq _ _ => exact (List.not_mem_nil hq).elim
   | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
   | assertInK _ _ => exact (List.not_mem_nil hq).elim
-  | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
-  | keccakMode _ _ _ => exact (List.not_mem_nil hq).elim
+  | keccak _ _ _ _ _ => exact (List.not_mem_nil hq).elim
   | hint _ => exact (List.not_mem_nil hq).elim
 
 omit h in
@@ -620,7 +622,7 @@ theorem DischargeHyps.cross_fixed {a : Write} (ha : a ∈ frameWrites C (honestI
   · exact absurd (hx.trans hqi) (frameWrites_not_buf h.cells h.size hK hb _ ha)
   · rcases h.region i hR with hi2 | hR'
     · obtain ⟨I0, hI0, -, hfp0, hh0⟩ := root_inst (P := P) (fs := fs) (H := H) (hdr := hdr) (T := T)
-      have hM := h.valid.eqns_read h.lt_64 T q hqT (h.addr q hqT)
+      have hM := h.valid.eqns_read h.lt_64 h.read_eq T q hqT (h.addr q hqT)
       rw [hqi] at hM
       have hrd : ∀ j < 2, (addressOfIndex (I0.fp + j), if j = 0 then hdr.1 else hdr.2) ∈
           frameWrites C (honestInsts P fs H hdr T) ∧
@@ -754,7 +756,8 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
     (hYF : ∀ x w w', FixedW P fs cert H C hdr T x w → Y x w' → w = w')
     (hYt : ∀ τ, TempsOn P fs H hdr T τ → ∀ w, ¬ Y (tempCell cert τ) w) :
     ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
-      (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read args rets ∧
+      { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args
+        rets ∧
       ∀ a ∈ frameWrites C (honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop))) ++
         (T.retemp P fs ν (0, T.block fs P.loop)).eqns P, ∀ w, Y a.1 w → a.2 = w := by
   obtain ⟨hF1, hF2⟩ := resolveF_spec (W := fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w)
@@ -850,11 +853,11 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
   have haddr' : ∀ q ∈ (T.retemp P fs ν (0, T.block fs P.loop)).eqns P,
       ∃ i : Fin (2 ^ logMem ((T.retemp P fs ν (0, T.block fs P.loop)).total fs)), q.1 = addressOfIndex i := by
     intro q hq; rw [htot]; exact (hG2 q hq).2
-  have hread : ∀ q ∈ (T.retemp P fs ν (0, T.block fs P.loop)).eqns P,
-      (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read q.1 = some q.2 :=
+  set rdH : Reader :=
+    { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } with hrdH
+  have hread : ∀ q ∈ (T.retemp P fs ν (0, T.block fs P.loop)).eqns P, rdH q.1 = some q.2 :=
     fun q hq => image_read hκ' hcons (List.mem_append_right _ hq) (haddr' q hq)
-  have hRA : T.ReadsAs P fs ν (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read M.read
-      (0, T.block fs P.loop) := by
+  have hRA : T.ReadsAs P fs ν rdH rd (0, T.block fs P.loop) := by
     refine readsAs_of_insts (H := H) T _ hdr fun I hI f σ bufs kids hIt => ?_
     obtain ⟨fn, es, vs, hf, hw, hev⟩ := h.path hI hIt
     have hag := evAgree_retemp (ν := ν) hF hf (fp := I.fp) hw
@@ -874,14 +877,15 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
     · have hqT := eqns_of_insts T _ hdr I hI ⟨f, σ, bufs, kids, hIt⟩ a (by rw [hev]; exact ha) q
         (by rw [hIt]; exact hq)
       rw [hread q (hmem' ha (by rw [atomEqns_congr a hta fun v hv => hag _ ha v hv]; exact hq)),
-        h.valid.eqns_read h.lt_64 T q hqT (h.addr q hqT)]
+        show rd q.1 = M.read q.1 from congrFun h.read_eq q.1,
+        h.valid.eqns_read h.lt_64 h.read_eq T q hqT (h.addr q hqT)]
     · have htr := mem_temps_of_event hf hw ha hr
       have hr' : r ∈ tmpReads (retempVal P ν I.fp f σ) a := by
         rw [tmpReads_congr a fun v hv => hag _ ha v hv]; exact hr
       have e1 := hread _ (hmem' ha (tmpReads_eqn hr'))
       simp only [hrv htr] at e1
       exact e1
-  exact ⟨⟨⟨retemp_valid hF T _ h.valid hRA, by rw [htot]; exact h.size, h.cells' ν, haddr',
+  exact ⟨⟨⟨retemp_valid (rd := rdH) (rd0 := rd) hF ⟨rfl, rfl, rfl⟩ T _ h.valid hRA, by rw [htot]; exact h.size, h.cells' ν, haddr',
     fun a ha b hb => hcons a (List.mem_append_right _ ha) b (List.mem_append_right _ hb),
     fun a ha b hb => hcons a (List.mem_append_left _ ha) b (List.mem_append_right _ hb)⟩,
     bufsOk_retemp hF T _ h.valid h.bufsOk, by rw [block_retemp]; exact placed_retemp hF T _ h.valid h.placed⟩,
@@ -889,7 +893,8 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
 
 /-- **The honest memory of a placed tree**: its temporaries re-chosen, it is `HonestAt`. -/
 theorem honestAt_retemp : ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
-    (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read args rets :=
+    { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args
+      rets :=
   (honestAt_retempW h (fun _ _ => False) (fun _ _ _ h => h.elim) (fun _ _ _ _ h => h.elim)
     (fun _ _ _ h => h)).imp fun _ hν => hν.1
 

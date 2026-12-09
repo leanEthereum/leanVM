@@ -244,9 +244,9 @@ theorem decoderSkelN_fit (n : ℕ) (xs : List E) : SkelFit (decoderSkelN n xs) :
 
 /-- **The deferring verifier's skeleton, built** from the bytecode's length. -/
 theorem decoderSkelN_price_le {n : ℕ} (hn : n < 2 ^ 64) (xs : List E) :
-    decoderSkelNC.price n xs ≤ 784000000 := by
+    decoderSkelNC.price n xs ≤ 771000000 := by
   have e1 := sizesOfN_le (n := n) (ann := xs.take skSizes.length) hn (by
-    rw [List.length_take]; exact Nat.min_le_left _ _)
+    rw [List.length_take]; have : skSizes.length = 8 := rfl; omega)
   have e2 := take_le skSizes.length xs (by decide)
   have e3 := replicate_le_closed Op.read (n := 2 + tables.length) (by decide)
   have e4 := length_le skSizes (by decide)

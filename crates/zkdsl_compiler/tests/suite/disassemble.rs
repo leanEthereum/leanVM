@@ -1,4 +1,4 @@
-//! `disassemble` must render every one of the seven opcodes without panicking,
+//! `disassemble` must render every one of the six opcodes without panicking,
 //! so it stays usable for the `DBG_DISASM` workflow (a failed guest `assert`
 //! surfaces as a write-once conflict, and the pc is all you get).
 

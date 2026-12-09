@@ -47,11 +47,12 @@ theorem forced_load_region {κ : ℕ} {Lin : Main.Layout} {p : E} {off : ℕ} {v
     ∃ i, p.limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL Lin i := by
   classical
   by_contra hn
-  let rd : Reader := fun a => if a = p.limb 0 * addressOfIndex off then some (v + 1) else rd0 a
-  have hlow : LowDef κ rd := fun i hi => by
+  let rd : Reader :=
+    Reader.freeOf fun a => if a = p.limb 0 * addressOfIndex off then some (v + 1) else rd0 a
+  have hlow : LowDef κ rd := ⟨rfl, fun i hi => by
     by_cases hA : addressOfIndex i = p.limb 0 * addressOfIndex off
-    · simp [rd, hA]
-    · simp only [rd, hA, ↓reduceIte]; exact h0 i hi
+    · simp [rd, Reader.freeOf, hA]
+    · simp only [rd, Reader.freeOf, hA, ↓reduceIte]; exact h0 i hi⟩
   have hL : MemL rd Lin := fun q hq k hk => by
     obtain ⟨hk1, hk2⟩ := hL0 q hq k hk
     refine ⟨hk1, ?_⟩
@@ -60,9 +61,9 @@ theorem forced_load_region {κ : ℕ} {Lin : Main.Layout} {p : E} {off : ℕ} {v
       rw [Main.addr_ofK]
       intro he
       exact hn ⟨q.1 + k, he.symm, q, hq, by omega, by omega⟩
-    simp only [rd, hne, ↓reduceIte]; exact hk2
+    simp only [rd, Reader.freeOf, hne, ↓reduceIte]; exact hk2
   have h1 := (h rd hlow hL).2
-  simp only [rd, ↓reduceIte, Option.some.injEq] at h1
+  simp only [rd, Reader.freeOf, ↓reduceIte, Option.some.injEq] at h1
   exact one_ne_zero (add_eq_left.mp h1)
 
 /-! ## The body -/

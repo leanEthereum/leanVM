@@ -11,12 +11,11 @@ public import Elf.X64.Frame
 /-!
 # The shared functions' contracts in one place
 
-`Callees`: the contracts of `memcpy`, `memset`, `Hasher::update`, `Hasher::finalize`,
-`keccak256::hash` and `keccak_f`, each at its entry. `callees`: the six functions meet them
-wherever they are placed, from their `Placed` facts alone; it supplies the contracts that
-`update_spec`, `finalize_spec` and `hash_spec` take as hypotheses. `Common.<Fn>.code_noZmmsDf`: no
-shared function writes the vector registers or the direction flag, which
-`Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) reads.
+`Callees`: the contracts of `memcpy`, `memset`, `Hasher::update`, `Hasher::finalize`, `keccak_f`
+and `keccak256::hash`, each at its entry. `callees`: the six functions meet them wherever they are
+placed, from their `Placed` facts alone; it supplies the contracts that `update_spec`,
+`finalize_spec` and `hash_spec` take as hypotheses. `Common.<Fn>.code_noZmmsDf`: no shared function writes the vector registers or the
+direction flag, which `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) reads.
 
 `callees_stripZmmsDf`: the same contracts in `stripZmmsDfHost h`, from the `Placed` facts in `h`, for
 a caller that proves its own run there and lifts it with `Eventually.lift_stripZmmsDf`.
@@ -34,8 +33,8 @@ def Callees [Host] : Prop :=
     Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
     Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost ∧
     Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre HashPost ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost
+    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
+    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre HashPost
 
 /-- `Q`, and the vector registers (`zmms`) and the direction flag (`df`) unchanged. -/
 def KeepsZmmsDf (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
@@ -48,8 +47,8 @@ def CalleesKeepZmmsDf [Host] : Prop :=
     Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre (KeepsZmmsDf UpdatePost) ∧
     Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre
       (KeepsZmmsDf FinalizePost) ∧
-    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre (KeepsZmmsDf HashPost) ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre (KeepsZmmsDf KeccakFPost)
+    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre (KeepsZmmsDf KeccakFPost) ∧
+    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre (KeepsZmmsDf HashPost)
 
 end
 
@@ -68,8 +67,8 @@ theorem callees [Host]
   have hmemset := Mem.Memset.memset_spec hMemset
   have hkf := keccakF_spec hKeccakF
   ⟨hmemcpy, hmemset, Hasher.Update.update_spec hUpdate hmemcpy hkf,
-    Hasher.Finalize.finalize_spec hFinalize hmemcpy hmemset hkf,
-    Hasher.Hash.hash_spec hHash hmemcpy hmemset hkf, hkf⟩
+    Hasher.Finalize.finalize_spec hFinalize hmemcpy hmemset hkf, hkf,
+    Hasher.Hash.hash_spec hHash hmemcpy hmemset hkf⟩
 
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
@@ -126,8 +125,7 @@ theorem callees_keepZmmsDf [h : Host]
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ :=
     callees_stripZmmsDf hMemcpy hMemset hKeccakF hUpdate hFinalize hHash
   rw [hL] at h1 h2 h3 h4 h5 h6
-  exact ⟨h1.keepZmmsDf, h2.keepZmmsDf, h3.keepZmmsDf, h4.keepZmmsDf, h5.keepZmmsDf,
-    h6.keepZmmsDf⟩
+  exact ⟨h1.keepZmmsDf, h2.keepZmmsDf, h3.keepZmmsDf, h4.keepZmmsDf, h5.keepZmmsDf, h6.keepZmmsDf⟩
 
 end
 

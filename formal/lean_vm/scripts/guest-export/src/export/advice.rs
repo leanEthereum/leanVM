@@ -53,6 +53,7 @@ fn dest(d: &BitsDest) -> String {
 fn hint_lean(h: &RHint) -> Option<String> {
     Some(match h {
         RHint::FrameAddress { offset } => format!("(Hint.frameAddress {offset})"),
+        RHint::KeccakFree { name } => format!("(Hint.keccakFree \"{name}\")"),
         RHint::AllocFrames {
             ptr,
             size,

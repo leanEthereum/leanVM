@@ -209,14 +209,14 @@ theorem topElse_on {c : V} (hc : σ c ≠ 0) :
 
 /-! ## A record's windows -/
 
-variable {κ : ℕ}
+variable {κ : ℕ} {rd : Reader}
 
 /-- **A record's windows' pointer** (`recPtr`) is the word at `queries·g^(qWins + s)`, `s` at most the last query's
 exponent. -/
-theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) {evs : List Ev} (hh : ∀ e ∈ evs, e.Holds L.read σ)
-    {queries nLast wp : V} {m : ℕ} (hnl : σ nLast = gen ^ m) (hm : m < 2 ^ 32)
+theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {evs : List Ev}
+    (hh : ∀ e ∈ evs, e.Holds rd σ) {queries nLast wp : V} {m : ℕ} (hnl : σ nLast = gen ^ m) (hm : m < 2 ^ 32)
     (h : recPtr evs queries nLast wp = true) :
-    ∃ s ≤ m, LoadHolds L.read (σ queries) (B1.qWins + s) (σ wp) := by
+    ∃ s ≤ m, LoadHolds rd (σ queries) (B1.qWins + s) (σ wp) := by
   obtain ⟨e1, he1, h1⟩ := List.any_eq_true.mp h
   cases e1 with
   | atom a1 =>
@@ -237,14 +237,14 @@ theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) {evs : List Ev} (hh 
             cases a3 with
             | rangeCheck x y t1 t2 k' =>
               simp only [Bool.and_eq_true] at h5
-              have hl : LoadHolds L.read (σ query) k (σ d) := hh _ he1
+              have hl : LoadHolds rd (σ query) k (σ d) := hh _ he1
               have hmul : σ d' = σ a * σ b := hh _ he2
-              have hrc : LoadHolds L.read (σ x) 0 (σ t1) ∧ σ k' = σ x * σ y ∧
-                  LoadHolds L.read (σ y) 0 (σ t2) := hh _ he3
+              have hrc : LoadHolds rd (σ x) 0 (σ t1) ∧ σ k' = σ x * σ y ∧
+                  LoadHolds rd (σ y) 0 (σ t2) := hh _ he3
               rw [veq_eq hd', veq_eq ha] at hmul
               rw [veq_eq h5.1, veq_eq h5.2] at hrc
               rw [veq_eq hd, Nat.eq_of_beq_eq_true hk] at hl
-              obtain ⟨s, hs, hxs⟩ := B1.rangeCheck_lt hκ (c := m + 1) (by omega) hrc (by rw [hnl, ← pow_succ])
+              obtain ⟨s, hs, hxs⟩ := B1.rangeCheck_lt hκ hrd (c := m + 1) (by omega) hrc (by rw [hnl, ← pow_succ])
               rw [hmul, hxs, B1.loadHolds_mul_gen_pow, Nat.add_comm] at hl
               exact ⟨s, by omega, hl⟩
             | _ => simp at h5
@@ -256,11 +256,11 @@ theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) {evs : List Ev} (hh 
 
 /-- **A run's cell that is a record's window** (`ownWin`) holds `g^e`, `e < 64`, where the records below the last
 query hold pointers to path windows. -/
-theorem ownWin_sound (hκ : κ ≤ 32) (L : MemoryImage κ) {evs : List Ev} (hh : ∀ e ∈ evs, e.Holds L.read σ)
-    {queries nLast p : V} {m pd off i : ℕ} (hnl : σ nLast = gen ^ m) (hm : m < 2 ^ 32)
-    (hq : B1.QWins L.read pd (σ queries) (σ nLast)) (hi : i < B1.pwN pd)
+theorem ownWin_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {evs : List Ev}
+    (hh : ∀ e ∈ evs, e.Holds rd σ) {queries nLast p : V} {m pd off i : ℕ} (hnl : σ nLast = gen ^ m) (hm : m < 2 ^ 32)
+    (hq : B1.QWins rd pd (σ queries) (σ nLast)) (hi : i < B1.pwN pd)
     (h : ownWin evs queries nLast p off i = true) :
-    ∀ v, LoadHolds L.read (σ p) off v → ∃ e < 64, v = gen ^ e := by
+    ∀ v, LoadHolds rd (σ p) off v → ∃ e < 64, v = gen ^ e := by
   obtain ⟨e1, he1, h1⟩ := List.any_eq_true.mp h
   cases e1 with
   | atom a1 =>
@@ -268,7 +268,7 @@ theorem ownWin_sound (hκ : κ ≤ 32) (L : MemoryImage κ) {evs : List Ev} (hh 
     | frameAddr p' run =>
       simp only [Bool.and_eq_true] at h1
       obtain ⟨hp, h2⟩ := h1
-      have hfa : (Atom.frameAddr p' run).Holds L.read σ := hh _ he1
+      have hfa : (Atom.frameAddr p' run).Holds rd σ := hh _ he1
       rw [veq_eq hp] at hfa
       cases hrun : run[off]? with
       | none => simp [hrun] at h2
@@ -281,9 +281,9 @@ theorem ownWin_sound (hκ : κ ≤ 32) (L : MemoryImage κ) {evs : List Ev} (hh 
           | load d wp k =>
             simp only [Bool.and_eq_true] at h3
             obtain ⟨⟨hd, hk⟩, hrec⟩ := h3
-            obtain ⟨s, hs, hptr⟩ := recPtr_sound hκ L hh hnl hm hrec
-            have hW : B1.WinsP L.read pd (σ wp) := hq m s hnl (by omega) hs _ hptr
-            have hld : LoadHolds L.read (σ wp) k (σ d) := hh _ he2
+            obtain ⟨s, hs, hptr⟩ := recPtr_sound hκ L hrd hh hnl hm hrec
+            have hW : B1.WinsP rd pd (σ wp) := hq m s hnl (by omega) hs _ hptr
+            have hld : LoadHolds rd (σ wp) k (σ d) := hh _ he2
             rw [Nat.eq_of_beq_eq_true hk, veq_eq hd] at hld
             intro v hv
             obtain ⟨hlt, hget⟩ := List.getElem?_eq_some_iff.mp hrun
@@ -316,10 +316,10 @@ theorem lt_num_of {w j n e : ℕ} (hσ : σ (.n w) = gen ^ e) (h : e + j < n) (h
 
 /-- **A window read through `prev` or a frame run** under an arm `c` of a top-level `match` whose selector is
 `g^c` is `g^e`, `e < 64`: the arm's load at a path window's offset, which the path passes. -/
-theorem winLoad_holds (hκ : κ ≤ 32) (L : MemoryImage κ) {fn : Fn} {es : List Ev} {vs : List V}
-    (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds L.read σ) {pd q nl prev m w t c : ℕ}
-    (hnl : σ (.n nl) = gen ^ m) (hm : m < 2 ^ 32) (hq : B1.QWins L.read pd (σ (.n q)) (σ (.n nl)))
-    (hprev : RunWins L.read pd (σ (.n prev))) (hσt : σ (.n t) = ofK (addressOfIndex c)) (hc : c < capE)
+theorem winLoad_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {fn : Fn} {es : List Ev}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) {pd q nl prev m w t c : ℕ}
+    (hnl : σ (.n nl) = gen ^ m) (hm : m < 2 ^ 32) (hq : B1.QWins rd pd (σ (.n q)) (σ (.n nl)))
+    (hprev : RunWins rd pd (σ (.n prev))) (hσt : σ (.n t) = ofK (addressOfIndex c)) (hc : c < capE)
     {arms : List (List Stmt)} (harms : arms ∈ topArms (.n t) fn.body) {ev : Ev}
     (h : (match ev with
       | .atom (.load d p off) => veq d (.n w) && Nat.ble (winAt pd) off &&
@@ -341,22 +341,22 @@ theorem winLoad_holds (hκ : κ ≤ 32) (L : MemoryImage κ) {fn : Fn} {es : Lis
       simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.ble_eq, Nat.blt_eq] at h
       obtain ⟨⟨⟨hd, hlo⟩, hhi⟩, hp⟩ := h
       obtain rfl := veq_eq hd
-      have hld : LoadHolds L.read (σ p) off (σ (.n w)) := hevh
+      have hld : LoadHolds rd (σ p) off (σ (.n w)) := hevh
       have hi : off - winAt pd < B1.pwN pd := by unfold B1.pwN; omega
       rcases hp with hp | hp
       · obtain rfl := veq_eq hp
         have hoff : 4 * pd + 2 + (off - winAt pd) = off := by unfold winAt at hlo ⊢; omega
         exact hprev _ hi _ (by rw [hoff]; exact hld)
-      · exact ownWin_sound hκ L (fun e he ↦ hh e (topEvs_on hbody e he)) hnl hm hq hi hp _ hld
+      · exact ownWin_sound hκ L hrd (fun e he ↦ hh e (topEvs_on hbody e he)) hnl hm hq hi hp _ hld
     | _ => simp at h
   | _ => simp at h
 
 /-- **`winFam`'s residual holds** on a returning path whose events hold, over records holding pointers to path
 windows below the last query `g^m`, the run at `prev` holding path windows. -/
-theorem winFam_holds (hκ : κ ≤ 32) (L : MemoryImage κ) {fn : Fn} {es : List Ev} {vs : List V}
-    (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds L.read σ) {pd q nl prev m : ℕ}
-    (hnl : σ (.n nl) = gen ^ m) (hm : m < 2 ^ 32) (hq : B1.QWins L.read pd (σ (.n q)) (σ (.n nl)))
-    (hprev : RunWins L.read pd (σ (.n prev))) {r : CRes} (h : winFam pd q nl prev fn r = true) : r.Holds σ := by
+theorem winFam_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {fn : Fn} {es : List Ev}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) {pd q nl prev m : ℕ}
+    (hnl : σ (.n nl) = gen ^ m) (hm : m < 2 ^ 32) (hq : B1.QWins rd pd (σ (.n q)) (σ (.n nl)))
+    (hprev : RunWins rd pd (σ (.n prev))) {r : CRes} (h : winFam pd q nl prev fn r = true) : r.Holds σ := by
   match r, h with
   | .under g (.lt x (.num n)), h =>
     cases hx : winOf x with
@@ -374,7 +374,7 @@ theorem winFam_holds (hκ : κ ≤ 32) (L : MemoryImage κ) {fn : Fn} {es : List
         obtain ⟨hc, hany⟩ := hany
         obtain ⟨arms, harms, hany⟩ := List.any_eq_true.mp hany
         obtain ⟨ev, hev, hany⟩ := List.any_eq_true.mp hany
-        obtain ⟨e, he, hσw⟩ := winLoad_holds hκ L hw hh hnl hm hq hprev (hg _ hcnd) hc harms hany hev
+        obtain ⟨e, he, hσw⟩ := winLoad_holds hκ L hrd hw hh hnl hm hq hprev (hg _ hcnd) hc harms hany hev
         exact lt_num_of hσw (by omega) hn hx
       | _ => simp at hany
   | .under _ (.lt _ (.val _)), h => simp [winFam] at h
@@ -391,8 +391,6 @@ theorem winFam_holds (hκ : κ ≤ 32) (L : MemoryImage κ) {fn : Fn} {es : List
   | .subP _ _, h => simp [winFam] at h
 
 /-! ## The parity -/
-
-variable {rd : Reader}
 
 theorem constPow_sound {evs : List Ev} (hh : ∀ e ∈ evs, e.Holds rd σ) {k : V} {e : ℕ}
     (h : constPow evs k e = true) : σ k = ofK (addressOfIndex e) := by

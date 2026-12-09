@@ -3,6 +3,7 @@ module
 public import Common.SchemeNaturality
 public import Common.SufCmaRpm
 public import Sphincs.Vcv
+import Common.TwoHash.Shake
 
 /-!
 # leanSPHINCS through a monad morphism, and its game read in VCVio
@@ -147,11 +148,11 @@ open Verification
 
 theorem expandKey_natural (secretSeed : SecretKey) :
     φ (expandKey π secretSeed) = expandKey (fun x ↦ φ (π x)) secretSeed := by
-  simp only [expandKey, hbind, hpure, keccakHash_natural φ hpure hbind]
+  simp only [expandKey, hbind, hpure, HashSig.OverPermutation.shake256_natural φ hpure hbind]
 
-theorem prf_natural (key : ExpandedKey) (domain : KeygenDomain) :
-    φ (prf π key domain) = prf (fun x ↦ φ (π x)) key domain :=
-  addressedHash_natural φ hpure hbind π _ _ _
+theorem secrets_natural (key : ExpandedKey) (domain : KeygenDomain) (count : Nat) :
+    φ (secrets π key domain count) = secrets (fun x ↦ φ (π x)) key domain count := by
+  simp only [secrets, map_natural φ hpure hbind, HashSig.OverPermutation.shake256_natural φ hpure hbind]
 
 theorem merkleLevelsFrom_natural (node : Nat → Nat → HashInput → m Digest) :
     ∀ (height : Nat) (below : List Digest) (remaining : Nat),
@@ -165,7 +166,7 @@ theorem merkleLevelsFrom_natural (node : Nat → Nat → HashInput → m Digest)
 theorem otsSecrets_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) :
     φ (otsSecrets π key layer tree leaf) = otsSecrets (fun x ↦ φ (π x)) key layer tree leaf := by
-  simp only [otsSecrets, sequenceFin_natural φ hpure hbind, prf_natural φ hpure hbind]
+  simp only [otsSecrets, secrets_natural φ hpure hbind]
 
 theorem otsPublicLeaf_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) :
@@ -199,8 +200,8 @@ theorem treeLevels_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex
 theorem forsOpen_natural (key : ExpandedKey) (index : Index)
     (leaves : ForsTreeIndex → ForsLeafIndex) :
     φ (forsOpen π key index leaves) = forsOpen (fun x ↦ φ (π x)) key index leaves := by
-  simp only [forsOpen, forsTreeOpen, forsSecret, forsLeafHash, merkleLevels, hbind, hpure,
-    sequenceFin_natural φ hpure hbind, mapM_natural φ hpure hbind, prf_natural φ hpure hbind,
+  simp only [forsOpen, forsTreeOpen, forsSecrets, forsLeafHash, merkleLevels, hbind, hpure,
+    sequenceFin_natural φ hpure hbind, mapM_natural φ hpure hbind, secrets_natural φ hpure hbind,
     merkleLevelsFrom_natural φ hpure hbind, tweakableHash, addressedHash_natural φ hpure hbind,
     forsPublicKey_natural φ hpure hbind]
 

@@ -52,12 +52,17 @@ theorem osLoadsIn_of {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} 
     (h : LoadsIn (OsM c b own cur tabs xs) (osBodyA c) σ) : OsLoadsIn c b own cur tabs xs σ := by
   intro q hq
   obtain ⟨s, hs, he⟩ := List.mem_filterMap.mp hq
-  match s, he with
-  | .atom (.load d p off), he =>
-    simp only [B1.Stmt.loadS, Option.some.injEq] at he
-    subst he
-    exact ⟨σ d, fun rd' h1 h2 h3 ↦ h rd' ⟨h1, h2, h3, fun _ _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ ↦ trivial⟩
-      (d, p, off) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)⟩
+  cases s with
+  | atom a =>
+    cases a with
+    | load d p off =>
+      simp only [B1.Stmt.loadS, Option.some.injEq] at he
+      subst he
+      exact ⟨σ d, fun rd' h1 h2 h3 ↦ h (Reader.freeOf rd')
+        ⟨rfl, h1, h2, h3, fun _ _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ ↦ trivial⟩
+        (d, p, off) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)⟩
+    | _ => simp only [B1.Stmt.loadS, reduceCtorEq] at he
+  | _ => simp only [B1.Stmt.loadS, reduceCtorEq] at he
 
 namespace HonRun
 
@@ -67,23 +72,20 @@ variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {x
 include hR
 
 /-- **The run's honest data has the body's facts.** -/
-theorem bodyFacts (gt cur tabs sq : E) :
+theorem bodyFacts (tok gt cur tabs sq : E) :
     BodyFacts (hdOf μ r lanes Ls)
-      (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, gt, cur, tabs, sq]) xs
+      [rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gt, cur, tabs, sq] xs
       ((cfg.head?.map (·.fold)).getD 0) w := by
   have hy := hR.yr
   have hm : μ - minOpenLog < 11 := hR.m11
   have hr4 : r - 1 < 4 := hR.r4
   refine ⟨⟨bodyStatic_all _ _ hm hr4, honStatic_all _ _ hm hr4, honNames_all _ _ hm hr4, hR.len,
     fun l hl ↦ hR.step hl, fun l hl ↦ hR.ix (by have h : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel := hl; omega), fun l hl ↦ hR.mid hl, hR.last, hR.fin, hR.alphas, fun l hl ↦ (hR.recs l hl).1,
-    fun l hl ↦ lvsAt_suffix hR.run l (by rw [hR.len]; exact hl), hR.br_cap5, fun l hl ↦ hR.br_rootN hl,
-    hR.br_G, hR.br_rl, fun l hl ↦ (hR.recRun_run l hl).z0, hR.br_lane⟩,
-    hR.br_tsuf, hR.br_pl, br_f3, hR.finStatic_run, hR.recRun_run, hR.hylen, hR.hfold, hR.hffm,
-    hR.fld_resEq, hR.fld_slowEq, ?_, ?_, ?_, ?_, fun l _ ↦ ?_, ?_⟩
-  · rw [OsHD.capAt_of _ (Nat.zero_le _)]
-    show _ = (Ls.getD 0 default).cap
-    rw [hR.start.2.1]
-    rfl
+    fun l hl ↦ lvsAt_suffix hR.run l (by rw [hR.len]; exact hl), fun l hl ↦ hR.br_rootN hl,
+    hR.br_G, hR.br_rl, fun l hl ↦ (hR.recRun_run l hl).z0, hR.br_lane,
+    by show (osCfgR (μ - minOpenLog) (r - 1)).yrLevel ≠ 0; have := hR.n2; have := hR.yr; omega⟩,
+    hR.br_tsuf, hR.br_pl, hR.finStatic_run, hR.recRun_run, hR.hylen, hR.hfold, hR.hffm,
+    hR.fld_resEq, hR.fld_slowEq, ?_, ?_, ?_, fun l _ ↦ ?_, ?_⟩
   · rw [OsHD.claimAt_of _ (Nat.zero_le _)]
     show _ = (Ls.getD 0 default).s.claim + recsDeficit (lvsRecs μ Ls 0) (Ls.getD 0 default).s.alphas
     rw [hR.start.1]
@@ -104,14 +106,14 @@ theorem bodyFacts (gt cur tabs sq : E) :
 
 /-- **The body on the run**, its calls' values fixed before the memory: on `g^placed` for a stack
 more than half filled, the commitment carrying the lanes `committedLanes placed μ`. -/
-theorem body_run {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog ≤ μ) (hlo : 2 ^ (μ - 1) < placed)
+theorem body_run {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog ≤ μ) (hlo : 2 ^ (μ - 1) < placed)
     (hhi : placed ≤ 2 ^ μ) (hlanes : lanes = committedLanes placed μ) (b : ℕ) :
     ∃ CV : List (List E), ∀ (rd0 : Reader), LowDef 11 rd0 →
     ∃ (kEnd : ℕ) (f : ℕ → E), ∀ (C : CallRel) (rd : Reader),
       OsHA C rd (osCfgR (μ - minOpenLog) (r - 1)) b (hdOf μ r lanes Ls).own cur tabs xs → LowAgree rd rd0 →
-      BlkF C rd (Val.ofArgs (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2,
+      BlkF C rd (Val.ofArgs ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2,
           gen ^ placed, cur, tabs, sq]))
-        13 kEnd f (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
+        9 kEnd f (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
         (fun σ' ↦ OsOutA (osCfgR (μ - minOpenLog) (r - 1)) b tabs
           ((hdOf μ r lanes Ls).tr.2.1 + (hdOf μ r lanes Ls).T.prod * recsDeficit (hdOf μ r lanes Ls).recs (hdOf μ r lanes Ls).G)
           (((hdOf μ r lanes Ls).recs.flatMap recGlued).foldl
@@ -134,10 +136,10 @@ theorem body_run {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog ≤ μ) (hlo
     decide
   obtain ⟨hLn, -, -⟩ := lanesH_of hll (by show 6 ≤ μ; omega) (by show μ ≤ 30; omega) hlo hhi hdig
   refine ⟨(hdOf μ r lanes Ls).cvBody b tabs cur xs
-    (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs, sq])
+    ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs, sq])
     (laneE (osCfgR (μ - minOpenLog) (r - 1)) placed) (laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ),
     fun rd0 hl0 ↦ ?_⟩
-  obtain ⟨kEnd, f, hf⟩ := body_gen (hR.bodyFacts (gen ^ placed) cur tabs sq) rfl hLn
+  obtain ⟨kEnd, f, hf⟩ := body_gen (hR.bodyFacts tok (gen ^ placed) cur tabs sq) rfl hLn
     (by rw [hlanes]; rfl) rfl rfl b rd0 hl0
   refine ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd hH hag).mono fun σ' ⟨o, cv, ld, wx⟩ ↦ ⟨o, ?_, osLoadsIn_of ld, wx⟩⟩
   rw [callVarsS_eq]
@@ -196,10 +198,10 @@ theorem end_eq :
   rw [clane] at hF
   have E := finEqs hF hfold hdep hqueries hsq 0 0 0 (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))
   obtain ⟨e1, e2, e3, e4, -⟩ := finEnd_w hF hfold hdep hqueries hsq hrecF hglued 0 0 0
-  have htr : tailRun Lf.fw.pairs ((Lf.finWD 0 0 0).cap3 lv Lf.cap (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)))
-      ((Lf.finWD 0 0 0).cl1 lv Lf.cap (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))) =
+  have htr : tailRun Lf.fw.pairs ((Lf.finWD 0 0 0).S3 lv Lf.S (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)))
+      ((Lf.finWD 0 0 0).cl1 lv Lf.S (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))) =
       (hdOf μ r lanes Ls).tr := by
-    rw [E.cap3]; rfl
+    rw [E.S3]; rfl
   rw [htr] at e1 e2 e3 e4
   refine ⟨e1, e2, ?_, e4⟩
   rw [e3, hmu, cylen]
@@ -253,11 +255,11 @@ theorem fld_qs_eqA : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
     ∀ k < (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).queries,
       ((Ls.getD l default).qs μ).getD k 0 =
         qwPosOf (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).depth
-          (sqSample ((hdOf μ r lanes Ls).D l).w0 ((hdOf μ r lanes Ls).D l).capL (k / osPerA (osCfgR (μ - minOpenLog) (r - 1)) l))
+          (sqSample ((hdOf μ r lanes Ls).D l).w0 ((hdOf μ r lanes Ls).D l).S (k / osPerA (osCfgR (μ - minOpenLog) (r - 1)) l))
           (k % osPerA (osCfgR (μ - minOpenLog) (r - 1)) l) := by
   intro l hl k hk
   have ew : ((hdOf μ r lanes Ls).D l).w0 = (Ls.getD l default).word μ 0 := by simp [OsHD.D, OsHD.word]; rfl
-  have ec : ((hdOf μ r lanes Ls).D l).capL = capOf ((Ls.getD l default).qS μ) := by simp [OsHD.D, OsHD.capL]; rfl
+  have ec : ((hdOf μ r lanes Ls).D l).S = (Ls.getD l default).qS μ := rfl
   rw [ew, ec, sqSample_word]
   exact hR.fld_qs_eq l hl k hk
 
@@ -287,10 +289,10 @@ theorem fld_rows0 : ∀ j < ndW Ls 0,
 
 /-- **The honest data of a run**, on `g^placed` for a stack more than half filled, the commitment
 carrying the lanes `committedLanes placed μ`. -/
-noncomputable def osHonest {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog ≤ μ)
+noncomputable def osHonest {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog ≤ μ)
     (hlo : 2 ^ (μ - 1) < placed) (hhi : placed ≤ 2 ^ μ) (hlanes : lanes = committedLanes placed μ) :
     OsHonestA (osCfgR (μ - minOpenLog) (r - 1))
-      (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
+      ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
         sq]) cur tabs xs
       w.target w.inner w.residual (w.point ++ List.replicate (pointCap - μ) 0)
       (w.point.map (1 + ·) ++ List.replicate (pointCap - μ) 1) :=
@@ -309,7 +311,6 @@ noncomputable def osHonest {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog �
            own_pt := ?_
            own_pt1 := ?_
            D := (hdOf μ r lanes Ls).D
-           capL_len := ?_
            posW := ?_
            capW := capW Ls μ r
            flW := flW Ls μ r
@@ -351,7 +352,6 @@ noncomputable def osHonest {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog �
   · exact (hdOf μ r lanes Ls).own_len
   · exact hR.fld_own_pt
   · exact hR.fld_own_pt1
-  · intro l _; simp [OsHD.D, OsHD.capL, capOf]
   · exact hR.fld_posW
   · rw [hlanes]; exact hLn.1.z
   · rw [ite_eq_left rfl]; exact fld_hsv_len
@@ -366,23 +366,23 @@ noncomputable def osHonest {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog �
     rw [ite_eq_left e]
     exact (hR.fld_qMem b rd hM l hl).2 e
   · intro b
-    have key := hR.body_run (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes b
+    have key := hR.body_run (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes b
     rw [← hR.target_eq, ← hR.inner_eq] at key
     rw [hR.residual_eq]
     exact key
 
 /-- **The honest data's hints are the run's.** -/
-theorem osHonest_fields {placed : ℕ} {cur tabs sq : E} (h20 : minOpenLog ≤ μ)
+theorem osHonest_fields {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog ≤ μ)
     (hlo : 2 ^ (μ - 1) < placed) (hhi : placed ≤ 2 ^ μ) (hlanes : lanes = committedLanes placed μ) :
-    (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).capW = capW Ls μ r ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).flW = flW Ls μ r ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).nd = ndW Ls ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).ops = (fun l ↦ opPos (Ls.getD l default).phase) ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).slot = (fun l ↦ opSlot (Ls.getD l default).phase) ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).rows = (fun l ↦ opRow (Ls.getD l default).phase) ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).sibs = sibsW Ls μ r ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).reps = (fun l ↦ opRep (Ls.getD l default).phase) ∧
-      (hR.osHonest (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).z = lanes0 - lanes := by
+    (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).capW = capW Ls μ r ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).flW = flW Ls μ r ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).nd = ndW Ls ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).ops = (fun l ↦ opPos (Ls.getD l default).phase) ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).slot = (fun l ↦ opSlot (Ls.getD l default).phase) ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).rows = (fun l ↦ opRow (Ls.getD l default).phase) ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).sibs = sibsW Ls μ r ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).reps = (fun l ↦ opRep (Ls.getD l default).phase) ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).z = lanes0 - lanes := by
   unfold HonRun.osHonest
   dsimp only
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩

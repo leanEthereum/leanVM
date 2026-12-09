@@ -12,12 +12,13 @@ import LeanVM.Ram.Compiler
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry
 
-The witness (`decWitR`: the children of their walks, the raw signatures, the direct DA check), the
+The witness (`decWitR`: the children of their walks, the raw checks, the direct DA check), the
 decoder from a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary
 returned and the children's walks from the bytecode's length, `kidOutsK`; `decodeSitesD_snd`), and
 the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
 decoder run from the dictionary it is given with the fallback logarithm in its tables built once
-(`discreteLogWith discreteLogTables`, which is `discreteLog`), its decoding flattened
+(`discreteLogWith discreteLogTables`, which is `discreteLog`) and the deployed positions
+(`End.decoderPcs`), its decoding flattened
 (`flatDecoding`). The program's function `0` calls the entry with the empty dictionary's token;
 from the empty dictionary, on the input of a valid execution of the guest, the entry's output is
 the decoding's encoding (**`decoderFlatD_encode`**).
@@ -45,20 +46,57 @@ ram_compile rawSphincsRC := @rawSphincsR
 
 ram_compile daOptRC := @daOptR
 
+/-- **The raw leanXMSS checks split in one pass** (`splitXmss_one`): each check's claim and its
+cells built once. -/
+def splitXmssOne : List (List E × LeanXmss.SignatureFields) →
+    List (Node.LeanXmssClaim × LeanXmss.Signature) × List (List E)
+  | [] => ([], [])
+  | r :: rs =>
+    let c := Node.LeanXmssClaim.ofCells r.1
+    let s := splitXmssOne rs
+    if c.cells = r.1 then ((c, r.2.toSignature) :: s.1, s.2) else (s.1, r.1 :: s.2)
+
+/-- The raw leanSPHINCS checks split in one pass (`splitSphincs_one`). -/
+def splitSphincsOne : List (List E × Sphincs.SignatureFields) →
+    List (Node.LeanSphincsClaim × Sphincs.Signature) × List (List E)
+  | [] => ([], [])
+  | r :: rs =>
+    let c := Node.LeanSphincsClaim.ofCells r.1
+    let s := splitSphincsOne rs
+    if c.cells = r.1 then ((c, r.2.toSignature) :: s.1, s.2) else (s.1, r.1 :: s.2)
+
+theorem splitXmss_one : ∀ raws, B1.Main.splitXmss raws = splitXmssOne raws
+  | [] => rfl
+  | r :: rs => by
+    rw [splitXmssOne, ← splitXmss_one rs]
+    by_cases h : (Node.LeanXmssClaim.ofCells r.1).cells = r.1 <;>
+      simp [B1.Main.splitXmss, h]
+
+theorem splitSphincs_one : ∀ raws, B1.Main.splitSphincs raws = splitSphincsOne raws
+  | [] => rfl
+  | r :: rs => by
+    rw [splitSphincsOne, ← splitSphincs_one rs]
+    by_cases h : (Node.LeanSphincsClaim.ofCells r.1).cells = r.1 <;>
+      simp [B1.Main.splitSphincs, h]
+
+ram_rewrite splitXmss_one
+ram_rewrite splitSphincs_one
+
 ram_compile decWitRC := @decWitR
 
 /-- **The fast decoder from the dictionary `d`** (`decodeSites`), the dictionary it leaves; the
 sites' cells built once, the children's walks from the bytecode's length. -/
-def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
-  let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
+def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (P : End.DecoderPcs) (prog : LeanIsaProgram) {κ : ℕ}
+    (L : MemoryImage κ) (R : KeccakRows) (S : ℕ) : Dict × Node.Decoding :=
+  let d := replayR dl₀ prog L Fast.genPows S (tablesR (fileRows d R) κ prog) Registers.initial
   let T := cellTabs
   let outs := kidOutsK T Fast.whirTabs (16 * 2 ^ prog.logSize) d L dl₀
     (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0
-  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T d L dl₀ outs⟩)
+  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T d L dl₀ P outs⟩)
 
-theorem decodeSitesD_snd (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (S : ℕ) : (decodeSitesD d dl₀ prog L S).2 = decodeSites d dl₀ prog L S := by
+theorem decodeSitesD_snd (d : Dict) (dl₀ : K → Option ℕ) (P : End.DecoderPcs) (prog : LeanIsaProgram)
+    {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (S : ℕ) :
+    (decodeSitesD d dl₀ P prog L R S).2 = decodeSites d dl₀ P prog L R S := by
   unfold decodeSitesD decodeSites
   dsimp only
   rw [← length_bytecodeWords, kidOutsK_eq]
@@ -70,7 +108,8 @@ decoding flattened, or nothing; the dictionary it leaves. -/
 def decoderFlatD (d : Dict) (a : Array ℕ) : Dict × List ℕ :=
   match readDecoderInput a with
   | some ⟨prog, t⟩ =>
-    match decodeSitesD d (discreteLogWith discreteLogTables) prog t.memory t.stepCount with
+    match decodeSitesD d (discreteLogWith discreteLogTables) End.decoderPcs prog t.memory t.keccakRows
+      t.stepCount with
     | (d, D) => (d, flatDecoding D)
   | none => (d, [])
 
@@ -81,9 +120,9 @@ decoding's encoding. -/
 theorem decoderFlatD_encode {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
     (decoderFlatD Dict.empty (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray).2 =
-      CostMachine.encode (End.decode t.memory) := by
-  have h := decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
-    Fast.discreteLog_discreteLogSpec hv
+      CostMachine.encode (End.decode End.decoderPcs t.memory t.keccakRows) := by
+  have h := decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries) (fresh_empty tagRows)
+    Fast.discreteLog_discreteLogSpec End.decoderPcs hv
   rw [decoderFlatD, readDecoderInput_encode]
   dsimp only
   rw [← flatDecoding_eq, ← h, ← decodeSitesD_snd]

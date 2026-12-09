@@ -23,11 +23,13 @@ import Mathlib.Algebra.Order.Group.Nat
 
 **Slots.** A signature (`HSig`) speaks of slots: slot `b` below the parameter count is parameter `b`, the next ones the returned words. Its cells (`pre`, `post`) are monomials over slots; its runs (`preR`, `postR`, `CRun`) are the cells `base · g^(stride · j)` for `j` from the exponent of `lo` to below that of `hi` (`CIdx`: a constant, or a slot's word read as `g^y`, `y < 2^62`, `rep`). A run also says that both exponents exist. At a site, slots are words (`slotW`): a call's arguments then its returned words, the function's own parameters then, at a `ret`, the words it returns.
 
-**Events.** A path's events (`walk`) write (`EvW`): an atom its `Writes`, an entered call its callee's `post` cells and `postR` runs at its words. `WrittenC` is what the own preconditions and the events so far write. A path is sound (`ReadsOkC`): each atom's reads, and each entered call's callee preconditions at its argument words (with the runs' exponents), are written before; and it returns sound (`PostOkC`): the own guarantees at the words it returns are written by its events.
+**Events.** A path's events (`walk`) write (`EvW`): an atom of the certificate's kind its `Writes`, an entered call its callee's `post` cells and `postR` runs at its words. `WrittenC` is what the own preconditions and the events so far write. A path is sound (`ReadsOkC`): each atom's reads, and each entered call's callee preconditions at its argument words (with the runs' exponents), are written before; and it returns sound (`PostOkC`): the own guarantees at the words it returns are written by its events.
 
 **The pass** (`chkC`). `heapOk`'s state (`HSt`), plus a run scope (pass-level runs, `PRun`, bounds as monomials, by run serial: first the own `preR`, then each call's callee `postR`), and serials for calls and returns, which key the certificate's witnesses (`HCert.calls`, `HCert.rets`). A witness of a cell (`ptOk`): a write event, a precondition, or a run in scope holding it (`ptRun`: at its lower bound, the bounds a fact; or at a constant index, the bounds constants or a fact); of a run (`rnOk`): a run in scope containing it (`runRun`, the lower bound equal, a smaller constant, or one less with the bounds a fact; the upper equal, a larger constant, or past a fact's constant). A run in scope may also be rebased onto the needed run's base, `t` strides back (`shiftR`, `runRunS`: its constant lower bound plus `t` at most the needed one's), its cells from there being its own. Facts (`facts`): the own `term` and the residuals a witness lists, as exponents in order (`LtF`, both existing). A call checks its callee's `pre` and `preR` at its arguments and pushes its `post` cells and `postR` runs at its words; a `dispatch` checks every arm's and pushes what every arm guarantees; a `callIf c g args` checks and pushes only the runs whose bounds are the two operands of `c`'s sum (`c = lo + hi`: not entered, `lo = hi` and the run is empty); a `ret` checks the own `post`, `postR` at the parameters and its words. A run in scope asserts only that its cells are written for the exponents its bounds have (`RunF`); the exponents a coverage needs come from the facts and from constants below `2^62`. The parameters are their own bases from the start (`paramEnv`).
 
 **Values.** A call names its returned words by its callee's `retM` (monomials over the arguments; a `dispatch`, those every arm gives), which a `ret` checks of the words it returns (`retMC`, `RetMOk`); a read whose witness is a load event of its very cell takes the word stored there (`hvDef`: memory is written once, `SvOk`); a `mul d q b` listing `q` (`HCert.divs`) with `b` a constant `g^k` names `q = d / g^k` (`divOf`). A function may name the word stored at a `post` cell (`postV`, `RetVOk`: by the load event its witness is, `retVC`); a call stores it at that cell's point serial (`postVE`), so a read of the cell takes it as from a load event.
+
+**Kinds.** A certificate's pass tracks one kind of fact (`HCert.tok`): written words, or cells holding a `KECCAK` token. Its `load`s of a value of the other kind (`HCert.tv`) and, in the token pass, its hints are not its events (`CX.own`, `HCert.kindOk`): no read checked, no write event, the loaded value named as a read would (`atomO`). The two passes of a function are this check at `HCert.atK κ` and the callees' views `sigK κ` (`HeapTok.lean`).
 
 **Joins.** After an `ite` or a `match`, the scope is the one before it with, in addition, the cells, runs, pointer facts and pointer runs that every block able to fall through (not ending in a top-level `ret`, `endsRet`) added, at the first such block's serials (`joinSt`): whichever falls through wrote them. An `ite`'s zero branch keeps the equation `a = b` of its guard's sum `c = a + b` (`zeroEq`: characteristic 2), so a run whose bounds are one word by the kept equations has no cell (`emptyE`). The certificate may list `ite`s (`HCert.dups`, by guard) whose continuation the pass checks in each branch (`dupB`): the `ret` after an `ite` that only one branch's writes reach.
 
@@ -38,11 +40,10 @@ import Mathlib.Algebra.Order.Group.Nat
 **Words at cells.** A caller may name a callee's ghost by the word at a cell it never loads (a record's pointer
 field): the certificate lists such cells (`HCert.ders`), value `DB + k` being the word at `ders[k]` (`DerOk`, a
 hypothesis of the instance), and the ghost monomials (`gargs`)
-name it. A cell `[a]·g^d` is read at `a`'s monomial (`derCell`). At a call naming `DB + k`, the cell `ders[k]` is
-witnessed written first (`derWs`, `DerW`), then the callee's preconditions are checked with `DB + k` loaded from it
-(`derSt`, `src`): a pointer fact at the cell gives the object's cells, and the runs at the cell's word an earlier
-call guarantees (`postQ`) are runs at `DB + k` (`promoteQ`), as at a load; the semantics asks those preconditions
-where the cells are in memory (`DerDef`, `CallReq`).
+name it. At a call naming `DB + k`, the cell `ders[k]` is witnessed written first (`derWs`, `DerW`), then the
+callee's preconditions are checked with `DB + k` loaded from it (`derSt`, `src`), so a pointer fact at the cell
+gives the object's cells; the semantics asks those preconditions where the cells are in memory (`DerDef`,
+`CallReq`).
 
 **Frame runs at return.** The certificate may list cells of `frameAddr` runs (`HCert.fas`): cell `i` of a
 `frameAddr p run` whose `run[i]` an atom defines (`atomDst`), both among the top-level atoms before the body's
@@ -196,6 +197,9 @@ structure CX where
   fas : List (ℕ × ℕ)
   /-- The cells whose words are the values `DB + k` (`HCert.ders`). -/
   ders : List CCell
+  /-- The pass's kind and the token values (`HCert.tok`, `HCert.tv`). -/
+  tok : Bool
+  tv : List ℕ
 
 /-- `heapOk`'s part. -/
 def CX.toH (X : CX) : HX := ⟨X.pows, X.R, X.pre⟩
@@ -203,7 +207,7 @@ def CX.toH (X : CX) : HX := ⟨X.pows, X.R, X.pre⟩
 /-- The site under the further branch conditions `l`. -/
 def CX.ext (X : CX) (l : List CCond) : CX :=
   ⟨X.pows, X.R, X.pre, X.C, X.T, X.res, X.dv, X.hv, X.ga, X.sigOf, X.sig, X.params, l ++ X.path, X.eqk, X.fas,
-    X.ders⟩
+    X.ders, X.tok, X.tv⟩
 
 /-- Two branch conditions are equal. -/
 def CCond.beq : CCond → CCond → Bool
@@ -483,14 +487,6 @@ noncomputable def ptrROk (X : CX) (st : CSt) (Q : PRun) (offs : List ℕ) : List
       then ptrPts X st Q.base Q.stride offs Q.lo.off (Q.hi.off - Q.lo.off) ws else none
   | _ => none
 
-/-- Signature cells at the slots `ms`, each with its witness: the witnesses left. -/
-noncomputable def reqP (X : CX) (st : CSt) (ms : List CCell) : List CCell → List Wit → Option (List Wit)
-  | [], ws => some ws
-  | c :: cs, w :: ws => match instC ms c with
-    | some c' => bif ptOk X st c' w then reqP X st ms cs ws else none
-    | none => none
-  | _ :: _, [] => none
-
 /-- Points needed at the cells `b·g^(S·j)`, `n` of them from `j`, one witness each: the witnesses
 left. -/
 noncomputable def ptsRun (X : CX) (st : CSt) (b : CCell) (S : ℕ) : ℕ → ℕ → List Wit → Option (List Wit)
@@ -511,11 +507,20 @@ def rootC (c : CCell) (S : ℕ) : CCell := ⟨c.bases.map fun b ↦ (b.1, b.2 / 
 /-- Residue `r` of a run of stride `S'` split in `S`: `base·g^(S'·r)`, stride `S'·S`, the bounds given. -/
 def mrgPart (Q : PRun) (S r : ℕ) (lo hi : CCell) : PRun := ⟨Q.base.shift (Q.stride * r), Q.stride * S, lo, hi⟩
 
-/-- Residues `r` to `r + n - 1`, one part each: the witnesses left. -/
+/-- **One part, or two**: `cat k` and the parts below and from the constant index `k` (`k < 2^62`, `runOk1` each), or
+one part (`runOk1`). The witnesses left. -/
+noncomputable def runOkC (X : CX) (st : CSt) (Q : PRun) : List Wit → Option (List Wit)
+  | .cat k :: ws => bif Nat.blt k capE then
+      (match runOk1 X st ⟨Q.base, Q.stride, Q.lo, ⟨[], k⟩⟩ ws with
+      | some ws' => runOk1 X st ⟨Q.base, Q.stride, ⟨[], k⟩, Q.hi⟩ ws'
+      | none => none) else none
+  | ws => runOk1 X st Q ws
+
+/-- Residues `r` to `r + n - 1`, one part or two each (`runOkC`): the witnesses left. -/
 noncomputable def mrgW (X : CX) (st : CSt) (Q : PRun) (S : ℕ) (lo hi : CCell) : ℕ → ℕ → List Wit →
     Option (List Wit)
   | _, 0, ws => some ws
-  | r, n + 1, ws => match runOk1 X st (mrgPart Q S r lo hi) ws with
+  | r, n + 1, ws => match runOkC X st (mrgPart Q S r lo hi) ws with
     | some ws' => mrgW X st Q S lo hi (r + 1) n ws'
     | none => none
 
@@ -525,10 +530,7 @@ noncomputable def mrgW (X : CX) (st : CSt) (Q : PRun) (S : ℕ) (lo hi : CCell) 
 `S`-th power the upper bound's word, `eqV`, or at least the upper bound, a fact `(hi, r^S·g)`). The witnesses
 left. -/
 noncomputable def runOk0 (X : CX) (st : CSt) (Q : PRun) : List Wit → Option (List Wit)
-  | .cat k :: ws => bif Nat.blt k capE then
-      (match runOk1 X st ⟨Q.base, Q.stride, Q.lo, ⟨[], k⟩⟩ ws with
-      | some ws' => runOk1 X st ⟨Q.base, Q.stride, ⟨[], k⟩, Q.hi⟩ ws'
-      | none => none) else none
+  | .cat k :: ws => runOkC X st Q (.cat k :: ws)
   | .mrg S res :: ws => bif Nat.blt 0 S && Q.lo.bases.isEmpty && Nat.beq (Q.lo.off % S) 0 && Nat.blt Q.lo.off capE &&
         ((rootC Q.hi S).pow S).beq Q.hi && hasExp (facts X st.env res) (rootC Q.hi S) then
       mrgW X st Q S ⟨[], Q.lo.off / S⟩ (rootC Q.hi S) 0 S ws else none
@@ -572,13 +574,26 @@ noncomputable def ptOkD (X : CX) (st : CSt) (c : CCell) : Wit → Bool
     | _ => false
   | w => ptOk X st c w
 
+/-- Signature cells at the slots `ms`, each with its witness (`ptOkD`): the witnesses left. -/
+noncomputable def reqP (X : CX) (st : CSt) (ms : List CCell) : List CCell → List Wit → Option (List Wit)
+  | [], ws => some ws
+  | c :: cs, w :: ws => match instC ms c with
+    | some c' => bif ptOkD X st c' w then reqP X st ms cs ws else none
+    | none => none
+  | _ :: _, [] => none
+
+/-- **A run's cells, each a cell of another** (`ptRun`): constant bounds, at most `64` cells. -/
+def ptsIn (F : List (CCell × CCell)) (Q R : PRun) : Bool :=
+  constR Q && Nat.ble (Q.hi.off - Q.lo.off) 64 &&
+    (List.range (Q.hi.off - Q.lo.off)).all fun j ↦ ptRun F R (Q.base.shift (Q.stride * (Q.lo.off + j)))
+
 /-- **A run needed, inside one made up** (`drv b S lo hi res` and its witnesses): the run `⟨b, S, lo, hi⟩` by its
-witnesses (`runOk`), `Q` in it (`runRun` by these residuals' facts, or a residual `subR`); else `runOk`. The witnesses
-left. -/
+witnesses (`runOk`), `Q` in it (`runRun` by these residuals' facts, or a residual `subR`, or each of its cells,
+`ptsIn`); else `runOk`. The witnesses left. -/
 noncomputable def runOkD (X : CX) (st : CSt) (Q : PRun) : List Wit → Option (List Wit)
   | .drv b S lo hi res :: ws => match runOk X st ⟨b, S, lo, hi⟩ ws with
-    | some ws' => bif runRun (facts X st.env res) st.eqs Q ⟨b, S, lo, hi⟩ || subRun X st.env res Q ⟨b, S, lo, hi⟩
-        then some ws' else none
+    | some ws' => bif runRun (facts X st.env res) st.eqs Q ⟨b, S, lo, hi⟩ || subRun X st.env res Q ⟨b, S, lo, hi⟩ ||
+        ptsIn (facts X st.env res) Q ⟨b, S, lo, hi⟩ then some ws' else none
     | none => none
   | ws => runOk X st Q ws
 
@@ -621,6 +636,32 @@ noncomputable def reqS (X : CX) (st : CSt) (ms : List CCell) (G : HSig) (ws : Li
       | none => none
     | none => none
   | none => none
+
+/-- The cells `ders[k]`, `k ∈ ks`, each with a point witness: the witnesses left. -/
+noncomputable def derWs (X : CX) (st : CSt) : List ℕ → List Wit → Option (List Wit)
+  | [], ws => some ws
+  | k :: ks, w :: ws => match nth X.ders k with
+    | some c => bif ptOk X st c w then derWs X st ks ws else none
+    | none => none
+  | _ :: _, [] => none
+
+/-- The values `DB + k`, `k ∈ ks`, loaded from the cells `ders[k]` (`src`). -/
+noncomputable def derSt (X : CX) : List ℕ → CSt → CSt
+  | [], st => st
+  | k :: ks, st => match nth X.ders k with
+    | some c => (st.setSrc (DB + k) c).seq fun st ↦ derSt X ks st
+    | none => derSt X ks st
+
+/-- **A callee's preconditions at a call** of `g` on `args` (monomials `ma`): the ghost monomials the
+certificate names, as many as `g` has ghosts, after the arguments; first, the cells of the words at cells they
+name (`derKs`) each witnessed, then the preconditions with those words loaded from their cells (`derSt`). The
+witnesses left. -/
+noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
+    Option (List Wit) :=
+  bif Nat.beq (gargsOf X.ga g args).length (X.sigOf g).ghosts then
+    (match derWs X st (derKs (gargsOf X.ga g args)) ws with
+    | some ws' => reqS X (derSt X (derKs (gargsOf X.ga g args)) st) (ma ++ gargsOf X.ga g args) (X.sigOf g) ws'
+    | none => none) else none
 
 /-- A fact `(a, g^h)` with `h ≤ j`, `h < 2^62`: the exponent of `a` below `j`. -/
 def hasFU (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
@@ -670,41 +711,6 @@ def CSt.addDq (st : CSt) (l : List (CCell × PRun)) : CSt :=
 /-- The runs at the word of the cell `c` (`dq`), the word's monomial `m`, into the run scope. -/
 noncomputable def promoteQ (c m : CCell) (st : CSt) : CSt :=
   pushRL (st.dq.filterMap fun p ↦ bif p.1.beq c then some ⟨m.mul p.2.base, p.2.stride, p.2.lo, p.2.hi⟩ else none) st
-
-/-- **A word's cell at its base's monomial**: `[a]·g^d` as `a`'s monomial times `g^d`; any other cell as it is. -/
-noncomputable def derCell (env : Trie CCell) (c : CCell) : CCell :=
-  match c.bases with
-  | [(a, 1)] => ((getF env a).getD (baseC a)).mul ⟨[], c.off⟩
-  | _ => c
-
-/-- The cells `ders[k]`, `k ∈ ks`, each with a point witness: the witnesses left. -/
-noncomputable def derWs (X : CX) (st : CSt) : List ℕ → List Wit → Option (List Wit)
-  | [], ws => some ws
-  | k :: ks, w :: ws => match nth X.ders k with
-    | some c => bif ptOk X st (derCell st.env c) w then derWs X st ks ws else none
-    | none => none
-  | _ :: _, [] => none
-
-/-- The values `DB + k`, `k ∈ ks`, loaded from the cells `ders[k]` (`src`), the runs at their words in the scope
-(`promoteQ`). -/
-noncomputable def derSt (X : CX) : List ℕ → CSt → CSt
-  | [], st => st
-  | k :: ks, st => match nth X.ders k with
-    | some c =>
-      let c' := derCell st.env c
-      ((st.setSrc (DB + k) c').seq fun st ↦ promoteQ c' (baseC (DB + k)) st).seq fun st ↦ derSt X ks st
-    | none => derSt X ks st
-
-/-- **A callee's preconditions at a call** of `g` on `args` (monomials `ma`): the ghost monomials the
-certificate names, as many as `g` has ghosts, after the arguments; first, the cells of the words at cells they
-name (`derKs`) each witnessed, then the preconditions with those words loaded from their cells (`derSt`). The
-witnesses left. -/
-noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
-    Option (List Wit) :=
-  bif Nat.beq (gargsOf X.ga g args).length (X.sigOf g).ghosts then
-    (match derWs X st (derKs (gargsOf X.ga g args)) ws with
-    | some ws' => reqS X (derSt X (derKs (gargsOf X.ga g args)) st) (ma ++ gargsOf X.ga g args) (X.sigOf g) ws'
-    | none => none) else none
 
 /-- Signature pointer facts at the slots `ms`. -/
 def instPP (ms : List CCell) : List (CCell × List ℕ) → Option (List (CCell × List ℕ))
@@ -1235,11 +1241,25 @@ noncomputable def longRun (st : CSt) : Atom → Option PRun
     | none => none
   | _ => none
 
-/-- **An atom**: its equation kept (`eqAt`), then a long hint's run (`longRun`) or `atomC0`. -/
+/-- An atom of the pass's kind (`HCert.kindOk`). -/
+noncomputable def CX.own (X : CX) (a : Atom) : Bool := kindB X.tok X.tv a
+
+/-- **An atom of the other kind**: a `load` names its value as a read would (`hvDef`, `gwDef`, its cell its source),
+no read checked, no write event; a hint nothing. -/
+noncomputable def atomO (X : CX) (st : CSt) : Atom → Option CSt
+  | .load d p off => match monoOf st.env p with
+    | some m => (m.shift off).seq fun c ↦ some (((match readWitT X.R d p off with
+        | some w => hvDef X st c d w
+        | none => st).seq fun st1 ↦ gwDef X.sig st1 c d).seq fun st2 ↦ st2.srcPut d c)
+    | none => some st
+  | _ => some st
+
+/-- **An atom**: its equation kept (`eqAt`), then, of the pass's kind (`CX.own`), a long hint's run (`longRun`) or
+`atomC0`, else `atomO`. -/
 noncomputable def atomC (X : CX) (st : CSt) (a : Atom) : Option CSt :=
-  (eqAt X st a).seq fun st ↦ match longRun st a with
+  (eqAt X st a).seq fun st ↦ bif X.own a then (match longRun st a with
     | some r => some (st.pushR r)
-    | none => atomC0 X st a
+    | none => atomC0 X st a) else atomO X st a
 
 /-! ## Joins -/
 
@@ -1553,14 +1573,20 @@ def dupC (ds : List ℕ) (c : V) : Bool := match vnum c with
   | none => false
 
 /-- **The continuations checked in each branch** (`HCert.dups`): a top-level `ite c z n` followed by `ss`, `c`
-listed, as `ite c (z ++ ss) (n ++ ss)` (one walk, `walk_dupB`). -/
-def dupB (ds : List ℕ) : List Stmt → List Stmt
+listed, as `ite c (k (z ++ ss)) (k (n ++ ss))`, `k` the branches' own (one walk, `walk_dupB`). -/
+def dupB (ds : List ℕ) (k : List Stmt → List Stmt) : List Stmt → List Stmt
   | [] => []
-  | .ite c z n :: ss => bif dupC ds c then [.ite c (z ++ ss) (n ++ ss)] else .ite c z n :: dupB ds ss
-  | s :: ss => s :: dupB ds ss
+  | .ite c z n :: ss => bif dupC ds c then [.ite c (k (z ++ ss)) (k (n ++ ss))] else .ite c z n :: dupB ds k ss
+  | s :: ss => s :: dupB ds k ss
 
-/-- The body the pass reads: `f.body`, its listed `ite`s' continuations in each branch (`dupB`). -/
-def bodyC (ds : List ℕ) (body : List Stmt) : List Stmt := bif ds.isEmpty then body else dupB ds body
+/-- `dupB` again in the branches, `n` levels deep. -/
+def dupN (ds : List ℕ) : ℕ → List Stmt → List Stmt
+  | 0, ss => ss
+  | n + 1, ss => dupB ds (dupN ds n) ss
+
+/-- The body the pass reads: `f.body`, its listed `ite`s' continuations in each branch, and so on in the branches
+(`dupN`, as deep as the list is long). -/
+def bodyC (ds : List ℕ) (body : List Stmt) : List Stmt := bif ds.isEmpty then body else dupN ds ds.length body
 
 /-- **The heap check with calls and loops, one certificate.** The parameters `V.n i`, the preconditions over them, no
 ghost value named, the entry state, then the pass over the body, or a loop helper's
@@ -1571,12 +1597,12 @@ noncomputable def heapOkC1 (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H 
     faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas &&
     H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
       (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦ (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
-        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ with
+        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩ with
         | some st0 => match H.sig.term with
-          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩
+          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩
               (bodyC H.dups f.body) st0).isSome
           | [(.val 0, ei)] => H.sig.retM.isEmpty && H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty &&
-            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ f ei st0
+            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩ f ei st0
           | _ => false
         | none => false
 

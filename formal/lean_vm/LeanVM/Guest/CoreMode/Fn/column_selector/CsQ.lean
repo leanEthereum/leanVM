@@ -19,6 +19,8 @@ import LeanVM.Guest.CoreMode.Gen.TermCallers
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Terminal.Layout
 import Clean.Circuit.Explicit
 import Mathlib.Data.List.GetD
 
@@ -91,8 +93,8 @@ theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «che
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
       (some (.n (val% «check_opening_terminal» "s9#1")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
       (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] ++
-    [(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "inner_sum@144~2")], [.n (val% «check_opening_terminal» "inner_sum@144~0")]),
-      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@143"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
+    [(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "s23#2")], [.n (val% «check_opening_terminal» "s23#0")]),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@122"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
         List (Option V × FnId × List V × List V)).all
       (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
   decide +kernel
@@ -110,35 +112,30 @@ theorem cs_not_loop {κ : ℕ} (hκ : κ < 31) {fn : Fn}
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   simp [Core.Fn.loop, hb, List.reverse_append]
 
-private theorem colKappaSrc_lt8 (c : ℕ) : Tables.colKappaSrc c < 8 := by
-  unfold Tables.colKappaSrc; split_ifs <;> omega
-
-private theorem colKappaAdj_lt64 (c : ℕ) : Tables.colKappaAdj c < 64 := by
-  unfold Tables.colKappaAdj; split_ifs <;> omega
-
 /-- **A selector block's dispatch**: its offset word, its selector `kb[src]·g^adj` naming an arm, and
 `sel_g = g_squares·g^34`. -/
-theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (selBlockT c) True kret) :
+theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} (hc : c < Tables.nCommittedCols)
+    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (selBlockT c) True kret) :
     LoadHolds rd (σ (.n (val% «check_opening_terminal» "col_offsets"))) c (σ (.n (selStart c))) ∧
       σ (.n (selKap c).2.1) = σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c ∧
       (∃ j < 31, σ (.n (selKap c).2.1) = ofK (addressOfIndex j)) ∧
       σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 := by
-  have hadj := colKappaAdj_lt64 c
+  obtain ⟨hs, ha⟩ := VerifySub.colT_eq hc
+  have hadj := (VerifySub.colT_bounds hc).2
   simp only [selBlockT, holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨loff, h⟩ := h
-  obtain ⟨hkv, h⟩ := VerifySub.kapT_sound (src := Tables.colKappaSrc c) (r := selStart c + 1) (rest := [])
+  obtain ⟨hkv, h⟩ := VerifySub.kapT_sound (src := VerifySub.colSrcT c) (r := selStart c + 1) (rest := [])
     hadj (by rw [List.append_nil]; exact h)
-  simp only [Stmt.HoldsList, List.map_cons, List.map_nil] at h
+  simp only [Stmt.HoldsList] at h
   obtain ⟨c34, m35, ⟨j, hj, hkj, -⟩, -⟩ := h
-  refine ⟨loff, hkv, ⟨j, by simpa [colSelNames] using hj, hkj⟩, ?_⟩
+  refine ⟨loff, by rw [← hs, ← ha]; exact hkv, ⟨j, by simpa [colSelNames] using hj, hkj⟩, ?_⟩
   rw [m35, c34, show (17179869184 : ℕ) = 2 ^ 34 from rfl, word_two_pow (by decide)]
 
 variable {r : Ref}
 
 /-- **`column_selector`'s arguments pass down the terminal's dispatch.** -/
 theorem csQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
+    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt κ hκ hf fn hfn
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
@@ -183,13 +180,16 @@ theorem csQ_step (hr : r.Ok) :
       obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
       obtain ⟨fn0, hf0, -, hbody0⟩ := termFound
       obtain rfl : fn0 = fn% «check_opening_terminal» := Option.some.inj (hf0.symm.trans VerifySub.find_term)
-      rw [hbody0, VerifySub.termT, holdsList_append, holdsList_append, holdsList_append] at hb
-      simp only [VerifySub.termHeadT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, k0, k1, k2, k3, k4, k5, k6, k7, -,
-        hb⟩ := hb
+      rw [hbody0, VerifySub.termT, holdsList_append, holdsList_append, holdsList_append, VerifySub.termHeadT,
+        holdsList_append, holdsList_append] at hb
+      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hb⟩ := hb
+      obtain ⟨hkbl, hb⟩ := VerifySub.kbLoads_holds VerifySub.kbLen hb
+      simp only [Stmt.HoldsList] at hb
+      obtain ⟨-, hb⟩ := hb
       change Stmt.HoldsList _ _ σI ((List.range Tables.nCommittedCols).map selBlockT).flatten _ _ at hb
       rw [holdsList_range_flatten Tables.nCommittedCols selBlockT VerifySub.selBlockT_noRet] at hb
-      obtain ⟨loff, hkv, ⟨jj, hjj, hkj⟩, hsg⟩ := sel_args (hb.1 c' hc'n)
+      obtain ⟨loff, hkv, ⟨jj, hjj, hkj⟩, hsg⟩ := sel_args hc'n (hb.1 c' hc'n)
       -- the terminal's front
       have hT := termQ_all hr I hI _ σI bufsI kidsI hIt rfl _ hfI
       rw [term_fn hfI] at hT
@@ -199,9 +199,9 @@ theorem csQ_step (hr : r.Ok) :
       have hKC := Tables.committedKappas_columnKappas lm hs hl
       have hKClen : KC.length = Tables.nCommittedCols := Tables.committedKappas_length _ hP.1
       -- the selector is `g` to the column's `κ`
-      have hsrc8 := colKappaSrc_lt8 c'
-      have hadj := colKappaAdj_lt64 c'
-      have hkb := VerifySub.kb_loads k0 k1 k2 k3 k4 k5 k6 k7 _ hsrc8
+      have hsrc8 : Tables.colKappaSrc c' < VerifySub.kbLen := Tables.colKappaSrc_lt c'
+      have hadj : Tables.colKappaAdj c' < 64 := (VerifySub.colT_eq hc'n).2 ▸ (VerifySub.colT_bounds hc'n).2
+      have hkb := hkbl _ hsrc8
       have hkr := hkbR _ (by simp [hl]; omega)
       rw [VerifySub.kb_words hl hsrc8] at hkr
       have hkbv := loadHolds_unique hkb hkr
@@ -255,7 +255,7 @@ theorem csQ_step (hr : r.Ok) :
 
 /-- **`column_selector`'s arguments at every honest instance.** -/
 theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CsQ r J := by
-  refine insts_all hr (csQ_step hr) fun J hm ↦ ?_
+  refine hr.instsAllT (csQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt κ hκ hf
   have hn := hm _ _ _ _ hJt
   subst hn

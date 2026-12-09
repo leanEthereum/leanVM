@@ -108,12 +108,11 @@ theorem oqLoop0A_flat (s : Oq) : Flat (oqLoop0A s) := by
   intro x hx
   unfold oqLoop0A at hx
   simp only [List.mem_append] at hx
-  rcases hx with ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h
+  rcases hx with (((((((h | h) | h) | h) | h) | h) | h) | h) | h
   · exact Or.inl (allAtoms_atoms [_] x h)
   · exact Or.inl (oqSlotT_atoms _ _ _ x h)
   · exact Or.inl (oqRowT_atoms _ _ x h)
-  · exact Or.inl (oqPadT_atoms _ x h)
-  · exact Or.inl (oqLeafT_atoms _ _ _ _ x h)
+  · exact Or.inl (oqLeafT_atoms _ _ _ x h)
   · exact Or.inl (allAtoms_atoms [_] x h)
   · exact Or.inl (oqFoldT_atoms _ _ _ _ _ x h)
   · exact Or.inl (allAtoms_atoms [_] x h)

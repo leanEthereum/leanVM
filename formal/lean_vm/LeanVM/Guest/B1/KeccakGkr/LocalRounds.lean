@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Fs.Templates
-import LeanVM.Guest.B1.KeccakGkr.Plain
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.Ring
@@ -21,10 +20,11 @@ import Mathlib.Tactic.LinearCombination
 # The rounds over the bit position
 
 Round `i` from the value `a`: `c₀`, `c₂`, `c₃` read at `cur + 3i ..` (`fs_next` into `a`, `a + 3`,
-`a + 6`), two zero cells, one `KECCAK` atom on the three rate pairs and the capacity, the
-challenge, its output `a + 11`, stored at `local[i]`, and the claim
-`c₀ + c·(v + (1 + c)(c₂ + (1 + c)c₃))` at `a + 31`, which is `polyEval [c₀, v + c₂ + c₃, c₂, c₃] c`
-in characteristic two (`localRoundT`, `localRoundsT`: round `i` at `a₀ + 32i`).
+`a + 6`), one `KECCAK` atom on the three rate pairs and the zero cells `z`, `z + 1` of the padding
+run, continuing the token `tok`: the challenge, its output `a + 9`, stored at `local[i]`, the next
+token `a + 11`, and the claim `c₀ + c·(v + (1 + c)(c₂ + (1 + c)c₃))` at `a + 19`, which is
+`polyEval [c₀, v + c₂ + c₃, c₂, c₃] c` in characteristic two (`localRoundT`, `localRoundsT`: round
+`i` at `a₀ + 20i`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -37,57 +37,50 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- Round `i` of the bit-position sumcheck, from the value `a`. -/
-def localRoundT (cur loc vIn : V) (capV : List V) (i a : ℕ) : List Stmt :=
+def localRoundT (cur loc vIn tok : V) (z i a : ℕ) : List Stmt :=
   fsNextT cur (3 * i) a ⧺ fsNextT cur (3 * i + 1) (a + 3) ⧺ fsNextT cur (3 * i + 2) (a + 6) ⧺
-    [.atom (.const (.n (a + 9)) (word 0 0)), .atom (.const (.n (a + 10)) (word 0 0)),
-      keccakA ([.n (a + 1), .n (a + 2), .n (a + 4), .n (a + 5), .n (a + 7), .n (a + 8),
-        .n (a + 9), .n (a + 10)] ++ capV) ((List.range 13).map fun k ↦ .n (a + 11 + k))] ⧺
-    [.atom (.load (.n (a + 11)) loc i), .atom (.const (.n (a + 24)) (word 1 0)),
-      .atom (.add (.n (a + 25)) (.n (a + 24)) (.n (a + 11))),
-      .atom (.mul (.n (a + 26)) (.n (a + 25)) (.n (a + 6))),
-      .atom (.add (.n (a + 27)) (.n (a + 3)) (.n (a + 26))),
-      .atom (.mul (.n (a + 28)) (.n (a + 25)) (.n (a + 27))),
-      .atom (.add (.n (a + 29)) vIn (.n (a + 28))),
-      .atom (.mul (.n (a + 30)) (.n (a + 11)) (.n (a + 29))),
-      .atom (.add (.n (a + 31)) (.n a) (.n (a + 30)))]
+    [permA (permIns 3 [.n (a + 1), .n (a + 2), .n (a + 4), .n (a + 5), .n (a + 7), .n (a + 8)] z)
+      tok [.n (a + 9), .n (a + 10), .n (a + 11)]] ⧺
+    [.atom (.load (.n (a + 9)) loc i), .atom (.const (.n (a + 12)) (word 1 0)),
+      .atom (.add (.n (a + 13)) (.n (a + 12)) (.n (a + 9))),
+      .atom (.mul (.n (a + 14)) (.n (a + 13)) (.n (a + 6))),
+      .atom (.add (.n (a + 15)) (.n (a + 3)) (.n (a + 14))),
+      .atom (.mul (.n (a + 16)) (.n (a + 13)) (.n (a + 15))),
+      .atom (.add (.n (a + 17)) vIn (.n (a + 16))),
+      .atom (.mul (.n (a + 18)) (.n (a + 9)) (.n (a + 17))),
+      .atom (.add (.n (a + 19)) (.n a) (.n (a + 18)))]
 
-/-- The `n` rounds from `a₀`: round `0` on the record's claim `vIn` and capacity `capV`, round
-`i + 1` on round `i`'s. -/
-def localRoundsT (cur loc vIn : V) (capV : List V) (a0 : ℕ) (n : ℕ) : List Stmt :=
+/-- The `n` rounds from `a₀`: round `0` on the record's claim `vIn` and token `tok`, round `i + 1`
+on round `i`'s. -/
+def localRoundsT (cur loc vIn tok : V) (z a0 : ℕ) (n : ℕ) : List Stmt :=
   ((List.range n).map fun i ↦
-    localRoundT cur loc (if i = 0 then vIn else .n (a0 + 32 * (i - 1) + 31))
-      (if i = 0 then capV else capV' (a0 + 32 * (i - 1) + 19)) i (a0 + 32 * i)).flatten
-where
-  /-- The capacity cells from `b`. -/
-  capV' (b : ℕ) : List V := [.n b, .n (b + 1), .n (b + 2), .n (b + 3), .n (b + 4)]
+    localRoundT cur loc (if i = 0 then vIn else .n (a0 + 20 * (i - 1) + 19))
+      (if i = 0 then tok else .n (a0 + 20 * (i - 1) + 11)) z i (a0 + 20 * i)).flatten
 
 /-- What a round's statements ask of a valuation. -/
-structure LocalRoundOk (rd : Reader) (σ : Val) (cur loc vIn : V) (capV : List V) (i a : ℕ) :
-    Prop where
+structure LocalRoundOk (rd : Reader) (σ : Val) (cur loc vIn tok : V) (z i a : ℕ) : Prop where
   ld0 : LoadHolds rd (σ cur) (3 * i) (σ (.n a))
   pk0 : FsPackOk σ (.n a) (a + 1) dsObserve
   ld2 : LoadHolds rd (σ cur) (3 * i + 1) (σ (.n (a + 3)))
   pk2 : FsPackOk σ (.n (a + 3)) (a + 3 + 1) dsObserve
   ld3 : LoadHolds rd (σ cur) (3 * i + 2) (σ (.n (a + 6)))
   pk3 : FsPackOk σ (.n (a + 6)) (a + 6 + 1) dsObserve
-  z0 : σ (.n (a + 9)) = 0
-  z1 : σ (.n (a + 10)) = 0
-  kc : (Atom.keccak ([.n (a + 1), .n (a + 2), .n (a + 4), .n (a + 5), .n (a + 7), .n (a + 8),
-    .n (a + 9), .n (a + 10)] ++ capV) ((List.range 13).map fun k ↦ .n (a + 11 + k)) false
-      false).Holds rd σ
-  st : LoadHolds rd (σ loc) i (σ (.n (a + 11)))
-  v : σ (.n (a + 31)) = σ (.n a) + σ (.n (a + 11)) * (σ vIn + (1 + σ (.n (a + 11))) *
-    (σ (.n (a + 3)) + (1 + σ (.n (a + 11))) * σ (.n (a + 6))))
+  kc : PermR rd (σ tok) [σ (.n (a + 1)), σ (.n (a + 2)), σ (.n (a + 4)), σ (.n (a + 5)),
+    σ (.n (a + 7)), σ (.n (a + 8)), σ (.n z), σ (.n (z + 1)), σ (.n z)] (σ (.n (a + 9)))
+    (σ (.n (a + 10))) (σ (.n (a + 11)))
+  st : LoadHolds rd (σ loc) i (σ (.n (a + 9)))
+  v : σ (.n (a + 19)) = σ (.n a) + σ (.n (a + 9)) * (σ vIn + (1 + σ (.n (a + 9))) *
+    (σ (.n (a + 3)) + (1 + σ (.n (a + 9))) * σ (.n (a + 6))))
 
-theorem holds_localRoundT {cur loc vIn : V} {capV : List V} {i a : ℕ} {next : Prop}
-    {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (localRoundT cur loc vIn capV i a) next kret) :
-    LocalRoundOk rd σ cur loc vIn capV i a ∧ next := by
+theorem holds_localRoundT {cur loc vIn tok : V} {z i a : ℕ} {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (localRoundT cur loc vIn tok z i a) next kret) :
+    LocalRoundOk rd σ cur loc vIn tok z i a ∧ next := by
   simp only [localRoundT, holdsList_append, holds_fsNextT] at h
   obtain ⟨⟨l0, p0⟩, ⟨l2, p2⟩, ⟨l3, p3⟩, h⟩ := h
-  simp only [keccakA, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨z0, z1, kc, st, e25, e26, e27, e28, e29, e30, e31, e32, hn⟩ := h
-  refine ⟨⟨l0, p0, l2, p2, l3, p3, by rw [z0, word_zero], by rw [z1, word_zero], kc, st, ?_⟩, hn⟩
+  rw [holds_permA (by rfl)] at h
+  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+  obtain ⟨kc, st, e25, e26, e27, e28, e29, e30, e31, e32, hn⟩ := h
+  refine ⟨⟨l0, p0, l2, p2, l3, p3, kc, st, ?_⟩, hn⟩
   rw [e32, e31, e30, e29, e28, e27, e26, e25, word_one]
 
 /-- The guest's claim update is the round polynomial's value (characteristic two). -/
@@ -97,35 +90,27 @@ theorem local_value (c0 c2 c3 v c : E) :
   simp only [polyEval, sumE, List.foldl, List.foldr]
   linear_combination (c * c * c3) * h2
 
-/-- **A squeeze of three read words**, two zero cells and the capacity. -/
-theorem sq3_atoms {a o : ℕ} {z0 z1 : V} {capV : List V} {cap : List E}
-    (p1 : FsPackOk σ (.n a) (a + 1) dsObserve) (p2 : FsPackOk σ (.n (a + 3)) (a + 3 + 1) dsObserve)
-    (p3 : FsPackOk σ (.n (a + 6)) (a + 6 + 1) dsObserve)
-    (hk : (Atom.keccak ([V.n (a + 1), .n (a + 2), .n (a + 4), .n (a + 5), .n (a + 7), .n (a + 8),
-      z0, z1] ++ capV) ((List.range 13).map fun k ↦ .n (o + k)) false false).Holds rd σ)
-    (hz0 : σ z0 = 0) (hz1 : σ z1 = 0)
-    (hc : capV.map σ = cap) :
-    σ (.n o) = ((⟨cap, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))]
-        dsObserve).squeeze.1 ∧
-      [σ (.n (o + 8)), σ (.n (o + 9)), σ (.n (o + 10)), σ (.n (o + 11)), σ (.n (o + 12))] =
-        ((⟨cap, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))]
-          dsObserve).squeeze.2.cap := by
-  have s0 := fsNext_scalar p1
-  have s2 := fsNext_scalar p2
-  have s3 := fsNext_scalar p3
-  have habs : (⟨cap, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))] dsObserve =
-      ⟨cap, [(σ (.n a), dsObserve), (σ (.n (a + 3)), dsObserve), (σ (.n (a + 6)), dsObserve)]⟩ :=
+/-- **A squeeze of three read words** on the zero cells: the challenge and the next token. -/
+theorem sq3_perm (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {a z : ℕ} {t c d t' : E}
+    {S : KeccakState} (p1 : FsPackOk σ (.n a) (a + 1) dsObserve)
+    (p2 : FsPackOk σ (.n (a + 3)) (a + 3 + 1) dsObserve)
+    (p3 : FsPackOk σ (.n (a + 6)) (a + 6 + 1) dsObserve) (hz0 : σ (.n z) = 0)
+    (hz1 : σ (.n (z + 1)) = 0)
+    (hk : PermR rd t [σ (.n (a + 1)), σ (.n (a + 2)), σ (.n (a + 4)), σ (.n (a + 5)),
+      σ (.n (a + 7)), σ (.n (a + 8)), σ (.n z), σ (.n (z + 1)), σ (.n z)] c d t')
+    (ht : rd.TokenOf t S) :
+    c = ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))] dsObserve).squeeze.1 ∧
+      rd.TokenOf t' ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))]
+        dsObserve).squeeze.2.state ∧
+      ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))]
+        dsObserve).squeeze.2.pend = [] := by
+  have hm : [σ (.n (a + 1)), σ (.n (a + 2)), σ (.n (a + 4)), σ (.n (a + 5)), σ (.n (a + 7)),
+      σ (.n (a + 8)), σ (.n z), σ (.n (z + 1)), σ (.n z)] =
+      obsMsgs [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))] dsObserve := by
+    rw [p1.1, p1.2, p2.1, p2.2, p3.1, p3.2, hz0, hz1]
     rfl
-  have hin : ([V.n (a + 1), .n (a + 2), .n (a + 4), .n (a + 5), .n (a + 7), .n (a + 8), z0, z1] ++
-      capV).map σ = rateOf [(σ (.n a), dsObserve), (σ (.n (a + 3)), dsObserve),
-        (σ (.n (a + 6)), dsObserve)] ++ cap := by
-    rw [rateOf_three, ← s0, ← s2, ← s3, List.map_append, hc]
-    simp only [List.map_cons, List.map_nil, hz0, hz1, List.cons_append, List.nil_append]
-  have := squeeze_atom (s := ⟨cap, [(σ (.n a), dsObserve), (σ (.n (a + 3)), dsObserve),
-    (σ (.n (a + 6)), dsObserve)]⟩) hk hin (b := o) rfl
-  simp only [range13_map, List.drop, List.map_cons, List.map_nil] at this
-  rw [habs]
-  exact ⟨this.1, this.2⟩
+  rw [hm] at hk
+  exact hk.absorbSqueeze hf hrows (by simp) ht
 
 /-- `localRunF`'s first round. -/
 theorem localRunF_cons (c0 c2 c3 v : E) (ms : List (E × E × E)) (s : Fs) :
@@ -153,10 +138,10 @@ theorem localRunF_snoc : ∀ (ms : List (E × E × E)) (m : E × E × E) (v : E)
     rw [List.cons_append, localRunF_cons, localRunF_cons, localRunF_snoc ms m]
     simp only [List.cons_append]
 
-theorem localRoundsT_succ (cur loc vIn : V) (capV : List V) (a0 n : ℕ) :
-    localRoundsT cur loc vIn capV a0 (n + 1) = localRoundsT cur loc vIn capV a0 n ++
-      localRoundT cur loc (if n = 0 then vIn else .n (a0 + 32 * (n - 1) + 31))
-        (if n = 0 then capV else localRoundsT.capV' (a0 + 32 * (n - 1) + 19)) n (a0 + 32 * n) := by
+theorem localRoundsT_succ (cur loc vIn tok : V) (z a0 n : ℕ) :
+    localRoundsT cur loc vIn tok z a0 (n + 1) = localRoundsT cur loc vIn tok z a0 n ++
+      localRoundT cur loc (if n = 0 then vIn else .n (a0 + 20 * (n - 1) + 19))
+        (if n = 0 then tok else .n (a0 + 20 * (n - 1) + 11)) z n (a0 + 20 * n) := by
   simp [localRoundsT, List.range_succ, List.map_append, List.flatten_append]
 
 theorem localRunF_length : ∀ (ms : List (E × E × E)) (v : E) (s : Fs),
@@ -171,38 +156,45 @@ theorem flatMap_triples_length (ms : List (E × E × E)) :
   | nil => rfl
   | cons m ms ih => simp [List.flatMap_cons, ih]; ring
 
-/-- **The rounds compute `localRunF`**: the messages read from the cursor, the challenges stored at
-`local`, the last claim (`a₀ + 32(n-1) + 31`) and capacity (`a₀ + 32(n-1) + 19 ..`). -/
-theorem localRounds_run {cur loc vIn : V} {capV : List V} {a0 : ℕ} {cap : List E}
-    (hc : capV.map σ = cap) : ∀ (n : ℕ) {next : Prop} {kret : List E → Prop}, 1 ≤ n →
-    Stmt.HoldsList C rd σ (localRoundsT cur loc vIn capV a0 n) next kret →
+/-- **The rounds compute `localRunF`**, on a table's reader from a token naming `S`: the messages
+read from the cursor, the challenges stored at `local`, the last claim (`a₀ + 20(n-1) + 19`), and
+the last token (`a₀ + 20(n-1) + 11`) naming the state after, nothing waiting. -/
+theorem localRounds_run (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {cur loc vIn tok : V}
+    {z a0 : ℕ} {S : KeccakState} (ht : rd.TokenOf (σ tok) S) (hz0 : σ (.n z) = 0)
+    (hz1 : σ (.n (z + 1)) = 0) :
+    ∀ (n : ℕ) {next : Prop} {kret : List E → Prop}, 1 ≤ n →
+    Stmt.HoldsList C rd σ (localRoundsT cur loc vIn tok z a0 n) next kret →
     (∃ msgs : List (E × E × E), msgs.length = n ∧
       ReadsAt rd (σ cur) (msgs.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
-      ReadsAt rd (σ loc) (localRunF msgs (σ vIn) ⟨cap, []⟩).1.1 ∧
-      (localRunF msgs (σ vIn) ⟨cap, []⟩).1.2 = σ (.n (a0 + 32 * (n - 1) + 31)) ∧
-      (localRunF msgs (σ vIn) ⟨cap, []⟩).2 =
-        ⟨(localRoundsT.capV' (a0 + 32 * (n - 1) + 19)).map σ, []⟩) ∧ next
+      ReadsAt rd (σ loc) (localRunF msgs (σ vIn) ⟨S, []⟩).1.1 ∧
+      (localRunF msgs (σ vIn) ⟨S, []⟩).1.2 = σ (.n (a0 + 20 * (n - 1) + 19)) ∧
+      (localRunF msgs (σ vIn) ⟨S, []⟩).2.pend = [] ∧
+      rd.TokenOf (σ (.n (a0 + 20 * (n - 1) + 11))) (localRunF msgs (σ vIn) ⟨S, []⟩).2.state) ∧
+      next
   | 0, _, _, h, _ => absurd h (by omega)
   | n + 1, next, kret, _, h => by
     rw [localRoundsT_succ, holdsList_append] at h
     -- the earlier rounds, then round `n`
-    have step : ∀ (msgs : List (E × E × E)) (vI : V) (cV : List V),
+    have step : ∀ (msgs : List (E × E × E)) (vI tI : V),
         msgs.length = n → ReadsAt rd (σ cur) (msgs.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) →
-        ReadsAt rd (σ loc) (localRunF msgs (σ vIn) ⟨cap, []⟩).1.1 →
-        (localRunF msgs (σ vIn) ⟨cap, []⟩).1.2 = σ vI →
-        (localRunF msgs (σ vIn) ⟨cap, []⟩).2 = ⟨cV.map σ, []⟩ →
-        LocalRoundOk rd σ cur loc vI cV n (a0 + 32 * n) →
+        ReadsAt rd (σ loc) (localRunF msgs (σ vIn) ⟨S, []⟩).1.1 →
+        (localRunF msgs (σ vIn) ⟨S, []⟩).1.2 = σ vI →
+        (localRunF msgs (σ vIn) ⟨S, []⟩).2.pend = [] →
+        rd.TokenOf (σ tI) (localRunF msgs (σ vIn) ⟨S, []⟩).2.state →
+        LocalRoundOk rd σ cur loc vI tI z n (a0 + 20 * n) →
         ∃ msgs' : List (E × E × E), msgs'.length = n + 1 ∧
           ReadsAt rd (σ cur) (msgs'.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
-          ReadsAt rd (σ loc) (localRunF msgs' (σ vIn) ⟨cap, []⟩).1.1 ∧
-          (localRunF msgs' (σ vIn) ⟨cap, []⟩).1.2 = σ (.n (a0 + 32 * (n + 1 - 1) + 31)) ∧
-          (localRunF msgs' (σ vIn) ⟨cap, []⟩).2 =
-            ⟨(localRoundsT.capV' (a0 + 32 * (n + 1 - 1) + 19)).map σ, []⟩ := by
-      intro msgs vI cV hl hr hs hv hcs ok
-      set a := a0 + 32 * n with ha
-      have q := sq3_atoms (rd := rd) (a := a) (o := a + 11) (z0 := .n (a + 9)) (z1 := .n (a + 10))
-        (capV := cV) (cap := cV.map σ) ok.pk0 ok.pk2 ok.pk3 ok.kc ok.z0 ok.z1 rfl
-      refine ⟨msgs ++ [(σ (.n a), σ (.n (a + 3)), σ (.n (a + 6)))], by simp [hl], ?_, ?_, ?_, ?_⟩
+          ReadsAt rd (σ loc) (localRunF msgs' (σ vIn) ⟨S, []⟩).1.1 ∧
+          (localRunF msgs' (σ vIn) ⟨S, []⟩).1.2 = σ (.n (a0 + 20 * (n + 1 - 1) + 19)) ∧
+          (localRunF msgs' (σ vIn) ⟨S, []⟩).2.pend = [] ∧
+          rd.TokenOf (σ (.n (a0 + 20 * (n + 1 - 1) + 11)))
+            (localRunF msgs' (σ vIn) ⟨S, []⟩).2.state := by
+      intro msgs vI tI hl hr hs hv hpe htk ok
+      set a := a0 + 20 * n with ha
+      have hsp := Fs.eq_of_pend hpe
+      obtain ⟨q1, q2, q3⟩ := sq3_perm hf hrows ok.pk0 ok.pk2 ok.pk3 hz0 hz1 ok.kc htk
+      refine ⟨msgs ++ [(σ (.n a), σ (.n (a + 3)), σ (.n (a + 6)))], by simp [hl], ?_, ?_, ?_, ?_,
+        ?_⟩
       · rw [List.flatMap_append, readsAt_append, flatMap_triples_length, hl]
         refine ⟨hr, fun k hk => ?_⟩
         simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.length_cons,
@@ -212,31 +204,30 @@ theorem localRounds_run {cur loc vIn : V} {capV : List V} {a0 : ℕ} {cap : List
         · simpa using ok.ld0
         · simpa using ok.ld2
         · simpa using ok.ld3
-      · rw [localRunF_snoc, hcs, readsAt_append, localRunF_length, hl]
+      · rw [localRunF_snoc, hsp, readsAt_append, localRunF_length, hl]
         refine ⟨hs, fun k hk => ?_⟩
         simp only [List.length_cons, List.length_nil] at hk
         interval_cases k
-        rw [loadHolds_mul_gen_pow, Nat.add_zero, ← q.1]
+        rw [loadHolds_mul_gen_pow, Nat.add_zero, ← q1]
         exact ok.st
-      · rw [localRunF_snoc, hcs, hv, ← q.1, ← local_value, ← ok.v]
+      · rw [localRunF_snoc, hsp, hv, ← q1, ← local_value, ← ok.v]
         congr 3
-      · rw [localRunF_snoc, hcs]
-        rw [show ((⟨cV.map σ, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)), σ (.n (a + 6))]
-          dsObserve).squeeze.2 = ⟨((⟨cV.map σ, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 3)),
-            σ (.n (a + 6))] dsObserve).squeeze.2.cap, []⟩ from rfl, ← q.2]
-        simp only [localRoundsT.capV', List.map_cons, List.map_nil]
-        congr 1
+      · rw [localRunF_snoc, hsp]
+        exact q3
+      · rw [localRunF_snoc, hsp]
+        simpa using q2
     rcases Nat.eq_zero_or_pos n with rfl | hn
     · simp only [localRoundsT, List.range_zero, List.map_nil, List.flatten_nil, Stmt.HoldsList,
         ↓reduceIte] at h
       obtain ⟨ok, hnext⟩ := holds_localRoundT h
-      exact ⟨step [] vIn capV rfl (readsAt_nil _ _) (readsAt_nil _ _) rfl (by rw [hc]; rfl)
+      exact ⟨step [] vIn tok rfl (readsAt_nil _ _) (readsAt_nil _ _) rfl rfl ht
         (by simpa using ok), hnext⟩
-    · obtain ⟨⟨msgs, hl, hr, hs, hv, hcs⟩, hround⟩ := localRounds_run hc n hn h
+    · obtain ⟨⟨msgs, hl, hr, hs, hv, hpe, htk⟩, hround⟩ :=
+        localRounds_run hf hrows ht hz0 hz1 n hn h
       have hn0 : n ≠ 0 := by omega
       simp only [hn0, ↓reduceIte] at hround
       obtain ⟨ok, hnext⟩ := holds_localRoundT hround
-      exact ⟨step msgs _ _ hl hr hs hv hcs ok, hnext⟩
+      exact ⟨step msgs _ _ hl hr hs hv hpe htk ok, hnext⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -26,7 +26,7 @@ about the instance and the layout. This module proves them at the leanISA instan
 `prog` and size vector `s`:
 
 * `tableFid_leanIsa`: the table phase's identities (`TableFid`, with the global column numbering
-  `refCol`) for every read of the bus phase of the right shape whose slot weights are sixteen: the rounds are `τ_max` (`rounds_leanIsa`); the target `Σ_s ξ^(16+s) · totals[s]` is the
+  `refCol`) for every read of the bus phase of the right shape whose slot weights are sixteen: the rounds are `τ_max` (`rounds_leanIsa`); the target `Σ_s ξ^(11+s) · totals[s]` is the
   protocol's batched claim (`target_leanIsa`); the final check's value is the protocol's formula
   at the reversed challenges and the values read (`formula_leanIsa`: weights `prodWeight_eq`,
   values `tableValues_eq`, constraints and forms `rowValue_eq`); every claim of the protocol's
@@ -68,42 +68,19 @@ theorem powersFrom_eq (base : E) : ∀ (n : ℕ) (acc : E),
     simp only [pow_zero, mul_one, Function.comp_def, pow_succ']
     exact congrArg (_ :: ·) (List.map_congr_left fun i _ ↦ by ring)
 
-/-- The number of constraints of the verifier's tables. -/
-theorem nCons_eq : nCons = 16 := by
+/-- The number of constraints of the verifier's tables: `JUMP`'s two and `KECCAK`'s nine. -/
+theorem nCons_eq : nCons = 11 := by
   unfold nCons
   rw [Complete.refNConstraints]
   rfl
 
-/-- The constraint powers: `ξ^0, …, ξ^15`. -/
-theorem cpsOf_eq (ξ : E) : cpsOf ξ = (List.range 16).map (ξ ^ ·) := by
-  simp only [cpsOf, nCons_eq, nTrees, powers, powersFrom_eq, one_mul]
-  rw [← List.map_take, List.take_range]
-  rfl
+/-- The constraint powers: `ξ^0, …, ξ^10`. -/
+theorem cpsOf_eq (ξ : E) : cpsOf ξ = (List.range 11).map (ξ ^ ·) := by
+  simp [cpsOf, nCons_eq, nTrees, powers, powersFrom_eq, List.range_succ]
 
-/-- The form powers: `ξ^16, ξ^17, ξ^18`. -/
-theorem fpsOf_eq (ξ : E) : fpsOf ξ = [ξ ^ 16, ξ ^ 17, ξ ^ 18] := by
+/-- The form powers: `ξ^11, ξ^12, ξ^13`. -/
+theorem fpsOf_eq (ξ : E) : fpsOf ξ = [ξ ^ 11, ξ ^ 12, ξ ^ 13] := by
   simp [fpsOf, nCons_eq, nTrees, powers, powersFrom_eq, List.range_succ]
-
-/-- `JUMP`'s constraint powers: `1, ξ`. -/
-theorem cps_jump (ξ : E) : (cpsOf ξ).take 2 = [1, ξ] := by
-  simp [cpsOf_eq, List.range_succ]
-
-/-- `KECCAK`'s constraint powers: `ξ^2, …, ξ^15`. -/
-theorem cps_keccak (ξ : E) :
-    ((cpsOf ξ).drop 2).take 14 = (List.range 14).map fun k ↦ ξ ^ (2 + k) := by
-  apply List.ext_getElem (by simp [cpsOf_eq])
-  intro i h1 h2
-  simp [cpsOf_eq]
-
-/-- `KECCAK`'s constraints batched by their powers. -/
-theorem dot_keccak (ξ : E) (ev : List E) :
-    dot ((List.range 14).map fun k ↦ ξ ^ (2 + k)) (keccakConstraints ev) =
-      ∑ k ∈ range 14, ξ ^ (2 + k) * (keccakConstraints ev).getD k 0 := by
-  rw [Whir.Complete.dot_eq_sum _ _ (by simp [keccakConstraints])]
-  simp only [List.length_map, List.length_range]
-  refine Finset.sum_congr rfl fun k hk ↦ ?_
-  rw [List.getD_eq_getElem _ _ (by simpa using hk)]
-  simp
 
 variable (prog : LeanIsaProgram) (s : Sizes) {fl : Option (KeccakRegion (shape prog s))}
   (input : PublicInput)
@@ -155,20 +132,21 @@ theorem result_forms_shape (w : BusWit) :
     _ _ b1 b2 (Complete.owner_lt_six s (Complete.countBlocks_owned s) _)
   exact ⟨c1, c2⟩
 
-/-- The constraints' part of table `t` in the verifier's final value: only `JUMP` and `KECCAK`
-have any. -/
+/-- The constraints' part of table `t` in the verifier's final value: `JUMP`'s at the powers
+`1, ξ`, `KECCAK`'s at `ξ^2, …, ξ^10`, the other tables none. -/
 def refCons (ξ : E) (t : Fin 6) (ev : List E) : E :=
   if t = 4 then dot [1, ξ] (jumpConstraints ev)
-  else if t = 5 then ∑ k ∈ range 14, ξ ^ (2 + k) * (keccakConstraints ev).getD k 0 else 0
+  else if t = 5 then dot ((List.range 9).map fun i ↦ ξ ^ (2 + i)) (keccakConstraints ev)
+  else 0
 
 /-- The forms' part of table `t` in the verifier's final value. -/
 def refForms (ξ : E) (fs : List Form) (ev : List E) : E :=
-  ∑ k ∈ range 3, ξ ^ (16 + k) * (fs.getD k {}).evaluate (ev.getD · 0)
+  ∑ k ∈ range 3, ξ ^ (11 + k) * (fs.getD k {}).evaluate (ev.getD · 0)
 
 /-- `dot` of the form powers against three forms' values. -/
 theorem dot_fpsOf (ξ : E) (fs : List Form) (hfs : fs.length = 3) (col : ℕ → E) :
     dot (fpsOf ξ) (fs.map (·.evaluate col)) =
-      ∑ k ∈ range 3, ξ ^ (16 + k) * (fs.getD k {}).evaluate col := by
+      ∑ k ∈ range 3, ξ ^ (11 + k) * (fs.getD k {}).evaluate col := by
   rw [Whir.Complete.dot_eq_sum _ _ (by rw [fpsOf_eq, List.length_map, hfs]; rfl), fpsOf_eq]
   simp only [List.length_cons, List.length_nil]
   refine Finset.sum_congr rfl fun k hk ↦ ?_
@@ -222,10 +200,15 @@ theorem refTableTerms_eq (w : BusWit) (ξ : E) (pt : List E) (evs : List (List E
     Fin.reduceEq, ↓reduceIte, hpt, zero_add, List.drop_zero, Fin.sum_univ_six, refCons, refForms]
   have hd : ∀ (t : Fin 6) (col : ℕ → E),
       dot (fpsOf ξ) ((bus.forms.getD t []).map (·.evaluate col)) =
-      ∑ k ∈ range 3, ξ ^ (16 + k) * ((bus.forms.getD t []).getD k {}).evaluate col :=
+      ∑ k ∈ range 3, ξ ^ (11 + k) * ((bus.forms.getD t []).getD k {}).evaluate col :=
     fun t col ↦ dot_fpsOf _ _ (hf3 t t.isLt) col
-  simp only [hd, cps_jump, cps_keccak, dot_keccak]
-  simp
+  have h2 : List.take 2 (List.map (fun x ↦ ξ ^ x) (List.range 11)) = [1, ξ] := by
+    simp [List.range_succ]
+  have h9 : List.take 9 (List.drop 2 (List.map (fun x ↦ ξ ^ x) (List.range 11))) =
+      List.map (fun i ↦ ξ ^ (2 + i)) (List.range 9) := by
+    simp [List.range_succ]
+  simp only [hd, cpsOf_eq]
+  simp [h2, h9]
 
 /-! ## The weights -/
 
@@ -348,6 +331,16 @@ theorem sum_fin_length {α : Type} (l : List α) (c : ℕ) (ξ : E) (g : α → 
   rw [List.getD_eq_getElem _ _ (by simp), List.getElem_map]
   rfl
 
+/-- The constraints before opcode table `t`, `JUMP`'s two for `KECCAK`, none for `JUMP`. -/
+theorem constraintsBefore (t : Fin 6) (ht : t.val ≤ 5) :
+    (∑ u ∈ range t, if h : u < 6 then
+      ((leanIsaWith prog s fl).constraints (opI prog s fl ⟨u, h⟩)).length else 0) =
+      if t = 5 then 2 else 0 := by
+  have hl : ∀ u (hu : u < 6), ((leanIsaWith prog s fl).constraints (opI prog s fl ⟨u, hu⟩)).length =
+      if (⟨u, hu⟩ : Fin 6) = 4 then 2 else if (⟨u, hu⟩ : Fin 6) = 5 then 9 else 0 :=
+    fun u hu ↦ constraints_opIdx_length ⟨u, hu⟩
+  fin_cases t <;> simp_all [Finset.sum_range_succ]
+
 /-- The constraints of opcode table `t`, batched by `ξ` at their positions, are the verifier's. -/
 theorem consPart_eq (ξ : E) (t : Fin 6)
     (e : Fin ((leanIsaWith prog s fl).width (stEquiv prog s fl t).1) → E) (ev : List E)
@@ -366,21 +359,9 @@ theorem consPart_eq (ξ : E) (t : Fin 6)
     sum_fin_length ((leanIsaWith prog s fl).constraints (stEquiv prog s fl t).1) c₀ ξ
       (fun P ↦ evalRow P e)]
   have hlen := constraints_opIdx_length t
-  have hlow : ∀ u < 4, ∀ h : u < 6, ((leanIsaWith prog s fl).constraints (opI prog s fl ⟨u, h⟩)).length
-      = 0 := fun u hu h ↦ by
-    have := constraints_opIdx_length ⟨u, h⟩
-    rwa [ite_eq_right_of_eq_false _ _
-      (eq_false fun h ↦ by have := congrArg Fin.val h; simp at this; omega),
-      ite_eq_right_of_eq_false _ _
-      (eq_false fun h ↦ by have := congrArg Fin.val h; simp at this; omega)] at this
-  by_cases ht : t = 4
-  · subst ht
-    have hc : c₀ = 0 := by
-      simp only [c₀]
-      refine Finset.sum_eq_zero fun u hu ↦ ?_
-      have hu' : u < 4 := Finset.mem_range.mp hu
-      simp only [show u < 6 by omega, ↓reduceDIte]
-      exact hlow u hu' _
+  by_cases ht4 : t = 4
+  · subst ht4
+    have hc : c₀ = 0 := (constraintsBefore prog s 4 (by decide)).trans (by decide)
     have hmap : ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 4).1).map
         (evalRow · e) = jumpConstraints ev := (jumpConstraints_evalE e ev hev).symm
     rw [hc, hmap, show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 4).1).length = 2
@@ -388,24 +369,22 @@ theorem consPart_eq (ξ : E) (t : Fin 6)
     simp [Finset.sum_range_succ, Whir.Complete.dot_cons]
   by_cases ht5 : t = 5
   · subst ht5
-    have hc : c₀ = 2 := by
-      simp only [c₀]
-      rw [Finset.sum_eq_single_of_mem 4 (Finset.mem_range.mpr (by decide)) fun u hu hne ↦ ?_]
-      · simp only [show 4 < 6 by omega, ↓reduceDIte]
-        exact constraints_opIdx_length 4
-      · have hu' : u < 5 := Finset.mem_range.mp hu
-        simp only [show u < 6 by omega, ↓reduceDIte]
-        exact hlow u (by omega) _
+    have hc : c₀ = 2 := (constraintsBefore prog s 5 (by decide)).trans (by decide)
     have hmap : ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 5).1).map
         (evalRow · e) = keccakConstraints ev := (keccakConstraints_evalE e ev hev).symm
-    rw [hc, hmap, show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 5).1).length = 14
-      from hlen, refCons]
-    rfl
+    have hl9 : ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 5).1).length = 9 := hlen
+    have hr : refCons ξ 5 ev =
+        dot ((List.range 9).map fun i ↦ ξ ^ (2 + i)) (keccakConstraints ev) := by
+      simp only [refCons, Fin.reduceEq, ↓reduceIte]
+    rw [hc, hmap, hl9, hr, Whir.Complete.dot_eq_sum _ _ (by simp [keccakConstraints_getD]),
+      show (List.map (fun i ↦ ξ ^ (2 + i)) (List.range 9)).length = 9 by simp]
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    have hi9 : i < 9 := Finset.mem_range.mp hi
+    rw [show (List.map (fun i ↦ ξ ^ (2 + i)) (List.range 9)).getD i 0 = ξ ^ (2 + i) by
+      simp [hi9]]
   · rw [show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl t).1).length = 0 from
-      hlen.trans ((ite_eq_right_of_eq_false _ _ (eq_false ht)).trans
-        (ite_eq_right_of_eq_false _ _ (eq_false ht5))), refCons,
-      ite_eq_right_of_eq_false _ _ (eq_false ht), ite_eq_right_of_eq_false _ _ (eq_false ht5),
-      Finset.sum_range_zero]
+      hlen.trans (by simp [ht4, ht5]), Finset.sum_range_zero]
+    simp only [refCons, ht4, ht5, ↓reduceIte]
 
 /-- **What a table owes is the verifier's**: at values `e` of opcode table `t`'s columns, read as
 `ev`, the protocol's constraints and forms batched by `ξ` are the verifier's. -/
@@ -427,7 +406,7 @@ theorem rowValue_eq (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).
       Bus.busOut (leanIsaWith_conditions prog s fl) (w.layer (leanIsaWith prog s fl) input)
         (w.vals (leanIsaWith prog s fl)) from rfl,
       formAt_busOut_forms prog s input w hp ha k t e]
-    exact congrArg (fun col ↦ ξ ^ (16 + (k : ℕ)) *
+    exact congrArg (fun col ↦ ξ ^ (11 + (k : ℕ)) *
       (((w.result (verifierLayout prog s)).forms.getD t []).getD k {}).evaluate col) hcol
 
 /-! ## The formula -/
@@ -490,7 +469,8 @@ theorem refTableTerms_snd (cps fps pt : List E) :
     rw [refTableTerms, refTableTerms_snd cps fps pt rest evs]
     simp
 
-/-- The bus phase's claims, listed: the two memory limbs, `MEMORY_FINAL_COUNTERS` and `BYTECODE_FINAL_COUNTERS`. -/
+/-- The bus phase's claims, listed: the two memory limbs, `MEMORY_FINAL_COUNTERS` and
+`BYTECODE_FINAL_COUNTERS`. -/
 theorem result_claims (w : BusWit) (hm : w.memory.length = 2) :
     (w.result (verifierLayout prog s)).claims =
       [⟨0, w.point.take s.logMem, w.memory.getD 0 0⟩, ⟨1, w.point.take s.logMem, w.memory.getD 1 0⟩,
@@ -529,13 +509,13 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
       (w.result (verifierLayout prog s)).claims := by
   simp only [Bus.busOut, Vector.toList_ofFn, List.mem_ofFn] at hc
   obtain ⟨⟨i, hi⟩, rfl⟩ := hc
-  have h5 : (leanIsaWith prog s fl).busClaims = 4 := by
+  have h4 : (leanIsaWith prog s fl).busClaims = 4 := by
     show (leanIsaWith prog s fl).boundaryColumns.length = 4
     rw [boundaryColumns_leanIsa]
     rfl
-  have hi5 : i < 4 := h5 ▸ hi
+  have hi4 : i < 4 := h4 ▸ hi
   have hiL : i < (leanIsaWith prog s fl).boundaryColumns.length := by
-    rw [boundaryColumns_leanIsa]; exact hi5
+    rw [boundaryColumns_leanIsa]; exact hi4
   have hbc := List.getElem_of_eq (boundaryColumns_leanIsa prog s) hiL
   -- The type inferred: stated, it makes the elaborator unfold the instance's columns.
   have hκ := (leanIsaWith_conditions prog s fl).κ_le_of_boundaryColumn (List.getElem_mem hiL)

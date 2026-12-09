@@ -35,7 +35,8 @@ record per permutation entry (`Dec.kinds`). An entry `(t, u)` is read as follows
   answer `x`'s seeding and `t` is its permutation input (`rootAt`), `u` is the seed: the state at
   `x`'s root history (`rootStep`, when that history is a root of the program, `RootOk`).
 * **A permutation of the sponge.** Otherwise, if the capacity of `t` is decoded at a history `h`
-  and position `pos`, the waiting scalars of `t` (`parsePending`) are consumed from there
+  and position `pos`, the waiting scalars read off the lanes `t` adds to the state with that
+  capacity (`blockIn`, `parsePending`) are consumed from there
   (`consume`): a scalar of tag `1` at a `read` node is the prover's scalar; at a `commit` node the
   root's first half, and at a `half` position its second half, which completes the commitment,
   recorded with the word extracted for the root from the hash entries *before* this one
@@ -289,10 +290,10 @@ record, and the decoding of the output as a function of the output. -/
 noncomputable def stepF (ℓ : Log) (δ : Dec) (t : KeccakState) : Shape × (KeccakState → Option Info) :=
   match rootAt σ ℓ t with
   | some x => rootStep P (σ.root x)
-  | none => match δ.info (capOf t) with
-    | some (h, pos) =>
-      decodeAt (consume (extract (lookH ℓ)) h pos (parsePending t)) (parsePending t)
-    | none => (.none, fun _ ↦ none)
+  | none => match δ.info (capOf t), blockIn ℓ t with
+    | some (h, pos), some b =>
+      decodeAt (consume (extract (lookH ℓ)) h pos (parsePending b)) (parsePending b)
+    | _, _ => (.none, fun _ ↦ none)
 
 /-- Record a decoding at the capacity `c`, if there is one. -/
 def setInfo (f : (Fin 9 → UInt64) → Option Info) (c : Fin 9 → UInt64) :
@@ -553,7 +554,7 @@ theorem stepF_ok_of (ℓ : Log) (δ : Dec) (t : KeccakState)
         fun _ i hi ↦ by cases hi; exact ⟨hr.1, after_nodeAt hr⟩⟩
     · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
   · split
-    · rename_i h pos hinfo
+    · rename_i h pos _ hinfo _
       exact decodeAt_ok (consume_ok (fun r ht w ↦ wellShaped_extract _ r ht w) _ h pos
         (hδ _ _ hinfo))
     · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
@@ -629,7 +630,7 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 /-! ### Freshness -/
 
 /-- The input of a squeeze from the state `d` with no scalar waiting. -/
-def sqIn (d : KeccakState) : KeccakState := duplexOf (capOf d) []
+def sqIn (d : KeccakState) : KeccakState := xorState d (blockOf [])
 
 /-- The freshness of a permutation answer: no permutation input of the log carries its
 capacity. -/
@@ -639,7 +640,7 @@ def Fresh (ℓ : Log) (u : KeccakState) : Prop := ∀ y ∈ fIns ℓ, capOf y �
 theorem lookF_sqIn_of_fresh {ℓ : Log} {u : KeccakState} (hu : Fresh ℓ u) : lookF ℓ (sqIn u) = none := by
   rw [lookF, lookR_eq_none_iff]
   intro hm
-  exact hu _ hm (by simp [sqIn])
+  exact hu _ hm (capOf_xorState_blockOf u (by simp))
 
 theorem fIns_append_inr (ℓ : Log) (s u : KeccakState) : fIns (ℓ ++ [.inr (s, u)]) = fIns ℓ ++ [s] := by
   simp [fIns]

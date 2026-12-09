@@ -3,8 +3,6 @@ module
 public import LeanVM.Ram.Price.Decoder.LinkRead
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkKit
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main
 
 /-!
 # The decoder's readers within their bounds: the coverage table
@@ -485,13 +483,13 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 /-- **The coverage table's `n` marks**, each read and its logarithm taken, each within `cM`. -/
 theorem marksR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) {n cM : ℕ}
     (hn : n < 2 ^ 64)
-    (hM : ∀ x ∈ wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0) n, dlRC.price d dl₀ pdl₀ (x.limb 0) ≤ cM) :
+    (hM : ∀ x ∈ wordsFromR d L ((mw T d L 57).limb 0) n, dlRC.price d dl₀ pdl₀ (x.limb 0) ≤ cM) :
     Auto.LeanVM.Guest.DecodeR.marksR.c0.price T d L dl₀ pdl₀ n ≤
       n * (cW + cM + 1200) + cW + 13000 := by
-  have h1 := mw_le h hT (k := val% «main» "cover") (by omega)
-  have h2 := wordsFromR_le h n ((mw T d L (val% «main» "cover")).limb 0) hn
-  have h3 := gLogList_le_of (wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0) n) hM
-  have hl : (gLogList d dl₀ (wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0) n)).length = n := by
+  have h1 := mw_le h hT (k := 57) (by omega)
+  have h2 := wordsFromR_le h n ((mw T d L 57).limb 0) hn
+  have h3 := gLogList_le_of (wordsFromR d L ((mw T d L 57).limb 0) n) hM
+  have hl : (gLogList d dl₀ (wordsFromR d L ((mw T d L 57).limb 0) n)).length = n := by
     rw [gLogList_eq, List.length_map, length_wordsFromR]
   rw [length_wordsFromR] at h3
   rw [Auto.LeanVM.Guest.DecodeR.marksR.c0.price_eq, hl]
@@ -503,7 +501,7 @@ theorem marksR_getD_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K
     (n i : ℕ) : (marksR T d L dl₀ n).getD i 0 < 2 ^ 64 := by
   unfold marksR
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray]
-  rcases h : (gLogList d dl₀ (wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0) n))[i]? with _ | x
+  rcases h : (gLogList d dl₀ (wordsFromR d L ((mw T d L 57).limb 0) n))[i]? with _ | x
   · simp
   · rw [gLogList_eq] at h
     obtain ⟨y, -, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? h)
@@ -513,7 +511,7 @@ theorem marksR_getD_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K
 words `22` and `23`), each mark's logarithm within `cM`, each region sorted in `O(len·B)`,
 `B = log₂ N + 1`. -/
 theorem regionsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) {cM : ℕ}
-    (hM : ∀ x ∈ wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0)
+    (hM : ∀ x ∈ wordsFromR d L ((mw T d L 57).limb 0)
         (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)),
       dlRC.price d dl₀ pdl₀ (x.limb 0) ≤ cM) :
     regionsRC.price T d L dl₀ pdl₀ ≤

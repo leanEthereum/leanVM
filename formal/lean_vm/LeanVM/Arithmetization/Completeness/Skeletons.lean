@@ -27,8 +27,10 @@ namespace LeanVM.Semantics
 
 open LeanVM.Parameters
 
-/-- The skeleton of a table row: the program counter and frame pointer it is stepped from, and the
-instruction fetched there. -/
+/-- The skeleton of a table row: the program counter and frame pointer it is stepped from, the
+instruction fetched there, and for a `KECCAK` its position in the `KECCAK` table, the state the
+row before it leaves and its hinted value (`keccakRow?`); the last three are read by no other
+row. -/
 structure Skel where
   /-- The program counter of the state. -/
   pc : K
@@ -36,14 +38,48 @@ structure Skel where
   fp : K
   /-- The instruction fetched at `pc`. -/
   ins : LeanIsaInstruction
+  /-- A `KECCAK`'s position in the `KECCAK` table. -/
+  pos : ℕ := 0
+  /-- The state the row before a `KECCAK`'s leaves. -/
+  prev : KeccakState := zeroState
+  /-- A `KECCAK`'s hinted value. -/
+  hint : Vector UInt8 18 := Vector.replicate 18 0
 
 /-- The state a skeleton is stepped from. -/
 def Skel.regs (s : Skel) : Registers K := ⟨s.pc, s.fp⟩
 
+/-- The outputs of the `KECCAK` rows `rows`, from position `p` on, the first after `prev`, as
+`KeccakRowsHold` checks them, up to the first row that fails. -/
+noncomputable def keccakOutputs (prog : LeanIsaProgram) (read : K → Option E) :
+    ℕ → KeccakState → List (Registers K × Vector UInt8 18) → List KeccakState
+  | _, _, [] => []
+  | p, prev, (r, v) :: rows =>
+    match keccakRow? prog read p prev v r with
+    | some out => out :: keccakOutputs prog read (p + 1) out rows
+    | none => []
+
+/-- The state the row before position `p` of the `KECCAK` table leaves: the zero state at `0`. -/
+noncomputable def Execution.keccakPrev {prog : LeanIsaProgram} (t : Execution prog) (p : ℕ) :
+    KeccakState :=
+  (zeroState :: keccakOutputs prog t.memory.read 0 zeroState t.keccakRows).getD p zeroState
+
+/-- The hinted value of position `p` of the `KECCAK` table, zero past it. -/
+def Execution.keccakHintAt {prog : LeanIsaProgram} (t : Execution prog) (p : ℕ) :
+    Vector UInt8 18 :=
+  ((t.keccakRows[p]?).map (·.2)).getD (Vector.replicate 18 0)
+
+/-- The skeleton of the state `r` with the instruction `ins` fetched there: a `KECCAK`'s position is
+the index of `r` among the `KECCAK` table's registers, and its previous state and hinted value the
+table's. -/
+noncomputable def Execution.skelOf {prog : LeanIsaProgram} (t : Execution prog) (r : Registers K)
+    (ins : LeanIsaInstruction) : Skel :=
+  let p := (t.keccakRows.map (·.1)).idxOf r
+  ⟨r.pc, r.fp, ins, p, t.keccakPrev p, t.keccakHintAt p⟩
+
 /-- The skeletons of the run: the states stepped from, the final state dropped, each with the
 instruction fetched there. -/
 noncomputable def Execution.runSkels {prog : LeanIsaProgram} (t : Execution prog) : List Skel :=
-  t.regs.dropLast.filterMap fun r ↦ (prog.fetch r.pc).map fun ins ↦ ⟨r.pc, r.fp, ins⟩
+  t.regs.dropLast.filterMap fun r ↦ (prog.fetch r.pc).map (t.skelOf r)
 
 /-- The rows of table `op` among the skeletons: those whose instruction has its opcode. -/
 def Skel.onTable (op : Opcode) (l : List Skel) : List Skel :=
@@ -69,7 +105,7 @@ theorem Execution.count_runSkels {prog : LeanIsaProgram} (t : Execution prog) (o
     cases hf : prog.fetch r.pc with
     | none => simpa [List.filterMap_cons, List.filter_cons, hf] using ih
     | some ins =>
-      by_cases ho : ins.opcode = op <;> simp [hf, ho, ih]
+      by_cases ho : ins.opcode = op <;> simp [hf, ho, ih, Execution.skelOf]
 
 /-- No table has more rows than the run has steps. -/
 theorem Execution.runRows_le_steps {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K}

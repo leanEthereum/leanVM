@@ -28,7 +28,7 @@ public import LeanVM.Guest.B1.Whir.Calls
 An arm `open_stacked__L{m}` at the rate `ri` runs the body `osBody (osCfgR m ri)` (its levels the
 rate's rows). Each level dispatches on the rate's selector into three helpers, which the lift
 places by their own placed statements: `level_positions` (the first word and the sponge's
-capacity, the queries' cells, the window table), `level_queries` (`λ`,
+token, the queries' cells, the window table), `level_queries` (`λ`,
 `0` at the final level, the round coefficients, the high part, the queries' cells, `zeros`, the
 window table), and, at a non-final level, `level_residual` (the queries' cells, the row of `basis_d`, the
 high part, `μ`). `osLpCallOf c l`, `osLqCallOf c l`, `osLrCalls c`: those dispatches' arguments
@@ -40,8 +40,8 @@ configuration `c`:
 * `own`: the buffers' words in allocation order, of their sizes (`osSizesL`), the point buffers'
   `pt`, `pt1`; the queries' windows' pointers (the queries' cells from `qWins` to `qMark`) are not
   read (the decoders write them);
-* per level `l`: `level_positions`' first word `w0 l` and capacity `capL l`, the positions the
-  decoders store (`posW`); `level_queries`' `λ`, its hinted cap and flags (`capW`, `flW`) checked
+* per level `l`: `level_positions`' first word `w0 l`, the sponge's state `S l` its squeezes start
+  from and its token `tok l`, the positions the decoders store (`posW`); `level_queries`' `λ`, its hinted cap and flags (`capW`, `flW`) checked
   to the level's root (`caps`), its `nd l` distinct positions in increasing order (`ops`, each
   with the query that opens it, its row and its siblings below the cap, tied to the one before
   it, `ties`), its repeats (`reps`), which with the openers are every query once (`cover`), the
@@ -55,7 +55,7 @@ configuration `c`:
 * **the body**: at every base and every memory `rd0` defined below `2^11`, values on which the body
   before its return holds for every callee relation `C` and memory satisfying `OsHA` (the words at
   the cursor, the window table, the buffers, every named callee's meaning on loads fixed by those
-  memories, `C` true on the helpers) and agreeing with `rd0` where the inline grinds' range checks
+  memories, `C` true on the helpers, a free reader) and agreeing with `rd0` where the inline grinds' range checks
   read (`LowAgree`), returning `[tgt, PT, PT1, inn, res]`, allocating the buffers at their bases, the
   helpers' dispatches at their honest values (`OsHelperVals`), the inline grinds' windows exact (`WinEx`).
 -/
@@ -109,13 +109,13 @@ def osLvSt (c : OsCfg) (l : ℕ) : OsSt := (osLevels c 0 (c.levels.take l) (osHe
 def osPosSt (c : OsCfg) (l : ℕ) : OsSt :=
   let lv := osLvA c l
   let rt := osRates c l (osLvSt c l)
-  let f := osRounds c true lv.foldsOff lv.folds rt.2
+  let f := osRounds c lv.foldsOff lv.folds rt.2
   (osQGrind (if l = c.yrLevel then osFinalMsg c lv f.2 else osCommit c l lv f.2).2).2
 
 /-- Level `l`'s dispatch into `level_positions`: its arguments and returns. -/
 def osLpCallOf (c : OsCfg) (l : ℕ) : List V × List V :=
   let s := osPosSt c l
-  ((s.word0 :: s.fs ++ [s.lp, osTabs, (s.rts.getLast?.getD []).getD 1 0]).map V.n, osRun s.k 5)
+  ([s.word0, s.tok, s.lp, osTabs, (s.rts.getLast?.getD []).getD 1 0].map V.n, [.n s.k])
 
 /-- Level `l`'s dispatch into `level_queries`: its arguments and returns. -/
 def osLqCallOf (c : OsCfg) (l : ℕ) : List V × List V :=
@@ -219,7 +219,7 @@ def osSlowRetA (c : OsCfg) (own : List (List E)) (l : ℕ) (lam z : E) : E :=
 
 /-- **The memory holds the buffers** at the base `b`, but the queries' windows' pointers (the
 queries' cells from `qWins` to `qMark`, which the decoders write). -/
-def OsMemA (rd : Reader) (c : OsCfg) (b : ℕ) (own : List (List E)) : Prop :=
+def OsMemA (rd : K → Option E) (c : OsCfg) (b : ℕ) (own : List (List E)) : Prop :=
   ∀ j < (osSizesL c).length, ∀ i < (osOwnA own j).length,
     ¬ (j = osIxQposA ∧ qWins ≤ i ∧ i < qMark) →
       LoadHolds rd (osPtrA c b j) i ((osOwnA own j).getD i 0)
@@ -230,28 +230,30 @@ def OsFixedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : Li
   ∀ q ∈ K.spec, ∃ ws : List E, ws.length = q.2 ∧ ∀ rd', ReadsAt rd' cur xs → WinTabs rd' tabs →
     OsMemA rd' c b own → ReadsAt rd' (a.getD q.1 0) ws
 
-/-- **The callee relation and memory the body holds on.** -/
+/-- **The callee relation and memory the body holds on**: a free reader (its `KECCAK` atoms hold of
+any words). -/
 def OsHA (C : CallRel) (rd : Reader) (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E)
     (xs : List E) : Prop :=
-  ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own ∧
+  rd = Reader.freeOf rd.read ∧ ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own ∧
     (∀ f K, osKindOf f = some K → ∀ a r, K.Pre rd a r → OsFixedA c b own cur tabs xs K a → C f a r) ∧
     ∀ f a r, osKindOf f = none → C f a r
 
-/-- The per-level data the helpers' dispatches carry. -/
+/-- The per-level data the helpers' dispatches carry: the first query word, the sponge's state its
+squeezes start from, `λ`, `μ`. -/
 structure OsLvData where
   w0 : E
-  capL : List E
+  S : KeccakState
   lam : E
   mu : E
 
 /-- **The helpers' dispatches at their honest values** under `σ'`, the buffers at `b`, level 0's
-`z` zero lanes. -/
+`z` zero lanes; `level_positions` given a token, any word, and returning it. -/
 def OsHelperVals (c : OsCfg) (b : ℕ) (tabs : E) (own : List (List E)) (D : ℕ → OsLvData) (z : ℕ)
     (σ' : Val) : Prop :=
   ∀ l < c.levels.length,
-    (osLpCallOf c l).1.map σ' = (D l).w0 :: (D l).capL ++
-      [osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff, tabs, gen ^ (osLvA c l).squeezes] ∧
-    (osLpCallOf c l).2.map σ' = ((⟨(D l).capL, []⟩ : Fs).squeezeN ((osLvA c l).squeezes - 1)).2.cap ∧
+    (∃ t, (osLpCallOf c l).1.map σ' = [(D l).w0, t,
+      osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff, tabs, gen ^ (osLvA c l).squeezes] ∧
+      (osLpCallOf c l).2.map σ' = [t]) ∧
     (osLqCallOf c l).1.map σ' =
       [if l = c.yrLevel then 0 else (D l).lam,
         osPtrA c b osIxCoefsA * gen ^ (2 * (osLvA c l).foldsOff), osHsPtrA c b l,
@@ -306,11 +308,10 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   own_pt : osOwnA own (osIxPtA c) = pt
   own_pt1 : osOwnA own (osIxPt1A c) = pt1
   D : ℕ → OsLvData
-  capL_len : ∀ l < c.levels.length, (D l).capL.length = 5
   /-- The positions the decoders store: squeeze `j`'s position `i`. -/
   posW : ∀ l < c.levels.length, ∀ j < (osLvA c l).squeezes, ∀ i < osPerA c l,
     (osOwnA own osIxQposA).getD ((osLvA c l).posOff + j * osPerA c l + i) 0 =
-      eOfNat (qwPosOf (osLvA c l).depth (sqSample (D l).w0 (D l).capL j) i)
+      eOfNat (qwPosOf (osLvA c l).depth (sqSample (D l).w0 (D l).S j) i)
   capW : ℕ → List E
   flW : ℕ → List E
   rounds : ℕ → List FoldRound
@@ -341,7 +342,7 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   rounds_len : ∀ l < c.levels.length, (rounds l).length = (oqSA c l).folds
   hsv_len : (hsv c.yrLevel).length = c.yrLen + (osLvA c c.yrLevel).folds
   qs_eq : ∀ l < c.levels.length, ∀ k < (osLvA c l).queries,
-    qs l k = qwPosOf (osLvA c l).depth (sqSample (D l).w0 (D l).capL (k / osPerA c l))
+    qs l k = qwPosOf (osLvA c l).depth (sqSample (D l).w0 (D l).S (k / osPerA c l))
       (k % osPerA c l)
   nd_pos : ∀ l < c.levels.length, 1 ≤ nd l
   nd_le : ∀ l < c.levels.length, nd l ≤ (osLvA c l).queries
@@ -398,12 +399,12 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
         (rounds c.yrLevel) =
       ffVal (osLvA c c.yrLevel).logCols (c.yrLen + (osLvA c c.yrLevel).folds) (c.yrLog + 1)
         (hsv c.yrLevel) (eOfNat (ops c.yrLevel j))
-  qMem : ∀ b rd, OsMemA rd c b own → ∀ l < c.levels.length,
+  qMem : ∀ b (rd : Reader), OsMemA rd c b own → ∀ l < c.levels.length,
     RoundsAt rd (osPtrA c b osIxCoefsA * gen ^ (2 * (osLvA c l).foldsOff)) (rounds l) ∧
     (l = c.yrLevel → WordsAt rd (osHsPtrA c b l) (hsv l))
   body : ∀ b, ∃ CV : List (List E), ∀ (rd0 : Reader), LowDef 11 rd0 → ∃ (kEnd : ℕ) (f : ℕ → E),
     ∀ (C : CallRel) (rd : Reader), OsHA C rd c b own cur tabs xs → LowAgree rd rd0 →
-      BlkF C rd (Val.ofArgs args) 13 kEnd f (osBodyA c) (fun σ' ↦ OsOutA c b tabs tgt inn res own D z e1 e2 σ' ∧
+      BlkF C rd (Val.ofArgs args) 9 kEnd f (osBodyA c) (fun σ' ↦ OsOutA c b tabs tgt inn res own D z e1 e2 σ' ∧
         ((osBodyA c).filterMap Stmt.callVarsS).map (·.map σ') = CV ∧ OsLoadsIn c b own cur tabs xs σ' ∧
         WinEx (osBodyA c) σ')
 

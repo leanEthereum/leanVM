@@ -113,7 +113,7 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       refine kidsFromInP_one (fun i hi ↦ hi) rfl ?_
       show RelAtInP coreProgram fs cert rd _ (fun _ ↦ False) _ _ level0RowFns[z]! _ _ _
       rw [hcargs, hcrets, getElem!_eq_getD hz']
-      exact l0Row_relAtInP (fs := fs) (cert := cert) hP l0RunOk hz (l0Fns_all z hz) hrow hzr hR
+      exact l0Row_relAtInP (fs := fs) (cert := cert) hl.free_eq hP l0RunOk hz (l0Fns_all z hz) hrow hzr hR
         h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ Or.inl hi) (x := eOfNat w.1)
         (by rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact H.pos)
         (by rw [loadHolds_mul_gen_pow, Nat.add_comm, ← hfold]; exact H.fold)

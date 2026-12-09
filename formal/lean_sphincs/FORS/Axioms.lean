@@ -13,6 +13,10 @@ of the modules it imports, and the last command would skip them.
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.h26_layered
 
+/-- info: 'FORS.Crate2.romBoundAdv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Crate2.romBoundAdv
+
 open Lean in
 run_cmd do
   let env ← getEnv

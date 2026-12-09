@@ -1,4 +1,5 @@
 import LeanVM.Arithmetization.Soundness.Theorem
+import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVMTests.Arithmetization.Completeness.Fixture
 
 /-!
@@ -83,15 +84,15 @@ theorem bad_roundtrip :
     ∃ w : EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧
         ∃ t, AssignmentRepresents w t ∧ ValidExecution jumpProg badInput t ∧ t.stepCount = 1 := by
-  obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid (by decide)
-  obtain ⟨t, hr, hv⟩ := constraintSoundness hs
+  obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid badTrace_exact (by decide)
+  obtain ⟨t, hr, hv, -⟩ := constraintSoundness hs
   refine ⟨w, hs, t, hr, hv, ?_⟩
   have himg := (assignmentRepresents_image hr).symm.trans (assignmentRepresents_image hr')
   show t.stepCount = badTrace.stepCount
-  obtain ⟨κ, img, n⟩ := t
+  obtain ⟨κ, img, n, rows⟩ := t
   obtain ⟨rfl, himg⟩ := Sigma.mk.inj himg
   obtain rfl := eq_of_heq himg
-  exact run_steps_unique hv.2 badTrace_valid.2
+  exact run_steps_unique hv.2.1 badTrace_valid.2.1
 
 /-! ## Lemma 6.3 needs its hypotheses -/
 

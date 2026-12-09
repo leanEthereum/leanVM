@@ -124,8 +124,10 @@ Steps $2$ and $3$ are unchanged: $\kbatch+7$ sumcheck rounds bind $G(\kpt)$ (\S\
 
 \paragraph{The opening.}\label{keccak:openings} The claim at depth $24$ is on the committed inputs,
 \begin{equation}\label{keccak:eq:in}
-c=\sum_{\kperm\in\cube{\kbatch}}\kpw^{\mathrm{step}}(\kperm)\sum_{o\in\cube{5}}\sum_{z<64}\kpw^{\mathrm{in}}(o,z)\;\mle{Q_z}\bigl(\kperm,o\bigr),\qquad
-\kpw^{\mathrm{step}}(i,p)=\kw_i\,\eq(r,p),\quad\kpw^{\mathrm{in}}(\ell,\,z)=\kpw_{z+64\ell},
+\begin{gathered}
+c=\sum_{\kperm\in\cube{\kbatch}}\kpw^{\mathrm{step}}(\kperm)\sum_{o\in\cube{5}}\sum_{z<64}\kpw^{\mathrm{in}}(o,z)\;\mle{Q_z}\bigl(\kperm,o\bigr),\\
+\kpw^{\mathrm{step}}(i,p)=\kw_i\,\eq(r,p),\qquad\kpw^{\mathrm{in}}(\ell,\,z)=\kpw_{z+64\ell},
+\end{gathered}
 \end{equation}
 $\kpw^{\mathrm{in}}$ being zero on slots $25$ and above. A degree-two sumcheck binds the permutation $\kperm$, low bit first (challenges $\fc^{\mathrm{step}}\in\E^{\kbatch}$), then the slot (challenges $\fc^{\mathrm{slot}}\in\E^{5}$, or $\E^{6}$ in \S\ref{keccak:segments}); the prover sends $s_0,\dots,s_{63}$ and the verifier checks the final claim against $\mle{\kpw^{\mathrm{step}}}(\fc^{\mathrm{step}})\sum_z\mle{\kpw^{\mathrm{in}}}(\fc^{\mathrm{slot}},z)\,s_z$, with $\mle{\kpw^{\mathrm{step}}}(\fc^{\mathrm{step}})=\mle{\kw}(\fc^{\mathrm{step}}_{<4})\,\eq(r,\fc^{\mathrm{step}}_{\ge4})$, leaving
 \begin{equation}\label{keccak:eq:in-claim}
@@ -158,7 +160,10 @@ I=\sum_{v<39}c'_v\,\mle{\kinw{v}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \]
 $\kpw^{\mathrm{st}}$ zero on the other slots. The first claim's in-pack weights are $\eq(r_{\mathrm{low}},\cdot)$, so their weight on the permutation $\kperm$ is $\eq((r_{\mathrm{low}},r_{\mathrm{pack}}),\kperm)$. The verifier samples $\kmix\in\E$, and the opening of \S\ref{keccak:openings} proves
 \[
-  c+\kmix\bigl(c_{\mathrm{st}}+\kmix I\bigr)=\sum_{\kperm\in\cube{\kbatch}}\sum_{\sigma\in\cube{6}}\sum_{z<64}\Bigl(\kpw^{\mathrm{step}}(\kperm)\,\kpw^{\mathrm{in}}(\sigma,z)+\eq\bigl((r_{\mathrm{low}},r_{\mathrm{pack}}),\kperm\bigr)\,\kmix\bigl(\kpw^{\mathrm{st}}(\sigma,z)+\kmix\,\kpw^{\mathrm{iw}}(\sigma,z)\bigr)\Bigr)\,\mle{Q_z}(\kperm,\sigma):
+  \begin{aligned}
+  c+\kmix\bigl(c_{\mathrm{st}}+\kmix I\bigr)&=\sum_{\kperm\in\cube{\kbatch}}\sum_{\sigma\in\cube{6}}\sum_{z<64}\Bigl(\kpw^{\mathrm{step}}(\kperm)\,\kpw^{\mathrm{in}}(\sigma,z)\\
+  &\qquad+\eq\bigl((r_{\mathrm{low}},r_{\mathrm{pack}}),\kperm\bigr)\,\kmix\bigl(\kpw^{\mathrm{st}}(\sigma,z)+\kmix\,\kpw^{\mathrm{iw}}(\sigma,z)\bigr)\Bigr)\,\mle{Q_z}(\kperm,\sigma):
+  \end{aligned}
 \]
 the same sumcheck over the permutation and the slot, the final claim checked against the same weights at $(\fc^{\mathrm{step}},\fc^{\mathrm{slot}})$, and the one set of slices \eqref{keccak:eq:in-claim} for ring switching.
 

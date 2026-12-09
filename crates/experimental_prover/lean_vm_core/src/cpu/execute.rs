@@ -533,8 +533,10 @@ pub(super) struct Run<'w> {
     /// Per-pc execution count, as an exponent of `g`.
     pub(super) bytecode_count: Vec<u32>,
     pub(super) rows: RowSet,
-    /// The states written as tokens and not yet continued, by token: the output lanes.
+    /// The states written as tokens and not yet continued, by token: their output lanes.
     pub(super) chains: FastMap<u32, Lanes>,
+    /// The next `KECCAK`'s hinted value, popped by its `KeccakFree` hint.
+    pub(super) free_value: Option<[F128; 2]>,
     /// `DBG_PROF=1`: per-pc step counts.
     prof: Option<Vec<u64>>,
 }
@@ -551,6 +553,7 @@ impl<'w> Run<'w> {
             bytecode_count: vec![0; pcs],
             rows: RowSet::new(),
             chains: FastMap::default(),
+            free_value: None,
             prof: None,
         }
     }
@@ -1040,7 +1043,7 @@ pub(super) fn walk<M: Machine>(
     let (mut pc, mut fp, mut next_free, mut steps) = (r.pc, r.fp, r.next_free, r.steps);
     let (mut streams, mut bytecode_count, mut prof) =
         (take(&mut r.streams), take(&mut r.bytecode_count), r.prof.take());
-    let mut chains = take(&mut r.chains);
+    let (mut chains, mut free_value) = (take(&mut r.chains), r.free_value.take());
     let tag = plan.tag;
     // A word read as data: a token, of high limb `tag`, is refused.
     let data = |cell: u32, v: F128| {
@@ -1057,8 +1060,6 @@ pub(super) fn walk<M: Machine>(
         mut jump,
         mut keccak,
     } = std::mem::replace(&mut r.rows, RowSet::new());
-    // A `KECCAK`'s hinted value, popped by its `KeccakFree` hint.
-    let mut free_value: Option<[F128; 2]> = None;
     let stopped = loop {
         if pc >= ending_pc {
             // The machine halts in the final STATE `(g^{B-1}, g^0)`, the one the state bus
@@ -1728,7 +1729,7 @@ pub(super) fn walk<M: Machine>(
     };
     (r.pc, r.fp, r.next_free, r.steps) = (pc, fp, next_free, steps);
     (r.streams, r.bytecode_count, r.prof) = (streams, bytecode_count, prof);
-    r.chains = chains;
+    (r.chains, r.free_value) = (chains, free_value);
     r.rows = RowSet {
         xor,
         mul,

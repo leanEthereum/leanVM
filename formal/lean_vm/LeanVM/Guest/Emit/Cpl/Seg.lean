@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Instr
+public import LeanVM.Guest.B2C.CountT
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
 
@@ -19,7 +20,8 @@ followed along the emitter's states. What the scope claims of the frame holds (`
 frame pointer cell holds `fp`, every filed `SET` its word (so the cells named `1` and `0` hold
 them, `holds_sound`), every frame address its address and its base `fp`.
 
-`Seg X L fp st st' k`: from a state whose scope holds, the code runs from `st`'s offset to `st'`'s,
+`Seg X L fp P st st' k D`: from a state whose scope holds, `P` at its offsets, the code runs from
+`st`'s offset to `st'`'s, its states satisfying `P`, its `KECCAK` steps meeting the demands `D`,
 counting the instructions emitted between them (`spanC`) and `k` more, and the scope at `st'`
 holds. Segments compose along growing states (`Seg.trans`); a `put` of an instruction that holds
 is one (`seg_put`), a passed test is none (`seg_need`).
@@ -74,13 +76,29 @@ structure ScOk (sc : Scope) : Prop where
 /-- The registers at offset `p` of the function, frame `fp`. -/
 def reg (p : ℕ) : Registers K := ⟨addressOfIndex (X.entry + p), addressOfIndex fp⟩
 
-/-- **A segment of the run**: from `st`'s offset to `st'`'s, `st`'s scope holding, counting what
-was emitted between them and `k`, `st'`'s scope holding. -/
-def Seg (st st' : St) (k : Opcode → ℕ) : Prop :=
-  ScOk X L fp st.sc → RunC guestProgram L (reg X fp st.pc) (reg X fp st'.pc) (fun op ↦ spanC st st' op + k op) ∧
-    ScOk X L fp st'.sc
+/-- **`P` holds at the offsets from `st`'s to `st'`'s.** -/
+def OwnP (P : Registers K → Prop) (st st' : St) : Prop := ∀ p, st.pc ≤ p → p < st'.pc → P (reg X fp p)
 
-variable {X L fp}
+/-- **A segment of the run**: from `st`'s offset to `st'`'s, `st`'s scope holding and `P` at the
+offsets between them (`OwnP`), counting what was emitted between them and `k`, its states satisfying
+`P`, its `KECCAK` steps meeting the demands `D`, `st'`'s scope holding. -/
+def Seg (P : Registers K → Prop) (st st' : St) (k : Opcode → ℕ) (D : List (Registers K → Prop) := []) : Prop :=
+  ScOk X L fp st.sc → OwnP X fp P st st' → RunT guestProgram L P D (reg X fp st.pc) (reg X fp st'.pc)
+    (fun op ↦ spanC st st' op + k op) ∧ ScOk X L fp st'.sc
+
+variable {X L fp} {P : Registers K → Prop}
+
+theorem OwnP.left {a b c : St} (h : OwnP X fp P a c) (g : Grows b c) : OwnP X fp P a b := by
+  obtain ⟨l, -, hl⟩ := g
+  exact fun p h1 h2 ↦ h p h1 (by omega)
+
+theorem OwnP.right {a b c : St} (h : OwnP X fp P a c) (g : Grows a b) : OwnP X fp P b c := by
+  obtain ⟨l, -, hl⟩ := g
+  exact fun p h1 h2 ↦ h p (by omega) h2
+
+theorem OwnP.congr {a b a' b' : St} (h : OwnP X fp P a b) (ha : a'.pc = a.pc) (hb : b'.pc = b.pc) :
+    OwnP X fp P a' b' :=
+  fun p h1 h2 ↦ h p (ha ▸ h1) (hb ▸ h2)
 
 theorem availSet_sound {sc : Scope} (hs : ScOk X L fp sc) {o : ℕ} {k : Imm} (h : availSet sc o k = true) :
     L.read (addressOfIndex (fp + o)) = some (immVal X k) := by
@@ -128,11 +146,12 @@ theorem fpOk_sound {sc : Scope} (hs : ScOk X L fp sc) (hm : X.main = true → fp
 
 /-! ## Segments -/
 
-theorem Seg.trans {a b c : St} {k₁ k₂ : Opcode → ℕ} (g₁ : Grows a b) (g₂ : Grows b c) (h₁ : Seg X L fp a b k₁)
-    (h₂ : Seg X L fp b c k₂) : Seg X L fp a c (fun op ↦ k₁ op + k₂ op) := by
-  intro hs
-  obtain ⟨r₁, s₁⟩ := h₁ hs
-  obtain ⟨r₂, s₂⟩ := h₂ s₁
+theorem Seg.trans {a b c : St} {k₁ k₂ : Opcode → ℕ} {D₁ D₂ : List (Registers K → Prop)} (g₁ : Grows a b)
+    (g₂ : Grows b c) (h₁ : Seg X L fp P a b k₁ D₁) (h₂ : Seg X L fp P b c k₂ D₂) :
+    Seg X L fp P a c (fun op ↦ k₁ op + k₂ op) (D₁ ++ D₂) := by
+  intro hs ho
+  obtain ⟨r₁, s₁⟩ := h₁ hs (ho.left g₂)
+  obtain ⟨r₂, s₂⟩ := h₂ s₁ (ho.right g₁)
   refine ⟨?_, s₂⟩
   have := r₁.trans r₂
   convert this using 1
@@ -140,25 +159,29 @@ theorem Seg.trans {a b c : St} {k₁ k₂ : Opcode → ℕ} (g₁ : Grows a b) (
   simp only [Pi.add_apply, spanC_trans g₁ g₂ op]
   omega
 
-theorem Seg.refl (st : St) : Seg X L fp st st 0 := by
-  intro hs
+theorem Seg.refl (st : St) : Seg X L fp P st st 0 := by
+  intro hs _
   refine ⟨?_, hs⟩
-  convert RunC.refl (prog := guestProgram) (L := L) (reg X fp st.pc) using 1
+  convert RunT.refl (prog := guestProgram) (L := L) (P := P) (reg X fp st.pc) using 1
   funext op
   simp [spanC_refl]
 
-theorem Seg.keeps {a b : St} (h : Keeps a b) (hsc : ScOk X L fp a.sc → ScOk X L fp b.sc) : Seg X L fp a b 0 := by
-  intro hs
+theorem Seg.keeps {a b : St} (h : Keeps a b) (hsc : ScOk X L fp a.sc → ScOk X L fp b.sc) : Seg X L fp P a b 0 := by
+  intro hs _
   refine ⟨?_, hsc hs⟩
   rw [show b.pc = a.pc from h.1]
-  convert RunC.refl (prog := guestProgram) (L := L) (reg X fp a.pc) using 1
+  convert RunT.refl (prog := guestProgram) (L := L) (P := P) (reg X fp a.pc) using 1
   funext op
   simp [spanC_keeps h]
 
-theorem Seg.mono {a b : St} {k k' : Opcode → ℕ} (h : Seg X L fp a b k) (hk : k = k') : Seg X L fp a b k' := hk ▸ h
+theorem Seg.mono {a b : St} {k k' : Opcode → ℕ} {D : List (Registers K → Prop)} (h : Seg X L fp P a b k D)
+    (hk : k = k') : Seg X L fp P a b k' D := hk ▸ h
 
-theorem seg_trans0 {a b c : St} (g₁ : Grows a b) (g₂ : Grows b c) (h₁ : Seg X L fp a b 0) (h₂ : Seg X L fp b c 0) :
-    Seg X L fp a c 0 :=
+theorem Seg.congrD {a b : St} {k : Opcode → ℕ} {D D' : List (Registers K → Prop)} (h : Seg X L fp P a b k D)
+    (e : D = D') : Seg X L fp P a b k D' := e ▸ h
+
+theorem seg_trans0 {a b c : St} (g₁ : Grows a b) (g₂ : Grows b c) (h₁ : Seg X L fp P a b 0) (h₂ : Seg X L fp P b c 0) :
+    Seg X L fp P a c 0 :=
   (Seg.trans g₁ g₂ h₁ h₂).mono (by funext op; rfl)
 
 theorem freshW_sc (c : ℕ) (st : St) : (freshW c st).sc = st.sc := by
@@ -182,6 +205,12 @@ theorem wDerefL_sc : ∀ (cs : List ℕ) (st : St), (wDerefL cs st).sc = st.sc
   | [], _ => rfl
   | c :: cs, st => (wDerefL_sc cs (wDeref c st)).trans (wDeref_sc c st)
 
+theorem kTok_sc (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : St) : (kTok f t st).sc = st.sc := by
+  unfold kTok
+  cases f.linked
+  · rfl
+  · exact rdC_sc _ _
+
 theorem eff_sc (e : EInstr) (st : St) : (eff e st).sc = st.sc := by
   cases e with
   | xor a b c | mul a b c =>
@@ -195,7 +224,8 @@ theorem eff_sc (e : EInstr) (st : St) : (eff e st).sc = st.sc := by
       · exact rdC_sc _ _
   | slot x f d => exact (freshW_sc _ _).trans (rdC_sc _ _)
   | jump oc od of => exact ((rdC_sc _ _).trans (rdC_sc _ _)).trans (rdC_sc _ _)
-  | keccak m0 m1 m2 m3 t b8 cap out mode => exact (wDerefL_sc _ _).trans (rdL_sc _ _)
+  | keccak m0 m1 m2 m3 m4 m5 r b8 t out imm f =>
+      exact ((wDerefL_sc _ _).trans (kTok_sc _ _ _)).trans (rdL_sc _ _)
   | fail _ => rfl
 
 theorem put_sc (e : EInstr) (st : St) :
@@ -234,28 +264,39 @@ structure CodeOk (X : Ctx) (E : List EInstr) (code : List OffsetInstruction) : P
 section
 
 variable {κ : ℕ} {X : Ctx} {L : MemoryImage κ} {fp : ℕ} {E : List EInstr} {code : List OffsetInstruction}
+  {P : Registers K → Prop} {D : List (Registers K → Prop)}
 
-/-- **An emitted non-jump that holds** is a segment. -/
-theorem seg_put (hc : CodeOk X E code) {e : EInstr} {st : St} (hs : Sfx E (put e st))
-    (hj : ∀ a b c, e ≠ .jump a b c) (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) e) :
-    Seg X L fp st (put e st) 0 := by
-  intro hsc
+/-- An emitted non-jump that holds at `st`'s offset, a `KECCAK` demanding its state. -/
+theorem seg_putD (hc : CodeOk X E code) {e : EInstr} {st : St} (hs : Sfx E (put e st))
+    (hj : ∀ a b c, e ≠ .jump a b c) (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) e)
+    (hD : NotK e ∧ D = [] ∨ (∃ m0 m1 m2 m3 m4 m5 r b8 t o imm f, e = .keccak m0 m1 m2 m3 m4 m5 r b8 t o imm f) ∧
+      D = [(· = reg X fp st.pc)]) :
+    Seg X L fp P st (put e st) 0 D := by
+  intro hsc ho
   obtain ⟨hE, -⟩ := Sfx.of_put hs
   refine ⟨?_, hsc.put e⟩
-  have r := runC_emitted (L := L) hc.pows hc.lock hc.fetch hE hj (he hsc)
+  have r := runT_emitted (L := L) hc.pows hc.lock hc.fetch hE hj (he hsc) (ho st.pc le_rfl (by rw [put_pc]; omega))
+    (D := D) (hD.imp_right fun h ↦ ⟨h.1, (· = reg X fp st.pc), h.2, rfl⟩)
   unfold reg
   rw [put_pc, ← Nat.add_assoc]
   convert r using 1
   funext op
   rw [spanC_put, Pi.zero_apply, Nat.add_zero]
 
+/-- **An emitted non-jump non-`KECCAK` that holds** is a segment. -/
+theorem seg_put (hc : CodeOk X E code) {e : EInstr} {st : St} (hs : Sfx E (put e st))
+    (hj : ∀ a b c, e ≠ .jump a b c) (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) e)
+    (hk : NotK e := by trivial) : Seg X L fp P st (put e st) 0 :=
+  seg_putD hc hs hj he (.inl ⟨hk, rfl⟩)
+
 theorem seg_push (hc : CodeOk X E code) {e : EInstr} {st : St} (hs : Sfx E (Emit.push e st))
-    (hj : ∀ a b c, e ≠ .jump a b c) (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) e) :
-    Seg X L fp st (Emit.push e st) 0 := by
-  intro hsc
+    (hj : ∀ a b c, e ≠ .jump a b c) (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) e)
+    (hk : NotK e := by trivial) : Seg X L fp P st (Emit.push e st) 0 := by
+  intro hsc ho
   obtain ⟨hE, -⟩ := Sfx.of_push hs
   refine ⟨?_, hsc⟩
-  have r := runC_emitted (L := L) hc.pows hc.lock hc.fetch hE hj (he hsc)
+  have r := runT_emitted (L := L) hc.pows hc.lock hc.fetch hE hj (he hsc)
+    (ho st.pc le_rfl (by show st.pc < st.pc + 1; omega)) (D := []) (.inl ⟨hk, rfl⟩)
   unfold reg
   rw [show (Emit.push e st).pc = st.pc + 1 from rfl, ← Nat.add_assoc]
   convert r using 1
@@ -264,7 +305,7 @@ theorem seg_push (hc : CodeOk X E code) {e : EInstr} {st : St} (hs : Sfx E (Emit
 
 /-- A test passed is the empty segment. -/
 theorem seg_need {b : Bool} {why : ℕ} {st fin : St} (hg : Grows (need b why st) fin) (hn : NoFail fin) :
-    Seg X L fp st (need b why st) 0 := by
+    Seg X L fp P st (need b why st) 0 := by
   rw [need_eq hg hn]; exact Seg.refl st
 
 /-- Filing an instruction under `c`. -/
@@ -277,30 +318,31 @@ theorem ScOk.setAvail {st : St} {c : ℕ} {i : EInstr} (h : ScOk X L fp st.sc)
   · exact hi o k hi'.symm
   · exact h.av c' o k hc
 
-theorem seg_setAvail {a b : St} {k : Opcode → ℕ} {c : ℕ} {i : EInstr} (h : Seg X L fp a b k)
+theorem seg_setAvail {a b : St} {k : Opcode → ℕ} {c : ℕ} {i : EInstr} (h : Seg X L fp P a b k D)
     (hi : ScOk X L fp b.sc → ∀ o k, i = .set o k → L.read (addressOfIndex (fp + o)) = some (immVal X k)) :
-    Seg X L fp a (Emit.setAvail c i b) k := by
-  intro hs
-  obtain ⟨r, s⟩ := h hs
+    Seg X L fp P a (Emit.setAvail c i b) k D := by
+  intro hs ho
+  obtain ⟨r, s⟩ := h hs ho
   exact ⟨r, s.setAvail (hi s)⟩
 
 /-- A segment stays one when its last state files an instruction (a `SET` only if its cell holds the
 value it sets), or files nothing. -/
-theorem seg_fileUnless {a b : St} {k : Opcode → ℕ} (u : Bool) {c : ℕ} {i : EInstr} (h : Seg X L fp a b k)
+theorem seg_fileUnless {a b : St} {k : Opcode → ℕ} (u : Bool) {c : ℕ} {i : EInstr} (h : Seg X L fp P a b k D)
     (hi : ScOk X L fp b.sc → ∀ o k, i = .set o k → L.read (addressOfIndex (fp + o)) = some (immVal X k)) :
-    Seg X L fp a (Emit.fileUnless u c i b) k := by
+    Seg X L fp P a (Emit.fileUnless u c i b) k D := by
   cases u
   · exact seg_setAvail h hi
   · exact h
 
 /-- Filing a bound: the run and the scope's `SET`s and addresses unchanged. -/
-theorem seg_fileBnd {a b : St} {k : Opcode → ℕ} {c n : ℕ} (h : Seg X L fp a b k) : Seg X L fp a (fileBnd c n b) k := by
-  intro hs
-  obtain ⟨r, s⟩ := h hs
+theorem seg_fileBnd {a b : St} {k : Opcode → ℕ} {c n : ℕ} (h : Seg X L fp P a b k D) :
+    Seg X L fp P a (fileBnd c n b) k D := by
+  intro hs ho
+  obtain ⟨r, s⟩ := h hs ho
   exact ⟨r, ⟨s.self, s.av, s.addr⟩⟩
 
-theorem seg_fileRange {a b : St} {k : Opcode → ℕ} {x c : ℕ} (h : Seg X L fp a b k) :
-    Seg X L fp a (fileRange X x c b) k := by
+theorem seg_fileRange {a b : St} {k : Opcode → ℕ} {x c : ℕ} (h : Seg X L fp P a b k D) :
+    Seg X L fp P a (fileRange X x c b) k D := by
   unfold fileRange
   split
   · cases Nat.blt _ (2 ^ 32)
@@ -309,7 +351,7 @@ theorem seg_fileRange {a b : St} {k : Opcode → ℕ} {x c : ℕ} (h : Seg X L f
   · exact h
 
 theorem seg_filePost {a : St} {k : Opcode → ℕ} (r : ℕ) (cs : List ℕ) :
-    ∀ (ps : List (ℕ × ℕ)) {b : St}, Seg X L fp a b k → Seg X L fp a (filePost r cs ps b) k
+    ∀ (ps : List (ℕ × ℕ)) {b : St}, Seg X L fp P a b k D → Seg X L fp P a (filePost r cs ps b) k D
   | [], _, h => h
   | p :: ps, b, h => by
     rw [filePost_cons]
@@ -318,7 +360,8 @@ theorem seg_filePost {a : St} {k : Opcode → ℕ} (r : ℕ) (cs : List ℕ) :
     · exact h
     · exact seg_fileBnd h
 
-theorem seg_copyBnd {a b : St} {k : Opcode → ℕ} {d s : ℕ} (h : Seg X L fp a b k) : Seg X L fp a (copyBnd d s b) k := by
+theorem seg_copyBnd {a b : St} {k : Opcode → ℕ} {d s : ℕ} (h : Seg X L fp P a b k D) :
+    Seg X L fp P a (copyBnd d s b) k D := by
   unfold copyBnd
   split
   · exact seg_fileBnd h

@@ -276,19 +276,17 @@ instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFin
 instance : MachineEncoding DerefMode where
   encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
 
-instance : MachineEncoding KeccakOutputCells where
-  encodeValue | .one => .constructor 0 [] | .two => .constructor 1 [] | .all => .constructor 2 []
+instance : MachineEncoding KeccakFlagBits := ⟨fun f ↦ .constructor 0 [encodeValue f.odd,
+  encodeValue f.w0, encodeValue f.w1, encodeValue f.trunc, encodeValue f.more, encodeValue f.cont,
+  encodeValue f.kp, encodeValue f.start, encodeValue f.chain, encodeValue f.nodeL,
+  encodeValue f.nodeR, encodeValue f.shift, encodeValue f.dig, encodeValue f.sw,
+  encodeValue f.enc]⟩
 
-instance : MachineEncoding KeccakWindow where
-  encodeValue
-    | .plain k => .constructor 0 [encodeValue k]
-    | .padded k => .constructor 1 [encodeValue k]
+/-- A `KECCAK`'s flags: their bits (the proof of validity dropped). -/
+instance : MachineEncoding KeccakFlags := ⟨fun f ↦ .constructor 0 [encodeValue f.toKeccakFlagBits]⟩
 
-instance : MachineEncoding KeccakMode where
-  encodeValue
-    | .cells i o n => .constructor 0 [encodeValue i, encodeValue o, encodeValue n]
-    | .window i wd w => .constructor 1 [encodeValue i, encodeValue wd, encodeValue w]
-    | .place wd w => .constructor 2 [encodeValue wd, encodeValue w]
+instance : MachineEncoding (Registers K) := ⟨fun r ↦ .constructor 0 [encodeValue r.pc,
+  encodeValue r.fp]⟩
 
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue
@@ -297,9 +295,9 @@ instance : MachineEncoding LeanIsaInstruction where
     | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
     | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om t b c o m =>
-      .constructor 5 [encodeFiniteFunction om, encodeValue t, encodeValue b, encodeValue c,
-        encodeValue o, encodeValue m]
+    | .keccak om r b t o i f =>
+      .constructor 5 [encodeValue om, encodeValue r, encodeValue b, encodeValue t, encodeValue o,
+        encodeValue i, encodeValue f]
 
 instance : MachineEncoding Semantics.LeanIsaProgram :=
   ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩
@@ -309,7 +307,8 @@ instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o
 
 instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
   ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
-    encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
+    encodeFiniteFunction execution.memory, encodeValue execution.stepCount,
+    encodeValue execution.keccakRows]⟩
 
 end
 
@@ -376,7 +375,8 @@ instance : MachineEncoding BatchingHints :=
 
 instance : MachineEncoding NodeWitness :=
   ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
-    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]⟩
+    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints,
+    encodeValue w.xmssOtherCells, encodeValue w.sphincsOtherCells]⟩
 
 instance : MachineEncoding Decoding :=
   ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.iv, encodeValue decoding.statement,

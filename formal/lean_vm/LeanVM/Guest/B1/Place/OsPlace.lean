@@ -45,21 +45,24 @@ theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}
   classical
   by_contra hn
   simp only [not_exists, not_and] at hn
-  let rd2 : Reader := fun B => if B = A then some (v + 1) else rd B
-  have hlow2 : LowDef κ rd2 := fun i hi => by
-    simp only [rd2]; split
+  let m2 : K → Option E := fun B => if B = A then some (v + 1) else rd B
+  let rd2 : Reader := Reader.freeOf m2
+  have hlow2 : LowDef κ rd2 := ⟨rfl, fun i hi => by
+    show (m2 (addressOfIndex i)).isSome
+    simp only [m2]; split
     · rfl
-    · exact hlow i hi
+    · exact hlow i hi⟩
   have hL2 : MemL rd2 M := by
     intro q hq k hk
     refine ⟨(hL q hq k hk).1, ?_⟩
     rw [Main.addr_ofK]
     have hne : addressOfIndex (q.1 + k) ≠ A := fun he
         => hn (q.1 + k) he.symm ⟨q, hq, by omega, by omega⟩
-    simp only [rd2, hne, ↓reduceIte]
+    show m2 _ = _
+    simp only [m2, hne, ↓reduceIte]
     rw [← Main.addr_ofK]; exact (hL q hq k hk).2
-  have := hall rd2 hlow2 hL2
-  simp only [rd2, ↓reduceIte, Option.some.injEq] at this
+  have : m2 A = some v := hall rd2 hlow2 hL2
+  simp only [m2, ↓reduceIte, Option.some.injEq] at this
   exact one_ne_zero (by linear_combination this : (1 : E) = 0)
 
 theorem os_bases_getD : ∀ (b : ℕ) (sizes : List ℕ) (j : ℕ), j < sizes.length →

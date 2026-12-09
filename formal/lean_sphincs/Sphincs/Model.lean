@@ -19,9 +19,8 @@ presentation only:
 
 * the model numbers the layers from the top (`lay = 0` the top layer, the address's layer word
   `2 - lay`), the statement from the bottom as the crate does (`toLayer`);
-* the model's address has a 96-bit tree word, the statement's a zero word and a 64-bit tree
-  (`treeBytes_eq`: the same bytes below `2^64`), and the model places a FORS node index past its
-  tree's width above `2^31`, which no algorithm computes;
+* the model gives a FORS node outside its tree's level, which no algorithm computes, an address of
+  its own (`FORS.forsNodeFields`); on the others the two addresses agree (`InRange`);
 * the model's digest packs the index and the FORS leaves into one bit vector, the statement reads
   them off the digest's bytes (`digestIndex_eq`, `digestLeaves_eq`).
 -/
@@ -37,27 +36,6 @@ trees of height 10, `N = 1,182,000,000`. -/
 abbrev params : FORS.Params := .layered 26 3 8 28 10 1182000000
 
 attribute [local instance] params
-
-/-! ## Bytes -/
-
-/-- **The tree word**: the model's 96-bit tree word is the statement's zero word and 64-bit tree,
-below `2^64`. -/
-theorem treeBytes_eq (tree : ℕ) (htree : tree < 2 ^ 64) :
-    FORS.bytesBE 12 (BitVec.ofNat 96 tree) =
-      bigEndianBytes 4 0 ++ bigEndianBytes 8 (BitVec.ofNat 64 tree) := by
-  have h64 : tree < 18446744073709551616 := by simpa using htree
-  have h96 : tree < 79228162514264337593543950336 := by omega
-  simp only [FORS.bytesBE, bigEndianBytes, List.ofFn_succ, List.ofFn_zero]
-  simp only [List.cons_append, List.nil_append, List.cons.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;> congr 1 <;>
-    apply BitVec.eq_of_toNat_eq <;>
-    simp only [BitVec.extractLsb'_toNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow] <;>
-    simp only [Fin.val_succ, Fin.val_zero, Nat.reduceAdd, Nat.reduceSub, Nat.reduceMul,
-      Nat.reducePow, Nat.mod_eq_of_lt h96, Nat.mod_eq_of_lt h64]
-  -- the zero word's four bytes
-  all_goals
-    rw [Nat.div_eq_of_lt (by omega)]
-    simp
 
 /-! ## Layers, indices and addresses -/
 
@@ -94,25 +72,29 @@ theorem leafIndexAt_eq (index : FORS.Index) (lay : FORS.Layer) :
   apply Fin.ext
   fin_cases lay <;> rfl
 
-/-- **An address's bytes**: the model's fields, the tree below `2^64`, are the statement's address
-of the type whose word is the model's tag. -/
-theorem fieldBytes_tweakFields (addressType : AddressType) (layer tree keyPair height index : ℕ)
-    (htree : tree < 2 ^ 64) :
-    FORS.fieldBytes (FORS.tweakFields addressType.word layer tree keyPair height index) =
-      (makeAddress layer tree addressType keyPair height index).toBytes := by
-  simp only [FORS.fieldBytes, FORS.tweakFields, Address.toBytes, makeAddress,
-    treeBytes_eq tree htree, List.append_assoc]
+/-- **An address's bytes**: the model's fields are the statement's address of the type whose word
+is the model's type. -/
+theorem adrsBytes_makeAdrs (addressType : AddressType) (layer tree keyPair word2 word3 : ℕ) :
+    FORS.adrsBytes (FORS.makeAdrs layer tree addressType.word keyPair word2 word3) =
+      (makeAddress layer tree addressType keyPair word2 word3).toBytes := by
+  cases addressType <;> rfl
+
+/-- A model FORS instance's address is the statement's: the bottom key's tree and leaf. -/
+theorem adrsBytes_forsFields (addressType : AddressType) (index : FORS.Index) (word2 word3 : ℕ) :
+    FORS.adrsBytes (FORS.forsFields addressType.word index word2 word3) =
+      (forsAddress addressType index word2 word3).toBytes := by
+  have hleaf : index.val % 2 ^ FORS.bottomHeight = index.val / 2 ^ (8 * 0) % 2 ^ 8 := by
+    rw [Nat.mul_zero, pow_zero, Nat.div_one]
+    rfl
+  refine (adrsBytes_makeAdrs addressType 0 _ _ word2 word3).trans ?_
+  rw [hleaf]
   rfl
 
-/-- A model hash domain whose FORS node lies in its tree, as every algorithm's does. -/
+/-- A model hash domain whose FORS node lies in its tree's level, as every algorithm's does: there
+the model's address is the statement's. -/
 def InRange : FORS.HashDomain → Prop
-  | .chain .. => True
-  | .leaf .. => True
-  | .node .. => True
-  | .encoding .. => True
-  | .forsLeaf .. => True
-  | .forsNode _ _ level node => node.val < 2 ^ (10 - (level.val + 1))
-  | .forsRoots _ => True
+  | .forsNode _ _ level node => node.val < 2 ^ (FORS.forsHeight - (level.val + 1))
+  | _ => True
 
 /-- A model hash domain as the statement's: the layer reversed, a FORS level as its height. -/
 def toDomain : FORS.HashDomain → HashDomain
@@ -124,62 +106,45 @@ def toDomain : FORS.HashDomain → HashDomain
   | .forsNode index forsTree level node => .forsNode index forsTree (level.val + 1) node.val
   | .forsRoots index => .forsRoots index
 
-theorem forsTree_lt (index : FORS.Index) : index.val / 2 ^ FORS.bottomHeight < 2 ^ 64 := by
-  have := index.isLt; change _ < 2 ^ 26 at this
-  exact lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
-
-theorem treeOfIndex_zero (index : FORS.Index) :
-    (treeOfIndex 0 index).val = index.val / 2 ^ FORS.bottomHeight := rfl
-
-theorem leafOfIndex_zero (index : FORS.Index) :
-    (leafOfIndex 0 index).val = index.val % 2 ^ FORS.bottomHeight := by
-  show index.val / 2 ^ 0 % 2 ^ 8 = index.val % 2 ^ 8
-  simp
+theorem layerByte_eq (lay : FORS.Layer) : FORS.layerByte lay = (toLayer lay).val := rfl
 
 /-- **The same address bytes**, for a domain in range. -/
-theorem fieldBytes_hashDomainFields (domain : FORS.HashDomain) (h : InRange domain) :
-    FORS.fieldBytes (FORS.hashDomainFields domain) =
+theorem adrsBytes_hashDomainFields (domain : FORS.HashDomain) (h : InRange domain) :
+    FORS.adrsBytes (FORS.hashDomainFields domain) =
       (hashDomainFields (toDomain domain)).toBytes := by
   cases domain with
-  | chain lay tree leaf chainIndex step =>
-    exact fieldBytes_tweakFields .wotsHash _ _ _ _ _ (lt_trans tree.isLt (by decide))
-  | leaf lay tree leaf =>
-    exact fieldBytes_tweakFields .wotsPublicKey _ _ _ _ _ (lt_trans tree.isLt (by decide))
-  | node lay tree level nodeIndex =>
-    exact fieldBytes_tweakFields .tree _ _ _ _ _ (lt_trans tree.isLt (by decide))
-  | encoding lay tree leaf =>
-    exact fieldBytes_tweakFields .wotsEncoding _ _ _ _ _ (lt_trans tree.isLt (by decide))
+  | chain lay tree leaf chainIndex step => exact adrsBytes_makeAdrs .wotsHash _ _ _ _ _
+  | leaf lay tree leaf => exact adrsBytes_makeAdrs .wotsPublicKey _ _ _ _ _
+  | node lay tree level nodeIndex => exact adrsBytes_makeAdrs .tree _ _ _ _ _
+  | encoding lay tree leaf => exact adrsBytes_makeAdrs .wotsEncoding _ _ _ _ _
   | forsLeaf index forsTree leaf =>
-    have hidx : FORS.forsTreeIndex forsTree 0 leaf.val =
-        forsTreeIndex (show ForsTreeIndex from forsTree) 0 leaf.val := by
-      unfold FORS.forsTreeIndex forsTreeIndex
-      split
-      · rfl
-      · next hn => exact absurd (by simp) hn
-    simp only [FORS.hashDomainFields, FORS.forsFields, hashDomainFields, hidx, treeOfIndex_zero,
-      leafOfIndex_zero, toDomain]
-    exact fieldBytes_tweakFields .forsTree _ _ _ _ _ (forsTree_lt index)
+    simp only [FORS.hashDomainFields, FORS.forsNodeFields, Nat.sub_zero, leaf.isLt, ↓reduceIte,
+      toDomain, hashDomainFields, forsNodeAddress]
+    exact adrsBytes_forsFields .forsTree _ _ _
   | forsNode index forsTree level node =>
-    have hidx : FORS.forsTreeIndex forsTree (level.val + 1) node.val =
-        forsTreeIndex (show ForsTreeIndex from forsTree) (level.val + 1) node.val := by
-      unfold FORS.forsTreeIndex forsTreeIndex
-      split
-      · rfl
-      · next hn => exact absurd h hn
-    simp only [FORS.hashDomainFields, FORS.forsFields, hashDomainFields, hidx, treeOfIndex_zero,
-      leafOfIndex_zero, toDomain]
-    exact fieldBytes_tweakFields .forsTree _ _ _ _ _ (forsTree_lt index)
-  | forsRoots index =>
-    simp only [FORS.hashDomainFields, FORS.forsFields, hashDomainFields, treeOfIndex_zero,
-      leafOfIndex_zero, toDomain]
-    exact fieldBytes_tweakFields .forsRoots _ _ _ _ _ (forsTree_lt index)
+    simp only [InRange] at h
+    simp only [FORS.hashDomainFields, FORS.forsNodeFields, h, ↓reduceIte, toDomain,
+      hashDomainFields, forsNodeAddress]
+    exact adrsBytes_forsFields .forsTree _ _ _
+  | forsRoots index => exact adrsBytes_forsFields .forsRoots _ _ _
+
+/-- A node of a FORS fold lies in its tree's level: at level `l + 1`, the leaf's index over
+`2^(l + 1)`. -/
+theorem forsFold_inRange (index : FORS.Index) (forsTree : FORS.FTree) (leaf : FORS.FLeaf)
+    (l : ℕ) (hl : l < FORS.forsHeight) :
+    InRange (.forsNode index forsTree ⟨l, hl⟩ ⟨leaf.val / 2 ^ (l + 1),
+      Nat.lt_of_le_of_lt (Nat.div_le_self _ _) leaf.isLt⟩) := by
+  show leaf.val / 2 ^ (l + 1) < 2 ^ (FORS.forsHeight - (l + 1))
+  refine Nat.div_lt_of_lt_mul ?_
+  rw [← pow_add, show l + 1 + (FORS.forsHeight - (l + 1)) = FORS.forsHeight by omega]
+  exact leaf.isLt
 
 /-- **The same hash input**, for a domain in range. -/
 theorem tweakableHashInput_eq (parameter : FORS.PublicParameter) (domain : FORS.HashDomain)
     (h : InRange domain) (payload : FORS.HashInput) :
     FORS.tweakableHashInput parameter domain payload =
       addressedHashInput parameter (hashDomainFields (toDomain domain)) payload := by
-  simp only [FORS.tweakableHashInput, FORS.tweakBytes, fieldBytes_hashDomainFields domain h,
+  simp only [FORS.tweakableHashInput, FORS.tweakBytes, adrsBytes_hashDomainFields domain h,
     addressedHashInput]
   rfl
 
@@ -522,7 +487,8 @@ theorem simulateQ_chainWalk (lay : FORS.Layer) (tree : FORS.TreeIndex) (leaf : F
       rfl
 
 theorem simulateQ_recoverChain (lay : FORS.Layer) (tree : FORS.TreeIndex) (leaf : FORS.LeafIndex)
-    (chainIndex : FORS.ChainIndex) (digit : FORS.Digit) (value : FORS.Digest) :
+    (chainIndex : FORS.ChainIndex) (digit : FORS.Digit)
+    (value : FORS.Digest) :
     simulateQ σ (FORS.Concrete.recoverChain (m := OracleComp FORS.HashSpec) parameter lay tree leaf
       chainIndex digit value) =
       recoverChain queryPermutation parameter (toLayer lay) tree (toLeaf leaf) chainIndex digit
@@ -545,33 +511,37 @@ theorem simulateQ_encode (lay : FORS.Layer) (tree : FORS.TreeIndex) (leaf : FORS
   rfl
 
 theorem simulateQ_otsLeaf (lay : FORS.Layer) (tree : FORS.TreeIndex) (leaf : FORS.LeafIndex)
-    (message : FORS.Digest) (counter : FORS.Counter) (values : FORS.ChainIndex → FORS.Digest) :
+    (message : FORS.Digest) (counter : FORS.Counter)
+    (values : FORS.ChainIndex → FORS.Digest) :
     simulateQ σ (FORS.Concrete.otsLeaf (m := OracleComp FORS.HashSpec) parameter lay tree leaf
       (FORS.Concrete.rootPayload message) counter values) =
       otsLeaf queryPermutation parameter (toLayer lay) tree (toLeaf leaf) message counter
         values := by
-  simp only [FORS.Concrete.otsLeaf, otsLeaf, sim_bind, simulateQ_encode]
+  simp only [FORS.Concrete.otsLeaf, otsLeaf, sim_bind, simulateQ_encode _ _ _ _]
   refine bind_eq_of rfl fun encoding ↦ ?_
   rcases encoding with _ | encoding
   · exact sim_pure _
-  · simp only [sim_bind, sim_pure, simulateQ_sequenceFin, simulateQ_recoverChain,
-      simulateQ_leafHash]
+  · simp only [sim_bind, sim_pure, simulateQ_sequenceFin, simulateQ_recoverChain _ _ _ _,
+      simulateQ_leafHash _ _ _ _]
     rfl
 
-theorem simulateQ_treeFold (lay : FORS.Layer) (tree : FORS.TreeIndex) (leaf : FORS.LeafIndex)
-    (path : ℕ → FORS.Digest) :
-    ∀ (levels : ℕ) (value : FORS.Digest),
-      simulateQ σ (FORS.Concrete.treeFold (m := OracleComp FORS.HashSpec) parameter lay tree leaf
-        path levels value) =
-        treeFold queryPermutation parameter (toLayer lay) tree (toLeaf leaf) path levels value
-  | 0, value => by
+/-- The fold of the path of an index's key on layer `lay`, up to the layer's height. -/
+theorem simulateQ_treeFold (lay : FORS.Layer) (index : FORS.Index) (path : ℕ → FORS.Digest) :
+    ∀ (levels : ℕ), levels ≤ FORS.layerHeight lay → ∀ (value : FORS.Digest),
+      simulateQ σ (FORS.Concrete.treeFold (m := OracleComp FORS.HashSpec) parameter lay
+        (FORS.Concrete.treeIndexAt index lay) (FORS.Concrete.leafIndexAt index lay) path levels
+        value) =
+        treeFold queryPermutation parameter (toLayer lay) (FORS.Concrete.treeIndexAt index lay)
+          (toLeaf (FORS.Concrete.leafIndexAt index lay)) path levels value
+  | 0, _, value => by
     simp only [FORS.Concrete.treeFold, treeFold, foldPath]
     exact sim_pure _
-  | levels + 1, value => by
-    simp only [FORS.Concrete.treeFold, sim_bind, simulateQ_treeFold lay tree leaf path levels]
+  | levels + 1, hlevels, value => by
+    simp only [FORS.Concrete.treeFold, sim_bind,
+      simulateQ_treeFold lay index path levels (by omega)]
     simp only [treeFold, foldPath]
     refine bind_eq_of rfl fun current ↦ ?_
-    by_cases hbit : leaf.val.testBit levels = true
+    by_cases hbit : (FORS.Concrete.leafIndexAt index lay).val.testBit levels = true
     · simp only [hbit, toLeaf, ↓reduceIte, simulateQ_tweakableHash _ (.node _ _ _ _) trivial]
       rfl
     · simp only [hbit, toLeaf, Bool.false_eq_true, ↓reduceIte,
@@ -597,19 +567,13 @@ theorem simulateQ_forsFold (index : FORS.Index) (forsTree : FORS.FTree) (leaf : 
     refine bind_eq_of rfl fun current ↦ ?_
     have hlevel : levels < FORS.forsHeight := show levels < 10 by omega
     have hlt : levels < forsTreeHeight := hlevel
-    have hrange : InRange (.forsNode index forsTree ⟨levels, hlevel⟩
-        ⟨leaf.val / 2 ^ (levels + 1), Nat.lt_of_le_of_lt (Nat.div_le_self _ _) leaf.isLt⟩) := by
-      show leaf.val / 2 ^ (levels + 1) < 2 ^ (10 - (levels + 1))
-      have hleaf : leaf.val < 2 ^ (10 - (levels + 1)) * 2 ^ (levels + 1) := by
-        rw [← pow_add, show 10 - (levels + 1) + (levels + 1) = 10 by omega]
-        exact leaf.isLt
-      exact (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2 hleaf
     rw [dite_eq_left hlevel]
     simp only [hlt, ↓reduceDIte]
     by_cases hbit : leaf.val.testBit levels = true
-    · simp only [hbit, ↓reduceIte, simulateQ_tweakableHash _ _ hrange]
+    · simp only [hbit, ↓reduceIte, simulateQ_tweakableHash _ (.forsNode _ _ _ _) (forsFold_inRange _ _ _ _ hlevel)]
       rfl
-    · simp only [hbit, Bool.false_eq_true, ↓reduceIte, simulateQ_tweakableHash _ _ hrange]
+    · simp only [hbit, Bool.false_eq_true, ↓reduceIte,
+        simulateQ_tweakableHash _ (.forsNode _ _ _ _) (forsFold_inRange _ _ _ _ hlevel)]
       rfl
 
 theorem simulateQ_forsTreeRecover (index : FORS.Index) (forsTree : FORS.FTree)
@@ -666,11 +630,11 @@ theorem simulateQ_verifyLayers (index : FORS.Index) (signature : SignatureFields
     · rw [dite_eq_left (show layersLeft < FORS.numLayers from hlayer),
         dite_eq_left (show layersLeft < layerCount from hlayer)]
       interval_cases layersLeft <;>
-      · simp only [sim_bind, simulateQ_otsLeaf]
+      · simp only [sim_bind, simulateQ_otsLeaf _ _ _ _]
         refine bind_eq_of rfl fun found ↦ ?_
         rcases found with _ | value
         · exact sim_pure _
-        · simp only [sim_bind, simulateQ_treeFold]
+        · simp only [sim_bind, simulateQ_treeFold _ _ _ _ _ le_rfl]
           refine bind_eq_of (by rw [signaturePath_eq]; rfl) fun root ↦ ?_
           simp only [↓reduceIte, Nat.succ_ne_zero, sim_pure, ih]
           rfl

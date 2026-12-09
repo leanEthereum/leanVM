@@ -4,25 +4,18 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, parse_atom
+from gensort import GSTART, GIS, GK, GS, SQ, RKAT, layout, ranks
+from vtconst import KB, P, arr, const
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest', 'B1',
                    'Tables', 'VtC', 'SGrpT.lean')
-GSTART = [0, 1, 2, 3, 8, 13, 16, 21, 26, 54, 55, 56, 57, 62, 67, 70, 75, 80, 108, 112, 116, 118, 122,
-          126, 153]
-SRC = [0, 1, 0, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7]
+# the rank keys' stride: `rank_keys[κ] = g^(κ·RANK_STRIDE)`
+STRIDE = const('RANK_KEY_BOUND') // const('SIZE_BITS')
+assert STRIDE * const('SIZE_BITS') == const('RANK_KEY_BOUND')
+NP = len(P)
 
 
 def atom(p): return parse_atom(IR[p])
-
-
-def segs(lo, hi):
-    out = []; cur = []
-    for p in range(lo, hi):
-        a = atom(p); cur.append((p, a))
-        if a and a[0] == 'load' and a[1][1] in (34, 35):
-            out.append(cur); cur = []
-    assert not cur
-    return out
 
 
 def eq_of(p, a):
@@ -54,20 +47,22 @@ def group(gi, K, Z):
     if adj:
         (pc, c), (pk, mk) = K[0], K[1]
         kvar = mk[1][0]
+        src, adjv = arr('BLOCK_KAPPA_SRC')[b0], arr('BLOCK_KAPPA_ADJ')[b0]
+        assert c[1][1] == (2 ** adjv, 0) and mk[1][1:] == [KB[src], c[1][0]], (gi, K[:2])
         L_.append(f'  have hk : σv (.n {kvar}) = gen ^ κ := by\n'
-                  f'    rw [q{pk}, q{pc}, show ({c[1][1][0]} : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num)]\n'
+                  f'    rw [q{pk}, q{pc}, show ({c[1][1][0]} : ℕ) = 2 ^ {adjv} by norm_num, word_two_pow (by norm_num)]\n'
                   f'    exact hkx')
-        kv = 26; adjv = 19; rest = K[2:]
+        kv = KB[src]; rest = K[2:]
     else:
         kvar = K[0][1][1][2]
         L_.append(f'  have hk : σv (.n {kvar}) = gen ^ κ := by simpa using hkx')
         kv = kvar; adjv = 0; rest = K
     # key: mul a 12 kvar; load rk a 178; [const W; mul key rk W]; load key 36 gi
     (pm, mm), (pr, lr) = rest[0], rest[1]
-    assert mm == ('mul', [mm[1][0], 12, kvar]) and lr[0] == 'load' and lr[1][1] == mm[1][0] and lr[1][2] == 178
+    assert mm == ('mul', [mm[1][0], SQ, kvar]) and lr[0] == 'load' and lr[1][1] == mm[1][0] and lr[1][2] == RKAT
     rkv = lr[1][0]
     L_.append(f'  have r1 := vt_readAt (rd := rd) (w := w) hl {pr} (d := .n {lr[1][0]}) (p := .n {lr[1][1]}) (off := {lr[1][2]}) (by decide +kernel) (by decide +kernel)\n'
-              f'    (v := gen ^ (κ * 263)) (by rw [q{pm}, hk]; exact hrk)')
+              f'    (v := gen ^ (κ * {STRIDE})) (by rw [q{pm}, hk]; exact hrk)')
     pks = rest[-1][0]
     if len(rest) == 3:
         assert b0 == 0
@@ -80,7 +75,7 @@ def group(gi, K, Z):
                     f'    exact hkey')
     # size: mul a 12 kvar; load sq a 0; chain; load sz 37 gi
     (pzm, zm), (pzr, zr) = Z[0], Z[1]
-    assert zm == ('mul', [zm[1][0], 12, kvar]) and zr[0] == 'load' and zr[1][2] == 0
+    assert zm == ('mul', [zm[1][0], SQ, kvar]) and zr[0] == 'load' and zr[1][2] == 0
     sqv = zr[1][0]
     L_.append(f'  have r2 := vt_readAt (rd := rd) (w := w) hl {pzr} (d := .n {zr[1][0]}) (p := .n {zr[1][1]}) (off := {zr[1][2]}) (by decide +kernel) (by decide +kernel)\n'
               f'    (v := gen ^ 2 ^ κ) (by rw [q{pzm}, hk]; exact hsq)')
@@ -104,7 +99,7 @@ def group(gi, K, Z):
               f'  · exact r2.2\n'
               f'  · show LoadHolds rd _ _ _\n'
               f'    rw [hsz2, r2.1, ← pow_mul, Nat.mul_comm]; exact hsz')
-    i = gi if gi < 9 else gi - 9
+    i = GIS.index(gi)
     pre = (f'  rw [show vtKv {i} = {kv} from rfl, show vtAdj {i} = {adjv} from rfl] at hkx\n'
            f'  rw [show vtGi {i} = {gi} from rfl, show vtB0 {i} = {b0} from rfl] at hkey\n'
            f'  rw [show vtGi {i} = {gi} from rfl, show vtLen {i} = {ln} from rfl] at hsz\n'
@@ -112,12 +107,12 @@ def group(gi, K, Z):
     L_.insert(0, pre)
     head = (f'set_option maxRecDepth 100000 in\n'
             f'/-- Group `{gi}`\'s key and size statements (`{a} ..< {a + L}`). -/\n'
-            f'theorem vtc_grp{gi} (hl : args.length = 21) {{κ : ℕ}}\n'
+            f'theorem vtc_grp{gi} (hl : args.length = {NP}) {{κ : ℕ}}\n'
             f'    (hkx : σv (.n (vtKv {i})) * gen ^ vtAdj {i} = gen ^ κ)\n'
-            f'    (hrk : LoadHolds rd (σv (.n 12) * gen ^ κ) 178 (gen ^ (κ * 263)))\n'
-            f'    (hsq : LoadHolds rd (σv (.n 12) * gen ^ κ) 0 (gen ^ 2 ^ κ))\n'
-            f'    (hkey : LoadHolds rd (σv (.n 34)) (vtGi {i}) (gen ^ (κ * 263) * (gen ^ vtB0 {i})⁻¹))\n'
-            f'    (hsz : LoadHolds rd (σv (.n 35)) (vtGi {i}) (gen ^ (vtLen {i} * 2 ^ κ))) :\n'
+            f'    (hrk : LoadHolds rd (σv (.n {SQ}) * gen ^ κ) {RKAT} (gen ^ (κ * {STRIDE})))\n'
+            f'    (hsq : LoadHolds rd (σv (.n {SQ}) * gen ^ κ) 0 (gen ^ 2 ^ κ))\n'
+            f'    (hkey : LoadHolds rd (σv (.n {GK})) (vtGi {i}) (gen ^ (κ * {STRIDE}) * (gen ^ vtB0 {i})⁻¹))\n'
+            f'    (hsz : LoadHolds rd (σv (.n {GS})) (vtGi {i}) (gen ^ (vtLen {i} * 2 ^ κ))) :\n'
             f'    ∀ s ∈ (vtPre.drop (vtGrpA {i})).take (vtGrpL {i}), VSH (coreProgram.Rel rd) rd σv s := by')
     return head + '\n' + '\n'.join(L_), (gi, a, L, kv, adjv, b0, ln)
 
@@ -139,9 +134,9 @@ import Mathlib.Tactic.Ring
 /-!
 # The block groups' keys and sizes, honestly
 
-`vtc_grp{gi}`: with `kappa_g = g^κ` (the group's `kappa_base` variable, times `g^19` for the
-bytecode's group `2`), the exponent tables' rank key `g^(263 κ)` and square `g^(2^κ)` at `κ`, and
-`group_key[gi]`, `group_size[gi]` holding the group's key `g^(263 κ - b0)` and size
+`vtc_grp{gi}`: with `kappa_g = g^κ` (the group's `kappa_base` variable, times its adjustment's power
+of `g`), the exponent tables' rank key `g^(STRIDE κ)` and square `g^(2^κ)` at `κ`, and
+`group_key[gi]`, `group_size[gi]` holding the group's key `g^(STRIDE κ - b0)` and size
 `g^(len·2^κ)`, the group's statements hold: two reads, two stores.
 -/
 
@@ -162,27 +157,27 @@ local notation "σv" => vtσ rd w args
 
 
 def main():
-    s = segs(18, 110) + segs(339, 403)
-    gis = list(range(9)) + list(range(18, 24))
+    s, _ = layout(ranks())
+    gis = GIS
     out = []; data = []
     for i, gi in enumerate(gis):
         txt, d = group(gi, s[2 * i], s[2 * i + 1]); out.append(txt); data.append(d)
     A = ', '.join(str(d[1]) for d in data); Ls = ', '.join(str(d[2]) for d in data)
-    defs = (f'/-- Group `k`\'s first statement and its number of statements (`k < 15`, `vtGi`). -/\n'
+    defs = (f'/-- Group `k`\'s first statement and its number of statements (`k < {len(gis)}`, `vtGi`). -/\n'
             f'def vtGrpA (k : ℕ) : ℕ := [{A}].getD k 0\n'
             f'def vtGrpL (k : ℕ) : ℕ := [{Ls}].getD k 0\n\n')
     disp = ('/-- **Every group\'s key and size statements**, by group. -/\n'
-            'theorem vtc_grps (hl : args.length = 21) {k : ℕ} (hk : k < 15) {κ : ℕ}\n'
+            f'theorem vtc_grps (hl : args.length = {NP}) {{k : ℕ}} (hk : k < {len(gis)}) {{κ : ℕ}}\n'
             '    (hkx : σv (.n (vtKv k)) * gen ^ vtAdj k = gen ^ κ)\n'
-            '    (hrk : LoadHolds rd (σv (.n 12) * gen ^ κ) 178 (gen ^ (κ * 263)))\n'
-            '    (hsq : LoadHolds rd (σv (.n 12) * gen ^ κ) 0 (gen ^ 2 ^ κ))\n'
-            '    (hkey : LoadHolds rd (σv (.n 34)) (vtGi k) (gen ^ (κ * 263) * (gen ^ vtB0 k)⁻¹))\n'
-            '    (hsz : LoadHolds rd (σv (.n 35)) (vtGi k) (gen ^ (vtLen k * 2 ^ κ))) :\n'
+            f'    (hrk : LoadHolds rd (σv (.n {SQ}) * gen ^ κ) {RKAT} (gen ^ (κ * {STRIDE})))\n'
+            f'    (hsq : LoadHolds rd (σv (.n {SQ}) * gen ^ κ) 0 (gen ^ 2 ^ κ))\n'
+            f'    (hkey : LoadHolds rd (σv (.n {GK})) (vtGi k) (gen ^ (κ * {STRIDE}) * (gen ^ vtB0 k)⁻¹))\n'
+            f'    (hsz : LoadHolds rd (σv (.n {GS})) (vtGi k) (gen ^ (vtLen k * 2 ^ κ))) :\n'
             '    ∀ s ∈ (vtPre.drop (vtGrpA k)).take (vtGrpL k), VSH (coreProgram.Rel rd) rd σv s := by\n'
             '  interval_cases k\n' +
             ''.join(f'  · exact vtc_grp{gi} hl hkx hrk hsq hkey hsz\n' for gi in gis))
     with open(OUT, 'w') as f:
-        f.write(HDR.replace('section\nvariable', defs + 'section\nvariable', 1) + '\n\n'.join(out) + '\n\n' + disp + '\nend\n\nend\nend LeanVM.Guest.B1.Tables\n')
+        f.write(HDR.replace('STRIDE', str(STRIDE)).replace('section\nvariable', defs + 'section\nvariable', 1) + '\n\n'.join(out) + '\n\n' + disp + '\nend\n\nend\nend LeanVM.Guest.B1.Tables\n')
     for d in data: print(d)
 
 

@@ -9,7 +9,8 @@ public meta import Lean.Compiler.NoncomputableAttr
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
-becomes `.set o k0 k1`, and so on, with the statement's own argument terms, so that
+becomes `.set o k0 k1`, a `KECCAK`'s and a `RANGE`'s vector literals `#v[a i, …]` their offsets
+and a `KECCAK`'s immediate `kw n` its `n`, and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
 `Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
 Nothing here is trusted: a wrong block fails that check. The blocks are noncomputable, data for the
@@ -31,11 +32,22 @@ def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
 /-- `i` of an operand `a i`. -/
 def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
 
-/-- The four operands of `quad (a m0) (a m1) (a m2) (a m3)`. -/
-def operands4 (e : Expr) : Except String (Array Expr) := do
+/-- The elements of a list literal. -/
+partial def listElems (e : Expr) : Except String (Array Expr) := do
   let e := e.consumeMData
-  unless e.isAppOfArity `LeanVM.Semantics.quad 5 do throw s!"not four operands: {e}"
-  e.getAppArgs[1:5].toArray.mapM operand
+  if e.isAppOfArity ``List.cons 3 then return #[e.appFn!.appArg!] ++ (← listElems e.appArg!)
+  if e.isAppOfArity ``List.nil 1 then return #[]
+  throw s!"not a list literal: {e}"
+
+/-- The operands of a vector literal `#v[a i₀, …]`: its array's list's elements. -/
+def vectorOperands (e : Expr) : Except String (Array Expr) := do
+  let e := e.consumeMData
+  unless e.isAppOfArity ``Vector.mk 4 do throw s!"not a vector literal: {e}"
+  let arr := e.getAppArgs[2]!.consumeMData
+  let l ← if arr.isAppOfArity ``List.toArray 2 then pure arr.appArg!
+    else if arr.isAppOfArity ``Array.mk 2 then pure arr.appArg!
+    else throw s!"not an array literal: {arr}"
+  (← listElems l).mapM operand
 
 /-- The offset form of one instruction of the statement, `.xor (a i) (a j) (a l)` and so on: the
 operands' and limbs' terms. -/
@@ -55,8 +67,12 @@ def toOffset (e : Expr) : Except String Expr := do
     let xs ← argsOf n 4 e
     return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
   if n == isa ++ `keccak then
-    let xs ← argsOf n 6 e
-    return off `keccak ((← operands4 xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++ #[xs[5]!])
+    let xs ← argsOf n 7 e
+    let imm := (← argsOf `LeanVM.Guest.Data.kw 1 xs[5]!)[0]!
+    return off `keccak ((← vectorOperands xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++
+      #[imm, xs[6]!])
+  if n == isa ++ `range then
+    return off `range (← vectorOperands (← argsOf n 1 e)[0]!)
   throw s!"not an instruction of the guest's code: {e}"
 
 /-- `e` with its leading `have`s substituted: a long list literal elaborates to nested `have`s of

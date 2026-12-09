@@ -214,21 +214,33 @@ theorem bad_run (prog : LeanIsaProgram) (d : K) (hd : prog.pcFinal = d) (hd0 : d
 
 /-- The image holds the public words at `g^0` and `g^1`. -/
 theorem bad_boundary {prog : LeanIsaProgram} (d : K) (steps : ℕ) :
-    HoldsPublicInput badInput (⟨16, badImage d, steps⟩ : Execution prog) := by
+    HoldsPublicInput badInput (⟨16, badImage d, steps, []⟩ : Execution prog) := by
   refine ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩
   · rw [read_lit (badImage d) 0]; rfl
   · rw [read_lit (badImage d) 1]; rfl
+
+/-- The one step takes no `KECCAK`. -/
+theorem bad_keccakSteps (prog : LeanIsaProgram)
+    (h0 : prog.fetch 1 = some (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3))) :
+    keccakStepsInRun prog (badImage d₀) 1 Registers.initial = [] := by
+  have h0' : prog.fetch (Registers.initial : Registers K).pc =
+      some (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3)) := h0
+  cases hs : step prog (badImage d₀) Registers.initial with
+  | none => simp only [keccakStepsInRun, h0', hs]
+  | some r => simp [keccakStepsInRun, h0', hs, LeanIsaInstruction.opcode]
 
 /-- For every `2^11`-slot program whose first instruction is `JUMP [g^2, g^2, g^3]`, one step to
 the sentinel is a valid execution on `badImage d₀`. -/
 theorem bad_valid (prog : LeanIsaProgram) (hL : prog.logSize = 11)
     (h0 : prog.fetch 1 = some (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3))) :
-    ValidExecution prog badInput (⟨16, badImage d₀, 1⟩ : Execution prog) := by
+    ValidExecution prog badInput (⟨16, badImage d₀, 1, []⟩ : Execution prog) := by
   have hfin : prog.pcFinal = d₀ := by
     have h : 2 ^ prog.logSize - 1 = 2047 := by rw [hL]; norm_num
     unfold LeanIsaProgram.pcFinal
     rw [h]
-  exact ⟨bad_boundary d₀ 1, bad_run prog d₀ hfin d₀_ne_zero d₀_ne_one h0⟩
+  have hk := bad_keccakSteps prog h0
+  exact ⟨bad_boundary d₀ 1, bad_run prog d₀ hfin d₀_ne_zero d₀_ne_one h0, ⟨[], by simp [hk]⟩,
+    by simp, trivial⟩
 
 /-! ## The program -/
 
@@ -248,10 +260,15 @@ theorem jumpProg_fetch_one : jumpProg.fetch 1 = some (.jump (addressOfIndex 2) (
   simp [jumpProg]
 
 /-- The trace: one step, `JUMP` to the sentinel. -/
-def badTrace : Execution jumpProg := ⟨16, badImage d₀, 1⟩
+def badTrace : Execution jumpProg := ⟨16, badImage d₀, 1, []⟩
 
 /-- It is a valid execution. -/
 theorem badTrace_valid : ValidExecution jumpProg badInput badTrace :=
   bad_valid jumpProg rfl jumpProg_fetch_one
+
+/-- Its `KECCAK` table is the run's steps: none. -/
+theorem badTrace_exact : badTrace.KeccakRowsExact := by
+  show (keccakStepsInRun jumpProg (badImage d₀) 1 Registers.initial).Perm []
+  rw [bad_keccakSteps jumpProg jumpProg_fetch_one]
 
 end LeanVMTests.Arithmetization.Completeness.Fixture

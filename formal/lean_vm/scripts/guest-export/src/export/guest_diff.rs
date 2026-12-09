@@ -291,6 +291,8 @@ fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)],
     std::fs::write(dir.join("memory.bin"), memory).unwrap();
     let log_mem = exec.mem.len().trailing_zeros();
     std::fs::write(dir.join("trace.txt"), format!("{log_mem} {} {LOG_INV_RATE}\n", exec.cycles)).unwrap();
+    let rows: String = exec.keccak_rows().iter().map(|(pc, fp)| format!("{pc} {fp}\n")).collect();
+    std::fs::write(dir.join("keccak_rows.txt"), rows).unwrap();
 }
 
 const LOG_INV_RATE: usize = lean_vm_core::pcs::TEST_LOG_INV_RATE;

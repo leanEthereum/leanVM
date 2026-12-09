@@ -28,9 +28,10 @@ import Mathlib.Tactic.Ring
 
 * the tree: `treeLvl_succ`, `length_treeLvl`, `cellRoot_treeLvl` (the root is the last level's
   node);
-* `lvl_block`: a level loop's block holds at every node of its level, on the evaluated valuation
-  (`Fwd.ev`): its four loads read the level's cells, its pair hash is the next level's node
-  (`chain_final`), which its two stores find in memory;
+* `lvl_block`: on a free reader, a level loop's block holds at every node of its level, on the
+  valuation evaluated with the next level's node as its hash's two output values (`Fwd.ev`, `lvlW`):
+  its four loads read the level's cells, its `KECCAK`s hold of any words, and its two stores find
+  that node in memory;
 * `dl_complete`: a specialization holds, its guarded loops running to their ends
   (`guard_complete`), its returns the root's cells;
 * `da_levels_complete : da_levels_complete_Spec`.
@@ -76,10 +77,10 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main LeanVM.Guest.B1.Fwd
 
 variable {rd : Reader}
 
-/-- `da_levels`' meaning, for a tree whose levels are in memory, gives its core IR. -/
+/-- `da_levels`' meaning, for a tree whose levels are in memory, gives its core IR, on a free reader. -/
 def da_levels_complete_Spec : Prop :=
-  ∀ k, DlDepth k → ∀ (rd : Reader) (tree : E) (leaves : List (E × E)), leaves.length = 2 ^ k →
-    TreeMem rd tree k leaves →
+  ∀ k, DlDepth k → ∀ (rd : Reader), rd.free = true → ∀ (tree : E) (leaves : List (E × E)),
+    leaves.length = 2 ^ k → TreeMem rd tree k leaves →
       coreProgram.Rel rd (daLevelsName k) [tree] [(cellRoot k leaves).1, (cellRoot k leaves).2]
 
 /-! ## The tree -/
@@ -155,17 +156,22 @@ theorem atom_mem_of_atomsIn {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) :
 theorem mem_atomsIn {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
   List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
-/-- **A level loop's block holds** at node `p` of its level. -/
-theorem lvl_block {f : FnId} {fn : Fn}
+/-- The witness of a level loop's evaluation: the node `n` as the values of indices `i0`, `i1`. -/
+def lvlW (i0 i1 : ℕ) (n : E × E) (i : ℕ) : E := if i = i0 then n.1 else if i = i1 then n.2 else 0
+
+/-- **A level loop's block holds** at node `p` of its level, on a free reader. -/
+theorem lvl_block (hfr : rd.free = true) {f : FnId} {fn : Fn}
     {k lvl : ℕ} (hl : lvl < k) (hk : k ≤ 10) {pa pb c0 : ℕ} (hpab : pa ≠ pb)
     (hshape : loopShapeF fn f = true) (hplen : fn.params.length = 3)
     (hld : ∀ i < 4, (atomsIn (loopPre fn)).any (isLoadAt (.n (c0 + i)) (.n pa) i) = true)
     (hatoms : (loopPre fn).all (fun s => match s with | .atom _ => true | _ => false) = true)
     {c' : ℕ} (hchk : chk 3 fn.body = some c')
-    (hneeds : (atomsIn (loopPre fn)).all (fun a => !needsSide a ||
+    (hneeds : (atomsIn (loopPre fn)).all (fun a => !needsSide a || isKeccakA a ||
       decide (a ∈ storesOf 3 fn.body) || isLoadVia (.n pa) c0 a) = true)
-    (hS : storesOf 3 fn.body = [.load ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 0) (.n pb) 0,
-      .load ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 1) (.n pb) 1])
+    (hlo : (lvlSp fn c0).lastOuts.length = 2)
+    (hidx : ((lvlSp fn c0).lastOuts.getD 0 default).idx ≠ ((lvlSp fn c0).lastOuts.getD 1 default).idx)
+    (hS : storesOf 3 fn.body = [.load ((lvlSp fn c0).lastOuts.getD 0 default) (.n pb) 0,
+      .load ((lvlSp fn c0).lastOuts.getD 1 default) (.n pb) 1])
     (hpa : ptrOk ((atomsIn (loopPre fn)).filter pureB) (.n pa) (.n 2) (.n 0) (off k lvl) 4 = true)
     (hpb : ptrOk ((atomsIn (loopPre fn)).filter pureB) (.n pb) (.n 2) (.n 0) (off k (lvl + 1)) 2 =
       true)
@@ -176,9 +182,11 @@ theorem lvl_block {f : FnId} {fn : Fn}
   set A := atomsIn (loopPre fn) with hAdef
   set S := storesOf 3 fn.body
   let args : List E := [gen ^ p, gen ^ 2 ^ (k - lvl - 1), tree]
-  let σ : Val := B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body)
-  obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
-  have hg : ∀ a ∈ A, Good rd S (fun _ => 0) σ a := fun a ha =>
+  let w := lvlW ((lvlSp fn c0).lastOuts.getD 0 default).idx ((lvlSp fn c0).lastOuts.getD 1 default).idx
+    ((treeLvl leaves (lvl + 1)).getD p 0)
+  let σ : Val := B1.Val.ofArgs (ev rd w args fn.body)
+  obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
+  have hg : ∀ a ∈ A, Good rd S w σ a := fun a ha =>
     hgs (.atom a) (loopPre_mem (atom_mem_of_atomsIn ha))
   have hpar : fn.params = [.n 0, .n 1, .n 2] := by
     have hs := hshape
@@ -215,11 +223,14 @@ theorem lvl_block {f : FnId} {fn : Fn}
     · rw [h, rdAt_of_load (hcell _ hi)]
   -- the non-store atoms, then the stores
   have hat : ∀ a ∈ A, a.Holds rd σ := by
-    refine atoms_holds_stores (S := S) (w := fun _ => 0) hg ?_ ?_
+    refine atoms_holds_stores (S := S) (w := w) hg ?_ ?_
     · intro a ha hnS hns
       have := List.all_eq_true.mp hneeds a ha
       simp only [hns, Bool.not_true, Bool.false_or, Bool.or_eq_true, decide_eq_true_eq] at this
-      rcases this with h | h
+      rcases this with (h | h) | h
+      · refine Or.inr ?_
+        cases a <;> simp only [isKeccakA, Bool.false_eq_true] at h
+        exact Or.inl hfr
       · exact absurd h hnS
       · refine Or.inl ?_
         cases a <;> simp only [isLoadVia, Bool.false_eq_true, Bool.and_eq_true,
@@ -228,45 +239,40 @@ theorem lvl_block {f : FnId} {fn : Fn}
         show LoadHolds rd (σ (.n pa)) _ (σ (.n (c0 + _)))
         rw [hv _ hi]
         exact hcell _ hi
-    · intro h1 a ha haS
-      have hA' : ∀ b ∈ lvlA' fn, b.Holds rd σ := fun b hb =>
-        h1 b (List.mem_filter.mp hb).1 (by simpa using (List.mem_filter.mp hb).2)
-      have hd := chain_final hsp rfl hA' (pre := []) (n := 0) rfl
-        (fun c => (cellsOfState_zero false c).symm)
-      have hvals : ((lvlSp fn c0).vals σ).take ((lvlSp fn c0).len / 16) =
-          [σ (.n c0), σ (.n (c0 + 1)), σ (.n (c0 + 2)), σ (.n (c0 + 3))] := by
-        simp [lvlSp, pairSpec, ChainSpec.vals, srcVal]
-      rw [hvals, List.nil_append] at hd
-      have hv0 := hv 0 (by omega)
-      rw [Nat.add_zero] at hv0
-      rw [hv0, hv 1 (by omega), hv 2 (by omega), hv 3 (by omega)] at hd
-      obtain ⟨q0, q1⟩ := pairCells_getD' L (2 * p)
-      obtain ⟨q2, q3⟩ := pairCells_getD' L (2 * p + 1)
-      rw [show 4 * p + 0 = 2 * (2 * p) by ring, show 4 * p + 1 = 2 * (2 * p) + 1 by ring,
-        show 4 * p + 2 = 2 * (2 * p + 1) by ring, show 4 * p + 3 = 2 * (2 * p + 1) + 1 by ring,
-        q0, q1, q2, q3] at hd
-      -- the next level's node
-      have hnext : (treeLvl leaves (lvl + 1)).getD p 0 =
-          nodeCells (L.getD (2 * p) 0) (L.getD (2 * p + 1) 0) := by
-        rw [treeLvl_succ, cellLevel_getD (by rw [hLlen, h2]; omega)]
-      have hd' : (σ ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 0),
-          σ ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 1)) = (treeLvl leaves (lvl + 1)).getD p 0 := by
-        rw [hnext, hd]; rfl
+    · intro _ a ha haS
+      -- the last block's `KECCAK` writes the two stored values, evaluated from the witness
+      obtain ⟨-, hb⟩ := ChainSpec.check_parts hsp
+      have hnb : (lvlSp fn c0).nb - 1 < (lvlSp fn c0).nb := by
+        rcases Nat.eq_zero_or_pos (lvlSp fn c0).nb with h0 | h0
+        · have hb0 : (lvlSp fn c0).blocks = [] := List.eq_nil_of_length_eq_zero h0
+          rw [ChainSpec.lastOuts, ChainSpec.outsV, ChainSpec.blk_eq, hb0] at hlo
+          simp at hlo
+        · omega
+      have hbk := (hb _ hnb).1
+      simp only [ChainSpec.blockOk, Bool.and_eq_true] at hbk
+      obtain ⟨b, hbA, hkb⟩ := List.any_eq_true.mp hbk.2
+      cases b <;> simp only [isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hkb
+      obtain ⟨⟨⟨⟨-, -⟩, rfl⟩, -⟩, -⟩ := hkb
+      have hgk := (hg _ (List.mem_filter.mp hbA).1).2.2
+      have hw : ∀ i < 2, σ ((lvlSp fn c0).lastOuts.getD i default) =
+          w ((lvlSp fn c0).lastOuts.getD i default).idx := fun i hi =>
+        hgk _ (by rw [List.getD_eq_getElem _ _ (by rw [hlo]; exact hi)]; exact List.getElem_mem _)
+      have o0v : σ ((lvlSp fn c0).lastOuts.getD 0 default) = ((treeLvl leaves (lvl + 1)).getD p 0).1 := by
+        rw [hw 0 (by omega)]; show lvlW _ _ _ _ = _; simp only [lvlW, ↓reduceIte]
+      have o1v : σ ((lvlSp fn c0).lastOuts.getD 1 default) = ((treeLvl leaves (lvl + 1)).getD p 0).2 := by
+        rw [hw 1 (by omega)]; show lvlW _ _ _ _ = _
+        simp only [lvlW, Ne.symm hidx, ↓reduceIte]
       have hlen1 : 2 * p + 1 < 2 * 2 ^ (k - (lvl + 1)) := by
         rw [show k - (lvl + 1) = k - lvl - 1 by omega]; omega
       obtain ⟨r0, r1⟩ := pairCells_getD' (treeLvl leaves (lvl + 1)) p
-      have o0 : σ ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 0) =
-          ((treeLvl leaves (lvl + 1)).getD p 0).1 := congrArg Prod.fst hd'
-      have o1 : σ ((lvlSp fn c0).outV ((lvlSp fn c0).nb - 1) 1) =
-          ((treeLvl leaves (lvl + 1)).getD p 0).2 := congrArg Prod.snd hd'
       rw [hS] at haS
       simp only [List.mem_cons, List.not_mem_nil, or_false] at haS
       rcases haS with rfl | rfl
       · show LoadHolds rd (σ (.n pb)) 0 _
-        rw [hσb, shiftC, Nat.add_zero, o0, ← r0]
+        rw [hσb, shiftC, Nat.add_zero, o0v, ← r0]
         exact treeMem_load hlen hmem (by omega) (by omega)
       · show LoadHolds rd (σ (.n pb)) 1 _
-        rw [hσb, shiftC, o1, ← r1]
+        rw [hσb, shiftC, o1v, ← r1]
         exact treeMem_load hlen hmem (by omega) hlen1
   refine ⟨σ, ?_, fun s hs => ?_⟩
   · rw [hpar]
@@ -282,7 +288,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
 
 /-- **A checked specialization is complete.** -/
 theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok : dlCEntryOk k = true)
-    (rd : Reader) (tree : E) (leaves : List (E × E)) (hlen : leaves.length = 2 ^ k)
+    (rd : Reader) (hfr : rd.free = true) (tree : E) (leaves : List (E × E)) (hlen : leaves.length = 2 ^ k)
     (hmem : TreeMem rd tree k leaves) :
     coreProgram.Rel rd (daLevelsName k) [tree] [(cellRoot k leaves).1, (cellRoot k leaves).2] := by
   unfold dlEntryOk at hok
@@ -368,10 +374,10 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
           List.mem_range] at hlok
         obtain ⟨⟨⟨⟨⟨hshape, hplen⟩, hld⟩, -⟩, -⟩, -⟩ := hlok
         simp only [lvlCOk, Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hclo
-        obtain ⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hlo2⟩, hidx2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
         have hgd := guard_complete hfl hshape (rest := [tree]) (m := 2 ^ (k - lvl - 1))
-          (fun p hp => lvl_block hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
-            hneeds2 hS2 hpa hpb hsp hlen hmem hp)
+          (fun p hp => lvl_block hfr hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
+            hneeds2 hlo2 hidx2 hS2 hpa hpb hsp hlen hmem hp)
         show IsInK (σ (.n (5 * lvl + 3))) ∧ (σ (.n (5 * lvl + 3)) ≠ 0 →
           coreProgram.Rel rd (e.2.2.2.getD lvl 0) [σ (.n (5 * lvl + 4)), σ (.n (5 * lvl + 5)),
             σ (.n (valf% «da_levels» "tree"))] [])

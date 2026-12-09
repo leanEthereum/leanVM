@@ -13,7 +13,7 @@ public import LeanVM.Protocol.Keccak.LayerSum
 /-!
 # One layer as a specification
 
-`verifyKeccakLayer step claim` (`crates/verifier/src/keccak.rs`) is `layerProg`, by
+`verifyKeccakLayer (P + 4) step claim` (`crates/verifier/src/keccak.rs`) is `layerProg`, by
 `rfl`. A candidate `q` with states `Tq q` before the round (and `afterRound (Tq q) step` after it)
 is *alive*:
 
@@ -51,10 +51,11 @@ def projectedOf (claim : KeccakClaim) (product : List E) : E :=
       if mask.testBit c then some m else none) * product.getD c 0)
 
 /-- The verifier's `iota` (`keccak.rs`). -/
-def iotaOf (step : ℕ) (claim : KeccakClaim) : E :=
-  sumE ((List.range 64).filterMap fun z ↦
-    if (keccakRC.getD (24 - step - 1) 0).toNat.testBit z then some (claim.weights.getD z 0)
-    else none)
+def iotaOf (P step : ℕ) (claim : KeccakClaim) : E :=
+  sumE ((List.range keccakSegments).map fun segment ↦
+    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    (eqKernel (claim.point.drop P)).getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
+      if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
 
 /-- Steps 4 (after the sumcheck) and 5 of a layer. -/
 def layerTail (claim : KeccakClaim) (s : E) (res : E × List E) (res2 : List E × E) :
@@ -70,9 +71,9 @@ def layerTail (claim : KeccakClaim) (s : E) (res : E × List E) (res2 : List E �
     res.2, keccakLinearTranspose (batchW res2.1 beta)⟩
 
 /-- A layer, with the tuples of the `do` block as projections. -/
-def layerProg (step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim :=
+def layerProg (P step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim :=
   VerifierProgram.readScalars productBits >>= fun product ↦
-  VerifierProgram.require (projectedOf claim product + iotaOf step claim * sumE claim.mu =
+  VerifierProgram.require (projectedOf claim product + iotaOf P step claim * sumE claim.mu =
       claim.value) >>=
     fun _ ↦
   VerifierProgram.grindProofOfWork (grindingBits (productBits - 1)) >>= fun _ ↦
@@ -81,15 +82,16 @@ def layerProg (step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim :
   sumcheck res.1 4 (List.replicate keccakLocalBits none) >>= fun res2 ↦
   layerTail claim s res res2
 
-theorem verifyKeccakLayer_eq (step : ℕ) (claim : KeccakClaim) :
-    verifyKeccakLayer step claim = layerProg step claim :=
-  (verifyKeccakLayer_packed _ _).trans rfl
+theorem verifyKeccakLayer_eq (P step : ℕ) (claim : KeccakClaim) :
+    verifyKeccakLayer (P + 4) step claim = layerProg P step claim :=
+  (verifyKeccakLayer_packed _ _ _).trans rfl
 
 /-! ## The checks -/
 
-/-- A claim's shape: sixteen instance weights, a pack point, `1600` position weights. -/
+/-- A claim's shape: sixteen instance weights, a (pack, segment) point, `1600` position
+weights. -/
 def ClaimShape (P : ℕ) (c : KeccakClaim) : Prop :=
-  c.mu.length = 16 ∧ c.point.length = P ∧ c.weights.length = 1600
+  c.mu.length = 16 ∧ c.point.length = P + 1 ∧ c.weights.length = 1600
 
 theorem sumE_mu {mu : List E} (h : mu.length = 16) : sumE mu = ∑ i ∈ range 16, mu.getD i 0 := by
   rw [sumE_eq_sum, list_sum_getD, h]
@@ -99,10 +101,11 @@ and the check passes, the claim holds after the round. -/
 theorem product_check (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (product : List E)
     (hG : ∀ c < 47, product.getD c 0 = (Gpoly T P claim.point claim.weights).coeff c)
-    (hc : projectedOf claim product + iotaOf step claim * sumE claim.mu = claim.value) :
+    (hc : projectedOf claim product + iotaOf P step claim * sumE claim.mu = claim.value) :
     ClaimTrue (afterRound T step) P claim := by
   rw [ClaimTrue, claimSum_round T step P _ _ _ hshape.2.1, ← hc, projectedOf,
-    projected_eq claim.mu product hshape.1 _ hG, iotaOf, iota_eq step, sumE_mu hshape.1]
+    projected_eq claim.mu product hshape.1 _ hG, iotaOf, iota_eq step P _ _ hshape.2.1,
+    sumE_mu hshape.1]
 
 /-- **The evaluation point's escape**: a product list other than `G`'s coefficients agrees with
 `G` at `46` points at most. -/
@@ -157,7 +160,7 @@ variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T 
 /-- The tail of a layer: `t`, the final check, `β`, the next claim. -/
 noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (Tq : β → States) (P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim) (s : E)
-    (res : E × List E) (hres : res.2.length = P) (res2 : List E × E)
+    (res : E × List E) (hres : res.2.length = P + 1) (res2 : List E × E)
     (hres2 : res2.1.length = 11)
     (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
     Spec (layerTail claim s res res2)
@@ -199,13 +202,13 @@ noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
     (Tq : β → States) (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
-    Spec (verifyKeccakLayer step claim)
+    Spec (verifyKeccakLayer (P + 4) step claim)
       (Doomed C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q))
       (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
   have h3 : (L₀ : ℝ≥0∞) * errE 3 + 0 ≤ εmax := by rw [add_zero]; exact h3
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   have hb : grindingBits (productBits - 1) ≠ 0 := by rw [grindingBits_product]; norm_num
-  Spec.congr (verifyKeccakLayer_eq step claim).symm <|
+  Spec.congr (verifyKeccakLayer_eq P step claim).symm <|
   (doomReadN (T := 0) hst _ h0 46).bind' fun product ↦
   (Spec.require
     (Pre := fun h ↦ product.length = 46 + 1 ∧
@@ -231,7 +234,7 @@ noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
       le_rfl h0 h3 claim.point [] (polyEval product s) rfl).mono
       (fun _ hd ↦ Doomed.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by
         rw [hv, FP_nil], hR⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun res ↦
-    if hres : res.2.length = P then
+    if hres : res.2.length = P + 1 then
       ((sumcheckSpec (T := 0) hst hcard R
         (FX_plainFamily P s claim.weights Tq res.2) (count := 4) (by norm_num)
         (by norm_num) h0 h3 11 [] res.1 (by simp)).mono

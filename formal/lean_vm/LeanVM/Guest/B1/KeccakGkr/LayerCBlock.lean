@@ -60,6 +60,11 @@ def inkB (K : List ℕ) : Atom → Bool
 def resid (as : List Atom) : List Atom :=
   as.filter fun a ↦ needsSide a && !inkB (inKVals as) a
 
+/-- A load. -/
+def isLoadB : Atom → Bool
+  | .load .. => true
+  | _ => false
+
 theorem inK_of_inKVals (hσ : ∀ v, σ v = σ (.n v.idx)) {as : List Atom}
     (hg : ∀ a ∈ as, Good rd S w σ a) {i : ℕ} (hi : i ∈ inKVals as) : IsInK (σ (.n i)) := by
   simp only [inKVals, List.mem_flatMap] at hi
@@ -105,7 +110,8 @@ theorem block_holds {B : List Stmt} (hall : B.all isAtom = true)
         simp only [Side]
         rw [ite_pos' hns]
         trivial
-      | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch => simp [needsSide] at hns
+      | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch | keccak =>
+        simp [needsSide] at hns
       | _ => trivial
     · cases hik : inkB (inKVals (atomsL B)) a
       · rcases hR a (List.mem_filter.mpr ⟨ha, by simp [hns, hik]⟩) with h | h

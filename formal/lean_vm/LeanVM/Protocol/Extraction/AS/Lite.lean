@@ -37,26 +37,34 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 156]
+def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 159]
+
+/-- The tables' columns the prover sends: all but `KECCAK`'s `idx`. -/
+def tableReadsL : List ℕ := [13, 13, 7, 14, 14, 158]
 
 /-- The tables' push counts. -/
-def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 28]
+def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 15]
 
 theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
+
+/-- Each table's reads, one per sent column. -/
+theorem tableReads_eq : (tables.map fun t ↦ (List.range t.width).flatMap (skRead t)) =
+    tableReadsL.map fun n ↦ List.replicate n Op.read := by
+  decide +kernel
 
 theorem pushCountsL_eq : tables.map (fun t ↦ t.flushes.push.length) = pushCountsL := by
   decide +kernel
 
 /-- The skeleton of the first `k` tables' reads. -/
-def skTablesL (k : ℕ) : List Op := (tableWidthsL.take k).flatMap fun w ↦ List.replicate w .read
+def skTablesL (k : ℕ) : List Op := (tableReadsL.take k).flatMap fun n ↦ List.replicate n .read
 
 theorem skTables_take (k : ℕ) : skTables (tables.take k) = skTablesL k := by
-  unfold skTables skTablesL
-  rw [← tableWidthsL_eq, ← List.map_take, List.flatMap_map]
+  show ((tables.take k).map _).flatten = ((tableReadsL.take k).map _).flatten
+  rw [List.map_take, tableReads_eq, List.map_take]
 
 /-- The table phase's skeleton. -/
 def skTablePhaseL (heights : List ℕ) : List Op :=
-  skGrind (grindingBits (16 + nTrees - 1)) ++ [.sample] ++
+  skGrind (grindingBits (11 + nTrees - 1)) ++ [.sample] ++
     (skSum 4 (List.replicate (heights.foldl max 0) false) ++ skTablesL (min heights.length 6))
 
 theorem skTablePhase_eq (heights : List ℕ) : skTablePhase heights = skTablePhaseL heights := by
@@ -66,7 +74,8 @@ theorem skTablePhase_eq (heights : List ℕ) : skTablePhase heights = skTablePha
 
 /-- The push side's depth. -/
 def pushDepthL (lm lb : ℕ) (heights : List ℕ) : ℕ :=
-  (stackOffsets ([0, lm, lb] ++ (heights.zip pushCountsL).flatMap fun x ↦ List.replicate x.2 x.1)).2
+  (stackOffsets ([0, lm, lb] ++
+    (heights.zip pushCountsL).flatMap fun x ↦ List.replicate x.2 x.1)).2
 
 theorem logRows_pushBlocks : ∀ (ts : List Table) (hs ns : List ℕ), hs.length ≤ ns.length →
     ((ts.zip (hs.zip ns)).flatMap fun x ↦ x.1.flushes.push.map fun c ↦

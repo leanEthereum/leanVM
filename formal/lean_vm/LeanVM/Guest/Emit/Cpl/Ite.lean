@@ -79,6 +79,32 @@ theorem pre_fall {o : Out} {l e : List Ev} (h : o.pre l = .fall e) : ∃ e', o =
   | ret _ _ => cases h
   | stuck => cases h
 
+theorem evDems_preInK {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {Dk : ℕ → List (Registers K → Prop)} {n : ℕ} {o : Out}
+    (h : o ≠ .stuck) (cv : V) : evDems L j fp σ Dk n (o.pre [.inK cv]).evs = evDems L j fp σ Dk n o.evs := by
+  rw [pre_evs h, List.singleton_append, evDems_inK]
+
+/-- A block's walk does not end past a tail call. -/
+theorem endW_tail {x : St × CplK.CS} (e : x.1 = lNil x.2.base) (hW : Weak x.1 fin) (hnf : NoFail fin) :
+    x.1.tail = false := by
+  have hg : Grows (lNil x.2.base) fin := e ▸ hW.gr
+  unfold lNil at hg
+  have h1 := need_eq hg hnf
+  rw [h1] at hg
+  have hb := need_true hg hnf
+  have h2 := need_eq hg hnf
+  rw [e]; unfold lNil; rw [h1, h2]
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hb
+  exact hb.2
+
+/-- A block's run at the return returns. -/
+theorem done_ret {x : St × CplK.CS} (e : x.1 = lNil x.2.base) (hW : Weak x.1 fin) (hnf : NoFail fin) {o : Out}
+    (h : (∃ e v, o = .ret e v) ∨ x.1.tail = true) : ∃ e v, o = .ret e v :=
+  h.resolve_right (by rw [endW_tail e hW hnf]; decide)
+
+theorem pre_ret {o : Out} (h : ∃ e v, o = .ret e v) (l : List Ev) : ∃ e v, o.pre l = .ret e v := by
+  obtain ⟨e, v, rfl⟩ := h
+  exact ⟨l ++ e, v, rfl⟩
+
 theorem weak_join2 {sc0 : Scope} {a b : St} (h : Weak (join2 sc0 a b) fin) : Weak b fin :=
   ⟨(Keeps.grows ⟨rfl, rfl⟩).trans h.gr, h.bad, (TblLe.refl b).trans h.tbl⟩
 
@@ -127,13 +153,14 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
   have hnm2 : NmOk (coreOf j).params (pre ++ [.inK cv]) c2.nm := by
     simp only [hc2, hooks]; exact hnm.addN fun v hv ↦ by simp at hv; simp [hv, Ev.uses]
   -- the header's run, on a memory
-  have head : ∀ {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
-      (ck : List (Opcode → ℕ)), MEnv j L fp' σ es vs kfps hdr ck → ScOk X L fp' st.sc → iteOk X cl q s cv = true →
-      Grows P1 fin → ScOk X L fp' st1.sc ∧ RunC guestProgram L (reg X fp' st.pc) (reg X fp' P1.pc) (spanC st P1) ∧
+  have head : ∀ {P : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)} {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ)
+      (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+      (ck : List (Opcode → ℕ)), MEnv j L fp' σ es vs kfps hdr ck P Dk → ScOk X L fp' st.sc → iteOk X cl q s cv = true →
+      Grows P1 fin → ScOk X L fp' st1.sc ∧ RunT guestProgram L P [] (reg X fp' st.pc) (reg X fp' P1.pc) (spanC st P1) ∧
         L.read (addressOfIndex fp' * addressOfIndex bd) = some (ofK (addressOfIndex (X.entry + tB))) ∧
         L.read (addressOfIndex fp' * addressOfIndex fp) = some (ofK (addressOfIndex fp')) ∧
         L.read (addressOfIndex fp' * addressOfIndex (cl cv)) = some (σ cv) ∧ IsInK (σ cv) := by
-    intro κ L fp' kfps hdr ck M hsc hio g1
+    intro P Dk κ L fp' kfps hdr ck M hsc hio g1
     simp only [iteOk, Bool.and_eq_true] at hio
     obtain ⟨⟨hpre, hcvok⟩, hcells⟩ := hio
     have hbd : statImm X q bd (.pc tB) = true := by
@@ -142,22 +169,22 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         first | exact hcells | exact ((Bool.and_eq_true _ _).mp hcells).1
     have hS := statOk_of (L := L) (fp := fp') S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
     have g0 : Grows st1 fin := ((adv_need _ _ _).trans (adv_put _ _)).gr.trans g1
-    have s1 : Seg X L fp' st st1 0 := by
+    have s1 : Seg X L fp' P st st1 0 := by
       rw [← hst1]
       exact seg_trans0 (adv_pop' hp).gr (adv_plumbsS _ _ _).gr
         (Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h)
         (seg_plumbsS S.code S.sfx S.nofail hS ⟨_, M.frame.hdr0⟩ hpre (hst1 ▸ g0))
-    obtain ⟨r1, hsc1⟩ := s1 hsc
+    obtain ⟨r1, hsc1⟩ := s1 hsc (S.ownP M g0)
     have gN : Grows (need (fpOk X st1.sc fp) 30 st1) fin := (adv_put _ _).gr.trans g1
     have hfp := fpOk_sound hsc1 (S.hm M) (need_true gN S.nofail)
     have hbd' := statImm_sound S.code.pows hS hbd
-    have s2 := seg_trans0 (adv_need _ _ _).gr (adv_put _ _).gr (seg_need gN S.nofail)
+    have s2 := seg_trans0 (P := P) (adv_need _ _ _).gr (adv_put _ _).gr (seg_need gN S.nofail)
       (seg_put (L := L) (fp := fp') S.code (Sfx.of_grows g1 S.sfx) noJump_set fun _ ↦ by
         show L.read _ = _; rw [rd_add']; exact hbd')
-    obtain ⟨r2, -⟩ := s2 hsc1
+    obtain ⟨r2, -⟩ := s2 hsc1 (S.ownP M g1)
     refine ⟨hsc1, ?_, by rw [rd_add']; exact hbd', by rw [rd_add']; exact hfp,
       vread S M (namedOf_mem hinK (by simp [Ev.uses])) hcvok, M.ev _ hinK⟩
-    have := r1.trans r2
+    have := (r1.trans r2).congrD (D' := []) rfl
     convert this using 1
     funext op
     simp only [Pi.add_apply]
@@ -209,12 +236,12 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         show Good j st _ (Ev.inK cv :: (Memory.walk σ z).evs)
         refine (show Good j st _ (Memory.walk σ z).evs from gA.mono (fun x hx ↦ a2.may x hx) ?_)
         exact fun x hx ↦ mayLe_join2_right _ _ _ x (((adv_nest st2 qA.1).trans (adv_need _ _ _)).may x hx)
-      · intro κ L fp' kfps hdr ck M hsc r0 hr0
+      · intro P Dk κ L fp' kfps hdr ck M hsc r0 hr0
         rw [at_of_chain (p := (st, c)) hch hr0]
         obtain ⟨hsc1, r1, hbd, hfp, hcv, hK⟩ := head L fp' kfps hdr ck M hsc hio (gP1 gS2R hW)
         rw [h0] at hcv
         have hJ := jumpsTo_fall' (pc := X.entry + P1.pc) hcv hbd hfp
-        have rJ := run_jump S.code (hsJ gS2R hW) hJ
+        have rJ := run_jump S.code (hsJ gS2R hW) hJ (S.ownPut M (gS2R.trans hW.gr))
         have gN : Grows (need (fpOk X st1.sc fp) 30 st1) fin := (grows_put _ _).trans (gP1 gS2R hW)
         have hsc2 : ScOk X L fp' (open1 st2).sc := by
           show ScOk X L fp' st2.sc
@@ -223,8 +250,8 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         obtain ⟨r, cz, hrz, hbz, hdz⟩ := rA L fp' kfps hdr ck M hsc2 _ ((at_reg rfl).mpr rfl)
         have hreg : reg X fp' (open1 st2).pc = ⟨addressOfIndex (X.entry + P1.pc + 1), addressOfIndex fp'⟩ := by
           show reg X fp' st2.pc = _; rw [hpcS2]; rfl
-        rw [hreg] at hrz
-        refine ⟨r, _, (r1.trans rJ).trans hrz, fun op ↦ ?_, ?_⟩
+        rw [hreg, calls_inK] at hrz
+        refine ⟨r, _, ((r1.trans rJ).trans hrz).congrD (by rw [evDems_preInK hoz]; rfl), fun op ↦ ?_, ?_⟩
         · have e1 := heff2 op
           have e2 := heffO op
           have e3 := heffR op
@@ -242,18 +269,19 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
           simp only [Pi.add_apply]
           omega
         · rcases hdz with hd | ⟨⟨e', he'⟩, hr, hscA⟩
-          · exact Or.inl hd
+          · exact Or.inl ⟨hd.1, Or.inl (pre_ret (done_ret eA hWA S.nofail hd.2) _)⟩
           · refine Or.inr ⟨⟨_, by rw [he']; rfl⟩, (at_reg rfl).mpr (by rw [hpcR]; exact (at_reg pA).mp hr), hsc1⟩
     · simp only [h0, ↓reduceIte] at hw
       have hwo : o = .fall [.inK cv] := hw.symm
       subst hwo
       refine ⟨fun e he ↦ by cases he; exact hnm2, good_nil rfl, ?_⟩
-      intro κ L fp' kfps hdr ck M hsc r0 hr0
+      intro P Dk κ L fp' kfps hdr ck M hsc r0 hr0
       rw [at_of_chain (p := (st, c)) hch hr0]
       obtain ⟨hsc1, r1, hbd, hfp, hcv, hK⟩ := head L fp' kfps hdr ck M hsc hio (gP1 gS2R hW)
       have hJ := jumpsTo_go (pc := X.entry + P1.pc) h0 hK hcv hbd hfp
-      have rJ := run_jump S.code (hsJ gS2R hW) hJ
-      refine ⟨_, _, r1.trans rJ, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, (at_reg rfl).mpr (by rw [hpcR, hpcA]; rfl), hsc1⟩⟩
+      have rJ := run_jump S.code (hsJ gS2R hW) hJ (S.ownPut M (gS2R.trans hW.gr))
+      refine ⟨_, _, (r1.trans rJ).congrD rfl, fun op ↦ ?_,
+        Or.inr ⟨⟨_, rfl⟩, (at_reg rfl).mpr (by rw [hpcR, hpcA]; rfl), hsc1⟩⟩
       have e1 := heff2 op
       have e2 := heffO op
       have e3 := heffR op
@@ -309,7 +337,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         (grows_join2 _ _ _))))))
     have heffB : ∀ op, Eff qB.2 qB.1 op ≤ Eff ((H).iteEnd sA sA' c2 qA.2 qB.2) (join2 st1.sc sA' X2) op := fun op ↦ by
       have := eff_le mB.base (aBX.gr.trans (grows_join2 st1.sc sA' X2)) op
-      have hm := C6.le_max_right (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
+      have hm := OpCounts.le_max_right (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
       dsimp only [hooks, Eff] at this ⊢
       omega
     have hpcF : (open1 sF).pc = tB := by
@@ -331,7 +359,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
           Eff ((H).iteEnd sA sA' c2 qA.2 qB.2) (join2 st1.sc sA' X2) op := fun op ↦ by
         rw [eff_base (endW_pc eA hWA S.nofail) op]
         refine le_trans ?_ (cnt_le_eff _ _ op)
-        have hm := C6.le_max_left (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
+        have hm := OpCounts.le_max_left (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
         rw [spanAdd_f] at hm
         exact hm
       refine ⟨fun e he ↦ ?_, ?_, ?_⟩
@@ -342,12 +370,12 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         show Good j st _ (Ev.inK cv :: (Memory.walk σ z).evs)
         exact (show Good j st _ (Memory.walk σ z).evs from gA.mono (fun x hx ↦ a2.may x hx)
           fun x hx ↦ mayLe_join2_left _ _ _ x (aAA'.may x hx))
-      · intro κ L fp' kfps hdr ck M hsc r0 hr0
+      · intro P Dk κ L fp' kfps hdr ck M hsc r0 hr0
         rw [at_of_chain (p := (st, c)) hch hr0]
         obtain ⟨hsc1, r1, hbd, hfp, hcv, hK⟩ := head L fp' kfps hdr ck M hsc hio (gP1 gS2R hW)
         rw [h0] at hcv
         have hJ := jumpsTo_fall' (pc := X.entry + P1.pc) hcv hbd hfp
-        have rJ := run_jump S.code (hsJ gS2R hW) hJ
+        have rJ := run_jump S.code (hsJ gS2R hW) hJ (S.ownPut M (gS2R.trans hW.gr))
         have gN : Grows (need (fpOk X st1.sc fp) 30 st1) fin := (grows_put _ _).trans (gP1 gS2R hW)
         have hsc2 : ScOk X L fp' (open1 st2).sc := by
           show ScOk X L fp' st2.sc
@@ -356,7 +384,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         obtain ⟨r, cz, hrz, hbz, hdz⟩ := rA L fp' kfps hdr ck M hsc2 _ ((at_reg rfl).mpr rfl)
         have hreg : reg X fp' (open1 st2).pc = ⟨addressOfIndex (X.entry + P1.pc + 1), addressOfIndex fp'⟩ := by
           show reg X fp' st2.pc = _; rw [hpcS2]; rfl
-        rw [hreg] at hrz
+        rw [hreg, calls_inK] at hrz
         have hb' : ∀ op, Eff c st op + kS ck (calls pre).length op + (spanC st P1 op + spanC P1 st2 op + cz op) ≤
             Eff qA.2 qA.1 op + kS ck (calls (pre ++ (Out.pre [Ev.inK cv] (Memory.walk σ z)).evs)).length op +
               costW q.acs σ z op := fun op ↦ by
@@ -372,7 +400,8 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         have ew : ∀ op, cost1 q.acs σ (.ite cv z (n0 :: n)) op = costW q.acs σ z op := fun op ↦ by
           simp [cost1, h0]
         rcases hdz with hd | ⟨⟨e', he'⟩, hr, hscA⟩
-        · refine ⟨r, _, (r1.trans rJ).trans hrz, fun op ↦ ?_, Or.inl hd⟩
+        · refine ⟨r, _, ((r1.trans rJ).trans hrz).congrD (by rw [evDems_preInK hoz]; rfl), fun op ↦ ?_,
+          Or.inl ⟨hd.1, Or.inl (pre_ret (done_ret eA hWA S.nofail hd.2) _)⟩⟩
           have := hb' op; have := heffA op; have := ew op
           have e6 : spanC P1 (put (.jump (cl cv) bd fp) P1) op = spanC P1 st2 op := rfl
           dsimp only
@@ -386,15 +415,16 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
           rw [imm_one, ← rd_add', ← ofK_one] at hone
           have hed' := statImm_sound S.code.pows (statOk_of (L := L) (fp := fp') S.stat
             fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)) hed
-          have sSet : Seg X L fp' sA (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)) 0 :=
+          have sSet : Seg X L fp' P sA (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)) 0 :=
             seg_trans0 (adv_need _ _ _).gr (adv_put _ _).gr (seg_need g35 S.nofail)
               (seg_put S.code (Sfx.of_grows ((grows_put _ _).trans hWA'.gr) S.sfx) noJump_set fun _ ↦ by
                 show L.read _ = _; rw [rd_add']; exact hed')
-          obtain ⟨rS, -⟩ := sSet hscA
+          obtain ⟨rS, -⟩ := sSet hscA (S.ownP M ((grows_put _ _).trans hWA'.gr))
           have hJ2 := jumpsTo_go (pc := X.entry + (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)).pc)
             (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone (by rw [rd_add']; exact hed') hfp
-          have rJ2 := run_jump S.code (Sfx.of_grows hWA'.gr S.sfx) hJ2
-          refine ⟨_, _, (((r1.trans rJ).trans hrz).trans rS).trans rJ2, fun op ↦ ?_,
+          have rJ2 := run_jump S.code (Sfx.of_grows hWA'.gr S.sfx) hJ2 (S.ownPut M hWA'.gr)
+          refine ⟨_, _, ((((r1.trans rJ).trans hrz).trans rS).trans rJ2).congrD
+            (by rw [evDems_preInK hoz]; simp), fun op ↦ ?_,
             Or.inr ⟨⟨_, by rw [he']; rfl⟩, (at_reg rfl).mpr (by rw [hpcR, hpcB]; rfl), hsc1⟩⟩
           have h1 := hb' op
           have h2 := heffA op
@@ -425,16 +455,16 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         show Good j st _ (Ev.inK cv :: (Memory.walk σ (n0 :: n)).evs)
         exact (show Good j st _ (Memory.walk σ (n0 :: n)).evs from gB.mono (fun x hx ↦ a2.may x hx)
           fun x hx ↦ mayLe_join2_right _ _ _ x (aBX.may x hx))
-      · intro κ L fp' kfps hdr ck M hsc r0 hr0
+      · intro P Dk κ L fp' kfps hdr ck M hsc r0 hr0
         rw [at_of_chain (p := (st, c)) hch hr0]
         obtain ⟨hsc1, r1, hbd, hfp, hcv, hK⟩ := head L fp' kfps hdr ck M hsc hio (gP1 gS2R hW)
         have hJ := jumpsTo_go (pc := X.entry + P1.pc) h0 hK hcv hbd hfp
-        have rJ := run_jump S.code (hsJ gS2R hW) hJ
+        have rJ := run_jump S.code (hsJ gS2R hW) hJ (S.ownPut M (gS2R.trans hW.gr))
         obtain ⟨r, cn, hrn, hbn, hdn⟩ := rB L fp' kfps hdr ck M hsc1 _ ((at_reg rfl).mpr rfl)
         have hreg : reg X fp' (open1 sF).pc = ⟨addressOfIndex (X.entry + tB), addressOfIndex fp'⟩ := by
           rw [hpcF]; rfl
-        rw [hreg] at hrn
-        refine ⟨r, _, (r1.trans rJ).trans hrn, fun op ↦ ?_, ?_⟩
+        rw [hreg, calls_inK] at hrn
+        refine ⟨r, _, ((r1.trans rJ).trans hrn).congrD (by rw [evDems_preInK hon]; rfl), fun op ↦ ?_, ?_⟩
         · have e1 := heff2 op
           have e4 := hbn op
           have e6 := e5 op
@@ -451,7 +481,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
           simp only [Pi.add_apply]
           omega
         · rcases hdn with hd | ⟨⟨e', he'⟩, hr, -⟩
-          · exact Or.inl hd
+          · exact Or.inl ⟨hd.1, Or.inl (pre_ret (done_ret eB hWB S.nofail hd.2) _)⟩
           · exact Or.inr ⟨⟨_, by rw [he']; rfl⟩, (at_reg rfl).mpr (by rw [hpcR]; exact (at_reg pB).mp hr), hsc1⟩
 
 end

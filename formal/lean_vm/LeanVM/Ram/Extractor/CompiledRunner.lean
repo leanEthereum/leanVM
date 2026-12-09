@@ -10,8 +10,8 @@ import LeanVM.Ram.Extractor.CompiledDescent
 /-!
 # The fast extractor compiled: the candidate run
 
-`AS/Fast/Runner.lean`: the address tables in the dictionary, then the halting loop
-(`candidateD`).
+`AS/Fast/Runner.lean`: the address tables in the dictionary, then the halting loop, then the
+`KECCAK` table's rows (`candidateD`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -25,17 +25,11 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 ram_compile powTableDC measure fun _ _ n _ _ ↦ n := powTableD
 
-ram_compile readCellsDC measure fun _ _ _ _ _ _ cs ↦ cs.length := readCellsD
-
-ram_compile cellsAgreeC measure fun _ _ _ _ cs ↦ cs.length := cellsAgree
-
-ram_compile windowsAgreeC measure fun _ _ _ _ _ cs ↦ cs.length := windowsAgree
-
-ram_compile keccakCellsOKC := keccakCellsOK
-
 ram_compile execDC := execD
 
-ram_compile haltLoopDC measure fun _ _ _ _ _ _ fuel _ _ ↦ fuel := haltLoopD
+ram_compile haltLoopDC measure fun _ _ _ _ _ fuel _ _ ↦ fuel := haltLoopD
+
+ram_compile keccakRowsDC := @keccakRowsD
 
 ram_compile candidateDC := candidateD
 
