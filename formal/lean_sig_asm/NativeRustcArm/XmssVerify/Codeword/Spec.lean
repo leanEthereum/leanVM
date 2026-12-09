@@ -5,9 +5,9 @@ public import NativeRustcArm.XmssVerify.Codeword.Steps
 /-!
 # Region 3: the codeword
 
-From `b5` with the digest at `5080` (`AtCodeword`): `b5` returns 0 if the digest's lanes are not a
+From `b5` with the digest at `4744` (`AtCodeword`): `b5` returns 0 if the digest's lanes are not a
 codeword (`b5_step`), else `b6` (`b6_step`), the loop (`loop_run`) and `b8` (`b8_step`) reach
-`b10` with its 72 digits at `3256` (`codeword_spec : CodewordSpec`).
+`b10` with its 72 digits at `3264` (`codeword_spec : CodewordSpec`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof
@@ -17,7 +17,7 @@ open NativeRustc.Xmss NativeRustcArm.Xmss.XmssVerify Codeword
 public section
 
 /-- **Region 3, the codeword** (`CodewordSpec`): from `b5`, the machine returns 0 if the digest
-is not a codeword, else reaches `b10` with its digits at `3256`. -/
+is not a codeword, else reaches `b10` with its digits at `3264`. -/
 theorem codeword_spec [NativeRustcArm.Host] : CodewordSpec := by
   intro r hp _ hpre m h
   refine Eventually.bind (b5_step r hp hpre m h) fun st1 h1 ↦ ?_

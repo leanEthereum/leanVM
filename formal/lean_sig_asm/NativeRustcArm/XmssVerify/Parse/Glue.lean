@@ -183,7 +183,7 @@ variable (r : Run) [Labels]
 
 /-- **The frame's bytes** `a .. a + n` are mapped in a state keeping the entry's, and do not wrap. -/
 theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
-    (h : a + n ≤ 5664) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
+    (h : a + n ≤ 5184) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
   have hb := r.base_toNat hpre
   have hw := r.below_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -200,7 +200,7 @@ theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n 
   rwa [he] at hm
 
 /-- A frame byte is in the stack area. -/
-theorem area_of_inRange (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5664) {p : BitVec 64}
+theorem area_of_inRange (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5184) {p : BitVec 64}
     (h : InRange (r.off a) n p) : r.StackArea p := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -213,9 +213,9 @@ theorem area_of_inRange (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5664) {p : Bi
 theorem wf_frame_ext (hpre : r.Pre) {d : MachineData} (hk : Kept r.m0.dmem d.dmem)
     {a : BitVec 64} {n : Nat} (hmap : Mapped d.dmem a n) (hw : NoWrap a n)
     (hA : Apart a n (stackBelow r.m0 xmssStack) xmssStack) (vars : Nat → BitVec 64) :
-    (Env.ofMachine d [(r.base, 5664), (a, n)] vars).WF := by
-  have h0 := frame_mapped0 r hpre hk (a := 0) (n := 5664) le_rfl
-  have hA0 := r.apart_off_ext hpre (a := 0) (n := 5664) le_rfl hA
+    (Env.ofMachine d [(r.base, 5184), (a, n)] vars).WF := by
+  have h0 := frame_mapped0 r hpre hk (a := 0) (n := 5184) le_rfl
+  have hA0 := r.apart_off_ext hpre (a := 0) (n := 5184) le_rfl hA
   rw [Run.off_zero] at h0 hA0
   exact Env.wf_of ⟨h0, ⟨hmap, hw⟩, trivial⟩ (List.pairwise_pair.mpr hA0)
 
@@ -242,7 +242,7 @@ theorem apart_sig (hpre : r.Pre) {s k : Nat} (h : s + k ≤ 1894) (hk : 0 < k) :
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5664) (ha : a + n ≤ 5664) :
+    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5184) (ha : a + n ≤ 5184) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi hin ↦ by
     have hb := r.base_toNat hpre

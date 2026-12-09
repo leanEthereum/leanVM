@@ -7,7 +7,7 @@ public import NativeRustcArm.XmssVerify.Codeword.Number
 
 `digitSym t` of a byte `b` is `digit`'s `t`-th digit of `b`, its most significant first:
 `b >> 6`, `(b >> 4) & 3`, `(b >> 2) & 3`, `b & 3` (`byteOf_digitSym`, checked on the 256 bytes,
-`digitOp_byte`). The loop reads the digest's byte `j` at `5080 + j` (`load_digest_byte`).
+`digitOp_byte`). The loop reads the digest's byte `j` at `4744 + j` (`load_digest_byte`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Codeword
@@ -64,9 +64,9 @@ theorem byteOf_digitSym [Labels] (env : Env) {L : Sym} {b : UInt8}
   rw [eval_digitSym, hL, digitOp_byte t ht _ b.toNat_lt, UInt8.ofNat_toNat]
 
 /-- **The digest's byte `j`**, as the loop loads it. -/
-theorem load_digest_byte (r : Run) {m : MachineData} (h : BytesAt m.dmem (r.off 5080) r.digest)
+theorem load_digest_byte (r : Run) {m : MachineData} (h : BytesAt m.dmem (r.off 4744) r.digest)
     {j : Nat} (hj : j < 32) :
-    (r.env m).load 0 (5080 + j) 1 = BitVec.ofNat 64 (r.digest.getD j 0).toNat := by
+    (r.env m).load 0 (4744 + j) 1 = BitVec.ofNat 64 (r.digest.getD j 0).toNat := by
   have hl := length_digest r
   apply BitVec.eq_of_toNat_eq
   rw [toNat_load_digest r h (by omega) (by omega), BitVec.toNat_ofNat,

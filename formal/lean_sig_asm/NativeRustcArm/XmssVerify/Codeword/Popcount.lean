@@ -107,28 +107,28 @@ theorem fromNibbles_maskedSym (env : Env) (c : Nat) (x : Sym) :
 /-- A count of the three lanes: the sum of the lanes'. -/
 theorem eval_countSym (env : Env) (f g : Sym → Sym) :
     (countSym f g).eval env =
-      fromNibbles ((f (.load 0 5088 8)).eval env) + fromNibbles ((f (.load 0 5080 8)).eval env) +
+      fromNibbles ((f (.load 0 4752 8)).eval env) + fromNibbles ((f (.load 0 4744 8)).eval env) +
         fromNibbles ((g laneC).eval env) := by
   rw [countSym, Sym.eval, BinOp.apply, Sym.eval, BinOp.apply, eval_top, eval_top', eval_top',
     low_W64, low_W64, low_W64, low_W64, ext_W64, ext_W64]
 
-/-- **`b5`'s branch**: taken exactly when the lanes `A`, `B` and the 16 bits at `5096` are not a
+/-- **`b5`'s branch**: taken exactly when the lanes `A`, `B` and the 16 bits at `4760` are not a
 codeword. -/
 theorem eval_testSym (env : Env) : testSym.eval env =
-    !isCodeword [.ofBitVec (env.load 0 5080 8), .ofBitVec (env.load 0 5088 8),
-      .ofBitVec (env.load 0 5096 2)] := by
+    !isCodeword [.ofBitVec (env.load 0 4744 8), .ofBitVec (env.load 0 4752 8),
+      .ofBitVec (env.load 0 4760 2)] := by
   have hl := eval_countSym env lowSym (maskedSym 0x5555555555555555)
   have hh := eval_countSym env highSym (maskedSym 0xaaaaaaaaaaaaaaaa)
   rw [fromNibbles_lowSym, fromNibbles_lowSym, fromNibbles_maskedSym] at hl
   rw [fromNibbles_highSym, fromNibbles_highSym, fromNibbles_maskedSym] at hh
-  have hC : laneC.eval env = env.load 0 5096 2 <<< 48 := by
+  have hC : laneC.eval env = env.load 0 4760 2 <<< 48 := by
     rw [laneC, Sym.eval, ubfm_lsl48]
     rfl
   simp only [Sym.eval, hC] at hl hh
-  set a := env.load 0 5080 8
-  set b := env.load 0 5088 8
-  set c := env.load 0 5096 2 <<< 48
-  have hc : ((UInt64.ofBitVec (env.load 0 5096 2)) <<< 48).toNat = c.toNat := by
+  set a := env.load 0 4744 8
+  set b := env.load 0 4752 8
+  set c := env.load 0 4760 2 <<< 48
+  have hc : ((UInt64.ofBitVec (env.load 0 4760 2)) <<< 48).toNat = c.toNat := by
     simp [c, UInt64.toNat_shiftLeft, BitVec.toNat_shiftLeft]
   have b1 := pop_le (a.toNat &&& 0x5555555555555555) 64
   have b2 := pop_le (b.toNat &&& 0x5555555555555555) 64
