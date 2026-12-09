@@ -39,8 +39,7 @@ impl KeccakLane {
     }
 }
 
-/// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of
-/// the KECCAK table, or one of its columns riding a spare slot.
+/// The global column `col` as a KECCAK column with no placement of its own, if it is one.
 pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     if let Some(slot) = verifier::layout::qkeccak_slot(col) {
         return Some(KeccakLane::Slot(slot));
@@ -111,7 +110,7 @@ impl Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
-    /// The KECCAK output lanes' values as `(global column index, values)`. They carry
+    /// The virtual KECCAK columns' values ([`KeccakLane::is_virtual`]) as `(global column index, values)`. They carry
     /// data for the bus but are not committed, so they are not in `q`.
     pub(crate) virt: Vec<(usize, Vec<F64>)>,
     pub(crate) layout: Layout,
@@ -122,7 +121,7 @@ pub(crate) struct Witness {
 impl Witness {
     /// One read-only view per column, in global column order: the window into the
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
-    /// the private buffer for an output lane.
+    /// the private buffer for a virtual column.
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
         let q_keccak = self.layout.placements[QKECCAK].offset;
         let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
@@ -161,8 +160,8 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
         let base = GLOBAL_COLUMN_BASES[t];
         k[base..base + TABLE_WIDTHS[t]].fill(Some((2 + t, 0)));
     }
-    // The columns `q_keccak` carries are virtual: it holds the input lanes and the KECCAK columns riding its spare
-    // slots, whose claims route to those slots (`slot_claim`), and the output lanes are the reduction's to prove.
+    // The columns `q_keccak` carries are not committed on their own: it holds the input lanes and the KECCAK columns
+    // riding its spare slots, whose claims route to those slots (`slot_claim`). Nor are the virtual ones.
     for (col, k) in k.iter_mut().enumerate() {
         if keccak_value(col).is_some() {
             *k = None;
@@ -306,7 +305,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
 
     let mut q = parallel::filled(l.shape.committed_len(), F64::ZERO);
     let mut windows = witness::split_stack(&mut q, &l.placements);
-    // An output lane is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
+    // A virtual column is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
     let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
     let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
         .filter(|&i| keccak_value(i).is_some_and(KeccakLane::is_virtual))

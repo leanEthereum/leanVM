@@ -533,7 +533,7 @@ pub(super) struct Run<'w> {
     /// Per-pc execution count, as an exponent of `g`.
     pub(super) bytecode_count: Vec<u32>,
     pub(super) rows: RowSet,
-    /// The states written as tokens and not yet continued, by token: the output lanes.
+    /// The states written as tokens and not yet continued, by token: their output lanes.
     pub(super) chains: FastMap<u32, Lanes>,
     /// `DBG_PROF=1`: per-pc step counts.
     prof: Option<Vec<u64>>,

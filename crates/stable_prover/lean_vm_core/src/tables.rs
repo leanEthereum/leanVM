@@ -122,19 +122,20 @@ impl FlushBuilder {
     /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter is
     /// `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
     pub(crate) fn memory_coords_if_any(&mut self, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![Col(count)];
-        for &flag in flags {
-            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
-        }
-        self.memory_pushing(Coord::Sum(counter), addr, count, vals);
+        self.memory_toggled(Col(count), flags, addr, count, vals);
     }
 
     /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's counter
     /// is the pull's and the pair cancels.
     pub(crate) fn memory_coords_unless(&mut self, gates: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![GCol(count, 1)];
-        for &gate in gates {
-            counter.extend([Prod(gate, count, 1), Prod(gate, count, 0)]);
+        self.memory_toggled(GCol(count, 1), gates, addr, count, vals);
+    }
+
+    /// A memory pair whose push counter is `counter`, swapped between `count` and `g·count` by each of `flags` at 1.
+    fn memory_toggled(&mut self, counter: Coord, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
+        let mut counter = vec![counter];
+        for &flag in flags {
+            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
         }
         self.memory_pushing(Coord::Sum(counter), addr, count, vals);
     }
@@ -769,14 +770,6 @@ pub(crate) mod keccakt {
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
-const _: () = assert!(
-    keccakt::V_IN == verifier::layout::KECCAK_IN
-        && keccakt::IDX == verifier::layout::KECCAK_IDX
-        && keccakt::V_INW == verifier::layout::KECCAK_INW
-        && keccakt::R0 == verifier::layout::KECCAK_CNT
-        && keccakt::FLAG_WORD == verifier::layout::KECCAK_FLAG_COL
-);
-
 /// A cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag`
 /// selects: `a + flag·(a + b)`, a missing lane being `missing`.
 fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usize, missing: Option<usize>) -> Coord {
@@ -791,11 +784,6 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usi
             .flatten()
             .collect(),
     )
-}
-
-/// `flag` times each of the columns `cols`.
-fn times(flag: usize, cols: &[usize]) -> Vec<Coord> {
-    cols.iter().map(|&c| Prod(flag, c, 0)).collect()
 }
 
 /// A stream write's limb `k` under `sw_c`, as the columns it sums: output windows and fill words.
@@ -973,7 +961,7 @@ impl Table for KeccakTable {
         let gated = |mut terms: Vec<Coord>, k: usize| {
             for (c, &f) in sw.iter().enumerate() {
                 terms.push(Prod(f, V_OUT + k, 0));
-                terms.extend(times(f, &stream_limb(c, k)));
+                terms.extend(stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
             }
             Coord::Sum(terms)
         };
@@ -1049,15 +1037,17 @@ impl Table for KeccakTable {
 pub(crate) const MIN_COMMITTED_COLUMNS: usize = set::N;
 const _: () = assert!(set::N <= arith::N && set::N <= deref::N && set::N <= jump::N && set::N <= keccakt::N);
 
-// Each table's columns are the verifier's, in number, and the KECCAK value lanes and read counts where the verifier's
-// spare slots expect them.
+// Each table's columns are the verifier's, in number, and the KECCAK columns where the verifier expects them.
 const _: () = {
-    use verifier::layout::{KECCAK_CNT, KECCAK_IN, KECCAK_OUT, OP_DEREF, OP_JUMP, OP_MUL, OP_SET, OP_XOR};
+    use verifier::layout::{
+        KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_IDX, KECCAK_IN, KECCAK_INW, KECCAK_OUT, KECCAK_PREV, OP_DEREF, OP_JUMP,
+        OP_KECCAK, OP_MUL, OP_SET, OP_XOR,
+    };
     assert!(arith::N == TABLE_WIDTHS[OP_XOR] && arith::N == TABLE_WIDTHS[OP_MUL]);
     assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
-    assert!(keccakt::N == TABLE_WIDTHS[verifier::layout::OP_KECCAK]);
-    assert!(keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT && keccakt::R0 == KECCAK_CNT);
-    assert!(keccakt::IDX == verifier::layout::KECCAK_IDX);
+    assert!(keccakt::N == TABLE_WIDTHS[OP_KECCAK] && keccakt::FLAG_WORD == KECCAK_FLAG_COL);
+    assert!(keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT && keccakt::V_PREV == KECCAK_PREV);
+    assert!(keccakt::IDX == KECCAK_IDX && keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
 };
 
 #[cfg(test)]

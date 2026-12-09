@@ -148,19 +148,20 @@ impl FlushBuilder {
     /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter is
     /// `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
     pub(crate) fn memory_coords_if_any(&mut self, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![Col(count)];
-        for &flag in flags {
-            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
-        }
-        self.memory_pushing(Coord::Sum(counter), addr, count, vals);
+        self.memory_toggled(Col(count), flags, addr, count, vals);
     }
 
-    /// `memory_coords` unless one of the columns `gates` is 1: then the push's counter is the pull's and the pair
-    /// cancels.
+    /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's counter
+    /// is the pull's and the pair cancels.
     pub(crate) fn memory_coords_unless(&mut self, gates: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![GCol(count, 1)];
-        for &gate in gates {
-            counter.extend([Prod(gate, count, 1), Prod(gate, count, 0)]);
+        self.memory_toggled(GCol(count, 1), gates, addr, count, vals);
+    }
+
+    /// A memory pair whose push counter is `counter`, swapped between `count` and `g·count` by each of `flags` at 1.
+    fn memory_toggled(&mut self, counter: Coord, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
+        let mut counter = vec![counter];
+        for &flag in flags {
+            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
         }
         self.memory_pushing(Coord::Sum(counter), addr, count, vals);
     }
@@ -847,13 +848,13 @@ pub(crate) mod keccakt {
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
-const _: () = assert!(
-    keccakt::V_IN == verifier::layout::KECCAK_IN
-        && keccakt::IDX == verifier::layout::KECCAK_IDX
-        && keccakt::V_INW == verifier::layout::KECCAK_INW
-        && keccakt::R0 == verifier::layout::KECCAK_CNT
-        && keccakt::FLAG_WORD == verifier::layout::KECCAK_FLAG_COL
-);
+// The KECCAK columns where the verifier expects them.
+const _: () = {
+    use verifier::layout::{KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_IDX, KECCAK_IN, KECCAK_INW, KECCAK_OUT, KECCAK_PREV};
+    assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
+    assert!(keccakt::V_PREV == KECCAK_PREV && keccakt::IDX == KECCAK_IDX);
+    assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
+};
 
 fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usize, missing: Option<usize>) -> Coord {
     let col = |lane: Option<usize>| lane.map(|l| values + l).or(missing);
@@ -867,11 +868,6 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usi
             .flatten()
             .collect(),
     )
-}
-
-/// `flag` times a sum of columns.
-fn times(flag: usize, cols: &[usize]) -> Vec<Coord> {
-    cols.iter().map(|&c| Prod(flag, c, 0)).collect()
 }
 
 /// A stream write's limb `k` under case `c`, as columns: the output windows and fill words it sums.
@@ -1039,7 +1035,7 @@ impl Table for KeccakTable {
         let gated = |mut terms: Vec<Coord>, k: usize| {
             for (c, &f) in sw.iter().enumerate() {
                 terms.push(Prod(f, V_OUT + k, 0));
-                terms.extend(times(f, &stream_limb(c, k)));
+                terms.extend(stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
             }
             Coord::Sum(terms)
         };
