@@ -1694,7 +1694,7 @@ pub(super) fn walk<M: Machine>(
                     }
                     if fl.w1 {
                         let second = if fl.trunc {
-                            F128::new(verifier::keccak::piece(lanes[verifier::keccak::PIECE_LANE]), 0)
+                            F128::new(lanes[verifier::keccak::PIECE_LANE] & 0xFFFF, 0)
                         } else {
                             F128::new(lanes[2], lanes[3])
                         };
