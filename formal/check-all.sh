@@ -266,10 +266,10 @@ lean_xmss() {
 lean_sphincs() {
   no_escapes lean_sphincs
   cache_get lean_sphincs
-  # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
-  build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable \
-    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  # The kernel-checked certificates (`decide +kernel`) are the heavy modules.
+  build lean_sphincs '(Sphincs|LeanSphincs)/'
+  axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
+    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers leanSphincs.Rpm.automatedUsers
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -385,7 +385,7 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
+  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
@@ -404,7 +404,7 @@ together() {
   step "all six projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|LeanSphincs|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
   # Not `Statement`: it builds on its own, in a workspace with no package (`statement`), where nothing
