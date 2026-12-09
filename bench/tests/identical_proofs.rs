@@ -4,7 +4,7 @@
 //! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
 //! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
 //! hand-assembled `DEREF` past the cells its run used; the same refusal of a `KECCAK` token's misuse; and the same
-//! proof or the same fault of hand-assembled `KECCAK` rows.
+//! proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -13,6 +13,10 @@ use experimental_dispatch::{__tiers_here, __with_tier, ExperimentalProver};
 use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
 use stable_lean_vm_core::StableProver;
 use verifier::E;
+
+#[path = "../../crates/verifier/tests/support/keccak_model.rs"]
+mod keccak_model;
+use keccak_model::{Rng, cell_lanes, le, value, window};
 
 /// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
 /// forged signature.
@@ -81,6 +85,56 @@ fn prove<P: Prover>(
     P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
 }
 
+/// `program`'s proof by stable, or why there is none, experimental's being the same in every tier.
+fn prove_identically(
+    program: &Program,
+    public_input: [E; 2],
+    witness: &[(String, Vec<Vec<E>>)],
+    rate: usize,
+    what: &str,
+) -> Result<Vec<u8>, String> {
+    let stable = prove::<StableProver>(program, public_input, witness, rate);
+    for tier in __tiers_here() {
+        let experimental = __with_tier(tier, || {
+            prove::<ExperimentalProver>(program, public_input, witness, rate)
+        });
+        assert!(experimental == stable, "{tier:?}: {what}: the provers disagree");
+    }
+    stable
+}
+
+/// Stable proves `program` at each rate, the verifier accepts, and experimental gives the same bytes in every tier.
+fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)], rates: &[usize], what: &str) {
+    let public_input = [E::new(3, 0), E::new(5, 0)];
+    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
+    for &rate in rates {
+        let stable = prove_identically(program, public_input, witness, rate, &format!("{what}, rate {rate}"));
+        let proof = stable.unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
+        verifier::verify_execution(program.bytecode(), &statement, &proof).unwrap();
+    }
+}
+
+/// A program of `prog`, its hints `hints`, padded to a power of two with `SET`s of cell `main_frame - 2`.
+fn program(
+    mut prog: Vec<Op>,
+    hints: impl IntoIterator<Item = (u32, Vec<RHint>)>,
+    main_frame: u32,
+) -> Result<Program, verifier::VerifierError> {
+    while !prog.len().is_power_of_two() {
+        prog.push(Op::Set {
+            o: main_frame - 2,
+            k: E::new(1, 0),
+        });
+    }
+    Program::new(CompiledProgram {
+        prog,
+        hints: hints.into_iter().collect(),
+        main_frame,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    })
+}
+
 /// The compiler suite runs on stable alone; this runs its programs, with their annotated inputs (`# public_input:`,
 /// `# witness name:`) and with a wrong public input, through experimental's interpreter and hints too, at every rate.
 #[test]
@@ -118,22 +172,15 @@ fn compiler_programs_prove_identically() {
         let runs = (1..=4).map(|rate| (public_input, rate)).chain([(wrong, 1)]);
         for (input, rate) in runs {
             let annotated = input == public_input;
-            let stable = prove::<StableProver>(&program, input, &witness, rate);
-            for tier in __tiers_here() {
-                let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, input, &witness, rate));
-                let path = path.display();
-                assert!(
-                    experimental == stable,
-                    "{tier:?}: {path} at rate {rate}: the provers disagree"
-                );
-            }
-            assert!(!annotated || stable.is_ok(), "{}: {:?}", path.display(), stable.err());
+            let what = format!("{} at rate {rate}", path.display());
+            let stable = prove_identically(&program, input, &witness, rate, &what);
+            assert!(!annotated || stable.is_ok(), "{what}: {:?}", stable.err());
         }
     }
 }
 
 /// A `DEREF` whose `o2` exceeds every cell the run used: its pointer `g^-o2` is no address, so it reads the cell at the
-/// product, `g^0`. Both provers prove it, and the proof verifies.
+/// product, `g^0`. Both provers prove it alike, and the proof verifies.
 #[test]
 fn deref_offset_past_the_used_cells_proves_identically() {
     let o2 = 100_000;
@@ -147,25 +194,12 @@ fn deref_offset_past_the_used_cells_proves_identically() {
         o3: 3,
         mode: DerefMode::Cell,
     };
-    let program = Program::from(CompiledProgram {
-        prog: vec![set, deref, set, set],
-        hints: Default::default(),
-        main_frame: 4,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-    });
-    let public_input = [E::new(7, 0), E::new(9, 0)];
-    let stable = prove::<StableProver>(&program, public_input, &[], 1);
-    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
-    verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
-    for tier in __tiers_here() {
-        let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &[], 1));
-        assert!(experimental == stable, "{tier:?}: the provers disagree");
-    }
+    let program = program(vec![set, deref, set, set], [], 4).unwrap();
+    assert_proves_identically(&program, &[], &[1], "DEREF");
 }
 
-/// A `KECCAK` token is only copied or continued: a token written to a written cell, or used as data, is refused, by
-/// both provers alike.
+/// A `KECCAK` token is only copied or continued, once: a token written to a written cell, used as data or continued
+/// twice is refused, by both provers alike.
 #[test]
 fn token_misuse_is_refused_identically() {
     let first = "st = StackBuf(3)\n    keccak_cells([1, 2], st, final=0)";
@@ -175,21 +209,21 @@ fn token_misuse_is_refused_identically() {
         ("y = StackBuf(1)\n    y[0] = st[2] + 1", "used as data"),
         ("y = StackBuf(1)\n    y[0] = st[2] * GEN", "used as data"),
         ("p = GEN ** 0\n    p[1] = st[2]", "used as data"),
+        (
+            "d = StackBuf(2)\n    keccak_cells([3, 4], d, state=st)\n    e = StackBuf(2)\n    keccak_cells([5, 6], e, state=st)",
+            "no token of a state not yet continued",
+        ),
     ];
     let public_input = [E::new(0, 0); 2];
     for (misuse, fault) in cases {
         let src = format!("def main():\n    {first}\n    {misuse}\n    return\n");
         let program = Program::from(zkdsl_compiler::compile(&zkdsl_compiler::parse(&src).unwrap()));
-        let stable = prove::<StableProver>(&program, public_input, &[], 1);
+        let stable = prove_identically(&program, public_input, &[], 1, misuse);
         assert!(
             stable.as_ref().is_err_and(|e| e.contains(fault)),
             "{misuse}: {:?}",
             stable.map(drop)
         );
-        for tier in __tiers_here() {
-            let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &[], 1));
-            assert!(experimental == stable, "{tier:?}: {misuse}: the provers disagree");
-        }
     }
 }
 
@@ -217,19 +251,7 @@ fn keccak_program(
         imm,
         flags,
     });
-    while prog.len() < 16 {
-        prog.push(Op::Set {
-            o: 4 + prog.len() as u32,
-            k: E::new(1, 0),
-        });
-    }
-    Program::new(CompiledProgram {
-        prog,
-        hints: [(8, hints)].into(),
-        main_frame: 32,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-    })
+    program(prog, [(8, hints)], 32)
 }
 
 /// A `KECCAK` row both provers run alike: a message digest, which reads no port 0, so its address may lie past any
@@ -276,23 +298,16 @@ fn keccak_rows_run_identically() {
     let public_input = [E::new(7, 0), E::new(9, 0)];
     for (cell3, hints, witness, fault) in cases {
         let program = keccak_program(m, dig, cell3, hints).unwrap();
-        let stable = prove::<StableProver>(&program, public_input, &witness, 1);
         match fault {
-            None => {
-                let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
-                verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
+            None => assert_proves_identically(&program, &witness, &[1], "a digest row"),
+            Some(fault) => {
+                let stable = prove_identically(&program, public_input, &witness, 1, fault);
+                assert!(
+                    stable.as_ref().is_err_and(|e| e.contains(fault)),
+                    "{fault}: {:?}",
+                    stable.as_ref().map(Vec::len)
+                );
             }
-            Some(fault) => assert!(
-                stable.as_ref().is_err_and(|e| e.contains(fault)),
-                "{fault}: {:?}",
-                stable.as_ref().map(Vec::len)
-            ),
-        }
-        for tier in __tiers_here() {
-            let experimental = __with_tier(tier, || {
-                prove::<ExperimentalProver>(&program, public_input, &witness, 1)
-            });
-            assert!(experimental == stable, "{tier:?}: {fault:?}: the provers disagree");
         }
     }
     let kp_cont = KeccakFlags {
@@ -329,12 +344,6 @@ fn a_hinted_value_crosses_a_walk_stop() {
         imm: 0,
         flags: dig,
     });
-    while prog.len() < 16 {
-        prog.push(Op::Set {
-            o: 12,
-            k: E::new(12, 0),
-        });
-    }
     let hints = [
         (10, vec![RHint::KeccakFree { name: "v".into() }]),
         (
@@ -346,28 +355,12 @@ fn a_hinted_value_crosses_a_walk_stop() {
             }],
         ),
     ];
-    let program = Program::new(CompiledProgram {
-        prog,
-        hints: hints.into(),
-        main_frame: 32,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-    })
-    .unwrap();
+    let program = program(prog, hints, 32).unwrap();
     let witness = vec![
         ("v".to_string(), vec![vec![E::new(1, 2), E::new(3, 0)]]),
         ("w".to_string(), (0..40).map(|i| vec![E::new(i, 0)]).collect()),
     ];
-    let public_input = [E::new(7, 0), E::new(9, 0)];
-    let stable = prove::<StableProver>(&program, public_input, &witness, 1);
-    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
-    verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
-    for tier in __tiers_here() {
-        let experimental = __with_tier(tier, || {
-            prove::<ExperimentalProver>(&program, public_input, &witness, 1)
-        });
-        assert!(experimental == stable, "{tier:?}: the provers disagree");
-    }
+    assert_proves_identically(&program, &witness, &[1], "a hinted value across a walk stop");
 }
 
 // ---- KECCAK rows against the specification ----
@@ -375,54 +368,9 @@ fn a_hinted_value_crosses_a_walk_stop() {
 // Rows built from `doc/leanvm/body/02-vm-specification.tex`, read independently of both executors: their expected
 // output cells are set before the row runs, so an executor computing anything else faults on a written cell.
 
-/// A xorshift generator, seeded per test.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-
-    fn cell(&mut self) -> (u64, u64) {
-        (self.next(), self.next())
-    }
-}
-
-/// A state's value: its first 18 bytes.
-fn value(h: &[u64; 25]) -> [u8; 18] {
-    let mut v = [0u8; 18];
-    v[..8].copy_from_slice(&h[0].to_le_bytes());
-    v[8..16].copy_from_slice(&h[1].to_le_bytes());
-    v[16..].copy_from_slice(&h[2].to_le_bytes()[..2]);
-    v
-}
-
-/// The value window `W_s`: byte `b` is the value's byte `s + b`, zero outside the value.
-fn window(v: &[u8; 18], s: isize) -> u64 {
-    (0..8isize)
-        .filter(|b| (0..18).contains(&(s + b)))
-        .fold(0, |w, b| w | u64::from(v[(s + b) as usize]) << (8 * b))
-}
-
-/// Up to eight bytes, little endian.
-fn le(b: &[u8]) -> u64 {
-    let mut x = [0u8; 8];
-    x[..b.len()].copy_from_slice(b);
-    u64::from_le_bytes(x)
-}
-
-/// The lanes of message cell `cell`'s low and high limbs: in the even layout cell `c < 8` holds lanes `2c` and `2c + 1`
-/// and cell 8 lane 16, in the odd one cell 0's high limb lane 0 and cell `c >= 1` lanes `2c - 1` and `2c`.
-fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
-    match (odd, cell) {
-        (true, 0) => (None, Some(0)),
-        (true, c) => (Some(2 * c - 1), Some(2 * c)),
-        (false, 8) => (Some(16), None),
-        (false, c) => (Some(2 * c), Some(2 * c + 1)),
-    }
+/// A random cell.
+fn cell(rng: &mut Rng) -> (u64, u64) {
+    (rng.next(), rng.next())
 }
 
 /// One `KECCAK` row and the cells around it, as the specification gives them.
@@ -444,7 +392,7 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     let linked = fl.cont || fl.chain || fl.node_l || fl.node_r;
     // The anchor: a fresh even row, its output `prev` the previous row's.
     let (anchor, prev) = if linked {
-        let cells: [(u64, u64); 9] = std::array::from_fn(|_| rng.cell());
+        let cells: [(u64, u64); 9] = std::array::from_fn(|_| cell(rng));
         let mut s = [0u64; 25];
         for (c, &(lo, hi)) in cells.iter().enumerate() {
             let (l, h) = cell_lanes(false, c);
@@ -638,46 +586,8 @@ fn spec_program(cases: &[Case], anchors_first: bool) -> (Program, Witness) {
             flags: fl,
         });
     }
-    let main_frame = base(cases.len()) + 64;
-    while !(prog.len() + 1).is_power_of_two() {
-        prog.push(Op::Set {
-            o: main_frame - 60 + prog.len() as u32 % 50,
-            k: E::new(1, 0),
-        });
-    }
-    prog.push(Op::Set {
-        o: main_frame - 2,
-        k: E::new(1, 0),
-    });
-    let program = Program::new(CompiledProgram {
-        prog,
-        hints: hints.into_iter().collect(),
-        main_frame,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-    })
-    .unwrap();
+    let program = program(prog, hints, base(cases.len()) + 64).unwrap();
     (program, vec![("v".to_string(), entries)])
-}
-
-/// Stable proves `program` at each rate, the verifier accepts, and experimental gives the same bytes in every tier.
-fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)], rates: &[usize], what: &str) {
-    let public_input = [E::new(3, 0), E::new(5, 0)];
-    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
-    for &rate in rates {
-        let stable = prove::<StableProver>(program, public_input, witness, rate);
-        let proof = stable.as_ref().unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
-        verifier::verify_execution(program.bytecode(), &statement, proof).unwrap();
-        for tier in __tiers_here() {
-            let experimental = __with_tier(tier, || {
-                prove::<ExperimentalProver>(program, public_input, witness, rate)
-            });
-            assert!(
-                experimental == stable,
-                "{tier:?}: {what}, rate {rate}: the provers disagree"
-            );
-        }
-    }
 }
 
 /// A row of every valid flag word, after random cells, computes what the specification says: both provers prove it,
@@ -693,6 +603,36 @@ fn keccak_rows_of_every_flag_word_follow_the_specification() {
             let (program, witness) = spec_program(chunk, anchors_first);
             assert_proves_identically(&program, &witness, &[1], &format!("chunk {k}"));
         }
+    }
+}
+
+/// A row whose form pins bits of a message cell to zero, one of them set, is refused by both provers alike: a chain
+/// start's, a right or left parent's, an encoding's, a digest's and a stream write's.
+#[test]
+fn keccak_rows_with_pinned_bits_set_are_refused_identically() {
+    // Per flag, the message cell whose low limb holds bits the row pins to zero, and one of those bits.
+    let pinned: [(fn(&KeccakFlags) -> bool, usize, u32); 6] = [
+        (|f| f.start, 4, 0),
+        (|f| f.node_r, 4, 0),
+        (|f| f.node_l, 5, 0),
+        (|f| f.enc, 4, 16),
+        (|f| f.dig, 1, 0),
+        (|f| f.sw.is_some(), 0, 0),
+    ];
+    let flags = valid_flags();
+    let mut rng = Rng(0x0f0f_1234_5678_9abc);
+    for (has, at, bit) in pinned {
+        let f = *flags.iter().find(|f| has(f)).unwrap();
+        let mut row = case(&mut rng, f);
+        let (lo, hi) = row.cells[at].expect("the row reads the cell");
+        row.cells[at] = Some((lo ^ 1 << bit, hi));
+        let (program, witness) = spec_program(&[row], false);
+        let public_input = [E::new(3, 0), E::new(5, 0)];
+        let refused = prove_identically(&program, public_input, &witness, 1, &format!("{f:?}"));
+        assert!(
+            refused.is_err_and(|e| e.contains("holds bits its form pins otherwise")),
+            "{f:?}"
+        );
     }
 }
 
@@ -733,7 +673,7 @@ fn interleaved_keccak_chains_prove_identically() {
             .map(|_| {
                 let blocks = 1 + rng.next() % 5;
                 (0..blocks)
-                    .map(|_| (rng.next() & 1 == 1, std::array::from_fn(|_| rng.cell())))
+                    .map(|_| (rng.next() & 1 == 1, std::array::from_fn(|_| cell(&mut rng))))
                     .collect()
             })
             .collect();
@@ -809,25 +749,7 @@ fn interleaved_keccak_chains_prove_identically() {
                 left.remove(i);
             }
         }
-        let main_frame = block(n_chains, 0) + 64;
-        while !(prog.len() + 1).is_power_of_two() {
-            prog.push(Op::Set {
-                o: main_frame - 3,
-                k: E::new(1, 0),
-            });
-        }
-        prog.push(Op::Set {
-            o: main_frame - 2,
-            k: E::new(1, 0),
-        });
-        let program = Program::new(CompiledProgram {
-            prog,
-            hints: Default::default(),
-            main_frame,
-            fn_ranges: Vec::new(),
-            src_lines: Vec::new(),
-        })
-        .unwrap();
+        let program = program(prog, [], block(n_chains, 0) + 64).unwrap();
         assert_proves_identically(&program, &[], &[1], &format!("{n_chains} chains"));
     }
 }

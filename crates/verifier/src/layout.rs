@@ -937,6 +937,10 @@ pub fn build_layout<'a>(
 }
 
 #[cfg(test)]
+#[path = "../tests/support/keccak_model.rs"]
+mod keccak_model;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::bus::{bus_block_sizes, framework_log_rows};
@@ -981,52 +985,7 @@ mod tests {
     // The KECCAK table's flushes and constraints on rows built from `doc/leanvm/body/02-vm-specification.tex` read
     // independently of `flushes_keccak` and `keccak_constraints`: the expected accesses, and the input bits a row
     // leaves free.
-
-    /// A xorshift generator, the crate having no dependencies.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-        }
-    }
-
-    /// A state's value: its first 18 bytes.
-    fn value(h: &[u64; 25]) -> [u8; 18] {
-        let mut v = [0u8; 18];
-        v[..8].copy_from_slice(&h[0].to_le_bytes());
-        v[8..16].copy_from_slice(&h[1].to_le_bytes());
-        v[16..].copy_from_slice(&h[2].to_le_bytes()[..2]);
-        v
-    }
-
-    /// The value window `W_s`: byte `b` is the value's byte `s + b`, zero outside the value.
-    fn window(v: &[u8; 18], s: isize) -> u64 {
-        (0..8isize)
-            .filter(|b| (0..18).contains(&(s + b)))
-            .fold(0, |w, b| w | u64::from(v[(s + b) as usize]) << (8 * b))
-    }
-
-    /// Up to eight bytes, little endian.
-    fn le(b: &[u8]) -> u64 {
-        let mut x = [0u8; 8];
-        x[..b.len()].copy_from_slice(b);
-        u64::from_le_bytes(x)
-    }
-
-    /// The lanes of message cell `cell`'s low and high limbs: in the even layout cell `c < 8` holds lanes `2c` and
-    /// `2c + 1` and cell 8 lane 16, in the odd one cell 0's high limb lane 0 and cell `c >= 1` lanes `2c - 1` and `2c`.
-    fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
-        match (odd, cell) {
-            (true, 0) => (None, Some(0)),
-            (true, c) => (Some(2 * c - 1), Some(2 * c)),
-            (false, 8) => (Some(16), None),
-            (false, c) => (Some(2 * c), Some(2 * c + 1)),
-        }
-    }
+    use super::keccak_model::{Rng, cell_lanes, le, value, window};
 
     /// A flag word, read by name.
     #[derive(Clone, Copy, Debug)]
