@@ -36,10 +36,6 @@ def finLdB : Atom → Bool
   | _ => true
 
 /-- A load. -/
-def isLoadB : Atom → Bool
-  | .load .. => true
-  | _ => false
-
 theorem vkFinPre_lds : (atomsL vkFinPre).all finLdB = true := by decide +kernel
 
 theorem vkFinPre_noSt : (atomsL vkFinPre).all (fun a ↦ !(isLoadB a && vkSt.contains a)) = true := by

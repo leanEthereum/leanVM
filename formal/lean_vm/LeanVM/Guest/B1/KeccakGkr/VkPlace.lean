@@ -248,6 +248,13 @@ namespace VkData
 
 variable {D : VkData} {P : VkPlace} {rd : Reader} {σ : Val}
 
+theorem recW_length (h : D.Ok) (fs : FnId → ℕ) (rhoE wtsE : ℕ) (fps : List ℕ) :
+    (D.recW fs rhoE wtsE fps).length = 286 := by
+  simp [recW, cw0_length D h, outRec_length]
+
+theorem openW_length (curE : ℕ) : (D.openW curE).length = 5 * (D.τ - 3) := by
+  simp [openW, openRec, mul_comm]
+
 theorem ldAt_of {b : ℕ} {ws : List E} (hq : (b, ws) ∈ D.VL P) {p : V} {j off : ℕ}
     (hp : σ p = ptr b * gen ^ j) (h : j + off < ws.length) : D.LdAt P σ p off (ws.getD (j + off) 0) :=
   ⟨b, ws, j, hq, hp, h, rfl⟩

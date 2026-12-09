@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkPlace
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.KeccakGkr.VkCW
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B2C.Cells
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.Memory.Straight
@@ -29,6 +32,8 @@ import Mathlib.Tactic.IntervalCases
   words in memory and in the regions it holds, the honest valuation (`VkData.val`) its
   parameters, its body holding (`vk_holds_of`), its buffers' sizes and bases, its calls (the
   layers' and the plain rounds' returns the oracle's) and its loads (`vk_loadsIn_of`).
+* `verify_keccak_completeAtBE_of`: `VkCompleteAtBKE` at `B2C.fs` and `vkBound`, given the sections'
+  facts on every honest run (`completeAt_flatGBE`, the callees by `kids_complete`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -311,7 +316,7 @@ theorem memL_VL {rd : Reader} (hB : MemL rd (D.bufs P))
 variable {rd : Reader}
 
 /-- **A call's returns are the oracle's.** -/
-theorem val_ret {f : FnId} {args rets : List V} (hc : (none, f, args, rets) ∈ vkCalls) {r : ℕ}
+theorem val_callRet {f : FnId} {args rets : List V} (hc : (none, f, args, rets) ∈ vkCalls) {r : ℕ}
     (hv : V.n r ∈ rets) : D.val P rd (.n r) = D.orc P r := by
   rw [← vk_calls] at hc
   obtain ⟨s, hs, hsc⟩ := List.mem_filterMap.mp hc
@@ -482,8 +487,8 @@ theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
         rw [← vkCalls_lay hi (by rw [vkCalls_length]; omega)]; exact List.getElem_mem _
       show (stepRets i).map (D.val P rd) = _
       rw [hO1, stepRets, List.map_cons, List.map_cons, List.map_nil,
-        val_ret (r := curRets.getD i 0 - 1) hmem (by simp [stepRets]),
-        val_ret (r := curRets.getD i 0) hmem (by simp [stepRets]), orc_tok hi, orc_curRet D P hi,
+        val_callRet (r := curRets.getD i 0 - 1) hmem (by simp [stepRets]),
+        val_callRet (r := curRets.getD i 0) hmem (by simp [stepRets]), orc_tok hi, orc_curRet D P hi,
         lay_cur h hi]
     · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
       · have hO := hoi 12 h1 ho (hkt 12 h1)
@@ -495,8 +500,8 @@ theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
         refine ⟨rfl, rfl, fun _ ↦ ⟨op.plain4, ?_⟩⟩
         show [V.n 644, .n 645, .n 646].map (D.val P rd) = _
         rw [hO1, List.map_cons, List.map_cons, List.map_cons, List.map_nil,
-          val_ret (r := 644) hmem (by simp), val_ret (r := 645) hmem (by simp),
-          val_ret (r := 646) hmem (by simp), orc_645, orc_646,
+          val_callRet (r := 644) hmem (by simp), val_callRet (r := 645) hmem (by simp),
+          val_callRet (r := 646) hmem (by simp), orc_645, orc_646,
           orc_zero D P (i := 644) (by omega) (by decide) (by decide)]
       · have hO := hoi 13 h1 ho (hkt 13 h1)
         rw [hkI 13 h1, kidsP_13] at hO
@@ -516,8 +521,8 @@ theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
         refine ⟨rfl, rfl, fun _ ↦ ⟨op.plain6, ?_⟩⟩
         show [V.n 687, .n 688, .n 689].map (D.val P rd) = _
         rw [hO1, List.map_cons, List.map_cons, List.map_cons, List.map_nil,
-          val_ret (r := 687) hmem (by simp), val_ret (r := 688) hmem (by simp),
-          val_ret (r := 689) hmem (by simp), orc_688, orc_689,
+          val_callRet (r := 687) hmem (by simp), val_callRet (r := 688) hmem (by simp),
+          val_callRet (r := 689) hmem (by simp), orc_688, orc_689,
           orc_zero D P (i := 687) (by omega) (by decide) (by decide)]
   · -- the loads
     intro q hq
@@ -574,6 +579,72 @@ theorem vk_obl (h : D.Ok) (fs : FnId → ℕ) (curE rhoE wtsE zvE slE tbE : ℕ)
     tok, fps⟩ outs hlen hout rd hlow.free_eq hB hLin hto (hS _ rd hlow.free_eq)
 
 end VkData
+
+/-! ## `verify_keccak`, exact, from its sections -/
+
+theorem find_vkO : coreProgram.find? fn_idx% «verify_keccak» = some fn% «verify_keccak» :=
+  coreProgram_find?_at (j := idx% «verify_keccak») rfl
+
+theorem vk_loopF : coreProgram.loop fn_idx% «verify_keccak» = false := by decide +kernel
+
+theorem vkPre_noLoadIte : vkPre.all noLoadIte = true := by decide +kernel
+
+theorem vkPre_addrs : vkPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+
+/-- **The callees' bounds at `B2C.fs`** are within `vkKidsW`. -/
+theorem vkKidsB_le (τ : ℕ) : (vkKidsB LeanVM.Guest.B2C.fs τ 148 40 50 62 86).sum ≤ vkKidsW τ := by
+  obtain ⟨l1, l0⟩ := layer_fs
+  have p0 := (packLoop_totalLeOn_fs fn_idx% «keccak_layer__L0_loop0» (by simp)).2
+  have p1 := (packLoop_totalLeOn_fs fn_idx% «keccak_layer__L1_loop0» (by simp)).2
+  have r0 := (remLoop_totalLeOn_fs fn_idx% «keccak_layer__L0_loop1» (by simp)).2
+  have r1 := (remLoop_totalLeOn_fs fn_idx% «keccak_layer__L1_loop1» (by simp)).2
+  have c := vkLoop_fs
+  simp only [vkKidsB, List.range_succ, List.range_zero, List.nil_append, List.map_append,
+    List.map_cons, List.map_nil, List.sum_append, List.sum_cons, List.sum_nil, layerWords, firstOf,
+    packLoopName, remLoopName, layerName, vkKidsW, layerW]
+  simp only [↓reduceIte, OfNat.ofNat_ne_zero, one_ne_zero]
+  omega
+
+variable {cert : FnId → V → ℕ}
+
+open VkData in
+/-- **`verify_keccak` is complete, placed, within `vkBound` words at `B2C.fs`, by a tree exact at
+every node**, given its sections' facts on every honest run. -/
+theorem verify_keccak_completeAtBE_of {κ : ℕ} (hκ : 11 ≤ κ)
+    (hS : ∀ D : VkData, D.Ok → ∀ (P : VkPlace) (rd : Reader), rd.free = true →
+      MemL rd (D.VL P) → D.SecsOk P rd) :
+    VkCompleteAtBKE LeanVM.Guest.B2C.fs cert κ vkBound := by
+  intro τ S chis cs es xs pt slices outv inv fs0 tok stream s' curE rhoE wtsE zvE slE tbE hτ1 hτ2
+    hchis hcs hes hc hrun
+  obtain ⟨D, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h, rfl, rfl, rfl⟩ :=
+    vkData_of_run hτ1 hτ2 hchis hcs hes hc hrun
+  have hP : ∀ first < 2, TotalLeOn coreProgram LeanVM.Guest.B2C.fs (packLoopName first) LoopPre
+      fun a ↦ logG (a.getD 1 0) * 148 + LeanVM.Guest.B2C.fs (packLoopName first) := fun first hf ↦
+    (packLoop_totalLeOn_fs _ (by interval_cases first <;> simp [packLoopName])).1
+  have hR : ∀ first < 2, TotalLeOn coreProgram LeanVM.Guest.B2C.fs (remLoopName first) LoopPre
+      fun a ↦ logG (a.getD 1 0) * 40 + LeanVM.Guest.B2C.fs (remLoopName first) := fun first hf ↦
+    (remLoop_totalLeOn_fs _ (by interval_cases first <;> simp [remLoopName])).1
+  refine (completeAt_flatGBE (fs := LeanVM.Guest.B2C.fs) (cert := cert) find_vkO vk_loopF
+    vk_pathExact κ (D.lin curE rhoE wtsE zvE slE tbE) (D.args fs0 stream curE rhoE wtsE zvE slE tbE)
+    [tok, ptr curE * gen ^ D.xs.length] (vk_body.trans vkT_pre) vkPre_flat.1 vkPre_addrs
+    vkPre_noLoadIte D.sizes (fun _ fps ↦ D.own LeanVM.Guest.B2C.fs curE rhoE wtsE fps)
+    (fun _ fps ↦ own_fit D h _ _ _ _ fps)
+    (fun fp ↦ D.kids LeanVM.Guest.B2C.fs (fp + LeanVM.Guest.B2C.fs fn_idx% «verify_keccak») curE rhoE
+      wtsE zvE slE tbE stream)
+    (vkKidsB LeanVM.Guest.B2C.fs D.τ 148 40 50 62 86)
+    (vkKidsB LeanVM.Guest.B2C.fs D.τ 148 40 50 62 86).sum
+    (fun _ ↦ kids_complete h hκ hP hR vkLoop_totalLeOn_fs plain4_totalLe_fs plain6_totalLe_fs
+      LeanVM.Guest.B2C.fs_tailKey_le _ curE rhoE wtsE zvE slE tbE stream)
+    (fun _ ↦ kids_bound _ _ curE rhoE wtsE zvE slE tbE stream 148 40 50 62 86)
+    (fun fp fps outs hlen _ hout rd hlow hB hLin hto ↦
+      vk_obl h LeanVM.Guest.B2C.fs curE rhoE wtsE zvE slE tbE fs0 stream tok (hS D h) fp fps outs hlen
+        hout rd hlow hB hLin hto)).mono ?_ fun _ _ h ↦ h
+  have h1 := vkKidsB_le D.τ
+  have h2 := vkWords_le h.1 h.2.1
+  rw [sizes_sum D]
+  unfold vkBound
+  unfold vkBufW at h2
+  omega
 
 end
 end LeanVM.Guest.B1.VerifySub

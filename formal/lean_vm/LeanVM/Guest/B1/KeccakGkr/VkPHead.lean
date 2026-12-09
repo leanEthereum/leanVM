@@ -148,9 +148,6 @@ private theorem recW_getD (h : D.Ok) {i : ℕ} (hi : i < 22) :
     (D.recW P.fs P.rhoE P.wtsE P.fps).getD i 0 = (D.cw0 P.rhoE P.wtsE).getD i 0 := by
   rw [recW, getD_l (by rw [cw0_length D h]; exact hi)]
 
-private theorem recW_length (h : D.Ok) : 22 ≤ (D.recW P.fs P.rhoE P.wtsE P.fps).length := by
-  rw [recW, List.length_append, cw0_length D h]; omega
-
 private theorem cw0_mu {rhoE wtsE i : ℕ} : (D.cw0 rhoE wtsE).getD (6 + i) 0 = D.c0.mu.getD i 0 := by
   rw [cw0, getD_r (by simp)]; simp
 
@@ -375,7 +372,7 @@ theorem first_ok (h : D.Ok) (_hf : rd.free = true) (hm : MemL rd (D.VL P)) (hd :
   have A69 : ∀ i < 22, D.LdAt P (D.val P rd) (.n 69) i ((D.cw0 P.rhoE P.wtsE).getD i 0) := by
     intro i hi
     have := ldAt_of (σ := D.val P rd) (p := .n 69) (j := 0) (off := i) (mem_rec (D := D))
-      (by rw [a69, pow_zero, mul_one]) (by have := recW_length (P := P) h; omega)
+      (by rw [a69, pow_zero, mul_one]) (by have := recW_length h P.fs P.rhoE P.wtsE P.fps; omega)
     rwa [Nat.zero_add, recW_getD h hi] at this
   have A3 : ∀ t < 4, D.LdAt P (D.val P rd) (.n 3) t ((D.inst.take 4).getD t 0) := by
     intro t ht

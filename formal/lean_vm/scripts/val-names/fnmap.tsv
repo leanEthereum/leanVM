@@ -329,17 +329,8 @@ LeanVM/Guest/B1/Tables/Kids/Shared.lean shared_selector_tables
 LeanVM/Guest/B1/Tables/Kids/BlockSelTab.lean block_selector_tab__L
 # B1/Sig: the xmss segment's pops (each declaration about main_loop2's segment)
 # files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: canonically renumbered (Gkr Root, VbgOdd, GlTail, GlCTail, GlCLoop), mixed (GlCIn, GlCInLs, Holds, PackComplete*, PackLoop, CopyLoopIn), generic (Codeword*, Xmss{T,Addr,Core,Step}: verify_lean_xmss' own template)
-LeanVM/Guest/B1/KeccakGkr/VkCJ.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCU.lean verify_keccak
 LeanVM/Guest/B1/KeccakGkr/VkChain.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCDK.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCR.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCT.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCC.lean verify_keccak
 LeanVM/Guest/B1/KeccakGkr/VkStep.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCQ.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCL.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkCCK/Steps.lean verify_keccak
 LeanVM/Guest/B1/KeccakGkr/LayerT.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/LayerSecA.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/LayerCLift1.lean keccak_layer__L
@@ -517,10 +508,6 @@ LeanVM/Guest/B1/Da/LoopsComplete.lean@padLPre da_pad_loop0
 LeanVM/Guest/B1/Da/LoopsComplete.lean@cellLPre da_verify_blob_loop0
 LeanVM/Guest/B1/Da/LoopsComplete.lean@cellLBody da_verify_blob_loop0
 LeanVM/Guest/B1/Da/LoopsComplete.lean@dv_loops_shape da_verify_blob_loop0
-LeanVM/Guest/B1/KeccakGkr/VkCI.lean@copyLoop_relIn_step verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
-LeanVM/Guest/B1/KeccakGkr/VkCI.lean@copyLoop_relIn verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
-LeanVM/Guest/B1/KeccakGkr/LayerCLift.lean@pack8LoadOk keccak_layer__L_loop0
-LeanVM/Guest/B1/KeccakGkr/LayerCLift.lean@packRemLoadOk keccak_layer__L_loop1
 LeanVM/Guest/B1/Place/ArmLay.lean@sqEb decode_query_windows__L
 LeanVM/Guest/B1/Place/ArmLay.lean@sqGroupRuns_mem decode_query_windows__L
 LeanVM/Guest/B1/Da/LevelsTab.lean@dlOk da_levels__L

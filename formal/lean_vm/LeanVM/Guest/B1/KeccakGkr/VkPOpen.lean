@@ -121,10 +121,6 @@ theorem val_call {f : FnId} {args rets : List V} (h : (none, f, args, rets) ∈ 
 theorem L_last (h : D.Ok) : D.L.1 = (D.layer 11).next (firstOf 11) := by
   rw [L_eq h, D.layer_succ h (by norm_num : 11 < 12)]
 
-theorem recW_length (h : D.Ok) (fs : FnId → ℕ) (rhoE wtsE : ℕ) (fps : List ℕ) :
-    (D.recW fs rhoE wtsE fps).length = 286 := by
-  simp [recW, cw0_length D h, outRec_length]
-
 /-- Word `e` of claim `k + 1`'s record. -/
 theorem recW_getD (h : D.Ok) (fs : FnId → ℕ) (rhoE wtsE : ℕ) (fps : List ℕ) {k e : ℕ}
     (hk : k < 12) (he : e < 22) :
@@ -146,9 +142,6 @@ theorem rec_point (h : D.Ok) (fs : FnId → ℕ) (rhoE wtsE : ℕ) (fps : List �
     (D.recW fs rhoE wtsE fps).getD 266 0 = ptr (lb fs 11 (fps.getD 11 0)) := by
   rw [recW_getD h fs rhoE wtsE fps (k := 11) (e := 2) (by norm_num) (by norm_num)]
   simp [outRec, LayerData.outW]
-
-theorem openW_length (curE : ℕ) : (D.openW curE).length = 5 * (D.τ - 3) := by
-  simp [openW, openRec, mul_comm]
 
 theorem openW_getD {curE j i : ℕ} (hj : j < D.τ - 3) (hi : i < 5) :
     (D.openW curE).getD (5 * j + i) 0 = (D.openRec curE j).getD i 0 :=

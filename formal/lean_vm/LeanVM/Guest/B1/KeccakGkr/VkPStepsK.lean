@@ -47,10 +47,6 @@ def segT (s b : ℕ) : List Stmt :=
     eqfLevel0T (.n (b + 1)) 0 (b + 2)
 
 /-- A load. -/
-def isLoadB : Atom → Bool
-  | .load .. => true
-  | _ => false
-
 theorem steps_noPin : vkStepsT.all (fun s ↦ !pinB s) = true := by decide +kernel
 
 theorem steps_noStore : (atomsL vkStepsT).all (fun a ↦ !vkSt.contains a) = true := by
