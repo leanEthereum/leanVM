@@ -32,7 +32,7 @@ rust_lld="$rust_llvm_bin/rust-lld"
 echo "=== 1. check-xmss-bytes-kat ==="
 (cd "$native" && "${lake_build[@]}" check-xmss-bytes-kat)
 "$native/.lake/build/bin/check-xmss-bytes-kat" "$crates" | tee "$tmp/kat.log"
-expected="summary: 12 fixed-size vectors checked (1 valid, 11 invalid), 0 mismatches"
+expected="summary: 23 fixed-size vectors checked (1 valid, 22 invalid), 0 mismatches"
 if [[ "$(tail -n 1 "$tmp/kat.log")" != "$expected" ]]; then
   echo "ERROR: check-xmss-bytes-kat's last line is not: $expected" >&2
   exit 1

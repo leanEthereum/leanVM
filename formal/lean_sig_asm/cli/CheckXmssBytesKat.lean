@@ -10,8 +10,9 @@ Evaluates the expression of the end theorems' return value:
 LeanXmss.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
 ```
 and cross-checks it against `NativeRustc.Xmss.xmssVerifyBytes pk msg sig` on
-`crates/lean_xmss/tests/lean_xmss/known_answer.hex` (valid) and every line of
-`known_answer_rejects.hex` (each rejected).
+`crates/lean_xmss/tests/lean_xmss/known_answer.hex` (valid), every line of
+`known_answer_rejects.hex` (each rejected), and the known answer with one byte changed at each
+place of `derivedRejects` (each rejected).
 -/
 
 namespace CheckXmssBytesKat
@@ -53,9 +54,41 @@ def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : I
   IO.println s!"{label}: spec={gotSpec} model={gotModel} expected={expected} ({if ok then "ok" else "MISMATCH"})"
   return ok
 
-/-- The vectors: `known_answer.hex` and the 11 lines of `known_answer_rejects.hex`. A change to
-either file that changes the count changes this. -/
-def expectedVectors : Nat := 12
+/-- A part of a verification's input. -/
+inductive Part where
+  | pk
+  | msg
+  | sig
+
+/-- Reject cases that the crate's file does not hold: the known answer with the byte at `offset` of
+`part` XORed with `mask`. The crate's cases change the lowest bit of the first byte of each field
+(the last byte, for the last chain value and the last path node); these change the highest bit of
+the bytes at the other end of each field and of fields in the middle. A signature is the leaf index
+(4 bytes), the randomizer (18), 72 chain values (18 each, from byte 22) and 32 path nodes (18 each,
+from byte 1318); a public key is the root (18) and the public parameter (18). -/
+def derivedRejects : List (String × Part × Nat × UInt8) := [
+  ("leaf_index_last_byte", .sig, 3, 0x80),
+  ("randomizer_last_byte", .sig, 21, 0x80),
+  ("first_chain_value_last_byte", .sig, 22 + 17, 0x80),
+  ("middle_chain_value", .sig, 22 + 36 * 18, 0x80),
+  ("last_chain_value_first_byte", .sig, 22 + 71 * 18, 0x80),
+  ("first_path_node_last_byte", .sig, 1318 + 17, 0x80),
+  ("middle_path_node", .sig, 1318 + 16 * 18, 0x80),
+  ("last_path_node_first_byte", .sig, 1318 + 31 * 18, 0x80),
+  ("root_last_byte", .pk, 17, 0x80),
+  ("public_param_last_byte", .pk, 35, 0x80),
+  ("message_last_byte", .msg, 35, 0x80)]
+
+/-- `bytes` with the byte at `offset` XORed with `mask`. -/
+def flipAt (bytes : List UInt8) (offset : Nat) (mask : UInt8) : List UInt8 :=
+  bytes.set offset (bytes.getD offset 0 ^^^ mask)
+
+/-- The crate's reject cases, the lines of `known_answer_rejects.hex`. -/
+def expectedFileRejects : Nat := 11
+
+/-- The vectors: `known_answer.hex`, the 11 lines of `known_answer_rejects.hex` and the 11 cases of
+`derivedRejects`. A change to either file or to the list that changes the count changes this. -/
+def expectedVectors : Nat := 1 + expectedFileRejects + derivedRejects.length
 
 /-- The reason the input lengths are not 36, 36 and 1894, if they are not. -/
 def badLengths (pk msg sig : List UInt8) : Option String :=
@@ -110,7 +143,23 @@ public def main (args : List String) : IO UInt32 := do
       invalidPassed := invalidPassed + 1
     else
       mismatches := mismatches + 1
+  if rejectLines.length != expectedFileRejects then
+    IO.eprintln s!"expected {expectedFileRejects} lines in {rejectsFile}, got {rejectLines.length}"
+    return 2
+  for (name, part, offset, mask) in derivedRejects do
+    let (pk', msg', sig') := match part with
+      | .pk => (flipAt pk offset mask, msg, sig)
+      | .msg => (pk, flipAt msg offset mask, sig)
+      | .sig => (pk, msg, flipAt sig offset mask)
+    if (pk', msg', sig') == (pk, msg, sig) then
+      IO.eprintln s!"derived reject {name} does not change the known answer"
+      return 2
+    checked := checked + 1
+    if ← checkVector name pk' msg' sig' false then
+      invalidPassed := invalidPassed + 1
+    else
+      mismatches := mismatches + 1
   IO.println s!"summary: {checked} fixed-size vectors checked ({validPassed} valid, {invalidPassed} invalid), {mismatches} mismatches"
-  if checked != expectedVectors || validPassed != 1 || invalidPassed != 11 || mismatches != 0 then
+  if checked != expectedVectors || validPassed != 1 || invalidPassed + 1 != expectedVectors || mismatches != 0 then
     return 1
   return 0
