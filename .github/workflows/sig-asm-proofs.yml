@@ -159,6 +159,11 @@ jobs:
               grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
             done
           done
+      # The gates fail on a real change: a flipped verdict in `xmss.rs` against the pin, a changed instruction,
+      # relocation or table byte against the ingestion, and a changed statement against its proof.
+      - name: Run the leanXMSS gate mutation tests
+        working-directory: formal/lean_sig_asm
+        run: ./run/test-gates-mutation-xmss.sh
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
       # for it. After every build above, so that the replay covers the witnesses and the executables' modules.
