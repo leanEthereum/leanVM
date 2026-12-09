@@ -44,9 +44,9 @@ RUST = frozenset({"rust", "bench"})
 # The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Statement/Data`
 # from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
 RUST_READERS = RUST | {"statement", "lean_vm"}
-# `lakefile-scan.py` reads every project's lakefile and manifest: the `statement`, `sig_asm` and `stack_offsets_x64`
-# jobs run it. `statement-scan.py` reads every project's statement files and CODEOWNERS: the `statement` and `sig_asm`
-# jobs run it, and the `stack_offsets_x64` job does not.
+# `lakefile-scan.py` reads every project's lakefile, manifest and `lean-toolchain`: the `statement`, `sig_asm` and
+# `stack_offsets_x64` jobs run it. `statement-scan.py` reads every project's statement files and CODEOWNERS: the
+# `statement` and `sig_asm` jobs run it, and the `stack_offsets_x64` job does not.
 SCANS = frozenset({"statement", "sig_asm", "stack_offsets_x64"})
 STATEMENT_SCANS = frozenset({"statement", "sig_asm"})
 

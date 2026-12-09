@@ -2,6 +2,7 @@ module
 
 public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
+import StackOffsetsX64.TextLookup
 
 /-!
 # The linked `stack_offsets` body as Kraken directive rows
@@ -215,72 +216,21 @@ structure BodyAt (e : Executable) : Prop where
     e.directivesAtAddress pc = bodyLabelsAt pc ++ [instr]
   labelAt : ∀ name addr, (name, addr) ∈ bodyLabels → e.labels.label? name = some addr
 
-private def addressed : Int64 → List (Kraken.Sized Directive) → List (Kraken.Addressable Directive)
-  | _, [] => []
-  | start, d :: ds => { d with addr := start } :: addressed (start + .ofNat d.size) ds
-
-private theorem withAddressesAddressed (start : Int64) (program : List (Kraken.Sized Directive)) :
-    Kraken.Executable.withAddresses ⟨start, program⟩ = addressed start program := by
-  induction program generalizing start with
-  | nil => rw [Kraken.Executable.withAddresses]; rfl
-  | cons d ds ih => rw [Kraken.Executable.withAddresses, ih]; rfl
-
-private def sizedKey (d : Kraken.Sized Directive) : Directive × Nat := (d.directive, d.size)
-
-private def textAt (pc : Int64) : List (Kraken.Sized Directive) :=
-  let rows := addressed 0x400120 bodyText.program
-  ((rows.dropWhile (·.addr ≠ pc)).takeWhile (·.addr = pc)).map (·.toSized)
-
-private def textLabel (name : Label) : Option Int64 :=
-  (addressed 0x400120 bodyText.program).findSome? fun d =>
-    if d.directive = .label name then some d.addr else none
-
 private theorem textRows :
     bodyCode.all (fun (pc, instr) =>
-      decide ((textAt pc).map sizedKey = (bodyLabelsAt pc ++ [instr]).map sizedKey)) =
-        true := by
+      decide (TextLookup.keysAt bodyText pc = TextLookup.keys (bodyLabelsAt pc ++ [instr]))) = true := by
   decide +kernel
 
 private theorem textLabels :
-    bodyLabels.all (fun (name, addr) => decide (textLabel name = some addr)) = true := by
+    bodyLabels.all (fun (name, addr) => decide (TextLookup.labelAt bodyText name = some addr)) = true := by
   decide +kernel
 
-private theorem sizedKeysEq {xs ys : List (Kraken.Sized Directive)}
-    (h : xs.map sizedKey = ys.map sizedKey) : xs = ys := by
-  induction xs generalizing ys with
-  | nil => cases ys <;> simp_all
-  | cons x xs ih =>
-    cases ys with
-    | nil => simp at h
-    | cons y ys =>
-      cases x
-      cases y
-      simp only [List.map_cons, List.cons.injEq, sizedKey, Prod.mk.injEq] at h
-      rw [h.1.1, h.1.2, ih h.2]
-
 /-- `bodyText` satisfies `BodyAt`. -/
-theorem bodyTextAt : BodyAt bodyText := by
-  constructor
-  · intro pc instr row
-    have check := of_decide_eq_true (List.all_eq_true.mp textRows _ row)
-    have text : bodyText.directivesAtAddress pc = textAt pc := by
-      simp only [Kraken.Executable.directivesAtAddress, textAt]
-      rw [show bodyText = ⟨0x400120, bodyText.program⟩ from rfl,
-        withAddressesAddressed]
-    rw [text]
-    exact sizedKeysEq check
-  · intro name addr label
-    have check := of_decide_eq_true (List.all_eq_true.mp textLabels _ label)
-    change bodyText.withAddresses.findSome? (fun d =>
-      if d.directive.isLabel name then some d.addr else none) = some addr
-    have isLabel : (fun d : Kraken.Addressable Directive =>
-        if d.directive.isLabel name then some d.addr else none) =
-        fun d => if d.directive = .label name then some d.addr else none := by
-      funext d
-      by_cases h : d.directive = .label name <;> simp [h]
-    rw [isLabel, show bodyText = ⟨0x400120, bodyText.program⟩ from rfl,
-      withAddressesAddressed]
-    exact check
+theorem bodyTextAt : BodyAt bodyText where
+  directiveAt _ _ row :=
+    TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp textRows _ row))
+  labelAt _ _ label :=
+    TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp textLabels _ label))
 
 private theorem interpLabels [Kraken.Labels] (names : List Label) (ds : List (Kraken.Sized Directive))
     (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects) :
