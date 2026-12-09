@@ -92,14 +92,14 @@ def xmssTreeLevels : Nat := 10
 /-- **The signer's side of leanXMSS's known answer**, from the secret key: the public parameter,
 the one-time signature of `message` at `leafIndex` (the randomizer and the chain values), and the
 tree's nodes beside the path of `leafIndex` at the levels below `xmssTreeLevels`. -/
-def xmssSignerSide (secretKey : LeanXmss.SecretKey) (leafIndex : LeanXmss.LeafIndex)
-    (message : Message) : PublicParameter × Option (Randomizer × List Digest) × List Digest :=
+def xmssSignerSide (secretKey : LeanXmss.SecretKey) (root : Digest)
+    (leafIndex : LeanXmss.LeafIndex) (message : Message) : PublicParameter × Option (Randomizer × List Digest) × List Digest :=
   (do
     let seed ← LeanXmss.schemeSeedOf (m := StateM Unit) keccak secretKey
     let parameter ←
       LeanXmss.KeyGenerationAndSigning.publicParameterOf (m := StateM Unit) keccak seed
     let signed ← LeanXmss.KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter
-      leafIndex seed message
+      root leafIndex seed message
     let nodes ← (List.range xmssTreeLevels).mapM fun level =>
       LeanXmss.KeyGenerationAndSigning.treeNode (m := StateM Unit) keccak parameter seed level
         (Nat.xor (leafIndex.val / 2 ^ level) 1)
@@ -122,7 +122,8 @@ def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   | some publicKey, some signature, some flipped =>
     let fields := signature.fields
     let (parameter, signed, nodes) :=
-      xmssSignerSide (knownAnswerSecretKey lines.length) fields.leafIndex message
+      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root fields.leafIndex
+        message
     [("verify", verdict (fields.leafIndex.val == 0xA5C37E19 &&
         LeanXmss.verifyWithKeccak publicKey message signature)),
       ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),

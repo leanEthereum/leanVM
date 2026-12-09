@@ -6,7 +6,7 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-The types both schemes use, messages (`Message`, 32 bytes), hash outputs and Winternitz digits among
+The types both schemes use, messages (`Message`, 36 bytes), hash outputs and Winternitz digits among
 them; their byte encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`); and, over a
 permutation `π` in any monad (namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`).
 The 18-byte values below (`Digest`, `PublicParameter`, `digestsPayload`, `digestsOfPayload`,
@@ -44,9 +44,9 @@ little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- **A message**: its 32 bytes. -/
+/-- **A message**: its 36 bytes. -/
 structure Message where
-  bytes : Vector UInt8 32
+  bytes : Vector UInt8 36
 deriving DecidableEq
 
 def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
@@ -65,10 +65,11 @@ def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
 def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
   fun i ↦ ofLittleEndianBytes 18 ((bytes.drop (18 * i.val)).take 18)
 
-/-- The first `n` base-`2^w` digits of a digest, little endian: digit `i` is bits `w i` to
-`w i + w - 1`, how far a WOTS+C signature opens chain `i`. -/
+/-- The first `n` base-`2^w` digits of a digest, four to a byte, the byte's most significant digit
+first: digit `i` is bits `6 - 2 (i % 4)` and `7 - 2 (i % 4)` of byte `i / 4`, how far a WOTS+C
+signature opens chain `i`. -/
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
-  (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
+  (digest.extractLsb' (8 * (i.val / 4) + (6 - 2 * (i.val % 4))) winternitzBits).toFin
 
 def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat :=
   (List.ofFn fun i ↦ (word i).val).sum

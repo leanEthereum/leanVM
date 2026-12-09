@@ -171,8 +171,8 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let index := σ.leafIndex
   let shifts := lxWindowStarts.map fun z ↦ index.val / 2 ^ z
-  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter index
-    message σ.randomizer)
+  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root
+    index message σ.randomizer)
   let siblings := (List.finRange LeanXmss.logLifetime).map fun l ↦
     ("lx_path", valueCells (σ.authenticationPath l))
   let digits := (List.finRange LeanXmss.chainCount).map fun i ↦
