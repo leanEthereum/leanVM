@@ -10,6 +10,7 @@ public import NativeRustcArm.Rodata.Names
 public import NativeRustcArm.Spec.Keccak
 public import NativeRustcArm.Callees
 public import NativeRustc.Xmss.SigMem
+public import NativeRustcArm.Code.Xmss
 public import NativeRustcArm.Code.Xmss.XmssVerify
 
 /-!
@@ -18,7 +19,9 @@ public import NativeRustcArm.Code.Xmss.XmssVerify
 rustc compiles `rustc/xmss.rs`'s `xmss_verify(pk, msg, sig)` (blocks `b0` to `b76` of
 `NativeRustcArm.Xmss.XmssVerify`, assembly `rustc/asm/signatures-aarch64.s`) with all of
 `lean_xmss` inlined, the chains' hasher included; it calls `memcpy`, `memset`, `Hasher::update`,
-`Hasher::finalize`, `keccak256::hash`, `keccak_f` and `slice_index_fail` (never reached).
+`Hasher::finalize`, `keccak256::hash`, `keccak_f` and `slice_index_fail` (never reached). It reads
+`FRAME` from rustc's data at `framedContextLabel` (`framedContext_data`), which `Pre` requires in
+place.
 
 ## The frame
 
@@ -108,6 +111,12 @@ def savedBytes (m : MachineData) : List UInt8 :=
 def nodeRegs : List XReg :=
   [.X6, .X5, .X4, .X3, .X1, .X18, .X17, .X16, .X15, .X13, .X11, .X2, .X0, .X12, .X9, .X14, .X10, .X8]
 
+/-- The label of `FRAME` (`0 | 26 | CONTEXT`, 28 bytes) in rustc's data, which `b4` loads. -/
+def framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
+
+/-- The address of `FRAME`. -/
+def framedContextAddr [Labels] : BitVec 64 := (label framedContextLabel).toBitVec
+
 /-! ## A run -/
 
 /-- A run of `xmss_verify`: the machine at its entry, the raw input byte slices (`pk`, `msg`,
@@ -157,8 +166,8 @@ def digest : List UInt8 := messageDigest r.sig.randomizer r.pp r.pk.merkleRoot r
 
 /-! ## The run's facts -/
 
-/-- **The precondition**: the stack, the round constants, and the three raw-byte input buffers
-(`pk`, `msg`, `sig`) in place, apart from the stack. -/
+/-- **The precondition**: the stack, the round constants, the three raw-byte input buffers
+(`pk`, `msg`, `sig`) and `FRAME` at its label in place, apart from the stack. -/
 def Pre [Labels] : Prop :=
   StackOk r.m0 xmssStack ∧ RcAt r.m0 xmssStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 36 ∧
@@ -166,7 +175,9 @@ def Pre [Labels] : Prop :=
     BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 36 ∧
     Apart r.msgPtr 36 (stackBelow r.m0 xmssStack) xmssStack ∧
     BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 1894 ∧
-    Apart r.sigPtr 1894 (stackBelow r.m0 xmssStack) xmssStack
+    Apart r.sigPtr 1894 (stackBelow r.m0 xmssStack) xmssStack ∧
+    BytesAt r.m0.dmem framedContextAddr frame ∧ NoWrap framedContextAddr 28 ∧
+    Apart framedContextAddr 28 (stackBelow r.m0 xmssStack) xmssStack
 
 /-- **The frame's invariant**: SP and X29, the saved registers in place, no byte changed outside
 the stack area, every mapped byte still mapped. -/
@@ -241,6 +252,11 @@ def AtFold (z : Nat) (node : List UInt8) (m : MachineData) : Prop :=
     RegIs m .X26 (r.off 24) ∧ RegIs m .X28 (r.off 3256)
 
 end Run
+
+/-- The table rustc's data holds at `framedContextLabel` is `FRAME`. -/
+theorem framedContext_data :
+    dataAt framedContextLabel NativeRustcArm.Xmss.rodata = some frame := by
+  decide +kernel
 
 /-! ## The callees and the regions -/
 

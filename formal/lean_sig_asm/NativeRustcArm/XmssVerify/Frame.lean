@@ -12,7 +12,7 @@ From the run's precondition and the frame's invariant (`Run.Pre`, `Run.Frame`): 
 are mapped and do not wrap (`Run.frame_mapped`), apart from each other, from the round constants,
 from the external input buffers, and from the callees' stack (`Run.apart_off`, `Run.apart_rc`,
 `Run.apart_off_below`, `Run.apart_off_ext`); SP leaves the callees their stack (`Run.stackOk`) and
-the round constants (`Run.rcAt`); `pk`, `msg`, and `sig` stay.
+the round constants (`Run.rcAt`); `pk`, `msg`, `sig` and `FRAME` stay.
 -/
 
 namespace NativeRustcArm.XmssVerifyProof
@@ -242,7 +242,12 @@ theorem pre_msg (hpre : r.Pre) :
 theorem pre_sig (hpre : r.Pre) :
     BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 1894 ∧
       Apart r.sigPtr 1894 (stackBelow r.m0 xmssStack) xmssStack :=
-  ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2⟩
+  ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.1⟩
+
+theorem pre_framedContext (hpre : r.Pre) :
+    BytesAt r.m0.dmem framedContextAddr NativeRustc.Xmss.frame ∧ NoWrap framedContextAddr 28 ∧
+      Apart framedContextAddr 28 (stackBelow r.m0 xmssStack) xmssStack :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The public key bytes in any state of the frame. -/
 theorem pk_bytesAt (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
@@ -261,6 +266,12 @@ theorem sig_bytesAt (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
     BytesAt m.dmem r.sigPtr r.sigB := by
   obtain ⟨h, hw, hA⟩ := r.pre_sig hpre
   exact r.bytesAt_entry hpre hF h (r.hsig ▸ hA) (r.hsig ▸ hw)
+
+/-- `FRAME` at its label in any state of the frame. -/
+theorem framedContext_bytesAt (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
+    BytesAt m.dmem framedContextAddr NativeRustc.Xmss.frame := by
+  obtain ⟨h, hw, hA⟩ := r.pre_framedContext hpre
+  exact r.bytesAt_entry hpre hF h hA hw
 
 /-- The raw signature bytes are mapped and do not wrap in any state of the frame. -/
 theorem sig_mapped (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :

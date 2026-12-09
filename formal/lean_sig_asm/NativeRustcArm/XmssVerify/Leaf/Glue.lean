@@ -7,9 +7,10 @@ public import NativeRustc.Xmss.Model
 /-!
 # The leaf's glue
 
-What every state of the leaf keeps (`Base`: the frame, the inputs, the path's address at `0`, X26
-the key) after a block (`Base.of_match`) and after a call (`Base.of_call`); a word loaded
-(`load_word`), the leaf's address (`address_leaf`).
+What every state of the leaf keeps (`Base`: the frame, the inputs, the leaf index at `0` and
+big-endian at `20`, X23 and X28) after a block (`Base.of_match`) and after a call (`Base.of_call`);
+a word loaded (`load_word`), bytes loaded one a register (`regs_of_loads`), the leaf's address
+(`adrs_leaf`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Leaf
@@ -20,46 +21,53 @@ public section
 
 variable {r : Run}
 
-/-- What every state of the leaf keeps: the frame, the inputs, the path's address at `0`, X26 the
-key. -/
+/-- What every state of the leaf keeps: the frame, the inputs, the leaf index at `0` and big-endian
+at `20`, X23 a chain step's address `base + 5056`, X28 the digits `base + 3256`. -/
 @[expose] def Base (r : Run) (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.WordAt m 0 (r.addr 1084) ∧ Run.RegIs m .X26 (r.off 16)
+  r.Frame m ∧ r.Inputs m ∧ r.WordAt m 0 r.e.toUInt64 ∧ BytesAt m.dmem (r.off 20) (be32 r.e) ∧
+    Run.RegIs m .X23 (r.off 5056) ∧ Run.RegIs m .X28 (r.off 3256)
 
-/-- The leaf's address: `e`, then `0, 0, 0, 2` and 8 zero bytes. -/
-theorem address_leaf (e : UInt32) :
-    address (tweak 2 0 e) = u32Bytes e ++ ([0, 0, 0, 2] ++ List.replicate 8 0) := by
-  simp only [address, tweak, List.append_assoc]
+/-- The leaf's address: nine zero bytes, the type `1`, `e` big-endian, eight zero bytes. -/
+theorem adrs_leaf (e : UInt32) :
+    adrs 1 e 0 0 = List.replicate 9 0 ++ ([1] ++ (be32 e ++ List.replicate 8 0)) := by
+  simp only [adrs, List.append_assoc]
   rfl
 
 variable [Labels]
 
-/-- **`Base` after a block** writing nowhere below `1616`, keeping SP, X29 and X26. -/
+/-- **`Base` after a block** writing nowhere below `1960`, keeping SP, X23, X28 and X29. -/
 theorem Base.of_match (hpre : r.Pre) {m m' : MachineData} (hB : Base r m) {vars : Nat → BitVec 64}
     {S : SState} (hm : Match (r.env m vars) S m') (hwf : (r.env m vars).WF)
-    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 4688))
-    (hx26 : S.reg .X26 = some (.ptr 0 16)) (hw : Run.frameWrites S = true)
-    (hn : Run.noWriteIn S 0 1616 = true) : Base r m' := by
-  obtain ⟨hF, ⟨hpk, hsig⟩, h0, -⟩ := hB
-  refine ⟨Run.Frame.of_match r hpre hF hm hwf hsp hx29 hw, ⟨?_, ?_⟩, ?_, regIs_ptr hm hx26⟩
+    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 5568))
+    (hx23 : S.reg .X23 = some (.ptr 0 5056)) (hx28 : S.reg .X28 = some (.ptr 0 3256))
+    (hw : Run.frameWrites S = true) (hn : Run.noWriteIn S 0 1960 = true) : Base r m' := by
+  obtain ⟨hF, ⟨hpk, hsig⟩, h0, h20, -, -⟩ := hB
+  refine ⟨Run.Frame.of_match r hpre hF hm hwf hsp hx29 hw, ⟨?_, ?_⟩, ?_, ?_, regIs_ptr hm hx23,
+    regIs_ptr hm hx28⟩
   · exact r.bytesAt_kept hpre hm hwf (by have := length_pkB r; omega) hpk
       (noWriteIn_mono hn (by omega) (by have := length_pkB r; omega))
   · exact r.bytesAt_kept hpre hm hwf (by have := length_sigMem' r; omega) hsig
       (noWriteIn_mono hn (by omega) (by have := length_sigMem' r; omega))
   · exact r.bytesAt_kept hpre hm hwf (by simp [length_wordBytes]) h0
       (noWriteIn_mono hn (by omega) (by simp only [length_wordBytes]; omega))
+  · exact r.bytesAt_kept hpre hm hwf (by simp [length_be32]) h20
+      (noWriteIn_mono hn (by omega) (by simp only [length_be32]; omega))
 
-/-- **`Base` after a call** changing the frame's bytes `a .. a + n`, at or above `1616`. -/
+/-- **`Base` after a call** changing the frame's bytes `a .. a + n`, at or above `1960`. -/
 theorem Base.of_call (hpre : r.Pre) {m m' : MachineData} (hB : Base r m) (hS : Saved m m')
-    {a n N : Nat} (ha : 1616 ≤ a) (han : a + n ≤ 4688) (hN : N ≤ finalizeStack)
+    {a n N : Nat} (ha : 1960 ≤ a) (han : a + n ≤ 5568) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Base r m' := by
-  obtain ⟨hF, ⟨hpk, hsig⟩, h0, h26⟩ := hB
-  refine ⟨r.frame_of_call hpre hF hS han hN hout, ⟨?_, ?_⟩, ?_, RegIs.of_saved hS rfl h26⟩
+  obtain ⟨hF, ⟨hpk, hsig⟩, h0, h20, h23, h28⟩ := hB
+  refine ⟨r.frame_of_call hpre hF hS han hN hout, ⟨?_, ?_⟩, ?_, ?_, RegIs.of_saved hS rfl h23,
+    RegIs.of_saved hS rfl h28⟩
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by have := length_pkB r; omega)
       (by have := length_pkB r; omega) hpk
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by have := length_sigMem' r; omega)
       (by have := length_sigMem' r; omega) hsig
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by simp [length_wordBytes])
       (by simp only [length_wordBytes]; omega) h0
+  · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by simp [length_be32])
+      (by simp only [length_be32]; omega) h20
 
 omit [Labels] in
 /-- **A word loaded** from the frame's 8 bytes holding it. -/
@@ -67,6 +75,36 @@ theorem load_word {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {w : UI
     (h : r.WordAt m o w) : (r.env m vars).load 0 o 8 = w.toBitVec := by
   rw [Env.load_of_bytesAt (length_wordBytes w) (by exact h), ofInt_ofBytes_wordBytes]
 
+/-- **Bytes loaded one a register**: where a block loads the frame's byte `o + i` into register
+`i` of `ys`, the registers hold the bytes at `o`. -/
+theorem regs_of_loads {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m')
+    {ys : List XReg} {o : Nat}
+    (hS : (List.range ys.length).all (fun i ↦ S.reg (ys.getD i .X0) == some (.load 0 (o + i) 1)) =
+      true)
+    {bs : List UInt8} (hl : bs.length = ys.length) (hb : BytesAt m.dmem (r.off o) bs) :
+    ys.map m'.regs.getXReg = bs.map UInt8.toUInt64 := by
+  apply List.ext_getElem (by simp [hl])
+  intro i h1 h2
+  simp only [List.length_map] at h1 h2
+  simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hS
+  have hy := hS i h1
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some] at hy
+  rw [List.getElem_map, List.getElem_map]
+  apply UInt64.toBitVec_inj.mp
+  rw [hm.regs _ _ hy]
+  have hbi : BytesAt (r.env m).mem0 ((r.env m).base 0 + BitVec.ofNat 64 (o + i)) [bs[i]] := by
+    intro t ht
+    simp only [List.length_singleton, Nat.lt_one_iff] at ht
+    subst ht
+    have := hb i h2
+    rw [r.off_add] at this
+    rw [BitVec.add_zero]
+    exact this
+  show (r.env m).load 0 (o + i) 1 = _
+  rw [Env.load_of_bytesAt (n := 1) rfl hbi]
+  show BitVec.ofInt 64 (0 * 256 + (bs[i].toNat : Int)) = _
+  apply BitVec.eq_of_toNat_eq
+  simp
 
 end
 
