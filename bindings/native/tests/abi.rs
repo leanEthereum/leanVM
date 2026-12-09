@@ -4,6 +4,31 @@ use std::ptr;
 const OK: i32 = 0;
 const ERROR: i32 = 1;
 
+/// More than twice what stays resident after an aggregation here, so that the release shows.
+const WARM: usize = 512 << 20;
+
+/// Resident memory in bytes, on Linux.
+fn resident() -> Option<usize> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))?;
+    let kib: usize = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kib << 10)
+}
+
+/// Checks that the last aggregation released the memory warmed before it.
+fn assert_released(warmed: Option<usize>) {
+    // Warming waits for the release.
+    assert_eq!(lpq_warm_memory(0), OK);
+    if let (Some(warmed), Some(after)) = (warmed, resident()) {
+        assert!(
+            after + WARM / 2 <= warmed,
+            "an aggregation releases its memory: {warmed} -> {after} bytes resident"
+        );
+    }
+}
+
 unsafe fn take(buffer: LpqBuffer) -> Vec<u8> {
     let bytes = std::slice::from_raw_parts(buffer.data, buffer.len).to_vec();
     lpq_buffer_free(buffer.data, buffer.len);
@@ -214,6 +239,19 @@ fn native_abi_signs_verifies_and_aggregates() {
             let aggregate_bytes = take(buffer);
             lpq_aggregate_destroy(aggregate);
 
+            // Warming waits for the aggregation's release. The warmed memory stays until the next
+            // aggregation ends.
+            assert_eq!(lpq_warm_memory(0), OK);
+            let before = resident();
+            assert_eq!(lpq_warm_memory(WARM), OK);
+            let warmed = resident();
+            if let (Some(before), Some(warmed)) = (before, warmed) {
+                assert!(
+                    warmed >= before + WARM * 3 / 4,
+                    "warming keeps its memory: {before} -> {warmed} bytes resident"
+                );
+            }
+
             // Decoding takes the claims the proof must prove, as 64-byte records.
             let xmss_claim = [&xmss_pk[..], &message].concat();
             let sphincs_claim = [&sphincs_pk[..], &message].concat();
@@ -262,6 +300,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_aggregate_sphincs_claims(only, &mut buffer), OK);
             assert!(take(buffer).is_empty());
             lpq_aggregate_destroy(only);
+            assert_released(warmed);
 
             // A claim the inputs do not cover fails, and leaves no handle.
             let uncovered = [&xmss_pk[..], &other].concat();

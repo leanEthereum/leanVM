@@ -160,6 +160,16 @@ def test_exports_the_protocol_version():
     assert isinstance(lpq.PROTOCOL_VERSION, int) and lpq.PROTOCOL_VERSION >= 1
 
 
+def test_warms_memory():
+    lpq.warm_memory(1 << 20)
+    with pytest.raises(ValueError, match="bytes must be a non-negative integer"):
+        lpq.warm_memory(-1)
+    # Warming does nothing on Windows.
+    if sys.platform != "win32":
+        with pytest.raises(lpq.LeanPqError, match="cannot allocate"):
+            lpq.warm_memory(2**64 - 1)
+
+
 def test_setup_keeps_its_first_thread_count():
     lpq.setup()
     lpq.set_low_memory(False)

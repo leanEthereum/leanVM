@@ -82,6 +82,13 @@ pub fn setLowMemory(on: bool) void {
     c.lpq_set_low_memory(@intFromBool(on));
 }
 
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
+/// until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
+/// Windows.
+pub fn warmMemory(bytes: usize) Error!void {
+    try checkStatus(c.lpq_warm_memory(bytes));
+}
+
 /// Proofs and signatures are compatible only between builds with the same protocol version.
 pub fn protocolVersion() u32 {
     return c.lpq_protocol_version();

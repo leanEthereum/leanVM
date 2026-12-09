@@ -450,6 +450,14 @@ proc leanPqSetLowMemory*(on: bool) =
   ## When `on`, lower peak memory, slower proving. Off by default.
   lpqSetLowMemory(int32(on))
 
+proc leanPqWarmMemory*(bytes: int): Result[void, string] =
+  ## Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
+  ## until that aggregation ends. Call `leanPqSetup` first to choose the thread count. Does nothing
+  ## on Windows.
+  if bytes < 0:
+    return err("bytes must not be negative")
+  check(lpqWarmMemory(csize_t(bytes)))
+
 proc leanPqSetup*(threads: int): Result[void, string] =
   ## Starts the prover on `threads` threads (0: one per physical core). Fails if the prover already runs
   ## with another count.

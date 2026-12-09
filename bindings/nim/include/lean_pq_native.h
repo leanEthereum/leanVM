@@ -35,6 +35,11 @@ void lpq_buffer_free(uint8_t *data, size_t len);
 int32_t lpq_setup(size_t threads);
 /* Nonzero on: lower peak memory, slower proving. Off by default. */
 void lpq_set_low_memory(int32_t on);
+/*
+ * Prepares bytes of memory so that the next aggregation runs faster. The memory stays in use until that aggregation
+ * ends. Call lpq_setup first to choose the thread count. Does nothing on Windows.
+ */
+int32_t lpq_warm_memory(size_t bytes);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
 uint32_t lpq_protocol_version(void);
 

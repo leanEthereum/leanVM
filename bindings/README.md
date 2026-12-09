@@ -37,7 +37,7 @@ requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0
 ```
 <!-- x-release-please-end -->
 
-Rust: depend on `lean_vm` directly, build with `RUSTFLAGS="-C target-cpu=native"` and install jemalloc as [`crates/allocator`](../crates/allocator/src/lib.rs) does:
+Rust: install jemalloc as [`crates/allocator`](../crates/allocator/src/lib.rs) does and call `allocator::release` after each aggregation. Build with `RUSTFLAGS="-C target-cpu=native"` and depend on `lean_vm` directly:
 
 ```toml
 lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["experimental_prover"] }
@@ -46,10 +46,11 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 ## Proving
 
 - Prebuilt packages hold the prover once per CPU tier and run the fastest one the CPU supports, except Python, Java and .NET on Windows. A source build gets the tiers with `RUSTC_WRAPPER` set to the checkout's `scripts/tier-rustc` (not on Windows), or matches them with `RUSTFLAGS="-C target-cpu=native"` on the proving machine.
-- `setup(threads)`, before the first aggregation, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
+- `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
 - `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
 - When the build leaves a faster tier unused on this CPU, the first aggregation prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
-- Except on Windows, the Rust code allocates with jemalloc, which keeps freed pages: a process that aggregated keeps its peak memory.
+- An aggregation returns its memory to the kernel when it ends.
+- `warm_memory(bytes)` prepares memory so that the next aggregation runs about 15% faster. Call it while idle, with about that aggregation's peak memory: 3 GiB for 1,300 leanXMSS signatures, 6 GiB to aggregate 16 such aggregates. The memory stays in use until that aggregation ends. Warming more than the free memory can get the process killed. It does nothing on Windows.
 
 ## Verified leanSPHINCS notes (Linux)
 

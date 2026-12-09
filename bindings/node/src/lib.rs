@@ -1,8 +1,3 @@
-// jemalloc configured for proving.
-#[cfg(unix)]
-#[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
-
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -467,6 +462,24 @@ impl Task for SetupTask {
     }
 }
 
+pub struct WarmMemoryTask {
+    bytes: f64,
+}
+
+impl Task for WarmMemoryTask {
+    type Output = ();
+    type JsValue = ();
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let bytes = uint53(self.bytes, "bytes")? as usize;
+        lean_pq::warm_memory(bytes).map_err(api_error)
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
 pub struct AggregateFromBytesTask {
     data: Vec<u8>,
     xmss: Vec<RawClaim>,
@@ -578,6 +591,14 @@ pub const PROTOCOL_VERSION: u32 = lean_pq::PROTOCOL_VERSION;
 #[napi]
 pub fn set_low_memory(on: bool) {
     lean_pq::set_low_memory(on);
+}
+
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
+/// until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
+/// Windows.
+#[napi(ts_return_type = "Promise<void>")]
+pub fn warm_memory(env: &Env, bytes: f64) -> Result<Object<'_>> {
+    on_own_thread(env, WarmMemoryTask { bytes })
 }
 
 #[napi(ts_return_type = "Promise<void>")]
