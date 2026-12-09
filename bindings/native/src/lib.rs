@@ -2,10 +2,6 @@
 //! handles and owned buffers, not a public API.
 #![allow(clippy::missing_safety_doc)] // Safety contract is documented in include/lean_pq_native.h.
 
-#[cfg(unix)]
-#[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
-
 use lean_pq::{sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LEN};
 use std::cell::RefCell;
 use std::ffi::c_int;
@@ -150,6 +146,11 @@ pub extern "C" fn lpq_setup(threads: usize) -> c_int {
 #[no_mangle]
 pub extern "C" fn lpq_set_low_memory(on: i32) {
     lean_pq::set_low_memory(on != 0);
+}
+
+#[no_mangle]
+pub extern "C" fn lpq_warm_memory(bytes: usize) -> c_int {
+    ffi(|| lean_pq::warm_memory(bytes).map_err(|e| e.to_string()))
 }
 
 #[no_mangle]

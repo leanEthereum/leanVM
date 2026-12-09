@@ -44,6 +44,18 @@ public static unsafe class LeanPq
     /// <summary>When <paramref name="on"/>, lower peak memory, slower proving. Off by default.</summary>
     public static void SetLowMemory(bool on) => Native.SetLowMemory(on ? 1 : 0);
 
+    /// <summary>
+    /// Prepares <paramref name="bytes"/> of memory so that the next aggregation runs faster. Call
+    /// <see cref="Setup"/> first. Does nothing on Windows.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is negative.</exception>
+    /// <exception cref="LeanPqException">The memory cannot be allocated.</exception>
+    public static void WarmMemory(long bytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+        Native.Check(Native.WarmMemory((nuint)bytes));
+    }
+
     /// <summary>Proofs and signatures are compatible only between builds with the same protocol version.</summary>
     public static uint ProtocolVersion => Native.ProtocolVersion();
 

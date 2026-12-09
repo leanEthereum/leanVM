@@ -263,6 +263,14 @@ suite "lean_pq":
   test "exports the protocol version":
     check leanPqProtocolVersion() >= 1
 
+  test "warms memory":
+    check:
+      leanPqWarmMemory(1 shl 20).isOk()
+      leanPqWarmMemory(-1).isErr()
+    # Warming does nothing on Windows.
+    when not defined(windows):
+      check leanPqWarmMemory(int.high).isErr()
+
   test "setup keeps its thread count":
     leanPqSetLowMemory(false)
     check:

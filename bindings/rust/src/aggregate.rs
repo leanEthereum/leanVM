@@ -10,8 +10,10 @@
 //! the proof against the claims it expects.
 
 use std::fmt;
+use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::JoinHandle;
 
 pub use lean_vm::PROTOCOL_VERSION;
 use lean_vm::{AggregateClaims, AggregateProof, OutputClaims, MAX_RECURSIONS};
@@ -27,6 +29,18 @@ const LOG_INV_RATE: usize = 2;
 
 /// The pool's thread count, once it runs.
 static POOL: OnceLock<usize> = OnceLock::new();
+
+/// Lets one proof or warm-up run at a time, and keeps the last proof's release.
+static MEMORY: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+
+/// Locks [`MEMORY`], after waiting for the last release to end.
+fn memory() -> MutexGuard<'static, Option<JoinHandle<()>>> {
+    let mut memory = lock(&MEMORY);
+    if let Some(release) = memory.take() {
+        let _ = release.join();
+    }
+    memory
+}
 
 /// The process that started the pool, and the one building the guest (`BUILT` once built), each
 /// set before it starts: a child forked since inherits their state but not the threads running them.
@@ -57,6 +71,69 @@ pub fn setup(threads: usize) -> Result<(), Error> {
 /// When `on`, lower peak memory, slower proving. Off by default.
 pub fn set_low_memory(on: bool) {
     lean_vm::set_low_memory(on);
+}
+
+/// Prepares `bytes` of memory so that the next aggregation runs faster. Call [`setup`] first. Does nothing on Windows.
+///
+/// # Errors
+///
+/// Fails when the memory cannot be allocated, or in a process forked after the prover started.
+pub fn warm_memory(bytes: usize) -> Result<(), Error> {
+    if cfg!(not(unix)) {
+        return Ok(());
+    }
+    start(0)?;
+    let _memory = memory();
+    touch(bytes)
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Writes one byte per 4 KiB page of a `bytes` buffer, on the prover's threads, then frees it.
+fn touch(bytes: usize) -> Result<(), Error> {
+    let mut buffer: Vec<u8> = Vec::new();
+    buffer
+        .try_reserve_exact(bytes)
+        .map_err(|_| Error::WarmMemory { bytes })?;
+    // Left uninitialized: zeroing it would write it all on one thread.
+    let chunks: Vec<Mutex<&mut [MaybeUninit<u8>]>> = buffer.spare_capacity_mut()[..bytes]
+        .chunks_mut(2 << 20)
+        .map(Mutex::new)
+        .collect();
+    lean_vm::__map_collect(chunks.len(), |i| {
+        for page in lock(&chunks[i]).chunks_mut(4096) {
+            page[0] = MaybeUninit::new(0);
+        }
+    });
+    // Keeps the compiler from dropping the writes.
+    std::hint::black_box(&chunks);
+    Ok(())
+}
+
+/// Holds [`MEMORY`] during a proof, and starts the release when the proof ends, even on failure.
+struct Proving(MutexGuard<'static, Option<JoinHandle<()>>>);
+
+impl Drop for Proving {
+    fn drop(&mut self) {
+        *self.0 = release_in_background();
+    }
+}
+
+/// Returns freed memory to the kernel on another thread, so that a proof returns without waiting.
+#[cfg(unix)]
+fn release_in_background() -> Option<JoinHandle<()>> {
+    let spawned = std::thread::Builder::new()
+        .name("lean-pq-release".to_owned())
+        .spawn(allocator::release);
+    spawned.inspect_err(|_| allocator::release()).ok()
+}
+
+/// Windows keeps the system allocator.
+#[cfg(not(unix))]
+fn release_in_background() -> Option<JoinHandle<()>> {
+    None
 }
 
 fn start(threads: usize) -> Result<usize, Error> {
@@ -145,14 +222,14 @@ fn prove(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     only: Option<&AggregateClaims>,
 ) -> Result<Aggregate, Error> {
+    // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
+    unclaimed_or_ours(&POOL_OWNER)?;
     if children.len() > MAX_CHILDREN {
         return Err(Error::TooManyChildren {
             count: children.len(),
             max: MAX_CHILDREN,
         });
     }
-    // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
-    unclaimed_or_ours(&POOL_OWNER)?;
     // An invalid signature would otherwise surface as a failed proof; checking first names it.
     for (index, (public_key, message, signature)) in xmss.iter().enumerate() {
         public_key
@@ -181,6 +258,7 @@ fn prove(
         .collect();
     start(0)?;
     let output = only.map_or(OutputClaims::All, OutputClaims::Only);
+    let _proving = Proving(memory());
     // No DA blobs.
     let (claims, proof) = lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE)
         .map_err(|reason| Error::Aggregation {
