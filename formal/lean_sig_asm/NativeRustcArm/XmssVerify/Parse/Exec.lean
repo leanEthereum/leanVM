@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.XmssVerify.Parse.Glue
+public import NativeRustcArm.XmssVerify.Blocks
 public meta import NativeRustcArm.Code.Xmss.XmssVerify.Part0
 
 /-!
@@ -8,10 +8,10 @@ public meta import NativeRustcArm.Code.Xmss.XmssVerify.Part0
 
 `b0` reads the key (X0) and the raw signature (X2); the two buffers may overlap, so it runs in
 three pieces, each with one of them as a region besides the frame: `b0a` (the prologue, the
-probe, the key's first 16 bytes loaded), `b0b` (the leaf index loaded, X12 the signature's byte
-20), `b0c` (the key stored at `16`, the registers). A turn of the chain values' copy `b1` runs
-with region 0 the frame's 16 bytes at `2704 + 16 i` and region 1 the raw signature's at
-`20 + 16 i`; `b2` with the frame and the raw signature; `b3` with the frame.
+probe, the key's first 18 bytes loaded), `b0b` (the leaf index loaded, X11 the signature's byte
+22), `b0c` (the key stored at `24`, the registers). A turn of the chain values' copy `b1` runs
+with region 0 the frame's 18 bytes at `3328 + 18 i` and region 1 the raw signature's at
+`22 + 18 i`; `b2` with the frame and the raw signature; `b3` with the frame.
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Parse
@@ -20,39 +20,41 @@ open NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVerify
 
 @[expose] public section
 
-/-- `b0`'s first 12 directives: the prologue, the probe, the key's first 16 bytes loaded. -/
-def b0a : List Directive := b0.take 12
+/-- `b0`'s first 17 directives: its label, the prologue, the probe, the key's first 18 bytes
+loaded. -/
+def b0a : List Directive := b0.take 17
 
-/-- `b0`'s next 2 directives: the leaf index loaded, X12 past it and the randomizer. -/
-def b0b : List Directive := (b0.drop 12).take 2
+/-- `b0`'s next directive: the leaf index loaded, X11 past it and the randomizer. -/
+def b0b : List Directive := (b0.drop 17).take 1
 
-/-- `b0`'s last 9 directives: the key stored at `16`, the registers. -/
-def b0c : List Directive := b0.drop 14
+/-- `b0`'s last 16 directives: the key stored at `24`, the registers. -/
+def b0c : List Directive := b0.drop 18
 
 /-- At the entry: region 0 the frame (SP its end), region 1 the key (X0). -/
-def aS : SState := init [(4784, true), (32, false)] (.ptr 0 4784) [(.X0, .ptr 1 0)]
+def aS : SState := init [(5664, true), (36, false)] (.ptr 0 5664) [(.X0, .ptr 1 0)]
 
-/-- At `b0b`: region 0 the raw signature (X2). -/
-def bS : SState := init [(1556, false)] .sp [(.X2, .ptr 0 0)]
+/-- At `b0b`: region 0 the raw signature (X11). -/
+def bS : SState := init [(1894, false)] .sp [(.X11, .ptr 0 0)]
 
-/-- At `b0c`: region 0 the frame (SP its base), region 1 the key (X0); X9, X10 its first 16
-bytes. -/
-def cS : SState := init [(4784, true), (32, false)] (.ptr 0 0)
-  [(.X0, .ptr 1 0), (.X29, .ptr 0 4688), (.X9, .load 1 0 8), (.X10, .load 1 8 8)]
+/-- At `b0c`: region 0 the frame (SP its base), region 1 the key (X0, X24); X8, X9, X10 its first
+18 bytes, X23 the frame's `4096`. -/
+def cS : SState := init [(5664, true), (36, false)] (.ptr 0 0)
+  [(.X0, .ptr 1 0), (.X24, .ptr 1 0), (.X29, .ptr 0 5568), (.X23, .ptr 0 4096),
+    (.X8, .load 1 0 8), (.X9, .load 1 8 8), (.X10, .load 1 16 2)]
 
-/-- A turn of `b1`: region 0 the frame's 16 bytes the turn writes (X11 + X10 their address plus
-20), region 1 the raw signature's 16 bytes it reads (X12). -/
-def turnS : SState := init [(16, false), (16, false)] .sp [(.X12, .ptr 1 0)] [] []
-  [(.bin .add .W64 (.reg .X11) (.reg .X10), 0, 20)]
+/-- A turn of `b1`: region 0 the frame's 18 bytes the turn writes (X10 + X9 their address plus
+22), region 1 the raw signature's 18 bytes it reads (X11). -/
+def turnS : SState := init [(18, false), (18, false)] .sp [(.X11, .ptr 1 0)] [] []
+  [(.bin .add .W64 (.reg .X10) (.reg .X9), 0, 22)]
 
-/-- At `b2`: region 0 the frame, region 1 the raw signature; X12 its path, X9 16 bytes before,
-X21 its leaf index, X8 the frame's `60`. -/
-def b2S : SState := init [(4784, true), (1556, false)] (.ptr 0 0)
-  [(.X12, .ptr 1 1044), (.X9, .ptr 1 1028), (.X2, .ptr 1 0), (.X21, .load 1 0 4), (.X8, .ptr 0 60),
-    (.X29, .ptr 0 4688)]
+/-- At `b2`: region 0 the frame, region 1 the raw signature; X11 its path, X8 18 bytes before,
+X21 the signature, X25 its leaf index, X22 the frame's `1960`. -/
+def b2S : SState := init [(5664, true), (1894, false)] (.ptr 0 0)
+  [(.X11, .ptr 1 1318), (.X8, .ptr 1 1300), (.X21, .ptr 1 0), (.X25, .load 1 0 4),
+    (.X22, .ptr 0 1960), (.X29, .ptr 0 5568)]
 
-/-- At `b3`: the frame, X20 its `60`. -/
-def b3S : SState := init [(4784, true)] (.ptr 0 0) [(.X20, .ptr 0 60), (.X29, .ptr 0 4688)]
+/-- At `b3`: the frame. -/
+def b3S : SState := init [(5664, true)] (.ptr 0 0) [(.X29, .ptr 0 5568)]
 
 end
 

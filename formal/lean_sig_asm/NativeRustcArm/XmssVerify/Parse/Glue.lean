@@ -1,15 +1,16 @@
 module
 
 public import NativeRustcArm.XmssVerify.Epilogue
-public import NativeRustcArm.XmssVerify.Blocks
+public import NativeRustcArm.XmssVerify.Parse.Exec
 
 /-!
 # What the parse's proof shares
 
 - blocks run in pieces (`infix_take`, `infix_drop`), a counted loop (`count_loop`);
 - a region pointer's value (`eval_ptrN`), a register a block keeps (`regIs_keep`);
-- a block's writes inside an interval of a region (`sameOutside_hull`), bytes a block stored from
-  loads (`copies`, `copy`), a register stored whole (`bytesAt_regW`), words' bytes
+- a block's writes inside an interval of a region (`sameOutside_hull`), bytes no write of a block
+  reaches (`unwritten`, `kept_unwritten`), bytes a block stored from loads (`copies`, `copy`), a
+  register stored whole (`bytesAt_regW`), words' bytes
   (`bytesAt_words`), frame bytes kept by a change elsewhere
   in the frame (`keep`), the invariant in a state with the same memory (`frame_of_same`);
 - the frame before the invariant holds (`frame_mapped0`, `area_of_inRange`), the frame and an
@@ -129,6 +130,23 @@ theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     rfl
   · cases hc
 
+/-- No write of `ws` covers bytes `o .. o + n` of region `r`. -/
+@[expose] def unwritten (ws : List Write) (r o n : Nat) : Bool :=
+  (List.range n).all fun i ↦ (findWrite r (o + i) ws).isNone
+
+/-- **Bytes no write reaches** (`unwritten`, decided on the literal state) are kept. -/
+theorem kept_unwritten (hm : Match env S m) {r o : Nat} {B : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (B, sz)) {bs : List UInt8} (hle : o + bs.length ≤ sz)
+    (hc : unwritten S.mem r o bs.length = true) (h : BytesAt env.mem0 (B + BitVec.ofNat 64 o) bs) :
+    BytesAt m.dmem (B + BitVec.ofNat 64 o) bs := by
+  intro i hi
+  have hc := List.all_eq_true.mp hc i (List.mem_range.mpr hi)
+  rw [Option.isNone_iff_eq_none] at hc
+  rw [addr_add, hm.mem r B sz hb (o + i) (by omega)]
+  unfold memByte
+  rw [hc, ← addr_add]
+  exact h i hi
+
 /-- **A register stored whole**: its word's bytes. -/
 theorem bytesAt_regW {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {S : SState} (hm : Match (Env.ofMachine m regions vars) S m')
@@ -165,14 +183,14 @@ variable (r : Run) [Labels]
 
 /-- **The frame's bytes** `a .. a + n` are mapped in a state keeping the entry's, and do not wrap. -/
 theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
-    (h : a + n ≤ 4784) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
+    (h : a + n ≤ 5664) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
   have hb := r.base_toNat hpre
   have hw := r.below_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have ho := r.off_toNat hpre (a := a) (by omega)
   refine ⟨fun i hi ↦ hk _ ?_, by unfold NoWrap; omega⟩
-  have hm := hpre.1.2.2 (576 + a + i) (by simp only [Run.xmssStack_eq]; omega)
-  have he : r.m0.regs.SP.toBitVec - BitVec.ofNat 64 xmssStack + BitVec.ofNat 64 (576 + a + i) =
+  have hm := hpre.1.2.2 (592 + a + i) (by simp only [Run.xmssStack_eq]; omega)
+  have he : r.m0.regs.SP.toBitVec - BitVec.ofNat 64 xmssStack + BitVec.ofNat 64 (592 + a + i) =
       r.off a + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
     rw [Sym.toNat_add_ofNat (r.off a) i (by omega), ho, Sym.toNat_add_ofNat _ _ (by
@@ -182,7 +200,7 @@ theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n 
   rwa [he] at hm
 
 /-- A frame byte is in the stack area. -/
-theorem area_of_inRange (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 4784) {p : BitVec 64}
+theorem area_of_inRange (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5664) {p : BitVec 64}
     (h : InRange (r.off a) n p) : r.StackArea p := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -195,14 +213,14 @@ theorem area_of_inRange (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 4784) {p : Bi
 theorem wf_frame_ext (hpre : r.Pre) {d : MachineData} (hk : Kept r.m0.dmem d.dmem)
     {a : BitVec 64} {n : Nat} (hmap : Mapped d.dmem a n) (hw : NoWrap a n)
     (hA : Apart a n (stackBelow r.m0 xmssStack) xmssStack) (vars : Nat → BitVec 64) :
-    (Env.ofMachine d [(r.base, 4784), (a, n)] vars).WF := by
-  have h0 := frame_mapped0 r hpre hk (a := 0) (n := 4784) le_rfl
-  have hA0 := r.apart_off_ext hpre (a := 0) (n := 4784) le_rfl hA
+    (Env.ofMachine d [(r.base, 5664), (a, n)] vars).WF := by
+  have h0 := frame_mapped0 r hpre hk (a := 0) (n := 5664) le_rfl
+  have hA0 := r.apart_off_ext hpre (a := 0) (n := 5664) le_rfl hA
   rw [Run.off_zero] at h0 hA0
   exact Env.wf_of ⟨h0, ⟨hmap, hw⟩, trivial⟩ (List.pairwise_pair.mpr hA0)
 
 /-- A slice of the raw signature is mapped and does not wrap. -/
-theorem sig_sub (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat} (h : s + k ≤ 1556)
+theorem sig_sub (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat} (h : s + k ≤ 1894)
     (hk : 0 < k) :
     Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 s) k ∧ NoWrap (r.sigPtr + BitVec.ofNat 64 s) k := by
   obtain ⟨hm, hw⟩ := r.sig_mapped hpre hF
@@ -214,7 +232,7 @@ theorem sig_sub (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat} (h
     omega
 
 /-- A slice of the raw signature is apart from the stack area. -/
-theorem apart_sig (hpre : r.Pre) {s k : Nat} (h : s + k ≤ 1556) (hk : 0 < k) :
+theorem apart_sig (hpre : r.Pre) {s k : Nat} (h : s + k ≤ 1894) (hk : 0 < k) :
     Apart (r.sigPtr + BitVec.ofNat 64 s) k (stackBelow r.m0 xmssStack) xmssStack := by
   obtain ⟨-, hw, hA⟩ := r.pre_sig hpre
   unfold Apart NoWrap at *
@@ -224,7 +242,7 @@ theorem apart_sig (hpre : r.Pre) {s k : Nat} (h : s + k ≤ 1556) (hk : 0 < k) :
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 4784) (ha : a + n ≤ 4784) :
+    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5664) (ha : a + n ≤ 5664) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi hin ↦ by
     have hb := r.base_toNat hpre
@@ -284,21 +302,21 @@ theorem flatten_slices (b : List UInt8) (off n : Nat) :
       Nat.mul_succ, slice_add]
     simp
 
-/-- **The parsed signature in rustc's layout** is the raw bytes from `20` (the chain values and the
-path), the randomizer (bytes `4` to `20`) and the leaf index. -/
+/-- **The parsed signature in rustc's layout** is the raw bytes from `1318` (the path), those from
+`22` (the chain values), the leaf index and the randomizer (bytes `4` to `22`). -/
 theorem sigMem_eq (sb : List UInt8) :
-    sigMem (Signature.fromBytes sb) = slice sb 20 1024 ++ (slice sb 1044 512 ++
-      (slice sb 4 16 ++ u32Bytes (u32Of (sb.take 4)))) := by
+    sigMem (Signature.fromBytes sb) = slice sb 1318 576 ++ (slice sb 22 1296 ++
+      (u32Bytes (u32Of (sb.take 4)) ++ slice sb 4 18)) := by
   rw [sigMem]
-  have h1 := flatten_slices sb 20 16 64
-  have h2 := flatten_slices sb 1044 16 32
+  have h1 := flatten_slices sb 1318 18 32
+  have h2 := flatten_slices sb 22 18 72
   exact congrArg₂ (· ++ ·) h1 (congrArg₂ (· ++ ·) h2 rfl)
 
 namespace Run
 
 variable (r : Run)
 
-theorem length_sl {a n : Nat} (h : a + n ≤ 1556) : (slice r.sigB a n).length = n :=
+theorem length_sl {a n : Nat} (h : a + n ≤ 1894) : (slice r.sigB a n).length = n :=
   length_slice (by rw [r.hsig]; exact h)
 
 theorem e_eq : r.e = u32Of (r.sigB.take 4) := rfl
@@ -311,11 +329,11 @@ theorem load_e {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.sigB
   have hl : (r.sigB.take 4).length = 4 := by simp [r.hsig]
   rw [Env.load_of_bytesAt hl h4, ofBytes_take4 hl, toBitVec_toUInt64, e_eq]
 
-/-- The key's 8 bytes at `o` as a load. -/
-theorem load_pk {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.pkB) {o : Nat}
-    (ho : o + 8 ≤ 32) :
-    env.load ri o 8 = BitVec.ofInt 64 (Int.ofBytes ((r.pkB.drop o).take 8)) :=
-  Env.load_of_bytesAt (by simp [r.hpk]; omega) (bytesAt_slice h o 8 (by rw [r.hpk]; exact ho))
+/-- The key's `n` bytes at `o` as a load. -/
+theorem load_pk {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.pkB) {o n : Nat}
+    (ho : o + n ≤ 36) :
+    env.load ri o n = BitVec.ofInt 64 (Int.ofBytes ((r.pkB.drop o).take n)) :=
+  Env.load_of_bytesAt (by simp [r.hpk]; omega) (bytesAt_slice h o n (by rw [r.hpk]; exact ho))
 
 end Run
 
