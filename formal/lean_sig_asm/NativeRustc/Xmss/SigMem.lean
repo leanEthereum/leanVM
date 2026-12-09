@@ -5,11 +5,12 @@ public import NativeRustc.Xmss.Verify
 /-!
 # The parsed signature in rustc's layout
 
-`LeanXmssSignature` as rustc lays it out in memory (`sigMem`, 1894 bytes): the 72 chain values
-(18 bytes each), the 32 path nodes, the randomizer, the leaf index (`u32`, little-endian). For the
-signature parsed from raw signature bytes `sb`: chain value `i` at `18 i` (`sigMem_chain`), path
-node `j` at `1296 + 18 j` (`sigMem_node`), the randomizer at `1872` (`sigMem_randomizer`), the
-leaf index at `1890` (`sigMem_leafIndex`). Each architecture's frame holds it whole.
+`LeanXmssSignature` as rustc lays it out in memory on x86-64 and AArch64 alike (`sigMem`, 1894
+bytes): the 32 path nodes (18 bytes each), the 72 chain values, the leaf index (`u32`,
+little-endian), the randomizer. For the signature parsed from raw signature bytes `sb`: path node
+`j` at `18 j` (`sigMem_node`), chain value `i` at `576 + 18 i` (`sigMem_chain`), the leaf index at
+`1872` (`sigMem_leafIndex`), the randomizer at `1876` (`sigMem_randomizer`). Each architecture's
+frame holds it whole.
 -/
 
 namespace NativeRustc.Xmss
@@ -18,10 +19,10 @@ open LeanVM.Protocol.KeccakHash Native.Keccak
 
 @[expose] public section
 
-/-- **`LeanXmssSignature` in rustc's layout**: the chain values, the path, the randomizer, the
-leaf index. -/
+/-- **`LeanXmssSignature` in rustc's layout**: the path, the chain values, the leaf index, the
+randomizer. -/
 def sigMem (s : Signature) : List UInt8 :=
-  s.chainValues.flatten ++ (s.path.flatten ++ (s.randomizer ++ u32Bytes s.leafIndex))
+  s.path.flatten ++ (s.chainValues.flatten ++ (u32Bytes s.leafIndex ++ s.randomizer))
 
 end
 
@@ -101,53 +102,55 @@ theorem length_randomizer : (Signature.fromBytes sb).randomizer.length = 18 :=
 
 theorem length_sigMem : (sigMem (Signature.fromBytes sb)).length = 1894 := by
   rw [sigMem, List.length_append, List.length_append, List.length_append,
-    length_chainValues_flatten sb hsb, length_path_flatten sb hsb, length_randomizer sb hsb,
-    length_u32Bytes]
+    length_path_flatten sb hsb, length_chainValues_flatten sb hsb, length_u32Bytes,
+    length_randomizer sb hsb]
 
-/-- **Chain value `i`** at `18 i`. -/
-theorem sigMem_chain {i : Nat} (hi : i < 72) :
-    ((sigMem (Signature.fromBytes sb)).drop (18 * i)).take 18 =
-      (Signature.fromBytes sb).chainValues.getD i [] := by
-  have hl : i < (Signature.fromBytes sb).chainValues.length := by
-    simp [Signature.fromBytes, hi]
-  rw [sigMem, drop_take_append_left _ _ (by rw [length_chainValues_flatten sb hsb]; omega),
-    show 18 * i = 18 * i + 0 from rfl,
-    drop_take_flatten _ (length_chainValues_mem sb hsb) hl (by omega),
-    List.drop_zero, getD_eq_getElem' _ _ hl]
-  exact List.take_of_length_le (by
-    rw [length_chainValues_mem sb hsb _ (List.getElem_mem _)])
-
-/-- **Path node `j`** at `1296 + 18 j`. -/
+/-- **Path node `j`** at `18 j`. -/
 theorem sigMem_node {j : Nat} (hj : j < 32) :
-    ((sigMem (Signature.fromBytes sb)).drop (1296 + 18 * j)).take 18 =
+    ((sigMem (Signature.fromBytes sb)).drop (18 * j)).take 18 =
       (Signature.fromBytes sb).path.getD j [] := by
   have hl : j < (Signature.fromBytes sb).path.length := by
     simp [Signature.fromBytes, hj]
-  rw [sigMem, show 1296 + 18 * j = (Signature.fromBytes sb).chainValues.flatten.length + (18 * j + 0) by
-      rw [length_chainValues_flatten sb hsb]; omega,
-    List.drop_length_add_append,
-    drop_take_append_left _ _ (by rw [length_path_flatten sb hsb]; omega),
+  rw [sigMem, drop_take_append_left _ _ (by rw [length_path_flatten sb hsb]; omega),
+    show 18 * j = 18 * j + 0 from rfl,
     drop_take_flatten _ (length_path_mem sb hsb) hl (by omega),
     List.drop_zero, getD_eq_getElem' _ _ hl]
   exact List.take_of_length_le (by
     rw [length_path_mem sb hsb _ (List.getElem_mem _)])
 
-/-- **The randomizer** at `1872`. -/
-theorem sigMem_randomizer :
-    ((sigMem (Signature.fromBytes sb)).drop 1872).take 18 = (Signature.fromBytes sb).randomizer := by
-  rw [sigMem, show 1872 = (Signature.fromBytes sb).chainValues.flatten.length +
-      ((Signature.fromBytes sb).path.flatten.length + 0) by
+/-- **Chain value `i`** at `576 + 18 i`. -/
+theorem sigMem_chain {i : Nat} (hi : i < 72) :
+    ((sigMem (Signature.fromBytes sb)).drop (576 + 18 * i)).take 18 =
+      (Signature.fromBytes sb).chainValues.getD i [] := by
+  have hl : i < (Signature.fromBytes sb).chainValues.length := by
+    simp [Signature.fromBytes, hi]
+  rw [sigMem, show 576 + 18 * i = (Signature.fromBytes sb).path.flatten.length + (18 * i + 0) by
+      rw [length_path_flatten sb hsb]; omega,
+    List.drop_length_add_append,
+    drop_take_append_left _ _ (by rw [length_chainValues_flatten sb hsb]; omega),
+    drop_take_flatten _ (length_chainValues_mem sb hsb) hl (by omega),
+    List.drop_zero, getD_eq_getElem' _ _ hl]
+  exact List.take_of_length_le (by
+    rw [length_chainValues_mem sb hsb _ (List.getElem_mem _)])
+
+/-- **The leaf index** at `1872`. -/
+theorem sigMem_leafIndex :
+    ((sigMem (Signature.fromBytes sb)).drop 1872).take 4 =
+      u32Bytes (Signature.fromBytes sb).leafIndex := by
+  rw [sigMem, show 1872 = (Signature.fromBytes sb).path.flatten.length +
+      ((Signature.fromBytes sb).chainValues.flatten.length + 0) by
     rw [length_chainValues_flatten sb hsb, length_path_flatten sb hsb],
     List.drop_length_add_append, List.drop_length_add_append, List.drop_zero,
-    List.take_append_of_le_length (by rw [length_randomizer sb hsb]),
-    List.take_of_length_le (by rw [length_randomizer sb hsb])]
+    List.take_append_of_le_length (by rw [length_u32Bytes]),
+    List.take_of_length_le (by rw [length_u32Bytes])]
 
-/-- **The leaf index** at `1890`. -/
-theorem sigMem_leafIndex :
-    (sigMem (Signature.fromBytes sb)).drop 1890 = u32Bytes (Signature.fromBytes sb).leafIndex := by
-  rw [sigMem, show 1890 = (Signature.fromBytes sb).chainValues.flatten.length +
-      ((Signature.fromBytes sb).path.flatten.length + ((Signature.fromBytes sb).randomizer.length + 0)) by
-    rw [length_chainValues_flatten sb hsb, length_path_flatten sb hsb, length_randomizer sb hsb],
+/-- **The randomizer** at `1876`. -/
+theorem sigMem_randomizer :
+    (sigMem (Signature.fromBytes sb)).drop 1876 = (Signature.fromBytes sb).randomizer := by
+  rw [sigMem, show 1876 = (Signature.fromBytes sb).path.flatten.length +
+      ((Signature.fromBytes sb).chainValues.flatten.length +
+        ((u32Bytes (Signature.fromBytes sb).leafIndex).length + 0)) by
+    rw [length_chainValues_flatten sb hsb, length_path_flatten sb hsb, length_u32Bytes],
     List.drop_length_add_append, List.drop_length_add_append, List.drop_length_add_append,
     List.drop_zero]
 

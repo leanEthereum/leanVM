@@ -9,13 +9,14 @@ public import NativeRustcX64.XmssVerify.Epilogue
 What every region's proof reads its blocks with. `BytesAt` of concatenations and slices
 (`BytesAt.append`, `BytesAt.slice`, `BytesAt.cat`, `take_of_bytesAt`); the bytes a block's write
 leaves (`covers`): of a load (`bytesAt_write_load`, `frame_write_load`), of a value
-(`bytesAt_write_val`, `frame_write_val`, `frame_write_word`), 16 bytes copied by two loads and
-stores (`copy16`, `frame_copy16`); a slice of a `memcpy`'s copy (`copy_slice`); a symbolic state
-that also holds a write the memory already has (`Match.withWrite`, `match_withLit`); a frame word
-loaded (`load_word`). The running of a block of the function (`blk`), its exits' pcs (`pc_cond`,
-`pc_true`, `pc_false`, `pc_at`), its labels (`labelAt`), the registers after it (`regIs_reg`,
-`regIs_ptr`, `regIs_lit`, `regIs_label`, `toNat_of_lit`) and after a call (`RegIs.of_saved`), and
-the registers a fresh state knows (`known_ptr`, `known_lit`).
+(`bytesAt_write_val`, `frame_write_val`, `frame_write_word`), 16 or 18 bytes copied by loads and
+stores (`copy16`, `frame_copy16`, `copy18`, `frame_copy18`); a slice of a `memcpy`'s copy
+(`copy_slice`); a symbolic state that also holds a write the memory already has
+(`Match.withWrite`, `match_withLit`); a frame word loaded (`load_word`). The running of a block of
+the function (`blk`), its exits' pcs (`pc_cond`, `pc_true`, `pc_false`, `pc_at`), its labels
+(`labelAt`), the registers after it (`regIs_reg`, `regIs_ptr`, `regIs_lit`, `regIs_label`,
+`toNat_of_lit`) and after a call (`RegIs.of_saved`), and the registers a fresh state knows
+(`known_ptr`, `known_lit`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -131,6 +132,25 @@ theorem copy16 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
   have h2 := bytesAt_write_load hm hb (by omega) hw2 (bs := bs.drop 8) (by simp [hlen])
     (by decide) (by
       have := BytesAt.slice h 8 8
+      rwa [addr_add_add, List.take_of_length_le (by simp [hlen])] at this)
+  refine BytesAt.append h1 ?_
+  rw [List.length_take, Nat.min_eq_left (by omega), addr_add_add]
+  exact h2
+
+/-- **18 bytes copied** between regions by two 8-byte and one 2-byte loads and stores. -/
+theorem copy18 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+    {k : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (b, sz)) {o : Nat}
+    (ho : o + 18 ≤ sz) {k' o' : Nat} (hw1 : covers S.mem k o 8 (.load k' o' 8) = true)
+    (hw2 : covers S.mem k (o + 8) 8 (.load k' (o' + 8) 8) = true)
+    (hw3 : covers S.mem k (o + 16) 2 (.load k' (o' + 16) 2) = true) {bs : List UInt8}
+    (hlen : bs.length = 18) (h : BytesAt env.mem0 (env.base k' + BitVec.ofNat 64 o') bs) :
+    BytesAt m'.dmem (b + BitVec.ofNat 64 o) bs := by
+  rw [← List.take_append_drop 16 bs]
+  have h1 := copy16 hm hb (by omega) hw1 hw2 (bs := bs.take 16) (by simp [hlen])
+    (by simpa using BytesAt.slice h 0 16)
+  have h2 := bytesAt_write_load hm hb (by omega) hw3 (bs := bs.drop 16) (by simp [hlen])
+    (by decide) (by
+      have := BytesAt.slice h 16 2
       rwa [addr_add_add, List.take_of_length_le (by simp [hlen])] at this)
   refine BytesAt.append h1 ?_
   rw [List.length_take, Nat.min_eq_left (by omega), addr_add_add]
@@ -290,6 +310,15 @@ theorem frame_copy16 {m m' : MachineData} {vars : Nat → BitVec 64} {ret : BitV
     (hlen : bs.length = 16) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs :=
   copy16 hm (b := r.base) (sz := frameRegion) rfl ho hw1 hw2 hlen h
 
+/-- **18 bytes copied** in the frame. -/
+theorem frame_copy18 {m m' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    {S : SState} (hm : Match (r.env m vars ret) S m') {o o' : Nat} (ho : o + 18 ≤ frameRegion)
+    (hw1 : covers S.mem 0 o 8 (.load 0 o' 8) = true)
+    (hw2 : covers S.mem 0 (o + 8) 8 (.load 0 (o' + 8) 8) = true)
+    (hw3 : covers S.mem 0 (o + 16) 2 (.load 0 (o' + 16) 2) = true) {bs : List UInt8}
+    (hlen : bs.length = 18) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs :=
+  copy18 hm (b := r.base) (sz := frameRegion) rfl ho hw1 hw2 hw3 hlen h
+
 /-- **A frame word loaded.** -/
 theorem load_word {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {o : Nat}
     {w : UInt64} (h : BytesAt m.dmem (r.off o) (wordBytes w)) :
@@ -369,27 +398,33 @@ theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
     rw [natOfBytes_eq_leNat bs]
     omega
 
-/-- The signature's 1556 bytes. -/
-theorem length_sigMem (r : Run) : (sigMem r.sig).length = 1556 :=
+/-- The signature's 1894 bytes. -/
+theorem length_sigMem (r : Run) : (sigMem r.sig).length = 1894 :=
   SigMemBytes.length_sigMem r.sigB r.hsig
 
-/-- `P`, the public key's last 16 bytes. -/
-theorem length_pp (r : Run) : r.pp.length = 16 := by
+/-- `P`, the public key's last 18 bytes. -/
+theorem length_pp (r : Run) : r.pp.length = 18 := by
   simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
 
 /-- A Keccak-256 digest's 32 bytes. -/
 theorem length_hashBytes (a : List UInt8) : (Keccak.hashBytes a).length = 32 := by
   simp [Keccak.hashBytes, digestBytes, length_wordBytes]
 
-/-- A tweak's address: 16 bytes. -/
-theorem length_address (tw : Tweak) : (address tw).length = 16 := by
-  simp [address, length_u32Bytes]
+/-- A hash call's address: 22 bytes. -/
+theorem length_adrs (typ : UInt8) (keypair word2 word3 : UInt32) :
+    (adrs typ keypair word2 word3).length = 22 := by
+  simp [adrs, be32, length_u32Bytes]
 
 variable {r : Run}
 
-/-- The public parameter `P`, the key's bytes `16 .. 32`, at `96`. -/
-theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 96) r.pp := by
-  have := BytesAt.slice h.1 16 16
+/-- The key's root, its bytes `0 .. 18`, at `72`. -/
+theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 72) r.pk.merkleRoot := by
+  have := BytesAt.slice h.1 0 18
+  rwa [Run.off_add, List.drop_zero] at this
+
+/-- The public parameter `P`, the key's bytes `18 .. 36`, at `90`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 90) r.pp := by
+  have := BytesAt.slice h.1 18 18
   rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
 
 /-- The hasher's 344 bytes, read, are a hasher that has absorbed `x`. -/
