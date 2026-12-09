@@ -99,7 +99,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem xmssStackSize_eq : xmssStackSize = 6368 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 5872 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length

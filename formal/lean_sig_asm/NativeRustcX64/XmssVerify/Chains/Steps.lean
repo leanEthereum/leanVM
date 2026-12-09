@@ -50,9 +50,9 @@ variable [Host] {r : Run}
 theorem step (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
     {v : List UInt8} (hv : v.length = 18) {R : MachineState → Prop} {m : MachineData}
-    (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 112) v)
+    (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 96) v)
     (cont : ∀ m', Keep r x E i m' → Regs r m' (j + 1) →
-      BytesAt m'.dmem (r.off 112) (th r.pp (adrs 0 r.e i.toUInt32 j.toUInt32) v) →
+      BytesAt m'.dmem (r.off 96) (th r.pp (adrs 0 r.e i.toUInt32 j.toUInt32) v) →
       Eventually (step1 Host.exe) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩ :=
   seg_b14 hp hc hpre hx hE hj hv hK hR hval fun m' h1 h2 h3 ↦ cont m' h1 h2 (by
@@ -65,9 +65,9 @@ theorem steps (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pr
     {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i : Nat}
     {R : MachineState → Prop} :
     ∀ (k j : Nat) {v : List UInt8} {m : MachineData}, j + (k + 1) = 3 → v.length = 18 →
-      Keep r x E i m → Regs r m j → BytesAt m.dmem (r.off 112) v →
+      Keep r x E i m → Regs r m j → BytesAt m.dmem (r.off 96) v →
       (∀ m', Keep r x E i m' → Regs r m' 3 →
-        BytesAt m'.dmem (r.off 112) (chain r.pp r.e i j (k + 1) v) →
+        BytesAt m'.dmem (r.off 96) (chain r.pp r.e i j (k + 1) v) →
         Eventually (step1 Host.exe) R ⟨m', r.pc b11Offset⟩) →
       Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩
   | 0, j, v, m, hk, hv, hK, hR, hval, cont =>
