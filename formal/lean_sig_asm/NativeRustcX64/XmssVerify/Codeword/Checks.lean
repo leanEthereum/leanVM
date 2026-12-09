@@ -6,8 +6,8 @@ public import NativeRustc.Xmss.Swar
 /-!
 # The codeword's test, `b6`
 
-`b6` loads the digest's lanes, the first two as words (`lo` at `360`, `mid` at `368`) and the
-third as the 4 bytes at `376` shifted left by 48 (`top`), and counts, for each, its even bits in
+`b6` loads the digest's lanes, the first two as words (`lo` at `1648`, `mid` at `1656`) and the
+third as the 4 bytes at `1664` shifted left by 48 (`top`), and counts, for each, its even bits in
 `popLowLo`'s form and its odd bits in `popHighLo`'s. On the first two lanes the counts are
 `popLowLo`'s and `popHighLo`'s up to the order of the operands (`eval_lowS`, `eval_lowS'`,
 `eval_highS`); on the third rustc has folded the shift into the masks (`0x1111 << 48`,
