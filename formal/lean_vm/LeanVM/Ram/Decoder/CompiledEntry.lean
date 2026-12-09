@@ -46,6 +46,42 @@ ram_compile rawSphincsRC := @rawSphincsR
 
 ram_compile daOptRC := @daOptR
 
+/-- **The raw leanXMSS checks split in one pass** (`splitXmss_one`): each check's claim and its
+cells built once. -/
+def splitXmssOne : List (List E × LeanXmss.SignatureFields) →
+    List (Node.LeanXmssClaim × LeanXmss.Signature) × List (List E)
+  | [] => ([], [])
+  | r :: rs =>
+    let c := Node.LeanXmssClaim.ofCells r.1
+    let s := splitXmssOne rs
+    if c.cells = r.1 then ((c, r.2.toSignature) :: s.1, s.2) else (s.1, r.1 :: s.2)
+
+/-- The raw leanSPHINCS checks split in one pass (`splitSphincs_one`). -/
+def splitSphincsOne : List (List E × Sphincs.SignatureFields) →
+    List (Node.LeanSphincsClaim × Sphincs.Signature) × List (List E)
+  | [] => ([], [])
+  | r :: rs =>
+    let c := Node.LeanSphincsClaim.ofCells r.1
+    let s := splitSphincsOne rs
+    if c.cells = r.1 then ((c, r.2.toSignature) :: s.1, s.2) else (s.1, r.1 :: s.2)
+
+theorem splitXmss_one : ∀ raws, B1.Main.splitXmss raws = splitXmssOne raws
+  | [] => rfl
+  | r :: rs => by
+    rw [splitXmssOne, ← splitXmss_one rs]
+    by_cases h : (Node.LeanXmssClaim.ofCells r.1).cells = r.1 <;>
+      simp [B1.Main.splitXmss, h]
+
+theorem splitSphincs_one : ∀ raws, B1.Main.splitSphincs raws = splitSphincsOne raws
+  | [] => rfl
+  | r :: rs => by
+    rw [splitSphincsOne, ← splitSphincs_one rs]
+    by_cases h : (Node.LeanSphincsClaim.ofCells r.1).cells = r.1 <;>
+      simp [B1.Main.splitSphincs, h]
+
+ram_rewrite splitXmss_one
+ram_rewrite splitSphincs_one
+
 ram_compile decWitRC := @decWitR
 
 /-- **The fast decoder from the dictionary `d`** (`decodeSites`), the dictionary it leaves; the

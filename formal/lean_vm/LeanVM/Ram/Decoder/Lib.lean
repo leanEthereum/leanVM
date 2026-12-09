@@ -11,6 +11,7 @@ import LeanVM.Guest.Fast.GLanesCheck
 import LeanVM.Ram.Rules.Flat
 import LeanVM.Guest.Fast.Search
 import LeanVM.Ram.Lang.Flat.Encode
+public import LeanVM.Guest.B1.Main.ClaimParse
 
 /-!
 # The fast decoder's library, for `ram_compile`
@@ -44,6 +45,8 @@ ram_enc LeanVM.Guest.B1.Sig.SpSlot
 ram_enc LeanVM.Guest.B1.Sig.XName
 ram_enc LeanVM.Guest.B1.Sig.SphName
 ram_enc LeanVM.Protocol.Compile.Read
+ram_enc LeanXmss.PublicKeyFields
+ram_enc Sphincs.PublicKeyFields
 
 /-! ## The tables, literals of the program
 
@@ -225,12 +228,38 @@ theorem ofLittleEndianBytes_eq (n : ℕ) (bs : List UInt8) :
 ram_rewrite ofLittleEndianBytes_eq
 ram_measure leNum := fun bs ↦ bs.length
 
-/-- A cell's bytes, off its number (`bytesOnto`). -/
-theorem toBytes_eq (x : E) : x.toBytes = bytesOnto 16 (B1.Sig.cellNat x) [] := by
-  rw [bytesOnto_cell, List.append_nil]
-  rfl
 
-ram_rewrite toBytes_eq
+/-- A bit vector's little-endian bytes, off its number (`bytesOnto`). -/
+theorem littleEndianBytes_eq (k : ℕ) (v : BitVec (8 * k)) :
+    HashSig.littleEndianBytes k v = bytesOnto k v.toNat [] := by
+  rw [bytesOnto_eq, List.append_nil]
+
+ram_rewrite littleEndianBytes_eq
+
+/-- `k` bytes of `n`, the most significant first, before `tl`. -/
+def beOnto : ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | k + 1, n, tl => beOnto k (n >>> 8) (UInt8.ofNat n :: tl)
+
+theorem beOnto_eq : ∀ (k n : ℕ) (tl : List UInt8),
+    beOnto k n tl = (B1.Sig.leBytes n k).reverse ++ tl
+  | 0, _, _ => by simp [beOnto, B1.Sig.leBytes]
+  | k + 1, n, tl => by
+    have h1 : B1.Sig.leBytes n 1 = [UInt8.ofNat n] := by simp [B1.Sig.leBytes]
+    rw [beOnto, beOnto_eq k, Nat.add_comm k 1, ← B1.Sig.leBytes_append, h1, List.reverse_append,
+      Nat.shiftRight_eq_div_pow, pow_one]
+    simp
+
+/-- A bit vector's big-endian bytes, off its number (`beOnto`). -/
+theorem bigEndianBytes_eq (k : ℕ) (v : BitVec (8 * k)) :
+    HashSig.bigEndianBytes k v = beOnto k v.toNat [] := by
+  rw [beOnto_eq, List.append_nil, ← B1.Sig.bytesLE_eq]
+  apply List.ext_getElem (by simp [HashSig.bigEndianBytes, HashSig.littleEndianBytes])
+  intro i h1 h2
+  simp only [HashSig.bigEndianBytes, HashSig.littleEndianBytes, List.getElem_ofFn,
+    List.getElem_reverse, List.length_ofFn]
+
+ram_rewrite bigEndianBytes_eq
 
 /-- A stream window's bytes, off the two cells' numbers (`bytesOnto`). -/
 theorem streamWindow_eq (c : Fin 8) (a b : E) :
@@ -242,6 +271,86 @@ theorem streamWindow_eq (c : Fin 8) (a b : E) :
 ram_rewrite streamWindow_eq
 ram_rewrite xmssToSignature_eq
 ram_rewrite sphincsToSignature_eq
+
+/-! ## Claims from their cells (`Guest/B1/Main/ClaimParse.lean`), the bytes read once -/
+
+/-- `36` bytes of `bs`: the first `18` from `a`, the rest from `b`. -/
+def vec36Of (bs : Array UInt8) (a b : ℕ) : Vector UInt8 36 :=
+  Vector.ofFn fun i ↦ bs.getD (if i.val < 18 then a + i.val else b + (i.val - 18)) 0
+
+theorem length_flat_cells (cells : List E) : (cells.flatMap E.toBytes).length = 16 * cells.length := by
+  have h : ∀ x : E, (E.toBytes x).length = 16 := fun _ ↦ rfl
+  simp [List.length_flatMap, h, Nat.mul_comm]
+
+theorem getD_cellsBytesRange {cells : List E} {a b i : ℕ} (hi : i < b - a) :
+    (Node.cellsBytesRange cells a b).getD i 0 = (cells.flatMap E.toBytes).getD (a + i) 0 := by
+  simp only [Node.cellsBytesRange, List.getD_eq_getElem?_getD, List.getElem?_take, hi, ↓reduceIte,
+    List.getElem?_drop]
+
+theorem length_cellsBytesRange {cells : List E} {a b : ℕ} (ha : a ≤ b) (hb : b ≤ 16 * cells.length) :
+    (Node.cellsBytesRange cells a b).length = b - a := by
+  simp only [Node.cellsBytesRange, List.length_take, List.length_drop, length_flat_cells]
+  omega
+
+/-- Eight cells' two ranges of `18` bytes, as a vector: off their bytes' array. -/
+theorem bytesVector_ranges {cells : List E} (h : 8 ≤ cells.length) {a b : ℕ} (ha : a + 18 ≤ 128) :
+    Node.bytesVector 36 (Node.cellsBytesRange cells a (a + 18) ++ Node.cellsBytesRange cells b (b + 18)) =
+      vec36Of (cells.flatMap E.toBytes).toArray a b := by
+  have hl : (Node.cellsBytesRange cells a (a + 18)).length = 18 := by
+    rw [length_cellsBytesRange (by omega) (by omega)]; omega
+  apply Vector.ext
+  intro i hi
+  simp only [Node.bytesVector, vec36Of, Vector.getElem_ofFn, List.getD_toArray]
+  split
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
+      ← List.getD_eq_getElem?_getD, getD_cellsBytesRange (by omega)]
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl,
+      ← List.getD_eq_getElem?_getD, getD_cellsBytesRange (by omega)]
+
+/-- **A leanXMSS claim of cells**, their bytes read once (`xmssOfCells_eq`). -/
+def xmssOfCells (cells : List E) : Node.LeanXmssClaim :=
+  if 8 ≤ cells.length then
+    let bs := (cells.flatMap E.toBytes).toArray
+    (⟨vec36Of bs 52 8⟩, ⟨vec36Of bs 82 100⟩)
+  else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 52 70 ++ Node.cellsBytesRange cells 8 26)⟩,
+    ⟨Node.bytesVector 36 (Node.cellsBytesRange cells 82 118)⟩)
+
+/-- **A leanSPHINCS claim of cells**, their bytes read once (`sphincsOfCells_eq`). -/
+def sphincsOfCells (cells : List E) : Node.LeanSphincsClaim :=
+  if 8 ≤ cells.length then
+    let bs := (cells.flatMap E.toBytes).toArray
+    (⟨vec36Of bs 8 52⟩, ⟨vec36Of bs 80 98⟩)
+  else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 8 26 ++ Node.cellsBytesRange cells 52 70)⟩,
+    ⟨Node.bytesVector 36 (Node.cellsBytesRange cells 80 116)⟩)
+
+theorem cellsBytesRange_split (cells : List E) (a : ℕ) :
+    Node.cellsBytesRange cells a (a + 36) =
+      Node.cellsBytesRange cells a (a + 18) ++ Node.cellsBytesRange cells (a + 18) (a + 18 + 18) := by
+  unfold Node.cellsBytesRange
+  rw [show a + 36 - a = 18 + 18 by omega, show a + 18 - a = 18 by omega,
+    show a + 18 + 18 - (a + 18) = 18 by omega, List.take_add, List.drop_drop]
+
+theorem xmssOfCells_eq (cells : List E) : Node.LeanXmssClaim.ofCells cells = xmssOfCells cells := by
+  unfold Node.LeanXmssClaim.ofCells xmssOfCells
+  split
+  · rename_i h
+    rw [show (70 : ℕ) = 52 + 18 from rfl, show (26 : ℕ) = 8 + 18 from rfl, bytesVector_ranges h
+      (by norm_num), show (118 : ℕ) = 82 + 36 from rfl, cellsBytesRange_split,
+      bytesVector_ranges h (by norm_num)]
+  · rfl
+
+theorem sphincsOfCells_eq (cells : List E) :
+    Node.LeanSphincsClaim.ofCells cells = sphincsOfCells cells := by
+  unfold Node.LeanSphincsClaim.ofCells sphincsOfCells
+  split
+  · rename_i h
+    rw [show (70 : ℕ) = 52 + 18 from rfl, show (26 : ℕ) = 8 + 18 from rfl, bytesVector_ranges h
+      (by norm_num), show (116 : ℕ) = 80 + 36 from rfl, cellsBytesRange_split,
+      bytesVector_ranges h (by norm_num)]
+  · rfl
+
+ram_rewrite xmssOfCells_eq
+ram_rewrite sphincsOfCells_eq
 
 end
 

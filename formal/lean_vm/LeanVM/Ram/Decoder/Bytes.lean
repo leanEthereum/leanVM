@@ -53,10 +53,23 @@ theorem bytesOnto_eq (k : ℕ) (v : BitVec (8 * k)) (tl : List UInt8) :
     bytesOnto k v.toNat tl = HashSig.littleEndianBytes k v ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.bytesLE_eq]
 
+/-- The `18` low bytes of `n`, little-endian, before `tl`, written out: each byte off `n`
+itself, no loop. -/
+def digest18Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
+  UInt8.ofNat n :: UInt8.ofNat (n >>> 8) :: UInt8.ofNat (n >>> 16) :: UInt8.ofNat (n >>> 24) ::
+    UInt8.ofNat (n >>> 32) :: UInt8.ofNat (n >>> 40) :: UInt8.ofNat (n >>> 48) ::
+    UInt8.ofNat (n >>> 56) :: UInt8.ofNat (n >>> 64) :: UInt8.ofNat (n >>> 72) ::
+    UInt8.ofNat (n >>> 80) :: UInt8.ofNat (n >>> 88) :: UInt8.ofNat (n >>> 96) ::
+    UInt8.ofNat (n >>> 104) :: UInt8.ofNat (n >>> 112) :: UInt8.ofNat (n >>> 120) ::
+    UInt8.ofNat (n >>> 128) :: UInt8.ofNat (n >>> 136) :: tl
+
+theorem digest18Onto_eq (n : ℕ) (tl : List UInt8) : digest18Onto n tl = bytesOnto 18 n tl := by
+  simp only [digest18Onto, bytesOnto, ← Nat.shiftRight_add]
+
 /-- A digest's bytes. -/
 theorem bytesOnto_digest (d : HashSig.Digest) (tl : List UInt8) :
-    bytesOnto 18 d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
-  bytesOnto_eq 18 d tl
+    digest18Onto d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
+  (digest18Onto_eq _ tl).trans (bytesOnto_eq 18 d tl)
 
 /-- A cell's bytes: its number's. -/
 theorem bytesOnto_cell (a : E) (tl : List UInt8) :
@@ -79,7 +92,7 @@ theorem ofFn_getD_eq {n : ℕ} (l : List UInt8) (h : l.length = n) :
 /-- Digests `f i, …, f (n - 1)`, `18` bytes each, then `tl`. -/
 def digestsBytesFrom {n : ℕ} (f : Fin n → HashSig.Digest) (i : ℕ) (tl : List UInt8) :
     List UInt8 :=
-  if h : i < n then bytesOnto 18 (f ⟨i, h⟩).toNat (digestsBytesFrom f (i + 1) tl) else tl
+  if h : i < n then digest18Onto (f ⟨i, h⟩).toNat (digestsBytesFrom f (i + 1) tl) else tl
 termination_by n - i
 
 theorem digestsBytes_eq {n : ℕ} (f : Fin n → HashSig.Digest) (tl : List UInt8) :
@@ -92,7 +105,7 @@ theorem digestsBytes_eq {n : ℕ} (f : Fin n → HashSig.Digest) (tl : List UInt
 
 /-- A leanXMSS signature's bytes: the leaf index, the randomizer, the chains' values, the path. -/
 def xmssSigBytes (σ : LeanXmss.SignatureFields) (tl : List UInt8) : List UInt8 :=
-  bytesOnto 4 σ.leafIndex.val (bytesOnto 18 σ.randomizer.toNat
+  bytesOnto 4 σ.leafIndex.val (digest18Onto σ.randomizer.toNat
     (digestsBytesFrom σ.chainValues 0 (digestsBytesFrom σ.authenticationPath 0 tl)))
 
 theorem xmssSigBytes_eq (σ : LeanXmss.SignatureFields) (tl : List UInt8) :
@@ -122,13 +135,13 @@ theorem xmssToSignature_eq (f : LeanXmss.SignatureFields) :
 
 /-- A leanSPHINCS digest's bytes. -/
 theorem bytesOnto_spDigest (d : Sphincs.Digest) (tl : List UInt8) :
-    bytesOnto 18 d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
-  bytesOnto_eq 18 d tl
+    digest18Onto d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
+  (digest18Onto_eq _ tl).trans (bytesOnto_eq 18 d tl)
 
 /-- leanSPHINCS digests `f i, …, f (n - 1)`, `18` bytes each, then `tl`. -/
 def spDigestsBytesFrom {n : ℕ} (f : Fin n → Sphincs.Digest) (i : ℕ) (tl : List UInt8) :
     List UInt8 :=
-  if h : i < n then bytesOnto 18 (f ⟨i, h⟩).toNat (spDigestsBytesFrom f (i + 1) tl) else tl
+  if h : i < n then digest18Onto (f ⟨i, h⟩).toNat (spDigestsBytesFrom f (i + 1) tl) else tl
 termination_by n - i
 
 theorem spDigestsBytes_eq {n : ℕ} (f : Fin n → Sphincs.Digest) (tl : List UInt8) :
@@ -141,7 +154,7 @@ theorem spDigestsBytes_eq {n : ℕ} (f : Fin n → Sphincs.Digest) (tl : List UI
 
 /-- A FORS tree's opening's bytes: its secret, its path. -/
 def forsOpeningBytes (o : Sphincs.ForsTreeOpening) (tl : List UInt8) : List UInt8 :=
-  bytesOnto 18 o.secret.toNat (spDigestsBytesFrom o.path 0 tl)
+  digest18Onto o.secret.toNat (spDigestsBytesFrom o.path 0 tl)
 
 theorem forsOpeningBytes_eq (o : Sphincs.ForsTreeOpening) (tl : List UInt8) :
     forsOpeningBytes o tl = o.toBytes ++ tl := by
@@ -174,7 +187,7 @@ termination_by Sphincs.layerCount - i
 
 /-- A leanSPHINCS signature's bytes: the randomizer, the FORS openings, the layers. -/
 def sphincsSigBytes (σ : Sphincs.SignatureFields) (tl : List UInt8) : List UInt8 :=
-  bytesOnto 18 σ.randomizer.toNat (forsBytesFrom σ.forsOpening 0 (layersBytesFrom σ 0 tl))
+  digest18Onto σ.randomizer.toNat (forsBytesFrom σ.forsOpening 0 (layersBytesFrom σ 0 tl))
 
 theorem sphincsSigBytes_eq (σ : Sphincs.SignatureFields) (tl : List UInt8) :
     sphincsSigBytes σ tl = σ.toBytes ++ tl := by

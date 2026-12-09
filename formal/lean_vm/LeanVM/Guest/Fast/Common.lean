@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.Fast.Numbers
 public import LeanVM.Guest.Core
+public import LeanVM.Guest.Renumber
 import LeanVM.ToMathlib.List
 
 /-!

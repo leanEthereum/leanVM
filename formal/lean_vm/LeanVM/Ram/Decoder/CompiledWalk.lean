@@ -4,7 +4,7 @@ public import LeanVM.Ram.Decoder.CompiledWhir
 import LeanVM.Ram.Compiler
 import LeanVM.Ram.Decoder.CompiledLog
 import LeanVM.Ram.Decoder.CompiledReplay
-import LeanVM.Ram.Decoder.CompiledSigs
+public import LeanVM.Ram.Decoder.CompiledSigs
 public import LeanVM.Guest.DecodeR.DecodeSites
 public import LeanVM.Protocol.Extraction.AS.Lite
 import LeanVM.Guest.ValRef
@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«main»
 runs an equal form:
 
 * a word's, a digest's and `K` words' bytes written out before a tail (`wordBytesOnto`,
-  `digestBytesOnto`, `ksBytesOnto`): no list of lists flattened;
+  `Ram/Decoder/CompiledSigs.lean`, `digestBytesOnto`, `ksBytesOnto`): no list of lists flattened;
 * the back of the proof as an accumulator: a phase's pruned bytes put before it a token at a time,
   each position's leaf and each level's pass computed once (`prunedK`), and the walk on them
   (`skelBytesK`, `skelBytesK_eq`), the front before the accumulated back; the compiler shares no
@@ -39,19 +39,6 @@ open LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Fast
 @[expose] public section
 
 /-! ## Bytes, written out -/
-
-/-- A word's eight bytes before `tl`. -/
-def wordBytesOnto (w : UInt64) (tl : Bytes) : Bytes :=
-  (w >>> 0).toUInt8 :: (w >>> 8).toUInt8 :: (w >>> 16).toUInt8 :: (w >>> 24).toUInt8 ::
-    (w >>> 32).toUInt8 :: (w >>> 40).toUInt8 :: (w >>> 48).toUInt8 :: (w >>> 56).toUInt8 :: tl
-
-/-- A word's bytes, written out. -/
-theorem wordBytes_lit (w : UInt64) : wordBytes w = wordBytesOnto w [] :=
-  rfl
-
-/-- A `K` word's bytes, written out. -/
-theorem kToBytes_lit (a : K) : K.toBytes a = wordBytesOnto a.lane [] :=
-  rfl
 
 /-- A digest's bytes before `tl`, its four words' written out. -/
 def digestBytesOnto (d : Digest256) (tl : Bytes) : Bytes :=
@@ -340,12 +327,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Protocol.Com
 
 ram_measure LeanVM.Protocol.Compile.firstFrom := fun _ ops _ ↦ ops.length
 
-ram_rewrite wordBytes_lit
-ram_rewrite kToBytes_lit
 ram_rewrite digestBytes_lit
 ram_rewrite flatMap_kToBytes
-
-ram_compile wordBytesOntoC := wordBytesOnto
 
 ram_compile digestBytesOntoC := digestBytesOnto
 

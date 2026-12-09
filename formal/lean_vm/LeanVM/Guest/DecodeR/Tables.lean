@@ -509,6 +509,41 @@ theorem get_fileRows_of_ne {t : ℕ} (ht : t < 256) (h : t ≠ tagRows) (k : ℕ
     · exact Dict.get_set_of_ne _ _ (rowKey_ne_tag ht h _ _ k).symm
     · rfl
 
+/-- **The digest of the row at `(pc, fp)`**, off the index: its packed value's low `18` bytes as a
+number, `0` if none (`rowDigR_eq`: the digest of `rowValR`'s bytes). -/
+def rowDigR (d : Dict) (pc fp : K) : BitVec (8 * 18) :=
+  BitVec.ofFin ⟨d.get (rowKey pc fp) % 2 ^ (8 * 18), Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+
+theorem foldr_unpackBytes : ∀ n c,
+    (unpackBytes n c).foldr (fun b acc ↦ b.toNat + 256 * acc) 0 = c % 256 ^ n
+  | 0, c => by simp [unpackBytes, Nat.mod_one]
+  | n + 1, c => by
+    rw [unpackBytes, List.foldr_cons, foldr_unpackBytes n, pow_succ', Nat.mod_mul]
+    simp
+
+theorem rowDigR_eq (d : Dict) (pc fp : K) :
+    HashSig.ofLittleEndianBytes 18 (rowValR d pc fp) = rowDigR d pc fp := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [HashSig.ofLittleEndianBytes, rowDigR, BitVec.toNat_ofNat, BitVec.toNat_ofFin]
+  unfold rowValR
+  split
+  · rename_i h
+    rw [h]
+    simp
+  · rw [foldr_unpackBytes, show (256 : ℕ) ^ 18 = 2 ^ (8 * 18) by norm_num, Nat.mod_mod]
+
+/-- **The positions as `pc`s**, `g` to each, computed once (`getD_pcsK`). -/
+def pcsK (pcs : Array ℕ) : Array K :=
+  ((List.range pcs.size).map fun i ↦ addressOfIndex (pcs.getD i 0)).toArray
+
+theorem getD_pcsK (pcs : Array ℕ) (i : ℕ) : (pcsK pcs).getD i 1 = addressOfIndex (pcs.getD i 0) := by
+  unfold pcsK
+  by_cases h : i < pcs.size
+  · simp [Array.getD, h]
+  · have h0 : pcs.getD i 0 = 0 := by simp [Array.getD, h]
+    rw [h0, show addressOfIndex 0 = 1 from pow_zero _]
+    simp [Array.getD, h]
+
 /-- **Off a fresh index, the value read is the first row's.** -/
 theorem rowValR_fileRows {d : Dict} (hd : Fresh d tagRows) (R : List (Registers K × Vector UInt8 18))
     (pc fp : K) : rowValR (fileRows d R) pc fp =

@@ -17,8 +17,8 @@ for the decoder), and its heap stays below `heapCap`.
   a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
   most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
   an output of at most `22·2^μ + 3` (the memory and the `KECCAK` table's rows within the stack);
-* decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
-  `flat·o`), on an input of at most `6815748 + 2·2^κ + 20·R` numbers (`R` the `KECCAK` rows,
+* decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreRow·R + coreWord·2^κ +
+  coreConst`, `flat·o`), on an input of at most `6815748 + 2·2^κ + 20·R` numbers (`R` the `KECCAK` rows,
   `20` numbers each) and an output of at most
   `outBound` (`11726491 + 12040·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
@@ -50,16 +50,18 @@ namespace Dec
 abbrev parse : ℕ := 1100
 /-- The core, per step: a state filed and stepped. -/
 abbrev coreStep : ℕ := 2 ^ 18
+/-- The core, per `KECCAK` row: its value filed in the rows index. -/
+abbrev coreRow : ℕ := 30000
 /-- The core, per memory word: the lane table and the readers at counts `2^κ`. -/
-abbrev coreWord : ℕ := 6410000
+abbrev coreWord : ℕ := 7150000
 /-- The core's constant: the baby-step tables, the children's proofs, the tables, the entry, the
-program's `KECCAK` instructions read. -/
-abbrev coreConst : ℕ := 44700000000
+program's `KECCAK` instructions read, the positions as `pc`s. -/
+abbrev coreConst : ℕ := 46700000000
 /-- The flattening, per output number. -/
 abbrev flat : ℕ := 600
 
 /-- The core's price bound. -/
-def core (steps κ : ℕ) : ℕ := coreStep * steps + coreWord * 2 ^ κ + coreConst
+def core (steps rows κ : ℕ) : ℕ := coreStep * steps + coreRow * rows + coreWord * 2 ^ κ + coreConst
 
 end Dec
 
@@ -126,10 +128,10 @@ the core's and the flattening's prices, and `Price.io`, on an input of at most
 (`outBound`). -/
 theorem decoder_total_le {P : MachineProgram} {steps rows κ n o c cp cc cf : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ cp + cc + cf) (hp : cp ≤ Dec.parse * n)
-    (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o)
+    (hcore : cc ≤ Dec.core steps rows κ) (hf : cf ≤ Dec.flat * o)
     (hn : n ≤ 6815748 + 2 * 2 ^ κ + 20 * rows) (ho : o ≤ 11726491 + 12040 * 2 ^ κ) :
     c + Price.io P n o ≤ decoderBudget steps rows κ := by
-  unfold decoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord
+  unfold decoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreRow Dec.coreWord
     Dec.coreConst at *
   rw [preludePrice_eq, A]
   generalize 2 ^ κ = M at *

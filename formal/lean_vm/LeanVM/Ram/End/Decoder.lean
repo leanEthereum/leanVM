@@ -39,7 +39,8 @@ structure DecoderFacts (P : MachineProgram) (decoder : Execution guestProgram �
     (encodeValue (CostMachine.encode (decoder t))) d (price t)
   price_le : ∀ input t, ValidExecution guestProgram input t →
     price t ≤ Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
-      Dec.core t.stepCount t.logMemorySize + Dec.flat * (CostMachine.encode (decoder t)).length
+      Dec.core t.stepCount t.keccakRows.length t.logMemorySize +
+        Dec.flat * (CostMachine.encode (decoder t)).length
 
 /-- **`GuestKnowledgeSoundness` of the compiled decoder**, from its facts, its decodings
 explaining the input and short (`DecodingShort`). -/

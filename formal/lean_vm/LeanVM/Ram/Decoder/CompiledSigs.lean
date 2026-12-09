@@ -34,6 +34,25 @@ ram_measure LeanVM.Guest.DecodeR.layersR := fun _ _ _ _ _ _ _ n _ ↦ n
 ram_measure dvRowR := fun _ _ _ _ _ _ _ _ n ↦ n
 ram_measure dvRowsR := fun _ _ _ _ _ _ _ n ↦ n
 
+/-- A word's eight bytes before `tl`: a word's bytes and a cell's, written out, so that the
+readers here and the children's walks (`Ram/Decoder/CompiledWalk.lean`) share one compiled body. -/
+def wordBytesOnto (w : UInt64) (tl : List UInt8) : List UInt8 :=
+  (w >>> 0).toUInt8 :: (w >>> 8).toUInt8 :: (w >>> 16).toUInt8 :: (w >>> 24).toUInt8 ::
+    (w >>> 32).toUInt8 :: (w >>> 40).toUInt8 :: (w >>> 48).toUInt8 :: (w >>> 56).toUInt8 :: tl
+
+/-- A word's bytes, written out. -/
+theorem wordBytes_lit (w : UInt64) : LeanVM.Protocol.KeccakHash.wordBytes w = wordBytesOnto w [] :=
+  rfl
+
+/-- A `K` word's bytes, written out. -/
+theorem kToBytes_lit (a : K) : K.toBytes a = wordBytesOnto a.lane [] :=
+  rfl
+
+ram_rewrite wordBytes_lit
+ram_rewrite kToBytes_lit
+
+ram_compile wordBytesOntoC := wordBytesOnto
+
 ram_compile xmssCheckRC := @xmssCheckR
 
 ram_compile sphincsCheckRC := @sphincsCheckR

@@ -159,14 +159,14 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 /-! ## The witness -/
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
-`outs`, the raw checks' hinted values read at the positions `P`, split by their cells
+`outs`, the raw checks' hinted values read at the positions `P` (as `pc`s once, `pcsK`), split by their cells
 (`splitXmss`, `splitSphincs`). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (P : End.DecoderPcs)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
-  let xs := splitXmss (rawXmssR T d L P.xmss (l2ArgsR T d L)
+  let xs := splitXmss (rawXmssR T d L (pcsK P.xmss) (l2ArgsR T d L)
     (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1)
-  let ss := splitSphincs (rawSphincsR T d L P.sphincs (l3ArgsR T d L)
+  let ss := splitSphincs (rawSphincsR T d L (pcsK P.sphincs) (l3ArgsR T d L)
     (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1)
   { children := kidsR T d L dl₀ rg.1 rg.2 outs 0
     xmssSignatures := xs.1
@@ -228,14 +228,14 @@ theorem kidsR_eq (bytecode : List K) : ∀ n c,
       decKidR_eq hdl hls]
 
 omit hdl hls in
-theorem rawXmssR_eq (pcs : Array ℕ) (la : List E) : ∀ n k,
+theorem rawXmssR_eq (pcs : Array K) (la : List E) : ∀ n k,
     rawXmssR cellTabs d L pcs la n (gen ^ k) =
       (List.range' k n).map fun j ↦ xmssCheckR cellTabs d L pcs (frR d (fn_idx% main_loop2) (gen ^ j :: la) [])
   | 0, _ => rfl
   | n + 1, k => by rw [rawXmssR, gen_pow_succ, rawXmssR_eq pcs la n (k + 1), List.range'_succ, List.map_cons]
 
 omit hdl hls in
-theorem rawSphincsR_eq (pcs : Array ℕ) (la : List E) : ∀ n k,
+theorem rawSphincsR_eq (pcs : Array K) (la : List E) : ∀ n k,
     rawSphincsR cellTabs d L pcs la n (gen ^ k) =
       (List.range' k n).map fun j ↦
         sphincsCheckR cellTabs d L pcs (frR d (fn_idx% main_loop3) (gen ^ j :: la) [])

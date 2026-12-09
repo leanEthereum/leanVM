@@ -61,6 +61,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
 open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
 open LeanVM.Guest.DecodeR (phaseBytes phasesBytes)
+open LeanVM.Guest.Check (rdG)
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
 `11726491 + 12040 · 2^κ`. -/
@@ -407,13 +408,14 @@ structure ValidCounts (σ : Val) (M : ℕ) : Prop where
 
 open LeanVM.Guest.Value in
 /-- The counts of `main`'s facts on a memory of `2^κ` words: each below `2^κ`. -/
-theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
-    (MF : MainFacts C L.read σ) : ValidCounts σ (2 ^ κ) := by
+theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {rd : Reader}
+    (hrd : rd.read = L.read) {σ : Val} (MF : MainFacts C rd σ) : ValidCounts σ (2 ^ κ) := by
   have hpow : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hlt : ∀ v ∈ [0, 1, 2, 3, 4, 5, 24], ∀ e, e < 2 ^ 32 → σ (.n v) = gen ^ e → e < 2 ^ κ := by
     intro v hv e he hve
     obtain ⟨w, hw⟩ := MF.addr v hv
-    obtain ⟨e', he', h'⟩ := DecodeR.load_gpow_lt hκ L hw
+    have hw' : LoadHolds L.read (σ (.n v)) 0 w := by rw [← hrd]; exact hw
+    obtain ⟨e', he', h'⟩ := DecodeR.load_gpow_lt hκ L hw'
     have := gen_pow_inj (a := e) (b := e') (by omega) (by omega) (hve.symm.trans h')
     omega
   have hc : ∀ v ∈ [0, 1, 2, 3, 4, 5], gLog (σ (.n v)) ≤ 2 ^ κ := fun v hv ↦ by
@@ -613,10 +615,10 @@ theorem length_decoding_le (bytecode : List K) (xv : List E → Sig.XSlot → Li
 /-! ## On a valid execution -/
 
 /-- **The counts are small on a valid execution**: below the memory's size `2^κ`. -/
-theorem valid_counts {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
+theorem valid_counts {P : DecoderPcs} (hD : DecoderObligations P) {input : PublicInput}
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
     ValidCounts (mainValWith (rdG t.memory t.keccakRows)) (2 ^ t.logMemorySize) :=
-  validCounts_of hv.1.2.1 (DecodeR.mainFacts_valid hv)
+  validCounts_of hv.1.2.1 (L := t.memory) rfl (DecodeR.mainFacts_valid hD hv)
 
 /-- **Each child's read is accepted**, in the form the bounds take: on a valid execution, at the
 decoder's readers (`decode_eq`), the proof of child `c` is at most `16 * 8192 + 536176` bytes,
@@ -661,7 +663,7 @@ public theorem encode_decode_length_le {P : DecoderPcs} (hD : DecoderObligations
     have := hv.1.2.1
     unfold maxLogMem at this
     omega
-  have hc := valid_counts hv
+  have hc := valid_counts hD hv
   -- the numbered decoding's children are the replayed frame map's
   have hV := decode_eq P hκ t.memory t.keccakRows
   have hN := decode_eq_numbered P discreteLog_discreteLogSpec t.memory t.keccakRows

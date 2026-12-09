@@ -16,8 +16,9 @@ import LeanVM.ToMathlib.List
 `xmssCheckR T d L pcs fo` reads the raw leanXMSS check `main_loop2`'s iteration makes off its frame
 `fo`, the dictionary `d` an argument: the words of its owner table (`Fast.xmssTabs`, the site
 `xmssFrame`), the claim's cells among them, the windows' and groups' exponents off the lane table
-(`logGTList`), then each hinted value off the rows index (`rowValR`) at its instruction's `pc` in
-its arm (`Fast.xPc`) and the frame's pointer, eagerly, so no closure holds the dictionary.
+(`logGTList`), then each hinted value's digest off the rows index (`rowDigR`) at its instruction's
+`pc` in its arm (the positions as `pc`s, `pcsK`) and the frame's pointer, eagerly, so no closure
+holds the dictionary.
 **`xmssCheckR_eq`**: it is `Fast.xCsA` and `Fast.xmssSigOfA` of the frame map's frame at the
 hinted values `Fast.xvN` reads off the rows.
 -/
@@ -31,33 +32,36 @@ open LeanVM.Ram LeanVM.Guest.B1.Sig LeanVM.Guest.Located
 
 variable {κ : ℕ}
 
-/-- Chains `i, i + 1, …`, `n` of them: each one's row value at its group's arm (`arms`). -/
-def xChainsR (d : Dict) (pcs arms : Array ℕ) (fp : K) : ℕ → ℕ → List (List UInt8)
+/-- Chains `i, i + 1, …`, `n` of them: each one's row digest at its group's arm (`arms`), the
+positions as `pc`s (`pcsK`). -/
+def xChainsR (d : Dict) (pcs : Array K) (arms : Array ℕ) (fp : K) : ℕ → ℕ → List (BitVec (8 * 18))
   | 0, _ => []
   | n + 1, i =>
-    rowValR d (xPc pcs (.chain i) (arms.getD (i / 4) 0)) fp :: xChainsR d pcs arms fp n (i + 1)
+    rowDigR d (pcs.getD (xPcIdx (.chain i) (arms.getD (i / 4) 0)) 1) fp ::
+      xChainsR d pcs arms fp n (i + 1)
 
-/-- Nodes `z, z + 1, …`, `n` of them: each one's row value at its window's arm (`wins`). -/
-def xSibsR (d : Dict) (pcs wins : Array ℕ) (fp : K) : ℕ → ℕ → List (List UInt8)
+/-- Nodes `z, z + 1, …`, `n` of them: each one's row digest at its window's arm (`wins`). -/
+def xSibsR (d : Dict) (pcs : Array K) (wins : Array ℕ) (fp : K) : ℕ → ℕ → List (BitVec (8 * 18))
   | 0, _ => []
   | n + 1, z =>
-    rowValR d (xPc pcs (.sib z) (wins.getD (z / 8) 0)) fp :: xSibsR d pcs wins fp n (z + 1)
+    rowDigR d (pcs.getD (xPcIdx (.sib z) (wins.getD (z / 8) 0)) 1) fp ::
+      xSibsR d pcs wins fp n (z + 1)
 
-theorem xChainsR_eq (d : Dict) (pcs arms : Array ℕ) (fp : K) : ∀ n i,
-    xChainsR d pcs arms fp n i =
-      (List.range' i n).map fun i ↦ rowValR d (xPc pcs (.chain i) (arms.getD (i / 4) 0)) fp
+theorem xChainsR_eq (d : Dict) (pcs : Array K) (arms : Array ℕ) (fp : K) : ∀ n i,
+    xChainsR d pcs arms fp n i = (List.range' i n).map fun i ↦
+      rowDigR d (pcs.getD (xPcIdx (.chain i) (arms.getD (i / 4) 0)) 1) fp
   | 0, _ => rfl
   | n + 1, i => by rw [xChainsR, xChainsR_eq d pcs arms fp n (i + 1), List.range'_succ, List.map_cons]
 
-theorem xSibsR_eq (d : Dict) (pcs wins : Array ℕ) (fp : K) : ∀ n z,
-    xSibsR d pcs wins fp n z =
-      (List.range' z n).map fun z ↦ rowValR d (xPc pcs (.sib z) (wins.getD (z / 8) 0)) fp
+theorem xSibsR_eq (d : Dict) (pcs : Array K) (wins : Array ℕ) (fp : K) : ∀ n z,
+    xSibsR d pcs wins fp n z = (List.range' z n).map fun z ↦
+      rowDigR d (pcs.getD (xPcIdx (.sib z) (wins.getD (z / 8) 0)) 1) fp
   | 0, _ => rfl
   | n + 1, z => by rw [xSibsR, xSibsR_eq d pcs wins fp n (z + 1), List.range'_succ, List.map_cons]
 
 /-- **A raw leanXMSS check, off `main_loop2`'s frame `fo`** (`Fast.xCsA`, `Fast.xmssSigOfA`): the
-claim's cells and the signature, its hinted values off the rows index at the frame's pointer. -/
-def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array ℕ) (fo : Option K) :
+claim's cells and the signature, its hinted values the row digests at the frame's pointer. -/
+def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (fo : Option K) :
     List E × LeanXmss.SignatureFields :=
   let ws := (fwList d L fo (siteList T.xmssFrame xmssWordsList.length)).toArray
   let fp := fo.getD 0
@@ -68,13 +72,12 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array ℕ) 
   ((List.range 8).map (ws.getD · 0),
     ⟨⟨(wins.getD 0 0 + 2 ^ 8 * wins.getD 1 0 + 2 ^ 16 * wins.getD 2 0 + 2 ^ 24 * wins.getD 3 0) %
         LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-      HashSig.ofLittleEndianBytes 18 (rowValR d (xPc pcs .rand 0) fp),
-      fun i ↦ HashSig.ofLittleEndianBytes 18
-        (if byteDigit (arms.getD (i.val / 4) 0) (i.val % 4) = 3 then
-          streamWindow ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩ (ws.getD (30 + xEndCell i.val) 0)
+      rowDigR d (pcs.getD 0 1) fp,
+      fun i ↦ if byteDigit (arms.getD (i.val / 4) 0) (i.val % 4) = 3 then
+          windowDigR (i.val % 8) (ws.getD (30 + xEndCell i.val) 0)
             (ws.getD (30 + (xEndCell i.val + 1)) 0)
-        else chains.getD i.val []),
-      fun z ↦ HashSig.ofLittleEndianBytes 18 (sibs.getD z.val [])⟩)
+        else chains.getD i.val 0,
+      fun z ↦ sibs.getD z.val 0⟩)
 
 /-! ## The reader is the frame map's -/
 
@@ -86,12 +89,12 @@ theorem xSigFields_congr {a a' : LeanXmss.LeafIndex} {b b' : HashSig.Randomizer}
   rfl
 
 /-- **Off the frame map's frame, the check is `Fast.xCsA` and `Fast.xmssSigOfA`** at the hinted
-values `Fast.xvN` reads off the rows `R`, the lane table holding the first `256` powers
-(`Lanes256`) and the rows index the rows' (`hR`). -/
+values `Fast.xvN` reads off the rows `R` at the positions `pcs`, the lane table holding the first
+`256` powers (`Lanes256`) and the rows index the rows' (`hR`). -/
 theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) {R : KeccakRows}
     (hR : ∀ pc fp, rowValR d pc fp = rowVal R pc fp) (L : MemoryImage κ) (pcs : Array ℕ)
     (args : List E) :
-    xmssCheckR cellTabs d L pcs (frR d (fn_idx% main_loop2) args []) =
+    xmssCheckR cellTabs d L (pcsK pcs) (frR d (fn_idx% main_loop2) args []) =
       (xCsA xmssTabs (framesR d L (fn_idx% main_loop2) args []),
         xmssSigOfA xmssTabs (framesR d L (fn_idx% main_loop2) args [])
           (xvN pcs R (fun j a r ↦ (emGet d (callKey (canonIndex j) a r)).getD 0) (framesR d L)
@@ -134,14 +137,19 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) {R : KeccakRows}
     refine xSigFields_congr ?_ ?_ (funext fun i ↦ ?_) (funext fun z ↦ ?_)
     · simp only [xIdxA, hwin 0 (by omega), hwin 1 (by omega), hwin 2 (by omega),
         hwin 3 (by omega)]
-    · rw [hR]
+    · rw [← rowDigR_eq, hR, getD_pcsK]
+      rfl
     · have hi : i.val < 72 := i.isLt
       unfold xDigitA xEndA
-      rw [harm _ (by omega), xChainsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hi,
-        harm _ (by omega), hR, hws _ (by unfold xEndCell; omega),
+      rw [apply_ite (HashSig.ofLittleEndianBytes 18), harm _ (by omega), xChainsR_eq,
+        ← List.range_eq_range', getD_toArray_map_range _ _ hi, harm _ (by omega), ← rowDigR_eq, hR,
+        getD_pcsK, ← windowDigR_eq _ (Nat.mod_lt _ (by decide)), hws _ (by unfold xEndCell; omega),
         hws _ (by unfold xEndCell; omega)]
+      rfl
     · have hz : z.val < 32 := z.isLt
-      rw [xSibsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hz, hwin _ (by omega), hR]
+      rw [xSibsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hz, hwin _ (by omega),
+        ← rowDigR_eq, hR, getD_pcsK]
+      rfl
 
 end
 
@@ -411,14 +419,14 @@ def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
 
 /-- The raw leanXMSS checks of `main_loop2`'s iterations from `x`, `n` of them, each `gen` the
 last's: each one's cells and signature (`xmssCheckR`). -/
-def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array ℕ) (la : List E) :
+def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (la : List E) :
     ℕ → E → List (List E × LeanXmss.SignatureFields)
   | 0, _ => []
   | n + 1, x => xmssCheckR T d L pcs (frR d (fn_idx% main_loop2) (x :: la) []) ::
     rawXmssR T d L pcs la n (x * gen)
 
 /-- The raw leanSPHINCS checks of `main_loop3`'s iterations from `x`, `n` of them (`sphincsCheckR`). -/
-def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array ℕ) (la : List E) :
+def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (la : List E) :
     ℕ → E → List (List E × Sphincs.SignatureFields)
   | 0, _ => []
   | n + 1, x => sphincsCheckR T d L pcs (frR d (fn_idx% main_loop3) (x :: la) []) ::
