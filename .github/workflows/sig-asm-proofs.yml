@@ -10,17 +10,30 @@ name: Signature assembly proofs (leanSPHINCS)
 # proofs that pass and checks its links with the checkers built here.
 on:
   workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing, as `lean.yml`'s nightly run does
+        type: boolean
+        default: false
+      # `false` skips the job inside this workflow, so that its check keeps one name,
+      # `lean-sig-asm-formalization / proofs`, whether it runs or is skipped.
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
-# As `lean.yml`, whose environment a called workflow does not inherit.
+# As `lean.yml`, whose environment a called workflow does not inherit (`COLD`: no Lake build restored or saved).
 env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
 
 jobs:
   proofs:
+    if: inputs.run
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
@@ -55,6 +68,7 @@ jobs:
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       - name: Restore the Lake build
+        if: env.COLD != 'true'
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
@@ -174,7 +188,7 @@ jobs:
         if: always()
         run: formal/lean_sig_asm/run/report.sh >> "$GITHUB_STEP_SUMMARY"
       - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
         with:
           path: |

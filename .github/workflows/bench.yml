@@ -9,6 +9,10 @@ name: Bench
 # The testbeds are GitHub-hosted runners, forks' PRs included. Each pins its ISA:
 # `target-cpu=native` would build for whichever CPU the job lands on, and a cached build then
 # dies of SIGILL on an older one (see rust.yml).
+#
+# No cargo cache: this workflow runs only on pull requests, whose saved caches no other pull request
+# can restore and which evict main's, and no run on `main` builds what it builds. It builds only the
+# bench and its dependencies.
 
 on:
   pull_request:
@@ -28,8 +32,15 @@ env:
   ROUNDS: 5
 
 jobs:
+  # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output
+  # is `false`, so it runs if this one fails.
+  changes:
+    uses: ./.github/workflows/changes.yml
+
   ab:
     name: ${{ matrix.benchmark }} (${{ matrix.testbed.name }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
     runs-on: ${{ matrix.testbed.runner }}
     timeout-minutes: 60
     strategy:
@@ -62,10 +73,6 @@ jobs:
         run: |
           grep -m1 -E '^Features' /proc/cpuinfo
           for f in aes pmull sha3 sve2; do grep -qw "$f" <(grep -m1 -E '^Features' /proc/cpuinfo) || { echo "::error::no $f on this runner"; exit 1; }; done
-      # One cache per testbed; RUSTFLAGS is part of its key.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.testbed.name }}
       # A base without the bench (the PR that adds it) has nothing to compare: the job then
       # builds the PR alone, so a broken bench still fails it, and saves no runs.
       - name: Build the PR and its base
