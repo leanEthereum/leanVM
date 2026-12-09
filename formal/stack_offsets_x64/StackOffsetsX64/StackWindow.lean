@@ -1,6 +1,7 @@
 module
 
 public import StackOffsetsX64.StockStubText
+import StackOffsetsX64.TextLookup
 
 /-!
 # The stack window check of the stock stub
@@ -214,17 +215,9 @@ theorem stockStackWindowSelectionStackTop (s : MachineData)
       0x10011000 :=
   rfl
 
-attribute [local simp] selectCaseLea selectCaseShift selectCaseAdd selectCaseLength
-  rangeCmp rangeJae tableLea tableCmp budgetJa stackWindowTop stackWindowLea stackWindowBaseCmp
-  stackWindowBaseJb stackWindowSub stackWindowBudgetCmp stackWindowBudgetJb
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 /-- `stockStubText` places the stack window's seven instructions. -/
 theorem stockStubTextStackWindowAt : StockStackWindowAt stockStubText := by
-  constructor
-  all_goals simp [Kraken.Executable.directivesAtAddress, Kraken.Executable.withAddresses,
-    stockStubText, stockAdmissionCode, callSetupCode]
+  constructor <;> exact TextLookup.directivesAtAddress_of_keys (by decide +kernel)
 
 private def smallStackWindowTop : Kraken.Sized Directive :=
   ⟨⸨dir| mov    $0x10002000,%r13d⸩, 6⟩
@@ -237,10 +230,8 @@ private def smallStackWindowFlags : StatusFlags :=
 
 example : stockStubText.directivesAtAddress 0x400393 ≠ [smallStackWindowTop] := by
   rw [stockStubTextStackWindowAt.top]
-  simp [smallStackWindowTop]
+  simp [stackWindowTop, smallStackWindowTop]
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 private theorem smallStackWindowTextAt :
     smallStackWindowText.directivesAtAddress 0x400393 = [smallStackWindowTop] ∧
     smallStackWindowText.directivesAtAddress 0x400399 = [stackWindowLea] ∧
@@ -249,19 +240,11 @@ private theorem smallStackWindowTextAt :
     smallStackWindowText.directivesAtAddress 0x4003aa = [stackWindowSub] ∧
     smallStackWindowText.directivesAtAddress 0x4003b1 = [stackWindowBudgetCmp] ∧
     smallStackWindowText.directivesAtAddress 0x4003b8 = [stackWindowBudgetJb] := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  all_goals simp [smallStackWindowText, Kraken.Executable.directivesAtAddress,
-    Kraken.Executable.withAddresses, stockStubText, stockAdmissionCode, callSetupCode,
-    smallStackWindowTop]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> exact TextLookup.directivesAtAddress_of_keys (by decide +kernel)
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 private theorem smallStackWindowRejectStack :
-    smallStackWindowText.labels.label? "reject_stack" = some 0x4004f3 := by
-  change smallStackWindowText.withAddresses.findSome? (fun d =>
-    if d.directive.isLabel "reject_stack" then some d.addr else none) = some 0x4004f3
-  simp [smallStackWindowText, Kraken.Executable.withAddresses, stockStubText, stockAdmissionCode,
-    callSetupCode, smallStackWindowTop]
+    smallStackWindowText.labels.label? "reject_stack" = some 0x4004f3 :=
+  TextLookup.label?_of_labelAt (by decide +kernel)
 
 example (s : MachineData) (post : MachineState → Prop)
     (rejected : post ⟨{ s with

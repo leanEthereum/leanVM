@@ -2,6 +2,7 @@ module
 
 public import StackOffsetsX64.AdmissionImage
 public import StackOffsetsX64.CaseSelection
+import StackOffsetsX64.TextLookup
 
 /-!
 # The stock entry stub as a Kraken executable
@@ -136,45 +137,30 @@ def stockStubText : Executable :=
     ⟨.byteArray ⟨#[0x0f, 0x05]⟩, 2⟩
   ]⟩
 
-attribute [local simp] selectCaseLea selectCaseShift selectCaseAdd selectCaseLength
-  rangeCmp rangeJae tableLea tableCmp budgetJa
+private theorem stockStubAdmissionKeys :
+    stockAdmissionCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt stockStubText pc = TextLookup.keys [instr])) = true := by
+  decide +kernel
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
 private theorem stockStubDirectiveAt
     (row : StockAdmissionRow) (member : row ∈ stockAdmissionPlan) :
     stockStubText.directivesAtAddress row.pc = [row.instruction] := by
   have inCode : (row.pc, row.instruction) ∈ stockAdmissionCode := by
     rw [← stockAdmissionPlanCode]
     exact List.mem_map_of_mem member
-  generalize row.pc = pc at *
-  generalize row.instruction = instr at *
-  simp only [stockAdmissionCode, callSetupCode, List.cons_append, List.nil_append, List.mem_cons,
-    List.not_mem_nil, or_false] at inCode
-  rcases inCode with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> cases h <;>
-    simp [Kraken.Executable.directivesAtAddress, Kraken.Executable.withAddresses,
-      stockStubText, stockAdmissionCode, callSetupCode]
+  exact TextLookup.directivesAtAddress_of_keys
+    (of_decide_eq_true (List.all_eq_true.mp stockStubAdmissionKeys _ inCode))
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 /-- `stockStubText` holds the four case-selection directives at their addresses. -/
 theorem stockStubTextCaseSelectionAt : StockCaseSelectionAt stockStubText := by
-  constructor <;> simp [Kraken.Executable.directivesAtAddress, Kraken.Executable.withAddresses,
-    stockStubText, stockAdmissionCode, callSetupCode]
+  constructor <;> exact TextLookup.directivesAtAddress_of_keys (by decide +kernel)
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 /-- If the 120 bytes of `file` at offset `0x3d1` are `stockAdmissionBytes`, then `stockStubText` satisfies
 `StockAdmissionPlacement` with the reader `readStockAdmissionFile file`. -/
 theorem stockStubTextAdmissionPlacement (file : List UInt8)
     (slice : ((file.drop 0x3d1).take 120) = stockAdmissionBytes) :
     StockAdmissionPlacement stockStubText (readStockAdmissionFile file) := by
-  refine stockAdmissionPlacementOfFile _ file slice stockStubDirectiveAt ?_ ?_
-  · change stockStubText.withAddresses.findSome? (fun d =>
-      if d.directive.isLabel "reject_range" then some d.addr else none) = some 0x400501
-    simp [Kraken.Executable.withAddresses, stockStubText, stockAdmissionCode, callSetupCode]
-  · change stockStubText.withAddresses.findSome? (fun d =>
-      if d.directive.isLabel "reject_input" then some d.addr else none) = some 0x4004fa
-    simp [Kraken.Executable.withAddresses, stockStubText, stockAdmissionCode, callSetupCode]
+  refine stockAdmissionPlacementOfFile _ file slice stockStubDirectiveAt ?_ ?_ <;>
+    exact TextLookup.label?_of_labelAt (by decide +kernel)
 
 end StackOffsetsX64.Admission

@@ -139,7 +139,6 @@ structure StockAdmissionPlacement (e : Executable)
   budgetLabel : e.labels.label? "reject_input" =
     (decodeStockRel32 stockAdmissionRows[4].1 stockAdmissionRows[4].2).map Prod.snd
 
-set_option maxRecDepth 2048 in
 private theorem stockAdmissionSliceRows :
     stockAdmissionRows.all (fun (pc, bytes) =>
       readStockAdmissionSlice stockAdmissionBytes pc bytes.length == some bytes) = true := by

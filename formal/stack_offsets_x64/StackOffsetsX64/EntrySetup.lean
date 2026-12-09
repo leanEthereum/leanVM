@@ -2,6 +2,7 @@ module
 
 public import StackOffsetsX64.StubFileBinding
 import all Kraken.Mem
+import StackOffsetsX64.TextLookup
 
 /-!
 # The stock stub from `_start` to the stack window
@@ -1324,37 +1325,19 @@ theorem stockSetupDoneHostAt {file : List UInt8} {entry d : MachineData} {byte :
     rw [loaded]
     rfl
 
-attribute [local simp] selectCaseLea selectCaseShift selectCaseAdd selectCaseLength
-  rangeCmp rangeJae tableLea tableCmp budgetJa cliStart cliArgcCmp cliJneFail cliArgvLoad
-  cliByteLoad cliSelectorSub cliSelectorCmp cliSelectorJa cliStackAlign cliMmapNumber
-  cliArenaAddress
-  cliArenaLength cliReadWrite cliMmapFlags cliMmapFd cliMmapOffset cliSyscall cliArenaCheck
-  cliGuardAddress cliGuardLength cliGuardProt cliGuardCheck cliMprotectNumber cliStackAddress
-  cliStackLength cliStackCheck
+private theorem stockStubFailLabel : stockStubText.labels.label? "fail" = some 0x40050f :=
+  TextLookup.label?_of_labelAt (by decide +kernel)
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-private theorem stockStubFailLabel : stockStubText.labels.label? "fail" = some 0x40050f := by
-  change stockStubText.withAddresses.findSome? (fun d =>
-    if d.directive.isLabel "fail" then some d.addr else none) = some 0x40050f
-  simp [Kraken.Executable.withAddresses, stockStubText, stockAdmissionCode, callSetupCode]
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 /-- `stockStubText` holds the rows of the command-line selection. -/
 theorem stockStubTextCliSelectionAt : StockCliSelectionAt stockStubText := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, stockStubFailLabel⟩
-  all_goals simp [Kraken.Executable.directivesAtAddress, Kraken.Executable.withAddresses,
-    stockStubText, stockAdmissionCode, callSetupCode]
+  all_goals exact TextLookup.directivesAtAddress_of_keys (by decide +kernel)
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
 /-- `stockStubText` holds the rows of the three host calls and their checks. -/
 theorem stockStubTextSetupChecksAt : StockSetupChecksAt stockStubText := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     stockStubFailLabel⟩
-  all_goals simp [Kraken.Executable.directivesAtAddress, Kraken.Executable.withAddresses,
-    stockStubText, stockAdmissionCode, callSetupCode]
+  all_goals exact TextLookup.directivesAtAddress_of_keys (by decide +kernel)
 
 /-- An executable that `stockStubOfSlice` accepts from the 555 bytes at offset `0x2f0` of `file` holds the
     rows of the command-line selection and of the host calls and their checks. -/
