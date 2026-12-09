@@ -42,21 +42,13 @@ pub enum KeccakLane {
     /// A column whose words ARE `q_keccak`'s slot `s`, so a claim on it is a claim on that
     /// slot: an input lane (slot = lane), or one of the columns riding the spare slots.
     Slot(usize),
-    /// Output word `w`, whose claim is the Keccak reduction's claim on the permutation's output.
-    Output(usize),
-    /// The previous row's word `p` (`verifier::keccak::PREV_WORDS`), whose claim the shift sumcheck takes to one on the
-    /// output.
-    Prev(usize),
-    /// Input word `v` (`verifier::keccak::input_words`), whose claim the shift sumcheck takes to the bit-level opening.
-    Input(usize),
-    /// The row index `g^row`, whose claim the verifier evaluates.
-    Index,
+    /// A column with no words in the commitment: an output, previous or input word, or the row index.
+    Virtual,
 }
 
 impl KeccakLane {
-    /// Whether the column has no words in the commitment: an output, previous or input word, or the index.
     pub fn is_virtual(self) -> bool {
-        !matches!(self, Self::Slot(_))
+        self == Self::Virtual
     }
 }
 
@@ -103,14 +95,11 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
         return Some(KeccakLane::Slot(crate::keccak::SLOTS + k));
     }
-    use tables::keccakt::{IDX, R0, V_IN, V_INW, V_OUT, V_PREV};
+    use tables::keccakt::{R0, V_IN, V_OUT};
     match local {
         _ if local < V_IN => None,
         _ if local < V_OUT => Some(KeccakLane::Slot(local - V_IN)),
-        _ if local < V_PREV => Some(KeccakLane::Output(local - V_OUT)),
-        _ if local < IDX => Some(KeccakLane::Prev(local - V_PREV)),
-        IDX => Some(KeccakLane::Index),
-        _ if (V_INW..R0).contains(&local) => Some(KeccakLane::Input(local - V_INW)),
+        _ if local < R0 => Some(KeccakLane::Virtual),
         _ => None,
     }
 }

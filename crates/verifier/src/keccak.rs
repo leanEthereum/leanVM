@@ -156,11 +156,6 @@ pub fn value_window(value: &[u64; 3], s: isize) -> u64 {
     word_of(value_windows(s).iter().flatten(), |l| value[l])
 }
 
-/// A state's piece, its bytes 16 and 17, from its lane [`PIECE_LANE`]: that lane's low 16 bits.
-pub fn piece(lane: u64) -> u64 {
-    lane & 0xFFFF
-}
-
 /// The previous row's words the KECCAK table reads: its 25 lanes, the piece, `W_-2`, `W_6`, `W_14`, by output word.
 pub const PREV_WORDS: [usize; STATE_LANES + 4] = {
     let mut words = [0; STATE_LANES + 4];
@@ -189,28 +184,26 @@ pub const fn prev_word(w: usize) -> usize {
 /// the table's head columns in order.
 pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
 pub const FILL_SLOT: usize = QKECCAK_SLOTS + KECCAK_FILL1_COL;
-/// The flags, each a bit of `F`.
-pub const N_FLAGS: usize = KECCAK_FLAGS;
 /// The input words: the flags, then `lo16(in_2)`, `lo16(in_7)`, `lo32(in_9)`, `Usw(in_3)`, `Vsw(in_4)`, `lo16`, `lo32`
 /// and `lo48` of `fill1`, then bits 16..48 of `in_7`. `Usw` and `Vsw` are the lane read big endian (its bytes
 /// reversed): an address lane's two fields as integers, the first in the high half.
-pub const INPUT_WORDS: usize = N_FLAGS + 9;
-pub const IW_LO16_2: usize = N_FLAGS;
-pub const IW_LO16_7: usize = N_FLAGS + 1;
-pub const IW_LO32_9: usize = N_FLAGS + 2;
-pub const IW_USW_3: usize = N_FLAGS + 3;
-pub const IW_VSW_4: usize = N_FLAGS + 4;
+pub const INPUT_WORDS: usize = KECCAK_FLAGS + 9;
+pub const IW_LO16_2: usize = KECCAK_FLAGS;
+pub const IW_LO16_7: usize = KECCAK_FLAGS + 1;
+pub const IW_LO32_9: usize = KECCAK_FLAGS + 2;
+pub const IW_USW_3: usize = KECCAK_FLAGS + 3;
+pub const IW_VSW_4: usize = KECCAK_FLAGS + 4;
 /// `lo_(2b)(fill1)` for `b = 1, 2, 3`.
-pub const IW_FILL_LO: usize = N_FLAGS + 5;
+pub const IW_FILL_LO: usize = KECCAK_FLAGS + 5;
 /// Bits 16..48 of `in_7`, in place: an encoding's counter.
-pub const IW_MID_7: usize = N_FLAGS + 8;
+pub const IW_MID_7: usize = KECCAK_FLAGS + 8;
 
 static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
     let mut t = WordWindows::new();
     let mut v = 0;
     while v < INPUT_WORDS {
         match v {
-            _ if v < N_FLAGS => t.push(v, window(FLAG_SLOT, v, 1, 0)),
+            _ if v < KECCAK_FLAGS => t.push(v, window(FLAG_SLOT, v, 1, 0)),
             IW_LO16_2 => t.push(v, window(2, 0, 16, 0)),
             IW_LO16_7 => t.push(v, window(7, 0, 16, 0)),
             IW_LO32_9 => t.push(v, window(9, 0, 32, 0)),

@@ -305,7 +305,7 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_STATE", &isa::STATE_CELLS),
         ("KECCAK_OUT_WORDS", &keccak::OUTPUT_WORDS),
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
-        ("KECCAK_N_FLAGS", &keccak::N_FLAGS),
+        ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),
         ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
         ("KECCAK_PREV_WORDS", &keccak::PREV_WORDS),
         ("KECCAK_N_PREV", &keccak::PREV_WORDS.len()),
@@ -476,10 +476,8 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             ClaimSite::TableColumn { column, table } => match keccak_value(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
                 Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Input(_)) => {
-                    (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0))
-                }
-                Some(KeccakLane::Index) => unreachable!("the verifier evaluates the index"),
+                // An output, previous or input word: the verifier evaluates the index, which is not sent.
+                Some(KeccakLane::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
@@ -617,9 +615,8 @@ fn keccak_placeholders(ph: &mut Placeholders) {
 /// run and scale.
 fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
     use keccak256::STATE_LANES;
-    use verifier::keccak::{
-        FLAG_SLOT, INPUT_WORDS, N_FLAGS, OUTPUT_WORDS, Window, input_word_windows, output_word_windows,
-    };
+    use verifier::keccak::{FLAG_SLOT, INPUT_WORDS, OUTPUT_WORDS, Window, input_word_windows, output_word_windows};
+    use verifier::layout::KECCAK_FLAGS;
     let scale = |w: &Window| F128::from(g_pow(w.to) * g_pow(w.from).inv());
     let whole = |slot| Window {
         slot,
@@ -643,9 +640,9 @@ fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
         len: 1,
         to: 0,
     };
-    assert!((0..N_FLAGS).all(|v| input_word_windows(v) == [flag(v)]));
+    assert!((0..KECCAK_FLAGS).all(|v| input_word_windows(v) == [flag(v)]));
     let mut groups: BTreeMap<(usize, usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
-    for v in N_FLAGS..INPUT_WORDS {
+    for v in KECCAK_FLAGS..INPUT_WORDS {
         for w in input_word_windows(v) {
             assert!(w.from % 8 == 0 && w.len % 8 == 0, "an input word's run is bytes");
             groups.entry((w.from, w.len, w.to)).or_default().push((v, w.slot));

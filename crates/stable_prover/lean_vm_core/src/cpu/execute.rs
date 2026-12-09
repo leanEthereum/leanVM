@@ -891,7 +891,7 @@ pub fn execute(
                     }
                     if fl.w1 {
                         let second = if fl.trunc {
-                            F128::new(verifier::keccak::piece(lanes[PIECE_LANE]), 0)
+                            F128::new(lanes[PIECE_LANE] & 0xFFFF, 0)
                         } else {
                             F128::new(lanes[2], lanes[3])
                         };
