@@ -88,7 +88,7 @@ def statementR : R NodeStatement := do
   expect "xmss"
   let xmss ← many (claimR LeanXmss.PublicKey.ofBytes?)
   expect "sphincs"
-  let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
+  let sphincs ← many (claimR sphincsPublicKey?)
   expect "da"
   let da ← digestR
   return ⟨⟨xmss.map LeanXmssClaim.toClaim, sphincs.map LeanSphincsClaim.toClaim, da⟩, ← deferR⟩
@@ -109,17 +109,15 @@ def xmssSigR : R LeanXmss.SignatureFields := do
   return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
     fnDig (← many digR)⟩
 
-/-- A leanSPHINCS signature's fields. -/
-def sphincsSigR : R Sphincs.SignatureFields := do
-  let randomizer ← digR
+/-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's
+secret and path, then each layer's counter (big-endian), chain values and path. -/
+def sphincsSigR : R (List UInt8) := do
+  let randomizer ← bytesR
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
-    return (⟨← digR, fnDig (← many digR)⟩ : Sphincs.ForsTreeOpening)
-  let layers ← (List.range Sphincs.layerCount).mapM fun _ => do
-    return (BitVec.ofNat 32 (← nat), (← many digR), (← many digR))
-  let layer := fun (l : Sphincs.Layer) =>
-    let (counter, values, path) := layers.getD l.val (0, [], [])
-    (⟨counter, fnDig values, fnDig path⟩ : Sphincs.LayerSignature l)
-  return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
+    return (← bytesR) ++ (← many bytesR).flatten
+  let layers ← Sphincs.layerHeights.mapM fun _ => do
+    return Sphincs.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
+  return randomizer ++ fors.flatten ++ layers.flatten
 
 /-- `fields.toSignature`, its bytes computed once. -/
 def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
@@ -135,8 +133,10 @@ def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
-  return (← claimR Sphincs.PublicKey.ofBytes?,
-    ← signatureR Sphincs.SignatureFields.toBytes Sphincs.Signature.ofBytes? (← sphincsSigR))
+  let claim ← claimR sphincsPublicKey?
+  let bytes ← sphincsSigR
+  let some s := sphincsSignature? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
+  return (claim, s)
 
 def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
 

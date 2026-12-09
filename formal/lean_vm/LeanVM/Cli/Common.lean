@@ -8,6 +8,7 @@ module
 
 import LeanVM.Cli.FastBytecode
 public import Statement.LeanIsa
+public import Statement.LeanSphincs
 
 /-!
 # What the drivers share
@@ -69,6 +70,14 @@ def hexDigit? (c : Char) : Option Nat :=
 /-- The little-endian number of `n` bits of some bytes. -/
 def bitsLE (n : Nat) (bytes : List Nat) : BitVec n :=
   BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
+
+/-- A leanSPHINCS public key of exactly its `36` bytes. -/
+def sphincsPublicKey? (bytes : List UInt8) : Option Sphincs.PublicKey :=
+  if bytes.length = 36 then some (Sphincs.PublicKey.ofBytes bytes) else none
+
+/-- A leanSPHINCS signature of exactly its `signatureByteCount` bytes. -/
+def sphincsSignature? (bytes : List UInt8) : Option Sphincs.Signature :=
+  if bytes.length = Sphincs.signatureByteCount then some (Sphincs.Signature.ofBytes bytes) else none
 
 /-! ## Programs -/
 

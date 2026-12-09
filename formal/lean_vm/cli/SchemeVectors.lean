@@ -65,9 +65,9 @@ def knownAnswerCases (lines : List String) : List (String × Verdict) :=
   let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
   let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  match Sphincs.PublicKey.ofBytes? (byteList publicKeyBytes),
-      Sphincs.Signature.ofBytes? (byteList signatureBytes),
-      Sphincs.Signature.ofBytes? (byteList flippedBytes) with
+  match sphincsPublicKey? (byteList publicKeyBytes),
+      sphincsSignature? (byteList signatureBytes),
+      sphincsSignature? (byteList flippedBytes) with
   | some publicKey, some signature, some flipped =>
     [("verify", verdict (Sphincs.verifyWithKeccak publicKey message signature)),
       ("verify, a byte flipped", verdict !(Sphincs.verifyWithKeccak publicKey message flipped))]
@@ -171,7 +171,7 @@ def main (args : List String) : IO UInt32 := do
     | .fail => failed := failed + 1; IO.println s!"xmss/known_answer {name}: FAILED"
     (← IO.getStdout).flush
   let schemes : List (String × (String → String × Verdict)) :=
-    [("lean_sphincs", rejectCase Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?
+    [("lean_sphincs", rejectCase sphincsPublicKey? sphincsSignature?
         Sphincs.verifyWithKeccak),
       ("lean_xmss", rejectCase LeanXmss.PublicKey.ofBytes? LeanXmss.Signature.ofBytes?
         LeanXmss.verifyWithKeccak)]
