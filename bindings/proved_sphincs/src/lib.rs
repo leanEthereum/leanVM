@@ -57,8 +57,8 @@ extern "C" {
 /// Verifies a leanSPHINCS signature over raw public key, message, and signature bytes.
 ///
 /// On Linux (`x86_64` and `aarch64`), this calls the pinned assembly's `sphincs_verify_bool`
-/// wrapper, which requires at least `30,048` bytes of stack below the entry stack pointer on
-/// x86-64 (`29,920` bytes on `AArch64`; `16 + sphincsStackSize`).
+/// wrapper, which requires at least `30,176` bytes of stack below the entry stack pointer on
+/// x86-64 (`30,032` bytes on `AArch64`; `16 + sphincsStackSize`).
 #[must_use]
 pub fn verify_bytes(
     pk: &[u8; PUB_KEY_SIZE],
@@ -68,8 +68,8 @@ pub fn verify_bytes(
     #[cfg(proved_sphincs_asm)]
     {
         // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 36, 36, and 9930 readable
-        // bytes respectively. `sphincs_verify_bool` requires at least 30,048 bytes of stack on
-        // x86-64 (29,920 bytes on AArch64); standard OS thread stacks provide megabytes with a
+        // bytes respectively. `sphincs_verify_bool` requires at least 30,176 bytes of stack on
+        // x86-64 (30,032 bytes on AArch64); standard OS thread stacks provide megabytes with a
         // guard page (callers on tiny custom stacks without a guard page must reserve >= 23 KiB).
         // `sphincs_verify_bool` forwards the buffers to `sphincs_verify` and returns a boolean.
         unsafe { sphincs_verify_bool(pk, msg, sig) }
@@ -91,8 +91,8 @@ pub fn verify_bytes(
 /// unchanged until the call returns (no other thread writes them), on every target. Otherwise the
 /// input pointers are never dereferenced.
 ///
-/// On Linux the caller must also provide at least `30,048` bytes of stack below the entry stack
-/// pointer on x86-64 (`29,920` bytes on `AArch64`; `16 + sphincsStackSize`), and each of the three
+/// On Linux the caller must also provide at least `30,176` bytes of stack below the entry stack
+/// pointer on x86-64 (`30,032` bytes on `AArch64`; `16 + sphincsStackSize`), and each of the three
 /// buffers, as the Linux verifier's machine-code proof assumes besides their being unchanged:
 /// - does not wrap around the end of the address space;
 /// - does not overlap that stack region below the entry stack pointer.

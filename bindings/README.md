@@ -58,7 +58,7 @@ Linux `x86_64` and `aarch64` bindings call the `leanSPHINCS` machine code that `
 
 Where this repository does the final link (`liblean_pq_native.so`, the Python wheels, the Node.js addons, the Java and .NET libraries), the build scripts of `native`, `python` and `node` link every Linux shared library with `-Wl,--no-relax`, a wheel built from the sdist included. `LEAN_PQ_LINK_RELAX=allow` leaves the flag out, for a linker that rejects it, such as Zig's. One exception: the Java and .NET Linux `aarch64` library is linked by Zig, which can rewrite the `adrp` and `add` pairs. CI and the release check that the pinned assembly reproduces from the Rust (`formal/lean_sig_asm/rustc/build.sh --check`) and that each Linux static archive holds the objects assembled from it (`native/scripts/check-proved-objects.sh`). No workflow runs the Lean checkers below while the proof is redone.
 
-The previous proof's wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 22320 on `x86_64` and 22208 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
+The wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 30176 on `x86_64` and 30032 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
 
 Where your build does the final link, it must keep the instructions:
 
