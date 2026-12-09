@@ -39,6 +39,11 @@ impl Form {
         forms.into_iter().fold(Form::default(), |acc, form| acc + form)
     }
 
+    /// Its monomials and their coefficients.
+    pub fn terms(&self) -> impl Iterator<Item = (&[usize], E)> {
+        self.terms.iter().map(|(monomial, &c)| (&monomial[..], c))
+    }
+
     pub fn evaluate(&self, column: &[E]) -> E {
         self.terms
             .iter()
@@ -164,6 +169,15 @@ pub struct Flushes {
 }
 
 impl Flushes {
+    /// The pushed tuples, each a coordinate list, in the order of `pull`'s.
+    pub fn push(&self) -> &[Vec<Form>] {
+        &self.push
+    }
+
+    pub fn pull(&self) -> &[Vec<Form>] {
+        &self.pull
+    }
+
     fn pair(&mut self, push: Vec<Form>, pull: Vec<Form>) {
         self.push.push(push);
         self.pull.push(pull);
@@ -367,6 +381,122 @@ pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KE
     lanes
 }
 
+/// The flags under which a row reads the token the row before it wrote: its state continues that row's.
+pub const KECCAK_LINK_FLAGS: [usize; 5] = [
+    KECCAK_FLAG_CONT_EVEN,
+    KECCAK_FLAG_CONT_ODD,
+    KECCAK_FLAG_CHAIN,
+    KECCAK_FLAG_NODE_L,
+    KECCAK_FLAG_NODE_R,
+];
+/// The flags under which a row takes a hinted value.
+pub const KECCAK_FREE_FLAGS: [usize; 5] = [
+    KECCAK_FLAG_START,
+    KECCAK_FLAG_NODE_L,
+    KECCAK_FLAG_NODE_R,
+    KECCAK_FLAG_DIG,
+    KECCAK_FLAG_ENC,
+];
+/// Per message cell, the flags under which a row leaves it unread.
+pub const KECCAK_PORT_GATES: [&[usize]; KECCAK_READS] = [
+    &[KECCAK_FLAG_DIG],
+    &[],
+    &[],
+    &[KECCAK_FLAG_START, KECCAK_FLAG_NODE_R],
+    &[KECCAK_FLAG_NODE_L],
+    &[],
+    &[],
+    &[],
+    &[],
+];
+
+/// What limb `high` of message cell `cell` adds to the lane its layout puts there, as terms `(flag, column, e)` over
+/// local columns, each `g^e·flag·column`, or `g^e·column` with no flag: a continued block's previous output lane, then
+/// the flags' changes.
+pub fn keccak_limb_terms(cell: usize, high: bool) -> Vec<(Option<usize>, usize, u64)> {
+    let flag = |k: usize| Some(KECCAK_INW + k);
+    let iw = |v: usize| KECCAK_INW + v;
+    let input = |lane: usize| KECCAK_IN + lane;
+    let prev = |p: usize| KECCAK_PREV + p;
+    // The previous row's words past its lanes: the piece, W_-2, W_6, W_14.
+    let [prev_piece, prev_wm2, prev_w6, prev_w14] =
+        [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
+    let [kp, start, chain, node_l, node_r, dig, enc] = [
+        KECCAK_FLAG_KP,
+        KECCAK_FLAG_START,
+        KECCAK_FLAG_CHAIN,
+        KECCAK_FLAG_NODE_L,
+        KECCAK_FLAG_NODE_R,
+        KECCAK_FLAG_DIG,
+        KECCAK_FLAG_ENC,
+    ]
+    .map(flag);
+    let lane = |odd: bool| {
+        let (lo, hi) = keccak_cell_lanes(odd)[cell];
+        if high { hi } else { lo }
+    };
+    let mut terms = Vec::new();
+    terms.extend(lane(false).map(|e| (flag(KECCAK_FLAG_CONT_EVEN), prev(e), 0)));
+    terms.extend(lane(true).map(|o| (flag(KECCAK_FLAG_CONT_ODD), prev(o), 0)));
+    match (cell, high) {
+        (0, false) => terms.extend((0..8).map(|c| (flag(KECCAK_FLAG_SW + c), KECCAK_FILL0_COL, 0))),
+        (1, false) => terms.push((dig, iw(IW_LO16_2), 0)),
+        (2, false) => terms.extend([(kp, input(3), 0), (kp, iw(IW_USW_3), 0)]),
+        (2, true) => {
+            terms.push((None, KECCAK_IMM_COL, 0));
+            for s in 0..8 {
+                let sh = flag(KECCAK_FLAG_SH + s);
+                terms.extend([(sh, input(4), 0), (sh, iw(IW_VSW_4), 8 - s as u64)]);
+            }
+        }
+        (3, false) => terms.extend([(chain, prev(0), 0), (node_l, prev(0), 0)]),
+        (3, true) => terms.extend([(chain, prev(1), 0), (node_l, prev(1), 0)]),
+        (4, false) => terms.extend([
+            (start, iw(IW_LO16_7), 0),
+            (chain, prev_piece, 0),
+            (node_r, iw(IW_LO16_7), 0),
+            (node_r, prev_wm2, 0),
+            (enc, iw(IW_MID_7), 0),
+        ]),
+        (4, true) => terms.push((node_r, prev_w6, 0)),
+        (5, false) => terms.extend([(node_l, iw(IW_LO32_9), 0), (node_r, prev_w14, 0)]),
+        _ => {}
+    }
+    terms
+}
+
+/// Under the stream write `sw_c`, the local columns whose sum is limb `k` of the two cells written: the output's
+/// windows, `fill0`, and `fill1` and the input words holding its low bytes.
+pub fn keccak_stream_limb(c: usize, k: usize) -> Vec<usize> {
+    let lo = |b: usize| {
+        if b == 0 {
+            vec![]
+        } else {
+            vec![KECCAK_INW + IW_FILL_LO + b / 2 - 1]
+        }
+    };
+    let hi = |b: usize| {
+        if b == 8 {
+            vec![]
+        } else {
+            [vec![KECCAK_FILL1_COL], lo(b)].concat()
+        }
+    };
+    let w = |s: isize| KECCAK_OUT + window_word(s);
+    let o = 2 * (c % 4);
+    let limbs = [
+        [vec![w(-(o as isize))], lo(o)].concat(),
+        vec![w(8 - o as isize)],
+        [vec![w(16 - o as isize)], hi(o + 2)].concat(),
+        vec![KECCAK_FILL0_COL],
+    ];
+    match (c < 4, k) {
+        (true, _) => limbs[k].clone(),
+        (false, 0) => vec![KECCAK_FILL0_COL],
+        (false, _) => limbs[k - 1].clone(),
+    }
+}
+
 /// A cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag` selects: `a + flag·(a + b)`,
 /// a missing lane being the column `missing`, or zero.
 fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Option<usize>) -> Form {
@@ -386,35 +516,21 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Op
 }
 
 fn flushes_keccak() -> Flushes {
-    let [pc, fp, flag_word, fill1, imm, fill0] = cols(KECCAK_HEAD, ["pc", "fp", "F", "fill1", "imm", "fill0"]);
+    let [pc, fp, flag_word, imm, fill0] = cols(KECCAK_HEAD, ["pc", "fp", "F", "imm", "fill0"]);
     let idx = KECCAK_IDX;
     let o_m = cols(KECCAK_HEAD, ["o_m0", "o_m1", "o_m2", "o_m3", "o_m4", "o_m5"]);
     let [o_run, o_b8, o_tok, o_out] = cols(KECCAK_HEAD, ["o_run", "o_b8", "o_tok", "o_out"]);
     let flag = |k: usize| KECCAK_INW + k;
-    let [in_odd, w0, w1, trunc, more, cont_even, cont_odd] = [
+    let [in_odd, w0, w1, trunc, more] = [
         KECCAK_FLAG_IN_ODD,
         KECCAK_FLAG_W0,
         KECCAK_FLAG_W1,
         KECCAK_FLAG_TRUNC,
         KECCAK_FLAG_MORE,
-        KECCAK_FLAG_CONT_EVEN,
-        KECCAK_FLAG_CONT_ODD,
-    ]
-    .map(flag);
-    let [kp, start, chain, node_l, node_r, dig, enc] = [
-        KECCAK_FLAG_KP,
-        KECCAK_FLAG_START,
-        KECCAK_FLAG_CHAIN,
-        KECCAK_FLAG_NODE_L,
-        KECCAK_FLAG_NODE_R,
-        KECCAK_FLAG_DIG,
-        KECCAK_FLAG_ENC,
     ]
     .map(flag);
     let sw: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_SW + c));
-    let iw = |v: usize| KECCAK_INW + v;
     let input = |lane: usize| KECCAK_IN + lane;
-    let prev = |p: usize| KECCAK_PREV + p;
     let out = |w: usize| KECCAK_OUT + w;
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
@@ -430,65 +546,29 @@ fn flushes_keccak() -> Flushes {
         6..8 => prod(fp, o_run, cell as u64 - 6),
         _ => prod(fp, o_b8, 0),
     };
-    // The nine message cells, each holding its lanes in the layout `odd` names. A continued block's cell is its input
-    // lane plus the previous row's output lane. A limb with no lane is `fill0`, but on a stream write's odd row (port
-    // 0's low limb), where it is zero. The flags then change single limbs.
+    // The nine message cells, each holding its lanes in the layout `odd` names (`keccak_limb_terms` adds the rest). A
+    // limb with no lane is `fill0`, but on a stream write's odd row (port 0's low limb), where it is zero.
     let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
-    // The previous row's words past its lanes: the piece, W_-2, W_6, W_14.
-    let [prev_piece, prev_wm2, prev_w6, prev_w14] =
-        [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
     for cell in 0..KECCAK_READS {
         let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
             let lane = |lane: Option<usize>| lane.map(input);
-            let mut form = layout_limb(lane(e), lane(o), in_odd, Some(fill0));
-            if let Some(e) = e {
-                form = form + prod(cont_even, prev(e), 0);
-            }
-            if let Some(o) = o {
-                form = form + prod(cont_odd, prev(o), 0);
-            }
-            match (cell, high) {
-                (0, false) => form = form + Form::sum(sw.map(|f| prod(f, fill0, 0))),
-                (1, false) => form = form + prod(dig, iw(IW_LO16_2), 0),
-                (2, false) => form = form + prod(kp, input(3), 0) + prod(kp, iw(IW_USW_3), 0),
-                (2, true) => {
-                    form = form + col(imm, 0);
-                    for s in 0..8 {
-                        let f = flag(KECCAK_FLAG_SH + s);
-                        form = form + prod(f, input(4), 0);
-                        form = form + prod(f, iw(IW_VSW_4), 8 - s as u64);
-                    }
-                }
-                (3, false) => form = form + prod(chain, prev(0), 0) + prod(node_l, prev(0), 0),
-                (3, true) => form = form + prod(chain, prev(1), 0) + prod(node_l, prev(1), 0),
-                (4, false) => {
-                    form = form
-                        + prod(start, iw(IW_LO16_7), 0)
-                        + prod(chain, prev_piece, 0)
-                        + prod(node_r, iw(IW_LO16_7), 0)
-                        + prod(node_r, prev_wm2, 0)
-                        + prod(enc, iw(IW_MID_7), 0)
-                }
-                (4, true) => form = form + prod(node_r, prev_w6, 0),
-                (5, false) => form = form + prod(node_l, iw(IW_LO32_9), 0) + prod(node_r, prev_w14, 0),
-                _ => {}
-            }
-            form
+            let terms = keccak_limb_terms(cell, high)
+                .into_iter()
+                .map(|(flag, column, k)| match flag {
+                    Some(flag) => prod(flag, column, k),
+                    None => col(column, k),
+                });
+            layout_limb(lane(e), lane(o), in_odd, Some(fill0)) + Form::sum(terms)
         };
         let values = [
             limb(even[cell].0, odd[cell].0, false),
             limb(even[cell].1, odd[cell].1, true),
         ];
-        let gates: &[usize] = match cell {
-            0 => &[dig],
-            3 => &[start, node_r],
-            4 => &[node_l],
-            _ => &[],
-        };
-        flushes.memory_unless(gates, address(cell), KECCAK_CNT + cell, &values);
+        let gates = KECCAK_PORT_GATES[cell].iter().map(|&k| flag(k)).collect::<Vec<_>>();
+        flushes.memory_unless(&gates, address(cell), KECCAK_CNT + cell, &values);
     }
     // The token a linked row reads, `idx`, written by the row before it as `g idx`.
-    let link = [cont_even, cont_odd, chain, node_l, node_r];
+    let link = KECCAK_LINK_FLAGS.map(flag);
     let token = Form::sum(link.map(|flag| prod(flag, idx, 0)));
     flushes.memory_if_any(
         &link,
@@ -498,36 +578,13 @@ fn flushes_keccak() -> Flushes {
     );
     // The writes: the digest's first cell under `w0`, its second under `w1` (under `trunc` the output's piece of bytes
     // 16 and 17, then zeros), the token under `more`; under a stream write `sw_c` the output's 18 bytes at byte 2c of
-    // `out` and `out + 1`, the other bytes `fill0` and `fill1`'s.
-    let lo = |b: usize| -> Form {
-        if b == 0 {
-            Form::default()
-        } else {
-            col(iw(IW_FILL_LO + b / 2 - 1), 0)
-        }
-    };
-    let hi = |b: usize| -> Form { if b == 8 { Form::default() } else { col(fill1, 0) + lo(b) } };
-    let w = |s: isize| col(out(window_word(s)), 0);
-    let stream_limbs = |c: usize| -> [Form; 4] {
-        let o = 2 * (c % 4);
-        let limbs = [
-            w(-(o as isize)) + lo(o),
-            w(8 - o as isize),
-            w(16 - o as isize) + hi(o + 2),
-            col(fill0, 0),
-        ];
-        if c < 4 {
-            limbs
-        } else {
-            let [a, b, c, _] = limbs;
-            [col(fill0, 0), a, b, c]
-        }
-    };
-    // Under a stream write, limb `k` leaves its default, output lane `k`, for the window's.
+    // `out` and `out + 1`, the other bytes `fill0` and `fill1`'s. Under a stream write, limb `k` leaves its default,
+    // output lane `k`, for the window's.
     let gated = |base: Form, k: usize| {
         let mut form = base;
         for (c, &f) in sw.iter().enumerate() {
-            form = form + times(f, &(stream_limbs(c)[k].clone() + col(out(k), 0)));
+            form = form + prod(f, out(k), 0);
+            form = form + Form::sum(keccak_stream_limb(c, k).into_iter().map(|column| prod(f, column, 0)));
         }
         form
     };
@@ -550,19 +607,6 @@ fn flushes_keccak() -> Flushes {
         &[prod(more, idx, 1), constant(E::ZERO)],
     );
     flushes
-}
-
-/// `flag` times a form of degree at most 1.
-fn times(flag: usize, form: &Form) -> Form {
-    let mut out = Form::default();
-    for (monomial, &c) in &form.terms {
-        let mut m = monomial.clone();
-        assert!(m.len() <= 1, "a form of degree 1");
-        m.push(flag);
-        m.sort();
-        out.add_scaled(&Form::term(m, c), E::ONE);
-    }
-    out
 }
 
 /// A fresh row's capacity is zero, a continued one's the previous row's. A left node's current child carries its last
@@ -631,6 +675,9 @@ pub const KECCAK_FLAGS: usize = 30;
 /// The columns of the flag word and of `fill1`.
 pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "F");
 pub const KECCAK_FILL1_COL: usize = col_index(KECCAK_HEAD, "fill1");
+/// The columns of the immediate and of `fill0`.
+pub const KECCAK_IMM_COL: usize = col_index(KECCAK_HEAD, "imm");
+pub const KECCAK_FILL0_COL: usize = col_index(KECCAK_HEAD, "fill0");
 pub const KECCAK_IN: usize = KECCAK_HEAD.len();
 pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
 pub const KECCAK_PREV: usize = KECCAK_OUT + OUTPUT_WORDS;

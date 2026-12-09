@@ -1538,8 +1538,7 @@ pub(super) fn walk<M: Machine>(
                 let mut cells = [0u32; isa::RATE_CELLS];
                 for (c, input) in input.iter_mut().enumerate() {
                     // A port a flag leaves unaccessed is not read.
-                    let gated = (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
-                    if gated {
+                    if fl.unread(c) {
                         continue;
                     }
                     let (offset, step) = k.cell_parts(c);
