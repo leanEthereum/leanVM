@@ -47,7 +47,8 @@ with its arguments, and the third reaches `0x400393`. `stockSetupChecksOutcome` 
 
 ## The host-call premise
 
-Kraken models a raw `syscall` row as data (`cliSyscall`), which `step1` does not execute.
+Kraken models a raw `syscall` row as data (`cliSyscall`). Its `Directive.interp` sends a nonempty byte array to
+`.unimplemented`, so Kraken's `step1` does not execute the row; these proofs trust that and do not restate it.
 `hostSetupStep e` extends `step1 e` with one host transition: at a raw `syscall` row whose registers satisfy
 `HostSetupArgs`, the run continues at the next instruction from every state `d` with `HostSetupCall s d`. This
 transition is an assumption about Linux, not a proved model of it.
@@ -906,7 +907,8 @@ structure HostSetupCall (pre post : MachineData) : Prop where
 
 /-- `step1 e` with one host transition: at a raw `syscall` row (`cliSyscall`) whose registers satisfy
     `HostSetupArgs`, the run continues at the next instruction from every state `d` with
-    `HostSetupCall s.data d`. Other `syscall` rows have no successor. -/
+    `HostSetupCall s.data d`. At other `syscall` rows only `step1` applies, which does not execute a raw row in
+    Kraken's semantics. -/
 def hostSetupStep (e : Executable) (s : MachineState) (post : MachineState → Prop) :
     Prop :=
   step1 e s post ∨

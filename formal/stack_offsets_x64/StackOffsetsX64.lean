@@ -6,8 +6,9 @@ public import StackOffsetsX64.Body
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
 
-Under the host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, and `StockEntryImage`,
-every run of the entry stub of a linked x86-64 image fails, rejects the selected case's length, or reaches
+Under the host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, `StockEntryImage`, and a
+file slice that `stockStubOfSlice` accepts, every run of the entry stub of a linked x86-64 image fails, rejects
+the selected case's length, or reaches
 leanVM's `verifier::multilinear::stack_offsets` at `0x400120` with RDI `0x405008`, RSI the case's input
 pointer, RDX its length, RSP `0x10010ff8` and the return address `0x400449` at RSP
 (`StackOffsetsX64.Admission.stockStubFileEntryOutcome`, `StackOffsetsX64.Admission.stockFixtureEntryAbi`).

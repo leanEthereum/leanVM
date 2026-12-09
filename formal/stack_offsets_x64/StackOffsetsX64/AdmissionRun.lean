@@ -20,7 +20,7 @@ to 96 the run continues from `stockFixtureEntry s index` at the entry `0x400120`
 larger length it continues from `stockRejection s index`. `stockAdmissionRunOutcome` closes both
 continuations: a length up to 96 reaches `stockFixtureEntry`, length 97 reaches `reject_input` at
 `0x4004fa`, and a length of 98 or more reaches `reject_range` at `0x400501`. `stockFixtureEntryAbi` gives
-the entry state: RDI the result buffer `0x405008`, RSI the case's pointer, RDX its length, RSP
+the entry state: RDI `0x405008` (the result buffer in the pinned build), RSI the case's pointer, RDX its length, RSP
 `0x10010ff8` and the return address `0x400449` in the slot at RSP. `stockCaseAdmitted` classifies the
 eleven stock cases: the stub rejects cases 5, 6 and 7, and only case 5 fails the budget guard.
 
@@ -120,8 +120,8 @@ theorem stockRejectionPc (s : MachineData) (index : Fin stockCaseArguments.lengt
   admissionSuccessorPc _
 
 /-- The entry state of `stack_offsets` after an admitted run: at `0x400120`, RDI `0x405008` (the result
-buffer), RSI the case's pointer, RDX the case's length, RSP `0x10010ff8`, and the eight-byte load at RSP
-returns the return address `0x400449`. -/
+buffer in the pinned build), RSI the case's pointer, RDX the case's length, RSP `0x10010ff8`, and the
+eight-byte load at RSP returns the return address `0x400449`. -/
 theorem stockFixtureEntryAbi (s : MachineData) (index : Fin stockCaseArguments.length) :
     (stockFixtureEntry s index).pc = 0x400120 ∧
     (stockFixtureEntry s index).data.regs.rdi = 0x405008 ∧
