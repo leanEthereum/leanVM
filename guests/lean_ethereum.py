@@ -5195,7 +5195,7 @@ def da_column_offsets(zs):
 def main():
     # One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs
     # leanSPHINCS signatures and n_children sub-proofs OF THIS SAME BYTECODE. A claim of
-    # either scheme is a key's digest and the message it signed, and each signature is
+    # either scheme is a public key and the message it signed, and each signature is
     # verified against the claim in its own coverage slot; a leanXMSS signature carries
     # its own leaf index. It publishes at most one DA digest: that of the blob matrix it
     # checks, or one of its children's, or none.
@@ -5207,9 +5207,9 @@ def main():
     #   [leanXMSS: declared | dup][leanSPHINCS: declared | dup]
     #
     # so one range check per write keeps each writer inside its own region: that is
-    # what makes the statement's split mean which scheme verified which claim. A
-    # leanXMSS slot is CLAIM_CELLS cells built from the key and the message, a leanSPHINCS
-    # slot CLAIM_CELLS cells, the digest of such cells.
+    # what makes the statement's split mean which scheme verified which claim. A slot of
+    # either scheme is CLAIM_CELLS cells, the Keccak-256 of the claim's CLAIM_INPUT cells
+    # built from the key and the message.
     meta = StackBuf(8)
     hint_witness(meta, "meta")  # every count in the exponent
     n_lx_g = meta[0]
