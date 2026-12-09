@@ -125,11 +125,12 @@ impl Witness {
         ps.grind(fiat_shamir::grinding_bits(shape.seg_log() as u128));
         let segment = ps.sample_vec(shape.seg_log());
         let first = first_claim(&output.instance, &segment, output.weights.clone());
-        // Per step, the committed outputs' part of the first claim and the caller's claim on the block; the first's
-        // value at the instance, sent.
-        let at_instance = open::AtInstance::new(shape, committed, &first, &output.block_weights);
+        // The committed outputs' part of the first claim, its value at the instance sent.
+        let committed_weights = open::slot_weights(shape, &first, 1, shape.segments() - 1);
         let eq = eq_table(&output.instance);
-        ps.add_scalar(at_instance.committed.iter().zip(&eq).map(|(&c, &e)| c * e).sum());
+        let committed_sums = open::step_sums(shape, committed, &committed_weights);
+        ps.add_scalar(committed_sums.iter().zip(&eq).map(|(&c, &e)| c * e).sum());
+        drop(committed_sums);
 
         let mut tables = table::Tables::new(shape);
         let mut claim = first;
@@ -140,7 +141,15 @@ impl Witness {
         drop(tables);
 
         let _span = tracing::info_span!("Opening").entered();
-        let point = open::open(ps, shape, committed, &claim, eq, at_instance);
+        let point = open::open(
+            ps,
+            shape,
+            committed,
+            &claim,
+            eq,
+            &committed_weights,
+            &output.block_weights,
+        );
         Opening { point }
     }
 }
