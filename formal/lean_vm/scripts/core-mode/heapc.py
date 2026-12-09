@@ -920,10 +920,17 @@ def derKs(ms):
     return out
 
 
+def derCell(env, c):
+    """`derCell`: a word's cell `[a]·g^d` at `a`'s monomial."""
+    if len(c[0]) == 1 and c[0][0][1] == 1:
+        return cmul(mono(env, c[0][0][0]), ((), c[1]))
+    return c
+
+
 def derWs(X, st, ks, ws, i):
     for k in ks:
         c = nth(X.H.ders, k)
-        if c is None or i >= len(ws) or not ptOk(X, st, c, ws[i]):
+        if c is None or i >= len(ws) or not ptOk(X, st, derCell(st.env, c), ws[i]):
             return None
         i += 1
     return i
@@ -936,7 +943,9 @@ def derSt(X, ks, st):
     for k in ks:
         c = nth(X.H.ders, k)
         if c is not None:
+            c = derCell(st.env, c)
             st.src[DB + k] = c
+            promoteQ(st, c, (((DB + k, 1),), 0))
     return st
 
 

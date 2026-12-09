@@ -33,6 +33,10 @@ ram_compile bytesOntoC measure fun k _ _ ↦ k := bytesOnto
 
 ram_compile cellPairBytesC := cellPairBytes
 
+ram_compile valueBytesOntoC := valueBytesOnto
+
+ram_compile keyBytesC := keyBytes
+
 ram_compile xmssSigBytesC := xmssSigBytes
 
 ram_compile sphincsSigBytesC := sphincsSigBytes

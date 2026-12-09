@@ -1,10 +1,12 @@
 """`child_claim_list_mono_last`'s rules: the ghost family `ml`."""
 import re
-from fnrules import I, lean_def
+from fnrules import I, guest_const, lean_def
 
 # its reads' shape (`CoreMode.mlSub`) and its links (`CoreMode.mlGl`), as its Lean data says: entry, first gap, the
 # gaps' stride, the bound parameter, the caller's cells linked `(d, slot, k)`
 ENT, GAP, STRIDE, LIMIT, GL = lean_def('child_claim_list_mono_last', 'Data', 'mlShape')
+# a claim's cells, the stride of a claim's entry in its caller's table
+CELLS = guest_const('CLAIM_CELLS')
 
 
 def ml_k(k):
@@ -14,14 +16,14 @@ def ml_k(k):
 
 
 def sub(k, c):
-    """`CoreMode.mlSub`: its read of claim `jj`'s entry `c`, the run of its caller's table (its ghost, stride 4, below
+    """`CoreMode.mlSub`: its read of claim `jj`'s entry `c`, the run of its caller's table (its ghost, stride `CLAIM_CELLS`, below
     the exponent of its parameter `limit`), or None."""
     kk = ml_k(k)
     bs, off = c
-    jj = off // 4
-    if kk is None or jj >= kk or tuple(bs) != ((ENT, 1),) + tuple((GAP + STRIDE * i, 4) for i in range(jj + 1)):
+    jj = off // CELLS
+    if kk is None or jj >= kk or tuple(bs) != ((ENT, 1),) + tuple((GAP + STRIDE * i, CELLS) for i in range(jj + 1)):
         return None
-    return ('sub', c, ((((I.GB, 1),), off % 4), 4, ('num', 0), ('val', LIMIT)))
+    return ('sub', c, ((((I.GB, 1),), off % CELLS), CELLS, ('num', 0), ('val', LIMIT)))
 
 
 def ghost(k, r):

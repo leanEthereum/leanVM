@@ -95,7 +95,7 @@ theorem allV_eq (l : List V) : allV l = l.all okV := by
 
 /-- An atom's values below the ghosts'. -/
 noncomputable def atomOkV : Atom → Bool
-  | .keccak ins outs _ _ => allV ins && allV outs
+  | .keccak ins outs _ _ | .keccakMode ins outs _ => allV ins && allV outs
   | a => allV (atomUses a ++ atomTmps a)
 
 theorem atomOkV_eq (a : Atom) : atomOkV a = ((atomUses a).all okV && (atomTmps a).all okV) := by

@@ -19,7 +19,7 @@ public import LeanVM.Prover.Corr
 * rounds: the bounded stateful sumcheck and the openings' products;
 * the bits entering χ (`packMasks`);
 * the openings;
-* the pack and segment rounds (`PackInv`) and the position rounds (`PosInv`);
+* the pack rounds (`PackInv`) and the position rounds (`PosInv`);
 * the product polynomial (`G`'s coefficients);
 * the layers (`corr_layer`, `corr_layers`);
 * the reduction (`corr_keccak`).
@@ -434,8 +434,8 @@ end
 /-!
 ## The bits entering χ
 
-`packMasks col' P (11 - d) z` lists, per position `j`, the sixteen instances' bits of `L` of the
-states `11 - d` rounds into the segment: bit `i` of entry `j` is `Lb (stAt T P z i) j` for
+`packMasks col' P (23 - d) z` lists, per position `j`, the sixteen instances' bits of `L` of the
+states `23 - d` rounds into the permutation: bit `i` of entry `j` is `Lb (stAt T z i) j` for
 `T = statesAt (P + 4) col (d + 1)`, the states layer `d` of the specification reads
 (`testBit_layerMasks`), when the column `col'` agrees with `col` on the words the states read.
 -/
@@ -444,21 +444,22 @@ section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
-/-- `col'` agrees with `col` on `q_keccak`'s `2^(P + 10)` words. -/
-def ColAgree (P : ℕ) (col' col : ℕ → K) : Prop := ∀ n < 2 ^ (P + 10), col' n = col n
+/-- `col'` agrees with `col` on `q_keccak`'s `2^(P + 9)` words. -/
+def ColAgree (P : ℕ) (col' col : ℕ → K) : Prop := ∀ n < 2 ^ (P + 9), col' n = col n
 
-theorem pow_P10 (P : ℕ) : 2 ^ (P + 10) = 2 ^ (P + 4) * 64 := by
-  rw [show P + 10 = (P + 4) + 6 by ring, pow_add]; norm_num
+theorem pow_P9 (P : ℕ) : 2 ^ (P + 9) = 2 ^ (P + 4) * 32 := by
+  rw [show P + 9 = (P + 4) + 5 by ring, pow_add]; norm_num
 
-theorem slot_lt {P x o : ℕ} (hx : x < 2 ^ (P + 4)) (ho : o < 64) :
-    x + 2 ^ (P + 4) * o < 2 ^ (P + 10) := by
-  rw [pow_P10]
-  have := Nat.mul_le_mul_left (2 ^ (P + 4)) (show o ≤ 63 by omega)
-  have : 2 ^ (P + 4) * 64 = 2 ^ (P + 4) * 63 + 2 ^ (P + 4) := by ring
+theorem slot_lt {P x o : ℕ} (hx : x < 2 ^ (P + 4)) (ho : o < 32) :
+    x + 2 ^ (P + 4) * o < 2 ^ (P + 9) := by
+  rw [pow_P9]
+  have := Nat.mul_le_mul_left (2 ^ (P + 4)) (show o ≤ 31 by omega)
+  have : 2 ^ (P + 4) * 32 = 2 ^ (P + 4) * 31 + 2 ^ (P + 4) := by ring
   omega
 
-theorem inStateOf_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {m x : ℕ}
-    (hm : m < 2) (hx : x < 2 ^ (P + 4)) : inStateOf col' (P + 4) m x = LeanVM.Protocol.KeccakGkr.inState (P + 4) col m x := by
+theorem inStateOf_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {x : ℕ}
+    (hx : x < 2 ^ (P + 4)) :
+    inStateOf col' (P + 4) x = LeanVM.Protocol.KeccakGkr.inState (P + 4) col x := by
   unfold inStateOf LeanVM.Protocol.KeccakGkr.inState
   congr 1
   funext l
@@ -472,27 +473,22 @@ theorem bitOf_linear (a : KeccakState) {j : ℕ} (hj : j < 1600) :
 
 /-- **The masks are the bits entering χ.** -/
 theorem testBit_packMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d z i j : ℕ}
-    (hd : d < 12) (hz : z < 2 ^ (P + 1)) (hi : i < 16) (hj : j < 1600) :
-    ((packMasks col' P (11 - d) z).getD j 0).testBit i =
-      Lb (stAt (statesAt (P + 4) col (d + 1)) P z i) j := by
-  have hm : z / 2 ^ P < 2 := by
-    rw [Nat.div_lt_iff_lt_mul (by positivity)]
-    rw [pow_succ] at hz
-    linarith
-  have hy : z % 2 ^ P < 2 ^ P := Nat.mod_lt _ (by positivity)
-  have hx : i + 16 * (z % 2 ^ P) < 2 ^ (P + 4) := by
+    (hd : d < 24) (hz : z < 2 ^ P) (hi : i < 16) (hj : j < 1600) :
+    ((packMasks col' P (23 - d) z).getD j 0).testBit i =
+      Lb (stAt (statesAt (P + 4) col (d + 1)) z i) j := by
+  have hx : i + 16 * z < 2 ^ (P + 4) := by
     rw [pow_add]
     omega
   rw [packMasks, array_getD_ofFn_lt _ hj, testBit_packBits, decide_eq_true hi, Bool.true_and,
-    array_getD_ofFn_lt _ hi, bitOf_linear _ hj, inStateOf_eq hcol hm hx, stAt]
-  unfold statesAt
-  rw [show 12 - (d + 1) = 11 - d by omega]
+    array_getD_ofFn_lt _ hi, bitOf_linear _ hj, inStateOf_eq hcol hx, stAt]
+  unfold statesAt stepState
+  rw [show 24 - (d + 1) = 23 - d by omega]
   rfl
 
 theorem testBit_layerMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d z i j : ℕ}
-    (hd : d < 12) (hz : z < 2 ^ (P + 1)) (hi : i < 16) (hj : j < 1600) :
-    (((layerMasks col' P (11 - d)).getD z #[]).getD j 0).testBit i =
-      Lb (stAt (statesAt (P + 4) col (d + 1)) P z i) j := by
+    (hd : d < 24) (hz : z < 2 ^ P) (hi : i < 16) (hj : j < 1600) :
+    (((layerMasks col' P (23 - d)).getD z #[]).getD j 0).testBit i =
+      Lb (stAt (statesAt (P + 4) col (d + 1)) z i) j := by
   rw [layerMasks, array_getD_ofFn_lt _ hz]
   exact testBit_packMasks hcol hd hz hi hj
 
@@ -501,9 +497,6 @@ end
 /-!
 ## The openings
 
-* `slotWords_getD`: the slot words at `inst` are the specification's step extensions;
-* `corr_openOut`: the outputs' slot rounds on the slot weights and the slot words make the moves
-  of `hSumcheck 3 (Fo …)`;
 * `phiTable_getD`, `sliceTable_getD`: the claim restricted to an instance (`PhiI`) and the
   slices at a point (`sliceMle`), by byte tables and bit loops;
 * `corr_input`: **the inputs' opening makes the moves of `hInput`**.
@@ -513,10 +506,6 @@ section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (hSumcheck)
-
-theorem hOpen_eq (F : List E → E) : hOpen F = hSumcheck 3 F (List.replicate 6 none) [] := by
-  unfold hOpen
-  rw [Script.bind_eq, Script.bind_ret]
 
 theorem headD_getD {α : Type} (l : List α) (d : α) : l.headD d = l.getD 0 d := by
   cases l <;> rfl
@@ -531,75 +520,17 @@ theorem cubeSum_snoc (φ : List E → E) (n : ℕ) (pre : List E) (x : E) :
       φ (pre ++ x :: bitsE u (n - (pre.length + 1))) := by
   simp [cubeSum, List.append_assoc]
 
-/-! ### The outputs -/
-
 variable {P : ℕ} {col' col : ℕ → K}
-
-theorem slotWords_getD (hcol : ColAgree P col' col) {inst : List E} (hi : inst.length = P + 4)
-    {o : ℕ} (ho : o < 64) :
-    (slotWords col' (P + 4) inst).getD o 0 =
-      stepMle (P + 4) inst (fun x ↦ col (x + 2 ^ (P + 4) * o)) := by
-  rw [slotWords, array_getD_ofFn_lt _ ho, sumRange_eq, stepMle]
-  refine Finset.sum_congr rfl fun x hx ↦ ?_
-  have hx' := Finset.mem_range.1 hx
-  rw [eqTable_getD_lt _ (by rw [hi]; exact hx'), hcol _ (slot_lt hx' ho)]
-
-/-- **The outputs' slot rounds make the moves of `hSumcheck 3 (Fo …)`.** -/
-theorem corr_openOut (hcol : ColAgree P col' col) {inst segment lanesPt : List E}
-    (hi : inst.length = P + 4) (hs : segment.length = 1) (hl : lanesPt.length = 5) :
-    Corr (fun a b ↦ a.1 = b.1 ∧
-        OpenInv 1 1 6 (fun _ ↦ Wo segment lanesPt) (fun _ ↦ Qo (P + 4) col inst) a.1 a.2 ∧
-        b.2 = Fo (P + 4) col inst segment lanesPt b.1 ∧ a.1.length = 6)
-      (sumcheckBy openRound openFold (List.replicate 6 none)
-        ⟨1, [(Array.ofFn (n := 64) fun o ↦ if 25 ≤ o.val ∧ o.val < 50 then
-            (eqKernel segment).getD 0 0 * (eqKernel lanesPt).getD (o.val - 25) 0 else 0,
-          slotWords col' (P + 4) inst)]⟩)
-      (hSumcheck 3 (Fo (P + 4) col inst segment lanesPt) (List.replicate 6 none) []) := by
-  have hF : ∀ _ : ℕ, Affine (Wo segment lanesPt) := fun _ ↦
-    affine_mle (2 ^ 6) fun o ↦ slotW (eqKernel segment) (firstWeights lanesPt) 1 1 o 0
-  have hG : ∀ _ : ℕ, Affine (Qo (P + 4) col inst) := fun _ ↦
-    affine_mle (2 ^ 6) fun o ↦ stepMle (P + 4) inst (fun x ↦ col (x + 2 ^ (P + 4) * o))
-  refine Corr.mono (fun a b h ↦ ?_) _ _ (corr_sumcheckBy_lt 3 (by norm_num) (by norm_num) _
-    openRound openFold
-    (OpenInv 1 1 6 (fun _ ↦ Wo segment lanesPt) (fun _ ↦ Qo (P + 4) col inst)) 6
-    (fun pre st h hlt ↦ ⟨(polyEval_openRound hF hG h hlt).1, fun x ↦ ?_⟩)
-    (fun pre st c h hlt ↦ openInv_fold hF hG h hlt c) _ [] _ ⟨rfl, rfl, fun z hz ↦ ?_⟩
-    (by simp))
-  · obtain ⟨h1, h2, h3, h4⟩ := h
-    simp only [List.nil_append] at h2 h3
-    exact ⟨h1, h2, h3, by simpa using h4⟩
-  · rw [(polyEval_openRound hF hG h hlt).2, Fo, cubeSum_snoc, Finset.sum_range_one, one_mul]
-  · have hz0 : z = 0 := by omega
-    subst hz0
-    refine ⟨tabInv_of _ _ 6 (by simp) fun u hu ↦ ?_, tabInv_of _ _ 6 (by simp [slotWords])
-      fun u hu ↦ ?_⟩
-    · show (Array.ofFn (n := 64) fun o ↦ if 25 ≤ o.val ∧ o.val < 50 then
-          (eqKernel segment).getD 0 0 * (eqKernel lanesPt).getD (o.val - 25) 0 else 0).getD u 0 = _
-      beta_reduce
-      rw [array_getD_ofFn_lt _ hu, Wo, sum_eqAt_bitsE hu, slotW_out hs hl]
-      simp only
-      split_ifs with h
-      · rw [eqKernel_getD, eqKernel_getD, hs, hl, ite_eq_left (by norm_num),
-          ite_eq_left (by omega)]
-      · rfl
-    · show (slotWords col' (P + 4) inst).getD u 0 = _
-      beta_reduce
-      rw [slotWords_getD hcol hi hu, Qo, sum_eqAt_bitsE hu]
 
 /-! ### The inputs -/
 
 theorem phiTable_getD (hcol : ColAgree P col' col) (claim : KeccakClaim)
-    (hpt : claim.point.length = P + 1) {i : ℕ} (hi : i < 16) :
+    (hpt : claim.point.length = P) {i : ℕ} (hi : i < 16) :
     (phiTable col' P claim).getD i 0 = PhiI P col claim i := by
   rw [phiTable, array_getD_ofFn_lt _ hi, sumRange_eq, PhiI]
   refine Finset.sum_congr rfl fun z hz ↦ ?_
   have hz' := Finset.mem_range.1 hz
-  have hm : z / 2 ^ P < 2 := by
-    rw [Nat.div_lt_iff_lt_mul (by positivity)]
-    rw [pow_succ] at hz'
-    linarith
-  have hy : z % 2 ^ P < 2 ^ P := Nat.mod_lt _ (by positivity)
-  have hx : i + 16 * (z % 2 ^ P) < 2 ^ (P + 4) := by rw [pow_add]; omega
+  have hx : i + 16 * z < 2 ^ (P + 4) := by rw [pow_add]; omega
   rw [eqTable_getD_lt _ (by rw [hpt]; exact hz'), sumRange_eq]
   refine congrArg (eqAt claim.point z * ·) ?_
   rw [show 1600 = 25 * 64 from rfl, Finset.sum_range_mul]
@@ -609,12 +540,12 @@ theorem phiTable_getD (hcol : ColAgree P col' col) (claim : KeccakClaim)
   refine Finset.sum_congr rfl fun b hb ↦ ?_
   have hb' := Finset.mem_range.1 hb
   have hj : 64 * l + b < 1600 := by omega
-  rw [stAt, statesAt_12 P col _ _ hj, show (64 * l + b) / 64 = l by omega,
+  rw [stAt, statesAt_24 P col _ hj, show (64 * l + b) / 64 = l by omega,
     show (64 * l + b) % 64 = b by omega, array_getD_toArray, ite_bitE,
-    hcol _ (slot_lt hx (show 25 * (z / 2 ^ P) + l < 64 by omega)), K.testBit_lane_toNat]
+    hcol _ (slot_lt hx (show l < 32 by omega)), K.testBit_lane_toNat]
 
 theorem sliceTable_getD (hcol : ColAgree P col' col) {a : List E} (ha : a.length = P + 4)
-    {o z : ℕ} (ho : o < 64) (hz : z < 64) :
+    {o z : ℕ} (ho : o < 32) (hz : z < 64) :
     ((sliceTable col' (P + 4) a).getD o #[]).getD z 0 = sliceMle P col a o z := by
   rw [sliceTable, array_getD_ofFn_lt _ ho]
   rw [(foldl_addBits (2 ^ (P + 4)) 64 (fun x ↦ (eqTable a).getD x 0)
@@ -624,19 +555,18 @@ theorem sliceTable_getD (hcol : ColAgree P col' col) {a : List E} (ha : a.length
   rw [eqTable_getD_lt _ (by rw [ha]; exact hx'), ite_bitE, hcol _ (slot_lt hx' ho),
     K.testBit_lane_toNat]
 
-theorem slotWeightOf_eq (segs w : List E) (first count o z : ℕ) :
-    slotWeightOf segs w.toArray first count o z = slotW segs w first count o z := by
+theorem slotWeightOf_eq (w : List E) (o z : ℕ) : slotWeightOf w.toArray o z = slotW w o z := by
   simp only [slotWeightOf, slotW, array_getD_toArray]
 
 /-- **The inputs' opening makes the moves of `hInput`.** -/
 theorem corr_input (hcol : ColAgree P col' col) (claim : KeccakClaim)
-    (hshape : ClaimShape P claim) (outs : List ColumnClaim) :
-    Corr (fun _ _ ↦ True) (inputProve col' P claim) (hInput P col claim outs) := by
+    (hshape : ClaimShape P claim) :
+    Corr (fun _ _ ↦ True) (inputProve col' P claim) (hInput P col claim) := by
   have hF : ∀ _ : ℕ, Affine (MuT claim.mu) := fun _ ↦ affine_mle (2 ^ 4) fun i ↦ claim.mu.getD i 0
   have hG : ∀ _ : ℕ, Affine (PhiT P col claim) := fun _ ↦
     affine_mle (2 ^ 4) fun i ↦ PhiI P col claim i
   unfold inputProve hInput
-  simp only [Script.bind_eq, Script.ret_bind, hOpen_eq]
+  simp only [Script.bind_eq, Script.ret_bind]
   refine Corr.bind (fun y y' hy ↦ ?_) _ _ (corr_sumcheckBy_lt 3 (by norm_num) (by norm_num)
     (Fl P col claim) openRound openFold
     (OpenInv 1 1 4 (fun _ ↦ MuT claim.mu) (fun _ ↦ PhiT P col claim)) 4
@@ -649,27 +579,27 @@ theorem corr_input (hcol : ColAgree P col' col) (claim : KeccakClaim)
     have hlow : y.1.length = 4 := by simpa using h4
     have hmu : (y.2.pairs.headD (#[], #[])).1.getD 0 0 = MuT claim.mu y.1 := by
       rw [headD_getD]; exact tabInv_full (h2.2.2 0 (by norm_num)).1 hlow
-    have ha : (y.1 ++ claim.point.take P).length = P + 4 := by
+    have ha : (y.1 ++ claim.point).length = P + 4 := by
       simp [hlow, hshape.2.1]; omega
-    have hF' : ∀ z, Affine (Ws P claim z) := fun z ↦
-      affine_mle (2 ^ 6) fun o ↦ slotW (eqKernel (claim.point.drop P)) claim.weights 0 2 o z
-    have hG' : ∀ z, Affine (Qs P col (y.1 ++ claim.point.take P) z) := fun z ↦
-      affine_mle (2 ^ 6) fun o ↦ sliceMle P col (y.1 ++ claim.point.take P) o z
+    have hF' : ∀ z, Affine (Ws claim z) := fun z ↦
+      affine_mle (2 ^ 5) fun o ↦ slotW claim.weights o z
+    have hG' : ∀ z, Affine (Qs P col (y.1 ++ claim.point) z) := fun z ↦
+      affine_mle (2 ^ 5) fun o ↦ sliceMle P col (y.1 ++ claim.point) o z
     rw [hmu, ← h1]
     refine Corr.bind (fun x x' hx ↦ ?_) _ _ (corr_sumcheckBy_lt 3 (by norm_num) (by norm_num)
       (Fs P col claim y.1) openRound openFold
-      (OpenInv (MuT claim.mu y.1) 64 6 (fun z ↦ Ws P claim z)
-        (fun z ↦ Qs P col (y.1 ++ claim.point.take P) z)) 6
+      (OpenInv (MuT claim.mu y.1) 64 5 (fun z ↦ Ws claim z)
+        (fun z ↦ Qs P col (y.1 ++ claim.point) z)) 5
       (fun pre st h hlt ↦ ⟨(polyEval_openRound hF' hG' h hlt).1, fun x ↦ by
         rw [(polyEval_openRound hF' hG' h hlt).2, Fs, cubeSum_snoc, Finset.sum_comm,
           Finset.mul_sum]⟩)
       (fun pre st c h hlt ↦ openInv_fold hF' hG' h hlt c) _ [] _
-      ⟨rfl, by simp, fun z hz ↦ ?_⟩ (by simp))
+      ⟨rfl, by simp, fun z hz ↦ ?_⟩ (by simp [keccakLaneBits]))
     · obtain ⟨h1', h2', h3', h4'⟩ := hx
       simp only [List.nil_append] at h2' h3'
-      have hx6 : x.1.length = 6 := by simpa using h4'
+      have hx6 : x.1.length = 5 := by simpa [keccakLaneBits] using h4'
       have hsl : x.2.pairs.map (fun p ↦ p.2.getD 0 0) =
-          slicesOf P col (y.1 ++ claim.point.take P) x'.1 := by
+          slicesOf P col (y.1 ++ claim.point) x'.1 := by
         refine List.ext_getElem (by rw [List.length_map, h2'.2.1, slicesOf_length])
           fun z hz₁ hz₂ ↦ ?_
         have hz : z < 64 := by simpa [h2'.2.1] using hz₁
@@ -679,10 +609,9 @@ theorem corr_input (hcol : ColAgree P col' col) (claim : KeccakClaim)
       rw [← Script.bind_ret (Script.sendList (x.2.pairs.map fun p ↦ p.2.getD 0 0))]
       exact corr_sendList hsl trivial
     · rw [List.getD_map_range _ hz]
-      refine ⟨tabInv_of _ _ 6 (by simp) fun o ho ↦ ?_, tabInv_of _ _ 6 (by simp) fun o ho ↦ ?_⟩
+      refine ⟨tabInv_of _ _ 5 (by simp) fun o ho ↦ ?_, tabInv_of _ _ 5 (by simp) fun o ho ↦ ?_⟩
       · beta_reduce
         rw [array_getD_ofFn_lt _ ho, Ws, sum_eqAt_bitsE ho, slotWeightOf_eq]
-        rfl
       · beta_reduce
         rw [array_getD_ofFn_lt _ ho, Qs, sum_eqAt_bitsE ho, sliceTable_getD hcol ha ho hz]
   · have hz0 : z = 0 := by omega
@@ -699,7 +628,7 @@ theorem corr_input (hcol : ColAgree P col' col) (claim : KeccakClaim)
 end
 
 /-!
-## The pack and segment rounds
+## The pack rounds
 
 `PackInv T P s r acc st`: after the challenges `acc`, the state's table lists the packs' states
 at `s` extended multilinearly, its first coordinates bound to `acc`:
@@ -721,12 +650,12 @@ variable (T : States) (P : ℕ) (s : E) (w r : List E)
 
 /-- The pack rounds' invariant after the challenges `acc`. -/
 def PackInv (acc : List E) (st : PackState) : Prop :=
-  acc.length ≤ P + 1 ∧ st.rest = r.drop acc.length ∧
-    ∀ z < 2 ^ (P + 1 - acc.length), ∀ j < 1600,
-      st.get z j = Shat T P s j (acc ++ bitsE z (P + 1 - acc.length))
+  acc.length ≤ P ∧ st.rest = r.drop acc.length ∧
+    ∀ z < 2 ^ (P - acc.length), ∀ j < 1600,
+      st.get z j = Shat T P s j (acc ++ bitsE z (P - acc.length))
 
 theorem affine_Shat (j : ℕ) : Affine (Shat T P s j) :=
-  affine_mle (2 ^ (P + 1)) fun z ↦ Shat0 T P s z j
+  affine_mle (2 ^ P) fun z ↦ Shat0 T s z j
 
 theorem polyEval_chiCoeffs (κ l0 d0 l1 d1 l2 d2 x : E) :
     polyEval (chiCoeffs κ l0 d0 l1 d1 l2 d2) x =
@@ -738,12 +667,12 @@ variable {T P s w r}
 
 /-- The rows `2z`, `2z + 1` give the next coordinate's values. -/
 theorem packInv_row {acc : List E} {st : PackState} (h : PackInv T P s r acc st)
-    (hlt : acc.length < P + 1) {z : ℕ} (hz : z < 2 ^ (P + 1 - (acc.length + 1))) {j : ℕ}
+    (hlt : acc.length < P) {z : ℕ} (hz : z < 2 ^ (P - (acc.length + 1))) {j : ℕ}
     (hj : j < 1600) (x : E) :
-    Shat T P s j (acc ++ x :: bitsE z (P + 1 - (acc.length + 1))) =
+    Shat T P s j (acc ++ x :: bitsE z (P - (acc.length + 1))) =
       st.get (2 * z) j + x * (st.get (2 * z) j + st.get (2 * z + 1) j) := by
-  have hm : P + 1 - (acc.length + 1) + 1 = P + 1 - acc.length := by omega
-  have h2 : 2 * z + 1 < 2 ^ (P + 1 - acc.length) := by rw [← hm, pow_succ]; omega
+  have hm : P - (acc.length + 1) + 1 = P - acc.length := by omega
+  have h2 : 2 * z + 1 < 2 ^ (P - acc.length) := by rw [← hm, pow_succ]; omega
   rw [affine_bitsE (affine_Shat T P s j), hm, ← h.2.2 _ (by omega) j hj, ← h.2.2 _ h2 j hj]
 
 theorem length_packRound (κ : E) (wA : Array E) (st : PackState) :
@@ -753,14 +682,14 @@ theorem length_packRound (κ : E) (wA : Array E) (st : PackState) :
     rw [length_scaleCoeffs]; exact (polyEval_sumCoeffs 3 _ _ (fun _ _ ↦ rfl) 0).1) 0).1
 
 /-- **A pack round's polynomial** evaluates as the specification's family. -/
-theorem packRound_eval (hr : r.length = P + 1) {acc : List E} {st : PackState}
-    (h : PackInv T P s r acc st) (hlt : acc.length < P + 1) (x : E) :
+theorem packRound_eval (hr : r.length = P) {acc : List E} {st : PackState}
+    (h : PackInv T P s r acc st) (hlt : acc.length < P) (x : E) :
     polyEval (packRound (kappaAt s) w.toArray st) x = FP T P s w r (acc ++ [x]) := by
   have hrest := h.2.1
-  have hrl : st.rest.length - 1 = P + 1 - (acc.length + 1) := by
+  have hrl : st.rest.length - 1 = P - (acc.length + 1) := by
     rw [hrest, List.length_drop, hr]; omega
   have htail : st.rest.tail = r.drop (acc.length + 1) := by rw [hrest, List.tail_drop]
-  have hdl : (r.drop (acc.length + 1)).length = P + 1 - (acc.length + 1) := by
+  have hdl : (r.drop (acc.length + 1)).length = P - (acc.length + 1) := by
     rw [List.length_drop, hr]
   rw [packRound]
   simp only
@@ -781,11 +710,11 @@ theorem packRound_eval (hr : r.length = P + 1) {acc : List E} {st : PackState}
   rw [packInv_row h hlt hz' hj', packInv_row h hlt hz' h1, packInv_row h hlt hz' h2]
 
 /-- **The fold keeps the invariant.** -/
-theorem packInv_fold (hr : r.length = P + 1) {acc : List E} {st : PackState}
-    (h : PackInv T P s r acc st) (hlt : acc.length < P + 1) (c : E) :
+theorem packInv_fold (hr : r.length = P) {acc : List E} {st : PackState}
+    (h : PackInv T P s r acc st) (hlt : acc.length < P) (c : E) :
     PackInv T P s r (acc ++ [c]) (packFold st c) := by
   have hrest := h.2.1
-  have hrl : st.rest.length - 1 = P + 1 - (acc.length + 1) := by
+  have hrl : st.rest.length - 1 = P - (acc.length + 1) := by
     rw [hrest, List.length_drop, hr]; omega
   refine ⟨by simp; omega, by simp [packFold, hrest, List.tail_drop], fun z hz j hj ↦ ?_⟩
   simp only [List.length_append, List.length_singleton] at hz ⊢
@@ -796,7 +725,7 @@ theorem packInv_fold (hr : r.length = P + 1) {acc : List E} {st : PackState}
     List.singleton_append, packInv_row h hlt hz hj]
 
 /-- **The pack rounds make the moves of `hPack`**, and end with its challenges. -/
-theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackState),
+theorem corr_pack (hr : r.length = P) : ∀ (rs acc : List E) (st : PackState),
     PackInv T P s r acc st → st.rest = rs →
     Corr (fun a b ↦ b = a.1 ∧ a.1.length = rs.length ∧
         PackInv T P s r (acc ++ a.1) a.2)
@@ -805,7 +734,7 @@ theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackStat
   | [], acc, st, h, _ => by
     exact corr_ret ⟨rfl, rfl, by simpa using h⟩
   | rk :: rs, acc, st, h, hrs => by
-    have hlt : acc.length < P + 1 := by
+    have hlt : acc.length < P := by
       have h1 := h.2.1
       rw [hrs] at h1
       by_contra hc
@@ -823,10 +752,10 @@ theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackStat
     exact corr_ret ⟨by rw [h1], by simp [h2], by simpa using h3⟩
 
 /-- **The table before the pack rounds**: the packs' states at `s` from the masks. -/
-theorem packInv_start {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 12)
+theorem packInv_start {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 24)
     (s : E) (point : List E) :
     PackInv (statesAt (P + 4) col (d + 1)) P s point []
-      (packStart (layerMasks col' P (11 - d)) (keccakInstanceWeights s) point) := by
+      (packStart (layerMasks col' P (23 - d)) (keccakInstanceWeights s) point) := by
   refine ⟨by simp, by simp [packStart], fun z hz j hj ↦ ?_⟩
   simp only [List.length_nil, Nat.sub_zero, List.nil_append] at hz ⊢
   rw [Shat_bitsE _ _ _ _ hz, Shat0]
@@ -914,7 +843,7 @@ theorem tabInv_start (F : List E → E) (f : ℕ → E) (hF : ∀ u < 2048, F (b
 
 /-- **The tables before the position rounds**, from the last pack row. -/
 theorem posInv_start {r acc : List E} {stP : PackState} (hpk : PackInv T P s r acc stP)
-    (hacc : acc.length = P + 1) : PosInv T P s w acc [] (posStart (stP.get 0) w.toArray) := by
+    (hacc : acc.length = P) : PosInv T P s w acc [] (posStart (stP.get 0) w.toArray) := by
   have hrow : ∀ j < 1600, stP.get 0 j = Shat T P s j acc := by
     intro j hj
     have := hpk.2.2 0 (by rw [hacc, Nat.sub_self]; norm_num) j hj
@@ -947,7 +876,7 @@ theorem posInv_start {r acc : List E} {stP : PackState} (hpk : PackInv T P s r a
 
 /-- **The position rounds make the moves of `hSumcheck 4 (FX …)`.** -/
 theorem corr_pos {r acc : List E} {stP : PackState} (hpk : PackInv T P s r acc stP)
-    (hacc : acc.length = P + 1) :
+    (hacc : acc.length = P) :
     Corr (fun a b ↦ a.1 = b.1 ∧ PosInv T P s w acc a.1 a.2 ∧
         b.2 = FX T P s w acc b.1 ∧ a.1.length = 11)
       (sumcheckBy (posRound (kappaAt s)) posFold (List.replicate keccakLocalBits none)
@@ -1111,16 +1040,16 @@ theorem coeff_mul_embed (a b : ℕ) (hb : b < 2 ^ 24) (c : ℕ) :
     testBit_clmul (bitsFrom b 24) b (bitsFrom_getD_lt hb) 24 a c]
 
 /-- **χ's product** has the bits of `chiProduct` as coefficients. -/
-theorem coeff_Gterm {T : States} {P z j : ℕ} {m0 m1 m2 : ℕ}
-    (h0 : ∀ i < 16, m0.testBit i = Lb (stAt T P z i) j)
-    (h1 : ∀ i < 16, m1.testBit i = Lb (stAt T P z i) (keccakAlong j 1))
-    (h2 : ∀ i < 16, m2.testBit i = Lb (stAt T P z i) (keccakAlong j 2)) (c : ℕ) :
-    (Gterm T P z j).coeff c =
+theorem coeff_Gterm {T : States} {z j : ℕ} {m0 m1 m2 : ℕ}
+    (h0 : ∀ i < 16, m0.testBit i = Lb (stAt T z i) j)
+    (h1 : ∀ i < 16, m1.testBit i = Lb (stAt T z i) (keccakAlong j 1))
+    (h2 : ∀ i < 16, m2.testBit i = Lb (stAt T z i) (keccakAlong j 2)) (c : ℕ) :
+    (Gterm T z j).coeff c =
       bitE ((chiProduct (embedMask m0) (embedMask m1) (embedMask m2)).testBit c) := by
-  have hs0 : SP T P z j = polyOfBits (bitsFrom (embedMask m0) 24) := embSum_eq _ _ h0
-  have hs1 : SP T P z (keccakAlong j 1) = polyOfBits (bitsFrom (embedMask m1) 24) :=
+  have hs0 : SP T z j = polyOfBits (bitsFrom (embedMask m0) 24) := embSum_eq _ _ h0
+  have hs1 : SP T z (keccakAlong j 1) = polyOfBits (bitsFrom (embedMask m1) 24) :=
     embSum_eq _ _ h1
-  have hs2 : SP T P z (keccakAlong j 2) = polyOfBits (bitsFrom (embedMask m2) 24) :=
+  have hs2 : SP T z (keccakAlong j 2) = polyOfBits (bitsFrom (embedMask m2) 24) :=
     embSum_eq _ _ h2
   rw [Gterm, hs0, hs1, hs2, kP_eq, polyOfBits_bitsFrom_xor, coeff_add,
     coeff_mul_embed _ _ (embedMask_lt _), coeff_mul_embed _ _ (embedMask_lt _), chiProduct,
@@ -1159,33 +1088,33 @@ theorem gPack_getD (w : Array E) (S : Array ℕ) {c : ℕ} (hc : c < 47) :
 
 /-- `Gpoly`'s coefficients, for any inner bound: at `1600` the kernel would unfold the sum. -/
 theorem coeff_Gpoly_range (N : ℕ) (T : States) (P : ℕ) (point w : List E) (c : ℕ) :
-    (∑ z ∈ range (2 ^ (P + 1)), C (eqAt point z) *
-      ∑ j ∈ range N, C (w.getD j 0) * Gterm T P z j).coeff c =
-      ∑ z ∈ range (2 ^ (P + 1)),
-        eqAt point z * ∑ j ∈ range N, w.getD j 0 * (Gterm T P z j).coeff c := by
+    (∑ z ∈ range (2 ^ P), C (eqAt point z) *
+      ∑ j ∈ range N, C (w.getD j 0) * Gterm T z j).coeff c =
+      ∑ z ∈ range (2 ^ P),
+        eqAt point z * ∑ j ∈ range N, w.getD j 0 * (Gterm T z j).coeff c := by
   simp only [finsetSum_coeff, coeff_C_mul]
 
 theorem coeff_Gpoly (T : States) (P : ℕ) (point w : List E) (c : ℕ) :
-    (Gpoly T P point w).coeff c = ∑ z ∈ range (2 ^ (P + 1)),
-      eqAt point z * ∑ j ∈ range 1600, w.getD j 0 * (Gterm T P z j).coeff c := by
+    (Gpoly T P point w).coeff c = ∑ z ∈ range (2 ^ P),
+      eqAt point z * ∑ j ∈ range 1600, w.getD j 0 * (Gterm T z j).coeff c := by
   unfold Gpoly
   exact coeff_Gpoly_range 1600 T P point w c
 
 /-- **`G`'s coefficients.** -/
-theorem gCoeffs_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 12)
-    {point : List E} (hpt : point.length = P + 1) (w : List E) :
-    gCoeffs P (layerMasks col' P (11 - d)) point w =
+theorem gCoeffs_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 24)
+    {point : List E} (hpt : point.length = P) (w : List E) :
+    gCoeffs P (layerMasks col' P (23 - d)) point w =
       gList (Gpoly (statesAt (P + 4) col (d + 1)) P point w) := by
   let T := statesAt (P + 4) col (d + 1)
-  have hG : ∀ c < 47, ((List.range (2 ^ (P + 1))).foldl (fun G z ↦
+  have hG : ∀ c < 47, ((List.range (2 ^ P)).foldl (fun G z ↦
       let gz := gPack (weightTabs w.toArray)
-        (((layerMasks col' P (11 - d)).getD z #[]).map embedMask)
+        (((layerMasks col' P (23 - d)).getD z #[]).map embedMask)
       let e := (eqTable point).getD z 0
       Array.ofFn (n := 47) fun c ↦ G.getD c.val 0 + e * gz.getD c.val 0)
       (Array.replicate 47 0)).getD c 0 = (Gpoly T P point w).coeff c := by
     intro c hc
     rw [foldl_rows 47 (fun z c ↦ (eqTable point).getD z 0 * (gPack (weightTabs w.toArray)
-      (((layerMasks col' P (11 - d)).getD z #[]).map embedMask)).getD c 0) _ (fun _ _ ↦ rfl)
+      (((layerMasks col' P (23 - d)).getD z #[]).map embedMask)).getD c 0) _ (fun _ _ ↦ rfl)
       _ c hc]
     rw [coeff_Gpoly]
     refine Finset.sum_congr rfl fun z hz ↦ ?_
@@ -1194,10 +1123,10 @@ theorem gCoeffs_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col)
     refine congrArg (eqAt point z * ·) ?_
     refine Finset.sum_congr rfl fun j hj ↦ ?_
     have hj' := Finset.mem_range.1 hj
-    have hrow : ((layerMasks col' P (11 - d)).getD z #[]).size = 1600 := by
+    have hrow : ((layerMasks col' P (23 - d)).getD z #[]).size = 1600 := by
       rw [layerMasks, array_getD_ofFn_lt _ hz', packMasks_size]
-    have hS : ∀ j' < 1600, (((layerMasks col' P (11 - d)).getD z #[]).map embedMask).getD j' 0 =
-        embedMask (((layerMasks col' P (11 - d)).getD z #[]).getD j' 0) :=
+    have hS : ∀ j' < 1600, (((layerMasks col' P (23 - d)).getD z #[]).map embedMask).getD j' 0 =
+        embedMask (((layerMasks col' P (23 - d)).getD z #[]).getD j' 0) :=
       fun j' hj'' ↦ array_getD_map _ _ (by rw [hrow]; exact hj'') 0
     rw [hS j hj', hS _ (keccakAlong_lt 1 hj'), hS _ (keccakAlong_lt 2 hj'), ite_bitE,
       array_getD_toArray, coeff_Gterm (T := T)
@@ -1219,7 +1148,7 @@ the layer's shape, `layerProve col' P d claim` makes the moves of
 `hLayer (statesAt (P + 4) col (d + 1)) P claim` and returns the same claim: `G`'s coefficients
 (`gCoeffs_eq`), the pack rounds (`corr_pack`), the position rounds (`corr_pos`), the `t` values
 from the folded tables (`posInv_full`), the next weights (`batchWeights_eq`). `corr_layers`: the
-twelve layers.
+twenty-four layers.
 -/
 
 section
@@ -1230,7 +1159,7 @@ theorem batchWeights_eq (p : List E) (beta : E) : batchWeights p beta = batchW p
   simp only [batchWeights, batchW, eqTable_eq, array_getD_toArray]
 
 /-- **A layer makes the moves of `hLayer`**, and returns its claim. -/
-theorem corr_layer {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 12)
+theorem corr_layer {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 24)
     (claim : KeccakClaim) (hshape : ClaimShape P claim) :
     Corr (fun a b ↦ a = b ∧ ClaimShape P a) (layerProve col' P d claim)
       (hLayer (statesAt (P + 4) col (d + 1)) P claim) := by
@@ -1243,7 +1172,7 @@ theorem corr_layer {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col)
     (w := claim.weights) hshape.2.1 claim.point [] _ (packInv_start hcol hd s claim.point) rfl)
   obtain ⟨hb, hl, hinv⟩ := hab
   rw [List.nil_append] at hinv
-  have hacc : a.1.length = P + 1 := by rw [hl, hshape.2.1]
+  have hacc : a.1.length = P := by rw [hl, hshape.2.1]
   rw [hb]
   refine Corr.bind (fun a2 b2 hab2 ↦ ?_) _ _ (corr_pos (w := claim.weights) hinv hacc)
   obtain ⟨h1, h2, h3, h4⟩ := hab2
@@ -1255,7 +1184,7 @@ theorem corr_layer {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col)
 
 /-- **The layers make the moves of `hLayers`.** -/
 theorem corr_layers {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) :
-    ∀ (n d : ℕ), d + n = 12 → ∀ claim, ClaimShape P claim →
+    ∀ (n d : ℕ), d + n = 24 → ∀ claim, ClaimShape P claim →
       Corr (fun a b ↦ a = b ∧ ClaimShape P a) (layersProve col' P (List.range' d n) claim)
         (hLayers P col (List.range' d n) claim)
   | 0, _, _, _, h => corr_ret ⟨rfl, h⟩
@@ -1274,10 +1203,9 @@ end
 /-!
 ## The reduction
 
-`corr_keccak`: on a column `col'` agreeing with `col` on `q_keccak`'s `2^(P + 10)` words and a
+`corr_keccak`: on a column `col'` agreeing with `col` on `q_keccak`'s `2^(P + 9)` words and a
 point `inst` of `P + 4` coordinates, `keccakProve col' P inst output` makes the moves of
-`hKeccak P col inst output`: `committed` from the slot words
-(`committed_eq`), the layers (`corr_layers`), the outputs' opening (`corr_openOut`) and word, the
+`hKeccak P col inst output`: the output-word challenges, the layers (`corr_layers`) and the
 inputs' opening (`corr_input`).
 -/
 
@@ -1287,48 +1215,20 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 variable {P : ℕ} {col' col : ℕ → K}
 
-theorem eqKernel_getD_lt (pt : List E) {w : ℕ} (hw : w < 2 ^ pt.length) :
-    (eqKernel pt).getD w 0 = eqAt pt w := by
-  rw [eqKernel_getD, ite_eq_left hw]
-
-/-- The honest `committed` from the slot words. -/
-theorem committed_eq (hcol : ColAgree P col' col) {inst segment lanesPt : List E}
-    (hi : inst.length = P + 4) (hs : segment.length = 1) (hl : lanesPt.length = 5) :
-    (eqKernel segment).getD 0 0 * sumRange 25 (fun l ↦ (eqKernel lanesPt).getD l 0 *
-      (slotWords col' (P + 4) inst).getD (25 + l) 0) = committedOf P col inst segment lanesPt := by
-  rw [committedOf, eqKernel_getD_lt _ (by rw [hs]; norm_num), sumRange_eq]
-  refine congrArg (eqAt segment 0 * ·) (Finset.sum_congr rfl fun l hl' ↦ ?_)
-  have hl'' := Finset.mem_range.1 hl'
-  rw [eqKernel_getD_lt _ (by rw [hl]; norm_num; omega), slotWords_getD hcol hi (by omega), midMle]
-
-theorem keccakFirstClaim_eq (inst segment lanesPt output : List E) (committed : E) :
-    keccakFirstClaim inst segment lanesPt output committed =
-      firstClaim inst segment lanesPt output committed := rfl
-
 /-- **The reduction makes the moves of `hKeccak`.** -/
 theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.length = P + 4)
     (output : List E) :
     Corr (fun _ _ ↦ True) (keccakProve col' P inst output) (hKeccak P col inst output) := by
   unfold keccakProve hKeccak
-  rw [show LeanVM.Protocol.Compile.grindingBits (keccakSegmentBits + keccakLaneBits) = 0 by decide,
-    keccakSegmentBits_eq,
-    show keccakLaneBits = 5 from rfl]
-  simp only [Script.grindBits, ↓reduceIte, Script.bind_eq, Script.ret_bind, hOpen_eq]
-  refine Corr.bind (fun seg seg' h ↦ ?_) _ _ (corr_sampleN 1)
-  obtain ⟨rfl, hs⟩ := h
-  refine Corr.bind (fun ln ln' h ↦ ?_) _ _ (corr_sampleN 5)
-  obtain ⟨rfl, hl⟩ := h
-  rw [committed_eq hcol hi hs hl, keccakFirstClaim_eq]
-  refine corr_sendE rfl ?_
+  rw [show LeanVM.Protocol.Compile.grindingBits keccakOutputWordBits = 0 by decide,
+    show keccakOutputWordBits = 7 from rfl, List.range_eq_range']
+  simp only [Script.grindBits, ↓reduceIte, Script.bind_eq, Script.ret_bind]
+  refine Corr.bind (fun wp wp' h ↦ ?_) _ _ (corr_sampleN 7)
+  obtain ⟨rfl, -⟩ := h
   refine Corr.bind (fun c c' h ↦ ?_) _ _
-    (corr_layers hcol 12 0 rfl _ (firstClaim_shape _ hi hs))
+    (corr_layers hcol 24 0 rfl _ (firstClaim_shape _ _ hi))
   obtain ⟨rfl, hsh⟩ := h
-  refine Corr.bind (fun x x' h ↦ ?_) _ _ (corr_openOut hcol hi hs hl)
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  have hword : (x.2.pairs.headD (#[], #[])).2.getD 0 0 = Qo (P + 4) col inst x'.1 := by
-    rw [headD_getD, ← h1]; exact tabInv_full (h2.2.2 0 (by norm_num)).2 h4
-  rw [hword]
-  exact corr_sendE rfl (corr_input hcol c hsh _)
+  exact corr_input hcol c hsh
 
 end
 

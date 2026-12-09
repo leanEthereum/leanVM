@@ -21,7 +21,7 @@ import LeanVM.Parameters.Generator
 `vsPiOf rd σ V` reads what `verify_sub` read of the child proof (`Read`: its scalars and its
 openings) off `verify_sub`'s valuation `σ`, the memory `rd` and the
 frame map `V`, choosing nothing and computing no hash: the scalars are the memory's words at
-`stream` (`σ 25`) up to the cursor handed to `open_stacked` (`σ 1989`, found by comparing
+`stream` (`σ 25`) up to the cursor handed to `open_stacked` (`σ 2021`, found by comparing
 `g`-powers, `cursorLen`), then `open_stacked`'s words, and the openings are `open_stacked`'s
 (`open_stacked_osW` at its frame, the specialization read off the dispatch's selector `σ 278`, the
 rate off its selector `σ 66`). `vsBytesOf` is the proof's bytes, `DecodeR.decoderBytes` of them.
@@ -56,7 +56,7 @@ def rateOf (x : E) : ℕ := gIdx 4 x + 1
 
 /-- `open_stacked`'s argument words in `verify_sub`. -/
 def vsOsArgs (σ : Val) : List E :=
-  [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")), σ (.n (val% «verify_sub» "target@136")),
+  [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")), σ (.n (val% «verify_sub» "target@144")),
     σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4")),
     σ (.n (val% «verify_sub» "g_squares"))]
 

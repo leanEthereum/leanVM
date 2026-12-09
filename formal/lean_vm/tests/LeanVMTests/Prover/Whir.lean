@@ -15,12 +15,13 @@ The parts, in order:
 /-!
 ## The executable Keccak prover against the verifier
 
-A toy `q_keccak` of `2^4` steps (`P = 0`, two packs): pseudo-random inputs (slots `0 .. 24`), the
-middle state twelve rounds further (slots `25 .. 49`), zeros above; the output lanes' claims at a
-point are the true ones. The verifier's own program `verifyKeccak` is run against the prover's
-script with fixed challenges (`drive`): every read meets a scalar sent, every challenge is given
-to both, and every check passes. Then the same with a wrong output claim: the verifier rejects.
-Both are runs, compiled (`lake exe test-runs`).
+A toy `q_keccak` of `2^4` steps (`P = 0`, one pack): pseudo-random inputs (slots `0 .. 24`), zeros
+above; the output words' claims at a point (the lanes, then the pieces) are the true ones. The
+verifier's own program `verifyKeccak` is run against the prover's script with fixed challenges
+(`drive`): every read meets a scalar sent, every challenge is given to both, and every check
+passes. Then the same with a wrong lane claim and with wrong piece claims, of the first value and
+of the last: the verifier rejects.
+All are runs, compiled (`lake exe test-runs`).
 -/
 
 namespace LeanVMTests.Prover.Keccak
@@ -47,26 +48,31 @@ def chal (n : ℕ) : E := el (1000 + n)
 def input (x : ℕ) : KeccakState :=
   Vector.ofFn fun l : Fin 25 ↦ (x * 6364136223846793005 + l.val * 1442695040888963407 + 3).toUInt64
 
-/-- The column: inputs, the middle state, zeros. -/
-def qk : Array K := Array.ofFn (n := 2 ^ 10) fun n ↦
+/-- The column: inputs, zeros. -/
+def qk : Array K := Array.ofFn (n := 2 ^ 9) fun n ↦
   let x := n.val % 16
   let o := n.val / 16
-  if o < 25 then K.ofLane (Keccak.lane (input x) o)
-  else if o < 50 then K.ofLane (Keccak.lane (roundsOf 0 12 (input x)) (o - 25)) else 0
+  if o < 25 then K.ofLane (Keccak.lane (input x) o) else 0
 
 def col (n : ℕ) : K := qk.getD n 0
 
 def inst : List E := [el 1, el 2, el 3, el 4]
 
-/-- The output lanes' true claims at `inst`. -/
-def output : List E := (List.range 25).map fun l ↦
-  sumRange 16 fun x ↦ (eqKernel inst).getD x 0 * ofK (K.ofLane (Keccak.lane (keccakF1600 (input x)) l))
+/-- The output words' true claims at `inst`. -/
+def output : List E := (List.range keccakOutputWords).map fun w ↦
+  sumRange 16 fun x ↦ (eqKernel inst).getD x 0 * ofK (K.ofBits (keccakOutputWord (keccakF1600 (input x)) w))
 
 test_runs runs := [
   ("the verifier accepts the honest prover's proof", fun _ ↦
-    (drive chal (verifyKeccak 4 inst output) (keccakProve col 0 inst output) 0).isSome),
-  ("the verifier rejects a wrong output claim", fun _ ↦
-    (drive chal (verifyKeccak 4 inst (output.set 3 0)) (keccakProve col 0 inst (output.set 3 0))
+    (drive chal (verifyKeccak inst output) (keccakProve col 0 inst output) 0).isSome),
+  ("the verifier rejects a wrong lane claim", fun _ ↦
+    (drive chal (verifyKeccak inst (output.set 3 0)) (keccakProve col 0 inst (output.set 3 0))
+      0).isNone),
+  ("the verifier rejects a wrong piece claim", fun _ ↦
+    (drive chal (verifyKeccak inst (output.set 30 0)) (keccakProve col 0 inst (output.set 30 0))
+      0).isNone),
+  ("the verifier rejects a wrong claim on the last value's piece", fun _ ↦
+    (drive chal (verifyKeccak inst (output.set 75 0)) (keccakProve col 0 inst (output.set 75 0))
       0).isNone)]
 
 end LeanVMTests.Prover.Keccak

@@ -28,7 +28,7 @@ jobs:
   # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
   # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
   statement:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -53,6 +53,7 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The statement imports `Std.Data.HashMap` (beside Lean's prelude) and itself, nothing of the proofs or of any library, and
       # `import all` only of its own generated data (`Statement.Data`), read as Lean reads a header.
       - name: Keep the statement apart from the proofs and the libraries
@@ -99,7 +100,7 @@ jobs:
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   common:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -114,8 +115,8 @@ jobs:
             formal/common/.lake
             !formal/common/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/common
@@ -149,7 +150,7 @@ jobs:
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
 
   lean-xmss-formalization:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       # Cheap first pass: the axiom guard in `XmssSecurity.lean` catches a `sorry`
@@ -168,8 +169,8 @@ jobs:
             !formal/lean_xmss/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
       # elaborate the root module and with it the `#guard_msgs` check, and
@@ -210,7 +211,7 @@ jobs:
           path: ${{ runner.temp }}/axioms.txt
 
   lean-sphincs-formalization:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -228,8 +229,8 @@ jobs:
             !formal/lean_sphincs/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sphincs
@@ -272,7 +273,7 @@ jobs:
           path: ${{ runner.temp }}/axioms.txt
 
   lean-da-formalization:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -289,8 +290,8 @@ jobs:
             !formal/lean_da/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Builds the default target, whose root module checks the front-page theorems' axioms with
       # `#guard_msgs`.
       - uses: leanprover/lean-action@v1
@@ -336,8 +337,8 @@ jobs:
   # request is filtered: a push to main always runs it, as a run replaced in the queue (`concurrency`) may have held
   # the change, and the diff from `github.event.before` would not show it (#892).
   lean-vm-changes:
-    # On `h1` like the job it gates, which then waits on no other runner's queue.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
+    # On `lean-ax162` like the job it gates, which then waits on no other runner's queue.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
@@ -350,8 +351,9 @@ jobs:
             echo changed=true >> "$GITHUB_OUTPUT"
           # `LeanVM.lean` proves `Statement.Theorems` with the other projects' end theorems, so it
           # builds all of them.
-          elif git diff --name-only "$BASE" HEAD -- formal crates guests Cargo.toml Cargo.lock .cargo/config.toml \
-              .github/workflows/lean.yml | grep -q .; then
+          # `formal/elf` and `formal/lean_sig_asm` are no project's dependency here (`sig-asm-proofs.yml` checks them).
+          elif git diff --name-only "$BASE" HEAD -- formal ':!formal/elf' ':!formal/lean_sig_asm' crates guests \
+              Cargo.toml Cargo.lock .cargo/config.toml .github/workflows/lean.yml | grep -q .; then
             echo changed=true >> "$GITHUB_OUTPUT"
           else
             echo changed=false >> "$GITHUB_OUTPUT"
@@ -360,9 +362,9 @@ jobs:
   lean-vm-formalization:
     needs: lean-vm-changes
     if: needs.lean-vm-changes.outputs.changed == 'true'
-    # On the self-hosted runner `h1` (a VM per job, one job at a time), except a pull request from a fork, which
+    # On the self-hosted runner `lean-ax162`, except a pull request from a fork, which
     # stays on GitHub's. The line is a convenience: a fork's pull request runs nothing before a maintainer approves.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     # A build from a cold cache is several CPU-hours of kernel checks, on the runner's cores.
     timeout-minutes: 360
     defaults:
@@ -372,13 +374,14 @@ jobs:
       - uses: actions/checkout@v4
       # The Lake builds stay on a disk of the self-hosted runner (`/cache`), as the last successful run of this job
       # on `main` left them: GitHub's cache is too small to hold them. This job builds on a private copy of that
-      # disk, and the runner keeps the copy only of such a run. A toolchain or a manifest has builds of its own.
+      # disk, and the runner keeps the copy only of such a run. A toolchain, a manifest or the lakefile of a project
+      # this job builds has builds of its own.
       # A pull request from a fork runs on GitHub's runners, where it builds from nothing.
       - name: Use the runner's Lake builds
         if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         env:
-          KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}
+          KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/lean_vm/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/lean_xmss/lakefile.*', 'formal/lean_sphincs/lakefile.*', 'formal/lean_da/lakefile.*') }}
         run: |
           [ -d /cache ] || exit 0
           sudo find /cache -mindepth 1 -maxdepth 1 ! -name "$KEY" ! -name lost+found -exec rm -rf {} +
@@ -466,3 +469,8 @@ jobs:
           name: lean-vm-build-profile-${{ github.run_attempt }}
           path: ${{ runner.temp }}/lean-vm-profile/
           if-no-files-found: ignore
+
+  # The machine-code proofs of the functions that the signature verifiers share (`formal/elf`, `formal/lean_sig_asm`):
+  # their build and every check of it, in their own workflow. The job id names the required check.
+  lean-sig-asm-formalization:
+    uses: ./.github/workflows/sig-asm-proofs.yml

@@ -45,7 +45,7 @@ In parts:
 section
 
 /-!
-A hash output as its low 128 bits (the digest the scheme keeps) and its unused high bits
+A hash output as its low 144 bits (the digest the scheme keeps) and its unused high bits
 (`combine`, `split_combine`, `combine_split`), so a sampled output can be split without losing the
 part the adversary sees. Adapted from leanVM's OtsPrefixOracle.
 -/
@@ -161,7 +161,7 @@ variable [Params]
 open Concrete
 
 attribute [local instance] Classical.propDecidable
-attribute [local irreducible] encodingAttemptLimit Seeded.treePath Seeded.forsNode chainWalk
+attribute [local irreducible] encodingAttemptLimit Seeded.treePath Seeded.forsNode chainWalk TargetSum.decodeDigest
 
 /-- The actual least successful encoding search; its counter remains a 32-bit value. -/
 noncomputable def firstEncoding (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -286,7 +286,7 @@ open Concrete Completeness
 attribute [local instance] Classical.propDecidable
 
 def atFields (parameter : PublicParameter) (input : HashInput) (fields : TweakFields) : Prop :=
-  ∃ payload, input = bytesLE 16 parameter ++ fieldBytes fields ++ payload
+  ∃ payload, input = bytesLE 18 parameter ++ fieldBytes fields ++ payload
 
 theorem atFields_unique (parameter : PublicParameter) (input : HashInput)
     {left right : TweakFields} (hl : atFields parameter input left)
@@ -380,7 +380,7 @@ def canonicalGraphInput (parameter : PublicParameter)
     (ftsSecret : ForsSecrets)
     (position : Position) (labels : CanonicalGraphLabels) : HashInput :=
   tweakableHashInput parameter position.domain
-    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE 16))
+    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE 18))
 
 variable (parameter : PublicParameter)
   (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
@@ -399,7 +399,7 @@ theorem canonicalGraphInput_congr (position : Position) (left right : CanonicalG
       canonicalGraphInput parameter otsSecret ftsSecret position right := by
   have hmap := List.map_congr_left hchildren
   apply congrArg (fun values : List Digest =>
-    tweakableHashInput parameter position.domain (values.flatMap (bytesLE 16)))
+    tweakableHashInput parameter position.domain (values.flatMap (bytesLE 18)))
   cases position <;> simp only [canonicalGraphSlots] <;>
     first | exact hmap | (split_ifs <;> first | rfl | exact hmap)
 
@@ -454,7 +454,7 @@ open Concrete Completeness Prefix
 
 attribute [local irreducible] firstEncoding encodingAttemptLimit Seeded.forsKey
 
-def dummyWord : Encoding := fun _ => ⟨2, by decide⟩
+def dummyWord : Encoding := fun i => ⟨if i.val = 0 then 0 else 2, by split <;> decide⟩
 
 theorem dummyWord_valid : TargetSum.Valid dummyWord := by decide
 
@@ -522,10 +522,10 @@ theorem same_word_target (message : HashInput) (counter : Counter)
     (target_decodes f parameter lay tree leaf referenceMessage)
 
 /-- One target per encoding tweak; the canonical successful input is its only exemption. The
-message has 16 bytes, as every verifier's: this keeps the input away from the message-digest
-inputs, which only a 32-byte message could spell. -/
+message has 18 bytes, as every verifier's: this keeps the input away from the message-digest
+inputs, which only a 36-byte message could spell. -/
 def EncodingMatch (trace : List HashInput) : Prop :=
-  ∃ message counter, message.length = 16 ∧
+  ∃ message counter, message.length = 18 ∧
     exemptInput f parameter lay tree leaf referenceMessage ≠
       some (Wots.encodingInput parameter lay tree leaf message counter) ∧
     Wots.encodingInput parameter lay tree leaf message counter ∈ trace ∧
@@ -535,7 +535,7 @@ def EncodingMatch (trace : List HashInput) : Prop :=
 /-- This classification needs no successful honest signature or counter at the leaf. If
 canonical encoding exhausts, recovering the dummy word instead supplies an encoding match. -/
 theorem otsLeaf_classification (secret : ChainIndex → Digest) (message : HashInput)
-    (hmessage : message.length = 16) (counter : Counter) (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
+    (hmessage : message.length = 18) (counter : Counter) (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hencode : evalWithAnswerFn f (encode parameter lay tree leaf message counter :
       OracleComp HashSpec (Option Encoding)) = some candidate)
     (hrun : ContainsRun f trace (otsLeaf parameter lay tree leaf message counter values))
@@ -615,7 +615,7 @@ end
 /-! Reveal/guess experiments on independently sampled candidate digest coordinates. The exposed
 coordinates form a knowledge cache and `completion` samples the others uniformly; revealing a
 coordinate commutes with that sampling, and one guessed value at an unexposed coordinate has exact
-probability `2^-128`. This is exact uniform completion of the exposed cache, rather than an
+probability `2^-144`. This is exact uniform completion of the exposed cache, rather than an
 assumption that a coordinate stays uniform after conditioning on earlier failed guesses. -/
 
 open OracleComp OracleSpec ENNReal
@@ -664,10 +664,10 @@ theorem completion_reveal {α : Type} (known : Knowledge ι) (coordinate : ι)
       simp only [continuation, heq, tableExtending, hc, Function.update_self, Option.getD_none,
         EvalDistEq.refl]
 
-/-- One guessed value at an unexposed coordinate has exact probability 2^-128. -/
+/-- One guessed value at an unexposed coordinate has exact probability 2^-144. -/
 theorem completion_guess (known : Knowledge ι) (coordinate : ι) (value : Digest)
     (hunknown : known coordinate = none) :
-    Pr{let table ← completion known}[table coordinate = value] = 1 / (2 : ℝ≥0∞) ^ 128 := by
+    Pr{let table ← completion known}[table coordinate = value] = 1 / (2 : ℝ≥0∞) ^ 144 := by
   rw [completion, prEvent_map]
   change Pr{let table ← ($ᵗ (ι → Digest) : ProbComp (ι → Digest))}[(known coordinate).getD (table coordinate) = value] = _
   simp only [hunknown, Option.getD_none]
@@ -682,7 +682,7 @@ theorem completion_guess (known : Knowledge ι) (coordinate : ι) (value : Diges
   have h2 := hdist.prEvent_eq (· = value)
   simp only [prEvent_map] at h2
   rw [h2, SampleableType.prEvent_uniformSample_eq_singleton]
-  rw [show Fintype.card Digest = 2 ^ 128 by simp [digestBits], Nat.cast_pow, Nat.cast_ofNat]
+  rw [show Fintype.card Digest = 2 ^ 144 by simp [digestBits], Nat.cast_pow, Nat.cast_ofNat]
   simp only [one_div]
 
 end FORS.Security.HiddenReveal
@@ -949,9 +949,9 @@ end
 
 set_option backward.isDefEq.respectTransparency false
 
-/-! Every hash input of the honest algorithms and of the verifier has at most 2084 bytes (the largest,
-`T_k` of 64 FORS roots, has 1072). Longer adversarial inputs never meet honest work, which lets them
-be simulated privately. -/
+/-! Every hash input of the honest algorithms and of the verifier has at most 2086 bytes (the largest,
+a one-time leaf of 72 chain ends, has 1346). Longer adversarial inputs never meet honest work, which
+lets them be simulated privately. -/
 
 open OracleComp OracleSpec
 
@@ -963,9 +963,9 @@ open Concrete
 
 attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
-/-- A bound on the honest inputs: 16 parameter bytes, 32 address bytes and a payload of at most 2036
+/-- A bound on the honest inputs: 18 parameter bytes, 32 address bytes and a payload of at most 2036
 bytes. -/
-def bound : Nat := 2084
+def bound : Nat := 2086
 
 def IsShort (input : HashInput) : Prop := input.length ≤ bound
 
@@ -1047,7 +1047,7 @@ theorem Only.leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIn
     Only (Concrete.leafHash parameter lay tree leaf endpoints : OracleComp HashSpec Digest) :=
   Only.tweakableHash _ _ _ (by rw [leafPayload_length]; omega)
 
-/-- A layer's message is at most 1024 bytes (it is a 16-byte root). -/
+/-- A layer's message is at most 1024 bytes (it is an 18-byte root). -/
 def ShortMessage (message : HashInput) : Prop := message.length ≤ 1024
 
 theorem shortMessage_root (root : Digest) : ShortMessage (rootPayload root) := by
@@ -1434,12 +1434,12 @@ end
 Seed-independent prepared key material and its exact full-output oracle programming interface.
 
 A *secret* is the start of one WOTS+C chain, the secret of one FORS leaf or a surrogate; each is one
-derivation, the first 16 bytes (`truncateHash`) of one hash of `SK.seed` at `PK.seed`. Besides the
+derivation, the first 18 bytes (`truncateHash`) of one hash of `SK.seed` at `PK.seed`. Besides the
 secrets the seed gives two unaddressed hashes of `leanSPHINCS || SK.seed || d`: `PK.seed`, the first
-16 bytes at `d = 0`, and `SK.prf`, the whole output at `d = 1`, which keys the randomizers.
+18 bytes at `d = 0`, and `SK.prf`, the whole output at `d = 1`, which keys the randomizers.
 
 The material holds the two key-seed outputs and one 256-bit value per secret: the full answers of
-the programmed entries, including the high 128 bits that honest derivation discards. Only the
+the programmed entries, including the high 112 bits that honest derivation discards. Only the
 secrets' entries depend on the public parameter, the truncated parameter output. This module
 defines and verifies the programming operation. It does not assume that an existing honest-game
 cache is independent of the master seed or already has the prepared distribution.
@@ -2083,7 +2083,7 @@ section
 
 /-! Exact hash-call counts (`hashCalls`) of the honest seeded computations on a fixed answer
 function: wrappers, chains, one-time keys and tree nodes. Every chain start is one `PRF`: a one-time
-key costs `64 + 64 · 3 = 256` calls. -/
+key costs `72 + 72 · 3 = 288` calls. -/
 
 open OracleComp OracleSpec
 
@@ -2149,19 +2149,19 @@ theorem hashCalls_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicParam
   | succ steps ih =>
       rw [chainWalk, hashCalls_bind, dite_eq_left (by omega), hashCalls_tweakableHash, ih _ _ (by omega)]
 
-/-- The 64 chain starts of a one-time key cost 64 seed derivations. -/
+/-- The 72 chain starts of a one-time key cost 72 seed derivations. -/
 theorem hashCalls_otsSecrets (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (seed : MasterSeed) :
     hashCalls f (Seeded.otsSecrets parameter lay tree leaf seed :
-      OracleComp HashSpec (ChainIndex → Digest)) = 64 := by
+      OracleComp HashSpec (ChainIndex → Digest)) = 72 := by
   simp only [Seeded.otsSecrets, hashCalls_sequenceFin, hashCalls_deriveKey]
   decide
 
-/-- A one-time key costs `64 + 64 · 3 = 256` calls. -/
+/-- A one-time key costs `72 + 72 · 3 = 288` calls. -/
 theorem hashCalls_oneTimePublicKey (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (seed : MasterSeed) :
     hashCalls f (Seeded.oneTimePublicKey parameter lay tree leaf seed :
-      OracleComp HashSpec (ChainIndex → Digest)) = 256 := by
+      OracleComp HashSpec (ChainIndex → Digest)) = 288 := by
   simp only [Seeded.oneTimePublicKey, hashCalls_sequenceFin, hashCalls_bind, hashCalls_otsSecrets]
   have walk (chain : ChainIndex) (value : Digest) :
       hashCalls f (chainWalk parameter lay tree leaf chain 0 (chainLength - 1) value :
@@ -2173,7 +2173,7 @@ theorem hashCalls_oneTimePublicKey (f : QueryImpl HashSpec Id) (parameter : Publ
 theorem hashCalls_treeNode (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (seed : MasterSeed) (level nodeIdx : Nat) :
     hashCalls f (Seeded.treeNode parameter lay tree seed level nodeIdx : OracleComp HashSpec Digest) =
-      258 * 2 ^ level - 1 := by
+      290 * 2 ^ level - 1 := by
   induction level generalizing nodeIdx with
   | zero => simp [Seeded.treeNode, hashCalls_bind, hashCalls_oneTimePublicKey, leafHash]
   | succ level ih =>
@@ -2237,8 +2237,8 @@ end
 section
 
 /-! The exact hash cost of key generation: `PK.seed`, `SK.prf`, the top layer's kept subtree and its
-surrogate spine, `258 · 2^k + 1 + 2 (h_top - k)` calls with `k = keptHeight topLayer`
-(`258 · 2^h_top + 1` for a full key). -/
+surrogate spine, `290 · 2^k + 1 + 2 (h_top - k)` calls with `k = keptHeight topLayer`
+(`290 · 2^h_top + 1` for a full key). -/
 
 open OracleComp OracleSpec
 
@@ -2254,7 +2254,7 @@ theorem hashCalls_spineNode (f : QueryImpl HashSpec Id) (parameter : PublicParam
     (lay : Layer) (tree : TreeIndex) (seed : MasterSeed) (steps : Nat)
     (hsteps : steps ≤ layerHeight lay - keptHeight lay) :
     hashCalls f (Seeded.spineNode parameter lay tree seed steps : OracleComp HashSpec Digest) =
-      (258 * 2 ^ keptHeight lay - 1) + 2 * steps := by
+      (290 * 2 ^ keptHeight lay - 1) + 2 * steps := by
   induction steps with
   | zero => simp only [Seeded.spineNode, hashCalls_treeNode, Nat.mul_zero, Nat.add_zero]
   | succ steps ih =>
@@ -2269,13 +2269,13 @@ theorem hashCalls_spineNode (f : QueryImpl HashSpec Id) (parameter : PublicParam
 theorem hashCalls_treeRoot (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (seed : MasterSeed) :
     hashCalls f (Seeded.treeRoot parameter lay tree seed : OracleComp HashSpec Digest) =
-      (258 * 2 ^ keptHeight lay - 1) + 2 * (layerHeight lay - keptHeight lay) := by
+      (290 * 2 ^ keptHeight lay - 1) + 2 * (layerHeight lay - keptHeight lay) := by
   rw [Seeded.treeRoot, hashCalls_spineNode f _ _ _ seed _ (le_refl _)]
 
 /-- The hash calls of key generation: `PK.seed`, `SK.prf`, the top layer's kept subtree and its
 surrogate spine. -/
 def keygenHashCost : Nat :=
-  258 * 2 ^ keptHeight topLayer + 1 + 2 * (layerHeight topLayer - keptHeight topLayer)
+  290 * 2 ^ keptHeight topLayer + 1 + 2 * (layerHeight topLayer - keptHeight topLayer)
 
 theorem hashCalls_keygenFromSeed (f : QueryImpl HashSpec Id) (seed : MasterSeed) :
     hashCalls f (Seeded.keygenFromSeed seed) = keygenHashCost := by
@@ -2642,18 +2642,18 @@ theorem boundaryPosition_value (parameter : PublicParameter) (surrogates : Fin m
   simp only [boundaryPosition, boundary, Nat.sub_add_cancel hpositive, level.isLt,
     ↓reduceDIte, hlay, htree, hlower, and_self, ↓reduceIte]
 
-/-- Full outputs at the boundary retain exactly the seed-derived low 128 bits. -/
+/-- Full outputs at the boundary retain exactly the seed-derived low 144 bits. -/
 def initialLabels (parameter : PublicParameter) (surrogates : Fin maxLayerHeight → Digest) :
     CanonicalGraphLabels := fun position =>
   match boundary parameter surrogates position with
   | none => 0
-  | some value => (0 : BitVec 128) ++ value
+  | some value => (0 : BitVec 112) ++ value
 
 theorem initialLabels_boundary (parameter : PublicParameter) (surrogates : Fin maxLayerHeight → Digest)
     (position : Position) (value : Digest) (hboundary : boundary parameter surrogates position = some value) :
     truncateHash (initialLabels parameter surrogates position) = value := by
   simp only [initialLabels, hboundary]
-  change ((0 : BitVec 128) ++ value).extractLsb' 0 128 = value
+  change ((0 : BitVec 112) ++ value).extractLsb' 0 144 = value
   exact BitVec.extractLsb'_append_eq_right
 
 /-- The precise address extracted from an outside-subtree forgery has one surrogate target
@@ -2789,7 +2789,7 @@ theorem leaf_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 16))
+  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 18))
   apply congrArg List.ofFn
   funext chain
   simp only [Function.comp_apply]
@@ -3097,7 +3097,7 @@ theorem chain_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (.chain lay tree leaf chain step) labels =
     tweakableHashInput parameter (.chain lay tree leaf chain step)
-      (bytesLE 16 (Chain.honestChain f parameter lay tree leaf chain
+      (bytesLE 18 (Chain.honestChain f parameter lay tree leaf chain
         (otsSecrets f parameter seed lay tree leaf chain) step.val)) := by
   obtain ⟨step, hstep⟩ := step
   cases step with
@@ -3350,7 +3350,7 @@ theorem fleaf_input (leaf : FLeaf) :
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (.fleaf index κ leaf) labels =
     tweakableHashInput parameter (.forsLeaf index κ leaf)
-      (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed leaf)) := by
+      (bytesLE 18 (Completeness.forsSecretValue f parameter index κ seed leaf)) := by
   simp only [canonicalGraphInput, canonicalGraphSlots, Position.domain, ftsSecrets,
     List.flatMap_cons, List.flatMap_nil, List.append_nil]
 
@@ -3415,7 +3415,7 @@ theorem fors_key_value :
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn, rootsPayload]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 16))
+  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 18))
   apply congrArg List.ofFn
   funext κ'
   simp only [Function.comp_apply, Completeness.rootValue]
@@ -3868,7 +3868,7 @@ def candidateActive (parameter : PublicParameter) (address : Address) : Prop :=
   PrunedGraph.active parameter address.position
 
 def input (parameter : PublicParameter) (query : Address × Digest) : HashInput :=
-  tweakableHashInput parameter query.1.position.domain (bytesLE 16 query.2)
+  tweakableHashInput parameter query.1.position.domain (bytesLE 18 query.2)
 
 theorem input_injective (parameter : PublicParameter) : Function.Injective (input parameter) := by
   intro left right heq
@@ -4089,7 +4089,7 @@ end
 
 /-! Exact independent-coordinate decomposition of the material secret table and the graph's
 full-output labels. Every hidden digest is extracted from a distinct actual sampled answer;
-the other 128 bits and all unselected answers remain explicit independent residual data. -/
+the other 112 bits and all unselected answers remain explicit independent residual data. -/
 
 open OracleComp OracleSpec
 namespace FORS.Security.HiddenGraph
@@ -4105,7 +4105,7 @@ noncomputable opaque sampleCellFintype : Fintype SampleCell := inferInstance
 noncomputable local instance : Fintype SampleCell := sampleCellFintype
 noncomputable local instance : DecidableEq SampleCell := Classical.decEq _
 
-/-- The sampled full answer containing each hidden 128-bit coordinate. -/
+/-- The sampled full answer containing each hidden 144-bit coordinate. -/
 def coordinateCell : Coordinate → SampleCell
   | .chain lay tree leaf chainIdx position =>
       if _ : position.val = 0 then .inl (.inl (lay, tree, leaf, chainIdx))
@@ -4675,7 +4675,7 @@ def treeOpenCost : Nat :=
 /-- The cost of the authentication path of a layer: kept nodes below `keptHeight`, one derivation
 per surrogate above. -/
 def treePathCost (lay : Layer) : Nat :=
-  ∑ level : Fin (layerHeight lay), if level.val < keptHeight lay then 258 * 2 ^ level.val - 1 else 1
+  ∑ level : Fin (layerHeight lay), if level.val < keptHeight lay then 290 * 2 ^ level.val - 1 else 1
 
 /-- The cost of recovering the FORS public key from an opening: each tree's leaf and its `a` path
 nodes, then `T_k`. -/
@@ -4683,7 +4683,7 @@ def forsRecoverCost : Nat := forsTrees * (1 + forsHeight) + 1
 
 /-- The cost of recovering a layer's root below the top layer, which the layer above signs: the
 one-time leaf and the fold up the layer's tree. The top layer's root is never recomputed. -/
-def recoverCost (lay : Layer) : Nat := if lay.val = 0 then 0 else 66 + layerHeight lay
+def recoverCost (lay : Layer) : Nat := if lay.val = 0 then 0 else 76 + layerHeight lay
 
 end FORS.Security.GraphView
 end

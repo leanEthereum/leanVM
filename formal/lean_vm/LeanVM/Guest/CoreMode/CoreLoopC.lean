@@ -903,7 +903,7 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
   · -- the next iteration's entry facts: the tail call's preconditions
     have hreq := hrw0 (pre ++ evs ++ [Ev.inK c]) (.call Cf.fn.id args []) (cs.map Ev.atom)
       (by rw [heq]; simp)
-    have hreq := callReq_pre hok.ders hreq
+    have hreq := callReq_pre_nil hok.ders hreq
     have hreqS := hreq.2.1
     have hreqP := hreq.2.2
     have hga : gargsW Cf.H σ0 Cf.fn.id args = ownG Cf.H.sig σ0 :=
@@ -1316,7 +1316,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
             rw [hwsE b (by omega), List.map_append, slotW_lt (by simpa using hb')]) hentry.w hm'
         have hW1 : ∀ x, WrittenC Cf.sigOf Cf.H rd σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x :=
           fun x hx ↦ (hWs1 x hx).mono hle'
-        obtain ⟨hgl, ⟨hrpre, hrpreR⟩, hrptr⟩ := callReq_pre hok.ders hreq
+        obtain ⟨hgl, ⟨hrpre, hrpreR⟩, hrptr⟩ := callReq_pre_nil hok.ders hreq
         have hga : gargsW Cf.H σ0 f args = [] := by
           rw [← List.length_eq_zero_iff]
           simp only [gargsW, List.length_map, hgl]
@@ -1410,7 +1410,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
           · cases hrq
       -- a callee naming ghosts: the caller's cells at its pointer bases (`hpBs`), as the function route's
       exact entry_fitB hκ hf' (Mem.le_trans hm.le hle') (hU s _ s1 s' hYs (by rw [hpc]; exact hK.ops i hi) he1 hm e')
-        hentry hwsE hk1 hG1 hentw hσ0 hok.pows hok.top hb hh0 hrd (FitB.of_ok hfit) hpa (callReq_pre hok.ders hreq)
+        hentry hwsE hk1 hG1 hentw hσ0 hok.pows hok.top hb hh0 hrd (FitB.of_ok hfit) hpa (callReq_pre_nil hok.ders hreq)
         (fun x hx ↦ (hWs1 x hx).mono hle')
         (fun q hq ↦ ⟨idxPowC_rep hok.pows hok.top hb hh0 hσ0.par hxw (hσ0.res hxw) (Bool.and_eq_true_iff.mp (hpwR q hq)).1,
           idxPowC_rep hok.pows hok.top hb hh0 hσ0.par hxw (hσ0.res hxw) (Bool.and_eq_true_iff.mp (hpwR q hq)).2⟩)

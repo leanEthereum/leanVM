@@ -729,15 +729,19 @@ def word_nf(body, k, n):
     return heapc.cmul(word_nf(body, k - 1, a[2]), word_nf(body, k - 1, a[3]))
 
 
-def ghost_w(body, ks, p):
-    """`CoreMode.ghostW`: a callee's ghost word at a call on the argument values `ks`, of its pointer base `p`."""
+def ghost_w(body, ks, p, ders=()):
+    """`CoreMode.ghostW`: a callee's ghost word at a call on the argument values `ks`, of its pointer base `p`: the
+    value a top-level `load` names (`hp_val_s`), else the word at the cell `[arg]·g^d`, `DB + k` for `ders[k]`."""
     q, d = p
     if q == 1:
         return (((d - 2, 1),), 0)
     if q - 2 >= len(ks):
         return None
     n = hp_val_s(body, ks[q - 2], d)
-    return word_nf(body, WORD_FUEL, n) if n is not None else None
+    if n is not None:
+        return word_nf(body, WORD_FUEL, n)
+    c = I.mk(((ks[q - 2], 1),), d)
+    return (((I.DB + list(ders).index(c), 1),), 0) if c in ders else None
 
 
 def top_sels(body):
@@ -843,12 +847,10 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
             else:
                 h = callee_sig(Gf, len(args), nr, postq=True)
             for a in h.ghosts:
-                # the caller's cells, its own parameters' entry cells; the words at an argument's cells, values a
-                # top-level `load` names (`CoreMode.hpArgOk`)
+                # the caller's cells, its own parameters' entry cells (`CoreMode.hpArgOk`); the words at an argument's
+                # cells are a top-level `load`'s values or words at cells (`ghostW`)
                 if a[0] == 'hp1' and not (2 <= a[1] and a[1] - 2 < np and a[1] < 2 ** 28 and a[1] in G['entry']):
                     raise No('callee caller cell')
-                if a[0] == 'hpw' and hp_val_s(body, args[a[1] - 2], a[2]) is None:
-                    raise No('callee argument word')
             exp_bounds(h, args, body, np, exp_cells(G), k, arg_res)
             if f in cs and cs[f].key() != h.key():
                 raise No('callee arity')
@@ -895,7 +897,7 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
     for g, ks, ms in H.gargs:
         Gf = S.get(STABLE.get(g, g)) or S.get(g)
         if Gf is not None and not any(f == g for f, _, _ in hcs) and \
-                [tuple(m) if m is not None else None for m in ms] != [ghost_w(body, ks, p) for p in hp_bs(Gf)]:
+                [tuple(m) if m is not None else None for m in ms] != [ghost_w(body, ks, p, H.ders) for p in hp_bs(Gf)]:
             raise No('callee ghost words')
     # the selectors' `sel` residuals giving the own guarantees' bounds exponents (`CoreMode.expI`'s `expRes`)
     for x, m in sorted(own.expRes):

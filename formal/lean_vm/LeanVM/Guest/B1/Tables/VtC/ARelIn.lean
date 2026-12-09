@@ -136,7 +136,7 @@ end LeanVM.Guest.B1.Tables
 /-!
 # `eq_prefix_chain`, loading from a region
 
-`eq_prefix_chain_relIn`: on `count_g = g^n`, `n ≤ 40`, it dispatches to `eq_prefix_run__L{n}`,
+`eq_prefix_chain_relIn`: on `count_g = g^n`, `n ≤ 34`, it dispatches to `eq_prefix_run__L{n}`,
 which loads from `R` when the chain's `n + 1` words and `a`'s and `b1`'s `n` lie in `R`
 (`eq_prefix_run_relIn`); it loads nothing itself.
 -/
@@ -150,7 +150,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- `eq_prefix_chain`'s statements before its `ret`. -/
 def epcPre : List Stmt :=
-  [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 40) 0)),
+  [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 34) 0)),
     .atom (.rangeCheck (.n (val% «eq_prefix_chain» "count_g")) (.n (val% «eq_prefix_chain» "s0#1")) (.n (val% «eq_prefix_chain» "s0#2")) (.n (val% «eq_prefix_chain» "s0#3")) (.n (val% «eq_prefix_chain» "s0#0"))),
     .dispatch (.n (val% «eq_prefix_chain» "count_g")) eqPrefixRunNames [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")]]
 
@@ -161,7 +161,7 @@ theorem epc_flat : epcPre.all Stmt.flat = true := by decide +kernel
 
 /-- **`eq_prefix_chain` loads from `R`.** -/
 theorem eq_prefix_chain_relIn {rd : Reader} {R : ℕ → Prop} {chain seed a b1 : E} {n : ℕ}
-    (hn : n ≤ 40) {rets : List E} (hc : PtrIn R chain (n + 1)) (ha : PtrIn R a n)
+    (hn : n ≤ 34) {rets : List E} (hc : PtrIn R chain (n + 1)) (ha : PtrIn R a n)
     (hb : PtrIn R b1 n)
     (h : coreProgram.Rel rd fn_idx% «eq_prefix_chain» [chain, seed, a, b1, gen ^ n] rets) :
     coreProgram.RelIn rd R fn_idx% «eq_prefix_chain» [chain, seed, a, b1, gen ^ n] rets := by
@@ -173,7 +173,7 @@ theorem eq_prefix_chain_relIn {rd : Reader} {R : ℕ → Prop} {chain seed a b1 
   simp only [epcPre, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
     List.map_cons, List.map_nil] at hh
   obtain ⟨-, -, ⟨j, hj, hx, hcall⟩, -⟩ := hh
-  have hlen : eqPrefixRunNames.length = 41 := rfl
+  have hlen : eqPrefixRunNames.length = 35 := rfl
   have hjn : j = n := by
     rw [p4, gen_pow_eq_ofK] at hx
     exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
@@ -698,46 +698,48 @@ theorem vt_loop_up (I : VtIn H B w rd) (h : VSH (coreProgram.Rel rd) rd σv loop
   have hc := h.2 hne
   have e2500 := vt_e2500 I
   have e2597 : σv (.n (val% «verify_tables» "s73#1")) = 1 + gen ^ H.n := by
-    rw [vt_add (d := 2323) (x := 2322) (y := 2240) (vt_mem_at 2352 _ (by decide +kernel)),
-      vt_const (vt_mem_at 2351 (.atom (.const (.n (val% «verify_tables» "s73#0")) (word 1 0))) (by decide +kernel)),
+    rw [vt_add (d := val% «verify_tables» "s73#1") (x := val% «verify_tables» "s73#0") (y := val% «verify_tables» "g_zc_n")
+        (vt_mem_at (pos% «verify_tables» "s73#1") _ (by decide +kernel)),
+      vt_const (vt_mem_at (pos% «verify_tables» "s73#0") (.atom (.const (.n (val% «verify_tables» "s73#0")) (word 1 0))) (by decide +kernel)),
       word_one, e2500]
   have e2598 : σv (.n (val% «verify_tables» "s73#2")) = gen ^ 0 := by
-    rw [vt_const (vt_mem_at 2353 (.atom (.const (.n (val% «verify_tables» "s73#2")) (word 1 0))) (by decide +kernel)),
+    rw [vt_const (vt_mem_at (pos% «verify_tables» "s73#2") (.atom (.const (.n (val% «verify_tables» "s73#2")) (word 1 0))) (by decide +kernel)),
       word_one, pow_zero]
   have hK : 0 < H.n := by
     rcases Nat.eq_zero_or_pos H.n with h0 | h0
     · exact absurd (by rw [e2597, h0, pow_zero]; exact CharTwo.add_self_eq_zero 1) hne
     · exact h0
-  have a2589 : σv (.n (val% «verify_tables» "zc_rounds")) = w 2316 := vt_alloc' (by unfold vtAllocVars; simp)
-  have a2592 : σv (.n (val% «verify_tables» "zc_cprod")) = w 2317 := vt_alloc' (by unfold vtAllocVars; simp)
-  have a2635 : σv (.n (val% «verify_tables» "zc_rk")) = w 2321 := vt_alloc' (by unfold vtAllocVars; simp)
+  have a2589 : σv (.n (val% «verify_tables» "zc_rounds")) = w (val% «verify_tables» "zc_rounds") := vt_alloc' (by unfold vtAllocVars; simp)
+  have a2592 : σv (.n (val% «verify_tables» "zc_cprod")) = w (val% «verify_tables» "zc_cprod") := vt_alloc' (by unfold vtAllocVars; simp)
+  have a2635 : σv (.n (val% «verify_tables» "zc_rk")) = w (val% «verify_tables» "zc_rk") := vt_alloc' (by unfold vtAllocVars; simp)
   simp only [List.map_cons, List.map_nil] at hc ⊢
   rw [e2598, e2500, a2589, a2592, a2635] at hc ⊢
   obtain ⟨d, hd⟩ := hc
   -- the rounds' cursor words
-  have hR : ReadsAt rd (w 2316)
-      (zcRoundsW H.cap0 H.target (ofK (addressOfIndex B.cur) * gen ^ 13 * gen) H.xsR H.n) := by
+  have hR : ReadsAt rd (w (val% «verify_tables» "zc_rounds"))
+      (zcRoundsW H.cap0 H.target (ofK (addressOfIndex B.cur) * gen ^ 13 * gen ^ 2) H.xsR H.n) := by
     have := vt_own_reads I.hm I.hw (j := 118 + 0) (by norm_num)
-    rw [ownW_getD_Z H B (k := 0) (by norm_num), show vtAllocVars.getD (118 + 0) 0 = 2316 by decide]
+    rw [ownW_getD_Z H B (k := 0) (by norm_num), show vtAllocVars.getD (118 + 0) 0 = val% «verify_tables» "zc_rounds" by decide]
       at this
     simp only [List.getD_cons_zero] at this
     have hn := vt_nμ I
     have hμ : H.μ < 33 := I.hs.hμ33
     exact tbReads_unpad this (by rw [zcRoundsW_len (cap0_length H)]; omega)
-  have hcur : ∀ k < H.n, ∀ c, LoadHolds rd (w 2316 * gen ^ (7 * k)) 5 c →
+  have hcur : ∀ k < H.n, ∀ c, LoadHolds rd (w (val% «verify_tables» "zc_rounds") * gen ^ (7 * k)) 5 c →
       PtrIn (H.reg B) c 3 := by
     intro k hk c hcl
     have r := zcRoundsW_reads (cap0_length H) hR k hk.le
     have hl5 := cap0_length H
     have l5 := tb_load_of r (k := 5) (by simp [zcRecW_len hl5])
     rw [zcRecW, List.getD_append_right _ _ _ _ (by simp [zcRec_len hl5]), zcRec_len hl5] at l5
-    have e : c = ofK (addressOfIndex B.cur) * gen ^ (14 + 3 * k) := by
+    have e : c = ofK (addressOfIndex B.cur) * gen ^ (15 + 3 * k) := by
       rw [Option.some.inj (hcl.2.symm.trans l5.2)]
       simp only [Nat.sub_self, List.getD_cons_zero]
       ring
     rw [e]
-    have hcl' : 14 + 3 * k + 3 ≤ H.curW.length := by
-      simp only [VtHonest.curW, List.length_append, I.ok.hx4, I.ok.hbcW, I.ok.hxR]; omega
+    have hcl' : 15 + 3 * k + 3 ≤ H.curW.length := by
+      simp only [VtHonest.curW, List.length_append, I.ok.hx4, I.ok.hbcW, I.ok.hxR,
+        List.length_singleton]; omega
     exact ptr_lin (q := (B.cur, H.curW)) (by simp [VtHonest.linL]) hcl'
   have hn33 := vt_nμ I
   have hμ33 : H.μ < 33 := I.hs.hμ33
@@ -749,8 +751,8 @@ theorem vt_loop_up (I : VtIn H B w rd) (h : VSH (coreProgram.Rel rd) rd σv loop
 theorem vt_epc_up (I : VtIn H B w rd) (h : VSH (coreProgram.Rel rd) rd σv epcCall) :
     VSH (coreProgram.RelIn rd (H.reg B)) rd σv epcCall := by
   have e2500 := vt_e2500 I
-  have a2613 : σv (.n (val% «verify_tables» "zc_peq")) = w 2337 := vt_alloc' (by unfold vtAllocVars; simp)
-  have a2635 : σv (.n (val% «verify_tables» "zc_rk")) = w 2321 := vt_alloc' (by unfold vtAllocVars; simp)
+  have a2613 : σv (.n (val% «verify_tables» "zc_peq")) = w (val% «verify_tables» "zc_peq") := vt_alloc' (by unfold vtAllocVars; simp)
+  have a2635 : σv (.n (val% «verify_tables» "zc_rk")) = w (val% «verify_tables» "zc_rk") := vt_alloc' (by unfold vtAllocVars; simp)
   have a703 : σv (.n (val% «verify_tables» "zeta1")) = w 802 := vt_alloc' (by unfold vtAllocVars; simp)
   have hnμ := vt_nμ I
   have hμ : H.μ < 33 := I.hs.hμ33
@@ -828,7 +830,7 @@ theorem vt_relIn_complete {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBase
     (hm : MemLay rd (H.linL B ++ H.ownL B)) :
     ∀ s ∈ vtPre, VSH (coreProgram.RelIn rd (RegionL (H.linL B ++ H.ownL B))) rd
       (vtσ rd w (H.args B)) s := by
-  obtain ⟨⟨hV, -⟩, hks⟩ := vt_rel_completeF h hs B hw hlow hm
+  obtain ⟨⟨hV, -⟩, hks, -⟩ := vt_rel_completeF h hs B hw hlow hm
   have I : VtIn H B w rd := ⟨h, hs, hw, hm, hks⟩
   have hfitP := hs.hfitP
   have hfitC := hs.hfitC

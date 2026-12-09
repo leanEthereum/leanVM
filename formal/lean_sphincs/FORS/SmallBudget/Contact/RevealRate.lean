@@ -3111,10 +3111,10 @@ theorem tab_pow (x : ℚ) (k : ℕ) : (x / 2 ^ 128) ^ k = x ^ k / 2 ^ (128 * k) 
 The kernel evaluates an entry of a table in `ℕ` in far fewer steps than the same entry in `ℤ`;
 `gNat_eq` and `hNat_eq` give the `ℤ` forms the bounds are proved for. -/
 
-/-- The excess entry from the moment numerators `x`, `y` and the cap `cn / cd` (over `2^191`). -/
+/-- The excess entry from the moment numerators `x`, `y` and the cap `cn / cd` (over `2^207`). -/
 def gNat (H k cn cd x y : ℕ) : ℕ :=
-  min (cdiv (Nat.pow x k * 2 ^ 191) (2 ^ (H + 128 * k)))
-    (cdiv (Nat.pow y k * cd * 2 ^ 191) (2 ^ (2 * H + 128 * k) * 4 * cn))
+  min (cdiv (Nat.pow x k * 2 ^ 207) (2 ^ (H + 128 * k)))
+    (cdiv (Nat.pow y k * cd * 2 ^ 207) (2 ^ (2 * H + 128 * k) * 4 * cn))
 
 /-- The quadratic entry from the moment numerators `x`, `y`, `θ = tn / td` and `A2 = an / ad`
 (over `2^128`). -/
@@ -3122,17 +3122,17 @@ def hNat (H k tn td an ad x y : ℕ) : ℕ :=
   cdiv ((tn * ad * Nat.pow x k * 2 ^ H + an * td * Nat.pow y k) * 2 ^ 128) (td * ad * 2 ^ (2 * H + 128 * k))
 
 theorem gNat_eq {c1 : ℚ} (hc : 0 < c1) (H k x y : ℕ) :
-    (gNat H k c1.num.toNat c1.den x y : ℤ) = min (cdivZ (((x ^ k : ℕ) : ℤ) * 2 ^ 191) (p2 (H + 128 * k)))
-      (cdivZ (((y ^ k * c1.den : ℕ) : ℤ) * 2 ^ 191) (p2 (2 * H + 128 * k) * 4 * c1.num)) := by
+    (gNat H k c1.num.toNat c1.den x y : ℤ) = min (cdivZ (((x ^ k : ℕ) : ℤ) * 2 ^ 207) (p2 (H + 128 * k)))
+      (cdivZ (((y ^ k * c1.den : ℕ) : ℤ) * 2 ^ 207) (p2 (2 * H + 128 * k) * 4 * c1.num)) := by
   have hn : c1.num = (c1.num.toNat : ℤ) := (Int.toNat_of_nonneg (Rat.num_pos.mpr hc).le).symm
   have hn' : 0 < c1.num.toNat := by have := Rat.num_pos.mpr hc; omega
   unfold gNat p2
   rw [Nat.cast_min]
   conv_rhs => rw [hn]
   congr 1
-  · rw [show ((x ^ k : ℕ) : ℤ) * 2 ^ 191 = ((Nat.pow x k * 2 ^ 191 : ℕ) : ℤ) by push_cast; rfl,
+  · rw [show ((x ^ k : ℕ) : ℤ) * 2 ^ 207 = ((Nat.pow x k * 2 ^ 207 : ℕ) : ℤ) by push_cast; rfl,
       cdivZ_natCast _ _ (by positivity)]
-  · rw [show ((y ^ k * c1.den : ℕ) : ℤ) * 2 ^ 191 = ((Nat.pow y k * c1.den * 2 ^ 191 : ℕ) : ℤ) by push_cast; rfl,
+  · rw [show ((y ^ k * c1.den : ℕ) : ℤ) * 2 ^ 207 = ((Nat.pow y k * c1.den * 2 ^ 207 : ℕ) : ℤ) by push_cast; rfl,
       show ((2 ^ (2 * H + 128 * k) : ℕ) : ℤ) * 4 * (c1.num.toNat : ℤ) =
         ((2 ^ (2 * H + 128 * k) * 4 * c1.num.toNat : ℕ) : ℤ) by push_cast; rfl,
       cdivZ_natCast _ _ (by positivity)]
@@ -3614,7 +3614,7 @@ FORS leaf with probability at most the walk value paying the reveal rate at a fr
 landing and 1 at a cached landed pair of the message. -/
 theorem reveal_scan_all (hparse : ∀ p call, model.parse (pblk parameter data p call) = none)
     (hkind : ∀ p call, tg.kind (pblk parameter data p call) = .none)
-    {s : State} (hpi : PairInv parameter data m s) (attempts : ℕ) (hA : attempts ≤ 2 ^ 128) (budget : ℕ)
+    {s : State} (hpi : PairInv parameter data m s) (attempts : ℕ) (hA : attempts ≤ 2 ^ 144) (budget : ℕ)
     (start : Randomness) (index : Index) (κ : FTree) (leaf : FLeaf) :
     ∑' o1, Pr{let x ← interp tg initial model (signCostSourceLoop parameter data m (data.step m) attempts start) budget s}[x = o1] *
         (if ∃ q, Coordinate.fors index κ leaf q ∈ o1.1.2.1 then 1 else 0) ≤

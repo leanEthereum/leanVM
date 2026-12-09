@@ -261,9 +261,9 @@ theorem monoBody_core {entries region base limit chain : E} {a b c : ℕ} (D : D
 /-! ## The chain buffer -/
 
 /-- A record's fifteen words: the state, the coverage pointer `region · g^O`, the table pointer
-`entries · g^(4O)`. -/
+`entries · g^(6O)`. -/
 def recCells (S : KeccakState) (region entries : E) (O : ℕ) : List E :=
-  stCells S ++ [region * gen ^ O, entries * gen ^ (4 * O)]
+  stCells S ++ [region * gen ^ O, entries * gen ^ (6 * O)]
 
 theorem length_recCells (S : KeccakState) (region entries : E) (O : ℕ) :
     (recCells S region entries O).length = 15 := by simp [recCells, stCells]
@@ -272,7 +272,7 @@ theorem length_recCells (S : KeccakState) (region entries : E) (O : ℕ) :
 frames, then `b` groups), the state after their claims' cells and the walk's pointers past them. -/
 def monoCells (region entries : E) (o : ℕ → ℕ) (cells : List E) (a b : ℕ) : List E :=
   (List.range (a + b + 1)).flatMap fun t =>
-    recCells (absorbChunks (8 * clU a t) zeroState (cellsBytes (cells.take (68 * clU a t))))
+    recCells (absorbChunks (12 * clU a t) zeroState (cellsBytes (cells.take (102 * clU a t))))
       region entries (mStart o (17 * clU a t))
 
 theorem length_monoCells (region entries : E) (o : ℕ → ℕ) (cells : List E) (a b : ℕ) :
@@ -293,14 +293,14 @@ theorem recCells_13 (S : KeccakState) (region entries : E) (O : ℕ) :
   simp [recCells, stCells, List.getD_eq_getElem?_getD]
 
 theorem recCells_14 (S : KeccakState) (region entries : E) (O : ℕ) :
-    (recCells S region entries O).getD 14 0 = entries * gen ^ (4 * O) := by
+    (recCells S region entries O).getD 14 0 = entries * gen ^ (6 * O) := by
   simp [recCells, stCells, List.getD_eq_getElem?_getD]
 
 /-- **A record of the chain buffer, read back.** -/
 theorem monoRec_of_reads {chain region entries : E} {o : ℕ → ℕ} {cells : List E} {a b : ℕ}
     (h : ReadsAt rd chain (monoCells region entries o cells a b)) {t : ℕ} (ht : t ≤ a + b) :
-    MonoRecAt rd (chain * gen ^ (15 * t)) (8 * clU a t)
-      (cellsBytes (cells.take (68 * clU a t))) region entries (mStart o (17 * clU a t)) := by
+    MonoRecAt rd (chain * gen ^ (15 * t)) (12 * clU a t)
+      (cellsBytes (cells.take (102 * clU a t))) region entries (mStart o (17 * clU a t)) := by
   have hr := fun c (hc : c < 15) => Main.readsAt_range_flatMap (w := 15)
     (fun q _ => length_recCells _ _ _ _) h t (by omega) c hc
   refine ⟨fun c => ?_, ?_, ?_⟩

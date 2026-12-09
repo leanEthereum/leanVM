@@ -31,8 +31,8 @@ and limbs (`memMsgOf`, injective). The witness pulls the reads of the six tables
 reads, and the memory block's finalizes, and pushes the reads bumped by `g`, the gated reads at
 the gated counter, and the block's seeds `(g^i, 1, m_i)`, one per word of the image
 (`Soundness.Bus`); `SatisfiedBy.mem_balanced` makes the two lists permutations of each other.
-Every gate is `0` or `1` (`opRecs_bits`): a row's bytecode coordinates are the program's entry
-(`opRecs_bc_sound`), whose output flags decode. So a gated read at flag `1` pulls `(a, c, v)` and
+Every gate is `0` or `1` (`opRecs_bits`): a gate is a `KECCAK` flag, which the table's
+constraints make a bit. So a gated read at flag `1` pulls `(a, c, v)` and
 pushes `(a, g·c, v)`, a read; at flag `0` it pulls and pushes the one tuple `(a, c, v)`, which
 `perm_cancel_mid` drops from both sides (`mem_triples_perm`). The counts of the reads are nonzero
 (`CountsNonzero`, which covers every memory pull of the six tables), there are fewer than
@@ -204,13 +204,12 @@ theorem mem_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K �
     tripleOfMemMsg_memMsgOf, List.map_id'] at h2
   exact perm_cancel_mid h2
 
-/-- Every row's gates are bits: its bytecode coordinates are the program's entry (the bytecode
-channel), an instruction's. -/
+/-- Every row's gates are bits: its constraints hold. -/
 theorem opRecs_bits (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
     (hf : OpRecs w f) : ∀ p ∈ opPairs w, ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1 := by
   intro p hp
-  obtain ⟨k, -, he⟩ := opRecs_bc_sound h hf hp
-  exact (hf p hp).2.2.2.1 ⟨_, he⟩
+  obtain ⟨ht, hrow⟩ := mem_opPairs hp
+  exact (hf p hp).2.2.2.1 (h.constraints p.1 (List.mem_of_mem_take ht) p.2 hrow)
 
 /-- Every read the rows make, and every finalize, has a seed's address and limbs. -/
 theorem mem_reads_seeded (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}

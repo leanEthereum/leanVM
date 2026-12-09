@@ -47,8 +47,8 @@ theorem refCountColumns : ∀ t : Fin 6,
     simp [countCols, Table.countColumns, tables, jumpColumns]
   | 5 => by
     rw [counts_eq 5]
-    simp [countCols, Table.countColumns, tables, keccakColumns, laneNames, decimalNumeral,
-      List.range_succ]
+    simp [countCols, Table.countColumns, tables, keccakColumns, laneNames, decimalNumeral, keccakPieces,
+      keccakValuePieces, keccakValues, List.range_succ]
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

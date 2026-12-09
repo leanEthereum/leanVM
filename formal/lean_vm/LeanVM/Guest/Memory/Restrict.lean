@@ -124,6 +124,7 @@ theorem atomEqns_read_pure {σ : Val} : ∀ (a : Atom), atomUnplaced a = true �
   | .assertNe .., _, _, _, hq => (List.not_mem_nil hq).elim
   | .assertInK .., _, _, _, hq => (List.not_mem_nil hq).elim
   | .keccak .., _, _, _, hq => (List.not_mem_nil hq).elim
+  | .keccakMode .., _, _, _, hq => (List.not_mem_nil hq).elim
   | .hint _, _, _, _, hq => (List.not_mem_nil hq).elim
 
 mutual

@@ -1,23 +1,25 @@
 """`child_claim_list_mono`'s rules: its frame loops (`CoreMode.cmK`), their claims a frame."""
-from fnrules import I, lean_def
+from fnrules import I, guest_const, lean_def
 
 # its frame loops (`CoreMode.cmK`), as its Lean data says: their claims a frame, entry, first gap, the gaps' stride and
 # the caller's cells linked (`CoreMode.cmGl`)
 CM_LOOPS = {e[0]: e[1:] for e in lean_def('child_claim_list_mono', 'Data', 'cmLoops')}
+# a claim's cells, the stride of a claim's entry in its caller's table
+CELLS = guest_const('CLAIM_CELLS')
 
 
 def sub(k, c):
     """`CoreMode.cmSub`: a frame loop's read of claim `jj`'s entry `c`, the run of its caller's table (ghost `0`,
-    stride 4, below the exponent of ghost `1`, its caller's `limit`), or None."""
+    stride `CLAIM_CELLS`, below the exponent of ghost `1`, its caller's `limit`), or None."""
     e = CM_LOOPS.get(I.callee(k))
     if e is None:
         return None
     m, ent, gap, stride, _ = e
     bs, off = c
-    jj = off // 4
-    if jj >= m or tuple(bs) != ((ent, 1),) + tuple((gap + stride * i, 4) for i in range(jj + 1)):
+    jj = off // CELLS
+    if jj >= m or tuple(bs) != ((ent, 1),) + tuple((gap + stride * i, CELLS) for i in range(jj + 1)):
         return None
-    return ('sub', c, ((((I.GB, 1),), off % 4), 4, ('num', 0), ('val', I.GB + 1)))
+    return ('sub', c, ((((I.GB, 1),), off % CELLS), CELLS, ('num', 0), ('val', I.GB + 1)))
 
 
 def ghost(k, r):

@@ -2,7 +2,7 @@
 
 use crate::field::{E, K};
 use crate::hash::{Digest, keccak_hash};
-use crate::layout::{BUS_BITS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG};
+use crate::layout::*;
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
 use std::collections::BTreeMap;
@@ -106,11 +106,9 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         let slot = |s: usize| stacked_bytecode[s * n + pc];
         let zero_from = |first: usize| (first..1 << BUS_BITS).all(|s| slot(s) == 0);
         (0..3).all(|s| slot(s) == 0)
-            && match (0..=OP_KECCAK).find(|&op| slot(3) == 1 << op) {
+            && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
-                Some(OP_KECCAK) => {
-                    slot(12) <= 1 && slot(13) <= 1 && matches!((slot(14), slot(15)), (0, 0) | (1, 0) | (1, 1))
-                }
+                Some(OP_KECCAK) => keccak_flags_are_valid(slot(14)),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -119,6 +117,47 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && stacked_bytecode.len() == n << BUS_BITS
         && n <= 1 << MAX_LOG_BYTECODE
         && (0..n).all(instruction)
+}
+
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, which leaves at
+/// most one way of continuing, and the truncated output in the second cell. At most one value source (`start`, `chain`,
+/// `nodeL`, `nodeR`), each a fresh odd row; a shift only on a node or a start; at most one stream write, which writes
+/// both cells and nothing else; the key pair word on a fresh odd row; the digest a fresh even row; an encoding's
+/// counter on a chained row.
+pub fn keccak_flags_are_valid(word: u64) -> bool {
+    let flag = |k: usize| word >> k & 1 == 1;
+    let odd = flag(KECCAK_FLAG_IN_ODD);
+    let cont = flag(KECCAK_FLAG_CONT_EVEN) || flag(KECCAK_FLAG_CONT_ODD);
+    let sources = [
+        KECCAK_FLAG_START,
+        KECCAK_FLAG_CHAIN,
+        KECCAK_FLAG_NODE_L,
+        KECCAK_FLAG_NODE_R,
+    ]
+    .map(flag);
+    let source = sources.iter().filter(|&&f| f).count();
+    let node = flag(KECCAK_FLAG_NODE_L) || flag(KECCAK_FLAG_NODE_R);
+    let shifts = (word >> KECCAK_FLAG_SH & 0xff).count_ones();
+    let writes = (word >> KECCAK_FLAG_SW & 0xff).count_ones();
+    word >> KECCAK_FLAGS == 0
+        && (!flag(KECCAK_FLAG_CONT_EVEN) || !odd)
+        && (!flag(KECCAK_FLAG_CONT_ODD) || odd)
+        && (!flag(KECCAK_FLAG_TRUNC) || flag(KECCAK_FLAG_W1))
+        && source <= 1
+        && (source == 0 || (odd && !cont))
+        && shifts <= 1
+        && (shifts == 0 || node || flag(KECCAK_FLAG_START))
+        && writes <= 1
+        && (writes == 0
+            || (flag(KECCAK_FLAG_W0)
+                && flag(KECCAK_FLAG_W1)
+                && !flag(KECCAK_FLAG_TRUNC)
+                && !flag(KECCAK_FLAG_MORE)
+                && odd
+                && !cont))
+        && (!flag(KECCAK_FLAG_KP) || (odd && !cont))
+        && (!flag(KECCAK_FLAG_ENC) || flag(KECCAK_FLAG_CHAIN))
+        && (!flag(KECCAK_FLAG_DIG) || (!odd && !cont && source == 0))
 }
 
 #[cfg(test)]
@@ -148,5 +187,13 @@ mod tests {
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));
         }
+    }
+
+    #[test]
+    fn key_pair_word_only_on_a_fresh_row() {
+        // `kp` on an odd row (0x81), and with the odd layout's continuation (0xC1), which every executor applies
+        // before continuing the state.
+        assert!(keccak_flags_are_valid(0x81));
+        assert!(!keccak_flags_are_valid(0xC1));
     }
 }

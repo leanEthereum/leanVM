@@ -75,12 +75,12 @@ def vsSPctab : List Atom :=
   (List.range 8).flatMap fun b ↦ (List.range 8).map fun p ↦
     .load (.n (vsCtabD b p)) (.n (val% «verify_sub» "c_table")) (8 * p + b)
 def vsSPlam : List Atom :=
-  .load (.n (val% «verify_sub» "target@136~1")) (.n (val% «verify_sub» "ood_value")) 0 :: (List.range 134).map fun i ↦
-    .load (.n (1446 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2
-def vsSPz : List Atom := (List.range 19).map fun k ↦ .load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k
-def vsSPzo : List Atom := (List.range 19).map fun k ↦ .load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "defer_out")) k
-def vsSPal : List Atom := (List.range 4).map fun k ↦ .load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k
-def vsSPalo : List Atom := (List.range 4).map fun k ↦ .load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "defer_out")) (19 + k)
+  .load (.n (val% «verify_sub» "target@144~0")) (.n (val% «verify_sub» "ood_value")) 0 :: (List.range 143).map fun i ↦
+    .load (.n (1445 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2
+def vsSPz : List Atom := (List.range 19).map fun k ↦ .load (.n ((val% «verify_sub» "s78.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k
+def vsSPzo : List Atom := (List.range 19).map fun k ↦ .load (.n ((val% «verify_sub» "s78.u0.s0#0") + k)) (.n (val% «verify_sub» "defer_out")) k
+def vsSPal : List Atom := (List.range 4).map fun k ↦ .load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k
+def vsSPalo : List Atom := (List.range 4).map fun k ↦ .load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "defer_out")) (19 + k)
 def vsSPlast : List Atom := [.load (.n (val% «verify_sub» "bc_value")) (.n (val% «verify_sub» "defer_out")) 23]
 
 /-- The atoms of a block. -/
@@ -96,7 +96,7 @@ theorem vs_mem_atomsOf {l : List Stmt} {a : Atom} (h : a ∈ vsAtomsOf l) : Stmt
 def vsSPg1 : List Atom :=
   vsAtomsOf (gcInlineOT 15 301 winTabAt (.n (val% «verify_sub» "nxt[1]@3")) (.n (val% «verify_sub» "g_squares")))
 def vsSPg2 : List Atom :=
-  vsAtomsOf (gcInlineOT 13 653 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")))
+  vsAtomsOf (gcInlineOT 13 652 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")))
 
 /-- The atoms of the body needing a side condition, piece by piece. -/
 def vsSidePieces : List Atom :=
@@ -167,13 +167,13 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   /-- `ood_value`, `fp_w`, `col_eval_words`, `claim_pool`. -/
   hood : ∃ v, LoadHolds rd (w 361) 0 v
   hfpw : ReadsAt rd (w 386) (w 364 :: ((vsFpwFs w).squeezeN 15).1)
-  hcol : ∀ k < 153, ∃ v, LoadHolds rd (w 617) k v
-  hpool : ∀ k ∈ [0, 1, 2, 3, 157, 158], ∃ v, LoadHolds rd (w 6) k v
+  hcol : ∀ k < 171, ∃ v, LoadHolds rd (w 617) k v
+  hpool : ∀ k ∈ [0, 1, 2, 3, 175, 176], ∃ v, LoadHolds rd (w 6) k v
   /-- The ring map's nonce, challenges and `c_table`. -/
   nonce : E
   hnonce : LoadHolds rd (w 630) 0 nonce
-  hmaps : ReadsAt rd (w 918) (vsRchs (vsKCap w) nonce)
-  hct : ReadsAt rd (w 919) (ringCoefficients ((vsRchs (vsKCap w) nonce).take 8)
+  hmaps : ReadsAt rd (w 917) (vsRchs (vsKCap w) nonce)
+  hct : ReadsAt rd (w 918) (ringCoefficients ((vsRchs (vsKCap w) nonce).take 8)
     ((vsRchs (vsKCap w) nonce).drop 8))
   /-- `zeta`, `bc_point` and the deferred claim's cells. -/
   zs : List E
@@ -188,7 +188,7 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   hwt : WinTabs rd (args.getD 4 0 * gen ^ winTabAt)
   hgw1 : ∀ j ≤ gcW 15, w (301 + j) = gcWin 15 (cellsOfState (vsOodSt rd w args (ws.getD 10 0)) false 1) j
   hpow1 : ((cellsOfState (vsOodSt rd w args (ws.getD 10 0)) false 1).limb 0).lane.toNat % 2 ^ 15 = 0
-  hgw2 : ∀ j ≤ gcW 13, w (653 + j) = gcWin 13 (cellsOfState (vsMapSt (vsKCap w) nonce) false 1) j
+  hgw2 : ∀ j ≤ gcW 13, w (652 + j) = gcWin 13 (cellsOfState (vsMapSt (vsKCap w) nonce) false 1) j
   hpow2 : ((cellsOfState (vsMapSt (vsKCap w) nonce) false 1).limb 0).lane.toNat % 2 ^ 13 = 0
 
 /-! ## Helpers -/
@@ -209,9 +209,9 @@ theorem vs_notS :
     (∀ b < 54, Atom.load (.n (vsPushD b)) (.n (vsPushP b)) (Tables.blockKappaAdj b) ∉ vsSL) ∧
     Atom.load (.n (val% «verify_sub» "tau_keccak_g")) (.n (val% «verify_sub» "dims_g")) 6 ∉ vsSL ∧
     Atom.load (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) (.n (val% «verify_sub» "cursor@4")) 0 ∉ vsSL ∧
-    Atom.load (.n (val% «verify_sub» "target@136~1")) (.n (val% «verify_sub» "ood_value")) 0 ∉ vsSL ∧
-    (∀ k < 19, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL) ∧
-    (∀ k < 4, Atom.load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL) := by
+    Atom.load (.n (val% «verify_sub» "target@144~0")) (.n (val% «verify_sub» "ood_value")) 0 ∉ vsSL ∧
+    (∀ k < 19, Atom.load (.n ((val% «verify_sub» "s78.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL) ∧
+    (∀ k < 4, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL) := by
   decide +kernel
 
 theorem vsSPw_notS : ∀ k < 11, Atom.load (.n (vsWv11 k)) (.n (val% «verify_sub» "stream")) k ∉ vsSL := vs_notS.1
@@ -426,7 +426,7 @@ theorem vsSPctab_holds (D : VsSecData rd w args) :
   generalize vsRchs (vsKCap w) D.nonce = R at hch hct hR
   have ht8 : (R.take 8).length = 8 := by simp [hR]
   refine vs_ld_store (vs_ctabV D.hl hb p hp) ?_
-  rw [hch p (by omega), hch (8 + b) (by omega), vs_w D.hl (a := 919) (by decide)]
+  rw [hch p (by omega), hch (8 + b) (by omega), vs_w D.hl (a := 918) (by decide)]
   have hr := vs_rdg hct (k := 8 * p + b)
     (by rw [ringCoefficients_eq ht8]; simp [List.length_flatMap, hR]; omega)
   rw [ringCoefficients_eq ht8, vs_getD_flatMap8 (fun q ↦ by simp [hR]) 8 p b hp hb] at hr
@@ -447,7 +447,7 @@ theorem vsSPlam_holds (D : VsSecData rd w args) :
   · obtain ⟨v, hv⟩ := D.hood
     exact vs_ld_new (vs_goodS D.hl hs) vs_notS.2.2.2.2.2.1 (v := v)
       (by rw [vs_w D.hl (by decide)]; exact hv)
-  · have hk : vsKept i < 159 := by simp only [vsKept]; split <;> omega
+  · have hk : vsKept i < 177 := by simp only [vsKept]; split <;> omega
     have hex : ∃ v, LoadHolds rd (ς (.n (vsClaimAt (vsKept i)).1)) (vsClaimAt (vsKept i)).2 v := by
       unfold vsClaimAt
       split_ifs with h
@@ -459,9 +459,9 @@ theorem vsSPlam_holds (D : VsSecData rd w args) :
     obtain ⟨v, hv⟩ := hex
     exact vs_ld_new (vs_goodS D.hl hs) (vsLamT_notS i hi) hv
 
-theorem vsSPz_notS : ∀ k < 19, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL := vs_notS.2.2.2.2.2.2.1
+theorem vsSPz_notS : ∀ k < 19, Atom.load (.n ((val% «verify_sub» "s78.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL := vs_notS.2.2.2.2.2.2.1
 
-theorem vsSPal_notS : ∀ k < 4, Atom.load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL := vs_notS.2.2.2.2.2.2.2
+theorem vsSPal_notS : ∀ k < 4, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL := vs_notS.2.2.2.2.2.2.2
 
 theorem vsSPz_holds (D : VsSecData rd w args) :
     ∀ a ∈ vsSPz, Stmt.atom a ∈ vsCPre → a.Holds rd ς := by
@@ -480,8 +480,8 @@ theorem vsSPal_holds (D : VsSecData rd w args) :
     (by rw [vs_w D.hl (by decide)]; exact vs_rdg D.hal (by have := D.hall; omega))
 
 theorem vs_zv (D : VsSecData rd w args) {k : ℕ} (hk : k < 19) :
-    ς (.n (1997 + k)) = D.zs.getD k 0 := by
-  have hm : Stmt.atom (.load (.n (1997 + k)) (.n (val% «verify_sub» "zeta")) k) ∈ vsTailP := by
+    ς (.n (2029 + k)) = D.zs.getD k 0 := by
+  have hm : Stmt.atom (.load (.n (2029 + k)) (.n (val% «verify_sub» "zeta")) k) ∈ vsTailP := by
     rw [vsTailP]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
       (List.mem_flatMap.2 ⟨k, List.mem_range.2 hk, List.mem_cons_self⟩)))
@@ -489,8 +489,8 @@ theorem vs_zv (D : VsSecData rd w args) {k : ℕ} (hk : k < 19) :
     (by rw [vs_w D.hl (by decide)]; exact vs_rdg D.hz (by have := D.hzl; omega))
 
 theorem vs_alv (D : VsSecData rd w args) {k : ℕ} (hk : k < 4) :
-    ς (.n (2016 + k)) = D.al.getD k 0 := by
-  have hm : Stmt.atom (.load (.n (2016 + k)) (.n (val% «verify_sub» "bc_point")) k) ∈ vsTailP := by
+    ς (.n (2048 + k)) = D.al.getD k 0 := by
+  have hm : Stmt.atom (.load (.n (2048 + k)) (.n (val% «verify_sub» "bc_point")) k) ∈ vsTailP := by
     rw [vsTailP]
     exact List.mem_append_left _ (List.mem_append_right _
       (List.mem_flatMap.2 ⟨k, List.mem_range.2 hk, List.mem_cons_self⟩))
@@ -550,7 +550,7 @@ theorem vsSPg2_holds (D : VsSecData rd w args) :
     (gcRc_of_lowDef (by have := D.hκ; omega) D.hlow) (by rw [vs_param4 (rd := rd) (w := w) D.hl]; exact D.hwt)
     (fun j hj ↦ by rw [c1]; exact D.hgw2 j hj) (by rw [c1]; exact D.hpow2) (next := True) trivial
   exact ((holdsList_atoms (C := fun _ _ _ ↦ True) (rd := rd) (σ := ς)
-    (gcInlineOT_atoms 13 653 winTabAt _ _) True (fun _ ↦ True)).1 H).1 a (vs_mem_atomsOf ha)
+    (gcInlineOT_atoms 13 652 winTabAt _ _) True (fun _ ↦ True)).1 H).1 a (vs_mem_atomsOf ha)
 
 theorem vs_sideHolds (D : VsSecData rd w args) :
     ∀ a, Stmt.atom a ∈ vsCPre → needsSide a = true → a.Holds rd ς := by

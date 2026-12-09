@@ -93,28 +93,28 @@ public theorem littleEndianBytes_ofLittleEndianBytes {n : Nat} {bytes : List UIn
 
 /-! The two laws at a digest's type, which `rw` and `simp` match syntactically. -/
 
-/-- A digest's little-endian bytes are 16 bytes. -/
+/-- A digest's little-endian bytes are 18 bytes. -/
 public theorem length_littleEndianBytes_digest (digest : Digest) :
-    (littleEndianBytes 16 digest).length = 16 :=
-  length_littleEndianBytes 16 digest
+    (littleEndianBytes 18 digest).length = 18 :=
+  length_littleEndianBytes 18 digest
 
 /-- Decoding a digest's bytes gives the digest back. -/
 public theorem ofLittleEndianBytes_littleEndianBytes_digest (digest : Digest) :
-    ofLittleEndianBytes 16 (littleEndianBytes 16 digest) = digest :=
-  ofLittleEndianBytes_littleEndianBytes 16 digest
+    ofLittleEndianBytes 18 (littleEndianBytes 18 digest) = digest :=
+  ofLittleEndianBytes_littleEndianBytes 18 digest
 
 /-- Decoding each half of two values' bytes gives the values back. -/
-public theorem ofLittleEndianBytes_halves (a b : BitVec (8 * 16)) :
-    ofLittleEndianBytes 16 ((littleEndianBytes 16 a ++ littleEndianBytes 16 b).take 16) = a ∧
-      ofLittleEndianBytes 16 ((littleEndianBytes 16 a ++ littleEndianBytes 16 b).drop 16) = b := by
-  have h := length_littleEndianBytes 16 a
+public theorem ofLittleEndianBytes_halves (a b : BitVec (8 * 18)) :
+    ofLittleEndianBytes 18 ((littleEndianBytes 18 a ++ littleEndianBytes 18 b).take 18) = a ∧
+      ofLittleEndianBytes 18 ((littleEndianBytes 18 a ++ littleEndianBytes 18 b).drop 18) = b := by
+  have h := length_littleEndianBytes 18 a
   rw [List.take_left' h, List.drop_left' h]
-  exact ⟨ofLittleEndianBytes_littleEndianBytes 16 a, ofLittleEndianBytes_littleEndianBytes 16 b⟩
+  exact ⟨ofLittleEndianBytes_littleEndianBytes 18 a, ofLittleEndianBytes_littleEndianBytes 18 b⟩
 
-/-- Encoding the values 32 bytes' halves decode to gives the bytes back. -/
-public theorem littleEndianBytes_halves {bytes : List UInt8} (h : bytes.length = 32) :
-    littleEndianBytes 16 (ofLittleEndianBytes 16 (bytes.take 16)) ++
-      littleEndianBytes 16 (ofLittleEndianBytes 16 (bytes.drop 16)) = bytes := by
+/-- Encoding the values 36 bytes' halves decode to gives the bytes back. -/
+public theorem littleEndianBytes_halves {bytes : List UInt8} (h : bytes.length = 36) :
+    littleEndianBytes 18 (ofLittleEndianBytes 18 (bytes.take 18)) ++
+      littleEndianBytes 18 (ofLittleEndianBytes 18 (bytes.drop 18)) = bytes := by
   rw [littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega),
     littleEndianBytes_ofLittleEndianBytes (by rw [List.length_drop]; omega),
     List.take_append_drop]
@@ -197,12 +197,12 @@ public theorem flatten_ofFn_chunk_const {α : Type} {n : Nat} (c : Nat) (bytes :
   simpa only [sum_take_const c n _ (Fin.isLt _).le] using this
 
 private theorem digestsPayload_eq_flatten {n : Nat} (digests : Fin n → Digest) :
-    digestsPayload digests = (List.ofFn fun i ↦ littleEndianBytes 16 (digests i)).flatten :=
+    digestsPayload digests = (List.ofFn fun i ↦ littleEndianBytes 18 (digests i)).flatten :=
   congrArg List.flatten List.map_ofFn
 
-/-- The payload of `n` digests has `16 n` bytes. -/
+/-- The payload of `n` digests has `18 n` bytes. -/
 public theorem digestsPayload_length {n : Nat} (digests : Fin n → Digest) :
-    (digestsPayload digests).length = 16 * n := by
+    (digestsPayload digests).length = 18 * n := by
   rw [digestsPayload_eq_flatten]
   exact length_flatten_ofFn_const _ fun _ ↦ length_littleEndianBytes_digest _
 
@@ -210,16 +210,16 @@ public theorem digestsPayload_length {n : Nat} (digests : Fin n → Digest) :
 public theorem digestsOfPayload_digestsPayload {n : Nat} (digests : Fin n → Digest) :
     digestsOfPayload n (digestsPayload digests) = digests := by
   funext i
-  have h := chunk_flatten_ofFn_const (c := 16) (fun i ↦ littleEndianBytes 16 (digests i))
+  have h := chunk_flatten_ofFn_const (c := 18) (fun i ↦ littleEndianBytes 18 (digests i))
     (fun _ ↦ length_littleEndianBytes _ _) i
   rw [digestsOfPayload, digestsPayload_eq_flatten, h]
-  exact ofLittleEndianBytes_littleEndianBytes 16 _
+  exact ofLittleEndianBytes_littleEndianBytes 18 _
 
-/-- Encoding the `n` digests that `16 n` bytes decode to gives the bytes back. -/
+/-- Encoding the `n` digests that `18 n` bytes decode to gives the bytes back. -/
 public theorem digestsPayload_digestsOfPayload {n : Nat} {bytes : List UInt8}
-    (h : bytes.length = 16 * n) : digestsPayload (digestsOfPayload n bytes) = bytes := by
+    (h : bytes.length = 18 * n) : digestsPayload (digestsOfPayload n bytes) = bytes := by
   rw [digestsPayload_eq_flatten]
-  conv => rhs; rw [← flatten_ofFn_chunk_const (n := n) 16 bytes h]
+  conv => rhs; rw [← flatten_ofFn_chunk_const (n := n) 18 bytes h]
   congr 2
   funext i
   apply littleEndianBytes_ofLittleEndianBytes

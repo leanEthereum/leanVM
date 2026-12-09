@@ -346,8 +346,8 @@ theorem astep_filePost (r : ℕ) (cs : List ℕ) : ∀ (ps : List (ℕ × ℕ)) 
     rw [filePost_cons]
     exact (astep_cond _ (astep_fileBnd _ _ st) (AStep.refl st)).trans (astep_filePost r cs ps _)
 
-theorem astep_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : St) :
-    AStep Ψ Cl st (emitKeccak ins outs iO oO st) := by
+theorem astep_emitKeccak (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : St) :
+    AStep Ψ Cl st (emitKeccak ins outs mo st) := by
   unfold emitKeccak
   split
   · refine astep_cond _ ?_ (astep_push _ _)
@@ -382,7 +382,7 @@ macro "astep" : tactic => `(tactic| first
   | refine AStep.trans ?_ (astep_fileRange _ _ _ _)
   | refine AStep.trans ?_ (astep_fileFa _ _ _ _)
   | refine AStep.trans ?_ (astep_hintWK _ _ _)
-  | refine AStep.trans ?_ (astep_emitKeccak _ _ _ _ _))
+  | refine AStep.trans ?_ (astep_emitKeccak _ _ _ _))
 
 theorem astep_derefsFrom (nfp : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : St), AStep Ψ Cl st (derefsFrom nfp o cs st)
   | _, [], _ => AStep.refl _
@@ -583,7 +583,8 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
       obtain ⟨cy, ey⟩ := w y (by simp [atomUses]) hy
       exact ⟨cy, cx, ck, by rw [ek, ex, ey, ha.2.1, mul_comm]⟩
   | assertInK x y => exact (astep_need _ _ _).trans (astep_put _ _)
-  | keccak ins outs iO oO => exact astep_emitKeccak _ _ _ _ _
+  | keccak ins outs iO oO => exact astep_emitKeccak _ _ _ _
+  | keccakMode ins outs mode => exact astep_emitKeccak _ _ _ _
   | frameAddr p run =>
     show AStep Ψ Cl st (atFrameAddr X cl s p run st)
     unfold atFrameAddr
@@ -896,6 +897,9 @@ theorem atomS_spec (X : Ctx) {s : Site} {st1 : St} {a : Core.Atom} {c : SC} {Ψ 
     simp only [atomS] at hok ⊢
     exact fin (((NameOk.nil hI (nm_ok (nm_ok hok).1).1).nm_no (nm_ok hok).1).nm_no hok) (by simp [atomUses])
   | keccak ins outs iO oO =>
+    simp only [atomS] at hok ⊢
+    exact fin (((NameOk.nil hI (nmL_ok (nmL_ok hok))).nmL (nmL_ok hok)).nmL hok) (by simp [atomUses])
+  | keccakMode ins outs mode =>
     simp only [atomS] at hok ⊢
     exact fin (((NameOk.nil hI (nmL_ok (nmL_ok hok))).nmL (nmL_ok hok)).nmL hok) (by simp [atomUses])
   | frameAddr p run =>
@@ -1859,6 +1863,9 @@ theorem atomS_stat {s : Site} {st' : St} {a : Core.Atom} {c : SC} (hok : (atomS 
     simp only [atomS] at hok ⊢
     exact fin ((NmK.nil.name (nm_ok hok).1).name hok) (by simp [atomUses]) rfl
   | keccak ins outs iO oO =>
+    simp only [atomS] at hok ⊢
+    exact fin ((NmK.nil.names (nmL_ok hok)).names hok) (by simp [atomUses]) rfl
+  | keccakMode ins outs mode =>
     simp only [atomS] at hok ⊢
     exact fin ((NmK.nil.names (nmL_ok hok)).names hok) (by simp [atomUses]) rfl
   | frameAddr p run =>

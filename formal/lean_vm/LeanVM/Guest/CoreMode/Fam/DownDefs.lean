@@ -263,7 +263,7 @@ noncomputable def stmtDK (A : List (List (List Ev))) (C : List (FnId × List V �
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
       (hintDK fn spA kv spN) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun f args _ ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))
     (fun _ f args ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))

@@ -76,7 +76,7 @@ def KeyHolds (rd : Reader) (out : E) (op : ℕ) (ins : List E) : Prop :=
   (op = 1 ∧ ∃ a b, ins = [a, b] ∧ out = a * b) ∨
   (56 ≤ op ∧ ∃ p, ins = [p] ∧ LoadHolds rd p (op - 56) out) ∨
   (∃ (k : Fin 13) (inOdd outOdd : Bool), op = keccakOp k inOdd outOdd ∧
-    ∃ output : Fin 13 → E, KeccakCellsRelation (cells13 ins) inOdd output outOdd .all ∧ output k = out)
+    ∃ output : Fin 13 → E, KeccakCellsRelation (cells13 ins) output (.cells inOdd outOdd .all) ∧ output k = out)
 
 theorem keccakOp_lt (k : Fin 13) (inOdd outOdd : Bool) : 4 ≤ keccakOp k inOdd outOdd ∧
     keccakOp k inOdd outOdd < 56 := by
@@ -92,8 +92,8 @@ theorem keccakOp_inj {k k' : Fin 13} {a b a' b' : Bool}
 
 /-- `KECCAK`'s written cells are a function of the cells it reads. -/
 theorem keccakCells_output {input output output' : Fin 13 → E} {inOdd outOdd : Bool}
-    (h : KeccakCellsRelation input inOdd output outOdd .all)
-    (h' : KeccakCellsRelation input inOdd output' outOdd .all) :
+    (h : KeccakCellsRelation input output (.cells inOdd outOdd .all))
+    (h' : KeccakCellsRelation input output' (.cells inOdd outOdd .all)) :
     output = output' := funext fun c ↦ (h c c.isLt).trans (h' c c.isLt).symm
 
 /-- **A key's output is a function of its inputs.** -/

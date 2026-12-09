@@ -322,9 +322,9 @@ noncomputable def stepF (O : ℕ) (S : Trie Unit) (i : ℕ) (A : FSt) : OffsetIn
   | .set o k0 k1 => some (if Mode.immNz k0 k1 then (A.addW o).addNz o else A.addW o)
   | .deref a o c mode =>
     if A.hasW a && (!has S i || A.hasW c || ownW A a o) then some (derefF O i A a o c mode) else none
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ outCells =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out mode =>
     if Bits.sub (keccakMask m0 m1 m2 m3 tail b8 cap) A.w then
-      some { A with w := Bits.addRun A.w out outCells.cellCount }
+      some { A with w := Bits.addRun A.w out mode.cellCount }
     else none
   | .jump .. => none
 

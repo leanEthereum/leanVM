@@ -101,6 +101,69 @@ theorem seg_jumpFall (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx
 theorem outCellsOf_eq {oc oc' : KeccakOutputCells} (h : outCellsOf oc'.cellCount = some oc) : oc = oc' := by
   cases oc' <;> simp [outCellsOf, KeccakOutputCells.cellCount] at h <;> exact h.symm
 
+theorem outCellsOf_of_cellsMode {iO oO : Bool} {n : ℕ} {oc : KeccakOutputCells}
+    (h : cellsMode iO oO n = some (.cells iO oO oc)) : outCellsOf n = some oc := by
+  unfold cellsMode at h
+  split at h
+  · rename_i oc' hoc
+    simp only [Option.some.injEq, KeccakMode.cells.injEq, true_and] at h
+    rw [hoc, h]
+  · cases h
+
+/-- **A `KECCAK`'s code runs**: on read and written cells holding their values, in a relation
+of every mode `mo` can give at the number of written cells. -/
+theorem seg_keccak (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoFail fin) {cl : V → ℕ}
+    {σ : Val} {ins outs : List V} {mo : ℕ → Option KeccakMode} (hl : ins.length = 13)
+    (hvi : ∀ v ∈ ins, L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v))
+    (hvo : ∀ v ∈ outs, L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v))
+    (hmo : ∀ m, mo outs.length = some m → m.cellCount = outs.length ∧
+      KeccakCellsRelation (cells13 (ins.map σ)) (cells13 (outs.map σ)) m)
+    {st : St} (hg : Grows (emitKeccak (cellsOfK cl ins) (cellsOfK cl outs) mo st) fin) :
+    Seg X L fp st (emitKeccak (cellsOfK cl ins) (cellsOfK cl outs) mo st) 0 := by
+  have hlenI : (cellsOfK cl ins).length = ins.length := List.length_map _
+  have hlenO : (cellsOfK cl outs).length = outs.length := List.length_map _
+  have hgetI : ∀ (k : ℕ) (hk : k < ins.length), (cellsOfK cl ins)[k]? = some (cl ins[k]) := by
+    intro k hk; simp [cellsOfK, hk]
+  have hgetO : ∀ (k : ℕ) (hk : k < outs.length), (cellsOfK cl outs)[k]? = some (cl outs[k]) := by
+    intro k hk; simp [cellsOfK, hk]
+  unfold emitKeccak at hg ⊢
+  generalize cellsOfK cl ins = I at hg hlenI hgetI ⊢
+  generalize cellsOfK cl outs = O at hg hlenO hgetO ⊢
+  revert hg hlenI hgetI hlenO hgetO
+  split
+  · rename_i m0 m1 m2 m3 t q1 q2 q3 b8 c q4 q5 q6 o os
+    intro hlenI hgetI hg hlenO hgetO
+    cases hb : (beqN [m0, m1, m2, m3, t, q1, q2, q3, b8, c, q4, q5, q6] (kIns m0 m1 m2 m3 t b8 c) &&
+        beqN (o :: os) (kOuts o (Nat.succ os.length))) <;>
+      simp only [Bool.cond_false, Bool.cond_true] at ⊢ <;> simp only [hb, Bool.cond_false, Bool.cond_true] at hg
+    · exact (push_fail_false hg hnf).elim
+    · obtain ⟨hI, hO⟩ := Bool.and_eq_true _ _ |>.mp hb
+      rw [beqN_eq, beq_iff_eq, kIns_eq] at hI
+      rw [beqN_eq, beq_iff_eq, kOuts_eq] at hO
+      have hn : Nat.succ os.length = outs.length := by rw [← hlenO]; rfl
+      rcases hm : mo (Nat.succ os.length) with _ | mode <;> simp only [hm] at hg ⊢
+      · exact (push_fail_false hg hnf).elim
+      · obtain ⟨hcount, hrel⟩ := hmo mode (hn ▸ hm)
+        refine seg_put hc (Sfx.of_grows hg hfin) (by intro _ _ _ h; cases h) fun _ ↦ ?_
+        refine ⟨cells13 (ins.map σ), cells13 (outs.map σ), fun k ↦ ?_, fun k hk ↦ ?_, hrel⟩
+        · have hk : k.val < ins.length := by rw [hl]; exact k.isLt
+          have h1 := hgetI k.val hk
+          rw [hI] at h1
+          simp only [keccakIns, List.getElem?_map, List.getElem?_range k.isLt, Option.map_some,
+            Option.some.injEq] at h1
+          rw [h1, hvi _ (List.getElem_mem hk)]
+          simp [cells13, hk]
+        · have hk' : k.val < outs.length := by rw [← hcount]; exact hk
+          have h1 := hgetO k.val hk'
+          have hk2 : k.val < Nat.succ os.length := by rw [hn]; exact hk'
+          rw [hO] at h1
+          simp only [keccakOuts, List.getElem?_map, List.getElem?_range hk2, Option.map_some,
+            Option.some.injEq] at h1
+          rw [h1, hvo _ (List.getElem_mem hk')]
+          simp [cells13, hk']
+  · intro _ _ hg _ _
+    exact (push_fail_false hg hnf).elim
+
 /-- **An atom's code runs.** -/
 theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoFail fin) (hm : X.main = true → fp = 0)
     {cl : V → ℕ} {q : Q} {σ : Val} {s : Site} {a : Core.Atom} (hpk : atomOk cl q s a = true)
@@ -245,59 +308,23 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
   | keccak ins outs iO oO =>
       simp only [emitAtomK, atKeccak] at hg ⊢
       simp only [CplK.atomOk, Bool.and_eq_true] at hpk
-      have hr : ins.length = 13 ∧ ∃ oc', outs.length = oc'.cellCount ∧
-          KeccakCellsRelation (cells13 (ins.map σ)) iO (cells13 (outs.map σ)) oO oc' := env.rel
-      obtain ⟨hl, oc', hol, hrel⟩ := hr
-      have hvi : ∀ v ∈ ins, L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v) :=
-        fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.1 hv)
-      have hvo : ∀ v ∈ outs, L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v) :=
-        fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.2 hv)
-      have hlenI : (cellsOfK cl ins).length = ins.length := List.length_map _
-      have hlenO : (cellsOfK cl outs).length = outs.length := List.length_map _
-      have hgetI : ∀ (k : ℕ) (hk : k < ins.length), (cellsOfK cl ins)[k]? = some (cl ins[k]) := by
-        intro k hk; simp [cellsOfK, hk]
-      have hgetO : ∀ (k : ℕ) (hk : k < outs.length), (cellsOfK cl outs)[k]? = some (cl outs[k]) := by
-        intro k hk; simp [cellsOfK, hk]
-      unfold emitKeccak at hg ⊢
-      generalize cellsOfK cl ins = I at hg hlenI hgetI ⊢
-      generalize cellsOfK cl outs = O at hg hlenO hgetO ⊢
-      revert hg hlenI hgetI hlenO hgetO
-      split
-      · rename_i m0 m1 m2 m3 t q1 q2 q3 b8 c q4 q5 q6 o os
-        intro hlenI hgetI hg hlenO hgetO
-        cases hb : (beqN [m0, m1, m2, m3, t, q1, q2, q3, b8, c, q4, q5, q6] (kIns m0 m1 m2 m3 t b8 c) &&
-            beqN (o :: os) (kOuts o (Nat.succ os.length))) <;>
-          simp only [Bool.cond_false, Bool.cond_true] at ⊢ <;> simp only [hb, Bool.cond_false, Bool.cond_true] at hg
-        · exact (push_fail_false hg hnf).elim
-        · obtain ⟨hI, hO⟩ := Bool.and_eq_true _ _ |>.mp hb
-          rw [beqN_eq, beq_iff_eq, kIns_eq] at hI
-          rw [beqN_eq, beq_iff_eq, kOuts_eq] at hO
-          rcases hoc : outCellsOf (Nat.succ os.length) with _ | oc <;> simp only [hoc] at hg ⊢
-          · exact (push_fail_false hg hnf).elim
-          · have hn : Nat.succ os.length = oc'.cellCount := by
-              rw [← hol, ← hlenO]; rfl
-            rw [hn] at hoc
-            have hoc' := outCellsOf_eq hoc
-            subst hoc'
-            refine seg_put hc (Sfx.of_grows hg hfin) (by intro _ _ _ h; cases h) fun _ ↦ ?_
-            refine ⟨cells13 (ins.map σ), cells13 (outs.map σ), fun k ↦ ?_, fun k hk ↦ ?_, hrel⟩
-            · have hk : k.val < ins.length := by rw [hl]; exact k.isLt
-              have h1 := hgetI k.val hk
-              rw [hI] at h1
-              simp only [keccakIns, List.getElem?_map, List.getElem?_range k.isLt, Option.map_some,
-                Option.some.injEq] at h1
-              rw [h1, hvi _ (List.getElem_mem hk)]
-              simp [cells13, hk]
-            · have hk' : k.val < outs.length := by rw [hol]; exact hk
-              have h1 := hgetO k.val hk'
-              rw [hO] at h1
-              have hk2 : k.val < Nat.succ os.length := by rw [hn]; exact hk
-              simp only [keccakOuts, List.getElem?_map, List.getElem?_range hk2, Option.map_some,
-                Option.some.injEq] at h1
-              rw [h1, hvo _ (List.getElem_mem hk')]
-              simp [cells13, hk']
-      · intro _ _ hg _ _
-        exact (push_fail_false hg hnf).elim
+      obtain ⟨hl, oc', hol, hrel⟩ := (env.rel : (Core.Atom.keccak ins outs iO oO).Holds L.read σ)
+      refine seg_keccak hc hfin hnf hl
+        (fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.1 hv))
+        (fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.2 hv)) (fun m hm ↦ ?_) hg
+      rw [hol] at hm
+      obtain ⟨oc, rfl, hoc⟩ := cellsMode_some hm
+      obtain rfl := outCellsOf_eq (outCellsOf_of_cellsMode hm)
+      exact ⟨hol.symm, hrel⟩
+  | keccakMode ins outs mode =>
+      simp only [emitAtomK, atKeccakMode] at hg ⊢
+      simp only [CplK.atomOk, Bool.and_eq_true] at hpk
+      obtain ⟨hl, hol, hrel⟩ := (env.rel : (Core.Atom.keccakMode ins outs mode).Holds L.read σ)
+      refine seg_keccak hc hfin hnf hl
+        (fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.1 hv))
+        (fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.2 hv)) (fun m hm ↦ ?_) hg
+      obtain ⟨rfl, -⟩ := modeAt_some hm
+      exact ⟨hol.symm, hrel⟩
   | frameAddr p run =>
       simp only [emitAtomK, atFrameAddr] at hg ⊢
       simp only [CplK.atomOk] at hpk

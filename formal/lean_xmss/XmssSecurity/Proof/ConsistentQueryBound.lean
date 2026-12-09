@@ -62,7 +62,7 @@ In parts:
 * Uniform answers to fresh hash queries
 * One coordinate of a uniform table
 * Equal Merkle roots: same path or a node collision
-* A 256-bit oracle answer as two digest halves
+* A 256-bit oracle answer as a high part and a digest
 * The model's SUF-CMA game
 * A hash query bound along the lazy random oracle's runs
 -/
@@ -1400,9 +1400,9 @@ spending one unit of budget), so `X C + (1 - p) X²` is bounded in mean by `A n`
 
 namespace XmssSecurity.Partner
 
-noncomputable def momentK : ℝ := 2 ^ 76
+noncomputable def momentK : ℝ := 2 ^ 84
 
-noncomputable def momentκ : ℝ := 1 / 2 ^ 74
+noncomputable def momentκ : ℝ := 1 / 2 ^ 82
 
 noncomputable def momentA (p : ℝ) (Q : ℕ) : ℝ := (2 - p) * Q + momentK
 
@@ -1411,17 +1411,17 @@ noncomputable def Λ (p : ℝ) (Q V C n F : ℕ) : ℝ :=
   (V / p) * C + (1 - p) * (V / p) ^ 2 - momentA p Q * n + (2 - p) * (Q * n - n ^ 2)
     + momentκ * (V / p - n) ^ 2 * F
 
-theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 17)
-    (hQ : Q ≤ 2 ^ 127) (hC : C ≤ n) (hF : 1 ≤ F) (hnF : n + F ≤ Q) :
+theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 16)
+    (hQ : Q ≤ 2 ^ 143) (hC : C ≤ n) (hF : 1 ≤ F) (hnF : n + F ≤ Q) :
     p * Λ p Q (V + 1) (C + 1) (n + 1) (F - 1) + (1 - p) * Λ p Q V (C + 1) (n + 1) (F - 1)
       ≤ Λ p Q V C n F := by
   have hp0 : 0 < p := lt_of_lt_of_le (by positivity) hp
   have hp1 : p ≤ 1 := hp'.trans (by norm_num)
   have hFc : ((F - 1 : ℕ) : ℝ) = F - 1 := by rw [Nat.cast_sub hF, Nat.cast_one]
   have hCn : (C : ℝ) ≤ n := by exact_mod_cast hC
-  have hFQ : (F : ℝ) - 1 ≤ 2 ^ 127 := by
+  have hFQ : (F : ℝ) - 1 ≤ 2 ^ 143 := by
     have : (F : ℝ) ≤ Q := by exact_mod_cast (Nat.le_add_left F n).trans hnF
-    have : (Q : ℝ) ≤ 2 ^ 127 := by exact_mod_cast hQ
+    have : (Q : ℝ) ≤ 2 ^ 143 := by exact_mod_cast hQ
     linarith
   have hF1 : (0 : ℝ) ≤ F - 1 := by
     have : (1 : ℝ) ≤ F := by exact_mod_cast hF
@@ -1450,21 +1450,21 @@ theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' :
         + momentκ * (F - 1) * mul_inv_cancel₀ hp0.ne'
   -- AM-GM on the drift term.
   have hsq := sq_nonneg (momentκ * D - (3 - 2 * p) / 2)
-  have hκ : momentκ = 1 / 2 ^ 74 := rfl
-  have hamgm : (3 - 2 * p) * D - momentκ * D ^ 2 ≤ 9 * 2 ^ 72 := by
+  have hκ : momentκ = 1 / 2 ^ 82 := rfl
+  have hamgm : (3 - 2 * p) * D - momentκ * D ^ 2 ≤ 9 * 2 ^ 80 := by
     have h9 : (3 - 2 * p) ^ 2 ≤ 9 := by
       linarith only [mul_nonneg hp0.le (by linarith only [hp1] : (0 : ℝ) ≤ 3 - p)]
     have h1 : momentκ * ((3 - 2 * p) * D - momentκ * D ^ 2) ≤ 9 / 4 := by linarith only [hsq, h9]
     rw [hκ] at h1 ⊢
     linarith only [h1]
-  have hbud : momentκ * (F - 1) * (1 - p) * u ≤ 2 ^ 74 := by
-    have : (F - 1) * (1 - p) * u ≤ 2 ^ 127 * 2 ^ 21 := by
-      have h1 : (F - 1) * (1 - p) ≤ 2 ^ 127 := by linarith only [mul_nonneg hF1 hp0.le, hFQ]
-      calc (F - 1) * (1 - p) * u ≤ 2 ^ 127 * u := mul_le_mul_of_nonneg_right h1 hu0
-        _ ≤ 2 ^ 127 * 2 ^ 21 := by gcongr
+  have hbud : momentκ * (F - 1) * (1 - p) * u ≤ 2 ^ 82 := by
+    have : (F - 1) * (1 - p) * u ≤ 2 ^ 143 * 2 ^ 21 := by
+      have h1 : (F - 1) * (1 - p) ≤ 2 ^ 143 := by linarith only [mul_nonneg hF1 hp0.le, hFQ]
+      calc (F - 1) * (1 - p) * u ≤ 2 ^ 143 * u := mul_le_mul_of_nonneg_right h1 hu0
+        _ ≤ 2 ^ 143 * 2 ^ 21 := by gcongr
     rw [hκ, mul_assoc, mul_assoc, ← mul_assoc ((F : ℝ) - 1)]
     linarith only [this]
-  have hK : momentK = 2 ^ 76 := rfl
+  have hK : momentK = 2 ^ 84 := rfl
   have : (3 - 2 * p) * x - (3 - 2 * p) * n = (3 - 2 * p) * D := by rw [hD]; ring
   linarith
 
@@ -1525,7 +1525,7 @@ theorem F3_budget {n v k : ℕ} (hk : k < Q) : F3 p Q n v (k + 1) ≤ F3 p Q n v
     linarith
   · exact le_rfl
 
-theorem F3_encoding (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 17) (hQ : Q ≤ 2 ^ 127) {n v k : ℕ}
+theorem F3_encoding (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 16) (hQ : Q ≤ 2 ^ 143) {n v k : ℕ}
     (hn : n ≤ k) (hk : k < Q) :
     ENNReal.ofReal p * F3 p Q (n + 1) (v + 1) (k + 1) + ENNReal.ofReal (1 - p) * F3 p Q (n + 1) v (k + 1) ≤
       F3 p Q n v k + ENNReal.ofReal (momentA p Q) := by
@@ -1764,10 +1764,10 @@ namespace XmssSecurity
 
 /-! ## The instance: parameters, types, and hash-input layout -/
 
-def digestBits : Nat := 128
+def digestBits : Nat := 144
 def hashOutputBits : Nat := 256
-def publicParameterBits : Nat := 128
-def randomnessBits : Nat := 128
+def publicParameterBits : Nat := 144
+def randomnessBits : Nat := 144
 /-- Encoding attempts per signature, `A_max`. -/
 def signingAttemptLimit : Nat := 2 ^ 32
 /-- The height `h` of the tree. -/
@@ -1776,8 +1776,8 @@ def treeHeight : Nat := 32
 def lifetime : Nat := 2 ^ treeHeight
 def winternitzBits : Nat := 2
 def chainLength : Nat := 2 ^ winternitzBits
-def numChains : Nat := 64
-def targetSum : Nat := 133
+def numChains : Nat := 72
+def targetSum : Nat := 147
 
 /-- The scheme seed `S`, the hash of the secret key. -/
 abbrev SchemeSeed := BitVec 256
@@ -1791,7 +1791,7 @@ abbrev Randomness := BitVec randomnessBits
 abbrev LeafIndex := Fin lifetime
 abbrev ChainIndex := Fin numChains
 abbrev Digit := Fin chainLength
-/-- A chain step; the tweak carries the step, and the chain index follows the value. -/
+/-- A chain step; the tweak carries the step and the chain. -/
 abbrev ChainStep := Fin (chainLength - 1)
 /-- A level of the stored tree, `0` the leaves and `h` the root. -/
 abbrev MerkleHeight := Fin (treeHeight + 1)
@@ -1799,26 +1799,12 @@ abbrev MerkleHeight := Fin (treeHeight + 1)
 abbrev MerkleLevel := Fin treeHeight
 /-- A node within a level. Level `ℓ` only uses the values below `2^(h - ℓ)`. -/
 abbrev MerkleNode := Fin lifetime
-/-- A pair of chains `(2t, 2t + 1)`, `t < 32`: one seed derivation. -/
-abbrev ChainPair := Fin (numChains / 2)
 abbrev Encoding := ChainIndex → Digit
 abbrev HashInput := List UInt8
 
-/-- Keep the first 128 output bits, the low bits of the little-endian bit vector. -/
+/-- Keep the first 144 output bits, the low bits of the little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
-
-/-- The second 16 bytes of a hash output. Only the seed derivations of chain starts use them. -/
-def upperHash (output : HashOutput) : Digest :=
-  output.extractLsb' digestBits digestBits
-
-/-- The half of a derivation that starts chain `n`: the first for even `n`, the second for odd `n`. -/
-def hashHalf (n : Nat) (output : HashOutput) : Digest :=
-  if n % 2 = 0 then truncateHash output else upperHash output
-
-/-- The pair of chains a chain belongs to. -/
-def chainPair (chain : ChainIndex) : ChainPair :=
-  ⟨chain.val / 2, by have h : chain.val < 64 := chain.isLt; show chain.val / 2 < 32; omega⟩
 
 /-- `pk = (root, P)`. -/
 structure PublicKey where
@@ -1873,7 +1859,7 @@ deriving DecidableEq
 
 /-- Serialize a typed hash domain into the fields of a tweak. -/
 def hashDomainFields : HashDomain → TweakFields
-  | .chain leafIndex _ step => tweakFields 1 step 0 leafIndex
+  | .chain leafIndex chain step => tweakFields 1 step chain leafIndex
   | .leaf leafIndex => tweakFields 2 0 0 leafIndex
   | .merkle level node => tweakFields 3 0 (level.val + 1) node
   | .encoding leafIndex => tweakFields 12 0 0 leafIndex
@@ -1882,21 +1868,14 @@ def hashDomainFields : HashDomain → TweakFields
 def tweakBytes (domain : HashDomain) : List UInt8 :=
   fieldBytes (hashDomainFields domain)
 
-/-- What a domain appends after the payload: a chain step's `LE_128(i)`, nothing otherwise. The chain
-index is not in the address, so a key's chains share their step addresses. -/
-def domainSuffix : HashDomain → HashInput
-  | .chain _ chain _ => bytesLE 16 (BitVec.ofNat 128 chain.val)
-  | _ => []
-
-/-- The random-oracle input of every tweakable hash call: `P || A || payload`, where a chain step's
-payload is its value followed by `domainSuffix`. -/
+/-- The random-oracle input of every tweakable hash call: `P || A || payload`. -/
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (message : HashInput) : HashInput :=
-  bytesLE 16 parameter ++ tweakBytes domain ++ message ++ domainSuffix domain
+  bytesLE 18 parameter ++ tweakBytes domain ++ message
 
 /-! ### The target-sum code
 
-`v = 64` digits of `w = 2` bits, all `2v = 128` bits of the digest; the code is the words of digit sum `T = 133`. -/
+`v = 72` digits of `w = 2` bits, all `2v = 144` bits of the digest; the code is the words of digit sum `T = 147`. -/
 
 namespace TargetSum
 
@@ -1949,18 +1928,18 @@ def hashCacheOfLog (log : QueryLog HashSpec) : QueryCache HashSpec :=
 
 namespace Concrete
 
-/-- `m || rho`: with `P || A`, 80 bytes, one block of the leanVM hash, so a trial is one Keccak-f
+/-- `m || rho`: with `P || A`, 84 bytes, one block of the leanVM hash, so a trial is one Keccak-f
 permutation. -/
 def encodingPayload (message : Message) (randomness : Randomness) : HashInput :=
-  message.bytes.toList ++ bytesLE 16 randomness
+  message.bytes.toList ++ bytesLE 18 randomness
 
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
-  (List.ofFn endpoints).flatMap (bytesLE 16)
+  (List.ofFn endpoints).flatMap (bytesLE 18)
 
 /-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
-  bytesLE 16 left ++ bytesLE 16 right
+  bytesLE 18 left ++ bytesLE 18 right
 
 /-- Run the `n` computations in index order and collect their results. -/
 def sequenceFin {α : Type _} {m : Type → Type} [Monad m] {n : Nat}
@@ -1989,10 +1968,10 @@ def encodingHash (parameter : PublicParameter) (leafIndex : LeafIndex)
     (message : Message) (randomness : Randomness) : m Digest :=
   tweakableHash parameter (.encoding leafIndex) (encodingPayload message randomness)
 
-/-- One chain step, under `tweak_chain(idx, i, step + 1)`. -/
+/-- One chain step, at the address of chain `i` and step `step`. -/
 def chainHash (parameter : PublicParameter) (leafIndex : LeafIndex) (chain : ChainIndex)
     (step : ChainStep) (value : Digest) : m Digest :=
-  tweakableHash parameter (.chain leafIndex chain step) (bytesLE 16 value)
+  tweakableHash parameter (.chain leafIndex chain step) (bytesLE 18 value)
 
 /-- `X_{0,idx}`, the hash of the `v` public values. -/
 def leafHash (parameter : PublicParameter) (leafIndex : LeafIndex)
@@ -2010,7 +1989,7 @@ def nodeHash (parameter : PublicParameter) (level : MerkleLevel) (node : MerkleN
 def signaturePath (signature : Signature) (level : Nat) : Digest :=
   if hlevel : level < treeHeight then signature.authPath ⟨level, hlevel⟩ else 0
 
-/-- `Chain_{i,idx}(P, start, steps, value)`: the step onto position `start + steps + 1` carries step `start + steps` in its address and `i` after its value. -/
+/-- `Chain_{i,idx}(P, start, steps, value)`: the step onto position `start + steps + 1` carries step `start + steps` and chain `i` in its address. -/
 def chainWalk (parameter : PublicParameter) (leafIndex : LeafIndex) (chain : ChainIndex) :
     Nat → Nat → Digest → m Digest
   | _, 0, value => pure value
@@ -3403,16 +3382,16 @@ noncomputable def enumerateSuffixPositions (x : Encoding) (hx : Valid x) :
     SuffixPosition x ≃ Fin verificationChainHashes :=
   Fintype.equivFinOfCardEq (card_suffixPosition x hx)
 
-/-! A digest is its `v = 64` two-bit digits: `digestEncoding` is injective, and a digest decodes to
+/-! A digest is its `v = 72` two-bit digits: `digestEncoding` is injective, and a digest decodes to
 its digits when they are a codeword (`decodeDigest_eq_some_iff`). -/
 
 theorem digestEncoding_injective : Function.Injective digestEncoding := by
   intro left right hencoding
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
-  have hbelow128 : bit < 128 := by simpa [digestBits] using hbit
+  have hbelow144 : bit < 144 := by simpa [digestBits] using hbit
   let chain : ChainIndex := ⟨bit / winternitzBits, by
-    change bit / 2 < 64
+    change bit / 2 < 72
     omega⟩
   let offsetBit := bit % winternitzBits
   have hoffsetBit : offsetBit < winternitzBits := Nat.mod_lt bit (by decide)
@@ -3456,7 +3435,7 @@ theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
       rw [hsum] at hview
       exact (by decide : (0 : Nat) ≠ targetSum) hview.2
 
-/-- A valid target-sum encoding determines one exact 128-bit digest. -/
+/-- A valid target-sum encoding determines one exact 144-bit digest. -/
 theorem digest_eq_of_decodeDigest_eq_some {left right : Digest} {x : Encoding}
     (hleft : decodeDigest left = some x) (hright : decodeDigest right = some x) :
   left = right := by
@@ -3802,27 +3781,33 @@ end
 @[expose] public section
 
 /-!
-## A 256-bit oracle answer as two digest halves
+## A 256-bit oracle answer as a high part and a digest
 
-A random-oracle answer is 256 bits, and the scheme keeps its low 128-bit half (`truncateHash`).
-`hashOutputEquivDigestPair` splits an answer into an independent high half and that digest: a
-uniform answer gives two independent uniform halves
+A random-oracle answer is 256 bits, and the scheme keeps its low 144 bits (`truncateHash`).
+`hashOutputEquivDigestPair` splits an answer into an independent 112-bit high part and that digest:
+a uniform answer gives two independent uniform parts
 (`evalDist_split_uniformHashOutput_eq_independent`) and a uniform digest
 (`evalDist_truncate_uniformHashOutput`). Choosing the digest first and then a uniform high half
 (`sampledHashOutputWithDigest`) is distributed as a uniform answer with its truncation
 (`evalDist_sampledHashOutputWithDigest_eq_uniform`), which lets a proof program a digest in place
-of an oracle answer. Exactly `2^128` answers truncate to a given digest (`card_matchingOutputs`).
+of an oracle answer. Exactly `2^112` answers truncate to a given digest (`card_matchingOutputs`).
 -/
 
 open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity
 
-theorem hashOutputBits_eq : hashOutputBits = digestBits + digestBits := by
+/-- The bits of an oracle answer above its digest. -/
+def highBits : Nat := hashOutputBits - digestBits
+
+/-- The part of an oracle answer above its digest. -/
+abbrev HighPart := BitVec highBits
+
+theorem hashOutputBits_eq : hashOutputBits = highBits + digestBits := by
   decide
 
-/-- A 256-bit oracle output viewed as two digest halves; `truncateHash` keeps the low half. -/
-def splitHashOutput (output : HashOutput) : BitVec (digestBits + digestBits) :=
+/-- A 256-bit oracle output viewed as its high part and a digest; `truncateHash` keeps the digest. -/
+def splitHashOutput (output : HashOutput) : BitVec (highBits + digestBits) :=
   output.cast hashOutputBits_eq
 
 end XmssSecurity
@@ -3832,20 +3817,20 @@ namespace XmssSecurity.Rom
 theorem card_hashOutput : Fintype.card HashOutput = 2 ^ hashOutputBits := by
   simp
 
-def joinDigest (high low : Digest) : HashOutput :=
+def joinDigest (high : HighPart) (low : Digest) : HashOutput :=
   (high ++ low).cast hashOutputBits_eq.symm
 
-def highDigest (output : HashOutput) : Digest :=
-  (splitHashOutput output).extractLsb' digestBits digestBits
+def highDigest (output : HashOutput) : HighPart :=
+  (splitHashOutput output).extractLsb' digestBits highBits
 
 def digestFiberEquiv (target : Digest) :
-    Digest ≃ {output : HashOutput // truncateHash output = target} where
+    HighPart ≃ {output : HashOutput // truncateHash output = target} where
   toFun high := ⟨joinDigest high target, by
     change BitVec.extractLsb' 0 digestBits (high ++ target) = target
     exact BitVec.extractLsb'_append_eq_right⟩
   invFun output := highDigest output.val
   left_inv high := by
-    change BitVec.extractLsb' digestBits digestBits (high ++ target) = high
+    change BitVec.extractLsb' digestBits highBits (high ++ target) = high
     exact BitVec.extractLsb'_append_eq_left
   right_inv output := by
     apply Subtype.ext
@@ -3858,8 +3843,8 @@ def digestFiberEquiv (target : Digest) :
           (BitVec.extractLsb'_append_extractLsb' (x := splitHashOutput output.val))
       _ = output.val := by simp [splitHashOutput]
 
-/-- A 256-bit random-oracle answer is equivalently an independent high half and the 128-bit digest used by XMSS. -/
-def hashOutputEquivDigestPair : HashOutput ≃ Digest × Digest where
+/-- A 256-bit random-oracle answer is equivalently an independent high part and the 144-bit digest used by XMSS. -/
+def hashOutputEquivDigestPair : HashOutput ≃ HighPart × Digest where
   toFun output := (highDigest output, truncateHash output)
   invFun halves := joinDigest halves.1 halves.2
   left_inv output := by
@@ -3871,21 +3856,21 @@ def hashOutputEquivDigestPair : HashOutput ≃ Digest × Digest where
       _ = output := by simp [splitHashOutput]
   right_inv halves := by
     apply Prod.ext
-    · change BitVec.extractLsb' digestBits digestBits (halves.1 ++ halves.2) = halves.1
+    · change BitVec.extractLsb' digestBits highBits (halves.1 ++ halves.2) = halves.1
       exact BitVec.extractLsb'_append_eq_left
     · change BitVec.extractLsb' 0 digestBits (halves.1 ++ halves.2) = halves.2
       exact BitVec.extractLsb'_append_eq_right
 
-noncomputable def independentDigestHalves : ProbComp (Digest × Digest) := do
-  let high ← $ᵗ Digest
+noncomputable def independentDigestHalves : ProbComp (HighPart × Digest) := do
+  let high ← $ᵗ HighPart
   let low ← $ᵗ Digest
   return (high, low)
 
-/-- Splitting a uniform 256-bit answer gives two independent uniform 128-bit halves. -/
+/-- Splitting a uniform 256-bit answer gives an independent uniform high part and digest. -/
 theorem evalDist_split_uniformHashOutput_eq_independent :
     (hashOutputEquivDigestPair <$> ($ᵗ HashOutput)) =ᵈ independentDigestHalves := by
   calc
-    (hashOutputEquivDigestPair <$> ($ᵗ HashOutput)) =ᵈ ($ᵗ (Digest × Digest)) :=
+    (hashOutputEquivDigestPair <$> ($ᵗ HashOutput)) =ᵈ ($ᵗ (HighPart × Digest)) :=
       SampleableType.map_uniformSample_evalDistEq_of_bijective
         hashOutputEquivDigestPair.bijective
     _ =ᵈ independentDigestHalves := by
@@ -3907,11 +3892,11 @@ theorem evalDist_truncate_uniformHashOutput :
         Function.comp_apply, bind_pure]
       exact OracleComp.EvalDistEq.bind_const _ _
 
-/-- Sample a 256-bit oracle answer whose low XMSS digest is fixed while its high half remains uniform. -/
+/-- Sample a 256-bit oracle answer whose low XMSS digest is fixed while its high part remains uniform. -/
 noncomputable def sampleHashOutputWithDigest (target : Digest) :
     ProbComp HashOutput :=
   (fun high => hashOutputEquivDigestPair.symm (high, target)) <$>
-    ($ᵗ Digest)
+    ($ᵗ HighPart)
 
 @[simp]
 noncomputable def sampledHashOutputWithDigest :
@@ -3926,25 +3911,25 @@ theorem evalDist_sampledHashOutputWithDigest_eq_uniform :
         ($ᵗ HashOutput)) := by
   calc
     (sampledHashOutputWithDigest) =ᵈ
-        ($ᵗ Digest >>= fun high =>
+        ($ᵗ HighPart >>= fun high =>
           $ᵗ Digest >>= fun low =>
             pure (low, hashOutputEquivDigestPair.symm (high, low))) := by
       unfold sampledHashOutputWithDigest sampleHashOutputWithDigest
       simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind,
         Function.comp_apply]
       exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
-    _ =ᵈ ((fun halves : Digest × Digest =>
+    _ =ᵈ ((fun halves : HighPart × Digest =>
           (halves.2, hashOutputEquivDigestPair.symm halves)) <$>
         independentDigestHalves) := by
       simp [independentDigestHalves, map_eq_bind_pure_comp, bind_assoc]
-    _ =ᵈ ((fun halves : Digest × Digest =>
+    _ =ᵈ ((fun halves : HighPart × Digest =>
           (halves.2, hashOutputEquivDigestPair.symm halves)) <$>
         (hashOutputEquivDigestPair <$> ($ᵗ HashOutput))) :=
       evalDist_split_uniformHashOutput_eq_independent.symm.map _
     _ =ᵈ ((fun output : HashOutput => (truncateHash output, output)) <$>
         ($ᵗ HashOutput)) := by
       have hfunction :
-          (fun halves : Digest × Digest =>
+          (fun halves : HighPart × Digest =>
             (halves.2, hashOutputEquivDigestPair.symm halves)) ∘
               hashOutputEquivDigestPair =
             (fun output : HashOutput => (truncateHash output, output)) := by
@@ -3976,7 +3961,7 @@ def matchingOutputs (target : Digest) : Finset HashOutput :=
   Finset.univ.filter (truncateHash · = target)
 
 theorem card_matchingOutputs (target : Digest) :
-    (matchingOutputs target).card = 2 ^ digestBits := by
+    (matchingOutputs target).card = 2 ^ highBits := by
   rw [show matchingOutputs target = Finset.univ.filter (truncateHash · = target) from rfl]
   rw [← Fintype.card_subtype]
   exact (Fintype.card_congr (digestFiberEquiv target)).symm.trans (by simp)
@@ -4002,11 +3987,11 @@ namespace XmssSecurity
 
 namespace Concrete
 
-abbrev digestBytes (value : Digest) : HashInput := bytesLE 16 value
+abbrev digestBytes (value : Digest) : HashInput := bytesLE 18 value
 
 abbrev messageBytes (message : Message) : HashInput := message.bytes.toList
 
-abbrev randomnessBytes (randomness : Randomness) : HashInput := bytesLE 16 randomness
+abbrev randomnessBytes (randomness : Randomness) : HashInput := bytesLE 18 randomness
 
 end Concrete
 

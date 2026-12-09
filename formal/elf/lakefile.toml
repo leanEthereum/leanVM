@@ -1,0 +1,23 @@
+name = "elf"
+version = "0.1.0"
+defaultTargets = ["RustcIngest", "Elf"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/kevaundray/kraken"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[lean_lib]]
+name = "RustcIngest"
+globs = ["RustcIngest.+"]
+
+[[lean_lib]]
+name = "Elf"
+globs = ["Elf", "Elf.+"]

@@ -160,11 +160,17 @@ pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Ve
     crate::stage!("Constraint evals", || {
         tables
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(table, t)| {
                 let chi = &chi[..t.tau];
                 let columns: Vec<_> = t.cols.iter().map(|&c| (c, None)).collect();
                 let evals = crate::eq::eq_sums(chi, &columns);
-                ps.add_scalars(&evals);
+                // Every evaluation but those the verifier evaluates itself.
+                for (local, &eval) in evals.iter().enumerate() {
+                    if verifier::layout::sent(table, local) {
+                        ps.add_scalar(eval);
+                    }
+                }
                 Claims {
                     chi: chi.to_vec(),
                     evals,

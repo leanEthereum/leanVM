@@ -3,6 +3,7 @@ module
 public import Common.SchemeNaturality
 public import Common.SufCmaRpm
 public import LeanXmss.Vcv
+import Common.WithHash
 
 /-!
 # leanXMSS through a monad morphism, and its game read in VCVio
@@ -35,10 +36,6 @@ include hpure hbind
 theorem th_natural (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
     φ (th π parameter fields payload) = th (fun x ↦ φ (π x)) parameter fields payload := by
   simp only [th, hbind, hpure, keccakHash_natural φ hpure hbind]
-
-theorem thPair_natural (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
-    φ (thPair π parameter fields payload) = thPair (fun x ↦ φ (π x)) parameter fields payload :=
-  keccakHash_natural φ hpure hbind π _
 
 theorem schemeSeedOf_natural (secretKey : SecretKey) :
     φ (schemeSeedOf π secretKey) = schemeSeedOf (fun x ↦ φ (π x)) secretKey :=
@@ -97,8 +94,7 @@ open Verification
 
 theorem otsSecrets_natural (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
     φ (otsSecrets π parameter key seed) = otsSecrets (fun x ↦ φ (π x)) parameter key seed := by
-  simp only [otsSecrets, hbind, hpure, sequenceFin_natural φ hpure hbind,
-    thPair_natural φ hpure hbind]
+  simp only [otsSecrets, sequenceFin_natural φ hpure hbind, th_natural φ hpure hbind]
 
 theorem oneTimePublicKey_natural (parameter : PublicParameter) (key : LeafIndex)
     (seed : HashOutput) :
@@ -112,9 +108,9 @@ theorem otsSignFrom_natural (parameter : PublicParameter) (key : LeafIndex) (see
     ∀ attempts trial : Nat,
       φ (otsSignFrom π parameter key seed message randomizerBase attempts trial) =
         otsSignFrom (fun x ↦ φ (π x)) parameter key seed message randomizerBase attempts trial
-  | 0, _ => by simp only [otsSignFrom, hpure]
+  | 0, _ => by simp only [otsSignFrom_zero, hpure]
   | attempts + 1, trial => by
-    simp only [otsSignFrom, hbind, messageDigest_natural φ hpure hbind]
+    simp only [otsSignFrom_succ, hbind, messageDigest_natural φ hpure hbind]
     refine bind_congr fun digest ↦ ?_
     split
     · simp only [hbind, hpure, otsSecrets_natural φ hpure hbind, sequenceFin_natural φ hpure hbind,

@@ -25,13 +25,13 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.B1.Gkr.VbgMem
 public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Guest.B1.VerifySub.H.Lin
 public import LeanVM.Guest.Lift.RegD
 
 /-!
 # The plain callees, bounded
 
-`winTabs_vsExp`: the caller's exponent tables (`vsExpLin`) hold the window table. The callees,
-each `CompleteAtB` within its `vsBsWith` entry: `g_power_of_word` (`vs_gpw_completeAtB`), a
+The callees, each `CompleteAtB` within its `vsBsWith` entry: `g_power_of_word` (`vs_gpw_completeAtB`), a
 `bus_grind_check` arm,
 `squeeze_point_from` (`spf_kidB`), `opening_message__L1_L1` (`om_kidB`); on an honest child's
 segments, `verify_bus_gkr` (`vbg_kidB`).
@@ -294,16 +294,6 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- **The exponent tables hold the window table.** -/
-theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
-    WinTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
-    intro o ho
-    have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
-    simpa [expTabAllWords] using this
-  have hw := ((expTabAll_iff rd _).2 hr).2.1
-  exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
 
 theorem vs_gpw_pure : coreProgram.PureIn [fn_idx% «g_power_of_word»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)

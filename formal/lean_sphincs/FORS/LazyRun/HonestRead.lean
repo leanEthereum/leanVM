@@ -561,8 +561,8 @@ end
 none, a fixed digest, or the table value of a hidden coordinate. A guess at an unexposed
 coordinate, and an answer whose target is still hidden, become debts of that coordinate; they
 are resolved, with exact probability, when the coordinate is sampled. Fixed targets are hit
-immediately with probability 2^-128. Composing these hazards multiplicatively keeps the x^2
-slack of the bound 1 - (1 - 2^-128)^(2q). The saturation theorem, with weighted payments, is in
+immediately with probability 2^-144. Composing these hazards multiplicatively keeps the x^2
+slack of the bound 1 - (1 - 2^-144)^(2q). The saturation theorem, with weighted payments, is in
 `LargeBudget/SurvivalWeight`. -/
 
 open OracleComp OracleSpec ENNReal
@@ -617,14 +617,14 @@ def Hit (table : ι → Digest) (state : DebtState D R ι) : Prop :=
     table coordinate ∈ debts tg initial state coordinate
 
 /-- Number of digests. -/
-noncomputable def space : ℝ≥0∞ := (2 : ℝ≥0∞) ^ 128
+noncomputable def space : ℝ≥0∞ := (2 : ℝ≥0∞) ^ 144
 
 /-- Probability that completing the unexposed coordinates avoids every debt. -/
 noncomputable def survival (state : DebtState D R ι) : ℝ≥0∞ :=
   ∏ coordinate, if state.known coordinate = none then
     1 - ((debts tg initial state coordinate).encard : ℝ≥0∞) / space else 1
 
-theorem card_digest : Fintype.card Digest = 2 ^ 128 := by
+theorem card_digest : Fintype.card Digest = 2 ^ 144 := by
   simp [Digest, digestBits]
 
 /-- **Exact avoidance.** Completing a knowledge cache avoids finite sets at its unexposed
@@ -934,7 +934,7 @@ theorem space_ne_zero : space ≠ 0 := by simp [space]
 theorem space_ne_top : space ≠ ⊤ := by simp [space]
 
 /-- Averaging the factor after one more uniformly placed debt value. -/
-theorem factor_insert_mean (count : ℕ) (hcount : count ≤ 2 ^ 128) :
+theorem factor_insert_mean (count : ℕ) (hcount : count ≤ 2 ^ 144) :
     (count : ℝ≥0∞) / space * (1 - (count : ℝ≥0∞) / space) +
         (1 - (count : ℝ≥0∞) / space) * (1 - ((count + 1 : ℕ) : ℝ≥0∞) / space) =
       (1 - (count : ℝ≥0∞) / space) * (1 - 1 / space) := by
@@ -946,17 +946,17 @@ theorem factor_insert_mean (count : ℕ) (hcount : count ≤ 2 ^ 128) :
   have hsucc : ((count + 1 : ℕ) : ℝ≥0∞) / space = share + unit := by
     rw [hshare, hunit, Nat.cast_succ, ENNReal.add_div]
   rw [hsucc, ← tsub_tsub]
-  rcases Nat.lt_or_ge count (2 ^ 128) with hlt | hge
+  rcases Nat.lt_or_ge count (2 ^ 144) with hlt | hge
   · have hsharetop : share ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hle
     have hunitle : unit ≤ 1 - share := by
       rw [ENNReal.le_sub_iff_add_le_right hsharetop hle, hunit, hshare, ← ENNReal.add_div,
         ENNReal.div_le_iff space_ne_zero space_ne_top, one_mul, space]
-      have h : 1 + count ≤ 2 ^ 128 := by omega
+      have h : 1 + count ≤ 2 ^ 144 := by omega
       exact_mod_cast h
     have hunittop : unit ≠ ⊤ := by rw [hunit]; exact ENNReal.div_ne_top ENNReal.one_ne_top space_ne_zero
     rw [mul_comm share, ← mul_add, add_comm share, ENNReal.sub_add_eq_add_sub hunitle hunittop,
       tsub_add_cancel_of_le hle]
-  · have heq : count = 2 ^ 128 := le_antisymm hcount hge
+  · have heq : count = 2 ^ 144 := le_antisymm hcount hge
     have hzero : 1 - share = 0 := by
       rw [hshare, heq, space, Nat.cast_pow, Nat.cast_ofNat, ENNReal.div_self (by simp) (by simp), tsub_self]
     simp only [hzero, mul_zero, zero_mul, add_zero, zero_tsub]
@@ -1091,7 +1091,7 @@ theorem tsum_uniform_const (value : ℝ≥0∞) :
     ∑' output, Pr{let x ← ($ᵗ R : ProbComp R)}[x = output] * value = value := by
   rw [ENNReal.tsum_mul_right, OracleComp.tsum_prEvent_eq_one _, one_mul]
 
-/-- **Fresh answer.** Storing a fresh uniform answer keeps at least a `1 - 2^-128` share of the
+/-- **Fresh answer.** Storing a fresh uniform answer keeps at least a `1 - 2^-144` share of the
 survival weight in expectation, whatever its target. -/
 theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : DebtState D R ι)
     (input : D) (hfresh : state.cache input = none) (hinitial : initial input = none)
@@ -1173,7 +1173,7 @@ theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : Debt
           rw [uniform_split, prob_uniform_mem _ (hfinite coordinate),
             prob_uniform_not_mem _ (hfinite coordinate), hencard, survival_split' tg initial state coordinate,
             ite_eq_left hc, factor, hencard]
-          have hle : count ≤ 2 ^ 128 := by
+          have hle : count ≤ 2 ^ 144 := by
             rw [hcount, ← card_digest]
             exact Finset.card_le_univ _
           have hmean := factor_insert_mean count hle
@@ -1185,7 +1185,7 @@ theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : Debt
 /-! ### Real-valued budget -/
 
 /-- The space size as a real number. -/
-noncomputable def spaceReal : ℝ := (2 : ℝ) ^ 128
+noncomputable def spaceReal : ℝ := (2 : ℝ) ^ 144
 
 theorem spaceReal_pos : 0 < spaceReal := by unfold spaceReal; positivity
 
@@ -1276,9 +1276,9 @@ theorem probeFactor_debt (count probes : ℕ) (hcount : count ≤ probes) (hprob
     probeFactor probes * (1 - (count : ℝ≥0∞) / space) ≤ 1 - ((count + 1 : ℕ) : ℝ≥0∞) / space := by
   have hspace : (probes : ℝ) + 1 ≤ spaceReal := by
     have : (probes : ℝ) < spaceReal := hprobes
-    have h2 : spaceReal = ((2 ^ 128 : ℕ) : ℝ) := by norm_num [spaceReal]
+    have h2 : spaceReal = ((2 ^ 144 : ℕ) : ℝ) := by norm_num [spaceReal]
     rw [h2] at this ⊢
-    have : probes < 2 ^ 128 := by exact_mod_cast this
+    have : probes < 2 ^ 144 := by exact_mod_cast this
     exact_mod_cast this
   rw [oneSub_div_space count, oneSub_div_space (count + 1), probeFactor,
     ← ENNReal.ofReal_mul]
@@ -2994,8 +2994,8 @@ the rest of the pair follows in the final assembly, and only if it landed. The e
 the reveals never query a message-digest input, so after those calls the selected pair's blocks are
 what the signature discloses (`all_read_bound`, `finish_boundAll`). A cached landed pair of the
 signed message is selected with probability at most `1 / (n + R)` when the message has `n` cached
-landed pairs: every trial picks each of them with probability `2^-128` and a fresh landed pair with
-probability at least `R · 2^-128`. -/
+landed pairs: every trial picks each of them with probability `2^-144` and a fresh landed pair with
+probability at least `R · 2^-144`. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -3030,25 +3030,25 @@ theorem NoMsg.query {input : HashInput} (h : ¬IsMsgInput input) :
   exact fun hm => absurd hm h
 
 theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hpayload : payload.length ≠ 36) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
+    (hpayload : payload.length ≠ 40) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
   rintro ⟨parameter', root, message, randomness, call, heq⟩
   exact messageDigestInput_ne_tweakableHashInput parameter' parameter root message randomness call domain
     hpayload heq.symm
 
 theorem NoMsg.tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hpayload : payload.length ≠ 36) :
+    (hpayload : payload.length ≠ 40) :
     NoMsg (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
   exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hpayload)) fun _ => NoMsg.pure' _
 
 theorem NoMsg.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) (hmessage : message.length = 16) (counter : Counter) :
+    (message : HashInput) (hmessage : message.length = 18) (counter : Counter) :
     NoMsg (Concrete.encode parameter lay tree leaf message counter : OracleComp HashSpec (Option Encoding)) := by
   unfold Concrete.encode
   exact NoMsg.bind (NoMsg.tweakableHash _ _ _ (by simp [hmessage, bytesBE_length])) fun _ => NoMsg.pure' _
 
 theorem NoMsg.search (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) (hmessage : message.length = 16) : ∀ attempts start,
+    (message : HashInput) (hmessage : message.length = 18) : ∀ attempts start,
     NoMsg (ReferenceChoice.search parameter lay tree leaf message attempts start)
   | 0, _ => NoMsg.pure' _
   | attempts + 1, start => by
@@ -3253,9 +3253,9 @@ theorem avoids_sequenceDep (avoid : HashInput → Prop) : ∀ {n : Nat} {α : Fi
 theorem avoids_layerCostSearch (parameter : PublicParameter) (data : PublicData) (index : Index)
     (lay : Layer) : Avoids IsMsgInput (layerCostSearch parameter data index lay) := by
   unfold layerCostSearch layerSearch
-  have hmessage : (data.keyMessage lay (treeIndexAt index lay) (leafIndexAt index lay)).length = 16 := by
+  have hmessage : (data.keyMessage lay (treeIndexAt index lay) (leafIndexAt index lay)).length = 18 := by
     unfold PublicData.keyMessage
-    split <;> exact bytesLE_length 16 _
+    split <;> exact bytesLE_length 18 _
   refine avoids_bind _ (avoids_liftHash _ _ (NoMsg.search _ _ _ _ _ hmessage _ _)) fun found => ?_
   rcases found with _ | pair
   · exact avoids_pure _ _
@@ -3485,7 +3485,7 @@ theorem outWeight_finish_le (reference : DebtState HashInput HashOutput Coordina
     subst hrand
     exact le_rfl
 
-theorem card_randomness : Fintype.card Randomness = 2 ^ 128 := HiddenDebt.card_digest
+theorem card_randomness : Fintype.card Randomness = 2 ^ 144 := HiddenDebt.card_digest
 
 theorem landed_mass (parameter : PublicParameter) :
     ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
@@ -3694,10 +3694,10 @@ def TreeHit (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSeed)
         (signaturePath signature lay) value level ∧
       (keyLeaf leaf lay).val / 2 ^ level = boundaryIndex pk.parameter level))
 
-/-- The verifier gives every layer's key a 16-byte message, a `rootPayload`. -/
+/-- The verifier gives every layer's key an 18-byte message, a `rootPayload`. -/
 theorem verificationMessage_length (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
-    (signature : Signature) (k : Nat) : (verificationMessage f pk message signature k).length = 16 := by
-  cases k <;> exact bytesLE_length 16 _
+    (signature : Signature) (k : Nat) : (verificationMessage f pk message signature k).length = 18 := by
+  cases k <;> exact bytesLE_length 18 _
 
 /-- The canonical opening of one layer with its chosen counter. -/
 def ChosenLayer (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSeed)
@@ -3969,11 +3969,11 @@ noncomputable def graphTable (f : QueryImpl HashSpec Id) (parameter : PublicPara
     (PrunedGraph.active parameter) (PrunedGraph.boundary parameter (surrogates f parameter seed)) labels
 
 theorem orderedPayload_length (bit : Bool) (current sibling : Digest) :
-    (orderedPayload bit current sibling).length = 32 := by
+    (orderedPayload bit current sibling).length = 36 := by
   unfold orderedPayload
   split <;> exact nodePayload_length _ _
 
-/-- A Merkle node input has a 32-byte payload, so it is no message-digest input. -/
+/-- A Merkle node input has a 36-byte payload, so it is no message-digest input. -/
 theorem merkleInput_not_msg (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (domain : Nat → Nat → HashDomain) (index : Nat) (path : Nat → Digest) (value : Digest) (level : Nat) :
     ¬ForsSigner.IsMsgInput (merkleInput f parameter domain index path value level) :=
@@ -4035,7 +4035,7 @@ theorem chainOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     intro heq
     exact hne (bytesLE_injective (tweakableInput_injective heq).2.2)
   · change truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf index step)
-      (bytesLE 16 payload))) = _
+      (bytesLE 18 payload))) = _
     rw [hout, chain_value f parameter seed labels hconsistent lay tree leaf hactive index step]
     rfl
 
@@ -4059,7 +4059,7 @@ theorem froots_input (index : Index) :
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn, rootsPayload]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 16))
+  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 18))
   apply congrArg List.ofFn
   funext κ'
   simp only [Function.comp_apply, Completeness.rootValue]

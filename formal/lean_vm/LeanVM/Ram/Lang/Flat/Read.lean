@@ -132,6 +132,63 @@ def readKOut (a : Array ℕ) (i : ℕ) : Option (KeccakOutputCells × ℕ) :=
   | some (_ + 2) => some (.all, i + 1)
   | none => none
 
+/-- A window's index, below `8`. -/
+def readFin8 (a : Array ℕ) (i : ℕ) : Option (Fin 8 × ℕ) :=
+  match a[i]? with
+  | some n => if h : n < 8 then some (⟨n, h⟩, i + 1) else none
+  | none => none
+
+/-- A padded window's index, below `7`. -/
+def readFin7 (a : Array ℕ) (i : ℕ) : Option (Fin 7 × ℕ) :=
+  match a[i]? with
+  | some n => if h : n < 7 then some (⟨n, h⟩, i + 1) else none
+  | none => none
+
+/-- A `KECCAK` window: its tag, then its index. -/
+def readKWin (a : Array ℕ) (i : ℕ) : Option (KeccakWindow × ℕ) :=
+  match a[i]? with
+  | some 0 =>
+    match readFin8 a (i + 1) with
+    | some (k, l) => some (.plain k, l)
+    | none => none
+  | some (_ + 1) =>
+    match readFin7 a (i + 1) with
+    | some (k, l) => some (.padded k, l)
+    | none => none
+  | none => none
+
+/-- A `KECCAK`'s mode: its tag, then its fields. -/
+def readKMode (a : Array ℕ) (i : ℕ) : Option (KeccakMode × ℕ) :=
+  match a[i]? with
+  | some 0 =>
+    match readBool a (i + 1) with
+    | some (ii, j) =>
+      match readBool a j with
+      | some (jj, k) =>
+        match readKOut a k with
+        | some (n, l) => some (.cells ii jj n, l)
+        | none => none
+      | none => none
+    | none => none
+  | some 1 =>
+    match readBool a (i + 1) with
+    | some (ii, j) =>
+      match readBool a j with
+      | some (wd, k) =>
+        match readKWin a k with
+        | some (w, l) => some (.window ii wd w, l)
+        | none => none
+      | none => none
+    | none => none
+  | some (_ + 2) =>
+    match readBool a (i + 1) with
+    | some (wd, k) =>
+      match readKWin a k with
+      | some (w, l) => some (.place wd w, l)
+      | none => none
+    | none => none
+  | none => none
+
 /-- Three `K` words. -/
 def readK3 (a : Array ℕ) (i : ℕ) : Option (((K × K) × K) × ℕ) :=
   match readK a i with
@@ -152,14 +209,8 @@ def readKeccak (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
     | some (((t, b), c), i₂) =>
       match readK a i₂ with
       | some (o, i₃) =>
-        match readBool a i₃ with
-        | some (ii, i₄) =>
-          match readBool a i₄ with
-          | some (jj, i₅) =>
-            match readKOut a i₅ with
-            | some (n, i₆) => some (.keccak om t b c o ii jj n, i₆)
-            | none => none
-          | none => none
+        match readKMode a i₃ with
+        | some (m, i₄) => some (.keccak om t b c o m, i₄)
         | none => none
       | none => none
     | none => none
@@ -341,6 +392,10 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_deref (x : DerefMode) : (CostMachine.encode x).length = 1 := by cases x <;> rfl
 @[simp] theorem len_kout (x : KeccakOutputCells) : (CostMachine.encode x).length = 1 := by
   cases x <;> rfl
+@[simp] theorem len_fin8 (x : Fin 8) : (CostMachine.encode x).length = 1 := rfl
+@[simp] theorem len_fin7 (x : Fin 7) : (CostMachine.encode x).length = 1 := rfl
+@[simp] theorem len_kwin (x : KeccakWindow) : (CostMachine.encode x).length = 2 := by
+  cases x <;> rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
 @[simp] theorem len_k3 (x : (K × K) × K) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
@@ -468,6 +523,55 @@ theorem readKOut_at {i : ℕ} {x : KeccakOutputCells} (h : At A i (CostMachine.e
     simp only [readKOut, get_at h]
     rfl
 
+theorem readFin8_at {i : ℕ} {x : Fin 8} (h : At A i (CostMachine.encode x)) :
+    readFin8 A i = some (x, i + (CostMachine.encode x).length) := by
+  change At A i [x.val] at h
+  simp only [readFin8, get_at h, x.isLt, dite_true]
+  rfl
+
+theorem readFin7_at {i : ℕ} {x : Fin 7} (h : At A i (CostMachine.encode x)) :
+    readFin7 A i = some (x, i + (CostMachine.encode x).length) := by
+  change At A i [x.val] at h
+  simp only [readFin7, get_at h, x.isLt, dite_true]
+  rfl
+
+theorem readKWin_at {i : ℕ} {x : KeccakWindow} (h : At A i (CostMachine.encode x)) :
+    readKWin A i = some (x, i + (CostMachine.encode x).length) := by
+  cases x with
+  | plain k =>
+    change At A i (0 :: CostMachine.encode k) at h
+    simp only [At.cons] at h
+    simp only [readKWin, h.1, readFin8_at h.2]
+    cursor_eq
+  | padded k =>
+    change At A i (1 :: CostMachine.encode k) at h
+    simp only [At.cons] at h
+    simp only [readKWin, h.1, readFin7_at h.2]
+    cursor_eq
+
+theorem readKMode_at {i : ℕ} {x : KeccakMode} (h : At A i (CostMachine.encode x)) :
+    readKMode A i = some (x, i + (CostMachine.encode x).length) := by
+  cases x with
+  | cells ii jj n =>
+    change At A i (0 :: (CostMachine.encode ii ++ (CostMachine.encode jj ++ CostMachine.encode n)))
+      at h
+    simp only [At.cons, At.append, len_bool] at h
+    simp only [readKMode, h.1, readBool_at h.2.1, len_bool, readBool_at h.2.2.1,
+      readKOut_at h.2.2.2, len_kout]
+    cursor_eq
+  | window ii wd w =>
+    change At A i (1 :: (CostMachine.encode ii ++ (CostMachine.encode wd ++ CostMachine.encode w)))
+      at h
+    simp only [At.cons, At.append, len_bool] at h
+    simp only [readKMode, h.1, readBool_at h.2.1, len_bool, readBool_at h.2.2.1,
+      readKWin_at h.2.2.2]
+    cursor_eq
+  | place wd w =>
+    change At A i (2 :: (CostMachine.encode wd ++ CostMachine.encode w)) at h
+    simp only [At.cons, At.append, len_bool] at h
+    simp only [readKMode, h.1, readBool_at h.2.1, len_bool, readKWin_at h.2.2]
+    cursor_eq
+
 theorem readK3_at {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode x)) :
     readK3 A i = some (x, i + (CostMachine.encode x).length) := by
   obtain ⟨⟨x, y⟩, z⟩ := x
@@ -477,23 +581,21 @@ theorem readK3_at {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode 
     Nat.reduceAdd]
   rfl
 
-theorem readKeccak_at {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Bool}
-    {n : KeccakOutputCells}
+theorem readKeccak_at {i : ℕ} {om : Fin 4 → K} {t b c o : K} {m : KeccakMode}
     (h : At A i (CostMachine.encode om ++ CostMachine.encode t ++ CostMachine.encode b ++ CostMachine.encode c ++
-      CostMachine.encode o ++ CostMachine.encode ii ++ CostMachine.encode jj ++ CostMachine.encode n)) :
-    readKeccak A i = some (.keccak om t b c o ii jj n, i + (CostMachine.encode om ++ CostMachine.encode t ++
-      CostMachine.encode b ++ CostMachine.encode c ++ CostMachine.encode o ++ CostMachine.encode ii ++
-      CostMachine.encode jj ++ CostMachine.encode n).length) := by
-  simp only [List.append_assoc, At.append, len_k, len_k4, len_bool,
+      CostMachine.encode o ++ CostMachine.encode m)) :
+    readKeccak A i = some (.keccak om t b c o m, i + (CostMachine.encode om ++ CostMachine.encode t ++
+      CostMachine.encode b ++ CostMachine.encode c ++ CostMachine.encode o ++
+      CostMachine.encode m).length) := by
+  simp only [List.append_assoc, At.append, len_k, len_k4,
     Nat.add_assoc, Nat.reduceAdd] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   have h234 : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
     change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
     simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
     exact ⟨⟨h2, h3⟩, h4⟩
   simp only [readKeccak, readK4_at h1, readK3_at h234, len_k4, len_k3, Nat.add_assoc,
-    Nat.reduceAdd, readK_at h5, len_k, readBool_at h6, len_bool, readBool_at h7, readKOut_at h8,
-    len_kout, List.length_append]
+    Nat.reduceAdd, readK_at h5, len_k, readKMode_at h6, List.length_append]
 
 theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine.encode x)) :
     readInstr A i = some (x, i + (CostMachine.encode x).length) := by
@@ -523,10 +625,9 @@ theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine
     rw [At.cons] at h
     simp only [readInstr, h.1, readK3_at h.2]
     rfl
-  | keccak om t b c o ii jj n =>
+  | keccak om t b c o m =>
     change At A i (5 :: (CostMachine.encode om ++ CostMachine.encode t ++ CostMachine.encode b ++
-      CostMachine.encode c ++ CostMachine.encode o ++ CostMachine.encode ii ++ CostMachine.encode jj ++
-      CostMachine.encode n)) at h
+      CostMachine.encode c ++ CostMachine.encode o ++ CostMachine.encode m)) at h
     rw [At.cons] at h
     simp only [readInstr, h.1, readKeccak_at h.2]
     cursor_eq

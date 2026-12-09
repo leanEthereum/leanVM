@@ -213,7 +213,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [13, 13, 7, 14, 14, 92, 4, 15] := by decide +kernel
+example : components.map Component.width = [13, 13, 7, 14, 14, 156, 4, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their constraints' widths are checked below. The memory and bytecode
@@ -235,10 +235,11 @@ example :
           i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
   decide +kernel
 
--- Only `JUMP` has constraints: two, of degree two, within its width. No component has a lookup.
+-- Only `JUMP` and `KECCAK` have constraints: two and fourteen (its flags are bits), of degree two,
+-- within their widths. No component has a lookup.
 example : components.map (fun c ↦ c.rowOperations.constraints.map fun e ↦
       (e.degreeBound, decide (e.WithinWidth c.width))) =
-    [[], [], [], [], [(2, true), (2, true)], [], [], []] := by
+    [[], [], [], [], [(2, true), (2, true)], List.replicate 14 (2, true), [], []] := by
   decide +kernel
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
   decide +kernel
@@ -414,7 +415,7 @@ end LeanVMTests.Protocol.KeccakHash
 
 * **The stack against the pinned verifier.** For two announced size vectors, the stacked size and
   every column's offset (a `KECCAK` input lane or a column riding a spare slot: `QKECCAK`'s offset
-  plus its slot times the table's height; an output lane, derived: none) equal the placement indices
+  plus its slot times the table's height; an output word, derived: none) equal the placement indices
   of the verifier's `build_layout` as the statement transcribes it (`placementsOf`,
   `crates/verifier/src/layout.rs`), for a program of four `XOR` instructions; the first
   offsets are pinned too. The first has a table as tall
@@ -460,7 +461,7 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
 
 /-- Every column's offset in the stack, in global order: its block's; a `KECCAK` input lane's or
 spare column's, `QKECCAK`'s offset plus its slot times the table's height (the column is the
-column of `QKECCAK`'s block at that slot); `none` for an output lane, which is derived. -/
+column of `QKECCAK`'s block at that slot); `none` for an output word, which is derived. -/
 def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
   let bs := blocks prog s
   let kb := bs.offset (keccakBlock prog s)
@@ -471,23 +472,24 @@ def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
     else some (bs.offset (blockOf c h))
 
 /-- The pinned verifier's offsets (`build_layout`, `placementsOf` of the statement's
-transcription): a placement's index, `none` for an output lane. -/
+transcription): a placement's index, `none` for an output word. -/
 def verifierOffsets (s : Sizes) : List (Option ℕ) :=
   (placementsOf (refKappas prog4 s)).1.map (·.map (·.index))
 
-#guard leanIsaμ prog4 s₁ = 24
-#guard (placementsOf (refKappas prog4 s₁)).2.1 = 24
-#guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
+#guard leanIsaμ prog4 s₁ = 23
+#guard (placementsOf (refKappas prog4 s₁)).2.1 = 23
+#guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 17 - 1) / 2 ^ 17
+#guard (placementsOf (refKappas prog4 s₁)).2.2 = 58
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 8454472, some 0, some 4390912]
+  [some 2097152, some 2162688, some 2228224, some 7471432, some 0, some 2293760]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 4243424, some 4194304, some 4243428]
+  [some 0, some 262144, some 524288, some 4235744, some 4194304, some 4235748]
 
 /-! ### Admissible sizes -/
 
@@ -539,9 +541,8 @@ end LeanVMTests.Protocol.LeanIsa
 
 * **The statement, by type**: admissible sizes and `M3Holds` of the leanISA instance give
   `SatisfiedBy` of the witness read off the stack, with no other hypothesis. Its `KECCAK` conjunct
-  alone needs only the Keccak clause (the output lanes, derived as the second twelve rounds of the
-  committed middle state, are Keccak-f[1600] of the input lanes when the middle state is the first
-  twelve rounds of them).
+  holds on any stack (the output words, derived columns, are those of Keccak-f[1600] of the input
+  lanes).
 * **The bus as one bus.** On any witness of the ensemble, the two sides' tuples are one multiset
   exactly when the three channel pairs balance, and the instance's balance is that of a witness
   agreeing with the stack.
@@ -567,10 +568,10 @@ example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (inp
     SatisfiedBy prog input (witnessOf prog s q) :=
   satisfiedBy_witnessOf prog s q hs h
 
-/-- The `KECCAK` validity needs the Keccak clause alone. -/
-example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
-    (h : (leanIsaInstance prog s).aux q) : KeccakRowsValid (witnessOf prog s q) :=
-  keccakRowsValid_witnessOf prog s q h
+/-- The `KECCAK` validity holds on any stack: the output words are derived columns. -/
+example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
+    KeccakRowsValid (witnessOf prog s q) :=
+  keccakRowsValid_witnessOf prog s q
 
 /-- The bus as one bus, on any witness. -/
 example (prog : LeanIsaProgram) (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
@@ -665,10 +666,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `13708 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `15130 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13708 * 2 ^ 30 := rfl
+example : verifierPermCalls = 15130 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -1476,28 +1477,28 @@ example (iv : Digest256) (s : NodeStatement) :
 
 /-- The leanXMSS claims, each key of its root and parameter, each message of its value. -/
 def xmss : List LeanXmssClaim :=
-  [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 128 0x0123456789abcdef0011223344556677,
-      BitVec.ofNat 128 0x8899aabbccddeeff0f1e2d3c4b5a6978⟩,
+  [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 144 0x0123456789abcdef0011223344556677,
+      BitVec.ofNat 144 0x8899aabbccddeeff0f1e2d3c4b5a6978⟩,
     HashSig.Message.ofValue
       (BitVec.ofNat 256 0xdeadbeef00112233445566778899aabbccddeeff102132435465768798a9bacb)),
-   (LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 128 0x77665544332211000123456789abcdef,
-      BitVec.ofNat 128 0x0f0e0d0c0b0a09080706050403020100⟩,
+   (LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 144 0x77665544332211000123456789abcdef,
+      BitVec.ofNat 144 0x0f0e0d0c0b0a09080706050403020100⟩,
     HashSig.Message.ofValue (BitVec.ofNat 256 1))]
 
 /-- The leanSPHINCS claims, each key of `PK.seed` and `PK.root`. -/
 def sphincs : List LeanSphincsClaim :=
   [(Sphincs.PublicKeyFields.toPublicKey
-      ⟨BitVec.ofNat 128 0xfedcba98765432100123456789abcdef, BitVec.ofNat 128 1⟩,
+      ⟨BitVec.ofNat 144 0xfedcba98765432100123456789abcdef, BitVec.ofNat 144 1⟩,
     HashSig.Message.ofValue (BitVec.ofNat 256 (2 ^ 256 - 1)))]
 
-#guard claimListDigest LeanXmss.PublicKey.bytes xmss =
-  #v[0x414fd0b2c209e3b8, 0x6538b0954fa462a9, 0xe56f9cc0c9d4fdc7, 0xa490bc2e93724856]
+#guard claimListDigest xmssClaimValues xmss =
+  #v[0xf9ec75ac0093456d, 0x88ecb93f198c0252, 0xf43e2ed2c9b15e6d, 0xfd210842a2ccf437]
 
-#guard claimListDigest Sphincs.PublicKey.bytes sphincs =
-  #v[0xe8d78086d65bb925, 0x7ace3a6c82dbaf4e, 0xbf24729b60a19887, 0xc1ffa4b8c5dee59e]
+#guard claimListDigest sphincsClaimValues sphincs =
+  #v[0x1d49b11f0281bb70, 0x0742cfdf4557cd68, 0x42477f35dd0eaf3a, 0x9c969ee004c8b6da]
 
 /- An empty list hashes the empty string. -/
-#guard claimListDigest LeanXmss.PublicKey.bytes [] =
+#guard claimListDigest xmssClaimValues [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
 /-! ### The batching's seed -/
@@ -1518,8 +1519,8 @@ work. -/
 
 /-! ### The Rust vectors -/
 
-#guard claimListDigest LeanXmss.PublicKey.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
-#guard claimListDigest Sphincs.PublicKey.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
+#guard claimListDigest xmssClaimValues NodeVectors.xmss = NodeVectors.xmssListDigest
+#guard claimListDigest sphincsClaimValues NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 

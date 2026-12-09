@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package and the five proof projects as .github/workflows/lean.yml
+# Builds and checks the statement package and the seven proof projects as .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build
 # that reads them writes them (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean` need
-# cargo. `lake build` at the root runs it.
+# cargo; `lean_sig_asm` and `lean` need rustup, for the pinned assembly (`lean_sig_asm/rustc/build.sh
+# --check`). `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
-#   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [elf] [lean_sig_asm] [leanvm]
+#   (default: all nine; `lean` is the first eight, the first six built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -282,6 +283,72 @@ lean_da() {
     LeanDa.leanDaPositionBinding_iff_vcv LeanDa.leanDaMembershipSound_iff_vcv
 }
 
+# The machine-code proofs of the functions that the signature verifiers share: the ELF and ingestion package (`elf`)
+# and the proofs over the pinned assembly (`lean_sig_asm`), each its own workspace outside lean_vm's, so built and
+# asked for their axioms there, as `.github/workflows/sig-asm-proofs.yml` does. Every module of each, and of its
+# Kraken closure, is replayed through the kernel (`tools/kernel-replay.sh`): a declaration that the build added
+# without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build writes `elf`'s
+# modules too, so with both projects `lean_sig_asm` builds `elf` first and replays both after its own build.
+replay() { bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"; }
+# The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
+# loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
+modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+elf() {
+  no_escapes elf
+  lakefiles
+  build elf '(Elf|RustcIngest)'
+  axioms elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
+    NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
+  axioms elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
+  if ! wants lean_sig_asm; then replay elf; fi
+}
+
+# The assembly the proofs read is rustc's, reproduced from this commit's Rust in two fresh trees and pinned by
+# `rustc/SHA256SUMS`, as `.github/actions/proved-assembly` checks it.
+assembly() {
+  local toolchain
+  command -v rustup > /dev/null || fail "lean_sig_asm: the pinned assembly needs rustup (rustc/build.sh)"
+  toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' lean_sig_asm/rustc/rust-toolchain.toml)
+  rustup toolchain install "$toolchain" --profile minimal \
+    --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+  step "lean_sig_asm: the pinned assembly reproduces (rustc/build.sh --check)"
+  lean_sig_asm/rustc/build.sh --check || fail "lean_sig_asm: the assembly is not the pinned one"
+}
+
+lean_sig_asm() {
+  local axioms_in=""
+  no_escapes elf
+  no_escapes lean_sig_asm
+  lakefiles
+  step "lean_sig_asm: the statement imports no proof, and CODEOWNERS covers its closure (statement-scan)"
+  python3 -I tools/statement-scan.py --codeowners ../.github/CODEOWNERS . || fail "a statement boundary or its owners"
+  assembly
+  cache_get lean_sig_asm
+  if wants elf; then build elf '(Elf|RustcIngest)'; fi
+  build lean_sig_asm '(Native)'
+  step "lakefiles: again, with the packages the build fetched"
+  python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
+  step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
+  lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
+  lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
+  axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
+    'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
+    NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
+    NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
+    NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+    NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
+    NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
+    NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
+    NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
+    NativeRustcX64.callees_keepZmmsDf
+  axioms lean_sig_asm "NativeRustcArm $(modules_in lean_sig_asm X64 Native NativeRustc NativeRustcArm)" \
+    'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
+    NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
+    NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
+    NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
+  if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
+}
+
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
@@ -395,7 +462,7 @@ vectors() {
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # leanSPHINCS's key generation and signing are run by hand (lean_sphincs' `lake exe signature-kat`)
-  bg "leanvm: EthLib's vectors, the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
+  bg "leanvm: the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
@@ -431,16 +498,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the six Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm) ;;
+    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -451,7 +518,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | leanvm) "$p" ;;
+    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

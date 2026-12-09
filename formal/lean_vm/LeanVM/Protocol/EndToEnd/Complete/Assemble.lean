@@ -185,7 +185,7 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | `commitStack` | the stack's word, zero past the blocks | the commitments are `[stackCommit μ ρ q]` |
 | `readOod` | `hOod` | the out-of-domain claim holds and is multilinear |
 | `verifyBusBalance` | `Phases.bus` | `BusGood`; its claims are on the framework's columns |
-| `tablePhase` | `Phases.table` | the claims are true, the output lanes' the honest ones |
+| `tablePhase` | `Phases.table` | the claims are true, the output words' the honest ones |
 | `publicInputPhase` | `hPub` | the claims are true, on the memory columns |
 | `keccakPhase` | `Phases.keccak` | true claims on no output lane, the true slices of `q_keccak` |
 | `ringSwitch` | `Phases.ring` | the ring-switching claim holds and is multilinear |
@@ -199,7 +199,7 @@ proved steps (`follows_readSizes`, `follows_commitStack_leanIsa`, `follows_readO
 `Whir.Complete.openingComplete` (`Whir.Complete.OpeningProof`); the opening receives
 at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bus's and the public
 input's claims are on the framework's columns whatever the run (`retOK_busColumns`,
-`retOK_publicColumns`, through `follows_retOK`), so the claims on the output lanes the Keccak phase
+`retOK_publicColumns`, through `follows_retOK`), so the claims on the output words the Keccak phase
 checks are the table's. Between the commitment and
 the opening no phase commits, so the opening runs from the commitments `[stackCommit μ ρ q]` it
 needs.
@@ -237,17 +237,17 @@ structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa
   lanes the honest ones. -/
   table : ∀ bus, BusGood prog s q bus → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 153 ∧ ∃ z : Vector E (s.τ 5),
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 217 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z)
       (P.table bus) (tablePhaseClaims (verifierLayout prog s) bus) cs
-  /-- The Keccak phase, from true claims whose output lanes are the honest ones, ends in true
+  /-- The Keccak phase, from true claims whose output words are the honest ones, ends in true
   claims on no output lane and the true slices of `q_keccak`. -/
   keccak : ∀ claims, TrueClaims prog s q claims → ∀ z : Vector E (s.τ 5),
     lanesOf claims = honestLanes prog s q z → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧
         (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakOutputColumns) ∧
-        KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length + 1)
-      (P.keccak claims) (keccakPhaseClaims (verifierLayout prog s) claims) cs
+        KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length)
+      (P.keccak claims) (keccakPhaseClaims claims) cs
   /-- Ring switching, from the true slices, ends in a true multilinear claim. -/
   ring : ∀ r : List E × List E, KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) r.1 r.2 → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧

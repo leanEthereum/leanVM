@@ -27,8 +27,8 @@ import Clean.Circuit.Expression
 # `verify_keccak`'s cursor
 
 `VkQ J`: at an instance of `verify_keccak`, its cursor is `stream·g^p`, its table's log-height `τ`
-(`tau_g = g^τ`, `9 ≤ τ ≤ 28`), and `p + vkNeed τ ≤ 8192`: room for the word before its first layer,
-its twelve layers, each reading `84 + 2(τ - 3)` words, and the words after them.
+(`tau_g = g^τ`, `9 ≤ τ ≤ 28`), and `p + vkNeed τ ≤ 8192`: room for its twenty-four layers, each
+reading `84 + 2(τ - 4)` words, and the words after them.
 
 `vkQ_all`: at every honest instance of `verify_keccak`, by `Res.insts_down`: its only caller is
 `verify_sub` (`Res.termCallers_all`), whose only call of it is at `vkArgsV` (`vs_vk_sites`), whose
@@ -50,7 +50,7 @@ def VkQ (J : Inst) : Prop :=
     ∃ p τ, σ (.n (val% «verify_keccak» "cursor@1")) = σ (.n (val% «verify_keccak» "stream")) * gen ^ p ∧ σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ ∧ 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkNeed τ ≤ 8192
 
 /-- `verify_keccak`'s call arguments in `verify_sub`. -/
-def vkArgsV : List V := [val% «verify_sub» "fs0@4", val% «verify_sub» "fs1@4", val% «verify_sub» "fs2@4", val% «verify_sub» "fs3@4", val% «verify_sub» "fs4@4", val% «verify_sub» "cursor@3", val% «verify_sub» "tau_keccak_g", val% «verify_sub» "chi", val% «verify_sub» "fs0@5~8", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "fs0@5~10", val% «verify_sub» "stream"].map .n
+def vkArgsV : List V := [val% «verify_sub» "fs0@4", val% «verify_sub» "fs1@4", val% «verify_sub» "fs2@4", val% «verify_sub» "fs3@4", val% «verify_sub» "fs4@4", val% «verify_sub» "cursor@3", val% «verify_sub» "tau_keccak_g", val% «verify_sub» "chi", val% «verify_sub» "fs0@5~7", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "fs0@5~9", val% «verify_sub» "stream"].map .n
 
 end
 

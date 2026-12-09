@@ -343,21 +343,21 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     (known : Knowledge Coordinate)
     (hk : known ∈ support (exposeR (aboveList (truncateHash parameterOutput) prepared.1)
       (knownOf (truncateHash parameterOutput) fixed)))
-    (ρ : ℝ) (hN : Numeric ρ (((q - keygenCost : ℕ) : ℝ) / 2 ^ 128))
-    (κ : ℝ) (hκ : 2 - ρ + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 128 +
+    (ρ : ℝ) (hN : Numeric ρ (((q - keygenCost : ℕ) : ℝ) / 2 ^ 144))
+    (κ : ℝ) (hκ : 2 - ρ + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
       (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ κ) (hκ1 : κ ≤ 1)
     (H b k a N : ℕ) (hHH : totalHeight = H) (hbb : subtreeHeight = b) (hkk : forsTrees = k)
     (haa : forsHeight = a) (hNN : signatureLimit = N)
     (t : H0.PoisT) (o : H0.Opt) (on : H0.OptN) (hpt : H0.checkPT t = true) (qtop : ℕ)
     (hrt : H0.checkRate H b N qtop t = true) (hqtop : q - keygenCost ≤ qtop)
-    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 128) :
+    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 144) :
     Pr{let x ← (interp (targetingA parameterOutput fixed highs remaining prepared.1) prepared.2
         (sampleModel parameterOutput highs)
         (costGameXH (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining steps)
           (internalize adversary)) q (DebtState.start prepared.2 known) >>=
         fun result => (fun table => (table, result)) <$> completion result.2.known)}[CorrectGuess x.1 x.2.2 ∨
         badAV parameterOutput fixed highs remaining prepared.1 x.1 (((x.2.1.1, x.2.1.2.1), x.2.1.2.2.1), x.2.2.cache)] ≤
-      ENNReal.ofReal (ρ * (q - keygenCost : ℕ) / 2 ^ 128) +
+      ENNReal.ofReal (ρ * (q - keygenCost : ℕ) / 2 ^ 144) +
         (((q - keygenCost : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + failMass (failSet prepared.1)) +
           signatureLimit * failMass (failSet prepared.1)) +
         ν * (((Nat.choose (q - keygenCost) 2 : ℕ) : ℝ≥0∞) * rateS) +
@@ -372,11 +372,11 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
   set tgA := targetingA parameterOutput fixed highs remaining prepared.1
   set start : State := DebtState.start prepared.2 known
   set run := interp tgA prepared.2 model (costGameXH param data (internalize adversary)) q start with hrun
-  set b0 : ℝ≥0∞ := ENNReal.ofReal (ρ / 2 ^ 128)
+  set b0 : ℝ≥0∞ := ENNReal.ofReal (ρ / 2 ^ 144)
   set pay := payoffA parameterOutput fixed highs remaining prepared known ρ
   set q' := q - keygenCost
   set φ := failMass (failSet prepared.1) with hφ
-  set c0 : ℝ≥0∞ := ENNReal.ofReal ((ρ - 1 - ((q' : ℕ) : ℝ) / 2 ^ 128) / 2 ^ 128) with hc0
+  set c0 : ℝ≥0∞ := ENNReal.ofReal ((ρ - 1 - ((q' : ℕ) : ℝ) / 2 ^ 144) / 2 ^ 144) with hc0
   set IsF := IsFleafIn param
   set κE : ℝ≥0∞ := ENNReal.ofReal κ
   set payB : ℝ≥0∞ := ν * ENNReal.ofReal (1 - κ)
@@ -429,7 +429,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     exact interp_tick_bind_abort tgA prepared.2 model _ _ q start hK
   -- the linear potential with both payments
   have hA3 : ∑' out, Pr{let x ← run}[x = out] * (endValue pay out.2 + b0 * (digestCount tgA out.1.2.2.1 : ℝ≥0∞) +
-      c0 * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞)) ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) := by
+      c0 * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞)) ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 144) := by
     by_cases hK : keygenCost ≤ q
     · rw [hrunK hK, OracleComp.tsum_prEvent_map_mul]
       refine le_trans (le_of_eq ?_) (smallRoute_potentialHFrom parameterOutput fixed highs remaining prepared known ρ hk
@@ -594,7 +594,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
   set Efin := ∑' out, Pr{let x ← run}[x = out] * finalValue param data tgA prepared.2 [] out
   set Ed := ∑' out, Pr{let x ← run}[x = out] * (digestCount tgA out.1.2.2.1 : ℝ≥0∞) with hEd
   set Ef := ∑' out, Pr{let x ← run}[x = out] * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞) with hEf
-  have hA3' : Ev + b0 * Ed + c0 * Ef ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) := by
+  have hA3' : Ev + b0 * Ed + c0 * Ef ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 144) := by
     refine le_trans (le_of_eq ?_) hA3
     rw [hEv, hEd, hEf, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left, ← tsum_add, ← tsum_add]
     refine tsum_congr fun out => ?_
@@ -622,7 +622,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     _ = (Ev + b0 * Ed + (ν * ((signatureLimit : ℝ≥0∞) * revRate) + payB) * Ef) + cov + coin +
           (κE * nearM + nearF) + 2 * lm := by ring
     _ ≤ (Ev + b0 * Ed + c0 * Ef) + cov + coin + (κE * nearM + nearF) + 2 * lm := by gcongr
-    _ ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) + cov + coin + (κE * nearM + nearF) + 2 * lm := by gcongr
+    _ ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 144) + cov + coin + (κE * nearM + nearF) + 2 * lm := by gcongr
 
 end SampleFH
 
@@ -681,14 +681,14 @@ def SmallBridgeH (adversary : Adversary) (q : ℕ) (steps : Message → Randomne
 /-- **Small budgets, seed-free win of the honest game.** -/
 theorem small_seedFree_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : ℕ)
     (steps : Message → Randomness) (hbridge : SmallBridgeH (internalize adversary) q steps)
-    (ρ : ℝ) (hN : Numeric ρ (((q - keygenCost : ℕ) : ℝ) / 2 ^ 128))
-    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 128 +
+    (ρ : ℝ) (hN : Numeric ρ (((q - keygenCost : ℕ) : ℝ) / 2 ^ 144))
+    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
       (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ (κ : ℝ))
     (H b k a N : ℕ) (hHH : totalHeight = H) (hbb : subtreeHeight = b) (hkk : forsTrees = k)
     (haa : forsHeight = a) (hNN : signatureLimit = N)
     (t : H0.PoisT) (o : H0.Opt) (on : H0.OptN) (hpt : H0.checkPT t = true) (qtop : ℕ)
     (hrt : H0.checkRate H b N qtop t = true) (hqtop : q - keygenCost ≤ qtop)
-    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 128) :
+    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 144) :
     Pr{let z ← AdvCount.seedFreeExperiment (internalize adversary) q steps}[Win z] ≤
       (smallMainFF ρ q o.B (κ * ((2 ^ b * on.En : ℚ) / 2)) +
         2 * lam (H0.LmaxOf (q - keygenCost)) 0 (q - keygenCost)) + smallFailF q * expectedFail := by
@@ -724,17 +724,17 @@ theorem small_seedFree_boundF (adversary : Adversary) (hnr : adversary.NoRepeat)
 `forgeAdvantage_le_seedFree`, for the memoized adversary. -/
 theorem small_seedFree_allFH (adversary : Adversary) (Q : ℕ)
     (hbridge : ∀ steps, SmallBridgeH (internalize (Memo.memoAdv adversary)) Q steps)
-    (ρ : ℝ) (hN : Numeric ρ (((Q - keygenCost : ℕ) : ℝ) / 2 ^ 128))
-    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + ((Q - keygenCost : ℕ) : ℝ) / 2 ^ 128 +
+    (ρ : ℝ) (hN : Numeric ρ (((Q - keygenCost : ℕ) : ℝ) / 2 ^ 144))
+    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + ((Q - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
       (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ (κ : ℝ))
     (H b k a N : ℕ) (hHH : totalHeight = H) (hbb : subtreeHeight = b) (hkk : forsTrees = k)
     (haa : forsHeight = a) (hNN : signatureLimit = N)
     (t : H0.PoisT) (o : H0.Opt) (on : H0.OptN) (hpt : H0.checkPT t = true) (qtop : ℕ)
     (hrt : H0.checkRate H b N qtop t = true) (hqtop : Q - keygenCost ≤ qtop)
-    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 128)
+    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 144)
     (steps : Message → Randomness) :
     Pr{let z ← AdvCount.seedFreeExperiment (internalize (Memo.memoAdv adversary)) Q steps}[Win z] ≤
-      smallMainFF ρ Q o.B (κ * ((2 ^ b * on.En : ℚ) / 2)) + smallFailF Q * (2 : ℝ≥0∞)⁻¹ ^ 201 +
+      smallMainFF ρ Q o.B (κ * ((2 ^ b * on.En : ℚ) / 2)) + smallFailF Q * (2 : ℝ≥0∞)⁻¹ ^ 217 +
         2 * lam (H0.LmaxOf (Q - keygenCost)) 0 (Q - keygenCost) := by
   refine le_trans (small_seedFree_boundF (Memo.memoAdv adversary) (Memo.memoAdv_noRepeat adversary) Q steps
     (hbridge steps) ρ hN κ hκ0 hκ1 hκ H b k a N hHH hbb hkk haa hNN t o on hpt qtop hrt hqtop ho hon hcthr) ?_
@@ -749,17 +749,17 @@ theorem det_smallF (adversary : Adversary) (q V : ℕ)
     (hV : ∀ pk message signature,
       (Concrete.verify pk message signature : OracleComp HashSpec Bool).IsQueryBoundP (fun _ => True) V)
     (hbridge : ∀ steps, SmallBridgeH (internalize (Memo.memoAdv adversary)) (Prefix.keygenHashCost + q + V) steps)
-    (ρ : ℝ) (hN : Numeric ρ ((((Prefix.keygenHashCost + q + V) - keygenCost : ℕ) : ℝ) / 2 ^ 128))
-    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + (((Prefix.keygenHashCost + q + V) - keygenCost : ℕ) : ℝ) / 2 ^ 128 +
+    (ρ : ℝ) (hN : Numeric ρ ((((Prefix.keygenHashCost + q + V) - keygenCost : ℕ) : ℝ) / 2 ^ 144))
+    (κ : ℚ) (hκ0 : 0 ≤ κ) (hκ1 : κ ≤ 1) (hκ : 2 - ρ + (((Prefix.keygenHashCost + q + V) - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
       (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ (κ : ℝ))
     (H b k a N : ℕ) (hHH : totalHeight = H) (hbb : subtreeHeight = b) (hkk : forsTrees = k)
     (haa : forsHeight = a) (hNN : signatureLimit = N)
     (t : H0.PoisT) (o : H0.Opt) (on : H0.OptN) (hpt : H0.checkPT t = true) (qtop : ℕ)
     (hrt : H0.checkRate H b N qtop t = true) (hqtop : (Prefix.keygenHashCost + q + V) - keygenCost ≤ qtop)
-    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 128) :
+    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 144) :
     forgeAdvantage adversary ≤
       smallMainFF ρ (Prefix.keygenHashCost + q + V) o.B (κ * ((2 ^ b * on.En : ℚ) / 2)) +
-        smallFailF (Prefix.keygenHashCost + q + V) * (2 : ℝ≥0∞)⁻¹ ^ 201 +
+        smallFailF (Prefix.keygenHashCost + q + V) * (2 : ℝ≥0∞)⁻¹ ^ 217 +
         2 * lam (H0.LmaxOf ((Prefix.keygenHashCost + q + V) - keygenCost)) 0
           ((Prefix.keygenHashCost + q + V) - keygenCost) +
         3 * (((Prefix.keygenHashCost + q + V : ℕ) : ℝ≥0∞) / 2 ^ 256) := by

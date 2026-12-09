@@ -75,7 +75,7 @@ theorem cleanGame_le_ref (adversary : LeanXmss.Security.Adversary) :
   refine prob_bind_mono fun p _ => ?_
   calc _ ≤ Pr{let x ← (sampleRandomizerOutputs >>= fun rnd => (simulateQ romImpl (Seeded.gameRest
         (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1, truncateHash param⟩
-          (Concrete.precomputedSecretKey (truncateHash param) (pairEquiv LeafIndex ots)
+          (Concrete.precomputedSecretKey (truncateHash param) (startsEquiv LeafIndex ots).2
             (hashCacheOfLog p.1.2)))).run' p.2)}[x = true] :=
         prob_bind_mono fun rnd _ => prob_table_le_memo _ _ _ _ _
     _ = _ := (evalDist_table_memo _ _ _ _).prEvent_eq (· = true)
@@ -150,7 +150,7 @@ theorem total_realChainWalk (parameter : PublicParameter)
     simp only [chainLength, winternitzBits] at hsteps; omega)
 
 theorem total_chains {f : LeanXmss.ChainIndex → RH HashSig.Digest} (h : ∀ chain, IsTotalQueryBound (f chain) 3) :
-    IsTotalQueryBound (HashSig.OverPermutation.sequenceFin f) 192 := by
+    IsTotalQueryBound (HashSig.OverPermutation.sequenceFin f) 216 := by
   rw [sequenceFin_eq]
   exact total_sequenceFin 3 f h
 
@@ -158,13 +158,13 @@ theorem total_chains {f : LeanXmss.ChainIndex → RH HashSig.Digest} (h : ∀ ch
 theorem total_otsSignFrom (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
     (seed : SchemeSeed) (message : HashSig.Message) (base : HashSig.Randomizer) :
     ∀ attempts trial, IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash parameter
-      key seed message base attempts trial : RH _) (attempts + 224)
+      key seed message base attempts trial : RH _) (attempts + 288)
   | 0, _ => tpure _ _
   | attempts + 1, trial => by
-      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash]
-      refine tbind (total_thWithHash _ _ _) (b := attempts + 224) (fun digest => ?_) (by omega)
+      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash_succ]
+      refine tbind (total_thWithHash _ _ _) (b := attempts + 288) (fun digest => ?_) (by omega)
       split
-      · refine tbind (queryCount_otsSecrets parameter key seed).total (b := 192) (fun secrets => ?_)
+      · refine tbind (queryCount_otsSecrets parameter key seed).total (b := 216) (fun secrets => ?_)
           (by omega)
         refine tbind (total_chains fun chain => total_realChainWalk _ _ _ 0 _ ?_ _) (b := 0)
           (fun _ => tpure _ _) le_rfl
@@ -177,7 +177,7 @@ theorem nodeQueries_le {level : Nat} (h : level ≤ 32) : nodeQueries level ≤ 
   have hp : 2 ^ level ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) h
   have h1 : 1 ≤ 2 ^ level := Nat.one_le_two_pow
   simp only [nodeQueries]
-  have := Nat.mul_le_mul_right (32 + 192 + 1) hp
+  have := Nat.mul_le_mul_right (72 + 216 + 1) hp
   omega
 
 theorem total_treeNode (parameter : PublicParameter) (seed : SchemeSeed) :
@@ -197,7 +197,7 @@ theorem total_treePath (parameter : PublicParameter) (seed : SchemeSeed)
   simp only [LeanXmss.logLifetime, le_refl]
 
 /-- A real signature: the randomizer, the trials, the chains and the path. -/
-def realSignCalls : Nat := 1 + (2 ^ 32 + 224) + 32 * nodeQueries 32
+def realSignCalls : Nat := 1 + (2 ^ 32 + 288) + 32 * nodeQueries 32
 
 theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXmss.LeafIndex)
     (message : HashSig.Message) :
@@ -205,7 +205,7 @@ theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXms
       RH (Option LeanXmss.SignatureFields)) realSignCalls := by
   unfold LeanXmss.KeyGenerationAndSigning.signWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash
   rw [bind_assoc]
-  refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 224) + 32 * nodeQueries 32) (fun base => ?_)
+  refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 288) + 32 * nodeQueries 32) (fun base => ?_)
     (by simp only [realSignCalls]; omega)
   refine tbind (total_otsSignFrom _ _ _ _ _ _ _) (b := 32 * nodeQueries 32) (fun result => ?_) le_rfl
   split
@@ -238,9 +238,9 @@ theorem total_otsLeaf (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
     (message : HashSig.Message) (randomness : HashSig.Randomizer)
     (values : LeanXmss.ChainIndex → HashSig.Digest) :
     IsTotalQueryBound (LeanXmss.Verification.otsLeafWithHash parameter key message randomness values :
-      RH (Option HashSig.Digest)) (1 + (192 + 1)) := by
+      RH (Option HashSig.Digest)) (1 + (216 + 1)) := by
   unfold LeanXmss.Verification.otsLeafWithHash
-  refine tbind (queryCount_realHash _ _ _).total (b := 192 + 1) (fun digest => ?_) le_rfl
+  refine tbind (queryCount_realHash _ _ _).total (b := 216 + 1) (fun digest => ?_) le_rfl
   split
   · refine tbind (total_chains fun chain => total_realChainWalk _ _ _ _ _ ?_ _) (b := 1)
       (fun endpoints => ?_) le_rfl
@@ -251,7 +251,7 @@ theorem total_otsLeaf (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
   · exact tpure _ _
 
 /-- Verification: the digest, the chains, the leaf and the path. -/
-def realVerifyCalls : Nat := 1 + (192 + 1) + 32
+def realVerifyCalls : Nat := 1 + (216 + 1) + 32
 
 theorem total_verifyWithHash (publicKey : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     (signature : LeanXmss.SignatureFields) :
@@ -362,13 +362,13 @@ theorem card_valid_eq_codeCount :
       ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hv x).mpr (Finset.mem_filter.mp hx).2⟩, rfl⟩)
 
 theorem validDigests_card :
-    validDigests.card = 2431602111493789746437827710854208 := by
+    validDigests.card = 171599407929672932648141304823101934536 := by
   rw [validDigests_card_eq, card_valid_eq_codeCount, LeanXmss.Codeword.codeCount_target]
 
-theorem two_pow_107_le_validDigests_card : 2 ^ 107 ≤ validDigests.card := by
+theorem two_pow_123_le_validDigests_card : 2 ^ 123 ≤ validDigests.card := by
   rw [validDigests_card]; norm_num
 
-theorem validDigests_card_le_two_pow_111 : validDigests.card ≤ 2 ^ 111 := by
+theorem validDigests_card_le_two_pow_128 : validDigests.card ≤ 2 ^ 128 := by
   rw [validDigests_card]; norm_num
 
 end XmssSecurity.TargetSum
@@ -586,7 +586,7 @@ For one message and one cache, the scan `base, base + 1, ...` of
 `Concrete.precomputedSignBoundedAttempts` returns a cached hit `y` with exactly the probability
 `reach nextRand landing (scanStatus ...) y A base` of `LoopWalk`: a fresh position lands with
 probability `landing`, and the cache grows only at positions the walk has left and, within
-`2^128` attempts, never revisits.
+`2^144` attempts, never revisits.
 -/
 
 namespace XmssSecurity
@@ -2017,8 +2017,8 @@ end
 /-!
 ## A signing request at an unsigned leaf index
 
-The signer selects a cached hit `y` with probability at most `W y / 2^128`, so it selects a partnered one with
-probability at most `Φ / 2^128`.
+The signer selects a cached hit `y` with probability at most `W y / 2^144`, so it selects a partnered one with
+probability at most `Φ / 2^144`.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -2067,7 +2067,7 @@ theorem sign_select_le (leafIndex : LeafIndex) (message : Message) (cache : Quer
   congr 1
 
 open Classical in
-/-- **The signer selects a partnered input with probability at most `Φ / 2^128`.** -/
+/-- **The signer selects a partnered input with probability at most `Φ / 2^144`.** -/
 theorem sign_collision_le (leafIndex : LeafIndex) (message : Message) (cache : QueryCache HashSpec) :
     Pr{let r ← (simulateQ romImpl (Concrete.scheme.sign secretKey leafIndex message)).run cache}[(⟨⟨leafIndex, message⟩, r.1, cache, r.2⟩ : SigningCacheEntry).CachedSelectionCollision
           secretKey cache] ≤
@@ -2139,19 +2139,19 @@ noncomputable def pReal : ℝ := landing.toReal
 
 theorem landing_eq_ofReal : landing = ENNReal.ofReal pReal := (ENNReal.ofReal_toReal landing_ne_top).symm
 
-theorem pReal_eq : pReal = (TargetSum.validDigests.card : ℝ) / 2 ^ 128 := by
+theorem pReal_eq : pReal = (TargetSum.validDigests.card : ℝ) / 2 ^ 144 := by
   rw [pReal, landing, ENNReal.toReal_mul, ENNReal.toReal_inv, ENNReal.toReal_natCast, ENNReal.toReal_natCast,
     div_eq_mul_inv, Nat.cast_pow, Nat.cast_ofNat]
   rfl
 
 theorem pReal_ge : 1 / 2 ^ 21 ≤ pReal := by
   rw [pReal_eq, le_div_iff₀ (by positivity)]
-  have : (2 : ℝ) ^ 107 ≤ TargetSum.validDigests.card := by exact_mod_cast TargetSum.two_pow_107_le_validDigests_card
+  have : (2 : ℝ) ^ 123 ≤ TargetSum.validDigests.card := by exact_mod_cast TargetSum.two_pow_123_le_validDigests_card
   linarith
 
-theorem pReal_le : pReal ≤ 1 / 2 ^ 17 := by
+theorem pReal_le : pReal ≤ 1 / 2 ^ 16 := by
   rw [pReal_eq, div_le_iff₀ (by positivity)]
-  have : (TargetSum.validDigests.card : ℝ) ≤ 2 ^ 111 := by exact_mod_cast TargetSum.validDigests_card_le_two_pow_111
+  have : (TargetSum.validDigests.card : ℝ) ≤ 2 ^ 128 := by exact_mod_cast TargetSum.validDigests_card_le_two_pow_128
   linarith
 
 theorem pReal_pos : 0 < pReal := lt_of_lt_of_le (by positivity) pReal_ge
@@ -2385,7 +2385,7 @@ theorem inv_step (input : (OracleWorld + SigningSpec).Domain) (s : State) (hs : 
       rw [(counts_sign secretKey hr0).1]
       exact hs
 
-theorem f3_step (hQ : Q ≤ 2 ^ 127) (input : (OracleWorld + SigningSpec).Domain) (s : State)
+theorem f3_step (hQ : Q ≤ 2 ^ 143) (input : (OracleWorld + SigningSpec).Domain) (s : State)
     (hs : Inv secretKey s) :
     ∑' r, Pr{let x ← (impl publicKey secretKey input).run s}[x = r] * f3 secretKey Q r.2 ≤
       f3 secretKey Q s + cost3 secretKey Q input s := by
@@ -2602,7 +2602,7 @@ end
 From a key cache with no encoding input, the adversary phase followed by a final computation (the
 verification) has a first entry whose selected cached input is partnered, or whose selected digest a
 later query repeats, with probability at most the source game's expected encoding queries over
-`2^128`.
+`2^144`.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -2685,7 +2685,7 @@ noncomputable def signedCost : (OracleWorld + SigningSpec).Domain → State → 
 
 include hc0 in
 /-- **Before signing.** -/
-theorem preBad_le {α : Type _} (Q : ℕ) (hQ : Q ≤ 2 ^ 127) (computation : OracleComp (OracleWorld + SigningSpec) α)
+theorem preBad_le {α : Type _} (Q : ℕ) (hQ : Q ≤ 2 ^ 143) (computation : OracleComp (OracleWorld + SigningSpec) α)
     (hover : expectedSimulatedCost (impl publicKey secretKey) (overBudget Q) computation ((cache0, []), 0) = 0) :
     N * N * Pr{let r ← (simulateQ (impl publicKey secretKey) computation).run ((cache0, []), 0)}[PreBad secretKey r.2.1.2] ≤
       ENNReal.ofReal (momentA pReal Q) *
@@ -2733,7 +2733,7 @@ theorem preBad_le {α : Type _} (Q : ℕ) (hQ : Q ≤ 2 ^ 127) (computation : Or
   exact hpre.trans hcost
 
 /-- **After signing.** The final computation's encoding queries each repeat a selected digest with
-probability `2^-128`. -/
+probability `2^-144`. -/
 theorem postPot_final_le {β : Type _} (trace : SigningCacheTrace) (computation : OracleComp OracleWorld β)
     (cache : QueryCache HashSpec) :
     ∑' y, Pr{let x ← (simulateQ romImpl computation).run cache}[x = y] * (N * N * postPot secretKey.parameter trace y.2) ≤
@@ -2754,17 +2754,17 @@ theorem postPot_final_le {β : Type _} (trace : SigningCacheTrace) (computation 
     exact mul_le_mul' le_rfl (expectedSimulatedCost_mono romImpl
       (fun w _ => worldSigned_le secretKey.parameter trace w) computation cache)
 
-theorem momentA_le_N {Q : ℕ} (hQ : Q < 2 ^ 127) : ENNReal.ofReal (momentA pReal Q) ≤ N := by
-  have hd : digestBits = 128 := rfl
+theorem momentA_le_N {Q : ℕ} (hQ : Q < 2 ^ 143) : ENNReal.ofReal (momentA pReal Q) ≤ N := by
+  have hd : digestBits = 144 := rfl
   have hN : N = ENNReal.ofReal ((2 : ℝ) ^ digestBits) := by
     rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat, Nat.cast_pow, Nat.cast_ofNat]
   rw [hN]
   refine ENNReal.ofReal_le_ofReal ?_
   rw [hd]
-  have hQ' : (Q : ℝ) ≤ 2 ^ 127 := by exact_mod_cast hQ.le
+  have hQ' : (Q : ℝ) ≤ 2 ^ 143 := by exact_mod_cast hQ.le
   have hp := pReal_ge
   unfold momentA momentK
-  by_cases hsmall : (Q : ℝ) ≤ 2 ^ 127 - 2 ^ 75
+  by_cases hsmall : (Q : ℝ) ≤ 2 ^ 143 - 2 ^ 83
   · nlinarith
   · nlinarith
 
@@ -2792,7 +2792,7 @@ theorem openCost_add_signedCost_le (input : (OracleWorld + SigningSpec).Domain) 
 
 include hc0 in
 /-- **One key**, against the adversary's own encoding queries and the final computation's. -/
-theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 127) (computation : OracleComp (OracleWorld + SigningSpec) α)
+theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 143) (computation : OracleComp (OracleWorld + SigningSpec) α)
     (cont : α → OracleComp OracleWorld β)
     (hover : expectedSimulatedCost (impl publicKey secretKey) (overBudget Q) computation ((cache0, []), 0) = 0) :
     N * N * Pr{let y ← ((simulateQ (impl publicKey secretKey) computation).run ((cache0, []), 0) >>= fun r =>
@@ -3049,7 +3049,7 @@ The cached-selection term counts the adversary's own encoding queries and the ve
 structural term the adversary's own moved queries and the verification's: the signer's queries are
 encoding queries, never moved. The adversary's two kinds are disjoint, so both terms together cost at
 most the adversary's own hash calls and the verification's. The potential argument needs only the
-adversary's own count below `2^127`: the ghost count of its queries never passes it.
+adversary's own count below `2^143`: the ghost count of its queries never passes it.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -3234,7 +3234,7 @@ noncomputable def ownDigestTerm (adversary : Adversary)
 open Ghost in
 /-- Lane 2's digest term, key by key. -/
 theorem capped_cachedSelection_le (q : Nat) (adversary : Adversary)
-    (hown : OwnHashBound adversary q) (hq : q < 2 ^ 127) :
+    (hown : OwnHashBound adversary q) (hq : q < 2 ^ 143) :
     Pr{let x ← cappedDetailedGameWithEncodingTrace adversary}[WinningCachedSelectionOccurs x] ≤
       (∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
         ownDigestTerm adversary keyResult) / ((2 ^ digestBits : Nat) : ENNReal) := by
@@ -3367,7 +3367,7 @@ theorem ownDigestTerm_add_structural_le (q : Nat) (adversary : Adversary) (hown 
 
 /-- **Lane 2 at the adversary's own count.** -/
 theorem hasSecondLaneBound (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
-    (hq : q < 2 ^ 127) :
+    (hq : q < 2 ^ 143) :
     HasSecondLaneBound (q + verifyHashCalls) adversary := by
   have hstructural :
       Pr{let execution ← cappedDetailedGameWithEncodingTrace adversary}[WinningStructuralCollisionOccurs

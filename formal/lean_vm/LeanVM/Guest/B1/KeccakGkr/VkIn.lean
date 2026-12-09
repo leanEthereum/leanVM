@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkIn
 
-  `verify_keccak`'s inputs' opening up to the slices.
+  `verify_keccak`'s inputs: the pack's and the slot's plain rounds, `μ(low)`, the slices.
 -/
 
 module
@@ -9,27 +9,86 @@ module
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Guest.B1.KeccakGkr.VkFirst
 public import LeanVM.Guest.B1.KeccakGkr.VkT
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Protocol.Keccak.SlotWeights
-import LeanVM.Guest.B1.KeccakGkr.CopyLoop
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.B1.KeccakGkr.Plain
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-`verify_keccak`'s 64 slices: read at the cursor, stored, absorbed four to a
-  permutation, then the ring map's first challenge squeezed.
+# `verify_keccak`'s inputs
+
+* `pairsDotT_holds`, `eqtreeT_last`: the dot products of loaded words and an `eqtree`'s leaves;
+* `slicesT_holds`: the 64 slices read at the cursor, stored and absorbed four to a permutation;
+* `plain_call`: `keccak_plain_rounds` through its call;
+* `vkInT_holds`: the section `vkInT`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
+
+/-! ## Dot products of loaded words -/
+
+/-- **A dot product of loaded pairs**: the words at `p`, `q` the offsets give are `P k`, `Q k`. -/
+theorem pairsDotT_holds {p q : V} {offs : List (ℕ × ℕ)} {b : ℕ} {P Q : ℕ → E}
+    (hP : ∀ k < offs.length, ∀ v, LoadHolds rd (σ p) (offs.getD k (0, 0)).1 v → v = P k)
+    (hQ : ∀ k < offs.length, ∀ v, LoadHolds rd (σ q) (offs.getD k (0, 0)).2 v → v = Q k)
+    (h2 : 2 ≤ offs.length) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (pairsDotT p q offs b) next kret) :
+    σ (.n (pairsDotV b offs.length)) = ∑ k ∈ range offs.length, P k * Q k ∧ next := by
+  rw [pairsDotT, holdsList_range_flatten _ _ (fun k ↦ by split <;> rfl)] at h
+  obtain ⟨hall, hn⟩ := h
+  have acc : ∀ k, 1 ≤ k → k < offs.length →
+      σ (.n (b + 4 * k + 2)) = ∑ j ∈ range (k + 1), P j * Q j := by
+    intro k
+    induction k with
+    | zero => intro h; omega
+    | succ k ih =>
+      intro _ hk
+      have hb := hall (k + 1) hk
+      simp only [show k + 1 ≠ 0 by omega, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
+        and_true] at hb
+      obtain ⟨l1, l2, m, a⟩ := hb
+      rw [show b + 4 * (k + 1) + 2 = b + 4 * (k + 1) + 2 from rfl, a, m,
+        hP (k + 1) hk _ l1, hQ (k + 1) hk _ l2, Finset.sum_range_succ _ (k + 1)]
+      congr 1
+      rcases Nat.eq_zero_or_pos k with rfl | hk0
+      · have h0 := hall 0 (by omega)
+        simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h0
+        obtain ⟨l1', l2', m'⟩ := h0
+        simp only [↓reduceIte, zero_add, Finset.sum_range_one]
+        rw [m', hP 0 (by omega) _ l1', hQ 0 (by omega) _ l2']
+      · simp only [show ¬ (k + 1 = 1) by omega, ↓reduceIte]
+        rw [show b + 4 * (k + 1) - 2 = b + 4 * k + 2 by omega]
+        exact ih (by omega) (by omega)
+  refine ⟨?_, hn⟩
+  rw [pairsDotV, acc (offs.length - 1) (by omega) (by omega), show offs.length - 1 + 1 =
+    offs.length by omega]
+
+/-! ## Equality trees on the heap -/
+
+/-- An `eqtree`'s last level: from the point's words `rs` at `p` (from `po`), the weights
+`eqKernel rs` at `o` from `2^n - 2`. -/
+theorem eqtreeT_last {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (hrs : rs.length = n)
+    (hpt : ∀ t < n, LoadHolds rd (σ p) (po + t) (rs.getD t 0)) {next : Prop}
+    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (eqtreeT p o po b n) next kret) :
+    (∀ i < 2 ^ n, LoadHolds rd (σ o) (2 ^ n - 2 + i) ((eqKernel rs).getD i 0)) ∧ next := by
+  obtain ⟨hA, hnx⟩ := (holdsList_atoms (eqtreeT_atoms p o po b n) next kret).1 h
+  refine ⟨fun i hi ↦ ?_, hnx⟩
+  have := eqtree_sound hn hA hrs hpt n hn le_rfl i hi
+  rwa [show rs.take n = rs by rw [← hrs]; exact List.take_length] at this
+
+/-! ## The slices -/
 
 theorem absorbAll_append (s : Fs) (xs ys : List E) (t : ℕ) :
     s.absorbAll (xs ++ ys) t = (s.absorbAll xs t).absorbAll ys t := by
@@ -152,110 +211,7 @@ theorem slicesT_holds {cur : V} {capb b : ℕ} {next : Prop} {kret : List E → 
   · rw [capOf_outs hout]
     simp [capOuts, cap5, List.range_succ, Nat.add_assoc]
 
-end
-end LeanVM.Guest.B1.VerifySub
-
-/-!
-`verify_keccak`'s openings' lane weights (`keccak_slot_lanes`) and dot products.
--/
-
-namespace LeanVM.Guest.B1.VerifySub
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
-
-@[expose] public section
-
-variable {C : CallRel} {rd : Reader} {σ : Val}
-
-/-- **A dot product of values with loaded words.** -/
-theorem dotLoadsT_holds {xs : List ℕ} {p : V} {off b : ℕ} {P : ℕ → E}
-    (hP : ∀ k < xs.length, ∀ v, LoadHolds rd (σ p) (off + k) v → v = P k)
-    (h2 : 2 ≤ xs.length) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (dotLoadsT xs p off b) next kret) :
-    σ (.n (dotLoadsV b xs.length)) = ∑ k ∈ range xs.length, σ (.n (xs.getD k 0)) * P k ∧ next := by
-  rw [dotLoadsT, holdsList_range_flatten _ _ (fun k ↦ by split <;> rfl)] at h
-  obtain ⟨hall, hn⟩ := h
-  have acc : ∀ k, 1 ≤ k → k < xs.length →
-      σ (.n (b + 3 * k + 1)) = ∑ j ∈ range (k + 1), σ (.n (xs.getD j 0)) * P j := by
-    intro k
-    induction k with
-    | zero => intro h; omega
-    | succ k ih =>
-      intro _ hk
-      have hb := hall (k + 1) hk
-      simp only [show k + 1 ≠ 0 by omega, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
-        and_true] at hb
-      obtain ⟨l1, m, a⟩ := hb
-      rw [a, m, hP (k + 1) hk _ l1, Finset.sum_range_succ _ (k + 1)]
-      congr 1
-      rcases Nat.eq_zero_or_pos k with rfl | hk0
-      · have h0 := hall 0 (by omega)
-        simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h0
-        obtain ⟨l1', m'⟩ := h0
-        simp only [↓reduceIte, zero_add, Finset.sum_range_one]
-        have e0 := hP 0 (by omega) _ (by simpa using l1')
-        rw [m', e0]
-      · simp only [show ¬ (k + 1 = 1) by omega, ↓reduceIte]
-        rw [show b + 3 * (k + 1) - 2 = b + 3 * k + 1 by omega]
-        exact ih (by omega) (by omega)
-  refine ⟨?_, hn⟩
-  simp only [dotLoadsV, show ¬ (xs.length = 1) by omega, ↓reduceIte]
-  rw [show b + 3 * (xs.length - 1) + 1 = b + 3 * (xs.length - 1) + 1 from rfl,
-    acc (xs.length - 1) (by omega) (by omega),
-    show xs.length - 1 + 1 = xs.length by omega]
-
-/-- **An opening's lane weights** (`keccak_slot_lanes`): the slot point's six words at `slot`,
-the segment coordinate at `segp`, and per lane the segments' slot weights. -/
-theorem slotLanesT_holds {slot segp b first count : ℕ} (hc : count = 1 ∨ count = 2)
-    (hfc : first + count ≤ 2)
-    {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (slotLanesT slot segp b first count) next kret) :
-    ∃ rs : List E, rs.length = 6 ∧ (∀ t (ht : t < rs.length), LoadHolds rd (σ (.n slot)) t rs[t]) ∧
-      ∃ r : E, LoadHolds rd (σ (.n segp)) 0 r ∧
-      (∀ lane < 25, σ (.n (slotLaneV b count lane)) =
-        ∑ m ∈ range count, eqAt [r] m * eqAt rs (25 * (first + m) + lane)) ∧ next := by
-  rw [slotLanesT, holdsList_append, holdsList_append] at h
-  obtain ⟨⟨rs, hrsL, hrs, hent⟩, h⟩ := eqfT_holds (by omega) (by omega) (by decide) (by decide) h
-  obtain ⟨⟨lr, hseg⟩, h⟩ := eqfLevel0T_holds h
-  rw [holdsList_range_flatten _ _ (fun k ↦ by split <;> rfl)] at h
-  obtain ⟨hall, hn⟩ := h
-  refine ⟨rs, hrsL, fun t ht ↦ by simpa using hrs t ht, σ (.n (b + 129)), lr, fun lane hl ↦ ?_, hn⟩
-  have hw : ∀ m < 2, σ (.n (b + 129 + 2 + m)) = eqAt [σ (.n (b + 129))] m := hseg
-  rcases hc with rfl | rfl
-  · have hb := hall lane hl
-    simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hb
-    obtain ⟨e1, e2⟩ := hb
-    simp only [slotLaneV, ↓reduceIte, Finset.sum_range_one, Nat.add_zero]
-    rw [e2, e1, show b + 131 = b + 129 + 2 + 0 by omega, hw 0 (by omega),
-      hent _ (by omega)]
-  · have hb := hall lane hl
-    simp only [show (2 : ℕ) ≠ 1 by decide, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
-      and_true] at hb
-    obtain ⟨e1, e2, e3, e4⟩ := hb
-    simp only [slotLaneV, show (2 : ℕ) ≠ 1 by decide, ↓reduceIte, Finset.sum_range_succ,
-      Finset.sum_range_zero, zero_add, Nat.add_zero]
-    rw [e4, e3, e1, e2, show b + 131 = b + 129 + 2 + 0 by omega,
-      show b + 132 = b + 129 + 2 + 1 by omega, hw 0 (by omega), hw 1 (by omega),
-      hent _ (by omega), hent _ (by omega)]
-
-end
-end LeanVM.Guest.B1.VerifySub
-
-/-!
-`verify_keccak`'s committed outputs' opening.
--/
-
-namespace LeanVM.Guest.B1.VerifySub
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
-
-@[expose] public section
-
-variable {rd : Reader} {σ : Val}
+/-! ## Plain rounds -/
 
 theorem plainRun_cons_snd (c0 c2 : E) (rest : List (E × E)) (v : E) (s : Fs) :
     (plainRun ((c0, c2) :: rest) v s).2.2 =
@@ -282,268 +238,110 @@ theorem plainRun_length : ∀ (ms : List (E × E)) (v : E) (s : Fs), (plainRun m
   | [], _, _ => rfl
   | m :: ms, v, s => by simp [plainRun, plainRun_length ms]
 
-/-- Plain rounds through their call: the rounds' messages, the run, the challenges stored, the
-returns. -/
-theorem plain_call {n k0 : ℕ} (hk : k0 < 2) (hn : n = plainCount k0) {cap : List E}
-    (hcap : cap.length = 5) {p0 p1 cur v pt tb : E} {rets : List E}
-    (h : coreProgram.Rel rd (plainName k0) (cap ++ [p0, p1, cur, v, pt, tb]) rets) :
-    ∃ ms : List (E × E), ms.length = n ∧ ReadsAt rd cur (ms.flatMap fun c ↦ [c.1, c.2]) ∧
-      ∀ w : E, (k0 = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) →
-        ReadsAt rd pt (plainRun ms v (plainStart k0 cap w)).1 ∧
-        rets = (plainRun ms v (plainStart k0 cap w)).2.2.cap ++
-          [cur * gen ^ (2 * n), (plainRun ms v (plainStart k0 cap w)).2.1] := by
-  have hm := keccak_plain_rounds_holds k0 hk rd _ rets h
-  match cap, hcap with
-  | [f0, f1, f2, f3, f4], _ =>
-    simp only [List.cons_append, List.nil_append, MeaningPlainRounds] at hm
-    obtain ⟨ms, hl, hr, hall⟩ := hm
-    subst hn
-    exact ⟨ms, hl, hr, fun w hw ↦ hall w hw⟩
-
-/-- **The committed outputs' opening**. -/
-theorem vkOutT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
-    (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4)) {L : ℕ → E}
-    (hL : ∀ lane < 25, ∀ v, LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) (30 + lane) v → v = L lane)
-    (h64 : σ (.n (val% «verify_keccak» "segment")) = σ (.n (val% «verify_keccak» "point")) * σ (.n (val% «verify_keccak» "pack_g"))) (h89 : LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))))
-    {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkOutT next kret) :
-    ∃ (mO : List (E × E)) (slotO : List E), mO.length = 6 ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@13"))) (mO.flatMap fun c ↦ [c.1, c.2]) ∧
-      plainRun mO (σ (.n (val% «verify_keccak» "x@1")))
-        ⟨[σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))], []⟩ =
-        (slotO, σ (.n (val% «verify_keccak» "out_value")),
-          ⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩) ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "z_vals")) * gen ^ τ) slotO ∧
-      σ (.n (val% «verify_keccak» "cursor@14")) = σ (.n (val% «verify_keccak» "cursor@13")) * gen ^ 12 ∧
-      (LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@14"))) 0 (σ (.n (val% «verify_keccak» "x@2"))) ∧ FsPackOk σ (.n (val% «verify_keccak» "x@2")) (926 + 1) dsObserve) ∧
-      (∑ lane ∈ range 25, (∑ m ∈ range 1, eqAt [σ (.n (val% «verify_keccak» "nxt[0]@1"))] m * eqAt slotO (25 * (1 + m) + lane)) *
-        L lane) * σ (.n (val% «verify_keccak» "x@2")) = σ (.n (val% «verify_keccak» "out_value")) ∧
-      (∀ j < τ - 4, ∃ v, LoadHolds rd (σ (.n (val% «verify_keccak» "point"))) j v ∧ LoadHolds rd (σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 4) j v) ∧
-      next := by
-  rw [vkOutT] at h
-  simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
-    List.map_nil] at h
-  obtain ⟨e3691, z0, z1, hcall, h⟩ := h
-  -- the slot's rounds
-  obtain ⟨mO, hmL, hmR, hrun⟩ := plain_call (k0 := 0) (n := 6) (by omega) rfl
-    (cap := [σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))]) rfl
-    (by simpa [List.range_succ, plainName] using hcall)
-  obtain ⟨hpt, hrets⟩ := hrun 0 (fun h ↦ absurd h (by decide))
-  simp only [plainStart, show ¬ ((0 : ℕ) = 1) by decide, ↓reduceIte] at hpt hrets
-  have hpend := plainRun_pend mO (σ (.n (val% «verify_keccak» "x@1")))
-    ⟨[σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))], []⟩
-    (by rintro rfl; simp at hmL)
-  set R := plainRun mO (σ (.n (val% «verify_keccak» "x@1")))
-    ⟨[σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))], []⟩ with hR
-  rw [show [σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14")), σ (.n (val% «verify_keccak» "cursor@14")),
-      σ (.n (val% «verify_keccak» "out_value"))] = [σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))] ++
-      [σ (.n (val% «verify_keccak» "cursor@14")), σ (.n (val% «verify_keccak» "out_value"))] from rfl] at hrets
-  obtain ⟨hcapR, hlast⟩ := List.append_inj' hrets rfl
-  simp only [List.cons.injEq, and_true] at hlast
-  obtain ⟨h3699, h3700⟩ := hlast
-  have hRs : R = (R.1, σ (.n (val% «verify_keccak» "out_value")),
-      ⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩) := by
-    rw [h3700, hcapR, ← hpend]
-  have hslotL : R.1.length = 6 := by rw [hR, plainRun_length, hmL]
-  -- the word
-  obtain ⟨⟨lw, pw⟩, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  obtain ⟨e3711, h⟩ := h
-  -- the slot's lane weights
-  obtain ⟨rs, hrsL, hrs, r, hr, hlanes, h⟩ := slotLanesT_holds (Or.inl rfl) (by norm_num) h
-  have hrs' : rs = R.1 := by
-    apply List.ext_getElem (by rw [hrsL, hslotL])
-    intro k h1 h2
-    have := hpt k h2
-    rw [e3691, h6] at hrs
-    exact loadHolds_unique (hrs k h1) (by rw [e3691, h6] at this; exact this)
-  have hr' : r = σ (.n (val% «verify_keccak» "nxt[0]@1")) := by
-    rw [e3711, ← h64] at hr
-    exact loadHolds_unique hr h89
-  obtain ⟨hdot, h⟩ := dotLoadsT_holds (xs := (List.range 25).map (slotLaneV 930 1)) (P := L)
-    (fun k hk v hv ↦ hL k (by simpa using hk) v hv) (by simp) h
-  obtain ⟨e3969, heq, c70, e71, c72, c73, e74, -, hcall12, hn⟩ := h
-  simp only [List.length_map, List.length_range] at hdot
-  refine ⟨mO, R.1, hmL, hmR, hRs, by rw [← h6]; rw [e3691] at hpt; exact hpt,
-    h3699.trans (by norm_num), ⟨lw, pw⟩, ?_, ?_, hn⟩
-  · rw [← eq_of_add_eq_zero' heq, e3969]
-    have hd : σ (.n (val% «verify_keccak» "lanes_sum@25")) = ∑ lane ∈ range 25,
-        (∑ m ∈ range 1, eqAt [σ (.n (val% «verify_keccak» "nxt[0]@1"))] m * eqAt R.1 (25 * (1 + m) + lane)) * L lane := by
-      rw [show (1186 : ℕ) = dotLoadsV 1113 25 from rfl, hdot]
-      refine Finset.sum_congr rfl fun lane hl ↦ ?_
-      rw [List.getD_eq_getElem _ _ (by simpa using hl), List.getElem_map, List.getElem_range,
-        hlanes lane (Finset.mem_range.1 hl), hrs', hr']
-    rw [hd]
-  · have hne : 1 + σ (.n (val% «verify_keccak» "pack_g")) ≠ 0 := by rw [h17]; exact gen_pow_ne_one (by omega) (by unfold ordG; omega)
-    have hc := hcall12 (by rw [e71, c70, word_one]; exact hne)
-    simp only [c72, e74, c73, word_one, word_16] at hc
-    exact copyLoop_sound find_copyLoop12 copyLoop_body12 rfl h17 (by unfold ordG; omega) hc
-
-end
-end LeanVM.Guest.B1.VerifySub
-
-/-!
-The openings of `q_keccak` in `verifyKeccak`: the folded slot weights through the
-  slots' lane weights.
--/
-
-namespace LeanVM.Guest.B1.VerifySub
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Protocol.Whir.Complete Finset
-
-@[expose] public section
-
-/-- The slot weights summed along the slot's equality weights, through the lanes. -/
-theorem slotW_sum (segs w slot : List E) {first count : ℕ}
-    (hc : (first = 1 ∧ count = 1) ∨ (first = 0 ∧ count = 2)) {z : ℕ} (hz : z < 64) :
-    ∑ o ∈ range 64, eqAt slot o * slotW segs w first count o z =
-      ∑ lane ∈ range 25, (∑ m ∈ range count, segs.getD m 0 * eqAt slot (25 * (first + m) + lane)) *
-        w.getD (64 * lane + z) 0 := by
-  rw [show (64 : ℕ) = 25 + (25 + 14) from rfl, Finset.sum_range_add, Finset.sum_range_add]
-  rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · have h1 : ∑ x ∈ range 25, eqAt slot x * slotW segs w 1 1 x z = 0 :=
-      Finset.sum_eq_zero fun x hx ↦ by
-        have := Finset.mem_range.1 hx
-        simp [slotW, show ¬ (25 ≤ x) by omega]
-    have h3 : ∑ x ∈ range 14, eqAt slot (25 + (25 + x)) * slotW segs w 1 1 (25 + (25 + x)) z = 0 :=
-      Finset.sum_eq_zero fun x hx ↦ by
-        simp [slotW, show ¬ (25 + (25 + x) < 50) by omega]
-    rw [h1, h3, zero_add, add_zero]
-    refine Finset.sum_congr rfl fun lane hl ↦ ?_
-    have := Finset.mem_range.1 hl
-    simp only [slotW, show 25 * 1 ≤ 25 + lane by omega, show 25 + lane < 25 * (1 + 1) by omega,
-      hz, and_self, ↓reduceIte, show (25 + lane) / 25 - 1 = 0 by omega,
-      show (25 + lane) % 25 = lane by omega, Finset.sum_range_one, Nat.add_zero,
-      show 25 * (1 + 0) + lane = 25 + lane by omega]
-    ring
-  · have h3 : ∑ x ∈ range 14, eqAt slot (25 + (25 + x)) * slotW segs w 0 2 (25 + (25 + x)) z = 0 :=
-      Finset.sum_eq_zero fun x hx ↦ by
-        simp only [slotW]
-        rw [ite_eq_right_iff.2 (fun h ↦ absurd h.2.1 (by omega)), mul_zero]
-    rw [h3, add_zero, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun lane hl ↦ ?_
-    have := Finset.mem_range.1 hl
-    simp only [slotW, show 25 * 0 ≤ lane by omega, show lane < 25 * (0 + 2) by omega,
-      show 25 * 0 ≤ 25 + lane by omega, show 25 + lane < 25 * (0 + 2) by omega,
-      hz, and_self, ↓reduceIte, show lane / 25 - 0 = 0 by omega, show lane % 25 = lane by omega,
-      show (25 + lane) / 25 - 0 = 1 by omega, show (25 + lane) % 25 = lane by omega,
-      Finset.sum_range_succ, Finset.sum_range_zero, zero_add,
-      show 25 * (0 + 0) + lane = lane by omega, show 25 * (0 + 1) + lane = 25 + lane by omega]
-    ring
-
-/-- **An opening's weight at slice `z`**. -/
-theorem openWeights_getD (τ : ℕ) (c : KeccakClaim) {first count : ℕ}
-    (hc : (first = 1 ∧ count = 1) ∨ (first = 0 ∧ count = 2)) (slot : List E)
-    (hs : slot.length = 6) {z : ℕ} (hz : z < 64) :
-    ((foldAll slot (keccakSlotWeights τ c first count)).headD []).getD z 0 =
-      ∑ lane ∈ range 25, (∑ m ∈ range count, (eqKernel (c.point.drop (τ - 4))).getD m 0 *
-        eqAt slot (25 * (first + m) + lane)) * c.weights.getD (64 * lane + z) 0 := by
-  have hfc : first + count ≤ 2 := by omega
-  obtain ⟨-, -, hf⟩ := foldAll_eq slot (keccakSlotWeights τ c first count)
-    (by rw [slotWeights_length _ _ _ _ hfc, hs]; rfl)
-    (fun o ho ↦ slotWeights_row_length _ _ _ _ hfc (by rwa [slotWeights_length _ _ _ _ hfc] at ho))
-  rw [hf z hz, hs, show (2 : ℕ) ^ 6 = 64 from rfl]
-  rw [← slotW_sum _ _ slot hc hz]
-  refine Finset.sum_congr rfl fun o ho ↦ ?_
-  rw [slotWeights_getD _ _ _ _ hfc (Finset.mem_range.1 ho)]
-
 /-- The multilinear extension of `2^4` values at four coordinates. -/
 theorem multilinearEval_eqAt (t p : List E) (ht : t.length = 16) (hp : p.length = 4) :
     multilinearEval t p = ∑ i ∈ range 16, eqAt p i * t.getD i 0 := by
-  rw [multilinearEval_eq_sum 4 t p ht hp]
+  rw [Whir.Complete.multilinearEval_eq_sum 4 t p ht hp]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
-  rw [← hp, ← getD_eqKernel p i (by rw [hp]; exact Finset.mem_range.1 hi), eqKernel_getD]
+  rw [← hp, ← Whir.Complete.getD_eqKernel p i (by rw [hp]; exact Finset.mem_range.1 hi), eqKernel_getD]
   simp only [hp, show i < 2 ^ 4 from Finset.mem_range.1 hi, ↓reduceIte]
   ring
 
-end
-end LeanVM.Guest.B1.VerifySub
+/-- A run's result from its parts, the sponge with nothing waiting. -/
+theorem run_eq {R : List E × E × Fs} {v : E} {cap : List E} (hv : R.2.1 = v)
+    (hc : R.2.2.cap = cap) (hp : R.2.2.pend = []) : R = (R.1, v, ⟨cap, []⟩) := by
+  obtain ⟨a, b, ⟨c', p⟩⟩ := R
+  simp_all
 
-namespace LeanVM.Guest.B1.VerifySub
+/-- `keccak_plain_rounds__L{n}` through its call: the rounds' messages at the cursor, their
+challenges at the point, the returns. -/
+theorem plain_call {n : ℕ} (hn : n ∈ [4, 5]) {cap : List E} (hcap : cap.length = 5)
+    {cur v pt tb : E} {rets : List E}
+    (h : coreProgram.Rel rd (plainName n) (cap ++ [cur, v, pt, tb]) rets) :
+    ∃ ms : List (E × E), ms.length = n ∧ ReadsAt rd cur (ms.flatMap fun c ↦ [c.1, c.2]) ∧
+      ReadsAt rd pt (plainRun ms v ⟨cap, []⟩).1 ∧
+      rets = (plainRun ms v ⟨cap, []⟩).2.2.cap ++
+        [cur * gen ^ (2 * n), (plainRun ms v ⟨cap, []⟩).2.1] := by
+  have hm := keccak_plain_rounds_holds n hn rd _ rets h
+  match cap, hcap with
+  | [f0, f1, f2, f3, f4], _ =>
+    simp only [List.cons_append, List.nil_append, MeaningPlainRounds] at hm
+    exact hm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
+/-- A call's seven returns from `B`: the capacity, then two words. -/
+theorem rets7 {B : ℕ} {cap : List E} {x y : E}
+    (h : ((List.range 7).map fun j ↦ V.n (B + j)).map σ = cap ++ [x, y]) :
+    (cap5 B).map σ = cap ∧ σ (.n (B + 5)) = x ∧ σ (.n (B + 6)) = y := by
+  have e : ((List.range 7).map fun j ↦ V.n (B + j)).map σ =
+      (cap5 B).map σ ++ [σ (.n (B + 5)), σ (.n (B + 6))] := by
+    simp [cap5, List.range_succ]
+  rw [e] at h
+  obtain ⟨h1, h2⟩ := List.append_inj' h rfl
+  simp only [List.cons.injEq, and_true] at h2
+  exact ⟨h1, h2.1, h2.2⟩
 
-@[expose] public section
+/-- The slices' words, as `slicesT` reads them. -/
+def vkSlices (σ : Val) : List E :=
+  (List.range 64).map fun z ↦ σ (.n (slB (val% «verify_keccak» "s43.i0:fs_cap.s0#0" + 5) z))
 
-variable {rd : Reader} {σ : Val}
+theorem vkSlices_length (σ : Val) : (vkSlices σ).length = 64 := by simp [vkSlices]
 
-theorem word_2p39 : word 549755813888 0 = gen ^ 39 := by
-  rw [show (549755813888 : ℕ) = 2 ^ 39 from rfl]; exact word_two_pow (by decide)
-
-/-- **The inputs' opening up to the slices**. -/
-theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
-    {c : KeccakClaim} (hc : ClaimRec rd ((0 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 12)) c (τ - 3))
-    (hw : FsPackOk σ (.n (val% «verify_keccak» "x@2")) (926 + 1) dsObserve)
+/-- **The inputs**: the pack's rounds on the last claim's value, `μ(low)`, the slot's rounds at
+`in_point·g^τ`, the slices. -/
+theorem vkInT_holds {τ : ℕ} (htg : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
+    {c : KeccakClaim}
+    (hc : ClaimRec rd false (σ (.n (val% «verify_keccak» "claims")) * gen ^ 528) c (τ - 4))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkInT next kret) :
-    ∃ (mI mS : List (E × E)) (low slotI : List E), mI.length = 4 ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@14")) * gen) (mI.flatMap fun c ↦ [c.1, c.2]) ∧
-      plainRun mI c.value
-        ((⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩ : Fs).absorb
-          (σ (.n (val% «verify_keccak» "x@2"))) dsObserve) =
-        (low, σ (.n (val% «verify_keccak» "low_value")), ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩) ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39) low ∧ σ (.n (val% «verify_keccak» "cursor@15")) = σ (.n (val% «verify_keccak» "cursor@14")) * gen * gen ^ 8 ∧
-      σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval c.mu low ∧
-      mS.length = 6 ∧ ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@15"))) (mS.flatMap fun c ↦ [c.1, c.2]) ∧
+    ∃ (mI mS : List (E × E)) (low slot : List E), mI.length = 4 ∧ mS.length = keccakLaneBits ∧
+      plainRun mI c.value ⟨(cap5 (val% «verify_keccak» "fs0@25")).map σ, []⟩ =
+        (low, σ (.n (val% «verify_keccak» "low_value")), ⟨(cap5 (val% «verify_keccak» "fs0@26")).map σ, []⟩) ∧
       plainRun mS (σ (.n (val% «verify_keccak» "low_value")))
-        ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩ =
-        (slotI, σ (.n (val% «verify_keccak» "in_value")),
-          ⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩) ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "in_slot"))) slotI ∧ σ (.n (val% «verify_keccak» "in_slot")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 * gen ^ τ ∧
-      σ (.n (val% «verify_keccak» "cursor@16")) = σ (.n (val% «verify_keccak» "cursor@15")) * gen ^ 12 ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@16"))) ((List.range 64).map fun z ↦ σ (.n (slB 1340 z))) ∧
-      (∀ z < 64, LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) z (σ (.n (slB 1340 z)))) ∧
-      ((⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩ : Fs).absorbAll
-        ((List.range 64).map fun z ↦ σ (.n (slB 1340 z))) dsObserve).pend.length = rateScalars ∧
-      capOf ((⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩ : Fs).absorbAll
-        ((List.range 64).map fun z ↦ σ (.n (slB 1340 z))) dsObserve).perm =
-        [σ (.n (val% «verify_keccak» "nxt[8]@22")), σ (.n (val% «verify_keccak» "nxt[9]@22")), σ (.n (val% «verify_keccak» "nxt[10]@22")), σ (.n (val% «verify_keccak» "nxt[11]@22")), σ (.n (val% «verify_keccak» "nxt[12]@22"))] ∧
-      σ (.n (val% «verify_keccak» "fs0@15~11")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 ∧ next := by
-  obtain ⟨hmuL, hptL, hval, -, hmus, -⟩ := hc
+          ⟨(cap5 (val% «verify_keccak» "fs0@26")).map σ, []⟩ =
+        (slot, σ (.n (val% «verify_keccak» "in_value")), ⟨(cap5 (val% «verify_keccak» "fs0@27")).map σ, []⟩) ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@25"))) (mI.flatMap fun m ↦ [m.1, m.2]) ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@25")) * gen ^ 8) (mS.flatMap fun m ↦ [m.1, m.2]) ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@25")) * gen ^ 8 * gen ^ 10) (vkSlices σ) ∧
+      σ (.n (val% «verify_keccak» "cursor@27")) = σ (.n (val% «verify_keccak» "cursor@25")) * gen ^ 8 * gen ^ 10 ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "in_point"))) low ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "in_point")) * gen ^ τ) slot ∧
+      σ (.n (val% «verify_keccak» "in_slot")) = σ (.n (val% «verify_keccak» "in_point")) * gen ^ τ ∧
+      low.length = 4 ∧ slot.length = keccakLaneBits ∧
+      σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval c.mu low ∧
+      (∀ z < 64, LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) z ((vkSlices σ).getD z 0)) ∧
+      ((⟨(cap5 (val% «verify_keccak» "fs0@27")).map σ, []⟩ : Fs).absorbAll (vkSlices σ)
+        dsObserve).pend.length = rateScalars ∧
+      capOf ((⟨(cap5 (val% «verify_keccak» "fs0@27")).map σ, []⟩ : Fs).absorbAll (vkSlices σ)
+        dsObserve).perm = (cap5 (val% «verify_keccak» "nxt[8]@22")).map σ ∧ next := by
+  obtain ⟨hmuL, -, hval, -, hmus, -⟩ := hc
   rw [vkInT] at h
-  generalize hEQ : eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1206 4 = EQ at h
-  generalize hPD : pairsDotT (.n (val% «verify_keccak» "low_tree")) (.n (val% «verify_keccak» "claims")) (consecOffs 14 270 16) 1260 = PD at h
-  generalize hSL : slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340 = SL at h
-  generalize hCP : (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n ((val% «verify_keccak» "sp[0]@2") + j)) (.n ((val% «verify_keccak» "fs0@16") + j)))) = CP at h
-  simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
-    List.map_nil] at h
-  obtain ⟨e75, e76, l77, e78, e79, hcall1, -, h⟩ := h
+  generalize hEQ : eqtreeT (.n (val% «verify_keccak» "in_point")) (.n (val% «verify_keccak» "low_tree")) 0
+    (val% «verify_keccak» "low_tree" + 1) 4 = EQ at h
+  generalize hPD : pairsDotT (.n (val% «verify_keccak» "low_tree")) (.n (val% «verify_keccak» "claims"))
+    (consecOffs 14 534 16) (eqtreeS (val% «verify_keccak» "low_tree" + 1) 4) = PD at h
+  generalize hSL : slicesT (.n (val% «verify_keccak» "cursor@27")) (val% «verify_keccak» "s43.i0:fs_cap.s0#0")
+    (val% «verify_keccak» "s43.i0:fs_cap.s0#0" + 5) = SL at h
+  generalize hCP : (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n ((val% «verify_keccak» "s43.i0:fs_cap.s0#0") + j))
+    (.n ((val% «verify_keccak» "fs0@27") + j)))) = CP at h
+  simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+  obtain ⟨l1045, hcall1, -, h⟩ := h
+  have hv : σ (.n (val% «verify_keccak» "s36#7")) = c.value :=
+    loadHolds_unique l1045 (by simpa using (loadHolds_mul_gen_pow rd _ _ _ _).1 hval)
   -- the pack's rounds
-  obtain ⟨mI, hmL, hmR, hrun⟩ := plain_call (k0 := 1) (n := 4) (by omega) rfl
-    (cap := [σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))]) rfl
-    (by simpa [List.range_succ, plainName] using hcall1)
-  obtain ⟨hpt1, hrets1⟩ := hrun (σ (.n (val% «verify_keccak» "x@2"))) (fun _ ↦ fsPackT_cells hw)
-  simp only [plainStart, ↓reduceIte] at hpt1 hrets1
-  have hval' : σ (.n (val% «verify_keccak» "fs0@15~9")) = c.value := by
-    have := (loadHolds_mul_gen_pow rd _ _ _ _).1 hval
-    exact loadHolds_unique l77 (by simpa using this)
-  rw [hval'] at hpt1 hrets1
-  have hpend1 := plainRun_pend mI c.value
-    ⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], [(σ (.n (val% «verify_keccak» "x@2")), dsObserve)]⟩
-    (by rintro rfl; simp at hmL)
-  set R1 := plainRun mI c.value
-    ⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], [(σ (.n (val% «verify_keccak» "x@2")), dsObserve)]⟩
-    with hR1
-  rw [show [σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15")), σ (.n (val% «verify_keccak» "cursor@15")),
-      σ (.n (val% «verify_keccak» "low_value"))] = [σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))] ++
-      [σ (.n (val% «verify_keccak» "cursor@15")), σ (.n (val% «verify_keccak» "low_value"))] from rfl] at hrets1
-  obtain ⟨hcap1, hlast1⟩ := List.append_inj' hrets1 rfl
-  simp only [List.cons.injEq, and_true] at hlast1
-  obtain ⟨h3985, h3986⟩ := hlast1
+  simp only [List.map_append, List.map_cons, List.map_nil] at hcall1
+  obtain ⟨mI, hmL, hmR, hpt1, hrets1⟩ := plain_call (n := 4) (by simp) (by simp [cap5]) hcall1
+  rw [hv] at hpt1 hrets1
+  obtain ⟨hc26, hcur26, hlv⟩ := rets7 hrets1
+  set R1 := plainRun mI c.value ⟨(cap5 (val% «verify_keccak» "fs0@25")).map σ, []⟩ with hR1
   have hR1s : R1 = (R1.1, σ (.n (val% «verify_keccak» "low_value")),
-      ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩) := by
-    rw [h3986, hcap1, ← hpend1]
+      ⟨(cap5 (val% «verify_keccak» "fs0@26")).map σ, []⟩) :=
+    run_eq hlv.symm hc26.symm (plainRun_pend mI _ _ (by rintro rfl; simp at hmL))
   have hlowL : R1.1.length = 4 := by rw [hR1, plainRun_length, hmL]
-  have h3979 : σ (.n (val% «verify_keccak» "fs0@15~11")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 := by rw [e79, e78, word_2p39]
-  -- the low tree and μ at the low point
+  -- the low tree and `μ` at the low point
   rw [← hEQ] at h
   obtain ⟨hlt, h⟩ := eqtreeT_last (rs := R1.1) (n := 4) (by omega) hlowL (fun t ht ↦ by
-    have := hpt1 t (by omega)
-    rw [h3979, loadHolds_mul_gen_pow] at this
-    rw [List.getD_eq_getElem _ _ (by omega)]
-    exact this) h
+    rw [List.getD_eq_getElem _ _ (by omega), zero_add]
+    exact hpt1 t (by omega)) h
   rw [← hPD] at h
   obtain ⟨hmu, h⟩ := pairsDotT_holds (P := fun i ↦ (eqKernel R1.1).getD i 0)
     (Q := fun i ↦ c.mu.getD i 0) (fun k hk v hv ↦ by
@@ -560,58 +358,59 @@ theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = 
       have := (loadHolds_mul_gen_pow rd _ _ _ _).1 (hmus k (by simp [pack]; omega))
       exact loadHolds_unique hv (by
         rw [List.getD_eq_getElem?_getD] at this ⊢
-        simpa [show 22 * 12 + (6 + k) = 270 + k by omega] using this))
+        simpa [show 528 + (6 + k) = 534 + k by omega] using this))
     (by simp [consecOffs]) h
-  simp only [consecOffs, List.length_map, List.length_range, pairsDotV] at hmu
+  rw [show (consecOffs 14 534 16).length = 16 from rfl,
+    show pairsDotV (eqtreeS (val% «verify_keccak» "low_tree" + 1) 4) 16 =
+      val% «verify_keccak» "mu_at_low@16" from rfl] at hmu
   have hmle : σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval c.mu R1.1 := by
-    rw [show (1322 : ℕ) = 1260 + 4 * (16 - 1) + 2 from rfl, hmu,
-      multilinearEval_eqAt c.mu R1.1 (by simpa [pack] using hmuL) hlowL]
+    rw [hmu, multilinearEval_eqAt c.mu R1.1 (by simpa [pack] using hmuL) hlowL]
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     have hi' : i < 16 := Finset.mem_range.1 hi
     rw [eqKernel_getD]
     simp [hlowL, hi']
   -- the slot's rounds
-  obtain ⟨e5, e6, e7, -, -, hcall2, h⟩ := h
-  obtain ⟨mS, hsL, hsR, hrun2⟩ := plain_call (k0 := 0) (n := 6) (by omega) rfl
-    (cap := [σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))]) rfl
-    (by simpa [List.range_succ, plainName] using hcall2)
-  obtain ⟨hpt2, hrets2⟩ := hrun2 0 (fun h ↦ absurd h (by decide))
-  simp only [plainStart, show ¬ ((0 : ℕ) = 1) by decide, ↓reduceIte] at hpt2 hrets2
-  have hpend2 := plainRun_pend mS (σ (.n (val% «verify_keccak» "low_value")))
-    ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩
-    (by rintro rfl; simp at hsL)
-  set R2 := plainRun mS (σ (.n (val% «verify_keccak» "low_value")))
-    ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩ with hR2
-  rw [show [σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16")), σ (.n (val% «verify_keccak» "cursor@16")),
-      σ (.n (val% «verify_keccak» "in_value"))] = [σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))] ++
-      [σ (.n (val% «verify_keccak» "cursor@16")), σ (.n (val% «verify_keccak» "in_value"))] from rfl] at hrets2
-  obtain ⟨hcap2, hlast2⟩ := List.append_inj' hrets2 rfl
-  simp only [List.cons.injEq, and_true] at hlast2
-  obtain ⟨h4115, h4116⟩ := hlast2
+  obtain ⟨eslot, hcall2, h⟩ := h
+  simp only [List.map_append, List.map_cons, List.map_nil] at hcall2
+  rw [show (val% «verify_keccak» "cursor@26") = val% «verify_keccak» "fs0@26" + 5 from rfl,
+    show (val% «verify_keccak» "low_value") = val% «verify_keccak» "fs0@26" + 6 from rfl] at hcall2
+  obtain ⟨mS, hsL, hsR, hpt2, hrets2⟩ := plain_call (n := 5) (by simp) (by simp [cap5]) hcall2
+  rw [hlv] at hpt2 hrets2
+  rw [hcur26] at hsR hrets2
+  obtain ⟨hc27, hcur27, hiv⟩ := rets7 hrets2
+  set R2 := plainRun mS R1.2.1 ⟨(cap5 (val% «verify_keccak» "fs0@26")).map σ, []⟩ with hR2
   have hR2s : R2 = (R2.1, σ (.n (val% «verify_keccak» "in_value")),
-      ⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩) := by
-    rw [h4116, hcap2, ← hpend2]
+      ⟨(cap5 (val% «verify_keccak» "fs0@27")).map σ, []⟩) :=
+    run_eq hiv.symm hc27.symm (plainRun_pend mS _ _ (by rintro rfl; simp at hsL))
+  have hslotL : R2.1.length = keccakLaneBits := by rw [hR2, plainRun_length, hsL]; rfl
   -- the copies and the slices
   rw [← hCP, holdsList_map_atoms] at h
   obtain ⟨hcp, h⟩ := h
   simp only [Atom.Holds] at hcp
   rw [← hSL] at h
   obtain ⟨hrs, hst, hpl, hsc, hn⟩ := slicesT_holds h
-  have hc5 : (cap5 1335).map σ = [σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))] := by
-    simp only [cap5, List.map_cons, List.map_nil]
-    rw [hcp 0 (by omega), hcp 1 (by omega), hcp 2 (by omega), hcp 3 (by omega), hcp 4 (by omega)]
+  have hc5 : (cap5 (val% «verify_keccak» "s43.i0:fs_cap.s0#0")).map σ =
+      (cap5 (val% «verify_keccak» "fs0@27")).map σ := by
+    have h0 := hcp 0 (by omega)
+    have h1 := hcp 1 (by omega)
+    have h2 := hcp 2 (by omega)
+    have h3 := hcp 3 (by omega)
+    have h4 := hcp 4 (by omega)
+    simp only [Nat.add_zero] at h0
+    simp only [cap5, List.map_cons, List.map_nil, h0, h1, h2, h3, h4]
   rw [hc5] at hpl hsc
-  refine ⟨mI, mS, R1.1, R2.1, hmL, ?_, ?_, ?_, ?_, hmle, hsL, ?_, hR2s, hpt2, ?_, h4115.trans
-    (by norm_num), hrs, hst, hpl, by simpa [cap5, slP] using hsc, h3979, hn⟩
-  · rw [e76, e75, word_gen] at hmR; exact hmR
-  · rw [show (⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩ : Fs).absorb
-      (σ (.n (val% «verify_keccak» "x@2"))) dsObserve = ⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))],
-        [(σ (.n (val% «verify_keccak» "x@2")), dsObserve)]⟩ from rfl]
-    exact hR1s
-  · rw [← h3979]; exact hpt1
-  · rw [h3985, e76, e75, word_gen]
-  · exact hsR
-  · rw [e7, e6, e5, word_2p39, h6]
+  have hcur : σ (.n (val% «verify_keccak» "cursor@27")) =
+      σ (.n (val% «verify_keccak» "cursor@25")) * gen ^ 8 * gen ^ 10 := by
+    rw [show (val% «verify_keccak» "cursor@27") = val% «verify_keccak» "fs0@27" + 5 from rfl, hcur27]
+  refine ⟨mI, mS, R1.1, R2.1, hmL, hsL, hR1s, ?_, hmR, hsR, ?_, hcur, hpt1, ?_, eslot.trans
+    (by rw [htg]), hlowL, hslotL, hmle, fun z hz ↦ ?_, hpl, ?_, hn⟩
+  · rw [show σ (.n (val% «verify_keccak» "low_value")) = R1.2.1 from hlv]; exact hR2s
+  · rw [← hcur]; exact hrs
+  · rw [← htg, ← eslot]; exact hpt2
+  · rw [vkSlices, List.getD_eq_getElem _ _ (by simpa using hz), List.getElem_map,
+      List.getElem_range]
+    exact hst z hz
+  · exact hsc.trans rfl
 
 end
 end LeanVM.Guest.B1.VerifySub

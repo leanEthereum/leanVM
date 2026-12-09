@@ -561,7 +561,7 @@ theorem message_not_row (parameterOutput : HashOutput) (highs : CoordinateHighs)
   rw [sampleModel_parse] at hparse
   obtain ⟨heq, -⟩ := (parse_some_iff _ _ _ query).mp hparse
   have hrow : messageDigestInput parameter root message randomness call =
-      tweakableHashInput (truncateHash parameterOutput) query.1.position.domain (bytesLE 16 query.2) := heq
+      tweakableHashInput (truncateHash parameterOutput) query.1.position.domain (bytesLE 18 query.2) := heq
   exact absurd hrow (messageDigestInput_ne_tweakableHashInput _ _ _ _ _ _ _
     (by rw [bytesLE_length]; omega))
 
@@ -655,11 +655,11 @@ theorem queried_fleaf_revealed (parameterOutput : HashOutput) (highs : Coordinat
       (knownOf (truncateHash parameterOutput) fixed) reveals entries)
     (index : Index) (κ : FTree) (leaf : FLeaf)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-      (bytesLE 16 (table (.fors index κ leaf 0)))) ∈ entries) :
+      (bytesLE 18 (table (.fors index κ leaf 0)))) ∈ entries) :
     Coordinate.fors index κ leaf 0 ∈ reveals := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-        (bytesLE 16 (table (.fors index κ leaf 0)))) =
+        (bytesLE 18 (table (.fors index κ leaf 0)))) =
       some (.fleaf index κ leaf, table (.fors index κ leaf 0)) := by
     rw [sampleModel_parse]
     exact parse_input _ _ (.fleaf index κ leaf, _) trivial
@@ -677,12 +677,12 @@ theorem queried_chain_reach (parameterOutput : HashOutput) (highs : CoordinateHi
       Coordinate.chain lay tree leaf chain position ∈ reveals → (word chain).val ≤ position.val)
     (chain : ChainIndex) (step : ChainStep)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.chain lay tree leaf chain step)
-      (bytesLE 16 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
+      (bytesLE 18 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
         entries) :
     (word chain).val ≤ step.val := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.chain lay tree leaf chain step)
-        (bytesLE 16 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) =
+        (bytesLE 18 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) =
       some (.chain lay tree leaf chain step,
         table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)) := by
     rw [sampleModel_parse]
@@ -1113,7 +1113,7 @@ theorem output_ne_input (address : Address) : address.outputCoordinate ≠ addre
 
 /-! ### Message-digest inputs are not rows
 
-A message-digest input is unaddressed (`messageDigestInput`, 84 bytes). Its bytes still parse as an
+A message-digest input is unaddressed (`messageDigestInput`, 90 bytes). Its bytes still parse as an
 address when its randomizer equals the parsing `PK.seed`, with a 36-byte payload, so the targeting
 below leaves every digest input untargeted explicitly; no row input has that length. -/
 
@@ -1126,7 +1126,7 @@ theorem parse_msg_none (parameter : PublicParameter) (active : Address → Prop)
   | some query =>
       obtain ⟨heq, -⟩ := (parse_some_iff parameter active _ query).mp hparse
       have hrow : messageDigestInput parameter' root message randomness call =
-          tweakableHashInput parameter query.1.position.domain (bytesLE 16 query.2) := heq
+          tweakableHashInput parameter query.1.position.domain (bytesLE 18 query.2) := heq
       exact absurd hrow (messageDigestInput_ne_tweakableHashInput _ _ _ _ _ _ _
         (by rw [bytesLE_length]; omega))
 
@@ -2573,7 +2573,7 @@ theorem creations_one {U : Finset View} {land : ℝ≥0∞} (G : List View → �
 
 /-- **One digest query, one term.** The block of a new pair of a listed message is read: in the mean
 the groups applied to the virtual future are paid by one more future pair, provided the coin `w`
-pays `(2 − landing)/2^128` through the mass that the group of the message leaves on the identity. -/
+pays `(2 − landing)/2^144` through the mass that the group of the message leaves on the identity. -/
 theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ≥0∞} (hf : Monotone' f) (hfin : ∀ D, f D ≠ ⊤)
     (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none) (excl : Pair → Prop)
     (Ms : List Message) (hMs : Ms.Nodup) (hp : p.1 ∈ Ms)
@@ -2662,7 +2662,7 @@ theorem scan_bound_comb
     (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter data m ρ call) = none)
     (hkind : ∀ ρ call, tg.kind (GraphView.pblk parameter data m ρ call) = .none)
     (s : State) (hinv : PairInv parameter data m s)
-    (gf : View → ℝ≥0∞) (gp : Randomness → View → ℝ≥0∞) (attempts : ℕ) (hA : attempts ≤ 2 ^ 128)
+    (gf : View → ℝ≥0∞) (gp : Randomness → View → ℝ≥0∞) (attempts : ℕ) (hA : attempts ≤ 2 ^ 144)
     (budget : ℕ) (start : Randomness) :
     ∑' out, Pr{let x ← interp tg initial model (signCostSourceLoop parameter data m (data.step m) attempts start) budget s}[x = out] *
         (freshNewWeight parameter data m s gf out + outWeight parameter data m s 0 gp out) ≤
@@ -3253,7 +3253,7 @@ noncomputable def potO (Lmax : ℕ) (s : State) (P : List Pair) (Ms : List Messa
   lam Lmax (livePairs L P).length k
 
 /-- **The fair-rate hypotheses of the scan signer.** With at most `Cmax` cached digests and `Lmax`
-cached landed pairs of a message, the coin `w` pays `(2 − landing)/2^128` through the mass that the
+cached landed pairs of a message, the coin `w` pays `(2 − landing)/2^144` through the mass that the
 group leaves on the identity. -/
 structure FairS (Cmax Lmax : ℕ) : Prop where
   le_one : w ≤ 1
@@ -4245,7 +4245,7 @@ end
 
 /-! The fair share `wbarOf q` of the grinding signer at budget `q`, its fair-share hypotheses, real
 forms of the landing probability, and the final real inequality behind
-`(1 - budget 0 q) + q H(q) + (q + K + N) 2^-200 ≤ (q + K) / 2^127`. -/
+`(1 - budget 0 q) + q H(q) + (q + K + N) 2^-216 ≤ (q + K) / 2^143`. -/
 
 open ENNReal
 
@@ -4261,8 +4261,8 @@ def scanM : ℕ := 2 ^ (totalHeight - subtreeHeight)
 /-- The cap on the cached landed pairs of unsigned messages at budget `q`: `65 ⌈q / (64 M)⌉ + 2^15`. -/
 def LmaxOf (q : ℕ) : ℕ := 65 * ((q + 64 * scanM - 1) / (64 * scanM)) + 2 ^ 15
 
-/-- The mass that the group of a message keeps on the identity, times `2^128`, at budget `q`. -/
-def denOf (q : ℕ) : ℕ := 2 ^ 128 - (q + 2 ^ 32 + (scanM - 1) * LmaxOf q)
+/-- The mass that the group of a message keeps on the identity, times `2^144`, at budget `q`. -/
+def denOf (q : ℕ) : ℕ := 2 ^ 144 - (q + 2 ^ 32 + (scanM - 1) * LmaxOf q)
 
 /-- Coin probability of the scan signer at budget `q` (with `Cmax = q + 2^32`, `Lmax = LmaxOf q`):
 `(2 M − 1) / denOf q`, so that `landing · wbarOf q = (2 − landing) / denOf q`. -/
@@ -4289,15 +4289,15 @@ theorem landing_eq_M : landing = ENNReal.ofReal (1 / (scanM : ℝ)) := by
 /-! ### The fair-rate hypotheses -/
 
 /-- **The coin of the scan signer is fair** at every budget whose identity mass pays it. -/
-theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128) :
+theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 144) :
     FairS (wbarOf q) (q + 2 ^ 32) (LmaxOf q) := by
   have hM : (1 : ℝ) ≤ (scanM : ℝ) := by exact_mod_cast scanM_pos
-  have hD : denOf q + (q + 2 ^ 32 + (scanM - 1) * LmaxOf q) = 2 ^ 128 := by unfold denOf; omega
+  have hD : denOf q + (q + 2 ^ 32 + (scanM - 1) * LmaxOf q) = 2 ^ 144 := by unfold denOf; omega
   have hDge : 2 * scanM - 1 ≤ denOf q := by unfold denOf; omega
   have hDpos : (0 : ℝ) < (denOf q : ℝ) := by
     have : 0 < denOf q := by have := scanM_pos; omega
     exact_mod_cast this
-  have hDr : (denOf q : ℝ) = 2 ^ 128 - ((q : ℝ) + 2 ^ 32 + ((scanM : ℝ) - 1) * (LmaxOf q : ℝ)) := by
+  have hDr : (denOf q : ℝ) = 2 ^ 144 - ((q : ℝ) + 2 ^ 32 + ((scanM : ℝ) - 1) * (LmaxOf q : ℝ)) := by
     have h := congrArg (Nat.cast : ℕ → ℝ) hD
     push_cast [Nat.cast_sub scanM_pos] at h
     linarith
@@ -4310,7 +4310,7 @@ theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM
   · unfold wbarOf
     rw [← ENNReal.ofReal_one]
     exact ENNReal.ofReal_le_ofReal ((div_le_one hDpos).2 hDger)
-  · have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 128) := by
+  · have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 144) := by
       rw [GraphView.card_randomness, one_div, ENNReal.ofReal_inv_of_pos (by positivity)]
       congr 1
       rw [← ENNReal.ofReal_natCast]
@@ -4323,8 +4323,8 @@ theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM
       rw [sub_nonneg, div_le_one (by linarith)]; exact hM
     rw [hc, hl1, landing_eq_M, hnat (q + 2 ^ 32), hnat (LmaxOf q)]
     unfold wbarOf
-    have hsub : (0 : ℝ) ≤ 1 / (scanM : ℝ) * (((q + 2 ^ 32 : ℕ) : ℝ) * (1 / 2 ^ 128)) +
-        (LmaxOf q : ℝ) * (1 - 1 / (scanM : ℝ)) * (1 / 2 ^ 128) := by positivity
+    have hsub : (0 : ℝ) ≤ 1 / (scanM : ℝ) * (((q + 2 ^ 32 : ℕ) : ℝ) * (1 / 2 ^ 144)) +
+        (LmaxOf q : ℝ) * (1 - 1 / (scanM : ℝ)) * (1 / 2 ^ 144) := by positivity
     rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_add h1M (by norm_num), ← ENNReal.ofReal_mul (by positivity),
       ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity),
       ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity),
@@ -4337,11 +4337,11 @@ theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM
     field_simp
     ring
 
-theorem wbar_le_one (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128) :
+theorem wbar_le_one (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 144) :
     wbarOf q ≤ 1 := (fair_of q hq).le_one
 
 /-- The creation rate of the scan signer: `landing · wbarOf q = (2 − landing) / denOf q`. -/
-theorem landing_mul_wbar (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128) :
+theorem landing_mul_wbar (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 144) :
     (landing * wbarOf q).toReal = (2 - 1 / (scanM : ℝ)) / (denOf q : ℝ) := by
   have hM : (1 : ℝ) ≤ (scanM : ℝ) := by exact_mod_cast scanM_pos
   have hDpos : (0 : ℝ) < (denOf q : ℝ) := by
@@ -4363,8 +4363,8 @@ theorem LmaxOf_mono {q q' : ℕ} (h : q ≤ q') : LmaxOf q ≤ LmaxOf q' := by
 
 /-- The fair-rate condition of a budget holds at every smaller budget. -/
 theorem fair_cond_mono {q q' : ℕ} (h : q ≤ q')
-    (hq' : q' + 2 ^ 32 + (scanM - 1) * LmaxOf q' + (2 * scanM - 1) ≤ 2 ^ 128) :
-    q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128 := by
+    (hq' : q' + 2 ^ 32 + (scanM - 1) * LmaxOf q' + (2 * scanM - 1) ≤ 2 ^ 144) :
+    q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 144 := by
   have := Nat.mul_le_mul_left (scanM - 1) (LmaxOf_mono h)
   omega
 
@@ -4432,20 +4432,22 @@ theorem lam_start (q : ℕ) : lam (LmaxOf q) 0 q ≤ ENNReal.ofReal ((64 / 65 : 
 /-- The final real inequality. -/
 theorem final_real (q qa qb Kc Nn Ar Le Y : ℝ) (hqa : qa ≤ q) (hqb : q ≤ qb) (hqa0 : 0 ≤ qa)
     (hAr : 0 ≤ Ar) (hLe0 : 0 ≤ Le) (hLe1 : Le < 1) (hY : Y ≤ Le / (1 - Le))
-    (hcheck : qb * Ar * (Le / (1 - Le)) + (qb + Kc + Nn) / 2 ^ 200 ≤ (qa / 2 ^ 128) ^ 2 + Kc / 2 ^ 127) :
-    (1 - ((2 ^ 128 - 0 - q) / (2 ^ 128 - 0)) ^ 2) + q * (Ar * Y) + (q + Kc + Nn) / 2 ^ 200 ≤
-      (q + Kc) / 2 ^ 127 := by
+    (hcheck : qb * Ar * (Le / (1 - Le)) + (qb + Kc + Nn) / 2 ^ 216 ≤ (qa / 2 ^ 144) ^ 2 + Kc / 2 ^ 143) :
+    (1 - ((2 ^ 144 - 0 - q) / (2 ^ 144 - 0)) ^ 2) + q * (Ar * Y) + (q + Kc + Nn) / 2 ^ 216 ≤
+      (q + Kc) / 2 ^ 143 := by
   have hq0 : 0 ≤ q := le_trans hqa0 hqa
   have h1 : q * (Ar * Y) ≤ qb * Ar * (Le / (1 - Le)) := by
     calc q * (Ar * Y) ≤ q * (Ar * (Le / (1 - Le))) := by gcongr
       _ ≤ qb * (Ar * (Le / (1 - Le))) := by gcongr
       _ = qb * Ar * (Le / (1 - Le)) := by ring
-  have h2 : (qa / 2 ^ 128) ^ 2 ≤ (q / 2 ^ 128) ^ 2 := by gcongr
-  have h4 : (1 - ((2 ^ 128 - 0 - q) / (2 ^ 128 - 0)) ^ 2) = 2 * q / 2 ^ 128 - (q / 2 ^ 128) ^ 2 := by
+  have h2 : (qa / 2 ^ 144) ^ 2 ≤ (q / 2 ^ 144) ^ 2 := by gcongr
+  have h4 : (1 - ((2 ^ 144 - 0 - q) / (2 ^ 144 - 0)) ^ 2) = 2 * q / 2 ^ 144 - (q / 2 ^ 144) ^ 2 := by
     simp only [sub_zero]
+    have hD : (2 : ℝ) ^ 144 ≠ 0 := by positivity
+    generalize (2 : ℝ) ^ 144 = D at hD ⊢
     field_simp
     ring
-  have h5 : (q + Kc) / 2 ^ 127 = 2 * q / 2 ^ 128 + Kc / 2 ^ 127 := by
+  have h5 : (q + Kc) / 2 ^ 143 = 2 * q / 2 ^ 144 + Kc / 2 ^ 143 := by
     field_simp
   rw [h4, h5]
   linarith

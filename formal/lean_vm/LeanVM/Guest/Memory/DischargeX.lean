@@ -54,7 +54,7 @@ theorem DischargeHyps.data_cases {i : ℕ} (hd : T.Data P fs cert (0, T.block fs
   obtain ⟨K, hK, hb | ⟨g, σK, bufsK, kidsK, hKt, qr, hqr, h1, h2⟩⟩ := data_insts (H := H) T _ hdr i hd
   · exact Or.inl ⟨K, hK, hb⟩
   · obtain ⟨e, he, hre⟩ := List.mem_filterMap.mp hqr
-    rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨pK, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
+    rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨pK, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
       simp only [Ev.run?, reduceCtorEq, Option.some.injEq] at hre
     subst hre
     simp only at h1 h2

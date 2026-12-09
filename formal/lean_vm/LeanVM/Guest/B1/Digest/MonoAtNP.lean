@@ -29,7 +29,7 @@ import Mathlib.Tactic.Ring
   honest shape so forgets them, and, with no witness hint of its own, pops them in order;
 * `child_claim_list_mono_completeAtTBP`: for `n = 136a + 17b + c < 136 · 2^20` honest claims at
   strictly increasing slots `o j` (`MRec`: below `L`, every mark `base` at `region · g^(o j)`,
-  cells at `entries · g^(4 o j)`, the walk ending at most at `L < 2^κ`) among the caller's words,
+  cells at `entries · g^(6 o j)`, the walk ending at most at `L < 2^κ`) among the caller's words,
   `child_claim_list_mono` on `[g^eP, g^rg, base, g^L, g^a, g^b, g^c]` is complete returning the
   cells' digest: its chain buffer (`monoCells`, `15 (a + b + 1)` words) after its frame, then
   `child_claim_list_mono_loop0` over the `a` big frames, `child_claim_list_mono_loop1` over the `b`
@@ -96,11 +96,11 @@ noncomputable def monoPss (o : ℕ → ℕ) (a b r : ℕ) : List (List Pop) :=
 order, within its bound.** -/
 theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 20 ≤ κ)
     {Lin : Main.Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
-    (hn : n < claimBig * bigFramesCap) (hl : cells.length = 4 * n) (hLκ : L < 2 ^ κ)
+    (hn : n < claimBig * bigFramesCap) (hl : cells.length = 6 * n) (hLκ : L < 2 ^ κ)
     (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L)
     (hrec : ∀ rd, MemL rd Lin → MRec rd (gen ^ rg) L (gen ^ eP) base n o cells)
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) :
+    (hR3 : ∀ j < n, ∀ c < 6, RegionL Lin (eP + 6 * o j + c)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_mono» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
       (Returns (digestCells (keccak256 (cellsBytes cells))))
@@ -140,7 +140,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
           fn_idx% «child_claim_list_mono_loop1» + fs (tailKey fn_idx% «child_claim_list_mono_loop1»), fs (mlNames.getD r 0)] := by
     refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
     · simp only [decide_eq_true_eq] at ht
-      refine monoLoop_completeAtBP (hwit := mono136_wits) fs cert mono136_find mono136_ok mc136_ok word_g136 word_g544
+      refine monoLoop_completeAtBP (hwit := mono136_wits) fs cert mono136_find mono136_ok mc136_ok word_g136 word_g816
         mono136_nb mono136_unplaced (by norm_num) (by norm_num)
         (chP := b0) (eP := eP) (rg := rg) (entries := gen ^ eP) (region := gen ^ rg) (n0 := 0)
         (s0 := 0) (pre0 := []) (o := o) (cells := cells) (L := L) rfl rfl
@@ -150,22 +150,22 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
         (fun q hq c hc => ?_) (fun i hi => ?_) (fun i hi c hc => ?_)
       · have := monoRec_of_reads (hmOwn rd (memL_append.mp hm).2) (t := q) (by omega)
         rw [clU_big hq] at this
-        rw [List.nil_append, show 0 + 64 * q = 8 * (8 * q) by ring,
-          show 4 * 136 * q = 68 * (8 * q) by ring, show 0 + 136 * q = 17 * (8 * q) by ring]
+        rw [List.nil_append, show 0 + 96 * q = 12 * (8 * q) by ring,
+          show 6 * 136 * q = 102 * (8 * q) by ring, show 0 + 136 * q = 17 * (8 * q) by ring]
         exact this
       · simp only [Nat.zero_add]; exact hrec rd (memL_append.mp hm).1 j (by omega)
       · rw [Nat.add_assoc]; exact hOR _ (by omega)
       · rw [Nat.zero_add]; exact regionL_append_left (hR2 i (by omega))
       · rw [Nat.zero_add]; exact regionL_append_left (hR3 i (by omega) c hc)
     · simp only [decide_eq_true_eq] at ht
-      refine monoLoop_completeAtBP (hwit := mono17_wits) fs cert mono17_find mono17_ok mc17_ok word_g17 word_g68
+      refine monoLoop_completeAtBP (hwit := mono17_wits) fs cert mono17_find mono17_ok mc17_ok word_g17 word_g102
         mono17_nb mono17_unplaced (by norm_num) (by norm_num) (chP := b0 + 15 * a) (eP := eP) (rg := rg) (entries := gen ^ eP)
-        (region := gen ^ rg) (n0 := 64 * a)
-        (s0 := 136 * a) (pre0 := cellsBytes (cells.take (544 * a))) (o := o)
-        (cells := cells.drop (544 * a)) (L := L) (by rw [hchain, ← pow_add]) rfl rfl
+        (region := gen ^ rg) (n0 := 96 * a)
+        (s0 := 136 * a) (pre0 := cellsBytes (cells.take (816 * a))) (o := o)
+        (cells := cells.drop (816 * a)) (L := L) (by rw [hchain, ← pow_add]) rfl rfl
         (by
           rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
-          show 16 * (544 * a) = 136 * (64 * a); ring)
+          show 16 * (816 * a) = 136 * (96 * a); ring)
         (by rw [List.length_drop, hl]; omega) (by omega) (by omega) (by omega)
         (fun i hi => hinc _ (by omega))
         (fun rd hm => ⟨fun q hq => ?_, ?_⟩) (fun q hq c hc => ?_)
@@ -173,25 +173,25 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
         (fun i hi c hc => regionL_append_left (hR3 _ (by omega) c hc))
       · have := monoRec_of_reads (hmOwn rd (memL_append.mp hm).2) (t := a + q) (by omega)
         rw [clU_grp] at this
-        rw [mul_assoc, ← pow_add, ← Nat.mul_add, show 64 * a + 8 * q = 8 * (8 * a + q) by ring,
-          ← cellsBytes_append, ← List.take_add, show 544 * a + 4 * 17 * q = 68 * (8 * a + q) by ring,
+        rw [mul_assoc, ← pow_add, ← Nat.mul_add, show 96 * a + 12 * q = 12 * (8 * a + q) by ring,
+          ← cellsBytes_append, ← List.take_add, show 816 * a + 6 * 17 * q = 102 * (8 * a + q) by ring,
           show 136 * a + 17 * q = 17 * (8 * a + q) by ring]
         exact this
       · have := mRec_drop (hrec rd (memL_append.mp hm).1) (s := 136 * a) (k := 17 * b) (by omega)
-        rwa [show 4 * (136 * a) = 544 * a by ring] at this
+        rwa [show 6 * (136 * a) = 816 * a by ring] at this
       · rw [show b0 + 15 * a + 15 * q + c = b0 + (15 * a + 15 * q + c) by ring]
         exact hOR _ (by omega)
     · show CompleteAtDTBR fs cert κ mlNames[r]! (Lin ++ Own) _ _ _ _
       rw [mlNames_get hr17]
-      have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length =
-          rate * (8 * (8 * a + b)) := by
+      have hpre : (cellsBytes (cells.take (102 * (8 * a + b)))).length =
+          rate * (12 * (8 * a + b)) := by
         rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
-        show 16 * (68 * (8 * a + b)) = 136 * (8 * (8 * a + b)); ring
+        show 16 * (102 * (8 * a + b)) = 136 * (12 * (8 * a + b)); ring
       have := mlc_completeAtBP fs cert hr17 (Lin := Lin ++ Own) (rP := b0 + 15 * (a + b))
         (rec := chain * gen ^ (15 * (a + b))) (s := 136 * a + 17 * b) (o := o) (eP := eP) (rg := rg)
         (entries := gen ^ eP) (region := gen ^ rg) (limit := gen ^ L)
-        (cells := cells.drop (68 * (8 * a + b))) (n := 8 * (8 * a + b))
-        (pre := cellsBytes (cells.take (68 * (8 * a + b)))) (mark := base) (L := L)
+        (cells := cells.drop (102 * (8 * a + b))) (n := 12 * (8 * a + b))
+        (pre := cellsBytes (cells.take (102 * (8 * a + b)))) (mark := base) (L := L)
         (by rw [hchain, ← pow_add]) rfl rfl rfl hpre
         (by rw [List.length_drop, hl]; omega) (fun i hi => hinc _ (by omega))
         (by rw [show 136 * a + 17 * b + r = n by omega]; exact hend) hLκ
@@ -200,7 +200,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
             rwa [clU_last, show 17 * (8 * a + b) = 136 * a + 17 * b by ring] at this, by
             have := mRec_drop (hrec rd (memL_append.mp hm).1) (s := 136 * a + 17 * b) (k := r)
               (by omega)
-            rwa [show 4 * (136 * a + 17 * b) = 68 * (8 * a + b) by ring] at this⟩)
+            rwa [show 6 * (136 * a + 17 * b) = 102 * (8 * a + b) by ring] at this⟩)
         (fun c hc => by rw [Nat.add_assoc]; exact hOR _ (by omega))
         (fun j hj => regionL_append_left (hR2 _ (by omega)))
         (fun j hj c hc => regionL_append_left (hR3 _ (by omega) c hc))

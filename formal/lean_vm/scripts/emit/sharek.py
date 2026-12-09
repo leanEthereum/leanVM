@@ -52,7 +52,7 @@ def atom_vals(a):
         return [a[1], a[2]]
     if k == 'rangeCheck':
         return [a[1], a[2], a[5]]
-    if k == 'keccak':
+    if k in ('keccak', 'keccakMode'):
         return list(a[1]) + list(a[2])
     if k == 'frameAddr':
         return [a[1]] + list(a[2])

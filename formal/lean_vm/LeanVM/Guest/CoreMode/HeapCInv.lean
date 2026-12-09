@@ -1338,6 +1338,44 @@ theorem reqS_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.a
         exact ⟨⟨reqP_ok hX hpre hs hms h1, reqR_ok hX hpre hs hms h2⟩,
           ptrOk_of (reqPP_ok hX hpre hs hms h3) (reqPR_ok hX hpre hs hms h)⟩
 
+/-- **The runs at a word read**: the cell `c` holding `m`'s word, its runs at words into the run scope. -/
+theorem promoteQ_ok {st : CSt} (hs : StOk rd W σ st) {c m : CCell} (hm : rd (c.addr σ) = some (m.valW (vw σ))) :
+    StOk rd W σ (promoteQ c m st) := by
+  unfold promoteQ
+  refine pushRL_ok hs (fun _ h ↦ h) fun q hq x hx ↦ ?_
+  obtain ⟨p, hp, he⟩ := List.mem_filterMap.mp hq
+  cases hb : p.1.beq c with
+  | false => rw [hb] at he; cases he
+  | true =>
+    rw [hb] at he
+    simp only [Bool.cond_true, Option.some.injEq] at he
+    subst he
+    obtain ⟨ylo, yhi, j, h1, h2, h3, h4, h5⟩ := hx
+    refine hs.dq p hp _ (by rw [CCell.beq_eq hb]; exact hm) x ⟨ylo, yhi, j, h1, h2, h3, h4, ?_⟩
+    rw [h5, valW_mul]
+
+/-- **A word's cell at its base's monomial** names the same word (`derCell`). -/
+theorem derCell_valW {env : Trie CCell} (he : EnvOk σ env) (c : CCell) :
+    (derCell env c).valW (vw σ) = c.valW (vw σ) := by
+  obtain ⟨bs, o⟩ := c
+  unfold derCell
+  split
+  · rename_i a hb
+    simp only at hb
+    subst hb
+    rw [valW_mul, valW_const]
+    have hm : ((getF env a).getD (baseC a)).valW (vw σ) = vw σ a := by
+      cases hg : getF env a with
+      | none => exact valW_baseC a
+      | some m => rw [Option.getD_some, ← val_eq, ← he a m hg]; rfl
+    rw [hm]
+    simp [CCell.valW, prodW]
+  · rfl
+
+theorem derCell_addr {env : Trie CCell} (he : EnvOk σ env) (c : CCell) :
+    (derCell env c).addr σ = c.addrW (vw σ) := by
+  rw [addr_eq, CCell.addrW, CCell.addrW, derCell_valW he]
+
 /-- The cells of the words at cells, each witnessed: written. -/
 theorem derWs_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) : ∀ {ks : List ℕ} {wl wl' : List Wit}, derWs X st ks wl = some wl' →
@@ -1353,14 +1391,14 @@ theorem derWs_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
       | some c =>
         rw [hn] at h
         dsimp only at h
-        cases hb : ptOk X st c w with
+        cases hb : ptOk X st (derCell st.env c) w with
         | false => rw [hb] at h; cases h
         | true =>
           rw [hb, Bool.cond_true] at h
           rcases List.mem_cons.mp hk' with rfl | hk'
           · rw [hX.ders, nth_eq, hc', Option.some.injEq] at hn
             subst hn
-            rw [← addr_eq]
+            rw [← derCell_addr hs.env]
             exact ptOk_ok hX hpre hs hb
           · exact derWs_ok hX hpre hs h k' hk' c' hc'
 
@@ -1387,13 +1425,17 @@ theorem derSt_ok (hX : XOk sigOf H rd f σ X) : ∀ {ks : List ℕ} {st : CSt}, 
     | none => exact derSt_ok hX hs hd'
     | some c =>
       dsimp only
-      rw [CSt.seq_eq]
-      refine derSt_ok hX (setSrc_stOk hs ?_) hd'
+      rw [CSt.seq_eq, CSt.seq_eq]
       have hc : H.ders[k]? = some c := by rw [← hX.ders, ← nth_eq]; exact hn
       have hsome := hd k List.mem_cons_self c hc
       obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hsome
-      rw [addr_eq, hw]
-      exact congrArg some (hX.der k c hc w hw).symm
+      have hrd : rd ((derCell st.env c).addr σ) = some (σ (V.n (DB + k))) := by
+        rw [derCell_addr hs.env, hw]
+        exact congrArg some (hX.der k c hc w hw).symm
+      have h1 := setSrc_stOk hs hrd
+      refine derSt_ok hX (promoteQ_ok h1 ?_) hd'
+      rw [valW_baseC]
+      exact hrd
 
 /-- **A callee's preconditions at a call**, witnessed: the cells its ghost words read written, and, those in
 memory, its preconditions written, at its arguments and ghost words. -/

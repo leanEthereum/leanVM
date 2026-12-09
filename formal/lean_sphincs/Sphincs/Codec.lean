@@ -13,14 +13,76 @@ signature's fields.
 
 namespace Sphincs
 
-open HashSig
+open HashSig (littleEndianBytes ofLittleEndianBytes length_littleEndianBytes
+  ofLittleEndianBytes_littleEndianBytes littleEndianBytes_ofLittleEndianBytes chunk_flatten_ofFn
+  flatten_ofFn_chunk toList_ofFn_getD length_flatten_ofFn length_flatten_ofFn_const
+  chunk_flatten_ofFn_const flatten_ofFn_chunk_const Message)
 
 /-! The byte counts the statement states. -/
 
-example : forsTreeOpeningByteCount = 176 := by decide
-example : forsOpeningByteCount = 4224 := by decide
-example : List.ofFn layerSignatureByteCount = [1156, 1156, 1188] := by decide
-example : signatureByteCount = 7740 := by decide
+example : forsTreeOpeningByteCount = 198 := by decide
+example : forsOpeningByteCount = 5544 := by decide
+example : List.ofFn layerSignatureByteCount = [1444, 1444, 1480] := by decide
+example : signatureByteCount = 9930 := by decide
+
+/-! ## Hash values -/
+
+/-- A hash value's little-endian bytes are 18 bytes. -/
+public theorem length_littleEndianBytes_digest (digest : Digest) :
+    (littleEndianBytes 18 digest).length = 18 :=
+  length_littleEndianBytes 18 digest
+
+/-- Decoding a hash value's bytes gives the value back. -/
+public theorem ofLittleEndianBytes_littleEndianBytes_digest (digest : Digest) :
+    ofLittleEndianBytes 18 (littleEndianBytes 18 digest) = digest :=
+  ofLittleEndianBytes_littleEndianBytes 18 digest
+
+private theorem digestsPayload_eq_flatten {n : Nat} (digests : Fin n → Digest) :
+    digestsPayload digests = (List.ofFn fun i ↦ littleEndianBytes 18 (digests i)).flatten :=
+  congrArg List.flatten List.map_ofFn
+
+/-- The payload of `n` hash values has `18 n` bytes. -/
+public theorem digestsPayload_length {n : Nat} (digests : Fin n → Digest) :
+    (digestsPayload digests).length = 18 * n := by
+  rw [digestsPayload_eq_flatten]
+  exact length_flatten_ofFn_const _ fun _ ↦ length_littleEndianBytes_digest _
+
+/-- Decoding the payload of `n` hash values gives the values back. -/
+public theorem digestsOfPayload_digestsPayload {n : Nat} (digests : Fin n → Digest) :
+    digestsOfPayload n (digestsPayload digests) = digests := by
+  funext i
+  have h := chunk_flatten_ofFn_const (c := 18) (fun i ↦ littleEndianBytes 18 (digests i))
+    (fun _ ↦ length_littleEndianBytes _ _) i
+  rw [digestsOfPayload, digestsPayload_eq_flatten, h]
+  exact ofLittleEndianBytes_littleEndianBytes 18 _
+
+/-- Encoding the `n` hash values that `18 n` bytes decode to gives the bytes back. -/
+public theorem digestsPayload_digestsOfPayload {n : Nat} {bytes : List UInt8}
+    (h : bytes.length = 18 * n) : digestsPayload (digestsOfPayload n bytes) = bytes := by
+  rw [digestsPayload_eq_flatten]
+  conv => rhs; rw [← flatten_ofFn_chunk_const (n := n) 18 bytes h]
+  congr 2
+  funext i
+  apply littleEndianBytes_ofLittleEndianBytes
+  have hi := i.isLt
+  simp only [List.length_take, List.length_drop, h]
+  omega
+
+/-- Decoding each half of two values' bytes gives the values back. -/
+private theorem ofLittleEndianBytes_halves (a b : BitVec (8 * 18)) :
+    ofLittleEndianBytes 18 ((littleEndianBytes 18 a ++ littleEndianBytes 18 b).take 18) = a ∧
+      ofLittleEndianBytes 18 ((littleEndianBytes 18 a ++ littleEndianBytes 18 b).drop 18) = b := by
+  have h := length_littleEndianBytes 18 a
+  rw [List.take_left' h, List.drop_left' h]
+  exact ⟨ofLittleEndianBytes_littleEndianBytes 18 a, ofLittleEndianBytes_littleEndianBytes 18 b⟩
+
+/-- Encoding the values 36 bytes' halves decode to gives the bytes back. -/
+private theorem littleEndianBytes_halves {bytes : List UInt8} (h : bytes.length = 36) :
+    littleEndianBytes 18 (ofLittleEndianBytes 18 (bytes.take 18)) ++
+      littleEndianBytes 18 (ofLittleEndianBytes 18 (bytes.drop 18)) = bytes := by
+  rw [littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega),
+    littleEndianBytes_ofLittleEndianBytes (by rw [List.length_drop]; omega),
+    List.take_append_drop]
 
 /-- `toByte`'s bytes are the little-endian bytes reversed. -/
 private theorem bigEndianBytes_eq_reverse (n : Nat) (value : BitVec (8 * n)) :
@@ -115,10 +177,10 @@ public theorem LayerSignature.toBytes_ofBytes {layer : Layer} {bytes : List UInt
 
 /-! ## Public keys -/
 
-/-- The fields' bytes are 32 bytes. -/
+/-- The fields' bytes are 36 bytes. -/
 public theorem PublicKeyFields.length_toBytes (fields : PublicKeyFields) :
-    fields.toBytes.length = 32 := by
-  rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes 16 fields.publicSeed,
+    fields.toBytes.length = 36 := by
+  rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes 18 fields.publicSeed,
     length_littleEndianBytes_digest fields.root]
 
 /-- A public key's bytes are its fields' bytes. -/
@@ -194,21 +256,21 @@ public theorem Signature.fields_toBytes (signature : Signature) :
   simp only [Signature.fields, SignatureFields.toBytes]
   generalize signature.bytes.toList = list at hlen ⊢
   simp only [signatureByteCount] at hlen
-  have hfors : ((list.drop 16).take forsOpeningByteCount).length =
+  have hfors : ((list.drop 18).take forsOpeningByteCount).length =
       forsTreeOpeningByteCount * forsTreeCount := by
-    have hlen' : ((list.drop 16).take forsOpeningByteCount).length = forsOpeningByteCount := by
+    have hlen' : ((list.drop 18).take forsOpeningByteCount).length = forsOpeningByteCount := by
       rw [List.length_take, List.length_drop]
       omega
     rw [hlen', forsOpeningByteCount, Nat.mul_comm]
-  have hlayers : (list.drop (16 + forsOpeningByteCount)).length =
+  have hlayers : (list.drop (18 + forsOpeningByteCount)).length =
       (List.ofFn layerSignatureByteCount).sum := by
     rw [List.length_drop]
     omega
   rw [littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega)]
   have ef : (List.ofFn fun tree : ForsTreeIndex ↦ (ForsTreeOpening.ofBytes
-      ((((list.drop 16).take forsOpeningByteCount).drop
+      ((((list.drop 18).take forsOpeningByteCount).drop
         (forsTreeOpeningByteCount * tree.val)).take forsTreeOpeningByteCount)).toBytes).flatten =
-      (list.drop 16).take forsOpeningByteCount := by
+      (list.drop 18).take forsOpeningByteCount := by
     conv => rhs; rw [← flatten_ofFn_chunk_const forsTreeOpeningByteCount _ hfors]
     congr 1
     apply List.ofFn_inj.mpr
@@ -219,9 +281,9 @@ public theorem Signature.fields_toBytes (signature : Signature) :
     simp only [forsTreeOpeningByteCount, forsTreeHeight, forsTreeCount] at this ⊢
     omega
   have el : (List.ofFn fun layer : Layer ↦ (LayerSignature.ofBytes layer
-      (((list.drop (16 + forsOpeningByteCount)).drop (layerSignatureOffset layer)).take
+      (((list.drop (18 + forsOpeningByteCount)).drop (layerSignatureOffset layer)).take
         (layerSignatureByteCount layer))).toBytes).flatten =
-      list.drop (16 + forsOpeningByteCount) := by
+      list.drop (18 + forsOpeningByteCount) := by
     conv => rhs; rw [← flatten_ofFn_chunk layerSignatureByteCount _ hlayers]
     congr 1
     apply List.ofFn_inj.mpr

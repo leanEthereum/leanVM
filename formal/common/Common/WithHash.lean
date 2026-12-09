@@ -167,12 +167,6 @@ def thWithHash (parameter : PublicParameter) (fields : TweakFields) (payload : H
     m Digest := do
   return truncateHash (← oracleHashWithHash (thInput parameter fields payload))
 
-/-- `H(P || A || M)`, untruncated: two secrets for one hash (`th_pair`,
-`lean_xmss/hash.rs`). -/
-def thPairWithHash (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
-    m HashOutput :=
-  oracleHashWithHash (thInput parameter fields payload)
-
 /-- `S = H(leanXMSS || S_0)`, all 32 bytes: the scheme seed of the secret key (`scheme_seed`). -/
 def schemeSeedWithHash (secretKey : SecretKey) : m HashOutput :=
   oracleHashWithHash (seedTag ++ secretKey.bytes.toList)
@@ -183,11 +177,12 @@ abbrev tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
     m Digest :=
   thWithHash parameter (hashDomainFields domain) payload
 
-/-- Chain `i` of a one-time key; the step leaving position `s` carries step `s`. -/
+/-- Chain `i` of a one-time key; the step leaving position `s` hashes at chain `i`'s address of
+step `s`. -/
 def chainWalkWithHash (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex) :
     Nat → Nat → Digest → m Digest :=
   walkChain fun step value ↦
-    tweakableHashWithHash parameter (.chain key step) (chainPayload chainIdx value)
+    tweakableHashWithHash parameter (.chain key chainIdx step) (littleEndianBytes 18 value)
 
 /-- The verifier's half of a chain: walk the remaining `3 - x_i` steps. -/
 def recoverChainWithHash (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex)
@@ -203,7 +198,7 @@ def leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
 def messageDigestWithHash (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomness : Randomizer) : m Digest :=
   tweakableHashWithHash parameter (.message key)
-    (message.bytes.toList ++ littleEndianBytes 16 randomness)
+    (message.bytes.toList ++ littleEndianBytes 18 randomness)
 
 /-- `Ots.leaf` (`wots_leaf`): the leaf a claimed one-time signature recovers, or nothing if its
 digest is not a codeword. -/
@@ -243,14 +238,11 @@ open Verification HashSig.OverPermutation
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
 
-/-- `wots_secrets`: the starts of the `v` chains of a one-time key, from 32 seed derivations.
-Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
+/-- `wots_secrets`: the starts of the `v` chains of a one-time key, one seed derivation each. -/
 def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
-    m (ChainIndex → Digest) := do
-  let outputs ← sequenceFin fun pair : ChainPairIndex =>
-    thPairWithHash parameter (keygenDomainFields (.oneTimeChainPair key pair))
-        (littleEndianBytes 32 seed)
-  return fun chainIdx => hashHalfForChain chainIdx.val (outputs (chainPair chainIdx))
+    m (ChainIndex → Digest) :=
+  sequenceFin fun chainIdx =>
+    thWithHash parameter (keygenDomainFields (.oneTimeChain key chainIdx)) (littleEndianBytes 32 seed)
 
 /-- The chain ends of a one-time key. -/
 def oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
@@ -328,6 +320,53 @@ def deriveSchemeSeedKey (secretKey : SecretKey) : OracleComp HashSpec SchemeSeed
   let seed ← schemeSeedWithHash secretKey
   let parameter ← thWithHash 0 (keygenDomainFields .parameter) (parameterPayload seed)
   return ⟨seed, parameter⟩
+
+/-! ### The randomizer trials, step by step
+
+Lean derives a recursive definition's equations by splitting on its `match`, here on a decoded digest,
+whose test sums the `v = 72` digits: the elaborator runs out of recursion depth evaluating it. These
+are the equations of both signers' trials, proved with the decoding kept opaque. -/
+
+section Trials
+
+attribute [local irreducible] Codeword.decode
+
+variable {m : Type → Type} [Monad m] (parameter : PublicParameter) (key : LeafIndex)
+  (seed : HashOutput) (message : Message) (base : Randomizer)
+
+theorem otsSignFromWithHash_zero [HasQuery HashSpec m] (trial : Nat) :
+    otsSignFromWithHash (m := m) parameter key seed message base 0 trial = pure none := rfl
+
+theorem otsSignFromWithHash_succ [HasQuery HashSpec m] (attempts trial : Nat) :
+    otsSignFromWithHash (m := m) parameter key seed message base (attempts + 1) trial = (do
+      let randomness := base + BitVec.ofNat digestBits trial
+      let digest ← messageDigestWithHash parameter key message randomness
+      match Codeword.decode digest with
+      | some encoding => do
+          let secrets ← otsSecretsWithHash parameter key seed
+          let values ← sequenceFin fun chainIdx =>
+            chainWalkWithHash parameter key chainIdx 0 (encoding chainIdx).val (secrets chainIdx)
+          return some (randomness, values)
+      | none => otsSignFromWithHash parameter key seed message base attempts (trial + 1)) := rfl
+
+variable (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
+
+theorem otsSignFrom_zero (trial : Nat) :
+    otsSignFrom π parameter key seed message base 0 trial = pure none := rfl
+
+theorem otsSignFrom_succ (attempts trial : Nat) :
+    otsSignFrom π parameter key seed message base (attempts + 1) trial = (do
+      let randomizer := base + BitVec.ofNat digestBits trial
+      let digest ← messageDigest π parameter key message randomizer
+      match Codeword.decode digest with
+      | some encoding => do
+          let secrets ← otsSecrets π parameter key seed
+          let values ← sequenceFin fun chainIndex =>
+            chainWalk π parameter key chainIndex 0 (encoding chainIndex).val (secrets chainIndex)
+          return some (randomizer, values)
+      | none => otsSignFrom π parameter key seed message base attempts (trial + 1)) := rfl
+
+end Trials
 
 end KeyGenerationAndSigning
 

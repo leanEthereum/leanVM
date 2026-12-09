@@ -55,13 +55,11 @@ def layerVs (first : ℕ) : List V :=
 
 /-- The inlined `grind_check`'s statements are the body's. -/
 theorem gcInline_mem_layerT {first : ℕ} (hf : first < 2) :
-    ∀ s ∈ gcInlineT 3 (layOff first + 544) (.n (layOff first + 532)) (.n (valf% «keccak_layer» "tabs")),
+    ∀ s ∈ gcInlineT 3 (layOff first + 543) (.n (layOff first + 531)) (.n (valf% «keccak_layer» "tabs")),
       s ∈ layerT first := by
   intro s hs
   have h' : s ∈ sqT first := by
-    interval_cases first
-    · simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte]; exact List.mem_append_right _ hs
-    · simp only [sqT, ↓reduceIte]; exact List.mem_append_right _ hs
+    interval_cases first <;> (simp only [sqT]; exact List.mem_append_right _ hs)
   unfold layerT
   simp only [List.mem_append, h', true_or, or_true]
 
@@ -71,7 +69,7 @@ theorem layerT_pre (first : ℕ) : layerT first = layerPre first ⧺ [.ret (laye
 
 theorem layer_fn {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (layerName first) = some fn ∧ fn.body = layerT first ∧
-      fn.params = [.n (valf% «keccak_layer» "fs0"), .n (valf% «keccak_layer» "fs1"), .n (valf% «keccak_layer» "fs2"), .n (valf% «keccak_layer» "fs3"), .n (valf% «keccak_layer» "fs4"), .n (valf% «keccak_layer» "p0"), .n (valf% «keccak_layer» "p1"), .n (valf% «keccak_layer» "cursor@1"), .n (valf% «keccak_layer» "y_g"), .n (valf% «keccak_layer» "step_g"), .n (valf% «keccak_layer» "rem_g"), .n (valf% «keccak_layer» "claim"), .n (valf% «keccak_layer» "out"),
+      fn.params = [.n (valf% «keccak_layer» "fs0"), .n (valf% «keccak_layer» "fs1"), .n (valf% «keccak_layer» "fs2"), .n (valf% «keccak_layer» "fs3"), .n (valf% «keccak_layer» "fs4"), .n (valf% «keccak_layer» "cursor@1"), .n (valf% «keccak_layer» "y_g"), .n (valf% «keccak_layer» "step_g"), .n (valf% «keccak_layer» "rem_g"), .n (valf% «keccak_layer» "claim"), .n (valf% «keccak_layer» "out"),
         .n (valf% «keccak_layer» "iota"), .n (valf% «keccak_layer» "tabs"), .n (valf% «keccak_layer» "stream")] := by
   interval_cases first
   · exact ⟨_, find_layer265, layer_body265, rfl⟩
@@ -88,30 +86,30 @@ def dispB : Stmt → Bool
 
 /-- The pointers the body loads through, each with a bound on the offsets. -/
 def layerGroups (first : ℕ) : List (V × ℕ) :=
-  [(V.n (valf% «keccak_layer» "cursor@1"), 48), (.n (valf% «keccak_layer» "claim"), 22), (.n (valf% «keccak_layer» "out"), 22), (.n (layOff first + 783), 77),
-    (.n (layOff first + 801), 67), (.n (layOff first + 807), 36),
-    (.n (layOff first + 1240), 25), (.n (layOff first + 809), 11), (.n (tW first + 25), 25),
+  [(V.n (valf% «keccak_layer» "cursor@1"), 48), (.n (valf% «keccak_layer» "claim"), 22), (.n (valf% «keccak_layer» "out"), 22), (.n (layOff first + 782), 77),
+    (.n (layOff first + 800), 67), (.n (layOff first + 806), 36),
+    (.n (layOff first + 1239), if first = 1 then 34 else 25), (.n (layOff first + 808), 11), (.n (tW first + 25), 25),
     (.n (topV (tW first) + 3), 7)] ++
-    if first = 1 then [] else [(V.n (layOff first + 1241), 11)]
+    if first = 1 then [] else [(V.n (layOff first + 1240), 11)]
 
 /-- The pointers of the inlined `grind_check`'s table reads (`gcInline_ptrs_of_good`). -/
 def grindPtrs (first : ℕ) : List V :=
-  .n (layOff first + 544 + gcW 3 + 5) ::
-    (List.range (gcW 3)).map fun i ↦ .n (layOff first + 544 + gcW 3 + 9 * (i + 1) + 4)
+  .n (layOff first + 543 + gcW 3 + 5) ::
+    (List.range (gcW 3)).map fun i ↦ .n (layOff first + 543 + gcW 3 + 9 * (i + 1) + 4)
 
 /-- The calls of the body: the eight-round loop and the remainder loop. -/
 def layerCalls (first : ℕ) : List (Option V × FnId × List V × List V) :=
-  [ (some (.n (layOff first + 787)), packLoopName first,
-      [.n (layOff first + 788), .n (valf% «keccak_layer» "step_g"), .n (layOff first + 783), .n (layOff first + 781),
-        .n (layOff first + 782), .n (valf% «keccak_layer» "tabs")], []),
-    (some (.n (layOff first + 799)), remLoopName first,
-      [.n (layOff first + 800), .n (valf% «keccak_layer» "rem_g"), .n (layOff first + 789), .n (layOff first + 793), .n (valf% «keccak_layer» "tabs"),
-        .n (layOff first + 797)], [])]
+  [ (some (.n (layOff first + 786)), packLoopName first,
+      [.n (layOff first + 787), .n (valf% «keccak_layer» "step_g"), .n (layOff first + 782), .n (layOff first + 780),
+        .n (layOff first + 781), .n (valf% «keccak_layer» "tabs")], []),
+    (some (.n (layOff first + 798)), remLoopName first,
+      [.n (layOff first + 799), .n (valf% «keccak_layer» "rem_g"), .n (layOff first + 788), .n (layOff first + 792), .n (valf% «keccak_layer» "tabs"),
+        .n (layOff first + 796)], [])]
 
 /-- The inlined `grind_check`'s computed hints, its windows: the body's only computed hints not
 pinned by their next atom. -/
 def layerSites (first : ℕ) : List Atom :=
-  (gcInlineT 3 (layOff first + 544) (.n (layOff first + 532)) (.n (valf% «keccak_layer» "tabs"))).filterMap
+  (gcInlineT 3 (layOff first + 543) (.n (layOff first + 531)) (.n (valf% «keccak_layer» "tabs"))).filterMap
     fun s ↦ match s with
       | .atom a => if isComputed a then some a else none
       | _ => none
@@ -125,8 +123,8 @@ theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
     (layerPre first).all Stmt.flat = true ∧
     (layerPre first).filterMap Main.Stmt.addrS = [] ∧
     (layerPre first).filterMap Main.Stmt.allocSz =
-      [(.n (layOff first + 782), .inr (.n (valf% «keccak_layer» "y_g"))), (.n (layOff first + 783), .inl 77),
-        (.n (layOff first + 809), .inl 11), (.n (tW first + 25), .inl 25),
+      [(.n (layOff first + 781), .inr (.n (valf% «keccak_layer» "y_g"))), (.n (layOff first + 782), .inl 77),
+        (.n (layOff first + 808), .inl 11), (.n (tW first + 25), .inl 25),
         (.n (topV (tW first) + 3), .inl 7)] ∧
     (layerPre first).all (fun s ↦ !dispB s) = true ∧
     (layerPre first).filterMap Main.Stmt.callS = layerCalls first ∧

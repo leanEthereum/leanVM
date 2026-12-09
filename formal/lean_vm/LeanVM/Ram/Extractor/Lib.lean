@@ -52,7 +52,7 @@ def encTrace : WhirTrace → MachineValue
 ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
 ram_rewrite LeanVM.Ram.Extractor.decideIsInK
 ram_rewrite LeanVM.Ram.Extractor.decideKeccakCells
-ram_rewrite LeanVM.Ram.Extractor.keccakOutputFlagsCases
+ram_rewrite LeanVM.Ram.Extractor.keccakFlagWordCases
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
 ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
 ram_rewrite LeanVM.Ram.Extractor.tablesLength

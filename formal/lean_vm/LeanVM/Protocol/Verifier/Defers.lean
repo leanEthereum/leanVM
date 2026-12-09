@@ -58,8 +58,7 @@ def prefixProg (bytecode : List K) (publicInput : Digest256) : VerifierProgram P
   let claims := bus.claims ++ tableColumnClaims evaluations
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
-  let (outputs, keccakPoint, keccakSlices) ← keccakPhase layout evaluations
-  let claims := claims ++ outputs
+  let (keccakPoint, keccakSlices) ← keccakPhase evaluations
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout ringTarget ringWeight :: claims.filterMap (·.onStack layout) ++ [ood])
@@ -77,7 +76,7 @@ theorem execSplit (ev : List K → List E → E → VerifierProgram Unit) (bytec
   simp only
   refine congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦
     congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦ congrArg _ (funext fun k ↦ ?_))))))
-  obtain ⟨outputs, keccakPoint, keccakSlices⟩ := k
+  obtain ⟨keccakPoint, keccakSlices⟩ := k
   simp only
   refine congrArg _ (funext fun rs ↦ ?_)
   obtain ⟨ringTarget, ringWeight⟩ := rs
@@ -91,7 +90,7 @@ theorem prefix_bytecode {bytecode : List K} {publicInput : Digest256} {y : Pre}
   obtain ⟨ls, hls, h⟩ := VerifierProgram.returns_bind h
   have hb := readSizes_bytecode hls
   iterate 5 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨⟨_, _, _⟩, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨_, _⟩, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   rw [VerifierProgram.returns_ret h]

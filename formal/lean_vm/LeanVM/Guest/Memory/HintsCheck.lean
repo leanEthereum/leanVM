@@ -141,7 +141,8 @@ noncomputable def hintNoHeap (h : Hint) : Bool :=
 noncomputable def atomNoHeap (a : Atom) : Bool :=
   Atom.rec (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
-    (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true) (fun h => hintNoHeap h) (fun _ _ => true) a
+    (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
+    (fun h => hintNoHeap h) (fun _ _ => true) a
 
 /-- **A statement without heap hints whose callees pass `p`**, by the recursors. -/
 noncomputable def quickS (p : FnId → Bool) (s : Stmt) : Bool :=
@@ -198,7 +199,7 @@ def vEqK (a b : V) : Bool := Nat.beq a.idx b.idx && decide (a = b)
 noncomputable def atomKeepK (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => false) (fun _ _ _ => false) (fun _ _ => false)
     (fun _ _ _ => true) (fun _ _ => false) (fun _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false)
-    (fun _ _ _ _ => false) (fun _ _ => false)
+    (fun _ _ _ _ => false) (fun _ _ _ => false) (fun _ _ => false)
     (fun h => Hint.rec (motive := fun _ => Bool) (fun _ _ => false) (fun _ _ _ _ => false) (fun _ _ _ => false)
       (fun _ _ _ _ _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false) (fun _ _ _ _ => false)
       (fun _ _ => false) (fun _ _ => true) (fun _ _ => true) h)
@@ -221,7 +222,7 @@ noncomputable def runAtomsK (ss : List Stmt) : List Atom :=
 noncomputable def loadAt (p : V) (o : ℕ) (yes no : Bool) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => no) (fun _ _ _ => no) (fun _ _ _ => no) (fun _ _ => no)
     (fun _ q o' => Bool.rec no yes (vEqK q p && Nat.beq o' o)) (fun _ _ => no) (fun _ _ _ => no)
-    (fun _ _ _ _ _ => no) (fun _ _ => no) (fun _ _ _ _ => no) (fun _ _ => no) (fun _ => no) (fun _ _ => no) a
+    (fun _ _ _ _ _ => no) (fun _ _ => no) (fun _ _ _ _ => no) (fun _ _ _ => no) (fun _ _ => no) (fun _ => no) (fun _ _ => no) a
 
 /-- `loadsSeq` by the recursors (`loadsSeqK_eq`). -/
 noncomputable def loadsSeqK (p : V) (o n : ℕ) (Q : List Atom) : Bool :=

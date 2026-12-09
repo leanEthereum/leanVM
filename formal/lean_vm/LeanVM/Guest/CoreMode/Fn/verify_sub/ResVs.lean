@@ -27,7 +27,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 # `verify_sub`'s values
 
 `vs_valsI`: at an honest instance of `verify_sub`, its front (`B1.VerifySub.vs_front`) gives the
-tables' log-heights, the stack's log, the bus depth and the cursors its reads take.
+memory's and the tables' log-heights, the stack's log, the bus depth and the cursors its reads take.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -48,15 +48,16 @@ section
 
 variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
-/-- **`verify_sub`'s values at an honest instance**: the tables' log-heights `hs` in `dims`, the stack's log `sl`, the
+/-- **`verify_sub`'s values at an honest instance**: the memory's log-height `lm` and the tables' `hs` in `dims`, the
+stack's log `sl`, the
 bus depth `d`, the table sumcheck's depth `n`, the cursors past the bus's GKR walk, the tables' segment and
 `verify_keccak`, `gK + 208` words at most into the stream. -/
 theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node fn_idx% «verify_sub» σ bufs kids) :
     ∃ (hs : List ℕ) (lm sl d n gG gT gK : ℕ),
-      hs.length = 6 ∧ (∀ h ∈ hs, h < 31) ∧ 9 ≤ hs.getD 5 0 ∧ hs.getD 5 0 ≤ 24 ∧
+      hs.length = 6 ∧ (∀ h ∈ hs, h < 31) ∧ 9 ≤ hs.getD 5 0 ∧ hs.getD 5 0 ≤ 25 ∧
       ReadsAt r.img.read (σ (.n (val% «verify_sub» "dims_g"))) (gen ^ lm :: hs.map (gen ^ ·)) ∧
-      20 ≤ sl ∧ sl ≤ 30 ∧ σ (.n (val% «verify_sub» "size_sel")) = gen ^ (sl - 20) ∧ σ (.n (val% «verify_sub» "gmv")) = gen ^ sl ∧
+      1 ≤ lm ∧ lm ≤ 30 ∧ σ (.n (val% «verify_sub» "g_log_mem")) = gen ^ lm ∧ 20 ≤ sl ∧ sl ≤ 30 ∧ σ (.n (val% «verify_sub» "size_sel")) = gen ^ (sl - 20) ∧ σ (.n (val% «verify_sub» "gmv")) = gen ^ sl ∧
       20 ≤ d ∧ d < 34 ∧ σ (.n (val% «verify_sub» "g_bus_mu")) = gen ^ d ∧
       hs.getD 5 0 ≤ n ∧ n ≤ d ∧ σ (.n (val% «verify_sub» "g_zc_n")) = gen ^ n ∧
       σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gG ∧ σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gT ∧
@@ -93,11 +94,11 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     fun j p hp ↦ ⟨(hpts j p hp).1, (hpts j p hp).2.2.1⟩
   obtain ⟨-, -, -, hl25, hlR⟩ := VerifySub.lanes_facts F.hcl hcol hpts' F.hcew
   have hτc : ((Tables.tableHeightsOf F.rowsN).getD 5 0) ≤ chis.length := by
-    have h105 : 105 < (F.claims.map (·.point)).length := by simp [F.hcl]
-    obtain ⟨hl, -, ht, -⟩ := hpts 105 _ (List.getElem?_eq_getElem h105)
-    have hsrc : Tables.claimKappaSrc.getD 105 0 = 7 := by decide +kernel
+    have h105 : 114 < (F.claims.map (·.point)).length := by simp [F.hcl]
+    obtain ⟨hl, -, ht, -⟩ := hpts 114 _ (List.getElem?_eq_getElem h105)
+    have hsrc : Tables.claimKappaSrc.getD 114 0 = 7 := by decide +kernel
     have hcd : Tables.claimLowDim (Tables.layoutOf (bc) F.logMem F.rowsN).logMemory
-        (Tables.layoutOf (bc) F.logMem F.rowsN).tableLogHeights 105 =
+        (Tables.layoutOf (bc) F.logMem F.rowsN).tableLogHeights 114 =
           ((Tables.tableHeightsOf F.rowsN).getD 5 0) := by
       rw [VerifySub.layoutOf_heights]
       unfold Tables.claimLowDim
@@ -109,29 +110,30 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     rw [List.length_take] at e2
     omega
   have hτ9 := VerifySub.tau_ge F.hrowsL
-  have hτ24 := VerifySub.tau_le_of_kappasBelow (VerifySub.tableHeights_length _ F.hrowsL) F.hKB
+  have hτ25 := VerifySub.tau_le_of_kappasBelow (VerifySub.tableHeights_length _ F.hrowsL) F.hKB
   -- `verify_keccak`
   have hK := VerifySub.verify_keccak_holds (by omega) hκw r.img _ _
     (Res.KidRel.rel F.hkc)
-  obtain ⟨xsK, op, point, slices, word, s', -, hrunK, -, -, -, -, -, -, -, hretK⟩ :=
+  obtain ⟨xsK, point, slices, s', -, hrunK, -, -, -, -, -, hretK⟩ :=
     hK (by rw [F.h589]; exact VerifySub.winTabs_of hwin) ((Tables.tableHeightsOf F.rowsN).getD 5 0) chis _ hτ9
       (by omega) F.h583 hτc hchi hl25 (by rw [F.h587]; exact hlR)
   obtain ⟨-, hK2⟩ := List.append_inj' (show [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")),
-    σ (.n (val% «verify_sub» "fs4@5"))] ++ [σ (.n (val% «verify_sub» "cursor@4")), σ (.n (val% «verify_sub» "keccak_word"))] = _ from hretK) rfl
+    σ (.n (val% «verify_sub» "fs4@5"))] ++ [σ (.n (val% «verify_sub» "cursor@4"))] = _ from hretK) rfl
   simp only [List.cons.injEq, and_true] at hK2
-  obtain ⟨e595, -⟩ := hK2
-  obtain ⟨hlK, -⟩ := runsTo_reads (Child.reads_verifyKeccak _ _ _ (by simp only [List.length_take]; omega)) hrunK hsp''
+  have e595 := hK2
+  obtain ⟨hlK, -⟩ := runsTo_reads (Child.reads_verifyKeccak _ _ (by simp only [List.length_take]; omega)) hrunK hsp''
   -- the bus depth
   have hbusL : F.bus.point.length = VerifySub.busDepth (Tables.layoutOf (bc) F.logMem F.rowsN) := by
     have := hgmu.symm.trans F.h253
     exact Value.gen_pow_inj (by have := VerifySub.mem_size_le (by omega) r.img hbpR; omega) (by have := F.hdep34; omega) this
   have hgk := Child.gkrReads_le (VerifySub.busDepth (Tables.layoutOf (bc) F.logMem F.rowsN))
     (by have := F.hdep34; omega)
-  have hroom : 13 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 27 + 208
+  have hroom : 13 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 26 + 208
       ≤ 8192 := by decide
   refine ⟨Tables.tableHeightsOf F.rowsN, F.logMem, _, _, chis.length, 13 + F.xsG.length,
     13 + F.xsG.length + F.xsT.length, 13 + F.xsG.length + F.xsT.length + xsK.length,
-    VerifySub.tableHeights_length _ F.hrowsL, fun h hh ↦ F.hh31 h hh, hτ9, hτ24, F.hdims, F.hst20, F.hst30,
+    VerifySub.tableHeights_length _ F.hrowsL, fun h hh ↦ F.hh31 h hh, hτ9, hτ25, F.hdims, F.hm1, F.hm30, F.h72,
+    F.hst20, F.hst30,
     F.h278, F.h276, F.hdep20, F.hdep34, F.h253, hτc, by omega, hgzc, ?_, ?_, ?_, by omega, by omega, by omega⟩
   · rw [F.h567, F.h320, F.h312]
     simp only [mul_assoc, ← pow_add]

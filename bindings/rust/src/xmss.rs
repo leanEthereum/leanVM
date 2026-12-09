@@ -7,11 +7,11 @@
 //! - Normative source: the leanXMSS specification, `doc/lean_xmss/`.
 //!
 //! ```text
-//!     hash         Keccak-256, truncated to n = 16 bytes
-//!     one-time     WOTS+C: w = 2, v = 64 chains, digit sum T = 133
+//!     hash         Keccak-256, truncated to n = 18 bytes
+//!     one-time     WOTS+C: w = 2, v = 72 chains, digit sum T = 147
 //!     tree         one XMSS tree of height 32, each leaf signing one message
 //!     lifetime     2^32 leaf indices
-//!     verify       100 Keccak permutations
+//!     verify       112 Keccak permutations
 //! ```
 //!
 //! A leaf index plays the paper's epoch.
@@ -42,12 +42,12 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 ///
 /// ```text
 ///     leaf index       4
-///     randomizer      16
-///     chain values  1024 = 64 * 16
-///     path           512 = 32 * 16
-///     total         1556
+///     randomizer      18
+///     chain values  1296 = 72 * 18
+///     path           576 = 32 * 18
+///     total         1894
 /// ```
-pub const SIGNATURE_LEN: usize = 1556;
+pub const SIGNATURE_LEN: usize = 1894;
 
 /// Position of the one-time key a signature uses: a leaf of the tree.
 pub type LeafIndex = u32;
@@ -77,11 +77,11 @@ pub struct PublicKey(pub(crate) LeanXmssPublicKey);
 impl PublicKey {
     /// Decodes a public key.
     ///
-    /// Every 32-byte string is a well-formed key.
+    /// Every 36-byte string is a well-formed key.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 32 bytes long.
+    /// Fails when the input is not 36 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::XmssPublicKey,
@@ -132,7 +132,7 @@ pub struct SecretKey {
 impl SecretKey {
     /// Generates a key from the operating system's randomness.
     ///
-    /// It hashes all `2^32` one-time keys, about `233 * 2^32` Keccak permutations: keep the key's
+    /// It hashes all `2^32` one-time keys, about `237 * 2^32` Keccak permutations: keep the key's
     /// cache ([`Self::cache_to_bytes`]), which [`Self::from_cache_bytes`] loads in place of
     /// building it.
     ///
@@ -193,7 +193,7 @@ impl SecretKey {
         self.seed
     }
 
-    /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 64 MiB
+    /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 72 MiB
     /// for the specification's key.
     ///
     /// The bytes hold no secret. [`Self::from_cache_bytes`] loads them in place of building
@@ -271,11 +271,11 @@ pub struct Signature(pub(crate) LeanXmssSignature);
 impl Signature {
     /// Decodes a signature.
     ///
-    /// Every 1556-byte string decodes, and re-encodes to the same bytes.
+    /// Every 1894-byte string decodes, and re-encodes to the same bytes.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 1556 bytes long.
+    /// Fails when the input is not 1894 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::XmssSignature,
@@ -300,7 +300,7 @@ impl Signature {
 
 impl fmt::Debug for Signature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // 1556 bytes would drown a log line: the leaf index identifies it.
+        // 1894 bytes would drown a log line: the leaf index identifies it.
         f.debug_struct("Signature")
             .field("leaf_index", &self.leaf_index())
             .finish_non_exhaustive()

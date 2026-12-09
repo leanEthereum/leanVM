@@ -17,9 +17,9 @@ import Mathlib.Data.List.GetD
 /-!
 # The head, the selectors and the tail, evaluated
 
-The oracle `termW b0 outs`: the buffers at `b0`, `b0 + 35`, `b0 + 70`, `b0 + 105`, `b0 + 146`,
-and the callees' results `outs` (`selector_tables`' at `43`, column `c`'s selector at `selV c`, the
-ring switch's weight at `1702`). On a valuation satisfying the evaluator's equations (`GoodS`):
+The oracle `termW b0 outs`: the buffers at `b0`, `b0 + 35`, `b0 + 70`, `b0 + 105`, and the
+callees' results `outs` (`selector_tables`' at `43`, column `c`'s selector at `selV c`, the ring
+switch's weight at `1666`). On a valuation satisfying the evaluator's equations (`GoodS`):
 `head_complete`, `sel_complete`, `tail_complete`, as `zrT_complete` for the claims.
 -/
 
@@ -54,10 +54,9 @@ theorem selV_bounds : ∀ c < Tables.nCommittedCols, 43 < selV c ∧ selV c < cl
 noncomputable def termW (b0 : ℕ) (outs : List (List E × Main.Layout)) : ℕ → E := fun i =>
   if i = 20 then ofK (addressOfIndex b0) else if i = 22 then ofK (addressOfIndex (b0 + 35)) else
   if i = 26 then ofK (addressOfIndex (b0 + 70)) else
-  if i = 1694 then ofK (addressOfIndex (b0 + 105)) else
-  if i = 1709 then ofK (addressOfIndex (b0 + 146)) else
+  if i = 1669 then ofK (addressOfIndex (b0 + 105)) else
   if i = 43 then (stRes outs).1.getD 0 0 else
-  if i = 1702 then (outs.getD 99 ([], [])).1.getD 0 0 else
+  if i = 1666 then (outs.getD 114 ([], [])).1.getD 0 0 else
   match selOfV i with
   | some c => (outs.getD (4 + c) ([], [])).1.getD 0 0
   | none => 0
@@ -69,7 +68,7 @@ theorem termW_sel (b0 : ℕ) (outs : List (List E × Main.Layout)) {c : ℕ}
   simp only [claimsStart] at h2
   simp only [termW]
   rw [ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega),
-    ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega), selOfV_selV hc]
+    ite_neg' (by omega), ite_neg' (by omega), selOfV_selV hc]
 
 variable {rd : Reader} {S : List Atom} {σ : Val} {R : ℕ → Prop}
 
@@ -271,112 +270,71 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
 /-! ## The tail -/
 
 theorem termTailPre_eq : termTailPre =
-    [.atom (.hint (.alloc (.n (val% «check_opening_terminal» "out_eq_chain")) 41)), .atom (.const (.n (val% «check_opening_terminal» "s24#0")) (word 1 0)),
-      .atom (.const (.n (val% «check_opening_terminal» "s24#1")) (word 64 0)), .atom (.mul (.n (val% «check_opening_terminal» "s24#2")) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (val% «check_opening_terminal» "s24#1"))),
-      .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")] [],
-      .atom (.const (.n (val% «check_opening_terminal» "rs_weight~1")) (word 549755813888 0)), .atom (.mul (.n (val% «check_opening_terminal» "rs_weight~2")) (.n (val% «check_opening_terminal» "z_vals")) (.n (val% «check_opening_terminal» "rs_weight~1"))),
-      .atom (.const (.n (val% «check_opening_terminal» "rs_weight~3")) (word 64 0)), .atom (.mul (.n (val% «check_opening_terminal» "rs_weight~4")) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (val% «check_opening_terminal» "rs_weight~3"))),
-      .call fn_idx% «ring_switch_weight» [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")] [.n (val% «check_opening_terminal» "rs_weight")],
-      .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@135~0")) (.n (val% «check_opening_terminal» "out_eq_chain")) (.n (val% «check_opening_terminal» "tau_keccak_g"))), .atom (.load (.n (val% «check_opening_terminal» "inner_sum@135~1")) (.n (val% «check_opening_terminal» "inner_sum@135~0")) 6),
-      .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@135~2")) (.n (val% «check_opening_terminal» "lam_pow@134")) (.n (val% «check_opening_terminal» "inner_sum@135~1"))), .atom (.add (.n (val% «check_opening_terminal» "inner_sum@135~3")) (.n (val% «check_opening_terminal» "rs_weight")) (.n (val% «check_opening_terminal» "inner_sum@135~2"))),
-      .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@135~4")) (.n (val% «check_opening_terminal» "inner_sum@135~3")) (.n (selV 4))), .atom (.add (.n (val% «check_opening_terminal» "inner_sum@135")) (.n (val% «check_opening_terminal» "inner_sum@134")) (.n (val% «check_opening_terminal» "inner_sum@135~4"))),
-      .atom (.hint (.alloc (.n (val% «check_opening_terminal» "ood_chain")) 31)), .atom (.mul (.n (val% «check_opening_terminal» "s28#0")) (.n (val% «check_opening_terminal» "lam_pow@134")) (.n (val% «check_opening_terminal» "lam_cl"))),
-      .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
-      .atom (.mul (.n (val% «check_opening_terminal» "s29#0")) (.n (val% «check_opening_terminal» "ood_chain")) (.n (val% «check_opening_terminal» "gmv"))), .atom (.load (.n (val% «check_opening_terminal» "s29#1")) (.n (val% «check_opening_terminal» "s29#0")) 0),
-      .atom (.add (.n (val% «check_opening_terminal» "s29#2")) (.n (val% «check_opening_terminal» "inner_sum@135")) (.n (val% «check_opening_terminal» "s29#1"))), .atom (.mul (.n (val% «check_opening_terminal» "s29#3")) (.n (val% «check_opening_terminal» "s29#2")) (.n (val% «check_opening_terminal» "yr_at_tail"))),
-      .atom (.assertEq (.n (val% «check_opening_terminal» "s29#3")) (.n (val% «check_opening_terminal» "sumcheck_target")))] := rfl
+    [.atom (.const (.n (val% «check_opening_terminal» "inner_sum@144~1")) (word 32 0)), .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@144~2")) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (val% «check_opening_terminal» "inner_sum@144~1"))),
+      .call fn_idx% «ring_switch_weight» [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "inner_sum@144~2")] [.n (val% «check_opening_terminal» "inner_sum@144~0")],
+      .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@144~3")) (.n (val% «check_opening_terminal» "inner_sum@144~0")) (.n (selV 4))), .atom (.add (.n (val% «check_opening_terminal» "inner_sum@144")) (.n (val% «check_opening_terminal» "inner_sum@143")) (.n (val% «check_opening_terminal» "inner_sum@144~3"))),
+      .atom (.hint (.alloc (.n (val% «check_opening_terminal» "ood_chain")) 31)),
+      .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@143"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
+      .atom (.mul (.n (val% «check_opening_terminal» "s26#0")) (.n (val% «check_opening_terminal» "ood_chain")) (.n (val% «check_opening_terminal» "gmv"))), .atom (.load (.n (val% «check_opening_terminal» "s26#1")) (.n (val% «check_opening_terminal» "s26#0")) 0),
+      .atom (.add (.n (val% «check_opening_terminal» "s26#2")) (.n (val% «check_opening_terminal» "inner_sum@144")) (.n (val% «check_opening_terminal» "s26#1"))), .atom (.mul (.n (val% «check_opening_terminal» "s26#3")) (.n (val% «check_opening_terminal» "s26#2")) (.n (val% «check_opening_terminal» "yr_at_tail"))),
+      .atom (.assertEq (.n (val% «check_opening_terminal» "s26#3")) (.n (val% «check_opening_terminal» "sumcheck_target")))] := rfl
 
-/-- **The tail, completely**: the outputs' chain, the ring switch's weight, the out-of-domain
-claim's chain, the terminal's check (given its value). -/
+/-- **The tail, completely**: the ring switch's weight, the out-of-domain claim's chain, the
+terminal's check (given its value). -/
 theorem tail_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main.Layout)}
-    (hg : ∀ s ∈ termTailPre, GoodS rd S (termW b0 outs) σ s) {τ n : ℕ} {v v' : E}
+    (hg : ∀ s ∈ termTailPre, GoodS rd S (termW b0 outs) σ s) {τ n : ℕ} {v' : E}
     (e7 : σ (.n (val% «check_opening_terminal» "tau_keccak_g")) = gen ^ τ) (e19 : σ (.n (val% «check_opening_terminal» "gmv")) = gen ^ n)
-    (hch : LoadHolds rd (ofK (addressOfIndex (b0 + 105))) (τ + 6) v)
-    (ach : R (b0 + 105 + (τ + 6)))
-    (hod : LoadHolds rd (ofK (addressOfIndex (b0 + 146))) n v') (aod : R (b0 + 146 + n)) :
-    (σ (.n (val% «check_opening_terminal» "s29#3")) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) → ∀ s ∈ termTailPre, Fwd.SHolds TrivC rd σ s) ∧
+    (hod : LoadHolds rd (ofK (addressOfIndex (b0 + 105))) n v') (aod : R (b0 + 105 + n)) :
+    (σ (.n (val% «check_opening_terminal» "s26#3")) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) → ∀ s ∈ termTailPre, Fwd.SHolds TrivC rd σ s) ∧
       (∀ q ∈ termTailPre.filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
-      σ (.n (val% «check_opening_terminal» "out_eq_chain")) = ofK (addressOfIndex (b0 + 105)) ∧ σ (.n (val% «check_opening_terminal» "s24#0")) = word 1 0 ∧
-      σ (.n (val% «check_opening_terminal» "s24#2")) = gen ^ τ * word 64 0 ∧ σ (.n (val% «check_opening_terminal» "rs_weight~2")) = σ (.n (val% «check_opening_terminal» "z_vals")) * word 549755813888 0 ∧
-      σ (.n (val% «check_opening_terminal» "rs_weight~4")) = gen ^ τ * word 64 0 ∧ σ (.n (val% «check_opening_terminal» "rs_weight")) = (outs.getD 99 ([], [])).1.getD 0 0 ∧
-      σ (.n (val% «check_opening_terminal» "inner_sum@135~1")) = v ∧ σ (.n (val% «check_opening_terminal» "ood_chain")) = ofK (addressOfIndex (b0 + 146)) ∧
-      σ (.n (val% «check_opening_terminal» "s28#0")) = σ (.n (val% «check_opening_terminal» "lam_pow@134")) * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ σ (.n (val% «check_opening_terminal» "s29#1")) = v' ∧
-      σ (.n (val% «check_opening_terminal» "s29#3")) = (σ (.n (val% «check_opening_terminal» "inner_sum@134")) + (σ (.n (val% «check_opening_terminal» "rs_weight")) + σ (.n (val% «check_opening_terminal» "lam_pow@134")) * σ (.n (val% «check_opening_terminal» "inner_sum@135~1"))) * σ (.n (selV 4)) +
-        σ (.n (val% «check_opening_terminal» "s29#1"))) * σ (.n (val% «check_opening_terminal» "yr_at_tail")) := by
+      σ (.n (val% «check_opening_terminal» "inner_sum@144~1")) = word 32 0 ∧ σ (.n (val% «check_opening_terminal» "inner_sum@144~2")) = gen ^ τ * word 32 0 ∧
+      σ (.n (val% «check_opening_terminal» "inner_sum@144~0")) = (outs.getD 114 ([], [])).1.getD 0 0 ∧
+      σ (.n (val% «check_opening_terminal» "ood_chain")) = ofK (addressOfIndex (b0 + 105)) ∧ σ (.n (val% «check_opening_terminal» "s26#1")) = v' ∧
+      σ (.n (val% «check_opening_terminal» "s26#3")) = (σ (.n (val% «check_opening_terminal» "inner_sum@143")) + σ (.n (val% «check_opening_terminal» "inner_sum@144~0")) * σ (.n (selV 4)) +
+        σ (.n (val% «check_opening_terminal» "s26#1"))) * σ (.n (val% «check_opening_terminal» "yr_at_tail")) := by
   have mm : ∀ s, s ∈ termTailPre → GoodS rd S (termW b0 outs) σ s := hg
   simp only [termTailPre_eq, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq] at mm
-  obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15, g16, g17, g18,
-    g19, g20, g21, g22, g23⟩ := mm
-  have h4 : selV 4 < 1707 := by decide
-  have e0 : σ (.n (val% «check_opening_terminal» "out_eq_chain")) = ofK (addressOfIndex (b0 + 105)) := by
-    rw [good_hint_alloc g0]; simp [termW]
-  have e1 := good_const g1
-  have e2 := good_const g2
-  have e3 := goodS_mul g3 (by omega) (by omega)
-  have e5 := good_const g5
-  have e6 := goodS_mul g6 (by omega) (by omega)
-  have e7' := good_const g7
-  have e8 := goodS_mul g8 (by omega) (by omega)
-  have r9 := good_rets g9
-  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq] at r9
-  have e9 : σ (.n (val% «check_opening_terminal» "rs_weight")) = (outs.getD 99 ([], [])).1.getD 0 0 := by rw [r9]; simp [termW]
+  obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11⟩ := mm
+  have h4 : selV 4 < 1667 := by decide
+  have e0 := good_const g0
+  have e1 := goodS_mul g1 (by omega) (by omega)
+  have r2 := good_rets g2
+  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq] at r2
+  have e2 : σ (.n (val% «check_opening_terminal» "inner_sum@144~0")) = (outs.getD 114 ([], [])).1.getD 0 0 := by rw [r2]; simp [termW]
+  have e3 := goodS_mul g3 (by omega) h4
+  have e4 := good_add g4
+  have e5 : σ (.n (val% «check_opening_terminal» "ood_chain")) = ofK (addressOfIndex (b0 + 105)) := by
+    rw [good_hint_alloc g5]; simp [termW]
+  have e7' := goodS_mul g7 (by omega) (by omega)
+  have h8 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "s26#0"))) 0 v' := by
+    rw [e7', e5, e19, loadHolds_mul_gen_pow, Nat.add_zero]; exact hod
+  obtain ⟨e8, l8⟩ := good_load_eq hS (n_ne_26 (by decide)) g8 h8
+  have e9 := good_add g9
   have e10 := goodS_mul g10 (by omega) (by omega)
-  have h11 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "inner_sum@135~0"))) 6 v := by
-    rw [e10, e0, e7, loadHolds_mul_gen_pow]; exact hch
-  obtain ⟨e11, l11⟩ := good_load_eq hS (n_ne_26 (by decide)) g11 h11
-  have e12 := goodS_mul g12 (by omega) (by omega)
-  have e13 := good_add g13
-  have e14 := goodS_mul g14 (by omega) h4
-  have e15 := good_add g15
-  have e16 : σ (.n (val% «check_opening_terminal» "ood_chain")) = ofK (addressOfIndex (b0 + 146)) := by
-    rw [good_hint_alloc g16]; simp [termW]
-  have e17 := goodS_mul g17 (by omega) (by omega)
-  have e19' := goodS_mul g19 (by omega) (by omega)
-  have h20 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "s29#0"))) 0 v' := by
-    rw [e19', e16, e19, loadHolds_mul_gen_pow, Nat.add_zero]; exact hod
-  obtain ⟨e20, l20⟩ := good_load_eq hS (n_ne_26 (by decide)) g20 h20
-  have e21 := good_add g21
-  have e22 := goodS_mul g22 (by omega) (by omega)
-  refine ⟨fun hfin s hs => ?_, fun q hq => ?_, e0, e1, by rw [e3, e2, e7], by rw [e6, e5],
-    by rw [e8, e7', e7], e9, e11, e16, e17, e20, by rw [e22, e21, e15, e14, e13, e12]⟩
+  refine ⟨fun hfin s hs => ?_, fun q hq => ?_, e0, by rw [e1, e0, e7], e2, e5, e8,
+    by rw [e10, e9, e4, e3]⟩
   · simp only [termTailPre_eq, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · trivial
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact e0
     · exact e1
-    · exact e2
+    · trivial
     · exact e3
+    · exact e4
     · trivial
-    · exact e5
-    · exact e6
+    · trivial
     · exact e7'
-    · exact e8
-    · trivial
+    · exact l8
+    · exact e9
     · exact e10
-    · exact l11
-    · exact e12
-    · exact e13
-    · exact e14
-    · exact e15
-    · trivial
-    · exact e17
-    · trivial
-    · exact e19'
-    · exact l20
-    · exact e21
-    · exact e22
-    · show σ (.n (val% «check_opening_terminal» "s29#3")) + σ (.n (val% «check_opening_terminal» "sumcheck_target")) = 0
+    · show σ (.n (val% «check_opening_terminal» "s26#3")) + σ (.n (val% «check_opening_terminal» "sumcheck_target")) = 0
       rw [hfin]; exact e_add_self _
   · simp only [termTailPre_eq, List.filterMap_cons, Stmt.loadS, List.filterMap_nil,
       List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl
-    · refine ⟨b0 + 105 + (τ + 6), ?_, ach⟩
-      show (σ (.n (val% «check_opening_terminal» "inner_sum@135~0"))).limb 0 * addressOfIndex 6 = _
-      rw [e10, e0, e7, ofK_addr_mul_gen_pow, Main.addr_ofK, Nat.add_assoc]
-    · refine ⟨b0 + 146 + n, ?_, aod⟩
-      show (σ (.n (val% «check_opening_terminal» "s29#0"))).limb 0 * addressOfIndex 0 = _
-      rw [e19', e16, e19, ofK_addr_mul_gen_pow, Main.addr_ofK, Nat.add_zero]
+    subst hq
+    refine ⟨b0 + 105 + n, ?_, aod⟩
+    show (σ (.n (val% «check_opening_terminal» "s26#0"))).limb 0 * addressOfIndex 0 = _
+    rw [e7', e5, e19, ofK_addr_mul_gen_pow, Main.addr_ofK, Nat.add_zero]
 
 end
 end LeanVM.Guest.B1.VerifySub

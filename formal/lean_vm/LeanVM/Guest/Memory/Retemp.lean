@@ -74,6 +74,12 @@ theorem atom_holds_congr : ∀ (a : Atom), (∀ v ∈ atomUses a ++ atomTmps a, 
       have ho : outs.map σ' = outs.map σ :=
         List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
       simp only [Atom.Holds, hi, ho]
+  | .keccakMode ins outs mode, h => by
+      have hi : ins.map σ' = ins.map σ :=
+        List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
+      have ho : outs.map σ' = outs.map σ :=
+        List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
+      simp only [Atom.Holds, hi, ho]
   | .frameAddr p run, h => by
       have hp := h p (by simp [atomUses])
       have hr : ∀ (k : ℕ) (hk : k < run.length), σ' run[k] = σ run[k] := fun k hk =>
@@ -105,6 +111,7 @@ theorem atom_holds_agree : ∀ (a : Atom), a.Holds rd0 σ →
   | .assertNe .., h, _ => h
   | .assertInK .., h, _ => h
   | .keccak .., h, _ => h
+  | .keccakMode .., h, _ => h
   | .hint _, h, _ => h
 
 /-- **An atom's temporary reads**: a range check's two and a touch's one, each temporary with
@@ -200,7 +207,7 @@ def EvAgree (σ σ' : Val) (es : List Ev) : Prop := ∀ e ∈ es, ∀ v ∈ e.us
 
 theorem allocs_congr {es : List Ev} (h : EvAgree σ σ' es) : allocs σ' es = allocs σ es := by
   refine filterMap_congr' fun e he => ?_
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
     try rfl
   rename_i d s
   simp only [Ev.alloc?, h _ he s (by simp [Ev.uses, atomUses, hintUses])]
@@ -209,7 +216,7 @@ theorem allocDsts_congr {es : List Ev} (h : EvAgree σ σ' es) :
     (allocDsts es).map σ' = (allocDsts es).map σ := by
   refine List.map_congr_left fun d hd => ?_
   obtain ⟨e, he, hed⟩ := List.mem_filterMap.mp hd
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
     simp only [Ev.allocDst?, reduceCtorEq, Option.some.injEq] at hed
   · subst hed; exact h _ he _ (by simp [Ev.uses, atomUses, hintUses])
   · subst hed; exact h _ he _ (by simp [Ev.uses, atomUses, hintUses])
@@ -217,7 +224,7 @@ theorem allocDsts_congr {es : List Ev} (h : EvAgree σ σ' es) :
 theorem addrs_congr {es : List Ev} (h : EvAgree σ σ' es) : ∀ q ∈ addrs es, σ' q.1 = σ q.1 := by
   intro q hq
   obtain ⟨e, he, heq⟩ := List.mem_filterMap.mp hq
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨p, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨p, _ | ⟨r, rs⟩⟩ | _ | _⟩ | _ | _ | _ <;>
     simp only [Ev.addr?, reduceCtorEq, Option.some.injEq] at heq
   subst heq
   exact h _ he p (by simp [Ev.uses, atomUses])
@@ -741,6 +748,7 @@ theorem readsAs_nuRead (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).i
         | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
         | assertInK _ _ => exact (List.not_mem_nil hq).elim
         | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
+        | keccakMode _ _ _ => exact (List.not_mem_nil hq).elim
         | hint _ => exact (List.not_mem_nil hq).elim
       · have hmem : Ev.atom a ∈ (Tree.node f σ [] []).events P := by
           show Ev.atom _ ∈ (Tree.node f σ bufs kids).events P

@@ -177,6 +177,7 @@ noncomputable def atomS (q : SQ) (cl : Core.V → ℕ) (s : Site) (st' : St) (a 
       (nm q cl k no (nm q cl y no (nm q cl x no c))))
     (fun x y q cl _ _ c ↦ nm q cl y no (nm q cl x no c))
     (fun ins outs _ _ q cl _ _ c ↦ nmL q cl outs (nmL q cl ins c))
+    (fun ins outs _ q cl _ _ c ↦ nmL q cl outs (nmL q cl ins c))
     (fun p run q cl _ _ c ↦ andOk (ShareW.listedA q.F (.frameAddr p run)) (nmL q cl (p :: run) c))
     (fun h q cl _ _ c ↦ nmL q cl h.vals c)
     (fun t p q cl _ _ c ↦ andOk (ShareW.listedA q.F (.touch t p)) (nm q cl p no c))

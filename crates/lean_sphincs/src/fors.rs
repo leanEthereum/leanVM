@@ -1,10 +1,8 @@
 //! The few-time signature: FORS (FIPS 205 §8).
 //!
-//! The instance of bottom leaf `idx` has `FORS_TREES` trees of height
-//! `FORS_HEIGHT`, whose leaves hash secrets derived from `SK.seed`. The message
-//! digest picks a leaf in every tree, and the signature reveals its secret and
-//! its path. The FORS public key is `T_k` over the trees' roots, which the bottom
-//! one-time key signs.
+//! The instance under bottom key `K` (layer 0, its tree and leaf) has `FORS_TREES` trees of height `FORS_HEIGHT`,
+//! whose leaves hash secrets derived from `SK.seed`. The message digest picks a leaf in every tree, and the signature
+//! reveals its secret and its path. The FORS public key is `T_k` over the trees' roots, which `K` signs.
 
 use crate::*;
 
@@ -20,59 +18,66 @@ impl ForsTreeOpening {
     pub fn secret(&self) -> &Digest {
         &self.secret
     }
+
+    /// The authentication path, from the leaf up.
+    pub fn path(&self) -> &[Digest; FORS_HEIGHT] {
+        &self.path
+    }
 }
 
 pub(crate) type ForsOpening = [ForsTreeOpening; FORS_TREES];
 
-/// Instance `idx`'s address of type `t`: the bottom key's tree, and its leaf as
-/// the key pair.
-fn fors_adrs(idx: u64, t: u32) -> Adrs {
-    OtsKey::of_index(0, idx).adrs(t)
+/// The address of node `i` at height `z` of tree `c`, height 0 the leaves:
+/// `ADRSc(0, tree, FORS_TREE, leaf, z, c 2^(a - z) + i)`.
+pub fn fors_adrs(key: &OtsKey, c: usize, z: usize, i: u32) -> Adrs {
+    debug_assert!(key.layer == 0 && z <= FORS_HEIGHT && i < 1 << (FORS_HEIGHT - z));
+    key.adrs(ADRS_FORS_TREE, z as u32, ((c as u32) << (FORS_HEIGHT - z)) | i)
 }
 
-/// Node `j` at height `z` of tree `c`: its tree index counts across the trees.
-fn fors_node_adrs(idx: u64, c: usize, z: usize, j: usize) -> Adrs {
-    fors_adrs(idx, FORS_TREE)
-        .with_tree_height(z as u32)
-        .with_tree_index(((c << (FORS_HEIGHT - z)) + j) as u32)
+/// `fors_skGen`: the `2^a` leaf secrets of tree `c`, SHAKE256 of `P | ADRSc(0, tree, FORS_PRF, leaf, 0, c 2^a) |
+/// SK.seed`, read to `2^a n` bytes.
+#[cfg(feature = "std")]
+fn fors_secrets(sk: &ExpandedKey, key: &OtsKey, c: usize) -> Vec<Digest> {
+    let mut out = vec![[0; N]; 1 << FORS_HEIGHT];
+    secrets(
+        &sk.pk_seed,
+        &sk.sk_seed,
+        &key.adrs(ADRS_FORS_PRF, 0, (c as u32) << FORS_HEIGHT),
+        &mut out,
+    );
+    out
 }
 
-/// `fors_skGen`: the secret of leaf `s` of tree `c`.
-fn fors_secret(sk: &ExpandedKey, idx: u64, c: usize, s: usize) -> Digest {
-    let adrs = fors_adrs(idx, FORS_PRF).with_tree_index(((c << FORS_HEIGHT) + s) as u32);
-    prf(&sk.pk_seed, &sk.sk_seed, &adrs)
+/// Leaf `i` of tree `c`: `Th` of its secret.
+pub fn fors_leaf(pk_seed: &PkSeed, key: &OtsKey, c: usize, i: u32, secret: &Digest) -> Digest {
+    th(pk_seed, &fors_adrs(key, c, 0, i), secret)
 }
 
-/// Leaf `s` of tree `c`: `F` of its secret.
-fn fors_leaf(pk_seed: &PkSeed, idx: u64, c: usize, s: usize, secret: &Digest) -> Digest {
-    th(pk_seed, &fors_node_adrs(idx, c, 0, s), secret)
+/// Node `i` at height `z` of tree `c`, from its two children.
+pub fn fors_node(pk_seed: &PkSeed, key: &OtsKey, c: usize, z: usize, i: u32, children: &[Digest; 2]) -> Digest {
+    th_digests(pk_seed, &fors_adrs(key, c, z, i), children)
 }
 
-/// Node `j` at height `z` of tree `c`, from its two children.
-fn fors_node(pk_seed: &PkSeed, idx: u64, c: usize, z: usize, j: usize, children: &[Digest; 2]) -> Digest {
-    th_digests(pk_seed, &fors_node_adrs(idx, c, z, j), children)
-}
-
-/// `T_k` over the roots: the FORS public key.
-fn fors_key(pk_seed: &PkSeed, idx: u64, roots: &[Digest; FORS_TREES]) -> Digest {
-    th_digests(pk_seed, &fors_adrs(idx, FORS_ROOTS), roots)
+/// The FORS public key: `Th(P, ADRSc(0, tree, FORS_ROOTS, leaf), r_0 | ... | r_{k-1})`.
+pub fn fors_pk(pk_seed: &PkSeed, key: &OtsKey, roots: &[Digest; FORS_TREES]) -> Digest {
+    th_digests(pk_seed, &key.adrs(ADRS_FORS_ROOTS, 0, 0), roots)
 }
 
 /// `fors_sign` and the public key it opens, each tree being built once: the key
-/// of instance `idx`, and its opening at `leaves`.
+/// of the instance under `key`, and its opening at `leaves`.
 #[cfg(feature = "std")]
-pub(crate) fn fors_open(sk: &ExpandedKey, idx: u64, leaves: &[usize; FORS_TREES]) -> (Digest, ForsOpening) {
+pub(crate) fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TREES]) -> (Digest, ForsOpening) {
     let pk_seed = &sk.pk_seed;
     let trees: Vec<_> = (0..FORS_TREES)
         .map(|c| {
-            let secrets: Vec<Digest> = (0..1 << FORS_HEIGHT).map(|s| fors_secret(sk, idx, c, s)).collect();
+            let secrets = fors_secrets(sk, key, c);
             let leaf_hashes = secrets
                 .iter()
                 .enumerate()
-                .map(|(s, secret)| fors_leaf(pk_seed, idx, c, s, secret))
+                .map(|(i, secret)| fors_leaf(pk_seed, key, c, i as u32, secret))
                 .collect();
-            let levels = merkle_levels(leaf_hashes, FORS_HEIGHT, |z, j, pair| {
-                fors_node(pk_seed, idx, c, z, j, pair)
+            let levels = merkle_levels(leaf_hashes, FORS_HEIGHT, |z, i, pair| {
+                fors_node(pk_seed, key, c, z, i as u32, pair)
             });
             let s = leaves[c];
             let opening = ForsTreeOpening {
@@ -83,24 +88,17 @@ pub(crate) fn fors_open(sk: &ExpandedKey, idx: u64, leaves: &[usize; FORS_TREES]
         })
         .collect();
     let roots = core::array::from_fn(|c| trees[c].0);
-    (fors_key(pk_seed, idx, &roots), core::array::from_fn(|c| trees[c].1))
+    (fors_pk(pk_seed, key, &roots), core::array::from_fn(|c| trees[c].1))
 }
 
-/// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`, showing
-/// `visit` the two children of every node on the way up.
-pub fn fors_recover(
-    pk_seed: &PkSeed,
-    idx: u64,
-    leaves: &[usize; FORS_TREES],
-    opening: &ForsOpening,
-    mut visit: impl FnMut(&[Digest; 2]),
-) -> Digest {
+/// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`.
+pub fn fors_recover(pk_seed: &PkSeed, key: &OtsKey, leaves: &[usize; FORS_TREES], opening: &ForsOpening) -> Digest {
     let roots = core::array::from_fn(|c| {
         let (s, tree) = (leaves[c], &opening[c]);
-        let leaf = fors_leaf(pk_seed, idx, c, s, &tree.secret);
-        keccak256::path_fold(leaf, s, &tree.path, &mut visit, |z, j, pair| {
-            fors_node(pk_seed, idx, c, z, j, pair)
+        let leaf = fors_leaf(pk_seed, key, c, s as u32, &tree.secret);
+        keccak256::path_fold(leaf, s, &tree.path, |z, i, pair| {
+            fors_node(pk_seed, key, c, z, i as u32, pair)
         })
     });
-    fors_key(pk_seed, idx, &roots)
+    fors_pk(pk_seed, key, &roots)
 }

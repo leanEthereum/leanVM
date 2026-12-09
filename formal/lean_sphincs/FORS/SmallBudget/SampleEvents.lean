@@ -50,14 +50,14 @@ attribute [local instance] Classical.propDecidable
 
 /-! ### The weighted baseline as a rational threshold -/
 
-/-- Rational form of the weighted baseline at budget `qb`: `(2 (2^128 - qb) + 1) / 2^256`. -/
-def betaWQ (qb : ℕ) : ℚ := (2 * ((2 : ℚ) ^ 128 - qb) + 1) / 2 ^ 256
+/-- Rational form of the weighted baseline at budget `qb`: `(2 (2^144 - qb) + 1) / 2^288`. -/
+def betaWQ (qb : ℕ) : ℚ := (2 * ((2 : ℚ) ^ 144 - qb) + 1) / 2 ^ 288
 
 theorem baselineW_eq_betaWQ (q : ℕ) : HiddenDebt.baselineW q = ENNReal.ofReal (betaWQ q : ℝ) := by
   unfold HiddenDebt.baselineW HiddenDebt.spaceReal betaWQ
   congr 1
   push_cast
-  ring
+  rw [show (2 : ℝ) ^ 288 = ((2 : ℝ) ^ 144) ^ 2 by rw [← pow_mul]]
 
 /-- The weighted baseline at budget `q` is at least the rational threshold at any `qb ≥ q`. -/
 theorem baselineW_ge (q qb : ℕ) (hq : q ≤ qb) :
@@ -67,7 +67,7 @@ theorem baselineW_ge (q qb : ℕ) (hq : q ≤ qb) :
   unfold betaWQ
   push_cast
   have h : (q : ℝ) ≤ qb := by exact_mod_cast hq
-  have h2 : (0 : ℝ) < 2 ^ 256 := by positivity
+  have h2 : (0 : ℝ) < 2 ^ 288 := by positivity
   rw [div_le_div_iff_of_pos_right h2]
   linarith
 
@@ -145,7 +145,7 @@ end
 
 /-! FORS split-bound covers at the survival-weighted baseline `baselineW` (thresholds `betaWQ`): a
 successful cover check bounds the large-route term at every budget it covers, and a chain of covers
-(`checkCovers`) reaches every budget below `2^127`. -/
+(`checkCovers`) reaches every budget below `2^143`. -/
 
 open ENNReal NNReal
 
@@ -171,13 +171,13 @@ def scanMb (H b : ℕ) : ℕ := 2 ^ (H - b)
 /-- The cap on the landed pairs at heights `H`, `b` and budget `q`. -/
 def lmaxB (H b q : ℕ) : ℕ := 65 * ((q + 64 * scanMb H b - 1) / (64 * scanMb H b)) + 2 ^ 15
 
-/-- The identity mass of a group, times `2^128`, at heights `H`, `b` and budget `q`. -/
-def denB (H b q : ℕ) : ℕ := 2 ^ 128 - (q + 2 ^ 32 + (scanMb H b - 1) * lmaxB H b q)
+/-- The identity mass of a group, times `2^144`, at heights `H`, `b` and budget `q`. -/
+def denB (H b q : ℕ) : ℕ := 2 ^ 144 - (q + 2 ^ 32 + (scanMb H b - 1) * lmaxB H b q)
 
 /-- The scan coin is fair up to the budget `qtop`, and the table rate covers the signatures and the
 creations of the scan signer (`(2 − landing) q / denB` per unit) at every budget `q ≤ qtop`. -/
 def checkRate (H b N qtop : ℕ) (t : PoisT) : Bool :=
-  decide (qtop + 2 ^ 32 + (scanMb H b - 1) * lmaxB H b qtop + (2 * scanMb H b - 1) ≤ 2 ^ 128) &&
+  decide (qtop + 2 ^ 32 + (scanMb H b - 1) * lmaxB H b qtop + (2 * scanMb H b - 1) ≤ 2 ^ 144) &&
     decide ((N : ℚ) / 2 ^ b + ((2 * scanMb H b - 1 : ℕ) : ℚ) * qtop / (scanMb H b * denB H b qtop * 2 ^ b) ≤ t.mu)
 
 /-- The check of one entry, with the keygen credit `K`. -/
@@ -185,11 +185,11 @@ def checkEntryF (K N : ℕ) (opts : List Opt) (e : EntryF) : Bool :=
   match opts[e.2.2]? with
   | none => false
   | some o =>
-      decide (2 * e.2.1 ≤ 2 ^ 128) && decide (o.cthr ≤ ForsPotential.betaWQ e.2.1) &&
-        decide ((e.2.1 : ℚ) * o.B + ((e.2.1 : ℚ) + K + N) / 2 ^ 200 ≤
-          ((e.1 : ℚ) / 2 ^ 128) ^ 2 + (K : ℚ) / 2 ^ 127)
+      decide (2 * e.2.1 ≤ 2 ^ 144) && decide (o.cthr ≤ ForsPotential.betaWQ e.2.1) &&
+        decide ((e.2.1 : ℚ) * o.B + ((e.2.1 : ℚ) + K + N) / 2 ^ 216 ≤
+          ((e.1 : ℚ) / 2 ^ 144) ^ 2 + (K : ℚ) / 2 ^ 143)
 
-/-- Consecutive entries cover `[last, 2^127]`. -/
+/-- Consecutive entries cover `[last, 2^143]`. -/
 def chainF (K N qtop : ℕ) (opts : List Opt) : ℕ → List EntryF → Bool
   | last, [] => decide (qtop < last)
   | last, e :: rest => decide (e.1 ≤ last) && checkEntryF K N opts e && chainF K N qtop opts (e.2.1 + 1) rest
@@ -214,9 +214,9 @@ theorem chainF_sound (K N qtop : ℕ) (opts : List Opt) : ∀ (cover : List Entr
         exact ⟨e', List.mem_cons_of_mem _ he', h1, h2, h3⟩
 
 theorem checkEntryF_sound {K N : ℕ} {opts : List Opt} {e : EntryF} (h : checkEntryF K N opts e = true) :
-    ∃ o ∈ opts, 2 * e.2.1 ≤ 2 ^ 128 ∧ o.cthr ≤ ForsPotential.betaWQ e.2.1 ∧
-      (e.2.1 : ℚ) * o.B + ((e.2.1 : ℚ) + K + N) / 2 ^ 200 ≤
-        ((e.1 : ℚ) / 2 ^ 128) ^ 2 + (K : ℚ) / 2 ^ 127 := by
+    ∃ o ∈ opts, 2 * e.2.1 ≤ 2 ^ 144 ∧ o.cthr ≤ ForsPotential.betaWQ e.2.1 ∧
+      (e.2.1 : ℚ) * o.B + ((e.2.1 : ℚ) + K + N) / 2 ^ 216 ≤
+        ((e.1 : ℚ) / 2 ^ 144) ^ 2 + (K : ℚ) / 2 ^ 143 := by
   unfold checkEntryF at h
   rcases hget : opts[e.2.2]? with _ | o
   · rw [hget] at h; exact absurd h (by simp)
@@ -236,7 +236,7 @@ theorem denB_eq (H b : ℕ) (hH : totalHeight = H) (hb : subtreeHeight = b) (q :
 /-- The fair-rate condition of the scan coin at every budget of a checked table. -/
 theorem fair_of_rate (H b N qtop : ℕ) (t : PoisT) (ht : checkRate H b N qtop t = true)
     (hH : totalHeight = H) (hb : subtreeHeight = b)
-    (q : ℕ) (hq : q ≤ qtop) : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128 := by
+    (q : ℕ) (hq : q ≤ qtop) : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 144 := by
   simp only [checkRate, Bool.and_eq_true, decide_eq_true_eq] at ht
   have h := ht.1
   rw [scanMb_eq H b hH hb, lmaxB_eq H b hH hb] at h
@@ -303,22 +303,22 @@ theorem bound_of_entryF (H b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (
     (hqb : q ≤ e.2.1) (hqt : q ≤ qtop) :
     (1 - HiddenDebt.budget 0 q) + (q : ℝ≥0∞) * ForsPotential.startExcessO (wbarOf q) (HiddenDebt.baselineW q) q +
         ((q + Prefix.keygenHashCost + signatureLimit : ℕ) : ℝ≥0∞) *
-          (2 : ℝ≥0∞)⁻¹ ^ 200 ≤
-      ((q + Prefix.keygenHashCost : ℕ) : ℝ≥0∞) / 2 ^ 127 := by
+          (2 : ℝ≥0∞)⁻¹ ^ 216 ≤
+      ((q + Prefix.keygenHashCost : ℕ) : ℝ≥0∞) / 2 ^ 143 := by
   obtain ⟨o, ho, hqb2, hcthr, hmain⟩ := checkEntryF_sound he
   obtain ⟨qa, qb, j⟩ := e
   dsimp only at hqa hqb hqb2 hcthr hmain
   have hoc := hopts o ho
-  have hq127 : q ≤ 2 ^ 127 := by
-    have : (2 : ℕ) ^ 128 = 2 * 2 ^ 127 := by norm_num
+  have hq127 : q ≤ 2 ^ 143 := by
+    have : (2 : ℕ) ^ 144 = 2 * 2 ^ 143 := by norm_num
     omega
   have hB0 : (0 : ℝ) ≤ (o.B : ℝ) := by exact_mod_cast opt_B_nonneg hoc
   have hβc : ENNReal.ofReal (o.cthr : ℝ) ≤ HiddenDebt.baselineW q :=
     le_trans (ENNReal.ofReal_le_ofReal (by exact_mod_cast hcthr)) (ForsPotential.baselineW_ge q qb hqb)
   have hH : ForsPotential.startExcessO (wbarOf q) (HiddenDebt.baselineW q) q ≤ ENNReal.ofReal (o.B : ℝ) :=
     startExcessO_le_opt H b k a N qtop t o hr ht hoc hH hb hk ha hN q hqt _ hβc
-  have hmainR : (qb : ℝ) * (o.B : ℝ) * ((1 / 2 : ℝ) / (1 - 1 / 2)) + ((qb : ℝ) + (K : ℝ) + N) / 2 ^ 200 ≤
-      ((qa : ℝ) / 2 ^ 128) ^ 2 + (K : ℝ) / 2 ^ 127 := by
+  have hmainR : (qb : ℝ) * (o.B : ℝ) * ((1 / 2 : ℝ) / (1 - 1 / 2)) + ((qb : ℝ) + (K : ℝ) + N) / 2 ^ 216 ≤
+      ((qa : ℝ) / 2 ^ 144) ^ 2 + (K : ℝ) / 2 ^ 143 := by
     have := (Rat.cast_le (K := ℝ)).mpr hmain
     push_cast at this
     norm_num
@@ -329,18 +329,18 @@ theorem bound_of_entryF (H b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (
   rw [mul_one] at hfinal
   rw [hK, hN]
   have hbud : 1 - HiddenDebt.budget 0 q =
-      ENNReal.ofReal (1 - (((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0)) ^ 2) := by
+      ENNReal.ofReal (1 - (((2 : ℝ) ^ 144 - 0 - q) / ((2 : ℝ) ^ 144 - 0)) ^ 2) := by
     unfold HiddenDebt.budget HiddenDebt.spaceReal
     rw [Nat.cast_zero, ← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ (sq_nonneg _)]
-  have hslackE : ((q + K + N : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 =
-      ENNReal.ofReal (((q : ℝ) + K + N) / 2 ^ 200) := by
+  have hslackE : ((q + K + N : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216 =
+      ENNReal.ofReal (((q : ℝ) + K + N) / 2 ^ 216) := by
     rw [div_eq_mul_inv, ENNReal.ofReal_mul (by positivity), ← inv_pow, ENNReal.ofReal_pow (by norm_num),
       ENNReal.ofReal_inv_of_pos (by norm_num), ENNReal.ofReal_ofNat]
     congr 1
     rw [← ENNReal.ofReal_natCast]
     push_cast
     rfl
-  have hrhs : ((q + K : ℕ) : ℝ≥0∞) / 2 ^ 127 = ENNReal.ofReal (((q : ℝ) + K) / 2 ^ 127) := by
+  have hrhs : ((q + K : ℕ) : ℝ≥0∞) / 2 ^ 143 = ENNReal.ofReal (((q : ℝ) + K) / 2 ^ 143) := by
     rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
     congr 1
     rw [← ENNReal.ofReal_natCast]
@@ -348,24 +348,24 @@ theorem bound_of_entryF (H b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (
     rfl
   have hqE : (q : ℝ≥0∞) * ENNReal.ofReal (o.B : ℝ) = ENNReal.ofReal ((q : ℝ) * (o.B : ℝ)) := by
     rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
-  have hbud0 : 0 ≤ 1 - (((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0)) ^ 2 := by
-    have hq' : (q : ℝ) ≤ 2 ^ 127 := by exact_mod_cast hq127
-    have h0 : 0 ≤ ((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0) := by
-      apply div_nonneg <;> linarith [show (2 : ℝ) ^ 128 = 2 * 2 ^ 127 by norm_num, show (0 : ℝ) ≤ q from Nat.cast_nonneg _]
-    have h1 : ((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0) ≤ 1 := by
+  have hbud0 : 0 ≤ 1 - (((2 : ℝ) ^ 144 - 0 - q) / ((2 : ℝ) ^ 144 - 0)) ^ 2 := by
+    have hq' : (q : ℝ) ≤ 2 ^ 143 := by exact_mod_cast hq127
+    have h0 : 0 ≤ ((2 : ℝ) ^ 144 - 0 - q) / ((2 : ℝ) ^ 144 - 0) := by
+      apply div_nonneg <;> linarith [show (2 : ℝ) ^ 144 = 2 * 2 ^ 143 by norm_num, show (0 : ℝ) ≤ q from Nat.cast_nonneg _]
+    have h1 : ((2 : ℝ) ^ 144 - 0 - q) / ((2 : ℝ) ^ 144 - 0) ≤ 1 := by
       rw [div_le_one (by norm_num)]; linarith [show (0 : ℝ) ≤ q from Nat.cast_nonneg _]
     exact sub_nonneg.2 (pow_le_one₀ h0 h1)
   calc 1 - HiddenDebt.budget 0 q + (q : ℝ≥0∞) * ForsPotential.startExcessO (wbarOf q) (HiddenDebt.baselineW q) q +
-        ((q + K + N : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200
-      ≤ ENNReal.ofReal (1 - (((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0)) ^ 2) +
+        ((q + K + N : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216
+      ≤ ENNReal.ofReal (1 - (((2 : ℝ) ^ 144 - 0 - q) / ((2 : ℝ) ^ 144 - 0)) ^ 2) +
           ENNReal.ofReal ((q : ℝ) * (o.B : ℝ)) +
-          ENNReal.ofReal (((q : ℝ) + K + N) / 2 ^ 200) := by
+          ENNReal.ofReal (((q : ℝ) + K + N) / 2 ^ 216) := by
         rw [hbud, hslackE, ← hqE]
         gcongr
-    _ = ENNReal.ofReal ((1 - (((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0)) ^ 2) +
-          (q : ℝ) * (o.B : ℝ) + ((q : ℝ) + K + N) / 2 ^ 200) := by
+    _ = ENNReal.ofReal ((1 - (((2 : ℝ) ^ 144 - 0 - q) / ((2 : ℝ) ^ 144 - 0)) ^ 2) +
+          (q : ℝ) * (o.B : ℝ) + ((q : ℝ) + K + N) / 2 ^ 216) := by
         rw [ENNReal.ofReal_add (by positivity) (by positivity), ENNReal.ofReal_add hbud0 (by positivity)]
-    _ ≤ ENNReal.ofReal (((q : ℝ) + K) / 2 ^ 127) := ENNReal.ofReal_le_ofReal hfinal
+    _ ≤ ENNReal.ofReal (((q : ℝ) + K) / 2 ^ 143) := ENNReal.ofReal_le_ofReal hfinal
     _ = _ := hrhs.symm
 
 /-- **The one-coin FORS H-term bound at the weighted baseline from a cover certificate**, for every
@@ -378,8 +378,8 @@ theorem h0W_bound_of_cover (H b k a K N qstart : ℕ) (cover : CoverW)
     (1 - HiddenDebt.budget 0 q') +
         (q' : ℝ≥0∞) * ForsPotential.startExcessO (wbarOf q') (HiddenDebt.baselineW q') q' +
         ((q' + Prefix.keygenHashCost + signatureLimit : ℕ) : ℝ≥0∞) *
-          (2 : ℝ≥0∞)⁻¹ ^ 200 ≤
-      ((q' + Prefix.keygenHashCost : ℕ) : ℝ≥0∞) / 2 ^ 127 := by
+          (2 : ℝ≥0∞)⁻¹ ^ 216 ≤
+      ((q' + Prefix.keygenHashCost : ℕ) : ℝ≥0∞) / 2 ^ 143 := by
   simp only [checkCoverW, Bool.and_eq_true, List.all_eq_true] at hcov
   obtain ⟨⟨⟨hr, ht⟩, hopts⟩, hchain⟩ := hcov
   obtain ⟨e, -, h1, h2, h3⟩ := chainF_sound K N cover.qtop cover.opts cover.entries qstart hchain q' hq0 hq
@@ -390,20 +390,20 @@ theorem h0W_bound_of_cover (H b k a K N qstart : ℕ) (cover : CoverW)
 theorem fair_of_cover (H b k a K N qstart : ℕ) (cover : CoverW)
     (hcov : checkCoverW H b k a K N qstart cover = true)
     (hH : totalHeight = H) (hb : subtreeHeight = b) (q' : ℕ) (hq : q' ≤ cover.qtop) :
-    q' + 2 ^ 32 + (scanM - 1) * LmaxOf q' + (2 * scanM - 1) ≤ 2 ^ 128 := by
+    q' + 2 ^ 32 + (scanM - 1) * LmaxOf q' + (2 * scanM - 1) ≤ 2 ^ 144 := by
   simp only [checkCoverW, Bool.and_eq_true, List.all_eq_true] at hcov
   exact fair_of_rate H b N cover.qtop cover.tab hcov.1.1.1 hH hb q' hq
 
 /-- A chain of covers of the large budgets, ending once every budget `q'` with
-`q' + keygenCost < 2^127` is covered. -/
+`q' + keygenCost < 2^143` is covered. -/
 def checkCovers (H b k a K N : ℕ) : ℕ → List CoverW → Bool
-  | qstart, [] => decide (2 ^ 127 ≤ qstart + K)
+  | qstart, [] => decide (2 ^ 143 ≤ qstart + K)
   | qstart, c :: covers => checkCoverW H b k a K N qstart c && checkCovers H b k a K N (c.qtop + 1) covers
 
-/-- Every budget from `qstart` on with `q' + keygenCost < 2^127` lies in a checked cover of the
+/-- Every budget from `qstart` on with `q' + keygenCost < 2^143` lies in a checked cover of the
 chain. -/
 theorem checkCovers_sound (H b k a K N : ℕ) : ∀ (covers : List CoverW) (qstart : ℕ),
-    checkCovers H b k a K N qstart covers = true → ∀ q', qstart ≤ q' → q' + K < 2 ^ 127 →
+    checkCovers H b k a K N qstart covers = true → ∀ q', qstart ≤ q' → q' + K < 2 ^ 143 →
       ∃ c ∈ covers, ∃ qs, checkCoverW H b k a K N qs c = true ∧ qs ≤ q' ∧ q' ≤ c.qtop
   | [], qstart, h, q', h0, h1 => by
       simp only [checkCovers, decide_eq_true_eq] at h
@@ -968,7 +968,7 @@ end
 /-! **Recorded contact weights with coefficients.** The sum `Σ_f [recorded] g(f) cw(f)` over FORS
 leaf queries, for any coefficients `g`, keeps its mean through an exposure and through every
 ordinary query, except that a fresh FORS leaf query at an unexposed read coordinate adds at most
-`2^-128` times its coefficient. -/
+`2^-144` times its coefficient. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -1170,7 +1170,7 @@ theorem not_recd_of_fresh {s : St} (hgc : ForsPotential.GuessCached M s) {f : FI
 
 include hMp hMi in
 /-- **One ordinary query.** The recorded contact weights keep their mean, except that a fresh FORS
-leaf query at an unexposed read coordinate adds `2^-128` times its coefficient. -/
+leaf query at an unexposed read coordinate adds `2^-144` times its coefficient. -/
 theorem wsum_ordinary {s : St} (hinv : K.Inv s) (hgc : ForsPotential.GuessCached M s) (x : HashInput)
     (g : FIn → ℝ≥0∞) (C : ℝ≥0∞) (hC : ∀ f : FIn, x = f.input K.p → s.known f.inC = none → g f ≤ C) :
     ∑' r, Pr{let y ← ordinaryStep M x s.known s}[y = r] * K.wsum g r.2 ≤
@@ -1856,7 +1856,7 @@ at a revealed secret, or a near cover with a recorded contact, against a
 completed table, has probability at most the weighted recorded contacts with their coefficients: a
 contact has the chance of its weight, settled contacts pay one, and a near cover makes the capped
 near potential one. Through the whole game the event is paid by the start potential and
-`2^-128 (N rate) + payB` per FORS leaf query. -/
+`2^-144 (N rate) + payB` per FORS leaf query. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -2386,17 +2386,17 @@ end
 @[expose] public section
 
 /-! **The FORS contact potential (A4).** A recorded FORS leaf query is a contact with weight
-`cw` (one if decided, `2^-128` while its written coordinate is unexposed). It is *settled*
+`cw` (one if decided, `2^-144` while its written coordinate is unexposed). It is *settled*
 once a reveal opens its secret: the contact then pays one. An unsettled contact pays
 its coefficient: the reveal rate of the remaining signatures, the coin part (the mass off the identity
 of the groups of the live messages and the creation rate of the remaining budget), and the capped
 near potential. The potential
 
-  `Ψ = Σ_{recorded} cw · (settled ? 1 : sig + coin + min(1, potN(y))) + y 2^-128 coin +
-      κ 2^-128 Σ_{j < y} potN(j) + lam Lmax (live landed pairs) y`
+  `Ψ = Σ_{recorded} cw · (settled ? 1 : sig + coin + min(1, potN(y))) + y 2^-144 coin +
+      κ 2^-144 Σ_{j < y} potN(j) + lam Lmax (live landed pairs) y`
 
 pays, at the end, a recorded contact at a revealed secret, or a near cover with a
-recorded contact; a FORS leaf query costs `2^-128 (N rate + 1 - κ)`. -/
+recorded contact; a FORS leaf query costs `2^-144 (N rate + 1 - κ)`. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -2456,7 +2456,7 @@ noncomputable def gA (R : List Coordinate) (C : ℝ≥0∞) (f : FIn) : ℝ≥0�
 /-- The reveal rate of the remaining signatures. -/
 noncomputable def sigRiskF (L : QueryLog SigningSpec) : ℝ≥0∞ := ((signatureLimit - L.length : ℕ) : ℝ≥0∞) * revRate
 
-/-- The creation rate of the scan signer: `(2 − landing)/2^128` per query. -/
+/-- The creation rate of the scan signer: `(2 − landing)/2^144` per query. -/
 noncomputable def rateS : ℝ≥0∞ := (Fintype.card Randomness : ℝ≥0∞)⁻¹ * ((1 - landing) + 1)
 
 /-- **The mass off the identity of the group of a message**: the mean over the starts of the walk
@@ -2604,7 +2604,7 @@ theorem offMass_withPair_other (s : State) (p : Pair) (u : DigestCall → HashOu
   rw [stOf_withPair_other s p u hm]
 
 /-- **A new pair, the mass off the identity of its message.** In the mean it grows by at most the
-creation rate `(2 − landing)/2^128`. -/
+creation rate `(2 − landing)/2^144`. -/
 theorem offMass_newPair (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none) :
     pairE (fun u => offMass parameter data (withPair parameter data s p u) p.1) ≤
       offMass parameter data s p.1 + rateS := by
@@ -3112,8 +3112,8 @@ end
 /-! **One sample of the small-budget route.** On the stopped experiment with the above-word values
 exposed, a correct guess or the refined bad event of a valid finished run is a payoff event of the
 linear potential, the event of the contact bound A4 against the completed table, or a cover. The
-linear potential leaves `(ρ - 1 - x) 2^-128` per FORS leaf query unused; A4 takes
-`2^-128 (N rate + 1 - κ)` of it, which fits once `κ ≥ 2 - ρ + x + N rate`. -/
+linear potential leaves `(ρ - 1 - x) 2^-144` per FORS leaf query unused; A4 takes
+`2^-144 (N rate + 1 - κ)` of it, which fits once `κ ≥ 2 - ρ + x + N rate`. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -3237,7 +3237,7 @@ theorem revRate_eq : revRate = ENNReal.ofReal (((2 : ℝ) ^ subtreeHeight * 2 ^ 
   push_cast
   norm_num
 
-/-- One contact split between the A4 payment `(1 - κ) 2^-128` and `κ 2^-128`. -/
+/-- One contact split between the A4 payment `(1 - κ) 2^-144` and `κ 2^-144`. -/
 theorem arm_splitF (κ : ℝ) : ν ≤ ν * ENNReal.ofReal (1 - κ) + ENNReal.ofReal κ * ν :=
   calc ν = ν * ENNReal.ofReal ((1 - κ) + κ) := by rw [sub_add_cancel, ENNReal.ofReal_one, mul_one]
     _ ≤ ν * (ENNReal.ofReal (1 - κ) + ENNReal.ofReal κ) := mul_le_mul_right ENNReal.ofReal_add_le _
@@ -3247,9 +3247,9 @@ theorem arm_splitF (κ : ℝ) : ν ≤ ν * ENNReal.ofReal (1 - κ) + ENNReal.of
 theorem arm_paysF (ρ x κ : ℝ) (hκ1 : κ ≤ 1)
     (hκ : 2 - ρ + x + (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ κ) :
     ν * ((signatureLimit : ℝ≥0∞) * revRate) + ν * ENNReal.ofReal (1 - κ) ≤
-      ENNReal.ofReal ((ρ - 1 - x) / 2 ^ 128) := by
+      ENNReal.ofReal ((ρ - 1 - x) / 2 ^ 144) := by
   have hm : (0 : ℝ) ≤ (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) := by positivity
-  have hν : (0 : ℝ) ≤ ((2 : ℝ) ^ 128)⁻¹ := by positivity
+  have hν : (0 : ℝ) ≤ ((2 : ℝ) ^ 144)⁻¹ := by positivity
   have h1 : (0 : ℝ) ≤ 1 - κ := by linarith
   rw [ν_eq_ofReal, revRate_eq, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _),
     ← ENNReal.ofReal_mul hν, ← ENNReal.ofReal_mul hν, ← ENNReal.ofReal_add (mul_nonneg hν hm) (mul_nonneg hν h1)]
@@ -3290,12 +3290,12 @@ theorem start_sum_leF {wbar : ℝ≥0∞} (hw : wbar ≤ 1) (y : ℕ) (φ h : �
         exact le_trans (le_mul_of_one_le_right' one_le_two) hT
     _ = _ := by ring
 
-/-- The creation rate of the scan signer in real form: `(2 − 1/M) / 2^128`, `M = scanM`. -/
-theorem rateS_eqF : rateS = ENNReal.ofReal ((2 - 1 / (H0.scanM : ℝ)) / 2 ^ 128) := by
+/-- The creation rate of the scan signer in real form: `(2 − 1/M) / 2^144`, `M = scanM`. -/
+theorem rateS_eqF : rateS = ENNReal.ofReal ((2 - 1 / (H0.scanM : ℝ)) / 2 ^ 144) := by
   have hM : (1 : ℝ) ≤ (H0.scanM : ℝ) := by exact_mod_cast H0.scanM_pos
   have h1M : (0 : ℝ) ≤ 1 - 1 / (H0.scanM : ℝ) := by
     rw [sub_nonneg, div_le_one (by linarith)]; exact hM
-  have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 128) := by
+  have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 144) := by
     rw [GraphView.card_randomness, one_div, ENNReal.ofReal_inv_of_pos (by positivity)]
     congr 1
     rw [← ENNReal.ofReal_natCast]

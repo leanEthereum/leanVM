@@ -38,7 +38,7 @@ open LeanVM.Guest.B1.Fwd
 variable {rd : Reader} {A S W F : List Atom} {w : ℕ → E} {σ : Val} {P : ClaimVs} {o0 K : ℕ}
 
 /-- The claim of a slot value's number (`ccOV o0 j ↦ j`). -/
-def slotOf (o0 i : ℕ) : ℕ := if i = o0 then 0 else (i - o0 - 12) / 14 + 1
+def slotOf (o0 i : ℕ) : ℕ := if i = o0 then 0 else (i - o0 - 15) / 17 + 1
 
 theorem slotOf_ccOV (o0 j : ℕ) : slotOf o0 (ccOV o0 j) = j := by
   unfold slotOf ccOV
@@ -51,11 +51,11 @@ theorem w_slot (o0 : ℕ) (os : ℕ → ℕ) (j : ℕ) : slotW o0 os (ccOV o0 j)
   rw [slotW, slotOf_ccOV]
 
 /-- **The honest records**: claim `j < K`'s slot `os j` below the bound's log, its mark
-`marks · g^j` at the coverage region's slot `region · g^(os j)`, its four cells at the table. -/
+`marks · g^j` at the coverage region's slot `region · g^(os j)`, its six cells at the table. -/
 def RecMem (rd : Reader) (region limit entries marks : E) (K : ℕ) (os : ℕ → ℕ)
     (cells : List E) : Prop :=
   ∀ j < K, BelowLog limit (os j) ∧ LoadHolds rd (region * gen ^ os j) 0 (marks * gen ^ j) ∧
-    ∀ c < 4, LoadHolds rd entries (4 * os j + c) (cells.getD (4 * j + c) 0)
+    ∀ c < 6, LoadHolds rd entries (6 * os j + c) (cells.getD (6 * j + c) 0)
 
 /-- The words a range check against `g^L` reads are defined. -/
 def BoundMem (rd : Reader) (L : ℕ) : Prop := ∀ i < L, ∃ t, LoadHolds rd (gen ^ i) 0 t
@@ -90,12 +90,12 @@ theorem markC_val {j : ℕ} (hj : j ≠ 0) (h : markC F P o0 j = true)
   · exact absurd h (by simp)
 
 theorem cells_ptr {p o : V} {e : ℕ}
-    (hperm : (monoOf F 40 p).isPerm (P.entries :: List.replicate 4 o) = true)
+    (hperm : (monoOf F 40 p).isPerm (P.entries :: List.replicate 6 o) = true)
     (hF : ∀ a ∈ F, a.Holds rd σ) (ho : σ o = gen ^ e) :
-    σ p = σ P.entries * gen ^ (4 * e) := by
+    σ p = σ P.entries * gen ^ (6 * e) := by
   rw [monoPerm_sound hperm hF]
   simp only [List.map_cons, List.map_replicate, List.prod_cons, List.prod_replicate]
-  rw [ho, ← pow_mul, mul_comm e 4]
+  rw [ho, ← pow_mul, mul_comm e 6]
 
 /-- A store goes through a mark's pointer or the state's from offset `13`. -/
 theorem notS_of_ptr {stp : ℕ} (hS : ∀ a ∈ S, storesOk o0 stp a = true) {d p : V} {off : ℕ}
@@ -107,8 +107,8 @@ theorem notS_of_ptr {stp : ℕ} (hS : ∀ a ∈ S, storesOk o0 stp a = true) {d 
 
 theorem cellLd_val {stp j c e : ℕ} {v : E} (hS : ∀ a ∈ S, storesOk o0 stp a = true)
     (h : W.any (isCellLd F P o0 j c) = true) (hF : ∀ a ∈ F, a.Holds rd σ)
-    (hg : ∀ a ∈ W, Good rd S w σ a) (hc : c < 4)
-    (ho : σ (.n (ccOV o0 j)) = gen ^ e) (hv : LoadHolds rd (σ P.entries) (4 * e + c) v) :
+    (hg : ∀ a ∈ W, Good rd S w σ a) (hc : c < 6)
+    (ho : σ (.n (ccOV o0 j)) = gen ^ e) (hv : LoadHolds rd (σ P.entries) (6 * e + c) v) :
     σ (.n (ccCell o0 j c)) = v := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
   cases a <;> simp only [isCellLd, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq,
@@ -172,7 +172,7 @@ theorem sideW_holds {stp j : ℕ} {os : ℕ → ℕ} {cells : List E} {L : ℕ}
 
 theorem ccPos_zero (p0 : ℕ) : ccPos p0 0 = p0 := by simp [ccPos]
 
-theorem ccPos_succ (p0 j : ℕ) : ccPos p0 (j + 1) = p0 + 11 + 13 * j := by simp [ccPos]
+theorem ccPos_succ (p0 j : ℕ) : ccPos p0 (j + 1) = p0 + 14 + 16 * j := by simp [ccPos]
 
 theorem ccPos_mono (p0 : ℕ) {a b : ℕ} (h : a ≤ b) : ccPos p0 a ≤ ccPos p0 b := by
   rcases a with _ | a
@@ -184,10 +184,10 @@ theorem ccPos_mono (p0 : ℕ) {a b : ℕ} (h : a ≤ b) : ccPos p0 a ≤ ccPos p
     rw [ccPos_succ, ccPos_succ]; omega
 
 theorem ccPos_find {p0 i : ℕ} (h : p0 ≤ i) : ∃ j, ccPos p0 j ≤ i ∧ i < ccPos p0 (j + 1) := by
-  by_cases hi : i < p0 + 11
+  by_cases hi : i < p0 + 14
   · exact ⟨0, by rw [ccPos_zero]; exact h, by rw [ccPos_succ]; omega⟩
-  · obtain ⟨q, hq1, hq2⟩ : ∃ q, 13 * q ≤ i - p0 - 11 ∧ i - p0 - 11 < 13 * q + 13 :=
-      ⟨(i - p0 - 11) / 13, by omega, by omega⟩
+  · obtain ⟨q, hq1, hq2⟩ : ∃ q, 16 * q ≤ i - p0 - 14 ∧ i - p0 - 14 < 16 * q + 16 :=
+      ⟨(i - p0 - 14) / 16, by omega, by omega⟩
     exact ⟨q + 1, by rw [ccPos_succ]; omega, by rw [ccPos_succ]; omega⟩
 
 theorem mem_ccOwn {A : List Atom} {p0 j : ℕ} {a : Atom} (h : a ∈ ccOwn A p0 j) : a ∈ A :=
@@ -230,7 +230,7 @@ theorem recs_of_wins {A : List Atom} {P : ClaimVs} {o0 p0 K w W : ℕ} (hn : K �
 
 theorem recW_parts {W : List Atom} {P : ClaimVs} {o0 j : ℕ} (h : recW W P o0 j = true) :
     W.any (isWitO (.n (ccOV o0 j))) = true ∧ markC (W.filter pureB) P o0 j = true ∧
-      (∀ c < 4, W.any (isCellLd (W.filter pureB) P o0 j c) = true) ∧
+      (∀ c < 6, W.any (isCellLd (W.filter pureB) P o0 j c) = true) ∧
       ∀ a ∈ W, needsSide a = true → sideW (W.filter pureB) P o0 j a = true := by
   simp only [recW, Bool.and_eq_true, List.all_eq_true, List.mem_range, Bool.or_eq_true,
     Bool.not_eq_true'] at h
@@ -246,7 +246,7 @@ theorem recsW_holds {p0 stp L : ℕ} {os : ℕ → ℕ} {cells : List E}
     (hlast : σ P.last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hdef : BoundMem rd L) :
     (∀ j < K, σ (.n (ccOV o0 j)) = gen ^ os j) ∧
       (∀ j < K, σ (ccMark o0 P.marks j) = σ P.marks * gen ^ j) ∧
-      (∀ j < K, ∀ c < 4, σ (.n (ccCell o0 j c)) = cells.getD (4 * j + c) 0) ∧
+      (∀ j < K, ∀ c < 6, σ (.n (ccCell o0 j c)) = cells.getD (6 * j + c) 0) ∧
       ∀ j < K, ∀ a ∈ ccOwn A p0 j, needsSide a = true → a.Holds rd σ := by
   have hgW : ∀ j, ∀ a ∈ ccOwn A p0 j, Good rd S (slotW o0 os) σ a :=
     fun j a ha => hg a (mem_ccOwn ha)

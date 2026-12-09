@@ -23,7 +23,9 @@ coordinates, `b` the five lane coordinates):
 
 * `eqAt_lz`: `eq(loc, 64l + z) = eq(a, z) · eq(b, l)`;
 * `sum_eqAt_pow`: `Σ_z eq(a, z)·x^z = Π_t (1 + a_t (1 + x^(2^t)))`;
-* `firstWeight_eq`: the first claim's weight at `loc` (`dot (eq.take 1600) (firstWeights lanes)`) is `(Σ_l eq(b, l)·lanes_l) · Π_t (1 + a_t (1 + g^(2^t)))`;
+* `firstWeight_eq`: the first claim's weight at `loc` (`dot (eq.take 1600) (firstWeights words)`) is
+  `low · ((Σ_l eq(b, l)·words_l) · (1 + a₄(1 + g^16))(1 + a₅(1 + g^32)) + Σ_{i < 9} eq(b, ⌊i/4⌋)·eq((a₄, a₅), i % 4)·words_{25 + i})`,
+  `low = Π_{t < 4} (1 + a_t (1 + g^(2^t)))`;
 * `batch_factor`: a layer's batched weights are `lanesOut ⊗ eqKernel a`, so the next
   claim's weights are `laterWeights (lanesOut loc β) (eqKernel a)`.
 -/
@@ -72,16 +74,17 @@ theorem sum_eqAt_pow : ∀ (a : List E) (x : E),
       funext t; rw [← pow_mul, pow_succ, mul_comm (2 ^ t) 2]
     rw [hf]
 
-theorem firstWeights_length (lanes : List E) : (firstWeights lanes).length = keccakBits := by
+theorem firstWeights_length (words : List E) : (firstWeights words).length = keccakBits := by
   simp [firstWeights]
 
-theorem firstWeights_getD (lanes : List E) {l z : ℕ} (hl : l < 25) (hz : z < 64) :
-    (firstWeights lanes).getD (64 * l + z) 0 = lanes.getD l 0 * gen ^ z := by
+theorem firstWeights_getD (words : List E) {j : ℕ} (hj : j < 1600) :
+    (firstWeights words).getD j 0 = words.getD (j / 64) 0 * gen ^ (j % 64) +
+      if j < 144 then words.getD (25 + j / 16) 0 * gen ^ (j % 16) else 0 := by
   rw [firstWeights, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (by simp [keccakBits]; omega)]
-  simp only [Option.map_some, Option.getD_some]
-  rw [show (64 * l + z) / 64 = l by omega, show (64 * l + z) % 64 = z by omega,
-    gen_pow_eq_eOfNat hz]
+    List.getElem?_range (by simpa [keccakBits] using hj)]
+  simp only [Option.map_some, Option.getD_some, show 16 * keccakPieces = 144 from rfl]
+  rw [gen_pow_eq_eOfNat (Nat.mod_lt _ (by norm_num)),
+    gen_pow_eq_eOfNat (lt_trans (Nat.mod_lt j (by norm_num : 16 > 0)) (by norm_num))]
 
 /-- The equality weights of eleven coordinates, entry `j < 1600`. -/
 theorem eqKernel11_getD (loc : List E) (hl : loc.length = 11) {j : ℕ} (hj : j < 1600) :
@@ -90,27 +93,91 @@ theorem eqKernel11_getD (loc : List E) (hl : loc.length = 11) {j : ℕ} (hj : j 
   conv_lhs => rw [← List.take_append_drop 6 loc, show j = 64 * (j / 64) + j % 64 by omega]
   exact eqAt_lz _ _ (by simp [hl]) (by omega) _
 
-/-- **The first claim's weight** at the local point. -/
-theorem firstWeight_eq (loc lanes : List E) (hl : loc.length = 11) :
-    dot ((eqKernel loc).take keccakBits) (firstWeights lanes) =
-      (∑ l ∈ range 25, eqAt (loc.drop 6) l * lanes.getD l 0) *
-        ((List.range 6).map fun t ↦ 1 + (loc.take 6).getD t 0 * (1 + gen ^ 2 ^ t)).prod := by
-  have hw : (firstWeights lanes).length = keccakBits := firstWeights_length lanes
-  rw [show keccakBits = (firstWeights lanes).length from hw.symm,
-    dot_eqKernel loc _ (by rw [hw, hl]; decide), hw, show keccakBits = 25 * 64 from rfl,
-    Finset.sum_range_mul]
+/-- `Π_{t < n} (1 + a_t (1 + g^(2^t)))` over the first `n` coordinates of `loc`. -/
+def lowProd (loc : List E) (n : ℕ) : E :=
+  ((List.range n).map fun t ↦ 1 + loc.getD t 0 * (1 + gen ^ 2 ^ t)).prod
+
+/-- **The first claim's weight** at the local point `loc = a ++ b`: the lanes' part times the top two
+slice coordinates' factors, plus the pieces' part, times the low four coordinates' product. -/
+theorem firstWeight_eq (loc words : List E) (hl : loc.length = 11) :
+    dot ((eqKernel loc).take keccakBits) (firstWeights words) =
+      lowProd loc 4 * ((∑ l ∈ range 25, eqAt (loc.drop 6) l * words.getD l 0) *
+          ((1 + loc.getD 4 0 * (1 + gen ^ 16)) * (1 + loc.getD 5 0 * (1 + gen ^ 32))) +
+        ∑ i ∈ range 9, eqAt (loc.drop 6) (i / 4) * eqAt [loc.getD 4 0, loc.getD 5 0] (i % 4) *
+          words.getD (25 + i) 0) := by
+  have hw : (firstWeights words).length = keccakBits := firstWeights_length words
+  rw [show keccakBits = (firstWeights words).length from hw.symm,
+    dot_eqKernel loc _ (by rw [hw, hl]; decide), hw, show keccakBits = 1600 from rfl,
+    Finset.sum_congr rfl fun j hj ↦ by
+      rw [firstWeights_getD words (Finset.mem_range.1 hj), mul_add],
+    Finset.sum_add_distrib]
   have h6 : (loc.take 6).length = 6 := by simp [hl]
-  have := sum_eqAt_pow (loc.take 6) gen
-  rw [h6] at this
-  rw [← this, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun l hl' => ?_
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun z hz => ?_
-  have hl25 := Finset.mem_range.1 hl'
-  have hz64 := Finset.mem_range.1 hz
-  rw [firstWeights_getD lanes hl25 hz64]
-  conv_lhs => rw [← List.take_append_drop 6 loc]
-  rw [eqAt_lz _ _ h6 hz64]
+  have h4 : (loc.take 4).length = 4 := by simp [hl]
+  have hsplit : loc = loc.take 4 ++ [loc.getD 4 0, loc.getD 5 0] ++ loc.drop 6 := by
+    match loc, hl with
+    | [_, _, _, _, _, _, _, _, _, _, _], _ => rfl
+  -- the equality weight of `64 l + 16 m + z`
+  have heq : ∀ l m z, m < 4 → z < 16 → eqAt loc (64 * l + (16 * m + z)) =
+      eqAt (loc.take 4) z * eqAt [loc.getD 4 0, loc.getD 5 0] m * eqAt (loc.drop 6) l := by
+    intro l m z hm hz
+    conv_lhs => rw [hsplit]
+    rw [eqAt_append, eqAt_append, h4, List.length_append, h4, List.length_cons, List.length_cons,
+      List.length_nil, eqAt_mod (loc.take 4), h4, eqAt_mod [loc.getD 4 0, loc.getD 5 0]]
+    simp only [List.length_cons, List.length_nil]
+    rw [show (64 * l + (16 * m + z)) % 2 ^ 4 = z by omega,
+      show (64 * l + (16 * m + z)) / 2 ^ 4 % 2 ^ 2 = m by omega,
+      show (64 * l + (16 * m + z)) / 2 ^ (4 + (0 + 1 + 1)) = l by omega]
+  have hlow : ∑ z ∈ range 16, eqAt (loc.take 4) z * gen ^ z = lowProd loc 4 := by
+    have := sum_eqAt_pow (loc.take 4) gen
+    rw [h4] at this
+    rw [show (16 : ℕ) = 2 ^ 4 from rfl, this, lowProd]
+    refine congrArg List.prod (List.map_congr_left fun t ht ↦ ?_)
+    simp [List.getD_eq_getElem?_getD, List.mem_range.1 ht]
+  have hlow6 : lowProd loc 6 = lowProd loc 4 *
+      ((1 + loc.getD 4 0 * (1 + gen ^ 16)) * (1 + loc.getD 5 0 * (1 + gen ^ 32))) := by
+    simp only [lowProd, List.range_succ, List.map_append, List.prod_append, List.map_cons,
+      List.map_nil, List.prod_cons, List.prod_nil, mul_one]
+    norm_num [mul_assoc]
+  -- the lanes' part
+  have hA : ∑ j ∈ range 1600, eqAt loc j * (words.getD (j / 64) 0 * gen ^ (j % 64)) =
+      (∑ l ∈ range 25, eqAt (loc.drop 6) l * words.getD l 0) * lowProd loc 6 := by
+    have := sum_eqAt_pow (loc.take 6) gen
+    rw [h6] at this
+    have h6' : lowProd loc 6 = ∑ z ∈ range 64, eqAt (loc.take 6) z * gen ^ z := by
+      rw [show (64 : ℕ) = 2 ^ 6 from rfl, this, lowProd]
+      refine congrArg List.prod (List.map_congr_left fun t ht ↦ ?_)
+      simp [List.getD_eq_getElem?_getD, List.mem_range.1 ht]
+    rw [h6', show 1600 = 25 * 64 from rfl, Finset.sum_range_mul, Finset.sum_mul]
+    refine Finset.sum_congr rfl fun l _ ↦ ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun z hz ↦ ?_
+    have hz' := Finset.mem_range.1 hz
+    have e : eqAt loc (64 * l + z) = eqAt (loc.take 6) z * eqAt (loc.drop 6) l := by
+      conv_lhs => rw [← List.take_append_drop 6 loc]
+      exact eqAt_lz _ _ h6 hz' _
+    rw [e, show (64 * l + z) / 64 = l by omega, show (64 * l + z) % 64 = z by omega]
+    ring
+  -- the pieces' part
+  have hB : ∑ j ∈ range 1600, eqAt loc j *
+      (if j < 144 then words.getD (25 + j / 16) 0 * gen ^ (j % 16) else 0) =
+      lowProd loc 4 * ∑ i ∈ range 9, eqAt (loc.drop 6) (i / 4) *
+        eqAt [loc.getD 4 0, loc.getD 5 0] (i % 4) * words.getD (25 + i) 0 := by
+    rw [show 1600 = 144 + 1456 from rfl, Finset.sum_range_add]
+    have h0 : ∑ x ∈ range 1456, eqAt loc (144 + x) * (if 144 + x < 144 then
+        words.getD (25 + (144 + x) / 16) 0 * gen ^ ((144 + x) % 16) else 0) = 0 :=
+      Finset.sum_eq_zero fun x _ ↦ by rw [ite_eq_right (by omega), mul_zero]
+    rw [h0, add_zero, show 144 = 9 * 16 from rfl, Finset.sum_range_mul, ← hlow, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    have hi' := Finset.mem_range.1 hi
+    rw [Finset.sum_mul]
+    refine Finset.sum_congr rfl fun z hz ↦ ?_
+    have hz' := Finset.mem_range.1 hz
+    rw [ite_eq_left (by omega), show (16 * i + z) / 16 = i by omega,
+      show (16 * i + z) % 16 = z by omega,
+      show 16 * i + z = 64 * (i / 4) + (16 * (i % 4) + z) by omega,
+      heq _ _ _ (Nat.mod_lt _ (by norm_num)) hz']
+    ring
+  rw [hA, hB, hlow6]
   ring
 
 /-- The lane table a layer writes: `eq(b, l) + β(eq(b, l + 4) + β eq(b, l + 3))`, the

@@ -548,7 +548,7 @@ mutual
 theorem nA_walk1 : ∀ (s : Stmt), (allocDsts (evs (walk1 σ s))).length ≤ cntS s
   | .atom a => by
     change (allocDsts [Ev.atom a]).length ≤ bif allocAtom a then 1 else 0
-    rcases a with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _ <;>
+    rcases a with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _ <;>
       simp [allocDsts, Ev.allocDst?, allocAtom, coreFlow]
   | .ite c z n => by
     change _ ≤ cntL z + cntL n

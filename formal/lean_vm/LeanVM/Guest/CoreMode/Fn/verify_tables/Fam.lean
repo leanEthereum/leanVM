@@ -19,10 +19,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **`verify_tables`' reads past its table sumcheck's last record's cursor** (`verify_tables.py`'s `vt_st_sub`):
-the cell `c` words past the cursor, the value `cursor@5`, `c < 153`, one of its stream's, parameter `stream`'s
+the cell `c` words past the cursor, the value `cursor@5`, `c < 171`, one of its stream's, parameter `stream`'s
 `[0, 8192)` (`EndExec.vtStC_inst`). -/
 def vtStC (fn : Fn) : CRes → Bool
-  | .sub c q => fn.id == fn_idx% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@5", 1)]) && decide (c.off < 153) &&
+  | .sub c q => fn.id == fn_idx% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@5", 1)]) && decide (c.off < 171) &&
       decide (q = ⟨⟨[(val% «verify_tables» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 

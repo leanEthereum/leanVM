@@ -98,16 +98,16 @@ theorem tau_ge {rowsN : List ℕ} (h : rowsN.length = 6) :
   | [_, _, _, _, _, _], _ =>
     simp [Tables.tableHeightsOf, tableLogFloors, keccakMinStepsLog]
 
-/-- The Keccak table's height is at most `24` once every committed column's log is below `31`:
-its column `q_keccak` has the log `τ + 6`. -/
+/-- The Keccak table's height is at most `25` once every committed column's log is below `31`:
+its column `q_keccak` has the log `τ + 5`. -/
 theorem tau_le_of_kappasBelow {logMem : ℕ} {hs : List ℕ} (hl : hs.length = 6)
-    (hKB : Tables.KappasBelow (columnKappas logMem 19 hs)) : hs.getD 5 0 ≤ 24 := by
+    (hKB : Tables.KappasBelow (columnKappas logMem 19 hs)) : hs.getD 5 0 ≤ 25 := by
   have hck := Tables.committedKappas_columnKappas logMem hs hl
   have k4 := hKB 4 (by decide)
   simp only [Tables.guestLogBytecode] at hck
   rw [hck, List.getD_eq_getElem _ _ (by simp only [List.length_map, List.length_range]; decide),
     List.getElem_map, List.getElem_range,
-    show Tables.colKappaSrc 4 = 7 from rfl, show Tables.colKappaAdj 4 = 6 from rfl] at k4
+    show Tables.colKappaSrc 4 = 7 from rfl, show Tables.colKappaAdj 4 = 5 from rfl] at k4
   clear * - k4 hl
   obtain ⟨h0, h1, h2, h3, h4, h5, rfl⟩ : ∃ h0 h1 h2 h3 h4 h5, hs = [h0, h1, h2, h3, h4, h5] := by
     match hs, hl with
@@ -280,20 +280,20 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
       (Tables.layoutOf bytecode logMem rowsN) pi weights (σ (.n (val% «verify_sub» "nxt[0]@19"))) r.2.1 r.2.2)
     ⟨[σ (.n (val% «verify_sub» "fs0@3")), σ (.n (val% «verify_sub» "fs1@3")), σ (.n (val% «verify_sub» "fs2@3")), σ (.n (val% «verify_sub» "fs3@3")), σ (.n (val% «verify_sub» "fs4@3"))], []⟩ xsT (bus, claims)
     ⟨[σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4"))], []⟩
-  hcl : claims.length = 159
+  hcl : claims.length = 177
   hpool : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool"))) ((claims.take 4).map (·.value))
-  hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((claims.drop 4).take 153).map (·.value))
-  hpiv : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ 157) ((claims.drop 157).map (·.value))
+  hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((claims.drop 4).take 171).map (·.value))
+  hpiv : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ 175) ((claims.drop 175).map (·.value))
   hctx : Tables.TCtx rd (Tables.layoutOf bytecode logMem rowsN) bus claims
     [σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "rm")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "g_zc_n"))]
   h578 : σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "cursor@2")) * gen ^ xsT.length
   -- `verify_keccak`'s call
   h583 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD 5 0
-  h587 : σ (.n (val% «verify_sub» "fs0@5~8")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 101
-  h589 : σ (.n (val% «verify_sub» "fs0@5~10")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt
+  h587 : σ (.n (val% «verify_sub» "fs0@5~7")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 110
+  h589 : σ (.n (val% «verify_sub» "fs0@5~9")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt
   hkc : C fn_idx% «verify_keccak» [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")),
-    σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "fs0@5~8")), σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@5~10")), σ (.n (val% «verify_sub» "stream"))]
-    [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5")), σ (.n (val% «verify_sub» "cursor@4")), σ (.n (val% «verify_sub» "keccak_word"))]
+    σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "fs0@5~7")), σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@5~9")), σ (.n (val% «verify_sub» "stream"))]
+    [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5")), σ (.n (val% «verify_sub» "cursor@4"))]
   -- what `verify_tables` is called under
   hTP : Tables.TablesPre pi logMem weights r.2.1 r.2.2 rd
     [σ (.n (val% «verify_sub» "fs0@3")), σ (.n (val% «verify_sub» "fs1@3")), σ (.n (val% «verify_sub» "fs2@3")), σ (.n (val% «verify_sub» "fs3@3")), σ (.n (val% «verify_sub» "fs4@3")), σ (.n (val% «verify_sub» "cursor@2")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")),

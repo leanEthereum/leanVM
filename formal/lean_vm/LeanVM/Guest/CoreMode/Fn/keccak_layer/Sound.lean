@@ -42,7 +42,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
       σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % B1.VerifySub.krStep) ∧ y < 32 ∧
       σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 48 + 2 * y) ∧ p + 84 + 2 * y ≤ 8192 := by
-  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 807 := by
+  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 806 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
@@ -125,9 +125,8 @@ theorem st_keccak {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   rw [hn] at hf
   obtain ⟨tm, tl⟩ := loop_atoms_top hfi rem hf
-  have e6 : σ (.n (valf% «keccak_layer» "p1")) = σ (.n (valf% «keccak_layer» "fs2")) * σ (.n (valf% «keccak_layer» "fs0")) :=
-    hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tm))
-  have hl : LoadHolds r.img.read (σ (.n (valf% «keccak_layer» "p1"))) 55 (σ (loopCur rem)) :=
+  have e6 : σ (.n 6) = σ (.n 2) * σ (.n 0) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tm))
+  have hl : LoadHolds r.img.read (σ (.n 6)) 55 (σ (loopCur rem)) :=
     hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tl))
   rw [e6] at hl
   exact ⟨a, q, hhd, ha17, loadHolds_unique hl hld, room_of hjn hroom⟩

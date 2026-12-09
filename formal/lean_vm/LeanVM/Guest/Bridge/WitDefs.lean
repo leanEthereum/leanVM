@@ -89,7 +89,7 @@ noncomputable def witHintK (X : AlignCtx) (n : ℕ) (h : Core.Hint) : Bool :=
 noncomputable def witAtomK (X : AlignCtx) (n : ℕ) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
 
 /-- **Compiled function `j`'s witness hints pass the data check.** -/
 def WitJ (j : ℕ) : Prop := witChk (ctxOf j) (B2C.fsN j) (coreOf j).body = true

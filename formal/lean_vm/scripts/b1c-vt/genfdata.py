@@ -47,7 +47,7 @@ while p < HI:
     if s.startswith('.atom (.assertInK') and tags and tags[-1][0] == 0:
         p += 1; continue  # part of the evaluation's rest (vtEvRest)
     raise SystemExit(f'unexpected {p}: {s}')
-assert sorted(t[1] for t in tags if t[0] == 0) == list(range(153))
+assert sorted(t[1] for t in tags if t[0] == 0) == list(range(171))
 f = os.path.join(here, '..', '..', 'LeanVM', 'Guest', 'B1', 'Tables', 'VtC', 'FDataD.lean')
 air_text = '  [' + ', '.join(f'({a[0]}, {a[1]})' for a in air) + ']'
 tags_text = textwrap.fill(', '.join(f'({a}, {b})' for a, b in tags), 96, initial_indent='    [',

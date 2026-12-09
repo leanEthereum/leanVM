@@ -321,6 +321,10 @@ structure WSt where
   copyAt : Std.HashMap ℕ ℕ := {}
   /-- A constant's cell if no instruction places it: a `SET` of it on its path. -/
   pref : Std.HashMap ℕ ℕ := {}
+  /-- A constant's next `SET` in its segment, preferred to `pref` where no value is placed at its cell: a cell
+  the compiler sets fresh for it that no instruction reads (the scope's pad run's first cell, `keccak_pad_run`,
+  when only its zeros are read). -/
+  prefAhead : Std.HashMap ℕ ℕ := {}
   used : Std.HashSet String := {}
   fa : Array (ℕ × List ℕ) := #[]
   nr : ℕ := 0
@@ -572,9 +576,12 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
       let ahead := (s.items.toList.drop p.2).takeWhile (fun | .branch .. => false | _ => true) |>.findSome? fun
         | .ins a => isSet a
         | _ => none
-      modify fun st => { st with pend := st.pend.insert (vi d) l, pref := match passed.orElse fun _ => ahead with
-        | some o => st.pref.insert (vi d) o
-        | none => st.pref }
+      let ins (m : Std.HashMap ℕ ℕ) : Option ℕ → Std.HashMap ℕ ℕ
+        | some o => m.insert (vi d) o
+        | none => m
+      let pref := passed.orElse fun _ => ahead
+      modify fun st =>
+        { st with pend := st.pend.insert (vi d) l, pref := ins st.pref pref, prefAhead := ins st.prefAhead ahead }
       return (p, facts)
   | .add d a b => go p facts (xorPred (vi d) (vi a) (vi b))
   | .mul d a b => go p facts (mulPred (vi d) (vi a) (vi b))
@@ -624,10 +631,18 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
       | _ => return none
   | .keccak ins outs inOdd outOdd =>
     go p facts fun ft => match ft with
-      | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC) =>
+      | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out (.cells iO oO oC)) =>
         if iO == inOdd && oO == outOdd && ins.length == 13 && outs.length == oC.cellCount then
           unify ((ins.map vi).zip (keccakIns m0 m1 m2 m3 tail b8 cap) ++
             (outs.map vi).zip (keccakOuts out oC.cellCount))
+        else return none
+      | _ => return none
+  | .keccakMode ins outs mode =>
+    go p facts fun ft => match ft with
+      | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out mode') =>
+        if mode' == mode && ins.length == 13 && outs.length == mode.cellCount then
+          unify ((ins.map vi).zip (keccakIns m0 m1 m2 m3 tail b8 cap) ++
+            (outs.map vi).zip (keccakOuts out mode.cellCount))
         else return none
       | _ => return none
   | .frameAddr q run =>
@@ -834,10 +849,13 @@ def inferLocs (segs : Array GSeg) (f : CompiledFunction) (cf : Core.Fn) (main : 
         let fits (b : ℕ) : Bool := lits.zipIdx.all fun (l, j) => ((setCells.get? l).getD []).contains (b + j)
         if let some base := (((lits.head?.bind setCells.get?).getD []).mergeSort).find? fits then
           for (v', j') in run.zipIdx do loc := loc.insert v' (base + j')
+  -- a constant's next `SET` where no value is placed takes it: else that `SET` would write a cell holding no value
+  let placed : Std.HashSet ℕ := loc.fold (fun h _ c => h.insert c) {}
   for (v, l) in st.pend.toList do
     unless loc.contains v do
       let cs := (setCells.get? l).getD []
-      loc := loc.insert v ((st.pref.get? v).getD (cs.foldl min (cs.headD 0)))
+      let ahead := (st.prefAhead.get? v).filter (!placed.contains ·)
+      loc := loc.insert v ((ahead.orElse fun _ => st.pref.get? v).getD (cs.foldl min (cs.headD 0)))
   -- open copies of values placed only now
   loc := settleCopies st loc
   let m := loc.fold (fun m v _ => max m (v + 1)) 0
@@ -1160,8 +1178,8 @@ memory bounds they take from named obligations. `verify_tables` dispatches on `g
 `child_claim_list_any`/`child_claim_list_mono` on `list_split`'s `rest` (its cell 5, below
 `CLAIM_GROUP = 17`; their arguments 2, 4 and 6);
 `check_opening_terminal` on `kb[i] = kappa_base[g^i]` (argument 8, cell 10) and on `kb[0]·g^19`,
-`kb[7]·g^6`, which `verify_sub` knows from an obligation: `kb[0] = g^0`, `kb[1..6] < g^31`,
-`kb[7] < g^25` (`lean_ethereum.py`); `gkr_layers` on `rem_g` (argument 4, cell 6, below the four
+`kb[7]·g^5`, which `verify_sub` knows from an obligation: `kb[0] = g^0`, `kb[1..6] < g^31`,
+`kb[7] < g^26` (`lean_ethereum.py`); `gkr_layers` on `rem_g` (argument 4, cell 6, below the four
 arms of its dispatch), which `verify_bus_gkr` reads from its table `four_rem` (`Check.tabRead`);
 a level-0 `opening_queries`' loop (argument 5) and `opening_first` (argument 7) on `zeros` (below
 `ZERO_LANES_CAP = 32`, the arms of their rows' dispatch), which a level-0 `opening_queries` (argument 8) and a
@@ -1183,7 +1201,7 @@ def bounds (name : String) :
   else if (lqParams name).any (·.2.1 == 1) then ([(6, 32)], [], [], [])
   else if name.startsWith "gkr_layers__L" then ([(6, 4)], [], [], [])
   else if name == "check_opening_terminal" then
-    ([], [], [(10, 0, 1)] ++ (List.range 6).map (fun i => (10, i + 1, 31)) ++ [(10, 7, 25)], [])
+    ([], [], [(10, 0, 1)] ++ (List.range 6).map (fun i => (10, i + 1, 31)) ++ [(10, 7, 26)], [])
   else ([], [], [], [])
 
 /-- The selectors `1 + b·(1 + g)` (`b·b = b`, so `g^0` or `g^1`) a function dispatches on in
@@ -1200,7 +1218,7 @@ def keysG : Exec.Atom → List ℕ
   | .instr _ (.set o _ _) => [o]
   | .instr _ (.deref _ _ o3 .cell) => [o3]
   | .instr _ (.deref o1 _ _ .fp) => [o1]
-  | .instr _ (.keccak _ _ _ _ _ _ _ out _ _ _) => [out]
+  | .instr _ (.keccak _ _ _ _ _ _ _ out _) => [out]
   | .jump _ od _ => [od]
   | .copy d s => [d, s]
   | .eq a b => [a, b]
@@ -1220,15 +1238,26 @@ def modeText : LeanVM.Semantics.DerefMode → String
   | .fp => ".fp"
   | .pc => ".pc"
 
+/-- A `KECCAK`'s window as a term. -/
+def keccakWindowText : LeanVM.Semantics.KeccakWindow → String
+  | .plain k => s!"(.plain {k.val})"
+  | .padded k => s!"(.padded {k.val})"
+
+/-- A `KECCAK`'s mode as a term. -/
+def keccakModeText : LeanVM.Semantics.KeccakMode → String
+  | .cells i o n =>
+    let n := match n with | .one => "one" | .two => "two" | .all => "all"
+    s!"(.cells {i} {o} .{n})"
+  | .window i d w => s!"(.window {i} {d} {keccakWindowText w})"
+  | .place d w => s!"(.place {d} {keccakWindowText w})"
+
 def instrText : OffsetInstruction → String
   | .xor a b c => s!"(.xor {a} {b} {c})"
   | .mul a b c => s!"(.mul {a} {b} {c})"
   | .set o k0 k1 => s!"(.set {o} {k0} {k1})"
   | .deref a b c m => s!"(.deref {a} {b} {c} {modeText m})"
   | .jump a b c => s!"(.jump {a} {b} {c})"
-  | .keccak a b c d t b8 cp o i j n =>
-    let n := match n with | .one => "one" | .two => "two" | .all => "all"
-    s!"(.keccak {a} {b} {c} {d} {t} {b8} {cp} {o} {i} {j} .{n})"
+  | .keccak a b c d t b8 cp o m => s!"(.keccak {a} {b} {c} {d} {t} {b8} {cp} {o} {keccakModeText m})"
 
 def atomText : Exec.Atom → String
   | .instr pc i => s!"(.instr {pc} {instrText i})"
@@ -1491,8 +1520,8 @@ def offTop : OffsetInstruction → ℕ
   | .xor a b c | .mul a b c | .jump a b c => max a (max b c)
   | .set o _ _ => o
   | .deref o1 _ o3 _ => max o1 o3
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ oC =>
-    max ((keccakIns m0 m1 m2 m3 tail b8 cap).foldl max 0) (out + oC.cellCount - 1)
+  | .keccak m0 m1 m2 m3 tail b8 cap out mode =>
+    max ((keccakIns m0 m1 m2 m3 tail b8 cap).foldl max 0) (out + mode.cellCount - 1)
 
 structure CertOut where
   name : String
@@ -1702,6 +1731,7 @@ def atomSig (cell : Core.V → ℕ) : Core.Atom → String × List ℕ × String
   | .rangeCheck x y t1 t2 k => ("range", [cell x, cell y, cell t1, cell t2, cell k], "")
   | .assertInK a b => ("inK", [cell a, cell b], "")
   | .keccak ins outs inOdd outOdd => ("keccak", (ins ++ outs).map cell, s!"{inOdd}{outOdd}")
+  | .keccakMode ins outs mode => ("keccakMode", (ins ++ outs).map cell, keccakModeText mode)
   | .frameAddr p run => ("addr", (p :: run).map cell, "")
   | .hint h => ("hint", (Core.Hint.vals h).map cell, "")
   | .touch t p => ("touch", [cell t, cell p], "")
@@ -1884,6 +1914,10 @@ def factOf (cell : ℕ → ℕ) (st : St) : Core.Atom → St
     let cs := ins.map (cell ·.idx)
     let iv := ins.map (·.idx)
     outs.zipIdx.foldl (fun st (o, k) => addKey st s!"K{k},{inOdd},{outOdd}{cs}" o.idx iv (cell o.idx)) st
+  | .keccakMode ins outs mode =>
+    let cs := ins.map (cell ·.idx)
+    let iv := ins.map (·.idx)
+    outs.zipIdx.foldl (fun st (o, k) => addKey st s!"K{k},{keccakModeText mode}{cs}" o.idx iv (cell o.idx)) st
   | .assertInK a b => { st with inK := (st.inK.insert (cell a.idx)).insert (cell b.idx) }
   | .assertNe _ _ p =>
     if st.know.contains (cell p.idx) then st else { st with know := st.know.insert (cell p.idx) (1, 0) }
@@ -2074,13 +2108,16 @@ def justify (c : Ctx) (st : St) (pc : ℕ) (ins : OffsetInstruction) : Bool :=
     match st.frames.get? o1 with
     | some fcs => fcs.any fun (o, fc) => o == o2 && fc == .pc (pc + 2)
     | none => false
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
-    (bookAt st out).any fun x => match x with
-      | .keccak ins outs iO oO =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out mode =>
+    (bookAt st out).any fun x => match x, mode with
+      | .keccak ins outs iO oO, .cells inOdd outOdd oC =>
         ins.map (cell ·.idx) == keccakIns m0 m1 m2 m3 tail b8 cap &&
           outs.map (cell ·.idx) == keccakOuts out oC.cellCount &&
           iO == inOdd && oO == outOdd
-      | _ => false
+      | .keccakMode ins outs m, mode =>
+        ins.map (cell ·.idx) == keccakIns m0 m1 m2 m3 tail b8 cap &&
+          outs.map (cell ·.idx) == keccakOuts out mode.cellCount && m == mode
+      | _, _ => false
   | .jump .. => false
 
 def passItem (st : St) (it : GItem) : M St := do

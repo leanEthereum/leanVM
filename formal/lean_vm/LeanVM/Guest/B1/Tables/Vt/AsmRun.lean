@@ -56,11 +56,18 @@ theorem vt_foldl_max {rows : List ℕ} (hr : rows.length = 6) {n : ℕ}
   obtain ⟨t, ht, he⟩ := hex
   interval_cases t <;> omega
 
-theorem vt_powers5 (ξ : E) : powers ξ 5 = [1, ξ, ξ ^ 2, ξ ^ 3, ξ ^ 4] := by
-  simp only [powers, powersFrom, List.cons.injEq, and_true]
-  refine ⟨trivial, by ring, by ring, by ring, by ring⟩
+theorem vt_powersFrom (ξ : E) : ∀ (n : ℕ) (a : E),
+    powersFrom a ξ n = (List.range n).map fun k ↦ a * ξ ^ k
+  | 0, _ => rfl
+  | n + 1, a => by
+    rw [powersFrom, vt_powersFrom ξ n, List.range_succ_eq_map, List.map_cons, List.map_map]
+    simp only [pow_zero, mul_one, Function.comp_def, pow_succ', mul_assoc]
 
-theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 2 := by
+theorem vt_powers (ξ : E) (n : ℕ) : powers ξ n = (List.range n).map (ξ ^ ·) := by
+  rw [powers, vt_powersFrom]
+  simp
+
+theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 15 := by
   rw [LeanVM.Protocol.EndToEnd.Complete.refNConstraints]; rfl
 
 end

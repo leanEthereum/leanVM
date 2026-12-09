@@ -62,7 +62,12 @@ def LHolds : LAtom → Prop
       ∃ input output : Fin 13 → E,
       (∀ c : Fin 13, rdc L fp (ins.getD c 0) = some (input c)) ∧
       (∀ c : Fin 13, c.val < oc.cellCount → rdc L fp (outs.getD c 0) = some (output c)) ∧
-      KeccakCellsRelation input inOdd output outOdd oc
+      KeccakCellsRelation input output (.cells inOdd outOdd oc)
+  | .keccakMode ins outs mode => outs.length = mode.cellCount ∧
+      ∃ input output : Fin 13 → E,
+      (∀ c : Fin 13, rdc L fp (ins.getD c 0) = some (input c)) ∧
+      (∀ c : Fin 13, c.val < mode.cellCount → rdc L fp (outs.getD c 0) = some (output c)) ∧
+      KeccakCellsRelation input output mode
   | .addr p run => ∃ c0 rest, run = c0 :: rest ∧ rdc L fp p = some (ofK (addressOfIndex (fp + c0)))
   | .none => True
 
@@ -302,6 +307,22 @@ theorem locC_holds (hF : FrameHolds L j fp σ es vs kfps hdr) (hl : LocOk j loc)
       · exact .inl ⟨_, h, rfl⟩
       · exact .inr ⟨_, h, rfl⟩
     exact ⟨oc, by simpa using hlo, _, _,
+      fun c ↦ W ins c (by rw [hli]; exact c.isLt) (fun v hv ↦ List.mem_append_left _ hv),
+      fun c hc ↦ W outs c (by rw [hlo]; exact hc) (fun v hv ↦ List.mem_append_right _ hv), hk⟩
+  | keccakMode ins outs mode =>
+    obtain ⟨hli, hlo, hk⟩ := hh
+    have W : ∀ (l : List Core.V) (c : Fin 13), c.val < l.length → (∀ v ∈ l, v ∈ ins ++ outs) →
+        rdc L fp ((l.map loc.cell).getD c 0) = some (cells13 (l.map σ) c) := by
+      intro l c hc hs
+      have hm : l[c.val] ∈ ins ++ outs := hs _ (List.getElem_mem hc)
+      rw [List.getD_eq_getElem _ _ (by simpa using hc), cells13,
+        List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_map]
+      apply V _ (by simpa [Ev.uses, atomUses] using hm)
+      simp only [locC, cellsC, List.mem_append, List.mem_map]
+      rcases List.mem_append.mp hm with h | h
+      · exact .inl ⟨_, h, rfl⟩
+      · exact .inr ⟨_, h, rfl⟩
+    exact ⟨by simpa using hlo, _, _,
       fun c ↦ W ins c (by rw [hli]; exact c.isLt) (fun v hv ↦ List.mem_append_left _ hv),
       fun c hc ↦ W outs c (by rw [hlo]; exact hc) (fun v hv ↦ List.mem_append_right _ hv), hk⟩
   | frameAddr p run =>

@@ -109,44 +109,86 @@ The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\r
 
 \subsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. A row has $92$ columns, in this order:
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. Row $r$ is execution $r$ of \S\ref{sec:vm}: the table's order is the numbering the tokens use. A row has $159$ columns, in this order:
 \begin{itemize}
-\item $\pc$, $\fp$, the eight operand offsets $o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}}$, the two layout flags $\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}}$, the two output flags $\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}$, and $\mathit{free}$.
-\item $\kin{\ell}$, the $25$ lanes of the state the row reads from memory.
-\item $\kout{\ell}$, the $25$ lanes the row writes back. These are \emph{virtual}: the flushes read them, but nothing commits them, and the claims the table sumcheck leaves on them are deferred to the GKR, which reduces them to claims on $\kin{\ell}$ and $\kmid{\ell}$.
-\item $27$ read counts: $r_c$ for cell $c<13$ read, $r_{13+c}$ for cell $c$ written, then $r_{\mathrm{bc}}$ for the bytecode.
+\item $\pc$, $\fp$, the flag word $F$, the fill word $\mathit{fill}_1$, the ten operand offsets $o_{m_0},\dots,o_{m_5}$, $o_{\mathit{run}}$, $o_{\mathit{b8}}$, $o_{\mathit{tok}}$, $o_{\mathit{out}}$, then $\mathit{imm}$ and the fill limb $\mathit{fill}_0$.
+\item $\kin{\ell}$, the $25$ lanes of the permutation's input.
+\item $\kout{w}$ ($w<35$), the output's \emph{words} (\S\ref{keccak:statement}): its $25$ lanes; the piece $\kout{25}=\kout{2}\bmod x^{16}$, which is $\kwin{16}$; then the value windows $\kwin{s}$ of \S\ref{sec:vm} for $s=-6,-4,-2,2,4,6,10,12,14$, at $26$ to $34$. Write $\kwin{0}=\kout{0}$, $\kwin{8}=\kout{1}$, and $\kwin{s}$ for the output word holding window $s$.
+\item $\kprev{p}$ ($p<29$), the words of the row before: $\kprev{p}(r)=\kout{\omega(p)}(r-1)$ and $\kprev{p}(0)=0$, with $\omega(p)=p$ for $p\le25$ (the lanes, then the piece) and $\omega(26),\omega(27),\omega(28)$ the words of $\kwin{-2}$, $\kwin{6}$ and $\kwin{14}$. Write $\kprev{\kpiece}$, $\kprev{\kwin{-2}}$, $\kprev{\kwin{6}}$, $\kprev{\kwin{14}}$ for the last four.
+\item $\mathrm{idx}$, the row's index $\gen^{r}$: the index column of \S\ref{sec:idxcol}.
+\item $\kinw{v}$ ($v<39$), the \emph{input words}: the thirty flags, $\kinw{k}$ the bit $k$ of $F$ (the flags of \S\ref{sec:vm}, named after them below); then $\kin{2}\bmod x^{16}$, $\kin{7}\bmod x^{16}$, $\kin{9}\bmod x^{32}$, $\bswap(\kin{3})$, $\bswap(\kin{4})$, $\mathit{fill}_1\bmod x^{16}$, $\mathit{fill}_1\bmod x^{32}$, $\mathit{fill}_1\bmod x^{48}$ and $\mathrm{mid}(\kin{7})$, its bits $16$ to $47$.
+\item $13$ read counts: $r_c$ for message cell $c<9$, $r_9$ for the token read, $r_{10},r_{11},r_{12}$ for the writes under $\kflag{w}_0$, $\kflag{w}_1$ and $\kflag{more}$; then $r_{\mathrm{bc}}$ for the bytecode.
 \end{itemize}
-The $25$ lanes $\kmid{\ell}$ of the state after $12$ rounds are committed too, in $\qkeccak$ (Annex~\ref{annex:keccak}), but are not columns: no constraint or flush reads them, and the table sumcheck sends nothing for them. Committing them is an optimization and nothing more: it halves the depth of the reduction.
+The output words, the previous words, $\mathrm{idx}$ and the input words are \emph{virtual}: the flushes and constraints read them, but nothing commits them. The verifier evaluates $\mathrm{idx}$ itself, and a shift sumcheck (\S\ref{sec:e2e-shift}) turns the claims the table sumcheck leaves on $\kout{w}$, $\kprev{p}$ and $\kinw{v}$ into a claim on the output words and one on the input words at one point, which the Keccak reduction proves (Annex~\ref{annex:keccak}). An input word is a sum of runs of bits of the committed slots of its row, each run shifted to its place in the word: the reduction's opening takes those bits. The $25$ lanes $\kmid{\ell}$ of the state after $12$ rounds are committed too, in $\qkeccak$ (Annex~\ref{annex:keccak}), but are not columns: no constraint or flush reads them, and the table sumcheck sends nothing for them. Committing them is an optimization and nothing more: it halves the depth of the reduction.
 
-The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$, and the first fourteen columns, $\pc$ to $\mathit{out}_{\mathit{all}}$, ride its spare slots $50$ to $63$ (\S\ref{keccak:segments}): none of these $39$ columns has a block of its own in the stack. The other $28$ committed columns, $\mathit{free}$ and the read counts, do.
+The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$, and the first fourteen columns, $\pc$ to $o_{\mathit{out}}$, ride its spare slots $50$ to $63$ (\S\ref{keccak:segments}), $F$ slot $52$ and $\mathit{fill}_1$ slot $53$: none of these $39$ columns has a block of its own in the stack. The other $16$ committed columns, $\mathit{imm}$, $\mathit{fill}_0$ and the read counts, do.
 
-A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-$2$ form $a+\mathit{odd}\,(a+b)$, a limb holding no lane being the column $\mathit{free}$ when read and $0$ when written. A cell is exactly its two limbs.
+A read limb holding lane $a$ in the even layout and $b$ in the odd one (\S\ref{sec:vm}) is the degree-$2$ form
+\[
+  a+\kflag{odd}\,(a+b)+\kflag{cont}_{\mathrm{e}}\,\kprev{a}+\kflag{cont}_{\mathrm{o}}\,\kprev{b},
+\]
+writing $a$ for $\kin{a}$ and $b$ for $\kin{b}$. A missing lane is the column $\mathit{fill}_0$ in the first two terms, and drops its $\kprev{}$ term; cell $0$'s low limb adds $\sum_{c<8}\kflag{sw}_c\,\mathit{fill}_0$, so under a stream write, whose row is odd, that limb is zero. Cell $2$'s high limb adds $\mathit{imm}$. Then the flags add, each a product of a flag and a virtual column:
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\hline
+limb & added\\
+\hline
+cell $1$, low & $\kflag{dig}\,(\kin{2}\bmod x^{16})$\\
+cell $2$, low & $\kflag{kp}\,\bigl(\kin{3}+\bswap(\kin{3})\bigr)$\\
+cell $2$, high & $\sum_{s<8}\kflag{sh}_s\,\bigl(\kin{4}+x^{8-s}\,\bswap(\kin{4})\bigr)$\\
+cell $3$, low and high & $(\kflag{chain}+\kflag{node}_{\mathrm{L}})\,\kprev{0}$, $(\kflag{chain}+\kflag{node}_{\mathrm{L}})\,\kprev{1}$\\
+cell $4$, low & $\kflag{start}\,(\kin{7}\bmod x^{16})+\kflag{chain}\,\kprev{\kpiece}+\kflag{enc}\,\mathrm{mid}(\kin{7})$\\
+& ${}+\kflag{node}_{\mathrm{R}}\,\bigl((\kin{7}\bmod x^{16})+\kprev{\kwin{-2}}\bigr)$\\
+cell $4$, high & $\kflag{node}_{\mathrm{R}}\,\kprev{\kwin{6}}$\\
+cell $5$, low & $\kflag{node}_{\mathrm{L}}\,(\kin{9}\bmod x^{32})+\kflag{node}_{\mathrm{R}}\,\kprev{\kwin{14}}$\\
+\hline
+\end{tabular}
+\end{center}
+So, $\mathit{imm}$ aside, the cells hold the message of \S\ref{sec:vm}: a fresh row's input lanes, a continued row's minus the continued state's, and the flags' limbs. Cell $0$ is not read under $\kflag{dig}$, cell $3$ under $\kflag{start}$ or $\kflag{node}_{\mathrm{R}}$, cell $4$ under $\kflag{node}_{\mathrm{L}}$: their reads are \emph{cancelled} (below). A cell is exactly its two limbs.
+
+A stream write $\kflag{sw}_c$ writes, at offset $o=2\,(c\bmod4)$, the four limbs
+\[
+  S_c=\begin{cases}
+    \bigl(\kwin{-o}+\mathrm{lo}_o,\ \kwin{8-o},\ \kwin{16-o}+\mathrm{hi}_{o+2},\ \mathit{fill}_0\bigr) & c<4,\\
+    \bigl(\mathit{fill}_0,\ \kwin{-o}+\mathrm{lo}_o,\ \kwin{8-o},\ \kwin{16-o}+\mathrm{hi}_{o+2}\bigr) & c\ge4,
+  \end{cases}
+\]
+the low limb of $\loc{o_{\mathit{out}}}$ first: the value's $18$ bytes at byte $2c$, the window of each limb holding its bytes, and the other bytes $\mathit{fill}_1$'s and $\mathit{fill}_0$'s. Here $\mathrm{lo}_b$ is $\mathit{fill}_1\bmod x^{8b}$, an input word for $b=2,4,6$ and zero for $b=0$, and $\mathrm{hi}_b=\mathit{fill}_1+\mathrm{lo}_b$, zero for $b=8$: the bytes of $\mathit{fill}_1$ below $b$ and from $b$ on.
 \begin{itemize}
-\item \textbf{Constraints:} none. The permutation is proved by the GKR of Annex~\ref{annex:keccak}.
-\item \textbf{Flushes:}
+\item \textbf{Constraints:} $9$ of degree $2$.
+  \begin{itemize}
+  \item $\kin{\ell}+(\kflag{cont}_{\mathrm{e}}+\kflag{cont}_{\mathrm{o}})\,\kprev{\ell}=0$ for $17\le\ell<25$: a fresh row's capacity is zero, a continued row's the previous row's output.
+  \item $\kflag{node}_{\mathrm{L}}\,\bigl((\kin{7}\bmod x^{16})+\kprev{\kpiece}\bigr)=0$: a left node's current child carries its last two bytes into lane $7$.
+  \end{itemize}
+  The flags need no constraint: each is a bit of $F$, which the bytecode read binds. The permutation is proved by the GKR of Annex~\ref{annex:keccak}.
+\item \textbf{Flushes:} $15$ a side.
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
   \item \textbf{Bytecode:}
     \[
-      \begin{aligned}
-        \dsep{read}\,(&\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_{m_0},o_{m_1},o_{m_2},o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},\\
-        &\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}).
-      \end{aligned}
+      \dsep{read}\,(\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_{m_0},\dots,o_{m_5},o_{\mathit{run}},o_{\mathit{b8}},o_{\mathit{tok}},o_{\mathit{out}},F,\mathit{imm}).
     \]
-  \item \textbf{Memory:} cell $c<13$ is read at $a_c$ under $\mathit{odd}_{\mathit{in}}$ and written at $\gen^{c}\fp\cdot o_{\mathit{out}}$ under $\mathit{odd}_{\mathit{out}}$, where
+  \item \textbf{Memory, the message:} cell $c<9$ is read at
     \[
       a_c=\begin{cases}
-        \fp\cdot o_{m_c} & c<4,\\
-        \gen^{c-4}\fp\cdot o_{\mathit{tail}} & 4\le c<8,\\
-        \fp\cdot o_{\mathit{b8}} & c=8,\\
-        \gen^{c-9}\fp\cdot o_{\mathit{cap}} & 9\le c<13,
+        \fp\cdot o_{m_c} & c<6,\\
+        \gen^{c-6}\fp\cdot o_{\mathit{run}} & c\in\{6,7\},\\
+        \fp\cdot o_{\mathit{b8}} & c=8,
       \end{cases}
+      \qquad\rdf{\dsep{MEM},a_c,r_c,u_c,v_c},
     \]
+    $u_c,v_c$ the forms of its two limbs above, in cell order; the reads of cells $0$, $3$ and $4$ are cancelled under $G_0=\kflag{dig}$, $G_3=\kflag{start}+\kflag{node}_{\mathrm{R}}$ and $G_4=\kflag{node}_{\mathrm{L}}$.
+  \item \textbf{Memory, the token}, under $L=\kflag{cont}_{\mathrm{e}}+\kflag{cont}_{\mathrm{o}}+\kflag{chain}+\kflag{node}_{\mathrm{L}}+\kflag{node}_{\mathrm{R}}$: $\rdf{\dsep{MEM},\fp\cdot o_{\mathit{tok}},r_9,L\,\mathrm{idx},0}$.
+  \item \textbf{Memory, the writes}, under $\kflag{w}_0$, $\kflag{w}_1$ and $\kflag{more}$, with $D=\bigl(\kout{0},\ \kout{1},\ \kout{2}+\kflag{trunc}\,(\kout{2}+\kout{25}),\ \kout{3}+\kflag{trunc}\,\kout{3}\bigr)$ the default limbs and $D'_k=D_k+\sum_{c<8}\kflag{sw}_c\,(S_{c,k}+\kout{k})$:
     \begin{align*}
-      &\rdf{\dsep{MEM},a_c,r_c,u_c,v_c} &&(c<9),\\
-      &\rdf{\dsep{MEM},a_c,r_c,\kin{2c-1},\kin{2c}} &&(9\le c<13),
+      &\rdf{\dsep{MEM},\fp\cdot o_{\mathit{out}},r_{10},D'_0,D'_1},\\
+      &\rdf{\dsep{MEM},\gen\fp\cdot o_{\mathit{out}},r_{11},D'_2,D'_3},\\
+      &\rdf{\dsep{MEM},\gen^{2}\fp\cdot o_{\mathit{out}},r_{12},\gen\,\kflag{more}\,\mathrm{idx},0}.
     \end{align*}
-    the writes the same with $\kout{\ell}$ and $r_{13+c}$, the thirteen reads in cell order before the thirteen writes. The rate cells take the forms $u_c,v_c$ above; the four capacity cells hold lanes $17$ to $24$ in either layout.
-  \item \textbf{Output selection:} cell $0$ is always written, cell $1$ when $\mathit{out}_{\mathit{two}}=1$, and cells $2$ to $12$ when $\mathit{out}_{\mathit{all}}=1$; the bytecode fixes both flags to $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (the pair $(0,1)$ is forbidden, \S\ref{sec:vm}). Write $c\ge1$ with flag $f$ pushes the counter $r_{13+c}\,(1+f\,(\gen+1))$: $\gen\cdot r_{13+c}$ when $f=1$, and $r_{13+c}$ when $f=0$, so the pair cancels and memory is untouched.
+    A stream write has neither $\kflag{trunc}$ nor $\kflag{more}$ (\S\ref{sec:vm}), so $D'$ is then $S_c$.
+  \item \textbf{Gating:} the token read and the writes are gated reads, the reads of cells $0$, $3$ and $4$ cancelled ones (\S\ref{sec:lookup}). A read gated by flags of sum $F'$ pushes the counter $r\,(1+F'(\gen+1))$, which is $\gen\cdot r$ when $F'=1$, and $r$ when $F'=0$, so the pair cancels and memory is untouched. A read cancelled by flags of sum $G$ pushes $r\,(\gen+G\,(\gen+1))$: $\gen\cdot r$ when $G=0$, and $r$ when $G=1$. At most one link flag is $1$, and at most one flag of each $G_c$ (\S\ref{sec:vm}).
   \end{itemize}
 \end{itemize}
+
+\paragraph{Why the link is exact.} The token is $\gen\,\mathrm{idx}$ when written and $\mathrm{idx}$ when read, so a row $r$ reading the cell a row $w$ wrote has $\gen^{r}=\gen^{w+1}$: $r=w+1$, and $\kprev{p}(r)$ is row $w$'s output word $\omega(p)$. Each token is read at most once, two readers both having to be row $w+1$, and a copy of a token (by \texttt{MUL\_NATIVE} by one, or \texttt{DEREF}) holds the same value, so it links the same rows. Row $0$ reads no token, as $\gen^{w+1}\neq1$. The columns $\kprev{p}$ and $\mathrm{idx}$ enter the forms only multiplied by flags, which are zero on a padding row, so a padding row's flushes and constraints do not depend on them (\S\ref{sec:e2e-pad}).

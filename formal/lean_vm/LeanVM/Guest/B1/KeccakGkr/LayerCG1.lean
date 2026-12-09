@@ -21,7 +21,7 @@ import Mathlib.Tactic.IntervalCases
 
 `layerT_sections`: the body is the sections the completeness lemmas take, in order.
 `layer_noStore`: no store goes through the cursor (`7`), the claim (`11`), the last record
-(`o + 801`) or the cursor after the pack rounds (`o + 807`). `layer_residOk`: the loads the lane
+(`o + 800`) or the cursor after the pack rounds (`o + 806`). `layer_residOk`: the loads the lane
 weights, the weight section, the slices' weights, the top coordinate and the flips read are not
 stores, and the flips' writes are.
 -/
@@ -41,7 +41,7 @@ theorem layerT_sections (first : ℕ) : layerT first =
   simp only [layerT, secA1, secA2, hornerS, localS, eqfS, tW, tV, List.append_assoc]
 
 theorem layer_noStore {first : ℕ} (hf : first < 2) :
-    noStoreVia [.n (valf% «keccak_layer» "cursor@1"), .n (valf% «keccak_layer» "claim"), .n (layOff first + 801), .n (layOff first + 807)] (layerSt first) =
+    noStoreVia [.n (valf% «keccak_layer» "cursor@1"), .n (valf% «keccak_layer» "claim"), .n (layOff first + 800), .n (layOff first + 806)] (layerSt first) =
       true := by
   interval_cases first <;> decide +kernel
 
@@ -49,7 +49,7 @@ theorem layer_residOk {first : ℕ} (hf : first < 2) :
     noneIn (resid (atomsL (eqfS (layOff first)))) (layerSt first) = true ∧
     noneIn (resid (atomsL (weightT first (layOff first)))) (layerSt first) = true ∧
     noneIn (resid (atomsL (tailEqf (layOff first) (tW first)))) (layerSt first) = true ∧
-    noneIn [.load (.n (topV (tW first))) (.n (layOff first + 809)) 5] (layerSt first) = true ∧
+    noneIn [.load (.n (topV (tW first))) (.n (layOff first + 808)) 5] (layerSt first) = true ∧
     (∀ i < 7, noneIn (resid (atomsL (layerFlipT (tW first) i))) (layerSt first) = true) ∧
     (∀ i < 7, (layerSt first).contains (.load (.n (flipB (tW first) i + 42))
       (.n (topV (tW first) + 3)) i) = true) := by

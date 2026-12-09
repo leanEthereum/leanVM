@@ -67,15 +67,12 @@ def publicInputPhase (layout : Layout) (publicInput : Digest256) : VerifierProgr
   return List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩)
     [memory0, memory1] publicLimbs
 
-/-- Step 6, `KECCAK`'s validity: the `KECCAK` table's point and its output lanes' evaluations,
-`values[keccakOut..keccakOut + 25]`, are the Keccak reduction's claim on the permutation's output.
-The reduction's column claims, and the point and slices of `q_keccak` it leaves for ring
-switching. -/
-def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) : VerifierProgram
-    (List ColumnClaim × List E × List E) :=
+/-- Step 6, `KECCAK`'s validity: the `KECCAK` table's point and its output words' evaluations,
+`values[keccakOut..keccakOut + keccakOutputWords]`, are the Keccak reduction's claim on the
+permutation's output. The point and slices of `q_keccak` it leaves for ring switching. -/
+def keccakPhase (evaluations : List (List E × List E)) : VerifierProgram (List E × List E) :=
   let (point, values) := evaluations.getD opKeccak ([], [])
-  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point
-    ((List.range 25).map fun lane ↦ values.getD (keccakOut + lane) 0)
+  verifyKeccak point ((List.range keccakOutputWords).map fun w ↦ values.getD (keccakOut + w) 0)
 
 /-- Step 7's ring-switching claim on the stack: supported on `q_keccak`'s region, its weight
 carries the placement's selector. -/
@@ -103,8 +100,7 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
   -- 6] KECCAK validity, by GKR over the rounds
-  let (outputs, keccakPoint, keccakSlices) ← keccakPhase layout evaluations
-  let claims := claims ++ outputs
+  let (keccakPoint, keccakSlices) ← keccakPhase evaluations
   -- 7] ring switching, then one opening of the stack for every claim with a placement
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate

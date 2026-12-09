@@ -45,7 +45,7 @@ def Reads (s : St) : Op → Prop
   | .deref a _ _ _ => s.mem.written (s.fp + a) = true
   | .jump c d f => s.mem.written (s.fp + c) = true ∧ s.mem.written (s.fp + d) = true ∧
     s.mem.written (s.fp + f) = true
-  | .keccak ins _ _ _ _ => ∀ i ∈ ins.toList, s.mem.written (s.fp + i) = true
+  | .keccak ins _ _ => ∀ i ∈ ins.toList, s.mem.written (s.fp + i) = true
 
 /-- The reference's part of `OpModed`: a `MUL` holds, and a `DEREF`'s pointer times `g^o` and a
 taken `JUMP`'s frame are powers below `maxCells`. -/
@@ -92,7 +92,7 @@ theorem written_of_get {m : Mem} {c : ℕ} {v : E} (h : m.get c = some v) : m.wr
 extends the memory. -/
 theorem runOp_next {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (hfp : s.fp < maxCells)
     (hpc : s.pc < C.ops.size) (e : runOp C s op = .ok s') (hj : ∀ c d f, op ≠ .jump c d f)
-    (hk : ∀ i o a b n, op ≠ .keccak i o a b n) :
+    (hk : ∀ i o m, op ≠ .keccak i o m) :
     s'.pc = s.pc + 1 ∧ s'.fp = s.fp ∧ s.mem ≤ s'.mem := by
   cases op with
   | xor a b c =>
@@ -132,7 +132,7 @@ theorem runOp_next {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (hfp : s.fp < m
     obtain ⟨m', -, rfl⟩ := St.withMem_ok hs3
     exact ⟨congrArg (· + 1) f2.pc, f2.fp, hle⟩
   | jump c d f => exact absurd rfl (hj c d f)
-  | keccak i o a b n => exact absurd rfl (hk i o a b n)
+  | keccak i o m => exact absurd rfl (hk i o m)
 
 theorem put_written {m m' : Mem} {c : ℕ} {v : E} (hm : m.WF) (e : m.put c v = .ok m') :
     m'.written c = true :=

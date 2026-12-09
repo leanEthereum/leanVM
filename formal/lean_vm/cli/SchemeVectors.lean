@@ -8,14 +8,12 @@ import LeanVM.Cli.Common
 # `scheme-vectors`: the crates' test vectors on the statement's signature schemes, compiled
 
 `lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600]) on
-leanSPHINCS's EthLib test vectors as the crate vendors them (`lean_sphincs/tests/lean_sphincs/ethlib`
-under this repository's `crates`, `../../crates`; the first argument overrides it), on each
-scheme's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
-`lean_xmss/tests/lean_xmss/known_answer.hex`) and on leanXMSS's rejected signatures
+(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600]) on each scheme's
+known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
+`lean_xmss/tests/lean_xmss/known_answer.hex`, under this repository's `crates`, `../../crates`;
+the first argument overrides it) and on leanXMSS's rejected signatures
 (`lean_xmss/tests/lean_xmss/known_answer_rejects.hex`):
 
-* leanSPHINCS's verification of its EthLib cases (`verify`);
 * the verification of each known answer, which must accept, and of the same signature with one
   byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
 * leanXMSS's signer on its known answer, from the secret key: the public parameter is the key's,
@@ -26,13 +24,11 @@ scheme's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
   byte changed in each field of the signature, of the public key and of the message, and two
   signatures whose digest's digits sum to one less and one more than the target.
 
-leanSPHINCS's key generation and signing (its EthLib `key_gen` and `sign` cases, and the known
-answer) are `lean_sphincs`'s `signature-kat`, which compiles the statement's signer with the
-`@[csimp]` restatements it needs; no gate runs it.
+leanSPHINCS's key generation and signing (its known answer) are `lean_sphincs`'s `signature-kat`,
+which compiles the statement's signer with the `@[csimp]` restatements it needs; no gate runs it.
 
-A case whose output is `null` is an input the crate rejects for its length: the statement's
-schemes take values of fixed sizes, so it is skipped. The exit code is `0` when every case passes.
-Not a proof: evidence that the statement's schemes are the crate's.
+The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
+the crate's.
 -/
 
 open HashSig LeanVM.Cli
@@ -49,33 +45,9 @@ def hexBytes (s : String) : List Nat :=
 /-- Bytes as the decoders read them. -/
 def byteList (bytes : List Nat) : List UInt8 := bytes.map UInt8.ofNat
 
-/-- A field of a case's YAML: `key: value`, the quotes dropped. -/
-def field (text : String) (key : String) : Option String :=
-  (text.splitOn "\n").findSome? fun line =>
-    let t := line.trimAscii.toString
-    if t.startsWith (key ++ ": ") then
-      some (((t.drop (key.length + 2)).toString.replace "'" "").replace "\"" "")
-    else none
-
 /-- A case's verdict. -/
 inductive Verdict where
-  | pass | fail | skip
-
-/-- Runs one case of a kind on its YAML. -/
-def runCase (kind : String) (text : String) : Verdict := Id.run do
-  let some output := field text "output" | return .fail
-  if output == "null" then return .skip
-  let bytes (key : String) : List Nat := hexBytes ((field text key).getD "")
-  match kind with
-  | "sphincs/verify" =>
-    let ok := match Sphincs.PublicKey.ofBytes? (byteList (bytes "public_key")),
-        Message.ofBytes? (byteList (bytes "message")),
-        Sphincs.Signature.ofBytes? (byteList (bytes "signature")) with
-      | some publicKey, some message, some signature =>
-        Sphincs.verifyWithKeccak publicKey message signature
-      | _, _, _ => false
-    return if ok == (output == "true") then .pass else .fail
-  | _ => return .fail
+  | pass | fail
 
 /-- The known answers' message `m[i] = 7 i + 3` (`known_answer`, `tests/lean_sphincs/scheme.rs`
 and `tests/lean_xmss/scheme.rs`; their keys' seed `S[i] = 37 i + 11`), from the file's line count,
@@ -184,18 +156,13 @@ open SchemeVectors in
 /-- The driver: every case of every kind, in order. -/
 def main (args : List String) : IO UInt32 := do
   let crates : System.FilePath := (args.filter (!·.startsWith "--")).headD "../../crates"
-  let vectors (scheme : String) : System.FilePath :=
-    crates / s!"lean_{scheme}" / "tests" / s!"lean_{scheme}" / "ethlib"
-  let kinds := ["sphincs/verify"]
   let mut failed := 0
   let mut passed := 0
-  let mut skipped := 0
   let knownAnswer := crates / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
   let lines := (← IO.FS.readFile knownAnswer).splitOn "\n" |>.filter (· ≠ "")
   for (name, verdict) in knownAnswerCases lines do
     match verdict with
     | .pass => passed := passed + 1; IO.println s!"sphincs/known_answer {name}: ok"
-    | .skip => skipped := skipped + 1
     | .fail => failed := failed + 1; IO.println s!"sphincs/known_answer {name}: FAILED"
     (← IO.getStdout).flush
   let xmssKnownAnswer := crates / "lean_xmss" / "tests" / "lean_xmss" / "known_answer.hex"
@@ -203,7 +170,6 @@ def main (args : List String) : IO UInt32 := do
   for (name, verdict) in xmssKnownAnswerCases xmssLines do
     match verdict with
     | .pass => passed := passed + 1; IO.println s!"xmss/known_answer {name}: ok"
-    | .skip => skipped := skipped + 1
     | .fail => failed := failed + 1; IO.println s!"xmss/known_answer {name}: FAILED"
     (← IO.getStdout).flush
   let xmssRejects := crates / "lean_xmss" / "tests" / "lean_xmss" / "known_answer_rejects.hex"
@@ -215,24 +181,5 @@ def main (args : List String) : IO UInt32 := do
     | (name, .pass) => passed := passed + 1; IO.println s!"xmss/known_answer_rejects {name}: ok"
     | (name, _) => failed := failed + 1; IO.println s!"xmss/known_answer_rejects {name}: FAILED"
     (← IO.getStdout).flush
-  for kind in kinds do
-    let (scheme, handler) := match kind.splitOn "/" with
-      | [scheme, handler] => (scheme, handler)
-      | _ => (kind, "")
-    let dir := vectors scheme / handler
-    let entries ← dir.readDir
-    let cases := (entries.map (·.fileName)).qsort (· < ·)
-    for name in cases do
-      let file := dir / name / "data.yaml"
-      unless ← file.pathExists do continue
-      let text ← IO.FS.readFile file
-      let start ← IO.monoMsNow
-      let verdict := runCase kind text
-      let ms := (← IO.monoMsNow) - start
-      match verdict with
-      | .pass => passed := passed + 1; IO.println s!"{kind}/{name}: ok ({ms} ms)"
-      | .skip => skipped := skipped + 1; IO.println s!"{kind}/{name}: skipped (an input of another length)"
-      | .fail => failed := failed + 1; IO.println s!"{kind}/{name}: FAILED"
-      (← IO.getStdout).flush
-  IO.println s!"{passed} passed, {failed} failed, {skipped} skipped"
+  IO.println s!"{passed} passed, {failed} failed"
   return if failed == 0 && passed > 0 then 0 else 1

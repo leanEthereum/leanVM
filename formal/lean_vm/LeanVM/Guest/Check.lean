@@ -174,7 +174,7 @@ def keys : Exec.Atom → List ℕ
   | .instr _ (.set o _ _) => [o]
   | .instr _ (.deref _ _ o3 .cell) => [o3]
   | .instr _ (.deref o1 _ _ .fp) => [o1]
-  | .instr _ (.keccak _ _ _ _ _ _ _ out _ _ _) => [out]
+  | .instr _ (.keccak _ _ _ _ _ _ _ out _) => [out]
   | .jump _ od _ => [od]
   | .copy d s => [d, s]
   | .eq a b => [a, b]
@@ -294,17 +294,32 @@ noncomputable def inKOk (a b : ℕ) : Bool :=
     | .jump _ od of => od == a && of == b
     | _ => false
 
-/-- A `KECCAK` reading the cells `ins` in the layout `inOdd` and writing the cells `outs` in the
-layout `outOdd`: found under its first written cell, its read cells `keccakIns` and its written
-cells `keccakOuts` of its offsets, as many as its `out_cells`. -/
-noncomputable def keccakOk (ins outs : List ℕ) (inOdd outOdd : Bool) : Bool :=
+/-- A `KECCAK` reading the cells `ins` and writing the cells `outs`, in a mode `ok` accepts: found
+under its first written cell, its read cells `keccakIns` and its written cells `keccakOuts` of its
+offsets, as many as its mode writes. -/
+noncomputable def keccakOkM (ins outs : List ℕ) (ok : KeccakMode → Bool) : Bool :=
   match outs with
   | [] => false
   | o :: _ => (look B o).any fun x ↦ match x with
-    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC) =>
-        out == o && iO == inOdd && oO == outOdd && ins == keccakIns m0 m1 m2 m3 tail b8 cap &&
-          outs == keccakOuts out oC.cellCount
+    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out mode) =>
+        out == o && ok mode && ins == keccakIns m0 m1 m2 m3 tail b8 cap &&
+          outs == keccakOuts out mode.cellCount
     | _ => false
+
+/-- A mode that writes cells in the layouts `inOdd` and `outOdd`, any number of them. -/
+def cellsModeOk (inOdd outOdd : Bool) : KeccakMode → Bool
+  | .cells iO oO _ => iO == inOdd && oO == outOdd
+  | _ => false
+
+/-- A `KECCAK` writing cells, reading the cells `ins` in the layout `inOdd` and writing the cells
+`outs` in the layout `outOdd` (`keccakOkM`). -/
+noncomputable def keccakOk (ins outs : List ℕ) (inOdd outOdd : Bool) : Bool :=
+  keccakOkM B ins outs (cellsModeOk inOdd outOdd)
+
+/-- A `KECCAK` in the mode `mode`, reading the cells `ins` and writing the cells `outs`
+(`keccakOkM`). -/
+noncomputable def keccakModeOk (ins outs : List ℕ) (mode : KeccakMode) : Bool :=
+  keccakOkM B ins outs (· == mode)
 
 /-- `fp[x]` holds the frame pointer through a hinted cell: `DEREF *(fp[h]) = fp` and
 `DEREF *(fp[h]) = fp[x]`. -/
@@ -371,6 +386,7 @@ noncomputable def atomOk (loc : Trie ℕ) : Core.Atom → Bool
       rangeOk B (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => inKOk B (cellOf loc a) (cellOf loc b)
   | .keccak ins outs inOdd outOdd => keccakOk B (cellsOf loc ins) (cellsOf loc outs) inOdd outOdd
+  | .keccakMode ins outs mode => keccakModeOk B (cellsOf loc ins) (cellsOf loc outs) mode
   | .frameAddr p run => addrOk F B ψ loc (cellOf loc p) run
   | .hint _ => true
   | .touch t p => loadOk B (cellOf loc t) (cellOf loc p) 0
@@ -393,6 +409,7 @@ inductive LAtom where
   | range (x y t1 t2 k : ℕ)
   | inK (a b : ℕ)
   | keccak (ins outs : List ℕ) (inOdd outOdd : Bool)
+  | keccakMode (ins outs : List ℕ) (mode : KeccakMode)
   | addr (p : ℕ) (run : List ℕ)
   | none
 
@@ -409,6 +426,7 @@ noncomputable def locate (loc : Trie ℕ) : Core.Atom → LAtom
       .range (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => .inK (cellOf loc a) (cellOf loc b)
   | .keccak ins outs inOdd outOdd => .keccak (cellsOf loc ins) (cellsOf loc outs) inOdd outOdd
+  | .keccakMode ins outs mode => .keccakMode (cellsOf loc ins) (cellsOf loc outs) mode
   | .frameAddr p run => .addr (cellOf loc p) (cellsOf loc run)
   | .hint _ => .none
   | .touch t p => .load (cellOf loc t) (cellOf loc p) 0
@@ -438,6 +456,8 @@ def LAtom.seq {β : Type} (a : LAtom) (k : LAtom → β) : β :=
   | .inK a b => natSeq a fun a ↦ natSeq b fun b ↦ k (.inK a b)
   | .keccak ins outs inOdd outOdd =>
       natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccak ins outs inOdd outOdd)
+  | .keccakMode ins outs mode =>
+      natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccakMode ins outs mode)
   | .addr p run => natSeq p fun p ↦ natsSeq run fun run ↦ k (.addr p run)
   | .none => k .none
 
@@ -472,6 +492,7 @@ noncomputable def atomOkL : LAtom → Bool
   | .range x y t1 t2 k => rangeOk B x y t1 t2 k
   | .inK a b => inKOk B a b
   | .keccak ins outs inOdd outOdd => keccakOk B ins outs inOdd outOdd
+  | .keccakMode ins outs mode => keccakModeOk B ins outs mode
   | .addr p run => addrOkC F B ψ p run
   | .none => true
 
@@ -1389,7 +1410,7 @@ def atomVals : Core.Atom → List Core.V
   | .load d q _ => [d, q]
   | .assertNe x i q => [x, i, q]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ _ | .keccakMode ins outs _ => ins ++ outs
   | .frameAddr q run => q :: run
   | .hint _ => []
   | .touch t q => [t, q]

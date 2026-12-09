@@ -399,7 +399,7 @@ fn keccak_f_many_with<S: Lane>(states: &mut [[u64; STATE_LANES]]) {
     groups.into_remainder().iter_mut().for_each(keccak_f);
 }
 
-/// The first of `nonces` that, written into lane `at` of `template`, leaves lane `out` of the permuted state zero under
+/// The first of `nonces` that, added to lane `at` of `template`, leaves lane `out` of the permuted state zero under
 /// `mask`.
 pub fn first_nonce(template: &[u64; STATE_LANES], at: usize, nonces: Range<u64>, out: usize, mask: u64) -> Option<u64> {
     assert!(
@@ -430,7 +430,7 @@ fn first_nonce_with<S: Lane>(
     let mut first = nonces.start;
     while first < nonces.end {
         let mut st = template;
-        st[at] = gather(|l| first.wrapping_add(l as u64));
+        st[at] = st[at].xor(gather(|l| first.wrapping_add(l as u64)));
         permute_first_row(&mut st);
         let n = (nonces.end - first).min(S::WIDTH as u64) as usize;
         if let Some(l) = scatter(st[out])[..n].iter().position(|w| w & mask == 0) {
@@ -497,40 +497,6 @@ fn hash_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], ou
     st[RATE_LANES - 1] = st[RATE_LANES - 1].xor(S::splat(END_BIT));
     permute_first_row(&mut st);
     S::digests(&st, out);
-}
-
-/// The first 128 bits of the digest, little endian, of `template`'s input with `values[i]` XORed into its lanes `at`
-/// and `at + 1`, into `out[i]`. `template` is that input's [`final_state`](crate::final_state) with those 16 bytes
-/// zero, so a value costs one permutation.
-pub fn digest_halves_from(template: &[u64; STATE_LANES], at: usize, values: &[u128], out: &mut [u128]) {
-    // The final block ends in padding, so the value stops before its last lane.
-    assert!(at + 2 < RATE_LANES && values.len() == out.len());
-    dispatch!(digest_halves_with(template: &[u64; STATE_LANES], at: usize, values: &[u128], out: &mut [u128]))
-}
-
-/// [`digest_halves_from`] on backend `S`, [`Lane::WIDTH`] values at a time and the remainder one at a time.
-#[inline(always)]
-fn digest_halves_with<S: Lane>(template: &[u64; STATE_LANES], at: usize, values: &[u128], out: &mut [u128]) {
-    let groups = values.chunks_exact(S::WIDTH);
-    let rest = groups.remainder();
-    for (values, out) in groups.zip(out.chunks_exact_mut(S::WIDTH)) {
-        let mut st = splat_all::<S>(template);
-        for (j, shift) in [(0, 0), (1, 64)] {
-            st[at + j] = st[at + j].xor(gather(|l| (values[l] >> shift) as u64));
-        }
-        permute_first_row(&mut st);
-        let (lo, hi) = (scatter(st[0]), scatter(st[1]));
-        for (l, out) in out.iter_mut().enumerate() {
-            *out = u128::from(lo[l]) | u128::from(hi[l]) << 64;
-        }
-    }
-    for (&value, out) in rest.iter().zip(&mut out[values.len() - rest.len()..]) {
-        let mut state = *template;
-        state[at] ^= value as u64;
-        state[at + 1] ^= (value >> 64) as u64;
-        keccak_f(&mut state);
-        *out = u128::from(state[0]) | u128::from(state[1]) << 64;
-    }
 }
 
 /// The x86 backends. Their methods run only once `cpu_has!` has found their feature: inlined into the function
@@ -860,14 +826,6 @@ mod tests {
             let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
             assert_eq!(got, want, "{name} hash_many {len}");
         }
-
-        let values: Vec<u128> = (1..4 * w as u128 + 4)
-            .map(|i| i * 0x9E37_79B9_7F4A_7C15_F39C_C060)
-            .collect();
-        let (mut got, mut want) = (vec![0; values.len()], vec![0; values.len()]);
-        digest_halves_with::<S>(&template, 3, &values, &mut got);
-        digest_halves_with::<u64>(&template, 3, &values, &mut want);
-        assert_eq!(got, want, "{name} digest_halves_from");
     }
 
     /// The entry points pick the widest backend the CPU runs, not a narrower one.

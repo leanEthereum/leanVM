@@ -38,11 +38,11 @@ public sealed unsafe class SphincsSecretKey : IDisposable
     /// <summary>Returns the 32-byte secret material: the seed.</summary>
     public byte[] ToBytes() => Native.Take(Native.SphincsToBytes(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 32-byte public key.</summary>
+    /// <summary>Returns the 36-byte public key.</summary>
     public byte[] GetPublicKey() => Native.Take(Native.SphincsPublicKey(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Signs a 32-byte message, returning a 7740-byte signature.</summary>
-    /// <exception cref="ArgumentException">The message is not 32 bytes.</exception>
+    /// <summary>Signs a 36-byte message, returning a 9930-byte signature.</summary>
+    /// <exception cref="ArgumentException">The message is not 36 bytes.</exception>
     public byte[] Sign(ReadOnlySpan<byte> message)
     {
         Native.RequireLength(message, LeanPq.MessageLength, nameof(message));

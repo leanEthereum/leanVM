@@ -71,10 +71,6 @@ open LeanVM.Semantics LeanVM.Arithmetization
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
 
-/-- A flag word. -/
-def flagOf? (c : K) : Option Bool :=
-  if c = 0 then some false else if c = 1 then some true else none
-
 /-- The `DEREF` mode of its two flags. -/
 def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   if fpc = 0 ∧ ffp = 0 then some .cell
@@ -82,12 +78,21 @@ def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
-/-- The `KECCAK` output cells of its two flags `(out_two, out_all)`. -/
-def outCellsOf? (two all : K) : Option KeccakOutputCells :=
-  if two = 0 ∧ all = 0 then some .one
-  else if two = 1 ∧ all = 0 then some .two
-  else if two = 1 ∧ all = 1 then some .all
-  else none
+/-- Every `KECCAK` window: at byte `2k`, `k < 8`, or padded at byte `2k`, `k < 7`. -/
+def keccakWindows : List KeccakWindow :=
+  (List.finRange 8).map .plain ++ (List.finRange 7).map .padded
+
+/-- Every `KECCAK` mode. -/
+def keccakModes : List KeccakMode :=
+  ([false, true].flatMap fun i ↦ [false, true].flatMap fun o ↦
+      [KeccakOutputCells.one, .two, .all].map (.cells i o)) ++
+    ([false, true].flatMap fun i ↦ [false, true].flatMap fun wide ↦
+      keccakWindows.map (.window i wide)) ++
+    [false, true].flatMap fun wide ↦ keccakWindows.map (.place wide)
+
+/-- The `KECCAK` mode of its flag slot (`keccakFlagWord`). -/
+def keccakModeOf? (w : K) : Option KeccakMode :=
+  keccakModes.find? (keccakFlagWord · = w)
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
 def instrOf? (e : Array K) : Option LeanIsaInstruction := do
@@ -102,10 +107,8 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
     some (.deref (x 1) (x 2) (x 3) mode)
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
-    let inOdd ← flagOf? (x 9)
-    let outOdd ← flagOf? (x 10)
-    let outCells ← outCellsOf? (x 11) (x 12)
-    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) inOdd outOdd outCells)
+    let mode ← keccakModeOf? (x 9)
+    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) mode)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

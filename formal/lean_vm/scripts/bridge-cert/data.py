@@ -249,10 +249,41 @@ def _word(e):
     return (a[0], a[1])
 
 
+_OUT_CELLS = {'.one': 1, '.two': 2, '.all': 13}
+
+
+def _kwin(e):
+    """A `KECCAK` window (`KeccakWindow`) from its term: `(k, pad)`."""
+    h, a = head(e)
+    assert h in ('.plain', '.padded'), e
+    return a[0], h == '.padded'
+
+
+def kmode(e):
+    """A `KECCAK` mode (`KeccakMode`) from its term: `('cells', inOdd, outOdd, n)`, `n` the cells written (1, 2 or
+    13), `('window', inOdd, wide, k, pad)`, `('place', wide, k, pad)`."""
+    h, a = head(e)
+    if h == '.cells':
+        return ('cells', _bool(a[0]), _bool(a[1]), _OUT_CELLS[a[2][1]])
+    if h == '.window':
+        return ('window', _bool(a[0]), _bool(a[1])) + _kwin(a[2])
+    if h == '.place':
+        return ('place', _bool(a[0])) + _kwin(a[1])
+    raise ValueError(e)
+
+
+def kmode_count(m):
+    """The cells a `KECCAK` in the mode `m` (`kmode`) writes (`KeccakMode.cellCount`)."""
+    if m[0] == 'cells':
+        return m[3]
+    return 13 if m[2 if m[0] == 'window' else 1] else 2
+
+
 def core_atom(e, env):
     """An atom as `Core.Atom`, values by number: `('const', x, word)`, `('add'|'mul', x, a, b)`, `('copy', x, a)`,
     `('load', p, o, w)`, `('assertEq', a, b)`, `('assertNe', a, b, c)`, `('rangeCheck', ...)`, `('assertInK', a, b)`,
-    `('keccak', ins, outs, b, b)`, `('frameAddr', x, xs)`, `('hint', core_hint)`, `('touch', p, o)`."""
+    `('keccak', ins, outs, b, b)`, `('keccakMode', ins, outs, kmode)`, `('frameAddr', x, xs)`, `('hint', core_hint)`,
+    `('touch', p, o)`."""
     h, a = head(e)
     k = h[1:]
     if k == 'const':
@@ -273,6 +304,8 @@ def core_atom(e, env):
         return ('assertInK', val(a[0]), val(a[1]))
     if k == 'keccak':
         return ('keccak', vals(a[0], env), vals(a[1], env), _bool(a[2]), _bool(a[3]))
+    if k == 'keccakMode':
+        return ('keccakMode', vals(a[0], env), vals(a[1], env), kmode(a[2]))
     if k == 'frameAddr':
         return ('frameAddr', val(a[0]), vals(a[1], env))
     if k == 'hint':

@@ -605,7 +605,7 @@ noncomputable def atomK : Atom → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ
     (fun ins outs _ _ _ _ k hs nx ↦ Nat.beq ins.length 13 &&
       (Nat.beq outs.length 1 || Nat.beq outs.length 2 || Nat.beq outs.length 13) &&
       ListK.allK ins (belowK k) && consecK outs k fun k' ↦ nx k' hs)
-    (fun _ _ _ _ _ _ _ ↦ false) (fun x _ _ k hs nx ↦ hintK x k hs nx)
+    (fun _ _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ _ ↦ false) (fun x _ _ k hs nx ↦ hintK x k hs nx)
     (fun _ _ _ _ _ _ _ ↦ false)
 
 /-- **`runOk`, as the kernel evaluates it.** -/

@@ -270,10 +270,10 @@ the block's nine cells (the capacity cells unchanged) permute to the cells of
 `absorbBlock S (blockBytes inOdd blk)`, in the output layout. -/
 theorem keccak_block {S : KeccakState} {inOdd outOdd : Bool} {blk : List E} {I O : Fin 13 → E}
     (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blk.getD c 0 else 0)
-    (h : KeccakCellsRelation I inOdd O outOdd .all) :
+    (h : KeccakCellsRelation I O (.cells inOdd outOdd .all)) :
     O = cellsOfState (absorbBlock S (blockBytes inOdd blk)) outOdd := by
   funext c
-  rw [h c c.isLt, stateOfCells_xor hI, absorbBlock_eq]
+  rw [h c c.isLt, keccakWrittenCells, stateOfCells_xor hI, absorbBlock_eq]
 
 /-- The zero state's cells are zero. -/
 theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
@@ -285,3 +285,20 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
 
 end
 end LeanVM.Guest.Value.Keccak
+
+namespace LeanVM.Semantics
+
+open LeanVM.Parameters
+
+@[expose] public section
+
+/-- A `KECCAK` writing cells writes Keccak-f's output in its layout. -/
+@[simp] theorem keccakWrittenCells_cells (i o : Bool) (oc : KeccakOutputCells) (I : Fin 13 → E) :
+    keccakWrittenCells (.cells i o oc) I = cellsOfState (keccakF1600 (stateOfCells I i)) o := rfl
+
+/-- A `KECCAK` writing cells writes as many as its output cells say. -/
+@[simp] theorem KeccakMode.cellCount_cells (i o : Bool) (oc : KeccakOutputCells) :
+    (KeccakMode.cells i o oc).cellCount = oc.cellCount := rfl
+
+end
+end LeanVM.Semantics

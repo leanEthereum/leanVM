@@ -5,7 +5,8 @@ case, so that `gen.py` can write the choices and `conform.py` can report a funct
 the Lean check (`conform.py --lean`) is the authority.
 
 Instructions are tuples: `('xor', a, b, c)`, `('mul', a, b, c)`, `('set', o, imm)`, `('deref', o1, o2, o3, mode)`,
-`('slot', x, first, dst)`, `('jump', oc, od, of)`, `('keccak', m0, m1, m2, m3, tail, b8, cap, out, iO, oO, n)`,
+`('slot', x, first, dst)`, `('jump', oc, od, of)`, `('keccak', m0, m1, m2, m3, tail, b8, cap, out, mode)` (`mode` as
+`bridge-cert/data.py`'s `kmode` reads it),
 `('fail', why)`. Immediates: `('lit', k0, k1)`, `('gp', e)`, `('pc', t)`, `('entry', f)`, `('halt',)`. Plumbing:
 `('const', c, k0, k1)`, `('gp', c, e)`, `('selfFp', q, o)`. A site is a dict with the fields of `Emit.Site`."""
 
@@ -156,6 +157,31 @@ def perm3(x, y, z, p, q, r):
         (x, y, z) in ((p, q, r), (q, p, r), (p, r, q), (r, p, q), (q, r, p), (r, q, p)))
 
 
+def kmode_count(m):
+    """`KeccakMode.cellCount` of a mode as `bridge-cert/data.py`'s `kmode` reads it."""
+    if m[0] == 'cells':
+        return m[3]
+    return 13 if m[2 if m[0] == 'window' else 1] else 2
+
+
+def cells_mode(iO, oO, n):
+    """`cellsMode`: the mode writing `n` cells in the layouts `iO`, `oO`, if `n` is one, two or thirteen."""
+    return ('cells', iO, oO, n) if n in (1, 2, 13) else None
+
+
+def kmode_text(t):
+    """A mode from the compiled code's text, `(.cells true false .two)`, `(.window false true (.plain 3))`,
+    `(.place false (.padded 1))`."""
+    w = t.replace('(', ' ').replace(')', ' ').split()
+    if w[0] == '.cells':
+        return ('cells', w[1] == 'true', w[2] == 'true', OUTN[w[3]])
+    if w[0] == '.window':
+        return ('window', w[1] == 'true', w[2] == 'true', int(w[4]), w[3] == '.padded')
+    if w[0] == '.place':
+        return ('place', w[1] == 'true', int(w[3]), w[2] == '.padded')
+    raise ValueError(t)
+
+
 def keccak_ins(m0, m1, m2, m3, t, b8, cap):
     return [m0, m1, m2, m3, t, t + 1, t + 2, t + 3, b8, cap, cap + 1, cap + 2, cap + 3]
 
@@ -258,7 +284,7 @@ class Emitter:
         elif k == 'keccak':
             for c in keccak_ins(*i[1:8]):
                 self.rd(c, st)
-            for j in range(i[11]):
+            for j in range(kmode_count(i[9])):
                 self.w_deref(i[8] + j, st)
 
     def put(self, i, st):
@@ -497,13 +523,15 @@ class Emitter:
         return st.sites.pop() if st.sites else DEFAULT_SITE
 
     # atoms
-    def emit_keccak(self, ins, outs, iO, oO, st):
+    def emit_keccak(self, ins, outs, mo, st):
+        """`emitKeccak`, `mo` the mode at the number of written cells, or `None`."""
         if len(ins) == 13 and outs:
             m0, m1, m2, m3, t, b8, cap = ins[0], ins[1], ins[2], ins[3], ins[4], ins[8], ins[9]
             o = outs[0]
             if ins == keccak_ins(m0, m1, m2, m3, t, b8, cap) and outs == [o + j for j in range(len(outs))]:
-                if len(outs) in (1, 2, 13):
-                    self.put(('keccak', m0, m1, m2, m3, t, b8, cap, o, iO, oO, len(outs)), st)
+                mode = mo(len(outs))
+                if mode is not None:
+                    self.put(('keccak', m0, m1, m2, m3, t, b8, cap, o, mode), st)
                 else:
                     self.push(('fail', 21), st)
                 return
@@ -610,7 +638,9 @@ class Emitter:
             self.need(self.holds(sc, zero, 0), 15, st)
             self.put(('jump', zero, c(a[1]), c(a[2])), st)
         elif k == 'keccak':
-            self.emit_keccak(self.cs(a[1]), self.cs(a[2]), a[3], a[4], st)
+            self.emit_keccak(self.cs(a[1]), self.cs(a[2]), lambda n: cells_mode(a[3], a[4], n), st)
+        elif k == 'keccakMode':
+            self.emit_keccak(self.cs(a[1]), self.cs(a[2]), lambda n: a[3] if kmode_count(a[3]) == n else None, st)
         elif k == 'frameAddr':
             run, p = self.cs(a[2]), c(a[1])
             fpc = (s['cells'] or [0])[0]
@@ -1030,8 +1060,7 @@ def instr_ok(X, ins, e):
     if op == 'jump' and k == 'jump':
         return tuple(a) == tuple(e[1:4])
     if op == 'keccak' and k == 'keccak':
-        return (tuple(a[:8]) == tuple(e[1:9]) and (a[8] == 'true') == e[9] and (a[9] == 'true') == e[10]
-                and OUTN[a[10]] == e[11])
+        return tuple(a[:8]) == tuple(e[1:9]) and kmode_text(a[8]) == e[9]
     return False
 
 

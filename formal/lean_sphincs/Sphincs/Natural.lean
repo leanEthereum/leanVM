@@ -32,6 +32,29 @@ variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad 
 
 include hpure hbind
 
+omit [LawfulMonad m] [LawfulMonad n] in
+/-- `Sphincs.walkChain` through `φ`, as `HashSig.OverPermutation.walkChain_natural`. -/
+theorem walkChain_natural {top : Nat} (step : Fin top → Digest → m Digest) :
+    ∀ (start steps : Nat) (value : Digest),
+      φ (Sphincs.walkChain step start steps value) =
+        Sphincs.walkChain (fun t v ↦ φ (step t v)) start steps value
+  | _, 0, _ => by simp only [Sphincs.walkChain, hpure]
+  | start, steps + 1, value => by
+    simp only [Sphincs.walkChain, hbind, walkChain_natural step start steps]
+    refine bind_congr fun previous ↦ ?_
+    split <;> simp only [hpure]
+
+omit [LawfulMonad m] [LawfulMonad n] in
+/-- `Sphincs.foldPath` through `φ`, as `HashSig.OverPermutation.foldPath_natural`. -/
+theorem foldPath_natural (node : Nat → Nat → HashInput → m Digest) (index : Nat)
+    (path : Nat → Digest) :
+    ∀ (levels : Nat) (value : Digest),
+      φ (Sphincs.foldPath node index path levels value) =
+        Sphincs.foldPath (fun l i x ↦ φ (node l i x)) index path levels value
+  | 0, _ => by simp only [Sphincs.foldPath, hpure]
+  | l + 1, value => by
+    simp only [Sphincs.foldPath, hbind, foldPath_natural node index path l]
+
 namespace Verification
 
 theorem addressedHash_natural (publicSeed : PublicParameter) (address : Address)
@@ -44,7 +67,7 @@ theorem chainWalk_natural (publicSeed : PublicParameter) (layer : Layer) (tree :
     (leaf : TreeLeafIndex) (chainIndex : ChainIndex) (start steps : Nat) (value : Digest) :
     φ (chainWalk π publicSeed layer tree leaf chainIndex start steps value) =
       chainWalk (fun x ↦ φ (π x)) publicSeed layer tree leaf chainIndex start steps value := by
-  simp only [chainWalk, walkChain_natural φ hpure hbind, tweakableHash,
+  simp only [chainWalk, Sphincs.walkChain_natural φ hpure hbind, tweakableHash,
     addressedHash_natural φ hpure hbind]
 
 theorem otsLeaf_natural (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
@@ -64,7 +87,7 @@ theorem treeFold_natural (publicSeed : PublicParameter) (layer : Layer) (tree : 
     (leaf : TreeLeafIndex) (path : Nat → Digest) (levels : Nat) (value : Digest) :
     φ (treeFold π publicSeed layer tree leaf path levels value) =
       treeFold (fun x ↦ φ (π x)) publicSeed layer tree leaf path levels value := by
-  simp only [treeFold, foldPath_natural φ hpure hbind, tweakableHash,
+  simp only [treeFold, Sphincs.foldPath_natural φ hpure hbind, tweakableHash,
     addressedHash_natural φ hpure hbind]
 
 theorem forsPublicKey_natural (publicSeed : PublicParameter) (index : Index)
@@ -78,7 +101,7 @@ theorem forsRecover_natural (publicSeed : PublicParameter) (index : Index)
     φ (forsRecover π publicSeed index leaves opening) =
       forsRecover (fun x ↦ φ (π x)) publicSeed index leaves opening := by
   simp only [forsRecover, forsTreeRecover, forsLeafHash, hbind, sequenceFin_natural φ hpure hbind,
-    foldPath_natural φ hpure hbind, tweakableHash, addressedHash_natural φ hpure hbind,
+    Sphincs.foldPath_natural φ hpure hbind, tweakableHash, addressedHash_natural φ hpure hbind,
     forsPublicKey_natural φ hpure hbind]
 
 theorem messageDigest_natural (publicKey : PublicKeyFields) (randomizer : Randomizer)

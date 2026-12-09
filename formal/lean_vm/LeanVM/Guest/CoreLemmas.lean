@@ -351,30 +351,33 @@ theorem exists_cellCount {n : Nat} (h : n = 1 ∨ n = 2 ∨ n = 13) :
 theorem keccak_holds_full {ins outs : List V} {i o : Bool}
     (h : (Atom.keccak ins outs i o).Holds rd σ) :
     ins.length = 13 ∧ (∃ oc : KeccakOutputCells, outs.length = oc.cellCount) ∧
-      ∃ O : Fin 13 → E, KeccakCellsRelation (cells13 (ins.map σ)) i O o .all ∧
+      ∃ O : Fin 13 → E, KeccakCellsRelation (cells13 (ins.map σ)) O (.cells i o .all) ∧
         ∀ (c : Fin 13) (hc : c.val < outs.length), σ outs[c.val] = O c := by
   obtain ⟨hi, oc, ho, hk⟩ := h
   refine ⟨hi, ⟨oc, ho⟩, _, fun _ _ ↦ rfl, fun c hlt ↦ ?_⟩
-  have := hk c (by omega)
-  rwa [cells13, List.getD_eq_getElem _ _ (by simpa using hlt), List.getElem_map] at this
+  have := hk c (by simp only [KeccakMode.cellCount]; omega)
+  rw [cells13, List.getD_eq_getElem _ _ (by simpa using hlt), List.getElem_map] at this
+  exact this
 
 /-- **A `KECCAK` atom holds** of read cells in `KeccakCellsRelation` with some thirteen cells `O`
 whose first cells the written values are, one, two or thirteen of them. -/
 theorem keccak_holds_of {ins outs : List V} {i o : Bool} {O : Fin 13 → E}
     {oc : KeccakOutputCells} (hi : ins.length = 13) (ho : outs.length = oc.cellCount)
-    (hk : KeccakCellsRelation (cells13 (ins.map σ)) i O o .all)
+    (hk : KeccakCellsRelation (cells13 (ins.map σ)) O (.cells i o .all))
     (hw : ∀ (c : Fin 13) (hc : c.val < outs.length), σ outs[c.val] = O c) :
     (Atom.keccak ins outs i o).Holds rd σ := by
   refine ⟨hi, oc, ho, fun c hlt ↦ ?_⟩
-  rw [cells13, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map,
-    hw c (by omega), hk c (by simp [KeccakOutputCells.cellCount])]
+  have hc : c.val < outs.length := by simp only [KeccakMode.cellCount] at hlt; omega
+  rw [cells13, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map,
+    hw c hc, hk c (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])]
+  rfl
 
 /-- **Thirteen written cells**: the atom's relation is `KeccakCellsRelation … .all` of the read
 and written cells. -/
 theorem keccak_holds_13 {ins outs : List V} {i o : Bool} (ho : outs.length = 13) :
     (Atom.keccak ins outs i o).Holds rd σ ↔
       ins.length = 13 ∧ outs.length = 13 ∧
-        KeccakCellsRelation (cells13 (ins.map σ)) i (cells13 (outs.map σ)) o .all := by
+        KeccakCellsRelation (cells13 (ins.map σ)) (cells13 (outs.map σ)) (.cells i o .all) := by
   constructor
   · intro h
     obtain ⟨hi, -, O, hk, hw⟩ := keccak_holds_full h
@@ -395,14 +398,15 @@ theorem keccak_holds_two {ins : List V} {v w : V} {i o : Bool} :
   constructor
   · intro h
     obtain ⟨hi, -, O, hk, hw⟩ := keccak_holds_full h
-    exact ⟨hi, (hw 0 (by simp)).trans (hk 0 (by decide)),
-      (hw 1 (by simp)).trans (hk 1 (by decide))⟩
+    exact ⟨hi, (hw 0 (by simp)).trans (hk 0 (by simp [KeccakMode.cellCount,
+      KeccakOutputCells.cellCount])), (hw 1 (by simp)).trans (hk 1 (by simp [KeccakMode.cellCount,
+      KeccakOutputCells.cellCount]))⟩
   · rintro ⟨hi, hv, hw⟩
     refine ⟨hi, .two, rfl, fun c hlt ↦ ?_⟩
-    have hlt' : c.val < 2 := by simpa [KeccakOutputCells.cellCount] using hlt
+    have hlt' : c.val < 2 := by simpa [KeccakMode.cellCount, KeccakOutputCells.cellCount] using hlt
     match c, hlt' with
-    | ⟨0, _⟩, _ => simpa [cells13] using hv
-    | ⟨1, _⟩, _ => simpa [cells13] using hw
+    | ⟨0, _⟩, _ => simpa [cells13, keccakWrittenCells] using hv
+    | ⟨1, _⟩, _ => simpa [cells13, keccakWrittenCells] using hw
 
 end Keccak
 

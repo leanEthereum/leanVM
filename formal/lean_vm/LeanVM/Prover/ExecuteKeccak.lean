@@ -9,7 +9,7 @@ import LeanVM.Semantics.KeccakCells
 
 `keccak_spec`: the thirteen cells the executor reads are the instruction's input cells
 (`readFirstCells`, all thirteen), the cells it writes its first output cells (`readFirstCells`), and what it writes
-there is the permutation of what it read, so `KeccakCellsRelation` holds. The permutation's value is
+there is what its mode writes of what it read (`keccakWrittenCells`), so `KeccakCellsRelation` holds. The permutation's value is
 generalized away at once, never evaluated.
 -/
 
@@ -38,17 +38,16 @@ theorem guard_some {p : Prop} [Decidable p] (hp : p) : guard p = some () := by
   simp [guard, hp]
 
 theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K}
-    {outCells : KeccakOutputCells} {L : List ℕ} {out : ℕ} {inOdd outOdd : Bool} (hs : s.Good)
+    {mode : KeccakMode} {L : List ℕ} {out : ℕ} (hs : s.Good)
     (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
     (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap c)
       (List.finRange 13) L)
-    (e : runOp C s (.keccak L.toArray out inOdd outOdd outCells.cellCount) = .ok s') :
-    OpSpec (.keccak om otail ob8 ocap (g ^ out) inOdd outOdd outCells) C.ops.size s s' := by
+    (e : runOp C s (.keccak L.toArray out mode) = .ok s') :
+    OpSpec (.keccak om otail ob8 ocap (g ^ out) mode) C.ops.size s s' := by
   simp only [runOp, bind_ok] at e
   obtain ⟨cells, hcells, input, hinput, outs, houts, s1, hs1, e⟩ := e
   simp only [pure_ok] at e; subst e
-  generalize hO : cellsOfState (keccakF1600 (stateOfCells (fun c : Fin 13 ↦ input.getD c.val 0)
-    inOdd)) outOdd = O at hs1
+  generalize hO : keccakWrittenCells mode (fun c : Fin 13 ↦ input.getD c.val 0) = O at hs1
   obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
   rw [bind_ok] at hm
   obtain ⟨m1, hm1, hm⟩ := hm
@@ -66,7 +65,7 @@ theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K
   have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
   have hlc : cells.length = 13 := by rw [← hc.length_eq, hlL]
   have hli : input.length = 13 := by rw [← hi.length_eq, hlc]
-  have hlo : outs.length = outCells.cellCount := by rw [← ho.length_eq, List.length_range]
+  have hlo : outs.length = mode.cellCount := by rw [← ho.length_eq, List.length_range]
   have hrin : ∀ c : Fin 13,
       rd (g ^ s.fp * keccakInputCellOffset om otail ob8 ocap c) = some (input.getD c.val 0) := by
     intro c
@@ -81,7 +80,7 @@ theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K
     obtain ⟨h4, -⟩ := cellAt_ok h2
     rw [h4] at h3
     exact hF.get (Mem.le_trans hle1 (Mem.le_trans hle2 hM)) (Mem.read_ok h3)
-  have hrout : ∀ c : Fin 13, c.val < outCells.cellCount →
+  have hrout : ∀ c : Fin 13, c.val < mode.cellCount →
       rd (g ^ s.fp * (g ^ c.val * g ^ out)) = some (O c) := by
     intro c hcc
     have h2 := forall₂_getElem ho (i := c.val) (by rw [List.length_range]; exact hcc)
@@ -102,13 +101,13 @@ theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K
         inp = fun c : Fin 13 ↦ input.getD c.val 0 :=
     ⟨_, (readAllCells_eq_some_iff _ _ _ _).mpr hrin, rfl⟩
   obtain ⟨f, hrf, hf⟩ : ∃ f, readFirstCells rd (g ^ s.fp) (fun c ↦ g ^ c.val * g ^ out)
-      outCells.cellCount = some f ∧ ∀ c : Fin 13, c.val < outCells.cellCount → f c = O c := by
-    refine ⟨fun c ↦ if c.val < outCells.cellCount then O c else 0,
+      mode.cellCount = some f ∧ ∀ c : Fin 13, c.val < mode.cellCount → f c = O c := by
+    refine ⟨fun c ↦ if c.val < mode.cellCount then O c else 0,
       (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c hcc ↦ ?_, fun c hcc ↦ ?_⟩,
       fun c hcc ↦ ite_eq_left hcc⟩
     · rw [ite_eq_left hcc]; exact hrout c hcc
     · exact ite_eq_right (by omega)
-  have hrel : KeccakCellsRelation inp inOdd f outOdd outCells := by
+  have hrel : KeccakCellsRelation inp f mode := by
     intro c hcc
     rw [hf c hcc, hinp, hO]
   simp only [executeWith, hrc, hrf, guard_some hrel, Option.pure_def, next_gpow,

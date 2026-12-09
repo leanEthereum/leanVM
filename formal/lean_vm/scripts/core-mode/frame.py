@@ -6,7 +6,6 @@ import collections
 
 ENV_DEPTH = 14          # `Exec.envDepth`: frame offsets below 2^13 kept
 HQ_SHIFT = 2 ** 14      # `hqKey q o = q * 2^14 + o`
-KECCAK_N = {'.one': 1, '.two': 2, '.all': 13}
 
 
 class Fail(Exception):
@@ -336,7 +335,7 @@ class Walk:
         elif op == 'keccak':
             m0, m1, m2, m3, tail, b8, cap, out = a[:8]
             for o in keccakIns(m0, m1, m2, m3, tail, b8, cap): self.reqW(A, o, i)
-            for j in range(KECCAK_N[a[10]]): self.addW(A, out + j)
+            for j in range(a[8][3] if a[8][0] == 'cells' else 2): self.addW(A, out + j)
         else:
             self.fail('op', i, op)
         facts, env, mem = nonJump(F, self.entry + i, A.st, op, a)

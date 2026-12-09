@@ -103,28 +103,53 @@ theorem loopHeadF_eq {fn : Fn} (f : FnId) (c : ℕ) (h : (splitLoop fn.body).isS
 /-- Hints defining the values `.n c`, …, `.n (m - 1)`. -/
 def fillH (c m : ℕ) : List Stmt := (List.range (m - c)).map fun i => .atom (.hint (.alloc (.n (c + i)) 0))
 
-/-- **`claim_list_last__L{k}`, evaluated**: in order, no store, its side conditions its loads. -/
+/-- **`claim_list_last__L{k}`, evaluated**: in order, its stores its claims' tail cells', its
+claims' tails among its atoms (`tailsAll`), its other side conditions its loads of the state and
+the cells. -/
 def clcOk (k : ℕ) (f : Fn) : Bool :=
-  (chk 2 f.body).isSome && (storesOf 2 f.body).isEmpty &&
+  (chk 3 f.body).isSome && (storesOf 3 f.body).all (fun a => decide (a ∈ tailStores (.n 1) 3 k)) &&
   match splitBody f.body with
   | some (atoms, _) =>
-    atoms.all (fun a => !needsSide a || isLoadBelow 0 13 a || isLoadBelow 1 (4 * k) a)
+    (tailsAll (.n 2) (.n 1) 3 k).all (fun a => decide (a ∈ atoms)) &&
+    atoms.all (fun a => !needsSide a || decide (a ∈ tailsAll (.n 2) (.n 1) 3 k) || isLoadBelow 0 13 a ||
+      (isLoadBelow 1 (6 * k) a && decide (a ∉ tailStores (.n 1) 3 k)))
   | none => false
 
+/-- `grpcOk`'s head: the loop's shape and order, its block its atoms. -/
+noncomputable def grpcHead (fn : Fn) (f : FnId) : Bool :=
+  loopShapeF fn f && (chk 5 fn.body).isSome && (loopPre fn).all isAtomS &&
+    atomsEqbL (atomsIn (loopPre fn)) (loopAtoms fn)
+
+/-- `grpcOk`'s stores: the tail cells' and the next state's. -/
+noncomputable def grpcStores (fn : Fn) (m c0 st0 ep : ℕ) : Bool :=
+  (storesOf 5 fn.body).all (fun a => decide (a ∈ tailStores (.n ep) (ep + 1) m) ||
+    (List.range 13).any fun c => atomEqb a (.load ((grpSpec m c0 st0 (loopAtoms fn)).outV
+      ((grpSpec m c0 st0 (loopAtoms fn)).nb - 1) c) (.n 10) (13 + c)))
+
+/-- `grpcOk`'s tails: their atoms among the loop's. -/
+noncomputable def grpcTails (fn : Fn) (m ep : ℕ) : Bool :=
+  (tailsAll (.n 4) (.n ep) (ep + 1) m).all (fun a => decide (a ∈ loopAtoms fn))
+
+/-- `grpcOk`'s side conditions: a tail's, a store's, a load of the state or of the cells. -/
+noncomputable def grpcSides (fn : Fn) (m ep : ℕ) : Bool :=
+  (loopAtoms fn).all (fun a => !needsSide a || decide (a ∈ tailsAll (.n 4) (.n ep) (ep + 1) m) ||
+    decide (a ∈ storesOf 5 fn.body) || isLoadBelow 10 13 a ||
+    (isLoadBelow ep (6 * m) a && decide (a ∉ tailStores (.n ep) (ep + 1) m)))
+
+/-- `grpcOk`'s loads of the state and its pointers. -/
+noncomputable def grpcLoads (fn : Fn) (m st0 ep : ℕ) : Bool :=
+  stLoadsOk ((loopAtoms fn).filter fun a => decide (a ∉ storesOf 5 fn.body)) (.n 10) (grpSt st0) 0 &&
+    monoIs ((loopAtoms fn).filter pureB) (.n 10) (.n 2) (.n 0) 13 &&
+    monoIs ((loopAtoms fn).filter pureB) (.n ep) (.n 3) (.n 0) (6 * m)
+
 /-- **A frame loop of `m` claims, evaluated** (`grpOk`'s loop): in order, its atoms `loopAtoms`, its
-stores the next state's cells at `.n 9` from offset `13`, its other side conditions the loads of the
-state and the cells (`.n c0 …` through `.n ep`), its offsets and pointers products of pure atoms. -/
+stores the next state's cells at `.n 10` from offset `13` and its claims' tail cells', its claims'
+tails among its atoms (`tailsAll`, the byte table at `.n 4`, the marks from `.n (ep + 1)`), its
+other side conditions the loads of the state and the cells (`.n c0 …` through `.n ep`), its
+offsets and pointers products of pure atoms. -/
 noncomputable def grpcOk (fn : Fn) (f : FnId) (m c0 st0 ep : ℕ) : Bool :=
-  let A := loopAtoms fn
-  let S := storesOf 4 fn.body
-  let F := A.filter fun a => decide (a ∉ S)
-  loopShapeF fn f && (chk 4 fn.body).isSome && (loopPre fn).all isAtomS &&
-  atomsEqbL (atomsIn (loopPre fn)) A &&
-  S.all (fun a => (List.range 13).any fun c =>
-    atomEqb a (.load ((grpSpec m c0 st0 A).outV ((grpSpec m c0 st0 A).nb - 1) c) (.n 9) (13 + c))) &&
-  A.all (fun a => !needsSide a || decide (a ∈ S) || isLoadBelow 9 13 a || isLoadBelow ep (4 * m) a) &&
-  stLoadsOk F (.n 9) (grpSt st0) 0 &&
-  monoIs (A.filter pureB) (.n 9) (.n 2) (.n 0) 13 && monoIs (A.filter pureB) (.n ep) (.n 3) (.n 0) (4 * m)
+  grpcHead fn f && grpcStores fn m c0 st0 ep && grpcTails fn m ep && grpcSides fn m ep &&
+    grpcLoads fn m st0 ep
 
 /-- The head of `claim_list_digest`'s body. -/
 def clHead : List Stmt := [.atom (.const (.n (val% «claim_list_digest» "s1#0")) (word 1 0)), .atom (.add (.n (val% «claim_list_digest» "s1#1")) (.n (val% «claim_list_digest» "n_g")) (.n (val% «claim_list_digest» "s1#0")))]
@@ -134,36 +159,40 @@ def clTail : List Stmt := [.atom (.touch (.n (val% «claim_list_digest» "s2#0")
 
 /-- The empty list's run, evaluated. -/
 noncomputable def clZEval : List Stmt :=
-  clHead ⧺ cl23Zero ⧺ fillH ((chk 2 (clHead ++ cl23Zero)).getD 0) (val% «claim_list_digest» "s2#0") ⧺ clTail
+  clHead ⧺ cl23Zero ⧺ fillH ((chk 3 (clHead ++ cl23Zero)).getD 0) (val% «claim_list_digest» "s2#0") ⧺ clTail
 
 /-- `list_split`'s call in `claim_list_digest`. -/
 def clSplitS : Stmt := .call fn_idx% «list_split» [.n (val% «claim_list_digest» "n_g")] [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
 
 /-- `claim_list_chain`'s call in `claim_list_digest`. -/
-def clChainS : Stmt := .call fn_idx% «claim_list_chain» [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
+def clChainS : Stmt := .call fn_idx% «claim_list_chain» [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest"),
+    .n (val% «claim_list_digest» "byte_bits")]
   [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")]
 
 /-- **`claim_list_digest`'s branches**: the nonempty one `list_split` then `claim_list_chain`, its digest copied; the
 empty one, evaluated, storing nothing, its only side condition the check of `n_g`. -/
 noncomputable def clBrOk : Bool :=
   stmtsEqb cl23Else [clSplitS, clChainS, .atom (.copy (.n (val% «claim_list_digest» "digest[0]")) (.n (val% «claim_list_digest» "d0"))), .atom (.copy (.n (val% «claim_list_digest» "digest[1]")) (.n (val% «claim_list_digest» "d1")))] &&
-  (chk 2 clZEval).isSome && (storesOf 2 clZEval).isEmpty &&
+  (chk 3 clZEval).isSome && (storesOf 3 clZEval).isEmpty &&
   (atomsIn clZEval).all (fun a => !needsSide a || atomEqb a (.touch (.n (val% «claim_list_digest» "s2#0")) (.n (val% «claim_list_digest» "n_g")))) && cl23Zero.all isAtomS
 
 /-- The big frames' loop call. -/
-def clBigS : Stmt := .callIf (.n (val% «claim_list_chain» "s2#1")) fn_idx% «claim_list_chain_loop0» [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")]
+def clBigS : Stmt := .callIf (.n (val% «claim_list_chain» "s2#1")) fn_idx% «claim_list_chain_loop0» [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr"),
+  .n (val% «claim_list_chain» "byte_bits")]
 
 /-- The groups' loop call. -/
-def clGrpS : Stmt := .callIf (.n (val% «claim_list_chain» "s5#1")) fn_idx% «claim_list_chain_loop1» [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")]
+def clGrpS : Stmt := .callIf (.n (val% «claim_list_chain» "s5#1")) fn_idx% «claim_list_chain_loop1» [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries"),
+  .n (val% «claim_list_chain» "byte_bits")]
 
 /-- `claim_list_tail` on the rest. -/
-def clDispS : Stmt := .call fn_idx% «claim_list_tail» [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")]
+def clDispS : Stmt := .call fn_idx% «claim_list_tail» [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~11"), .n (val% «claim_list_chain» "rest"),
+  .n (val% «claim_list_chain» "byte_bits")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")]
 
 /-- **`claim_list_chain`, evaluated**: in order, its stores the zero state's, its other side conditions its checks of
 `bigs`, `groups`, `rest`, `n_g` (`DEREF`s) and of `list_split`'s identity. -/
 noncomputable def chainOk : Bool :=
-  let SE := storesOf 5 chainFlat
-  (chk 5 chainFlat).isSome &&
+  let SE := storesOf 6 chainFlat
+  (chk 6 chainFlat).isSome &&
   SE.all (fun a => (List.range 13).any fun c => atomEqb a (.load (.n ((val% «claim_list_chain» "s1.i0:zero_state.s0.u0.s0#0") + c)) (.n (val% «claim_list_chain» "chain")) c)) &&
   (atomsIn chainFlat).all (fun a => !needsSide a || decide (a ∈ SE) || atomEqb a (.touch (.n (val% «claim_list_chain» "s8#0")) (.n (val% «claim_list_chain» "bigs"))) ||
     atomEqb a (.touch (.n (val% «claim_list_chain» "s9#0")) (.n (val% «claim_list_chain» "groups"))) || atomEqb a (.touch (.n (val% «claim_list_chain» "s10#0")) (.n (val% «claim_list_chain» "rest"))) ||
@@ -182,16 +211,19 @@ theorem chain_ok : chainOk = true := by
   decide +kernel
 
 theorem grpc_ok : grpcOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
-    fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
-  simp only [grpcOk, decide_not, Digest.decide_mem_eq]
+    fn_idx% «claim_list_chain_loop1» 17 599 701 20 = true := by
+  simp only [grpcOk, grpcHead, grpcStores, grpcTails, grpcSides, grpcLoads, decide_not,
+    Digest.decide_mem_eq]
   decide +kernel
 
 theorem clc_lo : ∀ k < 9, clcOk k (coreProgram.getD (idx% «claim_list_last__L0» + k) default) =
     true := by
+  simp only [clcOk, decide_not, Digest.decide_mem_eq]
   decide +kernel
 
 theorem clc_hi : ∀ k < 8, clcOk (9 + k) (coreProgram.getD (idx% «claim_list_last__L9» + k) default)
     = true := by
+  simp only [clcOk, decide_not, Digest.decide_mem_eq]
   decide +kernel
 
 end

@@ -111,63 +111,63 @@ theorem gapPops_flatMap (o : ℕ → ℕ) (s0 m : ℕ) : ∀ M : ℕ,
     rw [gapPops_append, Nat.mul_succ]
 
 theorem mono136_wits : (loopPre (coreProgram.getD idx% «child_claim_list_mono_loop0» default)).filterMap
-    Main.Stmt.popS = ((List.range 136).map fun i => ("child_claim_gap", [V.n (13 + 10 * i)])).map
+    Main.Stmt.popS = ((List.range 136).map fun i => ("child_claim_gap", [V.n (13 + 13 * i)])).map
       fun x => some (x.1, .stack x.2) := by
   decide +kernel
 
 theorem mono17_wits : (loopPre (coreProgram.getD idx% «child_claim_list_mono_loop1» default)).filterMap
-    Main.Stmt.popS = ((List.range 17).map fun i => ("child_claim_gap", [V.n (13 + 10 * i)])).map
+    Main.Stmt.popS = ((List.range 17).map fun i => ("child_claim_gap", [V.n (13 + 13 * i)])).map
       fun x => some (x.1, .stack x.2) := by
   decide +kernel
 
 /-- `child_claim_list_mono_last__L{k}`'s witness hints: its claims' gaps. -/
 noncomputable def mlWitOk (k : ℕ) : Bool :=
-  decide ((mlAtoms k).flatMap atomWit = ((List.range k).map fun i => ("child_claim_gap", [V.n (6 + 10 * i)])).map
+  decide ((mlAtoms k).flatMap atomWit = ((List.range k).map fun i => ("child_claim_gap", [V.n (6 + 13 * i)])).map
     fun x => (x.1, .stack x.2))
 
 theorem ml_wits_all : ∀ k < 17, mlWitOk k = true := by decide +kernel
 
 theorem ml_wits (k : ℕ) (hk : k < 17) : (mlAtoms k).flatMap atomWit =
-    ((List.range k).map fun i => ("child_claim_gap", [V.n (6 + 10 * i)])).map fun x => (x.1, .stack x.2) :=
+    ((List.range k).map fun i => ("child_claim_gap", [V.n (6 + 13 * i)])).map fun x => (x.1, .stack x.2) :=
   of_decide_eq_true (ml_wits_all k hk)
 
 /-- **A frame loop of the gap walk, its frames, with their pops**: frame `q` popping its claims' gaps. -/
 theorem monoLoop_blocksP {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hc : mcOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
-    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
+    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (6 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
-    (h64 : 64 * m = 136 * nb) (hm0 : 0 < m) {κ : ℕ} {Lin : Main.Layout}
+    (h64 : 96 * m = 136 * nb) (hm0 : 0 < m) {κ : ℕ} {Lin : Main.Layout}
     {chain entries region mark : E} {chP eP rg L M n0 s0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ}
     {cells : List E} (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
+    (hpre0 : pre0.length = rate * n0) (hl : 6 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
     (hinc : ∀ i < m * M, mStart o (s0 + i) ≤ o (s0 + i))
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, MonoRecAt rd (chain * gen ^ (15 * q)) (n0 + nb * q)
-        (pre0 ++ cellsBytes (cells.take (4 * m * q))) region entries (mStart o (s0 + m * q))) ∧
+        (pre0 ++ cellsBytes (cells.take (6 * m * q))) region entries (mStart o (s0 + m * q))) ∧
       MRec rd region L entries mark (m * M) (fun i => o (s0 + i)) cells)
     (hR1 : ∀ q < M, ∀ c < 30, RegionL Lin (chP + 15 * q + c))
     (hR2 : ∀ i < m * M, RegionL Lin (rg + o (s0 + i)))
-    (hR3 : ∀ i < m * M, ∀ c < 4, RegionL Lin (eP + 4 * o (s0 + i) + c))
+    (hR3 : ∀ i < m * M, ∀ c < 6, RegionL Lin (eP + 6 * o (s0 + i) + c))
     (hwit : (loopPre (coreProgram.getD j default)).filterMap Main.Stmt.popS =
-      ((List.range m).map fun i => ("child_claim_gap", [V.n (13 + 10 * i)])).map fun x => some (x.1, .stack x.2)) :
+      ((List.range m).map fun i => ("child_claim_gap", [V.n (13 + 13 * i)])).map fun x => some (x.1, .stack x.2)) :
     ∀ q < M, LoopBlockInP κ (coreProgram.getD j default) Lin q (gen ^ M) [chain, mark]
       (gapPops o (s0 + m * q) m) := by
   intro q hq rd hlow hLin
   obtain ⟨hR, hrec⟩ := hmem rd hLin
   have hmq : m * q + m ≤ m * M := by nlinarith
-  have h1 : 4 * m * q ≤ cells.length := le_trans (by nlinarith) hl
-  have h2 : 4 * m * q + 4 * m ≤ cells.length := le_trans (by nlinarith) hl
-  have hpre : (pre0 ++ cellsBytes (cells.take (4 * m * q))).length = rate * (n0 + nb * q) := by
+  have h1 : 6 * m * q ≤ cells.length := le_trans (by nlinarith) hl
+  have h2 : 6 * m * q + 6 * m ≤ cells.length := le_trans (by nlinarith) hl
+  have hpre : (pre0 ++ cellsBytes (cells.take (6 * m * q))).length = rate * (n0 + nb * q) := by
     rw [List.length_append, length_cellsBytes, List.length_take, Nat.min_eq_left h1, hpre0]
-    show 136 * n0 + 16 * (4 * m * q) = 136 * (n0 + nb * q)
-    have : 16 * (4 * m * q) = (64 * m) * q := by ring
+    show 136 * n0 + 16 * (6 * m * q) = 136 * (n0 + nb * q)
+    have : 16 * (6 * m * q) = (96 * m) * q := by ring
     rw [this, h64]; ring
   obtain ⟨hS0, h13, h14⟩ := hR q (by omega)
   obtain ⟨hS1, h28, h29⟩ := hR (q + 1) (by omega)
-  rw [show 4 * m * (q + 1) = 4 * m * q + 4 * m by ring, List.take_add, cellsBytes_append,
+  rw [show 6 * m * (q + 1) = 6 * m * q + 6 * m by ring, List.take_add, cellsBytes_append,
     ← List.append_assoc, show nb * (q + 1) = nb * q + nb by ring, ← Nat.add_assoc] at hS1
   have hr := mRec_group hrec (s := m * q) (k := m) hmq
-  rw [show 4 * (m * q) = 4 * m * q by ring] at hr
+  rw [show 6 * (m * q) = 6 * m * q by ring] at hr
   have e15 : chain * gen ^ (15 * (q + 1)) = chain * (gen ^ q) ^ 15 * gen ^ 15 := by
     rw [gen_pow_pow, mul_assoc, ← pow_add]; ring_nf
   rw [e15, loadHolds_mul_gen_pow] at h28 h29
@@ -176,7 +176,7 @@ theorem monoLoop_blocksP {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (mark := mark) (s := s0 + m * q) (o := o) (L := L) rfl hch hen hrg hpre
     (by rw [gen_pow_pow]; exact hS0) (by rw [gen_pow_pow]; exact h13)
     (by rw [gen_pow_pow]; exact h14)
-    (cells := (cells.drop (4 * m * q)).take (4 * m))
+    (cells := (cells.drop (6 * m * q)).take (6 * m))
     (by simp only [List.length_take, List.length_drop]; omega)
     (fun i hi => by rw [Nat.add_assoc]; exact hinc (m * q + i) (by omega))
     (by intro i hi; have := hr i hi; simp only [Nat.add_assoc] at this ⊢; exact this)
@@ -195,30 +195,30 @@ theorem monoLoop_blocksP {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
   · rw [blockPops_wit hg hwit, gapPops, List.map_map]
     refine List.map_congr_left fun i _ => ?_
     simp only [Function.comp_apply, List.map_cons, List.map_nil]
-    rw [show (13 + 10 * i - 13) / 10 = i by omega]
+    rw [show (13 + 13 * i - 13) / 13 = i by omega]
 
 /-- **A frame loop of the gap walk is complete, placed, within its frames, popping its claims' gaps.** -/
 theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j : ℕ} {f : FnId}
     {m p0 st0 cw ew nb : ℕ} (hf : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hc : mcOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
-    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
+    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (6 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     (hun : (atomsIn (loopPre (coreProgram.getD j default))).all atomUnplaced = true)
-    (h64 : 64 * m = 136 * nb) (hm0 : 0 < m) {κ : ℕ} {Lin : Main.Layout}
+    (h64 : 96 * m = 136 * nb) (hm0 : 0 < m) {κ : ℕ} {Lin : Main.Layout}
     {chain entries region mark : E} {chP eP rg L M n0 s0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ}
     {cells : List E} (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
+    (hpre0 : pre0.length = rate * n0) (hl : 6 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
     (hM : M < 2 ^ 34) (hM0 : 0 < M)
     (hinc : ∀ i < m * M, mStart o (s0 + i) ≤ o (s0 + i))
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, MonoRecAt rd (chain * gen ^ (15 * q)) (n0 + nb * q)
-        (pre0 ++ cellsBytes (cells.take (4 * m * q))) region entries (mStart o (s0 + m * q))) ∧
+        (pre0 ++ cellsBytes (cells.take (6 * m * q))) region entries (mStart o (s0 + m * q))) ∧
       MRec rd region L entries mark (m * M) (fun i => o (s0 + i)) cells)
     (hR1 : ∀ q < M, ∀ c < 30, RegionL Lin (chP + 15 * q + c))
     (hR2 : ∀ i < m * M, RegionL Lin (rg + o (s0 + i)))
-    (hR3 : ∀ i < m * M, ∀ c < 4, RegionL Lin (eP + 4 * o (s0 + i) + c))
+    (hR3 : ∀ i < m * M, ∀ c < 6, RegionL Lin (eP + 6 * o (s0 + i) + c))
     (hwit : (loopPre (coreProgram.getD j default)).filterMap Main.Stmt.popS =
-      ((List.range m).map fun i => ("child_claim_gap", [V.n (13 + 10 * i)])).map fun x => some (x.1, .stack x.2)) :
+      ((List.range m).map fun i => ("child_claim_gap", [V.n (13 + 13 * i)])).map fun x => some (x.1, .stack x.2)) :
     CompleteAtDTBR fs cert κ f Lin [1, gen ^ M, chain, mark] (Returns [])
       (fun rd t => t.pops coreProgram rd = gapPops o s0 (m * M)) (M * fs f + fs (tailKey f)) := by
   have hshape : loopShapeF (coreProgram.getD j default) f = true := by
@@ -238,12 +238,12 @@ theorem mlc_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
     {Lin : Main.Layout} {rec region mark limit entries : E} {rP eP rg L s n : ℕ} {o : ℕ → ℕ}
     {pre : List UInt8} {cells : List E} (hrc : rec = gen ^ rP) (hen : entries = gen ^ eP)
     (hrg : region = gen ^ rg) (hlim : limit = gen ^ L) (hpre : pre.length = rate * n)
-    (hl : cells.length = 4 * k) (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i))
+    (hl : cells.length = 6 * k) (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i))
     (hend : mStart o (s + k) ≤ L) (hLκ : L < 2 ^ κ)
     (hmem : ∀ rd, MemL rd Lin → MonoRecAt rd rec n pre region entries (mStart o s) ∧
       MRec rd region L entries mark k (fun i => o (s + i)) cells)
     (hR1 : ∀ c < 15, RegionL Lin (rP + c)) (hR2 : ∀ j < k, RegionL Lin (rg + o (s + j)))
-    (hR3 : ∀ j < k, ∀ c < 4, RegionL Lin (eP + 4 * o (s + j) + c)) :
+    (hR3 : ∀ j < k, ∀ c < 6, RegionL Lin (eP + 6 * o (s + j) + c)) :
     CompleteAtDTBR fs cert κ (mlNames.getD k 0) Lin [rec, region, mark, limit]
       (Returns (digestCells (keccak256 (pre ++ cellsBytes cells))))
       (fun rd t => t.pops coreProgram rd = gapPops o s k) (fs (mlNames.getD k 0)) := by
@@ -264,7 +264,7 @@ theorem mlc_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
   · rw [atomsPops_wit hg (ml_wits k hk), gapPops, List.map_map]
     refine List.map_congr_left fun i _ => ?_
     simp only [Function.comp_apply, List.map_cons, List.map_nil]
-    rw [show (6 + 10 * i - 6) / 10 = i by omega]
+    rw [show (6 + 13 * i - 6) / 13 = i by omega]
 
 
 end

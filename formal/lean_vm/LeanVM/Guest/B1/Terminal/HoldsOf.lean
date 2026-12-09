@@ -56,8 +56,8 @@ theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_termi
     fn.params = termParams ∧ fn.body = termT := by
   exact fnIs_sound termCheck_eq
 
-/-- The template's claims end at value `1694`, the sum at `1692`, `lam_out` at `1693`. -/
-theorem termClaims_end : termClaims.2 = (1694, 1692, 1693) := by
+/-- The template's claims end at value `1664`, the sum at `1662`, `lam_out` at `1663`. -/
+theorem termClaims_end : termClaims.2 = (1664, 1662, 1663) := by
   decide +kernel
 
 end
@@ -147,9 +147,9 @@ theorem chain_value {chain a b1 cg : E} {A x : List E}
 
 theorem kappas_getD_eq {lm lb h0 h1 h2 h3 h4 h5 : ℕ} {g : ℕ} :
     (columnKappas lm lb [h0, h1, h2, h3, h4, h5]).getD g 0 =
-      ([lm, lm, lm, lb, h5 + 6] ++ List.replicate 13 h0 ++ List.replicate 13 h1 ++
+      ([lm, lm, lm, lb, h5 + 5] ++ List.replicate 13 h0 ++ List.replicate 13 h1 ++
         List.replicate 7 h2 ++ List.replicate 14 h3 ++ List.replicate 14 h4 ++
-        List.replicate 92 h5).getD g 0 := by
+        List.replicate 110 h5).getD g 0 := by
   rw [columnKappas_eq]
 
 theorem six_of_length {hs : List ℕ} (hl : hs.length = 6) :
@@ -157,9 +157,9 @@ theorem six_of_length {hs : List ℕ} (hl : hs.length = 6) :
   match hs, hl with
   | [h0, h1, h2, h3, h4, h5], _ => exact ⟨h0, h1, h2, h3, h4, h5, rfl⟩
 
-/-- `KECCAK`'s columns (global `66 .. 157`) have its log-height. -/
+/-- `KECCAK`'s columns (global `66 .. 175`) have its log-height. -/
 theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) {g : ℕ} (h1 : 66 ≤ g)
-    (h2 : g < 158) : (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
+    (h2 : g < 176) : (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
   obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
   rw [kappas_getD_eq, List.getD_eq_getElem?_getD,
     List.getElem?_append_right (by simp only [List.length_append, List.length_cons,
@@ -170,17 +170,17 @@ theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) {g : �
   · omega
 
 theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) :
-    (columnKappas lm lb hs).take 5 = [lm, lm, lm, lb, hs.getD 5 0 + 6] := by
+    (columnKappas lm lb hs).take 5 = [lm, lm, lm, lb, hs.getD 5 0 + 5] := by
   obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
   rw [columnKappas_eq]
   rfl
 
-theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = 158) {c : ℕ} (hc : c < 66) :
+theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = 176) {c : ℕ} (hc : c < 66) :
     (Tables.committedKappas kappas).getD c 0 = kappas.getD c 0 := by
-  have hlen : c < (Tables.committedCols 158).length := by
-    rw [Tables.committedCols_158_length]; show c < 94; omega
+  have hlen : c < (Tables.committedCols 176).length := by
+    rw [Tables.committedCols_176_length]; show c < 110; omega
   rw [Tables.committedKappas, hl, List.getD_eq_getElem _ _ (by simpa using hlen), List.getElem_map,
-    ← List.getD_eq_getElem _ 0 hlen, committedCols_getD (show c < 94 by omega)]
+    ← List.getD_eq_getElem _ 0 hlen, committedCols_getD (show c < 110 by omega)]
   simp [colOfCommitted, hc]
 
 theorem stackOffsets_length (sizes : List ℕ) : (stackOffsets sizes).1.length = sizes.length := by
@@ -253,8 +253,8 @@ The body is the template (`termFound`); its head gives the chains, the slot poin
 input's chain, the base `kappa_base` and the selector tables, its selectors' blocks each committed
 column's selector (`Terminal/Support`, the offsets aligned by `stackOffsets_dvd`), its claims'
 blocks the sum of the claims' terms at their powers of `λ` (`claimsT_sound`), each its batched
-weight (`claimTerm_eq`), and its tail the outputs' claim, the ring switch's and the out-of-domain
-claim's chain, seeded with the next power of `λ` (`chain_value_seed`); with `stackWeight_eq` the
+weight (`claimTerm_eq`), and its tail the ring switch's claim and the out-of-domain claim's chain,
+seeded with the next power of `λ` (`chain_value_seed`); with `stackWeight_eq` the
 last check is the WHIR terminal.
 
 The callees' meanings are hypotheses here (`eq_prefix_chain_Spec`, `ring_switch_weight_Spec`,
@@ -315,7 +315,7 @@ theorem kb_loads {rd : Reader} {p : E} {σ : Val} (k0 : LoadHolds rd p 0 (σ (.n
 
 
 /-- The claims kept before `j + 1`. -/
-theorem poolRank_succ {j : ℕ} (hj : j < 159) :
+theorem poolRank_succ {j : ℕ} (hj : j < 177) :
     poolRank (j + 1) = poolRank j + if termKind j < 4 then 1 else 0 := by
   unfold poolRank
   rw [List.range_succ, List.filter_append, List.length_append]
@@ -356,13 +356,12 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   rw [termClaims_end] at hb
   simp only [termTailT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil,
     Nat.reduceAdd] at hb
-  obtain ⟨-, e1695, e1696, e1697, hco, e1698, e1699, e1700, e1701, hrw, e1703, l1704, e1705,
-    e1706, e1707, e1708, -, e1710, hood, e1711, l1712, e1713, e1714, afin, hret⟩ := hb
+  obtain ⟨e1664, e1665, hrw, e1667, e1668, -, hood, e1670, l1671, e1672, e1673, afin, hret⟩ := hb
   refine ⟨hret.symm, ?_⟩
-  intro layout bus claims out lam ringPoint coeffs oodPoint x hpre
+  intro layout bus claims lam ringPoint coeffs oodPoint x hpre
   simp only [TermPre] at hpre
   obtain ⟨hT, hPC, -, hP, hSL, hSL30, hlm1, -, hbus40, hHL, -, hglm, hgtau, hkbR, hgt, hlamC,
-    hoc, hopl, hoz, hrpl, hrp, hcfl, hct, hxl, hpt, hpt1, hodl, hodR, hgm⟩ := hpre
+    hrpl, hrp, hcfl, hct, hxl, hpt, hpt1, hodl, hodR, hgm⟩ := hpre
   have hSL28 : layout.stackLog ≤ 32 := by omega
   obtain ⟨chis, hzR, hgmu, hchR, hgzc, hchL, -, hcols, hpts⟩ := hT
   obtain ⟨hkap, hOr⟩ := hPC
@@ -409,12 +408,12 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     hgt (hkapc c hc) (hoff' c hc) (stackOffsets_dvd KC c) (hK c hc) hSL28 (hO c) hxl hpt hpt1
   -- sizes
   have hk5 : kappas.take 5 = [layout.logMemory, layout.logMemory, layout.logMemory,
-      Tables.guestLogBytecode, τ + 6] := kappas_small hHL
+      Tables.guestLogBytecode, τ + 5] := kappas_small hHL
   have hksmall : ∀ c < 5, kappas.getD c 0 =
       [layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode,
-        τ + 6].getD c 0 := fun c hc ↦ by
+        τ + 5].getD c 0 := fun c hc ↦ by
     rw [← hk5, getD_take_nat hc]
-  have hK4 : KC.getD 4 0 = τ + 6 := by
+  have hK4 : KC.getD 4 0 = τ + 5 := by
     rw [committedKappas_small hkap (by decide), hksmall 4 (by decide)]; rfl
   have hmem : ∀ c < 3, KC.getD c 0 = layout.logMemory := fun c hc ↦ by
     rw [committedKappas_small hkap (by omega), hksmall c (by omega)]
@@ -427,15 +426,15 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   -- the chains
   rw [e21, word_one] at hcz
   rw [e23, word_one] at hcr
-  have hzc := chain_value ((hep _ _ _).mp hcz) hgmu hbus40 hzR hxl40 hpt1
+  have hzc := chain_value ((hep _ _ _).mp hcz) hgmu (by omega) hzR hxl40 hpt1
   have hrc := chain_value ((hep _ _ _).mp hcr) hgzc (by omega) hchR hxl40 hpt1
   -- the slot points
-  have hs1 : ∀ k < 6, valOf Lm.read (σ (.n (val% «check_opening_terminal» "slot_point"))) k = x.getD (τ + k) 0 := fun k hk ↦ by
+  have hs1 : ∀ k < 5, valOf Lm.read (σ (.n (val% «check_opening_terminal» "slot_point"))) k = x.getD (τ + k) 0 := fun k hk ↦ by
     have l := readsAt_getD hpt (k := τ + k)
       (by rw [padPoint_length hxl40]; simp only [termPointCap]; omega)
     rw [← loadHolds_mul_gen_pow, ← hgtau, ← e24] at l
     rw [valOf_eq l, padPoint_getD]
-  have hs0 : ∀ k < 6, valOf Lm.read (σ (.n (val% «check_opening_terminal» "slot_point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk ↦ by
+  have hs0 : ∀ k < 5, valOf Lm.read (σ (.n (val% «check_opening_terminal» "slot_point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk ↦ by
     have l := readsAt_getD hpt1 (k := τ + k) (by rw [hpl40]; simp only [termPointCap]; omega)
     rw [← loadHolds_mul_gen_pow, ← hgtau, ← e25] at l
     rw [valOf_eq l, x1_getD hxl40 (by simp only [termPointCap]; omega)]
@@ -470,18 +469,18 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     refine congrArg (_ * ·) (prod_congr rfl fun i hi ↦ ?_)
     rw [x1_getD hxl40 (by have := (mem_Ico.mp hi).2; simp only [termPointCap]; omega)]
   -- the claims' points and the batching powers
-  have hclen : claims.length = 159 := by
+  have hclen : claims.length = 177 := by
     rw [← List.length_map (f := (·.column)), hcols, claimColumns_eq]; simp
-  have hptj : ∀ j < 159, (claims.map (·.point))[j]? = some (claims.getD j default).point :=
+  have hptj : ∀ j < 177, (claims.map (·.point))[j]? = some (claims.getD j default).point :=
     fun j hj ↦ by
       rw [List.getElem?_map, List.getElem?_eq_getElem (by omega),
         List.getD_eq_getElem _ _ (by omega)]
       rfl
   rw [termClaims, List.range_eq_range'] at hcl
   obtain ⟨hsum, hlamO, -⟩ := claimsT_sound (C := coreProgram.Rel Lm.read) hkb (rk := poolRank)
-    hlamC 159 0 claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega))
+    hlamC 177 0 claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega))
     (by rw [hlamC]; simp [poolRank]) hcl
-  rw [show (claimsT (List.range' 0 159) claimsStart 15 9).2 = (1694, 1692, 1693) by
+  rw [show (claimsT (List.range' 0 177) claimsStart 15 9).2 = (1664, 1662, 1663) by
     rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum hlamO
   simp only [zero_add] at hsum hlamO
   have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
@@ -502,50 +501,37 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
       hzc := fun n h1 h2 ↦ hzc n h1 (by rw [hxl]; exact h2),
       hrc := fun n h1 h2 ↦ hrc n h1 (by rw [hxl]; exact h2),
       hs1 := hs1, hs0 := hs0, hpi := h34 }
-  -- the tail: the outputs' claim and the ring switch's
+  -- the tail: the ring switch's claim
   have hq4 := placement_committed hkap hP (cc := 4) (by decide)
   rw [committedCols_getD (by decide), show colOfCommitted 4 = 4 from rfl] at hq4
-  have hw64 : word 64 0 = gen ^ 6 := word_two_pow (a := 6) (by decide)
-  have h1697 : σ (.n (val% «check_opening_terminal» "s24#2")) = gen ^ out.point.length := by
-    rw [e1697, e1696, hw64, hgtau, ← pow_add, hopl, Tables.qkeccakSlotBits_eq]
-  rw [e1695, word_one, h1697] at hco
-  have hoL : out.point.length = τ + 6 := by rw [hopl, Tables.qkeccakSlotBits_eq]
-  have hoc' := chain_value ((hep _ _ _).mp hco) rfl (by omega) hoz hxl40 hpt1
-  rw [e1703, hgtau, loadHolds_mul_gen_pow] at l1704
-  have h1704 : σ (.n (val% «check_opening_terminal» "inner_sum@135~1")) = eqEval out.point (x.take (τ + 6)) := by
-    rw [eq_valOf l1704, show τ + 6 = out.point.length from hoL.symm, hoc' _ le_rfl (by omega),
-      List.take_of_length_le le_rfl]
+  have hw32 : word 32 0 = gen ^ 5 := word_two_pow (a := 5) (by decide)
   obtain ⟨n, hn, hng, rs, ps, cs, hrsl, hpsl, hcsl, hrsR, hpsR, hcsR, hret'⟩ :=
     hrsw _ _ _ hrw
-  have hn6 : n = τ + 6 := by
-    rw [e1701, e1700, hw64, hgtau, ← pow_add] at hng
+  have hn5 : n = τ + 5 := by
+    rw [e1665, e1664, hw32, hgtau, ← pow_add] at hng
     exact gen_pow_inj_le (by omega) (by omega) hng.symm
-  subst hn6
-  rw [e1699, e1698, show (549755813888 : ℕ) = 2 ^ 39 from rfl, word_two_pow (by decide)] at hrsR
-  have hrs : rs = ringPoint :=
-    readsAt_unique hrsR hrp (by rw [hrsl, hrpl, Tables.qkeccakSlotBits_eq])
-  have hps : ps = ((padPoint x).map (1 + ·)).take (τ + 6) :=
+  subst hn5
+  have hrs : rs = ringPoint := readsAt_unique hrsR hrp (by rw [hrsl, hrpl]; rfl)
+  have hps : ps = ((padPoint x).map (1 + ·)).take (τ + 5) :=
     readsAt_unique hpsR (readsAt_take hpt1 _)
       (by rw [hpsl, List.length_take, hpl40]; simp only [termPointCap]; omega)
   have hcs : cs = coeffs := readsAt_unique hcsR hct (by rw [hcsl, hcfl])
   simp only [List.cons.injEq, and_true] at hret'
   rw [hrs, hps, hcs, map_one_take (by omega)] at hret'
   -- the out-of-domain claim, its chain seeded with the next power of `λ`
-  rw [e1710, hlamO, hlamC, hgm] at hood
+  rw [hlamO, hgm] at hood
   have hodc := chain_value_seed ((hep _ _ _).mp hood) (A := oodPoint) (by rw [hodl])
     (by omega) hodR hxl40 hpt1
-  rw [e1711, hgm, loadHolds_mul_gen_pow, Nat.add_zero] at l1712
-  have h1712 : σ (.n (val% «check_opening_terminal» "s29#1")) = lam ^ (1 + poolRank 159) * lam * eqEval oodPoint x := by
-    rw [eq_valOf l1712, hodc _ (by rw [hodl]) (by rw [hxl]), List.take_of_length_le hodl.le,
+  rw [e1670, hgm, loadHolds_mul_gen_pow, Nat.add_zero] at l1671
+  have h1671 : σ (.n (val% «check_opening_terminal» "s26#1")) = lam ^ (1 + poolRank 177) * eqEval oodPoint x := by
+    rw [eq_valOf l1671, hodc _ (by rw [hodl]) (by rw [hxl]), List.take_of_length_le hodl.le,
       List.take_of_length_le hxl.le]
   -- the terminal check
-  have hfin : σ (.n (val% «check_opening_terminal» "s29#3")) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) := e_add_eq_zero_iff.mp afin
-  rw [stackWeight_eq layout out ringPoint coeffs oodPoint lam x hcols, ← hfin, e1714, e1713, h1712,
-    e1708, hsum, e1707, e1706, e1705, hret', h1704, hlamO]
+  have hfin : σ (.n (val% «check_opening_terminal» "s26#3")) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) := e_add_eq_zero_iff.mp afin
+  rw [stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols, ← hfin, e1673, e1672, h1671,
+    e1668, hsum, e1667, hret']
   rw [sum_congr rfl fun j hj ↦ claimTerm_eq T (mem_range.mp hj),
-    ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl,
-    wOf_committed (by rw [hoc]; exact hq4) (by rw [hoL, hK4]) hxl (hK 4 (by decide)),
-    hselc 4 (by decide), hK4]
+    ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl, hselc 4 (by decide), hK4]
   ring
 
 end

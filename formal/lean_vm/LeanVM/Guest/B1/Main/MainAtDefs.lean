@@ -60,7 +60,7 @@ def MainData.T : ℕ := d.X + d.Y
 
 /-- `main`'s `HeapBuf` sizes, in allocation order. -/
 def mSizes : List ℕ :=
-  [4 * d.X, 4 * d.Y, d.T, 256, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc, 24 * d.nc, d.nc + 1, 24]
+  [6 * d.X, 6 * d.Y, 256, d.T, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc, 24 * d.nc, d.nc + 1, 24]
 
 /-- The buffers' first words from `b0`. -/
 def mPos (b0 : ℕ) : List ℕ := Memory.bases b0 (mSizes d)
@@ -74,8 +74,8 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   let e := etB fs (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, nc := d.nc,
     nd := d.nd, pick := d.pick, iv := d.iv, et := gen ^ e,
-    a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a117 := gen ^ p.getD 2 0,
-    a119 := gen ^ p.getD 3 0, aDa := gen ^ p.getD 4 0,
+    a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a119 := gen ^ p.getD 2 0,
+    a117 := gen ^ p.getD 3 0, aDa := gen ^ p.getD 4 0,
     a394 := gen ^ p.getD 5 0, a400 := gen ^ p.getD 6 0, a406 := gen ^ p.getD 7 0,
     a409 := gen ^ p.getD 8 0, a417 := gen ^ p.getD 9 0, xd := d.xd, sd := d.sd,
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
@@ -88,11 +88,11 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
   let one : E := 1
   let X := m.nlx + m.nxd
   let Y := m.nls + m.nsd
-  [⟨fn_idx% «claim_list_digest», true, [m.a77, gen ^ m.nlx], Lin, Returns (digestCells m.xd)⟩,
-    ⟨fn_idx% «claim_list_digest», true, [m.a80, gen ^ m.nls], Lin, Returns (digestCells m.sd)⟩,
-    ⟨fn_idx% «main_loop0», decide (m.nxd ≠ 0), [one, gen ^ m.nxd, m.a77, gen ^ m.nlx], Lin,
+  [⟨fn_idx% «claim_list_digest», true, [m.a77, gen ^ m.nlx, m.a119], Lin, Returns (digestCells m.xd)⟩,
+    ⟨fn_idx% «claim_list_digest», true, [m.a80, gen ^ m.nls, m.a119], Lin, Returns (digestCells m.sd)⟩,
+    ⟨fn_idx% «main_loop0», decide (m.nxd ≠ 0), [one, gen ^ m.nxd, m.a77, gen ^ m.nlx, m.a119], Lin,
         Returns []⟩,
-    ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
+    ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls, m.a119], Lin,
         Returns []⟩,
     ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117,
         m.a77], Lin,

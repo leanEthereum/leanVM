@@ -26,7 +26,7 @@ subtrees, the verifier's recomputation of each layer's root) is the generic SUF-
 model's call for call; their copy in the model's hash monad is `FORS.Crate.keygen` /
 `FORS.Crate.sign` (`crateScheme`, the seed as the secret key). On every answer function the crate's
 copy gives the model's public key and signatures (`FORS.Crate.eval_keygen`, `eval_sign`), and both query only
-inputs of at most 2084 bytes (`Sphincs.Queries`): `staticSwap`, which the bound below uses to
+inputs of at most 2086 bytes (`Sphincs.Queries`): `staticSwap`, which the bound below uses to
 move the model's bound to the crate's copy.
 -/
 
@@ -184,7 +184,7 @@ end Sphincs.Model
 # The honest algorithms query a finite part of the random oracle
 
 The honest part of the random oracle that `Common.SufCma.StaticSwap` samples in advance: the
-inputs of at most `FORS.Security.Short.bound = 2084` bytes (`Honest`, a finite set). Key generation
+inputs of at most `FORS.Security.Short.bound = 2086` bytes (`Honest`, a finite set). Key generation
 and the signer of FORS's model (`FORS.Seeded.keygen`, `FORS.Seeded.sign`) and of the crate
 (`FORS.Crate.keygen`, `FORS.Crate.sign`) only query it (`queriesIn_*`), from FORS's short-input
 facts (`FORS.Security.Short.Only`; the crate's in `LazyRun/PreparedEncodings.lean`).
@@ -194,7 +194,7 @@ open OracleComp OracleSpec Common.SufCma
 
 namespace Sphincs.Queries
 
-/-- The honest inputs: at most `2084` bytes. -/
+/-- The honest inputs: at most `2086` bytes. -/
 def Honest (input : List UInt8) : Prop := input.length ≤ FORS.Security.Short.bound
 
 instance : DecidablePred Honest := fun input =>
@@ -250,7 +250,7 @@ end Sphincs.Queries
 
 From FORS's model at the adversary's own count (`AdvBound c`: an adversary of `FORS.Security`
 that itself makes at most `q` hash calls on every path forges with probability at most
-`(q + c) / 2^127`; key generation, the signer and the final verification are not charged), the
+`(q + c) / 2^143`; key generation, the signer and the final verification are not charged), the
 route is the leanXMSS one (`XmssSecurity/Rpm.lean`):
 
 * the model's experiment is the generic one (`experiment_eq`), so `AdvBound c` is
@@ -272,19 +272,19 @@ namespace Sphincs.Model
 
 attribute [local instance] params
 
-/-- **FORS's model at the adversary's own count**, at 127 bits with the constant `c`: every
+/-- **FORS's model at the adversary's own count**, at 143 bits with the constant `c`: every
 adversary that itself makes at most `q` hash calls on every path, whatever the answers
 (`FORS.Security.AdvCount.AdvHash`: a call of `H`; coins and signing requests free), forges with
-probability at most `(q + c) / 2^127`. -/
+probability at most `(q + c) / 2^143`. -/
 def AdvBound (c : ℕ) : Prop :=
   ∀ (adversary : FORS.Security.Adversary) (q : ℕ),
     (∀ pk, (adversary.main pk).IsQueryBoundP FORS.Security.AdvCount.AdvHash q) →
-      FORS.Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + c) / ((2 ^ 127 : ℕ) : ℝ≥0∞)
+      FORS.Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + c) / ((2 ^ 143 : ℕ) : ℝ≥0∞)
 
 /-- **The model's bound in the form of `Common.SufCma.RomBoundAdv`**, at any number of signing
 requests (FORS's game loses past its signature limit). -/
 theorem modelScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
-    RomBoundAdv modelScheme 127 c maxRequests := by
+    RomBoundAdv modelScheme 143 c maxRequests := by
   intro q main hq _
   rw [← experiment_eq]
   exact h ⟨main⟩ q fun pk ↦ isQueryBoundP_of_costAtMost _ advHashCalls
@@ -292,7 +292,7 @@ theorem modelScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
 
 /-- **The crate's copy at the adversary's own count**, from the model's. -/
 theorem crateScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
-    RomBoundAdv crateScheme 127 c maxRequests :=
+    RomBoundAdv crateScheme 143 c maxRequests :=
   StaticSwap.romBoundAdv staticSwap Queries.Honest Queries.queriesIn_seededKeygen
     Queries.queriesIn_crateKeygen Queries.queriesIn_seededSign Queries.queriesIn_crateSign
     (modelScheme_romBoundAdv h maxRequests)
@@ -341,7 +341,7 @@ theorem crate_verify_cost (publicKey : FORS.PublicKey) (forgery : FORS.Forgery) 
 /-- **The crate's copy over `π` at the adversary's own count**: `StronglyUnforgeable` with the
 constant `c + 1`, up to `signatureLimit` signing requests. -/
 theorem crateScheme_stronglyUnforgeableAdv {c : ℕ} (h : AdvBound c) :
-    StronglyUnforgeable crateScheme.overPermutation signatureLimit (c + 1) 127 :=
+    StronglyUnforgeable crateScheme.overPermutation signatureLimit (c + 1) 143 :=
   stronglyUnforgeable_of_romBoundAdv crateScheme (by norm_num) (crateScheme_romBoundAdv h _)
     crate_keygen_cost (fun seed message ↦ crate_sign_cost seed message) crate_verify_cost
     SphincsCost.total_le
@@ -352,7 +352,7 @@ theorem crateScheme_stronglyUnforgeableAdv {c : ℕ} (h : AdvBound c) :
 is the crate's copy's against the mapped adversary, which makes the same calls of
 `π` and `π⁻¹` and the same signing requests. -/
 theorem stronglyUnforgeableAdv_of_model {c : ℕ} (h : AdvBound c) :
-    StronglyUnforgeable RandomPermutationModel.sufCmaSchemeVcv signatureLimit (c + 1) 127 := by
+    StronglyUnforgeable RandomPermutationModel.sufCmaSchemeVcv signatureLimit (c + 1) 143 := by
   intro q main hq hn
   have hgame := Transport.forgeryGame_eq crateScheme limitedScheme SecretKey.mk
     ofModelPublicKeyBytes SecretKey.mk (Option.map ofModelSignatureBytes) toModelForgery rfl
@@ -395,11 +395,11 @@ end Sphincs.Model
 **The end theorem.** `Sphincs.leanSphincsStronglyUnforgeable` proves
 `Sphincs.LeanSphincsStronglyUnforgeable` (`Statement/LeanSphincs.lean`): an adversary that itself
 makes at most `q` calls of `π` and `π⁻¹` and at most `1,182,000,000` signing requests forges with
-probability at most `(q + 2^19) / 2^127`; the signer's hashing, its WOTS+C counter search
+probability at most `(q + 2^19) / 2^143`; the signer's hashing, its WOTS+C counter search
 included, key generation and the forgery's verification are not charged to `q`. The route: the
 random-oracle theorem at the adversary's own count, `FORS.Lifetimes.h26_layered_adversary`
-(`(q + 265072) / 2^127` for FORS's model `FORS.Scheme.RandomOracle` at the deployed configuration, leanVM
-main `40f877dc`: key generation's `264193` hash calls and the verification's `879` are the
+(`(q + 297956) / 2^143` for FORS's model `FORS.Scheme.RandomOracle` at the deployed configuration:
+key generation's `296961` hash calls and the verification's `995` are the
 constant), moved to the crate's key generation and signer in the model's hash monad (`FORS.Scheme.RandomOracle`,
 by `Common.SufCma.StaticSwap.romBoundAdv`), to the random-permutation model by
 `Common.SufCma.stronglyUnforgeable_of_romBoundAdv` (the indifferentiability term one unit more),
@@ -411,10 +411,10 @@ statement's game, VCVio's once read in VCVio (`leanSphincsStronglyUnforgeable_if
 namespace Sphincs
 
 /-- The proof's constant fits the statement's. -/
-example : 265072 + 1 ≤ securitySlack := by decide
+example : 297956 + 1 ≤ securitySlack := by decide
 
 /-- **leanSPHINCS is strongly unforgeable in the random-permutation model, in VCVio**:
-`(q + 2^19) · 2^-127` for an adversary making `q` calls of `π` and `π⁻¹` itself, up to
+`(q + 2^19) / 2^143` for an adversary making `q` calls of `π` and `π⁻¹` itself, up to
 `1,182,000,000` signing requests. -/
 theorem leanSphincsStronglyUnforgeableVcv : LeanSphincsStronglyUnforgeableVcv :=
   Model.stronglyUnforgeable_mono_slack
@@ -422,7 +422,7 @@ theorem leanSphincsStronglyUnforgeableVcv : LeanSphincsStronglyUnforgeableVcv :=
       (fun adversary q hq ↦ FORS.Lifetimes.h26_layered_adversary adversary q hq))
     (by decide)
 
-/-- **leanSPHINCS is strongly unforgeable in the random-permutation model**: `(q + 2^19) / 2^127`
+/-- **leanSPHINCS is strongly unforgeable in the random-permutation model**: `(q + 2^19) / 2^143`
 for an adversary making `q` calls of `π` and `π⁻¹` itself, up to `1,182,000,000` signing requests.
 `leanSphincsStronglyUnforgeableVcv` carried to the statement's model. -/
 theorem leanSphincsStronglyUnforgeable : LeanSphincsStronglyUnforgeable :=

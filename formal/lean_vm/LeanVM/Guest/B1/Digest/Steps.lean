@@ -254,6 +254,92 @@ def loopShape (fn : Fn) (f : FnId) : Bool :=
 /-- The atoms of a loop helper's body. -/
 def loopAtoms (fn : Fn) : List Atom := ((splitLoop fn.body).map (·.1)).getD []
 
+/-! ## The kernel's forms of a loop's split
+
+`splitLoop` recurses before it conses, so the kernel's stack grows with the body; on a body of
+thousands of atoms it overflows. `splitLoopR` walks the body by the recursor, the atoms gathered
+reversed in an accumulator (`revOnto`), each step through a constant (`slStep`, `revStep`) so that
+the kernel's head reduction returns to its outer loop at each element (`notes/kernel-cost.md`). -/
+
+/-- One step of `revOnto`. -/
+def revStep (a : Atom) (r : List Atom → List Atom) (acc : List Atom) : List Atom := r (a :: acc)
+
+/-- `l` reversed, then `acc`, by the recursor. -/
+noncomputable def revOnto (l acc : List Atom) : List Atom :=
+  List.rec (motive := fun _ => List Atom → List Atom) (fun acc => acc) (fun a _ r => revStep a r) l acc
+
+theorem revOnto_eq : ∀ l acc : List Atom, revOnto l acc = l.reverse ++ acc
+  | [], _ => rfl
+  | a :: l, acc => by
+    show revOnto l (a :: acc) = _
+    rw [revOnto_eq l]; simp
+
+/-- One step of `splitLoopR`: the body from `s`, the split of the rest `r`, the atoms before `acc`. -/
+noncomputable def slStep (s : Stmt) (rest : List Stmt) (r : List Atom → Option (List Atom × V × FnId × List V))
+    (acc : List Atom) : Option (List Atom × V × FnId × List V) :=
+  match s :: rest with
+  | [Stmt.callIf c f args, Stmt.ret []] => some (revOnto acc [], c, f, args)
+  | Stmt.atom a :: _ => r (a :: acc)
+  | _ => none
+
+/-- `splitLoop`, by the recursor, after the atoms `acc` (reversed) (`splitLoopR_eq`). -/
+noncomputable def splitLoopR (body : List Stmt) : List Atom → Option (List Atom × V × FnId × List V) :=
+  List.rec (motive := fun _ => List Atom → Option (List Atom × V × FnId × List V)) (fun _ => none)
+    (fun s rest r => slStep s rest r) body
+
+theorem splitLoopR_eq : ∀ (body : List Stmt) (acc : List Atom),
+    splitLoopR body acc = (splitLoop body).map fun p => (acc.reverse ++ p.1, p.2)
+  | [], _ => rfl
+  | s :: rest, acc => by
+    show slStep s rest (splitLoopR rest) acc = _
+    unfold slStep
+    split
+    · rename_i heq
+      rw [heq]
+      simp [splitLoop, revOnto_eq]
+    · rename_i a tl heq
+      obtain ⟨rfl, rfl⟩ := List.cons.inj heq
+      rw [splitLoopR_eq rest]
+      simp [splitLoop, Option.map_map, Function.comp_def]
+    · rename_i h1 h2
+      cases h : splitLoop (s :: rest) with
+      | none => rfl
+      | some p =>
+        obtain ⟨as, c, f, args⟩ := p
+        have he := splitLoop_eq h
+        rcases as with _ | ⟨a, as⟩
+        · exact absurd he (h1 c f args)
+        · exact absurd he (h2 a _)
+
+/-- `loopAtoms`, by `splitLoopR`. -/
+noncomputable def loopAtomsR (fn : Fn) : List Atom := ((splitLoopR fn.body []).map (·.1)).getD []
+
+theorem loopAtomsR_eq (fn : Fn) : loopAtomsR fn = loopAtoms fn := by
+  simp [loopAtomsR, loopAtoms, splitLoopR_eq]
+
+/-- `a && b`, a constant for the kernel's walks. -/
+def andStep (a b : Bool) : Bool := Bool.rec false b a
+
+theorem andStep_eq (a b : Bool) : andStep a b = (a && b) := by cases a <;> rfl
+
+/-- One step of `atomsEqR`. -/
+def eqStep (x : Atom) (r : List Atom → Bool) : List Atom → Bool
+  | [] => false
+  | y :: ys => andStep (atomEqb x y) (r ys)
+
+/-- Two lists of atoms are equal, compared by the recursor (`atomsEqR_sound`). -/
+noncomputable def atomsEqR (xs : List Atom) : List Atom → Bool :=
+  List.rec (motive := fun _ => List Atom → Bool) (fun ys => ys.isEmpty) (fun x _ r => eqStep x r) xs
+
+theorem atomsEqR_sound : ∀ {xs ys : List Atom}, atomsEqR xs ys = true → xs = ys
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp [atomsEqR] at h
+  | _ :: _, [], h => by simp [atomsEqR, eqStep] at h
+  | x :: xs, y :: ys, h => by
+    have h' : andStep (atomEqb x y) (atomsEqR xs ys) = true := h
+    simp only [andStep_eq, Bool.and_eq_true] at h'
+    rw [atomEqb_sound h'.1, atomsEqR_sound h'.2]
+
 /-- The arguments of a loop helper whose parameters are `0, 1, …`, at least two: the counter at `0`,
 the rest its later parameters, the bound at `1`. -/
 theorem loop_params {fn : Fn} {σ : Val} {x : E} {ps : List E} (h2 : 2 ≤ fn.params.length)

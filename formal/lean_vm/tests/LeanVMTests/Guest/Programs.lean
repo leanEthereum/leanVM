@@ -245,6 +245,136 @@ def prog_inline : TestProgram where
   publicInput := [(8, 0), (10, 0)]
   streams := [("x", [[(4, 0)]])]
 
+/-- `keccak_wide.py`. -/
+def prog_keccak_wide : TestProgram where
+  name := "keccak_wide"
+  program := ⟨[
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 11 (.let_ "a" (.stackBuf 2)),
+        .mk 12 (.store (.var "a") (.lit 0) (.lit 5)),
+        .mk 13 (.store (.var "a") (.lit 1) (.lit 7)),
+        .mk 14 (.let_ "st" (.stackBuf 13)),
+        .mk 15 (.call "keccak" [(.var "a"), (.var "a"), (.var "st")]),
+        .mk 16 (.let_ "w" (.stackBuf 13)),
+        .mk 17 (.call "keccak" [(.var "a"), (.var "a"), (.var "w"), (.call "__kw_window" [(.lit 4)])]),
+        .mk 18 (.let_ "x" (.stackBuf 2)),
+        .mk 19 (.call "keccak" [(.var "a"), (.var "a"), (.var "x"), (.call "__kw_window" [(.lit 4)])]),
+        .mk 20 (.assertEq (.index (.var "x") (.lit 0)) (.index (.var "w") (.lit 0))),
+        .mk 21 (.assertEq (.index (.var "x") (.lit 1)) (.index (.var "w") (.lit 1))),
+        .mk 22 (.let_ "p" (.stackBuf 13)),
+        .mk 23 (.call "keccak_place" [(.var "st"), (.var "p"), (.call "__kw_window" [(.lit 4)])]),
+        .mk 24 (.unroll "c" (.lit 0) (.lit 13) [
+          .mk 25 (.assertEq (.index (.var "p") (.var "c")) (.index (.var "w") (.var "c")))]),
+        .mk 26 (.let_ "p6" (.stackBuf 13)),
+        .mk 27 (.call "keccak_place" [(.var "st"), (.var "p6"), (.call "__kw_window" [(.lit 6)])]),
+        .mk 28 (.unroll "v" (.lit 0) (.lit 6) [
+          .mk 29 (.let_ "q" (.stackBuf 2)),
+          .mk 30 (.call "keccak_place" [(.list [(.index (.var "st") (.add (.mul (.lit 2) (.var "v")) (.div (.var "v") (.lit 4)))), (.index (.var "st") (.add (.add (.mul (.lit 2) (.var "v")) (.lit 1)) (.div (.var "v") (.lit 4))))]), (.var "q"), (.call "__kw_window" [(.lit 6)])]),
+          .mk 31 (.assertEq (.index (.var "q") (.lit 0)) (.index (.var "p6") (.add (.mul (.lit 2) (.var "v")) (.div (.var "v") (.lit 4))))),
+          .mk 32 (.assertEq (.index (.var "q") (.lit 1)) (.index (.var "p6") (.add (.add (.mul (.lit 2) (.var "v")) (.lit 1)) (.div (.var "v") (.lit 4)))))]),
+        .mk 33 (.ret [])] }],
+    []⟩
+  publicInput := [(0, 0), (0, 0)]
+  streams := []
+
+/-- `keccak_window_pad.py`. -/
+def prog_keccak_window_pad : TestProgram where
+  name := "keccak_window_pad"
+  program := ⟨[
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 10 (.let_ "a" (.stackBuf 2)),
+        .mk 11 (.store (.var "a") (.lit 0) (.lit 5)),
+        .mk 12 (.store (.var "a") (.lit 1) (.lit 7)),
+        .mk 13 (.let_ "u" (.stackBuf 2)),
+        .mk 14 (.call "keccak" [(.var "a"), (.var "a"), (.var "u"), (.call "__kw_window" [(.lit 2)])]),
+        .mk 15 (.let_ "p" (.stackBuf 2)),
+        .mk 16 (.call "keccak" [(.var "a"), (.var "a"), (.var "p"), (.call "__kw_window" [(.lit 2)]), (.call "__kw_pad" [(.lit 1)])]),
+        .mk 17 (.assertEq (.index (.var "p") (.lit 0)) (.index (.var "u") (.lit 0))),
+        .mk 18 (.assertEq (.index (.var "p") (.lit 1)) (.add (.index (.var "u") (.lit 1)) (.pow (.lit 2) (.lit 32)))),
+        .mk 19 (.let_ "hp" (.stackBuf 2)),
+        .mk 20 (.call "keccak" [(.var "a"), (.var "p"), (.var "hp"), (.call "__kw_len" [(.lit 52)]), (.call "__kw_padded" [(.lit 1)])]),
+        .mk 21 (.let_ "hu" (.stackBuf 2)),
+        .mk 22 (.call "keccak" [(.var "a"), (.var "u"), (.var "hu"), (.call "__kw_len" [(.lit 52)])]),
+        .mk 23 (.assertEq (.index (.var "hp") (.lit 0)) (.index (.var "hu") (.lit 0))),
+        .mk 24 (.assertEq (.index (.var "hp") (.lit 1)) (.index (.var "hu") (.lit 1))),
+        .mk 25 (.let_ "u12" (.stackBuf 2)),
+        .mk 26 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.var "u12"), (.call "__kw_window" [(.lit 12)])]),
+        .mk 27 (.let_ "p12" (.stackBuf 2)),
+        .mk 28 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.var "p12"), (.call "__kw_window" [(.lit 12)]), (.call "__kw_pad" [(.lit 1)])]),
+        .mk 29 (.assertEq (.index (.var "p12") (.lit 0)) (.index (.var "u12") (.lit 0))),
+        .mk 30 (.let_ "st" (.stackBuf 13)),
+        .mk 31 (.call "keccak" [(.var "a"), (.var "a"), (.var "st")]),
+        .mk 32 (.let_ "wu" (.stackBuf 13)),
+        .mk 33 (.call "keccak_place" [(.var "st"), (.var "wu"), (.call "__kw_window" [(.lit 4)])]),
+        .mk 34 (.let_ "wp" (.stackBuf 13)),
+        .mk 35 (.call "keccak_place" [(.var "st"), (.var "wp"), (.call "__kw_window" [(.lit 4)]), (.call "__kw_pad" [(.lit 1)])]),
+        .mk 36 (.unroll "v" (.lit 0) (.lit 6) [
+          .mk 37 (.assertEq (.index (.var "wp") (.add (.mul (.lit 2) (.var "v")) (.div (.var "v") (.lit 4)))) (.index (.var "wu") (.add (.mul (.lit 2) (.var "v")) (.div (.var "v") (.lit 4))))),
+          .mk 38 (.assertEq (.index (.var "wp") (.add (.add (.mul (.lit 2) (.var "v")) (.lit 1)) (.div (.var "v") (.lit 4)))) (.add (.index (.var "wu") (.add (.add (.mul (.lit 2) (.var "v")) (.lit 1)) (.div (.var "v") (.lit 4)))) (.pow (.lit 2) (.lit 48))))]),
+        .mk 39 (.assertEq (.index (.var "wp") (.lit 8)) (.index (.var "wu") (.lit 8))),
+        .mk 40 (.ret [])] }],
+    []⟩
+  publicInput := [(0, 0), (0, 0)]
+  streams := []
+
+/-- `keccak_windows.py`. -/
+def prog_keccak_windows : TestProgram where
+  name := "keccak_windows"
+  program := ⟨[
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 13 (.let_ "a" (.stackBuf 2)),
+        .mk 14 (.store (.var "a") (.lit 0) (.lit 5)),
+        .mk 15 (.store (.var "a") (.lit 1) (.lit 7)),
+        .mk 16 (.let_ "d" (.stackBuf 2)),
+        .mk 17 (.call "keccak" [(.var "a"), (.var "a"), (.var "d")]),
+        .mk 18 (.let_ "x" (.stackBuf 2)),
+        .mk 19 (.call "keccak" [(.var "a"), (.var "a"), (.var "x"), (.call "__kw_window" [(.lit 0)])]),
+        .mk 20 (.let_ "p0" (.stackBuf 2)),
+        .mk 21 (.call "keccak_place" [(.var "d"), (.var "p0"), (.call "__kw_window" [(.lit 0)])]),
+        .mk 22 (.assertEq (.index (.var "p0") (.lit 0)) (.index (.var "x") (.lit 0))),
+        .mk 23 (.assertEq (.index (.var "p0") (.lit 1)) (.index (.var "x") (.lit 1))),
+        .mk 24 (.let_ "x2" (.stackBuf 2)),
+        .mk 25 (.call "keccak" [(.var "a"), (.var "a"), (.var "x2"), (.call "__kw_window" [(.lit 2)])]),
+        .mk 26 (.let_ "p2" (.stackBuf 2)),
+        .mk 27 (.call "keccak_place" [(.list [(.index (.var "x") (.lit 0)), (.index (.var "x") (.lit 1))]), (.var "p2"), (.call "__kw_window" [(.lit 2)])]),
+        .mk 28 (.assertEq (.index (.var "p2") (.lit 0)) (.index (.var "x2") (.lit 0))),
+        .mk 29 (.assertEq (.index (.var "p2") (.lit 1)) (.index (.var "x2") (.lit 1))),
+        .mk 30 (.let_ "y" (.stackBuf 2)),
+        .mk 31 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.var "y"), (.call "__kw_window" [(.lit 2)])]),
+        .mk 32 (.let_ "y0" (.stackBuf 2)),
+        .mk 33 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.var "y0"), (.call "__kw_window" [(.lit 0)])]),
+        .mk 34 (.let_ "y14" (.stackBuf 2)),
+        .mk 35 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.var "y14"), (.call "__kw_window" [(.lit 14)])]),
+        .mk 36 (.let_ "p14" (.stackBuf 2)),
+        .mk 37 (.call "keccak_place" [(.var "y0"), (.var "p14"), (.call "__kw_window" [(.lit 14)])]),
+        .mk 38 (.assertEq (.index (.var "p14") (.lit 0)) (.index (.var "y14") (.lit 0))),
+        .mk 39 (.assertEq (.index (.var "p14") (.lit 1)) (.index (.var "y14") (.lit 1))),
+        .mk 40 (.let_ "hb" (.heapBuf 2)),
+        .mk 41 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.slice (.var "hb") (.lit 0) (.lit 2)), (.call "__kw_window" [(.lit 6)])]),
+        .mk 42 (.let_ "y6" (.stackBuf 2)),
+        .mk 43 (.call "keccak_cells" [(.list [(.index (.var "a") (.lit 0)), (.index (.var "a") (.lit 1)), (.lit 9)]), (.var "y6"), (.call "__kw_window" [(.lit 6)])]),
+        .mk 44 (.assertEq (.index (.var "hb") (.lit 1)) (.index (.var "y6") (.lit 0))),
+        .mk 45 (.assertEq (.index (.var "hb") .gen) (.index (.var "y6") (.lit 1))),
+        .mk 46 (.let_ "run" (.stackBuf 3)),
+        .mk 47 (.store (.var "run") (.lit 0) (.index (.var "x") (.lit 0))),
+        .mk 48 (.store (.var "run") (.lit 1) (.add (.index (.var "x") (.lit 1)) (.index (.var "y") (.lit 0)))),
+        .mk 49 (.store (.var "run") (.lit 2) (.index (.var "y") (.lit 1))),
+        .mk 50 (.let_ "h" (.stackBuf 2)),
+        .mk 51 (.call "keccak_cells" [(.var "run"), (.var "h"), (.call "__kw_len" [(.lit 36)])]),
+        .mk 52 (.let_ "p" (.gpow 0)),
+        .mk 53 (.store (.var "p") (.lit 1) (.index (.var "h") (.lit 0))),
+        .mk 54 (.store (.var "p") .gen (.index (.var "h") (.lit 1))),
+        .mk 55 (.ret [])] }],
+    []⟩
+  publicInput := [(15636472833661701876, 14504735260587409123), (14416066963191240937, 4184920323332076373)]
+  streams := []
+
 /-- `loop_scopes.py`. -/
 def prog_loop_scopes : TestProgram where
   name := "loop_scopes"
@@ -511,6 +641,6 @@ def prog_wots_walk : TestProgram where
   streams := []
 
 /-- Every test program. -/
-def all : List TestProgram := [prog_conditionals, prog_const_params, prog_fibonacci, prog_hash_heap_chain, prog_hash_slices, prog_heapbuf_dyn, prog_hint, prog_identities, prog_inline, prog_loop_scopes, prog_match, prog_match_arms, prog_nested, prog_runtime_loop, prog_scoping, prog_unroll, prog_wots_walk]
+def all : List TestProgram := [prog_conditionals, prog_const_params, prog_fibonacci, prog_hash_heap_chain, prog_hash_slices, prog_heapbuf_dyn, prog_hint, prog_identities, prog_inline, prog_keccak_wide, prog_keccak_window_pad, prog_keccak_windows, prog_loop_scopes, prog_match, prog_match_arms, prog_nested, prog_runtime_loop, prog_scoping, prog_unroll, prog_wots_walk]
 
 end LeanVMTests.Guest.Programs

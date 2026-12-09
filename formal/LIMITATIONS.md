@@ -15,7 +15,8 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
-- Guest completeness is proved only within the deployed capacities (16 children, `2^17` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
+- Guest completeness is proved only within the deployed capacities (16 children, `2^17` claims, 2048 leanXMSS and 256 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.
-- The kernel checks each declaration once, when the build adds it; nothing replays the compiled modules. The scans (`formal/tools`) forbid the ways to skip that check they can see in the source, but a metaprogram that builds an option name from pieces is out of their reach.
+- The machine-code proofs (`elf`, `lean_sig_asm`) prove the contracts of the five functions that rustc's leanXMSS and leanSPHINCS verifiers share; they state no end theorem about a whole verifier's machine code. Kraken's instruction semantics and parsers, and the assembler, are trusted ([`elf/README.md`](elf/README.md)).
+- The kernel checks each declaration once, when the build adds it; nothing replays the compiled modules but those of the machine-code proofs (`elf`, `lean_sig_asm`, by `tools/kernel-replay.sh`). The scans (`formal/tools`) forbid the ways to skip that check they can see in the source, but a metaprogram that builds an option name from pieces is out of their reach.

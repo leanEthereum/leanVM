@@ -234,8 +234,8 @@ theorem keepFa_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : KeepFa st
 theorem keepFa_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : KeepFa st (hintW loc h st) := by
   cases h <;> first | exact keepFa_destW _ _ _ | exact keepFa_freshL _ _ | exact keepFa_freshW _ _
 
-theorem keepFa_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : Emit.St) :
-    KeepFa st (emitKeccak ins outs iO oO st) := by
+theorem keepFa_emitKeccak (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : Emit.St) :
+    KeepFa st (emitKeccak ins outs mo st) := by
   unfold emitKeccak
   split
   · split
@@ -303,7 +303,8 @@ theorem faInv_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | rangeCheck => exact (((((keepFa_put _ _).trans (keepFa_put _ _)).trans (keepFa_put _ _)).trans
       (keepFa_setAvail _ _ _)).trans (keepFa_fileRange _ _ _ _)).inv hi
   | assertInK => exact ((keepFa_need _ _ _).trans (keepFa_put _ _)).inv hi
-  | keccak => exact (keepFa_emitKeccak _ _ _ _ _).inv hi
+  | keccak => exact (keepFa_emitKeccak _ _ _ _).inv hi
+  | keccakMode => exact (keepFa_emitKeccak _ _ _ _).inv hi
   | frameAddr p run =>
     simp only [emitAtom]
     split

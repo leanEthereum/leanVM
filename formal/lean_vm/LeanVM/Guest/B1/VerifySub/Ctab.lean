@@ -55,7 +55,7 @@ theorem vsSqzT_holds' {capb o : ℕ} (h8 : σ (.n (val% «verify_sub» "s3#0[1]"
 
 /-- The block of the ring map's squeeze `i`. -/
 def vsMapSqz (i : ℕ) : List Stmt :=
-  vsSqzT (vsChCap i) (708 + 14 * i)
+  vsSqzT (vsChCap i) (707 + 14 * i)
 
 /-- **The fifteen squeezes** from the capacity at `vsChCap j`. -/
 theorem maps_chain (h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0) (h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0)
@@ -70,11 +70,11 @@ theorem maps_chain (h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h9 : σ (
     obtain ⟨e, h⟩ := vsSqzT_holds' h8 h9 h10 h11 h
     obtain ⟨ih, hn⟩ := maps_chain h8 h9 h10 h11 k (j + 1) h
     refine ⟨?_, hn⟩
-    have e1 : vsChCap (j + 1) = 708 + 14 * j + 8 := by simp only [vsChCap]; split <;> omega
+    have e1 : vsChCap (j + 1) = 707 + 14 * j + 8 := by simp only [vsChCap]; split <;> omega
     rw [Fs.squeezeN, e]
     dsimp only
     rw [← e1, ih, List.range'_succ, List.map_cons, show j + 1 + k = j + (k + 1) by omega,
-      show 708 + 14 * j + 13 = vsCh (j + 1) by simp only [vsCh]; omega]
+      show 707 + 14 * j + 13 = vsCh (j + 1) by simp only [vsCh]; omega]
 
 theorem loads_map {p : ℕ} (f : ℕ → ℕ) : ∀ (l : List ℕ) {nx : Prop},
     Stmt.HoldsList C rd σ (l.map fun i ↦ vsLd (f i) p i) nx kret →
@@ -132,7 +132,7 @@ theorem vsMapsT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L
   set S := s.nonceState (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) with hS
   have habs : s.absorb (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) dsPowNonce = ⟨capOf s.perm, [(σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")), dsPowNonce)]⟩ := by
     simp [Fs.absorb, hs, rateScalars]
-  have hcells : cells13 ((vsRun 640 13).map σ) = cellsOfState S false := by
+  have hcells : cells13 ((vsRun 639 13).map σ) = cellsOfState S false := by
     rw [hS, Fs.nonceState, habs]
     refine keccakA_fs hk (by simp) ?_
     have hp := fsPackT_cells pk
@@ -141,7 +141,7 @@ theorem vsMapsT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.append_nil, ← hp,
       List.length_cons, List.length_nil]
     rfl
-  have hc : ∀ c : Fin 13, σ (.n (640 + c.val)) = cellsOfState S false c := fun c ↦ by
+  have hc : ∀ c : Fin 13, σ (.n (639 + c.val)) = cellsOfState S false c := fun c ↦ by
     have := congrFun hcells c
     simpa [cells13, vsRun, c.isLt] using this
   have hc0 : σ (.n (val% «verify_sub» "nxt[0]@20")) = cellsOfState S false 0 := hc 0
@@ -210,7 +210,7 @@ theorem ctab_chain {b s : ℕ} : ∀ (k j : ℕ) {nx : Prop},
       σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * j) →
     Stmt.HoldsList C rd σ ((List.range' j k).flatMap fun q ↦
       vsSqT b s q ++ [vsMul (s + 1 + 9 * q + 8) (vsCh (q + 1)) (s + 1 + 9 * q + 7),
-        vsLd (s + 1 + 9 * q + 8) 919 (8 * (q + 1) + b)]) nx kret →
+        vsLd (s + 1 + 9 * q + 8) 918 (8 * (q + 1) + b)]) nx kret →
     (∀ q, j ≤ q → q < j + k → LoadHolds rd (σ (.n (val% «verify_sub» "c_table"))) (8 * (q + 1) + b)
       (σ (.n (vsCh (q + 1))) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * (q + 1)))) ∧ nx
   | 0, j, _, _, h => ⟨fun q h1 h2 ↦ absurd h2 (by omega), h⟩
@@ -241,7 +241,7 @@ theorem ctab_block {b : ℕ} {nx : Prop} (h : Stmt.HoldsList C rd σ (vsCtabBloc
   obtain ⟨m0, l0, h⟩ := h
   simp only [Atom.Holds] at m0 l0
   rw [List.range_eq_range'] at h
-  obtain ⟨hc, hn⟩ := ctab_chain (b := b) (s := 920 + 64 * b) 7 0 (by simp) h
+  obtain ⟨hc, hn⟩ := ctab_chain (b := b) (s := 919 + 64 * b) 7 0 (by simp) h
   refine ⟨fun p hp ↦ ?_, hn⟩
   rcases p with _ | q
   · rw [m0] at l0

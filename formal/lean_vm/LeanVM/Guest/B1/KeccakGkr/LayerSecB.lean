@@ -72,50 +72,50 @@ theorem hornerT_holds {a : ℕ → ℕ} {s b : ℕ} {cs : List E} (hl : cs.lengt
 theorem gen48 : word 281474976710656 0 = gen ^ 48 := by
   rw [show (281474976710656 : ℕ) = 2 ^ 48 from rfl]; exact word_two_pow (by decide)
 
-/-- **The pack rounds' setup**: the first record at `rounds` (value `o + 783`), the
+/-- **The pack rounds' setup**: the first record at `rounds` (value `o + 782`), the
 eight-round loop's call, and the remainder loop's on `rounds·step_g`, `prev_point·step_g⁸`,
 `point·step_g⁸`, both passed `tabs`. -/
 theorem packSetupT_holds {o first : ℕ} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (packSetupT o first) next kret) :
-    LoadHolds rd (σ (.n (valf% «keccak_layer» "claim"))) 2 (σ (.n (o + 781))) ∧
-      RoundRec rd (σ (.n (o + 783))) 0 ((cap5 (o + 539)).map σ) (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48)
-        (σ (.n (o + 780))) ∧
+    LoadHolds rd (σ (.n (valf% «keccak_layer» "claim"))) 2 (σ (.n (o + 780))) ∧
+      RoundRec rd (σ (.n (o + 782))) 0 ((cap5 (o + 538)).map σ) (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48)
+        (σ (.n (o + 779))) ∧
       IsInK (1 + σ (.n (valf% «keccak_layer» "step_g"))) ∧
       (1 + σ (.n (valf% «keccak_layer» "step_g")) ≠ 0 → C (packLoopName first)
-        [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (o + 783)), σ (.n (o + 781)), σ (.n (o + 782)), σ (.n (valf% «keccak_layer» "tabs"))] []) ∧
-      σ (.n (o + 789)) = σ (.n (o + 783)) * σ (.n (valf% «keccak_layer» "step_g")) ∧ IsInK (1 + σ (.n (valf% «keccak_layer» "rem_g"))) ∧
+        [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (o + 782)), σ (.n (o + 780)), σ (.n (o + 781)), σ (.n (valf% «keccak_layer» "tabs"))] []) ∧
+      σ (.n (o + 788)) = σ (.n (o + 782)) * σ (.n (valf% «keccak_layer» "step_g")) ∧ IsInK (1 + σ (.n (valf% «keccak_layer» "rem_g"))) ∧
       (1 + σ (.n (valf% «keccak_layer» "rem_g")) ≠ 0 →
-        C (remLoopName first) [1, σ (.n (valf% «keccak_layer» "rem_g")), σ (.n (o + 783)) * σ (.n (valf% «keccak_layer» "step_g")),
-          σ (.n (o + 781)) * σ (.n (valf% «keccak_layer» "step_g")) ^ 8, σ (.n (valf% «keccak_layer» "tabs")), σ (.n (o + 782)) * σ (.n (valf% «keccak_layer» "step_g")) ^ 8] []) ∧
+        C (remLoopName first) [1, σ (.n (valf% «keccak_layer» "rem_g")), σ (.n (o + 782)) * σ (.n (valf% «keccak_layer» "step_g")),
+          σ (.n (o + 780)) * σ (.n (valf% «keccak_layer» "step_g")) ^ 8, σ (.n (valf% «keccak_layer» "tabs")), σ (.n (o + 781)) * σ (.n (valf% «keccak_layer» "step_g")) ^ 8] []) ∧
       next := by
   simp only [packSetupT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at h
   obtain ⟨lpp, -, -, c0, c1, c2, c3, c4, e21, e22, lcur, lclaim, e24, e25, e26,
     hik, hcall, e27, e28, e29, e30, e31, e32, e33, e34, e35, e36, e37, e38, hik', hcall', hn⟩ := h
-  have e25' : σ (.n (o + 787)) = 1 + σ (.n (valf% «keccak_layer» "step_g")) := by rw [e25, e24, word_one]
-  have e37' : σ (.n (o + 799)) = 1 + σ (.n (valf% «keccak_layer» "rem_g")) := by rw [e37, e36, word_one]
-  have hrec : RoundRec rd (σ (.n (o + 783))) 0 ((cap5 (o + 539)).map σ) (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48)
-      (σ (.n (o + 780))) := by
+  have e25' : σ (.n (o + 786)) = 1 + σ (.n (valf% «keccak_layer» "step_g")) := by rw [e25, e24, word_one]
+  have e37' : σ (.n (o + 798)) = 1 + σ (.n (valf% «keccak_layer» "rem_g")) := by rw [e37, e36, word_one]
+  have hrec : RoundRec rd (σ (.n (o + 782))) 0 ((cap5 (o + 538)).map σ) (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48)
+      (σ (.n (o + 779))) := by
     refine ⟨?_, ?_, ?_⟩
     · simp only [cap5, List.map_cons, List.map_nil]
       exact capAt_five c0 c1 c2 c3 c4
     · rw [e22, e21, gen48] at lcur
       exact lcur
     · exact lclaim
-  have h8 : σ (.n (o + 792)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 := by rw [e30, e29, e28]; ring
-  have h8' : σ (.n (o + 796)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 := by rw [e34, e33, e32]; ring
+  have h8 : σ (.n (o + 791)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 := by rw [e30, e29, e28]; ring
+  have h8' : σ (.n (o + 795)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 := by rw [e34, e33, e32]; ring
   refine ⟨lpp, hrec, e25' ▸ hik, fun hne ↦ ?_, e27, e37' ▸ hik', fun hne ↦ ?_, hn⟩
   · have := hcall (by rw [e25']; exact hne)
     rwa [e26, word_one] at this
   · have := hcall' (by rw [e37']; exact hne)
     rwa [e38, word_one, e27, e31, h8, e35, h8'] at this
 
-/-- **The last record**: `rounds·step_g·rem_g` (value `o + 801`) and its capacity,
+/-- **The last record**: `rounds·step_g·rem_g` (value `o + 800`) and its capacity,
 cursor and claim. -/
 theorem lastT_holds {o : ℕ} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (lastT o) next kret) :
-    σ (.n (o + 801)) = σ (.n (o + 789)) * σ (.n (valf% «keccak_layer» "rem_g")) ∧
-      RoundRec rd (σ (.n (o + 801))) 0 ((cap5 (o + 802)).map σ) (σ (.n (o + 807)))
-        (σ (.n (o + 808))) ∧ next := by
+    σ (.n (o + 800)) = σ (.n (o + 788)) * σ (.n (valf% «keccak_layer» "rem_g")) ∧
+      RoundRec rd (σ (.n (o + 800))) 0 ((cap5 (o + 801)).map σ) (σ (.n (o + 806)))
+        (σ (.n (o + 807))) ∧ next := by
   rw [lastT, holdsList_append, holdsList_append, holdsList_map_atoms] at h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨e, ⟨hc, -, hn⟩⟩ := h

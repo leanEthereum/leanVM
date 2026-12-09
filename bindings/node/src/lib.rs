@@ -65,14 +65,14 @@ fn invalid_arg(reason: String) -> Error {
     Error::new(Status::InvalidArg, reason)
 }
 
-fn bytes32(bytes: &[u8], what: &str) -> Result<[u8; 32]> {
+fn array<const N: usize>(bytes: &[u8], what: &str) -> Result<[u8; N]> {
     bytes
         .try_into()
-        .map_err(|_| invalid_arg(format!("{what} must be 32 bytes, got {}", bytes.len())))
+        .map_err(|_| invalid_arg(format!("{what} must be {N} bytes, got {}", bytes.len())))
 }
 
 fn to_message(bytes: &[u8]) -> Result<Message> {
-    bytes32(bytes, "message")
+    array(bytes, "message")
 }
 
 /// JavaScript numbers are doubles; reject anything that is not exactly a `u32` rather than
@@ -310,10 +310,10 @@ impl Task for XmssKeyTask {
     fn compute(&mut self) -> Result<Self::Output> {
         native_work(|| match &self.source {
             XmssKeySource::Random => Ok(xmss::SecretKey::generate()),
-            XmssKeySource::Seed(seed) => Ok(xmss::SecretKey::from_seed(bytes32(seed, "seed")?)),
+            XmssKeySource::Seed(seed) => Ok(xmss::SecretKey::from_seed(array(seed, "seed")?)),
             XmssKeySource::Pruned { seed, first, last } => {
                 let leaf_indices = uint32(*first, "first")?..=uint32(*last, "last")?;
-                xmss::SecretKey::pruned(bytes32(seed, "seed")?, leaf_indices).map_err(api_error)
+                xmss::SecretKey::pruned(array(seed, "seed")?, leaf_indices).map_err(api_error)
             }
             XmssKeySource::Bytes(bytes) => xmss::SecretKey::from_bytes(bytes).map_err(api_error),
             XmssKeySource::Cache {
@@ -322,7 +322,7 @@ impl Task for XmssKeyTask {
                 cache,
             } => {
                 let public_key = xmss::PublicKey::from_bytes(public_key).map_err(api_error)?;
-                xmss::SecretKey::from_cache_bytes(bytes32(seed, "seed")?, &public_key, cache)
+                xmss::SecretKey::from_cache_bytes(array(seed, "seed")?, &public_key, cache)
                     .map_err(api_error)
             }
         })
@@ -376,9 +376,7 @@ impl Task for SphincsKeyTask {
     fn compute(&mut self) -> Result<Self::Output> {
         native_work(|| match &self.source {
             SphincsKeySource::Random => Ok(sphincs::SecretKey::generate()),
-            SphincsKeySource::Seed(seed) => {
-                Ok(sphincs::SecretKey::from_seed(bytes32(seed, "seed")?))
-            }
+            SphincsKeySource::Seed(seed) => Ok(sphincs::SecretKey::from_seed(array(seed, "seed")?)),
             SphincsKeySource::Bytes(bytes) => {
                 sphincs::SecretKey::from_bytes(bytes).map_err(api_error)
             }
@@ -429,7 +427,7 @@ impl Task for VrfKeyTask {
     type JsValue = VrfKey;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        let seed = bytes32(&self.seed, "seed")?;
+        let seed = array(&self.seed, "seed")?;
         match &self.source {
             VrfKeySource::Whole => Ok(vrf::Key::new(seed)),
             VrfKeySource::Range { start, end } => {
@@ -437,7 +435,7 @@ impl Task for VrfKeyTask {
                 vrf::Key::pruned(seed, slots).map_err(api_error)
             }
             VrfKeySource::Cache { cache, root } => {
-                let root = bytes32(root, "root")?;
+                let root = array(root, "root")?;
                 native_work(|| vrf::Key::from_cache_bytes(seed, &root, cache).map_err(api_error))
             }
         }
@@ -733,7 +731,7 @@ pub fn vrf_key_from_cache_bytes(
 
 #[napi(catch_unwind)]
 pub fn vrf_verify(root: Buffer, slot: f64, proof: Buffer) -> Result<()> {
-    let root = bytes32(&root, "root")?;
+    let root = array(&root, "root")?;
     let slot = uint53(slot, "slot")?;
     let proof: &[u8; vrf::PROOF_LEN] = proof.as_ref().try_into().map_err(|_| {
         invalid_arg(format!(

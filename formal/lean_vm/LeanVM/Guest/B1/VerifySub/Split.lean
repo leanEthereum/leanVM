@@ -81,7 +81,7 @@ def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : Veri
   (busChallenges (busDepth ls.1)).bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
-  (keccakPhaseClaims ls.1 bc.2).bind fun kc ↦
+  (keccakPhaseClaims bc.2).bind fun kc ↦
   (ringSwitch kc.2.1 kc.2.2).bind fun rs ↦
   (verifyStackedOpening ls.1.stackLog ls.2 (stackClaims ls.1 kc.1 rs.1 rs.2 ood)).bind fun _ ↦
   (claimedBytecodeValue c ls.1.bytecode bc.1.bytecodePoint bc.1.bytecodeValue).bind fun _ ↦

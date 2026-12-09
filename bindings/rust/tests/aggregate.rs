@@ -22,8 +22,8 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 static LEAF: LazyLock<Aggregate> =
     LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[]).unwrap());
 
-const FIRST: Message = [0x11; 32];
-const SECOND: Message = [0x22; 32];
+const FIRST: Message = [0x11; 36];
+const SECOND: Message = [0x22; 36];
 
 /// Claim lists as `Aggregate::from_bytes` takes them.
 type XmssClaims<'a> = &'a [(xmss::PublicKey, Message)];
@@ -119,7 +119,7 @@ fn proves_only_the_claims_asked_for() {
 #[test]
 fn rejects_claims_the_proof_does_not_prove() {
     let xmss_key = SIGNERS.xmss.public_key();
-    // The same 32 bytes, read as a leanSPHINCS key.
+    // The same 36 bytes, read as a leanSPHINCS key.
     let as_sphincs = sphincs::PublicKey::from_bytes(&xmss_key.to_bytes()).unwrap();
     let bytes = LEAF.to_bytes();
     Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[]).unwrap();

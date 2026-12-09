@@ -17,8 +17,8 @@ The leanISA instance reads every column off the one stack `q`. Cell `x` of a com
 is the stack's cell `x + offset`, at the offset of `c`'s block (`column_committed`). Cell `x` of
 input lane `l` of the `KECCAK` table is the stack's cell `x + l · 2^τ` past `QKECCAK`'s offset,
 which is word `x` of slot `l` of the Keccak region (`column_inCol`); cell `x` of a column riding
-a spare slot is word `x` of its slot `50 … 63` (`column_spare`). Cell `x` of output lane `l`
-is lane `l` of Keccak-f[1600] of the state the region's slots `0 … 24` hold at step `x`
+a spare slot is word `x` of its slot `25 … 31` (`column_spare`). Cell `x` of output word `w` is
+word `w` of Keccak-f[1600] of the state the region's slots `0 … 24` hold at step `x`
 (`column_outCol`): the derived column, read through the same slices.
 -/
 
@@ -30,17 +30,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolyn
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
-/-- An output lane is a lane. -/
+/-- An output word is a value word. -/
 theorem IsOut.isLane {c : Col} (h : IsOut c) : IsLane c := ⟨h.1, by have := h.2.1; omega, h.2.2⟩
 
-/-- An output lane is virtual. -/
+/-- An output word is virtual. -/
 theorem IsOut.isVirtual {c : Col} (h : IsOut c) : IsVirtual c := h.isLane.isVirtual
 
-/-- A spare column is not an output lane. -/
+/-- A spare column is not an output word. -/
 theorem IsSpare.not_isOut {c : Col} (h : IsSpare c) : ¬ IsOut c := fun ho ↦ by
   have := ho.2.1; have := h.2; omega
 
-/-- Only the output lanes are derived. -/
+/-- Only the output words are derived. -/
 theorem derived_eq_none {c : Col} (h : ¬ IsOut c) : derived prog s c = none := by
   simp [derived, h]
 
@@ -63,17 +63,17 @@ private theorem column_get (c : Col) (h : ¬ IsOut c) (x : Fin (2 ^ kappa prog s
 
 /-- The pieces of the layout, before the renaming. -/
 private abbrev pieces :
-    Layout (leanIsaμ prog s) (Fin (blocks prog s).n ⊕ Fin 64)
+    Layout (leanIsaμ prog s) (Fin (blocks prog s).n ⊕ Fin 32)
       (Sum.elim (blocks prog s).size fun _ ↦ s.τ 5) :=
   ((blocks prog s).layout (blocks_fits prog s)).piecewise
-    ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 6
-      (fun l : Fin 64 ↦ (⟨l, by omega⟩ : Fin (2 ^ 6)))
+    ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 5
+      (fun l : Fin 32 ↦ (⟨l, by omega⟩ : Fin (2 ^ 5)))
       (κ := fun _ ↦ s.τ 5) fun _ ↦ size_keccakBlock prog s)
 
 /-- Through a route to a block, a cell is the stack's cell at the block's offset. -/
 private theorem get_inl (c : Col) (x : Fin (2 ^ kappa prog s c))
     (b : Fin (blocks prog s).n) (hb : (blocks prog s).size b = kappa prog s c) :
-    ∀ (r : Fin (blocks prog s).n ⊕ Fin 64)
+    ∀ (r : Fin (blocks prog s).n ⊕ Fin 32)
       (e : Sum.elim (blocks prog s).size (fun _ ↦ s.τ 5) r = kappa prog s c), r = .inl b →
       q.values.get (boolIndex ((pieces prog s).extend r (Vector.cast e.symm (boolVec x)))) =
         q.values[x.val + (blocks prog s).offset b]'(by
@@ -88,23 +88,23 @@ private theorem get_inl (c : Col) (x : Fin (2 ^ kappa prog s c))
 
 /-- Through a route to a slot, a cell is the stack's cell at the slot of `QKECCAK`. -/
 private theorem get_inr (c : Col) (x : Fin (2 ^ kappa prog s c))
-    (k : Fin 64) (hk : s.τ 5 = kappa prog s c) :
-    ∀ (r : Fin (blocks prog s).n ⊕ Fin 64)
+    (k : Fin 32) (hk : s.τ 5 = kappa prog s c) :
+    ∀ (r : Fin (blocks prog s).n ⊕ Fin 32)
       (e : Sum.elim (blocks prog s).size (fun _ ↦ s.τ 5) r = kappa prog s c), r = .inr k →
       q.values.get (boolIndex ((pieces prog s).extend r (Vector.cast e.symm (boolVec x)))) =
         q.values[x.val + 2 ^ s.τ 5 * k.val + (blocks prog s).offset (keccakBlock prog s)]'(by
           have := (blocks prog s).offset_add_pow_le_total (keccakBlock prog s)
           have := blocks_fits prog s
-          have h1 := (cubeIndex (k := s.τ 5) (m := 6) (Fin.cast (congrArg (2 ^ ·) hk.symm) x)
+          have h1 := (cubeIndex (k := s.τ 5) (m := 5) (Fin.cast (congrArg (2 ^ ·) hk.symm) x)
             ⟨k, by omega⟩).isLt
-          have h2 : 2 ^ (s.τ 5 + 6) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
+          have h2 : 2 ^ (s.τ 5 + 5) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
             rw [size_keccakBlock]
           simp only [cubeIndex, Fin.val_cast] at h1
           omega) := by
   rintro r e rfl
   simp only [pieces, Layout.piecewise, boolVec_cast]
-  exact (blocks prog s).get_sliceLayout (blocks_fits prog s) (keccakBlock prog s) 6
-    (fun l : Fin 64 ↦ (⟨l, by omega⟩ : Fin (2 ^ 6)))
+  exact (blocks prog s).get_sliceLayout (blocks_fits prog s) (keccakBlock prog s) 5
+    (fun l : Fin 32 ↦ (⟨l, by omega⟩ : Fin (2 ^ 5)))
     (κ := fun _ ↦ s.τ 5) (fun _ ↦ size_keccakBlock prog s) q k (Fin.cast (by rw [hk]) x)
 
 /-- Cell `x` of a committed column is the stack's cell `x` past its block's offset. -/
@@ -128,8 +128,8 @@ theorem column_inCol_stack (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
       q.values[x.val + 2 ^ s.τ 5 * l.val + (blocks prog s).offset (keccakBlock prog s)]'(by
         have := (blocks prog s).offset_add_pow_le_total (keccakBlock prog s)
         have := blocks_fits prog s
-        have h1 := (cubeIndex (k := s.τ 5) (m := 6) x ⟨l, by omega⟩).isLt
-        have h2 : 2 ^ (s.τ 5 + 6) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
+        have h1 := (cubeIndex (k := s.τ 5) (m := 5) x ⟨l, by omega⟩).isLt
+        have h2 : 2 ^ (s.τ 5 + 5) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
           rw [size_keccakBlock]
         simp only [cubeIndex] at h1
         omega) := by
@@ -140,38 +140,38 @@ theorem column_inCol_stack (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
     (route_kappa prog s (inCol l)) ?_).trans rfl
   simp only [route, hl, dite_true, qSlot_inCol]
 
-/-- Word `x` of slot `slot < 64` is a cell of `QKECCAK`. -/
-theorem slot_lt {n : ℕ} (x : Fin (2 ^ n)) (slot : ℕ) (hslot : slot < 64) :
-    x.val + 2 ^ n * slot < 2 ^ (n + 6) :=
-  (cubeIndex (k := n) (m := 6) x ⟨slot, hslot⟩).isLt
+/-- Word `x` of slot `slot < 32` is a cell of `QKECCAK`. -/
+theorem slot_lt {n : ℕ} (x : Fin (2 ^ n)) (slot : ℕ) (hslot : slot < 32) :
+    x.val + 2 ^ n * slot < 2 ^ (n + 5) :=
+  (cubeIndex (k := n) (m := 5) x ⟨slot, hslot⟩).isLt
 
-/-- Word `x` of slot `slot < 64` of the Keccak region is cell `x + slot · 2 ^ τ` of `QKECCAK`. -/
-theorem word_eq_column (slot : ℕ) (hslot : slot < 64) (x : Fin (2 ^ s.τ 5)) :
+/-- Word `x` of slot `slot < 32` of the Keccak region is cell `x + slot · 2 ^ τ` of `QKECCAK`. -/
+theorem word_eq_column (slot : ℕ) (hslot : slot < 32) (x : Fin (2 ^ s.τ 5)) :
     (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) slot x =
       ((leanIsaInstance prog s).column q keccakCol).values.get
         ⟨x.val + 2 ^ s.τ 5 * slot, slot_lt x slot hslot⟩ := by
-  have hlt : x.val + 2 ^ s.τ 5 * slot < 2 ^ (s.τ 5 + 6) := slot_lt x slot hslot
+  have hlt : x.val + 2 ^ s.τ 5 * slot < 2 ^ (s.τ 5 + 5) := slot_lt x slot hslot
   show ((leanIsaInstance prog s).column q keccakCol).values.toArray.getD
     (x.val + 2 ^ s.τ 5 * slot) 0 = _
   rw [Array.getD_eq_getD_getElem?,
     Array.getElem?_eq_getElem (by rw [Vector.size_toArray]; exact hlt), Option.getD_some]
   rfl
 
-/-- Word `x` of slot `slot < 64` of the Keccak region is the stack's cell `x + slot · 2 ^ τ`
+/-- Word `x` of slot `slot < 32` of the Keccak region is the stack's cell `x + slot · 2 ^ τ`
 past `QKECCAK`'s offset. -/
-theorem word_keccakColumn (slot : ℕ) (hslot : slot < 64) (x : Fin (2 ^ s.τ 5)) :
+theorem word_keccakColumn (slot : ℕ) (hslot : slot < 32) (x : Fin (2 ^ s.τ 5)) :
     (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) slot x =
       q.values[x.val + 2 ^ s.τ 5 * slot + (blocks prog s).offset (keccakBlock prog s)]'(by
         have := (blocks prog s).offset_add_pow_le_total (keccakBlock prog s)
         have := blocks_fits prog s
-        have h1 := (cubeIndex (k := s.τ 5) (m := 6) x ⟨slot, hslot⟩).isLt
-        have h2 : 2 ^ (s.τ 5 + 6) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
+        have h1 := (cubeIndex (k := s.τ 5) (m := 5) x ⟨slot, hslot⟩).isLt
+        have h2 : 2 ^ (s.τ 5 + 5) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
           rw [size_keccakBlock]
         simp only [cubeIndex] at h1
         omega) := by
-  have hlt : x.val + 2 ^ s.τ 5 * slot < 2 ^ (s.τ 5 + 6) := slot_lt x slot hslot
+  have hlt : x.val + 2 ^ s.τ 5 * slot < 2 ^ (s.τ 5 + 5) := slot_lt x slot hslot
   exact (word_eq_column prog s q slot hslot x).trans
     (column_committed prog s q keccakCol not_isVirtual_keccakCol ⟨_, hlt⟩)
 
@@ -184,7 +184,7 @@ theorem column_inCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
   rw [column_inCol_stack, word_keccakColumn prog s q l (by omega)]
 
 /-- **The spare columns are the region's spare slots**: cell `x` of a column riding a spare slot
-of `QKECCAK` (`IsSpare`) is word `x` of its slot `qSlot c`, one of `50 … 63`. -/
+of `QKECCAK` (`IsSpare`) is word `x` of its slot `qSlot c`, one of `25 … 31`. -/
 theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q c).values.get
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h.isVirtual).symm) x) =
@@ -200,45 +200,38 @@ theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
 /-- The region's column is `QKECCAK` read off the stack. -/
 theorem keccakColumn_eq :
     (leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q =
-      ((layout prog s).read q keccakCol : Column (s.τ 5 + 6)) := by
+      ((layout prog s).read q keccakCol : Column (s.τ 5 + 5)) := by
   unfold M3Instance.keccakColumn
   rw [column_of_not_isOut prog s q (c := (keccakRegion prog s).col)
     (fun h ↦ not_isVirtual_keccakCol h.isVirtual)]
   rfl
 
-/-- **The output lanes are the second segment of the committed middle state**: cell `x` of
-output lane `l` is lane `l` of the last twelve rounds of Keccak-f[1600] of the state the region's
-slots `25 … 49` hold at step `x`. -/
-theorem column_outCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
-    ((leanIsaInstance prog s).column q (outCol l)).values.get x =
-      stateLanes (keccakSegment 1 ((keccakRegion prog s).state
-        ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 25 x)) l := by
-  have ho : IsOut (outCol l) := ⟨rfl, by simp [outCol], by simp [outCol]; omega⟩
-  have hd : (leanIsaInstance prog s).derived (outCol l) =
-      some fun q ↦ outColumn prog s q (outCol l) ho := by
-    show derived prog s (outCol l) = _
+/-- A lane word is the lane (`keccakOutputWord` below `25`). -/
+theorem outWord_lane (S : KeccakState) (l : Fin 25) :
+    K.ofBits (Verifier.keccakOutputWord S l) = stateLanes S l := by
+  simp only [Verifier.keccakOutputWord, ite_eq_left l.isLt, stateLanes, K.ofBits,
+    UInt64.ofNat_toNat]
+
+/-- **The output words are the permutation of the input slots**: cell `x` of output word `w` is
+word `w` of Keccak-f[1600] of the state the region's slots `0 … 24` hold at step `x`. -/
+theorem column_outCol (w : Fin 79) (x : Fin (2 ^ s.τ 5)) :
+    ((leanIsaInstance prog s).column q (outCol w)).values.get x =
+      K.ofBits (Verifier.keccakOutputWord (keccakF1600 ((keccakRegion prog s).state
+        ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)) w) := by
+  have ho : IsOut (outCol w) := ⟨rfl, by simp [outCol], by simp [outCol]; omega⟩
+  have hd : (leanIsaInstance prog s).derived (outCol w) =
+      some fun q ↦ outColumn prog s q (outCol w) ho := by
+    show derived prog s (outCol w) = _
     unfold derived
     rw [dite_eq_left ho]
   unfold M3Instance.column
   rw [hd]
-  show (outColumn prog s q (outCol l) ho).values.get x = _
+  show (outColumn prog s q (outCol w) ho).values.get x = _
   simp only [outColumn]
   refine (Vector.get_ofFn _ _).trans ?_
-  have hl : (⟨(outCol l).2.val - 40, by have := ho.2.2; omega⟩ : Fin 25) = l := by
-    ext
-    simp [outCol]
-  rw [hl, keccakColumn_eq]
+  have hw : (outCol w).2.val - 50 = w.val := by simp [outCol]
+  rw [hw, keccakColumn_eq]
   rfl
-
-/-- **With the Keccak predicate, the output lanes are the permutation of the input slots**: cell
-`x` of output lane `l` is lane `l` of Keccak-f[1600] of the state the region's slots `0 … 24`
-hold at step `x`. -/
-theorem column_outCol_of_aux (h : (leanIsaInstance prog s).aux q) (l : Fin 25)
-    (x : Fin (2 ^ s.τ 5)) :
-    ((leanIsaInstance prog s).column q (outCol l)).values.get x =
-      stateLanes (keccakF1600 ((keccakRegion prog s).state
-        ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)) l := by
-  rw [column_outCol, h (keccakRegion prog s) rfl x, keccakF_eq_segments]
 
 end
 

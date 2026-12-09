@@ -33,7 +33,7 @@ import Mathlib.Tactic.Ring
 As `claim_list_digest`, but claim `j` of a frame is read at a hinted slot `o` of the table
 (`child_claims`): `o` passes a range check against `last = limit · g⁻¹`, the region's
 coverage slot `region · g^o` holds the mark `marks · g^j` (the marks stepped by `g`), and the four
-cells are read at `entries · g^(4o)`. `claimOk` checks one such record in a list of atoms, by
+cells are read at `entries · g^(6o)`. `claimOk` checks one such record in a list of atoms, by
 evaluation, and `claimOk_sound` gives it on a memory image. The records sit at fixed value offsets
 in the 17 specializations `child_claim_list_last__L{k}` and in the frame loops
 `child_claim_list_any_loop0` (136 claims) and `child_claim_list_any_loop1` (17) (`ccOV`, `ccMark`,
@@ -68,10 +68,10 @@ theorem monoPerm_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x : V} {l :
   rw [mono_sound hat 40 x, (List.isPerm_iff.mp h).map σ |>.prod_eq]
 
 /-- What a claim record establishes: the slot `e` below the log of `last · g`, the mark
-`marks · g^j` at `region · g^e`, the four cells at `entries · g^(4e)`. -/
+`marks · g^j` at `region · g^e`, the six cells at `entries · g^(6e)`. -/
 def ClaimAtSlot (rd : Reader) (region limit entries marks : E) (j e : ℕ) (cells : List E) : Prop :=
   SlotBelow limit e ∧ LoadHolds rd region e (marks * gen ^ j) ∧
-    ∀ c < 4, LoadHolds rd entries (4 * e + c) (cells.getD c 0)
+    ∀ c < 6, LoadHolds rd entries (6 * e + c) (cells.getD c 0)
 
 /-- A range check against `last` bounds the slot below the log of `last · g`. -/
 theorem rc_last {rd : Reader} (hm : MemOk rd) {x y t1 t2 last : E}
@@ -122,7 +122,7 @@ theorem claimOk_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
       have := loadOf_sound hp hat
       rw [monoPerm_sound hperm hat] at this
       simp only [List.map_cons, List.map_replicate, List.prod_cons, List.prod_replicate] at this
-      rw [he, ← pow_mul, mul_comm e 4] at this
+      rw [he, ← pow_mul, mul_comm e 6] at this
       have := (loadHolds_mul_gen_pow rd _ _ _ _).mp this
       rw [List.getD_eq_getElem?_getD, List.getElem?_map,
         List.getElem?_eq_getElem (by omega)]
@@ -153,7 +153,7 @@ theorem records_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
     {o0 p0 n : ℕ} (h : recordsOk atoms P o0 p0 n = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
     ∃ os : List ℕ, os.length = n ∧ ∀ j < n,
       ClaimAtSlot rd (σ P.region) (σ P.last * gen) (σ P.entries) (σ P.marks) j
-        (os.getD j 0) (((ccMsg o0 n).map (srcVal σ)).drop (4 * j)) := by
+        (os.getD j 0) (((ccMsg o0 n).map (srcVal σ)).drop (6 * j)) := by
   have hmk := records_marks hm h hat
   simp only [recordsOk, List.all_eq_true, List.mem_range] at h
   have hex : ∀ j < n, ∃ e, ClaimAtSlot rd (σ P.region) (σ P.last * gen) (σ P.entries)
@@ -169,11 +169,11 @@ theorem records_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
   simp only [Option.map_some, Option.getD_some, hj, ↓reduceDIte]
   refine ⟨hs.1, hs.2.1, fun c hc => ?_⟩
   have := hs.2.2 c hc
-  have e1 : (((ccMsg o0 n).map (srcVal σ)).drop (4 * j)).getD c 0 = σ (.n (ccCell o0 j c)) := by
+  have e1 : (((ccMsg o0 n).map (srcVal σ)).drop (6 * j)).getD c 0 = σ (.n (ccCell o0 j c)) := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_map, ccMsg, List.getElem?_map,
       List.getElem?_range (by omega)]
     simp only [Option.map_some, Option.getD_some, srcVal]
-    rw [show (4 * j + c) / 4 = j by omega, show (4 * j + c) % 4 = c by omega]
+    rw [show (6 * j + c) / 6 = j by omega, show (6 * j + c) % 6 = c by omega]
   have e2 : ((ccCells o0 j).map σ).getD c 0 = σ (.n (ccCell o0 j c)) := by
     simp [ccCells, List.getD_eq_getElem?_getD, hc]
   rw [e1, ← e2]
@@ -191,11 +191,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Records over several claims -/
 
-/-- The records of `n` claims: slot `o j`, the mark `marks · g^j`, four cells each. -/
+/-- The records of `n` claims: slot `o j`, the mark `marks · g^j`, six cells each. -/
 def ClaimsAt (rd : Reader) (region limit entries marks : E) (n : ℕ) (os : List ℕ)
     (cells : List E) : Prop :=
-  os.length = n ∧ cells.length = 4 * n ∧
-    ∀ j < n, ClaimAtSlot rd region limit entries marks j (os.getD j 0) (cells.drop (4 * j))
+  os.length = n ∧ cells.length = 6 * n ∧
+    ∀ j < n, ClaimAtSlot rd region limit entries marks j (os.getD j 0) (cells.drop (6 * j))
 
 theorem getD_append_left'' {α : Type} (l l' : List α) {i : ℕ} (d : α) (h : i < l.length) :
     (l ++ l').getD i d = l.getD i d := by
@@ -229,11 +229,11 @@ theorem claimsAt_append {rd : Reader} {region limit entries base : E} {m k : ℕ
       rw [hos, hb]
       exact h2
     · rw [hos, List.getD_drop, getD_append_right'' _ _ _ (by omega), hcl,
-        show 4 * j + c - 4 * m = 4 * (j - m) + c by omega]
+        show 6 * j + c - 6 * m = 6 * (j - m) + c by omega]
       have := h3 c hcc
       rwa [List.getD_drop] at this
 
-theorem length_ccMsg (o0 n : ℕ) : (ccMsg o0 n).length = 4 * n := by simp [ccMsg]
+theorem length_ccMsg (o0 n : ℕ) : (ccMsg o0 n).length = 6 * n := by simp [ccMsg]
 
 /-! ## `child_claim_list_last__L{k}` -/
 
@@ -268,7 +268,7 @@ theorem childLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {a
     obtain ⟨hat, hret⟩ := hb
     have hd := chain_final hc rfl hat hpre (initCell_of_loads rfl hst hat hS)
     obtain ⟨os, hos, hcl⟩ := records_sound hm hrec hat
-    have hlen : ((cclSpec k atoms).vals σ).length = 4 * k := by
+    have hlen : ((cclSpec k atoms).vals σ).length = 6 * k := by
       simp [ChainSpec.vals, cclSpec, length_ccMsg]
     have htake : ((cclSpec k atoms).vals σ).take ((cclSpec k atoms).len / 16) =
         (cclSpec k atoms).vals σ := by
@@ -283,14 +283,14 @@ theorem childLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {a
 
 /-! ## The frame loops of child claims: `m` claims a frame -/
 
--- `child_claim_list_any_loop0`: 136 claims a frame, 64 blocks.
-theorem any136_nb : (anySpec 136 22 1924 (loopAtoms (coreProgram.getD
-    idx% «child_claim_list_any_loop0» default))).nb = 64 := by
+-- `child_claim_list_any_loop0`: 136 claims a frame, 96 blocks.
+theorem any136_nb : (anySpec 136 22 2332 (loopAtoms (coreProgram.getD
+    idx% «child_claim_list_any_loop0» default))).nb = 96 := by
   decide +kernel
 
 -- Its check, on the literal index.
 theorem any136_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop0» default)
-    fn_idx% «child_claim_list_any_loop0» 136 22 15 21 1924 = true := by
+    fn_idx% «child_claim_list_any_loop0» 136 22 15 21 2332 = true := by
   rw [anyOk_eq, any136Atoms_eq, any136Idx_eq]; decide +kernel
 
 theorem any136_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop0» = some
@@ -298,17 +298,17 @@ theorem any136_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop0» = 
   find_of_idx (j := idx% «child_claim_list_any_loop0»)
 
 
--- `child_claim_list_any_loop1`: 17 claims a frame, 8 blocks.
+-- `child_claim_list_any_loop1`: 17 claims a frame, 12 blocks.
 theorem any17_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
-    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
+    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 306 = true := by
   rw [anyOk_eq]; decide +kernel
 
 theorem any17_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop1» = some
     (coreProgram.getD idx% «child_claim_list_any_loop1» default) :=
   find_of_idx (j := idx% «child_claim_list_any_loop1»)
 
-theorem any17_nb : (anySpec 17 19 255 (loopAtoms (coreProgram.getD
-    idx% «child_claim_list_any_loop1» default))).nb = 8 := by
+theorem any17_nb : (anySpec 17 19 306 (loopAtoms (coreProgram.getD
+    idx% «child_claim_list_any_loop1» default))).nb = 12 := by
   decide +kernel
 
 /-- **One frame of `m` child claims, `nb` blocks**: from the state at `chain · x^13` after whole
@@ -348,7 +348,7 @@ theorem any_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m o0 p0 mk st0 nb :
   obtain ⟨hw, -⟩ := chain_whole hc rfl hat hpre (initCell_of_loads rfl hst hat hS)
   obtain ⟨os, hos, hcl⟩ := records_sound hm hrec hat
   have hlen : ((anySpec m o0 st0 (loopAtoms (coreProgram.getD j default))).vals σ).length =
-      4 * m := by
+      6 * m := by
     simp [ChainSpec.vals, anySpec, length_ccMsg]
   refine ⟨os, _, ⟨hos, hlen, ?_⟩, fun c => ?_⟩
   · intro i hi
@@ -374,8 +374,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## The frames of child claims, by induction -/
 
 /-- **The frames**: after `q ≤ a` frames of `m` child claims (`nb` blocks each), the state at
-`chain · g^(13q)` is the sponge after their `4mq` cells, read at the slots of `ClaimsAt`. -/
-theorem childGroups_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
+`chain · g^(13q)` is the sponge after their `6mq` cells, read at the slots of `ClaimsAt`. -/
+theorem childGroups_sound {rd : Reader} {m nb : ℕ} (hmn : 96 * m = 136 * nb)
     {chain entries region base limit : E} {a n0 : ℕ} {pre : List UInt8}
     (hpre0 : pre.length = rate * n0) (h0 : StateAt rd chain 0 (absorbChunks n0 zeroState pre))
     (hstep : ∀ q < a, ChildGroupStep rd m nb chain entries region base limit (gen ^ q)) :
@@ -394,8 +394,8 @@ theorem childGroups_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
     obtain ⟨os, cells, hcl, hS⟩ := ih (by omega)
     have hpre : (pre ++ cellsBytes cells).length = rate * (n0 + nb * q) := by
       rw [List.length_append, length_cellsBytes, hcl.2.1, hpre0]
-      show 136 * n0 + 16 * (4 * (m * q)) = 136 * (n0 + nb * q)
-      have : 16 * (4 * (m * q)) = (64 * m) * q := by ring
+      show 136 * n0 + 16 * (6 * (m * q)) = 136 * (n0 + nb * q)
+      have : 16 * (6 * (m * q)) = (96 * m) * q := by ring
       rw [this, hmn]; ring
     rw [show chain * gen ^ (13 * q) = chain * (gen ^ q) ^ 13 by rw [gen_pow_pow]] at hS
     obtain ⟨os2, c2, hcl2, hS2⟩ := hstep q (by omega) _ _ hpre hS
@@ -518,8 +518,8 @@ theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : Li
       have := (callIf_of_flat hall hl18).2
         (by rw [add_sound h50 hat, const_sound h49 hat, word_one]; exact hne)
       simpa [const_sound h51 hat, word_one] using this)
-  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 64 * a) := by
-    rw [List.nil_append, length_cellsBytes, hcla.2.1]; show 16 * (4 * (136 * a)) = 136 * (0 + 64 * a)
+  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 96 * a) := by
+    rw [List.nil_append, length_cellsBytes, hcla.2.1]; show 16 * (6 * (136 * a)) = 136 * (0 + 96 * a)
     ring
   obtain ⟨osb, cb, hclb, hSb⟩ := childGroups_sound (by norm_num) hpa
     (by rw [h39]; exact hSa) hgrp b le_rfl
@@ -540,10 +540,10 @@ theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : Li
     rw [mono2Is_sound hm57 hat, h39, h4, h5]; simp only [gen_pow_pow]
   have h63 : σ (.n (val% «child_claim_list_any» "d0~6")) = σ (.n (val% «child_claim_list_any» "mid_base")) * gen ^ (17 * b) := by
     rw [mono2Is_sound hm63 hat, h48, h4, h5]; simp only [gen_pow_pow]
-  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 64 * a + 8 * b) := by
+  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 96 * a + 12 * b) := by
     rw [List.length_append, List.nil_append, length_cellsBytes, length_cellsBytes, hcla.2.1,
       hclb.2.1]
-    show 16 * (4 * (136 * a)) + 16 * (4 * (17 * b)) = 136 * (0 + 64 * a + 8 * b)
+    show 16 * (6 * (136 * a)) + 16 * (6 * (17 * b)) = 136 * (0 + 96 * a + 12 * b)
     ring
   obtain ⟨osc, cc, hclc, hd⟩ := hlast _ _ hpre (by rw [← hsp, h57]; exact hSb)
   rw [← hent, ← hreg, ← hmk, ← hlst, h63, h48, mul_assoc, ← pow_add] at hclc

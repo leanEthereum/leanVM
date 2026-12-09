@@ -8,6 +8,7 @@
 module
 
 import LeanVM.Guest.B1.Sig.Interface
+public import LeanVM.Guest.B1.Sig.XmssSound
 public import LeanVM.Guest.B1.Main.Aggregate
 public import LeanVM.Guest.B1.Da.Verify
 import LeanVM.Guest.B1.Sig.SphincsSound
@@ -337,14 +338,14 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
   · intro args h
     obtain ⟨hp, hbx⟩ := body_ofV hV find_loop2 h
     exact loop2Out_of_body hx hp hbx
-  · intro p h hbb
+  · intro p h hbb ht
     obtain ⟨hp, hbs⟩ := body_ofV hV Sig.find_verify_sig_lean_sphincs h
     obtain ⟨-, ho⟩ := Sig.verify_sig_lean_sphincs_sound_holdsP coreProgram C V L hκ hV _ _ hbs
     rw [Sig.verify_sig_lean_sphincs_params] at hp
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
     obtain ⟨e0, e1⟩ := hp
     rw [e0, e1] at ho
-    exact ho hbb
+    exact ho hbb ht
   · intro rets h hcw
     obtain ⟨hp, hbd⟩ := body_ofV hV Da.find_da_verify h
     have hp0 : V fn_idx% «da_verify» [σ (.n (val% «main» "byte_bits"))] rets (.n 0) = σ (.n (val% «main» "byte_bits")) := by

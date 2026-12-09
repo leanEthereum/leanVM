@@ -9,8 +9,8 @@ public class LeanPqTests
     [Test]
     public void SignsVerifiesAndRejectsAnotherMessage()
     {
-        byte[] message = Bytes(0x42);
-        byte[] other = Bytes(0x43);
+        byte[] message = Message(0x42);
+        byte[] other = Message(0x43);
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 4, 9);
         using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(2));
 
@@ -37,7 +37,7 @@ public class LeanPqTests
     [Test]
     public void XmssSignsAtTheLastLeafIndex()
     {
-        byte[] message = Bytes(0x42);
+        byte[] message = Message(0x42);
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), uint.MaxValue - 1, uint.MaxValue);
         Assert.That(xmss.GetLeafIndices(), Is.EqualTo((uint.MaxValue - 1, uint.MaxValue)));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
@@ -55,7 +55,7 @@ public class LeanPqTests
     [Test]
     public void SecretKeysRoundTripThroughBytes()
     {
-        byte[] message = Bytes(7);
+        byte[] message = Message(7);
         using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(3), 0, 15))
         using (XmssSecretKey restored = XmssSecretKey.FromSeedPruned(xmss.ToBytes(), 0, 15))
         {
@@ -74,7 +74,7 @@ public class LeanPqTests
     [Test]
     public void XmssKeyLoadsFromItsTreeCache()
     {
-        byte[] message = Bytes(7);
+        byte[] message = Message(7);
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(7), 0, 15);
         byte[] cache = xmss.CacheToBytes();
         byte[] publicKey = xmss.GetPublicKey();
@@ -152,7 +152,7 @@ public class LeanPqTests
         xmss.Dispose();
         xmss.Dispose();
         Assert.Throws<ObjectDisposedException>(() => xmss.GetPublicKey());
-        Assert.Throws<ObjectDisposedException>(() => xmss.Sign(Bytes(2), 0));
+        Assert.Throws<ObjectDisposedException>(() => xmss.Sign(Message(2), 0));
     }
 
     [Test]
@@ -181,8 +181,8 @@ public class LeanPqTests
     [Test]
     public void AggregatesBothSchemesRecursively()
     {
-        byte[] first = Bytes(0x11);
-        byte[] second = Bytes(0x22);
+        byte[] first = Message(0x11);
+        byte[] second = Message(0x22);
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(5), 0, 15);
         using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(6));
         byte[] xmssKey = xmss.GetPublicKey();
@@ -209,7 +209,7 @@ public class LeanPqTests
 
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, [xmssClaims[0]], sphincsClaims));
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, xmssClaims, []));
-        Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, [new SignatureClaim(xmssKey, first), new SignatureClaim(xmssKey, Bytes(0x33))], sphincsClaims));
+        Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, [new SignatureClaim(xmssKey, first), new SignatureClaim(xmssKey, Message(0x33))], sphincsClaims));
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, sphincsClaims, xmssClaims));
 
         // Re-aggregating the root can keep only some of its claims, each one it covers.
@@ -218,7 +218,7 @@ public class LeanPqTests
             Assert.That(only.GetXmssClaims(), Is.EqualTo(new[] { xmssClaims[0] }));
             Assert.That(only.GetSphincsClaims(), Is.Empty);
         }
-        LeanPqException uncovered = Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([root], [], [], [new SignatureClaim(xmssKey, Bytes(0x33))], []))!;
+        LeanPqException uncovered = Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([root], [], [], [new SignatureClaim(xmssKey, Message(0x33))], []))!;
         Assert.That(uncovered.Message, Does.Contain("not covered by the inputs"));
 
         byte[] tampered = (byte[])proof.Clone();
@@ -272,9 +272,13 @@ public class LeanPqTests
         }
     }
 
-    private static byte[] Bytes(byte value)
+    private static byte[] Bytes(byte value) => Filled(LeanPq.SeedLength, value);
+
+    private static byte[] Message(byte value) => Filled(LeanPq.MessageLength, value);
+
+    private static byte[] Filled(int length, byte value)
     {
-        byte[] bytes = new byte[32];
+        byte[] bytes = new byte[length];
         Array.Fill(bytes, value);
         return bytes;
     }

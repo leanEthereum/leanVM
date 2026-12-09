@@ -20,15 +20,15 @@ public import LeanVM.Guest.Data.NameStrings
 runs sharing one `kappa_base` source (`COL_GROUP_START`, here `colGroupStart`; a column's `g^κ`
 is `kappa_base[COL_KAPPA_SRC]·g^COL_KAPPA_ADJ`, `colKappaSrc`, `colKappaAdj`, over
 `kappa_base = [1, g^log_mem, g^τ_0, …, g^τ_5]`), keys each group by `g^(κ·RANK_STRIDE - c₀)`
-(`RANK_STRIDE = 247`, from the rank keys `exponent_tables` keeps at `g_squares·g^178`,
+(`RANK_STRIDE = 263`, from the rank keys `exponent_tables` keeps at `g_squares·g^178`,
 `rankKeysList`), reads the hinted group order `col_group_order`, certifies its keys strictly
 descending (descending `κ`, then ascending first column: `stackOffsets`'s order), stores
 each group's base offset write-once, and lays every column out from its group's base. It returns
 `g^(Σ 2^κ)` over the committed columns and the buffer of their `g^offset`.
 
 The committed columns are `placementsOf`'s: every global column but the `KECCAK`
-value lanes, `94` of the `158` (`committedCols`), in global order. `columnKappas log_mem 19 τ`
- are the sizes of all `158`; the bytecode's log size is the guest's own, `19`
+value words and its columns with a `q_keccak` slot, `110` of the `176` (`committedCols`), in
+global order. `columnKappas log_mem 19 τ` are the sizes of all `176`; the bytecode's log size is the guest's own, `19`
 (`BYTECODE_LOG`).
 
 * `PCtx rd kappas off`: `off` holds `g^offset` per committed column;
@@ -47,7 +47,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- The committed columns, in global order (`placementsOf`'s `blockCols`): every column
-but the `KECCAK` value lanes. -/
+but the `KECCAK` value words and its columns with a `q_keccak` slot. -/
 def committedCols (n : ℕ) : List ℕ :=
   (List.range n).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns
 
@@ -69,22 +69,22 @@ def colKappaSrc (c : ℕ) : ℕ :=
   if c < 3 then 1 else if c = 3 then 0 else if c = 4 then 7 else if c < 18 then 2
   else if c < 31 then 3 else if c < 38 then 4 else if c < 52 then 5 else if c < 66 then 6 else 7
 
-/-- `COL_KAPPA_ADJ[c]`: the bytecode's log size `19`, and `q_keccak`'s slot bits `6`. -/
-def colKappaAdj (c : ℕ) : ℕ := if c = 3 then 19 else if c = 4 then 6 else 0
+/-- `COL_KAPPA_ADJ[c]`: the bytecode's log size `19`, and `q_keccak`'s slot bits `5`. -/
+def colKappaAdj (c : ℕ) : ℕ := if c = 3 then 19 else if c = 4 then 5 else 0
 
 /-- `COL_GROUP_START`: each group's first column, then `N_COMMITTED_COLS`. -/
-def colGroupStart : List ℕ := [0, 3, 4, 5, 18, 31, 38, 52, 66, 94]
+def colGroupStart : List ℕ := [0, 3, 4, 5, 18, 31, 38, 52, 66, 110]
 
 /-- `RANK_STRIDE = N_BLOCKS + N_COMMITTED_COLS`: above any block or column index. -/
-abbrev rankStride : ℕ := 247
+abbrev rankStride : ℕ := 263
 
 /-- The rank keys `exponent_tables` keeps at `g_squares·g^RANK_KEYS_AT` (`RANK_KEYS_AT = 178`): `g^(k·RANK_STRIDE)` for `k < SIZE_BITS = 34`. -/
 def rankKeysList : List E := (List.range 34).map fun k ↦ gen ^ (k * rankStride)
 
-/-- **What `certify_placement` hands `check_opening_terminal`**: `kappas` are the `158` columns'
+/-- **What `certify_placement` hands `check_opening_terminal`**: `kappas` are the `176` columns'
 sizes and `off` holds `g^offset` per committed column, the offsets `stackOffsets`'s. -/
 def PCtx (rd : Reader) (kappas : List ℕ) (off : E) : Prop :=
-  kappas.length = 158 ∧ ReadsAt rd off ((stackOffsets (committedKappas kappas)).1.map (gen ^ ·))
+  kappas.length = 176 ∧ ReadsAt rd off ((stackOffsets (committedKappas kappas)).1.map (gen ^ ·))
 
 /-- **`certify_placement` is sound**: over the base `[1, g^log_mem, d_0, …, d_5]`, the squares
 table and the rank keys, the words `d_t` are `g^τ_t`, `τ_t < 34` (its range checks), and it
@@ -105,7 +105,7 @@ def KappasBelow (kappas : List ℕ) : Prop :=
 
 /-- **The columns' logs are in range** once the stack is at most `2^30`. -/
 def HypKappa : Prop :=
-  ∀ kappas : List ℕ, kappas.length = 158 → log2Ceil (stackTotal kappas) ≤ 30 → KappasBelow kappas
+  ∀ kappas : List ℕ, kappas.length = 176 → log2Ceil (stackTotal kappas) ≤ 30 → KappasBelow kappas
 
 end
 end LeanVM.Guest.B1.Tables

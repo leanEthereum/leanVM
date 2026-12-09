@@ -32,7 +32,7 @@ import Mathlib.Tactic.Ring
 # `child_claim_list_mono`
 
 The walk (`child_claims_mono`) keeps a coverage pointer `region · g^P` and a table
-pointer `entries · g^(4P)`; claim `j` of a frame moves `P` on by its hinted gap `e < 2^32`
+pointer `entries · g^(6P)`; claim `j` of a frame moves `P` on by its hinted gap `e < 2^32`
 (`assert_gpow`) and sits at slot `P + j`, so the slots of a frame from offset `O` are
 `O + e_0 + … + e_j + j`, strictly increasing, and the frame ends at `O' = o_last + 1`
 (`MonoWalk O os O'`). The frames carry `P` across in their records (`MONO_REC`, the pointers at
@@ -95,10 +95,10 @@ theorem monoWalk_append {O O' O'' : ℕ} {os os' : List ℕ} (h1 : MonoWalk O os
     omega
 
 /-- **The claims of a walk**: claim `j` at slot `os j`, the mark in the region's coverage slot,
-its four cells at `entries · g^(4 os j)`. -/
+its six cells at `entries · g^(6 os j)`. -/
 def MonoAt (rd : Reader) (region entries mark : E) (os : List ℕ) (cells : List E) : Prop :=
-  cells.length = 4 * os.length ∧ ∀ j < os.length, LoadHolds rd region (os.getD j 0) mark ∧
-    ∀ c < 4, LoadHolds rd entries (4 * os.getD j 0 + c) (cells.getD (4 * j + c) 0)
+  cells.length = 6 * os.length ∧ ∀ j < os.length, LoadHolds rd region (os.getD j 0) mark ∧
+    ∀ c < 6, LoadHolds rd entries (6 * os.getD j 0 + c) (cells.getD (6 * j + c) 0)
 
 theorem monoAt_nil (rd : Reader) (region entries mark : E) : MonoAt rd region entries mark [] [] :=
   ⟨rfl, fun _ h => absurd h (by simp)⟩
@@ -120,7 +120,7 @@ theorem monoAt_append {rd : Reader} {region entries mark : E} {os os' : List ℕ
     obtain ⟨h1, h2⟩ := c2 (j - os.length) (by omega)
     refine ⟨h1, fun c hc => ?_⟩
     rw [getD_append_right'' _ _ _ (by omega),
-      show 4 * j + c - cells.length = 4 * (j - os.length) + c by omega]
+      show 6 * j + c - cells.length = 6 * (j - os.length) + c by omega]
     exact h2 c hc
 
 /-! ## One claim -/
@@ -134,41 +134,41 @@ theorem isDerefOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V}
   subst hp
   exact ⟨_, this⟩
 
-/-- **Claim `j` of the walk**: from the pointers `region · g^P`, `entries · g^(4P)`, a gap
+/-- **Claim `j` of the walk**: from the pointers `region · g^P`, `entries · g^(6P)`, a gap
 `e < 2^32` moves them to `P + e`, the mark sits at slot `P + e + j`, the cells at its entry. -/
 theorem monoClaim_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom}
     {j gap pc pe : ℕ} {mark : V} (h : monoClaimOk atoms j gap pc pe mark = true)
     (hat : ∀ a ∈ atoms, a.Holds rd σ) {region entries : E} {P : ℕ}
-    (hpc : σ (.n pc) = region * gen ^ P) (hpe : σ (.n pe) = entries * gen ^ (4 * P)) :
+    (hpc : σ (.n pc) = region * gen ^ P) (hpe : σ (.n pe) = entries * gen ^ (6 * P)) :
     ∃ e < 2 ^ 32, σ (.n (gap + 2)) = region * gen ^ (P + e) ∧
-      σ (.n (gap + 5)) = entries * gen ^ (4 * (P + e)) ∧
+      σ (.n (gap + 6)) = entries * gen ^ (6 * (P + e)) ∧
       LoadHolds rd region (P + e + j) (σ mark) ∧
-      ∀ c < 4, LoadHolds rd entries (4 * (P + e + j) + c) (σ (.n (gap + 6 + c))) := by
+      ∀ c < 6, LoadHolds rd entries (6 * (P + e + j) + c) (σ (.n (gap + 7 + c))) := by
   simp only [monoClaimOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     List.mem_range] at h
-  obtain ⟨⟨⟨⟨⟨⟨hd, hc⟩, h3⟩, h4⟩, h5⟩, hmk⟩, hcl⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨hd, hc⟩, h3⟩, h4⟩, h5⟩, h6⟩, hmk⟩, hcl⟩ := h
   obtain ⟨t, ht⟩ := isDerefOf_sound hd hat
   obtain ⟨e, he, hg⟩ := load_gpow hm ht
   have hcov : σ (.n (gap + 2)) = region * gen ^ (P + e) := by
     rw [mulOf_sound hc hat, hpc, hg, pow_add, mul_assoc]
-  have hent : σ (.n (gap + 5)) = entries * gen ^ (4 * (P + e)) := by
-    rw [mulOf_sound h5 hat, mulOf_sound h4 hat, mulOf_sound h3 hat, hpe, hg]
+  have hent : σ (.n (gap + 6)) = entries * gen ^ (6 * (P + e)) := by
+    rw [mulOf_sound h6 hat, mulOf_sound h5 hat, mulOf_sound h4 hat, mulOf_sound h3 hat, hpe, hg]
     ring
   refine ⟨e, he, hcov, hent, ?_, fun c hc' => ?_⟩
   · have := load_sound hmk hat
     rwa [hcov, loadHolds_mul_gen_pow] at this
   · have := load_sound (hcl c hc') hat
     rw [hent, loadHolds_mul_gen_pow] at this
-    rwa [show 4 * (P + e) + (4 * j + c) = 4 * (P + e + j) + c by ring] at this
+    rwa [show 6 * (P + e) + (6 * j + c) = 6 * (P + e + j) + c by ring] at this
 
 theorem monoWin_holds {rd : Reader} {σ : Val} {atoms : List Atom}
     (hat : ∀ a ∈ atoms, a.Holds rd σ) (p0 j : ℕ) : ∀ a ∈ monoWin atoms p0 j, a.Holds rd σ :=
   fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take (monoWin_eq atoms p0 j ▸ ha)))
 
-theorem mCov_succ (g0 cov0 j : ℕ) : mCov g0 cov0 (j + 1) = g0 + 10 * j + 2 := by
+theorem mCov_succ (g0 cov0 j : ℕ) : mCov g0 cov0 (j + 1) = g0 + 13 * j + 2 := by
   simp [mCov]
 
-theorem mEnt_succ (g0 ent0 j : ℕ) : mEnt g0 ent0 (j + 1) = g0 + 10 * j + 5 := by
+theorem mEnt_succ (g0 ent0 j : ℕ) : mEnt g0 ent0 (j + 1) = g0 + 13 * j + 6 := by
   simp [mEnt]
 
 /-- **The walk's claims**: after `j ≤ n` claims from offset `O`, the slots `os` (a walk to
@@ -177,11 +177,11 @@ theorem monoRecs_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List At
     {p0 g0 cov0 ent0 : ℕ} {mark : V} {n : ℕ}
     (h : monoRecs atoms p0 g0 cov0 ent0 mark n 0 n = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
     {region entries : E} {O : ℕ} (hc0 : σ (.n cov0) = region * gen ^ O)
-    (he0 : σ (.n ent0) = entries * gen ^ (4 * O)) :
+    (he0 : σ (.n ent0) = entries * gen ^ (6 * O)) :
     ∀ j ≤ n, ∃ (os : List ℕ) (P : ℕ), os.length = j ∧ MonoWalk O os (P + j) ∧
-      σ (.n (mCov g0 cov0 j)) = region * gen ^ P ∧ σ (.n (mEnt g0 ent0 j)) = entries * gen ^ (4 * P) ∧
+      σ (.n (mCov g0 cov0 j)) = region * gen ^ P ∧ σ (.n (mEnt g0 ent0 j)) = entries * gen ^ (6 * P) ∧
       ∀ i < j, LoadHolds rd region (os.getD i 0) (σ mark) ∧
-        ∀ c < 4, LoadHolds rd entries (4 * os.getD i 0 + c) (σ (.n (g0 + 10 * i + 6 + c))) := by
+        ∀ c < 6, LoadHolds rd entries (6 * os.getD i 0 + c) (σ (.n (g0 + 13 * i + 7 + c))) := by
   simp only [monoRecs, List.all_eq_true, List.mem_range', Bool.or_eq_true,
     decide_eq_true_eq] at h
   intro j
@@ -193,7 +193,7 @@ theorem monoRecs_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List At
   | succ j ih =>
     intro hj
     obtain ⟨os, P, hlen, hw, hcv, hev, hcl⟩ := ih (by omega)
-    have hok : monoClaimOk (monoWin atoms p0 j) j (g0 + 10 * j) (mCov g0 cov0 j)
+    have hok : monoClaimOk (monoWin atoms p0 j) j (g0 + 13 * j) (mCov g0 cov0 j)
         (mEnt g0 ent0 j) mark = true := by
       rcases h j ⟨j, by omega, by omega⟩ with h' | h'
       · omega
@@ -212,23 +212,23 @@ theorem monoRecs_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List At
         rw [getD_append_right'' _ _ _ (by omega), hlen, Nat.sub_self]
         exact ⟨hmk, hcells⟩
 
-theorem monoMsg_getD {g0 n i c : ℕ} (hi : i < n) (hc : c < 4) (σ : Val) :
-    ((monoMsg g0 n).map (srcVal σ)).getD (4 * i + c) 0 = σ (.n (g0 + 10 * i + 6 + c)) := by
+theorem monoMsg_getD {g0 n i c : ℕ} (hi : i < n) (hc : c < 6) (σ : Val) :
+    ((monoMsg g0 n).map (srcVal σ)).getD (6 * i + c) 0 = σ (.n (g0 + 13 * i + 7 + c)) := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, monoMsg, List.getElem?_map,
     List.getElem?_range (by omega)]
   simp only [Option.map_some, Option.getD_some, srcVal]
-  rw [show (4 * i + c) / 4 = i by omega, show (4 * i + c) % 4 = c by omega]
+  rw [show (6 * i + c) / 6 = i by omega, show (6 * i + c) % 6 = c by omega]
 
-theorem length_monoMsg (g0 n : ℕ) : (monoMsg g0 n).length = 4 * n := by simp [monoMsg]
+theorem length_monoMsg (g0 n : ℕ) : (monoMsg g0 n).length = 6 * n := by simp [monoMsg]
 
 /-- The walk's `n` claims, as `MonoAt` over the message's values. -/
 theorem monoRecs_at {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom}
     {p0 g0 cov0 ent0 : ℕ} {mark : V} {n : ℕ}
     (h : monoRecs atoms p0 g0 cov0 ent0 mark n 0 n = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
     {region entries : E} {O : ℕ} (hc0 : σ (.n cov0) = region * gen ^ O)
-    (he0 : σ (.n ent0) = entries * gen ^ (4 * O)) :
+    (he0 : σ (.n ent0) = entries * gen ^ (6 * O)) :
     ∃ (os : List ℕ) (P : ℕ), os.length = n ∧ MonoWalk O os (P + n) ∧
-      σ (.n (mCov g0 cov0 n)) = region * gen ^ P ∧ σ (.n (mEnt g0 ent0 n)) = entries * gen ^ (4 * P) ∧
+      σ (.n (mCov g0 cov0 n)) = region * gen ^ P ∧ σ (.n (mEnt g0 ent0 n)) = entries * gen ^ (6 * P) ∧
       MonoAt rd region entries (σ mark) os ((monoMsg g0 n).map (srcVal σ)) := by
   obtain ⟨os, P, hlen, hw, hcv, hev, hcl⟩ := monoRecs_sound hm h hat hc0 he0 n le_rfl
   refine ⟨os, P, hlen, hw, hcv, hev, by rw [List.length_map, length_monoMsg, hlen],
@@ -260,17 +260,17 @@ def MonoStep (rd : Reader) (m nb : ℕ) (chain mark x : E) : Prop :=
   ∀ (region entries : E) (n O : ℕ) (pre : List UInt8), pre.length = rate * n →
     StateAt rd (chain * x ^ 15) 0 (absorbChunks n zeroState pre) →
     LoadHolds rd (chain * x ^ 15) 13 (region * gen ^ O) →
-    LoadHolds rd (chain * x ^ 15) 14 (entries * gen ^ (4 * O)) →
+    LoadHolds rd (chain * x ^ 15) 14 (entries * gen ^ (6 * O)) →
     ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = m ∧ MonoWalk O os O' ∧
       MonoAt rd region entries mark os cells ∧
       StateAt rd (chain * x ^ 15) 15 (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)) ∧
       LoadHolds rd (chain * x ^ 15) 28 (region * gen ^ O') ∧
-      LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (4 * O'))
+      LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (6 * O'))
 
 theorem mono_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb : ℕ}
     (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
-    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
+    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (6 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
     (∀ N chain mark, ps = [N, chain, mark] → MonoStep rd m nb chain mark x) ∧
@@ -291,7 +291,7 @@ theorem mono_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb 
   have h10 : σ (V.n 10) = chain * x ^ 15 := by rw [monoIs_sound hm10 hat, hchain, hx]
   rw [← h10] at hS hc13 he14
   have h11 : σ (.n 11) = region * gen ^ O := loadHolds_unique (load_sound hl11 hat) hc13
-  have h12 : σ (.n 12) = entries * gen ^ (4 * O) := loadHolds_unique (load_sound hl12 hat) he14
+  have h12 : σ (.n 12) = entries * gen ^ (6 * O) := loadHolds_unique (load_sound hl12 hat) he14
   obtain ⟨os, P, hlen, hw, hcv, hev, hat'⟩ := monoRecs_at hm hrec hat (O := O) (region := region)
     (entries := entries) (by simpa using h11) (by simpa using h12)
   obtain ⟨hwo, -⟩ := chain_whole hc rfl hat hpre (initCell_of_loads rfl hst hat hS)
@@ -307,23 +307,23 @@ theorem mono_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb 
     rw [hcc, hcv, hcw, mul_assoc, ← pow_add] at hlc
     exact hlc
   · rw [← h10]
-    rw [hce, hev, hew, mul_assoc, ← pow_add, show 4 * P + 4 * m = 4 * (P + m) by ring] at hle
+    rw [hce, hev, hew, mul_assoc, ← pow_add, show 6 * P + 6 * m = 6 * (P + m) by ring] at hle
     exact hle
 
 /-- **The frames of the walk**: after `q ≤ a` frames of `m` claims from the record at `chain`
 (the pointers at `O0`), the slots walk from `O0` to `O`, and the record at `chain · g^(15q)`
 holds the sponge after their cells and the pointers at `O`. -/
-theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
+theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 96 * m = 136 * nb)
     {chain entries region mark : E} {a n0 O0 : ℕ} {pre : List UInt8}
     (hpre0 : pre.length = rate * n0) (h0 : StateAt rd chain 0 (absorbChunks n0 zeroState pre))
     (hc0 : LoadHolds rd chain 13 (region * gen ^ O0))
-    (he0 : LoadHolds rd chain 14 (entries * gen ^ (4 * O0)))
+    (he0 : LoadHolds rd chain 14 (entries * gen ^ (6 * O0)))
     (hstep : ∀ q < a, MonoStep rd m nb chain mark (gen ^ q)) :
     ∀ q ≤ a, ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = m * q ∧ MonoWalk O0 os O ∧
       MonoAt rd region entries mark os cells ∧ StateAt rd (chain * gen ^ (15 * q)) 0
         (absorbChunks (n0 + nb * q) zeroState (pre ++ cellsBytes cells)) ∧
       LoadHolds rd (chain * gen ^ (15 * q)) 13 (region * gen ^ O) ∧
-      LoadHolds rd (chain * gen ^ (15 * q)) 14 (entries * gen ^ (4 * O)) := by
+      LoadHolds rd (chain * gen ^ (15 * q)) 14 (entries * gen ^ (6 * O)) := by
   intro q
   induction q with
   | zero =>
@@ -335,8 +335,8 @@ theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
     obtain ⟨os, cells, O, hlen, hw, hat, hS, hc, he⟩ := ih (by omega)
     have hpre : (pre ++ cellsBytes cells).length = rate * (n0 + nb * q) := by
       rw [List.length_append, length_cellsBytes, hat.1, hlen, hpre0]
-      show 136 * n0 + 16 * (4 * (m * q)) = 136 * (n0 + nb * q)
-      have : 16 * (4 * (m * q)) = (64 * m) * q := by ring
+      show 136 * n0 + 16 * (6 * (m * q)) = 136 * (n0 + nb * q)
+      have : 16 * (6 * (m * q)) = (96 * m) * q := by ring
       rw [this, hmn]; ring
     rw [show chain * gen ^ (15 * q) = chain * (gen ^ q) ^ 15 by rw [gen_pow_pow]] at hS hc he
     obtain ⟨os2, c2, O', hlen2, hw2, hat2, hS2, hc2, he2⟩ :=
@@ -361,7 +361,7 @@ theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
 theorem monoFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb : ℕ}
     (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
-    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
+    (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (6 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {N chain mark : E} {a : ℕ} (ha : a < 2 ^ 34) (hN : N = gen ^ a)
     (hloop : 1 + N ≠ 0 → coreProgram.Rel rd f [1, N, chain, mark] []) :
@@ -375,43 +375,43 @@ theorem monoFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 
 
 /-! ## The loops, checked -/
 
--- `child_claim_list_mono_loop0`: 136 claims a frame, 64 blocks.
+-- `child_claim_list_mono_loop0`: 136 claims a frame, 96 blocks.
 set_option maxRecDepth 100000 in
 theorem mono136_idx : coreProgram.find? fn_idx% «child_claim_list_mono_loop0» = some
     (coreProgram.getD idx% «child_claim_list_mono_loop0» default) :=
   find_of_idx (j := idx% «child_claim_list_mono_loop0»)
 
 set_option maxRecDepth 100000 in
-theorem mono136_nb : (monoSpec 136 1377 (loopAtoms (coreProgram.getD
-    idx% «child_claim_list_mono_loop0» default))).nb = 64 := by
+theorem mono136_nb : (monoSpec 136 1785 (loopAtoms (coreProgram.getD
+    idx% «child_claim_list_mono_loop0» default))).nb = 96 := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mono136_ok :
     monoOk (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-        fn_idx% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
+        fn_idx% «child_claim_list_mono_loop0» 136 9 1785 83200 76842783181812139 = true := by
   rw [monoOk_eq, mono136Atoms_eq, mono136Idx_eq]; decide +kernel
 
--- `child_claim_list_mono_loop1`: 17 claims a frame, 8 blocks.
+-- `child_claim_list_mono_loop1`: 17 claims a frame, 12 blocks.
 set_option maxRecDepth 100000 in
 theorem mono17_idx : coreProgram.find? fn_idx% «child_claim_list_mono_loop1» = some
     (coreProgram.getD idx% «child_claim_list_mono_loop1» default) :=
   find_of_idx (j := idx% «child_claim_list_mono_loop1»)
 
 set_option maxRecDepth 100000 in
-theorem mono17_nb : (monoSpec 17 187 (loopAtoms (coreProgram.getD
-    idx% «child_claim_list_mono_loop1» default))).nb = 8 := by
+theorem mono17_nb : (monoSpec 17 238 (loopAtoms (coreProgram.getD
+    idx% «child_claim_list_mono_loop1» default))).nb = 12 := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mono17_ok : monoOk (coreProgram.getD idx% «child_claim_list_mono_loop1» default)
-    fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
+    fn_idx% «child_claim_list_mono_loop1» 17 9 238 131072 7421703487488 = true := by
   rw [monoOk_eq]; decide +kernel
 
 theorem word_g17 : word 131072 0 = gen ^ 17 := word_two_pow (a := 17) (by decide)
 
 set_option maxRecDepth 100000 in
-theorem word_g68 : word 432 0 = gen ^ (4 * 17) := by
+theorem word_g102 : word 7421703487488 0 = gen ^ (6 * 17) := by
   rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 
@@ -421,7 +421,7 @@ theorem word_g136 : word 83200 0 = gen ^ 136 := by
   congr 1
 
 set_option maxRecDepth 100000 in
-theorem word_g544 : word 72058697844523035 0 = gen ^ (4 * 136) := by
+theorem word_g816 : word 76842783181812139 0 = gen ^ (6 * 136) := by
   rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 
@@ -448,7 +448,7 @@ theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {ar
     ∃ rec region mark limit, args = [rec, region, mark, limit] ∧
       ∀ (entries : E) (n O : ℕ) (pre : List UInt8), pre.length = rate * n →
       StateAt rd rec 0 (absorbChunks n zeroState pre) →
-      LoadHolds rd rec 13 (region * gen ^ O) → LoadHolds rd rec 14 (entries * gen ^ (4 * O)) →
+      LoadHolds rd rec 13 (region * gen ^ O) → LoadHolds rd rec 14 (entries * gen ^ (6 * O)) →
       ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = k ∧ MonoWalk O os O' ∧
         MonoAt rd region entries mark os cells ∧
         rets = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
@@ -480,7 +480,7 @@ theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {ar
         obtain ⟨e, e', he, he', hx, hk'⟩ := rc_sound hm ⟨h1, h2, h3⟩
         exact ⟨e, e', he, he', by rw [← hO', endOf_sound ht hat, hx], hk'⟩
       · exact absurd hend (by simp)
-    have hlen : ((mlSpec k atoms).vals σ).length = 4 * k := by
+    have hlen : ((mlSpec k atoms).vals σ).length = 6 * k := by
       simp [ChainSpec.vals, mlSpec, length_monoMsg]
     have htake : ((mlSpec k atoms).vals σ).take ((mlSpec k atoms).len / 16) =
         (mlSpec k atoms).vals σ := by
@@ -501,7 +501,7 @@ theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {ar
     · simp only [hk0, ↓reduceIte, Bool.and_eq_true] at hwalk
       obtain ⟨⟨⟨hl4, hl5⟩, hrec⟩, hmul⟩ := hwalk
       have h4 : σ (.n 4) = σ (V.n (valf% «child_claim_list_mono_last» "region")) * gen ^ O := loadHolds_unique (load_sound hl4 hat) hc13
-      have h5 : σ (.n 5) = entries * gen ^ (4 * O) := loadHolds_unique (load_sound hl5 hat) he14
+      have h5 : σ (.n 5) = entries * gen ^ (6 * O) := loadHolds_unique (load_sound hl5 hat) he14
       obtain ⟨os, P, hlen', hw, hcv, -, hat'⟩ := monoRecs_at hm hrec hat (O := O)
         (by simpa [mCov] using h4) (by simpa [mEnt] using h5)
       have hce : σ (.n (mlEnd k)) = σ (V.n (valf% «child_claim_list_mono_last» "region")) * gen ^ (P + k) := by
@@ -590,10 +590,10 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
     exact hl
   have hc0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 13 (σ (.n (val% «child_claim_list_mono» "region")) * gen ^ 0) := by
     rw [pow_zero, mul_one]; exact load_sound hl1 hat
-  have he0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 14 (σ (.n (val% «child_claim_list_mono» "entries_ptr")) * gen ^ (4 * 0)) := by
+  have he0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 14 (σ (.n (val% «child_claim_list_mono» "entries_ptr")) * gen ^ (6 * 0)) := by
     rw [mul_zero, pow_zero, mul_one]; exact load_sound hl0 hat
   -- the big frames
-  have hbig := monoFrames_of_loop hm mono136_idx mono136_ok word_g136 word_g544
+  have hbig := monoFrames_of_loop hm mono136_idx mono136_ok word_g136 word_g816
     mono136_nb (chain := σ (.n (val% «child_claim_list_mono» "chain"))) (mark := σ (.n (val% «child_claim_list_mono» "base"))) (by omega) h4 (fun hne => by
       have := (callIf_of_flat hall hl19).2
         (by rw [add_sound h31 hat, const_sound h30 hat, word_one]; exact hne)
@@ -603,14 +603,14 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
   -- the groups
   have h39 : σ (.n (val% «child_claim_list_mono» "mid")) = σ (.n (val% «child_claim_list_mono» "chain")) * gen ^ (15 * a) := by
     rw [monoIs_sound hm39 hat, h4, gen_pow_pow]
-  have hgrp := monoFrames_of_loop hm mono17_idx mono17_ok word_g17 word_g68
+  have hgrp := monoFrames_of_loop hm mono17_idx mono17_ok word_g17 word_g102
     mono17_nb (chain := σ (.n (val% «child_claim_list_mono» "mid"))) (mark := σ (.n (val% «child_claim_list_mono» "base"))) (by omega) h5 (fun hne => by
       have := (callIf_of_flat hall hl20).2
         (by rw [add_sound h41 hat, const_sound h40 hat, word_one]; exact hne)
       simpa [const_sound h42 hat, word_one] using this)
-  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 64 * a) := by
+  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 96 * a) := by
     rw [List.nil_append, length_cellsBytes, hata.1, hla]
-    show 16 * (4 * (136 * a)) = 136 * (0 + 64 * a)
+    show 16 * (6 * (136 * a)) = 136 * (0 + 96 * a)
     ring
   obtain ⟨osb, cb, Ob, hlb, hwb, hatb, hSb, hcb, heb⟩ :=
     monoFrames_sound (by norm_num) hpa (by rw [h39]; exact hSa) (by rw [h39]; exact hca)
@@ -630,10 +630,10 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
   obtain ⟨hrec, hreg, hmk, hlim⟩ := hargs
   have h49 : σ (.n (val% «child_claim_list_mono» "last")) = σ (.n (val% «child_claim_list_mono» "mid")) * gen ^ (15 * b) := by
     rw [mono2Is_sound hm49 hat, h39, h4, h5]; simp only [gen_pow_pow]
-  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 64 * a + 8 * b) := by
+  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 96 * a + 12 * b) := by
     rw [List.length_append, List.nil_append, length_cellsBytes, length_cellsBytes, hata.1, hla,
       hatb.1, hlb]
-    show 16 * (4 * (136 * a)) + 16 * (4 * (17 * b)) = 136 * (0 + 64 * a + 8 * b)
+    show 16 * (6 * (136 * a)) + 16 * (6 * (17 * b)) = 136 * (0 + 96 * a + 12 * b)
     ring
   rw [← hreg, ← hmk] at hlast
   obtain ⟨osc, cc, Oc, hlc, hwc, hatc, hd, hbd⟩ := hlast (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) _ Ob _ hpre

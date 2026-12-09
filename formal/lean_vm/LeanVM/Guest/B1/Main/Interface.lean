@@ -32,8 +32,8 @@ its last argument (`WinTabs`).
 
 **`main`**. Its callees with a witness, each through a witness function of
 the call's words (`CalleesWC`, `LoopsC.lean`): a leanXMSS signature `wX args` for the raw iteration of
-`main_loop2` at `args` (the leanXMSS check is inline there at 40f877dc: `Loop2Out`, its segment read
-as `Sig.XmssOut` at its signer), a leanSPHINCS signature `wS p` (`verify_sig_lean_sphincs`,
+`main_loop2` at `args` (the leanXMSS check is inline there: `Loop2Out`, its segment read
+as `Sig.XmssOut` at its signer, its tail cells canonical), a leanSPHINCS signature `wS p` (`verify_sig_lean_sphincs`,
 `Sig.SphincsOut`, with the byte table), a matrix `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`),
 a child's proof `wV args` (`verify_sub`: `verifyDeferred` of the child's public input under the
 IV, its fresh claim at the call's pointer, `VerifySubOut`), and the batching's hints
@@ -123,13 +123,22 @@ def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) 
       (pi0, pi1) = digestHalves pi ∧ fresh.bytecodePoint.length = bytecodeVars ∧
       ReadsAt rd out (BytecodeClaim.toWords fresh) ∧ verifyDeferred bytecode iv pi fresh π = true
 
-/-- **A run of `main_loop2` at `args`, its leanXMSS segment read as its meaning**: a valuation of
-its parameters at which its body without the segment holds (`l2Pre ++ l2Post`, `Sig.loop2_split`),
-and `sig` verifies the claim at the signer `lx_table · idx^4`. -/
+/-- `main_loop2`'s body without its leanXMSS check (`Sig.xSeg`, from `p_lo`'s load to the
+counter's step): its prelude, then its counter's self-call. -/
+noncomputable def l2Cut : List Stmt :=
+  (fn% «main_loop2»).body.take (pos% «main_loop2» "p_lo") ++
+    ((fn% «main_loop2»).body.drop (pos% «main_loop2» "p_lo")).drop (span% «main_loop2» "p_lo" "s5#0")
+
+/-- **A run of `main_loop2` at `args`, its leanXMSS check read as its meaning**: a valuation of its
+parameters at which its body, and its body without the check (`l2Cut`), hold, and, when the claim
+at the signer `lx_table · idx^6` holds canonical tail cells (`Sig.ClaimTailsAt`, which `main` pins
+where it hashes the claim), `sig` verifies it. -/
 def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.SignatureFields) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
-    Stmt.HoldsList C rd σ (Sig.l2Pre ++ Sig.l2Post) False (fun rs => rs = []) ∧
-    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#2"))) sig
+    Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = []) ∧
+    Stmt.HoldsList C rd σ l2Cut False (fun rs => rs = []) ∧
+    (Sig.ClaimTailsAt rd (σ (.n (val% «main_loop2» "s3#3"))) →
+      Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#3"))) sig)
 
 /-! ## The decoders
 
@@ -141,18 +150,18 @@ def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.Signatu
 `da_digests`, `child_pi`, `child_fresh`, `child_carried`, `written`, `defer_stmt`; the direct DA
 check's words `root_0`, `root_1`, `z`; `da_pick`; the window tables `s61.e.s0#1`. -/
 
-/-- The four cells of slot `s` of a table at `p`. -/
-noncomputable def slotCells (rd : Reader) (p : E) (s : ℕ) : List E := readCells rd (p * gen ^ (4 * s)) 4
+/-- The six cells of slot `s` of a table at `p` (`CLAIM_CELLS`). -/
+noncomputable def slotCells (rd : Reader) (p : E) (s : ℕ) : List E := readCells rd (p * gen ^ (6 * s)) 6
 
 /-- The leanXMSS claim of slot `s` of the table at `p`. -/
 noncomputable def xmssAt (rd : Reader) (p : E) (s : ℕ) : LeanXmssClaim :=
   let c := slotCells rd p s
-  Sig.xmssClaimOf (c.getD 0 0) (c.getD 1 0) (c.getD 2 0) (c.getD 3 0)
+  Sig.xmssClaimOf (c.getD 0 0) (c.getD 1 0) (c.getD 2 0) (c.getD 3 0) (c.getD 4 0) (c.getD 5 0)
 
 /-- The leanSPHINCS claim of slot `s` of the table at `p`. -/
 noncomputable def sphincsAt (rd : Reader) (p : E) (s : ℕ) : LeanSphincsClaim :=
   let c := slotCells rd p s
-  Sig.sphincsClaimOf (c.getD 0 0) (c.getD 1 0) (c.getD 2 0) (c.getD 3 0)
+  Sig.sphincsClaimOf (c.getD 0 0) (c.getD 1 0) (c.getD 2 0) (c.getD 3 0) (c.getD 4 0) (c.getD 5 0)
 
 /-- The mark in coverage slot `s`, as a log. -/
 noncomputable def markOf (rd : Reader) (σ : Val) (s : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "cover"))) s)
@@ -250,7 +259,7 @@ noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → Sphincs.Signat
     LeanSphincsClaim × Sphincs.Signature :=
   let s := slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)
   (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) s,
-    (wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (4 * s))).toSignature)
+    (wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (6 * s))).toSignature)
 
 /-- **The witness**: the children, the raw signatures by their marks (`rawXmss`, `rawSphincs`),
 the matrix `da_verify` checks with the claim it returns, the batching's hints. -/

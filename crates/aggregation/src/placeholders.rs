@@ -1,17 +1,18 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::pack_16_bytes;
 use super::child::{
     MU_CAP, QUERY_WINDOW_BITS, QUERY_WINDOWS_CAP, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels,
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_DIGIT_GROUP, LX_WINDOW};
-use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER};
+use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, WOTS_BLOCKS, WOTS_STREAM};
+use super::statement::{
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells, lean_xmss_frame_cell,
+};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS, grinding_bits};
+use fiat_shamir_prover::{RATE_SCALARS, grinding_bits};
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
 use lean_vm_core::constraints::xi_offsets;
 use lean_vm_core::cpu::{
@@ -25,7 +26,7 @@ use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F128, g_pow};
 use std::collections::BTreeMap;
 use verifier::bus_grinding_bits;
-use verifier::layout::BUS_BITS;
+use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables};
 use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
 
@@ -221,12 +222,17 @@ fn constants(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
     use verifier::N_BUS_TREES;
-    use verifier::keccak::{EMBED_BITS, PACK, PRODUCT_BITS};
+    use verifier::keccak::{self, EMBED_BITS, PACK, PRODUCT_BITS};
     let nonces = |bits: u32| usize::from(bits > 0);
     // The F128 tower F64[Y]/(Y^2 + xY + 1): Y_TOWER embeds Y for AIR lane reassembly; Y_INV = Y + x splits a word
     // into its two K limbs.
     let y_tower = F128::new(0, 1);
     let shape = KECCAK_MIN_SHAPE;
+    // The column evaluations the prover sends, table by table: each one's local column.
+    let sent: Vec<Vec<usize>> = (0..N_TABLES)
+        .map(|t| (0..TABLE_WIDTHS[t]).filter(|&local| layout::sent(t, local)).collect())
+        .collect();
+    let n_sent: Vec<usize> = sent.iter().map(Vec::len).collect();
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
@@ -247,9 +253,21 @@ fn constants(ph: &mut Placeholders) {
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
         ("ETA_FORM_BASE", &xi_form_base()),
         ("N_ETA_POWS", &n_xi_powers()),
-        ("N_TABLE_COLS", &TABLE_WIDTHS),
-        ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
-        ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
+        ("N_TABLE_EVALS", &n_sent),
+        ("EVAL_COL", &sent.concat()),
+        // KECCAK's identities: a fresh row's capacity lanes are zero, a continued one's the previous row's, and a
+        // left node's lane 7 carries the previous row's piece.
+        ("KECCAK_INW_COL", &layout::KECCAK_INW),
+        ("KECCAK_FLAG_CONT_EVEN", &layout::KECCAK_FLAG_CONT_EVEN),
+        ("KECCAK_FLAG_CONT_ODD", &layout::KECCAK_FLAG_CONT_ODD),
+        ("KECCAK_FLAG_NODE_L", &layout::KECCAK_FLAG_NODE_L),
+        ("KECCAK_IW_LO16_7", &keccak::IW_LO16_7),
+        ("KECCAK_IN_COL", &layout::KECCAK_IN),
+        ("KECCAK_PREV_COL", &layout::KECCAK_PREV),
+        ("KECCAK_IDX_COL", &layout::KECCAK_IDX),
+        ("KECCAK_RATE_LANES", &layout::RATE_LANES),
+        ("TABLE_COL_BASE", &xi_offsets(n_sent.iter().copied())),
+        ("N_COL_EVALS", &n_sent.iter().sum::<usize>()),
         ("TABLE_COLS_CAP", &(TABLE_WIDTHS.iter().max().unwrap() + 1)),
         // The grinds: the bus's by the push depth, a sumcheck round of degree `d`, eq factor included, then each
         // other challenge the guest grinds for.
@@ -263,8 +281,8 @@ fn constants(ph: &mut Placeholders) {
         ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
         ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
-        // The Keccak segment then the lane, 25 lanes in five coordinates.
-        ("KECCAK_SEG_GRIND_BITS", &grinding_bits((shape.seg_log() + 5) as u128)),
+        // The Keccak segment; a layer's s and beta, then the opening's gamma, which grinds as beta does.
+        ("KECCAK_SEG_GRIND_BITS", &grinding_bits(shape.seg_log() as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
         ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),
         ("BATCH_LAM_GRIND_BITS", &BATCH_LAM_GRIND_BITS),
@@ -285,8 +303,16 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),
+        ("KECCAK_OUT_WORDS", &keccak::OUTPUT_WORDS),
+        ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
+        ("KECCAK_N_FLAGS", &keccak::N_FLAGS),
+        ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
+        ("KECCAK_PREV_WORDS", &keccak::PREV_WORDS),
+        ("KECCAK_N_PREV", &keccak::PREV_WORDS.len()),
+        ("SHIFT_WORD_BITS", &verifier::SHIFT_WORD_BITS),
+        ("SHIFT_INPUT_BASE", &verifier::SHIFT_INPUT_BASE),
+        ("SHIFT_PREV_BASE", &verifier::SHIFT_PREV_BASE),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
-        ("QKECCAK_VARS_CAP", &(33 + SLOT_LOG)),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
         ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
@@ -302,19 +328,21 @@ fn constants(ph: &mut Placeholders) {
         // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
-        ("LX_V", &lx::V),
+        ("V", &lx::V),
+        ("CLAIM_INPUT", &CLAIM_INPUT),
+        ("WOTS_STREAM", &WOTS_STREAM),
+        ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
-        ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
         ("CLAIM_GROUP", &CLAIM_GROUP),
+        ("CLAIM_CELLS", &CLAIM_CELLS),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
-        ("SP_V", &sp::V),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
-        ("SP_DIGEST_BYTES", &sp::DIGEST_BYTES),
+        ("SP_ROOTS", &SP_ROOTS),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -448,7 +476,10 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             ClaimSite::TableColumn { column, table } => match keccak_value(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
                 Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                Some(KeccakLane::Output(_)) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
+                Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Input(_)) => {
+                    (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0))
+                }
+                Some(KeccakLane::Index) => unreachable!("the verifier evaluates the index"),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
@@ -470,19 +501,28 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .iter()
             .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
-    // The output lanes' claims, consecutive in the pool: the reduction's claim on the output.
+    // The output words' claims, the previous row's words', then the input words', consecutive in the pool (the index
+    // between them is not sent): the shift sumcheck's claims.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
-        .expect("the output lanes' claims");
+        .expect("the output words' claims");
+    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT - 1;
+    const {
+        assert!(
+            layout::KECCAK_PREV == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
+                && layout::KECCAK_IDX + 1 == layout::KECCAK_INW
+                && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_CNT
+        )
+    };
     assert!(
-        (0..claims.len()).all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT)
-            == (out_pool..out_pool + keccak256::STATE_LANES).contains(&j))
+        (0..claims.len())
+            .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))
     );
     ph.set("KECCAK_OUT_POOL", out_pool);
-    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and the
-    // Keccak reduction's claim on its output word and level 0's OOD claim; the batching is accounted for up to a cap.
-    let stacked = 2 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
+    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and level 0's OOD claim; the
+    // batching is accounted for up to a cap.
+    let stacked = 1 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
     assert!(stacked <= verifier::MAX_STACKED_CLAIMS, "too many stacked claims");
     ph.set("QKECCAK_COMMITTED_COL", qkeccak);
 }
@@ -568,6 +608,68 @@ fn keccak_placeholders(ph: &mut Placeholders) {
         used[(rot as usize + 1) % 64] = 1;
     }
     ph.set("KECCAK_SHIFT_USED", used);
+    keccak_window_placeholders(ph, segments);
+}
+
+/// The output and input words as runs of bits (`verifier::keccak::output_word_windows`, `input_word_windows`), each
+/// weighing `scale x^z` on its bit `z`: the lanes' words whole, the other output words' runs 16-bit aligned (the guest
+/// weighs a layer's bits by 16-bit blocks), the flags bits of one slot, the other input words' runs bytes, grouped by
+/// run and scale.
+fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
+    use keccak256::STATE_LANES;
+    use verifier::keccak::{
+        FLAG_SLOT, INPUT_WORDS, N_FLAGS, OUTPUT_WORDS, Window, input_word_windows, output_word_windows,
+    };
+    let scale = |w: &Window| F128::from(g_pow(w.to) * g_pow(w.from).inv());
+    let whole = |slot| Window {
+        slot,
+        from: 0,
+        len: 64,
+        to: 0,
+    };
+    assert!((0..STATE_LANES).all(|w| output_word_windows(w) == [whole(w)]));
+    let output: Vec<(usize, Window)> = (STATE_LANES..OUTPUT_WORDS)
+        .flat_map(|w| output_word_windows(w).iter().map(move |&win| (w, win)))
+        .collect();
+    assert!(output.iter().all(|(_, w)| w.from % 16 == 0 && w.len % 16 == 0));
+    ph.list("KECCAK_OWIN_WORD", output.iter().map(|(w, _)| *w));
+    ph.list("KECCAK_OWIN_LANE", output.iter().map(|(_, w)| w.slot));
+    ph.list("KECCAK_OWIN_FROM", output.iter().map(|(_, w)| w.from));
+    ph.list("KECCAK_OWIN_END", output.iter().map(|(_, w)| w.from + w.len));
+    ph.list("KECCAK_OWIN_SCALE", output.iter().map(|(_, w)| scale(w)));
+    let flag = |v| Window {
+        slot: FLAG_SLOT,
+        from: v,
+        len: 1,
+        to: 0,
+    };
+    assert!((0..N_FLAGS).all(|v| input_word_windows(v) == [flag(v)]));
+    let mut groups: BTreeMap<(usize, usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
+    for v in N_FLAGS..INPUT_WORDS {
+        for w in input_word_windows(v) {
+            assert!(w.from % 8 == 0 && w.len % 8 == 0, "an input word's run is bytes");
+            groups.entry((w.from, w.len, w.to)).or_default().push((v, w.slot));
+        }
+    }
+    ph.set(
+        "KECCAK_IWIN_START",
+        xi_offsets(groups.values().map(Vec::len).chain([0])),
+    );
+    ph.list("KECCAK_IWIN_FROM", groups.keys().map(|k| k.0));
+    ph.list("KECCAK_IWIN_END", groups.keys().map(|k| k.0 + k.1));
+    ph.list(
+        "KECCAK_IWIN_SCALE",
+        groups
+            .keys()
+            .map(|&(from, len, to)| scale(&Window { slot: 0, from, len, to })),
+    );
+    ph.list("KECCAK_IWIN_WORD", groups.values().flatten().map(|e| e.0));
+    ph.list("KECCAK_IWIN_SLOT", groups.values().flatten().map(|e| e.1));
+    // The slots the opening weighs: the states', the flags' and the input words'.
+    let slots = groups.values().flatten().map(|e| e.1);
+    let used = slots.chain([FLAG_SLOT, STATE_LANES * segments - 1]).max().unwrap() + 1;
+    assert!(2 * used > 1 << SLOT_LOG && used <= 1 << SLOT_LOG);
+    ph.set("KECCAK_SLOTS_USED", used);
 }
 
 /// The F128 coordinate basis and the ring switch's points.
@@ -831,10 +933,11 @@ fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: us
     let defer_size = kbc + BUS_BITS + 1;
     ph.set("DEFER_SIZE", defer_size);
     ph.set("BYTECODE_VARS", kbc + BUS_BITS);
-    let agg_seed = FiatShamirState::<F128>::from_label(RECURSION_AGG_LABEL).capacity_cells();
-    for (c, cell) in agg_seed.iter().enumerate() {
-        ph.set(&format!("AGG_SEED_{c}"), cell);
-    }
+    // The transcript's first permutation takes the label's hash as its rate, from the zero state
+    // (`FiatShamirState::from_label`): the guest runs it.
+    let (label_0, label_1) = verifier::Digest(keccak256::hash(RECURSION_AGG_LABEL)).halves();
+    ph.set("AGG_LABEL_0", lean_vm_core::cpu::from_scalar(label_0));
+    ph.set("AGG_LABEL_1", lean_vm_core::cpu::from_scalar(label_1));
     // A child's words: its statement's two, its fresh claim, and its carried claim's cells.
     let child_words = 2 + 2 * defer_size;
     ph.set(
@@ -880,63 +983,36 @@ fn da_placeholders(ph: &mut Placeholders) {
     );
 }
 
-// A leanSPHINCS chain step's address is WOTS_HASH's, the type the guest leaves zero.
-const _: () = assert!(lean_sphincs::internals::WOTS_HASH == 0);
-
 /// Both signature schemes' addresses and dispatch tables.
 fn signature_placeholders(ph: &mut Placeholders) {
-    use lean_sphincs::internals::{self as sp, Adrs};
+    use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
     // Both schemes' WOTS+C: the digit sums of a dispatched group.
-    let widest = LX_DIGIT_GROUP.max(DIGIT_GROUP);
     ph.list(
         "DIGIT_SUMS",
-        (0..lx::CHAIN_LEN.pow(widest as u32)).map(|k| {
-            (0..widest)
+        (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {
+            (0..DIGIT_GROUP)
                 .map(|r| k / lx::CHAIN_LEN.pow(r as u32) % lx::CHAIN_LEN)
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: its hash types as its address lane holds them. Its addresses are
-    // derived per signature from the leaf index the signature carries.
-    let address = |tw| pack_16_bytes(&lx::address(&tw));
-    for (name, tag) in [
-        ("TW_CHAIN", lx::TWEAK_CHAIN),
-        ("TW_LEAF", lx::TWEAK_LEAF),
-        ("TW_NODE", lx::TWEAK_NODE),
-        ("TW_MSG", lx::TWEAK_MSG),
-    ] {
-        ph.set(name, address(lx::tweak(tag, 0, 0)));
-    }
+    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, a node's type at its
+    // lane 3's byte 3, and the leaf's as the big-endian lane 3 reads it, at x^32.
+    ph.set("LX_FRAME", lean_xmss_frame_cell());
+    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
+    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 32);
 
-    // The leanSPHINCS instance: each address type as A1, the address's second cell,
-    // holds it, and the cell bit each address field's low bytes start at.
-    // The guest derives the rest of every address from the digest.
-    let cell = |adrs: Adrs, half: usize| pack_16_bytes(&adrs.as_bytes()[16 * half..][..16]);
-    let at = Adrs::new(0, 0);
-    for (name, adrs, half) in [
-        ("SP_LAYER_MUL", Adrs::new(1, 0), 0),
-        ("SP_TREE_MUL_0", Adrs::new(0, 1), 0),
-        ("SP_TREE_MUL_1", Adrs::new(0, 1 << 8), 0),
-        ("SP_TREE_MUL_2", Adrs::new(0, 1 << 16), 0),
-        ("SP_KEY_MUL_0", at.with_key_pair(1), 1),
-        ("SP_KEY_MUL_1", at.with_key_pair(1 << 8), 1),
-        ("SP_WORD2_MUL", at.with_chain(1), 1),
-        ("SP_WORD3_MUL_0", at.with_tree_index(1), 1),
-        ("SP_WORD3_MUL_1", at.with_tree_index(1 << 8), 1),
-    ] {
-        ph.set(name, cell(adrs, half));
-    }
-    for (layer, height) in sp::LAYER_HEIGHTS.iter().enumerate() {
-        ph.set(&format!("SP_HEIGHT_{layer}"), height);
-    }
+    // leanSPHINCS: FRAME's cells, and each type as the big-endian lane 3 reads it, at x^32.
+    let [frame_0, frame_1] = frame_cells(&sp::FRAME);
+    ph.set("SP_FRAME_0", frame_0);
+    ph.set("SP_FRAME_1", frame_1);
     for (name, t) in [
-        ("SP_WOTS_PK", sp::WOTS_PK),
-        ("SP_TREE", sp::TREE),
-        ("SP_FORS_TREE", sp::FORS_TREE),
-        ("SP_FORS_ROOTS", sp::FORS_ROOTS),
-        ("SP_WOTS_ENC", sp::WOTS_ENC),
+        ("SP_PK_TYPE", sp::ADRS_WOTS_PK),
+        ("SP_TREE_TYPE", sp::ADRS_TREE),
+        ("SP_FORS_TYPE", sp::ADRS_FORS_TREE),
+        ("SP_ROOTS_TYPE", sp::ADRS_FORS_ROOTS),
+        ("SP_ENC_TYPE", sp::ADRS_ENCODING),
     ] {
-        ph.set(name, cell(at.with_type(t), 1));
+        ph.set(name, u64::from(t) << 32);
     }
 }

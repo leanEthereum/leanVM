@@ -1,24 +1,20 @@
 module
 
-public import LeanVM.Guest.Fast.SpWotsStarts
 public import LeanVM.Guest.Fast.SpWotsTables
-public import LeanVM.Guest.Fast.Numbers
+public import LeanVM.Guest.B1.Sig.SphincsSig
 import Mathlib.Tactic.IntervalCases
+-- `spCalls_eq` reads the body; they also keep `lake-build.py --dev`'s kernel on this module
+-- (`CORE_READ`).
+public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
+public import LeanVM.Guest.Pack.sp_wots.Core
 
 /-!
-# `sp_wots`' chain starts are the literal tables', by evaluation
+# leanSPHINCS's literal tables own their names, by evaluation
 
-* `spState_eq`: group `p`'s running product's and encoding's cells and its base (`spState`,
-  `B1/Sig/SpWotsLayout.lean`) are the recorded `spStates`, the kernel evaluating one group's arms
-  at a time (`spState (p + 1)` from `spStates`' entry `p`);
-* `spGroupStarts`: group `p`'s arms' starts (`spArmsStarts`, `Fast/SpWotsStarts.lean`, one pass
-  over its arms), in the guest's numbering (`spRen`), are its selector cell plus the literal
-  table's (`spSel`, `spTabOf`, `Fast/SpWotsTables.lean`);
-* `spSel_eq`: the selectors are the groups' bases, renumbered.
-
-The checks over all groups are one kernel evaluation per group (`interval_cases`), so the kernel's
-cache holds one group at a time. It imports the templates and the tables alone
-(`Fast/Firewall.lean`).
+Each table of `Fast/SpWotsTables.lean` holds, at each of its entries, the value that owns the name
+the entry stands for in the map of its function's link (`ownsAt`, `B1/Sig/SphincsSig.lean`), and
+each layer's call of `sp_wots` is the body's piece that is the call (`sphCallOf`). The kernel
+evaluates each check. It imports the tables and the links alone (`Fast/Firewall.lean`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -27,43 +23,52 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Sig
 
 public section
 
-/-- Group `p`'s running product's and encoding's cells and its base, `p < 22`. -/
-def spStates : List (V × V × Nat) :=
-  [(.n 0, .n 0, 16), (.n 66, .n 67, 1046), (.n 1091, .n 1092, 2134), (.n 2179, .n 2180, 3222),
-    (.n 3267, .n 3268, 4310), (.n 4355, .n 4356, 5398), (.n 5443, .n 5444, 6486),
-    (.n 6531, .n 6532, 7574), (.n 7619, .n 7620, 8662), (.n 8707, .n 8708, 9750),
-    (.n 9795, .n 9796, 10838), (.n 10883, .n 10884, 11926), (.n 11971, .n 11972, 13014),
-    (.n 13059, .n 13060, 14102), (.n 14147, .n 14148, 15190), (.n 15235, .n 15236, 16278),
-    (.n 16323, .n 16324, 17366), (.n 17411, .n 17412, 18454), (.n 18499, .n 18500, 19542),
-    (.n 19587, .n 19588, 20630), (.n 20675, .n 20676, 21718), (.n 21763, .n 21764, 22806)]
-
-/-- `spState`'s step from each recorded group gives the next. -/
-private theorem spStates_step : ∀ p < 21,
-    (let st := spStates.getD p default
-     ((.n (spProd (3 * p) (p == 0) 3 st.2.2), .n (spEnc (3 * p) (p == 0) 3 st.2.2),
-       (spGroupT (3 * p) 3 (p == 0) st.1 st.2.1 st.2.2).2) : V × V × Nat)) =
-      spStates.getD (p + 1) default := by
-  intro p hp
-  interval_cases p <;> decide +kernel
-
-/-- **Group `p`'s state is the recorded one.** -/
-theorem spState_eq : ∀ p < 22, spState p = spStates.getD p default
-  | 0, _ => rfl
-  | p + 1, hp => by rw [spState, spState_eq p (by omega)]; exact spStates_step p (by omega)
-
-/-- **The selectors are the groups' bases**, renumbered. -/
-theorem spSel_eq : ∀ p < 22, spSel.getD p 0 = spR (spState p).2.2 := by
-  intro p hp
-  rw [spState_eq p hp]
-  revert p
+theorem spRand_owns :
+    ownsAt sphMap spRandPos (.rand 0) = true ∧
+      ownsAt sphMap (spRandPos + 1) (.rand 1) = true := by
   decide +kernel
 
-/-- **Group `p`'s arms' starts**, renumbered: its selector plus its table's. -/
-theorem spGroupStarts (p : Nat) (hp : p < 22) :
-    (spArmsStarts p (spState p) (4 ^ spN p) 0 (spL (p == 0) (spState p).2.2 + 6)).map (·.map spRen) =
-      (List.range (4 ^ spN p)).map fun k ↦ (List.range (spN p)).map fun r ↦
-        V.n (spSel.getD p 0 + offAt (spTabOf p) r k) := by
-  rw [spState_eq p hp]
+theorem spFwin_owns :
+    ∀ c < 28, ∀ w < 3, ownsAt sphMap (spFwin.getD (3 * c + w) 0) (.fwin c w) = true := by
+  decide +kernel
+
+theorem spSec_owns : ∀ c < 28, ∀ k < 16, ∀ j < 2,
+    ownsAt sphMap (spFwin.getD (3 * c) 0 + spSecRel.getD k 0 + j) (.fsec c k j) = true := by
+  decide +kernel
+
+/-- FORS's siblings, a tree at a time. -/
+theorem spFors_owns_at (c : ℕ) (hc : c < 28) : ∀ z < 10, ∀ k < 16, ∀ j < 2,
+    ownsAt sphMap (spFwin.getD (3 * c + pathWin z) 0 + (spForsRel.getD z []).getD k 0 + j)
+      (.fsib c z k j) = true := by
+  interval_cases c <;> decide +kernel
+
+theorem spLwin_owns :
+    ∀ l < 3, ∀ w < 3, ownsAt sphMap (spLwin.getD (3 * l + w) 0) (.lwin l w) = true := by
+  decide +kernel
+
+theorem spLayer_owns :
+    ∀ l < 3, ∀ z < layerHeightN l, ∀ k < winArms (layerHeightN l) (pathWin z), ∀ j < 2,
+      ownsAt sphMap
+        (spLwin.getD (3 * l + pathWin z) 0 + (spLayerRel.getD (10 * l + z) []).getD k 0 + j)
+        (.lsib l z k j) = true := by
+  decide +kernel
+
+theorem spCtr_owns :
+    ∀ l < 3, ∀ t < 4, ownsAt sphMap (spCtrPos.getD (4 * l + t) 0) (.ctr l t) = true := by
+  decide +kernel
+
+/-- Each layer's call of `sp_wots`, its arguments' and returns' values. -/
+theorem spCalls_eq : ∀ l < 3,
+    sphCallOf l = ((spCallArgs.getD l []).map .n, (spCallRets.getD l []).map .n) := by
+  decide +kernel
+
+theorem spGroups_owns : ∀ p < 24, ownsAt spMap (spGroups.getD p 0) (.group p) = true := by
+  decide +kernel
+
+/-- `sp_wots`' chain starts, a group at a time. -/
+theorem spStarts_owns_at (p : ℕ) (hp : p < 24) : ∀ r < 3, ∀ k < 64, ∀ j < 2,
+    ownsAt spMap (spGroups.getD p 0 + (spStartRel.getD (3 * spTabIdx p + r) []).getD k 0 + j)
+      (.start (3 * p + r) k j) = true := by
   interval_cases p <;> decide +kernel
 
 end

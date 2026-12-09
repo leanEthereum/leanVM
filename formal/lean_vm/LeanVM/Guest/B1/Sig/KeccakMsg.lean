@@ -460,8 +460,7 @@ def BlockOK (σ : Val) (cs : List KC) (B n k : Nat) (st : Option (List V)) (e : 
   e.1.length = 13 ∧
     (∀ c < 13, σ (e.1.getD c default) =
       prevVal σ st c + if c < 9 then ((blockOf cs k).getD c .zero).val σ else 0) ∧
-    ∃ O : Fin 13 → E, KeccakCellsRelation (cells13 (e.1.map σ)) (k % 2 == 1) O
-      (!(k + 1 == B) && k % 2 == 0) .all ∧ ∀ c : Fin 13, c.val < kOutN B n k → σ (.n (e.2 + c)) = O c
+    ∃ O : Fin 13 → E, KeccakCellsRelation (cells13 (e.1.map σ)) O (.cells (k % 2 == 1) (!(k + 1 == B) && k % 2 == 0) .all) ∧ ∀ c : Fin 13, c.val < kOutN B n k → σ (.n (e.2 + c)) = O c
 
 /-- The state block `j` of a trace starts from. -/
 def stAt (tr : List (List V × Nat)) (st : Option (List V)) : Nat → Option (List V)
@@ -602,8 +601,7 @@ theorem kMsg_sound_cells {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len 
     | 0 => cellsOfState zeroState false
     | j + 1 => cellsOfState (keccakF1600 (stateOfCells (I j) (j % 2 == 1)))
         (!(j + 1 == B) && j % 2 == 0)
-  have hblk : ∀ k < B, ∃ O' : Fin 13 → E, KeccakCellsRelation (I k) (k % 2 == 1) O'
-      (!(k + 1 == B) && k % 2 == 0) .all ∧
+  have hblk : ∀ k < B, ∃ O' : Fin 13 → E, KeccakCellsRelation (I k) O' (.cells (k % 2 == 1) (!(k + 1 == B) && k % 2 == 0) .all) ∧
       ∀ c : Fin 13, c.val < kOutN B n k → σ (.n ((tr.getD k ([], 0)).2 + c)) = O (k + 1) c := by
     intro k hk
     obtain ⟨-, -, O', hk', hw⟩ := hbl k hk
