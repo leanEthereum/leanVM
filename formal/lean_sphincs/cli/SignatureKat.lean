@@ -10,7 +10,7 @@ public import Common.KnownAnswers
 `signature-kat DIR` runs the statement's signature schemes, compiled over Keccak-f[1600], on the
 crates' known answers (`DIR` is this repository's `crates`):
 
-* leanSPHINCS's key generation, signer and verifier on its known answer with the standard profile
+* leanSPHINCS's key generation, signer and verifier on its known answer
   (`crates/lean_sphincs/tests/lean_sphincs/known_answer.hex`, given as a second argument): the
   bytes must match.
 * leanXMSS's verifier, public parameter and one-time signer on its known answer
@@ -91,7 +91,7 @@ end Xmss
 /-! ## The cases -/
 
 /-- leanSPHINCS's known answer (`known_answer`, `tests/lean_sphincs/scheme.rs`): the public key
-and the signature of the secret key `S[i] = 37 i + 11` with the standard profile and the message
+and the signature of the secret key `S[i] = 37 i + 11` and the message
 `m[i] = 7 i + 3`, and its verification. -/
 def knownAnswer (path : System.FilePath) : IO Bool := do
   let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
@@ -101,8 +101,8 @@ def knownAnswer (path : System.FilePath) : IO Bool := do
   let secretKey : _root_.Sphincs.SecretKey := ⟨Vector.ofFn fun i => UInt8.ofNat (a * i.val + 11)⟩
   let message : Message := ⟨Vector.ofFn fun i => UInt8.ofNat (b * i.val + 3)⟩
   let (publicKey, signature) := (do
-      let (publicKey, key) ← _root_.Sphincs.keygen (m := StateM Unit) keccak secretKey .standard
-      let signature ← _root_.Sphincs.sign (m := StateM Unit) keccak key message
+      let (publicKey, _) ← _root_.Sphincs.keygen (m := StateM Unit) keccak secretKey
+      let signature ← _root_.Sphincs.sign (m := StateM Unit) keccak secretKey message
       return (publicKey, signature) : StateM Unit _).run' ()
   let publicKeyOk := hexOf publicKey.bytes.toList == "0x" ++ lines[0]!
   let signatureOk :=

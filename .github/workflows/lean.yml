@@ -321,8 +321,7 @@ jobs:
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs LeanSphincs' \
             Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
-            leanSphincs.Rpm.standardUsers \
-            leanSphincs.Rpm.automatedUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
         working-directory: formal

@@ -139,8 +139,8 @@ theorem messageDigest_natural (R P root message : Bytes) :
     φ (messageDigest π R P root message) = messageDigest (fun x ↦ φ (π x)) R P root message := by
   simp only [messageDigest, hbind, hpure, keccak_natural φ hpure hbind]
 
-theorem keygen_natural (secretKey : SecretKey) (profile : Profile) :
-    φ (keygen π secretKey profile) = keygen (fun x ↦ φ (π x)) secretKey profile := by
+theorem keygen_natural (secretKey : SecretKey) :
+    φ (keygen π secretKey) = keygen (fun x ↦ φ (π x)) secretKey := by
   simp only [keygen, keygenBytes, hbind, hpure, shake, shake256_natural φ hpure hbind,
     mapM_natural φ hpure hbind, wotsPublicKey_natural φ hpure hbind,
     merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind, bind_assoc]
@@ -175,9 +175,9 @@ theorem signLayer_natural (key : SigningKey) (index layer : Nat) (M : Bytes) :
         merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind]
     · exact hpure _
 
-theorem sign_natural (key : SigningKey) (message : Message) :
-    φ (sign π key message) = sign (fun x ↦ φ (π x)) key message := by
-  rw [sign, map_natural φ hpure hbind, sign]
+theorem signWithKey_natural (key : SigningKey) (message : Message) :
+    φ (signWithKey π key message) = signWithKey (fun x ↦ φ (π x)) key message := by
+  rw [signWithKey, map_natural φ hpure hbind, signWithKey]
   congr 1
   simp only [signBytes]
   split
@@ -199,6 +199,10 @@ theorem sign_natural (key : SigningKey) (message : Message) :
         · simp only [hbind, signLayer_natural φ hpure hbind]
           refine bind_congr fun r2 ↦ ?_
           rcases r2 with _ | ⟨sig2, M2⟩ <;> exact hpure _
+
+theorem sign_natural (secretKey : SecretKey) (message : Message) :
+    φ (sign π secretKey message) = sign (fun x ↦ φ (π x)) secretKey message := by
+  simp only [sign, hbind, keygen_natural φ hpure hbind, signWithKey_natural φ hpure hbind]
 
 theorem verifyLayer_natural (P : Bytes) (index layer : Nat) (M sig : Bytes) :
     φ (verifyLayer π P index layer M sig) = verifyLayer (fun x ↦ φ (π x)) P index layer M sig := by
@@ -243,31 +247,28 @@ theorem toProbComp_sampleSecretKey : sampleSecretKey.toProbComp =ᵈ sampleSecre
   rw [sampleSecretKey, Coins.toProbComp_map, sampleSecretKeyVcv]
   exact (SufCma.uniformBytes_evalDistEq 32).map _
 
-theorem toOracleComp_generateKeys (profile : Profile) (secretKey : SecretKey) :
-    toOracleComp ((sufCmaScheme profile).generateKeys secretKey) =
-      (sufCmaSchemeVcv profile).generateKeys secretKey := by
-  simp only [sufCmaScheme, sufCmaSchemeVcv]
+theorem toOracleComp_generateKeys (secretKey : SecretKey) :
+    toOracleComp (sufCmaScheme.generateKeys secretKey) = sufCmaSchemeVcv.generateKeys secretKey := by
+  simp only [sufCmaScheme, sufCmaSchemeVcv, toOracleComp_map]
   rw [keygen_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
   simp only [toOracleComp_queryPermutation]
 
-theorem toOracleComp_sign (profile : Profile) (key : SigningKey) (message : Message) :
-    toOracleComp ((sufCmaScheme profile).sign key message) =
-      (sufCmaSchemeVcv profile).sign key message := by
+theorem toOracleComp_sign (secretKey : SecretKey) (message : Message) :
+    toOracleComp (sufCmaScheme.sign secretKey message) = sufCmaSchemeVcv.sign secretKey message := by
   simp only [sufCmaScheme, sufCmaSchemeVcv]
   rw [sign_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
   simp only [toOracleComp_queryPermutation]
 
-theorem toOracleComp_verify (profile : Profile) (publicKey : PublicKey) (forgery : Forgery) :
-    toOracleComp ((sufCmaScheme profile).verify publicKey forgery) =
-      (sufCmaSchemeVcv profile).verify publicKey forgery := by
+theorem toOracleComp_verify (publicKey : PublicKey) (forgery : Forgery) :
+    toOracleComp (sufCmaScheme.verify publicKey forgery) = sufCmaSchemeVcv.verify publicKey forgery := by
   simp only [sufCmaScheme, sufCmaSchemeVcv]
   rw [verify_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
   simp only [toOracleComp_queryPermutation]
 
-theorem sufCmaScheme_winningCondition (profile : Profile)
+theorem sufCmaScheme_winningCondition
     (log : OracleSpec.QueryLog (Message →ₒ Option Signature)) (forgery : Forgery) :
-    (sufCmaScheme profile).winningCondition (log.map SufCma.logEntry) forgery =
-      (sufCmaSchemeVcv profile).winningCondition log forgery := by
+    sufCmaScheme.winningCondition (log.map SufCma.logEntry) forgery =
+      sufCmaSchemeVcv.winningCondition log forgery := by
   have h : SufCma.SignerReturnedForgery id (log.map SufCma.logEntry) forgery.message
       forgery.signature ↔
         Common.SufCma.SignerReturnedForgery id log forgery.message forgery.signature := by
@@ -280,11 +281,10 @@ end RandomPermutationModel
 open RandomPermutationModel in
 /-- **The statement's leanSPHINCS security is VCVio's** (`LeanSphincsStronglyUnforgeableVcv`), the
 same statement in the two models. -/
-theorem leanSphincsStronglyUnforgeable_iff_vcv (profile : Profile) :
-    LeanSphincsStronglyUnforgeable profile ↔ LeanSphincsStronglyUnforgeableVcv profile :=
-  Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ toProbComp_sampleSecretKey
-    (toOracleComp_generateKeys profile) (toOracleComp_sign profile) (toOracleComp_verify profile)
-    (sufCmaScheme_winningCondition profile) _ _ _
+theorem leanSphincsStronglyUnforgeable_iff_vcv :
+    LeanSphincsStronglyUnforgeable ↔ LeanSphincsStronglyUnforgeableVcv :=
+  Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ toProbComp_sampleSecretKey toOracleComp_generateKeys
+    toOracleComp_sign toOracleComp_verify sufCmaScheme_winningCondition _ _ _
 
 end Sphincs
 

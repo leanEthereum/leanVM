@@ -269,7 +269,7 @@ lean_sphincs() {
   # The kernel-checked certificates (`decide +kernel`) are the heavy modules.
   build lean_sphincs '(Sphincs|LeanSphincs)/'
   axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
-    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers leanSphincs.Rpm.automatedUsers
+    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),

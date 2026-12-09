@@ -5,22 +5,17 @@ public import Sphincs.Security
 /-! # The end theorem of leanSPHINCS
 
 `Sphincs.leanSphincsStronglyUnforgeable` proves `Sphincs.LeanSphincsStronglyUnforgeable`
-(`Statement/LeanSphincs.lean`) for each profile: in the random-permutation model, an adversary that
-itself makes at most `q` calls of `π` and `π⁻¹` and at most the profile's limit of signing requests
-(340,000 for `standard`, 32,610,000 for `automated`) forges with probability at most
+(`Statement/LeanSphincs.lean`): in the random-permutation model, an adversary that itself makes at
+most `q` calls of `π` and `π⁻¹` and at most 340,000 signing requests forges with probability at most
 `(q + 815) / 2^143`; the honest parties' hashing is not charged to `q`. Its proof is the security
-proof of the scheme with typed keys and signatures (`LeanSphincs`, `leanSphincs.Rpm.standardUsers`,
-`leanSphincs.Rpm.automatedUsers`), carried to the statement's scheme on bytes, whose algorithms are
-the proof's (`Sphincs/Spec.lean`), through the byte encoding (`Sphincs/Security.lean`), and to the
-statement's game, VCVio's once read in VCVio (`Sphincs/Natural.lean`).
+proof of the scheme with typed keys and signatures (`LeanSphincs`, `leanSphincs.Rpm.standardUsers`),
+carried to the statement's scheme on bytes, whose algorithms are the proof's (`Sphincs/Spec.lean`),
+through the byte encoding (`Sphincs/Security.lean`), and to the statement's game, VCVio's once read
+in VCVio (`Sphincs/Natural.lean`).
 The axioms below pin the end theorem's footprint to Lean's three; `LeanSphincs/Axioms.lean` checks
 every declaration of the proof. -/
 
-example : Sphincs.LeanSphincsStronglyUnforgeable .standard :=
-  Sphincs.leanSphincsStronglyUnforgeable .standard
-
-example : Sphincs.LeanSphincsStronglyUnforgeable .automated :=
-  Sphincs.leanSphincsStronglyUnforgeable .automated
+example : Sphincs.LeanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyUnforgeable
 
 /-- info: 'Sphincs.leanSphincsStronglyUnforgeable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -8,15 +8,14 @@ public import LeanSphincs.Proof.Rpm.Keys
 /-!
 # leanSPHINCS in the random-permutation model
 
-**The end theorem.** The proof's scheme with each profile's key (`leanSphincs.Rpm.rpmScheme`, typed
-keys and signatures over a `Params`) is strongly unforgeable in the random-permutation model at the
-adversary's own count, with the constant 815 (`leanSphincs.Rpm.standardUsers`,
-`leanSphincs.Rpm.automatedUsers`). The statement's scheme computes the same values in the byte
-encoding, under every fixed permutation: its algorithms over the model's `π` are the proof's scheme
-on bytes (`Sphincs.SpecEq`), whose values under a fixed permutation are the typed scheme's, encoded
+**The end theorem.** The proof's scheme with the pruned key (`leanSphincs.Rpm.rpmScheme`, typed keys
+and signatures over a `Params`, `b = 10`) is strongly unforgeable in the random-permutation model at
+the adversary's own count, with the constant 815 (`leanSphincs.Rpm.standardUsers`). The statement's
+scheme computes the same values in the byte encoding, under every fixed permutation: its algorithms
+over the model's `π` are the proof's scheme on bytes (`Sphincs.SpecEq`), whose values under a fixed permutation are the typed scheme's, encoded
 (`leanSphincs.Spec.keys_fst`, `sign_value`, `verify_bridge`). So the security carries over
-(`leanSphincs.Model.Encoding.stronglyUnforgeable`, `encoding`), to VCVio's game of the statement
-(`stronglyUnforgeableVcv_of_onPaths`), and to the statement's game, VCVio's once read in VCVio
+(`leanSphincs.Model.Encoding.stronglyUnforgeable`, `statementEncoding`), to VCVio's game of the
+statement (`stronglyUnforgeableVcv_of_onPaths`), and to the statement's game, VCVio's once read in VCVio
 (`leanSphincsStronglyUnforgeable_iff_vcv`).
 -/
 
@@ -28,22 +27,12 @@ namespace Sphincs
 
 open leanSphincs leanSphincs.Model leanSphincs.Spec
 
-/-- The proof's profile of a profile. -/
-def Profile.toSpec : Sphincs.Profile → leanSphincs.Spec.Profile
-  | .standard => .standard
-  | .automated => .automated
-
-theorem Profile.keptHeight_eq (profile : Sphincs.Profile) :
-    profile.keptHeight = profile.toSpec.b := by
-  cases profile <;> rfl
-
-/-- leanSPHINCS with a profile, its algorithms over the model's `π`, as a scheme of the proof's
-model. -/
-noncomputable def schemeModel (profile : Sphincs.Profile) :
-    SignatureScheme SecretKey PublicKey SigningKey HashSig.Message Signature where
+/-- leanSPHINCS, its algorithms over the model's `π`, as a scheme of the proof's model. -/
+noncomputable def schemeModel : SignatureScheme SecretKey PublicKey SecretKey HashSig.Message Signature where
   sampleSeed := sampleSecretKeyVcv
-  generateKeys secretKey := keygen Common.queryPermutation secretKey profile
-  sign key message := sign Common.queryPermutation key message
+  generateKeys secretKey :=
+    (fun keys ↦ (keys.1, secretKey)) <$> keygen Common.queryPermutation secretKey
+  sign secretKey message := sign Common.queryPermutation secretKey message
   verify publicKey message signature := verify Common.queryPermutation publicKey message signature
 
 /-! ## Bytes -/
@@ -72,89 +61,114 @@ theorem encMessage_decMessage_bytes (m : HashSig.Message) :
     encMessage (decMessage m.bytes) = m.bytes.toList :=
   encMessage_decMessage m.bytes
 
-theorem encPublicKey_length (profile : Sphincs.Profile) (pk : @leanSphincs.PublicKey profile.toSpec.params) :
-    (@encPublicKey profile.toSpec.params pk).length = 36 := by
-  cases profile <;> simp [encPublicKey, bytesLE] <;> rfl
+theorem encPublicKey_length (p : Spec.Profile) (pk : @leanSphincs.PublicKey p.params) :
+    (@encPublicKey p.params pk).length = 36 := by
+  cases p <;> simp [encPublicKey, bytesLE]
 
-/-! ## The two encodings -/
+/-! ## The two encodings
+
+Stated for a `p : Spec.Profile` whose kept height is the statement's (`hp`), the pruned key's. -/
+
+/-- The statement's key generation is the proof's on bytes, read as the statement's. -/
+theorem keygen_eq (p : Spec.Profile) (hp : keptHeight = p.b) (secretKey : SecretKey) :
+    keygen Common.queryPermutation secretKey =
+      (fun keys ↦ (PublicKey.ofBytes keys.1, SpecEq.ofSpec keys.2)) <$>
+        Spec.keygen secretKey.bytes.toList p.b := by
+  have h : keygenBytes Common.queryPermutation secretKey.bytes.toList p.b =
+      (fun keys ↦ (keys.1, SpecEq.ofSpec keys.2)) <$>
+        Spec.keygen secretKey.bytes.toList p.b := by
+    rw [← SpecEq.keygenBytes_eq, Functor.map_map]
+    simp [SpecEq.ofSpec_toSpec]
+  simp only [keygen, hp, h, map_eq_bind_pure_comp, bind_assoc]
+  rfl
+
+/-- Under a fixed permutation, what the statement's key generation builds from a secret key. -/
+def keysAt (p : Spec.Profile) (σ : Equiv.Perm KeccakState) (secretKey : SecretKey) : Bytes × Spec.SecretKey :=
+  Id.run (Gen.keygen (hashesOf σ) secretKey.bytes.toList p.b)
+
+theorem simulateQ_keygen_eq (p : Spec.Profile) (hp : keptHeight = p.b) (σ : Equiv.Perm KeccakState)
+    (secretKey : SecretKey) :
+    simulateQ (permutationImpl σ) (keygen Common.queryPermutation secretKey) =
+      pure (PublicKey.ofBytes (keysAt p σ secretKey).1, SpecEq.ofSpec (keysAt p σ secretKey).2) := by
+  rw [keygen_eq p hp, simulateQ_map, simulateQ_keygen, map_pure]
+  rfl
+
+/-- Under a fixed permutation, the signature the statement's signer makes is the typed signer's,
+encoded. -/
+theorem signAt_eq (p : Spec.Profile) (σ : Equiv.Perm KeccakState) (secretKey : SecretKey) (message : HashSig.Message) :
+    Id.run (Gen.sign (hashesOf σ) (keysAt p σ secretKey).2 message.bytes.toList) =
+      Option.map (@encSignature p.params) ((Spec.encoding p).signOld σ
+        ((Spec.encoding p).keysOld σ (decSeed secretKey.bytes)).2 (decMessage message.bytes)) :=
+  sign_value p σ secretKey.bytes message.bytes
 
 /-- **The statement's scheme is the proof's typed scheme in the byte encoding**: under every fixed
 permutation, its key generation, signer and verifier return the typed scheme's values, encoded. -/
-noncomputable def encoding (profile : Sphincs.Profile) :
-    Encoding (@Rpm.rpmScheme profile.toSpec.params) (schemeModel profile) where
+noncomputable def statementEncoding (p : Spec.Profile) (hp : keptHeight = p.b) :
+    Encoding (@Rpm.rpmScheme p.params) schemeModel where
   seed secretKey := decSeed secretKey.bytes
-  publicKey pk := PublicKey.ofBytes (@encPublicKey profile.toSpec.params pk)
+  publicKey pk := PublicKey.ofBytes (@encPublicKey p.params pk)
   request message := decMessage message.bytes
-  response := Option.map (Signature.ofBytes ∘ @encSignature profile.toSpec.params)
-  forgery f := (decMessage f.1.bytes, decSignature profile.toSpec f.2.bytes.toList)
+  response := Option.map (Signature.ofBytes ∘ @encSignature p.params)
+  forgery f := (decMessage f.1.bytes, decSignature p f.2.bytes.toList)
   seed_uniform := by
-    have h := (Spec.encoding profile.toSpec).seed_uniform
+    have h := (Spec.encoding p).seed_uniform
     simp only [Spec.encoding, Spec.scheme] at h
     simp only [schemeModel, sampleSecretKeyVcv, Functor.map_map]
     exact h
-  keysOld := (Spec.encoding profile.toSpec).keysOld
-  signOld := (Spec.encoding profile.toSpec).signOld
-  verifyOld := (Spec.encoding profile.toSpec).verifyOld
-  keysNew σ secretKey :=
-    let keys := Id.run (Gen.keygen (hashesOf σ) secretKey.bytes.toList profile.keptHeight)
-    (PublicKey.ofBytes keys.1, SpecEq.ofSpec keys.2)
-  signNew σ key message :=
-    Option.map Signature.ofBytes (Id.run (Gen.sign (hashesOf σ) key.toSpec message.bytes.toList))
+  keysOld := (Spec.encoding p).keysOld
+  signOld := (Spec.encoding p).signOld
+  verifyOld := (Spec.encoding p).verifyOld
+  keysNew σ secretKey := (PublicKey.ofBytes (keysAt p σ secretKey).1, secretKey)
+  signNew σ secretKey message :=
+    Option.map Signature.ofBytes
+      (Id.run (Gen.sign (hashesOf σ) (keysAt p σ secretKey).2 message.bytes.toList))
   verifyNew σ publicKey message signature :=
     Id.run (Gen.verify (hashesOf σ) publicKey.bytes.toList message.bytes.toList
       signature.bytes.toList)
-  keysOld_eq := (Spec.encoding profile.toSpec).keysOld_eq
-  signOld_eq := (Spec.encoding profile.toSpec).signOld_eq
-  verifyOld_eq := (Spec.encoding profile.toSpec).verifyOld_eq
+  keysOld_eq := (Spec.encoding p).keysOld_eq
+  signOld_eq := (Spec.encoding p).signOld_eq
+  verifyOld_eq := (Spec.encoding p).verifyOld_eq
   keysNew_eq σ secretKey := by
-    have h : keygenBytes Common.queryPermutation secretKey.bytes.toList profile.toSpec.b =
-        (fun keys ↦ (keys.1, SpecEq.ofSpec keys.2)) <$>
-          Spec.keygen secretKey.bytes.toList profile.toSpec.b := by
-      rw [← SpecEq.keygenBytes_eq, Functor.map_map]
-      simp [SpecEq.ofSpec_toSpec]
-    show simulateQ (permutationImpl σ) (keygen Common.queryPermutation secretKey profile) = _
-    simp only [keygen, Profile.keptHeight_eq, h, ← bind_pure_comp, simulateQ_bind,
-      simulateQ_pure, simulateQ_keygen, pure_bind]
-  signNew_eq σ key message := by
-    simp only [schemeModel, sign, SpecEq.signBytes_eq, simulateQ_map, simulateQ_sign, map_pure]
+    simp only [schemeModel, simulateQ_map, simulateQ_keygen_eq p hp, map_pure]
+  signNew_eq σ secretKey message := by
+    simp only [schemeModel, sign, simulateQ_bind, simulateQ_keygen_eq p hp, pure_bind, signWithKey,
+      SpecEq.signBytes_eq, SpecEq.toSpec_ofSpec, simulateQ_map, simulateQ_sign, map_pure]
   verifyNew_eq σ publicKey message signature := by
     simp only [schemeModel, verify, SpecEq.verifyBytes_eq, simulateQ_verify]
   publicKey_eq σ secretKey := by
-    simp only [Profile.keptHeight_eq]
-    rw [keys_fst profile.toSpec σ secretKey.bytes]
+    simp only [keysAt]
+    rw [keys_fst p σ secretKey.bytes]
     rfl
   sign_eq σ secretKey message := by
-    simp only [Profile.keptHeight_eq, SpecEq.toSpec_ofSpec]
-    have h := sign_value profile.toSpec σ secretKey.bytes message.bytes
-    refine (congrArg (Option.map Signature.ofBytes) h).trans ?_
-    rw [Option.map_map]
-    rfl
+    show Option.map Signature.ofBytes
+        (Id.run (Gen.sign (hashesOf σ) (keysAt p σ secretKey).2 message.bytes.toList)) = _
+    rw [signAt_eq p, Option.map_map]
 
 /-- A forgery that wins against the statement's scheme decodes to one that wins against the typed
 scheme: it verifies, its signature has `5646` bytes, and the signer did not return it. -/
-theorem encoding_win (profile : Sphincs.Profile) (σ : Equiv.Perm KeccakState)
-    (pk : @leanSphincs.PublicKey profile.toSpec.params) (f : HashSig.Message × Signature)
-    (L : List (HashSig.Message × Option (@leanSphincs.Signature profile.toSpec.params)))
-    (hv : (encoding profile).verifyNew σ ((encoding profile).publicKey pk) f.1 f.2 = true)
-    (hw : ¬∃ entry ∈ L.map fun x ↦ (⟨x.1, (encoding profile).response x.2⟩ :
+theorem encoding_win (p : Spec.Profile) (hp : keptHeight = p.b) (σ : Equiv.Perm KeccakState)
+    (pk : @leanSphincs.PublicKey p.params) (f : HashSig.Message × Signature)
+    (L : List (HashSig.Message × Option (@leanSphincs.Signature p.params)))
+    (hv : (statementEncoding p hp).verifyNew σ ((statementEncoding p hp).publicKey pk) f.1 f.2 = true)
+    (hw : ¬∃ entry ∈ L.map fun x ↦ (⟨x.1, (statementEncoding p hp).response x.2⟩ :
         (_ : HashSig.Message) × Option Signature), entry.1 = f.1 ∧ entry.2 = some f.2) :
-    (encoding profile).verifyOld σ pk ((encoding profile).forgery f).1
-        ((encoding profile).forgery f).2 = true ∧
-      ¬∃ entry ∈ L.map fun x ↦ (⟨(encoding profile).request x.1, x.2⟩ :
-          (_ : leanSphincs.Message) × Option (@leanSphincs.Signature profile.toSpec.params)),
-        entry.1 = ((encoding profile).forgery f).1 ∧
-          entry.2 = some ((encoding profile).forgery f).2 := by
+    (statementEncoding p hp).verifyOld σ pk ((statementEncoding p hp).forgery f).1
+        ((statementEncoding p hp).forgery f).2 = true ∧
+      ¬∃ entry ∈ L.map fun x ↦ (⟨(statementEncoding p hp).request x.1, x.2⟩ :
+          (_ : leanSphincs.Message) × Option (@leanSphincs.Signature p.params)),
+        entry.1 = ((statementEncoding p hp).forgery f).1 ∧
+          entry.2 = some ((statementEncoding p hp).forgery f).2 := by
   have hsig : f.2.bytes.toList.length = SIG := by rw [Vector.length_toList]; rfl
-  simp only [encoding] at hv ⊢
-  rw [PublicKey.toList_ofBytes (encPublicKey_length profile pk)] at hv
-  have hv' : Id.run (Gen.verify (hashesOf σ) (@encPublicKey profile.toSpec.params pk)
+  simp only [statementEncoding] at hv ⊢
+  rw [PublicKey.toList_ofBytes (encPublicKey_length p pk)] at hv
+  have hv' : Id.run (Gen.verify (hashesOf σ) (@encPublicKey p.params pk)
       (encMessage (decMessage f.1.bytes))
-      (@encSignature profile.toSpec.params (decSignature profile.toSpec f.2.bytes.toList))) =
+      (@encSignature p.params (decSignature p f.2.bytes.toList))) =
         true := by
-    rw [encMessage_decMessage_bytes, encSignature_decSignature profile.toSpec _ hsig]
+    rw [encMessage_decMessage_bytes, encSignature_decSignature p _ hsig]
     exact hv
-  rw [verify_bridge profile.toSpec (hashesOf σ) (@keccakOf profile.toSpec.params σ)
-    (@shakeOf profile.toSpec.params σ) (hashesAgree_of profile.toSpec σ)] at hv'
+  rw [verify_bridge p (hashesOf σ) (@keccakOf p.params σ)
+    (@shakeOf p.params σ) (hashesAgree_of p σ)] at hv'
   refine ⟨hv', ?_⟩
   rintro ⟨entry, hentry, h1, h2⟩
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hentry
@@ -163,25 +177,22 @@ theorem encoding_win (profile : Sphincs.Profile) (σ : Equiv.Perm KeccakState)
     have := congrArg encMessage h1
     rw [encMessage_decMessage_bytes, encMessage_decMessage_bytes] at this
     exact message_ext_bytes this
-  · change Option.map (Signature.ofBytes ∘ @encSignature profile.toSpec.params) x.2 = some f.2
-    rw [show x.2 = some (decSignature profile.toSpec f.2.bytes.toList) from h2, Option.map_some,
-      Function.comp_apply, encSignature_decSignature profile.toSpec _ hsig,
+  · change Option.map (Signature.ofBytes ∘ @encSignature p.params) x.2 = some f.2
+    rw [show x.2 = some (decSignature p f.2.bytes.toList) from h2, Option.map_some,
+      Function.comp_apply, encSignature_decSignature p _ hsig,
       Signature.ofBytes_toList]
 
-/-- The typed scheme's security for a profile, its limit the profile's. -/
-theorem rpmScheme_stronglyUnforgeable (profile : Sphincs.Profile) :
-    StronglyUnforgeableOnPaths (@Rpm.rpmScheme profile.toSpec.params) profile.signatureLimit
-      securitySlack 143 := by
-  cases profile
-  · exact Rpm.standardUsers
-  · exact Rpm.automatedUsers
+/-- The typed scheme's security, the pruned key's. -/
+theorem rpmScheme_stronglyUnforgeable :
+    StronglyUnforgeableOnPaths (@Rpm.rpmScheme Spec.Profile.standard.params) signatureLimit
+      securitySlack 143 :=
+  Rpm.standardUsers
 
 /-- **leanSPHINCS in the proof's game**, with bounds on every path. -/
-theorem schemeModel_stronglyUnforgeable (profile : Sphincs.Profile) :
-    StronglyUnforgeableOnPaths (schemeModel profile) profile.signatureLimit securitySlack 143 :=
-  (encoding profile).stronglyUnforgeable
-    (fun σ pk f L hv hw ↦ encoding_win profile σ pk f L hv hw)
-    (rpmScheme_stronglyUnforgeable profile)
+theorem schemeModel_stronglyUnforgeable :
+    StronglyUnforgeableOnPaths schemeModel signatureLimit securitySlack 143 :=
+  (statementEncoding .standard rfl).stronglyUnforgeable
+    (fun σ pk f L hv hw ↦ encoding_win .standard rfl σ pk f L hv hw) rpmScheme_stronglyUnforgeable
 
 /-! ## VCVio's game of the statement -/
 
@@ -208,11 +219,11 @@ def pairAdversary {α : Type}
 
 /-- **The two games are one**: VCVio's game of the statement's scheme is the proof's game of the same
 algorithms, the forgery read as a pair. -/
-theorem forgeryGame_eq (profile : Sphincs.Profile)
+theorem forgeryGame_eq
     (adversary : PublicKey →
       OracleComp (Common.RandomPermutationOracles + (HashSig.Message →ₒ Option Signature)) Forgery) :
-    Common.SufCma.forgeryGame (RandomPermutationModel.sufCmaSchemeVcv profile) adversary =
-      plainForgeryGame (schemeModel profile) (pairAdversary adversary) := by
+    Common.SufCma.forgeryGame RandomPermutationModel.sufCmaSchemeVcv adversary =
+      plainForgeryGame schemeModel (pairAdversary adversary) := by
   simp only [Common.SufCma.forgeryGame, plainForgeryGame, pairAdversary, simulateQ_map,
     WriterT.run_map', bind_map_left]
   refine bind_congr fun seed ↦ bind_congr fun keys ↦ bind_congr fun z ↦ ?_
@@ -222,10 +233,9 @@ theorem forgeryGame_eq (profile : Sphincs.Profile)
   rfl
 
 /-- **VCVio's game of the statement**, from the proof's game with bounds on every path. -/
-theorem stronglyUnforgeableVcv_of_onPaths {profile : Sphincs.Profile} {limit slack bits : ℕ}
-    (h : StronglyUnforgeableOnPaths (schemeModel profile) limit slack bits) :
-    Common.SufCma.StronglyUnforgeable (RandomPermutationModel.sufCmaSchemeVcv profile) limit slack
-      bits := by
+theorem stronglyUnforgeableVcv_of_onPaths {limit slack bits : ℕ}
+    (h : StronglyUnforgeableOnPaths schemeModel limit slack bits) :
+    Common.SufCma.StronglyUnforgeable RandomPermutationModel.sufCmaSchemeVcv limit slack bits := by
   intro q adversary hq hn
   rw [forgeryGame_eq]
   exact h q (pairAdversary adversary)
@@ -235,15 +245,13 @@ theorem stronglyUnforgeableVcv_of_onPaths {profile : Sphincs.Profile} {limit sla
 /-! ## The end theorem -/
 
 /-- **leanSPHINCS is strongly unforgeable in the random-permutation model, in VCVio**. -/
-theorem leanSphincsStronglyUnforgeableVcv (profile : Sphincs.Profile) :
-    LeanSphincsStronglyUnforgeableVcv profile :=
-  stronglyUnforgeableVcv_of_onPaths (schemeModel_stronglyUnforgeable profile)
+theorem leanSphincsStronglyUnforgeableVcv : LeanSphincsStronglyUnforgeableVcv :=
+  stronglyUnforgeableVcv_of_onPaths schemeModel_stronglyUnforgeable
 
-/-- **leanSPHINCS is strongly unforgeable in the random-permutation model**, for each profile:
+/-- **leanSPHINCS is strongly unforgeable in the random-permutation model**:
 `leanSphincsStronglyUnforgeableVcv` carried to the statement's model. -/
-theorem leanSphincsStronglyUnforgeable (profile : Sphincs.Profile) :
-    LeanSphincsStronglyUnforgeable profile :=
-  (leanSphincsStronglyUnforgeable_iff_vcv profile).mpr (leanSphincsStronglyUnforgeableVcv profile)
+theorem leanSphincsStronglyUnforgeable : LeanSphincsStronglyUnforgeable :=
+  leanSphincsStronglyUnforgeable_iff_vcv.mpr leanSphincsStronglyUnforgeableVcv
 
 end Sphincs
 

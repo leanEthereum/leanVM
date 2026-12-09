@@ -73,57 +73,6 @@ public import LeanSphincs.Proof.Certificates.H28.B20.UP1_1
 public import LeanSphincs.Proof.Certificates.H28.B20.UP1_2
 public import LeanSphincs.Proof.Certificates.H28.B20.UP1_3
 public import LeanSphincs.Proof.Certificates.H28.B20.UP1_4
-public import LeanSphincs.Proof.Certificates.H28.B28
-public import LeanSphincs.Proof.Certificates.H28.B28.UCands0
-public import LeanSphincs.Proof.Certificates.H28.B28.UCands1
-public import LeanSphincs.Proof.Certificates.H28.B28.UCands2
-public import LeanSphincs.Proof.Certificates.H28.B28.UCands3
-public import LeanSphincs.Proof.Certificates.H28.B28.UCands4
-public import LeanSphincs.Proof.Certificates.H28.B28.UCands5
-public import LeanSphincs.Proof.Certificates.H28.B28.UCheck
-public import LeanSphincs.Proof.Certificates.H28.B28.UData
-public import LeanSphincs.Proof.Certificates.H28.B28.UEnv
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc0
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc1
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc10
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc11
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc12
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc13
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc14
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc15
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc16
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc17
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc18
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc19
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc2
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc20
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc21
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc22
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc3
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc4
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc5
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc6
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc7
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc8
-public import LeanSphincs.Proof.Certificates.H28.B28.UExc9
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs0
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs1
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs10
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs11
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs2
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs3
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs4
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs5
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs6
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs7
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs8
-public import LeanSphincs.Proof.Certificates.H28.B28.UIvs9
-public import LeanSphincs.Proof.Certificates.H28.B28.UNear0
-public import LeanSphincs.Proof.Certificates.H28.B28.UNear1
-public import LeanSphincs.Proof.Certificates.H28.B28.UNear2
-public import LeanSphincs.Proof.Certificates.H28.B28.UNear3
-public import LeanSphincs.Proof.Certificates.H28.B28.UNear4
-public import LeanSphincs.Proof.Certificates.H28.B28.UP1_0
 public import LeanSphincs.Proof.Checkers.Basic
 public import LeanSphincs.Proof.Checkers.Covers
 public import LeanSphincs.Proof.Checkers.Levels
@@ -377,9 +326,8 @@ public import LeanSphincs.Scheme.Spec
 # The security proof of leanSPHINCS
 
 The scheme with typed keys and signatures over a `Params` (`LeanSphincs/Proof/Generic/`), its
-security in the random-oracle model for the two profiles' keys (`LeanSphincs/Proof/Rom/`), carried to
-the random-permutation model (`leanSphincs.Rpm.standardUsers`, `leanSphincs.Rpm.automatedUsers`),
-and the scheme on bytes over the permutation (`LeanSphincs/Scheme/Spec.lean`), equal to the typed one
+security in the random-oracle model for the pruned key (`LeanSphincs/Proof/Rom/`), carried to the
+random-permutation model (`leanSphincs.Rpm.standardUsers`), and the scheme on bytes over the permutation (`LeanSphincs/Scheme/Spec.lean`), equal to the typed one
 in the byte encoding (`LeanSphincs/Proof/Spec/`). The model's oracles are `common`'s
 (`LeanSphincs/Model/RandomPermutationModel.lean`). `Sphincs.lean` proves the statement from it. This
 file imports every module.
