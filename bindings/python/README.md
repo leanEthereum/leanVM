@@ -10,7 +10,7 @@ pip install py-lean-pq==0.22.0
 ```
 <!-- x-release-please-end -->
 
-Python 3.11 or newer. Wheels for Linux x86_64 and aarch64 (glibc, musl), macOS arm64 and Windows x86_64; x86_64 needs AVX2 and PCLMULQDQ.
+Python 3.11 or newer. Wheels for Linux x86_64 and aarch64 (glibc, musl), macOS arm64, and Windows x86_64 and arm64; x86_64 needs AVX2 and PCLMULQDQ.
 
 ## Sign and verify
 

@@ -16,6 +16,7 @@ env:
     3.12
     3.13
     3.14
+    3.15
 
 permissions:
   contents: read
@@ -38,6 +39,12 @@ jobs:
           # x86_64-pc-windows-msvc; bindings/.cargo/config.toml links the C runtime statically.
           - runner: windows-latest
             target: x64
+            python_arch: x64
+          # aarch64-pc-windows-msvc; bindings/.cargo/config.toml enables AES (PMULL) and links the C
+          # runtime statically.
+          - runner: windows-11-arm
+            target: aarch64
+            python_arch: arm64
     steps:
       - uses: actions/checkout@v4
       - name: Stage Python license notices
@@ -50,6 +57,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSIONS }}
+          architecture: ${{ matrix.platform.python_arch }}
       - name: Build wheels
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
@@ -138,16 +146,23 @@ jobs:
           name: wheels-sdist
           path: dist/*.tar.gz
 
-  # Installs the Windows wheels into a fresh virtualenv straight from the build artifact (no index,
+  # Installs the Windows wheels into a fresh virtualenv straight from the build artifacts (no index,
   # no source builds) and signs, verifies and aggregates through them before anything is published.
   windows-wheel-test:
-    name: windows-latest / py${{ matrix.python }} wheel
+    name: ${{ matrix.platform.runner }} / py${{ matrix.python }} wheel
     needs: build
-    runs-on: windows-latest
+    runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
       matrix:
-        # Every interpreter --find-interpreter builds a Windows wheel for (the runner image adds 3.15).
+        platform:
+          - runner: windows-latest
+            python_arch: x64
+            python_platform: win-amd64
+          - runner: windows-11-arm
+            python_arch: arm64
+            python_platform: win-arm64
+        # Every interpreter --find-interpreter builds a Windows wheel for.
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     defaults:
       run:
@@ -156,11 +171,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: wheels-windows-latest-x64
           path: dist
+          pattern: wheels-windows-*
+          merge-multiple: true
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.platform.python_arch }}
       - name: Check the extensions load without the Visual C++ runtime
         run: |
           # One matrix row per wheel, so a wheel for an interpreter missing from the matrix fails here.
@@ -178,7 +195,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           python="$(cygpath -u "$RUNNER_TEMP")/venv/Scripts/python"
-          "$python" -c "import pathlib, sys, py_lean_pq; print(py_lean_pq.__file__); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix)"
+          "$python" -c "import pathlib, sys, sysconfig, py_lean_pq; print(py_lean_pq.__file__, sysconfig.get_platform()); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix); assert sysconfig.get_platform() == '${{ matrix.platform.python_platform }}'"
           "$python" -m pytest "$GITHUB_WORKSPACE/bindings/python/tests/test_lean_pq.py" -v
 
   publish:

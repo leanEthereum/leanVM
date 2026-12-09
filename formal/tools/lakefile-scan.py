@@ -13,8 +13,8 @@ Fails, listing each hit, on:
 * in a project's `lakefile.toml`, read as TOML (escapes decoded, dotted keys split), any `debug` option
   (`debug.skipKernelTC` and the others): a key `debug`, a key or a string that contains `debug.` or
   `skipKernelTC` (`[leanOptions]`, a library's `leanOptions`, `moreLeanArgs = ["-Ddebug.skipKernelTC=true"]`);
-  and any key `moreLeanArgs`, `weakLeanArgs`, `plugins` or `dynlibs`, which load native code into Lean, or
-  `packagesDir`.
+  and any key `moreLeanArgs`, `weakLeanArgs`, `moreServerOptions`, `plugins` or `dynlibs`, which pass
+  arguments to `lean` or load native code into it, or `packagesDir` (compared without case, `-` or `_`).
 * in `FORMAL_DIR/Statement/lakefile.toml`, any key but `name`, `version`, `defaultTargets`,
   `leanOptions` and one `lean_lib` (`name = "Statement"`, `srcDir = ".."`, `globs`): no `require` in
   any spelling TOML accepts, no other library, roots, arguments, plugins or native libraries; `leanOptions`
@@ -26,18 +26,25 @@ Fails, listing each hit, on:
   and in its `lake-manifest.json`, a package.
 * in every other project's `lakefile.toml`, a library root or glob (a library's name, without `roots`) or
   an executable's root outside the project's own module prefixes (`PREFIXES`), which shadows a module
-  of the statement or of another project; in `common`, `lean_xmss`, `lean_sphincs`, `lean_da` and
-  `lean_vm`, a `statement` requirement other than exactly `{ name = "statement", path = "../Statement" }`,
-  or none; and in every project, a requirement by `path`, `source` or `copy` other than exactly
+  of the statement or of another project; in `common`, `lean_xmss`, `lean_sphincs`, `lean_da`, `lean_vm`
+  and `lean_sig_asm` (`PROOF_PROJECTS`), a `statement` requirement other than exactly
+  `{ name = "statement", path = "../Statement" }`, or none; and in every project, a requirement by
+  `path`, `source` or `copy` other than exactly
   `{ name = N, path = "../P" }`, `P` a sibling project and `N` its package's name, or a `git` requirement
-  under a sibling's name.
+  under a sibling's name; a requirement by neither `path` nor `git` (Reservoir's), or a `git` one whose
+  `rev` is not a 40-digit commit hash or a release tag (`v4.36.0`, `v4.36.0-rc1`): any other `rev` is a
+  branch, which moves.
+* the lakefile of the checkout of each package in `SCANNED_PACKAGES` that a project requires
+  (`FORMAL_DIR/<project>/.lake/packages/<name>/`), when Lake has fetched it, by the rules of a project's
+  `lakefile.toml` above (a Lean one is a hit): the proofs import its modules, so its options reach the
+  kernel's input.
 * in a project's `lake-manifest.json`, which is what Lake materializes path dependencies from (it does not
   check an entry's `dir` against the lakefile's `path`, and it reads the entry's `configFile`): a
   `packagesDir` other than `.lake/packages`; a package listed twice; a `path` entry that is not a sibling
   project `../P` under its package's name, with `configFile = "lakefile.toml"`,
-  `manifestFile = "lake-manifest.json"` and no `copy`; a `git` entry under a sibling's name; in the five
-  proof projects, no `statement` entry. And a `.lake/package-overrides.json` in a project, whose entries
-  Lake prefers to the manifest's.
+  `manifestFile = "lake-manifest.json"` and no `copy`; a `git` entry under a sibling's name; in the
+  projects of `PROOF_PROJECTS`, no `statement` entry. And a `.lake/package-overrides.json` in a
+  project, whose entries Lake prefers to the manifest's.
 * a `lean-toolchain` (`FORMAL_DIR` and each project's) that is not an official `leanprover/lean4:vX`
   release, or differs from the first one, or a project without one.
 
@@ -52,12 +59,20 @@ import sys
 import tomllib
 
 TEXT = re.compile(r"skipKernelTC|debug\.")
-# Keys that load native code into Lean, or move the fetched packages.
-KEYS = {"debug", "moreLeanArgs", "weakLeanArgs", "plugins", "dynlibs", "packagesDir"}
+# Keys that pass arguments to `lean` or load native code into it, or move the fetched packages, by `normal`.
+KEYS = {"debug", "moreleanargs", "weakleanargs", "moreserveroptions", "plugins", "dynlibs", "packagesdir"}
+COMMIT = re.compile(r"[0-9a-f]{40}")
+RELEASE = re.compile(r"v\d+\.\d+\.\d+(?:-rc\d+)?")
+# Packages, by their `require` name, whose fetched lakefiles are scanned too.
+SCANNED_PACKAGES = {"Kraken"}
+
+
+def normal(key: str) -> str:
+    return key.replace("-", "").replace("_", "").lower()
 
 
 def forbidden(s: str, key: bool) -> bool:
-    return bool(TEXT.search(s)) or (key and s in KEYS)
+    return bool(TEXT.search(s)) or (key and normal(s) in KEYS)
 
 
 def walk(value, path: str, hits: list[str]) -> None:
@@ -78,7 +93,7 @@ STATEMENT_KEYS = {"name", "version", "defaultTargets", "leanOptions", "lean_lib"
 STATEMENT_LIB_KEYS = {"name", "srcDir", "globs"}
 STATEMENT_OPTIONS = {"warningAsError": True, "autoImplicit": False, "relaxedAutoImplicit": False,
                      "pp": {"unicode": {"fun": True}}}
-PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm")
+PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "lean_sig_asm")
 # Each project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {
     "common": ("Common",),
@@ -87,6 +102,8 @@ PREFIXES = {
     "lean_sphincs": ("Sphincs", "FORS"),
     "lean_da": ("PqDas", "LeanDa"),
     "lean_vm": ("LeanVM", "LeanVMTests"),
+    "elf": ("Elf", "RustcIngest"),
+    "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64"),
 }
 GLOB = re.compile(r"Statement(\.\w+)+(\.\+)?", re.ASCII)
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")
@@ -161,9 +178,19 @@ def module_hits(project: str, doc: dict) -> list[str]:
     return hits
 
 
+def pin_hits(r: dict) -> list[str]:
+    """Why the requirement `r`, by neither `path` nor `source`, does not pin its source, if it does not."""
+    rev = r.get("rev")
+    if "git" not in r:
+        return [f"it requires {r!r} by neither a `path` nor a `git` repository"]
+    if not (isinstance(rev, str) and (COMMIT.fullmatch(rev) or RELEASE.fullmatch(rev))):
+        return [f"`require` {r.get('name')!r} has `rev` {rev!r}, neither a 40-digit commit hash nor a release tag"]
+    return []
+
+
 def require_hits(project: str, doc: dict, siblings: dict[str, str]) -> list[str]:
     """Every requirement by path is a sibling project under its package's name; none by git takes a
-    sibling's name."""
+    sibling's name, and each pins its commit."""
     hits = []
     names = {n for n in siblings.values() if isinstance(n, str)}
     for r in as_list(doc.get("require", [])):
@@ -175,6 +202,34 @@ def require_hits(project: str, doc: dict, siblings: dict[str, str]) -> list[str]
                 hits.append(f"it requires {r!r}, not exactly a sibling `{{ name = N, path = \"../P\" }}`")
         elif bare(r.get("name")) in names or str(r.get("name", "")).strip() in names:
             hits.append(f"it requires {r!r} under a sibling's name, not by path")
+        else:
+            hits += pin_hits(r)
+    return hits
+
+
+def package_hits(formal: str, project: str, doc: dict) -> list[str]:
+    """The fetched lakefiles of the packages in `SCANNED_PACKAGES` that the project requires."""
+    hits = []
+    for r in as_list(doc.get("require", [])):
+        if not (isinstance(r, dict) and r.get("name") in SCANNED_PACKAGES):
+            continue
+        pkg = os.path.join(formal, project, ".lake", "packages", r["name"])
+        if os.path.exists(os.path.join(pkg, "lakefile.lean")):
+            hits.append(f"{os.path.join(pkg, 'lakefile.lean')}: a scanned package's lakefile is TOML, not Lean")
+        path = os.path.join(pkg, CONFIG_FILE)
+        if not os.path.exists(path):
+            continue
+        with open(path, "rb") as f:
+            try:
+                pdoc = tomllib.load(f)
+            except tomllib.TOMLDecodeError as e:
+                hits.append(f"{path}: not TOML: {e}")
+                continue
+        found = []
+        walk(pdoc, "", found)
+        for q in as_list(pdoc.get("require", [])):
+            found += pin_hits(q) if isinstance(q, dict) and not {"path", "source"} & set(q) else []
+        hits += [f"{path}: {h}" for h in found]
     return hits
 
 
@@ -307,6 +362,7 @@ def scan(formal: str) -> list[str]:
         else:
             hits += [f"{path}: {h}" for h in proof_project_hits(project, doc) + module_hits(project, doc)]
         hits += [f"{path}: {h}" for h in require_hits(project, doc, siblings)]
+        hits += package_hits(formal, project, doc)
         hits += manifest_hits(formal, project, doc, siblings)
     if os.path.exists(os.path.join(formal, "Statement.lean")):
         hits.append(f"{os.path.join(formal, 'Statement.lean')}: the statement's library builds it as `Statement`")

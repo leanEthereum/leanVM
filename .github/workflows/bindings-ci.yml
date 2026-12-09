@@ -36,6 +36,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
+# request, and evicts main's. `setup-zig` restores only if it also saves, so a pull request runs without the Zig cache.
 jobs:
   rust:
     name: Rust
@@ -53,6 +55,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
         run: cargo fmt --all --check
@@ -94,10 +97,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15]
         python: ["3.11", "3.12", "3.13", "3.14"]
-        # One Windows row keeps CI affordable; the release workflow tests every Windows wheel.
+        # One row per Windows architecture keeps CI affordable; the release workflow tests every Windows wheel.
         include:
           - os: windows-latest
             python: "3.14"
+            python_arch: x64
+          - os: windows-11-arm
+            python: "3.14"
+            python_arch: arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +116,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.python_arch }}
 
       - uses: astral-sh/setup-uv@v7
 
@@ -119,6 +127,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # uv builds the extension (in release, pyproject.toml's [tool.maturin]) into its virtualenv.
       - name: Run tests
@@ -147,6 +156,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -185,6 +195,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -211,6 +222,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test .NET bindings
         run: dotnet test bindings/dotnet/Ethereum.LeanPq.slnx -c Release
@@ -245,6 +257,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test .NET bindings
         run: dotnet test bindings/dotnet/Ethereum.LeanPq.slnx -c Release
@@ -274,6 +287,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build and test Node bindings
         run: |
@@ -340,6 +354,7 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
+          use-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-zigbuild
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
@@ -350,6 +365,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Stage static native bridge
         run: sh bindings/native/scripts/stage-static.sh ${{ matrix.platform.target }} native/${{ matrix.platform.bundle_dir }}
@@ -393,6 +409,7 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+          use-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test Zig bindings
         run: zig build test -Dnative-dir="$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}"
@@ -512,6 +529,7 @@ jobs:
         uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
+          use-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test Go bindings
         run: ${{ matrix.platform.go_test_command }}

@@ -1,0 +1,108 @@
+name = "lean-sig-asm"
+version = "0.1.0"
+defaultTargets = [
+  "Native",
+  "NativeRustc",
+  "NativeRustcArm",
+  "NativeRustcX64",
+  "NativeRustcArmCode",
+  "NativeRustcX64Code",
+]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+
+[[require]]
+name = "elf"
+path = "../elf"
+
+[[require]]
+name = "statement"
+path = "../Statement"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/kevaundray/kraken"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[input_file]]
+name = "rustcArmInputs"
+path = "rustc/asm/signatures-aarch64.s"
+
+[[input_file]]
+name = "rustcX64Inputs"
+path = "rustc/asm/signatures-x86_64.s"
+
+# Shared byte, codec, and Keccak model facts (scheme-independent).
+[[lean_lib]]
+name = "Native"
+globs = ["Native.+"]
+
+[[lean_lib]]
+name = "NativeRustc"
+globs = ["NativeRustc.+"]
+
+# Shared x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
+# `Hasher::finalize`) and short-input Keccak helpers, built on `formal/elf`.
+[[lean_lib]]
+name = "NativeRustcArm"
+globs = [
+  "NativeRustcArm",
+  "NativeRustcArm.Callees",
+  "NativeRustcArm.Hasher.+",
+  "NativeRustcArm.InlineTh.+",
+  "NativeRustcArm.KeccakF.+",
+  "NativeRustcArm.Mem.+",
+  "NativeRustcArm.Rodata",
+  "NativeRustcArm.Rodata.+",
+  "NativeRustcArm.Spec.+",
+  "NativeRustcArm.Sym.Test.Keccak",
+]
+
+[[lean_lib]]
+name = "NativeRustcX64"
+globs = [
+  "NativeRustcX64",
+  "NativeRustcX64.Callees",
+  "NativeRustcX64.Hasher.+",
+  "NativeRustcX64.InlineTh.+",
+  "NativeRustcX64.KeccakF.+",
+  "NativeRustcX64.Mem.+",
+  "NativeRustcX64.Mem",
+  "NativeRustcX64.Rodata",
+  "NativeRustcX64.Rodata.+",
+  "NativeRustcX64.Spec.+",
+  "NativeRustcX64.Sym.Test.Keccak",
+]
+
+[[lean_lib]]
+name = "NativeRustcArmCode"
+roots = ["NativeRustcArm.Code"]
+globs = ["NativeRustcArm.Code.*"]
+needs = ["@/rustcArmInputs"]
+
+[[lean_lib]]
+name = "NativeRustcX64Code"
+roots = ["NativeRustcX64.Code"]
+globs = ["NativeRustcX64.Code.*"]
+needs = ["@/rustcX64Inputs"]
+
+[[lean_exe]]
+name = "print-rustc-code-arm"
+root = "PrintRustcCodeArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "print-rustc-code-x64"
+root = "PrintRustcCodeX64"
+srcDir = "cli"
