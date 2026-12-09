@@ -9,7 +9,7 @@
 //!     one-time     WOTS+C: w = 16, v = 36 chains, digit sum T = 340
 //!     hypertree    three layers of WOTS+C trees, heights 5, 5 and 18 from the bottom,
 //!                  sign the FORS key up to the public key
-//!     profile      standard: the signer keeps the first 2^10 leaves of the top tree
+//!     kept         the first 2^10 leaves of the top tree, surrogates above them
 //!     limit        at most 340,000 messages per key
 //!     verify       829 Keccak permutations
 //! ```
@@ -18,19 +18,17 @@
 //! signatures.
 //!
 //! - The secret key is one 32-byte seed, all of the key.
-//! - Keys use the standard profile, `lean_sphincs::Profile::Standard`, which enters the key
-//!   derivation: the same seed gives another public key under another profile.
 //! - Key generation builds the kept part of the top tree, its first `2^10` one-time keys, about
-//!   565 thousand Keccak permutations, and the key keeps it.
-//! - Signing searches a randomizer whose index lands in the kept part, then builds the FORS
-//!   instance and the two lower trees.
+//!   565 thousand Keccak permutations, to get the public key.
+//! - Signing builds the kept part again, searches a randomizer whose index lands in it, then
+//!   builds the FORS instance and the two lower trees.
 
 use std::fmt;
 
 use lean_sphincs::{
-    key_gen, sign as sphincs_sign, LeanSphincsExpandedSecretKey, LeanSphincsPublicKey,
-    LeanSphincsSignature, Profile, SecretKey as UpstreamSecretKey, PUB_KEY_SIZE,
-    SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    key_gen, sign as sphincs_sign, LeanSphincsPublicKey, LeanSphincsSignature,
+    SecretKey as UpstreamSecretKey, PUB_KEY_SIZE, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN,
+    SIGNATURE_LIMIT as UPSTREAM_SIGNATURE_LIMIT, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
@@ -52,6 +50,9 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 ///     total           5646
 /// ```
 pub const SIGNATURE_LEN: usize = SIG_SIZE;
+
+/// The most messages a key may sign.
+pub const SIGNATURE_LIMIT: u64 = UPSTREAM_SIGNATURE_LIMIT;
 
 /// The seed a key is derived from.
 pub type Seed = [u8; SEED_LEN];
@@ -112,18 +113,14 @@ impl PublicKey {
     }
 }
 
-/// The profile of every key: the standard one, which signs at most 340,000 messages.
-const PROFILE: Profile = Profile::Standard;
-
-/// A leanSPHINCS secret key, under the standard profile.
+/// A leanSPHINCS secret key.
 ///
 /// Its memory is not zeroized on drop.
 pub struct SecretKey {
     /// The seed, all of the key.
     seed: Seed,
-    /// The seed's key under [`PROFILE`], kept because building it hashes the kept part of the
-    /// top tree.
-    key: LeanSphincsExpandedSecretKey,
+    /// The public key, kept because rebuilding it builds the kept part of the top tree.
+    public_key: LeanSphincsPublicKey,
 }
 
 impl SecretKey {
@@ -137,14 +134,14 @@ impl SecretKey {
         Self::from_seed(crate::random_seed())
     }
 
-    /// Derives a key from its seed, deterministically, under the standard profile.
+    /// Derives a key from its seed, deterministically.
     ///
     /// The seed is the whole secret. This builds the kept part of the top tree, its first `2^10`
     /// one-time keys, about 565 thousand Keccak permutations, on one thread.
     #[must_use]
     pub fn from_seed(seed: Seed) -> Self {
-        let (key, _) = key_gen(&seed, PROFILE);
-        Self { seed, key }
+        let public_key = key_gen(&seed);
+        Self { seed, public_key }
     }
 
     /// Decodes a key from its 32-byte seed.
@@ -172,13 +169,14 @@ impl SecretKey {
     /// Returns the key's public key.
     #[must_use]
     pub fn public_key(&self) -> PublicKey {
-        PublicKey(self.key.public_key())
+        PublicKey(self.public_key)
     }
 
     /// Signs a message.
     ///
     /// Signing is deterministic: the randomizer derives from the seed and the message. A key
-    /// signs at most 340,000 messages.
+    /// signs at most [`SIGNATURE_LIMIT`] messages. Each call builds the kept part of the top tree
+    /// again, about 565 thousand Keccak permutations, before the signature's own.
     ///
     /// # Panics
     ///
@@ -187,7 +185,7 @@ impl SecretKey {
     /// `2^-1000`.
     #[must_use]
     pub fn sign(&self, message: &Message) -> Signature {
-        Signature(sphincs_sign(&self.key, message))
+        Signature(sphincs_sign(&self.seed, message))
     }
 }
 
