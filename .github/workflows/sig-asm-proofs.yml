@@ -141,33 +141,17 @@ jobs:
       - name: Check the axiom footprint of the leanSPHINCS end theorems and the witnesses
         working-directory: formal/lean_sig_asm
         run: |
-          {
-            echo 'import SphincsAsm.X64'
-            echo 'import SphincsAsm.Witness.X64'
-            echo '#print axioms SphincsAsm.X64.theorems_hold'
-            echo '#print axioms SphincsAsm.X64.linkedElfVerifyConfined'
-            echo '#print axioms SphincsAsm.X64.verifyConfined_iff_verifyCorrect'
-            echo '#print axioms NativeRustcX64.SphincsVerifier.verify_correct'
-            echo '#print axioms NativeRustcX64.SphincsVerifier.verify_confined'
-            echo '#print axioms SphincsAsm.Witness.X64.hypotheses_hold_together'
-          } > "$RUNNER_TEMP/axioms_x64.lean"
-          lake env lean "$RUNNER_TEMP/axioms_x64.lean" | tee "$RUNNER_TEMP/axioms_x64.txt"
-          for t in SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct NativeRustcX64.SphincsVerifier.verify_confined SphincsAsm.Witness.X64.hypotheses_hold_together; do
-            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
-          done
-          {
-            echo 'import SphincsAsm.Arm'
-            echo 'import SphincsAsm.Witness.Arm'
-            echo '#print axioms SphincsAsm.Arm.theorems_hold'
-            echo '#print axioms SphincsAsm.Arm.linkedElfVerifyConfined'
-            echo '#print axioms SphincsAsm.Arm.verifyConfined_iff_verifyCorrect'
-            echo '#print axioms NativeRustcArm.SphincsVerifier.verify_correct'
-            echo '#print axioms NativeRustcArm.SphincsVerifier.verify_confined'
-            echo '#print axioms SphincsAsm.Witness.Arm.hypotheses_hold_together'
-          } > "$RUNNER_TEMP/axioms_arm.lean"
-          lake env lean "$RUNNER_TEMP/axioms_arm.lean" | tee "$RUNNER_TEMP/axioms_arm.txt"
-          for t in SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined SphincsAsm.Arm.verifyConfined_iff_verifyCorrect NativeRustcArm.SphincsVerifier.verify_correct NativeRustcArm.SphincsVerifier.verify_confined SphincsAsm.Witness.Arm.hypotheses_hold_together; do
-            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
+          for arch in X64 Arm; do
+            names=(SphincsAsm.$arch.theorems_hold SphincsAsm.$arch.linkedElfVerifyConfined
+              SphincsAsm.$arch.verifyConfined_iff_verifyCorrect NativeRustc$arch.SphincsVerifier.verify_correct
+              NativeRustc$arch.SphincsVerifier.verify_confined SphincsAsm.Witness.$arch.hypotheses_hold_together)
+            out="$RUNNER_TEMP/axioms_${arch,,}"
+            { printf 'import %s\n' SphincsAsm.$arch SphincsAsm.Witness.$arch; printf '#print axioms %s\n' "${names[@]}"; } \
+              > "$out.lean"
+            lake env lean "$out.lean" | tee "$out.txt"
+            for t in "${names[@]}"; do
+              grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
+            done
           done
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
