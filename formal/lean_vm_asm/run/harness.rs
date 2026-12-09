@@ -1,36 +1,28 @@
-//! The rustc verifiers on cases of run/: `harness CASE...`, for x86-64 or AArch64, linked with any of `xmss_verify`,
-//! `sphincs_verify` and `leanvm_verify` (`run/check.sh` builds it: `rustc --cfg xmss --cfg sphincs --cfg vm` with the
-//! assembled objects as link arguments, for `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`).
+//! `leanvm_verify` on cases of run/: `harness [--guard-before|--guard-after] CASE...`, for x86-64 or AArch64, linked
+//! with the assembled verifier (`run/check.sh` builds it with `rustc` for `x86_64-unknown-linux-musl` or
+//! `aarch64-unknown-linux-musl`, the object as a link argument).
 //!
-//! Each case (the format of `reference/src/main.rs`) names its scheme and the expected bit. A signature case carries the
-//! input words: the harness lays out the read-only context as `rustc/xmss.rs` and `rustc/sphincs.rs` require, with
-//! input words from byte 1024. A leanVM case names its bytecode, public input and wire files: the harness lays out
-//! the 12-word read-only context and its areas as `rustc/vm/src/lib.rs` requires, without rounding wire bytes to words.
-//! Each case runs with the payload immediately before or after a guard page; the signature prefix is inaccessible
-//! in the guard-before placement. Read-only inputs and canaries in the other page slack protect the frame.
+//! Each case (the format of `reference/src/vm.rs`) gives the expected bit, the working area's word count
+//! (`native_vm::WORK_WORDS`) and its prepared program, public input and proof files. The harness lays out the 10-word
+//! read-only context and the working area as `rustc/vm/src/lib.rs` requires, without rounding proof bytes to words.
+//! Each area runs with its payload immediately before or after a guard page; canaries fill the other page slack, and
+//! the inputs (context, proof, program) are read-only and checked unchanged after the call.
 //! The harness calls the verifier through a wrapper that checks the callee-saved registers
 //! survive (x86-64: rbx, rbp, r12..r15; AArch64: x19..x29, x30 holding the return address, and sp), checks the guard
 //! bytes (and the inputs the verifier only reads), and prints a line per case: `ok` or `MISMATCH`, the name,
 //! the expected bit and the verifier's result (rax or x0).
 //!
-//! Exit codes: 0 every case agreed, 1 a mismatch, 2 a malformed case or a verifier not linked in, 3 a verifier broke its
-//! contract (a result other than 0 or 1, a callee-saved register changed, a write outside its areas or to an input).
+//! `--vm-preconditions FILE` (`FILE` holding `work N`) runs contexts `leanvm_verify` must reject before reading an
+//! area: an undersized or misaligned working area, a misaligned or null program, a null proof with a nonzero byte
+//! count, a proof byte count of 2^32 and a program word count of 2^32.
+//!
+//! Exit codes: 0 every case agreed, 1 a mismatch, 2 a malformed case, 3 the verifier broke its contract (a result
+//! other than 0 or 1, a callee-saved register changed, a write outside its areas or to an input).
 
 use std::{env, fs, process};
 
 type Verify = unsafe extern "C" fn(*mut u64) -> u64;
 
-#[cfg(xmss)]
-unsafe extern "C" {
-    fn xmss_verify(ctx: *mut u64) -> u64;
-}
-
-#[cfg(sphincs)]
-unsafe extern "C" {
-    fn sphincs_verify(ctx: *mut u64) -> u64;
-}
-
-#[cfg(vm)]
 unsafe extern "C" {
     fn leanvm_verify(ctx: *mut u64) -> u64;
 }
@@ -213,30 +205,8 @@ core::arch::global_asm!(
 
 const GUARD: u8 = 0x5a;
 
-/// The signature wrappers' input offset (`rustc/xmss.rs`, `rustc/sphincs.rs`).
-const SIG_INPUT_BYTES: usize = 1024;
-
-#[cfg(xmss)]
-const XMSS: Option<Verify> = Some(xmss_verify);
-#[cfg(not(xmss))]
-const XMSS: Option<Verify> = None;
-#[cfg(sphincs)]
-const SPHINCS: Option<Verify> = Some(sphincs_verify);
-#[cfg(not(sphincs))]
-const SPHINCS: Option<Verify> = None;
-#[cfg(vm)]
-const VM: Option<Verify> = Some(leanvm_verify);
-#[cfg(not(vm))]
-const VM: Option<Verify> = None;
-
-/// The signature scheme's input words, and its verifier if linked in.
-fn scheme(name: &str) -> Option<(usize, Option<Verify>)> {
-    match name {
-        "xmss" => Some((309, XMSS)),
-        "sphincs" => Some((977, SPHINCS)),
-        _ => None,
-    }
-}
+/// Initialized scratch words, with no reliance on zero-filled memory.
+const JUNK: u64 = 0xa5a5_a5a5_a5a5_a5a5;
 
 const PROT_NONE: i32 = 0;
 const PROT_READ: i32 = 1;
@@ -411,53 +381,8 @@ fn report(path: &str, expect: u64, result: u64, faults: &[String]) -> i32 {
     status
 }
 
-/// A signature case after its header: the verifier and the input words.
-fn sig_case<'a>(name: &str, tokens: &mut impl Iterator<Item = &'a str>) -> Result<(Verify, Vec<u64>), String> {
-    let n: usize = field(tokens, "words")?
-        .parse()
-        .map_err(|_| "bad word count".to_string())?;
-    let (words, verify) = scheme(name).ok_or_else(|| format!("unknown scheme {name}"))?;
-    if n != words {
-        return Err(format!("scheme {name} with {n} words"));
-    }
-    let verify = verify.ok_or_else(|| format!("{name}_verify is not linked in"))?;
-    let input = (0..n)
-        .map(|i| {
-            let w = tokens.next().ok_or_else(|| format!("word {i} missing"))?;
-            u64::from_str_radix(w, 16).map_err(|_| format!("word {i} is not hex"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok((verify, input))
-}
-
-fn run_sig(path: &str, verify: Verify, expect: u64, input: &[u64], placement: Placement) -> i32 {
-    let mut area = Guarded::readonly_words(input, placement);
-    let mut faults = Vec::new();
-    let ctx = area.addr().wrapping_sub(SIG_INPUT_BYTES).cast::<u64>();
-    let result = call(verify, ctx, &mut faults);
-    if !area.guards_intact() {
-        faults.push("a write outside the input".into());
-    }
-    if area.words() != input {
-        faults.push("a write to the input".into());
-    }
-    report(path, expect, result, &faults)
-}
-
-/// The read-only context consumed by `leanvm_verify` (`rustc/vm/src/lib.rs`).
-const VM_CTX_WORDS: usize = 12;
-
-/// Initialized scratch words, with no reliance on zero-filled memory.
-const JUNK: u64 = 0xa5a5_a5a5_a5a5_a5a5;
-
-/// `decoded_words` in `rustc/vm/src/input.rs`: the stream count and elements, then the phases and openings.
-fn vm_decoded_words(l: usize) -> usize {
-    let opening = 1 + 64 + 4 * 32;
-    1 + 2 * (l / 16) + 1 + 8 * (3 + 256 * opening)
-}
-
-/// `WORK_WORDS` in `rustc/vm/src/lib.rs`.
-const VM_WORK_WORDS: usize = 61944;
+/// The context's words (`rustc/vm/src/lib.rs`).
+const CTX_WORDS: usize = 10;
 
 /// Bytes packed little-endian into words, the last word's bytes past the end zero.
 fn le_words(bytes: &[u8]) -> Vec<u64> {
@@ -467,108 +392,88 @@ fn le_words(bytes: &[u8]) -> Vec<u64> {
         .collect()
 }
 
-/// A leanVM case after its header: the bytecode's words, the public input's four words, the wire's bytes.
-fn vm_case<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Result<(Vec<u64>, Vec<u64>, Vec<u8>), String> {
-    let mut read = |key: &str| {
-        let file = field(tokens, key)?;
-        fs::read(file).map_err(|e| format!("{file}: {e}"))
-    };
-    let (bytecode, public, wire) = (read("bytecode")?, read("public")?, read("wire")?);
-    if bytecode.len() % 8 != 0 {
-        return Err("the bytecode is not whole words".into());
-    }
-    if public.len() != 32 {
-        return Err("the public input is not 32 bytes".into());
-    }
-    Ok((le_words(&bytecode), le_words(&public), wire))
+/// The working area's word count, from `work N`.
+fn work_words<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Result<usize, String> {
+    field(tokens, "work")?.parse().map_err(|_| "bad working area word count".to_string())
 }
 
-/// Lays out the 12-word context from `rustc/vm/src/lib.rs`: wire address and byte count (0, 1), bytecode address and
-/// word count (2, 3), public input (4..8), decoded address and word count (8, 9), working address and word count
-/// (10, 11). Inputs are read-only; scratch starts as `JUNK`. Every area has guard pages.
-fn run_vm(path: &str, verify: Verify, expect: u64, bytecode: &[u64], public: &[u64], wire: &[u8], placement: Placement) -> i32 {
-    let mut wire_area = Guarded::readonly(wire, placement);
-    let mut bytecode_area = Guarded::readonly_words(bytecode, placement);
-    let mut decoded = Guarded::scratch(vm_decoded_words(wire.len()), placement);
-    let mut work = Guarded::scratch(VM_WORK_WORDS, placement);
-    let mut words = [JUNK; VM_CTX_WORDS];
-    words[0] = wire_area.addr() as u64;
-    words[1] = wire.len() as u64;
-    words[2] = bytecode_area.addr() as u64;
-    words[3] = bytecode.len() as u64;
-    words[4..8].copy_from_slice(public);
-    words[8] = decoded.addr() as u64;
-    words[9] = decoded.len_words() as u64;
-    words[10] = work.addr() as u64;
-    words[11] = work.len_words() as u64;
-    let mut ctx = Guarded::readonly_words(&words, placement);
-
-    let mut faults = Vec::new();
-    let result = call(verify, ctx.addr().cast::<u64>(), &mut faults);
-    let areas = [
-        ("context", &ctx),
-        ("wire", &wire_area),
-        ("bytecode", &bytecode_area),
-        ("decoded area", &decoded),
-        ("working area", &work),
-    ];
-    for (name, area) in areas {
-        if !area.guards_intact() {
-            faults.push(format!("a write next to the {name}"));
-        }
-    }
-    if wire_area.bytes() != wire {
-        faults.push("a write to the wire".into());
-    }
-    if bytecode_area.words() != bytecode {
-        faults.push("a write to the bytecode".into());
-    }
-    if ctx.words() != words {
-        faults.push("a write to the context".into());
-    }
-    report(path, expect, result, &faults)
+/// A parsed case: the expected bit, the working area's word count, the prepared program's words, the public input's
+/// four words, the proof's bytes.
+struct Case {
+    expect: u64,
+    work: usize,
+    program: Vec<u64>,
+    public: Vec<u64>,
+    proof: Vec<u8>,
 }
 
-/// A parsed case: a signature verifier and its input words, or the leanVM verifier and its bytecode's words, public
-/// input words and wire bytes.
-enum Case {
-    Sig(Verify, Vec<u64>),
-    Vm(Verify, Vec<u64>, Vec<u64>, Vec<u8>),
-}
-
-/// A case's expected bit and inputs.
-fn parse(text: &str) -> Result<(u64, Case), String> {
+fn parse(text: &str) -> Result<Case, String> {
     let mut tokens = text.split_ascii_whitespace();
-    let name = field(&mut tokens, "scheme")?;
     let expect = match field(&mut tokens, "expect")? {
         "0" => 0,
         "1" => 1,
         e => return Err(format!("expect {e}, not 0 or 1")),
     };
-    let case = if name == "vm" {
-        let verify = VM.ok_or("leanvm_verify is not linked in")?;
-        let (bytecode, public, wire) = vm_case(&mut tokens)?;
-        Case::Vm(verify, bytecode, public, wire)
-    } else {
-        let (verify, input) = sig_case(name, &mut tokens)?;
-        Case::Sig(verify, input)
+    let work = work_words(&mut tokens)?;
+    let mut read = |key: &str| {
+        let file = field(&mut tokens, key)?;
+        fs::read(file).map_err(|e| format!("{file}: {e}"))
     };
+    let (program, public, proof) = (read("program")?, read("public")?, read("proof")?);
+    if program.len() % 8 != 0 {
+        return Err("the program is not whole words".into());
+    }
+    if public.len() != 32 {
+        return Err("the public input is not 32 bytes".into());
+    }
     if tokens.next().is_some() {
         return Err("text after the case".to_string());
     }
-    Ok((expect, case))
+    Ok(Case { expect, work, program: le_words(&program), public: le_words(&public), proof })
+}
+
+/// Lays out the context of `rustc/vm/src/lib.rs`: proof address and byte count (0, 1), prepared program address and
+/// word count (2, 3), public input (4..8), working area address and word count (8, 9), with `adjust` applied to it,
+/// calls `leanvm_verify` and checks the guards and the inputs. Inputs are read-only; the working area starts as
+/// `JUNK`. Every area has guard pages.
+fn run_context(name: &str, expect: u64, case: &Case, placement: Placement, adjust: impl FnOnce(&mut [u64; CTX_WORDS])) -> i32 {
+    let mut proof_area = Guarded::readonly(&case.proof, placement);
+    let mut program_area = Guarded::readonly_words(&case.program, placement);
+    let mut work = Guarded::scratch(case.work, placement);
+    let mut words = [JUNK; CTX_WORDS];
+    words[0] = proof_area.addr() as u64;
+    words[1] = case.proof.len() as u64;
+    words[2] = program_area.addr() as u64;
+    words[3] = case.program.len() as u64;
+    words[4..8].copy_from_slice(&case.public);
+    words[8] = work.addr() as u64;
+    words[9] = work.len_words() as u64;
+    adjust(&mut words);
+    let mut ctx = Guarded::readonly_words(&words, placement);
+
+    let mut faults = Vec::new();
+    let result = call(leanvm_verify, ctx.addr().cast::<u64>(), &mut faults);
+    for (area_name, area) in [("context", &ctx), ("proof", &proof_area), ("program", &program_area), ("working area", &work)] {
+        if !area.guards_intact() {
+            faults.push(format!("a write next to the {area_name}"));
+        }
+    }
+    if proof_area.bytes() != case.proof {
+        faults.push("a write to the proof".into());
+    }
+    if program_area.words() != case.program {
+        faults.push("a write to the program".into());
+    }
+    if ctx.words() != words {
+        faults.push("a write to the context".into());
+    }
+    report(name, expect, result, &faults)
 }
 
 /// Runs one case: 0 it agreed, else the exit code.
 fn run(path: &str, placement: Placement) -> i32 {
-    match fs::read_to_string(path)
-        .map_err(|e| e.to_string())
-        .and_then(|text| parse(&text))
-    {
-        Ok((expect, Case::Sig(verify, input))) => run_sig(path, verify, expect, &input, placement),
-        Ok((expect, Case::Vm(verify, bytecode, public, wire))) => {
-            run_vm(path, verify, expect, &bytecode, &public, &wire, placement)
-        }
+    match fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|text| parse(&text)) {
+        Ok(case) => run_context(path, case.expect, &case, placement, |_| {}),
         Err(e) => {
             eprintln!("harness: {path}: {e}");
             2
@@ -576,79 +481,79 @@ fn run(path: &str, placement: Placement) -> i32 {
     }
 }
 
-/// Defensive context-precondition checks for the rustc-compiled `leanvm_verify` (`rustc/vm/src/lib.rs`).
-fn run_vm_preconditions(placement: Placement) -> i32 {
-    let Some(verify) = VM else {
-        eprintln!("harness: leanvm_verify is not linked in");
-        return 2;
+/// The contexts `leanvm_verify` must reject before reading an area, each expected to return 0. The working area's
+/// word count is the one in `path`.
+fn run_preconditions(path: &str, placement: Placement) -> i32 {
+    let work = match fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|text| {
+        let mut tokens = text.split_ascii_whitespace();
+        work_words(&mut tokens)
+    }) {
+        Ok(work) => work,
+        Err(e) => {
+            eprintln!("harness: {path}: {e}");
+            return 2;
+        }
     };
     let names = [
-        "l-ge-2p32", "n-gt-bcSmall", "dec-undersized", "work-undersized",
-        "dec-null", "dec-unaligned", "work-null", "work-unaligned",
-        "bc-null-nonzero-n", "bc-unaligned-nonzero-n", "wire-null-nonzero-l",
-        "bc-empty", "bc-non-pow2",
+        "work-undersized",
+        "work-unaligned",
+        "program-null",
+        "program-unaligned",
+        "proof-null-nonzero-bytes",
+        "proof-bytes-2p32",
+        "program-words-2p32",
     ];
     let mut worst = 0;
     for name in names {
-        let wire = [0u8; 8];
-        let bytecode = vec![0u64; match name { "bc-empty" => 0, "bc-non-pow2" => 24, _ => 16 }];
-        let mut wire_area = Guarded::readonly(&wire, placement);
-        let mut bc_area = Guarded::readonly_words(&bytecode, placement);
-        let mut dec_area = Guarded::scratch(vm_decoded_words(wire.len()) - usize::from(name == "dec-undersized"), placement);
-        let mut work_area = Guarded::scratch(VM_WORK_WORDS - usize::from(name == "work-undersized"), placement);
-        let mut header = [
-            wire_area.addr() as u64, wire.len() as u64,
-            bc_area.addr() as u64, bytecode.len() as u64,
-            0, 0, 0, 0,
-            dec_area.addr() as u64, dec_area.len_words() as u64,
-            work_area.addr() as u64, work_area.len_words() as u64,
-        ];
-        match name {
-            "l-ge-2p32" => header[1] = 1u64 << 32,
-            "n-gt-bcSmall" => header[3] = ((1u64 << 32) - 10) / 8 + 1,
-            "dec-null" => header[8] = 0,
-            "dec-unaligned" => header[8] += 1,
-            "work-null" => header[10] = 0,
-            "work-unaligned" => header[10] += 1,
-            "bc-null-nonzero-n" => header[2] = 0,
-            "bc-unaligned-nonzero-n" => header[2] += 1,
-            "wire-null-nonzero-l" => header[0] = 0,
+        let case = Case {
+            expect: 0,
+            work: work - usize::from(name == "work-undersized"),
+            program: vec![0; 16],
+            public: vec![0; 4],
+            proof: vec![0; 64],
+        };
+        let adjust = |c: &mut [u64; CTX_WORDS]| match name {
+            "work-unaligned" => c[8] += 1,
+            "program-null" => c[2] = 0,
+            "program-unaligned" => c[2] += 1,
+            "proof-null-nonzero-bytes" => c[0] = 0,
+            "proof-bytes-2p32" => c[1] = 1 << 32,
+            "program-words-2p32" => c[3] = 1 << 32,
             _ => {}
-        }
-        let mut ctx = Guarded::readonly_words(&header, placement);
-        let mut faults = Vec::new();
-        let result = call(verify, ctx.addr().cast::<u64>(), &mut faults);
-        for (area_name, area) in [
-            ("context", &ctx), ("wire", &wire_area), ("bytecode", &bc_area),
-            ("decoded area", &dec_area), ("working area", &work_area),
-        ] {
-            if !area.guards_intact() {
-                faults.push(format!("a write next to the {area_name}"));
-            }
-        }
-        if ctx.words() != header || wire_area.bytes() != wire || bc_area.words() != bytecode {
-            faults.push("a write to an input".into());
-        }
-        worst = worst.max(report(&format!("vm_precondition_{name}"), 0, result, &faults));
+        };
+        worst = worst.max(run_context(&format!("vm_precondition_{name}"), 0, &case, placement, adjust));
     }
     worst
 }
 
 fn main() {
-    let mut cases: Vec<String> = env::args().skip(1).collect();
-    let placement = match cases.first().map(String::as_str) {
-        Some("--guard-before") => { cases.remove(0); Placement::Before }
-        Some("--guard-after") => { cases.remove(0); Placement::After }
+    let mut args: Vec<String> = env::args().skip(1).collect();
+    let placement = match args.first().map(String::as_str) {
+        Some("--guard-before") => {
+            args.remove(0);
+            Placement::Before
+        }
+        Some("--guard-after") => {
+            args.remove(0);
+            Placement::After
+        }
         _ => Placement::After,
     };
-    if cases.is_empty() {
-        eprintln!("usage: harness [--guard-before|--guard-after] [--vm-preconditions] CASE...");
+    if args.is_empty() {
+        eprintln!("usage: harness [--guard-before|--guard-after] [--vm-preconditions FILE] CASE...");
         process::exit(2);
     }
     let mut worst = 0;
-    for arg in &cases {
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
         let rc = if arg == "--vm-preconditions" {
-            run_vm_preconditions(placement)
+            match args.next() {
+                Some(file) => run_preconditions(file, placement),
+                None => {
+                    eprintln!("harness: --vm-preconditions needs a file");
+                    2
+                }
+            }
         } else {
             run(arg, placement)
         };

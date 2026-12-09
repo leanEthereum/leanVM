@@ -85,13 +85,14 @@ pub fn level_shape(message_log_before: usize, level: &Level, width: u64) -> (u64
     ((message_log_before.saturating_sub(level.fold) + level.log_inv_rate) as u64, width)
 }
 
-/// **`commitStack`**: the stack's root, read at level `0`'s shape.
+/// **`commitStack`**: the stack's root, read at level `0`'s shape, its leaves' rows the `lanes` the
+/// commitment encodes.
 #[inline(never)]
-pub fn commit_stack(t: &mut TState, log_n: usize, log_inv_rate: usize) -> Option<()> {
+pub fn commit_stack(t: &mut TState, log_n: usize, lanes: usize, log_inv_rate: usize) -> Option<()> {
     let (levels, n) = ladder(log_n, log_inv_rate)?;
     let level = levels.get(..n)?.first()?;
     let (height, width) = level_shape(log_n, level, 1u64 << level.fold);
-    t.read_commitment(height, width)
+    t.read_commitment(height, width, lanes as u64)
 }
 
 /// **`readOod`**: the stack commitment's out-of-domain claim, into `out`.

@@ -5,6 +5,7 @@
 use crate::data::{FORMS, GLOBAL_COLUMN_BASES, KECCAK_OUTPUT, KECCAK_SLOT, PADDING, TABLES, TERMS, TUPLES};
 use crate::field::{EW, ONE, ZERO, eq_eval_fn, selector_point, shr};
 use crate::transcript::{TState, require};
+use crate::whir::INITIAL_FOLD;
 
 /// A run of a constant array: its first index and length.
 #[derive(Clone, Copy)]
@@ -296,6 +297,7 @@ pub struct LayoutW {
     pub log_memory: usize,
     pub log_bytecode: usize,
     pub stack_log: usize,
+    pub stack_lanes: usize,
     pub table_log_heights: [usize; N_TABLES],
     pub rows: [u64; N_TABLES],
     pub placements: [PlacementAt; COLUMN_COUNT],
@@ -340,9 +342,14 @@ fn column_kappas(log_memory: usize, log_bytecode: usize, heights: &[usize; N_TAB
 }
 
 /// `placementsOf`: the committed columns stacked, a column with a `q_keccak` slot inside
-/// `q_keccak`'s block, an output lane nowhere; and the stack's log-size.
+/// `q_keccak`'s block, an output lane nowhere; the stack's log-size, and the level-0 lanes its
+/// commitment encodes (`committedLanes`): lane `l` holds the words from
+/// `l·2^(stackLog − initialFold)`, and the lanes past the placed words are zero.
 #[inline(never)]
-fn placements_of(kappas: &[usize; COLUMN_COUNT], placements: &mut [PlacementAt; COLUMN_COUNT]) -> Option<usize> {
+fn placements_of(
+    kappas: &[usize; COLUMN_COUNT],
+    placements: &mut [PlacementAt; COLUMN_COUNT],
+) -> Option<(usize, usize)> {
     let mut block_cols = [0usize; COLUMN_COUNT];
     let mut block_sizes = [0usize; COLUMN_COUNT];
     let mut n = 0;
@@ -369,7 +376,15 @@ fn placements_of(kappas: &[usize; COLUMN_COUNT], placements: &mut [PlacementAt; 
             None => PlacementAt { present: 1, placement: Placement { variable_count: kappa, index: offsets[column] } },
         };
     }
-    Some(MIN_LOG_STACK.max(total_log))
+    let stack_log = MIN_LOG_STACK.max(total_log);
+    let mut placed = 0u64;
+    for &kappa in block_sizes.get(..n)? {
+        placed = placed.checked_add(1u64.checked_shl(u32::try_from(kappa).ok()?)?)?;
+    }
+    // `placed.div_ceil(2^shift)`, without a division instruction.
+    let shift = u32::try_from(stack_log - INITIAL_FOLD).ok()?;
+    let lanes = placed.checked_add(1u64.checked_shl(shift)? - 1)?.checked_shr(shift)?;
+    Some((stack_log, lanes as usize))
 }
 
 /// `log2Strict`.
@@ -395,7 +410,7 @@ fn build_layout(bytecode_len: u64, log_memory: u64, table_rows: &[u64; N_TABLES]
         layout.rows[t] = table_rows[t];
     }
     let kappas = column_kappas(layout.log_memory, layout.log_bytecode, &layout.table_log_heights);
-    layout.stack_log = placements_of(&kappas, &mut layout.placements)?;
+    (layout.stack_log, layout.stack_lanes) = placements_of(&kappas, &mut layout.placements)?;
     Some(())
 }
 

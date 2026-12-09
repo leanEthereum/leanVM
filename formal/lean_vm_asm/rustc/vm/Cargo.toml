@@ -19,3 +19,6 @@ verifier = { path = "../../../../crates/verifier" }
 [profile.release]
 debug-assertions = false
 overflow-checks = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(vm_asm)"] }

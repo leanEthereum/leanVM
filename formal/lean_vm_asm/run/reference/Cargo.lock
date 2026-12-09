@@ -3,29 +3,14 @@
 version = 4
 
 [[package]]
-name = "keccak256"
+name = "leanvm-native-vm"
 version = "0.1.0"
 
 [[package]]
-name = "lean_sphincs"
+name = "native-vm-reference"
 version = "0.1.0"
 dependencies = [
- "keccak256",
-]
-
-[[package]]
-name = "lean_xmss"
-version = "0.1.0"
-dependencies = [
- "keccak256",
-]
-
-[[package]]
-name = "native-sig-reference"
-version = "0.1.0"
-dependencies = [
- "lean_sphincs",
- "lean_xmss",
+ "leanvm-native-vm",
  "verifier",
 ]
 

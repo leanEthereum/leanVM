@@ -2,7 +2,7 @@
 
 use crate::buf::Buf;
 use crate::data::{COUNT_BLOCKS, PULL_BLOCKS, PUSH_BLOCKS, TABLES};
-use crate::field::{EW, GEN, ONE, ZERO, dot, eq_kernel, gpow, index_mle, multilinear_eval_by, padding_weight};
+use crate::field::{EW, GEN, ONE, ZERO, dot, eq_kernel, gpow, index_mle, padding_weight};
 use crate::gkr::{BUS_POINT_CAP, GkrStateW, N_TREES, verify_gkr_grand_products};
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, Block, FormBuf, LayoutW, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, N_TABLES,
@@ -45,13 +45,16 @@ fn bus_layout(framework_log_rows: &[usize], blocks: &[Block], layout: &LayoutW) 
     Some(out)
 }
 
-/// `BusAt`: the bus's result phase 4 reads, each table's form per side, the GKR point, the totals.
-/// The column claims go to the claims; the bytecode point no later phase reads.
+/// `BusAt`: the bus's result the later phases read, each table's form per side, the GKR point, the
+/// totals, and the bytecode's point with the value the proof claims there, checked last.
+/// The column claims go to the claims.
 #[repr(C)]
 pub struct BusW {
     pub forms: [[FormBuf; 3]; N_TABLES],
     pub point: Buf<EW, BUS_POINT_CAP>,
     pub totals: [EW; N_TREES],
+    pub bytecode_point: Buf<EW, { BUS_POINT_CAP + BUS_BITS }>,
+    pub bytecode_value: EW,
 }
 
 /// `sepStateW`, `sepMemW`.
@@ -155,23 +158,10 @@ fn bytecode_share(
     Some((share, n, value))
 }
 
-/// `computedBytecodeValue`: the bytecode's multilinear extension at the point is the value.
-#[inline(never)]
-fn computed_bytecode_value(words: &[u64], point: &[EW], value: EW) -> Option<()> {
-    let at = |i: usize| EW::of_k(words.get(i).copied().unwrap_or(0));
-    require(multilinear_eval_by(words.len(), at, point) == value)
-}
-
 /// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its four column claims appended
 /// to `claims`.
 #[inline(never)]
-pub fn verify_bus_balance(
-    t: &mut TState,
-    layout: &LayoutW,
-    bytecode: &[u64],
-    bus: &mut BusW,
-    claims: &mut ClaimsW,
-) -> Option<()> {
+pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, claims: &mut ClaimsW) -> Option<()> {
     let framework_log_rows = [0, layout.log_memory, layout.log_bytecode];
     let push_layout = bus_layout(&framework_log_rows, &PUSH_BLOCKS, layout)?;
     let pull_layout = bus_layout(&framework_log_rows, &PULL_BLOCKS, layout)?;
@@ -198,7 +188,8 @@ pub fn verify_bus_balance(
     push_claim(claims, BYTECODE_FINAL_COUNTERS, bytecode_low, bytecode_final)?;
     let mut bytecode_point = [ZERO; BUS_POINT_CAP + BUS_BITS];
     let (share, n, value) = bytecode_share(t, &weights, bytecode_low, &mut bytecode_point)?;
-    computed_bytecode_value(bytecode, bytecode_point.get(..n)?, value)?;
+    bus.bytecode_point.set(bytecode_point.get(..n)?)?;
+    bus.bytecode_value = value;
     let fp = |pc, memory_count, bytecode_count| {
         fingerprints(&weights, &memory, memory_low, bytecode_low, share, pc, memory_count, bytecode_count)
     };

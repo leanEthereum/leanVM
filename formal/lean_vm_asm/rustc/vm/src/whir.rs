@@ -8,7 +8,7 @@ use crate::keccak_gkr::KeccakOutW;
 use crate::layout::{LayoutW, MAX_LOG_STACK, MIN_LOG_STACK, QKECCAK};
 use crate::ring_switch::RingW;
 use crate::stack::{ClaimsW, EqClaimW, STACK_CAP, column_weight, level_shape, on_stack, ring_claim_weight};
-use crate::transcript::{Rows, TState, require};
+use crate::transcript::{MAX_LEAF_WORDS, MerkleW, Rows, TState, require};
 
 /// `Whir.queryGrindingBits`, `foldGrindingBits`, `batchGrindingBits`, `oodGrindingBits`.
 pub const QUERY_GRINDING_BITS: u32 = 17;
@@ -17,7 +17,7 @@ pub const BATCH_GRINDING_BITS: u32 = 13;
 pub const OOD_GRINDING_BITS: u32 = 15;
 /// `Whir.initialFold`, `subsequentFold`, `initialReduction`, `subsequentReduction`,
 /// `residualMaxLog`.
-const INITIAL_FOLD: usize = 6;
+pub const INITIAL_FOLD: usize = 6;
 const SUBSEQUENT_FOLD: usize = 4;
 const INITIAL_REDUCTION: usize = 3;
 const SUBSEQUENT_REDUCTION: usize = 1;
@@ -288,12 +288,13 @@ pub struct WhirStateW {
 }
 
 /// The phase-7 state in the working area but the batching scales: WHIR's state, a level's fold
-/// rounds and its query positions.
+/// rounds, its query positions and its opening's working words.
 #[repr(C)]
 pub struct WhirW {
     pub state: WhirStateW,
     pub rounds: Buf<FoldRoundW, ROUND_CAP>,
     pub queries: Buf<u64, QUERY_CAP>,
+    pub merkle: MerkleW,
 }
 
 /// `BasisAt`: the batching scales.
@@ -367,9 +368,11 @@ fn each_row(
     mut f: impl FnMut(usize, &[u64], EW) -> Option<()>,
 ) -> Option<()> {
     let table = subspace_table(mu)?;
-    for (j, &query) in queries.iter().enumerate().take(rows.count) {
+    for (j, &query) in queries.iter().enumerate() {
+        let mut leaf = [0u64; MAX_LEAF_WORDS];
+        let width = rows.leaf(query, &mut leaf)?;
         let mut lanes = [ZERO; LANE_CAP];
-        let n = lanes_of(index, rows.row(j), &mut lanes)?;
+        let n = lanes_of(index, leaf.get(..width)?, &mut lanes)?;
         let folded = fold_row(&mut lanes, n, query, rounds);
         let what = subspace_at_table(table.as_slice(), query);
         f(j, what.as_slice(), folded)?;
@@ -398,7 +401,7 @@ fn final_level(
     t.grind(QUERY_GRINDING_BITS)?;
     sample_queries(t, depth, level.queries, &mut w.queries)?;
     let queries = w.queries.as_slice();
-    let rows = t.query_openings(index, queries)?;
+    let rows = t.query_openings(index, queries, &mut w.merkle)?;
     each_row(index, queries, &rows, mu, w.rounds.as_slice(), |_, what, row| require(row == novel_eval(folded, what)?))?;
     let mut tail = [ZERO; STACK_CAP];
     let tail = tail.get_mut(..mu)?;
@@ -423,7 +426,7 @@ fn final_level(
 fn next_level(t: &mut TState, index: usize, level: &Level, next: &Level, mu: usize, w: &mut WhirW) -> Option<()> {
     let depth = mu + level.log_inv_rate;
     let (height, width) = level_shape(mu, next, 2 << next.fold);
-    t.read_commitment(height, width)?;
+    t.read_commitment(height, width, width)?;
     let mut high = [ZERO; ROUND_CAP];
     let high = high.get_mut(..level.fold)?;
     t.read_scalars(high)?;
@@ -437,7 +440,7 @@ fn next_level(t: &mut TState, index: usize, level: &Level, next: &Level, mu: usi
     let queries = w.queries.as_slice();
     let mut query_weights = Buf { len: 0, items: [ZERO; QUERY_CAP] };
     powers(lam, query_weights.resize(queries.len())?);
-    let rows = t.query_openings(index, queries)?;
+    let rows = t.query_openings(index, queries, &mut w.merkle)?;
     let qw = query_weights.as_slice();
     let mut batched = ZERO;
     each_row(index, queries, &rows, mu, w.rounds.as_slice(), |j, what, row| {
