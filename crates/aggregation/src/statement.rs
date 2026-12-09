@@ -1,6 +1,6 @@
 //! Claim-list digests and a node's public statement.
 
-use super::cells::{cell_bytes, count, pack_16_bytes};
+use super::cells::{cell_bytes, count, pack_16_bytes, padded_lanes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
 use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
@@ -40,13 +40,13 @@ pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; CLAIM_CE
 /// `first[k]` and `first[k] + 1`, the second zero past lane 16. The guest hints `R` and reads the block's other lanes,
 /// the same for every claim of a scheme, as constants.
 fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; CLAIM_INPUT] {
-    let lanes = digest_lanes(input);
+    let lanes = padded_lanes(input);
     let lane = |bytes: &[u8]| {
         let mut out = [0; 8];
         out[..bytes.len()].copy_from_slice(bytes);
         u64::from_le_bytes(out)
     };
-    let cell = |a: usize| F128::new(lanes[a], lanes.get(a + 1).copied().unwrap_or(0));
+    let cell = |a: usize| F128::new(lanes[a], lanes[a + 1]);
     let [d1, d2, d3, m0, m1, m2] = first.map(cell);
     [
         F128::new(0, lane(&p[..8])),
@@ -63,15 +63,6 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; C
 /// The cells a claim of either scheme has, and the cells it is the hash of.
 pub(super) const CLAIM_CELLS: usize = 2;
 pub(super) const CLAIM_INPUT: usize = 8;
-
-/// The rate lanes of the message digest's one block, its input padded.
-fn digest_lanes(input: &[u8]) -> [u64; 17] {
-    let mut block = [0; keccak256::RATE];
-    block[..input.len()].copy_from_slice(input);
-    block[input.len()] ^= keccak256::PAD_FIRST;
-    block[keccak256::RATE - 1] ^= keccak256::PAD_LAST;
-    std::array::from_fn(|l| u64::from_le_bytes(block[8 * l..][..8].try_into().unwrap()))
-}
 
 /// leanSPHINCS's FRAME as the message digest's block holds it after `R | P | root`, its lanes 8 to 11: two cells, the
 /// same for every claim.
