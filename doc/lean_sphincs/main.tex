@@ -42,7 +42,7 @@
 \begin{center}{\LARGE leanSPHINCS}\end{center}
 
 \section{Overview}
-leanSPHINCS is SLH-DSA~\cite{fips205} on Keccak-256, with WOTS$^+$C~\cite{sphincsplusc} as its one-time signature and a hypertree whose layers have different heights. The message digest selects a FORS instance and one leaf in each of its trees. FORS signs the digest, and three layers of WOTS$^+$C keys sign the FORS public key up to the root. A key has a pruning profile~\cite{pruning}: its signer uses only the first $2^b$ leaves of the top tree, and secret surrogates take the place of the nodes above them. Signing is stateless and deterministic.
+leanSPHINCS is SLH-DSA~\cite{fips205} on Keccak-256, with WOTS$^+$C~\cite{sphincsplusc} as its one-time signature and a hypertree whose layers have different heights. The message digest selects a FORS instance and one leaf in each of its trees. FORS signs the digest, and three layers of WOTS$^+$C keys sign the FORS public key up to the root. A key is pruned~\cite{pruning}: its signer uses only the first $2^{10}$ leaves of the top tree, and secret surrogates take the place of the nodes above them. Signing is stateless and deterministic.
 
 \begin{table}[H]
 \centering\small
@@ -52,9 +52,8 @@ leanSPHINCS is SLH-DSA~\cite{fips205} on Keccak-256, with WOTS$^+$C~\cite{sphinc
 Hash value $n$ & \hashBytes{} bytes\\
 Security & target of \securityBits{} bits SUF-CMA in the classical random-permutation model (Section~\ref{sec:security})\\
 Public key & \publicKeyBytes{} bytes, $P\cat\rt$\\
-Secret key & 32 bytes, $S$, and a profile\\
-Standard profile & $b=10$, at most $340\,000$ signatures\\
-Automated profile & $b=18$, at most $32\,610\,000$ signatures\\
+Secret key & 32 bytes, $S$\\
+Signatures & at most $340\,000$ a key, from the first $2^{10}$ leaves of the top tree\\
 Message & \messageBytes{} bytes\\
 Signature & \signatureBytes{} bytes\\
 Hypertree & 3 layers of heights \layerHeights{} from the bottom, $h=28$\\
@@ -62,8 +61,8 @@ FORS & $k=16$ trees of height $a=10$\\
 WOTS$^+$C & $v=36$ chains of length 16, target sum $T=340$, a 4-byte counter\\
 Hash & Keccak-256, secrets derived with SHAKE256\\
 Verification & \verifyCalls{} Keccak-256 calls, \verifyPermutations{} permutations\\
-Key generation & $565\,258$ permutations (standard), $144\,703\,488$ (automated)\\
-Signing & about $7.67\cdot10^4$ permutations on average\\
+Key generation & $565\,258$ permutations\\
+Signing & about $6.42\cdot10^5$ permutations on average\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -72,7 +71,7 @@ Signing & about $7.67\cdot10^4$ permutations on average\\
 Each step is marked FIPS~205~\cite{fips205} or not, up to Keccak-256 in place of SHAKE256 and the 22-byte compressed address of FIPS~205's SHA2 sets.
 
 \label{sec:parameters}%
-\paragraph{Notation.} $S$ is the secret seed (32 bytes, FIPS~205's $\mathit{SK.seed}$), $P$ the public parameter ($n=18$ bytes, $\mathit{PK.seed}$), $\rt$ the root of the top tree ($\mathit{PK.root}$), $M$ the 36-byte message, $b$ the profile's height in the top tree. $\Keccak$ is Keccak-256, Ethereum's hash: FIPS~202's 256-bit sponge with the first padding byte $\mathtt{0x01}$ in place of $\mathtt{0x06}$. $\trunc{x}{r}$ is the first $r$ bytes of $x$, $\cat$ concatenation, $\BE_r(z)$ the $r$-bit big-endian encoding of $z$ and $\BE^{-1}$ its inverse. $\mathsf{SHAKE}_r(x)$ is the first $r$ bytes of SHAKE256 of $x$ (FIPS~202, padding byte $\mathtt{0x1F}$). Every Keccak-256 hash of a tree, a chain or FORS is the tweakable hash
+\paragraph{Notation.} $S$ is the secret seed (32 bytes, FIPS~205's $\mathit{SK.seed}$), $P$ the public parameter ($n=18$ bytes, $\mathit{PK.seed}$), $\rt$ the root of the top tree ($\mathit{PK.root}$), $M$ the 36-byte message, $b=10$ the height of the top tree's kept subtree. $\Keccak$ is Keccak-256, Ethereum's hash: FIPS~202's 256-bit sponge with the first padding byte $\mathtt{0x01}$ in place of $\mathtt{0x06}$. $\trunc{x}{r}$ is the first $r$ bytes of $x$, $\cat$ concatenation, $\BE_r(z)$ the $r$-bit big-endian encoding of $z$ and $\BE^{-1}$ its inverse. $\mathsf{SHAKE}_r(x)$ is the first $r$ bytes of SHAKE256 of $x$ (FIPS~202, padding byte $\mathtt{0x1F}$). Every Keccak-256 hash of a tree, a chain or FORS is the tweakable hash
 \[
   \Th(\A,x)=\trunc{\Keccak(P\cat\A\cat x)}{n},
 \]
@@ -102,11 +101,11 @@ $w_3$ & 4 & position $\mu$ in a chain, or node index in its height\\
 
 \label{sec:keys}%
 \step{1. Keys}{\nofips}
-The secret key is $S$ and a profile: standard, with $b=10$, or automated, with $b=18$. The signer of the key uses only the first $2^b$ leaves of the top tree (step~8). One SHAKE256 call gives $P$, then a 32-byte $\skprf$, from an 18-byte block in the place $P$ has in $\Th$, the keys' address and $S$:
+The secret key is $S$. Its signer uses only the first $2^b$ leaves of the top tree (step~8). One SHAKE256 call gives $P$, then a 32-byte $\skprf$, from an 18-byte block in the place $P$ has in $\Th$, the keys' address and $S$:
 \[
   P\cat\skprf=\mathsf{SHAKE}_{n+32}\bigl(\texttt{leanSPHINCS}\cat0^{6}\cat\BE_8(b)\cat\A(0,0,9,0,0,0)\cat S\bigr),
 \]
-with $0^6$ six zero bytes. The profile enters the derivation, so one seed gives a different key per profile. $\skprf$ has 32 bytes, so that predicting a randomizer is as hard as guessing $S$. Key generation builds the kept part of the top tree and its surrogates (step~8) and returns the public key $P\cat\rt$. The signer keeps them with $S$, $P$ and $\skprf$.
+with $0^6$ six zero bytes and $\BE_8(b)$ the byte $10$. $\skprf$ has 32 bytes, so that predicting a randomizer is as hard as guessing $S$. Key generation builds the kept part of the top tree and its surrogates (step~8) and returns the public key $P\cat\rt$. The signer derives $P$, $\skprf$, the kept part of the top tree and the surrogates again from $S$ for every signature.
 
 \step{2. Message}{\isfips}
 Pure SLH-DSA's framing (FIPS~205 Algorithms~22 and~24) under a fixed 40-byte context, 78 bytes:
@@ -119,7 +118,7 @@ $R_0$ is $\mathsf{PRF}_{\mathrm{msg}}$ with $\mathit{opt\_rand}=P$ and a 32-byte
 \[
   R_0=\trunc{\Keccak(\skprf\cat P\cat M')}{n},\qquad R=\BE_{144}\bigl((\BE^{-1}(R_0)+i)\bmod2^{144}\bigr).
 \]
-The digest selects the top leaf $\lfloor\idx/2^{10}\rfloor$ (step~8), which is kept when it is below $2^b$. With $b=18$ every leaf is kept, so $i=0$ and $R=R_0$. With $b=10$ a digest selects a kept leaf with probability $2^{-8}$. If no $i<2^{32}$ does, signing fails (Section~\ref{sec:security}).
+The digest selects the top leaf $\lfloor\idx/2^{10}\rfloor$ (step~8), which is kept when it is below $2^b$. A digest selects a kept leaf with probability $2^{-8}$, so the search takes $2^8$ attempts on average. If no $i<2^{32}$ does, signing fails (Section~\ref{sec:security}).
 
 \step{4. Digest}{\isfips}
 One call on the 132-byte $X$ gives the digest:
@@ -130,18 +129,17 @@ As FIPS~205's Algorithm~19 splits it, the first $20$ bytes $g_0,\ldots,g_{19}$ a
 \[
   \tau_0=\BE^{-1}(g_{20}\cat g_{21}\cat g_{22})\bmod2^{23},\qquad e_0=g_{23}\bmod2^{5},\qquad\idx=2^{5}\tau_0+e_0<2^{28}.
 \]
-The bytes $g_{24}$ to $g_{31}$ are unused. The index names the bottom key $(0,\tau_0,e_0)$, the FORS instance under it, and the key on every layer above (step~8). The verifier accepts every index: only the signer depends on the profile.
+The bytes $g_{24}$ to $g_{31}$ are unused. The index names the bottom key $(0,\tau_0,e_0)$, the FORS instance under it, and the key on every layer above (step~8). The verifier accepts every index: only the signer restricts the top leaf.
 
 \step{5. Secrets}{\nofips}
-One SHAKE256 call per one-time key $K=(l,\tau,e)$ gives its 36 chain starts, one per FORS tree $\kappa<16$ the secrets of its $2^{10}$ leaves, and one per key the $18-b$ surrogates of the top tree (step~8), $n$ bytes each, in order:
+One SHAKE256 call per one-time key $K=(l,\tau,e)$ gives its 36 chain starts, one per FORS tree $\kappa<16$ the secrets of its $2^{10}$ leaves, and one per key the 8 surrogates of the top tree (step~8), $n$ bytes each, in order:
 \[
 \begin{aligned}
   C_{0,0}\cat\cdots\cat C_{35,0}&=\mathsf{SHAKE}_{36n}\bigl(P\cat\A(l,\tau,5,e,0,0)\cat S\bigr),\\
   \mathit{sk}_{\kappa,0}\cat\cdots\cat\mathit{sk}_{\kappa,1023}&=\mathsf{SHAKE}_{1024n}\bigl(P\cat\A(0,\tau_0,6,e_0,0,2^{10}\kappa)\cat S\bigr),\\
-  U_b\cat\cdots\cat U_{17}&=\mathsf{SHAKE}_{(18-b)n}\bigl(P\cat\A(2,0,8,0,0,0)\cat S\bigr).
+  U_{10}\cat\cdots\cat U_{17}&=\mathsf{SHAKE}_{8n}\bigl(P\cat\A(2,0,8,0,0,0)\cat S\bigr).
 \end{aligned}
 \]
-With $b=18$ the key has no surrogate and makes no such call.
 
 \label{sec:fts}%
 \step{6. FORS}{\isfips}
@@ -175,9 +173,9 @@ Layer $l$ has trees of height $h_l$, $(h_0,h_1,h_2)=(\layerHeights)$. The leaves
 \[
   X^{l,\tau}_{z,j}=\Th\bigl(\A(l,\tau,2,0,z,j),X^{l,\tau}_{z-1,2j}\cat X^{l,\tau}_{z-1,2j+1}\bigr),\qquad\rt=X^{2,0}_{18,0}.
 \]
-The top tree keeps only its first $2^b$ leaves: for $b\le z<18$, the surrogate $U_z$ (step~5) is the node $X^{2,0}_{z,1}$. Key generation computes the nodes on which $\rt$ then depends: the subtree of the first $2^b$ leaves, then $X^{2,0}_{z+1,0}$ from $X^{2,0}_{z,0}$ and $U_z$ for $b\le z<18$. With $b=18$ the top tree is whole.
+The top tree keeps only its first $2^b$ leaves: for $b\le z<18$, the surrogate $U_z$ (step~5) is the node $X^{2,0}_{z,1}$. Key generation computes the nodes on which $\rt$ then depends: the subtree of the first $2^b$ leaves, then $X^{2,0}_{z+1,0}$ from $X^{2,0}_{z,0}$ and $U_z$ for $b\le z<18$.
 
-With $\beta_l=h_0+\cdots+h_{l-1}$, the index names on layer $l$ the key $K_l=\bigl(l,\lfloor\idx/2^{\beta_l+h_l}\rfloor,\lfloor\idx/2^{\beta_l}\rfloor\bmod2^{h_l}\bigr)$. On the top layer it is $(2,0,\lfloor\idx/2^{10}\rfloor)$, and the signer's randomizer makes its leaf less than $2^b$ (step~3). Key $K_l=(l,\tau,e)$ signs $m_l$ (step~7), its path is $\pi_{l,z}=X^{l,\tau}_{z,\lfloor e/2^z\rfloor\oplus1}$ for $z<h_l$, and $m_{l+1}$ is its tree's root. On the top layer, the path is the siblings in the kept subtree for $z<b$, then the surrogates $U_b,\ldots,U_{17}$. The signer rebuilds the trees of layers 0 and 1, and keeps the top tree's kept levels and surrogates from key generation. The verifier folds from $V_0=\mathit{pk}_{K_l}$:
+With $\beta_l=h_0+\cdots+h_{l-1}$, the index names on layer $l$ the key $K_l=\bigl(l,\lfloor\idx/2^{\beta_l+h_l}\rfloor,\lfloor\idx/2^{\beta_l}\rfloor\bmod2^{h_l}\bigr)$. On the top layer it is $(2,0,\lfloor\idx/2^{10}\rfloor)$, and the signer's randomizer makes its leaf less than $2^b$ (step~3). Key $K_l=(l,\tau,e)$ signs $m_l$ (step~7), its path is $\pi_{l,z}=X^{l,\tau}_{z,\lfloor e/2^z\rfloor\oplus1}$ for $z<h_l$, and $m_{l+1}$ is its tree's root. On the top layer, the path is the siblings in the kept subtree for $z<b$, then the surrogates $U_{10},\ldots,U_{17}$. The signer rebuilds the trees of layers 0 and 1, the kept part of the top tree and the surrogates. The verifier folds from $V_0=\mathit{pk}_{K_l}$:
 \[
   V_{z+1}=\Th\bigl(\A(l,\tau,2,0,z+1,\lfloor e/2^{z+1}\rfloor),V_z\cat\pi_{l,z}\bigr),
 \]
@@ -189,31 +187,31 @@ The signature is $R$, then the FORS openings tree by tree, each secret then path
 \[
   \underbrace{18}_{R}+\underbrace{16\cdot11\cdot18}_{\text{FORS}}+\underbrace{3\,(4+36\cdot18)}_{\text{WOTS}^+\text{C}}+\underbrace{28\cdot18}_{\text{paths}}=18+3168+1956+504=\signatureBytes\text{ bytes}.
 \]
-The verifier computes the digest (step~4), $m_0$ (step~6), and for $l=0,1,2$ the key's public key, rejecting if the digits are not a codeword, and $m_{l+1}$ (steps~7 and~8). It accepts exactly when $m_3=\rt$. It does not depend on the profile. A key of the standard profile signs at most $340\,000$ messages, and a key of the automated profile at most $32\,610\,000$.
+The verifier computes the digest (step~4), $m_0$ (step~6), and for $l=0,1,2$ the key's public key, rejecting if the digits are not a codeword, and $m_{l+1}$ (steps~7 and~8). It accepts exactly when $m_3=\rt$. It does not depend on the pruning. A key signs at most $340\,000$ messages.
 
-\paragraph{Costs.} A Keccak-256 input of $r$ bytes costs $\lfloor r/136\rfloor+1$ permutations, and a SHAKE256 call on a 72-byte input that reads $L$ bytes $\lceil L/136\rceil$. A chain step (58 bytes), a node (76), an encoding (62), the randomizer (128) and the digest (132) cost one, the FORS public key (328) three, and a one-time public key (688) six. The keys cost one SHAKE256 permutation, a one-time key's chain starts five, a FORS tree's secrets 136, and the 8 surrogates of the standard profile two. A verification makes \verifyCalls{} Keccak-256 calls, and walks $36\cdot15-340=200$ chain steps per layer:
+\paragraph{Costs.} A Keccak-256 input of $r$ bytes costs $\lfloor r/136\rfloor+1$ permutations, and a SHAKE256 call on a 72-byte input that reads $L$ bytes $\lceil L/136\rceil$. A chain step (58 bytes), a node (76), an encoding (62), the randomizer (128) and the digest (132) cost one, the FORS public key (328) three, and a one-time public key (688) six. The keys cost one SHAKE256 permutation, a one-time key's chain starts five, a FORS tree's secrets 136, and the 8 surrogates two. A verification makes \verifyCalls{} Keccak-256 calls, and walks $36\cdot15-340=200$ chain steps per layer:
 \[
   \underbrace{1}_{D}+\underbrace{16\cdot11}_{\text{FORS trees}}+\underbrace{3}_{m_0}+\underbrace{3}_{\text{encodings}}+\underbrace{3\,(200+6)}_{\text{WOTS}^+\text{C}}+\underbrace{28}_{\text{paths}}=\verifyPermutations.
 \]
-A one-time public key costs $5+540+6=551$. Key generation costs $1+551\cdot2^b+(2^b-1)$, plus $2+8$ for the standard profile's surrogates and the nodes above the kept subtree: $565\,258$ for the standard profile and $144\,703\,488$ for the automated one. Signing searches the randomizer, then builds the FORS instance and the trees of layers 0 and 1, and costs on average
+A one-time public key costs $5+540+6=551$. Key generation costs $1+551\cdot2^{10}+(2^{10}-1)+2+8=565\,258$, the last two terms the surrogates and the nodes above the kept subtree. Signing repeats key generation, searches the randomizer, then builds the FORS instance and the trees of layers 0 and 1, and costs on average
 \[
-  \underbrace{1}_{R_0}+\underbrace{2^{18-b}}_{D}+\underbrace{34\,931}_{\text{FORS}}+\underbrace{35\,326}_{\text{lower trees}}+\underbrace{3\,(5+340+1/p)}_{\text{WOTS}^+\text{C}},
+  \underbrace{565\,258}_{\text{key generation}}+\underbrace{1}_{R_0}+\underbrace{2^{8}}_{D}+\underbrace{34\,931}_{\text{FORS}}+\underbrace{35\,326}_{\text{lower trees}}+\underbrace{3\,(5+340+1/p)}_{\text{WOTS}^+\text{C}},
 \]
-about $7.67\cdot10^4$ for the standard profile and $7.65\cdot10^4$ for the automated one, with $1/p\approx1719$ encoding attempts per layer (Section~\ref{sec:security}).
+about $6.42\cdot10^5$, with $1/p\approx1719$ encoding attempts per layer (Section~\ref{sec:security}).
 
-\paragraph{Domain separation.} Keccak-256 and SHAKE256 are different functions. Calls of one function differ by their address type and fields: those of SHAKE256 have types 5, 6, 8 and 9, and an addressed Keccak-256 input is $P$, then an address whose type names the call and whose fields name its position. The exception is the encoding (step~7): a key's attempts share one address and differ only in $m_l$ and the counter $c$. The randomizer and digest calls have no address but lengths no other call has: 128 and 132 bytes, an addressed Keccak-256 input having 58, 62, 76, 328 or 688. The secret $S$ enters only SHAKE256, and $\skprf$ only the randomizer, which the verifier never computes. Across keys, every call but the key derivation differs in $P$. The key derivation's input holds no $P$: an 18-byte block that only the profile sets sits in its place, and the input differs across keys in $S$ or the profile.
+\paragraph{Domain separation.} Keccak-256 and SHAKE256 are different functions. Calls of one function differ by their address type and fields: those of SHAKE256 have types 5, 6, 8 and 9, and an addressed Keccak-256 input is $P$, then an address whose type names the call and whose fields name its position. The exception is the encoding (step~7): a key's attempts share one address and differ only in $m_l$ and the counter $c$. The randomizer and digest calls have no address but lengths no other call has: 128 and 132 bytes, an addressed Keccak-256 input having 58, 62, 76, 328 or 688. The secret $S$ enters only SHAKE256, and $\skprf$ only the randomizer, which the verifier never computes. Across keys, every call but the key derivation differs in $P$. The key derivation's input holds no $P$: a fixed 18-byte block sits in its place, and the input differs across keys in $S$.
 
 \section{Security}
 \label{sec:security}
-Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it, so the signer's searches (steps~3 and~7) cost the adversary nothing. The target is a winning probability of at most $(q+q_0)/2^{143}$ for $q_s$ the profile's limit, $340\,000$ signatures for the standard profile and $32\,610\,000$ for the automated one, with $q_0$ independent of the adversary. This document proves no such bound: it states the target and computes the FORS term below. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
+Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it, so the signer's searches (steps~3 and~7) cost the adversary nothing. The target is a winning probability of at most $(q+q_0)/2^{143}$ for $q_s=340\,000$, with $q_0$ independent of the adversary. This document proves no such bound: it states the target and computes the FORS term below. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
 
-\paragraph{The FORS term.} A digest selects an index, uniform among the $2^{28}$, and a leaf in each of the 16 trees of its FORS instance. Each of the $q_s$ signatures selects an index uniform among the $2^{10+b}$ whose top leaf is kept (step~3), selects its leaves the same way, and reveals one secret per tree. A query's index is kept with probability $2^{b-18}$, and an instance that no signature selected has no revealed secret, so a query selects only revealed leaves with probability at most
+\paragraph{The FORS term.} A digest selects an index, uniform among the $2^{28}$, and a leaf in each of the 16 trees of its FORS instance. Each of the $q_s$ signatures selects an index uniform among the $2^{20}$ whose top leaf is kept (step~3), selects its leaves the same way, and reveals one secret per tree. A query's index is kept with probability $2^{-8}$, and an instance that no signature selected has no revealed secret, so a query selects only revealed leaves with probability at most
 \[
-  2^{b-18}\sum_{\gamma\ge0}\binom{q_s}{\gamma}2^{-(10+b)\gamma}\left(1-2^{-(10+b)}\right)^{q_s-\gamma}\left(1-\left(1-2^{-10}\right)^{\gamma}\right)^{16},
+  2^{-8}\sum_{\gamma\ge0}\binom{q_s}{\gamma}2^{-20\gamma}\left(1-2^{-20}\right)^{q_s-\gamma}\left(1-\left(1-2^{-10}\right)^{\gamma}\right)^{16},
 \]
-about $2^{-144.69}$ for the standard profile with $q_s=340\,000$ and $2^{-143.58}$ for the automated one with $q_s=32\,610\,000$.
+about $2^{-144.69}$ for $q_s=340\,000$.
 
-\paragraph{Completeness.} Signing fails only if a search exhausts its $2^{32}$ attempts, and verification accepts every signature it returns. With $b=10$, a randomizer attempt selects a kept leaf with probability $2^{-8}$, so the randomizer's search fails with probability $(1-2^{-8})^{2^{32}}\le\exp(-2^{24})$. With $b=18$, it never fails. A uniform 144-bit string is a codeword with probability
+\paragraph{Completeness.} Signing fails only if a search exhausts its $2^{32}$ attempts, and verification accepts every signature it returns. A randomizer attempt selects a kept leaf with probability $2^{-8}$, so the randomizer's search fails with probability $(1-2^{-8})^{2^{32}}\le\exp(-2^{24})$. A uniform 144-bit string is a codeword with probability
 \[
   p=\frac{[y^{340}](1+y+\cdots+y^{15})^{36}}{2^{144}}=\frac{12971737023669964696945882972726250491320}{2^{144}}\ge2^{-10.75},
 \]
