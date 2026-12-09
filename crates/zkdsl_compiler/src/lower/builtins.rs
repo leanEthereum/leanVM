@@ -1,7 +1,7 @@
 //! The precompile and the hints: the two places a value arrives without an
 //! instruction computing it.
 //!
-//! `keccak` is a STATEMENT, not an expression: it writes the sponge state into a
+//! `keccak` is a STATEMENT, not an expression: it writes the digest into a
 //! run the caller names, so a pre-written destination checks the digest instead
 //! of computing it, by the same write-once rule as any store.
 //!
@@ -45,11 +45,9 @@ impl FnLower<'_> {
                 self.fail("keccak state= is a duplex step: it takes no len= or trunc=")
             }
             let tok = self.token_of(state);
-            cells.resize(8, SpongeCell::Zero);
+            cells.resize(BLOCK_CELLS as usize, SpongeCell::Zero);
             let out = self.keccak_out(&args[2], false, true);
-            let m = [0, 1, 2, 3, 4, 5].map(|i| self.sponge_cell(cells[i]));
-            let run = self.sponge_run(&cells[6..8]);
-            let b8 = self.sponge_cell(SpongeCell::Zero);
+            let (m, run, b8) = self.block_operands(&cells);
             let flags = KeccakFlags {
                 w0: true,
                 w1: true,
@@ -133,9 +131,7 @@ impl FnLower<'_> {
                 cells.len()
             ))
         }
-        let m = [0, 1, 2, 3, 4, 5].map(|i| self.sponge_cell(cells[i]));
-        let run = self.sponge_run(&cells[6..8]);
-        let b8 = self.sponge_cell(cells[8]);
+        let (m, run, b8) = self.block_operands(&cells);
         let tok = kwargs.get("tok").map(|e| self.token_of(e));
         // The cells the flags write: the token's under `more`, the second under `w1` (a stream write's too).
         let written = if flags.more {
@@ -407,10 +403,7 @@ impl FnLower<'_> {
         let mut tok = state;
         for k in 0..blocks {
             let last = k + 1 == blocks;
-            let block = &cells[17 * k / 2..][..BLOCK_CELLS as usize];
-            let m = [0, 1, 2, 3, 4, 5].map(|i| self.sponge_cell(block[i]));
-            let run = self.sponge_run(&block[6..8]);
-            let b8 = self.sponge_cell(block[8]);
+            let (m, run, b8) = self.block_operands(&cells[17 * k / 2..][..BLOCK_CELLS as usize]);
             let mut flags = KeccakFlags {
                 in_odd: k % 2 == 1,
                 cont: tok.is_some(),
@@ -455,6 +448,13 @@ impl FnLower<'_> {
                 SpongeCell::Cell(dst)
             }
         };
+    }
+
+    /// A block's nine cells as a `KECCAK`'s operands: the six `m` cells, the `run` of cells 6 and 7, and `b8`.
+    fn block_operands(&mut self, block: &[SpongeCell]) -> ([Off; 6], Off, Off) {
+        let m = [0, 1, 2, 3, 4, 5].map(|i| self.sponge_cell(block[i]));
+        let run = self.sponge_run(&block[6..8]);
+        (m, run, self.sponge_cell(block[8]))
     }
 
     /// Consecutive frame cells holding `cells` (a block's two `run` cells): where they already lie, a window of the
@@ -695,7 +695,8 @@ impl FnLower<'_> {
     }
 
     /// The three cells `[pad, 0, 0]` every `keccak` in this scope shares
-    /// ([`Scope::keccak_pad`]): a zero `run` starts at `+1`, a padded one `[pad, 0]` at `+0`. Set, never left unwritten: an unwritten cell is the prover's.
+    /// ([`Scope::keccak_pad`]): a zero `run` starts at `+1`, a padded one `[pad, 0]`
+    /// at `+0`. Set, never left unwritten: an unwritten cell is the prover's.
     pub(super) fn keccak_pad_run(&mut self) -> Off {
         if let Some(o) = self.scope.keccak_pad {
             return o;
