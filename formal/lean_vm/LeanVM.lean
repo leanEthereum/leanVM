@@ -65,6 +65,7 @@ public import LeanVM.Guest.B1.Common.KSpecOnR
 public import LeanVM.Guest.B1.Main.MainKOF
 public import LeanVM.Guest.Budget.MainKOpen
 public import LeanVM.Guest.Budget.MainKOpenL3
+public import LeanVM.Guest.Budget.MainKOpenL4
 public import LeanVM.Guest.B1.Da.DaKNode
 public import LeanVM.Guest.B1.Da.DaKindsGuest
 public import LeanVM.Guest.B1.Digest.ChainKNode
