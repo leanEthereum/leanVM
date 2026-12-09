@@ -21,44 +21,8 @@ sys.path.append(os.path.join(HERE, '..'))
 import coreir  # noqa: E402
 import genfiles  # noqa: E402
 import packed  # noqa: E402
-
-
-def dest_uses(d):
-    return list(d[1]) if d[0] == 'stack' else [d[1]]
-
-
-def hint_uses(h):
-    k = h[0]
-    if k == 'witness': return dest_uses(h[2])
-    if k == 'bits': return [h[1]] + dest_uses(h[4])
-    if k == 'bitsExp': return [h[1]] + dest_uses(h[3])
-    if k == 'digitsExp': return [h[1]] + ([h[6]] if h[6] is not None else []) + dest_uses(h[7])
-    if k == 'windowsExp': return [h[1]] + dest_uses(h[5])
-    if k == 'limbs': return [h[1]] + list(h[2])
-    if k == 'log2Ceil': return [h[4]] + dest_uses(h[1])
-    if k == 'inverse': return [h[1], h[2]]
-    if k == 'alloc': return [h[1]]
-    if k == 'allocDyn': return [h[1], h[2]]
-    if k == 'keccakFree': return []
-    raise ValueError(h)
-
-
-def atom_vals(a):
-    """Every value an atom names (`atomUses ++ atomTmps`)."""
-    k = a[0]
-    if k == 'const': return [a[1]]
-    if k in ('add', 'mul'): return [a[1], a[2], a[3]]
-    if k == 'copy': return [a[1], a[2]]
-    if k == 'load': return [a[1], a[2]]
-    if k == 'assertEq': return [a[1], a[2]]
-    if k == 'assertNe': return [a[1], a[2], a[3]]
-    if k == 'rangeCheck': return list(a[1:6])
-    if k == 'assertInK': return [a[1], a[2]]
-    if k == 'keccak': return list(a[1]) + [a[2]] + list(a[3])
-    if k == 'frameAddr': return [a[1]] + list(a[2])
-    if k == 'hint': return hint_uses(a[1])
-    if k == 'touch': return [a[1], a[2]]
-    raise ValueError(a)
+from heapc import atom_vals, stmts, values  # noqa: E402
+from emit.sharek import hint_vals  # noqa: E402
 
 
 class UF:
@@ -71,15 +35,6 @@ class UF:
     def union(self, a, b):
         a, b = self.find(a), self.find(b)
         if a != b: self.p[a] = b
-
-
-def stmts(body):
-    for s in body:
-        yield s
-        if s[0] == 'ite':
-            yield from stmts(s[2]); yield from stmts(s[3])
-        elif s[0] == 'match':
-            for arm in s[2]: yield from stmts(arm)
 
 
 def infer(core, stable):
@@ -142,8 +97,7 @@ def check_fn(k, params, body, T, Tp, Tr, stable, err):
                 if a[0] == 'keccak':
                     msgs, tok, outs, imm, fl = a[1:]
                     no([m for c, m in enumerate(msgs) if not fl.skips(c)], 'keccak message')
-                    sw = fl.sw is not None
-                    no([v for v, w in zip(outs[:2], (sw or fl.w0, sw or fl.w1)) if w], 'keccak value output')
+                    no(coreir.BD.keccak_written(outs[:2], fl), 'keccak value output')
                     if fl.linked: use(tok, must, used, 'linked keccak')
                     if fl.more:
                         if len(outs) != 3 or outs[2] not in T: err('%s: keccak more output not a token' % k)
@@ -164,7 +118,7 @@ def check_fn(k, params, body, T, Tp, Tr, stable, err):
                             if d in may: err('%s: token load %d defined on some path' % (k, d))
                             loads.append((k, d)); define(d, may, must, 'load')
                 else:
-                    no(atom_vals(a), a[0])
+                    no(atom_vals(a, hint_vals), a[0])
             elif s[0] == 'ite':
                 no([s[1]], 'ite condition')
                 r = [block(arm, set(must), set(may), set(used)) for arm in (s[2], s[3])]
@@ -240,7 +194,7 @@ def main():
     core, stable = D['core'], D['stable']
     core_params.update({k: p for k, (p, _) in core.items()})
     tok = infer(core, stable)
-    T = {k: {v for s in stmts(b) for v in svals(s)} | set(core[k][0]) for k, (_, b) in core.items()}
+    T = {k: values(p, b, hint_vals) for k, (p, b) in core.items()}
     Ts = {k: {v for v in vs if tok((k, v))} for k, vs in T.items()}
     Tr = {k: {i for i in range(64) if tok((k, 'r', i))} for k in core}
     errs = []
@@ -271,17 +225,6 @@ def main():
         stale = genfiles.sync({OUT: lean(tabs, sigs)}, [OUT] if os.path.exists(OUT) else [], check)
         genfiles.fail_if_stale(stale, check)
     return 0
-
-
-def svals(s):
-    if s[0] == 'a': return atom_vals(s[1])
-    if s[0] in ('ite', 'match', 'callIf', 'dispatch'): vs = [s[1]]
-    else: vs = []
-    if s[0] == 'call': vs += s[2] + s[3]
-    if s[0] == 'callIf': vs += s[3]
-    if s[0] == 'dispatch': vs += s[3] + s[4]
-    if s[0] == 'ret': vs += s[1]
-    return vs
 
 
 if __name__ == '__main__':
