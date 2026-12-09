@@ -234,14 +234,12 @@ private def textLabel (name : Label) : Option Int64 :=
   (addressed 0x400120 bodyText.program).findSome? fun d =>
     if d.directive = .label name then some d.addr else none
 
-set_option maxRecDepth 8192 in
 private theorem textRows :
     bodyCode.all (fun (pc, instr) =>
       decide ((textAt pc).map sizedKey = (bodyLabelsAt pc ++ [instr]).map sizedKey)) =
         true := by
   decide +kernel
 
-set_option maxRecDepth 8192 in
 private theorem textLabels :
     bodyLabels.all (fun (name, addr) => decide (textLabel name = some addr)) = true := by
   decide +kernel
