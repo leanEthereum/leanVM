@@ -32,7 +32,13 @@ package=$(ls "$feed" | grep '^Ethereum\.LeanPq\..*\.nupkg$')
 version=${package#Ethereum.LeanPq.}
 version=${version%.nupkg}
 echo "Ethereum.LeanPq $version; bundled natives:"
-unzip -Z1 "$feed/$package" | grep -E '^runtimes/[^/]+/native/(lib)?lean_pq_native\.'
+# The package's file names: bsdtar lists a zip, GNU tar (Linux, Git Bash) does not, and Python's zipfile does, under
+# `python3` or `python` (Windows).
+zip_names='import sys, zipfile; print(*zipfile.ZipFile(sys.argv[1]).namelist(), sep="\n")'
+list_package() {
+    tar -tf "$1" 2>/dev/null || python3 -c "$zip_names" "$1" 2>/dev/null || python -c "$zip_names" "$1"
+}
+list_package "$feed/$package" | grep -E '^runtimes/[^/]+/native/(lib)?lean_pq_native\.'
 
 mkdir -p "$consumer"
 cat > "$consumer/nuget.config" <<NUGET
