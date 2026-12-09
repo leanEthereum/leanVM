@@ -14,6 +14,7 @@ use crate::compiler_overlay::{
     parse_with_constants,
 };
 use std::fmt::Write as _;
+use std::path::Path;
 
 fn string(s: &str) -> String {
     format!("{s:?}")
@@ -280,10 +281,10 @@ fn word(x: E) -> String {
     format!("({}, {})", x.c0, x.c1)
 }
 
-/// The compiler's test programs, each with the public input and the witness streams its
-/// annotations declare (`zkdsl_compiler/tests/suite/py_source.rs`).
-fn render_programs() -> String {
-    let dir = concat!(env!("LEANVM_DIR"), "/crates/zkdsl_compiler/tests/programs");
+/// The compiler's test programs, read from the tree of `lean_vm` (the directory `root`), each with the public input and
+/// the witness streams its annotations declare (`zkdsl_compiler/tests/suite/py_source.rs`).
+fn render_programs(root: &Path) -> String {
+    let dir = root.join("../../crates/zkdsl_compiler/tests/programs");
     let mut paths: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -351,8 +352,8 @@ fn render_programs() -> String {
 }
 
 
-/// `Consts.lean`, `Source.lean` and `Programs.lean`.
-pub fn files() -> Vec<File> {
+/// `Consts.lean`, `Source.lean` and `Programs.lean`, the test programs read from the tree of `lean_vm` (`root`).
+pub fn files(root: &Path) -> Vec<File> {
     let kbc = guest().prog.len().trailing_zeros() as usize;
     let (ast, consts) = parse_with_constants(GUEST_SOURCE, &placeholder_map(kbc))
         .expect("the repository aggregation guest must parse");
@@ -373,7 +374,7 @@ pub fn files() -> Vec<File> {
         },
         File {
             path: "tests/LeanVMTests/Guest/Programs.lean".into(),
-            text: render_programs(),
+            text: render_programs(root),
         },
     ]
 }

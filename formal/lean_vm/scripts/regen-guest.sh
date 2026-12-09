@@ -48,9 +48,6 @@ trap 'rm -rf "$tmp"' EXIT
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
 # The count generators' parse of the core IR, shared (`scripts/count/core.py`).
 export COUNT_CORE_CACHE=$tmp/count-core
-# guest-export reads this checkout's guest (`scripts/guest-export/build.rs`), also in a copy of a built tree, whose
-# build script would otherwise not rerun and read the tree it was built in
-export LEANVM_DIR=${LEANVM_DIR:-$(cd ../.. && pwd -P)}
 # `--keep-going`: the generators list here what they left out (`scripts/genfiles.py`'s `keep_going`)
 if [ -n "$keep_going" ]; then export REGEN_KEEP_GOING=$tmp/kept-going; : > "$REGEN_KEEP_GOING"; fi
 # What `--keep-going` left out, printed; the run fails if anything was.
