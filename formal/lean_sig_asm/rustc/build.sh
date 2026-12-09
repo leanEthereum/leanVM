@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The deployed leanSPHINCS and leanXMSS verifiers and the bindings wrappers compiled by rustc to x86-64 and AArch64
 # assembly: `signatures.rs` exports `sphincs_verify` and `xmss_verify` in one fat-LTO module, and `wrapper.rs` exports
-# `sphincs_verify_bool`, `sphincs_verify_checked`, `xmss_verify_bool` and `xmss_verify_checked`. The output is byte for byte the same in every checkout, and
+# `sphincs_verify_bool` and `sphincs_verify_checked`, and `xmss_wrapper.rs` exports `xmss_verify_bool` and
+# `xmss_verify_checked`. The output is byte for byte the same in every checkout, and
 # `SHA256SUMS` pins it.
 #
 # Usage, from anywhere:
@@ -36,7 +37,7 @@ export RUSTUP_TOOLCHAIN
 unset RUSTC_BOOTSTRAP RUSTC_WRAPPER RUSTFLAGS
 
 # Sources relative to the repository, copied into both reproducibility check trees.
-sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src formal/lean_sig_asm/rustc/xmss.rs formal/lean_sig_asm/rustc/sphincs.rs formal/lean_sig_asm/rustc/mem.rs formal/lean_sig_asm/rustc/runtime.rs formal/lean_sig_asm/rustc/signatures.rs formal/lean_sig_asm/rustc/wrapper.rs)
+sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src formal/lean_sig_asm/rustc/xmss.rs formal/lean_sig_asm/rustc/sphincs.rs formal/lean_sig_asm/rustc/mem.rs formal/lean_sig_asm/rustc/runtime.rs formal/lean_sig_asm/rustc/signatures.rs formal/lean_sig_asm/rustc/wrapper.rs formal/lean_sig_asm/rustc/xmss_wrapper.rs)
 
 # build SRC OUT: writes the signatures assembly and its shared hashes.
 build() {
@@ -76,12 +77,14 @@ build() {
         --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
       rustc "${flags[@]}" --crate-type lib --crate-name sphincs_wrapper -C metadata=sphincs_wrapper \
         --emit "asm=$asm/wrapper-$arch.s" formal/lean_sig_asm/rustc/wrapper.rs
+      rustc "${flags[@]}" --crate-type lib --crate-name xmss_wrapper -C metadata=xmss_wrapper \
+        --emit "asm=$asm/xmss-wrapper-$arch.s" formal/lean_sig_asm/rustc/xmss_wrapper.rs
     )
   done
   rm -rf "$deps"
   (
     cd "$out"
-    sha256sum asm/signatures-{aarch64,x86_64}.s asm/wrapper-{aarch64,x86_64}.s
+    sha256sum asm/signatures-{aarch64,x86_64}.s asm/wrapper-{aarch64,x86_64}.s asm/xmss-wrapper-{aarch64,x86_64}.s
   ) >"$out/SHA256SUMS"
 }
 

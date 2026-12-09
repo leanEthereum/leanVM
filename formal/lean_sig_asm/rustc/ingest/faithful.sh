@@ -5,7 +5,7 @@
 # `wrapper_bool` and `wrapper_checked`, the `Wrapper.Bool.code` and `Wrapper.Checked.code`; `xmss_wrapper_bool` and
 # `xmss_wrapper_checked`, the `Wrapper.XmssBool.code` and `Wrapper.XmssChecked.code`. This script assembles each printed
 # program, and assembles rustc's assembly (rustc/asm/signatures-{aarch64,x86_64}.s and
-# rustc/asm/wrapper-{aarch64,x86_64}.s, which rustc/build.sh builds when missing) the same way.
+# rustc/asm/wrapper-{aarch64,x86_64}.s and rustc/asm/xmss-wrapper-{aarch64,x86_64}.s, which rustc/build.sh builds when missing) the same way.
 # compare.py then checks that every core function has the same bytes and relocations in both, and that the data
 # the functions refer to is the same (its docstring says how relocations and data are compared, and the one
 # encoding it allows to differ). The panic entries, traps in the ingested programs, are not compared.
@@ -19,7 +19,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 native=$(cd "$here/../.." && pwd)
 out=$native/rustc/asm
 
-for asm in "$out"/signatures-{aarch64,x86_64}.s "$out"/wrapper-{aarch64,x86_64}.s; do
+for asm in "$out"/signatures-{aarch64,x86_64}.s "$out"/wrapper-{aarch64,x86_64}.s "$out"/xmss-wrapper-{aarch64,x86_64}.s; do
   [ -f "$asm" ] || { "$native/rustc/build.sh" >&2; break; }
 done
 
@@ -27,7 +27,7 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for spec in "xmss:xmss_verify:signatures:" "sphincs:sphincs_verify:signatures:" "wrapper_bool:sphincs_verify_bool:wrapper:--allow-extern=sphincs_verify" "wrapper_checked:sphincs_verify_checked:wrapper:--allow-extern=sphincs_verify" "xmss_wrapper_bool:xmss_verify_bool:wrapper:--allow-extern=xmss_verify" "xmss_wrapper_checked:xmss_verify_checked:wrapper:--allow-extern=xmss_verify" "common::signatures:"; do
+for spec in "xmss:xmss_verify:signatures:" "sphincs:sphincs_verify:signatures:" "wrapper_bool:sphincs_verify_bool:wrapper:--allow-extern=sphincs_verify" "wrapper_checked:sphincs_verify_checked:wrapper:--allow-extern=sphincs_verify" "xmss_wrapper_bool:xmss_verify_bool:xmss-wrapper:--allow-extern=xmss_verify" "xmss_wrapper_checked:xmss_verify_checked:xmss-wrapper:--allow-extern=xmss_verify" "common::signatures:"; do
   IFS=: read -r mode entry prefix extra <<<"$spec"
   for arch in arm x64; do
     case $arch in

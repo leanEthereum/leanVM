@@ -71,6 +71,14 @@ path = "rustc/asm/signatures-x86_64.aligns"
 name = "rustcX64WrapperAligns"
 path = "rustc/asm/wrapper-x86_64.aligns"
 
+[[input_file]]
+name = "rustcArmXmssWrapperInputs"
+path = "rustc/asm/xmss-wrapper-aarch64.s"
+
+[[input_file]]
+name = "rustcX64XmssWrapperInputs"
+path = "rustc/asm/xmss-wrapper-x86_64.s"
+
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
 [[lean_lib]]
 name = "SphincsAsmStatement"
@@ -163,13 +171,13 @@ globs = [
 name = "NativeRustcArmCode"
 roots = ["NativeRustcArm.Code"]
 globs = ["NativeRustcArm.Code.*", "NativeRustcArm.Wrapper.Code.+"]
-needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns", "@/rustcArmXmssWrapperInputs"]
 
 [[lean_lib]]
 name = "NativeRustcX64Code"
 roots = ["NativeRustcX64.Code"]
 globs = ["NativeRustcX64.Code.*", "NativeRustcX64.Wrapper.Code.+"]
-needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns", "@/rustcX64XmssWrapperInputs"]
 
 [[lean_exe]]
 name = "print-rustc-code-arm"

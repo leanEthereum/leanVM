@@ -48,6 +48,7 @@ if wants pin; then
     formal/lean_sig_asm/rustc/runtime.rs
     formal/lean_sig_asm/rustc/signatures.rs
     formal/lean_sig_asm/rustc/wrapper.rs
+    formal/lean_sig_asm/rustc/xmss_wrapper.rs
     formal/lean_sig_asm/rustc/build.sh
     formal/lean_sig_asm/rustc/rust-toolchain.toml
     formal/lean_sig_asm/rustc/SHA256SUMS
