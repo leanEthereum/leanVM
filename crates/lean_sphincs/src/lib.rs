@@ -9,12 +9,12 @@
 //! `FRAME` pure SLH-DSA's framing of a fixed context, and `PRF_msg` hashes `SK.prf | P | FRAME | M`. WOTS+C's encoding
 //! hashes `P | A | M | counter` under an address type of its own (the `hash` and `wots` modules).
 //!
-//! A key has a pruning [`Profile`]: its signer keeps the first `2^b` leaves of the top tree, and the nodes above them
-//! are surrogates, secrets of the key. `SK.seed`, 32 bytes, is the only secret: one SHAKE256 call on it, under the
-//! scheme's tag, `b` and the `KEYS` address, gives `PK.seed` and a 32-byte `SK.prf`, and one call per one-time key, per
-//! FORS tree and for the surrogates gives their secrets. Key generation builds the kept part of the top tree once
-//! ([`key_gen`]); signing searches a randomizer whose index lands in it, then builds the FORS instance and the two trees
-//! below ([`sign`]). The verifier does not depend on the profile.
+//! A key keeps the first `2^10` leaves of the top tree ([`KEPT_HEIGHT`]), and the nodes above them are surrogates,
+//! secrets of the key: an idea from Conduition's hypertree pruning. `SK.seed`, 32 bytes, is the only secret: one
+//! SHAKE256 call on it, under the scheme's tag, `b = 10` and the `KEYS` address, gives `PK.seed` and a 32-byte `SK.prf`,
+//! and one call per one-time key, per FORS tree and for the surrogates gives their secrets. Key generation builds the
+//! kept part of the top tree for `PK.root` ([`key_gen`]); signing builds it again, searches a randomizer whose index
+//! lands in it, then builds the FORS instance and the two trees below ([`sign`]).
 //!
 //! The default `std` feature provides [`key_gen`] and [`sign`]. Verification works without std, and allocates nothing.
 
@@ -33,47 +33,25 @@ use internals::*;
 use scheme::*;
 use wots::*;
 
-#[cfg(feature = "std")]
-pub use scheme::{LeanSphincsExpandedSecretKey, key_gen, sign};
 pub use scheme::{LeanSphincsPublicKey, LeanSphincsSignature, verify};
+#[cfg(feature = "std")]
+pub use scheme::{key_gen, sign};
 
 use keccak256::permutations;
 
-/// A key's pruning profile: how much of the top tree its signer keeps, and so how many messages it may sign. The
-/// profile enters the key derivation, so one seed gives a different key per profile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Profile {
-    /// The first `2^10` leaves of the top tree: a fast key generation, at most 340,000 signatures.
-    Standard,
-    /// The whole top tree, `2^18` leaves: a key generation of about 145 million permutations, at most 32,610,000
-    /// signatures.
-    Automated,
-}
+/// `b`: the height of the subtree of the top tree a key keeps, its first `2^b` leaves.
+pub const KEPT_HEIGHT: usize = 10;
 
-impl Profile {
-    /// `b`: the height of the subtree of the top tree that the signer keeps, its first `2^b` leaves.
-    pub const fn b(self) -> usize {
-        match self {
-            Self::Standard => 10,
-            Self::Automated => 18,
-        }
-    }
-
-    /// The most messages a key may sign, to keep 143 bits of SUF security in the random-permutation model.
-    pub const fn limit(self) -> u64 {
-        match self {
-            Self::Standard => 340_000,
-            Self::Automated => 32_610_000,
-        }
-    }
-}
+/// You should never sign more than [`SIGNATURE_LIMIT`] different messages with one key, in order to keep 143 bits of
+/// SUF security in the random-permutation model.
+pub const SIGNATURE_LIMIT: u64 = 340_000;
 
 /// number of bytes in a secret key
 pub const SECRET_KEY_LEN: usize = 32;
 /// secret key = [`SECRET_KEY_LEN`] bytes
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
-/// The start of the key derivation's input ([`keys_prefix`]), so no other scheme derives from the same bytes.
+/// The start of the key derivation's input (`KEYS_PREFIX`), so no other scheme derives from the same bytes.
 pub(crate) const SEED_TAG: &[u8] = b"leanSPHINCS";
 
 /// number of bytes in a message
@@ -99,9 +77,9 @@ pub const SIG_SIZE: usize = N
 pub mod internals {
     pub use crate::fors::*;
     pub use crate::hash::*;
-    #[cfg(feature = "std")]
-    pub use crate::scheme::tree_levels;
     pub use crate::scheme::{ExpandedKey, LayerSignature, digest_fields, tree_fold, tree_node};
+    #[cfg(feature = "std")]
+    pub use crate::scheme::{TopTree, tree_levels};
     pub use crate::wots::*;
     use crate::{LeanSphincsPublicKey, LeanSphincsSignature};
 
@@ -181,16 +159,10 @@ pub mod internals {
 
     // Wrappers, with std only: making the crate-private items themselves public moves the labels of the pinned
     // verifier assembly.
-    /// The key's `SK.seed` with what it derives.
+    /// The secret key with what it derives.
     #[cfg(feature = "std")]
-    pub fn expanded_key(sk: &crate::LeanSphincsExpandedSecretKey) -> &ExpandedKey {
-        &sk.key
-    }
-
-    /// The top tree's path from kept leaf `leaf` up: the kept levels' siblings, then the surrogates.
-    #[cfg(feature = "std")]
-    pub fn top_path(sk: &crate::LeanSphincsExpandedSecretKey, leaf: u32) -> [Digest; LAYER_HEIGHTS[LAYERS - 1]] {
-        sk.top_path(leaf)
+    pub fn expand_key(sk_seed: &crate::SecretKey) -> ExpandedKey {
+        ExpandedKey::new(sk_seed)
     }
 
     /// Each chain's end, from the value at its digit's position.
@@ -216,7 +188,7 @@ pub(crate) const VERIFY_PERMUTATIONS: usize = permutations(DIGEST_INPUT_LEN)
 const _: () = assert!(W * V == 8 * N && 8 % W == 0);
 const _: () = assert!(TARGET_SUM < V * (CHAIN_LEN - 1));
 const _: () = assert!(H == 28 && MD_BYTES == 20 && MESSAGE_LEN == 36);
-const _: () = assert!(Profile::Standard.b() < LAYER_HEIGHTS[2] && Profile::Automated.b() == LAYER_HEIGHTS[2]);
+const _: () = assert!(KEPT_HEIGHT < LAYER_HEIGHTS[2]);
 const _: () = assert!(PUB_KEY_SIZE == 36);
 const _: () = assert!(SIG_SIZE == 5646);
 const _: () = assert!(VERIFY_CALLS == 812 && VERIFY_PERMUTATIONS == 829);

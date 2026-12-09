@@ -5,13 +5,13 @@ fn seed(x: u8) -> SecretKey {
     std::array::from_fn(|i| x.wrapping_mul(31).wrapping_add(i as u8))
 }
 
-/// `PK.seed | SK.prf`, by the layout: SHAKE256 of the 18-byte block `"leanSPHINCS" | 0^6 | b`, `b` the profile's, the
-/// `KEYS` address (type 9, the rest zero), then `SK.seed`, read to 50 bytes.
-fn keys(sk: &SecretKey, b: u8) -> [u8; N + 32] {
+/// `PK.seed | SK.prf`, by the layout: SHAKE256 of the 18-byte block `"leanSPHINCS" | 0^6 | 10`, `10` the kept height
+/// of the top tree, the `KEYS` address (type 9, the rest zero), then `SK.seed`, read to 50 bytes.
+fn keys(sk: &SecretKey) -> [u8; N + 32] {
     let input = [
         b"leanSPHINCS".as_slice(),
         &[0; 6],
-        &[b],
+        &[10],
         &adrs_bytes(0, 0, 9, 0, 0, 0),
         sk,
     ]
@@ -25,14 +25,12 @@ fn keys(sk: &SecretKey, b: u8) -> [u8; N + 32] {
 #[test]
 fn signatures_verify_and_tampered_ones_do_not() {
     let sk = seed(3);
-    let (key, pk) = key_gen(&sk, Profile::Standard);
-    assert_eq!((key.public_key(), key.profile()), (pk, Profile::Standard));
-    assert_eq!((Profile::Standard.b(), Profile::Standard.limit()), (10, 340_000));
-    assert_eq!((Profile::Automated.b(), Profile::Automated.limit()), (18, 32_610_000));
+    let pk = key_gen(&sk);
+    assert_eq!((KEPT_HEIGHT, SIGNATURE_LIMIT), (10, 340_000));
     // The seed is SK.seed, and PK.seed the first N bytes of SHAKE256("leanSPHINCS" | 0^6 | 10 | ADRSc(KEYS) | SK.seed).
-    assert_eq!(pk_seed(&pk)[..], keys(&seed(3), 10)[..N]);
+    assert_eq!(pk_seed(&pk)[..], keys(&seed(3))[..N]);
     let message: Message = std::array::from_fn(|i| (3 + i) as u8);
-    let signature = sign(&key, &message);
+    let signature = sign(&sk, &message);
     assert!(verify(&pk, &message, &signature));
     assert_eq!(LeanSphincsSignature::from_bytes(&signature.to_bytes()), signature);
 
@@ -78,22 +76,22 @@ fn index_of(r: &[u8], p: &[u8], root: &[u8], message: &Message) -> u64 {
 }
 
 /// Known answers, byte for byte: the key whose `SK.seed` is `S[i] = 37 i + 11` and its signature of `m[i] = 7 i + 3`,
-/// under the standard profile, pinned, and under the automated one, which verifies.
+/// pinned.
 #[test]
 fn known_answer() {
     let lines = unhex_lines(include_str!("known_answer.hex"));
     let (pk_bytes, sig_bytes) = (&lines[0], &lines[1]);
     let seed: SecretKey = std::array::from_fn(|i| (37 * i + 11) as u8);
-    let (sk, pk) = key_gen(&seed, Profile::Standard);
+    let pk = key_gen(&seed);
     let message: Message = std::array::from_fn(|i| (7 * i + 3) as u8);
     assert_eq!(pk.to_bytes()[..], pk_bytes[..]);
-    let signature = sign(&sk, &message);
+    let signature = sign(&seed, &message);
     assert_eq!(signature.to_bytes()[..], sig_bytes[..]);
     assert!(verify(&pk, &message, &signature));
     // R is the first of PRF_msg(SK.prf, PK.seed, M) and its successors, big endian, whose index's top leaf is below
     // 2^10, over the framed message.
     let (p, root) = (&pk_bytes[..N], &pk_bytes[N..]);
-    let sk_prf = &keys(&seed, 10)[N..];
+    let sk_prf = &keys(&seed)[N..];
     let prf = |context: &[u8; 40]| keccak256::hash(&[sk_prf, p, &[0, 40], context, &message].concat());
     let first = prf(&CONTEXT);
     let start = u128::from_be_bytes(first[2..N].try_into().unwrap());
@@ -109,28 +107,6 @@ fn known_answer() {
     let mut surrogates = [0; 8 * N];
     keccak256::shake256(&[p, &adrs_bytes(2, 0, 8, 0, 0, 0), &seed], &mut surrogates);
     assert_eq!(sig_bytes[SIG_SIZE - 8 * N..], surrogates);
-
-    let lines = unhex_lines(include_str!("known_answer_automated.hex"));
-    let pk = LeanSphincsPublicKey::from_bytes(lines[0].as_slice().try_into().unwrap());
-    let signature = LeanSphincsSignature::from_bytes(lines[1].as_slice().try_into().unwrap());
-    assert_eq!(pk_seed(&pk)[..], keys(&seed, 18)[..N]);
-    assert!(verify(&pk, &message, &signature));
-    // Every top leaf is kept, so R is PRF_msg's output itself.
-    let keys = keys(&seed, 18);
-    let r = keccak256::hash(&[&keys[N..], &keys[..N], &[0, 40], &CONTEXT, &message].concat());
-    assert_eq!(signature.to_bytes()[..N], r[..N]);
-}
-
-/// The automated profile's known answer, from its key generation, which hashes the whole top tree.
-#[test]
-#[ignore]
-fn known_answer_automated() {
-    let lines = unhex_lines(include_str!("known_answer_automated.hex"));
-    let seed: SecretKey = std::array::from_fn(|i| (37 * i + 11) as u8);
-    let message: Message = std::array::from_fn(|i| (7 * i + 3) as u8);
-    let (sk, pk) = key_gen(&seed, Profile::Automated);
-    assert_eq!(pk.to_bytes()[..], lines[0][..]);
-    assert_eq!(sign(&sk, &message).to_bytes()[..], lines[1][..]);
 }
 
 /// `ADRSc = layer | tree | type | keypair | word2 | word3`, big endian, built by hand.
@@ -264,10 +240,9 @@ fn hash_layout() {
 
     // A whole verification by the layout.
     let seed: SecretKey = std::array::from_fn(|i| (5 * i + 1) as u8);
-    let (sk, pk) = key_gen(&seed, Profile::Standard);
-    let pk = pk.to_bytes();
+    let pk = key_gen(&seed).to_bytes();
     let message: Message = std::array::from_fn(|i| (9 * i) as u8);
-    let sig = sign(&sk, &message).to_bytes();
+    let sig = sign(&seed, &message).to_bytes();
     let (p, root) = (&pk[..N], &pk[N..]);
     let pre =
         |layer, tree, typ, keypair, word2, word3| [p, &adrs_bytes(layer, tree, typ, keypair, word2, word3)].concat();

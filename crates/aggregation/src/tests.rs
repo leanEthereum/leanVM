@@ -422,8 +422,8 @@ fn lean_sphincs_witness_is_the_native_verification() {
 /// Generated here rather than cached, the cache holding one message per pubkey.
 #[test]
 fn aggregate_mixed_leaf() {
-    let (secret_key, public_key) =
-        lean_sphincs::key_gen(&[77; lean_sphincs::SECRET_KEY_LEN], lean_sphincs::Profile::Standard);
+    let secret_key = [77; lean_sphincs::SECRET_KEY_LEN];
+    let public_key = lean_sphincs::key_gen(&secret_key);
     let mut sphincs = get_lean_sphincs_signers::<StableProver>(3);
     for tag in [3u8, 9] {
         let signed: lean_sphincs::Message = std::array::from_fn(|i| tag.wrapping_mul(i as u8 + 1));
@@ -751,10 +751,11 @@ fn forged_lean_xmss_signatures_are_rejected() {
     }
 }
 
-/// A leanSPHINCS key of the standard profile that signs as the scheme does, but at any index whose top leaf it keeps
-/// with any FORS leaves, each layer opened at the digits of a counter whose digits have any sum.
+/// A leanSPHINCS key that signs as the scheme does, but at any index whose top leaf it keeps with any FORS leaves, each
+/// layer opened at the digits of a counter whose digits have any sum.
 struct SphincsKey {
-    sk: lean_sphincs::LeanSphincsExpandedSecretKey,
+    sk: lean_sphincs::internals::ExpandedKey,
+    top: lean_sphincs::internals::TopTree,
     p: lean_sphincs::internals::PkSeed,
     pk: lean_sphincs::LeanSphincsPublicKey,
     /// The lower trees [`Self::path`] built, by layer and tree.
@@ -766,8 +767,10 @@ type Levels = Vec<Vec<lean_sphincs::internals::Digest>>;
 
 impl SphincsKey {
     fn new(seed: [u8; lean_sphincs::SECRET_KEY_LEN]) -> Self {
-        let (sk, pk) = lean_sphincs::key_gen(&seed, lean_sphincs::Profile::Standard);
+        let pk = lean_sphincs::key_gen(&seed);
+        let sk = lean_sphincs::internals::expand_key(&seed);
         Self {
+            top: lean_sphincs::internals::TopTree::build(&sk),
             sk,
             p: *lean_sphincs::internals::pk_seed(&pk),
             pk,
@@ -779,12 +782,12 @@ impl SphincsKey {
     fn path(&self, key: &lean_sphincs::internals::OtsKey) -> (Vec<lean_sphincs::internals::Digest>, [u8; 18]) {
         use lean_sphincs::internals::*;
         if key.layer + 1 == LAYERS {
-            return (top_path(&self.sk, key.leaf).to_vec(), *pk_root(&self.pk));
+            return (self.top.path(key.leaf).to_vec(), *self.top.root());
         }
         let mut trees = self.trees.borrow_mut();
         let levels = trees
             .entry((key.layer, key.tree))
-            .or_insert_with(|| tree_levels(expanded_key(&self.sk), key));
+            .or_insert_with(|| tree_levels(&self.sk, key));
         let height = LAYER_HEIGHTS[key.layer];
         let path = (0..height).map(|z| levels[z][(key.leaf as usize >> z) ^ 1]).collect();
         (path, levels[height][0])
@@ -793,7 +796,7 @@ impl SphincsKey {
     /// The first randomizer of a fixed pattern whose index, under `root`, has a kept top leaf.
     fn randomizer(&self, root: &[u8; 18], message: &lean_sphincs::Message) -> [u8; 18] {
         use lean_sphincs::internals::*;
-        let kept = 1 << lean_sphincs::Profile::Standard.b();
+        let kept = 1 << lean_sphincs::KEPT_HEIGHT;
         let pattern = |k: u32| std::array::from_fn(|i| if i < 4 { k.to_be_bytes()[i] } else { 0x42 });
         (0..)
             .map(pattern)
@@ -814,7 +817,7 @@ impl SphincsKey {
         skip: [usize; 3],
     ) -> LeanSphincsSignature {
         use lean_sphincs::internals::*;
-        let sk = expanded_key(&self.sk);
+        let sk = &self.sk;
         let (mut signed, fors) = fors_open(sk, &OtsKey::of_index(0, idx), leaves);
         let mut bytes = r.to_vec();
         for tree in &fors {

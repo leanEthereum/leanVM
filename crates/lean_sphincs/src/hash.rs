@@ -6,7 +6,7 @@
 //!
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key, per
 //! FORS tree and for a key's surrogates, `A` of type `WOTS_PRF`, `FORS_PRF` or `SURROGATE`; the key derivation's call
-//! has type `KEYS`, [`keys_prefix`] for `P`. Distinct Keccak-256 calls of one key differ: in the address after `P`, or,
+//! has type `KEYS`, `KEYS_PREFIX` for `P`. Distinct Keccak-256 calls of one key differ: in the address after `P`, or,
 //! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own; `PRF_msg`'s input
 //! (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (`R | P | root | FRAME | M`, 132 bytes) have lengths no
 //! `Th` input has.
@@ -31,18 +31,17 @@ pub const ADRS_SURROGATE: u8 = 8;
 /// `PK.seed` and `SK.prf` from `SK.seed`.
 pub use keccak256::ADRS_KEYS;
 
-/// The key derivation's first `n` bytes, where `P` sits in [`th`]: the scheme's name, zeros, then `b`, the height of the
-/// top tree's subtree the key keeps.
-pub(crate) const fn keys_prefix(b: usize) -> [u8; N] {
+/// The key derivation's first `n` bytes, where `P` sits in [`th`]: the scheme's name, zeros, then [`KEPT_HEIGHT`].
+pub(crate) const KEYS_PREFIX: [u8; N] = {
     let mut out = [0; N];
     let mut k = 0;
     while k < SEED_TAG.len() {
         out[k] = SEED_TAG[k];
         k += 1;
     }
-    out[N - 1] = b as u8;
+    out[N - 1] = KEPT_HEIGHT as u8;
     out
-}
+};
 
 /// One SHAKE256 call on `P | A | SK.seed`, read to `out`.
 pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
