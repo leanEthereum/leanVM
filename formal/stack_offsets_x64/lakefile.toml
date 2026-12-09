@@ -22,6 +22,12 @@ root = "StackTable"
 srcDir = "cli"
 
 [[lean_exe]]
+name = "admission-encoding"
+root = "AdmissionEncodingReplay"
+srcDir = "cli"
+supportInterpreter = true
+
+[[lean_exe]]
 name = "body-encoding"
 root = "BodyEncodingReplay"
 srcDir = "cli"

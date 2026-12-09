@@ -1,18 +1,85 @@
 module
 
+public import StackOffsetsX64.EntrySetup
 public import StackOffsetsX64.Body
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
 
-The linked body of leanVM's `verifier::multilinear::stack_offsets` in an x86-64 test image, at `0x400120`, is
-laid out as Kraken directives (`StackOffsetsX64.Body`). The bytes of each directive rest on the encoding
-replay: `README.md` says what is proved, assumed and not proved.
+Under the host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, and `StockEntryImage`,
+every run of the entry stub of a linked x86-64 image fails, rejects the selected case's length, or reaches
+leanVM's `verifier::multilinear::stack_offsets` at `0x400120` with RDI `0x405008`, RSI the case's input
+pointer, RDX its length, RSP `0x10010ff8` and the return address `0x400449` at RSP
+(`StackOffsetsX64.Admission.stockStubFileEntryOutcome`, `StackOffsetsX64.Admission.stockFixtureEntryAbi`).
+That `stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from
+these proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked
+`stack_offsets` body is laid out as Kraken directives (`StackOffsetsX64.Body`). The bytes of each directive rest
+on the encoding replays: `README.md` says what is proved, assumed and not proved.
 
 The results that `README.md` presents are pinned below, and `check-all.sh` names each of them in its axiom
 footprint check, which also checks that every `StackOffsetsX64` declaration depends on Lean's three standard axioms
 at most: a deleted or renamed result fails the build and that check.
 -/
+
+/-- info: 'StackOffsetsX64.Admission.stockStubFileEntryOutcome' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockStubFileEntryOutcome
+
+/-- info: 'StackOffsetsX64.Admission.stockEntryOutcome' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockEntryOutcome
+
+/-- info: 'StackOffsetsX64.Admission.stockStubFileAdmissionOutcome' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockStubFileAdmissionOutcome
+
+/-- info: 'StackOffsetsX64.Admission.stockAdmissionRunOutcome' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockAdmissionRunOutcome
+
+/-- info: 'StackOffsetsX64.Admission.stockStubFilePlacements' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockStubFilePlacements
+
+/-- info: 'StackOffsetsX64.Admission.stockStubTextAdmissionAvoidsFixture' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockStubTextAdmissionAvoidsFixture
+
+/-- info: 'StackOffsetsX64.Admission.stockFixtureEntryAbi' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockFixtureEntryAbi
+
+/-- info: 'StackOffsetsX64.Admission.stockEntrySatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockEntrySatisfiable
+
+/-- info: 'StackOffsetsX64.Admission.stockEntryFileSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockEntryFileSatisfiable
+
+/-- info: 'StackOffsetsX64.Admission.stockEntrySucceeds' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockEntrySucceeds
+
+/-- info: 'StackOffsetsX64.Admission.stockHostAtSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockHostAtSatisfiable
+
+/-- info: 'StackOffsetsX64.Admission.hostSetupCallSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.hostSetupCallSatisfiable
 
 /-- info: 'StackOffsetsX64.Body.bodyTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

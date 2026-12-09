@@ -55,9 +55,9 @@ does. The encoding replay renders these rows as GNU as `.nops n`.
 
 These rows and lemmas do not cover the six callees, the panic paths behind `panic_bounds_check` and
 `panic_nounwind_fmt`, the GOT slots or other data of the image. They do not prove the function's behavior or
-its stack use. No Lean theorem derives these rows from file bytes: the correspondence rests on the encoding
-replay (`replay/replay-body.sh`, which runs `cli/BodyEncodingReplay.lean`) and on the digest of the linked
-slice (`replay/README.md`).
+its stack use. No Lean theorem derives these rows from file bytes, as `StockAdmissionPlacement` does for the
+admission rows: the correspondence rests on the encoding replay (`replay/replay-body.sh`, which runs
+`cli/BodyEncodingReplay.lean`) and on the digest of the linked slice (`replay/README.md`).
 -/
 
 @[expose] public section

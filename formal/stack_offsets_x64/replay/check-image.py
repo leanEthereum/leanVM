@@ -18,7 +18,7 @@ READ_WRITE = 6
 STUB = (0x4002F0, 0x40051B)
 STUB_OFFSET = 0x2F0
 STUB_SHA256 = "a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e"
-# The other byte ranges of README.md, "Linked byte ranges": name, virtual address,
+# The other byte ranges that the Lean modules model (README.md, "Linked byte ranges"): name, virtual address,
 # length, segment flags and SHA-256. Each lies at file offset `address - 0x400000`.
 LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
