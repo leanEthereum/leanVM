@@ -434,13 +434,13 @@ theorem length_adrs (typ : UInt8) (keypair word2 word3 : UInt32) :
 
 variable {r : Run}
 
-/-- The key's root, its bytes `0 .. 18`, at `72`. -/
-theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 72) r.pk.merkleRoot := by
+/-- The key's root, its bytes `0 .. 18`, at `56`. -/
+theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 56) r.pk.merkleRoot := by
   have := BytesAt.slice h.1 0 18
   rwa [Run.off_add, List.drop_zero] at this
 
-/-- The public parameter `P`, the key's bytes `18 .. 36`, at `90`. -/
-theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 90) r.pp := by
+/-- The public parameter `P`, the key's bytes `18 .. 36`, at `74`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 74) r.pp := by
   have := BytesAt.slice h.1 18 18
   rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
 

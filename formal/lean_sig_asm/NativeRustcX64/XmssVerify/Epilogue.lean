@@ -8,10 +8,10 @@ public meta import NativeRustcX64.Code.Xmss.XmssVerify.Part2
 /-!
 # `xmss_verify`'s epilogue (x86-64)
 
-`b83` (`.LXmssVerify_26`): RSP back to the pushed registers, RBX, R12 .. R15,
+`b80` (`.LXmssVerify_26`): RSP back to the pushed registers, RBX, R12 .. R15,
 RBP popped, `retq`. From any state of the frame it returns to the caller, RSP 8 above the entry's,
 with the registers of the entry and RAX as it was (`epilogue`); with RAX the boolean `v`, that is
-`Done v` (`done_of_epilogue`). `b82` (`.LXmssVerify_25`, `xorl %eax, %eax`) falls into it:
+`Done v` (`done_of_epilogue`). `b79` (`.LXmssVerify_25`, `xorl %eax, %eax`) falls into it:
 `Done false` (`fail_return`).
 -/
 
@@ -51,9 +51,9 @@ namespace Run
 
 variable (r : Run) [Labels]
 
-/-- A pushed register in the frame: the word at `5640 + 8 j`. -/
+/-- A pushed register in the frame: the word at `5144 + 8 j`. -/
 theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64) (ret : BitVec 64)
-    (j o : Nat) (ho : o = 5640 + 8 * j) (hj : j < 6) (x : UInt64)
+    (j o : Nat) (ho : o = 5144 + 8 * j) (hj : j < 6) (x : UInt64)
     (hx : ((savedBytes r.m0).drop (8 * j)).take 8 = wordBytes x) :
     (r.env m vars ret).load 0 o 8 = x.toBitVec := by
   have h := bytesAt_slice hF.2.1 (8 * j) 8 (by rw [length_savedBytes]; omega)
@@ -63,10 +63,10 @@ theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64)
 
 /-- RSP at the entry: the frame's end. -/
 theorem base_add_frame (hpre : r.Pre) :
-    r.base + BitVec.ofInt 64 5688 = rspOf r.m0 := by
+    r.base + BitVec.ofInt 64 5192 = rspOf r.m0 := by
   have hb := r.base_toNat hpre
   apply BitVec.eq_of_toNat_eq
-  rw [show BitVec.ofInt 64 5688 = BitVec.ofNat 64 5688 from rfl,
+  rw [show BitVec.ofInt 64 5192 = BitVec.ofNat 64 5192 from rfl,
     Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
@@ -82,15 +82,15 @@ theorem ret_slot (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
 
 end Run
 
-sym_block b83_exec := Sym.exec Xmss.XmssVerify.b83
-  (Sym.init [5696, 16, 8, 8] [(.rsp, .ptr 0 0)])
+sym_block b80_exec := Sym.exec Xmss.XmssVerify.b80
+  (Sym.init [5200, 16, 8, 8] [(.rsp, .ptr 0 0)])
 
-sym_block b82_exec := Sym.exec Xmss.XmssVerify.b82
-  (Sym.init [5696, 16, 8, 8] [(.rsp, .ptr 0 0)])
+sym_block b79_exec := Sym.exec Xmss.XmssVerify.b79
+  (Sym.init [5200, 16, 8, 8] [(.rsp, .ptr 0 0)])
 
 variable [Host]
 
-/-- **The epilogue**: from a state of the frame at `b83`, the machine returns to the caller, RSP
+/-- **The epilogue**: from a state of the frame at `b80`, the machine returns to the caller, RSP
 8 above the entry's, with RAX as it was, no byte changed outside the stack area, and the entry's
 callee-saved registers and mapped bytes. -/
 theorem epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
@@ -98,56 +98,56 @@ theorem epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf r.m0 ∧
       rspOf st.data = rspOf r.m0 + 8#64 ∧ reg st.data .rax = reg m .rax ∧
       SameOutside r.m0.dmem st.data.dmem r.StackArea ∧ Saved r.m0 st.data)
-      ⟨m, r.pc NativeRustcX64.Xmss.XmssVerify.b83Offset⟩ := by
-  have hk := Xmss.XmssVerify.b83_in_code.trans hp.1 (List.cons_ne_nil _ _)
+      ⟨m, r.pc NativeRustcX64.Xmss.XmssVerify.b80Offset⟩ := by
+  have hk := Xmss.XmssVerify.b80_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Sym.Match (r.env m (fun _ ↦ 0) 0) (Sym.init [frameRegion, 16, 8, 8] [(.rsp, .ptr 0 0)]) m :=
     Sym.match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
       ⟨by show rspOf m = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
         BitVec.add_zero]; exact hF.1, trivial⟩ trivial trivial trivial
-  have hread := hm.read hwf (r := 0) (o := 5688) (n := 8) rfl (by decide) (by decide)
-  refine Sym.exec_then hk b83_exec hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ .done _ ?_
+  have hread := hm.read hwf (r := 0) (o := 5192) (n := 8) rfl (by decide) (by decide)
+  refine Sym.exec_then hk b80_exec hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ .done _ ?_
   have ls := fun j o ho hj x hx ↦ r.load_saved hF (fun _ ↦ 0) 0 j o ho hj x hx
   have hreg : ∀ x : Reg64, calleeSaved x = true → st.data.regs.get64 x = r.m0.regs.get64 x := by
     intro x hx
     cases x <;> simp only [calleeSaved, Bool.false_eq_true] at hx
-    · exact (hm'.regs .rbx _ rfl).trans (ls 0 5640 rfl (by decide) _ rfl)
-    · exact (hm'.regs .rbp _ rfl).trans (ls 5 5680 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r12 _ rfl).trans (ls 1 5648 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r13 _ rfl).trans (ls 2 5656 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r14 _ rfl).trans (ls 3 5664 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r15 _ rfl).trans (ls 4 5672 rfl (by decide) _ rfl)
+    · exact (hm'.regs .rbx _ rfl).trans (ls 0 5144 rfl (by decide) _ rfl)
+    · exact (hm'.regs .rbp _ rfl).trans (ls 5 5184 rfl (by decide) _ rfl)
+    · exact (hm'.regs .r12 _ rfl).trans (ls 1 5152 rfl (by decide) _ rfl)
+    · exact (hm'.regs .r13 _ rfl).trans (ls 2 5160 rfl (by decide) _ rfl)
+    · exact (hm'.regs .r14 _ rfl).trans (ls 3 5168 rfl (by decide) _ rfl)
+    · exact (hm'.regs .r15 _ rfl).trans (ls 4 5176 rfl (by decide) _ rfl)
   refine ⟨?_, ?_, (hm'.regs .rax _ rfl), ?_, hreg, fun p h ↦ hm'.kept hwf p (hF.2.2.2 p h)⟩
   · simp only [Sym.PcOk] at hpc
     rw [hpc]
-    rw [show (r.env m (fun _ ↦ 0) 0).base 0 + BitVec.ofNat 64 5688 = rspOf r.m0 from
+    rw [show (r.env m (fun _ ↦ 0) 0).base 0 + BitVec.ofNat 64 5192 = rspOf r.m0 from
       r.base_add_frame hpre, Sym.loadInt_congr (r.ret_slot hpre hF)] at hread
     exact (retOf_of_loadInt hread).symm
   · rw [rspOf, hm'.regs .rsp _ rfl]
-    show r.base + BitVec.ofInt 64 5696 = rspOf r.m0 + 8#64
+    show r.base + BitVec.ofInt 64 5200 = rspOf r.m0 + 8#64
     rw [← r.base_add_frame hpre, BitVec.add_assoc]
     rfl
   · rw [hm'.dmem_eq hwf rfl]
     exact hF.2.2.1
 
-/-- **Returning `v`**: from a state of the frame at `b83` with RAX the boolean `v`, `Done v`. -/
+/-- **Returning `v`**: from a state of the frame at `b80` with RAX the boolean `v`, `Done v`. -/
 theorem done_of_epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) {v : Bool} (hx : reg m .rax = if v then 1 else 0) :
-    Eventually (step1 Host.exe) (r.Done v) ⟨m, r.pc NativeRustcX64.Xmss.XmssVerify.b83Offset⟩ :=
+    Eventually (step1 Host.exe) (r.Done v) ⟨m, r.pc NativeRustcX64.Xmss.XmssVerify.b80Offset⟩ :=
   Eventually.mono (epilogue r hp hpre m hF) fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
     ⟨h1, h2, h3.trans hx, h4, h5⟩
 
-/-- **Returning `0`** from `b82`, where verification fails. -/
+/-- **Returning `0`** from `b79`, where verification fails. -/
 theorem fail_return (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) :
-    Eventually (step1 Host.exe) (r.Done false) ⟨m, r.pc NativeRustcX64.Xmss.XmssVerify.b82Offset⟩ := by
-  have hk := Xmss.XmssVerify.b82_in_code.trans hp.1 (List.cons_ne_nil _ _)
+    Eventually (step1 Host.exe) (r.Done false) ⟨m, r.pc NativeRustcX64.Xmss.XmssVerify.b79Offset⟩ := by
+  have hk := Xmss.XmssVerify.b79_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Sym.Match (r.env m (fun _ ↦ 0) 0) (Sym.init [frameRegion, 16, 8, 8] [(.rsp, .ptr 0 0)]) m :=
     Sym.match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
       ⟨by show rspOf m = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
         BitVec.add_zero]; exact hF.1, trivial⟩ trivial trivial trivial
-  refine Sym.exec_then hk b82_exec hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ ?_
+  refine Sym.exec_then hk b79_exec hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ ?_
   obtain ⟨m', pc⟩ := st
   simp only [Sym.PcOk] at hpc
   subst hpc

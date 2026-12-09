@@ -61,10 +61,10 @@ theorem inRange_self_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 
 
 namespace Run
 
-theorem frameSize_eq : frameSize = 5688 := rfl
-theorem frameRegion_eq : frameRegion = 5696 := rfl
+theorem frameSize_eq : frameSize = 5192 := rfl
+theorem frameRegion_eq : frameRegion = 5200 := rfl
 theorem finalizeStack_eq : finalizeStack = 672 := rfl
-theorem xmssStack_eq : xmssStack = 6368 := rfl
+theorem xmssStack_eq : xmssStack = 5872 := rfl
 
 theorem off_add (r : Run) (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a + i) := by
   simp only [off, BitVec.add_assoc, BitVec.ofNat_add]
@@ -74,7 +74,7 @@ variable (r : Run) [Labels]
 /-- The frame's base: `frameSize` below RSP at entry, 680 bytes of the stack below it, the return
 address above. -/
 theorem base_toNat (hpre : r.Pre) :
-    r.base.toNat + 5688 = (rspOf r.m0).toNat ∧ 680 ≤ r.base.toNat ∧
+    r.base.toNat + 5192 = (rspOf r.m0).toNat ∧ 680 ≤ r.base.toNat ∧
       (rspOf r.m0).toNat + 8 ≤ 2 ^ 64 := by
   have hle := hpre.1.1
   have hw := hpre.1.2.1
@@ -84,7 +84,7 @@ theorem base_toNat (hpre : r.Pre) :
   omega
 
 /-- The frame's byte `a`. -/
-theorem off_toNat (hpre : r.Pre) {a : Nat} (ha : a ≤ 5688) :
+theorem off_toNat (hpre : r.Pre) {a : Nat} (ha : a ≤ 5192) :
     (r.off a).toNat = r.base.toNat + a := by
   have := r.base_toNat hpre
   exact Sym.toNat_add_ofNat _ _ (by omega)
@@ -102,7 +102,7 @@ theorem below_toNat (hpre : r.Pre) :
 /-- The bytes from 680 below the frame to its return address are mapped, in any state keeping
 the entry's mapped bytes. -/
 theorem area_mapped (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {p : BitVec 64}
-    (h1 : r.base.toNat ≤ p.toNat + 680) (h2 : p.toNat < r.base.toNat + 5696) :
+    (h1 : r.base.toNat ≤ p.toNat + 680) (h2 : p.toNat < r.base.toNat + 5200) :
     (d.get? p).isSome := by
   have hw := r.below_toNat hpre
   have hb := r.base_toNat hpre
@@ -120,7 +120,7 @@ theorem area_mapped (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {p : Bi
 
 /-- **The frame's bytes** `a .. a + n` are mapped and do not wrap. -/
 theorem frame_mapped (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
-    (h : a + n ≤ 5688) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
+    (h : a + n ≤ 5192) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
   have hb := r.base_toNat hpre
   have ho := r.off_toNat hpre (a := a) (by omega)
   refine ⟨fun i hi ↦ r.area_mapped hpre hk ?_ ?_, ?_⟩
@@ -132,7 +132,7 @@ theorem frame_mapped (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n :
     omega
 
 /-- The frame's bytes `a .. a + n` and `a' .. a' + n'` are apart when their offsets are. -/
-theorem apart_off (hpre : r.Pre) {a n a' n' : Nat} (ha : a + n ≤ 5688) (ha' : a' + n' ≤ 5688)
+theorem apart_off (hpre : r.Pre) {a n a' n' : Nat} (ha : a + n ≤ 5192) (ha' : a' + n' ≤ 5192)
     (h : a + n ≤ a' ∨ a' + n' ≤ a) : Apart (r.off a) n (r.off a') n' := by
   unfold Apart
   rw [r.off_toNat hpre (by omega), r.off_toNat hpre (by omega)]
@@ -140,7 +140,7 @@ theorem apart_off (hpre : r.Pre) {a n a' n' : Nat} (ha : a + n ≤ 5688) (ha' : 
 
 /-- The stack area: from 680 bytes below the frame to the return address. -/
 theorem stackArea_iff (hpre : r.Pre) (p : BitVec 64) :
-    r.StackArea p ↔ r.base.toNat ≤ p.toNat + 680 ∧ p.toNat < r.base.toNat + 5688 := by
+    r.StackArea p ↔ r.base.toNat ≤ p.toNat + 680 ∧ p.toNat < r.base.toNat + 5192 := by
   have hw := r.below_toNat hpre
   have hb := r.base_toNat hpre
   unfold StackArea
@@ -167,7 +167,7 @@ theorem bytesAt_entry (hpre : r.Pre) {d : DataMem} (hs : SameOutside r.m0.dmem d
   bytesAt_of_sameOutside h hs fun _ hi ↦ r.not_area_of_apart hpre hA hw hi
 
 /-- The frame's bytes are apart from the round constants. -/
-theorem apart_rc (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5688) :
+theorem apart_rc (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5192) :
     Apart (r.off a) n rcAddr 192 := by
   obtain ⟨_, _, hA⟩ := hpre.2.1
   have := r.below_toNat hpre
@@ -213,7 +213,7 @@ theorem sig_at (hpre : r.Pre) {d : DataMem} (hs : SameOutside r.m0.dmem d r.Stac
   r.bytesAt_entry hpre hs hsig (r.hsig ▸ hA) (r.hsig ▸ hw)
 
 /-- The frame's bytes are apart from an external buffer apart from the stack. -/
-theorem apart_off_ext (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5688)
+theorem apart_off_ext (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5192)
     {b : BitVec 64} {m : Nat} (hA : Apart b m (stackBelow r.m0 xmssStack) (xmssStack + 8)) :
     Apart (r.off a) n b m := by
   have := r.below_toNat hpre
@@ -227,7 +227,7 @@ theorem apart_off_ext (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5688)
 /-- **At a call**: RSP 8 below the base (the return address pushed), the saved registers in
 place, no byte changed outside the stack area, every mapped byte still mapped. -/
 @[expose] def AtCall (m : MachineData) : Prop :=
-  rspOf m + 8#64 = r.base ∧ BytesAt m.dmem (r.off 5640) (savedBytes r.m0) ∧
+  rspOf m + 8#64 = r.base ∧ BytesAt m.dmem (r.off 5144) (savedBytes r.m0) ∧
     SameOutside r.m0.dmem m.dmem r.StackArea ∧ Kept r.m0.dmem m.dmem
 
 omit [Labels] in
@@ -278,7 +278,7 @@ theorem apart_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a : BitV
 
 /-- The frame's bytes are apart from a callee's stack and return address. -/
 theorem apart_off_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a n N : Nat}
-    (ha : a + n ≤ 5688) (hN : N ≤ finalizeStack) : Apart (r.off a) n (stackBelow m N) (N + 8) := by
+    (ha : a + n ≤ 5192) (hN : N ≤ finalizeStack) : Apart (r.off a) n (stackBelow m N) (N + 8) := by
   have := r.stackBelow_toNat hpre hc hN
   unfold Apart
   rw [r.off_toNat hpre (by omega)]
@@ -286,7 +286,7 @@ theorem apart_off_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a n 
 
 /-- The frame's bytes are apart from the return address a call pushed. -/
 theorem apart_off_ret (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a n : Nat}
-    (ha : a + n ≤ 5688) : Apart (r.off a) n (rspOf m) 8 := by
+    (ha : a + n ≤ 5192) : Apart (r.off a) n (rspOf m) 8 := by
   have := r.rsp_toNat hpre hc
   unfold Apart
   rw [r.off_toNat hpre (by omega)]
@@ -308,7 +308,7 @@ theorem got (hpre : r.Pre) :
   hpre.2.2.2.2.2.2.2.2.2.2.2
 
 theorem got_apart_off (hpre : r.Pre) {l : Label} (hl : l ∈ ["memcpy", "memset"])
-    {a n : Nat} (ha : a + n ≤ 5688) : Apart (gotAddr l) 8 (r.off a) n := by
+    {a n : Nat} (ha : a + n ≤ 5192) : Apart (gotAddr l) 8 (r.off a) n := by
   have hg := ((r.got hpre).1 l hl).2.2.1
   have hb := r.below_toNat hpre
   have ho := r.off_toNat hpre (a := a) (by omega)
@@ -366,11 +366,11 @@ theorem gotAt (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {n : Nat}
 
 /-- A change in the frame's bytes `a .. a + n` below the saved registers is in the stack area,
 off the saved registers. -/
-theorem inRange_off (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5640) {p : BitVec 64}
-    (h : InRange (r.off a) n p) : r.StackArea p ∧ ¬InRange (r.off 5640) 48 p := by
+theorem inRange_off (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5144) {p : BitVec 64}
+    (h : InRange (r.off a) n p) : r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
   have hb := r.base_toNat hpre
   have ho := r.off_toNat hpre (a := a) (by omega)
-  have hs := r.off_toNat hpre (a := 5640) (by decide)
+  have hs := r.off_toNat hpre (a := 5144) (by decide)
   rw [Sym.inRange_iff (by rw [ho]; omega), ho] at h
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
@@ -378,10 +378,10 @@ theorem inRange_off (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 5640) {p : BitVec
 /-- A change in a callee's stack is in the stack area, off the saved registers. -/
 theorem inRange_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {N : Nat}
     (hN : N ≤ finalizeStack) {p : BitVec 64} (h : InRange (stackBelow m N) N p) :
-    r.StackArea p ∧ ¬InRange (r.off 5640) 48 p := by
+    r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
   have hb := r.base_toNat hpre
   have hl := r.stackBelow_toNat hpre hc hN
-  have hs := r.off_toNat hpre (a := 5640) (by decide)
+  have hs := r.off_toNat hpre (a := 5144) (by decide)
   rw [finalizeStack_eq] at hN
   rw [Sym.inRange_iff (by omega)] at h
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
@@ -396,10 +396,10 @@ omit [Labels] in
 variable {r} in
 /-- **The invariant after a change** in the stack area off the saved registers, RSP the base. -/
 theorem Frame.of_change {m m' : MachineData}
-    (hsv : BytesAt m.dmem (r.off 5640) (savedBytes r.m0))
+    (hsv : BytesAt m.dmem (r.off 5144) (savedBytes r.m0))
     (hso : SameOutside r.m0.dmem m.dmem r.StackArea) (hk0 : Kept r.m0.dmem m.dmem)
     (hsp : rspOf m' = r.base) {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)
-    (hR : ∀ p, R p → r.StackArea p ∧ ¬InRange (r.off 5640) 48 p) (hk : Kept m.dmem m'.dmem) :
+    (hR : ∀ p, R p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p) (hk : Kept m.dmem m'.dmem) :
     r.Frame m' :=
   ⟨hsp, bytesAt_of_sameOutside hsv hout fun _ hi h ↦ (hR _ h).2 (inRange_self_add
       (by rwa [length_savedBytes] at hi) (by decide)),
@@ -412,7 +412,7 @@ variable {r} in
 changed bytes only in the stack area off the saved registers. -/
 theorem Frame.of_post {m m' : MachineData} (hc : r.AtCall m) (hsp : rspOf m' = rspOf m + 8#64)
     (hS : Saved m m') {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)
-    (hR : ∀ p, R p → r.StackArea p ∧ ¬InRange (r.off 5640) 48 p) : r.Frame m' :=
+    (hR : ∀ p, R p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p) : r.Frame m' :=
   Frame.of_change hc.2.1 hc.2.2.1 hc.2.2.2 (by rw [hsp]; exact hc.1) hout hR hS.2
 
 /-! ## The frame as the executor's regions -/
@@ -527,7 +527,7 @@ theorem match_frame (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Na
 block's literal state reaches (`noWriteIn`). -/
 theorem bytesAt_kept (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : Sym.SState} (hm : Sym.Match (r.env m vars ret) S m')
-    (hwf : (r.env m vars ret).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
+    (hwf : (r.env m vars ret).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5192)
     (h : BytesAt m.dmem (r.off o) bs) (hn : noWriteIn S o bs.length = true) :
     BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -549,13 +549,13 @@ theorem bytesAt_kept (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 
 
 /-- The writes of a symbolic state are in region 0 below the saved registers, or in region 1. -/
 @[expose] def frameWrites (S : Sym.SState) : Bool :=
-  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5640)) || (w.r == 1 && decide (w.off + w.n ≤ 16))
+  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5144)) || (w.r == 1 && decide (w.off + w.n ≤ 16))
 
 /-- The places a block's writes (`frameWrites`) cover are in the stack area off the saved
 registers. -/
 theorem written_area (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hw : frameWrites S = true) :
-    ∀ p, Sym.Written (r.env m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 5640) 48 p := by
+    ∀ p, Sym.Written (r.env m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
   simp only [frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -563,13 +563,13 @@ theorem written_area (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64}
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 5640) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 5144) (by decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    have hs := r.off_toNat hpre (a := 5640) (by decide)
+    have hs := r.off_toNat hpre (a := 5144) (by decide)
     rw [hlo] at h1 h2
     rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
     omega
