@@ -199,29 +199,23 @@ impl Flushes {
         self.counted(&[constant(SEP_MEM), address], col(count, 1), count, values);
     }
 
-    /// `memory` when one of the columns `flags`, at most one of which is 1, is. The push's counter is
-    /// `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
+    /// `memory` when one of the columns `flags`, at most one of which is 1, is.
     fn memory_if_any(&mut self, flags: &[usize], address: Form, count: usize, values: &[Form; 2]) {
-        let counter = Form::sum(
-            std::iter::once(col(count, 0)).chain(
-                flags
-                    .iter()
-                    .flat_map(|&flag| [prod(flag, count, 1), prod(flag, count, 0)]),
-            ),
-        );
-        self.counted(&[constant(SEP_MEM), address], counter, count, values);
+        self.memory_toggled(0, flags, address, count, values);
     }
 
-    /// `memory` unless one of the columns `gates`, at most one of which is 1, is: the push's counter is
-    /// `count·(g + gate·(g + 1))`, the pull's `count` at 1, so the pair cancels and touches no cell.
+    /// `memory` unless one of the columns `gates`, at most one of which is 1, is.
     fn memory_unless(&mut self, gates: &[usize], address: Form, count: usize, values: &[Form; 2]) {
-        let counter = Form::sum(
-            std::iter::once(col(count, 1)).chain(
-                gates
-                    .iter()
-                    .flat_map(|&gate| [prod(gate, count, 1), prod(gate, count, 0)]),
-            ),
-        );
+        self.memory_toggled(1, gates, address, count, values);
+    }
+
+    /// The push's counter is `count·(g^on + flag·(g + 1))`: `g·count`, an access, or `count`, which cancels the pull
+    /// and touches no cell.
+    fn memory_toggled(&mut self, on: u64, flags: &[usize], address: Form, count: usize, values: &[Form; 2]) {
+        let toggles = flags
+            .iter()
+            .flat_map(|&flag| [prod(flag, count, 1), prod(flag, count, 0)]);
+        let counter = Form::sum(std::iter::once(col(count, on)).chain(toggles));
         self.counted(&[constant(SEP_MEM), address], counter, count, values);
     }
 
@@ -652,8 +646,7 @@ pub const KECCAK_COUNTS: usize = KECCAK_READS + 1 + 3;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + KECCAK_COUNTS;
 
 /// The local KECCAK column riding spare slot `k` (`cpu::keccak_value` in the prover): its
-/// committed columns in local order, the ones before the value lanes then the read counts
-/// after them.
+/// committed columns in local order, the head's then the read counts.
 pub const fn spare_local(k: usize) -> usize {
     if k < KECCAK_IN { k } else { KECCAK_CNT + (k - KECCAK_IN) }
 }
@@ -662,7 +655,7 @@ pub const fn spare_local(k: usize) -> usize {
 pub const QKECCAK_SLOTS: usize = STATE_LANES * (crate::hash::ROUNDS / KECCAK_DEPTH);
 pub const QKECCAK_SPARE: usize = (1 << log2_ceil(QKECCAK_SLOTS as u64)) - QKECCAK_SLOTS;
 // The same guard the prover carries (`cpu::layout`): every spare slot needs a committed column
-// of the table to put in it, distinct from the others and not one of the value lanes. It holds
+// of the table to put in it, distinct from the others and neither an input lane nor a word. It holds
 // at this depth, not at every divisor of 24, and the two sides must refuse together.
 const _: () = {
     let mut k = 0;

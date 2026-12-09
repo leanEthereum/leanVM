@@ -106,7 +106,8 @@ pub fn index_mle(point: &[E]) -> E {
 }
 
 /// The successor multilinear at `(x, t)`, both LSB-first: 1 on the cube when `t = x + 1`, 0 elsewhere, `x + 1` wrapping
-/// to nothing. `x + 1 = t` when, for some `k`, `x`'s bits below `k` are 1 and `t`'s 0, `x_k = 0`, `t_k = 1`, and they agree above.
+/// to nothing. `x + 1 = t` when, for some `k`, `x`'s bits below `k` are 1 and `t`'s 0, `x_k = 0`, `t_k = 1`, and they
+/// agree above.
 pub fn next_eval(x: &[E], t: &[E]) -> E {
     assert_eq!(x.len(), t.len());
     let mut above = vec![E::ONE; x.len() + 1];
