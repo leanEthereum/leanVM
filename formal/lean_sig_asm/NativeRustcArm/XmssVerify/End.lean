@@ -24,8 +24,8 @@ variable [NativeRustcArm.Host]
 theorem verify_correct_of {k : Nat} (hp : Placed Xmss.XmssVerify.code k) (hc : Callees)
     (h1 : ParseSpec) (h2 : DigestSpec) (h3 : CodewordSpec) (h4 : ChainsSpec) (h5 : LeafSpec)
     (h6 : FoldSpec)
-    {pk msg sig : List UInt8} (hpk : pk.length = 32) (hmsg : msg.length = 32)
-    (hsig : sig.length = 1556)
+    {pk msg sig : List UInt8} (hpk : pk.length = 36) (hmsg : msg.length = 36)
+    (hsig : sig.length = 1894)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧
       st.data.regs.X0 = (if Native.XmssVerifier.verifyFieldsWithKeccak

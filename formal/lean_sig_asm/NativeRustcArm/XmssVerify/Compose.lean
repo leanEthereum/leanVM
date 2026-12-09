@@ -27,7 +27,8 @@ theorem xmssVerifyBytes_eq : xmssVerifyBytes r.pkB r.msgB r.sigB = verify r.pk r
   rfl
 
 /-- `wots_leaf` of the run: the leaf of the chain ends of the digest's codeword, if any. -/
-theorem wotsLeaf_eq_map : wotsLeaf r.pp r.e r.msgB r.sig.randomizer r.sig.chainValues =
+theorem wotsLeaf_eq_map :
+    wotsLeaf r.pp r.pk.merkleRoot r.e r.msgB r.sig.randomizer r.sig.chainValues =
     (codeword r.digest).map fun x ↦ wotsLeafHash r.pp r.e (chainEnds r.pp r.e x r.sig.chainValues) := by
   unfold wotsLeaf
   rfl
