@@ -192,8 +192,8 @@ theorem sameOutside_region {env : Env} {S : SState} {m' : MachineData} (hm : Mat
 `a'' .. a'' + n''`** changes only those bytes. -/
 theorem written_three {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     (hwf : env.WF) (hpre : r.Pre) {n0 : Nat} (h0 : env.regions[0]? = some (r.base, n0))
-    {a n a' n' a'' n'' : Nat} (ha : a + n ≤ 3688) (ha' : a' + n' ≤ 3688)
-    (ha'' : a'' + n'' ≤ 3688)
+    {a n a' n' a'' n'' : Nat} (ha : a + n ≤ 2072) (ha' : a' + n' ≤ 2072)
+    (ha'' : a'' + n'' ≤ 2072)
     (hall : S.mem.all (fun w ↦ w.r == 0 && ((decide (a ≤ w.off) && decide (w.off + w.n ≤ a + n)) ||
       (decide (a' ≤ w.off) && decide (w.off + w.n ≤ a' + n')) ||
       (decide (a'' ≤ w.off) && decide (w.off + w.n ≤ a'' + n'')))) = true) :

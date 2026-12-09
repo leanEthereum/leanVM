@@ -8,8 +8,8 @@ public import NativeRustcX64.Callees
 # `wots_leaf` meets its contract (x86-64)
 
 The three regions, composed: the encoding (`EncodeExit`: from the entry to the `None` return or to
-`b7` with the codeword), the chains (`ChainsSpec`: `b7` to `b42`) and the leaf (`LeafSpec`:
-`b42` to the return). **`wots_leaf_spec_of`**: from the encoding's and the chains' statements,
+`b6` with the codeword), the chains (`ChainsSpec`: `b6` to `b41`) and the leaf (`LeafSpec`:
+`b41` to the return). **`wots_leaf_spec_of`**: from the encoding's and the chains' statements,
 `wots_leaf` placed anywhere meets `WotsLeafPre`, `WotsLeafPost`.
 -/
 
@@ -24,7 +24,7 @@ section
 theorem post_none (r : Run) {m' : MachineData}
     (hw : Sphincs.wotsLeaf r.seed r.key r.msg r.counter r.sig = none)
     (hb : BytesAt m'.dmem r.outPtr [0])
-    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 91 p ∨ r.StackArea p))
+    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 55 p ∨ r.StackArea p))
     (hS : Saved r.m0 m') : WotsLeafPost r.m0 m' := by
   unfold WotsLeafPost
   refine ⟨?_, hs, hS⟩
@@ -32,14 +32,14 @@ theorem post_none (r : Run) {m' : MachineData}
     show keyOfMem r.m0.dmem (reg r.m0 .rdx) = r.key from rfl,
     show bytesOf r.m0.dmem (reg r.m0 .rcx) 18 = r.msg from rfl,
     show UInt32.ofNat (reg r.m0 .r8).toNat = r.counter from rfl,
-    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 72 = r.sig from rfl, hw]
+    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 36 = r.sig from rfl, hw]
   exact hb
 
 /-- The postcondition from the run's facts, with a leaf. -/
 theorem post_some (r : Run) {m' : MachineData} {x leaf : List UInt8}
     (hw : Sphincs.wotsLeaf r.seed r.key r.msg r.counter r.sig = some (x, leaf))
     (hb : BytesAt m'.dmem r.outPtr (1 :: (x ++ leaf)))
-    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 91 p ∨ r.StackArea p))
+    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 55 p ∨ r.StackArea p))
     (hS : Saved r.m0 m') : WotsLeafPost r.m0 m' := by
   unfold WotsLeafPost
   refine ⟨?_, hs, hS⟩
@@ -47,7 +47,7 @@ theorem post_some (r : Run) {m' : MachineData} {x leaf : List UInt8}
     show keyOfMem r.m0.dmem (reg r.m0 .rdx) = r.key from rfl,
     show bytesOf r.m0.dmem (reg r.m0 .rcx) 18 = r.msg from rfl,
     show UInt32.ofNat (reg r.m0 .r8).toNat = r.counter from rfl,
-    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 72 = r.sig from rfl, hw]
+    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 36 = r.sig from rfl, hw]
   exact hb
 
 end
@@ -56,13 +56,13 @@ section
 variable [Host]
 
 /-- **The encoding's region**: from the entry, the machine returns `0` when there is no
-codeword, or reaches `b7` with the codeword. -/
+codeword, or reaches `b6` with the codeword. -/
 @[expose] def EncodeExit : Prop :=
   ∀ r : Run, Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
     Eventually (step1 Host.exe) (fun st ↦
       (Sphincs.encode r.seed r.key r.msg r.counter = none ∧ r.Done [0] st) ∨
-        ∃ x, Sphincs.encode r.seed r.key r.msg r.counter = some x ∧ x.length = 72 ∧
-          st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b7Offset) ∧
+        ∃ x, Sphincs.encode r.seed r.key r.msg r.counter = some x ∧ x.length = 36 ∧
+          st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b6Offset) ∧
           r.AtChains x st.data)
       ⟨r.m0, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b0Offset)⟩
 
