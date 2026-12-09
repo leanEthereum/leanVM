@@ -372,17 +372,8 @@ def csigNames():
     return sorted(out)
 
 
-def pairSTWritten():
-    """Whether the pairing's modules define the token reads and stores (`Fn.«k».pairOT`, `pairST`, `pair.py`)."""
-    for d in ('Gen', 'GenPair'):
-        for f in glob.glob(os.path.join(FD.ROOT, 'CoreMode', d, '**', '*.lean'), recursive=True):
-            if '.pairST' in open(f, encoding='utf-8').read(): return True
-    return False
-
-
-def tokensModule(D, routed):
-    """`Pack/Tokens.lean`: each function's tokens (`Fn.«k».tsig`) and token oracle (`Fn.«k».pairOT`), where it has
-    any (`tokens.py`)."""
+def tokensModule(D):
+    """`Pack/Tokens.lean`: each function's tokens (`Fn.«k».tsig`), where it has any (`tokens.py`)."""
     byentry = {}
     for n, f in sorted(D['fns'].items()): byentry.setdefault(f['entry'], f['ns'])
     out = []
@@ -397,14 +388,6 @@ def tokensModule(D, routed):
             fs += ['h :=%s' % h, 'np := %d' % np_, 'nr := %d' % nr]
         out.append('/-- `%s`: its entry cells passed a token and return cells returning one, its heap cells holding one. '
                    '-/\nnoncomputable def Fn.«%s».tsig : CoreMode.TSig :=\n  { %s }\n\n' % (k, k, ', '.join(fs)))
-    seen = set()
-    for n, ot in sorted(INF.ot.items()) if not pairSTWritten() else ():
-        # the token oracle, the walk's, until the pairing names it (`pair.py`)
-        k = D['fns'][n]['ns']
-        if not ot or k in seen: continue
-        seen.add(k)
-        out.append('/-- `%s`: the reads of its pairing\'s oracle that load a token. -/\n'
-                   'noncomputable def Fn.«%s».pairOT : Exec.Trie Unit := CoreMode.offsT %s\n\n' % (k, k, lst(sorted(ot))))
     # each function's signature less its token cells, which `TSig` lists apart: its frame cells (`sigLess`), its heap
     # cells (`sigLessH`)
     tsigK = {byentry[pc]: pc for pc in set(TSIGS) | set(HTOK)}
@@ -418,15 +401,6 @@ def tokensModule(D, routed):
                        '  %s\n\n' % (k, k, G))
         else:
             out.append('noncomputable def Fn.«%s».csigT : Mode.Sig := Fn.«%s».csig\n' % (k, k))
-    if not pairSTWritten():
-        # the token stores, the walk's (`tokens.py`), until the pairing names them
-        seen = set()
-        for n in routed:
-            k = D['fns'][n]['ns']
-            if k in seen: continue
-            seen.add(k)
-            out.append('noncomputable def Fn.«%s».pairST : Exec.Trie Unit := CoreMode.offsT %s\n' % (
-                k, lst(sorted(INF.st.get(n, ())))))
     out.append('\n/-- **Every function\'s tokens** by entry pc, none where it has none. -/\n'
                'noncomputable def CoreMode.tsigAll : Trie CoreMode.TSig :=\n  CoreMode.tsigTrie %s\n\n'
                '/-- A function\'s tokens, by its entry pc. -/\n'
@@ -511,7 +485,7 @@ def main(argv):
     TSIGS.clear(); TSIGS.update(INF.tsigs())
     HTOK.clear(); HTOK.update(htok(D, routed))
     SIGT.clear(); SIGT.update(INF.sigsT(D['fsig']))
-    files[TOKENS] = tokensModule(D, routed)
+    files[TOKENS] = tokensModule(D)
     def one_pack(item):
         """A pack's frame modules and their counts."""
         p, names = item
