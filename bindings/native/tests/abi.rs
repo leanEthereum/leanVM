@@ -605,7 +605,7 @@ fn lpq_sphincs_verify_respects_guard_pages_on_all_three_inputs() {
         lpq_sphincs_secret_key_destroy(key);
 
         // Test both flush-left (immediately after a PROT_NONE page) and flush-right
-        // (ending immediately before a PROT_NONE page; also unaligned for 9930-byte sig).
+        // (ending immediately before a PROT_NONE page; also unaligned for 5646-byte sig).
         for flush_right in [false, true] {
             let g_pk = GuardedBuf::new(&pk, flush_right);
             let g_msg = GuardedBuf::new(&message, flush_right);

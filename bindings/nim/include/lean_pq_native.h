@@ -7,7 +7,7 @@
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
  * Public keys and messages are 36 bytes. Secret keys in both schemes are their 32-byte seed.
- * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 9930 bytes.
+ * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 5646 bytes.
  *
  * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 36 bytes and
  * proofs 1188: the slot's 36-byte secret, then its leaf's 32 36-byte siblings.
