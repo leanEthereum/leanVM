@@ -37,7 +37,11 @@ public meta def x64 : Arch Instr ConstExpr where
   wordDirective n := match n with | 1 => ".byte" | 2 => ".short" | 4 => ".long" | _ => ".quad"
 
 elab "ingest_x64 " ns:str path:str : command =>
-  Ingest.elaborateModule x64 "x86_64" ns.getString path.getString
+  Ingest.elaborateModule x64 ns.getString path.getString "rustc/asm/signatures-x86_64.s" #["xmss", "sphincs"] none
+
+elab "ingest_x64_vm " ns:str path:str : command =>
+  Ingest.elaborateModule x64 ns.getString path.getString "rustc/vm/asm/vm-x86_64.s" #["leanvm"]
+    (some "rustc/ingest/vm-names.txt")
 
 elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
   Ingest.elaborateSingleFn x64 stem.getString "x86_64" ns.getString dir.getString fnSym.getString short.getString

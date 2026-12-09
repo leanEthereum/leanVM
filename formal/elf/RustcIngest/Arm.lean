@@ -35,7 +35,11 @@ public meta def arm : Arch Instr ConstExpr where
   wordDirective n := match n with | 1 => ".byte" | 2 => ".hword" | 4 => ".word" | _ => ".xword"
 
 elab "ingest_arm " ns:str path:str : command =>
-  Ingest.elaborateModule arm "aarch64" ns.getString path.getString
+  Ingest.elaborateModule arm ns.getString path.getString "rustc/asm/signatures-aarch64.s" #["xmss", "sphincs"] none
+
+elab "ingest_arm_vm " ns:str path:str : command =>
+  Ingest.elaborateModule arm ns.getString path.getString "rustc/vm/asm/vm-aarch64.s" #["leanvm"]
+    (some "rustc/ingest/vm-names.txt")
 
 elab "ingest_arm_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
   Ingest.elaborateSingleFn arm stem.getString "aarch64" ns.getString dir.getString fnSym.getString short.getString

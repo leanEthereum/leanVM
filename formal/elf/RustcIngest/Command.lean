@@ -40,7 +40,7 @@ def filesForModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     if name != "Names" && name != "Offsets" && name != "Labels" && !(dir == "Common" && name == "Program") then
       let mut selected : Option (Fn I C) := none
       for (scheme, text) in inputs do
-        if dir != "Common" && dir != capitalize scheme then continue
+        if dir != "Common" && dir != dirOf scheme then continue
         let functions ← IO.ofExcept (functions (text.splitOn "\n").toArray)
         let some function := functions.find? (fun f => (names[f.name]? <|> shortName f.name) == some name)
           | throw <| IO.userError s!"{scheme}: missing function {name}"
@@ -67,13 +67,18 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
       return dir / rel
   throwError "no Lake package above {file}"
 
-/-- The assembly is a Lake-tracked input of every reader module. -/
+/-- The assembly `asm` and the table of names `names`, package-relative, are Lake-tracked inputs of every
+reader module. Each of `schemes` is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (target ns path : String) : CommandElabM Unit := do
+    (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String) :
+    CommandElabM Unit := do
   let arch := { base with ns, labels := true }
-  let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/signatures-{target}.s")
-  let inputs := #[("xmss", assembly), ("sphincs", assembly)]
-  let files ← filesForModule arch (← getEnv) {} inputs path
+  let assembly ← IO.FS.readFile (← packageFile asm)
+  let inputs := schemes.map fun scheme => (scheme, assembly)
+  let names ← match names with
+    | some file => readNames (← packageFile file)
+    | none => pure {}
+  let files ← filesForModule arch (← getEnv) names inputs path
   let some (_, source) := files.find? (fun file => file.1 == path)
     | throwError "assembly no longer produces module {path}; run rustc/ingest/wrappers.sh"
   elaborateSource path source
