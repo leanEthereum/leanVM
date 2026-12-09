@@ -106,7 +106,7 @@ cargo leanvm-bench --prover stable fibonacci --n <steps>
 
 ## Allocator and thread pool
 
-- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` after each aggregation.
+- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` once `KEEP` passes after the last aggregation (`bindings/rust/src/aggregate.rs`).
 - Experimental skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`. Stable never reads uninitialized memory: it writes a large buffer's first pass with the pool (`parallel::filled`, `parallel::map_collect`).
 - Drop a large buffer where its last use ends.
 - No rayon. One pool per tree, one tree per process: never add a second pool. The CPU tiers share experimental's.

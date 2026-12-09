@@ -26,9 +26,9 @@ public final class LeanPq {
     }
 
     /**
-     * Prepares {@code bytes} of memory so that the next aggregation runs faster. The memory stays in
-     * use until that aggregation ends. Call {@link #setup} first to choose the thread count. Does
-     * nothing on Windows.
+     * Prepares {@code bytes} of memory so that the next aggregation runs faster. The memory stays
+     * until 12 seconds after that aggregation ends. Call {@link #setup} first to choose the thread
+     * count. Does nothing on Windows.
      */
     public static void warmMemory(long bytes) {
         if (bytes < 0) {

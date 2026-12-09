@@ -155,9 +155,9 @@ func SetLowMemory(on bool) {
 	C.lpq_set_low_memory(v)
 }
 
-// WarmMemory prepares bytes of memory so that the next aggregation runs faster. The memory stays in
-// use until that aggregation ends. Call Setup first to choose the thread count. It does nothing on
-// Windows.
+// WarmMemory prepares bytes of memory so that the next aggregation runs faster. The memory stays
+// until 12 seconds after that aggregation ends. Call Setup first to choose the thread count. It
+// does nothing on Windows.
 func WarmMemory(bytes int) error {
 	if bytes < 0 {
 		return errors.New("leanpq: bytes must not be negative")

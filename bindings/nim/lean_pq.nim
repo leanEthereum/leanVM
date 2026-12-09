@@ -453,9 +453,9 @@ proc leanPqSetLowMemory*(on: bool) =
   lpqSetLowMemory(int32(on))
 
 proc leanPqWarmMemory*(bytes: int): Result[void, string] =
-  ## Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
-  ## until that aggregation ends. Call `leanPqSetup` first to choose the thread count. Does nothing
-  ## on Windows.
+  ## Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+  ## seconds after that aggregation ends. Call `leanPqSetup` first to choose the thread count. Does
+  ## nothing on Windows.
   if bytes < 0:
     return err("bytes must not be negative")
   check(lpqWarmMemory(csize_t(bytes)))
