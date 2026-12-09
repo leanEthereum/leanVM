@@ -6,10 +6,11 @@ public import NativeRustcX64.XmssVerify.Parse.Exec
 /-!
 # The parse, part 1: the prologue (`b0`, x86-64)
 
-`b0` pushes the callee-saved registers, probes and allocates the frame, stores the message
-pointer at `8`, sets RBP to `96`, copies the key to `80`, loads the leaf index into R13 (`movl`,
-`load_eReg`), and sets up the copy loop: RSI the signature's chain values (`sigPtr + 20`), RCX
-`68`. Result: `LS r 0` at `b1` (`prologue_spec`).
+`b0` pushes the callee-saved registers, probes and allocates the frame, keeps the signature's
+address in RBX and the key's in R12, stores the message pointer at `8`, sets R15 to `90`, copies
+the key to `72`, loads the leaf index into R14 and RBP (`movl`, `load_eReg`), and sets up the copy
+loop: RDX the signature's chain values (`sigPtr + 22`), RCX `76`. Result: `LS r 0` at `b1`
+(`prologue_spec`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Parse
@@ -18,22 +19,26 @@ open NativeRustc NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify LeanVM.Protoc
 
 @[expose] public section
 
-/-- What the parse keeps from `b0` on: the message pointer at `8`, the public key at `80`. -/
+/-- What the parse keeps from `b0` on: the message pointer at `8`, the public key at `72`. -/
 def Keep (r : Run) (d : DataMem) : Prop :=
-  BytesAt d (r.off 8) (wordBytes (UInt64.ofBitVec r.msgPtr)) ∧ BytesAt d (r.off 80) r.pkB
+  BytesAt d (r.off 8) (wordBytes (UInt64.ofBitVec r.msgPtr)) ∧ BytesAt d (r.off 72) r.pkB
 
-/-- **The copy loop at turn `j`** (`b1`): the first `64 j` bytes of the chain values at `1776`,
-RSI the signature's `20 + 64 j`, RCX `68 + 64 j`, RDX the signature, R13 the leaf index, RBP
-`96`. -/
+/-- The registers the parse keeps from `b0` on: RBX the signature's address, R12 the key's, R14
+and RBP the leaf index, R15 `P`'s address. -/
+def Regs (r : Run) (m : MachineData) : Prop :=
+  Run.RegIs m .rbx r.sigPtr ∧ Run.RegIs m .r12 r.pkPtr ∧ Run.RegIs m .r14 r.eReg ∧
+    Run.RegIs m .rbp r.eReg ∧ Run.RegIs m .r15 (r.off 90)
+
+/-- **The copy loop at turn `j`** (`b1`): the first `72 j` bytes of the chain values at `2104`,
+RDX the signature's `22 + 72 j`, RCX `76 + 72 j`, the registers `Regs`. -/
 def LS (r : Run) (j : Nat) (m : MachineData) : Prop :=
-  r.Frame m ∧ Keep r m.dmem ∧ BytesAt m.dmem (r.off 1776) (slice r.sigB 20 (64 * j)) ∧
-    Run.RegIs m .rsi (r.sigPtr + BitVec.ofNat 64 (20 + 64 * j)) ∧
-    Run.RegIs m .rcx (BitVec.ofNat 64 (68 + 64 * j)) ∧ Run.RegIs m .rdx r.sigPtr ∧
-    Run.RegIs m .r13 r.eReg ∧ Run.RegIs m .rbp (r.off 96)
+  r.Frame m ∧ Keep r m.dmem ∧ BytesAt m.dmem (r.off 2104) (slice r.sigB 22 (72 * j)) ∧
+    Run.RegIs m .rdx (r.sigPtr + BitVec.ofNat 64 (22 + 72 * j)) ∧
+    Run.RegIs m .rcx (BitVec.ofNat 64 (76 + 72 * j)) ∧ Regs r m
 
 /-- The writes are in region 0 below the return address, or in region 1. -/
 def entryWrites (S : SState) : Bool :=
-  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 4776)) ||
+  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5688)) ||
     (w.r == 1 && decide (w.off + w.n ≤ 16))
 
 end
@@ -79,8 +84,8 @@ public section
 
 variable (r : Run) [Host]
 
-/-- **`b0`**: the prologue, the message pointer at `8`, the key at `80`, the leaf index in R13,
-the copy loop's registers: `LS r 0` at `b1`. -/
+/-- **`b0`**: the prologue, the message pointer at `8`, the key at `72`, the copy loop's
+registers: `LS r 0` at `b1`. -/
 theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b1Offset ∧ LS r 0 st.data)
       ⟨r.m0, r.pc b0Offset⟩ := by
@@ -90,7 +95,8 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
   refine exec_then_ro hk run_b0 hwf (fun _ h ↦ nomatch h) (match_entry r hpre)
     fun st hm' hpc ↦ .done _ ?_
   have h0 : (envIn r r.m0).regions[0]? = some (r.base, frameRegion) := rfl
-  have h5 : (envIn r r.m0).regions[5]? = some (r.sigPtr, 1556) := rfl
+  have h4 : (envIn r r.m0).regions[4]? = some (r.pkPtr, 36) := rfl
+  have h5 : (envIn r r.m0).regions[5]? = some (r.sigPtr, 1894) := rfl
   have hF : r.Frame st.data := by
     refine ⟨?_, ?_, SameOutside.mono (hm'.sameOutside_ro hwf)
       (written_stack r hpre h0 rfl (by decide)), hm'.kept_ro hwf⟩
@@ -100,22 +106,24 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
       simp only [List.length_map, List.length_cons, List.length_nil] at hi
       rw [Run.off_add, Run.off]
       interval_cases i
-      · exact bytesAt_reg hm' h0 (o := 4728) (x := .rbx) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 4736) (x := .r12) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 4744) (x := .r13) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 4752) (x := .r14) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 4760) (x := .r15) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 4768) (x := .rbp) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 5640) (x := .rbx) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 5648) (x := .r12) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 5656) (x := .r13) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 5664) (x := .r14) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 5672) (x := .r15) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 5680) (x := .rbp) (by decide) (by decide) rfl
   have hmp : BytesAt st.data.dmem (r.off 8) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
     bytesAt_reg hm' h0 (o := 8) (x := .rsi) (by decide) (by decide) rfl
-  have hpk : BytesAt st.data.dmem (r.off 80) r.pkB :=
-    copy hm' (r := 0) (o := 80) (r' := 4) (o' := 0) (n := 32) h0 (by decide) (by decide) r.hpk
+  have hpk : BytesAt st.data.dmem (r.off 72) r.pkB :=
+    copy hm' (r := 0) (o := 72) (r' := 4) (o' := 0) (n := 36) h0 (by decide) (by decide) r.hpk
       (bytesAt_add_zero (r.pk_pre hpre).1)
+  have he := load_eReg r hpre hS0 (vars := fun _ ↦ 0) (ret := 0)
   refine ⟨pc_next r hpc rfl, hF, ⟨hmp, hpk⟩, fun i hi ↦ by simp [slice] at hi, ?_,
-    regIs_lit hm' rfl, ?_, (hm'.regs .r13 _ rfl).trans (load_eReg r hpre hS0),
-    (hm'.regs .rbp _ rfl).trans (eval_base r h0 96)⟩
-  · exact (hm'.regs .rsi _ rfl).trans (by rw [eval_ptr h5]; rfl)
-  · exact (hm'.regs .rdx _ rfl).trans (by rw [eval_ptr h5]; simp)
+    regIs_lit hm' rfl, ?_, ?_, (hm'.regs .r14 _ rfl).trans he, (hm'.regs .rbp _ rfl).trans he,
+    (hm'.regs .r15 _ rfl).trans (eval_base r h0 90)⟩
+  · exact (hm'.regs .rdx _ rfl).trans (by rw [eval_ptr h5]; rfl)
+  · exact (hm'.regs .rbx _ rfl).trans (by rw [eval_ptr h5]; simp)
+  · exact (hm'.regs .r12 _ rfl).trans (by rw [eval_ptr h4]; simp)
 
 end
 

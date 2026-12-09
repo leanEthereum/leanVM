@@ -5,8 +5,8 @@ public import NativeRustcX64.XmssVerify.Blocks
 /-!
 # What the parse's proof shares (x86-64)
 
-- The bytes a block stored: loaded (`copies`, `copy`), a register stored whole (`holdsReg`,
-  `bytesAt_reg`, `bytesAt_words`).
+- The bytes a block stored: loaded whole or by `movzwl`/`movw` (`loadOf`, `copies`, `copy`), a
+  register stored whole (`holdsReg`, `bytesAt_reg`, `bytesAt_words`).
 - A block's writes inside an interval of one region (`writesIn`, `sameOutside_hull`); the frame's
   invariant after it (`frame_of_hull`); frame bytes kept by a change elsewhere (`fact_keep`).
 - In an environment whose regions 0 and 1 are the frame's (the input buffers added): the frame's
@@ -14,9 +14,8 @@ public import NativeRustcX64.XmssVerify.Blocks
   write (`bytesAt_of_block`).
 - Registers kept (`keepsRegs`), counted loops (`count_loop`), a loop's exit test (`loop_exit`),
   addresses (`alias_neg`, `bv_lin`, `eval_ptr`, `pc_next`).
-- The leaf index as RDX's 4 bytes load it (`ofBytes_take4`) and as `movl` stores it
-  (`bytes_trunc_eReg`); the parsed signature's chain values and path as slices
-  (`flatten_slices`).
+- The leaf index as `movl` loads it (`ofBytes_take4`) and stores it (`bytes_trunc`); the parsed
+  signature's chain values and path as slices (`flatten_slices`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Parse
@@ -33,13 +32,21 @@ def writesIn (S : SState) (ri lo hi : Nat) : Bool :=
 def keepsRegs (rs : List Reg64) (S₀ S : SState) : Bool :=
   rs.all fun x => (S₀.reg x).isSome && S.reg x == S₀.reg x
 
+/-- The load a stored value is: a load, or a 2-byte load through `movzwl` and `movw`. -/
+def loadOf : Sym → Option (Nat × Nat × Nat)
+  | .load r o k => some (r, o, k)
+  | .un .trunc .W16 (.un (.zext .W16) .W32 (.load r o 2)) => some (r, o, 2)
+  | _ => none
+
 /-- Byte `i` of region `r` holds the byte at `o' + i` of region `r'` that a load read. -/
 def copies (ws : List Write) (r o r' o' n : Nat) : Bool :=
   (List.range n).all fun i =>
     match findWrite r (o + i) ws with
-    | some (.load r'' off k, u) =>
-      r'' == r' && off + u == o' + i && decide (u < k) && decide (k ≤ 8)
-    | _ => false
+    | some (v, u) =>
+      match loadOf v with
+      | some (r'', off, k) => r'' == r' && off + u == o' + i && decide (u < k) && decide (k ≤ 8)
+      | none => false
+    | none => false
 
 /-- The 8 bytes at `o` of region `r` are register `x`'s, stored whole. -/
 def holdsReg (ws : List Write) (r o : Nat) (x : Reg64) : Bool :=
@@ -77,6 +84,29 @@ theorem sameOutside_hull (hm : Match env S m) (hwf : env.WF) {ri : Nat} {B : Bit
     Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
+omit [Labels] in
+/-- `movzwl` then `movw` store a 2-byte load's bytes. -/
+theorem byteOf_trunc_zext16 (x : BitVec 64) {u : Nat} (hu : u < 2) :
+    byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 x)) u = byteOf x u := by
+  have hv : (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 x)).toNat = x.toNat % 2 ^ 16 := by
+    simp only [UnOp.apply, ext, Sym.low, BitVec.toNat_setWidth]
+    show x.toNat % 2 ^ 16 % 2 ^ 32 % 2 ^ 64 % 2 ^ 16 % 2 ^ 64 = _
+    omega
+  rw [byteOf_mod, byteOf_mod, hv]
+  congr 1
+  interval_cases u <;> simp only [Nat.reduceMul, Nat.reducePow, Nat.div_one] <;> omega
+
+/-- **A stored load's bytes** (`loadOf`). -/
+theorem byteOf_loadOf {v : Sym} {r o k : Nat} (h : loadOf v = some (r, o, k)) {u : Nat}
+    (hu : u < k) : byteOf (v.eval env) u = byteOf (env.load r o k) u := by
+  unfold loadOf at h
+  split at h
+  · cases h
+    rfl
+  · cases h
+    exact byteOf_trunc_zext16 _ hu
+  · cases h
+
 /-- **Bytes stored from loads**. -/
 theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (B, sz)) (hle : o + n ≤ sz) (hc : copies S.mem r o r' o' n = true)
@@ -88,13 +118,16 @@ theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
   rw [addr_add, hm.mem r B sz hb (o + i) (by omega)]
   unfold memByte
   split at hc
-  · rename_i r'' off k u hf
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-    obtain ⟨⟨⟨rfl, hoff⟩, hu⟩, hk⟩ := hc
+  · rename_i v u hf
     rw [hf]
-    simp only [Sym.eval, Option.some.injEq]
-    rw [byteOf_load hu hk, hoff, ← addr_add, h i hi]
-    rfl
+    simp only [Option.some.injEq]
+    split at hc
+    · rename_i r'' off k hv
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+      obtain ⟨⟨⟨rfl, hoff⟩, hu⟩, hk⟩ := hc
+      rw [byteOf_loadOf hv hu, byteOf_load hu hk, hoff, ← addr_add, h i hi]
+      rfl
+    · cases hc
   · cases hc
 
 omit [Labels] in
@@ -232,7 +265,7 @@ variable (r : Run) [Labels]
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 4776) (ha : a + n ≤ 4776) :
+    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5688) (ha : a + n ≤ 5688) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi ↦ by
     rw [Run.off_add]
@@ -243,7 +276,7 @@ theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8
 theorem frame_of_hull (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {ri d n lo hi : Nat} (hb : regions[ri]? = some (r.off d, n)) (hn : hi ≤ n) (hlo : lo ≤ hi)
-    (hhi : d + hi ≤ 4728) {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
+    (hhi : d + hi ≤ 5640) {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
     (hwf : (Env.ofMachine m regions vars ret).WF) (hw : writesIn S' ri lo hi = true)
     (hsp : rspOf m' = r.base) :
     r.Frame m' ∧ SameOutside m.dmem m'.dmem (InRange (r.off (d + lo)) (hi - lo)) := by
@@ -258,12 +291,12 @@ theorem written_frame (hpre : r.Pre) {env : Env}
     (h0 : env.regions[0]? = some (r.base, frameRegion))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState}
     (hw : Run.frameWrites S = true) :
-    ∀ p, Sym.Written env S p → r.StackArea p ∧ ¬InRange (r.off 4728) 48 p := by
+    ∀ p, Sym.Written env S p → r.StackArea p ∧ ¬InRange (r.off 5640) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 4728) (by decide)
+  have hs := r.off_toNat hpre (a := 5640) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, h0] at hr
@@ -305,7 +338,7 @@ regions 0 and 1 are the frame's. -/
 theorem bytesAt_of_block (hpre : r.Pre) {m m' : MachineData} {env : Env}
     (h0 : env.regions[0]? = some (r.base, frameRegion))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hm : Match env S m')
-    (hwf : env.WFRo) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 4776)
+    (hwf : env.WFRo) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
     (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o bs.length = true)
     (hmem : env.mem0 = m.dmem := by rfl) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -355,16 +388,16 @@ theorem bytes_trunc (x : UInt32) :
 
 /-! ## The parsed signature's parts -/
 
-/-- `count` 16-byte slices from `off`, side by side, are the `16 count` bytes from `off`. -/
+/-- `count` 18-byte slices from `off`, side by side, are the `18 count` bytes from `off`. -/
 theorem flatten_slices (b : List UInt8) (off : Nat) :
-    ∀ count, ((List.range count).map fun i ↦ slice b (off + 16 * i) 16).flatten =
-      slice b off (16 * count)
+    ∀ count, ((List.range count).map fun i ↦ slice b (off + 18 * i) 18).flatten =
+      slice b off (18 * count)
   | 0 => by simp [slice]
   | c + 1 => by
     rw [List.range_succ, List.map_append, List.flatten_append, flatten_slices b off c]
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil,
       slice]
-    rw [show 16 * (c + 1) = 16 * c + 16 by omega, List.take_add, List.drop_drop]
+    rw [show 18 * (c + 1) = 18 * c + 18 by omega, List.take_add, List.drop_drop]
 
 end
 
