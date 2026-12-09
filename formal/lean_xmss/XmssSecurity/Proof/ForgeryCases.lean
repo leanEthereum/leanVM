@@ -223,7 +223,7 @@ def precomputedSignBoundedAttempts (secretKey : SecretKey) (leafIndex : LeafInde
   | 0, _ => pure none
   | attempts + 1, trial => do
       let result ← liftM
-        (precomputedSignAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
+        (precomputedSignAttempt secretKey leafIndex message (Concrete.trialRandomness base trial) :
           OracleComp HashSpec (Option Signature))
       match result with
       | some signature => pure (some signature)
@@ -342,7 +342,7 @@ noncomputable def signBoundedAttempts (secretKey : SecretKey) (leafIndex : LeafI
   | 0, _ => pure none
   | attempts + 1, trial => do
       let result ← liftM (signAttempt secretKey leafIndex message
-        (base + BitVec.ofNat randomnessBits trial) : OracleComp HashSpec (Option Signature))
+        (Concrete.trialRandomness base trial) : OracleComp HashSpec (Option Signature))
       match result with
       | some signature => pure (some signature)
       | none => signBoundedAttempts secretKey leafIndex message base attempts (trial + 1)
@@ -418,7 +418,7 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
     (simulateQ romImpl
       (Concrete.signBoundedAttempts secretKey leafIndex message base (attempts + 1) trial)).run cache =
       ((simulateQ randomOracle
-          (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
+          (Concrete.signAttempt secretKey leafIndex message (Concrete.trialRandomness base trial) :
             OracleComp HashSpec (Option Signature))).run cache >>=
           Concrete.signBoundedAttemptsContinuation attempts (trial + 1) secretKey leafIndex
             message base) := by
@@ -1984,7 +1984,7 @@ The byte layout of a tweakable hash input is injective: equal inputs under one p
 same domain (`domain_eq_of_tweakableHashInput_eq`, through the address fields `hashDomainFields`)
 and the same payload (`payload_eq_of_tweakableHashInput_eq`), and the leaf and node payloads are
 injective. The digest's input `rho || P || root || F || m || BE_32(idx)` determines its fields
-(`encodingHashInput_inj`) and, at `136` bytes, is no addressed input of the verification, whose
+(`encodingHashInput_inj`) and, at `122` bytes, is no addressed input of the verification, whose
 payloads have `18`, `1296` or `36` bytes (`encodingHashInput_ne_tweakableHashInput`). The
 `CacheView` input builders inherit this: `encodingInput_eq_iff` separates encoding inputs by leaf
 index, message and randomness.
@@ -2147,12 +2147,12 @@ theorem messageBytes_injective : Function.Injective messageBytes :=
 theorem length_messageBytes (message : Message) : message.bytes.toList.length = 36 := by
   simp
 
-theorem length_encodingFrame : encodingFrame.length = 42 := rfl
+theorem length_encodingFrame : encodingFrame.length = 28 := rfl
 
 @[simp]
 theorem length_encodingHashInput (parameter : PublicParameter) (root : Digest)
     (leafIndex : LeafIndex) (message : Message) (randomness : Randomness) :
-    (encodingHashInput parameter root leafIndex message randomness).length = 136 := by
+    (encodingHashInput parameter root leafIndex message randomness).length = 122 := by
   rw [encodingHashInput, List.length_append, List.length_append, List.length_append,
     List.length_append, List.length_append, length_bytesLE 18 randomness,
     length_bytesLE 18 parameter, length_bytesLE 18 root, length_encodingFrame,
@@ -2182,11 +2182,11 @@ theorem encodingHashInput_inj {parameter parameter' : PublicParameter} {root roo
   exact ⟨bytesLE_injective 18 hparameter, bytesLE_injective 18 hroot, Fin.ext hindex,
     messageBytes_injective hmessage, bytesLE_injective 18 hrandomness⟩
 
-/-- The digest's `136` bytes are no addressed input whose payload does not have `96` bytes. -/
+/-- The digest's `122` bytes are no addressed input whose payload does not have `82` bytes. -/
 theorem encodingHashInput_ne_tweakableHashInput (parameter : PublicParameter) (root : Digest)
     (leafIndex : LeafIndex) (message : Message) (randomness : Randomness)
     (parameter' : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hpayload : payload.length ≠ 96) :
+    (hpayload : payload.length ≠ 82) :
     encodingHashInput parameter root leafIndex message randomness ≠
       tweakableHashInput parameter' domain payload := by
   intro heq
@@ -2311,7 +2311,7 @@ theorem leafIndex_eq_of_encodingInput_eq (parameter : PublicParameter) (root : D
 /-- An encoding input is no chain, leaf or node input. -/
 theorem encodingInput_ne_tweakableHashInput (parameter : PublicParameter) (root : Digest)
     (leafIndex : LeafIndex) (input : Message × Randomness) (parameter' : PublicParameter)
-    (domain : HashDomain) (payload : HashInput) (hpayload : payload.length ≠ 96) :
+    (domain : HashDomain) (payload : HashInput) (hpayload : payload.length ≠ 82) :
     encodingInput parameter root leafIndex input ≠ tweakableHashInput parameter' domain payload :=
   Concrete.encodingHashInput_ne_tweakableHashInput _ _ _ _ _ _ _ _ hpayload
 
@@ -2870,8 +2870,8 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-/-- The inputs of the digest's length, `136` bytes, which no chain, leaf or node input has. -/
-def EncodingLength (input : HashInput) : Prop := input.length = 136
+/-- The inputs of the digest's length, `122` bytes, which no chain, leaf or node input has. -/
+def EncodingLength (input : HashInput) : Prop := input.length = 122
 
 noncomputable instance : DecidablePred EncodingLength := Classical.decPred _
 

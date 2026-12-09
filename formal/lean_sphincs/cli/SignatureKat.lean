@@ -79,11 +79,10 @@ def oneTime (secretKey : LeanXmss.SecretKey) (root : Digest) (leafIndex : LeafIn
     (message : Message) :
     PublicParameter × Option (Randomizer × List Digest) :=
   (do
-    let seed ← schemeSeedOf (m := StateM Unit) keccak secretKey
-    let parameter ← KeyGenerationAndSigning.publicParameterOf (m := StateM Unit) keccak seed
+    let (parameter, prfKey) ← deriveKeys (m := StateM Unit) keccak secretKey
     let signed ←
-      KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter root leafIndex seed
-        message
+      KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter prfKey root leafIndex
+        secretKey message
     return (parameter, signed.map fun signed => (signed.1, List.ofFn signed.2)) :
       StateM Unit (PublicParameter × Option (Randomizer × List Digest))).run' ()
 

@@ -970,7 +970,7 @@ noncomputable def globalFilteredCausalSignBoundedAttempts
   | 0, _trial, state => pure (none, state)
   | attempts + 1, trial, state => do
       let result ← globalFilteredCausalSigningAttempt keyView request
-        (base + BitVec.ofNat randomnessBits trial) state
+        (Concrete.trialRandomness base trial) state
       match result.1 with
       | some signature => pure (some signature, result.2)
       | none =>
@@ -1009,7 +1009,7 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ
         state)).run =
       (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningAttempt keyView request
-          (base + BitVec.ofNat randomnessBits trial) state)).run >>=
+          (Concrete.trialRandomness base trial) state)).run >>=
           globalFilteredCausalSignTraceContinuation attempts (trial + 1) base table keyView
             request := by
   rw [globalFilteredCausalSignBoundedAttempts, simulateQ_bind,
@@ -1260,7 +1260,7 @@ theorem relTriple_programmed_globalFilteredCausalSignBoundedAttempts
       apply relTriple_bind
         (relTriple_programmed_globalFilteredCausalSigningAttempt left right
           hrel hleftSupport hrightSupport leftCache rightState hstate request
-          (base + BitVec.ofNat randomnessBits trial))
+          (Concrete.trialRandomness base trial))
       intro leftAttempt rightAttempt hattempt
       rcases hattempt with ⟨⟨hequal, hstate'⟩, hnil⟩
       cases hleft : leftAttempt.1 with

@@ -2510,7 +2510,7 @@ noncomputable def globalFirstLaneSignBoundedAttempts
   | 0, _trial, state => pure (none, state)
   | attempts + 1, trial, state => do
       let result ← globalFirstLaneSigningAttempt keyView request
-        (base + BitVec.ofNat randomnessBits trial) state
+        (Concrete.trialRandomness base trial) state
       match result.1 with
       | some signature => pure (some signature, result.2)
       | none =>

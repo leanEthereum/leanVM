@@ -94,7 +94,10 @@ theorem node_input (parameter : PublicParameter) (level : MerkleLevel) (node : M
 theorem message_input (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
     (message : Message) (randomness : Randomness) :
     LeanXmss.digestInput randomness parameter root message key =
-      Concrete.encodingHashInput parameter root key message randomness := rfl
+      Concrete.encodingHashInput parameter root key message randomness := by
+  simp only [LeanXmss.digestInput, LeanXmss.framedMessage, Concrete.encodingHashInput,
+    Concrete.encodingFrame, List.append_assoc]
+  rfl
 
 /-! ## Hashing routines -/
 

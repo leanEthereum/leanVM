@@ -30,7 +30,6 @@ In parts:
 * A winning capped game is a cached selection or a digest bad event
 * The second lane
 * A win is a first-lane or a second-lane event
-* Hitting the master seed with one input
 -/
 
 @[expose] public section
@@ -1157,7 +1156,7 @@ theorem Concrete.precomputedSignBoundedAttempts_run_succ_eq
         trial)).run cache =
       ((simulateQ randomOracle
           (Concrete.precomputedSignAttempt secretKey leafIndex message
-            (base + BitVec.ofNat randomnessBits trial) :
+            (Concrete.trialRandomness base trial) :
             OracleComp HashSpec (Option Signature))).run cache >>=
           Concrete.precomputedSignBoundedAttemptsContinuation attempts (trial + 1) secretKey
             leafIndex message base) := by
@@ -2038,7 +2037,7 @@ theorem Concrete.evalDist_precomputedSignBoundedAttempts_materialized_eq
   | succ attempts ih =>
       rw [Concrete.precomputedSignBoundedAttempts_run_succ_eq,
         Concrete.signBoundedAttempts_run_succ_eq]
-      set randomness := base + BitVec.ofNat randomnessBits trial
+      set randomness := Concrete.trialRandomness base trial
       calc
         ((simulateQ randomOracle
               (Concrete.precomputedSignAttempt
@@ -3068,46 +3067,6 @@ theorem capped_forgeAdvantage_le_exactFirstLane_add_secondLane
       exact capped_winning_implies_exactFirstLane_or_secondLane
         adversary execution hmem hwin
     _ ≤ _ := prEvent_or_le _ _ _
-
-end XmssSecurity
-end
-
-@[expose] public section
-
-/-!
-## Hitting the master seed with one input
-
-`DerivationSeedHit` says bytes 40 to 71 of a hash input are the master seed, where every
-seed-derived input carries it. A uniform master seed hits a fixed input with probability at most
-`2^-256` (`probEvent_derivationSeedHit_le`).
--/
-
-open OracleComp OracleSpec ENNReal
-
-namespace XmssSecurity
-
-/-- Every seed-derived input puts the complete seed in bytes 32 through 63. -/
-def DerivationSeedHit (input : HashInput) (seed : SchemeSeed) : Prop :=
-  (input.drop 40).take 32 = bytesLE 32 seed
-
-theorem derivationSeedHit_unique {input : HashInput} {left right : SchemeSeed}
-    (hl : DerivationSeedHit input left) (hr : DerivationSeedHit input right) : left = right :=
-  bytesLE_injective 32 (hl.symm.trans hr)
-
-theorem probEvent_derivationSeedHit_le (input : HashInput) :
-    Pr{let x ← sampleSchemeSeed}[(DerivationSeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  classical
-  by_cases hexists : ∃ seed, DerivationSeedHit input seed
-  · obtain ⟨seed, hseed⟩ := hexists
-    have hevent : DerivationSeedHit input = fun other => other = seed := by
-      funext other
-      exact propext ⟨fun h => derivationSeedHit_unique h hseed, fun h => h ▸ hseed⟩
-    rw [hevent]
-    simp [sampleSchemeSeed, SchemeSeed, SampleableType.prEvent_uniformSample_eq_singleton]
-  · have hempty : DerivationSeedHit input = fun _ => False := by
-      funext seed
-      exact propext ⟨fun h => hexists ⟨seed, h⟩, False.elim⟩
-    simp [hempty]
 
 end XmssSecurity
 end

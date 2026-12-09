@@ -19,18 +19,19 @@ example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
 
 namespace XmssSecurity
 
-/-- leanXMSS at the adversary's own hash calls, in the random-oracle model: an adversary making at most
-`q` hash calls of its own on every path (the signing oracle's, key generation's and the final
-verification's not counted) and at most `lifetime` signing requests forges with probability at
-most `(q + (2^32 - 1)) / 2^143`. The proof gives `2^31 + 287` in place of `2^32 - 1`: half of
-`2 · 250 + 72`, the verification's calls in each lane and lane 1's forgery probes, plus the two
-guesses of a 256-bit seed, each at most `2^31 + 1` units `2^-144` at an own count below `2^143`. -/
+/-- leanXMSS at the adversary's own hash calls, in the random-oracle model with Keccak-256 and
+SHAKE256 two independent random oracles: an adversary making at most `q` calls of either hash of its
+own on every path (the signing oracle's, key generation's and the final verification's not counted)
+and at most `lifetime` signing requests forges with probability at most `(q + (2^32 - 1)) / 2^143`.
+The proof gives `2^31 + 287` in place of `2^32 - 1`: half of `2 · 250 + 72`, the verification's
+calls in each lane and lane 1's forgery probes, plus the guesses of the 256-bit secret key `S` and
+of `SK.prf`, each at most `2^31 + 1` units `2^-144` at an own count below `2^143`. -/
 public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)
     (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
     (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
     LeanXmss.Security.forgeAdvantage adversary ≤
       ((q : ENNReal) + Bridge.romAdversarySlack) / ((2 ^ 143 : Nat) : ENNReal) :=
-  Bridge.leanXmss_security q adversary hadv hsign
+  Bridge.leanXmss_security q adversary.main hadv hsign
 
 example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securitySlack := rfl
 

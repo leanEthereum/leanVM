@@ -1779,8 +1779,6 @@ def chainLength : Nat := 2 ^ winternitzBits
 def numChains : Nat := 72
 def targetSum : Nat := 147
 
-/-- The scheme seed `S`, the hash of the secret key. -/
-abbrev SchemeSeed := BitVec 256
 
 abbrev Digest := BitVec digestBits
 abbrev HashOutput := BitVec hashOutputBits
@@ -1933,16 +1931,16 @@ def hashCacheOfLog (log : QueryLog HashSpec) : QueryCache HashSpec :=
 
 namespace Concrete
 
-/-- The signed context: the 26 ASCII bytes `leanXMSS:n18:h32:w4v72T147`, then 14 zeros. -/
+/-- The signed context: the 26 ASCII bytes `leanXMSS:n18:h32:w4v72T147`. -/
 def encodingContext : HashInput :=
   [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x33, 0x32,
-    0x3a, 0x77, 0x34, 0x76, 0x37, 0x32, 0x54, 0x31, 0x34, 0x37] ++ List.replicate 14 0
+    0x3a, 0x77, 0x34, 0x76, 0x37, 0x32, 0x54, 0x31, 0x34, 0x37]
 
-/-- `F = 0 || 40 || ctx`, FIPS 205's pure framing of the context, 42 bytes. -/
+/-- `F = 0 || 26 || ctx`, FIPS 205's pure framing of the context, 28 bytes. -/
 def encodingFrame : HashInput :=
   [0, UInt8.ofNat encodingContext.length] ++ encodingContext
 
-/-- The digest's input `rho || P || root || F || m || BE_32(idx)`, 136 bytes. Unaddressed, it is
+/-- The digest's input `rho || P || root || F || m || BE_32(idx)`, 122 bytes. Unaddressed, it is
 separated from every addressed input by its length. -/
 def encodingHashInput (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex)
     (message : Message) (randomness : Randomness) : HashInput :=
@@ -2149,6 +2147,15 @@ def precomputedSignWithEncoding (secretKey : SecretKey) (leafIndex : LeafIndex)
     chainValue := fun chain => secretKey.chainValue leafIndex chain (encoding chain)
     authPath := fun level => secretKey.treeValue level.castSucc (authenticationPathNode leafIndex level) }
 
+/-- A randomizer read big-endian: its 18 little-endian bytes reversed. -/
+def reverseRandomness (randomness : Randomness) : Randomness :=
+  HashSig.ofLittleEndianBytes 18 (HashSig.littleEndianBytes 18 randomness).reverse
+
+/-- Trial `trial` from the base `base`: `base + trial` with both read big-endian, modulo
+`2^144`. -/
+def trialRandomness (base : Randomness) (trial : Nat) : Randomness :=
+  reverseRandomness (reverseRandomness base + BitVec.ofNat randomnessBits trial)
+
 /-- One attempt: hash once, and sign if the digest encodes. -/
 def precomputedSignAttempt (secretKey : SecretKey) (leafIndex : LeafIndex)
     (message : Message) (randomness : Randomness) : m (Option Signature) := do
@@ -2159,32 +2166,6 @@ def precomputedSignAttempt (secretKey : SecretKey) (leafIndex : LeafIndex)
 attribute [irreducible] verifyAfterLeaf treeNode
 
 end Concrete
-
-variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
-
-noncomputable def sampleSchemeSeed : ProbComp SchemeSeed :=
-  letI := SampleableType.ofFintype SchemeSeed
-  $ᵗ SchemeSeed
-
-namespace Seeded
-
-/-- The scheme's seed `S` and the chain and tree values computed during key generation. -/
-structure SecretKey where
-  seed : SchemeSeed
-  precomputed : XmssSecurity.SecretKey
-
-/-- Try the randomizers `base + trial, base + trial + 1, ...`, stopping at the first admissible
-encoding. -/
-def signFrom (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message) (base : Randomness) :
-    Nat → Nat → m (Option Signature)
-  | 0, _ => pure none
-  | attempts + 1, trial => do
-      let randomness := base + BitVec.ofNat randomnessBits trial
-      match ← Concrete.precomputedSignAttempt secretKey.precomputed leafIndex message randomness with
-      | some signature => return some signature
-      | none => signFrom secretKey leafIndex message base attempts (trial + 1)
-
-end Seeded
 
 end XmssSecurity
 end
@@ -4025,7 +4006,7 @@ theorem simulate_lift_hash {α : Type} (oa : OracleComp HashSpec α) :
   QueryImpl.simulateQ_add_liftM_right _ _ oa
 
 /-- The interface of a synchronized signature scheme in the random-oracle experiment. -/
-structure Scheme (Key : Type := Seeded.SecretKey) where
+structure Scheme (Key : Type) where
   keygen : OracleComp OracleWorld (PublicKey × Key)
   sign : Key → LeafIndex → Message → OracleComp OracleWorld (Option Signature)
   verify : PublicKey → LeafIndex → Message → Signature → OracleComp OracleWorld Bool

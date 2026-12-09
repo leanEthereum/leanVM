@@ -145,9 +145,9 @@ theorem Concrete.treeNode_queryBound_leafAddress
 The tree queries only chain, leaf and Merkle inputs, whose payloads have `18`, `1296` or `36` bytes,
 so key generation's honest computation makes no query a predicate rejecting those inputs accepts. -/
 
-/-- A predicate rejecting every addressed input whose payload does not have `96` bytes. -/
+/-- A predicate rejecting every addressed input whose payload does not have `82` bytes. -/
 def RejectsTree (parameter : PublicParameter) (p : HashInput → Prop) : Prop :=
-  ∀ domain payload, payload.length ≠ 96 → ¬ p (tweakableHashInput parameter domain payload)
+  ∀ domain payload, payload.length ≠ 82 → ¬ p (tweakableHashInput parameter domain payload)
 
 theorem rejectsTree_encodingLength (parameter : PublicParameter) :
     RejectsTree parameter EncodingLength := by
@@ -3500,7 +3500,7 @@ theorem relTriple_tweakableHash_retained
     (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
       leftCache rightCache)
     (domain : HashDomain) (hdomain : domain.Retained) (payload : HashInput)
-    (hpayload : payload.length ≠ 96) :
+    (hpayload : payload.length ≠ 82) :
     RelTriple
       ((simulateQ randomOracle (Concrete.tweakableHash parameter domain payload :
         OracleComp HashSpec Digest)).run leftCache)

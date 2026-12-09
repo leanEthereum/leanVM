@@ -1,6 +1,7 @@
 module
 
 public import XmssSecurity.Proof.Bridge.Seed
+public import Common.Codec
 public import XmssSecurity.Proof.ForgeryCases
 public import LeanXmss.Statement
 public import LeanXmss.Code
@@ -16,7 +17,6 @@ public import XmssSecurity.Proof.ChainTableTrajectories
 In parts:
 
 * From the clean table game to the model
-* The real game's hash calls
 * The number of codewords
 * The adversary phase with a ghost query count
 * The partner potential
@@ -49,11 +49,11 @@ namespace XmssSecurity.Bridge
 open Seeded DeterministicSigning
 
 /-- The model's adversary: the statement's, translated and memoized. -/
-noncomputable def modelAdversary (adversary : LeanXmss.Security.Adversary) : Adversary :=
+noncomputable def modelAdversary (adversary : Adversary1) : Adversary :=
   memoAdversary (toModelAdversary adversary)
 
 /-- The clean game with the model's signer. -/
-noncomputable def refGame (adversary : LeanXmss.Security.Adversary) : ProbComp Bool := do
+noncomputable def refGame (adversary : Adversary1) : ProbComp Bool := do
   let d ← drawDerivations
   let p ← (simulateQ randomOracle (honestRun d).withQueryLog).run ∅
   (simulateQ romImpl (Seeded.gameRest Concrete.scheme (modelAdversary adversary)
@@ -64,23 +64,22 @@ private theorem prob_bind_mono {α : Type} {mx : ProbComp α} {f g : α → Prob
     Pr{let x ← mx >>= f}[x = true] ≤ Pr{let x ← mx >>= g}[x = true] :=
   prEvent_bind_mono_of_forall_le_of_support mx f g _ _ h
 
-theorem cleanGame_le_ref (adversary : LeanXmss.Security.Adversary) :
+theorem cleanGame_le_ref (adversary : Adversary1) :
     Pr{let x ← cleanGame adversary}[x = true] ≤ Pr{let x ← refGame adversary}[x = true] := by
   unfold cleanGame refGame drawDerivations modelAdversary
-  simp only [bind_assoc, pure_bind, honestRun, modelSecretKey, modelPublicKey, Derivations.parameter,
-    secret_eq]
-  refine prob_bind_mono fun param _ => prob_bind_mono fun ots _ => ?_
+  simp only [bind_assoc, pure_bind, honestRun, modelSecretKey, modelPublicKey]
+  refine prob_bind_mono fun parameter _ => prob_bind_mono fun secret _ => ?_
   conv_rhs => rw [(evalDist_drop_randomizers _).prEvent_eq (· = true)]
   conv_lhs => rw [(OracleComp.EvalDistEq.bind_bind_swap _ _ _).prEvent_eq (· = true)]
   refine prob_bind_mono fun p _ => ?_
   calc _ ≤ Pr{let x ← (sampleRandomizerOutputs >>= fun rnd => (simulateQ romImpl (Seeded.gameRest
-        (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1, truncateHash param⟩
-          (Concrete.precomputedSecretKey (truncateHash param) p.1.1 (startsEquiv LeafIndex ots).2
-            (hashCacheOfLog p.1.2)))).run' p.2)}[x = true] :=
+        (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1, parameter⟩
+          (Concrete.precomputedSecretKey parameter p.1.1 secret (hashCacheOfLog p.1.2)))).run'
+            p.2)}[x = true] :=
         prob_bind_mono fun rnd _ => prob_table_le_memo _ _ _ _ _
     _ = _ := (evalDist_table_memo _ _ _ _).prEvent_eq (· = true)
 
-theorem refGame_eq (adversary : LeanXmss.Security.Adversary) :
+theorem refGame_eq (adversary : Adversary1) :
     Pr{let x ← refGame adversary}[x = true] = forgeAdvantage Concrete.scheme (modelAdversary adversary) := by
   unfold refGame forgeAdvantage gameCore
   refine ((evalDist_keygen (fun pk sk cache => (simulateQ romImpl (Seeded.gameRest Concrete.scheme
@@ -90,237 +89,6 @@ theorem refGame_eq (adversary : LeanXmss.Security.Adversary) :
   rfl
 
 /-! ## Budget -/
-
-end XmssSecurity.Bridge
-end
-
-@[expose] public section
-
-/-!
-## The real game's hash calls
-
-Static bounds on the real scheme's hash calls: key generation makes `keygenQueries`, a signature at
-most `realSignCalls` (its `2^32` randomizer trials and the path it rebuilds), and verification
-`realVerifyCalls`. With the adversary's own calls and requests bounded, so is the whole game.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Bridge
-
-set_option backward.isDefEq.respectTransparency false
-
-local notation "RH" => OracleComp LeanXmss.HashSpec
-
-/- A tree node at the literal height `32` unfolds to `2^32` leaves under `whnf`. -/
-attribute [local irreducible] LeanXmss.logLifetime
-
-theorem QueryCount.total {ι : Type} {spec : OracleSpec ι} {α : Type} {c : OracleComp spec α} {n : Nat}
-    (h : QueryCount c n) : IsTotalQueryBound c n := by
-  induction h with
-  | pure a => exact isQueryBound_pure _ _ _ _
-  | query x next n _ ih =>
-      rw [isTotalQueryBound_query_bind_iff]
-      exact ⟨Nat.succ_pos _, fun a => by simpa using ih a⟩
-
-theorem tbind {ι : Type} {spec : OracleSpec ι} {α β : Type} {first : OracleComp spec α}
-    {next : α → OracleComp spec β} {a b n : Nat}
-    (h1 : IsTotalQueryBound first a) (h2 : ∀ value, IsTotalQueryBound (next value) b) (h : a + b ≤ n) :
-    IsTotalQueryBound (first >>= next) n :=
-  (isTotalQueryBound_bind h1 h2).mono h
-
-theorem tpure {ι : Type} {spec : OracleSpec ι} {α : Type} (a : α) (n : Nat) :
-    IsTotalQueryBound (pure a : OracleComp spec α) n :=
-  isQueryBound_pure _ _ _ _
-
-theorem total_thWithHash (parameter : PublicParameter) (fields : LeanXmss.AddressFields)
-    (payload : HashInput) :
-    IsTotalQueryBound (LeanXmss.Verification.thWithHash parameter fields payload : RH HashSig.Digest) 1 := by
-  unfold LeanXmss.Verification.thWithHash
-  have h := (queryCount_oracleHash (LeanXmss.thInput parameter fields payload)).bind
-    (f := fun output => (pure (HashSig.truncateHash output) : OracleComp HashSpec HashSig.Digest))
-    fun _ => QueryCount.pure _
-  exact h.total
-
-theorem total_realChainWalk (parameter : PublicParameter)
-    (key : LeanXmss.LeafIndex) (chain : ChainIndex) (start steps : Nat)
-    (hsteps : start + steps ≤ chainLength - 1) (value : Digest) :
-    IsTotalQueryBound (LeanXmss.Verification.chainWalkWithHash parameter key chain start steps value :
-      RH HashSig.Digest) 3 :=
-  (queryCount_realChainWalk parameter key chain start steps hsteps value).total.mono (by
-    simp only [chainLength, winternitzBits] at hsteps; omega)
-
-theorem total_chains {f : LeanXmss.ChainIndex → RH HashSig.Digest} (h : ∀ chain, IsTotalQueryBound (f chain) 3) :
-    IsTotalQueryBound (HashSig.OverPermutation.sequenceFin f) 216 := by
-  rw [sequenceFin_eq]
-  exact total_sequenceFin 3 f h
-
-/-- The hash calls of a real one-time signature: the trials, then the secrets and chains. -/
-theorem total_otsSignFrom (parameter : PublicParameter) (root : Digest) (key : LeanXmss.LeafIndex)
-    (seed : SchemeSeed) (message : HashSig.Message) (base : HashSig.Randomizer) :
-    ∀ attempts trial, IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash parameter
-      root key seed message base attempts trial : RH _) (attempts + 288)
-  | 0, _ => tpure _ _
-  | attempts + 1, trial => by
-      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash_succ]
-      refine tbind (queryCount_messageDigest parameter root key message
-        (base + BitVec.ofNat HashSig.digestBits trial)).total (b := attempts + 288)
-        (fun digest => ?_) (by omega)
-      split
-      · refine tbind (queryCount_otsSecrets parameter key seed).total (b := 216) (fun secrets => ?_)
-          (by omega)
-        refine tbind (total_chains fun chain => total_realChainWalk _ _ _ 0 _ ?_ _) (b := 0)
-          (fun _ => tpure _ _) le_rfl
-        have := (‹LeanXmss.Encoding› chain).isLt
-        simp only [HashSig.chainLength, HashSig.winternitzBits, chainLength, winternitzBits] at this ⊢
-        omega
-      · exact total_otsSignFrom parameter root key seed message base attempts (trial + 1)
-
-theorem nodeQueries_le {level : Nat} (h : level ≤ 32) : nodeQueries level ≤ nodeQueries 32 := by
-  have hp : 2 ^ level ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) h
-  have h1 : 1 ≤ 2 ^ level := Nat.one_le_two_pow
-  simp only [nodeQueries]
-  have := Nat.mul_le_mul_right (72 + 216 + 1) hp
-  omega
-
-theorem total_treeNode (parameter : PublicParameter) (seed : SchemeSeed) :
-    ∀ (level node : Nat), level ≤ 32 →
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed level node :
-      RH HashSig.Digest) (nodeQueries 32) := fun level node h =>
-  (queryCount_realTreeNode parameter seed level node).total.mono (nodeQueries_le h)
-
-theorem total_treePath (parameter : PublicParameter) (seed : SchemeSeed)
-    (key : LeanXmss.LeafIndex) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treePathWithHash parameter seed key :
-      RH (Fin LeanXmss.logLifetime → HashSig.Digest)) (32 * nodeQueries 32) := by
-  unfold LeanXmss.KeyGenerationAndSigning.treePathWithHash
-  rw [sequenceFin_eq]
-  refine (total_sequenceFin (nodeQueries 32) _ fun level =>
-    total_treeNode _ _ _ _ (by have := level.isLt; simp only [LeanXmss.logLifetime] at this; omega)).mono ?_
-  simp only [LeanXmss.logLifetime, le_refl]
-
-/-- A real signature: the randomizer, the trials, the chains and the path. -/
-def realSignCalls : Nat := 1 + (2 ^ 32 + 288) + 32 * nodeQueries 32
-
-theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXmss.LeafIndex)
-    (message : HashSig.Message) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.signWithHash secretKey index message :
-      RH (Option LeanXmss.SignatureFields)) realSignCalls := by
-  unfold LeanXmss.KeyGenerationAndSigning.signWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash
-  rw [bind_assoc]
-  refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 288) + 32 * nodeQueries 32) (fun base => ?_)
-    (by simp only [realSignCalls]; omega)
-  refine tbind (total_otsSignFrom _ _ _ _ _ _ _ _) (b := 32 * nodeQueries 32) (fun result => ?_)
-    le_rfl
-  split
-  · exact tbind (total_treePath _ _ _) (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-theorem queryCount_keygen (secretKey : LeanXmss.SecretKey) :
-    QueryCount (LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey : RH _)
-      keygenQueries := by
-  rw [keygen_eq, show keygenQueries = 1 + (keygenQueries - 1) by decide]
-  have h := (queryCount_oracleHash (LeanXmss.seedTag ++ secretKey.bytes.toList)).bind
-    (f := realKeygen) fun seed => queryCount_realKeygen seed
-  exact h
-
-/-! ## Verification -/
-
-theorem total_treeFold (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
-    (path : Fin LeanXmss.logLifetime → HashSig.Digest) :
-    ∀ (levels : Nat) (value : HashSig.Digest),
-      IsTotalQueryBound (LeanXmss.Verification.treeFoldWithHash parameter key path levels value :
-        RH HashSig.Digest) levels
-  | 0, _ => tpure _ _
-  | levels + 1, value => by
-      rw [LeanXmss.Verification.treeFold_eq_succ]
-      refine tbind (total_treeFold parameter key path levels value) (b := 1) (fun current => ?_) le_rfl
-      dsimp only
-      split <;> exact (queryCount_realHash _ _ _).total
-
-theorem total_otsLeaf (parameter : PublicParameter) (root : Digest) (key : LeanXmss.LeafIndex)
-    (message : HashSig.Message) (randomness : HashSig.Randomizer)
-    (values : LeanXmss.ChainIndex → HashSig.Digest) :
-    IsTotalQueryBound (LeanXmss.Verification.otsLeafWithHash parameter root key message randomness
-      values : RH (Option HashSig.Digest)) (1 + (216 + 1)) := by
-  unfold LeanXmss.Verification.otsLeafWithHash
-  refine tbind (queryCount_messageDigest parameter root key message randomness).total
-    (b := 216 + 1) (fun digest => ?_) le_rfl
-  split
-  · refine tbind (total_chains fun chain => total_realChainWalk _ _ _ _ _ ?_ _) (b := 1)
-      (fun endpoints => ?_) le_rfl
-    · have := (‹LeanXmss.Encoding› chain).isLt
-      simp only [HashSig.chainLength, HashSig.winternitzBits, chainLength, winternitzBits] at this ⊢
-      omega
-    · exact tbind (queryCount_realHash _ _ _).total (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-/-- Verification: the digest, the chains, the leaf and the path. -/
-def realVerifyCalls : Nat := 1 + (216 + 1) + 32
-
-theorem total_verifyWithHash (publicKey : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (signature : LeanXmss.SignatureFields) :
-    IsTotalQueryBound (LeanXmss.Verification.verifyWithHash publicKey message signature : RH Bool)
-      realVerifyCalls := by
-  unfold LeanXmss.Verification.verifyWithHash
-  refine tbind (total_otsLeaf _ _ _ _ _ _) (b := 32) (fun leaf => ?_) le_rfl
-  split
-  · refine tbind ((total_treeFold _ _ _ _ _).mono (show LeanXmss.logLifetime ≤ 32 by
-      simp only [LeanXmss.logLifetime, le_refl])) (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-/-! ## The real game -/
-
-theorem realOwn_iff (t : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields).Domain) :
-    (t matches .inl (.inr _)) = true ↔ OnWorld IsWorldHashQuery t := by
-  rcases t with (_ | _) | _ <;> simp [OnWorld, IsWorldHashQuery]
-
-theorem real_forward_bound (t : LeanXmss.OracleWorld.Domain) :
-    IsQueryBoundP ((QueryImpl.ofLift LeanXmss.OracleWorld
-        (WriterT (QueryLog LeanXmss.SigningOracleSpecFields)
-          (OracleComp LeanXmss.OracleWorld))) t).run
-      IsWorldHashQuery (if IsWorldHashQuery t then 1 else 0) := by
-  change IsQueryBoundP ((fun a => (a, (∅ : QueryLog LeanXmss.SigningOracleSpecFields))) <$>
-    (liftM (LeanXmss.OracleWorld.query t) : OracleComp LeanXmss.OracleWorld _)) IsWorldHashQuery _
-  rw [isQueryBoundP_map_iff, ← bind_pure (liftM _), isQueryBoundP_query_bind_iff]
-  refine ⟨?_, fun _ => isQueryBoundP_pure _ _ _⟩
-  by_cases h : IsWorldHashQuery t <;> simp [h]
-
-theorem real_signing_bound (secretKey : LeanXmss.SchemeSeedKey) (request : LeanXmss.SigningRequest) :
-    IsQueryBoundP (LeanXmss.Security.signingOracle secretKey request).run IsWorldHashQuery realSignCalls := by
-  simp only [LeanXmss.Security.signingOracle, QueryImpl.withLogging_apply]
-  simp [WriterT.run_bind, WriterT.run_liftM, WriterT.run_tell]
-  exact isQueryBoundP_liftM_of_total _ _ (total_signWithHash _ _ _)
-
-/-- The real game's hash calls: key generation, the adversary's own, its requests' and verification. -/
-theorem realGame_bound (adversary : LeanXmss.Security.Adversary) (q s : Nat)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
-    (hsign : LeanXmss.Security.SigningRequestBound adversary s) :
-    IsQueryBoundP (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool) IsWorldHashQuery
-      (keygenQueries + (q + s * realSignCalls) + realVerifyCalls) := by
-  unfold LeanXmss.Security.gameCore
-  rw [show keygenQueries + (q + s * realSignCalls) + realVerifyCalls =
-    0 + (keygenQueries + ((q + s * realSignCalls) + (realVerifyCalls + 0))) by omega]
-  refine isQueryBoundP_bind (isQueryBoundP_liftM_probComp _ _) fun seed _ => ?_
-  refine isQueryBoundP_bind (isQueryBoundP_liftM_of_total _ _ (queryCount_keygen seed).total) fun keys _ => ?_
-  obtain ⟨publicKey, secretKey⟩ := keys
-  refine isQueryBoundP_bind (isQueryBoundP_simulateQ_writer_run IsWorldHashQuery _ realSignCalls
-    real_forward_bound (real_signing_bound secretKey) _ q s
-    ((isQueryBoundP_congr_pred realOwn_iff).mp (hadv _))
-    ((isQueryBoundP_congr_pred fun t => by rcases t with _ | _ <;> simp [OnSecond]).mp (hsign _)))
-    fun result _ => ?_
-  obtain ⟨forgery, log⟩ := result
-  exact isQueryBoundP_bind (isQueryBoundP_liftM_of_total _ _ (total_verifyWithHash _ _ _)) fun _ _ =>
-    isQueryBoundP_pure _ _ _
-
-theorem realGame_hasHashQueryBound (adversary : LeanXmss.Security.Adversary) (q s : Nat)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
-    (hsign : LeanXmss.Security.SigningRequestBound adversary s) :
-    LeanXmss.Security.HasHashQueryBound adversary (keygenQueries + (q + s * realSignCalls) + realVerifyCalls) := by
-  intro result hresult
-  have h := hashQueryBound_of_isQueryBoundP _ _ (realGame_bound adversary q s hadv hsign) ∅
-  simp only [HashQueryBound, simulateQ_countHashQueries] at h
-  exact h result hresult
 
 end XmssSecurity.Bridge
 end
@@ -515,6 +283,46 @@ end
 @[expose] public section
 
 /-!
+## The randomizer trials
+
+`Concrete.trialRandomness base trial` adds `trial` to `base` read big-endian: byte reversal
+(`reverseRandomness`, an involution) conjugates the addition. The trials from `base` are the orbit
+of `base` under the successor `nextRandomness`.
+-/
+
+namespace XmssSecurity.Concrete
+
+theorem reverseRandomness_reverseRandomness (ρ : Randomness) :
+    reverseRandomness (reverseRandomness ρ) = ρ := by
+  unfold reverseRandomness
+  rw [HashSig.littleEndianBytes_ofLittleEndianBytes
+      (by rw [List.length_reverse]; exact HashSig.length_littleEndianBytes 18 ρ),
+    List.reverse_reverse]
+  exact HashSig.ofLittleEndianBytes_littleEndianBytes 18 ρ
+
+theorem reverseRandomness_injective : Function.Injective reverseRandomness :=
+  Function.LeftInverse.injective reverseRandomness_reverseRandomness
+
+@[simp] theorem trialRandomness_zero (base : Randomness) : trialRandomness base 0 = base := by
+  simp [trialRandomness, reverseRandomness_reverseRandomness]
+
+/-- The successor `ρ ↦ ρ + 1`, read big-endian. -/
+def nextRandomness : Equiv.Perm Randomness :=
+  ((Function.Involutive.toPerm _ reverseRandomness_reverseRandomness).trans (Equiv.addRight 1)).trans
+    (Function.Involutive.toPerm _ reverseRandomness_reverseRandomness)
+
+theorem nextRandomness_trial (base : Randomness) (trial : ℕ) :
+    nextRandomness (trialRandomness base trial) = trialRandomness base (trial + 1) := by
+  show reverseRandomness (reverseRandomness (trialRandomness base trial) + 1) = _
+  simp only [trialRandomness, reverseRandomness_reverseRandomness, BitVec.ofNat_add, add_assoc]
+  rfl
+
+end XmssSecurity.Concrete
+end
+
+@[expose] public section
+
+/-!
 ## The partner potential
 
 For one leaf index, the cached encoding inputs `(message, randomness)` and the scan walk on each
@@ -533,8 +341,8 @@ open Common.LoopWalk LoopWalk
 noncomputable def landing : ℝ≥0∞ :=
   (TargetSum.validDigests.card : ℝ≥0∞) * ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹
 
-/-- The successor of a randomizer. -/
-def nextRand : Equiv.Perm Randomness := Equiv.addRight 1
+/-- The successor of a randomizer, read big-endian. -/
+def nextRand : Equiv.Perm Randomness := Concrete.nextRandomness
 
 abbrev Position := Message × Randomness
 
@@ -684,17 +492,17 @@ theorem scanStatus_cacheQuery_of_ne (secretKey : SecretKey) (leafIndex : LeafInd
   intro heq
   exact h (congrArg Prod.snd (Concrete.CacheView.encodingInput_injective _ _ _ heq))
 
-/-- The scan's successor `ρ ↦ ρ + 1`. -/
-def nextRand : Equiv.Perm Randomness := Equiv.addRight 1
+/-- The scan's successor, `ρ ↦ ρ + 1` read big-endian. -/
+def nextRand : Equiv.Perm Randomness := Concrete.nextRandomness
 
 theorem nextRand_trial (base : Randomness) (trial : ℕ) :
-    nextRand (base + BitVec.ofNat randomnessBits trial) =
-      base + BitVec.ofNat randomnessBits (trial + 1) := by
-  simp [nextRand, BitVec.ofNat_add, add_assoc]
+    nextRand (Concrete.trialRandomness base trial) = Concrete.trialRandomness base (trial + 1) :=
+  Concrete.nextRandomness_trial base trial
 
 theorem trial_ne (base : Randomness) (trial k : ℕ) (hk : 0 < k) (hk' : k < 2 ^ randomnessBits) :
-    base + BitVec.ofNat randomnessBits (trial + k) ≠ base + BitVec.ofNat randomnessBits trial := by
+    Concrete.trialRandomness base (trial + k) ≠ Concrete.trialRandomness base trial := by
   intro h
+  replace h := Concrete.reverseRandomness_injective h
   rw [BitVec.ofNat_add, ← add_assoc, add_eq_left] at h
   have := congrArg BitVec.toNat h
   simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk'] at this
@@ -722,23 +530,23 @@ theorem selection_eq_reach (secretKey : SecretKey) (leafIndex : LeafIndex) (mess
     ∀ (A trial : ℕ) (cache : QueryCache HashSpec), A ≤ 2 ^ randomnessBits →
       scanStatus secretKey leafIndex message cache y = .hit →
       (∀ j < A, scanStatus secretKey leafIndex message cache
-          (base + BitVec.ofNat randomnessBits (trial + j)) =
-        st (base + BitVec.ofNat randomnessBits (trial + j))) →
+          (Concrete.trialRandomness base (trial + j)) =
+        st (Concrete.trialRandomness base (trial + j))) →
       Pr{let result ← ((simulateQ romImpl
           (Concrete.precomputedSignBoundedAttempts secretKey leafIndex message base A trial)).run
             cache)}[∃ s, result.1 = some s ∧ s.randomness = y] =
-        reach nextRand landing st y A (base + BitVec.ofNat randomnessBits trial)
+        reach nextRand landing st y A (Concrete.trialRandomness base trial)
   | 0, trial, cache, _, _, _ => by
       simp [Concrete.precomputedSignBoundedAttempts, reach]
   | A + 1, trial, cache, hA, hy, hst => by
-      set r := base + BitVec.ofNat randomnessBits trial with hr
-      have hnext : nextRand r = base + BitVec.ofNat randomnessBits (trial + 1) :=
+      set r := Concrete.trialRandomness base trial with hr
+      have hnext : nextRand r = Concrete.trialRandomness base (trial + 1) :=
         nextRand_trial base trial
       have hstr : scanStatus secretKey leafIndex message cache r = st r := by
         simpa using hst 0 (Nat.succ_pos A)
       have hshift : ∀ j < A, scanStatus secretKey leafIndex message cache
-          (base + BitVec.ofNat randomnessBits (trial + 1 + j)) =
-            st (base + BitVec.ofNat randomnessBits (trial + 1 + j)) := fun j hj => by
+          (Concrete.trialRandomness base (trial + 1 + j)) =
+            st (Concrete.trialRandomness base (trial + 1 + j)) := fun j hj => by
         rw [show trial + 1 + j = trial + (j + 1) by omega]
         exact hst (j + 1) (by omega)
       have ih := selection_eq_reach secretKey leafIndex message base st y A (trial + 1)
@@ -859,24 +667,21 @@ namespace XmssSecurity.Partner
 
 open Common.LoopWalk LoopWalk
 
-theorem nextRand_pow_apply (j : ℕ) (ρ : Randomness) : (nextRand ^ j) ρ = ρ + BitVec.ofNat _ j := by
+theorem nextRand_pow_apply (j : ℕ) (ρ : Randomness) :
+    (nextRand ^ j) ρ = Concrete.trialRandomness ρ j := by
   induction j with
   | zero => simp
   | succ j ih =>
     rw [pow_succ', Equiv.Perm.mul_apply, ih]
-    simp only [nextRand, Equiv.coe_addRight]
-    rw [BitVec.add_assoc]
-    congr 1
-    apply BitVec.eq_of_toNat_eq
-    simp [BitVec.toNat_add]
+    exact Concrete.nextRandomness_trial ρ j
 
 theorem nextRand_no_return (ρ : Randomness) (j : ℕ) (h0 : 0 < j) (hj : j < signingAttemptLimit) :
     (nextRand ^ j) ρ ≠ ρ := by
   rw [nextRand_pow_apply]
   intro h
-  have h2 : BitVec.ofNat randomnessBits j = 0 := by
-    have := congrArg (· - ρ) h
-    simpa using this
+  conv_rhs at h => rw [← Concrete.trialRandomness_zero ρ]
+  replace h := Concrete.reverseRandomness_injective h
+  have h2 : BitVec.ofNat randomnessBits j = 0 := by simpa using h
   have := congrArg BitVec.toNat h2
   simp [randomnessBits] at this
   simp [signingAttemptLimit] at hj
