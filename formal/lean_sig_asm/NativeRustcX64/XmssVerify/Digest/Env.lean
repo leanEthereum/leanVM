@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcX64.XmssVerify.Digest.State
-import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 
 /-!
 # `b4`'s environment and what its writes leave (x86-64)
@@ -215,7 +214,12 @@ theorem bswap_bytes (y : BitVec 64) :
     ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 16).setWidth 8 = (y >>> 8).setWidth 8 ∧
     ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 24).setWidth 8 = (y >>> 0).setWidth 8 := by
   simp only [UnOp.apply, bswapW, ext, Sym.low, bswap32, BitVec.take, BitVec.drop]
-  bv_decide
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+  · apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    interval_cases i <;>
+      simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb',
+        BitVec.getLsbD_ushiftRight] <;> simp [Width.bits]
 
 /-- **The leaf index byte-swapped and stored by `movl`** is `be32(e)`. -/
 theorem be32_bswap (e : UInt32) :
