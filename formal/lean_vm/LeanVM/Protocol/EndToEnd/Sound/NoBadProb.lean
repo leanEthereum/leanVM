@@ -524,7 +524,8 @@ theorem hitPast_of_not_noBad (D : NearDecoder) (hf : ¬ Fail σ ℓ) {ℓ₀ : L
   have hα : ∀ xm, xm ∈ skelIn (lookF ℓ) (D'.sk.take mA) [] s0 ++
       opPreIn (.grind Whir.foldGrindingBits) sA ++ [tA] → lookF ℓ₀ xm = none →
       HitPastG (GrindTargetHit (fun ℓ' i ↦ D'.target D (wordsOf ℓ₀ u) ℓ' i)) ℓ₀.length ℓ :=
-    fun xm hxm hmiss ↦ hitPast_of_skTarget hf hpre hfull' hout hopG hA htA huA hxm hmiss
+    fun xm hxm hmiss ↦ hitPast_of_skTarget hf hpre hfull' hout (by simp [s0, startState]) hopG hA
+      htA huA hxm hmiss
       (D'.badA D (wordsOf ℓ₀ u) g) hpowA
       (Finset.mem_filter.mpr ⟨Finset.mem_univ _, _, hbadT⟩)
       _ (g, false) fun ℓ' _ ↦ by
@@ -549,7 +550,8 @@ theorem hitPast_of_not_noBad (D : NearDecoder) (hf : ¬ Fail σ ℓ) {ℓ₀ : L
         rfl
       rw [hal, ← hroundsEq (mA + 1 + 1) (by omega), ← roundBad_take, ← hβB]
       exact hbad
-    refine hitPast_of_skTarget hf hpre hfull' hout hopB'' hA2 htB huB hxm hmiss
+    refine hitPast_of_skTarget hf hpre hfull' hout (by simp [s0, startState]) hopB'' hA2 htB huB
+      hxm hmiss
       (D'.badB D (wordsOf ℓ₀ u) g q) (by simp [opBits, powOk, Nat.mod_one]) ?_ _ (g, true) fun ℓ' _ ↦ ?_
     · rw [hh₂]
       exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hbadB⟩

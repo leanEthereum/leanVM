@@ -46,9 +46,12 @@ theorem refCountColumns : ∀ t : Fin 6,
     rw [counts_eq 4]
     simp [countCols, Table.countColumns, tables, jumpColumns]
   | 5 => by
+    -- `String.startsWith` does not reduce here: test the prefix on the characters.
+    have h (s : String) : s.startsWith "cnt" = "cnt".toList.isPrefixOf s.toList := by
+      rw [Bool.eq_iff_iff, String.startsWith_string_iff, List.isPrefixOf_iff_prefix]
     rw [counts_eq 5]
-    simp [countCols, Table.countColumns, tables, keccakColumns, laneNames, decimalNumeral, keccakPieces,
-      keccakValuePieces, keccakValues, List.range_succ]
+    simp only [Table.countColumns, h]
+    decide +kernel
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

@@ -17,9 +17,9 @@ The parts, in order:
 
 A valid execution is unbounded: its steps are limited only by the memory `κ ≤ 30`, and `JUMP` loads
 the frame pointer from memory, so frames `g^(4 j)` can fill all `2^30` cells. For every program
-that starts with thirty-three `SET_CONSTANT [g^0] g` and a `JUMP [g^1, g^2, g^3]` and has a
-sentinel slot (`Shape`), the run that loops over `2^28` frames, thirty-three steps each, is a valid
-execution of `33 * 2^28 + 1` steps (`long_run_valid`).
+that starts with forty-one `SET_CONSTANT [g^0] g` and a `JUMP [g^1, g^2, g^3]` and has a
+sentinel slot (`Shape`), the run that loops over `2^28` frames, forty-one steps each, is a valid
+execution of `41 * 2^28 + 1` steps (`long_run_valid`).
 
 A witness that satisfies `Caps` has at most `2^30` rows in each of its eight tables, and one that
 represents a trace has a row for every step of it, with the state it steps from: distinct steps of
@@ -99,20 +99,20 @@ theorem img_cell3_last (fin : K) :
   have h3 : (4 * (J - 1) + 3) / 4 = J - 1 := by unfold J; omega
   simp [h2, h3]
 
-/-- Slots `0 … 32` are `SET_CONSTANT [g^0] g`, slot `33` is `JUMP [g^1, g^2, g^3]`, and the
+/-- Slots `0 … 40` are `SET_CONSTANT [g^0] g`, slot `41` is `JUMP [g^1, g^2, g^3]`, and the
 sentinel slot lies beyond them. -/
 structure Shape (prog : LeanIsaProgram) : Prop where
-  /-- The first thirty-three slots set the cell at the frame pointer to `g`. -/
-  sets : ∀ s, s ≤ 32 → prog.fetch (addressOfIndex s) = some (.setConstant (addressOfIndex 0)
+  /-- The first forty-one slots set the cell at the frame pointer to `g`. -/
+  sets : ∀ s, s ≤ 40 → prog.fetch (addressOfIndex s) = some (.setConstant (addressOfIndex 0)
       (ofK g))
-  /-- Slot `33` jumps to slot `1` in the frame its third cell names. -/
-  jump : prog.fetch (addressOfIndex 33) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
+  /-- Slot `41` jumps to slot `1` in the frame its third cell names. -/
+  jump : prog.fetch (addressOfIndex 41) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
       (addressOfIndex 3))
-  /-- The program has at least `2^6` slots, so the sentinel is past slot `33`. -/
+  /-- The program has at least `2^6` slots, so the sentinel is past slot `41`. -/
   big : 6 ≤ prog.logSize
 
-/-- The sentinel counter is none of the slots `0 … 33`. -/
-theorem Shape.pcFinal_ne {prog : LeanIsaProgram} (h : Shape prog) {s : ℕ} (hs : s ≤ 33) :
+/-- The sentinel counter is none of the slots `0 … 41`. -/
+theorem Shape.pcFinal_ne {prog : LeanIsaProgram} (h : Shape prog) {s : ℕ} (hs : s ≤ 41) :
     prog.pcFinal ≠ addressOfIndex s := fun heq ↦
   gpow_ne_pcFinal prog (n := s) (by
     have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) h.big
@@ -141,9 +141,9 @@ theorem set_step (prog : LeanIsaProgram) (fin : K) {s j : ℕ}
 
 /-- The `JUMP` in frame `4 j` goes to slot `1` in frame `4 (j + 1)`. -/
 theorem jump_loop (prog : LeanIsaProgram) (fin : K) {j : ℕ} (hj : j < J) (hne : j ≠ J - 1)
-    (h33 : prog.fetch (addressOfIndex 33) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
+    (h41 : prog.fetch (addressOfIndex 41) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
         (addressOfIndex 3))) :
-    step prog (img fin) ⟨addressOfIndex 33, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 1,
+    step prog (img fin) ⟨addressOfIndex 41, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 1,
         addressOfIndex (4 * (j + 1))⟩ := by
   have hlt : ∀ o, o ≤ 3 → 4 * j + o < 2 ^ 30 := by intro o ho; have := two_pow_30; omega
   have m1 : addressOfIndex (4 * j) * addressOfIndex 1 = addressOfIndex (4 * j + 1) := (pow_add g (4
@@ -159,21 +159,21 @@ theorem jump_loop (prog : LeanIsaProgram) (fin : K) {j : ℕ} (hj : j < J) (hne 
   have hf : (img fin).read (addressOfIndex (4 * j) * addressOfIndex 3) = some (ofK (addressOfIndex
       (4 * (j + 1)))) := by
     rw [m3, read_img fin _ (hlt 3 (by norm_num)), img_cell3 fin j hj hne]
-  have hex := executeWith_jump_taken (read := (img fin).read) (r := ⟨addressOfIndex 33,
+  have hex := executeWith_jump_taken (read := (img fin).read) (r := ⟨addressOfIndex 41,
       addressOfIndex (4 * j)⟩)
     (oc := addressOfIndex 1) (od := addressOfIndex 2) (of := addressOfIndex 3) (c := g) (d := g) (f
         := addressOfIndex (4 * (j + 1)))
     hc hd hf g_ne_zero
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 33, addressOfIndex (4 * j)⟩) h33]
-  show executeWith (img fin).read ⟨addressOfIndex 33, addressOfIndex (4 * j)⟩ (.jump (addressOfIndex
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 41, addressOfIndex (4 * j)⟩) h41]
+  show executeWith (img fin).read ⟨addressOfIndex 41, addressOfIndex (4 * j)⟩ (.jump (addressOfIndex
       1) (addressOfIndex 2) (addressOfIndex 3)) = _
   rw [hex, show addressOfIndex 1 = g from pow_one g]
 
 /-- The `JUMP` in the last frame goes to the sentinel with frame pointer `1`. -/
 theorem jump_last (prog : LeanIsaProgram) (fin : K)
-    (h33 : prog.fetch (addressOfIndex 33) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
+    (h41 : prog.fetch (addressOfIndex 41) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
         (addressOfIndex 3))) :
-    step prog (img fin) ⟨addressOfIndex 33, addressOfIndex (4 * (J - 1))⟩ = some ⟨fin, 1⟩ := by
+    step prog (img fin) ⟨addressOfIndex 41, addressOfIndex (4 * (J - 1))⟩ = some ⟨fin, 1⟩ := by
   have hlt : ∀ o, o ≤ 3 → 4 * (J - 1) + o < 2 ^ 30 := by
     intro o ho; have := two_pow_30; unfold J at *; omega
   have m1 : addressOfIndex (4 * (J - 1)) * addressOfIndex 1 = addressOfIndex (4 * (J - 1) + 1) :=
@@ -190,17 +190,17 @@ theorem jump_last (prog : LeanIsaProgram) (fin : K)
   have hf : (img fin).read (addressOfIndex (4 * (J - 1)) * addressOfIndex 3) = some (ofK (1 :
       K)) := by
     rw [m3, read_img fin _ (hlt 3 (by norm_num)), img_cell3_last fin]
-  have hex := executeWith_jump_taken (read := (img fin).read) (r := ⟨addressOfIndex 33,
+  have hex := executeWith_jump_taken (read := (img fin).read) (r := ⟨addressOfIndex 41,
       addressOfIndex (4 * (J - 1))⟩)
     (oc := addressOfIndex 1) (od := addressOfIndex 2) (of := addressOfIndex 3) (c := g) (d := fin)
         (f := 1) hc hd hf g_ne_zero
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 33, addressOfIndex (4 * (J - 1))⟩) h33]
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 41, addressOfIndex (4 * (J - 1))⟩) h41]
   exact hex
 
 /-! ### Runs -/
 
 theorem run_sets (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (hj : j < J) :
-    ∀ m s, s + m ≤ 33 →
+    ∀ m s, s + m ≤ 41 →
       run prog (img fin) m ⟨addressOfIndex s, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex (s +
           m), addressOfIndex (4 * j)⟩ := by
   intro m
@@ -216,38 +216,38 @@ theorem run_sets (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (
     rw [show 1 + m = m + 1 by omega, show s + 1 + m = s + (m + 1) by omega] at this
     exact this
 
-/-- The 32 `SET_CONSTANT`s of an iteration. -/
+/-- The 40 `SET_CONSTANT`s of an iteration. -/
 theorem run_body (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (hj : j < J) :
-    run prog (img fin) 32 ⟨addressOfIndex 1, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 33,
+    run prog (img fin) 40 ⟨addressOfIndex 1, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 41,
         addressOfIndex (4 * j)⟩ :=
-  run_sets prog fin sh hj 32 1 (by norm_num)
+  run_sets prog fin sh hj 40 1 (by norm_num)
 
-/-- Slot `33` is not the sentinel. -/
-theorem pc33_ne (prog : LeanIsaProgram) (sh : Shape prog) (j : ℕ) :
-    (⟨addressOfIndex 33, addressOfIndex (4 * j)⟩ : Registers K).pc ≠ prog.pcFinal :=
-  fun h ↦ sh.pcFinal_ne (le_refl 33) h.symm
+/-- Slot `41` is not the sentinel. -/
+theorem pc41_ne (prog : LeanIsaProgram) (sh : Shape prog) (j : ℕ) :
+    (⟨addressOfIndex 41, addressOfIndex (4 * j)⟩ : Registers K).pc ≠ prog.pcFinal :=
+  fun h ↦ sh.pcFinal_ne (le_refl 41) h.symm
 
 /-- One iteration that loops. -/
 theorem run_iter (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (hj : j < J)
     (hne : j ≠ J - 1) :
-    run prog (img fin) 33 ⟨addressOfIndex 1, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 1,
+    run prog (img fin) 41 ⟨addressOfIndex 1, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 1,
         addressOfIndex (4 * (j + 1))⟩ := by
   have h := run_trans (run_body prog fin sh hj)
-    (run_one (pc33_ne prog sh j) (jump_loop prog fin hj hne sh.jump))
+    (run_one (pc41_ne prog sh j) (jump_loop prog fin hj hne sh.jump))
   exact h
 
 /-- The last iteration, which jumps to the sentinel. -/
 theorem run_last (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) :
-    run prog (img fin) 33 ⟨addressOfIndex 1, addressOfIndex (4 * (J - 1))⟩ = some ⟨fin, 1⟩ := by
+    run prog (img fin) 41 ⟨addressOfIndex 1, addressOfIndex (4 * (J - 1))⟩ = some ⟨fin, 1⟩ := by
   have hJ : J - 1 < J := by unfold J; omega
   have h := run_trans (run_body prog fin sh hJ)
-    (run_one (pc33_ne prog sh (J - 1)) (jump_last prog fin sh.jump))
+    (run_one (pc41_ne prog sh (J - 1)) (jump_last prog fin sh.jump))
   exact h
 
 /-- `m` looping iterations from slot `1` in frame `0` end at slot `1` in frame `4 m`. -/
 theorem run_iters (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) :
     ∀ m, m ≤ J - 1 →
-      run prog (img fin) (33 * m) ⟨addressOfIndex 1, addressOfIndex (4 * 0)⟩ = some ⟨addressOfIndex
+      run prog (img fin) (41 * m) ⟨addressOfIndex 1, addressOfIndex (4 * 0)⟩ = some ⟨addressOfIndex
           1, addressOfIndex (4 * m)⟩ := by
   intro m
   induction m with
@@ -256,31 +256,70 @@ theorem run_iters (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) :
     intro hm
     have hJ : m < J := by omega
     have := run_trans (ih (by omega)) (run_iter prog fin sh hJ (by omega))
-    rw [show 33 * m + 33 = 33 * (m + 1) by ring] at this
+    rw [show 41 * m + 41 = 41 * (m + 1) by ring] at this
     exact this
 
 /-- The whole run: slot `0`, then `J - 1` looping iterations, then the last one. -/
 theorem run_full (prog : LeanIsaProgram) (sh : Shape prog) :
-    run prog (img prog.pcFinal) (33 * J + 1) Registers.initial = some (Registers.final prog) := by
+    run prog (img prog.pcFinal) (41 * J + 1) Registers.initial = some (Registers.final prog) := by
   have hJ : 0 < J := by unfold J; omega
   have e : (Registers.initial : Registers K) = ⟨addressOfIndex 0, addressOfIndex (4 * 0)⟩ := by
     unfold Registers.initial
     rw [Nat.mul_zero]
     simp [addressOfIndex]
   have hpc : (⟨addressOfIndex 0, addressOfIndex (4 * 0)⟩ : Registers K).pc ≠ prog.pcFinal :=
-    fun h ↦ sh.pcFinal_ne (by norm_num : 0 ≤ 33) h.symm
+    fun h ↦ sh.pcFinal_ne (by norm_num : 0 ≤ 41) h.symm
   have h0 := run_one hpc (set_step prog prog.pcFinal (sh.sets 0 (by norm_num)) hJ)
   have h1 := run_trans h0 (run_iters prog prog.pcFinal sh (J - 1) le_rfl)
   have h2 := run_trans h1 (run_last prog prog.pcFinal sh)
-  rw [e, show 33 * J + 1 = 1 + 33 * (J - 1) + 33 by omega]
+  rw [e, show 41 * J + 1 = 1 + 41 * (J - 1) + 41 by omega]
   exact h2
 
-/-- **The long valid execution.**  For every program of the shape, a valid execution with more
-than `2^33 = 8 * 2^30` steps. -/
-theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
-    ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧ 2 ^ 33 < t.stepCount := by
+/-- Every state the run reaches, the last excepted, is at one of slots `0 … 41`. -/
+theorem pc_in_slots (prog : LeanIsaProgram) (sh : Shape prog) (m : ℕ) (hm : m ≤ 41 * J)
+    (r : Registers K) (h : run prog (img prog.pcFinal) m Registers.initial = some r) :
+    ∃ s ≤ 41, r.pc = addressOfIndex s := by
   have hJ : 0 < J := by unfold J; omega
-  refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 33 * J + 1⟩, ⟨?_, run_full prog sh⟩, ?_⟩
+  have e : (Registers.initial : Registers K) = ⟨addressOfIndex 0, addressOfIndex (4 * 0)⟩ := by
+    unfold Registers.initial
+    rw [Nat.mul_zero]
+    simp [addressOfIndex]
+  rcases Nat.eq_zero_or_pos m with rfl | hpos
+  · have : r = Registers.initial := (Option.some.inj h).symm
+    exact ⟨0, by norm_num, by rw [this, e]⟩
+  · obtain ⟨k, t, ht, rfl⟩ : ∃ k t, t < 41 ∧ m = 1 + 41 * k + t :=
+      ⟨(m - 1) / 41, (m - 1) % 41, by omega, by omega⟩
+    have hk : k ≤ J - 1 := by omega
+    have hpc : (⟨addressOfIndex 0, addressOfIndex (4 * 0)⟩ : Registers K).pc ≠ prog.pcFinal :=
+      fun h ↦ sh.pcFinal_ne (by norm_num : 0 ≤ 41) h.symm
+    have h0 := run_one hpc (set_step prog prog.pcFinal (sh.sets 0 (by norm_num)) hJ)
+    have h1 := run_trans h0 (run_iters prog prog.pcFinal sh k hk)
+    have h2 := run_sets prog prog.pcFinal sh (show k < J by omega) t 1 (by omega)
+    have h3 := run_trans h1 h2
+    rw [e, h3] at h
+    exact ⟨1 + t, by omega, by rw [← Option.some.inj h]⟩
+
+/-- The long run takes no `KECCAK` step. -/
+theorem no_keccak (prog : LeanIsaProgram) (sh : Shape prog) :
+    keccakStepsInRun prog (img prog.pcFinal) (41 * J + 1) Registers.initial = [] := by
+  rw [keccakStepsInRun_eq_filter (run_full prog sh), List.filter_eq_nil_iff]
+  intro r hr
+  obtain ⟨m, hm, hrun⟩ := List.mem_filterMap.mp hr
+  obtain ⟨s, hs, hpc⟩ := pc_in_slots prog sh m (by have := List.mem_range.mp hm; omega) r hrun
+  rw [hpc]
+  rcases Nat.lt_or_ge s 41 with hlt | hge
+  · simp [sh.sets s (by omega), LeanIsaInstruction.opcode]
+  · obtain rfl : s = 41 := by omega
+    simp [sh.jump, LeanIsaInstruction.opcode]
+
+/-- **The long valid execution.**  For every program of the shape, a valid execution with more
+than `8 * 2^30` steps, whose `KECCAK` table is empty, as the run has no `KECCAK` step. -/
+theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
+    ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧
+      t.KeccakRowsExact ∧ 8 * 2 ^ 30 < t.stepCount := by
+  have hJ : 0 < J := by unfold J; omega
+  refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 41 * J + 1, []⟩,
+    ⟨?_, run_full prog sh, ⟨[], by simp [no_keccak prog sh]⟩, by simp, trivial⟩, ?_, ?_⟩
   · refine ⟨by show minLogMem ≤ 30; decide, by show 30 ≤ maxLogMem; decide, ?_, ?_⟩
     · show (img prog.pcFinal).read (addressOfIndex 0) = some (E.ofLimbs g 0)
       have hc : img prog.pcFinal ⟨0, by norm_num⟩ = ofK g := img_cell0 prog.pcFinal 0 hJ
@@ -288,7 +327,9 @@ theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
     · show (img prog.pcFinal).read (addressOfIndex 1) = some (E.ofLimbs g 0)
       have hc : img prog.pcFinal ⟨1, by norm_num⟩ = ofK g := img_cell1 prog.pcFinal 0 hJ
       rw [read_img prog.pcFinal 1 (by norm_num), hc, ofK_eq_ofLimbs]
-  · show 2 ^ 33 < 33 * J + 1
+  · show (keccakStepsInRun prog (img prog.pcFinal) (41 * J + 1) Registers.initial).Perm []
+    rw [no_keccak prog sh]
+  · show 8 * 2 ^ 30 < 41 * J + 1
     unfold J
     norm_num
 
@@ -355,7 +396,7 @@ theorem steps_le_rows {prog : LeanIsaProgram} {input : PublicInput}
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {t : Execution prog}
     (hv : ValidExecution prog input t) (hc : Caps w) (hr : AssignmentRepresents w t) :
     t.stepCount ≤ 8 * 2 ^ 30 := by
-  obtain ⟨-, hrun⟩ := hv
+  obtain ⟨-, hrun, -⟩ := hv
   have hlen : t.regs.length = t.stepCount + 1 := Execution.regs_length hrun
   have hrow : ∀ k : Fin t.stepCount, ∃ (j : Fin 8) (row : Array K), row ∈ (tableAt w j).table ∧
       rowMessagesOn (tableAt w j) row StatePull.toRaw =
@@ -408,7 +449,7 @@ theorem completeness_fails_on_long_run (prog : LeanIsaProgram) (sh : Shape prog)
     ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧
       ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble prog κ)),
           SatisfiedBy prog input w ∧ AssignmentRepresents w t := by
-  obtain ⟨input, t, hv, hbig⟩ := long_run_valid prog sh
+  obtain ⟨input, t, hv, hex, hbig⟩ := long_run_valid prog sh
   refine ⟨input, t, hv, ?_⟩
   rintro ⟨κ, w, hsat, hrep⟩
   have hle := steps_le_rows hv hsat.caps hrep
@@ -416,11 +457,11 @@ theorem completeness_fails_on_long_run (prog : LeanIsaProgram) (sh : Shape prog)
   omega
 
 
-/-- A program of `2^11` slots with the shape: `SET_CONSTANT [g^0] g` in slots `0 … 32`, the `JUMP`
-in slot `33`, and `SET_CONSTANT` elsewhere, the sentinel included. -/
+/-- A program of `2^11` slots with the shape: `SET_CONSTANT [g^0] g` in slots `0 … 40`, the `JUMP`
+in slot `41`, and `SET_CONSTANT` elsewhere, the sentinel included. -/
 def shapeProg : LeanIsaProgram :=
   ⟨11, by decide, fun i ↦
-    if (i : ℕ) = 33 then .jump (addressOfIndex 1) (addressOfIndex 2) (addressOfIndex 3) else .setConstant (addressOfIndex 0) (ofK g)⟩
+    if (i : ℕ) = 41 then .jump (addressOfIndex 1) (addressOfIndex 2) (addressOfIndex 3) else .setConstant (addressOfIndex 0) (ofK g)⟩
 
 /-- It has the shape. -/
 theorem shapeProg_shape : Shape shapeProg where
@@ -428,9 +469,9 @@ theorem shapeProg_shape : Shape shapeProg where
     have h := shapeProg.fetch_gpow ⟨s, by show s < 2 ^ 11; omega⟩
     rw [h]
     simp only [shapeProg]
-    simp [show s ≠ 33 by omega]
+    simp [show s ≠ 41 by omega]
   jump := by
-    have h := shapeProg.fetch_gpow ⟨33, by show 33 < 2 ^ 11; norm_num⟩
+    have h := shapeProg.fetch_gpow ⟨41, by show 41 < 2 ^ 11; norm_num⟩
     rw [h]
     simp [shapeProg]
   big := by decide
@@ -443,7 +484,7 @@ theorem completeness_needs_rows :
       ¬ (∀ op, t.runRows op ≤ 2 ^ maxLogRows) ∧
       ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble shapeProg κ)),
           SatisfiedBy shapeProg input w ∧ AssignmentRepresents w t := by
-  obtain ⟨input, t, hv, hbig⟩ := long_run_valid shapeProg shapeProg_shape
+  obtain ⟨input, t, hv, hex, hbig⟩ := long_run_valid shapeProg shapeProg_shape
   have hno : ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble shapeProg κ)),
       SatisfiedBy shapeProg input w ∧ AssignmentRepresents w t := by
     rintro ⟨κ, w, hsat, hrep⟩
@@ -451,7 +492,7 @@ theorem completeness_needs_rows :
     norm_num at hle hbig
     omega
   refine ⟨input, t, hv, fun hrows ↦ hno ?_, hno⟩
-  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows hv hrows
+  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows hv hex hrows
   exact ⟨_, w, hw, hrep⟩
 
 end LeanVMTests.Arithmetization.Completeness.LongRun
@@ -476,17 +517,17 @@ open LeanVMTests.Arithmetization.Completeness.Fixture
 theorem bad_trace_complete :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace :=
-  constraintCompleteness badTrace_valid (by decide)
+  constraintCompleteness badTrace_valid badTrace_exact (by decide)
 
 /-- The run has one row, a `JUMP`, and none of any other opcode. -/
 theorem badTrace_runRows (op : Opcode) :
     badTrace.runRows op = if op = .jump then 1 else 0 := by
   have h1 : stateAt badTrace 1 = Registers.final jumpProg := by
-    have := run_stateAt badTrace_valid.2 (k := badTrace.stepCount) le_rfl
-    rw [badTrace_valid.2] at this
+    have := run_stateAt badTrace_valid.2.1 (k := badTrace.stepCount) le_rfl
+    rw [badTrace_valid.2.1] at this
     exact (Option.some.inj this).symm
   have hregs : badTrace.regs = [Registers.initial, Registers.final jumpProg] := by
-    rw [regs_eq_map badTrace_valid.2]
+    rw [regs_eq_map badTrace_valid.2.1]
     show [stateAt badTrace 0, stateAt badTrace 1] = _
     rw [h1]
     rfl
@@ -499,7 +540,7 @@ theorem bad_trace_witness_rows :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace ∧
       (tableAt w 0).table.length = 0 ∧ (tableAt w 4).table.length = 1 := by
-  obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid
+  obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid badTrace_exact
     fun op ↦ (badTrace_runRows op).trans_le (by split_ifs <;> decide)
   refine ⟨w, hs, hr, ?_, ?_⟩
   · have h := (hlen 0).trans (badTrace_runRows _)

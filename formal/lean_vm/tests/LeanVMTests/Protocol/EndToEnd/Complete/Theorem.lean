@@ -119,11 +119,11 @@ def claimFor (mode : Option E) (c : List E) : E :=
 /-- Four `XOR` instructions. -/
 def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
 
-/-- Row counts with a table as tall as the memory, and others not powers of two: heights
+/-- Row counts with tables as tall as the memory, and others not powers of two: heights
 `2^16, 2^3, 2^16, 2^4, 2^16, 2^16`. -/
 def s₁ : Sizes := ⟨16, by decide, ![65536, 5, 40000, 9, 65536, 50000]⟩
 
-/-- The sizes are admissible for the program (their stacked size is `24 ≤ 28`). -/
+/-- The sizes are admissible for the program (their stacked size is `24 ≤ 30`). -/
 theorem admissible_s₁ : s₁.Admissible prog4 := by
   refine ⟨by decide, by decide, by decide, max_le ?_ (by decide)⟩
   refine Nat.clog_le_of_le_pow ?_
@@ -272,18 +272,18 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)
     PublicInput},
     M3Holds (inst prog s) input q → ∀ (bus : BusResult), BusGood prog s q bus → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 217 ∧ ∃ z : Vector E (s.τ 5),
-          tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z)
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 220 ∧ ∃ z : Vector E (s.τ 5),
+          tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (hTable prog s q bus) (tablePhaseClaims (verifierLayout prog s) bus) cs :=
   follows_tablePhase
 
-example : ∀ (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
-    {claims : List ColumnClaim}, TrueClaims prog s q claims →
-    ∀ (z : Vector E (s.τ 5)), lanesOf claims = honestLanes prog s q z → ∀ (cs : Commits),
+example : ∀ (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) {input : PublicInput},
+    M3Holds (inst prog s) input q → ∀ {claims : List ColumnClaim}, TrueClaims prog s q claims →
+    ∀ (z : Vector E (s.τ 5)), virtOf claims = honestVirt prog s q z → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧
-        (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakOutputColumns) ∧
+        (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakVirtualColumns) ∧
         KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length)
-      (hKeccakPhase prog s q claims) (keccakPhaseClaims claims) cs :=
+      (hKeccakPhase prog s q claims) (keccakPhaseClaims (verifierLayout prog s) claims) cs :=
   follows_keccakPhase
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)} (r : List E ×
@@ -309,12 +309,12 @@ example : ∀ t : Fin 6,
     (tables.getD t default).countColumns = (LeanIsa.counts (opIdx t)).map (·.val) :=
   refCountColumns
 
-example : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 14] := refNConstraints
+example : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 9] := refNConstraints
 
 /-! ### The assembled theorems -/
 
-example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : EnsembleWitness
-    (leanIsaEnsemble prog κ)}
+example : ∀ {prog : LeanIsaProgram} {input : PublicInput}
+    {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     {s : Sizes} {ρ : ℕ}, SatisfiedBy prog input w → Sizes.ofWitness w = some s →
     s.Admissible prog → validRate ρ →
     ∃ S : Strategy, ∀ chal : List Ev → E,
@@ -323,7 +323,8 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
         shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal :=
   leanVm_complete
 
-example : ∀ (H : Bytes → Digest256) (F : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState)
+example : ∀ (H : Bytes → Digest256)
+    (F : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState)
     {prog : LeanIsaProgram} {input : PublicInput}
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ},
     SatisfiedBy prog input w → Sizes.ofWitness w = some s → s.Admissible prog → validRate ρ →
@@ -339,8 +340,8 @@ example : ∀ (H : Bytes → Digest256) (F : LeanVM.Semantics.KeccakState → Le
           true :=
   exists_prove_verifyWith
 
-example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : EnsembleWitness
-    (leanIsaEnsemble prog κ)}
+example : ∀ {prog : LeanIsaProgram} {input : PublicInput}
+    {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     {s : Sizes} {ρ : ℕ}, SatisfiedBy prog input w → Sizes.ofWitness w = some s →
     s.Admissible prog → validRate ρ → ∀ (fuel : ℕ),
     (∀ hist bits k sp o,
@@ -354,7 +355,7 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
   exists_prove_verify
 
 example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog},
-    ValidExecution prog input t → t.stepCount ≤ 2 ^ maxLogRows →
+    ValidExecution prog input t → t.KeccakRowsExact → t.stepCount ≤ 2 ^ maxLogRows →
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize))
       (s : Sizes), SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧
       Sizes.ofWitness w = some s ∧
@@ -466,7 +467,7 @@ open LeanVM.Protocol.EndToEnd.Sound
 /-! ### Statement locks -/
 
 example (layout : LeanVM.Protocol.Verifier.Layout) :
-    RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 221)
+    RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 197)
       ((LeanVM.Protocol.Verifier.verifyBusBalanceEv LeanVM.Protocol.Verifier.computedBytecodeValue layout).bind
         (LeanVM.Protocol.Verifier.tablePhaseClaims layout)) :=
   retOK_busTable _ layout
@@ -548,7 +549,7 @@ example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
-      ((QA + 15130 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 15130)) :=
+      ((QA + 13866 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13866)) :=
   leanVm_knowledge O A QA hA
 
 example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
@@ -559,11 +560,11 @@ example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA
           some (⟨s, q⟩ : Σ s : Sizes, Column (leanIsaμ z.1.1.1.1 s)) ∧
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
-      ((QA + 15130 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 15130)) :=
+      ((QA + 13866 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13866)) :=
   leanVm_execution O A QA hA
 
 example (QA : ℕ) (hQ : QA ≤ 2 ^ 64) :
-    ((QA + 15130 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 15130)) ≤
+    ((QA + 13866 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13866)) ≤
       (2 : ℝ≥0∞)⁻¹ ^ 60 :=
   leanVm_bound_le hQ
 

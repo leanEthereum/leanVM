@@ -108,7 +108,7 @@ theorem stepIn_powIndex {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : 
 
 section Search
 
-variable {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
+variable {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ} {rows : List (Registers K × Vector UInt8 18)}
 
 /-- From the final state, a run reaches the final state only in zero steps. -/
 theorem run_final_eq_iff {d : ℕ} :
@@ -187,8 +187,8 @@ theorem run_final_unique {r : Registers K} {m n : ℕ}
 
 /-- **`haltingRun` returns the number of steps after which the run halts**, if there is one. -/
 theorem haltingRun_eq_some_iff {t : Execution prog} :
-    haltingRun prog L = some t ↔
-      ∃ n, t = ⟨κ, L, n⟩ ∧ run prog L n Registers.initial = some (Registers.final prog) := by
+    haltingRun prog L rows = some t ↔
+      ∃ n, t = ⟨κ, L, n, rows⟩ ∧ run prog L n Registers.initial = some (Registers.final prog) := by
   unfold haltingRun
   split_ifs with h
   · constructor
@@ -201,14 +201,14 @@ theorem haltingRun_eq_some_iff {t : Execution prog} :
     exact absurd ⟨n, hn⟩ h
 
 /-- The steps of `haltingRun`'s execution are those of any halting run. -/
-theorem haltingRun_steps {t : Execution prog} (ht : haltingRun prog L = some t) {n : ℕ}
+theorem haltingRun_steps {t : Execution prog} (ht : haltingRun prog L rows = some t) {n : ℕ}
     (hn : run prog L n Registers.initial = some (Registers.final prog)) : t.stepCount = n := by
   obtain ⟨m, rfl, hm⟩ := haltingRun_eq_some_iff.mp ht
   exact run_final_unique hm hn
 
 /-- What the capped search returns is the image, with the number of steps it found. -/
-theorem haltingRunC_eq_some {cap : ℕ} {t : Execution prog} (h : haltingRunC prog L cap = some t) :
-    t = ⟨κ, L, t.stepCount⟩ ∧
+theorem haltingRunC_eq_some {cap : ℕ} {t : Execution prog} (h : haltingRunC prog L cap rows = some t) :
+    t = ⟨κ, L, t.stepCount, rows⟩ ∧
       haltLoop (powIndex κ) (powIndex prog.logSize) prog L cap 0 Registers.initial = some t.stepCount := by
   dsimp only [haltingRunC, haltingRunIn] at h
   obtain ⟨n, hn, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -216,8 +216,8 @@ theorem haltingRunC_eq_some {cap : ℕ} {t : Execution prog} (h : haltingRunC pr
 
 /-- **The capped search returns the halting run of at most `cap` steps.** -/
 theorem haltingRunC_eq_some_iff (hκ : κ < 64) {cap : ℕ} {t : Execution prog} :
-    haltingRunC prog L cap = some t ↔
-      ∃ n, t = ⟨κ, L, n⟩ ∧ n ≤ cap ∧ run prog L n Registers.initial = some (Registers.final prog) := by
+    haltingRunC prog L cap rows = some t ↔
+      ∃ n, t = ⟨κ, L, n, rows⟩ ∧ n ≤ cap ∧ run prog L n Registers.initial = some (Registers.final prog) := by
   have hS := stepIn_powIndex (prog := prog) hκ L
   constructor
   · intro h
@@ -233,7 +233,7 @@ theorem haltingRunC_eq_some_iff (hκ : κ < 64) {cap : ℕ} {t : Execution prog}
 /-- **The capped search is `haltingRun` whenever every halting run fits the cap.** -/
 theorem haltingRunC_eq_haltingRun (hκ : κ < 64) {cap : ℕ}
     (hcap : ∀ n, run prog L n Registers.initial = some (Registers.final prog) → n ≤ cap) :
-    haltingRunC prog L cap = haltingRun prog L := by
+    haltingRunC prog L cap rows = haltingRun prog L rows := by
   refine Option.ext fun t ↦ ?_
   rw [haltingRunC_eq_some_iff hκ, haltingRun_eq_some_iff]
   exact ⟨fun ⟨n, h, _, h'⟩ ↦ ⟨n, h, h'⟩, fun ⟨n, h, h'⟩ ↦ ⟨n, h, hcap n h', h'⟩⟩
@@ -263,7 +263,8 @@ theorem candidateExecution_eq {prog : LeanIsaProgram} (input : PublicInput) (lay
     Verifier.Layout)
     {μ : ℕ} (q : Vector K (2 ^ μ)) :
     candidateExecution prog input layout q =
-      (haltingRunC prog (memoryImage layout q) (stepCap layout)).filter (boundaryOK input) :=
+      (haltingRunC prog (memoryImage layout q) (stepCap layout) (keccakRowsOf layout q)).filter
+        (boundaryOK input) :=
   rfl
 
 /-! ## 5. A halting run never repeats a state -/

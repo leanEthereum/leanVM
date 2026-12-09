@@ -10,6 +10,7 @@ module
 
 import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 import LeanVM.Protocol.LeanIsa.Read
+import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
@@ -220,26 +221,21 @@ theorem haltingRun_imageOf (s : Sizes) (hs : s.logMem ≤ maxLogMem)
   simp only [LeanIsa.imageRows, Array.getElem_ofFn, Extraction.memoryImage]
   exact congrArg₂ E.ofLimbs (cell_memCol s q 0 _) (cell_memCol s q 1 _)
 
-/-- A witness representing a valid execution has its image's halting run, valid. -/
+/-- **A witness representing a valid execution has its image's halting run, with the execution's
+`KECCAK` table, valid**: it is the execution. -/
 theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κw)}
     {t : Execution prog}
     (hrep : AssignmentRepresents w t) (hv : ValidExecution prog input t) :
-    ∃ t', Extraction.haltingRun prog (imageOf w.data).2 = some t' ∧
+    ∃ t', Extraction.haltingRun prog (imageOf w.data).2 t.keccakRows = some t' ∧
       ValidExecution prog input t' := by
-  obtain ⟨κ, image, steps⟩ := t
+  obtain ⟨κ, image, steps, rows⟩ := t
   obtain ⟨hκ, himage, -⟩ := hrep
   generalize imageOf w.data = p at hκ himage ⊢
   obtain ⟨κ', image'⟩ := p
   dsimp only at hκ himage ⊢
   subst hκ
   obtain rfl : image' = image := funext fun i ↦ himage i i.isLt
-  have h : ∃ n, Semantics.run prog image' n Registers.initial = some (Registers.final prog) :=
-    ⟨steps, hv.2⟩
-  rcases hh : Extraction.haltingRun prog image' with _ | t'
-  · simp [Extraction.haltingRun, h] at hh
-  · simp only [Extraction.haltingRun, h, ↓reduceDIte, Option.some.injEq] at hh
-    subst hh
-    exact ⟨_, rfl, hv.1, by dsimp only; convert Nat.find_spec h using 3⟩
+  exact ⟨_, Halting.haltingRun_eq_some_iff.mpr ⟨steps, rfl, hv.2.1⟩, hv⟩
 
 /-! ## The extractor -/
 

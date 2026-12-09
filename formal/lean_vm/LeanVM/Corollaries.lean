@@ -18,7 +18,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 /-- The execution the guest's prover proves on a choice: `guestExecution`'s, or any where the
 executor stops. -/
 def GuestChoice.execution (c : GuestChoice) : Execution guestProgram :=
-  (guestExecution guestProgram c.statement c.witness).toOption.getD ⟨0, fun _ ↦ 0, 0⟩
+  (guestExecution guestProgram c.statement c.witness).toOption.getD ⟨0, fun _ ↦ 0, 0, []⟩
 
 /-- The completeness choice of a guest choice: the guest program on the statement's digest, at
 the choice's execution and rate. -/
@@ -35,12 +35,12 @@ theorem GuestChoice.toChoice_valid (hE : GuestExecutionComplete) {c : GuestChoic
         Prover.prove Common.queryPermutation c.toChoice.program c.toChoice.input
           c.toChoice.execution c.toChoice.ρ (2 ^ 35) := by
   obtain ⟨hrel, hlim, hρ1, hρ4⟩ := hc
-  obtain ⟨t, he, hv, hsz⟩ := hE c.statement c.witness hrel hlim
+  obtain ⟨t, he, hv, hkx, hsz⟩ := hE c.statement c.witness hrel hlim
   have hx : c.execution = t := by
     rw [GuestChoice.execution, he]
     rfl
   rw [GuestChoice.toChoice, hx]
-  exact ⟨⟨hv, hsz, hρ1, hρ4⟩, by rw [guestProve, he]⟩
+  exact ⟨⟨hv, hkx, hsz, hρ1, hρ4⟩, by rw [guestProve, he]⟩
 
 /-- **`GuestProverCompleteVcv`** from `CompletenessVcv` at the adversary's choices mapped to
 completeness choices (`completeness_of_choice`: on a choice in scope the guest's prover proves the

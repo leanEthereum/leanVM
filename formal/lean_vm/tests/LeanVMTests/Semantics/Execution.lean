@@ -1,6 +1,5 @@
 import LeanVM.Semantics.Lemmas
-import LeanVM.Semantics.KeccakCells
-import Statement.Fast.Keccak
+import LeanVM.Arithmetization.Runs
 
 /-!
 # Tests: steps, runs, and valid executions
@@ -14,8 +13,7 @@ Nothing here evaluates `addressIndex?`: every fetch and read is `LeanIsaProgram.
 Fixtures, from leanVM's executor tests: `mul_128bit_word` (`crates/lean_vm_core/src/cpu/mod.rs`,
 the operands the test's and the product as its executor's `F128` arithmetic
 computes it, checked against `crates/primitives/src/field/gf2_64x2.rs`'s reference) as a
-`ValidExecution`; the first `KECCAK` row of
-`keccak_permutes_in_both_layouts` (`cpu/mod.rs`) on that test's cells, with a mutation;
+`ValidExecution`, its `KECCAK` table empty; a `KECCAK` step, which moves on whatever the memory;
 `halts_in_the_final_state` (`cpu/mod.rs`): the machine halts in the final state
 `(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached in another frame, is a step of a valid
 execution, and a `SET_CONSTANT` there leaves no valid execution, whatever the memory. Also a taken
@@ -73,6 +71,24 @@ example : (1: K) + 1 = 0 := by decide
 /-- Register equality decides in the kernel on a product against a power. -/
 example : Registers.next ⟨1, 1⟩ = ⟨addressOfIndex 1, 1⟩ := by decide +kernel
 
+/-! ## Valid executions without `KECCAK` -/
+
+/-- An execution of a program without `KECCAK` is valid when its `KECCAK` table is empty, it holds
+the public input and its run reaches the final state. -/
+theorem valid_of_noKeccak {prog : LeanIsaProgram} {input : PublicInput} {e : Execution prog}
+    (hk : ∀ i, (prog.instructions i).opcode ≠ .keccak) (he : e.keccakRows = [])
+    (hb : HoldsPublicInput input e)
+    (hr : run prog e.memory e.stepCount Registers.initial = some (Registers.final prog)) :
+    ValidExecution prog input e := by
+  have hnil : keccakStepsInRun prog e.memory e.stepCount Registers.initial = [] := by
+    refine List.eq_nil_iff_forall_not_mem.mpr fun s hs ↦ ?_
+    obtain ⟨-, -, -, ins, hf, hop⟩ :=
+      (LeanVM.Arithmetization.keccakStepsInRun_facts _ _ hr).2 s hs
+    unfold LeanIsaProgram.fetch at hf
+    obtain ⟨i, -, rfl⟩ := Option.map_eq_some_iff.mp hf
+    exact hk i hop
+  exact ⟨hb, hr, ⟨[], by rw [hnil, he]; rfl⟩, by rw [he]; decide, by rw [he]; trivial⟩
+
 /-! ## `mul_128bit_word` (`cpu/mod.rs`) -/
 
 -- The operands and product of the executor test `mul_128bit_word`.
@@ -103,7 +119,7 @@ def mulImage : MemoryImage 16 := fun i ↦
   | _ => 0
 
 /-- Three instructions execute before the final state. -/
-def mulTrace : Execution mulProg := ⟨16, mulImage, 3⟩
+def mulTrace : Execution mulProg := ⟨16, mulImage, 3, []⟩
 
 theorem mul_step0 : step mulProg mulImage ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one mulProg)]
@@ -132,7 +148,7 @@ theorem mul_run : run mulProg mulImage 3 Registers.initial = some (Registers.fin
 
 /-- The two public words are in place, whatever the program and the step count. -/
 theorem mulImage_boundary {prog : LeanIsaProgram} (steps : ℕ) :
-    HoldsPublicInput mulInput (⟨16, mulImage, steps⟩ : Execution prog) := by
+    HoldsPublicInput mulInput (⟨16, mulImage, steps, []⟩ : Execution prog) := by
   refine ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩
   · show mulImage.read (addressOfIndex 0) = some (mulImage ⟨0, by decide⟩)
     exact read_lit mulImage 0
@@ -140,7 +156,8 @@ theorem mulImage_boundary {prog : LeanIsaProgram} (steps : ℕ) :
     exact read_lit mulImage 1
 
 /-- `mul_128bit_word` is a valid execution. -/
-example : ValidExecution mulProg mulInput mulTrace := ⟨mulImage_boundary 3, mul_run⟩
+example : ValidExecution mulProg mulInput mulTrace :=
+  valid_of_noKeccak (by decide) rfl (mulImage_boundary 3) mul_run
 
 /-- Its register sequence has four states. -/
 example : mulTrace.regs.length = 4 := Execution.regs_length mul_run
@@ -156,8 +173,8 @@ example : run mulProg mulImage 4 Registers.initial = none := by
 def oneProg : LeanIsaProgram := ⟨0, by decide, ![.xor 1 1 1]⟩
 
 /-- Zero steps from `(1, 1)` reach `(g^0, 1)`, so the program has a valid execution... -/
-example : ValidExecution oneProg mulInput ⟨16, mulImage, 0⟩ :=
-  ⟨mulImage_boundary 0, by rw [run_zero]; decide +kernel⟩
+example : ValidExecution oneProg mulInput ⟨16, mulImage, 0, []⟩ :=
+  valid_of_noKeccak (by decide) rfl (mulImage_boundary 0) (by rw [run_zero]; decide +kernel)
 
 /-- ...and its one slot is not executed, whatever it holds: the initial state is the final one. -/
 example : run oneProg mulImage 1 Registers.initial = none := run_succ_of_eq (by decide +kernel) 0
@@ -165,8 +182,8 @@ example : run oneProg mulImage 1 Registers.initial = none := run_succ_of_eq (by 
 /-- The same with a `JUMP` in that slot. -/
 def oneJumpProg : LeanIsaProgram := ⟨0, by decide, ![.jump 0 0 0]⟩
 
-example : ValidExecution oneJumpProg mulInput ⟨16, mulImage, 0⟩ :=
-  ⟨mulImage_boundary 0, by rw [run_zero]; decide +kernel⟩
+example : ValidExecution oneJumpProg mulInput ⟨16, mulImage, 0, []⟩ :=
+  valid_of_noKeccak (by decide) rfl (mulImage_boundary 0) (by rw [run_zero]; decide +kernel)
 example : run oneJumpProg mulImage 1 Registers.initial = none :=
   run_succ_of_eq (by decide +kernel) 0
 
@@ -392,177 +409,23 @@ example : ∀ n, run haltProg ctlImage n Registers.initial ≠ some (Registers.f
           (by decide +kernel) n, halt_past]
     exact fun h ↦ Option.some_ne_none _ h.symm
 
-/-! ## `KECCAK` (`keccak_permutes_in_both_layouts`, `cpu/mod.rs`) -/
+/-! ## A `KECCAK` step
 
--- The input cells of the executor test `keccak_permutes_in_both_layouts` at leanVM `990b9352`:
--- the words `a, b` (each read twice through the aliased `m` pairs), the padding's first byte in
--- the tail, its last bit in `b8` (whose free high limb `0x5555` is ignored), and a zero capacity.
-def kA : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfedcba9876543210)
-def kB : E := E.ofLimbs (K.ofBits 0xdeadbeefcafebabe) (K.ofBits 0x0badf00d0badf00d)
-def kPad : E := E.ofLimbs (K.ofBits 0x01) 0
-def kEnd : E := E.ofLimbs (K.ofBits 0x8000000000000000) (K.ofBits 0x5555)
+A `KECCAK` step only moves on: what it reads and writes is the execution's `KECCAK` table's
+(`KeccakRowsHold`), not the step's, so it steps whatever the memory holds. -/
 
-/-- The thirteen output cells in the odd layout, `permute_cells(input, false, true)` as the
-pinned verifier's `keccak_f` and `keccak_cell_lanes` compute it
-(`crates/verifier/src/hash.rs`, `layout.rs`, computed outside Lean; their first four
-lanes are the Keccak-256 digest
-`456db617edafbf8d35b9f83bbe63fd305a2a1a857a7d16775e00d9e0374917d9` of the 64 message bytes, the
-test's own check). -/
-def kOut : Fin 13 → E := fun c ↦
-  match (c : ℕ) with
-  | 0 => E.ofLimbs (K.ofBits 0x0) (K.ofBits 0x8dbfafed17b66d45)
-  | 1 => E.ofLimbs (K.ofBits 0x30fd63be3bf8b935) (K.ofBits 0x77167d7a851a2a5a)
-  | 2 => E.ofLimbs (K.ofBits 0xd9174937e0d9005e) (K.ofBits 0xa6a08643e0752e62)
-  | 3 => E.ofLimbs (K.ofBits 0x96fa9d5eb49e3867) (K.ofBits 0xd3075d1a22781d5)
-  | 4 => E.ofLimbs (K.ofBits 0x81ae728bf7328686) (K.ofBits 0xf51da81b6f1b6499)
-  | 5 => E.ofLimbs (K.ofBits 0xdaf2a8af5b43dbf9) (K.ofBits 0xdbf85b3cc1312641)
-  | 6 => E.ofLimbs (K.ofBits 0x993d35c56291827e) (K.ofBits 0x47fd59ac60e225e2)
-  | 7 => E.ofLimbs (K.ofBits 0x36607d1d9e6abed) (K.ofBits 0x6cee5561314ca0f3)
-  | 8 => E.ofLimbs (K.ofBits 0x3e20ee955c09012e) (K.ofBits 0x8a928dc9e22c3dcf)
-  | 9 => E.ofLimbs (K.ofBits 0x7f24a1dac6837929) (K.ofBits 0xd22b33eacce5fcd2)
-  | 10 => E.ofLimbs (K.ofBits 0x2b1e71fdcd52b881) (K.ofBits 0x427618061608ac91)
-  | 11 => E.ofLimbs (K.ofBits 0x44c480aa40bfdbf9) (K.ofBits 0x7a29ee993739ddb0)
-  | 12 => E.ofLimbs (K.ofBits 0xf7f9aa87f90247d1) (K.ofBits 0xe5177d767bf6bd92)
-  | _ => 0
+/-- A `KECCAK`: a fresh block in the even layout, writing its first output cell. -/
+def keccakIns : LeanIsaInstruction :=
+  .keccak #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 2, addressOfIndex 3,
+    addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)
+    (addressOfIndex 13) 0 (KeccakFlags.ofBits { w0 := true })
 
-/-- The executor's cells: the public input at `0, 1`, `a, b` at `2, 3`, the tail at `4..7`, `b8` at
-`8`, the capacity at `9..12`, and the output at `13..25`; `out` is the output cell `0`, mutated
-below. -/
-def keccakImage (out0 : E) : MemoryImage 5 := fun i ↦
-  match (i : ℕ) with
-  | 0 => ofK 7
-  | 1 => ofK 11
-  | 2 => kA
-  | 3 => kB
-  | 4 => kPad
-  | 8 => kEnd
-  | 13 => out0
-  | n + 14 => if h : n < 12 then kOut ⟨n + 1, by omega⟩ else 0
-  | _ => 0
-
-/-- The executor's first `KECCAK` row: `m: [2, 3, 2, 3], tail: 4, b8: 8, cap: 9, out: 13`, even
-input layout, odd output layout, all thirteen output cells written. -/
-def keccakIns : LeanIsaInstruction := .keccak ![addressOfIndex 2, addressOfIndex 3, addressOfIndex
-    2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)
-  (addressOfIndex 13) (.cells false true .all)
-
-/-- The cells the row reads. -/
-def kIn : Fin 13 → E := ![kA, kB, kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0]
-
-/-- The memory index of read cell `c`: the aliased pairs, the tail, `b8`, the capacity. -/
-def kInIdx : Fin 13 → ℕ := ![2, 3, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-
-theorem keccakInOffset_eq : ∀ c : Fin 13,
-    1 * keccakInputCellOffset ![addressOfIndex 2, addressOfIndex 3, addressOfIndex 2, addressOfIndex
-        3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) c =
-      addressOfIndex (kInIdx c) := by
-  intro c
-  rw [one_mul]
-  fin_cases c <;> simp [keccakInputCellOffset, kInIdx, ← pow_add, ← pow_succ']
-
-theorem keccakOutOffset_eq : ∀ c : Fin 13, 1 * (g ^ c.val * addressOfIndex 13) = addressOfIndex
-    (c.val + 13) :=
-  fun c ↦ (one_mul _).trans (pow_add g c.val 13).symm
-
-/-- The row's reads, on the image with output cell `0` set to `out0`. -/
-theorem keccak_reads (out0 : E) :
-    execute (keccakImage out0) ⟨1, 1⟩ keccakIns =
-      (do guard (KeccakCellsRelation kIn (Function.update kOut 0 out0) (.cells false true .all));
-          pure ⟨g, 1⟩) := by
-  have hin : readFirstCells (keccakImage out0).read 1 (keccakInputCellOffset ![addressOfIndex 2,
-      addressOfIndex 3, addressOfIndex 2, addressOfIndex 3]
-      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)) 13 = some kIn := by
-    refine (readAllCells_eq_some_iff _ _ _ _).mpr fun c ↦ ?_
-    rw [keccakInOffset_eq c]
-    fin_cases c <;> exact (read_lit (keccakImage out0) _ (by decide) (by decide)).trans rfl
-  have hout : readFirstCells (keccakImage out0).read 1 (fun c ↦ g ^ c.val * addressOfIndex 13) 13 =
-      some (Function.update kOut 0 out0) := by
-    refine (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c _ ↦ ?_, fun c hc ↦ absurd c.isLt (by omega)⟩
-    rw [keccakOutOffset_eq c]
-    fin_cases c <;> exact (read_lit (keccakImage out0) _ (by decide) (by decide)).trans rfl
-  simp only [keccakIns, execute, executeWith, KeccakMode.cellCount, KeccakOutputCells.cellCount, hin, hout,
-    Option.bind_eq_bind, Option.bind_some, Registers.next, mul_one]
-
-/-- Keccak-f[1600] of the row's input cells, in the odd layout, is `kOut`: one kernel evaluation
-of the permutation, in its scalar form (`keccakF_eq_keccakFScalar`), which the four rows below
-share. -/
-theorem kOut_eq : ∀ c : Fin 13, cellsOfState (keccakF1600 (stateOfCells kIn false)) true c = kOut c := by
-  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
-  decide +kernel
-
-/-- The row steps: the cells are a Keccak-f[1600] permutation, even layout in, odd layout out. -/
-example : step (oneStep keccakIns) (keccakImage (kOut 0)) ⟨1, 1⟩ = some ⟨g, 1⟩ := by
+/-- The step moves on, on any memory. -/
+example (L : MemoryImage 5) : step (oneStep keccakIns) L ⟨1, 1⟩ = some ⟨g, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute (keccakImage (kOut 0)) ⟨1, 1⟩ keccakIns = _
-  rw [keccak_reads]
-  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
-  decide +kernel
-
-/-- Mutation: output cell `0` holds lane `0` in its high limb (odd layout); with a nonzero low
-limb, which holds no lane and must be written zero, the row is invalid. -/
-example : step (oneStep keccakIns) (keccakImage (kOut 0 + ofK 1)) ⟨1, 1⟩ = none := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute (keccakImage _) ⟨1, 1⟩ keccakIns = _
-  rw [keccak_reads]
-  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
-  decide +kernel
-
-/-- The same row writing only output cell `0` (`out_cells = One`, leanVM main `40f877dc`,
-`keccak_writes_only_requested_cells`, `cpu/mod.rs`): it reads cell `13` alone of the output. -/
-def keccakIns1 : LeanIsaInstruction := .keccak ![addressOfIndex 2, addressOfIndex 3, addressOfIndex
-    2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)
-  (addressOfIndex 13) (.cells false true .one)
-
-/-- The image of the one-cell row: output cell `0` at `13`, then anything at `14..25`, here `w`. -/
-def keccakImage1 (out0 w : E) : MemoryImage 5 := fun i ↦
-  match (i : ℕ) with
-  | 0 => ofK 7
-  | 1 => ofK 11
-  | 2 => kA
-  | 3 => kB
-  | 4 => kPad
-  | 8 => kEnd
-  | 13 => out0
-  | _ + 14 => w
-  | _ => 0
-
-/-- The one-cell row's reads: the input cells, and output cell `0` only. -/
-theorem keccak_reads_one (out0 w : E) :
-    execute (keccakImage1 out0 w) ⟨1, 1⟩ keccakIns1 =
-      (do guard (KeccakCellsRelation kIn (fun c ↦ if c.val < 1 then out0 else 0)
-            (.cells false true .one));
-          pure ⟨g, 1⟩) := by
-  have hin : readFirstCells (keccakImage1 out0 w).read 1 (keccakInputCellOffset ![addressOfIndex 2,
-      addressOfIndex 3, addressOfIndex 2, addressOfIndex 3]
-      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)) 13 = some kIn := by
-    refine (readAllCells_eq_some_iff _ _ _ _).mpr fun c ↦ ?_
-    rw [keccakInOffset_eq c]
-    fin_cases c <;> exact (read_lit (keccakImage1 out0 w) _ (by decide) (by decide)).trans rfl
-  have hout : readFirstCells (keccakImage1 out0 w).read 1 (fun c ↦ g ^ c.val * addressOfIndex 13)
-      1 = some (fun c ↦ if c.val < 1 then out0 else 0) := by
-    refine (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c hc ↦ ?_, fun c hc ↦ ?_⟩
-    · obtain rfl : c = 0 := Fin.ext (by omega)
-      rw [keccakOutOffset_eq 0]
-      exact (read_lit (keccakImage1 out0 w) _ (by decide) (by decide)).trans rfl
-    · split_ifs <;> first | omega | rfl
-  simp only [keccakIns1, execute, executeWith, KeccakMode.cellCount, KeccakOutputCells.cellCount, hin, hout,
-    Option.bind_eq_bind, Option.bind_some, Registers.next, mul_one]
-
-/-- The one-cell row steps whatever the cells past output cell `0` hold: it does not write them. -/
-example (w : E) : step (oneStep keccakIns1) (keccakImage1 (kOut 0) w) ⟨1, 1⟩ = some ⟨g, 1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute (keccakImage1 (kOut 0) w) ⟨1, 1⟩ keccakIns1 = _
-  rw [keccak_reads_one]
-  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
-  decide +kernel
-
-/-- … but not with a wrong output cell `0`, the one it writes. -/
-example (w : E) : step (oneStep keccakIns1) (keccakImage1 (kOut 0 + ofK 1) w) ⟨1, 1⟩ = none := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute (keccakImage1 _ w) ⟨1, 1⟩ keccakIns1 = _
-  rw [keccak_reads_one]
-  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
-  decide +kernel
+  show execute L ⟨1, 1⟩ keccakIns = _
+  simp only [keccakIns, execute, executeWith, Registers.next, mul_one]
+  rfl
 
 /-! ## `halts_in_the_final_state` (`cpu/mod.rs`)
 
@@ -676,8 +539,9 @@ theorem jumpLast_run : run jumpLast finalImage 5 Registers.initial = some (Regis
     Option.bind_some, run_zero]
 
 /-- **`halts_in_the_final_state` is a valid execution.** -/
-theorem jumpLast_valid : ValidExecution jumpLast finalInput ⟨16, finalImage, 5⟩ := by
-  refine ⟨⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩, jumpLast_run⟩
+theorem jumpLast_valid : ValidExecution jumpLast finalInput ⟨16, finalImage, 5, []⟩ := by
+  refine valid_of_noKeccak (by decide) rfl
+    ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩ jumpLast_run
   · show finalImage.read (addressOfIndex 0) = some (finalImage ⟨0, by decide⟩)
     exact read_lit finalImage 0
   · show finalImage.read (addressOfIndex 1) = some (finalImage ⟨1, by decide⟩)

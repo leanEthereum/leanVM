@@ -141,6 +141,59 @@ def ReadShape (rows : List (Table × ℕ × List Form × E)) (evs : List (List E
 
 variable {εmax : ℝ≥0∞}
 
+/-- The lead of reading columns `l` of table `op`: `0` if the first is read, the follower's
+otherwise. -/
+def colsLead (op : ℕ) : List ℕ → ℝ≥0∞ → ℝ≥0∞
+  | c :: _, T => if sent op c then 0 else T
+  | [], T => T
+
+theorem colsLead_le (op : ℕ) (l : List ℕ) (T : ℝ≥0∞) : colsLead op l T ≤ T := by
+  cases l with
+  | nil => exact le_rfl
+  | cons c l => by_cases hs : sent op c <;> simp [colsLead, hs]
+
+/-- A table's first column is read: its lead is `0`. -/
+theorem colsLead_range (op w : ℕ) (hw : 0 < w) (T : ℝ≥0∞) : colsLead op (List.range w) T = 0 := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hw.ne'
+  rw [List.range_succ_eq_map]
+  have hidx : keccakIdx = 105 := by decide +kernel
+  simp [colsLead, sent, hidx]
+
+/-- **Reading one column** of table `op`: read when the prover sends it, the row index at
+`point` otherwise. -/
+noncomputable def readColSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List Ev → Prop)
+    (hP : ∀ h x, P h → P (h ++ [Ev.read x])) (op c : ℕ) (point : List E) :
+    Spec (if sent op c then VerifierProgram.readScalar else pure (indexMle point)) P
+      (fun _ h ↦ P h) εmax (if sent op c then 0 else T) T :=
+  if hs : sent op c then
+    Spec.congr (by simp [hs]) ((Spec.readE (Post := fun _ h ↦ P h)
+      (fun h₀ x hp ↦ hP h₀ x hp) hT).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl)
+  else
+    Spec.congr (by simp [hs]) ((Spec.ret (Post := fun _ h ↦ P h) (indexMle point)).mono
+      (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp [hs]) le_rfl)
+
+/-- **Reading a table's columns** `l` (`readTableEvaluations`): one value per column, keeping
+`P`. -/
+noncomputable def readColsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List Ev → Prop)
+    (hP : ∀ h x, P h → P (h ++ [Ev.read x])) (op : ℕ) (point : List E) :
+    (l : List ℕ) → Spec (l.mapM fun c ↦
+        if sent op c then VerifierProgram.readScalar else pure (indexMle point)) P
+      (fun xs h ↦ xs.length = l.length ∧ P h) εmax (colsLead op l T) T
+  | [] => Spec.congr (by rw [List.mapM_nil]; rfl)
+      ((Spec.ret (Post := fun xs h ↦ xs.length = ([] : List ℕ).length ∧ P h) []).mono
+        (fun _ h ↦ ⟨rfl, h⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
+  | c :: l =>
+    Spec.congr (List.mapM_cons ..).symm
+      (((readColSpec ((colsLead_le op l T).trans hT) P hP op c point).bind' fun x ↦
+        (readColsSpec hT P hP op point l).bind' fun xs ↦
+        (Spec.ret (Post := fun ys h ↦ ys.length = (c :: l).length ∧ P h) (x :: xs)).mono
+          (fun _ h ↦ ⟨by simp [h.1], h.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
+        (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl
+        (by
+          show _ ≤ (if sent op c then 0 else T)
+          split_ifs
+          exacts [le_rfl, colsLead_le op l T]) le_rfl)
+
 /-- **The final values' loop**: it reads one list per table, of the table's width (each positive),
 and returns `refTableTerms` of them, keeping `P`. -/
 noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List Ev → Prop)
@@ -157,24 +210,15 @@ noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List E
       (fun _ hp ↦ ⟨[], List.Forall₂.nil, rfl, hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | (table, height, forms, weight) :: rest, hw, cursor, final, claims =>
     have hw0 : 0 < table.width := hw _ List.mem_cons_self
-    Spec.congr (show (do
-        let evaluations ← VerifierProgram.readScalars (table.width - 1 + 1)
-        tableTermsClaims cps fps point rest (cursor + table.nConstraints)
-          (final + weight * (dot ((cps.drop cursor).take table.nConstraints)
-            (table.constraints evaluations) +
-            dot fps (forms.map (·.evaluate (evaluations.getD · 0)))))
-          (claims ++ evaluations.zipIdx.map fun (value, column) ↦
-            ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)) =
-        tableTermsClaims cps fps point ((table, height, forms, weight) :: rest) cursor final claims by
-      rw [Nat.sub_add_cancel hw0]
-      rfl)
-      ((readNSuccSpec P hP (le_trans (rowsLead_le rest T) hT) (table.width - 1)).bind'
-        fun evaluations ↦
-        (tableTermsSpec hT (fun h ↦ evaluations.length = table.width - 1 + 1 ∧ P h)
-          (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) cps fps point rest
-          (fun r hr ↦ hw r (List.mem_cons_of_mem _ hr)) _ _ _).mono (fun _ hp ↦ hp)
-          (fun r h ⟨evs, hs, hr, hl, hp⟩ ↦ ⟨evaluations :: evs,
-            List.Forall₂.cons (by dsimp only; rw [hl]; omega) hs, hr, hp⟩) le_rfl le_rfl le_rfl)
+    ((readColsSpec (le_trans (rowsLead_le rest T) hT) P hP table.opcode (point.take height)
+      (List.range table.width)).bind' fun evaluations ↦
+      (tableTermsSpec hT (fun h ↦ evaluations.length = (List.range table.width).length ∧ P h)
+        (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) cps fps point rest
+        (fun r hr ↦ hw r (List.mem_cons_of_mem _ hr)) _ _ _).mono (fun _ hp ↦ hp)
+        (fun r h ⟨evs, hs, hr, hl, hp⟩ ↦ ⟨evaluations :: evs,
+          List.Forall₂.cons (by rw [hl, List.length_range]) hs, hr, hp⟩) le_rfl le_rfl
+          le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl
+      (le_of_eq (colsLead_range _ _ hw0 _)) le_rfl
 
 end
 

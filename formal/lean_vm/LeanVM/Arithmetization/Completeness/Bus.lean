@@ -44,131 +44,10 @@ namespace LeanVM.Arithmetization
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-! ## The channels of a row's sends -/
-
-/-- Mapping the singletons of a list and then a function is mapping the composition. -/
-theorem map_flatMap_singleton {α β γ : Type} (f : α → β) (h : β → γ) (l : List α) :
-    (l.flatMap fun a ↦ [f a]).map h = l.map fun a ↦ h (f a) := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
-/-- A list of singletons is a map. -/
-theorem flatMap_singleton_eq_map {α β : Type} (f : α → β) (l : List α) :
-    (l.flatMap fun a ↦ [f a]) = l.map f := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
-/-- A row sends one state pull, `(pc, fp)`. -/
-theorem sendsOf_statePull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
-    ((sendsOf pc fp next rbc e reads).filter (·.1 = StatePull.name)).map (·.2) =
-      [#[pc, fp]] := by
-  simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-    List.filter_flatMap]
-
-/-- A row sends one state push, the successor. -/
-theorem sendsOf_statePush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
-    ((sendsOf pc fp next rbc e reads).filter (·.1 = StatePush.name)).map (·.2) =
-      [#[next.pc, next.fp]] := by
-  simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-    List.filter_flatMap]
-
-/-- A row sends one bytecode pull, the entry with the count `rbc`. -/
-theorem sendsOf_bcPull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
-    ((sendsOf pc fp next rbc e reads).filter (·.1 = BytecodePull.name)).map (·.2) =
-      [bcMsgOf pc rbc e] := by
-  simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-    List.filter_flatMap]
-
-/-- A row sends one bytecode push, the entry with the count `g · rbc`. -/
-theorem sendsOf_bcPush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
-    ((sendsOf pc fp next rbc e reads).filter (·.1 = BytecodePush.name)).map (·.2) =
-      [bcMsgOf pc (g * rbc) e] := by
-  simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-    List.filter_flatMap]
-
-/-- A row sends a memory pull per read. -/
-theorem sendsOf_memPull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
-    ((sendsOf pc fp next rbc e reads).filter (·.1 = MemPull.name)).map (·.2) =
-      reads.map fun x ↦ memMsgOf x.1 x.2.1 x.2.2 := by
-  simp only [sendsOf, List.filter_append, List.map_append, List.filter_flatMap]
-  simp [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-    map_flatMap_singleton]
-
-/-- A row sends a memory push per read, with the count `g · count`. -/
-theorem sendsOf_memPush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
-    ((sendsOf pc fp next rbc e reads).filter (·.1 = MemPush.name)).map (·.2) =
-      reads.map fun x ↦ memMsgOf x.1 (g * x.2.1) x.2.2 := by
-  simp only [sendsOf, List.filter_append, List.map_append, List.filter_flatMap]
-  simp [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-    map_flatMap_singleton]
-
-/-- Cancelled pairs send nothing on a channel other than the memory pair. -/
-theorem skipSends_filter_eq_nil (l : List (K × K × Vector K 2)) {n : String}
-    (h1 : n ≠ MemPull.name) (h2 : n ≠ MemPush.name) :
-    ((skipSends l).filter (·.1 = n)).map (·.2) = [] := by
-  simp only [skipSends, List.filter_flatMap]
-  simp [Ne.symm h1, Ne.symm h2]
-
-/-- Cancelled pairs pull their tuples. -/
-theorem skipSends_memPull (l : List (K × K × Vector K 2)) :
-    ((skipSends l).filter (·.1 = MemPull.name)).map (·.2) =
-      l.map fun x ↦ memMsgOf x.1 x.2.1 x.2.2 := by
-  simp only [skipSends, List.filter_flatMap]
-  simp [MemPull, MemPush, map_flatMap_singleton]
-
-/-- … and push the same tuples. -/
-theorem skipSends_memPush (l : List (K × K × Vector K 2)) :
-    ((skipSends l).filter (·.1 = MemPush.name)).map (·.2) =
-      l.map fun x ↦ memMsgOf x.1 x.2.1 x.2.2 := by
-  simp only [skipSends, List.filter_flatMap]
-  simp [MemPull, MemPush, map_flatMap_singleton]
-
-/-- Gated reads send nothing on a channel other than the memory pair. -/
-theorem gatedSends_filter_eq_nil (l : List (K × K × K × Vector K 2)) {n : String}
-    (h1 : n ≠ MemPull.name) (h2 : n ≠ MemPush.name) :
-    ((gatedSends l).filter (·.1 = n)).map (·.2) = [] := by
-  simp only [gatedSends, List.filter_flatMap]
-  simp [Ne.symm h1, Ne.symm h2]
-
-/-- Gated reads pull their tuples. -/
-theorem gatedSends_memPull (l : List (K × K × K × Vector K 2)) :
-    ((gatedSends l).filter (·.1 = MemPull.name)).map (·.2) =
-      l.map fun y ↦ memMsgOf y.2.1 y.2.2.1 y.2.2.2 := by
-  simp only [gatedSends, List.filter_flatMap]
-  simp [MemPull, MemPush, map_flatMap_singleton]
-
-/-- … and push them with the gated counter. -/
-theorem gatedSends_memPush (l : List (K × K × K × Vector K 2)) :
-    ((gatedSends l).filter (·.1 = MemPush.name)).map (·.2) =
-      l.map fun y ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2 := by
-  simp only [gatedSends, List.filter_flatMap]
-  simp [MemPull, MemPush, map_flatMap_singleton]
-
-/-- A list of rows each sending `A r ++ C r` sends all the `A`s and then all the `C`s, up to
-order. -/
-theorem flatMap_append_perm {α : Type*} {β : Type*} (l : List α) (A C : α → List β) :
-    (l.flatMap fun r ↦ A r ++ C r).Perm (l.flatMap A ++ l.flatMap C) := by
-  induction l with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.flatMap_cons, List.append_assoc]
-    refine List.Perm.append_left _ ?_
-    refine (List.Perm.append_left _ ih).trans ?_
-    simp only [← List.append_assoc]
-    exact List.Perm.append_right _ List.perm_append_comm
-
 /-! ## Rows with counts -/
 
-/-- A row of the witness: a skeleton, the numbers of its memory reads in the circuit's order, and
-the number of its bytecode read. -/
+/-- A row of the witness: a skeleton, the numbers of its memory reads in the circuit's order, and of
+its bytecode read. -/
 structure PRow where
   /-- The state the row is stepped from and the instruction fetched there. -/
   sk : Skel
@@ -186,19 +65,20 @@ noncomputable def nextOf {κ : ℕ} (img : MemoryImage κ) (sk : Skel) : Registe
   (execute img sk.regs sk.ins).getD sk.regs
 
 /-- A skeleton is sound for the program and the image: the program fetches its instruction at its
-counter, and the instruction executes from its state. -/
+counter, the instruction executes from its state, and a `KECCAK` holds at its position after its
+previous state. -/
 def SkelOk {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (sk : Skel) : Prop :=
-  prog.fetch sk.pc = some sk.ins ∧ ∃ next, execute img sk.regs sk.ins = some next
+  prog.fetch sk.pc = some sk.ins ∧ (∃ next, execute img sk.regs sk.ins = some next) ∧
+    sk.KeccakHolds prog img
 
 /-- The raw row of a row of the witness, in the table of its instruction's opcode. -/
 noncomputable def PRow.raw {κ : ℕ} (img : MemoryImage κ) (r : PRow) : Array K :=
-  rowOf img r.sk.pc r.sk.fp r.cnt (g ^ r.bc) r.sk.ins
+  rowOf img r.sk r.cnt (g ^ r.bc)
 
-/-- What a row of the witness sends: its reads, then its cancelled pairs (`skipsOf`, a `KECCAK`'s
-unwritten output cells). -/
+/-- What a row of the witness sends, up to the order on each channel (`canonSends`): its reads and
+its cancelled pairs (`skipsOf`, a `KECCAK`'s gated cells its flags leave off). -/
 noncomputable def PRow.sends {κ : ℕ} (img : MemoryImage κ) (r : PRow) : List (String × Array K) :=
-  sendsOf r.sk.pc r.sk.fp (nextOf img r.sk) (g ^ r.bc) (busEntry r.sk.ins)
-    (readsOf img r.sk.fp r.cnt r.sk.ins) ++ skipSends (skipsOf img r.sk.fp r.cnt r.sk.ins)
+  canonSends img r.sk (nextOf img r.sk) r.cnt (g ^ r.bc)
 
 /-- The messages of a row of the witness on a channel other than the memory pair are those of its
 reads' `sendsOf`. -/
@@ -207,25 +87,26 @@ theorem PRow.sends_filter_of_ne {κ : ℕ} (img : MemoryImage κ) (r : PRow) {n 
     ((r.sends img).filter (·.1 = n)).map (·.2) =
       ((sendsOf r.sk.pc r.sk.fp (nextOf img r.sk) (g ^ r.bc) (busEntry r.sk.ins)
         (readsOf img r.sk.fp r.cnt r.sk.ins)).filter (·.1 = n)).map (·.2) := by
-  rw [PRow.sends, List.filter_append, List.map_append, skipSends_filter_eq_nil _ h1 h2,
-    List.append_nil]
+  rw [PRow.sends, canonSends, List.filter_append, List.map_append,
+    skipSends_filter_eq_nil _ h1 h2, List.append_nil]
 
 /-- The cancelled pairs of a row, as memory messages. -/
 noncomputable def PRow.skipMsgs {κ : ℕ} (img : MemoryImage κ) (r : PRow) : List (Array K) :=
-  (skipsOf img r.sk.fp r.cnt r.sk.ins).map fun x ↦ memMsgOf x.1 x.2.1 x.2.2
+  (skipsOf img r.sk r.cnt).map fun x ↦ memMsgOf x.1 x.2.1 x.2.2
 
-/-- The row circuit of a row of an executing skeleton sends what `PRow.sends` says. -/
-theorem PRow.rowSends_raw {κ : ℕ} {img : MemoryImage κ} {r : PRow}
-    (h : ∃ next, execute img r.sk.regs r.sk.ins = some next) (data : ProverData K) :
-    rowSends (opComponent r.sk.ins.opcode) (Environment.fromArray (r.raw img) data) =
-      r.sends img := by
-  obtain ⟨next, hn⟩ := h
-  have := rowOf_sends hn r.cnt (g ^ r.bc) data
-  rw [PRow.raw, this, PRow.sends]
-  simp [nextOf, hn]
+/-- The row circuit of a row of a sound skeleton sends what `PRow.sends` says, on every channel up
+to order. -/
+theorem PRow.rowSends_raw {κ : ℕ} {prog : LeanIsaProgram} {img : MemoryImage κ} {r : PRow}
+    (h : SkelOk prog img r.sk) (data : ProverData K) (n : String) :
+    (chanOf n (rowSends (opComponent r.sk.ins.opcode) (Environment.fromArray (r.raw img) data))).Perm
+      (chanOf n (r.sends img)) := by
+  obtain ⟨hf, ⟨next, hn⟩, hk⟩ := h
+  have := rowOf_sends hf hn hk r.cnt (g ^ r.bc) data n
+  rw [PRow.raw, PRow.sends]
+  simpa [nextOf, hn] using this
 
-/-- The rows of a list of skeletons, threading the counters of the memory cells and of the
-bytecode slots read so far through it. -/
+/-- The rows of a list of skeletons, threading the counters of the memory cells and of the bytecode
+slots read so far through it. -/
 noncomputable def mkRows {κ : ℕ} (img : MemoryImage κ) :
     (K → ℕ) → (K → ℕ) → List Skel → List PRow
   | _, _, [] => []
@@ -264,8 +145,8 @@ theorem PRow.memPulls_eq {κ : ℕ} (img : MemoryImage κ) (r : PRow)
     ((r.sends img).filter (·.1 = MemPull.name)).map (·.2) =
       List.zipWith (fun a e ↦ memMsg img a e) (readAddrs img r.sk.fp r.sk.ins) r.exps ++
         r.skipMsgs img := by
-  rw [PRow.sends, List.filter_append, List.map_append, skipSends_memPull, sendsOf_memPull,
-    readsOf]
+  rw [PRow.sends, canonSends, List.filter_append, List.map_append, skipSends_memPull,
+    sendsOf_memPull, readsOf]
   congr 1
   have := mapIdx_eq_zipWith (fun a e ↦ ((a, g ^ e, img.limbsAt a) : K × K × Vector K 2)) r.exps
     (readAddrs img r.sk.fp r.sk.ins) h
@@ -280,8 +161,8 @@ theorem PRow.memPushes_eq {κ : ℕ} (img : MemoryImage κ) (r : PRow)
     ((r.sends img).filter (·.1 = MemPush.name)).map (·.2) =
       List.zipWith (fun a e ↦ memMsg img a (e + 1)) (readAddrs img r.sk.fp r.sk.ins) r.exps ++
         r.skipMsgs img := by
-  rw [PRow.sends, List.filter_append, List.map_append, skipSends_memPush, sendsOf_memPush,
-    readsOf]
+  rw [PRow.sends, canonSends, List.filter_append, List.map_append, skipSends_memPush,
+    sendsOf_memPush, readsOf]
   congr 1
   have := mapIdx_eq_zipWith (fun a e ↦ ((a, g ^ e, img.limbsAt a) : K × K × Vector K 2)) r.exps
     (readAddrs img r.sk.fp r.sk.ins) h
@@ -414,5 +295,53 @@ theorem mkRows_statePushes {κ : ℕ} (img : MemoryImage κ) (sm sb : K → ℕ)
           (fun sk ↦ #[(nextOf img sk).pc, (nextOf img sk).fp]) := by
         rw [List.map_map]; rfl
     _ = S.map (fun sk ↦ #[(nextOf img sk).pc, (nextOf img sk).fp]) := by rw [mkRows_sk]
+
+/-! ## Every cell a sound skeleton reads is an address -/
+
+/-- Every cell a sound skeleton's instruction reads is an address of the image: for a `KECCAK`, the
+cells its flags make it read, which its row reads. -/
+theorem readAddrs_valid_of_ok {κ : ℕ} {prog : LeanIsaProgram} {img : MemoryImage κ} {sk : Skel}
+    (h : SkelOk prog img sk) : ∀ a ∈ readAddrs img sk.fp sk.ins, ∃ w, img.read a = some w := by
+  obtain ⟨hf, ⟨next, hn⟩, hk⟩ := h
+  obtain ⟨pc, fp, ins, p, prev, v⟩ := sk
+  simp only [Skel.regs] at hn hf
+  by_cases hop : ins.opcode = .keccak
+  · cases ins with
+    | keccak om orun ob8 otok oout imm f =>
+      obtain ⟨out, hrow⟩ := hk rfl
+      obtain ⟨cells, input, hcells, -, -, htok, hsw, hw0, hw1, hmore⟩ := keccakRow?_facts hf hrow
+      have hread := (readMessage_eq_some_iff _ _ _ _ _).mp hcells
+      have hcell : ∀ c : Fin 9, f.skips c = false →
+          ∃ w, img.read (fp * keccakMessageOffset om orun ob8 c) = some w := fun c hc ↦
+        ⟨_, by simpa [hc] using hread c⟩
+      have hout : f.w0 = true → ∃ w, img.read (fp * oout) = some w := fun hb ↦ by
+        cases hs : f.sw with
+        | none => exact ⟨_, hw0 hs hb⟩
+        | some c => obtain ⟨-, a, b, ha, -⟩ := hsw c hs; exact ⟨a, ha⟩
+      have hout1 : f.w1 = true → ∃ w, img.read (fp * (g * oout)) = some w := fun hb ↦ by
+        cases hs : f.sw with
+        | none => exact ⟨_, hw1 hs hb⟩
+        | some c => obtain ⟨-, a, b, -, hb', -⟩ := hsw c hs; exact ⟨b, hb'⟩
+      intro a ha
+      obtain ⟨⟨b, a'⟩, hm, rfl⟩ := List.mem_map.mp ha
+      obtain ⟨hz, hb⟩ := List.mem_filter.mp hm
+      simp only [keccakGates, keccakAddrs, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
+        Prod.mk.injEq, List.not_mem_nil, or_false] at hz
+      rcases hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact hcell 0 (by simpa [KeccakFlagBits.skips] using hb)
+      · exact hcell 1 (by simp [KeccakFlagBits.skips])
+      · exact hcell 2 (by simp [KeccakFlagBits.skips])
+      · exact hcell 3 (by simpa [KeccakFlagBits.skips] using hb)
+      · exact hcell 4 (by simpa [KeccakFlagBits.skips] using hb)
+      · exact hcell 5 (by simp [KeccakFlagBits.skips])
+      · exact hcell 6 (by simp [KeccakFlagBits.skips])
+      · exact hcell 7 (by simp [KeccakFlagBits.skips])
+      · exact hcell 8 (by simp [KeccakFlagBits.skips])
+      · exact ⟨_, htok hb⟩
+      · exact hout hb
+      · exact hout1 hb
+      · exact ⟨_, hmore hb⟩
+    | _ => simp [LeanIsaInstruction.opcode] at hop
+  · exact readAddrs_valid_of_exec hop hn
 
 end LeanVM.Arithmetization

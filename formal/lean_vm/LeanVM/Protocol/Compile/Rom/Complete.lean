@@ -27,7 +27,7 @@ sampled random oracles.
 `romComplete`: if every proof of work of `P` asks for at most `bits ≤ 64` bits (and is followed at
 once by a challenge, `GrindThenSample`), the verifier rejects with probability at most
 
-  `Q · (1 - 2^-bits (1 - 2^-64))^fuel`,
+  `Q · (4 · fuel + 1) · (1 - 2^-bits (1 - 2^-64))^fuel`,
 
 `Q` the queries of the prover and the verifier together; the `1 - 2^-64` is the chance that a
 passing nonce's challenge lies outside `K`, which the strategy's proof of work may ask
@@ -40,17 +40,20 @@ their queries from the oracles' final log, so they are the runs of the pure prov
 at a hash function and a permutation that agree with the log (`simulateQ_id_of_look`), and the
 pure verifier accepts the pure prover's proof for all of them (`runProof_prove`).
 
-The prover fails only at a proof-of-work search, at a sponge whose capacity `c` and waiting
-scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces, `nonceInput c ps n`,
-and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over the positions
-`(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the probability
+The prover fails only at a proof-of-work search, at a sponge whose state plus its waiting
+scalars (all of tag `1`, at most three), `w`, and the next slot `k` fix the inputs of the nonces,
+`nonceInput w k n`, the nonce added in slot `k`, and whose `fuel` nonces all fail. An input does
+not name its position: it is a nonce input of at most `4 · fuel` positions, one per slot and nonce
+(`keysOf`). A potential on the log (`powPot`) sums, over the positions some of whose nonce inputs
+below `fuel` the log holds (`keys`), the probability
 `missK bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof of
 work with a challenge outside `K`), or `0` once one passed (`powTerm`); a nonce that fails the
 prover's search, of a narrower grind, outside `K` or not, fails `passK` too (`nonceOk_of_passK`).
 It is at least `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
 permutation query keeps a position's term a martingale (a nonce fails with probability exactly
-`missK bits`, `avg_missK_eq`), and a position new to the log starts with its first nonce, its
-term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
+`missK bits`, `avg_missK_eq`), and each of the at most `4 · fuel` positions new to the log starts
+with its first nonce, its term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries
+change nothing. The
 potential engine of `LeanVM.Protocol.ToVCVio.Rom` turns this into the bound. No collision term
 is needed: a position's term counts the nonce inputs in the log, whoever queried them.
 
@@ -201,58 +204,94 @@ theorem nonceOk_of_passK {b bits : ℕ} (hb : b ≤ bits) (o : Bool) {u : Keccak
 
 /-! ## Proof-of-work positions -/
 
-/-- The permutation input of the nonce `n` at the capacity `c` with the waiting scalars `ps`: the
-nonce absorbed with tag `4` after them, then the permutation (`absorbNonce`). -/
-def nonceInput (c : Fin 9 → UInt64) (ps : List (E × ℕ)) (n : ℕ) : KeccakState :=
-  duplexOf c (ps ++ [(nonceOf n, dsPowNonce)])
+/-- The lanes a scalar with its tag adds in slot `k`: its four lanes (`scalarLanes`) in lanes
+`4k..4k+4`, zeros elsewhere. -/
+def slotLanes (k : ℕ) (x : E × ℕ) : KeccakState :=
+  Vector.ofFn fun i ↦ if 4 * k ≤ i.val then (scalarLanes x).getD (i.val - 4 * k) 0 else 0
 
-/-- A position of a proof-of-work search: the capacity and the waiting scalars. -/
-abbrev PowKey : Type := (Fin 9 → UInt64) × List (E × ℕ)
+/-- One more waiting scalar adds its lanes in the next slot. -/
+theorem xorState_blockOf_append (u : KeccakState) (ps : List (E × ℕ)) (x : E × ℕ) :
+    xorState u (blockOf (ps ++ [x])) = xorState (xorState u (blockOf ps)) (slotLanes ps.length x) := by
+  refine xorState_ext fun i hi ↦ ?_
+  rw [lane_xorState _ _ hi, lane_xorState _ _ hi, lane_xorState _ _ hi, lane_blockOf _ hi,
+    lane_blockOf _ hi, UInt64.xor_assoc, slotLanes, lane_ofFn _ i hi]
+  congr 1
+  dsimp only
+  have hl := length_pendingLanes ps
+  rw [pendingLanes_eq, List.flatMap_append, List.flatMap_singleton, ← pendingLanes_eq]
+  by_cases h : i < 4 * ps.length
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
+      ← List.getD_eq_getElem?_getD]
+    simp only [show ¬ 4 * ps.length ≤ i by omega, ↓reduceIte, UInt64.xor_zero]
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega),
+      ← List.getD_eq_getElem?_getD, hl, List.getD_eq_getElem?_getD (l := pendingLanes ps),
+      List.getElem?_eq_none (by omega)]
+    simp only [show 4 * ps.length ≤ i by omega, ↓reduceIte, Option.getD_none, UInt64.zero_xor]
 
-/-- A position as the honest prover reaches it: at most three scalars waiting, each of tag `1`. -/
-def KeyOk (κ : PowKey) : Prop := κ.2.length ≤ 3 ∧ ∀ e ∈ κ.2, e.2 = 1
+/-- The permutation input of the nonce `n` at the position `(w, k)`: the nonce with tag `4` added
+in slot `k` to `w`, the state plus the scalars waiting before it (`absorbNonce`). -/
+def nonceInput (w : KeccakState) (k n : ℕ) : KeccakState :=
+  xorState w (slotLanes k (nonceOf n, dsPowNonce))
+
+/-- A position of a proof-of-work search: the state plus the waiting scalars, and the nonce's
+slot. -/
+abbrev PowKey : Type := KeccakState × ℕ
+
+/-- A position the honest prover reaches: at most three scalars wait before the nonce. -/
+def KeyOk (κ : PowKey) : Prop := κ.2 < 4
 
 theorem nonceOf_inj {n n' : ℕ} (hn : n < 2 ^ 64) (hn' : n' < 2 ^ 64)
-    (h : nonceOf n = nonceOf n') : n = n' := by
-  have h0 := congrArg (fun x : E ↦ (x.limb 0).toBitVec.toNat) h
+    (h : (nonceOf n).limb 0 = (nonceOf n').limb 0) : n = n' := by
+  have h0 := congrArg (fun x : K ↦ x.toBitVec.toNat) h
   simp only [nonceOf, limb_ofLimbs, K.ofBits] at h0
   change (BitVec.ofNat 64 n).toNat = (BitVec.ofNat 64 n').toNat at h0
   simp only [BitVec.toNat_ofNat] at h0
   rwa [Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hn'] at h0
 
-theorem validPending_key {κ : PowKey} (hκ : KeyOk κ) (n : ℕ) :
-    ValidPending (κ.2 ++ [(nonceOf n, dsPowNonce)]) := by
-  refine ⟨by simp; have := hκ.1; omega, fun e he ↦ ?_⟩
-  rcases List.mem_append.mp he with he | he
-  · exact Or.inl (hκ.2 e he)
-  · rw [List.mem_singleton] at he; subst he; exact Or.inr rfl
+/-- **A position's nonce inputs name their nonce**: the nonce's limb sits in lane `4k`. -/
+theorem nonceInput_inj {w : KeccakState} {k : ℕ} (hk : k < 4) {n n' : ℕ} (hn : n < 2 ^ 64)
+    (hn' : n' < 2 ^ 64) (h : nonceInput w k n = nonceInput w k n') : n = n' := by
+  have h0 := congrArg (Keccak.lane · (4 * k)) h
+  simp only [nonceInput, lane_xorState _ _ (show 4 * k < 25 by omega), slotLanes,
+    lane_ofFn _ _ (show 4 * k < 25 by omega), le_refl, ↓reduceIte, Nat.sub_self,
+    UInt64.xor_right_inj] at h0
+  exact nonceOf_inj hn hn' (K.lane_injective (by simpa [scalarLanes] using h0))
 
-/-- Nonce inputs name their position and nonce. -/
-theorem nonceInput_inj {κ κ' : PowKey} (hκ : KeyOk κ) (hκ' : KeyOk κ') {n n' : ℕ}
-    (hn : n < 2 ^ 64) (hn' : n' < 2 ^ 64)
-    (h : nonceInput κ.1 κ.2 n = nonceInput κ'.1 κ'.2 n') : κ = κ' ∧ n = n' := by
-  have hc := congrArg capOf h
-  simp only [nonceInput, capOf_duplexOf] at hc
-  have hp := congrArg parsePending h
-  simp only [nonceInput, parsePending_duplexOf _ (validPending_key hκ n),
-    parsePending_duplexOf _ (validPending_key hκ' n')] at hp
-  obtain ⟨hps, hlast⟩ := List.append_inj' hp rfl
-  simp only [List.cons.injEq, Prod.mk.injEq, and_true] at hlast
-  exact ⟨Prod.ext hc hps, nonceOf_inj hn hn' hlast⟩
+/-- The positions of which `t` is a nonce input below `fuel`: for each slot and nonce, the state
+the nonce's lanes are added to. -/
+noncomputable def keysOf (fuel : ℕ) (t : KeccakState) : Finset PowKey := by
+  classical
+  exact ((Finset.range 4) ×ˢ (Finset.range fuel)).image fun kn ↦
+    (xorState t (slotLanes kn.1 (nonceOf kn.2, dsPowNonce)), kn.1)
+
+theorem xorState_xorState_cancel (a b : KeccakState) : xorState (xorState a b) b = a := by
+  refine xorState_ext fun i hi ↦ ?_
+  rw [lane_xorState _ _ hi, lane_xorState _ _ hi, UInt64.xor_assoc, UInt64.xor_self,
+    UInt64.xor_zero]
+
+theorem mem_keysOf {fuel : ℕ} {t : KeccakState} {κ : PowKey} :
+    κ ∈ keysOf fuel t ↔ KeyOk κ ∧ ∃ n < fuel, t = nonceInput κ.1 κ.2 n := by
+  classical
+  simp only [keysOf, Finset.mem_image, Finset.mem_product, Finset.mem_range, Prod.exists]
+  constructor
+  · rintro ⟨k, n, ⟨hk, hn⟩, rfl⟩
+    exact ⟨hk, n, hn, (xorState_xorState_cancel _ _).symm⟩
+  · rintro ⟨hk, n, hn, rfl⟩
+    exact ⟨κ.2, n, ⟨hk, hn⟩, by rw [nonceInput, xorState_xorState_cancel]⟩
+
+/-- A permutation input is a nonce input of at most `4 · fuel` positions. -/
+theorem card_keysOf_le (fuel : ℕ) (t : KeccakState) : (keysOf fuel t).card ≤ 4 * fuel := by
+  classical
+  unfold keysOf
+  exact Finset.card_image_le.trans (by simp)
 
 section Pot
 
 variable (bits fuel : ℕ)
 
 open Classical in
-/-- The position of a nonce input below `fuel`, if the input is one. -/
-noncomputable def keyOf (t : KeccakState) : Option PowKey :=
-  if h : ∃ κ : PowKey, ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n then some h.choose
-  else none
-
-open Classical in
 /-- The positions some of whose nonce inputs below `fuel` the log holds. -/
-noncomputable def keys (ℓ : Log) : Finset PowKey := ((fIns ℓ).filterMap (keyOf fuel)).toFinset
+noncomputable def keys (ℓ : Log) : Finset PowKey := (fIns ℓ).toFinset.biUnion (keysOf fuel)
 
 open Classical in
 /-- The nonces below `fuel` the log has tried at a position. -/
@@ -284,25 +323,9 @@ section Step
 
 variable {bits fuel : ℕ}
 
-theorem keyOf_spec {t : KeccakState} {κ : PowKey} (h : keyOf fuel t = some κ) :
-    ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n := by
-  unfold keyOf at h
-  split at h
-  · rename_i hex
-    cases h
-    exact hex.choose_spec
-  · cases h
-
-theorem keyOf_nonceInput (hfuel : fuel ≤ 2 ^ 64) {κ : PowKey} (hκ : KeyOk κ) {n : ℕ}
-    (hn : n < fuel) : keyOf fuel (nonceInput κ.1 κ.2 n) = some κ := by
-  have hex : ∃ κ' : PowKey, ∃ n', KeyOk κ' ∧ n' < fuel ∧
-      nonceInput κ.1 κ.2 n = nonceInput κ'.1 κ'.2 n' := ⟨κ, n, hκ, hn, rfl⟩
-  unfold keyOf
-  split
-  · rename_i hex'
-    obtain ⟨n', hκ', hn', he⟩ := hex'.choose_spec
-    exact congrArg some (nonceInput_inj hκ hκ' (by omega) (by omega) he).1.symm
-  · exact absurd hex ‹_›
+theorem mem_keys {ℓ : Log} {κ : PowKey} : κ ∈ keys fuel ℓ ↔ ∃ t ∈ fIns ℓ, κ ∈ keysOf fuel t := by
+  classical
+  simp [keys]
 
 /-- The terms of a position whose nonce inputs below `fuel` all differ from `t` do not move. -/
 theorem powTerm_append_of_ne {ℓ : Log} {e : Entry} {κ : PowKey}
@@ -336,8 +359,8 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
     simp [powTerm, hs']
   · have hl : ∀ u, ∀ n < fuel, n ≠ n0 →
         lookF (ℓ ++ [.inr (t, u)]) (nonceInput κ.1 κ.2 n) = lookF ℓ (nonceInput κ.1 κ.2 n) :=
-      fun u n hn hne ↦ lookF_append_inr_of_ne (fun h ↦ hne (nonceInput_inj hκ hκ
-        (by omega) (by omega) h).2) u
+      fun u n hn hne ↦ lookF_append_inr_of_ne (fun h ↦ hne (nonceInput_inj hκ
+        (by omega) (by omega) h)) u
     have hT : ∀ u, tried fuel (ℓ ++ [.inr (t, u)]) κ = insert n0 (tried fuel ℓ κ) := by
       intro u
       ext n
@@ -391,84 +414,75 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
     exact le_of_eq (by congr 1; omega)
 
 /-- **The potential's step at the permutation**: a fresh query raises it by at most
-`(1 - 2^-bits (1 - 2^-64))^fuel` in expectation. -/
+`4 · fuel · (1 - 2^-bits (1 - 2^-64))^fuel` in expectation, one `(1 - 2^-bits (1 - 2^-64))^fuel` for
+each position new to the log of which the query is a nonce input. -/
 theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
     {t : KeccakState} (ht : lookF ℓ t = none) :
     (∑ u, powPot bits fuel (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      powPot bits fuel ℓ + missK bits ^ fuel := by
+      powPot bits fuel ℓ + 4 * fuel * missK bits ^ fuel := by
   classical
-  -- the terms of the positions other than `t`'s do not move
-  have hother : ∀ u κ, (∀ n < fuel, nonceInput κ.1 κ.2 n ≠ t) →
-      powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ = powTerm bits fuel ℓ κ := fun u κ hne ↦
-    powTerm_append_of_ne fun n hn ↦ lookF_append_inr_of_ne (hne n hn) u
-  have havg : ∀ (K : Finset PowKey), (∀ κ ∈ K, ∀ n < fuel, nonceInput κ.1 κ.2 n ≠ t) →
-      (∑ u, ∑ κ ∈ K, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) / Fintype.card KeccakState =
-        ∑ κ ∈ K, powTerm bits fuel ℓ κ := by
-    intro K hK
-    rw [Finset.sum_comm, div_eq_mul_inv, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun κ hκ ↦ ?_
-    simp only [hother _ κ (hK κ hκ)]
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_comm, ← mul_assoc,
-      ENNReal.inv_mul_cancel (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _),
-      one_mul]
-  rcases hk : keyOf fuel t with _ | κ0
-  · -- `t` is no nonce input below `fuel`
-    have hkeys : ∀ u, keys fuel (ℓ ++ [.inr (t, u)]) = keys fuel ℓ := by
-      intro u; ext κ; simp [keys, fIns_append_inr, hk]
-    have hne : ∀ κ ∈ keys fuel ℓ, ∀ n < fuel, nonceInput κ.1 κ.2 n ≠ t := by
-      intro κ hκ n hn he
-      obtain ⟨κ', -, hκ'⟩ := List.mem_filterMap.mp (List.mem_toFinset.mp hκ)
-      obtain ⟨-, hκok, -, -⟩ := keyOf_spec hκ'
-      rw [← he, keyOf_nonceInput hfuel hκok hn] at hk
-      cases hk
-    simp only [powPot, hkeys]
-    rw [havg _ hne]
-    exact le_self_add
-  · obtain ⟨n0, hκ0, hn0, rfl⟩ := keyOf_spec hk
-    have hkeys : ∀ u, keys fuel (ℓ ++ [.inr (nonceInput κ0.1 κ0.2 n0, u)]) =
-        insert κ0 (keys fuel ℓ) := by
-      intro u; ext κ; simp [keys, fIns_append_inr, hk, eq_comm]
-    have hne : ∀ κ ∈ keys fuel ℓ, κ ≠ κ0 → ∀ n < fuel, nonceInput κ.1 κ.2 n ≠
-        nonceInput κ0.1 κ0.2 n0 := by
-      intro κ hκ hκne n hn he
-      obtain ⟨t', -, hκ'⟩ := List.mem_filterMap.mp (List.mem_toFinset.mp hκ)
-      obtain ⟨-, hκok, -, -⟩ := keyOf_spec hκ'
-      exact hκne (nonceInput_inj hκok hκ0 (by omega) (by omega) he).1
-    set T := nonceInput κ0.1 κ0.2 n0
-    simp only [powPot, hkeys]
-    have hstep0 := powTerm_step hb hfuel hκ0 hn0 ht
-    by_cases hmem : κ0 ∈ keys fuel ℓ
-    · simp only [Finset.insert_eq_of_mem hmem]
-      have e1 : (∑ u, ∑ κ ∈ keys fuel ℓ, powTerm bits fuel (ℓ ++ [.inr (T, u)]) κ) =
-          (∑ u, powTerm bits fuel (ℓ ++ [.inr (T, u)]) κ0) +
-            ∑ u, ∑ κ ∈ (keys fuel ℓ).erase κ0, powTerm bits fuel (ℓ ++ [.inr (T, u)]) κ := by
-        rw [← Finset.sum_add_distrib]
-        exact Finset.sum_congr rfl fun u _ ↦ (Finset.add_sum_erase _ _ hmem).symm
-      rw [e1, ENNReal.add_div,
-        havg _ fun κ hκ ↦ hne κ (Finset.mem_of_mem_erase hκ) (Finset.ne_of_mem_erase hκ)]
-      refine (add_le_add hstep0 le_rfl).trans ?_
-      rw [Finset.add_sum_erase _ _ hmem]
-      exact le_self_add
-    · have e1 : (∑ u, ∑ κ ∈ insert κ0 (keys fuel ℓ), powTerm bits fuel (ℓ ++ [.inr (T, u)]) κ) =
-          (∑ u, powTerm bits fuel (ℓ ++ [.inr (T, u)]) κ0) +
-            ∑ u, ∑ κ ∈ keys fuel ℓ, powTerm bits fuel (ℓ ++ [.inr (T, u)]) κ := by
-        rw [← Finset.sum_add_distrib]
-        exact Finset.sum_congr rfl fun u _ ↦ Finset.sum_insert hmem
-      rw [e1, ENNReal.add_div, havg _ fun κ hκ ↦ hne κ hκ fun h ↦ hmem (h ▸ hκ)]
-      have hnew : powTerm bits fuel ℓ κ0 ≤ missK bits ^ fuel := by
-        have hT : tried fuel ℓ κ0 = ∅ := by
-          refine Finset.filter_false_of_mem fun n hn hl ↦ hmem ?_
-          obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp hl
-          refine List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨nonceInput κ0.1 κ0.2 n, ?_,
-            keyOf_nonceInput hfuel hκ0 (Finset.mem_range.mp hn)⟩)
-          obtain ⟨i, hi, hei, -⟩ := (lookF_eq_some_iff ℓ _ v).mp hv
-          exact mem_fIns_of_getElem hi hei
-        unfold powTerm
-        split
-        · exact bot_le
-        · rw [hT, Finset.card_empty, Nat.sub_zero]
-      rw [add_comm]
-      exact add_le_add le_rfl (hstep0.trans hnew)
+  set K := keysOf fuel t
+  set m := missK bits ^ fuel
+  have hkeys : ∀ u, keys fuel (ℓ ++ [.inr (t, u)]) = keys fuel ℓ \ K ∪ K := by
+    intro u
+    rw [Finset.sdiff_union_self_eq_union]
+    ext κ
+    simp [mem_keys, fIns_append_inr, or_comm, K]
+  -- the terms of the positions not of `t` do not move
+  have hother : ∀ u, ∀ κ ∈ keys fuel ℓ \ K,
+      powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ = powTerm bits fuel ℓ κ := by
+    intro u κ hκ
+    obtain ⟨hκl, hκK⟩ := Finset.mem_sdiff.mp hκ
+    obtain ⟨t', -, hκt'⟩ := mem_keys.mp hκl
+    refine powTerm_append_of_ne fun n hn ↦ lookF_append_inr_of_ne (fun he ↦ hκK ?_) u
+    exact mem_keysOf.mpr ⟨(mem_keysOf.mp hκt').1, n, hn, he.symm⟩
+  -- each position of `t` is a martingale, and a new one starts at most at `m`
+  have hK : ∀ κ ∈ K, (∑ u, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) / Fintype.card KeccakState ≤
+      (if κ ∈ keys fuel ℓ then powTerm bits fuel ℓ κ else 0) + m := by
+    intro κ hκ
+    obtain ⟨hκok, n0, hn0, rfl⟩ := mem_keysOf.mp hκ
+    refine (powTerm_step hb hfuel hκok hn0 ht).trans ?_
+    split
+    · exact le_self_add
+    · rename_i hmem
+      rw [zero_add]
+      have hT : tried fuel ℓ κ = ∅ := by
+        refine Finset.filter_false_of_mem fun n hn hl ↦ hmem ?_
+        obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp hl
+        obtain ⟨i, hi, hei, -⟩ := (lookF_eq_some_iff ℓ _ v).mp hv
+        exact mem_keys.mpr ⟨_, mem_fIns_of_getElem hi hei,
+          mem_keysOf.mpr ⟨hκok, n, Finset.mem_range.mp hn, rfl⟩⟩
+      unfold powTerm
+      split
+      · exact bot_le
+      · rw [hT, Finset.card_empty, Nat.sub_zero]
+  have hdisj : Disjoint (keys fuel ℓ \ K) K := Finset.sdiff_disjoint
+  simp only [powPot, hkeys]
+  calc (∑ u, ∑ κ ∈ keys fuel ℓ \ K ∪ K, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) /
+        Fintype.card KeccakState
+      = ∑ κ ∈ keys fuel ℓ \ K ∪ K,
+          (∑ u, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) / Fintype.card KeccakState := by
+        rw [Finset.sum_comm, div_eq_mul_inv, Finset.sum_mul]
+        simp only [div_eq_mul_inv]
+    _ = ∑ κ ∈ keys fuel ℓ \ K, powTerm bits fuel ℓ κ +
+          ∑ κ ∈ K, (∑ u, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) / Fintype.card KeccakState := by
+        rw [Finset.sum_union hdisj]
+        congr 1
+        refine Finset.sum_congr rfl fun κ hκ ↦ ?_
+        simp only [hother _ κ hκ]
+        rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_comm, ENNReal.mul_div_cancel_right
+          (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _)]
+    _ ≤ ∑ κ ∈ keys fuel ℓ \ K, powTerm bits fuel ℓ κ +
+          ∑ κ ∈ K, ((if κ ∈ keys fuel ℓ then powTerm bits fuel ℓ κ else 0) + m) :=
+        add_le_add le_rfl (Finset.sum_le_sum hK)
+    _ = (∑ κ ∈ keys fuel ℓ \ K, powTerm bits fuel ℓ κ +
+          ∑ κ ∈ keys fuel ℓ ∩ K, powTerm bits fuel ℓ κ) + K.card * m := by
+        rw [Finset.sum_add_distrib, Finset.sum_ite_mem, Finset.inter_comm, Finset.sum_const,
+          nsmul_eq_mul, add_assoc]
+    _ ≤ powPot bits fuel ℓ + 4 * fuel * m := by
+        rw [add_comm (∑ κ ∈ keys fuel ℓ \ K, _), Finset.sum_inter_add_sum_sdiff]
+        refine add_le_add le_rfl (mul_le_mul' ?_ le_rfl)
+        exact_mod_cast card_keysOf_le fuel t
 
 /-- A hash query changes the potential not at all. -/
 theorem powPot_append_inl (ℓ : Log) (e : Bytes × Digest256) :
@@ -490,22 +504,28 @@ variable {F : KeccakState → Option KeccakState}
 input. -/
 theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
     (h : absorbNonce F sp (nonceOf n) = some r) :
-    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = Keccak.lane u 2 ∧ r.2.state = u ∧
+    ∃ w k u, F (nonceInput w k n) = some u ∧ r.1 = Keccak.lane u 2 ∧ r.2.state = u ∧
       r.2.pending = [] ∧
-      (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = capOf v
-        else ps = sp.pending ∧ c = capOf sp.state) := by
+      (if sp.pending.length = 4 then
+          k = 0 ∧ ∃ v, F (duplexInput sp) = some v ∧ w = xorState v (blockOf [])
+        else k = sp.pending.length ∧ w = xorState sp.state (blockOf sp.pending)) := by
   obtain ⟨sp', ha, u, hu, rfl⟩ := (absorbNonce_option _ _ _ _).mp h
   rw [absorb_option] at ha
   split at ha
   · rename_i h4
     obtain ⟨v, hv, rfl⟩ := ha
-    refine ⟨capOf v, [], u, ?_, rfl, rfl, rfl, by simp [h4, hv]⟩
+    refine ⟨xorState v (blockOf []), 0, u, ?_, rfl, rfl, rfl, by simp [h4, hv]⟩
+    have he := xorState_blockOf_append v [] (nonceOf n, dsPowNonce)
+    simp only [List.nil_append, List.length_nil] at he
     rw [duplexInput_eq] at hu
+    rw [nonceInput, ← he]
     exact hu
   · rename_i h4
     subst ha
-    refine ⟨capOf sp.state, sp.pending, u, ?_, rfl, rfl, rfl, by simp [h4]⟩
+    refine ⟨xorState sp.state (blockOf sp.pending), sp.pending.length, u, ?_, rfl, rfl, rfl,
+      by simp [h4]⟩
     rw [duplexInput_eq] at hu
+    rw [nonceInput, ← xorState_blockOf_append]
     exact hu
 
 theorem searchM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} :
@@ -692,7 +712,7 @@ private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
 the honest prover outputs a proof that the verifier rejects, the potential of `ℓ` is at least
 `1`. -/
 theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bits fuel : ℕ}
-    (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
+    (hfuel0 : fuel ≠ 0)
     (hP : GrindThenSample P)
     (hc : ∀ chal, runI P S chal = some true) (hs : ∀ chal, shapedI P S chal)
     (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
@@ -755,21 +775,21 @@ theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strate
         lookF ℓ (nonceInput κ.1 κ.2 n) = some u ∧ passK bits u = false := by
       by_cases h4 : sp.pending.length = 4
       · obtain ⟨r0, hr0, -⟩ := hall 0 (Nat.pos_of_ne_zero hfuel0)
-        obtain ⟨c0, ps0, u0, -, -, -, -, hif⟩ := absorbNonce_option' hr0
+        obtain ⟨w0, k0, u0, -, -, -, -, hif⟩ := absorbNonce_option' hr0
         simp only [h4, ↓reduceIte] at hif
         obtain ⟨-, v, hv, -⟩ := hif
-        refine ⟨(capOf v, []), ⟨by simp, by simp⟩, fun n hn ↦ ?_⟩
+        refine ⟨(xorState v (blockOf []), 0), show 0 < 4 by norm_num, fun n hn ↦ ?_⟩
         obtain ⟨r, hr, hp, -⟩ := hall n hn
-        obtain ⟨c, ps, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
+        obtain ⟨w, k, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
         simp only [h4, ↓reduceIte] at hif
         obtain ⟨rfl, v', hv', rfl⟩ := hif
         rw [hv] at hv'
         cases hv'
         exact ⟨u, hu, by rw [← hsu]; exact hp⟩
-      · refine ⟨(capOf sp.state, sp.pending), ⟨by dsimp only; have := hsp.1; omega, hsp.2⟩,
-          fun n hn ↦ ?_⟩
+      · refine ⟨(xorState sp.state (blockOf sp.pending), sp.pending.length),
+          show sp.pending.length < 4 by have := hsp.1; omega, fun n hn ↦ ?_⟩
         obtain ⟨r, hr, hp, -⟩ := hall n hn
-        obtain ⟨c, ps, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
+        obtain ⟨w, k, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
         simp only [h4, ↓reduceIte] at hif
         obtain ⟨rfl, rfl⟩ := hif
         exact ⟨u, hu, by rw [← hsu]; exact hp⟩
@@ -792,16 +812,16 @@ theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strate
     have hmem : κ ∈ keys fuel ℓ := by
       obtain ⟨u, hu, -⟩ := hnon 0 (Nat.pos_of_ne_zero hfuel0)
       obtain ⟨i, hi, hei, -⟩ := (lookF_eq_some_iff ℓ _ u).mp hu
-      exact List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, mem_fIns_of_getElem hi hei,
-        keyOf_nonceInput hfuel hκ (Nat.pos_of_ne_zero hfuel0)⟩)
+      exact mem_keys.mpr ⟨_, mem_fIns_of_getElem hi hei,
+        mem_keysOf.mpr ⟨hκ, 0, Nat.pos_of_ne_zero hfuel0, rfl⟩⟩
     rw [← hterm]
     exact Finset.single_le_sum (fun _ _ ↦ bot_le) hmem
 
 /-- **The potential bound, for an adversary then a computation.** For `bits ≤ 64`, a fuel of at
 most `2^64` and an event `E` of the adversary's output: if on every log on which the adversary `A`
 outputs `a` with `E a` and the computation `V a` rejects, the potential is at least `1`, then `V`
-rejects with `E` of `A`'s output with probability at most `Q · (1 - 2^-bits (1 - 2^-64))^fuel`,
-`Q` the queries of `A` and `V` together. -/
+rejects with `E` of `A`'s output with probability at most
+`Q · 4 · fuel · (1 - 2^-bits (1 - 2^-64))^fuel`, `Q` the queries of `A` and `V` together. -/
 theorem prEvent_romExperiment_le_powPot {α : Type} {bits fuel : ℕ} (hb : bits ≤ 64)
     (hfuel : fuel ≤ 2 ^ 64) (A : OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool)
     {QA QV : ℕ} (hA : IsTotalQueryBound A QA) (hV : ∀ a, IsTotalQueryBound (V a) QV)
@@ -809,9 +829,9 @@ theorem prEvent_romExperiment_le_powPot {α : Type} {bits fuel : ℕ} (hb : bits
     (hE : ∀ ℓ a, E a → simulateQ (lookImpl ℓ) A = some a →
       simulateQ (lookImpl ℓ) (V a) = some false → 1 ≤ powPot bits fuel ℓ) :
     Pr{let z ← romExperiment A V}[E z.1.1 ∧ z.1.2 = false] ≤
-      ((QA + QV : ℕ) : ℝ≥0∞) * missK bits ^ fuel := by
+      ((QA + QV : ℕ) : ℝ≥0∞) * (4 * fuel * missK bits ^ fuel) := by
   rw [prEvent_romExperiment_eq_logExperiment _ _ fun r _ ↦ E r.1 ∧ r.2 = false]
-  have hstep : LogFreshStepBound (powPot bits fuel) (missK bits ^ fuel) := by
+  have hstep : LogFreshStepBound (powPot bits fuel) (4 * fuel * missK bits ^ fuel) := by
     rw [logFreshStepBound_iff]
     refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s hs' ↦ ?_⟩
     · simp only [powPot_append_inl]
@@ -830,8 +850,9 @@ are each followed at once by a challenge and ask for at most `bits ≤ 64` bits 
 has made the strategy's moves (`Strategy.Follows`), a strategy `S` that wins every interactive run of `P` with
 well-shaped words, the seeding `σ`, and a fuel of at most `2^64` nonces: with `Q` the queries of
 the honest prover and the verifier together, the verifier rejects the honest prover's proof with
-probability at most `Q · (1 - 2^-bits (1 - 2^-64))^fuel`: the strategy's proofs of work may ask
-their challenge to lie outside `K` (`Strategy.outsideK`). -/
+probability at most `Q · (4 · fuel + 1) · (1 - 2^-bits (1 - 2^-64))^fuel`: each query is a nonce
+input of at most `4 · fuel` positions (`card_keysOf_le`), the `1` covers `fuel = 0`, and the
+strategy's proofs of work may ask their challenge to lie outside `K` (`Strategy.outsideK`). -/
 theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits fuel height n : ℕ}
     (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) (hPg : GrindThenSample P)
     (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
@@ -839,19 +860,23 @@ theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits 
     (hP : P.CostLE height n) :
     Pr{let z ← romExperiment (honestComp σ P S fuel) (verifierComp σ P)}[z.1.2 = false] ≤
       ((σ.hs.length + 1 + n * proverFactor height fuel + (σ.hs.length + 1 + n / 4) : ℕ) :
-        ℝ≥0∞) * missK bits ^ fuel := by
+        ℝ≥0∞) * (4 * fuel + 1) * missK bits ^ fuel := by
   set QA := σ.hs.length + 1 + n * proverFactor height fuel
   set QV := σ.hs.length + 1 + n / 4
   by_cases hfuel0 : fuel = 0
   · -- no fuel: the bound is at least one
     subst hfuel0
     refine (prEvent_le_one _).trans ?_
-    rw [pow_zero, mul_one]
+    rw [pow_zero, mul_one, Nat.cast_zero, mul_zero, zero_add, mul_one]
     exact_mod_cast (show 1 ≤ QA + QV by omega)
   have h := prEvent_romExperiment_le_powPot hb hfuel _ _
     (isTotalQueryBound_honestComp (σ := σ) hP S fuel) (isTotalQueryBound_verifierComp hP σ)
-    (fun _ ↦ True) fun _ _ _ hA hV ↦ one_le_powPot_of_look hfuel hfuel0 hPg hc hs hg hA hV
-  simpa only [true_and] using h
+    (fun _ ↦ True) fun _ _ _ hA hV ↦ one_le_powPot_of_look hfuel0 hPg hc hs hg hA hV
+  simp only [true_and] at h
+  refine h.trans ?_
+  rw [mul_assoc (_ : ℝ≥0∞) (4 * (fuel : ℝ≥0∞) + 1)]
+  gcongr
+  exact le_self_add
 
 end
 end LeanVM.Protocol.Compile.Rom

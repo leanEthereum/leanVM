@@ -36,7 +36,7 @@ announcement and used by the commitment, not by the instance.
 **The tables.** Nine, in the order of the Rust's global columns
 (`crates/lean_vm_core/src/cpu/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS`
 at height `2^logMem`; the bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Keccak
-reduction's column `QKECCAK` at `2^(τ_KECCAK + 5)` (`layout.rs`, `LANE_BITS = 5`); then the six
+reduction's column `QKECCAK` at `2^(τ_KECCAK + 6)` (`layout.rs`, `SLOT_LOG = 6`); then the six
 opcode tables at their log-heights, each `Component.toM3` of its Clean component with leanISA's
 separators, directions and counted channels (`channelSep`, `channelDir`, the memory and bytecode
 pulls). The first three are column groups: no constraint, flush or count, so the table sumcheck
@@ -51,33 +51,42 @@ parties, `Coord.known`; `Program::stacked_bytecode`, `crates/isa/src/program.rs`
 verifier's (`idxColumn`), as the Rust's `Coord::Index` is.
 
 **The stack** (`crates/lean_vm_core/src/witness.rs`). Every committed column has a
-log-size, its table's; the `KECCAK` table's columns `0 … 6` and `25 … 128` have none (`IsVirtual`:
-the twenty-five input lanes and seventy-nine output words, and the seven columns riding
-`QKECCAK`'s spare slots; `Placement::VIRTUAL`, `witness.rs`; `layout.rs`), so `111` of the `222`
-columns are committed. The committed columns, in global order, are sorted by log-size, largest
-first, ties in global order (`stack_offsets`), and laid end to end at aligned offsets
-(`Blocks.layout`); the stack has `μ = max(⌈log₂ total⌉, 16)` variables (`placements_of`). Input
-lane `l` of the `KECCAK` table is read at slot `l` of `QKECCAK`, and its columns `0 … 6` at slots
-`25 … 31` (`qSlot`, `Blocks.sliceLayout`; `qkeccak_slot`, `crates/verifier/src/layout.rs`): cell
-`x` of the column at slot `k` is cell `x + k · 2^τ_KECCAK` of the region. The output words are
-*derived* (`derived`): word `w` at row `x` is word `w` (`keccakOutputWord`) of Keccak-f[1600] of
-the input state `QKECCAK` commits for step `x`, so a stack carries no output word, as the Rust
-commits none. This is what the Keccak reduction proves of the claims on them. The layout is
-`Layout.piecewise` of the blocks and the slices, renamed to the instance's columns; an output word
-is routed to a slice, a reading no one makes, since the instance reads a derived column through
-`derived`.
+log-size, its table's; the `KECCAK` table's columns `0 … 13` and `16 … 144` have none
+(`IsVirtual`: the fourteen columns riding `QKECCAK`'s spare slots, the twenty-five input lanes, and
+the derived columns; `keccakCommitted`, `Statement/Verifier/Layout.lean`), so `30` of its `159`
+columns are committed, `16` of them in blocks of their own. The committed columns, in global order,
+are sorted by log-size, largest first, ties in global order (`stackOffsets`), and laid end to end
+at aligned offsets (`Blocks.layout`); the stack has `μ = max(⌈log₂ total⌉, 16)` variables. Input
+lane `l` of the `KECCAK` table is read at slot `l` of `QKECCAK`, and its columns `0 … 13` at slots
+`50 … 63` (`qSlot`, `Blocks.sliceLayout`; `keccakSlotOf`): cell `x` of the column at slot `k` is
+cell `x + k · 2^τ_KECCAK` of the region. The output words, the previous-row words, the index and
+the input words are *derived* (`derived`): output word `w` at row `x` is word `w` (`outputWords`)
+of the last twelve rounds of Keccak-f[1600] (`keccakSegment 1`) of the state after twelve rounds
+that `QKECCAK` commits for step `x` (slots `25 … 49`, `midState`); previous-row word `p` is output
+word `keccakPrevWords[p]` of row `x - 1`, zero at row `0`; the index is `g^x`; input word `v` is word
+`v` (`inputWords`) of the row's input lanes, its flag word `F` (slot `52`) and `fill1` (slot `53`).
+So a stack carries none of them, as the Rust commits none. The Keccak reduction's first claim
+checks the output words against the second segment of the committed middle state and the middle
+state against the first segment of the input, at the point the table sumcheck drew. With the
+Keccak predicate of `M3Holds` (every step's middle state is the first segment of its input), an
+output word is the word of Keccak-f[1600] of the row's input lanes (`keccakF_eq_segments`). The
+layout is `Layout.piecewise` of the blocks and the slices, renamed to the instance's columns; a
+derived column is routed to an input lane's slice, a reading no one makes, since the instance reads
+a derived column through `derived`.
 
 **The public lines** (§8.2). Two: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
 `MEMORY_1` are `input₁, input₃`. None is sent: the verifier computes every limb's value on its line
 itself (`publicInputPhase`).
 
-**The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps; `M3Holds` asks nothing of it
-(`KeccakRegion.Holds`). Its slots `25 … 31` are bound only by the table's claims on the columns
-they carry: the Keccak reduction weighs them nothing.
+**The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps: `M3Holds` asks of it that every
+step's slots `25 … 49` hold the first twelve rounds of its slots `0 … 24`. Its slots `50 … 63`
+are bound only by the table's claims on the columns they carry: the Keccak reduction weighs them
+nothing.
 
 **The maps.** `stackOf s w` stacks the columns a witness `w` carries: the memory and bytecode
 blocks' committed cells, the opcode tables' rows, and, as `QKECCAK`, the `KECCAK` rows' input
-lanes (padding steps: the zero state) and their cells of the spare columns (`keccakWitness`). `witnessOf prog s q`
+lanes, their states after twelve rounds (padding steps: the zero state) and their cells of the
+spare columns (`keccakWitness`). `witnessOf prog s q`
 reads a witness off any stack `q`, at the memory size `logMem`: the six opcode tables from their
 rows, the memory block from the memory columns and the index `g^i`, the bytecode block from the
 program and `BYTECODE_FINAL_COUNTERS`, the public input from cells `0, 1` of `MEMORY_0, MEMORY_1`; its prover data is
@@ -92,19 +101,23 @@ push side (each table pulls as often as it pushes, and the boundary blocks pair 
 side has no more (each count is a pull's), and `JUMP`, the one table with constraints, pushes.
 With `d = 2` it meets the table sumcheck's degree bound by definition.
 
-The layout, the boundary blocks and the sizes are transcribed from `crates/leanvm_core/src` and
-`crates/verifier/src` at leanVM `40f877dc`; the instance's polynomials are Clean's, through
-`Component.toM3`.
+The layout, the boundary blocks and the sizes are transcribed from `Statement/Verifier/Layout.lean`;
+the instance's polynomials are Clean's, through `Component.toM3`.
 
 ## Wrong readings excluded
 
-* The `KECCAK` value words are not committed columns: a stack carrying the input lanes twice
+* The `KECCAK` value lanes are not committed columns: a stack carrying the input lanes twice
   would let a prover commit lanes different from `QKECCAK`'s, and nothing would tie the bus to
   the permutation (the region is the sole copy, `layout.rs`). Likewise the spare columns
-  have their one copy in `QKECCAK`'s slots `25 … 31`, as the Rust places them.
+  have their one copy in `QKECCAK`'s slots `50 … 63`, as the Rust places them.
 * The output words are not free: an instance reading them off the stack would let a prover flush
   any output, since the Keccak reduction proves the permutation of the inputs, not a committed
-  column.
+  column. Likewise the input words are the bit-level words of the committed slots, which the
+  reduction's opening of the slots binds, never words of their own.
+* The output words are not Keccak-f[1600] of the input lanes: the reduction's claims are checked
+  against the committed middle state at one point, which, without the Keccak predicate on the whole
+  region, says nothing of the permutation of the inputs; the predicate is the relation's own clause,
+  which the table sumcheck carries to that point (`Spine/Seams.lean`).
 * Ties in the stacking order are broken by global index, the shared columns first; a
   tables-first order places a table whose height equals `2^logMem` before the memory columns.
 * The memory index column is the verifier's, never a committed column.
@@ -122,8 +135,8 @@ namespace LeanIsa
 
 /-! ## Sizes -/
 
-/-- The announced sizes: the memory log-size, positive, and the six opcode tables'
-log-heights. -/
+/-- The announced sizes: the memory log-size, positive, and the six opcode tables' row
+counts. -/
 structure Sizes where
   /-- The memory log-size `log_mem`. -/
   logMem : ℕ
@@ -151,19 +164,20 @@ theorem Sizes.minSteps_le (s : Sizes) : Verifier.keccakMinStepsLog ≤ s.τ 5 :=
 /-- The index of opcode table `j` among the instance's tables. -/
 def opIdx (j : Fin 6) : Fin 9 := ⟨j + 3, by omega⟩
 
-/-- The widths: the three memory columns, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`, then the opcode tables'. -/
+/-- The widths: the three memory columns, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`, then the opcode
+tables'. -/
 def width : Fin 9 → ℕ
   | ⟨0, _⟩ => 3
   | ⟨1, _⟩ => 1
   | ⟨2, _⟩ => 1
   | ⟨j + 3, h⟩ => (opcodeComponent ⟨j, by omega⟩).width
 
-/-- The log-heights: the memory's, the program's, `QKECCAK`'s `τ_KECCAK + 5`, then the opcode
+/-- The log-heights: the memory's, the program's, `QKECCAK`'s `τ_KECCAK + 6`, then the opcode
 tables'. -/
 def height (prog : LeanIsaProgram) (s : Sizes) : Fin 9 → ℕ
   | ⟨0, _⟩ => s.logMem
   | ⟨1, _⟩ => prog.logSize
-  | ⟨2, _⟩ => s.τ 5 + 5
+  | ⟨2, _⟩ => s.τ 5 + 6
   | ⟨j + 3, h⟩ => s.τ ⟨j, by omega⟩
 
 /-- The tables of the instance. -/
@@ -174,7 +188,7 @@ announced ones. -/
 def rows (prog : LeanIsaProgram) (s : Sizes) : Fin 9 → ℕ
   | ⟨0, _⟩ => 2 ^ s.logMem
   | ⟨1, _⟩ => 2 ^ prog.logSize
-  | ⟨2, _⟩ => 2 ^ (s.τ 5 + 5)
+  | ⟨2, _⟩ => 2 ^ (s.τ 5 + 6)
   | ⟨j + 3, h⟩ => s.rows ⟨j, by omega⟩
 
 /-- Every table's rows fit in its height. -/
@@ -247,58 +261,78 @@ def bfcntCol : Col := ⟨⟨1, by decide⟩, ⟨0, by decide⟩⟩
 /-- The Keccak reduction's column `QKECCAK`. -/
 def keccakCol : Col := ⟨⟨2, by decide⟩, ⟨0, by decide⟩⟩
 
-/-- The `KECCAK` table has a hundred and fifty-six columns. -/
-theorem width_keccak : width (opIdx 5) = 156 := by decide +kernel
+/-- The `KECCAK` table has a hundred and fifty-nine columns. -/
+theorem width_keccak : width (opIdx 5) = 159 := by decide +kernel
 
-/-- Input lane `l` of the `KECCAK` table: its column `25 + l`. -/
-def inCol (l : Fin 25) : Col := ⟨opIdx 5, ⟨25 + l, by rw [width_keccak]; omega⟩⟩
+/-- Input lane `l` of the `KECCAK` table: its column `16 + l`. -/
+def inCol (l : Fin 25) : Col := ⟨opIdx 5, ⟨16 + l, by rw [width_keccak]; omega⟩⟩
 
-/-- Output word `w` of the `KECCAK` table (`keccakOutputWord`): its column `50 + w`. -/
-def outCol (w : Fin 79) : Col := ⟨opIdx 5, ⟨50 + w, by rw [width_keccak]; omega⟩⟩
+/-- Output word `w` of the `KECCAK` table (its lanes, the piece, then the value windows): its
+column `41 + w`. -/
+def outCol (w : Fin 35) : Col := ⟨opIdx 5, ⟨41 + w, by rw [width_keccak]; omega⟩⟩
 
-/-- The column is a `KECCAK` value word, an input lane or an output word: not committed in a
-block of its own (`KECCAK_IN … KECCAK_CNT`, `crates/verifier/src/layout.rs`;
-`KeccakLane::Slot`/`Output`, `crates/lean_vm_core/src/cpu/layout.rs`). -/
-def IsLane (c : Col) : Prop := c.1 = opIdx 5 ∧ 25 ≤ c.2.val ∧ c.2.val < 129
+/-- Previous-row word `p` (output word `keccakPrevWords[p]` of the row before): the `KECCAK`
+table's column `76 + p`. -/
+def prevCol (p : Fin 29) : Col := ⟨opIdx 5, ⟨76 + p, by rw [width_keccak]; omega⟩⟩
+
+/-- The row index `idx`: the `KECCAK` table's column `105`. -/
+def idxCol : Col := ⟨opIdx 5, ⟨105, by rw [width_keccak]; omega⟩⟩
+
+/-- Input word `v` (`inputWords`: the flag bits, then the bit-level words of the input lanes and
+`fill1`): the `KECCAK` table's column `106 + v`. -/
+def inwCol (v : Fin 39) : Col := ⟨opIdx 5, ⟨106 + v, by rw [width_keccak]; omega⟩⟩
+
+/-- The column is a `KECCAK` input lane, one of `QKECCAK`'s slots (`KECCAK_IN`,
+`crates/verifier/src/layout.rs`). -/
+def IsLane (c : Col) : Prop := c.1 = opIdx 5 ∧ 16 ≤ c.2.val ∧ c.2.val < 41
 
 instance (c : Col) : Decidable (IsLane c) := inferInstanceAs (Decidable (_ ∧ _))
 
-/-- The column is one of the `KECCAK` table's first seven committed columns (its columns
-`0 … 6`: `pc`, `fp` and the operands up to `o_tail`), which ride the spare slots `25 … 31` of
-`QKECCAK` (`qkeccak_slot`, `crates/verifier/src/layout.rs`; `KeccakLane::Slot`,
-`crates/lean_vm_core/src/cpu/layout.rs`). -/
-def IsSpare (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 7
+/-- The column is one of the `KECCAK` table's first fourteen committed columns (its columns
+`0 … 13`: `pc`, `fp`, `F`, `fill1` and the ten offsets), which ride the spare slots `50 … 63` of
+`QKECCAK` (`keccakSlotOf`, `Statement/Verifier/Layout.lean`). -/
+def IsSpare (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 14
 
 instance (c : Col) : Decidable (IsSpare c) := inferInstanceAs (Decidable (_ ∧ _))
 
-/-- The column has no block of its own: a `KECCAK` value word or a column riding a spare slot of
-`QKECCAK`, the `KECCAK` table's columns `0 … 6` and `25 … 128` (the Rust's virtual columns,
-`keccak_value`, `crates/lean_vm_core/src/cpu/layout.rs`). -/
-def IsVirtual (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 129 ∧ (c.2.val < 7 ∨ 25 ≤ c.2.val)
+/-- The column has no block of its own: a column riding a spare slot of `QKECCAK` (`0 … 13`), an
+input lane (`16 … 40`), or a column derived from the stack, the output words, the previous-row
+words, the index and the input words (`41 … 144`). -/
+def IsVirtual (c : Col) : Prop :=
+  c.1 = opIdx 5 ∧ (c.2.val < 14 ∨ 16 ≤ c.2.val ∧ c.2.val < 145)
 
 instance (c : Col) : Decidable (IsVirtual c) := inferInstanceAs (Decidable (_ ∧ _))
 
+/-- The column is derived from the stack: a `KECCAK` output word, previous-row word, the index or
+an input word. -/
+def IsDerived (c : Col) : Prop := c.1 = opIdx 5 ∧ 41 ≤ c.2.val ∧ c.2.val < 145
+
+instance (c : Col) : Decidable (IsDerived c) := inferInstanceAs (Decidable (_ ∧ _))
+
 /-- A lane is virtual. -/
 theorem IsLane.isVirtual {c : Col} (h : IsLane c) : IsVirtual c :=
-  ⟨h.1, by have := h.2; omega, by have := h.2; omega⟩
+  ⟨h.1, by have := h.2; omega⟩
 
 /-- A spare column is virtual. -/
 theorem IsSpare.isVirtual {c : Col} (h : IsSpare c) : IsVirtual c :=
-  ⟨h.1, by have := h.2; omega, by have := h.2; omega⟩
+  ⟨h.1, by have := h.2; omega⟩
 
-/-- A virtual column is a lane or a spare column. -/
-theorem IsVirtual.lane_or_spare {c : Col} (h : IsVirtual c) : IsLane c ∨ IsSpare c := by
-  by_cases h' : 25 ≤ c.2.val ∧ c.2.val < 129
-  · exact .inl ⟨h.1, h'⟩
-  · exact .inr ⟨h.1, by have := h.2; omega⟩
+/-- A derived column is virtual. -/
+theorem IsDerived.isVirtual {c : Col} (h : IsDerived c) : IsVirtual c :=
+  ⟨h.1, by have := h.2; omega⟩
 
-/-- The column is a `KECCAK` output word: derived from the input lanes. -/
-def IsOut (c : Col) : Prop := c.1 = opIdx 5 ∧ 50 ≤ c.2.val ∧ c.2.val < 129
-
-instance (c : Col) : Decidable (IsOut c) := inferInstanceAs (Decidable (_ ∧ _))
+/-- A virtual column is a lane, a spare column or a derived one. -/
+theorem IsVirtual.cases {c : Col} (h : IsVirtual c) : IsLane c ∨ IsSpare c ∨ IsDerived c := by
+  rcases h with ⟨h1, h2⟩
+  by_cases h' : c.2.val < 14
+  · exact .inr (.inl ⟨h1, h'⟩)
+  · by_cases h'' : c.2.val < 41
+    · exact .inl ⟨h1, by omega, h''⟩
+    · exact .inr (.inr ⟨h1, by omega, by omega⟩)
 
 /-- Every column, in global order: table by table, column by column. -/
-def columns : List Col := (List.finRange 9).flatMap fun j ↦ (List.finRange (width j)).map (⟨j, ·⟩)
+def columns : List Col :=
+  (List.finRange 9).flatMap fun j ↦ (List.finRange (width j)).map (⟨j, ·⟩)
 
 /-- The committed columns, in global order: every column but the virtual ones, the `KECCAK`
 value lanes and the columns riding `QKECCAK`'s spare slots. -/
@@ -376,28 +410,25 @@ theorem not_isVirtual_keccakCol : ¬ IsVirtual keccakCol := by decide
 /-- The block of `QKECCAK`. -/
 def keccakBlock : Fin (blocks prog s).n := blockOf keccakCol not_isVirtual_keccakCol
 
-/-- The block of `QKECCAK` has `τ_KECCAK + 5` variables. -/
-theorem size_keccakBlock : (blocks prog s).size (keccakBlock prog s) = s.τ 5 + 5 :=
+/-- The block of `QKECCAK` has `τ_KECCAK + 6` variables. -/
+theorem size_keccakBlock : (blocks prog s).size (keccakBlock prog s) = s.τ 5 + 6 :=
   size_blockOf prog s _ _
 
-/-- The slot of `QKECCAK` a virtual column is read at: input lane `l`'s is `l`, an output word is
-routed to an input lane's (a reading no one makes, `derived`), and the spare columns `0 … 6` are
-slots `25 … 31` (`qkeccak_slot`, `crates/verifier/src/layout.rs`); `0` for a column with no
-slot. -/
-def qSlot (c : Col) : Fin 32 :=
-  ⟨if c.2.val < 7 then 25 + c.2.val else if c.2.val < 129 then (c.2.val - 25) % 25 else 0, by
-    split_ifs <;> omega⟩
+/-- The slot of `QKECCAK` a virtual column is read at: input lane `l`'s is `l`, the spare columns
+`0 … 13` are slots `50 … 63` (`qkeccak_slot`, `crates/verifier/src/layout.rs`), and a derived
+column is routed to a slot of the input lanes, a reading no one makes (`derived`). -/
+def qSlot (c : Col) : Fin 64 :=
+  ⟨if c.2.val < 14 then 50 + c.2.val else (c.2.val - 16) % 25, by split_ifs <;> omega⟩
 
 /-- Input lane `l` is read at slot `l`. -/
 theorem qSlot_inCol (l : Fin 25) : qSlot (inCol l) = ⟨l, by omega⟩ := by
   apply Fin.ext
-  show (if 25 + l.val < 7 then 25 + (25 + l.val) else
-    if 25 + l.val < 129 then (25 + l.val - 25) % 25 else 0) = l.val
+  show (if 16 + l.val < 14 then 50 + (16 + l.val) else (16 + l.val - 16) % 25) = l.val
   split_ifs <;> omega
 
 /-- Where a column is read: a committed column at its block, a virtual one at its slot of
 `QKECCAK`. -/
-def route (c : Col) : Fin (blocks prog s).n ⊕ Fin 32 :=
+def route (c : Col) : Fin (blocks prog s).n ⊕ Fin 64 :=
   if h : IsVirtual c then .inr (qSlot c) else .inl (blockOf c h)
 
 /-- A route keeps the column's log-height. -/
@@ -413,8 +444,8 @@ theorem route_kappa (c : Col) :
 the `KECCAK` table at its slot of `QKECCAK` (`qSlot`). -/
 def layout : Layout (leanIsaμ prog s) Col (kappa prog s) :=
   (((blocks prog s).layout (blocks_fits prog s)).piecewise
-    ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 5
-      (fun l : Fin 32 ↦ (⟨l, by omega⟩ : Fin (2 ^ 5)))
+    ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 6
+      (fun l : Fin 64 ↦ (⟨l, by omega⟩ : Fin (2 ^ 6)))
       (κ := fun _ ↦ s.τ 5) fun _ ↦ size_keccakBlock prog s)).comap (route prog s)
     (route_kappa prog s)
 
@@ -430,21 +461,67 @@ theorem kappa_of_isLane {c : Col} (h : IsLane c) : kappa prog s c = s.τ 5 :=
 /-- The Keccak region: `QKECCAK`, `2 ^ τ_KECCAK` steps. -/
 def keccakRegion : KeccakRegion (shape prog s) := ⟨keccakCol, s.τ 5, rfl⟩
 
-/-- The input state the stack commits at step `x`: slots `0 … 24` of `QKECCAK`. -/
+/-- The state after twelve rounds the stack commits at step `x`: slots `25 … 49` of `QKECCAK`. -/
+def midState (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : KeccakState :=
+  (keccakRegion prog s).state ((layout prog s).read q keccakCol) 25 x
+
+/-- The input state at step `x`: slots `0 … 24` of `QKECCAK`. -/
 def inState (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : KeccakState :=
   (keccakRegion prog s).state ((layout prog s).read q keccakCol) 0 x
 
-/-- The output column `c`: at row `x`, its word (`keccakOutputWord`) of Keccak-f[1600] of the
-input state committed at step `x` (`inState`). -/
-def outColumn (q : Column (leanIsaμ prog s)) (c : Col) (h : IsOut c) : Column (kappa prog s c) :=
-  ⟨Vector.ofFn fun x ↦
-    K.ofBits (Verifier.keccakOutputWord (keccakF1600 (inState prog s q
-      (Fin.cast (congrArg (2 ^ ·) (kappa_of_isLane prog s ⟨h.1, by have := h.2.1; omega, h.2.2⟩))
-        x))) (c.2.val - 50))⟩
+/-- Word `x` of slot `slot` of `QKECCAK`. -/
+def slotWord (q : Column (leanIsaμ prog s)) (slot : ℕ) (x : Fin (2 ^ s.τ 5)) : K :=
+  (keccakRegion prog s).word ((layout prog s).read q keccakCol) slot x
 
-/-- The derived columns: the `KECCAK` output words. -/
+/-- The output words of a state (`outputWords`: the lanes, the piece, then the value windows), as
+`K` words. -/
+def outWordsOf (S : KeccakState) : Vector K 35 :=
+  Vector.ofFn fun w ↦ K.ofBits ((Verifier.outputWords S).getD w 0).toNat
+
+/-- The input words of a row (`inputWords`: the flag bits of `F`, then the bit-level words of its
+input lanes and `fill1`), as `K` words. -/
+def inWordsOf (S : KeccakState) (F fill1 : K) : Vector K 39 :=
+  Vector.ofFn fun v ↦ K.ofBits ((Verifier.inputWords S F.lane fill1.lane).getD v 0).toNat
+
+/-- The output words of step `x`: those of the last twelve rounds of Keccak-f[1600]
+(`keccakSegment 1`) of the state after twelve rounds committed at step `x` (`midState`). With the
+Keccak predicate (the committed state is the first twelve rounds of the row's input lanes), they
+are the words of Keccak-f[1600] of the input lanes (`keccakF_eq_segments`). -/
+def outWords (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : Vector K 35 :=
+  outWordsOf (keccakSegment 1 (midState prog s q x))
+
+/-- The input words of step `x`: of its input lanes (slots `0 … 24`), `F` (slot `52`) and `fill1`
+(slot `53`). -/
+def inWords (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : Vector K 39 :=
+  inWordsOf (inState prog s q x) (slotWord prog s q Verifier.flagSlot x)
+    (slotWord prog s q Verifier.fillSlot x)
+
+/-- The output word previous-row word `p` repeats (`keccakPrevWords`): the lanes and the piece,
+then the windows `W_-2`, `W_6`, `W_14`. -/
+def prevWord (p : Fin 29) : Fin 35 :=
+  ⟨if p.val < 26 then p.val else 28 + 3 * (p.val - 26), by split <;> omega⟩
+
+theorem prevWord_eq : ∀ p : Fin 29, (prevWord p).val = Verifier.keccakPrevWords.getD p 0 := by
+  decide
+
+/-- The derived column `c` (`IsDerived`), at row `x`: output word `c - 41`; previous-row word
+`c - 76`, output word `prevWord (c - 76)` of row `x - 1`, zero at row `0`; the index `g^x`;
+input word `c - 106`. -/
+def derivedColumn (q : Column (leanIsaμ prog s)) (c : Col) (h : IsDerived c) :
+    Column (kappa prog s c) :=
+  have hk : 2 ^ kappa prog s c = 2 ^ s.τ 5 := congrArg (2 ^ ·) (kappa_of_isVirtual prog s h.isVirtual)
+  ⟨Vector.ofFn fun x ↦
+    if h76 : c.2.val < 76 then
+      (outWords prog s q ⟨x.val, by have := x.isLt; omega⟩)[c.2.val - 41]'(by have := h.2; omega)
+    else if h105 : c.2.val < 105 then
+      (if h0 : x.val = 0 then 0 else
+        (outWords prog s q ⟨x.val - 1, by have := x.isLt; omega⟩)[prevWord ⟨c.2.val - 76, by omega⟩])
+    else if c.2.val = 105 then addressOfIndex x.val
+    else (inWords prog s q ⟨x.val, by have := x.isLt; omega⟩)[c.2.val - 106]'(by have := h.2; omega)⟩
+
+/-- The derived columns: the `KECCAK` output words, previous-row words, index and input words. -/
 def derived (c : Col) : Option (Column (leanIsaμ prog s) → Column (kappa prog s c)) :=
-  if h : IsOut c then some fun q ↦ outColumn prog s q c h else none
+  if h : IsDerived c then some fun q ↦ derivedColumn prog s q c h else none
 
 /-! ## The bus -/
 
@@ -457,8 +534,8 @@ the entry's coordinate `k` at every slot, coordinate `3 + k` of the bytecode tup
 def entryColumn (k : Fin 13) : Column prog.logSize :=
   ⟨Vector.ofFn fun i ↦ (busEntry (prog.instructions i))[k]⟩
 
-/-- The six boundary blocks (`layout.rs`): the state boundary, the memory seed and
-finalize, the bytecode seed and finalize. -/
+/-- The six boundary blocks (`layout.rs`): the state boundary, the memory seed and finalize, the
+bytecode seed and finalize. -/
 def boundary : List (BoundaryBlock (shape prog s)) :=
   let entries : List (Coord (shape prog s) prog.logSize) :=
     (List.finRange 13).map fun k ↦ .known (entryColumn prog k)
@@ -483,11 +560,11 @@ def publicLines (input : PublicInput) : Vector (PublicLine (shape prog s)) 2 :=
 `crates/verifier/src/layout.rs`): zero, but for the `KECCAK` output words, which hold those of
 Keccak-f[1600] of the zero state. -/
 def padRowK (t : Verifier.Table) : List K :=
+  let output := Verifier.outputWords (keccakF1600 (Vector.replicate 25 0))
   (List.range t.width).map fun i ↦
     if t.opcode = Verifier.opKeccak ∧ Verifier.keccakOut ≤ i ∧
         i < Verifier.keccakOut + Verifier.keccakOutputWords then
-      K.ofBits (Verifier.keccakOutputWord (keccakF1600 (Vector.replicate 25 0))
-        (i - Verifier.keccakOut))
+      K.ofBits (output.getD (i - Verifier.keccakOut) 0).toNat
     else 0
 
 theorem padRowK_length (t : Verifier.Table) : (padRowK t).length = t.width := by
@@ -502,8 +579,8 @@ theorem padding_eq_map_ofK (t : Verifier.Table) : t.padding = (padRowK t).map of
 
 /-! ### The `KECCAK` padding row, by column -/
 
-/-- `KECCAK_OUT` is column `50`. -/
-theorem keccakOut_eq : Verifier.keccakOut = 50 := by decide +kernel
+/-- `KECCAK_OUT` is column `41`. -/
+theorem keccakOut_eq : Verifier.keccakOut = 41 := by decide +kernel
 
 /-- The zero state's lanes. -/
 theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
@@ -514,19 +591,20 @@ theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
 
 /-- The `KECCAK` padding row, column by column: the output words hold those of Keccak-f[1600] of
 the zero state, every other column zero. -/
-theorem padRowK_keccak_getD (i : ℕ) (hi : i < 156) :
+theorem padRowK_keccak_getD (i : ℕ) (hi : i < 159) :
     (padRowK (Verifier.tables.getD 5 default)).getD i 0 =
-      if 50 ≤ i ∧ i < 129 then
-        K.ofBits (Verifier.keccakOutputWord (keccakF1600 (laneState fun _ ↦ 0)) (i - 50))
+      if h : 41 ≤ i ∧ i < 76 then
+        (outWordsOf (keccakF1600 (laneState fun _ ↦ 0)))[i - 41]'(by omega)
       else 0 := by
-  have hw : (Verifier.tables.getD 5 default).width = 156 := by decide +kernel
+  have hw : (Verifier.tables.getD 5 default).width = 159 := by decide +kernel
   have ho : (Verifier.tables.getD 5 default).opcode = Verifier.opKeccak := rfl
+  have hn : Verifier.keccakOutputWords = 35 := rfl
   rw [padRowK, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega),
-    Option.map_some, Option.getD_some, keccakOut_eq,
-    show Verifier.keccakOutputWords = 79 from rfl, laneState_zero]
-  by_cases h : 50 ≤ i ∧ i < 129
-  · rw [ite_eq_left ⟨ho, by omega⟩, ite_eq_left h]
-  · rw [ite_eq_right (fun h' ↦ h (by omega)), ite_eq_right h]
+    Option.map_some, Option.getD_some, keccakOut_eq, hn]
+  by_cases h : 41 ≤ i ∧ i < 76
+  · rw [ite_eq_left ⟨ho, h.1, by omega⟩, dite_eq_left h, laneState_zero, outWordsOf,
+      Vector.getElem_ofFn]
+  · rw [ite_eq_right (fun h' ↦ h ⟨h'.2.1, by omega⟩), dite_eq_right h]
 
 /-- The public row a padding row holds: the verifier's (`padRowK`) for an opcode table, zero for
 the column groups, which have no padding row. -/
@@ -541,9 +619,8 @@ theorem padRow_of_ne_keccak :
 /-- The `KECCAK` padding row: the words of Keccak-f[1600] of the zero state at the output words,
 zero elsewhere. -/
 theorem padRow_keccak (i : Fin (width (opIdx 5))) :
-    padRow (opIdx 5) i = if 50 ≤ i.val ∧ i.val < 129 then
-      K.ofBits (Verifier.keccakOutputWord (keccakF1600 (laneState fun _ ↦ 0)) (i.val - 50))
-      else 0 :=
+    padRow (opIdx 5) i = if h : 41 ≤ i.val ∧ i.val < 76 then
+      (outWordsOf (keccakF1600 (laneState fun _ ↦ 0)))[i.val - 41]'(by omega) else 0 :=
   padRowK_keccak_getD i.val (width_keccak ▸ i.isLt)
 
 end LeanIsa
@@ -757,7 +834,8 @@ def witnessTables : List (Air.Flat.Table K) :=
 /-- The tables' components are the ensemble's. -/
 theorem witnessTables_components :
     (witnessTables prog s q).map (·.component) = (leanIsaEnsemble prog s.logMem).tables := by
-  simp only [witnessTables, opTableOf, memTableOf, bytecodeTableOf, List.map_cons, List.map_nil]
+  simp only [witnessTables, opTableOf, memTableOf, bytecodeTableOf, List.map_cons,
+    List.map_nil]
   split_ifs <;> rfl
 
 /-- The tables' components have the ensemble's distinct names. -/
@@ -767,9 +845,9 @@ theorem witnessTables_names :
   rw [← witnessTables_components, List.map_map] at h
   exact h
 
-/-- The witness a stack carries: the six opcode tables from their rows, the memory and
-bytecode blocks from the memory columns, the program and `BYTECODE_FINAL_COUNTERS`, the public input from the first
-two cells of `MEMORY_0` and `MEMORY_1`. Its prover data is derived from its tables: the image is the
+/-- The witness a stack carries: the six opcode tables from their rows, the memory and bytecode
+blocks from the memory columns, the program and `BYTECODE_FINAL_COUNTERS`, the public input from
+the first two cells of `MEMORY_0` and `MEMORY_1`. Its prover data is derived from its tables: the image is the
 memory block's limbs. -/
 def witnessOf : EnsembleWitness (leanIsaEnsemble prog s.logMem) where
   tables := Air.Flat.withDerivedData (witnessTables prog s q) (witnessTables_names prog s q)
@@ -863,31 +941,32 @@ def memRowCell : Fin 3 → ℕ := ![0, 1, 3]
 
 /-- Input lane `l` of row `x` of the `KECCAK` table; a padding row's is zero (`padRow`). -/
 def inLaneOf (w : EnsembleWitness (leanIsaEnsemble prog κ)) (x : ℕ) (l : Fin 25) : K :=
-  if x < s.rows 5 then cellOf (tableAt w 5) x (25 + l) else 0
+  if x < s.rows 5 then cellOf (tableAt w 5) x (16 + l) else 0
 
-/-- The `KECCAK` column spare slot `25 + k` of `QKECCAK` carries: column `k`, the table's first
-seven committed columns in order (`qkeccak_slot`, `crates/verifier/src/layout.rs`). -/
+/-- The `KECCAK` column spare slot `50 + k` of `QKECCAK` carries: column `k`, the table's first
+fourteen committed columns in order (`spare_local`, `crates/verifier/src/layout.rs`). -/
 def spareColumn (k : ℕ) : ℕ := k
 
-/-- A spare column's slot is `25` or above, and `spareColumn` names the column back. -/
+/-- A spare column's slot is `50` or above, and `spareColumn` names the column back. -/
 theorem qSlot_spare {c : Col} (h : IsSpare c) :
-    25 ≤ (qSlot c).val ∧ spareColumn ((qSlot c).val - 25) = c.2.val := by
-  show 25 ≤ (if c.2.val < 7 then 25 + c.2.val else
-      if c.2.val < 129 then (c.2.val - 25) % 25 else 0) ∧
-    spareColumn ((if c.2.val < 7 then 25 + c.2.val else
-      if c.2.val < 129 then (c.2.val - 25) % 25 else 0) - 25) = c.2.val
+    50 ≤ (qSlot c).val ∧ spareColumn ((qSlot c).val - 50) = c.2.val := by
+  show 50 ≤ (if c.2.val < 14 then 50 + c.2.val else (c.2.val - 16) % 25) ∧
+    spareColumn ((if c.2.val < 14 then 50 + c.2.val else (c.2.val - 16) % 25) - 50) = c.2.val
   unfold spareColumn
   have h' := h.2
   split_ifs
   omega
 
 /-- `QKECCAK` of a witness (`crates/lean_vm_core/src/keccak.rs`, `cpu/layout.rs`): slot
-`l < 25` of step `x` is input lane `l` of row `x`, and slot `25 + k` the row's cell of the
-`KECCAK` column `spareColumn k`. -/
-def keccakWitness (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Vector K (2 ^ (s.τ 5 + 5)) :=
+`l < 25` of step `x` is input lane `l` of row `x`, slot `25 + l` lane `l` of its state after
+twelve rounds, and slot `50 + k` the row's cell of the `KECCAK` column `spareColumn k`. -/
+def keccakWitness (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Vector K (2 ^ (s.τ 5 + 6)) :=
   Vector.ofFn fun i ↦
     if h : i.val / 2 ^ s.τ 5 < 25 then inLaneOf prog s w (i.val % 2 ^ s.τ 5) ⟨_, h⟩
-    else cellOf (tableAt w 5) (i.val % 2 ^ s.τ 5) (spareColumn (i.val / 2 ^ s.τ 5 - 25))
+    else if h' : i.val / 2 ^ s.τ 5 < 50 then
+      stateLanes (keccakSegment 0 (laneState (inLaneOf prog s w (i.val % 2 ^ s.τ 5))))
+        ⟨i.val / 2 ^ s.τ 5 - 25, by omega⟩
+    else cellOf (tableAt w 5) (i.val % 2 ^ s.τ 5) (spareColumn (i.val / 2 ^ s.τ 5 - 50))
 
 /-- The column `c` a witness carries: the memory and bytecode blocks' committed cells,
 `QKECCAK` of the `KECCAK` rows, the opcode tables' cells. -/

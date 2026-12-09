@@ -125,7 +125,8 @@ theorem completeness_of_choice (h : CompletenessVcv) {α : Type}
 and the rate without a query, at `Q = 0`, where the bound is at most `2^-256`. -/
 theorem completeness_fixed (h : CompletenessVcv) {program : LeanIsaProgram} {input : PublicInput}
     {execution : Execution program} {ρ : ℕ} (hv : ValidExecution program input execution)
-    (hcap : execution.committedSize ≤ 2 ^ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
+    (hex : execution.KeccakRowsExact) (hcap : execution.committedSize ≤ 2 ^ 30)
+    (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
     Pr{let v ← runWithRandomPermutation (proveAndVerify queryPermutation program input
         (Prover.prove queryPermutation program input execution ρ (2 ^ 35)))}[v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256 := by
@@ -139,7 +140,7 @@ theorem completeness_fixed (h : CompletenessVcv) {program : LeanIsaProgram} {inp
   have h0 := h (pure ⟨program, input, execution, ρ⟩) 0 trivial
   rw [hexp, prEvent_map] at h0
   refine le_trans (le_of_eq ?_) (h0.trans RpmVcv.completenessBound_zero_le)
-  simp only [CompletenessChoice.Valid, hv, hcap, hρ.1, hρ.2, true_and]
+  simp only [CompletenessChoice.Valid, hv, hex, hcap, hρ.1, hρ.2, true_and]
 
 end LeanVM
 

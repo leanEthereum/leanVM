@@ -39,6 +39,8 @@ theorem encode_fun {n : ℕ} (f : Fin n → α) : encode f = (List.ofFn f).flatM
 
 @[simp] theorem encode_fin_val {n : ℕ} (i : Fin n) : encode i = [i.val] := rfl
 
+@[simp] theorem encode_uint8 (x : UInt8) : encode x = [x.toNat] := rfl
+
 @[simp] theorem encode_uint64 (x : UInt64) : encode x = [x.toNat] := rfl
 
 @[simp] theorem encode_bitVec {w : ℕ} (v : BitVec w) : encode v = [v.toNat] := rfl
@@ -67,7 +69,10 @@ theorem encode_vector {n : ℕ} (v : Vector α n) : encode v = v.toList.flatMap 
 
 theorem encode_derefMode (m : DerefMode) : encode m = [m.ctorIdx] := rfl
 
-theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx] := rfl
+theorem encode_keccakFlags (f : KeccakFlags) :
+    encode f = [(LeanVM.Arithmetization.keccakFlagWord f).lane.toNat] := rfl
+
+theorem encode_registers (r : Registers K) : encode r = encode (r.pc, r.fp) := rfl
 
 /-! The instructions: the tag, then the tuple of the operands. -/
 
@@ -86,28 +91,9 @@ theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
 
-@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (m : KeccakMode) :
-    encode (LeanIsaInstruction.keccak om t b c o m) = 5 :: encode (om, t, b, c, o, m) :=
+@[simp] theorem encode_keccak (om : Vector K 6) (r b t o i : K) (f : KeccakFlags) :
+    encode (LeanIsaInstruction.keccak om r b t o i f) = 5 :: encode (om, r, b, t, o, i, f) :=
   rfl
-
-/-! The `KECCAK` modes: the tag, then the tuple of the mode's fields. -/
-
-@[simp] theorem encode_keccakMode_cells (i o : Bool) (n : KeccakOutputCells) :
-    encode (KeccakMode.cells i o n) = 0 :: encode (i, o, n) := rfl
-
-@[simp] theorem encode_keccakMode_window (i wd : Bool) (w : KeccakWindow) :
-    encode (KeccakMode.window i wd w) = 1 :: encode (i, wd, w) := rfl
-
-@[simp] theorem encode_keccakMode_place (wd : Bool) (w : KeccakWindow) :
-    encode (KeccakMode.place wd w) = 2 :: encode (wd, w) := rfl
-
-/-! The windows: the tag, then the index. -/
-
-@[simp] theorem encode_keccakWindow_plain (k : Fin 8) :
-    encode (KeccakWindow.plain k) = 0 :: encode k := rfl
-
-@[simp] theorem encode_keccakWindow_padded (k : Fin 7) :
-    encode (KeccakWindow.padded k) = 1 :: encode k := rfl
 
 /-! ## The proof -/
 
@@ -141,7 +127,8 @@ theorem encode_batchingHints (h : BatchingHints) :
 
 theorem encode_nodeWitness (w : NodeWitness) :
     encode w = encode w.children ++ (encode w.xmssSignatures ++ (encode w.sphincsSignatures ++
-      (encode w.daMatrix ++ encode w.batchingHints))) := rfl
+      (encode w.daMatrix ++ (encode w.batchingHints ++ (encode w.xmssOtherCells ++
+        encode w.sphincsOtherCells))))) := rfl
 
 theorem encode_decoding (d : Decoding) :
     encode d = encode d.iv ++ (encode d.statement ++ encode d.witness) := rfl

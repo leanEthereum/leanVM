@@ -254,90 +254,50 @@ theorem jump_sends_gen (x : Var JumpRow K) (env : Environment K) (n : ℕ) (r : 
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, hb, -BitVec.reduceNeg]
 
-/-- The sends of the `KECCAK` row circuit, in closed form: the state step, the bytecode read, and
-twenty-six cells of two limbs as the circuit forms them (`KeccakRow.readLo`, …); the push of
-output cell `c ≥ 1` carries the gated counter `count + g·(flag·count) + flag·count`, its flag
-`out_two` for `c = 1` and `out_all` past it. -/
+/-- The sends of the `KECCAK` row circuit, in closed form: the state step, the bytecode read, the
+nine message cells (cells `0`, `3` and `4` gated, on `1 + dig`, `1 + start + nodeR`, `1 + nodeL`),
+then the token read on the link and the three writes on `w0`, `w1` and `more`; a gated push carries
+the counter `count + g·(flag·count) + flag·count`. -/
 theorem keccak_sends_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
     (r : KeccakRow K) (hx : eval env x = r) :
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ (i.channel.name, i.msg)) =
-      [(StatePull.name, #[r.pc, r.fp]), (StatePush.name, #[g * r.pc, r.fp]),
-       (BytecodePull.name,
-        #[r.pc, r.rbc, Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8,
-          r.ocap, r.oout, r.flagWord, 0, 0, 0]),
-       (BytecodePush.name,
-        #[r.pc, g * r.rbc, Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.otail,
-          r.ob8, r.ocap, r.oout, r.flagWord, 0, 0, 0]),
-       (MemPull.name, #[r.fp * r.om[0], r.cnt[0], r.readLo 0, r.readHi 0]),
-       (MemPush.name, #[r.fp * r.om[0], g * r.cnt[0], r.readLo 0, r.readHi 0]),
-       (MemPull.name, #[r.fp * r.om[1], r.cnt[1], r.readLo 1, r.readHi 1]),
-       (MemPush.name, #[r.fp * r.om[1], g * r.cnt[1], r.readLo 1, r.readHi 1]),
-       (MemPull.name, #[r.fp * r.om[2], r.cnt[2], r.readLo 2, r.readHi 2]),
-       (MemPush.name, #[r.fp * r.om[2], g * r.cnt[2], r.readLo 2, r.readHi 2]),
-       (MemPull.name, #[r.fp * r.om[3], r.cnt[3], r.readLo 3, r.readHi 3]),
-       (MemPush.name, #[r.fp * r.om[3], g * r.cnt[3], r.readLo 3, r.readHi 3]),
-       (MemPull.name, #[r.fp * (g ^ 0 * r.otail), r.cnt[4], r.readLo 4, r.readHi 4]),
-       (MemPush.name, #[r.fp * (g ^ 0 * r.otail), g * r.cnt[4], r.readLo 4, r.readHi 4]),
-       (MemPull.name, #[r.fp * (g ^ 1 * r.otail), r.cnt[5], r.readLo 5, r.readHi 5]),
-       (MemPush.name, #[r.fp * (g ^ 1 * r.otail), g * r.cnt[5], r.readLo 5, r.readHi 5]),
-       (MemPull.name, #[r.fp * (g ^ 2 * r.otail), r.cnt[6], r.readLo 6, r.readHi 6]),
-       (MemPush.name, #[r.fp * (g ^ 2 * r.otail), g * r.cnt[6], r.readLo 6, r.readHi 6]),
-       (MemPull.name, #[r.fp * (g ^ 3 * r.otail), r.cnt[7], r.readLo 7, r.readHi 7]),
-       (MemPush.name, #[r.fp * (g ^ 3 * r.otail), g * r.cnt[7], r.readLo 7, r.readHi 7]),
-       (MemPull.name, #[r.fp * r.ob8, r.cnt[8], r.readLo 8, r.readHi 8]),
-       (MemPush.name, #[r.fp * r.ob8, g * r.cnt[8], r.readLo 8, r.readHi 8]),
-       (MemPull.name, #[r.fp * (g ^ 0 * r.ocap), r.cnt[9], r.readLo 9, r.readHi 9]),
-       (MemPush.name, #[r.fp * (g ^ 0 * r.ocap), g * r.cnt[9], r.readLo 9, r.readHi 9]),
-       (MemPull.name, #[r.fp * (g ^ 1 * r.ocap), r.cnt[10], r.readLo 10, r.readHi 10]),
-       (MemPush.name, #[r.fp * (g ^ 1 * r.ocap), g * r.cnt[10], r.readLo 10, r.readHi 10]),
-       (MemPull.name, #[r.fp * (g ^ 2 * r.ocap), r.cnt[11], r.readLo 11, r.readHi 11]),
-       (MemPush.name, #[r.fp * (g ^ 2 * r.ocap), g * r.cnt[11], r.readLo 11, r.readHi 11]),
-       (MemPull.name, #[r.fp * (g ^ 3 * r.ocap), r.cnt[12], r.readLo 12, r.readHi 12]),
-       (MemPush.name, #[r.fp * (g ^ 3 * r.ocap), g * r.cnt[12], r.readLo 12, r.readHi 12]),
-       (MemPull.name, #[r.fp * (g ^ 0 * r.oout), r.cnt[13], r.writeLo 0, r.writeHi 0]),
-       (MemPush.name, #[r.fp * (g ^ 0 * r.oout), g * r.cnt[13], r.writeLo 0, r.writeHi 0]),
-       (MemPull.name, #[r.fp * (g ^ 1 * r.oout), r.cnt[14], r.writeLo 1, r.writeHi 1]),
-       (MemPush.name, #[r.fp * (g ^ 1 * r.oout), r.cnt[14] + g * (r.outTwo * r.cnt[14]) + r.outTwo * r.cnt[14], r.writeLo 1, r.writeHi 1]),
-       (MemPull.name, #[r.fp * (g ^ 2 * r.oout), r.cnt[15], r.writeLo 2, r.writeHi 2]),
-       (MemPush.name, #[r.fp * (g ^ 2 * r.oout), r.cnt[15] + g * (r.outAll * r.cnt[15]) + r.outAll * r.cnt[15], r.writeLo 2, r.writeHi 2]),
-       (MemPull.name, #[r.fp * (g ^ 3 * r.oout), r.cnt[16], r.writeLo 3, r.writeHi 3]),
-       (MemPush.name, #[r.fp * (g ^ 3 * r.oout), r.cnt[16] + g * (r.outAll * r.cnt[16]) + r.outAll * r.cnt[16], r.writeLo 3, r.writeHi 3]),
-       (MemPull.name, #[r.fp * (g ^ 4 * r.oout), r.cnt[17], r.writeLo 4, r.writeHi 4]),
-       (MemPush.name, #[r.fp * (g ^ 4 * r.oout), r.cnt[17] + g * (r.outAll * r.cnt[17]) + r.outAll * r.cnt[17], r.writeLo 4, r.writeHi 4]),
-       (MemPull.name, #[r.fp * (g ^ 5 * r.oout), r.cnt[18], r.writeLo 5, r.writeHi 5]),
-       (MemPush.name, #[r.fp * (g ^ 5 * r.oout), r.cnt[18] + g * (r.outAll * r.cnt[18]) + r.outAll * r.cnt[18], r.writeLo 5, r.writeHi 5]),
-       (MemPull.name, #[r.fp * (g ^ 6 * r.oout), r.cnt[19], r.writeLo 6, r.writeHi 6]),
-       (MemPush.name, #[r.fp * (g ^ 6 * r.oout), r.cnt[19] + g * (r.outAll * r.cnt[19]) + r.outAll * r.cnt[19], r.writeLo 6, r.writeHi 6]),
-       (MemPull.name, #[r.fp * (g ^ 7 * r.oout), r.cnt[20], r.writeLo 7, r.writeHi 7]),
-       (MemPush.name, #[r.fp * (g ^ 7 * r.oout), r.cnt[20] + g * (r.outAll * r.cnt[20]) + r.outAll * r.cnt[20], r.writeLo 7, r.writeHi 7]),
-       (MemPull.name, #[r.fp * (g ^ 8 * r.oout), r.cnt[21], r.writeLo 8, r.writeHi 8]),
-       (MemPush.name, #[r.fp * (g ^ 8 * r.oout), r.cnt[21] + g * (r.outAll * r.cnt[21]) + r.outAll * r.cnt[21], r.writeLo 8, r.writeHi 8]),
-       (MemPull.name, #[r.fp * (g ^ 9 * r.oout), r.cnt[22], r.writeLo 9, r.writeHi 9]),
-       (MemPush.name, #[r.fp * (g ^ 9 * r.oout), r.cnt[22] + g * (r.outAll * r.cnt[22]) + r.outAll * r.cnt[22], r.writeLo 9, r.writeHi 9]),
-       (MemPull.name, #[r.fp * (g ^ 10 * r.oout), r.cnt[23], r.writeLo 10, r.writeHi 10]),
-       (MemPush.name, #[r.fp * (g ^ 10 * r.oout), r.cnt[23] + g * (r.outAll * r.cnt[23]) + r.outAll * r.cnt[23], r.writeLo 10, r.writeHi 10]),
-       (MemPull.name, #[r.fp * (g ^ 11 * r.oout), r.cnt[24], r.writeLo 11, r.writeHi 11]),
-       (MemPush.name, #[r.fp * (g ^ 11 * r.oout), r.cnt[24] + g * (r.outAll * r.cnt[24]) + r.outAll * r.cnt[24], r.writeLo 11, r.writeHi 11]),
-       (MemPull.name, #[r.fp * (g ^ 12 * r.oout), r.cnt[25], r.writeLo 12, r.writeHi 12]),
-       (MemPush.name, #[r.fp * (g ^ 12 * r.oout), r.cnt[25] + g * (r.outAll * r.cnt[25]) + r.outAll * r.cnt[25], r.writeLo 12, r.writeHi 12])] := by
+      [(StatePull.name, #[r.pc, r.fp]),
+       (StatePush.name, #[g * r.pc, r.fp]),
+       (BytecodePull.name, #[r.pc, r.rbc, Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.orun, r.ob8, r.otok, r.oout, r.fword, r.imm]),
+       (BytecodePush.name, #[r.pc, g * r.rbc, Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.orun, r.ob8, r.otok, r.oout, r.fword, r.imm]),
+       (MemPull.name, #[r.fp * r.om[0], r.cnt[0], r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill0 + r.inw[5] * r.prev[0] + r.inw[21] * r.fill0 + r.inw[22] * r.fill0 + r.inw[23] * r.fill0 + r.inw[24] * r.fill0 + r.inw[25] * r.fill0 + r.inw[26] * r.fill0 + r.inw[27] * r.fill0 + r.inw[28] * r.fill0, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0] + r.inw[5] * r.prev[1] + r.inw[6] * r.prev[0]]),
+       (MemPush.name, #[r.fp * r.om[0], r.cnt[0] + g * ((1 + r.inw[20]) * r.cnt[0]) + (1 + r.inw[20]) * r.cnt[0], r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill0 + r.inw[5] * r.prev[0] + r.inw[21] * r.fill0 + r.inw[22] * r.fill0 + r.inw[23] * r.fill0 + r.inw[24] * r.fill0 + r.inw[25] * r.fill0 + r.inw[26] * r.fill0 + r.inw[27] * r.fill0 + r.inw[28] * r.fill0, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0] + r.inw[5] * r.prev[1] + r.inw[6] * r.prev[0]]),
+       (MemPull.name, #[r.fp * r.om[1], r.cnt[1], r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1] + r.inw[5] * r.prev[2] + r.inw[6] * r.prev[1] + r.inw[20] * r.inw[30], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2] + r.inw[5] * r.prev[3] + r.inw[6] * r.prev[2]]),
+       (MemPush.name, #[r.fp * r.om[1], g * r.cnt[1], r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1] + r.inw[5] * r.prev[2] + r.inw[6] * r.prev[1] + r.inw[20] * r.inw[30], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2] + r.inw[5] * r.prev[3] + r.inw[6] * r.prev[2]]),
+       (MemPull.name, #[r.fp * r.om[2], r.cnt[2], r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3] + r.inw[5] * r.prev[4] + r.inw[6] * r.prev[3] + r.inw[7] * r.lin[3] + r.inw[7] * r.inw[33], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[5] * r.prev[5] + r.inw[6] * r.prev[4] + r.imm + r.inw[12] * r.lin[4] + (g ^ 8) * (r.inw[12] * r.inw[34]) + r.inw[13] * r.lin[4] + (g ^ 7) * (r.inw[13] * r.inw[34]) + r.inw[14] * r.lin[4] + (g ^ 6) * (r.inw[14] * r.inw[34]) + r.inw[15] * r.lin[4] + (g ^ 5) * (r.inw[15] * r.inw[34]) + r.inw[16] * r.lin[4] + (g ^ 4) * (r.inw[16] * r.inw[34]) + r.inw[17] * r.lin[4] + (g ^ 3) * (r.inw[17] * r.inw[34]) + r.inw[18] * r.lin[4] + (g ^ 2) * (r.inw[18] * r.inw[34]) + r.inw[19] * r.lin[4] + (g ^ 1) * (r.inw[19] * r.inw[34])]),
+       (MemPush.name, #[r.fp * r.om[2], g * r.cnt[2], r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3] + r.inw[5] * r.prev[4] + r.inw[6] * r.prev[3] + r.inw[7] * r.lin[3] + r.inw[7] * r.inw[33], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[5] * r.prev[5] + r.inw[6] * r.prev[4] + r.imm + r.inw[12] * r.lin[4] + (g ^ 8) * (r.inw[12] * r.inw[34]) + r.inw[13] * r.lin[4] + (g ^ 7) * (r.inw[13] * r.inw[34]) + r.inw[14] * r.lin[4] + (g ^ 6) * (r.inw[14] * r.inw[34]) + r.inw[15] * r.lin[4] + (g ^ 5) * (r.inw[15] * r.inw[34]) + r.inw[16] * r.lin[4] + (g ^ 4) * (r.inw[16] * r.inw[34]) + r.inw[17] * r.lin[4] + (g ^ 3) * (r.inw[17] * r.inw[34]) + r.inw[18] * r.lin[4] + (g ^ 2) * (r.inw[18] * r.inw[34]) + r.inw[19] * r.lin[4] + (g ^ 1) * (r.inw[19] * r.inw[34])]),
+       (MemPull.name, #[r.fp * r.om[3], r.cnt[3], r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[5] * r.prev[6] + r.inw[6] * r.prev[5] + r.inw[9] * r.prev[0] + r.inw[10] * r.prev[0], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[5] * r.prev[7] + r.inw[6] * r.prev[6] + r.inw[9] * r.prev[1] + r.inw[10] * r.prev[1]]),
+       (MemPush.name, #[r.fp * r.om[3], r.cnt[3] + g * ((1 + r.inw[8] + r.inw[11]) * r.cnt[3]) + (1 + r.inw[8] + r.inw[11]) * r.cnt[3], r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[5] * r.prev[6] + r.inw[6] * r.prev[5] + r.inw[9] * r.prev[0] + r.inw[10] * r.prev[0], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[5] * r.prev[7] + r.inw[6] * r.prev[6] + r.inw[9] * r.prev[1] + r.inw[10] * r.prev[1]]),
+       (MemPull.name, #[r.fp * r.om[4], r.cnt[4], r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[5] * r.prev[8] + r.inw[6] * r.prev[7] + r.inw[8] * r.inw[31] + r.inw[9] * r.prev[25] + r.inw[11] * r.inw[31] + r.inw[11] * r.prev[26] + r.inw[29] * r.inw[38], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[5] * r.prev[9] + r.inw[6] * r.prev[8] + r.inw[11] * r.prev[27]]),
+       (MemPush.name, #[r.fp * r.om[4], r.cnt[4] + g * ((1 + r.inw[10]) * r.cnt[4]) + (1 + r.inw[10]) * r.cnt[4], r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[5] * r.prev[8] + r.inw[6] * r.prev[7] + r.inw[8] * r.inw[31] + r.inw[9] * r.prev[25] + r.inw[11] * r.inw[31] + r.inw[11] * r.prev[26] + r.inw[29] * r.inw[38], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[5] * r.prev[9] + r.inw[6] * r.prev[8] + r.inw[11] * r.prev[27]]),
+       (MemPull.name, #[r.fp * r.om[5], r.cnt[5], r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9] + r.inw[5] * r.prev[10] + r.inw[6] * r.prev[9] + r.inw[10] * r.inw[32] + r.inw[11] * r.prev[28], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10] + r.inw[5] * r.prev[11] + r.inw[6] * r.prev[10]]),
+       (MemPush.name, #[r.fp * r.om[5], g * r.cnt[5], r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9] + r.inw[5] * r.prev[10] + r.inw[6] * r.prev[9] + r.inw[10] * r.inw[32] + r.inw[11] * r.prev[28], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10] + r.inw[5] * r.prev[11] + r.inw[6] * r.prev[10]]),
+       (MemPull.name, #[r.fp * ((g ^ 0) * r.orun), r.cnt[6], r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11] + r.inw[5] * r.prev[12] + r.inw[6] * r.prev[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12] + r.inw[5] * r.prev[13] + r.inw[6] * r.prev[12]]),
+       (MemPush.name, #[r.fp * ((g ^ 0) * r.orun), g * r.cnt[6], r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11] + r.inw[5] * r.prev[12] + r.inw[6] * r.prev[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12] + r.inw[5] * r.prev[13] + r.inw[6] * r.prev[12]]),
+       (MemPull.name, #[r.fp * ((g ^ 1) * r.orun), r.cnt[7], r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13] + r.inw[5] * r.prev[14] + r.inw[6] * r.prev[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14] + r.inw[5] * r.prev[15] + r.inw[6] * r.prev[14]]),
+       (MemPush.name, #[r.fp * ((g ^ 1) * r.orun), g * r.cnt[7], r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13] + r.inw[5] * r.prev[14] + r.inw[6] * r.prev[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14] + r.inw[5] * r.prev[15] + r.inw[6] * r.prev[14]]),
+       (MemPull.name, #[r.fp * r.ob8, r.cnt[8], r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15] + r.inw[5] * r.prev[16] + r.inw[6] * r.prev[15], r.fill0 + r.inw[0] * r.fill0 + r.inw[0] * r.lin[16] + r.inw[6] * r.prev[16]]),
+       (MemPush.name, #[r.fp * r.ob8, g * r.cnt[8], r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15] + r.inw[5] * r.prev[16] + r.inw[6] * r.prev[15], r.fill0 + r.inw[0] * r.fill0 + r.inw[0] * r.lin[16] + r.inw[6] * r.prev[16]]),
+       (MemPull.name, #[r.fp * r.otok, r.cnt[9], r.inw[5] * r.idx + r.inw[6] * r.idx + r.inw[9] * r.idx + r.inw[10] * r.idx + r.inw[11] * r.idx, 0]),
+       (MemPush.name, #[r.fp * r.otok, r.cnt[9] + g * ((r.inw[5] + r.inw[6] + r.inw[9] + r.inw[10] + r.inw[11]) * r.cnt[9]) + (r.inw[5] + r.inw[6] + r.inw[9] + r.inw[10] + r.inw[11]) * r.cnt[9], r.inw[5] * r.idx + r.inw[6] * r.idx + r.inw[9] * r.idx + r.inw[10] * r.idx + r.inw[11] * r.idx, 0]),
+       (MemPull.name, #[r.fp * r.oout, r.cnt[10], r.out[0] + r.inw[21] * (r.out[0] + r.out[0]) + r.inw[22] * (r.out[28] + r.inw[35] + r.out[0]) + r.inw[23] * (r.out[27] + r.inw[36] + r.out[0]) + r.inw[24] * (r.out[26] + r.inw[37] + r.out[0]) + r.inw[25] * (r.fill0 + r.out[0]) + r.inw[26] * (r.fill0 + r.out[0]) + r.inw[27] * (r.fill0 + r.out[0]) + r.inw[28] * (r.fill0 + r.out[0]), r.out[1] + r.inw[21] * (r.out[1] + r.out[1]) + r.inw[22] * (r.out[31] + r.out[1]) + r.inw[23] * (r.out[30] + r.out[1]) + r.inw[24] * (r.out[29] + r.out[1]) + r.inw[25] * (r.out[0] + r.out[1]) + r.inw[26] * (r.out[28] + r.inw[35] + r.out[1]) + r.inw[27] * (r.out[27] + r.inw[36] + r.out[1]) + r.inw[28] * (r.out[26] + r.inw[37] + r.out[1])]),
+       (MemPush.name, #[r.fp * r.oout, r.cnt[10] + g * (r.inw[1] * r.cnt[10]) + r.inw[1] * r.cnt[10], r.out[0] + r.inw[21] * (r.out[0] + r.out[0]) + r.inw[22] * (r.out[28] + r.inw[35] + r.out[0]) + r.inw[23] * (r.out[27] + r.inw[36] + r.out[0]) + r.inw[24] * (r.out[26] + r.inw[37] + r.out[0]) + r.inw[25] * (r.fill0 + r.out[0]) + r.inw[26] * (r.fill0 + r.out[0]) + r.inw[27] * (r.fill0 + r.out[0]) + r.inw[28] * (r.fill0 + r.out[0]), r.out[1] + r.inw[21] * (r.out[1] + r.out[1]) + r.inw[22] * (r.out[31] + r.out[1]) + r.inw[23] * (r.out[30] + r.out[1]) + r.inw[24] * (r.out[29] + r.out[1]) + r.inw[25] * (r.out[0] + r.out[1]) + r.inw[26] * (r.out[28] + r.inw[35] + r.out[1]) + r.inw[27] * (r.out[27] + r.inw[36] + r.out[1]) + r.inw[28] * (r.out[26] + r.inw[37] + r.out[1])]),
+       (MemPull.name, #[r.fp * (g * r.oout), r.cnt[11], r.out[2] + r.inw[3] * r.out[2] + r.inw[3] * r.out[25] + r.inw[21] * (r.out[25] + r.fill1 + r.inw[35] + r.out[2]) + r.inw[22] * (r.out[34] + r.fill1 + r.inw[36] + r.out[2]) + r.inw[23] * (r.out[33] + r.fill1 + r.inw[37] + r.out[2]) + r.inw[24] * (r.out[32] + r.out[2]) + r.inw[25] * (r.out[1] + r.out[2]) + r.inw[26] * (r.out[31] + r.out[2]) + r.inw[27] * (r.out[30] + r.out[2]) + r.inw[28] * (r.out[29] + r.out[2]), r.out[3] + r.inw[3] * r.out[3] + r.inw[21] * (r.fill0 + r.out[3]) + r.inw[22] * (r.fill0 + r.out[3]) + r.inw[23] * (r.fill0 + r.out[3]) + r.inw[24] * (r.fill0 + r.out[3]) + r.inw[25] * (r.out[25] + r.fill1 + r.inw[35] + r.out[3]) + r.inw[26] * (r.out[34] + r.fill1 + r.inw[36] + r.out[3]) + r.inw[27] * (r.out[33] + r.fill1 + r.inw[37] + r.out[3]) + r.inw[28] * (r.out[32] + r.out[3])]),
+       (MemPush.name, #[r.fp * (g * r.oout), r.cnt[11] + g * (r.inw[2] * r.cnt[11]) + r.inw[2] * r.cnt[11], r.out[2] + r.inw[3] * r.out[2] + r.inw[3] * r.out[25] + r.inw[21] * (r.out[25] + r.fill1 + r.inw[35] + r.out[2]) + r.inw[22] * (r.out[34] + r.fill1 + r.inw[36] + r.out[2]) + r.inw[23] * (r.out[33] + r.fill1 + r.inw[37] + r.out[2]) + r.inw[24] * (r.out[32] + r.out[2]) + r.inw[25] * (r.out[1] + r.out[2]) + r.inw[26] * (r.out[31] + r.out[2]) + r.inw[27] * (r.out[30] + r.out[2]) + r.inw[28] * (r.out[29] + r.out[2]), r.out[3] + r.inw[3] * r.out[3] + r.inw[21] * (r.fill0 + r.out[3]) + r.inw[22] * (r.fill0 + r.out[3]) + r.inw[23] * (r.fill0 + r.out[3]) + r.inw[24] * (r.fill0 + r.out[3]) + r.inw[25] * (r.out[25] + r.fill1 + r.inw[35] + r.out[3]) + r.inw[26] * (r.out[34] + r.fill1 + r.inw[36] + r.out[3]) + r.inw[27] * (r.out[33] + r.fill1 + r.inw[37] + r.out[3]) + r.inw[28] * (r.out[32] + r.out[3])]),
+       (MemPull.name, #[r.fp * ((g ^ 2) * r.oout), r.cnt[12], g * (r.inw[4] * r.idx), 0]),
+       (MemPush.name, #[r.fp * ((g ^ 2) * r.oout), r.cnt[12] + g * (r.inw[4] * r.cnt[12]) + r.inw[4] * r.cnt[12], g * (r.inw[4] * r.idx), 0])] := by
   subst hx
-  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, pad,
-    free, lin, lout, pieces, cnt, rbc⟩ := x
-  simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead,
-    memReadIf, bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
-    memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, KeccakRow.readLo, KeccakRow.readHi,
-    KeccakRow.writeLo, KeccakRow.writeHi, KeccakRow.flagWord, -BitVec.reduceNeg]
-
-/-- The `KECCAK` table's constraints hold on a row whose flags are bits
-(`keccak_constraints_iff`); the permutation is the Keccak reduction's (`KeccakRowsValid`). -/
-theorem keccak_constraints {r : KeccakRow K} (hb : r.FlagBits) (data : ProverData K) :
-    (opcodeComponent keccakTable).operations.ConstraintsHold
-      (Environment.fromArray (rawRow r) data) := by
-  rw [Component.constraintsHold_iff]
-  exact (keccak_constraints_iff _ _ _ r (eval_rowVar r data)).mpr hb
-
-/-! ## The blocks and the verifier -/
+  obtain ⟨pc, fp, fword, fill1, om, orun, ob8, otok, oout, imm, fill0, lin, out, prev, idx, inw,
+    cnt, rbc⟩ := x
+  simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
+    bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
+    memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, -BitVec.reduceNeg]
 
 /-- The sends of the memory block's row circuit: the seed push `(idx, 1, m)` and the finalize pull
 `(idx, cntFin, m)`. -/

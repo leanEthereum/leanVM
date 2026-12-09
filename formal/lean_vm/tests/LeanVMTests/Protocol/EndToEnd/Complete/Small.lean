@@ -45,32 +45,35 @@ section Locks
 open LeanVM.Protocol.Verifier
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu) :
+    (hv : ValidExecution prog input t) (hkx : t.KeccakRowsExact)
+    (hbudget : t.committedSize ≤ 2 ^ maxMu) :
     ∃ (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog t.logMemorySize))
       (s : Sizes), SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧
       Sizes.ofWitness w = some s ∧
       s.Admissible prog :=
-  exists_admissible_witness hv hbudget
+  exists_admissible_witness hv hkx hbudget
 
-example (H : Bytes → Digest256) (F : KeccakState → KeccakState) {prog : LeanIsaProgram} {input :
-    PublicInput}
+example (H : Bytes → Digest256)
+    (F : KeccakState → KeccakState) {prog : LeanIsaProgram} {input : PublicInput}
     {t : Execution prog} {ρ fuel : ℕ} {proof : Proof}
     (h : honestProofOf H F prog input t ρ fuel = some proof) :
     verifyWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input) proof = true :=
   verify_honestProofOf H F h
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu)
-    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
+    (hv : ValidExecution prog input t) (hkx : t.KeccakRowsExact)
+    (hbudget : t.committedSize ≤ 2 ^ maxMu)
+    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
+    (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome :=
-  honestProofOf_isSome hv hbudget hρ H F fuel hpow
+  honestProofOf_isSome hv hkx hbudget hρ H F fuel hpow
 
 example (prog : LeanIsaProgram) (s : Sizes) : (LeanVM.Protocol.LeanIsa.blocks prog s).total =
-    3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 5) + 13 * 2 ^ s.τ 0 + 13 * 2 ^ s.τ 1 +
-      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 45 * 2 ^ s.τ 5 :=
+    3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 13 * 2 ^ s.τ 0 + 13 * 2 ^ s.τ 1 +
+      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 16 * 2 ^ s.τ 5 :=
   blocks_total_eq prog s
 
 /--
@@ -278,10 +281,11 @@ theorem longTrace_budget : longTrace.committedSize ≤ 2 ^ 30 := by
 example : 2 ^ 19 < longTrace.stepCount := by decide
 
 /-- so completeness covers it. -/
-theorem longTrace_complete {ρ fuel : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel : fuel ≤ 2 ^ 64) :
+theorem longTrace_complete {ρ fuel : ℕ}
+    (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← LeanVM.experiment (honestProverRom loopProg loopInput longTrace ρ fuel)}[
       z.1.2 = false] ≤ LeanVM.completenessError fuel :=
-  completeness_le longTrace_valid longTrace_budget hρ hfuel
+  completeness_le longTrace_valid longTrace_exact longTrace_budget hρ hfuel
 
 /-! ### The negative case -/
 

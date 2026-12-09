@@ -249,7 +249,7 @@ theorem announced_of_afterRoot {bytecode : List K} {π : Proof} {layout : Layout
 
 /-! ## The lighter layout -/
 
-/-- The fields of a layout the extractor reads. -/
+/-- The fields of a layout the extractor reads, and the `KECCAK` table's announced rows. -/
 structure LayoutLite where
   logMemory : ℕ
   logBytecode : ℕ
@@ -257,11 +257,42 @@ structure LayoutLite where
   stackLog : ℕ
   stackLanes : ℕ
   tableLogHeights : List ℕ
+  keccakRows : ℕ
 
 /-- A layout's fields the extractor reads. -/
 @[expose] def layoutLite (layout : Layout) : LayoutLite :=
   ⟨layout.logMemory, layout.logBytecode, layout.placements, layout.stackLog, layout.stackLanes,
-    layout.tableLogHeights⟩
+    layout.tableLogHeights, keccakRowCount layout⟩
+
+/-- The `KECCAK` table's announced rows are its push blocks', the first of them its state
+step's. -/
+theorem keccakRowCount_busBlocks (heights rows : List ℕ) (hh : heights.length = 6)
+    (hr : rows.length = 6) (layout : Layout) (hp : layout.push = (busBlocks heights rows).1) :
+    keccakRowCount layout = rows.getD opKeccak 0 := by
+  match heights, rows, hh, hr with
+  | [h0, h1, h2, h3, h4, h5], [r0, r1, r2, r3, r4, r5], _, _ =>
+    have e : ∀ (l : List (List Form)) (h n o : ℕ), o ≠ opKeccak →
+        (l.map fun c ↦ (⟨h, n, c, o⟩ : BusBlock)).find?
+          (fun b ↦ decide (b.owner = opKeccak)) = none := fun l h n o ho ↦ by
+      rw [List.find?_eq_none]
+      intro b hb
+      obtain ⟨c, -, rfl⟩ := List.mem_map.mp hb
+      simpa using ho
+    have hk : ∃ c rest, (tables.getD opKeccak default).flushes.push = c :: rest :=
+      match hp : (tables.getD opKeccak default).flushes.push with
+      | c :: rest => ⟨c, rest, rfl⟩
+      | [] => absurd hp (by decide +kernel)
+    obtain ⟨c, rest, hc⟩ := hk
+    unfold keccakRowCount
+    rw [hp]
+    simp only [busBlocks, tables, List.zip_cons_cons, List.zip_nil_right, List.flatMap_cons,
+      List.find?_append]
+    rw [e _ _ _ opXor (by decide), e _ _ _ opMul (by decide), e _ _ _ opSet (by decide),
+      e _ _ _ opDeref (by decide), e _ _ _ opJump (by decide)]
+    simp only [Option.none_or]
+    have hc' : flushesKeccak.push = c :: rest := hc
+    rw [hc', List.map_cons, List.find?_cons_of_pos (by simp [opKeccak])]
+    rfl
 
 /-- `buildLayoutLite`, from the bytecode's length: the layout reads no more of the bytecode. -/
 @[expose] def layoutOfLength (length logMemory : ℕ) (tableRows : List ℕ) : Option LayoutLite :=
@@ -275,7 +306,8 @@ structure LayoutLite where
       let tableLogHeights := List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows
         tableLogFloors
       let placed := placementsOf (columnKappas logMemory logBytecode tableLogHeights)
-      some ⟨logMemory, logBytecode, placed.1, placed.2.1, placed.2.2, tableLogHeights⟩
+      some ⟨logMemory, logBytecode, placed.1, placed.2.1, placed.2.2, tableLogHeights,
+        tableRows.getD opKeccak 0⟩
     else none
 
 /-- `buildLayout`, only the fields the extractor reads: no bus blocks, no copy of the bytecode. -/
@@ -292,7 +324,12 @@ theorem buildLayoutLite_eq (bytecode : List K) (logMemory : ℕ) (tableRows : Li
   | none => rfl
   | some logLength =>
     dsimp only
-    split_ifs <;> rfl
+    split_ifs with h
+    · simp only [Option.map_some, layoutLite, Option.some.injEq, LayoutLite.mk.injEq, true_and]
+      refine (keccakRowCount_busBlocks _ tableRows ?_ (by rw [h.2.2.2.2.2]; rfl) _ rfl).symm
+      simp only [List.length_zipWith, h.2.2.2.2.2]
+      rfl
+    · rfl
 
 /-- An `afterRoot` result with its layout cut to the fields the extractor reads. -/
 @[expose] def liteResult (r : (Layout × ℕ) × VerifierProgramState) : (LayoutLite × ℕ) ×

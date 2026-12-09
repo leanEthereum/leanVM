@@ -197,7 +197,7 @@ def frontProg (ev : List K → List E → E → VerifierProgram Unit) (layout : 
   let bus ← verifyBusBalanceEv ev layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
-  keccakPhaseClaims (claims ++ publicClaims)
+  keccakPhaseClaims layout (claims ++ publicClaims)
 
 section Sizes
 
@@ -210,7 +210,7 @@ abbrev qkOff : ℕ := (blocks prog s).offset (keccakBlock prog s)
 opening, and no candidate of `S` meets the column claims with true slices. -/
 def FrontPost (S : Set (Column (verifierLayout prog s).stackLog))
     (r : List Verifier.ColumnClaim × List E × List E) (_ : List Ev) : Prop :=
-  r.2.1.length = s.τ 5 + 5 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 ∧
+  r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 ∧
     ∀ q ∈ S, ¬ (ColumnClaimsHold (verifierLayout prog s) r.1 q ∧
       ∀ i : Fin 64, sliceExt (s.τ 5) (qkAt (qkOff prog s) q) r.2.1 i = r.2.2.getD i 0)
 
@@ -258,7 +258,8 @@ theorem moves_tableTermsClaims (cP fP point : List E) :
         (tableTermsClaims cP fP point rows cursor final claims)
   | [], _, _, _ => Moves.pure trivial
   | _ :: rest, _, _, _ =>
-    Moves.seq' (Moves.readN _) fun _ _ ↦ moves_tableTermsClaims cP fP point rest _ _ _
+    Moves.seq' (moves_readTableEvaluations _ _) fun _ _ ↦
+      moves_tableTermsClaims cP fP point rest _ _ _
 
 theorem moves_tableSumcheckClaims (heights : List ℕ) (busForms : List (List Form))
     (cP fP equalityPoint : List E) (target : E) :
@@ -281,12 +282,14 @@ theorem moves_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult) :
   exact Moves.seq' (Q := fun _ ↦ True) (moves_tableSumcheckClaims _ _ _ _ _ _) fun _ _ ↦
     Moves.pure trivial
 
-theorem moves_keccakPhaseClaims (claims : List Verifier.ColumnClaim) :
-    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (keccakPhaseClaims claims) := by
+theorem moves_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
+    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (keccakPhaseClaims layout claims) := by
   unfold keccakPhaseClaims
   refine Moves.seq' (Moves.require _) fun _ _ ↦ ?_
   dsimp only
-  refine Moves.seq' (moves_verifyKeccak _ _) fun r _ ↦ ?_
+  refine Moves.seq' (moves_verifyShift_le (by decide) _ _ _ _) fun r _ ↦ ?_
+  obtain ⟨inst, output, input⟩ := r
+  refine Moves.seq' (moves_verifyKeccak _ _ _ _) fun r _ ↦ ?_
   obtain ⟨point, slices⟩ := r
   exact Moves.pure trivial
 
@@ -296,7 +299,7 @@ theorem moves_frontProg {ev : List K → List E → E → VerifierProgram Unit}
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (frontProg ev layout publicInput) :=
   Moves.seq' (moves_verifyBusBalanceEv hb layout) fun _ _ ↦
     Moves.seq' (moves_tablePhaseClaims _ _) fun _ _ ↦
-      Moves.seq' (moves_publicInputPhase _ _) fun _ _ ↦ moves_keccakPhaseClaims _
+      Moves.seq' (moves_publicInputPhase _ _) fun _ _ ↦ moves_keccakPhaseClaims _ _
 
 /-- A sub-program without commitments keeps any property of the commitments. -/
 theorem keep_commits {α : Type} {p : VerifierProgram α} {Q G : α → Prop}
@@ -470,7 +473,7 @@ noncomputable def ringPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (
           (openClaims (verifierLayout prog s) r.1 y' (oodClaim z y)))
       (fun h ↦ FrontPost prog s (leftBad O prog input s ρ W z y) r h ∧ WordShape O prog s ρ W h)
       (goodTr O prog input s ρ) εmsg 0 0 :=
-  if hr : r.2.1.length = s.τ 5 + 5 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 then
+  if hr : r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 then
     have hsv : List.ofFn (fun i : Fin 64 ↦ r.2.2.getD i 0) = r.2.2 := by
       apply List.ext_getElem (by simp [hr.2.1])
       intro i h1 h2
@@ -648,7 +651,7 @@ def veRestG (pd : Digest256) (x : (Verifier.Layout × ℕ) × StackClaim × BusR
     VerifierProgram Whir.Sound.WhirTrace := do
   let claims ← tablePhaseClaims x.1.1 x.2.2
   let publicClaims ← publicInputPhase x.1.1 pd
-  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims (claims ++ publicClaims)
+  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims x.1.1 (claims ++ publicClaims)
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   Whir.Sound.verifyStackedOpeningG x.1.1.stackLog x.1.2
     (ringSwitchClaim x.1.1 ringTarget ringWeight :: claims.map (·.stackClaim x.1.1) ++ [x.2.1])
