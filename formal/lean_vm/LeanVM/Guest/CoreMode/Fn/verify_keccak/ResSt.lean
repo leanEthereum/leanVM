@@ -24,6 +24,8 @@ import LeanVM.Guest.EndExecW
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.Data.ValNames.«verify_keccak_loop0»
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_keccak`'s cursor
@@ -71,14 +73,14 @@ def VkQAll : Prop :=
 abbrev vkD : ℕ := 2 + val% «verify_keccak» "stream"
 
 /-- `verify_keccak`'s call of its loop's arguments. -/
-def vkLArgs : List V := [.n 674, .n 12, .n 54, .n 9, .n 676, .n 670, .n 678]
+def vkLArgs : List V := [.n (val% «verify_sub» "power@128"), .n (val% «verify_sub» "sp[2]"), .n (val% «verify_sub» "s16#3"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "power@129"), .n (val% «verify_sub» "power@124"), .n (val% «verify_sub» "power@131")]
 
 /-- **Its loop's record's cursor in `verify_keccak`'s stream.** -/
 def VkLQ (r : Ref) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids →
-    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n 0) = gen ^ j ∧
-      σ (.n 1) = gen ^ n ∧ j < n ∧ n < 32 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧ q + 2 * (n - j) ≤ 8192
+    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_sub» "pi_0")) = gen ^ j ∧
+      σ (.n (val% «verify_sub» "pi_1")) = gen ^ n ∧ j < n ∧ n < 32 ∧
+      LoadHolds r.img.read (σ (.n (val% «verify_sub» "iv_0")) * σ (.n (val% «verify_sub» "pi_0")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧ q + 2 * (n - j) ≤ 8192
 
 end
 
@@ -101,7 +103,7 @@ theorem vk_site {c : Call} (ha : c.args = vkLArgs) (hr : c.rets = []) :
   rw [ha, hr]
   exact Option.isSome_iff_exists.mp (by decide +kernel)
 
-theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n 0 :: .n 1 :: [.n 2, .n 3, .n 4, .n 5, .n 6] ∧
+theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify_keccak_loop0» "xt") :: .n (val% «verify_keccak_loop0» "bound") :: [.n (val% «verify_keccak_loop0» "rounds"), .n (val% «verify_keccak_loop0» "tabs"), .n (val% «verify_keccak_loop0» "z_pack"), .n (val% «verify_keccak_loop0» "last_point"), .n (val% «verify_keccak_loop0» "point")] ∧
     (Fn.«verify_keccak_loop0».core).loop = true ∧ Res.endOfFn Fn.«verify_keccak_loop0».core = some none ∧
     Stmt.blockCallees (loopBody Fn.«verify_keccak_loop0».core) = [] := by
   refine ⟨rfl, ?_, ?_, ?_⟩ <;> decide +kernel
@@ -125,9 +127,9 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
   rw [hpl] at hpar
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   -- the counter below the bound, at the callee
-  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n 0) = gen ^ j ∧
-      σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧
+  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_keccak_loop0» "xt")) = gen ^ j ∧
+      σ (.n (val% «verify_keccak_loop0» "bound")) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
+      LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧
       q + 2 * (n - j) ≤ 8192 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt vkL_find hll hel hpl h4 (by omega)

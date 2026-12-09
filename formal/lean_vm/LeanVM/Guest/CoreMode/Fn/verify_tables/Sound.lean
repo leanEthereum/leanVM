@@ -168,7 +168,7 @@ theorem stLoops_ok_of (hQ : VtQAll) : ∀ c ∈ stLoops, StLoopOk c := by
 /-- **Its divisors, nonzero**, given its precondition (`VtPQAll`): its ranks' keys, the tables' `kb[2 + t]`. -/
 theorem nzs_ok_of (hP : VtPQAll) : ∀ c ∈ nzs, NzOk c := by
   simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨nzVal_vtKey_of hP (.inl ⟨1, by decide, by decide⟩), nzVal_vtKey_of hP (.inr ⟨3, by decide, by decide⟩),
+  exact ⟨nzVal_vtKey_of hP (.inl ⟨1, by decide, by decide⟩), nzVal_vtKey_of hP (.inr ⟨1, by decide, by decide⟩),
     nzVal_vtKb (t := 0) (by decide), nzVal_vtKb (t := 1) (by decide), nzVal_vtKb (t := 2) (by decide),
     nzVal_vtKb (t := 3) (by decide), nzVal_vtKb (t := 4) (by decide), nzVal_vtKb (t := 5) (by decide)⟩
 

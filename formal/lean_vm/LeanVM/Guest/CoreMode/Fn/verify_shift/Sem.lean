@@ -16,6 +16,8 @@ import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.Memory.Straight
 import LeanVM.Guest.StmtsAppend
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_shift_loop0»
 
 /-!
 # `verify_shift_loop0`: the stream words of the rounds still to run
@@ -35,21 +37,21 @@ open LeanVM.Guest.CoreMode.Own.shift_round (CurWords srSem)
 @[expose] public section
 
 /-- The loop's body before its tail call. -/
-noncomputable def vlA : List Stmt := (Fn.«verify_shift_loop0».core).body.take 12
+noncomputable def vlA : List Stmt := (Fn.«verify_shift_loop0».core).body.take (pos% «verify_shift_loop0» "s2#4+1")
 
 /-- The tail call's arguments. -/
 def vlTail : List V := [.n 16, .n 1, .n 2, .n 3, .n 4, .n 5]
 
 theorem vl_body : (Fn.«verify_shift_loop0».core).body =
-    (vlA ++ [Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail]) ⧺ [.ret []] := rfl
+    (vlA ++ [Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail]) ⧺ [.ret []] := rfl
 
-theorem vl_straight : (vlA ++ [Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail]).all Stmt.straight = true := by
+theorem vl_straight : (vlA ++ [Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail]).all Stmt.straight = true := by
   decide +kernel
 
 /-- Its statements before the tail: atoms but one call of `shift_round`. -/
 theorem vlA_calls : vlA.all (fun s ↦ match s with
     | .atom _ => true
-    | .call f args rets => f == fn_idx% «shift_round» && args == [.n 9, .n 11, .n 4, .n 0, .n 5] && rets.isEmpty
+    | .call f args rets => f == fn_idx% «shift_round» && args == [.n (val% «verify_shift_loop0» "s0#3"), .n (val% «verify_shift_loop0» "s0#5"), .n (val% «verify_shift_loop0» "rho"), .n (val% «verify_shift_loop0» "xk"), .n (val% «verify_shift_loop0» "tabs")] && rets.isEmpty
     | _ => false) = true := by decide +kernel
 
 /-- The atoms of the loop's body before its tail call. -/
@@ -75,9 +77,9 @@ theorem semOf_sr' : FnReg.semOf (fn_idx% «shift_round») = some srSem :=
 /-- **The loop's path's calls**: `shift_round` on its record, or its tail call, taken. -/
 theorem vl_call {σ : Val} {g : FnId} {args rets : List V}
     (he : Ev.call g args rets ∈ vlA.flatMap (slEvs σ) ++
-      slEvs σ (Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail)) :
-    (g = fn_idx% «shift_round» ∧ args = [.n 9, .n 11, .n 4, .n 0, .n 5] ∧ rets = []) ∨
-      (g = fn_idx% «verify_shift_loop0» ∧ args = vlTail ∧ rets = [] ∧ σ (.n 14) ≠ 0) := by
+      slEvs σ (Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail)) :
+    (g = fn_idx% «shift_round» ∧ args = [.n (val% «verify_shift_loop0» "s0#3"), .n (val% «verify_shift_loop0» "s0#5"), .n (val% «verify_shift_loop0» "rho"), .n (val% «verify_shift_loop0» "xk"), .n (val% «verify_shift_loop0» "tabs")] ∧ rets = []) ∨
+      (g = fn_idx% «verify_shift_loop0» ∧ args = vlTail ∧ rets = [] ∧ σ (.n (val% «verify_shift_loop0» "s2#2")) ≠ 0) := by
   rcases List.mem_append.mp he with he | he
   · obtain ⟨s, hs, hes⟩ := List.mem_flatMap.mp he
     have hc := List.all_eq_true.mp vlA_calls s hs
@@ -93,7 +95,7 @@ theorem vl_call {σ : Val} {g : FnId} {args rets : List V}
     rcases List.mem_cons.mp he with he | he
     · cases he
     · rw [List.mem_singleton] at he
-      by_cases h14 : σ (.n 14) = 0
+      by_cases h14 : σ (.n (val% «verify_shift_loop0» "s2#2")) = 0
       · simp only [h14, ↓reduceIte, reduceCtorEq] at he
       · simp only [h14, ↓reduceIte, Ev.call.injEq] at he
         exact .inr ⟨he.1, he.2.1, he.2.2, h14⟩
@@ -104,35 +106,35 @@ theorem vshLoop_semFnOk : SemFnOk (fn_idx% «verify_shift_loop0», (fun _ ↦ fa
   have e : Cf.fn = Fn.«verify_shift_loop0».core := (Option.some.inj (vl_find.symm.trans hfind)).symm
   have hid : Cf.fn.id = fn_idx% «verify_shift_loop0» := Program.id_of_find? hfind
   have hw : walk σ' Cf.fn.body = .ret ((vlA ++
-      [Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ')) [] := by
+      [Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ')) [] := by
     rw [e, vl_body]; exact walk_straight σ' [] _ vl_straight
   have hS : Cf.sm Cf.fn.id = some vshLoopSem := by rw [hsm, hid]; exact semOf_vl
   have hSr : Cf.sm (fn_idx% «shift_round») = some srSem := by rw [hsm]; exact semOf_sr'
-  have hev : ∀ {es : List Ev}, (vlA ++ [Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ') =
+  have hev : ∀ {es : List Ev}, (vlA ++ [Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ') =
       es → ∀ e ∈ es, e.Holds (rdOf r.img) σ' := fun h e he ↦ hB.holds _ _ hw e (h ▸ he)
   -- the atoms' values
   have hat : ∀ a, a ∈ vlAtoms → a.Holds (rdOf r.img) σ' := fun a ha ↦
     hev rfl (.atom a) (List.mem_flatMap.mpr ⟨_, List.mem_append_left _ (mem_vlA ha), by
       rw [slEvs]; exact List.mem_singleton_self _⟩)
-  have e6 : σ' (.n 6) = σ' (.n 0) * σ' (.n 0) := hat (.mul (.n 6) (.n 0) (.n 0)) (by decide +kernel)
-  have e7 : σ' (.n 7) = σ' (.n 6) * σ' (.n 0) := hat (.mul (.n 7) (.n 6) (.n 0)) (by decide +kernel)
-  have e8 : σ' (.n 8) = σ' (.n 7) * σ' (.n 7) := hat (.mul (.n 8) (.n 7) (.n 7)) (by decide +kernel)
-  have e9 : σ' (.n 9) = σ' (.n 2) * σ' (.n 8) := hat (.mul (.n 9) (.n 2) (.n 8)) (by decide +kernel)
-  have e12 : σ' (.n 12) = word 2 0 := hat (.const (.n 12) (word 2 0)) (by decide +kernel)
-  have e13 : σ' (.n 13) = σ' (.n 0) * σ' (.n 12) := hat (.mul (.n 13) (.n 0) (.n 12)) (by decide +kernel)
-  have e14 : σ' (.n 14) = σ' (.n 13) + σ' (.n 1) := hat (.add (.n 14) (.n 13) (.n 1)) (by decide +kernel)
-  have e15 : σ' (.n 15) = word 2 0 := hat (.const (.n 15) (word 2 0)) (by decide +kernel)
-  have e16 : σ' (.n 16) = σ' (.n 0) * σ' (.n 15) := hat (.mul (.n 16) (.n 0) (.n 15)) (by decide +kernel)
+  have e6 : σ' (.n (val% «verify_shift_loop0» "s0#0")) = σ' (.n (val% «verify_shift_loop0» "xk")) * σ' (.n (val% «verify_shift_loop0» "xk")) := hat (.mul (.n (val% «verify_shift_loop0» "s0#0")) (.n (val% «verify_shift_loop0» "xk")) (.n (val% «verify_shift_loop0» "xk"))) (by decide +kernel)
+  have e7 : σ' (.n (val% «verify_shift_loop0» "s0#1")) = σ' (.n (val% «verify_shift_loop0» "s0#0")) * σ' (.n (val% «verify_shift_loop0» "xk")) := hat (.mul (.n (val% «verify_shift_loop0» "s0#1")) (.n (val% «verify_shift_loop0» "s0#0")) (.n (val% «verify_shift_loop0» "xk"))) (by decide +kernel)
+  have e8 : σ' (.n (val% «verify_shift_loop0» "s0#2")) = σ' (.n (val% «verify_shift_loop0» "s0#1")) * σ' (.n (val% «verify_shift_loop0» "s0#1")) := hat (.mul (.n (val% «verify_shift_loop0» "s0#2")) (.n (val% «verify_shift_loop0» "s0#1")) (.n (val% «verify_shift_loop0» "s0#1"))) (by decide +kernel)
+  have e9 : σ' (.n (val% «verify_shift_loop0» "s0#3")) = σ' (.n (val% «verify_shift_loop0» "rounds")) * σ' (.n (val% «verify_shift_loop0» "s0#2")) := hat (.mul (.n (val% «verify_shift_loop0» "s0#3")) (.n (val% «verify_shift_loop0» "rounds")) (.n (val% «verify_shift_loop0» "s0#2"))) (by decide +kernel)
+  have e12 : σ' (.n (val% «verify_shift_loop0» "s2#0")) = word 2 0 := hat (.const (.n (val% «verify_shift_loop0» "s2#0")) (word 2 0)) (by decide +kernel)
+  have e13 : σ' (.n (val% «verify_shift_loop0» "s2#1")) = σ' (.n (val% «verify_shift_loop0» "xk")) * σ' (.n (val% «verify_shift_loop0» "s2#0")) := hat (.mul (.n (val% «verify_shift_loop0» "s2#1")) (.n (val% «verify_shift_loop0» "xk")) (.n (val% «verify_shift_loop0» "s2#0"))) (by decide +kernel)
+  have e14 : σ' (.n (val% «verify_shift_loop0» "s2#2")) = σ' (.n (val% «verify_shift_loop0» "s2#1")) + σ' (.n (val% «verify_shift_loop0» "bound")) := hat (.add (.n (val% «verify_shift_loop0» "s2#2")) (.n (val% «verify_shift_loop0» "s2#1")) (.n (val% «verify_shift_loop0» "bound"))) (by decide +kernel)
+  have e15 : σ' (.n (val% «verify_shift_loop0» "s2#3")) = word 2 0 := hat (.const (.n (val% «verify_shift_loop0» "s2#3")) (word 2 0)) (by decide +kernel)
+  have e16 : σ' (.n (val% «verify_shift_loop0» "s2#4")) = σ' (.n (val% «verify_shift_loop0» "xk")) * σ' (.n (val% «verify_shift_loop0» "s2#3")) := hat (.mul (.n (val% «verify_shift_loop0» "s2#4")) (.n (val% «verify_shift_loop0» "xk")) (.n (val% «verify_shift_loop0» "s2#3"))) (by decide +kernel)
   have hps : Cf.fn.params.map σ' =
-      [σ' (.n 0), σ' (.n 1), σ' (.n 2), σ' (.n 3), σ' (.n 4), σ' (.n 5)] := by rw [e]; rfl
+      [σ' (.n (val% «verify_shift_loop0» "xk")), σ' (.n (val% «verify_shift_loop0» "bound")), σ' (.n (val% «verify_shift_loop0» "rounds")), σ' (.n (val% «verify_shift_loop0» "chi")), σ' (.n (val% «verify_shift_loop0» "rho")), σ' (.n (val% «verify_shift_loop0» "tabs"))] := by rw [e]; rfl
   have hcall : ∀ {pre es : List Ev} {g : FnId} {args rets : List V},
-      (vlA ++ [Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ') =
+      (vlA ++ [Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ') =
         pre ++ Ev.call g args rets :: es →
-      (g = fn_idx% «shift_round» ∧ args = [.n 9, .n 11, .n 4, .n 0, .n 5] ∧ rets = []) ∨
-        (g = fn_idx% «verify_shift_loop0» ∧ args = vlTail ∧ rets = [] ∧ σ' (.n 14) ≠ 0) :=
+      (g = fn_idx% «shift_round» ∧ args = [.n (val% «verify_shift_loop0» "s0#3"), .n (val% «verify_shift_loop0» "s0#5"), .n (val% «verify_shift_loop0» "rho"), .n (val% «verify_shift_loop0» "xk"), .n (val% «verify_shift_loop0» "tabs")] ∧ rets = []) ∨
+        (g = fn_idx% «verify_shift_loop0» ∧ args = vlTail ∧ rets = [] ∧ σ' (.n (val% «verify_shift_loop0» "s2#2")) ≠ 0) :=
     fun {pre es g args rets} h ↦ vl_call (by
       have hm : Ev.call g args rets ∈
-          (vlA ++ [Stmt.callIf (.n 14) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ') := by
+          (vlA ++ [Stmt.callIf (.n (val% «verify_shift_loop0» "s2#2")) fn_idx% «verify_shift_loop0» vlTail]).flatMap (slEvs σ') := by
         rw [h]; exact List.mem_append_right _ List.mem_cons_self
       simpa only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil] using hm)
   refine
@@ -154,10 +156,10 @@ theorem vshLoop_semFnOk : SemFnOk (fn_idx% «verify_shift_loop0», (fun _ ↦ fa
       subst h
       refine ⟨rfl, rfl, fun y hy ↦ .inr (.inl ⟨vshLoopSem, hS, 0, fun i hi ↦ absurd hi (Nat.not_lt_zero _), ?_⟩)⟩
       rw [hps]
-      have h9 : σ' (.n 9) = σ' (.n 2) * (σ' (.n 0) * gen ^ 0) ^ guest_const% SHIFT_SLOTS := by
+      have h9 : σ' (.n (val% «verify_shift_loop0» "s0#3")) = σ' (.n (val% «verify_shift_loop0» "rounds")) * (σ' (.n (val% «verify_shift_loop0» "xk")) * gen ^ 0) ^ guest_const% SHIFT_SLOTS := by
         rw [e9, e8, e7, e6, pow_zero, mul_one]
         ring
-      change CurWords _ (σ' (.n 2) * (σ' (.n 0) * gen ^ 0) ^ guest_const% SHIFT_SLOTS) y
+      change CurWords _ (σ' (.n (val% «verify_shift_loop0» "rounds")) * (σ' (.n (val% «verify_shift_loop0» "xk")) * gen ^ 0) ^ guest_const% SHIFT_SLOTS) y
       rw [← h9]
       exact hy
     · exact absurd hid (fun h ↦ hne h.symm)
@@ -167,7 +169,7 @@ theorem vshLoop_semFnOk : SemFnOk (fn_idx% «verify_shift_loop0», (fun _ ↦ fa
     · rw [hid] at hg; exact absurd hg (by decide)
     · rw [hS, Option.some.injEq] at h
       subst h
-      have hg16 : σ' (.n 16) = σ' (.n 0) * gen := by rw [e16, e15, B1.word_gen]
+      have hg16 : σ' (.n (val% «verify_shift_loop0» "s2#4")) = σ' (.n (val% «verify_shift_loop0» "xk")) * gen := by rw [e16, e15, B1.word_gen]
       refine ⟨rfl, rfl, fun y hy ↦ .inr (.inl (.inl ⟨vshLoopSem, hS, ?_⟩))⟩
       obtain ⟨j, hj, hc⟩ := hy
       rw [hps]
@@ -175,20 +177,20 @@ theorem vshLoop_semFnOk : SemFnOk (fn_idx% «verify_shift_loop0», (fun _ ↦ fa
       · rcases i with _ | i
         · intro he
           apply h14
-          change σ' (.n 0) * gen ^ (0 + 1) = σ' (.n 1) at he
+          change σ' (.n (val% «verify_shift_loop0» "xk")) * gen ^ (0 + 1) = σ' (.n (val% «verify_shift_loop0» "bound")) at he
           rw [e14, e13, e12, B1.word_gen, ← he, zero_add, pow_one]
           exact Value.e_add_self _
         · have := hj i (by omega)
-          change σ' (.n 16) * gen ^ (i + 1) ≠ σ' (.n 1) at this
+          change σ' (.n (val% «verify_shift_loop0» "s2#4")) * gen ^ (i + 1) ≠ σ' (.n (val% «verify_shift_loop0» "bound")) at this
           rw [hg16] at this
-          change σ' (.n 0) * gen ^ (i + 1 + 1) ≠ σ' (.n 1)
+          change σ' (.n (val% «verify_shift_loop0» "xk")) * gen ^ (i + 1 + 1) ≠ σ' (.n (val% «verify_shift_loop0» "bound"))
           intro he
           apply this
           rw [← he]
           ring
-      · have hx : σ' (.n 16) * gen ^ j = σ' (.n 0) * gen ^ (j + 1) := by rw [hg16]; ring
-        change CurWords _ (σ' (.n 2) * (σ' (.n 16) * gen ^ j) ^ guest_const% SHIFT_SLOTS) y at hc
-        change CurWords _ (σ' (.n 2) * (σ' (.n 0) * gen ^ (j + 1)) ^ guest_const% SHIFT_SLOTS) y
+      · have hx : σ' (.n (val% «verify_shift_loop0» "s2#4")) * gen ^ j = σ' (.n (val% «verify_shift_loop0» "xk")) * gen ^ (j + 1) := by rw [hg16]; ring
+        change CurWords _ (σ' (.n (val% «verify_shift_loop0» "rounds")) * (σ' (.n (val% «verify_shift_loop0» "s2#4")) * gen ^ j) ^ guest_const% SHIFT_SLOTS) y at hc
+        change CurWords _ (σ' (.n (val% «verify_shift_loop0» "rounds")) * (σ' (.n (val% «verify_shift_loop0» "xk")) * gen ^ (j + 1)) ^ guest_const% SHIFT_SLOTS) y
         rwa [← hx]
   · rw [hS, Option.some.injEq] at h
     subst h

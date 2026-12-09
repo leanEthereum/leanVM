@@ -29,6 +29,7 @@ import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Fs.TailRoundP
 import Clean.Circuit.Explicit
+import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 /-!
 # The table sumcheck's loops
@@ -99,15 +100,15 @@ theorem l10_next {x N rounds tabs rkb cprod cur : E} {rets : List E} {j : ℕ}
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hpar
     rw [hb, Tables.l10Body, holdsList_append, holdsList_atoms Tables.l10_atoms] at hbody
     have A : ∀ a, Stmt.atom a ∈ Tables.l10Atoms → a.Holds rd σ := hbody.1
-    have m6 := A (.mul (.n 6) (.n 0) (.n 0)) (by simp [Tables.l10Atoms])
-    have m7 := A (.mul (.n 7) (.n 6) (.n 0)) (by simp [Tables.l10Atoms])
-    have m8 := A (.mul (.n 8) (.n 2) (.n 7)) (by simp [Tables.l10Atoms])
-    have l9 := A (.load (.n 9) (.n 8) 1) (by simp [Tables.l10Atoms])
-    have c36 := A (.const (.n 36) (word 8 0)) (by simp [Tables.l10Atoms])
-    have m37 := A (.mul (.n 37) (.n 9) (.n 36)) (by simp [Tables.l10Atoms])
-    have l37 := A (.load (.n 37) (.n 8) 4) (by simp [Tables.l10Atoms])
+    have m6 := A (.mul (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk")) (.n (val% «verify_tables_loop0» "xk"))) (by simp [Tables.l10Atoms])
+    have m7 := A (.mul (.n (val% «verify_tables_loop0» "rd~1")) (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk"))) (by simp [Tables.l10Atoms])
+    have m8 := A (.mul (.n (val% «verify_tables_loop0» "rd")) (.n (val% «verify_tables_loop0» "zc_rounds")) (.n (val% «verify_tables_loop0» "rd~1"))) (by simp [Tables.l10Atoms])
+    have l9 := A (.load (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "rd")) 1) (by simp [Tables.l10Atoms])
+    have c36 := A (.const (.n (val% «verify_tables_loop0» "s4#0")) (word 8 0)) (by simp [Tables.l10Atoms])
+    have m37 := A (.mul (.n (val% «verify_tables_loop0» "s4#1")) (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "s4#0"))) (by simp [Tables.l10Atoms])
+    have l37 := A (.load (.n (val% «verify_tables_loop0» "s4#1")) (.n (val% «verify_tables_loop0» "rd")) 4) (by simp [Tables.l10Atoms])
     simp only [Atom.Holds] at m6 m7 m8 l9 c36 m37 l37
-    have e8 : σ (.n 8) = σ (.n 2) * σ (.n 0) ^ 3 := by rw [m8, m7, m6]; ring
+    have e8 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "xk")) ^ 3 := by rw [m8, m7, m6]; ring
     rw [e8] at l9 l37
     obtain rfl := LeanVM.Guest.B1.loadHolds_unique l9 h0
     rw [m37, c36, LeanVM.Guest.B1.word_eight] at l37

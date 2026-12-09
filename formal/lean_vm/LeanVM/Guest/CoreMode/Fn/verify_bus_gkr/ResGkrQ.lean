@@ -39,9 +39,9 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `verify_bus_gkr`'s cursors
 
-`VbgQ J`: at an instance of `verify_bus_gkr`, its cursor is `stream·g^14`. `vbgQ_all`: its only caller
+`VbgQ J`: at an instance of `verify_bus_gkr`, its cursor is `stream·g^13` (`vbgCurOff`). `vbgQ_all`: its only caller
 is `verify_sub` (`Res.termCallers_all`), at `vbgArgsV` (`vs_vbg_sites`), whose front puts the cursor
-`14` words past the stream (`VerifySub.vs_front`, on the table reader `Ref.rdT`).
+`13` words past the stream (`VerifySub.vs_front`, on the table reader `Ref.rdT`).
 
 The radix-four layers' slots (the slot of binary layer `L` in `layers`, `LAYER_SLOTS = 6` words, field `1`
 its cursor), each cursor `stream·g^q` with `q ≤ 28 + 140 j` at radix-four layer `j`:
@@ -69,9 +69,12 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- **`verify_bus_gkr`'s cursor**: `14` words into its stream. -/
+/-- `verify_bus_gkr`'s cursor's words into its stream. -/
+abbrev vbgCurOff : ℕ := 13
+
+/-- **`verify_bus_gkr`'s cursor**: `vbgCurOff` words into its stream. -/
 def VbgQ (J : Inst) : Prop :=
-  ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ 14
+  ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ vbgCurOff
 
 /-- `verify_bus_gkr`'s call arguments in `verify_sub`. -/
 def vbgArgsV : List V := [val% «verify_sub» "s51.i0:squeeze.s0.i0:fs_perm.s0#0[2]", val% «verify_sub» "cursor@1", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "s52#4", val% «verify_sub» "stream"].map .n
@@ -118,12 +121,12 @@ theorem vsSizesT_noRet : Stmt.noRetList VerifySub.vsSizesT = true := by decide +
 
 theorem vsOodT_noRet : Stmt.noRetList VerifySub.vsOodT = true := by decide +kernel
 
-/-- **`verify_sub` passes its bus GKR a cursor `14` words into its stream**, at any reader: the out-of-domain
+/-- **`verify_sub` passes its bus GKR a cursor `13` words into its stream**, at any reader: the out-of-domain
 sample's `opening_message` (one word and the bus grind's nonce) returns the cursor `2` words past its own,
-`12` words into the stream. -/
+`11` words into the stream. -/
 theorem vs_vbgCur {C : CallRel} {rd : Reader} {σ : Val} (hC : CallRel.Le C (coreProgram.Rel rd))
     {rets : List E} (hb : Stmt.HoldsList C rd σ VerifySub.vsT False (fun rs ↦ rs = rets)) :
-    σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "stream")) * gen ^ 14 := by
+    σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "stream")) * gen ^ vbgCurOff := by
   rw [VerifySub.vsT_split] at hb
   rw [holdsList_append] at hb
   obtain ⟨-, hb⟩ := (holdsList_noRet _ VerifySub.vsHeadT_noRet _ _).1 hb
@@ -146,13 +149,12 @@ theorem vs_vbgCur {C : CallRel} {rd : Reader} {σ : Val} (hC : CallRel.Le C (cor
   obtain ⟨-, -, -, hO⟩ := (holds_gcInlineOT _ _ _ _ _ _ _).1 hO
   simp only [Stmt.HoldsList, Stmt.Holds, VerifySub.vsAlloc, VerifySub.vsConst, VerifySub.vsMul,
     VerifySub.vsCall, Atom.Holds, List.map_cons, List.map_nil] at hO
-  obtain ⟨-, -, -, e312, m313, hom, -⟩ := hO
+  obtain ⟨-, -, -, eW, mC, hom, -⟩ := hO
   obtain ⟨xs, -, -, -, nn, -, c, d, t', -, hrets⟩ :=
     (opening_message_holds (1, 1) (by decide) rd _ _).1 (hC _ _ _ hom)
   simp only [List.cons.injEq, and_true] at hrets
-  obtain ⟨-, -, -, h317⟩ := hrets
-  show σ (.n 317) = σ (.n 13) * gen ^ 14
-  rw [h317, m313, e312, VerifySub.word_g12, mul_assoc, ← pow_add]
+  obtain ⟨-, -, -, hcur⟩ := hrets
+  rw [hcur, mC, eW, VerifySub.word_g11, mul_assoc, ← pow_add]
 
 /-! ## Down from `verify_sub` -/
 
@@ -242,8 +244,8 @@ theorem glsQ_step (hr : r.Ok) :
     have hsd : d % 2 = sel := gen_pow_inj (by omega) (by omega) hx
     subst hsd hso
     have e5 := vbgQ_all hr I hI σI bufsI kidsI hIt
-    refine ⟨(d - 1) / 8, ((d - 1) / 2) % 4, 14 + (if d % 2 = 0 then 14 else 8), by rw [p3, e400], by omega,
-      by rw [p4, e402], Nat.mod_lt _ (by norm_num), by rw [p5, e169], ?_, by split <;> omega⟩
+    refine ⟨(d - 1) / 8, ((d - 1) / 2) % 4, vbgCurOff + (if d % 2 = 0 then 14 else 8), by rw [p3, e400], by omega,
+      by rw [p4, e402], Nat.mod_lt _ (by norm_num), by rw [p5, e169], ?_, by unfold vbgCurOff; split <;> omega⟩
     rw [p0, p8, pow_add, ← mul_assoc, ← e5]
     exact hroot
   · exfalso
