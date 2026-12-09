@@ -290,10 +290,16 @@ lean_da() {
 # without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build writes `elf`'s
 # modules too, so with both projects `lean_sig_asm` builds `elf` first and replays both after its own build.
 replay() { bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"; }
+# The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
+# loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
+modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
 elf() {
   no_escapes elf
   lakefiles
   build elf '(Elf|RustcIngest)'
+  axioms elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
+    NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
+  axioms elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
   if ! wants lean_sig_asm; then replay elf; fi
 }
 
@@ -328,9 +334,22 @@ lean_sig_asm() {
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
-  axioms lean_sig_asm NativeRustcX64 NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table \
+  axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
+    'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
+    NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
+    NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
+    NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+    NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
+    NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
+    NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
+    NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
+    NativeRustcX64.callees_keepZmmsDf \
     NativeRustcX64.XmssVerifier.verify_correct NativeRustcX64.XmssVerifier.verify_confined
-  axioms lean_sig_asm NativeRustcArm NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table \
+  axioms lean_sig_asm "NativeRustcArm $(modules_in lean_sig_asm X64 Native NativeRustc NativeRustcArm)" \
+    'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
+    NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
+    NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
+    NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
     NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
@@ -448,7 +467,7 @@ vectors() {
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # leanSPHINCS's key generation and signing are run by hand (lean_sphincs' `lake exe signature-kat`)
-  bg "leanvm: EthLib's vectors, the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
+  bg "leanvm: the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff

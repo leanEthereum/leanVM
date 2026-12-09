@@ -44,24 +44,28 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
   decide_eq_decide.2 Iff.rfl
 
 open LeanVM.Semantics in
-/-- The Keccak relation: each cell past those written, or the permuted state's. -/
-theorem decideKeccakCells (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E) (outOdd : Bool)
-    (outCells : KeccakOutputCells)
-    {inst : Decidable (KeccakCellsRelation input inOdd output outOdd outCells)} :
-    @decide (KeccakCellsRelation input inOdd output outOdd outCells) inst =
-      decide (∀ c : Fin 13, outCells.cellCount ≤ c.val ∨
-          output c = cellsOfState (keccakF1600 (stateOfCells input inOdd)) outOdd c) :=
+/-- The Keccak relation: each cell past those written, or the written cells'. -/
+theorem decideKeccakCells (input output : Fin 13 → E) (mode : KeccakMode)
+    {inst : Decidable (KeccakCellsRelation input output mode)} :
+    @decide (KeccakCellsRelation input output mode) inst =
+      decide (∀ c : Fin 13, mode.cellCount ≤ c.val ∨ output c = keccakWrittenCells mode input c) :=
   decide_eq_decide.2 (forall_congr' fun _ ↦ by rw [imp_iff_not_or, Nat.not_lt])
 
 open LeanVM.Semantics LeanVM.Arithmetization in
-/-- `KECCAK`'s output flags by cases on the cells written (the derived equality of
+/-- `KECCAK`'s flag word by cases on the mode, its bits' sum (the derived equality of
 `KeccakOutputCells` has no machine encoding). -/
-theorem keccakOutputFlagsCases (outCells : KeccakOutputCells) :
-    keccakOutputFlags outCells = match outCells with
-      | .one => (layoutFlagWord false, layoutFlagWord false)
-      | .two => (layoutFlagWord true, layoutFlagWord false)
-      | .all => (layoutFlagWord true, layoutFlagWord true) := by
-  cases outCells <;> rfl
+theorem keccakFlagWordCases (mode : KeccakMode) :
+    keccakFlagWord mode = K.ofBits (match mode with
+      | .cells i o n => (if i then 1 else 0) + (if o then 2 else 0) +
+          (match n with | .one => 0 | .two => 4 | .all => 12)
+      | .window i wd w => (if i then 1 else 0) + 4 + (if wd then 8 else 0) + 2 ^ (5 + w.k.val) +
+          (if w.pad then 8192 else 0)
+      | .place wd w => 20 + (if wd then 8 else 0) + 2 ^ (5 + w.k.val) +
+          (if w.pad then 8192 else 0)) := by
+  cases mode with
+  | cells i o n => cases i <;> cases o <;> cases n <;> rfl
+  | window i wd w => rcases w with k | k <;> cases i <;> cases wd <;> fin_cases k <;> rfl
+  | place wd w => rcases w with k | k <;> cases wd <;> fin_cases k <;> rfl
 
 /-- `kToNat`: the word's number. -/
 theorem kToNatLane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl
@@ -73,26 +77,39 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := rfl
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [13, 13, 7, 14, 14, 92] := rfl
+theorem tableWidthsLit : tableWidths = [13, 13, 7, 14, 14, 156] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem globalColumnBasesLit : globalColumnBases = [5, 18, 31, 38, 52, 66] := rfl
+theorem globalColumnBasesLit : globalColumnBases = [5, 18, 31, 38, 52, 66] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem keccakOutputColumnsLit : keccakOutputColumns = (List.range 25).map (106 + ·) := rfl
+theorem keccakOutputColumnsLit : keccakOutputColumns = (List.range 79).map (116 + ·) := by
+  decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) :
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logBytecode,
-          tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (92, 5)].flatMap fun p ↦
-          List.replicate p.1 (tableLogHeights.getD p.2 0) := rfl
+          tableLogHeights.getD opKeccak 0 + 5] ++
+        [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (156, 5)].flatMap fun p ↦
+          List.replicate p.1 (tableLogHeights.getD p.2 0) := by
+  have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
+      (tables.map fun t ↦ (t.width, t.opcode)).flatMap
+        fun p ↦ List.replicate p.1 (tableLogHeights.getD p.2 0) := by
+    rw [List.flatMap_map]
+  unfold columnKappas
+  rw [e, show tables.map (fun t ↦ (t.width, t.opcode)) =
+      [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (156, 5)] by decide +kernel]
+  rfl
 
 open LeanVM.Protocol.Verifier in
 theorem keccakSlotOfLit (l : ℕ) : keccakSlotOf l =
-    if 15 ≤ l ∧ l < 15 + 25 then some (l - 15)
-    else ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l).map (50 + ·) := rfl
+    if 25 ≤ l ∧ l < 25 + 25 then some (l - 25)
+    else ([0, 1, 2, 3, 4, 5, 6].idxOf? l).map (25 + ·) := by
+  unfold keccakSlotOf
+  rw [show keccakIn = 25 by decide +kernel,
+    show keccakCommitted.take qkeccakSpare = [0, 1, 2, 3, 4, 5, 6] by decide +kernel]
+  rfl
 
 open LeanVM.Semantics in
 /-- The opcodes' bus codes `g^0, …, g^5` as words. -/

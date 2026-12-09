@@ -169,7 +169,8 @@ def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K
           (AbstractInteraction.eval (p.1.environment p.2)),
         i.channel.name = MemPull.name → i.mult = 1 →
           i.msg ∈ (f p).real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ∧
-      ((∃ ins, (f p).e = busEntry ins) → ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1) ∧
+      (p.1.component.operations.ConstraintsHold (p.1.environment p.2) →
+        ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1) ∧
       (∀ a ∈ p.1.component.operations.interactions, ChannelOk a.channel) ∧
       (p.1.component.CircuitAssumptions (p.1.environment p.2) →
         p.1.component.operations.ConstraintsHold (p.1.environment p.2) →

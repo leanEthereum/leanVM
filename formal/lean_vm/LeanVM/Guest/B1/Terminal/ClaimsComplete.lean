@@ -129,51 +129,48 @@ theorem zrT_complete (hS : StoresAtPi S) {ch kr sel lr r acc n : ℕ} (hch' : ch
 theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV 4 < r) (hkr : kr < r)
     (hlr : lr < r) (hr : 26 < r) (hg : ∀ t ∈ qT s kr lr r acc, GoodS rd S w σ t)
     (ekr : σ (.n kr) = gen ^ n)
-    (hslot : ∀ k < 6, ∀ t, (t = 24 ∨ t = 25) →
+    (hslot : ∀ k < 5, ∀ t, (t = 24 ∨ t = 25) →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k)
     (hch : ∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0 v) (ach : AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0) :
     (∀ t ∈ qT s kr lr r acc, Fwd.SHolds C rd σ t) ∧
       ∀ q ∈ (qT s kr lr r acc).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2 := by
   have m : ∀ t, t ∈ qT s kr lr r acc → GoodS rd S w σ t := hg
   simp only [qT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at m
-  obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15, g16, g17⟩ := m
+  obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15⟩ := m
   obtain ⟨CH, hch⟩ := hch
-  have hsp : ∀ k < 6, slotPt s k = 24 ∨ slotPt s k = 25 := fun k _ => by
+  have hsp : ∀ k < 5, slotPt s k = 24 ∨ slotPt s k = 25 := fun k _ => by
     unfold slotPt; split <;> simp
-  have ls : ∀ k < 6, ∀ d, GoodS rd S w σ (.atom (.load (.n d) (.n (slotPt s k)) k)) →
+  have ls : ∀ k < 5, ∀ d, GoodS rd S w σ (.atom (.load (.n d) (.n (slotPt s k)) k)) →
       (Atom.load (.n d) (.n (slotPt s k)) k).Holds rd σ := fun k hk d g => by
     obtain ⟨v, hv⟩ := (hslot k hk _ (hsp k hk)).1
     exact (good_load_eq hS (n_ne_26 (by rcases hsp k hk with h | h <;> rw [h] <;> decide)) g hv).2
-  have e11 := goodS_mul g11 (by omega) (by omega)
-  rw [ekr] at e11
-  rw [← e11] at hch ach
-  obtain ⟨-, l12⟩ := good_load_eq hS (n_ne_26 (by omega)) g12 hch
+  have e9 := goodS_mul g9 (by omega) (by omega)
+  rw [ekr] at e9
+  rw [← e9] at hch ach
+  obtain ⟨-, l10⟩ := good_load_eq hS (n_ne_26 (by omega)) g10 hch
   refine ⟨fun t ht => ?_, fun q hq => ?_⟩
   · simp only [qT, List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl
-    · exact ls 5 (by decide) _ g0
-    · exact ls 4 (by decide) _ g1
+      rfl | rfl | rfl
+    · exact ls 4 (by decide) _ g0
+    · exact ls 3 (by decide) _ g1
     · exact goodS_mul g2 (by omega) (by omega)
-    · exact ls 3 (by decide) _ g3
+    · exact ls 2 (by decide) _ g3
     · exact goodS_mul g4 (by omega) (by omega)
-    · exact ls 2 (by decide) _ g5
+    · exact ls 1 (by decide) _ g5
     · exact goodS_mul g6 (by omega) (by omega)
-    · exact ls 1 (by decide) _ g7
+    · exact ls 0 (by decide) _ g7
     · exact goodS_mul g8 (by omega) (by omega)
-    · exact ls 0 (by decide) _ g9
-    · exact goodS_mul g10 (by omega) (by omega)
-    · exact (by rw [e11, ekr] : σ (.n (r + 11)) = σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * σ (.n kr))
-    · exact l12
+    · exact (by rw [e9, ekr] : σ (.n (r + 9)) = σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * σ (.n kr))
+    · exact l10
+    · exact goodS_mul g11 (by omega) (by omega)
+    · exact goodS_mul g12 (by omega) (by omega)
     · exact goodS_mul g13 (by omega) (by omega)
-    · exact goodS_mul g14 (by omega) (by omega)
+    · exact good_add g14
     · exact goodS_mul g15 (by omega) (by omega)
-    · exact good_add g16
-    · exact goodS_mul g17 (by omega) (by omega)
   · simp only [qT, List.filterMap_cons, Stmt.loadS, List.filterMap_nil, List.mem_cons,
       List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact (hslot 5 (by decide) _ (hsp 5 (by decide))).2
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
     · exact (hslot 4 (by decide) _ (hsp 4 (by decide))).2
     · exact (hslot 3 (by decide) _ (hsp 3 (by decide))).2
     · exact (hslot 2 (by decide) _ (hsp 2 (by decide))).2
@@ -210,9 +207,9 @@ def ClaimIn (rd : Reader) (σ : Val) (R : ℕ → Prop) (e : ℕ → ℕ) (j : �
       AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ cLow e j) 0
   | _ => True
 
-theorem termCol_lt_all : ∀ j < 159, termCol j < Tables.nCommittedCols := by decide +kernel
+theorem termCol_lt_all : ∀ j < 177, termCol j < Tables.nCommittedCols := by decide +kernel
 
-theorem termCol_lt {j : ℕ} (hj : j < 159) : termCol j < Tables.nCommittedCols := termCol_lt_all j hj
+theorem termCol_lt {j : ℕ} (hj : j < 177) : termCol j < Tables.nCommittedCols := termCol_lt_all j hj
 
 theorem selV_lt_all : ∀ c < Tables.nCommittedCols, selV c < claimsStart := by decide +kernel
 
@@ -221,9 +218,9 @@ theorem selV_lt {c : ℕ} (hc : c < Tables.nCommittedCols) : selV c < claimsStar
 /-- **The claims' blocks, completely.** -/
 theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i)
-    (hslot : ∀ k < 6, ∀ t, (t = 24 ∨ t = 25) →
+    (hslot : ∀ k < 5, ∀ t, (t = 24 ∨ t = 25) →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k) :
-    ∀ (js : List ℕ) (r acc lr : ℕ), claimsStart ≤ r → acc < r → lr < r → (∀ j ∈ js, j < 159) →
+    ∀ (js : List ℕ) (r acc lr : ℕ), claimsStart ≤ r → acc < r → lr < r → (∀ j ∈ js, j < 177) →
       (∀ j ∈ js, ClaimIn rd σ R e j) →
       (∀ s ∈ (claimsT js r acc lr).1, GoodS rd S w σ s) →
       (∀ s ∈ (claimsT js r acc lr).1, Fwd.SHolds C rd σ s) ∧
@@ -232,7 +229,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     ⟨fun s hs => by simp [claimsT] at hs, fun q hq => by simp [claimsT] at hq⟩
   | j :: js, r, acc, lr, hr, hacc, hlr, hjs, hin, hg => by
     have hj := hjs j List.mem_cons_self
-    have hjs' : ∀ j' ∈ js, j' < 159 := fun j' h => hjs j' (List.mem_cons_of_mem _ h)
+    have hjs' : ∀ j' ∈ js, j' < 177 := fun j' h => hjs j' (List.mem_cons_of_mem _ h)
     have hin' : ∀ j' ∈ js, ClaimIn rd σ R e j' := fun j' h => hin j' (List.mem_cons_of_mem _ h)
     have hij := hin j List.mem_cons_self
     have hsel : selV (termCol j) < r := lt_of_lt_of_le (selV_lt (termCol_lt hj)) hr

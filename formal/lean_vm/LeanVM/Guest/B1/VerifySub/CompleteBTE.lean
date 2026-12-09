@@ -169,18 +169,17 @@ theorem vs_sites_exactD {rd : Reader} {w : ℕ → E} {args : List E} (D : VsSec
 
 /-- **`verify_keccak`'s bounded completeness, exact at every node.** -/
 def VkCompleteAtBKE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ) : Prop :=
-  ∀ (τ : ℕ) (f chis outs xs op point slices : List E) (word : E) (s' : Fs)
-    (curE chiE olE zvE slE tbE stE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length → outs.length = 25 →
-    f.length = 5 → (∃ sp, (⟨f, []⟩ : Fs).Carries sp) →
-    RunsTo (verifyKeccak τ (chis.take τ) outs) ⟨f, []⟩ xs ([⟨qkeccak, op, word⟩], point, slices) s' →
+  ∀ (τ : ℕ) (f chis outs xs point slices : List E) (s' : Fs)
+    (curE chiE owE ipE slE tbE stE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length →
+    outs.length = keccakOutputWords → f.length = 5 → (∃ sp, (⟨f, []⟩ : Fs).Carries sp) →
+    RunsTo (verifyKeccak (chis.take τ) outs) ⟨f, []⟩ xs (point, slices) s' →
     CompleteAtDTBR fs cert κ fn_idx% «verify_keccak»
-      [(curE, xs), (chiE, chis), (olE, outs), (zvE, op), (zvE + qkeccakVarsCap, point),
-        (slE, slices), (tbE, winTabWords)]
+      [(curE, xs), (chiE, chis), (owE, outs), (ipE, point), (slE, slices), (tbE, winTabWords)]
       (f ++ [ofK (Parameters.addressOfIndex curE), gen ^ τ, ofK (Parameters.addressOfIndex chiE),
-        ofK (Parameters.addressOfIndex olE), ofK (Parameters.addressOfIndex zvE),
+        ofK (Parameters.addressOfIndex owE), ofK (Parameters.addressOfIndex ipE),
         ofK (Parameters.addressOfIndex slE), ofK (Parameters.addressOfIndex tbE),
         ofK (Parameters.addressOfIndex stE)])
-      (Returns (capOf s'.perm ++ [ofK (Parameters.addressOfIndex curE) * gen ^ xs.length, word]))
+      (Returns (capOf s'.perm ++ [ofK (Parameters.addressOfIndex curE) * gen ^ xs.length]))
       (fun rd t => t.Every (ExactAt coreProgram rd)) Bvk
 
 namespace ChildSegs
@@ -204,12 +203,12 @@ theorem vk_kidBE (hbl : bytecode.length = 2 ^ 23) {κ Bvk : ℕ} (hvk : VkComple
     CompleteAtDTBR fs cert κ fn_idx% «verify_keccak» ((S.kids bs sqE).getD 10 noKid []).Lin
       ((S.kids bs sqE).getD 10 noKid []).args ((S.kids bs sqE).getD 10 noKid []).Out
       (fun rd t => t.Every (ExactAt coreProgram rd)) Bvk := by
-  obtain ⟨-, -, hrun⟩ := S.keccak_run hbl
+  obtain ⟨-, hrun⟩ := S.keccak_run hbl
   obtain ⟨h9, h22, hn, ho, hf, -⟩ := S.keccak_facts hbl
   obtain ⟨-, -, h5⟩ := S.H_spec hbl
   have hc : ∃ sp, (⟨S.H.s3.squeeze.2.cap, []⟩ : Fs).Carries sp := by rw [← h5]; exact S.c5
-  exact hvk S.τ _ S.H.chiW S.outs S.xsK S.kOut.point S.kc.2.1 S.kc.2.2 S.kOut.value S.s6 (S.cK bs)
-    (vb bs 9) (S.cL bs) (vb bs 11) (vb bs 12) (sqE + winTabAt) (vb bs 1) h9 (by omega) hn ho hf hc hrun
+  exact hvk S.τ _ S.H.chiW S.outs S.xsK S.kc.2.1 S.kc.2.2 S.s6 (S.cK bs) (vb bs 9) (S.cL bs)
+    (vb bs 11) (vb bs 12) (sqE + winTabAt) (vb bs 1) h9 (by omega) hn ho hf hc hrun
 
 end ChildSegs
 
@@ -290,7 +289,7 @@ theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv 
       fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ hvt _, fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ (S.vk_kidBE hbl hvk bs sqE).mono le_rfl fun _ _ h => ⟨trivial, h⟩, fun h ↦ by cases h⟩
-  · exact ⟨fun _ ↦ (rst_completeAtB κ (S.keccak_facts hbl).2.2.2.2.2.2.2 S.rchs_length W.hl14).toDTB.toR.andEvery
+  · exact ⟨fun _ ↦ (rst_completeAtB κ (S.keccak_facts hbl).2.2.2.2.2.2 S.rchs_length W.hl14).toDTB.toR.andEvery
       (everyOn_exactOk (.free rst_exactFree)), fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ hos pv, fun h ↦ by cases h⟩
   · refine ⟨fun ht ↦ hterm pv ht, fun _ ↦ ?_⟩

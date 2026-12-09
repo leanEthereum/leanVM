@@ -42,7 +42,7 @@ def OpModed (M : ℕ → E) (s : St) : Op → Prop
   | .jump c d f => s.mem.written (s.fp + c) = true ∧ s.mem.written (s.fp + d) = true ∧
     s.mem.written (s.fp + f) = true ∧
     (M (s.fp + c) ≠ 0 → ∃ k < maxCells, (M (s.fp + f)).limb 0 = g ^ k)
-  | .keccak ins _ _ _ _ => ∀ i ∈ ins.toList, s.mem.written (s.fp + i) = true
+  | .keccak ins _ _ => ∀ i ∈ ins.toList, s.mem.written (s.fp + i) = true
 
 /-- What a completed instruction gives. -/
 structure OpDone (C : Ctx) (M : ℕ → E) (s s' : St) (r' : Registers K) : Prop where

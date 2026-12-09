@@ -86,7 +86,7 @@ theorem built_of_announced {bytecode : List K} {proof : Proof} {layout : Layout}
   exact runWithHash_of_allRet _ _ (allRet_readSizes_built bytecode) hrun
 
 /-- The guest's first four columns are committed: the memory's three and the bytecode's. -/
-theorem committedCols_take : (B1.Tables.committedCols 158).take 4 = [0, 1, 2, 3] := by
+theorem committedCols_take : (B1.Tables.committedCols 222).take 4 = [0, 1, 2, 3] := by
   decide +kernel
 
 /-- **A layout of a bytecode of `2^23` words stacks more than `2^19` words**, so its stack log is
@@ -111,12 +111,12 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
   rw [B1.VerifySub.stackLog_eq hbl]
   refine le_trans ?_ (le_max_right _ _)
   generalize B1.Tables.tableHeightsOf tableRows = hs
-  have hlen' : (columnKappas logMemory 19 hs).length = 158 := by
+  have hlen' : (columnKappas logMemory 19 hs).length = 222 := by
     simp only [columnKappas, List.length_append, List.length_cons, List.length_nil,
       List.length_flatMap, List.length_replicate]
     decide +kernel
-  have hcols : B1.Tables.committedCols 158 = [0, 1, 2, 3] ++ (B1.Tables.committedCols 158).drop 4 := by
-    conv_lhs => rw [← List.take_append_drop 4 (B1.Tables.committedCols 158)]
+  have hcols : B1.Tables.committedCols 222 = [0, 1, 2, 3] ++ (B1.Tables.committedCols 222).drop 4 := by
+    conv_lhs => rw [← List.take_append_drop 4 (B1.Tables.committedCols 222)]
     rw [committedCols_take]
   have htot : 2 ^ 19 < B1.Tables.stackTotal (columnKappas logMemory 19 hs) := by
     unfold B1.Tables.stackTotal B1.Tables.committedKappas

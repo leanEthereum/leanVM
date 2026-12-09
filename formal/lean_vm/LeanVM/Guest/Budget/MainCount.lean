@@ -136,7 +136,7 @@ def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) : ℕ :=
 /-- A call's bound, by its callee. -/
 def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) (c : Call) : ℕ :=
   if c.f = fn_idx% «exponent_tables» then H.kExp
-  else if c.f = fn_idx% «claim_list_digest» then (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] then Kx else Ks)
+  else if c.f = fn_idx% «claim_list_digest» then (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]"), .n (val% «main» "byte_bits")] then Kx else Ks)
   else if c.f = (fn_idx% main_loop0) then m.nxd * H.kL1
   else if c.f = (fn_idx% main_loop1) then m.nsd * H.kL2
   else if c.f = (fn_idx% main_loop2) then m.nrx * H.kL3

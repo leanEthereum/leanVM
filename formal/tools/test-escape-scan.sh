@@ -147,6 +147,11 @@ for word in addDecl addAndCompile withOptions modifyEnv setEnv elabCommand runPa
 run_cmd liftCoreM <| $word
 LEAN
 done
+# A restricted word as the start of a longer name, without `run_cmd`.
+case_ restricted_prefix 1 <<'LEAN'
+open Lean Elab Command in
+elab "go" : command => elabCommandTopLevel (← `(theorem x : True := trivial))
+LEAN
 # A restricted word is allowed in the file `ALLOWED` names for it, at that path only, and no other word.
 at formal/lean_vm/LeanVM/KernelRfl.lean 0 <<'LEAN'
 def f := withOptions (Elab.async.set · false)

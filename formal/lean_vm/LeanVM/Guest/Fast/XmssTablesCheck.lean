@@ -1,76 +1,57 @@
 module
 
 public import LeanVM.Guest.Fast.XmssTables
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.WotsSound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import LeanVM.Guest.B1.Sig.XmssLinks
+import Mathlib.Tactic.IntervalCases
 
 /-!
-# leanXMSS's tables, checked
+# leanXMSS's literal tables own their names, by evaluation
 
-The literal tables of `Fast/XmssTables.lean` are the template's numbers, by kernel evaluation.
-The arms of a codeword group (`armT`, `B1/Sig/WotsT.lean`) take a number of values that
-depends on the steps' sizes (`lxSizes`: chain `0`'s step, in the first group, is one value shorter),
-the group's digits and whether it folds the encoding alone, so their bases from the group's
-(`lxArmOff`, one pass over the `256` arms: `lxRowAux`) and the chain starts in them (`lxStartRel`,
-`armStart`'s cell) are numbers relative to the group's base: the tables are those rows (`lxFold_eq`,
-`lxRest_eq`), the groups' sizes (`lxGroup0_size`, `lxGroup_size`), and the path's window bases are
-the reader's (`lxWinBases`).
+Each table of `Fast/XmssTables.lean` holds, at each of its entries, the value of `main_loop2` that
+owns the name the entry stands for in the map of the check's link (`lxOwns`, `lxMap`,
+`B1/Sig/XmssLinks.lean`). The kernel evaluates each check. It imports the tables and the link's map
+alone (`Fast/Firewall.lean`).
 -/
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Sig
+open LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
-@[expose] public section
+public section
 
-/-- The base after arm `k` from `b` in a group of `n` digits, its `r`-th chain's step of size `s r`
-(`armT`'s next base, plus the two outputs arm `0` allocates: `armsT`). -/
-def lxArmNext (s : ℕ → ℕ) (n : ℕ) (fold : Bool) (k b : ℕ) : ℕ :=
-  let e := walkBase (fun r ↦ if k = 0 then s r + 1 else s r) k 0 n b
-  let e := if fold || k = 0 then e else e + 1
-  if k = 0 then e + 2 else e
+/-- Value `k` of `main_loop2` owns the name `x` in the check's map. -/
+noncomputable def lxOwns (k : ℕ) (x : LxName) : Bool :=
+  match lxMap.e k with
+  | (.v y, true) => decide (y = x)
+  | _ => false
 
-/-- The base of arm `k + j`, arm `k` at `b` (`armBase`'s). -/
-def lxArmOff (s : ℕ → ℕ) (n : ℕ) (fold : Bool) : ℕ → ℕ → ℕ → ℕ
-  | _, 0, b => b
-  | k, j + 1, b => lxArmOff s n fold (k + 1) j (lxArmNext s n fold k b)
+theorem lxOwns_spec {k : ℕ} {x : LxName} (h : lxOwns k x = true) : lxMap.e k = (.v x, true) := by
+  unfold lxOwns at h
+  split at h
+  · rename_i y he
+    rw [he, of_decide_eq_true h]
+  · cases h
 
-/-- The fresh values of the chains before the `r`-th in arm `0` (`chainOff`). -/
-def lxChainOff (s : ℕ → ℕ) : ℕ → ℕ
-  | 0 => 0
-  | r + 1 => lxChainOff s r + (1 + 3 * (s r + 1))
+theorem lxWin_owns : ∀ w < 5, lxOwns (lxWords.getD w 0) (.win w) = true := by
+  decide +kernel
 
-/-- Chain `r`'s start in arm `k` at `a`, relative to the group's base (`armStart`'s cell). -/
-def lxStartRel (s : ℕ → ℕ) (_fold : Bool) (k a r : ℕ) : ℕ :=
-  if k / 4 ^ r % 4 = 3 then 6 + lxChainOff s r + 1 + (s r + 1) * 2 + s r
-  else walkBase (fun r ↦ if k = 0 then s r + 1 else s r) k 0 r a
+theorem lxRho_owns :
+    lxOwns (lxWords.getD 5 0) (.rho 0) = true ∧ lxOwns (lxWords.getD 6 0) (.rho 1) = true := by
+  decide +kernel
 
-/-- Row `r` of a group's chain starts, arms `k ..< k + m`, arm `k` at `a`. -/
-def lxRowAux (s : ℕ → ℕ) (n : ℕ) (fold : Bool) (r : ℕ) : ℕ → ℕ → ℕ → List ℕ
-  | 0, _, _ => []
-  | m + 1, k, a => lxStartRel s fold k a r :: lxRowAux s n fold r m (k + 1) (lxArmNext s n fold k a)
+theorem lxGrp_owns : ∀ p < 24, lxOwns (lxWords.getD (7 + p) 0) (.grp p) = true := by
+  decide +kernel
 
-/-- The steps' sizes in a group, by the chain's place: the first group's are chains `0` to `3`'s
-(`sSize`), the others' `2`. -/
-def lxSizes (fold : Bool) (r : ℕ) : ℕ := if fold then sSize r else 2
+/-- The chain starts, a group at a time. -/
+theorem lxStarts_owns_at (p : ℕ) (hp : p < 24) : ∀ r < 3, ∀ k < 64, ∀ j < 2,
+    lxOwns (lxStartBase.getD p 0 + (lxStartRel.getD (3 * lxTabIdx p + r) []).getD k 0 + j)
+      (.start (3 * p + r) k j) = true := by
+  interval_cases p <;> decide +kernel
 
-/-- A group's table of chain starts: `n` rows over the `256` arms, arm `0` at `6`. -/
-def lxRows (n : ℕ) (fold : Bool) : List (List ℕ) :=
-  (List.range n).map fun r ↦ lxRowAux (lxSizes fold) n fold r 256 0 6
-
-theorem lxFold_eq : lxFold = lxRows 4 true := by decide +kernel
-
-theorem lxRest_eq : lxRest = lxRows 4 false := by decide +kernel
-
-theorem lxGroup0_size : lxArmOff (lxSizes true) 4 true 0 256 6 = 3470 + 6 := by decide +kernel
-
-theorem lxGroup_size : lxArmOff (lxSizes false) 4 false 0 256 6 = 4109 + 6 := by decide +kernel
-
-/-- The bases of the path's four windows. -/
-theorem lxWinBases : (List.range 4).map (fun w ↦ (sWinIn (val% «main_loop2» "rho") w).1) =
-    [65408, 77700, 89992, 102284] := by
+/-- The siblings. -/
+theorem lxSibs_owns : ∀ z < 32, ∀ k < lxSibArms z, ∀ j < 2,
+    lxOwns (lxSibBase.getD (lxSibWin z) 0 + (lxSibRel.getD (lxSibIdx z) []).getD k 0 + j)
+      (.sib (lxSibWin z) k (z - 7 * lxSibWin z) j) = true := by
   decide +kernel
 
 end

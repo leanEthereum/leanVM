@@ -40,7 +40,7 @@ round record `rounds·g^(7j)` holds the cursor `st·g^q` with room for its `3 (n
 
 `vtLQ_all`: at every honest instance, by `Res.insts_down`. The loop's callers are `verify_tables` and
 the loop itself (`Res.termCallers_all`). `verify_tables` calls it at its site (`vt_l10_sites`), with the counter `1`, the bound `g_zc_n` (`VtQ`), and the first
-record's cursor `14` words past its own (`vt_zc_front`); a tail call keeps the header and the rest
+record's cursor `15` words past its own (`vt_zc_front`); a tail call keeps the header and the rest
 of the parameters and steps the counter (`Res.loop_path`), and an iteration's round moves the cursor
 three words on (`l10_next`).
 -/
@@ -208,7 +208,7 @@ theorem vtLQ_step (hr : r.Ok) :
     rw [hargs] at hpar
     simp only [l10ArgsV, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
-    refine ⟨I.fp, 0, n, p + 14, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
+    refine ⟨I.fp, 0, n, p + 15, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
       Nat.zero_le _, hn, ?_, by omega⟩
     rw [p2, p0, e2638, one_pow, mul_one, hm22]
     rw [e5, mul_assoc, ← pow_add] at hrec0

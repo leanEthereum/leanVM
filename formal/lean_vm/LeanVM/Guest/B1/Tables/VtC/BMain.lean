@@ -363,11 +363,11 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     · exact g1926
     · exact g2021
   -- the totals
-  have i1' : σv (.n (val% «verify_tables» "coord_vals[302]")) = σv (.n (val% «verify_tables» "coord_val@1")) := by
-    rw [(vt_readAt hl 1201 (d := .n (val% «verify_tables» "coord_vals[302]")) (by decide +kernel) (by decide +kernel)
+  have i1' : σv (.n (val% «verify_tables» "coord_vals[299]")) = σv (.n (val% «verify_tables» "coord_val@1")) := by
+    rw [(vt_readAt hl 1201 (d := .n (val% «verify_tables» "coord_vals[299]")) (by decide +kernel) (by decide +kernel)
       (hidxσ 1 (by norm_num))).1, q1, i1]
-  have i2' : σv (.n (val% «verify_tables» "coord_vals[307]")) = σv (.n (val% «verify_tables» "coord_val@2")) := by
-    rw [(vt_readAt hl 1216 (d := .n (val% «verify_tables» "coord_vals[307]")) (by decide +kernel) (by decide +kernel)
+  have i2' : σv (.n (val% «verify_tables» "coord_vals[304]")) = σv (.n (val% «verify_tables» "coord_val@2")) := by
+    rw [(vt_readAt hl 1216 (d := .n (val% «verify_tables» "coord_vals[304]")) (by decide +kernel) (by decide +kernel)
       (hidxσ 2 (by norm_num))).1, q2, i2]
   have m0 : σv (.n (val% «verify_tables» "coord_val@3")) = σv (.n (val% «verify_tables» "x@1")) := by
     rw [(vt_readAt hl 1207 (d := .n (val% «verify_tables» "coord_val@3")) (by decide +kernel) (by decide +kernel)

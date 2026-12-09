@@ -166,7 +166,7 @@ its coefficients and target are `RingMap`'s (`Ring.ringSwitch_eq`):
 * `colExt_frob`: the extension of `q_keccak` at `point^(2^k)` is `Σ_i x^i ẑ_i(point)^(2^k)`,
   `ẑ_i` the extension of bit slice `i` (`sliceExt`): a word is its bits packed by the powers of
   `x` (`K.eq_sum_bits`), and the Frobenius fixes bits and raises the equality weights;
-* `pair_ringClaim`: where the layout places `q_keccak` on an aligned block of `2^(h + 6)` cells
+* `pair_ringClaim`: where the layout places `q_keccak` on an aligned block of `2^(h + 5)` cells
   (`RingLayoutHyp`), the program's ring claim paired with a stack is `Σ_i x^i Φ(ẑ_i(point))`
   (`frobPhi_eq_idxSum`: `Φ` is the Frobenius sum with the program's coefficients); so
   (`ringClaim_holds_iff`) the claim holds exactly when the target is that honest value, and
@@ -219,13 +219,13 @@ theorem ringWeight_eq_sum (r y cs : List E) :
 
 /-! ## Slices and the column -/
 
-/-- Bit slice `i` of a word column, extended at `pt` over `2^(h + 6)` words. -/
+/-- Bit slice `i` of a word column, extended at `pt` over `2^(h + 5)` words. -/
 def sliceExt (h : ℕ) (col : ℕ → K) (pt : List E) (i : ℕ) : E :=
-  ∑ n ∈ Finset.range (2 ^ (h + 6)), eqAt pt n * bitE ((col n).toBitVec.getLsbD i)
+  ∑ n ∈ Finset.range (2 ^ (h + 5)), eqAt pt n * bitE ((col n).toBitVec.getLsbD i)
 
-/-- The word column, extended at `pt` over `2^(h + 6)` words. -/
+/-- The word column, extended at `pt` over `2^(h + 5)` words. -/
 def colExt (h : ℕ) (col : ℕ → K) (pt : List E) : E :=
-  ∑ n ∈ Finset.range (2 ^ (h + 6)), eqAt pt n * ofK (col n)
+  ∑ n ∈ Finset.range (2 ^ (h + 5)), eqAt pt n * ofK (col n)
 
 /-- A word of `K` in `E` is its bits packed by the powers of `x`. -/
 theorem ofK_eq_sum_bitE (a : K) : ofK a = ∑ i : Fin 64, ringW i * bitE (a.toBitVec.getLsbD i) := by
@@ -254,15 +254,15 @@ def qkAt {μ : ℕ} (off : ℕ) (q : Column μ) (n : ℕ) : K := q.values.toArra
 theorem qkOf_eq_qkAt (layout : Verifier.Layout) (q : Column layout.stackLog) :
     qkOf layout q = qkAt (layout.placement qkeccak).index q := rfl
 
-/-- **What ring switching needs of the layout**: `q_keccak` is placed on `h + 6` variables, at an
+/-- **What ring switching needs of the layout**: `q_keccak` is placed on `h + 5` variables, at an
 offset aligned to its size, inside the stack. -/
 structure RingLayoutHyp (layout : Verifier.Layout) (h off : ℕ) : Prop where
-  /-- `q_keccak`'s placement: `h + 6` variables at `off`. -/
-  placement : layout.placement qkeccak = { variableCount := h + 6, index := off }
+  /-- `q_keccak`'s placement: `h + 5` variables at `off`. -/
+  placement : layout.placement qkeccak = { variableCount := h + 5, index := off }
   /-- The offset is aligned to the block's size. -/
-  aligned : 2 ^ (h + 6) ∣ off
+  aligned : 2 ^ (h + 5) ∣ off
   /-- The block lies inside the stack. -/
-  fits : off + 2 ^ (h + 6) ≤ 2 ^ layout.stackLog
+  fits : off + 2 ^ (h + 5) ≤ 2 ^ layout.stackLog
 
 /-- `eq_eval` against a cube point on as many coordinates is the equality weight `eqAt`. -/
 theorem eqEval_boolPoint_eqAt : ∀ (p : List E) (y : ℕ), eqEval p (boolPoint p.length y) = eqAt p y
@@ -335,12 +335,12 @@ theorem sum_placed {v off μ : ℕ} (hal : 2 ^ v ∣ off) (hfit : off + 2 ^ v �
 /-! ## The ring claim on the stack -/
 
 /-- **The ring claim paired with a stack** (any stack size `μ` the block fits in): with
-`q_keccak` placed on `h + 6` variables at an aligned `off`, the pairing of the program's ring
+`q_keccak` placed on `h + 5` variables at an aligned `off`, the pairing of the program's ring
 claim at the drawn map `Φ = frobPhi 8 f g` is `Σ_i x^i Φ(ẑ_i(point))`. -/
 theorem pair_ringClaim {layout : Verifier.Layout} {h off μ : ℕ}
-    (hpl : layout.placement qkeccak = { variableCount := h + 6, index := off })
-    (hal : 2 ^ (h + 6) ∣ off) (hfit : off + 2 ^ (h + 6) ≤ 2 ^ μ) (q : Column μ) {pt : List E}
-    (hpt : pt.length = h + 6) (f g : Fin 8 → E) (target : E) :
+    (hpl : layout.placement qkeccak = { variableCount := h + 5, index := off })
+    (hal : 2 ^ (h + 5) ∣ off) (hfit : off + 2 ^ (h + 5) ≤ 2 ^ μ) (q : Column μ) {pt : List E}
+    (hpt : pt.length = h + 5) (f g : Fin 8 → E) (target : E) :
     ∑ x : Fin (2 ^ μ), (ringSwitchClaim layout target
         fun rPrime ↦ ringWeight pt rPrime (Ring.ringCoefficients (List.ofFn f) (List.ofFn g))).1
           (boolPoint μ x) * ofK (q.values.getD x 0) =
@@ -349,10 +349,10 @@ theorem pair_ringClaim {layout : Verifier.Layout} {h off μ : ℕ}
     Finset.mul_sum, Finset.sum_mul]
   rw [Finset.sum_comm]
   have e : ∀ k ∈ Finset.range 64,
-      ∑ x : Fin (2 ^ μ), ({ variableCount := h + 6, index := off } : Placement).eqAbove
+      ∑ x : Fin (2 ^ μ), ({ variableCount := h + 5, index := off } : Placement).eqAbove
           (boolPoint μ x) *
           ((Ring.ringCoefficients (List.ofFn f) (List.ofFn g)).getD k 0 *
-            eqEval (pt.map (· ^ 2 ^ k)) ((boolPoint μ x).take (h + 6))) *
+            eqEval (pt.map (· ^ 2 ^ k)) ((boolPoint μ x).take (h + 5))) *
           ofK (q.values.getD x 0) =
         (Ring.ringCoefficients (List.ofFn f) (List.ofFn g)).getD k 0 *
           ∑ i : Fin 64, ringW i * sliceExt h (qkAt off q) pt i ^ 2 ^ k := fun k _ ↦ by
@@ -367,9 +367,9 @@ theorem pair_ringClaim {layout : Verifier.Layout} {h off μ : ℕ}
 /-- **The ring claim holds exactly at the target's honest value**: the program's claim at the
 drawn map holds of a stack iff the target is `Σ_i x^i Φ(ẑ_i(point))`. -/
 theorem ringClaim_holds_iff {layout : Verifier.Layout} {h off μ : ℕ}
-    (hpl : layout.placement qkeccak = { variableCount := h + 6, index := off })
-    (hal : 2 ^ (h + 6) ∣ off) (hfit : off + 2 ^ (h + 6) ≤ 2 ^ μ) (q : Column μ) {pt : List E}
-    (hpt : pt.length = h + 6) (f g : Fin 8 → E) (target : E) :
+    (hpl : layout.placement qkeccak = { variableCount := h + 5, index := off })
+    (hal : 2 ^ (h + 5) ∣ off) (hfit : off + 2 ^ (h + 5) ≤ 2 ^ μ) (q : Column μ) {pt : List E}
+    (hpt : pt.length = h + 5) (f g : Fin 8 → E) (target : E) :
     StackClaim.Holds μ (ringSwitchClaim layout target
         fun rPrime ↦ ringWeight pt rPrime (Ring.ringCoefficients (List.ofFn f) (List.ofFn g))) q ↔
       target = ∑ i : Fin 64, ringW i * frobPhi 8 f g (sliceExt h (qkAt off q) pt i) := by
@@ -380,7 +380,7 @@ theorem ringClaim_holds_iff {layout : Verifier.Layout} {h off μ : ℕ}
 /-- **The stack's ring claim holds only at bad challenge lists** (`RingClaimBad`), against the
 true slices `ẑ_i(point)` of the block. -/
 theorem ringClaimBad_stack {layout : Verifier.Layout} {h off : ℕ}
-    (hl : RingLayoutHyp layout h off) {pt : List E} (hpt : pt.length = h + 6) (sv : Fin 64 → E) :
+    (hl : RingLayoutHyp layout h off) {pt : List E} (hpt : pt.length = h + 5) (sv : Fin 64 → E) :
     RingClaimBad (fun q : Column layout.stackLog ↦ fun i ↦ sliceExt h (qkAt off q) pt i) sv
       (fun r q ↦ StackClaim.Holds layout.stackLog (ringSwitchClaim layout r.1 r.2) q) pt := by
   intro q ch hch hq
@@ -391,7 +391,7 @@ theorem ringClaimBad_stack {layout : Verifier.Layout} {h off : ℕ}
 
 /-! ## The verifier's layout -/
 
-/-- **The verifier's layout places `q_keccak` as ring switching needs**: on `τ_KECCAK + 6`
+/-- **The verifier's layout places `q_keccak` as ring switching needs**: on `τ_KECCAK + 5`
 variables at its block's offset, aligned and inside the stack. -/
 theorem ringLayoutHyp_verifierLayout (prog : LeanIsaProgram) (s : Sizes) :
     RingLayoutHyp (verifierLayout prog s) (s.τ 5) ((blocks prog s).offset (keccakBlock prog s)) where

@@ -208,14 +208,14 @@ def layerClaim (c : KeccakClaim) (s0 : Fs) (product : List E) (n : E) (packMsgs 
 /-- **A layer on the carried sponge**: once the projection check, the grind before `s` and the
 final check hold, the layer reads the product, the nonce, the pack and position rounds' messages
 and `t`, and returns `layerClaim`. -/
-theorem layer_runsTo (logSteps step : ℕ) (c : KeccakClaim) (s0 : Fs) (product : List E)
+theorem layer_runsTo (step : ℕ) (c : KeccakClaim) (s0 : Fs) (product : List E)
     (hp : product.length = productBits) (n : E)
     (hg : (s0.absorbAll product dsObserve).GrindOk sGrindBits n) (packMsgs : List (E × E))
     (hpm : packMsgs.length = c.point.length) (localMsgs : List (E × E × E))
     (hlm : localMsgs.length = keccakLocalBits) (t : E × E × E)
-    (hproj : projectedOf c product + keccakIota logSteps step c * sumE c.mu = c.value)
+    (hproj : projectedOf c product + keccakIota step c * sumE c.mu = c.value)
     (hfin : LayerFinal c s0 product n packMsgs localMsgs t) :
-    RunsTo (verifyKeccakLayer logSteps step c) s0
+    RunsTo (verifyKeccakLayer step c) s0
       (product ++ [n] ++ packMsgs.flatMap (fun m ↦ [m.1, m.2]) ++
         localMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ [t.1, t.2.1, t.2.2])
       (layerClaim c s0 product n packMsgs localMsgs t)

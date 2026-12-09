@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.FComplete
 
   `verify_tables`' table evaluations, forms, air terms and final check (statements
-  `x@9 ..< nxt[0]@42`) complete: on the honest memory, every one holds of the honest valuation.
+  `x@9 ..< rate[6]@45`) complete: on the honest memory, every one holds of the honest valuation.
 -/
 
 module
@@ -21,8 +21,8 @@ public import LeanVM.Guest.B1.Eq.MeaningP
 # The table phase's evaluations and final check, complete
 
 `vtF_complete`: the window (`vtF_window`) and the final check `assert air_acc == claim`, which
-holds since `air_acc` (`σ 5627`) is `termsPure`'s terminal value over the six tables
-(`vt_asm_final_acc`) and the table sumcheck's final claim `σ 2336` is it (`hfin`, the
+holds since `air_acc` is `termsPure`'s terminal value over the six tables
+(`vt_asm_final_acc`) and the table sumcheck's final claim `claim` is it (`hfin`, the
 specification's check of the honest run). It also gives what follows: the evaluations' values,
 the sponge after them (`vt_evals_fs`), and `VtF`.
 -/
@@ -66,14 +66,14 @@ theorem vt_readM (hl : args.length = 21) {d p : V} {off : ℕ}
 
 /-- The cursor's read. -/
 theorem vtF_evRead (hl : args.length = 21) {evs : List E}
-    (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs) (hevl : 153 ≤ evs.length) {k : ℕ}
-    (hk : k < 153) :
+    (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs) (hevl : 171 ≤ evs.length) {k : ℕ}
+    (hk : k < 171) :
     LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) k (evs.getD k 0) ∧
       vtσ rd w args (.n (vtEvB k)) = evs.getD k 0 := by
   have heq := vtEval_check k hk
   have hs : Stmt.atom (.load (.n (vtEvB k)) (.n (val% «verify_tables» "cursor@5")) k) ∈ vtPre :=
     vt_mem_slice (vtPre_drop _ ▸ heq) (by simp [vtEvalT, fsNextT, vtEvB_eq])
-  obtain ⟨hm, hr⟩ := vt_bufLoad (p := val% «verify_tables» "cursor@5") (b := 153) hl vtF_loadsBelow (by simp) hcur hevl
+  obtain ⟨hm, hr⟩ := vt_bufLoad (p := val% «verify_tables» "cursor@5") (b := 171) hl vtF_loadsBelow (by simp) hcur hevl
     (vtEvL_mem hs (fun _ _ _ h ↦ by cases h))
   exact ⟨hm, hr (not_mem_vtSL vtF_noStore.2.1 _ _)⟩
 
@@ -89,7 +89,7 @@ theorem vtAirT_rest : ∀ t < 6,
     stmtsEqb ((vtAirT t).filter fun s ↦ !autoB s) (vtAirRest t) = true := by
   decide +kernel
 
-theorem vtAirX_gt : ∀ t < 6, 2337 < vtAirX t ∧ vtTauV t < vtAirX t := by decide
+theorem vtAirX_gt : ∀ t < 6, (val% «verify_tables» "zc_peq") < vtAirX t ∧ vtTauV t < vtAirX t := by decide
 
 /-- Table `t`'s weight block's equations: `x = g^n/g^τ`, the pointers `cprod·x`, `peq·g^τ`. -/
 theorem vtF_airGood (hl : args.length = 21) {t : ℕ} (ht : t < 6) :
@@ -163,8 +163,8 @@ theorem vtF_airVals (hl : args.length = 21) {τs : ℕ → ℕ}
 
 /-- **Evaluation `k`'s read holds.** -/
 theorem vtF_ev (hl : args.length = 21) {evs : List E}
-    (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs) (hevl : 153 ≤ evs.length) {k : ℕ}
-    (hk : k < 153) :
+    (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs) (hevl : 171 ≤ evs.length) {k : ℕ}
+    (hk : k < 171) :
     ∀ s ∈ vtEvRest k, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s := by
   obtain ⟨hm, hb⟩ := vtF_evRead (w := w) hl hcur hevl hk
   intro s hs
@@ -176,7 +176,7 @@ theorem vtF_ev (hl : args.length = 21) {evs : List E}
 /-! ## The permutations -/
 
 /-- **Permutation `j` holds.** -/
-theorem vtF_perm (hl : args.length = 21) {j : ℕ} (hj : j < 38) :
+theorem vtF_perm (hl : args.length = 21) {j : ℕ} (hj : j < 42) :
     VSH (coreProgram.Rel rd) rd (vtσ rd w args) (vtPermT j) := by
   have g := vt_goodAt (rd := rd) (w := w) hl _ _ (vtPerm_check j hj)
   simp only [vtPermT, keccakA, fixNe, GoodS] at g
@@ -188,7 +188,7 @@ theorem vtF_perm (hl : args.length = 21) {j : ℕ} (hj : j < 38) :
 16 words, the tables' `g^τ` in `kappa_base`'s frame variables, `n ≥ τ` with `g^n`, and the
 challenges' products `cp` and the equality prefix `pe` up to `n`, every statement of
 `x@9 ..< air_acc@6+1` holds. -/
-theorem vtF_window (hl : args.length = 21) {evs : List E} (hevl : 153 ≤ evs.length)
+theorem vtF_window (hl : args.length = 21) {evs : List E} (hevl : 171 ≤ evs.length)
     (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs)
     {W : List E} (hW : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "fp_w"))) W) (hWl : 16 ≤ W.length)
     {τs : ℕ → ℕ} (hkbt : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τs t)
@@ -241,7 +241,7 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel termsPure)
 
 @[expose] public section
 
-theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take (5209 - vtFLo))
+theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take (pos% «verify_tables» "rate[6]@45" - vtFLo))
     ((vtPre.drop vtFLo).take (vtFHi - vtFLo) ⧺ [.atom (.assertEq (.n (val% «verify_tables» "air_acc@6")) (.n (val% «verify_tables» "claim")))]) =
       true := by
   simp only [vtPre_drop]; decide +kernel
@@ -249,7 +249,7 @@ theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take (5209 - vtFLo))
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-/-- **Statements `x@9 ..< nxt[0]@42` complete**, and what they leave: `VtF`, the evaluations' values
+/-- **Statements `x@9 ..< rate[6]@45` complete**, and what they leave: `VtF`, the evaluations' values
 and the sponge after them. -/
 theorem vtF_complete (hl : args.length = 21) (bc : List K) (hbc : bc.length = 2 ^ 23)
     {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
@@ -260,10 +260,7 @@ theorem vtF_complete (hl : args.length = 21) (bc : List K) (hbc : bc.length = 2 
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH (vtσ rd w args))
     (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hxi : vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[0]")) = 1 ∧ vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[1]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ∧
-      vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[2]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ 2 ∧
-      vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[3]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ 3 ∧
-      vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[4]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ 4)
+    (hxi : ∀ k < 18, vtσ rd w args (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ k)
     {weights : List E} (hwl : weights.length = 16)
     (hW : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "fp_w"))) weights) {n : ℕ}
     (hgn : vtσ rd w args (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hhn : ∀ t < 6, vtHt rows t ≤ n)
@@ -272,20 +269,20 @@ theorem vtF_complete (hl : args.length = 21) (bc : List K) (hbc : bc.length = 2 
     (hpe : EqPrefix rd (vtσ rd w args (.n (val% «verify_tables» "zc_peq"))) 1 (vtσ rd w args (.n (val% «verify_tables» "chi")))
       (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) n)
     (hchi : ∀ i < n, LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0))
-    {evs : List E} (hevl : evs.length = 153)
+    {evs : List E} (hevl : evs.length = 171)
     (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs)
-    (hfin : (termsPure ((powers (vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3"))) 5).take 2)
-      ((powers (vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3"))) 5).drop 2) pts.reverse
+    (hfin : (termsPure ((powers (vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3"))) 18).take 15)
+      ((powers (vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3"))) 18).drop 15) pts.reverse
       (List.zip (vtRows (tableHeightsOf rows)
         (vtAcc2 (layoutOf bc lm rows) weights (vtσ rd w args (.n (val% «verify_tables» "beta"))) point
           [vtσ rd w args (.n (val% «verify_tables» "x@1")), vtσ rd w args (.n (val% «verify_tables» "x@2"))]
           (vtσ rd w args (.n (val% «verify_tables» "x@3"))) (vtσ rd w args (.n (val% «verify_tables» "x@4"))) (vtσ rd w args (.n (val% «verify_tables» "x@5")))
           (vtσ rd w args (.n (val% «verify_tables» "s53.u0.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s53.u1.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s53.u2.s5#0")))).1
             point pts) (vtEvsT (vtσ rd w args))) 0 0 []).1 = vtσ rd w args (.n (val% «verify_tables» "claim"))) :
-    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@9")).take (pos% «verify_tables» "nxt[0]@42" - pos% «verify_tables» "x@9"),
+    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@9")).take (pos% «verify_tables» "rate[6]@45" - pos% «verify_tables» "x@9"),
         VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) ∧
       VtF rd (vtσ rd w args) ∧ vtEvs (vtσ rd w args) = evs ∧
-      (∀ j < 38, (⟨vtCapV (vtσ rd w args) 0, []⟩ : Fs).absorbAll
+      (∀ j < 42, (⟨vtCapV (vtσ rd w args) 0, []⟩ : Fs).absorbAll
           ((vtEvs (vtσ rd w args)).take (4 * (j + 1))) dsObserve =
         ⟨vtCapV (vtσ rd w args) j,
           (((vtEvs (vtσ rd w args)).drop (4 * j)).take 4).map (·, dsObserve)⟩ ∧
@@ -311,7 +308,7 @@ theorem vtF_complete (hl : args.length = 21) (bc : List K) (hbc : bc.length = 2 
       exact CharTwo.add_self_eq_zero _
   · apply List.ext_getElem (by rw [vtEvs_length, hevl])
     intro k h1 _
-    have hk : k < 153 := by simpa [vtEvs] using h1
+    have hk : k < 171 := by simpa [vtEvs] using h1
     rw [← List.getD_eq_getElem _ 0 h1, vtEvs_getD _ hk,
       (vtF_evRead (w := w) hl hcur (by omega) hk).2, List.getD_eq_getElem _ _ (by omega)]
 

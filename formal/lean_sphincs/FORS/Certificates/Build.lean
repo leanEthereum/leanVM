@@ -41,9 +41,9 @@ def checkEntryQ (K N : ℕ) (ps : List (ℚ × ℚ)) (e : EntryF) : Bool :=
   match ps[e.2.2]? with
   | none => false
   | some p =>
-      decide (2 * e.2.1 ≤ 2 ^ 128) && decide (p.1 ≤ ForsPotential.betaWQ e.2.1) &&
-        decide ((e.2.1 : ℚ) * p.2 + ((e.2.1 : ℚ) + K + N) / 2 ^ 200 ≤
-          ((e.1 : ℚ) / 2 ^ 128) ^ 2 + (K : ℚ) / 2 ^ 127)
+      decide (2 * e.2.1 ≤ 2 ^ 144) && decide (p.1 ≤ ForsPotential.betaWQ e.2.1) &&
+        decide ((e.2.1 : ℚ) * p.2 + ((e.2.1 : ℚ) + K + N) / 2 ^ 216 ≤
+          ((e.1 : ℚ) / 2 ^ 144) ^ 2 + (K : ℚ) / 2 ^ 143)
 
 /-- `chainF` on the thresholds and the bounds of the options. -/
 def chainQ (K N qtop : ℕ) (ps : List (ℚ × ℚ)) : ℕ → List EntryF → Bool
@@ -108,7 +108,7 @@ namespace FORS.Security.H0
 
 open FORS.Base.H0
 
-/-- The numerators of `gBound` over `2^191`, `n ≤ n1`, for `k` trees of height `a`. -/
+/-- The numerators of `gBound` over `2^207`, `n ≤ n1`, for `k` trees of height `a`. -/
 def gZ (H k a n1 : ℕ) (c1 : ℚ) : List ℤ :=
   zipTab n1 (fun x y : ℕ => (gNat H k c1.num.toNat c1.den x y : ℤ)) (P1L a) (P2L a)
 
@@ -117,12 +117,12 @@ def hZ (H k a n1 : ℕ) (θ A2 : ℚ) (E : ℤ) : List ℤ :=
   zipTab n1 (fun x y : ℕ => ((min E.toNat (hNat H k θ.num.toNat θ.den A2.num.toNat A2.den x y) : ℕ) : ℤ))
     (P1L a) (P2L a)
 
-/-- The numerators of `nBound` over `2^191`, `n ≤ n1`. -/
+/-- The numerators of `nBound` over `2^207`, `n ≤ n1`. -/
 def nZ (H k a n1 : ℕ) : List ℤ :=
-  zipTab n1 (fun x _ : ℕ => (cdiv (k * Nat.pow x (k - 1) * 2 ^ 191) (2 ^ (H + 128 * (k - 1))) : ℤ)) (P1L a) (P1L a)
+  zipTab n1 (fun x _ : ℕ => (cdiv (k * Nat.pow x (k - 1) * 2 ^ 207) (2 ^ (H + 128 * (k - 1))) : ℤ)) (P1L a) (P1L a)
 
 theorem gZ_bound {H k a n1 n : ℕ} {o : OptF} (hc : 0 < o.c1) (hn1 : n1 ≤ 150) (hn : n < n1 + 1) :
-    gBound H k a o n ≤ ((gZ H k a n1 o.c1).getD n 0 : ℚ) / 2 ^ 191 := by
+    gBound H k a o n ≤ ((gZ H k a n1 o.c1).getD n 0 : ℚ) / 2 ^ 207 := by
   have l1 : n1 + 1 ≤ (P1L a).length := by rw [length_P1L]; omega
   have l2 : n1 + 1 ≤ (P2L a).length := by rw [length_P2L]; omega
   rw [gZ, getD_zipTab (a := 0) (b := 0) l1 l2 hn, gNat_eq hc, min_overP, gBound, getD_tab (P1L_eq a) (by omega),
@@ -158,7 +158,7 @@ theorem hZ_bound {H k a n1 n : ℕ} {o : OptF} {E : ℤ} (hE : o.eC - 1 ≤ (E :
   field_simp; ring
 
 theorem nZ_bound {H k a n1 n : ℕ} (hn1 : n1 ≤ 150) (hn : n < n1 + 1) :
-    nBound H k a n ≤ ((nZ H k a n1).getD n 0 : ℚ) / 2 ^ 191 := by
+    nBound H k a n ≤ ((nZ H k a n1).getD n 0 : ℚ) / 2 ^ 207 := by
   have l1 : n1 + 1 ≤ (P1L a).length := by rw [length_P1L]; omega
   rw [nZ, getD_zipTab (a := 0) (b := 0) l1 l1 hn, Nat.pow_eq, ← cdivZ_natCast _ _ (by positivity), nBound,
     getD_tab (P1L_eq a) (by omega)]
@@ -174,14 +174,14 @@ def buildOpt (H b k a : ℕ) (t : PoisT) (c1 θ : ℚ) (s : ℕ) (cthr : ℚ) : 
   let A2 := rup ((eC - 1 - θ * c1) / c1 ^ 2) (2 * 127 + 64)
   let gk := convexZ (gZ H k a t.n1 c1)
   let hk := convexZ (hZ H k a t.n1 θ A2 ⌈(eC - 1) * 2 ^ 128⌉)
-  let gt := overP 191 gk
+  let gt := overP 207 gk
   let ht := overP 128 hk
   let Jg := leafJ t.n1 gt (κQ H)
   let Jh := leafJ t.n1 ht (eC - 1)
-  let Eg := rup (meanZ t 191 gk Jg) (64 + 127 + 2 * b)
+  let Eg := rup (meanZ t 207 gk Jg) (207 + 2 * b)
   let Ee := rup (meanZ t 128 hk Jh) (64 + 2 * b)
   let L := (expLowN (θ * cthr).num.toNat (θ * cthr).den t.P t.J 0 (2 ^ t.P) 0 : ℚ) / 2 ^ t.P
-  let B := rup (2 ^ b * Eg + sqUp t.P b (1 + Ee) / (L * eLowQ * θ)) (64 + 127)
+  let B := rup (2 ^ b * Eg + sqUp t.P b (1 + Ee) / (L * eLowQ * θ)) 207
   ⟨c1, θ, cthr, s, eC, A2, gt, Jg, ht, Jh, Eg, Ee, B⟩
 
 /-- What `checkOptF` needs beyond the construction. -/
@@ -235,7 +235,7 @@ theorem checkOptF_build {H b k a : ℕ} {t : PoisT} {c1 θ : ℚ} {s : ℕ} {cth
     (length_overP _ _).trans lg⟩, (length_overP _ _).trans lh⟩,
     checkLeaf_overP lgz hn1 hg0 _⟩, checkLeaf_overP lhz hn1 hh0 _⟩, p12⟩, p13⟩,
     le_leafJ _ _ _⟩, le_leafJ _ _ _⟩, ?_⟩, ?_⟩, p18⟩, hEg⟩, hEe⟩
-  · exact (meanZ_eq (P := 191) o.Jg lg hp).trans_le (le_rup _ _)
+  · exact (meanZ_eq (P := 207) o.Jg lg hp).trans_le (le_rup _ _)
   · exact (meanZ_eq (P := 128) o.Jh lh hp).trans_le (le_rup _ _)
 
 /-- The check of a built option with its threshold and its bound `p = (cthr, B)`. -/
@@ -253,9 +253,9 @@ theorem checkOptB_build {H b k a : ℕ} {t : PoisT} {c1 θ : ℚ} {s : ℕ} {cth
 /-- The near certificate of a Poisson table. -/
 def buildOptN (H b k a : ℕ) (t : PoisT) : OptN :=
   let nk := convexZ (nZ H k a t.n1)
-  let nt := overP 191 nk
+  let nt := overP 207 nk
   let Jn := leafJ t.n1 nt ((k : ℚ) * κQ H)
-  ⟨nt, Jn, rup (meanZ t 191 nk Jn) (64 + 127 + 2 * b)⟩
+  ⟨nt, Jn, rup (meanZ t 207 nk Jn) (207 + 2 * b)⟩
 
 /-- What `checkOptN` needs beyond the construction. -/
 def buildOkN (t : PoisT) (o : OptN) : Bool :=
@@ -273,7 +273,7 @@ theorem checkOptN_build {H b k a : ℕ} {t : PoisT} (h : buildOkN t (buildOptN H
   simp only [checkOptN, Bool.and_eq_true, decide_eq_true_eq]
   refine ⟨⟨⟨⟨⟨hn, (length_overP _ _).trans ln⟩, checkLeaf_overP lnz hn1 h0 _⟩,
     fun n hn' => le_overP (lt_of_lt_of_eq hn' lnz.symm) (nZ_bound hn hn')⟩, le_leafJ _ _ _⟩, ?_⟩
-  exact (meanZ_eq (P := 191) _ ln hp).trans_le (le_rup _ _)
+  exact (meanZ_eq (P := 207) _ ln hp).trans_le (le_rup _ _)
 
 /-! ### Poisson tables -/
 

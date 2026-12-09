@@ -1,10 +1,10 @@
-/** A `(publicKey, message)` pair an aggregate proves. Both are 32 bytes. */
+/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 36 bytes each. */
 export interface Claim {
   publicKey: Buffer
   message: Buffer
 }
 
-/** A raw signature to aggregate: a 32-byte public key, a 32-byte message, and its signature. */
+/** A raw signature to aggregate: a 36-byte public key, a 36-byte message, and its signature. */
 export interface SignedMessage {
   publicKey: Buffer
   message: Buffer
@@ -31,7 +31,7 @@ export declare class XmssSecretKey {
   private constructor()
   /**
    * Builds the specification's key, as `fromSeed` and `fromBytes` do. It hashes all `2^32` one-time
-   * keys, about `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+   * keys, about `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
    * `fromCacheBytes`.
    */
   static generate(): Promise<XmssSecretKey>
@@ -48,7 +48,7 @@ export declare class XmssSecretKey {
    */
   static fromBytes(data: Buffer): Promise<XmssSecretKey>
   /**
-   * Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of `cacheToBytes()`,
+   * Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of `cacheToBytes()`,
    * building no tree. The cache is checked against the public key; any other bytes reject.
    */
   static fromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>
@@ -56,7 +56,7 @@ export declare class XmssSecretKey {
   toBytes(): Buffer
   /**
    * The key's cache, without any secret: its range, then the lowest level of its tree it stores
-   * (64 MiB for the specification's key).
+   * (72 MiB for the specification's key).
    */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
@@ -64,7 +64,7 @@ export declare class XmssSecretKey {
   get firstLeafIndex(): number
   /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
   get lastLeafIndex(): number
-  /** Resolves to a 1556-byte signature. Rejects if `leafIndex` is outside the key's range. */
+  /** Resolves to a 1894-byte signature. Rejects if `leafIndex` is outside the key's range. */
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
@@ -80,7 +80,7 @@ export declare class SphincsSecretKey {
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
   get publicKey(): Buffer
-  /** Resolves to a 7740-byte signature. */
+  /** Resolves to a 9930-byte signature. */
   sign(message: Buffer): Promise<Buffer>
 }
 

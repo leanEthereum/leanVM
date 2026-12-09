@@ -25,7 +25,7 @@ mod trace;
 pub(crate) use execute::Cell;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
 use isa::Program;
-pub use isa::{DerefMode, Op, OutCells, Stats};
+pub use isa::{DerefMode, Op, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 
@@ -169,14 +169,23 @@ pub fn n_xi_powers() -> usize {
     xi_form_base() + verifier::N_BUS_TREES
 }
 
-/// The KECCAK table's claims on its output lanes, which are the Keccak reduction's claim on
-/// the permutation's output: the batch claims every column of the table at one point.
-fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
+/// The KECCAK table's claims on its output, input and previous words, which the shift sumcheck makes the Keccak
+/// reduction's claims on the permutation's output and on the committed block: the table sumcheck claims every column
+/// of the table at one point.
+fn keccak_output_claim(
+    ps: &mut ProverState,
+    table_claims: &[constraints::Claims],
+    columns: &[&[F64]],
+) -> keccak_gkr::OutputClaim {
     let claims = &table_claims[verifier::layout::OP_KECCAK];
-    keccak_gkr::OutputClaim {
-        instance: claims.chi.clone(),
-        lanes: std::array::from_fn(|l| claims.evals[tables::keccakt::V_OUT + l]),
-    }
+    let base = schema().base[verifier::layout::OP_KECCAK];
+    let out: Vec<&[F64]> = (0..verifier::keccak::OUTPUT_WORDS)
+        .map(|w| columns[base + tables::keccakt::V_OUT + w])
+        .collect();
+    let inputs: Vec<&[F64]> = (0..verifier::keccak::INPUT_WORDS)
+        .map(|v| columns[base + tables::keccakt::V_INW + v])
+        .collect();
+    crate::shift::prove_shift(ps, &claims.chi, &out, &inputs)
 }
 
 /// Prove the program on the given public input and witness ([`execute`]): run it (witness generation),
@@ -262,7 +271,7 @@ pub fn prove(
             )
         });
         let table_claims = crate::stage!("Prove constraints", || {
-            // One sumcheck for all six tables (§constraints).
+            // One sumcheck for every table (§constraints).
             // The eq point is the bus GKR's ζ, not a fresh one: that is what lets the
             // batch settle the bus forms alongside the constraints.
             ps.grind(verifier::grinding_bits(n_xi_powers() as u128 - 1));
@@ -271,33 +280,33 @@ pub fn prove(
         });
         (bus, table_claims)
     };
-    // The bus and the constraints were the output lanes' last readers.
-    drop(std::mem::take(&mut w.virt));
-    let l = &w.layout;
 
     // The PI binding (§sec:e2e-pi) transmits nothing: its claims are the public
     // input's limb lines at `r_pi`, which the verifier evaluates itself. `r_pi`
     // is still a challenge, squeezed after the commitment so the memory cannot
     // be chosen to fit it. Its claims are lines in it, numerator one: no grind.
     let r_pi = ps.sample();
+    let output = crate::stage!("Keccak shift", || {
+        keccak_output_claim(&mut ps, &table_claims, &w.columns())
+    });
+    // The shift sumcheck was the output words' last reader.
+    drop(std::mem::take(&mut w.virt));
+    let l = &w.layout;
     // Memory binds every step's input and output words. Their value columns are
     // virtual: the inputs route to q_keccak through `slot_claims`, the outputs are
     // the reduction's claim on the permutation's output.
-    let mut slots = finish_claims(l, bus.claims, &table_claims, r_pi);
-    let output = keccak_output_claim(&table_claims);
+    let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
-    // states; it returns two claims on the committed `q_keccak`, discharged by the
-    // PCS below in the SAME WHIR as every leanVM point claim: one ring-switched,
-    // one appended to the point claims.
+    // states; it ends on a ring-switched claim on the committed `q_keccak`,
+    // discharged by the PCS below in the SAME WHIR as every leanVM point claim.
     let keccak_reduction = w.keccak_reduction;
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
     let q_keccak = &w.q[offset..][..1 << n_vars];
-    let openings = crate::stage!("Keccak reduction", || {
+    let opening = crate::stage!("Keccak reduction", || {
         keccak_reduction.prove(&mut ps, q_keccak, &output)
     });
-    let (ring, outputs) = openings.into_pcs_claims(offset);
-    slots.extend(outputs);
+    let ring = opening.into_pcs_claims(offset);
     crate::stage!("PCS open", || { pcs::open(&mut ps, committed, w.q, &slots, &ring) });
     Ok((
         ps.into_proof(),
@@ -327,8 +336,8 @@ fn finish_claims(
     for (t, table) in tables::tables().iter().enumerate() {
         for c in 0..table.n_committed_columns() {
             let col = sch.base[t] + c;
-            if let Some(KeccakLane::Output(_)) = keccak_value(col) {
-                continue; // the Keccak reduction's claim on the output (`keccak_output_claim`)
+            if keccak_value(col).is_some_and(KeccakLane::is_virtual) {
+                continue; // the shift sumcheck's (`keccak_output_claim`), or the verifier's own
             }
             claims.push(ColumnClaim {
                 col,
@@ -444,128 +453,383 @@ mod tests {
         })
     }
 
-    /// A hand-built straight-line program with two KECCAK rows. The first reads, in the even
-    /// layout, two message cells (2, 3) twice as `m`, a four-cell `tail` (4..8), `b8` (8) and a
-    /// zero `cap` (9..13), and writes 13..26 in the odd layout; the second reads that output in
-    /// the odd layout and writes 26..39 in the even one. Two filler SETs step the pc to 15, whose
-    /// slot is the never-executed sentinel.
-    fn keccak_program(a: F128, b: F128, tail: [F128; 4], b8: F128) -> Program {
-        let mut prog = vec![set(2, a), set(3, b)];
-        for (i, &t) in tail.iter().enumerate() {
-            prog.push(set(4 + i as u32, t));
-        }
-        prog.push(set(8, b8));
-        for c in 0..4u32 {
-            prog.push(set(9 + c, F128::ZERO));
-        }
-        prog.push(Op::Keccak {
-            m: [2, 3, 2, 3],
-            tail: 4,
-            b8: 8,
-            cap: 9,
-            out: 13,
-            in_odd: false,
-            out_odd: true,
-            out_cells: OutCells::All,
-        });
-        prog.push(Op::Keccak {
-            m: [13, 14, 15, 16],
-            tail: 17,
-            b8: 21,
-            cap: 22,
-            out: 26,
+    /// A two-block hash continued through a token, then the transcript's duplex step continuing it,
+    /// and, with `reuse`, a third row continuing the first state again. The message is 200 bytes in cells 2..19,
+    /// padded; the first block (fresh) writes its token at 22, an unrelated hash runs, the second block (odd,
+    /// continued) writes the digest at 23 and 24 and a token at 25, the duplex step reads cells 2..10 as its rate
+    /// and writes 26..29.
+    fn chained_keccak_program(reuse: bool) -> (Program, Vec<u8>) {
+        use primitives::hash::{PAD_FIRST, PAD_LAST};
+        let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
+        let mut padded = msg.clone();
+        padded.resize(272, 0);
+        padded[200] ^= PAD_FIRST;
+        padded[271] ^= PAD_LAST;
+        let cells = padded
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| u128::from_le_bytes(*c).into());
+        let mut prog: Vec<Op> = cells.enumerate().map(|(i, c)| set(2 + i as u32, c)).collect();
+        prog.push(set(19, F128::ZERO));
+        let keccak = |m: [u32; 6], run, b8, tok, out, flags| Op::Keccak {
+            m,
+            run,
+            b8,
+            tok,
+            out,
+            imm: 0,
+            flags,
+        };
+        let flags = isa::KeccakFlags::default();
+        prog.push(keccak(
+            [2, 3, 4, 5, 6, 7],
+            8,
+            10,
+            0,
+            20,
+            isa::KeccakFlags { more: true, ..flags },
+        ));
+        // An unrelated hash between the two blocks: the table moves it after the chain.
+        prog.push(keccak(
+            [3, 3, 3, 3, 3, 3],
+            8,
+            10,
+            0,
+            34,
+            isa::KeccakFlags { w0: true, ..flags },
+        ));
+        let second = isa::KeccakFlags {
             in_odd: true,
-            out_odd: false,
-            out_cells: OutCells::All,
-        });
-        for k in 0..2u32 {
-            prog.push(set(39 + k, F128::ONE));
+            cont: true,
+            w0: true,
+            w1: true,
+            more: true,
+            ..flags
+        };
+        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, second));
+        let duplex = isa::KeccakFlags {
+            cont: true,
+            w0: true,
+            w1: true,
+            more: true,
+            ..flags
+        };
+        prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 19, 25, 26, duplex));
+        if reuse {
+            prog.push(keccak(
+                [2, 3, 4, 5, 6, 7],
+                8,
+                10,
+                22,
+                32,
+                isa::KeccakFlags {
+                    cont: true,
+                    w0: true,
+                    ..flags
+                },
+            ));
+        }
+        while prog.len() < 31 {
+            prog.push(set(40 + prog.len() as u32, F128::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        assert_eq!(prog.len(), 16);
-        from_bytecode(prog, 64)
+        (from_bytecode(prog, 80), msg)
     }
 
-    /// Two KECCAK rows over one input that write only part of their output: the first its cell 0 at 13, the
-    /// second its cells 0 and 1 at 26. An XOR reads cells 13 and 27 into 40.
-    fn partial_keccak_program() -> Program {
-        let mut prog = vec![set(2, w(3)), set(3, w(4))];
-        for c in 4..13u32 {
-            prog.push(set(c, w(u64::from(c))));
-        }
-        for (out, out_cells) in [(13, OutCells::One), (26, OutCells::Two)] {
-            prog.push(Op::Keccak {
-                m: [2, 3, 2, 3],
-                tail: 4,
-                b8: 8,
-                cap: 9,
-                out,
-                in_odd: false,
-                out_odd: false,
-                out_cells,
-            });
-        }
-        prog.push(Op::Xor { a: 13, b: 27, c: 40 });
-        prog.push(set(41, F128::ONE));
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        assert_eq!(prog.len(), 16);
-        from_bytecode(prog, 64)
-    }
-
-    /// A KECCAK writes the output cells its bytecode requests and no other, and the proof verifies.
+    /// A message hashed over two blocks through a token is its Keccak-256, the transcript's duplex step continues the
+    /// state, and the proof verifies. A token continued twice is refused.
     #[test]
-    fn keccak_writes_only_requested_cells() {
-        use crate::keccak::permute_cells;
-        let program = partial_keccak_program();
+    fn keccak_chains_through_tokens() {
         let pi = [w(7), w(11)];
+        let (program, msg) = chained_keccak_program(false);
         let exec = execute(&program, &[], pi).unwrap();
-        let input = std::array::from_fn(|c| exec.mem.word(if c < 4 { 2 + c % 2 } else { c }));
-        let out = permute_cells(&input, false, false);
-        assert_eq!(exec.mem.word(13), out[0]);
-        assert_eq!([exec.mem.word(26), exec.mem.word(27)], [out[0], out[1]]);
-        assert!(
-            (14..26).chain(28..39).all(|c| exec.mem.word(c) == F128::ZERO),
-            "a cell not requested is not written"
-        );
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("partial outputs verify");
-    }
-
-    /// The opcode's execution semantics: the output cells hold the permutation of the lanes the
-    /// input cells hold, each side in its layout, the two `m` pairs aliasing one another and
-    /// `b8`'s free high limb ignored. With a zero `cap` and the padding in `tail` and `b8`, the
-    /// first permutation's first four lanes are the hash of the 64 message bytes. Hand-assembled,
-    /// the program is provable all the same: its tables are not powers of two.
-    #[test]
-    fn keccak_permutes_in_both_layouts() {
-        use crate::keccak::{STATE_CELLS, permute_cells, state_of_cells};
-        let a = F128::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210);
-        let b = F128::new(0xdead_beef_cafe_babe, 0x0bad_f00d_0bad_f00d);
-        let pad = F128::new(primitives::hash::PAD_FIRST as u64, 0);
-        let end = F128::new(primitives::hash::END_BIT, 0x5555);
-        let program = keccak_program(a, b, [pad, F128::ZERO, F128::ZERO, F128::ZERO], end);
-        let pi = [w(7), w(11)];
-        let exec = execute(&program, &[], pi).unwrap();
-
-        let mut input = [F128::ZERO; STATE_CELLS];
-        input[..9].copy_from_slice(&[a, b, a, b, pad, F128::ZERO, F128::ZERO, F128::ZERO, end]);
-        let out = permute_cells(&input, false, true);
-        let words = |at: usize| -> Vec<F128> { (at..at + STATE_CELLS).map(|i| exec.mem.word(i)).collect() };
-        assert_eq!(words(13), out);
-        assert_eq!(words(26), permute_cells(&out, true, false));
-
-        let bytes: Vec<u8> = [a, b, a, b]
+        let digest: Vec<u8> = [exec.mem.word(23), exec.mem.word(24)]
             .iter()
             .flat_map(|c| [c.c0, c.c1])
             .flat_map(u64::to_le_bytes)
             .collect();
-        assert_eq!(
-            primitives::hash::digest_of(&state_of_cells(true, |c| out[c])),
-            primitives::hash::hash(&bytes)
-        );
-
+        assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("a hand-assembled program verifies");
+        verify(&program, &pi, &proof).expect("a chained hash verifies");
+        let refused = prove(&chained_keccak_program(true).0, &[], pi, crate::pcs::TEST_LOG_INV_RATE);
+        assert!(
+            matches!(refused, Err(ProveError::Execution(ref e)) if matches!(e.fault, Fault::NotAToken { .. })),
+            "{:?}",
+            refused.map(drop)
+        );
+    }
+
+    /// The cell of 16 bytes.
+    fn cell_of(b: &[u8]) -> F128 {
+        let mut c = [0u8; 16];
+        c[..b.len()].copy_from_slice(b);
+        u128::from_le_bytes(c).into()
+    }
+
+    fn bytes_of(c: F128) -> [u8; 16] {
+        let mut out = [0u8; 16];
+        out[..8].copy_from_slice(&c.c0.to_le_bytes());
+        out[8..].copy_from_slice(&c.c1.to_le_bytes());
+        out
+    }
+
+    /// Keccak-256 of `input`, its first 18 bytes.
+    fn th(input: &[u8]) -> [u8; 18] {
+        primitives::hash::hash(input)[..18].try_into().unwrap()
+    }
+
+    /// `x^k v` in K.
+    fn xk(v: u64, k: usize) -> u64 {
+        (F64(v) * primitives::field::g_pow(k)).0
+    }
+
+    /// The flagged rows: a chain start (`start`, `kp`) and a step from it (`chain`), a right then a left Merkle parent
+    /// from the previous row (`node_r`, `node_l`, shifts), a digest (`dig`), and a stream write (`sw`), each its
+    /// Keccak-256, and the proof verifies. A cell whose bits a row's form pins to zero is refused when they are not.
+    #[test]
+    fn flagged_keccak_rows_prove() {
+        let pi = [w(7), w(11)];
+        let p: Vec<u8> = (0..18u8).map(|i| i * 13 + 5).collect();
+        let v: Vec<u8> = (0..18u8).map(|i| i * 29 + 1).collect();
+        let sib1: Vec<u8> = (0..18u8).map(|i| i * 31 + 7).collect();
+        let sib2: Vec<u8> = (0..18u8).map(|i| i * 37 + 11).collect();
+        let r: Vec<u8> = (0..18u8).map(|i| i * 41 + 3).collect();
+        let (e, i, j) = (0x0102_0304u32, 5u32, 1u32);
+        let adrs = |typ: u8, kp: u32, w2: u32, w3: u32| {
+            let mut a = vec![0u8; 9];
+            a.push(typ);
+            a.extend(kp.to_be_bytes());
+            a.extend(w2.to_be_bytes());
+            a.extend(w3.to_be_bytes());
+            a
+        };
+        let slot = |b: &[u8]| [cell_of(&b[..16]), cell_of(&b[16..])];
+        let mut prog = vec![
+            set(2, cell_of(&[&[0u8; 8][..], &p[..8]].concat())),
+            set(3, cell_of(&p[8..])),
+            set(4, w(u64::from(e))), // the key pair word: type 0, then e
+            set(5, F128::ZERO),
+            set(6, w(1 << 16)),
+            set(7, F128::new(0, 0x80 << 56)),
+            set(8, F128::ZERO),
+            set(9, F128::ZERO),
+            set(10, w(1 << 32)),
+        ];
+        let keccak = |m: [u32; 6], run, b8, tok, out, imm, flags| Op::Keccak {
+            m,
+            run,
+            b8,
+            tok,
+            out,
+            imm,
+            flags,
+        };
+        let f = isa::KeccakFlags::default();
+        let step_imm = |i: u32, j: u32| xk(u64::from(i), 24) ^ xk(u64::from(j), 56);
+        let mut hints: std::collections::HashMap<u32, Vec<isa::RHint>> = Default::default();
+        let free = |name: &str| vec![isa::RHint::KeccakFree { name: name.into() }];
+        // A chain start, then a step from it.
+        hints.insert(prog.len() as u32, free("start"));
+        prog.push(keccak(
+            [2, 3, 4, 5, 6, 5],
+            8,
+            7,
+            0,
+            20,
+            step_imm(i, j),
+            isa::KeccakFlags {
+                in_odd: true,
+                kp: true,
+                start: true,
+                more: true,
+                ..f
+            },
+        ));
+        prog.push(keccak(
+            [2, 3, 4, 5, 6, 5],
+            8,
+            7,
+            22,
+            23,
+            step_imm(i, j + 1),
+            isa::KeccakFlags {
+                in_odd: true,
+                kp: true,
+                chain: true,
+                more: true,
+                w0: true,
+                w1: true,
+                trunc: true,
+                ..f
+            },
+        ));
+        // A right parent at height 3 of the step's output, its left sibling hinted, then a left parent at height 4.
+        let leaf = 0b1011_0100u32; // the node index bits
+        let window = |z: usize| {
+            let (wd, rr) = ((z - 1) / 8, (z - 1) % 8);
+            let s = 7 - rr;
+            let idx = leaf >> z;
+            let big = leaf >> (8 * (wd + 1));
+            let sub = idx & ((1 << s) - 1);
+            let imm = xk((u64::from(z as u32) << 32) | u64::from(sub), 8 - s);
+            (s as u8, idx, big, imm)
+        };
+        let (s3, i3, big3, imm3) = window(3);
+        let (s4, i4, big4, imm4) = window(4);
+        assert_eq!(big3, big4);
+        prog.push(set(11, F128::new(1 << 25, xk(u64::from(big3), 8))));
+        hints.insert(prog.len() as u32, free("sib"));
+        prog.push(keccak(
+            [2, 3, 11, 5, 5, 10],
+            8,
+            7,
+            25,
+            26,
+            imm3,
+            isa::KeccakFlags {
+                in_odd: true,
+                node_r: true,
+                shift: Some(s3),
+                more: true,
+                ..f
+            },
+        ));
+        hints.insert(prog.len() as u32, free("sib"));
+        prog.push(keccak(
+            [2, 3, 11, 5, 5, 10],
+            8,
+            7,
+            28,
+            29,
+            imm4,
+            isa::KeccakFlags {
+                in_odd: true,
+                node_l: true,
+                shift: Some(s4),
+                w0: true,
+                w1: true,
+                trunc: true,
+                ..f
+            },
+        ));
+        // A digest: R free, then 114 bytes from cells.
+        let mut dig_in = r.clone();
+        dig_in.extend((0..114u8).map(|i| i.wrapping_mul(3) ^ 0x5a));
+        dig_in.extend([0x01, 0, 0, 0x80]);
+        let lanes_from = |a: usize| cell_of(&dig_in[a..a + 16]);
+        let d1 = {
+            let mut b = dig_in[16..32].to_vec();
+            b[0] = 0;
+            b[1] = 0;
+            cell_of(&b)
+        };
+        prog.extend([
+            set(40, d1),
+            set(41, lanes_from(32)),
+            set(42, lanes_from(48)),
+            set(43, lanes_from(64)),
+            set(44, lanes_from(80)),
+            set(45, lanes_from(96)),
+            set(46, lanes_from(112)),
+            set(47, cell_of(&dig_in[128..136])),
+        ]);
+        hints.insert(prog.len() as u32, free("r"));
+        prog.push(keccak(
+            [0, 40, 41, 42, 43, 44],
+            45,
+            47,
+            0,
+            50,
+            0,
+            isa::KeccakFlags {
+                dig: true,
+                w0: true,
+                w1: true,
+                trunc: true,
+                ..f
+            },
+        ));
+        // A stream write at byte 6 of two hinted cells, from a chain start.
+        // The cells already hold the stream, the step's bytes included: the write pins them.
+        let around: Vec<u8> = (0..32u8).map(|i| i * 5 + 9).collect();
+        let s0 = th(&[&p[..], &adrs(0, e, i, 0), &v[..]].concat());
+        let mut expect = around.clone();
+        expect[6..24].copy_from_slice(&s0);
+        prog.extend([set(60, cell_of(&expect[..16])), set(61, cell_of(&expect[16..]))]);
+        hints.insert(prog.len() as u32, free("start"));
+        prog.push(keccak(
+            [2, 3, 4, 5, 6, 5],
+            8,
+            7,
+            0,
+            60,
+            step_imm(i, 0),
+            isa::KeccakFlags {
+                in_odd: true,
+                kp: true,
+                start: true,
+                w0: true,
+                w1: true,
+                sw: Some(3),
+                ..f
+            },
+        ));
+        while prog.len() < 63 {
+            prog.push(set(70 + prog.len() as u32, F128::ONE));
+        }
+        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
+        let program_of = |prog: Vec<Op>| {
+            Program::from(isa::CompiledProgram {
+                prog,
+                hints: hints.clone(),
+                main_frame: 140,
+                fn_ranges: Vec::new(),
+                src_lines: Vec::new(),
+            })
+        };
+        let program = program_of(prog.clone());
+        let witness = vec![
+            ("start".to_string(), vec![slot(&v).to_vec(), slot(&v).to_vec()]),
+            ("sib".to_string(), vec![slot(&sib1).to_vec(), slot(&sib2).to_vec()]),
+            ("r".to_string(), vec![slot(&r).to_vec()]),
+        ];
+        let exec = execute(&program, &witness, pi).unwrap();
+        let step = |jj: u32, x: &[u8]| th(&[&p[..], &adrs(0, e, i, jj), x].concat());
+        let s1 = step(j, &v);
+        let s2 = step(j + 1, &s1);
+        let digest = |at: usize| -> Vec<u8> {
+            [bytes_of(exec.mem.word(at)), bytes_of(exec.mem.word(at + 1))].concat()[..18].to_vec()
+        };
+        assert_eq!(digest(23), s2.to_vec(), "chain");
+        let node = |z: u32, idx: u32, l: &[u8], rr: &[u8]| th(&[&p[..], &adrs(2, 0, z, idx), l, rr].concat());
+        let n3 = node(3, i3, &sib1, &s2);
+        let n4 = node(4, i4, &n3, &sib2);
+        assert_eq!(digest(29), n4.to_vec(), "nodes");
+        assert_eq!(digest(50), th(&dig_in[..132]).to_vec(), "digest");
+        assert_eq!(step(0, &v), s0);
+        assert_eq!(
+            [bytes_of(exec.mem.word(60)), bytes_of(exec.mem.word(61))].concat(),
+            expect,
+            "stream write"
+        );
+        let (proof, _) = prove(&program, &witness, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect("the flagged rows verify");
+        // A set bit where a row's form pins zeros: the start's free bytes of lane 7 (cell 6), the left parent's
+        // sibling bytes of lane 9 (cell 10), the digest's free bytes of lane 2 (cell 40), the stream write's
+        // unused limb (cell 2).
+        for (o, row) in [(6, "start"), (10, "node_l"), (40, "dig"), (2, "sw")] {
+            let mut forged = prog.clone();
+            let Some(Op::Set { k, .. }) = forged
+                .iter_mut()
+                .find(|op| matches!(op, Op::Set { o: at, .. } if *at == o))
+            else {
+                unreachable!()
+            };
+            k.c0 ^= 1;
+            let refused = execute(&program_of(forged), &witness, pi).err().map(|e| e.fault);
+            assert_eq!(refused, Some(Fault::KeccakInput { cell: o }), "{row}");
+        }
     }
 
     /// The last slot in a frame other than main's is an ordinary slot: the machine halts in the

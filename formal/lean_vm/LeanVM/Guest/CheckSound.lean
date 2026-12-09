@@ -238,40 +238,61 @@ theorem inKOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : inKOk B a b = true)
     exact ⟨hd, hf⟩
   · simp at hp
 
-theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outOdd : Bool}
-    (h : keccakOk B ins outs inOdd outOdd = true) :
-    ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) inOdd (Core.cells13 (outs.map (wd L fp)))
-        outOdd oc := by
-  unfold keccakOk at h
+theorem keccakOkM_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {ok : KeccakMode → Bool}
+    (h : keccakOkM B ins outs ok = true) :
+    ∃ mode, ok mode = true ∧ ins.length = 13 ∧ outs.length = mode.cellCount ∧
+      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) (Core.cells13 (outs.map (wd L fp)))
+        mode := by
+  unfold keccakOkM at h
   split at h
   · exact absurd h Bool.false_ne_true
   rename_i o rest
   obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
   have hh := hB o x hx
   split at hp
-  · rename_i pc m0 m1 m2 m3 tail b8 cap out iO oO oC
+  · rename_i pc m0 m1 m2 m3 tail b8 cap out mode
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨⟨⟨⟨-, rfl⟩, rfl⟩, hins⟩, hout⟩ := hp
+    obtain ⟨⟨⟨-, hok⟩, hins⟩, hout⟩ := hp
     obtain ⟨input, output, hin, hout', hk⟩ := hh
-    have hlen : (o :: rest).length = oC.cellCount := by rw [hout, keccakOuts_length]
+    have hlen : (o :: rest).length = mode.cellCount := by rw [hout, keccakOuts_length]
     have ei : Core.cells13 (ins.map (wd L fp)) = input := by
       funext c
       rw [Core.cells13, hins, List.getD_eq_getElem?_getD, List.getElem?_map,
         List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
         List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
       exact wd_of (hin c)
-    have eo : ∀ c : Fin 13, c.val < oC.cellCount →
+    have eo : ∀ c : Fin 13, c.val < mode.cellCount →
         Core.cells13 ((o :: rest).map (wd L fp)) c = output c := by
       intro c hc
       rw [Core.cells13, hout, List.getD_eq_getElem?_getD, List.getElem?_map,
         List.getElem?_eq_getElem (by simp [keccakOuts]; exact hc), Option.map_some,
         Option.getD_some, List.getElem_eq_getD 0, keccakOuts_getD _ _ hc]
       exact wd_of (hout' c hc)
-    refine ⟨by rw [hins, keccakIns_eq]; rfl, oC, hlen, ?_⟩
+    refine ⟨mode, hok, by rw [hins, keccakIns_eq]; rfl, hlen, ?_⟩
     rw [ei]
     exact fun c hc ↦ (eo c hc).trans (hk c hc)
-  · exact absurd hp Bool.false_ne_true
+  · simp at hp
+
+theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outOdd : Bool}
+    (h : keccakOk B ins outs inOdd outOdd = true) :
+    ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
+      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) (Core.cells13 (outs.map (wd L fp)))
+        (.cells inOdd outOdd oc) := by
+  obtain ⟨mode, hok, hi, ho, hk⟩ := keccakOkM_sound hB h
+  match mode, hok with
+  | .cells iO oO oc, hok =>
+    simp only [cellsModeOk, Bool.and_eq_true, beq_iff_eq] at hok
+    obtain ⟨rfl, rfl⟩ := hok
+    exact ⟨hi, oc, ho, hk⟩
+
+theorem keccakModeOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {mode : KeccakMode}
+    (h : keccakModeOk B ins outs mode = true) :
+    ins.length = 13 ∧ outs.length = mode.cellCount ∧
+      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) (Core.cells13 (outs.map (wd L fp)))
+        mode := by
+  obtain ⟨mode', hok, hi, ho, hk⟩ := keccakOkM_sound hB h
+  obtain rfl := beq_iff_eq.mp hok
+  exact ⟨hi, ho, hk⟩
 
 theorem neOk_sound (hB : BookHolds L fp B) {x i p : ℕ} (h : neOk B x i p = true) :
     wd L fp p = wd L fp x * wd L fp i ∧ wd L fp p = 1 := by
@@ -439,6 +460,11 @@ theorem atomOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {
   | keccak ins outs inOdd outOdd =>
     obtain ⟨h1, oc, h2, h3⟩ := keccakOk_sound hB h
     refine ⟨by simpa [cellsOf] using h1, oc, by simpa [cellsOf] using h2, ?_⟩
+    simp only [cellsOf, List.map_map] at h3
+    exact h3
+  | keccakMode ins outs mode =>
+    obtain ⟨h1, h2, h3⟩ := keccakModeOk_sound hB h
+    refine ⟨by simpa [cellsOf] using h1, by simpa [cellsOf] using h2, ?_⟩
     simp only [cellsOf, List.map_map] at h3
     exact h3
   | frameAddr p run => exact addrOk_sound hF hB hψ h
@@ -2009,6 +2035,11 @@ theorem atom_congr {a : Core.Atom} (h : ∀ v ∈ atomVals a, σ v = σ' v) :
     rw [h.2 _ (List.getElem_mem hk)]
   | hint => simp [Core.Atom.Holds]
   | keccak ins outs inOdd outOdd =>
+    simp only [atomVals, List.mem_append] at h
+    have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
+    have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)
+    simp only [Core.Atom.Holds, hi, ho]
+  | keccakMode ins outs mode =>
     simp only [atomVals, List.mem_append] at h
     have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
     have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)

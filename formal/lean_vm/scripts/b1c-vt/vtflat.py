@@ -27,6 +27,7 @@ def chkS(c, s):
         if '.heap' in rest: return c
         if k == 'witness': return c + len(v)
         if k in ('bits', 'bitsExp'): return c + len(v) - 1
+        if k in ('digitsExp', 'windowsExp'): return c + len(vs(rest[rest.index('.stack'):]))
     raise Exception('unknown ' + s[:80])
 def split_items(inner):
     items = []; depth = 0; cur = ''

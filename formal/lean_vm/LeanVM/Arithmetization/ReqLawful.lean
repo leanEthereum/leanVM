@@ -22,7 +22,7 @@ of any interaction on a requirement channel (`reqLawful_push`, `reqLawful_pullIf
 message. `req_lawful` proves the field of a table's circuit from these, the circuit's `do` block
 taken apart bind by bind. It pays on a circuit of many interactions (the `KECCAK` table's sixty);
 on a few, `simp` costs no more than this module's import. It takes the reads, pulls, pushes and
-`pure`; a circuit that also witnesses or asserts needs their lemmas added.
+`pure` and the constraints; a circuit that also witnesses needs its lemma added.
 -/
 
 namespace LeanVM.Arithmetization
@@ -97,6 +97,10 @@ theorem reqLawful_bytecodeRead (pc c o : Expression K) (op : Vector (Expression 
     ReqLawful gs rs (bytecodeRead pc c o op) :=
   ReqLawful.bind (reqLawful_pull _ h₁) fun _ ↦ reqLawful_push _ h₂
 
+/-- A constraint touches no channel. -/
+theorem reqLawful_assertZero (e : Expression K) : ReqLawful gs rs (assertZero e) := fun _ ↦ by
+  simp [circuit_norm]
+
 /-- The `requirementsChannelsLawful` field of a table's circuit, its goal at `input` and `offset`:
 the `do` block taken apart bind by bind, each lemma tried at reducible transparency so that a
 mismatch fails at once, then each channel found in its list. -/
@@ -108,6 +112,7 @@ macro "req_lawful" offset:term : tactic => `(tactic| (
     | with_reducible refine reqLawful_memReadIf _ _ _ _ ?_ ?_
     | with_reducible refine reqLawful_bytecodeRead _ _ _ _ ?_ ?_
     | with_reducible refine reqLawful_pull _ ?_
+    | with_reducible exact reqLawful_assertZero _
     | with_reducible refine reqLawful_push _ ?_
     | with_reducible exact ReqLawful.pure _
   all_goals first

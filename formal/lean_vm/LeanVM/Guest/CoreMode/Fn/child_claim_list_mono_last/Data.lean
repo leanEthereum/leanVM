@@ -24,12 +24,12 @@ open LeanVM.Guest LeanVM.Guest.Core
 /-- **Its divisor, nonzero** (`CoreMode.coreNzs`): `child_claim_list_mono_last__L0`'s parameter `1`. -/
 def nzs : List (FnId × V) := [(fn_idx% «child_claim_list_mono_last__L0», .n (valf% «child_claim_list_mono_last» "region"))]
 
-/-- **Its ghost family's reads** (`CoreMode.mlSub`): claim `jj`'s entry `[ent]·Π_{i ≤ jj}[gap + 10i]^4`, below the
+/-- **Its ghost family's reads** (`CoreMode.mlSub`): claim `jj`'s entry `[ent]·Π_{i ≤ jj}[gap + 13i]^6`, below the
 exponent of `limit_g`, each specialization's values, named in `L1`; and its links (`CoreMode.mlGl`): its caller's
 cell `2` (the entries) its one ghost slot, after its four parameters, cell `5` its parameter `limit_g`. -/
 def mlShape : ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
   (val% «child_claim_list_mono_last__L1» "s1.e.s2#1",
-    val% «child_claim_list_mono_last__L1» "s1.e.s2.i2:child_claims_mono.s0.u0.s0#0", 10,
+    val% «child_claim_list_mono_last__L1» "s1.e.s2.i2:child_claims_mono.s0.u0.s0#0", 13,
     valf% «child_claim_list_mono_last» "limit_g", [(2, 4, 0), (5, valf% «child_claim_list_mono_last» "limit_g", 0)])
 
 /-- **Its ghost family's specializations** (`CoreMode.mlK`): `child_claim_list_mono_last__L{k}`, `1 ≤ k < 17`. -/

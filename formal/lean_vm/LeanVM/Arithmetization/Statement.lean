@@ -121,10 +121,10 @@ whole share of the two bytecode blocks" itself; `layout.rs`,
 `memRowOf_bindings` and `BytecodeBindings prog`.
 
 **The `KECCAK` validity.** `KeccakRowsValid w`, every row of the `KECCAK` table satisfies
-`KeccakRelation` (the component's `Assumptions`: its output lanes are Keccak-f[1600] of its input
-lanes), is the one conjunct the verifier enforces outside the bus: the table has no constraint on
-its lanes, and the permutation is proved by the Keccak reduction on the input lanes committed in
-`q_keccak` and the output lanes the table's claims hand it (`lib.rs` at `40f877dc`).
+`KeccakRelation` (the component's `Assumptions`: its output lanes and pieces are those of
+Keccak-f[1600] of its input lanes), is the one conjunct the verifier enforces outside the bus: the
+table has no constraint on its lanes, and the permutation is proved by the Keccak reduction on the
+input lanes committed in `q_keccak` and the output words the table's claims hand it (`lib.rs`).
 Clean's `EnsembleWitness.Constraints` does not include a component's `Assumptions`, and its
 `AssumptionsConsistency` sources them from the public input alone, so the fact is a conjunct of the
 statement, and `assumptions_of_keccakRowsValid` turns it into the `w.Assumptions` that Clean's

@@ -196,9 +196,9 @@ def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (lanes : ℕ) (rd : R
   SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (2 ^ Whir.initialFold - lanes)
     (Coverage.childOpenings bytecode iv c))
 
-theorem cpσ_136 {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e136 e137 e293 : ℕ} {rd : Reader} :
-    Tables.cpσ lm hs ekb esq e10 e11 e136 e137 e293 rd (.n (val% «certify_placement» "group_order")) = ofK (addressOfIndex e136) := by
-  show Tables.cpF lm hs ekb esq e10 e11 e136 e137 e293 rd 136 = _
+theorem cpσ_137 {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e137 e138 e294 : ℕ} {rd : Reader} :
+    Tables.cpσ lm hs ekb esq e10 e11 e137 e138 e294 rd (.n (val% «certify_placement» "group_order")) = ofK (addressOfIndex e137) := by
+  show Tables.cpF lm hs ekb esq e10 e11 e137 e138 e294 rd 137 = _
   unfold Tables.cpF
   rw [Tables.tb_ite_neg (by omega), Tables.tb_ite_neg (by omega), Tables.tb_ite_neg (by omega),
     Tables.tb_ite_neg (by omega), Tables.tb_ite_neg (by omega), Tables.tb_ite_neg (by omega), Tables.tb_ite_pos rfl]
@@ -210,7 +210,7 @@ theorem cp_honest_pops {lm : ℕ} {hs : List ℕ} {ekb esq : ℕ} {rd : Reader} 
   obtain ⟨σ, ks, rfl, ⟨b, rfl, hB⟩, -⟩ := ht
   have hm : (b + 9 + 9, (Tables.cpGOrd lm hs).map (gen ^ ·)) ∈ bufL b Tables.cpSizes (Tables.cpOwnL lm hs) :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  rw [vsPcp, cp_pops hv, cpPop_honest cpσ_136 (hB (b + 9 + 9, _) hm) (by rw [List.length_map, Tables.cpGOrd_length])]
+  rw [vsPcp, cp_pops hv, cpPop_honest cpσ_137 (hB (b + 9 + 9, _) hm) (by rw [List.length_map, Tables.cpGOrd_length])]
 
 /-- **`verify_tables`' honest node pops its group order and its round count**, which its buffer and valuation
 hold. -/

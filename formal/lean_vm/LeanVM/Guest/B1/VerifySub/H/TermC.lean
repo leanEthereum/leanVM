@@ -193,10 +193,10 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 /-- **The WHIR terminal equation**, on the honest child. -/
 theorem fin (hbl : bytecode.length = 2 ^ 23) :
-    (S.w.inner + stackWeight S.layout (openedClaims S.claims [S.kOut]) S.kc.2.1 S.ctab S.oodZ
+    (S.w.inner + stackWeight S.layout (openedClaims S.claims) S.kc.2.1 S.ctab S.oodZ
       S.lam S.w.point) * S.w.residual = S.w.target := by
   have h := S.acc
-  obtain ⟨hk1, -, -⟩ := S.keccak_run hbl
+  obtain ⟨hk1, -⟩ := S.keccak_run hbl
   unfold Whir.WhirEnd.Accepts at h
   rw [S.ood_inv.2.2.1, S.ring_inv.2.2.2.2, hk1, batchBasis_eq] at h
   exact h
@@ -224,32 +224,22 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE e10 e11 e1
     (hpt : ReadsAt rd (ptr pb) (S.w.point ++ List.replicate (Whir.pointCap - S.μs) 0))
     (hpt1 : ReadsAt rd (ptr pb1) (S.w.point.map (1 + ·) ++ List.replicate (Whir.pointCap - S.μs) 1))
     (ht : Main.MemL rd (S.termLin bs sqE)) :
-    TermPre rd S.layout S.bus S.claims S.kOut S.lam S.kc.2.1 S.ctab S.oodZ S.w.point
+    TermPre rd S.layout S.bus S.claims S.lam S.kc.2.1 S.ctab S.oodZ S.w.point
       (S.termArgsH (termBases bs sqE e293 pb pb1)) := by
   have hm : ∀ q ∈ S.termLin bs sqE, ReadsAt rd (ptr q.1) q.2 := ht
   have mZ := hm (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])
   have mC := hm (vb bs 9, S.H.chiW) (by simp [ChildSegs.termLin])
   have mK := hm (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)) (by simp [ChildSegs.termLin])
   have mE := hm (sqE, expTabAllWords) (by simp [ChildSegs.termLin])
-  have mV := hm (vb bs 11, S.kOut.point ++ List.replicate (qkeccakVarsCap - S.kOut.point.length) 0 ++
-    S.kc.2.1) (by simp [ChildSegs.termLin])
+  have mV := hm (vb bs 11, S.kc.2.1) (by simp [ChildSegs.termLin])
   have mT := hm (vb bs 14, S.ctab) (by simp [ChildSegs.termLin, ChildSegs.ctab])
   have mO := hm (vb bs 6, S.oodZ) (by simp [ChildSegs.termLin])
-  obtain ⟨hτ9, hτ22, -, -, -, hopl, hkpl, -⟩ := S.keccak_facts hbl
-  obtain ⟨-, hkO, -⟩ := S.keccak_run hbl
+  obtain ⟨hτ9, hτ22, -, -, -, hkpl, -⟩ := S.keccak_facts hbl
   have hd := S.d_bounds hbl
   obtain ⟨-, -, -, -, hpl, -⟩ := S.gkr_inv hbl
   obtain ⟨hbus, -, -⟩ := S.H_spec hbl
   have hhs := S.hs_lt33 hbl
   have hwl := S.w_point_length
-  -- `z_vals`
-  have mV' := Main.readsAt_append'.mp mV
-  have mOp : ReadsAt rd (ptr (vb bs 11)) S.kOut.point := (Main.readsAt_append'.mp mV'.1).1
-  have mKp : ReadsAt rd (ptr (vb bs 11) * gen ^ qkeccakVarsCap) S.kc.2.1 := by
-    have := mV'.2
-    rwa [List.length_append, List.length_replicate,
-      show S.kOut.point.length + (qkeccakVarsCap - S.kOut.point.length) = qkeccakVarsCap by
-        simp only [qkeccakVarsCap]; omega] at this
   -- the exponent table
   have hexp : ExpTables rd (ptr sqE) := ((expTabAll_iff rd _).2 fun o ho ↦ by
     have := mE o (by rw [length_expTabAllWords]; exact ho)
@@ -267,16 +257,14 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE e10 e11 e1
   rw [S.layout_logMemory, S.layout_heights]
   refine ⟨hct, hP, committed_lt31 (S.stackTotal_le hbl), ?_, ?_, S.hmu30,
     by have := S.hlm1; omega, (S.h30.trans (by norm_num)), ?_, heights_length6 S.rowsN S.hrowsL, hhs, by trivial, by rw [hτ],
-    mK, gTabs_of_exp hexp, by trivial, by rw [hkO], ?_, mOp, ?_, mKp,
+    mK, gTabs_of_exp hexp, by trivial, by rw [hkpl, hτ], mV,
     by rw [ChildSegs.ctab, ringCoefficients_length (by simp [S.rchs_length, ringMapWidth])
       (by simp [S.rchs_length, ringMapWidth])]; rfl, mT, hwl, ?_, ?_, S.oodZ_length, mO,
     by rw [hsl]⟩
   · rw [← S.layout_logMemory, ← S.layout_heights, S.hlayout]
     exact layoutOf_placements hbl _ _
   · rw [S.hlayout]; exact layoutOf_stackLog hbl _ _
-  · rw [hbus]; show S.rG.2.1.length ≤ 40; omega
-  · rw [hopl, Tables.qkeccakSlotBits_eq, hτ]
-  · rw [hkpl, Tables.qkeccakSlotBits_eq, hτ]
+  · rw [hbus]; show S.rG.2.1.length ≤ 34; omega
   · unfold padPoint
     rw [hwl, show termPointCap = Whir.pointCap from rfl]; exact hpt
   · unfold padPoint
@@ -294,7 +282,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
     (pv : List (List E × Main.Layout)) (ht : ((S.kids bs sqE).getD 13 noKid pv).taken = true)
     (Q : FnId → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
     (hQ : ∀ (Lin : Main.Layout) (B : TermBases),
-      (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.kOut S.lam S.kc.2.1 S.ctab
+      (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.lam S.kc.2.1 S.ctab
         S.oodZ S.w.point (S.termArgsH B)) →
       (∀ i, TermRegion B S.bus.point.length S.nT (S.layout.tableLogHeights.getD opKeccak 0)
         S.layout.stackLog i → Main.RegionL Lin i) →
@@ -318,7 +306,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
   obtain ⟨-, -, -, -, hpl, -⟩ := S.gkr_inv hbl
   obtain ⟨hbus, -, -⟩ := S.H_spec hbl
   have hbp : S.bus.point.length = S.d := by rw [hbus]; exact hpl
-  obtain ⟨-, -, -, -, -, hopl, hkpl, -⟩ := S.keccak_facts hbl
+  obtain ⟨-, -, -, -, -, hkpl, -⟩ := S.keccak_facts hbl
   have hwl := S.w_point_length
   have hμ28 : S.μs ≤ 32 := S.hmu32
   refine hQ _ (termBases bs sqE e293 pb pb1) (fun rd hm ↦ ?_) (fun i hi ↦ ?_)
@@ -330,11 +318,6 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
   · have hτl : S.layout.tableLogHeights.getD opKeccak 0 = S.τ := rfl
     simp only [TermRegion, termBases, hbp, hτl] at hi
     have hcl := S.chiW_length
-    have hzl : (S.kOut.point ++ List.replicate (qkeccakVarsCap - S.kOut.point.length) 0 ++
-        S.kc.2.1).length = 39 + (S.τ + 6) := by
-      simp only [List.length_append, List.length_replicate, hopl, hkpl, qkeccakVarsCap]
-      have := (S.keccak_facts hbl).2.1
-      omega
     have hT : ∀ q ∈ S.termLin bs sqE, q ∈ Tables.cpOwn S.logMem S.hs e10 e11 e136 e137 e293 ++
         [(pb, S.w.point ++ List.replicate (Whir.pointCap - S.μs) 0),
           (pb1, S.w.point.map (1 + ·) ++ List.replicate (Whir.pointCap - S.μs) 1)] ++
@@ -342,7 +325,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
     have hctl : S.ctab.length = 64 := by
       rw [ChildSegs.ctab, ringCoefficients_length (by simp [S.rchs_length, ringMapWidth])
         (by simp [S.rchs_length, ringMapWidth])]
-    rcases hi with h | h | h | h | h | h | h | h | h | h | h
+    rcases hi with h | h | h | h | h | h | h | h | h | h
     · exact regionL_of (hT (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])) h.1 (by simp [hpl]; omega)
     · exact regionL_of (hT (vb bs 9, S.H.chiW) (by simp [ChildSegs.termLin])) h.1
         (by simp [hcl]; omega)
@@ -350,15 +333,12 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
         (by simp [ChildSegs.termLin])) h.1 (by simp [heights_length6 S.rowsN S.hrowsL, ChildSegs.hs]; omega)
     · exact regionL_of (q := (e293, (stackOffsets (Tables.cpKs S.logMem S.hs)).1.map (gen ^ ·)))
         (by simp [Tables.cpOwn]) h.1
-        (by have : Tables.nCommittedCols = 94 := rfl
+        (by have : Tables.nCommittedCols = 110 := rfl
             simp [Tables.tb_stackOffsets_length, Tables.cpKs_length]; omega)
     · exact regionL_of (hT (sqE, expTabAllWords) (by simp [ChildSegs.termLin])) (by omega)
         (by simp [length_expTabAllWords]; omega)
-    · exact regionL_of (hT (vb bs 11, S.kOut.point ++ List.replicate (qkeccakVarsCap -
-        S.kOut.point.length) 0 ++ S.kc.2.1) (by simp [ChildSegs.termLin])) h.1 (by rw [hzl]; omega)
-    · exact regionL_of (hT (vb bs 11, S.kOut.point ++ List.replicate (qkeccakVarsCap -
-        S.kOut.point.length) 0 ++ S.kc.2.1) (by simp [ChildSegs.termLin])) (by omega)
-        (by rw [hzl]; omega)
+    · exact regionL_of (hT (vb bs 11, S.kc.2.1) (by simp [ChildSegs.termLin])) h.1
+        (by rw [hkpl]; exact h.2)
     · exact regionL_of (hT (vb bs 14, S.ctab) (by simp [ChildSegs.termLin, ChildSegs.ctab])) h.1
         (by rw [hctl]; omega)
     · exact regionL_of (q := (pb, S.w.point ++ List.replicate (Whir.pointCap - S.μs) 0))

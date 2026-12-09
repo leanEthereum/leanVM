@@ -42,14 +42,14 @@ variable {rd : Reader}
 theorem recMem_group {region limit entries base : E} {n : ℕ} {o : ℕ → ℕ} {cells : List E}
     (h : RecMem rd region limit entries base n o cells) {s k : ℕ} (hsk : s + k ≤ n) :
     RecMem rd region limit entries (base * gen ^ s) k (fun j => o (s + j))
-      ((cells.drop (4 * s)).take (4 * k)) := by
+      ((cells.drop (6 * s)).take (6 * k)) := by
   intro j hj
   obtain ⟨h1, h2, h3⟩ := h (s + j) (by omega)
   refine ⟨h1, by rwa [mul_assoc, ← pow_add], fun c hc => ?_⟩
-  have e : ((cells.drop (4 * s)).take (4 * k)).getD (4 * j + c) 0 =
-      cells.getD (4 * (s + j) + c) 0 := by
+  have e : ((cells.drop (6 * s)).take (6 * k)).getD (6 * j + c) 0 =
+      cells.getD (6 * (s + j) + c) 0 := by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop]
-    rw [ite_pos' (by omega), show 4 * s + (4 * j + c) = 4 * (s + j) + c by ring]
+    rw [ite_pos' (by omega), show 6 * s + (6 * j + c) = 6 * (s + j) + c by ring]
   rw [e]
   exact h3 c hc
 

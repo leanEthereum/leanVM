@@ -76,7 +76,7 @@ def VtOwnExact : Prop :=
     (args rets : List E), H.Ok → Tables.VtShape H → Tables.vtQn H B rd σ → LowDef 14 rd → Main.MemL rd (H.linL B) →
     (Memory.Tree.node fn_idx% «verify_tables» σ bufs ks).Valid coreProgram rd args rets → ExactAt coreProgram rd fn_idx% «verify_tables» σ
 
-theorem vtOwnExact : VtOwnExact := fun _ B _ _ _ _ _ _ _ hs hq hlow hlin hv => Tables.vt_own_exact hs B hq hlow hlin hv
+theorem vtOwnExact : VtOwnExact := fun _ B _ _ _ _ _ _ h hs hq hlow hlin hv => Tables.vt_own_exact h hs B hq hlow hlin hv
 
 /-- `CompleteAtDTBR.monoV` given also the memory's low words and its input buffers. -/
 theorem CompleteAtDTBR.monoVM {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E}

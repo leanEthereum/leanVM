@@ -166,8 +166,8 @@ theorem plumbs_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) : ∀ (ps
 theorem pop_app (o : List EInstr) (t : List (ℕ × Imm)) (st : St) : pop (st.app o t) = ((pop st).1, (pop st).2.app o t) := by
   unfold pop; simp only [St.app_sites]; split <;> rfl
 
-theorem emitKeccak_app (o : List EInstr) (t : List (ℕ × Imm)) (ins outs : List ℕ) (iO oO : Bool) (st : St) :
-    emitKeccak ins outs iO oO (st.app o t) = (emitKeccak ins outs iO oO st).app o t := by
+theorem emitKeccak_app (o : List EInstr) (t : List (ℕ × Imm)) (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : St) :
+    emitKeccak ins outs mo (st.app o t) = (emitKeccak ins outs mo st).app o t := by
   unfold emitKeccak
   split
   · split <;> simp only [put_app, push_app, cond_app]
@@ -236,7 +236,8 @@ theorem emitAtom_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (loc : 
   | assertNe x i p => simp only [emitAtom, put_app, push_app, cond_app, setAvail_app]
   | rangeCheck x y t1 t2 k => simp only [emitAtom, put_app, setAvail_app, fileRange_app]
   | assertInK a b => simp only [emitAtom, St.app_sc, need_app, put_app]
-  | keccak ins outs iO oO => exact emitKeccak_app o t _ _ iO oO st
+  | keccak ins outs iO oO => exact emitKeccak_app o t _ _ _ st
+  | keccakMode ins outs mode => exact emitKeccak_app o t _ _ _ st
   | frameAddr p run =>
     simp only [emitAtom, St.app_sc]
     split

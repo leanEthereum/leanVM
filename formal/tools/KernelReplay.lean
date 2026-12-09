@@ -7,9 +7,11 @@ import Lean
 
 * `list SEARCH_PATH PROJECT_DIR INCLUDE_DIR...` prints each module to replay, one per line: the
   modules that `PROJECT_DIR` builds into `PROJECT_DIR/.lake/build/lib/lean` and has a source file
-  for, and each module of their import closure whose `.olean` lies in an `INCLUDE_DIR`. A line is
-  `prefix M` when the search path holds another `.olean` whose name extends `M`, and `module M`
-  otherwise. `leanchecker M` replays every module whose name `M` is a prefix of, at once, and
+  for, and each module of their import closure whose `.olean` lies in an `INCLUDE_DIR`. It fails if
+  an `INCLUDE_DIR` does not exist or holds no module of the closure: `kernel-replay.sh` passes one
+  for a package that the project requires, so its modules must be replayed. A line is `prefix M`
+  when the search path holds another `.olean` whose name extends `M`, and `module M` otherwise.
+  `leanchecker M` replays every module whose name `M` is a prefix of, at once, and
   crashes on some of them: a `prefix` module needs the `replay` mode.
 * `replay SEARCH_PATH MODULE...` adds the constants of each module, one module after the other, to
   the environment of its imports through the kernel, as `leanchecker` does for one module. It
@@ -61,8 +63,10 @@ unsafe def list (projectPath : String) (projectDir : FilePath) (includeDirs : Li
   let ownLib ← IO.FS.realPath ownLib
   let mut includes := #[ownLib]
   for d in includeDirs do
-    if ← d.isDir then
-      includes := includes.push (← IO.FS.realPath d)
+    unless ← d.isDir do
+      throw <| IO.userError s!"{d} does not exist: the project requires the package it holds, so build it first"
+    includes := includes.push (← IO.FS.realPath d)
+  let mut reached := includes.map fun _ => false
   let sysLib ← IO.FS.realPath (← getLibDir (← findSysroot))
   let sources ← sourceFiles projectDir
   let mut roots := #[]
@@ -84,14 +88,18 @@ unsafe def list (projectPath : String) (projectDir : FilePath) (includeDirs : Li
     let file ← IO.FS.realPath (← findOLean m)
     -- The toolchain's own modules import no package's module.
     if isBelow sysLib file then continue
-    if includes.any (isBelow · file) then
+    if let some i := includes.findIdx? (isBelow · file) then
       closure := closure.push m
+      reached := reached.set! i true
     let (data, region) ← readModuleData file
     let imports := data.imports.map (copyName ·.module)
     region.free
     for i in imports do
       unless seen.contains i do
         todo := todo.push i
+  for d in includeDirs, r in reached.extract 1 do
+    unless r do
+      throw <| IO.userError s!"no module that the project imports lies in {d}"
   -- Every strict prefix of every module name in the search path, as `leanchecker` finds them.
   let sp ← searchPathRef.get
   let mut prefixes : NameSet := {}

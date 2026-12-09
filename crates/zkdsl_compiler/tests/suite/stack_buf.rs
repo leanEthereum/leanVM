@@ -77,7 +77,7 @@ def main():
     pair = StackBuf(17)
     for k in unroll(0, 17):
         pair[k] = const(k + 1)
-    st = StackBuf(13)
+    st = StackBuf(3)
     keccak_cells(pair, st, final=0)
     out = StackBuf(2)
     keccak_cells([18, 19], out, state=st)
@@ -190,7 +190,7 @@ def main():
 }
 
 /// A state carried through the heap, the shape a hash in a runtime loop has: the
-/// first block pair writes its 13-cell output to a heap run, the final block reads it
+/// first block pair writes its 3-cell output, the state's token last, to a heap run, and the final block reads it
 /// back as its `state`.
 #[test]
 fn keccak_state_through_the_heap() {
@@ -199,10 +199,10 @@ def main():
     pair = StackBuf(17)
     for k in unroll(0, 17):
         pair[k] = const(k + 1)
-    chain = HeapBuf(13)
-    keccak_cells(pair, chain[0:13], final=0)
+    chain = HeapBuf(3)
+    keccak_cells(pair, chain[0:3], final=0)
     out = StackBuf(2)
-    keccak_cells([18, 19], out, state=chain[0:13])
+    keccak_cells([18, 19], out, state=chain[0:3])
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
@@ -284,32 +284,6 @@ fn keccak_cell_past_len_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// `pad_tail=1` hashes an 80-byte message read in place: the tail's cells past `len`,
-/// left unwritten, are set to the padding.
-#[test]
-fn keccak_pad_tail_in_place() {
-    let src = "\
-def main():
-    kids = StackBuf(5)
-    kids[0] = 4
-    kids[1] = 5
-    out = StackBuf(2)
-    keccak([1, 2], [3, kids[0]], out, tail=kids[1:5], len=80, pad_tail=1)
-    p = 1
-    p[1] = out[0]
-    p[GEN] = out[1]
-    return
-";
-    proves(src, hash_cells(&scalar_cells(1..=5)));
-}
-
-#[test]
-#[should_panic(expected = "keccak pad_tail=1 needs tail= a StackBuf slice")]
-fn keccak_pad_tail_of_a_list_is_rejected() {
-    let src = "def main():\n    out = StackBuf(2)\n    keccak([1, 2], [3, 4], out, tail=[5, 0, 0, 0], len=80, pad_tail=1)\n    return\n";
-    let _ = compile(&parse(src).expect("parse"));
-}
-
 #[test]
 #[should_panic(expected = "keccak_cells final=0 absorbs whole cells: it takes no len=")]
 fn keccak_cells_non_final_len_is_rejected() {
@@ -318,10 +292,25 @@ fn keccak_cells_non_final_len_is_rejected() {
 }
 
 #[test]
-#[should_panic(expected = "keccak_cells state= must be the 13-cell run a previous keccak wrote")]
+#[should_panic(expected = "a continued keccak's state is the 3-cell run a keccak wrote, or its token cell")]
 fn keccak_short_state_is_rejected() {
     let src =
         "def main():\n    st = [1, 2]\n    out = StackBuf(2)\n    keccak_cells([1, 2], out, state=st)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
+/// The key pair word on a continued row, which no bytecode word allows.
+#[test]
+#[should_panic(expected = "line 5: keccak_row's flags")]
+fn keccak_row_kp_with_continuation_is_rejected() {
+    let src = "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, more=1)\n    out = StackBuf(2)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, odd=1, cont=1, kp=1, tok=t, w0=1, w1=1)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
+#[test]
+#[should_panic(expected = "keccak_row's flags write a 2-cell out, got 3 cells")]
+fn keccak_row_out_longer_than_written_is_rejected() {
+    let src = "def main():\n    out = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, w0=1, w1=1)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 

@@ -29,7 +29,7 @@ const std = @import("std");
 const lpq = @import("lean_pq");
 
 pub fn main() !void {
-    const message: lpq.Message = [_]u8{0x42} ** 32;
+    const message: lpq.Message = [_]u8{0x42} ** 36;
 
     // A testnet key: fromSeed(seed) is the specification's.
     var xmss_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{0x01} ** 32, 0, 1023);
@@ -54,7 +54,7 @@ pub fn main() !void {
 - `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are `error.NativeFailure`.
 - leanSPHINCS keys are stateless and deterministic, and sign at most `2^30` messages.
 - `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `fromSeedPruned` and its range, or from its cache.
-- `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (64 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
+- `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
 - Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
 - A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
 

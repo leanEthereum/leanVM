@@ -13,13 +13,13 @@ program's whole RAM price (that run and `Price.io`) fits its budget (the stateme
 for the decoder), and its heap stays below `heapCap`.
 
 * extractor: function `0` within `extractorPriceBound μ N` (the descent and the stack
-  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5242880·2^μ`, `196608`
+  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5636096·2^μ`, `196608`
   a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
   most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
   an output of at most `2·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
-  `flat·o`), on an input of at most `6291459 + 2·2^κ` numbers and an output of at most
-  `outBound` (`11726489 + 10576·2^κ`); the constants are the proved ones
+  `flat·o`), on an input of at most `6815747 + 2·2^κ` numbers and an output of at most
+  `outBound` (`11726489 + 13184·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
 -/
 
@@ -38,7 +38,7 @@ def decoderBudget (steps κ : ℕ) : ℕ := 2 ^ 18 * steps + 2 ^ 24 * 2 ^ κ + 2
 /-- **The compiled extractor's price bound**: its function `0`, at a stack of `2^μ` and `N`
 permutation queries. -/
 def extractorPriceBound (μ N : ℕ) : ℕ :=
-  2 ^ 34 + 2 ^ 33 + 1742500 * (μ * 2 ^ μ) + 5242880 * 2 ^ μ + 196608 * N
+  2 ^ 34 + 2 ^ 33 + 1742500 * (μ * 2 ^ μ) + 5636096 * 2 ^ μ + 196608 * N
 
 /-! ## The decoder's parts -/
 
@@ -119,11 +119,11 @@ theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
 
 /-- **The decoder's RAM price within its budget**: function `0`'s run within the parse's,
 the core's and the flattening's prices, and `Price.io`, on an input of at most
-`6291459 + 2·2^κ` numbers and an output of at most `11726489 + 10576·2^κ` (`outBound`). -/
+`6815747 + 2·2^κ` numbers and an output of at most `11726489 + 13184·2^κ` (`outBound`). -/
 theorem decoder_total_le {P : MachineProgram} {steps κ n o c cp cc cf : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ cp + cc + cf) (hp : cp ≤ Dec.parse * n)
-    (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o) (hn : n ≤ 6291459 + 2 * 2 ^ κ)
-    (ho : o ≤ 11726489 + 10576 * 2 ^ κ) :
+    (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o) (hn : n ≤ 6815747 + 2 * 2 ^ κ)
+    (ho : o ≤ 11726489 + 13184 * 2 ^ κ) :
     c + Price.io P n o ≤ decoderBudget steps κ := by
   unfold decoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord
     Dec.coreConst at *
@@ -135,7 +135,7 @@ theorem decoder_total_le {P : MachineProgram} {steps κ n o c cp cc cf : ℕ}
 `2^128` steps, a price within its budget. -/
 theorem decoder_heap_le {P : MachineProgram} {steps κ n c : ℕ}
     (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24) (hκ : κ ≤ 30)
-    (hs : steps < 2 ^ 128) (hn : n ≤ 6291459 + 2 * 2 ^ κ) (hc : c ≤ decoderBudget steps κ) :
+    (hs : steps < 2 ^ 128) (hn : n ≤ 6815747 + 2 * 2 ^ κ) (hc : c ≤ decoderBudget steps κ) :
     heapBound P n c ≤ heapCap := by
   have hM : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hb : decoderBudget steps κ ≤ 2 ^ 160 := by

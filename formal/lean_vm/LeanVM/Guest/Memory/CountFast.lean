@@ -213,7 +213,7 @@ noncomputable def atomRC (α : Bool) (ks : List (V × ℕ)) (ps : List V) (a : A
     (fun d x y => consK Acc.addK (Option.rec none (fun q => some (q.1, some q.2)) (atomMul α ks ps ρ d x y)) k)
     (fun d s => k (envOf (atomCopy ps ρ d s) ρ))
     (fun _ _ _ => k ρ) (fun _ _ => k ρ) (fun _ _ _ => k ρ) (fun _ _ _ _ _ => k ρ) (fun _ _ => k ρ)
-    (fun _ _ _ _ => k ρ) (fun _ _ => k ρ)
+    (fun _ _ _ _ => k ρ) (fun _ _ _ => k ρ) (fun _ _ => k ρ)
     (fun h => consK Acc.addK (Option.rec none (fun q => some (q.1, some q.2)) (atomB α ks ps ρ (.hint h))) k)
     (fun _ _ => k ρ) a
 

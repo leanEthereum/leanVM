@@ -16,8 +16,7 @@ import LeanVM.Protocol.Keccak.Rmfe
 /-!
 # A layer, from its facts
 
-`LayerW` collects, for one reading of `keccak_layer`'s arguments (the claim `c`, `y`, the waiting
-word `w`), the facts its body gives: the product read, the projection check, the
+`LayerW` collects, for one reading of `keccak_layer`'s arguments (the claim `c`, `y`), the facts its body gives: the product read, the projection check, the
 squeeze after the product, the instance weights written, the pack rounds' records and calls, the
 eleven position rounds, `t`, the final check, the squeeze `β` and the next claim's record.
 `layer_of_w` turns them into the meaning: `layer_runsTo` with `pack_chain`'s messages, and the
@@ -34,18 +33,18 @@ open LeanVM.Protocol.KeccakGkr
 
 /-- The facts of a `keccak_layer` specialization's body, for one reading of its arguments. -/
 structure LayerW (first : ℕ) (rd : Reader) (f0 f1 f2 f3 f4 cur sg rg claim out iota : E)
-    (rets : List E) (c : KeccakClaim) (w : E) : Type where
+    (rets : List E) (c : KeccakClaim) : Type where
   prod : List E
   hprodL : prod.length = productBits
   hprod : ReadsAt rd cur prod
   hproj : projectedOf c prod + iota * sumE c.mu = c.value
   nonce : E
   hnonce : LoadHolds rd cur productBits nonce
-  hgrind : ((plainStart first [f0, f1, f2, f3, f4] w).absorbAll prod dsObserve).GrindOk sGrindBits
+  hgrind : ((⟨[f0, f1, f2, f3, f4], []⟩ : Fs).absorbAll prod dsObserve).GrindOk sGrindBits
     nonce
   sv : E
   capS : List E
-  hsq : layerSq (plainStart first [f0, f1, f2, f3, f4] w) prod nonce = (sv, ⟨capS, []⟩)
+  hsq : layerSq (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) prod nonce = (sv, ⟨capS, []⟩)
   hmuOut : ∀ i < 16, LoadHolds rd out (6 + i) ((keccakInstanceWeights sv).getD i 0)
   hkapOut : LoadHolds rd out 1 (sumE (keccakInstanceWeights sv))
   rc : E
@@ -98,11 +97,11 @@ theorem lanesOut_length (loc : List E) (beta : E) : (lanesOut loc beta).length =
 /-- **A layer, from its facts**. -/
 theorem layer_of_w {first : ℕ} (hf : first < 2) {rd : Reader}
     {f0 f1 f2 f3 f4 cur sg rg claim out iota : E} {rets : List E} {y step : ℕ} {c : KeccakClaim}
-    {w : E} (hy32 : y < 32) (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep))
-    (hcr : ClaimRec rd (first = 1) claim c y) (hiota : iota = keccakIota (y + 3) step c)
-    (W : LayerW first rd f0 f1 f2 f3 f4 cur sg rg claim out iota rets c w) :
+    (hy32 : y < 32) (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep))
+    (hcr : ClaimRec rd (first = 1) claim c y) (hiota : iota = keccakIota step c)
+    (W : LayerW first rd f0 f1 f2 f3 f4 cur sg rg claim out iota rets c) :
     ∃ (xs : List E) (c' : KeccakClaim) (cap' : List E), ReadsAt rd cur xs ∧
-      RunsTo (verifyKeccakLayer (y + 3) step c) (plainStart first [f0, f1, f2, f3, f4] w) xs c'
+      RunsTo (verifyKeccakLayer step c) (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) xs c'
         ⟨cap', []⟩ ∧
       ClaimRec rd false out c' y ∧ rets = cap' ++ [cur * gen ^ xs.length] := by
   obtain ⟨-, hptL, -, -, -, ⟨pp', hpp', hppR⟩, -⟩ := hcr
@@ -111,25 +110,25 @@ theorem layer_of_w {first : ℕ} (hf : first < 2) {rd : Reader}
     pack_chain hf hsg hrg hy32 hptL (epp ▸ hppR) W.h0 W.hloop W.hrem W.hlast
   have hpack : packRunF c.point msgsP (polyEval W.prod W.sv) ⟨W.capS, []⟩ =
       ((W.vL, chs), ⟨W.capL, []⟩) := Prod.ext hrun1 hrun2
-  have hsq1 : (layerSq (plainStart first [f0, f1, f2, f3, f4] w) W.prod W.nonce).1 = W.sv := by
+  have hsq1 : (layerSq (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod W.nonce).1 = W.sv := by
     rw [W.hsq]
-  have hsq2 : (layerSq (plainStart first [f0, f1, f2, f3, f4] w) W.prod W.nonce).2 = ⟨W.capS, []⟩ := by
+  have hsq2 : (layerSq (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod W.nonce).2 = ⟨W.capS, []⟩ := by
     rw [W.hsq]
-  have hP : layerPack c (plainStart first [f0, f1, f2, f3, f4] w) W.prod W.nonce msgsP =
+  have hP : layerPack c (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod W.nonce msgsP =
       ((W.vL, chs), ⟨W.capL, []⟩) := by
     rw [layerPack, hsq1, hsq2, hpack]
-  have hL : layerLocal c (plainStart first [f0, f1, f2, f3, f4] w) W.prod W.nonce msgsP W.msgs =
+  have hL : layerLocal c (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod W.nonce msgsP W.msgs =
       ((W.locPt, W.vR), ⟨W.capR, []⟩) := by
     rw [layerLocal, hP]; exact W.hlocal
-  have hB : layerBeta c (plainStart first [f0, f1, f2, f3, f4] w) W.prod W.nonce msgsP W.msgs
+  have hB : layerBeta c (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod W.nonce msgsP W.msgs
       (W.t0, W.t1, W.t2) = (W.beta, ⟨W.capB, []⟩) := by
     rw [layerBeta, hL]; exact W.hbeta
-  have hfin : LayerFinal c (plainStart first [f0, f1, f2, f3, f4] w) W.prod W.nonce msgsP W.msgs
+  have hfin : LayerFinal c (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod W.nonce msgsP W.msgs
       (W.t0, W.t1, W.t2) := by
     unfold LayerFinal
     rw [hsq1, hL]
     exact W.hfin
-  have hrun := layer_runsTo (y + 3) step c (plainStart first [f0, f1, f2, f3, f4] w) W.prod
+  have hrun := layer_runsTo step c (⟨[f0, f1, f2, f3, f4], []⟩ : Fs) W.prod
     W.hprodL W.nonce W.hgrind msgsP (by rw [hmL, hptL]) W.msgs W.hmsgsL (W.t0, W.t1, W.t2)
     (by rw [← hiota]; exact W.hproj) hfin
   rw [hB] at hrun
@@ -160,7 +159,7 @@ theorem layer_of_w {first : ℕ} (hf : first < 2) {rd : Reader}
       exact W.ht
   · simp only [ClaimRec, layerClaim, hsq1, hP, hL, hB, Bool.false_eq_true, ↓reduceIte]
     refine ⟨keccakInstanceWeights_length _, hchL, W.hout0, W.hkapOut, W.hmuOut, ⟨W.pt, W.hout2, hchR⟩,
-      W.lo, lanesOut W.locPt W.beta, W.hout3, lanesOut_length _ _, W.hlanes, W.loc, W.fl, W.locPt,
+      W.lo, lanesOut W.locPt W.beta, W.hout3, W.hlanes, lanesOut_length _ _, W.loc, W.fl, W.locPt,
       W.hout4, hlocL, W.hloc, W.hout5, ?_, ?_⟩
     · have := W.hflips
       rwa [laterWeights, ← batch_factor W.locPt hlocL W.beta] at this

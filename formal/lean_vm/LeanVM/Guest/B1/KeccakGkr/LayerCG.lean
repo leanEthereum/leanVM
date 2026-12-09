@@ -92,20 +92,20 @@ theorem xs_length (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
     List.length_cons, List.length_nil]
 
 /-- **Record `j` in memory.** -/
-theorem recWords_rec {base cur : E} (h : ReadsAt rd base (D.recWords first cur)) {j : ℕ}
+theorem recWords_rec {base cur : E} (h : ReadsAt rd base (D.recWords cur)) {j : ℕ}
     (hj : j < 11) (hjy : j ≤ D.y / 8 + D.y % 8) :
-    RoundRec rd (base * gen ^ j) 0 (D.run first (D.recK j)).2.cap (D.recCur cur j)
-      (D.run first (D.recK j)).1.1 := by
-  have field : ∀ f < 7, LoadHolds rd (base * gen ^ j) (11 * f) (D.recField first cur f j) := by
+    RoundRec rd (base * gen ^ j) 0 (D.run (D.recK j)).2.cap (D.recCur cur j)
+      (D.run (D.recK j)).1.1 := by
+  have field : ∀ f < 7, LoadHolds rd (base * gen ^ j) (11 * f) (D.recField cur f j) := by
     intro f hf
     rw [loadHolds_mul_gen_pow]
-    have hl : j + 11 * f < (D.recWords first cur).length := by simp [recWords]; omega
+    have hl : j + 11 * f < (D.recWords cur).length := by simp [recWords]; omega
     have := h _ hl
     simp only [recWords, List.getElem_map, List.getElem_range] at this
     rw [show (j + 11 * f) % 11 = j by omega, show (j + 11 * f) / 11 = f by omega] at this
     simp only [hjy, ↓reduceIte] at this
     exact this
-  obtain ⟨hcl, -⟩ := run_cap (D := D) (first := first) (D.recK j)
+  obtain ⟨hcl, -⟩ := run_cap (D := D) (D.recK j)
   refine ⟨⟨hcl, fun i hi ↦ ?_⟩, ?_, ?_⟩
   · have := field i (by omega)
     simp only [recField, show i < 5 by omega, ↓reduceIte] at this
@@ -131,19 +131,19 @@ theorem roundRec_pred {rec : E} {j : ℕ} {cap : List E} {cur cl : E}
 /-- The challenges of rounds `k .. k + n`, as the continuation's. -/
 theorem chs_cont (hpm : D.packMsgs.length = D.y) {k n : ℕ} (hk : k + n ≤ D.y) {q : ℕ}
     (hq : q < n) :
-    (D.chs first).getD (k + q) 0 = (packRunF ((D.c.point.drop k).take n)
-      ((D.packMsgs.drop k).take n) (D.run first k).1.1
-      ⟨(D.run first k).2.cap, []⟩).1.2.getD q 0 := by
-  rw [run_chsD (D := D) (first := first) hpm hk (by omega), run_add hpm hk]
+    (D.chs).getD (k + q) 0 = (packRunF ((D.c.point.drop k).take n)
+      ((D.packMsgs.drop k).take n) (D.run k).1.1
+      ⟨(D.run k).2.cap, []⟩).1.2.getD q 0 := by
+  rw [run_chsD (D := D) hpm hk (by omega), run_add hpm hk]
   simp only [cont]
   rw [List.getD_append_right _ _ _ _ (by rw [run_chs_length hpm (by omega)]; omega),
     run_chs_length hpm (by omega), Nat.add_sub_cancel_left]
 
 /-- **An iteration of the eight-round loop, honestly.** -/
 theorem pack8_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
-    {rec pp pt cur : E} (hrec : ReadsAt rd rec (D.recWords first cur))
+    {rec pp pt cur : E} (hrec : ReadsAt rd rec (D.recWords cur))
     (hpp : ReadsAt rd pp D.c.point) (hxs : ReadsAt rd cur D.xs)
-    (hpt : ReadsAt rd pt (D.chs first)) (hy30 : D.y ≤ 30) {j : ℕ} (hj : j < D.y / 8) :
+    (hpt : ReadsAt rd pt (D.chs)) (hy30 : D.y ≤ 30) {j : ℕ} (hj : j < D.y / 8) :
     Pack8Hon rd rec pp pt (gen ^ j) := by
   have hy : D.y = D.c.point.length := rfl
   have hk0 : D.recK j = 8 * j := by unfold recK; split <;> omega
@@ -151,13 +151,13 @@ theorem pack8_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.
   have r0 := recWords_rec hrec (j := j) (by omega) (by omega)
   have r1 := recWords_rec hrec (j := j + 1) (by omega) (by omega)
   rw [hk0] at r0
-  have e8 := run_add (D := D) (first := first) hpm (k := 8 * j) (n := 8) (by omega)
+  have e8 := run_add (D := D) hpm (k := 8 * j) (n := 8) (by omega)
   rw [hk1, e8] at r1
   have hrsl : ((D.c.point.drop (8 * j)).take 8).length = 8 := by simp; omega
   have hmsl : ((D.packMsgs.drop (8 * j)).take 8).length = 8 := by simp; omega
   have hPl := packRunF_chs_length ((D.c.point.drop (8 * j)).take 8)
-    ((D.packMsgs.drop (8 * j)).take 8) (D.run first (8 * j)).1.1
-    ⟨(D.run first (8 * j)).2.cap, []⟩ (by rw [hrsl, hmsl])
+    ((D.packMsgs.drop (8 * j)).take 8) (D.run (8 * j)).1.1
+    ⟨(D.run (8 * j)).2.cap, []⟩ (by rw [hrsl, hmsl])
   refine ⟨_, D.recCur cur j, _, _, _, _, _, _, by simpa [recCur, hk0] using r0,
     hrsl, ?_, ?_, eqChain_of_packRunF _ _ _ _ (by rw [hrsl, hmsl]), ?_, ?_⟩
   · intro k hk
@@ -192,9 +192,9 @@ theorem pack8_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.
 /-- **An iteration of the remainder loop, honestly**: at `g^i`, `i < y mod 8`, from the record
 `⌊y/8⌋`, one round. -/
 theorem packRem_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
-    {rec pp pt cur : E} (hrec : ReadsAt rd rec (D.recWords first cur))
+    {rec pp pt cur : E} (hrec : ReadsAt rd rec (D.recWords cur))
     (hpp : ReadsAt rd pp D.c.point) (hxs : ReadsAt rd cur D.xs)
-    (hpt : ReadsAt rd pt (D.chs first)) (hy30 : D.y ≤ 30) {i : ℕ} (hi : i < D.y % 8) :
+    (hpt : ReadsAt rd pt (D.chs)) (hy30 : D.y ≤ 30) {i : ℕ} (hi : i < D.y % 8) :
     PackRemHon rd (rec * gen ^ (D.y / 8)) (pp * (gen ^ (D.y / 8)) ^ 8)
       (pt * (gen ^ (D.y / 8)) ^ 8) (gen ^ i) := by
   have hy : D.y = D.c.point.length := rfl
@@ -204,7 +204,7 @@ theorem packRem_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = 
   have r0 := recWords_rec hrec (j := D.y / 8 + i) (by omega) (by omega)
   have r1 := recWords_rec hrec (j := D.y / 8 + i + 1) (by omega) (by omega)
   rw [hk0] at r0
-  have e1 := run_add (D := D) (first := first) hpm (k := k) (n := 1) (by omega)
+  have e1 := run_add (D := D) hpm (k := k) (n := 1) (by omega)
   rw [hk1, e1] at r1
   have hr : (D.c.point.drop k).take 1 = [D.c.point.getD k 0] := by
     rw [List.getD_eq_getElem _ _ (by omega)]
@@ -221,7 +221,7 @@ theorem packRem_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = 
     rw [mul_assoc, ← pow_mul, ← pow_add, hkd, show D.y / 8 * 8 = 8 * (D.y / 8) by ring]
   obtain ⟨g1e, g2e⟩ := xs_packReads hpl hxs (k := k) (by omega)
   rw [← List.getD_eq_getElem (d := (0, 0))] at g1e g2e
-  refine ⟨(D.run first k).2.cap, D.recCur cur (D.y / 8 + i), (D.run first k).1.1,
+  refine ⟨(D.run k).2.cap, D.recCur cur (D.y / 8 + i), (D.run k).1.1,
     D.c.point.getD k 0, (D.packMsgs.getD k (0, 0)).1,
     (D.packMsgs.getD k (0, 0)).2, by rw [hrec']; simpa [recCur, hk0] using r0, ?_, ?_, ?_, ?_⟩
   · rw [hgk, loadHolds_mul_gen_pow, Nat.add_zero]
@@ -297,57 +297,53 @@ end LayerData
 theorem one_add_gen_pow_isInK (k : ℕ) : IsInK (1 + gen ^ k) :=
   isInK_add ((isInK_iff _).mpr ⟨1, ofK_one.symm⟩) ((isInK_iff _).mpr ⟨_, gen_pow_eq_ofK k⟩)
 
-theorem outW_mu {D : LayerData} {first : ℕ} {pt lp lc sl : E} {i : ℕ} :
-    (D.outW first pt lp lc sl).getD (6 + i) 0 =
-      (keccakInstanceWeights (D.sv first)).getD i 0 := by
+theorem outW_mu {D : LayerData} {pt lp lc sl : E} {i : ℕ} :
+    (D.outW pt lp lc sl).getD (6 + i) 0 =
+      (keccakInstanceWeights (D.sv)).getD i 0 := by
   simp only [LayerData.outW, LayerData.next, layerClaim, LayerData.sv]
   rw [List.getD_append_right _ _ _ _ (by simp)]
   simp
 
-theorem layOff_ok {first : ℕ} (hf : first < 2) : LayOff (layOff first) := by
-  interval_cases first
-  · exact Or.inl rfl
-  · exact Or.inr rfl
+theorem layOff_ok (first : ℕ) : LayOff (layOff first) := rfl
 
 /-- **A layer's body, completely.** -/
 theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
-    {rd : Reader} {w : ℕ → E} {p0 p1 cur claim out iota tb st : E} {cw : List E}
-    (hD : D.Ok first iota p0 p1)
+    {rd : Reader} {w : ℕ → E} {cur claim out iota tb st : E} {cw : List E}
+    (hD : D.Ok iota)
     (hcr : ClaimRec rd (first = 1) claim D.c D.y) (hcw : ReadsAt rd claim cw)
     (hcwl : 22 ≤ cw.length) (hxs : ReadsAt rd cur D.xs)
-    (hpt : ReadsAt rd (w (layOff first + 782)) (D.chs first))
-    (hrec : ReadsAt rd (w (layOff first + 783)) (D.recWords first cur))
-    (hloc : ReadsAt rd (w (layOff first + 809)) (D.locPt first))
-    (hlan : ReadsAt rd (w (tW first + 25)) (lanesOut (D.locPt first) (D.beta first).1))
+    (hpt : ReadsAt rd (w (layOff first + 781)) (D.chs))
+    (hrec : ReadsAt rd (w (layOff first + 782)) (D.recWords cur))
+    (hloc : ReadsAt rd (w (layOff first + 808)) (D.locPt))
+    (hlan : ReadsAt rd (w (tW first + 25)) (lanesOut (D.locPt) (D.beta).1))
     (hfl : ReadsAt rd (w (topV (tW first) + 3))
-      (flipsOf (laterWeights (lanesOut (D.locPt first) (D.beta first).1)
-        (eqKernel ((D.locPt first).take 6)))))
-    (hout : ReadsAt rd out (D.outW first (w (layOff first + 782)) (w (tW first + 25))
-      (w (layOff first + 809)) (w (topV (tW first) + 3))))
+      (flipsOf (laterWeights (lanesOut (D.locPt) (D.beta).1)
+        (eqKernel ((D.locPt).take 6)))))
+    (hout : ReadsAt rd out (D.outW (w (layOff first + 781)) (w (tW first + 25))
+      (w (layOff first + 808)) (w (topV (tW first) + 3))))
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     (htb : WinTabs rd tb)
-    (hwin : ∀ j ≤ gcW 3, w (layOff first + 544 + j) = gcWin 3 (cellsOfState
-      (((D.s0 first).absorbAll D.product dsObserve).nonceState D.nonce) false ⟨1, by omega⟩) j)
+    (hwin : ∀ j ≤ gcW 3, w (layOff first + 543 + j) = gcWin 3 (cellsOfState
+      (((D.s0).absorbAll D.product dsObserve).nonceState D.nonce) false ⟨1, by omega⟩) j)
     (hloop : 1 + gen ^ (D.y / 8) ≠ 0 → coreProgram.Rel rd (packLoopName first)
-      [1, gen ^ (D.y / 8), w (layOff first + 783), cw.getD 2 0, w (layOff first + 782), tb] [])
+      [1, gen ^ (D.y / 8), w (layOff first + 782), cw.getD 2 0, w (layOff first + 781), tb] [])
     (hrem : 1 + gen ^ (D.y % 8) ≠ 0 → coreProgram.Rel rd (remLoopName first)
-      [1, gen ^ (D.y % 8), w (layOff first + 783) * gen ^ (D.y / 8),
-        cw.getD 2 0 * (gen ^ (D.y / 8)) ^ 8, tb, w (layOff first + 782) * (gen ^ (D.y / 8)) ^ 8]
+      [1, gen ^ (D.y % 8), w (layOff first + 782) * gen ^ (D.y / 8),
+        cw.getD 2 0 * (gen ^ (D.y / 8)) ^ 8, tb, w (layOff first + 781) * (gen ^ (D.y / 8)) ^ 8]
       []) :
-    let σ := layerσ rd w (D.cap ++ [p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8),
+    let σ := layerσ rd w (D.cap ++ [cur, gen ^ D.y, gen ^ (D.y / 8),
       gen ^ (D.y % 8), claim, out, iota, tb, st]) first
-    (σ (.n (layOff first + 801)) = w (layOff first + 783) * gen ^ (D.y / 8) * gen ^ (D.y % 8) ∧
-      σ (.n (layOff first + 532)) = cellsOfState (((D.s0 first).absorbAll D.product
+    (σ (.n (layOff first + 800)) = w (layOff first + 782) * gen ^ (D.y / 8) * gen ^ (D.y % 8) ∧
+      σ (.n (layOff first + 531)) = cellsOfState (((D.s0).absorbAll D.product
         dsObserve).nonceState D.nonce) false ⟨1, by omega⟩ ∧
-      σ (.n (layOff first + 807)) = cur * gen ^ (48 + 2 * D.y) ∧
-      σ (.n (layOff first + 1240)) = cw.getD 3 0 ∧
-      (first = 0 → σ (.n (layOff first + 1241)) = cw.getD 4 0) ∧
-      σ (.n (layOff first + 781)) = cw.getD 2 0) ∧
+      σ (.n (layOff first + 806)) = cur * gen ^ (48 + 2 * D.y) ∧
+      σ (.n (layOff first + 1239)) = cw.getD 3 0 ∧
+      (first = 0 → σ (.n (layOff first + 1240)) = cw.getD 4 0) ∧
+      σ (.n (layOff first + 780)) = cw.getD 2 0) ∧
     Stmt.HoldsList (coreProgram.Rel rd) rd σ (layerT first) False
-      (fun r ↦ r = D.rets first cur) := by
+      (fun r ↦ r = D.rets cur) := by
   have hcl := hD.cap_len
-  have hw := hD.w0_cells
   have hy1 := hD.y_pos
   have hy30 := hD.y_le
   have hpl := hD.product_len
@@ -358,14 +354,14 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have hfin := hD.final
   intro σ'
   obtain ⟨f0, f1, f2, f3, f4, hcapE⟩ := five_of_length hcl
-  have hl : (D.cap ++ [p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim,
-      out, iota, tb, st]).length = 16 := by simp [hcl]
+  have hl : (D.cap ++ [cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim,
+      out, iota, tb, st]).length = 14 := by simp [hcl]
   have hG := layer_good (rd := rd) (w := w) hf hl
-  have hpar := fun i (hi : i < 16) ↦ layer_param (rd := rd) (w := w) hf hl hi
+  have hpar := fun i (hi : i < 14) ↦ layer_param (rd := rd) (w := w) hf hl hi
   have hσ := fun v ↦ layerσ_idx (rd := rd) (w := w) (first := first)
-    (args := D.cap ++ [p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8),
+    (args := D.cap ++ [cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8),
     claim, out, iota, tb, st]) v
-  generalize hσ' : layerσ rd w (D.cap ++ [p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8),
+  generalize hσ' : layerσ rd w (D.cap ++ [cur, gen ^ D.y, gen ^ (D.y / 8),
     gen ^ (D.y % 8), claim, out, iota, tb, st]) first = σ at hG hpar hσ
   have eσ : σ' = σ := hσ'
   rw [eσ]
@@ -376,27 +372,33 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have a2 : σ (.n (valf% «keccak_layer» "fs2")) = f2 := hpar 2 (by norm_num)
   have a3 : σ (.n (valf% «keccak_layer» "fs3")) = f3 := hpar 3 (by norm_num)
   have a4 : σ (.n (valf% «keccak_layer» "fs4")) = f4 := hpar 4 (by norm_num)
-  have a5 : σ (.n (valf% «keccak_layer» "p0")) = p0 := hpar 5 (by norm_num)
-  have a6 : σ (.n (valf% «keccak_layer» "p1")) = p1 := hpar 6 (by norm_num)
-  have a7 : σ (.n (valf% «keccak_layer» "cursor@1")) = cur := hpar 7 (by norm_num)
-  have a9 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (D.y / 8) := hpar 9 (by norm_num)
-  have a10 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (D.y % 8) := hpar 10 (by norm_num)
-  have a11 : σ (.n (valf% «keccak_layer» "claim")) = claim := hpar 11 (by norm_num)
-  have a12 : σ (.n (valf% «keccak_layer» "out")) = out := hpar 12 (by norm_num)
-  have a13 : σ (.n (valf% «keccak_layer» "iota")) = iota := hpar 13 (by norm_num)
-  have a14 : σ (.n (valf% «keccak_layer» "tabs")) = tb := hpar 14 (by norm_num)
+  have a7 : σ (.n (valf% «keccak_layer» "cursor@1")) = cur := hpar 5 (by norm_num)
+  have a9 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (D.y / 8) := hpar 7 (by norm_num)
+  have a10 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (D.y % 8) := hpar 8 (by norm_num)
+  have a11 : σ (.n (valf% «keccak_layer» "claim")) = claim := hpar 9 (by norm_num)
+  have a12 : σ (.n (valf% «keccak_layer» "out")) = out := hpar 10 (by norm_num)
+  have a13 : σ (.n (valf% «keccak_layer» "iota")) = iota := hpar 11 (by norm_num)
+  have a14 : σ (.n (valf% «keccak_layer» "tabs")) = tb := hpar 12 (by norm_num)
   clear hpar
-  have ho := layOff_ok hf
+  have ho := layOff_ok first
   rw [layerT_sections] at hG ⊢
   have hNS := layer_noStore hf
   have hS7 := not_mem_of_noStoreVia hNS (p := .n (valf% «keccak_layer» "cursor@1")) (by simp)
   have hS11 := not_mem_of_noStoreVia hNS (p := .n (valf% «keccak_layer» "claim")) (by simp)
-  have hS72 := not_mem_of_noStoreVia hNS (p := .n (layOff first + 801)) (by simp)
-  have hS78 := not_mem_of_noStoreVia hNS (p := .n (layOff first + 807)) (by simp)
+  have hS72 := not_mem_of_noStoreVia hNS (p := .n (layOff first + 800)) (by simp)
+  have hS78 := not_mem_of_noStoreVia hNS (p := .n (layOff first + 806)) (by simp)
   obtain ⟨hRe, hRw, hRt, hRtop, hRf, hRfl⟩ := layer_residOk hf
   -- the claim's record
-  obtain ⟨hmuL, hptL, hval, hkap, hmus, ⟨pp, hpp, hppR⟩, lp, lanes, hlp, hlanesL, hlanesR, hwts⟩ :=
+  have hcr0 := hcr
+  obtain ⟨hmuL, hptL, hval, hkap, hmus, ⟨pp, hpp, hppR⟩, lp, lanes, hlp, hlanesR, hwts⟩ :=
     hcr
+  have hlanesL : lanes.length = if first = 1 then 34 else 25 := by
+    rcases (by omega : first = 0 ∨ first = 1) with rfl | rfl
+    · simp only [show ¬ ((0 : ℕ) = 1) by decide, decide_false, Bool.false_eq_true,
+        ↓reduceIte] at hwts ⊢
+      exact hwts.1
+    · simp only [decide_true, ↓reduceIte] at hwts ⊢
+      exact hwts.1
   have hcw' : ∀ k < 22, LoadHolds rd claim k (cw.getD k 0) := fun k hk ↦ by
     rw [List.getD_eq_getElem _ _ (by omega)]; exact hcw k (by omega)
   have elp : cw.getD 3 0 = lp := loadHolds_unique (hcw' 3 (by norm_num)) hlp
@@ -424,17 +426,17 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have gTl : ∀ s ∈ tailT (layOff first) (tW first) (tV first),
       GoodS rd (layerSt first) w σ s := fun s hs ↦ hG s (by simp [hs])
   -- the product, the grind and `s`
-  have hs0 : plainStart first [σ (.n (valf% «keccak_layer» "fs0")), σ (.n (valf% «keccak_layer» "fs1")), σ (.n (valf% «keccak_layer» "fs2")), σ (.n (valf% «keccak_layer» "fs3")), σ (.n (valf% «keccak_layer» "fs4"))] D.w0 =
-      D.s0 first := by rw [a0, a1, a2, a3, a4, LayerData.s0, hcapE]
+  have hs0 : (⟨[σ (.n (valf% «keccak_layer» "fs0")), σ (.n (valf% «keccak_layer» "fs1")), σ (.n (valf% «keccak_layer» "fs2")), σ (.n (valf% «keccak_layer» "fs3")), σ (.n (valf% «keccak_layer» "fs4"))], []⟩ : Fs) =
+      D.s0 := by rw [a0, a1, a2, a3, a4, LayerData.s0, hcapE]
   obtain ⟨-, hprodE, h532, hsq, HA⟩ := layerA_complete (C := coreProgram.Rel rd) hf hσ gA
-    (hS7 · ·) (hS11 · ·) (w0 := D.w0) (fun h1 ↦ by rw [a5, a6]; exact hw h1) (c := D.c) hmuL
+    (hS7 · ·) (hS11 · ·) (c := D.c) hmuL
     (by rw [a11]; exact hval) (by rw [a11]; exact hkap) (fun i hi ↦ by rw [a11]; exact hmus i hi)
     hpl (by rw [a7]; exact hxP) (by rw [a13]; exact hproj) (n := D.nonce) (by rw [a7]; exact hxN)
     (by rw [hs0]; exact hgrind) hrc (by rw [a14]; exact htb) (layerSt_noGrind hf)
     (by rw [hs0]; exact hwin)
   rw [hs0] at hsq h532
-  have e544 : σ (.n (layOff first + 531)) = D.sv first := by rw [LayerData.sv, hsq]
-  have ecapS : (cap5 (layOff first + 539)).map σ = D.capS first := by rw [LayerData.capS, hsq]
+  have e544 : σ (.n (layOff first + 530)) = D.sv := by rw [LayerData.sv, hsq]
+  have ecapS : (cap5 (layOff first + 538)).map σ = D.capS := by rw [LayerData.capS, hsq]
   -- the instance weights
   have HR : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (coreProgram.Rel rd) rd σ (rmfeBlockT (layOff first)) next kret :=
@@ -451,21 +453,21 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have HH : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (coreProgram.Rel rd) rd σ (hornerS first) next kret :=
     fun hn ↦ horner_complete (C := coreProgram.Rel rd) hf hσ gH hn
-  have e717 : σ (.n (layOff first + 780)) = polyEval D.product (D.sv first) := by
+  have e717 : σ (.n (layOff first + 779)) = polyEval D.product (D.sv) := by
     obtain ⟨hl47, -⟩ := prodTab_facts first hf
     have := (hornerT_holds (cs := D.product) hpl (fun k hk ↦ by
       rw [← hprodE]
       simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
         List.getElem?_eq_getElem (show k < (prodTab first).length by omega), Option.map_some,
         Option.getD_some]) (HH (next := True) (kret := fun _ ↦ True) trivial)).1
-    rwa [e544, show layOff first + 689 + 91 = layOff first + 780 by omega] at this
+    rwa [e544, show layOff first + 688 + 91 = layOff first + 779 by omega] at this
   -- the pack rounds' setup
-  have g720 : σ (.n (layOff first + 783)) = w (layOff first + 783) :=
-    gP (.atom (.hint (.alloc (.n (layOff first + 783)) 77))) (by simp [packSetupT])
-  have g719 : σ (.n (layOff first + 782)) = w (layOff first + 782) :=
-    gP (.atom (.hint (.allocDyn (.n (layOff first + 782)) (.n (valf% «keccak_layer» "y_g"))))) (by simp [packSetupT])
-  have hrec0 : RoundRec rd (σ (.n (layOff first + 783))) 0 ((cap5 (layOff first + 539)).map σ)
-      (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48) (σ (.n (layOff first + 780))) := by
+  have g720 : σ (.n (layOff first + 782)) = w (layOff first + 782) :=
+    gP (.atom (.hint (.alloc (.n (layOff first + 782)) 77))) (by simp [packSetupT])
+  have g719 : σ (.n (layOff first + 781)) = w (layOff first + 781) :=
+    gP (.atom (.hint (.allocDyn (.n (layOff first + 781)) (.n (valf% «keccak_layer» "y_g"))))) (by simp [packSetupT])
+  have hrec0 : RoundRec rd (σ (.n (layOff first + 782))) 0 ((cap5 (layOff first + 538)).map σ)
+      (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48) (σ (.n (layOff first + 779))) := by
     have := LayerData.recWords_rec hrec (j := 0) (by norm_num) (by omega)
     rw [g720, ecapS, a7, e717]
     simpa [LayerData.recK, LayerData.run_zero, LayerData.recCur] using this
@@ -484,25 +486,25 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   rw [hcur] at hrecm
   obtain ⟨e739, ecapL, e745, e746, HL⟩ := last_complete (C := coreProgram.Rel rd) ho hσ gL
     (hS72 · ·) (by rw [e727, g720, a9, a10, mul_assoc, ← pow_add]; exact hrecm)
-  have g748 : σ (.n (layOff first + 809)) = w (layOff first + 809) :=
-    gL (.atom (.hint (.alloc (.n (layOff first + 809)) 11)))
+  have g748 : σ (.n (layOff first + 808)) = w (layOff first + 808) :=
+    gL (.atom (.hint (.alloc (.n (layOff first + 808)) 11)))
       (by unfold lastT; exact List.mem_append_right _ (by simp))
   -- the position rounds
-  have hpk := LayerData.run_cap (D := D) (first := first) D.y
+  have hpk := LayerData.run_cap (D := D) D.y
   rw [LayerData.run_full hpm] at hpk
-  have eLoc : localRunF D.localMsgs (σ (.n (layOff first + 808)))
-      ⟨(cap5 (layOff first + 802)).map σ, []⟩ = D.loc first := by
+  have eLoc : localRunF D.localMsgs (σ (.n (layOff first + 807)))
+      ⟨(cap5 (layOff first + 801)).map σ, []⟩ = D.loc := by
     rw [e746, ecapL, LayerData.loc, layerLocal]
-    conv_rhs => rw [show layerPack D.c (D.s0 first) D.product D.nonce D.packMsgs = D.pack first
+    conv_rhs => rw [show layerPack D.c (D.s0) D.product D.nonce D.packMsgs = D.pack
       from rfl, hpk.2]
   obtain ⟨hvR, hcR, HLR⟩ := localRounds_complete (C := coreProgram.Rel rd)
-    (cur := .n (layOff first + 807)) (loc := .n (layOff first + 809))
-    (vIn := .n (layOff first + 808)) (capV := cap5 (layOff first + 802))
-    (a0 := layOff first + 810) (hS78 · ·) 11 D.localMsgs hlm (by norm_num) gLR
+    (cur := .n (layOff first + 806)) (loc := .n (layOff first + 808))
+    (vIn := .n (layOff first + 807)) (capV := cap5 (layOff first + 801))
+    (a0 := layOff first + 809) (hS78 · ·) 11 D.localMsgs hlm (by norm_num) gLR
     (by rw [e745]; exact hxL)
   rw [eLoc] at hvR hcR HLR
   -- `t`
-  have hT : ∀ k < 3, LoadHolds rd (σ (.n (layOff first + 807))) (33 + k)
+  have hT : ∀ k < 3, LoadHolds rd (σ (.n (layOff first + 806))) (33 + k)
       ([D.t.1, D.t.2.1, D.t.2.2].getD k 0) := by
     intro k hk
     rw [e745, ← loadHolds_mul_gen_pow, mul_assoc, ← pow_add]
@@ -511,23 +513,23 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     (by simpa using hT 0 (by norm_num)) (by simpa using hT 1 (by norm_num))
     (by simpa using hT 2 (by norm_num))
   -- the lane weights of the local point
-  have hlocL : (D.locPt first).length = 11 := by
+  have hlocL : (D.locPt).length = 11 := by
     rw [LayerData.locPt, LayerData.loc, layerLocal, localRunF_length, hlm]
-  have hlocσ : ReadsAt rd (σ (.n (layOff first + 809))) (D.locPt first) := by
+  have hlocσ : ReadsAt rd (σ (.n (layOff first + 808))) (D.locPt) := by
     rw [g748]; exact hloc
   have HE : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (coreProgram.Rel rd) rd σ (eqfS (layOff first)) next kret :=
     fun hn ↦ eqf_complete ho hσ gE (not_mem_of_noneIn hRe) hlocL hlocσ hn
   obtain ⟨⟨rs, hrsL, hrs, hent⟩, -⟩ := eqfT_holds (C := coreProgram.Rel rd) (rd := rd) (σ := σ)
-    (pt := .n (layOff first + 809)) (off := 6) (n := 5) (count := 25) (b := layOff first + 1171)
+    (pt := .n (layOff first + 808)) (off := 6) (n := 5) (count := 25) (b := layOff first + 1170)
     (by norm_num) (by norm_num) (by decide) (by decide)
     (HE (next := True) (kret := fun _ ↦ True) trivial)
-  have hrs6 : rs = (D.locPt first).drop 6 := by
+  have hrs6 : rs = (D.locPt).drop 6 := by
     apply List.ext_getElem (by simp [hrsL, hlocL])
     intro k h1 h2
     rw [List.getElem_drop]
     exact loadHolds_unique (hrs k h1) (hlocσ (6 + k) (by omega))
-  have hfw : ∀ i < 25, σ (.n (laneW (layOff first) i)) = eqAt ((D.locPt first).drop 6) i := by
+  have hfw : ∀ i < 25, σ (.n (laneW (layOff first) i)) = eqAt ((D.locPt).drop 6) i := by
     intro i hi
     rw [← hrs6]
     exact hent i hi
@@ -537,7 +539,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     rcases (by omega : first = 0 ∨ first = 1) with h0 | h1
     · subst h0
       simp only [show ¬ (0 = 1) by decide, decide_false, Bool.false_eq_true, ↓reduceIte] at hwts
-      obtain ⟨lc, fl, loc, h4, hl, hr, -⟩ := hwts
+      obtain ⟨-, lc, fl, loc, h4, hl, hr, -⟩ := hwts
       refine ⟨loc, fun _ ↦ ⟨hl, ?_⟩⟩
       rw [loadHolds_unique (hcw' 4 (by norm_num)) h4]
       exact hr
@@ -550,9 +552,8 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     interval_cases first
     · exact weightOk_zero _
     · exact weightOk_one _
-  obtain ⟨hwv, -⟩ := hWk (coreProgram.Rel rd) rd σ D.c D.y (D.locPt first) True
-    (fun _ ↦ True) (by rw [a11]; exact ⟨hmuL, hptL, hval, hkap, hmus, ⟨pp, hpp, hppR⟩, lp, lanes,
-      hlp, hlanesL, hlanesR, hwts⟩) hlocL hlocσ hfw (HW trivial)
+  obtain ⟨hwv, -⟩ := hWk (coreProgram.Rel rd) rd σ D.c D.y (D.locPt) True
+    (fun _ ↦ True) (by rw [a11]; exact hcr0) hlocL hlocσ hfw (HW trivial)
   -- the tail
   have gTP : ∀ s ∈ tailPre (layOff first) (tW first) (tV first),
       GoodS rd (layerSt first) w σ s := fun s hs ↦ gTl s (by
@@ -565,10 +566,10 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have v2 := fsPack_vals_of_good (fun s hs ↦ gT2 s (List.mem_cons_of_mem _ hs))
   obtain ⟨-, hv625⟩ := rmfe_vals ho hσ gR
   have hfin' : σ (.n (tV first)) *
-      (σ (.n (layOff first + 688)) * σ (.n (layOff first + 1162)) +
-        (σ (.n (layOff first + 688)) + σ (.n (layOff first + 1165))) *
-          σ (.n (layOff first + 1168))) = σ (.n (layOff first + 1161)) := by
-    have e1111 : layOff first + 810 + 32 * (11 - 1) + 31 = layOff first + 1161 := by omega
+      (σ (.n (layOff first + 687)) * σ (.n (layOff first + 1161)) +
+        (σ (.n (layOff first + 687)) + σ (.n (layOff first + 1164))) *
+          σ (.n (layOff first + 1167))) = σ (.n (layOff first + 1160)) := by
+    have e1111 : layOff first + 809 + 32 * (11 - 1) + 31 = layOff first + 1160 := by omega
     rw [e1111] at hvR
     rw [show tV first = weightVal first (layOff first) from rfl, hwv, hv625, e544, et0,
       et1, et2, ← hvR]
@@ -577,12 +578,12 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     (not_mem_of_noneIn hRt) (not_mem_of_noneIn hRtop _ (by simp))
     (fun i hi ↦ not_mem_of_noneIn (hRf i hi))
     (fun i hi ↦ List.contains_iff_mem.mp (hRfl i hi)) v0 v1 v2 hlocL hlocσ hfw hfin'
-  have eTail : tailSq (layOff first) σ = D.beta first := by
-    have ecv : localRoundsT.capV' (layOff first + 810 + 32 * (11 - 1) + 19) =
-        cap5 (layOff first + 1149) := by
+  have eTail : tailSq (layOff first) σ = D.beta := by
+    have ecv : localRoundsT.capV' (layOff first + 809 + 32 * (11 - 1) + 19) =
+        cap5 (layOff first + 1148) := by
       simp only [localRoundsT.capV', cap5]
-    rw [LayerData.beta, layerBeta, show layerLocal D.c (D.s0 first) D.product D.nonce D.packMsgs
-      D.localMsgs = D.loc first from rfl, hcR, ecv, tailSq, sq3, et0, et1, et2]
+    rw [LayerData.beta, layerBeta, show layerLocal D.c (D.s0) D.product D.nonce D.packMsgs
+      D.localMsgs = D.loc from rfl, hcR, ecv, tailSq, sq3, et0, et1, et2]
   rw [eTail] at eβ ecapB HTl
   have g27 : σ (.n (tW first + 25)) = w (tW first + 25) :=
     gTP (.atom (.hint (.alloc (.n (tW first + 25)) 25))) (by
@@ -590,16 +591,16 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have gfl : σ (.n (topV (tW first) + 3)) = w (topV (tW first) + 3) :=
     gTP (.atom (.hint (.alloc (.n (topV (tW first) + 3)) 7))) (by
       simp [tailPre, tailA1, tailTop])
-  have ho' : ∀ k < 6, LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) k ((D.outW first (w (layOff first + 782))
-      (w (tW first + 25)) (w (layOff first + 809)) (w (topV (tW first) + 3))).getD k 0) :=
+  have ho' : ∀ k < 6, LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) k ((D.outW (w (layOff first + 781))
+      (w (tW first + 25)) (w (layOff first + 808)) (w (topV (tW first) + 3))).getD k 0) :=
     fun k hk ↦ by rw [a12]; exact kk_readsAt_getD hout (by simp [LayerData.outW]; omega)
-  have e1190 : σ (.n (layOff first + 1240)) = cw.getD 3 0 := by
-    have g := gW (.atom (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3)) (by
+  have e1190 : σ (.n (layOff first + 1239)) = cw.getD 3 0 := by
+    have g := gW (.atom (.load (.n (layOff first + 1239)) (.n (valf% «keccak_layer» "claim")) 3)) (by
       unfold weightT; split <;> simp)
     exact load_val (w := w) g (hS11 _ _) (by rw [a11]; exact hcw' 3 (by norm_num))
-  have e1191 : first = 0 → σ (.n (layOff first + 1241)) = cw.getD 4 0 := by
+  have e1191 : first = 0 → σ (.n (layOff first + 1240)) = cw.getD 4 0 := by
     intro h0
-    have g := gW (.atom (.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4)) (by
+    have g := gW (.atom (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 4)) (by
       unfold weightT; simp [h0])
     exact load_val (w := w) g (hS11 _ _) (by rw [a11]; exact hcw' 4 (by norm_num))
   refine ⟨⟨by rw [e739, e727, g720, a9, a10], h532, e745, e1190, e1191, e718⟩, ?_⟩

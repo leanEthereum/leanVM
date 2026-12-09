@@ -1,11 +1,11 @@
-# usage: python3 -I genevals.py  — rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' 153
+# usage: python3 -I genevals.py  — rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' 171
 # table evaluations: `fs_next` at the cursor, copied into `col_evals`; the
 # permutations between them) from vt_ir.txt (dump.py).
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, VT_LEAN
 from vtanchor import CUR, EQP
-N_EV, N_PERM = 153, 38
+N_EV, N_PERM = 171, 42
 def main():
     ev = []; perm = []
     for p in sorted(IR):

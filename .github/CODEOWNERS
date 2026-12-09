@@ -51,3 +51,24 @@
 /formal/elf/Elf/X64/Restrict.lean @codygunton @dhsorens
 /formal/elf/Elf/X64/Spec/ @codygunton @dhsorens
 /formal/elf/RustcIngest/ @codygunton @dhsorens
+
+# The theorems the shared base states and their axiom pins (`sig-asm-proofs.yml`, "Check the axiom footprint")
+/formal/elf/Elf/X64/Frame.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Callees.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Rodata.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Spec/Keccak.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Mem/Memcpy.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Mem/Memset.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/KeccakF/Spec.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Hasher/Update.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Hasher/Finalize.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Callees.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Rodata.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Spec/Keccak.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Mem/Memset.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/KeccakF/Spec.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Hasher/Update.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Hasher/Finalize.lean @codygunton @dhsorens

@@ -6,6 +6,7 @@ the stream parameter, and the values whose exponents its `tau_g = g^τ`, `9 <= �
 FEATURES = {'verify_keccak': [{'postQ', 'hv', 'der'}]}
 
 from fnrules import val, lean_def
+from sigseed import sig, cell, num, ex, run, stream
 
 CAPE = 2 ** 62
 # its layers' returned cursors, as its Lean data says, and its stream
@@ -75,7 +76,7 @@ def vk_at(t, r):
 
 
 def fam(k, r):
-    """`CoreMode.vkQC`: a read `c < (11 - s)·96 + 97` words past step `s`'s returned cursor, one of the stream's
+    """`CoreMode.vkQC`: a read `c < (23 - s)·96 + 97` words past step `s`'s returned cursor, one of the stream's
     `[stream]·[0, 8192)`; else a residual true at every `τ` (`vk_at`)."""
     if k != 'verify_keccak':
         return False
@@ -83,7 +84,7 @@ def fam(k, r):
     if rr[0] == 'sub':
         c, q = rr[1], rr[2]
         return q == ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)) and len(c[0]) == 1 and \
-            c[0][0][1] == 1 and c[0][0][0] in VK_CURS and c[1] < (11 - VK_CURS.index(c[0][0][0])) * 96 + 97
+            c[0][0][1] == 1 and c[0][0][0] in VK_CURS and c[1] < (23 - VK_CURS.index(c[0][0][0])) * 96 + 97
     return all(vk_at(t, r) for t in range(9, 29))
 
 
@@ -101,6 +102,42 @@ def arg_bound(k, x):
 # Lean name
 RATIO_WORDS = {'verify_keccak': 56404}
 RATIOV = {'verify_keccak': (1, 'Vk')}
+
+# ---- its contract (`sigc.py`), given by hand
+
+# `verify_keccak(fs0..fs4, cursor, tau_g, chi, output_words, in_point, slices, tabs, stream)`: parameter `i` is frame
+# cell `2 + i`. It reads the first layer's `48` stream words at the cursor, the table sumcheck's point `chi` (its pack
+# coordinates directly, the rest through the first claim's point, `[0, τ)`, `τ` the exponent of `tau_g`) and the
+# `34` output words; it writes the input opening's point at `in_point` (the pack coordinates, the instance coordinates
+# `[4, τ)` and the slot from `τ`) and the `64` slices.
+VK_CUR, VK_TG, VK_CHI, VK_OW, VK_IP, VK_SL, VK_TABS = 7, 8, 9, 10, 11, 12, 13
+# its `stream` parameter's cell
+VK_C_STREAM = 2 + VK_STREAM
+
+
+def _vk():
+    pre, post = [], []
+    for k in range(48):
+        pre.append(cell(k, [(VK_CUR, 1)]))
+        if k < 4:
+            pre.append(cell(k, [(VK_CHI, 1)]))
+        if k < 34:
+            pre.append(cell(k, [(VK_OW, 1)]))
+    for k in range(5):
+        post.append(cell(k, [(VK_TG, 1), (VK_IP, 1)]))
+        if k < 4:
+            post.append(cell(k, [(VK_CHI, 1)]))
+            post.append(cell(k, [(VK_IP, 1)]))
+    tabs = [run(cell(0, [(VK_TABS, 1)]), num(0), num(64), 1, 0), run(cell(0, [(VK_TABS, 1)]), num(0), num(2048), 1, 0),
+            stream(VK_C_STREAM)]
+    chi = run(cell(0, [(VK_CHI, 1)]), num(0), ex(VK_TG), 1, 0)
+    postR = [run(cell(0, [(VK_CUR, 1)]), num(0), num(48), 1, 0), chi,
+             run(cell(0, [(VK_OW, 1)]), num(0), num(34), 1, 0), run(cell(0, [(VK_SL, 1)]), num(0), num(64), 1, 0)] + \
+        tabs + [run(cell(0, [(VK_IP, 1)]), num(4), ex(VK_TG), 1, 0)]
+    return sig(range(15), None, range(15, 21), pre=pre, preR=[chi] + tabs, post=post, postR=postR)
+
+
+CONTRACTS = {'verify_keccak': _vk()}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

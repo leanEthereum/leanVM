@@ -26,7 +26,7 @@ import (
 )
 
 func main() {
-    message := [32]byte{0x42}
+    message := [36]byte{0x42}
 
     // A testnet key: XmssSecretKeyFromSeed(seed) is the specification's.
     xmssKey, err := leanpq.XmssSecretKeyFromSeedPruned([32]byte{0x01}, 0, 1023)
@@ -71,7 +71,7 @@ func main() {
 - `XmssSecretKeyFromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
 - leanSPHINCS keys are stateless and deterministic, and sign at most 2^30 messages.
 - `Bytes()` is the key's 32-byte seed, which is secret, so `XmssSecretKeyFromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `XmssSecretKeyFromSeedPruned` and its range, or from its cache.
-- `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (64 MiB for the specification's key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
+- `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
 - Copies of a key or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF

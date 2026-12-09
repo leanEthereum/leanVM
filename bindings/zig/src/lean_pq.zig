@@ -3,7 +3,7 @@
 //!
 //! leanXMSS is stateful: a key signs at `2^32` leaf indices, and must never sign two different
 //! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most `2^30` messages.
-//! Public keys and messages are 32 bytes; signatures are fixed-size byte arrays. Secret keys, VRF
+//! Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Secret keys, VRF
 //! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
 //! once, then use none.
 const std = @import("std");
@@ -12,13 +12,13 @@ const c = @cImport({
     @cInclude("lean_pq_native.h");
 });
 
-pub const message_len = 32;
-pub const public_key_len = 32;
+pub const message_len = 36;
+pub const public_key_len = 36;
 pub const seed_len = 32;
 pub const xmss_secret_key_len = 32;
-pub const xmss_signature_len = 1556;
+pub const xmss_signature_len = 1894;
 pub const sphincs_secret_key_len = 32;
-pub const sphincs_signature_len = 7740;
+pub const sphincs_signature_len = 9930;
 pub const vrf_root_len = 32;
 /// The slot's secret, then its leaf's 31 siblings.
 pub const vrf_proof_len = 1024;
@@ -66,9 +66,9 @@ pub const Claim = extern struct {
 };
 
 comptime {
-    std.debug.assert(@sizeOf(XmssSignedMessage) == 1620);
-    std.debug.assert(@sizeOf(SphincsSignedMessage) == 7804);
-    std.debug.assert(@sizeOf(Claim) == 64);
+    std.debug.assert(@sizeOf(XmssSignedMessage) == 1966);
+    std.debug.assert(@sizeOf(SphincsSignedMessage) == 10002);
+    std.debug.assert(@sizeOf(Claim) == 72);
 }
 
 /// Starts the prover on `threads` threads (0: one per physical core). Fails if the prover already runs
@@ -101,7 +101,7 @@ pub const XmssSecretKey = struct {
     handle: *c.lpq_xmss_secret_key,
 
     /// A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
-    /// `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+    /// `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
     /// `fromCacheBytes`.
     pub fn generate() Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;
@@ -153,7 +153,7 @@ pub const XmssSecretKey = struct {
     }
 
     /// The key's cache, without any secret: its range, then the lowest level of its tree it stores
-    /// (64 MiB for the specification's key). The caller owns the returned slice.
+    /// (72 MiB for the specification's key). The caller owns the returned slice.
     pub fn cacheToBytes(self: *const XmssSecretKey, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_cache_to_bytes(self.handle, &output));

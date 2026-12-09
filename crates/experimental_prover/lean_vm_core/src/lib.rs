@@ -12,9 +12,9 @@
 //! - [`pcs`]: `K`-committed witness, `E`-opened, via the stacked WHIR (§sec:stacking, §annex:pcs).
 //! - [`gkr`]: the grand product via GKR (§sec:gkr), balancing the bus.
 //! - [`leaf`]: the shared bus: grand-product balance, decomposed to per-column claims (§sec:gp through §sec:leafstack, §sec:omc).
-//! - [`constraints`]: one table sumcheck over all six tables'
+//! - [`constraints`]: one table sumcheck over every table's
 //!   degree-2 identities plus their bus forms, one per bus tree (§sec:air).
-//! - [`tables`]: the six instruction tables (columns, flushes, constraints).
+//! - [`tables`]: the instruction tables (columns, flushes, constraints).
 //! - [`cpu`]: whole-program assembly, control flow, and the prove/verify entry points.
 //! - [`keccak`]: the `KECCAK` glue: the Keccak GKR reduction over the same commitment.
 
@@ -25,6 +25,7 @@ pub mod keccak;
 pub mod leaf;
 pub mod pcs;
 mod prover;
+mod shift;
 pub mod tables;
 pub mod transcript;
 mod witness;

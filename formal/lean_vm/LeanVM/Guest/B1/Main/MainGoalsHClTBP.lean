@@ -576,7 +576,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       ((xPlan s w).childSlots.getD c []).getD j 0 < 2 ^ 63 :=
     fun j hj => lt_of_lt_of_le (hlt j (by omega)) (by omega)
   have hmk : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).ex,
-      LoadHolds rd (gen ^ hP fs fp iv s w 2 * gen ^ o j) 0
+      LoadHolds rd (gen ^ hP fs fp iv s w 3 * gen ^ o j) 0
         ((hKid s w c).base * gen ^ (if hMonoX s w c then 0 else j)) := by
     intro rd hM j hj
     have hlt' := hlt j hj
@@ -612,8 +612,8 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
     rw [getD_flatMap_uniform (f := xmssCells) _
       (fun a _ => claimCells_length _ _ _) j hj i hi]
     exact this
-  have hR2 : ∀ j < (hKid s w c).ex, RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 2 + o j) :=
-    fun j hj => region_buf fs fp iv s w (i := 2) (by omega)
+  have hR2 : ∀ j < (hKid s w c).ex, RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 3 + o j) :=
+    fun j hj => region_buf fs fp iv s w (i := 3) (by omega)
       (show _ < (hCover s w).length by have := hlt j hj; rw [kid_length_hCover]; omega)
   have hR3 : ∀ j < (hKid s w c).ex, ∀ i < 4,
       RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 0 + 4 * o j + i) := fun j hj i hi => by
@@ -632,7 +632,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
     rw [hlenO]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap] at hn; omega
   cases hmono : hMonoX s w c
   · have := B1.Digest.child_claim_list_digest_completeAtTBP_any fs cert (κ := 23) (by norm_num)
-      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 2)
+      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 3)
       (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) ccHint_any hn hcells
       (by omega) (by omega)
       (fun rd hM j hj => ⟨belowLog_of (hlt j hj) (by omega), by
@@ -652,7 +652,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       rw [hKid_ex hc] at hj
       exact this j (by simpa using hj)
     have := B1.Digest.child_claim_list_digest_completeAtTBP_mono fs cert (κ := 23) (by norm_num)
-      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 2)
+      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 3)
       (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) hn hcells
       (by omega) hinc (mStart_le_of hlt)
       (fun rd hM j hj => ⟨hlt j hj, by
@@ -687,7 +687,7 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       (by simpa using hj)
   set o : ℕ → ℕ := fun j => ((sPlan s w).childSlots.getD c []).getD j 0 with ho
   set L := s.claims.sphincs.length + (sPlan s w).duplicates.length with hL
-  set rg := hP fs fp iv s w 2 + (s.claims.xmss.length + (xPlan s w).duplicates.length) with hrg
+  set rg := hP fs fp iv s w 3 + (s.claims.xmss.length + (xPlan s w).duplicates.length) with hrg
   have hlt : ∀ j < (hKid s w c).es, o j < L := fun j hj => by
     rw [hKid_es hc] at hj
     have := (slot j hj).1; rw [List.length_append] at this; exact this
@@ -747,7 +747,7 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
   have hR2 : ∀ j < (hKid s w c).es, RegionL (hLmain fs fp iv s w) (rg + o j) := fun j hj => by
     have := hlt j hj
     rw [hrg, Nat.add_assoc]
-    exact region_buf fs fp iv s w (i := 2) (by omega)
+    exact region_buf fs fp iv s w (i := 3) (by omega)
       (show _ < (hCover s w).length by rw [kid_length_hCover]; omega)
   have hR3 : ∀ j < (hKid s w c).es, ∀ i < 4,
       RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 1 + 4 * o j + i) := fun j hj i hi => by
@@ -762,7 +762,7 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
   have hn : (hKid s w c).es < B1.Digest.claimBig * B1.Digest.bigFramesCap := by
     rw [hKid_es hc]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap]; omega
   have ea : (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd) =
-      gen ^ rg := by rw [hrg, pow_add (a := gen) (hP fs fp iv s w 2)]; rfl
+      gen ^ rg := by rw [hrg, pow_add (a := gen) (hP fs fp iv s w 3)]; rfl
   rw [hKid_cs hc, sphincsList_cells, ea]
   have hn63 : ((sPlan s w).childSlots.getD c []).length < 2 ^ 63 := by
     rw [hlenO]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap] at hn; omega

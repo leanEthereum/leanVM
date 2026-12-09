@@ -1,19 +1,28 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkChain
 
-  `verify_keccak`'s twelve steps: the layers, one after the other, on the claim
+  `verify_keccak`'s twenty-four steps: the layers, one after the other, on the claim
   chain at `claims`.
 -/
 
 module
 
 import LeanVM.Guest.B1.KeccakGkr.VkStep
+import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.B1.KeccakGkr.VkT
 public import LeanVM.Guest.B1.KeccakGkr.Interface
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import Mathlib.Logic.Equiv.PartialEquiv
+
+/-!
+# The steps
+
+`stepsLT_holds`, by induction on the number of steps: the later steps from `s` run
+`keccakLayers (List.range' s k)` on the claim chain, each step's capacity and cursor the six values
+before the next one's first. `vkStepsT_holds`: the first step, then the twenty-three others.
+-/
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -25,171 +34,88 @@ open LeanVM.Protocol.KeccakGkr
 
 variable {rd : Reader} {σ : Val}
 
-/-- The returns of a step, split: the capacity and the cursor. -/
-theorem split6 {B : ℕ} (hB : 6 ≤ B) {cap : List E} {x : E}
-    (h : ((List.range 6).map fun j ↦ σ (.n (B - 6 + j))) = cap ++ [x]) :
-    cap = [σ (.n (B - 6)), σ (.n (B - 5)), σ (.n (B - 4)), σ (.n (B - 3)), σ (.n (B - 2))] ∧
-      σ (.n (B - 1)) = x := by
-  have e : ((List.range 6).map fun j ↦ σ (.n (B - 6 + j))) =
-      [σ (.n (B - 6)), σ (.n (B - 5)), σ (.n (B - 4)), σ (.n (B - 3)), σ (.n (B - 2))] ++
-        [σ (.n (B - 1))] := by
-    simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-      List.cons_append]
-    rw [show B - 6 + 0 = B - 6 by omega, show B - 6 + 1 = B - 5 by omega,
-      show B - 6 + 2 = B - 4 by omega, show B - 6 + 3 = B - 3 by omega,
-      show B - 6 + 4 = B - 2 by omega, show B - 6 + 5 = B - 1 by omega]
-  rw [e] at h
-  have := List.append_inj' h rfl
-  simp only [List.cons.injEq, and_true] at this
-  exact ⟨this.1.symm, this.2⟩
+/-- The first value after the later steps `s .. s + k - 1` from `b`. -/
+def stepsLEnd : ℕ → ℕ → ℕ → ℕ
+  | 0, _, b => b
+  | k + 1, s, b => stepsLEnd k (s + 1) (stepLEnd s b)
 
-theorem stepEnd_0 : stepEnd 0 443 = 484 := by decide +kernel
-theorem stepEnd_1 : stepEnd 1 484 = 519 := by decide +kernel
-theorem stepEnd_2 : stepEnd 2 519 = 553 := by decide +kernel
-theorem stepEnd_3 : stepEnd 3 553 = 596 := by decide +kernel
-theorem stepEnd_4 : stepEnd 4 596 = 637 := by decide +kernel
-theorem stepEnd_5 : stepEnd 5 637 = 680 := by decide +kernel
-theorem stepEnd_6 : stepEnd 6 680 = 713 := by decide +kernel
-theorem stepEnd_7 : stepEnd 7 713 = 754 := by decide +kernel
-theorem stepEnd_8 : stepEnd 8 754 = 792 := by decide +kernel
-theorem stepEnd_9 : stepEnd 9 792 = 835 := by decide +kernel
-theorem stepEnd_10 : stepEnd 10 835 = 876 := by decide +kernel
-theorem stepEnd_11 : stepEnd 11 876 = 916 := by decide +kernel
+/-- **The later steps** `s .. s + k - 1`, by induction on `k`. -/
+theorem stepsLT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
+    (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4))
+    (h33 : σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 4) / krStep))
+    (h47 : σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 4) % krStep))
+    (hK : keccak_layer_Spec rd) (htabs : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
+    {next : Prop} {kret : List E → Prop} :
+    ∀ (k s b cv ov : ℕ) (c : KeccakClaim), 1 ≤ s → s + k ≤ 24 →
+      σ (.n cv) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * (s - 1)) →
+      σ (.n ov) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * s) →
+      ClaimRec rd false (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * s)) c (τ - 4) →
+      Stmt.HoldsList (coreProgram.Rel rd) rd σ (stepsLT k s b cv ov) next kret →
+      ∃ (xs : List E) (c' : KeccakClaim), ReadsAt rd (σ (.n (b - 1))) xs ∧
+        RunsTo (keccakLayers (List.range' s k) c) ⟨(cap5 (b - 6)).map σ, []⟩ xs c'
+          ⟨(cap5 (stepsLEnd k s b - 6)).map σ, []⟩ ∧
+        ClaimRec rd false (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * (s + k))) c' (τ - 4) ∧
+        σ (.n (stepsLEnd k s b - 1)) = σ (.n (b - 1)) * gen ^ xs.length ∧ next := by
+  intro k
+  induction k with
+  | zero =>
+    intro s b cv ov c _ _ _ _ hcr h
+    exact ⟨[], c, readsAt_nil _ _, runsTo_keccakLayers_nil _ _, by simpa using hcr,
+      by simp [stepsLEnd], by simpa [stepsLT, Stmt.HoldsList] using h⟩
+  | succ k ih =>
+    intro s b cv ov c hs1 hsk hcv hov hcr h
+    rw [stepsLT, holdsList_append] at h
+    obtain ⟨xs1, c1, cap1, hx1, hr1, hc1, hov1, hcap, hcur, h⟩ :=
+      stepLT_holds hs1 (by omega) hτ1 hτ2 h17 h33 h47 hcv hov hcr hK htabs h
+    obtain ⟨xs2, c2, hx2, hr2, hc2, hcur2, hn⟩ := ih (s + 1) (stepLEnd s b) ov (iotaLV s b + 4) c1
+      (by omega) (by omega) (by simpa using hov) hov1 hc1 h
+    refine ⟨xs1 ++ xs2, c2, readsAt_append.2 ⟨hx1, by rw [← hcur]; exact hx2⟩, ?_, ?_, ?_, hn⟩
+    · rw [List.range'_succ]
+      rw [← hcap] at hr1
+      exact runsTo_keccakLayers_cons hr1 hr2
+    · rwa [show s + (k + 1) = s + 1 + k by omega]
+    · rw [show stepsLEnd (k + 1) s b = stepsLEnd k (s + 1) (stepLEnd s b) from rfl, hcur2, hcur,
+        List.length_append, pow_add, mul_assoc]
 
-/-- **The twelve steps**: each layer reads the claim at `claims·g^(22 s)` and writes
-the next one `KC_SIZE = 22` words on. -/
-theorem vkStepsT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4))
-    (h33 : σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / krStep)) (h47 : σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % krStep))
-    {c : KeccakClaim} {L0 : E}
-    (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims"))) c (τ - 3))
-    (hL0 : ∀ v, LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) 30 v → v = L0)
-    (hw0 : ∀ z < 64, c.weights.getD z 0 = L0 * gen ^ z)
-    (hpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve)
+theorem stepsLEnd_vk :
+    stepsLEnd 23 1 (val% «verify_keccak» "claim_flips@1") - 6 = val% «verify_keccak» "fs0@25" ∧
+      stepsLEnd 23 1 (val% «verify_keccak» "claim_flips@1") - 1 = val% «verify_keccak» "cursor@25" := by
+  decide +kernel
+
+/-- **The twenty-four steps**: each layer reads the claim at `claims·g^(22 s)` and writes the next
+one `KC_SIZE = 22` words on. -/
+theorem vkStepsT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
+    (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4))
+    (h33 : σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 4) / krStep))
+    (h47 : σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 4) % krStep))
+    {c : KeccakClaim} {L : ℕ → E}
+    (hcr : ClaimRec rd true (σ (.n (val% «verify_keccak» "claims"))) c (τ - 4))
+    (hL : ∀ w < 64, ∀ v, LoadHolds rd (σ (.n (val% «verify_keccak» "word_tree"))) (62 + w) v → v = L w)
+    (hw : ∀ z < 64, c.weights.getD z 0 =
+      L 0 * eOfNat (2 ^ z) + L (25 + z / 16) * eOfNat (2 ^ (z % 16)))
     (hK : keccak_layer_Spec rd) (htabs : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkStepsT next kret) :
-    ∃ (xs : List E) (c' : KeccakClaim), ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen) xs ∧
-      RunsTo (keccakLayers τ (List.range keccakDepth) c)
-        ⟨[σ (.n (val% «verify_keccak» "nxt[8]@6")), σ (.n (val% «verify_keccak» "nxt[9]@6")), σ (.n (val% «verify_keccak» "nxt[10]@6")), σ (.n (val% «verify_keccak» "nxt[11]@6")), σ (.n (val% «verify_keccak» "nxt[12]@6"))], [(σ (.n (val% «verify_keccak» "x@1")), dsObserve)]⟩
-        xs c' ⟨[σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))], []⟩ ∧
-      ClaimRec rd ((0 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 12)) c' (τ - 3) ∧
-      σ (.n (val% «verify_keccak» "cursor@13")) = σ (.n (val% «verify_keccak» "cursor@1")) * gen * gen ^ xs.length ∧ next := by
-  rw [vkStepsT] at h
-  simp only [List.append_assoc] at h
-  rw [holdsList_append] at h
-  obtain ⟨xs0, c1, cap1, hx0, r0, hc1, o0, e0, h⟩ := stepT_holds0 hτ1 hτ2 h17 h33 h47 hcr hL0 hw0 hpk hK htabs h
-  rw [stepEnd_0] at e0 o0
-  obtain ⟨k1, u1⟩ := split6 (by norm_num) e0
-  simp only [Nat.reduceSub] at k1 u1 o0
-  rw [holdsList_append] at h
-  obtain ⟨xs1, c2, cap2, hx1, r1, hc2, o1, e1, h⟩ := stepT_holdsL (s := 1) (b := 484)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 (by simp) o0 hc1 hK htabs h
-  rw [stepEnd_1] at e1 o1
-  obtain ⟨k2, u2⟩ := split6 (by norm_num) e1
-  simp only [Nat.reduceSub] at k2 u2 o1
-  rw [← k1] at r1
-  rw [holdsList_append] at h
-  obtain ⟨xs2, c3, cap3, hx2, r2, hc3, o2, e2, h⟩ := stepT_holdsL (s := 2) (b := 519)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o0 o1 hc2 hK htabs h
-  rw [stepEnd_2] at e2 o2
-  obtain ⟨k3, u3⟩ := split6 (by norm_num) e2
-  simp only [Nat.reduceSub] at k3 u3 o2
-  rw [← k2] at r2
-  rw [holdsList_append] at h
-  obtain ⟨xs3, c4, cap4, hx3, r3, hc4, o3, e3, h⟩ := stepT_holdsL (s := 3) (b := 553)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o1 o2 hc3 hK htabs h
-  rw [stepEnd_3] at e3 o3
-  obtain ⟨k4, u4⟩ := split6 (by norm_num) e3
-  simp only [Nat.reduceSub] at k4 u4 o3
-  rw [← k3] at r3
-  rw [holdsList_append] at h
-  obtain ⟨xs4, c5, cap5, hx4, r4, hc5, o4, e4, h⟩ := stepT_holdsL (s := 4) (b := 596)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o2 o3 hc4 hK htabs h
-  rw [stepEnd_4] at e4 o4
-  obtain ⟨k5, u5⟩ := split6 (by norm_num) e4
-  simp only [Nat.reduceSub] at k5 u5 o4
-  rw [← k4] at r4
-  rw [holdsList_append] at h
-  obtain ⟨xs5, c6, cap6, hx5, r5, hc6, o5, e5, h⟩ := stepT_holdsL (s := 5) (b := 637)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o3 o4 hc5 hK htabs h
-  rw [stepEnd_5] at e5 o5
-  obtain ⟨k6, u6⟩ := split6 (by norm_num) e5
-  simp only [Nat.reduceSub] at k6 u6 o5
-  rw [← k5] at r5
-  rw [holdsList_append] at h
-  obtain ⟨xs6, c7, cap7, hx6, r6, hc7, o6, e6, h⟩ := stepT_holdsL (s := 6) (b := 680)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o4 o5 hc6 hK htabs h
-  rw [stepEnd_6] at e6 o6
-  obtain ⟨k7, u7⟩ := split6 (by norm_num) e6
-  simp only [Nat.reduceSub] at k7 u7 o6
-  rw [← k6] at r6
-  rw [holdsList_append] at h
-  obtain ⟨xs7, c8, cap8, hx7, r7, hc8, o7, e7, h⟩ := stepT_holdsL (s := 7) (b := 713)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o5 o6 hc7 hK htabs h
-  rw [stepEnd_7] at e7 o7
-  obtain ⟨k8, u8⟩ := split6 (by norm_num) e7
-  simp only [Nat.reduceSub] at k8 u8 o7
-  rw [← k7] at r7
-  rw [holdsList_append] at h
-  obtain ⟨xs8, c9, cap9, hx8, r8, hc9, o8, e8, h⟩ := stepT_holdsL (s := 8) (b := 754)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o6 o7 hc8 hK htabs h
-  rw [stepEnd_8] at e8 o8
-  obtain ⟨k9, u9⟩ := split6 (by norm_num) e8
-  simp only [Nat.reduceSub] at k9 u9 o8
-  rw [← k8] at r8
-  rw [holdsList_append] at h
-  obtain ⟨xs9, c10, cap10, hx9, r9, hc10, o9, e9, h⟩ := stepT_holdsL (s := 9) (b := 792)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o7 o8 hc9 hK htabs h
-  rw [stepEnd_9] at e9 o9
-  obtain ⟨k10, u10⟩ := split6 (by norm_num) e9
-  simp only [Nat.reduceSub] at k10 u10 o9
-  rw [← k9] at r9
-  rw [holdsList_append] at h
-  obtain ⟨xs10, c11, cap11, hx10, r10, hc11, o10, e10, h⟩ := stepT_holdsL (s := 10) (b := 835)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o8 o9 hc10 hK htabs h
-  rw [stepEnd_10] at e10 o10
-  obtain ⟨k11, u11⟩ := split6 (by norm_num) e10
-  simp only [Nat.reduceSub] at k11 u11 o10
-  rw [← k10] at r10
-  obtain ⟨xs11, c12, cap12, hx11, r11, hc12, o11, e11, h⟩ := stepT_holdsL (s := 11) (b := 876)
-    (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o9 o10 hc11 hK htabs h
-  rw [stepEnd_11] at e11 o11
-  obtain ⟨k12, u12⟩ := split6 (by norm_num) e11
-  simp only [Nat.reduceSub] at k12 u12 o11
-  rw [← k11] at r11
-  have run := runsTo_keccakLayers_cons r0 (runsTo_keccakLayers_cons r1 (runsTo_keccakLayers_cons r2
-    (runsTo_keccakLayers_cons r3 (runsTo_keccakLayers_cons r4 (runsTo_keccakLayers_cons r5
-    (runsTo_keccakLayers_cons r6 (runsTo_keccakLayers_cons r7 (runsTo_keccakLayers_cons r8
-    (runsTo_keccakLayers_cons r9 (runsTo_keccakLayers_cons r10 (runsTo_keccakLayers_cons r11
-    (runsTo_keccakLayers_nil τ c12 _))))))))))))
-  have R11 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@12"))) (xs11 ++ []) := by simpa using hx11
-  have R10 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@11"))) (xs10 ++ (xs11 ++ [])) :=
-    readsAt_append.2 ⟨hx10, by rw [← u11]; exact R11⟩
-  have R9 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@10"))) (xs9 ++ (xs10 ++ (xs11 ++ []))) :=
-    readsAt_append.2 ⟨hx9, by rw [← u10]; exact R10⟩
-  have R8 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@9"))) (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))) :=
-    readsAt_append.2 ⟨hx8, by rw [← u9]; exact R9⟩
-  have R7 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@8"))) (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))) :=
-    readsAt_append.2 ⟨hx7, by rw [← u8]; exact R8⟩
-  have R6 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@7"))) (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))))) :=
-    readsAt_append.2 ⟨hx6, by rw [← u7]; exact R7⟩
-  have R5 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@6"))) (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))))) :=
-    readsAt_append.2 ⟨hx5, by rw [← u6]; exact R6⟩
-  have R4 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@5"))) (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))))))) :=
-    readsAt_append.2 ⟨hx4, by rw [← u5]; exact R5⟩
-  have R3 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@4"))) (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))))))) :=
-    readsAt_append.2 ⟨hx3, by rw [← u4]; exact R4⟩
-  have R2 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@3"))) (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))))))))) :=
-    readsAt_append.2 ⟨hx2, by rw [← u3]; exact R3⟩
-  have R1 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@2"))) (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))))))))) :=
-    readsAt_append.2 ⟨hx1, by rw [← u2]; exact R2⟩
-  have R0 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen) (xs0 ++ (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))))))))))) :=
-    readsAt_append.2 ⟨hx0, by rw [← u1]; exact R1⟩
-  refine ⟨xs0 ++ (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))))))))), c12, R0, ?_, hc12, ?_, h⟩
-  · rw [k12] at run
-    exact run
-  · rw [u12, u11, u10, u9, u8, u7, u6, u5, u4, u3, u2, u1]
-    simp only [List.length_append, List.length_nil, Nat.add_zero, pow_add, mul_assoc]
+    ∃ (xs : List E) (c' : KeccakClaim), ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1"))) xs ∧
+      RunsTo (keccakLayers (List.range 24) c) ⟨(cap5 (val% «verify_keccak» "nxt[8]@6")).map σ, []⟩
+        xs c' ⟨(cap5 (val% «verify_keccak» "fs0@25")).map σ, []⟩ ∧
+      ClaimRec rd false (σ (.n (val% «verify_keccak» "claims")) * gen ^ 528) c' (τ - 4) ∧
+      σ (.n (val% «verify_keccak» "cursor@25")) =
+        σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ xs.length ∧ next := by
+  rw [vkStepsT, holdsList_append] at h
+  obtain ⟨xs0, c1, cap1, hx0, hr0, hc1, hov, hcap, hcur, h⟩ :=
+    step0T_holds hτ1 hτ2 h17 h33 h47 hcr hL hw hK htabs h
+  obtain ⟨xs1, c2, hx1, hr1, hc2, hcur1, hn⟩ := stepsLT_holds hτ1 hτ2 h17 h33 h47 hK htabs 23 1 _ _ _
+    c1 le_rfl (by norm_num) (by simp) hov hc1 h
+  obtain ⟨e6, e1⟩ := stepsLEnd_vk
+  rw [e6] at hr1
+  rw [e1] at hcur1
+  refine ⟨xs0 ++ xs1, c2, readsAt_append.2 ⟨hx0, by rw [← hcur]; exact hx1⟩, ?_, ?_, ?_, hn⟩
+  · rw [show List.range 24 = 0 :: List.range' 1 23 from rfl]
+    rw [← hcap] at hr0
+    exact runsTo_keccakLayers_cons hr0 hr1
+  · simpa using hc2
+  · rw [hcur1, hcur, List.length_append, pow_add, mul_assoc]
 
 end
 end LeanVM.Guest.B1.VerifySub

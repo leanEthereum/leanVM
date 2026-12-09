@@ -93,7 +93,7 @@ theorem step_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
     exact ⟨_, hsm.1, v, hv⟩
-  · obtain ⟨-, -, -, -, l, rfl, hl⟩ := hdec
+  · obtain ⟨-, -, l, rfl, hl⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨input, hin, -⟩ := h
     rw [List.finRange_succ] at hl

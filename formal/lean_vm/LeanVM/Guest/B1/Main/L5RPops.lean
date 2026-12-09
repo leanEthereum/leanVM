@@ -182,7 +182,7 @@ theorem mainGoalDvTBP (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs
   simp only [Option.map_some, Option.getD_some]
   have hN : LeanDa.maxRows = 32 := rfl
   exact (Da.da_verify_completeAtTBP cert hrf hw hS (Lin := hLmain fs fp iv s w)
-    (tb := hPos iv s w fs fp 3) (fun _ hM v hv => bytes_hold hM v (by omega))
+    (tb := hPos iv s w fs fp 2) (fun _ hM v hv => bytes_hold hM v (by omega))
     (fun v hv => bytes_region (by omega))).lowMono (by norm_num)
 
 /-- **`MainGoalsRR.dv`**, `q` popping `da_verify`'s honest entries. -/

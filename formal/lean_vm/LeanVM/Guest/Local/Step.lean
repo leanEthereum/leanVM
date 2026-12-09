@@ -49,8 +49,8 @@ def InsHolds (pc : ℕ) : OffsetInstruction → Prop
   | .mul a b c => Guest.Holds L pc fp (.mul a b c)
   | .set o k0 k1 => Guest.Holds L pc fp (.set o k0 k1)
   | .deref o1 o2 o3 m => Guest.Holds L pc fp (.deref o1 o2 o3 m)
-  | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC =>
-    Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC)
+  | .keccak m0 m1 m2 m3 tail b8 cap out mode =>
+    Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out mode)
 
 /-- What offset `w` of a function at `entry` with code `code` checks when the run passes it. -/
 def OffHolds (entry : ℕ) (code : List OffsetInstruction) (w : ℕ) : Prop :=

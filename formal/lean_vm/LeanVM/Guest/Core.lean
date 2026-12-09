@@ -166,6 +166,11 @@ inductive Atom where
   (`LeanVM.Guest.keccakOuts`). An atom with `ins` not thirteen long, or `outs` not one, two or
   thirteen long, holds of no valuation. -/
   | keccak (ins outs : List V) (inOdd outOdd : Bool)
+  /-- `KECCAK` in any mode (`KeccakMode`), the form of a window and of place mode: the thirteen
+  values `ins` the instruction reads, as for `keccak`, and the `mode.cellCount` values `outs` it
+  writes, `keccakWrittenCells mode` of them (`KeccakCellsRelation`). An atom with `ins` not
+  thirteen long, or `outs` not `mode.cellCount` long, holds of no valuation. -/
+  | keccakMode (ins outs : List V) (mode : KeccakMode)
   /-- `addr(run)`: `p` is the address of the frame run. -/
   | frameAddr (p : V) (run : List V)
   /-- A hint. -/
@@ -383,7 +388,11 @@ def Atom.Holds (rd : Reader) (σ : Val) : Atom → Prop
   | .assertInK a b => IsInK (σ a) ∧ IsInK (σ b)
   | .keccak ins outs inOdd outOdd =>
       ins.length = 13 ∧ ∃ outCells : KeccakOutputCells, outs.length = outCells.cellCount ∧
-        KeccakCellsRelation (cells13 (ins.map σ)) inOdd (cells13 (outs.map σ)) outOdd outCells
+        KeccakCellsRelation (cells13 (ins.map σ)) (cells13 (outs.map σ))
+          (.cells inOdd outOdd outCells)
+  | .keccakMode ins outs mode =>
+      ins.length = 13 ∧ outs.length = mode.cellCount ∧
+        KeccakCellsRelation (cells13 (ins.map σ)) (cells13 (outs.map σ)) mode
   | .frameAddr p run =>
       IsInK (σ p) ∧ ∀ (k : Nat) (hk : k < run.length) (w : E),
         rd ((σ p).limb 0 * addressOfIndex k) = some w → w = σ run[k]

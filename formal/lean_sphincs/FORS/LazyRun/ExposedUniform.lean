@@ -112,7 +112,7 @@ theorem loop_boundV
       Landed parameter (blockIndex (u firstCall)) →
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         V out.1.2.1 ≤ pairWeight parameter data message reference gf gp ρ u) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ 144 → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =
@@ -340,7 +340,7 @@ theorem loop_boundSW
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         V out.1.1 out.2 ≤ (if out.1.1.isSome then (pcache parameter data message out.2 ρ).elim 0
           (pairWeight parameter data message reference gf gp ρ) else 0)) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ 144 → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =
@@ -519,7 +519,7 @@ theorem loop_bound_combSW
     (hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
     (reference : DebtState HashInput HashOutput Coordinate)
     (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ 144 → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =
@@ -705,7 +705,7 @@ end
 @[expose] public section
 
 /-! **An exposed value is uniform.** In an interpreted run started with coordinate `c` unexposed,
-the final value of `c` equals a given digest `t0` with probability `2^-128` times the probability
+the final value of `c` equals a given digest `t0` with probability `2^-144` times the probability
 that `c` is exposed at all: `c` is exposed by exactly one step, which samples it uniformly, and its
 value never changes afterwards. Nothing is assumed about the computation. -/
 
@@ -725,7 +725,7 @@ noncomputable local instance exposeMeanDecEqCoordinate : DecidableEq ι := Class
 variable (tg : Targeting D R ι) (initial : Cache D R) (model : HiddenRows.Model D R A ι)
 
 /-- One digest's share. -/
-noncomputable def shareν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 128)⁻¹
+noncomputable def shareν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 144)⁻¹
 
 theorem sum_digest_eq (t0 : Digest) :
     ∑' v, Pr{let x ← ($ᵗ Digest : ProbComp Digest)}[x = v] * (if v = t0 then (1 : ℝ≥0∞) else 0) = shareν := by

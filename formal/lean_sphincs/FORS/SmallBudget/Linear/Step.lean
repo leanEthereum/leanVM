@@ -1706,23 +1706,23 @@ variable (parameter : PublicParameter) (results : OtsKey → Option (Counter × 
 
 /-- A chain input of a key. -/
 def chainInput (key : OtsKey) (chain : ChainIndex) (step : ChainStep) (payload : Digest) : HashInput :=
-  tweakableHashInput parameter (.chain key.1 key.2.1 key.2.2 chain step) (bytesLE 16 payload)
+  tweakableHashInput parameter (.chain key.1 key.2.1 key.2.2 chain step) (bytesLE 18 payload)
 
 /-- A FORS leaf input: the hash of a selected secret. -/
 def fleafInput (index : Index) (κ : FTree) (leaf : FLeaf) (payload : Digest) : HashInput :=
-  tweakableHashInput parameter (.forsLeaf index κ leaf) (bytesLE 16 payload)
+  tweakableHashInput parameter (.forsLeaf index κ leaf) (bytesLE 18 payload)
 
 /-- Inputs whose single hit is not a forgery event by itself: a chain step other than a step of a
 retained key at or above its prepared word, and a FORS leaf. -/
 def SecondOrderInput (input : HashInput) : Prop :=
   (∃ (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chain : ChainIndex) (step : ChainStep) (payload : Digest),
-    input = tweakableHashInput parameter (.chain lay tree leaf chain step) (bytesLE 16 payload) ∧
+    input = tweakableHashInput parameter (.chain lay tree leaf chain step) (bytesLE 18 payload) ∧
     ¬(PrunedGraph.KeyActive parameter lay tree leaf ∧
       (preparedWord results (lay, tree, leaf) chain).val ≤ step.val)) ∨
   ∃ index κ leaf payload, input = fleafInput parameter index κ leaf payload
 
 /-- First-order targets, away from the message-digest inputs (which parse as addresses only with a
-36-byte payload, and no first-order hit has one). -/
+40-byte payload, and no first-order hit has one). -/
 noncomputable def targetsA (tab : TargetAssignment.Table) (input : HashInput) : Finset Digest :=
   if SecondOrderInput parameter results input then ∅
   else if ForsSigner.IsMsgInput input then ∅ else TargetAssignment.targets parameter tab input
@@ -1751,12 +1751,12 @@ def TwoEdgeAt (key : OtsKey) (chain : ChainIndex) : Prop :=
     cache (chainInput parameter key chain second (truncateHash answer)) = some answer' ∧
     truncateHash answer' = frontierValue results table key chain
 
-/-- A cached encoding answer of the key, at a 16-byte message as every verifier encodes, decodes to
+/-- A cached encoding answer of the key, at an 18-byte message as every verifier encodes, decodes to
 a unit neighbour lowering the chain. The length keeps the input away from the message-digest inputs,
-which only a 36-byte payload (a 32-byte message) could spell. -/
+which only a 40-byte payload (a 36-byte message) could spell. -/
 def MarkerAt (key : OtsKey) (chain : ChainIndex) : Prop :=
   ∃ (message : HashInput) (counter : Counter) (answer : HashOutput) (candidate : Encoding),
-    message.length = 16 ∧
+    message.length = 18 ∧
     cache (Wots.encodingInput parameter key.1 key.2.1 key.2.2 message counter) = some answer ∧
     TargetSum.decodeDigest (truncateHash answer) = some candidate ∧
     EncodingCode.UnitNeighborAt (preparedWord results key) candidate chain
@@ -1826,7 +1826,7 @@ hits pay one unit per query. The WOTS second-order events (two edges into the fr
 contact with an encoding marker, two contacts at one leaf) and the FORS contact events (a contact
 without guess record, two contacts at different leaves of one index) are paid by an armed rate, a
 contact count, credits for two-edge pairs and a pair term. A FORS leaf query whose written
-coordinate is still unexposed is latent: it becomes a contact with chance `2^-128` when that
+coordinate is still unexposed is latent: it becomes a contact with chance `2^-144` when that
 coordinate is exposed, and the potential carries it at that weight. This file holds the definitions and how one
 step of the lazy comparison changes them. -/
 
@@ -1847,7 +1847,7 @@ abbrev Retained (p : PublicParameter) (key : OtsKey) : Prop := PrunedGraph.KeyAc
 abbrev St := DebtState HashInput HashOutput Coordinate
 
 /-- One digest's share of the space. -/
-noncomputable def ν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 128)⁻¹
+noncomputable def ν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 144)⁻¹
 
 /-- The fixed data of the potential: the truncated public parameter, the prepared search
 results, the prepared cache, the values of the always-known coordinates, the targeting deciding
@@ -1866,11 +1866,11 @@ structure Ctx where
 /-- The mean of a function of a uniform digest. -/
 noncomputable def meanD (G : Digest → ℝ≥0∞) : ℝ≥0∞ := ν * ∑ t, G t
 
-theorem card_digest_ennreal : (Fintype.card Digest : ℝ≥0∞) = 2 ^ 128 := by
+theorem card_digest_ennreal : (Fintype.card Digest : ℝ≥0∞) = 2 ^ 144 := by
   rw [HiddenDebt.card_digest]
   norm_num
 
-theorem ν_mul_space : ν * (2 ^ 128 : ℝ≥0∞) = 1 :=
+theorem ν_mul_space : ν * (2 ^ 144 : ℝ≥0∞) = 1 :=
   ENNReal.inv_mul_cancel (by simp) (by simp)
 
 theorem ν_ne_top : ν ≠ ⊤ := by
@@ -1893,7 +1893,7 @@ theorem mean_trunc (G : Digest → ℝ≥0∞) :
 
 theorem meanD_const (a : ℝ≥0∞) : meanD (fun _ => a) = a := by
   rw [meanD, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← mul_assoc,
-    show (Fintype.card Digest : ℝ≥0∞) = 2 ^ 128 from card_digest_ennreal, ν_mul_space, one_mul]
+    show (Fintype.card Digest : ℝ≥0∞) = 2 ^ 144 from card_digest_ennreal, ν_mul_space, one_mul]
 
 theorem meanD_add (G H : Digest → ℝ≥0∞) : meanD (fun t => G t + H t) = meanD G + meanD H := by
   simp only [meanD, Finset.sum_add_distrib, mul_add]
@@ -2066,10 +2066,10 @@ noncomputable def markSet (l : OtsKey) (i : ChainIndex) : Finset Digest :=
 /-- Digests decoding to a unit neighbour of the prepared word. -/
 noncomputable def markAll (l : OtsKey) : Finset Digest := decodingDigests (allUnitNeighbors (K.w l))
 
-/-- A fresh encoding answer of the leaf, at a 16-byte message as every verifier encodes, decodes to
+/-- A fresh encoding answer of the leaf, at an 18-byte message as every verifier encodes, decodes to
 a unit neighbour lowering the chain. -/
 def Marker (s : St) (l : OtsKey) (i : ChainIndex) : Prop :=
-  ∃ msg ctr u, msg.length = 16 ∧ K.Fr s (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) u ∧
+  ∃ msg ctr u, msg.length = 18 ∧ K.Fr s (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) u ∧
     truncateHash u ∈ K.markSet l i
 
 /-- The WOTS events of a leaf: an observed contact, a contact at a marked chain, or contacts at
@@ -2111,7 +2111,7 @@ noncomputable def contactCount (s : St) : ℝ≥0∞ := ∑ l, if Retained K.p l
 def UAset (s : St) : Set HashInput :=
   {x | ∃ l i u, Retained K.p l ∧ K.IsA l i x ∧ K.Fr s x u ∧ truncateHash u ∉ K.BPay s l i}
 
-/-- The contact weight of a FORS leaf query: one for a decided contact, `2^-128` for a latent
+/-- The contact weight of a FORS leaf query: one for a decided contact, `2^-144` for a latent
 query, zero otherwise. -/
 noncomputable def cw (s : St) (f : FIn) : ℝ≥0∞ := if K.FC s f then 1 else if K.Lat s f then ν else 0
 
@@ -2136,14 +2136,14 @@ noncomputable def latent (s : St) : ℝ≥0∞ := K.ng s + K.pp s / 2
 noncomputable def vrate (s : St) : ℝ≥0∞ := if K.Armed s then 2 else ENNReal.ofReal K.ρ
 
 /-- The rate per remaining unit of budget. -/
-noncomputable def rate (s : St) : ℝ≥0∞ := K.vrate s + 64 * K.contactCount s + K.kf s
+noncomputable def rate (s : St) : ℝ≥0∞ := K.vrate s + 72 * K.contactCount s + K.kf s
 
 noncomputable def done (s : St) : ℝ≥0∞ := if K.Bad s then 1 else 0
 
 /-- **The potential.** The decided bad event, the pending debts, the weighted FORS contacts
 without guess record and pairs of recorded ones, half a unit per input two steps below the word
 whose answer is no payload one step below, and the remaining budget at the rate: 2 when armed and
-`ρ` otherwise, 64 per contact at a leaf without a WOTS event, and the weighted recorded FORS
+`ρ` otherwise, 72 per contact at a leaf without a WOTS event, and the weighted recorded FORS
 contacts. -/
 noncomputable def pot (y : ℕ) (s : St) : ℝ≥0∞ :=
   K.done s + K.pend s + K.latent s + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) + ((y : ℝ≥0∞) * ν) * K.rate s
@@ -2287,7 +2287,7 @@ theorem contactB_store (hx : s.cache x = none) (hi : K.initial x = none) (l : Ot
 
 theorem marker_store (hx : s.cache x = none) (hi : K.initial x = none) (l : OtsKey) (i : ChainIndex) :
     K.Marker (s.store x u) l i ↔ K.Marker s l i ∨
-      ((∃ msg ctr, msg.length = 16 ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) ∧
+      ((∃ msg ctr, msg.length = 18 ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) ∧
         truncateHash u ∈ K.markSet l i) := by
   simp only [Marker, fr_store u hx hi]
   constructor
@@ -2437,7 +2437,7 @@ theorem wots_of_allSame {s s' : St} (h : ∀ l, Retained K.p l → K.SameLeaf s 
 /-- Under a store, a leaf is unchanged when the input is not of its WOTS shapes. -/
 theorem sameLeaf_store {s : St} {x : HashInput} (u : HashOutput) (hx : s.cache x = none)
     (hi : K.initial x = none) (l : OtsKey) (hA : ∀ i, ¬K.IsA l i x) (hB : ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
+    (hE : ∀ msg ctr, msg.length = 18 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
     K.SameLeaf s (s.store x u) l := by
   refine ⟨fun i => ?_, fun i => ?_, fun i => ?_⟩
   · rw [contactB_store u hx hi]
@@ -2663,10 +2663,10 @@ theorem vrate_le (hρ : K.ρ ≤ 2) {s s' : St} (E : Prop) [Decidable E] (h : K.
 
 theorem rate_le {s s' : St} {dV dC dK : ℝ≥0∞} (hV : K.vrate s' ≤ K.vrate s + dV)
     (hC : K.contactCount s' ≤ K.contactCount s + dC) (hK : K.kf s' ≤ K.kf s + dK) :
-    K.rate s' ≤ K.rate s + (dV + 64 * dC + dK) := by
+    K.rate s' ≤ K.rate s + (dV + 72 * dC + dK) := by
   unfold rate
-  calc K.vrate s' + 64 * K.contactCount s' + K.kf s'
-      ≤ (K.vrate s + dV) + 64 * (K.contactCount s + dC) + (K.kf s + dK) :=
+  calc K.vrate s' + 72 * K.contactCount s' + K.kf s'
+      ≤ (K.vrate s + dV) + 72 * (K.contactCount s + dC) + (K.kf s + dK) :=
         add_le_add (add_le_add hV (mul_le_mul_of_nonneg_left hC bot_le)) hK
     _ = _ := by ring
 
@@ -2694,7 +2694,7 @@ end
 
 /-! One fresh answer and the linear potential, input class by input class: an input of no WOTS
 or FORS shape pays its first-order hazard; a FORS leaf query adds a contact weight of mean
-`2^-128`, paid as a contact without guess record, or as pairs and one more recorded contact. -/
+`2^-144`, paid as a contact without guess record, or as pairs and one more recorded contact. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -2777,10 +2777,10 @@ theorem cw_of_not_fe {s : St} {f : FIn} (h : ¬K.FE s f) : K.cw s f = 0 := by
   simp only [cw, h1, h2, ite_false]
 
 /-- **Other inputs.** An input of no WOTS or FORS shape (an encoding input of a message other than
-16 bytes is of none) pays at most its first-order hazard. -/
+18 bytes is of none) pays at most its first-order hazard. -/
 theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (hi : K.initial x = none)
     (hAB : ∀ l, Retained K.p l → (∀ i, ¬K.IsA l i x) ∧ ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 18 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hF : ∀ f : FIn, x ≠ f.input K.p) :
     ∑' r, Pr{let y ← readOutside x s}[y = r] * K.pot y r.2 ≤ K.pot y s + ν * K.kindUnit x := by
   have h := K.mean_store y hx 0 (fun t => (if ¬K.Bad s ∧ Fatal (K.tg.kind x) s.known t then 1 else 0) +
@@ -2814,7 +2814,7 @@ theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
     refine this.trans (le_of_eq ?_)
     simp only [mul_zero, add_zero]
 
-/-- **FORS leaf queries.** A fresh query adds a contact weight of mean `2^-128`: one unit of it
+/-- **FORS leaf queries.** A fresh query adds a contact weight of mean `2^-144`: one unit of it
 without a guess record, and otherwise the weighted recorded contacts it may pair with and one more
 recorded contact at the remaining budget. -/
 theorem step_fleaf (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (hi : K.initial x = none)
@@ -2940,7 +2940,7 @@ theorem step_fleaf (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
           ≤ K.ng s + (if Recd s f then 0 else N) + (K.pp s / 2 + (if Recd s f then N else 0) * K.kf s) :=
             add_le_add le_rfl h2
         _ = _ := by ring
-    have hR : K.rate s' ≤ K.rate s + (0 + 64 * 0 + (if Recd s f then N else 0)) := by
+    have hR : K.rate s' ≤ K.rate s + (0 + 72 * 0 + (if Recd s f then N else 0)) := by
       refine K.rate_le (by rw [add_zero]; exact le_of_eq (by simp only [vrate, hA])) (by rw [add_zero, hC])
         (le_of_eq hkf)
     have := K.pot_le (cr := 0) y hD hP hL hU hR
@@ -2979,18 +2979,18 @@ theorem meanD_mul (c : ℝ≥0∞) (f : Digest → ℝ≥0∞) : meanD (fun t =>
   simp only [meanD, ← Finset.mul_sum]
   ring
 
-theorem markSet_card (l : OtsKey) (i : ChainIndex) : ((K.markSet l i).card : ℝ≥0∞) ≤ 63 := by
+theorem markSet_card (l : OtsKey) (i : ChainIndex) : ((K.markSet l i).card : ℝ≥0∞) ≤ 71 := by
   have h1 := decodingDigests_card_le (unitNeighbors (K.w l) i)
   have h2 := unitNeighbors_card_le (K.w l) i
   rw [unitNeighborBound_eq] at h2
-  have : (K.markSet l i).card ≤ 63 := h1.trans h2
+  have : (K.markSet l i).card ≤ 71 := h1.trans h2
   exact_mod_cast this
 
-theorem markAll_card (l : OtsKey) : ((K.markAll l).card : ℝ≥0∞) ≤ 4032 := by
+theorem markAll_card (l : OtsKey) : ((K.markAll l).card : ℝ≥0∞) ≤ 5112 := by
   have h1 := decodingDigests_card_le (allUnitNeighbors (K.w l))
   have h2 := allUnitNeighbors_card_le (K.w l)
   rw [neighborBound_eq] at h2
-  have : (K.markAll l).card ≤ 4032 := h1.trans h2
+  have : (K.markAll l).card ≤ 5112 := h1.trans h2
   exact_mod_cast this
 
 set_option maxRecDepth 2000 in
@@ -3088,14 +3088,14 @@ theorem ite_or_le (P : Prop) [Decidable P] (Q : ChainIndex → Prop) [DecidableP
 
 /-! ### Encoding inputs -/
 
-/-- **Encoding inputs at a retained key**, of a 16-byte message. The first-order hit, a marker at a
+/-- **Encoding inputs at a retained key**, of an 18-byte message. The first-order hit, a marker at a
 contacted chain, and the arming by a new marker. -/
 theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none)
     (hi : K.initial x = none) {l : OtsKey} {msg : HashInput} {ctr : Counter} (hl : Retained K.p l)
-    (hlen : msg.length = 16) (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
+    (hlen : msg.length = 18) (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
     ∑' r, Pr{let y ← readOutside x s}[y = r] * K.pot y r.2 ≤ K.pot y s + (ν * K.kindUnit x +
-      ν * (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
-      ν * (((y : ℝ≥0∞) * ν) * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ)))) := by
+      ν * (if K.Bad s then 0 else 71 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
+      ν * (((y : ℝ≥0∞) * ν) * (if K.Armed s then 0 else 5112 * ENNReal.ofReal (2 - K.ρ)))) := by
   set PI := ∑ c : Coordinate, if K.tg.kind x = .hidden c ∧ s.known c = none then ν else 0
   have h := K.mean_store y hx 0 (fun t => ((if ¬K.Bad s ∧ Fatal (K.tg.kind x) s.known t then 1 else 0) + PI) +
       (if K.Bad s then 0 else ∑ i, if (K.ContactB s l i).Nonempty ∧ t ∈ K.markSet l i then 1 else 0) +
@@ -3220,11 +3220,11 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
     ∑' r, Pr{let y ← readOutside x s}[y = r] * K.pot y r.2 + (if v ∈ K.AAns s l i then ν / 2 else 0) ≤ K.pot y s +
       ν * (if K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
         then (if K.Bad s then 0 else 1)
-        else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 64)) := by
+        else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 72)) := by
   set BL := K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
     with hBL
   set c : ℝ≥0∞ := if BL then (if K.Bad s then 0 else 1)
-    else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 64) with hc
+    else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 72) with hc
   have h := K.mean_store y hx (if v ∈ K.AAns s l i then ν / 2 else 0)
     (fun t => if t = K.front l i then c else 0) (fun u => ?_)
   · refine h.trans (le_of_eq ?_)
@@ -3399,27 +3399,27 @@ open Concrete HiddenGraph HiddenDebt HiddenBridge EncodingCode
 
 attribute [local instance] Classical.propDecidable
 
-/-- The numeric conditions on the plain rate `ρ`, for `x = total / 2^128`. -/
+/-- The numeric conditions on the plain rate `ρ`, for `x = total / 2^144`. -/
 structure Numeric (ρ x : ℝ) : Prop where
   low : 3 / 2 ≤ ρ
   high : ρ ≤ 2
-  enc : 1 + 4032 * (2 - ρ) * x ≤ ρ
-  contact : 1 + 66 * x ≤ ρ
-  small : 64 * x ≤ 1
+  enc : 1 + 5112 * (2 - ρ) * x ≤ ρ
+  contact : 1 + 74 * x ≤ ρ
+  small : 72 * x ≤ 1
 
-theorem ν_eq_ofReal : ν = ENNReal.ofReal ((2 : ℝ) ^ 128)⁻¹ := by
+theorem ν_eq_ofReal : ν = ENNReal.ofReal ((2 : ℝ) ^ 144)⁻¹ := by
   rw [ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num)]
   simp [ν]
 
-theorem budget_ofReal (y : ℕ) : (y : ℝ≥0∞) * ν = ENNReal.ofReal ((y : ℝ) / 2 ^ 128) := by
+theorem budget_ofReal (y : ℕ) : (y : ℝ≥0∞) * ν = ENNReal.ofReal ((y : ℝ) / 2 ^ 144) := by
   rw [ν_eq_ofReal, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _), div_eq_mul_inv]
 
 theorem budget_le_x {y total : ℕ} (hy : y ≤ total) :
-    (y : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 128) := by
+    (y : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 144) := by
   rw [budget_ofReal]
   exact ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right (by exact_mod_cast hy) (by positivity))
 
-theorem payment_eq (ρ : ℝ) : ENNReal.ofReal (ρ / 2 ^ 128) = ν * ENNReal.ofReal ρ := by
+theorem payment_eq (ρ : ℝ) : ENNReal.ofReal (ρ / 2 ^ 144) = ν * ENNReal.ofReal ρ := by
   rw [ν_eq_ofReal, div_eq_mul_inv, mul_comm, ENNReal.ofReal_mul (by positivity)]
 
 theorem mul_ofReal_le {Y : ℝ≥0∞} {x c : ℝ} (hY : Y ≤ ENNReal.ofReal x) (hx : 0 ≤ x) (_hc : 0 ≤ c) :
@@ -3432,14 +3432,14 @@ section Arith
 variable {ρ x : ℝ} (hN : Numeric ρ x) (hx : 0 ≤ x) {Y : ℝ≥0∞} (hY : Y ≤ ENNReal.ofReal x)
 include hN hx hY
 
-theorem arith_contact : 1 + Y * (ENNReal.ofReal (2 - ρ) + 64) ≤ ENNReal.ofReal ρ := by
-  have h64 : ENNReal.ofReal (2 - ρ) + 64 = ENNReal.ofReal (66 - ρ) := by
-    rw [show (64 : ℝ≥0∞) = ENNReal.ofReal 64 by simp, ← ENNReal.ofReal_add (by linarith [hN.high]) (by norm_num)]
+theorem arith_contact : 1 + Y * (ENNReal.ofReal (2 - ρ) + 72) ≤ ENNReal.ofReal ρ := by
+  have h72 : ENNReal.ofReal (2 - ρ) + 72 = ENNReal.ofReal (74 - ρ) := by
+    rw [show (72 : ℝ≥0∞) = ENNReal.ofReal 72 by simp, ← ENNReal.ofReal_add (by linarith [hN.high]) (by norm_num)]
     ring_nf
-  rw [h64]
-  calc 1 + Y * ENNReal.ofReal (66 - ρ) ≤ ENNReal.ofReal 1 + ENNReal.ofReal (x * (66 - ρ)) :=
+  rw [h72]
+  calc 1 + Y * ENNReal.ofReal (74 - ρ) ≤ ENNReal.ofReal 1 + ENNReal.ofReal (x * (74 - ρ)) :=
         add_le_add (by simp) (mul_ofReal_le hY hx (by linarith [hN.high]))
-    _ = ENNReal.ofReal (1 + x * (66 - ρ)) := (ENNReal.ofReal_add (by norm_num)
+    _ = ENNReal.ofReal (1 + x * (74 - ρ)) := (ENNReal.ofReal_add (by norm_num)
         (mul_nonneg hx (by linarith [hN.high]))).symm
     _ ≤ _ := ENNReal.ofReal_le_ofReal (by nlinarith [hN.contact, hN.low])
 
@@ -3448,21 +3448,21 @@ theorem arith_pair : 1 + Y ≤ ENNReal.ofReal ρ := by
     _ = ENNReal.ofReal (1 + x) := (ENNReal.ofReal_add (by norm_num) hx).symm
     _ ≤ _ := ENNReal.ofReal_le_ofReal (by linarith [hN.contact])
 
-theorem arith_small : 64 * Y ≤ 1 := by
-  calc 64 * Y ≤ ENNReal.ofReal 64 * ENNReal.ofReal x := mul_le_mul_of_nonneg_left hY bot_le |>.trans_eq'
+theorem arith_small : 72 * Y ≤ 1 := by
+  calc 72 * Y ≤ ENNReal.ofReal 72 * ENNReal.ofReal x := mul_le_mul_of_nonneg_left hY bot_le |>.trans_eq'
         (by simp)
-    _ = ENNReal.ofReal (64 * x) := (ENNReal.ofReal_mul (by norm_num)).symm
+    _ = ENNReal.ofReal (72 * x) := (ENNReal.ofReal_mul (by norm_num)).symm
     _ ≤ ENNReal.ofReal 1 := ENNReal.ofReal_le_ofReal hN.small
     _ = 1 := by simp
 
-theorem arith_enc : 1 + Y * (4032 * ENNReal.ofReal (2 - ρ)) ≤ ENNReal.ofReal ρ := by
-  have h : (4032 : ℝ≥0∞) * ENNReal.ofReal (2 - ρ) = ENNReal.ofReal (4032 * (2 - ρ)) := by
+theorem arith_enc : 1 + Y * (5112 * ENNReal.ofReal (2 - ρ)) ≤ ENNReal.ofReal ρ := by
+  have h : (5112 : ℝ≥0∞) * ENNReal.ofReal (2 - ρ) = ENNReal.ofReal (5112 * (2 - ρ)) := by
     rw [ENNReal.ofReal_mul (by norm_num)]
     simp
   rw [h]
-  calc 1 + Y * ENNReal.ofReal (4032 * (2 - ρ)) ≤ ENNReal.ofReal 1 + ENNReal.ofReal (x * (4032 * (2 - ρ))) :=
+  calc 1 + Y * ENNReal.ofReal (5112 * (2 - ρ)) ≤ ENNReal.ofReal 1 + ENNReal.ofReal (x * (5112 * (2 - ρ))) :=
         add_le_add (by simp) (mul_ofReal_le hY hx (by linarith [hN.high]))
-    _ = ENNReal.ofReal (1 + x * (4032 * (2 - ρ))) := (ENNReal.ofReal_add (by norm_num)
+    _ = ENNReal.ofReal (1 + x * (5112 * (2 - ρ))) := (ENNReal.ofReal_add (by norm_num)
         (mul_nonneg hx (by linarith [hN.high]))).symm
     _ ≤ _ := ENNReal.ofReal_le_ofReal (by nlinarith [hN.enc])
 
@@ -3716,7 +3716,7 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
   have hpoint : ∀ v, K.pot y (s.expose c v) ≤
       (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) + K.pend (s.expose c v) +
         K.latent (s.expose c v) + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-        (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v) := by
+        (y : ℝ≥0∞) * ν * (K.vrate s + 72 * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v) := by
     intro v
     have hD := K.done_le (s := s) (s' := s.expose c v) (v ∈ debts K.tg K.initial s c) (K.bad_expose s c v hc)
     have hD' : K.done (s.expose c v) ≤ K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0 :=
@@ -3725,10 +3725,10 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
     rw [hUA, hV, hCC]
     calc K.done (s.expose c v) + K.pend (s.expose c v) + K.latent (s.expose c v) +
           ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-          (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s + K.kf (s.expose c v))
+          (y : ℝ≥0∞) * ν * (K.vrate s + 72 * K.contactCount s + K.kf (s.expose c v))
         ≤ (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) + K.pend (s.expose c v) +
           K.latent (s.expose c v) + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-          (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s + K.kf (s.expose c v)) :=
+          (y : ℝ≥0∞) * ν * (K.vrate s + 72 * K.contactCount s + K.kf (s.expose c v)) :=
           add_le_add (add_le_add (add_le_add (add_le_add hD' le_rfl) le_rfl) le_rfl) le_rfl
       _ = _ := by ring
   have hP : ∀ v, K.pend (s.expose c v) + E = K.pend s := fun v => (K.pend_expose s c v hc).symm
@@ -3761,12 +3761,12 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
   calc ∑ v : Digest, ν * K.pot y (s.expose c v)
       ≤ ∑ v : Digest, ν * ((K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) + K.pend (s.expose c v) +
         K.latent (s.expose c v) + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-        (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v)) :=
+        (y : ℝ≥0∞) * ν * (K.vrate s + 72 * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v)) :=
         Finset.sum_le_sum fun v _ => mul_le_mul_of_nonneg_left (hpoint v) bot_le
     _ = ∑ v : Digest, ν * (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) +
         ∑ v : Digest, ν * K.pend (s.expose c v) + ∑ v : Digest, ν * K.latent (s.expose c v) +
         ∑ _v : Digest, ν * (ν / 2 * ((K.UAset s).encard : ℝ≥0∞)) +
-        ∑ _v : Digest, ν * ((y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s)) +
+        ∑ _v : Digest, ν * ((y : ℝ≥0∞) * ν * (K.vrate s + 72 * K.contactCount s)) +
         ∑ v : Digest, ν * ((y : ℝ≥0∞) * ν * K.kf (s.expose c v)) := by
         rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib,
           ← Finset.sum_add_distrib]
@@ -3881,7 +3881,7 @@ variable (K : Ctx)
 
 /-! ### Lower bounds on the rate -/
 
-theorem rate_ge (s : St) : K.vrate s + 64 * K.contactCount s ≤ K.rate s := by
+theorem rate_ge (s : St) : K.vrate s + 72 * K.contactCount s ≤ K.rate s := by
   unfold rate
   exact le_self_add
 
@@ -3955,11 +3955,11 @@ theorem arithA (s : St) {l : OtsKey} (hl : Retained K.p l) (i : ChainIndex) {g :
       have hcc := (K.encard_le_leafCount s hnb i).trans (K.leafCount_le_contactCount s hl)
       calc g + 2⁻¹ + ((K.ContactB s l i).encard : ℝ≥0∞) ≤ 1 + 1 + K.contactCount s :=
             add_le_add (add_le_add hg (by norm_num)) hcc
-        _ ≤ 2 + 64 * K.contactCount s := by
+        _ ≤ 2 + 72 * K.contactCount s := by
             rw [one_add_one_eq_two]
             gcongr
             exact le_mul_of_one_le_left bot_le (by norm_num)
-        _ = K.vrate s + 64 * K.contactCount s := by rw [K.vrate_armed ha]
+        _ = K.vrate s + 72 * K.contactCount s := by rw [K.vrate_armed ha]
         _ ≤ _ := K.rate_ge s
     · have h0 : K.ContactB s l i = ∅ := Set.not_nonempty_iff_eq_empty.1 hne
       rw [h0, Set.encard_empty, ENat.toENNReal_zero, add_zero]
@@ -3970,7 +3970,7 @@ theorem arithB (s : St) {l : OtsKey} (hl : Retained K.p l) (i : ChainIndex) (v :
     (hg : g ≤ 1) :
     g + (if K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
         then (if K.Bad s then 0 else 1)
-        else Y * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 64)) ≤
+        else Y * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 72)) ≤
       K.rate s + (if v ∈ K.AAns s l i then 2⁻¹ else 0) := by
   by_cases hBL : K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
   · rw [ite_eq_left hBL]
@@ -4000,31 +4000,31 @@ theorem arithB (s : St) {l : OtsKey} (hl : Retained K.p l) (i : ChainIndex) (v :
     rw [ite_eq_right hobs, add_zero]
     by_cases ha : K.Armed s
     · rw [ite_eq_left ha, zero_add]
-      calc g + Y * 64 ≤ 1 + 1 := add_le_add hg (by rw [mul_comm]; exact arith_small hN hxr hY)
+      calc g + Y * 72 ≤ 1 + 1 := add_le_add hg (by rw [mul_comm]; exact arith_small hN hxr hY)
         _ = K.vrate s := by rw [K.vrate_armed ha, one_add_one_eq_two]
         _ ≤ _ := K.vrate_le_rate s
     · rw [ite_eq_right ha]
-      calc g + Y * (ENNReal.ofReal (2 - K.ρ) + 64) ≤ 1 + Y * (ENNReal.ofReal (2 - K.ρ) + 64) :=
+      calc g + Y * (ENNReal.ofReal (2 - K.ρ) + 72) ≤ 1 + Y * (ENNReal.ofReal (2 - K.ρ) + 72) :=
             add_le_add hg le_rfl
         _ ≤ ENNReal.ofReal K.ρ := arith_contact hN hxr hY
         _ ≤ _ := K.rate_ge_rho hN s
 
 include hxr hY in
 theorem arithEnc (s : St) {l : OtsKey} (hl : Retained K.p l) {g : ℝ≥0∞} (hg : g ≤ 1) :
-    g + (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
-      Y * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ)) ≤ K.rate s := by
+    g + (if K.Bad s then 0 else 71 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
+      Y * (if K.Armed s then 0 else 5112 * ENNReal.ofReal (2 - K.ρ)) ≤ K.rate s := by
   by_cases hb : ¬K.Bad s ∧ ∃ i, (K.ContactB s l i).Nonempty
   · obtain ⟨hb, i, hne⟩ := hb
     have hnb := K.not_badLeaf hb hl
     have ha := K.armed_of_contact hl hnb hne
     rw [ite_eq_right hb, ite_eq_left ha, mul_zero, add_zero]
     have hcc := (K.nonempty_le_leafCount s hnb).trans (K.leafCount_le_contactCount s hl)
-    calc g + 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)
-        ≤ 1 + 64 * K.contactCount s := add_le_add hg (mul_le_mul' (by norm_num) hcc)
-      _ ≤ 2 + 64 * K.contactCount s := add_le_add (by norm_num) le_rfl
-      _ = K.vrate s + 64 * K.contactCount s := by rw [K.vrate_armed ha]
+    calc g + 71 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)
+        ≤ 1 + 72 * K.contactCount s := add_le_add hg (mul_le_mul' (by norm_num) hcc)
+      _ ≤ 2 + 72 * K.contactCount s := add_le_add (by norm_num) le_rfl
+      _ = K.vrate s + 72 * K.contactCount s := by rw [K.vrate_armed ha]
       _ ≤ _ := K.rate_ge s
-  · have hzero : (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0))
+  · have hzero : (if K.Bad s then 0 else 71 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0))
         = 0 := by
       split_ifs with hb'
       · rfl
@@ -4035,7 +4035,7 @@ theorem arithEnc (s : St) {l : OtsKey} (hl : Retained K.p l) {g : ℝ≥0∞} (h
     · rw [ite_eq_left ha, mul_zero, add_zero]
       exact hg.trans (K.one_le_rate hN s)
     · rw [ite_eq_right ha]
-      calc g + Y * (4032 * ENNReal.ofReal (2 - K.ρ)) ≤ 1 + Y * (4032 * ENNReal.ofReal (2 - K.ρ)) :=
+      calc g + Y * (5112 * ENNReal.ofReal (2 - K.ρ)) ≤ 1 + Y * (5112 * ENNReal.ofReal (2 - K.ρ)) :=
             add_le_add hg le_rfl
         _ ≤ ENNReal.ofReal K.ρ := PotentialA.arith_enc hN hxr hY
         _ ≤ _ := K.rate_ge_rho hN s
@@ -4084,7 +4084,7 @@ variable {xr : ℝ} (hN : Numeric K.ρ xr) (hxr : 0 ≤ xr) {y' : ℕ} (hY : (y'
 include hN in
 theorem fresh_other {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = none)
     (hAB : ∀ l, Retained K.p l → (∀ i, ¬K.IsA l i x) ∧ ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 18 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hF : ∀ f : FIn, x ≠ f.input K.p)
     {w : ℝ≥0∞} (hw : w + K.kindUnit x ≤ ENNReal.ofReal K.ρ) :
     ∑' r, Pr{let y ← readOutside x s}[y = r] * K.pot y' r.2 + ν * w ≤ K.pot (y' + 1) s := by
@@ -4141,7 +4141,7 @@ theorem fresh_B {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = none
 
 include hN hxr hY in
 theorem fresh_enc {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = none) {l : OtsKey}
-    {msg : HashInput} {ctr : Counter} (hl : Retained K.p l) (hlen : msg.length = 16)
+    {msg : HashInput} {ctr : Counter} (hl : Retained K.p l) (hlen : msg.length = 18)
     (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) {g : ℝ≥0∞} (hg : g + K.kindUnit x ≤ 1) :
     ∑' r, Pr{let y ← readOutside x s}[y = r] * K.pot y' r.2 + ν * g ≤ K.pot (y' + 1) s := by
   have hi := initial_none_of_fresh K.initial s hinv.prepared x hx
@@ -4150,8 +4150,8 @@ theorem fresh_enc {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = no
   rw [K.pot_succ]
   calc _ ≤ _ + ν * g := add_le_add h le_rfl
     _ = K.pot y' s + ν * (g + K.kindUnit x +
-        (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
-        (y' : ℝ≥0∞) * ν * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ))) := by ring
+        (if K.Bad s then 0 else 71 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
+        (y' : ℝ≥0∞) * ν * (if K.Armed s then 0 else 5112 * ENNReal.ofReal (2 - K.ρ))) := by ring
     _ ≤ _ := add_le_add le_rfl (mul_le_mul_of_nonneg_left ha bot_le)
 
 include hN hxr hY in
@@ -4191,7 +4191,7 @@ set_option backward.isDefEq.respectTransparency false
 attribute [local instance] Classical.propDecidable
 
 /-! The message-digest input has no address: it is told apart from a tweakable hash input by its
-length, 84 bytes against `48 + payload` (`messageDigestInput_ne_tweakableHashInput`). -/
+length, 90 bytes against `50 + payload` (`messageDigestInput_ne_tweakableHashInput`). -/
 
 theorem msg_ne_chain {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {l : OtsKey}
     {i : ChainIndex} {st : ChainStep} {v : Digest} : x ≠ chainInput p l i st v := by
@@ -4199,12 +4199,12 @@ theorem msg_ne_chain {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicP
   exact messageDigestInput_ne_tweakableHashInput p' p root message randomness call _
     (by rw [bytesLE_length]; omega)
 
-/-- An encoding input of any message but a 32-byte one. An 84-byte message-digest input
-`R ‖ PK.seed' ‖ root' ‖ M ‖ BE_32(call)` spells the encoding input `p ‖ ADRS ‖ M ‖ BE_32(c)` when
-`R = p` and `PK.seed' ‖ root'` spells the address, so the length is needed; the potential's encoding
-class has 16-byte messages only. -/
+/-- An encoding input of any message but a 36-byte one. A 90-byte message-digest input
+`R ‖ PK.seed' ‖ root' ‖ M ‖ BE_32(call)` can spell the encoding input `p ‖ ADRS ‖ M' ‖ BE_32(c)` of a
+36-byte message `M'` (with `R = p`), so the length is needed; the potential's encoding class has
+18-byte messages only. -/
 theorem msg_ne_enc {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {l : OtsKey}
-    {m : HashInput} {c : Counter} (hm : m.length ≠ 32) : x ≠ Wots.encodingInput p l.1 l.2.1 l.2.2 m c := by
+    {m : HashInput} {c : Counter} (hm : m.length ≠ 36) : x ≠ Wots.encodingInput p l.1 l.2.1 l.2.2 m c := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
   exact messageDigestInput_ne_tweakableHashInput p' p root message randomness call _
     (by simp only [List.length_append, bytesBE_length]; omega)
@@ -4259,7 +4259,7 @@ theorem fresh_zero {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = n
   by_cases hB : ∃ l i v, Retained K.p l ∧ K.IsB l i v x
   · obtain ⟨l, i, v, hl, hB⟩ := hB
     simpa using K.fresh_B hN hxr hY hinv hx hl hB (hsec x (K.secondOrder_of_isB hB)) (g := 0) bot_le
-  by_cases hE : ∃ l msg ctr, Retained K.p l ∧ msg.length = 16 ∧
+  by_cases hE : ∃ l msg ctr, Retained K.p l ∧ msg.length = 18 ∧
       x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
   · obtain ⟨l, msg, ctr, hl, hlen, hxE⟩ := hE
     simpa using K.fresh_enc hN hxr hY hinv hx hl hlen hxE (g := 0) (by rw [zero_add]; exact K.kindUnit_le_one x)

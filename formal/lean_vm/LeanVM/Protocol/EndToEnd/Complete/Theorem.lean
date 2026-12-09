@@ -85,7 +85,7 @@ theorem committedCount_framework :
 theorem pushTotal_le_blocks (prog : LeanIsaProgram) (s : Sizes) :
     blockTotal (sideSizes (fwLogs prog s) (pushBlocks s)) ≤ (blocks prog s).total := by
   have hsplit : ∑ j : Fin 9, committedCount j * 2 ^ height prog s j =
-      3 * 2 ^ s.logMem + (2 ^ prog.logSize + (2 ^ (s.τ 5 + 6) +
+      3 * 2 ^ s.logMem + (2 ^ prog.logSize + (2 ^ (s.τ 5 + 5) +
         ∑ t : Fin 6, committedCount ⟨t.val + 3, by omega⟩ * 2 ^ s.τ t)) := by
     rw [Fin.sum_univ_succ (n := 8), Fin.sum_univ_succ (n := 7), Fin.sum_univ_succ (n := 6)]
     obtain ⟨c0, c1, c2⟩ := committedCount_framework
@@ -98,7 +98,7 @@ theorem pushTotal_le_blocks (prog : LeanIsaProgram) (s : Sizes) :
       ∑ t : Fin 6, committedCount ⟨t.val + 3, by omega⟩ * 2 ^ s.τ t :=
     Finset.sum_le_sum fun t _ ↦ Nat.mul_le_mul (pushes_le_committed t) le_rfl
   have hm : 1 ≤ 2 ^ s.logMem := Nat.one_le_two_pow
-  linarith [ht, hm, Nat.zero_le (2 ^ (s.τ 5 + 6))]
+  linarith [ht, hm, Nat.zero_le (2 ^ (s.τ 5 + 5))]
 
 /-- **The push tree is no deeper than the stack.** -/
 theorem busDepth_le_leanIsaμ (prog : LeanIsaProgram) (s : Sizes) :
@@ -168,7 +168,7 @@ theorem leanVmPhases_honest {prog : LeanIsaProgram} {s : Sizes} {input : PublicI
   · dsimp only [leanVmPhases]
     exact follows_verifyBusBalance hD hq cs
   · exact follows_tablePhase hq.1 bus hb cs
-  · exact follows_keccakPhase prog s q hq.1 htrue z hl cs
+  · exact follows_keccakPhase prog s q htrue z hl cs
   · exact follows_ringSwitch_leanIsa r hr cs
 
 /-- The honest strategy of the leanVM verifier for the stack `q` and the rate `ρ`. -/

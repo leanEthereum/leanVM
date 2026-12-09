@@ -107,7 +107,7 @@ theorem heapK_params {Cf : CFun} (hk : HeapK Cf) : Cf.fn.params = (List.range Cf
   | m1 hok _ _ _ _ _ =>
     unfold heapOk at hok; simp only [Bool.and_eq_true] at hok
     rw [List.range_eq_range']; exact paramsN_eq _ 0 hok.1.1.1
-  | c hok _ _ _ _ => exact hok.params
+  | c hok _ _ _ => exact hok.params
 
 theorem fwdOff_spec {X : AlignCtx} {i t o : ℕ} (h : X.fwdOff i t = some o) : X.entry + i < t ∧ o = t - X.entry := by
   unfold AlignCtx.fwdOff at h
@@ -1685,6 +1685,30 @@ theorem post_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {G : Mode.Sig} {h : HS
       (Mode.RW.mono (s := Mode.stOf m fp) (s' := Mode.stOf m' fp) hm' rfl (hR.2.2.1 r' hr'))
       y ⟨w', hw', hrs⟩
 
+/-- **The cell `derIdx` finds** is the one asked for, at the index it returns. -/
+theorem derIdx_some : ∀ {l : List CCell} {x : CCell} {k : ℕ}, derIdx l x 0 = some k → ∃ c, l[k]? = some c ∧ c.beq x = true := by
+  suffices h : ∀ {l : List CCell} {x : CCell} {i k : ℕ}, derIdx l x i = some k → i ≤ k ∧
+      ∃ c, l[k - i]? = some c ∧ c.beq x = true by
+    intro l x k hk
+    simpa using (h hk).2
+  intro l
+  induction l with
+  | nil => intro x i k h; cases h
+  | cons c l ih =>
+    intro x i k h
+    simp only [derIdx] at h
+    cases hb : c.beq x with
+    | true =>
+      rw [hb, Bool.cond_true, Option.some.injEq] at h
+      subst h
+      exact ⟨le_rfl, c, by simp, hb⟩
+    | false =>
+      rw [hb, Bool.cond_false] at h
+      obtain ⟨hle, c', hc', hb'⟩ := ih h
+      refine ⟨by omega, c', ?_, hb'⟩
+      rw [show k - i = (k - (i + 1)) + 1 by omega, List.getElem?_cons_succ]
+      exact hc'
+
 /-- **A callee's entry facts at a call through `fitB`**, its ghost slots the caller's pointer bases (`hpArgOk`): the
 callee frame's entry cells written, its preconditions at the call's words and its ghosts' (`gargsW`) from the
 caller's writes `hW` and the words in the reference, its termination facts and the jump table's run. -/
@@ -1745,8 +1769,8 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     intro q d hqd hq1 h2 hqn
     obtain ⟨ks, c, hks, hc, hget⟩ := hGL.2 _ _ (List.getElem?_idxOf hqd)
     have hqb : Nat.beq q 1 = false := Bool.eq_false_iff.mpr fun h ↦ hq1 (Nat.eq_of_beq_eq_true h)
-    simp only [ghostW, hqb, Bool.cond_false, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
-    obtain ⟨a, ha, n, hn, rfl⟩ := hc
+    simp only [ghostW, hqb, Bool.cond_false, Option.bind_eq_some_iff] at hc
+    obtain ⟨a, ha, hm⟩ := hc
     have harg := keyOk_get hks ha
     -- the argument's cell, a precondition of the callee
     have hpc := hGpb (q, d) hqd
@@ -1763,15 +1787,29 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     rw [CCell.addrW, hval] at hWc
     obtain ⟨x, hxn, hxw⟩ := names_wrk hWc
     refine ⟨x, by rw [hsa]; exact hxn, hxw, ?_⟩
-    -- the word there, the caller's value the `load` names
-    have hL2 := hpValS_rd hp htop hb hh hn
-    rw [hrd] at hL2
     have hx := hxn.1
     rw [Mode.limb_mul_ofK] at hx
-    simp only [addressOfIndex] at hL2
-    rw [slotW_app_get (List.length_map _) (by simpa using hget), wordNf_val hp htop hb hh,
-      ← readD_ref hκ hxn.2, ← hx, hL2]
-    rfl
+    cases hn : hpValS Cf.pows Cf.fn.body a d with
+    | some n =>
+      -- the word there, the caller's value the `load` names
+      rw [hn, Option.some.injEq] at hm
+      subst hm
+      have hL2 := hpValS_rd hp htop hb hh hn
+      rw [hrd] at hL2
+      simp only [addressOfIndex] at hL2
+      rw [slotW_app_get (List.length_map _) (by simpa using hget), wordNf_val hp htop hb hh,
+        ← readD_ref hκ hxn.2, ← hx, hL2]
+      rfl
+    | none =>
+      -- the word there, the value `DB + k` of the cell `ders[k]` (`DerR`)
+      rw [hn, Option.map_eq_some_iff] at hm
+      obtain ⟨k, hk, rfl⟩ := hm
+      obtain ⟨c0, hc0, hbeq⟩ := derIdx_some hk
+      rw [CCell.beq_eq hbeq] at hc0
+      rw [slotW_app_get (List.length_map _) (by simpa using hget), valW_baseC, hσ.derw k _ hc0,
+        ← readD_ref hκ hxn.2, ← hx]
+      congr 2
+      simp [CCell.addrW, CCell.valW, prodW, vw, addressOfIndex, Mode.limb_mul_ofK]
   refine ⟨fun o ho ↦ hentry.w o (foldlT_nil_get ho), fun o x hx ↦ (by rw [trieNil_get rfl] at hx; cases hx),
     fun o hx ↦ (by rw [trieNil_get rfl] at hx; cases hx), fun p hp ↦ (by cases hp), fun m hm' ↦ ?_,
     fun r hr ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ (by cases hp), fun c a b hx ↦ (by rw [trieNil_get rfl] at hx; cases hx),

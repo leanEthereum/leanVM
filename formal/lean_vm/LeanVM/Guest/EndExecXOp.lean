@@ -139,7 +139,7 @@ theorem reads_of_runOp {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
     obtain ⟨rfl, -⟩ := cellAt_ok haf
     exact ⟨written_of_get (Mem.read_ok hvc'), written_of_get (Mem.read_ok hvd'),
       written_of_get (Mem.read_ok hvf')⟩
-  | keccak ins out inOdd outOdd count =>
+  | keccak ins out mode =>
     simp only [runOp, bind_ok] at e
     obtain ⟨cells, hcells, input, hinput, -⟩ := e
     have hc := exMapM_ok _ _ _ hcells
@@ -320,10 +320,10 @@ theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {�
       show s3.mem.used ≤ _
       rw [LeanVM.Prover.Exec.St.logOr_mem h3, LeanVM.Prover.Exec.St.logOr_mem h2]
       exact hu1
-  | keccak =>
+  | keccak kIns kOut kMode =>
     cases ins with
-    | keccak om otail ob8 ocap oout inOdd' outOdd' outCells =>
-      obtain ⟨rfl, rfl, rfl, rfl, L, rfl, hL⟩ := hop
+    | keccak om otail ob8 ocap oout mode' =>
+      obtain ⟨rfl, rfl, L, rfl, hL⟩ := hop
       simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
       obtain ⟨input', hin, output', hout', -⟩ := hex
       simp only [runOp, bind_ok] at e
@@ -351,11 +351,11 @@ theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {�
         exact hr _ _ (h3 ▸ h4) h5
       have hol : ∀ x ∈ outs, x < 2 ^ κ := fun x hx ↦ by
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hx
-        have hkc : k < outCells.cellCount := by rw [← ho.length_eq, List.length_range] at hk; exact hk
+        have hkc : k < kMode.cellCount := by rw [← ho.length_eq, List.length_range] at hk; exact hk
         have h2 := forall₂_getElem ho (i := k) (by rw [List.length_range]; exact hkc) hk
         simp only [List.getElem_range] at h2
         obtain ⟨h3, h4⟩ := cellAt_ok h2
-        have h5 := hrout.1 ⟨k, by have := cellCount_le outCells; omega⟩ hkc
+        have h5 := hrout.1 ⟨k, by have := cellCount_le kMode; omega⟩ hkc
         rw [← pow_add, ← pow_add, Nat.add_comm k] at h5
         rw [h3]
         exact hr _ _ (h3 ▸ h4) h5

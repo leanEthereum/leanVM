@@ -196,10 +196,10 @@ theorem deref_vals {C : Ctx} {s s' : St} {a o c : ℕ} {mode : DerefMode} (hs : 
     obtain ⟨m0, hm0, rfl⟩ := hm'
     exact (hens _).get _ _ (Mem.put_ok hwf hm0).2.2
 
-theorem keccak_writes {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {inOdd outOdd : Bool} {n : ℕ}
-    (hs : s.Good) (e : runOp C s (.keccak ins out inOdd outOdd n) = .ok s') :
+theorem keccak_writes {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {mode : KeccakMode}
+    (hs : s.Good) (e : runOp C s (.keccak ins out mode) = .ok s') :
     s.mem ≤ s'.mem ∧ s'.fp = s.fp ∧ s'.pc = s.pc + 1 ∧
-      ∀ j < n, s'.mem.written (s.fp + (out + j)) = true := by
+      ∀ j < mode.cellCount, s'.mem.written (s.fp + (out + j)) = true := by
   simp only [runOp, bind_ok] at e
   obtain ⟨cells, hcells, input, -, outs, houts, s1, hs1, e⟩ := e
   simp only [pure_ok] at e; subst e
@@ -219,7 +219,7 @@ theorem keccak_writes {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {inOdd
     | cons x l ih => exact fun m ↦ Mem.le_trans (Mem.le_ensure _ _) (ih _)
   have hf := exMapM_ok _ _ _ houts
   refine ⟨Mem.le_trans hfold.1 (hens _ _), rfl, rfl, fun j hj ↦ ?_⟩
-  have hlen : outs.length = n := by rw [← hf.length_eq, List.length_range]
+  have hlen : outs.length = mode.cellCount := by rw [← hf.length_eq, List.length_range]
   have h1 := forall₂_getElem hf (i := j) (by simp; omega) (by omega)
   simp only [List.getElem_range] at h1
   rw [← (cellAt_ok h1).1]

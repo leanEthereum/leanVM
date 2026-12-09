@@ -45,10 +45,6 @@ theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
   rw [Prover.cellOfBytes, Hints.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
     littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
 
-theorem cell128_eq : Prover.cell128 = Hints.cell128 := by
-  funext v
-  rw [Prover.cell128, Hints.cell128, cellOfBytes_eq (by simp [HashSig.littleEndianBytes])]
-
 theorem cellsOfBytes_eq : Prover.cellsOfBytes = Hints.cellsOfBytes := by
   funext b
   rw [Prover.cellsOfBytes, Hints.cellsOfBytes]
@@ -61,9 +57,9 @@ theorem cellsOfBytes_eq : Prover.cellsOfBytes = Hints.cellsOfBytes := by
       _ ≤ b.length := by rw [Nat.mul_comm]; exact Nat.div_mul_le_self _ _
   omega
 
-theorem ordered_eq : Prover.ordered = Hints.ordered := by
-  funext r a b
-  simp only [Prover.ordered, Hints.ordered, cell128_eq]
+theorem valueCells_eq : Prover.valueCells = Hints.valueCells := by
+  funext v
+  rw [Prover.valueCells, Hints.valueCells, cellsOfBytes_eq]
 
 /-! ## Coverage -/
 
@@ -90,22 +86,17 @@ theorem coveragePlan_eq {α : Type} [BEq α] (d r : List α) (c : List (List α)
 
 theorem xmssHints_eq : Prover.xmssHints = Hints.xmssHints := by
   funext pk m σ
-  simp only [Prover.xmssHints, Hints.xmssHints, cell128_eq]
+  simp only [Prover.xmssHints, Hints.xmssHints, valueCells_eq]
   rfl
-
-theorem sphincsForsNodes_eq : Prover.sphincsForsNodes = Hints.sphincsForsNodes := by
-  funext p i t l o
-  simp only [Prover.sphincsForsNodes, Hints.sphincsForsNodes, ordered_eq]
 
 theorem sphincsLayer_eq : Prover.sphincsLayer = Hints.sphincsLayer := by
   funext p i σ lay d
-  simp only [Prover.sphincsLayer, Hints.sphincsLayer, ordered_eq, cell128_eq]
+  simp only [Prover.sphincsLayer, Hints.sphincsLayer, valueCells_eq]
   rfl
 
 theorem sphincsHints_eq : Prover.sphincsHints = Hints.sphincsHints := by
   funext pk m σ
-  simp only [Prover.sphincsHints, Hints.sphincsHints, sphincsLayer_eq, sphincsForsNodes_eq,
-    cell128_eq]
+  simp only [Prover.sphincsHints, Hints.sphincsHints, sphincsLayer_eq, valueCells_eq]
   rfl
 
 /-! ## Children -/

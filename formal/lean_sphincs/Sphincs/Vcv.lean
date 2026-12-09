@@ -40,11 +40,11 @@ noncomputable def sufCmaSchemeVcv :
 
 end RandomPermutationModel
 
-/-- `LeanSphincsStronglyUnforgeable` in VCVio: its game and the bound `(q + 2^19) · 2^-127` in
+/-- `LeanSphincsStronglyUnforgeable` in VCVio: its game and the bound `(q + 2^19) / 2^143` in
 `ℝ≥0∞`. -/
 abbrev LeanSphincsStronglyUnforgeableVcv : Prop :=
   Common.SufCma.StronglyUnforgeable RandomPermutationModel.sufCmaSchemeVcv signatureLimit
-    securitySlack 127
+    securitySlack 143
 
 end Sphincs
 

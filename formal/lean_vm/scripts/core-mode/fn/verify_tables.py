@@ -36,9 +36,9 @@ VT_ST, VT_STREAM = val('verify_tables', 'cursor@5'), val('verify_tables', 'strea
 
 
 def vt_st_sub(k, c):
-    """`CoreMode.vtStC`: a read `c` words past its table sumcheck's last cursor, `c < 153`, one of its stream's
+    """`CoreMode.vtStC`: a read `c` words past its table sumcheck's last cursor, `c < 171`, one of its stream's
     `[stream]·[0, 8192)`."""
-    if k == 'verify_tables' and c[0] == ((VT_ST, 1),) and c[1] < 153:
+    if k == 'verify_tables' and c[0] == ((VT_ST, 1),) and c[1] < 171:
         return ('sub', c, ((((VT_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
     return None
 
@@ -57,10 +57,20 @@ def ghost(k, r):
     return vt_exp(k, r)
 
 
+def rc_top(k, r):
+    """The generic `rc` family (`CoreMode.resFam`): an exponent bound of a value a top-level range check bounds by a
+    constant, as its grind's windows."""
+    if r[0] != 'lt' or r[1][0] != 'val' or r[2][0] != 'num':
+        return False
+    import callcres
+    N = callcres.rc_bound_top(I.CORE[k][1], r[1][1])
+    return N is not None and N <= r[2][1]
+
+
 def res_filter(k, r):
-    """With `lastres`, the residuals the solver states are of its families."""
+    """With `lastres`, the residuals the solver states are of its families, or range checked (`rc_top`)."""
     return k != 'verify_tables' or 'lastres' not in I.F or vt_exp(k, r) or vt_perm(k, r) or \
-        (r[0] == 'sub' and vt_st_sub(k, r[1]) == r)
+        (r[0] == 'sub' and vt_st_sub(k, r[1]) == r) or rc_top(k, r)
 
 
 def fact(EM, base):

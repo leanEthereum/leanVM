@@ -40,7 +40,7 @@ theorem exact_of_not_computed {rd : Reader} {σ : Val} : ∀ {a : Atom}, isCompu
   | .hint (.bits ..), h | .hint (.bitsExp ..), h | .hint (.digitsExp ..), h | .hint (.windowsExp ..), h
   | .hint (.limbs ..), h | .hint (.log2Ceil ..), h | .hint (.inverse ..), h => by simp [isComputed] at h
   | .const .., _ | .add .., _ | .mul .., _ | .copy .., _ | .load .., _ | .assertEq .., _ | .assertNe .., _
-  | .rangeCheck .., _ | .assertInK .., _ | .keccak .., _ | .touch .., _ | .frameAddr .., _ => trivial
+  | .rangeCheck .., _ | .assertInK .., _ | .keccak .., _ | .keccakMode .., _ | .touch .., _ | .frameAddr .., _ => trivial
 
 /-- **A path of a body whose computed hints are pinned locally is exact**, on every reader. -/
 theorem exact_of_pinned {rd : Reader} {σ : Val} {body : List Stmt} {es : List Ev} {vs : List V}

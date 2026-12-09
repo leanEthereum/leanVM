@@ -20,9 +20,11 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 def offset_form(line):
     """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
     ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ..."""
-    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells)\.", ".", line)
+    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells|KeccakMode|KeccakWindow)\.", ".", line)
     line = re.sub(r"\(quad \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\)\)", r"\1 \2 \3 \4", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
+    line = re.sub(r"\((\.(?:plain|padded) \d+)\)", r"\1", line)
+    line = re.sub(r"\((\.(?:cells|window|place) [^)]*)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
 
 
@@ -92,9 +94,17 @@ def render(op):
     if k == ".keccak":
         m0, m1, m2, m3, tail, b8, cap, out = t[1:9]
         lay = lambda b: {"true": "odd", "false": "even"}[b]
-        cells = {".one": 1, ".two": 2, ".all": 13}[t[11]]
-        return (f"KECCAK fp[{out}..+{cells}] {lay(t[10])} = keccak_f(fp[{m0}],fp[{m1}],fp[{m2}],fp[{m3}], "
-                f"tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {lay(t[9])}")
+        mode = t[9:]
+        if mode[0] == ".cells":
+            cells, written, op, read = {".one": 1, ".two": 2, ".all": 13}[mode[3]], lay(mode[2]), "keccak_f", mode[1]
+        else:
+            # `.window inOdd wide w` or `.place wide w`, `w` a `.plain k` or `.padded k`
+            read, op, rest = (mode[1], "keccak_f", mode[2:]) if mode[0] == ".window" else ("false", "place", mode[1:])
+            wide, (kind, k) = rest[0] == "true", rest[1:3]
+            pad = "+pad" if kind == ".padded" else ""
+            cells, written = (13 if wide else 2), f"{'wide' if wide else 'window'}@{2 * int(k)}{pad}"
+        return (f"KECCAK fp[{out}..+{cells}] {written} = {op}(fp[{m0}],fp[{m1}],fp[{m2}],fp[{m3}], "
+                f"tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {lay(read)}")
     raise ValueError(op)
 
 

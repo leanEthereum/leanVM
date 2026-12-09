@@ -63,19 +63,19 @@ theorem vs_flatMap_noSide {f : ℕ → List Stmt} (hf : ∀ i, (f i).all vsNoSid
   | i :: l => by rw [List.flatMap_cons, List.all_append, hf i, vs_flatMap_noSide hf l]; rfl
 
 theorem vsMapsT_split : vsMapsT =
-    (List.range 5).map (fun i ↦ vsCopy (632 + i) (625 + i)) ++ fsNonceT (.n (val% «verify_sub» "cursor@4")) 0 (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0") ++
+    (List.range 5).map (fun i ↦ vsCopy (631 + i) (625 + i)) ++ fsNonceT (.n (val% «verify_sub» "cursor@4")) 0 (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0") ++
     [keccakA [.n (val% «verify_sub» "rate[0]@4"), .n (val% «verify_sub» "rate[1]@4"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "sp[0]@3"), .n (val% «verify_sub» "sp[1]@3"), .n (val% «verify_sub» "sp[2]@3"),
-      .n (val% «verify_sub» "sp[3]@3"), .n (val% «verify_sub» "sp[4]@3")] (vsRun 640 13)] ++
-    gcInlineOT 13 653 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")) ++
-    [vsCopy 707 640] ++
+      .n (val% «verify_sub» "sp[3]@3"), .n (val% «verify_sub» "sp[4]@3")] (vsRun 639 13)] ++
+    gcInlineOT 13 652 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")) ++
+    [vsCopy 706 639] ++
     (List.range' 0 15).flatMap vsMapSqz ++
-    (vsAlloc 918 16 :: (List.range 16).map (fun i ↦ vsLd (vsCh i) 918 i)) := by
+    (vsAlloc 917 16 :: (List.range 16).map (fun i ↦ vsLd (vsCh i) 917 i)) := by
   rw [vsMapsT, ← List.range_eq_range']
   rfl
 
 /-- The ring map's grind, inlined, on the honest valuation: its statements' equations. -/
 theorem vsRingGrind_good (hl : args.length = 6) :
-    ∀ s ∈ gcInlineOT 13 653 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")),
+    ∀ s ∈ gcInlineOT 13 652 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")),
       GoodS rd vsSL w ς s := fun s hs ↦ by
   have hG := vsMapsT_good (rd := rd) (w := w) hl
   rw [vsMapsT_split] at hG
@@ -84,7 +84,7 @@ theorem vsRingGrind_good (hl : args.length = 6) :
 
 /-- **The ring map's challenges**: the nonce `n` at `verify_keccak`'s cursor,
 the grind's permutation `vsMapSt`, its cell `1` for `grind_check` (the grind itself: `vsRingGrind_good`), the sixteen
-challenges `vsRchs` at `vsCh i`, and the capacity after them at `912 .. 916`. -/
+challenges `vsRchs` at `vsCh i`, and the capacity after them at `911 .. 915`. -/
 theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
     ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) = n ∧ ς (.n (val% «verify_sub» "nxt[1]@20")) = cellsOfState (vsMapSt (vsKCap w) n) false 1 ∧
       (∀ i < 16, ς (.n (vsCh i)) = (vsRchs (vsKCap w) n).getD i 0) ∧
@@ -93,7 +93,7 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
   have hG := vsMapsT_good (rd := rd) (w := w) hl
   rw [vsMapsT_split] at hG
   have hz := vs_zero (rd := rd) (w := w) hl
-  have mA : ∀ s ∈ (List.range 5).map (fun i ↦ vsCopy (632 + i) (625 + i)),
+  have mA : ∀ s ∈ (List.range 5).map (fun i ↦ vsCopy (631 + i) (625 + i)),
       GoodS rd vsSL w ς s := fun s hs ↦ hG s (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_left _ hs))))))
@@ -103,7 +103,7 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
   have mQ : ∀ s ∈ (List.range' 0 15).flatMap vsMapSqz, GoodS rd vsSL w ς s :=
     fun s hs ↦ hG s (List.mem_append_left _ (List.mem_append_right _ hs))
   have hk : (Atom.keccak [.n (val% «verify_sub» "rate[0]@4"), .n (val% «verify_sub» "rate[1]@4"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "sp[0]@3"), .n (val% «verify_sub» "sp[1]@3"),
-      .n (val% «verify_sub» "sp[2]@3"), .n (val% «verify_sub» "sp[3]@3"), .n (val% «verify_sub» "sp[4]@3")] (vsRun 640 13) false false).Holds rd ς :=
+      .n (val% «verify_sub» "sp[2]@3"), .n (val% «verify_sub» "sp[3]@3"), .n (val% «verify_sub» "sp[4]@3")] (vsRun 639 13) false false).Holds rd ς :=
     vsg_atom (hG _ (by simp [keccakA])) rfl
   have c603 : ς (.n (val% «verify_sub» "ch[0]")) = ς (.n (val% «verify_sub» "nxt[0]@20")) := vsg_copy (hG _ (by simp [vsCopy]))
   have cA : ∀ i < 5, ς (.n ((val% «verify_sub» "sp[0]@3") + i)) = w (625 + i) := fun i hi ↦ by
@@ -117,13 +117,13 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
   simp only [Nat.reduceAdd] at c0 c1 c2 c3 c4
   have e585 : ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) = n :=
     vsg_read (mN _ List.mem_cons_self) (by decide +kernel) (by rw [vs_w hl (by decide)]; exact hn)
-  have pk : FsPackOk ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) 638 dsPowNonce := vsg_fsPack fun s hs ↦ mN s (List.mem_cons_of_mem _ hs)
+  have pk : FsPackOk ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) 637 dsPowNonce := vsg_fsPack fun s hs ↦ mN s (List.mem_cons_of_mem _ hs)
   have hsqH := vs_holdsList_good (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True)
     (vs_flatMap_noSide vsMapSqz_noSide _) mQ (next := True) trivial
   obtain ⟨hsq, -⟩ := maps_chain hz.1 hz.2.1 hz.2.2.1 hz.2.2.2 15 0 hsqH
   -- the nonce's permutation
   set S := vsMapSt (vsKCap w) n with hS
-  have hcells : cells13 ((vsRun 640 13).map ς) = cellsOfState S false := by
+  have hcells : cells13 ((vsRun 639 13).map ς) = cellsOfState S false := by
     rw [hS, vsMapSt, Fs.nonceState,
       show (⟨vsKCap w, []⟩ : Fs).absorb n dsPowNonce = ⟨vsKCap w, [(n, dsPowNonce)]⟩ by
         simp [Fs.absorb, rateScalars]]
@@ -135,7 +135,7 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.append_nil, ← hp,
       List.length_cons, List.length_nil]
     rfl
-  have hc : ∀ c : Fin 13, ς (.n (640 + c.val)) = cellsOfState S false c := fun c ↦ by
+  have hc : ∀ c : Fin 13, ς (.n (639 + c.val)) = cellsOfState S false c := fun c ↦ by
     rw [← congrFun hcells c]
     simp only [cells13, vsRun, List.map_map]
     rw [List.getD_eq_getElem _ _ (by simp only [List.length_map, List.length_range]; exact c.isLt),
@@ -156,15 +156,15 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
     · rw [List.getD_cons_succ, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map,
         List.getElem_range']
       simp
-  · rw [hcap0, hsq, show vsChCap (0 + 15) = 912 from rfl, vsRun5_map]
+  · rw [hcap0, hsq, show vsChCap (0 + 15) = 911 from rfl, vsRun5_map]
 
 /-! ## `c_table` -/
 
-theorem vsSqT_noSide : ∀ b < 8, ∀ q < 7, (vsSqT b (920 + 64 * b) q).all vsNoSideB = true := by
+theorem vsSqT_noSide : ∀ b < 8, ∀ q < 7, (vsSqT b (919 + 64 * b) q).all vsNoSideB = true := by
   decide +kernel
 
 /-- Where `c_table[8 p + b]` is computed: block `b`'s first product, then term `p`'s. -/
-def vsCtabD (b p : ℕ) : ℕ := if p = 0 then 920 + 64 * b else 920 + 64 * b + 1 + 9 * (p - 1) + 8
+def vsCtabD (b p : ℕ) : ℕ := if p = 0 then 919 + 64 * b else 919 + 64 * b + 1 + 9 * (p - 1) + 8
 
 theorem vsCtabBlock_mem {b : ℕ} (hb : b < 8) {s : Stmt} (hs : s ∈ vsCtabBlock b) : s ∈ vsCtabT := by
   rw [vsCtabT]
@@ -176,7 +176,7 @@ theorem vs_ctabV (hl : args.length = 6) {b : ℕ} (hb : b < 8) :
     ∀ p < 8, ς (.n (vsCtabD b p)) = ς (.n (vsCh p)) * ς (.n (vsCh (8 + b))) ^ 2 ^ (8 * p) := by
   have hG : ∀ s ∈ vsCtabBlock b, GoodS rd vsSL w ς s :=
     fun s hs ↦ vsCtabT_good hl s (vsCtabBlock_mem hb hs)
-  set s0 := 920 + 64 * b with hs0
+  set s0 := 919 + 64 * b with hs0
   -- the squarings of term `q + 1` from the previous power
   have hsq : ∀ q < 7, ς (.n (if q = 0 then vsCh (8 + b) else s0 + 1 + 9 * q - 2)) =
       ς (.n (vsCh (8 + b))) ^ 2 ^ (8 * q) := by
@@ -320,7 +320,7 @@ theorem vs_pushP (hl : args.length = 6) {b : ℕ} (hb : b < 54) :
 theorem vs_tailV (hl : args.length = 6) :
     ς (.n (val% «verify_sub» "sumcheck_target~2")) = w 630 * gen ∧ ς (.n (val% «verify_sub» "sumcheck_target~4")) = ς (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
   have hG := vsTailP_good (rd := rd) (w := w) hl
-  have hP : ∀ s ∈ [vsConst 1988 (word 2 0), vsMul 1989 630 1988], GoodS rd vsSL w ς s :=
+  have hP : ∀ s ∈ [vsConst 2020 (word 2 0), vsMul 2021 630 2020], GoodS rd vsSL w ς s :=
     fun s hs ↦ hG s (by
       rw [vsTailP]
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -328,7 +328,7 @@ theorem vs_tailV (hl : args.length = 6) :
   have c27 : ς (.n (val% «verify_sub» "sumcheck_target~1")) = word 2 0 := vsg_const (hP _ (by simp [vsMul, vsConst]))
   have m28 : ς (.n (val% «verify_sub» "sumcheck_target~2")) = ς (.n (val% «verify_sub» "cursor@4")) * ς (.n (val% «verify_sub» "sumcheck_target~1")) :=
     vsg_mul (by norm_num) (by norm_num) (hP _ (by simp [vsMul, vsConst]))
-  have h30 := vsg_tabs (c := 1990) (d := 1991) (by decide) fun s hs ↦ hG s (by
+  have h30 := vsg_tabs (c := 2022) (d := 2023) (by decide) fun s hs ↦ hG s (by
     rw [vsTailP]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ hs)))))
@@ -365,13 +365,13 @@ theorem vs_holdsList_goodLd {S : List Atom} {σ : Val} {C : CallRel} {blk : List
 
 theorem vsLamT_ok : vsLamT.all (fun s ↦ vsNoSideB s || vsIsLdB s) = true := by decide +kernel
 
-theorem vsLamT_notS : ∀ i < 134,
-    Atom.load (.n (1446 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2 ∉ vsSL := by
+theorem vsLamT_notS : ∀ i < 143,
+    Atom.load (.n (1445 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2 ∉ vsSL := by
   decide +kernel
 
 theorem vsLamT_loads {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vsLamT) :
-    (∃ i < 134, d = .n (1446 + 4 * i) ∧ p = .n (vsClaimAt (vsKept i)).1 ∧
-      off = (vsClaimAt (vsKept i)).2) ∨ (d = .n (val% «verify_sub» "target@136~1") ∧ p = .n (val% «verify_sub» "ood_value") ∧ off = 0) := by
+    (∃ i < 143, d = .n (1445 + 4 * i) ∧ p = .n (vsClaimAt (vsKept i)).1 ∧
+      off = (vsClaimAt (vsKept i)).2) ∨ (d = .n (val% «verify_sub» "target@144~0") ∧ p = .n (val% «verify_sub» "ood_value") ∧ off = 0) := by
   simp only [vsLamT, vsPermT, keccakA, vsLamStep, vsLd, vsMul, vsAdd, List.mem_append,
     List.mem_cons, List.mem_flatMap, List.mem_range, List.not_mem_nil, or_false,
     Stmt.atom.injEq, reduceCtorEq, false_or, Atom.load.injEq] at h
@@ -380,19 +380,19 @@ theorem vsLamT_loads {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vs
   · exact Or.inr h
 
 /-- **`λ` and the target**: `λ` squeezed from the ring map's capacity, and the
-target `dot (powers λ 137)` of `ring_switch_target`'s value, the claims kept (not an output
-lane's), the Keccak reduction's word and the out-of-domain value. -/
-theorem vs_lam (hl : args.length = 6) {claims : List ColumnClaim} (hcl : claims.length = 159)
+target `dot (powers λ 145)` of `ring_switch_target`'s value, the claims kept (not an output
+word's) and the out-of-domain value. -/
+theorem vs_lam (hl : args.length = 6) {claims : List ColumnClaim} (hcl : claims.length = 177)
     (hcol : claims.map (·.column) = Tables.claimColumns)
     (hpool : ReadsAt rd (w 6) ((claims.take 4).map (·.value)))
-    (hcew : ReadsAt rd (w 617) (((claims.drop 4).take 153).map (·.value)))
-    (hpi : ReadsAt rd (w 6 * gen ^ 157) ((claims.drop 157).map (·.value)))
+    (hcew : ReadsAt rd (w 617) (((claims.drop 4).take 171).map (·.value)))
+    (hpi : ReadsAt rd (w 6 * gen ^ 175) ((claims.drop 175).map (·.value)))
     {v : E} (hv : ReadsAt rd (w 361) [v]) :
     (⟨[ς (.n (val% «verify_sub» "nxt[8]@35")), ς (.n (val% «verify_sub» "nxt[9]@35")), ς (.n (val% «verify_sub» "nxt[10]@35")), ς (.n (val% «verify_sub» "nxt[11]@35")), ς (.n (val% «verify_sub» "nxt[12]@35"))], []⟩ : Fs).squeeze =
         (ς (.n (val% «verify_sub» "nxt[0]@36")), ⟨[ς (.n (val% «verify_sub» "nxt[8]@36")), ς (.n (val% «verify_sub» "nxt[9]@36")), ς (.n (val% «verify_sub» "nxt[10]@36")), ς (.n (val% «verify_sub» "nxt[11]@36")), ς (.n (val% «verify_sub» "nxt[12]@36"))], []⟩) ∧
-      ς (.n (val% «verify_sub» "target@136")) = dot (powers (ς (.n (val% «verify_sub» "nxt[0]@36"))) 137)
-        (w 1432 :: ((claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)).map (·.value) ++
-          [w 631, v])) := by
+      ς (.n (val% «verify_sub» "target@144")) = dot (powers (ς (.n (val% «verify_sub» "nxt[0]@36"))) 145)
+        (w 1431 :: ((claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)).map (·.value) ++
+          [v])) := by
   have hz := vs_zero (rd := rd) (w := w) hl
   rw [← vs_w (rd := rd) (w := w) hl (a := 6) (by decide)] at hpool hpi
   rw [← vs_w (rd := rd) (w := w) hl (a := 617) (by decide)] at hcew
@@ -405,7 +405,7 @@ theorem vs_lam (hl : args.length = 6) {claims : List ColumnClaim} (hcl : claims.
       · exact ⟨by decide +kernel, _, hv 0 (by simp)⟩) trivial
   obtain ⟨hsq, ht, -⟩ := vsLamT_holds hz.1 hz.2.1 hz.2.2.1 hz.2.2.2 hcl hcol hpool hcew hpi hv hH
   refine ⟨hsq, ?_⟩
-  rw [ht, vs_w (rd := rd) (w := w) hl (a := 1432) (by decide), vs_w (rd := rd) (w := w) hl (a := 631) (by decide)]
+  rw [ht, vs_w (rd := rd) (w := w) hl (a := 1431) (by decide)]
 
 end
 end LeanVM.Guest.B1.VerifySub

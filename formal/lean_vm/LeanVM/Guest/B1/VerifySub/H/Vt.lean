@@ -26,11 +26,12 @@ import LeanVM.Guest.B1.Gkr.Spec
 
 `runsG_total`: a run of a program that runs on every `k` words reads `k` words and leaves no
 ground challenge. `runsG_readE_inv`, `runsG_readN_inv`, `runsG_require_inv'`: the reads and the
-requirements of a run. `chunks`, `tableTerms_any`: the table loop runs on every `153` words.
+requirements of a run. `chunks`, `tableTerms_any`: the table loop runs on every `171` words.
 
 `vt_inv`: an accepting run of `tablesSeg` on `claimedBytecodeValue cl` from a carried capacity,
 over the layout of six row counts, reads four framework words, the bytecode share's ten, the
-table sumcheck's `3 n` and the tables' `153` evaluations; the claim is the share's point and
+table phase's grind nonce, the table sumcheck's `3 n` and the tables' `171`
+evaluations; the claim is the share's point and
 value (`BytecodeAt`), and the run ends on a squeeze, nothing waiting.
 -/
 
@@ -103,7 +104,7 @@ theorem runsG_carries {α : Type} {p : VerifierProgram α} {s t : Fs} {xs : List
     (h : RunsG p s none xs a t none) (hc : ∃ sp, s.Carries sp) : ∃ sp, t.Carries sp :=
   RunsG.carries h hc
 
-/-! ## The table loop on every `153` words -/
+/-! ## The table loop on every `171` words -/
 
 /-- A list cut in pieces of the given lengths. -/
 def chunks : List ℕ → List E → List (List E)
@@ -134,9 +135,9 @@ theorem chunks_getElem_length : ∀ (ks : List ℕ) (l : List E), l.length = ks.
 /-- The tables' widths, table by table. -/
 theorem vt_tables_widths : ∀ t < 6, (tables.getD t default).width = vtW6.getD t 0 := by decide
 
-/-- **Rows of the tables, with their evaluations cut from `153` words.** -/
+/-- **Rows of the tables, with their evaluations cut from `171` words.** -/
 theorem zip_chunks {X : Type} (rows : List (Table × X)) (hrows : rows.map (·.1) = tables)
-    (ys : List E) (hy : ys.length = 153) :
+    (ys : List E) (hy : ys.length = 171) :
     (List.zip rows (chunks vtW6 ys)).map (·.1) = rows ∧
       (List.zip rows (chunks vtW6 ys)).flatMap (·.2) = ys ∧
       ∀ p ∈ List.zip rows (chunks vtW6 ys), p.2.length = p.1.1.width := by
@@ -158,10 +159,10 @@ theorem zip_chunks {X : Type} (rows : List (Table × X)) (hrows : rows.map (·.1
       simpa using this
     rw [h1, ← List.getD_eq_getElem _ default, vt_tables_widths i (by omega)]
 
-/-- **The table loop runs on every `153` words.** -/
+/-- **The table loop runs on every `171` words.** -/
 theorem tableTerms_any (cp fp point : List E) (hs : List ℕ) (fs : List (List Form)) (ws : List E)
     (h1 : 6 ≤ hs.length) (h2 : 6 ≤ fs.length) (h3 : 6 ≤ ws.length) (u : Fs) (ys : List E)
-    (hy : ys.length = 153) :
+    (hy : ys.length = 171) :
     ∃ (b : E × List ColumnClaim) (v : Fs),
       RunsTo (tableTermsClaims cp fp point (List.zip tables (List.zip hs (List.zip fs ws))) 0 0 [])
         u ys b v := by
@@ -196,8 +197,9 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
     (h : RunsTo (tablesSeg (claimedBytecodeValue cl) (layoutOf bc lm rows) pi weights beta point
       values) ⟨f, []⟩ xs res s')
     (hc : ∃ sp, (⟨f, []⟩ : Fs).Carries sp) :
-    ∃ x4 bcW xR evs : List E, xs = x4 ++ bcW ++ xR ++ evs ∧ x4.length = 4 ∧ bcW.length = 10 ∧
-      xR.length = 3 * (tableHeightsOf rows).foldl max 0 ∧ evs.length = 153 ∧ s'.pend = [] ∧
+    ∃ (x4 bcW : List E) (nc : E) (xR evs : List E), xs = x4 ++ bcW ++ [nc] ++ xR ++ evs ∧
+      x4.length = 4 ∧ bcW.length = 10 ∧ xR.length = 3 * (tableHeightsOf rows).foldl max 0 ∧
+      evs.length = 171 ∧ s'.pend = [] ∧
       BytecodeAt (claimedBytecodeValue cl) (layoutOf bc lm rows).bytecode
         (point.take (layoutOf bc lm rows).logBytecode ++
           bcSlots ((⟨f, []⟩ : Fs).absorbAll x4 dsObserve) bcW) (bcW.getD 9 0) := by
@@ -273,14 +275,26 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   unfold tablePhaseClaims at rT
   dsimp only at rT
   obtain ⟨u0, ys0, ys1, w0, h0, hy0, p0, p0k⟩ := RunsG.unbind rT cB
-  obtain ⟨-, rfl, rfl, ey0⟩ := RunsG.det p0 (RunsTo.toG (runsTo_grind0
-    (bits := grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1)) (by decide) _))
-    cB (r1 := ys1) (r2 := ys0 ++ ys1) (by simp)
-  have ey0' : ys0 = [] := by simpa using ey0
-  subst ey0'
-  obtain ⟨xi, ys2, ys3, w1, h1, hy1, p1, p1k⟩ := RunsG.unbind p0k cB
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := runsG_sample_inv p1 cB
-  have cS := runsG_carries p1 cB
+  rw [show grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1) = 2 from vtXiBits_eq]
+    at p0
+  -- the grind reads one nonce
+  obtain ⟨nc, tl, hn0⟩ : ∃ (nc : E) (tl : List E), ys0 ++ [0] = nc :: tl := by
+    rcases ys0 with _ | ⟨a, l⟩ <;> exact ⟨_, _, rfl⟩
+  have hpw := vt_grind_inv (by decide) p0 cB hn0
+  have hG : RunsG (VerifierProgram.grindProofOfWork 2) _ none [nc] ()
+      ⟨capOf (Fs.nonceState _ nc), []⟩ (some (challengeOf (Fs.nonceState _ nc))) :=
+    runsToG_grind (by decide) _ nc hpw
+  obtain ⟨-, rfl, rfl, er⟩ := RunsG.det p0 hG cB (r1 := [0]) (r2 := tl) hn0
+  subst er
+  have ey0 : ys0 = [nc] := List.append_cancel_right hn0
+  subst ey0
+  have c1' := RunsG.carries p0 cB
+  obtain ⟨xi, ys2, ys3, w1, h1, hy1, p1, p1k⟩ := RunsG.unbind p0k c1'
+  obtain ⟨rfl, rfl, rfl, ey2⟩ := RunsG.det p1 (runsFromG_sample _ _) c1' (r1 := ys3)
+    (r2 := ys2 ++ ys3) (by simp)
+  have ey2' : ys2 = [] := by simpa using ey2
+  subst ey2'
+  have cS := RunsG.carries p1 c1'
   obtain ⟨tc, zs1, zs2, w2, h2, hz, p2, p2k⟩ := RunsG.unbind p1k cS
   obtain ⟨-, rfl, rfl, rfl⟩ := RunsG.ret_inv p2k (RunsG.carries p2 cS)
   unfold tableSumcheckClaims at p2
@@ -298,12 +312,12 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
     exact (vt_forms3_shape bc lm hr weights beta point xm mf bf sh (values.getD 0 0)
       (values.getD 1 0) (values.getD 2 0)).1
   have h6 : L.tableLogHeights.length = 6 := by rw [hhL]; exact vt_tableHeightsOf_length hr
-  obtain ⟨l153, -⟩ := runsG_total n1 cZ (k := 153) fun ys hy ↦ tableTerms_any _ _ _ _ _ _
+  obtain ⟨l171, -⟩ := runsG_total n1 cZ (k := 171) fun ys hy ↦ tableTerms_any _ _ _ _ _ _
     (by rw [h6]) (by rw [hf]) (by rw [LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, h6])
     _ ys hy
   obtain ⟨-, -, eg4⟩ := runsG_on n1 (tableTerms_any _ _ _ _ _ _
     (by rw [h6]) (by rw [hf]) (by rw [LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, h6])
-    _ x1 l153).choose_spec.choose_spec cZ
+    _ x1 l171).choose_spec.choose_spec cZ
   subst eg4
   have cT := runsG_carries n1 cZ
   obtain ⟨u7, y1s, y2s, w5, h5, hy', o1, o2⟩ := RunsG.unbind n2 cT
@@ -317,7 +331,7 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   subst ep'
   obtain ⟨-, rfl, -, rfl⟩ := RunsG.ret_inv o4
     (RunsTo.carries (vt_publicInputPhase_run L pi _) (RunsG.carries rT cB))
-  refine ⟨xm ++ [mf, bf], bcW, v1s, x1, ?_, by simp [lm2], rfl, l3, l153, rfl, ?_⟩
+  refine ⟨xm ++ [mf, bf], bcW, nc, v1s, x1, ?_, by simp [lm2], rfl, l3, l171, rfl, ?_⟩
   · rw [hxs, hA1, hA2, hA3, hA4, hS1, hS2, hS3, hS4, hA5, hxB, hy0, hy1, hz, hv, hx, hy', hp, hbcW]
     simp
   · rw [← hs3]
@@ -332,7 +346,7 @@ end LeanVM.Guest.B1.Tables
 `vt_rowsT_length`, `rowsT_fst`: the table loop's six rows. On an honest child (`ChildSegs`, the
 guest's bytecode of `2^23` words):
 
-* `H_run`: `S.H` is `Ok`, the tables' words are its words (`curW`: four, ten, `3 n`, `153`), and
+* `H_run`: `S.H` is `Ok`, the tables' words are its words (`curW`: four, ten, the nonce, `3 n`, `171`), and
   the segment ends with nothing waiting;
 * `H_spec`: the bus result and the claims are the honest ones (`vt_spec`), and the segment ends on
   `S.H.s3.squeeze.2`;
@@ -387,54 +401,61 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 and the segment ends with nothing waiting. -/
 theorem H_run (hbl : bytecode.length = 2 ^ 23) :
     S.H.Ok ∧ S.xsT = S.H.curW ∧ S.s5 = ⟨S.H.cap', []⟩ ∧
-      S.xsT.length = 14 + 3 * S.nT + 153 := by
+      S.xsT.length = 15 + 3 * S.nT + 171 := by
   obtain ⟨-, h4, -, -, -, -⟩ := S.gkr_inv hbl
   have hc4 : ∃ sp, (⟨S.s4.cap, []⟩ : Fs).Carries sp := by rw [← h4]; exact S.c4
   have hrun : RunsTo (Tables.tablesSeg (claimedBytecodeValue c.freshClaim)
       (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest iv c.statement) S.wb.1
       S.wb.2 S.rG.2.1 S.rG.2.2) ⟨S.s4.cap, []⟩ S.xsT (S.bus, S.claims) S.s5 := by
     rw [← h4, ← S.hlayout]; exact S.runT
-  obtain ⟨x4, bcW, xR, evs, hxs, l4, l10, lR, l153, hpend, hbv⟩ :=
+  obtain ⟨x4, bcW, nc, xR, evs, hxs, l4, l10, lR, l171, hpend, hbv⟩ :=
     Tables.vt_inv S.hrowsL hrun hc4
-  have hn : S.H.n = S.nT := rfl
   have lR' : xR.length = 3 * S.nT := lR
+  have hxs' : S.xsT = x4 ++ (bcW ++ ([nc] ++ (xR ++ evs))) := by rw [hxs]; simp
   have e4 : S.H.xs4 = x4 := by
     show S.xsT.take 4 = x4
-    rw [hxs, List.append_assoc, List.append_assoc, List.take_left' l4]
+    rw [hxs', List.take_left' l4]
   have e10 : S.H.bcW = bcW := by
     show (S.xsT.drop 4).take 10 = bcW
-    rw [hxs, List.append_assoc, List.append_assoc, List.drop_left' l4, List.take_left' l10]
+    rw [hxs', List.drop_left' l4, List.take_left' l10]
+  have enc : S.H.nc = nc := by
+    show S.xsT.getD 14 0 = nc
+    rw [hxs', List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), l4,
+      List.getElem?_append_right (by omega), l10]
+    rfl
   have eR : S.H.xsR = xR := by
-    show (S.xsT.drop 14).take (3 * S.nT) = xR
-    rw [hxs, List.append_assoc, List.append_assoc, show 14 = 4 + 10 from rfl, ← List.drop_drop,
-      List.drop_left' l4, List.drop_left' l10, List.take_left' lR']
+    show (S.xsT.drop 15).take (3 * S.nT) = xR
+    rw [hxs', show 15 = 4 + (10 + 1) from rfl, ← List.drop_drop, List.drop_left' l4,
+      ← List.drop_drop, List.drop_left' l10,
+      List.drop_left' (show [nc].length = 1 from rfl), List.take_left' lR']
   have eE : S.H.evsT = Tables.chunks Tables.vtW6 evs := by
-    show vsChunks (tables.map (·.width)) (S.xsT.drop (14 + 3 * S.nT)) = _
-    rw [vsChunks_eq, tables_widths, hxs, List.append_assoc, List.append_assoc,
-      show 14 + 3 * S.nT = 4 + (10 + 3 * S.nT) by omega, ← List.drop_drop, List.drop_left' l4,
-      ← List.drop_drop, List.drop_left' l10, List.drop_left' lR']
+    show vsChunks (tables.map (·.width)) (S.xsT.drop (15 + 3 * S.nT)) = _
+    rw [vsChunks_eq, tables_widths, hxs', show 15 + 3 * S.nT = 4 + (10 + (1 + 3 * S.nT)) by omega,
+      ← List.drop_drop, List.drop_left' l4, ← List.drop_drop, List.drop_left' l10,
+      ← List.drop_drop, List.drop_left' (show [nc].length = 1 from rfl), List.drop_left' lR']
   have hfl : S.H.evsT.flatten = evs := by
-    rw [eE, Tables.chunks_flatten _ _ (by rw [l153]; rfl)]
+    rw [eE, Tables.chunks_flatten _ _ (by rw [l171]; rfl)]
   have hcur : S.xsT = S.H.curW := by
-    show S.xsT = S.H.xs4 ++ S.H.bcW ++ S.H.xsR ++ S.H.evsT.flatten
-    rw [e4, e10, eR, hfl]
+    show S.xsT = S.H.xs4 ++ S.H.bcW ++ [S.H.nc] ++ S.H.xsR ++ S.H.evsT.flatten
+    rw [e4, e10, enc, eR, hfl]
     exact hxs
   have h5 : S.s5 = ⟨S.H.cap', []⟩ := fs_eta hpend
   have hr6 : S.H.rows.length = 6 := S.hrowsL
   refine ⟨⟨?_, hc4, by rw [e4, l4], by rw [e10, l10], by rw [eR, lR']; rfl, ?_, ?_, ?_⟩, hcur, h5, ?_⟩
-  · show RunsTo _ _ (S.H.xs4 ++ S.H.bcW ++ S.H.xsR ++ S.H.evsT.flatten) _ _
-    rw [← h5, show S.H.xs4 ++ S.H.bcW ++ S.H.xsR ++ S.H.evsT.flatten = S.xsT from hcur.symm]
+  · show RunsTo _ _ (S.H.xs4 ++ S.H.bcW ++ [S.H.nc] ++ S.H.xsR ++ S.H.evsT.flatten) _ _
+    rw [← h5, show S.H.xs4 ++ S.H.bcW ++ [S.H.nc] ++ S.H.xsR ++ S.H.evsT.flatten = S.xsT from
+      hcur.symm]
     exact hrun
   · rw [eE, Tables.chunks_length, Tables.vt_rowsT_length hr6]; rfl
   · intro p hp
     rw [eE] at hp
-    exact (Tables.zip_chunks S.H.rowsT (Tables.VtHonest.rowsT_fst S.H hr6) evs l153).2.2 p hp
+    exact (Tables.zip_chunks S.H.rowsT (Tables.VtHonest.rowsT_fst S.H hr6) evs l171).2.2 p hp
   · show Tables.BytecodeAt _ _ (_ ++ Tables.bcSlots (S.H.s0.absorbAll S.H.xs4 dsObserve) S.H.bcW)
       (S.H.bcW.getD 9 0)
     rw [e4, e10]
     exact hbv
   · rw [hxs]
-    simp only [List.length_append, l4, l10, lR', l153]
+    simp only [List.length_append, List.length_singleton, l4, l10, lR', l171]
 
 /-- **The tables' segment is the honest one**: its bus result and claims (`vt_spec`), and it
 ends on `S.H.s3.squeeze.2`. -/
@@ -442,7 +463,7 @@ theorem H_spec (hbl : bytecode.length = 2 ^ 23) :
     S.bus = S.H.busH ∧ S.claims = S.H.busH.claims ++ S.H.terms.2 ++ S.H.pclaims ∧
       S.s5 = ⟨S.H.s3.squeeze.2.cap, []⟩ := by
   obtain ⟨h, -, h5, -⟩ := S.H_run hbl
-  obtain ⟨-, -, hb, hc, hcap⟩ := Tables.vt_spec h
+  obtain ⟨-, -, -, hb, hc, hcap⟩ := Tables.vt_spec h
   exact ⟨hb, hc, h5.trans (by rw [hcap])⟩
 
 /-- **`verify_tables`' honest data fits the deployed shapes.** -/

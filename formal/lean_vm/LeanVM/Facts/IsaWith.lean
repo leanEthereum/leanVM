@@ -24,35 +24,43 @@ open LeanVM.Parameters
 The relation `KECCAK` checks of its cells is a parameter of the machine here
 (`KeccakSem`): the deployed one, `keccakDeployed`, is `KeccakCellsRelation`; the reduction-blind one,
 `keccakFree`, only asks what the bus enforces of a `KECCAK` row when the proof does not bind the
-row to the permutation: the limb of the cells written holding no lane is zero. Every definition below is `Statement/LeanIsa.lean`'s with the
+row to the permutation: the limb of the cells written holding no lane or no piece of a window is
+zero. Every definition below is `Statement/LeanIsa.lean`'s with the
 check replaced, and is that one at `keccakDeployed` (`executeWithB_deployed`, `runB_deployed`,
 `validExecutionB_deployed`). -/
 
-/-- **A semantics of `KECCAK`**: the relation of the cells read in a layout and the cells written
-in a layout, of which the instruction writes the first `outCells.cellCount`, decidable. -/
+/-- **A semantics of `KECCAK`**: the relation of the cells read and the cells written in a mode,
+of which the instruction writes the first `mode.cellCount`, decidable. -/
 structure KeccakSem where
   /-- The relation. -/
-  check : (Fin 13 → E) → Bool → (Fin 13 → E) → Bool → KeccakOutputCells → Prop
+  check : (Fin 13 → E) → (Fin 13 → E) → KeccakMode → Prop
   /-- It is decidable. -/
-  dec : ∀ input inOdd output outOdd outCells, Decidable (check input inOdd output outOdd outCells)
+  dec : ∀ input output mode, Decidable (check input output mode)
 
 /-- The deployed semantics: Keccak-f[1600] (`KeccakCellsRelation`). -/
-def keccakDeployed : KeccakSem := ⟨KeccakCellsRelation, fun _ _ _ _ _ ↦ inferInstance⟩
+def keccakDeployed : KeccakSem := ⟨KeccakCellsRelation, fun _ _ _ ↦ inferInstance⟩
 
-/-- The limb of the cells written that holds no lane in the layout `odd` is zero: cell `0`'s
-low limb in the odd layout, cell `8`'s high limb in the even one, when the instruction writes
-cell `8` (`outCells` is `all`). -/
-def FreeLimbZero (output : Fin 13 → E) (odd : Bool) (outCells : KeccakOutputCells) : Prop :=
-  if odd then (output 0).limb 0 = 0 else 8 < outCells.cellCount → (output 8).limb 1 = 0
+/-- The limb of the cells written that holds nothing is zero. In the mode `cells`, the limb
+holding no lane in the layout `odd`: cell `0`'s low limb in the odd layout, cell `8`'s high limb in
+the even one, when the instruction writes cell `8` (`outCells` is `all`). For windows at byte `2k`
+(`window` or `place`), the limb of the first two cells written that holds none of the first
+window's eighteen bytes nor its padding byte: the last (cell `1`'s high limb) for `k < 4` (`k < 3`
+with the padding byte, which a window at byte `6` puts in that limb), the first (cell `0`'s low
+limb) for `k ≥ 4`. -/
+def FreeLimbZero (output : Fin 13 → E) : KeccakMode → Prop
+  | .cells _ odd outCells =>
+    if odd then (output 0).limb 0 = 0 else 8 < outCells.cellCount → (output 8).limb 1 = 0
+  | .window _ _ w | .place _ w =>
+    if w.k.val + w.pad.toNat < 4 then (output 1).limb 1 = 0
+    else if 4 ≤ w.k.val then (output 0).limb 0 = 0 else True
 
-instance {output : Fin 13 → E} {odd : Bool} {outCells : KeccakOutputCells} :
-    Decidable (FreeLimbZero output odd outCells) := by
-  unfold FreeLimbZero; infer_instance
+instance {output : Fin 13 → E} {mode : KeccakMode} : Decidable (FreeLimbZero output mode) := by
+  cases mode <;> unfold FreeLimbZero <;> infer_instance
 
 /-- **The reduction-blind semantics**: any output with its free limb zero. A cell past the first
-`outCells.cellCount` is not written, and nothing is asked of it. -/
+`mode.cellCount` is not written, and nothing is asked of it. -/
 def keccakFree : KeccakSem :=
-  ⟨fun _ _ output outOdd outCells ↦ FreeLimbZero output outOdd outCells, fun _ _ _ _ _ ↦ inferInstance⟩
+  ⟨fun _ output mode ↦ FreeLimbZero output mode, fun _ _ _ ↦ inferInstance⟩
 
 /-- `executeWith` under the semantics `S`. -/
 def executeWithB (S : KeccakSem) (read : K → Option E) (r : Registers K) : LeanIsaInstruction → Option (Registers K)
@@ -85,11 +93,10 @@ def executeWithB (S : KeccakSem) (read : K → Option E) (r : Registers K) : Lea
     let f ← read (r.fp * of)
     guard (IsInK c ∧ IsInK d ∧ IsInK f)
     pure (if c = 0 then r.next else ⟨d.limb 0, f.limb 0⟩)
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells => do
+  | .keccak om otail ob8 ocap oout mode => do
     let input ← readFirstCells read r.fp (keccakInputCellOffset om otail ob8 ocap) 13
-    let output ← readFirstCells read r.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount
-    @guard Option _ (S.check input inOdd output outOdd outCells)
-      (S.dec input inOdd output outOdd outCells)
+    let output ← readFirstCells read r.fp (fun c ↦ g ^ c.val * oout) mode.cellCount
+    @guard Option _ (S.check input output mode) (S.dec input output mode)
     pure r.next
 
 /-- One step under the semantics `S`. -/

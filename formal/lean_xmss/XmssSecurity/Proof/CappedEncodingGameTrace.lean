@@ -69,19 +69,18 @@ theorem hash_eq {parameter : PublicParameter} {domain : LeanXmss.HashDomain} {do
 
 theorem chain_input (parameter : PublicParameter) (key : LeafIndex) (chain : ChainIndex)
     (step : ChainStep) (value : Digest) :
-    LeanXmss.tweakableHashInput parameter (.chain key step)
-        (LeanXmss.Verification.chainPayload chain value) =
-      tweakableHashInput parameter (.chain key chain step) (bytesLE 16 value) := by
+    LeanXmss.tweakableHashInput parameter (.chain key chain step)
+        (HashSig.littleEndianBytes 18 value) =
+      tweakableHashInput parameter (.chain key chain step) (bytesLE 18 value) := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields, LeanXmss.Verification.chainPayload, domainSuffix,
-    List.append_assoc]
+    LeanXmss.hashDomainFields, hashDomainFields]
   rfl
 
 theorem leaf_input (parameter : PublicParameter) (key : LeafIndex) (payload : HashInput) :
     LeanXmss.tweakableHashInput parameter (.leaf key) payload =
       tweakableHashInput parameter (.leaf key) payload := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields, domainSuffix, List.append_nil]
+    LeanXmss.hashDomainFields, hashDomainFields]
   rfl
 
 theorem node_input (parameter : PublicParameter) (level : MerkleLevel) (node : MerkleNode)
@@ -89,17 +88,16 @@ theorem node_input (parameter : PublicParameter) (level : MerkleLevel) (node : M
     LeanXmss.tweakableHashInput parameter (.node (level.val + 1) node.val) payload =
       tweakableHashInput parameter (.merkle level node) payload := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields, domainSuffix, List.append_nil]
+    LeanXmss.hashDomainFields, hashDomainFields]
   rfl
 
 theorem message_input (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomness : Randomness) :
     LeanXmss.tweakableHashInput parameter (.message key)
-        (message.bytes.toList ++ HashSig.littleEndianBytes 16 randomness) =
+        (message.bytes.toList ++ HashSig.littleEndianBytes 18 randomness) =
       tweakableHashInput parameter (.encoding key) (Concrete.encodingPayload message randomness) := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields, domainSuffix, List.append_nil,
-    Concrete.encodingPayload]
+    LeanXmss.hashDomainFields, hashDomainFields, Concrete.encodingPayload]
   rfl
 
 /-! ## Hashing routines -/
@@ -924,7 +922,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 noncomputable def trajectoryProgrammedGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView :=

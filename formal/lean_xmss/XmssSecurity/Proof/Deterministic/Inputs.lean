@@ -3087,7 +3087,7 @@ namespace XmssSecurity
 
 /-- Every seed-derived input puts the complete seed in bytes 32 through 63. -/
 def DerivationSeedHit (input : HashInput) (seed : SchemeSeed) : Prop :=
-  (input.drop 32).take 32 = bytesLE 32 seed
+  (input.drop 34).take 32 = bytesLE 32 seed
 
 theorem derivationSeedHit_unique {input : HashInput} {left right : SchemeSeed}
     (hl : DerivationSeedHit input left) (hr : DerivationSeedHit input right) : left = right :=

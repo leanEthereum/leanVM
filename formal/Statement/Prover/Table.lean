@@ -51,14 +51,21 @@ def jumpTerms (cp : List E) : List (List Nat × E) :=
   [([c "b"], cp.getD 0 0), ([c "v_cond", c "w"], cp.getD 0 0),
     ([c "v_cond", c "b"], cp.getD 1 0), ([c "v_cond"], cp.getD 1 0)]
 
+/-- `KECCAK`'s constraints batched by `cp`, its powers after `JUMP`'s two, as monomials:
+`Σ_k cp_{2+k}·(f_k·f_k + f_k)` over its fourteen flags (`keccakConstraints`). -/
+def keccakTerms (cp : List E) : List (List Nat × E) :=
+  (List.range 14).flatMap fun k ↦
+    [([keccakFlag + k, keccakFlag + k], cp.getD (2 + k) 0), ([keccakFlag + k], cp.getD (2 + k) 0)]
+
 /-- The forms batched by the form powers, as monomials: `Σ_side fp_side · form_side`. -/
 def formTerms (fp : List E) (forms : List Form) : List (List Nat × E) :=
   (fp.zip forms).flatMap fun wf ↦ wf.2.terms.map fun term ↦ (term.1, wf.1 * term.2)
 
-/-- Table `t`'s polynomial in its row: its batched constraints (only `JUMP` has any) and its
-batched forms, the terms the verifier's loop (`tableTerms`) evaluates. -/
+/-- Table `t`'s polynomial in its row: its batched constraints (only `JUMP` and `KECCAK` have
+any) and its batched forms, the terms the verifier's loop (`tableTerms`) evaluates. -/
 def rowTerms (cp fp : List E) (forms : List (List Form)) (t : Nat) : List (List Nat × E) :=
-  (if t = 4 then jumpTerms cp else []) ++ formTerms fp (forms.getD t [])
+  (if t = 4 then jumpTerms cp else if t = 5 then keccakTerms cp else []) ++
+    formTerms fp (forms.getD t [])
 
 /-- The factor of coordinate `v` in the weight of a table of log-height `h` at the challenge `c`
 (`tableWeights`): `1 + e_v + c` below the height, `c` above. -/

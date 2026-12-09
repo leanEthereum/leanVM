@@ -19,7 +19,7 @@ In parts:
 /-! The linear potential on the interpreted comparison: every step of the cost-level lazy
 comparison keeps the potential in expectation while paying the digest baseline, the invariant
 is preserved, and the final payoff is bounded by the decided events, the pending debts and the
-FORS part (completing the unexposed coordinates decides each latent query with chance `2^-128`,
+FORS part (completing the unexposed coordinates decides each latent query with chance `2^-144`,
 independently at different coordinates). -/
 
 open OracleComp OracleSpec ENNReal
@@ -144,13 +144,13 @@ theorem digestCount_bytes (tg' : Targeting HashInput HashOutput Coordinate) (byt
 include hMp hMi hMo in
 /-- **One step.** -/
 theorem step (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.digest = ForsSigner.IsMsgInput)
-    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
+    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 144))
     (hsec : ∀ x, SecondOrderInput K.p K.R x → K.tg.kind x = .none)
     (hmsg : ∀ x, ForsSigner.IsMsgInput x → K.tg.kind x = .none)
     (input : (SourceCostSpec HashInput HashOutput Coordinate).Domain) (budget : ℕ) (s : St) (hinv : K.Inv s)
     (hcost : sourceCost input ≤ budget) :
     ∑' r, Pr{let x ← costStep M input s}[x = r] * K.potCap total (budget - sourceCost input) r.2 +
-      ENNReal.ofReal (K.ρ / 2 ^ 128) * digestCount tg' (recorded input) ≤ K.potCap total budget s := by
+      ENNReal.ofReal (K.ρ / 2 ^ 144) * digestCount tg' (recorded input) ≤ K.potCap total budget s := by
   unfold potCap
   by_cases hb : budget ≤ total
   swap
@@ -161,7 +161,7 @@ theorem step (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.diges
       (if budget - sourceCost input ≤ total then K.pot (budget - sourceCost input) r.2 else ⊤) =
         K.pot (budget - sourceCost input) r.2 := fun r => ite_eq_left ((Nat.sub_le _ _).trans hb)
   simp only [hpot]
-  have hxr : (0 : ℝ) ≤ (total : ℝ) / 2 ^ 128 := by positivity
+  have hxr : (0 : ℝ) ≤ (total : ℝ) / 2 ^ 144 := by positivity
   rcases input with (draw | (bytes | c)) | (amount | honest)
   · have hrec : digestCount tg' (recorded (H := Empty) (D := HashInput) (R := HashOutput) (ι := Coordinate)
         (.inl (.inl draw))) = 0 := rfl
@@ -174,7 +174,7 @@ theorem step (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.diges
     rw [hcost1] at hcost ⊢
     obtain ⟨y', rfl⟩ : ∃ y', budget = y' + 1 := ⟨budget - 1, by omega⟩
     rw [Nat.add_sub_cancel]
-    have hY : (y' : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 128) := budget_le_x (by omega)
+    have hY : (y' : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 144) := budget_le_x (by omega)
     rw [digestCount_bytes, hdig, payment_eq, costStep_inl]
     cases hp : M.parse bytes with
     | none =>
@@ -584,11 +584,11 @@ end
 
 /-! The linear potential of the small-budget route pays, besides the digest baseline, a fixed
 amount at every FORS leaf query (the hash of a FORS secret). A fresh FORS leaf query costs the
-potential at most `(1 + Y + K_F) 2^-128` (a guess, a recorded contact weight at the remaining budget
+potential at most `(1 + Y + K_F) 2^-144` (a guess, a recorded contact weight at the remaining budget
 `Y`, and its pairs with the weighted recorded contacts `K_F`), while the rate decreases by at least
-`(ρ + K_F) 2^-128`; every other answer of a FORS leaf query (canonical, cached, or at a known secret)
-costs at most `(1 + Y) 2^-128`. So each FORS leaf query, fresh or cached, leaves
-`(ρ - 1 - x) 2^-128`, `x = total / 2^128`, which the potential pays out. -/
+`(ρ + K_F) 2^-144`; every other answer of a FORS leaf query (canonical, cached, or at a known secret)
+costs at most `(1 + Y) 2^-144`. So each FORS leaf query, fresh or cached, leaves
+`(ρ - 1 - x) 2^-144`, `x = total / 2^144`, which the potential pays out. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -770,13 +770,13 @@ variable (M : HiddenRows.Model HashInput HashOutput Address Coordinate)
   (hMi : M.incoming = Address.inputCoordinate) (hMo : M.outgoing = Address.outputCoordinate)
 
 include hMp hMi in
-/-- **A FORS leaf query** pays the slack `(ρ - 1 - x) 2^-128`, fresh or cached, at a known or an
+/-- **A FORS leaf query** pays the slack `(ρ - 1 - x) 2^-144`, fresh or cached, at a known or an
 unknown secret. -/
-theorem stepFleaf {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
+theorem stepFleaf {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 144))
     (hsec : ∀ x, SecondOrderInput K.p K.R x → K.tg.kind x = .none)
     (bytes : HashInput) (hF : IsFleafIn K.p bytes) (budget : ℕ) (s : St) (hinv : K.Inv s) (hcost : 1 ≤ budget) :
     ∑' r, Pr{let x ← costStep (H := Empty) M (.inl (.inr (.inl bytes))) s}[x = r] * K.potCap total (budget - 1) r.2 +
-      ν * ENNReal.ofReal (K.ρ - 1 - (total : ℝ) / 2 ^ 128) ≤ K.potCap total budget s := by
+      ν * ENNReal.ofReal (K.ρ - 1 - (total : ℝ) / 2 ^ 144) ≤ K.potCap total budget s := by
   unfold potCap
   by_cases hb : budget ≤ total
   swap
@@ -787,10 +787,10 @@ theorem stepFleaf {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
       (if budget - 1 ≤ total then K.pot (budget - 1) r.2 else ⊤) = K.pot (budget - 1) r.2 :=
     fun r => ite_eq_left ((Nat.sub_le _ _).trans hb)
   simp only [hpot]
-  have hxr : (0 : ℝ) ≤ (total : ℝ) / 2 ^ 128 := by positivity
+  have hxr : (0 : ℝ) ≤ (total : ℝ) / 2 ^ 144 := by positivity
   obtain ⟨y', rfl⟩ : ∃ y', budget = y' + 1 := ⟨budget - 1, by omega⟩
   rw [Nat.add_sub_cancel]
-  have hY : (y' : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 128) := budget_le_x (by omega)
+  have hY : (y' : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 144) := budget_le_x (by omega)
   have hsame := K.pot_same_slack hN hxr y' s
   obtain ⟨f, hxF⟩ := hF
   have hkF : K.tg.kind bytes = .none := hsec _ (Or.inr ⟨f.index, f.κ, f.leaf, f.v, hxF⟩)
@@ -822,8 +822,8 @@ theorem stepFleaf {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
           by_cases heq : q.2 = canonical
           · rw [lazyStep_canonical M bytes s q hp canonical hk heq, OracleComp.tsum_prEvent_map_mul]
             calc ∑' r, Pr{let x ← sampleCoordinate (M.outgoing q.1) s}[x = r] * K.pot y' r.2 +
-                  ν * ENNReal.ofReal (K.ρ - 1 - (total : ℝ) / 2 ^ 128)
-                ≤ K.pot y' s + ν * ENNReal.ofReal (K.ρ - 1 - (total : ℝ) / 2 ^ 128) :=
+                  ν * ENNReal.ofReal (K.ρ - 1 - (total : ℝ) / 2 ^ 144)
+                ≤ K.pot y' s + ν * ENNReal.ofReal (K.ρ - 1 - (total : ℝ) / 2 ^ 144) :=
                   add_le_add (K.sample_mean y' s _) le_rfl
               _ ≤ _ := hsame
           · rw [lazyStep_other M bytes s q hp canonical hk heq]
@@ -850,14 +850,14 @@ theorem digestCount_fleaf (tg' : Targeting HashInput HashOutput Coordinate)
 include hMp hMi hMo in
 /-- **One step with both payments.** -/
 theorem stepF (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.digest = ForsSigner.IsMsgInput)
-    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
+    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 144))
     (hsec : ∀ x, SecondOrderInput K.p K.R x → K.tg.kind x = .none)
     (hmsg : ∀ x, ForsSigner.IsMsgInput x → K.tg.kind x = .none)
     (input : (SourceCostSpec HashInput HashOutput Coordinate).Domain) (budget : ℕ) (s : St) (hinv : K.Inv s)
     (hcost : sourceCost input ≤ budget) :
     ∑' r, Pr{let x ← costStep M input s}[x = r] * K.potCap total (budget - sourceCost input) r.2 +
-      ENNReal.ofReal (K.ρ / 2 ^ 128) * digestCount tg' (recorded input) +
-      ENNReal.ofReal ((K.ρ - 1 - (total : ℝ) / 2 ^ 128) / 2 ^ 128) * fleafCount (IsFleafIn K.p) (recorded input) ≤
+      ENNReal.ofReal (K.ρ / 2 ^ 144) * digestCount tg' (recorded input) +
+      ENNReal.ofReal ((K.ρ - 1 - (total : ℝ) / 2 ^ 144) / 2 ^ 144) * fleafCount (IsFleafIn K.p) (recorded input) ≤
         K.potCap total budget s := by
   by_cases hF : ∃ bytes, input = .inl (.inr (.inl bytes)) ∧ IsFleafIn K.p bytes
   · obtain ⟨bytes, rfl, hF⟩ := hF
@@ -908,15 +908,15 @@ include hMp hMi hMo in
 /-- **One step with both payments, honest reads of the small route's class included.** -/
 theorem stepFH {H : Type} [HonestInputs H HashInput] (tg' : Targeting HashInput HashOutput Coordinate)
     (hdig : tg'.digest = ForsSigner.IsMsgInput)
-    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
+    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 144))
     (hsec : ∀ x, SecondOrderInput K.p K.R x → K.tg.kind x = .none)
     (hmsg : ∀ x, ForsSigner.IsMsgInput x → K.tg.kind x = .none)
     (input : (SourceCostSpec HashInput HashOutput Coordinate H).Domain) (budget : ℕ) (s : St) (hinv : K.Inv s)
     (hcost : sourceCost input ≤ budget)
     (hgood : ∀ honest, input = .inr (.inr honest) → K.LinearHonest M (HonestInputs.toInput honest)) :
     ∑' r, Pr{let x ← costStep M input s}[x = r] * K.potCap total (budget - sourceCost input) r.2 +
-      ENNReal.ofReal (K.ρ / 2 ^ 128) * digestCount tg' (recorded input) +
-      ENNReal.ofReal ((K.ρ - 1 - (total : ℝ) / 2 ^ 128) / 2 ^ 128) * fleafCount (IsFleafIn K.p) (recorded input) ≤
+      ENNReal.ofReal (K.ρ / 2 ^ 144) * digestCount tg' (recorded input) +
+      ENNReal.ofReal ((K.ρ - 1 - (total : ℝ) / 2 ^ 144) / 2 ^ 144) * fleafCount (IsFleafIn K.p) (recorded input) ≤
         K.potCap total budget s := by
   rcases input with ((draw | bytes | c)) | (amount | honest)
   · exact K.stepF M hMp hMi hMo tg' hdig hN hsec hmsg (.inl (.inl draw)) budget s hinv hcost

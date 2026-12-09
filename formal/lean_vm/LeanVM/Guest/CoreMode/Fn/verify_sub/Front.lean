@@ -31,9 +31,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The words `verify_keccak` reads at a table of log-height `τ`: one, twelve layers of
-`84 + 2(τ - 3)`, then the outputs' and the inputs' `97`. -/
-def vkNeed (τ : ℕ) : ℕ := 1 + 12 * (84 + 2 * (τ - 3)) + 97
+/-- The words `verify_keccak` reads at a table of log-height `τ`, with room: twenty-four layers of
+`84 + 2(τ - 4)` (each counted at `86 + 2(τ - 4)`, at least `96`), then the inputs' `97`. -/
+def vkNeed (τ : ℕ) : ℕ := 24 * (86 + 2 * (τ - 4)) + 97
 
 /-- The words of the bus after its GKR walk: the memory's two, the two finals, the bytecode's share. -/
 def busRestReads : ℕ := 4 + (1 + busBits * Child.roundReads 3 + 1)

@@ -155,8 +155,6 @@ theorem count_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m
     rintro ⟨w, hw, b, sz, hb, h1, h2⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
-    simp only [
-      ] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [chgL_iff g] at hp
     exact hp (Or.inl ⟨by simp at h1; omega, by simp at h2; omega⟩)

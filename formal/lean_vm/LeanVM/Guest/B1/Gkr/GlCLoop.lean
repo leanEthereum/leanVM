@@ -118,6 +118,11 @@ theorem glc_atom_congr {rd : Reader} {σ σ' : Val} {a : Atom} (h : ∀ v ∈ a.
     have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
     have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)
     simp only [Atom.Holds, hi, ho]
+  | keccakMode ins outs mode =>
+    simp only [Atom.vals, List.mem_append] at h
+    have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
+    have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)
+    simp only [Atom.Holds, hi, ho]
   | frameAddr q run =>
     simp only [Atom.vals, List.mem_cons, forall_eq_or_imp] at h
     simp only [Atom.Holds, h.1]

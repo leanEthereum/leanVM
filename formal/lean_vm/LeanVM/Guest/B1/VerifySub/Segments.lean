@@ -385,7 +385,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   xsK : List E
   kc : List ColumnClaim × List E × List E
   s6 : Fs
-  runK : RunsTo (keccakPhaseClaims layout claims) s5 xsK kc s6
+  runK : RunsTo (keccakPhaseClaims claims) s5 xsK kc s6
   /-- The ring switch. -/
   xsR : List E
   rs : E × (List E → E)
@@ -504,7 +504,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   -- the Keccak reduction
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
-    seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
+    seg_runsTo (noCommit_keccakPhaseClaims _) (endsAny_keccakPhaseClaims _).clear hg6 hG
   -- the ring switch
   obtain ⟨rs, st8, hH, h⟩ := runId_bind_some h
   obtain ⟨xsR, hxsR, hO8, hR8, hg8, runR⟩ :=

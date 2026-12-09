@@ -18,13 +18,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **`verify_sub`'s values' exponent bounds** `(v, lo, hi)`: the tables' log-heights `dims[1..6]`
-(`kb[2..7]`, `tau_keccak_g` the keccak table's again), the bus depth `g_bus_mu`, the table sumcheck's depth `g_zc_n`, the
-stack's log `gmv` and less `20`, `size_sel`. -/
+/-- **`verify_sub`'s values' exponent bounds** `(v, lo, hi)`: the memory's log less one (`s17#2`, `g_log_mem = s17#2·g`),
+the tables' log-heights `dims[1..6]` (`kb[2..7]`, `tau_keccak_g` the keccak table's again), the bus depth `g_bus_mu`,
+the table sumcheck's depth `g_zc_n`, the stack's log `gmv` and less `20`, `size_sel`. -/
 def vsPows : List (ℕ × ℕ × ℕ) :=
-  [(val% «verify_sub» "kb[2]", 0, 30), (val% «verify_sub» "kb[3]", 0, 30), (val% «verify_sub» "kb[4]", 0, 30),
-    (val% «verify_sub» "kb[5]", 0, 30), (val% «verify_sub» "kb[6]", 0, 30), (val% «verify_sub» "kb[7]", 9, 24),
-    (val% «verify_sub» "tau_keccak_g", 9, 24), (val% «verify_sub» "g_bus_mu", 20, 33), (val% «verify_sub» "g_zc_n", 9, 33),
+  [(val% «verify_sub» "s17#2", 0, 29), (val% «verify_sub» "kb[2]", 0, 30), (val% «verify_sub» "kb[3]", 0, 30), (val% «verify_sub» "kb[4]", 0, 30),
+    (val% «verify_sub» "kb[5]", 0, 30), (val% «verify_sub» "kb[6]", 0, 30), (val% «verify_sub» "kb[7]", 9, 25),
+    (val% «verify_sub» "tau_keccak_g", 9, 25), (val% «verify_sub» "g_bus_mu", 20, 33), (val% «verify_sub» "g_zc_n", 9, 33),
     (val% «verify_sub» "gmv", 20, 30), (val% «verify_sub» "size_sel", 0, 10)]
 
 /-- `verify_sub`'s products naming one of its values: `size_sel = gmv·size_sel~0`. -/

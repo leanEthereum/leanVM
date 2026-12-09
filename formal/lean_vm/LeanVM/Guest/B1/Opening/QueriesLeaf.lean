@@ -210,7 +210,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ}
       intro c hc
       have := hw c (by simpa using hc)
       simp only [List.getElem_map, List.getElem_range] at this
-      rw [this, hK c c.isLt]
+      rw [this, hK c c.isLt]; rfl
     · have h := hA _ (mem_oqLeafT hk (by simp [oqBlockT] : Stmt.atom (.keccak
         (((List.range 9).map fun c ↦ V.n (oqIn s kL (k + 1) c)) ++
           ((List.range 4).map fun c ↦ V.n (oqOut s kL k (9 + c))))
@@ -230,7 +230,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ}
       intro c hc
       have := hw c (by simpa using hc)
       simp only [List.getElem_map, List.getElem_range] at this
-      rw [this, hK c c.isLt]
+      rw [this, hK c c.isLt]; rfl
   -- the true states: block `k - 1`'s Keccak-f; before the last block, its written cells
   let O' : ℕ → Fin 13 → E := fun k c => if k = 0 then 0 else
     cellsOfState (keccakF1600 (stateOfCells (oqLeafI s pk pr kL σ (k - 1)) (Keccak.inLayout (k - 1))))
@@ -319,7 +319,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ}
     (by
       intro k hk
       rw [hB] at hk ⊢
-      exact fun c _ => by simp [O'])
+      exact fun c _ => by simp [O', keccakWrittenCells])
   rw [hB, List.nil_append, List.take_of_length_le (by simp [hcl]), hbytes] at key
   have hlast : ∀ c : Fin 13, c.val < 2 → O' s.B c = σ (.n (oqOut s kL (s.B - 1) c)) := fun c hc => by
     have := hblk (s.B - 1) (by have := hL.B2; omega) c

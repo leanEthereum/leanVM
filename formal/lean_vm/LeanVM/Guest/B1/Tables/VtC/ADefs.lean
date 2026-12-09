@@ -13,6 +13,9 @@ public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Tables.VtC.BAll
 public import LeanVM.Guest.B1.Tables.VtC.SAll
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
+public import LeanVM.Guest.B1.Bits.GrindFwd
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.verify_tables
 
 /-!
 # Strided buffers
@@ -215,7 +218,9 @@ def vtAllocVars : List ℕ :=
   [34, 35, 36, 37] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
     [767, 802, 822] ++ (List.range 3).map (fun b ↦ vtFwW b + 6) ++
     (List.range 51).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
-    (List.range 45).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++ [2316, 2317, 2321, 2337]
+    (List.range 45).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++
+    [val% «verify_tables» "zc_rounds", val% «verify_tables» "zc_cprod", val% «verify_tables» "zc_rk",
+      val% «verify_tables» "zc_peq"]
 
 theorem vtAllocVars_length : vtAllocVars.length = 122 := by decide
 
@@ -252,7 +257,7 @@ noncomputable def args : List E :=
 noncomputable def dimsW : List E := gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)
 
 /-- The stream words. -/
-def curW : List E := H.xs4 ++ H.bcW ++ H.xsR ++ H.evsT.flatten
+def curW : List E := H.xs4 ++ H.bcW ++ [H.nc] ++ H.xsR ++ H.evsT.flatten
 
 /-- The public input's claims' values. -/
 noncomputable def pcW : List E :=
@@ -260,9 +265,9 @@ noncomputable def pcW : List E :=
     multilinearEval [ofK ((digestHalves H.pi).1.limb limb),
       ofK ((digestHalves H.pi).2.limb limb)] [H.rm]
 
-/-- `claim_pool`'s words: the bus's four, slots `4 ..< 157` unwritten by `verify_tables`, the
+/-- `claim_pool`'s words: the bus's four, slots `4 ..< 175` unwritten by `verify_tables`, the
 public input's two. -/
-noncomputable def poolW : List E := H.xs4 ++ List.replicate 153 0 ++ H.pcW
+noncomputable def poolW : List E := H.xs4 ++ List.replicate 171 0 ++ H.pcW
 
 /-- `chi`'s words: the challenges, last first. -/
 noncomputable def chiW : List E := zcChis H.cap0 H.target H.xsR H.n
@@ -293,7 +298,7 @@ noncomputable def ownW : List (List E) :=
       (H.τ (vtPushSel.getD i default).2.2.2.1)) ++
     (List.range 45).map (fun i ↦ offDigits (H.offC.getD i 0)
       (H.τ (vtCountSel.getD i default).2.2.2.1)) ++
-    [(zcRoundsW H.cap0 H.target (ofK (addressOfIndex B.cur) * gen ^ 13 * gen) H.xsR H.n).take 245 ++
+    [(zcRoundsW H.cap0 H.target (ofK (addressOfIndex B.cur) * gen ^ 13 * gen ^ 2) H.xsR H.n).take 245 ++
         List.replicate (245 - 7 * (H.n + 1)) 0,
       (zcCprodW H.cap0 H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
       (zcRkW H.cap0 H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0,
@@ -308,15 +313,15 @@ noncomputable def ownL : TLay := (H.ownB B).zip (H.ownW B)
 
 end VtHonest
 
-/-- **What the oracle answers**: the allocations' pointers, the witnesses, the callees'
-returns. -/
+/-- **What the oracle answers**: the allocations' pointers, the witnesses (the grind's windows of
+its permutation's cell `1` among them), the callees' returns. -/
 structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
   alloc : ∀ j < 122, w (vtAllocVars.getD j 0) = ofK (addressOfIndex ((H.ownB B).getD j 0))
   pads : ∀ t < 6, w (vtPadV t) = paddingWeight (H.point.take (H.τ t)) (vtRw H.rows t) ∧
     w (vtPadV t + 1) = PadLead (H.τ t) (vtRw H.rows t) ∧
     w (vtPadV t + 2) = PadRest (H.τ t) (vtRw H.rows t)
   w700 : w 803 = 0
-  w2544 : w 2240 = gen ^ H.n
+  w2544 : w (val% «verify_tables» "g_zc_n") = gen ^ H.n
   hwI : w 854 = indexMle (H.point.take H.lm) ∧ w 882 = indexMle (H.point.take 19)
   hwF : ∀ b < 3, w (vtFwW b + 10) = blockSel (vtSizesP H.lm H.τ) H.μ b H.point ∧
     w (vtFwW b + 11) = gen ^ H.offP.getD b 0
@@ -337,6 +342,7 @@ structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
       (vtCountSel.getD i default).2.2.2.1) = blockSel (vtSizesC H.τ) H.μ i H.point ∧
     w (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
       gen ^ H.offC.getD i 0
+  hwin : ∀ j ≤ gcW 2, w ((val% «verify_tables» "wins[0]") + j) = gcWin 2 (cellsOfState H.ns false 1) j
 
 end
 end LeanVM.Guest.B1.Tables

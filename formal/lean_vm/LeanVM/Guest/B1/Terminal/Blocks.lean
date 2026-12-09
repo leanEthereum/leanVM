@@ -45,10 +45,10 @@ theorem valOf_eq {p : E} {k : ℕ} {w : E} (h : LoadHolds rd p k w) : valOf rd p
 theorem eq_valOf {p : E} {k : ℕ} {w : E} (h : LoadHolds rd p k w) : w = valOf rd p k :=
   (valOf_eq h).symm
 
-/-- Slot `s`'s eq factor over the six slot coordinates, top bit first. -/
+/-- Slot `s`'s eq factor over the five slot coordinates, top bit first. -/
 def slotProd (s1 s0 : ℕ → E) (s : ℕ) : E :=
   let f := fun k ↦ if s.testBit k then s1 k else s0 k
-  f 5 * f 4 * f 3 * f 2 * f 1 * f 0
+  f 4 * f 3 * f 2 * f 1 * f 0
 
 /-- Claim `j`'s low length over the exponents `e` of `kappa_base`. -/
 def cLow (e : ℕ → ℕ) (j : ℕ) : ℕ := e (claimKappaSrc j) + claimKappaAdj j
@@ -100,14 +100,14 @@ theorem slotPt_load {s k : ℕ} {v : E} (h : LoadHolds rd (σ (.n (slotPt s k)))
 theorem qT_sound {s kr lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^ n)
     (hl : σ (.n lr) = L) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (qT s kr lr r acc) next kret) :
-    σ (.n (r + 16)) = σ (.n acc) + L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) s *
-      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV 4)) ∧ σ (.n (r + 17)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
+    σ (.n (r + 14)) = σ (.n acc) + L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) s *
+      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV 4)) ∧ σ (.n (r + 15)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
   simp only [qT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨l0, l1, e2, l3, e4, l5, e6, l7, e8, l9, e10, e11, l12, e13, e14, e15, e16, e17, hn⟩ := h
-  rw [e11, hkr, loadHolds_mul_gen_pow, Nat.add_zero] at l12
-  refine ⟨?_, by rw [e17, hl], hn⟩
-  rw [e16, e15, e14, e13, e10, e8, e6, e4, e2, hl, valOf_eq l12, slotPt_load l0, slotPt_load l1,
-    slotPt_load l3, slotPt_load l5, slotPt_load l7, slotPt_load l9]
+  obtain ⟨l0, l1, e2, l3, e4, l5, e6, l7, e8, e9, l10, e11, e12, e13, e14, e15, hn⟩ := h
+  rw [e9, hkr, loadHolds_mul_gen_pow, Nat.add_zero] at l10
+  refine ⟨?_, by rw [e15, hl], hn⟩
+  rw [e14, e13, e12, e11, e8, e6, e4, e2, hl, valOf_eq l10, slotPt_load l0, slotPt_load l1,
+    slotPt_load l3, slotPt_load l5, slotPt_load l7]
   rfl
 
 theorem pT_sound {sel lr r acc : ℕ} {L : E} (hl : σ (.n lr) = L) {next : Prop}

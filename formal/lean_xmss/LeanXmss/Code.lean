@@ -8,9 +8,9 @@ public import Common.Codeword
 /-!
 # The codewords
 
-A digest is a codeword when its `v = 64` base-4 digits, all of its bits, sum to `T = 133`. Its
+A digest is a codeword when its `v = 72` base-4 digits, all of its bits, sum to `T = 147`. Its
 digits determine it (`eq_of_encoding_eq`), so codewords and digit words of sum `T` are in bijection,
-and there are `[z^133](1 + z + z^2 + z^3)^64` of them (`codeCount_target`, a digit of a power by
+and there are `[z^147](1 + z + z^2 + z^3)^72` of them (`codeCount_target`, a digit of a power by
 `Common.Codeword.codeCount_eq_digit`).
 -/
 
@@ -22,9 +22,9 @@ open HashSig Common.Codeword
 
 theorem weight_eq : (∑ d : WinternitzDigit, base ^ d.val) = (base ^ 4 - 1) / (base - 1) := by decide
 
-/-- `[z^133](1 + z + z^2 + z^3)^64`. -/
+/-- `[z^147](1 + z + z^2 + z^3)^72`. -/
 theorem codeCount_target :
-    codeCount chainLength chainCount targetSum = 2431602111493789746437827710854208 := by
+    codeCount chainLength chainCount targetSum = 171599407929672932648141304823101934536 := by
   rw [codeCount_eq_digit (by decide) _ (by decide), weight_eq]
   decide
 
@@ -43,7 +43,7 @@ theorem wordDigit_lt (x : Encoding) (j : Nat) : wordDigit x j < 4 := by
 /-- `Σ_j x_j 4^j`. -/
 def packNat (x : Encoding) : Nat := ∑ j ∈ range chainCount, wordDigit x j * 4 ^ j
 
-theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 :=
+theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 144 :=
   sum_digits_lt 4 (by decide) (wordDigit x) (wordDigit_lt x) chainCount
 
 /-- The digest of a word. -/
@@ -62,7 +62,7 @@ theorem pack_encoding (d : Digest) : pack (digestDigits d) = d := by
   rw [toNat_pack]
   have hlt : d.toNat < 4 ^ chainCount := by
     have := d.isLt
-    simpa [digestBits, chainCount, show (4 : Nat) ^ 64 = 2 ^ 128 by norm_num] using this
+    simpa [digestBits, chainCount, show (4 : Nat) ^ 72 = 2 ^ 144 by norm_num] using this
   rw [← sum_digits_eq 4 (by decide) chainCount d.toNat hlt, packNat]
   apply Finset.sum_congr rfl
   intro j hj

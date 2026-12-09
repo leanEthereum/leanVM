@@ -4,7 +4,7 @@ use crate::field::E;
 
 pub const STATE_LANES: usize = 25;
 /// The sponge rate in bytes.
-const RATE: usize = 136;
+pub const RATE: usize = 136;
 pub const ROUNDS: usize = 24;
 
 pub const KECCAK_RC: [u64; ROUNDS] = [

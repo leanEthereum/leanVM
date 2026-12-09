@@ -1,9 +1,9 @@
 /-
   LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
 
-  The honest run of the Keccak phase of the verifier program: the check on the output lanes'
+  The honest run of the Keccak phase of the verifier program: the check on the output words'
   claims passes, and the Keccak reduction, run by its honest prover on the honest stack's
-  `q_keccak`, returns true claims on `q_keccak` and its true slices.
+  `q_keccak`, returns its true slices.
 -/
 
 module
@@ -18,27 +18,19 @@ public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 /-!
 # Completeness of the Keccak phase
 
-Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs` at leanVM
-`40f877dc`): the claims on the 25 output lanes of `KECCAK` leave
-the batch, the program checks that they are the 25 lanes in order at one point, and they become
-the claim of the Keccak reduction (`verifyKeccak`), whose column claims on `q_keccak` join the
-batch and whose point and slices go to ring switching.
+Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs`): the claims on the 79
+output words of `KECCAK` leave the batch, the program checks that they are the 79 words in order at
+one point, and they become the claim of the Keccak reduction (`verifyKeccak`), whose point and
+slices go to ring switching.
 
-Against the honest prover the claims on the output lanes are the table phase's honest claims
-(`honestLanes`, from `follows_tablePhase`): the bus and the public input claim no output lane
-(`lanesOf_honest`). So the check passes (`lanesOk_honestLanes`), and on the honest stack:
-
-* the output lanes' claims are the reduction's `outClaimsTrueMid` (`outClaimsTrueMid_honest`):
-  an output lane is derived, the second segment of the committed middle state
-  (`Front.laneHolds_iff`);
-* the middle state agrees with twelve rounds of the input at the lanes' point
-  (`midAgree_honest`): the honest stack satisfies the instance's Keccak predicate (`M3Holds`), and
-  `Front.auxAt_iff_midAgree` reads it at any point;
-* the reduction's column claims (`colTrue`) are true claims on `QKECCAK`
-  (`trueClaim_of_colTrue`).
+Against the honest prover the claims on the output words are the table phase's honest claims
+(`honestLanes`, from `follows_tablePhase`): the bus and the public input claim no output word
+(`lanesOf_honest`). So the check passes (`lanesOk_honestLanes`), and on the honest stack the output
+words' claims are the reduction's `outClaimsTrue` (`outClaimsTrue_honest`): an output word is
+derived, a word of Keccak-f[1600] of the committed input (`Front.wordHolds_iff`).
 
 `follows_keccakPhase`: the honest prover (`hKeccakPhase`) follows `keccakPhase`, and the claims
-it returns are true claims on no output lane, its slices the true slices of `q_keccak`. The
+it returns are true claims on no output word, its slices the true slices of `q_keccak`. The
 honest stack is read on the verifier's layout by `fromI` (`toI_fromI`).
 -/
 
@@ -160,61 +152,31 @@ theorem qkOf_fromI : qkOf (verifierLayout prog s) (fromI prog s q) = qkH prog s 
 
 /-! ## The reduction's statement on the honest stack -/
 
-/-- **The honest output lanes' claims are the reduction's output claims.** -/
-theorem outClaimsTrueMid_honest (z : Vector E (s.τ 5)) :
-    outClaimsTrueMid (s.τ 5) (qkH prog s q) z.toList
-      ((honestLanes prog s q z).map (·.value)) := by
-  intro l hl
-  have hget : ((honestLanes prog s q z).map (·.value)).getD l 0 =
-      colEval prog s q (outCol ⟨l, hl⟩) z := by
-    simp [honestLanes, List.getD_eq_getElem?_getD, hl]
+/-- **The honest output words' claims are the reduction's output claims.** -/
+theorem outClaimsTrue_honest (z : Vector E (s.τ 5)) :
+    outClaimsTrue (s.τ 5) (qkH prog s q) z.toList ((honestLanes prog s q z).map (·.value)) := by
+  intro w hw
+  have hget : ((honestLanes prog s q z).map (·.value)).getD w 0 =
+      colEval prog s q (outCol ⟨w, hw⟩) z := by
+    have hw' : w < 79 := hw
+    simp [honestLanes, List.getD_eq_getElem?_getD, hw']
   rw [hget]
-  have hw : WireHolds prog s ⟨refCol (outCol ⟨l, hl⟩), z.toList,
-      colEval prog s q (outCol ⟨l, hl⟩) z⟩ (fromI prog s q) := by
-    refine (wireHolds_iff prog s (outCol ⟨l, hl⟩) z _ (fromI prog s q)).mpr ?_
+  have hwire : WireHolds prog s ⟨refCol (outCol ⟨w, hw⟩), z.toList,
+      colEval prog s q (outCol ⟨w, hw⟩) z⟩ (fromI prog s q) := by
+    refine (wireHolds_iff prog s (outCol ⟨w, hw⟩) z _ (fromI prog s q)).mpr ?_
     rw [toI_fromI]
     rfl
-  rw [refCol_outCol] at hw
-  have h := (laneHolds_iff prog s (fromI prog s q) ⟨l, hl⟩ z.toList (by simp) _).mp hw
+  rw [refCol_outCol] at hwire
+  have h := (wordHolds_iff prog s (fromI prog s q) ⟨w, hw⟩ z.toList (by simp) _).mp hwire
   rwa [qkOf_fromI] at h
 
-/-- **On a stack satisfying `M3Holds`, the middle state agrees** with twelve rounds of the input,
-at every point of the `KECCAK` table's coordinates. -/
-theorem midAgree_honest {input : PublicInput} (hq : M3Holds (inst prog s) input q)
-    (z : Vector E (s.τ 5)) : midAgree (s.τ 5) (qkH prog s q) z.toList := by
-  have hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
-    (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
-  have h := (auxAt_iff_midAgree prog s (fromI prog s q) z.toList (by simp) hτ).mp
-    (by rw [toI_fromI]; exact (leanIsaInstance prog s).auxAt_of_aux hq.2.2.2.2 _)
-  rwa [qkOf_fromI, List.take_of_length_le (by simp)] at h
+/-! ## The claims on the output words -/
 
-/-- **A true claim of the reduction on `q_keccak` is a true claim** on `QKECCAK`. -/
-theorem trueClaim_of_colTrue {c : Verifier.ColumnClaim} (hc : colTrue (s.τ 5) (qkH prog s q) c) :
-    TrueClaim prog s q c := by
-  obtain ⟨col, pt, v⟩ := c
-  obtain ⟨hcol, hlen, hv⟩ := hc
-  simp only at hcol hlen hv
-  subst hcol
-  let z : Vector E (s.τ 5 + 6) := ⟨pt.toArray, by simpa using hlen⟩
-  refine ⟨keccakCol, z, ?_⟩
-  have hz : z.toList = pt := by simp [z]
-  have heval : colEval prog s q keccakCol z = v := by
-    refine (eval₂Mle_eq_sum_eqAt _ z).trans ?_
-    rw [hz, hv]
-    refine Finset.sum_congr rfl fun n hn ↦ ?_
-    have h := keccakCol_getD prog s (fromI prog s q) (Finset.mem_range.1 hn)
-    rw [toI_fromI, qkOf_fromI] at h
-    exact congrArg (fun x ↦ eqAt pt n * ofK x) h
-  rw [heval, refCol_keccakCol]
-  exact congrArg (fun p ↦ (⟨qkeccak, p, v⟩ : Verifier.ColumnClaim)) hz.symm
-
-/-! ## The claims on the output lanes -/
-
-/-- The honest lanes' columns are the output lanes', in order. -/
+/-- The honest words' columns are the output words', in order. -/
 theorem honestLanes_columns (z : Vector E (s.τ 5)) :
     (honestLanes prog s q z).map (·.column) = keccakOutputColumns := by
   rw [keccakOutputColumns_eq, honestLanes, List.map_map]
-  show (List.finRange 25).map (fun l : Fin 25 ↦ 106 + l.val) = _
+  show (List.finRange 79).map (fun w : Fin 79 ↦ 116 + w.val) = _
   decide +kernel
 
 /-- **The check on the honest lanes passes.** -/
@@ -223,10 +185,10 @@ theorem lanesOk_honestLanes (z : Vector E (s.τ 5)) {claims : List Verifier.Colu
   refine ⟨by rw [hl, honestLanes_columns], fun c hc ↦ ?_⟩
   rw [hl] at hc ⊢
   obtain ⟨l, -, rfl⟩ := List.mem_map.mp hc
-  have h0 : (List.finRange 25).head? = some 0 := rfl
+  have h0 : (List.finRange 79).head? = some 0 := rfl
   simp [honestLanes, h0]
 
-/-- Claims on columns below `6` hold no output lane. -/
+/-- Claims on columns below `6` hold no output word. -/
 theorem filter_out_of_lt {l : List Verifier.ColumnClaim} (h : ∀ c ∈ l, c.column < 6) :
     l.filter (fun c ↦ c.column ∈ keccakOutputColumns) = [] := by
   refine List.filter_eq_nil_iff.mpr fun c hc ↦ ?_
@@ -248,70 +210,53 @@ theorem lanesOf_honest {bc tc pc : List Verifier.ColumnClaim} (hb : ∀ c ∈ bc
 /-! ## The phase -/
 
 /-- **The honest prover of the Keccak phase**: nothing for the check, then the reduction's honest
-prover on the honest stack's `q_keccak` at the lanes' point and values; it returns what the
+prover on the honest stack's `q_keccak` at the words' point and values; it returns what the
 program returns. -/
 noncomputable def hKeccakPhase (claims : List Verifier.ColumnClaim) :
     Script (List Verifier.ColumnClaim × List E × List E) :=
   (Script.ret ()).bind fun _ ↦
     (hKeccak (s.τ 5 - 4) (qkH prog s q) ((lanesOf claims).headD default).point
         ((lanesOf claims).map (·.value))).bind fun r ↦
-      Script.ret (claims.filter (fun c ↦ c.column ∉ keccakOutputColumns) ++ r.1, r.2.1, r.2.2)
+      Script.ret (claims.filter (fun c ↦ c.column ∉ keccakOutputColumns), r.1, r.2)
 
-/-- **Completeness of the Keccak phase.** On a stack satisfying `M3Holds`, from true claims whose
-output lanes are the honest table lanes, the honest prover follows `keccakPhase` at the verifier's
-layout: the check passes, the claims returned are true and on no output lane, and the slices are
-the true slices of the honest stack's `q_keccak`. -/
-theorem follows_keccakPhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
-    {claims : List Verifier.ColumnClaim} (htrue : TrueClaims prog s q claims)
-    (z : Vector E (s.τ 5)) (hl : lanesOf claims = honestLanes prog s q z) (cs : Commits) :
+/-- **Completeness of the Keccak phase.** From true claims whose output words are the honest table
+words, the honest prover follows `keccakPhase`: the check passes, the claims returned are true and
+on no output word, and the slices are the true slices of the honest stack's `q_keccak`. -/
+theorem follows_keccakPhase {claims : List Verifier.ColumnClaim}
+    (htrue : TrueClaims prog s q claims) (z : Vector E (s.τ 5))
+    (hl : lanesOf claims = honestLanes prog s q z) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧
         (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakOutputColumns) ∧
-        slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length + 1)
-      (hKeccakPhase prog s q claims) (keccakPhaseClaims (verifierLayout prog s) claims) cs := by
+        slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length)
+      (hKeccakPhase prog s q claims) (keccakPhaseClaims claims) cs := by
   have hP : s.τ 5 - 4 + 4 = s.τ 5 := by
     have := s.minSteps_le
     simp only [keccakMinStepsLog] at this
     omega
   have hok := lanesOk_honestLanes prog s q z hl
   have hinst : ((lanesOf claims).headD default).point = z.toList := by
-    have h0 : (List.finRange 25).head? = some 0 := rfl
+    have h0 : (List.finRange 79).head? = some 0 := rfl
     rw [hl]; simp [honestLanes, h0]
   have hout : (lanesOf claims).map (·.value) = (honestLanes prog s q z).map (·.value) := by
     rw [hl]
-  rw [keccakPhase_eq, tableLogHeights_keccak]
+  rw [keccakPhase_eq]
   unfold hKeccakPhase
   refine Follows.bind (fun cs₁ _ _ h₁ ↦ ?_) _ _ _
     (Follows.ret_require (R := fun cs' _ _ ↦ cs' = cs) hok rfl)
   subst h₁
-  have e : verifyKeccak (s.τ 5) ((lanesOf claims).headD default).point
-      ((lanesOf claims).map (·.value)) = verifyKeccak (s.τ 5 - 4 + 4)
-        ((lanesOf claims).headD default).point ((lanesOf claims).map (·.value)) := by
-    rw [hP]
-  rw [e]
   have hi : ((lanesOf claims).headD default).point.length = s.τ 5 - 4 + 4 := by
     rw [hinst, hP]; simp
-  have ho : ((lanesOf claims).map (·.value)).length = 25 := by
-    rw [hout]; simp [honestLanes]
-  have hmid : outClaimsTrueMid (s.τ 5 - 4 + 4) (qkH prog s q) ((lanesOf claims).headD default).point
+  have ho : ((lanesOf claims).map (·.value)).length = keccakOutputWords := by
+    rw [hout]; simp [honestLanes]; rfl
+  have htr : outClaimsTrue (s.τ 5 - 4 + 4) (qkH prog s q) ((lanesOf claims).headD default).point
       ((lanesOf claims).map (·.value)) := by
-    rw [hP, hinst, hout]; exact outClaimsTrueMid_honest prog s q z
-  have hagree : midAgree (s.τ 5 - 4 + 4) (qkH prog s q) ((lanesOf claims).headD default).point := by
-    rw [hP, hinst]; exact midAgree_honest prog s q hq z
+    rw [hP, hinst, hout]; exact outClaimsTrue_honest prog s q z
   refine Follows.bind (fun cs₂ a b h₂ ↦ ?_) _ _ _
-    (follows_keccak (s.τ 5 - 4) (qkH prog s q) hi ho hmid hagree cs₁)
-  obtain ⟨rfl, rfl, hcol, hsl, hlen1⟩ := h₂
-  refine ⟨rfl, rfl, fun c hc ↦ ?_, by rw [hP] at hsl; exact hsl, ?_⟩
-  swap
-  · rw [List.length_append, hlen1]
-    exact Nat.add_le_add_right (List.length_filter_le _ _) 1
-  rcases List.mem_append.mp hc with hc | hc
-  · obtain ⟨hmem, hnot⟩ := List.mem_filter.mp hc
-    exact ⟨htrue c hmem, by simpa using hnot⟩
-  · have hct := hcol c hc
-    rw [hP] at hct
-    refine ⟨trueClaim_of_colTrue prog s q hct, ?_⟩
-    rw [hct.1]
-    decide +kernel
+    (follows_keccak (s.τ 5 - 4) (qkH prog s q) hi ho htr cs₁)
+  obtain ⟨rfl, rfl, hsl⟩ := h₂
+  refine ⟨rfl, rfl, fun c hc ↦ ?_, by rw [hP] at hsl; exact hsl, List.length_filter_le _ _⟩
+  obtain ⟨hmem, hnot⟩ := List.mem_filter.mp hc
+  exact ⟨htrue c hmem, by simpa using hnot⟩
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

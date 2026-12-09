@@ -30,7 +30,7 @@ structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : P
     (witness.children.map fun child ↦
       child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ≤ 2 ^ 17
   atMost2048Xmss : witness.xmssSignatures.length ≤ 2048
-  atMost512Sphincs : witness.sphincsSignatures.length ≤ 512
+  atMost256Sphincs : witness.sphincsSignatures.length ≤ 256
 
 /-! ## The guest program's completeness -/
 

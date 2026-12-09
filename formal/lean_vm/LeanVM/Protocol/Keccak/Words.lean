@@ -65,6 +65,15 @@ theorem ofK_ofLane (w : UInt64) :
   refine Finset.sum_congr rfl fun z _ ↦ ?_
   cases w.toBitVec.getLsbD z <;> simp [eOfNat, bitE]
 
+/-- A number's low `64` bits as a word in `E`: its bits times `K(1 << z)`. -/
+theorem ofK_ofBits (n : ℕ) :
+    ofK (K.ofBits n) = ∑ z ∈ range 64, bitE (n.testBit z) * eOfNat (2 ^ z) := by
+  rw [show K.ofBits n = K.ofBitVec (BitVec.ofNat 64 n) from rfl, word_eq_sum,
+    show ofK = algebraMap K E from rfl, map_sum]
+  refine Finset.sum_congr rfl fun z hz ↦ ?_
+  rw [BitVec.getLsbD_ofNat, decide_eq_true (Finset.mem_range.1 hz), Bool.true_and]
+  cases n.testBit z <;> simp [eOfNat, bitE]
+
 theorem eOfNat_one : eOfNat 1 = 1 := by
   rw [eOfNat, show K.ofBits 1 = 1 from rfl, show ofK = algebraMap K E from rfl, map_one]
 

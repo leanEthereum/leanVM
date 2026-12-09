@@ -25,22 +25,10 @@ pub struct Program {
 
 /// # Panics
 ///
-/// If the bytecode is not a power of two long, or longer than `2^MAX_LOG_BYTECODE`.
+/// If the program is no program the verifier accepts ([`Program::new`]).
 impl From<CompiledProgram> for Program {
     fn from(compiled: CompiledProgram) -> Self {
-        let n = compiled.prog.len();
-        assert!(n.is_power_of_two(), "the bytecode must be a power of two long, not {n}");
-        let mut stacked = vec![0; n << BUS_BITS];
-        for (pc, op) in compiled.prog.iter().enumerate() {
-            for (i, word) in encode(op).into_iter().enumerate() {
-                stacked[(OPCODE_SLOT + i) * n + pc] = word;
-            }
-        }
-        Self {
-            compiled,
-            bytecode: verifier::Bytecode::new(&stacked).expect("encode gives the encoding of a program"),
-            stacked_bytecode: stacked,
-        }
+        Self::new(compiled).expect("a program the verifier accepts")
     }
 }
 
@@ -53,6 +41,24 @@ impl Deref for Program {
 }
 
 impl Program {
+    /// The program, or why the verifier would refuse its bytecode: one not a power of two long, longer than
+    /// `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags combine as no bytecode word may.
+    pub fn new(compiled: CompiledProgram) -> Result<Self, verifier::VerifierError> {
+        let n = compiled.prog.len();
+        let mut stacked = vec![0; n << BUS_BITS];
+        for (pc, op) in compiled.prog.iter().enumerate() {
+            let tuple = encode(op).ok_or(verifier::VerifierError::BytecodeShape)?;
+            for (i, word) in tuple.into_iter().enumerate() {
+                stacked[(OPCODE_SLOT + i) * n + pc] = word;
+            }
+        }
+        Ok(Self {
+            compiled,
+            bytecode: verifier::Bytecode::new(&stacked)?,
+            stacked_bytecode: stacked,
+        })
+    }
+
     /// The stacked bytecode (§sec:e2e-bc).
     pub fn stacked_bytecode(&self) -> &[u64] {
         &self.stacked_bytecode
@@ -65,8 +71,9 @@ impl Program {
 }
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
-/// `SET` immediate as its two limbs and the flags as 0 or 1. Unused slots are zero.
-fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
+/// `SET` immediate as its two limbs, a `DEREF`'s flags as 0 or 1 and a `KECCAK`'s as the bits of one word
+/// (`verifier::layout::KECCAK_FLAG_*`), then its immediate. Unused slots are zero. `None` for flags no word encodes.
+fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
     let flag = u64::from;
     let mut tuple = [0; 1 + BYTECODE_OPERANDS];
     let mut put = |opcode: usize, offsets: &[u32], words: &[u64]| {
@@ -82,24 +89,20 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
         Op::Deref { o1, o2, o3, mode } => put(OP_DEREF, &[o1, o2, o3], &[flag(mode.f_pc()), flag(mode.f_fp())]),
         Op::Jump { oc, od, of } => put(OP_JUMP, &[oc, od, of], &[]),
         Op::Keccak {
-            m: [m0, m1, m2, m3],
-            tail,
+            m: [m0, m1, m2, m3, m4, m5],
+            run,
             b8,
-            cap,
+            tok,
             out,
-            in_odd,
-            out_odd,
-            out_cells,
-        } => {
-            let (out_two, out_all) = out_cells.flags();
-            put(
-                OP_KECCAK,
-                &[m0, m1, m2, m3, tail, b8, cap, out],
-                &[in_odd, out_odd, out_two, out_all].map(flag),
-            )
-        }
+            imm,
+            flags,
+        } => put(
+            OP_KECCAK,
+            &[m0, m1, m2, m3, m4, m5, run, b8, tok, out],
+            &[flags.word()?, imm],
+        ),
     }
-    tuple
+    Some(tuple)
 }
 
 /// `g^e`, the word of `K`, from two tables of `2^16` powers built once, `e = hi 2^16 + lo`: one load, or two and a
@@ -134,5 +137,28 @@ mod tests {
         for e in [0, 1, 63, 64, (1 << 16) - 1, 1 << 16, (1 << 16) + 1, 1 << 28, u32::MAX] {
             assert_eq!(E::from(K(g_pow(e))), gpow(u64::from(e)), "g^{e}");
         }
+    }
+
+    /// A shift or a stream write past 7, and `kp` on a continued row, encode no word.
+    #[test]
+    fn invalid_keccak_flags_have_no_word() {
+        use crate::KeccakFlags;
+        let odd = KeccakFlags {
+            in_odd: true,
+            ..KeccakFlags::default()
+        };
+        let kp = KeccakFlags { kp: true, ..odd };
+        assert_eq!(kp.word(), Some(0x81));
+        assert_eq!(KeccakFlags { cont: true, ..kp }.word(), None);
+        let node = KeccakFlags { node_l: true, ..odd };
+        assert!(KeccakFlags { shift: Some(7), ..node }.word().is_some());
+        assert_eq!(KeccakFlags { shift: Some(9), ..node }.word(), None);
+        let write = KeccakFlags {
+            w0: true,
+            w1: true,
+            ..odd
+        };
+        assert!(KeccakFlags { sw: Some(7), ..write }.word().is_some());
+        assert_eq!(KeccakFlags { sw: Some(8), ..write }.word(), None);
     }
 }

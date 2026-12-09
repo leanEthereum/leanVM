@@ -101,6 +101,10 @@ theorem atom_congr {σ σ' : Val} (a : Atom) (h : ∀ v ∈ a.vals, σ v = σ' v
       simp only [Atom.vals, List.mem_append] at h
       simp only [Atom.Holds]
       rw [map_congr (fun v hv => h v (Or.inl hv)), map_congr (fun v hv => h v (Or.inr hv))]
+  | keccakMode ins outs mode =>
+      simp only [Atom.vals, List.mem_append] at h
+      simp only [Atom.Holds]
+      rw [map_congr (fun v hv => h v (Or.inl hv)), map_congr (fun v hv => h v (Or.inr hv))]
   | _ => simp only [Atom.vals, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
       forall_eq] at h; simp only [Atom.Holds, h]
 

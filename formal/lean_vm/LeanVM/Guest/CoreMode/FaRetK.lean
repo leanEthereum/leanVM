@@ -194,7 +194,7 @@ code's chunks by the kernel's step (`FK.passK`, `retRunC_eq`). -/
 def isRetJ (ins : OffsetInstruction) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ false) (fun _ _ _ ↦ false)
     (fun _ _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ od of ↦ Nat.beq od 0 && Nat.beq of 1)
-    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ false)
+    (fun _ _ _ _ _ _ _ _ _ ↦ false)
 
 /-- The state at offset `i` that `retSt` reads, from the live path and pending groups before it. -/
 noncomputable def retStAt (Fn : FFun) (i : ℕ) (cur : Option FSt) (pend : FPend) : Option FSt :=

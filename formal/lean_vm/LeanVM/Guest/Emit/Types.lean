@@ -62,7 +62,7 @@ inductive EInstr where
   (`LOp::Slot`). -/
   | slot (x first dst : ℕ)
   | jump (oc od of : ℕ)
-  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
+  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (mode : KeccakMode)
   /-- Matches no instruction: an inconsistent choice, the test numbered `why` (`Emit.lean`). -/
   | fail (why : ℕ)
 

@@ -3,7 +3,7 @@
 use crate::field::E;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
-    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
+    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow, sent,
 };
 use crate::multilinear::{
     Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
@@ -258,10 +258,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
 
-/// A table sumcheck round is degree three and grinds for it. A challenge that is also a coordinate of the KECCAK
-/// table's point, at which the Keccak reduction pins the committed middle states, adds one: four, as many bits.
-const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
-
 pub fn table_sumcheck(
     tables: &[Table],
     table_log_heights: &[usize],
@@ -285,7 +281,18 @@ pub fn table_sumcheck(
 
     let mut rows = Vec::with_capacity(tables.len());
     for (table, &height) in tables.iter().zip(table_log_heights) {
-        rows.push((point[..height].to_vec(), transcript.next_scalars(table.width())?));
+        let point = point[..height].to_vec();
+        // Every column's evaluation is the prover's, but KECCAK's `idx`, the row index, which is the verifier's.
+        let values = (0..table.width())
+            .map(|local| {
+                if sent(table.opcode, local) {
+                    transcript.next_scalar()
+                } else {
+                    Ok(index_mle(&point))
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.push((point, values));
     }
     if transcript.checked() {
         let mut terminal = E::ZERO;

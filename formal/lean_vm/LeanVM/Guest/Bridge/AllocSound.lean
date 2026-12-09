@@ -220,11 +220,11 @@ theorem allocShape_walk : ∀ (ss : List Stmt), allocShape ss = true → ∀ es,
       exact shape_step hs.1.1 hs.1.2 (allocShape_walk ss hs.2) es h
 
 theorem allocDst_of {e : Ev} : e.allocDst? = (Ev.allocH? e).map allocDstOf := by
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
     rfl
 
 theorem alloc_of {e : Ev} : e.alloc? σ = (Ev.allocH? e).map (allocSizeOf σ) := by
-  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
+  rcases e with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;>
     rfl
 
 /-- **The `HeapBuf` pointers of a path of a body of `allocShape`**: its top-level atoms'. -/

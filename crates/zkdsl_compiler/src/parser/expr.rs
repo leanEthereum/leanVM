@@ -150,7 +150,12 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
                         if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                             return Err(format!("invalid keyword argument `{key}`"));
                         }
-                        Ok(Expr::Call(format!("__kw_{key}"), vec![parse_expr(value)?]))
+                        // A string literal is a stream name: `free="name"`.
+                        let value = match string_lit(value) {
+                            Some(_) => Expr::Str(super::stream_name(value.trim())?),
+                            None => parse_expr(value)?,
+                        };
+                        Ok(Expr::Call(format!("__kw_{key}"), vec![value]))
                     } else {
                         parse_expr(a)
                     }

@@ -258,7 +258,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp iv s w).a77 = gen ^ mfB fs fp iv s w 0 := rfl
   have hn' : (hm fs fp iv s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp iv s w).xd = claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss := rfl
+  have hd : (hm fs fp iv s w).xd = claimListDigest xmssClaimValues s.claims.xmss := rfl
   unfold MainGoalClXTB clHonest
   rw [ha, hn', hd, xmssList_cells]
   exact key.lowMono (by norm_num)
@@ -294,7 +294,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp iv s w).a80 = gen ^ mfB fs fp iv s w 1 := rfl
   have hn' : (hm fs fp iv s w).nls = s.claims.sphincs.length := rfl
-  have hd : (hm fs fp iv s w).sd = claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs := rfl
+  have hd : (hm fs fp iv s w).sd = claimListDigest sphincsClaimValues s.claims.sphincs := rfl
   unfold MainGoalClSTB clHonest
   rw [ha, hn', hd, sphincsList_cells]
   exact key.lowMono (by norm_num)

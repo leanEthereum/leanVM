@@ -12,7 +12,7 @@
 //! - [`keccak`]: the `KECCAK` steps, by the Keccak reduction over the same commitment;
 //! - and opens every claim in one stacked WHIR ([`pcs`]).
 //!
-//! [`tables`] declares the six instruction tables, [`cpu`] the whole program's layout, execution and witness.
+//! [`tables`] declares the instruction tables, [`cpu`] the whole program's layout, execution and witness.
 
 pub mod constraints;
 pub mod cpu;
@@ -22,6 +22,7 @@ pub mod keccak;
 pub mod leaf;
 pub mod pcs;
 mod prover;
+mod shift;
 pub mod tables;
 mod witness;
 

@@ -312,8 +312,8 @@ theorem noCommit_keccakPackRounds : ∀ (rs : List E) (value : E),
     refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
     exact NoCommit.bind (noCommit_keccakPackRounds rs _) fun _ ↦ noCommit_ret _
 
-theorem noCommit_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
-    NoCommit (verifyKeccakLayer logSteps step claim) := by
+theorem noCommit_verifyKeccakLayer (step : ℕ) (claim : KeccakClaim) :
+    NoCommit (verifyKeccakLayer step claim) := by
   rw [verifyKeccakLayer_packed]
   unfold verifyKeccakLayerPacked
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
@@ -329,61 +329,34 @@ theorem noCommit_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   exact noCommit_ret _
 
-theorem noCommit_keccakLayers (logSteps : ℕ) (steps : List ℕ) :
-    ∀ claim : KeccakClaim, NoCommit (keccakLayers logSteps steps claim) := by
+theorem noCommit_keccakLayers (steps : List ℕ) :
+    ∀ claim : KeccakClaim, NoCommit (keccakLayers steps claim) := by
   induction steps with
   | nil => intro _; exact noCommit_ret _
   | cons step steps ih =>
     intro claim
     unfold keccakLayers
     simp only [VerifierProgram.bind_eq]
-    exact NoCommit.bind (noCommit_verifyKeccakLayer logSteps step claim) fun _ ↦ ih _
+    exact NoCommit.bind (noCommit_verifyKeccakLayer step claim) fun _ ↦ ih _
 
-theorem noCommit_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
-    NoCommit (keccakOpen logSteps claim first count value) := by
-  unfold keccakOpen
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ noCommit_ret _
-
-/-- The search `nc` with the recursive phases. -/
-macro "nck" : tactic => `(tactic| repeat' (first
-    | with_reducible exact noCommit_ret _
-    | with_reducible exact noCommit_readE
-    | with_reducible exact noCommit_sampleE
-    | with_reducible exact noCommit_grind _
-    | with_reducible exact noCommit_readN _
-    | with_reducible exact noCommit_sampleN _
-    | with_reducible exact noCommit_require _
-    | with_reducible exact noCommit_sumcheck _ _ _
-    | with_reducible exact noCommit_keccakOpen _ _ _ _ _
-    | with_reducible (refine NoCommit.bind (noCommit_keccakOpen _ _ _ _ _) fun _ ↦ ?_)
-    | with_reducible (refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_)
-    | with_reducible (refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_)
-    | with_reducible (refine NoCommit.bind noCommit_readE fun _ ↦ ?_)
-    | with_reducible (refine NoCommit.bind (noCommit_require _) fun _ ↦ ?_)
-    | with_reducible (refine NoCommit.bind (noCommit_ret _) fun _ ↦ ?_)
-    | split
-    | (intro _)))
-
-theorem noCommit_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    NoCommit (verifyKeccak logSteps inst output) := by
+theorem noCommit_verifyKeccak (inst output : List E) : NoCommit (verifyKeccak inst output) := by
   unfold verifyKeccak
-  generalize List.range keccakDepth = steps
+  generalize List.range 24 = steps
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sampleN _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_sampleN _) fun _ ↦ ?_
-  refine NoCommit.bind noCommit_readE fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_keccakLayers logSteps steps _) fun _ ↦ ?_
-  nck
+  refine NoCommit.bind (noCommit_keccakLayers steps _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
+  exact NoCommit.bind (noCommit_require _) fun _ ↦ noCommit_ret _
 
-theorem noCommit_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
-    NoCommit (keccakPhaseClaims layout claims) := by
+theorem noCommit_keccakPhaseClaims (claims : List ColumnClaim) :
+    NoCommit (keccakPhaseClaims claims) := by
   unfold keccakPhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_require _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_verifyKeccak _ _ _) fun _ ↦ ?_
-  nc
+  exact NoCommit.bind (noCommit_verifyKeccak _ _) fun _ ↦ noCommit_ret _
 
 theorem noCommit_ringSwitch (point s : List E) : NoCommit (ringSwitch point s) := by
   unfold ringSwitch
@@ -427,7 +400,7 @@ def flatPre (bytecode : List K) (pi : Digest256) :
   (busChallenges (busDepth ls.1)).bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
-  (keccakPhaseClaims ls.1 bc.2).bind fun kc ↦
+  (keccakPhaseClaims bc.2).bind fun kc ↦
   (ringSwitch kc.2.1 kc.2.2).bind fun rs ↦
   VerifierProgram.ret ((ls.1, ls.2, stackClaims ls.1 kc.1 rs.1 rs.2 ood), bc.1)
 

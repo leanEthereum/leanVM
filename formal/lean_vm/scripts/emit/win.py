@@ -31,7 +31,7 @@ CHUNK = 2048
 # a module checks its windows one after another, so its memory is its largest window's
 PER_MODULE = 12000
 # the functions longer than `packs.MAX_FN` that are checked by windows
-WINDOWED = ('sp_wots', 'main_loop2')
+WINDOWED = ('sp_wots', 'main_loop2', 'verify_sig_lean_sphincs')
 
 
 def windowed(prog, k, max_fn):
@@ -69,10 +69,20 @@ def instr(i):
     if k == 'slot':
         return '(.slot %d %d %d)' % i[1:]
     if k == 'keccak':
-        return '(.keccak %s %s %s %s)' % (' '.join(str(x) for x in i[1:9]), bool_(i[9]), bool_(i[10]), OUTS[i[11]])
+        return '(.keccak %s %s)' % (' '.join(str(x) for x in i[1:9]), kmode(i[9]))
     if k == 'fail':
         return '(.fail %d)' % i[1]
     raise ValueError(i)
+
+
+def kmode(m):
+    """A `KECCAK` mode (`emit.py`'s tuple) as a term."""
+    if m[0] == 'cells':
+        return '(.cells %s %s %s)' % (bool_(m[1]), bool_(m[2]), OUTS[m[3]])
+    win = lambda k, pad: '(.%s %d)' % ('padded' if pad else 'plain', k)
+    if m[0] == 'window':
+        return '(.window %s %s %s)' % (bool_(m[1]), bool_(m[2]), win(m[3], m[4]))
+    return '(.place %s %s)' % (bool_(m[1]), win(m[2], m[3]))
 
 
 def bool_(b):

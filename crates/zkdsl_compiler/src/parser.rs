@@ -313,6 +313,8 @@ const BUILTINS: &[&str] = &[
     "assert_gpow",
     "keccak",
     "keccak_cells",
+    "keccak_row",
+    "free_skip",
     "const",
     "hint_decompose_bits",
     "hint_decompose_bits_exponent",
@@ -929,14 +931,12 @@ impl Parser<'_> {
 
 type Aug<'a> = Option<(&'a str, &'static str, &'a str)>;
 
-/// A `hint_witness` stream name: a string literal, not empty and with no whitespace, since the
+/// A stream name (`hint_witness`, `free=`): a string literal, not empty and with no whitespace, since the
 /// hints' text form ([`isa::CompiledProgram::export_hints`]) separates its fields with spaces.
 fn stream_name(s: &str) -> Result<String, String> {
-    let name = string_lit(s).ok_or("hint_witness's stream name is a string literal: \"name\"")?;
+    let name = string_lit(s).ok_or("a stream name is a string literal: \"name\"")?;
     if name.is_empty() || name.contains(char::is_whitespace) {
-        return Err(format!(
-            "hint_witness's stream name {s} must be non-empty, with no whitespace"
-        ));
+        return Err(format!("the stream name {s} must be non-empty, with no whitespace"));
     }
     Ok(name.to_string())
 }

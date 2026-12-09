@@ -74,33 +74,39 @@ def ownVars : Stmt → List V
   | .dispatch x _ args rets => x :: (args ++ rets)
   | .ret vs => vs
 
-/-- A value below `GB`. -/
-def ltGB (v : V) : Bool := Nat.blt v.idx GB
+/-- A value below `B`. -/
+def ltB (B : ℕ) (v : V) : Bool := Nat.blt v.idx B
 
-/-- An atom's values and temporaries below `GB`, tested in place (`ngStmtG_eq`). -/
-noncomputable def ngAtomG (a : Atom) : Bool :=
-  Atom.casesOn (motive := fun _ ↦ Bool) a (fun d _ ↦ ltGB d) (fun d a b ↦ ltGB d && ltGB a && ltGB b)
-    (fun d a b ↦ ltGB d && ltGB a && ltGB b) (fun d s ↦ ltGB d && ltGB s) (fun d p _ ↦ ltGB d && ltGB p)
-    (fun a b ↦ ltGB a && ltGB b) (fun x i p ↦ ltGB x && ltGB i && ltGB p)
-    (fun x y t1 t2 k ↦ ltGB x && ltGB y && ltGB k && ltGB t1 && ltGB t2) (fun a b ↦ ltGB a && ltGB b)
-    (fun ins outs _ _ ↦ ListK.allK ins ltGB && ListK.allK outs ltGB) (fun p run ↦ ltGB p && ListK.allK run ltGB)
-    (fun h ↦ ListK.allK (hintUses h) ltGB) (fun t p ↦ ltGB p && ltGB t)
+/-- An atom's values and temporaries below `B`, tested in place (`ngStmtB_eq`). -/
+noncomputable def ngAtomB (B : ℕ) (a : Atom) : Bool :=
+  Atom.casesOn (motive := fun _ ↦ Bool) a (fun d _ ↦ ltB B d) (fun d a b ↦ ltB B d && ltB B a && ltB B b)
+    (fun d a b ↦ ltB B d && ltB B a && ltB B b) (fun d s ↦ ltB B d && ltB B s) (fun d p _ ↦ ltB B d && ltB B p)
+    (fun a b ↦ ltB B a && ltB B b) (fun x i p ↦ ltB B x && ltB B i && ltB B p)
+    (fun x y t1 t2 k ↦ ltB B x && ltB B y && ltB B k && ltB B t1 && ltB B t2) (fun a b ↦ ltB B a && ltB B b)
+    (fun ins outs _ _ ↦ ListK.allK ins (ltB B) && ListK.allK outs (ltB B))
+    (fun ins outs _ ↦ ListK.allK ins (ltB B) && ListK.allK outs (ltB B))
+    (fun p run ↦ ltB B p && ListK.allK run (ltB B))
+    (fun h ↦ ListK.allK (hintUses h) (ltB B)) (fun t p ↦ ltB B p && ltB B t)
 
-/-- **A statement's own values below `GB`** (`ownVars`), tested in place rather than listed (`ngStmtG_eq`). -/
-noncomputable def ngStmtG (s : Stmt) : Bool :=
-  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s ngAtomG (fun c _ _ ↦ ltGB c) (fun x _ ↦ ltGB x)
-    (fun _ args rets ↦ ListK.allK args ltGB && ListK.allK rets ltGB) (fun c _ args ↦ ltGB c && ListK.allK args ltGB)
-    (fun x _ args rets ↦ ltGB x && ListK.allK args ltGB && ListK.allK rets ltGB) (fun vs ↦ ListK.allK vs ltGB)
+/-- **A statement's own values below `B`** (`ownVars`), tested in place rather than listed (`ngStmtB_eq`). -/
+noncomputable def ngStmtB (B : ℕ) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (ngAtomB B) (fun c _ _ ↦ ltB B c) (fun x _ ↦ ltB B x)
+    (fun _ args rets ↦ ListK.allK args (ltB B) && ListK.allK rets (ltB B))
+    (fun c _ args ↦ ltB B c && ListK.allK args (ltB B))
+    (fun x _ args rets ↦ ltB B x && ListK.allK args (ltB B) && ListK.allK rets (ltB B)) (fun vs ↦ ListK.allK vs (ltB B))
 
-theorem ngStmtG_eq (s : Stmt) : ngStmtG s = (ownVars s).all ltGB := by
+theorem ngStmtB_eq (B : ℕ) (s : Stmt) : ngStmtB B s = (ownVars s).all (ltB B) := by
   cases s with
-  | atom a => cases a <;> simp [ngStmtG, ngAtomG, ownVars, atomUses, atomTmps, ListK.allK_eq, Bool.and_assoc]
-  | _ => simp [ngStmtG, ownVars, ListK.allK_eq, Bool.and_assoc]
+  | atom a => cases a <;> simp [ngStmtB, ngAtomB, ownVars, atomUses, atomTmps, ListK.allK_eq, Bool.and_assoc]
+  | _ => simp [ngStmtB, ownVars, ListK.allK_eq, Bool.and_assoc]
 
-/-- **The function names no ghost value**: fewer than `GB` parameters, and every value and temporary each statement
-of its body names, below `GB`: one walk of the statements by the recursor (`ngB_spec`). -/
-noncomputable def ngB (fn : Fn) : Bool :=
-  Nat.blt fn.params.length GB && stmtsAll ngStmtG fn.body
+/-- **The function names no value from `B` on**: fewer than `B` parameters, and every value and temporary each
+statement of its body names, below `B`: one walk of the statements by the recursor (`ngBB_spec`). -/
+noncomputable def ngBB (B : ℕ) (fn : Fn) : Bool :=
+  Nat.blt fn.params.length B && stmtsAll (ngStmtB B) fn.body
+
+/-- **The function names no ghost value** (`ngBB` at `GB`). -/
+noncomputable abbrev ngB (fn : Fn) : Bool := ngBB GB fn
 
 theorem calls_uses {es : List Ev} {i : ℕ} {c : Call} (h : (calls es)[i]? = some c) :
     ∃ e ∈ es, ∀ v ∈ c.args ++ c.rets, v ∈ e.uses := by
@@ -189,12 +195,12 @@ theorem ownVars_ofArms {v : V} : ∀ {as : List (List Stmt)}, v ∈ Stmt.usesArm
       exact ⟨t, by simp [stmtsArms, ht], hv⟩
 end
 
-/-- **What `ngB` says**: fewer than `GB` parameters, every value and temporary of the body, and every value of each
-of its statements, below `GB`. -/
-theorem ngB_spec {fn : Fn} (h : ngB fn = true) :
-    (fn.params.length < GB ∧ ∀ v ∈ Stmt.usesList fn.body ++ Stmt.tmpsList fn.body, v.idx < GB) ∧
-      ∀ s ∈ stmtsOf fn.body, ∀ v ∈ Stmt.uses s, v.idx < GB := by
-  simp only [ngB, ngStmtG_eq, ltGB, Bool.and_eq_true, Nat.blt_eq, stmtsAll_eq, List.all_eq_true] at h
+/-- **What `ngBB B` says**: fewer than `B` parameters, every value and temporary of the body, and every value of each
+of its statements, below `B`. -/
+theorem ngBB_spec {B : ℕ} {fn : Fn} (h : ngBB B fn = true) :
+    (fn.params.length < B ∧ ∀ v ∈ Stmt.usesList fn.body ++ Stmt.tmpsList fn.body, v.idx < B) ∧
+      ∀ s ∈ stmtsOf fn.body, ∀ v ∈ Stmt.uses s, v.idx < B := by
+  simp only [ngBB, ngStmtB_eq, ltB, Bool.and_eq_true, Nat.blt_eq, stmtsAll_eq, List.all_eq_true] at h
   obtain ⟨hp, hs⟩ := h
   refine ⟨⟨hp, fun v hv ↦ ?_⟩, fun s hs' v hv ↦ ?_⟩
   · obtain ⟨t, ht, hvt⟩ := ownVars_ofList (List.mem_append.mp hv)
@@ -205,37 +211,43 @@ theorem ngB_spec {fn : Fn} (h : ngB fn = true) :
     · exact hs t hs' v hvt
     · exact hs t (sub_stmtsOf hs' ht) v hvt
 
-/-- **An honest valuation with ghost words**: its path, cells and jumps the same. -/
-theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw : List E} (h : HonB img Cf fp σ)
-    (hng : ngB Cf.fn = true) : HonB img Cf fp (setG σ gw) := by
-  obtain ⟨⟨hnp, hu⟩, hs⟩ := ngB_spec hng
-  have hU : ∀ v ∈ Stmt.usesList Cf.fn.body, setG σ gw v = σ v := fun v hv ↦
-    setG_eq (hu v (List.mem_append_left _ hv))
-  have hT : ∀ v ∈ Stmt.tmpsList Cf.fn.body, setG σ gw v = σ v := fun v hv ↦
-    setG_eq (hu v (List.mem_append_right _ hv))
-  have hW : walk (setG σ gw) Cf.fn.body = walk σ Cf.fn.body := walk_congr _ hU
+theorem ngB_spec {fn : Fn} (h : ngB fn = true) :
+    (fn.params.length < GB ∧ ∀ v ∈ Stmt.usesList fn.body ++ Stmt.tmpsList fn.body, v.idx < GB) ∧
+      ∀ s ∈ stmtsOf fn.body, ∀ v ∈ Stmt.uses s, v.idx < GB :=
+  ngBB_spec h
+
+/-- **An honest valuation changed only from `B` on**, the function naming no value from `B` on: its path, cells and
+jumps the same. -/
+theorem honB_agree {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ σ' : Val} {B : ℕ} (h : HonB img Cf fp σ)
+    (hng : ngBB B Cf.fn = true) (hag : ∀ v : V, v.idx < B → σ' v = σ v) : HonB img Cf fp σ' := by
+  obtain ⟨⟨hnp, hu⟩, hs⟩ := ngBB_spec hng
+  have hU : ∀ v ∈ Stmt.usesList Cf.fn.body, σ' v = σ v := fun v hv ↦
+    hag v (hu v (List.mem_append_left _ hv))
+  have hT : ∀ v ∈ Stmt.tmpsList Cf.fn.body, σ' v = σ v := fun v hv ↦
+    hag v (hu v (List.mem_append_right _ hv))
+  have hW : walk σ' Cf.fn.body = walk σ Cf.fn.body := walk_congr _ hU
   have hin : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs → (∀ e ∈ es, ∀ v ∈ e.uses, v ∈ Stmt.usesList Cf.fn.body) ∧
       (es.flatMap Ev.tmps).Sublist (Stmt.tmpsList Cf.fn.body) ∧ ∀ v ∈ vs, v ∈ Stmt.usesList Cf.fn.body := by
     intro es vs hw
     have := walk_within (σ := σ) Cf.fn.body
     rw [hw] at this
     exact this
-  have hev : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, ∀ v ∈ e.uses ++ e.tmps, setG σ gw v = σ v := by
+  have hev : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, ∀ v ∈ e.uses ++ e.tmps, σ' v = σ v := by
     intro es vs hw e he v hv
     obtain ⟨h1, h2, -⟩ := hin hw
     rcases List.mem_append.mp hv with hv | hv
     · exact hU v (h1 e he v hv)
     · exact hT v (h2.subset (List.mem_flatMap.mpr ⟨e, he, hv⟩))
   have hcl : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs → ∀ {i : ℕ} {c : Call}, (calls es)[i]? = some c →
-      ∀ v ∈ c.args ++ c.rets, setG σ gw v = σ v := by
+      ∀ v ∈ c.args ++ c.rets, σ' v = σ v := by
     intro es vs hw i c hc v hv
     obtain ⟨e, he, hu'⟩ := calls_uses hc
     exact hev hw e he v (List.mem_append_left _ (hu' v hv))
-  have hms : ∀ x arms, Stmt.match_ x arms ∈ stmtsOf Cf.fn.body → setG σ gw x = σ x := fun x arms hm ↦
-    setG_eq (hs _ hm x (by simp [Stmt.uses]))
-  have hds : ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body → setG σ gw x = σ x :=
-    fun x fs args rets hm ↦ setG_eq (hs _ hm x (by simp [Stmt.uses]))
-  have hrw : ∀ {es vs}, walk (setG σ gw) Cf.fn.body = .ret es vs → walk σ Cf.fn.body = .ret es vs := fun hw ↦ by
+  have hms : ∀ x arms, Stmt.match_ x arms ∈ stmtsOf Cf.fn.body → σ' x = σ x := fun x arms hm ↦
+    hag _ (hs _ hm x (by simp [Stmt.uses]))
+  have hds : ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body → σ' x = σ x :=
+    fun x fs args rets hm ↦ hag _ (hs _ hm x (by simp [Stmt.uses]))
+  have hrw : ∀ {es vs}, walk (σ') Cf.fn.body = .ret es vs → walk σ Cf.fn.body = .ret es vs := fun hw ↦ by
     rw [← hW]; exact hw
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, h.main⟩
   · obtain ⟨es, vs, rd, hw, hh⟩ := h.path
@@ -260,7 +272,7 @@ theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw :
     rw [hev hw' _ ha p (List.mem_append_left _ (by simp [Ev.uses, atomUses]))]
     exact h.fa hn es vs hw' p r rs ha
   · intro k hk
-    rw [setG_eq (show (V.n k).idx < GB by show k < GB; omega)]
+    rw [hag _ (show (V.n k).idx < B by show k < B; omega)]
     exact h.par k hk
   · intro es vs hw v hv
     have hw' := hrw hw
@@ -288,9 +300,9 @@ theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw :
       exact harm x arms hm od a ha hax k t hk ht
     · obtain ⟨zs, ss, hz, hc, rfl⟩ := hin
       rw [← Zip.pos_head hc] at hp
-      have hpos : walk (setG σ gw) zs.pos = walk σ zs.pos := walk_congr _ fun v hv ↦ by
+      have hpos : walk (σ') zs.pos = walk σ zs.pos := walk_congr _ fun v hv ↦ by
         obtain ⟨t, ht, hv⟩ := usesList_mem hv
-        exact setG_eq (hs t (zok_stmts hz ht) v hv)
+        exact hag _ (hs t (zok_stmts hz ht) v hv)
       have hm : Stmt.match_ x arms ∈ stmtsOf Cf.fn.body :=
         zok_stmts hz (by rw [Zip.pos, hc]; exact List.mem_append_left _ List.mem_cons_self)
       rw [hms x arms hm]
@@ -307,6 +319,11 @@ theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw :
     rw [hcl hw' hc _ (List.mem_append_left _ (List.getElem_mem hk))]
     exact h4 k hk
 
+
+/-- **An honest valuation with ghost words**: its path, cells and jumps the same. -/
+theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw : List E} (h : HonB img Cf fp σ)
+    (hng : ngB Cf.fn = true) : HonB img Cf fp (setG σ gw) :=
+  honB_agree h hng fun _ hv ↦ setG_eq hv
 end
 
 end LeanVM.Guest.CoreMode

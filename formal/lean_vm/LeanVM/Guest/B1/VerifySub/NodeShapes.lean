@@ -26,7 +26,7 @@ import LeanVM.Guest.Memory.CalleeIdx
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `243`, `verify_tables` at `355`, the `open_stacked` dispatch at `1588`;
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `243`, `verify_tables` at `355`, the `open_stacked` dispatch at `1621`;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `135`;
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `17`, `zc_tau_max`'s at `2286`.
 -/
@@ -113,7 +113,7 @@ def vsVtS : Stmt :=
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 274, 1989, 1991, 4].map .n)
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([66, 1440, 1441, 1442, 1443, 1444, 2019, 268, 271, 274, 2021, 2023, 4].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
 
 /-- The callees whose pops `verify_sub`'s proof reads: `certify_placement`, `verify_tables`, the arms. -/
@@ -125,8 +125,8 @@ noncomputable def vsShapeOk : Bool :=
   let j := idx% «verify_sub»
   let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
   segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 46 && stmtAt l 55 (.atom vsLogsA) &&
-    segOk j G l 56 187 && stmtAt l 243 vsCpS && segOk j G l 244 111 && stmtAt l 355 vsVtS && segOk j G l 356 1232 &&
-    stmtAt l 1588 vsOsS && Arm.noWitBlockG j G (l.drop 1589)
+    segOk j G l 56 187 && stmtAt l 243 vsCpS && segOk j G l 244 111 && stmtAt l 355 vsVtS && segOk j G l 356 1265 &&
+    stmtAt l 1621 vsOsS && Arm.noWitBlockG j G (l.drop 1622)
 
 theorem vsShape_ok : vsShapeOk = true := by decide +kernel
 
@@ -138,7 +138,7 @@ noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 135 && stmtAt l 135 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 136)
+  segOk j G l 0 136 && stmtAt l 136 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 137)
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 

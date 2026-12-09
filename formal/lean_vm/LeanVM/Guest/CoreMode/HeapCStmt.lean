@@ -329,22 +329,6 @@ theorem hvDef_ok {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V} (hd : rd 
   | .wcons _ _ => hs
   | .drv _ _ _ _ _ => hs
 
-/-- **The runs at a word read**: the cell `c` holding `m`'s word, its runs at words into the run scope. -/
-theorem promoteQ_ok {st : CSt} (hs : StOk rd W σ st) {c m : CCell} (hm : rd (c.addr σ) = some (m.valW (vw σ))) :
-    StOk rd W σ (promoteQ c m st) := by
-  unfold promoteQ
-  refine pushRL_ok hs (fun _ h ↦ h) fun q hq x hx ↦ ?_
-  obtain ⟨p, hp, he⟩ := List.mem_filterMap.mp hq
-  cases hb : p.1.beq c with
-  | false => rw [hb] at he; cases he
-  | true =>
-    rw [hb] at he
-    simp only [Bool.cond_true, Option.some.injEq] at he
-    subst he
-    obtain ⟨ylo, yhi, j, h1, h2, h3, h4, h5⟩ := hx
-    refine hs.dq p hp _ (by rw [CCell.beq_eq hb]; exact hm) x ⟨ylo, yhi, j, h1, h2, h3, h4, ?_⟩
-    rw [h5, valW_mul]
-
 theorem gwDef_ok {G : HSig} (hG : GwOk G rd σ) {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V}
     (hd : rd (c.addr σ) = some (σ d)) : StOk rd W σ (gwDef G st c d) := by
   unfold gwDef

@@ -11,9 +11,9 @@ The models (`AsmKit.lean`) of `AS/Fast/Runner.lean` and of what a step calls (th
 `Registers.next`, `derefSource`, `memoryVec`, `stepCapLite`, the final registers).
 
 A cell list `readCellsD` returns is a chain of up to `13` closures, so reading a cell walks it
-(`cellM`). A step's dearest instruction is `KECCAK` (`stepM`, about `2^21.3`, Keccak-f `2^21.1`
+(`cellM`). A step's dearest instruction is `KECCAK` (`stepM`, about `2^21.5`, Keccak-f `2^21.1`
 of it). **`candidateM_le`**: for a memory of `2^κ` words, a program of `2^ℓ` instructions and a
-step cap `S`, the run costs `2^21.3` per step, `2^10.6` per word, `2^10.3` per instruction and
+step cap `S`, the run costs `2^21.5` per step, `2^10.6` per word, `2^10.3` per instruction and
 `2^19` (`runner_eq`); the assembly bounds all three by `2^μ` (`stepCapLite_le_stack`,
 `logMemory_lt_stackLog`, `logBytecode_lt_stackLog`).
 -/
@@ -74,10 +74,14 @@ def cellsOfStateM : ℕ :=
 def cellsAgreeM : ℕ :=
   13 * (num + case + cellM + cellsOfStateM + eEq + case + opt + call 5 + body) + opt + body
 
-/-- `keccakCellsOK kc input inOdd output outOdd outCells`: the state, Keccak-f, the check. -/
+/-- `windowsAgree` on the `13` cells, a closed bound (`windowsAgree_price_le`). -/
+def windowsAgreeM : ℕ := 13 * 33000 + 54
+
+/-- `keccakCellsOK kc input output mode`: the state, Keccak-f, the check of the cells or the
+windows. -/
 def keccakCellsOKM : ℕ :=
   call 6 + 4 * field + call 2 + stateOfCellsM + call 4 + keccakFM + letIn + call 5 +
-    cellsAgreeM + body
+    max cellsAgreeM windowsAgreeM + 1000 + body
 
 /-! ## The step -/
 
@@ -171,9 +175,9 @@ theorem candidateM_le (κ ℓ S : ℕ) :
   ring_nf
   omega
 
-/-- The models at `A = 3`: a step `2^21.3` (Keccak-f `2^21.1`), a word `2^10.6`, an instruction
+/-- The models at `A = 3`: a step `2^21.5` (Keccak-f `2^21.1`), a word `2^10.6`, an instruction
 `2^10.3`. -/
-theorem runner_eq : stepM = 2551867 ∧ runStepM = 2552438 ∧ memPerM = 1572 ∧ codePerM = 1266 ∧
+theorem runner_eq : stepM = 2933899 ∧ runStepM = 2934470 ∧ memPerM = 1572 ∧ codePerM = 1266 ∧
     candBaseM = 535353 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl⟩
 

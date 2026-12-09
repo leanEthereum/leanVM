@@ -11,13 +11,13 @@ import LeanVM.Guest.B1.Main.MainHonestFit
 public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.RawAtSP
 public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Sig.XmssSigPops
+public import LeanVM.Guest.B1.Sig.XmssPops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Main.LoopsC
-import LeanVM.Guest.B1.Sig.XmssSegData
+import LeanVM.Guest.B1.Sig.XmssSplit
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Main.CompleteP
 

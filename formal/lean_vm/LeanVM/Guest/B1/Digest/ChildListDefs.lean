@@ -3,7 +3,7 @@
 
   The checks `child_claim_list_any`'s proof evaluates: a claim record, the records'
   layout, `child_claim_list_last__L{k}`'s body, the frame loops' bodies, and the atoms and index of the
-  64-block frame loop `child_claim_list_any_loop0`.
+  96-block frame loop `child_claim_list_any_loop0`.
 -/
 
 module
@@ -59,7 +59,7 @@ structure ClaimVs where
   marks : V
 
 /-- **Claim `j`'s record**: its slot `o` range-checked against `last`, its mark (`marks`, or the
-previous claim's `prev · g`) loaded at `region · o`, its four cells loaded at `entries · o^4`. -/
+previous claim's `prev · g`) loaded at `region · o`, its six cells loaded at `entries · o^6`. -/
 def claimOk (atoms : List Atom) (P : ClaimVs) (j : ℕ) (o mark prev : V) (cells : List V) : Bool :=
   decide (rcOf atoms o = some P.last) &&
   (if j = 0 then decide (mark = P.marks) else
@@ -69,34 +69,34 @@ def claimOk (atoms : List Atom) (P : ClaimVs) (j : ℕ) (o mark prev : V) (cells
   (match loadOf atoms mark with
    | some (b, off) => off == 0 && (monoOf atoms 40 b).isPerm [P.region, o]
    | none => false) &&
-  cells.length == 4 &&
-  (List.range 4).all fun c => match loadOf atoms (cells.getD c default) with
-    | some (p, off) => off == c && (monoOf atoms 40 p).isPerm (P.entries :: List.replicate 4 o)
+  cells.length == 6 &&
+  (List.range 6).all fun c => match loadOf atoms (cells.getD c default) with
+    | some (p, off) => off == c && (monoOf atoms 40 p).isPerm (P.entries :: List.replicate 6 o)
     | none => false
 
 /-- Claim `j`'s slot value, the first at `o0`. -/
-def ccOV (o0 j : ℕ) : ℕ := if j = 0 then o0 else o0 + 12 + 14 * (j - 1)
+def ccOV (o0 j : ℕ) : ℕ := if j = 0 then o0 else o0 + 15 + 17 * (j - 1)
 
 /-- Claim `j`'s mark value (the first: the marks argument `mk`). -/
 def ccMark (o0 : ℕ) (mk : V) (j : ℕ) : V := if j = 0 then mk else .n (ccOV o0 j + 5)
 
 /-- Claim `j`'s cell `c`. -/
-def ccCell (o0 j c : ℕ) : ℕ := if j = 0 then o0 + 8 + c else ccOV o0 j + 10 + c
+def ccCell (o0 j c : ℕ) : ℕ := if j = 0 then o0 + 9 + c else ccOV o0 j + 11 + c
 
-/-- Claim `j`'s four cells. -/
-def ccCells (o0 j : ℕ) : List V := (List.range 4).map fun c => .n (ccCell o0 j c)
+/-- Claim `j`'s six cells. -/
+def ccCells (o0 j : ℕ) : List V := (List.range 6).map fun c => .n (ccCell o0 j c)
 
-/-- Claim `j`'s first atom (its hint), the first at `p0`: eleven atoms for the first claim,
-thirteen for each other. -/
-def ccPos (p0 j : ℕ) : ℕ := if j = 0 then p0 else p0 + 11 + 13 * (j - 1)
+/-- Claim `j`'s first atom (its hint), the first at `p0`: fourteen atoms for the first claim,
+sixteen for each other. -/
+def ccPos (p0 j : ℕ) : ℕ := if j = 0 then p0 else p0 + 14 + 16 * (j - 1)
 
-/-- Claim `j`'s atoms: a window of thirteen from its hint (the kernel checks a record against its
+/-- Claim `j`'s atoms: a window of sixteen from its hint (the kernel checks a record against its
 window, not the whole body, reached by `dropR`). -/
 noncomputable def ccWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (B2C.dropR atoms (ccPos p0 j)).take 13
+  (B2C.dropR atoms (ccPos p0 j)).take 16
 
 theorem ccWin_eq (atoms : List Atom) (p0 j : ℕ) :
-    ccWin atoms p0 j = (atoms.drop (ccPos p0 j)).take 13 := by
+    ccWin atoms p0 j = (atoms.drop (ccPos p0 j)).take 16 := by
   rw [ccWin, B2C.dropR_eq]
 
 /-- The records of `n` claims, claim `j`'s atoms from `ccPos p0 j`. -/
@@ -106,7 +106,7 @@ noncomputable def recordsOk (atoms : List Atom) (P : ClaimVs) (o0 p0 n : ℕ) : 
 
 /-- The message of `n` claims: their cells, in order. -/
 def ccMsg (o0 n : ℕ) : List (Option V) :=
-  (List.range (4 * n)).map fun i => some (.n (ccCell o0 (i / 4) (i % 4)))
+  (List.range (6 * n)).map fun i => some (.n (ccCell o0 (i / 6) (i % 6)))
 
 /-- The names of `child_claim_list_last`'s specializations, `k ≤ 16`. -/
 def cclNames : List FnId :=
@@ -119,7 +119,7 @@ def cclNames : List FnId :=
 
 /-- The state cells `child_claim_list_last__L{k}` loads. -/
 def cclSt (k : ℕ) : List V :=
-  (List.range 13).map fun c => V.n ((if k = 0 then 5 else 14 * k + 3) + c)
+  (List.range 13).map fun c => V.n ((if k = 0 then 5 else 17 * k + 3) + c)
 
 /-- The record values of `child_claim_list_last__L{k}`'s arguments
 `[state, entries, region, marks, last]`. -/
@@ -127,7 +127,7 @@ def cclP : ClaimVs := ⟨.n (valf% «child_claim_list_last» "region"), .n (valf
 
 /-- The chain of `child_claim_list_last__L{k}`. -/
 noncomputable def cclSpec (k : ℕ) (atoms : List Atom) : ChainSpec :=
-  ⟨ccMsg 5 k, 64 * k, true, some (cclSt k), keccakBlocks atoms⟩
+  ⟨ccMsg 5 k, 96 * k, true, some (cclSt k), keccakBlocks atoms⟩
 
 /-- `child_claim_list_last__L{k}`'s body: `k` records, the chain over their cells from the state
 at its first argument. -/
@@ -193,7 +193,7 @@ theorem anyOk_eq (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) :
     anyOk fn f m o0 p0 mk st0 = anyOkK (atomIdx (loopAtoms fn)) fn f m o0 p0 mk st0 := by
   simp only [anyOk, anyOkK, loopShapeK_eq, ChainSpec.checkK_eq, stLoadsOkK_eq, monoIsK_eq]
 
-/-! ## The big frame loop `child_claim_list_any_loop0` (136 claims, 64 blocks) -/
+/-! ## The big frame loop `child_claim_list_any_loop0` (136 claims, 96 blocks) -/
 
 /-- `child_claim_list_any_loop0`'s atoms, a literal (`loop_atoms%`). -/
 noncomputable def any136Atoms : List Atom := loop_atoms% «child_claim_list_any_loop0»

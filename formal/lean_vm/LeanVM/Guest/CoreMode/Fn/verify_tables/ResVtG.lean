@@ -167,7 +167,7 @@ theorem vt_groups {σ : Core.Val} (h : VtH Lm.read σ) {lm : ℕ} (hlm : lm ≤ 
   have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hb153 k hk)
   -- the groups' keys
   have hG : ∀ k < 15, ∃ key, LoadHolds Lm.read (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * 247) := by
+      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * 263) := by
     intro k hk
     obtain ⟨key, rk, sz, sq, hk1, hrk1, hke, -⟩ := vt_grps h k hk
     rw [hkx k hk, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hrk1
@@ -183,9 +183,9 @@ theorem vt_groups {σ : Core.Val} (h : VtH Lm.read σ) {lm : ℕ} (hlm : lm ≤ 
       rw [← vt_sideTab_getD e he, List.getD_eq_getElem _ _ (by simp [sideTabList]; exact he)]
       exact this
   -- a group's key, past `g^153`
-  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * 247 + 153 - vtB0 k < 2 ^ 62 ∧
+  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * 263 + 153 - vtB0 k < 2 ^ 62 ∧
       ∃ key, LoadHolds Lm.read (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-        key * gen ^ 153 = gen ^ (vtKap lm τ (vtB0 k) * 247 + 153 - vtB0 k) := by
+        key * gen ^ 153 = gen ^ (vtKap lm τ (vtB0 k) * 263 + 153 - vtB0 k) := by
     intro k hk
     obtain ⟨key, h1, h2⟩ := hG k hk
     have hb := hb153 k hk
@@ -208,11 +208,11 @@ theorem vt_groups {σ : Core.Val} (h : VtH Lm.read σ) {lm : ℕ} (hlm : lm ≤ 
       exact vt_rank hμ Lm hr0 hs
   have hS0 : ∀ e < 24, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 9 := by decide
   have hS2 : ∀ e < 24, vtGroupSide e = 2 → 18 ≤ e ∧ e < 18 + 6 := by decide
-  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * 247 + 153 - vtB0 e) hP hsideT hS0
+  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * 263 + 153 - vtB0 e) hP hsideT hS0
     (by norm_num) (fun e _ he ↦ by
       have := hkeyK e (by omega)
       simpa [vtGi, show e < 9 by omega] using this)
-  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * 247 + 153 - vtB0 (e - 9)) hC
+  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * 263 + 153 - vtB0 (e - 9)) hC
     hsideT hS2 (by norm_num) (fun e he1 he2 ↦ by
       have := hkeyK (e - 9) (by omega)
       simpa [vtGi, show ¬(e - 9 < 9) by omega, show e - 9 + 9 = e by omega] using this)

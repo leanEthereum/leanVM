@@ -17,11 +17,11 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
 @[expose] public section
 
 /-- The committed columns' groups `colGroupOrder` numbers. -/
-def colGroupsH : List ℕ := Hints.runGroups 0 none ((committedCols 158).map Hints.colKey)
+def colGroupsH : List ℕ := Hints.runGroups 0 none ((committedCols 176).map Hints.colKey)
 
 theorem cpC0_lt : ∀ j < 9, cpC0 j < cpC0 (j + 1) := by decide +kernel
 
-theorem colGroupsH_eq : ∀ j < 9, ∀ x < 94, cpC0 j ≤ x → x < cpC0 (j + 1) → colGroupsH.getD x 0 = j := by
+theorem colGroupsH_eq : ∀ j < 9, ∀ x < 110, cpC0 j ≤ x → x < cpC0 (j + 1) → colGroupsH.getD x 0 = j := by
   decide +kernel
 
 /-- A side's block keys, the framework's three first (push and pull). -/

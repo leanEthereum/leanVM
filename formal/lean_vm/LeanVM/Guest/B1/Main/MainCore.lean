@@ -86,11 +86,12 @@ noncomputable def MainIn.ownDa (m : MainIn) : List E :=
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
   if j < 8 then gen ^ m.cnt.getD j 0
   else if j = 26 then (digestHalves m.iv).1 else if j = 27 then (digestHalves m.iv).2
-  else if j = 46 then m.et
-  else if j = 47 then m.a77 else if j = 48 then m.a80
-  else if j = 49 then (digestHalves m.xd).1 else if j = 50 then (digestHalves m.xd).2
-  else if j = 51 then (digestHalves m.sd).1 else if j = 52 then (digestHalves m.sd).2
-  else if j = 59 then m.a117 else if j = 61 then m.a119 else if j = (val% «main» "da_digests") then m.aDa
+  else if j = (val% «main» "g_squares") then m.et
+  else if j = (val% «main» "lx_table") then m.a77 else if j = (val% «main» "lean_sphincs_table") then m.a80
+  else if j = (val% «main» "byte_bits") then m.a119
+  else if j = (val% «main» "xd_0") then (digestHalves m.xd).1 else if j = (val% «main» "xd_1") then (digestHalves m.xd).2
+  else if j = (val% «main» "sd_0") then (digestHalves m.sd).1 else if j = (val% «main» "sd_1") then (digestHalves m.sd).2
+  else if j = (val% «main» "cover") then m.a117 else if j = (val% «main» "da_digests") then m.aDa
   else if (val% «main» "root_0") ≤ j ∧ j < (val% «main» "s48.t.s1#1") then m.daR.getD (j - (val% «main» "root_0")) 0
   else if j = (val% «main» "child_pi") then m.a394 else if j = (val% «main» "child_fresh") then m.a400 else if j = (val% «main» "child_carried") then m.a406
   else if j = (val% «main» "written") then m.a409 else if j = (val% «main» "da_pick") then gen ^ m.pick else if j = (val% «main» "defer_stmt") then m.a417
@@ -137,17 +138,18 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   daZ : m.nd ≠ 1 → ∀ a ∈ atomsIn mDaZ, a.Holds rd σ
   leaf : m.nc = 0 → ∀ a ∈ atomsIn mLeaf, a.Holds rd σ
   agg : ∀ a ∈ atomsIn mAgg, a.Holds rd σ
-  orc : ∀ j ∈ [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, 46, 47, 48, 49, 50, 51, 52, 59, 61, (val% «main» "da_digests"), (val% «main» "root_0"),
+  orc : ∀ j ∈ [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "byte_bits"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "cover"),
+    (val% «main» "da_digests"), (val% «main» "root_0"),
     (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")], σ (.n j) = mOrc m j
   v40 : σ (.n (val% «main» "lx_slots_g")) = gen ^ (m.nlx + m.nxd)
   v41 : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (m.nls + m.nsd)
   v42 : σ (.n (val% «main» "n_total_g")) = gen ^ m.total
-  v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (4 * (m.nlx + m.nxd))
-  v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (4 * (m.nls + m.nsd))
-  g61 : σ (.n (val% «main» "s38#1")) = 1 + gen ^ m.nxd
-  g62 : σ (.n (val% «main» "s38#2")) = 1
-  g64 : σ (.n (val% «main» "s39#1")) = 1 + gen ^ m.nsd
-  g65 : σ (.n (val% «main» "s39#2")) = 1
+  v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (6 * (m.nlx + m.nxd))
+  v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (6 * (m.nls + m.nsd))
+  g61 : σ (.n (val% «main» "s40#1")) = 1 + gen ^ m.nxd
+  g62 : σ (.n (val% «main» "s40#2")) = 1
+  g64 : σ (.n (val% «main» "s41#1")) = 1 + gen ^ m.nsd
+  g65 : σ (.n (val% «main» "s41#2")) = 1
   v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd)
   g377 : σ (.n (val% «main» "s44#1")) = 1 + gen ^ m.nrx
   g378 : σ (.n (val% «main» "s44#2")) = 1
@@ -241,7 +243,8 @@ theorem goodS_defs {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {s :
   | _ => simp [defsOf] at hv
 
 /-- The oracle's values, as `MVals.orc` lists them. -/
-def mOrcIdx : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, 46, 47, 48, 49, 50, 51, 52, 59, 61, (val% «main» "da_digests"),
+def mOrcIdx : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "byte_bits"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "cover"),
+    (val% «main» "da_digests"),
   (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
 theorem mOrcIdx_defs : ∀ j ∈ mOrcIdx, ∃ s ∈ mOrcStmts, V.n j ∈ defsOf s := by decide +kernel

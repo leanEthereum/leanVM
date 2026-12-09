@@ -32,7 +32,7 @@ def offSmall : OffsetInstruction → Bool
   | .set o _ _ => decide (o < 2 ^ 28)
   | .deref a b c _ => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .jump a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ _ =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out _ =>
     (keccakIns m0 m1 m2 m3 tail b8 cap).all (fun x ↦ decide (x < 2 ^ 28)) && decide (out < 2 ^ 28)
 
 theorem gpow_eq {a b : ℕ} (ha : a < 2 ^ 28) (hb : b < 2 ^ 28) (h : g ^ a = g ^ b) : a = b :=
@@ -76,10 +76,10 @@ theorem opOf_eq {ins : OffsetInstruction} {op : Op} (hs : offSmall ins = true)
     obtain ⟨s1, s2, s3⟩ := hsm
     rw [gpow_eq s1 hs.1.1 h1, gpow_eq s2 hs.1.2 h2, gpow_eq s3 hs.2 h3]
     rfl
-  | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
+  | keccak m0 m1 m2 m3 tail b8 cap out mode =>
     cases op <;> simp only [OffsetInstruction.toLeanIsaInstruction, OpOf] at hop
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hs
-    obtain ⟨rfl, rfl, rfl, h1, l, rfl, hl⟩ := hop
+    obtain ⟨rfl, h1, l, rfl, hl⟩ := hop
     obtain ⟨s1, s2⟩ := hsm
     have hl' : l = keccakIns m0 m1 m2 m3 tail b8 cap := by
       have hlen : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]

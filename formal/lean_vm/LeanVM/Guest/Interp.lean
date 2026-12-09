@@ -274,6 +274,12 @@ def execAtom (fr : Nat) : Atom → IM Unit
       let xs ← ins.mapM (needV fr)
       let out := keccakF1600 (stateOfCells (fun c => xs.getD c.val 0) inOdd)
       ((List.finRange 13).zip outs).forM fun (c, v) => setV fr v (cellsOfState out outOdd c)
+  | .keccakMode ins outs mode => do
+      if ins.length != 13 || outs.length != mode.cellCount then
+        throw "a KECCAK atom not of thirteen cells read and its mode's cells written"
+      let xs ← ins.mapM (needV fr)
+      let out := keccakWrittenCells mode fun c => xs.getD c.val 0
+      ((List.finRange 13).zip outs).forM fun (c, v) => setV fr v (out c)
   | .frameAddr p run => do
       let p' ← alloc run.length
       setV fr p p'
@@ -414,6 +420,10 @@ def showV (v : V) : String :=
 /-- Values. -/
 def showVs (vs : List V) : String := String.intercalate ", " (vs.map showV)
 
+/-- A `KECCAK`'s windows as the disassembly writes them: `window@s` or `wide@s`, then `+pad`. -/
+def showWindow (wide : Bool) (w : KeccakWindow) : String :=
+  s!"{if wide then "wide" else "window"}@{2 * w.k.val}{if w.pad then "+pad" else ""}"
+
 /-- A hint destination. -/
 def showDest : Dest → String
   | .stack cells => s!"[{showVs cells}]"
@@ -433,6 +443,14 @@ def showAtom : Atom → String
   | .keccak ins outs inOdd outOdd =>
       let layout := fun (odd : Bool) => if odd then "odd" else "even"
       s!"[{showVs outs}] {layout outOdd} = keccak_f([{showVs ins}] {layout inOdd})"
+  | .keccakMode ins outs mode =>
+      let layout := fun (odd : Bool) => if odd then "odd" else "even"
+      match mode with
+      | .cells inOdd outOdd _ =>
+          s!"[{showVs outs}] {layout outOdd} = keccak_f([{showVs ins}] {layout inOdd})"
+      | .window inOdd wide w =>
+          s!"[{showVs outs}] {showWindow wide w} = keccak_f([{showVs ins}] {layout inOdd})"
+      | .place wide w => s!"[{showVs outs}] {showWindow wide w} = place([{showVs ins}] even)"
   | .frameAddr p run => s!"{showV p} = addr [{showVs run}]"
   | .touch t p => s!"{showV t} = mem[{showV p}] (touch)"
   | .hint h => match h with

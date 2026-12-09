@@ -3,7 +3,7 @@
 
   The checks `child_claim_list_mono`'s proof evaluates: a claim of the
   gap walk (`child_claims_mono`), the walk's records, the frame loops' bodies, the specializations
-  `child_claim_list_mono_last__L{k}`, and the atoms and index of the 64-block frame loop
+  `child_claim_list_mono_last__L{k}`, and the atoms and index of the 96-block frame loop
   `child_claim_list_mono_loop0`.
 -/
 
@@ -22,8 +22,8 @@ public import LeanVM.Guest.Data.NameStrings
 
 `child_claims_mono` walks a list by hinted gaps: claim `j`'s gap `g^e` is a power
 of `g` (`assert_gpow`, a touch through it), the coverage pointer moves on to `cov · g^e` and the
-table pointer to `ent · g^(4e)`, the mark is written at `cov · g^j` and the four cells read at
-`ent · g^(4j + c)`. Its eleven atoms sit at `p0 + 11 j` with the gap at `.n (g0 + 10 j)`
+table pointer to `ent · g^(6e)`, the mark is written at `cov · g^j` and the six cells read at
+`ent · g^(6j + c)`. Its fourteen atoms sit at `p0 + 14 j` with the gap at `.n (g0 + 13 j)`
 (`monoClaimOk`, checked on its window `monoWin`, `monoRecs`). A frame loop's record (`MONO_REC`
 = 15 cells: the sponge state, the coverage pointer at 13, the table pointer at 14) is at
 `chain · x^15` (`.n 10`); the frame writes the next record at offset 15 (`monoOk`). The last
@@ -45,39 +45,40 @@ def isDerefOf (p : V) : Atom → Bool
   | _ => false
 
 /-- The coverage pointer before claim `j`: `.n cov0`, else the previous claim's. -/
-def mCov (g0 cov0 j : ℕ) : ℕ := if j = 0 then cov0 else g0 + 10 * (j - 1) + 2
+def mCov (g0 cov0 j : ℕ) : ℕ := if j = 0 then cov0 else g0 + 13 * (j - 1) + 2
 
 /-- The table pointer before claim `j`: `.n ent0`, else the previous claim's. -/
-def mEnt (g0 ent0 j : ℕ) : ℕ := if j = 0 then ent0 else g0 + 10 * (j - 1) + 5
+def mEnt (g0 ent0 j : ℕ) : ℕ := if j = 0 then ent0 else g0 + 13 * (j - 1) + 6
 
-/-- **Claim `j` of the walk**, its gap at `.n gap` (`gap = g0 + 10 j`): the gap dereferenced,
-`cov = pc · gap` (`.n (gap + 2)`), `ent = pe · (gap²)²` (`.n (gap + 5)`), the mark loaded at
-`cov · g^j`, the cells `.n (gap + 6 + c)` at `ent · g^(4j + c)`. -/
+/-- **Claim `j` of the walk**, its gap at `.n gap` (`gap = g0 + 13 j`): the gap dereferenced,
+`cov = pc · gap` (`.n (gap + 2)`), `ent = pe · ((gap² · gap)²)` (`.n (gap + 6)`), the mark loaded at
+`cov · g^j`, the cells `.n (gap + 7 + c)` at `ent · g^(6j + c)`. -/
 def monoClaimOk (atoms : List Atom) (j gap pc pe : ℕ) (mark : V) : Bool :=
   atoms.any (isDerefOf (.n gap)) &&
   decide (mulOf atoms (.n (gap + 2)) = some (.n pc, .n gap)) &&
   decide (mulOf atoms (.n (gap + 3)) = some (.n gap, .n gap)) &&
-  decide (mulOf atoms (.n (gap + 4)) = some (.n (gap + 3), .n (gap + 3))) &&
-  decide (mulOf atoms (.n (gap + 5)) = some (.n pe, .n (gap + 4))) &&
+  decide (mulOf atoms (.n (gap + 4)) = some (.n (gap + 3), .n gap)) &&
+  decide (mulOf atoms (.n (gap + 5)) = some (.n (gap + 4), .n (gap + 4))) &&
+  decide (mulOf atoms (.n (gap + 6)) = some (.n pe, .n (gap + 5))) &&
   atoms.any (isLoadAt mark (.n (gap + 2)) j) &&
-  (List.range 4).all fun c => atoms.any (isLoadAt (.n (gap + 6 + c)) (.n (gap + 5)) (4 * j + c))
+  (List.range 6).all fun c => atoms.any (isLoadAt (.n (gap + 7 + c)) (.n (gap + 6)) (6 * j + c))
 
-/-- Claim `j`'s eleven atoms, the first claim's at `p0`, reached by `dropR`. -/
+/-- Claim `j`'s fourteen atoms, the first claim's at `p0`, reached by `dropR`. -/
 noncomputable def monoWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (B2C.dropR atoms (p0 + 11 * j)).take 11
+  (B2C.dropR atoms (p0 + 14 * j)).take 14
 
 theorem monoWin_eq (atoms : List Atom) (p0 j : ℕ) :
-    monoWin atoms p0 j = (atoms.drop (p0 + 11 * j)).take 11 := by
+    monoWin atoms p0 j = (atoms.drop (p0 + 14 * j)).take 14 := by
   rw [monoWin, B2C.dropR_eq]
 
 /-- Claims `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
 noncomputable def monoRecs (atoms : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
   (List.range' lo w).all fun j => decide (n ≤ j) ||
-    monoClaimOk (monoWin atoms p0 j) j (g0 + 10 * j) (mCov g0 cov0 j) (mEnt g0 ent0 j) mark
+    monoClaimOk (monoWin atoms p0 j) j (g0 + 13 * j) (mCov g0 cov0 j) (mEnt g0 ent0 j) mark
 
 /-- The message of `n` claims of the walk: their cells, in order. -/
 def monoMsg (g0 n : ℕ) : List (Option V) :=
-  (List.range (4 * n)).map fun i => some (.n (g0 + 10 * (i / 4) + 6 + i % 4))
+  (List.range (6 * n)).map fun i => some (.n (g0 + 13 * (i / 6) + 7 + i % 6))
 
 /-- The value `.n o`, written at offset `off` of `rec`, is `.n last · c` with `c` the constant
 `word w`. -/
@@ -104,8 +105,8 @@ noncomputable def monoHead (fn : Fn) (f : FnId) (m st0 cw ew : ℕ) : Bool :=
     monoIs (loopAtoms fn) (V.n 10) (V.n 2) (V.n 0) 15 &&
     (loopAtoms fn).any (isLoadAt (.n 11) (.n 10) 13) &&
     (loopAtoms fn).any (isLoadAt (.n 12) (.n 10) 14) &&
-    outOk (loopAtoms fn) (.n 10) 28 (13 + 10 * m + 1) (mCov 13 11 m) cw &&
-    outOk (loopAtoms fn) (.n 10) 29 (13 + 10 * m + 3) (mEnt 13 12 m) ew
+    outOk (loopAtoms fn) (.n 10) 28 (13 + 13 * m + 1) (mCov 13 11 m) cw &&
+    outOk (loopAtoms fn) (.n 10) 29 (13 + 13 * m + 3) (mEnt 13 12 m) ew
 
 /-- `outOk`, its searches on the index `T` (`outOk_eq`). -/
 noncomputable def outOkK (T : Exec.Trie (List Atom)) (rec : V) (off o last w : ℕ) : Bool :=
@@ -129,8 +130,8 @@ noncomputable def monoHeadK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) (m 
     monoIsK T (V.n 10) (V.n 2) (V.n 0) 15 &&
     (bucket T (.n 11)).any (isLoadAt (.n 11) (.n 10) 13) &&
     (bucket T (.n 12)).any (isLoadAt (.n 12) (.n 10) 14) &&
-    outOkK T (.n 10) 28 (13 + 10 * m + 1) (mCov 13 11 m) cw &&
-    outOkK T (.n 10) 29 (13 + 10 * m + 3) (mEnt 13 12 m) ew
+    outOkK T (.n 10) 28 (13 + 13 * m + 1) (mCov 13 11 m) cw &&
+    outOkK T (.n 10) 29 (13 + 13 * m + 3) (mEnt 13 12 m) ew
 
 theorem monoHead_eq (fn : Fn) (f : FnId) (m st0 cw ew : ℕ) :
     monoHead fn f m st0 cw ew = monoHeadK (atomIdx (loopAtoms fn)) fn f m st0 cw ew := by
@@ -139,7 +140,7 @@ theorem monoHead_eq (fn : Fn) (f : FnId) (m st0 cw ew : ℕ) :
 /-- **A frame loop's body** `[x, N, chain, mark]`: the record at `chain · x^15` (`.n 10`), its
 state, coverage pointer (`.n 11`) and table pointer (`.n 12`) loaded, `m` claims of the walk
 from the hint at `p0`, the next record at offset 15 (state; pointers `cov · g^m` at 28,
-`ent · g^(4m)` at 29, the constants `word cw`, `word ew`). -/
+`ent · g^(6m)` at 29, the constants `word cw`, `word ew`). -/
 noncomputable def monoOk (fn : Fn) (f : FnId) (m p0 st0 cw ew : ℕ) : Bool :=
   monoHead fn f m st0 cw ew && (monoSpec m st0 (loopAtoms fn)).check (loopAtoms fn) &&
     monoRecs (loopAtoms fn) p0 13 11 12 (.n 3) m 0 m
@@ -168,15 +169,15 @@ def mlNames : List FnId :=
    fn_idx% «child_claim_list_mono_last__L16»]
 
 /-- The state cells `child_claim_list_mono_last__L{k}` loads. -/
-def mlSt (k : ℕ) : List V := anySt (if k = 0 then 4 else 10 * k + 10)
+def mlSt (k : ℕ) : List V := anySt (if k = 0 then 4 else 13 * k + 10)
 
 /-- The walk's end pointer of `child_claim_list_mono_last__L{k}`: `rec[13]` (`k = 0`), else
 `cov · g^k`. -/
-def mlEnd (k : ℕ) : ℕ := if k = 0 then 27 else 10 * k + 7
+def mlEnd (k : ℕ) : ℕ := if k = 0 then 27 else 13 * k + 7
 
 /-- The chain of `child_claim_list_mono_last__L{k}`: the `k` claims' cells, padded. -/
 noncomputable def mlSpec (k : ℕ) (atoms : List Atom) : ChainSpec :=
-  ⟨monoMsg 6 k, 64 * k, true, some (mlSt k), keccakBlocks atoms⟩
+  ⟨monoMsg 6 k, 96 * k, true, some (mlSt k), keccakBlocks atoms⟩
 
 /-- The value `t` of the bound's `MUL`: `cov_end = t · region` (`.n 1`). -/
 def endOf (atoms : List Atom) (ce : V) : Option V :=
@@ -238,7 +239,7 @@ theorem mlOk_eq (k : ℕ) (f : Fn) : mlOk k f = mlOkK k f := by
   simp only [ChainSpec.checkK_eq, retOkK_eq, stLoadsOkK_eq, any_isLoadAt, any_isConstAt, mulOf_cands,
     endOf_cands, rcOf_cands]
 
-/-! ## The big frame loop `child_claim_list_mono_loop0` (136 claims, 64 blocks) -/
+/-! ## The big frame loop `child_claim_list_mono_loop0` (136 claims, 96 blocks) -/
 
 /-- `child_claim_list_mono_loop0`'s atoms, a literal (`loop_atoms%`). -/
 noncomputable def mono136Atoms : List Atom := loop_atoms% «child_claim_list_mono_loop0»

@@ -53,9 +53,10 @@ pub(crate) struct Jrow {
 }
 
 /// `KECCAK` row: the per-cell memory access counts, in the order the table flushes
-/// them (`tables::KeccakOp::cell`): the four `m` cells, the four `tail` cells, `b8`, the
-/// four `cap` cells, then the thirteen output cells, zero for one the row does not write.
-/// The input lanes are read back from the final memory image, the output lanes their permutation.
+/// them (`tables::KeccakTable::flushes`): the nine message cells, the token read, then the three
+/// written cells, zero for one the row does not access. The input lanes are the committed states', the output lanes
+/// their permutation. `tok_in` names the state the row continues (the token's cell, as the writer's `tok_out`), or is
+/// [`NO_TOKEN`].
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Krow {
@@ -63,7 +64,14 @@ pub(crate) struct Krow {
     pub(crate) fp: u32,
     pub(crate) r: [u32; crate::keccak::ROW_CELLS],
     pub(crate) bytecode_read: u32,
+    pub(crate) tok_in: u32,
+    pub(crate) tok_out: u32,
+    /// `fill0` and `fill1`: the no-lane limb, or a stream write's other bytes.
+    pub(crate) fill: [u64; 2],
 }
+
+/// A `KECCAK` row that continues no state, or writes no token.
+pub(crate) const NO_TOKEN: u32 = u32::MAX;
 
 /// A row's place in the bus: its pc, how often that pc ran before it, and the access counts it read, in order.
 pub(crate) trait Row: Copy + Send + Sync {
@@ -247,6 +255,8 @@ pub(crate) struct Trace {
     pub(crate) deref: Rows<Drow>,
     pub(crate) jump: Rows<Jrow>,
     pub(crate) keccak: Rows<Krow>,
+    /// The `KECCAK` table's row order when it is not the run's: table row `p` is `keccak[order[p]]`.
+    pub(crate) keccak_order: Option<Vec<u32>>,
     pub(crate) bytecode_count: Vec<u32>, // per-pc execution count; the column holds g^{A[pc]}
     /// One past the highest access count, of a cell or a pc: the `g`-powers a fill looks up.
     pub(crate) counts: usize,
@@ -269,9 +279,16 @@ impl Trace {
             deref,
             jump,
             keccak,
+            keccak_order: None,
             bytecode_count,
             counts,
         }
+    }
+
+    /// Row `p` of the `KECCAK` table.
+    pub(crate) fn keccak_row(&self, p: usize) -> &Krow {
+        self.keccak
+            .get(self.keccak_order.as_ref().map_or(p, |order| order[p] as usize))
     }
 
     /// Rows per instruction table, in [`crate::cpu::Stats::TABLES`] order.

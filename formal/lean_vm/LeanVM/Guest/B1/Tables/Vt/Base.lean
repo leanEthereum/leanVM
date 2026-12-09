@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.Base
 
-  `verify_tables`' body as facts of a valuation: its 14 chunks, read by position.
+  `verify_tables`' body as facts of a valuation: its 15 chunks, read by position.
 -/
 
 module
@@ -19,8 +19,8 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_tables`' body
 
-`verify_tables` is one function of 5241 statements, stored as 14 chunks
-(`core% «verify_tables» c0 .. c13`, the last ending in its `ret`). Its soundness reads each fact it
+`verify_tables` is one function of 5889 statements, stored as 15 chunks
+(`core% «verify_tables» c0 .. c14`, the last ending in its `ret`). Its soundness reads each fact it
 needs off a chunk, by position (`VtH.atom`, `VtH.slice`, …), the kernel checking each statement read
 against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 
@@ -60,11 +60,11 @@ syntax (name := vtTabStx) "vt_tab%" : term
 
 def elabVtTab : TermElab := fun _ _ => do
   let mut all : Array Expr := #[]
-  for i in [0:14] do
+  for i in [0:15] do
     let c := `LeanVM.Guest.Fn ++ `«verify_tables» ++ `core ++ Name.mkSimple s!"c{i}"
     let some (.defnInfo v) := (← getEnv).find? c | throwError "vt_tab%: no chunk {i}"
     let es ← vtListElems v.value
-    all := all ++ (if i = 13 then es.extract 0 420 else es)
+    all := all ++ (if i = 14 then es.extract 0 526 else es)
   let st := Lean.mkConst ``Core.Stmt
   let lst := mkApp (Lean.mkConst ``List [.zero]) st
   return vtListLit (mkApp (Lean.mkConst ``List [.zero]) lst)
@@ -91,27 +91,28 @@ noncomputable def vtChunk : ℕ → List Stmt
   | 10 => (core% «verify_tables» c10)
   | 11 => (core% «verify_tables» c11)
   | 12 => (core% «verify_tables» c12)
-  | _ => (core% «verify_tables» c13).take 420
+  | 13 => (core% «verify_tables» c13)
+  | _ => (core% «verify_tables» c14).take 526
 
 /-- `verify_tables`' returned values. -/
 def vtRets : List V := [.n (val% «verify_tables» "s92#0"), .n (val% «verify_tables» "s92#0[1]"), .n (val% «verify_tables» "s92#0[2]"), .n (val% «verify_tables» "s92#0[3]"), .n (val% «verify_tables» "s92#0[4]"), .n (val% «verify_tables» "s92#0[5]"), .n (val% «verify_tables» "s92#0[6]"),
   .n (val% «verify_tables» "s92#0[7]"), .n (val% «verify_tables» "s92#0[8]"), .n (val% «verify_tables» "s92#0[9]")]
 
-theorem vtChunk_noRet' : ∀ i < 14, Stmt.noRetList (vtChunk i) = true := by decide +kernel
+theorem vtChunk_noRet' : ∀ i < 15, Stmt.noRetList (vtChunk i) = true := by decide +kernel
 
 theorem vtChunk_noRet (i : ℕ) : Stmt.noRetList (vtChunk i) = true := by
-  rcases Nat.lt_or_ge i 14 with hi | hi
+  rcases Nat.lt_or_ge i 15 with hi | hi
   · exact vtChunk_noRet' i hi
-  · have : vtChunk i = vtChunk 13 := by
+  · have : vtChunk i = vtChunk 14 := by
       match i, hi with
-      | n + 14, _ => rfl
-    rw [this]; exact vtChunk_noRet' 13 (by omega)
+      | n + 15, _ => rfl
+    rw [this]; exact vtChunk_noRet' 14 (by omega)
 
 theorem verify_tables_body :
-    (core% «verify_tables» body) = ((List.range 14).map vtChunk).flatten ⧺ [.ret vtRets] := by
-  have h13 : (core% «verify_tables» c13) = (core% «verify_tables» c13).take 420 ⧺ [.ret vtRets] :=
+    (core% «verify_tables» body) = ((List.range 15).map vtChunk).flatten ⧺ [.ret vtRets] := by
+  have h14 : (core% «verify_tables» c14) = (core% «verify_tables» c14).take 526 ⧺ [.ret vtRets] :=
     stmtsEqb_sound (by decide +kernel)
-  conv_lhs => rw [core_eq% «verify_tables» body, h13]
+  conv_lhs => rw [core_eq% «verify_tables» body, h14]
   simp only [Core.flatR_eq, List.range_succ, List.range_zero, List.map_append, List.map_cons,
     List.map_nil, List.flatten_append, List.flatten_cons, List.flatten_nil, List.nil_append,
     List.append_nil, vtChunk, List.append_assoc]
@@ -124,15 +125,15 @@ theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
 theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 21).map V.n ∧
-    fn.body = ((List.range 14).map vtChunk).flatten ⧺ [.ret vtRets] := by
+    fn.body = ((List.range 15).map vtChunk).flatten ⧺ [.ret vtRets] := by
   obtain ⟨fn, hf, hp, hb⟩ := fnIs_sound vtCheck_eq
   exact ⟨fn, hf, hp, hb.trans verify_tables_body⟩
 
 /-- `verify_tables`' statements before its `ret`. -/
-noncomputable def vtPre : List Stmt := ((List.range 14).map vtChunk).flatten
+noncomputable def vtPre : List Stmt := ((List.range 15).map vtChunk).flatten
 
 theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
-  tb_noRetList_flatten_range 14 vtChunk vtChunk_noRet
+  tb_noRetList_flatten_range 15 vtChunk vtChunk_noRet
 
 /-- `vtPre` in groups of `16` lists of `32` statements, as a literal (`vt_tab%`, cut from the
 chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/
@@ -141,7 +142,7 @@ noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
 /-- The lengths of `vtTab`'s groups. -/
-def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 120]
+def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 256]
 
 /-- The lengths of `vtTab`'s lists. -/
 def vtTabLensB : List (List ℕ) := [
@@ -155,7 +156,8 @@ def vtTabLensB : List (List ℕ) := [
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 24]]
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32]]
 
 theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
 
@@ -255,11 +257,11 @@ theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
 
 /-! ## The window and the pure atoms -/
 
-/-- The window's first statement. -/
-abbrev vtFLo : ℕ := 2369
+/-- The window's first statement: the first evaluation's read. -/
+abbrev vtFLo : ℕ := pos% «verify_tables» "x@9"
 
 /-- The window's end: the final check (`assert air_acc == claim`). -/
-abbrev vtFHi : ℕ := 5208
+abbrev vtFHi : ℕ := pos% «verify_tables» "air_acc@6" + 1
 
 /-- **Every block read inside the window holds.** -/
 def VtF (rd : Reader) (σ : Val) : Prop :=

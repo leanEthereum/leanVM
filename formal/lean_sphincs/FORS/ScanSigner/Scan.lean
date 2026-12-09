@@ -1955,7 +1955,7 @@ end SatW
 /-! ### The weighted baseline -/
 
 /-- The weighted baseline payment per digest query for a total budget `q`:
-`(2 (N - q) + 1) / N^2`, about `2^-127 (1 - x)` with `x = q / N`. -/
+`(2 (N - q) + 1) / N^2`, about `2^-143 (1 - x)` with `x = q / N`. -/
 noncomputable def baselineW (total : ℕ) : ℝ≥0∞ :=
   ENNReal.ofReal ((2 * (spaceReal - total) + 1) / spaceReal ^ 2)
 
@@ -2882,19 +2882,19 @@ theorem honestUnmarked_signCostSourceH (marked : HashInput → Prop)
 /-! ### The marked inputs and the signer's: lengths -/
 
 theorem keyMessage_length (data : PublicData) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) :
-    (data.keyMessage lay tree leaf).length = 16 := by
+    (data.keyMessage lay tree leaf).length = 18 := by
   unfold PublicData.keyMessage
   split <;> exact bytesLE_length _ _
 
-/-- A counter-search trial of a key's message: 68 bytes. -/
+/-- A counter-search trial of a key's message: 72 bytes. -/
 theorem trialInput_keyMessage_length (parameter : PublicParameter) (data : PublicData) (lay : Layer)
     (tree : TreeIndex) (leaf : LeafIndex) (start : ℕ) :
-    (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start).length = 68 := by
+    (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start).length = 72 := by
   rw [trialInput, tweakableHashInput_length, List.length_append, keyMessage_length, bytesBE_length]
 
-/-- An input naming the seed: 80 bytes (`PK.seed || ADRS || SK.seed`) or 44 (`leanSPHINCS || SK.seed || d`). -/
+/-- An input naming the seed: 82 bytes (`PK.seed || ADRS || SK.seed`) or 44 (`leanSPHINCS || SK.seed || d`). -/
 theorem seedHit_length {input : HashInput} {seed : MasterSeed} (h : SeedGuess.SeedHit input seed) :
-    input.length = 80 ∨ input.length = 44 := by
+    input.length = 82 ∨ input.length = 44 := by
   rcases h with ⟨parameter, domain, rfl⟩ | ⟨domain, rfl⟩
   · left
     simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_length, bytesBE_length,
@@ -2903,11 +2903,11 @@ theorem seedHit_length {input : HashInput} {seed : MasterSeed} (h : SeedGuess.Se
     simp only [keySeedInput, seedTag, List.length_append, Vector.length_toList, List.length_cons,
       List.length_nil]
 
-/-- **The honest signer reads no input of a marked length**: a marker that holds only at 44, 80 or
-93 bytes (the seed's inputs, `SeedGuess.SeedHit`, and the randomizer's, `randomizerHashInput`)
+/-- **The honest signer reads no input of a marked length**: a marker that holds only at 44, 82 or
+95 bytes (the seed's inputs, `SeedGuess.SeedHit`, and the randomizer's, `randomizerHashInput`)
 marks no honest read of the signer. -/
 theorem honestUnmarked_signCostSourceH_of_length (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
+    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
     (parameter : PublicParameter) (data : PublicData) (message : Message) :
     HonestUnmarked marked (signCostSourceH parameter data message) :=
   honestUnmarked_signCostSourceH marked
@@ -3219,8 +3219,10 @@ attribute [local irreducible] digestAttemptLimit
 
 /-- **Averaging the derived base randomizers.** For a program that never repeats a request, the
 deterministic game whose base randomizers are uniform and whose step halves are those of `data`
-wins (within budget) at most as often as the fresh-randomizer game. -/
-theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : PublicData) :
+wins (within budget) at most as often as the fresh-randomizer game. The step halves are ones that a
+randomizer output holds (`hsteps`). -/
+theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : PublicData)
+    (hsteps : ∀ m, Det.clipHigh (data.steps m) = data.steps m) :
     ∀ (M : OracleComp AdvSpec Forgery) (S : List Message) (L : QueryLog SigningSpec), NoRepeat M S → ∀ b,
       ∑' lows, Pr{let z ← ($ᵗ Det.LTable : ProbComp Det.LTable)}[z = lows] *
           valH g c E (advDet parameter data (Det.joinTable lows data.steps) M L) b ≤
@@ -3248,7 +3250,7 @@ theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : Pub
           intro low lows
           rw [Det.joinTable_update]
           unfold signCostDet
-          rw [Function.update_self, Det.truncateHash_joinHalves, Det.upperHash_joinHalves]
+          rw [Function.update_self, Det.truncateHash_joinHalves, Det.upperHash_joinHalves, hsteps m]
           exact bind_congr fun r => advDetH_update parameter data (next r) (S ++ [m]) _ _ m _ (hrest r)
             (List.mem_append_right _ (List.mem_singleton_self m))
         simp_rw [hloc]
@@ -3460,7 +3462,8 @@ theorem memo_game_le (parameter : PublicParameter) (data : PublicData) (rnd : De
   exact memo_le g c parameter data rnd _ Memo.emptyRecord [] []
     ⟨fun m σ h => by simp [Memo.emptyRecord] at h, fun e => Iff.rfl, le_rfl⟩ b'
 
-theorem avg_game (parameter : PublicParameter) (data : PublicData) (adversary : Adversary)
+theorem avg_game (parameter : PublicParameter) (data : PublicData)
+    (hsteps : ∀ m, Det.clipHigh (data.steps m) = data.steps m) (adversary : Adversary)
     (hnr : adversary.NoRepeat) (b : ℕ) :
     ∑' lows, Pr{let z ← ($ᵗ Det.LTable : ProbComp Det.LTable)}[z = lows] *
         valH g c (· = true) (costGameDet parameter data (Det.joinTable lows data.steps) adversary) b ≤
@@ -3468,12 +3471,13 @@ theorem avg_game (parameter : PublicParameter) (data : PublicData) (adversary : 
   unfold costGameDet costGame
   refine valH_bind_le_avg g c _ _ _ _ _ (fun _ _ b' => ?_) b
   simp only [costRestDetH_eq, costRestH_eq]
-  exact avg_advDet g c _ parameter data _ [] [] (hnr _) b'
+  exact avg_advDet g c _ parameter data hsteps _ [] [] (hnr _) b'
 
 /-- **Deterministic randomizers, memoized and averaged.** With uniform base randomizers and the step
 halves of `data`, the deterministic game of any adversary wins (within budget) at most as often as
 the fresh-randomizer game of its memoizing version. -/
-theorem win_avg_le (parameter : PublicParameter) (data : PublicData) (adversary : Adversary)
+theorem win_avg_le (parameter : PublicParameter) (data : PublicData)
+    (hsteps : ∀ m, Det.clipHigh (data.steps m) = data.steps m) (adversary : Adversary)
     (hnr : (Memo.memoAdv adversary).NoRepeat) (b : ℕ) :
     Pr{let x ← (do
         let lows ← ($ᵗ Det.LTable : ProbComp Det.LTable)
@@ -3486,7 +3490,7 @@ theorem win_avg_le (parameter : PublicParameter) (data : PublicData) (adversary 
             (Memo.memoAdv adversary)) b :=
       tsum_le_tsum fun lows => mul_le_mul' le_rfl
         (memo_game_le g c parameter data _ adversary b)
-    _ ≤ _ := avg_game g c parameter data _ hnr b
+    _ ≤ _ := avg_game g c parameter data hsteps _ hnr b
 
 end FORS.Security.AdvCount
 end
@@ -3578,9 +3582,9 @@ theorem honestUnmarked_map (marked : HashInput → Prop) {α β : Type} (g : α 
   rw [map_eq_bind_pure_comp]
   exact honestUnmarked_bind marked h fun _ => honestUnmarked_pure marked _
 
-/-- The marked inputs: a seed's (44 or 80 bytes) or a randomizer derivation's (93 bytes). -/
+/-- The marked inputs: a seed's (44 or 82 bytes) or a randomizer derivation's (95 bytes). -/
 theorem marked_length (seed : MasterSeed) (prf : HashOutput) (input : HashInput)
-    (h : Marked seed prf input) : input.length = 44 ∨ input.length = 80 ∨ input.length = 93 := by
+    (h : Marked seed prf input) : input.length = 44 ∨ input.length = 82 ∨ input.length = 95 := by
   rcases h with hseed | ⟨parameter, message, rfl⟩
   · rcases seedHit_length hseed with h | h <;> omega
   · rw [randomizerHashInput_length]
@@ -3588,7 +3592,7 @@ theorem marked_length (seed : MasterSeed) (prf : HashOutput) (input : HashInput)
 
 /-- The honest scan from any start reads no input of a marked length. -/
 theorem honestUnmarked_signCostSourceLoopH_of_length (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
+    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
     (parameter : PublicParameter) (data : PublicData) (message : Message) (step : Randomness) :
     ∀ attempts randomness,
       HonestUnmarked marked (signCostSourceLoopH parameter data message step attempts randomness) := by
@@ -3605,7 +3609,7 @@ theorem honestUnmarked_signCostSourceLoopH_of_length (marked : HashInput → Pro
   exact honestUnmarked_signCostSourceLoopH_of_unmarked marked hmsg parameter data htrial message step
 
 theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
+    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
     (parameter : PublicParameter) (data : PublicData) (rnd : RTable) {β : Type} (M : OracleComp AdvSpec β) :
     HonestUnmarked marked (simulateQ (costInteractionDet parameter data rnd) M).run := by
   induction M using OracleComp.inductionOn with
@@ -3628,7 +3632,7 @@ theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
 
 /-- The honest deterministic game reads no input of a marked length honestly. -/
 theorem honestUnmarked_costGameDetH (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
+    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
     (parameter : PublicParameter) (data : PublicData) (rnd : RTable) (adversary : Adversary) :
     HonestUnmarked marked (costGameDet parameter data rnd adversary) := by
   rw [costGameDet]
@@ -3785,17 +3789,22 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
             let lows ← ($ᵗ LTable : ProbComp LTable)
             detRun (internalize adversary) q material answers table (joinTable lows steps))}[Win z] ≤ B := by
           intro steps
-          refine le_trans ?_ (hB steps)
+          have hjoin : ∀ lows, joinTable lows steps = joinTable lows (fun m => clipHigh (steps m)) :=
+            fun lows => (joinTable_clipHigh lows steps).symm
+          simp only [hjoin]
+          refine le_trans ?_ (hB (fun m => clipHigh (steps m)))
           unfold seedFreeExperiment
           refine probEvent_bind_mono _ _ _ _ fun material => ?_
           refine probEvent_bind_le_of _ _ _ _ fun _ => ?_
           refine probEvent_bind_mono _ _ _ _ fun answers => ?_
           refine probEvent_bind_mono _ _ _ _ fun table => ?_
           unfold detRun seedFreeRun
-          simp only [highsOf_joinTable]
+          simp only [highsOf_joinTable, clipHigh_clipHigh]
           rw [Memo.internalize_memoAdv]
           exact win_avg_le (graphFn material answers table) (graphCoordinates material answers)
-            (SeedModel.parameter material) (publicData (labelsOf material answers) steps) (internalize adversary)
+            (SeedModel.parameter material)
+            (publicData (labelsOf material answers) (fun m => clipHigh (steps m)))
+            (fun m => clipHigh_clipHigh _) (internalize adversary)
             (noRepeat_internalize_memoAdv adversary) q
         have hsplit : Pr{let z ← (do
             let material ← sampleMaterial
@@ -4271,8 +4280,8 @@ theorem nextRand_pow (half : Randomness) (j : ℕ) (ρ : Randomness) :
       rw [pow_succ', Equiv.Perm.mul_apply, ih, nextRand_apply, Nat.cast_succ]
       ring
 
-/-- The scan does not return to a randomizer within `2^128` steps. -/
-theorem nextRand_pow_ne (half ρ : Randomness) (j : ℕ) (h0 : 0 < j) (hj : j < 2 ^ 128) :
+/-- The scan does not return to a randomizer within `2^144` steps. -/
+theorem nextRand_pow_ne (half ρ : Randomness) (j : ℕ) (h0 : 0 < j) (hj : j < 2 ^ 144) :
     (nextRand half ^ j) ρ ≠ ρ := by
   obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
   have h := walk_iterate_ne half ρ i hj
@@ -4687,7 +4696,7 @@ theorem scan_boundW
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         W out.1.1 out.2 ≤ (if out.1.1.isSome then (pcache parameter data message out.2 ρ).elim 0
           (pairWeight parameter data message reference gf gp ρ) else 0)) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ 144 → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =

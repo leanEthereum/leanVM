@@ -69,22 +69,37 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A claim as the `64` bytes its list hashes: the key's bytes (`publicKeyBytes`), then the
-message's. -/
-def claimBytes {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 32)
+/-- An 18-byte hash value as the `32` bytes of the two cells that hold it: its bytes, then `14`
+zeros (the guest program's claim cells, `lean_ethereum.py`). -/
+def valueCellBytes (value : BitVec 144) : List UInt8 :=
+  HashSig.littleEndianBytes 18 value ++ List.replicate 14 0
+
+/-- A leanXMSS key's two values in the order its claim holds them: the public parameter, which
+every hash of the scheme starts with, then the root. -/
+def xmssClaimValues (publicKey : LeanXmss.PublicKey) : BitVec 144 × BitVec 144 :=
+  (publicKey.fields.parameter, publicKey.fields.root)
+
+/-- A leanSPHINCS key's two values in the order its claim holds them: `PK.seed`, which every
+hash of the scheme starts with, then `PK.root`. -/
+def sphincsClaimValues (publicKey : Sphincs.PublicKey) : BitVec 144 × BitVec 144 :=
+  (publicKey.fields.publicSeed, publicKey.fields.root)
+
+/-- A claim as the `96` bytes its list hashes: the key's two values (`keyValues`), each as the
+two cells that hold it (`valueCellBytes`), then the message's bytes. -/
+def claimBytes {PublicKey : Type} (keyValues : PublicKey → BitVec 144 × BitVec 144)
     (claim : PublicKey × HashSig.Message) : List UInt8 :=
-  (publicKeyBytes claim.1).toList ++ claim.2.bytes.toList
+  valueCellBytes (keyValues claim.1).1 ++ valueCellBytes (keyValues claim.1).2 ++
+    claim.2.bytes.toList
 
-def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 32)
+def claimListPreimage {PublicKey : Type} (keyValues : PublicKey → BitVec 144 × BitVec 144)
     (claims : List (PublicKey × HashSig.Message)) : List UInt8 :=
-  claims.flatMap (claimBytes publicKeyBytes)
+  claims.flatMap (claimBytes keyValues)
 
-/-- The digest of a list of leanXMSS claims (`publicKeyBytes = LeanXmss.PublicKey.bytes`) or of
-leanSPHINCS claims (`Sphincs.PublicKey.bytes`) (the guest program's `claim_list_digest`,
-`lean_ethereum.py`). -/
-def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 32)
+/-- The digest of a list of leanXMSS claims (`keyValues = xmssClaimValues`) or of leanSPHINCS
+claims (`sphincsClaimValues`) (the guest program's `claim_list_digest`, `lean_ethereum.py`). -/
+def claimListDigest {PublicKey : Type} (keyValues : PublicKey → BitVec 144 × BitVec 144)
     (claims : List (PublicKey × HashSig.Message)) : Digest256 :=
-  keccak256 (claimListPreimage publicKeyBytes claims)
+  keccak256 (claimListPreimage keyValues claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
 its two limbs and two zero words, little-endian (the guest program's
@@ -101,8 +116,8 @@ claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.
 as its two lanes. Each list's digest binds its length through Keccak's padding. -/
 def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes iv ++
-    digestBytes (claimListDigest LeanXmss.PublicKey.bytes statement.claims.xmss) ++
-    digestBytes (claimListDigest Sphincs.PublicKey.bytes statement.claims.sphincs) ++
+    digestBytes (claimListDigest xmssClaimValues statement.claims.xmss) ++
+    digestBytes (claimListDigest sphincsClaimValues statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
     statement.deferredClaim.toWords.flatMap E.toBytes
 
@@ -248,10 +263,10 @@ preimage as it is. -/
 def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Digest256)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
   [(statementPreimage iv statement, statementPreimage iv' statement'),
-    (claimListPreimage LeanXmss.PublicKey.bytes statement.claims.xmss,
-      claimListPreimage LeanXmss.PublicKey.bytes statement'.claims.xmss),
-    (claimListPreimage Sphincs.PublicKey.bytes statement.claims.sphincs,
-      claimListPreimage Sphincs.PublicKey.bytes statement'.claims.sphincs)]
+    (claimListPreimage xmssClaimValues statement.claims.xmss,
+      claimListPreimage xmssClaimValues statement'.claims.xmss),
+    (claimListPreimage sphincsClaimValues statement.claims.sphincs,
+      claimListPreimage sphincsClaimValues statement'.claims.sphincs)]
 
 def Collides (input input' : List UInt8) : Prop :=
   input ≠ input' ∧ keccak256 input = keccak256 input'

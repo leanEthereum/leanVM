@@ -175,6 +175,15 @@ instance {n : Nat} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
 instance : Encode DerefMode := .via (·.ctorIdx)
 instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+instance : Encode KeccakWindow where
+  encode
+    | .plain k => 0 :: encode k
+    | .padded k => 1 :: encode k
+instance : Encode KeccakMode where
+  encode
+    | .cells i o n => 0 :: encode (i, o, n)
+    | .window i w k => 1 :: encode (i, w, k)
+    | .place w k => 2 :: encode (w, k)
 /-- A call of the permutation: `π x` as `0` then `x`, `π⁻¹ y` as `1` then `y`. -/
 instance : Encode Rpm.PermutationQuery where
   encode
@@ -188,7 +197,7 @@ instance : Encode LeanIsaInstruction where
     | .setConstant o k => 2 :: encode (o, k)
     | .deref a b c m => 3 :: encode (a, b, c, m)
     | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
+    | .keccak om t b c o m => 5 :: encode (om, t, b, c, o, m)
 
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/

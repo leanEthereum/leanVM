@@ -24,8 +24,8 @@ import Clean.Circuit.Explicit
 At an honest frame of a frame loop (or of the last claims), the body's atoms hold on the reference
 and name their values (`atoms_on_path'`). The walk (`monoWalk_vals`) puts the gaps at `g^(e_i)`,
 `e_i < 2^32`, the coverage pointer after `j` claims at `cov0 · g^(Σ_{i<j} e_i)` and the table
-pointer at `ent0 · g^(4 Σ_{i<j} e_i)`. With the record's pointers at offset `O` (`MonoQ`), claim
-`jj` reads from `entries · g^(4 o)`, `o = O + Σ_{i ≤ jj} e_i + jj`; the walk ends at
+pointer at `ent0 · g^(6 Σ_{i<j} e_i)`. With the record's pointers at offset `O` (`MonoQ`), claim
+`jj` reads from `entries · g^(6 o)`, `o = O + Σ_{i ≤ jj} e_i + jj`; the walk ends at
 `O + Σ e_i + m`, which a frame loop writes into the next record, at an offset `O' ≤ L` (`MonoQ`,
 the two equal: no wrap, `region ≠ 0` where a claim is marked), and which the last claims bound by
 their range check, so `o < L`, the exponent of the caller's `limit` (`mlOk_parts`).
@@ -64,8 +64,8 @@ theorem gsum_le {es : ℕ → ℕ} {n : ℕ} (h : ∀ i < n, es i < 2 ^ 32) : �
     have := h j (by omega)
     omega
 
-theorem prod_gaps {σ : Core.Val} {g0 n : ℕ} {es : ℕ → ℕ} (hes : ∀ i < n, σ (.n (g0 + 10 * i)) = gen ^ es i) :
-    ∀ j ≤ n, ((List.range j).map fun i => σ (.n (g0 + 10 * i)) ^ 4).prod = gen ^ (4 * gsum es j)
+theorem prod_gaps {σ : Core.Val} {g0 n : ℕ} {es : ℕ → ℕ} (hes : ∀ i < n, σ (.n (g0 + 13 * i)) = gen ^ es i) :
+    ∀ j ≤ n, ((List.range j).map fun i => σ (.n (g0 + 13 * i)) ^ 6).prod = gen ^ (6 * gsum es j)
   | 0, _ => by simp [gsum]
   | j + 1, hj => by
     rw [List.range_succ, List.map_append, List.prod_append, prod_gaps hes j (by omega), gsum_succ]
@@ -80,24 +80,24 @@ claims; the coverage pointer nonzero once a claim is marked. -/
 theorem monoWalk_vals {rd : Reader} (hm : MemOk rd) {σ : Core.Val} {atoms : List Atom}
     {p0 g0 cov0 ent0 : ℕ} {mark : V} {n : ℕ}
     (h : monoRecs atoms p0 g0 cov0 ent0 mark n 0 n = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    ∃ es : ℕ → ℕ, (∀ i < n, es i < 2 ^ 32 ∧ σ (.n (g0 + 10 * i)) = gen ^ es i ∧
-        ∃ a ∈ atoms, .n (g0 + 10 * i) ∈ atomUses a) ∧
+    ∃ es : ℕ → ℕ, (∀ i < n, es i < 2 ^ 32 ∧ σ (.n (g0 + 13 * i)) = gen ^ es i ∧
+        ∃ a ∈ atoms, .n (g0 + 13 * i) ∈ atomUses a) ∧
       (∀ j ≤ n, σ (.n (mCov g0 cov0 j)) = σ (.n cov0) * gen ^ gsum es j ∧
-        σ (.n (mEnt g0 ent0 j)) = σ (.n ent0) * gen ^ (4 * gsum es j)) ∧
+        σ (.n (mEnt g0 ent0 j)) = σ (.n ent0) * gen ^ (6 * gsum es j)) ∧
       (0 < n → σ (.n cov0) ≠ 0) := by
   simp only [monoRecs, List.all_eq_true, List.mem_range', Bool.or_eq_true, decide_eq_true_eq] at h
-  have hok : ∀ i < n, monoClaimOk (monoWin atoms p0 i) i (g0 + 10 * i) (mCov g0 cov0 i)
+  have hok : ∀ i < n, monoClaimOk (monoWin atoms p0 i) i (g0 + 13 * i) (mCov g0 cov0 i)
       (mEnt g0 ent0 i) mark = true := fun i hi ↦ by
     rcases h i ⟨i, by omega, by omega⟩ with h' | h'
     · omega
     · exact h'
   have hwin : ∀ i, ∀ a ∈ monoWin atoms p0 i, a ∈ atoms :=
     fun i a ha ↦ List.mem_of_mem_drop (List.mem_of_mem_take (monoWin_eq atoms p0 i ▸ ha))
-  have hex : ∀ i, i < n → ∃ e, e < 2 ^ 32 ∧ σ (.n (g0 + 10 * i)) = gen ^ e ∧
-      ∃ a ∈ atoms, .n (g0 + 10 * i) ∈ atomUses a := fun i hi ↦ by
+  have hex : ∀ i, i < n → ∃ e, e < 2 ^ 32 ∧ σ (.n (g0 + 13 * i)) = gen ^ e ∧
+      ∃ a ∈ atoms, .n (g0 + 13 * i) ∈ atomUses a := fun i hi ↦ by
     have hc := hok i hi
     simp only [monoClaimOk, Bool.and_eq_true] at hc
-    obtain ⟨a, ha, hd⟩ := List.any_eq_true.mp hc.1.1.1.1.1.1
+    obtain ⟨a, ha, hd⟩ := List.any_eq_true.mp hc.1.1.1.1.1.1.1
     have := monoWin_holds hat p0 i a ha
     cases a <;> simp only [isDerefOf, Bool.false_eq_true, decide_eq_true_eq] at hd
     subst hd
@@ -112,16 +112,16 @@ theorem monoWalk_vals {rd : Reader} (hm : MemOk rd) {σ : Core.Val} {atoms : Lis
       obtain ⟨hcv, hev⟩ := ih (by omega)
       have hc := hok j (by omega)
       simp only [monoClaimOk, Bool.and_eq_true, decide_eq_true_eq] at hc
-      obtain ⟨⟨⟨⟨⟨⟨-, h2⟩, h3⟩, h4⟩, h5⟩, -⟩, -⟩ := hc
+      obtain ⟨⟨⟨⟨⟨⟨⟨-, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, -⟩, -⟩ := hc
       have hw := monoWin_holds hat p0 j
       obtain ⟨-, hg, -⟩ := hes j (by omega)
       rw [mCov_succ, mEnt_succ, gsum_succ]
       refine ⟨by rw [mulOf_sound h2 hw, hcv, hg, pow_add, mul_assoc], ?_⟩
-      rw [mulOf_sound h5 hw, mulOf_sound h4 hw, mulOf_sound h3 hw, hev, hg]
+      rw [mulOf_sound h6 hw, mulOf_sound h5 hw, mulOf_sound h4 hw, mulOf_sound h3 hw, hev, hg]
       ring
   · have hc := hok 0 h0
     simp only [monoClaimOk, Bool.and_eq_true, decide_eq_true_eq] at hc
-    obtain ⟨⟨⟨⟨⟨⟨-, h2⟩, -⟩, -⟩, -⟩, hmk⟩, -⟩ := hc
+    obtain ⟨⟨⟨⟨⟨⟨⟨-, h2⟩, -⟩, -⟩, -⟩, -⟩, hmk⟩, -⟩ := hc
     have hw := monoWin_holds hat p0 0
     have hl := load_sound hmk hw
     rw [mulOf_sound h2 hw] at hl

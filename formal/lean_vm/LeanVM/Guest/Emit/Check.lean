@@ -71,6 +71,33 @@ def outEq : KeccakOutputCells → KeccakOutputCells → Bool
   | .all, .all => true
   | _, _ => false
 
+/-- Equality of `KECCAK` windows. -/
+def kwinEq : KeccakWindow → KeccakWindow → Bool
+  | .plain k, .plain k' => Nat.beq k.val k'.val
+  | .padded k, .padded k' => Nat.beq k.val k'.val
+  | _, _ => false
+
+theorem kwinEq_eq {w w' : KeccakWindow} (h : kwinEq w w' = true) : w = w' := by
+  cases w <;> cases w' <;> simp only [kwinEq, Nat.beq_eq, Bool.false_eq_true] at h
+  · rw [Fin.ext h]
+  · rw [Fin.ext h]
+
+/-- Equality of `KECCAK` modes. -/
+def kmodeEq : KeccakMode → KeccakMode → Bool
+  | .cells i o c, .cells i' o' c' => i == i' && o == o' && outEq c c'
+  | .window i d w, .window i' d' w' => i == i' && d == d' && kwinEq w w'
+  | .place d w, .place d' w' => d == d' && kwinEq w w'
+  | _, _ => false
+
+theorem kmodeEq_eq {m m' : KeccakMode} (h : kmodeEq m m' = true) : m = m' := by
+  cases m <;> cases m' <;>
+    simp only [kmodeEq, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
+  case cells.cells i o c i' o' c' =>
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
+    cases c <;> cases c' <;> first | rfl | exact absurd h Bool.false_ne_true
+  case window.window => obtain ⟨⟨rfl, rfl⟩, h⟩ := h; rw [kwinEq_eq h]
+  case place.place => obtain ⟨rfl, h⟩ := h; rw [kwinEq_eq h]
+
 /-- **A compiled instruction against an emitted one.** -/
 noncomputable def instrOk (X : Ctx) : OffsetInstruction → EInstr → Bool
   | .xor a b c, .xor x y z => perm3 a b c x y z
@@ -82,9 +109,9 @@ noncomputable def instrOk (X : Ctx) : OffsetInstruction → EInstr → Bool
   | .deref o1 o2 o3 m, .slot x first d =>
       Nat.beq o1 x && Nat.beq o2 (Nat.add X.tblBase first) && Nat.beq o3 d && modeEq m .cell
   | .jump a b c, .jump x y z => Nat.beq a x && Nat.beq b y && Nat.beq c z
-  | .keccak m0 m1 m2 m3 t b8 cap out iO oO oc, .keccak n0 n1 n2 n3 t' b8' cap' out' iO' oO' oc' =>
+  | .keccak m0 m1 m2 m3 t b8 cap out mode, .keccak n0 n1 n2 n3 t' b8' cap' out' mode' =>
       Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq t t' &&
-        Nat.beq b8 b8' && Nat.beq cap cap' && Nat.beq out out' && iO == iO' && oO == oO' && outEq oc oc'
+        Nat.beq b8 b8' && Nat.beq cap cap' && Nat.beq out out' && kmodeEq mode mode'
   | _, _ => false
 
 /-- The code against the emitted list, in lockstep, of one length. -/

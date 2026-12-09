@@ -30,7 +30,7 @@ reduces the bytecode's share of its leaf by the slot sumcheck to one value of th
 (`bytecodeShare`), decomposes the three GKR leaf values (`accumulateSide`), runs the one
 table sumcheck after its `ξ` grind (`tablePhase`) and binds the public input
 (`publicInputPhase`). The bus's four claim values and the public input's two are pooled
-(`claim_pool`, slots `0 .. 3` and `157 .. 158`); the tables' `153` column evaluations stay where the
+(`claim_pool`, slots `0 .. 3` and `175 .. 176`); the tables' `171` column evaluations stay where the
 stream holds them, and the function returns their address (`col_eval_words`).
 
 What it runs is `tablesSeg`: `verifyBusBalance` after the GKR walk (`busRest`), `tablePhase`,
@@ -165,7 +165,7 @@ abbrev nColEvals : ℕ := nPooled - nBusClaims
 `kappa_base = [g^0, g^log_mem, g^τ_0, …, g^τ_5]` … -/
 def claimKappaSrc : List ℕ :=
   [1, 1, 1, 0] ++ List.replicate 13 2 ++ List.replicate 13 3 ++ List.replicate 7 4 ++
-    List.replicate 14 5 ++ List.replicate 14 6 ++ List.replicate 92 7 ++ [1, 1]
+    List.replicate 14 5 ++ List.replicate 14 6 ++ List.replicate 110 7 ++ [1, 1]
 
 /-- … plus `CLAIM_KAPPA_ADJ`: the bytecode claim's `19`. -/
 def claimKappaAdj (j : ℕ) : ℕ := if j = 3 then 19 else 0
@@ -178,7 +178,7 @@ def claimLowDim (logMem : ℕ) (taus : List ℕ) (j : ℕ) : ℕ :=
 /-- **`TCtx`**, what `verify_tables` hands `check_opening_terminal` and `verify_keccak`, over
 `[zeta, chi, rm, g_bus_mu, g_zc_n]`: the claims are `claimColumns`'s; the bus's lie on a prefix of
 the bus point at `zeta`, the tables' on a prefix of the table sumcheck's point `chis` at `chi`, the
-public input's at `(rm, 0, …, 0)`; and the first `157` have the low dimension `claimLowDim` of the
+public input's at `(rm, 0, …, 0)`; and the first `175` have the low dimension `claimLowDim` of the
 layout. -/
 def TCtx (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List ColumnClaim) :
     List E → Prop
@@ -250,9 +250,9 @@ def TablesPre (pi : Digest256) (logMem : ℕ) (weights point values : List E) (r
 their log-heights, below `31`, in `dims_g`; for the layout they give: `bc_point` holds the slot
 sumcheck's point, the bytecode's point being the GKR point's low `logBytecode` coordinates then
 it; for every check `ev` that accepts the returned value `bv` there, from the carried capacity
-the words `xs` at the cursor run `tablesSeg` to the bus result and the `159` column claims; the
-bus's four values and the public input's two are in `claim_pool` (slots `0 .. 3`, `157 .. 158`)
-and the tables' `153` at `col_eval_words`; `TCtx` holds of them; and the function returns the new
+the words `xs` at the cursor run `tablesSeg` to the bus result and the `177` column claims; the
+bus's four values and the public input's two are in `claim_pool` (slots `0 .. 3`, `175 .. 176`)
+and the tables' `171` at `col_eval_words`; `TCtx` holds of them; and the function returns the new
 capacity, the cursor past `xs`, `g^n` (the table sumcheck's rounds), `bv`, the public input's
 challenge and `col_eval_words`. -/
 def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (weights point values : List E)

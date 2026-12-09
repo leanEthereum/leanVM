@@ -25,7 +25,7 @@ public import LeanVM.Guest.B1.Tables.Vt.PullSels
 # The evaluations and the forms' values
 
 `vtEvT σ t`: table `t`'s `width_t` evaluations, the guest's values at `vtEvB (base_t + c)`;
-`vtEvsT σ`: the six lists, whose concatenation is the `153` words read (`vt_evsT_flatten`).
+`vtEvsT σ`: the six lists, whose concatenation is the `171` words read (`vt_evsT_flatten`).
 `vt_forms_val`: table `t`'s three bus forms, evaluated at its evaluations, are the guest's form
 values `vtFV[t]` (push, pull, count), on the window `VtF`, given the blocks' selectors and the pull
 blocks' copies of the push ones (`VtPullSelsH`, generated in `PullSels`), which are read outside it.
@@ -40,7 +40,7 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 @[expose] public section
 
 /-- The tables' widths. -/
-def vtW6 : List ℕ := [13, 13, 7, 14, 14, 92]
+def vtW6 : List ℕ := [13, 13, 7, 14, 14, 110]
 
 /-- The tables' first evaluations. -/
 def vtB6 : List ℕ := [0, 13, 26, 33, 47, 61]
@@ -63,9 +63,9 @@ theorem vt_range_add_map (f : ℕ → E) (a b : ℕ) :
   rw [List.range_add, List.map_append, List.map_map]
   rfl
 
-/-- The six lists are the `153` words. -/
+/-- The six lists are the `171` words. -/
 theorem vt_evsT_flatten (σ : Val) : (vtEvsT σ).flatten = vtEvs σ := by
-  rw [vtEvs, show (153 : ℕ) = 13 + 13 + 7 + 14 + 14 + 92 from rfl, vt_range_add_map,
+  rw [vtEvs, show (171 : ℕ) = 13 + 13 + 7 + 14 + 14 + 110 from rfl, vt_range_add_map,
     vt_range_add_map, vt_range_add_map, vt_range_add_map, vt_range_add_map]
   simp only [vtEvsT, vtEvT, vtW6, vtB6, List.flatten_cons, List.flatten_nil, List.append_nil,
     List.append_assoc, List.getD_cons_zero, List.getD_cons_succ, Nat.zero_add]
@@ -112,8 +112,12 @@ theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.le
 
 /-- The guest's form values: table `t`'s push, pull and count forms. -/
 def vtFV : List (List ℕ) :=
-  [[2579, 2600, 2609], [2868, 2889, 2898], [3053, 3066, 3071], [3339, 3360, 3369],
-    [3664, 3689, 3698], [5454, 5567, 5622]]
+  [[val% «verify_tables» "form@5", val% «verify_tables» "form@11", val% «verify_tables» "form@15"],
+    [val% «verify_tables» "form@20", val% «verify_tables» "form@26", val% «verify_tables» "form@30"],
+    [val% «verify_tables» "form@33", val% «verify_tables» "form@37", val% «verify_tables» "form@39"],
+    [val% «verify_tables» "form@44", val% «verify_tables» "form@50", val% «verify_tables» "form@54"],
+    [val% «verify_tables» "form@59", val% «verify_tables» "form@65", val% «verify_tables» "form@69"],
+    [val% «verify_tables» "form@97", val% «verify_tables» "form@126", val% «verify_tables» "form@153"]]
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)

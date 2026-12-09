@@ -366,6 +366,9 @@ def Map.atom (m : Map X) (K : Nat) : Atom → List (Cmd X) → Option (Nat × Li
       if ins.length == tins.length && i == i' && o == o' then
         m.answer K (ins ++ outs) (tins ++ touts) rs
       else none
+  | .keccakMode ins outs md, .keccakM tins touts md' :: rs =>
+      if ins.length == tins.length && md == md' then m.answer K (ins ++ outs) (tins ++ touts) rs
+      else none
   | .assertEq a b, .eq ta tb :: rs => m.answer K [a, b] [ta, tb] rs
   | .rangeCheck x y t1 t2 k, .range tx ty tt1 tt2 tk :: rs =>
       m.answer K [x, y, t1, t2, k] [tx, ty, tt1, tt2, tk] rs
@@ -399,6 +402,12 @@ def Map.atomK (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) : Option (Nat
     | .load td tp off' :: rs => if off == off' then m.answer K [p, d] [tp, td] rs else none
     | _ => none
   | .keccak ins outs i o => m.keccakK K ins outs i o rs
+  | .keccakMode ins outs md => match rs with
+    | .keccakM tins touts md' :: rs =>
+      if Nat.beq ins.length tins.length && md == md' then
+        m.answer K (appR ins outs) (appR tins touts) rs
+      else none
+    | _ => none
   | .assertEq a b => match rs with
     | .eq ta tb :: rs => m.answer K [a, b] [ta, tb] rs
     | _ => none
@@ -412,13 +421,18 @@ theorem Map.atomK_eq (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) :
     m.atomK K a rs = m.atom K a rs := by
   cases a with
   | keccak ins outs i o =>
-    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _, rs⟩ <;>
+    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _ | _, rs⟩ <;>
       rcases outs with _ | ⟨o0, _ | ⟨o1, _ | _⟩⟩ <;> cases i <;> cases o <;>
       first
       | rfl
       | (simp only [Map.atomK, Map.keccakK, Map.atom, appR_eq, List.append_assoc]; rfl)
       | simp only [Map.atomK, Map.keccakK, Map.atom, appR_eq, List.append_assoc]
-  | _ => rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _, rs⟩ <;> rfl
+  | keccakMode ins outs md =>
+    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _ | _, rs⟩ <;>
+      first
+      | rfl
+      | (simp only [Map.atomK, Map.atom, appR_eq]; rfl)
+  | _ => rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _ | _, rs⟩ <;> rfl
 
 /-- A branch on `c` against the commands left, given the check of each of its blocks: they answer
 a `Cmd.ifNz`'s blocks, exactly. -/
@@ -550,6 +564,7 @@ def Acc.atom [Coded X] (a : Acc X) : Atom → List (Cmd X) → Acc X × List (Cm
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
   | .keccak _ [o0, o1] _ _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
   | .keccak ins outs _ _, .keccak tins touts _ _ :: rs => ((a.names ins tins).names outs touts, rs)
+  | .keccakMode ins outs _, .keccakM tins touts _ :: rs => ((a.names ins tins).names outs touts, rs)
   | .assertEq x y, .eq tx ty :: rs => (a.names [x, y] [tx, ty], rs)
   | .rangeCheck x y t1 t2 k, .range tx ty tt1 tt2 tk :: rs =>
       (a.names [x, y, t1, t2, k] [tx, ty, tt1, tt2, tk], rs)
@@ -592,7 +607,7 @@ def Linked [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).check f r
 /-- The digest of 64 bytes: `keccak([a0, a1], [b0, b1], out)` (`keccak_one`). -/
 theorem pair_digest (a0 a1 b0 b1 : E) (O : Fin 13 → E)
     (hK : KeccakCellsRelation (cells13 [a0, a1, b0, b1, word 1 0, 0, 0, 0,
-      word 9223372036854775808 0, 0, 0, 0, 0]) false O false .all) :
+      word 9223372036854775808 0, 0, 0, 0, 0]) O (.cells false false .all)) :
     (O 0, O 1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) := by
   have := (keccak_one (cells := [a0, a1, b0, b1]) (len := 64) (by simp) (by decide)
     (getD_cellsBytes_of_le (by simp))
@@ -817,6 +832,11 @@ private theorem keccakWords_map {σ : Val} {ins outs : List V} {i o : Bool} :
     KeccakWords (ins.map σ) (outs.map σ) i o ↔ (Atom.keccak ins outs i o).Holds rd σ := by
   simp only [KeccakWords, Atom.Holds, List.length_map]
 
+omit [DecidableEq X] in
+private theorem keccakWordsM_map {σ : Val} {ins outs : List V} {md : KeccakMode} :
+    KeccakWordsM (ins.map σ) (outs.map σ) md ↔ (Atom.keccakMode ins outs md).Holds rd σ := by
+  simp only [KeccakWordsM, Atom.Holds, List.length_map]
+
 /-- An answered command `c` holds of the names' words when the values read are their terms'. -/
 private theorem Map.answer_fwd {σ : Val} {c : Cmd X} {rs : List (Cmd X)} :
     ∀ {K K' : Nat} {ds : List V} {ts : List (Tm X)} {rs' : List (Cmd X)},
@@ -908,6 +928,16 @@ theorem Map.atom_fwd {σ : Val} {K K' : Nat} {a : Atom} {rs rs' : List (Cmd X)}
       rw [Cmd.Sat, ← e1, ← e2]
       exact keccakWords_map.mpr ha
     · cases h
+  · split at h
+    · rename_i hc
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      obtain ⟨hl, rfl⟩ := hc
+      refine Map.answer_fwd h hK fun e => ?_
+      rw [List.map_append, List.map_append] at e
+      obtain ⟨e1, e2⟩ := List.append_inj e (by simp [hl])
+      rw [Cmd.Sat, ← e1, ← e2]
+      exact keccakWordsM_map.mpr ha
+    · cases h
   · refine Map.answer_fwd h hK fun e => ?_
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e
     rw [Cmd.Sat, ← e.1, ← e.2]
@@ -956,6 +986,16 @@ theorem Map.atom_bwd {ρ : X → E} {K K' : Nat} {a : Atom} {rs rs' : List (Cmd 
       rw [Cmd.Sat, ← e1, ← e2] at hk
       exact keccakWords_map.mp hk
     · cases h
+  · split at h
+    · rename_i hc
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      obtain ⟨hl, rfl⟩ := hc
+      refine Map.answer_bwd h hs fun e hk => ?_
+      rw [List.map_append, List.map_append] at e
+      obtain ⟨e1, e2⟩ := List.append_inj e (by simp [hl])
+      rw [Cmd.Sat, ← e1, ← e2] at hk
+      exact keccakWordsM_map.mp hk
+    · cases h
   · refine Map.answer_bwd h hs fun e hl => ?_
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e
     rw [Cmd.Sat, ← e.1, ← e.2] at hl
@@ -996,7 +1036,7 @@ theorem Map.stmt_fwd {σ : Val} (kret : List E → Prop) :
     rw [Cmd.SatList, Cmd.Sat, ← Tm.eqb_sound hc, ← ec]
     exact ⟨⟨hk, fun e => (Z e).2.2 Cmd.satList_nil, fun e => (N e).2.2 Cmd.satList_nil⟩, hr⟩
   | .match_ x arms, K, K', rs, rs', next, h, hK, hs => by
-    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | ⟨tc, rarms⟩, rs⟩ <;> rw [Map.stmt] at h <;>
+    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _ | ⟨tc, rarms⟩, rs⟩ <;> rw [Map.stmt] at h <;>
       try cases h
     simp only [Option.bind_eq_some_iff, Option.ite_none_right_eq_some, Bool.and_eq_true,
       Option.some.injEq, Prod.mk.injEq] at h
@@ -1072,7 +1112,7 @@ theorem Map.stmt_bwd {ρ : X → E} (kret : List E → Prop) :
     exact ⟨hk, fun e => Map.stmts_bwd kret z _ _ _ _ next hz (h0 e) fun _ => hn hr,
       fun e => Map.stmts_bwd kret n _ _ _ _ next hn' (h1' e) fun _ => hn hr⟩
   | .match_ x arms, K, K', rs, rs', next, h, hs, hn => by
-    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | ⟨tc, rarms⟩, rs⟩ <;> rw [Map.stmt] at h <;>
+    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _ | ⟨tc, rarms⟩, rs⟩ <;> rw [Map.stmt] at h <;>
       try cases h
     simp only [Option.bind_eq_some_iff, Option.ite_none_right_eq_some, Bool.and_eq_true,
       Option.some.injEq, Prod.mk.injEq] at h

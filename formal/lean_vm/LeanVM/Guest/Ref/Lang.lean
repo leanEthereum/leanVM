@@ -75,7 +75,13 @@ def Tm.eval (ρ : X → E) : Tm X → E
 written. -/
 def KeccakWords (ins outs : List E) (inOdd outOdd : Bool) : Prop :=
   ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-    KeccakCellsRelation (cells13 ins) inOdd (cells13 outs) outOdd oc
+    KeccakCellsRelation (cells13 ins) (cells13 outs) (.cells inOdd outOdd oc)
+
+/-- One `KECCAK` on words in the mode `mode` (`Atom.keccakMode`'s relation): thirteen read, the
+mode's written. -/
+def KeccakWordsM (ins outs : List E) (mode : KeccakMode) : Prop :=
+  ins.length = 13 ∧ outs.length = mode.cellCount ∧
+    KeccakCellsRelation (cells13 ins) (cells13 outs) mode
 
 /-- A runtime command. -/
 inductive Cmd (X : Type) where
@@ -93,6 +99,8 @@ inductive Cmd (X : Type) where
   /-- One `KECCAK` of thirteen read cells into one, two or thirteen written cells, in the given
   layouts. -/
   | keccak (ins outs : List (Tm X)) (inOdd outOdd : Bool)
+  /-- One `KECCAK` of thirteen read cells in the mode `mode`: a window, or place mode. -/
+  | keccakM (ins outs : List (Tm X)) (mode : KeccakMode)
   /-- `match log c`: arm `j` at `c = g^j`. -/
   | match_ (c : Tm X) (arms : List (List (Cmd X)))
 
@@ -109,6 +117,7 @@ def Cmd.Sat (rd : Reader) (ρ : X → E) : Cmd X → Prop
       LoadHolds rd (y.eval ρ) 0 (t2.eval ρ)
   | .keccak ins outs inOdd outOdd =>
       KeccakWords (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) inOdd outOdd
+  | .keccakM ins outs mode => KeccakWordsM (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) mode
   | .match_ c arms => Cmd.SatArms rd ρ (c.eval ρ) 0 arms
 
 /-- Every command of a block holds. -/

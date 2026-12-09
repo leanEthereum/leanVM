@@ -138,9 +138,16 @@ theorem refForm_terms : ∀ t : Fin 6,
 
 /-! ## The constraints -/
 
-/-- The opcode tables other than `JUMP` assert nothing. -/
-theorem constraints_opIdx_ne_jump : ∀ t : Fin 6, t ≠ 4 →
+/-- The opcode tables other than `JUMP` and `KECCAK` assert nothing. -/
+theorem constraints_opIdx_ne_jump : ∀ t : Fin 6, t ≠ 4 → t ≠ 5 →
     (opcodeComponent t).rowOperations.constraints = [] := by
+  decide +kernel
+
+/-- `KECCAK`'s fourteen assertions in canonical form: `f + f·f` for each flag, its columns
+`10 … 23`. -/
+theorem keccak_constraints_canon :
+    (opcodeComponent 5).rowOperations.constraints.map (canon ∘ exprTerms) =
+      (List.range 14).map fun k ↦ [([10 + k], 1), ([10 + k, 10 + k], 1)] := by
   decide +kernel
 
 /-- `JUMP`'s two assertions in canonical form: `b + v_cond·w` and `v_cond·(b + 1)`. -/
@@ -199,9 +206,23 @@ theorem refConstraints_eval (t : Fin 6) (row : Fin (width (opIdx t)) → K) :
       ofK_mul, List.cons.injEq, and_true]
     simp only [mul_one, one_mul, ofK_one, ofK_zero, add_zero]
     constructor <;> ring
-  · rw [constraints_opIdx_ne_jump t ht]
-    fin_cases t
-    all_goals first | exact absurd rfl ht | rfl
+  · by_cases h5 : t = 5
+    · subst h5
+      rw [keccak_constraints_canon]
+      have hf : keccakFlag = 10 := by decide +kernel
+      have hw : width (opIdx 5) = 156 := by decide +kernel
+      show keccakConstraints _ = _
+      simp only [keccakConstraints, hf, List.map_map]
+      refine List.map_congr_left fun k hk ↦ ?_
+      have hk' : 10 + k < width (opIdx 5) := by rw [hw]; simp at hk; omega
+      have r : rowK row (10 + k) = row ⟨10 + k, hk'⟩ := by simp [rowK, hk']
+      simp only [Function.comp_apply, getD_finRange_map _ _ hk', termsEval_cons, termsEval_nil,
+        List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, r, ofK_add, ofK_mul, mul_one,
+        one_mul, add_zero]
+      ring
+    · rw [constraints_opIdx_ne_jump t ht h5]
+      fin_cases t
+      all_goals first | exact absurd rfl ht | exact absurd rfl h5 | rfl
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

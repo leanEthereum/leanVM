@@ -30,8 +30,8 @@ words) and the exponent table, `vsPlaceT`'s statements — `certify_placement` (
 the `d_t` powers `g^τ_t`, `τ_t < 34`), `m = max 16 (log2Ceil total)` in the exponent, and
 `g^(m - 20)` range-checked below `g^11` — give `m ≤ 30`, so every committed column's log is below
 `31` (`hypKappa_holds`): the memory's `logMem ≤ 30`, each table's `τ_t ≤ 30` and the Keccak
-table's `τ_5 + 6 ≤ 30` (`q_keccak`). `kb_bounds`: `kappa_base`'s entries are then below `kbBound`,
-what `check_opening_terminal`'s dispatches on `kb[i]`, `kb[0]·g^19` and `kb[7]·g^6` need.
+table's `τ_5 + 5 ≤ 30` (`q_keccak`). `kb_bounds`: `kappa_base`'s entries are then below `kbBound`,
+what `check_opening_terminal`'s dispatches on `kb[i]`, `kb[0]·g^19` and `kb[7]·g^5` need.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -61,7 +61,7 @@ theorem kn_columnKappas_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x 
   intro x hx
   unfold columnKappas at hx
   rw [List.mem_append] at hx
-  have hq : qkeccakSlotBits = 6 := by decide
+  have hq : keccakLaneBits = 5 := by decide
   rcases hx with hx | hx
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl
@@ -75,7 +75,7 @@ theorem kn_columnKappas_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x 
     rw [(List.mem_replicate.1 ht).2]
     have := kn_hs_lt hh t.opcode; omega
 
-theorem kn_stackTotal_lt {kappas : List ℕ} (hl : kappas.length = 158) (hk : ∀ x ∈ kappas, x ≤ 40) :
+theorem kn_stackTotal_lt {kappas : List ℕ} (hl : kappas.length = 176) (hk : ∀ x ∈ kappas, x ≤ 40) :
     Tables.stackTotal kappas < 2 ^ 60 := by
   have hle := List.sum_le_length_nsmul ((Tables.committedKappas kappas).map (2 ^ ·)) (2 ^ 40) (by
     intro y hy
@@ -87,25 +87,25 @@ theorem kn_stackTotal_lt {kappas : List ℕ} (hl : kappas.length = 158) (hk : �
     rcases hc : kappas[c]? with _ | z
     · simp
     · simp only [Option.getD_some]; exact hk z (List.mem_of_getElem? hc))
-  have hlen : (Tables.committedKappas kappas).length ≤ 158 := by
+  have hlen : (Tables.committedKappas kappas).length ≤ 176 := by
     simp only [Tables.committedKappas, Tables.committedCols, List.length_map]
     exact (List.length_filter_le _ _).trans (by simp [hl])
   simp only [List.length_map, smul_eq_mul] at hle
   unfold Tables.stackTotal
   calc _ ≤ _ := hle
-    _ ≤ 158 * 2 ^ 40 := Nat.mul_le_mul_right _ hlen
+    _ ≤ 176 * 2 ^ 40 := Nat.mul_le_mul_right _ hlen
     _ < 2 ^ 60 := by norm_num
 
 /-- The bound `check_opening_terminal`'s dispatches need of `kappa_base`'s entry `i`: `kb[0] = g^0`
 (dispatched as `kb[0]·g^19`), the memory's and the tables' logs below `33`, and the Keccak table's
-below `27` (dispatched as `kb[7]·g^6`). -/
-def kbBound (i : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 25].getD i 0
+below `26` (dispatched as `kb[7]·g^5`). -/
+def kbBound (i : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 26].getD i 0
 
 /-- What the placement and the size check give of the base: the table logs `hs`, the memory's log
-at most `30`, every table's below `31` and the Keccak table's at most `24`. -/
+at most `30`, every table's below `31` and the Keccak table's at most `25`. -/
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = 6 ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 31) ∧
-    hs.getD 5 0 ≤ 24 ∧
+    hs.getD 5 0 ≤ 25 ∧
     ∃ off, σ (.n (val% «verify_sub» "g_total")) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
       σ (.n (val% «verify_sub» "col_offsets")) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
       σ (.n (val% «verify_sub» "gmv")) = gen ^ max 16 (log2Ceil
@@ -154,7 +154,7 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
     omega
   have hK := Tables.hypKappa_holds _ (Tables.columnKappas_length _ _ _) h30
   have hck := Tables.committedKappas_columnKappas logMem hs hsl
-  have kc : ∀ c < 94, ((0 :: logMem :: hs).getD (Tables.colKappaSrc c) 0 + Tables.colKappaAdj c) < 31 :=
+  have kc : ∀ c < 110, ((0 :: logMem :: hs).getD (Tables.colKappaSrc c) 0 + Tables.colKappaAdj c) < 31 :=
     fun c hc ↦ by
       have := hK c hc
       rwa [hck, List.getD_eq_getElem _ _ (by simp only [List.length_map, List.length_range]; omega),
@@ -184,9 +184,9 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
     omega
 
 /-- `kappa_base`'s entries below `kbBound`, from the memory's log at most `30`, the heights below
-`31` and the Keccak table's at most `24`. -/
+`31` and the Keccak table's at most `25`. -/
 theorem kb_bounds {rd : Reader} {p : E} {logMem : ℕ} {hs : List ℕ} (hl : hs.length = 6)
-    (hh : ∀ x ∈ hs, x < 31) (hm : logMem ≤ 30) (h5 : hs.getD 5 0 ≤ 24)
+    (hh : ∀ x ∈ hs, x < 31) (hm : logMem ≤ 30) (h5 : hs.getD 5 0 ≤ 25)
     (hkb : ReadsAt rd p (1 :: gen ^ logMem :: hs.map (gen ^ ·))) :
     ∀ i < 8, ∃ e < kbBound i, LoadHolds rd p i (ofK (addressOfIndex e)) := by
   match hs, hl with
@@ -204,7 +204,7 @@ theorem kb_bounds {rd : Reader} {p : E} {logMem : ℕ} {hs : List ℕ} (hl : hs.
     · exact ⟨h2, by show h2 < 31; omega, by simpa using hr⟩
     · exact ⟨h3, by show h3 < 31; omega, by simpa using hr⟩
     · exact ⟨h4, by show h4 < 31; omega, by simpa using hr⟩
-    · exact ⟨h5', by show h5' < 25; omega, by simpa using hr⟩
+    · exact ⟨h5', by show h5' < 26; omega, by simpa using hr⟩
 
 theorem vsHeadT_noRet : Stmt.noRetList vsHeadT = true := by decide +kernel
 

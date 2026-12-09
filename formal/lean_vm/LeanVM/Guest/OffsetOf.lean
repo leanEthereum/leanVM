@@ -55,8 +55,8 @@ def toOffset (e : Expr) : Except String Expr := do
     let xs ← argsOf n 4 e
     return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
   if n == isa ++ `keccak then
-    let xs ← argsOf n 8 e
-    return off `keccak ((← operands4 xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++ xs[5:8].toArray)
+    let xs ← argsOf n 6 e
+    return off `keccak ((← operands4 xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++ #[xs[5]!])
   throw s!"not an instruction of the guest's code: {e}"
 
 /-- `e` with its leading `have`s substituted: a long list literal elaborates to nested `have`s of
