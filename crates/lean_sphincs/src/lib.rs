@@ -42,7 +42,7 @@ pub use scheme::{key_gen, sign};
 use keccak256::permutations;
 
 /// You should never sign more than 2^[`LOG_LIFETIME`] different messages, in order to keep
-/// 143 bits of SUF security in the ROM.
+/// 143 bits of SUF security in the random-permutation model.
 pub const LOG_LIFETIME: usize = 30;
 
 /// number of bytes in a secret key

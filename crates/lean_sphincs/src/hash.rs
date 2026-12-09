@@ -5,10 +5,10 @@
 //! starts at byte `40 + n k`.
 //!
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key and per
-//! FORS tree, `A` of type `WOTS_PRF` or `FORS_PRF`; the key derivation's call has type `KEYS`. Distinct Keccak-256
-//! calls of one key have distinct addresses, and with `P` first, distinct inputs. The encoding's input has a type of
-//! its own; `PRF_msg`'s input (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (`R | P | root | FRAME |
-//! M`, 132 and 133 bytes) have lengths no `Th` input has.
+//! FORS tree, `A` of type `WOTS_PRF` or `FORS_PRF`; the key derivation's call has type `KEYS`, `KEYS_PREFIX` for `P`.
+//! Distinct Keccak-256 calls of one key differ: in the address after `P`, or, a key's encoding attempts sharing one, in
+//! the counter. The encoding's input has a type of its own; `PRF_msg`'s input (`SK.prf | P | FRAME | M`, 128 bytes) and
+//! the message digest's (`R | P | root | FRAME | M`, 132 and 133 bytes) have lengths no `Th` input has.
 
 use keccak256::Hasher;
 pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests};

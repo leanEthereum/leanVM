@@ -129,8 +129,8 @@ fn is_codeword(lanes: &[u64; VALUE_LANES]) -> bool {
 const GRIND_BATCH: usize = 64;
 
 /// The least `c` below `MAX_RANDOMIZER_TRIALS` whose randomizer `base + c`, as the first [`RANDOMIZER_LEN`] bytes of
-/// `input`, makes its digest a codeword, and that codeword: the least, which keeps one key to one codeword. A trial
-/// costs one permutation, the input being one block.
+/// `input`, makes its digest a codeword, and that codeword: the least, so signing one message again at a leaf index
+/// gives the same signature. A trial costs one permutation, the input being one block.
 fn least_trial(input: &[u8; DIGEST_INPUT_LEN], base: &Randomizer) -> Option<(u64, [u8; V])> {
     let (mut inputs, mut digests) = ([*input; GRIND_BATCH], [[0; OUT_LEN]; GRIND_BATCH]);
     (0..MAX_RANDOMIZER_TRIALS).step_by(GRIND_BATCH).find_map(|first| {
@@ -152,8 +152,8 @@ pub(crate) fn wots_open(pp: &PublicParam, seed: &SecretKey, e: LeafIndex, x: &[u
 }
 
 /// `Ots.sign`: the randomizer of the LEAST admissible trial `R_0 + c`, `R_0` the [`first_randomizer`], and the chain
-/// value each digit opens. Deterministic in its inputs, so signing one message again
-/// gives the same signature and a key never opens two codewords.
+/// value each digit opens. Deterministic in its inputs, so signing one message again at a leaf index gives the same
+/// signature.
 #[cfg(feature = "std")]
 pub(crate) fn wots_sign(
     pp: &PublicParam,
