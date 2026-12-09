@@ -7,8 +7,6 @@ description: Bring leanVM's machine-code proofs of the leanSPHINCS verifier (`fo
 
 The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together.
 
-Status: the `SphincsAsm` proof is about the previous (128-bit) assembly and is out of the Lean build. The Linux bindings link the 144-bit assembly that `SHA256SUMS` pins, reproducible from the Rust (`rustc/build.sh --check`), whose machine-code proof is being redone. The lakefile does not build `check-linked-elf-{x64,arm}`, and no workflow runs them or `run/assert-proved-entry.sh`: `bindings-ci.yml` and `bindings-release.yml` keep `rustc/build.sh --check` and `bindings/native/scripts/check-proved-objects.sh`. Once the proof is redone, restore the checkers' targets, their steps in those two workflows and `linked-elf-checkers-aarch64.yml` (`git log -S check-linked-elf -- .github` finds the commit that removed them), and the text in `bindings/` that says the linked code is proved.
-
 Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, or the kernel replay.
 
 **Done means:** every command of step 5 passes, and the axiom checks print only `[propext, Classical.choice, Quot.sound]`.

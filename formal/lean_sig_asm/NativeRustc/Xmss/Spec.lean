@@ -12,14 +12,14 @@ Each function of `NativeRustc.Xmss.Model` on the bytes of the statement's values
 `th_adrs`, and its streaming form through the `Hasher`, `th_hasher`), a chain (`chain_eq`), the
 message digest's first 18 bytes (`messageDigest_eq`), the one-time leaf (`wotsLeaf_eq`), the fold
 up the path (`root_eq`, by the generic `pathFold_eq`) and verification (`verify_spec`). A hash
-output's first 18 bytes are its truncation (`NativeRustc.le18_truncateHash`), and the bytes of a
-little-endian number are the bytes it was read from (`NativeRustc.littleEndianBytes_ofLeNat`,
-`NativeRustc.le18_ofLeNat`).
+output's first 18 bytes are its truncation (`le18_truncateHash`), and the bytes of a
+little-endian number are the bytes it was read from (`littleEndianBytes_ofLeNat`,
+`le18_ofLeNat`).
 -/
 
 @[expose] public section
 
-namespace NativeRustc
+namespace NativeRustc.Xmss
 
 open HashSig Native
 
@@ -54,10 +54,6 @@ theorem le18_truncateHash (b : List UInt8) (hb : 18 ≤ b.length) :
     rw [Nat.mod_mod_of_dvd _ (by decide), Nat.mod_mod_of_dvd _ (by decide)]
   rw [h]
   exact le18_ofLeNat _ (by simp [hb])
-
-end NativeRustc
-
-namespace NativeRustc.Xmss
 
 open HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verification LeanVM.Semantics
   LeanVM.Protocol.KeccakHash Native Native.Keccak NativeRustc.Keccak

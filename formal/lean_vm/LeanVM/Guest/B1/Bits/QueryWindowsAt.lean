@@ -25,7 +25,7 @@ import LeanVM.Guest.Source
 /-!
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)
 
-**The form**: at every frame pointer `fp`, for arguments whose loads lie in the caller's words
+**The form**: at every frame pointer `fp`, for arguments whose loads lie in a region `R`
 (`QwRegs`: `queries` at the positions below `128 / d` and at their pointers from `qWins`, the
 window table `tabs` below `256`), on every memory defined below `2^k` where the caller's words
 hold the window table, and in the records the word's positions and the pointers
@@ -71,18 +71,19 @@ def QwRegs (d : ℕ) (args : List E) (R : ℕ → Prop) : Prop :=
     ∃ i, (args.getD p.1 0).limb 0 * Parameters.addressOfIndex (p.2.1 + t) =
       Parameters.addressOfIndex i ∧ R i
 
-/-- **`decode_query_windows` complete, placed, by a tree popping nothing, every node exact on the memory.** -/
+/-- **`decode_query_windows` complete, placed, by a tree popping nothing, every node exact on the memory**, its loads
+in any region `R` holding its arguments' words. -/
 def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd : ℕ) (name : FnId) :
     Prop :=
-  ∀ (w queries tabs : E) (Lin : Layout) (fp : ℕ),
-    QwRegs d [w, queries, tabs] (RegionL Lin) →
+  ∀ (w queries tabs : E) (Lin : Layout) (R : ℕ → Prop) (fp : ℕ),
+    QwRegs d [w, queries, tabs] R →
     (∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ j < 128 / d,
       LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
       LoadHolds rd queries (qWins + j) (qwPtrAt cert name fp d cd j)) →
     ∃ Lown : Layout, Within (qwRunL cert name fp d cd w ++ Lown) fp (fs name) ∧
       DisjL (qwRunL cert name fp d cd w ++ Lown) ∧
       ∀ rd, LowDef k rd → MemL rd (qwRunL cert name fp d cd w ++ Lown ++ Lin) →
-        RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL Lin)
+        RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) R
           (RegionL (qwRunL cert name fp d cd w)) fp (fs name) name [w, queries, tabs] [] []
 
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
@@ -140,7 +141,7 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
     (hcons : RunsConsec cert) (hs : QwShape d cd) (hq : QwIsP coreProgram name (qwBody d cd)) {k : ℕ}
     (hk : 8 ≤ k) : QwDecodeAtDE fs cert k d cd name := by
   obtain ⟨fn, hfind, hps, hbody⟩ := hq
-  intro w queries tabs Lin fp hreg hpre
+  intro w queries tabs Lin R fp hreg hpre
   have hM : 128 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
   have hrunA : Atom.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun ∈ Lift.blockAtoms fn.body := by
     rw [hbody]; exact qw_mem_blockAtoms (by simp [qwBody])
@@ -237,7 +238,7 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
       | _ => exact hok.elim
     | _ => trivial
   have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (Q := ExactAt coreProgram rd)
-    (R := RegionL Lin) (D := RegionL (qwRunL cert name fp d cd w)) (Dk := fun _ => False) (N := 0) (fp := fp)
+    (R := R) (D := RegionL (qwRunL cert name fp d cd w)) (Dk := fun _ => False) (N := 0) (fp := fp)
     (pss := []) (ps := [])
     coreProgram_wf hfind (Or.inr hcalls) hp' hw rfl hes (by rw [hald, hal]; rfl)
     (fun q hq ↦ ?_) (by rw [hcalls]; exact ⟨rfl, fun _ h => h⟩) (fun A hA ↦ ?_) (fun i hi ↦ ?_)

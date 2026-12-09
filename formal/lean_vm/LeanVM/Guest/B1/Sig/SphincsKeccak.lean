@@ -147,40 +147,63 @@ theorem spTop_prefix {f : KeccakFlags} {sv : ℕ} (hk : f.kp = true) (hsh : f.sh
   simp only [hsv, Nat.mul_zero, Nat.zero_add] at hp
   exact hp
 
-/-- **The top arm `h`'s rows are exact.** -/
-theorem spTopArm_ok {P : Sphincs.PublicParameter} (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2) {h : ℕ}
+theorem spOrder_eq (l : Bool) (a b : List UInt8) : spOrder l a b = if !l then b ++ a else a ++ b := by
+  cases l <;> rfl
+
+/-- **The top arm `h`'s level-`9` row is exact with `v0`**: it continues the last layer's state `Sl`. -/
+theorem spTop9_okV {P : Sphincs.PublicParameter} (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2) {h : ℕ}
+    {Sl : KeccakState} (hT : rd.TokenOf (ρ (.t 2)) Sl) (v0 : Vector UInt8 18)
+    (h9 : rd.TokenOf (ρ (.tt h 2)) (spTop9 P h Sl v0)) :
+    KOkV rd ρ v0 (.keccak (spNodeMsgs spC2 (nc spTreeType)) (.v (.t 2)) [.v (.tt h 0), .v (.tt h 1), .v (.tt h 2)]
+      ((9 * 2 ^ 32 + h / 2 % 2) * 2 ^ 7) (spNodeFlags (h % 2 == 0) 1)) := by
+  obtain ⟨hk, hsh, hl, hr, -⟩ := spNodeFlags_facts (h % 2 == 0) 1
+  obtain ⟨hsw, hw0, hw1⟩ := spNodeFlags_out (h % 2 == 0) 1
+  have hd : (spNodeFlags (h % 2 == 0) 1).dig = false := by
+    cases hh : (h % 2 == 0) <;> simp [spNodeFlags, KeccakFlags.ofBits, KeccakFlagBits.valid]
+  have hp := spTop_prefix (z := 9) (y := h / 2 % 2) hk hsh (by norm_num) hq (by omega) (by norm_num) hd
+  rw [show 2 ^ (8 - 1) * (2 ^ 32 * 9 + h / 2 % 2) = (9 * 2 ^ 32 + h / 2 % 2) * 2 ^ 7 by omega] at hp
+  have ht := (spTop_cells (ρ := ρ) _ hd).2.2.2
+  have hout := kOutOk_more (ρ := ρ) (a := Tm.v (SphName.tt h 0)) (b := .v (.tt h 1)) (c := .v (.tt h 2))
+    (c0 := cellsOf (spNodeFlags (h % 2 == 0) 1) ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ)) 0)
+    hsw hw0 hw1 h9
+  unfold spTop9 at hout
+  rw [spOrder_eq] at hout
+  exact fors_node_row hp ht hr (by rw [hl, Bool.not_not]) Sl hT v0 hout
+
+/-- **The top arm `h`'s level-`10` row is exact with `v1`**: it writes the root into the claim's cells `3` and
+`4`, cell `c[0]` without a low limb. -/
+theorem spTop10_okV {P : Sphincs.PublicParameter} (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2)
+    (hl0 : (ρ (.c 0)).limb 0 = 0) {h : ℕ} {Sl : KeccakState} (v0 v1 : Vector UInt8 18)
+    (h9 : rd.TokenOf (ρ (.tt h 2)) (spTop9 P h Sl v0))
+    (h10 : streamWindow 2 (ρ (.c 3)) (ρ (.c 4)) = outputValue (spTop10 P h Sl v0 v1)) :
+    KOkV rd ρ v1 (.keccak (spNodeMsgs spC2 (nc spTreeType)) (.v (.tt h 2)) [.v (.c 3), .v (.c 4)]
+      (10 * 2 ^ 32 * 2 ^ 8) (spTopFlags (h / 2 % 2 == 0) 0 2)) := by
+  obtain ⟨hk, hsh, hl, hr, hsw⟩ := spTopFlags_facts (h / 2 % 2 == 0) 0 2
+  have hd : (spTopFlags (h / 2 % 2 == 0) 0 2).dig = false := by
+    cases hh : (h / 2 % 2 == 0) <;> simp [spTopFlags, KeccakFlags.ofBits, KeccakFlagBits.valid]
+  have hp := spTop_prefix (z := 10) (y := 0) hk hsh (by norm_num) hq (by norm_num) (by norm_num) hd
+  rw [show 2 ^ (8 - 0) * (2 ^ 32 * 10 + 0) = 10 * 2 ^ 32 * 2 ^ 8 by norm_num] at hp
+  have ht := (spTop_cells (ρ := ρ) _ hd).2.2.2
+  have hout : KOutOk rd (spTopFlags (h / 2 % 2 == 0) 0 2)
+      (cellsOf (spTopFlags (h / 2 % 2 == 0) 0 2) ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ)) 0)
+      (([.v (.c 3), .v (.c 4)] : List (Tm SphName)).map (Tm.eval ρ)) (spTop10 P h Sl v0 v1) :=
+    kOutOk_stream hsw (by rw [(spTop_cells (ρ := ρ) _ hd).1]; exact hl0) h10
+  unfold spTop10 at hout
+  rw [spOrder_eq] at hout
+  exact fors_node_row hp ht hr (by rw [hl, Bool.not_not]) _ h9 v1 hout
+
+/-- **The top arm `h`'s rows are exact**, cell `c[0]` without a low limb. -/
+theorem spTopArm_ok {P : Sphincs.PublicParameter} (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2)
+    (hl0 : (ρ (.c 0)).limb 0 = 0) {h : ℕ}
     {Sl : KeccakState} (hT : rd.TokenOf (ρ (.t 2)) Sl) (v0 v1 : Vector UInt8 18)
     (h9 : rd.TokenOf (ρ (.tt h 2)) (spTop9 P h Sl v0))
     (h10 : streamWindow 2 (ρ (.c 3)) (ρ (.c 4)) = outputValue (spTop10 P h Sl v0 v1)) :
     ∀ c ∈ spTopArm h, KOk rd ρ c := by
   intro c hc
   simp only [spTopArm, List.mem_cons, List.not_mem_nil, or_false] at hc
-  have hord : ∀ (l : Bool) (a b : List UInt8), spOrder l a b = if !l then b ++ a else a ++ b := by
-    intro l a b; cases l <;> rfl
   rcases hc with rfl | rfl | rfl | rfl
-  · obtain ⟨hk, hsh, hl, hr, -⟩ := spNodeFlags_facts (h % 2 == 0) 1
-    obtain ⟨hsw, hw0, hw1⟩ := spNodeFlags_out (h % 2 == 0) 1
-    have hd : (spNodeFlags (h % 2 == 0) 1).dig = false := by
-      cases hh : (h % 2 == 0) <;> simp [spNodeFlags, KeccakFlags.ofBits, KeccakFlagBits.valid]
-    have hp := spTop_prefix (z := 9) (y := h / 2 % 2) hk hsh (by norm_num) hq (by omega) (by norm_num) hd
-    rw [show 2 ^ (8 - 1) * (2 ^ 32 * 9 + h / 2 % 2) = (9 * 2 ^ 32 + h / 2 % 2) * 2 ^ 7 by omega] at hp
-    have ht := (spTop_cells (ρ := ρ) _ hd).2.2.2
-    have hout := kOutOk_more (ρ := ρ) (a := Tm.v (SphName.tt h 0)) (b := .v (.tt h 1)) (c := .v (.tt h 2))
-      hsw hw0 hw1 h9
-    unfold spTop9 at hout
-    rw [hord] at hout
-    exact fors_node_row hp ht hr (by rw [hl, Bool.not_not]) Sl hT v0 hout
-  · obtain ⟨hk, hsh, hl, hr, hsw⟩ := spTopFlags_facts (h / 2 % 2 == 0) 0 2
-    have hd : (spTopFlags (h / 2 % 2 == 0) 0 2).dig = false := by
-      cases hh : (h / 2 % 2 == 0) <;> simp [spTopFlags, KeccakFlags.ofBits, KeccakFlagBits.valid]
-    have hp := spTop_prefix (z := 10) (y := 0) hk hsh (by norm_num) hq (by norm_num) (by norm_num) hd
-    rw [show 2 ^ (8 - 0) * (2 ^ 32 * 10 + 0) = 10 * 2 ^ 32 * 2 ^ 8 by norm_num] at hp
-    have ht := (spTop_cells (ρ := ρ) _ hd).2.2.2
-    have hout : KOutOk rd (spTopFlags (h / 2 % 2 == 0) 0 2) (([.v (.c 3), .v (.c 4)] : List (Tm SphName)).map
-        (Tm.eval ρ)) (spTop10 P h Sl v0 v1) := kOutOk_stream hsw h10
-    unfold spTop10 at hout
-    rw [hord] at hout
-    exact fors_node_row hp ht hr (by rw [hl, Bool.not_not]) _ h9 v1 hout
+  · exact (spTop9_okV hq hT v0 h9).kOk
+  · exact (spTop10_okV hq hl0 v0 v1 h9 h10).kOk
   all_goals trivial
 
 /-! ## The FORS windows -/
@@ -190,8 +213,8 @@ theorem kOk_of_noKey {X : Type} {ρ : X → E} {c : Cmd X} (h : cmdKey c = false
   cases c <;> simp_all [cmdKey, KOk]
 
 /-- **What `verify_lean_sphincs`'s commands need** at the names' words `ρ`: the claim's words its
-hash, `H_msg`'s cells its rows', the FORS cells (the QP cells of layer `0`, the base at the index
-`idx`, the windows' arms and high halves), each FORS tree's tokens from its hinted secret and
+hash, `H_msg`'s cells its rows', the FORS cells (the QP cells of layer `0`, the first without a low limb, the
+base at the index `idx`, the windows' arms and high halves), each FORS tree's tokens from its hinted secret and
 siblings and its root at its window, the FORS key's tokens, the top tree's QP cells, the token `.t 2`
 naming the last layer's state `Sl`, the top nodes' token and root from the hinted siblings. -/
 structure SphK (rd : Reader) (ρ : SphName → E) (P : Sphincs.PublicParameter) (idx : Sphincs.Index)
@@ -203,6 +226,7 @@ structure SphK (rd : Reader) (ρ : SphName → E) (P : Sphincs.PublicParameter) 
     ρ (.d0 1) = secondOutputCell false (freshOut ρ (spHmsgMsgs (.v (.c 7))) spW01Flags) ∧
     ρ .d1 = firstOutputCell (freshOut ρ (spHmsgMsgs (.add (.v (.c 7)) (nc (2 ^ 40)))) spW0Flags)
   qp0 : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0
+  c0 : (ρ (.c 0)).limb 0 = 0
   base : spBase.eval ρ = word (2 ^ 40 * (idx.val / 2 ^ 8) + 2 ^ 32 * Sphincs.AddressType.forsTree.word +
     idx.val % 2 ^ 8) 0
   fh : ∀ ch < spTrees, ρ (.fh ch) = word (spFw ρ (2 * ch + 1)) 0
@@ -225,7 +249,7 @@ theorem spArms_le : spArms ≤ 2 ^ 64 - 1 := by simp only [spArms]; norm_num
 /-- Node `z + 1`'s row of FORS tree `ch`, from the hypotheses. -/
 theorem spForsSib_okK (h : SphK rd ρ P idx secs fsib Sl v0 v1) {ch : ℕ} (hch : ch < spTrees) {z : ℕ}
     (hz : z < spHeight) : KOk rd ρ (spForsSibCmd ρ ch z) :=
-  spForsSib_ok hch h.qp0 h.base (h.fwLt _ (by omega)) (h.fwLt _ (by omega)) (h.fh ch hch) (secs ch) (fsib ch) hz
+  spForsSib_ok hch h.qp0 h.c0 h.base (h.fwLt _ (by omega)) (h.fwLt _ (by omega)) (h.fh ch hch) (secs ch) (fsib ch) hz
     (h.forsTok ch hch z hz) (fun hz' => h.forsTok ch hch (z + 1) hz')
     (fun he => by rw [he]; exact h.forsRoot ch hch)
 
@@ -286,7 +310,7 @@ theorem spTop_ok (h : SphK rd ρ P idx secs fsib Sl v0 v1) :
   have h9 := h.top9
   have h10 := h.top10
   rw [ht] at h9 h10
-  exact spTopArm_ok h.qp2 h.tIn v0 v1 h9 h10 c hc
+  exact spTopArm_ok h.qp2 h.c0 h.tIn v0 v1 h9 h10 c hc
 
 /-- **`verify_lean_sphincs`'s key commands are exact.** -/
 theorem sphincs_cmds_ok (h : SphK rd ρ P idx secs fsib Sl v0 v1) :

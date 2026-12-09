@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.B1.Sig.SphincsPops
+public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Lift.Loop3Loads
 public import LeanVM.Guest.Budget.BoundedR
@@ -257,19 +258,36 @@ theorem sph_tab_junk (rd : K → Option E) (SD : Sig.SphData) (p bb' : E) :
 
 theorem sp_layer_quiet : Stmt.quietList [] (fn% «sp_layer»).body = true := by decide +kernel
 
+/-- `sp_layer`'s honest valuation at layer `l` of a signature, on the arguments `as`: the map's at the
+layer's honest names. -/
+noncomputable def slSigma (read : K → Option E) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) (l : ℕ) (as : List E) : Val :=
+  Sig.slMap.sig (Sig.slHonest read ((Sig.shData pk m sig).lbyte l)
+    (fun k => ((Sig.shData pk m sig).lstream l).getD k 0) ((Sig.shData pk m sig).byte (38 - l))
+    (as.getD 0 0) (as.getD 1 0) (as.getD 2 0) (as.getD 3 0) (as.getD 4 0))
+
+/-- `slSigma` reads the first five arguments only. -/
+theorem slSigma_take (read : K → Option E) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) (l : ℕ) (as : List E) :
+    slSigma read pk m sig l (as.take 5) = slSigma read pk m sig l as := by
+  simp only [slSigma, List.getD_eq_getElem?_getD, List.getElem?_take]
+  rfl
+
 /-- **An honest call of `sp_layer`, placed, popping its layer's entries**, every node satisfying `Q`: at a
-signing layer `l` of a verifying signature, any five arguments and the layer's window. -/
+signing layer `l` of a verifying signature, any five arguments and the layer's window; `Q` asked at the
+honest valuation `slSigma` only. -/
 theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {Q : FnId → Val → Prop}
-    (hqs : ∀ σ es vs, walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ)
     (hfree : Reader.freeOf rd.read = rd) (hm : ∀ i < 256, (rd.read (addressOfIndex i)).isSome = true)
     {pk : Sphincs.PublicKeyFields} {m : HashSig.Message} {sig : Sphincs.SignatureFields}
     (hv : Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
-    {l : ℕ} (hl : l < Sphincs.layerCount) {as : List E} (has : as.length = 5) (R : ℕ → Prop) (fp : ℕ) :
+    {l : ℕ} (hl : l < Sphincs.layerCount) {as : List E} (has : as.length = 5)
+    (hqs : ∀ σ es vs, σ = slSigma rd.read pk m sig l as → walk σ (fn% «sp_layer»).body = .ret es vs →
+      (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ) (R : ℕ → Prop) (fp : ℕ) :
     RelAtInPE coreProgram fs cert rd Q R (fun _ => False) fp (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
       (as ++ [gen ^ (Sig.shData pk m sig).byte (38 - l)]) [0, word ((Sig.shData pk m sig).byte (38 - l)) 0]
       (Sig.spLayerPops pk m sig l) := by
   rcases as with _ | ⟨a0, _ | ⟨a1, _ | ⟨kc, _ | ⟨cell, _ | ⟨tok, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;> simp at has
-  obtain ⟨σ, hp, hb, es, vs, hw, hc, hpo⟩ :=
+  obtain ⟨σ, hσ, hp, hb, es, vs, hw, hc, hpo⟩ :=
     Sig.sp_layer_honest (C := fun _ _ _ => True) (read := rd.read) hm hv hl a0 a1 kc cell tok
   rw [hfree] at hb hpo
   replace hb : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «sp_layer»).body False
@@ -281,7 +299,7 @@ theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : 
   have hf := find_sp_layer'
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some hf)
   have hpure0 := raw4_pure _ (by simp) _ hf
-  have hqs' := hqs σ es vs
+  have hqs' := hqs σ es vs hσ
   generalize fn% «sp_layer» = fn at hf hwf hpure0 hall hb hw hp hqs'
   have hsat := walk_sat (P := coreProgram) fn.body hwf hb
   rw [hw] at hsat
@@ -304,6 +322,59 @@ theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : 
       | load => simp [Ev.quiet, atomQuiet] at hq
       | _ => simp [Ev.loadAddr?] at hea
     | _ => simp [Ev.loadAddr?] at hea
+
+/-! ## The honest valuations -/
+
+/-- The words layer `l`'s call of `sp_layer` passes, at the check's names `ρ`: its first five arguments. -/
+noncomputable def l3ArgPairs (l : ℕ) : List (ℕ × Tm Sig.SphName) := ((l3ArgsOf l).map V.idx).zip ((Sig.spLayerArgs l).take 5)
+
+theorem l3_argsOk : ∀ l < 3, (l3ArgsOf l).map (fun v => V.n v.idx) = l3ArgsOf l ∧
+    Sig.termsOk Sig.sphMap (l3ArgPairs l) = true ∧
+    ((l3ArgPairs l).all fun p => Sig.sphLo ≤ p.1 && p.1 < Sig.sphHi) = true ∧
+    ((Sig.spLayerArgs l).take 5).length = 5 := by
+  decide +kernel
+
+/-- A list of values that are frame cells, paired with terms whose words they take, maps to those words. -/
+theorem map_of_pairs {σ : Val} {ρ : Sig.SphName → E} :
+    ∀ {A : List V} {B : List (Tm Sig.SphName)}, A.length = B.length → A.map (fun v => V.n v.idx) = A →
+      (∀ k t, (k, t) ∈ (A.map V.idx).zip B → σ (.n k) = t.eval ρ) → A.map σ = B.map (Tm.eval ρ)
+  | [], [], _, _, _ => rfl
+  | a :: A, b :: B, hl, hn, hv => by
+    simp only [List.map_cons, List.cons.injEq, List.zip_cons_cons, List.mem_cons] at hn hv ⊢
+    refine ⟨?_, map_of_pairs (by simpa using hl) hn.2 fun k t h => hv k t (Or.inr h)⟩
+    rw [← hn.1]
+    exact hv _ _ (Or.inl rfl)
+  | [], _ :: _, hl, _, _ | _ :: _, [], hl, _, _ => by simp at hl
+
+/-- **Layer `l`'s call's first five words at the check's honest valuation** are its argument terms'. -/
+theorem l3_args {σ : Val} {ρ : Sig.SphName → E} {l : ℕ} (hl : l < 3) :
+    (l3ArgsOf l).map (Sig.sphPatch σ ρ) = ((Sig.spLayerArgs l).take 5).map (Tm.eval ρ) := by
+  obtain ⟨hn, hok, hr, hlen⟩ := l3_argsOk l hl
+  have hl5 := l3ArgsOf_length l hl
+  unfold l3ArgPairs at hok hr
+  generalize l3ArgsOf l = A at hn hok hr hl5 ⊢
+  generalize (Sig.spLayerArgs l).take 5 = B at hok hr hlen ⊢
+  refine map_of_pairs (by rw [hl5, hlen]) hn fun k t h => ?_
+  have hb : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by simpa using List.all_eq_true.mp hr _ h
+  rw [Sig.sphPatch, ite_eq_left ⟨rfl, rfl, hb.1, hb.2⟩]
+  exact Sig.termsOk_sound hok ρ h
+
+/-- **`Q` at `main_loop3`'s honest valuations**: those of its iterations on a verifying signature, the
+check's names honest. -/
+def SphHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
+  ∀ (σ0 : Val) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields),
+    Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true →
+    ∀ p bb σ, σ = Sig.sphPatch σ0 (Sig.sphHonest rd.read (Sig.shData pk m sig) p bb) → ∀ es vs,
+      walk σ (fn% «main_loop3»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «main_loop3» σ
+
+/-- **`Q` at `sp_layer`'s honest valuations**: those of `main_loop3`'s calls, layer `l` of a verifying
+signature on the words of its arguments' terms at the check's honest names. -/
+def SpLayerHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
+  ∀ (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields),
+    Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true →
+    ∀ (p bb : E) (l : ℕ), l < 3 → ∀ σ es vs,
+      σ = slSigma rd.read pk m sig l ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd.read (Sig.shData pk m sig) p bb))) →
+      walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ
 
 /-! ## An iteration -/
 
@@ -369,10 +440,8 @@ index and its check's, its three calls of `sp_layer`, then its tail's `pt` (`[]`
 theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader → FnId → Val → Prop}
     {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin) (hY : Y ≤ 2 ^ 23)
     (hnrs : nrs < 2 ^ 34) {rd : Reader} (hl : LowDef 23 rd) (hL : MemL rd Lin)
-    (hq : ∀ σ es vs, walk σ (fn% «main_loop3»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
-      Q rd fn_idx% «main_loop3» σ)
-    (hqs : ∀ σ es vs, walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
-      Q rd fn_idx% «sp_layer» σ) {j : ℕ} (hj : j < nrs) {fp c Bt m : ℕ} {pt : List Pop}
+    (hq : SphHonestQ rd (Q rd)) (hqs : SpLayerHonestQ rd (Q rd)) {j : ℕ} (hj : j < nrs) {fp c Bt m : ℕ}
+    {pt : List Pop}
     (htail : if j + 1 < nrs then
         RelAtInCPE coreProgram fs cert rd (Q rd) (RegionL Lin) (RegionL []) (fp + fs fn_idx% «main_loop3»)
           (c + 3 * fs fn_idx% «sp_layer») Bt m fn_idx% «main_loop3» (l3ArgsAt (j + 1) nrs Y cv X nrx tb bb) [] pt
@@ -443,7 +512,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   have hf := find_loop3'
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some hf)
   have hpure0 := raw4_pure _ List.mem_cons_self _ hf
-  have hq' := hq σ'
+  have hq' := hq σ0 _ _ _ hv (σ0 Sig.sphSigner) (σ0 Sig.sphBb) σ' hσ'
   generalize fn% «main_loop3» = fn at hf hwf hpure0 hlok hw hbody hpar hq'
   have hall := Lift.walk_lok Lift.l3Load σ' fn.body hlok
   set es := es1 ++ [.inK (.n (val% «main_loop3» "s5#2")), ct] with hes
@@ -492,8 +561,10 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
       hval _ (.v (.t l)) (hmem (List.mem_cons_of_mem _ List.mem_cons_self))
     have hb : σ' (.n (l3RetIdx.getD l (0, 0)).2) = word ((Sig.shData (D.pk j) (D.msg j) (D.sig j)).byte (38 - l)) 0 :=
       hval _ (.v (.b l)) (hmem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-    have h := spLayer_relAtInPE fs cert (Q := Q rd) hqs hfree hm hv (l := l) (lt_of_lt_of_le hl3 (by decide))
-      (as := (l3ArgsOf l).map σ') (by rw [List.length_map, l3ArgsOf_length l hl3]) (fun _ => False) b
+    have h := spLayer_relAtInPE fs cert (Q := Q rd) hfree hm hv (l := l) (lt_of_lt_of_le hl3 (by decide))
+      (as := (l3ArgsOf l).map σ') (by rw [List.length_map, l3ArgsOf_length l hl3])
+      (fun σl es vs hσl => hqs _ _ _ hv (σ0 Sig.sphSigner) (σ0 Sig.sphBb) l hl3 σl es vs
+        (by rw [hσl, hσ', l3_args hl3, List.map_take, slSigma_take, hρ])) (fun _ => False) b
     simp only [l3CallOf, List.map_append, List.map_cons, List.map_nil, hw', ht, hb]
     exact h
   have hps : splice rd σ' es ([Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
@@ -581,10 +652,7 @@ iterations `j ..< nrs`' entries in order. -/
 theorem rawS_loopPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader → FnId → Val → Prop}
     {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin) (hY : Y ≤ 2 ^ 23)
     (hnrs : nrs < 2 ^ 34) {rd : Reader} (hl : LowDef 23 rd) (hL : MemL rd Lin)
-    (hq : ∀ σ es vs, walk σ (fn% «main_loop3»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
-      Q rd fn_idx% «main_loop3» σ)
-    (hqs : ∀ σ es vs, walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
-      Q rd fn_idx% «sp_layer» σ) :
+    (hq : SphHonestQ rd (Q rd)) (hqs : SpLayerHonestQ rd (Q rd)) :
     ∀ j < nrs, ∀ fp c, RelAtInCPE coreProgram fs cert rd (Q rd) (RegionL Lin) (RegionL []) fp c
       ((nrs - j) * fs fn_idx% «main_loop3» + fs (tailKey fn_idx% «main_loop3»)) ((nrs - j) * (3 * fs fn_idx% «sp_layer»))
       fn_idx% «main_loop3» (l3ArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (l3Pops D)) := by
@@ -622,8 +690,8 @@ theorem rawS_loopP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrs Y X nrx 
     ∀ j < nrs, ∀ fp c, RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c
       ((nrs - j) * fs fn_idx% «main_loop3» + fs (tailKey fn_idx% «main_loop3»)) ((nrs - j) * (3 * fs fn_idx% «sp_layer»))
       fn_idx% «main_loop3» (l3ArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (l3Pops D)) :=
-  fun j hj fp c => (rawS_loopPQ fs cert (Q := fun _ _ _ => True) D hY hnrs hl hL (fun _ _ _ _ _ => trivial)
-    (fun _ _ _ _ _ => trivial) j hj fp c).toP
+  fun j hj fp c => (rawS_loopPQ fs cert (Q := fun _ _ _ => True) D hY hnrs hl hL
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) j hj fp c).toP
 
 /-- **`main_loop3` within its static bound**, from every counter below the count. -/
 theorem rawS_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout}

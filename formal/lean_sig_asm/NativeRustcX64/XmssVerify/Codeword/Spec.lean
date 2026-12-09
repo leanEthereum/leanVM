@@ -6,7 +6,7 @@ public import NativeRustcX64.XmssVerify.Codeword.Loop
 # Region 3: the codeword
 
 From `b6` with the message digest at `1648` (`Run.AtCodeword`): `b6` tests whether the digest is a
-codeword (`eval_cwCond` of its lanes as loaded, `lanes_loads`) and returns 0 through `b79` if not;
+codeword (`eval_cwCond` of its lanes as loaded, `lanes_loads`) and returns 0 through `b78` if not;
 else `b7` stores the digit sum `147` at `160` and starts the loop, the loop `b8` stores the 72
 digits at `1880` (`loop_run`), and `b9` sets the chains' registers, stores the leaf index at
 `336`, and jumps to `b12` with `Run.AtChains` of the codeword (`codeword_spec : CodewordSpec`).
@@ -152,7 +152,7 @@ theorem codeword_spec : CodewordSpec := by
   cases hcw : isCodeword (valueLanes r.digest)
   · rw [hcw] at hc1
     simp only [Bool.not_false, ↓reduceIte] at hc1
-    rw [labelAt r hp b79_in_code (l := label_25) rfl] at hc1
+    rw [labelAt r hp b78_in_code (l := label_25) rfl] at hc1
     refine pc_at hc1 (Eventually.mono (fail_return r hp hpre st1.data
       (Run.Frame.of_match r hpre hF hm1 hwf ssp (by simp [Run.frameWrites, smem])))
       fun st h ↦ .inl ⟨?_, h⟩)

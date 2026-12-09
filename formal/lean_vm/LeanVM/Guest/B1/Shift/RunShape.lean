@@ -83,7 +83,7 @@ theorem vsh_shape {S : KeccakState} {tau out input prev xs point : List E} {oc i
         vshWts S tau point = cs ++ ic.1) ∧
       s' = ⟨s'.state, [(ic.2, dsObserve)]⟩ := by
   obtain ⟨X, hX, rfl⟩ := vsh_end h
-  obtain ⟨ms, I, hml, -, hpt, hoc, hic⟩ := vsh_inv h
+  obtain ⟨ms, I, hml, -, hpt, hoc, hic, -⟩ := vsh_inv h
   refine ⟨by rw [hpt, plainRun_fst_length, hml], ?_,
     ⟨vshWordsOf (vshRs S) (eqEval tau point) (nextEval point tau), by rw [hoc], by simp [vshWordsOf],
       by rw [hic]; rfl⟩, by rw [absorb_of_pend hX]⟩

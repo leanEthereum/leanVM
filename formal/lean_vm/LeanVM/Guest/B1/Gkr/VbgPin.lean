@@ -19,9 +19,9 @@ import LeanVM.KernelRfl
 
 A placed completeness proof (`Budget.BoundedWalk`) reads the valuation at the values its path
 places: the `HeapBuf`s' pointers and size words, the loads' pointers, the calls' arguments, results
-and conditions, the branch's condition and the dispatch's selector. `vbgFnW` is `verify_bus_gkr`
-with these values as more parameters (`VbgPins`), so that a valuation its relation gives holds
-them.
+and conditions, the branch's condition and the dispatch's selector; and its decoration reads the
+combiner `lam`, a challenge the body keeps and stores nowhere. `vbgFnW` is `verify_bus_gkr` with
+these values as more parameters (`VbgPins`), so that a valuation its relation gives holds them.
 
 * `vbgW_iff`: its condition (`VbgW`; `VbgFourW`, `VbgTwoW` the root-most layer at an even and an
   odd depth, `VbgTailW` the rest), `vc`, then the kernel compares;
@@ -42,7 +42,7 @@ buffers (`layers`, `gkr_sizes`, `rounds`, `gkr_pts`, `depth_odd`, `four_bounds`,
 pointer `op` and the selector `oddg = g^(depth % 2)`, `start_g`, the root-most slot `nxt`, the
 branch's condition `c223`, `n_four` and `rem_g` and their pointers `np`, `rp2`, the dispatch's
 result `done`, the last slot `last`, the last point row `fpr`, the call's condition `c408` and
-first argument `one`. -/
+first argument `one`, the leaves' buffer `leaves` and the combiner `lam`. -/
 structure VbgPins where
   lsz : E
   layers : E
@@ -71,11 +71,12 @@ structure VbgPins where
   c408 : E
   one : E
   leaves : E
+  lam : E
 
 /-- The pins as `vbgFnW`'s last arguments. -/
 def VbgPins.vals (p : VbgPins) : List E :=
   [p.lsz, p.layers, p.sizes, p.rp, p.rsz, p.rounds, p.pp, p.psz, p.pts, p.odd, p.bnd, p.rem, p.op, p.oddg,
-    p.start, p.nxt, p.c223, p.np, p.nfour, p.rp2, p.remg, p.done, p.last, p.fpr, p.c408, p.one, p.leaves]
+    p.start, p.nxt, p.c223, p.np, p.nfour, p.rp2, p.remg, p.done, p.last, p.fpr, p.c408, p.one, p.leaves, p.lam]
 
 /-- The pinned values. -/
 def vbgPinVs : List V :=
@@ -92,7 +93,8 @@ def vbgPinVs : List V :=
     .n (val% «verify_bus_gkr» "rem_g"), .n (val% «verify_bus_gkr» "done"),
     .n (val% «verify_bus_gkr» "last"), .n (val% «verify_bus_gkr» "final_point_row"),
     .n (val% «verify_bus_gkr» "s36#1"), .n (val% «verify_bus_gkr» "s36#2"),
-    .n (val% «verify_bus_gkr» "leaves")]
+    .n (val% «verify_bus_gkr» "leaves"),
+    .n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s0#0")]
 
 /-- A pinned value, by its place in `vbgPinVs`. -/
 def vpv (i : ℕ) : V := vbgPinVs.getD i default
@@ -176,13 +178,13 @@ def VbgW (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : 
   p.pp = p.sizes * gmu ∧ LoadHolds rd.read p.pp 33 p.psz ∧
   ∃ x89, LoadHolds rd.read cur 0 x89 ∧ ∃ x94, LoadHolds rd.read cur 1 x94 ∧
   ∃ x100, (x94 + 0) * x100 = 1 ∧ 3 ≤ 3 ∧
-  ∃ x105 x106 x107, PermV rd [x89, word 0 1, x94, word 0 1, 0, 0, 0, 0, 0] fs0 x105 x106 x107 ∧
+  ∃ x106 x107, PermV rd [x89, word 0 1, x94, word 0 1, 0, 0, 0, 0, 0] fs0 p.lam x106 x107 ∧
   LoadHolds rd.read p.odd 0 1 ∧ LoadHolds rd.read p.bnd 0 1 ∧ LoadHolds rd.read p.rem 0 1 ∧
   StoresV rd (vbgTabs p.odd p.bnd p.rem) (
   p.op = p.odd * gmu ∧ LoadHolds rd.read p.op 0 p.oddg ∧ word 4 0 = p.start * p.oddg ∧
   p.nxt = p.layers * sqE (sqE p.start * p.start) ∧ p.c223 = p.oddg + 1 ∧ IsInK p.c223 ∧
-  (p.c223 = 0 → VbgFourW rd cur x89 x94 x105 x107 gmu zeta tabs stream p rets) ∧
-  (p.c223 ≠ 0 → VbgTwoW rd cur x89 x94 x105 x107 gmu zeta tabs stream p rets)))
+  (p.c223 = 0 → VbgFourW rd cur x89 x94 p.lam x107 gmu zeta tabs stream p rets) ∧
+  (p.c223 ≠ 0 → VbgTwoW rd cur x89 x94 p.lam x107 gmu zeta tabs stream p rets)))
 
 /-- **`verify_bus_gkr`'s body, its values pinned, is its condition.** -/
 theorem vbgW_iff (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) :
@@ -193,9 +195,9 @@ theorem vbgW_iff (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) 
   vc [B1.word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem vbgPinVs_length : vbgPinVs.length = 27 := rfl
+theorem vbgPinVs_length : vbgPinVs.length = 28 := rfl
 
-theorem vbgPins_vals_length (p : VbgPins) : p.vals.length = 27 := rfl
+theorem vbgPins_vals_length (p : VbgPins) : p.vals.length = 28 := rfl
 
 /-- **A valuation of the pinned body**: the parameters, the body, the pins. -/
 theorem vbgW_val {C : CallRel} {rd : Reader} {args : List E} {p : VbgPins} {rets : List E}

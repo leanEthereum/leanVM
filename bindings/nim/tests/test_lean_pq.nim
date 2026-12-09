@@ -126,29 +126,28 @@ suite "lean_pq":
   test "VRF key opens its slots":
     let
       seed = filled(9)
-      key = VrfKey.initPruned(seed, 100, 200).expect("key")
+      key = VrfKey.initPruned(seed, 100, 199).expect("key")
       vrfRoot = key.root().expect("root")
       vrfProof = key.proof(150).expect("proof")
     check:
-      @vrfRoot == fromHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45")
+      @vrfRoot == fromHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")
       vrfVerify(vrfRoot, 150, vrfProof)
       not vrfVerify(vrfRoot, 151, vrfProof)
       vrfVerify(vrfRoot, 100, key.proof(100).expect("proof"))
       vrfVerify(vrfRoot, 199, key.proof(199).expect("proof"))
       key.proof(99).isErr()
       key.proof(200).isErr()
-      VrfKey.initPruned(seed, 5, 5).isErr()
-      VrfKey.initPruned(seed, 0, (1'u32 shl 31) + 1).isErr()
+      VrfKey.initPruned(seed, 5, 4).isErr()
 
   test "VRF key loads from its cache":
     let
       seed = filled(9)
-      key = VrfKey.initPruned(seed, 100, 200).expect("key")
+      key = VrfKey.initPruned(seed, 100, 199).expect("key")
       cache = key.cacheToBytes().expect("cache")
       vrfRoot = key.root().expect("root")
       loaded = VrfKey.fromCacheBytes(seed, vrfRoot, cache).expect("loaded key")
     check:
-      @vrfRoot == fromHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45")
+      @vrfRoot == fromHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")
       loaded.cacheToBytes().expect("cache") == cache
       vrfVerify(vrfRoot, 150, loaded.proof(150).expect("proof"))
       VrfKey.fromCacheBytes(seed, vrfRoot, cache.toOpenArray(0, cache.len - 2)).isErr()

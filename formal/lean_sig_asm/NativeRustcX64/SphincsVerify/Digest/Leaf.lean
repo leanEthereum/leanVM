@@ -4,12 +4,13 @@ public import NativeRustcX64.SphincsVerify.Digest.LeafA
 public import NativeRustcX64.SphincsVerify.Digest.LeafB
 public import NativeRustcX64.SphincsVerify.Digest.LeafC
 public import NativeRustcX64.SphincsVerify.Digest.LeafD
+public import NativeRustcX64.SphincsVerify.Digest.LeafE
 public import NativeRustc.Sphincs.Model
 
 /-!
 # The bit loop's leaf is `digest_fields`' (x86-64)
 
-Turn `c < 24` of `b55` stores leaf `c` of `digest_fields` of `H`, the bytes region 0 holds
+Turn `c < 28` of `b41` stores leaf `c` of `digest_fields` of `H`, the bytes region 0 holds
 (`leaf_eval`): `leafOf H c`.
 -/
 
@@ -68,9 +69,9 @@ theorem bit_eq (x : UInt8) (s : Nat) :
   omega
 
 /-- **Turn `c` of the loop stores leaf `c`** of `digest_fields` of `H`. -/
-theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 24)
-    (hx : env.regs .r12 = BitVec.ofNat 64 (10 * c))
-    (hb : ∀ k < 30, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
+theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 28)
+    (hx : env.regs .r15 = BitVec.ofNat 64 (10 * c))
+    (hb : ∀ k < 35, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
     leafSym.eval env = BitVec.ofNat 64 (leafOf H c) := by
   have e : leafSym.eval env = bitsVal fun j ↦
       (BitVec.setWidth 64 (H.getD ((10 * c + j) / 8) 0).toBitVec >>> (7 - (10 * c + j) % 8)) &&& 1 := by
@@ -80,7 +81,9 @@ theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 24)
     · exact leaf_B env (fun k ↦ (H.getD k 0).toBitVec) (by omega) h2 hx hb
     by_cases h3 : c < 18
     · exact leaf_C env (fun k ↦ (H.getD k 0).toBitVec) (by omega) h3 hx hb
-    · exact leaf_D env (fun k ↦ (H.getD k 0).toBitVec) (by omega) hc hx hb
+    by_cases h4 : c < 24
+    · exact leaf_D env (fun k ↦ (H.getD k 0).toBitVec) (by omega) h4 hx hb
+    · exact leaf_E env (fun k ↦ (H.getD k 0).toBitVec) (by omega) hc hx hb
   rw [e, leafOf, ofNat_bitsVal]
   apply bitsVal_congr
   intro j _

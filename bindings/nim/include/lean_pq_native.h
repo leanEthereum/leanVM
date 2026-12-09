@@ -9,8 +9,8 @@
  * Public keys and messages are 36 bytes. Secret keys in both schemes are their 32-byte seed.
  * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 9930 bytes.
  *
- * A VRF key is a 32-byte seed and slots [start, end), end <= 2^31. VRF roots are 32 bytes and
- * proofs 1024: the slot's secret, then its leaf's 31 siblings.
+ * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 36 bytes and
+ * proofs 1188: the slot's 36-byte secret, then its leaf's 32 36-byte siblings.
  */
 #ifndef LEAN_PQ_NATIVE_H
 #define LEAN_PQ_NATIVE_H
@@ -78,15 +78,13 @@ void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
  * Returns 0 when the signature verifies; 1, with lpq_last_error set, when it does not or when an
  * input is null or of the wrong length; and 2 when Rust caught a panic.
  *
- * On Linux x86-64 and AArch64 the call runs the pinned 144-bit leanSPHINCS assembly
- * (formal/lean_sig_asm/rustc, reproducible from the Rust), whose machine-code proof is being
- * redone. The caller must uphold three premises of that proof. Each of the three input buffers
- * stays unchanged until the call returns (no other thread writes it), does not wrap around the end
- * of the address space, and does not overlap the stack that the call uses below the caller's stack
- * pointer.
+ * On Linux x86-64 and AArch64 the call runs the proved leanSPHINCS verifier, whose proof assumes
+ * three premises that the caller must uphold. Each of the three input buffers stays unchanged until
+ * the call returns (no other thread writes it), does not wrap around the end of the address space,
+ * and does not overlap the stack that the call uses below the caller's stack pointer.
  *
- * There the wrapper uses wrapperStackSize bytes of stack below its entry stack pointer:
- * 22320 on x86-64 and 22208 on AArch64 (formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean).
+ * There the proved wrapper uses wrapperStackSize bytes of stack below its entry stack pointer:
+ * 30176 on x86-64 and 30032 on AArch64 (formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean).
  * A caller on a custom stack reserves that, plus on x86-64 the 8-byte return address slot, plus
  * headroom for its own frames and this library's Rust frames between the call and the wrapper.
  */
@@ -116,10 +114,10 @@ int32_t lpq_aggregate_xmss_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 int32_t lpq_aggregate_sphincs_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 void lpq_aggregate_destroy(lpq_aggregate *aggregate);
 
-/* The specification's key, over the whole tree. Slow: it hashes all 2^31 slots, so keep its cache. */
+/* The key over the full tree. Slow: it hashes all 2^32 slots, so keep its cache. */
 int32_t lpq_vrf_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_vrf_key **out);
-/* A key over the slots [start, end) only, for testnets: its root is not the specification's. Hashes every slot of the range. */
-int32_t lpq_vrf_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t start, uint32_t end, lpq_vrf_key **out);
+/* A key over the slots [first, last] only, both included, for testnets: its root is not the full tree's. Hashes every slot of the range. */
+int32_t lpq_vrf_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t first, uint32_t last, lpq_vrf_key **out);
 /* Rebuilds a key from its seed and a cache from lpq_vrf_key_cache_to_bytes. Fails if the cache does not lead to root. */
 int32_t lpq_vrf_key_from_cache_bytes(const uint8_t *seed, size_t seed_len, const uint8_t *root, size_t root_len, const uint8_t *cache, size_t cache_len, lpq_vrf_key **out);
 /* Encodes the key's cache: its range and cached layer, no secret. */

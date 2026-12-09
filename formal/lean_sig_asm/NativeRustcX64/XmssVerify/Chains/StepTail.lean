@@ -6,10 +6,10 @@ public import NativeRustcX64.InlineTh.Final
 /-!
 # A chain's step on x86-64, its end: the final absorb and the new value
 
-From the padded block's bytes at `200` and the hasher's zero state copied to `1648`: `b42` XORs
-the padded block into the state and calls `keccak_f` (`seg_b42`); `b43` copies the state's first
+From the padded block's bytes at `200` and the hasher's zero state copied to `1648`: `b41` XORs
+the padded block into the state and calls `keccak_f` (`seg_b41`); `b42` copies the state's first
 18 bytes to the chain's value at `96`, reloads the position and goes back to the step's head `b14`
-or, after position 2, through `b44` to `b11` (`seg_b43`).
+or, after position 2, through `b43` to `b11` (`seg_b42`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Chains
@@ -41,9 +41,9 @@ theorem value18 (A : List UInt8) :
     A.take 18 = A.take 16 ++ (A.drop 16).take 2 := by
   rw [show 18 = 16 + 2 from rfl, List.take_add]
 
-/-- **`b43`** (and `b44`): the first 18 bytes of the state become the chain's value, the position
+/-- **`b42`** (and `b43`): the first 18 bytes of the state become the chain's value, the position
 reloaded; on to the next step or, after position 2, to `b11`. -/
-theorem seg_b43 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List UInt8}
+theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List UInt8}
     (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
     {A : List UInt8} (hA18 : 18 ≤ A.length) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h152 : r.WordAt m 152 (j + 1).toUInt64)
@@ -52,10 +52,10 @@ theorem seg_b43 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     (h13 : Run.RegIs m .r13 (r.off 552))
     (cont : ∀ m', Keep r x E i m' → Regs r m' (j + 1) → BytesAt m'.dmem (r.off 96) (A.take 18) →
       Eventually (step1 Host.exe) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b43Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc b42Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) 0
   have hm := match_frameS hpre hK.1 (ret := 0) (k := []) trivial
-  refine blk r hp b43_in_code (List.cons_ne_nil _ _) run_b43 hwf (fun _ h ↦ nomatch h) hm
+  refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (fun _ h ↦ nomatch h) hm
     fun st hm' hpc ↦ ?_
   have hK' := Keep.of_block hpre hx hE hK hm' hwf (by decide +kernel) rfl
   have hlo := frame_copiesLoads hm' (o := 96) (o' := 1648) (n := 16) (by decide) (by decide +kernel)
@@ -84,7 +84,7 @@ theorem seg_b43 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     rfl
   have h152' : (r.env m).load 0 152 8 = (j + 1).toUInt64.toBitVec :=
     load_word (vars := fun _ ↦ 0) (ret := 0) h152
-  have hpc' : st.pc = if j + 1 = 3 then r.pc b44Offset else r.pc b14Offset := by
+  have hpc' : st.pc = if j + 1 = 3 then r.pc b43Offset else r.pc b14Offset := by
     rw [pc_cond hpc, labelAt r hp b14_in_code rfl]
     sym_simp
     rw [h152']
@@ -95,7 +95,7 @@ theorem seg_b43 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     refine pc_at hpc' ?_
     have hwf2 := r.frame_wf hpre hK'.1.2.2.2 (fun _ ↦ 0) 0
     have hm2 := match_frameS hpre hK'.1 (ret := 0) (k := []) trivial
-    refine blk r hp b44_in_code (List.cons_ne_nil _ _) run_b44 hwf2 (fun _ h ↦ nomatch h) hm2
+    refine blk r hp b43_in_code (List.cons_ne_nil _ _) run_b43 hwf2 (fun _ h ↦ nomatch h) hm2
       fun st2 hm3 hpc2 ↦ ?_
     refine pc_at (hpc2.trans (labelAt r hp b11_in_code rfl)) ?_
     have := cont _ (Keep.of_block hpre hx hE hK' hm3 hwf2 (by decide +kernel) rfl)
@@ -109,9 +109,9 @@ theorem seg_b43 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     simp only [h3, ↓reduceIte] at this
     exact pc_at hpc' this
 
-/-- **`b42`**: the padded block XORed into the hasher's zero state copied to `1648`, `keccak_f`;
-then `b43`. -/
-theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b41`**: the padded block XORed into the hasher's zero state copied to `1648`, `keccak_f`;
+then `b42`. -/
+theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
     {T : List UInt8} (hT : T.length = 58) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h152 : r.WordAt m 152 (j + 1).toUInt64)
@@ -121,11 +121,11 @@ theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hZ : BytesAt m.dmem (r.off 1648) (List.replicate 200 0))
     (hblk : BytesAt m.dmem (r.off 200) (T ++ List.replicate 78 0))
     (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b42Offset⟩ := by
-  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b43Offset).toBitVec
-  have hm := match_frameS hpre hK.1 (ret := (r.pc b43Offset).toBitVec)
+    Eventually (step1 Host.exe) R ⟨m, r.pc b41Offset⟩ := by
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b42Offset).toBitVec
+  have hm := match_frameS hpre hK.1 (ret := (r.pc b42Offset).toBitVec)
     (k := [(.r14, .lit 58), (.rbp, .ptr 0 1648)]) ⟨known_lit h14, known_ptr hbp, trivial⟩
-  refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (fun _ _ ↦ rfl) hm
+  refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf (fun _ _ ↦ rfl) hm
     fun st hm' hpc ↦ ?_
   have hK1 := KeepC.of_block hpre hx hE hK hm' hwf (by decide +kernel) rfl
   have hxor := xorFinal hm' hwf (r := 0) (b := r.base) (sz := frameRegion) rfl (oA := 1648)
@@ -148,8 +148,8 @@ theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have hlen : (Keccak.xorBlock (List.replicate 200 0) (Keccak.finalBlock T)).length = 200 :=
     Keccak.length_stateBytes _
   rw [← hlen, bytesOf_of_bytesAt hxor'] at hk2
-  exact pc_at (a := r.pc b43Offset) (by rw [hpc2]; rfl)
-    (seg_b43 hp hpre hx hE hj (by rw [Keccak.keccakF, Keccak.length_stateBytes]; decide) hK2
+  exact pc_at (a := r.pc b42Offset) (by rw [hpc2]; rfl)
+    (seg_b42 hp hpre hx hE hj (by rw [Keccak.keccakF, Keccak.length_stateBytes]; decide) hK2
       (kept_of_call hpre hK1.1 (a := 1648) (n := 200) (by unfold Scratch; omega) (by decide) hout
         (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]) h152')
       hk2 (RegIs.of_saved hS rfl (regIs_reg hm' rfl h12))

@@ -21,6 +21,9 @@ import LeanVM.Guest.Value.Bits
   its loop, which loads from the region and the links;
 * `oqMain1_relAtInP`: at level 0: before the loop, `opening_first` when `odd_g = g`, the loop's
   links then `links·g`, and its region `opening_first`'s run too.
+
+Each by a tree every node of which satisfies a node predicate `Qn` (`RelAtInPE`): `opening_first`'s from `OqQ`,
+the function's from `Qn` at every valuation.
 -/
 
 namespace LeanVM.Guest.B1
@@ -44,17 +47,17 @@ theorem gen_pow_add_one {odd : ℕ} (h : odd ≤ 1) : gen ^ odd + 1 = 0 ↔ odd 
 
 /-! ## Callees in sequence -/
 
-theorem kidsFromInP_nil {σ : Val} {R Dacc Dend : ℕ → Prop} {b : ℕ} (h : ∀ i, Dend i → Dacc i) :
-    KidsFromInP coreProgram fs cert rd σ R Dacc [] [] b 0 Dend := ⟨rfl, h⟩
+theorem kidsFromInPE_nil {σ : Val} {Qn : FnId → Val → Prop} {R Dacc Dend : ℕ → Prop} {b : ℕ}
+    (h : ∀ i, Dend i → Dacc i) : KidsFromInPE coreProgram fs cert rd σ Qn R Dacc [] [] b 0 Dend := ⟨rfl, h⟩
 
-theorem kidsFromInP_cons {σ : Val} {R Dacc Dend Rk Dk : ℕ → Prop} {c : Call} {cs : List Call}
-    {p : List Pop} {pss : List (List Pop)} {b m n' : ℕ} (hR : ∀ i, Rk i → R i ∨ Dacc i)
+theorem kidsFromInPE_cons {σ : Val} {Qn : FnId → Val → Prop} {R Dacc Dend Rk Dk : ℕ → Prop} {c : Call}
+    {cs : List Call} {p : List Pop} {pss : List (List Pop)} {b m n' : ℕ} (hR : ∀ i, Rk i → R i ∨ Dacc i)
     (hc : if c.taken then
-        RelAtInP coreProgram fs cert rd Rk Dk b m c.f (c.args.map σ) (c.rets.map σ) p
+        RelAtInPE coreProgram fs cert rd Qn Rk Dk b m c.f (c.args.map σ) (c.rets.map σ) p
       else m = fs (tailKey c.f) ∧ p = [])
-    (hrest : KidsFromInP coreProgram fs cert rd σ R (fun i ↦ Dacc i ∨ (c.taken = true ∧ Dk i)) cs
+    (hrest : KidsFromInPE coreProgram fs cert rd σ Qn R (fun i ↦ Dacc i ∨ (c.taken = true ∧ Dk i)) cs
       pss (b + m) n' Dend) :
-    KidsFromInP coreProgram fs cert rd σ R Dacc (c :: cs) (p :: pss) b (m + n') Dend :=
+    KidsFromInPE coreProgram fs cert rd σ Qn R Dacc (c :: cs) (p :: pss) b (m + n') Dend :=
   ⟨m, n', Rk, Dk, rfl, hR, hc, hrest⟩
 
 /-! ## `opening_first` -/
@@ -66,7 +69,8 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hb1 : s.base = 1) (hf6 : s.folds = 6) (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24)
     {first : FnId} {ff : Fn} (hff : coreProgram.find? first = some ff)
     (hpf : ff.params = oqFirstParams) (hbf : ff.body = oqFirstT s level0RowFns)
-    (hlf : coreProgram.loop first = false) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
+    (hlf : coreProgram.loop first = false) {Qn : FnId → Val → Prop} {name loop : FnId}
+    (hQ : OqQ Qn s name loop first) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
     (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < l0Zeros)
     {links queries coefs tabs cap flags : E} {rounds : List FoldRound} {slot tie : ℕ} {w pw : QW}
     {prev bp : E}
@@ -75,7 +79,7 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hrl : rounds.length = s.folds) (hrow : w.2.1.length = 64)
     (hzr : w.2.1.take z = List.replicate z 0) (hR : RoundsAt rd coefs rounds)
     (hRc : ∀ l < 12, InR R coefs l) :
-    RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 3)) fp
+    RelAtInPE coreProgram fs cert rd Qn R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 3)) fp
       (fs first + fs (level0RowFns.getD z 1)) first
       [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z] []
       ([("merkle_slots", [gen ^ slot, gen ^ tie])] ++ [l0RowPop z w.2.1] ++
@@ -89,7 +93,7 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       (slotV rd queries n slot tie)
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2]
       (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx := ⟨_, fun _ ↦ rfl⟩
-  obtain ⟨hpar, hrun, hcalls, hal, hald, haddrs, hruns, hraσ, hcargs, hcrets⟩ :=
+  obtain ⟨hpar, hrun, hcalls, hal, hald, haddrs, hruns, hraσ, hcargs, hcrets, hat⟩ :=
     oqFirst_run (row := level0RowFns) hpd hpd24 hl hκ hn hcd hz' (by rw [hlen]; norm_num) H
       (Own := Own) (fun off ho ↦ inR_runCells ho) [l0RowPop z w.2.1] hσ
   have hw : walk σ ff.body = .ret (oqFirstEv s level0RowFns[z]! σ) [] := by
@@ -100,7 +104,7 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
   have hownD : ∀ bufs i, Own i →
       ownData cert fp (fp + fs first) first bufs (oqFirstEv s level0RowFns[z]! σ) i :=
     fun _ i hi ↦ Or.inr ⟨_, by rw [hruns]; exact List.mem_singleton_self _, hi.1, hi.2⟩
-  have h := relAtInP_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) hP
+  have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) (Q := Qn) hP
     (R := R) (D := Own) (Dk := fun _ ↦ False) (fp := fp) (N := fs (level0RowFns.getD z 1))
     (pss := [[l0RowPop z w.2.1]]) hff (Or.inl hlf) (hpf ▸ hpar) hw rfl hrun.holds
     (by rw [hald, hal]; rfl)
@@ -110,8 +114,8 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       exact hraσ)
     (by
       rw [hcalls, hal, List.sum_nil, Nat.add_zero]
-      refine kidsFromInP_one (fun i hi ↦ hi) rfl ?_
-      show RelAtInP coreProgram fs cert rd _ (fun _ ↦ False) _ _ level0RowFns[z]! _ _ _
+      refine kidsFromInPE_one (fun i hi ↦ hi) rfl ?_
+      show RelAtInPE coreProgram fs cert rd Qn _ (fun _ ↦ False) _ _ level0RowFns[z]! _ _ _
       rw [hcargs, hcrets, getElem!_eq_getD hz']
       exact l0Row_relAtInP (fs := fs) (cert := cert) hl.free_eq hP l0RunOk hz (l0Fns_all z hz) hrow hzr hR
         h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ Or.inl hi) (x := eOfNat w.1)
@@ -122,11 +126,12 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
             rcases ho with rfl | rfl
             · exact H.rq _ (Or.inl rfl)
             · rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inr (Or.inr rfl)))
-          exact (inR_mul_gen h).mono fun i hi ↦ Or.inl hi) _)
+          exact (inR_mul_gen h).mono fun i hi ↦ Or.inl hi) (fun τ ↦ hQ.row z hz τ _) _)
     (fun A hA ↦ by
       obtain ⟨p, off, ⟨i, hi, hRi⟩, rfl⟩ := hrun.loads A hA
       exact ⟨i, hi, hRi.elim (fun h ↦ Or.inr (Or.inl h)) fun h ↦ Or.inl (hownD _ i h)⟩)
     (fun i hi ↦ Or.inl (hownD _ i hi)) hrun.pops
+    (hQ.first hb1 rd σ ff _ _ _ hff hw hrun.holds rfl H.sibs_len hat)
   rw [hal, List.sum_nil, Nat.add_zero] at h
   exact h
 
@@ -220,17 +225,18 @@ theorem oqMain0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hb0 : s.base ≠ 1) {name loop first : FnId} {fm : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s first loop) (hlm : coreProgram.loop name = false)
+    {Qn : FnId → Val → Prop} (hqm : ∀ σ, Qn name σ)
     {R Rl : ℕ → Prop} {fp N nl : ℕ} (hN : N + 2 < ordG)
     {cap flags coefs queries tabs oddG nLast zeros : E} {kl : List Pop}
     (hlink0 : LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
     (hRl : ∀ i, Rl i → R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (N + 2)))
     (hloop : if N ≠ 0 then
-      RelAtInP coreProgram fs cert rd Rl (fun _ ↦ False)
+      RelAtInPE coreProgram fs cert rd Qn Rl (fun _ ↦ False)
         (fp + fs name + (N + 2)) nl loop
         [1, gen ^ N, ofK (Parameters.addressOfIndex (fp + fs name)), queries, nLast, zeros, coefs,
           tabs, cap, flags] [] kl
       else nl = fs (tailKey loop) ∧ kl = []) :
-    RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs name + (N + 2) + nl) name
+    RelAtInPE coreProgram fs cert rd Qn R (fun _ ↦ False) fp (fs name + (N + 2) + nl) name
       [cap, flags, coefs, queries, tabs, gen ^ N, oddG, nLast, zeros] [] kl := by
   set lk := ofK (Parameters.addressOfIndex (fp + fs name)) with hlk
   set Links : ℕ → Prop := fun i ↦ fp + fs name ≤ i ∧ i < fp + fs name + (N + 2) with hLinks
@@ -285,18 +291,18 @@ theorem oqMain0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     show [word 1 0, _, _, _, _, _, _, _, _, _] = _
     rw [word_one]
     rfl
-  have h := relAtInP_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) hP
+  have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) (Q := Qn) hP
     (R := R) (D := fun _ ↦ False) (Dk := fun _ ↦ False) (fp := fp) (N := nl + 0)
     (pss := [] ++ [kl]) (args := [cap, flags, coefs, queries, tabs, gen ^ N, oddG, nLast, zeros])
     hfm (Or.inl hlm) (by rw [hpm]; rfl) hw rfl full.holds
     (by rw [eald, eal]; rfl) (fun q hq ↦ by rw [eaddr] at hq; cases hq) ?_ ?_
-    (fun _ h ↦ h.elim) full.pops
+    (fun _ h ↦ h.elim) full.pops (hqm σ)
   · rw [eal] at h
     simpa using h
   · rw [ecalls, eal]
-    refine kidsFromInP_cons (Rk := Rl) (Dk := fun _ ↦ False)
+    refine kidsFromInPE_cons (Rk := Rl) (Dk := fun _ ↦ False)
       (fun i hi ↦ Or.inl ((hRl i hi).elim Or.inl fun h ↦ Or.inr (ownData_links h))) ?_
-      (kidsFromInP_nil fun _ h ↦ h.elim)
+      (kidsFromInPE_nil fun _ h ↦ h.elim)
     simp only [List.sum_cons, List.sum_nil, Nat.add_zero, List.map_nil]
     by_cases hN0 : N ≠ 0
     · rw [ite_pos' hN0] at hloop
@@ -322,23 +328,24 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hb1 : s.base = 1) {name loop first : FnId} {fm : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s first loop) (hlm : coreProgram.loop name = false)
-    {R Rf Rl Df : ℕ → Prop} {fp N nl nf odd : ℕ} (hodd : odd ≤ 1) (hN : 2 * N + 2 < ordG)
+    {Qn : FnId → Val → Prop} (hqm : ∀ σ, Qn name σ) {R Rf Rl Df : ℕ → Prop} {fp N nl nf odd : ℕ} (hodd : odd ≤ 1)
+    (hN : 2 * N + 2 < ordG)
     {cap flags coefs queries tabs nLast zeros : E} {kf kl : List Pop}
     (hlink0 : LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
     (hRf : ∀ i, Rf i → R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (2 * N + 2)))
-    (hfirst : odd = 1 → RelAtInP coreProgram fs cert rd Rf Df
+    (hfirst : odd = 1 → RelAtInPE coreProgram fs cert rd Qn Rf Df
       (fp + fs name + (2 * N + 2)) nf first
       [cap, flags, coefs, queries, ofK (Parameters.addressOfIndex (fp + fs name)), tabs, nLast,
         zeros] [] kf)
     (hRl : ∀ i, Rl i →
       R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (2 * N + 2)) ∨ (odd = 1 ∧ Df i))
     (hloop : if N ≠ 0 then
-      RelAtInP coreProgram fs cert rd Rl
+      RelAtInPE coreProgram fs cert rd Qn Rl
         (fun _ ↦ False) (fp + fs name + (2 * N + 2) + odd * nf) nl loop
         [1, gen ^ N, ofK (Parameters.addressOfIndex (fp + fs name)) * gen ^ odd, queries, nLast,
           zeros, coefs, tabs, cap, flags] [] kl
       else nl = fs (tailKey loop) ∧ kl = []) :
-    RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp
+    RelAtInPE coreProgram fs cert rd Qn R (fun _ ↦ False) fp
       (fs name + (2 * N + 2) + (odd * nf + nl)) name
       [cap, flags, coefs, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros] []
       ((if odd = 1 then kf else []) ++ kl) := by
@@ -402,12 +409,12 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
   -- the loop's call, placed after `m0` words of earlier callees
   have hloopK : ∀ (R' Dacc : ℕ → Prop) (m0 : ℕ), odd * nf = m0 →
       (∀ i, R i ∨ Links i ∨ (odd = 1 ∧ Df i) → R' i ∨ Dacc i) →
-      KidsFromInP coreProgram fs cert rd σ R' Dacc
+      KidsFromInPE coreProgram fs cert rd σ Qn R' Dacc
         [⟨loop, oqMCallArgs s 22, [], decide (σ (.n 21) ≠ 0)⟩] [kl]
         (fp + fs name + (2 * N + 2) + m0) (nl + 0) (fun _ ↦ False) := by
     intro R' Dacc m0 hm0 hR'
-    refine kidsFromInP_cons (Rk := Rl) (Dk := fun _ ↦ False)
-      (fun i hi ↦ hR' i (hRl i hi)) ?_ (kidsFromInP_nil fun _ h ↦ h.elim)
+    refine kidsFromInPE_cons (Rk := Rl) (Dk := fun _ ↦ False)
+      (fun i hi ↦ hR' i (hRl i hi)) ?_ (kidsFromInPE_nil fun _ h ↦ h.elim)
     rw [← hm0]
     by_cases hN0 : N ≠ 0
     · rw [ite_pos' hN0] at hloop
@@ -424,7 +431,7 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       Run rd σ Q (if σ (.n 17) = 0 then [] else B4 ++ [.call first fargs []]) eb kb
         (if odd = 1 then kf else []) ∧ allocs σ eb = [] ∧ allocDsts eb = [] ∧ addrs eb = [] ∧
         runs eb = [] ∧ ∀ R' : ℕ → Prop, (∀ i, R i ∨ Links i → R' i) →
-          KidsFromInP coreProgram fs cert rd σ R' (fun _ ↦ False)
+          KidsFromInPE coreProgram fs cert rd σ Qn R' (fun _ ↦ False)
             (calls eb ++ [⟨loop, oqMCallArgs s 22, [], decide (σ (.n 21) ≠ 0)⟩]) (kb ++ [kl])
             (fp + fs name + (2 * N + 2)) (odd * nf + (nl + 0)) (fun _ ↦ False) := by
     rcases Nat.eq_zero_or_pos odd with rfl | hpos
@@ -454,11 +461,11 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
           rw [calls_append', block_calls hB4]; rfl
         rw [ec, Nat.one_mul]
         have hf : if (⟨first, fargs, [], true⟩ : Call).taken then
-            RelAtInP coreProgram fs cert rd Rf Df (fp + fs name + (2 * N + 2))
+            RelAtInPE coreProgram fs cert rd Qn Rf Df (fp + fs name + (2 * N + 2))
               nf first (fargs.map σ) (([] : List V).map σ) kf
             else nf = fs (tailKey first) ∧ kf = [] := by
           rw [ite_pos' rfl]; exact hfirst rfl
-        refine kidsFromInP_cons (fun i hi ↦ Or.inl (hR' i (hRf i hi))) hf ?_
+        refine kidsFromInPE_cons (fun i hi ↦ Or.inl (hR' i (hRf i hi))) hf ?_
         have := hloopK R' (fun i ↦ False ∨ ((⟨first, fargs, [], true⟩ : Call).taken = true ∧ Df i))
           nf (by omega) fun i hi ↦ hi.elim (fun h ↦ Or.inl (hR' i (Or.inl h))) fun h ↦
             h.elim (fun h ↦ Or.inl (hR' i (Or.inr h))) fun h ↦ Or.inr (Or.inr ⟨rfl, h.2⟩)
@@ -478,12 +485,12 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       logG_gen_pow (lt_of_le_of_lt (by omega) hN)]
     omega
   rw [hs13] at eal
-  have h := relAtInP_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) hP
+  have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) (Q := Qn) hP
     (R := R) (D := fun _ ↦ False) (Dk := fun _ ↦ False) (fp := fp) (N := odd * nf + (nl + 0))
     (pss := kb ++ [kl]) (args := [cap, flags, coefs, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros])
     hfm (Or.inl hlm) (by rw [hpm]; rfl) hw rfl full.holds
     (by rw [eald, eal]; rfl) (fun q hq ↦ by rw [eaddr] at hq; cases hq) ?_ ?_
-    (fun _ h ↦ h.elim) full.pops
+    (fun _ h ↦ h.elim) full.pops (hqm σ)
   · rw [eal] at h
     simpa using h
   · rw [ecalls, eal]

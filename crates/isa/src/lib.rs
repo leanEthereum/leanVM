@@ -154,6 +154,12 @@ impl KeccakFlags {
         if self.shift.is_some_and(|s| s >= 8) || self.sw.is_some_and(|c| c >= 8) {
             return None;
         }
+        let word = self.bits();
+        verifier::keccak_flags_are_valid(word).then_some(word)
+    }
+
+    /// The flags' bits, valid or not, a `shift` or `sw` of 8 or more setting none.
+    fn bits(&self) -> u64 {
         use verifier::layout::*;
         let bits = [
             (self.in_odd, KECCAK_FLAG_IN_ODD),
@@ -172,20 +178,29 @@ impl KeccakFlags {
             (self.enc, KECCAK_FLAG_ENC),
         ];
         let word = bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k);
-        let shift = self.shift.map_or(0, |s| 1 << (KECCAK_FLAG_SH + s as usize));
-        let sw = self.sw.map_or(0, |c| 1 << (KECCAK_FLAG_SW + c as usize));
-        let word = word | shift | sw;
-        verifier::keccak_flags_are_valid(word).then_some(word)
+        let one_of = |base: usize, s: Option<u8>| s.filter(|&s| s < 8).map_or(0, |s| 1 << (base + s as usize));
+        word | one_of(KECCAK_FLAG_SH, self.shift) | one_of(KECCAK_FLAG_SW, self.sw)
     }
 
-    /// Whether the row reads the previous row's output through a token.
+    /// Whether one of the flags `flags` (bits of the word) is set in `bits`.
+    fn any(bits: u64, flags: &[usize]) -> bool {
+        flags.iter().any(|&k| bits >> k & 1 == 1)
+    }
+
+    /// Whether the row reads the previous row's output through a token (`verifier::layout::KECCAK_LINK_FLAGS`).
     pub fn linked(&self) -> bool {
-        self.cont || self.chain || self.node_l || self.node_r
+        Self::any(self.bits(), &verifier::layout::KECCAK_LINK_FLAGS)
     }
 
-    /// Whether the row takes a hinted value (`RHint::KeccakFree`).
+    /// Whether the row takes a hinted value, `RHint::KeccakFree` (`verifier::layout::KECCAK_FREE_FLAGS`).
     pub fn free(&self) -> bool {
-        self.start || self.node_l || self.node_r || self.dig || self.enc
+        Self::any(self.bits(), &verifier::layout::KECCAK_FREE_FLAGS)
+    }
+
+    /// Per message cell, whether the row leaves it unread (`verifier::layout::KECCAK_PORT_GATES`).
+    pub fn unread(&self) -> [bool; RATE_CELLS] {
+        let bits = self.bits();
+        verifier::layout::KECCAK_PORT_GATES.map(|gates| Self::any(bits, gates))
     }
 }
 

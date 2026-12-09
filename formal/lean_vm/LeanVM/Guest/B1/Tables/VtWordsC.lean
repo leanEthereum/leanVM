@@ -47,5 +47,16 @@ theorem verify_tables_completeAtWWR {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
   (verify_tables_completeAtTBWR' hκ h hs B W.Kf W.Ksh W.K10 W.hKf W.hsh W.h10 ω Ww.Kvw Ww.Wss Ww.Kw10 Ww.hKvw
     Ww.hssw Ww.h10w).monoV (vt_bound_le W hμ hn) fun _ _ _ _ h ↦ h
 
+
+/-- **`verify_tables_completeAtWWR` with its callees placed loading from their regions** (`VtPlacedK`). -/
+theorem verify_tables_completeAtWWRP {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : VtShape H)
+    (hμ : H.μ < 32) (hn : H.n < 31) (B : VtBases) (W : VtWords fs) {ω : Opcode → FnId → ℕ}
+    (Ww : VtWeights ω) :
+    CompleteAtDTBR fs cert κ fn_idx% «verify_tables» (H.linL B) (H.args B) (Returns (H.retsH B))
+      (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (ω op) (vtWeightB Ww op) t) ∧
+        ∃ σ ks, t = .node fn_idx% «verify_tables» σ H.sizes ks ∧ vtQn H B rd σ) ∧ VtPlacedK fs cert H B rd t)
+      (vtMax fs W) :=
+  (verify_tables_completeAtTBWR'K hκ h hs B W.Kf W.Ksh W.K10 W.hKf W.hsh W.h10 ω Ww.Kvw Ww.Wss Ww.Kw10 Ww.hKvw
+    Ww.hssw Ww.h10w).monoV (vt_bound_le W hμ hn) fun _ _ _ _ h ↦ h
 end
 end LeanVM.Guest.B1.Tables

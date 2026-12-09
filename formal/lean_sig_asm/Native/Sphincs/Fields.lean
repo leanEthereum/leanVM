@@ -14,7 +14,8 @@ the decoded inputs (`verifyWithKeccak_mk`).
 
 namespace Native.SphincsVerifier
 
-open _root_.Sphincs HashSig
+open _root_.Sphincs
+open HashSig (Message ofLittleEndianBytes)
 
 @[expose] public section
 
@@ -32,17 +33,17 @@ private theorem take_drop_congr (l : List UInt8) {a a' b b' : Nat} (ha : a = a')
   rw [ha, hb]
 
 private theorem ofLittleEndianBytes_eq (l : List UInt8) :
-    ofLittleEndianBytes 16 l = BitVec.ofNat 128 (leNatBytes l) := rfl
+    ofLittleEndianBytes 18 l = BitVec.ofNat 144 (leNatBytes l) := rfl
 
 /-- The statement's reader of a public key is `decodePk`. -/
-theorem fields_publicKey (pk : Vector UInt8 32) : (PublicKey.mk pk).fields = decodePk pk.toList := by
-  have hd : (pk.toList.drop 16).take 16 = pk.toList.drop 16 :=
+theorem fields_publicKey (pk : Vector UInt8 36) : (PublicKey.mk pk).fields = decodePk pk.toList := by
+  have hd : (pk.toList.drop 18).take 18 = pk.toList.drop 18 :=
     List.take_of_length_le (by simp)
   simp only [PublicKey.fields, decodePk, sliceBytes, List.drop_zero, hd]
   rfl
 
 /-- The bytes of a message are `decodeMsg`'s. -/
-theorem decodeMsg_toList (msg : Vector UInt8 32) : decodeMsg msg.toList = ⟨msg⟩ := by
+theorem decodeMsg_toList (msg : Vector UInt8 36) : decodeMsg msg.toList = ⟨msg⟩ := by
   rw [decodeMsg]
   apply congrArg Message.mk
   apply Vector.ext
@@ -50,7 +51,7 @@ theorem decodeMsg_toList (msg : Vector UInt8 32) : decodeMsg msg.toList = ⟨msg
   simp
 
 /-- The statement's reader of a signature is `decodeSig`. -/
-theorem fields_signature (sig : Vector UInt8 7740) :
+theorem fields_signature (sig : Vector UInt8 signatureByteCount) :
     (Signature.mk sig).fields = decodeSig sig.toList := by
   simp only [Signature.fields, decodeSig]
   congr 1
@@ -64,31 +65,31 @@ theorem fields_signature (sig : Vector UInt8 7740) :
     · exact congrArg _ (congrArg _ (take_drop_congr _ (by omega) (by omega)))
     · funext z
       have hz : z.val < 10 := z.isLt
-      simp only [digestsOfPayload, ofLittleEndianBytes_eq, List.take_take, List.drop_take,
+      simp only [_root_.Sphincs.digestsOfPayload, ofLittleEndianBytes_eq, List.take_take, List.drop_take,
         List.drop_drop]
       exact congrArg _ (congrArg _ (take_drop_congr _ (by omega) (by omega)))
   · funext layer
-    have hoff : sigByteLayerOff layer.val = 16 + forsOpeningByteCount + layerSignatureOffset layer := by
+    have hoff : sigByteLayerOff layer.val = 18 + forsOpeningByteCount + layerSignatureOffset layer := by
       revert layer; decide
-    have hlen : layerSignatureByteCount layer = 4 + 16 * (64 + layerHeight layer) := rfl
-    have hc : chainCount = 64 := rfl
+    have hlen : layerSignatureByteCount layer = 4 + 18 * (72 + layerHeight layer) := rfl
+    have hc : chainCount = 72 := rfl
     simp only [LayerSignature.ofBytes, ofBigEndianBytes, sliceBytes, hoff, hlen, hc, List.take_take,
       List.drop_take, List.drop_drop]
     congr 1
     · rw [Nat.min_eq_left (by omega)]
       rfl
     · funext i
-      have hi : i.val < 64 := i.isLt
-      simp only [digestsOfPayload, ofLittleEndianBytes_eq, List.take_take, List.drop_take,
+      have hi : i.val < 72 := i.isLt
+      simp only [_root_.Sphincs.digestsOfPayload, ofLittleEndianBytes_eq, List.take_take, List.drop_take,
         List.drop_drop]
       exact congrArg _ (congrArg _ (take_drop_congr _ (by omega) (by omega)))
     · funext j
-      simp only [digestsOfPayload, ofLittleEndianBytes_eq, List.take_take, List.drop_take,
+      simp only [_root_.Sphincs.digestsOfPayload, ofLittleEndianBytes_eq, List.take_take, List.drop_take,
         List.drop_drop]
       exact congrArg _ (congrArg _ (take_drop_congr _ (by omega) (by omega)))
 
 /-- **`verifyWithKeccak` on bytes** is `verifyFieldsWithKeccak` on the decoded inputs. -/
-theorem verifyWithKeccak_mk (pk msg : Vector UInt8 32) (sig : Vector UInt8 7740) :
+theorem verifyWithKeccak_mk (pk msg : Vector UInt8 36) (sig : Vector UInt8 signatureByteCount) :
     verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ =
       verifyFieldsWithKeccak (decodePk pk.toList) (decodeMsg msg.toList) (decodeSig sig.toList) := by
   rw [decodeMsg_toList, ← fields_publicKey, ← fields_signature]

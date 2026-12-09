@@ -3,14 +3,18 @@ module
 public import NativeRustcX64.Rodata.Names
 public import NativeRustcX64.Rodata
 public import NativeRustcX64.Code.Sphincs.SphincsVerify.Names
+public import NativeRustcX64.Code.Sphincs
 
 public import NativeRustcX64.SphincsVerify.End
 public import NativeRustcX64.SphincsVerify.Parse.Spec
 public import NativeRustcX64.SphincsVerify.Digest.Spec
-public import NativeRustcX64.SphincsVerify.Fors.Spec
-public import NativeRustcX64.SphincsVerify.Encode.Spec
-public import NativeRustcX64.SphincsVerify.Chains.Spec
-public import NativeRustcX64.SphincsVerify.Tree.Spec
+public import NativeRustcX64.SphincsVerify.Layers.Main
+public import NativeRustcX64.SphincsVerify.ForsLoop.Final
+public import NativeRustcX64.WotsLeaf.Final
+public import NativeRustcX64.WotsLeaf.Done
+public import NativeRustcX64.TreeFold.Final
+public import NativeRustc.Sphincs.Verify
+public import NativeRustcX64.Code.Common.Hash.Names
 public import NativeRustcX64.Mem.Memcpy
 public import NativeRustcX64.Mem.Memset
 public import NativeRustcX64.KeccakF.Spec
@@ -22,10 +26,10 @@ public import Elf.X64.Frame
 /-!
 # The rustc-compiled leanSPHINCS verifier on x86-64 is correct
 
-`NativeRustcX64.Sphincs.code` (`sphincs_verify` with `memcpy`, `memset`, `keccak_f`,
-`Hasher::update`, `Hasher::finalize`) as the host's program: from `sphincs_verify`'s entry with
-the raw public key (`rdi`, 32 bytes), message (`rsi`, 32 bytes), and signature (`rdx`, 7740 bytes),
-with its ABI stack, round constants, `LAYER_HEIGHTS` and loader-provided GOT slots in place, the
+`NativeRustcX64.Sphincs.code` (`sphincs_verify` with `wots_leaf`, `tree_fold`, `memcpy`, `memset`,
+`keccak_f`, `Hasher::update`, `Hasher::finalize`, `keccak256::hash`) as the host's program: from `sphincs_verify`'s entry with
+the raw public key (`rdi`, 36 bytes), message (`rsi`, 36 bytes), and signature (`rdx`, 9930 bytes),
+with its ABI stack, round constants, the rodata byte `1` and loader-provided GOT slots in place, the
 machine returns `verifyFieldsWithKeccak` of the decoded inputs in RAX, RSP 8 above, preserving
 its callee-saved registers and every byte outside its stack. `verify_decode_bytes` connects the
 byte model to that Statement specification for every input. `verify_confined` removes every
@@ -44,16 +48,16 @@ open NativeRustc NativeRustc.Keccak NativeRustcX64.SphincsVerifyProof Native.Kec
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Canonical byte length of a leanSPHINCS public key (`PK.seed || PK.root`). -/
-abbrev pkSize : Nat := 32
+abbrev pkSize : Nat := 36
 
 /-- Canonical byte length of a leanSPHINCS message. -/
-abbrev msgSize : Nat := 32
+abbrev msgSize : Nat := 36
 
 /-- Canonical byte length of a leanSPHINCS signature. -/
-abbrev sigSize : Nat := 7740
+abbrev sigSize : Nat := 9930
 
-/-- Byte length of the three-entry `LAYER_HEIGHTS` table (`[8, 8, 10]` as 64-bit words). -/
-abbrev layerHeightsSize : Nat := 24
+/-- Byte length of the rodata byte `1` (`H_msg`'s second hash's domain byte). -/
+abbrev oneByteSize : Nat := 1
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -64,11 +68,11 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (22,304 bytes). -/
+/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (30,160 bytes). -/
 abbrev sphincsStackSize : Nat := sphincsStack
 
-/-- The bytes rustc's assembly holds at the `LAYER_HEIGHTS` label. -/
-abbrev layerHeightsBytes : List UInt8 := tableAt NativeRustcX64.layerHeightsLabel Sphincs.rodata
+/-- The bytes rustc's assembly holds at the label of the byte `1`. -/
+abbrev oneByteBytes : List UInt8 := tableAt oneLabel Sphincs.rodata
 
 /-- The bytes rustc's assembly holds at the round-constants label. -/
 abbrev roundConstsBytes : List UInt8 := rcTable
@@ -76,8 +80,8 @@ abbrev roundConstsBytes : List UInt8 := rcTable
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
 
-/-- Address of the `LAYER_HEIGHTS` table in `.rodata`. -/
-abbrev layerHeightsAddr [Labels] : BitVec 64 := (label NativeRustcX64.layerHeightsLabel).toBitVec
+/-- Address of the byte `1` in `.rodata`. -/
+abbrev oneByteAddr [Labels] : BitVec 64 := (label oneLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
@@ -108,16 +112,19 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem sphincsStackSize_eq : sphincsStackSize = 22304 := rfl
+theorem sphincsStackSize_eq : sphincsStackSize = 30160 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
     from rfl, Native.Keccak.Proof.length_wordsBytes]
   rfl
-theorem layerHeightsBytes_length : layerHeightsBytes.length = layerHeightsSize := by
-  show (tableAt _ Sphincs.rodata).length = 24
-  rw [Sphincs.lhTable_eq]
-  decide
+theorem oneByte_data : dataAt oneLabel Sphincs.rodata = some [1] := by decide +kernel
+theorem oneByteBytes_eq : oneByteBytes = [1] := by
+  show (dataAt oneLabel Sphincs.rodata).getD [] = [1]
+  rw [oneByte_data]
+  rfl
+theorem oneByteBytes_length : oneByteBytes.length = oneByteSize := by
+  rw [oneByteBytes_eq]; rfl
 
 private theorem wordBytes_getElem_eq_byteOf (x : BitVec 64) {i : Nat} (hi : i < 8) :
     (wordBytes (UInt64.ofBitVec x))[i]'(by simp [wordBytes, hi]) = Sym.byteOf x i := by
@@ -152,7 +159,7 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
 
 /-- **The rustc-compiled leanSPHINCS verifier is correct** (x86-64). -/
 theorem verify_correct
-    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its five callees.
+    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its seven callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
     {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -160,7 +167,10 @@ theorem verify_correct
     {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Canonical byte inputs (32 B pk, 32 B msg, 7740 B sig).
+    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
+    {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
+    -- 2. Canonical byte inputs (36 B pk, 36 B msg, 9930 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -174,7 +184,7 @@ theorem verify_correct
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState (sphincsStackSize + retAddrSize))
-    (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes
+    (hOneByte : ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes
       initState (sphincsStackSize + retAddrSize))
     (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList
       initState (sphincsStackSize + retAddrSize))
@@ -218,6 +228,9 @@ theorem verify_correct
   have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
   have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
   have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
+  have hnoHash : Common.Hash.code.all noZmmsDf = true := Common.Hash.code_noZmmsDf
+  have hnoWots : Sphincs.WotsLeaf.code.all noZmmsDf = true := WotsLeafProof.code_noZmmsDf
+  have hnoTree : Sphincs.TreeFold.code.all noZmmsDf = true := Sphincs.TreeFold.code_noZmmsDf
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
@@ -225,12 +238,12 @@ theorem verify_correct
   have hrc : RcAt initState sphincsStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
     exact RcAt.of_table hb hw ha
-  obtain ⟨hlhb, hlhw, hlha⟩ := hLayerHeights
-  replace hlhb : BytesAt initState.dmem layerHeightsAddr lhBytes := Sphincs.lhTable_eq ▸ hlhb
+  obtain ⟨hlhb, hlhw, hlha⟩ := hOneByte
+  replace hlhb : BytesAt initState.dmem oneByteAddr [1] := oneByteBytes_eq ▸ hlhb
   obtain ⟨hpkb, hpkw, hpka⟩ := hPkBuf
   obtain ⟨hmsgb, hmsgw, hmsga⟩ := hMsgBuf
   obtain ⟨hsigb, hsigw, hsiga⟩ := hSigBuf
-  rw [layerHeightsBytes_length] at hlhw hlha
+  rw [oneByteBytes_length] at hlhw hlha
   rw [hPkLen] at hpkw hpka
   rw [hMsgLen] at hmsgw hmsga
   rw [hSigLen] at hsigw hsiga
@@ -242,28 +255,31 @@ theorem verify_correct
         kVerify⟩ (@instLabelsOfHost (stripZmmsDfHost host)) :=
     hL.symm ▸ ⟨hStackOk, hrc, hlhb, hlhw, hlha, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga,
       hsigb, hsigw, hsiga, hGotSlots⟩
-  have hstrip := @verify_correct_of (stripZmmsDfHost host) kVerify
-    (hVerify.toStripZmmsDf hnoVerify)
-    (@callees (stripZmmsDfHost host) _ (hMemcpy.toStripZmmsDf hnoMemcpy)
+  have hcs : @Callees (stripZmmsDfHost host) :=
+    @callees (stripZmmsDfHost host) _ (hMemcpy.toStripZmmsDf hnoMemcpy)
       _ (hMemset.toStripZmmsDf hnoMemset) _ (hKeccakF.toStripZmmsDf hnoKeccakF)
-      _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize))
+      _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize)
+      _ (hHash.toStripZmmsDf hnoHash)
+  have hls : @LayerCallees (stripZmmsDfHost host) :=
+    ⟨@WotsLeafProof.wots_leaf_spec (stripZmmsDfHost host) kWots (hWots.toStripZmmsDf hnoWots) hcs,
+      @TreeFold.tree_fold_spec (stripZmmsDfHost host) kTree (hTree.toStripZmmsDf hnoTree) hcs⟩
+  have hstrip := @verify_correct_of (stripZmmsDfHost host) kVerify
+    (hVerify.toStripZmmsDf hnoVerify) hcs hls
     (@Parse.parse_spec (stripZmmsDfHost host))
     (@digest_spec (stripZmmsDfHost host))
     (@fors_spec (stripZmmsDfHost host))
-    (@forsKey_spec (stripZmmsDfHost host))
-    (@encode_spec (stripZmmsDfHost host))
-    (@Chains.chainsSpec (stripZmmsDfHost host))
-    (@Tree.tree_spec (stripZmmsDfHost host))
+    (@Layers.layers_spec (stripZmmsDfHost host))
     pkBytes.toList msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen initState hpre
   have hlifted := Eventually.lift_stripZmmsDf hstrip
   rw [hL, hRet] at hlifted
   exact Eventually.mono hlifted fun st ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ =>
-    ⟨h1, h2, h3, h4, h5, hz, hd⟩
+    ⟨h1, h2, h3.trans (by rw [NativeRustc.Sphincs.verify_decode_bytes pkBytes.toList msgBytes.toList
+      sigBytes.toList hPkLen hMsgLen hSigLen]), h4, h5, hz, hd⟩
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined
-    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its five callees.
+    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its seven callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
     {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -271,7 +287,10 @@ theorem verify_confined
     {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Canonical byte inputs (32 B pk, 32 B msg, 7740 B sig).
+    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
+    {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
+    -- 2. Canonical byte inputs (36 B pk, 36 B msg, 9930 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -285,7 +304,7 @@ theorem verify_confined
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState (sphincsStackSize + retAddrSize))
-    (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes
+    (hOneByte : ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes
       initState (sphincsStackSize + retAddrSize))
     (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList
       initState (sphincsStackSize + retAddrSize))
@@ -299,11 +318,11 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame plus 8-byte return address at entry RSP.
       (stackBottomAddr initState sphincsStackSize, sphincsStackSize + retAddrSize),
-      -- Caller input buffers (pk: 32 B, msg: 32 B, sig: 7740 B).
+      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 9930 B).
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       -- Read-only program tables (.rodata: Keccak round constants and LAYER_HEIGHTS).
       (roundConstsAddr, roundConstsSize),
-      (layerHeightsAddr, layerHeightsSize),
+      (oneByteAddr, oneByteSize),
       -- Dynamic-linker GOT slots for memcpy and memset (8 B each).
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     -- Restricted entry state: identical registers, data memory masked down to `allowedRegions`.
@@ -338,7 +357,7 @@ theorem verify_confined
   let allowedRegions := [(stackBottomAddr initState sphincsStackSize, sphincsStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       (roundConstsAddr, roundConstsSize),
-      (layerHeightsAddr, layerHeightsSize),
+      (oneByteAddr, oneByteSize),
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
   let confinedState : MachineData := { initState with dmem := restrictMemory initState.dmem allowedRegions }
   have hs : StackOk confinedState sphincsStackSize :=
@@ -356,10 +375,10 @@ theorem verify_confined
       (by simp [allowedRegions]) (by unfold retAddrSize; omega), ← haddr]
     exact hRetAddr i hi
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
-  exact verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+  exact verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
     pkBytes msgBytes sigBytes confinedState retAddr hs hRetConfined
     (hRoundConsts.restrict (by simp [allowedRegions]))
-    (hLayerHeights.restrict (by simp [allowedRegions, layerHeightsBytes_length]))
+    (hOneByte.restrict (by simp [allowedRegions, oneByteBytes_length]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))
     (hMsgBuf.restrict (by simp [allowedRegions, msgBytes.length_toList]))
     (hSigBuf.restrict (by simp [allowedRegions, sigBytes.length_toList])) (by

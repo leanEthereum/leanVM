@@ -63,12 +63,12 @@ def KWrRef (M : ℕ → E) (fp out : ℕ) (flags : KeccakFlags) (O : KeccakState
   | none => (flags.w0 = true → M (fp + out) = firstOutputCell O) ∧
     (flags.w1 = true → M (fp + (out + 1)) = secondOutputCell flags.trunc O)
 
-/-- **A `KECCAK` agreeing with the reference**, `v` its hinted value: its cells below `maxCells`, its output
-`S j` of its message words, `v` and the state it continues, a stream write's cell `0` without a low limb, and
-its output words the reference's. -/
+/-- **A `KECCAK` agreeing with the reference**, `v` its hinted value: its cells below `maxCells` (its token cell
+when linked), its output `S j` of its message words, `v` and the state it continues, a stream write's cell `0`
+without a low limb, and its output words the reference's. -/
 def KRef (τ : ℕ → Option ℕ) (M : ℕ → E) (S : ℕ → KeccakState) (fp j : ℕ) (ins : Array ℕ) (tok out : ℕ)
     (imm : K) (flags : KeccakFlags) (v : Vector UInt8 18) : Prop :=
-  (∀ c, kCell fp ins c < maxCells) ∧ fp + tok < maxCells ∧ fp + (out + 2) < maxCells ∧
+  (∀ c, kCell fp ins c < maxCells) ∧ (flags.linked = true → fp + tok < maxCells) ∧ fp + (out + 2) < maxCells ∧
     kOutput (kCells M fp ins flags) imm flags (refPrev τ S fp tok flags.linked) v = some (S j) ∧
     (flags.sw.isSome = true → (kCells M fp ins flags 0).limb 0 = 0) ∧ KWrRef M fp out flags (S j)
 
@@ -243,7 +243,7 @@ theorem tokOk_of {C : Ctx} {M : ℕ → E} {τ : ℕ → Option ℕ} {S : ℕ �
       · obtain ⟨w, hw, hτ⟩ := h.tok_of_isSome (hpres hl)
         obtain ⟨hwl, hwr', -⟩ := h.tok _ _ hw
         have hlive := h.alive w hwl hwr' (hlin w hl hτ)
-        refine Or.inl ⟨rfl, hbt, w, hw, ?_, by simp [hτ], by simp⟩
+        refine Or.inl ⟨rfl, hbt hl, w, hw, ?_, by simp [hτ], by simp⟩
         simp only [refPrev, ↓reduceIte, hτ, Option.elim_some]
         exact hlive
     -- a stream write's cells, written, hold `M`'s words

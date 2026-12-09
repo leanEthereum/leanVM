@@ -66,9 +66,9 @@ noncomputable def xDigState (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message
     (R : Vector UInt8 18) : KeccakState :=
   keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInput (rOf R.toList) pk.parameter pk.root M key)))
 
-/-- **The digest's row is exact**: on the claim's cells `2` to `7` and the index's shifts, its two
+/-- **The digest's row is exact with `R`**: on the claim's cells `2` to `7` and the index's shifts, its two
 cells the digest's. -/
-theorem xDig_ok (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
+theorem xDig_okV (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
     (hc : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xClaimCell pk M i) {b0 b1 b2 b3 : ℕ}
     (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256) (hb3 : b3 < 256)
     (e3 : ρ (.his 3) = word b3 0) (e2 : ρ (.his 2) = ρ (.his 3) * word 256 0 + word b2 0)
@@ -76,7 +76,7 @@ theorem xDig_ok (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
     (e0 : ρ (.his 0) = ρ (.his 1) * word 256 0 + word b0 0) (R : Vector UInt8 18)
     (hdig : ρ (.dig 0) = firstOutputCell (xDigState pk M ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ R) ∧
       ρ (.dig 1) = secondOutputCell true (xDigState pk M ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ R)) :
-    KOk rd ρ xDigCmd := by
+    KOkV rd ρ R xDigCmd := by
   obtain ⟨hod, hkp, hsh, hco, hch, hl, hst, hr, hd, hsw, -, -, htr, hsk⟩ := xDigFlags_facts
   have hpair : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xPair pk M (if i < 5 then 2 * i - 2 else 2 * i) :=
     fun i h1 h2 => (hc i h1 h2).trans (xClaimCell_pair pk M h1 h2)
@@ -92,11 +92,23 @@ theorem xDig_ok (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
         hpair 2 (by omega) (by omega), hpair 3 (by omega) (by omega), hpair 4 (by omega) (by omega),
         hpair 5 (by omega) (by omega), hpair 6 (by omega) (by omega), hpair 7 (by omega) (by omega)]
   have hlk : xDigFlags.linked = false := by decide
-  refine kw_fresh R hlk ?_ (kOutOk_cells hsw (fun _ => hdig.1) (fun _ => by rw [htr]; exact hdig.2)
+  refine kwv_fresh R hlk ?_ (kOutOk_cells hsw (fun _ => hdig.1) (fun _ => by rw [htr]; exact hdig.2)
     fun h' => absurd h' (by decide))
   rw [hmsgs]
   exact keccakInput_digest hod hkp hsh hco hch hl hst hr hd pk M 0 _ _ _ _ hb0 hb1 hb2 hb3 e3 e2 e1 e0
     R.toList (by simp) zeroState
+
+/-- **The digest's row is exact** (`xDig_okV`). -/
+theorem xDig_ok (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
+    (hc : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xClaimCell pk M i) {b0 b1 b2 b3 : ℕ}
+    (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256) (hb3 : b3 < 256)
+    (e3 : ρ (.his 3) = word b3 0) (e2 : ρ (.his 2) = ρ (.his 3) * word 256 0 + word b2 0)
+    (e1 : ρ (.his 1) = ρ (.his 2) * word 256 0 + word b1 0)
+    (e0 : ρ (.his 0) = ρ (.his 1) * word 256 0 + word b0 0) (R : Vector UInt8 18)
+    (hdig : ρ (.dig 0) = firstOutputCell (xDigState pk M ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ R) ∧
+      ρ (.dig 1) = secondOutputCell true (xDigState pk M ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ R)) :
+    KOk rd ρ xDigCmd :=
+  (xDig_okV pk M hc hb0 hb1 hb2 hb3 e3 e2 e1 e0 R hdig).kOk
 
 /-! ## The path -/
 
@@ -121,16 +133,18 @@ theorem nodeBits_w1 {w b r : ℕ} (h : ¬ (w = 3 ∧ r = 7)) : (KeccakFlags.ofBi
   rw [show (KeccakFlags.ofBits (nodeBits w b r)).w1 = (nodeBits w b r).w1 from nodeFlags_field (·.w1)]
   unfold nodeBits; rw [ite_eq_right h]
 
-/-- **Node `r` of window `w` is exact**: it continues node `8 w + r`'s state and its token names its
-own, the top one writing its value into the claim's root cells. -/
-theorem xNode_ok {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (hidx : idx < 2 ^ 32)
+/-- **Node `r` of window `w` is exact with its sibling**: it continues node `8 w + r`'s state and its token
+names its own, the top one writing its value into the claim's root cells, its cell `0` (`c[0]`) without a low
+limb. -/
+theorem xNode_okV {P : HashSig.PublicParameter} (hP : PCells ρ P) (hc0 : (ρ (.c 0)).limb 0 = 0) {idx : ℕ}
+    (hidx : idx < 2 ^ 32)
     (hwin : ∀ w < 4, xWin ρ w = idx / 2 ^ (8 * w) % 256)
     (hcell : ∀ w < 4, (winCell w).eval ρ = nodeCell (word (idx / 2 ^ (8 * w + 8)) 0))
     {leaf : KeccakState} (sib : ℕ → Vector UInt8 18) {w r : ℕ} (hw : w < 4) (hr : r < 8)
     (hprev : rd.TokenOf (ρ (.tk (8 * w + r + 11))) (xNodeState P idx leaf sib (8 * w + r)))
     (htok : 8 * w + r < 31 → rd.TokenOf (ρ (.tk (8 * w + r + 12))) (xNodeState P idx leaf sib (8 * w + r + 1)))
     (hroot : 8 * w + r = 31 → xRootBytes ρ = outputValue (xNodeState P idx leaf sib 32)) :
-    KOk rd ρ (xNode w (xWin ρ w) r) := by
+    KOkV rd ρ (sib (8 * w + r)) (xNode w (xWin ρ w) r) := by
   rw [xNode_eq]
   have hpre := node_prefix hP hw hr hidx (hwin w hw) (hcell w hw) (ρ := ρ)
   have hbit : (xWin ρ w / 2 ^ r % 2 == 0) = !idx.testBit (8 * w + r) := by
@@ -146,12 +160,14 @@ theorem xNode_ok {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (h
     rw [show 10 + 8 * w + r + 1 = 8 * w + r + 11 by omega]
     exact hprev
   have hout : ∀ O, O = xNodeState P idx leaf sib (8 * w + r + 1) →
-      KOutOk rd (.ofBits (nodeBits w (xWin ρ w) r)) ((nodeOuts w r).map (Tm.eval ρ)) O := by
+      KOutOk rd (.ofBits (nodeBits w (xWin ρ w) r))
+        (cellsOf (.ofBits (nodeBits w (xWin ρ w) r)) ((nodeMsgs w).map (Tm.eval ρ)) 0)
+        ((nodeOuts w r).map (Tm.eval ρ)) O := by
     rintro O rfl
     by_cases ht : w = 3 ∧ r = 7
     · obtain ⟨rfl, rfl⟩ := ht
-      refine kOutOk_stream (node_sw _) ?_
-      exact hroot rfl
+      refine kOutOk_stream (node_sw _) ?_ (hroot rfl)
+      simpa [cellsOf, KeccakFlagBits.skips, node_dig, cells9, nodeMsgs, Tm.eval] using hc0
     · simp only [nodeOuts, ite_eq_right ht]
       exact kOutOk_more (nodeBits_sw ht) (nodeBits_w0 ht) (nodeBits_w1 ht) (by
         simp only [Tm.eval]
@@ -160,12 +176,24 @@ theorem xNode_ok {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (h
   by_cases hb : idx.testBit (8 * w + r)
   · have hR : (KeccakFlags.ofBits (nodeBits w (xWin ρ w) r)).nodeR = true := by
       rw [node_nodeR, hbit, hb]; rfl
-    exact kw_nodeR hR hpre (node_oddTail _ _ _) _ hp' (sib (8 * w + r))
+    exact kwv_nodeR hR hpre (node_oddTail _ _ _) _ hp' (sib (8 * w + r))
       (hout _ (by simp only [xNodeState, hb, ↓reduceIte]; rfl))
   · have hL : (KeccakFlags.ofBits (nodeBits w (xWin ρ w) r)).nodeL = true := by
       rw [node_nodeL, hbit]; simp [hb]
-    exact kw_nodeL hL hpre (node_oddTail _ _ _) _ hp' (sib (8 * w + r))
+    exact kwv_nodeL hL hpre (node_oddTail _ _ _) _ hp' (sib (8 * w + r))
       (hout _ (by simp only [xNodeState, hb, Bool.false_eq_true, ↓reduceIte]; rfl))
+
+/-- **Node `r` of window `w` is exact** (`xNode_okV`). -/
+theorem xNode_ok {P : HashSig.PublicParameter} (hP : PCells ρ P) (hc0 : (ρ (.c 0)).limb 0 = 0) {idx : ℕ}
+    (hidx : idx < 2 ^ 32)
+    (hwin : ∀ w < 4, xWin ρ w = idx / 2 ^ (8 * w) % 256)
+    (hcell : ∀ w < 4, (winCell w).eval ρ = nodeCell (word (idx / 2 ^ (8 * w + 8)) 0))
+    {leaf : KeccakState} (sib : ℕ → Vector UInt8 18) {w r : ℕ} (hw : w < 4) (hr : r < 8)
+    (hprev : rd.TokenOf (ρ (.tk (8 * w + r + 11))) (xNodeState P idx leaf sib (8 * w + r)))
+    (htok : 8 * w + r < 31 → rd.TokenOf (ρ (.tk (8 * w + r + 12))) (xNodeState P idx leaf sib (8 * w + r + 1)))
+    (hroot : 8 * w + r = 31 → xRootBytes ρ = outputValue (xNodeState P idx leaf sib 32)) :
+    KOk rd ρ (xNode w (xWin ρ w) r) :=
+  (xNode_okV hP hc0 hidx hwin hcell sib hw hr hprev htok hroot).kOk
 
 /-! ## The check -/
 
@@ -201,22 +229,29 @@ structure XmssK (rd : Reader) (ρ : XName → E) (pk : LeanXmss.PublicKey) (m : 
 theorem xPrologue_key : xPrologue.filter cmdKey =
     [.keccak xClaimMsgs (kc (2 ^ 63 + 1)) [.v (.sk 0), .v (.sk 1)] 0 xClaimFlags, xDigCmd] := rfl
 
-/-- **`verify_lean_xmss`'s key commands are exact**, at names satisfying its commands on any
-reader. -/
-theorem xmss_cmds_ok {rdm : Reader} {pk : LeanXmss.PublicKey} {m : HashSig.Message} {R : Vector UInt8 18}
-    {vals sib : ℕ → Vector UInt8 18} (hs : Cmd.SatList rdm ρ xmssRef) (h : XmssK rd ρ pk m R vals sib) :
-    ∀ c ∈ xmssRef.filter cmdKey, COk rd ρ c := by
+/-- **What `verify_lean_xmss`'s commands give its `KECCAK`s**: each window's byte and arm, the leaf index
+below `2^32` and its shifts, the claim's key cells, the windows' bytes of the index and their cells. -/
+structure XSetup (rdm : Reader) (ρ : XName → E) (pk : LeanXmss.PublicKey) : Prop where
+  arms : ∀ w < 4, xWin ρ w < 256 ∧ Cmd.SatList rdm ρ (xWindowArm w (xWin ρ w))
+  idx : xIdx ρ < 2 ^ 32
+  his0 : ρ (.his 0) = LeanVM.Protocol.Verifier.eOfNat (xIdx ρ)
+  C : ChainCells ρ 0 pk.fields.parameter (xIdx ρ)
+  P : PCells ρ pk.fields.parameter
+  c00 : (ρ (.c 0)).limb 0 = 0
+  win : ∀ w < 4, xWin ρ w = xIdx ρ / 2 ^ (8 * w) % 256
+  cell : ∀ w < 4, (winCell w).eval ρ = nodeCell (word (xIdx ρ / 2 ^ (8 * w + 8)) 0)
+
+/-- **`XSetup` from the commands**, the claim's cells a key's and a message's. -/
+theorem xmss_setup {rdm : Reader} {pk : LeanXmss.PublicKey} {m : HashSig.Message}
+    (hs : Cmd.SatList rdm ρ xmssRef) (hcan : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) : XSetup rdm ρ pk := by
   rw [xmssRef, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append] at hs
   obtain ⟨-, hwins⟩ := hs
   obtain ⟨hw, hidx, hhis⟩ := xIndex_sound hwins
   have hlt : ∀ w < 4, xWin ρ w < 256 := fun w h => (hw w h).1
-  have hmod : xIdx ρ % LeanXmss.lifetime = xIdx ρ := Nat.mod_eq_of_lt (by unfold LeanXmss.lifetime; exact hidx)
-  have hc0 := (xCells_eq h.can (i := 0) (by omega)).trans (xClaimCell_zero _ _)
-  have hc1 := (xCells_eq h.can (i := 1) (by omega)).trans (xClaimCell_one _ _)
+  have hc0 := (xCells_eq hcan (i := 0) (by omega)).trans (xClaimCell_zero _ _)
+  have hc1 := (xCells_eq hcan (i := 1) (by omega)).trans (xClaimCell_one _ _)
   have hh0 : ρ (.his 0) = ofK (K.ofBits (xIdx ρ)) := by
     simpa [LeanVM.Protocol.Verifier.eOfNat] using hhis 0 (by omega)
-  have hC : ChainCells ρ 0 pk.fields.parameter (xIdx ρ) := ⟨hc0, hc1, hh0, hidx⟩
-  have hP : PCells ρ pk.fields.parameter := ⟨by rw [hc0]; rfl, by rw [hc1]; rfl, by rw [hc1]; rfl⟩
   have hwin' : ∀ w < 4, xWin ρ w = xIdx ρ / 2 ^ (8 * w) % 256 := by
     intro w hw
     have := hlt 0 (by omega); have := hlt 1 (by omega); have := hlt 2 (by omega)
@@ -231,28 +266,55 @@ theorem xmss_cmds_ok {rdm : Reader} {pk : LeanXmss.PublicKey} {m : HashSig.Messa
     · rw [winCell, ite_eq_right h3]
       simp only [Tm.eval, nodeCell]
       rw [hhis (w + 1) (by omega), ← word_eOfNat, show 8 * (w + 1) = 8 * w + 8 by ring]
+  exact ⟨fun w h => ⟨(hw w h).1, (hw w h).2.2⟩, hidx, by simpa using hhis 0 (by omega), ⟨hc0, hc1, hh0, hidx⟩,
+    ⟨by rw [hc0]; rfl, by rw [hc1]; rfl, by rw [hc1]; rfl⟩, by rw [hc0]; rfl, hwin', hcell⟩
+
+/-- **The digest's row is exact with `R`** under `XSetup`, its cells the digest's. -/
+theorem xDig_okS {rdm : Reader} {pk : LeanXmss.PublicKey} {m : HashSig.Message} {R : Vector UInt8 18}
+    (hS : XSetup rdm ρ pk) (hcan : xCs ρ = Node.LeanXmssClaim.cells (pk, m))
+    (hd : ρ (.dig 0) = firstOutputCell (xDigState pk.fields m (xKey ρ) R) ∧
+      ρ (.dig 1) = secondOutputCell true (xDigState pk.fields m (xKey ρ) R)) :
+    KOkV rd ρ R xDigCmd := by
+  have hlt : ∀ w < 4, xWin ρ w < 256 := fun w h => (hS.arms w h).1
+  have e3 : ρ (.his 3) = word (xWin ρ 3) 0 := by rw [arm_his (hS.arms 3 (by omega)).2]; rfl
+  have hkey : xKey ρ = ⟨idxOf (xWin ρ 0) (xWin ρ 1) (xWin ρ 2) (xWin ρ 3),
+      idxOf_lt (hlt 0 (by omega)) (hlt 1 (by omega)) (hlt 2 (by omega)) (hlt 3 (by omega))⟩ :=
+    Fin.ext (by simp [xKey, idxOf_xIdx, Nat.mod_eq_of_lt (show xIdx ρ < LeanXmss.lifetime by
+      unfold LeanXmss.lifetime; exact hS.idx)])
+  rw [hkey] at hd
+  exact xDig_okV pk.fields m (fun i h1 h2 => xCells_eq hcan h2) (hlt 0 (by omega)) (hlt 1 (by omega))
+    (hlt 2 (by omega)) (hlt 3 (by omega)) e3
+    (arm_his_word (by omega) (hS.arms 2 (by omega)).2) (arm_his_word (by omega) (hS.arms 1 (by omega)).2)
+    (arm_his_word (by omega) (hS.arms 0 (by omega)).2) R hd
+
+/-- Node `z`'s state, which node `z + 1` continues: the key's last row's for `z = 0`. -/
+theorem XmssK.prev {pk : LeanXmss.PublicKey} {m : HashSig.Message} {R : Vector UInt8 18}
+    {vals sib : ℕ → Vector UInt8 18} (h : XmssK rd ρ pk m R vals sib) {z : ℕ} (hz : z < 32) :
+    rd.TokenOf (ρ (.tk (z + 11)))
+      (xNodeState pk.fields.parameter (xIdx ρ) (xLeafState pk.fields.parameter ρ 9) sib z) := by
+  rcases Nat.eq_zero_or_pos z with rfl | hz0
+  · exact h.leafTok 9 (by decide)
+  · have t := h.nodeTok (z - 1) (by omega)
+    rwa [show z - 1 + 12 = z + 11 by omega, show z - 1 + 1 = z by omega] at t
+
+/-- **`verify_lean_xmss`'s key commands are exact**, at names satisfying its commands on any
+reader. -/
+theorem xmss_cmds_ok {rdm : Reader} {pk : LeanXmss.PublicKey} {m : HashSig.Message} {R : Vector UInt8 18}
+    {vals sib : ℕ → Vector UInt8 18} (hs : Cmd.SatList rdm ρ xmssRef) (h : XmssK rd ρ pk m R vals sib) :
+    ∀ c ∈ xmssRef.filter cmdKey, COk rd ρ c := by
+  have hS := xmss_setup hs h.can
   rw [xmssRef_key, xPrologue_key]
   intro c hc
   simp only [List.mem_append, List.mem_cons, List.mem_map, List.mem_range'_1, List.not_mem_nil, or_false] at hc
   rcases hc with (((rfl | rfl) | ⟨g, hg, rfl⟩) | hc) | ⟨w, hw4, rfl⟩
   · exact xClaim_ok h.claim
-  · have e3 : ρ (.his 3) = word (xWin ρ 3) 0 := by rw [arm_his (hw 3 (by omega)).2.2]; rfl
-    have hkey : xKey ρ = ⟨idxOf (xWin ρ 0) (xWin ρ 1) (xWin ρ 2) (xWin ρ 3),
-        idxOf_lt (hlt 0 (by omega)) (hlt 1 (by omega)) (hlt 2 (by omega)) (hlt 3 (by omega))⟩ :=
-      Fin.ext (by simp [xKey, idxOf_xIdx, hmod])
-    have hd := h.dig
-    rw [hkey] at hd
-    exact xDig_ok pk.fields m (fun i h1 h2 => xCells_eq h.can h2) (hlt 0 (by omega)) (hlt 1 (by omega))
-      (hlt 2 (by omega)) (hlt 3 (by omega)) e3
-      (arm_his_word (by omega) (hw 2 (by omega)).2.2) (arm_his_word (by omega) (hw 1 (by omega)).2.2)
-      (arm_his_word (by omega) (hw 0 (by omega)).2.2) R hd
-  · exact lxGroup_ok (fun _ hi => hC.pre hi) h.chainTok h.chainEnd (by omega)
+  · exact (xDig_okS hS h.can h.dig).kOk
+  · exact lxGroup_ok (fun _ hi => hS.C.pre hi) hS.c00 h.chainTok h.chainEnd (by omega)
   · have hm : ∀ tc arms, c ≠ .match_ tc arms := by
       intro tc arms he
       subst he
       simp [xLeaf_eq] at hc
-    have hh0' : ρ (.his 0) = LeanVM.Protocol.Verifier.eOfNat (xIdx ρ) := by simpa using hhis 0 (by omega)
-    exact cOk_of_kOk hm (xLeaf_ok (length_thPrefix _ _) (leaf0_prefix hP hidx hh0') h.leafTok c hc)
+    exact cOk_of_kOk hm (xLeaf_ok (length_thPrefix _ _) (leaf0_prefix hS.P hS.idx hS.his0) h.leafTok c hc)
   · simp only [COk]
     intro j hj hx c hc
     have hj' : j < 256 := by simpa using hj
@@ -263,13 +325,8 @@ theorem xmss_cmds_ok {rdm : Reader} {pk : LeanXmss.PublicKey} {m : HashSig.Messa
       or_false] at hc
     rcases hc with ⟨r, hr, rfl⟩ | rfl
     · have hr8 : r < 8 := by simpa using (List.mem_range'_1.mp hr).2
-      have hw' : w < 4 := by omega
-      refine xNode_ok hP hidx hwin' hcell sib hw' hr8 ?_ (fun hz => h.nodeTok _ hz) (fun _ => h.root)
-      rcases Nat.eq_zero_or_pos (8 * w + r) with hz | hz
-      · rw [hz]
-        exact h.leafTok 9 (by decide)
-      · have t := h.nodeTok (8 * w + r - 1) (by omega)
-        rwa [show 8 * w + r - 1 + 12 = 8 * w + r + 11 by omega, show 8 * w + r - 1 + 1 = 8 * w + r by omega] at t
+      exact xNode_ok hS.P hS.c00 hS.idx hS.win hS.cell sib (by omega) hr8 (h.prev (by omega))
+        (fun hz => h.nodeTok _ hz) (fun _ => h.root)
     · trivial
 
 /-! ## `main_loop2` -/

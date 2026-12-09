@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Opening.Level0Fns
 public import LeanVM.Guest.B1.Opening.LeafPops
 public import LeanVM.Guest.B1.Main.RelAtInP
+public import LeanVM.Guest.B1.Main.RelAtInE
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 
@@ -18,13 +19,15 @@ import Mathlib.Logic.Equiv.PartialEquiv
 
 * `relAtInP_of_run`: a leaf run (`runOk`) placed on its frame alone, at a free reader, at a
   valuation satisfying its atoms from the words `h` of its hints and its `KECCAK` outputs, its loads
-  and stores in the caller's region, its stores holding once its other atoms do;
+  and stores in the caller's region, its stores holding once its other atoms do; its tree satisfies `Every Q` for
+  any `Q` holding at its node's valuation;
 * `l0RowA_noStore`, `l0RowsA_noStore`: the atoms before a body's stores are no stores;
 * `l0Row_relAtInP`, `l0Rows_relAtInP`: a specialization on an honest row (`64` words, `z` leading
   zeros), its point at its query's cell `0` and its fold at the query's cell `qFold`, returns the
   row's leaf digest, popping its words past the zeros (`l0RowPop`). The words `h` are the row's
   past its zeros (`l0Hint`) and, at the leaf hash's last `KECCAK`'s outputs, the row's leaf digest
-  (`l0HD`): only the row's words are read in `K`.
+  (`l0HD`): only the row's words are read in `K`. Every node satisfies a node predicate `Q` given at the rows'
+  and leaf digests' values (`RelAtInPE`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -44,7 +47,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val
 /-- **A leaf run, placed** on its frame, at a free reader: on arguments whose pointers `spec` names
 are in `K` and readable in the region `R`, the cells `sts` names in `R`, a valuation satisfies its
 atoms, its hinted cells and its `KECCAK` outputs holding `h`'s words, when its stores hold at every
-valuation on those arguments and hints that satisfies its other atoms. -/
+valuation on those arguments and hints that satisfies its other atoms; for any `Q` holding at the valuation, every
+node satisfies `Q`. -/
 theorem relAtInP_of_run (hfree : rd.free = true) {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn)
     {spec : List (ℕ × ℕ × ℕ)} {sts : List (ℕ × ℕ)} {k : ℕ}
@@ -65,7 +69,8 @@ theorem relAtInP_of_run (hfree : rd.free = true) {P : Program} (hP : P.Wf) {f : 
       walk τ fn.body = .ret es vs ∧ (∀ a, Stmt.atom a ∈ fn.body → a.Holds rd τ) ∧
       (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ fn.body → ∀ v ∈ cells, τ v = h v) ∧
       (∀ ins tok outs i fl, Stmt.atom (.keccak ins tok outs i fl) ∈ fn.body → ∀ v ∈ outs, τ v = h v) ∧
-      RelAtInP P fs cert rd R (fun _ ↦ False) fp (fs f) f args (vs.map τ) (evPops rd τ es) := by
+      ∀ Q : FnId → Val → Prop, Q f τ →
+        RelAtInPE P fs cert rd Q R (fun _ ↦ False) fp (fs f) f args (vs.map τ) (evPops rd τ es) := by
   obtain ⟨A, vs, hbody, hA⟩ := runOk_atoms _ _ _ hok
   have hI : RunInv rd h spec sts [] k (fun v ↦ args.getD v.idx 0) :=
     ⟨hspk, hstk, fun q hq ↦ ⟨(hptr q hq).1, fun off hlo hhi ↦ ((hptr q hq).2 off hlo hhi).1⟩,
@@ -86,7 +91,8 @@ theorem relAtInP_of_run (hfree : rd.free = true) {P : Program} (hP : P.Wf) {f : 
     obtain ⟨k', hs', hk⟩ := hA a ha
     rw [(atomOk_kind hk).1]; rfl
   have hal : allocs τ (A.map Ev.atom) = [] := allocs_atoms τ hno
-  have hrel := relAtInP_of_walk (P := P) (fs := fs) (cert := cert) (σ := τ) (rd := rd) hP (R := R)
+  have hrel := fun (Q : FnId → Val → Prop) (hq : Q f τ) ↦ relAtInPE_of_walk (P := P) (fs := fs) (cert := cert)
+    (σ := τ) (rd := rd) (Q := Q) hP (R := R)
     (D := fun _ ↦ False) (Dk := fun _ ↦ False) (fp := fp) (N := 0) (pss := [])
     (ps := evPops rd τ (A.map Ev.atom)) hf (Or.inr (calls_atoms A)) hp hw rfl
     (holds_atoms fun a ha ↦ hall a (by rw [hbody]; simp [ha]))
@@ -110,9 +116,11 @@ theorem relAtInP_of_run (hfree : rd.free = true) {P : Program} (hP : P.Wf) {f : 
       · rw [e1, e2, h1 s.1 (hstk s hs)]
         obtain ⟨i, hi, hR⟩ := hsreg s hs
         exact ⟨i, hi, Or.inr (Or.inl hR)⟩)
-    (fun _ h ↦ h.elim) (splice_nil_of_calls _ (calls_atoms A))
-  rw [hal] at hrel
-  exact ⟨τ, _, vs, hp, hw, hall, h3, h4, by simpa using hrel⟩
+    (fun _ h ↦ h.elim) (splice_nil_of_calls _ (calls_atoms A)) hq
+  refine ⟨τ, _, vs, hp, hw, hall, h3, h4, fun Q hq ↦ ?_⟩
+  have h := hrel Q hq
+  rw [hal] at h
+  simpa using h
 
 /-! ## The rows' pops -/
 
@@ -434,7 +442,7 @@ theorem l0RowsT_eq (z : ℕ) : ∃ tl vs0, l0RowsT z = (l0RowsA z ++ tl) ++ [.re
 
 /-- **`level0_row`'s specialization at `z`, placed, popping its row**: on an honest row, its point
 at its query's cell `0` and its fold at the query's cell `qFold`, both cells in the region, it
-returns the row's leaf digest. -/
+returns the row's leaf digest; every node satisfies `Q` given at its row and leaf digest. -/
 theorem l0Row_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L0RunOk)
     (hz : z < l0Zeros) (hfn : L0FnsP coreProgram row rows z) {query x : E} {rw : List K}
     (hlen : rw.length = 64) (hzero : rw.take z = List.replicate z 0) (hR : RoundsAt rd coefs rounds)
@@ -442,8 +450,11 @@ theorem l0Row_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L0
     (hreg : ∀ off < 12, ∃ i, coefs.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i)
     (hx : LoadHolds rd query 0 x) (hv : LoadHolds rd query qFold (foldRowE (lanesOf 1 rw) x rounds))
     (hqreg : ∀ off, off = 0 ∨ off = qFold →
-      ∃ i, query.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i) (fp : ℕ) :
-    RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs (row.getD z 1)) (row.getD z 1)
+      ∃ i, query.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i) {Q : FnId → Val → Prop}
+    (hQ : ∀ τ : Val, l0Row z 2 τ = rw →
+      (τ (.n (l0Dig (l0K1 z 2))), τ (.n (l0Dig (l0K1 z 2) + 1))) = digestHalves (merkleLeafDigest rw) →
+      Q (row.getD z 1) τ) (fp : ℕ) :
+    RelAtInPE coreProgram fs cert rd Q R (fun _ ↦ False) fp (fs (row.getD z 1)) (row.getD z 1)
       [coefs, query] [(digestHalves (merkleLeafDigest rw)).1, (digestHalves (merkleLeafDigest rw)).2]
       [l0RowPop z rw] := by
   obtain ⟨fr, -, hfr, hpr, hbr, -⟩ := hfn
@@ -511,6 +522,7 @@ theorem l0Row_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L0
     rw [hO _ _ _ _ _ hk' _ (by simp)]; exact l0HD_dig.1
   have hd1 : τ (.n (l0Dig (l0K1 z 2) + 1)) = (digestHalves (merkleLeafDigest rw)).2 := by
     rw [hO _ _ _ _ _ hk' _ (by simp)]; exact l0HD_dig.2
+  replace hrel := hrel Q (hQ τ (l0Row_of_hint hlen hzero hc) (by rw [hd0, hd1]))
   -- the pops and the returned values
   obtain ⟨tl, vs0, hbody, hnw, hat⟩ := l0RowT_eq z
   obtain ⟨es', hw', -, hps⟩ := retPops_of_fallPops (rd := rd) (σ := τ) (vs := vs0)
@@ -534,7 +546,7 @@ def l0HD2 (z : ℕ) (r0 r1 : List K) : Val :=
 
 /-- **`level0_rows`' specialization at `z`, placed, popping its two rows**: on honest rows, each
 one's point at its query's cell `0` and its fold at that query's cell `qFold`, the cells in the
-region, it returns the rows' leaf digests. -/
+region, it returns the rows' leaf digests; every node satisfies `Q` given at its rows and leaf digests. -/
 theorem l0Rows_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L0RunOk)
     (hz : z < l0Zeros) (hfn : L0FnsP coreProgram row rows z) {qa qb x0 x1 : E} {r0 r1 : List K}
     (hl0 : r0.length = 64) (hz0 : r0.take z = List.replicate z 0) (hl1 : r1.length = 64)
@@ -546,8 +558,13 @@ theorem l0Rows_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L
     (hqa : ∀ off, off = 0 ∨ off = qFold →
       ∃ i, qa.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i)
     (hqb : ∀ off, off = 0 ∨ off = qFold →
-      ∃ i, qb.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i) (fp : ℕ) :
-    RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs (rows.getD z 1)) (rows.getD z 1)
+      ∃ i, qb.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i) {Q : FnId → Val → Prop}
+    (hQ : ∀ τ : Val, l0Row z 3 τ = r0 →
+      (τ (.n (l0Dig (l0K1 z 3))), τ (.n (l0Dig (l0K1 z 3) + 1))) = digestHalves (merkleLeafDigest r0) →
+      l0Row z (l0B1 z) τ = r1 →
+      (τ (.n (l0Dig (l0K1 z (l0B1 z)))), τ (.n (l0Dig (l0K1 z (l0B1 z)) + 1))) =
+        digestHalves (merkleLeafDigest r1) → Q (rows.getD z 1) τ) (fp : ℕ) :
+    RelAtInPE coreProgram fs cert rd Q R (fun _ ↦ False) fp (fs (rows.getD z 1)) (rows.getD z 1)
       [coefs, qa, qb] [(digestHalves (merkleLeafDigest r0)).1,
         (digestHalves (merkleLeafDigest r0)).2, (digestHalves (merkleLeafDigest r1)).1,
         (digestHalves (merkleLeafDigest r1)).2] [l0RowPop z r0, l0RowPop z r1] := by
@@ -674,6 +691,8 @@ theorem l0Rows_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L
     rw [hO _ _ _ _ _ hk1' _ (by simp)]
     show (if l0Dig (l0K1 z (l0B1 z)) + 1 < l0B1 z then _ else _) = _
     rw [ite_neg' (by rw [l0Dig_eq]; omega)]; exact l0HD_dig.2
+  replace hrel := hrel Q (hQ τ (l0Row_of_hint hl0 hz0 hc0) (by rw [ha0, ha1]) (l0Row_of_hint hl1 hz1 hc1)
+    (by rw [hb0, hb1']))
   -- the pops and the returned values
   obtain ⟨tl, vs0, hbody, hnw, hat⟩ := l0RowsT_eq z
   obtain ⟨es', hw', -, hps⟩ := retPops_of_fallPops (rd := rd) (σ := τ) (vs := vs0)
@@ -693,11 +712,11 @@ theorem l0Rows_relAtInP (hfree : rd.free = true) (hP : coreProgram.Wf) (hrun : L
 
 /-! ## A callee's frame -/
 
-/-- One entered callee, placed, is its caller's callees. -/
-theorem kidsFromInP_one {P : Program} {R Rk : ℕ → Prop} {c : Call} {b m : ℕ} {p : List Pop}
-    (hR : ∀ i, Rk i → R i) (ht : c.taken = true)
-    (h : RelAtInP P fs cert rd Rk (fun _ ↦ False) b m c.f (c.args.map σ) (c.rets.map σ) p) :
-    KidsFromInP P fs cert rd σ R (fun _ ↦ False) [c] [p] b m (fun _ ↦ False) := by
+/-- One entered callee, placed, every node satisfying `Q`, is its caller's callees. -/
+theorem kidsFromInPE_one {P : Program} {Q : FnId → Val → Prop} {R Rk : ℕ → Prop} {c : Call} {b m : ℕ}
+    {p : List Pop} (hR : ∀ i, Rk i → R i) (ht : c.taken = true)
+    (h : RelAtInPE P fs cert rd Q Rk (fun _ ↦ False) b m c.f (c.args.map σ) (c.rets.map σ) p) :
+    KidsFromInPE P fs cert rd σ Q R (fun _ ↦ False) [c] [p] b m (fun _ ↦ False) := by
   refine ⟨m, 0, Rk, fun _ ↦ False, rfl, fun i hi ↦ Or.inl (hR i hi), ?_, rfl, fun _ h ↦ h.elim⟩
   rw [ite_eq_left ht]
   exact h

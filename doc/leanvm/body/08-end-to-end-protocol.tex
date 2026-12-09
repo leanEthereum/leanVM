@@ -71,7 +71,7 @@ The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0
 
 The table sumcheck (\S\ref{sec:air}) ends at the \texttt{KECCAK} table's point $\tau=\fc_{<\kbatch}$ with claimed values $\bar o_w$ on its $35$ output words, $\bar\iota_v$ on its $39$ input words and $\bar p_{p}$ on its $29$ previous words (\S\ref{sec:tab-keccak}). Since $\kprev{p}(t)=\sum_{r}\ksucc(r,t)\,\kout{\omega(p)}(r)$ on the cube, $\ksucc$ the successor (Lemma~\ref{lem:next}), the extensions satisfy $\mle{\kprev{p}}(\tau)=\sum_{r\in\cube{\kbatch}}\mle{\ksucc}(r,\tau)\,\kout{\omega(p)}(r)$. The shift sumcheck turns the $103$ claims into a claim on the output words and one on the input words at one fresh point:
 \begin{enumerate}
-\item \textbf{Batch.} The verifier samples $a\in\E^{7}$ and weighs the $128$ word indices by $e=\eq(a,\cdot)$: the output words at $0$ to $34$, the input words at $48$ to $86$, the previous words at $96$ to $124$. The claim is
+\item \textbf{Batch.} The verifier samples $a=(a_0,\ldots,a_6)\in\E^{7}$ and weighs the $128$ word indices by $e=\eq(a,\cdot)$, an index $i$ read low bit first, $a_k$ weighing bit $k$ of $i$: the output words at $0$ to $34$, the input words at $48$ to $86$, the previous words at $96$ to $124$. The claim is
 \[
   C=\sum_{w<35}e_w\,\bar o_w+\sum_{v<39}e_{48+v}\,\bar\iota_v+\sum_{p<29}e_{96+p}\,\bar p_{p}.
 \]

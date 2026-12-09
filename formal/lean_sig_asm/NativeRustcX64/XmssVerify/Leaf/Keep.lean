@@ -8,7 +8,7 @@ public import NativeRustcX64.XmssVerify.Leaf.Exec
 Through the leaf's blocks and calls: the frame, the key and the parsed signature (`Run.Inputs`),
 and what the fold needs (`Run.Carry`). A block that writes none of them keeps them
 (`keep_block`), as does a call that changes the frame between the key and the digit sum, or between
-the leaf index and the signature (`keep_call`). The leaf's address as the block `b47` writes it:
+the leaf index and the signature (`keep_call`). The leaf's address as the block `b46` writes it:
 `adrs_leaf`.
 -/
 
@@ -18,7 +18,7 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Xmss NativeRustcX64.Sym
 
 public section
 
-/-- `adrs(1, e, 0, 0)` as `b47` writes it: a zero byte, eight zero bytes, the type `1`,
+/-- `adrs(1, e, 0, 0)` as `b46` writes it: a zero byte, eight zero bytes, the type `1`,
 `be32(e)`, eight zero bytes. -/
 theorem adrs_leaf (e : UInt32) :
     adrs 1 e 0 0 = [0] ++ (List.replicate 8 0 ++ ([1] ++ (be32 e ++ List.replicate 8 0))) := by

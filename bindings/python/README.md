@@ -60,16 +60,16 @@ received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims
 ## VRF
 
 ```python
-key = lpq.VrfKey.from_seed_pruned(b"\x03" * 32, 1000, 2000)  # a testnet range: from_seed(seed) is the whole tree
-root = key.root()  # 32 bytes, the validator's VRF root
+key = lpq.VrfKey.from_seed_pruned(b"\x03" * 32, 1000, 1999)  # a testnet range: from_seed(seed) is the whole tree
+root = key.root()  # 36 bytes
 
-proof = key.proof(1500)  # 1024 bytes: the secret, then its leaf's 31 siblings
+proof = key.proof(1500)  # 1188 bytes: the secret, then its leaf's 32 siblings
 lpq.vrf_verify(root, 1500, proof)  # raises LeanPqError if invalid
 ```
 
-A key is a 32-byte seed. `VrfKey.from_seed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.from_seed_pruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. Range endpoints and slots passed to `proof` must fit an unsigned 32-bit integer; other integer values raise `OverflowError`. Within that domain, an empty range, a range past `2^31` and a slot outside the range raise `LeanPqError`.
+A key is a 32-byte seed. `VrfKey.from_seed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKey.from_seed_pruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 272 for each batch of 1024 secrets in that subtree. A proof is 1188 bytes: the slot's 36-byte secret, then its leaf's 32 36-byte siblings, which reveal no other secret. Range ends and slots passed to `proof` must fit an unsigned 32-bit integer; other integer values raise `OverflowError`. Within that domain, an empty range and a slot outside the range raise `LeanPqError`.
 
-`cache_to_bytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.from_cache_bytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It raises `ValueError` if the cache is malformed or does not lead to `root`.
+`cache_to_bytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `VrfKey.from_cache_bytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It raises `ValueError` if the cache is malformed or does not lead to `root`.
 
 ## Build and test
 

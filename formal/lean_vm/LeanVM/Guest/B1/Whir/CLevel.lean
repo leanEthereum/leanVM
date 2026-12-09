@@ -28,7 +28,8 @@ non-final level's glue (`osGlue`); `BlkA.seqK` composes them.
   `cur1`, `S2`, `S3`, `SL`, `lam`, `claimOut`). `lpArgsV`: `level_positions`' honest arguments.
 * `MidC C rd σ …`: the level's calls (their tokens any words) and memory at those values
   on the grinds' table; `osLevelMid_complete`: the level's outcome, the positions' and queries'
-  dispatches' values and its calls' values (`cvMid`).
+  dispatches' values, its calls' values (`cvMid`) and its permutations' words (`osLevelSites` at
+  any data `d` with the guest's values, `MidW.SpOf`).
 * `FinWD`, `FinC`, `cvFin`, `osLevelFin_complete`: the same at the final level.
 * `osRndSt`, `osPosStL`: the states after the rounds and entering the positions; `RtVals`,
   `rtVals_new`: the levels' `level_rate` values in `rts`; `osLevels_complete`: the levels in sequence.
@@ -104,6 +105,15 @@ residuals. -/
 def claimOut : E := W.cl1 lv S cl + W.lam lv S cl * W.y0
 
 end MidW
+
+/-- **A level's data the permutations read are the guest's**: the rounds' words, the state after the
+OOD point's squeezes, the OOD value, the query nonce and the state after the positions' squeezes. -/
+structure MidW.SpOf (lv : OsLv) (S : KeccakState) (cl : E) (W : MidW) (d : OsLvSp) : Prop where
+  rw : d.rw = W.rw
+  P : d.P = spfState (W.S1 lv S cl) W.msg W.n1 lv.logCols
+  y0 : d.y0 = W.y0
+  nq : d.nq = W.nq
+  Q : d.Q = W.S3 lv S cl
 
 /-- `level_positions`' honest arguments: the first word, the token, the level's queries' cells, the
 table, `g^squeezes`. -/
@@ -289,7 +299,8 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
         (σ (.n osRate)) (σ (.n (osOodz c))) (σ (.n (osCoefs c))) (σ (.n (osHs c))) (σ (.n (osQpos c)))
         (σ (.n osTabs)) (σ (.n (osZeros c))) ∧
       σ' (.n (osRndSt c lvl lv st).tok) = (if lv.folds = 0 then σ (.n st.tok) else 0) ∧
-      σ' (.n (osPosStL c lvl lv st).tok) = 0 ∧ σ' (.n (osLevel c lvl lv st).2.tok) = 0) := by
+      σ' (.n (osPosStL c lvl lv st).tok) = 0 ∧ σ' (.n (osLevel c lvl lv st).2.tok) = 0 ∧
+      ∀ d, W.SpOf lv S (σ (.n st.claim)) d → ∀ ext, ∀ x ∈ osLevelSites c lvl lv st ext S d, PermD σ' x) := by
   set cl := σ (.n st.claim) with hcl
   set cur := st.cur σ with hcur
   set k := st.k with hk
@@ -320,7 +331,8 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   have b1 := BlkA.seqK b0 (fun σ' h ↦ h.1.le) (B := (osRounds c lv.foldsOff lv.folds s0).1)
     (OutB := fun σ' ↦ OsStep c σ σ' st s1 ∧ s1.cur σ' = cur * gen ^ (5 * lv.folds) ∧
       σ' (.n s1.claim) = (roundsTr lv.folds S cl W.rw).2 ∧ s1.co = st.co + 5 * lv.folds ∧
-      σ' (.n s1.tok) = (if lv.folds = 0 then σ (.n st.tok) else 0))
+      σ' (.n s1.tok) = (if lv.folds = 0 then σ (.n st.tok) else 0) ∧
+      ∀ ext, ∀ x ∈ osRoundsSites c lv.foldsOff lv.folds s0 ext S W.rw, PermD σ' x)
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       have ok0 := (ho1 C0 rd1 hH0).1.ok
       obtain ⟨et0, ec0, ecur0⟩ := OsSt.agree hsf.below ha1
@@ -333,12 +345,12 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
             ha1 (osCoefs c) (by show osB c + 18 < k; omega), ha1 osTabs (by show 7 < k; omega)]
           exact (hC C rd hH).rounds) hag0
       rw [ec0'] at h
-      refine BlkA.monoH h fun C rd hH σ' _ ⟨ro, hag⟩ ↦ ?_
+      refine BlkA.monoH h fun C rd hH σ' _ ⟨ro, hag, hrs⟩ ↦ ?_
       have hag' : AgreeBelow k σ σ' := fun i hi ↦ (hag i (by omega)).trans (ha1 i hi)
       have hk1 : k ≤ s1.k := by omega
       exact ⟨osStep_of hsf (hok C rd hH) hag' hk1 ro.below.tok ro.below.cb ro.below.claim
         (by rw [ro.co]; show st.co + 5 * lv.folds < u128Bound; omega) ro.mats ro.below.mats,
-        by rw [ro.cur, ecur0'], ro.claim, ro.co, by rw [ro.tok]; exact congrArg (ite _ · 0) et0⟩)
+        by rw [ro.cur, ecur0'], ro.claim, ro.co, by rw [ro.tok]; exact congrArg (ite _ · 0) et0, hrs⟩)
     (fun _ _ ↦ k01)
   -- the message
   have b2 := BlkA.seqK b1 (fun _ _ ↦ by show st.k ≤ s1.k; omega) (B := (osCommit c lvl lv s1).1)
@@ -349,7 +361,9 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
       s2.cur σ' = MidW.cur1 lv cur * gen ^ (2 + lv.folds) * gen ^ 3 ∧ s2.claim = s1.claim ∧
       cvOf (osCommit c lvl lv s1).1 σ' = commitCV (W.S1 lv S cl) W.msg (σ' (.n s1.tok)) W.n1
         (MidW.cur1 lv cur) W.pS (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)) lv.folds ∧
-      σ' (.n s2.tok) = 0)
+      σ' (.n s2.tok) = 0 ∧
+      ∀ d : OsLvSp, d.P = spfState (W.S1 lv S cl) W.msg W.n1 lv.logCols → d.y0 = W.y0 → d.nq = W.nq →
+        PermD σ' (osCommitSite c lvl s1 d))
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       obtain ⟨st1, hcur1, -, -⟩ := (ho1 C0 rd1 hH0).2
       have sf1 : s1.Sf c := st1.ok.sf
@@ -367,10 +381,10 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
         (fun C rd hH ↦ by rw [hoodz]; exact (hC C rd hH).spf)
         (fun C rd hH ↦ by rw [ecur]; exact (hC C rd hH).ys)
       refine h.mono fun σ' ho ↦ ?_
-      obtain ⟨hst, hw, hp, -, hy0, hsent, hsz, hcur, hclm, hcv, htk⟩ := ho
+      obtain ⟨hst, hw, hp, -, hy0, hsent, hsz, hcur, hclm, hcv, htk, hpd⟩ := ho
       rw [ecur] at hcur
       rw [ecur, hoodz, ← hst.agree _ sf1.below.tok] at hcv
-      exact ⟨hst.ok, hst.le, by show st.k ≤ s2.k; omega, hw, hp, hy0, hsent, hsz, hcur, hclm, hcv, htk⟩)
+      exact ⟨hst.ok, hst.le, by show st.k ≤ s2.k; omega, hw, hp, hy0, hsent, hsz, hcur, hclm, hcv, htk, hpd⟩)
     (fun _ _ ↦ by show s1.k ≤ s2.k; omega)
   -- the query grind
   have b3 := BlkA.seqK b2 (fun _ _ ↦ by show st.k ≤ s2.k; omega) (B := (osQGrind s2).1)
@@ -420,15 +434,16 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
     (OutB := fun σ' ↦ s5.Ok c σ' ∧ s4.k ≤ s5.k ∧
       σ' (.n s5.lam) = W.lam lv S cl ∧ σ' (.n s5.lamInv) = lamInvOf (W.lam lv S cl) ∧
       s5.cur σ' = MidW.cur1 lv cur * gen ^ (2 + lv.folds) * gen ^ 3 ∧
-      cvOf (osLam c s4).1 σ' = [[W.lam lv S cl, zeroOf (W.lam lv S cl)]] ∧ σ' (.n s5.tok) = 0)
+      cvOf (osLam c s4).1 σ' = [[W.lam lv S cl, zeroOf (W.lam lv S cl)]] ∧ σ' (.n s5.tok) = 0 ∧
+      ∀ d : OsLvSp, d.Q = W.S3 lv S cl → PermD σ' (osLamSite c s4 d))
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       obtain ⟨ok4, -, hcur4, -⟩ := (ho1 C0 rd1 hH0).2
       have h := osLam_complete (M := M) (H := H) (c := c) (st := s4) σ1 ok4.sf
         (fun C rd hH ↦ (ho1 C rd hH).2.1) hiz hfr (W.S3 lv S cl)
       refine h.mono fun σ' ho ↦ ?_
-      obtain ⟨hst, hl, hli, hcur, -, -, -, hcv, htk⟩ := ho
+      obtain ⟨hst, hl, hli, hcur, -, -, -, hcv, htk, hpl⟩ := ho
       rw [hcur4] at hcur
-      exact ⟨hst.ok, hst.le, hl, hli, hcur, hcv, htk⟩)
+      exact ⟨hst.ok, hst.le, hl, hli, hcur, hcv, htk, hpl⟩)
     (fun σ' h ↦ h.2.1)
   -- the high part
   have b6 := BlkA.seqK b5 (fun σ' h ↦ by
@@ -537,17 +552,17 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   rw [eL, eQ, eP, eR]
   refine BlkA.mono b8.agree fun σ' ho ↦ ?_
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hrv, -⟩, B1⟩, B2⟩, -⟩, B4⟩, B5⟩, B6⟩, B7⟩, B8⟩, hag⟩ := ho
-  obtain ⟨-, -, -, -, htk1⟩ := B1
-  obtain ⟨-, -, -, -, -, -, hsent2, hsz2, -, -, hcv2, htk2⟩ := B2
+  obtain ⟨-, -, -, -, htk1, hrs1⟩ := B1
+  obtain ⟨-, -, -, -, -, -, hsent2, hsz2, -, -, hcv2, htk2, hpd2⟩ := B2
   obtain ⟨-, k34, -, hpa, hpr⟩ := B4
-  obtain ⟨-, k45, -, -, hcur5, hcv5, htk5⟩ := B5
+  obtain ⟨-, k45, -, -, hcur5, hcv5, htk5, hpl5⟩ := B5
   obtain ⟨-, k56⟩ := B6
   obtain ⟨-, k67, hargs, hrets, -⟩ := B7
   obtain ⟨ok8, k78, hcl8⟩ := B8
   have fq := osQueries_fields c lvl lv s6
   refine ⟨⟨ok8, by show k ≤ (osGlue c lvl s7).2.k; omega, hag⟩, ?_, hcl8, hrv, hsz2, hsent2, hpa, hpr, hargs,
     hrets, by show k + 9 ≤ (osGlue c lvl s7).2.k; omega, ?_, htk1, htk2,
-    by rw [show (osGlue c lvl s7).2.tok = s5.tok from fq.2.2.2.2.1]; exact htk5⟩
+    by rw [show (osGlue c lvl s7).2.tok = s5.tok from fq.2.2.2.2.1]; exact htk5, ?_⟩
   · rw [← hcur5]
     simp only [OsSt.cur]
     rw [show (osGlue c lvl s7).2.cb = s5.cb from fq.2.2.2.2.2.1,
@@ -561,6 +576,14 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
       List.map_nil, List.nil_append, List.append_nil, List.map_cons, List.map_append, hpa, hpr, hargs, hrets]
     rw [show σ' (.n osRate) = σ (.n osRate) from hag _ (by show 0 < k; omega)]
     simp only [cvMid, lpArgsV, List.append_assoc, List.cons_append, List.nil_append]
+  · intro d hd ext x hx
+    rw [osLevelSites, ite_eq_right hfin] at hx
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with hx | rfl | rfl
+    · rw [hd.rw] at hx
+      exact hrs1 ext x hx
+    · exact hpd2 d hd.P hd.y0 hd.nq
+    · exact hpl5 d hd.Q
 
 /-! ## The final level -/
 
@@ -660,7 +683,8 @@ theorem osLevelFin_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
         (σ (.n (osFmsg c))) (σ (.n (osCoefs c))) (σ (.n (osQpos c))) (σ (.n osTabs))
         (σ (.n (osZeros c))) ∧
       σ' (.n (osRndSt c lvl lv st).tok) = (if lv.folds = 0 then σ (.n st.tok) else 0) ∧
-      σ' (.n (osPosStL c lvl lv st).tok) = 0 ∧ σ' (.n (osLevel c lvl lv st).2.tok) = 0) := by
+      σ' (.n (osPosStL c lvl lv st).tok) = 0 ∧ σ' (.n (osLevel c lvl lv st).2.tok) = 0 ∧
+      ∀ d : OsLvSp, d.rw = W.rw → ∀ ext, ∀ x ∈ osLevelSites c lvl lv st ext S d, PermD σ' x) := by
   set cl := σ (.n st.claim) with hcl
   set cur := st.cur σ with hcur
   set k := st.k with hk
@@ -689,7 +713,8 @@ theorem osLevelFin_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   have b1 := BlkA.seqK b0 (fun σ' h ↦ h.1.le) (B := (osRounds c lv.foldsOff lv.folds s0).1)
     (OutB := fun σ' ↦ OsStep c σ σ' st s1 ∧ s1.cur σ' = cur * gen ^ (5 * lv.folds) ∧
       σ' (.n s1.claim) = (roundsTr lv.folds S cl W.rw).2 ∧ s1.co = st.co + 5 * lv.folds ∧
-      σ' (.n s1.tok) = (if lv.folds = 0 then σ (.n st.tok) else 0))
+      σ' (.n s1.tok) = (if lv.folds = 0 then σ (.n st.tok) else 0) ∧
+      ∀ ext, ∀ x ∈ osRoundsSites c lv.foldsOff lv.folds s0 ext S W.rw, PermD σ' x)
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       have ok0 := (ho1 C0 rd1 hH0).1.ok
       obtain ⟨et0, ec0, ecur0⟩ := OsSt.agree hsf.below ha1
@@ -702,12 +727,12 @@ theorem osLevelFin_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
             ha1 (osCoefs c) (by show osB c + 18 < k; omega), ha1 osTabs (by show 7 < k; omega)]
           exact (hC C rd hH).rounds) hag0
       rw [ec0'] at h
-      refine BlkA.monoH h fun C rd hH σ' _ ⟨ro, hag⟩ ↦ ?_
+      refine BlkA.monoH h fun C rd hH σ' _ ⟨ro, hag, hrs⟩ ↦ ?_
       have hag' : AgreeBelow k σ σ' := fun i hi ↦ (hag i (by omega)).trans (ha1 i hi)
       have hk1 : k ≤ s1.k := by omega
       exact ⟨osStep_of hsf (hok C rd hH) hag' hk1 ro.below.tok ro.below.cb ro.below.claim
         (by rw [ro.co]; show st.co + 5 * lv.folds < u128Bound; omega) ro.mats ro.below.mats,
-        by rw [ro.cur, ecur0'], ro.claim, ro.co, by rw [ro.tok]; exact congrArg (ite _ · 0) et0⟩)
+        by rw [ro.cur, ecur0'], ro.claim, ro.co, by rw [ro.tok]; exact congrArg (ite _ · 0) et0, hrs⟩)
     (fun _ _ ↦ k01)
   -- the lane
   have b2 := BlkA.seqK b1 (fun _ _ ↦ by show st.k ≤ s1.k; omega) (B := (osFinalMsg c lv s1).1)
@@ -839,7 +864,7 @@ theorem osLevelFin_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   have hp4 : σ' (.n s3.k) = σ' (.n s3.tok) := by
     simpa only [osPosCall, List.map_cons, List.map_nil, List.cons.injEq, and_true] using hpr
   refine ⟨⟨ok7, by show k ≤ s7.k; omega, hag⟩, ?_, ?_, hrv, hsz6, hpH, hpa, hpr, hargs, hrets,
-    by show k + 9 ≤ s7.k; omega, ?_, B1.2.2.2.2, htk2, ?_⟩
+    by show k + 9 ≤ s7.k; omega, ?_, B1.2.2.2.2.1, htk2, ?_, ?_⟩
   · rw [← hcur4]
     simp only [OsSt.cur]
     rw [show (osQueries c lvl lv s6).2.cb = s4.cb from fq.2.2.2.2.2.1,
@@ -856,6 +881,9 @@ theorem osLevelFin_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
     simp only [cvFin, lpArgsV, List.cons_append, List.nil_append]
   · rw [show (osQueries c lvl lv s6).2.tok = s3.k from fq.2.2.2.2.1, hp4]
     exact htk2
+  · intro d hd ext x hx
+    rw [osLevelSites, ite_eq_left hfin, List.append_nil, hd] at hx
+    exact B1.2.2.2.2.2 ext x hx
 
 /-! ## What a level leaves -/
 

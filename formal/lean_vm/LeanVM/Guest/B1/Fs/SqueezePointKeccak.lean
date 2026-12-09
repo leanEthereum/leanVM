@@ -114,13 +114,13 @@ theorem spf_family : coreRunB (idxs% «squeeze_point_from__L» 6 31) (fun i ↦ 
 
 /-! ## The node lemma -/
 
-/-- **A node of the template is exact**: on a path holding on `rdm`, its point holding the
-challenges of `n - 1` squeezes from `S`, its incoming token naming `S`, round `i`'s token naming the
-state after `i + 1` squeezes and its second cell the permutation's. -/
-theorem spf_keccakExact_of {n : ℕ} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+/-- **A node of the template is exact**, from its values: on a path holding on `rdm`, its round `i`'s
+challenge the one of the sponge after `i` squeezes from `S`, its incoming token naming `S`, round `i`'s token
+naming the state after `i + 1` squeezes and its second cell the permutation's. -/
+theorem spf_keccakExact_ofV {n : ℕ} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hb : fn.body = spfBody n) {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ) {S : KeccakState}
-    (hout : ReadsAt rdm (σ (.n 2)) (σ (.n 1) :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1))
+    (hc : ∀ i < n - 1, σ (.n (3 * i + 6)) = challengeOf ((⟨S, []⟩ : Fs).squeezeN i).2.perm)
     (hS : rd.TokenOf (σ (.n 0)) S)
     (htok : ∀ i < n - 1, rd.TokenOf (σ (.n (3 * i + 8))) ((⟨S, []⟩ : Fs).squeezeN (i + 1)).2.state)
     (hpow : ∀ i < n - 1, σ (.n (3 * i + 7)) = powCell ((⟨S, []⟩ : Fs).squeezeN i).2.perm) :
@@ -143,25 +143,47 @@ theorem spf_keccakExact_of {n : ℕ} {f : FnId} {fn : Fn} (hf : coreProgram.find
     simp [Atom.isKeccak] at hk
   -- Round `i`: the permutation of the sponge after `i` squeezes.
   have hpend := Fs.squeezeN_pend S i
-  have hc : σ (.n (3 * i + 6)) = challengeOf ((⟨S, []⟩ : Fs).squeezeN i).2.perm := by
-    have hl : LoadHolds rdm (σ (.n 2)) (i + 1) (σ (.n (3 * i + 6))) :=
-      hat (.load (.n (3 * i + 6)) (.n 2) (i + 1)) (by
-        simp only [spfAtoms, spfRound, List.mem_append, List.mem_flatMap, List.mem_range]
-        exact Or.inl (Or.inr ⟨i, hi, by simp⟩))
-    have hlen : i + 1 < (σ (.n 1) :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1).length := by
-      rw [List.length_cons, Fs.squeezeN_length]; omega
-    have hr := hout (i + 1) hlen
-    rw [List.getElem_cons_succ] at hr
-    rw [loadHolds_unique hl hr]
-    exact Option.some.inj ((List.getElem?_eq_getElem _).symm.trans (Fs.squeezeN_getElem? _ _ _ hi))
   refine keccakExact_perm (s := ((⟨S, []⟩ : Fs).squeezeN i).2) (by simp [hpend]) (by rw [hpend]; exact hm)
-    ?_ hc (hpow i hi) ?_
+    ?_ (hc i hi) (hpow i hi) ?_
   · cases i with
     | zero => exact hS
     | succ i => exact htok i (by omega)
   · have h := htok i hi
     rw [Fs.squeezeN_succ_snd] at h
     exact h
+
+/-- Round `i`'s challenge is the one its point holds. -/
+theorem spf_challenge {n : ℕ} {fn : Fn} (hb : fn.body = spfBody n) {rdm : Reader} {σ : Val} {es : List Ev}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ) {S : KeccakState}
+    (hout : ReadsAt rdm (σ (.n 2)) (σ (.n 1) :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)) :
+    ∀ i < n - 1, σ (.n (3 * i + 6)) = challengeOf ((⟨S, []⟩ : Fs).squeezeN i).2.perm := by
+  intro i hi
+  have hw0 := hw
+  rw [hb, spfBody, walk_atoms_ret] at hw0
+  obtain ⟨rfl, -⟩ := Out.ret.inj hw0
+  have hl : LoadHolds rdm (σ (.n 2)) (i + 1) (σ (.n (3 * i + 6))) :=
+    hes (.atom (.load (.n (3 * i + 6)) (.n 2) (i + 1))) (List.mem_map_of_mem (by
+      simp only [spfAtoms, spfRound, List.mem_append, List.mem_flatMap, List.mem_range]
+      exact Or.inl (Or.inr ⟨i, hi, by simp⟩)))
+  have hlen : i + 1 < (σ (.n 1) :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1).length := by
+    rw [List.length_cons, Fs.squeezeN_length]; omega
+  have hr := hout (i + 1) hlen
+  rw [List.getElem_cons_succ] at hr
+  rw [loadHolds_unique hl hr]
+  exact Option.some.inj ((List.getElem?_eq_getElem _).symm.trans (Fs.squeezeN_getElem? _ _ _ hi))
+
+/-- **A node of the template is exact**: on a path holding on `rdm`, its point holding the
+challenges of `n - 1` squeezes from `S`, its incoming token naming `S`, round `i`'s token naming the
+state after `i + 1` squeezes and its second cell the permutation's. -/
+theorem spf_keccakExact_of {n : ℕ} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hb : fn.body = spfBody n) {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ) {S : KeccakState}
+    (hout : ReadsAt rdm (σ (.n 2)) (σ (.n 1) :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1))
+    (hS : rd.TokenOf (σ (.n 0)) S)
+    (htok : ∀ i < n - 1, rd.TokenOf (σ (.n (3 * i + 8))) ((⟨S, []⟩ : Fs).squeezeN (i + 1)).2.state)
+    (hpow : ∀ i < n - 1, σ (.n (3 * i + 7)) = powCell ((⟨S, []⟩ : Fs).squeezeN i).2.perm) :
+    KeccakExactAt coreProgram rd f σ :=
+  spf_keccakExact_ofV hf hb hw hes (spf_challenge hb hw hes hout) hS htok hpow
 
 /-- **`squeeze_point_from`'s `KECCAK`s are exact**, at every deployed `n`: on a node whose path
 holds on a reader `rdm` of the memory, whose point holds the Spec's challenges from the state `S`

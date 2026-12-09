@@ -465,7 +465,7 @@ theorem aggregate_claims_completeAtTBRW (fs : FnId → ℕ) (cert : FnId → V �
         (Returns [0, (aggRun cs h).1.2]) T2 (SB fn_idx% «batch_sumcheck__L23»)) :
     CompleteAtDTBR fs cert 16 fn_idx% «aggregate_claims» Lin [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs]
       (Returns []) (fun rd t => ((aggHonest m cs h t ∧ t.pops coreProgram rd = Hints.batchPushes h) ∧
-        t.Every (ExactAt coreProgram rd)) ∧ NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQ m cs h)
+        t.Every (ExactAt coreProgram rd)) ∧ NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQR m cs h rd)
           (fun σ ↦ calls (retEvs (fn% «aggregate_claims») σ)) (fun _ ↦ aggSizes m) (aggTsW T0 T2) t)
       (aggB fs SB SK m) := by
   obtain ⟨hout, -, -⟩ := batch_out hb
@@ -495,7 +495,7 @@ theorem aggregate_claims_completeAtTBRW (fs : FnId → ℕ) (cert : FnId → V �
     fun rd t _ hv ht => ?_
   swap
   · have ht' : aggHonest m cs h t := aggHonest_of_W ht fun _ hq => hq.1
-    refine ⟨⟨⟨ht', ?_⟩, aggHonest_exact ht' hv⟩, nodeHonest_mono ht fun _ hq => hq.1⟩
+    refine ⟨⟨⟨ht', ?_⟩, aggHonest_exact ht' hv⟩, ht⟩
     obtain ⟨σ, ks, rfl, ⟨hQ, hR⟩, -⟩ := ht
     exact aggregate_claims_pops hrl hQ.2.1 hR _ _ _ _ hv
   refine completeAt_walkDTBR find_aggregate_claims agg_loop 16 Lin _ [] (aggSizes m)

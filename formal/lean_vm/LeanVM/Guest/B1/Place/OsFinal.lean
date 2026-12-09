@@ -324,7 +324,7 @@ frame. -/
 theorem helperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (hrf : Lift.RunsFit fs cert)
     (hcons : RunsConsec cert) (hinj : RunsInj cert) (hκ : 11 ≤ κ) (hfs : ∀ f, fs f < 2 ^ 32)
     (htl : ∀ f, fs (Memory.tailKey f) ≤ fs f) : Arm.HelperBounds fs cert κ :=
-  ⟨level_positions_completeAtBE fs cert κ hrf hcons (by omega) hfs,
+  ⟨level_positions_completeAtBK fs cert κ hrf hcons (by omega) hfs,
     level_queries_completeAtBP fs cert hκ hrf hinj htl, level_residual_completeAtB fs cert κ hfs⟩
 
 end

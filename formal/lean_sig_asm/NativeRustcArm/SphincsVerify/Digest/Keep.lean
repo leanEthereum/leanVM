@@ -1,258 +1,208 @@
 module
 
-public import NativeRustcArm.SphincsVerify.Calls
-public import NativeRustcArm.SphincsVerify.SigMem
+public import NativeRustcArm.SphincsVerify.Step
+public import NativeRustcArm.Hasher.Bytes
 
 /-!
-# What the digest and the FORS key keep, and their steps
+# What the digest keeps, and blocks of the frame with further regions
 
-The digest and the FORS key write only the frame's scratch from byte `8224` on (the hashers,
-the hash inputs and outputs, the leaves, the roots, `signed`) and, at the FORS key's end, the
-layer loop's spill at `8`. The frame's bytes below `8224` (the spills, the key, the
-parsed signature) stay through a call changing scratch (`low_of_call`) and through a block
-whose writes miss them (`low_of_block`); so do the frame's invariant and the inputs (`Keep`).
+Before the digest's last blocks the index's words are not yet written, so the digest keeps the
+frame and the inputs only (`KeepD`: the persistent bytes are `56 .. 10024`). A block of the digest
+runs in an environment whose region 0 is the frame and whose further regions are bytes the block
+reads (`EnvF`): its writes are all in the frame (`frameWrites`), and what it does not write stays
+(`lowD_of_blockX`, `Frame.of_matchX`, `KeepD.of_blockX`, `kb_of_blockX`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Digest
 
-open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
+open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym LeanVM.Protocol.KeccakHash Native.Keccak
 
 @[expose] public section
 
-/-- **What the digest keeps**: the frame, the inputs, the first layer's address at `408`. -/
-def Keep (r : Run) (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.WordAt m 408 (r.addr 5140)
+/-- **What the digest keeps**: the frame and the inputs. -/
+def KeepD (r : Run) (m : MachineData) : Prop := r.Frame m ∧ r.Inputs m
 
-/-- The frame's scratch bytes `a .. a + n` the digest changes. -/
-def Scratch (a n : Nat) : Prop := 8224 ≤ a ∧ a + n ≤ 21520
+/-- The frame's persistent bytes `o .. o + n` of the digest. -/
+def PersistD (o n : Nat) : Prop := 56 ≤ o ∧ o + n ≤ 10024
+
+/-- The environment `env` has the frame as region 0 and the machine's memory. -/
+def EnvF (r : Run) (m : MachineData) (env : Env) : Prop :=
+  env.mem0 = m.dmem ∧ env.regions[0]? = some (r.base, 25776)
+
+theorem envF_ofMachine (r : Run) (m : MachineData) (xs : List (BitVec 64 × Nat))
+    (vars : Nat → BitVec 64) : EnvF r m (Env.ofMachine m ((r.base, 25776) :: xs) vars) := ⟨rfl, rfl⟩
+
+theorem ofInt_ofBytes_wordBytes' (v : UInt64) :
+    BitVec.ofInt 64 (Int.ofBytes (wordBytes v)) = v.toBitVec := by
+  have hw := Hasher.wordBytes_ofBitVec v.toBitVec
+  have hb := Sym.ofBytes_byteOf v.toBitVec 0 8
+  simp only [Nat.zero_add] at hb
+  rw [show UInt64.ofBitVec v.toBitVec = v from rfl] at hw
+  rw [hw, hb, BitVec.ofInt_natCast]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ofNat]
+  have := v.toBitVec.isLt
+  simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+  omega
+
+theorem getXReg_X9' (m : MachineData) : m.regs.getXReg .X9 = m.regs.X9 := rfl
 
 section
 variable {r : Run} [Labels]
 
-/-- **A frame byte below `8224` stays through a call changing scratch.** -/
-theorem low_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N : Nat}
-    (ha : Scratch a n) (hN : N ≤ finalizeStack)
-    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 8224) (h : BytesAt m.dmem (r.off o) bs) : BytesAt m'.dmem (r.off o) bs :=
-  r.bytesAt_of_call hpre hF (by unfold Scratch at ha; omega) hN hout (by omega)
-    (by unfold Scratch at ha; omega) h
 
 omit [Labels] in
-/-- A callee-saved register stays through a call. -/
-theorem regIs_of_saved {m m' : MachineData} (hS : Saved m m') {y : XReg} {v : BitVec 64}
-    (hy : calleeSaved y = true) (h : Run.RegIs m y v) : Run.RegIs m' y v := by
-  unfold Run.RegIs at *
-  rw [hS.1 _ hy]
+/-- **A frame word loaded**: the word at `o`, in an environment with the frame as region 0. -/
+theorem load_wordX {m : MachineData} {env : Env} (hE : EnvF r m env) {o : Nat} {w : UInt64}
+    (h : BytesAt m.dmem (r.off o) (wordBytes w)) : env.load 0 o 8 = w.toBitVec := by
+  rw [Env.load_of_bytesAt (length_wordBytes w) (by rw [hE.1, Env.base_eq hE.2]; exact h),
+    ofInt_ofBytes_wordBytes']
+
+theorem eval_ptr0X {m : MachineData} {env : Env} (hE : EnvF r m env) (o : Nat) :
+    (Sym.ptr 0 o).eval env = r.off o := by
+  simp only [Sym.eval, Run.off, BitVec.ofInt_natCast, Env.base_eq hE.2]
+
+theorem known_ptrX {m : MachineData} {env : Env} (hE : EnvF r m env) {y : XReg} {o : Nat}
+    (h : Run.RegIs m y (r.off o)) : (m.regs.getXReg y).toBitVec = (Sym.ptr 0 o).eval env := by
+  rw [eval_ptr0X hE]
   exact h
 
-/-- **A call changing scratch keeps what the digest keeps.** -/
-theorem Keep.of_call (hpre : r.Pre) {m m' : MachineData} (hK : Keep r m) (hS : Saved m m')
-    {a n N : Nat} (ha : Scratch a n) (hN : N ≤ finalizeStack)
-    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Keep r m' := by
-  obtain ⟨hF, ⟨h1, h2, h3⟩, h4⟩ := hK
-  have hk := fun {o} {bs} ho h ↦ low_of_call (o := o) (bs := bs) hpre hF ha hN hout ho h
-  refine ⟨r.frame_of_call hpre hF hS (by unfold Scratch at ha; omega) hN hout,
-    ⟨hk ?_ h1, hk ?_ h2, hk ?_ h3⟩, hk ?_ h4⟩ <;>
-    simp only [r.hpk, r.length_sigMem, NativeRustc.length_wordBytes] <;> omega
-
-omit [Labels] in
-/-- No write of `S` in the region-0 bytes `o .. o + n` (`Run.noWriteIn`) is none in a part. -/
-theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n = true)
-    (h1 : o ≤ o') (h2 : o' + n' ≤ o + n) : Run.noWriteIn S o' n' = true := by
-  simp only [Run.noWriteIn, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
-    decide_eq_true_eq] at h ⊢
-  intro w hw
-  have := h w hw
-  omega
-
-/-- A block's literal state keeps what the digest keeps: its writes in the frame's scratch, SP
-and X29 as they were. -/
-def keepOK (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 0 8224 && S.sp == .ptr 0 0 &&
-    S.reg .X29 == some (.ptr 0 21520)
-
-/-- **A frame byte below `8224` stays through a block** whose writes miss it. -/
-theorem low_of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') (hwf : (r.env m vars).WF) (hok : keepOK S = true)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 8224) (h : BytesAt m.dmem (r.off o) bs) :
-    BytesAt m'.dmem (r.off o) bs := by
-  simp only [keepOK, Bool.and_eq_true, beq_iff_eq] at hok
-  exact r.bytesAt_kept hpre hm hwf (by omega) h (noWriteIn_mono hok.1.1.2 (by omega) ho)
-
-/-- **A block whose writes miss the kept bytes keeps what the digest keeps.** -/
-theorem Keep.of_block (hpre : r.Pre) {m m' : MachineData} (hK : Keep r m)
-    {vars : Nat → BitVec 64} {S : SState} (hm : Match (r.env m vars) S m')
-    (hwf : (r.env m vars).WF) (hok : keepOK S = true) : Keep r m' := by
-  obtain ⟨hF, ⟨h1, h2, h3⟩, h4⟩ := hK
-  have hk := fun {o} {bs} ho h ↦ low_of_block (o := o) (bs := bs) hpre hm hwf hok ho h
-  simp only [keepOK, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨hw, -⟩, hsp⟩, hx29⟩ := hok
-  refine ⟨Run.Frame.of_match r hpre hF hm hwf hsp hx29 hw, ⟨hk ?_ h1, hk ?_ h2, hk ?_ h3⟩, hk ?_ h4⟩ <;>
-    simp only [r.hpk, r.length_sigMem, NativeRustc.length_wordBytes] <;> omega
-
-theorem eval_ptr0 (m : MachineData) (vars : Nat → BitVec 64) (o : Nat) :
-    (Sym.ptr 0 o).eval (r.env m vars) = r.off o := by
-  simp only [Sym.eval, Run.off, BitVec.ofInt_natCast]
-  rfl
-
 /-- **A register the block sets to the frame's byte `o`.** -/
-theorem regIs_ptr {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {y : XReg} {o : Nat} (h : S.reg y = some (.ptr 0 o)) :
+theorem regIs_ptrX {m m' : MachineData} {env : Env} {S : SState} (hE : EnvF r m env)
+    (hm : Match env S m') {y : XReg} {o : Nat} (h : S.reg y = some (.ptr 0 o)) :
     Run.RegIs m' y (r.off o) := by
   unfold Run.RegIs
-  rw [hm.regs y _ h, eval_ptr0]
+  rw [hm.regs y _ h, eval_ptr0X hE]
 
-/-- **A register the block sets to a literal.** -/
-theorem regIs_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m') {y : XReg}
-    {c : Nat} (h : S.reg y = some (.lit c)) : Run.RegIs m' y (BitVec.ofNat 64 c) := by
-  unfold Run.RegIs
-  rw [hm.regs y _ h]
-  rfl
-
-/-- X2 a literal `c < 2 ^ 64`: its value. -/
-theorem x2_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m') {c : Nat}
-    (h : S.reg .X2 = some (.lit c)) (hc : c < 2 ^ 64) : m'.regs.X2.toNat = c := by
-  have := regIs_lit hm h
-  unfold Run.RegIs at this
-  rw [← getXReg_X2, UInt64.toNat, this, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
-
-/-- The frame's known registers for `Run.match_frame`: `RegIs` of each. -/
-theorem known_cons {m : MachineData} {vars : Nat → BitVec 64} {y : XReg} {o : Nat}
-    {k : List (XReg × Sym)} (h : Run.RegIs m y (r.off o))
-    (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m vars)) k) :
-    AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m vars))
-      ((y, .ptr 0 o) :: k) :=
-  ⟨by show _ = (Sym.ptr 0 o).eval (r.env m vars); rw [eval_ptr0]; exact h, hk⟩
-
-/-- A known register holding a literal. -/
-theorem known_lit {m : MachineData} {vars : Nat → BitVec 64} {y : XReg} {c : Nat}
-    {k : List (XReg × Sym)} (h : Run.RegIs m y (BitVec.ofNat 64 c))
-    (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m vars)) k) :
-    AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m vars))
-      ((y, .lit c) :: k) :=
-  ⟨h, hk⟩
-
-/-- **A register the block keeps** (its symbolic value its own atom). -/
-theorem regIs_keep {m m' : MachineData} {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
-    {S : SState} (hm : Match (Env.ofMachine m regions vars) S m') {y : XReg} {v : BitVec 64}
-    (h : S.reg y = some (.reg y)) (hv : Run.RegIs m y v) : Run.RegIs m' y v := by
-  unfold Run.RegIs at *
-  rw [hm.regs y _ h]
-  exact hv
+/-- **A persistent byte stays through a call changing scratch.** -/
+theorem lowD_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N : Nat}
+    (ha : Scratch a n) (hN : N ≤ calleeStack)
+    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o : Nat} {bs : List UInt8}
+    (hp : PersistD o bs.length) (h : BytesAt m.dmem (r.off o) bs) : BytesAt m'.dmem (r.off o) bs := by
+  unfold Scratch at ha
+  unfold PersistD at hp
+  exact r.bytesAt_of_call hpre hF (by omega) hN hout (by omega) (by omega) h
 
 omit [Labels] in
-/-- **Bytes in memory, two pieces.** -/
-theorem bytesAt_append {d : DataMem} {a : BitVec 64} {xs ys : List UInt8} (hx : BytesAt d a xs)
-    (hy : BytesAt d (a + BitVec.ofNat 64 xs.length) ys) : BytesAt d a (xs ++ ys) := by
-  intro i hi
-  by_cases h : i < xs.length
-  · rw [List.getElem_append_left h]
-    exact hx i h
-  · rw [List.getElem_append_right (by omega)]
-    have := hy (i - xs.length) (by simp at hi; omega)
-    rwa [addr_add, Nat.add_sub_cancel' (by omega)] at this
+/-- The persistent facts of a state: each a persistent byte range. -/
+theorem KeepD.persist {m m' : MachineData} (hK : KeepD r m)
+    (hk : ∀ {o : Nat} {bs : List UInt8}, PersistD o bs.length → BytesAt m.dmem (r.off o) bs →
+      BytesAt m'.dmem (r.off o) bs) (hF : r.Frame m') : KeepD r m' := by
+  obtain ⟨_, h1, h2, h3, h4, h5, h6, h7⟩ := hK
+  have e0 := r.length_layerBytes (l := 0) (by decide)
+  have e1 := r.length_layerBytes (l := 1) (by decide)
+  have e2 := r.length_layerBytes (l := 2) (by decide)
+  refine ⟨hF, hk ?_ h1, hk ?_ h2, hk ?_ h3, hk ?_ h4, hk ?_ h5, hk ?_ h6, hk ?_ h7⟩ <;>
+    simp only [PersistD, r.hpk, r.length_forsMem, e0, e1, e2, r.length_pathsMem,
+      r.length_randomizer] <;> omega
 
-/-- **Frame bytes kept** by a change in another range of the frame. -/
-theorem keep_range (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
-    (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 21616) (ha : a + n ≤ 21616) :
-    BytesAt d' (r.off o) bs :=
-  bytesAt_of_sameOutside h hs fun i hi hin => by
-    have hb := r.base_toNat hpre
-    have := r.m0.regs.SP.toNat_lt
-    rw [Run.off_add, Sym.inRange_iff (by rw [r.off_toNat hpre (by omega)]; omega),
-      r.off_toNat hpre (by omega), r.off_toNat hpre (by omega)] at hin
-    omega
+/-- **A call changing scratch keeps what the digest keeps.** -/
+theorem KeepD.of_call (hpre : r.Pre) {m m' : MachineData} (hK : KeepD r m) (hS : Saved m m')
+    {a n N : Nat} (ha : Scratch a n) (hN : N ≤ calleeStack)
+    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : KeepD r m' :=
+  hK.persist (fun hp h ↦ lowD_of_call hpre hK.1 ha hN hout hp h)
+    (r.frame_of_call hpre hK.1 hS (by unfold Scratch at ha; omega) hN hout)
 
-/-- **A change in scratch keeps what the digest keeps**, SP, X29 and the mapped bytes as they
-were. -/
-theorem Keep.of_range (hpre : r.Pre) {m m' : MachineData} (hK : Keep r m) {a n : Nat}
-    (ha : Scratch a n) (hs : SameOutside m.dmem m'.dmem (InRange (r.off a) n))
-    (hsp : m'.regs.SP.toBitVec = r.base) (hx29 : (m'.regs.getXReg .X29).toBitVec = r.off 21520)
-    (hk : Kept m.dmem m'.dmem) : Keep r m' := by
-  obtain ⟨hF, ⟨h1, h2, h3⟩, h4⟩ := hK
-  unfold Scratch at ha
-  have hk' : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 8224 → BytesAt m.dmem (r.off o) bs →
-      BytesAt m'.dmem (r.off o) bs := fun ho h ↦ keep_range hpre h hs (by omega) (by omega) (by omega)
-  refine ⟨hF.of_block hsp hx29 hs (fun _ hp ↦ r.inRange_off hpre (by omega) hp) hk,
-    ⟨hk' ?_ h1, hk' ?_ h2, hk' ?_ h3⟩, hk' ?_ h4⟩ <;>
-    simp only [r.hpk, r.length_sigMem, NativeRustc.length_wordBytes] <;> omega
+/-- A block's literal state keeps what the digest keeps: its writes in the frame below the saved
+registers and off `56 .. 10024`, SP and X29 as they were. -/
+def keepOKD (S : SState) : Bool :=
+  Run.frameWrites S && Run.noWriteIn S 56 9968 && S.sp == .ptr 0 0 &&
+    S.reg .X29 == some (.ptr 0 25680)
 
-/-- **A block's writes all in region `k`**: memory changed only there. -/
-theorem sameOutside_region {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    (hwf : env.WF) {k : Nat} {B : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (B, sz))
-    (hall : S.mem.all (fun w ↦ w.r == k && decide (w.off + w.n ≤ sz)) = true) :
-    SameOutside env.mem0 m.dmem (InRange B sz) := by
-  have hnw := hwf.noWrap k B sz hb
-  intro p hp
-  apply hm.get?_mem0 hwf
-  rintro ⟨w, hw, b, sz', hb', h1, h2⟩
-  have := List.all_eq_true.mp hall w hw
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-  obtain ⟨hr, hn⟩ := this
-  rw [hr, hb] at hb'
-  simp only [Option.some.injEq, Prod.mk.injEq] at hb'
-  obtain ⟨rfl, rfl⟩ := hb'
-  apply hp
-  rw [Sym.inRange_iff (by omega)]
+/-- **A persistent byte stays through a block** whose writes miss it. -/
+theorem lowD_of_blockX (hpre : r.Pre) {m m' : MachineData} {env : Env} {S : SState}
+    (hm : Match env S m') (hwf : env.WF) (hE : EnvF r m env) (hok : keepOKD S = true)
+    {o : Nat} {bs : List UInt8} (ho : PersistD o bs.length) (h : BytesAt m.dmem (r.off o) bs) :
+    BytesAt m'.dmem (r.off o) bs := by
+  simp only [keepOKD, Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨hw, h56⟩, -⟩, -⟩ := hok
+  unfold PersistD at ho
+  have hb := r.base_toNat hpre
+  have := r.m0.regs.SP.toNat_lt
+  have hoff := r.off_toNat hpre (a := o) (by omega)
+  have hn := noWriteIn_mono h56 ho.1 (by omega : o + bs.length ≤ 56 + 9968)
+  have hso := hm.sameOutside hwf
+  rw [hE.1] at hso
+  refine bytesAt_of_sameOutside h hso fun i hi ⟨w, hwm, b, sz, hr, h1, h2⟩ ↦ ?_
+  simp only [Run.noWriteIn, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
+    decide_eq_true_eq] at hn
+  simp only [Run.frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
+    decide_eq_true_eq] at hw
+  have hw' := hn w hwm
+  obtain ⟨hw0, -⟩ := hw w hwm
+  rw [hw0, hE.2] at hr
+  cases hr
+  rw [Sym.toNat_add_ofNat _ _ (by omega), hoff] at h1 h2
+  rw [hw0] at hw'
   omega
 
-/-- **Two apart frame ranges** make a well-formed environment. -/
-theorem wf_frame2 (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a n a' n' : Nat}
-    (ha : a + n ≤ 21616) (ha' : a' + n' ≤ 21616) (h : a + n ≤ a' ∨ a' + n' ≤ a)
-    (vars : Nat → BitVec 64) :
-    (Env.ofMachine m [(r.off a, n), (r.off a', n')] vars).WF :=
-  Env.wf_of ⟨r.frame_mapped hpre hF ha, r.frame_mapped hpre hF ha', trivial⟩
-    (List.pairwise_pair.mpr (r.apart_off hpre ha ha' h))
+/-- **The invariant after a block** run in an environment with the frame as region 0. -/
+theorem Frame.of_matchX (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {env : Env}
+    {S : SState} (hm : Match env S m') (hwf : env.WF) (hE : EnvF r m env)
+    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 25680))
+    (hw : Run.frameWrites S = true) : r.Frame m' := by
+  have hb := r.base_toNat hpre
+  have := r.m0.regs.SP.toNat_lt
+  have hso := hm.sameOutside hwf
+  have hkp := hm.kept hwf
+  rw [hE.1] at hso hkp
+  have h0 : env.base 0 = r.base := Env.base_eq hE.2
+  refine Run.Frame.of_block hF ?_ ?_ hso ?_ hkp
+  · rw [hm.sp, hsp]
+    show env.base 0 + BitVec.ofInt 64 0 = r.base
+    rw [h0]
+    simp
+  · rw [hm.regs .X29 _ hx29]
+    show env.base 0 + BitVec.ofInt 64 25680 = r.off 25680
+    rw [h0]
+    rfl
+  · rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
+    simp only [Run.frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
+      decide_eq_true_eq] at hw
+    obtain ⟨hw0, hwn⟩ := hw w hwm
+    rw [hw0, hE.2] at hr
+    cases hr
+    exact r.inRange_off hpre (a := 0) (n := 25680) (by decide) (by
+      rw [Run.off_zero, Sym.inRange_iff (by omega)]
+      omega)
+
+/-- **A block whose writes miss the kept bytes keeps what the digest keeps.** -/
+theorem KeepD.of_blockX (hpre : r.Pre) {m m' : MachineData} (hK : KeepD r m) {env : Env}
+    {S : SState} (hm : Match env S m') (hwf : env.WF) (hE : EnvF r m env)
+    (hok : keepOKD S = true) : KeepD r m' := by
+  have hok' := hok
+  simp only [keepOKD, Bool.and_eq_true, beq_iff_eq] at hok'
+  obtain ⟨⟨⟨hw, -⟩, hsp⟩, hx29⟩ := hok'
+  exact hK.persist (fun hp h ↦ lowD_of_blockX hpre hm hwf hE hok hp h)
+    (Frame.of_matchX hpre hK.1 hm hwf hE hsp hx29 hw)
+
+/-- The frame's bytes a block did not write are kept (`KB`), in an environment with region 0 the
+frame. -/
+theorem kb_of_blockX (hpre : r.Pre) {m m' : MachineData} {env : Env} {S : SState}
+    (hm : Match env S m') (hwf : env.WF) (hE : EnvF r m env) (hok : keepOKD S = true) :
+    KB r S m m' := by
+  simp only [keepOKD, Bool.and_eq_true] at hok
+  have hw := hok.1.1.1
+  intro o bs ho hn h
+  have hb := r.base_toNat hpre
+  have := r.m0.regs.SP.toNat_lt
+  have hoff := r.off_toNat hpre (a := o) (by omega)
+  have hso := hm.sameOutside hwf
+  rw [hE.1] at hso
+  refine bytesAt_of_sameOutside h hso fun i hi ⟨w, hwm, b, sz, hr, h1, h2⟩ ↦ ?_
+  simp only [Run.noWriteIn, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
+    decide_eq_true_eq] at hn
+  simp only [Run.frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
+    decide_eq_true_eq] at hw
+  have hw' := hn w hwm
+  obtain ⟨hw0, -⟩ := hw w hwm
+  rw [hw0, hE.2] at hr
+  cases hr
+  rw [Sym.toNat_add_ofNat _ _ (by omega), hoff] at h1 h2
+  rw [hw0] at hw'
+  omega
 
 end
-
-/-! ## Steps -/
-
-variable [NativeRustcArm.Host]
-
-/-- **A block ending in a call**: the block run by the executor from `m` at directive `j`, the
-callee's contract from where it calls, then the machine at the block's end `j'`. -/
-theorem Run.callStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {ds : List Directive}
-    {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
-    {env : Env} (hwf : env.WF) {S S' : SState} {l : Label} (hx : exec ds S = some (S', .call l))
-    {m : MachineData} (hm : Match env S m) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
-    {R : MachineState → Prop}
-    (h : ∀ m₁, Match env S' m₁ → P m₁ ∧
-      ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
-    Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
-  have hk := hb.trans hp.1 (by rintro rfl; cases hx)
-  refine exec_then hk hx hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨hP, hc⟩ := h st.data hm'
-  refine call_then hpc hspec hP fun st' hpc' hq ↦ ?_
-  obtain ⟨m₂, pc⟩ := st'
-  simp only at hpc'
-  subst hpc'
-  rw [Nat.add_assoc, hj]
-  exact hc m₂ hq
-
-/-- **A block falling through** to directive `j'`. -/
-theorem Run.fallStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {ds : List Directive}
-    {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
-    (hne : ds ≠ []) {env : Env} (hwf : env.WF) {S S' : SState} (hx : exec ds S = some (S', .fall))
-    {m : MachineData} (hm : Match env S m) {R : MachineState → Prop}
-    (h : ∀ m₁, Match env S' m₁ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, r.pc j'⟩) :
-    Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
-  have hk := hb.trans hp.1 hne
-  refine exec_then hk hx hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨m₁, pc⟩ := st
-  simp only [PcOk] at hpc
-  subst hpc
-  rw [Nat.add_assoc, hj]
-  exact h m₁ hm'
-
-/-- **A label of the function** is the address of the block it starts. -/
-theorem Run.label_of_block (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {b : List Directive}
-    {j : Nat} (hb : b.IsInfixAt Sphincs.SphincsVerify.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pc j := by
-  subst h
-  exact hp.label (List.IsInfixAt.cons hb).1
 
 end
 

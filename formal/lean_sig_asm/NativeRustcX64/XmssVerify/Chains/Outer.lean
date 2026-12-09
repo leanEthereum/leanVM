@@ -9,7 +9,7 @@ public import NativeRustcX64.XmssVerify.Chains.Steps
 bounds on `i` and `9 i`), spills `i` at `168` and `9 i` at `344`, and goes to `b11` for a digit
 above 2, else through `b13` (`be32 i` at `164`) to the steps (`seg_b12`). `b11` stores the chain's
 end at `1952 + 18 i` (its own region, the frame's first 1952 bytes region 0) and goes on with chain
-`i + 1` or, after chain 71, to `b46` (`seg_b11`). What such a block changes (`written_two`) and
+`i + 1` or, after chain 71, to `b45` (`seg_b11`). What such a block changes (`written_two`) and
 keeps (`KeepRest.of_change`); the frame's addresses (`off_add_ofInt`); the indexed reads
 (`nine_eval`, `bytes_loadx`, `split18`); the digit (`load_one`, `zext8`, `digit_cond`).
 -/
@@ -185,7 +185,7 @@ end
 
 variable [Host] {r : Run}
 
-/-- **`b11`**: chain `i`'s end stored after the ends so far; on to chain `i + 1`, or `b46` after
+/-- **`b11`**: chain `i`'s end stored after the ends so far; on to chain `i + 1`, or `b45` after
 chain 71. -/
 theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List UInt8}
     (hx : x.length = 72) {i : Nat} (hi : i < 72) (hEl : E.length = 18 * i)
@@ -194,7 +194,7 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     (hval : BytesAt m.dmem (r.off 96) e)
     (cont : ∀ m', r.Frame m' → KeepRest r x (E ++ e) m' → Fixed r m' →
       Run.RegIs m' .rax (BitVec.ofNat 64 (i + 1)) →
-      Eventually (step1 Host.exe) R ⟨m', if i + 1 = 72 then r.pc b46Offset else r.pc b12Offset⟩) :
+      Eventually (step1 Host.exe) R ⟨m', if i + 1 = 72 then r.pc b45Offset else r.pc b12Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc b11Offset⟩ := by
   obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF.2.2.2 (a := 0) (n := 1952) (by decide)
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF.2.2.2 (a := 1952 + 18 * i) (n := 18) (by omega)
@@ -248,11 +248,11 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [BitVec.ofNat_add]
   obtain ⟨f1, f2, f3⟩ := hf
-  refine pc_at (a := if i + 1 = 72 then r.pc b46Offset else r.pc b12Offset) ?_
+  refine pc_at (a := if i + 1 = 72 then r.pc b45Offset else r.pc b12Offset) ?_
     (cont _ hF1 ⟨hK1.1, hK1.2.1, hK1.2.2.1, hK1.2.2.2.1, hK1.2.2.2.2.1, hE'⟩
       ⟨regIs_same (reg_same hm1 rfl) f1, regIs_same (reg_same hm1 rfl) f2,
         regIs_same (reg_same hm1 rfl) f3⟩ h0)
-  rw [pc_cond hpc, labelAt r hp b46_in_code rfl]
+  rw [pc_cond hpc, labelAt r hp b45_in_code rfl]
   sym_simp
   rw [hl, ← BitVec.ofNat_add, beq_ofNat (by omega) (by omega)]
   by_cases h : i + 1 = 72 <;> simp [h]

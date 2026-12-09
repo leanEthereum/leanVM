@@ -42,7 +42,7 @@ case "$platform" in
         # Rust target triples without the glibc suffix, so .cargo/config.toml's per-target rustflags apply.
         rust_target=x86_64-unknown-linux-gnu
         if [ "$platform" = linux-aarch64 ]; then rust_target=aarch64-unknown-linux-gnu; fi
-        # Zig's linker rejects native/build.rs's `-Wl,--no-relax`. On x86_64 it keeps the pinned
+        # Zig's linker rejects native/build.rs's `-Wl,--no-relax`. On x86_64 it keeps the proved
         # leanSPHINCS instructions without it; on aarch64 it can rewrite their `adrp` and `add` pairs.
         LEAN_PQ_LINK_RELAX=allow cargo zigbuild --manifest-path "$manifest" --release --target "$rust_target.2.17"
         install -m 0644 "$target_dir/$rust_target/release/liblean_pq_native.so" "$out_dir/liblean_pq_native.so"

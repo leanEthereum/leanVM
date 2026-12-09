@@ -32,15 +32,15 @@ sphincs_key.public_key().verify(&message, &signature)?;
 ```rust
 use lean_pq::vrf;
 
-let key = vrf::Key::pruned([0x03; 32], 1000..2000)?; // a testnet range: Key::new(seed) is the whole tree
+let key = vrf::Key::pruned([0x03; 32], 1000..=1999)?; // a testnet range: Key::new(seed) is the whole tree
 let root = key.root();
 vrf::verify(&root, 1500, &key.proof(1500)?)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-A key is a 32-byte seed. `Key::new(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `Key::pruned(seed, start..end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range are errors.
+A key is a 32-byte seed. `Key::new(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `Key::pruned(seed, first..=last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 272 for each batch of 1024 secrets in that subtree. A proof is 1188 bytes: the slot's 36-byte secret, then its leaf's 32 36-byte siblings, which reveal no other secret. An empty range and a slot outside the range are errors.
 
-`Key::cache_to_bytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `Key::from_cache_bytes(seed, &root, &cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
+`Key::cache_to_bytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `Key::from_cache_bytes(seed, &root, &cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
 ## Aggregate
 

@@ -213,13 +213,13 @@ impl PyVrfKey {
         _cls: &Bound<'_, PyType>,
         py: Python<'_>,
         seed: &[u8],
-        start: vrf::Slot,
-        end: vrf::Slot,
+        first: vrf::Slot,
+        last: vrf::Slot,
     ) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
             inner: py
-                .detach(move || vrf::Key::pruned(seed, start..end))
+                .detach(move || vrf::Key::pruned(seed, first..=last))
                 .map_err(api_error)?,
         })
     }
@@ -385,8 +385,8 @@ fn sphincs_verify(
 fn vrf_verify(py: Python<'_>, root: &[u8], slot: u64, proof: &[u8]) -> PyResult<()> {
     let root = fixed(root, "root")?;
     let proof: [u8; vrf::PROOF_LEN] = fixed(proof, "proof")?;
-    let (nodes, _) = proof.as_chunks::<32>();
-    let proof: vrf::Proof = nodes.try_into().expect("a proof is 32 nodes");
+    let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+    let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
     py.detach(|| vrf::verify(&root, slot, &proof))
         .map_err(api_error)
 }

@@ -127,7 +127,7 @@ case ${1:-} in
         status=1
       fi
       if [ -d "$here/asm" ]; then
-        if ! diff -r "$here/asm" "$tree.artifacts/asm"; then
+        if ! diff -r -x '*.aligns' "$here/asm" "$tree.artifacts/asm"; then
           echo "$tree/asm: DIFFERS from committed assembly" >&2
           status=1
         fi

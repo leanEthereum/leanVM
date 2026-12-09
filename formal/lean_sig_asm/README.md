@@ -1,30 +1,22 @@
 # Machine-code proofs of the leanSPHINCS verifier
 
-`formal/lean_sig_asm` proves, for the x86-64 and AArch64 assembly that the pinned `rustc` emits for the signature verifiers, the contracts of the functions that `lean_sphincs::verify` and `lean_xmss::verify` share: `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash` (below). The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
+`formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
 
-## Status of the leanSPHINCS verifier's proof
+[`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
 
-The machine-code proof of the leanSPHINCS verifier itself (`sphincs_verify` and the two bindings wrappers, with the statements and theorems described below under "Statements" and "Theorems") is about the previous Rust, the 128-bit leanSPHINCS. It is not current for this branch, and it is not built or checked: its sources stay in the tree (`SphincsAsm/`, `Native/Sphincs/`, `NativeRustc/Sphincs/`, `NativeRustc{Arm,X64}/{Sphincs,SphincsVerify,LayerRead,Wrapper}`, the executables under `cli/` that import them), `lakefile.toml` builds none of them and `formal/check-all.sh` checks none of them.
-
-- The Linux bindings link the assembly pinned here (`rustc/asm/*.s`), which is compiled from the 144-bit Rust. Its machine code is not proved until the proof of the verifier is redone for it.
-- What is proved and checked is the shared functions below, the ingestion of the assembly (`wrappers.sh --check`, `faithful.sh`) and the reproducibility of the pinned assembly (`build.sh --check`).
-- Everything below that speaks of the theorems of `SphincsAsm` or of the linked-ELF checkers describes that previous proof.
-
-[`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes, for the same previous proof.
-
-## Statements (the previous verifier, not built)
+## Statements
 
 The statement files are in `SphincsAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
 
 | File | Defines |
 | --- | --- |
 | `Decode.lean` | `pkSize`, `msgSize`, `sigSize` |
-| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and `layerHeightsBytes`, the tables in rustc's assembly that the loader places (`tableAt`) |
+| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes`, `oneByteBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 36, `msgSize` 36 and `sigSize` 9930 are in `Decode.lean` |
 | `BinaryX64.lean`, `BinaryArm.lean` | `WrapperMode`, `sphincs{X64,Arm}ElfSpecFor`, `WrapperTheoremsOn`, and `LinkedElfVerifyConfined mode`: the conclusions of `VerifyConfined` and of the selected wrappers' confined theorems on the `Host` built from any layout that `verify{X64,Arm}Elf` accepts |
 
-Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
+Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels `roundConstantsLabel` and `oneByteLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
 
-## Theorems (the previous verifier, not built)
+## Theorems
 
 | Theorem | Module | States |
 | --- | --- | --- |
@@ -119,15 +111,17 @@ From the repository root:
 
 ```sh
 formal/check-all.sh elf lean_sig_asm
+(cd bindings && cargo build --release -p lean-pq-native)
+formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```
 
-- `formal/check-all.sh elf lean_sig_asm` runs the scanners, `rustc/build.sh --check`, the builds of `formal/elf` and `formal/lean_sig_asm`, `rustc/ingest/wrappers.sh --check`, `rustc/ingest/faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. It needs `rustup` and `clang`.
+- `formal/check-all.sh elf lean_sig_asm` runs the scanners, `rustc/build.sh --check`, the builds of `formal/elf` and `formal/lean_sig_asm` with the witnesses, `rustc/ingest/wrappers.sh --check`, `rustc/ingest/faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. It needs `rustup` and `clang`.
 - `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm` runs the kernel replay alone, after a build: `leanchecker` adds every module of both projects, and of their Kraken closure, again through the kernel.
-- `run/` holds the empirical checks of the previous leanSPHINCS proof (`empirical-check.sh` and the scripts it calls, which build the executables that `lakefile.toml` no longer defines). Nothing runs them now.
+- `run/empirical-check.sh` runs the checks on concrete inputs and binaries: the known-answer vectors, live snapshots and kernel-checked witnesses, the x86-64 CPU comparisons, the AArch64 lockstep against Unicorn, the linked-ELF checkers and their tests, the gate mutation tests, and Kraken's own tests. It needs `clang`, `llvm`, `gdb`, Go, and Python's `unicorn` package; `--callers python,node` also needs the Python and Node.js bindings built.
 
-`.github/workflows/sig-asm-proofs.yml` runs the gate and the scanner tests in one job.
+`.github/workflows/sig-asm-proofs.yml` runs all three, and the scanner tests, in one job.
 
-## What the previous verifier's theorems do not cover
+## What the theorems do not cover
 
 - **Non-Linux targets**: macOS, Windows and other architectures compile the Rust crate (`proved_sphincs::USING_PROVED_ASM` is `false`).
 - **Vectorized or `std` builds**: workspace Cargo builds (`target-cpu=native` in `.cargo/config.toml`) and the crates' `std` feature are not the proved assembly.
@@ -135,4 +129,4 @@ formal/check-all.sh elf lean_sig_asm
 - **Linked files**: the theorems are about the programs at a layout. `check-linked-elf-{x64,arm}` checks that a linked file holds them at the layout it reports; no theorem is about the file's bytes ([`TCB.md`](TCB.md)).
 - **Operations other than `verify`**: key generation, signing and the serialization writers.
 
-The theorems take the key, the message and the signature as the byte types of `formal/Statement/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers. `cli/CheckSphincsBytesKat.lean` checks `Sphincs.verifyWithKeccak` on bytes against the fixed-size EthLib vectors and `known_answer.hex`.
+The theorems take the key, the message and the signature as the byte types of `formal/Statement/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers.

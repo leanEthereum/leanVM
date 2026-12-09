@@ -344,12 +344,20 @@ noncomputable def layerOrc (D : LayerData) (first : ℕ) (t' : E) (b : ℕ) : �
   D.orc first (fun _ ↦ 0) t' (ptr b) (ptr (b + D.y)) (ptr (b + D.y + 33)) (ptr (b + D.y + 44))
     (ptr (b + D.y + 69))
 
+/-- **The layer's loads but through its records' pointers** (`layOff + 658`, `layOff + 676`): in the caller's
+words, or in its buffers past the records (`b + y + 33 ..< b + y + 76`). -/
+def LayerLoadsK (D : LayerData) (first : ℕ) (CL : ClaimLay) (bcur bout tbE b : ℕ) (σ : Val) : Prop :=
+  ∀ q ∈ (layerPre first).filterMap Stmt.loadS, q.1 ≠ .n (layOff first + 658) → q.1 ≠ .n (layOff first + 676) →
+    ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 = Parameters.addressOfIndex i ∧
+      (RegionL (layerLin D first CL bcur bout tbE b) i ∨ (b + D.y + 33 ≤ i ∧ i < b + D.y + 76))
+
 -- The linter puts each named binder's type in weak head normal form: here the layer's body.
 set_option linter.constructorNameAsVariable false in
 /-- **The layer's honest valuation, placed from `b`**: the obligation `completeAt_flatOutFBE`
 asks of the body, on a memory holding the caller's words and the buffers, for any returned
 token `t'`, at an oracle giving the words the body reads (the grind's word `g` passing its grind);
-the valuation is the oracle's at every statement, the words it absorbs the data's. -/
+the valuation is the oracle's at every statement, the words it absorbs the data's, its loads but
+through its records' pointers off the records (`LayerLoadsK`). -/
 theorem layer_oblW {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
     (CL : ClaimLay) (bcur bout tbE : ℕ) {fs0 p0 p1 iota st t' : E}
     (hD : D.Ok first iota) (hCL : CL.Ok first D.c D.y) (b : ℕ)
@@ -375,7 +383,8 @@ theorem layer_oblW {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (
         (RegionL (layerLin D first CL bcur bout tbE b) i ∨
           RegionL (layerBufs D first (ptr bcur) b) i)) ∧
       (∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ) ∧
-      (∀ s ∈ layerT first, GoodS rd (layerSt first) w σ s) ∧ LayerVals D first σ := by
+      (∀ s ∈ layerT first, GoodS rd (layerSt first) w σ s) ∧ LayerVals D first σ ∧
+      LayerLoadsK D first CL bcur bout tbE b σ := by
   have hy32 := hD.y_lt
   have hpl := hD.product_len
   have hpm := hD.pack_len
@@ -493,7 +502,109 @@ theorem layer_oblW {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (
     rw [← h3]
     exact load_val (w := w) g (hS7 _ _)
       (by rw [a7]; exact ClaimLay.getD_load hcw (by omega))
-  refine ⟨σ, ?_, layerPre_disp hf σ, hH, ?_, ?_, ?_, ?_, ?_, hGi, hV⟩
+  -- the loads: in the caller's words, or in the buffers, past the records but through the records' pointers
+  have hLd : ∀ q ∈ (layerPre first).filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
+      Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
+        (RegionL (layerBufs D first (ptr bcur) b) i ∧ ((q.1 = .n (layOff first + 658) ∨
+          q.1 = .n (layOff first + 676)) ∨ (b + D.y + 33 ≤ i ∧ i < b + D.y + 76)))) := by
+    have finL : ∀ {bb : ℕ} {ws : List E} {j off : ℕ} {Y : ℕ → Prop},
+        (bb, ws) ∈ layerLin D first CL bcur bout tbE b → j + off < ws.length →
+        ∃ i, (ptr bb * gen ^ j).limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧
+          (RegionL (layerLin D first CL bcur bout tbE b) i ∨ Y i) :=
+      fun hq h ↦ let ⟨i, e, hi⟩ := inR_entry hq h; ⟨i, e, Or.inl hi⟩
+    have finL0 : ∀ {bb : ℕ} {ws : List E} {off : ℕ} {Y : ℕ → Prop},
+        (bb, ws) ∈ layerLin D first CL bcur bout tbE b → off < ws.length →
+        ∃ i, (ptr bb).limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧
+          (RegionL (layerLin D first CL bcur bout tbE b) i ∨ Y i) := fun {bb ws off Y} hq h ↦ by
+      have := finL (Y := Y) (j := 0) (off := off) hq (by omega)
+      simpa using this
+    have finB : ∀ {bb : ℕ} {ws : List E} {j off : ℕ} {Y : Prop},
+        (bb, ws) ∈ layerBufs D first (ptr bcur) b → j + off < ws.length →
+        (Y ∨ (b + D.y + 33 ≤ bb ∧ bb + ws.length ≤ b + D.y + 76)) →
+        ∃ i, (ptr bb * gen ^ j).limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧
+          (RegionL (layerLin D first CL bcur bout tbE b) i ∨ (RegionL (layerBufs D first (ptr bcur) b) i ∧
+            (Y ∨ (b + D.y + 33 ≤ i ∧ i < b + D.y + 76)))) :=
+      fun {bb ws j off Y} hq h hY ↦ ⟨bb + j + off, ptr_mul_gen_limb bb j off,
+        Or.inr ⟨⟨(bb, ws), hq, by dsimp only; omega, by dsimp only; omega⟩,
+          hY.imp_right fun h' ↦ ⟨by omega, by omega⟩⟩⟩
+    have finB0 : ∀ {bb : ℕ} {ws : List E} {off : ℕ} {Y : Prop},
+        (bb, ws) ∈ layerBufs D first (ptr bcur) b → off < ws.length →
+        (Y ∨ (b + D.y + 33 ≤ bb ∧ bb + ws.length ≤ b + D.y + 76)) →
+        ∃ i, (ptr bb).limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧
+          (RegionL (layerLin D first CL bcur bout tbE b) i ∨ (RegionL (layerBufs D first (ptr bcur) b) i ∧
+            (Y ∨ (b + D.y + 33 ≤ i ∧ i < b + D.y + 76)))) := fun {bb ws off Y} hq h hY ↦ by
+      have := finB (Y := Y) (j := 0) (off := off) hq (by omega) hY
+      simpa using this
+    have hxl := LayerData.xs_length hpl hpm hlm
+    intro q hq
+    have hg := List.all_eq_true.mp hloads q hq
+    simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq,
+      decide_eq_true_eq] at hg
+    rcases hg with hg | ⟨hgp, hg0⟩
+    pick_goal 2
+    · -- the inlined `grind_check`'s table reads
+      obtain ⟨p, off⟩ := q
+      simp only at hgp hg0 ⊢
+      subst hg0
+      have hwl : winTabWords.length = 2 ^ 11 := by simp [winTabWords, winTabBits]
+      simp only [grindPtrs, List.mem_cons, List.mem_map, List.mem_range] at hgp
+      rcases hgp with rfl | ⟨i, hi, rfl⟩
+      · obtain ⟨e, he, hpe⟩ := gp0
+        rw [hpe]
+        exact finL (bb := tbE) (ws := winTabWords) (j := e) (off := 0) tabs_mem (by omega)
+      · obtain ⟨e, he, hpe⟩ := gpI i hi
+        rw [hpe]
+        exact finL (bb := tbE) (ws := winTabWords) (j := e) (off := 0) tabs_mem (by omega)
+    obtain ⟨g, hgm, hg1, hg2⟩ := hg
+    obtain ⟨p, off⟩ := q
+    simp only at hg1 hg2 ⊢
+    subst hg1
+    simp only [layerGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hgm
+    rcases hgm with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | hgm
+    · rw [a3]; exact finL0 (bb := bcur) (ws := D.xs) (by simp [layerLin]) (by simp only at hg2; omega)
+    · rw [a7]; exact finL0 (bb := CL.bclaim) (ws := CL.cw) (by simp [layerLin, ClaimLay.L])
+        (by simp only at hg2; omega)
+    · rw [a8]; exact finL0 (bb := bout) (ws := D.outW first (ptr b) (ptr (b + D.y + 44))
+        (ptr (b + D.y + 33)) (ptr (b + D.y + 69))) (by simp [layerLin])
+        (by simp only at hg2
+            simp [LayerData.outW, LayerData.next, layerClaim, keccakInstanceWeights_length]; omega)
+    · rw [a658]; exact finB0 (bb := b + D.y) (ws := D.recWords first (ptr bcur) (fun _ ↦ 0))
+        (by simp [layerBufs_eq]) (by rw [recWords_length]; simp only at hg2; omega) (Or.inl (Or.inl rfl))
+    · rw [e676, e664, a658, a5, a6, mul_assoc, ← pow_add]
+      exact finB (bb := b + D.y) (ws := D.recWords first (ptr bcur) (fun _ ↦ 0))
+        (by simp [layerBufs_eq]) (by rw [recWords_length]; simp only at hg2; omega) (Or.inl (Or.inr rfl))
+    · rw [e678]; exact finL (bb := bcur) (ws := D.xs) (by simp [layerLin]) (by simp only at hg2; omega)
+    · rw [e979]
+      refine finL0 (bb := CL.blp) (ws := CL.lanes) (by simp [layerLin, ClaimLay.L]) ?_
+      simp only at hg2
+      by_cases h1 : first = 1
+      · rw [ite_eq_left h1] at hwt hg2; rw [hwt.1]; exact hg2
+      · rw [ite_eq_right h1] at hwt hg2; rw [hwt.1]; exact hg2
+    · rw [a680]; exact finB0 (bb := b + D.y + 33) (ws := D.locPt first) (by simp [layerBufs_eq])
+        (by simp only at hg2; omega) (Or.inr ⟨by omega, by omega⟩)
+    · rw [a12]
+      have hlan : (D.lanes first).length = 25 := by simp only [LayerData.lanes, lanesOut_length]
+      exact finB0 (bb := b + D.y + 44) (ws := D.lanes first)
+        (by simp [layerBufs_eq]) (by simp only at hg2; omega) (Or.inr ⟨by omega, by omega⟩)
+    · rw [afl]
+      have hfl : (D.flips first).length = 7 := by simp [LayerData.flips, flipsOf]
+      exact finB0 (bb := b + D.y + 69) (ws := D.flips first)
+        (by simp [layerBufs_eq]) (by simp only at hg2; omega) (Or.inr ⟨by omega, by omega⟩)
+    · split at hgm
+      · simp at hgm
+      · rename_i hf1
+        simp only [List.mem_singleton] at hgm
+        subst hgm
+        rw [ite_eq_right hf1] at hwt
+        obtain ⟨-, h4, -, hlcl, -⟩ := hwt
+        have g : GoodS rd (layerSt first) w σ
+            (.atom (.load (.n (layOff first + 980)) (.n (valf% «keccak_layer» "claim")) 4)) :=
+          gW _ (by unfold weightT; simp [hf1])
+        rw [load_val (w := w) g (hS7 _ _)
+          (by rw [a7]; exact ClaimLay.getD_load hcw (by omega)), h4]
+        exact finL0 (bb := CL.blc) (ws := CL.locC) (by simp [layerLin, ClaimLay.L, hf1])
+          (by simp only at hg2; rw [hlcl]; simp only [keccakLocalBits]; omega)
+  refine ⟨σ, ?_, layerPre_disp hf σ, hH, ?_, ?_, ?_, fun q hq ↦ ?_, ?_, hGi, hV, fun q hq h1 h2 ↦ ?_⟩
   · -- the parameters
     rw [List.map_map]; exact hp
   · -- the sizes
@@ -517,87 +628,9 @@ theorem layer_oblW {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (
       · simp only [Main.mkCall, List.map_nil]; exact ((ho1 ht).1).symm
       · simp [Main.mkCall, e675, a6, e664, e668, e672, a5, a658, e656, a657, a10]
       · simp only [Main.mkCall, List.map_nil]; exact ((ho2 ht).1).symm
-  · -- the loads
-    have fin : ∀ {bb : ℕ} {ws : List E} {j off : ℕ},
-        (bb, ws) ∈ layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b →
-        j + off < ws.length → ∃ i, (ptr bb * gen ^ j).limb 0 * Parameters.addressOfIndex off =
-          Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
-            RegionL (layerBufs D first (ptr bcur) b) i) :=
-      fun hq h ↦ inR_split (inR_entry hq h)
-    have fin0 : ∀ {bb : ℕ} {ws : List E} {off : ℕ},
-        (bb, ws) ∈ layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b →
-        off < ws.length → ∃ i, (ptr bb).limb 0 * Parameters.addressOfIndex off =
-          Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
-            RegionL (layerBufs D first (ptr bcur) b) i) := fun {bb ws off} hq h ↦ by
-      have := fin (bb := bb) (ws := ws) (j := 0) (off := off) hq (by omega)
-      simpa using this
-    have hxl := LayerData.xs_length hpl hpm hlm
-    intro q hq
-    have hg := List.all_eq_true.mp hloads q hq
-    simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq,
-      decide_eq_true_eq] at hg
-    rcases hg with hg | ⟨hgp, hg0⟩
-    pick_goal 2
-    · -- the inlined `grind_check`'s table reads
-      obtain ⟨p, off⟩ := q
-      simp only at hgp hg0 ⊢
-      subst hg0
-      have hwl : winTabWords.length = 2 ^ 11 := by simp [winTabWords, winTabBits]
-      simp only [grindPtrs, List.mem_cons, List.mem_map, List.mem_range] at hgp
-      rcases hgp with rfl | ⟨i, hi, rfl⟩
-      · obtain ⟨e, he, hpe⟩ := gp0
-        rw [hpe]
-        exact fin (bb := tbE) (ws := winTabWords) (j := e) (off := 0)
-          (List.mem_append_left _ tabs_mem) (by omega)
-      · obtain ⟨e, he, hpe⟩ := gpI i hi
-        rw [hpe]
-        exact fin (bb := tbE) (ws := winTabWords) (j := e) (off := 0)
-          (List.mem_append_left _ tabs_mem) (by omega)
-    obtain ⟨g, hgm, hg1, hg2⟩ := hg
-    obtain ⟨p, off⟩ := q
-    simp only at hg1 hg2 ⊢
-    subst hg1
-    simp only [layerGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hgm
-    rcases hgm with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | hgm
-    · rw [a3]; exact fin0 (bb := bcur) (ws := D.xs) (by simp [layerLin]) (by simp only at hg2; omega)
-    · rw [a7]; exact fin0 (bb := CL.bclaim) (ws := CL.cw) (by simp [layerLin, ClaimLay.L])
-        (by simp only at hg2; omega)
-    · rw [a8]; exact fin0 (bb := bout) (ws := D.outW first (ptr b) (ptr (b + D.y + 44))
-        (ptr (b + D.y + 33)) (ptr (b + D.y + 69))) (by simp [layerLin])
-        (by simp only at hg2
-            simp [LayerData.outW, LayerData.next, layerClaim, keccakInstanceWeights_length]; omega)
-    · rw [a658]; exact fin0 (bb := b + D.y) (ws := D.recWords first (ptr bcur) (fun _ ↦ 0))
-        (by simp [layerBufs_eq]) (by rw [recWords_length]; simp only at hg2; omega)
-    · rw [e676, e664, a658, a5, a6, mul_assoc, ← pow_add]
-      exact fin (bb := b + D.y) (ws := D.recWords first (ptr bcur) (fun _ ↦ 0))
-        (by simp [layerBufs_eq]) (by rw [recWords_length]; simp only at hg2; omega)
-    · rw [e678]; exact fin (bb := bcur) (ws := D.xs) (by simp [layerLin]) (by simp only at hg2; omega)
-    · rw [e979]
-      refine fin0 (bb := CL.blp) (ws := CL.lanes) (by simp [layerLin, ClaimLay.L]) ?_
-      simp only at hg2
-      by_cases h1 : first = 1
-      · rw [ite_eq_left h1] at hwt hg2; rw [hwt.1]; exact hg2
-      · rw [ite_eq_right h1] at hwt hg2; rw [hwt.1]; exact hg2
-    · rw [a680]; exact fin0 (bb := b + D.y + 33) (ws := D.locPt first) (by simp [layerBufs_eq])
-        (by simp only at hg2; omega)
-    · rw [a12]; exact fin0 (bb := b + D.y + 44) (ws := D.lanes first)
-        (by simp [layerBufs_eq]) (by simp only at hg2; simp only [LayerData.lanes, lanesOut_length]; omega)
-    · rw [afl]; exact fin0 (bb := b + D.y + 69) (ws := D.flips first)
-        (by simp [layerBufs_eq]) (by simp only at hg2; simp [LayerData.flips, flipsOf]; omega)
-    · split at hgm
-      · simp at hgm
-      · rename_i hf1
-        simp only [List.mem_singleton] at hgm
-        subst hgm
-        rw [ite_eq_right hf1] at hwt
-        obtain ⟨-, h4, -, hlcl, -⟩ := hwt
-        have g : GoodS rd (layerSt first) w σ
-            (.atom (.load (.n (layOff first + 980)) (.n (valf% «keccak_layer» "claim")) 4)) :=
-          gW _ (by unfold weightT; simp [hf1])
-        rw [load_val (w := w) g (hS7 _ _)
-          (by rw [a7]; exact ClaimLay.getD_load hcw (by omega)), h4]
-        exact fin0 (bb := CL.blc) (ws := CL.locC) (by simp [layerLin, ClaimLay.L, hf1])
-          (by simp only at hg2; rw [hlcl]; simp only [keccakLocalBits]; omega)
+  · -- the loads, in the layout
+    obtain ⟨i, e, h⟩ := hLd q hq
+    exact ⟨i, e, h.imp_right And.left⟩
   · -- the path is exact: the inlined `grind_check`'s windows by `gcInline_exact_of_good`
     obtain ⟨fn, hfind, hbody, -⟩ := layer_fn hf
     have hw : walk σ (layerT first) = .ret ((layerPre first).flatMap (flEvs σ)) (layerVs first) := by
@@ -617,6 +650,9 @@ theorem layer_oblW {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (
         exact GX a' hs
       · exact absurd hsa (by simp)
     all_goals exact absurd hsa (by simp)
+  · -- the loads but through the records' pointers, off the records
+    obtain ⟨i, e, h⟩ := hLd q hq
+    exact ⟨i, e, h.imp_right fun h' ↦ h'.2.resolve_left fun h3 ↦ h3.elim h1 h2⟩
 
 -- The linter puts each named binder's type in weak head normal form: here the layer's body.
 set_option linter.constructorNameAsVariable false in

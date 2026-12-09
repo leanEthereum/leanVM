@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Whir.CLow
 import LeanVM.Guest.B1.Whir.RoundComplete
 import LeanVM.Guest.B1.Bits.GrindWin
 public import LeanVM.Guest.B1.Whir.CBlk
+public import LeanVM.Guest.B1.Whir.OsSites
 public import Mathlib.Tactic.Continuity
 import LeanVM.Guest.B1.Bits.GrindRc
 import LeanVM.Guest.B1.Bits.GrindData
@@ -31,7 +32,8 @@ read the window table on every memory holding it (`gc_loadsHold`), its windows e
 the cursor, `α` at `fch` slot `i`, `α, β` at `coefs` slots `2i, 2i + 1`, the window table);
 `RoundsH`: `n` rounds' from `i`, their grinds passing. `osRound_completeA`, `osRounds_completeA`:
 the inline rounds (`osRound`, its core `osRoundCore`) as blocks at fixed values on memories
-agreeing with `rd0` below `2^11`, on free readers (`FreeHM`), leaving the claim of `roundsTr`.
+agreeing with `rd0` below `2^11`, on free readers (`FreeHM`), leaving the claim of `roundsTr`, their
+permutations writing their sponges' words (`osRoundsSites`, `PermD`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -168,6 +170,8 @@ structure RoundOutA (c : OsCfg) (σ σ' : Val) (st st' : OsSt) (S : KeccakState)
   cur : st'.cur σ' = st.cur σ * gen ^ 5
   co : st'.co = st.co + 5
   k : st.k ≤ st'.k
+  /-- The round's permutations write their sponges' words. -/
+  sites : ∀ ext, ∀ x ∈ osRoundSites c st.k st.tok ext S xs, PermD σ' x
 
 theorem osRound_k (i : ℕ) (st : OsSt) : st.k ≤ (osRound c i st).2.k := by
   unfold osRound osRoundD osRoundC; dsimp only; omega
@@ -362,14 +366,42 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {i : ℕ} {st : O
     simp only [roundClaimOf, hch, List.getD_cons_zero, List.getD_cons_succ]
   rw [hk', hstm]
   refine BlkA.monoH A8.agree fun C' rd hC' σ' _ ⟨ho, hag⟩ ↦ ?_
-  obtain ⟨⟨⟨_, hv6⟩, _⟩, hv8⟩ := ho
+  obtain ⟨⟨⟨⟨⟨⟨⟨hv1, hv2⟩, hv3⟩, hv4⟩, -⟩, hv6⟩, -⟩, hv8⟩ := ho
   have hok' := (hok C' rd hC').agree hag
+  -- the permutations' words
+  have sites : ∀ ext, ∀ x ∈ osRoundSites c b st.tok ext S [u0, w, c0, c1, n2], PermD σ' x := by
+    have hz := hok'.pad
+    have v1 := hv1 1 (by omega); have v2 := hv1 2 (by omega); have v4 := hv1 4 (by omega)
+    have v5 := hv1 5 (by omega); have v7 := hv1 7 (by omega); have v8 := hv1 8 (by omega)
+    have v10 := hv1 10 (by omega); have v11 := hv1 11 (by omega)
+    have n1 := hv3 1 (by omega); have n2' := hv3 2 (by omega)
+    simp only [hL1, hL3, List.getD_cons_zero, List.getD_cons_succ, show b + 15 + 1 = b + 16 by omega,
+      show b + 15 + 2 = b + 17 by omega] at v1 v2 v4 v5 v7 v8 v10 v11 n1 n2'
+    intro ext x hx
+    simp only [osRoundSites, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl <;> unfold PermD <;>
+      simp only [List.getD_cons_zero, List.getD_cons_succ]
+    · refine ⟨osMsg_tag hz.1 hz.2 (ps := [(u0, dsObserve), (w, dsObserve), (c0, dsObserve), (c1, dsObserve)])
+        rfl (by simp) (by simp only [List.map_cons, List.map_nil, v1, v2, v4, v5, v7, v8, v10, v11]; rfl), ?_,
+        hv2 1 (by omega)⟩
+      have := hv2 0 (by omega)
+      simp only [List.getD_cons_zero, Nat.add_zero] at this
+      exact this
+    · refine ⟨osMsg_tag hz.1 hz.2 (ps := [(n2, dsPowNonce)]) rfl (by simp)
+        (by simp only [List.map_cons, List.map_nil, n1, n2']; rfl), ?_, hv4 1 (by omega)⟩
+      have := hv4 0 (by omega)
+      simp only [List.getD_cons_zero, Nat.add_zero] at this
+      exact this
+    · refine ⟨osMsg_tag hz.1 hz.2 (ps := []) rfl (by simp) (by simp), ?_, hv6 1 (by omega)⟩
+      have := hv6 0 (by omega)
+      simp only [List.getD_cons_zero, Nat.add_zero] at this
+      exact this
   have e9 : σ' (.n (D + 9)) = roundClaim cl al be u0 w c0 c1 := by
     have := hv8 9 (by omega)
     simp only [hL8, List.getD_cons_zero, List.getD_cons_succ] at this
     rw [hDC, this]; rfl
   refine ⟨⟨?_, by show σ' (.n (C + 2)) = 0; simpa using hv6 2 (by omega), ⟨⟨⟨?_, ?_, ?_, fun m hm ↦ ?_⟩, ?_, ?_⟩, hok'.mats, ?_⟩, ?_, rfl,
-    by rw [hk']; omega⟩, hag⟩
+    by rw [hk']; omega, ?_⟩, hag⟩
   · rw [hrc]; exact e9
   · show C + 2 < C + 3 + 10; omega
   · show st.cb < C + 3 + 10; omega
@@ -381,6 +413,7 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {i : ℕ} {st : O
   · exact hok'.pad
   · show σ' (.n st.cb) * gen ^ (st.co + 5) = σ (.n st.cb) * gen ^ st.co * gen ^ 5
     rw [hag _ hcb, pow_add, mul_assoc]
+  · exact sites
 
 /-! ## The rounds -/
 
@@ -415,13 +448,14 @@ theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) (hfr : FreeHM M 
         (σ (.n st.claim)) (st.cur σ) xs) → (∀ C rd, H C rd → LowAgree rd rd0) →
       BlkA M H σ st.k (osRounds c i n st).2.k (osRounds c i n st).1
         (fun σ' ↦ RoundsOut σ σ' st (osRounds c i n st).2 (roundsTr n S (σ (.n st.claim)) xs) n ∧
-          AgreeBelow st.k σ σ') := by
+          AgreeBelow st.k σ σ' ∧ ∀ ext, ∀ x ∈ osRoundsSites c i n st ext S xs, PermD σ' x) := by
   intro n
   induction n with
   | zero =>
     intro i st σ S xs hsf hco hok _ _ _
     rw [show osRounds c i 0 st = ([], st) from rfl]
-    refine BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ BlkA.nil fun σ' ha ↦ ⟨?_, ha⟩
+    refine BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ BlkA.nil fun σ' ha ↦ ⟨?_, ha, fun _ x hx ↦ by
+      simp [osRoundsSites] at hx⟩
     obtain ⟨-, e3, e4⟩ := OsSt.agree hsf.below ha
     exact ⟨by rw [e4]; simp, by rw [ha _ hsf.below.tok]; rfl, e3, by simp, hsf.below,
       ((hok C0 rd1 hH1).agree ha).mats, le_rfl⟩
@@ -441,7 +475,15 @@ theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) (hfr : FreeHM M 
     set cl := σ (.n st.claim) with hcl
     have hRt : roundsTr (n + 1) S cl xs =
         roundsTr n (roundState S w) (roundClaimOf S cl w) (xs.drop 5) := rfl
-    refine BlkA.mono (BlkA.seq hk1 hk2 hA fun σ1 ha1 ho1 ↦ ?_) fun σ' ⟨⟨_, ha'⟩, ho⟩ ↦ ⟨ho, ha'⟩
+    refine BlkA.mono (BlkA.seq hk1 hk2 hA (OutB := fun σ' ↦
+        RoundsOut σ σ' st (osRounds c (i + 1) n st1).2 (roundsTr (n + 1) S cl xs) (n + 1) ∧
+          ∀ x ∈ osRoundsSites c (i + 1) n st1 false (roundState S w) (xs.drop 5), PermD σ' x)
+        fun σ1 ha1 ho1 ↦ ?_) fun σ' ⟨⟨r1, ha'⟩, ho, hs⟩ ↦ ⟨ho, ha', fun ext x hx ↦ ?_⟩
+    swap
+    · simp only [osRoundsSites, List.mem_append] at hx
+      rcases hx with hx | hx
+      · exact r1.sites ext x hx
+      · exact hs x hx
     obtain ⟨ro, _⟩ := ho1 C0 rd1 hH1
     have ec : σ1 (.n st1.claim) = roundClaimOf S cl w := ro.claim
     have hih := ih (i + 1) st1 σ1 (roundState S w) (xs.drop 5) ro.ok.sf (by rw [ro.co]; omega)
@@ -451,8 +493,8 @@ theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) (hfr : FreeHM M 
           ha1 (osCoefs c) (by simp only [osCoefs]; omega), ha1 osTabs (by simp only [osTabs]; omega)]
         exact (hR C rd hH).2.2) hag0
     rw [ec, ← hRt] at hih
-    refine BlkA.monoH hih fun C rd hH σ' ha ⟨ho, _⟩ ↦ ⟨?_, ?_, ho.claim, ?_, ho.below, ho.mats,
-      le_trans hk1 ho.k⟩
+    refine BlkA.monoH hih fun C rd hH σ' ha ⟨ho, _, hs⟩ ↦ ⟨⟨?_, ?_, ho.claim, ?_, ho.below, ho.mats,
+      le_trans hk1 ho.k⟩, hs false⟩
     · rw [ho.cur, ro.cur, mul_assoc, ← pow_add]
       ring_nf
     · rw [ho.tok]; simp only [Nat.add_one_ne_zero, ↓reduceIte]

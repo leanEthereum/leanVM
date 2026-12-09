@@ -26,17 +26,16 @@ pub use error::{Encoding, Error};
 /// Byte length of a message both schemes sign.
 ///
 /// Hash a longer message to fit before signing it.
-pub const MESSAGE_LEN: usize = 36;
+pub const MESSAGE_LEN: usize = lean_xmss::MESSAGE_LEN;
 
-// Both schemes sign messages of that length.
-const _: () =
-    assert!(MESSAGE_LEN == lean_xmss::MESSAGE_LEN && MESSAGE_LEN == lean_sphincs::MESSAGE_LEN);
+// leanSPHINCS signs messages of that length too.
+const _: () = assert!(MESSAGE_LEN == lean_sphincs::MESSAGE_LEN);
 
 /// Byte length of a public key in both schemes.
 ///
 /// Both keys are an 18-byte Merkle root and an 18-byte public parameter, in each scheme's own
 /// order: leanXMSS encodes the root first, leanSPHINCS its `PK.seed` first, as FIPS 205 does.
-pub const PUBLIC_KEY_LEN: usize = 36;
+pub const PUBLIC_KEY_LEN: usize = lean_xmss::PUB_KEY_SIZE;
 
 /// A message both schemes sign.
 pub type Message = [u8; MESSAGE_LEN];

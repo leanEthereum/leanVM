@@ -24,7 +24,7 @@ import Batteries.Tactic.PermuteGoals
 
 Every statement is about positions, none about the pass's zippers, so any check of the pairing can meet it. `pairOk_spec`: the pass meets it at its positions (`pairAt`).
 
-It refines the bridge's interface (`Bridge.AlignSpec`): its positions meet that one (`PairSpec.align`), atoms that are no heap events nor reads being no flow hints, so a function whose pairing passes aligns with its body (`aligned_of_pairOk`) at the pairing's positions.
+It refines the bridge's interface (`Bridge.AlignSpec`): its positions meet that one (`PairSpec.align`), atoms that are no heap events nor reads being no flow hints, so a function whose pairing passes aligns with its body (`aligned_of_pairOk`) at the pairing's positions, where they pin each hinted value's hint to its `KECCAK`.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -251,11 +251,13 @@ theorem PairSpec.align {X : AlignCtx} {H : HCert} {O S OT ST : Exec.Trie Unit} {
         rw [List.filter_append, hb, List.append_nil]
         exact hpairs
 
-/-- **A function whose pairing passes aligns with its body**, at the pairing's positions. -/
+/-- **A function whose pairing passes aligns with its body**, at the pairing's positions, where they pin each
+hinted value's hint to its `KECCAK`. -/
 theorem aligned_of_pairOk {X : AlignCtx} {H : HCert} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    (h : pairOk X H O S OT ST body code d = true) : Aligned X body code d :=
-  ⟨(pairOk_iff.mp h).1, _, (pairOk_spec h).align⟩
+    (h : pairOk X H O S OT ST body code d = true)
+    (hpin : PinOk X code d (pairAt (PairCtx.ofH X H O S OT ST) body code d)) : Aligned X body code d :=
+  ⟨(pairOk_iff.mp h).1, _, (pairOk_spec h).align, hpin⟩
 
 end
 

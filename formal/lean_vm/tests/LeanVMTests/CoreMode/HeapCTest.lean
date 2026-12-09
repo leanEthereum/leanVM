@@ -196,7 +196,7 @@ def loopPad : Fn where
     .ret []]
 
 /-- The flags of `openingRound`'s `KECCAK`s. -/
-def kf : LeanVM.Semantics.KeccakFlags := ⟨.fresh false, true, .full, false⟩
+def kf : LeanVM.Semantics.KeccakFlags := .ofBits { w0 := true, w1 := true }
 
 /-- `opening_round` as the guest had it, frozen: no guest edit changes the test. -/
 def openingRound : Fn where

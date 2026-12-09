@@ -24,6 +24,7 @@ public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.B1.Place.LpBound
 public import LeanVM.Guest.B1.Place.LpAtE
 public import LeanVM.Guest.B1.Place.LqProofP
+public import LeanVM.Guest.B1.Place.LqK
 import LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
 import LeanVM.Guest.B1.Bits.QueryWindowsAtAll
 import LeanVM.Guest.B1.Eq.FoldFinal
@@ -38,10 +39,10 @@ import LeanVM.Guest.B1.Fs.MessageComplete
 # `open_stacked`, placed, every arm
 
 `HelperBounds`: each helper of the tables is complete placed within any bound of its valid trees (`TotalLe`),
-`level_queries` within any bound of its words `lqNB`, `level_positions` exact (`LpAtOE`).
+`level_queries` within any bound of its words `lqNB`, `level_positions` exact and decorated (`LpAtOK`).
 `open_stacked_completeAtOT_of`: the arm of `μ`, called on the rate's selector, is complete placed at an optional words bound (`osBosAt`) by its node, from `arm_completeAtO`, the body's honest data `H`,
 the named callees (`kindD_holds`, or `kindDB` and `kindDBE` within `OsLeafBounds`), the split tables (`SplitAt`),
-and the helpers (`level_positions_completeAtE`, `level_queries_completeAtOP`, `level_residual`'s statement, or `HelperBounds`;
+and the helpers (`level_positions_completeAtK`, `level_queries_completeAtOP`, `level_residual`'s statement, or `HelperBounds`;
 `level_residual_slow`'s statement).
 -/
 
@@ -356,7 +357,7 @@ placed within any `B` bounding its valid trees, each of `lqTable` within any `B`
 def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Prop :=
   (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
-    LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
+    LpAtOK fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
   (∀ e ∈ lqTable, ∀ B,
     lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
       e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 ≤ B →
@@ -401,7 +402,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- **`open_stacked` is complete placed at an optional words bound by its node**, from the body's honest data `H`,
 within each bound its levels' `level_queries` popping their honest entries, its valuation passing every callee the
-arguments `osArgsOk` asks. -/
+arguments `osArgsOk` asks and writing `H`'s permutations' data words (`PermD`), placed from some `fp` (`OsNodeAt`), its
+callees placed loading from the words their frames read (`armTsR`). -/
 theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     (hLS : level_residual_slow_completeAt_Spec)
     {μ r : ℕ} (hμ2 : μ ≤ 30) (hr1 : 1 ≤ r) (hr4 : r ≤ 4)
@@ -424,12 +426,15 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
         ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
           ofK (addressOfIndex sqE)])
         (OsOut μ w) (Bd.map fun Bk ↦ osBosAt fs Bk μ)
-        (FlatNodeT (openName μ) fn (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
-          (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex (r - 1)) ∧
-            WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ ∧
-            ∀ c' ∈ ((osBodyA (osCfgR (μ - minOpenLog) (r - 1))).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
-              osArgsOk (μ - minOpenLog) c'.f (c'.args.map σ))
-          (armTs (fs := fs) (Bd := Bd) H)) := by
+        (fun rd t ↦ ∃ fp, OsNodeAt fs cert (openName μ) fn Lin (OsOut μ w) (osSizesL (osCfgR (μ - minOpenLog) (r - 1)))
+            [osIxPtA (osCfgR (μ - minOpenLog) (r - 1)), osIxPt1A (osCfgR (μ - minOpenLog) (r - 1))] fp t ∧
+          FlatNodeT (openName μ) fn (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
+            (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex (r - 1)) ∧
+              WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ ∧
+              (∀ c' ∈ ((osBodyA (osCfgR (μ - minOpenLog) (r - 1))).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
+                osArgsOk (μ - minOpenLog) c'.f (c'.args.map σ)) ∧
+              ∀ x ∈ osSites (osCfgR (μ - minOpenLog) (r - 1)) H.A0 H.sp, PermD σ x)
+            (armTsR (fs := fs) (cert := cert) (Bd := Bd) Lin (fp + fs (openName μ)) H) rd t) := by
   revert H
   set m := μ - minOpenLog with hmd
   set ri := r - 1 with hrid
@@ -473,7 +478,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     fun Bk hBk f hf K hK args rets L' hreg hpre ↦
       kindDBE (hTot Bk hBk f hf (by rw [hK]; rfl)) hK args rets L' hreg hpre
   have hlp : ∀ l < (osCfgR m ri).levels.length, osPositionsName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) →
-      LpAtOE fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
+      LpAtOK fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
       (lpLoopA (osCfgR m ri) l) (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth
       (osLvA (osCfgR m ri) l).capDepth (Bd.map (· (osPositionsName (osLvA (osCfgR m ri) l)))) := by
     intro l hl hn
@@ -485,7 +490,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     have hSQ : (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) ≤ qWins :=
       le_trans (le_trans (Nat.le_add_left _ _) (osPos_take_add_le hl)) (armPos_ok m hm ri hri)
     cases Bd with
-    | none => exact level_positions_completeAtE fs cert κ hrf hcons (by omega) _ he _ hS1 hS64
+    | none => exact level_positions_completeAtK fs cert κ hrf hcons (by omega) _ he _ hS1 hS64
     | some Bk =>
       refine (hHB Bk rfl).1 _ he _ hS1 hS64 hSQ _ (totalLeOn_mono (hTotOn Bk rfl _ ?_ ?_) fun a ha ↦ ?_)
       · exact hn
@@ -493,13 +498,16 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
       · simp only [osArgsOk, hmem, ↓reduceIte]
         exact ⟨ri, by unfold ligNRates; omega, l, hlen ▸ hl, by rw [hrow l hl], by rw [← hrow l hl]; exact ha⟩
   have hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
+      LqAtOPE fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2
-        (Bd.map (· e.1)) := by
+        (Bd.map (· e.1)) (NodeK coreProgram EndExec.guestTk) := by
     intro e he hn
     cases Bd with
-    | none => exact level_queries_completeAtOP fs cert hκ hrf hinj e he
-    | some Bk => exact (hHB Bk rfl).2.1 e he _ (hleafQ Bk rfl e he)
+    | none => exact level_queries_completeAtOPK fs cert hκ hrf hinj e he
+    | some Bk =>
+      refine level_queries_completeAtBPK fs cert hκ hrf hinj (htl Bk rfl) e he _ fun B hB ↦ ?_
+      cases hB
+      exact hleafQ Bk rfl e he
   have hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
       (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).folds (osLvA (osCfgR m ri) j).highBits
@@ -556,7 +564,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
       (asg_free m hm).2.2
   have hargs : ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur,
       tabs, ofK (addressOfIndex sqE)]).length = 9 := rfl
-  have h := arm_completeAtO (Bd := Bd) hm hri hκ htl hf' hps hbody hasg hnamed hnamedT hlp hlq hlr hls hargs rfl
+  have h := arm_completeAtO (Bd := Bd) hm hri hκ htl hf' hps hbody hasg hnamed hnamedT hTot hlp hlq hlr hls hargs rfl
     rfl H hLin hTabs hLsq hRsq
   refine ⟨fn, hf', hbody, fun fp ↦ ?_⟩
   obtain ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp

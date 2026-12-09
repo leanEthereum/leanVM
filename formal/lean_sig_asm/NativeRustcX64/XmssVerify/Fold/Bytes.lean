@@ -7,7 +7,7 @@ public import NativeRustcX64.XmssVerify.Fold.State
 
 A byte at a place (`HoldsByte`), the node's bytes at places (`Holds`); a block moving them
 (`moves_sound`, `movesFrom_sound`); the bytes of a frame range as places (`holds_memLocs`). What
-`b54` writes: the children (`child_bytes`: the current node assembled from its places, `nodeW`,
+`b53` writes: the children (`child_bytes`: the current node assembled from its places, `nodeW`,
 or the path's node), the node address's words (`be32_bswap`, `eval_levelWord`,
 `eval_indexWord`) after the bit test (`eval_bitC`).
 -/
@@ -249,7 +249,7 @@ theorem two_pow_and_eq_zero (n z : Nat) : (2 ^ z &&& n = 0) ↔ n.testBit z = fa
     · subst hi; simp [h]
     · simp [hi]
 
-/-! ## What `b54` writes -/
+/-! ## What `b53` writes -/
 
 section
 variable [Labels] {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -322,7 +322,7 @@ theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega)]
 
 omit [Labels] in
-/-- The stores of the node's bytes at `352` `b54` reads back. -/
+/-- The stores of the node's bytes at `352` `b53` reads back. -/
 theorem findWrite_nodeW : ∀ k < 18,
     findWrite 0 (352 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
   decide +kernel
@@ -393,7 +393,7 @@ theorem eval_childV (c first : Bool) (hc : bitC.eval (r.env m vars ret) = c) (o 
   simp only [Sym.eval, hc]
   cases c <;> cases first <;> rfl
 
-/-- **A child's bytes** as `b54` stores them: the current node's if the bit test says it comes
+/-- **A child's bytes** as `b53` stores them: the current node's if the bit test says it comes
 here, else the path's node's. -/
 theorem child_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {c : Bool}
     (hc : bitC.eval (r.env m vars ret) = c) {cur sib : List UInt8} (hcl : cur.length = 18)

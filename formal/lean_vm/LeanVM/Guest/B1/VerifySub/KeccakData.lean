@@ -92,6 +92,28 @@ theorem chainData_squeezesMap {σ : Val} (St : KeccakState) (f : ℕ → PermSpe
       simp only [List.length_map, List.length_range] at hk
       simpa only [List.getElem_map, List.getElem_range] using h k hk
 
+/-- **The state a chain of permutations ends at**, from the state `S`. -/
+def permChainEnd (σ : Val) : KeccakState → List PermSpec → KeccakState
+  | S, [] => S
+  | S, p :: ps => permChainEnd σ (p.out σ S) ps
+
+/-- **A run of `n + 1` permutations absorbing nothing ends at the state of its last squeeze.** -/
+theorem permChainEnd_squeezesMap {σ : Val} (f : ℕ → PermSpec) (hc : ∀ k, (f k).cells = []) :
+    ∀ (n : ℕ) (St : KeccakState), permChainEnd σ St ((List.range (n + 1)).map f) = ChildSegs.vsSq St n := by
+  have hf : ∀ (n : ℕ) (St : KeccakState) (g : ℕ → PermSpec), (∀ k, (g k).cells = []) →
+      permChainEnd σ St ((List.range (n + 1)).map g) = ChildSegs.vsSq St n := by
+    intro n
+    induction n with
+    | zero =>
+      intro St g hg
+      rw [List.range_one, List.map_singleton, permChainEnd, permChainEnd, PermSpec.out, PermSpec.pend, hg 0,
+        List.map_nil, vsSq_zero]
+    | succ n ih =>
+      intro St g hg
+      rw [List.range_succ_eq_map, List.map_cons, List.map_map, permChainEnd, PermSpec.out, PermSpec.pend, hg 0,
+        List.map_nil, ← vsSq_zero, ih _ (g ∘ Nat.succ) fun k => hg (k + 1), vsSq_succ]
+  exact fun n St => hf n St f hc
+
 /-- After absorbs, the waiting scalars number the absorbed ones' count past the last full queue. -/
 theorem absorbAll_pend_length (t : ℕ) : ∀ (xs : List E) (s : Fs), s.pend.length ≤ 4 →
     0 < s.pend.length + xs.length →
@@ -222,12 +244,15 @@ theorem kw_five {n : ℕ} (h : n ≠ 215 ∧ n ≠ 216 ∧ n ≠ 336 ∧ n ≠ 4
   simp only [kw, h1, h2, h3, h4, h5, h6, h7, ↓reduceIte]
 
 /-- **The honest valuation writes the sponge's data words**: its seed is the seed state, and each chain's
-permutations write their outputs' challenge and second cells. -/
-theorem vs_chainsData (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs : List (List E × Main.Layout)}
+permutations write their outputs' challenge and second cells; the first chain ends at the out-of-domain grind's
+permutation, the third starts with the ring map grind's. -/
+theorem vs_chainsDataE (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs : List (List E × Main.Layout)}
     {rd : Reader} (hB : Main.MemL rd (bufL b (vsSizes) S.ownW))
     (h11 : (outs.getD 11 ([], [])).1.getD 1 0 = ptr (S.cK (bases b (vsSizes))) * gen ^ S.xsKk.length) :
     vsSeed (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) = S.vsS 0 ∧
-      ChainsData (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) S.vsS vsChains := by
+      ChainsData (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) S.vsS vsChains ∧
+      permChainEnd (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) (S.vsS 0) vsChain0 = S.oodSt ∧
+      vsRing0.out (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) (S.vsS 2) = S.ringSt := by
   set bs := bases b (vsSizes) with hbs
   set w := vsW S.kw bs outs with hw
   set args := vsArgs iv c sqE outE with hargs
@@ -311,7 +336,31 @@ theorem vs_chainsData (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs 
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))
     exact c407.trans (vs_maps (rd := rd) (w := w) hl hnonce).1
-  refine ⟨?_, ?_⟩
+  -- the chains' first and third states
+  have hs1 : S.s1 = ⟨(⟨(seedFs iv (Node.statementDigest iv c.statement)).state,
+      [(a0, dsObserve), (a1, dsObserve), (a2, dsObserve), (a3, dsObserve)]⟩ : Fs).perm,
+      [(a4, dsObserve), (a5, dsObserve), (a6, dsObserve), (a7, dsObserve)]⟩ := by
+    rw [S.s1_eq, hsw, seedFs, absorbAll_eight]
+  have hsR : S.sR = ⟨S.s1.perm, [(S.x0, dsObserve), (S.x1, dsObserve)]⟩ := by
+    rw [ChildSegs.sR, hs1]
+    simp [Fs.absorb, rateScalars]
+  have e1 : (⟨S.vsS 0, [(a0, 1), (a1, 1), (a2, 1), (a3, 1)]⟩ : Fs).perm = S.s1.state := by
+    rw [hs1]; simp only [vsS, dsObserve]
+  have e2 : (⟨S.s1.state, [(a4, 1), (a5, 1), (a6, 1), (a7, 1)]⟩ : Fs).perm = S.sR.state := by
+    rw [hsR, hs1]; simp only [dsObserve]
+  have e3 : (⟨S.sR.state, [(S.x0, 1), (S.x1, 1), (S.oodN, 4)]⟩ : Fs).perm = S.oodSt := by
+    rw [ChildSegs.oodSt, Fs.nonceState, hsR]
+    simp [Fs.absorb, rateScalars, dsObserve, dsPowNonce]
+  have eR : vsRing0.out σ (S.vsS 2) = S.ringSt := by
+    have hab : S.s6.absorb S.ringN dsPowNonce = ⟨S.s6.perm, [(S.ringN, dsPowNonce)]⟩ := by
+      have h' : S.s6.pend.length = rateScalars := by rw [S.s6_full]; rfl
+      simp only [Fs.absorb, h', ↓reduceIte]
+    rw [PermSpec.out, ringSt, Fs.nonceState, hab]
+    simp only [vsS, vsRing0, PermSpec.pend, List.map_cons, List.map_nil, p407, dsPowNonce]
+  have end0 : permChainEnd σ (S.vsS 0) vsChain0 = S.oodSt := by
+    simp only [vsChain0, permChainEnd, PermSpec.out, PermSpec.pend, List.map_cons, List.map_nil]
+    rw [p16, p19, p22, p25, e1, p31, p34, p37, p40, e2, p198, p201, p213, e3]
+  refine ⟨?_, ?_, end0, eR⟩
   · -- the seed
     have h0 : σ (.n 0) = (digestHalves (statementDigest iv c.statement)).1 := vsC_param hl (by norm_num)
     have h1 : σ (.n 1) = (digestHalves (statementDigest iv c.statement)).2 := vsC_param hl (by norm_num)
@@ -325,20 +374,6 @@ theorem vs_chainsData (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs 
   match k, hk with
   | 0, _ =>
     -- the announced words, the root, the out-of-domain grind
-    have hs1 : S.s1 = ⟨(⟨(seedFs iv (Node.statementDigest iv c.statement)).state,
-        [(a0, dsObserve), (a1, dsObserve), (a2, dsObserve), (a3, dsObserve)]⟩ : Fs).perm,
-        [(a4, dsObserve), (a5, dsObserve), (a6, dsObserve), (a7, dsObserve)]⟩ := by
-      rw [S.s1_eq, hsw, seedFs, absorbAll_eight]
-    have hsR : S.sR = ⟨S.s1.perm, [(S.x0, dsObserve), (S.x1, dsObserve)]⟩ := by
-      rw [ChildSegs.sR, hs1]
-      simp [Fs.absorb, rateScalars]
-    have e1 : (⟨S.vsS 0, [(a0, 1), (a1, 1), (a2, 1), (a3, 1)]⟩ : Fs).perm = S.s1.state := by
-      rw [hs1]; simp only [vsS, dsObserve]
-    have e2 : (⟨S.s1.state, [(a4, 1), (a5, 1), (a6, 1), (a7, 1)]⟩ : Fs).perm = S.sR.state := by
-      rw [hsR, hs1]; simp only [dsObserve]
-    have e3 : (⟨S.sR.state, [(S.x0, 1), (S.x1, 1), (S.oodN, 4)]⟩ : Fs).perm = S.oodSt := by
-      rw [ChildSegs.oodSt, Fs.nonceState, hsR]
-      simp [Fs.absorb, rateScalars, dsObserve, dsPowNonce]
     have o215 : σ (.n 215) = challengeOf S.oodSt := by
       rw [hK (M0 _ (by simp)) vsKeys_ok.1, kw]; simp
     have o216 : σ (.n 216) = powCell S.oodSt := by
@@ -371,12 +406,6 @@ theorem vs_chainsData (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs 
   | 2, _ =>
     -- the ring map's grind and its squeezes, `λ`'s the last
     have hs7 := S.ring_inv.2.2.2.1
-    have eR : vsRing0.out σ (S.vsS 2) = S.ringSt := by
-      have hab : S.s6.absorb S.ringN dsPowNonce = ⟨S.s6.perm, [(S.ringN, dsPowNonce)]⟩ := by
-        have h' : S.s6.pend.length = rateScalars := by rw [S.s6_full]; rfl
-        simp only [Fs.absorb, h', ↓reduceIte]
-      rw [PermSpec.out, ringSt, Fs.nonceState, hab]
-      simp only [vsS, vsRing0, PermSpec.pend, List.map_cons, List.map_nil, p407, dsPowNonce]
     simp only [List.getElem_cons_succ, List.getElem_cons_zero]
     rw [ChainData, eR]
     refine ⟨?_, ?_, chainData_squeezesMap S.ringSt vsSq2 (fun _ ↦ rfl) 16 fun k hk ↦ ?_⟩
@@ -403,6 +432,16 @@ theorem vs_chainsData (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs 
           rw [hK (M3 k hk') g0, S.kw_five ⟨g1, g2, g3, g4, g5, g6, g7⟩]
           simp only [kw5, g8, g9, g10, g11, g12, g13, g14, g15, g16, ↓reduceIte]
   | k + 3, hk => exact absurd hk (by simp)
+
+/-- **The honest valuation writes the sponge's data words**: its seed is the seed state, and each chain's
+permutations write their outputs' challenge and second cells. -/
+theorem vs_chainsData (hbl : bytecode.length = 2 ^ 23) (b sqE outE : ℕ) {outs : List (List E × Main.Layout)}
+    {rd : Reader} (hB : Main.MemL rd (bufL b (vsSizes) S.ownW))
+    (h11 : (outs.getD 11 ([], [])).1.getD 1 0 = ptr (S.cK (bases b (vsSizes))) * gen ^ S.xsKk.length) :
+    vsSeed (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) = S.vsS 0 ∧
+      ChainsData (vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) S.vsS vsChains :=
+  let h := S.vs_chainsDataE hbl b sqE outE hB h11
+  ⟨h.1, h.2.1⟩
 
 end ChildSegs
 

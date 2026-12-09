@@ -175,6 +175,41 @@ where
     | .ret _, h => h
     | .match_ .., h => h
 
+/-- The callees a statement's frame may enter. -/
+def stmtCallees : Stmt → List FnId
+  | .call f _ _ | .callIf _ f _ => [f]
+  | .dispatch _ fs _ _ => fs
+  | .ite _ z n => (z ++ n).flatMap fun
+      | .call f _ _ | .callIf _ f _ => [f]
+      | .dispatch _ fs _ _ => fs
+      | _ => []
+  | _ => []
+
+/-- **`vsh_mono` on the statement's callees.** -/
+theorem vsh_mono_on {C C' : CallRel} {rd : Reader} {σ : Val} :
+    ∀ {s : Stmt}, (∀ g ∈ stmtCallees s, ∀ a r, C g a r → C' g a r) → VSH C rd σ s → VSH C' rd σ s
+  | .atom _, _, h => h
+  | .call .., hC, h => hC _ (by simp [stmtCallees]) _ _ h
+  | .callIf .., hC, h => ⟨h.1, fun hc ↦ hC _ (by simp [stmtCallees]) _ _ (h.2 hc)⟩
+  | .dispatch .., hC, h => let ⟨j, hj, hx, hc⟩ := h; ⟨j, hj, hx, hC _ (by simp [stmtCallees]) _ _ hc⟩
+  | .ite c z n, hC, h => ⟨h.1, fun hc t ht ↦ arm hC (List.mem_append_left _ ht) (h.2.1 hc t ht),
+      fun hc t ht ↦ arm hC (List.mem_append_right _ ht) (h.2.2 hc t ht)⟩
+  | .ret _, _, h => h
+  | .match_ .., _, h => h
+where
+  arm {C C' : CallRel} {rd : Reader} {σ : Val} {c : V} {z n : List Stmt} {t : Stmt}
+      (hC : ∀ g ∈ stmtCallees (.ite c z n), ∀ a r, C g a r → C' g a r) (ht : t ∈ z ++ n) :
+      SHolds C rd σ t → SHolds C' rd σ t := by
+    intro h
+    cases t with
+    | atom _ => exact h
+    | call f a r => exact hC f (List.mem_flatMap.mpr ⟨_, ht, by simp⟩) _ _ h
+    | callIf c' f a => exact ⟨h.1, fun hc ↦ hC f (List.mem_flatMap.mpr ⟨_, ht, by simp⟩) _ _ (h.2 hc)⟩
+    | dispatch x fs a r =>
+      obtain ⟨j, hj, hx, hc⟩ := h
+      exact ⟨j, hj, hx, hC _ (List.mem_flatMap.mpr ⟨_, ht, by simp⟩) _ _ hc⟩
+    | _ => exact h
+
 /-- The callee an entered frame is, its arguments' and returns' words under `σ`, on the layout
 `L`. -/
 noncomputable def kidOf (σ : Val) (L : Layout) (c : Call) : Kid :=
@@ -329,13 +364,11 @@ where
 
 /-- **The honest valuation satisfies the body** on a memory where it satisfies every statement:
 its parameters are the arguments, its dispatches name callees, and the body's relation holds. -/
-theorem FlatFn.holds (F : FlatFn) {rd : Reader} {w : ℕ → E} {args rets : List E} {R : ℕ → Prop}
-    (hl : args.length = F.k) (hv : ∀ s ∈ F.pre, VSH (coreProgram.RelIn rd R) rd (F.σ rd w args) s)
+theorem FlatFn.holdsRel (F : FlatFn) {rd : Reader} {w : ℕ → E} {args rets : List E}
+    (hl : args.length = F.k) (hvR : ∀ s ∈ F.pre, VSH (coreProgram.Rel rd) rd (F.σ rd w args) s)
     (hrt : F.rets.map (F.σ rd w args) = rets) :
     F.fn.params.map (F.σ rd w args) = args ∧ (∀ s ∈ F.pre, DispOk (F.σ rd w args) s) ∧
       Stmt.HoldsList (coreProgram.Rel rd) rd (F.σ rd w args) F.fn.body False (fun r => r = rets) := by
-  have hvR : ∀ s ∈ F.pre, VSH (coreProgram.Rel rd) rd (F.σ rd w args) s := fun s hs ↦
-    vsh_mono (fun _ _ _ h ↦ Program.RelIn.rel h) (hv s hs)
   refine ⟨by rw [F.hp, List.map_map]; exact F.params hl, fun s hs ↦ ?_, ?_⟩
   · have hok := List.all_eq_true.mp F.hcall s hs
     cases s with
@@ -346,6 +379,15 @@ theorem FlatFn.holds (F : FlatFn) {rd : Reader} {w : ℕ → E} {args rets : Lis
     | _ => exact True.intro
   · rw [F.hb, holdsList_append]
     exact holdsList_of_vsh F.pre F.hiteOk hvR hrt
+
+/-- **The honest valuation satisfies the body** on a memory where it satisfies every statement, its calls'
+relations loading from `R`. -/
+theorem FlatFn.holds (F : FlatFn) {rd : Reader} {w : ℕ → E} {args rets : List E} {R : ℕ → Prop}
+    (hl : args.length = F.k) (hv : ∀ s ∈ F.pre, VSH (coreProgram.RelIn rd R) rd (F.σ rd w args) s)
+    (hrt : F.rets.map (F.σ rd w args) = rets) :
+    F.fn.params.map (F.σ rd w args) = args ∧ (∀ s ∈ F.pre, DispOk (F.σ rd w args) s) ∧
+      Stmt.HoldsList (coreProgram.Rel rd) rd (F.σ rd w args) F.fn.body False (fun r => r = rets) :=
+  F.holdsRel hl (fun s hs ↦ vsh_mono (fun _ _ _ h ↦ Program.RelIn.rel h) (hv s hs)) hrt
 
 /-- The walk's loads, inside listed buffers of `L ++ L'`, read inside `L` or `L'`. -/
 theorem FlatFn.loads_in (F : FlatFn) {σ : Val} {bufs : List (E × ℕ)} {L L' : Layout}
@@ -371,19 +413,20 @@ theorem kidOf_memL {σ : Val} {L L' : Layout} {cs : List Call} {k : Kid} {rd : R
 
 /-- **A flat function's calls are the same on every memory** holding a layout `L fp` that its loads
 stay inside: one valuation `σS fp`, the honest one on some such memory, gives every call's
-arguments and returns on each, and each entered call's relation holds at them on each. -/
-theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.length = F.k)
-    (L : ℕ → Layout) (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
+arguments and returns on each, and each entered call's relation, loading from the region `Rk fp g` of its callee `g`,
+holds at them on each. -/
+theorem FlatFn.fixCallsK (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.length = F.k)
+    (L : ℕ → Layout) (Rk : ℕ → FnId → ℕ → Prop) (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
     (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧ ∀ i < q.2, RegionL (L fp) (b + i))
     (hrun : ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      (∀ s ∈ F.pre, VSH (coreProgram.RelIn rd (RegionL (L fp))) rd (F.σ rd (w fp) args) s) ∧
+      (∀ s ∈ F.pre, VSH (fun g => coreProgram.RelIn rd (Rk fp g) g) rd (F.σ rd (w fp) args) s) ∧
       LoadsInBuf (F.σ rd (w fp) args) (bufs fp) F.evL) :
     ∃ σS : ℕ → Val, ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
       flatCalls F.pre (F.σ rd (w fp) args) = flatCalls F.pre (σS fp) ∧
       (∀ c ∈ flatCalls F.pre (σS fp), ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS fp v) ∧
       ∀ c ∈ flatCalls F.pre (σS fp), c.taken = true → c.f ∈ F.kids ∧
         ∀ rd', LowDef κ rd' → MemL rd' (L fp) →
-          coreProgram.RelIn rd' (RegionL (L fp)) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)) := by
+          coreProgram.RelIn rd' (Rk fp c.f) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)) := by
   classical
   -- one memory holding the layout, where there is one
   obtain ⟨rdS, hS⟩ : ∃ rdS : ℕ → Reader, ∀ fp, (∃ rd, LowDef κ rd ∧ MemL rd (L fp)) →
@@ -444,7 +487,7 @@ theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.lengt
     subst hst
     simp only [Main.mkCall]
     refine ⟨by simpa [callOk] using hok, fun rd hlow hL ↦ ?_⟩
-    have h : coreProgram.RelIn rd (RegionL (L fp)) f (a.map (F.σ rd (w fp) args))
+    have h : coreProgram.RelIn rd (Rk fp f) f (a.map (F.σ rd (w fp) args))
         (r.map (F.σ rd (w fp) args)) := (hrun fp rd hlow hL).1 _ hs
     rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv]),
       hmap rd hlow hL _ hs rfl r (fun v hv ↦ by simp [Stmt.vals, hv])] at h
@@ -454,7 +497,7 @@ theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.lengt
     simp only [Main.mkCall, decide_eq_true_eq, List.map_nil] at ht ⊢
     refine ⟨by simpa [callOk] using hok, fun rd hlow hL ↦ ?_⟩
     have h : IsInK (F.σ rd (w fp) args cnd) ∧ (F.σ rd (w fp) args cnd ≠ 0 →
-        coreProgram.RelIn rd (RegionL (L fp)) f (a.map (F.σ rd (w fp) args)) []) :=
+        coreProgram.RelIn rd (Rk fp f) f (a.map (F.σ rd (w fp) args)) []) :=
       (hrun fp rd hlow hL).1 _ hs
     have h2 := h.2 (by rw [hag rd hlow hL _ hs rfl cnd (by simp [Stmt.vals])]; exact ht)
     rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv])] at h2
@@ -468,7 +511,7 @@ theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.lengt
     refine ⟨by simpa using hok.1 _ (List.getElem_mem hj), fun rd hlow hL ↦ ?_⟩
     obtain ⟨j', hj', hxj', h⟩ := ((hrun fp rd hlow hL).1 _ hs :
       ∃ (j' : ℕ) (h : j' < fs'.length), F.σ rd (w fp) args x = ofK (addressOfIndex j') ∧
-        coreProgram.RelIn rd (RegionL (L fp)) fs'[j'] (a.map (F.σ rd (w fp) args))
+        coreProgram.RelIn rd (Rk fp fs'[j']) fs'[j'] (a.map (F.σ rd (w fp) args))
           (r.map (F.σ rd (w fp) args)))
     have hjj : j' = j := by
       have := congrArg logG (hxj'.symm.trans ((hag rd hlow hL _ hs rfl x (by simp [Stmt.vals])).trans hxj))
@@ -477,6 +520,22 @@ theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.lengt
     rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv]),
       hmap rd hlow hL _ hs rfl r (fun v hv ↦ by simp [Stmt.vals, hv])] at h
   | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
+
+
+/-- **`FlatFn.fixCallsK`, every callee loading from the layout.** -/
+theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.length = F.k)
+    (L : ℕ → Layout) (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
+    (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧ ∀ i < q.2, RegionL (L fp) (b + i))
+    (hrun : ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
+      (∀ s ∈ F.pre, VSH (coreProgram.RelIn rd (RegionL (L fp))) rd (F.σ rd (w fp) args) s) ∧
+      LoadsInBuf (F.σ rd (w fp) args) (bufs fp) F.evL) :
+    ∃ σS : ℕ → Val, ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
+      flatCalls F.pre (F.σ rd (w fp) args) = flatCalls F.pre (σS fp) ∧
+      (∀ c ∈ flatCalls F.pre (σS fp), ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS fp v) ∧
+      ∀ c ∈ flatCalls F.pre (σS fp), c.taken = true → c.f ∈ F.kids ∧
+        ∀ rd', LowDef κ rd' → MemL rd' (L fp) →
+          coreProgram.RelIn rd' (RegionL (L fp)) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)) :=
+  F.fixCallsK hl L (fun fp _ => RegionL (L fp)) w bufs hbufs hrun
 
 end
 end LeanVM.Guest.B1.Tables

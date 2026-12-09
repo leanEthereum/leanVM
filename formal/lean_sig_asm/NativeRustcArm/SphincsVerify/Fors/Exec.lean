@@ -1,22 +1,16 @@
 module
 
-public import Elf.Arm.Sym
-public import NativeRustcArm.Code.Sphincs.SphincsVerify
+public import NativeRustcArm.SphincsVerify.Fors.Wrap
 public meta import NativeRustcArm.Code.Sphincs.SphincsVerify
 
 /-!
-# The FORS region's blocks, run by the symbolic executor
+# The FORS trees' blocks, run by the symbolic executor
 
-The symbolic states the FORS proof starts blocks from and the executor's results (`run_*`). Most
-blocks run in the frame (region 0, SP its base, `frameS`), with X29, the hashers' buffers (X26,
-X22) and `136` (X28) known (`kept`); where the proof knows a hasher's `buf_len`, the start state
-holds it as a literal write, so the executor folds the update loops' branches. Blocks that follow
-one another without a call run on (`after`).
-
-`b58` (a node's head) loads the two children through `csel`ed addresses (the current node's copy or
-the path's node): it runs in five pieces, the two `ldp`s each in an environment whose one region
-is the 16 bytes the address register points to (`ldS`). `b84` stores the tree's root at
-`20064 + 16 c`: its `stp` runs alone likewise.
+The symbolic states the trees' blocks start from (`fE`, the same as `fS`) and the executor's
+results (`run_*`). Where the proof knows a hasher's `buf_len`, the start state holds it as a
+literal word (`litE`), so the executor folds the update loops' branches. `b52` (a level's head)
+loads the two children through selected addresses: it runs in seven pieces, the loads each in an
+environment of the 18 bytes the address points to (`ldE`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Fors
@@ -25,135 +19,78 @@ open NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 
 @[expose] public section
 
-/-- The state `exec ds S` ends in (`S` where it fails). -/
-def after (ds : List Directive) (S : SState) : SState :=
-  match exec ds S with
-  | some (S', _) => S'
-  | none => S
+def fE (k : List (XReg × Sym)) (bs : List (Sym × Nat) := []) (ws : List Write := []) : SState :=
+  { init [(25776, true)] (.ptr 0 0) ((.X29, .ptr 0 25680) :: k) [] bs with mem := ws }
 
-theorem exec_after {ds ds' : List Directive} {S S₁ : SState} {x : Exit}
-    (h : exec ds S = some (S₁, x)) {r : Option (SState × Exit)} (h' : exec ds' (after ds S) = r) :
-    exec ds' S₁ = r := by
-  rw [after, h] at h'
-  exact h'
 
-/-- The registers FORS keeps: X29 the saved registers, the hashers' buffers, `136`. -/
-def kept : List (XReg × Sym) :=
-  [(.X29, .ptr 0 21520), (.X26, .ptr 0 8840), (.X22, .ptr 0 19208), (.X28, .lit 136)]
+/-- A literal 64-bit word in the frame (`litW`). -/
+def litE (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 
-/-- The frame (region 0), SP its base, the registers `k` and `kept`, the bounds `bs`. -/
-def frameS (k : List (XReg × Sym)) (bs : List (Sym × Nat) := []) : SState :=
-  init [(21616, true)] (.ptr 0 0) (k ++ kept) [] bs
+def ldE (x : XReg) : SState := init [(18, false)] .sp [(x, .ptr 0 0)]
 
-/-- A literal 64-bit word in the frame. -/
-def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
+def b52a : List Directive := b52.take 22
+def b52b : List Directive := (b52.drop 22).take 2
+def b52c : List Directive := (b52.drop 24).take 4
+def b52d : List Directive := (b52.drop 28).take 1
+def b52e : List Directive := (b52.drop 29).take 1
+def b52f : List Directive := (b52.drop 30).take 1
+def b52g : List Directive := b52.drop 31
 
-/-- The 16 bytes register `x` points to, region 0. -/
-def ldS (x : XReg) : SState := init [(16, false)] .sp [(x, .ptr 0 0)]
+def sP1 : SState := fE [(.X13, .ptr 0 16064)]
+def sP3 : SState := fE [(.X13, .ptr 0 16064)]
+def sP7 : SState := fE [(.X13, .ptr 0 16064)]
+def s53 : SState := fE [(.X20, .ptr 0 10720)] [] [litE 10856 0]
+def s58 : SState := fE [(.X25, .lit 136), (.X23, .lit 18), (.X26, .lit 22), (.X21, .ptr 0 16064)]
+def s59 : SState := fE [(.X1, .lit 40), (.X23, .lit 18)]
+def s60 : SState := fE [(.X20, .ptr 0 10720), (.X23, .lit 18), (.X21, .ptr 0 16064), (.X22, .lit 22)]
+def s61 : SState := fE [(.X22, .lit 22)] [] [litE 10856 18]
+def s57 : SState := fE [(.X26, .lit 22), (.X22, .lit 22), (.X21, .ptr 0 16064)]
+def s66 : SState := fE [(.X25, .lit 136), (.X23, .lit 40), (.X26, .lit 36), (.X21, .ptr 0 18656)]
+def s67 : SState := fE [(.X1, .lit 76), (.X23, .lit 40)]
+def s68 : SState := fE [(.X20, .ptr 0 10720), (.X23, .lit 40), (.X21, .ptr 0 18656), (.X22, .lit 36)]
+def s69 : SState := fE [(.X22, .lit 36)] [] [litE 10856 40]
+def s65 : SState := fE [(.X26, .lit 36), (.X22, .lit 36), (.X21, .ptr 0 18656)]
+def s73 : SState := fE [(.X23, .lit 76)]
+def s74 : SState := fE [(.X20, .ptr 0 10720), (.X23, .lit 76)]
+def s75 : SState := fE [(.X23, .lit 76)]
+def s46 : SState := fE [(.X24, .ptr 0 23848), (.X21, .ptr 0 22544), (.X9, .lit 198), (.X10, .ptr 0 92), (.X11, .lit 3)] [(.reg .X28, 28)]
 
-/-- `0x03000000`: the type `FORS_TREE`'s word. -/
-def typeW : Nat := 50331648
-
-/-! ## The states -/
-
-/-- At `b50`: the leaves' copy, hasher A, the hashes' scratch. -/
-def s50 : SState :=
-  init [(21616, true)] (.ptr 0 0)
-    [(.X29, .ptr 0 21520), (.X24, .ptr 0 17992), (.X20, .ptr 0 8640), (.X23, .ptr 0 15936)]
-
-/-- At `b51` (a tree's head): X19 the tree (below 24), the leaves, the signature, `176`. -/
-def s51 : SState :=
-  frameS [(.X24, .ptr 0 17992), (.X9, .ptr 0 484), (.X8, .lit 176), (.X23, .ptr 0 15936),
-    (.X10, .lit typeW)] [(.reg .X19, 24)]
-
-/-- After a call: the frame only. -/
-def s0 : SState := frameS []
-
-/-- `b58`'s third piece: X11 and X0 as the first left them. -/
-def s58c : SState := frameS [(.X11, .ptr 0 12288), (.X0, .ptr 0 8192)]
-
-/-- `b58`'s last piece. -/
-def s58e : SState := frameS [(.X11, .ptr 0 14912)]
-
-/-- After `memset` of hasher A: its `buf_len` zero. -/
-def s59 : SState := { frameS [] with mem := [litW 8976 0] }
-
-/-- After the address's `memcpy`: X23, X24, X20 the loop's, `buf_len` 16. -/
-def s67 : SState :=
-  { frameS [(.X23, .ptr 0 15936), (.X24, .lit 32), (.X20, .lit 32)] with mem := [litW 8976 16] }
-
-/-- After the clone: hasher B's `buf_len` 48. -/
-def s71 : SState := { frameS [] with mem := [litW 19344 48] }
-
-/-- After the children's `memcpy`: X23, X24, X20 the loop's, B's `buf_len` 48. -/
-def s76 : SState :=
-  { frameS [(.X23, .ptr 0 14912), (.X24, .lit 32), (.X20, .lit 32)] with mem := [litW 19344 48] }
-
-/-- After the state's copy, and after the buffer's: X25 B's `buf_len`, 80. -/
-def s80 : SState := frameS [(.X25, .lit 80)]
-
-/-- `b84`'s last piece: the flags as the first piece left them. -/
-def s84c : SState := frameS []
-
-/-! ## The pieces of `b58` and `b84` -/
-
-/-- `b58` up to the first `ldp`. -/
-def b58a : List Directive := b58.take 18
-/-- The first `ldp` (the left child). -/
-def b58b : List Directive := (b58.drop 18).take 1
-/-- Up to the second `ldp`. -/
-def b58c : List Directive := (b58.drop 19).take 5
-/-- The second `ldp` (the right child). -/
-def b58d : List Directive := (b58.drop 24).take 1
-/-- The rest, to `bl memset`. -/
-def b58e : List Directive := b58.drop 25
-
-/-- `b84` up to the `stp` of the root. -/
-def b84a : List Directive := b84.take 8
-/-- The `stp`. -/
-def b84b : List Directive := (b84.drop 8).take 1
-/-- The rest, to the branch back. -/
-def b84c : List Directive := b84.drop 9
 
 end
 
--- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
+-- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
-sym_block run_b50 := exec b50 s50
-sym_block run_b51 := exec b51 s51
-sym_block run_b52 := exec b52 s0
-sym_block run_b53 := exec b53 s0
-sym_block run_b54 := exec b54 s0
-sym_block run_b55 := exec b55 s0
-sym_block run_b56 := exec b56 s0
-sym_block run_b57 := exec b57 s0
-sym_block run_b58a := exec b58a s0
-sym_block run_b58b := exec b58b (ldS .X8)
-sym_block run_b58c := exec b58c s58c
-sym_block run_b58d := exec b58d (ldS .X10)
-sym_block run_b58e := exec b58e s58e
+sym_block run_b46 := exec b46 s46
+sym_block run_b47 := exec b47 (fE [])
+sym_block run_b48 := exec b48 (fE [])
+sym_block run_b49 := exec b49 (fE [])
+sym_block run_b50 := exec b50 (fE [])
+sym_block run_b51 := exec b51 (fE [])
+sym_block run_b52a := exec b52a sP1
+sym_block run_b52b := exec b52b (ldE .X9)
+sym_block run_b52c := exec b52c sP3
+sym_block run_b52d := exec b52d (ldE .X8)
+sym_block run_b52e := exec b52e (fE [])
+sym_block run_b52f := exec b52f (ldE .X8)
+sym_block run_b52g := exec b52g sP7
+sym_block run_b53 := exec b53 s53
+sym_block run_b56 := exec b56 (fE [])
+sym_block run_b58 := exec b58 s58
 sym_block run_b59 := exec b59 s59
-sym_block run_b62 := exec b62 (after b59 s59)
-sym_block run_b64 := exec b64 (after b62 (after b59 s59))
-sym_block run_b65 := exec b65 (after b64 (after b62 (after b59 s59)))
-sym_block run_b66 := exec b66 (after b65 (after b64 (after b62 (after b59 s59))))
+sym_block run_b60 := exec b60 s60
+sym_block run_b61 := exec b61 s61
+sym_block run_b57 := exec b57 s57
+sym_block run_b64 := exec b64 (fE [])
+sym_block run_b66 := exec b66 s66
 sym_block run_b67 := exec b67 s67
-sym_block run_b63 := exec b63 (after b67 s67)
-sym_block run_b70 := exec b70 (after b63 (after b67 s67))
-sym_block run_b71 := exec b71 s71
-sym_block run_b73 := exec b73 (after b71 s71)
-sym_block run_b74 := exec b74 (after b73 (after b71 s71))
-sym_block run_b75 := exec b75 (after b74 (after b73 (after b71 s71)))
-sym_block run_b76 := exec b76 s76
-sym_block run_b72 := exec b72 (after b76 s76)
-sym_block run_b79 := exec b79 (after b72 (after b76 s76))
-sym_block run_b80 := exec b80 s80
-sym_block run_b81 := exec b81 (after b80 s80)
-sym_block run_b82 := exec b82 s80
-sym_block run_b83 := exec b83 s0
-sym_block run_b84a := exec b84a s0
-sym_block run_b84b := exec b84b (ldS .X8)
-sym_block run_b84c := exec b84c s84c
+sym_block run_b68 := exec b68 s68
+sym_block run_b69 := exec b69 s69
+sym_block run_b65 := exec b65 s65
+sym_block run_b72 := exec b72 (fE [])
+sym_block run_b73 := exec b73 s73
+sym_block run_b74 := exec b74 s74
+sym_block run_b75 := exec b75 s75
+sym_block run_b76 := exec b76 (fE [])
 
 end NativeRustcArm.SphincsVerifyProof.Fors

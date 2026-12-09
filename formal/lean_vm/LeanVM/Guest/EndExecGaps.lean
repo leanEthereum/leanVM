@@ -24,7 +24,7 @@ open scoped ENNReal
 @[expose] public section
 
 /-- **Every node within the budget has a reference run** (`Ref.Ok`): its run on the honest memory valid with its
-`KECCAK` table, and its token map. Assumed by the executor's completeness until its construction is proved. -/
+`KECCAK` table, and its token map (`refRunExists`, `CoreMode/Fam/RefRun.lean`). -/
 def RefRunExists : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
@@ -42,7 +42,7 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   /-- The children's loop, `main_loop2` and `main_loop3` complete by trees exact on the memory
   (the exactness track: `Budget.mainExactHyp_of_l5`, the children's loop's E form). -/
   mainExact : Budget.MainExactHyp
-  /-- Every node within the budget has a reference run (`RefRunExists`): assumed until proved. -/
+  /-- Every node within the budget has a reference run (`RefRunExists`, proved by `refRunExists`). -/
   refRun : RefRunExists
   /-- Each allocation hint's needs once its inputs are written, after the pc's hints before it: a
   reservation at the bump pointer, below `maxCells`, of the size the tree allocates there (the

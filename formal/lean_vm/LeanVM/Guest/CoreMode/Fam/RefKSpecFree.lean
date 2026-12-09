@@ -99,7 +99,7 @@ theorem keccakExactAtF_of_not_free {f : FnId} (hf : f ∉ freeFns) (h : KeccakEx
 
 /-- **`KNode` of a function outside `freeFns`** from a node lemma concluding `KeccakExactAt`, as `KNode.of_data`. -/
 theorem KNode.of_exactAt {f : FnId} {sp : V → KeccakState} (hf : f ∉ freeFns) (D : Val → Prop) (hD : D σ)
-    (hc : ∀ σ', (∀ v, tk f v = false → σ' v = σ v) → D σ → D σ')
+    (hc : ∀ σ', (∀ v, tk f v = false → v ∉ coreProgram.temps f → σ' v = σ v) → D σ → D σ')
     (hn : ∀ σ' (rdm rd : Reader) (fn : Fn) (es : List Ev) (vs : List V), coreProgram.find? f = some fn →
       walk σ' fn.body = .ret es vs → (∀ e ∈ es, e.Holds rdm σ') → D σ' →
       (∀ p, tk f p = true → (p ∈ fn.params ∨ ∃ e ∈ es, p ∈ e.uses) → rd.TokenOf (σ' p) (sp p)) →

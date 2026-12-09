@@ -672,7 +672,7 @@ theorem aggregate_claims_completeAtTBRK (fs : FnId → ℕ) (cert : FnId → V �
         rwa [logG_gen_pow (by omega)] at this)
     (fun t => KeccakTokFn (bsTok (aggN cs h.lambdaGrindNonce)) t fn_idx% «batch_sumcheck__L23»)
     fun b0 Lk hM => agg_bsK hcl hrl hM fun rd t hn hv hb => hbs rd t _ _ hn hv hb).monoV le_rfl
-    fun _ _ _ hv h => ⟨h.1, aggTok_of h.2 hv⟩
+    fun _ _ _ hv h => ⟨h.1, aggTok_of (nodeHonest_mono h.2 fun _ hq => hq.1) hv⟩
 
 end
 end LeanVM.Guest.B1.Main

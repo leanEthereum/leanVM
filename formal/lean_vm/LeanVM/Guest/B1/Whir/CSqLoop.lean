@@ -23,7 +23,8 @@ and `t'` after it, some valuation of the iteration's parameters `X, N, sqz, quer
 the body before its tail's `callIf` hold (every call unconstrained), the row at `sqz·X`, the
 decoder called on any challenge `ch` and the records' pointer `queries·X^(128/d)`, and the tail
 on `X·g`, its guard `X·g + N`.
-`sqIterC'_holds`: it holds at every level row whose power digits read `128/d`.
+`sqIterC'_holds`: it holds at every level row whose power digits read `128/d`; `SqIterCD'`, `sqIterCD'_holds`:
+the same with the squeeze's second cell any given word (the permutation's, for its `KECCAK` to be exact).
 
 * `powVals`, `powRes`, `powSteps_ok`: the square-and-multiply steps at their values.
 * `sqTab`: the iteration's values, segment by segment.
@@ -105,24 +106,39 @@ theorem powSteps_ok (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ) (a : E) (σ :
 /-! ## The iteration's values -/
 
 /-- The iteration's values from `row`: the row `sqz·X`, its token `t`, the message's constants, the
-squeeze's challenge `ch`, its second cell (zero) and token `t'`. -/
-def sqHead (X sqz t ch t' : E) : List E :=
-  [sqz * X, t, word 1 0, word 0 0, word 0 0, ch, 0, t']
+squeeze's challenge `ch`, its second cell `d1` and token `t'`. -/
+def sqHead (X sqz t ch d1 t' : E) : List E :=
+  [sqz * X, t, word 1 0, word 0 0, word 0 0, ch, d1, t']
 
 theorem sqLoopE_eq (lv : OsLv) : sqLoopE lv = 13 + powLen (osPowDigits (128 / lv.depth)) := rfl
 
 /-- **The iteration's values**, segment by segment: the parameters, the head, the powers, the
 records' pointer, the tail. -/
-def sqTab (lv : OsLv) (X N sqz queries tabs t ch t' : E) (i : ℕ) : E :=
+def sqTab (lv : OsLv) (X N sqz queries tabs t ch d1 t' : E) (i : ℕ) : E :=
   if i < 5 then [X, N, sqz, queries, tabs].getD i 0
-  else if i < 13 then (sqHead X sqz t ch t').getD (i - 5) 0
+  else if i < 13 then (sqHead X sqz t ch d1 t').getD (i - 5) 0
   else if i < sqLoopE lv then powVals X (osPowDigits (128 / lv.depth)) X 13 i
   else if i = sqLoopE lv then queries * powRes X (osPowDigits (128 / lv.depth)) X
   else [gw 1, X * gw 1, X * gw 1 + N, gw 1, X * gw 1].getD (i - (sqLoopE lv + 1)) 0
 
 /-- The iteration's valuation. -/
-def sqVal (lv : OsLv) (X N sqz queries tabs t ch t' : E) : Val :=
-  fun v ↦ sqTab lv X N sqz queries tabs t ch t' v.idx
+def sqVal (lv : OsLv) (X N sqz queries tabs t ch d1 t' : E) : Val :=
+  fun v ↦ sqTab lv X N sqz queries tabs t ch d1 t' v.idx
+
+/-- **One iteration of the squeeze loop, honestly, its second cell given** (`SqIterC'` with the
+squeeze's second cell any word `d1`). -/
+def SqIterCD' (lv : OsLv) : Prop :=
+  ∀ (rd : Reader), rd.free = true → ∀ (X N sqz queries tabs t t' ch d1 : E),
+    LoadHolds rd (sqz * X) 0 t → LoadHolds rd (sqz * X) 1 t' →
+    ∃ σ : Val, (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧
+      AllOk (fun _ _ _ ↦ True) rd σ (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ∧
+      σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ∧
+      ([.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqLoopE lv),
+          .n (valf% «level_positions» «_loop0» "tabs")] : List V).map σ =
+        [ch, queries * X ^ (128 / lv.depth), tabs] ∧
+      σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
+      (.n (sqLoopE lv + 1 + 4) :: (List.range (5 - 1)).map fun i ↦ V.n (i + 1)).map σ =
+        [X * gen, N, sqz, queries, tabs] ∧ σ (.n 11) = d1
 
 /-- **One iteration of the squeeze loop, honestly** (`SqIterC`, `Place/SqAt`, with its
 `sqDecArgs`, `sqTailArgs` written out): on a free reader, at a row holding the tokens `t`, `t'`, the
@@ -142,12 +158,12 @@ def SqIterC' (lv : OsLv) : Prop :=
 
 theorem sqLoopE_ge (lv : OsLv) : 13 ≤ sqLoopE lv := by unfold sqLoopE; omega
 
-/-- **The squeeze loop's iteration holds at its values**, at a row whose power digits read
-`128/d`. -/
-theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth) :
-    SqIterC' lv := by
-  intro rd hf X N sqz queries tabs t t' ch hrow hnext
-  set σ := sqVal lv X N sqz queries tabs t ch t' with hσ
+/-- **The squeeze loop's iteration holds at its values**, its second cell any word, at a row whose power
+digits read `128/d`. -/
+theorem sqIterCD'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth) :
+    SqIterCD' lv := by
+  intro rd hf X N sqz queries tabs t t' ch d1 hrow hnext
+  set σ := sqVal lv X N sqz queries tabs t ch d1 t' with hσ
   have hK := sqLoopE_ge lv
   have hK1 := sqLoopE_eq lv
   -- reading the segments
@@ -158,7 +174,7 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth
   have h2 : σ (.n 2) = sqz := by simpa using vp 2 (by omega)
   have h3 : σ (.n 3) = queries := by simpa using vp 3 (by omega)
   have h4 : σ (.n 4) = tabs := by simpa using vp 4 (by omega)
-  have vh : ∀ i, 5 ≤ i → i < 13 → σ (.n i) = (sqHead X sqz t ch t').getD (i - 5) 0 := fun i h1 h2 ↦ by
+  have vh : ∀ i, 5 ≤ i → i < 13 → σ (.n i) = (sqHead X sqz t ch d1 t').getD (i - 5) 0 := fun i h1 h2 ↦ by
     simp [σ, sqVal, sqTab, show ¬ i < 5 by omega, h2]
   have vw : ∀ i, 13 ≤ i → i < sqLoopE lv → σ (.n i) = powVals X (osPowDigits (128 / lv.depth)) X 13 i :=
     fun i h1 h2 ↦ by
@@ -184,7 +200,7 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth
     rw [show powRes X (osPowDigits (128 / lv.depth)) X = powRes X (osPowDigits (128 / lv.depth)) (X ^ 1)
       by rw [pow_one], powRes_eq, hpw]
   have hg1 : gw 1 = gen := by rw [gw_eq (by decide), pow_one]
-  refine ⟨σ, ?_, ?_, h5, ?_, ?_, ?_⟩
+  refine ⟨σ, ?_, ?_, h5, ?_, ?_, ?_, by rw [vh 11 (by omega) (by omega)]; rfl⟩
   · simp [osParams, List.range_succ, h0, h1, h2, h3, h4]
   · rw [allOk_append]
     refine ⟨?_, ?_⟩
@@ -216,6 +232,13 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth
   · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
       List.cons_append, List.cons.injEq, and_true]
     exact ⟨by rw [t4, hg1], h1, h2, h3, h4⟩
+
+/-- **The squeeze loop's iteration holds at its values**, at a row whose power digits read
+`128/d`. -/
+theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth) :
+    SqIterC' lv := fun rd hf X N sqz queries tabs t t' ch hrow hnext ↦
+  let ⟨σ, h1, h2, h3, h4, h5, h6, _⟩ := sqIterCD'_holds lv hpw rd hf X N sqz queries tabs t t' ch 0 hrow hnext
+  ⟨σ, h1, h2, h3, h4, h5, h6⟩
 
 end
 end LeanVM.Guest.B1.Whir

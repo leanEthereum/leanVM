@@ -178,28 +178,16 @@ theorem extra_consistent : Consistent (extraWrites P fs H hdr T ex) := by
   obtain rfl := hE.inj f p hp p' hp' (by omega)
   rfl
 
-/-- **The honest memory extended by the heap hints' words and the hint-only cells' words**: with
-every heap hint word in the tree's data or a header word and the hint-only cells fresh, the
-temporaries re-chosen, the tree is `HonestAt` and `HonestX` with the hints' words read off `M` and
-the hint-only cells' words, each hint word a word of `M`, and its heap hint words the tree's. -/
-theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.block fs P.loop)) :
-    ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
-        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets ∧
-      HonestX P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))
-        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets
-        (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex) ∧
-      hintWords P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)) ⊆ hintWords P fs H hdr T ∧
-      ∀ a ∈ hintWords P fs H hdr T, ∃ w, M.read a = some w := by
+/-- **The extension's words are consistent and agree with the fixed words.** -/
+theorem honestX_words (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.block fs P.loop)) :
+    Consistent (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex) ∧
+      ∀ x w w', FixedW P fs cert H C hdr T x w →
+        (x, w') ∈ readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex → w = w' := by
   have hA : ∀ a ∈ hintWords P fs H hdr T, ∃ i, a = addressOfIndex i ∧
       (T.Data P fs cert (0, T.block fs P.loop) i ∨ i < 2) := by
     intro a ha
     obtain ⟨I, hI, haI⟩ := List.mem_flatMap.mp ha
     exact hints_insts T _ _ hdr hhint I hI a haI
-  have hlt : ∀ a ∈ hintWords P fs H hdr T, ∃ i, a = addressOfIndex i ∧ i < T.total fs := by
-    intro a ha
-    obtain ⟨i, rfl, hd | hd⟩ := hA a ha
-    · exact ⟨i, rfl, h.data_lt hd⟩
-    · have := h.two_le_total; exact ⟨i, rfl, by omega⟩
   -- the reader's words miss the hint-only cells
   have hRE : ∀ a ∈ readerWrites M.read (hintWords P fs H hdr T), ∀ b ∈ extraWrites P fs H hdr T ex,
       a.1 ≠ b.1 := by
@@ -210,23 +198,56 @@ theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.bloc
     exact extra_not_data h hE hI hIt hp hd hab
   have hcons : Consistent (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex) :=
     (readerWrites_consistent _ _).append (extra_consistent h hE) fun a ha b hb hab ↦ absurd hab (hRE a ha b hb)
-  obtain ⟨ν, hν, hY⟩ := honestAt_retempW h
+  refine ⟨hcons, fun x w w' hw hw' => ?_⟩
+  rcases List.mem_append.mp hw' with hw' | hw'
+  · obtain ⟨a, ha, he⟩ := List.mem_map.mp hw'
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    obtain ⟨i, rfl, hd⟩ := hA a ha
+    rw [h.fixed_read_at hd hw]; rfl
+  · obtain ⟨I, hI, f, σ, bufs, kids, hIt, p, hp, he⟩ := mem_extraWrites hw'
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, -⟩ := he
+    rcases hw with ⟨J, hJ, q, hq, hx, -, -⟩ | ⟨J, hJ, ⟨g, σJ, bJ, kJ, hJt⟩, a, hea, hta, hq⟩
+    · exact absurd hx.symm (extra_not_cell h hE hI hIt hp hJ hq)
+    · rw [hJt] at hq
+      exact absurd rfl (extra_not_eqn h hE hI hIt hp hJ hJt hea hta (q := (addressOfIndex (I.fp + p.2), w)) hq)
+
+/-- **The honest memory extended by the heap hints' words and the hint-only cells' words**: with
+every heap hint word in the tree's data or a header word and the hint-only cells fresh, the
+temporaries re-chosen, the tree is `HonestAt` and `HonestX` with the hints' words read off `M` and
+the hint-only cells' words, each hint word a word of `M`, and its heap hint words the tree's. -/
+theorem honestX_retempE_of (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.block fs P.loop)) :
+    let ν := tempNu P fs cert H C hdr T
+      fun x w => (x, w) ∈ readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex
+    HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
+        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets ∧
+      HonestX P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))
+        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets
+        (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex) ∧
+      hintWords P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)) ⊆ hintWords P fs H hdr T ∧
+      (∀ a ∈ hintWords P fs H hdr T, ∃ w, M.read a = some w) ∧
+      ∀ q ∈ honestWrites P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) ++
+        (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex),
+        resolveF (fun x w => FixedW P fs cert H C hdr T x w ∨
+          (x, w) ∈ readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex)
+          (TempsOn P fs H hdr T) (tempCell cert) (fun τ => τ.2.2) q.1 = q.2 := by
+  intro ν
+  have hA : ∀ a ∈ hintWords P fs H hdr T, ∃ i, a = addressOfIndex i ∧
+      (T.Data P fs cert (0, T.block fs P.loop) i ∨ i < 2) := by
+    intro a ha
+    obtain ⟨I, hI, haI⟩ := List.mem_flatMap.mp ha
+    exact hints_insts T _ _ hdr hhint I hI a haI
+  have hlt : ∀ a ∈ hintWords P fs H hdr T, ∃ i, a = addressOfIndex i ∧ i < T.total fs := by
+    intro a ha
+    obtain ⟨i, rfl, hd | hd⟩ := hA a ha
+    · exact ⟨i, rfl, h.data_lt hd⟩
+    · have := h.two_le_total; exact ⟨i, rfl, by omega⟩
+  obtain ⟨hcons, hYF⟩ := honestX_words h hE hhint
+  obtain ⟨hν, hY, hFw, hFY⟩ := honestAt_retempW_of h
     (fun x w => (x, w) ∈ readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex)
     (fun _ _ _ hw hw' => hcons _ hw _ hw' rfl)
-    (fun x w w' hw hw' => by
-      rcases List.mem_append.mp hw' with hw' | hw'
-      · obtain ⟨a, ha, he⟩ := List.mem_map.mp hw'
-        simp only [Prod.mk.injEq] at he
-        obtain ⟨rfl, rfl⟩ := he
-        obtain ⟨i, rfl, hd⟩ := hA a ha
-        rw [h.fixed_read_at hd hw]; rfl
-      · obtain ⟨I, hI, f, σ, bufs, kids, hIt, p, hp, he⟩ := mem_extraWrites hw'
-        simp only [Prod.mk.injEq] at he
-        obtain ⟨rfl, -⟩ := he
-        rcases hw with ⟨J, hJ, q, hq, hx, -, -⟩ | ⟨J, hJ, ⟨g, σJ, bJ, kJ, hJt⟩, a, hea, hta, hq⟩
-        · exact absurd hx.symm (extra_not_cell h hE hI hIt hp hJ hq)
-        · rw [hJt] at hq
-          exact absurd rfl (extra_not_eqn h hE hI hIt hp hJ hJt hea hta (q := (addressOfIndex (I.fp + p.2), w)) hq))
+    hYF
     (fun τ hτ w hw => by
       rcases List.mem_append.mp hw with hw | hw
       · obtain ⟨a, ha, he⟩ := List.mem_map.mp hw
@@ -236,7 +257,8 @@ theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.bloc
       · obtain ⟨I, hI, f, σ, bufs, kids, hIt, p, hp, he⟩ := mem_extraWrites hw
         exact extra_not_temp h hE hI hIt hp hτ (congrArg Prod.fst he))
   have htot : (T.retemp P fs ν (0, T.block fs P.loop)).total fs = T.total fs := total_retemp T _
-  refine ⟨ν, hν, HonestX.mk hν.toHonest ?_ hcons (fun a ha b hb hab => hY a ha b.2 (by rw [hab]; exact hb)), ?_, ?_⟩
+  refine ⟨hν, HonestX.mk hν.toHonest ?_ hcons (fun a ha b hb hab => hY a ha b.2 (by rw [hab]; exact hb)), ?_, ?_,
+    fun q hq => (List.mem_append.mp hq).elim (hFw q) fun hq => hFY q.1 q.2 hq⟩
   · intro q hq
     have hle := le_two_pow_logMem (T.total fs)
     rcases List.mem_append.mp hq with hq | hq
@@ -269,6 +291,19 @@ theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.bloc
     obtain ⟨i, rfl, hd⟩ := hlt a ha
     have := le_two_pow_logMem (T.total fs)
     exact ⟨_, MemoryImage.read_gpow h.lt_64 M ⟨i, by omega⟩⟩
+
+/-- **The honest memory extended by the heap hints' words and the hint-only cells' words**
+(`honestX_retempE_of`, the re-choice left open). -/
+theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.block fs P.loop)) :
+    ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
+        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets ∧
+      HonestX P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))
+        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets
+        (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex) ∧
+      hintWords P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)) ⊆ hintWords P fs H hdr T ∧
+      ∀ a ∈ hintWords P fs H hdr T, ∃ w, M.read a = some w :=
+  ⟨_, (honestX_retempE_of h hE hhint).1, (honestX_retempE_of h hE hhint).2.1,
+    (honestX_retempE_of h hE hhint).2.2.1, (honestX_retempE_of h hE hhint).2.2.2.1⟩
 
 /-- **The extension holds each hint-only value at its cell**, at each node instance of the re-chosen
 tree, for a value its path names (each such value being the one of its index). -/

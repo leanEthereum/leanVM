@@ -53,7 +53,7 @@ pub(crate) struct Jrow {
 }
 
 /// `KECCAK` row: the per-cell memory access counts, in the order the table flushes
-/// them (`tables::KeccakTable::flushes`): the nine message cells, the token read, then the three
+/// them (`verifier::layout`'s KECCAK flushes): the nine message cells, the token read, then the three
 /// written cells, zero for one the row does not access. The input lanes are the committed states', the output lanes
 /// their permutation. `tok_in` names the state the row continues (the token's cell, as the writer's `tok_out`), or is
 /// [`NO_TOKEN`].

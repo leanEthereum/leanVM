@@ -62,19 +62,21 @@ theorem lead_mem_holds {σ : Val} {ss : List Stmt} {es : List Memory.Ev} {vs : L
   rw [hw] at hm
   exact hes _ hm
 
-/-- **`da_levels`' loops' `KECCAK`s are exact on the tree's memory**: on a node of a loop of `dlMem` whose path
-holds on a reader `rdm` of a memory holding the levels of a tree over `2^k` leaves at its argument `tree`, its first
-argument `g^p` a node of the level above. -/
-theorem da_levels_loop_keccakExactM {f : FnId} {k lvl b : ℕ} (he : (f, k, lvl, b) ∈ dlMem) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) {rdm rd : Reader} {σ : Val} {es : List Memory.Ev} {vs : List V}
+/-- **`da_levels`' loops write the pair hash's digest on the tree's memory**: on a node of a loop of `dlMem` whose
+path holds on a reader `rdm` of a memory holding the levels of a tree over `2^k` leaves at its argument `tree`, its
+first argument `g^p` a node of the level above, its four loaded cells and two stored cells are a pair and its
+digest. -/
+theorem da_levels_loop_pairM {f : FnId} {k lvl b : ℕ} (he : (f, k, lvl, b) ∈ dlMem) {fn : Fn}
+    (hf : coreProgram.find? f = some fn) {rdm : Reader} {σ : Val} {es : List Memory.Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ) {leaves : List (E × E)}
     (hlen : leaves.length = 2 ^ k) (hmem : TreeMem rdm (σ (.n 2)) k leaves) {p : ℕ}
     (hp0 : σ (.n 0) = gen ^ p) (hp : p < 2 ^ (k - lvl - 1)) :
-    KeccakExactAt coreProgram rd f σ := by
+    HashesPair (σ (.n b)) (σ (.n (b + 1))) (σ (.n (b + 2))) (σ (.n (b + 3))) (σ (.n (b + 8)))
+      (σ (.n (b + 9))) := by
   have h := List.all_eq_true.mp dl_mem _ he
   simp only [hf, Option.any_some] at h
   simp only [dlMemOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨hpair, -⟩, hl⟩, hk⟩, hpa⟩, hpb⟩, hld⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨-, -⟩, hl⟩, hk⟩, hpa⟩, hpb⟩, hld⟩ := h
   have hpure : ∀ a ∈ (leadAtoms fn.body).filter pureB, a.Holds rdm σ :=
     fun a ha => lead_mem_holds hw hes (List.mem_filter.mp ha).1
   have hσa := ptr_sound hpa hpure (off_lt hk)
@@ -116,11 +118,21 @@ theorem da_levels_loop_keccakExactM {f : FnId} {k lvl b : ℕ} (he : (f, k, lvl,
   rw [show 2 * (2 * p) + 1 = 4 * p + 1 by ring] at a1
   rw [show 2 * (2 * p + 1) = 4 * p + 2 by ring] at b0
   rw [show 2 * (2 * p + 1) + 1 = 4 * p + 3 by ring] at b1
-  have hout : HashesPair (σ (.n b)) (σ (.n (b + 1))) (σ (.n (b + 2))) (σ (.n (b + 3))) (σ (.n (b + 8)))
-      (σ (.n (b + 9))) := by
-    rw [HashesPair, v0, v1, v2, v3, v8, v9, Nat.add_zero, r0, r1, a0, a1, b0, b1]
-    rfl
-  exact keccakExactAt_pair hf hpair hw hes hout
+  rw [HashesPair, v0, v1, v2, v3, v8, v9, Nat.add_zero, r0, r1, a0, a1, b0, b1]
+  rfl
+
+/-- **`da_levels`' loops' `KECCAK`s are exact on the tree's memory**: on a node of a loop of `dlMem` whose path
+holds on a reader `rdm` of a memory holding the levels of a tree over `2^k` leaves at its argument `tree`, its first
+argument `g^p` a node of the level above. -/
+theorem da_levels_loop_keccakExactM {f : FnId} {k lvl b : ℕ} (he : (f, k, lvl, b) ∈ dlMem) {fn : Fn}
+    (hf : coreProgram.find? f = some fn) {rdm rd : Reader} {σ : Val} {es : List Memory.Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ) {leaves : List (E × E)}
+    (hlen : leaves.length = 2 ^ k) (hmem : TreeMem rdm (σ (.n 2)) k leaves) {p : ℕ}
+    (hp0 : σ (.n 0) = gen ^ p) (hp : p < 2 ^ (k - lvl - 1)) :
+    KeccakExactAt coreProgram rd f σ := by
+  have h := List.all_eq_true.mp dl_mem _ he
+  simp only [hf, Option.any_some, dlMemOk, Bool.and_eq_true] at h
+  exact keccakExactAt_pair hf h.1.1.1.1.1.1 hw hes (da_levels_loop_pairM he hf hw hes hlen hmem hp0 hp)
 
 end
 end LeanVM.Guest.B1.Da

@@ -5,9 +5,9 @@ public import NativeRustcX64.XmssVerify.Leaf.Keep
 /-!
 # The leaf's stages (x86-64)
 
-One theorem per block `b46` to `b51`, each with its call: the ends copied to `352` (`stage46`),
+One theorem per block `b45` to `b50`, each with its call: the ends copied to `352` (`stage46`),
 the leaf's address at `1648` and the leaf's hasher at `1952` zeroed (`stage47`), updated with `P`,
-the address and the ends (`stage_update`, for `b48`, `b49`, `b50`), finalized to `120`
+the address and the ends (`stage_update`, for `b47`, `b48`, `b49`), finalized to `120`
 (`stage51`). `Mid ends m`: the frame, the inputs, the carried bytes, R14 and the ends at `352`.
 `Hashing ends x m`: also RBX and the address at `1648`, and the hasher at `1952` has absorbed `x`.
 -/
@@ -43,14 +43,14 @@ theorem length_be32 (x : UInt32) : (be32 x).length = 4 := by
 
 variable [Host] {r : Run}
 
-/-- **`b46`**: `memcpy(352, 1952, 1296)`, the ends' copy. -/
+/-- **`b45`**: `memcpy(352, 1952, 1296)`, the ends' copy. -/
 theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : r.AtLeaf ends m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b47Offset ∧ Mid r ends st.data ∧
-      BytesAt st.data.dmem (r.off 92) (be32 r.e)) ⟨m, r.pc b46Offset⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b46Offset ∧ Mid r ends st.data ∧
+      BytesAt st.data.dmem (r.off 92) (be32 r.e)) ⟨m, r.pc b45Offset⟩ := by
   obtain ⟨hEl, hF, hI, hC, hB, hE⟩ := h
-  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b46Offset + b46.length)).toBitVec
-  refine blk r hp b46_in_code (List.cons_ne_nil _ _) run_b46 hwf (fun _ _ ↦ rfl)
+  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b45Offset + b45.length)).toBitVec
+  refine blk r hp b45_in_code (List.cons_ne_nil _ _) run_b45 hwf (fun _ _ ↦ rfl)
     (match_S0 hpre hF hC _ _) fun st hm hpc ↦ ?_
   obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
   have h0 : Run.RegIs st.data .rdi (r.off 352) := regIs_ptr (o := 352) hm rfl
@@ -68,20 +68,20 @@ theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have he := bytesOf_of_bytesAt hE'
   rw [hEl] at he
   rw [he] at hcp
-  exact .done _ ⟨hpc'.trans (by rw [b46_next]),
+  exact .done _ ⟨hpc'.trans (by rw [b45_next]),
     ⟨hEl, hF2, hI2, hC2, RegIs.of_saved hS rfl h14, hcp⟩,
     r.bytesAt_of_call hpre hc' (by decide) (by decide) hout (by rw [length_be32]; decide)
       (by rw [length_be32]; decide) hB'⟩
 
-/-- **`b47`**: the leaf's address `adrs(1, e, 0, 0)` at `1648`, `memset(1952, 0, 344)`, the
+/-- **`b46`**: the leaf's address `adrs(1, e, 0, 0)` at `1648`, `memset(1952, 0, 344)`, the
 leaf's hasher. -/
 theorem stage47 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : Mid r ends m) (hB : BytesAt m.dmem (r.off 92) (be32 r.e)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b48Offset ∧ Hashing r ends [] st.data)
-      ⟨m, r.pc b47Offset⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b47Offset ∧ Hashing r ends [] st.data)
+      ⟨m, r.pc b46Offset⟩ := by
   obtain ⟨hEl, hF, hI, hC, h14, hE⟩ := h
-  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b47Offset + b47.length)).toBitVec
-  refine blk r hp b47_in_code (List.cons_ne_nil _ _) run_b47 hwf (fun _ _ ↦ rfl)
+  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b46Offset + b46.length)).toBitVec
+  refine blk r hp b46_in_code (List.cons_ne_nil _ _) run_b46 hwf (fun _ _ ↦ rfl)
     (match_S1 hpre hF hC h14 _ _) fun st hm hpc ↦ ?_
   obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
   have h0 : Run.RegIs st.data .rdi (r.off 1952) := regIs_ptr (o := 1952) hm rfl
@@ -113,12 +113,12 @@ theorem stage47 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     (hd : o + bs.length ≤ 1952 ∨ 1952 + 344 ≤ o) (hb : BytesAt st.data.dmem (r.off o) bs) ↦
     r.bytesAt_of_call hpre hc' (by decide) (by decide) hout ho hd hb
   rw [h1] at hz
-  exact .done _ ⟨hpc'.trans (by rw [b47_next]),
+  exact .done _ ⟨hpc'.trans (by rw [b46_next]),
     ⟨⟨hEl, hF2, hI2, hC2, RegIs.of_saved hS rfl h14', k (by omega) (by omega) hE'⟩,
       RegIs.of_saved hS rfl hbx,
       k (by rw [length_adrs]; decide) (by rw [length_adrs]; decide) hA, ⟨_, hz, holds_new⟩⟩⟩
 
-/-- **`b48` to `b50`**: `update(1952, o, n)`, the hasher absorbs the `n` bytes `y` at `o`. -/
+/-- **`b47` to `b49`**: `update(1952, o, n)`, the hasher absorbs the `n` bytes `y` at `o`. -/
 theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : List Directive}
     {j : Nat} (hb : ds.IsInfixAt code j) {S : SState}
     (hx : exec ds leafS = some (S, .call NativeRustcX64.Common.Update.entryLabel))
@@ -172,14 +172,14 @@ theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : 
       ⟨_, Hasher.bytesAt_bytesOf (r.frame_mapped hpre hF2.2.2.2 (a := 1952) (n := 344)
         (by decide)).1, hP⟩⟩⟩
 
-/-- **`b51`**: `finalize(120, 1952)`, the leaf's 32 bytes, its first 18 the leaf. -/
+/-- **`b50`**: `finalize(120, 1952)`, the leaf's 32 bytes, its first 18 the leaf. -/
 theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : Hashing r ends (r.pp ++ adrs 1 r.e 0 0 ++ ends.flatten) m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b52Offset ∧
-      r.AtFold (wotsLeafHash r.pp r.e ends) st.data) ⟨m, r.pc b51Offset⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b51Offset ∧
+      r.AtFold (wotsLeafHash r.pp r.e ends) st.data) ⟨m, r.pc b50Offset⟩ := by
   obtain ⟨⟨hEl, hF, hI, hC, h14, hE⟩, hbx, hA, hH⟩ := h
-  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b51Offset + b51.length)).toBitVec
-  refine blk r hp b51_in_code (List.cons_ne_nil _ _) run_b51 hwf (fun _ _ ↦ rfl)
+  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b50Offset + b50.length)).toBitVec
+  refine blk r hp b50_in_code (List.cons_ne_nil _ _) run_b50 hwf (fun _ _ ↦ rfl)
     (match_S hpre hF hC h14 hbx _ _) fun st hm hpc ↦ ?_
   obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
   have h0 : Run.RegIs st.data .rdi (r.off 120) := regIs_ptr (o := 120) hm rfl
@@ -194,7 +194,7 @@ theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   rw [finalize_eq hH'.holds] at hf
   have hleaf : wotsLeafHash r.pp r.e ends = (hashBytes (r.pp ++ adrs 1 r.e 0 0 ++
       ends.flatten)).take 18 := rfl
-  exact .done _ ⟨hpc'.trans (by rw [b51_next]),
+  exact .done _ ⟨hpc'.trans (by rw [b50_next]),
     by rw [hleaf, List.length_take, length_hashBytes]; rfl, hF2, hI2, hC2,
     by rw [hleaf]; exact take_of_bytesAt hf 18⟩
 

@@ -28,6 +28,7 @@ public import LeanVM.Guest.EndExecYPtr
 public import LeanVM.Guest.EndExecY
 public import LeanVM.Guest.EndExec
 import LeanVM.Guest.EndExecYWit
+import LeanVM.Guest.CoreMode.Fam.RefRun
 import LeanVM.Guest.EndExecYAl
 import LeanVM.Guest.EndExecYKeep
 public import LeanVM.Guest.EndExecTok
@@ -220,11 +221,11 @@ theorem assembled :
       ResTop allCerts alignA ∧ TermNode allCerts :=
   assemble (A := alignA) CoreMode.coreFacts
 
-/-- **`ExecGaps`**, every proved part wired in, the reference run's `KECCAK` table and token map given. -/
-theorem execGaps (hT : RefRunExists) :
+/-- **`ExecGaps`**, every proved part wired in. -/
+theorem execGaps :
     ExecGaps allCerts Fn.«main».modeCert Mode.guestE0 (XOf YFin) (fun _ ↦ ProAt) :=
   have h := assembled
-  ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp hT
+  ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp refRunExists
     (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2.1)
     (hintWitness_alignA (witCells_alignA witPtrRes_guest) pushShape fun _ _ h ↦ h.1)
     (hintComputed_alignA extraRef_alignA)
@@ -239,8 +240,8 @@ theorem execGaps (hT : RefRunExists) :
     (tokAll_of h.1 (fun _ _ h ↦ h.2.2))
 
 /-- **The executor runs the guest program to completion on the guest's advice.** -/
-theorem honestAdvice_complete (hT : RefRunExists) : AdviceComplete honestAdvice :=
-  honestExecution_complete_on_accepted_children (execGaps hT)
+theorem honestAdvice_complete : AdviceComplete honestAdvice :=
+  honestExecution_complete_on_accepted_children execGaps
 
 /-! ## The statement's witness generation -/
 
@@ -259,11 +260,10 @@ theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
   rw [prover_guestAdvice_eq (bytecode := bytecodeWords guestProgram) End.bytecode_length]
 
 /-- **The executor runs the guest program to completion on the statement's advice**: `Statement/`'s
-`GuestExecutionComplete`, the field `guestExecutionComplete` of `Statement.Theorems`, given the reference run's
-`KECCAK` table and token map (`RefRunExists`). -/
-theorem guestExecution_complete_holds (hT : RefRunExists) : Completeness.GuestExecutionComplete :=
+`GuestExecutionComplete`, the field `guestExecutionComplete` of `Statement.Theorems`. -/
+theorem guestExecution_complete_holds : Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦
-    let ⟨t, he, hv, hkx, hsz⟩ := honestAdvice_complete hT s w hrel hlim
+    let ⟨t, he, hv, hkx, hsz⟩ := honestAdvice_complete s w hrel hlim
     ⟨t, (prover_guestExecution_eq s w).trans he, hv, hkx, hsz⟩
 
 end LeanVM.Guest.EndExec

@@ -12,7 +12,7 @@ The symbolic states the chains' proof starts blocks from and the executor's resu
 ends in (`after`). The blocks of a step run in the frame (`Run.frameState`); where the proof knows
 the hasher's `buf_len` or a count, the start state holds it as a literal, so the executor folds the
 inlined absorbs' loops to one turn and their branches: the dead `keccak_f` calls (`b16`, `b25`,
-`b35`) and `slice_index_fail` (`b45`, `b81`) are never taken.
+`b34`) and `slice_index_fail` (`b44`, `b80`) are never taken.
 
 - `b12` reads chain `i`'s digit at `1880 + i` and its value at `3824 + 18 i`: the frame with the
   bounds `i < 72` and `9 i < 640` on RAX and on `9 i` (`nine`), so the executor reads them by index.
@@ -74,7 +74,7 @@ def sD : SState :=
 /-- After the block's `memcpy`: R14 58, RBP the state's copy. -/
 def sE : SState := Run.frameState [(.r14, .lit 58), (.rbp, .ptr 0 1648)]
 
-/-- After `keccak_f`, and at `b13` and `b44`. -/
+/-- After `keccak_f`, and at `b13` and `b43`. -/
 def sG : SState := Run.frameState []
 
 /-- The address `b11` stores the chain's end at, less 1952: RSP plus `2 * 344(%rsp)`. -/
@@ -100,17 +100,17 @@ sym_block run_b23 := exec b23 (after b22 (after b21 (after b18 (after b15 sP))))
 sym_block run_b24 := exec b24 sA
 sym_block run_b20 := exec b20 (after b24 sA)
 sym_block run_b28 := exec b28 (after b20 (after b24 sA))
-sym_block run_b31 := exec b31 (after b28 (after b20 (after b24 sA)))
-sym_block run_b32 := exec b32 (after b31 (after b28 (after b20 (after b24 sA))))
-sym_block run_b33 := exec b33 (after b32 (after b31 (after b28 (after b20 (after b24 sA)))))
-sym_block run_b34 := exec b34 sB
-sym_block run_b30 := exec b30 (after b34 sB)
-sym_block run_b38 := exec b38 (after b30 (after b34 sB))
-sym_block run_b39 := exec b39 sC
-sym_block run_b40 := exec b40 (after b39 sC)
-sym_block run_b41 := exec b41 sD
-sym_block run_b42 := exec b42 sE
+sym_block run_b30 := exec b30 (after b28 (after b20 (after b24 sA)))
+sym_block run_b31 := exec b31 (after b30 (after b28 (after b20 (after b24 sA))))
+sym_block run_b32 := exec b32 (after b31 (after b30 (after b28 (after b20 (after b24 sA)))))
+sym_block run_b33 := exec b33 sB
+sym_block run_b29 := exec b29 (after b33 sB)
+sym_block run_b37 := exec b37 (after b29 (after b33 sB))
+sym_block run_b38 := exec b38 sC
+sym_block run_b39 := exec b39 (after b38 sC)
+sym_block run_b40 := exec b40 sD
+sym_block run_b41 := exec b41 sE
+sym_block run_b42 := exec b42 sG
 sym_block run_b43 := exec b43 sG
-sym_block run_b44 := exec b44 sG
 
 end NativeRustcX64.XmssVerifyProof.Chains

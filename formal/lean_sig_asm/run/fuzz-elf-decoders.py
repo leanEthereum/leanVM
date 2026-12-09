@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent differential fuzzer and exhaustive 6,201-instruction mutation sweep for
+"""Independent differential fuzzer and exhaustive 6,211-instruction mutation sweep for
 `Elf.Binary.DecodeX64` and `Elf.Binary.DecodeArm`.
 
 Uses `llvm-objdump` and `clang` as independent industry-standard oracles (always available in CI),
@@ -739,7 +739,7 @@ def main() -> int:
             print(f"aarch64 corpus sha256 {corpus_digest([f'{w:08x}' for w in arm_words])}")
             return 0
         print(
-            f"Running independent decoder differential fuzzing & 6,201-instruction sweep "
+            f"Running independent decoder differential fuzzing & 6,211-instruction sweep "
             f"(llvm-objdump={llvm_objdump}, capstone={'yes' if capstone else 'no'})"
         )
         self_test(clang, llvm_objcopy)

@@ -316,6 +316,37 @@ theorem vs_allocs_events {σ : Val} (hdo : ∀ s ∈ vsCPre, DispOk σ s)
   simp only [Memory.Tree.name, Memory.Tree.val, find_vs, vs_body.trans vsT_splitPre, walk_flat σ _ _ vs_cflat hdo]
   exact (flat_parts σ _ vs_cflat).2.1.trans hsz
 
+/-- **A valid node of `verify_sub` of flat shape on its callees' predicates, its valuation the honest one, sized
+`vsSizes`, its inlined grinds' atoms exact**: `verify_sub_completeBTGE`'s tree. -/
+theorem vs_nodeE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk : ℕ}
+    {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) {sqE outE : ℕ} {Pcp Pvt Pos : Reader → Tree → Prop}
+    (hPos : ∀ rd t, Pos rd t → OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) {rd : Reader} {t : Tree} {rets : List E}
+    (hv : t.Valid coreProgram rd (vsArgs iv c sqE outE) rets) (hbo : t.BufsOk coreProgram)
+    (hF0 : Budget.FlatShape coreProgram fn_idx% «verify_sub»
+      (namedP fs (vsNames S.μs S.rate (S.d - 20)) (vsBsAt W Bvk S.μs S.rate) ((vsPsRE W Pcp Pvt Pos).map (· rd))) t)
+    (hn : ∃ σ bufs ks, t = .node fn_idx% «verify_sub» σ bufs ks ∧ (vsQn S sqE outE rd σ ∧
+      allocs σ ((Memory.Tree.node fn_idx% «verify_sub» σ [] []).events coreProgram) = vsSizes ∧
+      ∀ a ∈ vsSPg1 ++ vsSPg2, a.Exact rd σ)) :
+    (vsTsAny fs W Bvk S.μs S.rate t ∧ ∃ σ ks, t = .node fn_idx% «verify_sub» σ (vsSizes) ks ∧
+      vsQn S sqE outE rd σ ∧ ∀ k ∈ ks, (∃ a r, k.Valid coreProgram rd a r) → VsKidQ Pcp Pvt Pos rd k) ∧
+      t.Every (ExactAt coreProgram rd) := by
+  have hd := S.d_bounds hbl
+  obtain ⟨σ, bufs, ks, rfl, hQn, hal, hsites⟩ := hn
+  have hE := flatShape_every_sites find_vs vs_pinnedSites hF0 hv (fun a h ↦ hsites a (of_decide_eq_true h))
+    (namedP_every _ _ _ (vsPsRE_every W Pcp Pvt Pos rd))
+  have hF := flatShape_mono hF0 (namedP_mono _ _ _ _ (vsPsRE_imp W Pcp Pvt Pos rd))
+  refine ⟨⟨⟨S.d - 20, by omega, flatShape_mono hF (namedP_mono _ _ _ _ (vsPsR_imp W _ _ _ rd (hPos rd)))⟩, ?_⟩, hE⟩
+  obtain rfl : bufs = vsSizes := by
+    rw [hbo.1, ← hal]
+    simp only [Tree.events, Memory.Tree.name, Memory.Tree.val]
+  refine ⟨σ, ks, rfl, hQn, fun k hk hkv ↦ ?_⟩
+  obtain ⟨σ', bufs', ks', e, hw⟩ := hF
+  cases e
+  obtain ⟨fn, hf, -, es, vs, hwk, -, -, hkk⟩ := hv
+  obtain ⟨hl, hkT⟩ := hw fn es vs hf hwk
+  obtain ⟨T, hT, hTt⟩ := kidsT_valid_mem _ _ _ hkk hkT hl k hk hkv
+  exact vsNames_kidQ W Bvk S.μs S.rate (S.d - 20) _ _ _ rd T hT k hTt
+
 /-- **`verify_sub` is complete on an honest child within its own bound, exact at every node**, generic in what its
 `certify_placement`, `verify_tables` and `open_stacked` callees' trees satisfy, given
 `verify_tables`', `verify_shift`'s, `verify_keccak`'s, `open_stacked`'s and the terminal's trees exact. -/
@@ -371,22 +402,7 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
         rw [e]
         exact vs_sites_exactD D⟩, h⟩
   refine CompleteAtDTBR.monoVB h (by simp only [vsSizes, List.sum_cons, List.sum_nil, vsBoundAt, vsOwnBufs, ChildSegs.μs]; omega)
-    fun rd t rets hv hbo ⟨hF0, hn⟩ ↦ ?_
-  obtain ⟨σ, bufs, ks, rfl, hQn, hal, hsites⟩ := hn
-  have hE := flatShape_every_sites find_vs vs_pinnedSites hF0 hv (fun a h ↦ hsites a (of_decide_eq_true h))
-    (namedP_every _ _ _ (vsPsRE_every W Pcp Pvt Pos rd))
-  have hF := flatShape_mono hF0 (namedP_mono _ _ _ _ (vsPsRE_imp W Pcp Pvt Pos rd))
-  refine ⟨⟨⟨S.d - 20, by omega, flatShape_mono hF (namedP_mono _ _ _ _ (vsPsR_imp W _ _ _ rd (hPos rd)))⟩, ?_⟩, hE⟩
-  obtain rfl : bufs = vsSizes := by
-    rw [hbo.1, ← hal]
-    simp only [Tree.events, Memory.Tree.name, Memory.Tree.val]
-  refine ⟨σ, ks, rfl, hQn, fun k hk hkv ↦ ?_⟩
-  obtain ⟨σ', bufs', ks', e, hw⟩ := hF
-  cases e
-  obtain ⟨fn, hf, -, es, vs, hwk, -, -, hkk⟩ := hv
-  obtain ⟨hl, hkT⟩ := hw fn es vs hf hwk
-  obtain ⟨T, hT, hTt⟩ := kidsT_valid_mem _ _ _ hkk hkT hl k hk hkv
-  exact vsNames_kidQ W Bvk S.μs S.rate (S.d - 20) _ _ _ rd T hT k hTt
+    fun rd t rets hv hbo ⟨hF0, hn⟩ ↦ vs_nodeE hbl W S hPos hv hbo hF0 hn
 
 end
 end LeanVM.Guest.B1.VerifySub

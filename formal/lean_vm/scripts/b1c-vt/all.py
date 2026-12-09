@@ -21,11 +21,11 @@ ROOT = HERE.parent.parent
 TABLES = Path('LeanVM/Guest/B1/Tables')
 sys.path.insert(0, str(HERE.parent))
 import genfiles  # noqa: E402
+from coredata import const  # noqa: E402
 NOTE = '  Do not edit: `scripts/b1c-vt/all.py` writes it (`regen-guest.sh`, step `vt`).\n'
 
-_CONSTS = (ROOT / 'LeanVM/Guest/Data/Consts.lean').read_text()
 # the tables, and KECCAK's, whose forms are written in three modules (`mk.gen_t5`)
-NT, TK = (int(re.search(rf'^def const_{n} : Nat := (\d+)$', _CONSTS, re.M).group(1)) for n in ('N_TABLES', 'TABLE_KECCAK'))
+NT, TK = const('N_TABLES'), const('TABLE_KECCAK')
 # (generator and its arguments, the modules it writes whole, the module its stdout is)
 JOBS = [
     (['gendiff.py'], ['Vt/FormsDiff'], None),

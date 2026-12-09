@@ -18,6 +18,10 @@ words of `t`'s token values: a tree `t'` of the same shape whose valuations agre
 of a path of `t'` names its decoration's state on the table of `rd` (`Tree.Named`), each node of `t'` is
 `KeccakExactAtF` on `rd` with its decoration's entries (`Tree.KSpec.exactF`): `KNode` applied at the re-chosen
 valuation. `KeccakChainExactFn` of every function follows (`Tree.KSpec.chainExact`).
+
+A decoration of `t` is one of its re-choice of temporaries (`Tree.KSpec.retemp`). `Tree.kStates` and `Tree.kEnts` list
+the decoration's state of each `KECCAK` occurrence's `more` output and the entry each free one takes, in DFS event
+order.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -119,7 +123,7 @@ theorem Tree.KSpec.exactF (hW : WalkOff P tk) : ∀ (t t' : Tree) (d : KDec) {in
     have hw2 : walk σ' fn.body = .ret es vs := by rw [hW f fn σ σ' hf hoff, hw]
     rw [hw2, Out.ret.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'
-    exact ⟨hnode σ' hoff rdm rd fn es vs hf hw2 hes (hN.1 fn es vs hf hw2),
+    exact ⟨hnode σ' (fun v hv _ => hoff v hv) rdm rd fn es vs hf hw2 hes (hN.1 fn es vs hf hw2),
       Tree.KSpec.exactFKids hW (calls es) ks ks' ds hkids hsk hkv hN.2⟩
   | .node .., .phantom .., _, _, _, _, _, _, hs, _, _ => hs.elim
   | .phantom .., .node .., _, _, _, _, _, _, hs, _, _ => hs.elim
@@ -163,6 +167,49 @@ theorem Tree.KSpec.chainExact {tk : FnId → V → Bool} (hW : WalkOff coreProgr
 
 end Exact
 
+/-! ## The re-choice of temporaries -/
+
+section Retemp
+
+variable {P : Core.Program} {tk : FnId → V → Bool} {H : K → KeccakState} {fs : FnId → ℕ}
+  {ν : ℕ → FnId → Val → V → E}
+
+mutual
+/-- **A decorated tree's re-choice of temporaries is decorated** with the same states: `KNode` allows any
+temporaries, and the paths, the pointers of token loads and the callees are kept. -/
+theorem Tree.KSpec.retemp (hF : P.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) {d : KDec} {ins outs : ℕ → KeccakState},
+    t.KSpec P tk H d ins outs → (t.retemp P fs ν pos).KSpec P tk H d ins outs
+  | .node f σ bufs kids, pos, .node sp fe ds, ins, outs, ⟨hn, fn, es, vs, hf, hw, h1, h2, h3, h4, hk⟩ => by
+    rw [retemp_node]
+    have hu : ∀ e ∈ es, ∀ v ∈ e.uses, retempVal P ν pos.1 f σ v = σ v := fun e he v hv => by
+      have := walk_within (σ := σ) fn.body
+      rw [hw] at this
+      exact retempVal_uses hF hf (this.1 e he v hv)
+    refine ⟨fun σ' hσ => hn σ' fun v ht hm => (hσ v ht hm).trans (by simp only [retempVal, hm, ↓reduceIte]),
+      fn, es, vs, hf, by rw [walk_retemp hF hf]; exact hw, h1, h2, h3, fun x p off hx ht => ?_,
+      Tree.KSpecKids.retemp hF (calls es) _ kids ds (by rw [length_kidPos, List.length_map]) hk⟩
+    rw [hu _ hx p (by simp [Ev.uses, atomUses])]
+    exact h4 x p off hx ht
+  | .phantom .., pos, _, _, _, _ => by rw [retemp_phantom]; trivial
+
+/-- `Tree.KSpec.retemp` of the callees at their positions. -/
+theorem Tree.KSpecKids.retemp (hF : P.Fresh) {sp : V → KeccakState} :
+    ∀ (cs : List Call) (ps : List (ℕ × ℕ)) (ks : List Tree) (ds : List KDec), ps.length = ks.length →
+      Tree.KSpecKids P tk H sp cs ks ds → Tree.KSpecKids P tk H sp cs (Tree.retempKids P fs ν ps ks) ds
+  | [], _, [], [], _, h => by rw [retempKids_nil]; exact h
+  | c :: cs, p :: ps, k :: ks, d :: ds, hl, h => by
+    rw [retempKids_cons]
+    exact ⟨fun hc => Tree.KSpec.retemp hF k p (h.1 hc),
+      Tree.KSpecKids.retemp hF cs ps ks ds (by simpa using hl) h.2⟩
+  | [], _, [], _ :: _, _, h => h.elim
+  | [], _, _ :: _, _, _, h => h.elim
+  | _ :: _, _, [], _, _, h => h.elim
+  | _ :: _, _, _ :: _, [], _, h => h.elim
+  | _ :: _, [], _ :: _, _ :: _, hl, _ => by simp at hl
+end
+
+end Retemp
+
 /-! ## The states of the `KECCAK` occurrences -/
 
 section States
@@ -170,34 +217,59 @@ section States
 variable (P : Core.Program)
 
 /-- The states one event contributes, in the decoration `sp`, its callees' lists `Dk` by call index `n`: a `KECCAK`
-atom's state of its `more` output (`zeroState` without one), an entered call its callee's. -/
-def evStates (sp : V → KeccakState) (Dk : ℕ → List KeccakState) (n : ℕ) : Ev → List KeccakState
-  | .atom (.keccak _ _ outs _ flags) => [if flags.more then sp (outs.getD 2 default) else zeroState]
+atom's state of its `more` output (none without one), an entered call its callee's. -/
+def evStates (sp : V → KeccakState) (Dk : ℕ → List (Option KeccakState)) (n : ℕ) : Ev → List (Option KeccakState)
+  | .atom (.keccak _ _ outs _ flags) => [if flags.more then some (sp (outs.getD 2 default)) else none]
   | .call .. => Dk n
   | _ => []
 
 /-- `evStates` of events in order, the call index advancing at each frame set up. -/
-def evStatesL (sp : V → KeccakState) (Dk : ℕ → List KeccakState) : ℕ → List Ev → List KeccakState
+def evStatesL (sp : V → KeccakState) (Dk : ℕ → List (Option KeccakState)) : ℕ → List Ev → List (Option KeccakState)
   | _, [] => []
   | n, e :: es => evStates sp Dk n e ++ evStatesL sp Dk (n + (calls [e]).length) es
 
 mutual
 /-- **The decoration's state of each `KECCAK` occurrence** of a decorated tree, in DFS event order (a taken call's
-subtree at its call event, a phantom none): the state of its `more` output, `zeroState` without one. -/
-noncomputable def Tree.kStates : Tree → KDec → List KeccakState
+subtree at its call event, a phantom none): the state of its `more` output, none without one. -/
+noncomputable def Tree.kStates : Tree → KDec → List (Option KeccakState)
   | t@(.node _ _ _ kids), .node sp _ ds =>
     evStatesL sp (fun i => (Tree.kStatesKids kids ds).getD i []) 0 (t.events P)
   | .phantom .., _ => []
 
 /-- `Tree.kStates` of each callee with its decoration. -/
-noncomputable def Tree.kStatesKids : List Tree → List KDec → List (List KeccakState)
+noncomputable def Tree.kStatesKids : List Tree → List KDec → List (List (Option KeccakState))
   | k :: ks, d :: ds => k.kStates d :: Tree.kStatesKids ks ds
   | _, _ => []
 end
 
-/-- **The spec table of a decorated tree**: occurrence `j`'s state (`Tree.kStates`), the state the reference's
-step `j` creates a token of. -/
-noncomputable def Tree.kSpecS (t : Tree) (d : KDec) (j : ℕ) : KeccakState := (t.kStates P d).getD j zeroState
+/-- **The spec table of a decorated tree**: occurrence `j`'s state (`Tree.kStates`), none for one without a `more`
+output or past the last. -/
+noncomputable def Tree.kSpecO (t : Tree) (d : KDec) (j : ℕ) : Option KeccakState := (t.kStates P d).getD j none
+
+/-- The entries one event's free `KECCAK`s take, its node's entries `fe` from the `i`-th, its callees' lists `Dk` by
+call index `n`: a free `KECCAK`'s entry, none for another, an entered call its callee's. -/
+def evEnts (fe : List (List E)) (Dk : ℕ → List (Option (List E))) (n i : ℕ) : Ev → List (Option (List E))
+  | .atom (.keccak _ _ _ _ flags) => [if flags.free then some (fe.getD i []) else none]
+  | .call .. => Dk n
+  | _ => []
+
+/-- `evEnts` of events in order, the call index advancing at each frame set up, the entry at each free `KECCAK`. -/
+def evEntsL (fe : List (List E)) (Dk : ℕ → List (Option (List E))) : ℕ → ℕ → List Ev → List (Option (List E))
+  | _, _, [] => []
+  | n, i, e :: es => evEnts fe Dk n i e ++ evEntsL fe Dk (n + (calls [e]).length) (i + (freeAtoms [e]).length) es
+
+mutual
+/-- **The decoration's entry of each `KECCAK` occurrence** of a decorated tree, in DFS event order: a free one's, in
+its node's event order, none for another. -/
+noncomputable def Tree.kEnts : Tree → KDec → List (Option (List E))
+  | t@(.node _ _ _ kids), .node _ fe ds => evEntsL fe (fun i => (Tree.kEntsKids kids ds).getD i []) 0 0 (t.events P)
+  | .phantom .., _ => []
+
+/-- `Tree.kEnts` of each callee with its decoration. -/
+noncomputable def Tree.kEntsKids : List Tree → List KDec → List (List (Option (List E)))
+  | k :: ks, d :: ds => k.kEnts d :: Tree.kEntsKids ks ds
+  | _, _ => []
+end
 
 end States
 
@@ -213,14 +285,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 /-- **A `KECCAK` exact with the hinted value `v` outputs the sponge** of its message words, of the one state its
 token names (`prev0`, the state `refPrev` gives on the reference) and of `v` (`kOutput`); its output words are the
-output's and under `more` its token names it. -/
+output's, a stream write's cell `0` has a zero low limb and under `more` its token names it. -/
 theorem kOutput_of_exactV {rd : Reader} {σ : Val} {v : Vector UInt8 18} {msgs : List V} {tok : V} {outs : List V}
     {imm : ℕ} {flags : KeccakFlags} (h : KeccakExactV rd σ v (.keccak msgs tok outs imm flags))
     {prev0 : KeccakState}
     (hprev : ∀ X, (if flags.linked then rd.TokenOf (σ tok) X else X = zeroState) → X = prev0) :
     ∃ O, LeanVM.Prover.Exec.kOutput (cellsOf flags (msgs.map σ)) (K.ofBits imm) flags prev0 v = some O ∧
       (match flags.sw with
-        | some c => streamWindow c ((outs.map σ).getD 0 0) ((outs.map σ).getD 1 0) = outputValue O
+        | some c => (cellsOf flags (msgs.map σ) 0).limb 0 = 0 ∧
+          streamWindow c ((outs.map σ).getD 0 0) ((outs.map σ).getD 1 0) = outputValue O
         | none => (flags.w0 = true → (outs.map σ).getD 0 0 = firstOutputCell O) ∧
           (flags.w1 = true → (outs.map σ).getD 1 0 = secondOutputCell flags.trunc O)) ∧
       (flags.more = true → rd.TokenOf ((outs.map σ).getD 2 0) O) := by

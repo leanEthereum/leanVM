@@ -15,7 +15,7 @@ public import NativeRustcX64.Code.Xmss.XmssVerify
 /-!
 # `xmss_verify` on x86-64: its map, its frame, its regions
 
-rustc compiles `rustc/xmss.rs`'s `xmss_verify` (blocks `b0` to `b81` of
+rustc compiles `rustc/xmss.rs`'s `xmss_verify` (blocks `b0` to `b80` of
 `NativeRustcX64.Xmss.XmssVerify`, raw assembly `rustc/asm/signatures-x86_64.s`) with all of
 `lean_xmss` inlined, a chain step's hasher included; it calls `memcpy`, `memset`,
 `Hasher::update`, `Hasher::finalize`, `keccak256::hash` and `keccak_f` only.
@@ -53,27 +53,27 @@ below it, regions 2 and 3 the GOT slots of `memcpy` and `memset` (`Run.frameRegs
 `b0` prologue, the key to `56`, `e` to R14 and R15; `b1` the chain values' copy (18 rounds of 4);
 `b2` the path, `e` and the randomizer, `memcpy` of the chain values; `b3` `memcpy` of the path;
 `b4` the digest's input, `memcpy`; `b5` `keccak256::hash`; `b6` the SWAR digit sum, compared
-with 147 (else `b79`); `b7`; `b8` the digits (loop); `b9`; `b10` alignment; `b11` a chain's end
-stored, the next chain or `b46`; `b12` a chain's head (digit 3: `b11`); `b13`; `b14` a step's
+with 147 (else `b78`); `b7`; `b8` the digits (loop); `b9`; `b10` alignment; `b11` a chain's end
+stored, the next chain or `b45`; `b12` a chain's head (digit 3: `b11`); `b13`; `b14` a step's
 head, `memset`; `b15` `P` into the buffer; `b16`, `b17` its `keccak_f` (not taken); `b18` and
 `b20` to `b26` the address absorbed (`memcpy`), `b25`, `b26` its `keccak_f` (not taken); `b28`
-the payload; `b30` to `b36` the payload absorbed, `b35`, `b36` its `keccak_f` (not taken); `b38`
-to `b42` the inlined `finalize` (`memcpy`, `memset`, `memcpy`, `keccak_f`); `b43` the next step
-or `b44` the chain's end; `b19`, `b27`, `b29`, `b37` alignment. `b46` to `b51` the leaf
-(`memcpy`, `memset`, `update` three times, `finalize`); `b52` the digit sum again; `b53` the leaf
-loaded; `b54` to `b59` a fold level (`memset`, `update` three times, `finalize`; loop while
-R12 < 32); `b60` to `b77` the 18 bytes compared with the root (else `b79`); `b78` RAX 1. `b79`
-RAX 0; `b80` the epilogue, `retq`. Panics `b45`, `b81` (`slice_index_fail`), not reached.
+the payload; `b29` to `b35` the payload absorbed, `b34`, `b35` its `keccak_f` (not taken); `b37`
+to `b41` the inlined `finalize` (`memcpy`, `memset`, `memcpy`, `keccak_f`); `b42` the next step
+or `b43` the chain's end; `b19`, `b27`, `b36` alignment. `b45` to `b50` the leaf
+(`memcpy`, `memset`, `update` three times, `finalize`); `b51` the digit sum again; `b52` the leaf
+loaded; `b53` to `b58` a fold level (`memset`, `update` three times, `finalize`; loop while
+R12 < 32); `b59` to `b76` the 18 bytes compared with the root (else `b78`); `b77` RAX 1. `b78`
+RAX 0; `b79` the epilogue, `retq`. Panics `b44`, `b80` (`slice_index_fail`), not reached.
 
 ## The regions
 
 1. **Parse** `b0` to `b3`. Exit: `AtDigest` at `b4`.
 2. **Digest** `b4`, `b5`. Exit: `AtCodeword` at `b6`.
-3. **Codeword** `b6` to `b9`, or `b79` without a codeword. Exit: `AtChains x` at `b12`.
-4. **Chains** `b10` to `b45`, `b81`. Exit: `AtLeaf ends` at `b46`.
-5. **Leaf** `b46` to `b51`. Exit: `AtFold leaf` at `b52`.
-6. **Fold** `b52` to `b78`, the comparison with the root included, then the epilogue.
-7. **Epilogue** `b79`, `b80`.
+3. **Codeword** `b6` to `b9`, or `b78` without a codeword. Exit: `AtChains x` at `b12`.
+4. **Chains** `b10` to `b44`, `b80`. Exit: `AtLeaf ends` at `b45`.
+5. **Leaf** `b45` to `b50`. Exit: `AtFold leaf` at `b51`.
+6. **Fold** `b51` to `b77`, the comparison with the root included, then the epilogue.
+7. **Epilogue** `b78`, `b79`.
 
 Each region's statement is a `RegionSpec` below; `NativeRustcX64.XmssVerify.Compose` composes
 them.
@@ -215,12 +215,12 @@ def AtChains [Labels] (x : List UInt8) (m : MachineData) : Prop :=
     BytesAt m.dmem (r.off 1880) x ∧ RegIs m .rax 0 ∧ RegIs m .r13 (r.off 552) ∧
     RegIs m .r12 (Labels.label "memset").toBitVec
 
-/-- **At `b46`, the chain ends** at `1952`, `be32(e)` at `92`. -/
+/-- **At `b45`, the chain ends** at `1952`, `be32(e)` at `92`. -/
 def AtLeaf (ends : List (List UInt8)) (m : MachineData) : Prop :=
   ends.flatten.length = 1296 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧
     BytesAt m.dmem (r.off 92) (be32 r.e) ∧ BytesAt m.dmem (r.off 1952) ends.flatten
 
-/-- **At `b52`, the leaf** at `120`. -/
+/-- **At `b51`, the leaf** at `120`. -/
 def AtFold (leaf : List UInt8) (m : MachineData) : Prop :=
   leaf.length = 18 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧ BytesAt m.dmem (r.off 120) leaf
 
@@ -256,16 +256,16 @@ def CodewordSpec : Prop := RegionSpec (fun r ↦ r.AtCodeword) b6Offset fun r st
   (codeword r.digest = none ∧ r.Done false st) ∨
     ∃ x, codeword r.digest = some x ∧ st.pc = r.pc b12Offset ∧ r.AtChains x st.data
 
-/-- Region 4, the chains: from `b12` to `b46`, the ends at `1952`. -/
+/-- Region 4, the chains: from `b12` to `b45`, the ends at `1952`. -/
 def ChainsSpec : Prop := ∀ x, RegionSpec (fun r ↦ r.AtChains x) b12Offset fun r st ↦
-  st.pc = r.pc b46Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data
+  st.pc = r.pc b45Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data
 
-/-- Region 5, the leaf: from `b46` to `b52`, the leaf at `120`. -/
-def LeafSpec : Prop := ∀ ends, RegionSpec (fun r ↦ r.AtLeaf ends) b46Offset fun r st ↦
-  st.pc = r.pc b52Offset ∧ r.AtFold (wotsLeafHash r.pp r.e ends) st.data
+/-- Region 5, the leaf: from `b45` to `b51`, the leaf at `120`. -/
+def LeafSpec : Prop := ∀ ends, RegionSpec (fun r ↦ r.AtLeaf ends) b45Offset fun r st ↦
+  st.pc = r.pc b51Offset ∧ r.AtFold (wotsLeafHash r.pp r.e ends) st.data
 
-/-- Region 6, the fold: from `b52`, returned the comparison of the root with the key's. -/
-def FoldSpec : Prop := ∀ leaf, RegionSpec (fun r ↦ r.AtFold leaf) b52Offset fun r st ↦
+/-- Region 6, the fold: from `b51`, returned the comparison of the root with the key's. -/
+def FoldSpec : Prop := ∀ leaf, RegionSpec (fun r ↦ r.AtFold leaf) b51Offset fun r st ↦
   r.Done (root r.pp r.e r.sig.path leaf == r.pk.merkleRoot) st
 
 end

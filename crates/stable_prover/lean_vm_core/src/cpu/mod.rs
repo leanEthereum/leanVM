@@ -894,7 +894,7 @@ mod tests {
             let mut out = exec.trace.keccak_inputs[row];
             primitives::hash::keccak_f(&mut out);
             exec.mem.cell_mut(29).word = F128::new(out[0], out[1]);
-            exec.mem.cell_mut(30).word = F128::new(verifier::keccak::piece(out[verifier::keccak::PIECE_LANE]), 0);
+            exec.mem.cell_mut(30).word = F128::new(out[verifier::keccak::PIECE_LANE] & 0xFFFF, 0);
             let (proof, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
             verify(&program, &pi, &proof)
         };

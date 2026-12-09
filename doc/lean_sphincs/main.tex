@@ -68,6 +68,7 @@ Signing & about $4.73\cdot10^5$ permutations on average\\
 \section{Details}
 Each step is marked FIPS~205~\cite{fips205} or not, up to Keccak-256 in place of SHAKE256 and the 22-byte compressed address of FIPS~205's SHA2 sets.
 
+\label{sec:parameters}%
 \paragraph{Notation.} $S$ is the secret seed (32 bytes, FIPS~205's $\mathit{SK.seed}$), $P$ the public parameter ($n=18$ bytes, $\mathit{PK.seed}$), $\rt$ the root of the top tree ($\mathit{PK.root}$), $M$ the 36-byte message. $\Keccak$ is Keccak-256, Ethereum's hash: FIPS~202's 256-bit sponge with the first padding byte $\mathtt{0x01}$ in place of $\mathtt{0x06}$. $\trunc{x}{r}$ is the first $r$ bytes of $x$, $\cat$ concatenation, $\BE_r(z)$ the $r$-bit big-endian encoding of $z$ and $\BE^{-1}$ its inverse. $\mathsf{SHAKE}_r(x)$ is the first $r$ bytes of SHAKE256 of $x$ (FIPS~202, padding byte $\mathtt{0x1F}$). Every Keccak-256 hash of a tree, a chain or FORS is the tweakable hash
 \[
   \Th(\A,x)=\trunc{\Keccak(P\cat\A\cat x)}{n},
@@ -80,7 +81,7 @@ Value $k$ of $x$ starts at byte $40+nk$ of the input.
 
 \begin{table}[H]
 \centering\small
-\caption{The fields of an address.}
+\caption{The fields of an address.}\label{sec:address}
 \begin{tabular}{@{}lcl@{}}
 \toprule
 Field & Bytes & Meaning\\
@@ -96,6 +97,7 @@ $w_3$ & 4 & position $\mu$ in a chain, or node index in its height\\
 \end{tabular}
 \end{table}
 
+\label{sec:keys}%
 \step{1. Keys}{\nofips}
 The secret key is $S$ alone. One SHAKE256 call gives $P$, then a 32-byte $\skprf$, from an 18-byte block in the place $P$ has in $\Th$, the keys' address and $S$:
 \[
@@ -136,6 +138,7 @@ One SHAKE256 call per one-time key $K=(l,\tau,e)$ gives its 72 chain starts, and
 \end{aligned}
 \]
 
+\label{sec:fts}%
 \step{6. FORS}{\isfips}
 The instance under bottom key $(0,\tau_0,e_0)$ has 28 trees of height 10. For $1\le z\le10$ and $j<2^{10-z}$:
 \[
@@ -147,6 +150,7 @@ The instance under bottom key $(0,\tau_0,e_0)$ has 28 trees of height 10. For $1
 \]
 The signature opens tree $\kappa$ at $s_\kappa$: the secret $\mathit{sk}_{\kappa,s_\kappa}$, then the path $Y^{\kappa}_{z,\lfloor s_\kappa/2^z\rfloor\oplus1}$ for $z=0,\ldots,9$, where $\oplus1$ flips the low bit. The verifier hashes the secret into its leaf, folds it with the path as in step~8, and compresses the 28 roots into the FORS public key $m_0$ ($\mathsf{fors\_pkFromSig}$).
 
+\label{sec:ots}%
 \step{7. WOTS$^+$C}{chains \isfips, encoding \nofips}
 A one-time key $K=(l,\tau,e)$ has 72 chains of positions $0$ to $3$, and its public key compresses their ends:
 \[
@@ -160,6 +164,7 @@ To sign an 18-byte $m_l$ with counter $c<2^{32}$, the signer hashes a 62-byte in
 \]
 The digits are a codeword when $\sum_ix_i=142$. The signer takes the least $c$ that gives a codeword and reveals $\sigma_i=C_{i,x_i}$; the verifier walks each $\sigma_i$ the $3-x_i$ steps to the chain's end and recomputes $\mathit{pk}_K$. Two distinct codewords are incomparable, so the values revealed for one never sign another, and the least counter makes signing $m_l$ twice under $K$ reveal the same positions.
 
+\label{sec:layer}%
 \step{8. Trees}{\isfips, layer heights \nofips}
 Layer $l$ has trees of height $h_l$, $(h_0,h_1,h_2)=(\layerHeights)$. The leaves of tree $\tau$ of layer $l$ are the public keys $X^{l,\tau}_{0,e}=\mathit{pk}_{(l,\tau,e)}$, and for $1\le z\le h_l$, $j<2^{h_l-z}$,
 \[
@@ -189,11 +194,11 @@ A one-time public key costs $10+216+10=236$. Key generation costs $1+236\cdot2^{
 \]
 with $1/p\approx15\,768$ encoding attempts per layer (Section~\ref{sec:security}).
 
-\paragraph{Domain separation.} Keccak-256 and SHAKE256 are different functions. Calls of one function differ by their address type and fields: those of SHAKE256 have types 5, 6 and 9, and an addressed Keccak-256 input is $P$, then an address whose type names the call and whose fields name its position. The randomizer and digest calls have no address but lengths no other call has: 128, 132 and 133 bytes, an addressed Keccak-256 input having 58, 62, 76, 544 or 1336. The secret $S$ enters only SHAKE256, and $\skprf$ only the randomizer, which the verifier never computes. Across keys, calls differ in $P$.
+\paragraph{Domain separation.} Keccak-256 and SHAKE256 are different functions. Calls of one function differ by their address type and fields: those of SHAKE256 have types 5, 6 and 9, and an addressed Keccak-256 input is $P$, then an address whose type names the call and whose fields name its position. The exception is the encoding (step~7): a key's attempts share one address and differ only in $m_l$ and the counter $c$. The randomizer and digest calls have no address but lengths no other call has: 128, 132 and 133 bytes, an addressed Keccak-256 input having 58, 62, 76, 544 or 1336. The secret $S$ enters only SHAKE256, and $\skprf$ only the randomizer, which the verifier never computes. Across keys, every call but the key derivation differs in $P$. The key derivation's input holds no $P$: a fixed 18-byte block sits in its place, and the input differs across keys in $S$.
 
 \section{Security}
 \label{sec:security}
-Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it. The target is a winning probability of at most $(q+c)/2^{143}$ for $q_s=2^{30}$, with $c$ independent of the adversary.
+Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it. The target is a winning probability of at most $(q+q_0)/2^{143}$ for $q_s=2^{30}$, with $q_0$ independent of the adversary.
 
 \paragraph{The FORS term.} A digest selects an instance, uniform among the $2^{26}$, and a leaf in each of its 28 trees. The $q_s$ signatures select theirs the same way and reveal one secret per tree, so a query selects only revealed leaves with probability at most
 \[
@@ -201,7 +206,7 @@ Model Keccak-f[1600] as a random permutation that the adversary queries forward 
 \]
 about $2^{-146.9}$ for $q_s=1\,182\,000\,000\approx2^{30.14}$.
 
-\paragraph{The Lean proof.} Lean~4 proves this bound with $\Keccak$ a random oracle, for $q_s=1\,182\,000\,000$ and $c=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, in the theorem \texttt{FORS.Lifetimes.h26\_layered\_adversary} of \texttt{formal/lean\_sphincs/}. Its model of this scheme lays out its bytes and derives its secrets otherwise than this document does. It is a step of the proof: the end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/Statement/LeanSphincs.lean}, is for that model's signer, in the random-permutation model above, and bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
+\paragraph{The Lean proof.} The proof's end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/\allowbreak Statement/\allowbreak LeanSphincs.lean}, covers this document's scheme, its bytes and its SHAKE256 secrets, in the random-permutation model above. Lean~4 proves it, with only Lean's three standard axioms: for $q_s=1\,182\,000\,000$, it bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. A step of the proof is the theorem \texttt{FORS.Crate2.romBoundAdv} of \texttt{formal/lean\_sphincs/}, in the random-oracle model with Keccak-256 and SHAKE256 two independent oracles: the bound $(q+q_0)/2^{143}$ with $q_0=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, for an adversary making $q$ calls of either oracle itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
 
 \paragraph{Completeness.} Signing fails only if all $2^{32}$ counters of a layer fail, and verification accepts every signature it returns. A uniform 144-bit string is a codeword with probability
 \[

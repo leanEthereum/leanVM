@@ -30,7 +30,7 @@ final class Native {
     static final int SEED_LENGTH = 32;
     static final int XMSS_SIGNATURE_LENGTH = 1894;
     static final int SPHINCS_SIGNATURE_LENGTH = 9930;
-    static final int VRF_ROOT_LENGTH = 32;
+    static final int VRF_ROOT_LENGTH = 36;
 
     private static final int OK = 0;
     private static final int CHECKED_ERROR = 1;
@@ -282,11 +282,11 @@ final class Native {
         }
     }
 
-    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long start, long end) {
-        int first = u32(start, "start");
-        int last = u32(end, "end");
+    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long first, long last) {
+        int firstSlot = u32(first, "first");
+        int lastSlot = u32(last, "last");
         try (Arena arena = Arena.ofConfined()) {
-            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, first, last);
+            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, firstSlot, lastSlot);
         }
     }
 

@@ -24,8 +24,8 @@ func TestEncodingLengths(t *testing.T) {
 	if xmssRecordLen != 1966 {
 		t.Fatalf("leanXMSS record length = %d, want 1966", xmssRecordLen)
 	}
-	if got := len(VrfProof{}); got != 1024 {
-		t.Fatalf("VRF proof length = %d, want 1024", got)
+	if got := len(VrfProof{}); got != 1188 {
+		t.Fatalf("VRF proof length = %d, want 1188", got)
 	}
 }
 
@@ -202,7 +202,7 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 }
 
 func TestVrf(t *testing.T) {
-	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
+	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 199)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestVrf(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Pinned across the bindings.
-	if got, want := hex.EncodeToString(root[:]), "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45"; got != want {
+	if got, want := hex.EncodeToString(root[:]), "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8"; got != want {
 		t.Fatalf("VRF root = %s, want %s", got, want)
 	}
 	proof, err := key.Proof(150)
@@ -240,10 +240,10 @@ func TestVrf(t *testing.T) {
 			t.Fatalf("slot %d outside the range must be rejected", slot)
 		}
 	}
-	for _, slots := range [][2]uint32{{100, 100}, {200, 100}, {0, 1<<31 + 1}} {
+	for _, slots := range [][2]uint32{{100, 99}, {200, 100}} {
 		if wrong, err := VrfKeyFromSeedPruned(bytes32(9), slots[0], slots[1]); err == nil {
 			wrong.Close()
-			t.Fatalf("VRF range %d..%d must be rejected", slots[0], slots[1])
+			t.Fatalf("VRF range %d..=%d must be rejected", slots[0], slots[1])
 		}
 	}
 
@@ -260,7 +260,7 @@ func TestKeyCopiesShareTheNativeKey(t *testing.T) {
 	message := bytes36(0x42)
 	xmssKey := mustXmssKey(t, bytes32(1))
 	sphincsKey := mustSphincsKey(t, bytes32(2))
-	vrfKey, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
+	vrfKey, err := VrfKeyFromSeedPruned(bytes32(9), 100, 199)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestKeyCopiesShareTheNativeKey(t *testing.T) {
 }
 
 func TestVrfKeyLoadsFromItsCache(t *testing.T) {
-	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
+	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 199)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,8 +295,8 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var root [32]byte
-	if _, err := hex.Decode(root[:], []byte("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45")); err != nil {
+	var root [36]byte
+	if _, err := hex.Decode(root[:], []byte("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := VrfKeyFromCacheBytes(bytes32(9), root, cache)
@@ -322,7 +322,7 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 		wrong.Close()
 		t.Fatal("a truncated VRF cache must be rejected")
 	}
-	if wrong, err := VrfKeyFromCacheBytes(bytes32(9), [32]byte{}, cache); err == nil {
+	if wrong, err := VrfKeyFromCacheBytes(bytes32(9), [36]byte{}, cache); err == nil {
 		wrong.Close()
 		t.Fatal("a VRF cache must be rejected under another root")
 	}

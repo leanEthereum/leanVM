@@ -2,7 +2,8 @@
 
 `inspect_elf` runs `check-linked-elf-{x64,arm}` on the ELF, which fails unless the linked bytes are
 the proved bytes, and reads the addresses it prints. The size of each function and the expected
-`.rodata` bytes come from the reference object assembled from `rustc/asm/signatures-<arch>.s`. On
+`.rodata` bytes (the round constants, the one-byte constant and, on AArch64, the framed context)
+come from the reference object assembled from `rustc/asm/signatures-<arch>.s`. On
 x86-64, the instruction sizes come from `llvm-objdump` on the linked ELF, with the `nop`s of one
 alignment directive merged into one site, as Kraken's `.nopalign` is one directive.
 """
@@ -17,17 +18,29 @@ import tempfile
 RUN_DIR = pathlib.Path(__file__).resolve().parent
 PKG_DIR = RUN_DIR.parent
 
-CORE_FUNCS = (
-    "memcpy",
-    "memset",
-    "sphincs_verify",
-    "_RNvCsndc0WgnAaH_9keccak2568keccak_f",
-    "_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update",
-    "_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize",
-)
 WRAPPER_FUNCS = ("sphincs_verify_bool", "sphincs_verify_checked")
-RC_LEN, LH_LEN = 192, 24
+CORE_FUNC_COUNT = 9
+# The `.rodata` tables by byte length, as `check-linked-elf-*` prints them: the 24 Keccak-f round
+# constants, the byte `1`, and (AArch64 only) the 42-byte framed context.
+RC_LEN, ONE_LEN, FRAME_LEN = 192, 1, 42
 ARCH_SUFFIX = {"x86_64": "x64", "aarch64": "arm"}
+ARCH_NS = {"x86_64": "X64", "aarch64": "Arm"}
+
+
+def statement_sizes(arch):
+    """The sizes of `SphincsAsm.Statement.<arch>` that the checks use, evaluated by `lake env lean` in the
+    built project: `pk`, `msg` and `sig` (bytes), `stack` (`sphincsStackSize`) and `wrapper_stack`
+    (`wrapperStackSize`)."""
+    ns = "SphincsAsm.Statement"
+    names = [f"{ns}.pkSize", f"{ns}.msgSize", f"{ns}.sigSize", f"{ns}.{ARCH_NS[arch]}.sphincsStackSize",
+             f"{ns}.{ARCH_NS[arch]}.wrapperStackSize"]
+    src = f"import {ns}.{ARCH_NS[arch]}\n#eval IO.println s!\"{' '.join('{' + n + '}' for n in names)}\"\n"
+    with tempfile.TemporaryDirectory() as td:
+        f = pathlib.Path(td) / "sizes.lean"
+        f.write_text(src)
+        out = subprocess.run(["lake", "env", "lean", str(f)], cwd=PKG_DIR, capture_output=True, text=True, check=True)
+    pk, msg, sig, stack, wrapper = map(int, out.stdout.split())
+    return {"pk": pk, "msg": msg, "sig": sig, "stack": stack, "wrapper_stack": wrapper}
 
 
 def load_compare():
@@ -69,7 +82,7 @@ def run_checker(arch, elf_path, checker_args=()):
 
 
 def reference(arch, clang, asm_path=None):
-    """Function sizes and the `.rodata` tables (rc, lh) of the reference object."""
+    """Function sizes and the `.rodata` tables (rc, one, and frame on AArch64) of the reference object."""
     asm_path = pathlib.Path(asm_path) if asm_path else PKG_DIR / f"rustc/asm/signatures-{arch}.s"
     cmp = load_compare()
     with tempfile.TemporaryDirectory() as tmp:
@@ -80,15 +93,20 @@ def reference(arch, clang, asm_path=None):
     for name, shndx in ref.functions().items():
         sym = [s for s in ref.syms if s["name"] == name and s["shndx"] == shndx and s["value"] == 0]
         sizes[name] = sym[0]["size"] if sym and sym[0]["size"] else ref.secs[shndx]["size"]
-    rc = lh = None
+    tables = {}
     for s in ref.secs:
-        if len(s["data"]) == LH_LEN and struct.unpack("<3Q", s["data"]) == (8, 8, 10):
-            lh = s["data"]
-        if len(s["data"]) == RC_LEN and struct.unpack_from("<Q", s["data"], 0)[0] == 1:
-            rc = s["data"]
-    if rc is None or lh is None:
-        raise SystemExit(f"no round-constant or layer-height table in the object of {asm_path}")
-    return sizes, rc, lh
+        n = len(s["data"])
+        if n == RC_LEN and struct.unpack_from("<Q", s["data"], 0)[0] == 1:
+            tables["rc"] = s["data"]
+        elif n == ONE_LEN and s["data"] == b"\x01":
+            tables["one"] = s["data"]
+        elif n == FRAME_LEN and arch == "aarch64" and b"leanSPHINCS:" in s["data"]:
+            tables["frame"] = s["data"]
+    want = ("rc", "one", "frame") if arch == "aarch64" else ("rc", "one")
+    missing = [k for k in want if k not in tables]
+    if missing:
+        raise SystemExit(f"no {', '.join(missing)} table in the object of {asm_path}")
+    return sizes, tables
 
 
 def x64_instr_sizes(elf_path, vaddr, size, objdump):
@@ -116,24 +134,27 @@ def x64_instr_sizes(elf_path, vaddr, size, objdump):
 
 
 def inspect_elf(arch, elf_path, clang, objdump, checker_args=(), asm_path=None):
-    """The checked layout of the six proved core functions in `elf_path`.
+    """The checked layout of the nine proved core functions in `elf_path`.
 
     Returns `(funcs, rodata, got_slots, fn_sizes, wrappers, tables)`: `funcs` maps each core
-    function to `(vaddr, size)`, `rodata` the tables `rc` and `lh` to their vaddrs, `got_slots` (on
-    x86-64) each GOT-called function to its slot, `fn_sizes` (on x86-64) each core function to its
-    instruction sizes, `wrappers` each checked wrapper to its vaddr, and `tables` holds the expected
-    bytes of `rc` and `lh`."""
+    function (every code entry the checker prints but the wrappers) to `(vaddr, size)`, `rodata`
+    the tables `rc`, `one` (and `frame` on AArch64) to their vaddrs, `got_slots` (on x86-64) each
+    GOT-called function to its slot, `fn_sizes` (on x86-64) each core function to its instruction
+    sizes, `wrappers` each checked wrapper to its vaddr, and `tables` holds the expected bytes of
+    the rodata tables."""
     code, ro, got = run_checker(arch, elf_path, checker_args)
-    sizes, rc_bytes, lh_bytes = reference(arch, clang, asm_path)
-    funcs = {name: (code[name], sizes[name]) for name in CORE_FUNCS}
-    rodata = {"rc": ro[RC_LEN], "lh": ro[LH_LEN]}
+    sizes, tables = reference(arch, clang, asm_path)
+    funcs = {name: (code[name], sizes[name]) for name in code if name not in WRAPPER_FUNCS}
+    if len(funcs) != CORE_FUNC_COUNT:
+        raise SystemExit(f"expected {CORE_FUNC_COUNT} core functions, the checker printed {sorted(funcs)}")
+    rodata = {k: ro[len(v)] for k, v in tables.items()}
     wrappers = {name: code[name] for name in WRAPPER_FUNCS if name in code}
     got_slots = {name: got[name] for name in ("memcpy", "memset") if name in got}
     fn_sizes = {}
     if arch == "x86_64":
         for name, (vaddr, size) in funcs.items():
             fn_sizes[name] = x64_instr_sizes(elf_path, vaddr, size, objdump)
-    return funcs, rodata, got_slots, fn_sizes, wrappers, {"rc": rc_bytes, "lh": lh_bytes}
+    return funcs, rodata, got_slots, fn_sizes, wrappers, tables
 
 
 def elf_type(elf_path):

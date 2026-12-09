@@ -1,6 +1,8 @@
 name = "lean-sig-asm"
 version = "0.1.0"
 defaultTargets = [
+  "SphincsAsmStatement",
+  "SphincsAsm",
   "Native",
   "NativeRustc",
   "NativeRustcArm",
@@ -48,19 +50,43 @@ name = "rustcArmWrapperInputs"
 path = "rustc/asm/wrapper-aarch64.s"
 
 [[input_file]]
+name = "rustcArmAligns"
+path = "rustc/asm/signatures-aarch64.aligns"
+
+[[input_file]]
+name = "rustcArmWrapperAligns"
+path = "rustc/asm/wrapper-aarch64.aligns"
+
+[[input_file]]
 name = "rustcX64WrapperInputs"
 path = "rustc/asm/wrapper-x86_64.s"
 
+[[input_file]]
+name = "rustcX64Aligns"
+path = "rustc/asm/signatures-x86_64.aligns"
+
+[[input_file]]
+name = "rustcX64WrapperAligns"
+path = "rustc/asm/wrapper-x86_64.aligns"
+
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
+[[lean_lib]]
+name = "SphincsAsmStatement"
+globs = ["SphincsAsm.Statement.+"]
+
 # Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+[[lean_lib]]
+name = "SphincsAsm"
+roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
+
 # Shared byte, codec, and Keccak model facts (scheme-independent).
 [[lean_lib]]
 name = "Native"
-globs = ["Native.Bytes", "Native.Codec", "Native.Keccak.+", "Native.Xmss.+"]
+globs = ["Native.+"]
 
 [[lean_lib]]
 name = "NativeRustc"
-globs = ["NativeRustc.Bytes", "NativeRustc.Digest", "NativeRustc.Keccak.+", "NativeRustc.Xmss.+"]
+globs = ["NativeRustc.+"]
 
 # Shared x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 # `Hasher::finalize`, `keccak256::hash`) and short-input Keccak helpers, built on `formal/elf`. No roots: a root
@@ -72,6 +98,13 @@ roots = []
 globs = [
   "NativeRustcArm",
   "NativeRustcArm.Callees",
+  "NativeRustcArm.LayerRead.Glue",
+  "NativeRustcArm.Sphincs",
+  "NativeRustcArm.SphincsVerify.+",
+  "NativeRustcArm.TreeFold.+",
+  "NativeRustcArm.WotsLeaf.+",
+  "NativeRustcArm.Wrapper.Exec",
+  "NativeRustcArm.Wrapper.Proof",
   "NativeRustcArm.Hasher.+",
   "NativeRustcArm.InlineTh.+",
   "NativeRustcArm.Rodata",
@@ -91,6 +124,13 @@ roots = []
 globs = [
   "NativeRustcX64",
   "NativeRustcX64.Callees",
+  "NativeRustcX64.LayerRead.Glue",
+  "NativeRustcX64.Sphincs",
+  "NativeRustcX64.SphincsVerify.+",
+  "NativeRustcX64.TreeFold.+",
+  "NativeRustcX64.WotsLeaf.+",
+  "NativeRustcX64.Wrapper.Exec",
+  "NativeRustcX64.Wrapper.Proof",
   "NativeRustcX64.Hasher.+",
   "NativeRustcX64.InlineTh.+",
   "NativeRustcX64.Rodata",
@@ -109,13 +149,13 @@ globs = [
 name = "NativeRustcArmCode"
 roots = ["NativeRustcArm.Code"]
 globs = ["NativeRustcArm.Code.*", "NativeRustcArm.Wrapper.Code.+"]
-needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns"]
 
 [[lean_lib]]
 name = "NativeRustcX64Code"
 roots = ["NativeRustcX64.Code"]
 globs = ["NativeRustcX64.Code.*", "NativeRustcX64.Wrapper.Code.+"]
-needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns"]
 
 [[lean_exe]]
 name = "print-rustc-code-arm"
@@ -132,4 +172,52 @@ name = "check-xmss-bytes-kat"
 root = "CheckXmssBytesKat"
 srcDir = "cli"
 
+[[lean_exe]]
+name = "check-sphincs-bytes-kat"
+root = "CheckSphincsBytesKat"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "run-elf-x64"
+root = "RunElfX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "run-elf-arm"
+root = "RunElfArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-kraken-x64"
+root = "FuzzKrakenX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-x64"
+root = "CheckLinkedElfX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-arm"
+root = "CheckLinkedElfArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-decoder-x64"
+root = "FuzzDecoderX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-decoder-arm"
+root = "FuzzDecoderArm"
+srcDir = "cli"
+
 # Non-vacuity witnesses of the linked-ELF statements on layouts of real linked ELFs (not a default target).
+[[lean_lib]]
+name = "SphincsAsmWitness"
+globs = ["SphincsAsm.Witness.+"]
+
+[[lean_exe]]
+name = "lockstep-arm"
+root = "LockstepArm"
+srcDir = "cli"

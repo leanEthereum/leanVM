@@ -9,9 +9,9 @@ public import NativeRustcX64.XmssVerify.Fold.Model
 /-!
 # The fold's start and a level's head (x86-64)
 
-`b52` checks the digit sum again (`147`, kept at `160`) and `b53` puts the leaf's bytes in their
+`b51` checks the digit sum again (`147`, kept at `160`) and `b52` puts the leaf's bytes in their
 places (`nodeLocs`), R12 level `0`, R13 the path's first node (`start`, to `AtLevel 0 leaf`). At
-the loop head `b54` at level `z` (`AtLevel z cur`): the children (`Run.children`) go to `1648`,
+the loop head `b53` at level `z` (`AtLevel z cur`): the children (`Run.children`) go to `1648`,
 the node's address (`Run.nodeAdrs`) to `1880`, R12 becomes `z + 1`, then `memset` zeroes the
 hasher at `1952` (`head`, to `AtHead`). The fold keeps the inputs and the leaf index's word at
 `336` (`Kept`), through a block or a call that does not write them (`kept_block`, `kept_call`);
@@ -29,14 +29,14 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 def Kept (r : Run) (m : MachineData) : Prop :=
   r.Inputs m ∧ r.WordAt m 336 (UInt64.ofBitVec r.eReg)
 
-/-- **At the loop head `b54`** at level `z` with the current node `cur` in its places: R12 the
+/-- **At the loop head `b53`** at level `z` with the current node `cur` in its places: R12 the
 level, R13 the path's node `z`. -/
 def AtLevel (r : Run) (z : Nat) (cur : List UInt8) (m : MachineData) : Prop :=
   z < 32 ∧ cur.length = 18 ∧ r.Frame m ∧ Kept r m ∧
     Run.RegIs m .r12 (BitVec.ofNat 64 z) ∧ Run.RegIs m .r13 (r.off (3248 + 18 * z)) ∧
     Holds r m nodeLocs cur 0
 
-/-- **The level's registers** after `b54` at level `z`: RBX the hasher, R12 `z + 1`, R13 the
+/-- **The level's registers** after `b53` at level `z`: RBX the hasher, R12 `z + 1`, R13 the
 path's node `z`. -/
 def Regs (r : Run) (z : Nat) (m : MachineData) : Prop :=
   Run.RegIs m .rbx (r.off 1952) ∧ Run.RegIs m .r12 (BitVec.ofNat 64 (z + 1)) ∧
@@ -104,7 +104,7 @@ theorem eval_r13Sym {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 6
   omega
 
 omit [Labels] in
-/-- The node's address as `b54` stores it, piece by piece. -/
+/-- The node's address as `b53` stores it, piece by piece. -/
 theorem nodeAdrs_eq (z : Nat) :
     r.nodeAdrs z = [0] ++ (List.replicate 8 0 ++ ([2] ++ (be32 0 ++
       (be32 (z + 1).toUInt32 ++ be32 (r.e.toNat >>> (z + 1)).toUInt32)))) := by
@@ -116,17 +116,17 @@ end
 
 variable [Host] {r : Run}
 
-/-- **`b52` and `b53`**: the digit sum checked again, the leaf in its places, level `0`. -/
+/-- **`b51` and `b52`**: the digit sum checked again, the leaf in its places, level `0`. -/
 theorem start (hp : Placed code r.k) (hpre : r.Pre) {leaf : List UInt8} {m : MachineData}
     (h : r.AtFold leaf m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b54Offset ∧ AtLevel r 0 leaf st.data)
-      ⟨m, r.pc b52Offset⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b53Offset ∧ AtLevel r 0 leaf st.data)
+      ⟨m, r.pc b51Offset⟩ := by
   obtain ⟨hl, hF, hI, hC, hleaf⟩ := h
   have hK : Kept r m := ⟨hI, hC.2.2⟩
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm0 : Match (r.env m (fun _ ↦ 0) 0) plainS m :=
     r.match_frame hpre hF trivial trivial trivial trivial
-  refine blk r hp b52_in_code (List.cons_ne_nil _ _) run_b52 hwf (fun _ h ↦ nomatch h) hm0
+  refine blk r hp b51_in_code (List.cons_ne_nil _ _) run_b51 hwf (fun _ h ↦ nomatch h) hm0
     fun st hm hpc ↦ ?_
   have h147 : (Sym.load 0 160 4).eval (r.env m (fun _ ↦ 0) 0) = BitVec.ofNat 64 147 := by
     show Env.load _ 0 160 4 = _
@@ -143,29 +143,29 @@ theorem start (hp : Placed code r.k) (hpre : r.Pre) {leaf : List UInt8} {m : Mac
   have hF1 := Run.Frame.of_match r hpre hF hm hwf rfl (by decide)
   have hK1 := kept_block hpre hm hwf hK (by decide)
   have hl1 := r.bytesAt_kept hpre hm hwf (by rw [hl]; decide) hleaf (by rw [hl]; decide)
-  refine pc_at (hpc'.trans (by rw [b52_next])) ?_
+  refine pc_at (hpc'.trans (by rw [b51_next])) ?_
   have hwf1 := r.frame_wf hpre hF1.2.2.2 (fun _ ↦ 0) 0
   have hm1 : Match (r.env st.data (fun _ ↦ 0) 0) plainS st.data :=
     r.match_frame hpre hF1 trivial trivial trivial trivial
-  refine blk r hp b53_in_code (List.cons_ne_nil _ _) run_b53 hwf1 (fun _ h ↦ nomatch h) hm1
+  refine blk r hp b52_in_code (List.cons_ne_nil _ _) run_b52 hwf1 (fun _ h ↦ nomatch h) hm1
     fun st' hm' hpc' ↦ ?_
-  exact .done _ ⟨hpc'.trans (by rw [b53_next]), by decide, hl,
+  exact .done _ ⟨hpc'.trans (by rw [b52_next]), by decide, hl,
     Run.Frame.of_match r hpre hF1 hm' hwf1 rfl (by decide), kept_block hpre hm' hwf1 hK1 (by decide),
     regIs_lit hm' rfl, regIs_ptr hm' rfl,
     movesFrom_sound hpre hm' hwf1 (srcs := memLocs 120) (by decide) (holds_memLocs hl hl1)⟩
 
-/-- **`b54` and `memset`**: from the loop head at level `z` to `b55`. -/
+/-- **`b53` and `memset`**: from the loop head at level `z` to `b54`. -/
 theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur : List UInt8}
     {m : MachineData} (h : AtLevel r z cur m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b55Offset ∧ AtHead r z cur st.data)
-      ⟨m, r.pc b54Offset⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b54Offset ∧ AtHead r z cur st.data)
+      ⟨m, r.pc b53Offset⟩ := by
   obtain ⟨hz, hcl, hF, hK, hr12, hr13, hH⟩ := h
-  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b54Offset + b54.length)).toBitVec
+  have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b53Offset + b53.length)).toBitVec
   have hr12' : m.regs.get64 .r12 = BitVec.ofNat 64 z := hr12
-  have hm0 : Match (r.env m (fun _ ↦ 0) (r.pc (b54Offset + b54.length)).toBitVec) levelS m :=
+  have hm0 : Match (r.env m (fun _ ↦ 0) (r.pc (b53Offset + b53.length)).toBitVec) levelS m :=
     r.match_frame hpre hF ⟨hr13.trans (eval_r13Sym hr12).symm, trivial⟩ trivial
       ⟨by show (m.regs.get64 .r12).toNat < 32; rw [hr12']; simp; omega, trivial⟩ trivial
-  refine blk r hp b54_in_code (List.cons_ne_nil _ _) run_b54 hwf (fun _ _ ↦ rfl) hm0
+  refine blk r hp b53_in_code (List.cons_ne_nil _ _) run_b53 hwf (fun _ _ ↦ rfl) hm0
     fun st hm hpc ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm hwf rfl (by decide)
   have r0 : Run.RegIs st.data .rdi (r.off 1952) := regIs_ptr hm rfl
@@ -180,7 +180,7 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   -- the children
   have hsl := length_sibling r hz
   have hsib := sibling_at hK.1 hz
-  have hbit := eval_bitC (vars := fun _ ↦ 0) (ret := (r.pc (b54Offset + b54.length)).toBitVec)
+  have hbit := eval_bitC (vars := fun _ ↦ 0) (ret := (r.pc (b53Offset + b53.length)).toBitVec)
     hz hr12 hK.2
   have hA := child_bytes hz hr12 hbit hcl hH hsl hsib hm true (o := 1648) (by decide) (by decide)
     (by decide) (by decide)
@@ -202,16 +202,16 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   have a4 := frame_write_val hm (o := 1894) (n := 4) (v := levelWord) (by decide) (by decide)
   have a5 := frame_write_val hm (o := 1898) (n := 4) (v := indexWord) (by decide) (by decide)
   rw [show (List.range 1).map (byteOf ((Sym.lit 0).eval (r.env m (fun _ ↦ 0)
-    (r.pc (b54Offset + b54.length)).toBitVec))) = [0] by
+    (r.pc (b53Offset + b53.length)).toBitVec))) = [0] by
     simp [Sym.eval, byteOf, List.range_succ]] at a0
   rw [show (List.range 8).map (byteOf ((Sym.lit 0).eval (r.env m (fun _ ↦ 0)
-    (r.pc (b54Offset + b54.length)).toBitVec))) = List.replicate 8 0 by
+    (r.pc (b53Offset + b53.length)).toBitVec))) = List.replicate 8 0 by
     simp [Sym.eval, byteOf, List.range_succ, List.replicate_succ]] at a1
   rw [show (List.range 1).map (byteOf ((Sym.lit 2).eval (r.env m (fun _ ↦ 0)
-    (r.pc (b54Offset + b54.length)).toBitVec))) = [2] by
+    (r.pc (b53Offset + b53.length)).toBitVec))) = [2] by
     simp [Sym.eval, byteOf, List.range_succ]] at a2
   rw [show (List.range 4).map (byteOf ((Sym.lit 0).eval (r.env m (fun _ ↦ 0)
-    (r.pc (b54Offset + b54.length)).toBitVec))) = be32 0 by
+    (r.pc (b53Offset + b53.length)).toBitVec))) = be32 0 by
     simp [Sym.eval, byteOf, List.range_succ, be32, u32Bytes, leBytes]] at a3
   rw [levelWord_bytes hz hr12] at a4
   rw [indexWord_bytes hz hr12 hK.2] at a5
@@ -229,7 +229,7 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
       BytesAt st.data.dmem (r.off o) bs → BytesAt st'.data.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_of_call hpre hc1 (by decide) (Nat.zero_le _) hout (by omega) (by omega) hb
   have hlC := length_children r hz hcl
-  exact .done _ ⟨hpc'.trans (by rw [b54_next]), hz, hcl,
+  exact .done _ ⟨hpc'.trans (by rw [b53_next]), hz, hcl,
     r.frame_of_call hpre hc1 hS hsp' (by decide) (Nat.zero_le _) hout,
     kept_call hpre hc1 hK1 (by decide) (Nat.zero_le _) hout,
     Regs.of_saved hS g, hz0, kc (by have := length_nodeAdrs r z; omega) hadr,

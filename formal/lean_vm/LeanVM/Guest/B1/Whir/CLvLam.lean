@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.CLvMsg
 public import LeanVM.Guest.B1.Whir.RoundComplete
+public import LeanVM.Guest.B1.Whir.OsSites
+import LeanVM.Guest.B1.Whir.RoundSound
 import LeanVM.Guest.B1.Whir.CAtoms
 import Mathlib.Logic.Equiv.PartialEquiv
 
@@ -18,7 +20,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 
 `osLam_complete`: the squeeze's permutation `lamS S` of the sponge's state; `λ` its challenge,
 its zero flag (`is_zero`) and `μ = 1/(λ + is_zero(λ))` (`lamInvOf`); its one call's values
-`[λ, is_zero(λ)]`.
+`[λ, is_zero(λ)]`; the permutation writing its sponge's words (`osLamSite`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -48,7 +50,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
       (osLam c st).2.cur σ' = st.cur σ ∧ (osLam c st).2.claim = st.claim ∧
       (osLam c st).2.ys = st.ys ∧ (osLam c st).2.sent = st.sent ∧
       cvOf (osLam c st).1 σ' = [[challengeOf (lamS S), zeroOf (challengeOf (lamS S))]] ∧
-      σ' (.n (osLam c st).2.tok) = 0) := by
+      σ' (.n (osLam c st).2.tok) = 0 ∧ ∀ d : OsLvSp, d.Q = S → PermD σ' (osLamSite c st d)) := by
   set k := st.k with hk
   set S' := lamS S with hS
   -- the permutation
@@ -85,7 +87,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
   have hok' := hok C rd hH
   refine ⟨⟨⟨⟨⟨?_, ?_, ?_, ?_⟩, hsf.co, ?_⟩, matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi,
     (hok'.agree hag).pad⟩, by omega, hag⟩, ?_, ?_, ?_, rfl, rfl, rfl, ?_,
-    by show σ' (.n (k + 2)) = 0; simpa using e3 2 (by omega)⟩
+    by show σ' (.n (k + 2)) = 0; simpa using e3 2 (by omega), ?_⟩
   · show k + 2 < k + 3 + 4; omega
   · show st.cb < k + 3 + 4; have := hsf.below.cb; omega
   · show st.claim < k + 3 + 4; have := hsf.below.claim; omega
@@ -104,6 +106,14 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
     simp only [lamVals, List.getD_cons_zero, List.getD_cons_succ, show k + 3 + 1 = k + 4 by omega] at e14
     simp only [List.map_cons, List.map_nil, e14]
     simpa using e3 0 (by omega)
+  · intro d hQ
+    have hz := (hok'.agree hag).pad
+    have w0 := e3 0 (by omega); have w1 := e3 1 (by omega)
+    simp only [List.getD_cons_zero, List.getD_cons_succ, Nat.add_zero] at w0 w1
+    unfold PermD osLamSite
+    dsimp only
+    rw [hQ]
+    exact ⟨osMsg_tag hz.1 hz.2 (ps := []) rfl (by simp) (by simp), w0, w1⟩
 
 end
 end LeanVM.Guest.B1.Whir

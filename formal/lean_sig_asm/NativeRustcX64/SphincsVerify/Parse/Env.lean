@@ -8,11 +8,11 @@ public import NativeRustcX64.SphincsVerify.Parse.State
 
 Regions 0..3 are always `r.frameRegs` (frame, slots below, memcpy GOT, memset GOT), with an
 optional region 4 for an external read-only input buffer:
-- `regsPk`: the 32-byte public key (`pkPtr`) at `b0` (`wfPk`);
-- `regsSig`: the 7740-byte raw signature (`sigPtr`) (`wfSig`, `match_sig`);
-- `regsOpen c`: the 176-byte FORS opening `c` (`sigPtr + 16 + 176 c`) at `b1` (`wfOpen`,
+- `regsPk`: the 36-byte public key (`pkPtr`) at `b0` (`wfPk`);
+- `regsSig`: the 9930-byte raw signature (`sigPtr`) (`wfSig`, `match_sig`);
+- `regsOpen c`: the 198-byte FORS opening `c` (`sigPtr + 18 + 198 c`) at `b1` (`wfOpen`,
   `match_open`);
-- `wfSigTurn`: 32 bytes of `sigPtr` and 32 bytes of the frame for the chain-value copy loops.
+- `wfSigTurn`: 54 bytes of `sigPtr` and 54 bytes of the frame for the chain-value copy loops.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -21,17 +21,17 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 
 @[expose] public section
 
-/-- The frame's regions and the 32-byte public key. -/
+/-- The frame's regions and the 36-byte public key. -/
 abbrev regsPk (r : Run) [Labels] : List (BitVec 64 × Nat) :=
-  r.frameRegs ++ [(r.pkPtr, 32)]
+  r.frameRegs ++ [(r.pkPtr, 36)]
 
-/-- The frame's regions and the 7740-byte raw signature. -/
+/-- The frame's regions and the 9930-byte raw signature. -/
 abbrev regsSig (r : Run) [Labels] : List (BitVec 64 × Nat) :=
-  r.frameRegs ++ [(r.sigPtr, 7740)]
+  r.frameRegs ++ [(r.sigPtr, 9930)]
 
-/-- The frame's regions and FORS opening `c` (176 bytes of the raw signature). -/
+/-- The frame's regions and FORS opening `c` (198 bytes of the raw signature). -/
 abbrev regsOpen (r : Run) [Labels] (c : Nat) : List (BitVec 64 × Nat) :=
-  r.frameRegs ++ [(r.sigPtr + BitVec.ofNat 64 (16 + 176 * c), 176)]
+  r.frameRegs ++ [(r.sigPtr + BitVec.ofNat 64 (18 + 198 * c), 198)]
 
 /-- Environment with `regions` where regions 2, 3, 4 (GOT slots and external input) are read-only. -/
 abbrev envExt (m : MachineData) (regions : List (BitVec 64 × Nat))
@@ -40,7 +40,7 @@ abbrev envExt (m : MachineData) (regions : List (BitVec 64 × Nat))
 
 /-- The writes are in region 0 below the return address, or in region 1. -/
 def entryWrites (S : SState) : Bool :=
-  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 21624)) || (w.r == 1 && decide (w.off + w.n ≤ 16))
+  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 25784)) || (w.r == 1 && decide (w.off + w.n ≤ 16))
 
 end
 
@@ -57,7 +57,7 @@ variable (r : Run) [Labels]
 
 /-- A slice of the raw signature at `r.sigPtr + k`. -/
 theorem sig_slice (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea)
-    {k n : Nat} (hk : k + n ≤ 7740) :
+    {k n : Nat} (hk : k + n ≤ 9930) :
     BytesAt d (r.sigPtr + BitVec.ofNat 64 k) (slice r.sigB k n) :=
   bytesAt_sub (r.sig_at hpre hS) (by rw [r.hsig]; exact hk)
 
@@ -119,7 +119,7 @@ private theorem wf_frame_ext (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dm
 theorem wfPk (hpre : r.Pre) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (envExt r.m0 (regsPk r) vars ret).WFRo := by
   obtain ⟨hpk, hnw, hA⟩ := r.pk_pre hpre
-  have hmap : Mapped r.m0.dmem r.pkPtr 32 := fun i hi ↦ by
+  have hmap : Mapped r.m0.dmem r.pkPtr 36 := fun i hi ↦ by
     rw [hpk i (by rw [r.hpk]; exact hi)]; rfl
   exact wf_frame_ext r hpre (fun _ h ↦ h) hmap hnw hA vars ret
 
@@ -128,49 +128,49 @@ theorem wfSig (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     (hS : SameOutside r.m0.dmem m.dmem r.StackArea) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (envExt m (regsSig r) vars ret).WFRo := by
   obtain ⟨_, hnw, hA⟩ := r.sig_pre hpre
-  have hmap : Mapped m.dmem r.sigPtr 7740 := fun i hi ↦ by
+  have hmap : Mapped m.dmem r.sigPtr 9930 := fun i hi ↦ by
     rw [r.sig_at hpre hS i (by rw [r.hsig]; exact hi)]; rfl
   exact wf_frame_ext r hpre hk hmap hnw hA vars ret
 
 /-- **The frame's regions and FORS opening `c`** are a well-formed environment (at `b1`). -/
 theorem wfOpen (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
-    (hS : SameOutside r.m0.dmem m.dmem r.StackArea) {c : Nat} (hc : c < 24)
+    (hS : SameOutside r.m0.dmem m.dmem r.StackArea) {c : Nat} (hc : c < 28)
     (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (envExt m (regsOpen r c) vars ret).WFRo := by
   obtain ⟨_, hnw, hA⟩ := r.sig_pre hpre
-  have hoff : (r.sigPtr + BitVec.ofNat 64 (16 + 176 * c)).toNat = r.sigPtr.toNat + (16 + 176 * c) :=
+  have hoff : (r.sigPtr + BitVec.ofNat 64 (18 + 198 * c)).toNat = r.sigPtr.toNat + (18 + 198 * c) :=
     Sym.toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)
-  have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (16 + 176 * c)) 176 := fun i hi ↦ by
+  have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (18 + 198 * c)) 198 := fun i hi ↦ by
     rw [addr_add, r.sig_at hpre hS _ (by rw [r.hsig]; omega)]; rfl
-  have hnw' : NoWrap (r.sigPtr + BitVec.ofNat 64 (16 + 176 * c)) 176 := by
+  have hnw' : NoWrap (r.sigPtr + BitVec.ofNat 64 (18 + 198 * c)) 198 := by
     unfold NoWrap at hnw ⊢; omega
-  have hA' : Apart (r.sigPtr + BitVec.ofNat 64 (16 + 176 * c)) 176
+  have hA' : Apart (r.sigPtr + BitVec.ofNat 64 (18 + 198 * c)) 198
       (stackBelow r.m0 sphincsStack) (sphincsStack + 8) := by
     unfold Apart at hA ⊢; omega
   exact wf_frame_ext r hpre hk hmap hnw' hA' vars ret
 
-/-- **A 32-byte slice of `sigPtr` and a 32-byte slice of the frame** are a well-formed environment. -/
+/-- **A 54-byte slice of `sigPtr` and a 54-byte slice of the frame** are a well-formed environment. -/
 theorem wfSigTurn (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     (hS : SameOutside r.m0.dmem m.dmem r.StackArea) {off d : Nat}
-    (hoff : off + 32 ≤ 7740) (hd : d + 32 ≤ 21624)
+    (hoff : off + 54 ≤ 9930) (hd : d + 54 ≤ 25784)
     (vars : Nat → BitVec 64) (ret : BitVec 64) :
-    (Env.ofMachine m [(r.sigPtr + BitVec.ofNat 64 off, 32), (r.off d, 32)] vars ret).WF := by
+    (Env.ofMachine m [(r.sigPtr + BitVec.ofNat 64 off, 54), (r.off d, 54)] vars ret).WF := by
   obtain ⟨_, hnw, hA⟩ := r.sig_pre hpre
   have hbl := r.below_toNat hpre
   have hb := r.base_toNat hpre
   have ho := r.off_toNat hpre (a := d) (by omega)
   have hs : (r.sigPtr + BitVec.ofNat 64 off).toNat = r.sigPtr.toNat + off :=
     Sym.toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)
-  have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 off) 32 := fun i hi ↦ by
+  have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 off) 54 := fun i hi ↦ by
     rw [addr_add, r.sig_at hpre hS _ (by rw [r.hsig]; omega)]; rfl
   refine Sym.Env.wf_of ⟨⟨hmap, by dsimp only; unfold NoWrap at hnw ⊢; omega⟩,
     r.frame_mapped hpre hk hd, trivial⟩ (List.pairwise_pair.mpr ?_)
-  show Apart _ 32 _ 32
+  show Apart _ 54 _ 54
   simp only [Apart, Run.sphincsStack_eq] at hA hbl ⊢
   omega
 
 /-- Match `fSig k` in a frame state with `RBX = r.sigPtr`. -/
-theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.RegIs m .rbx r.sigPtr)
+theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.RegIs m .r15 r.sigPtr)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {k : List (Reg64 × Sym)}
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (envExt m (regsSig r) vars ret)) k) :
     Match (envExt m (regsSig r) vars ret) (fSig k) m := by
@@ -179,7 +179,7 @@ theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.
     · apply match_ofMachine_ro
       · exact ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩
       · refine ⟨by show rspOf m = r.base + BitVec.ofInt 64 0; simpa only [BitVec.ofInt_ofNat, BitVec.add_zero] using hF.1,
-          by show m.regs.get64 .rbx = r.sigPtr + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat, BitVec.add_zero]; exact hrbx,
+          by show m.regs.get64 .r15 = r.sigPtr + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat, BitVec.add_zero]; exact hrbx,
           hk⟩
       · exact trivial
       · exact trivial
@@ -199,7 +199,7 @@ theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.
 /-- **The places a block's writes cover**, in an environment whose regions 0 and 1 are the
 frame's: in the stack area (`entryWrites`). -/
 theorem written_stack (hpre : r.Pre) {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 21632))
+    (h0 : env.regions[0]? = some (r.base, 25792))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hw : entryWrites S = true) :
     ∀ p, Sym.Written env S p → r.StackArea p := by
   have hb := r.base_toNat hpre
@@ -219,15 +219,15 @@ theorem written_stack (hpre : r.Pre) {env : Env}
     omega
 
 theorem written_frame (hpre : r.Pre) {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 21632))
+    (h0 : env.regions[0]? = some (r.base, 25792))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hw : Run.frameWrites S = true) :
     ∀ p, Sym.Written env S p →
-      r.StackArea p ∧ ¬InRange (r.off 21576) 48 p := by
+      r.StackArea p ∧ ¬InRange (r.off 25736) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 21576) (by decide)
+  have hs := r.off_toNat hpre (a := 25736) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
@@ -244,7 +244,7 @@ theorem written_frame (hpre : r.Pre) {env : Env}
 frame's, its writes there off the saved registers, RSP the base. -/
 theorem frame_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 21632)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
+    (h0 : env.regions[0]? = some (r.base, 25792)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
     {S : SState} (hm : Match env S m')
     (hwf : env.WFRo) (hsp : S.reg .rsp = some (.ptr 0 0))
     (hw : Run.frameWrites S = true) (hmem : env.mem0 = m.dmem := by rfl) : r.Frame m' :=
@@ -255,7 +255,7 @@ theorem frame_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
 /-- **At a call after a block** of an environment whose regions 0 and 1 are the frame's. -/
 theorem atCall_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 21632)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
+    (h0 : env.regions[0]? = some (r.base, 25792)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
     {S : SState} (hm : Match env S m')
     (hwf : env.WFRo) (hsp : S.reg .rsp = some (.ptr 0 (-8)))
     (hw : Run.frameWrites S = true) (hmem : env.mem0 = m.dmem := by rfl) : r.AtCall m' := by

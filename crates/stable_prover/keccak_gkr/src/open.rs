@@ -97,59 +97,40 @@ pub fn step_sums(shape: Shape, committed: &[F64], weights: &[F128]) -> Vec<F128>
     })
 }
 
-/// The two claims at the instance point, per step: the committed outputs' part of the first claim and the caller's
-/// claim on the block, each with its weights on the block's bits.
-pub struct AtInstance {
-    pub committed: Vec<F128>,
-    committed_weights: Vec<F128>,
-    block: Vec<F128>,
-    block_weights: Vec<F128>,
-}
-
-impl AtInstance {
-    pub fn new(shape: Shape, committed: &[F64], first: &Claim, block_weights: &[F128]) -> Self {
-        let committed_weights = slot_weights(shape, first, 1, shape.segments() - 1);
-        Self {
-            committed: step_sums(shape, committed, &committed_weights),
-            committed_weights,
-            block: step_sums(shape, committed, block_weights),
-            block_weights: block_weights.to_vec(),
-        }
-    }
-}
-
-/// Open the claim on the inputs, `claim`, with the two at the instance point, whose `eq` table is `eq`: batched by the
-/// powers of `gamma`, a sumcheck over the step, then over the slot of the slices there. Returns the opening's point.
+/// Open the claim on the inputs, `claim`, with the two at the instance point, whose `eq` table is `eq`: the committed
+/// outputs' part of the first claim, of weights `committed_weights` on the block's bits, and the caller's claim on the
+/// block, of weights `block_weights`. Batched by the powers of `gamma`, a sumcheck over the step, then over the slot of
+/// the slices there. Returns the opening's point.
 pub fn open(
     ps: &mut ProverState,
     shape: Shape,
     committed: &[F64],
     claim: &Claim,
     eq: Vec<F128>,
-    at_instance: AtInstance,
+    committed_weights: &[F128],
+    block_weights: &[F128],
 ) -> Vec<F128> {
     ps.grind(fiat_shamir::grinding_bits(2));
     let gamma = ps.sample();
     let inputs = slot_weights(shape, claim, 0, shape.segments());
     let input_sums = step_sums(shape, committed, &inputs);
-    let AtInstance {
-        committed: committed_sums,
-        committed_weights,
-        block,
-        block_weights,
-    } = at_instance;
+    // The two claims at the instance point as one.
+    let at_instance: Vec<F128> = (committed_weights.iter().zip(block_weights))
+        .map(|(&c, &b)| gamma * (c + gamma * b))
+        .collect();
+    let instance_sums = step_sums(shape, committed, &at_instance);
     // Rows of two per step: the inputs' step weight and the instance's, against each one's sum.
     let pack = eq_table(&claim.point[..shape.pack_vars()]);
     let weights = (0..shape.n())
         .flat_map(|step| [claim.mu[step % 16] * pack[step / 16], eq[step]])
         .collect();
     let sums = (0..shape.n())
-        .flat_map(|step| [input_sums[step], gamma * (committed_sums[step] + gamma * block[step])])
+        .flat_map(|step| [input_sums[step], instance_sums[step]])
         .collect();
     let (at_step, _, step) = product_sumcheck(ps, weights, sums, 2, F128::ONE);
     let slices = slot_slices(shape, committed, &step);
     let weights = (0..inputs.len())
-        .map(|k| at_step[0] * inputs[k] + at_step[1] * gamma * (committed_weights[k] + gamma * block_weights[k]))
+        .map(|k| at_step[0] * inputs[k] + at_step[1] * at_instance[k])
         .collect();
     let (slices, _, slot) = product_sumcheck(ps, slices, weights, 64, F128::ONE);
     ps.add_scalars(&slices);

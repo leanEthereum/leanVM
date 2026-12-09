@@ -476,6 +476,13 @@ def TempsOn (τ : Inst × V × K) : Prop :=
 def tempCell (cert : FnId → V → ℕ) (τ : Inst × V × K) : K := addressOfIndex (τ.1.fp + cert
     τ.1.t.name τ.2.1)
 
+variable (P fs cert H C hdr T) in
+/-- **The re-choice of the temporaries with the words `Y`**: each temporary's cell the word its read resolves to
+among the fixed words and `Y` (`resolveF`). -/
+noncomputable def tempNu (Y : K → E → Prop) : ℕ → FnId → Val → V → E := fun fp f _ t =>
+  resolveF (fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w) (TempsOn P fs H hdr T) (tempCell cert)
+    (fun τ => τ.2.2) (addressOfIndex (fp + cert f t))
+
 theorem honestInsts_retemp {ν : ℕ → FnId → Val → V → E} :
     honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)) =
       (T.retemp P fs ν (0, T.block fs P.loop)).insts fs P.loop H (0, T.block fs P.loop) hdr := by
@@ -752,14 +759,22 @@ theorem DischargeHyps.path {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f :
 /-- **The honest memory of a placed tree, with more words**: words `Y` agreeing with the fixed
 ones and among themselves, none at a temporary's cell, join the fixed words; the temporaries
 re-chosen, the tree is `HonestAt` and every write of its honest memory agrees with `Y`. -/
-theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x w' → w = w')
+theorem honestAt_retempW_of (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x w' → w = w')
     (hYF : ∀ x w w', FixedW P fs cert H C hdr T x w → Y x w' → w = w')
     (hYt : ∀ τ, TempsOn P fs H hdr T τ → ∀ w, ¬ Y (tempCell cert τ) w) :
-    ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
+    let ν := tempNu P fs cert H C hdr T Y
+    HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
       { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args
         rets ∧
-      ∀ a ∈ frameWrites C (honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop))) ++
-        (T.retemp P fs ν (0, T.block fs P.loop)).eqns P, ∀ w, Y a.1 w → a.2 = w := by
+      (∀ a ∈ frameWrites C (honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop))) ++
+        (T.retemp P fs ν (0, T.block fs P.loop)).eqns P, ∀ w, Y a.1 w → a.2 = w) ∧
+      (∀ a ∈ frameWrites C (honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop))) ++
+        (T.retemp P fs ν (0, T.block fs P.loop)).eqns P,
+          resolveF (fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w) (TempsOn P fs H hdr T) (tempCell cert)
+            (fun τ => τ.2.2) a.1 = a.2) ∧
+      ∀ x w, Y x w → resolveF (fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w) (TempsOn P fs H hdr T)
+        (tempCell cert) (fun τ => τ.2.2) x = w := by
+  intro ν
   obtain ⟨hF1, hF2⟩ := resolveF_spec (W := fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w)
     (Θ := TempsOn P fs H hdr T) (c := tempCell cert) (a := fun τ => τ.2.2)
     (fun x w w' hw hw' => by
@@ -772,8 +787,7 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
     (fun τ w hτ hw => hw.elim (h.temp_not_fixed hτ w) (hYt τ hτ w))
   set F := resolveF (fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w) (TempsOn P fs H hdr T)
     (tempCell cert) (fun τ => τ.2.2) with hFdef
-  refine ⟨fun fp f _ t => F (addressOfIndex (fp + cert f t)), ?_⟩
-  set ν : ℕ → FnId → Val → V → E := fun fp f _ t => F (addressOfIndex (fp + cert f t)) with hν
+  have hν : ν = fun fp f _ t => F (addressOfIndex (fp + cert f t)) := rfl
   have hF := h.fresh
   have htot : (T.retemp P fs ν (0, T.block fs P.loop)).total fs = T.total fs := total_retemp T _
   have hrv : ∀ {fp : ℕ} {f : FnId} {σ : Val} {t : V}, t ∈ P.temps f →
@@ -889,7 +903,18 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
     fun a ha b hb => hcons a (List.mem_append_right _ ha) b (List.mem_append_right _ hb),
     fun a ha b hb => hcons a (List.mem_append_left _ ha) b (List.mem_append_right _ hb)⟩,
     bufsOk_retemp hF T _ h.valid h.bufsOk, by rw [block_retemp]; exact placed_retemp hF T _ h.valid h.placed⟩,
-    fun a ha w hw => (hall a ha).symm.trans (hF1 a.1 w (Or.inr hw))⟩
+    fun a ha w hw => (hall a ha).symm.trans (hF1 a.1 w (Or.inr hw)), hall, fun x w hw => hF1 x w (Or.inr hw)⟩
+
+/-- **The honest memory of a placed tree, with more words** (`honestAt_retempW_of`, the re-choice left open). -/
+theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x w' → w = w')
+    (hYF : ∀ x w w', FixedW P fs cert H C hdr T x w → Y x w' → w = w')
+    (hYt : ∀ τ, TempsOn P fs H hdr T τ → ∀ w, ¬ Y (tempCell cert τ) w) :
+    ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
+      { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args
+        rets ∧
+      ∀ a ∈ frameWrites C (honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop))) ++
+        (T.retemp P fs ν (0, T.block fs P.loop)).eqns P, ∀ w, Y a.1 w → a.2 = w :=
+  ⟨_, (honestAt_retempW_of h Y hYY hYF hYt).1, (honestAt_retempW_of h Y hYY hYF hYt).2.1⟩
 
 /-- **The honest memory of a placed tree**: its temporaries re-chosen, it is `HonestAt`. -/
 theorem honestAt_retemp : ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert

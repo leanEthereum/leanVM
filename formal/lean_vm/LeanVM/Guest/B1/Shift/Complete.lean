@@ -322,7 +322,7 @@ theorem verify_shift_condAt (hf : rd.free = true) (h0 : 0 < τ)
     VsCondAt (coreProgram.Rel rd) rd fs0 cur (gen ^ τ) chi words rho ow tabs
       [tr τ, cur * gen ^ xs.length, ic.2, oc.2] (ofK (addressOfIndex eW)) (ofK (addressOfIndex eR)) := by
   have hloop := vsh_loop_rel (tabs := tabs) hf h0 hrun hchl hx hchi hrho hm
-  obtain ⟨ms, I, hml, rfl, hpt, rfl, rfl⟩ := vsh_inv hrun
+  obtain ⟨ms, I, hml, rfl, hpt, rfl, rfl, -⟩ := vsh_inv hrun
   have hτl : (chis.take τ).length = τ := by simp; omega
   rw [hτl] at hml
   have hfl : (ms.flatMap (fun m ↦ [m.1, m.2])).length = 2 * τ := by rw [flat_length, hml]

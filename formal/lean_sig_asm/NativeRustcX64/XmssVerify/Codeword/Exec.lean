@@ -9,7 +9,7 @@ meta import NativeRustcX64.XmssVerify.Frame
 # The codeword's blocks, run by the symbolic executor
 
 Each block runs in the frame (`Run.frameState`), and the kernel checks the executor's result once:
-`b6` then `b7` (`headOk`: the branch to `b79` on `cwCond` of the digest's lanes at `1648`, `1656`
+`b6` then `b7` (`headOk`: the branch to `b78` on `cwCond` of the digest's lanes at `1648`, `1656`
 and `1664`, no write; then the sum stored at `160`, RDX and RSI `0`); turn `j < 36` of the loop
 `b8` from RSI `2 j`, RDX `4 j` (`loopOk`: the digits `2 j`, `2 j + 1` stored at `1880 + 2 j` as
 `digS` of the digest's byte `j / 2`, no other write, back to the loop's head but after the last

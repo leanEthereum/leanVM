@@ -300,10 +300,9 @@ elf_checks() {
 }
 # The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
-# The leanSPHINCS machine-code proof is not built (`lean_sig_asm/README.md`): its modules are skipped.
-SPHINCS_PROOF='^Native\.Sphincs\|^NativeRustc\.Sphincs\|^NativeRustc\.Axioms\|^SphincsAsm\|^NativeRustc\(Arm\|X64\)\.\(Sphincs\|SphincsVerify\|LayerRead\|Wrapper\.Exec\|Wrapper\.Proof\)\(\.\|$\)'
-modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | grep -v "$SPHINCS_PROOF" | sort | paste -sd ' ' -); }
+modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
 elf() {
+  local axioms_in=""
   no_escapes elf
   lakefiles
   build elf '(Elf|RustcIngest)'
@@ -338,7 +337,9 @@ lean_sig_asm() {
   assembly
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
-  build lean_sig_asm 'Native'
+  build lean_sig_asm '(SphincsAsm|Native)'
+  step "lean_sig_asm: the linked-ELF witnesses"
+  python3 -I lake-build.py lean_sig_asm SphincsAsmWitness
   step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
   (cd lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../crates) ||
     fail "lean_sig_asm: leanXMSS's known answers"
@@ -368,6 +369,14 @@ lean_sig_asm() {
     NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
     NativeRustcArm.Hasher.Hash.hash_spec \
     NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
+  axioms lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
+    SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
+    NativeRustcX64.SphincsVerifier.verify_confined
+  axioms lean_sig_asm SphincsAsm.Arm SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined \
+    SphincsAsm.Arm.verifyConfined_iff_verifyCorrect NativeRustcArm.SphincsVerifier.verify_correct \
+    NativeRustcArm.SphincsVerifier.verify_confined
+  axioms lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
+  axioms lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 

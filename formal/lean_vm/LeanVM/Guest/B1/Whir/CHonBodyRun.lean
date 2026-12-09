@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Whir.Facts
 import LeanVM.Guest.B1.Whir.CHonLvs
 import LeanVM.Guest.B1.Whir.CHonComp
 public import LeanVM.Guest.B1.Whir.CHonFin
+public import LeanVM.Guest.B1.Whir.OsKeccakRun
 import LeanVM.Guest.B1.Whir.CHonRes
 import LeanVM.Guest.B1.Whir.CHonMemFin
 import LeanVM.Guest.B1.Whir.CHonMemLv
@@ -236,7 +237,7 @@ end LeanVM.Guest.B1.Whir
 
 `lvFin_gen`: the final level's step from its calls and memory (`FinC`) at the honest data, every
 other hypothesis of `lvFin_step` discharged from the final level's run facts (`FinStep`, `FinOkF`,
-the challenges before it).
+the challenges before it), its permutations' words those of the run's data (`lvSp`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -272,7 +273,9 @@ theorem lvFin_gen {h : OsHD} {xs : List E} {b : ℕ} {tabs cur : E} {lane : ℕ}
           (cur * gen ^ (xs.length - (h.xsAt h.c.yrLevel).length))
           ((h.Ls.getD h.c.yrLevel default).finWD (digestHalves (h.root h.c.yrLevel)).1
             (digestHalves (h.root h.c.yrLevel)).2 (osPtrA h.c b (11 + h.c.yrLevel))) 0 0 (σ' (.n osRate))
-          (osPtrA h.c b 0) (osPtrA h.c b 3) (osPtrA h.c b osIxQposA) tabs (gen ^ h.z)) := by
+          (osPtrA h.c b 0) (osPtrA h.c b 3) (osPtrA h.c b osIxQposA) tabs (gen ^ h.z) ∧
+      ∀ ext, ∀ x ∈ osLevelSites h.c h.c.yrLevel (h.c.levels.getD h.c.yrLevel default) st ext
+        (h.SAt h.c.yrLevel) (lvSp h.logN h.Ls h.c.yrLevel), PermD σ' x) := by
   obtain ⟨-, hfold, hlog, hylen, hdepth, hqueries, -, hqu, -, hsq, -, hpo, -, -, hS5, hr3, hf5, hh8, -⟩ := hfo
   set L := h.Ls.getD h.c.yrLevel default with hL
   have hmu : L.mu h.logN = h.c.yrLog := by
@@ -297,8 +300,8 @@ theorem lvFin_gen {h : OsHD} {xs : List E} {b : ℕ} {tabs cur : E} {lane : ℕ}
     obtain ⟨rw, W, hd, hrl, -⟩ := hF
     show L.rw.length = _
     unfold LvAt.rw; rw [hd, hrl, hfold]
-  refine lvFin_step (M := M) (H := H) (h := h) hS hy0 hq _ rd0 hl0 hrwl rfl hf5 hpo (by omega) hqu (by omega) hh8 hfr
-    hFC hag0 ?_ ?_ ?_ rfl rfl
+  refine (lvFin_step (M := M) (H := H) (h := h) hS hy0 hq _ rd0 hl0 hrwl rfl hf5 hpo (by omega) hqu (by omega) hh8
+    hfr hFC hag0 ?_ ?_ ?_ rfl rfl).mono fun σ' ⟨a1, a2, a3, a4, a5⟩ ↦ ⟨a1, a2, a3, a4, a5 _ rfl⟩
   · rw [hcl1, hcap0, hcl0]
     rfl
   · rw [hx0, hx1]
@@ -336,8 +339,9 @@ roots, the rounds' counts and the out-of-domain points' lengths.
 
 `LvFacts.lv`: a level's step from `QAt l` to `QAt (l + 1)` and `RAt l` under `OsHA` (`lvMid_gen`
 with `midC_of`, `lvFin_gen` with `finC_of`). `LvFacts.levels`: the levels in sequence
-(`osLevels_complete`), every level's `RAt` and calls' values at the honest data (`RCvAt`,
-`OsHD.cvLv`).
+(`osLevels_complete`), every level's `RAt`, calls' values at the honest data and permutations'
+words (`RCvAt`, `OsHD.cvLv`, `lvSp`). `LvFacts.SAt_succ`: a level after the first starts at its
+predecessor's `λ` permutation.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -386,10 +390,12 @@ noncomputable def OsHD.cvLv (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (l
         (osPtrA h.c b (11 + l))) 0 0 x (osPtrA h.c b 7) (osPtrA h.c b 3) (osPtrA h.c b 6) (osPtrA h.c b osIxQposA)
       tabs (gen ^ h.z)
 
-/-- Level `l`'s allocation, dispatches and calls' values. -/
+/-- Level `l`'s allocation, dispatches, calls' values and permutations' words. -/
 def RCvAt (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (l : ℕ) (σ' : Val) : Prop :=
   RAt h b tabs l σ' ∧
-    cvOf (osLevel h.c l (h.c.levels.getD l default) (osStAt h.c l)).1 σ' = h.cvLv b tabs cur xs l (σ' (.n osRate))
+    cvOf (osLevel h.c l (h.c.levels.getD l default) (osStAt h.c l)).1 σ' = h.cvLv b tabs cur xs l (σ' (.n osRate)) ∧
+    ∀ ext, ∀ x ∈ osLevelSites h.c l (h.c.levels.getD l default) (osStAt h.c l) ext (h.SAt l) (lvSp h.logN h.Ls l),
+      PermD σ' x
 
 namespace LvFacts
 
@@ -423,7 +429,7 @@ theorem lv {b : ℕ} {cur tabs : E} (rd0 : Reader) (hl0 : LowDef 11 rd0) :
     refine (lvFin_gen F.bs F.last F.fin (F.gam _ hl) (F.suf _ hl) F.y0 hq rd0 hl0 hfr (fun C rd hH ↦
       finC_of F.hs F.nm hq.ptr hq.tabs F.last hfold hdep hqueries hsq
         hsfx F.lane (F.G _ hl) F.len F.rl C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH)) fun _ _ h ↦ h.2).mono
-      fun σ' ⟨a1, a2, a3, a4⟩ ↦ ⟨a1, a2, a3, ?_⟩
+      fun σ' ⟨a1, a2, a3, a4, a5⟩ ↦ ⟨a1, a2, a3, ?_, by rw [← hst]; exact a5⟩
     rw [← hst, a4, OsHD.cvLv]; simp only [↓reduceIte]
   · have hl' : l < h.c.yrLevel := by omega
     obtain ⟨-, hfold, hcols, hcols1, hdepth, hqueries, -, -, -, hsq, -⟩ := F.mid l hl'
@@ -437,7 +443,7 @@ theorem lv {b : ℕ} {cur tabs : E} (rd0 : Reader) (hl0 : LowDef 11 rd0) :
       midC_of F.hs F.nm hl' hq.ptr hq.tabs (F.step l hl') hfold hmu hdep hqueries hsq
         hsfx (F.rootN l hl') (F.G l hl) F.len F.rl (F.z0 l hl') C rd
         (osHA_of_hm (fun _ _ h ↦ h.1) hH)) fun _ _ h ↦ h.2).mono
-      fun σ' ⟨a1, a2, a3, a4⟩ ↦ ⟨a1, a2, a3, ?_⟩
+      fun σ' ⟨a1, a2, a3, a4, a5⟩ ↦ ⟨a1, a2, a3, ?_, by rw [← hst]; exact a5⟩
     rw [← hst, a4, OsHD.cvLv]; simp only [hfin, ↓reduceIte]
 
 /-- **The levels in sequence**, every level's allocation and dispatches. -/
@@ -458,6 +464,24 @@ theorem levels {b : ℕ} {cur tabs : E} (rd0 : Reader) (hl0 : LowDef 11 rd0) (st
   have := k3 i hi
   rwa [Nat.zero_add] at this
 
+/-- **A level after the first starts at its predecessor's `λ` permutation**, the state after its
+positions' squeezes permuted. -/
+theorem SAt_succ : ∀ l, l + 1 < h.c.levels.length →
+    h.SAt (l + 1) = (⟨(lvSp h.logN h.Ls l).Q, []⟩ : Fs).perm := by
+  intro l hl1
+  have hy := F.yrE
+  have hl' : l < h.c.yrLevel := by omega
+  have hl : l < h.c.levels.length := by omega
+  obtain ⟨-, hfold, hcols, -, hdepth, hqueries, -, -, -, hsq, -⟩ := F.mid l hl'
+  have hmu : (h.L l).mu h.logN = (h.c.levels.getD l default).logCols := by
+    show h.logN - (h.L l).s1.alphas.length = _
+    rw [LvAt.s1, roundsSpec_alphas_length, F.gam l hl, hfold]; exact hcols
+  have hdep : (h.c.levels.getD l default).depth = (h.L l).dp h.logN := by
+    rw [hdepth]; show _ = (h.L l).mu h.logN + _; rw [hmu]
+  have E := midEqs (F.step l hl') hfold hmu hdep hqueries hsq 0 0 0 0
+  rw [h.SAt_of (show l + 1 ≤ h.c.yrLevel by omega), E.S', E.SL, Fs.perm_of_pend E.F3pend]
+  rfl
+
 end LvFacts
 
 end
@@ -471,7 +495,8 @@ levels' facts (`LvFacts`), the closing rounds' and the finish's, the residual ch
 `level_residual`'s over the buffers (`OsHD.finRes_eq`), the arguments' values and the rate's
 selector. `OsHD.D`: the helpers' data. `body_gen`: the body before its return holds under `OsHA`
 and gives `OsOutA` (`body_of`, the levels by `LvFacts.levels`, the closing rounds by `tailC_from`,
-`tail_zero`, the finish by `fin_of`), its calls' values `OsHD.cvBody`.
+`tail_zero`, the finish by `fin_of`), its calls' values `OsHD.cvBody` (each level's `cvLv` and the closing
+rounds' `tailCV` apart) and its permutations' words at the run's data (`osSites_permD`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -558,14 +583,20 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
           ((h.recs.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((h.G ++ h.T).drop g.foldStart)) 0)
           (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) h.own h.D h.z e e' σ' ∧
           cvOf (osBodyA h.c) σ' = h.cvBody b tabs cur xs args e e' ∧
-          LoadsIn (OsM h.c b h.own cur tabs xs) (osBodyA h.c) σ' ∧ WinEx (osBodyA h.c) σ') := by
+          LoadsIn (OsM h.c b h.own cur tabs xs) (osBodyA h.c) σ' ∧ WinEx (osBodyA h.c) σ' ∧
+          (∀ x ∈ osSites h.c (h.SAt 0) (lvSp h.logN h.Ls), PermD σ' x) ∧
+          (∀ i < h.c.levels.length, cvOf (osLevel h.c i (h.c.levels.getD i default) (osStAt h.c i)).1 σ' =
+            h.cvLv b tabs cur xs i (σ' (.n osRate))) ∧
+          cvOf (osTail h.c (osLvsEnd h.c)).1 σ' = tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) 0
+            (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length))) := by
   have hy := F.lv.yrE
   obtain ⟨ri, hri, hsel, hpt⟩ := F.sel
   obtain ⟨kEnd, f, hf⟩ := body_of (H := fun C rd ↦ OsHA C rd h.c b h.own cur tabs xs ∧ LowAgree rd rd0)
     (h := h) (b := b) (args := args) (cur := cur) (tabs := tabs) (xs := xs) (own := h.own) (D := h.D)
     (CVL := h.cvLv b tabs cur xs) (CVF := finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0)
       (osPtrA h.c b (12 + h.c.yrLevel)) (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2)
-      (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) (osPtrA h.c b (15 + h.c.yrLevel))) F.lv.bs
+      (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) (osPtrA h.c b (15 + h.c.yrLevel)))
+    (P := fun σ' ↦ ∀ x ∈ osSites h.c (h.SAt 0) (lvSp h.logN h.Ls), PermD σ' x) F.lv.bs
     hsel hri hpt F.a2 hg ha6 ha7 hLn hzn rd0 hl0 (fun _ _ h ↦ h.2)
     (fun C rd hH ↦ (osHA_of_hm (fun _ _ h ↦ h.1) hH).1) F.x0 F.rate
     (fun C rd hH ↦ by
@@ -576,14 +607,17 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
       rw [e1, e2]
       exact ⟨r0, r1, fun r hr ↦ h.posTot_load F.lv.hs hH.2.2.2.1 hr,
         osH_special hH F.lv.nm.2.2.2.2.2 _ _, osH_special hH F.lv.nm.2.2.2.2.2 _ _⟩)
-    (fun st σ hq ↦ F.lv.levels rd0 hl0 st σ hq) (fun l _ ↦ h.D_eq l)
+    (fun st σ hq ↦ (F.lv.levels rd0 hl0 st σ hq).mono fun σ' ⟨k1, k2, k3⟩ ↦
+      ⟨k1, k2, fun i hi ↦ ⟨(k3 i hi).1, (k3 i hi).2.1⟩,
+        osSites_permD h.SAt (fun l hl ↦ (k3 l hl).2.2) F.lv.SAt_succ⟩) (fun l _ ↦ h.D_eq l)
     (fun l hl ↦ h.rootA F.lv.hs hl) F.pl
     (fun C rd hH ↦ tailC_from F.lv.hs F.lv.nm F.tsuf F.pl C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH))
     (fun C rd hH ↦ tail_zero F.lv.hs (osHA_of_hm (fun _ _ h ↦ h.1) hH).2.2.2.1 F.pl)
     (fun σ hsf hok hrv hp hqp ht htc hcl ↦ (fin_of F.lv.hs F.lv.nm F.finS F.lv.len F.rrun F.ylen F.fold
       F.ffm (b := b) (cur := cur) (tabs := tabs) (xs := xs) (D := h.D) (fun l hl ↦ ⟨rfl, F.res l hl⟩) F.slow σ hsf hok
       hrv hp hqp ht htc hcl).weaken fun C rd hH ↦ hH.1)
-  exact ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd ⟨hH, hag⟩).mono fun σ' ⟨l, o, cv⟩ ↦ ⟨o, cv, l⟩⟩
+  exact ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd ⟨hH, hag⟩).mono fun σ' ⟨l, o, cv, p, lv, tl⟩ ↦
+    ⟨o, cv, l.1, l.2, p, lv, tl⟩⟩
 
 end
 end LeanVM.Guest.B1.Whir

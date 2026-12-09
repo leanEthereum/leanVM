@@ -1,12 +1,13 @@
-name: Signature assembly proofs (shared functions)
+name: Signature assembly proofs (leanSPHINCS)
 
-# The proofs of rustc's machine code for the functions that the leanSPHINCS and leanXMSS verifiers share
-# (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
-# tests, the build, the ingestion's faithfulness, the axiom footprint and the kernel replay (input `replay`). The
-# replay adds every module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports
-# reach, again through the kernel. The machine-code proof of the leanSPHINCS verifier itself is not built: it is about
-# the previous (128-bit) Rust (`formal/lean_sig_asm/README.md`).
-# `lean.yml` calls it (job `lean-sig-asm-formalization`).
+# The proofs of rustc's machine code for the leanSPHINCS verifier and the functions that it shares with the leanXMSS
+# verifier (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and
+# their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay (input `replay`), the
+# empirical checks against real callers, and the two linked-ELF checkers as the artifact `check-linked-elf-bins`. The
+# replay adds every module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach,
+# again through the kernel.
+# `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
+# proofs that pass and checks its links with the checkers built here.
 on:
   workflow_call:
     inputs:
@@ -45,8 +46,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools
-      - name: Install llvm tools
-        run: sudo apt-get update && sudo apt-get install -y clang llvm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      # The AArch64 lockstep's emulator (`run/lockstep_arm.py`), in the interpreter that `python3` names.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install native ELF and trace tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang llvm gdb
+          python3 -m pip install unicorn==2.1.4 capstone==5.0.7
       - name: Check proved assembly reproducibility
         uses: ./.github/actions/proved-assembly
       - name: Test the scanners
@@ -84,18 +94,20 @@ jobs:
         run: |
           (cd formal/elf && lake build)
           (cd formal/lean_sig_asm && lake build)
+          (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
+          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
       - name: Check leanXMSS's byte model and statement on its known answers
         run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
       # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
       # `NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem that the shared base states, depends on Lean's three
-      # standard axioms at most, as `check-all.sh` checks it. The leanSPHINCS verifier's proof is not built. Kraken's x86-64 and AArch64 modules cannot be loaded together,
+      # standard axioms at most, as `check-all.sh` checks it. The modules of `SphincsAsm` are outside these trees: a
+      # later step checks their end theorems by name. Kraken's x86-64 and AArch64 modules cannot be loaded together,
       # so each architecture has its own run.
       - name: Check the axiom footprint
         working-directory: formal
         run: |
           set -o pipefail
-          SPHINCS_PROOF='^Native\.Sphincs\|^NativeRustc\.Sphincs\|^NativeRustc\.Axioms\|^SphincsAsm\|^NativeRustc\(Arm\|X64\)\.\(Sphincs\|SphincsVerify\|LayerRead\|Wrapper\.Exec\|Wrapper\.Proof\)\(\.\|$\)'
-          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | grep -v "$SPHINCS_PROOF" | sort | paste -sd ' ' -); }
+          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
           footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake env bash ../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
           {
             footprint elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
@@ -129,15 +141,46 @@ jobs:
         run: |
           ./rustc/ingest/wrappers.sh --check
           ./rustc/ingest/faithful.sh
+      # `linkedElfVerifyConfined` takes the wrapper mode as its argument, so one footprint covers every mode.
+      - name: Check the axiom footprint of the leanSPHINCS end theorems and the witnesses
+        working-directory: formal/lean_sig_asm
+        run: |
+          for arch in X64 Arm; do
+            names=(SphincsAsm.$arch.theorems_hold SphincsAsm.$arch.linkedElfVerifyConfined
+              SphincsAsm.$arch.verifyConfined_iff_verifyCorrect NativeRustc$arch.SphincsVerifier.verify_correct
+              NativeRustc$arch.SphincsVerifier.verify_confined SphincsAsm.Witness.$arch.hypotheses_hold_together)
+            out="$RUNNER_TEMP/axioms_${arch,,}"
+            { printf 'import %s\n' SphincsAsm.$arch SphincsAsm.Witness.$arch; printf '#print axioms %s\n' "${names[@]}"; } \
+              > "$out.lean"
+            lake env lean "$out.lean" | tee "$out.txt"
+            for t in "${names[@]}"; do
+              grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
+            done
+          done
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
-      # for it. After every build above.
+      # for it. After every build above, so that the replay covers the witnesses and the executables' modules.
       - name: Replay every module through the kernel
         if: inputs.replay
         timeout-minutes: 120
         run: |
           set -o pipefail
           formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/elf formal/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: |
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+          if-no-files-found: error
+      # Includes the AArch64 lockstep against Unicorn (`lockstep-arm.sh`) and Kraken's own tests (`kraken-tests.sh`).
+      - name: Build native Rust bindings and run empirical validation suite
+        run: |
+          (cd bindings && cargo build --release -p lean-pq-native)
+          formal/lean_sig_asm/run/empirical-check.sh --callers native,go
+      - name: Report the trusted surface
+        if: always()
+        run: formal/lean_sig_asm/run/report.sh >> "$GITHUB_STEP_SUMMARY"
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4

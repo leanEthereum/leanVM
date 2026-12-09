@@ -787,33 +787,6 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usi
     )
 }
 
-/// A stream write's limb `k` under `sw_c`, as the columns it sums: output windows and fill words.
-fn stream_limb(c: usize, k: usize) -> Vec<usize> {
-    use keccakt::*;
-    use verifier::keccak::{IW_FILL_LO, window_word};
-    let lo = |b: usize| {
-        if b == 0 {
-            vec![]
-        } else {
-            vec![V_INW + IW_FILL_LO + b / 2 - 1]
-        }
-    };
-    let hi = |b: usize| if b == 8 { vec![] } else { [vec![FILL1], lo(b)].concat() };
-    let w = |s: isize| V_OUT + window_word(s);
-    let o = 2 * (c % 4);
-    let limbs = [
-        [vec![w(-(o as isize))], lo(o)].concat(),
-        vec![w(8 - o as isize)],
-        [vec![w(16 - o as isize)], hi(o + 2)].concat(),
-        vec![FILL0],
-    ];
-    match (c < 4, k) {
-        (true, _) => limbs[k].clone(),
-        (false, 0) => vec![FILL0],
-        (false, _) => limbs[k - 1].clone(),
-    }
-}
-
 impl Table for KeccakTable {
     fn n_committed_columns(&self) -> usize {
         keccakt::N
@@ -860,38 +833,13 @@ impl Table for KeccakTable {
     }
     fn flushes(&self, f: &mut FlushBuilder) {
         use keccakt::*;
-        use primitives::hash::STATE_LANES;
-        use verifier::keccak::{
-            IW_LO16_2, IW_LO16_7, IW_LO32_9, IW_MID_7, IW_USW_3, IW_VSW_4, PIECE_LANE, prev_word, window_word,
-        };
+        use verifier::keccak::PIECE_LANE;
         use verifier::layout::{
-            KECCAK_FLAG_CHAIN, KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_DIG, KECCAK_FLAG_ENC,
-            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_KP, KECCAK_FLAG_MORE, KECCAK_FLAG_NODE_L, KECCAK_FLAG_NODE_R,
-            KECCAK_FLAG_SH, KECCAK_FLAG_START, KECCAK_FLAG_SW, KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0, KECCAK_FLAG_W1,
-            keccak_cell_lanes,
+            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_MORE, KECCAK_FLAG_SW, KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0, KECCAK_FLAG_W1,
+            KECCAK_LINK_FLAGS, KECCAK_PORT_GATES, keccak_cell_lanes, keccak_limb_terms, keccak_stream_limb,
         };
         let flag = |k: usize| V_INW + k;
-        let (in_odd, cont_e, cont_o) = (
-            flag(KECCAK_FLAG_IN_ODD),
-            flag(KECCAK_FLAG_CONT_EVEN),
-            flag(KECCAK_FLAG_CONT_ODD),
-        );
-        let [kp, start, chain, node_l, node_r, dig, enc] = [
-            KECCAK_FLAG_KP,
-            KECCAK_FLAG_START,
-            KECCAK_FLAG_CHAIN,
-            KECCAK_FLAG_NODE_L,
-            KECCAK_FLAG_NODE_R,
-            KECCAK_FLAG_DIG,
-            KECCAK_FLAG_ENC,
-        ]
-        .map(flag);
         let sw: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_SW + c));
-        let iw = |v: usize| V_INW + v;
-        let prev = |p: usize| V_PREV + p;
-        // The previous row's words past its lanes: the piece, W_-2, W_6, W_14.
-        let [prev_piece, prev_wm2, prev_w6, prev_w14] =
-            [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
         f.state_step(PC, FP);
         // The ten offsets, the flag word, then the immediate.
         let mut operands: Vec<Coord> = (O_M0..IMM).map(Col).collect();
@@ -901,68 +849,35 @@ impl Table for KeccakTable {
         let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
         for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
             let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
-                let mut terms = vec![layout_limb(e, o, V_IN, in_odd, Some(FILL0))];
-                if let Some(e) = e {
-                    terms.push(Prod(cont_e, prev(e), 0));
-                }
-                if let Some(o) = o {
-                    terms.push(Prod(cont_o, prev(o), 0));
-                }
-                // The flags' changes to single limbs.
-                match (c, high) {
-                    (0, false) => terms.extend(sw.map(|f| Prod(f, FILL0, 0))),
-                    (1, false) => terms.push(Prod(dig, iw(IW_LO16_2), 0)),
-                    (2, false) => terms.extend([Prod(kp, V_IN + 3, 0), Prod(kp, iw(IW_USW_3), 0)]),
-                    (2, true) => {
-                        terms.push(Col(IMM));
-                        for s in 0..8 {
-                            let sh = flag(KECCAK_FLAG_SH + s);
-                            terms.extend([Prod(sh, V_IN + 4, 0), Prod(sh, iw(IW_VSW_4), 8 - s as u32)]);
-                        }
-                    }
-                    (3, false) => terms.extend([Prod(chain, prev(0), 0), Prod(node_l, prev(0), 0)]),
-                    (3, true) => terms.extend([Prod(chain, prev(1), 0), Prod(node_l, prev(1), 0)]),
-                    (4, false) => terms.extend([
-                        Prod(start, iw(IW_LO16_7), 0),
-                        Prod(chain, prev_piece, 0),
-                        Prod(node_r, iw(IW_LO16_7), 0),
-                        Prod(node_r, prev_wm2, 0),
-                        Prod(enc, iw(IW_MID_7), 0),
-                    ]),
-                    (4, true) => terms.push(Prod(node_r, prev_w6, 0)),
-                    (5, false) => terms.extend([Prod(node_l, iw(IW_LO32_9), 0), Prod(node_r, prev_w14, 0)]),
-                    _ => {}
-                }
+                let mut terms = vec![layout_limb(e, o, V_IN, flag(KECCAK_FLAG_IN_ODD), Some(FILL0))];
+                terms.extend(
+                    keccak_limb_terms(c, high)
+                        .into_iter()
+                        .map(|(flag, column, k)| match (flag, k) {
+                            (Some(flag), k) => Prod(flag, column, k as u32),
+                            (None, 0) => Col(column),
+                            (None, k) => GCol(column, k as u32),
+                        }),
+                );
                 Coord::Sum(terms)
             };
             let vals = [limb(even[c].0, odd[c].0, false), limb(even[c].1, odd[c].1, true)];
-            // A port a flag leaves unaccessed.
-            let gates: &[usize] = match c {
-                0 => &[dig],
-                3 => &[start, node_r],
-                4 => &[node_l],
-                _ => &[],
-            };
-            f.memory_coords_unless(gates, Prod(FP, O_M0 + operand, step), R0 + c, vals);
+            let gates: Vec<usize> = KECCAK_PORT_GATES[c].iter().map(|&k| flag(k)).collect();
+            f.memory_coords_unless(&gates, Prod(FP, O_M0 + operand, step), R0 + c, vals);
         }
-        let link = [cont_e, cont_o, chain, node_l, node_r];
+        let link = KECCAK_LINK_FLAGS.map(flag);
         let token = Coord::Sum(link.iter().map(|&flag| Prod(flag, IDX, 0)).collect());
         let tok = R0 + isa::RATE_CELLS;
         f.memory_coords_if_any(&link, Prod(FP, O_M0 + OPERAND_TOK, 0), tok, [token, Const(F64::ZERO)]);
         let out = O_M0 + OPERAND_OUT;
-        let (trunc, w0, w1, more) = (
-            flag(KECCAK_FLAG_TRUNC),
-            flag(KECCAK_FLAG_W0),
-            flag(KECCAK_FLAG_W1),
-            flag(KECCAK_FLAG_MORE),
-        );
+        let [trunc, w0, w1, more] = [KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0, KECCAK_FLAG_W1, KECCAK_FLAG_MORE].map(flag);
         let low = V_OUT + PIECE_LANE;
-        let piece = V_OUT + STATE_LANES;
+        let piece = V_OUT + primitives::hash::STATE_LANES;
         // Under a stream write, limb `k` leaves its default, output word `k`, for the window's.
         let gated = |mut terms: Vec<Coord>, k: usize| {
             for (c, &f) in sw.iter().enumerate() {
                 terms.push(Prod(f, V_OUT + k, 0));
-                terms.extend(stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
+                terms.extend(keccak_stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
             }
             Coord::Sum(terms)
         };
@@ -1041,14 +956,15 @@ const _: () = assert!(set::N <= arith::N && set::N <= deref::N && set::N <= jump
 // Each table's columns are the verifier's, in number, and the KECCAK columns where the verifier expects them.
 const _: () = {
     use verifier::layout::{
-        KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_IDX, KECCAK_IN, KECCAK_INW, KECCAK_OUT, KECCAK_PREV, OP_DEREF, OP_JUMP,
-        OP_KECCAK, OP_MUL, OP_SET, OP_XOR,
+        KECCAK_CNT, KECCAK_FILL0_COL, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_IDX, KECCAK_IMM_COL, KECCAK_IN,
+        KECCAK_INW, KECCAK_OUT, KECCAK_PREV, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR,
     };
     assert!(arith::N == TABLE_WIDTHS[OP_XOR] && arith::N == TABLE_WIDTHS[OP_MUL]);
     assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
     assert!(keccakt::N == TABLE_WIDTHS[OP_KECCAK] && keccakt::FLAG_WORD == KECCAK_FLAG_COL);
     assert!(keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT && keccakt::V_PREV == KECCAK_PREV);
     assert!(keccakt::IDX == KECCAK_IDX && keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
+    assert!(keccakt::IMM == KECCAK_IMM_COL && keccakt::FILL0 == KECCAK_FILL0_COL && keccakt::FILL1 == KECCAK_FILL1_COL);
 };
 
 #[cfg(test)]

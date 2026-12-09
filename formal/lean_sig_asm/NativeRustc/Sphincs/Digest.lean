@@ -1,12 +1,13 @@
 module
 
-public import NativeRustc.Sphincs.Codeword
+public import NativeRustc.Sphincs.Address
+public import NativeRustc.Digest18
 public import Native.Sphincs.DigestSpec
 
 /-!
 # `h_msg` and `digest_fields` are the statement's message digest
 
-On the bytes of the key, the randomizer and the message, byte `p < 34` of `h_msg`'s 64 bytes is the
+On the bytes of the key, the randomizer and the message, byte `p < 39` of `h_msg`'s 64 bytes is the
 statement's `messageDigestByte` (`messageDigestByte_eq`); `digest_fields` reads the statement's
 index (`digestFields_index`) and FORS leaves (`digestFields_leaves`) from them.
 -/
@@ -15,33 +16,21 @@ index (`digestFields_index`) and FORS leaves (`digestFields_leaves`) from them.
 
 namespace NativeRustc.Sphincs
 
-open _root_.Sphincs HashSig HashSig.OverPermutation LeanVM.Protocol.KeccakHash NativeRustc.Keccak
+open _root_.Sphincs HashSig.OverPermutation LeanVM.Protocol.KeccakHash NativeRustc.Keccak
   Native.Keccak
-
-/-- `H` over Keccak-f[1600] is the little-endian number of Keccak-256's bytes. -/
-theorem keccakHash_eq (input : HashInput) :
-    Id.run (keccakHash (m := Id) LeanVM.Semantics.keccakF1600 input) =
-      BitVec.ofNat 256 (leNat (hashBytes input)) := by
-  rw [keccakHash, Id.run_map]
-  rfl
-
-theorem length_hashBytes (input : HashInput) : (hashBytes input).length = 32 := by
-  rw [hashBytes, show digestBytes (keccak256 input) = wordsBytes (keccak256 input).toList from rfl,
-    Proof.length_wordsBytes]
-  simp
+open HashSig (Message HashInput)
 
 /-- The bytes `h_msg` hashes for call `i`. -/
 def hMsgInput (R : Randomizer) (pk : _root_.Sphincs.PublicKeyFields) (msg : Message) (i : Nat) :
     HashInput :=
-  littleEndianBytes 16 R ++ littleEndianBytes 16 pk.publicSeed ++ littleEndianBytes 16 pk.root ++
-    msg.bytes.toList ++ bigEndianBytes 4 (BitVec.ofNat 32 i)
+  Verification.messageDigestInput R pk.publicSeed pk.root msg ++ List.replicate i 1
 
 /-- `h_msg`'s two calls. -/
 theorem hMsg_eq (R : Randomizer) (pk : _root_.Sphincs.PublicKeyFields) (msg : Message) :
-    hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root) (msg.bytes.toList) =
+    hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root) (msg.bytes.toList) =
       hashBytes (hMsgInput R pk msg 0) ++ hashBytes (hMsgInput R pk msg 1) := by
-  rw [hMsg, show List.range 2 = [0, 1] from rfl, List.flatMap_cons, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil, be32_eq, be32_eq]
+  simp only [hMsg, digestInput, hMsgInput, Verification.messageDigestInput, framedMessage,
+    List.replicate, List.append_nil, List.append_assoc]
   rfl
 
 /-- A sum over the two calls of the message digest. -/
@@ -51,10 +40,10 @@ theorem sum_ofFn_digestCall (g : DigestCall → Nat) :
 
 /-- **Byte `p` of the digest** is byte `p` of `h_msg`. -/
 theorem messageDigestByte_eq (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer) (msg : Message)
-    {p : Nat} (hp : p < 34) :
+    {p : Nat} (hp : p < 39) :
     messageDigestByte
         (Id.run (Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg)) p =
-      ((hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root)
+      ((hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root)
         (msg.bytes.toList)).getD p 0).toNat := by
   have h0 := leNat_lt (hashBytes (hMsgInput R pk msg 0))
   have h1 := leNat_lt (hashBytes (hMsgInput R pk msg 1))
@@ -78,7 +67,7 @@ theorem messageDigestByte_eq (pk : _root_.Sphincs.PublicKeyFields) (R : Randomiz
     List.getElem?_eq_getElem (by rw [hl]; omega), Option.getD_some,
     ← leNat_div_mod _ (by rw [hl]; omega)]
   generalize leNat (hashBytes (hMsgInput R pk msg 0) ++ hashBytes (hMsgInput R pk msg 1)) = V
-  rw [show 8 * digestByteCount = 8 * p + (272 - 8 * p) by unfold digestByteCount; omega, pow_add,
+  rw [show 8 * digestByteCount = 8 * p + (312 - 8 * p) by unfold digestByteCount; omega, pow_add,
     Nat.mod_mul_right_div_self, show (256 : Nat) ^ p = 2 ^ (8 * p) by rw [pow_mul]; rfl]
   exact Nat.mod_mod_of_dvd _ (pow_dvd_pow 2 (by omega))
 
@@ -99,13 +88,13 @@ theorem foldl_bits_lt (g : Nat → Nat) (hg : ∀ j, g j < 2) : ∀ n,
 
 /-- `digest_fields`' `bit` is the statement's. -/
 theorem digestBit_eq (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer) (msg : Message) {p : Nat}
-    (hp : p < 272) :
-    digestBit (hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root)
+    (hp : p < 312) :
+    digestBit (hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root)
         (msg.bytes.toList)) p =
       messageDigestBit
         (Id.run (Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg)) p := by
   rw [digestBit, messageDigestBit, messageDigestByte_eq pk R msg (by omega)]
-  generalize ((hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root)
+  generalize ((hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root)
     (msg.bytes.toList)).getD (p / 8) 0) = b
   have hk : (7 - p % 8 : Nat) < 8 := by omega
   rw [UInt8.toNat_and, UInt8.toNat_shiftRight, Nat.toUInt8_eq, UInt8.toNat_ofNat',
@@ -114,14 +103,14 @@ theorem digestBit_eq (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer) (msg
 
 /-- **`digest_fields`' FORS leaves** are the statement's. -/
 theorem digestFields_leaves (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer) (msg : Message) :
-    (digestFields (hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root)
+    (digestFields (hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root)
         (msg.bytes.toList))).2 =
       List.ofFn fun c : ForsTreeIndex ↦ (digestForsLeaves
         (Id.run (Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg)) c).val := by
   apply List.ext_getElem (by
     simp only [digestFields, List.length_map, List.length_range, List.length_ofFn]; rfl)
   intro c h1 h2
-  have hc : c < 24 := by simpa [digestFields] using h1
+  have hc : c < 28 := by simpa [digestFields] using h1
   rw [List.getElem_ofFn]
   simp only [digestFields, List.getElem_map, List.getElem_range, digestForsLeaves, forsLeafOfNat,
     forsTreeHeight]
@@ -145,40 +134,40 @@ theorem shift_or_byte (v : UInt64) (b : UInt8) (hv : v.toNat < 2 ^ 56) :
 
 /-- **`digest_fields`' index** is the statement's. -/
 theorem digestFields_index (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer) (msg : Message) :
-    (digestFields (hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root)
+    (digestFields (hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root)
         (msg.bytes.toList))).1.toNat =
       (digestIndex
         (Id.run (Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg))).val := by
-  generalize hh : hMsg (le16 R) (littleEndianBytes 16 pk.publicSeed) (le16 pk.root)
+  generalize hh : hMsg (le18s R) (le18s pk.publicSeed) (le18s pk.root)
     (msg.bytes.toList) = hm
   have hl : hm.length = 64 := by rw [← hh, hMsg_eq]; simp [length_hashBytes]
-  have hb : ∀ p (hp : p < 34), messageDigestByte (Id.run (Verification.messageDigest (m := Id)
+  have hb : ∀ p (hp : p < 39), messageDigestByte (Id.run (Verification.messageDigest (m := Id)
       LeanVM.Semantics.keccakF1600 pk R msg)) p = (hm[p]'(by omega)).toNat := fun p hp ↦ by
     rw [messageDigestByte_eq pk R msg hp, hh, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem (by omega), Option.getD_some]
-  have hs3 : slice hm 30 3 = [hm[30], hm[31], hm[32]] := by
+  have hs3 : slice hm 35 3 = [hm[35], hm[36], hm[37]] := by
     apply List.ext_getElem (by simp [slice]; omega)
     intro i h1 h2
     have : i < 3 := by simpa using h2
     interval_cases i <;> simp [slice]
-  have hs1 : slice hm 33 1 = [hm[33]] := by
+  have hs1 : slice hm 38 1 = [hm[38]] := by
     apply List.ext_getElem (by simp [slice]; omega)
     intro i h1 h2
     have : i < 1 := by simpa using h2
     interval_cases i
     simp [slice]
-  have h30 := hm[30].toNat_lt
-  have h31 := hm[31].toNat_lt
-  have h32 := hm[32].toNat_lt
-  have h33 := hm[33].toNat_lt
-  have e1 := shift_or_byte 0 hm[30] (by simp)
-  have e2 := shift_or_byte ((0 : UInt64) <<< 8 ||| hm[30].toUInt64) hm[31]
+  have h35 := hm[35].toNat_lt
+  have h36 := hm[36].toNat_lt
+  have h37 := hm[37].toNat_lt
+  have h38 := hm[38].toNat_lt
+  have e1 := shift_or_byte 0 hm[35] (by simp)
+  have e2 := shift_or_byte ((0 : UInt64) <<< 8 ||| hm[35].toUInt64) hm[36]
     (by rw [e1]; simp; omega)
-  have e3 := shift_or_byte (((0 : UInt64) <<< 8 ||| hm[30].toUInt64) <<< 8 ||| hm[31].toUInt64)
-    hm[32] (by rw [e2, e1]; simp; omega)
-  have e4 := shift_or_byte 0 hm[33] (by simp)
-  have htree : (digestInt (slice hm 30 3) 18).toNat =
-      ((hm[30].toNat * 256 + hm[31].toNat) * 256 + hm[32].toNat) % 2 ^ 18 := by
+  have e3 := shift_or_byte (((0 : UInt64) <<< 8 ||| hm[35].toUInt64) <<< 8 ||| hm[36].toUInt64)
+    hm[37] (by rw [e2, e1]; simp; omega)
+  have e4 := shift_or_byte 0 hm[38] (by simp)
+  have htree : (digestInt (slice hm 35 3) 18).toNat =
+      ((hm[35].toNat * 256 + hm[36].toNat) * 256 + hm[37].toNat) % 2 ^ 18 := by
     rw [digestInt, hs3]
     simp only [List.foldl_cons, List.foldl_nil]
     rw [UInt64.toNat_and, e3, e2, e1,
@@ -187,7 +176,7 @@ theorem digestFields_index (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer
     simp only [UInt64.toNat_zero, Nat.mul_zero, Nat.zero_add]
     congr 1
     ring
-  have hleaf : (digestInt (slice hm 33 1) 8).toNat = hm[33].toNat := by
+  have hleaf : (digestInt (slice hm 38 1) 8).toNat = hm[38].toNat := by
     rw [digestInt, hs1]
     simp only [List.foldl_cons, List.foldl_nil]
     rw [UInt64.toNat_and, e4,
@@ -195,20 +184,20 @@ theorem digestFields_index (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer
       Nat.and_two_pow_sub_one_eq_mod]
     simp only [UInt64.toNat_zero, Nat.mul_zero, Nat.zero_add]
     omega
-  have hbe3 : ∀ d : MessageDigest, messageDigestBigEndian d 30 3 =
-      (messageDigestByte d 30 * 256 + messageDigestByte d 31) * 256 + messageDigestByte d 32 := by
+  have hbe3 : ∀ d : MessageDigest, messageDigestBigEndian d 35 3 =
+      (messageDigestByte d 35 * 256 + messageDigestByte d 36) * 256 + messageDigestByte d 37 := by
     intro d
     simp only [messageDigestBigEndian, show List.range 3 = [0, 1, 2] from rfl, List.foldl_cons,
       List.foldl_nil, Nat.add_zero, Nat.reduceAdd]
     omega
-  have hbe1 : ∀ d : MessageDigest, messageDigestBigEndian d 33 1 = messageDigestByte d 33 := by
+  have hbe1 : ∀ d : MessageDigest, messageDigestBigEndian d 38 1 = messageDigestByte d 38 := by
     intro d
     simp only [messageDigestBigEndian, show List.range 1 = [0] from rfl, List.foldl_cons,
       List.foldl_nil, Nat.add_zero]
     omega
   rw [digestFields, digestIndex]
   simp only [forsMessageByteCount, treeIndexByteCount, leafIndexByteCount, Nat.reduceAdd, hbe3,
-    hbe1, hb 30 (by decide), hb 31 (by decide), hb 32 (by decide), hb 33 (by decide)]
+    hbe1, hb 35 (by decide), hb 36 (by decide), hb 37 (by decide), hb 38 (by decide)]
   rw [UInt64.toNat_or, UInt64.toNat_shiftLeft, htree, hleaf]
   simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq]
   rw [Nat.mod_eq_of_lt (by omega), Nat.or_comm,

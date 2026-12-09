@@ -25,7 +25,8 @@ own values (`WV.at_pad`); the iteration's second walk reads the first's.
 * `oqIter1F`, `oqFirstF`: the honest values;
 * **`oqIter1_run`**, **`oqFirst_run`**: the bodies run (`Run`) along `oqLoop1Ev`, `oqFirstEv`,
   popping the slots, the rows' call's entries and the siblings, their loads in the region and the
-  frame's own runs; their one call is the rows' arm at `zeros = g^z`.
+  frame's own runs; their one call is the rows' arm at `zeros = g^z`; the valuation holds the walks' honest values
+  (`WV.At`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -171,7 +172,7 @@ theorem oqIter1F_facts {s : Oq} {args svA svB rets : List E} {WA WB : WV} (hA : 
 /-- **A level-0 iteration runs at its honest values**, on two opened positions the memory holds,
 the second tied to the first: along `oqLoop1Ev`, popping the two slots, its rows' call's entries
 `kR` and the two paths' siblings, loading from the region and the frame's own runs. Its one call
-is the rows' arm at `zeros = g^z`. -/
+is the rows' arm at `zeros = g^z`. The valuation holds the two walks' honest values. -/
 theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {κ : ℕ}
     (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Own : ℕ → Prop}
     {x N links queries coefs tabs cap flags : E} {rounds : List FoldRound} {z : ℕ}
@@ -206,7 +207,11 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
         [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
           (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2] ∧
       σ (.n (oqEnd s (oqAbt s) false + 2)) = x * gen + N ∧
-      σ (.n (oqEnd s (oqAbt s) false + 4)) = x * gen := by
+      σ (.n (oqEnd s (oqAbt s) false + 4)) = x * gen ∧
+      (posWV rd s cd tabs cap flags tieA wA pwA raA prevA bpA).At σ true oqAa oqAa 26 (oqBd s oqAa + 4)
+        (oqPv s oqAa) ∧
+      (posWV rd s cd tabs cap flags tieB wB wA raB raA bpB).At σ false (oqAb s) (oqAbt s) 28
+        (oqBd s oqAa + 4) (.n oqAa) := by
   set WA := posWV rd s cd tabs cap flags tieA wA pwA raA prevA bpA with hWA
   set WB := posWV rd s cd tabs cap flags tieB wB wA raB raA bpB with hWB
   obtain ⟨hpar, h10, h11, hsA, hsB, hrets, hvA, hvBf, hvBt, hgv⟩ :=
@@ -290,7 +295,7 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     hfaA (fun _ _ _ e ↦ by cases e)).append ((Run.block hRA).append
       ((Run.atom (Q := InR fun i ↦ R i ∨ Own i) hfaB (fun _ _ _ e ↦ by cases e)).append
         ((Run.block hRB).append (Run.block hG))))))
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hatA.ra, hatB.ra, ?_, ?_, g2, g4⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hatA.ra, hatB.ra, ?_, ?_, g2, g4, hatA, hatB⟩
   · simp only [oqLoopParams, List.range, List.range.loop, List.map_cons, List.map_nil]
     rw [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
   · refine hrun.congr (oqLoop1A_eq s rows).symm rfl rfl ?_
@@ -377,7 +382,9 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
       σ (.n oqAf) = ra ∧
       [V.n oqFCoefs, .n 13].map σ = [coefs, queries * gen ^ slot] ∧
       [V.n 15, .n 16].map σ =
-        [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] := by
+        [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] ∧
+      (posWV rd s cd tabs cap flags tie w pw ra prev bp).At σ true oqAf oqAf 15 (oqBd s oqAf + 4)
+        (oqPv s oqAf) := by
   set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hW
   replace hσ : ∀ i, σ (.n i) = oqFirstF
       [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z]
@@ -436,7 +443,7 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     Run.dispatch hz hrow (by rw [p7, gen_pow_eq_ofK]) _ _ kR
   have hrun := (Run.block hS).append (hdisp.append ((Run.atom (Q := InR fun i ↦ R i ∨ Own i)
     hfa (fun _ _ _ e ↦ by cases e)).append (Run.block hRk)))
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hat.ra, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hat.ra, ?_, ?_, hat⟩
   · simp only [oqFirstParams, List.range, List.range.loop, List.map_cons, List.map_nil]
     rw [p0, p1, p2, p3, p4, p5, p6, p7]
   · refine hrun.congr (oqFirstA_eq s row).symm rfl rfl ?_

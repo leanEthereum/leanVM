@@ -1,46 +1,46 @@
 module
 
 public import NativeRustc.Sphincs.Digest
+public import NativeRustc.Sphincs.Codeword
 public import Native.Sphincs.LayerSpec
 
 /-!
 # The Rust functions are the statement's
 
 Each function of `NativeRustc.Sphincs.Model` on the bytes of the statement's values (a digest `d`
-as `le16 d`, `PK.seed` as `littleEndianBytes 16`) is the statement's function of
-`Sphincs.Verification` over Keccak-f[1600]: `th` at an address (`th_eq`, `th_adrs`), the key of an
-index (`ofIndex_tree`, `ofIndex_leaf`), a chain (`chain_eq`), the encoding (`encodeDigest_eq`), the one-time leaf
-(`wotsLeaf_eq`), `path_fold` (`pathFold_eq`), `tree_fold` (`treeFold_eq`) and FORS
-(`forsRecover_eq`).
+as `le18s d`) is the statement's function of `Sphincs.Verification` over Keccak-f[1600]: `th` at an
+address (`th_eq`, `th_adrs`), the key of an index (`ofIndex_tree`, `ofIndex_leaf`), a chain
+(`chain_eq`), the encoding (`encoding_take`), the one-time leaf (`wotsLeaf_eq`), `path_fold`
+(`pathFold_eq`), `tree_fold` (`treeFold_eq`) and FORS (`forsRecover_eq`).
 -/
 
 @[expose] public section
 
 namespace NativeRustc.Sphincs
 
-open _root_.Sphincs HashSig HashSig.OverPermutation LeanVM.Protocol.KeccakHash NativeRustc.Keccak
+open _root_.Sphincs LeanVM.Protocol.KeccakHash NativeRustc.Keccak
   Native.Keccak
+open HashSig (HashInput bigEndianBytes littleEndianBytes)
+open HashSig.OverPermutation (sequenceFin keccakHash)
 
 /-! ## The tweakable hash -/
 
 /-- **`th` is the statement's addressed hash** on `PK.seed`'s bytes and the address's. -/
 theorem th_eq (seed : PublicParameter) (address : Address) (m : HashInput) :
-    th (littleEndianBytes 16 seed) address.toBytes m =
-      le16 (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed address
+    th (le18s seed) address.toBytes m =
+      le18s (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed address
         m)) := by
-  rw [Verification.addressedHash, Id.run_bind, Id.run_pure, Native.truncate_keccakHash,
-    le16_ofWords, th, hashBytes, take16_digestBytes]
-  rfl
+  exact (le18_truncateHash (addressedHashInput seed address m)).symm
 
-/-- `th` at the address of the eight words' numbers. -/
-theorem th_adrs (seed : PublicParameter) (m : HashInput) {layer : UInt32} {tree : UInt64}
-    {t kp ch h : UInt32} {aty : AddressType} {layerN treeN kpN chN hN : Nat}
-    (hl : layer.toNat = layerN) (htr : tree.toNat = treeN) (ht : t.toNat = aty.word)
-    (hkp : kp.toNat = kpN) (hch : ch.toNat = chN) (hh : h.toNat = hN) :
-    th (littleEndianBytes 16 seed) (adrsBytes layer tree t kp ch h) m =
-      le16 (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed
-        (makeAddress layerN treeN aty kpN chN hN) m)) := by
-  rw [adrsBytes_eq hl htr ht hkp hch hh, th_eq]
+/-- `th` at the address of the words' numbers. -/
+theorem th_adrs (seed : PublicParameter) (m : HashInput) {layer : Nat} {tree : UInt64}
+    {t : UInt8} {kp w2 w3 : UInt32} {aty : AddressType} {treeN kpN w2N w3N : Nat}
+    (ht : t.toNat = aty.word) (htr : tree.toNat = treeN) (hkp : kp.toNat = kpN)
+    (hw2 : w2.toNat = w2N) (hw3 : w3.toNat = w3N) :
+    th (le18s seed) (adrs layer tree t kp w2 w3) m =
+      le18s (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed
+        (makeAddress layer treeN aty kpN w2N w3N) m)) := by
+  rw [adrs_eq ht htr hkp hw2 hw3, th_eq]
 
 /-! ## The keys -/
 
@@ -84,10 +84,6 @@ theorem ofIndex_leaf (layer : Layer) {idx : UInt64} {index : Index} (h : idx.toN
     simp [layerHeights, leafOfIndex, bitsBelowLayer, layerHeight, Nat.shiftRight_eq_div_pow] <;>
     omega
 
-theorem layer_toUInt32 (layer : Layer) : layer.val.toUInt32.toNat = layer.val := by
-  have : layer.val < 3 := layer.isLt
-  rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-
 /-! ## WOTS+C -/
 
 /-- **`chain` is the statement's chain walk** of the key `(layer, tree, leaf)`. -/
@@ -95,64 +91,72 @@ theorem chain_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex) (le
     {key : OtsKey} (hl : key.layer = layer.val) (ht : key.tree.toNat = tree.val)
     (hf : key.leaf.toNat = leaf.val) (i : ChainIndex) (start : Nat) :
     ∀ steps, start + steps ≤ 3 → ∀ v : Digest,
-      chain (littleEndianBytes 16 seed) key i.val start steps (le16 v) =
-        le16 (Id.run (Verification.chainWalk (m := Id) LeanVM.Semantics.keccakF1600 seed layer tree
+      chain (le18s seed) key i.val start steps (le18s v) =
+        le18s (Id.run (Verification.chainWalk (m := Id) LeanVM.Semantics.keccakF1600 seed layer tree
           leaf i start steps v))
   | 0, _, _ => rfl
   | steps + 1, hs, v => by
     have ih := chain_eq seed layer tree leaf hl ht hf i start steps (by omega) v
     rw [chain, List.range'_concat, List.foldl_append, List.foldl_cons, List.foldl_nil, ← chain, ih]
     unfold Verification.chainWalk
-    rw [walkChain, Id.run_bind, dite_eq_left (by unfold chainLength winternitzBits; omega)]
-    have hi : i.val < 64 := i.isLt
-    rw [OtsKey.adrs_eq, withChain_eq, withHash_eq, th_adrs seed _ (aty := .wotsHash)
-      (by rw [hl, layer_toUInt32]) ht rfl hf
+    rw [_root_.Sphincs.walkChain, Id.run_bind, dite_eq_left (by unfold HashSig.chainLength HashSig.winternitzBits; omega)]
+    have hi : i.val < 72 := i.isLt
+    rw [OtsKey.adrs, hl, th_adrs seed _ (aty := .wotsHash) rfl ht hf
       (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])
       (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])]
     simp only [Nat.one_mul]
     rfl
 
-/-- **`encode`'s digest** is the statement's encoding hash. -/
-theorem encodeDigest_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
+/-- `codeword` reads only the first 18 bytes. -/
+theorem codeword_take (e : List UInt8) : codeword (e.take 18) = codeword e := by
+  rw [codeword, codeword, digits_take]
+
+/-- **`encoding`'s first 18 bytes** are the statement's encoding hash. -/
+theorem encoding_take (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) {key : OtsKey} (hl : key.layer = layer.val)
     (ht : key.tree.toNat = tree.val) (hf : key.leaf.toNat = leaf.val) (msg : Digest) {c : UInt32}
     {c' : EncodingCounter} (hc : c.toNat = c'.toNat) :
-    encodeDigest (littleEndianBytes 16 seed) key (le16 msg) c =
-      le16 (Native.SphincsVerifier.encDigest seed layer tree leaf msg c') := by
+    (encoding (le18s seed) key (le18s msg) c).take 18 =
+      le18s (Native.SphincsVerifier.encDigest seed layer tree leaf msg c') := by
   have hc' : BitVec.ofNat 32 c.toNat = c' :=
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, hc]; exact Nat.mod_eq_of_lt c'.isLt)
-  rw [encodeDigest, List.append_assoc _ (le16 msg), ← th, OtsKey.adrs_eq,
-    th_adrs seed _ (aty := .wotsEncoding) (by rw [hl, layer_toUInt32]) ht rfl hf rfl rfl, be32_eq,
-    hc']
-  rfl
+  have h := th_adrs seed (le18s msg ++ bigEndianBytes 4 c') (layer := key.layer) (tree := key.tree)
+    (t := 7) (kp := key.leaf) (w2 := 0) (w3 := 0) (aty := .wotsEncoding) (treeN := tree.val)
+    (kpN := leaf.val) (w2N := 0) (w3N := 0) rfl ht hf rfl rfl
+  rw [hl] at h
+  unfold th at h
+  rw [encoding, encodeInput, OtsKey.adrs, hl, be32_eq, hc']
+  simp only [List.append_assoc] at h ⊢
+  exact h
 
 /-- **`wots_leaf`'s leaf is the statement's one-time leaf** of the key `(layer, tree, leaf)`. -/
 theorem wotsLeaf_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) {key : OtsKey} (hl : key.layer = layer.val)
     (ht : key.tree.toNat = tree.val) (hf : key.leaf.toNat = leaf.val) (msg : Digest) {c : UInt32}
     {c' : EncodingCounter} (hc : c.toNat = c'.toNat) (values : ChainIndex → Digest) :
-    (wotsLeaf (littleEndianBytes 16 seed) key (le16 msg) c
-        (List.ofFn fun i ↦ le16 (values i))).map Prod.snd =
+    (wotsLeaf (le18s seed) key (le18s msg) c
+        (List.ofFn fun i ↦ le18s (values i))).map Prod.snd =
       (Id.run (Verification.otsLeaf (m := Id) LeanVM.Semantics.keccakF1600 seed layer tree leaf msg
-        c' values)).map le16 := by
+        c' values)).map le18s := by
   rw [Native.SphincsVerifier.otsLeaf_id]
   unfold wotsLeaf encode
-  rw [encodeDigest_eq seed layer tree leaf hl ht hf msg hc, codeword_eq]
-  generalize Native.SphincsVerifier.encDigest seed layer tree leaf msg c' = D
+  have he := encoding_take seed layer tree leaf hl ht hf msg hc
+  generalize hD : Native.SphincsVerifier.encDigest seed layer tree leaf msg c' = D at he
+  rw [← codeword_take, he, codeword_eq]
   unfold TargetSum.Valid targetSum
-  by_cases hv : HashSig.digitSum (TargetSum.base2bDigits D) = 128
+  by_cases hv : HashSig.digitSum (TargetSum.base2bDigits D) = 142
   · rw [ite_eq_left hv, ite_eq_left hv]
-    have hends : ((List.range 64).map fun i ↦ chain (littleEndianBytes 16 seed) key i
-        ((digits (beNat (le16 D))).getD i 0).toNat (3 - ((digits (beNat (le16 D))).getD i 0).toNat)
-        ((List.ofFn fun i ↦ le16 (values i)).getD i [])) =
-        List.ofFn fun i : ChainIndex ↦ le16 (Id.run (Verification.chainWalk (m := Id)
+    have hends : ((List.range 72).map fun i ↦ chain (le18s seed) key i
+        ((digits (le18s D)).getD i 0).toNat (3 - ((digits (le18s D)).getD i 0).toNat)
+        ((List.ofFn fun i ↦ le18s (values i)).getD i [])) =
+        List.ofFn fun i : ChainIndex ↦ le18s (Id.run (Verification.chainWalk (m := Id)
           LeanVM.Semantics.keccakF1600 seed layer tree leaf i (TargetSum.base2bDigits D i).val
           (3 - (TargetSum.base2bDigits D i).val) (values i))) := by
       apply List.ext_getElem (by rw [List.length_map, List.length_range, List.length_ofFn]; rfl)
       intro i h1 h2
-      have hi : i < 64 := by simpa using h1
+      have hi : i < 72 := by simpa using h1
       rw [List.getElem_map, List.getElem_range, List.getElem_ofFn]
-      have hv : (List.ofFn fun i ↦ le16 (values i)).getD i [] = le16 (values ⟨i, hi⟩) := by
+      have hv : (List.ofFn fun i ↦ le18s (values i)).getD i [] = le18s (values ⟨i, hi⟩) := by
         rw [List.getD_eq_getElem?_getD,
           List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hi), Option.getD_some,
           List.getElem_ofFn]
@@ -160,10 +164,9 @@ theorem wotsLeaf_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
         Nat.le_of_lt_succ (TargetSum.base2bDigits D ⟨i, hi⟩).isLt
       rw [hv, getD_digits D hi]
       exact chain_eq seed layer tree leaf hl ht hf ⟨i, hi⟩ _ _ (by omega) _
-    dsimp only
-    rw [hends, Option.map_some, Option.map_some, wotsLeafHash, OtsKey.adrs_eq,
-      th_adrs seed _ (aty := .wotsPublicKey) (by rw [hl, layer_toUInt32]) ht rfl hf rfl rfl,
-      flatten_ofFn]
+    simp only [Option.map_some]
+    rw [hends, wotsLeafHash, OtsKey.adrs,
+      hl, th_adrs seed _ (aty := .wotsPublicKey) rfl ht hf rfl rfl, flatten_ofFn_s]
     rfl
   · rw [ite_eq_right hv, ite_eq_right hv]
     rfl
@@ -179,17 +182,17 @@ theorem and_one_iff {e j : Nat} : e >>> j &&& 1 = 0 ↔ e.testBit j = false := b
 /-- **`path_fold` is `foldPath`** when each node is the statement's on the children's bytes. -/
 theorem pathFold_eq {n : Nat} (nodeB : Nat → Nat → List UInt8 → List UInt8)
     (nodeS : Nat → Nat → HashInput → Id Digest) (e : Nat) (path : Fin n → Digest) (leaf : Digest)
-    (hnode : ∀ l < n, ∀ a b : Digest, nodeB (l + 1) (e >>> (l + 1)) (le16 a ++ le16 b) =
-      le16 (Id.run (nodeS l (e / 2 ^ (l + 1)) (nodePayload a b)))) :
-    pathFold (le16 leaf) e (List.ofFn fun j ↦ le16 (path j)) nodeB =
-      le16 (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) n leaf)) := by
+    (hnode : ∀ l < n, ∀ a b : Digest, nodeB (l + 1) (e >>> (l + 1)) (le18s a ++ le18s b) =
+      le18s (Id.run (nodeS l (e / 2 ^ (l + 1)) (nodePayload a b)))) :
+    pathFold (le18s leaf) e (List.ofFn fun j ↦ le18s (path j)) nodeB =
+      le18s (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) n leaf)) := by
   suffices key : ∀ j, j ≤ n →
       (List.range j).foldl (fun current z ↦
         nodeB (z + 1) (e >>> (z + 1))
           (if e >>> z &&& 1 = 0
-            then current ++ (List.ofFn fun j ↦ le16 (path j)).getD z []
-            else (List.ofFn fun j ↦ le16 (path j)).getD z [] ++ current)) (le16 leaf) =
-      le16 (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) j leaf)) by
+            then current ++ (List.ofFn fun j ↦ le18s (path j)).getD z []
+            else (List.ofFn fun j ↦ le18s (path j)).getD z [] ++ current)) (le18s leaf) =
+      le18s (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) j leaf)) by
     rw [pathFold, List.length_ofFn]
     exact key n le_rfl
   intro j hj
@@ -199,7 +202,7 @@ theorem pathFold_eq {n : Nat} (nodeB : Nat → Nat → List UInt8 → List UInt8
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih (by omega),
       foldPath, Id.run_bind]
     have hjn : j < n := by omega
-    have hsib : (List.ofFn fun j ↦ le16 (path j)).getD j [] = le16 (path ⟨j, hjn⟩) := by
+    have hsib : (List.ofFn fun j ↦ le18s (path j)).getD j [] = le18s (path ⟨j, hjn⟩) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hjn),
         Option.getD_some, List.getElem_ofFn]
     rw [hsib, dite_eq_left hjn]
@@ -215,14 +218,13 @@ theorem treeFold_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) {key : OtsKey} (hl : key.layer = layer.val)
     (ht : key.tree.toNat = tree.val) (hf : key.leaf.toNat = leaf.val) {n : Nat} (hn : n ≤ 10)
     (path : Fin n → Digest) (v : Digest) :
-    treeFold (littleEndianBytes 16 seed) key (le16 v) (List.ofFn fun j ↦ le16 (path j)) =
-      le16 (Id.run (Verification.treeFold (m := Id) LeanVM.Semantics.keccakF1600 seed layer tree
+    treeFold (le18s seed) key (le18s v) (List.ofFn fun j ↦ le18s (path j)) =
+      le18s (Id.run (Verification.treeFold (m := Id) LeanVM.Semantics.keccakF1600 seed layer tree
         leaf (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) n v)) := by
   rw [treeFold, hf]
   refine pathFold_eq _ _ _ _ _ fun l hl' a b ↦ ?_
   have hlf : leaf.val < 1024 := leaf.isLt
-  rw [node, OtsKey.treeAdrs_eq, withType_eq, withTreeHeight_eq, withTreeIndex_eq,
-    th_adrs seed _ (aty := .tree) (by rw [hl, layer_toUInt32]) ht rfl rfl
+  rw [node, hl, th_adrs seed _ (aty := .tree) rfl ht rfl
       (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])
       (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.shiftRight_eq_div_pow,
         Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))])]
@@ -230,53 +232,48 @@ theorem treeFold_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
 
 /-! ## FORS -/
 
-/-- The fields of a FORS address. -/
-theorem forsNodeAdrs_eq (idx : UInt64) (c z j : Nat) :
-    forsNodeAdrs idx c z j = adrsBytes (0 : Nat).toUInt32 (OtsKey.ofIndex 0 idx).tree 3
-      (OtsKey.ofIndex 0 idx).leaf z.toUInt32 ((c <<< (10 - z)) + j).toUInt32 := by
-  rw [forsNodeAdrs, forsAdrs, OtsKey.adrs_eq, withTreeHeight_eq, withTreeIndex_eq, ofIndex_layer]
-
 /-- **`fors_recover` is the statement's FORS key** of the opening at the leaves. -/
 theorem forsRecover_eq (seed : PublicParameter) {idx : UInt64} {index : Index}
     (h : idx.toNat = index.val) (leaves : ForsTreeIndex → ForsLeafIndex)
     (op : ForsTreeIndex → _root_.Sphincs.ForsTreeOpening) :
-    forsRecover (littleEndianBytes 16 seed) idx (List.ofFn fun c ↦ (leaves c).val)
-        (List.ofFn fun c ↦ ⟨le16 (op c).secret, List.ofFn fun z ↦ le16 ((op c).path z)⟩) =
-      le16 (Id.run (Verification.forsRecover (m := Id) LeanVM.Semantics.keccakF1600 seed index
+    forsRecover (le18s seed) idx (List.ofFn fun c ↦ (leaves c).val)
+        (List.ofFn fun c ↦ ⟨le18s (op c).secret, List.ofFn fun z ↦ le18s ((op c).path z)⟩) =
+      le18s (Id.run (Verification.forsRecover (m := Id) LeanVM.Semantics.keccakF1600 seed index
         leaves op)) := by
   have ht0 : (OtsKey.ofIndex 0 idx).tree.toNat = (treeOfIndex 0 index).val := ofIndex_tree 0 h
   have hf0 : (OtsKey.ofIndex 0 idx).leaf.toNat = (leafOfIndex 0 index).val := ofIndex_leaf 0 h
-  have hroots : ((List.range 24).map fun c ↦
-      pathFold (forsLeaf (littleEndianBytes 16 seed) idx c
+  have hroots : ((List.range 28).map fun c ↦
+      pathFold (forsLeaf (le18s seed) idx c
         ((List.ofFn fun c ↦ (leaves c).val).getD c 0)
-        ((List.ofFn fun c ↦ (⟨le16 (op c).secret, List.ofFn fun z ↦ le16 ((op c).path z)⟩ :
+        ((List.ofFn fun c ↦ (⟨le18s (op c).secret, List.ofFn fun z ↦ le18s ((op c).path z)⟩ :
           ForsTreeOpening)).getD c ⟨[], []⟩).secret)
         ((List.ofFn fun c ↦ (leaves c).val).getD c 0)
-        ((List.ofFn fun c ↦ (⟨le16 (op c).secret, List.ofFn fun z ↦ le16 ((op c).path z)⟩ :
+        ((List.ofFn fun c ↦ (⟨le18s (op c).secret, List.ofFn fun z ↦ le18s ((op c).path z)⟩ :
           ForsTreeOpening)).getD c ⟨[], []⟩).path
-        fun z j pair ↦ forsNode (littleEndianBytes 16 seed) idx c z j pair) =
-      List.ofFn fun c : ForsTreeIndex ↦ le16 (Id.run (Verification.forsTreeRecover (m := Id)
+        fun z j pair ↦ forsNode (le18s seed) idx c z j pair) =
+      List.ofFn fun c : ForsTreeIndex ↦ le18s (Id.run (Verification.forsTreeRecover (m := Id)
         LeanVM.Semantics.keccakF1600 seed index c (leaves c) (op c))) := by
     apply List.ext_getElem (by rw [List.length_map, List.length_range, List.length_ofFn]; rfl)
     intro c h1 h2
-    have hc : c < 24 := by simpa using h1
+    have hc : c < 28 := by simpa using h1
     have hl : (List.ofFn fun c ↦ (leaves c).val).getD c 0 = (leaves ⟨c, hc⟩).val := by
       rw [List.getD_eq_getElem?_getD,
         List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hc), Option.getD_some,
         List.getElem_ofFn]
-    have ho : (List.ofFn fun c ↦ (⟨le16 (op c).secret, List.ofFn fun z ↦ le16 ((op c).path z)⟩ :
+    have ho : (List.ofFn fun c ↦ (⟨le18s (op c).secret, List.ofFn fun z ↦ le18s ((op c).path z)⟩ :
         ForsTreeOpening)).getD c ⟨[], []⟩ =
-        ⟨le16 (op ⟨c, hc⟩).secret, List.ofFn fun z ↦ le16 ((op ⟨c, hc⟩).path z)⟩ := by
+        ⟨le18s (op ⟨c, hc⟩).secret, List.ofFn fun z ↦ le18s ((op ⟨c, hc⟩).path z)⟩ := by
       rw [List.getD_eq_getElem?_getD,
         List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hc), Option.getD_some,
         List.getElem_ofFn]
     rw [List.getElem_map, List.getElem_range, List.getElem_ofFn, hl, ho]
     have hs := (leaves ⟨c, hc⟩).isLt
     unfold forsTreeHeight at hs
-    have hleaf : forsLeaf (littleEndianBytes 16 seed) idx c (leaves ⟨c, hc⟩).val
-        (le16 (op ⟨c, hc⟩).secret) = le16 (Id.run (Verification.forsLeafHash (m := Id)
+    have hleaf : forsLeaf (le18s seed) idx c (leaves ⟨c, hc⟩).val
+        (le18s (op ⟨c, hc⟩).secret) = le18s (Id.run (Verification.forsLeafHash (m := Id)
           LeanVM.Semantics.keccakF1600 seed index ⟨c, hc⟩ (leaves ⟨c, hc⟩) (op ⟨c, hc⟩).secret)) := by
-      rw [forsLeaf, forsNodeAdrs_eq, th_adrs seed _ (aty := .forsTree) rfl ht0 rfl hf0 rfl
+      rw [forsLeaf, forsNodeAdrs, forsKeyOf, OtsKey.adrs,
+        ofIndex_layer, th_adrs seed _ (aty := .forsTree) rfl ht0 hf0 rfl
         (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by
           rw [Nat.shiftLeft_eq]; omega), Nat.shiftLeft_eq])]
       rfl
@@ -285,7 +282,8 @@ theorem forsRecover_eq (seed : PublicParameter) {idx : UInt64} {index : Index}
     rw [Id.run_bind]
     refine pathFold_eq _ _ _ _ _ fun l hl' a b ↦ ?_
     unfold forsTreeHeight at hl'
-    rw [forsNode, forsNodeAdrs_eq, th_adrs seed _ (aty := .forsTree) rfl ht0 rfl hf0
+    rw [forsNode, forsNodeAdrs, forsKeyOf, OtsKey.adrs, ofIndex_layer,
+      th_adrs seed _ (aty := .forsTree) rfl ht0 hf0
       (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])
       (by rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by
           rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
@@ -294,8 +292,8 @@ theorem forsRecover_eq (seed : PublicParameter) {idx : UInt64} {index : Index}
           have : 2 ^ (10 - (l + 1)) ≤ 2 ^ 10 := Nat.pow_le_pow_right (by omega) (by omega)
           nlinarith), Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow])]
     rfl
-  rw [forsRecover, hroots, forsKey, forsAdrs, OtsKey.adrs_eq,
-    th_adrs seed _ (aty := .forsRoots) rfl ht0 rfl hf0 rfl rfl, flatten_ofFn,
+  rw [forsRecover, hroots, forsKey, forsKeyOf, OtsKey.adrs, ofIndex_layer,
+    th_adrs seed _ (aty := .forsRoots) rfl ht0 hf0 rfl rfl, flatten_ofFn_s,
     Verification.forsRecover, Id.run_bind, Native.SphincsVerifier.sequenceFin_id]
   rfl
 

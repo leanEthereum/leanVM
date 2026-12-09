@@ -16,7 +16,7 @@ Needs Go 1.24+ with cgo (`CGO_ENABLED=1`) and a C compiler: gcc or clang on Linu
 
 ## Linking on Linux
 
-On Linux `amd64` and `arm64`, leanSPHINCS verification runs the pinned 144-bit assembly, reproducible from the Rust, whose machine-code proof is being redone (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)). The final link must keep those instructions as they are: GNU `ld` otherwise rewrites the `amd64` GOT loads to `lea`. cgo does not allow `-Wl,--no-relax` in `#cgo LDFLAGS`, so this module cannot set the flag. Set it for every `go build`, `go test` and `go install` that links this module:
+On Linux `amd64` and `arm64`, leanSPHINCS verification runs machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)). The final link must keep those instructions as they are: GNU `ld` otherwise rewrites the `amd64` GOT loads to `lea`. cgo does not allow `-Wl,--no-relax` in `#cgo LDFLAGS`, so this module cannot set the flag. Set it for every `go build`, `go test` and `go install` that links this module:
 
 ```sh
 CGO_LDFLAGS=-Wl,--no-relax go build ./...
@@ -28,9 +28,14 @@ or pass it to the external linker:
 go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
 ```
 
-Without the flag, a plain `go build` on `amd64` with GNU `ld` gives a binary that works but does not hold the pinned code. On `arm64`, GNU `ld` keeps the instructions; Zig as the C compiler (`CC="zig cc"`) rejects the flag and rewrites them, so link with gcc.
+Without the flag, a plain `go build` on `amd64` with GNU `ld` gives a binary that works but does not hold the proved code. On `arm64`, GNU `ld` keeps the instructions; Zig as the C compiler (`CC="zig cc"`) rejects the flag and rewrites them, so link with gcc.
 
-The Lean checker that fails on rewritten instructions (`check-linked-elf-x64`, `check-linked-elf-arm` on `arm64`) is not built while the machine-code proof is redone.
+Check a linked binary with the Lean checker, which fails on rewritten instructions (`check-linked-elf-arm` on `arm64`):
+
+```sh
+(cd formal/lean_sig_asm && lake build check-linked-elf-x64)
+formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
+```
 
 ## Example
 
@@ -95,7 +100,7 @@ func main() {
 ## VRF
 
 ```go
-vrfKey, err := leanpq.VrfKeyFromSeedPruned([32]byte{0x03}, 1000, 2000) // a testnet range: VrfKeyFromSeed(seed) is the whole tree
+vrfKey, err := leanpq.VrfKeyFromSeedPruned([32]byte{0x03}, 1000, 1999) // a testnet range: VrfKeyFromSeed(seed) is the whole tree
 if err != nil {
     log.Fatal(err)
 }
@@ -113,9 +118,9 @@ if err := leanpq.VrfVerify(root, 1500, proof); err != nil {
 }
 ```
 
-A key is a 32-byte seed. `VrfKeyFromSeed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKeyFromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range return an error.
+A key is a 32-byte seed. `VrfKeyFromSeed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKeyFromSeedPruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 272 for each batch of 1024 secrets in that subtree. A proof is 1188 bytes: the slot's 36-byte secret, then its leaf's 32 36-byte siblings, which reveal no other secret. An empty range and a slot outside the range return an error.
 
-`CacheBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKeyFromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
+`CacheBytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `VrfKeyFromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
 ## Aggregate
 

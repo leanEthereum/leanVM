@@ -26,14 +26,14 @@ use std::ops::RangeInclusive;
 use lean_xmss::{
     key_gen, sign as xmss_sign, verify as xmss_verify, LeafIndex as UpstreamLeafIndex,
     LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature,
-    SecretKey as UpstreamSecretKey, LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, PUB_KEY_SIZE,
+    SecretKey as UpstreamSecretKey, LOG_LIFETIME as UPSTREAM_LOG_LIFETIME,
     SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
 
 /// Byte length of a seed, the whole secret material of a key.
-pub const SEED_LEN: usize = 32;
+pub const SEED_LEN: usize = UPSTREAM_SECRET_KEY_LEN;
 
 /// Byte length of an encoded secret key, which is its seed.
 pub const SECRET_KEY_LEN: usize = SEED_LEN;
@@ -47,7 +47,7 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 ///     path           576 = 32 * 18
 ///     total         1894
 /// ```
-pub const SIGNATURE_LEN: usize = 1894;
+pub const SIGNATURE_LEN: usize = SIG_SIZE;
 
 /// Position of the one-time key a signature uses: a leaf of the tree.
 pub type LeafIndex = u32;
@@ -57,13 +57,9 @@ pub type Seed = [u8; SEED_LEN];
 
 /// Height of the tree: a key signs at `2^LOG_LIFETIME` leaf indices, every `LeafIndex` from 0 to
 /// `LeafIndex::MAX`.
-pub const LOG_LIFETIME: usize = 32;
+pub const LOG_LIFETIME: usize = UPSTREAM_LOG_LIFETIME;
 
-// The sizes and types above are `lean_xmss`'s.
-const _: () = assert!(SEED_LEN == UPSTREAM_SECRET_KEY_LEN);
-const _: () = assert!(SIGNATURE_LEN == SIG_SIZE);
-const _: () = assert!(PUBLIC_KEY_LEN == PUB_KEY_SIZE);
-const _: () = assert!(LOG_LIFETIME == UPSTREAM_LOG_LIFETIME);
+// The types above are `lean_xmss`'s.
 const _: () = assert!(LOG_LIFETIME == LeafIndex::BITS as usize);
 const _: fn(UpstreamLeafIndex) -> LeafIndex = |index| index;
 const _: fn(UpstreamSecretKey) -> Seed = |seed| seed;

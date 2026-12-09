@@ -19,23 +19,16 @@ pub enum KeccakLane {
     /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
     /// (slot = lane), or one of the columns riding the spare slots ([`verifier::layout::qkeccak_slot`]).
     Slot(usize),
-    /// Output word `l` (`verifier::keccak::output_words`), whose claim is the Keccak reduction's claim on the
-    /// permutation's output.
-    Output(usize),
-    /// The previous row's word `p` (`verifier::keccak::PREV_WORDS`), whose claim the shift sumcheck takes to one on
-    /// the output.
-    Prev(usize),
-    /// Input word `v` (`verifier::keccak::input_words`), whose claim the shift sumcheck takes to the bit-level
-    /// opening.
-    Input(usize),
-    /// The row index `g^row`, whose claim the verifier evaluates.
-    Index,
+    /// A column with no words in the commitment: an output word (`verifier::keccak::output_words`), whose claim is the
+    /// Keccak reduction's on the permutation's output, a previous row's word (`verifier::keccak::PREV_WORDS`) or an
+    /// input word (`verifier::keccak::input_words`), whose claims the shift sumcheck takes on, or the row index `g^row`,
+    /// which the verifier evaluates.
+    Virtual,
 }
 
 impl KeccakLane {
-    /// Whether the column has no words in the commitment: an output, previous or input word, or the index.
     pub fn is_virtual(self) -> bool {
-        !matches!(self, Self::Slot(_))
+        self == Self::Virtual
     }
 }
 
@@ -44,16 +37,9 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     if let Some(slot) = verifier::layout::qkeccak_slot(col) {
         return Some(KeccakLane::Slot(slot));
     }
-    use verifier::layout::{KECCAK_CNT, KECCAK_IDX, KECCAK_INW, KECCAK_OUT, KECCAK_PREV};
+    use verifier::layout::{KECCAK_CNT, KECCAK_OUT};
     let local = col.checked_sub(GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK])?;
-    match local {
-        _ if local < KECCAK_OUT => None,
-        _ if local < KECCAK_PREV => Some(KeccakLane::Output(local - KECCAK_OUT)),
-        _ if local < KECCAK_IDX => Some(KeccakLane::Prev(local - KECCAK_PREV)),
-        KECCAK_IDX => Some(KeccakLane::Index),
-        _ if local < KECCAK_CNT => Some(KeccakLane::Input(local - KECCAK_INW)),
-        _ => None,
-    }
+    (KECCAK_OUT..KECCAK_CNT).contains(&local).then_some(KeccakLane::Virtual)
 }
 // `q_keccak`'s slots as the verifier counts them: the committed states', then a spare one per riding column.
 const _: () = {

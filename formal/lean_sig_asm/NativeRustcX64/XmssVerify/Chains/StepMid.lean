@@ -6,9 +6,9 @@ public import NativeRustcX64.XmssVerify.Chains.StepTail
 # A chain's step on x86-64, its middle: the inlined `finalize`'s copies
 
 From the hasher at `352` (its state zero, `P | A | V` buffered at `552`, `buf_len` 40 at `688`
-before the value's count): `b34`, `b30`, `b38` count `buf_len` to 58 and copy the hasher's zero
-state to `1648` (`seg_b34`); `b39`, `b40` zero the block at `200` (`seg_b39`); `b41` copies the
-58 buffered bytes there (`seg_b41`); then `b42`.
+before the value's count): `b33`, `b29`, `b37` count `buf_len` to 58 and copy the hasher's zero
+state to `1648` (`seg_b33`); `b38`, `b39` zero the block at `200` (`seg_b38`); `b40` copies the
+58 buffered bytes there (`seg_b40`); then `b41`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Chains
@@ -20,8 +20,8 @@ variable [Host] {r : Run}
 
 public section
 
-/-- **`b41`**: the 58 buffered bytes copied to the zeroed block; then `b42`. -/
-theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b40`**: the 58 buffered bytes copied to the zeroed block; then `b41`. -/
+theorem seg_b40 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
     {T : List UInt8} (hT : T.length = 58) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h152 : r.WordAt m 152 (j + 1).toUInt64)
@@ -32,12 +32,12 @@ theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hZ : BytesAt m.dmem (r.off 1648) (List.replicate 200 0))
     (hK0 : BytesAt m.dmem (r.off 200) (List.replicate 136 0))
     (hB : BytesAt m.dmem (r.off 552) T) (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b41Offset⟩ := by
-  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b42Offset).toBitVec
-  have hm := match_frameS hpre hK.1 (ret := (r.pc b42Offset).toBitVec)
+    Eventually (step1 Host.exe) R ⟨m, r.pc b40Offset⟩ := by
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b41Offset).toBitVec
+  have hm := match_frameS hpre hK.1 (ret := (r.pc b41Offset).toBitVec)
     (k := [(.r13, .ptr 0 200), (.rbx, .label "memcpy"), (.r14, .lit 58)])
     ⟨known_ptr h13, hbx, known_lit h14, trivial⟩
-  refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf (fun _ _ ↦ rfl) hm
+  refine blk r hp b40_in_code (List.cons_ne_nil _ _) run_b40 hwf (fun _ _ ↦ rfl) hm
     fun st hm' hpc ↦ ?_
   have hK1 := KeepC.of_block hpre hx hE hK hm' hwf (by decide +kernel) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5192)
@@ -64,8 +64,8 @@ theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     have := BytesAt.slice hK0' 58 78
     rw [Run.off_add, List.drop_replicate, List.take_replicate] at this
     exact kept2 (by len_tac) (by len_tac) this
-  exact pc_at (a := r.pc b42Offset) (by rw [hpc2]; rfl)
-    (seg_b42 hp hc hpre hx hE hj hT hK2 (kept2 (by simp [NativeRustc.length_wordBytes])
+  exact pc_at (a := r.pc b41Offset) (by rw [hpc2]; rfl)
+    (seg_b41 hp hc hpre hx hE hj hT hK2 (kept2 (by simp [NativeRustc.length_wordBytes])
         (by simp [NativeRustc.length_wordBytes]) h152')
       (RegIs.of_saved hS rfl (regIs_lit hm' (y := .r14) rfl))
       (RegIs.of_saved hS rfl (regIs_reg hm' rfl hbp))
@@ -73,8 +73,8 @@ theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       (RegIs.of_saved hS rfl (regIs_ptr (y := .r13) hm' rfl))
       (kept2 (by len_tac) (by len_tac) hZ') (BytesAt.cat hT2 hz (by omega)) cont)
 
-/-- **`b39`, `b40`**: the block at `200` zeroed (`memset` through the GOT); then `b41`. -/
-theorem seg_b39 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b38`, `b39`**: the block at `200` zeroed (`memset` through the GOT); then `b40`. -/
+theorem seg_b38 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
     {T : List UInt8} (hT : T.length = 58) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h152 : r.WordAt m 152 (j + 1).toUInt64)
@@ -83,14 +83,14 @@ theorem seg_b39 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hbp : Run.RegIs m .rbp (r.off 1648))
     (hZ : BytesAt m.dmem (r.off 1648) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 552) T) (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b39Offset⟩ := by
-  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b41Offset).toBitVec
-  have hm := match_frameS hpre hK.1 (ret := (r.pc b41Offset).toBitVec)
+    Eventually (step1 Host.exe) R ⟨m, r.pc b38Offset⟩ := by
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b40Offset).toBitVec
+  have hm := match_frameS hpre hK.1 (ret := (r.pc b40Offset).toBitVec)
     (k := [(.r14, .lit 58), (.r12, .label "memcpy")]) ⟨known_lit h14, h12, trivial⟩
-  refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf (fun _ h ↦ nomatch h) hm
+  refine blk r hp b38_in_code (List.cons_ne_nil _ _) run_b38 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  refine pc_at (a := r.pc b40Offset) ((pc_false hpc).trans rfl) ?_
-  refine blk r hp b40_in_code (List.cons_ne_nil _ _) (exec_after run_b39 run_b40) hwf
+  refine pc_at (a := r.pc b39Offset) ((pc_false hpc).trans rfl) ?_
+  refine blk r hp b39_in_code (List.cons_ne_nil _ _) (exec_after run_b38 run_b39) hwf
     (fun _ _ ↦ rfl) hm1 fun st2 hm2 hpc2 ↦ ?_
   have hK1 := KeepC.of_block hpre hx hE hK hm2 hwf (by decide +kernel) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5192)
@@ -113,8 +113,8 @@ theorem seg_b39 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       (hd : o + bs.length ≤ 200 ∨ 336 ≤ o) (h : BytesAt st2.data.dmem (r.off o) bs) ↦
     kept_of_call hpre hK1.1 (a := 200) (n := 136) (by unfold Scratch; omega) (by decide) hout
       ho hd h
-  exact pc_at (a := r.pc b41Offset) (by rw [hpc3]; rfl)
-    (seg_b41 hp hc hpre hx hE hj hT hK3 (kept2 (by simp [NativeRustc.length_wordBytes])
+  exact pc_at (a := r.pc b40Offset) (by rw [hpc3]; rfl)
+    (seg_b40 hp hc hpre hx hE hj hT hK3 (kept2 (by simp [NativeRustc.length_wordBytes])
         (by simp [NativeRustc.length_wordBytes]) h152')
       (RegIs.of_saved hS rfl (regIs_ptr (y := .r13) hm2 rfl))
       (RegIs.of_saved hS rfl (regIs_label (y := .rbx) hm2 rfl))
@@ -123,9 +123,9 @@ theorem seg_b39 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       (RegIs.of_saved hS rfl (regIs_label (y := .r12) hm2 rfl))
       (kept2 (by len_tac) (by len_tac) hZ') hz (kept2 (by omega) (by omega) hB') cont)
 
-/-- **`b34`, `b30`, `b38`**: the hasher's `buf_len` 58, its zero state copied to `1648`; then
-`b39`. -/
-theorem seg_b34 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b33`, `b29`, `b37`**: the hasher's `buf_len` 58, its zero state copied to `1648`; then
+`b38`. -/
+theorem seg_b33 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
     {T : List UInt8} (hT : T.length = 58) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h152 : r.WordAt m 152 (j + 1).toUInt64)
@@ -134,18 +134,18 @@ theorem seg_b34 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (h688 : BytesAt m.dmem (r.off 688) ((List.range 8).map (byteOf (BitVec.ofNat 64 40))))
     (hC0 : BytesAt m.dmem (r.off 352) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 552) T) (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b34Offset⟩ := by
-  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b39Offset).toBitVec
-  have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b39Offset).toBitVec)
+    Eventually (step1 Host.exe) R ⟨m, r.pc b33Offset⟩ := by
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b38Offset).toBitVec
+  have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b38Offset).toBitVec)
     (k := [(.rbp, .lit 18), (.r13, .lit 18), (.r12, .label "memcpy")])
     ⟨known_lit hbp, known_lit h13, h12, trivial⟩) rfl h688
-  refine blk r hp b34_in_code (List.cons_ne_nil _ _) run_b34 hwf (fun _ h ↦ nomatch h) hm
+  refine blk r hp b33_in_code (List.cons_ne_nil _ _) run_b33 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  refine pc_at (a := r.pc b30Offset) ((pc_true hpc).trans (labelAt r hp b30_in_code rfl)) ?_
-  refine blk r hp b30_in_code (List.cons_ne_nil _ _) (exec_after run_b34 run_b30) hwf
+  refine pc_at (a := r.pc b29Offset) ((pc_true hpc).trans (labelAt r hp b29_in_code rfl)) ?_
+  refine blk r hp b29_in_code (List.cons_ne_nil _ _) (exec_after run_b33 run_b29) hwf
     (fun _ h ↦ nomatch h) hm1 fun st2 hm2 hpc2 ↦ ?_
-  refine pc_at (a := r.pc b38Offset) ((pc_true hpc2).trans (labelAt r hp b38_in_code rfl)) ?_
-  refine blk r hp b38_in_code (List.cons_ne_nil _ _) (exec_after run_b30 run_b38) hwf
+  refine pc_at (a := r.pc b37Offset) ((pc_true hpc2).trans (labelAt r hp b37_in_code rfl)) ?_
+  refine blk r hp b37_in_code (List.cons_ne_nil _ _) (exec_after run_b29 run_b37) hwf
     (fun _ _ ↦ rfl) hm2 fun st3 hm3 hpc3 ↦ ?_
   have hK3 := KeepC.of_block hpre hx hE hK hm3 hwf (by decide +kernel) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5192)
@@ -167,8 +167,8 @@ theorem seg_b34 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       (hd : o + bs.length ≤ 1648 ∨ 1848 ≤ o) (h : BytesAt st3.data.dmem (r.off o) bs) ↦
     kept_of_call hpre hK3.1 (a := 1648) (n := 200) (by unfold Scratch; omega) (by decide) hout
       ho hd h
-  exact pc_at (a := r.pc b39Offset) (by rw [hpc4]; rfl)
-    (seg_b39 hp hc hpre hx hE hj hT hK4 (kept2 (by simp [NativeRustc.length_wordBytes])
+  exact pc_at (a := r.pc b38Offset) (by rw [hpc4]; rfl)
+    (seg_b38 hp hc hpre hx hE hj hT hK4 (kept2 (by simp [NativeRustc.length_wordBytes])
         (by simp [NativeRustc.length_wordBytes]) h152')
       (RegIs.of_saved hS rfl (regIs_lit (y := .r14) hm3 rfl))
       (RegIs.of_saved hS rfl (regIs_label (y := .r12) hm3 rfl))

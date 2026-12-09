@@ -735,11 +735,10 @@ pub fn execute(
                 let fl = k.flags;
                 let bad = |cell| fail(Fault::KeccakInput { cell });
                 // The message cells, then the token read. A port a flag leaves unaccessed is not read.
-                let gated =
-                    |c: usize| (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
+                let unread = fl.unread();
                 let mut cells = [0; isa::RATE_CELLS + 1];
                 let mut input = [F128::ZERO; isa::RATE_CELLS];
-                for c in (0..isa::RATE_CELLS).filter(|&c| !gated(c)) {
+                for c in (0..isa::RATE_CELLS).filter(|&c| !unread[c]) {
                     let (offset, step) = k.cell_parts(c);
                     cells[c] = at(at(fp, offset)?, step)?;
                     let v = m.read(cells[c]);
@@ -893,7 +892,7 @@ pub fn execute(
                     }
                     if fl.w1 {
                         let second = if fl.trunc {
-                            F128::new(verifier::keccak::piece(lanes[PIECE_LANE]), 0)
+                            F128::new(lanes[PIECE_LANE] & 0xFFFF, 0)
                         } else {
                             F128::new(lanes[2], lanes[3])
                         };
@@ -916,7 +915,7 @@ pub fn execute(
                 // In flush order, so a cell two operands alias pairs each access with its own count. A cell not
                 // accessed keeps count 0.
                 let mut r = [0; crate::keccak::ROW_CELLS];
-                for c in (0..isa::RATE_CELLS).filter(|&c| !gated(c)) {
+                for c in (0..isa::RATE_CELLS).filter(|&c| !unread[c]) {
                     r[c] = m.bump_access_count(cells[c]);
                 }
                 if fl.linked() {

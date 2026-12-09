@@ -1,16 +1,15 @@
 module
 
-public import NativeRustcArm.SphincsVerify.Digest.Absorb
-public import NativeRustcArm.SphincsVerify.Digest.Loop
+public import NativeRustcArm.SphincsVerify.Digest.Build
+public import NativeRustc.Digest18
 
 /-!
-# `h_msg`'s two calls: `b41` to `b47`
+# `H_msg`'s two hashes: `b37` to `b42`
 
-The hasher at `19008` (`hInput r` absorbed) is cloned to `8640` (`memcpy`), the clone updated
-with `BE32(0)` (stored at `15936`) and finalized to `17984` (`b41` to `b43`, `hash0_spec`); the
-digest copied to `16960`, the clone made again, updated with `BE32(1)` and finalized
-(`b44` to `b46`, `hash1_spec`); the second digest copied to `16992`, the loop's registers set
-(`b47`, `hMsg_spec`): `h_msg`'s 64 bytes at `16960` (`hMsgBytes`), the loop's first turn.
+The hasher at `10520` is cleared (`b37`), absorbs the 132 input bytes (`b38`), finalizes to `22544`
+(`b39`, the first digest `d1`), absorbs the byte `1` read from rustc's data (`b40`) and finalizes to
+`21248` (`b41`, the second digest `d2`); `b42` copies `d2`'s first 7 bytes to `22576`, so that the 39
+digest bytes are at `22544` (`Digested`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Digest
@@ -19,165 +18,183 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym LeanVM.Protocol.KeccakHa
 
 @[expose] public section
 
-/-- `h_msg`'s call `i`'s digest. -/
-def hCall (r : Run) (i : Nat) : List UInt8 := Keccak.hashBytes (hInput r ++ be32 i.toUInt32)
+/-- The first digest. -/
+def _root_.NativeRustcArm.SphincsVerifyProof.Run.d1 (r : Run) : List UInt8 := Keccak.hashBytes r.dInput
 
-/-- **At `b44`**: the first digest at `17984`, the hasher at `19008`, X19 `16960`. -/
-def Hashed0 (r : Run) (m : MachineData) : Prop :=
-  Keep r m ∧ Run.RegIs m .X19 (r.off 16960) ∧
-    HasherAt r m 19008 (hInput r) ∧ BytesAt m.dmem (r.off 17984) (hCall r 0)
+/-- The second digest. -/
+def _root_.NativeRustcArm.SphincsVerifyProof.Run.d2 (r : Run) : List UInt8 := Keccak.hashBytes (r.dInput ++ [1])
 
-/-- **At `b47`**: the first digest at `16960`, the second at `17984`. -/
-def Hashed1 (r : Run) (m : MachineData) : Prop :=
-  Keep r m ∧ Run.RegIs m .X19 (r.off 16960) ∧
-    BytesAt m.dmem (r.off 16960) (hCall r 0) ∧ BytesAt m.dmem (r.off 17984) (hCall r 1)
+/-- **After `b41`**: what the digest keeps, X20, the first digest at `22544`, the second at `21248`. -/
+def Hashed (r : Run) (m : MachineData) : Prop :=
+  KeepD r m ∧ Run.RegIs m .X20 (r.off 22544) ∧ BytesAt m.dmem (r.off 22544) r.d1 ∧
+    BytesAt m.dmem (r.off 21248) r.d2
 
-/-- `h_msg`'s 64 bytes. -/
-def hMsgBytes (r : Run) : List UInt8 := hCall r 0 ++ hCall r 1
+/-- **After `b42`**: the 39 digest bytes at `22544`, the loop's registers. -/
+def Digested (r : Run) (m : MachineData) : Prop :=
+  KeepD r m ∧ Run.RegIs m .X20 (r.off 22544) ∧ Run.RegIs m .X21 (r.off 22544) ∧
+    Run.RegIs m .X8 (BitVec.ofNat 64 0) ∧ Run.RegIs m .X9 (r.off 10520) ∧
+    Run.RegIs m .X10 (BitVec.ofNat 64 6) ∧
+    BytesAt m.dmem (r.off 22544) (r.dg.take 39)
 
 end
 
 public section
 
-theorem length_hCall (r : Run) (i : Nat) : (hCall r i).length = 32 :=
-  NativeRustc.Sphincs.length_hashBytes _
+theorem Run.length_d1 (r : Run) : r.d1.length = 32 := NativeRustc.length_hashBytes _
 
-theorem length_hMsgBytes (r : Run) : (hMsgBytes r).length = 64 := by
-  rw [hMsgBytes, List.length_append, length_hCall, length_hCall]
+theorem Run.length_d2 (r : Run) : r.d2.length = 32 := NativeRustc.length_hashBytes _
 
-/-- `h_msg`'s bytes are the model's. -/
-theorem hMsgBytes_eq (r : Run) : hMsgBytes r = hMsg r.sig.randomizer r.seed r.pk.root r.msg := by
-  rw [hMsg, show List.range 2 = [0, 1] from rfl, List.flatMap_cons, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil]
-  rfl
+theorem Run.dg_eq (r : Run) : r.dg = r.d1 ++ r.d2 := rfl
 
-/-- Byte `i` of region `r` holds the byte at `o' + i` of region `r'` that a load read. -/
-@[expose] def copies (ws : List Write) (r o r' o' n : Nat) : Bool :=
-  (List.range n).all fun i =>
-    match findWrite r (o + i) ws with
-    | some (.load r'' off k, u) => r'' == r' && off + u == o' + i && decide (u < k) && decide (k ≤ 8)
-    | _ => false
+section
+variable {r : Run}
 
-/-- **Bytes stored from loads**: where the newest write of each byte of `o .. o + n` in region
-`r` is a load of the bytes `o' .. o' + n` of region `r'` (`copies`), they hold what those held. -/
-theorem copy [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (B, sz)) (hle : o + n ≤ sz) (hc : copies S.mem r o r' o' n = true)
-    {bs : List UInt8} (hl : bs.length = n)
-    (h : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs) :
-    BytesAt m.dmem (B + BitVec.ofNat 64 o) bs := by
-  intro i hi
-  have hc := List.all_eq_true.mp hc i (List.mem_range.mpr (hl ▸ hi))
-  rw [addr_add, hm.mem r B sz hb (o + i) (by omega)]
-  unfold memByte
-  split at hc
-  · rename_i r'' off k u hf
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-    obtain ⟨⟨⟨rfl, hoff⟩, hu⟩, hk⟩ := hc
-    rw [hf]
-    simp only [Sym.eval, Option.some.injEq]
-    rw [byteOf_load hu hk, hoff, ← addr_add, h i hi]
-    rfl
-  · cases hc
+theorem _root_.NativeRustcArm.SphincsVerifyProof.HasherAt.keepB {S : SState} {m m₁ : MachineData} {a : Nat} {x : List UInt8}
+    (h : HasherAt r m a x) (hkb : KB r S m m₁) (ha : a + 344 ≤ 25776)
+    (hn : Run.noWriteIn S a 344 = true) : HasherAt r m₁ a x := by
+  obtain ⟨b, hb, hh⟩ := h
+  have hl := Keccak.length_of_holds hh
+  exact ⟨b, hkb a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
 
-/-- The frame's 32 bytes at `o'` copied to `o` by the block from `m` to `m₁`. -/
-theorem copy32 [Labels] {r : Run} {m m₁ : MachineData} {S : SState} (hm : Match (r.env m) S m₁)
-    {o o' : Nat} (ho : o + 32 ≤ 21616) (hc : copies S.mem 0 o 0 o' 32 = true) {bs : List UInt8}
-    (hl : bs.length = 32) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m₁.dmem (r.off o) bs :=
-  copy hm (sz := 21616) rfl ho hc hl h
+theorem _root_.NativeRustcArm.SphincsVerifyProof.HasherAt.keepC {m₁ m₂ : MachineData} {a a' n : Nat} {x : List UInt8}
+    (h : HasherAt r m₁ a x) (hkc : KC r m₁ m₂ a' n) (ha : a + 344 ≤ 25776)
+    (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
+  obtain ⟨b, hb, hh⟩ := h
+  have hl := Keccak.length_of_holds hh
+  exact ⟨b, hkc a b (by omega) (by omega) hb, hh⟩
 
-/-- The 4 bytes of a literal word store. -/
-theorem bytesAt_lit4 [Labels] {r : Run} {m m₁ : MachineData} {S : SState}
-    (hm : Match (r.env m) S m₁) {o v : Nat} (ho : o + 4 ≤ 21616)
-    (hw : ∀ i < 4, findWrite 0 (o + i) S.mem = some (.lit v, i)) {bs : List UInt8}
-    (hb : (List.range 4).map (byteOf (BitVec.ofNat 64 v)) = bs) : BytesAt m₁.dmem (r.off o) bs := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 21616) rfl ho hw
-  rwa [show Sym.eval (r.env m) (.lit v) = BitVec.ofNat 64 v from rfl, hb] at this
+end
 
 variable [NativeRustcArm.Host]
 
-/-- **`h_msg`'s first call** (`b41` to `b43`). -/
-theorem hash0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
-    (hpre : r.Pre) {m : MachineData} (hA : Absorbed r m) :
-    Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b44Offset ∧ Hashed0 r st.data)
-      ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b41Offset⟩ := by
-  obtain ⟨hK, h19, hB⟩ := hA
-  obtain ⟨hb, hbB, hbh⟩ := hB
-  have hbl := Keccak.length_of_holds hbh
-  -- b41: the clone
-  refine Run.memcpyCall r hp hpre hc Sphincs.SphincsVerify.b41_in_code rfl run_b41 rfl
-    (a := 8640) (b := 19008) (n := 344) hK (knownOK_nil m) rfl rfl rfl ⟨by decide, by decide⟩
-    (by decide) (by decide) hbl fun m₁ hm₁ hK₁ hkb₁ ↦
-      ⟨hkb₁ 19008 hb (by omega) (by rw [hbl]; rfl) hbB, fun m₂ hK₂ hS₂ hkc₂ hA₂ ↦ ?_⟩
-  have g19 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h19)
-  have gB : HasherAt r m₂ 19008 (hInput r) :=
-    ⟨hb, hkc₂ 19008 hb (by omega) (by omega) (hkb₁ 19008 hb (by omega) (by rw [hbl]; rfl) hbB), hbh⟩
-  have gA : HasherAt r m₂ 8640 (hInput r) := ⟨hb, hA₂, hbh⟩
-  -- b42: `BE32(0)`
-  refine Run.updateCall r hp hpre hc Sphincs.SphincsVerify.b42_in_code rfl run_b42 rfl
-    (a := 8640) (b := 15936) (n := 4) hK₂ (knownOK_nil m₂) rfl rfl rfl ⟨by decide, by decide⟩
-    (by decide) (by decide) (bs := be32 (0 : Nat).toUInt32) rfl fun m₃ hm₃ hK₃ hkb₃ ↦
-      ⟨gA.keepB hkb₃ (by decide) rfl, bytesAt_lit4 hm₃ (v := 0) (by decide)
-        (fun i hi ↦ findWrite_head (ws := []) hi) (by decide), fun m₄ hK₄ hS₄ hkc₄ hH₄ ↦ ?_⟩
-  have g19 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g19)
-  have gB := (gB.keepB hkb₃ (by decide) rfl).keepC hkc₄ (by decide) (by decide)
-  -- b43: the first digest
-  refine Run.finalizeCall r hp hpre hc Sphincs.SphincsVerify.b43_in_code rfl run_b43 rfl
-    (o := 17984) (a := 8640) hK₄ (knownOK_nil m₄) rfl rfl ⟨by decide, by decide⟩ (by decide)
-    (by decide) fun m₅ hm₅ hK₅ hkb₅ ↦
-      ⟨hH₄.keepB hkb₅ (by decide) rfl, fun m₆ hK₆ hS₆ hkc₆ hD₆ ↦ .done _ ⟨rfl, hK₆, ?_, ?_, hD₆⟩⟩
-  · exact regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g19)
-  · exact (gB.keepB hkb₅ (by decide) rfl).keepC hkc₆ (by decide) (by decide)
+/-- **`Hasher::update(a, label, 1)`** after a block, the byte at `oneLabel` in rustc's data. -/
+theorem Run.updateCallL (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    (hc : Callees) {ds : List Directive} {j j' : Nat}
+    (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
+    {k : List (XReg × Sym)} {S' : SState}
+    (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Common.Update.entryLabel))
+    (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hk : KnownOK r m k) {a : Nat}
+    (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.label oneLabel))
+    (h2 : S'.reg .X2 = some (.lit 1)) (ha : Scratch a 344) {x : List UInt8}
+    {R : MachineState → Prop}
+    (h : ∀ m₁, Match (r.env m) S' m₁ → KeepD r m₁ → KB r S' m m₁ →
+      HasherAt r m₁ a x ∧
+        AfterD r m₁ a 344 j' (fun m₂ ↦ HasherAt r m₂ a (x ++ [1])) R) :
+    Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
+  unfold Scratch at ha
+  refine Run.frameCallD r hp hpre hb hj hx hok hK hk hc.2.2.1 fun m₁ hm₁ hK₁ hkb ↦ ?_
+  have r0 := regIs_ptr hm₁ h0
+  have r1 : m₁.regs.X1.toBitVec = (Labels.label oneLabel).toBitVec := by
+    have := hm₁.regs .X1 _ h1
+    rw [← getXReg_X1]
+    exact this
+  have r2 := x2_lit hm₁ h2 (by omega)
+  obtain ⟨hH, hc'⟩ := h m₁ hm₁ hK₁ hkb
+  have hone := r.oneData hpre hK₁.1
+  obtain ⟨_, _, _, _, _, _, hw, hA, _⟩ := id hpre
+  have hN : updateStack ≤ calleeStack := by decide
+  refine ⟨?_, fun m₂ hQ ↦ ?_⟩
+  · simp only [UpdatePre]
+    rw [r2, ← getXReg_X0 m₁, r0, r1]
+    obtain ⟨m1, w1⟩ := r.frame_mapped hpre hK₁.1 (a := a) (n := 344) (by omega)
+    exact ⟨r.stackOk hpre hK₁.1 hN, r.rcAt hpre hK₁.1 hN, hH.holds_some, m1, w1,
+      mapped_of_bytesAt hone, hw, r.apart_off_ext hpre (by omega) hA,
+      r.apart_off_below hpre hK₁.1 (by omega) hN, r.apart_below hpre hK₁.1 hN hA,
+      r.apart_rc hpre (by omega)⟩
+  · simp only [UpdatePost] at hQ
+    rw [r2, ← getXReg_X0 m₁, r0, r1] at hQ
+    obtain ⟨-, hA', hout, hS⟩ := hQ
+    have hF₂ := r.frame_of_call hpre hK₁.1 hS (by omega) hN hout
+    have hA'' := hA' x hH.holds
+    have hb1 : bytesOf m₁.dmem (Labels.label oneLabel).toBitVec 1 = [1] := bytesOf_of_bytesAt hone
+    rw [hb1] at hA''
+    exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ hN hout) hS
+      (kc_of_call hpre hK₁.1 (by omega) hN hout)
+      ⟨_, bytesAt_bytesOf (r.frame_mapped hpre hF₂ (by omega)).1, hA''⟩
 
-/-- **`h_msg`'s second call** (`b44` to `b46`). -/
-theorem hash1_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
-    (hpre : r.Pre) {m : MachineData} (hH : Hashed0 r m) :
-    Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b47Offset ∧ Hashed1 r st.data)
-      ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b44Offset⟩ := by
-  obtain ⟨hK, h19, hB, hD⟩ := hH
-  obtain ⟨hb, hbB, hbh⟩ := hB
-  have hbl := Keccak.length_of_holds hbh
-  -- b44: the first digest copied, the clone again
-  refine Run.memcpyCall r hp hpre hc Sphincs.SphincsVerify.b44_in_code rfl run_b44 rfl
-    (a := 8640) (b := 19008) (n := 344) hK (knownOK_nil m) rfl rfl rfl ⟨by decide, by decide⟩
-    (by decide) (by decide) hbl fun m₁ hm₁ hK₁ hkb₁ ↦
-      ⟨hkb₁ 19008 hb (by omega) (by rw [hbl]; rfl) hbB, fun m₂ hK₂ hS₂ hkc₂ hA₂ ↦ ?_⟩
-  have g19 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h19)
-  have gD := hkc₂ 16960 _ (by rw [length_hCall]; omega) (by rw [length_hCall]; omega)
-    (copy32 hm₁ (o := 16960) (o' := 17984) (by decide) rfl (length_hCall r 0) hD)
-  have gA : HasherAt r m₂ 8640 (hInput r) := ⟨hb, hA₂, hbh⟩
-  -- b45: `BE32(1)`
-  refine Run.updateCall r hp hpre hc Sphincs.SphincsVerify.b45_in_code rfl run_b45 rfl
-    (a := 8640) (b := 15936) (n := 4) hK₂ (knownOK_nil m₂) rfl rfl rfl
-    ⟨by decide, by decide⟩ (by decide) (by decide) (bs := be32 (1 : Nat).toUInt32) rfl
-    fun m₃ hm₃ hK₃ hkb₃ ↦
-      ⟨gA.keepB hkb₃ (by decide) rfl, bytesAt_lit4 hm₃ (v := 16777216) (by decide)
-        (fun i hi ↦ findWrite_head (ws := []) hi) (by decide), fun m₄ hK₄ hS₄ hkc₄ hH₄ ↦ ?_⟩
-  have g19 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g19)
-  have gD := hkc₄ 16960 _ (by rw [length_hCall]; omega) (by rw [length_hCall]; omega)
-    (hkb₃ 16960 _ (by rw [length_hCall]; omega) (by rw [length_hCall]; rfl) gD)
-  -- b46: the second digest
-  refine Run.finalizeCall r hp hpre hc Sphincs.SphincsVerify.b46_in_code rfl run_b46 rfl
-    (o := 17984) (a := 8640) hK₄ (knownOK_nil m₄) rfl rfl ⟨by decide, by decide⟩ (by decide)
-    (by decide) fun m₅ hm₅ hK₅ hkb₅ ↦
-      ⟨hH₄.keepB hkb₅ (by decide) rfl, fun m₆ hK₆ hS₆ hkc₆ hD₆ ↦ .done _ ⟨rfl, hK₆, ?_, ?_, hD₆⟩⟩
-  · exact regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g19)
-  · exact hkc₆ 16960 _ (by rw [length_hCall]; omega) (by rw [length_hCall]; omega)
-      (hkb₅ 16960 _ (by rw [length_hCall]; omega) (by rw [length_hCall]; rfl) gD)
+omit [NativeRustcArm.Host] in
+theorem Run.dg_take (r : Run) : r.dg.take 39 = r.d1 ++ r.d2.take 7 := by
+  rw [Run.dg_eq, List.take_append, List.take_of_length_le (by rw [Run.length_d1] ; omega),
+    Run.length_d1]
 
-/-- **`h_msg` in place, the loop's first turn** (`b47`). -/
-theorem hMsg_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
-    {m : MachineData} (hH : Hashed1 r m) :
+omit [NativeRustcArm.Host] in
+theorem Run.bytesAt_d2_take {r : Run} {m : MachineData} {a : BitVec 64}
+    (h : BytesAt m.dmem a r.d2) : BytesAt m.dmem a (r.d2.take 7) := by
+  rw [← List.take_append_drop 7 r.d2] at h
+  exact bytesAt_append_left h
+
+/-- **`b37` to `b41`**: `H_msg`'s two digests. -/
+theorem hash_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    (hc : Callees) {m : MachineData} (hB : Built r m) :
     Eventually (step1 NativeRustcArm.Host.exe)
-      (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b48Offset ∧ LoopInv r (hMsgBytes r) 0 st.data) ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b47Offset⟩ := by
-  obtain ⟨hK, h19, hD0, hD1⟩ := hH
-  refine Run.frameFall r hp hpre Sphincs.SphincsVerify.b47_in_code rfl (List.cons_ne_nil _ _)
-    run_b47 rfl hK (knownOK_nil m) fun m₁ hm₁ hK₁ hkb₁ ↦ .done _ ⟨rfl, by decide, hK₁,
-      regIs_lit hm₁ rfl, regIs_ptr hm₁ rfl, regIs_lit hm₁ rfl, regIs_keep hm₁ rfl h19,
-      ?_, fun i hi ↦ absurd hi (by rw [length_leavesBytes]; omega)⟩
-  refine bytesAt_append (hkb₁ 16960 _ (by rw [length_hCall]; omega) (by rw [length_hCall]; rfl) hD0) ?_
-  rw [length_hCall, Run.off_add]
-  exact copy32 hm₁ (o := 16992) (o' := 17984) (by decide) rfl (length_hCall r 1) hD1
+      (fun st ↦ st.pc = r.pc Sphincs.SphincsVerify.b42Offset ∧ Hashed r st.data)
+      ⟨m, r.pc Sphincs.SphincsVerify.b37Offset⟩ := by
+  obtain ⟨hK, h20, hIn⟩ := hB
+  have lin := Run.length_dInput r
+  -- b37: the hasher cleared
+  refine Run.memsetCallD r hp hpre hc Sphincs.SphincsVerify.b37_in_code
+    (j' := Sphincs.SphincsVerify.b38Offset) (by decide) run_b37 (by decide) hK (knownOK_nil m)
+    (a := 10520) (n := 344) rfl rfl rfl ⟨by decide, by decide⟩
+    fun m₁ hm₁ hK₁ hkb₁ m₂ hK₂ hS₂ hkc₂ hB₂ ↦ ?_
+  have g20 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h20)
+  have gIn : BytesAt m₂.dmem (r.off 23840) r.dInput :=
+    hkc₂ 23840 _ (by omega) (by omega) (hkb₁ 23840 _ (by omega) (by rw [lin]; decide) hIn)
+  have gH : HasherAt r m₂ 10520 [] := ⟨_, hB₂, Keccak.holds_new⟩
+  -- b38: the input absorbed
+  refine Run.updateCallD r hp hpre hc Sphincs.SphincsVerify.b38_in_code
+    (j' := Sphincs.SphincsVerify.b39Offset) (by decide) run_b38 (by decide) hK₂ (knownOK_nil m₂)
+    (a := 10520) (b := 23840) (n := 132) rfl rfl rfl ⟨by decide, by decide⟩ (by decide)
+    (by decide) (bs := r.dInput) lin fun m₃ hm₃ hK₃ hkb₃ ↦
+      ⟨gH.keepB hkb₃ (by decide) (by decide), hkb₃ 23840 _ (by omega) (by rw [lin]; decide) gIn,
+        fun m₄ hK₄ hS₄ hkc₄ hH₄ ↦ ?_⟩
+  have g20 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g20)
+  have hH₄' : HasherAt r m₄ 10520 r.dInput := by simpa using hH₄
+  -- b39: the first digest
+  refine Run.finalizeCallD r hp hpre hc Sphincs.SphincsVerify.b39_in_code
+    (j' := Sphincs.SphincsVerify.b40Offset) (by decide) run_b39 (by decide) hK₄ (knownOK_nil m₄)
+    (o := 22544) (a := 10520) rfl rfl ⟨by decide, by decide⟩ (by decide) (by decide)
+    (x := r.dInput) fun m₅ hm₅ hK₅ hkb₅ ↦
+      ⟨hH₄'.keepB hkb₅ (by decide) (by decide), fun m₆ hK₆ hS₆ hkc₆ hD₆ ↦ ?_⟩
+  have g20 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g20)
+  have hD₆' : BytesAt m₆.dmem (r.off 22544) r.d1 := by simpa [Run.d1] using hD₆
+  have gH₆ := (hH₄'.keepB hkb₅ (by decide) (by decide)).keepC hkc₆ (by decide) (by decide)
+  -- b40: the byte `1`
+  refine Run.updateCallL r hp hpre hc Sphincs.SphincsVerify.b40_in_code
+    (j' := Sphincs.SphincsVerify.b41Offset) (by decide) run_b40 (by decide) hK₆ (knownOK_nil m₆)
+    (a := 10520) rfl rfl rfl ⟨by decide, by decide⟩ (x := r.dInput) fun m₇ hm₇ hK₇ hkb₇ ↦
+      ⟨gH₆.keepB hkb₇ (by decide) (by decide), fun m₈ hK₈ hS₈ hkc₈ hH₈ ↦ ?_⟩
+  have g20 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g20)
+  have gD := hkc₈ 22544 _ (by rw [Run.length_d1]; omega) (by rw [Run.length_d1]; omega)
+    (hkb₇ 22544 _ (by rw [Run.length_d1]; omega) (by rw [Run.length_d1]; decide) hD₆')
+  -- b41: the second digest
+  refine Run.finalizeCallD r hp hpre hc Sphincs.SphincsVerify.b41_in_code
+    (j' := Sphincs.SphincsVerify.b42Offset) (by decide) run_b41 (by decide) hK₈ (knownOK_nil m₈)
+    (o := 21248) (a := 10520) rfl rfl ⟨by decide, by decide⟩ (by decide) (by decide)
+    (x := r.dInput ++ [1]) fun m₉ hm₉ hK₉ hkb₉ ↦
+      ⟨hH₈.keepB hkb₉ (by decide) (by decide), fun m₁₀ hK₁₀ hS₁₀ hkc₁₀ hD₁₀ ↦ .done _ ⟨rfl, hK₁₀, ?_,
+        ?_, by simpa [Run.d2] using hD₁₀⟩⟩
+  · exact regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g20)
+  · exact hkc₁₀ 22544 _ (by rw [Run.length_d1]; omega) (by rw [Run.length_d1]; omega)
+      (hkb₉ 22544 _ (by rw [Run.length_d1]; omega) (by rw [Run.length_d1]; decide) gD)
+
+/-- **`b42`**: the second digest's first 7 bytes follow the first, the loop's registers. -/
+theorem join_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    {m : MachineData} (hH : Hashed r m) :
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun st ↦ st.pc = r.pc Sphincs.SphincsVerify.b43Offset ∧ Digested r st.data)
+      ⟨m, r.pc Sphincs.SphincsVerify.b42Offset⟩ := by
+  obtain ⟨hK, h20, hD1, hD2⟩ := hH
+  refine Run.frameFallD r hp hpre Sphincs.SphincsVerify.b42_in_code
+    (j' := Sphincs.SphincsVerify.b43Offset) (by decide) (by decide) run_b42 (by decide) hK
+    (knownOK_nil m) fun m₁ hm₁ hK₁ hkb ↦ .done _ ⟨rfl, hK₁, regIs_keep hm₁ rfl h20,
+      regIs_ptr hm₁ (y := .X21) (o := 22544) rfl, regIs_lit hm₁ (y := .X8) (c := 0) rfl,
+      regIs_ptr hm₁ (y := .X9) (o := 10520) rfl, regIs_lit hm₁ (y := .X10) (c := 6) rfl, ?_⟩
+  have c1 := hkb 22544 _ (by rw [Run.length_d1]; omega) (by rw [Run.length_d1]; decide) hD1
+  have c2 : BytesAt m₁.dmem (r.off 22576) (r.d2.take 7) :=
+    copy hm₁ (r := 0) (r' := 0) (o := 22576) (o' := 21248) (n := 7) rfl (by omega) (by decide)
+      (by rw [List.length_take, Run.length_d2]; rfl) (Run.bytesAt_d2_take hD2)
+  rw [Run.dg_take]
+  exact bytesAt_cat c1 c2 (by rw [Run.length_d1])
 
 end
 

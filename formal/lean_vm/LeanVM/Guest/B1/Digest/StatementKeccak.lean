@@ -102,11 +102,11 @@ theorem sd_digest (σ : Val) : digestOf (sdState σ 4) = keccak256 (cellsBytes (
   exact h2
 
 /-- **`statement_digest`'s `KECCAK`s are exact**: on a node whose path holds on a reader `rdm` of the memory,
-returning the statement's digest, whose tokens `43 + k` name the states after `k + 1` blocks on the table of
+returning the digest of its 32 cells, whose tokens `43 + k` name the states after `k + 1` blocks on the table of
 `rd`. -/
-theorem statement_digest_keccakExact {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+theorem statement_digest_keccakExactV {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (fn% «statement_digest»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ)
-    (hout : StatementDigestOut rdm ((fn% «statement_digest»).params.map σ) (vs.map σ))
+    (hdig : [σ (.n 51), σ (.n 52)] = digestCells (keccak256 (cellsBytes (sdCells σ))))
     (htok : ∀ k < 3, rd.TokenOf (σ (.n (43 + k))) (sdState σ (k + 1))) :
     KeccakExactAt coreProgram rd fn_idx% «statement_digest» σ := by
   have hw0 := walk_straight (σ := σ) sd_straight
@@ -130,28 +130,8 @@ theorem statement_digest_keccakExact {rdm rd : Reader} {σ : Val} {es : List Ev}
   have h47 : σ (.n 47) = word 1 0 := hat (.const (.n 47) (word 1 0)) (by decide +kernel)
   have h48 : σ (.n 48) = word 0 9223372036854775808 :=
     hat (.const (.n 48) (word 0 9223372036854775808)) (by decide +kernel)
-  have hld : ∀ i < 24, LoadHolds rdm (σ (.n 8)) i (σ (.n (17 + i))) := fun i hi =>
-    hat (.load (.n (17 + i)) (.n 8) i)
-      (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))
-  -- The returned cells are the last block's output cells.
-  have hp : (fn% «statement_digest»).params.map σ =
-      [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)] := rfl
-  rw [hp] at hout
-  obtain ⟨cells, hlen, hrd, hdig⟩ := hout
-  have hcells : cells = (List.range 24).map fun i => σ (.n (17 + i)) := by
-    refine List.ext_getElem (by simpa using hlen) fun i h1 _ => ?_
-    have hi : i < 24 := by simpa [hlen] using h1
-    rw [List.getElem_map, List.getElem_range]
-    exact Option.some.inj ((hrd i h1).2.symm.trans (hld i hi).2)
-  have hsb : stmtBytes [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7)] cells =
-      cellsBytes (sdCells σ) := by
-    have e : sdCells σ =
-        [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7)] ++ cells := by
-      rw [hcells]; rfl
-    rw [stmtBytes, e, cellsBytes_append]
-    rfl
-  rw [hsb, ← sd_digest, digestCells, digestHalves_digestOf] at hdig
-  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hdig
+  rw [← sd_digest, digestCells, digestHalves_digestOf] at hdig
+  simp only [List.cons.injEq, and_true] at hdig
   have h49 : σ (.n 49) = firstOutputCell (sdState σ 4) := h51.symm.trans hdig.1
   have h50 : σ (.n 50) = secondOutputCell false (sdState σ 4) := h52.symm.trans hdig.2
   -- The four blocks.
@@ -197,6 +177,44 @@ theorem statement_digest_keccakExact {rdm rd : Reader} {σ : Val} {es : List Ev}
         rfl)
       (fun _ => htok 2 (by norm_num)) (fun h => absurd h (by decide)) (by decide) (fun _ => h49) (fun _ => h50)
       (fun h => absurd h (by decide))
+
+/-- **`statement_digest`'s `KECCAK`s are exact**: on a node whose path holds on a reader `rdm` of the memory,
+returning the statement's digest, whose tokens `43 + k` name the states after `k + 1` blocks on the table of
+`rd`. -/
+theorem statement_digest_keccakExact {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ (fn% «statement_digest»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ)
+    (hout : StatementDigestOut rdm ((fn% «statement_digest»).params.map σ) (vs.map σ))
+    (htok : ∀ k < 3, rd.TokenOf (σ (.n (43 + k))) (sdState σ (k + 1))) :
+    KeccakExactAt coreProgram rd fn_idx% «statement_digest» σ := by
+  have hw0 := walk_straight (σ := σ) sd_straight
+  have hw' := hw
+  rw [hw0] at hw'
+  obtain ⟨rfl, rfl⟩ : sdAtoms.map Ev.atom = es ∧ [V.n 51, V.n 52] = vs := by
+    simpa only [Out.ret.injEq] using hw'
+  refine statement_digest_keccakExactV hw hes ?_ htok
+  have hat : ∀ a ∈ sdReads, a.Holds rdm σ := fun a ha => hes (.atom a) (List.mem_map_of_mem (sd_reads a ha))
+  have hld : ∀ i < 24, LoadHolds rdm (σ (.n 8)) i (σ (.n (17 + i))) := fun i hi =>
+    hat (.load (.n (17 + i)) (.n 8) i)
+      (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))
+  -- The returned cells are the last block's output cells.
+  have hp : (fn% «statement_digest»).params.map σ =
+      [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)] := rfl
+  rw [hp] at hout
+  obtain ⟨cells, hlen, hrd, hdig⟩ := hout
+  have hcells : cells = (List.range 24).map fun i => σ (.n (17 + i)) := by
+    refine List.ext_getElem (by simpa using hlen) fun i h1 _ => ?_
+    have hi : i < 24 := by simpa [hlen] using h1
+    rw [List.getElem_map, List.getElem_range]
+    exact Option.some.inj ((hrd i h1).2.symm.trans (hld i hi).2)
+  have hsb : stmtBytes [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7)] cells =
+      cellsBytes (sdCells σ) := by
+    have e : sdCells σ =
+        [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7)] ++ cells := by
+      rw [hcells]; rfl
+    rw [stmtBytes, e, cellsBytes_append]
+    rfl
+  rw [← hsb]
+  exact hdig
 
 end
 end LeanVM.Guest.B1.Digest

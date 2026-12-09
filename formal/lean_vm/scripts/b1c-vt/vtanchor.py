@@ -3,8 +3,10 @@
 # its first argument `PEQ`, its last `GZN`), the last table sumcheck record's loads before it (its cursor `CUR`, at the
 # guest's `ROUND_CURSOR`, and claim `CLAIM`, at `ROUND_CLAIM`, from `Data/Consts.lean`), the forms' window from the call to
 # the final claim's check (`WLO`, `WHI`).
-import os, re
+import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from coredata import const  # noqa: E402
 IRF = os.environ.get('VT_IR', os.path.join(HERE, 'vt_ir.txt'))
 
 
@@ -18,14 +20,9 @@ def _ir():
     return ir
 
 
-def _const(name):
-    consts = open(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')).read()
-    return int(re.search(rf'^def const_{name} : Nat := (\d+)$', consts, re.M).group(1))
-
-
 def anchors():
     ir = _ir()
-    slots = _const('ROUND_SLOTS')
+    slots = const('ROUND_SLOTS')
     eqp = [p for p, s in ir.items() if re.match(r'\.call fn_idx% «eq_prefix_chain(_rev)?» \[\.n (\d+),', s)]
     assert len(eqp) == 1, eqp
     eqp = eqp[0]
@@ -40,7 +37,7 @@ def anchors():
         if len(rec) == slots:
             break
     assert len(rec) == slots and len({r[1] for r in rec.values()}) == 1, rec
-    cur, claim = rec[_const('ROUND_CURSOR')][0], rec[_const('ROUND_CLAIM')][0]
+    cur, claim = rec[const('ROUND_CURSOR')][0], rec[const('ROUND_CLAIM')][0]
     whi = [p for p, s in ir.items() if p > eqp and re.match(r'\.atom \(\.assertEq \(\.n \d+\) \(\.n %d\)\)$' % claim, s)]
     assert len(whi) == 1, whi
     return dict(EQP=eqp, PEQ=peq, GZN=gzn, CUR=cur, CLAIM=claim, WLO=eqp + 1, WHI=whi[0])

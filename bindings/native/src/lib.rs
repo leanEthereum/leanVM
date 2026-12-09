@@ -713,14 +713,14 @@ pub unsafe extern "C" fn lpq_vrf_key_from_seed(
 pub unsafe extern "C" fn lpq_vrf_key_from_seed_pruned(
     seed: *const u8,
     seed_len: usize,
-    start: u32,
-    end: u32,
+    first: u32,
+    last: u32,
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "VRF key")?;
         let seed = array(seed, seed_len, "seed")?;
-        let key = vrf::Key::pruned(seed, start..end).map_err(|e| e.to_string())?;
+        let key = vrf::Key::pruned(seed, first..=last).map_err(|e| e.to_string())?;
         put_handle(out, VrfKeyHandle(key));
         Ok(())
     })
@@ -797,8 +797,8 @@ pub unsafe extern "C" fn lpq_vrf_verify(
                 vrf::PROOF_LEN
             ));
         }
-        let (nodes, _) = proof.as_chunks::<32>();
-        let proof: vrf::Proof = nodes.try_into().expect("proof has 32 nodes");
+        let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+        let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())
     })
 }

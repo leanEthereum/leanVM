@@ -31,7 +31,7 @@ fn batch_transcript(shape: Shape) -> ProverState {
 /// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance and the lanes' weights drawn
 /// after their grind: they pin the committed middle states, a polynomial identity of degree `n_log + LANE_BITS` in
 /// them. The caller binds the value.
-fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
+fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> (OutputClaim, F128) {
     ps.grind(fiat_shamir::grinding_bits((shape.n_log() + LANE_BITS) as u128));
     let instance = ps.sample_vec(shape.n_log());
     OutputClaim::of_inputs(shape, inputs, instance, &ps.sample_vec(LANE_BITS))
@@ -55,9 +55,8 @@ fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], lane_er
     let mut ps = batch_transcript(shape);
     let held = &committed[..shape.committed_len()];
     let commitment = pcs::commit(&mut ps, held, shape.stack_log(), MIN_LOG_INV_RATE);
-    let mut output = output_claim(&mut ps, shape, inputs);
-    output.value += lane_error;
-    ps.add_scalar(output.value);
+    let (output, value) = output_claim(&mut ps, shape, inputs);
+    ps.add_scalar(value + lane_error);
     let opening = witness.prove(&mut ps, committed, &output);
     open_commitment(&mut ps, commitment, held.to_vec(), opening);
     ps.into_proof()
@@ -153,8 +152,8 @@ fn spare_slots_must_be_the_committed_ones() {
     let mut ps = batch_transcript(shape);
     let held = committed[..shape.committed_len()].to_vec();
     let commitment = pcs::commit(&mut ps, &held, shape.stack_log(), MIN_LOG_INV_RATE);
-    let output = output_claim(&mut ps, shape, &inputs);
-    ps.add_scalar(output.value);
+    let (output, value) = output_claim(&mut ps, shape, &inputs);
+    ps.add_scalar(value);
     let opening = witness.prove(&mut ps, &folded, &output);
     open_commitment(&mut ps, commitment, held, opening);
     verify(shape, &ps.into_proof()).expect_err("a spare slot that was not committed is rejected");
@@ -200,8 +199,8 @@ fn padding_proves_as_the_blocks_it_stands_for() {
         let padded = generate(shape, &inputs, &mut committed);
         let stream = |witness: &Witness| {
             let mut ps = ProverState::from_label(LABEL);
-            let output = output_claim(&mut ps, shape, &inputs);
-            ps.add_scalar(output.value);
+            let (output, value) = output_claim(&mut ps, shape, &inputs);
+            ps.add_scalar(value);
             let opening = witness.prove(&mut ps, &committed, &output);
             (opening, ps.into_proof())
         };

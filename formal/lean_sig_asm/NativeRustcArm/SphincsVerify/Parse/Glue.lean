@@ -4,7 +4,8 @@ public import NativeRustcArm.Code.Common.Memcpy.Names
 public import NativeRustcArm.Code.Common.Memset.Names
 
 public import NativeRustcArm.SphincsVerify.Frame
-public import NativeRustc.Sphincs.ParseBytes
+public import NativeRustcArm.SphincsVerify.Glue
+public import NativeRustcArm.SphincsVerify.Epilogue
 public import NativeRustcArm.LayerRead.Glue
 
 /-!
@@ -26,9 +27,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym LeanVM.Protocol.KeccakHa
 
 public section
 
-theorem off_add (r : Run) (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a + i) := by
-  unfold Run.off
-  rw [BitVec.add_assoc, BitVec.ofNat_add]
+theorem off_add (r : Run) (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a + i) := Run.off_add r a i
 
 /-! ## Bytes kept -/
 
@@ -38,7 +37,7 @@ variable (r : Run) [Labels]
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem keep (hpre : r.Pre) {d d' : DataMem} {o a n L : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n)) (hl : bs.length = L)
-    (hd : o + L ≤ a ∨ a + n ≤ o) (ho : o + L ≤ 21616) (ha : a + n ≤ 21616) :
+    (hd : o + L ≤ a ∨ a + n ≤ o) (ho : o + L ≤ 25776) (ha : a + n ≤ 25776) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi hin => by
     subst hl
@@ -49,8 +48,8 @@ theorem keep (hpre : r.Pre) {d d' : DataMem} {o a n L : Nat} {bs : List UInt8}
     omega
 
 /-- A change in the frame's range `a .. a + n` before the saved registers keeps the invariant. -/
-theorem inRange_off' (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 21520) :
-    ∀ p, InRange (r.off a) n p → r.StackArea p ∧ ¬InRange (r.off 21520) 96 p :=
+theorem inRange_off' (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 25680) :
+    ∀ p, InRange (r.off a) n p → r.StackArea p ∧ ¬InRange (r.off 25680) 96 p :=
   fun _ h => r.inRange_off hpre ha h
 
 end
@@ -188,25 +187,25 @@ section
 variable (r : Run) [Labels]
 
 /-- The saved registers are in the stack area. -/
-theorem saved_area (hpre : r.Pre) {p : BitVec 64} (h : InRange (r.off 21520) 96 p) : r.StackArea p := by
+theorem saved_area (hpre : r.Pre) {p : BitVec 64} (h : InRange (r.off 25680) 96 p) : r.StackArea p := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
-  have hs := r.off_toNat hpre (a := 21520) (by decide)
+  have hs := r.off_toNat hpre (a := 25680) (by decide)
   rw [Sym.inRange_iff (by rw [hs]; omega), hs] at h
   rw [r.stackArea_iff hpre]
   omega
 
 /-- **The frame's bytes** `a .. a + n` are mapped in a state keeping the entry's, and do not wrap. -/
 theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
-    (h : a + n ≤ 21616) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
+    (h : a + n ≤ 25776) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
   have hb := r.base_toNat hpre
-  have hw : (r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack).toNat + 576 = r.base.toNat :=
+  have hw : (r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack).toNat + 4240 = r.base.toNat :=
     r.below_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have ho := r.off_toNat hpre (a := a) (by omega)
   refine ⟨fun i hi ↦ hk _ ?_, by unfold NoWrap; omega⟩
-  have hm := hpre.1.2.2 (576 + a + i) (by simp only [Run.sphincsStack_eq]; omega)
-  have he : r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack + BitVec.ofNat 64 (576 + a + i) =
+  have hm := hpre.1.2.2 (4240 + a + i) (by simp only [Run.sphincsStack_eq]; omega)
+  have he : r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack + BitVec.ofNat 64 (4240 + a + i) =
       r.off a + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
     rw [Sym.toNat_add_ofNat (r.off a) i (by omega), ho, Sym.toNat_add_ofNat _ _ (by omega)]
@@ -227,13 +226,13 @@ theorem bytesAt_sig (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r
 
 /-- A slice of the raw signature bytes `s .. s + k`. -/
 theorem bytesAt_sig_sub (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea)
-    {s k : Nat} (h : s + k ≤ 7740) :
+    {s k : Nat} (h : s + k ≤ 9930) :
     BytesAt d (r.sigPtr + BitVec.ofNat 64 s) (slice r.sigBytes s k) :=
   bytesAt_sub (bytesAt_sig r hpre hS) (by rw [r.hsig]; exact h)
 
 /-- A slice of the raw signature bytes is mapped and does not wrap. -/
 theorem sig_reg (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea)
-    {s k : Nat} (h : s + k ≤ 7740) (hk : 0 < k) :
+    {s k : Nat} (h : s + k ≤ 9930) (hk : 0 < k) :
     Mapped d (r.sigPtr + BitVec.ofNat 64 s) k ∧ NoWrap (r.sigPtr + BitVec.ofNat 64 s) k := by
   have hw := (r.pre_sig hpre).2.1
   have hm := bytesAt_sig r hpre hS
@@ -245,7 +244,7 @@ theorem sig_reg (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.Sta
     omega
 
 /-- Frame bytes are apart from a slice of the raw signature. -/
-theorem apart_sig (hpre : r.Pre) {a n s k : Nat} (ha : a + n ≤ 21616) (hs : s + k ≤ 7740)
+theorem apart_sig (hpre : r.Pre) {a n s k : Nat} (ha : a + n ≤ 25776) (hs : s + k ≤ 9930)
     (hk : 0 < k) : Apart (r.off a) n (r.sigPtr + BitVec.ofNat 64 s) k := by
   have hA := (r.pre_sig hpre).2.2
   have hw := (r.pre_sig hpre).2.1
@@ -256,25 +255,7 @@ theorem apart_sig (hpre : r.Pre) {a n s k : Nat} (ha : a + n ≤ 21616) (hs : s 
   rw [Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
-/-- **A frame range and the public key** make a well-formed environment. -/
-theorem wf_frame_pk (hpre : r.Pre) {m : MachineData}
-    (hS : SameOutside r.m0.dmem m.dmem r.StackArea) (hK : Kept r.m0.dmem m.dmem) {a n : Nat}
-    (ha : a + n ≤ 21616) (vars : Nat → BitVec 64) :
-    (Env.ofMachine m [(r.off a, n), (r.pkPtr, 32)] vars).WF := by
-  have hpk := bytesAt_pk r hpre hS
-  have hpm : Mapped m.dmem r.pkPtr 32 := fun i hi ↦ by rw [hpk i (by rw [r.hpk]; exact hi)]; rfl
-  exact Env.wf_of ⟨frame_mapped0 r hpre hK ha, ⟨hpm, (r.pre_pk hpre).2.1⟩, trivial⟩
-    (List.pairwise_pair.mpr (r.apart_off_ext hpre ha (r.pre_pk hpre).2.2))
-
-/-- **A frame range and a raw signature slice** make a well-formed environment. -/
-theorem wf_frame_sig (hpre : r.Pre) {m : MachineData}
-    (hS : SameOutside r.m0.dmem m.dmem r.StackArea) (hK : Kept r.m0.dmem m.dmem) {a n s k : Nat}
-    (ha : a + n ≤ 21616) (hs : s + k ≤ 7740) (hk : 0 < k) (vars : Nat → BitVec 64) :
-    (Env.ofMachine m [(r.off a, n), (r.sigPtr + BitVec.ofNat 64 s, k)] vars).WF :=
-  Env.wf_of ⟨frame_mapped0 r hpre hK ha, sig_reg r hpre hS hs hk, trivial⟩
-    (List.pairwise_pair.mpr (apart_sig r hpre ha hs hk))
-
-theorem off_aligned (hpre : r.Pre) {a : Nat} (ha : a ≤ 21616) (h16 : a % 16 = 0) :
+theorem off_aligned (hpre : r.Pre) {a : Nat} (ha : a ≤ 25776) (h16 : a % 16 = 0) :
     (r.off a).toNat % 16 = 0 := by
   rw [r.off_toNat hpre ha]
   have := r.base_aligned hpre
@@ -293,7 +274,7 @@ theorem memcpy_frame (hpre : r.Pre) (hc : Callees) {env : Env} {st : MachineStat
     {R : MachineState → Prop} (hpc : PcOk env (.call NativeRustcArm.Common.Memcpy.entryLabel) next st) (hF : r.Frame st.data)
     {a b n : Nat} (h0 : (st.data.regs.getXReg .X0).toBitVec = r.off a)
     (h1 : (st.data.regs.getXReg .X1).toBitVec = r.off b) (h2 : (st.data.regs.getXReg .X2).toNat = n)
-    (ha : a + n ≤ 21520) (hb : b + n ≤ 21616) (hab : a + n ≤ b ∨ b + n ≤ a)
+    (ha : a + n ≤ 25680) (hb : b + n ≤ 25776) (hab : a + n ≤ b ∨ b + n ≤ a)
     (cont : ∀ st', st'.pc = next → r.Frame st'.data → Saved st.data st'.data →
       BytesAt st'.data.dmem (r.off a) (bytesOf st.data.dmem (r.off b) n) →
       SameOutside st.data.dmem st'.data.dmem (InRange (r.off a) n) → Eventually (step1 NativeRustcArm.Host.exe) R st') :
@@ -313,7 +294,7 @@ theorem memcpy_frame (hpre : r.Pre) (hc : Callees) {env : Env} {st : MachineStat
 theorem memset_frame (hpre : r.Pre) (hc : Callees) {env : Env} {st : MachineState} {next : Int64}
     {R : MachineState → Prop} (hpc : PcOk env (.call NativeRustcArm.Common.Memset.entryLabel) next st) (hF : r.Frame st.data)
     {a n : Nat} (h0 : (st.data.regs.getXReg .X0).toBitVec = r.off a)
-    (h2 : (st.data.regs.getXReg .X2).toNat = n) (ha : a + n ≤ 21520)
+    (h2 : (st.data.regs.getXReg .X2).toNat = n) (ha : a + n ≤ 25680)
     (cont : ∀ st', st'.pc = next → r.Frame st'.data → Saved st.data st'.data →
       SameOutside st.data.dmem st'.data.dmem (InRange (r.off a) n) → Eventually (step1 NativeRustcArm.Host.exe) R st') :
     Eventually (step1 NativeRustcArm.Host.exe) R st := by

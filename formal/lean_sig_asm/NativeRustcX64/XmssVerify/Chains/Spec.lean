@@ -8,7 +8,7 @@ public import NativeRustcX64.XmssVerify.Chains.Outer
 `b12` reads chain `i`'s digit `d` and value; a digit above 2 goes straight to `b11`, otherwise
 `b13` and the `3 - d` steps lead there; `b11` stores the chain's end at `1952 + 18 i` and goes on
 with chain `i + 1` (`chains_loop`, by induction on the chains left). From `AtChains x` at `b12`,
-the machine reaches `b46` with the 72 ends `chainEnds` at `1952`: **`chains_spec`**.
+the machine reaches `b45` with the 72 ends `chainEnds` at `1952`: **`chains_spec`**.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -49,14 +49,14 @@ theorem ends_succ (r : Run) (x : List UInt8) (i : Nat) :
 
 variable [Host] {r : Run}
 
-/-- **The chains from chain `i`**: the ends of chains `i .. 71` after those before; then `b46`. -/
+/-- **The chains from chain `i`**: the ends of chains `i .. 71` after those before; then `b45`. -/
 theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 72) :
     ∀ (n i : Nat) {m : MachineData}, i + n = 72 → 0 < n → r.Frame m →
       KeepRest r x ((List.range i).map (chainEnd r x)).flatten m → Fixed r m →
       Run.RegIs m .rax (BitVec.ofNat 64 i) →
       Eventually (step1 Host.exe)
-        (fun st ↦ st.pc = r.pc b46Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data)
+        (fun st ↦ st.pc = r.pc b45Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data)
         ⟨m, r.pc b12Offset⟩
   | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
   | n + 1, i, m, hin, _, hF, hK, hf, hax => by
@@ -66,7 +66,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
     have hb11 : ∀ m2, r.Frame m2 → KeepRest r x ((List.range i).map (chainEnd r x)).flatten m2 →
         ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 96) (chainEnd r x i) →
         Eventually (step1 Host.exe)
-          (fun st ↦ st.pc = r.pc b46Offset ∧
+          (fun st ↦ st.pc = r.pc b45Offset ∧
             r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m2, r.pc b11Offset⟩ :=
       fun m2 f2 k2 c2 g2 v2 ↦ seg_b11 hp hpre hx hi hEl (length_chainEnd r x hi) f2 k2 c2 g2 v2
         fun m3 f3 k3 g3 a3 ↦ by
@@ -102,7 +102,7 @@ end Chains
 
 open Chains in
 /-- **Region 4 on x86-64, the chains**: from `AtChains x` at `b12` to
-`AtLeaf (chainEnds r.pp r.e x r.sig.chainValues)` at `b46`. -/
+`AtLeaf (chainEnds r.pp r.e x r.sig.chainValues)` at `b45`. -/
 public theorem chains_spec [Host] : ChainsSpec := by
   intro x r hp hc hpre m ⟨hx, hF, hI, ⟨hbp, h160, h336⟩, h92, h1880, h0, h13, h12⟩
   exact chains_loop hp hc hpre hx 72 0 rfl (by decide) hF

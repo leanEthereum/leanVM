@@ -17,7 +17,7 @@ import LeanVM.Parameters.Field
 /-!
 # The step rule at the register level
 
-`FnAl`: what the rule reads of a function: its alignment check's context, body, code and advice; `alOf A` and `entOf A` are the alignment (positions meeting the interface, `AlignSpec`, where the function has some) and the entries the tree track is at. `memOf img` reads the memory by index. `ProgAl prog P A`: every function of `P` aligns with its body (`Aligned`), its code is `prog`'s at its entry, a callee the check names by entry is entered there, and `main`'s halting pc is the final one.
+`FnAl`: what the rule reads of a function: its alignment check's context, body, code and advice; `alOf A` and `entOf A` are the alignment (positions meeting the interface, `AlignSpec`, each hinted value's hint pinned to its `KECCAK`, `PinOk`, where the function has some) and the entries the tree track is at. `memOf img` reads the memory by index. `ProgAl prog P A`: every function of `P` aligns with its body (`Aligned`), its code is `prog`'s at its entry, a callee the check names by entry is entered there, and `main`'s halting pc is the final one.
 
 `JumpCells img A e pc`: what the frame `e` at pc `pc` reads of the memory at its jumps, at the cells its function's check names: a constant `0` or nonzero constant, its own frame, a pc; a branch's or conditional call's condition `σ c` (any value its path tests); a `match`'s target word at the jump at `pc`, the arm the selector `g^k` picks (`k`-th slot of the table); a call's callee frame, its header (the site's return pc and the frame), a dispatch's target the callee's entry; a loop's tail call (its last, at `pc`) its next frame, whose header is the frame's own, not at frame `0`; the frame's own header; `main` at frame `0`, and only `main`.
 
@@ -40,9 +40,10 @@ structure FnAl where
   code : List OffsetInstruction
   d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)
 
-/-- **The alignment, by function and offset**: positions meeting the interface, where the function has some. -/
+/-- **The alignment, by function and offset**: positions meeting the interface, each hinted value's hint pinned to
+its `KECCAK`, where the function has some. -/
 noncomputable def alOf (A : FnId → FnAl) (f : FnId) : ℕ → Option (List Stmt) :=
-  Classical.epsilon fun al ↦ AlignSpec (A f).X (A f).body (A f).code (A f).d al
+  Classical.epsilon fun al ↦ AlignSpec (A f).X (A f).body (A f).code (A f).d al ∧ PinOk (A f).X (A f).code (A f).d al
 
 /-- The entries, by function. -/
 def entOf (A : FnId → FnAl) (f : FnId) : ℕ := (A f).X.entry
@@ -185,16 +186,22 @@ theorem regs_ofK (a b : ℕ) :
 
 section Moves
 
-/-- **A function's alignment meets the interface**, where it has positions that do. -/
+/-- **A function's alignment meets the interface, its hinted values' hints pinned**, where it has positions that
+do. -/
 theorem alOf_spec {A : FnId → FnAl} {f : FnId}
-    (h : ∃ al, AlignSpec (A f).X (A f).body (A f).code (A f).d al) :
-    AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) :=
+    (h : ∃ al, AlignSpec (A f).X (A f).body (A f).code (A f).d al ∧ PinOk (A f).X (A f).code (A f).d al) :
+    AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) ∧ PinOk (A f).X (A f).code (A f).d (alOf A f) :=
   Classical.epsilon_spec h
 
 /-- **A function of the program's alignment meets the interface.** -/
 theorem ProgAl.spec {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) : AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) :=
-  alOf_spec (hP.ok f fn hf).2
+  (alOf_spec (hP.ok f fn hf).2).1
+
+/-- **A function of the program's alignment pins each hinted value's hint to its `KECCAK`.** -/
+theorem ProgAl.pin {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
+    (hf : P.find? f = some fn) : PinOk (A f).X (A f).code (A f).d (alOf A f) :=
+  (alOf_spec (hP.ok f fn hf).2).2
 
 /-- **An offset of a function of the program with a position is one of its code's.** -/
 theorem ProgAl.code_at {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}

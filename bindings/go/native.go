@@ -3,10 +3,10 @@
 // Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
 // aggregation, and the consensus VRF.
 //
-// On Linux amd64 and arm64, leanSPHINCS verification runs the pinned 144-bit assembly, whose
-// machine-code proof is being redone, and the final link must keep its instructions as they are.
-// cgo does not allow -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go
-// install that links this package:
+// On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
+// proved in Lean, and the final link must keep them as they are. cgo does not allow
+// -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go install that links
+// this package:
 //
 //	CGO_LDFLAGS=-Wl,--no-relax go build ./...
 //
@@ -15,7 +15,8 @@
 //	go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
 //
 // Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
-// hold the pinned code:
+// hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
+// (check-linked-elf-arm on arm64), built in formal/lean_sig_asm:
 // https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 
@@ -49,8 +50,9 @@ type XmssSignature [1894]byte
 // SphincsSignature is an encoded leanSPHINCS signature.
 type SphincsSignature [9930]byte
 
-// VrfProof is a VRF proof: the secret of a slot, then its leaf's 31 siblings, bottom-up.
-type VrfProof [1024]byte
+// VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 32 36-byte siblings,
+// bottom-up.
+type VrfProof [1188]byte
 
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
@@ -404,7 +406,7 @@ func SphincsVerify(publicKey [36]byte, message [36]byte, signature SphincsSignat
 	})
 }
 
-// VrfKeyFromSeed builds the pq specification's key, over the whole tree. It hashes all 2^31
+// VrfKeyFromSeed builds the key over the full tree. It hashes all 2^32
 // slots, which is slow: keep its cache (CacheBytes) to rebuild it with VrfKeyFromCacheBytes.
 func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
@@ -416,13 +418,13 @@ func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	return &VrfKey{state: newOwned(handle)}, nil
 }
 
-// VrfKeyFromSeedPruned builds a key over the slots [start, end) only, for testnets: its root is not
-// the pq specification's, so keep the range with the seed. It hashes every slot of the range, and
-// fails if the range is empty or ends past 2^31.
-func VrfKeyFromSeedPruned(seed [32]byte, start, end uint32) (*VrfKey, error) {
+// VrfKeyFromSeedPruned builds a key over the slots first to last only, both included, for testnets:
+// its root is not the full tree's, so keep the range with the seed. It hashes every slot of the
+// range, and fails if the range is empty.
+func VrfKeyFromSeedPruned(seed [32]byte, first, last uint32) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
-		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(start), C.uint32_t(end), &handle)
+		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(first), C.uint32_t(last), &handle)
 	}); err != nil {
 		return nil, err
 	}
@@ -431,7 +433,7 @@ func VrfKeyFromSeedPruned(seed [32]byte, start, end uint32) (*VrfKey, error) {
 
 // VrfKeyFromCacheBytes rebuilds a key from its seed, its root and a cache from CacheBytes, without
 // hashing the range. It fails if the cache is malformed or does not lead to root.
-func VrfKeyFromCacheBytes(seed, root [32]byte, cache []byte) (*VrfKey, error) {
+func VrfKeyFromCacheBytes(seed [32]byte, root [36]byte, cache []byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
 		return C.lpq_vrf_key_from_cache_bytes(arrayPointer(&seed), C.size_t(len(seed)), arrayPointer(&root), C.size_t(len(root)), bytesPointer(cache), C.size_t(len(cache)), &handle)
@@ -453,9 +455,9 @@ func (key *VrfKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// Root returns the root, which the validator registers.
-func (key *VrfKey) Root() ([32]byte, error) {
-	var root [32]byte
+// Root returns the 36-byte root of the key's tree.
+func (key *VrfKey) Root() ([36]byte, error) {
+	var root [36]byte
 	handle, release, err := key.state.acquire("VRF key")
 	if err != nil {
 		return root, err
@@ -489,9 +491,8 @@ func (key *VrfKey) Close() {
 	C.lpq_vrf_key_destroy(key.state.take())
 }
 
-// VrfVerify returns nil if proof opens slot under root, as is_valid_vrf_proof in the consensus
-// specifications.
-func VrfVerify(root [32]byte, slot uint64, proof VrfProof) error {
+// VrfVerify returns nil if proof opens slot under root.
+func VrfVerify(root [36]byte, slot uint64, proof VrfProof) error {
 	return call(func() C.int32_t {
 		return C.lpq_vrf_verify(
 			arrayPointer(&root), C.size_t(len(root)),

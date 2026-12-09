@@ -5,10 +5,10 @@
 //! starts at byte `40 + n k`.
 //!
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key and per
-//! FORS tree, `A` of type `WOTS_PRF` or `FORS_PRF`; the key derivation's call has type `KEYS`. Distinct Keccak-256
-//! calls of one key have distinct addresses, and with `P` first, distinct inputs. The encoding's input has a type of
-//! its own; `PRF_msg`'s input (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (`R | P | root | FRAME |
-//! M`, 132 and 133 bytes) have lengths no `Th` input has.
+//! FORS tree, `A` of type `WOTS_PRF` or `FORS_PRF`; the key derivation's call has type `KEYS`, `KEYS_PREFIX` for `P`.
+//! Distinct Keccak-256 calls of one key differ: in the address after `P`, or, a key's encoding attempts sharing one, in
+//! the counter. The encoding's input has a type of its own; `PRF_msg`'s input (`SK.prf | P | FRAME | M`, 128 bytes) and
+//! the message digest's (`R | P | root | FRAME | M`, 132 and 133 bytes) have lengths no `Th` input has.
 
 use keccak256::Hasher;
 pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests};
@@ -29,10 +29,10 @@ pub const ADRS_ENCODING: u8 = 7;
 pub use keccak256::ADRS_KEYS;
 
 /// `b`: the height of the top tree a key keeps, all of it.
-pub const KEPT_HEIGHT: u8 = LAYER_HEIGHTS[LAYERS - 1] as u8;
+pub(crate) const KEPT_HEIGHT: u8 = LAYER_HEIGHTS[LAYERS - 1] as u8;
 
 /// The key derivation's first `n` bytes, where `P` sits in [`th`]: the scheme's name, zeros, then [`KEPT_HEIGHT`].
-pub const KEYS_PREFIX: [u8; N] = {
+pub(crate) const KEYS_PREFIX: [u8; N] = {
     let mut out = [0; N];
     let mut k = 0;
     while k < SEED_TAG.len() {
@@ -93,4 +93,13 @@ pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) 
     out[..32].copy_from_slice(&first);
     out[32..].copy_from_slice(&second[..DIGEST_BYTES - 32]);
     out
+}
+
+/// `H_msg`'s two calls whole, `Keccak-256(X)` and `Keccak-256(X | 0x01)`: [`message_digest`] is their first
+/// [`DIGEST_BYTES`].
+#[cfg(feature = "std")]
+pub fn message_digest_calls(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> [keccak256::Hash; 2] {
+    let mut hasher = Hasher::new();
+    hasher.update(&digest_input(r, pk_seed, root, m));
+    [hasher.finalize(), hasher.update(&[1]).finalize()]
 }

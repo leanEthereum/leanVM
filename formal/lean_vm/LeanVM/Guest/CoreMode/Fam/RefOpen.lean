@@ -103,14 +103,17 @@ def ValidTOfValid : Prop :=
 /-- **A `KECCAK` atom exact on a reader with a table of chain states**: the state it continues is the one its
 token word names (`Reader.TokenOf`), zero for one not linked; its output words are Keccak-f[1600] of its input
 (`keccakInput`: its message cells, those its flags skip zero, `imm` added, the state continued and a hinted
-value); under `more` its token word names its output. `True` for other atoms. -/
+value); a stream write's cell `0` has a zero low limb; under `more` its token word names its output. `True` for
+other atoms. -/
 def KeccakExact (rd : Reader) (σ : Val) : Atom → Prop
   | .keccak msgs tok outs imm flags =>
-    ∃ (prev : KeccakState) (v : Vector UInt8 18) (input : KeccakState), (if flags.linked then rd.TokenOf (σ tok) prev else prev = zeroState) ∧
+    ∃ (prev : KeccakState) (v : Vector UInt8 18) (input : KeccakState),
+      (if flags.linked then rd.TokenOf (σ tok) prev else prev = zeroState) ∧
       keccakInput flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) prev v.toList = some input ∧
       let O := keccakF1600 input
       (match flags.sw with
-        | some c => streamWindow c ((outs.map σ).getD 0 0) ((outs.map σ).getD 1 0) = outputValue O
+        | some c => (cellsOf flags (msgs.map σ) 0).limb 0 = 0 ∧
+          streamWindow c ((outs.map σ).getD 0 0) ((outs.map σ).getD 1 0) = outputValue O
         | none => (flags.w0 = true → (outs.map σ).getD 0 0 = firstOutputCell O) ∧
           (flags.w1 = true → (outs.map σ).getD 1 0 = secondOutputCell flags.trunc O)) ∧
       (flags.more = true → rd.TokenOf ((outs.map σ).getD 2 0) O)

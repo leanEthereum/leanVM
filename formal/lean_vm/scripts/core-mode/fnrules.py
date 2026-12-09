@@ -233,11 +233,10 @@ def fn_ids(names):
 
 def guest_const(name):
     """The guest's constant `name` (`guest_const%`)."""
-    t = open(CONSTS, encoding='utf-8').read()
-    m = re.search(r'def const_%s : Nat := (\d+)' % name, t)
-    if m is None:
-        raise SystemExit('fnrules: the guest has no constant %s' % name)
-    return int(m.group(1))
+    if os.path.join(HERE, '..') not in sys.path:
+        sys.path.append(os.path.join(HERE, '..'))
+    import coredata
+    return coredata.const(name)
 
 
 def guest_arr(name):

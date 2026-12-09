@@ -203,10 +203,13 @@ def _root_.LeanVM.Guest.Core.Hint.heapAddrs (σ : Val) : Hint → List K
   | .log2Ceil b _ _ _ => b.heapAddrs σ
   | _ => []
 
-/-- The memory words an event reads but as a token load: its equations, a hint's words. -/
+/-- The memory words an event reads but as a token load or a temporary: its equations, a hint's words; a range
+check's and a touch's words are their temporaries'. -/
 def Ev.plainAddrs (tk : V → Bool) (σ : Val) : Ev → List K
   | .atom (.load d p off) => if tk d = true then [] else [ldAddr σ p off]
   | .atom (.hint h) => h.heapAddrs σ
+  | .atom (.rangeCheck ..) => []
+  | .atom (.touch ..) => []
   | .atom a => (atomEqns σ a).map Prod.fst
   | _ => []
 
@@ -502,11 +505,14 @@ def evDefs (tk : V → Bool) (D : List V) : Ev → List V
   | .call _ _ rets => rets.filter tk
   | _ => []
 
-/-- **An atom typed by its token values**, those `D` defined before it: a `more` output not defined before, a copy
-keeping the kind and of a defined token to one not defined, a load's pointer no token,
-    any other atom naming no token. -/
+/-- **An atom typed by its token values**, those `D` defined before it: a `more` output a token not defined
+before, a linked token a token, every other token a `KECCAK` names defined before, a copy keeping the kind and of a
+defined token to one not defined, a load's pointer no token, any other atom naming no token. -/
 def AtomTyped (tk : V → Bool) (D : List V) : Atom → Prop
-  | .keccak _ _ outs _ fl => fl.more = true ∧ tk (outs.getD 2 default) = true → outs.getD 2 default ∉ D
+  | .keccak msgs tok outs _ fl => (fl.more = true → tk (outs.getD 2 default) = true) ∧
+      (fl.linked = true → tk tok = true) ∧
+      (∀ v ∈ msgs ++ tok :: outs, tk v = true → v ∈ D ∨ (fl.more = true ∧ v = outs.getD 2 default)) ∧
+      (fl.more = true ∧ tk (outs.getD 2 default) = true → outs.getD 2 default ∉ D)
   | .copy d x => tk d = tk x ∧ (tk d = true → x ∈ D ∧ d ∉ D)
   | .load _ p _ => tk p = false
   | a => ∀ v ∈ atomUses a ++ atomTmps a, tk v = false
@@ -593,7 +599,7 @@ theorem step_agree {s : RSt} {D : List V} {e : Ev} (ht : EvTyped P tk tr f D e) 
           simp only [evStep, atomStep]
           split
           · rename_i hc
-            exact setV_ne fun (e : v = _) => (show (outs.getD 2 default) ∉ D from ht hc) (e ▸ hv)
+            exact setV_ne fun (e : v = _) => (show (outs.getD 2 default) ∉ D from ht.2.2.2 hc) (e ▸ hv)
           · rfl
       | copy d x =>
           simp only [evStep, atomStep]
@@ -896,12 +902,36 @@ theorem mem_plainAddrsKids {A : K} : ∀ {ks : List Tree} {k : Tree}, k ∈ ks �
       · exact List.mem_append_left _ hA
       · exact List.mem_append_right _ (mem_plainAddrsKids h hA)
 
+/-- An event holds, a temporary's atom (a range check, a touch) on `rdT`, every other on `rd`. -/
+def Ev.HoldsT (rd rdT : Reader) (σ : Val) : Ev → Prop
+  | .atom a => if atomTmps a = [] then a.Holds rd σ else a.Holds rdT σ
+  | e => e.Holds rd σ
+
+mutual
+/-- **A tree valid but at its temporaries' reads**, which hold on `rdT`. -/
+def Tree.ValidT (P : Core.Program) (rd rdT : Reader) : Tree → List E → List E → Prop
+  | .node f σ _ kids, args, rets => ∃ fn, P.find? f = some fn ∧ fn.params.map σ = args ∧
+      ∃ es vs, walk σ fn.body = .ret es vs ∧ vs.map σ = rets ∧ (∀ e ∈ es, e.HoldsT rd rdT σ) ∧
+        Tree.KidsValidT P rd rdT σ (calls es) kids
+  | .phantom .., _, _ => False
+
+/-- `Tree.ValidT` of the callees of the frames set up. -/
+def Tree.KidsValidT (P : Core.Program) (rd rdT : Reader) (σ : Val) : List Call → List Tree → Prop
+  | [], [] => True
+  | c :: cs, k :: ks => k.name = c.f ∧
+      (if c.taken then k.ValidT P rd rdT (c.args.map σ) (c.rets.map σ)
+        else (∃ f σ', k = .phantom f σ') ∧ Phantom P k (c.args.map σ)) ∧
+      Tree.KidsValidT P rd rdT σ cs ks
+  | _, _ => False
+end
+
 variable (P tk tr W) in
-/-- **What the pass gives a valid tree**: from arguments' creators `pc`, if the heap's token cells it leaves are
-`Hf`'s and it reads no token cell of `Hf` but by token loads, the re-tokened tree is valid on the re-tokened
-reader, its arguments and returns re-chosen by their kinds. -/
+/-- **What the pass gives a valid tree**, valid but at its temporaries' reads, which hold on the re-tokened reader:
+from arguments' creators `pc`, if the heap's token cells it leaves are `Hf`'s and it reads no token cell of `Hf` but
+by token loads and temporaries, the re-tokened tree is valid on the re-tokened reader, its arguments and returns
+re-chosen by their kinds. -/
 def FlowValid (rd0 : Reader) (Hf : K → Option ℕ) (t : Tree) : Prop :=
-  ∀ args rets pc n H, t.Valid P rd0 args rets → pc.length = args.length →
+  ∀ args rets pc n H, t.ValidT P rd0 (retokRd W Hf rd0) args rets → pc.length = args.length →
     (t.flow P tk pc n H).ok → HLe (t.flow P tk pc n H).H Hf → (∀ A ∈ t.plainAddrs P tk, Hf A = none) →
     ((t.flow P tk pc n H).t.toTree tk W).Valid P (retokRd W Hf rd0)
       (mixW W ((((P.find? t.name).map Fn.params).getD []).map (tk t.name)) pc args)
@@ -932,9 +962,9 @@ theorem atom_holds_plain {a : Atom} {ci : V → ℕ} (hu : ∀ v ∈ atomUses a 
     ⟨rfl, rfl, rfl⟩ a hh fun q h => retokRd_none (hq q h)
   exact (atom_holds_congr a fun v hv => tokVal_of_false (hu v hv)).mpr h1
 
-/-- **An atom of a typed path holds on the re-tokened reader.** -/
+/-- **An atom of a typed path without temporaries holds on the re-tokened reader.** -/
 theorem atom_holds_retok (hfree : rd0.free = true) {s : RSt} {D : List V} {a : Atom} {mF : V → Option ℕ}
-    (ht : AtomTyped (tk f) D a) (hD : DefsAs (tk f) s.m D) (hh : a.Holds rd0 σ)
+    (hnt : atomTmps a = []) (ht : AtomTyped (tk f) D a) (hD : DefsAs (tk f) s.m D) (hh : a.Holds rd0 σ)
     (hag : ∀ v ∈ D, mF v = s.m v)
     (hag1 : ∀ v ∈ D ++ evDefs (tk f) D (.atom a), mF v = (atomStep tk f σ s a).m v)
     (hok : (atomStep tk f σ s a).ok) (hH : HLe (atomStep tk f σ s a).H Hf)
@@ -987,6 +1017,8 @@ theorem atom_holds_retok (hfree : rd0.free = true) {s : RSt} {D : List V} {a : A
         subst h
         simp [Ev.plainAddrs, hd', ldAddr]
   | hint h => trivial
+  | rangeCheck _ _ _ _ _ => simp [atomTmps] at hnt
+  | touch _ _ => simp [atomTmps] at hnt
   | _ => exact atom_holds_plain ht (fun q h => hpl q.1 (List.mem_map_of_mem (f := Prod.fst) h)) hh
 
 
@@ -1007,12 +1039,21 @@ theorem calls_call {g : FnId} {args rets : List V} {es : List Ev} :
 theorem calls_skip {g : FnId} {args : List V} {es : List Ev} :
     calls (.skip g args :: es) = ⟨g, args, [], false⟩ :: calls es := rfl
 
+/-- An atom with temporaries (a range check, a touch) names no token. -/
+theorem tmps_typed {D : List V} {a : Atom} (ht : AtomTyped (tk f) D a) (hnt : ¬ atomTmps a = []) :
+    ∀ v ∈ atomUses a ++ atomTmps a, tk f v = false := by
+  cases a with
+  | keccak => simp [atomTmps] at hnt
+  | copy => simp [atomTmps] at hnt
+  | load => simp [atomTmps] at hnt
+  | _ => exact ht
+
 /-- **A node's typed path holds on the re-tokened reader**, and its callees' re-tokened trees are valid. -/
 theorem evs_valid (hTT : TokTyped P tk tr) (hfree : rd0.free = true) {mF : V → Option ℕ} :
     ∀ (es : List Ev) (s : RSt) (D : List V) (ks : List Tree) (vs : List V),
     PathTyped P tk tr f D es vs → DefsAs (tk f) s.m D → (evsRun tk f σ s es).1.m = mF →
-    s.ks = Tree.flowKids P tk ks → Tree.KidsValid P rd0 σ (calls es) ks →
-    (∀ e ∈ es, e.Holds rd0 σ) → (evsRun tk f σ s es).1.ok → HLe (evsRun tk f σ s es).1.H Hf →
+    s.ks = Tree.flowKids P tk ks → Tree.KidsValidT P rd0 (retokRd W Hf rd0) σ (calls es) ks →
+    (∀ e ∈ es, e.HoldsT rd0 (retokRd W Hf rd0) σ) → (evsRun tk f σ s es).1.ok → HLe (evsRun tk f σ s es).1.H Hf →
     (∀ e ∈ es, ∀ A ∈ e.plainAddrs (tk f) σ, Hf A = none) →
     (∀ k ∈ ks, FlowValid P tk W tr rd0 Hf k) → (∀ k ∈ ks, ∀ A ∈ k.plainAddrs P tk, Hf A = none) →
     (∀ e ∈ es, e.Holds (retokRd W Hf rd0) (tokVal tk W f σ (crOf mF))) ∧
@@ -1034,7 +1075,7 @@ theorem evs_valid (hTT : TokTyped P tk tr) (hfree : rd0.free = true) {mF : V →
       have hm1 := run_mono (step_ks_mono (e := e) (σ := σ) (f := f) hmono) hok
       have hst := step_mono (e := e) (σ := σ) (f := f) hmono hm1.1
       have hH1 : HLe (evStep tk f σ s e).1.H Hf := hm1.2.trans hH
-      have hes' : ∀ e' ∈ es, e'.Holds rd0 σ := fun e' h => hes e' (List.mem_cons_of_mem _ h)
+      have hes' : ∀ e' ∈ es, e'.HoldsT rd0 (retokRd W Hf rd0) σ := fun e' h => hes e' (List.mem_cons_of_mem _ h)
       have hpl' : ∀ e' ∈ es, ∀ A ∈ e'.plainAddrs (tk f) σ, Hf A = none := fun e' h => hpl e' (List.mem_cons_of_mem _ h)
       rw [evsRun]
       cases e with
@@ -1044,8 +1085,13 @@ theorem evs_valid (hTT : TokTyped P tk tr) (hfree : rd0.free = true) {mF : V →
             hfv hkpl
           refine ⟨fun e' h => ?_, by rw [calls_atom]; simpa only [evStep, List.nil_append] using ih.2.1, ih.2.2⟩
           rcases List.mem_cons.mp h with rfl | h
-          · exact atom_holds_retok hfree ht.1 hD (hes _ List.mem_cons_self) hag hag1 hm1.1 hH1
-              (hpl _ List.mem_cons_self)
+          · have he := hes _ List.mem_cons_self
+            simp only [Ev.HoldsT] at he
+            by_cases hnt : atomTmps a = []
+            · simp only [hnt, ↓reduceIte] at he
+              exact atom_holds_retok hfree hnt ht.1 hD he hag hag1 hm1.1 hH1 (hpl _ List.mem_cons_self)
+            · simp only [hnt, ↓reduceIte] at he
+              exact (atom_holds_congr a fun v hv => tokVal_of_false (tmps_typed ht.1 hnt v hv)).mpr he
           · exact ih.1 e' h
       | inK c =>
           have ih := evs_valid hTT hfree es (evStep tk f σ s (.inK c)).1 _ ks vs ht.2 (step_defsAs ht.1 hD) hmF hks
@@ -1062,7 +1108,7 @@ theorem evs_valid (hTT : TokTyped P tk tr) (hfree : rd0.free = true) {mF : V →
           | nil => exact hk.elim
           | cons k ks =>
               obtain ⟨hn, hc, hk'⟩ := hk
-              have hkv : k.Valid P rd0 (args.map σ) (rets.map σ) := hc
+              have hkv : k.ValidT P rd0 (retokRd W Hf rd0) (args.map σ) (rets.map σ) := hc
               rw [flowKids_cons] at hks
               have e1 : (evStep tk f σ s (.call g args rets)) =
                   (⟨setVs s.m rets (k.flow P tk (args.map (crOf s.m)) s.n s.H).rc,
@@ -1210,9 +1256,9 @@ theorem flow_valid (hTT : TokTyped P tk tr) (hfree : rd0.free = true) : ∀ t, F
     exact hv.elim
 
 /-- **The re-tokened tree is valid** on the re-tokened reader, on a typed program, a free reader and a tree whose
-heap's token cells agree. -/
+heap's token cells agree, valid but at its temporaries' reads, which hold on the re-tokened reader. -/
 theorem valid_retok (hTT : TokTyped P tk tr) {rd : Reader} (hfree : rd.free = true) {t : Tree}
-    (hv : t.Valid P rd [] []) (hok : t.TokHeapOk P tk) :
+    (hv : t.ValidT P rd (retokRd W (t.retokOut P tk).H rd) [] []) (hok : t.TokHeapOk P tk) :
     (t.retok P tk W).Valid P (retokRd W (t.retokOut P tk).H rd) [] [] := by
   have h := (flow_valid (W := W) (Hf := (t.retokOut P tk).H) hTT hfree t [] [] [] 0 (fun _ => none) hv rfl hok.1
     (HLe.refl _) hok.2).1

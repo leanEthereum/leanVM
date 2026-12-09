@@ -9,12 +9,12 @@ public import NativeRustcX64.XmssVerify.Fold.Head
 /-!
 # A level's hash and its end (x86-64)
 
-From `b55` (`AtHead`): the hasher at `1952` updated with `P` (`b55`), the node's address (`b56`)
-and the children (`b57`), and finalized to `200` (`b58`): the hash of `P | A | children` there at
-`b59` (`hash`, to `AtTest`). Each block only sets a call's arguments, then calls (`hashCall`); a
+From `b54` (`AtHead`): the hasher at `1952` updated with `P` (`b54`), the node's address (`b55`)
+and the children (`b56`), and finalized to `200` (`b57`): the hash of `P | A | children` there at
+`b58` (`hash`, to `AtTest`). Each block only sets a call's arguments, then calls (`hashCall`); a
 call changing scratch keeps the frame, what the fold keeps and the level's registers
-(`base_of_call`). `b59` puts the node, the hash's first 18 bytes, in its places and loops back to
-`b54` for the next level, or on to `b60` after the last (`tail`).
+(`base_of_call`). `b58` puts the node, the hash's first 18 bytes, in its places and loops back to
+`b53` for the next level, or on to `b59` after the last (`tail`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Fold
@@ -24,12 +24,12 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 
 @[expose] public section
 
-/-- **At the loop's end `b59`**: the hash of the node's input from `cur` at `200`. -/
+/-- **At the loop's end `b58`**: the hash of the node's input from `cur` at `200`. -/
 def AtTest (r : Run) (z : Nat) (cur : List UInt8) (m : MachineData) : Prop :=
   z < 32 ∧ cur.length = 18 ∧ r.Frame m ∧ Kept r m ∧ Regs r z m ∧
     BytesAt m.dmem (r.off 200) (Keccak.hashBytes (r.pp ++ r.nodeAdrs z ++ r.children cur z))
 
-/-- **At the comparison `b60`**: the node `node` in its places. -/
+/-- **At the comparison `b59`**: the node `node` in its places. -/
 def AtCmp (r : Run) (node : List UInt8) (m : MachineData) : Prop :=
   node.length = 18 ∧ r.Frame m ∧ r.Inputs m ∧ Holds r m nodeLocs node 0
 
@@ -110,16 +110,16 @@ theorem hashCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
   obtain ⟨hP, k⟩ := h st.data hm hc hK1 g1 keep
   exact call_then hpc hspec hP fun st' hpc' hsp hq ↦ pc_at hpc' (k st'.data hsp hq)
 
-/-- **`b55` to `b58`**: the node's hash, from `b55` to the loop's end `b59`. -/
+/-- **`b54` to `b57`**: the node's hash, from `b54` to the loop's end `b58`. -/
 theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur : List UInt8}
     {m : MachineData} (h : AtHead r z cur m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b59Offset ∧ AtTest r z cur st.data)
-      ⟨m, r.pc b55Offset⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b58Offset ∧ AtTest r z cur st.data)
+      ⟨m, r.pc b54Offset⟩ := by
   obtain ⟨hz, hcl, hF, hK, g, hA0, hadr, hch⟩ := h
   have hlA := length_nodeAdrs r z
   have hlC := length_children r hz hcl
-  -- `b55`: the hasher absorbs `P`
-  refine hashCall hp hpre b55_in_code b55_next run_b55 rfl hF hK g hc.update
+  -- `b54`: the hasher absorbs `P`
+  refine hashCall hp hpre b54_in_code b54_next run_b54 rfl hF hK g hc.update
     fun m₁ hm hc₁ hK₁ g₁ k₁ ↦ ?_
   have r0 : Run.RegIs m₁ .rdi (r.off 1952) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₁ .rsi (r.off 74) := regIs_ptr hm rfl
@@ -136,8 +136,8 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
       BytesAt m₂.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_of_call hpre hc₁ (by decide) (by decide) hout (by omega) (by omega)
       (k₁ (by omega) hb)
-  -- `b56`: the hasher absorbs the node's address
-  refine hashCall hp hpre b56_in_code b56_next run_b56 rfl hF₂ hK₂ g₂ hc.update
+  -- `b55`: the hasher absorbs the node's address
+  refine hashCall hp hpre b55_in_code b55_next run_b55 rfl hF₂ hK₂ g₂ hc.update
     fun m₃ hm hc₃ hK₃ g₃ k₃ ↦ ?_
   have r0 : Run.RegIs m₃ .rdi (r.off 1952) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₃ .rsi (r.off 1880) := regIs_ptr hm rfl
@@ -153,8 +153,8 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
       BytesAt m₄.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_of_call hpre hc₃ (by decide) (by decide) hout (by omega) (by omega)
       (k₃ (by omega) hb)
-  -- `b57`: the hasher absorbs the children
-  refine hashCall hp hpre b57_in_code b57_next run_b57 rfl hF₄ hK₄ g₄ hc.update
+  -- `b56`: the hasher absorbs the children
+  refine hashCall hp hpre b56_in_code b56_next run_b56 rfl hF₄ hK₄ g₄ hc.update
     fun m₅ hm hc₅ hK₅ g₅ k₅ ↦ ?_
   have r0 : Run.RegIs m₅ .rdi (r.off 1952) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₅ .rsi (r.off 1648) := regIs_ptr hm rfl
@@ -166,8 +166,8 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
   obtain ⟨hF₆, hK₆, g₆⟩ := base_of_call hpre hc₅ hK₅ g₅ hS hsp (by decide) (by decide) hout
   have hA₆ := hasherAt_of_update hpre hF₆ (by decide) hA₅ hch₅ hlC hup
-  -- `b58`: the hasher finalized to `200`
-  refine hashCall hp hpre b58_in_code b58_next run_b58 rfl hF₆ hK₆ g₆ hc.finalize
+  -- `b57`: the hasher finalized to `200`
+  refine hashCall hp hpre b57_in_code b57_next run_b57 rfl hF₆ hK₆ g₆ hc.finalize
     fun m₇ hm hc₇ hK₇ g₇ k₇ ↦ ?_
   have r0 : Run.RegIs m₇ .rdi (r.off 200) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₇ .rsi (r.off 1952) := regIs_ptr hm rfl
@@ -180,7 +180,7 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   exact .done _ ⟨rfl, hz, hcl, hF₈, hK₈, g₈, hfin⟩
 
 omit [Host] in
-/-- `b59`'s test: another level unless `z + 1 = 32`. -/
+/-- `b58`'s test: another level unless `z + 1 = 32`. -/
 theorem eval_loop [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat}
     (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 (z + 1))) :
     (SBool.not (.cmp .eq .W64 (.reg .r12) (.lit 32))).eval (r.env m vars ret) =
@@ -192,19 +192,19 @@ theorem eval_loop [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : B
   simp
   omega
 
-/-- **`b59`**: the new node in its places, R13 the path's next node; back to `b54` for the next
-level, or on to `b60` after the last. -/
+/-- **`b58`**: the new node in its places, R13 the path's next node; back to `b53` for the next
+level, or on to `b59` after the last. -/
 theorem tail (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {cur : List UInt8} {m : MachineData}
     (h : AtTest r z cur m) :
     Eventually (step1 Host.exe) (fun st ↦
-      (z + 1 < 32 ∧ st.pc = r.pc b54Offset ∧ AtLevel r (z + 1) (r.foldStep cur z) st.data) ∨
-        (z + 1 = 32 ∧ st.pc = r.pc b60Offset ∧ AtCmp r (r.foldStep cur z) st.data))
-      ⟨m, r.pc b59Offset⟩ := by
+      (z + 1 < 32 ∧ st.pc = r.pc b53Offset ∧ AtLevel r (z + 1) (r.foldStep cur z) st.data) ∨
+        (z + 1 = 32 ∧ st.pc = r.pc b59Offset ∧ AtCmp r (r.foldStep cur z) st.data))
+      ⟨m, r.pc b58Offset⟩ := by
   obtain ⟨hz, hcl, hF, hK, g, hout⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm0 : Match (r.env m (fun _ ↦ 0) 0) plainS m :=
     r.match_frame hpre hF trivial trivial trivial trivial
-  refine blk r hp b59_in_code (List.cons_ne_nil _ _) run_b59 hwf (fun _ h ↦ nomatch h) hm0
+  refine blk r hp b58_in_code (List.cons_ne_nil _ _) run_b58 hwf (fun _ h ↦ nomatch h) hm0
     fun st hm hpc ↦ ?_
   have hF' := Run.Frame.of_match r hpre hF hm hwf rfl (by decide)
   have hK' := kept_block hpre hm hwf hK (by decide)
@@ -227,9 +227,9 @@ theorem tail (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {cur : List UInt8} 
   rw [eval_loop hz g.2.1] at hpc'
   by_cases hz1 : z + 1 = 32
   · simp only [hz1, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc'
-    exact .done _ (Or.inr ⟨hz1, hpc'.trans (by rw [b59_next]), hl, hF', hK'.1, hH⟩)
+    exact .done _ (Or.inr ⟨hz1, hpc'.trans (by rw [b58_next]), hl, hF', hK'.1, hH⟩)
   · simp only [hz1, decide_false, Bool.not_false, ↓reduceIte] at hpc'
-    exact .done _ (Or.inl ⟨by omega, hpc'.trans (labelAt r hp b54_in_code rfl), by omega, hl, hF',
+    exact .done _ (Or.inl ⟨by omega, hpc'.trans (labelAt r hp b53_in_code rfl), by omega, hl, hF',
       hK', g1, hr13, hH⟩)
 
 end

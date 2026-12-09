@@ -125,11 +125,12 @@ def _relevant(rec):
                 p.endswith('.pyc') or 'site-packages' in p or '/lib/python' in p)
 
 
-# What guest-cert writes into `Pack/` after its own files, while the core route's generators run (regen-guest.sh's
-# part `cert_run`): the verified emitter's modules (`scripts/emit/packs.py`). No computation reads them, nor the core
-# IR's parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
-# would make every one stale.
-LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$')
+# What the regeneration writes while the core route's generators run (regen-guest.sh's parts): what guest-cert writes
+# into `Pack/` after its own files (`cert_run`), the verified emitter's modules (`scripts/emit/packs.py`), and the
+# decoders' `KECCAK` positions (`decoder_pcs`, `scripts/decoder-pcs`). No computation reads them, nor the core IR's
+# parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
+# would make every result stale, and every computation of a process that read them before would run again at each call.
+LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$|/Guest/Data/DecoderPcs(\.lean|W(/\w+\.lean)?)$')
 
 
 def _fixed():

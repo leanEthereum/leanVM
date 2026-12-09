@@ -312,11 +312,18 @@ theorem vt_chainData (h : H.Ok) (hs : VtShape H) {k : ℕ} (hk : k < 3)
   chainData_msg (d := ⟨H.vtS k, []⟩) (vtChains_blocks k hk) fun j hj ↦ by
     rw [hm]; exact vt_permCD h hs hk hj
 
-/-- **`verify_tables`' chains write their data words** on its honest valuation, from the states `H.vtS`: the
-one its token parameter names, the one the last `opening_tail_round` returns, the one the table sumcheck's last
-round record holds. -/
-theorem vt_chainsData (h : H.Ok) (hs : VtShape H) (hB : MemL rd (bufL o H.sizes (H.ownW B)))
-    (hL : MemL rd (H.linL B)) : ChainsData σh H.vtS vtChains := by
+/-- **What the honest valuation gives `verify_tables`' decoration**: each chain's scalars are its message
+(`vtMsg`), its round records at `zc_rounds` hold the table sumcheck's honest records, its last round record is at
+`zc_rounds·g^(3n)`, the stream holds the framework words, the share's words and `ξ`'s nonce. -/
+theorem vt_kvals (h : H.Ok) (hs : VtShape H) (hB : MemL rd (bufL o H.sizes (H.ownW B)))
+    (hL : MemL rd (H.linL B)) :
+    (∀ k < 3, (vtChains.getD k []).flatMap (·.pend σh) = H.vtMsg k) ∧
+      σh (.n (val% «verify_tables» "zc_rounds")) = vtW H (B.at o) (val% «verify_tables» "zc_rounds") ∧
+      σh (.n (val% «verify_tables» "zc_last")) =
+        vtW H (B.at o) (val% «verify_tables» "zc_rounds") * gen ^ (3 * H.n) ∧
+      ReadsAt rd (vtW H (B.at o) (val% «verify_tables» "zc_rounds"))
+        (zcRoundsW (fun _ ↦ 0) H.Sz H.target (vtCurZ B) H.xsR H.n) ∧
+      ReadsAt rd (ofK (addressOfIndex B.cur)) (H.xs4 ++ H.bcW ++ [H.nc]) := by
   have hl : (H.args B).length = 18 := rfl
   have hm : MemLay rd (H.linL (B.at o) ++ H.ownL (B.at o)) := fun q hq ↦
     (List.mem_append.mp hq).elim (hL q) (hB q)
@@ -436,11 +443,11 @@ theorem vt_chainsData (h : H.Ok) (hs : VtShape H) (hB : MemL rd (bufL o H.sizes 
     simp only [GoodS, fixNe, Good] at g
     rw [g]
     exact (vtF_evRead (rd := rd) (w := vtW H (B.at o)) hl hevC (by rw [hsl]) hk).2
-  -- the chains
-  intro k hk
-  rw [vtChains_length] at hk
-  rw [← List.getD_eq_getElem _ [] (by rw [vtChains_length]; exact hk)]
-  refine vt_chainData h hs hk ?_
+  -- the chains' messages
+  have mPre' : ReadsAt rd c (H.xs4 ++ H.bcW ++ [H.nc]) :=
+    tbReadsAt_append.mpr ⟨tbReadsAt_append.mpr ⟨mX4, by rw [h.hx4]; exact mBc⟩, by
+      simpa [h.hx4, h.hbcW] using mNc⟩
+  refine ⟨fun k hk => ?_, zR, hlast, oR, mPre'⟩
   rw [flatMap_pend]
   interval_cases k
   · rw [vtChain0_cells]
@@ -458,6 +465,16 @@ theorem vt_chainsData (h : H.Ok) (hs : VtShape H) (hB : MemL rd (bufL o H.sizes 
       List.getD_eq_getElem _ _ (by rw [hsl]; exact h1)]
     rfl
 
+
+/-- **`verify_tables`' chains write their data words** on its honest valuation, from the states `H.vtS`: the
+one its token parameter names, the one the last `opening_tail_round` returns, the one the table sumcheck's last
+round record holds. -/
+theorem vt_chainsData (h : H.Ok) (hs : VtShape H) (hB : MemL rd (bufL o H.sizes (H.ownW B)))
+    (hL : MemL rd (H.linL B)) : ChainsData σh H.vtS vtChains := by
+  intro k hk
+  rw [vtChains_length] at hk
+  rw [← List.getD_eq_getElem _ [] (by rw [vtChains_length]; exact hk)]
+  exact vt_chainData h hs hk ((vt_kvals h hs hB hL).1 k hk)
 end
 
 end

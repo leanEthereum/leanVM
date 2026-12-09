@@ -35,12 +35,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / 'emit'))
 import genfiles  # noqa: E402
+from genfiles import PART, chunks  # noqa: E402
 import emit as E  # noqa: E402
 import gen as G  # noqa: E402
 
 OUT = 'LeanVM/Guest/Data/DecoderPcs.lean'
 WDIR = 'LeanVM/Guest/Data/DecoderPcsW'
-PART = 512  # entries per part of a long list literal: a longer one exceeds the elaborator's recursion depth
 WIN = 12000  # a window's statement nodes, at most: its kernel check's cost is about linear in them
 CHUNK = 2048  # a compiled function's chunk (`chunkSize`)
 
@@ -265,21 +265,6 @@ def sphincs(prog):
               ('spChainArms', ca, 'The arms of a layer\'s digit group.'),
               ('spChainBase', chain, 'A layer\'s first chain\'s entry.')]
     return T.array(size), consts
-
-
-def chunks(xs, n):
-    return [xs[i:i + n] for i in range(0, len(xs), n)]
-
-
-def nat_array(name, doc, xs):
-    def lit(ys):
-        return '[\n    ' + ',\n    '.join(', '.join(str(x) for x in c) for c in chunks(ys, 16)) + ']'
-    parts = chunks(xs, PART)
-    head = ''.join(f'/-- Entries {i * PART} to {i * PART + len(p) - 1} of `{name}List`. -/\n'
-                   f'def {name}List{i} : List Nat := {lit(p)}\n\n' for i, p in enumerate(parts))
-    head += f'/-- {doc} -/\ndef {name}List : List Nat :=\n    ' + \
-        ' ++\n    '.join(f'{name}List{i}' for i in range(len(parts))) + '\n\n'
-    return head + f'/-- {doc} -/\nabbrev {name} : Array Nat := {name}List.toArray\n'
 
 
 def path_list(name, doc, ps):
@@ -549,8 +534,8 @@ namespace LeanVM.Guest.Data
 @[expose] public section
 
 {consts}
-{nat_array('xmssPcs', 'leanXMSS check\'s positions, by `Fast.xPcIdx`.', xs)}
-{nat_array('sphincsPcs', 'leanSPHINCS check\'s positions, by `Fast.spPcIdx`.', ss)}
+{genfiles.nat_array('xmssPcs', 'leanXMSS check\'s positions, by `Fast.xPcIdx`.', xs, 'Nat')}
+{genfiles.nat_array('sphincsPcs', 'leanSPHINCS check\'s positions, by `Fast.spPcIdx`.', ss, 'Nat')}
 {path_list('xmssPaths', 'leanXMSS check\'s `KECCAK` atoms `(f, t, a, i)` (`Located.AtomPath` in function `f`), entry by entry.', xp)}
 {path_list('sphincsPaths', 'leanSPHINCS check\'s `KECCAK` atoms `(f, t, a, i)`, entry by entry.', sp)}
 end

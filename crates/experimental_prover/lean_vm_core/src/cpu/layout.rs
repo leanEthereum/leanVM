@@ -42,21 +42,13 @@ pub enum KeccakLane {
     /// A column whose words ARE `q_keccak`'s slot `s`, so a claim on it is a claim on that
     /// slot: an input lane (slot = lane), or one of the columns riding the spare slots.
     Slot(usize),
-    /// Output word `w`, whose claim is the Keccak reduction's claim on the permutation's output.
-    Output(usize),
-    /// The previous row's word `p` (`verifier::keccak::PREV_WORDS`), whose claim the shift sumcheck takes to one on the
-    /// output.
-    Prev(usize),
-    /// Input word `v` (`verifier::keccak::input_words`), whose claim the shift sumcheck takes to the bit-level opening.
-    Input(usize),
-    /// The row index `g^row`, whose claim the verifier evaluates.
-    Index,
+    /// A column with no words in the commitment: an output, previous or input word, or the row index.
+    Virtual,
 }
 
 impl KeccakLane {
-    /// Whether the column has no words in the commitment: an output, previous or input word, or the index.
     pub fn is_virtual(self) -> bool {
-        !matches!(self, Self::Slot(_))
+        self == Self::Virtual
     }
 }
 
@@ -103,14 +95,11 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
         return Some(KeccakLane::Slot(crate::keccak::SLOTS + k));
     }
-    use tables::keccakt::{IDX, R0, V_IN, V_INW, V_OUT, V_PREV};
+    use tables::keccakt::{R0, V_IN, V_OUT};
     match local {
         _ if local < V_IN => None,
         _ if local < V_OUT => Some(KeccakLane::Slot(local - V_IN)),
-        _ if local < V_PREV => Some(KeccakLane::Output(local - V_OUT)),
-        _ if local < IDX => Some(KeccakLane::Prev(local - V_PREV)),
-        IDX => Some(KeccakLane::Index),
-        _ if (V_INW..R0).contains(&local) => Some(KeccakLane::Input(local - V_INW)),
+        _ if local < R0 => Some(KeccakLane::Virtual),
         _ => None,
     }
 }
@@ -123,7 +112,7 @@ fn offset_coords(base: usize, coords: Vec<Coord>) -> Vec<Coord> {
 fn offset_coord(base: usize, c: Coord) -> Coord {
     match c {
         Coord::Col(i) => Coord::Col(base + i),
-        Coord::GCol(i, k) => Coord::GCol(base + i, k),
+        Coord::Scaled(i, k) => Coord::Scaled(base + i, k),
         Coord::Prod(i, j, k) => Coord::Prod(base + i, base + j, k),
         Coord::Sum(cs) => Coord::Sum(offset_coords(base, cs)),
         other => other,
@@ -259,11 +248,9 @@ pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
     let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut count = Vec::new();
-    for (t, table) in tables::tables().iter().enumerate() {
-        let mut fb = tables::FlushBuilder::new();
-        table.flushes(&mut fb);
-        push.extend(std::iter::repeat_n((2 + t, 0), fb.push.len()));
-        pull.extend(std::iter::repeat_n((2 + t, 0), fb.pull.len()));
+    for (t, (table, [table_push, table_pull])) in tables::tables().iter().zip(tables::flushes()).enumerate() {
+        push.extend(std::iter::repeat_n((2 + t, 0), table_push.len()));
+        pull.extend(std::iter::repeat_n((2 + t, 0), table_pull.len()));
         count.extend(std::iter::repeat_n((2 + t, 0), table.count_columns().len()));
     }
     push.extend(pull);
@@ -340,21 +327,19 @@ pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; table
     push.push(bytecode_block(Const(one)));
     pull.push(bytecode_block(Col(BYTECODE_FINAL_COUNTERS)));
 
-    // Per-table blocks: each table declares its flushes and read-count columns in
-    // local indices; offset them to the table's global columns.
+    // Per-table blocks: the verifier's flushes and each table's read-count columns, in local indices, offset to the
+    // table's global columns.
     let sch = schema();
     let mut count_blocks: Vec<Block> = Vec::new();
-    for (t, table) in tables::tables().iter().enumerate() {
+    for (t, (table, [table_push, table_pull])) in tables::tables().iter().zip(tables::flushes()).enumerate() {
         let base = sch.base[t];
         let table_block = |coords: Vec<Coord>| Block {
             kappa: taus[t],
             rows: rows[t],
             coords: offset_coords(base, coords),
         };
-        let mut fb = FlushBuilder::new();
-        table.flushes(&mut fb);
-        push.extend(fb.push.into_iter().map(table_block));
-        pull.extend(fb.pull.into_iter().map(table_block));
+        push.extend(table_push.into_iter().map(table_block));
+        pull.extend(table_pull.into_iter().map(table_block));
         count_blocks.extend(table.count_columns().iter().map(|&c| table_block(vec![Col(c)])));
     }
 
