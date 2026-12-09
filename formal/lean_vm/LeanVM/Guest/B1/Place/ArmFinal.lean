@@ -402,7 +402,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- **`open_stacked` is complete placed at an optional words bound by its node**, from the body's honest data `H`,
 within each bound its levels' `level_queries` popping their honest entries, its valuation passing every callee the
-arguments `osArgsOk` asks and writing `H`'s permutations' data words (`PermD`). -/
+arguments `osArgsOk` asks and writing `H`'s permutations' data words (`PermD`), placed from some `fp` (`OsNodeAt`), its
+callees placed loading from the words their frames read (`armTsR`). -/
 theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     (hLS : level_residual_slow_completeAt_Spec)
     {μ r : ℕ} (hμ2 : μ ≤ 30) (hr1 : 1 ≤ r) (hr4 : r ≤ 4)
@@ -425,13 +426,15 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
         ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs,
           ofK (addressOfIndex sqE)])
         (OsOut μ w) (Bd.map fun Bk ↦ osBosAt fs Bk μ)
-        (FlatNodeT (openName μ) fn (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
-          (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex (r - 1)) ∧
-            WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ ∧
-            (∀ c' ∈ ((osBodyA (osCfgR (μ - minOpenLog) (r - 1))).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
-              osArgsOk (μ - minOpenLog) c'.f (c'.args.map σ)) ∧
-            ∀ x ∈ osSites (osCfgR (μ - minOpenLog) (r - 1)) H.A0 H.sp, PermD σ x)
-          (armTs (fs := fs) (Bd := Bd) H)) := by
+        (fun rd t ↦ ∃ fp, OsNodeAt fs cert (openName μ) fn Lin (OsOut μ w) (osSizesL (osCfgR (μ - minOpenLog) (r - 1)))
+            [osIxPtA (osCfgR (μ - minOpenLog) (r - 1)), osIxPt1A (osCfgR (μ - minOpenLog) (r - 1))] fp t ∧
+          FlatNodeT (openName μ) fn (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
+            (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex (r - 1)) ∧
+              WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ ∧
+              (∀ c' ∈ ((osBodyA (osCfgR (μ - minOpenLog) (r - 1))).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
+                osArgsOk (μ - minOpenLog) c'.f (c'.args.map σ)) ∧
+              ∀ x ∈ osSites (osCfgR (μ - minOpenLog) (r - 1)) H.A0 H.sp, PermD σ x)
+            (armTsR (fs := fs) (cert := cert) (Bd := Bd) Lin (fp + fs (openName μ)) H) rd t) := by
   revert H
   set m := μ - minOpenLog with hmd
   set ri := r - 1 with hrid

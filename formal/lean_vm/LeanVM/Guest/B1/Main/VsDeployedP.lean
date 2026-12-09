@@ -13,6 +13,9 @@ public import LeanVM.Guest.Budget.ClosedPEKL5P
 import LeanVM.Guest.Budget.ClosedP
 import LeanVM.Guest.CoreMode.Fam.RefPlain
 import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.B2C.RunsInj
+import LeanVM.Guest.B2C.RunsConsec
+import LeanVM.Guest.B1.Whir.CRecHosK
 import LeanVM.Guest.ChildShape
 import LeanVM.Guest.B1.Exact.Terminal
 import LeanVM.Guest.Start
@@ -25,7 +28,8 @@ import LeanVM.Guest.Start
 `verify_sub_completeBTSEKK`'s tree also reading in `verify_sub`'s words or off its token cells
 (`verify_sub_completeBTGKP`, `verify_tables`' tree by `vt_kidBWPEKS`). `vs_completeRKP`,
 `verifySubGoalsTBR_deployedEKP`: at the child's announced stack log and rate, then at the deployed instance, its words
-`main`'s. `Budget.vsKPHyp_of`: `Budget.VsKPHyp` from `VsKidsP`.
+`main`'s. `Budget.vsKPHyp_of`: `Budget.VsKPHyp` from `VsKidsP`. `Budget.vsOsKP_fs`: `VsOsKP` at the deployed instance
+(`vs_hos_ofEK` on `open_stacked_completeAtBPE`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -223,6 +227,14 @@ namespace LeanVM.Guest.Budget
 /-- **`VsKPHyp` from `VsKidsP`** at the deployed instance. -/
 theorem vsKPHyp_of (hP : B1.VerifySub.VsKidsP B2C.fs B2C.cert 16 Count.vsWordsOs B1.VerifySub.vkBound) : VsKPHyp :=
   fun _ _ _ hr hok => B1.Main.verifySubGoalsTBR_deployedEKP hP hr hok
+
+/-- **`open_stacked` in `verify_sub` at the deployed instance**, decorated from the third chain's end, reading in its
+words or off its token cells, its point buffers off them. -/
+theorem vsOsKP_fs : B1.VerifySub.VsOsKP B2C.fs B2C.cert 16 Count.vsWordsOs := by
+  intro _ hbl _ _ S hS hvd bs sqE pv
+  exact (B1.VerifySub.vs_hos_ofEK B1.VerifySub.open_stacked_completeAtBPE hbl S hS hvd (by norm_num) B2C.runsFit
+    B2C.runsConsec B2C.runsInj Count.vsWordsOs bs sqE S.tkH pv).mono le_rfl
+    fun _ _ h => ⟨⟨h.1, (h.2 (B1.Main.osBosAt_deployed_le S)).1⟩, (h.2 (B1.Main.osBosAt_deployed_le S)).2⟩
 
 end
 end LeanVM.Guest.Budget

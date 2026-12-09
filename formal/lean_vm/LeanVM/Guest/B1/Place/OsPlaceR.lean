@@ -24,11 +24,11 @@ frames when the selector's word is `g^r` (`selL_calls`), allocates, places and l
 top level (`selL_allocSz`, `selL_addrS`, `selL_loads`), and walks as the body where that returns
 (`walk_selRet`).
 
-`os_completeAt_placeR`: such a body complete placed at an optional words bound (`CompleteAtOT`), its node with the
-callees' trees satisfying their predicates (`FlatNodeT`), its valuation chosen per memory:
-the buffers, the returns and the callees' layout fixed, on every memory a valuation with the
-selector at `g^r` satisfying the body, setting up the fixed frames `cs`, allocating the buffers,
-its loads in the caller's words or the buffers, its callees `KidsFromInT`.
+`os_completeAt_placeR`: such a body complete placed at an optional words bound (`CompleteAtOT`), its node placed
+from some `fp` (`OsNodeAt`: its buffers, its loads, its returns), the callees' trees satisfying their predicates at
+`fp` (`FlatNodeT`), its valuation chosen per memory: the buffers, the returns and the callees' layout fixed, on every
+memory a valuation with the selector at `g^r` satisfying the body, setting up the fixed frames `cs`, allocating the
+buffers, its loads in the caller's words or the buffers, its callees `KidsFromInT`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -331,17 +331,29 @@ theorem walk_selRet {σ : Val} {C : CallRel} {rd : Reader} {x r n : ℕ} (hx : �
   · rw [e] at hsat
     exact hsat.elim
 
+/-- **A flat node of `f` placed from `fp`**: its buffers `sizes` from `fp + fs f`, its loads in the caller's words
+`Lin` or its buffers, its returns `Out` on its buffers `js`. -/
+def OsNodeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (fn : Fn) (Lin : Layout)
+    (Out : List E → Layout → Prop) (sizes js : List ℕ) (fp : ℕ) (t : Tree) : Prop :=
+  t.Placed coreProgram fs cert (fp, fp + t.block fs coreProgram.loop) ∧
+    ∃ (σ : Val) (ks : List Tree) (es : List Ev) (vs : List V) (own : List (List E)),
+      t = .node f σ sizes ks ∧ walk σ fn.body = .ret es vs ∧
+      (∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
+        (RegionL Lin i ∨ ∃ q ∈ sizes.zip (bases (fp + fs f) sizes), q.2 ≤ i ∧ i < q.2 + q.1)) ∧
+      List.Forall₂ (fun c s => c.length ≤ s) own sizes ∧ Out (vs.map σ) (osLoutJ (fp + fs f) sizes own js)
+
 /-- **An arm of a selector complete placed, its valuation chosen per memory**: the buffers,
 the returns, the callees' layout and frames `cs` fixed; on every memory holding the buffers and the
 caller's words, a valuation with the selector at `g^r` satisfying the body, setting up `cs`,
-allocating the buffers, its loads in the caller's words or the buffers, its callees `KidsFromInT`. -/
+allocating the buffers, its loads in the caller's words or the buffers, its callees `KidsFromInT`; its node placed
+from `fp` (`OsNodeAt`), its callees' predicates at `fp`. -/
 theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
     (Out : List E → Layout → Prop) (Bd : Option ℕ) {body : List Stmt} {vs : List V}
     (hb : fn.body = body ⧺ [.ret vs]) (x r n : ℕ) (hrn : r < n) (hn : n < 2 ^ 64 - 1)
     (hsel : body.all (SelOk x r n) = true) (haddrs : body.filterMap Main.Stmt.addrS = [])
     (sizes : List ℕ) (js : List ℕ) (hjs : js.Nodup) (hjl : ∀ j ∈ js, j < sizes.length)
-    {C : CallRel} (Q : Val → Prop) (Ts : Val → Reader → List (Tree → Prop))
+    {C : CallRel} (Q : Val → Prop) (Ts : ℕ → Val → Reader → List (Tree → Prop))
     (h : ∀ fp, ∃ (own : List (List E)) (rets : List E) (N : ℕ) (L : Layout) (Dk : ℕ → Prop) (cs : List Call),
       List.Forall₂ (fun c s => c.length ≤ s) own sizes ∧
       Out rets (osLoutJ (fp + fs f) sizes own js) ∧
@@ -357,8 +369,9 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
           (RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes own) i)) ∧
         (MemL rd L → KidsFromInT coreProgram fs cert rd σ
           (fun i => RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes own) i)
-          (fun _ => False) cs (Ts σ rd) (fp + fs f + sizes.sum) N Dk)) :
-    CompleteAtOT fs cert κ f Lin args Out Bd (FlatNodeT f fn body Q Ts) := by
+          (fun _ => False) cs (Ts fp σ rd) (fp + fs f + sizes.sum) N Dk)) :
+    CompleteAtOT fs cert κ f Lin args Out Bd
+      (fun rd t => ∃ fp, OsNodeAt fs cert f fn Lin Out sizes js fp t ∧ FlatNodeT f fn body Q (Ts fp) rd t) := by
   intro fp
   obtain ⟨own, rets, N, L, Dk, cs, hown, hout, hW, hD, hBd, hh⟩ := h fp
   set B := bufL (fp + fs f) sizes own with hB
@@ -419,7 +432,13 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
     (fun A hA => ?_) (fun i hi => ?_)
   · obtain ⟨t, ht, ks, rfl, hkT⟩ := hrel
     rw [hal] at ht
-    refine ⟨_, ht, σ, _, ks, _, vs, rfl, hw, ?_, hQ, ?_⟩
+    refine ⟨_, ht, fp, ⟨ht.2.2.2.1, σ, ks, _, vs, own, rfl, hw, fun A hA => ?_, hown, by rw [hr]; exact hout⟩,
+      σ, _, ks, _, vs, rfl, hw, ?_, hQ, ?_⟩
+    · -- the node's loads, in the caller's words or its buffers
+      rw [i5, selL_loads hsel] at hA
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
+      obtain ⟨i, hi, hreg⟩ := hld q hq
+      exact ⟨i, hi, hreg.imp_right fun h => bufL_region _ _ _ hown i h⟩
     · rw [i4, hpre, selL_calls hx (by omega) hsel]
     · exact hkT
   · rw [i5, selL_loads hsel] at hA

@@ -15,7 +15,7 @@ import Mathlib.Data.List.GetD
 # `keccak_plain_rounds` on a free reader
 
 On a free reader (`rd.free = true`) each permutation holds whatever words it writes (`PermR`), so
-the rounds hold for any challenges stored at the point (`plainRunR_free`); the claim is then
+the rounds hold for any challenges stored at the point (`plainRunR_freeT`); the claim is then
 `plainVal` of the rounds and the challenges, and on the challenges the specification squeezes it is
 `plainRun`'s (`plainRun_eq_plainVal`). `keccak_plain_rounds_free`: both specializations, for every
 returned token.
@@ -65,7 +65,7 @@ theorem pairs_of_readsAt {rd : K → Option E} {p : E} : ∀ (ms : List (E × E)
 
 /-- **Plain rounds on a free reader**: from round `i`, the stream words `rounds` at the cursor
 and any challenges `chs` at the point; every permutation writes `t'` as its token. -/
-theorem plainRunR_free {rd : Reader} (hf : rd.free = true) {cur point : E} {k : E → E → Prop}
+theorem plainRunR_freeT {rd : Reader} (hf : rd.free = true) {cur point : E} {k : E → E → Prop}
     (t' : E) : ∀ (n : ℕ) (pre : List E) (i : ℕ) (t v : E) (rounds : List (E × E)) (chs : List E),
       rounds.length = n → chs.length = n →
       (∀ j < n, LoadHolds rd cur (2 * (i + j)) (rounds.getD j (0, 0)).1 ∧
@@ -82,7 +82,7 @@ theorem plainRunR_free {rd : Reader} (hf : rd.free = true) {cur point : E} {k : 
       obtain ⟨l0, l2, lr⟩ := hm 0 (by omega)
       simp only [Nat.add_zero, List.getD_cons_zero] at l0 l2 lr
       refine ⟨c0, c2, l0, l2, r, 0, t', Or.inl hf, lr, ?_⟩
-      refine plainRunR_free hf t' n [] (i + 1) t' _ rounds chs (by simpa using hr)
+      refine plainRunR_freeT hf t' n [] (i + 1) t' _ rounds chs (by simpa using hr)
         (by simpa using hc) (fun j hj ↦ ?_) ?_
       · have := hm (j + 1) (by omega)
         simp only [List.getD_cons_succ] at this
@@ -99,7 +99,7 @@ theorem meaningPlainRounds_free {rd : Reader} (hf : rd.free = true) {n : ℕ} (h
     MeaningPlainRounds n rd [fs0, cur, value, point, tabs]
       [t', cur * gen ^ (2 * n), plainVal rounds chs value] := by
   have hcur' := pairs_of_readsAt (p := cur) rounds 0 (by simpa using hcur)
-  refine plainRunR_free hf t' n _ 0 fs0 value rounds chs hrl hcl (fun j hj ↦ ?_) ?_
+  refine plainRunR_freeT hf t' n _ 0 fs0 value rounds chs hrl hcl (fun j hj ↦ ?_) ?_
   · obtain ⟨a, b⟩ := hcur' j (by omega)
     refine ⟨by simpa using a, by simpa using b, ?_⟩
     rw [List.getD_eq_getElem _ _ (by omega)]

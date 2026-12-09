@@ -177,7 +177,7 @@ theorem vsOsK_fs : B1.VerifySub.VsOsK B2C.fs B2C.cert 16 Count.vsWordsOs := by
   intro _ hbl _ _ S hS hvd bs sqE pv
   exact (B1.VerifySub.vs_hos_ofEK B1.VerifySub.open_stacked_completeAtBPE hbl S hS hvd (by norm_num) B2C.runsFit
     B2C.runsConsec B2C.runsInj Count.vsWordsOs bs sqE S.tkH pv).mono le_rfl
-    fun _ _ h => ⟨h.1, h.2 (B1.Main.osBosAt_deployed_le S)⟩
+    fun _ _ h => ⟨h.1, (h.2 (B1.Main.osBosAt_deployed_le S)).1⟩
 
 /-- **`VsKHyp` at the deployed instance.** -/
 theorem vsKHyp_fs : VsKHyp := vsKHyp_of vsOsK_fs

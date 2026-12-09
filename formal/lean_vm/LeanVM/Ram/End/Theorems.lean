@@ -37,12 +37,10 @@ namespace LeanVM.Ram.End
 
 open LeanVM.Ram.Lang (MachineProgram)
 
-/-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts, given a node's reference
-run with its `KECCAK` table and token map (`Guest.EndExec.RefRunExists`, not yet proved). -/
+/-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)
     (hS : StackFacts)
-    (FD : DecoderFacts PD fun t ↦ Guest.End.decode Guest.End.decoderPcs t.memory t.keccakRows)
-    (hT : Guest.EndExec.RefRunExists) :
+    (FD : DecoderFacts PD fun t ↦ Guest.End.decode Guest.End.decoderPcs t.memory t.keccakRows) :
     Statement.Theorems (leanVmKnowledgeExtractor := compile PE)
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness :=
@@ -50,7 +48,7 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
   leanVmCompleteness := LeanVM.completeness_of_vcv LeanVM.completeness_holds_vcv
   guestKnowledgeSoundness := guestKnowledge_of_decode decoderObligations_hold FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
-  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds hT
+  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batchingSound_holds
   leanXmssStronglyUnforgeable := XmssSecurity.leanXmss_rpm_security
   leanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyUnforgeable

@@ -116,6 +116,7 @@ public import LeanVM.Guest.Memory.RetokShape
 public import LeanVM.Guest.B1.Exact.VerifyTablesKS
 public import LeanVM.Guest.Memory.RetokWin
 public import LeanVM.Guest.Memory.RetokPlainOwnerWin
+public import LeanVM.Guest.Memory.RetokPlainApart
 public import LeanVM.Guest.B1.VerifySub.SubKSpec
 public import LeanVM.Guest.B1.Gkr.VbgPlacedQ
 public import LeanVM.Guest.B1.Gkr.VbgKDefs
@@ -129,6 +130,12 @@ public import LeanVM.Guest.B1.Whir.CHonNamed
 public import LeanVM.Guest.B1.Place.LpAtK
 public import LeanVM.Guest.B1.Whir.OsKSpec
 public import LeanVM.Guest.B1.Whir.OsSpOf
+public import LeanVM.Guest.B1.Whir.OsRunK
+public import LeanVM.Guest.B1.Whir.CHonRunK
+public import LeanVM.Guest.B1.Whir.OsKSpecArmE
+public import LeanVM.Guest.B1.Whir.OsKSpecArm
+public import LeanVM.Guest.B1.Place.ArmPlain
+public import LeanVM.Guest.B1.Whir.OsPlainArm
 public import LeanVM.Guest.B1.Common.KSpecBridge
 public import LeanVM.Guest.B1.KeccakGkr.VkKS
 public import LeanVM.Guest.B1.KeccakGkr.LayerPlainK
@@ -152,24 +159,23 @@ checks the `lean_vm` theorems `axiom-pins.txt` lists. -/
 `LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
 programs of the statement's machine (`Ram.compile`): from their facts
 (`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`, the decoder's obligations
-`Ram/End/DecoderObligations.lean`) by `Ram.End.theorems_hold_of`, given that every node within
-the budget has a reference run (`Guest.EndExec.RefRunExists`, not yet proved: `formal/LIMITATIONS.md`). -/
-theorem LeanVM.theorems_hold (hT : LeanVM.Guest.EndExec.RefRunExists) :
+`Ram/End/DecoderObligations.lean`) by `Ram.End.theorems_hold_of`. -/
+theorem LeanVM.theorems_hold :
     Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
-    (LeanVM.Ram.End.decoderFacts LeanVM.Ram.End.decoderObligations_hold) hT
+    (LeanVM.Ram.End.decoderFacts LeanVM.Ram.End.decoderObligations_hold)
 
 /-- info: 'LeanVM.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.theorems_hold
 
 /-- **Every corollary**, `Statement/Corollaries.lean`, for the compiled extractor and decoder
-programs, given `Guest.EndExec.RefRunExists`. -/
-theorem LeanVM.corollaries_hold (hT : LeanVM.Guest.EndExec.RefRunExists) :
+programs. -/
+theorem LeanVM.corollaries_hold :
     Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  LeanVM.corollaries_of_theorems (LeanVM.theorems_hold hT)
+  LeanVM.corollaries_of_theorems LeanVM.theorems_hold
 
 /-- info: 'LeanVM.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
