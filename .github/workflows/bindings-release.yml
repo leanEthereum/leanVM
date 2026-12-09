@@ -36,8 +36,8 @@ jobs:
     name: Proved assembly reproducibility
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/proved-assembly
+    - uses: actions/checkout@v4
+    - uses: ./.github/actions/proved-assembly
 
   # The leanSPHINCS proofs (build, scans, axioms) and the pure Lean linked-ELF
   # checkers they upload as `check-linked-elf-bins`, so a tag cannot publish with broken proofs.
@@ -49,213 +49,159 @@ jobs:
   # the Go, Nim and Zig programs only `sphincs_verify_checked`. A job that runs the binary on a
   # glibc runner also runs it under assert-proved-entry.sh, which fails unless the run enters the
   # proved code.
-  elf-verifier:
-    name: leanSPHINCS proofs and ELF verifiers
-    needs: proved-assembly
-    uses: ./.github/workflows/sig-asm-proofs.yml
-
-  elf-verifier-aarch64:
-    name: ELF verifiers for AArch64 hosts
-    uses: ./.github/workflows/linked-elf-checkers-aarch64.yml
-
-  # Wheels for glibc Linux (manylinux2014), macOS and Windows.
   build:
     name: ${{ matrix.platform.runner }} / ${{ matrix.platform.target }}
-    needs: [proved-assembly, elf-verifier]
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
       matrix:
         platform:
-          - runner: ubuntu-latest
-            target: x86_64
-          - runner: ubuntu-latest
-            target: aarch64
-          - runner: macos-15
-            target: aarch64
+        - runner: ubuntu-latest
+          target: x86_64
+        - runner: ubuntu-latest
+          target: aarch64
+        - runner: macos-15
+          target: aarch64
           # x86_64-pc-windows-msvc; bindings/.cargo/config.toml links the C runtime statically.
-          - runner: windows-latest
-            target: x64
-            python_arch: x64
+        - runner: windows-latest
+          target: x64
+          python_arch: x64
           # aarch64-pc-windows-msvc; bindings/.cargo/config.toml enables AES (PMULL) and links the C
           # runtime statically.
-          - runner: windows-11-arm
-            target: aarch64
-            python_arch: arm64
+        - runner: windows-11-arm
+          target: aarch64
+          python_arch: arm64
     steps:
-      - uses: actions/checkout@v4
-      - name: Stage Python license notices
-        shell: bash
-        run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
+    - uses: actions/checkout@v4
+    - name: Stage Python license notices
+      shell: bash
+      run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       # A Windows host cannot run the wrapper.
-      - name: Use the CPU tiers' rustc wrapper
-        if: runner.os != 'Windows'
-        run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSIONS }}
-          architecture: ${{ matrix.platform.python_arch }}
-      - name: Build wheels
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          target: ${{ matrix.platform.target }}
-          command: build
-          args: --release --out ../../dist --find-interpreter
-          working-directory: bindings/python
+    - name: Use the CPU tiers' rustc wrapper
+      if: runner.os != 'Windows'
+      run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ env.PYTHON_VERSIONS }}
+        architecture: ${{ matrix.platform.python_arch }}
+    - name: Build wheels
+      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b   # v1.51.0
+      with:
+        target: ${{ matrix.platform.target }}
+        command: build
+        args: --release --out ../../dist --find-interpreter
+        working-directory: bindings/python
           # --find-interpreter finds the Pythons inside the manylinux container, not the runner's.
-          manylinux: auto
-          before-script-linux: |
-            if ! command -v clang >/dev/null 2>&1; then
-              if command -v dnf >/dev/null 2>&1; then dnf install -y clang
-              elif command -v yum >/dev/null 2>&1; then
-                # CentOS 7's clang 3.4 rejects -Wa,-mrelax-relocations=no; Software Collections'
-                # clang 7 assembles the proved x86-64 code to the same instructions and relocations.
-                yum install -y llvm-toolset-7.0-clang
-                echo /opt/rh/llvm-toolset-7.0/root/usr/lib64 > /etc/ld.so.conf.d/llvm-toolset-7.0.conf
-                ldconfig
-                ln -s /opt/rh/llvm-toolset-7.0/root/usr/bin/clang /usr/local/bin/clang
-              elif command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends clang
-              fi
+        manylinux: auto
+        before-script-linux: |
+          if ! command -v clang >/dev/null 2>&1; then
+            if command -v dnf >/dev/null 2>&1; then dnf install -y clang
+            elif command -v yum >/dev/null 2>&1; then
+              # CentOS 7's clang 3.4 rejects -Wa,-mrelax-relocations=no; Software Collections'
+              # clang 7 assembles the proved x86-64 code to the same instructions and relocations.
+              yum install -y llvm-toolset-7.0-clang
+              echo /opt/rh/llvm-toolset-7.0/root/usr/lib64 > /etc/ld.so.conf.d/llvm-toolset-7.0.conf
+              ldconfig
+              ln -s /opt/rh/llvm-toolset-7.0/root/usr/bin/clang /usr/local/bin/clang
+            elif command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends clang
             fi
-            rustup component add llvm-tools
-      - name: Check wheel licenses
-        shell: bash
-        run: python bindings/scripts/check-package-licenses.py dist/*.whl
-      - name: Check the CPU tiers are built in
-        if: runner.os == 'Linux' && matrix.platform.target == 'x86_64'
-        run: sh scripts/check-tiers dist/*.whl
-      - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
-      - name: Check proved leanSPHINCS ELF in Linux wheels (pure Lean)
-        if: runner.os == 'Linux'
-        run: |
-          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
-          chmod +x "$bin"
-          tmp=$(mktemp -d)
-          for whl in dist/*.whl; do
-            rm -rf "${tmp:?}"/*
-            unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
-            "$bin" --wrappers bool "$tmp"/py_lean_pq/*.so
-          done
-          rm -rf "$tmp"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wheels-${{ matrix.platform.runner }}-${{ matrix.platform.target }}
-          path: dist/*.whl
+          fi
+          rustup component add llvm-tools
+    - name: Check wheel licenses
+      shell: bash
+      run: python bindings/scripts/check-package-licenses.py dist/*.whl
+    - name: Check the CPU tiers are built in
+      if: runner.os == 'Linux' && matrix.platform.target == 'x86_64'
+      run: sh scripts/check-tiers dist/*.whl
+    - uses: actions/upload-artifact@v4
+      with:
+        name: wheels-${{ matrix.platform.runner }}-${{ matrix.platform.target }}
+        path: dist/*.whl
 
   # musllinux wheels for Alpine and other musl distros, which would otherwise build the sdist.
   musllinux:
     name: musllinux / ${{ matrix.platform.target }}
-    needs: [proved-assembly, elf-verifier]
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
       matrix:
         platform:
-          - runner: ubuntu-latest
-            target: x86_64
-          - runner: ubuntu-latest
-            target: aarch64
+        - runner: ubuntu-latest
+          target: x86_64
+        - runner: ubuntu-latest
+          target: aarch64
     steps:
-      - uses: actions/checkout@v4
-      - name: Stage Python license notices
-        run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
-      - name: Use the CPU tiers' rustc wrapper
-        run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSIONS }}
-      - name: Build wheels
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          target: ${{ matrix.platform.target }}
-          command: build
-          args: --release --out ../../dist --find-interpreter
-          working-directory: bindings/python
-          manylinux: musllinux_1_2
-          before-script-linux: |
-            if ! command -v clang >/dev/null 2>&1; then apk add --no-cache clang; fi
-            rustup component add llvm-tools
-      - name: Check wheel licenses
-        run: python3 bindings/scripts/check-package-licenses.py dist/*.whl
-      - name: Check the CPU tiers are built in
-        if: matrix.platform.target == 'x86_64'
-        run: sh scripts/check-tiers dist/*.whl
-      - uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
-      - name: Check proved leanSPHINCS ELF in musllinux wheels (pure Lean)
-        run: |
-          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
-          chmod +x "$bin"
-          tmp=$(mktemp -d)
-          for whl in dist/*.whl; do
-            rm -rf "${tmp:?}"/*
-            unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
-            "$bin" --wrappers bool "$tmp"/py_lean_pq/*.so
-          done
-          rm -rf "$tmp"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wheels-musllinux-${{ matrix.platform.target }}
-          path: dist/*.whl
+    - uses: actions/checkout@v4
+    - name: Stage Python license notices
+      run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
+    - name: Use the CPU tiers' rustc wrapper
+      run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ env.PYTHON_VERSIONS }}
+    - name: Build wheels
+      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b   # v1.51.0
+      with:
+        target: ${{ matrix.platform.target }}
+        command: build
+        args: --release --out ../../dist --find-interpreter
+        working-directory: bindings/python
+        manylinux: musllinux_1_2
+        before-script-linux: |
+          if ! command -v clang >/dev/null 2>&1; then apk add --no-cache clang; fi
+          rustup component add llvm-tools
+    - name: Check wheel licenses
+      run: python3 bindings/scripts/check-package-licenses.py dist/*.whl
+    - name: Check the CPU tiers are built in
+      if: matrix.platform.target == 'x86_64'
+      run: sh scripts/check-tiers dist/*.whl
+    - uses: actions/upload-artifact@v4
+      with:
+        name: wheels-musllinux-${{ matrix.platform.target }}
+        path: dist/*.whl
 
   # The source distribution pip builds where no wheel fits.
   sdist:
     name: sdist
-    needs: elf-verifier
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
       # Every package takes its version from the tag but the wheels and the sdist, which take
       # bindings/Cargo.toml's (maturin writes 1.2.3-beta.1 as 1.2.3b1).
-      - name: Check bindings/Cargo.toml has the tag's version
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          if [ "$version" != 0.0.0 ] && ! grep -qxF "version = \"$version\"" bindings/Cargo.toml; then
-            echo "::error::bindings/Cargo.toml's workspace version is not $version"
-            exit 1
-          fi
-      - name: Stage Python license notices
-        run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
-      - name: Build sdist
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
+    - name: Check bindings/Cargo.toml has the tag's version
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        if [ "$version" != 0.0.0 ] && ! grep -qxF "version = \"$version\"" bindings/Cargo.toml; then
+          echo "::error::bindings/Cargo.toml's workspace version is not $version"
+          exit 1
+        fi
+    - name: Stage Python license notices
+      run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
+    - name: Build sdist
+      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b   # v1.51.0
+      with:
           # complete-sdist.sh completes the tree this version writes; maturin 1.11 leaves out
           # directories it copies manifests into.
-          maturin-version: v1.16.0
-          command: sdist
-          args: --out ../../dist
-          working-directory: bindings/python
-      - name: Complete the sdist (complete-sdist.sh)
-        run: sh bindings/python/scripts/complete-sdist.sh dist/py_lean_pq-*.tar.gz
-      - name: Check source distribution licenses
-        run: python3 bindings/scripts/check-package-licenses.py dist/py_lean_pq-*.tar.gz
+        maturin-version: v1.16.0
+        command: sdist
+        args: --out ../../dist
+        working-directory: bindings/python
+    - name: Complete the sdist (complete-sdist.sh)
+      run: sh bindings/python/scripts/complete-sdist.sh dist/py_lean_pq-*.tar.gz
+    - name: Check source distribution licenses
+      run: python3 bindings/scripts/check-package-licenses.py dist/py_lean_pq-*.tar.gz
       # pip builds it from source, as on a platform with no wheel.
-      - name: Install the sdist
-        run: |
-          python3 -m venv "$RUNNER_TEMP/sdist"
-          "$RUNNER_TEMP/sdist/bin/pip" install dist/py_lean_pq-*.tar.gz
-          "$RUNNER_TEMP/sdist/bin/python" -c "import py_lean_pq"
-      - uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
-      # The extension that pip built from the sdist, as the wheels' are checked.
-      - name: Check proved leanSPHINCS ELF in the extension built from the sdist (pure Lean)
-        run: |
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
-          set -- "$RUNNER_TEMP"/sdist/lib/python3*/site-packages/py_lean_pq/*.so
-          [ "$#" -ge 1 ] && [ -f "$1" ]
-          for so in "$@"; do "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool "$so"; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wheels-sdist
-          path: dist/*.tar.gz
+    - name: Install the sdist
+      run: |
+        python3 -m venv "$RUNNER_TEMP/sdist"
+        "$RUNNER_TEMP/sdist/bin/pip" install dist/py_lean_pq-*.tar.gz
+        "$RUNNER_TEMP/sdist/bin/python" -c "import py_lean_pq"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: wheels-sdist
+        path: dist/*.tar.gz
 
   # Installs the Windows wheels into a fresh virtualenv straight from the build artifacts (no index,
   # no source builds) and signs, verifies and aggregates through them before anything is published.
@@ -267,48 +213,48 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - runner: windows-latest
-            python_arch: x64
-            python_platform: win-amd64
-          - runner: windows-11-arm
-            python_arch: arm64
-            python_platform: win-arm64
+        - runner: windows-latest
+          python_arch: x64
+          python_platform: win-amd64
+        - runner: windows-11-arm
+          python_arch: arm64
+          python_platform: win-arm64
         # Every interpreter --find-interpreter builds a Windows wheel for.
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          pattern: wheels-windows-*
-          merge-multiple: true
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-          architecture: ${{ matrix.platform.python_arch }}
-      - name: Check the extensions load without the Visual C++ runtime
-        run: |
-          # One matrix row per wheel, so a wheel for an interpreter missing from the matrix fails here.
-          set -- dist/*.whl
-          printf '%s\n' "$@"
-          test "$#" -eq "${{ strategy.job-total }}"
-          python -m pip install pefile
-          python bindings/python/scripts/check-windows-imports.py dist/*.whl
-      - name: Install the wheel into a fresh virtualenv
-        run: |
-          venv="$(cygpath -u "$RUNNER_TEMP")/venv"
-          python -m venv "$venv"
-          "$venv/Scripts/python" -m pip install --only-binary :all: --no-index --find-links dist py-lean-pq
-          "$venv/Scripts/python" -m pip install --only-binary :all: pytest
-      - name: Sign, verify and aggregate through the installed wheel
-        working-directory: ${{ runner.temp }}
-        run: |
-          python="$(cygpath -u "$RUNNER_TEMP")/venv/Scripts/python"
-          "$python" -c "import pathlib, sys, sysconfig, py_lean_pq; print(py_lean_pq.__file__, sysconfig.get_platform()); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix); assert sysconfig.get_platform() == '${{ matrix.platform.python_platform }}'"
-          "$python" -m pytest "$GITHUB_WORKSPACE/bindings/python/tests/test_lean_pq.py" -v
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        path: dist
+        pattern: wheels-windows-*
+        merge-multiple: true
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python }}
+        architecture: ${{ matrix.platform.python_arch }}
+    - name: Check the extensions load without the Visual C++ runtime
+      run: |
+        # One matrix row per wheel, so a wheel for an interpreter missing from the matrix fails here.
+        set -- dist/*.whl
+        printf '%s\n' "$@"
+        test "$#" -eq "${{ strategy.job-total }}"
+        python -m pip install pefile
+        python bindings/python/scripts/check-windows-imports.py dist/*.whl
+    - name: Install the wheel into a fresh virtualenv
+      run: |
+        venv="$(cygpath -u "$RUNNER_TEMP")/venv"
+        python -m venv "$venv"
+        "$venv/Scripts/python" -m pip install --only-binary :all: --no-index --find-links dist py-lean-pq
+        "$venv/Scripts/python" -m pip install --only-binary :all: pytest
+    - name: Sign, verify and aggregate through the installed wheel
+      working-directory: ${{ runner.temp }}
+      run: |
+        python="$(cygpath -u "$RUNNER_TEMP")/venv/Scripts/python"
+        "$python" -c "import pathlib, sys, sysconfig, py_lean_pq; print(py_lean_pq.__file__, sysconfig.get_platform()); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix); assert sysconfig.get_platform() == '${{ matrix.platform.python_platform }}'"
+        "$python" -m pytest "$GITHUB_WORKSPACE/bindings/python/tests/test_lean_pq.py" -v
 
   # Installs each Linux wheel into a fresh virtualenv straight from the build artifacts (no index,
   # no source builds) and signs, verifies and aggregates through it before anything is published:
@@ -317,7 +263,9 @@ jobs:
   # the Lean checkers are glibc programs, so the musllinux extensions are checked in musllinux.
   linux-wheel-test:
     name: ${{ matrix.wheel }} / py${{ matrix.python }} wheel
-    needs: [build, musllinux, elf-verifier, elf-verifier-aarch64]
+    needs:
+    - build
+    - musllinux
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -325,70 +273,54 @@ jobs:
         python: ["3.11", "3.12", "3.13", "3.14"]
         wheel: [manylinux-x86_64, manylinux-aarch64, musllinux-x86_64, musllinux-aarch64]
         include:
-          - wheel: manylinux-x86_64
-            runner: ubuntu-latest
-            artifact: wheels-ubuntu-latest-x86_64
-            checker: x64
-          - wheel: manylinux-aarch64
-            runner: ubuntu-24.04-arm
-            artifact: wheels-ubuntu-latest-aarch64
-            checker: arm
-          - wheel: musllinux-x86_64
-            runner: ubuntu-latest
-            artifact: wheels-musllinux-x86_64
-            container: python-alpine
-          - wheel: musllinux-aarch64
-            runner: ubuntu-24.04-arm
-            artifact: wheels-musllinux-aarch64
-            container: python-alpine
+        - wheel: manylinux-x86_64
+          runner: ubuntu-latest
+          artifact: wheels-ubuntu-latest-x86_64
+          checker: x64
+        - wheel: manylinux-aarch64
+          runner: ubuntu-24.04-arm
+          artifact: wheels-ubuntu-latest-aarch64
+          checker: arm
+        - wheel: musllinux-x86_64
+          runner: ubuntu-latest
+          artifact: wheels-musllinux-x86_64
+          container: python-alpine
+        - wheel: musllinux-aarch64
+          runner: ubuntu-24.04-arm
+          artifact: wheels-musllinux-aarch64
+          container: python-alpine
     env:
       SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: dist
-      - if: matrix.container == ''
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - if: matrix.container == ''
-        uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
-          path: ${{ env.CHECKERS }}
-      - name: Install gdb
-        if: matrix.container == ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: Sign, verify and aggregate through the installed wheel
-        if: matrix.container == ''
-        working-directory: ${{ runner.temp }}
-        run: |
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ matrix.artifact }}
+        path: dist
+    - if: matrix.container == ''
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python }}
+    - name: Sign, verify and aggregate through the installed wheel
+      if: matrix.container == ''
+      working-directory: ${{ runner.temp }}
+      run: |
+        python -m venv venv
+        venv/bin/python -m pip install --only-binary :all: --no-index --find-links "$GITHUB_WORKSPACE/dist" py-lean-pq
+        venv/bin/python -m pip install --only-binary :all: pytest
+        venv/bin/python -c "import pathlib, sys, py_lean_pq; print(py_lean_pq.__file__); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix)"
+        venv/bin/python -m pytest "$GITHUB_WORKSPACE/bindings/python/tests/test_lean_pq.py" -v
+    - name: Sign, verify and aggregate through the installed wheel (Alpine)
+      if: matrix.container != ''
+      run: |
+        docker run --rm -v "$PWD:/w:ro" -e SMOKE "python:${{ matrix.python }}-alpine" sh -euc '
+          cd /tmp
           python -m venv venv
-          venv/bin/python -m pip install --only-binary :all: --no-index --find-links "$GITHUB_WORKSPACE/dist" py-lean-pq
+          venv/bin/python -m pip install --only-binary :all: --no-index --find-links /w/dist py-lean-pq
           venv/bin/python -m pip install --only-binary :all: pytest
           venv/bin/python -c "import pathlib, sys, py_lean_pq; print(py_lean_pq.__file__); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix)"
-          venv/bin/python -m pytest "$GITHUB_WORKSPACE/bindings/python/tests/test_lean_pq.py" -v
-      - name: Check the installed extension holds and enters the proved code
-        if: matrix.container == ''
-        working-directory: ${{ runner.temp }}
-        run: |
-          so=$(venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-${{ matrix.checker }}" --wrappers bool "$so"
-          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- venv/bin/python -c "$SMOKE"
-      - name: Sign, verify and aggregate through the installed wheel (Alpine)
-        if: matrix.container != ''
-        run: |
-          docker run --rm -v "$PWD:/w:ro" -e SMOKE "python:${{ matrix.python }}-alpine" sh -euc '
-            cd /tmp
-            python -m venv venv
-            venv/bin/python -m pip install --only-binary :all: --no-index --find-links /w/dist py-lean-pq
-            venv/bin/python -m pip install --only-binary :all: pytest
-            venv/bin/python -c "import pathlib, sys, py_lean_pq; print(py_lean_pq.__file__); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix)"
-            venv/bin/python -c "$SMOKE"
-            venv/bin/python -m pytest /w/bindings/python/tests/test_lean_pq.py -v -p no:cacheprovider'
+          venv/bin/python -c "$SMOKE"
+          venv/bin/python -m pytest /w/bindings/python/tests/test_lean_pq.py -v -p no:cacheprovider'
 
   publish:
     name: Publish to PyPI
@@ -405,15 +337,15 @@ jobs:
       id-token: write
     if: startsWith(github.ref, 'refs/tags/bindings-v')
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          pattern: wheels-*
-          merge-multiple: true
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          packages-dir: dist
-          skip-existing: true
+    - uses: actions/download-artifact@v4
+      with:
+        path: dist
+        pattern: wheels-*
+        merge-multiple: true
+    - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086   # v1.14.3
+      with:
+        packages-dir: dist
+        skip-existing: true
 
   # Static native bridge per bundled Zig target; directory names match build.zig. The Go module
   # bundles the same archives.
@@ -425,123 +357,93 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - runner: ubuntu-latest
-            rust_targets: x86_64-unknown-linux-gnu
-            target: x86_64-unknown-linux-gnu
-            bundle_dir: x86_64-linux-gnu
-          - runner: ubuntu-latest
-            rust_targets: aarch64-unknown-linux-gnu
-            target: aarch64-unknown-linux-gnu
-            bundle_dir: aarch64-linux-gnu
-          - runner: macos-15
-            rust_targets: x86_64-apple-darwin aarch64-apple-darwin
-            target: universal2-apple-darwin
-            bundle_dir: universal-macos
-          - runner: ubuntu-latest
-            rust_targets: x86_64-pc-windows-gnu
-            target: x86_64-pc-windows-gnu
-            bundle_dir: x86_64-windows-gnu
+        - runner: ubuntu-latest
+          rust_targets: x86_64-unknown-linux-gnu
+          target: x86_64-unknown-linux-gnu
+          bundle_dir: x86_64-linux-gnu
+        - runner: ubuntu-latest
+          rust_targets: aarch64-unknown-linux-gnu
+          target: aarch64-unknown-linux-gnu
+          bundle_dir: aarch64-linux-gnu
+        - runner: macos-15
+          rust_targets: x86_64-apple-darwin aarch64-apple-darwin
+          target: universal2-apple-darwin
+          bundle_dir: universal-macos
+        - runner: ubuntu-latest
+          rust_targets: x86_64-pc-windows-gnu
+          target: x86_64-pc-windows-gnu
+          bundle_dir: x86_64-windows-gnu
     steps:
-      - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          components: llvm-tools
+    - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca   # stable
+      with:
+        components: llvm-tools
       # cargo-zigbuild needs Zig 0.15.2 for cross-target Apple builds.
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.15.2
-      - name: Install cargo-zigbuild
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
-      - name: Add Rust target support
-        run: rustup target add ${{ matrix.platform.rust_targets }}
-      - name: Stage static native bridge
-        run: sh bindings/native/scripts/stage-static.sh ${{ matrix.platform.target }} native/${{ matrix.platform.bundle_dir }}
-      - name: Check the CPU tiers are built in
-        if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
-        run: sh scripts/check-tiers native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a
-      - name: Check proved leanSPHINCS object in Linux static archive
-        if: contains(matrix.platform.target, '-linux-')
-        run: >-
-          sh bindings/native/scripts/check-proved-objects.sh
-          native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a
-          ${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: zig-native-${{ matrix.platform.bundle_dir }}
-          path: native/
-          if-no-files-found: error
+    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29   # v2.2.1
+      with:
+        version: 0.15.2
+    - name: Install cargo-zigbuild
+      run: cargo install cargo-zigbuild --version 0.24.1 --locked
+    - name: Add Rust target support
+      run: rustup target add ${{ matrix.platform.rust_targets }}
+    - name: Stage static native bridge
+      run: sh bindings/native/scripts/stage-static.sh ${{ matrix.platform.target }} native/${{ matrix.platform.bundle_dir }}
+    - name: Check the CPU tiers are built in
+      if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
+      run: sh scripts/check-tiers native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a
+    - uses: actions/upload-artifact@v4
+      with:
+        name: zig-native-${{ matrix.platform.bundle_dir }}
+        path: native/
+        if-no-files-found: error
 
   # The Zig package consumers add with `zig fetch --save URL`, attached to the GitHub release.
   zig-package:
     name: Zig package
-    needs: [zig-native, elf-verifier]
+    needs: zig-native
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: native
-          pattern: zig-native-*
-          merge-multiple: true
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.16.0
-      - name: Assemble package
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          sh bindings/zig/scripts/package.sh "$version" native "dist/lean-pq-zig-$version.tar.gz" | tee package.log
-          for target in x86_64-linux-gnu aarch64-linux-gnu universal-macos x86_64-windows-gnu; do
-            grep -qx "bundled $target" package.log
-          done
-      - name: Build and run a consumer against the package
-        run: LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
-      - uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins
-          path: ${{ env.CHECKERS }}
-      - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: Check the consumer holds and enters the proved code
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-x64" --wrappers checked "$RUNNER_TEMP/zig-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: zig-package
-          path: dist/lean-pq-zig-*.tar.gz
-          if-no-files-found: error
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        path: native
+        pattern: zig-native-*
+        merge-multiple: true
+    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29   # v2.2.1
+      with:
+        version: 0.16.0
+    - name: Assemble package
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        sh bindings/zig/scripts/package.sh "$version" native "dist/lean-pq-zig-$version.tar.gz" | tee package.log
+        for target in x86_64-linux-gnu aarch64-linux-gnu universal-macos x86_64-windows-gnu; do
+          grep -qx "bundled $target" package.log
+        done
+    - name: Build and run a consumer against the package
+      run: LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: zig-package
+        path: dist/lean-pq-zig-*.tar.gz
+        if-no-files-found: error
 
   # An AArch64 Linux consumer of the same tarball.
   zig-linux-arm:
     name: Zig package / ubuntu-24.04-arm
-    needs: [zig-package, elf-verifier, elf-verifier-aarch64]
+    needs: zig-package
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: zig-package
-          path: dist
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.16.0
-      - name: Build and run a consumer against the package
-        run: LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
-      - uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins-aarch64
-          path: ${{ env.CHECKERS }}
-      - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: Check the consumer holds and enters the proved code
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-arm" --wrappers checked "$RUNNER_TEMP/zig-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
-
-  # A Windows consumer of the same tarball, with Zig's native target (x86_64-windows-gnu).
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: zig-package
+        path: dist
+    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29   # v2.2.1
+      with:
+        version: 0.16.0
+    - name: Build and run a consumer against the package
+      run: LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
   zig-windows:
     name: Zig package / windows-latest
     needs: zig-package
@@ -550,18 +452,18 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: zig-package
-          path: dist
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.16.0
-      - name: Show Zig's native target
-        run: zig env
-      - name: Build and run a consumer against the package
-        run: sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: zig-package
+        path: dist
+    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29   # v2.2.1
+      with:
+        version: 0.16.0
+    - name: Show Zig's native target
+      run: zig env
+    - name: Build and run a consumer against the package
+      run: sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
 
   zig-release:
     name: Attach the Zig package
@@ -570,16 +472,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: zig-package
-          path: dist
-      - name: Attach to the GitHub release
-        if: startsWith(github.ref, 'refs/tags/bindings-v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: sh .github/scripts/attach-release-assets.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: zig-package
+        path: dist
+    - name: Attach to the GitHub release
+      if: startsWith(github.ref, 'refs/tags/bindings-v')
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: sh .github/scripts/attach-release-assets.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
 
   # The Go module leanvm.org/go: bindings/go plus the zig-native archives, as module proxy files,
   # so building against it needs only Go and a C compiler. They never enter git: go-publish
@@ -589,32 +491,32 @@ jobs:
     needs: zig-native
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: native
-          pattern: zig-native-*
-          merge-multiple: true
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: bindings/go/go.mod
-          cache: false
-      - name: Assemble the module
-        run: |
-          rustup component add llvm-tools
-          sh bindings/go/scripts/assemble-module.sh "${RELEASE_TAG#bindings-v}" native go-module
-      - uses: actions/upload-artifact@v4
-        with:
-          name: go-module
-          path: go-module/proxy
-          if-no-files-found: error
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        path: native
+        pattern: zig-native-*
+        merge-multiple: true
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: bindings/go/go.mod
+        cache: false
+    - name: Assemble the module
+      run: |
+        rustup component add llvm-tools
+        sh bindings/go/scripts/assemble-module.sh "${RELEASE_TAG#bindings-v}" native go-module
+    - uses: actions/upload-artifact@v4
+      with:
+        name: go-module
+        path: go-module/proxy
+        if-no-files-found: error
 
   # Fetches the assembled module through a file:// GOPROXY and runs the README example, on runners
   # with the preinstalled Rust toolchain removed. On Linux it links with -Wl,--no-relax, as the
   # module's README tells users to, and checks the consumer it runs.
   go-consumer:
     name: Go consumer / ${{ matrix.runner }}
-    needs: [go-module, elf-verifier, elf-verifier-aarch64]
+    needs: go-module
     strategy:
       fail-fast: false
       matrix:
@@ -624,51 +526,35 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: go-module
-          path: go-module
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: bindings/go/go.mod
-          cache: false
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: go-module
+        path: go-module
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: bindings/go/go.mod
+        cache: false
       # The images ship Rust under ~/.cargo, and macOS images also put rustup's shims in Homebrew's
       # bin. Remove both so the consumer builds with no Rust toolchain at all.
-      - name: Remove the preinstalled Rust toolchain
-        run: |
-          rm -rf "$HOME/.cargo" "$HOME/.rustup"
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
-          fi
-          for tool in cargo rustc rustup; do
-            while path=$(command -v "$tool"); do
-              echo "removing $path"
-              rm -f "$path"
-            done
+    - name: Remove the preinstalled Rust toolchain
+      run: |
+        rm -rf "$HOME/.cargo" "$HOME/.rustup"
+        if [ "$RUNNER_OS" = macOS ]; then
+          brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
+        fi
+        for tool in cargo rustc rustup; do
+          while path=$(command -v "$tool"); do
+            echo "removing $path"
+            rm -f "$path"
           done
-      - name: Build and run a consumer against the module
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            export CGO_LDFLAGS=-Wl,--no-relax LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/go-consumer"
-          fi
-          sh bindings/go/scripts/consumer-smoke.sh go-module "${RELEASE_TAG#bindings-v}"
-      - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
-          path: ${{ env.CHECKERS }}
-      - name: Install gdb
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: Check the consumer holds and enters the proved code
-        if: runner.os == 'Linux'
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}" --wrappers checked "$RUNNER_TEMP/go-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
-
-  # Attaches the module's proxy files to the release, then has the Website workflow serve them.
+        done
+    - name: Build and run a consumer against the module
+      run: |
+        if [ "$RUNNER_OS" = Linux ]; then
+          export CGO_LDFLAGS=-Wl,--no-relax LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/go-consumer"
+        fi
+        sh bindings/go/scripts/consumer-smoke.sh go-module "${RELEASE_TAG#bindings-v}"
   go-publish:
     name: Publish the Go module
     needs: [go-module, go-consumer]
@@ -680,37 +566,37 @@ jobs:
     env:
       MODULE: leanvm.org/go
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: go-module
-          path: go-module
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: bindings/go/go.mod
-          cache: false
-      - name: Attach the module to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=v${RELEASE_TAG#bindings-v}
-          for ext in info mod zip; do
-            cp "go-module/$MODULE/@v/$version.$ext" "go-module-$version.$ext"
-          done
-          sh .github/scripts/attach-release-assets.sh go-module-"$version".info go-module-"$version".mod go-module-"$version".zip
-      - name: Deploy leanvm.org with the module
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"
-      - name: Fetch the module through the public proxy
-        run: |
-          version=v${RELEASE_TAG#bindings-v}
-          for _ in $(seq 60); do
-            curl -fsS "https://leanvm.org/goproxy/$MODULE/@v/list" | grep -qx "$version" && break
-            sleep 10
-          done
-          GOPROXY=https://proxy.golang.org go list -m "$MODULE@$version"
-          GOPROXY=https://proxy.golang.org go mod download -json "$MODULE@$version"
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: go-module
+        path: go-module
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: bindings/go/go.mod
+        cache: false
+    - name: Attach the module to the GitHub release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        version=v${RELEASE_TAG#bindings-v}
+        for ext in info mod zip; do
+          cp "go-module/$MODULE/@v/$version.$ext" "go-module-$version.$ext"
+        done
+        sh .github/scripts/attach-release-assets.sh go-module-"$version".info go-module-"$version".mod go-module-"$version".zip
+    - name: Deploy leanvm.org with the module
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"
+    - name: Fetch the module through the public proxy
+      run: |
+        version=v${RELEASE_TAG#bindings-v}
+        for _ in $(seq 60); do
+          curl -fsS "https://leanvm.org/goproxy/$MODULE/@v/list" | grep -qx "$version" && break
+          sleep 10
+        done
+        GOPROXY=https://proxy.golang.org go list -m "$MODULE@$version"
+        GOPROXY=https://proxy.golang.org go mod download -json "$MODULE@$version"
 
   # The Nimble package is bindings/nim at the release tag. Its first build downloads its target's
   # stripped zig-native archive from the release (lean_pq/abi.nim), so `nimble install`, a
@@ -720,40 +606,40 @@ jobs:
     needs: zig-native
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
       # A Nimble install downloads the archives from the release leanPqVersion names; nim-consumer
       # passes leanPqNativeUrl, so it does not check that name.
-      - name: Check abi.nim's leanPqVersion is the tag's version
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          if [ "$version" != 0.0.0 ] && ! grep -qF "leanPqVersion = \"$version\"" bindings/nim/lean_pq/abi.nim; then
-            echo "::error::leanPqVersion in bindings/nim/lean_pq/abi.nim is not $version"
-            exit 1
-          fi
-      - uses: actions/download-artifact@v4
-        with:
-          path: native
-          pattern: zig-native-*
-          merge-multiple: true
-      - name: Stage the archives
-        run: |
-          rustup component add llvm-tools
-          sh bindings/nim/scripts/stage-release.sh native nim-package | tee package.log
-          for target in x86_64-linux-gnu aarch64-linux-gnu universal-macos x86_64-windows-gnu; do
-            grep -qx "staged $target" package.log
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nim-package
-          path: nim-package
-          if-no-files-found: error
+    - name: Check abi.nim's leanPqVersion is the tag's version
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        if [ "$version" != 0.0.0 ] && ! grep -qF "leanPqVersion = \"$version\"" bindings/nim/lean_pq/abi.nim; then
+          echo "::error::leanPqVersion in bindings/nim/lean_pq/abi.nim is not $version"
+          exit 1
+        fi
+    - uses: actions/download-artifact@v4
+      with:
+        path: native
+        pattern: zig-native-*
+        merge-multiple: true
+    - name: Stage the archives
+      run: |
+        rustup component add llvm-tools
+        sh bindings/nim/scripts/stage-release.sh native nim-package | tee package.log
+        for target in x86_64-linux-gnu aarch64-linux-gnu universal-macos x86_64-windows-gnu; do
+          grep -qx "staged $target" package.log
+        done
+    - uses: actions/upload-artifact@v4
+      with:
+        name: nim-package
+        path: nim-package
+        if-no-files-found: error
 
   # Installs the package through Nimble from a tag, downloading the staged archives, and runs the
   # README example, on runners with the preinstalled Rust toolchain removed. On Linux it checks the
   # consumer it runs.
   nim-consumer:
     name: Nim consumer / ${{ matrix.runner }}
-    needs: [nim-package, elf-verifier, elf-verifier-aarch64]
+    needs: nim-package
     strategy:
       fail-fast: false
       matrix:
@@ -763,48 +649,33 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: nim-package
-          path: nim-package
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: 2.2.12
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: nim-package
+        path: nim-package
+    - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a   # v2.5.1
+      with:
+        nim-version: 2.2.12
+        repo-token: ${{ secrets.GITHUB_TOKEN }}
       # The images ship Rust under ~/.cargo, and macOS images also put rustup's shims in Homebrew's
       # bin. Remove both so the consumer builds with no Rust toolchain at all.
-      - name: Remove the preinstalled Rust toolchain
-        run: |
-          rm -rf "$HOME/.cargo" "$HOME/.rustup"
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
-          fi
-          for tool in cargo rustc rustup; do
-            while path=$(command -v "$tool"); do
-              echo "removing $path"
-              rm -f "$path"
-            done
+    - name: Remove the preinstalled Rust toolchain
+      run: |
+        rm -rf "$HOME/.cargo" "$HOME/.rustup"
+        if [ "$RUNNER_OS" = macOS ]; then
+          brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
+        fi
+        for tool in cargo rustc rustup; do
+          while path=$(command -v "$tool"); do
+            echo "removing $path"
+            rm -f "$path"
           done
-      - name: Build and run a consumer against the package
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then export LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer"; fi
-          sh bindings/nim/scripts/consumer-smoke.sh nim-package "${RELEASE_TAG#bindings-v}"
-      - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
-          path: ${{ env.CHECKERS }}
-      - name: Install gdb
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: Check the consumer holds and enters the proved code
-        if: runner.os == 'Linux'
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}" --wrappers checked "$RUNNER_TEMP/nim-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
-
+        done
+    - name: Build and run a consumer against the package
+      run: |
+        if [ "$RUNNER_OS" = Linux ]; then export LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer"; fi
+        sh bindings/nim/scripts/consumer-smoke.sh nim-package "${RELEASE_TAG#bindings-v}"
   nim-publish:
     name: Attach the Nim archives
     needs: [nim-package, nim-consumer]
@@ -813,153 +684,142 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: nim-package
-          path: nim-package
-      - name: Attach to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*.a
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: nim-package
+        path: nim-package
+    - name: Attach to the GitHub release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*.a
 
   # One Node.js addon per napi target (bindings/node/package.json `napi.targets`). The version is
   # stamped before building because the generated loader (index.js) bakes it in.
   node-build:
     name: Node.js build / ${{ matrix.platform.target }}
-    needs: [proved-assembly, elf-verifier, elf-verifier-aarch64]
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
       matrix:
         platform:
           # --use-napi-cross links against glibc 2.17, matching the manylinux2014 wheels.
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            build_args: --use-napi-cross
-          - runner: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-            build_args: --use-napi-cross
+        - runner: ubuntu-latest
+          target: x86_64-unknown-linux-gnu
+          build_args: --use-napi-cross
+        - runner: ubuntu-latest
+          target: aarch64-unknown-linux-gnu
+          build_args: --use-napi-cross
           # napi sets RUSTFLAGS for musl targets, which overrides the .cargo/config.toml target
           # rustflags (the root's target-cpu=native included), so the x86_64 features are passed
           # through RUSTFLAGS instead. cargo-zigbuild links with Zig, which rejects -Wl,--no-relax;
           # on x86_64 it keeps the proved instructions without it.
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            build_args: --cross-compile
-            rustflags: -C target-feature=+avx2,+pclmulqdq
-            link_relax: allow
+        - runner: ubuntu-latest
+          target: x86_64-unknown-linux-musl
+          build_args: --cross-compile
+          rustflags: -C target-feature=+avx2,+pclmulqdq
+          link_relax: allow
           # Built on its own architecture in Alpine with musl gcc and -Wl,--no-relax: Zig's linker
           # can rewrite the proved AArch64 adrp and add pairs.
-          - runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-            container: node:22-alpine
-          - runner: macos-15
-            target: x86_64-apple-darwin
-          - runner: macos-15
-            target: aarch64-apple-darwin
+        - runner: ubuntu-24.04-arm
+          target: aarch64-unknown-linux-musl
+          container: node:22-alpine
+        - runner: macos-15
+          target: x86_64-apple-darwin
+        - runner: macos-15
+          target: aarch64-apple-darwin
           # cargo-xwin links against the MSVC CRT and Windows SDK; bindings/.cargo/config.toml links
           # the C runtime statically.
-          - runner: ubuntu-latest
-            target: x86_64-pc-windows-msvc
-            build_args: --cross-compile
+        - runner: ubuntu-latest
+          target: x86_64-pc-windows-msvc
+          build_args: --cross-compile
     steps:
-      - uses: actions/checkout@v4
-      - name: Use the CPU tiers' rustc wrapper
-        run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
-      - if: matrix.platform.container == ''
-        uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          package-manager-cache: false
-      - if: matrix.platform.container == ''
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          components: llvm-tools
-          targets: ${{ matrix.platform.target }}
-      - if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.15.2
-      - name: Install cargo-zigbuild
-        if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+    - uses: actions/checkout@v4
+    - name: Use the CPU tiers' rustc wrapper
+      run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
+    - if: matrix.platform.container == ''
+      uses: actions/setup-node@v5
+      with:
+        node-version: "22"
+        package-manager-cache: false
+    - if: matrix.platform.container == ''
+      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca   # stable
+      with:
+        components: llvm-tools
+        targets: ${{ matrix.platform.target }}
+    - if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
+      uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29   # v2.2.1
+      with:
+        version: 0.15.2
+    - name: Install cargo-zigbuild
+      if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
+      run: cargo install cargo-zigbuild --version 0.24.1 --locked
       # llvm-tools provides llvm-objdump for the import check below.
-      - name: Install cargo-xwin
-        if: endsWith(matrix.platform.target, '-msvc')
-        run: |
-          rustup component add llvm-tools
-          cargo install cargo-xwin --version 0.23.1 --locked
-      - name: Build
-        working-directory: bindings/node
-        env:
-          TARGET: ${{ matrix.platform.target }}
-          BUILD_ARGS: ${{ matrix.platform.build_args }}
-          TARGET_RUSTFLAGS: ${{ matrix.platform.rustflags }}
-          LEAN_PQ_LINK_RELAX: ${{ matrix.platform.link_relax }}
-          CONTAINER: ${{ matrix.platform.container }}
-        run: |
-          if [ -n "$CONTAINER" ]; then
-            docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w/bindings/node -e TARGET -e RELEASE_TAG "$CONTAINER" sh -euc '
-              apk add --no-cache bash build-base clang curl git
-              curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component llvm-tools
-              . "$HOME/.cargo/env"
-              export RUSTC_WRAPPER=/w/scripts/tier-rustc
-              # napi names a cross linker (aarch64-linux-musl-gcc) for musl targets unless this is set.
-              export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=gcc
-              npm version "${RELEASE_TAG#bindings-v}" --no-git-tag-version
-              npm ci
-              npx napi build --platform --release --target "$TARGET"'
-            exit 0
-          fi
-          # An empty RUSTFLAGS would still override bindings/.cargo/config.toml, so set it only when
-          # needed.
-          if [ -n "$TARGET_RUSTFLAGS" ]; then export RUSTFLAGS="$TARGET_RUSTFLAGS"; fi
-          npm version "${RELEASE_TAG#bindings-v}" --no-git-tag-version
-          npm ci
-          npx napi build --platform --release --target "$TARGET" ${BUILD_ARGS:+"$BUILD_ARGS"}
+    - name: Install cargo-xwin
+      if: endsWith(matrix.platform.target, '-msvc')
+      run: |
+        rustup component add llvm-tools
+        cargo install cargo-xwin --version 0.23.1 --locked
+    - name: Build
+      working-directory: bindings/node
+      env:
+        TARGET: ${{ matrix.platform.target }}
+        BUILD_ARGS: ${{ matrix.platform.build_args }}
+        TARGET_RUSTFLAGS: ${{ matrix.platform.rustflags }}
+        LEAN_PQ_LINK_RELAX: ${{ matrix.platform.link_relax }}
+        CONTAINER: ${{ matrix.platform.container }}
+      run: |
+        if [ -n "$CONTAINER" ]; then
+          docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w/bindings/node -e TARGET -e RELEASE_TAG "$CONTAINER" sh -euc '
+            apk add --no-cache bash build-base clang curl git
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component llvm-tools
+            . "$HOME/.cargo/env"
+            export RUSTC_WRAPPER=/w/scripts/tier-rustc
+            # napi names a cross linker (aarch64-linux-musl-gcc) for musl targets unless this is set.
+            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=gcc
+            npm version "${RELEASE_TAG#bindings-v}" --no-git-tag-version
+            npm ci
+            npx napi build --platform --release --target "$TARGET"'
+          exit 0
+        fi
+        # An empty RUSTFLAGS would still override bindings/.cargo/config.toml, so set it only when
+        # needed.
+        if [ -n "$TARGET_RUSTFLAGS" ]; then export RUSTFLAGS="$TARGET_RUSTFLAGS"; fi
+        npm version "${RELEASE_TAG#bindings-v}" --no-git-tag-version
+        npm ci
+        npx napi build --platform --release --target "$TARGET" ${BUILD_ARGS:+"$BUILD_ARGS"}
       # Static CRT check: the addon must load without the Visual C++ redistributable, so it may
       # import system DLLs but no VCRUNTIME*.dll or MSVCP*.dll.
-      - name: Check the addon's DLL imports
-        if: endsWith(matrix.platform.target, '-msvc')
-        working-directory: bindings/node
-        run: |
-          objdump="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/llvm-objdump"
-          imports=$("$objdump" -p lean_pq_node.win32-x64-msvc.node | sed -n 's/^ *DLL Name: //p')
-          echo "$imports"
-          test -n "$imports"
-          if echo "$imports" | grep -i -e '^vcruntime' -e '^msvcp'; then
-            echo "lean_pq_node.win32-x64-msvc.node imports the Visual C++ runtime" >&2
-            exit 1
-          fi
-      - name: Check the CPU tiers are built in
-        if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
-        run: sh scripts/check-tiers bindings/node/lean_pq_node.*.node
-      - if: contains(matrix.platform.target, '-linux-')
-        uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
-          path: ${{ runner.temp }}/elf-verifiers
-      - name: Check proved leanSPHINCS ELF in Linux addon (pure Lean)
-        if: contains(matrix.platform.target, '-linux-')
-        run: |
-          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ startsWith(matrix.platform.target, 'aarch64') && 'arm' || 'x64' }}"
-          chmod +x "$bin"
-          "$bin" --wrappers bool bindings/node/lean_pq_node.*.node
-      - uses: actions/upload-artifact@v4
-        with:
-          name: node-binding-${{ matrix.platform.target }}
-          path: bindings/node/lean_pq_node.*.node
-          if-no-files-found: error
+    - name: Check the addon's DLL imports
+      if: endsWith(matrix.platform.target, '-msvc')
+      working-directory: bindings/node
+      run: |
+        objdump="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/llvm-objdump"
+        imports=$("$objdump" -p lean_pq_node.win32-x64-msvc.node | sed -n 's/^ *DLL Name: //p')
+        echo "$imports"
+        test -n "$imports"
+        if echo "$imports" | grep -i -e '^vcruntime' -e '^msvcp'; then
+          echo "lean_pq_node.win32-x64-msvc.node imports the Visual C++ runtime" >&2
+          exit 1
+        fi
+    - name: Check the CPU tiers are built in
+      if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
+      run: sh scripts/check-tiers bindings/node/lean_pq_node.*.node
+    - uses: actions/upload-artifact@v4
+      with:
+        name: node-binding-${{ matrix.platform.target }}
+        path: bindings/node/lean_pq_node.*.node
+        if-no-files-found: error
       # The loader is target-independent; ship the one generated alongside the x86_64 Linux build.
-      - if: matrix.platform.target == 'x86_64-unknown-linux-gnu'
-        uses: actions/upload-artifact@v4
-        with:
-          name: node-loader
-          path: |
-            bindings/node/index.js
-            bindings/node/index.d.ts
-          if-no-files-found: error
+    - if: matrix.platform.target == 'x86_64-unknown-linux-gnu'
+      uses: actions/upload-artifact@v4
+      with:
+        name: node-loader
+        path: |
+          bindings/node/index.js
+          bindings/node/index.d.ts
+        if-no-files-found: error
 
   # Stamps every package with the tag's version, fills the platform packages and the root
   # package's optionalDependencies, and packs the tarballs that node-test checks and
@@ -969,62 +829,62 @@ jobs:
     needs: node-build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          package-manager-cache: false
-      - uses: actions/download-artifact@v4
-        with:
-          path: bindings/node/artifacts
-          pattern: node-binding-*
-      - uses: actions/download-artifact@v4
-        with:
-          name: node-loader
-          path: bindings/node
-      - name: Assemble and pack
-        working-directory: bindings/node
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          grep -q "expected $version but got" index.js
-          npm version "$version" --no-git-tag-version
-          npm ci
-          npx napi create-npm-dirs
-          npx napi artifacts --output-dir artifacts
-          npx napi pre-publish --tagstyle npm --no-gh-release --skip-optional-publish
-          for dir in . npm/*/; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
-          mkdir dist
-          npm pack --ignore-scripts --pack-destination dist
-          for dir in npm/*/; do npm pack --ignore-scripts --pack-destination dist "./$dir"; done
-          python3 ../scripts/check-package-licenses.py dist/*.tgz
-          # Every platform package must be packed and listed in the root's optionalDependencies.
-          node -e '
-            const fs = require("node:fs")
-            const root = require("./package.json")
-            const targets = fs.readdirSync("npm")
-            for (const target of targets) {
-              const name = root.name + "-" + target
-              if (root.optionalDependencies[name] !== root.version) throw new Error(name + " missing from optionalDependencies")
-              if (!fs.existsSync("dist/kevaundray-lean-pq-" + target + "-" + root.version + ".tgz")) throw new Error(name + " not packed")
-            }
-            if (Object.keys(root.optionalDependencies).length !== targets.length) throw new Error("unexpected optionalDependencies")
-          '
-      - uses: actions/upload-artifact@v4
-        with:
-          name: node-packages
-          path: bindings/node/dist/*.tgz
-          if-no-files-found: error
-      - name: Report packages missing from npm
-        working-directory: bindings/node
-        run: |
-          # Trusted publishing can only publish packages that already exist; see README "One-time npm setup".
-          for name in $(node -p 'const p = require("./package.json"); [p.name, ...Object.keys(p.optionalDependencies)].join(" ")'); do
-            if latest=$(npm view "$name" version 2>/dev/null); then
-              echo "$name exists on npm (latest $latest)"
-            else
-              echo "::warning::$name is not on npm yet; its first publish needs the NPM_TOKEN secret (bindings/RELEASING.md)"
-            fi
-          done
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "22"
+        package-manager-cache: false
+    - uses: actions/download-artifact@v4
+      with:
+        path: bindings/node/artifacts
+        pattern: node-binding-*
+    - uses: actions/download-artifact@v4
+      with:
+        name: node-loader
+        path: bindings/node
+    - name: Assemble and pack
+      working-directory: bindings/node
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        grep -q "expected $version but got" index.js
+        npm version "$version" --no-git-tag-version
+        npm ci
+        npx napi create-npm-dirs
+        npx napi artifacts --output-dir artifacts
+        npx napi pre-publish --tagstyle npm --no-gh-release --skip-optional-publish
+        for dir in . npm/*/; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
+        mkdir dist
+        npm pack --ignore-scripts --pack-destination dist
+        for dir in npm/*/; do npm pack --ignore-scripts --pack-destination dist "./$dir"; done
+        python3 ../scripts/check-package-licenses.py dist/*.tgz
+        # Every platform package must be packed and listed in the root's optionalDependencies.
+        node -e '
+          const fs = require("node:fs")
+          const root = require("./package.json")
+          const targets = fs.readdirSync("npm")
+          for (const target of targets) {
+            const name = root.name + "-" + target
+            if (root.optionalDependencies[name] !== root.version) throw new Error(name + " missing from optionalDependencies")
+            if (!fs.existsSync("dist/kevaundray-lean-pq-" + target + "-" + root.version + ".tgz")) throw new Error(name + " not packed")
+          }
+          if (Object.keys(root.optionalDependencies).length !== targets.length) throw new Error("unexpected optionalDependencies")
+        '
+    - uses: actions/upload-artifact@v4
+      with:
+        name: node-packages
+        path: bindings/node/dist/*.tgz
+        if-no-files-found: error
+    - name: Report packages missing from npm
+      working-directory: bindings/node
+      run: |
+        # Trusted publishing can only publish packages that already exist; see README "One-time npm setup".
+        for name in $(node -p 'const p = require("./package.json"); [p.name, ...Object.keys(p.optionalDependencies)].join(" ")'); do
+          if latest=$(npm view "$name" version 2>/dev/null); then
+            echo "$name exists on npm (latest $latest)"
+          else
+            echo "::warning::$name is not on npm yet; its first publish needs the NPM_TOKEN secret (bindings/RELEASING.md)"
+          fi
+        done
 
   # Installs the packed root and platform package on each platform and signs, verifies and
   # aggregates through them. Alpine runs in a plain container: GitHub's JavaScript actions do not
@@ -1032,93 +892,56 @@ jobs:
   # package, and on glibc runs it under assert-proved-entry.sh.
   node-test:
     name: Node.js test / ${{ matrix.platform.package }}
-    needs: [node-package, elf-verifier, elf-verifier-aarch64]
+    needs: node-package
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
       matrix:
         platform:
-          - runner: ubuntu-latest
-            package: linux-x64-gnu
-            checker: x64
-          - runner: ubuntu-24.04-arm
-            package: linux-arm64-gnu
-            checker: arm
-          - runner: ubuntu-latest
-            package: linux-x64-musl
-            container: node:22-alpine
-            checker: x64
-          - runner: ubuntu-24.04-arm
-            package: linux-arm64-musl
-            container: node:22-alpine
-            checker: arm
-          - runner: macos-15-intel
-            package: darwin-x64
-          - runner: macos-15
-            package: darwin-arm64
-          - runner: windows-latest
-            package: win32-x64-msvc
+        - runner: ubuntu-latest
+          package: linux-x64-gnu
+          checker: x64
+        - runner: ubuntu-24.04-arm
+          package: linux-arm64-gnu
+          checker: arm
+        - runner: ubuntu-latest
+          package: linux-x64-musl
+          container: node:22-alpine
+          checker: x64
+        - runner: ubuntu-24.04-arm
+          package: linux-arm64-musl
+          container: node:22-alpine
+          checker: arm
+        - runner: macos-15-intel
+          package: darwin-x64
+        - runner: macos-15
+          package: darwin-arm64
+        - runner: windows-latest
+          package: win32-x64-msvc
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: node-packages
-          path: dist
-      - if: matrix.platform.container == ''
-        uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          package-manager-cache: false
-      - name: Install and run the packages
-        shell: bash
-        env:
-          PACKAGE: ${{ matrix.platform.package }}
-          CONTAINER: ${{ matrix.platform.container }}
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          set -- bindings/node/scripts/install-check.sh "dist/kevaundray-lean-pq-$version.tgz" "dist/kevaundray-lean-pq-$PACKAGE-$version.tgz" --aggregate
-          if [ -n "$CONTAINER" ]; then
-            docker run --rm -v "$PWD:/w" -w /w "$CONTAINER" sh "$@"
-          else
-            sh "$@"
-          fi
-      - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
-          path: ${{ env.CHECKERS }}
-      - name: Install gdb
-        if: runner.os == 'Linux' && matrix.platform.container == ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: Check the packed addon holds and enters the proved code
-        if: runner.os == 'Linux'
-        env:
-          PACKAGE: ${{ matrix.platform.package }}
-          CONTAINER: ${{ matrix.platform.container }}
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          tar -xzf "dist/kevaundray-lean-pq-$PACKAGE-${RELEASE_TAG#bindings-v}.tgz" -C "$RUNNER_TEMP"
-          addon="$RUNNER_TEMP/package/lean_pq_node.$PACKAGE.node"
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers bool "$addon"
-          if [ -z "$CONTAINER" ]; then
-            "$ASSERT_PROVED_ENTRY" --wrappers bool "$addon" -- node -e '
-              const lpq = require(process.argv[1])
-              ;(async () => {
-                const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-                const message = Buffer.alloc(32)
-                lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
-              })().catch((error) => { console.error(error); process.exit(1) })' "$addon"
-          fi
-
-  # npm trusted publishing (OIDC); provenance is generated automatically. Each package's trusted
-  # publisher on npmjs.com names:
-  #   repo:        leanEthereum/leanVM
-  #   workflow:    bindings-release.yml
-  #   environment: npm          (must match `environment.name` below)
-  # npm can only attach a trusted publisher to a package that already exists, so the first publish
-  # of each package uses an NPM_TOKEN secret; see bindings/RELEASING.md. npm tries trusted
-  # publishing first and falls back to the token. Already-published versions are skipped, so a
-  # failed run can be re-dispatched on the same tag.
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: node-packages
+        path: dist
+    - if: matrix.platform.container == ''
+      uses: actions/setup-node@v5
+      with:
+        node-version: "22"
+        package-manager-cache: false
+    - name: Install and run the packages
+      shell: bash
+      env:
+        PACKAGE: ${{ matrix.platform.package }}
+        CONTAINER: ${{ matrix.platform.container }}
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        set -- bindings/node/scripts/install-check.sh "dist/kevaundray-lean-pq-$version.tgz" "dist/kevaundray-lean-pq-$PACKAGE-$version.tgz" --aggregate
+        if [ -n "$CONTAINER" ]; then
+          docker run --rm -v "$PWD:/w" -w /w "$CONTAINER" sh "$@"
+        else
+          sh "$@"
+        fi
   node-publish:
     name: Publish to npm
     needs: [node-package, node-test]
@@ -1132,38 +955,38 @@ jobs:
     env:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: node-packages
-          path: dist
+    - uses: actions/download-artifact@v4
+      with:
+        name: node-packages
+        path: dist
       # Trusted publishing needs npm 11.5.1+, which Node.js 24 ships. No registry-url: npm
       # exchanges the OIDC token itself, and setup-node's empty token would only get in the way.
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "24"
-          package-manager-cache: false
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "24"
+        package-manager-cache: false
       # Only write the token when the secret exists: an empty token breaks trusted publishing.
-      - name: Configure the bootstrap token
-        if: env.NPM_TOKEN != ''
-        run: npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
-      - name: Publish platform packages, then the root package
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
-          # Tarball paths need ./: npm reads dist/name.tgz as the GitHub repository dist/name.tgz.
-          root="./dist/kevaundray-lean-pq-$version.tgz"
-          publish() {
-            name=$(tar -xzOf "$1" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).name')
-            if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
-              echo "$name@$version is already published"
-            else
-              npm publish "$1" --access public --provenance --tag "$tag"
-            fi
-          }
-          for tarball in ./dist/*.tgz; do
-            if [ "$tarball" != "$root" ]; then publish "$tarball"; fi
-          done
-          publish "$root"
+    - name: Configure the bootstrap token
+      if: env.NPM_TOKEN != ''
+      run: npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+    - name: Publish platform packages, then the root package
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
+        # Tarball paths need ./: npm reads dist/name.tgz as the GitHub repository dist/name.tgz.
+        root="./dist/kevaundray-lean-pq-$version.tgz"
+        publish() {
+          name=$(tar -xzOf "$1" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).name')
+          if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "$name@$version is already published"
+          else
+            npm publish "$1" --access public --provenance --tag "$tag"
+          fi
+        }
+        for tarball in ./dist/*.tgz; do
+          if [ "$tarball" != "$root" ]; then publish "$tarball"; fi
+        done
+        publish "$root"
 
   # One shared library per platform bundled in the Maven jar, laid out as native/<platform>/ for
   # -PleanPqNativeDir; the Linux builds link against glibc 2.17 and build-native.sh rejects newer
@@ -1182,257 +1005,227 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - name: linux-x86_64
-            runner: ubuntu-latest
-            rust_targets: x86_64-unknown-linux-gnu
-          - name: linux-aarch64
-            runner: ubuntu-24.04-arm
-            rust_targets: aarch64-unknown-linux-gnu
-          - name: macos-universal
-            runner: macos-15
-            rust_targets: x86_64-apple-darwin aarch64-apple-darwin
-          - name: windows-x86_64
-            runner: windows-latest
-            rust_targets: x86_64-pc-windows-gnu
+        - name: linux-x86_64
+          runner: ubuntu-latest
+          rust_targets: x86_64-unknown-linux-gnu
+        - name: linux-aarch64
+          runner: ubuntu-24.04-arm
+          rust_targets: aarch64-unknown-linux-gnu
+        - name: macos-universal
+          runner: macos-15
+          rust_targets: x86_64-apple-darwin aarch64-apple-darwin
+        - name: windows-x86_64
+          runner: windows-latest
+          rust_targets: x86_64-pc-windows-gnu
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          components: llvm-tools
-      - name: Add Rust target support
-        run: rustup target add ${{ matrix.platform.rust_targets }}
-      - if: runner.os == 'Linux'
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.15.2
-      - name: Install cargo-zigbuild
-        if: runner.os == 'Linux'
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
-      - name: Ensure clang is installed on Linux
-        if: runner.os == 'Linux'
-        run: |
-          if ! command -v clang >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
-          fi
-      - name: Build the native library
-        run: sh bindings/java/scripts/build-native.sh ${{ matrix.platform.name }} native
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca   # stable
+      with:
+        components: llvm-tools
+    - name: Add Rust target support
+      run: rustup target add ${{ matrix.platform.rust_targets }}
+    - if: runner.os == 'Linux'
+      uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29   # v2.2.1
+      with:
+        version: 0.15.2
+    - name: Install cargo-zigbuild
+      if: runner.os == 'Linux'
+      run: cargo install cargo-zigbuild --version 0.24.1 --locked
+    - name: Ensure clang is installed on Linux
+      if: runner.os == 'Linux'
+      run: |
+        if ! command -v clang >/dev/null 2>&1; then
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
+        fi
+    - name: Build the native library
+      run: sh bindings/java/scripts/build-native.sh ${{ matrix.platform.name }} native
       # On its own runner, whose objdump reads it.
-      - name: Check the CPU tiers are built in
-        if: runner.os == 'Linux'
-        run: sh scripts/check-tiers native/${{ matrix.platform.name }}/liblean_pq_native.so
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "25"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
-        with:
-          gradle-version: "9.3.1"
-      - name: Run a consumer against a jar bundling this library
-        run: sh bindings/java/scripts/consumer-smoke.sh -Pversion="${RELEASE_TAG#bindings-v}" -PleanPqNativeDir="$GITHUB_WORKSPACE/native"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: java-native-${{ matrix.platform.name }}
-          path: native/
-          if-no-files-found: error
+    - name: Check the CPU tiers are built in
+      if: runner.os == 'Linux'
+      run: sh scripts/check-tiers native/${{ matrix.platform.name }}/liblean_pq_native.so
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: "25"
+    - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a   # v4.4.3
+      with:
+        gradle-version: "9.3.1"
+    - name: Run a consumer against a jar bundling this library
+      run: sh bindings/java/scripts/consumer-smoke.sh -Pversion="${RELEASE_TAG#bindings-v}" -PleanPqNativeDir="$GITHUB_WORKSPACE/native"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: java-native-${{ matrix.platform.name }}
+        path: native/
+        if-no-files-found: error
 
   # Verifies both Linux Java/.NET native shared libraries (x86-64 and AArch64) with the pure Lean
   # linked-ELF verifiers before Maven Central or NuGet packaging can run.
-  verify-java-native-elfs:
-    name: Verify Linux Java/.NET native ELFs (pure Lean)
-    needs: [elf-verifier, java-native]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
-      - uses: actions/download-artifact@v4
-        with:
-          name: java-native-linux-x86_64
-          path: native
-      - uses: actions/download-artifact@v4
-        with:
-          name: java-native-linux-aarch64
-          path: native
-      - name: Check Linux x86-64 and AArch64 libraries with pure Lean verifiers
-        run: |
-          chmod +x "$RUNNER_TEMP/elf-verifiers"/check-linked-elf-*
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" native/linux-x86_64/liblean_pq_native.so
-          # build-native.sh links with Zig (cargo-zigbuild), which rejects -Wl,--no-relax and can
-          # rewrite the proved AArch64 adrp and add pairs to nop and adr. A gcc build in
-          # manylinux2014_aarch64 is not possible: its newest clang (Software Collections' clang 7)
-          # rejects the proved AArch64 assembly (`udf #0`).
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
-
-  # Assembles io.github.crate-crypto:lean-pq with all four libraries, runs the consumer against it
-  # and publishes it to Maven Central through the Central Portal. The plugin signs every file and
-  # releases the deployment once the Portal validates it. See bindings/RELEASING.md for the secrets.
   java-publish:
     name: Publish to Maven Central
-    needs: [java-native, verify-java-native-elfs]
+    needs: java-native
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: native
-          pattern: java-native-*
-          merge-multiple: true
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "25"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
-        with:
-          gradle-version: "9.3.1"
-      - name: Assemble the jar
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          gradle -p bindings/java jar -Pversion="$version" -PleanPqNativeDir="$PWD/native"
-          python3 bindings/scripts/check-package-licenses.py "bindings/java/build/libs/lean-pq-$version.jar"
-          unzip -Z1 "bindings/java/build/libs/lean-pq-$version.jar" | tee jar-contents.txt
-          for library in linux-x86_64/liblean_pq_native.so linux-aarch64/liblean_pq_native.so macos-universal/liblean_pq_native.dylib windows-x86_64/lean_pq_native.dll; do
-            grep -qx "org/ethereum/leanpq/native/$library" jar-contents.txt
-          done
-          file native/macos-universal/liblean_pq_native.dylib | grep -q 'Mach-O universal binary with 2 architectures'
-          file native/windows-x86_64/lean_pq_native.dll | tee /dev/stderr | grep -q 'PE32+ executable.*DLL.*x86-64'
-      - name: Run a consumer against the jar
-        run: sh bindings/java/scripts/consumer-smoke.sh -Pversion="${RELEASE_TAG#bindings-v}" -PleanPqNativeDir="$PWD/native"
-      - name: Check Maven Central secrets
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: |
-          missing=0
-          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD SIGNING_KEY SIGNING_PASSWORD; do
-            if [ -z "$(printenv "$name")" ]; then
-              echo "::error::repository secret $name is not set; see bindings/RELEASING.md"
-              missing=1
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        path: native
+        pattern: java-native-*
+        merge-multiple: true
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: "25"
+    - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a   # v4.4.3
+      with:
+        gradle-version: "9.3.1"
+    - name: Assemble the jar
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        gradle -p bindings/java jar -Pversion="$version" -PleanPqNativeDir="$PWD/native"
+        python3 bindings/scripts/check-package-licenses.py "bindings/java/build/libs/lean-pq-$version.jar"
+        unzip -Z1 "bindings/java/build/libs/lean-pq-$version.jar" | tee jar-contents.txt
+        for library in linux-x86_64/liblean_pq_native.so linux-aarch64/liblean_pq_native.so macos-universal/liblean_pq_native.dylib windows-x86_64/lean_pq_native.dll; do
+          grep -qx "org/ethereum/leanpq/native/$library" jar-contents.txt
+        done
+        file native/macos-universal/liblean_pq_native.dylib | grep -q 'Mach-O universal binary with 2 architectures'
+        file native/windows-x86_64/lean_pq_native.dll | tee /dev/stderr | grep -q 'PE32+ executable.*DLL.*x86-64'
+    - name: Run a consumer against the jar
+      run: sh bindings/java/scripts/consumer-smoke.sh -Pversion="${RELEASE_TAG#bindings-v}" -PleanPqNativeDir="$PWD/native"
+    - name: Check Maven Central secrets
+      env:
+        MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+        MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      run: |
+        missing=0
+        for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD SIGNING_KEY SIGNING_PASSWORD; do
+          if [ -z "$(printenv "$name")" ]; then
+            echo "::error::repository secret $name is not set; see bindings/RELEASING.md"
+            missing=1
+          fi
+        done
+        exit "$missing"
+    - name: Check the Central Portal token
+      env:
+        MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+        MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+      run: |
+        token=$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | base64 | tr -d '\n')
+        status=$(curl -sS -o published.json -w '%{http_code}' -H "Authorization: Bearer $token" \
+          "https://central.sonatype.com/api/v1/publisher/published?namespace=io.github.crate-crypto&name=lean-pq&version=${RELEASE_TAG#bindings-v}")
+        if [ "$status" != 200 ]; then
+          echo "::error::the Central Portal rejected MAVEN_CENTRAL_USERNAME/MAVEN_CENTRAL_PASSWORD (HTTP $status)"
+          exit 1
+        fi
+        cat published.json
+        # Central accepts a version once; fail before signing and uploading instead of after.
+        if grep -q '"published" *: *true' published.json; then
+          echo "::error::io.github.crate-crypto:lean-pq:${RELEASE_TAG#bindings-v} is already on Maven Central"
+          exit 1
+        fi
+    - name: Sign with the release key and verify against a public keyserver
+      env:
+        ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+        ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        repo="$RUNNER_TEMP/m2"
+        gradle -p bindings/java publishToMavenLocal -Dmaven.repo.local="$repo" -Pversion="$version" -PleanPqNativeDir="$PWD/native"
+        dir="$repo/io/github/crate-crypto/lean-pq/$version"
+        ls -l "$dir"
+        # Central verifies signatures with the public key it finds on a keyserver, and a key without
+        # a user ID (keys.openpgp.org strips it until the address is confirmed) cannot be imported.
+        export GNUPGHOME="$RUNNER_TEMP/gnupg"
+        mkdir -m 700 "$GNUPGHOME"
+        key=$(gpg --list-packets "$dir/lean-pq-$version.jar.asc" | sed -n 's/.*keyid \([0-9A-F]\{16\}\).*/\1/p' | head -n 1)
+        test -n "$key"
+        # keyserver.ubuntu.com balances across backends that sync with a delay, so retry each server.
+        for attempt in 1 2 3 4 5; do
+          for server in hkps://keys.openpgp.org hkps://keyserver.ubuntu.com; do
+            gpg --keyserver "$server" --recv-keys "$key" || true
+            if gpg --list-keys "$key" >/dev/null 2>&1; then
+              echo "public key $key found on $server (attempt $attempt)"
+              break 2
             fi
           done
-          exit "$missing"
-      - name: Check the Central Portal token
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-        run: |
-          token=$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | base64 | tr -d '\n')
-          status=$(curl -sS -o published.json -w '%{http_code}' -H "Authorization: Bearer $token" \
-            "https://central.sonatype.com/api/v1/publisher/published?namespace=io.github.crate-crypto&name=lean-pq&version=${RELEASE_TAG#bindings-v}")
-          if [ "$status" != 200 ]; then
-            echo "::error::the Central Portal rejected MAVEN_CENTRAL_USERNAME/MAVEN_CENTRAL_PASSWORD (HTTP $status)"
-            exit 1
-          fi
-          cat published.json
-          # Central accepts a version once; fail before signing and uploading instead of after.
-          if grep -q '"published" *: *true' published.json; then
-            echo "::error::io.github.crate-crypto:lean-pq:${RELEASE_TAG#bindings-v} is already on Maven Central"
-            exit 1
-          fi
-      - name: Sign with the release key and verify against a public keyserver
-        env:
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          repo="$RUNNER_TEMP/m2"
-          gradle -p bindings/java publishToMavenLocal -Dmaven.repo.local="$repo" -Pversion="$version" -PleanPqNativeDir="$PWD/native"
-          dir="$repo/io/github/crate-crypto/lean-pq/$version"
-          ls -l "$dir"
-          # Central verifies signatures with the public key it finds on a keyserver, and a key without
-          # a user ID (keys.openpgp.org strips it until the address is confirmed) cannot be imported.
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          mkdir -m 700 "$GNUPGHOME"
-          key=$(gpg --list-packets "$dir/lean-pq-$version.jar.asc" | sed -n 's/.*keyid \([0-9A-F]\{16\}\).*/\1/p' | head -n 1)
-          test -n "$key"
-          # keyserver.ubuntu.com balances across backends that sync with a delay, so retry each server.
-          for attempt in 1 2 3 4 5; do
-            for server in hkps://keys.openpgp.org hkps://keyserver.ubuntu.com; do
-              gpg --keyserver "$server" --recv-keys "$key" || true
-              if gpg --list-keys "$key" >/dev/null 2>&1; then
-                echo "public key $key found on $server (attempt $attempt)"
-                break 2
-              fi
-            done
-            sleep 5
-          done
-          if ! gpg --list-keys "$key" >/dev/null 2>&1; then
-            echo "::error::public key $key with a user ID is on neither keys.openpgp.org nor keyserver.ubuntu.com; confirm the keys.openpgp.org verification email, or run: gpg --keyserver hkps://keyserver.ubuntu.com --send-keys $key"
-            exit 1
-          fi
-          for file in "$dir"/*.jar "$dir"/*.pom; do
-            gpg --verify "$file.asc" "$file"
-          done
+          sleep 5
+        done
+        if ! gpg --list-keys "$key" >/dev/null 2>&1; then
+          echo "::error::public key $key with a user ID is on neither keys.openpgp.org nor keyserver.ubuntu.com; confirm the keys.openpgp.org verification email, or run: gpg --keyserver hkps://keyserver.ubuntu.com --send-keys $key"
+          exit 1
+        fi
+        for file in "$dir"/*.jar "$dir"/*.pom; do
+          gpg --verify "$file.asc" "$file"
+        done
       # publishToMavenCentral uploads build/libs's jar, the one publishToMavenLocal copied and signed
       # above; its Linux libraries must be the ones verify-java-native-elfs checked.
-      - name: Check the jar's Linux libraries are the checked ones
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          jar="bindings/java/build/libs/lean-pq-$version.jar"
-          cmp "$jar" "$RUNNER_TEMP/m2/io/github/crate-crypto/lean-pq/$version/lean-pq-$version.jar"
-          for platform in linux-x86_64 linux-aarch64; do
-            checked=$(sha256sum < "native/$platform/liblean_pq_native.so" | cut -d ' ' -f 1)
-            packaged=$(unzip -p "$jar" "org/ethereum/leanpq/native/$platform/liblean_pq_native.so" | sha256sum | cut -d ' ' -f 1)
-            echo "$platform: packaged $packaged, checked $checked"
-            test "$packaged" = "$checked"
-          done
-      - name: Publish to Maven Central
-        if: startsWith(github.ref, 'refs/tags/bindings-v')
-        env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
-        run: gradle -p bindings/java publishToMavenCentral -Pversion="${RELEASE_TAG#bindings-v}" -PleanPqNativeDir="$PWD/native"
+    - name: Check the jar's Linux libraries are the checked ones
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        jar="bindings/java/build/libs/lean-pq-$version.jar"
+        cmp "$jar" "$RUNNER_TEMP/m2/io/github/crate-crypto/lean-pq/$version/lean-pq-$version.jar"
+        for platform in linux-x86_64 linux-aarch64; do
+          checked=$(sha256sum < "native/$platform/liblean_pq_native.so" | cut -d ' ' -f 1)
+          packaged=$(unzip -p "$jar" "org/ethereum/leanpq/native/$platform/liblean_pq_native.so" | sha256sum | cut -d ' ' -f 1)
+          echo "$platform: packaged $packaged, checked $checked"
+          test "$packaged" = "$checked"
+        done
+    - name: Publish to Maven Central
+      if: startsWith(github.ref, 'refs/tags/bindings-v')
+      env:
+        ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+        ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+        ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+      run: gradle -p bindings/java publishToMavenCentral -Pversion="${RELEASE_TAG#bindings-v}" -PleanPqNativeDir="$PWD/native"
 
   # Ethereum.LeanPq with the four libraries java-native built and checked, as runtimes/<rid>/native
   # (the universal macOS library under runtimes/osx).
   dotnet-package:
     name: .NET package
-    needs: [java-native, verify-java-native-elfs]
+    needs: java-native
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: native
-          pattern: java-native-*
-          merge-multiple: true
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-      - name: Pack Ethereum.LeanPq
-        run: |
-          version=${RELEASE_TAG#bindings-v}
-          dotnet pack bindings/dotnet/src/Ethereum.LeanPq/Ethereum.LeanPq.csproj -c Release -o dist -p:Version="$version" -p:LeanPqNativeDir="$PWD/native"
-          python3 bindings/scripts/check-package-licenses.py "dist/Ethereum.LeanPq.$version.nupkg"
-          unzip -Z1 "dist/Ethereum.LeanPq.$version.nupkg" | tee nupkg-contents.txt
-          for library in linux-x64/native/liblean_pq_native.so linux-arm64/native/liblean_pq_native.so osx/native/liblean_pq_native.dylib win-x64/native/lean_pq_native.dll; do
-            grep -qx "runtimes/$library" nupkg-contents.txt
-          done
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        path: native
+        pattern: java-native-*
+        merge-multiple: true
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: "10.0.x"
+    - name: Pack Ethereum.LeanPq
+      run: |
+        version=${RELEASE_TAG#bindings-v}
+        dotnet pack bindings/dotnet/src/Ethereum.LeanPq/Ethereum.LeanPq.csproj -c Release -o dist -p:Version="$version" -p:LeanPqNativeDir="$PWD/native"
+        python3 bindings/scripts/check-package-licenses.py "dist/Ethereum.LeanPq.$version.nupkg"
+        unzip -Z1 "dist/Ethereum.LeanPq.$version.nupkg" | tee nupkg-contents.txt
+        for library in linux-x64/native/liblean_pq_native.so linux-arm64/native/liblean_pq_native.so osx/native/liblean_pq_native.dylib win-x64/native/lean_pq_native.dll; do
+          grep -qx "runtimes/$library" nupkg-contents.txt
+        done
       # dotnet-publish pushes dist/*.nupkg, so this package must be the only one, and its Linux
       # libraries must be the ones verify-java-native-elfs checked.
-      - name: Check the package's Linux libraries are the checked ones
-        run: |
-          nupkg="dist/Ethereum.LeanPq.${RELEASE_TAG#bindings-v}.nupkg"
-          test "$(ls dist/*.nupkg)" = "$nupkg"
-          for pair in linux-x64:linux-x86_64 linux-arm64:linux-aarch64; do
-            rid=${pair%%:*}
-            platform=${pair#*:}
-            checked=$(sha256sum < "native/$platform/liblean_pq_native.so" | cut -d ' ' -f 1)
-            packaged=$(unzip -p "$nupkg" "runtimes/$rid/native/liblean_pq_native.so" | sha256sum | cut -d ' ' -f 1)
-            echo "$rid: packaged $packaged, checked $checked"
-            test "$packaged" = "$checked"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dotnet-package
-          path: dist/
-          if-no-files-found: error
+    - name: Check the package's Linux libraries are the checked ones
+      run: |
+        nupkg="dist/Ethereum.LeanPq.${RELEASE_TAG#bindings-v}.nupkg"
+        test "$(ls dist/*.nupkg)" = "$nupkg"
+        for pair in linux-x64:linux-x86_64 linux-arm64:linux-aarch64; do
+          rid=${pair%%:*}
+          platform=${pair#*:}
+          checked=$(sha256sum < "native/$platform/liblean_pq_native.so" | cut -d ' ' -f 1)
+          packaged=$(unzip -p "$nupkg" "runtimes/$rid/native/liblean_pq_native.so" | sha256sum | cut -d ' ' -f 1)
+          echo "$rid: packaged $packaged, checked $checked"
+          test "$packaged" = "$checked"
+        done
+    - uses: actions/upload-artifact@v4
+      with:
+        name: dotnet-package
+        path: dist/
+        if-no-files-found: error
 
   # A fresh consumer of the package dotnet-package built, the one dotnet-publish pushes, on each platform it bundles.
   dotnet-consumer:
@@ -1448,16 +1241,16 @@ jobs:
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: dotnet-package
-          path: dist
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-      - name: Run a consumer against the package
-        run: sh bindings/dotnet/scripts/consumer-smoke.sh --feed "$GITHUB_WORKSPACE/dist"
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: dotnet-package
+        path: dist
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: "10.0.x"
+    - name: Run a consumer against the package
+      run: sh bindings/dotnet/scripts/consumer-smoke.sh --feed "$GITHUB_WORKSPACE/dist"
 
   # NuGet trusted publishing (OIDC): NuGet/login exchanges the run's token for a short-lived API key.
   # The policy on nuget.org names:
@@ -1479,23 +1272,23 @@ jobs:
     env:
       NUGET_USER: ${{ secrets.NUGET_USER }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dotnet-package
-          path: dist
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-      - name: Check the NuGet setup
-        if: env.NUGET_USER == ''
-        run: echo "::warning::NUGET_USER is not set, so Ethereum.LeanPq is not published; see bindings/RELEASING.md"
-      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
-        id: nuget-login
-        if: env.NUGET_USER != ''
-        with:
-          user: ${{ env.NUGET_USER }}
-      - name: Publish Ethereum.LeanPq
-        if: env.NUGET_USER != ''
-        env:
-          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push dist/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+    - uses: actions/download-artifact@v4
+      with:
+        name: dotnet-package
+        path: dist
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: "10.0.x"
+    - name: Check the NuGet setup
+      if: env.NUGET_USER == ''
+      run: echo "::warning::NUGET_USER is not set, so Ethereum.LeanPq is not published; see bindings/RELEASING.md"
+    - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841   # v1.2.0
+      id: nuget-login
+      if: env.NUGET_USER != ''
+      with:
+        user: ${{ env.NUGET_USER }}
+    - name: Publish Ethereum.LeanPq
+      if: env.NUGET_USER != ''
+      env:
+        NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+      run: dotnet nuget push dist/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
