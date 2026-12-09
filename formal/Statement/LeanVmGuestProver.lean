@@ -52,10 +52,9 @@ def claimGroup : Nat := 17
 /-- The guest's `CLAIM_BIG`: the claims the main list loop absorbs per frame, `8` groups. -/
 def claimBig : Nat := claimGroup * 8
 
-/-- The guest's `DIGIT_GROUP`: the codeword digits both schemes' chain walk dispatches on at a
-time, a byte of the digest. -/
+/-- The guest's `DIGIT_GROUP`: the codeword digits leanXMSS's chain walk dispatches on at a time,
+a byte of the digest. -/
 def digitGroup : Nat := 4
-
 
 /-- The guest's `LX_WINDOW`: the leaf index bits a leanXMSS path dispatch covers. -/
 def lxWindow : Nat := 8
@@ -204,11 +203,17 @@ def lowWord (n : Nat) : E := ofK (K.ofBits n)
 def bytesCells (v : List UInt8) : Entry :=
   cellsOfBytes (v.take 18 ++ List.replicate (32 - (v.take 18).length) 0)
 
+/-- The guest's grid cells (`packedStream`) of a hash input `P ‖ ADRSc ‖ values`, `n` bytes of
+values, through the last one that holds a byte of them (`SP_WOTS_STREAM`, `SP_ROOTS`): cell `m`
+holds the input's bytes `16 m − 8` to `16 m + 7`. -/
+def valueStreamCells (n : Nat) : Nat := (40 + n + 7) / 16 - 2
+
 /-- One layer's hints, of the WOTS+C key `position index layer` signing `signed`, from the layer's
 part of the signature `sig`: its counter, big-endian, as a value (`sp_ctr`); its key's input as the
-stream of its chains' ends (`sp_stream`); its digits (`sp_digits`); then every chain's value
-(`wots_chain`) and the path's siblings from the leaf up (`sp_sib`); and the root the layer reaches,
-which the layer above signs. -/
+stream of its chains' ends, all cells but the last that holds ends (`sp_stream`), and that cell's
+low limb (`sp_stream_lane`); the bytes of its encoding, two digits each, in the exponent
+(`sp_digits`); then every chain's value (`wots_chain`) and the path's siblings from the leaf up
+(`sp_sib`); and the root the layer reaches, which the layer above signs. -/
 def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) :
     List (String × Entry) × List UInt8 :=
   let (tree, leaf) := Sphincs.position index layer
@@ -221,19 +226,24 @@ def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) 
     (Sphincs.address layer tree Sphincs.AddressType.wotsPublicKey leaf) ends.flatten)
   let path := Sphincs.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.valueBytes))
     Sphincs.valueBytes
+  let stream := packedStream ends.flatten
+  let cells := valueStreamCells ends.flatten.length
   ([("sp_ctr", cellsOfBytes (wots.take 4 ++ List.replicate 28 0)),
-      ("sp_stream", packedStream ends.flatten),
-      ("sp_digits", digits.map count)] ++
+      ("sp_stream", stream.take (cells - 1)),
+      ("sp_stream_lane", [ofK ((stream.getD (cells - 1) 0).limb 0)]),
+      ("sp_digits", (List.range (Sphincs.chainCount / 2)).map fun b ↦
+        count (16 * digits.getD (2 * b) 0 + digits.getD (2 * b + 1) 0))] ++
     values.map (fun v ↦ ("wots_chain", bytesCells v)) ++ path.map (fun v ↦ ("sp_sib", bytesCells v)),
     Id.run (Sphincs.climb (m := Id) (Sphincs.treeNode keccakF1600 P layer tree) key leaf path))
 
 /-- A leanSPHINCS signature's hints: the cells its claim is the hash of (`sp_claim`); the index's
-tree and leaf on each layer (`sp_index`, `Sphincs.position`) and the digest's bytes `23` to `20`
-that spell it, in the exponent (`sp_index_windows`); the randomizer's first `16` bytes as a cell
-(`sp_rand`) and its last two in the exponent (`sp_rand_tail`); each FORS leaf index's low and high
-`5`-bit halves in the exponent (`sp_fors_windows`) and its high half (`sp_fors_index`); each FORS
-tree's secret and path, a push a value (`sp_fors`); the FORS key's input as a stream of its roots
-(`sp_roots`); then each layer's hints (`sphincsLayer`), bottom first. -/
+pieces, the bottom leaf `l₀`, the middle leaf `l₁`, the top leaf `l₂` and `l₂` above its bits `3`
+and `11` (`sp_index`), and the digest's bytes that spell them in the exponent, byte `23`, byte `22`'s
+low `5` bits and its high `3`, bytes `21` and `20` (`sp_index_windows`); the randomizer as a value
+(`sp_rand`); each FORS leaf index's low and high `5`-bit halves in the exponent (`sp_fors_windows`)
+and its high half (`sp_fors_index`); the digest's last lane (`sp_junk`); each FORS tree's secret and
+path, a push a value (`sp_fors`); the FORS key's input as a stream of its roots, the cells that hold
+them (`sp_roots`); then each layer's hints (`sphincsLayer`), bottom first. -/
 def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
     List (String × Entry) :=
   let P := pk.bytes.toList.take Sphincs.valueBytes
@@ -245,6 +255,8 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
   let (index, indices) := Id.run (Sphincs.messageDigest (m := Id) keccakF1600 R P root
     message.bytes.toList)
   let (tree, leaf) := Sphincs.position index 0
+  let (l₀, l₁, l₂) := (index % 2 ^ 5, index / 2 ^ 5 % 2 ^ 5, index / 2 ^ 10)
+  let byte (b : Nat) : Nat := (digest.getD b 0).toNat
   let half := 2 ^ (Sphincs.forsTreeHeight / 2)
   let openingBytes := (Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes
   let openings := Sphincs.chunks ((sig.drop Sphincs.valueBytes).take
@@ -262,16 +274,15 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
     let (pushes, next) := sphincsLayer P index layer part acc.2
     (acc.1 ++ pushes, next)) ([], forsKey)
   [("sp_claim", LeanSphincsClaim.cells (pk, message)),
-    ("sp_index", ([0, 1, 2].flatMap fun layer ↦
-      [(Sphincs.position index layer).1, (Sphincs.position index layer).2]).map lowWord),
-    ("sp_index_windows", [23, 22, 21, 20].map fun b ↦ count (digest.getD b 0).toNat),
-    ("sp_rand", [cellOfBytes R]),
-    ("sp_rand_tail", [count (R.getD 16 0).toNat, count (R.getD 17 0).toNat]),
+    ("sp_index", [l₀, l₁, l₂, l₂ / 2 ^ 3, l₂ / 2 ^ 11].map lowWord),
+    ("sp_index_windows", [byte 23, byte 22 % 2 ^ 5, byte 22 / 2 ^ 5, byte 21, byte 20].map count),
+    ("sp_rand", bytesCells R),
     ("sp_fors_windows", indices.flatMap fun s ↦ [count (s % half), count (s / half)]),
-    ("sp_fors_index", indices.map fun s ↦ lowWord (s / half))] ++
+    ("sp_fors_index", indices.map fun s ↦ lowWord (s / half)),
+    ("sp_junk", [ofK (K.ofLane (littleEndianLane digest 3))])] ++
     openings.flatMap (fun opening ↦
       Sphincs.chunks opening Sphincs.valueBytes |>.map fun v ↦ ("sp_fors", bytesCells v)) ++
-    [("sp_roots", packedStream roots.flatten)] ++
+    [("sp_roots", (packedStream roots.flatten).take (valueStreamCells roots.flatten.length))] ++
     walk.1
 
 /-! ## LeanDA -/
