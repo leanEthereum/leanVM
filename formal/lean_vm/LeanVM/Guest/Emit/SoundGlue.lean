@@ -516,6 +516,44 @@ theorem prefix_holds (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf 
     hsem (fun _ _ ↦ ⟨fun _ _ _ _ ↦ trivial, fun _ ↦ trivial⟩) (fun _ _ _ _ _ _ ↦ trivial)
   exact (holdsListQ_true _ _ _).mp (blockSim_body hB _ ha.1 hb.1 _ k hK (hinit _ _) hAg' True fun _ _ ↦ trivial)
 
+/-- **Every cut's facts hold**, below any offset: each cut's prefix is walked on the code up to its offset
+(`cutsOk`, `prefix_holds`), where only earlier cuts' facts are read, by induction on the offset. -/
+theorem cutsBelow_of_emit (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf j).locs)
+    (hlen : (certOf j).locs.length < 2 ^ indexDepth)
+    (hcells : ∀ c ∈ (certOf j).locs, c + 1 < 2 ^ indexDepth)
+    (hs : calleesOk X ((certOf j).callees.map glob.sig) = true) (hg : (certOf j).callees.all good = true)
+    (hκ : κ ≤ 32) (hT : KeccakTable guestProgram L R) (hfp : X.main = true → fp = 1)
+    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L R i) (Post Prog glob L R cert A' i))
+    (hjt : JTHolds glob L) (hpre : BndHolds L fp (certOf j).pre) (hmem : MemPre L fp (certOf j).mem)
+    (hsem : SemHolds glob L R fp (certOf j).sem)
+    (hinit : ∀ code kret, Sim (walkEnvC j X A L R fp k Prog cert A' code kret)
+      (init (coreOf j).params.length X.main A.fp0 A.sites) k)
+    (hAg : Agrees (walkEnv j X A L R fp k Prog cert A') (Emit.run X (coreOf j) A))
+    (har : arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true)
+    (hrets : retsL (certOf j).nret (coreOf j).body = true) (hcut : cutsOk X (coreOf j) A = true)
+    (hknown : ∀ i ≤ (certOf j).cuts.length, 0 < i → Core.Stmt.HoldsList (RL Prog L R cert A') (rdG L R)
+      (valG L fp (certOf j)) ((coreOf j).body.take ((certOf j).cutAt i).start) True (fun _ ↦ True) →
+        Local.CutKn glob L R fp (certOf j) i) :
+    ∀ B, CutsBelow X L R fp B := by
+  have hσ : ∀ code kret, (walkEnvC j X A L R fp k Prog cert A' code kret).σ = valG L fp (certOf j) :=
+    fun code kret ↦ Env.σ_eq_valG (by show locTrieFrom A.locs 0 .nil = _; rw [hlocs]) hlen
+  intro B
+  induction B using Nat.strong_induction_on with
+  | _ B ih =>
+  intro c hc hJ
+  have hce := List.all_eq_true.mp hcut c hc
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (hX.cuts c hc)
+  have hcutAt : (certOf j).cutAt (i + 1) = (certOf j).cuts[i] := nth_eq hi
+  have hlenJ : ((fnOf j).code.take (certOf j).cuts[i].J).length < B := by
+    rw [List.length_take]; omega
+  have hpfx := prefix_holds hj hX hlocs hlen hcells hs hg hκ hT hfp hC hjt hpre hmem hsem hinit hAg har hrets
+    hce (ih _ hlenJ)
+  rw [hσ] at hpfx
+  have hkn := hknown (i + 1) (by omega) (by omega) (by rw [hcutAt]; exact hpfx)
+  unfold CutKn at hkn
+  rw [hcutAt] at hkn
+  exact hkn
+
 end Run
 
 /-- **A function's `RunSound` from the emitter's checks.** The statements before each cut hold
@@ -544,25 +582,8 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
   set E := walkEnv j X A L R fp k Prog cert A' with hE
   have hAg : Agrees E (Emit.run X (coreOf j) A) := agrees_run hok htab hjt
   have hcode : (fnOf j).code.take (fnOf j).code.length = (fnOf j).code := List.take_length
-  -- each cut's facts, from its statements before it (`prefix_holds`), below any offset by induction:
-  -- a cut's prefix reads only the facts of the cuts before its offset
-  have hcuts : ∀ B, CutsBelow X L R fp B := by
-    intro B
-    induction B using Nat.strong_induction_on with
-    | _ B ih =>
-    intro c hc hJ
-    have hce := List.all_eq_true.mp hcut c hc
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (hX.cuts c hc)
-    have hcutAt : (certOf j).cutAt (i + 1) = (certOf j).cuts[i] := nth_eq hi
-    have hlenJ : ((fnOf j).code.take (certOf j).cuts[i].J).length < B := by
-      rw [List.length_take]; omega
-    have hpfx := prefix_holds hj hX hlocs hlen hcells hs hg hκ hT hfpm hC hjt hpre hmem hsem hinit hAg har hrets
-      hce (ih _ hlenJ)
-    rw [hσ] at hpfx
-    have hkn := hknown (i + 1) (by omega) (by omega) (by rw [hcutAt]; exact hpfx)
-    unfold CutKn at hkn
-    rw [hcutAt] at hkn
-    exact hkn
+  have hcuts := cutsBelow_of_emit hj hX hlocs hlen hcells hs hg hκ hT hfpm hC hjt hpre hmem hsem hinit hAg har hrets
+    hcut hknown
   -- the body
   have hnret0 : (j == 1) = true → (certOf j).nret = 0 := fun hm ↦ by
     rcases hmainret with h | h

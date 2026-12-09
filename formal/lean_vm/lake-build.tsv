@@ -1,5 +1,4 @@
 # module	wall s	cpu s	peak rss MB	peak anon MB	instructions G
-LeanVM.Guest.B1.Sig.XmssSegData	30.0	30.0	5400	4200	190.0
 LeanVM.Guest.Pack.P24.Emit0	40.0	40.0	5700	4200	160.0
 LeanVM.Guest.Pack.P43.EmitW6	30.0	30.0	6800	5300	140.0
 LeanVM.Guest.Pack.P43.EmitW7	30.0	30.0	7000	5500	140.0

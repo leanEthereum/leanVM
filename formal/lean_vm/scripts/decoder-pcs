@@ -15,6 +15,8 @@ outside one) is where the verified emitter's transcription (`scripts/emit/emit.p
   siblings), then the top siblings (`sp_sib`); `sp_layer`'s counter (`sp_ctr`), siblings (`sp_sib`) and chains
   (`wots_chain`).
 The layout's constants are written too; `Fast/DecoderPcs.lean` proves the decoders' index functions are this layout.
+Each table's paths are written with it, entry by entry: the `KECCAK` atom `(f, t, a, i)` (`Located.AtomPath` in compiled
+function `f`) whose instruction the entry is, `none` where no row runs.
 
 `python3 -I scripts/decoder-pcs [--check]`, from any directory; `--check` fails when the file differs.
 """
@@ -124,16 +126,35 @@ def values(body, path=()):
     return out, count
 
 
+def fn_index(prog, key):
+    """Function `key`'s compiled index: functions by entry, `main` first at `1` (`coreOf`)."""
+    order = sorted(prog.D['core'], key=lambda k: prog.D['comp'][k]['entry'])
+    return order.index(key) + 1
+
+
+def atom_path(body, path):
+    """A `KECCAK` atom's path as `Located.AtomPath` `(t, a, i)`: a top-level atom, or atom `i` of arm `a` of the
+    top-level `match` `t`."""
+    *enc, (j, _) = path
+    if not enc:
+        return (j, 0, 0)
+    assert len(enc) == 1 and body[enc[0][0]][0] == 'match', ('decoder-pcs: a KECCAK atom below a top-level arm', path)
+    return (enc[0][0], enc[0][1], j)
+
+
 def positions(prog, key):
-    """Function `key`'s hinted values `(stream, n, arm, flags or None, position or 0)`, and the arms' counts by
-    stream; every free `KECCAK` atom pops exactly one."""
+    """Function `key`'s hinted values `(stream, n, arm, flags or None, position or 0, path or None)`, the path
+    `(f, t, a, i)` with `f` its index, and the arms' counts by stream; every free `KECCAK` atom pops exactly one."""
     pcs, free = emitted(prog, key)
-    vs, count = values(prog.D['core'][key][1])
+    body = prog.D['core'][key][1]
+    vs, count = values(body)
     used = [k[0] for _, _, _, k in vs if k]
     assert len(used) == len(set(used)) and set(used) == free, (key, 'a free KECCAK pops no value, or two')
+    f = fn_index(prog, key)
     out, arms = [], {}
     for st, n, a, k in vs:
-        out.append((st, n, a, k[1] if k else None, pcs[k[0]] if k else 0))
+        out.append((st, n, a, k[1] if k else None, pcs[k[0]] if k else 0,
+                    (f,) + atom_path(body, k[0]) if k else None))
         arms[st] = max(arms.get(st, 0), a + 1)
     return out, count, arms
 
@@ -142,15 +163,18 @@ class Table:
     """A table of positions, each entry set once."""
 
     def __init__(self, name):
-        self.name, self.ent = name, {}
+        self.name, self.ent, self.path = name, {}, {}
 
-    def put(self, i, pc):
+    def put(self, i, pc, path):
         assert i not in self.ent, (self.name, 'entry set twice', i)
+        assert (pc == 0) == (path is None), (self.name, 'an entry with a position has a path', i)
         self.ent[i] = pc
+        if path is not None:
+            self.path[i] = path
 
     def array(self, size):
         assert all(i < size for i in self.ent), (self.name, 'entry past the layout', max(self.ent))
-        return [self.ent.get(i, 0) for i in range(size)]
+        return [self.ent.get(i, 0) for i in range(size)], [self.path.get(i) for i in range(size)]
 
 
 def only(arms, stream):
@@ -165,15 +189,15 @@ def xmss(prog):
     assert only(arms, 'wots_chain') == a, 'leanXMSS: the windows and the groups have as many arms'
     sib, chain = 1, 1 + a * count['lx_sib']
     T = Table('leanXMSS')
-    for st, n, k, f, pc in vs:
+    for st, n, k, f, pc, q in vs:
         if st == 'lx_rand':
             assert f is not None and f.dig, 'leanXMSS: the randomizer is the digest row'
-            T.put(0, pc)
+            T.put(0, pc, q)
         elif st == 'lx_sib':
-            T.put(sib + a * n + k, pc)
+            T.put(sib + a * n + k, pc, q)
         elif st == 'wots_chain':
             assert f is None or f.start, 'leanXMSS: a chain value starts its chain'
-            T.put(chain + a * n + k, pc)
+            T.put(chain + a * n + k, pc, q)
         else:
             raise SystemExit(f'decoder-pcs: leanXMSS: unknown stream {st}')
     size = chain + a * count['wots_chain']
@@ -202,21 +226,21 @@ def sphincs(prog):
     ctr, node = base + ta * tn, base + ta * tn + 1
     chain = node + na * cl['sp_sib']
     T = Table('leanSPHINCS')
-    for st, n, k, f, pc in fors:
+    for st, n, k, f, pc, q in fors:
         ch, r = divmod(n, per)
-        T.put(fa * ch + k if r == 0 else fa * (trees + height * ch + r - 1) + k, pc)
-    for st, n, k, f, pc in vm:
+        T.put(fa * ch + k if r == 0 else fa * (trees + height * ch + r - 1) + k, pc, q)
+    for st, n, k, f, pc, q in vm:
         if st == 'sp_sib':
-            T.put(base + ta * n + k, pc)
+            T.put(base + ta * n + k, pc, q)
         elif st != 'sp_fors':
             raise SystemExit(f'decoder-pcs: leanSPHINCS: unknown stream {st} in main_loop3')
-    for st, n, k, f, pc in vl:
+    for st, n, k, f, pc, q in vl:
         if st == 'sp_ctr':
-            T.put(ctr, pc)
+            T.put(ctr, pc, q)
         elif st == 'sp_sib':
-            T.put(node + na * n + k, pc)
+            T.put(node + na * n + k, pc, q)
         elif st == 'wots_chain':
-            T.put(chain + ca * n + k, pc)
+            T.put(chain + ca * n + k, pc, q)
         else:
             raise SystemExit(f'decoder-pcs: leanSPHINCS: unknown stream {st} in sp_layer')
     size = chain + ca * cl['wots_chain']
@@ -248,12 +272,26 @@ def nat_array(name, doc, xs):
     return head + f'/-- {doc} -/\nabbrev {name} : Array Nat := {name}List.toArray\n'
 
 
+def path_list(name, doc, ps):
+    def one(q):
+        return 'none' if q is None else 'some (%d, %d, %d, %d)' % q
+
+    def lit(ys):
+        return '[\n    ' + ',\n    '.join(', '.join(one(x) for x in c) for c in chunks(ys, 8)) + ']'
+    parts = chunks(ps, PART)
+    ty = 'List (Option (Nat × Nat × Nat × Nat))'
+    head = ''.join(f'/-- Entries {i * PART} to {i * PART + len(p) - 1} of `{name}`. -/\n'
+                   f'noncomputable def {name}{i} : {ty} := data% {lit(p)}\n\n' for i, p in enumerate(parts))
+    return head + f'/-- {doc} -/\nnoncomputable def {name} : {ty} :=\n    ' + ' ++\n    '.join(
+        f'{name}{i}' for i in range(len(parts))) + '\n'
+
+
 def main():
     check = '--check' in sys.argv[1:]
     os.chdir(HERE.parent)
     prog = G.Prog(G.load())
-    xs, xc = xmss(prog)
-    ss, sc = sphincs(prog)
+    (xs, xp), xc = xmss(prog)
+    (ss, sp), sc = sphincs(prog)
     consts = '\n'.join(f'/-- {d} -/\nabbrev {n} : Nat := {v}\n' for n, v, d in xc + sc)
     text = f'''/-
   LeanVM.Guest.Data.DecoderPcs
@@ -263,12 +301,15 @@ def main():
 
 module
 
+meta import LeanVM.Guest.DataLit
+
 /-!
 # The positions of the signature checks' hinted `KECCAK`s
 
 Each entry is the bytecode position of the `KECCAK` instruction taking a slot's hinted value in an arm, in the layout
 the decoders index (`Fast.xPcIdx`, `Fast.spPcIdx`), `0` where no row runs. The layout's constants are below;
-`Fast/DecoderPcs.lean` proves the index functions follow them.
+`Fast/DecoderPcs.lean` proves the index functions follow them. Each table's paths name, entry by entry, the `KECCAK`
+atom whose instruction it is (`none` where no row runs).
 -/
 
 namespace LeanVM.Guest.Data
@@ -278,6 +319,8 @@ namespace LeanVM.Guest.Data
 {consts}
 {nat_array('xmssPcs', 'leanXMSS check\'s positions, by `Fast.xPcIdx`.', xs)}
 {nat_array('sphincsPcs', 'leanSPHINCS check\'s positions, by `Fast.spPcIdx`.', ss)}
+{path_list('xmssPaths', 'leanXMSS check\'s `KECCAK` atoms `(f, t, a, i)` (`Located.AtomPath` in function `f`), entry by entry.', xp)}
+{path_list('sphincsPaths', 'leanSPHINCS check\'s `KECCAK` atoms `(f, t, a, i)`, entry by entry.', sp)}
 end
 end LeanVM.Guest.Data
 '''

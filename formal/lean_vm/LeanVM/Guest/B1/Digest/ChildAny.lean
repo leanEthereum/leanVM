@@ -73,7 +73,7 @@ private theorem loop_ok (rd : Reader) (f : FnId) (x n c mk : Tm AnName) :
     Cmd.CallsOk (coreProgram.Rel rd) rd [anLoop f x n c mk] :=
   ⟨⟨trivial, fun _ _ => Iff.rfl, trivial⟩, trivial⟩
 
-private theorem an_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd anyRef.body := by
+theorem an_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd anyRef.body := by
   refine ⟨trivial, ⟨⟨⟨disp_ok rd 0 1 (by omega), ?_⟩, trivial⟩, ?_⟩, trivial, trivial, trivial⟩
   · rw [Cmd.callsOk_append, Cmd.callsOk_append]
     exact ⟨⟨anFrame_callsOk _ _ _, loop_ok rd _ _ _ _ _⟩, disp_ok rd 1 0 (by omega)⟩

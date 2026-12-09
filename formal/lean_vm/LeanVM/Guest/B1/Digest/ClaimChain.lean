@@ -89,5 +89,11 @@ theorem claim_list_chain_fwd {rd : Reader} {args rets : List E}
     (f := fn% «claim_list_chain») (by kernel_rfl)) _ _).trans
     (Map.checkC_sem_iff ch_linked _ _ (ch_callsOk rd))).mp h)
 
+/-- **`claim_list_chain`'s meaning gives its core relation.** -/
+theorem claim_list_chain_bwd {rd : Reader} {args rets : List E} (h : ClaimChainM rd args rets) :
+    coreProgram.Rel rd fn_idx% «claim_list_chain» args rets :=
+  ((rel_iff_sem (coreProgram_find?_nth (j := idx% «claim_list_chain») (f := fn% «claim_list_chain»)
+    (by kernel_rfl)) _ _).trans (Map.checkC_sem_iff ch_linked _ _ (ch_callsOk rd))).mpr (chRef_bwd h)
+
 end
 end LeanVM.Guest.B1.Digest

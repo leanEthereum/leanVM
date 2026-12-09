@@ -127,13 +127,12 @@ private theorem ch_disp : chSel0.all notDisp = true ∧ chSel1.all notDisp = tru
 theorem ch_walk (σ : Val) : walk σ (fn% «claim_list_chain»).body =
     .ret ((if σ chC = 0 then (if σ chC2 = 0 then chSel0 else chSel1) else chSel2).flatMap (flEvs σ))
       [.n (val% «claim_list_chain» "s12#0"), .n (val% «claim_list_chain» "s12#0[1]")] := by
-  rw [ch_body, walk_selL_ret σ _ _ ch_brFlat, ch_selL]
-  rw [ch_selL]
   obtain ⟨d0, d1, d2⟩ := ch_disp
-  split_ifs
-  · exact dispOk_of d0
-  · exact dispOk_of d1
-  · exact dispOk_of d2
+  have hd : ∀ t ∈ selL σ (chPre ++ .ite chC (chZpre ++ [.ite chC2 chZ1 chZ2]) chN :: chPost), DispOk σ t := by
+    rw [ch_selL]
+    split_ifs
+    exacts [dispOk_of d0, dispOk_of d1, dispOk_of d2]
+  rw [ch_body, walk_selL_ret σ _ _ ch_brFlat hd, ch_selL]
 
 /-! ## What each run places, calls and loads -/
 
@@ -236,34 +235,29 @@ theorem readsAt_takeG {p : E} {xs : List E} (h : ReadsAt rd p xs) (k : ℕ) : Re
     simp only [List.length_take] at hi
     rw [List.getElem_take]; exact h i (by omega)
 
-theorem readsAt_zero_drop {p L s : ℕ} (h : ReadsAt rd (gen ^ p) (List.replicate L (0 : E))) :
-    ReadsAt rd (gen ^ (p + s)) (List.replicate (L - s) (0 : E)) := by
-  have := readsAt_dropG h s
-  rwa [List.drop_replicate] at this
-
-private theorem gen_isInK_one (a : ℕ) : IsInK (gen ^ a + 1) := by
+theorem gen_isInK_one (a : ℕ) : IsInK (gen ^ a + 1) := by
   have := isInK_gen_add a 0; rwa [pow_zero] at this
 
-private theorem gen_add_one_eq_zero {a : ℕ} (ha : a < 2 ^ 64 - 1) : gen ^ a + 1 = 0 ↔ a = 0 := by
+theorem gen_add_one_eq_zero {a : ℕ} (ha : a < 2 ^ 64 - 1) : gen ^ a + 1 = 0 ↔ a = 0 := by
   rw [e_add_eq_zero_iff, gen_pow_eq_one_iff ha]
 
-private theorem gen_add_gen_eq_zero {a b : ℕ} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) :
+theorem gen_add_gen_eq_zero {a b : ℕ} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) :
     gen ^ a + gen ^ b = 0 ↔ a = b := by
   rw [e_add_eq_zero_iff]; exact ⟨gen_pow_inj ha hb, fun h => h ▸ rfl⟩
 
-private theorem word2_add_eq_zero {b : ℕ} (hb : b < 2 ^ 64 - 1) : word 2 0 + gen ^ b = 0 ↔ b = 1 := by
+theorem word2_add_eq_zero {b : ℕ} (hb : b < 2 ^ 64 - 1) : word 2 0 + gen ^ b = 0 ↔ b = 1 := by
   rw [e_add_eq_zero_iff, word_gen]
   constructor
   · intro h; exact (gen_pow_inj (by norm_num) hb (by rw [pow_one]; exact h)).symm
   · intro h; rw [h, pow_one]
 
-private theorem word1_add_eq_zero {b : ℕ} (hb : b < 2 ^ 64 - 1) : word 1 0 + gen ^ b = 0 ↔ b = 0 := by
+theorem word1_add_eq_zero {b : ℕ} (hb : b < 2 ^ 64 - 1) : word 1 0 + gen ^ b = 0 ↔ b = 0 := by
   rw [e_add_eq_zero_iff, word_one]
   constructor
   · intro h; exact (gen_pow_eq_one_iff hb).mp h.symm
   · intro h; rw [h, pow_zero]
 
-private theorem load_gpow (hlow : LowDef 23 rd) {a : ℕ} (ha : a < 2 ^ 23) : ∃ t, LoadHolds rd (gen ^ a) 0 t := by
+theorem load_gpow23 (hlow : LowDef 23 rd) {a : ℕ} (ha : a < 2 ^ 23) : ∃ t, LoadHolds rd (gen ^ a) 0 t := by
   rw [gen_pow_eq_ofK]; exact memOK_load hlow.low ha
 
 /-- **The chain's relation on its honest memory** (free reader): the claims at `g^eP`, the zero
@@ -303,10 +297,10 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn0 :
     obtain ⟨t, ht⟩ := hz (keccakState + fsToken) (by simp only [keccakState, fsToken] at this ⊢; omega)
     exact ⟨cells.take (claimCells * G), by simp; omega, readsAt_takeG hr _, 0, 0, t,
       ChainR.free hf _ _ _ _ _, ht⟩
-  obtain ⟨tb, htb⟩ := load_gpow hlow ha'
-  obtain ⟨tg, htg⟩ := load_gpow hlow (show b < 2 ^ 23 by omega)
-  obtain ⟨tr, htr⟩ := load_gpow hlow (show c < 2 ^ 23 by simp only [claimGroup] at hc17; omega)
-  obtain ⟨tn, htn⟩ := load_gpow hlow hn
+  obtain ⟨tb, htb⟩ := load_gpow23 hlow ha'
+  obtain ⟨tg, htg⟩ := load_gpow23 hlow (show b < 2 ^ 23 by omega)
+  obtain ⟨tr, htr⟩ := load_gpow23 hlow (show c < 2 ^ 23 by simp only [claimGroup] at hc17; omega)
+  obtain ⟨tn, htn⟩ := load_gpow23 hlow hn
   refine ⟨gen_isInK_one a, fun h0 => ⟨gen_isInK_one b, fun _ => htail 1, fun hb0 => ⟨?_, ?_, htail 0⟩⟩,
     fun h0 => ⟨?_, ?_, ?_, htail 0⟩, ⟨tb, htb⟩, ⟨tg, htg⟩, ⟨tr, htr⟩, ?_, ⟨tn, htn⟩⟩
   · have ha0 : a = 0 := (gen_add_one_eq_zero (by omega)).mp h0

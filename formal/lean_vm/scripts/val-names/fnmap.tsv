@@ -1,5 +1,4 @@
 # The function of a file or a declaration, where the source names none, decided by reading it (rewrite.py --fn-map): `FILE F`, `FILE@decl F`, `tie T F`; `F` a function, a family `f__L`, `f__L_loop0`, or functions `f,g` one template serves; `align NAME F`: positions in the list `NAME` are `F`'s body's.
-LeanVM/Guest/B1/Sig/XmssSegT.lean main_loop2
 LeanVM/Guest/B1/Ring/WeightComplete.lean ring_switch_weight
 LeanVM/Guest/B1/Eq/RsRows.lean@rs_eq_rows_L0_body rs_eq_rows__L0
 LeanVM/Guest/B1/Eq/PlusOne.lean plus_one_run__L
@@ -130,43 +129,11 @@ LeanVM/Guest/B1/Da/WeightsAt.lean da_weights
 LeanVM/Guest/B1/Da/Offsets.lean@da_column_offsets_val da_column_offsets
 # Digest: each function's own declarations; the generic frame and loop walks (anyOk, grpOk, monoOk, loop steps) stay parametric; a proof over every `*_last__L{k}` by its family
 LeanVM/Guest/B1/Digest/ChildDigest.lean child_claim_list_digest
-LeanVM/Guest/B1/Digest/ChildList.lean@child_claim_list_any_sound child_claim_list_any
-LeanVM/Guest/B1/Digest/ChildListAt.lean child_claim_list_any
-LeanVM/Guest/B1/Digest/ChildListAt0.lean child_claim_list_any
-LeanVM/Guest/B1/Digest/ChildListCChk.lean@cccOk child_claim_list_last__L
 LeanVM/Guest/B1/Digest/ChildListDefs.lean@cclP child_claim_list_last__L
 LeanVM/Guest/B1/Digest/ChildListDefs.lean@cclOk child_claim_list_last__L
-LeanVM/Guest/B1/Digest/ChildMono.lean@child_claim_list_mono_sound child_claim_list_mono
-LeanVM/Guest/B1/Digest/ClaimList.lean@tail_sound claim_list_tail
-LeanVM/Guest/B1/Digest/ClaimList.lean@claim_list_digest_sound claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListAt.lean claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListCBig2.lean claim_list_chain_loop0
-LeanVM/Guest/B1/Digest/ClaimListCBig5.lean claim_list_chain_loop0
-LeanVM/Guest/B1/Digest/ClaimListCChk.lean@clSplitS claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListCChk.lean@clBigS claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListCChk.lean@clGrpS claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListCChk.lean@clDispS claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListCLast.lean@tail_rel_of claim_list_tail
-LeanVM/Guest/B1/Digest/ClaimListDefs.lean@clOk claim_list_last__L
-LeanVM/Guest/B1/Digest/ClaimListPops.lean@clLastWitOk claim_list_last__L
-LeanVM/Guest/B1/Digest/ClaimListPops.lean@tail_pops claim_list_tail
-LeanVM/Guest/B1/Digest/ClaimListPops.lean@cl_valid_pops claim_list_digest
-LeanVM/Guest/B1/Digest/ClaimListsAtM.lean child_claim_list_digest
-LeanVM/Guest/B1/Digest/MonoAt.lean child_claim_list_mono
-LeanVM/Guest/B1/Digest/MonoAt0.lean child_claim_list_mono
-LeanVM/Guest/B1/Digest/MonoCChk.lean@mlcSide child_claim_list_mono_last__L
-LeanVM/Guest/B1/Digest/MonoCChk.lean@mlcOk child_claim_list_mono_last__L
-LeanVM/Guest/B1/Digest/MonoCChk.lean@mcWin child_claim_list_mono_loop0
-LeanVM/Guest/B1/Digest/MonoCLasts.lean child_claim_list_mono_last__L
 LeanVM/Guest/B1/Digest/MonoDefs.lean@endOf child_claim_list_mono_last__L
 LeanVM/Guest/B1/Digest/MonoDefs.lean@mlOk child_claim_list_mono_last__L
 LeanVM/Guest/B1/Digest/Range.lean list_split
-LeanVM/Guest/B1/Digest/ChildList.lean@childLast_sound child_claim_list_last__L
-LeanVM/Guest/B1/Digest/ChildListCore.lean@ccl_core child_claim_list_last__L
-LeanVM/Guest/B1/Digest/ChildMono.lean@monoLast_sound child_claim_list_mono_last__L
-LeanVM/Guest/B1/Digest/ClaimList.lean@claimLast_sound claim_list_last__L
-LeanVM/Guest/B1/Digest/ClaimListCLast.lean@claimLast_complete claim_list_last__L
-LeanVM/Guest/B1/Digest/MonoCLasts.lean@mlc_core child_claim_list_mono_last__L
 # Selectors: each specialization family by its file
 LeanVM/Guest/B1/Selectors/BlockSelector.lean block_selector__L
 LeanVM/Guest/B1/Selectors/BlockSelectorTab.lean block_selector_tab__L
@@ -465,7 +432,6 @@ LeanVM/Guest/B1/Gkr/GlsWords.lean@glsl_total gkr_layers__L_loop0
 LeanVM/Guest/B1/KeccakGkr/PackLoop.lean@pkZs keccak_layer__L_loop0
 LeanVM/Guest/Exact/SphincsPinned.lean@sBitsAtoms verify_sig_lean_sphincs
 LeanVM/Guest/Lift/XmssLeaf.lean@segLoad main_loop2
-LeanVM/Guest/Lift/Sig.lean@loads_seg main_loop2
 LeanVM/Guest/Fast/Main.lean main
 LeanVM/Guest/SoundFacts.lean main
 LeanVM/Guest/Budget/MainCount.lean@mainCallW main

@@ -23,10 +23,11 @@ public import LeanVM.Guest.B1.Da.DaPops
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
 public import LeanVM.Guest.B1.Main.MainPops
 import LeanVM.Guest.B1.Main.MainNoWit
-import LeanVM.Guest.B1.Digest.ClaimListPops
+import LeanVM.Guest.B1.Digest.ClaimPops
 import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.Bits
 import Clean.Circuit.Explicit
 
 /-!
@@ -293,12 +294,12 @@ theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {
     SameStreams ((List.range' 0 w.children.length).flatMap fun c =>
       l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)) (childSeg bytecode iv s w) := by
   have hx : (xPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1))
+    have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.xmss)))
     simp only [List.length_map] at this
     exact this
   have hs : (sPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.sphincs (w.sphincsSignatures.map (·.1))
+    have := congrArg List.length (plan_children_lengths s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.sphincs)))
     simp only [List.length_map] at this
     exact this

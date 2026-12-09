@@ -19,9 +19,9 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.CRecHosPE
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Budget.ClosedDefs
+public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 import LeanVM.Guest.B1.Main.MainGoalsClR
 import LeanVM.Guest.Count.Instances
-import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
 import LeanVM.Guest.B2C.RunsFit
 import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.Start
@@ -129,14 +129,35 @@ theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     exact ⟨t, hn, hv, hb, hp, ht, hli, hcnt iv s w hrel hlim rd t hT hv hb, hpops iv s w hrel hlim rd t hT hv,
       hexact iv s w hrel hlim rd t hT hv⟩
 
+/-- **`main`'s node pops the honest pushes**, its callees' trees popping `q`'s entries, `q` agreeing with the
+honest pushes' segments (`MainSegs`). Stated of a tree `t`: elaborating against `main`'s node itself would evaluate
+its pops (`SameStreams` unfolds to a `∀`). -/
+theorem main_pops_sameStreams {fs SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
+    {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {rd : Reader} {σ : Val} {bufs : List ℕ}
+    {ks : List Tree} {t : Tree} (ht : t = Memory.Tree.node fn_idx% «main» σ bufs ks) (hlim : GuestLimits s w)
+    (hv : t.Valid coreProgram rd [] [])
+    (hMV : B1.Main.MVals rd σ (hm fs 0 iv s w))
+    (hT : KidsT (B1.Main.mCalls σ (hm fs 0 iv s w))
+      ((fun _ => True) :: mTsR (hm fs 0 iv s w) (mainPredsHP fs SB SK Bv Pvs s w q).withExact rd) ks)
+    (hc : calls (B1.Main.mEvs σ) = B1.Main.mCalls σ (hm fs 0 iv s w)) (hg : MainSegs fs iv s w q rd) :
+    SameStreams (t.pops coreProgram rd) (Hints.honestPushes bytecode iv s w) := by
+  subst ht
+  have e := @main_tree_popsR rd σ (hm fs 0 iv s w) (hData_bounds hlim fs 0) bufs ks hv hMV
+    ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)) q (B1.Main.kidsT_dropExact hT) hc
+  have e2 := main_pops_honest fs 0 hlim rfl rfl hg.cx hg.cs hg.d0 hg.d1 hg.r2 hg.r3 hg.da hg.kids hg.agg
+  -- `SameStreams` unfolds to a `∀`: kept opaque here, `trans` would otherwise evaluate `main`'s pops.
+  revert e e2
+  generalize (Memory.Tree.node fn_idx% «main» σ bufs ks).pops coreProgram rd = P
+  generalize Hints.honestPushes bytecode iv s w = H
+  exact fun e e2 => e.trans e2
+
 /-- **`main` is complete within the budget `b`, with its pops, every node exact**: route S's callees in `MainPopsS`,
 route R's in `MainGoalsRR` and those with computed hints also in `MainGoalsRE`. -/
 theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     (b : Budget) {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
-    (hfs : 2 ≤ fs fn_idx% «main») (hxc : B1.Sig.verify_lean_xmss_complete_Spec)
-    (hsc : B1.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
+    (hfs : 2 ≤ fs fn_idx% «main») (hS : MainStatics fs SB SK)
     (hPS : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       MainPopsS fs 0 iv s w (Q iv s w))
     (hR : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
@@ -186,7 +207,7 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       calls (B1.Main.mEvs σ) = B1.Main.mCalls σ (hm fs 0 iv s w) ∧ bufs = B1.Main.mSizes (hData iv s w))
     (fun iv s w => Bmain fs SB SK (childBv Bvf w) 0 iv s w) hfs ?_ ?_ ?_ ?_ hwords
   · intro iv s w hrel hlim hok
-    obtain ⟨n, L, hn, hW, hab, hD, -, hR⟩ := main_honest_budgetBRE bytecode_length hrel hlim hxc hsc
+    obtain ⟨n, L, hn, hW, hab, hD, -, hR⟩ := main_honest_budgetBRE bytecode_length hrel hlim
       hS (hPS iv s w hrel hlim hok) ((hR iv s w hrel hlim hok).withExact (hRE iv s w hrel hlim hok) (hag iv s w hrel hlim))
     exact ⟨n, L, hn, hW, fun q hq => by simpa using hab q hq, hD, hR⟩
   · intro iv s w hrel hlim rd t hTt hv hb op
@@ -200,11 +221,8 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     have := hinstrs iv s w hrel hlim op
     omega
   · intro iv s w hrel hlim rd t hTt hv
-    obtain ⟨σ, bufs, ks, rfl, hMV, hT, hc, -⟩ := hTt
-    have e := main_tree_popsR (hData_bounds hlim fs 0) hv hMV _ _ (B1.Main.kidsT_dropExact hT) hc
-    have hg := hseg iv s w hrel hlim rd
-    exact e.trans (main_pops_honest fs 0 hlim rfl rfl hg.cx hg.cs hg.d0 hg.d1 hg.r2
-      hg.r3 hg.da hg.kids hg.agg)
+    obtain ⟨σ, bufs, ks, ht, hMV, hT, hc, -⟩ := hTt
+    exact main_pops_sameStreams ht hlim hv hMV hT hc (hseg iv s w hrel hlim rd)
   · intro iv s w hrel hlim rd t hTt hv
     obtain ⟨σ, bufs, ks, rfl, -, hT, hc, -⟩ := hTt
     exact B1.Main.main_every hv hT hc
@@ -214,8 +232,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
-    (hfs : 2 ≤ fs fn_idx% «main») (hxc : B1.Sig.verify_lean_xmss_complete_Spec)
-    (hsc : B1.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
+    (hfs : 2 ≤ fs fn_idx% «main») (hS : MainStatics fs SB SK)
     (hPS : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       MainPopsS fs 0 iv s w (Q iv s w))
     (hR : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
@@ -238,7 +255,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       t.BufsOk coreProgram → (mainPredsH s w (hDvNH w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ l5Lin (c5 op) (s5 op) (v5 op) (work s w)) :
     MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf ω H c5 s5 v5 jt) :=
-  mainComplete_of_mainPE fs cert cnt _ ω jt H hfs hxc hsc hS hPS hR hRE hag hseg hcnt
+  mainComplete_of_mainPE fs cert cnt _ ω jt H hfs hS hPS hR hRE hag hseg hcnt
     (fun op s _ => (H op).clA + (H op).clS * s.claims.xmss.length)
     (fun op s _ => (H op).clA + (H op).clS * s.claims.sphincs.length)
     (fun op s w => (H op).dvA + (H op).dvR * (work s w).rawDaRows +
@@ -271,8 +288,7 @@ loop's route R form its E form's.
 
 `VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHypL5_of_vs`:
 `MainExactHypL5` from it (`mainGoalsRR_l5E`); `vsExactHyp_of`: `VsExactHyp` from `verify_sub`'s callees with computed
-hints exact (`VsKidsExact`, `verifySubGoalsTBR_deployedE`). `mainExactHypL5_of_vk`: `MainExactHypL5` from
-`verify_keccak`'s and `verify_shift`'s trees exact alone (`vs_kids_exact_of_vk`).
+hints exact (`VsKidsExact`, `verifySubGoalsTBR_deployedE`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -293,7 +309,7 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
     MainCompletePE B2C.fs B2C.cert B2C.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
   mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pvs := deployedVsT) (Q := mainPopsD)
     (B2C.ωArm B2C.xmssArmC) B2C.jtSets Count.mainCounts (B2C.two_le_fs _)
-    B1.Sig.verify_lean_xmss_complete_holds B1.Sig.sphincs_complete Count.mainStatics
+    Count.mainStatics
     (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_l1 hl fun _ => rfl, B1.Main.mainPopsS_l2 hl fun _ => rfl⟩)
     (fun _ _ _ hr hl hok =>
       { clx := B1.Main.mainGoalClXR hl Count.mainStatics fun _ => rfl
@@ -307,7 +323,7 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
     (fun _ _ _ hr hl rd =>
       ⟨B1.Main.mainSegs_cx (fun _ => rfl) rd, B1.Main.mainSegs_cs (fun _ => rfl) rd,
         B1.Main.mainSegs_d0 (fun _ => rfl) rd, B1.Main.mainSegs_d1 (fun _ => rfl) rd,
-        B1.Main.mainSegs_r2 hr hl (fun _ => rfl) rd, B1.Main.mainSegs_r3 hr hl (fun _ => rfl) rd,
+        B1.Main.mainSegs_r2 hr (fun _ => rfl) rd, B1.Main.mainSegs_r3 hr (fun _ => rfl) rd,
         B1.Main.mainSegs_da hr (fun _ => rfl) rd, B1.Main.mainSegs_kids hl (fun _ => rfl) rd,
         B1.Main.mainSegs_agg (fun _ => rfl) rd⟩)
     (B2C.cnt_le_weight_arm B2C.xmssArmC B2C.xmssArmC_spec) l5C ccS vsCnt
@@ -367,12 +383,6 @@ theorem vsExactHyp_of
 theorem mainExactHypL5_of_kids
     (hK : B1.VerifySub.VsKidsExact B2C.fs B2C.cert 16 Count.vsWordsOs vkBound) : MainExactHypL5 :=
   mainExactHypL5_of_vs (vsExactHyp_of hK)
-
-/-- **The children's loop, every node exact**, given `verify_keccak`'s and `verify_shift`'s trees exact:
-`verify_sub`'s other callees by `vs_kids_exact_of_vk`. -/
-theorem mainExactHypL5_of_vk (hvk : B1.VerifySub.VkCompleteAtBKE B2C.fs B2C.cert 16 vkBound)
-    (hvsh : B1.VerifySub.VshKidExact B2C.fs B2C.cert 16 Count.vsWordsOs) : MainExactHypL5 :=
-  mainExactHypL5_of_kids (B1.VerifySub.vs_kids_exact_of_vk B2C.runsInj hvk hvsh)
 
 end
 end LeanVM.Guest.Budget

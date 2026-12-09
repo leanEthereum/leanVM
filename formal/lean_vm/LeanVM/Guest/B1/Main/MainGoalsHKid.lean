@@ -18,6 +18,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
 public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.B1.Main.Loop4
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
@@ -244,9 +245,9 @@ def hKid (c : ℕ) : KidH where
   es := hEs w c
   base := gen ^ hW s w c
   cx := (w.children.map fun ch =>
-    digestHalves (claimListDigest LeanXmss.PublicKey.bytes ch.statement.claims.xmss)).getD c (0, 0)
+    digestHalves (claimListDigest ch.statement.claims.xmss)).getD c (0, 0)
   cs := (w.children.map fun ch =>
-    digestHalves (claimListDigest Sphincs.PublicKey.bytes ch.statement.claims.sphincs)).getD c
+    digestHalves (claimListDigest ch.statement.claims.sphincs)).getD c
     (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
   defer := (w.children.map fun ch => ch.statement.deferredClaim.toWords).getD c []
@@ -265,12 +266,12 @@ theorem hKid_es {c : ℕ} (hc : c < w.children.length) :
 
 theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cx =
-      digestHalves (claimListDigest LeanXmss.PublicKey.bytes w.children[c].statement.claims.xmss) :=
+      digestHalves (claimListDigest w.children[c].statement.claims.xmss) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cs = digestHalves
-      (claimListDigest Sphincs.PublicKey.bytes w.children[c].statement.claims.sphincs) :=
+      (claimListDigest w.children[c].statement.claims.sphincs) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_da {c : ℕ} (hc : c < w.children.length) :

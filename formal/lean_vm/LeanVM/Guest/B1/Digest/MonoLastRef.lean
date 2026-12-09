@@ -180,13 +180,13 @@ private theorem gapsOf_getD (ρ : CmName → E) {k j : ℕ} (hj : j < k) :
     (gapsOf ρ k).getD j 0 = ρ (.gap j) := by
   simp [gapsOf, List.getD_eq_getElem?_getD, hj]
 
-private theorem cmlCov_eval (ρ : CmName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
+theorem cmlCov_eval (ρ : CmName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
     (j : ℕ) : (cmlCov j).eval ρ = covW (ρ .cov0) gaps j := by
   induction j with
   | zero => rfl
   | succ j ih => simp only [cmlCov, Tm.eval, covW, ih, hg]
 
-private theorem cmlEnt_eval (ρ : CmName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
+theorem cmlEnt_eval (ρ : CmName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
     (j : ℕ) : (cmlEnt j).eval ρ = entW (ρ .ent0) gaps j := by
   induction j with
   | zero => rfl
@@ -280,6 +280,92 @@ theorem cmlRef_fwdAt {k f : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.Sa
       simpa [List.getD_eq_getElem?_getD, hlt] using this
   · rw [← hcov k le_rfl]; simpa [Tm.eval] using hend
 
+/-- **`MonoLastM` at the gaps `gaps`.** -/
+def MonoLastAt (k f : ℕ) (rd : Reader) (gaps : List E) : List E → List E → Prop
+  | [rec, cov0, ent0, reg, mark, limit], [d0, d1] => ∃ t0, TokOk rd f rec t0 ∧
+      if k = 0 then ChainR rd t0 (padCells [0] 0) 1 true [d0, d1] ∧
+        ∃ q, cov0 = q * reg ∧ RangeChecked rd q limit
+      else ∃ cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
+        (∀ j < k, MonoClaimAt rd cov0 ent0 mark gaps j cells) ∧
+        ChainR rd t0 (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true
+          [d0, d1] ∧
+        ∃ q, covW cov0 gaps k * word (2 ^ k) 0 = q * reg ∧ RangeChecked rd q limit
+  | _, _ => False
+
+theorem monoLastAt_of {k f : ℕ} {args rets : List E} (h : MonoLastM k f rd args rets) :
+    ∃ gaps, MonoLastAt k f rd gaps args rets := by
+  match args, rets, h with
+  | [_, _, _, _, _, _], [_, _], ⟨t0, ht, hm⟩ =>
+    by_cases hk : k = 0
+    · rw [ite_eq_left hk] at hm
+      exact ⟨[], t0, ht, by rw [ite_eq_left hk]; exact hm⟩
+    · rw [ite_eq_right hk] at hm
+      obtain ⟨gaps, rest⟩ := hm
+      exact ⟨gaps, t0, ht, by rw [ite_eq_right hk]; exact rest⟩
+
+/-- **The last claims' commands from their meaning at the gaps `gaps`**, a valuation naming them. -/
+theorem cmlRef_bwdAt {k f : ℕ} {gaps : List E} {args rets : List E} (h : MonoLastAt k f rd gaps args rets) :
+    ∃ ρ : CmName → E, (cmlRef k f).params.map ρ = args ∧ Cmd.SatList rd ρ (cmlRef k f).body ∧
+      (cmlRef k f).rets.map (Tm.eval ρ) = rets ∧ ∀ j, ρ (.gap j) = gaps.getD j 0 := by
+  obtain ⟨rec, cov0, ent0, reg, mark, limit, d0, d1, rfl, rfl⟩ : ∃ rec cov0 ent0 reg mark limit d0 d1,
+      args = [rec, cov0, ent0, reg, mark, limit] ∧ rets = [d0, d1] := by
+    match args, rets, h with
+    | [rec, cov0, ent0, reg, mark, limit], [d0, d1], _ =>
+      exact ⟨rec, cov0, ent0, reg, mark, limit, d0, d1, rfl, rfl⟩
+  obtain ⟨t0, htok, hm⟩ := h
+  split at hm
+  · rename_i hk
+    obtain ⟨hch, q, hq, y, t1, t2, hr⟩ := hm
+    by_cases hf : f = 1
+    · have ht0 : t0 = none := by simpa [TokOk, hf] using htok
+      subst ht0
+      obtain ⟨g, hg⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CmName.run j)) (msg := [])
+        (out := [.v (.out 0), .v (.out 1)]) rfl (hashR_nil.mpr hch) (by simp)
+      let ρ : CmName → E := fun
+        | .rcd => rec | .cov0 => cov0 | .ent0 => ent0 | .reg => reg | .mark => mark
+        | .limit => limit | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
+        | .run j => g j | .out j => if j = 0 then d0 else d1 | .gap j => gaps.getD j 0 | _ => 0
+      refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
+      show Cmd.SatList rd ρ (if k = 0 then _ else _)
+      rw [ite_eq_left hk, ite_eq_left hf, Cmd.satList_append, cmlEnd_iff]
+      exact ⟨hg ρ rfl rfl fun _ => rfl, hq, hr⟩
+    · obtain ⟨g, hg⟩ := chainC_of_chainR (t0 := cmlT f) (tk := fun j => .v (CmName.run j))
+        (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)]) hch (by simp)
+      let ρ : CmName → E := fun
+        | .rcd => rec | .cov0 => cov0 | .ent0 => ent0 | .reg => reg | .mark => mark
+        | .limit => limit | .tok => tokOf t0 | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
+        | .run j => g j | .out j => if j = 0 then d0 else d1 | .gap j => gaps.getD j 0 | _ => 0
+      obtain ⟨htk, hT⟩ := cmlTok_bwd (ρ := ρ) htok rfl
+      refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
+      show Cmd.SatList rd ρ (if k = 0 then _ else _)
+      rw [ite_eq_left hk, ite_eq_right hf, Cmd.satList_append, Cmd.satList_append, cmlEnd_iff]
+      exact ⟨⟨htk, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩, hq, hr⟩
+  · rename_i hk
+    obtain ⟨cells, hlg, hl, hcl, hch, q, hq, y, t1, t2, hr⟩ := hm
+    choose gt hgt using fun j (hj : j < k) => (hcl j hj).1
+    let gtw : ℕ → E := fun j => if hj : j < k then gt j hj else 0
+    obtain ⟨g, hg⟩ := chainC_of_chainR (t0 := cmlT f) (tk := fun j => .v (CmName.run j))
+      (P := appR (cmlMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
+      (out := [.v (.out 0), .v (.out 1)]) hch (by simp)
+    let ρ : CmName → E := fun
+      | .rcd => rec | .cov0 => cov0 | .ent0 => ent0 | .reg => reg | .mark => mark
+      | .limit => limit | .tok => tokOf t0 | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
+      | .gap j => gaps.getD j 0 | .gt j => gtw j | .cell i => cells.getD i 0
+      | .run j => g j | .out j => if j = 0 then d0 else d1
+    obtain ⟨htk, hT⟩ := cmlTok_bwd (ρ := ρ) htok rfl
+    refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
+    show Cmd.SatList rd ρ (if k = 0 then _ else _)
+    rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
+      Cmd.satList_unroll, cmlEnd_iff]
+    refine ⟨⟨⟨fun j _ hj => ?_, htk⟩, hg ρ hT ?_ rfl fun _ => rfl⟩, ?_, hr⟩
+    · rw [cmlClaim_iff ρ gaps (fun _ => rfl)]
+      obtain ⟨-, h2, h3⟩ := hcl j hj
+      exact ⟨by simp only [ρ, gtw, dite_eq_left hj]; exact hgt j hj, h2, fun c hc => h3 c hc⟩
+    · rw [cmlPad_eval]
+      exact congrArg (padCells · _) (cells_of cells _ hl)
+    · simp only [Tm.eval, cmlCov_eval ρ gaps (fun _ => rfl)]
+      exact hq
+
 /-- **`child_claim_list_mono_last`'s reference function is its meaning.** -/
 theorem cmlRef_sem (k f : ℕ) (rd : Reader) (args rets : List E) :
     (cmlRef k f).Sem rd args rets ↔ MonoLastM k f rd args rets := by
@@ -342,64 +428,9 @@ theorem cmlRef_sem (k f : ℕ) (rd : Reader) (args rets : List E) :
         rwa [cmlPad_eval] at this
       · rw [← hcov k le_rfl]; simpa [Tm.eval] using hend
   · intro hm
-    obtain ⟨rec, cov0, ent0, reg, mark, limit, d0, d1, rfl, rfl⟩ : ∃ rec cov0 ent0 reg mark limit d0 d1,
-        args = [rec, cov0, ent0, reg, mark, limit] ∧ rets = [d0, d1] := by
-      match args, rets, hm with
-      | [rec, cov0, ent0, reg, mark, limit], [d0, d1], _ =>
-        exact ⟨rec, cov0, ent0, reg, mark, limit, d0, d1, rfl, rfl⟩
-    obtain ⟨t0, htok, hm⟩ := hm
-    split at hm
-    · rename_i hk
-      obtain ⟨hch, q, hq, y, t1, t2, hr⟩ := hm
-      by_cases hf : f = 1
-      · have ht0 : t0 = none := by simpa [TokOk, hf] using htok
-        subst ht0
-        obtain ⟨g, hg⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CmName.run j)) (msg := [])
-          (out := [.v (.out 0), .v (.out 1)]) rfl (hashR_nil.mpr hch) (by simp)
-        let ρ : CmName → E := fun
-          | .rcd => rec | .cov0 => cov0 | .ent0 => ent0 | .reg => reg | .mark => mark
-          | .limit => limit | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
-          | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
-        refine ⟨ρ, rfl, ?_, rfl⟩
-        show Cmd.SatList rd ρ (if k = 0 then _ else _)
-        rw [ite_eq_left hk, ite_eq_left hf, Cmd.satList_append, cmlEnd_iff]
-        exact ⟨hg ρ rfl rfl fun _ => rfl, hq, hr⟩
-      · obtain ⟨g, hg⟩ := chainC_of_chainR (t0 := cmlT f) (tk := fun j => .v (CmName.run j))
-          (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)]) hch (by simp)
-        let ρ : CmName → E := fun
-          | .rcd => rec | .cov0 => cov0 | .ent0 => ent0 | .reg => reg | .mark => mark
-          | .limit => limit | .tok => tokOf t0 | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
-          | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
-        obtain ⟨htk, hT⟩ := cmlTok_bwd (ρ := ρ) htok rfl
-        refine ⟨ρ, rfl, ?_, rfl⟩
-        show Cmd.SatList rd ρ (if k = 0 then _ else _)
-        rw [ite_eq_left hk, ite_eq_right hf, Cmd.satList_append, Cmd.satList_append, cmlEnd_iff]
-        exact ⟨⟨htk, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩, hq, hr⟩
-    · rename_i hk
-      obtain ⟨gaps, cells, hlg, hl, hcl, hch, q, hq, y, t1, t2, hr⟩ := hm
-      choose gt hgt using fun j (hj : j < k) => (hcl j hj).1
-      let gtw : ℕ → E := fun j => if hj : j < k then gt j hj else 0
-      obtain ⟨g, hg⟩ := chainC_of_chainR (t0 := cmlT f) (tk := fun j => .v (CmName.run j))
-        (P := appR (cmlMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
-        (out := [.v (.out 0), .v (.out 1)]) hch (by simp)
-      let ρ : CmName → E := fun
-        | .rcd => rec | .cov0 => cov0 | .ent0 => ent0 | .reg => reg | .mark => mark
-        | .limit => limit | .tok => tokOf t0 | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
-        | .gap j => gaps.getD j 0 | .gt j => gtw j | .cell i => cells.getD i 0
-        | .run j => g j | .out j => if j = 0 then d0 else d1
-      obtain ⟨htk, hT⟩ := cmlTok_bwd (ρ := ρ) htok rfl
-      refine ⟨ρ, rfl, ?_, rfl⟩
-      show Cmd.SatList rd ρ (if k = 0 then _ else _)
-      rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
-        Cmd.satList_unroll, cmlEnd_iff]
-      refine ⟨⟨⟨fun j _ hj => ?_, htk⟩, hg ρ hT ?_ rfl fun _ => rfl⟩, ?_, hr⟩
-      · rw [cmlClaim_iff ρ gaps (fun _ => rfl)]
-        obtain ⟨-, h2, h3⟩ := hcl j hj
-        exact ⟨by simp only [ρ, gtw, dite_eq_left hj]; exact hgt j hj, h2, fun c hc => h3 c hc⟩
-      · rw [cmlPad_eval]
-        exact congrArg (padCells · _) (cells_of cells _ hl)
-      · simp only [Tm.eval, cmlCov_eval ρ gaps (fun _ => rfl)]
-        exact hq
+    obtain ⟨gaps, h⟩ := monoLastAt_of hm
+    obtain ⟨ρ, hp, hb, hr, -⟩ := cmlRef_bwdAt h
+    exact ⟨ρ, hp, hb, hr⟩
 
 end
 end LeanVM.Guest.B1.Digest

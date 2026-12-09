@@ -7,24 +7,22 @@
 module
 
 public import LeanVM.Guest.Budget.ClosedPE
-import LeanVM.Guest.B1.KeccakGkr.VkCWE
+import LeanVM.Guest.B1.Whir.CRecHosFs
 
 /-!
 # `main` exact
 
-`mainExactHyp`: `MainExactHyp` from `verify_keccak`'s exact form (`verify_keccak_completeAtBE_fs`) through
-`mainExactHypL5_of_vk` and `mainExactHyp_of_l5`.
+`mainExactHyp`: `MainExactHyp` from `verify_sub`'s callees exact at the deployed frame sizes (`vs_kids_exact_fs`)
+through `mainExactHypL5_of_kids` and `mainExactHyp_of_l5`.
 -/
 
 namespace LeanVM.Guest.Budget
-
-open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
 /-- **The children's loop, every node exact.** -/
 theorem mainExactHypL5 : MainExactHypL5 :=
-  mainExactHypL5_of_vk (B1.VerifySub.verify_keccak_completeAtBE_fs (by norm_num))
+  mainExactHypL5_of_kids B1.VerifySub.vs_kids_exact_fs
 
 /-- **`main`'s families still open, every node exact**: `MainExactHyp`, with no hypothesis. -/
 theorem mainExactHyp : MainExactHyp := mainExactHyp_of_l5 mainExactHypL5

@@ -10,15 +10,14 @@ module
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.B1.Main.SphincsAtP
 import Clean.Circuit.Explicit
 
 /-!
 # `main_loop3`, every node exact
 
-`completeAtDTBR_of_relAtInT_on`: `completeAtDTBR_of_relAtInP_on` for any tree predicate. `main_loop3`'s own body has no
-computed hint (`main_loop3_pinned`), so each of its nodes is exact (`main_loop3_exactAt`); its calls of
-`verify_sig_lean_sphincs` are exact by `verifySigPE`. `mainGoalL4RE`: `mainGoalL4R` with every node exact;
+`completeAtDTBR_of_relAtInT_on`: `completeAtDTBR_of_relAtInP_on` for any tree predicate. `main_loop3`'s and
+`sp_layer`'s bodies have no computed hint (`main_loop3_pinned`, `sp_layer_pinned`), so each of their nodes is exact
+(`main_loop3_exactAt`, `sp_layer_exactAt`). `mainGoalL4RE`: `mainGoalL4R` with every node exact;
 `mainGoalsRE_l4`: `MainGoalsRE.l4`.
 -/
 
@@ -61,14 +60,21 @@ theorem _root_.LeanVM.Guest.B1.completeAtDTBR_of_relAtInT_on {fs : FnId → ℕ}
   B1.completeAtDTBR_of_relAtInT h fun rd t rets' hn hv hb => (hT rd t args rets' hn hpre hv hb).trans hB
 
 /-- `main_loop3`'s body has no computed hint. -/
-theorem main_loop3_pinned :
-    Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop3» default).body = true := by
-  rw [l4_body]; decide +kernel
+theorem main_loop3_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop3»).body = true := by
+  decide +kernel
+
+theorem sp_layer_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «sp_layer»).body = true := by
+  decide +kernel
 
 theorem main_loop3_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
-    (hw : walk σ (coreProgram.getD idx% «main_loop3» default).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
+    (hw : walk σ (fn% «main_loop3»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
     ExactAt coreProgram rd fn_idx% «main_loop3» σ :=
-  exactAt_of_walk l4_find hw (exact_of_pinned main_loop3_pinned hw hes rd)
+  exactAt_of_walk find_loop3' hw (exact_of_pinned main_loop3_pinned hw hes rd)
+
+theorem sp_layer_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ (fn% «sp_layer»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
+    ExactAt coreProgram rd fn_idx% «sp_layer» σ :=
+  exactAt_of_walk find_sp_layer' hw (exact_of_pinned sp_layer_pinned hw hes rd)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
@@ -83,7 +89,7 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns [])
       (fun rd t => t.pops coreProgram rd =
-        (List.range' 0 (hRawS s w).length).flatMap (l4Pops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))))
+        (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))))
         ∧ t.Every (ExactAt coreProgram rd))
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := by
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
@@ -100,10 +106,10 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
     rfl
   rw [← e]
   refine B1.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
-      (List.range' 0 (hRawS s w).length).flatMap (l4Pops (rawSD fs fp hn (hRawS s w)[0])) ∧
+      (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn (hRawS s w)[0])) ∧
         t.Every (ExactAt coreProgram rd)) (fun fp' => ⟨_, fun rd hlow hL =>
-    (rawS_loopPQ fs cert (verifySigPE fs cert) (rawSD fs fp hn (hRawS s w)[0]) (by omega) hr hlow hL
-      (fun _ _ _ hw hes => main_loop3_exactAt hw hes) 0 hpos fp'
+    (rawS_loopPQ fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) hr hlow hL
+      (fun _ _ _ hw hes => main_loop3_exactAt hw hes) (fun _ _ _ hw hes => sp_layer_exactAt hw hes) 0 hpos fp'
       (fp' + (((hRawS s w).length - 0) * fs fn_idx% «main_loop3» + fs (tailKey fn_idx% «main_loop3»)))).relAtInPE⟩) hT
     (loopPre_pow hpos (by omega) _) ?_
   simp [logG_gen_pow (show (hRawS s w).length < 2 ^ 64 - 1 by omega)]

@@ -237,18 +237,32 @@ theorem cclRef_fwd {k f : ℕ} {args rets : List E} (h : (cclRef k f).Sem rd arg
     have := chainC_chainR hch
     rwa [cclPad_eval] at this
 
-/-- **`child_claim_list_last`'s meaning gives its reference function's relation.** -/
-theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args rets) :
-    (cclRef k f).Sem rd args rets := by
+/-- **`ChildLastM` at the offsets `offs` and the cells `cells`.** -/
+def ChildLastAt (k f : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
+  | [st, ent, reg, marks, lastg], [d0, d1] => ∃ t0, TokOk rd f st t0 ∧ offs.length = k ∧
+      cells.length = claimCells * k ∧ (∀ j < k, ChildClaimAt rd ent reg marks lastg j (offs.getD j 0) cells) ∧
+      ChainR rd t0 (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
+  | _, _ => False
+
+theorem ChildLastM.at {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args rets) :
+    ∃ offs cells, ChildLastAt k f rd offs cells args rets := by
+  match args, rets, hm with
+  | [_, _, _, _, _], [_, _], ⟨t0, htok, offs, cells, h⟩ => exact ⟨offs, cells, t0, htok, h⟩
+
+/-- **`ChildLastAt` gives `cclRef`'s commands at a valuation naming the offsets `offs`.** -/
+theorem cclRef_bwdAt {k f : ℕ} {offs cells args rets : List E} (hm : ChildLastAt k f rd offs cells args rets) :
+    ∃ ρ : CcName → E, (∀ j, ρ (.off j) = offs.getD j 0) ∧ (cclRef k f).params.map ρ = args ∧
+      Cmd.SatList rd ρ (cclRef k f).body ∧ (cclRef k f).rets.map (Tm.eval ρ) = rets := by
   obtain ⟨st, ent, reg, marks, lastg, d0, d1, rfl, rfl⟩ : ∃ st ent reg marks lastg d0 d1,
       args = [st, ent, reg, marks, lastg] ∧ rets = [d0, d1] := by
     match args, rets, hm with
     | [st, ent, reg, marks, lastg], [d0, d1], _ => exact ⟨st, ent, reg, marks, lastg, d0, d1, rfl, rfl⟩
-  obtain ⟨t0, htok, offs, cells, hlo, hl, hcl, hch⟩ := hm
+  obtain ⟨t0, htok, hlo, hl, hcl, hch⟩ := hm
   by_cases hk : k = 0
   · subst hk
     have hc : cells = [] := List.eq_nil_of_length_eq_zero hl
-    subst hc
+    have ho : offs = [] := List.eq_nil_of_length_eq_zero hlo
+    subst hc ho
     by_cases hf : f = 1
     · have ht0 : t0 = none := by simpa [TokOk, hf] using htok
       subst ht0
@@ -257,10 +271,9 @@ theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args
       let ρ : CcName → E := fun
         | .st => st | .ent => ent | .reg => reg | .marks => marks | .lastg => lastg
         | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
-      refine ⟨ρ, rfl, ?_, rfl⟩
+      refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
       have hb : (cclRef 0 f).body = sponge (fun j => .v (.run j)) [] 0 [.v (.out 0), .v (.out 1)] := by
         simp [cclRef, hf]
-      show Cmd.SatList rd ρ (cclRef 0 f).body
       rw [hb]
       exact hg ρ rfl rfl fun _ => rfl
     · obtain ⟨g, hg⟩ := chainC_of_chainR (t0 := cclT f) (tk := fun j => .v (CcName.run j))
@@ -270,11 +283,10 @@ theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args
         | .st => st | .ent => ent | .reg => reg | .marks => marks | .lastg => lastg | .tok => tokOf t0
         | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
       obtain ⟨htk, hT⟩ := cclTok_bwd (ρ := ρ) htok rfl
-      refine ⟨ρ, rfl, ?_, rfl⟩
+      refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
       have hb : (cclRef 0 f).body = cclTok f ++ chainC (cclT f) (fun j => .v (.run j))
           ((padCells [0] 0).map Tm.const) 1 true [.v (.out 0), .v (.out 1)] := by
         simp [cclRef, hf]
-      show Cmd.SatList rd ρ (cclRef 0 f).body
       rw [hb, Cmd.satList_append]
       exact ⟨htk, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩
   · choose y t1 t2 hy using fun j (hj : j < k) => (hcl j hj).1
@@ -289,7 +301,7 @@ theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args
       | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j | .rt2 j => rt2 j
       | .cell i => cells.getD i 0 | .run j => g j | .out j => if j = 0 then d0 else d1
     obtain ⟨htk, hT⟩ := cclTok_bwd (ρ := ρ) htok rfl
-    refine ⟨ρ, rfl, ?_, rfl⟩
+    refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
     show Cmd.SatList rd ρ (if k = 0 then _ else _)
     rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll]
     refine ⟨⟨fun j _ hj => ?_, htk⟩, hg ρ hT ?_ rfl fun _ => rfl⟩
@@ -300,6 +312,13 @@ theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args
       exact hy j hj
     · rw [cclPad_eval]
       exact congrArg (padCells · _) (cells_of cells _ hl)
+
+/-- **`child_claim_list_last`'s meaning gives its reference function's relation.** -/
+theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args rets) :
+    (cclRef k f).Sem rd args rets := by
+  obtain ⟨offs, cells, h⟩ := hm.at
+  obtain ⟨ρ, -, hp, hs, hr⟩ := cclRef_bwdAt h
+  exact ⟨ρ, hp, hs, hr⟩
 
 /-- **`child_claim_list_last`'s reference function is its meaning.** -/
 theorem cclRef_sem (k f : ℕ) (rd : Reader) (args rets : List E) :

@@ -78,124 +78,128 @@ theorem dvB_le {r L : ℕ} (hr : r ≤ 2 ^ L) (hL : L = guest_const% DA_LOG_MAX_
 
 /-! ## The claim lists
 
-A claim list's digest takes `13` words and a loop iteration per frame of `136` claims
-(`CLAIM_BIG`) and per group of `17` (`CLAIM_GROUP`): `(n / d) · K ≤ n · ⌈K / d⌉` (`div17_mul_le`,
-`div136_mul_le`), so the words per claim are `1 + ⌈K₁₅ / 136⌉ + ⌈K₁₆ / 17⌉`. -/
+A claim list's digest takes a record per frame of `CLAIM_BIG` claims and per group of `CLAIM_GROUP`,
+and a loop iteration of `K` words per frame or group: `(n / d) · K ≤ n · ⌈K / d⌉` (`div_mul_le_ceil`),
+so the words per claim are `1 + ⌈K₁ / CLAIM_BIG⌉` and the larger of the groups' loops' `⌈K / CLAIM_GROUP⌉`. -/
 
-theorem div17_mul_le (n K : ℕ) : n / 17 * K ≤ n * ((K + 16) / 17) := by
-  have h1 : K ≤ 17 * ((K + 16) / 17) := by omega
-  have h2 : n / 17 * 17 ≤ n := Nat.div_mul_le_self n 17
-  calc n / 17 * K ≤ n / 17 * (17 * ((K + 16) / 17)) := Nat.mul_le_mul_left _ h1
-    _ = n / 17 * 17 * ((K + 16) / 17) := by ring
-    _ ≤ n * ((K + 16) / 17) := Nat.mul_le_mul_right _ h2
+theorem div_mul_le_ceil (n K d : ℕ) (hd : 0 < d) : n / d * K ≤ n * ((K + d - 1) / d) :=
+  calc n / d * K ≤ n / d * ((K + d - 1) / d * d) := Nat.mul_le_mul_left _ (le_cdiv_mul K d hd)
+    _ = n / d * d * ((K + d - 1) / d) := by ring
+    _ ≤ n * ((K + d - 1) / d) := Nat.mul_le_mul_right _ (Nat.div_mul_le_self n d)
 
-theorem div136_mul_le (n K : ℕ) : n / 136 * K ≤ n * ((K + 135) / 136) := by
-  have h1 : K ≤ 136 * ((K + 135) / 136) := by omega
-  have h2 : n / 136 * 136 ≤ n := Nat.div_mul_le_self n 136
-  calc n / 136 * K ≤ n / 136 * (136 * ((K + 135) / 136)) := Nat.mul_le_mul_left _ h1
-    _ = n / 136 * 136 * ((K + 135) / 136) := by ring
-    _ ≤ n * ((K + 135) / 136) := Nat.mul_le_mul_right _ h2
+open B1.Digest (bigsOf groupsOf frames lastIdx) in
+/-- The big frames' and the groups' iterations of `K₁`, `K₂` words within `n` times their ceilings. -/
+theorem frames_mul_le (n K₁ K₂ : ℕ) :
+    bigsOf n * K₁ ≤ n * ((K₁ + guest_const% CLAIM_BIG - 1) / guest_const% CLAIM_BIG) ∧
+      groupsOf n * K₂ ≤ n * ((K₂ + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP) :=
+  ⟨div_mul_le_ceil n K₁ _ (by decide),
+    (Nat.mul_le_mul_right _ (show groupsOf n ≤ n / guest_const% CLAIM_GROUP by
+      unfold groupsOf; exact Nat.div_le_div_right (Nat.mod_le _ _))).trans (div_mul_le_ceil n K₂ _ (by decide))⟩
 
-theorem clB_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (n : ℕ) : B1.Digest.clB fs SB SK n ≤ clC fs SB + n * clS fs SK := by
-  have t0 := htk fn_idx% «claim_list_chain_loop0»
-  have t1 := htk fn_idx% «claim_list_chain_loop1»
-  unfold B1.Digest.clB B1.Digest.chB clC clS
-  generalize iterK fs SK fn_idx% «claim_list_chain_loop0» = k15
-  generalize iterK fs SK fn_idx% «claim_list_chain_loop1» = k16
-  split
-  · omega
-  · have h2 := div136_mul_le n k15
-    have h3 : (if n / 136 ≠ 0 then n / 136 * k15 + fs fn_idx% «claim_list_chain_loop0» else fs
-        (tailKey fn_idx% «claim_list_chain_loop0»)) ≤
-        n * ((k15 + 135) / 136) + fs fn_idx% «claim_list_chain_loop0» := by
-      split <;> omega
-    have h5 : n % 136 / 17 * k16 ≤ n * ((k16 + 16) / 17) :=
-      le_trans (Nat.mul_le_mul_right _ (show n % 136 / 17 ≤ n / 17 by omega)) (div17_mul_le n k16)
-    have h6 : (if n % 136 / 17 ≠ 0 then n % 136 / 17 * k16 + fs fn_idx% «claim_list_chain_loop1»
-        else fs (tailKey fn_idx% «claim_list_chain_loop1»)) ≤
-        n * ((k16 + 16) / 17) + fs fn_idx% «claim_list_chain_loop1» := by
-      split <;> omega
-    have h4 : 13 * (n / 136 + n % 136 / 17) ≤ n := by omega
-    have e : n * (1 + (k15 + 135) / 136 + (k16 + 16) / 17) =
-        n + n * ((k15 + 135) / 136) + n * ((k16 + 16) / 17) := by ring
-    omega
-
-/-- **A walk's words**: its frame `F`, `p ≤ 15` words a record, its loops' frames `L0`, `L1` and
-its last helper's `S`. -/
-theorem walkB_le (n F p L0 L1 T0 T1 S : ℕ) (hp : p ≤ 15) (hT0 : T0 ≤ L0) (hT1 : T1 ≤ L1) :
-    F + p * (n / 136 + n % 136 / 17 + 1) +
-        ((if n / 136 ≠ 0 then n / 136 * L0 + T0 else T0) +
-          ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * L1 + T1 else T1) + (S + 0))) ≤
-      F + 15 + 2 * L0 + 2 * L1 + S + n * (1 + (L0 + 135) / 136 + (L1 + 16) / 17) := by
-  have h2 := div136_mul_le n L0
-  have h3 : (if n / 136 ≠ 0 then n / 136 * L0 + T0 else T0) ≤ n * ((L0 + 135) / 136) + 2 * L0 := by
-    split <;> omega
-  have h5 : n % 136 / 17 * L1 ≤ n * ((L1 + 16) / 17) :=
-    le_trans (Nat.mul_le_mul_right _ (show n % 136 / 17 ≤ n / 17 by omega)) (div17_mul_le n L1)
-  have h6 : (if n % 136 / 17 ≠ 0 then n % 136 / 17 * L1 + T1 else T1) ≤
-      n * ((L1 + 16) / 17) + 2 * L1 := by
-    split <;> omega
-  have h4 : p * (n / 136 + n % 136 / 17 + 1) ≤ 15 + n := by
-    have : p * (n / 136 + n % 136 / 17 + 1) ≤ 15 * (n / 136 + n % 136 / 17 + 1) :=
-      Nat.mul_le_mul_right _ hp
-    omega
-  have e : n * (1 + (L0 + 135) / 136 + (L1 + 16) / 17) =
-      n + n * ((L0 + 135) / 136) + n * ((L1 + 16) / 17) := by ring
+open B1.Digest (bigsOf groupsOf frames) in
+/-- A list's records, `r ≤ MONO_REC` words a frame, within one record and a word per claim. -/
+theorem recs_le {r : ℕ} (hr : r ≤ guest_const% MONO_REC) (n : ℕ) : r * frames n ≤ r + n := by
+  have e : r * frames n = r + r * bigsOf n + r * groupsOf n := by unfold frames; ring
+  have h1 := Nat.mul_le_mul_right (bigsOf n) hr
+  have h2 := Nat.mul_le_mul_right (groupsOf n) hr
+  have e1 : bigsOf n = n / guest_const% CLAIM_BIG := rfl
+  have e2 : groupsOf n = n % guest_const% CLAIM_BIG / guest_const% CLAIM_GROUP := rfl
   omega
 
-theorem walkS_mono {L0 L0' L1 L1' n : ℕ} (h0 : L0 ≤ L0') (h1 : L1 ≤ L1') :
-    n * (1 + (L0 + 135) / 136 + (L1 + 16) / 17) ≤ n * (1 + (L0' + 135) / 136 + (L1' + 16) / 17) :=
-  Nat.mul_le_mul_left _ (by
-    have := Nat.div_le_div_right (c := 136) (show L0 + 135 ≤ L0' + 135 by omega)
-    have := Nat.div_le_div_right (c := 17) (show L1 + 16 ≤ L1' + 16 by omega)
-    omega)
+/-- `n` times the larger ceiling is at least `n` times either. -/
+theorem mul_max_ge (n a b : ℕ) : n * a ≤ n * max a b ∧ n * b ≤ n * max a b :=
+  ⟨Nat.mul_le_mul_left _ (le_max_left _ _), Nat.mul_le_mul_left _ (le_max_right _ _)⟩
 
-theorem nameSum_getD {names : List FnId} {k : ℕ} (hk : k < 17) (hl : k < names.length) :
-    fs (names.getD k 0) ≤ nameSum (fun g => fs g) names 17 := by
-  have h1 := le_nameSum (g := fun g => fs g) (names := names) (n := 17) (j := k) hk
+open B1.Digest (bigsOf groupsOf frames) in
+theorem clB_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (n : ℕ) :
+    B1.Digest.clB fs SB SK n ≤ clC fs SB + n * clS fs SK := by
+  have t0 := htk fn_idx% «claim_list_chain_loop0»
+  have t1 := htk fn_idx% «claim_list_chain_loop1»
+  have t2 := htk fn_idx% «claim_list_chain_loop2»
+  have hr := recs_le (r := guest_const% KECCAK_STATE) (by decide) n
+  have m1 := frames_mul_le n (iterK fs SK fn_idx% «claim_list_chain_loop1»)
+    (iterK fs SK fn_idx% «claim_list_chain_loop2»)
+  have m0 := frames_mul_le n 0 (iterK fs SK fn_idx% «claim_list_chain_loop0»)
+  have mx := mul_max_ge n
+    ((iterK fs SK fn_idx% «claim_list_chain_loop2» + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+    ((iterK fs SK fn_idx% «claim_list_chain_loop0» + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+  have hT := le_max_left (SB fn_idx% «claim_list_tail__L0») (SB fn_idx% «claim_list_tail__L1»)
+  have hT' := le_max_right (SB fn_idx% «claim_list_tail__L0») (SB fn_idx% «claim_list_tail__L1»)
+  unfold B1.Digest.clB B1.Digest.chB B1.Digest.chLoopB clC clS
+  rw [Nat.mul_add, Nat.mul_add, Nat.mul_one]
+  have e1 : bigsOf n = n / guest_const% CLAIM_BIG := rfl
+  have e2 : groupsOf n = n % guest_const% CLAIM_BIG / guest_const% CLAIM_GROUP := rfl
+  split_ifs <;> omega
+
+open B1.Digest (bigsOf groupsOf frames lastIdx walkB walkLoopB) in
+/-- **A walk's words**: its frame `F`, its records (`r ≤ MONO_REC` words a frame), its loops of frames
+within `B₁`, `B₂`, `B₀` (the big frames', the groups' after them, the groups' alone) and its last
+helper's within `S`. -/
+theorem walkB_le (htk : ∀ f, fs (tailKey f) ≤ fs f) {F r B₁ B₂ B₀ S : ℕ} {big g0 g2 : FnId}
+    {names : List FnId} (n : ℕ) (hr : r ≤ guest_const% MONO_REC) (h1 : fs big ≤ B₁) (h2 : fs g2 ≤ B₂)
+    (h0 : fs g0 ≤ B₀) (hS : fs (names.getD (lastIdx n) 0) ≤ S) :
+    walkB fs F r big g0 g2 names n ≤ F + guest_const% MONO_REC + 2 * B₁ + 2 * B₂ + 2 * B₀ + S +
+      n * (1 + (B₁ + guest_const% CLAIM_BIG - 1) / guest_const% CLAIM_BIG +
+        max ((B₂ + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+          ((B₀ + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)) := by
+  have t1 := htk big
+  have t2 := htk g2
+  have t0 := htk g0
+  have hrec := recs_le hr n
+  have m1 := frames_mul_le n B₁ B₂
+  have m0 := frames_mul_le n 0 B₀
+  have mx := mul_max_ge n ((B₂ + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+    ((B₀ + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP)
+  have p1 : (bigsOf n - 1) * fs big ≤ bigsOf n * B₁ := Nat.mul_le_mul (Nat.sub_le _ _) h1
+  have p2 : (groupsOf n - 0) * fs g2 ≤ groupsOf n * B₂ := Nat.mul_le_mul (Nat.sub_le _ _) h2
+  have p0 : (groupsOf n - 1) * fs g0 ≤ groupsOf n * B₀ := Nat.mul_le_mul (Nat.sub_le _ _) h0
+  unfold walkB walkLoopB
+  rw [Nat.mul_add, Nat.mul_add, Nat.mul_one]
+  split_ifs <;> omega
+
+theorem nameSum_getD {names : List FnId} {k m : ℕ} (hk : k < m) (hl : k < names.length) :
+    fs (names.getD k 0) ≤ nameSum (fun g => fs g) names m := by
+  have h1 := le_nameSum (g := fun g => fs g) (names := names) (n := m) (j := k) hk
   have hg : names.getD k 0 = names[k]! := by
     rw [List.getD_eq_getElem _ _ hl, getElem!_pos names k hl]
   rw [hg]
   exact h1
 
-theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) : B1.Digest.ccBM fs SB mono n ≤ ccC fs SB + n * ccS fs := by
+theorem lastIdx_lt (n : ℕ) : B1.Digest.lastIdx n < 2 * guest_const% CLAIM_GROUP := by
+  unfold B1.Digest.lastIdx
+  split <;> omega
+
+theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) :
+    B1.Digest.ccBM fs SB mono n ≤ ccC fs SB + n * ccS fs := by
+  have hF := le_max_left (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
+  have hF' := le_max_right (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
+  have hS := le_max_left (nameSum (fun g => fs g) B1.Digest.cclNames (2 * guest_const% CLAIM_GROUP))
+    (nameSum (fun g => fs g) B1.Digest.mlNames (2 * guest_const% CLAIM_GROUP))
+  have hS' := le_max_right (nameSum (fun g => fs g) B1.Digest.cclNames (2 * guest_const% CLAIM_GROUP))
+    (nameSum (fun g => fs g) B1.Digest.mlNames (2 * guest_const% CLAIM_GROUP))
+  have hx := nameSum_getD fs (names := B1.Digest.cclNames) (lastIdx_lt n)
+    ((lastIdx_lt n).trans_le (by decide))
+  have hm := nameSum_getD fs (names := B1.Digest.mlNames) (lastIdx_lt n)
+    ((lastIdx_lt n).trans_le (by decide))
   unfold B1.Digest.ccBM ccC ccS
   split
   · omega
   · cases mono
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      unfold B1.Digest.anyB
-      have hw := walkB_le n (fs fn_idx% «child_claim_list_any») 13 (fs fn_idx% «child_claim_list_any_loop0»)
-        (fs fn_idx% «child_claim_list_any_loop1») (fs (tailKey fn_idx% «child_claim_list_any_loop0»))
-        (fs (tailKey fn_idx% «child_claim_list_any_loop1»)) (fs (B1.Digest.cclNames.getD (n % 17) 0)) (by omega)
-        (htk _) (htk _)
-      have hS := nameSum_getD fs (names := B1.Digest.cclNames) (k := n % 17) (Nat.mod_lt _ (by omega))
-        (by simp [B1.Digest.cclNames]; omega)
-      have hm := walkS_mono (n := n) (le_max_left (fs fn_idx% «child_claim_list_any_loop0»)
-        (fs fn_idx% «child_claim_list_mono_loop0»)) (le_max_left (fs fn_idx% «child_claim_list_any_loop1»)
-        (fs fn_idx% «child_claim_list_mono_loop1»))
-      have := le_max_left (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
-      have := le_max_left (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0»)
-      have := le_max_left (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1»)
-      have := le_max_left (nameSum (fun g => fs g) B1.Digest.cclNames 17)
-        (nameSum (fun g => fs g) B1.Digest.mlNames 17)
+    · have hw := walkB_le fs htk (F := fs fn_idx% «child_claim_list_any») (r := guest_const% KECCAK_STATE)
+        (big := fn_idx% «child_claim_list_any_loop1») (g0 := fn_idx% «child_claim_list_any_loop0»)
+        (g2 := fn_idx% «child_claim_list_any_loop2») (names := B1.Digest.cclNames) n (by decide)
+        (le_max_left _ (fs fn_idx% «child_claim_list_mono_loop1»))
+        (le_max_left _ (fs fn_idx% «child_claim_list_mono_loop2»))
+        (le_max_left _ (fs fn_idx% «child_claim_list_mono_loop0»)) (hx.trans hS)
+      simp only [Bool.false_eq_true, ↓reduceIte, B1.Digest.anyB]
       omega
-    · simp only [↓reduceIte]
-      unfold B1.Digest.monoB
-      have hw := walkB_le n (fs fn_idx% «child_claim_list_mono») 15 (fs fn_idx% «child_claim_list_mono_loop0»)
-        (fs fn_idx% «child_claim_list_mono_loop1») (fs (tailKey fn_idx% «child_claim_list_mono_loop0»))
-        (fs (tailKey fn_idx% «child_claim_list_mono_loop1»)) (fs (B1.Digest.mlNames.getD (n % 17) 0)) le_rfl
-        (htk _) (htk _)
-      have hS := nameSum_getD fs (names := B1.Digest.mlNames) (k := n % 17) (Nat.mod_lt _ (by omega))
-        (by simp [B1.Digest.mlNames]; omega)
-      have hm := walkS_mono (n := n) (le_max_right (fs fn_idx% «child_claim_list_any_loop0»)
-        (fs fn_idx% «child_claim_list_mono_loop0»)) (le_max_right (fs fn_idx% «child_claim_list_any_loop1»)
-        (fs fn_idx% «child_claim_list_mono_loop1»))
-      have := le_max_right (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
-      have := le_max_right (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0»)
-      have := le_max_right (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1»)
-      have := le_max_right (nameSum (fun g => fs g) B1.Digest.cclNames 17)
-        (nameSum (fun g => fs g) B1.Digest.mlNames 17)
+    · have hw := walkB_le fs htk (F := fs fn_idx% «child_claim_list_mono») (r := guest_const% MONO_REC)
+        (big := fn_idx% «child_claim_list_mono_loop1») (g0 := fn_idx% «child_claim_list_mono_loop0»)
+        (g2 := fn_idx% «child_claim_list_mono_loop2») (names := B1.Digest.mlNames) n le_rfl
+        (le_max_right (fs fn_idx% «child_claim_list_any_loop1») _)
+        (le_max_right (fs fn_idx% «child_claim_list_any_loop2») _)
+        (le_max_right (fs fn_idx% «child_claim_list_any_loop0») _) (hm.trans hS')
+      simp only [↓reduceIte, B1.Digest.monoB]
       omega
 
 /-! ## The children's loop -/
@@ -330,7 +334,7 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
         fn_idx% «aggregate_claims») + SB fn_idx% «statement_digest» +
     fs fn_idx% «statement_digest»
   declared := clS fs SK
-  coverage := 5 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1»
+  coverage := B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1»
   rawXmss := iterK fs SK fn_idx% «main_loop2»
   rawSphincs := iterK fs SK fn_idx% «main_loop3»
   rawDa := dvC fs SB + fs fn_idx% «da_verify»
@@ -341,7 +345,8 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
   childShape := Bvf
 
 theorem mSizes_sum (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
-    (mSizes (hData iv s w)).sum = 5 * Coverage.planSlots s w + 53 * w.children.length + 283 := by
+    (mSizes (hData iv s w)).sum =
+      (B1.Digest.claimCells + 1) * Coverage.planSlots s w + 53 * w.children.length + 283 := by
   rw [coverage_eq]
   simp only [mSizes, MainData.T, MainData.X, MainData.Y, hData, List.sum_cons,
     List.sum_nil, List.length_append]
@@ -431,9 +436,10 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have r1 : clS fs SK * (End.work s w).declared = (End.work s w).declared * clS fs SK := Nat.mul_comm _ _
   have r2 : (s.claims.xmss.length + s.claims.sphincs.length) * clS fs SK =
       s.claims.xmss.length * clS fs SK + s.claims.sphincs.length * clS fs SK := Nat.add_mul _ _ _
-  have r3 : (5 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1») * (End.work s
-      w).coverage =
-      5 * (End.work s w).coverage + (End.work s w).coverage * iterK fs SK fn_idx% «main_loop0» +
+  have r3 : (B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1») *
+      (End.work s w).coverage =
+      (B1.Digest.claimCells + 1) * (End.work s w).coverage +
+        (End.work s w).coverage * iterK fs SK fn_idx% «main_loop0» +
         (End.work s w).coverage * iterK fs SK fn_idx% «main_loop1» := by ring
   have r4 : iterK fs SK fn_idx% «main_loop2» * (End.work s w).rawXmss = (End.work s w).rawXmss *
       iterK fs SK fn_idx% «main_loop2» :=

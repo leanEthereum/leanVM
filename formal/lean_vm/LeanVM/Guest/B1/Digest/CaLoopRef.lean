@@ -112,6 +112,14 @@ def CaFrameM (G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) : Prop 
       ∃ o0 o1 t, ChainR rd (some tok) cells nb false [o0, o1, t] ∧
         LoadHolds rd (chain * x ^ keccakState) (keccakState + fsToken) t
 
+/-- `CaFrameM` at the offsets `offs` and the cells `cells`. -/
+abbrev CaFrameAt (G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) (offs cells : List E) : Prop :=
+  offs.length = G ∧ cells.length = claimCells * G ∧
+    (∀ j < G, ChildClaimAt rd ent reg (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
+    ∃ tok, LoadHolds rd (chain * x ^ keccakState) fsToken tok ∧
+      ∃ o0 o1 t, ChainR rd (some tok) cells nb false [o0, o1, t] ∧
+        LoadHolds rd (chain * x ^ keccakState) (keccakState + fsToken) t
+
 variable {rd : Reader} {C : CallRel}
 
 theorem caSt_eval (ρ : CaName → E) : caSt.eval ρ = ρ .chain * ρ .x ^ keccakState := by
@@ -170,11 +178,13 @@ private theorem caFrame_fwd {ρ : CaName → E} {G nb : ℕ} (hG : 1 ≤ G)
   · have := chainC_chainR hch
     rwa [caMsg_eval] at this
 
-private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent reg base lastg x : E}
-    (h : CaFrameM G nb rd chain ent reg base lastg x) (n : E) :
+/-- **A frame's commands from `CaFrameAt`**, at a valuation naming the offsets `offs`. -/
+theorem caFrame_bwdAt {G nb : ℕ} (hG : 1 ≤ G) {chain ent reg base lastg x : E} {offs cells : List E}
+    (h : CaFrameAt G nb rd chain ent reg base lastg x offs cells) (n : E) :
     ∃ ρ : CaName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .ent = ent ∧ ρ .reg = reg ∧
-      ρ .base = base ∧ ρ .lastg = lastg ∧ Cmd.SatList rd ρ (caFrame G nb) := by
-  obtain ⟨offs, cells, hlo, hl, hcl, tok, htok, o0, o1, t, hch, hst⟩ := h
+      ρ .base = base ∧ ρ .lastg = lastg ∧ (∀ j, ρ (.off j) = offs.getD j 0) ∧
+      Cmd.SatList rd ρ (caFrame G nb) := by
+  obtain ⟨hlo, hl, hcl, tok, htok, o0, o1, t, hch, hst⟩ := h
   choose y t1 t2 hy using fun j (hj : j < G) => (hcl j hj).1
   let ry : ℕ → E := fun j => if hj : j < G then y j hj else 0
   let rt1 : ℕ → E := fun j => if hj : j < G then t1 j hj else 0
@@ -185,7 +195,7 @@ private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent reg base last
     | .x => x | .n => n | .chain => chain | .ent => ent | .reg => reg | .base => base
     | .lastg => lastg | .tok => tok | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j
     | .rt2 j => rt2 j | .cell i => cells.getD i 0 | .run j => f j | .out j => [o0, o1, t].getD j 0
-  refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, ?_⟩
   rw [caFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll]
   refine ⟨⟨⟨fun j _ hj => ?_, ?_⟩, hf ρ rfl ?_ rfl fun _ => rfl⟩, ?_⟩
   · rw [caClaim_iff ρ hG]
@@ -200,6 +210,14 @@ private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent reg base last
     simp [ρ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
   · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval, caSt_eval]
     exact hst
+
+private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent reg base lastg x : E}
+    (h : CaFrameM G nb rd chain ent reg base lastg x) (n : E) :
+    ∃ ρ : CaName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .ent = ent ∧ ρ .reg = reg ∧
+      ρ .base = base ∧ ρ .lastg = lastg ∧ Cmd.SatList rd ρ (caFrame G nb) := by
+  obtain ⟨offs, cells, h⟩ := h
+  obtain ⟨ρ, h1, h2, h3, h4, h5, h6, h7, -, hs⟩ := caFrame_bwdAt hG h n
+  exact ⟨ρ, h1, h2, h3, h4, h5, h6, h7, hs⟩
 
 /-- **A `child_claim_list_any` loop's body, its self-call under `C`**: frame `x`, then the call at
 `x · g` unless `x · g = n`. -/

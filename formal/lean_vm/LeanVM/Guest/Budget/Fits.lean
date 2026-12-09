@@ -110,7 +110,7 @@ theorem declared_le (held : SignatureClaimsHeld s w) (hno : B1.Main.NoOther w) :
   rw [hno.1] at h1
   rw [hno.2] at h2
   simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
-    Function.comp_def] at h1 h2
+    Function.comp_def, List.length_nil] at h1 h2
   simp only [coverageSlots, List.sum_map_add]
   omega
 

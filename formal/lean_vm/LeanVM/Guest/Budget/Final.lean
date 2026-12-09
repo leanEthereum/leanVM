@@ -45,11 +45,13 @@ def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ →
   ⟨B1.Main.mainWords fs SB SK Bvf, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
 
 /-- The declared claims of each scheme are a sub-multiset of the raw signatures' and the
-children's claims (`SignatureClaimsHeld`), so are fewer than the coverage slots, below `2^23`. -/
+children's claims (`SignatureClaimsHeld`, no other cells), so are fewer than the coverage slots, below `2^23`. -/
 theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
     s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 := by
-  have hx := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.1).length_le
-  have hs := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.2).length_le
+  have hx := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.2.2.1).length_le
+  have hs := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.2.2.2).length_le
+  rw [hl.noOtherCells.1] at hx
+  rw [hl.noOtherCells.2] at hs
   have hc := hl.coverageSlotsBelow2Pow23
   have hx' := List.sum_le_sum (l := w.children)
     (f := fun ch ↦ ch.statement.claims.xmss.length)
@@ -60,7 +62,7 @@ theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
     (g := fun ch ↦ ch.statement.claims.xmss.length + ch.statement.claims.sphincs.length)
     fun _ _ ↦ Nat.le_add_left _ _
   simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
-    Function.comp_def] at hx hs
+    Function.comp_def, List.length_nil, Nat.add_zero] at hx hs
   unfold coverageSlots at hc
   omega
 

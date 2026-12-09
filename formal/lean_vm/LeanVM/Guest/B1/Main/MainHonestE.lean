@@ -138,13 +138,12 @@ variable {bytecode : List K}
 and route S ones exact for free. -/
 theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
     (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
     MainGoalsTBR fs cert fp iv s w SB SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
       (mainBsH fs SB SK Bv s w) := by
-  have hg : MainStaticGoalsB fs cert fp iv s w SB SK := mainStaticGoalsB_of hbl hr hl hxc hsc hS.main
+  have hg : MainStaticGoalsB fs cert fp iv s w SB SK := mainStaticGoalsB_of hbl hr hl hS.main
   exact ⟨hR.clx, hR.cls,
     fun hn => (((hg.l1 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l1 hn rd hl hL t rets htn hv).andEvery
       (everyAll_exact main_loop0_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
@@ -158,7 +157,6 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
 satisfying `(mainPredsHP …).withExact`. -/
 theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
     (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
@@ -173,7 +171,7 @@ theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Pro
             KidsT (mCalls σ (hm fs fp iv s w))
               ((fun _ => True) :: mTsR (hm fs fp iv s w) (mainPredsHP fs SB SK Bv Pvs s w q).withExact rd) ks ∧
             calls (mEvs σ) = mCalls σ (hm fs fp iv s w) ∧ bufs = mSizes (hData iv s w)) :=
-  main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hxc hsc hS hPS hR)
+  main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hS hPS hR)
 
 end
 end LeanVM.Guest.B1.Main

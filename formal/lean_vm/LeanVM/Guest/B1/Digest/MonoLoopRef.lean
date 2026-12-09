@@ -136,13 +136,13 @@ private theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
     ((List.range n).map fun i => cells.getD i 0) = cells :=
   List.ext_getElem (by simp [hl]) fun i _ h => by simp [List.getElem?_eq_getElem h]
 
-private theorem mlCov_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
+theorem mlCov_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
     (j : ℕ) : (mlCov j).eval ρ = covW (ρ .cov0) gaps j := by
   induction j with
   | zero => rfl
   | succ j ih => simp only [mlCov, Tm.eval, covW, ih, hg]
 
-private theorem mlEnt_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
+theorem mlEnt_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
     (j : ℕ) : (mlEnt j).eval ρ = entW (ρ .ent0) gaps j := by
   induction j with
   | zero => rfl
@@ -234,12 +234,30 @@ private theorem mlFrame_fwd {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
   obtain ⟨h1, h2, cells, hr⟩ := mlFrame_fwdAt h
   exact ⟨_, _, _, h1, h2, _, cells, hr⟩
 
-/-- **A frame's meaning gives its commands**, for a valuation of its names chosen from it. -/
-private theorem mlFrame_bwd {G nb : ℕ} {cG cE : E} {chain mark x : E}
-    (h : MonoFrameM G nb cG cE rd chain mark x) (n : E) :
-    ∃ ρ : MlName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .mark = mark ∧
+/-- **Frame `x` at its record's slot `cov0`, entry `ent0`, token `tok` and the gaps `gaps`**: `MonoFrameM`'s. -/
+def MonoFrameAt (G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x cov0 ent0 tok : E) (gaps : List E) : Prop :=
+  LoadHolds rd (chain * x ^ monoRec) keccakState cov0 ∧
+    LoadHolds rd (chain * x ^ monoRec) (keccakState + 1) ent0 ∧
+    ∃ cells : List E, gaps.length = G ∧ cells.length = claimCells * G ∧
+      (∀ j < G, MonoClaimAt rd cov0 ent0 mark gaps j cells) ∧
+      LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState) (covW cov0 gaps G * cG) ∧
+      LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState + 1) (entW ent0 gaps G * cE) ∧
+      LoadHolds rd (chain * x ^ monoRec) fsToken tok ∧
+      ∃ o0 o1 t, ChainR rd (some tok) cells nb false [o0, o1, t] ∧
+        LoadHolds rd (chain * x ^ monoRec) (monoRec + fsToken) t
+
+theorem MonoFrameAt.frameM {G nb : ℕ} {cG cE chain mark x cov0 ent0 tok : E} {gaps : List E}
+    (h : MonoFrameAt G nb cG cE rd chain mark x cov0 ent0 tok gaps) : MonoFrameM G nb cG cE rd chain mark x :=
+  let ⟨h1, h2, cells, hr⟩ := h
+  ⟨cov0, ent0, tok, h1, h2, gaps, cells, hr⟩
+
+/-- **A frame's meaning gives its commands**, at a valuation naming its slot, entry, token and gaps. -/
+theorem mlFrame_bwdAt {G nb : ℕ} {cG cE : E} {chain mark x cov0 ent0 tok : E} {gaps : List E}
+    (h : MonoFrameAt G nb cG cE rd chain mark x cov0 ent0 tok gaps) (n : E) :
+    ∃ ρ : MlName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .mark = mark ∧ ρ .cov0 = cov0 ∧
+      ρ .ent0 = ent0 ∧ ρ .tok = tok ∧ (∀ j, ρ (.gap j) = gaps.getD j 0) ∧
       Cmd.SatList rd ρ (mlFrame G nb cG cE) := by
-  obtain ⟨cov0, ent0, tok, hc0, he0, gaps, cells, hlg, hl, hcl, hcG, heE, htok, o0, o1, t, hch, hst⟩ := h
+  obtain ⟨hc0, he0, cells, hlg, hl, hcl, hcG, heE, htok, o0, o1, t, hch, hst⟩ := h
   choose gt hgt using fun j (hj : j < G) => (hcl j hj).1
   let gtw : ℕ → E := fun j => if hj : j < G then gt j hj else 0
   obtain ⟨g, hg⟩ := chainC_of_chainR (t0 := some (.v MlName.tok)) (tk := fun j => .v (MlName.run j))
@@ -248,7 +266,7 @@ private theorem mlFrame_bwd {G nb : ℕ} {cG cE : E} {chain mark x : E}
     | .x => x | .n => n | .chain => chain | .mark => mark | .cov0 => cov0 | .ent0 => ent0
     | .tok => tok | .gap j => gaps.getD j 0 | .gt j => gtw j | .cell i => cells.getD i 0
     | .run j => g j | .out j => [o0, o1, t].getD j 0
-  refine ⟨ρ, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, ?_⟩
   have hrec : mlRec.eval ρ = chain * x ^ monoRec := mlRec_eval ρ
   rw [mlFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_unroll]
@@ -265,6 +283,15 @@ private theorem mlFrame_bwd {G nb : ℕ} {cG cE : E} {chain mark x : E}
     exact cells_of cells _ hl
   · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, hrec, Tm.eval]
     exact hst
+
+/-- **A frame's meaning gives its commands**, for a valuation of its names chosen from it. -/
+private theorem mlFrame_bwd {G nb : ℕ} {cG cE : E} {chain mark x : E}
+    (h : MonoFrameM G nb cG cE rd chain mark x) (n : E) :
+    ∃ ρ : MlName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .mark = mark ∧
+      Cmd.SatList rd ρ (mlFrame G nb cG cE) := by
+  obtain ⟨cov0, ent0, tok, hc0, he0, gaps, cells, hr⟩ := h
+  obtain ⟨ρ, h1, h2, h3, h4, -, -, -, -, hs⟩ := mlFrame_bwdAt (gaps := gaps) ⟨hc0, he0, cells, hr⟩ n
+  exact ⟨ρ, h1, h2, h3, h4, hs⟩
 
 /-- **A gap walk's loop body, its self-call under `C`**: frame `x`, then the call at `x · g` unless
 `x · g = n`. -/

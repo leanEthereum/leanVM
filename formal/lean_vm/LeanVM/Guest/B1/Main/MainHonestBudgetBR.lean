@@ -129,9 +129,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
 theorem spliceS_sameStreams : ∀ (xs : List (Option (String × Dest))) {ks ks' : List (List Pop)},
     List.Forall₂ SameStreams ks ks' → SameStreams (spliceS rd σ xs ks) (spliceS rd σ xs ks')
   | [], _, _, _ => SameStreams.refl _
-  | some (_, _) :: xs, _, _, h => fun s => by
-      simp only [spliceS, List.filter_cons]
-      rw [spliceS_sameStreams xs h s]
+  | some (_, _) :: xs, _, _, h => (SameStreams.refl [_]).append (spliceS_sameStreams xs h)
   | none :: xs, [], [], _ => by
       simp only [spliceS]
       exact (SameStreams.refl _).append (spliceS_sameStreams xs .nil)

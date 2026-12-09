@@ -15,26 +15,10 @@ import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.B1.Whir.LrSound
 import LeanVM.Guest.B1.Sig.Bytes
 import LeanVM.Guest.B1.Sig.Codeword
-import LeanVM.Guest.B1.Sig.CompleteBasic
-import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.B1.Sig.CwKeep
 import LeanVM.Guest.B1.Sig.Decide
 import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.B1.Sig.FwdComplete
 import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.B1.Sig.KeccakMsg
-import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.Shapes
-import LeanVM.Guest.B1.Sig.WotsArm
-import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.B1.Sig.WotsGroup
-import LeanVM.Guest.B1.Sig.WotsGroupComplete
-import LeanVM.Guest.B1.Sig.WotsSound
-import LeanVM.Guest.B1.Sig.WotsT
-import LeanVM.Guest.B1.Sig.XmssSegData
-import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.B1.Sig.XmssT
-import LeanVM.Guest.B1.Sig.XmssWindows
 import LeanVM.Guest.B1.Sig.SpLayerRef
 import LeanVM.Guest.B1.Sig.SpLayerLinks
 import LeanVM.Guest.B1.Sig.SpLayerLinks0
@@ -50,6 +34,9 @@ import LeanVM.Guest.B1.Sig.SphincsLinksAll
 import LeanVM.Guest.B1.Sig.SphincsMdBits
 import LeanVM.Guest.B1.Sig.SphincsDigest
 import LeanVM.Guest.B1.Sig.SphincsVerify
+import LeanVM.Guest.B1.Sig.LinkAt
+import LeanVM.Guest.B1.Sig.XmssAt
+import LeanVM.Guest.B1.Sig.SphincsAt
 
 import LeanVM.Guest.B1.Merkle.CapLinks
 import LeanVM.Guest.B1.Merkle.CapRef
@@ -435,8 +422,7 @@ open Lean Elab Command in
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`LeanVM.Guest.B1.Fs.Message, some [], []),
-    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `main_loop3, `sp_wots],
-      [`LeanVM.Guest.B1.Sig.Interface]),
+    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `main_loop3, `sp_layer], []),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
     (`LeanVM.Guest.B1.Opening.Level0Body, none, []),

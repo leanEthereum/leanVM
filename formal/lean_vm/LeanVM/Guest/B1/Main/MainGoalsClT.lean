@@ -1,24 +1,31 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsClT
 
-  The honest shape of `claim_list_digest`'s trees (`Budget.NodeHonest`).
+  The honest shapes of `claim_list_digest`'s and `child_claim_list_digest`'s trees (`Budget.NodeHonest`).
 -/
 
 module
 
 public import LeanVM.Guest.B1.Digest.ListShapes
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
-# `claim_list_digest`'s trees of honest shape
+# The claim lists' trees of honest shape
 
 `clHonest n`: the honest shape of `claim_list_digest` on a list of `n` claims
-(`Digest/ListShapes.lean`).
+(`Digest/ListShapes.lean`). `ccHint mono`: the honest hint `child_mono`, `count 1 = g` on the gap walk,
+`count 0 = 1` on the walk by hinted indices (`Hints.childSlotPushes`). `ccHonest n mono`:
+`child_claim_list_digest`'s tree of honest shape on `n` claims, on the walk `mono`, at that hint
+(`B1.Digest.ccHonestH`).
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -27,6 +34,20 @@ open LeanVM.Guest.Budget (NodeHonest)
 /-- **`claim_list_digest`'s honest shape** on `n` claims. -/
 def clHonest (n : ℕ) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n)
+
+/-- The honest hint `child_mono`: `g` on the gap walk, `1` on the other. -/
+def ccHint (mono : Bool) : E := if mono then gen else 1
+
+/-- **`child_claim_list_digest`'s honest shape** on `n` claims, on the walk `mono`. -/
+def ccHonest (n : ℕ) (mono : Bool) : Tree → Prop := B1.Digest.ccHonestH n mono (ccHint mono)
+
+theorem ccHint_any : ccHint false + word 2 0 ≠ 0 ∧ IsInK (ccHint false + word 2 0) := by
+  simp only [ccHint, Bool.false_eq_true, ↓reduceIte, word_gen]
+  refine ⟨fun h => ?_, ?_⟩
+  · have h1 : gen ^ 1 = 1 := by rw [pow_one]; exact (e_add_eq_zero_iff.mp h).symm
+    exact absurd ((gen_pow_eq_one_iff (by omega)).mp h1) (by omega)
+  · have := B1.Digest.gen_pow_add_isInK 0 1
+    rwa [pow_zero, pow_one] at this
 
 end
 end LeanVM.Guest.B1.Main

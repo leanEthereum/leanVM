@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.L5RPops
+public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 public import LeanVM.Guest.B1.Main.MainHonestE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain

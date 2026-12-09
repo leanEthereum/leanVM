@@ -70,6 +70,12 @@ theorem BufDef.drop {c0 L : ℕ} (h : BufDef rd c0 L) (s : ℕ) : BufDef rd (c0 
   obtain ⟨v, hv⟩ := h (s + k) (by omega)
   exact ⟨v, by rw [pow_add, loadHolds_mul_gen_pow]; exact hv⟩
 
+/-- A buffer below `2^κ` on a memory defined there. -/
+theorem bufDef_low {κ c0 L : ℕ} (hlow : LowDef κ rd) (h : c0 + L ≤ 2 ^ κ) : BufDef rd c0 L := fun k hk => by
+  obtain ⟨v, hv⟩ := memOK_load hlow.low (show c0 + k < 2 ^ κ by omega)
+  have h1 : LoadHolds rd (gen ^ c0 * gen ^ k) 0 v := by rw [← pow_add, gen_pow_eq_ofK]; exact hv
+  exact ⟨v, by simpa using (loadHolds_mul_gen_pow rd _ k 0 v).mp h1⟩
+
 /-- **Frame `g^j` of a claim-list loop** on a free reader: its claims from `g^eP`, the chain buffer
 at `g^c0` defined at records `j` and `j + 1`. -/
 theorem loopFrame_of {G nb c0 eP j L : ℕ} {xs : List E} (hf : rd.free = true) (hz : BufDef rd c0 L)
