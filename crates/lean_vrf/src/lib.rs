@@ -68,6 +68,9 @@ const CHUNK_LOG: usize = 16;
 /// SHAKE256's domain bits `1111` and the padding's first bit, as the byte XORed right after the message.
 const SHAKE_PAD_FIRST: u8 = 0x1F;
 
+/// States [`shake36_each`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
+const SHAKE_GROUP: usize = 64;
+
 /// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and one cached layer of its tree.
 #[derive(Clone)]
 pub struct VrfKey {
@@ -282,14 +285,23 @@ fn secrets(seed: &[u8; 32], slots: Range<u64>) -> Vec<VrfValue> {
         .collect()
 }
 
-/// `SHAKE256_36` of each input, batched: one state per input, permuted together.
+/// `SHAKE256_36` of each input, batched: [`SHAKE_GROUP`] states at a time, permuted together.
 fn shake36_each<const N: usize>(inputs: &[[u8; N]]) -> Vec<VrfValue> {
-    let mut states: Vec<_> = inputs.iter().map(|input| absorbed(input)).collect();
-    keccak256::keccak_f_many(&mut states);
-    states
-        .iter()
-        .map(|state| rate_bytes(state)[..VRF_VALUE_LEN].try_into().unwrap())
-        .collect()
+    let mut states = [[0; STATE_LANES]; SHAKE_GROUP];
+    let mut out = Vec::with_capacity(inputs.len());
+    for group in inputs.chunks(SHAKE_GROUP) {
+        let states = &mut states[..group.len()];
+        for (state, input) in states.iter_mut().zip(group) {
+            *state = absorbed(input);
+        }
+        keccak256::keccak_f_many(states);
+        out.extend(
+            states
+                .iter()
+                .map(|state| -> VrfValue { rate_bytes(state)[..VRF_VALUE_LEN].try_into().unwrap() }),
+        );
+    }
+    out
 }
 
 /// `SHAKE256_36` of `parts` concatenated.
