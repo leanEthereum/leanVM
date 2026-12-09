@@ -48,7 +48,7 @@ const (
 type XmssSignature [1894]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
-type SphincsSignature [9930]byte
+type SphincsSignature [5646]byte
 
 // VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 32 36-byte siblings,
 // bottom-up.
@@ -80,8 +80,9 @@ type XmssSecretKey struct {
 	state *owned[*C.lpq_xmss_secret_key]
 }
 
-// SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge. Call Close when
-// finished.
+// SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge, under
+// leanSPHINCS's standard profile: it signs at most 340,000 messages. Building a key hashes the
+// first 2^10 one-time keys of the top tree, which it keeps for signing. Call Close when finished.
 type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }

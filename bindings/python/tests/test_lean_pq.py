@@ -42,7 +42,7 @@ def test_xmss_signs_at_the_last_leaf_index():
 def test_sphincs_signs_and_verifies():
     key = lpq.SphincsSecretKey.from_seed(b"\x02" * 32)
     signature = key.sign(MESSAGE)
-    assert len(signature) == 9930
+    assert len(signature) == 5646
 
     assert lpq.sphincs_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):

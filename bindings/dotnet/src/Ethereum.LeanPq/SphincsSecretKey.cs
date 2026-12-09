@@ -1,8 +1,10 @@
 namespace Ethereum.PostQuantum;
 
 /// <summary>
-/// A stateless leanSPHINCS secret key: its 32-byte seed. It signs at most 2^30 messages, and signing
-/// is deterministic. Dispose it promptly to release its native allocation.
+/// A stateless leanSPHINCS secret key: its 32-byte seed, under leanSPHINCS's standard profile. It
+/// signs at most 340,000 messages, and signing is deterministic. Building a key hashes the first
+/// 2^10 one-time keys of the top tree, which it keeps for signing. Dispose it promptly to release
+/// its native allocation.
 /// </summary>
 public sealed unsafe class SphincsSecretKey : IDisposable
 {
@@ -41,7 +43,7 @@ public sealed unsafe class SphincsSecretKey : IDisposable
     /// <summary>Returns the 36-byte public key.</summary>
     public byte[] GetPublicKey() => Native.Take(Native.SphincsPublicKey(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Signs a 36-byte message, returning a 9930-byte signature.</summary>
+    /// <summary>Signs a 36-byte message, returning a 5646-byte signature.</summary>
     /// <exception cref="ArgumentException">The message is not 36 bytes.</exception>
     public byte[] Sign(ReadOnlySpan<byte> message)
     {

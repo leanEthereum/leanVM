@@ -70,9 +70,9 @@ func TestSphincsBitFlipRegionsRejected(t *testing.T) {
 		t.Fatalf("valid signature failed: %v", err)
 	}
 
-	// Probe every structural region of the 9930-byte signature:
-	// randomizer (0..18), FORS openings (18..5562), layer 0 (5562..7006), layer 1 (7006..8450), layer 2 (8450..9930).
-	offsets := []int{0, 17, 18, 35, 36, 1000, 5561, 5562, 5565, 5566, 7005, 7006, 7009, 8449, 8450, 8453, 9929}
+	// Probe every structural region of the 5646-byte signature:
+	// randomizer (0..18), FORS openings (18..3186), layer 0 (3186..3928), layer 1 (3928..4670), layer 2 (4670..5646).
+	offsets := []int{0, 17, 18, 35, 36, 1000, 3185, 3186, 3189, 3190, 3927, 3928, 3931, 4669, 4670, 4673, 5645}
 	for _, off := range offsets {
 		mutated := sig
 		mutated[off] ^= 0x80

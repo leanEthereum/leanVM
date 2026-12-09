@@ -12,8 +12,8 @@ import (
 )
 
 func TestEncodingLengths(t *testing.T) {
-	if got := len(SphincsSignature{}); got != 9930 {
-		t.Fatalf("leanSPHINCS signature length = %d, want 9930", got)
+	if got := len(SphincsSignature{}); got != 5646 {
+		t.Fatalf("leanSPHINCS signature length = %d, want 5646", got)
 	}
 	if sphincsRecordLen != 10002 {
 		t.Fatalf("leanSPHINCS record length = %d, want 10002", sphincsRecordLen)
