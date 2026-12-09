@@ -532,8 +532,12 @@ fn forged_lean_xmss_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_claim", 0)[7] += F128::new(1 << 48, 0)),
     ];
     for k in 1..4 {
-        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_index", 0)[k] += F128::ONE));
-        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_windows", 0)[k] *= count(1)));
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("lx_index", 0)[k] += F128::ONE
+        }));
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("lx_windows", 0)[k] *= count(1)
+        }));
     }
     for bit in [0, 7, 8, 15, 16, 23, 24, 31] {
         let (moved, path) = (e ^ 1 << bit, forge_path_index(e ^ 1 << bit));
@@ -543,16 +547,26 @@ fn forged_lean_xmss_hints_are_rejected() {
         }));
     }
     for group in [7, 8, 15, 16, 17] {
-        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_digits", 0)[group] *= count(1)));
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("lx_digits", 0)[group] *= count(1)
+        }));
     }
     // Byte `b` of chain `i`'s end, the input's byte `40 + 18 i + b`: stream cell `m` holds bytes `40 + 16 m` on.
     for (i, b) in [walked, unwalked].into_iter().flat_map(|i| [0, 9, 17].map(|b| (i, b))) {
         let (m, at) = ((18 * i + b) / 16, (18 * i + b) % 16);
-        let bit = if at < 8 { F128::new(1 << (8 * at), 0) } else { F128::new(0, 1 << (8 * (at - 8))) };
-        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_stream", 0)[m] += bit));
+        let bit = if at < 8 {
+            F128::new(1 << (8 * at), 0)
+        } else {
+            F128::new(0, 1 << (8 * (at - 8)))
+        };
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("lx_stream", 0)[m] += bit
+        }));
     }
     for z in [0, 7, 8, 31] {
-        forgeries.push(Box::new(move |hints: &mut Hints| hints.entry_mut("lx_sib", z)[1] += F128::ONE));
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("lx_sib", z)[1] += F128::ONE
+        }));
     }
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], signers.clone(), vec![], &[]);
@@ -748,7 +762,10 @@ impl SphincsKey {
     fn new(seed: [u8; lean_sphincs::SECRET_KEY_LEN]) -> Self {
         use lean_sphincs::internals::*;
         let mut out = [0u8; N + 32];
-        keccak256::shake256(&[&KEYS_PREFIX, &keccak256::adrs(0, 0, ADRS_KEYS, 0, 0, 0), &seed], &mut out);
+        keccak256::shake256(
+            &[&KEYS_PREFIX, &keccak256::adrs(0, 0, ADRS_KEYS, 0, 0, 0), &seed],
+            &mut out,
+        );
         let p: PkSeed = out[..N].try_into().unwrap();
         let pk = lean_sphincs::key_gen(&seed);
         assert_eq!(pk_seed(&pk), &p);
@@ -761,10 +778,16 @@ impl SphincsKey {
     }
 
     /// The chains' starts of the one-time key `key`.
-    fn starts(&self, key: &lean_sphincs::internals::OtsKey) -> [lean_sphincs::internals::Digest; lean_sphincs::internals::V] {
+    fn starts(
+        &self,
+        key: &lean_sphincs::internals::OtsKey,
+    ) -> [lean_sphincs::internals::Digest; lean_sphincs::internals::V] {
         use lean_sphincs::internals::*;
         let mut out = [[0; N]; V];
-        keccak256::shake256(&[&self.p, &key.adrs(ADRS_WOTS_PRF, 0, 0), &self.seed], out.as_flattened_mut());
+        keccak256::shake256(
+            &[&self.p, &key.adrs(ADRS_WOTS_PRF, 0, 0), &self.seed],
+            out.as_flattened_mut(),
+        );
         out
     }
 
@@ -777,12 +800,20 @@ impl SphincsKey {
         let leaf = |e: u32| {
             let k = OtsKey { leaf: e, ..*key };
             let s = self.starts(&k);
-            wots_pk(&self.p, &k, &std::array::from_fn(|i| chain(&self.p, &k, i, 0, CHAIN_LEN - 1, s[i])))
+            wots_pk(
+                &self.p,
+                &k,
+                &std::array::from_fn(|i| chain(&self.p, &k, i, 0, CHAIN_LEN - 1, s[i])),
+            )
         };
         let mut levels = vec![(0..1u32 << LAYER_HEIGHTS[key.layer]).map(leaf).collect::<Vec<_>>()];
         for z in 1..=LAYER_HEIGHTS[key.layer] {
             let pairs = levels[z - 1].as_chunks().0.iter().enumerate();
-            levels.push(pairs.map(|(j, pair)| tree_node(&self.p, key, z, j as u32, pair)).collect());
+            levels.push(
+                pairs
+                    .map(|(j, pair)| tree_node(&self.p, key, z, j as u32, pair))
+                    .collect(),
+            );
         }
         self.trees.borrow_mut().insert((key.layer, key.tree), levels.clone());
         levels
@@ -803,7 +834,11 @@ impl SphincsKey {
         let mut levels: Vec<Vec<Digest>> = vec![leaves.collect()];
         for z in 1..=FORS_HEIGHT {
             let pairs = levels[z - 1].as_chunks().0.iter().enumerate();
-            levels.push(pairs.map(|(j, pair)| fors_node(&self.p, key, c, z, j as u32, pair)).collect());
+            levels.push(
+                pairs
+                    .map(|(j, pair)| fors_node(&self.p, key, c, z, j as u32, pair))
+                    .collect(),
+            );
         }
         let mut opening = secrets[s].to_vec();
         for (z, level) in levels[..FORS_HEIGHT].iter().enumerate() {
@@ -869,17 +904,28 @@ fn lean_sphincs_hints_at(
     let (t0, t1) = (idx >> 8, idx >> 16);
     let pieces = [t1 >> 8, t1, t0, t1 << 40 | (t0 & 0xff), t0 << 40 | (idx & 0xff)];
     // The index's bytes as the digest would hold them, the first byte's unused bits the digest's.
-    let windows = [idx as u8, (idx >> 8) as u8, (idx >> 16) as u8, (digest[35] & !3) | (idx >> 24) as u8];
+    let windows = [
+        idx as u8,
+        (idx >> 8) as u8,
+        (idx >> 16) as u8,
+        (digest[35] & !3) | (idx >> 24) as u8,
+    ];
     let half = 1 << (FORS_HEIGHT / 2);
     let mut hints: SubHints = vec![
         ("sp_claim", lean_sphincs_claim_input(&(*pk, *message)).to_vec()),
         ("sp_index", pieces.map(|v| F128::new(v, 0)).to_vec()),
         ("sp_index_windows", windows.iter().map(|&b| count(b.into())).collect()),
-        ("sp_rand", vec![F128::from(u128::from_le_bytes(r[..16].try_into().unwrap()))]),
+        (
+            "sp_rand",
+            vec![F128::from(u128::from_le_bytes(r[..16].try_into().unwrap()))],
+        ),
         ("sp_rand_tail", vec![count(r[16].into()), count(r[17].into())]),
         (
             "sp_fors_windows",
-            leaves.iter().flat_map(|&s| [count(s % half), count(s / half)]).collect(),
+            leaves
+                .iter()
+                .flat_map(|&s| [count(s % half), count(s / half)])
+                .collect(),
         ),
         (
             "sp_fors_index",
@@ -919,7 +965,11 @@ fn lean_sphincs_hints_at(
         hints.push(("sp_stream", wots_stream(&ends)));
         hints.push(("sp_digits", digit_hints(&x, true)));
         hints.extend(values.iter().map(|value| ("wots_chain", value_cells(value))));
-        hints.extend(sig_path(sig, layer).iter().map(|sibling| ("sp_sib", value_cells(sibling))));
+        hints.extend(
+            sig_path(sig, layer)
+                .iter()
+                .map(|sibling| ("sp_sib", value_cells(sibling))),
+        );
         signed = tree_fold(seed, &key, wots_pk(seed, &key, &ends), sig_path(sig, layer));
     }
     hints
@@ -927,7 +977,11 @@ fn lean_sphincs_hints_at(
 
 /// Whether the guest refused a leanSPHINCS signature at one of the checks of its digest's bytes.
 fn refused_at_the_digest(refused: &str) -> bool {
-    let checks = ["d0[0] = acc0", "d0[1] = acc1", "d1[0] = acc2 + unused * GEN ** 56 + junk[1] * Y_TOWER"];
+    let checks = [
+        "d0[0] = acc0",
+        "d0[1] = acc1",
+        "d1[0] = acc2 + unused * GEN ** 56 + junk[1] * Y_TOWER",
+    ];
     checks.iter().any(|check| refused_at(refused, "main", check))
 }
 
@@ -996,7 +1050,10 @@ fn forged_lean_sphincs_signatures_are_rejected() {
             &what,
         );
         if sums == [TARGET_SUM; 3] {
-            assert!(refused_at_the_digest(&refused), "{what}: refused at the digest: {refused}");
+            assert!(
+                refused_at_the_digest(&refused),
+                "{what}: refused at the digest: {refused}"
+            );
         } else {
             assert_refused_at(&refused, "sp_layer", "assert digit_product == GEN ** SP_TARGET_SUM");
         }
@@ -1027,7 +1084,10 @@ fn forged_lean_sphincs_claims_are_rejected() {
         streams(hints);
         *hints.entry_mut("claims", 0) = claim;
     });
-    let refused = refusal(aggregate_forged(forgery, &[], vec![], signer.clone(), &[]), "another root");
+    let refused = refusal(
+        aggregate_forged(forgery, &[], vec![], signer.clone(), &[]),
+        "another root",
+    );
     let root_write = (GUEST_SOURCE.lines())
         .find(|line| line.contains("c[3:5], odd=1, kp=1, node_l=1 - h // 2 % 2"))
         .expect("the top node's row");
@@ -2320,10 +2380,17 @@ fn aggregate_repeated_and_single_scheme_children() {
     let one_xmss = prove(&[], &lean_xmss[..1], &[]);
     let one_sphincs = prove(&[], &[], &lean_sphincs[..1]);
     assert_eq!((one_xmss.0.lean_xmss.len(), one_xmss.0.lean_sphincs.len()), (1, 0));
-    assert_eq!((one_sphincs.0.lean_xmss.len(), one_sphincs.0.lean_sphincs.len()), (0, 1));
+    assert_eq!(
+        (one_sphincs.0.lean_xmss.len(), one_sphincs.0.lean_sphincs.len()),
+        (0, 1)
+    );
     assert_eq!(prove(&[one_xmss.clone(), one_xmss.clone()], &[], &[]).0, one_xmss.0);
     let mixed = prove(&[], &lean_xmss[..3], &lean_sphincs[..2]);
-    let node = prove(&[mixed.clone(), mixed, one_sphincs], &lean_xmss[2..], &lean_sphincs[1..]);
+    let node = prove(
+        &[mixed.clone(), mixed, one_sphincs],
+        &lean_xmss[2..],
+        &lean_sphincs[1..],
+    );
     assert_eq!((node.0.lean_xmss.len(), node.0.lean_sphincs.len()), (4, 3));
     let children = vec![one_xmss; MAX_RECURSIONS + 1];
     assert_eq!(
@@ -2362,7 +2429,10 @@ fn malformed_proof_bytes_never_verify() {
         refused(&flipped, format!("bit {bit} of byte {at} flipped"));
     }
     for _ in 0..4 {
-        refused(&(0..n).map(|_| random(256) as u8).collect::<Vec<_>>(), "random bytes".into());
+        refused(
+            &(0..n).map(|_| random(256) as u8).collect::<Vec<_>>(),
+            "random bytes".into(),
+        );
     }
 }
 

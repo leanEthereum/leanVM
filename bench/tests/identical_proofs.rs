@@ -330,7 +330,10 @@ fn a_hinted_value_crosses_a_walk_stop() {
         flags: dig,
     });
     while prog.len() < 16 {
-        prog.push(Op::Set { o: 12, k: E::new(12, 0) });
+        prog.push(Op::Set {
+            o: 12,
+            k: E::new(12, 0),
+        });
     }
     let hints = [
         (10, vec![RHint::KeccakFree { name: "v".into() }]),
@@ -360,7 +363,9 @@ fn a_hinted_value_crosses_a_walk_stop() {
     let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
     verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
     for tier in __tiers_here() {
-        let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &witness, 1));
+        let experimental = __with_tier(tier, || {
+            prove::<ExperimentalProver>(&program, public_input, &witness, 1)
+        });
         assert!(experimental == stable, "{tier:?}: the provers disagree");
     }
 }
@@ -585,7 +590,13 @@ fn spec_program(cases: &[Case], anchors_first: bool) -> (Program, Vec<(String, V
         let message = c.cells.iter().enumerate().map(|(k, v)| (b + k as u32, v));
         let out = c.out.iter().enumerate().map(|(k, v)| (b + 9 + k as u32, v));
         prog.extend(message.chain(out).filter_map(|(o, v)| Some(set(o, (*v)?))));
-        prog.extend(c.anchor.iter().flatten().enumerate().map(|(k, &v)| set(b + 12 + k as u32, v)));
+        prog.extend(
+            c.anchor
+                .iter()
+                .flatten()
+                .enumerate()
+                .map(|(k, &v)| set(b + 12 + k as u32, v)),
+        );
     }
     let anchor = |b: u32| Op::Keccak {
         m: [b + 12, b + 13, b + 14, b + 15, b + 16, b + 17],
@@ -655,8 +666,13 @@ fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)
         let proof = stable.as_ref().unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
         verifier::verify_execution(program.bytecode(), &statement, proof).unwrap();
         for tier in __tiers_here() {
-            let experimental = __with_tier(tier, || prove::<ExperimentalProver>(program, public_input, witness, rate));
-            assert!(experimental == stable, "{tier:?}: {what}, rate {rate}: the provers disagree");
+            let experimental = __with_tier(tier, || {
+                prove::<ExperimentalProver>(program, public_input, witness, rate)
+            });
+            assert!(
+                experimental == stable,
+                "{tier:?}: {what}, rate {rate}: the provers disagree"
+            );
         }
     }
 }
@@ -684,7 +700,9 @@ fn keccak_tables_at_height_boundaries_prove_identically() {
         .filter(|f| !(f.cont || f.chain || f.node_l || f.node_r))
         .collect();
     let mut rng = Rng(0x0123_4567_89ab_cdef);
-    let heights = [1, 2].into_iter().chain((2..12).flat_map(|k| [(1 << k) - 1, 1 << k, (1 << k) + 1]));
+    let heights = [1, 2]
+        .into_iter()
+        .chain((2..12).flat_map(|k| [(1 << k) - 1, 1 << k, (1 << k) + 1]));
     for (i, rows) in heights.enumerate() {
         let cases: Vec<Case> = (0..rows)
             .map(|_| {

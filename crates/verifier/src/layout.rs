@@ -1080,7 +1080,11 @@ mod tests {
     #[ignore]
     fn keccak_flag_validity_is_the_specs_on_every_word() {
         for word in 0..1u64 << 30 {
-            assert_eq!(crate::keccak_flags_are_valid(word), Flags::valid(word), "word {word:#x}");
+            assert_eq!(
+                crate::keccak_flags_are_valid(word),
+                Flags::valid(word),
+                "word {word:#x}"
+            );
         }
         for word in [1u64 << 30, 1 << 31, 1 << 40, 1 << 63] {
             assert!(!crate::keccak_flags_are_valid(word));
@@ -1237,7 +1241,14 @@ mod tests {
                 accesses.push((addr(50), cell(h[0], h[1])));
             }
             if fl.w1 {
-                accesses.push((addr(51), if fl.trunc { cell(lo16(h[2]), 0) } else { cell(h[2], h[3]) }));
+                accesses.push((
+                    addr(51),
+                    if fl.trunc {
+                        cell(lo16(h[2]), 0)
+                    } else {
+                        cell(h[2], h[3])
+                    },
+                ));
             }
         }
         if fl.more {
@@ -1249,7 +1260,12 @@ mod tests {
     /// The memory accesses a row's flushes make: the pairs whose push and pull differ, a cancelled one's being equal.
     fn accesses(t: &Table, cols: &[E]) -> Vec<(E, [E; 2])> {
         let eval = |forms: &[Form]| forms.iter().map(|f| f.evaluate(cols)).collect::<Vec<E>>();
-        let pairs = t.flushes.push.iter().zip(&t.flushes.pull).map(|(p, q)| (eval(p), eval(q)));
+        let pairs = t
+            .flushes
+            .push
+            .iter()
+            .zip(&t.flushes.pull)
+            .map(|(p, q)| (eval(p), eval(q)));
         pairs
             .filter(|(p, q)| p[0] == SEP_MEM && p != q)
             .map(|(p, _)| (p[1], [p[3], p[4]]))
@@ -1271,7 +1287,10 @@ mod tests {
                 row.accesses.sort_by_key(key);
                 assert_eq!(got, row.accesses, "word {word:#x} {:?}", Flags::of(word));
                 let constraints = (t.constraints)(&row.cols);
-                assert!(constraints.iter().all(|c| *c == E::ZERO), "word {word:#x}: {constraints:?}");
+                assert!(
+                    constraints.iter().all(|c| *c == E::ZERO),
+                    "word {word:#x}: {constraints:?}"
+                );
             }
         }
     }
@@ -1295,7 +1314,12 @@ mod tests {
             // The message cells' and the token's values as read, zero when cancelled, then the constraints.
             let reads = |cols: &[E]| -> Vec<u64> {
                 let eval = |forms: &[Form]| forms.iter().map(|f| f.evaluate(cols)).collect::<Vec<E>>();
-                let pairs = t.flushes.push.iter().zip(&t.flushes.pull).map(|(p, q)| (eval(p), eval(q)));
+                let pairs = t
+                    .flushes
+                    .push
+                    .iter()
+                    .zip(&t.flushes.pull)
+                    .map(|(p, q)| (eval(p), eval(q)));
                 let memory = pairs.filter(|(p, _)| p[0] == SEP_MEM).take(KECCAK_READS + 1);
                 let read = memory.flat_map(|(p, q)| if p == q { [E::ZERO; 2] } else { [p[3], p[4]] });
                 read.chain((t.constraints)(cols)).flat_map(|e| [e.c0, e.c1]).collect()
@@ -1336,7 +1360,11 @@ mod tests {
             free.dedup();
             let fl = Flags::of(word);
             assert_eq!(unseen, free, "word {word:#x} {fl:?}: the bits no read sees");
-            assert_eq!(25 * 64 - basis.len(), free.len(), "word {word:#x} {fl:?}: the free dimension");
+            assert_eq!(
+                25 * 64 - basis.len(),
+                free.len(),
+                "word {word:#x} {fl:?}: the free dimension"
+            );
         }
     }
 }
