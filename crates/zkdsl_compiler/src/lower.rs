@@ -1158,7 +1158,7 @@ impl FnLower<'_> {
                 arr
             }
             Expr::StackBuf(_) => self.fail("StackBuf(n) must be bound to a name: `x = StackBuf(n)`"),
-            Expr::Str(s) => self.fail(format!("a string literal is a stream name, only `free=\"{s}\"`")),
+            Expr::Str(s) => self.fail(format!("no keyword takes a string literal: `\"{s}\"`")),
             // A frame cell IS the answer; a heap cell needs a `DEREF` to read.
             Expr::Index(arr, idx) => {
                 if let Some(c) = self.frame_cell(arr, idx) {

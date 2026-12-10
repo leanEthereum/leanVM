@@ -491,7 +491,8 @@ LX_WINDOWS = LX_HEIGHT // LX_WINDOW
 LX_WINDOW_ARMS = 2 ** LX_WINDOW
 # FRAME's lanes 8 and 9 of the digest input, one cell.
 LX_FRAME = LX_FRAME_PLACEHOLDER
-# A node's lane 3, type TREE at its byte 3, and the leaf's type WOTS_PK as the big-endian word reads it.
+# The address cell's type, at bit 32 of its low limb's integer, which `be` reads as lane 3: a node's TREE, the leaf's
+# WOTS_PK.
 LX_NODE_TYPE = LX_NODE_TYPE_PLACEHOLDER
 LX_LEAF_TYPE = LX_LEAF_TYPE_PLACEHOLDER
 
@@ -499,10 +500,10 @@ LX_LEAF_TYPE = LX_LEAF_TYPE_PLACEHOLDER
 # The scheme's own letters, prefixed SP_: under each bottom leaf a FORS instance of SP_FORS_TREES trees of height
 # SP_FORS_HEIGHT, and above them three layers of trees over WOTS+C keys of SP_V chains of SP_CHAIN_STEPS steps, of
 # heights 5, 5 and 18 from the bottom. Every hash input is P | ADRSc | values, packed as leanXMSS's: P in the claim's
-# cells QP0 and QP1, the layer at QP1's bit 80, the address's lane 3 read big endian (`kp`), x^32 (x^8 tree + type) +
-# keypair, from a cell holding the key's tree at bit 40 and its leaf, plus the type's SP_*_TYPE, and lane 4 the
-# immediate or a node's window cell under a shift. A claim's CLAIM_INPUT cells hold its digest's block but for FRAME's
-# lanes 8 to 11.
+# cells QP0 and QP1, the layer at QP1's bit 80, the address cell read big endian (`be`). Its low limb is x^32 (x^8 tree +
+# type) + keypair, a key cell holding the key's tree at bit 40 and its leaf plus the type's SP_*_TYPE; its high limb is
+# the immediate, plus for a node the index bits above its window. A claim's CLAIM_INPUT cells hold its digest's block
+# but for FRAME's lanes 8 to 11.
 SP_TARGET_SUM = SP_TARGET_SUM_PLACEHOLDER
 SP_V = SP_V_PLACEHOLDER
 SP_CHAIN_STEPS = SP_CHAIN_STEPS_PLACEHOLDER
@@ -4249,6 +4250,8 @@ def lx_window(c, k, shifted, runs, his, xs, states, w: Const, b: Const):
 @inline
 def lx_top_window(c, k, runs, w: Const, b: Const):
     # The top window, nothing above it: his[w] is b alone.
+    if const(w == 0):
+        assert 0 == 1  # window 0 holds node 0, the leaf, which only `lx_window` hashes
     for r in unroll(0, LX_WINDOW):
         z = const(LX_WINDOW * w + r)
         lx_node(c, k, k[5], runs, z, b // 2 ** r, b // 2 ** r % 2)
@@ -4498,15 +4501,12 @@ def sp_layer(c0, c1, kc, m0, m1, byte_bits):
     k[3] = PAD_LAST
     k[4] = PAD_NODE
     k[5] = 2 ** 63
-    run = StackBuf(2)
-    run[0] = m0
-    run[1] = m1
     ctr = StackBuf(4)
     hint_witness(ctr, "sp_ctr")
     counter = byte_value(byte_bits, ctr[0]) + byte_value(byte_bits, ctr[1]) * GEN ** 8
     counter = counter + byte_value(byte_bits, ctr[2]) * GEN ** 16 + byte_value(byte_bits, ctr[3]) * GEN ** 24
     enc = StackBuf(2)
-    keccak_row([c[0], c[1], kc + SP_ENC_TYPE, run[0], PAD_ENC + counter * GEN ** 16, k[0], k[0], k[1], k[3]], enc, lo=run[1], odd=1, be=1, split=58, out_two=1, place=0)
+    keccak_row([c[0], c[1], kc + SP_ENC_TYPE, m0, PAD_ENC + counter * GEN ** 16, k[0], k[0], k[1], k[3]], enc, lo=m1, odd=1, be=1, split=58, out_two=1, place=0)
     # The stream's cells but the last, hinted; the last one's high limb is the padding's first byte, its low limb
     # hinted in K.
     stream = StackBuf(SP_WOTS_STREAM)
