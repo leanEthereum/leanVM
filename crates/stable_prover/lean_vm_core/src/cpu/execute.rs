@@ -29,7 +29,7 @@ impl Execution {
         self.trace.row_counts()
     }
 
-    /// The `KECCAK` rows' `(pc, fp)` in the table's order, the run's.
+    /// The `KECCAK` rows' `(pc, fp)` in run order, the table's.
     pub fn keccak_rows(&self) -> Vec<(u32, u32)> {
         self.trace.keccak.iter().map(|row| (row.pc, row.fp)).collect()
     }
@@ -676,24 +676,19 @@ pub fn execute(
             }
             Op::Keccak { .. } => {
                 use verifier::keccak::{PIECE_LANE, output_words, value_window, window_word};
-                use verifier::layout::RATE_LANES;
+                use verifier::layout::keccak_cell_lanes;
                 let k = crate::tables::KeccakOp::of(&op);
                 let fl = k.flags;
                 let bad = |cell| fail(Fault::KeccakInput { cell });
                 // The message cells, then the capacity cells. A message cell a flag leaves unaccessed is not read.
                 let unread = fl.unread();
-                let mut cells = [0; isa::RATE_CELLS + isa::CAP_CELLS];
-                let mut input = [F128::ZERO; isa::RATE_CELLS];
-                for c in (0..isa::RATE_CELLS).filter(|&c| !unread[c]) {
+                let read = |c: usize| c >= isa::RATE_CELLS || !unread[c];
+                let mut cells = [0; isa::STATE_CELLS];
+                let mut input = [F128::ZERO; isa::STATE_CELLS];
+                for c in (0..isa::STATE_CELLS).filter(|&c| read(c)) {
                     let (offset, step) = k.cell_parts(c);
                     cells[c] = at(at(fp, offset)?, step)?;
                     input[c] = m.read(cells[c]);
-                }
-                let mut capacity = [F128::ZERO; isa::CAP_CELLS];
-                for (c, word) in capacity.iter_mut().enumerate() {
-                    let cell = at(at(fp, k.cap())?, c as u32)?;
-                    cells[isa::RATE_CELLS + c] = cell;
-                    *word = m.read(cell);
                 }
                 // The limb that holds no lane, before any flag changes the cells.
                 let mut fill = [0u64; 2];
@@ -705,10 +700,6 @@ pub fn execute(
                 let mem2_hi = input[2].c1;
                 input[2].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
-                for (c, word) in capacity.iter().enumerate() {
-                    lanes[RATE_LANES + 2 * c] = word.c0;
-                    lanes[RATE_LANES + 2 * c + 1] = word.c1;
-                }
                 // An address word is its lane read big endian.
                 if fl.kp {
                     lanes[3] = input[2].c0.swap_bytes();
@@ -805,17 +796,10 @@ pub fn execute(
                 let base = at(fp, k.out())?;
                 let mut written = [None; isa::STATE_CELLS];
                 if fl.st {
-                    // The state's rate in the layout `out_odd` names, a limb with no lane zero, then its capacity.
-                    let layout = verifier::layout::keccak_cell_lanes(fl.out_odd);
-                    for (c, slot) in written.iter_mut().enumerate() {
-                        let (lo, hi) = match layout.get(c) {
-                            Some(&lanes) => lanes,
-                            None => {
-                                let lane = RATE_LANES + 2 * (c - isa::RATE_CELLS);
-                                (Some(lane), Some(lane + 1))
-                            }
-                        };
-                        let limb = |lane: Option<usize>| lane.map_or(0, |l| lanes[l]);
+                    // The state in the layout `out_odd` names, a limb with no lane zero.
+                    let limb = |lane: Option<usize>| lane.map_or(0, |l| lanes[l]);
+                    let layout = keccak_cell_lanes(fl.out_odd);
+                    for (c, (slot, (lo, hi))) in written.iter_mut().zip(layout).enumerate() {
                         let cell = at(base, c as u32)?;
                         m.put(cell, F128::new(limb(lo), limb(hi))).map_err(fail)?;
                         *slot = Some(cell);
@@ -870,11 +854,8 @@ pub fn execute(
                 // In flush order, so a cell two operands alias pairs each access with its own count. A cell not
                 // accessed keeps count 0.
                 let mut r = [0; crate::keccak::ROW_CELLS];
-                for c in (0..isa::RATE_CELLS).filter(|&c| !unread[c]) {
+                for c in (0..isa::STATE_CELLS).filter(|&c| read(c)) {
                     r[c] = m.bump_access_count(cells[c]);
-                }
-                for (c, &cell) in cells.iter().enumerate().skip(isa::RATE_CELLS) {
-                    r[c] = m.bump_access_count(cell);
                 }
                 for (w, cell) in written.iter().enumerate() {
                     if let Some(cell) = cell {

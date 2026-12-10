@@ -332,11 +332,12 @@ pub(crate) fn tables() -> [&'static dyn Table; N_TABLES] {
 pub use verifier::layout::TABLE_LOG_FLOORS;
 const _: () = assert!(crate::keccak::MIN_STEPS == 1 << TABLE_LOG_FLOORS[verifier::layout::OP_KECCAK]);
 
-/// Per message cell a `KECCAK` reads, its operand (an index into [`KeccakOp`]'s offsets) and the step past it.
-const KECCAK_CELLS: [(usize, u32); isa::RATE_CELLS] =
-    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0)];
-/// The offsets operand of the capacity run and of the output run.
-const OPERAND_CAP: usize = 8;
+/// Per cell a `KECCAK` reads, the nine message cells then the four capacity cells, its operand (an index into
+/// [`KeccakOp`]'s offsets) and the step past it.
+#[rustfmt::skip]
+const KECCAK_CELLS: [(usize, u32); isa::STATE_CELLS] =
+    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0), (8, 0), (8, 1), (8, 2), (8, 3)];
+/// The offsets operand of the output run.
 const OPERAND_OUT: usize = 9;
 
 /// A `KECCAK` instruction: its ten offsets (the six `m`, `run`, `b8`, `cap`, `out`) in the order of their bytecode
@@ -368,14 +369,10 @@ impl KeccakOp {
         }
     }
 
-    /// Message cell `c` of a row at frame `fp` is `fp + offset + step`.
+    /// Cell `c` a row at frame `fp` reads ([`KECCAK_CELLS`]) is `fp + offset + step`.
     pub(crate) fn cell_parts(&self, c: usize) -> (u32, u32) {
         let (operand, step) = KECCAK_CELLS[c];
         (self.offsets[operand], step)
-    }
-
-    pub(crate) fn cap(&self) -> u32 {
-        self.offsets[OPERAND_CAP]
     }
 
     pub(crate) fn out(&self) -> u32 {
@@ -807,9 +804,8 @@ impl Table for KeccakTable {
         use keccakt::*;
         use verifier::keccak::PIECE_LANE;
         use verifier::layout::{
-            KECCAK_CAP_CELLS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_ST, KECCAK_FLAG_SW,
-            KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0, KECCAK_FLAG_W1, KECCAK_PORT_GATES, KECCAK_READS, KECCAK_STATE_CELLS,
-            RATE_LANES, keccak_cell_lanes, keccak_limb_terms, keccak_stream_limb,
+            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_ST, KECCAK_FLAG_SW, KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0,
+            KECCAK_FLAG_W1, KECCAK_PORT_GATES, keccak_cell_lanes, keccak_limb_terms, keccak_stream_limb,
         };
         let flag = |k: usize| V_INW + k;
         let sw: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_SW + c));
@@ -819,8 +815,8 @@ impl Table for KeccakTable {
         operands.push(Col(FLAG_WORD));
         operands.push(Col(IMM));
         f.bytecode(PC, RBC, OP_KECCAK, &operands);
-        // The nine message cells, each holding its lanes in the layout `in_odd` names, plus the flags' terms, a term
-        // with no column a constant `g^k`.
+        // The cells read: the nine message cells, each holding its lanes in the layout `in_odd` names plus the flags'
+        // terms (a term with no column a constant `g^k`), then the four capacity cells.
         let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
         for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
             let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
@@ -836,23 +832,15 @@ impl Table for KeccakTable {
                 Coord::Sum(terms)
             };
             let vals = [limb(even[c].0, odd[c].0, false), limb(even[c].1, odd[c].1, true)];
-            let gates: Vec<usize> = KECCAK_PORT_GATES[c].iter().map(|&k| flag(k)).collect();
+            let gates: Vec<usize> = KECCAK_PORT_GATES
+                .get(c)
+                .map_or(vec![], |gates| gates.iter().map(|&k| flag(k)).collect());
             f.memory_coords_unless(&gates, Prod(FP, O_M0 + operand, step), R0 + c, vals);
         }
-        // The capacity, lanes 17..25 two to a cell.
-        for c in 0..KECCAK_CAP_CELLS {
-            let lane = V_IN + RATE_LANES + 2 * c;
-            f.memory(
-                Prod(FP, O_M0 + OPERAND_CAP, c as u32),
-                R0 + KECCAK_READS + c,
-                lane,
-                lane + 1,
-            );
-        }
-        // The writes: under `st` the output state's thirteen cells, its rate in the layout `out_odd` names, a limb with
-        // no lane zero, then its capacity; else the digest's first cell under `w0`, its second under `w1` (under
-        // `trunc` the output's piece of bytes 16 and 17, then zeros). Under a stream write, limb `k` leaves its
-        // default, output word `k`, for the window's.
+        // The writes: under `st` the output state's thirteen cells, in the layout `out_odd` names, a limb with no lane
+        // zero; else the digest's first cell under `w0`, its second under `w1` (under `trunc` the output's piece of
+        // bytes 16 and 17, then zeros). Under a stream write, limb `k` leaves its default, output word `k`, for the
+        // window's.
         let out = O_M0 + OPERAND_OUT;
         let [trunc, w0, w1, st, out_odd] = [
             KECCAK_FLAG_TRUNC,
@@ -870,17 +858,10 @@ impl Table for KeccakTable {
             }
             Coord::Sum(terms)
         };
-        let written = R0 + KECCAK_READS + KECCAK_CAP_CELLS;
-        for c in 0..KECCAK_STATE_CELLS {
-            let [lo, hi] = if c < KECCAK_READS {
-                [
-                    layout_limb(even[c].0, odd[c].0, V_OUT, out_odd, None),
-                    layout_limb(even[c].1, odd[c].1, V_OUT, out_odd, None),
-                ]
-            } else {
-                let lane = V_OUT + RATE_LANES + 2 * (c - KECCAK_READS);
-                [Col(lane), Col(lane + 1)]
-            };
+        let written = R0 + KECCAK_CELLS.len();
+        for c in 0..isa::STATE_CELLS {
+            let lo = layout_limb(even[c].0, odd[c].0, V_OUT, out_odd, None);
+            let hi = layout_limb(even[c].1, odd[c].1, V_OUT, out_odd, None);
             let (vals, gates) = match c {
                 0 => ([gated(vec![lo], 0), gated(vec![hi], 1)], vec![w0, st]),
                 1 => {

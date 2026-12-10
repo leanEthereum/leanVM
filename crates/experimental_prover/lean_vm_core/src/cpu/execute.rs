@@ -1421,19 +1421,20 @@ pub(super) fn walk<M: Machine>(
             }
             Op::Keccak { .. } => {
                 use crate::keccak::ROW_CELLS;
-                use isa::{CAP_CELLS, RATE_CELLS};
+                use isa::{RATE_CELLS, STATE_CELLS};
                 let k = crate::tables::KeccakOp::of(&op);
                 let fl = k.flags;
                 let bad = |cell| fail(Fault::KeccakInput { cell });
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A cell not accessed keeps count 0, and its place is skipped.
                 let mut r = [0; ROW_CELLS];
-                let mut input = [F128::ZERO; RATE_CELLS];
-                let mut cells = [0u32; RATE_CELLS];
+                // The message cells, then the capacity cells.
+                let mut input = [F128::ZERO; STATE_CELLS];
+                let mut cells = [0u32; STATE_CELLS];
                 let unread = fl.unread();
                 for (c, input) in input.iter_mut().enumerate() {
-                    // A port a flag leaves unaccessed is not read.
-                    if unread[c] {
+                    // A message cell a flag leaves unaccessed is not read.
+                    if c < RATE_CELLS && unread[c] {
                         m.skip();
                         continue;
                     }
@@ -1441,10 +1442,6 @@ pub(super) fn walk<M: Machine>(
                     let cell = at(at(fp, offset)?, step)?;
                     cells[c] = cell;
                     (*input, r[c]) = m.read(cell);
-                }
-                let mut capacity = [F128::ZERO; CAP_CELLS];
-                for (j, word) in capacity.iter_mut().enumerate() {
-                    (*word, r[RATE_CELLS + j]) = m.read(at(at(fp, k.cap())?, j as u32)?);
                 }
                 // The no-lane limb, before any flag changes the cells.
                 let mut fill = [0u64; 2];
@@ -1456,10 +1453,6 @@ pub(super) fn walk<M: Machine>(
                 let mem2_hi = input[2].c1;
                 input[2].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
-                for (j, word) in capacity.iter().enumerate() {
-                    let l = verifier::layout::RATE_LANES + 2 * j;
-                    (lanes[l], lanes[l + 1]) = (word.c0, word.c1);
-                }
                 // An address word is its lane read big endian.
                 if fl.kp {
                     lanes[3] = input[2].c0.swap_bytes();
@@ -1544,7 +1537,7 @@ pub(super) fn walk<M: Machine>(
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
                 // The written cells' counts follow the reads'.
-                let writes = RATE_CELLS + CAP_CELLS;
+                let writes = STATE_CELLS;
                 if fl.st {
                     let base = at(fp, k.out())?;
                     let state = crate::keccak::cells_of_state(fl.out_odd, &lanes);

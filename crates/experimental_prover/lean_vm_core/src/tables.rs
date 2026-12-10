@@ -270,11 +270,12 @@ pub fn tables() -> [&'static dyn Table; N_TABLES] {
 /// Each table's least log height: 0, but the Keccak reduction's block of steps for `KECCAK`.
 pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, crate::keccak::MIN_STEPS.ilog2() as usize];
 
-/// Per message cell a `KECCAK` reads, its operand (an index into [`KeccakOp`]'s offsets) and the step past it.
-const KECCAK_CELLS: [(usize, u32); isa::RATE_CELLS] =
-    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0)];
-/// The offsets operand of the capacity run and of the output run.
-const OPERAND_CAP: usize = 8;
+/// Per cell a `KECCAK` reads, the nine message cells then the four capacity cells, its operand (an index into
+/// [`KeccakOp`]'s offsets) and the step past it.
+#[rustfmt::skip]
+const KECCAK_CELLS: [(usize, u32); isa::STATE_CELLS] =
+    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0), (8, 0), (8, 1), (8, 2), (8, 3)];
+/// The offsets operand of the output run.
 const OPERAND_OUT: usize = 9;
 
 /// A `KECCAK`'s operands: its ten offsets (the six `m`, `run`, `b8`, `cap`, `out`), its immediate and its flags.
@@ -308,10 +309,6 @@ impl KeccakOp {
     pub(crate) fn cell_parts(&self, c: usize) -> (u32, u32) {
         let (operand, step) = KECCAK_CELLS[c];
         (self.offsets[operand], step)
-    }
-
-    pub(crate) fn cap(&self) -> u32 {
-        self.offsets[OPERAND_CAP]
     }
 
     pub(crate) fn out(&self) -> u32 {

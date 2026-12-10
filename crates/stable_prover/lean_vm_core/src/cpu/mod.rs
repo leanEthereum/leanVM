@@ -388,31 +388,24 @@ mod tests {
             .flat_map(u64::to_le_bytes)
             .collect();
         assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
-        // The duplex step's state, from its cells in the even layout.
+        // The duplex step's state, from its cells in the even layout: cells 2..10, 38, then 39..43.
         let even = verifier::layout::keccak_cell_lanes(false);
         let mut state = [0u64; primitives::hash::STATE_LANES];
         for (c, &(lo, hi)) in even.iter().enumerate() {
-            let word = exec.mem.word(if c < 8 { 2 + c } else { 38 });
+            let word = exec.mem.word(match c {
+                0..8 => 2 + c,
+                8 => 38,
+                _ => 30 + c,
+            });
             state[lo.unwrap()] = word.c0;
             if let Some(hi) = hi {
                 state[hi] = word.c1;
             }
         }
-        for c in 0..4 {
-            let word = exec.mem.word(39 + c);
-            (state[17 + 2 * c], state[18 + 2 * c]) = (word.c0, word.c1);
-        }
         primitives::hash::keccak_f(&mut state);
         for (c, &(lo, hi)) in even.iter().enumerate() {
             let limb = |lane: Option<usize>| lane.map_or(0, |l| state[l]);
-            assert_eq!(exec.mem.word(62 + c), F128::new(limb(lo), limb(hi)), "rate cell {c}");
-        }
-        for c in 0..4 {
-            assert_eq!(
-                exec.mem.word(71 + c),
-                F128::new(state[17 + 2 * c], state[18 + 2 * c]),
-                "capacity cell {c}"
-            );
+            assert_eq!(exec.mem.word(62 + c), F128::new(limb(lo), limb(hi)), "state cell {c}");
         }
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("a two-block hash verifies");
