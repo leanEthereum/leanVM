@@ -96,12 +96,11 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i) = _
     rw [← pow_add, ← pow_add, claimCells_two, two_mul]
   have hv := (Sig.xmss_verifyFields_iff _ _ _).mpr ((Sig.xmss_verify_iff _ _ _).mp (D.verify i hi))
-  have hc : Sig.XClaimAt rd.read (l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner)
+  have hc : Sig.XClaimAt rd (l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner)
       (Node.LeanXmssClaim.toClaim ((D.pk i).toPublicKey, D.msg i)) := by
     rw [hsg]; exact D.claim rd hl hL i hi
-  obtain ⟨σ', hext, ⟨-, hpops⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := T)
+  obtain ⟨σ', hext, ⟨-, -, hpops⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := T)
     (fun j hj => hl j (by omega)) hc hv
-  rw [← hl.free] at hseg hpops
   have hoff : ∀ ss, offSeg ss = true →
       ∀ v ∈ Stmt.valsList ss, l2σ rd i nrx X cv tb (D.slot i) v = σ' v := by
     intro ss h v hv

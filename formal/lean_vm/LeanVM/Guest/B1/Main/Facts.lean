@@ -134,8 +134,7 @@ set_option maxRecDepth 100000 in
 /-- **The facts of a run of `main`'s body**, on a memory image read through a table's reader,
 given `exponent_tables`' (B1-a) and `claim_list_digest`'s statements. -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
-    (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hf : rd.free = false)
-    (hrows : rd.rows ≤ 2 ^ 30) (hexp : exponent_tables_Spec)
+    (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hexp : exponent_tables_Spec)
     (hcld : Digest.claim_list_digest_sound_Spec)
     (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cs sig, Loop2Out C rd args cs sig)
     (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cs sig, Loop3Out C rd args cs sig)
@@ -262,10 +261,10 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
           LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
             (σ (.n (val% «main» "meta[2]")) * x))
       (by unfold ordG; omega) c5 (fun x hx => ?_) (fun hne => by simpa [l3Args] using hguard4 hne)
-    obtain ⟨h1, h2⟩ := l4_stepC hS hbytes hx
+    obtain ⟨h1, h2⟩ := l4_stepC hS hx
     obtain ⟨cs, sig, hout⟩ := hS _ hx
     rw [l3Args, h67] at hout
-    obtain ⟨s, hbl, hl, -⟩ := rawS_of_out hm hbytes hout
+    obtain ⟨s, hbl, hl, -⟩ := rawS_of_out hm hout
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- the direct DA check
     intro h71
@@ -273,7 +272,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       rw [add_sound pa338 atP, const_sound pc337 atP, word_gen, l7, h71, pow_one, e_add_self]
     obtain ⟨hdall, -⟩ := holdsList_flat mDa dflat _ _ (hdz h338)
     have atD := atoms_of_flat hdall
-    obtain ⟨h0, h1⟩ := pairHash_sound hf hrows dph atD
+    obtain ⟨h0, h1⟩ := pairHash_sound dph atD
     have e0 : σ (.n (val% «main» "s48.t.s1#1[1]")) = 0 := (const_sound dz atD).trans word_zero
     rw [e0] at h0 h1
     exact ⟨call_of_flat hdall dver, h0, h1⟩

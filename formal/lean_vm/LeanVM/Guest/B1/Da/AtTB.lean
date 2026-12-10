@@ -29,7 +29,7 @@ import LeanVM.Guest.Budget.Kids
 /-!
 # Bounded helpers
 
-`pureB_static`, `pureB_loop`: a pure callee, its relation on free readers, complete within the words its static bound gives
+`pureB_static`, `pureB_loop`: a pure callee complete within the words its static bound gives
 (`TotalLe`; for a loop helper from `1` to `g^m`, `TotalLeOn … LoopPre` of `m` iterations and its
 run's phantom frame). `DvStaticB fs SB SK`: the static bounds `da_verify`'s completeness rests on,
 `SB g` the words of `g`, `SK g` a loop helper's words per iteration with its run's phantom frame,
@@ -149,24 +149,23 @@ structure DvStaticB (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **A pure callee within its static bound**, its relation on free readers. -/
+/-- **A pure callee within its static bound.** -/
 theorem pureB_static {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId} (hg : g ∈ S)
     {κ : ℕ} {Lin : Layout} {args rets : List E} {B : List E → ℕ}
-    (h : ∀ rd, rd.free = true → MemL rd Lin → coreProgram.Rel rd g args rets)
-    (hT : TotalLe coreProgram fs g B) :
+    (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (hT : TotalLe coreProgram fs g B) :
     CompleteAtDTB fs cert κ g Lin args (Returns rets) (fun _ => True) (B args) :=
-  (completeAt_of_rel_pureBatF hS hg h κ fun rd t hn hv hb => hT rd t args rets hn hv hb).toDTB
+  (completeAt_of_rel_pureBat hS hg h κ fun rd t hn hv hb => hT rd t args rets hn hv hb).toDTB
 
 /-- **A pure loop helper from `1` to `g^m` within `m` iterations** and a constant (its run's
 phantom frame). -/
 theorem pureB_loop {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId} (hg : g ∈ S)
     {κ : ℕ} {Lin : Layout} {m K F : ℕ} {rest rets : List E}
-    (h : ∀ rd, rd.free = true → MemL rd Lin → coreProgram.Rel rd g (1 :: gen ^ m :: rest) rets)
+    (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g (1 :: gen ^ m :: rest) rets)
     (hT : TotalLeOn coreProgram fs g LoopPre (fun a => logG (a.getD 1 0) * K + F)) (h0 : 0 < m)
     (hm : m < 2 ^ 64 - 1) :
     CompleteAtDTB fs cert κ g Lin (1 :: gen ^ m :: rest) (Returns rets) (fun _ => True)
       (m * K + F) :=
-  (completeAt_of_rel_pureBatF hS hg h κ fun rd t hn hv hb => by
+  (completeAt_of_rel_pureBat hS hg h κ fun rd t hn hv hb => by
     have := hT rd t _ rets hn (loopPre_gen h0 hm rest) hv hb
     simpa [logG_gen_pow hm] using this).toDTB
 
@@ -178,7 +177,7 @@ theorem padding_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {r :
   intro fp
   refine ⟨fs fn_idx% «da_padding», [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq, disj_nil,
     fun rd hlow _ => RelAtIn.relAtInT ?_⟩
-  have hrel := da_padding_complete rd hlow.low r hr1 hr
+  have hrel := da_padding_complete rd hlow r hr1 hr
   obtain ⟨σ, hp, hh⟩ := (rel_iff_sem find_da_padding _ _).mp hrel
   rw [pad_split, holdsList_atoms_ret] at hh
   obtain ⟨hat, hr⟩ := hh

@@ -111,10 +111,9 @@ theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
     have hn0 : n = 0 := gen_pow_inj' (by omega) (by omega)
       (by rw [← hng, pow_zero]; exact e_add_eq_zero_iff.mp h1)
     subst hn0
-    refine ⟨false, fun _ => 0, [], rfl, fun h => absurd h (by simp), fun j hj => absurd hj (by omega),
-      fun hf hrows => ?_⟩
+    refine ⟨false, fun _ => 0, [], rfl, fun h => absurd h (by simp), fun j hj => absurd hj (by omega), ?_⟩
     show [ρ .d0, ρ .d1] = _
-    simpa [Tm.eval] using HashR.sound2 hf hrows hh
+    simpa [Tm.eval] using HashR.sound2 hh
   · obtain ⟨hls, -, hm0, hm1⟩ := hnz h1
     obtain ⟨a', ha', b', hb', c', hc', hng', hsplit⟩ := list_split_sound rd hm _ _ hls
     simp only [List.cons.injEq, and_true] at hsplit

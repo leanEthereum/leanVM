@@ -20,7 +20,7 @@ public import LeanVM.Guest.B1.Main.LoopsShared
 Each helper's body (`loopPre`) is checked by evaluation (`l5Ok` in `Loop4`; the raw signatures'
 `l3Ok`, `l4Ok` in `Loops2`), and its run at `x` gives one iteration's facts (`LoopsC`: `RawXStepC`, `RawSStepC`,
 `KidStepC`) and the run at `x·g` (`loop_stepF`). `pairHashOk`: a two-digest hash in a block, its
-digest loaded (`pairHash_sound`, on a table's reader).
+digest loaded (`pairHash_sound`).
 
 -/
 
@@ -44,8 +44,8 @@ noncomputable def pairHashOk (atoms : List Atom) (a b c d p : V) : Bool :=
     atoms.any (isLoadAt ((pairSpec a b c d atoms).lastOuts.getD 0 default) p 0) &&
     atoms.any (isLoadAt ((pairSpec a b c d atoms).lastOuts.getD 1 default) p 1)
 
-/-- **`keccak([a, b], [c, d])`, its digest at `p`**, on a table's reader. -/
-theorem pairHash_sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {σ : Val}
+/-- **`keccak([a, b], [c, d])`, its digest at `p`**. -/
+theorem pairHash_sound {rd : Reader} {σ : Val}
     {atoms : List Atom} {a b c d p : V} (h : pairHashOk atoms a b c d p = true)
     (hat : ∀ x ∈ atoms, x.Holds rd σ) :
     LoadHolds rd (σ p) 0 (digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d]))).1 ∧
@@ -54,13 +54,13 @@ theorem pairHash_sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤
   obtain ⟨⟨⟨hc, hl⟩, h0⟩, h1⟩ := h
   have hs := (ChainSpec.check_parts hc).1
   simp only [ChainSpec.shapeOk, pairSpec, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at hs
-  have hH : HashR rd [σ a, σ b, σ c, σ d] ((pairSpec a b c d atoms).lastOuts.map σ) := by
+  have hH : HashR [σ a, σ b, σ c, σ d] ((pairSpec a b c d atoms).lastOuts.map σ) := by
     have := ChainSpec.chainR hc hat
-    simp only [ChainSpec.words, ChainSpec.vals, pairSpec, ↓reduceIte, List.map_cons, List.map_nil, srcVal,
-      Option.map_none] at this
-    rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.1.1.1]
+    simp only [ChainSpec.words, ChainSpec.vals, ChainSpec.initVals, pairSpec, ↓reduceIte, List.map_cons,
+      List.map_nil, srcVal, Option.getD_none] at this
+    rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.2.1.1.1]
     exact this
-  have hd := HashR.sound hf hrows hH (.inr (by rw [List.length_map, hl]))
+  have hd := HashR.sound hH (.inr (by rw [List.length_map, hl]))
   obtain ⟨o0, o1, he⟩ : ∃ o0 o1, (pairSpec a b c d atoms).lastOuts = [o0, o1] := by
     match (pairSpec a b c d atoms).lastOuts, hl with
     | [o0, o1], _ => exact ⟨o0, o1, rfl⟩

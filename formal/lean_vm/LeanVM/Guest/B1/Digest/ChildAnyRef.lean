@@ -18,7 +18,7 @@ import Mathlib.Data.List.GetD
 (`LeanVM.Guest.Ref.Lang`): `last_g = limit_g / g`; the record chain `chain`, a heap buffer (a hint);
 `mid = chain · bigs^KECCAK_STATE`, `last = mid · groups^KECCAK_STATE`, the marks after the big frames
 `base · bigs^CLAIM_BIG` and after the groups `· groups^CLAIM_GROUP`. With `bigs ≠ 1`, the first big
-frame (`any_frame`: its claims at hinted indices marked from `base`, hashed fresh, the token in the
+frame (`any_frame`: its claims at hinted indices marked from `base`, hashed fresh, the state in the
 record after `chain`), the big frames' loop from `g`, the groups' loop from `1` on `mid`, and the
 last claims (`child_claim_list_last__L{k}_L0`) from `last`. With `bigs = 1` and `groups ≠ 1` the
 first group frame, the groups' loop from `g`, the last claims. With both `1`, the last claims fresh
@@ -100,13 +100,12 @@ def anClaim (br j : ℕ) : List (Cmd AnName) :=
 def anMsg (br n : ℕ) : List (Tm AnName) := (List.range n).map fun i => .v (.cell br i)
 
 /-- **A first frame** (`any_frame(entries, region, base, last_g, blk, G, chain · g^KECCAK_STATE,
-chain, 1)`): `G` claims, their `nb` whole blocks hashed fresh, the token stored in the record after
+chain, 1)`): `G` claims, their `nb` whole blocks hashed fresh, the state stored in the record after
 `chain`. -/
 def anFrame (br G nb : ℕ) : List (Cmd AnName) :=
   unroll 0 G (anClaim br) ++
-    chainC none (fun j => .v (.run br j)) (anMsg br (claimCells * G)) nb false
-      [.v (.out br 0), .v (.out br 1), .v (.out br 2)] ++
-    [.load (.v (.out br 2)) (.v .chain) (keccakState + fsToken)]
+    chainC [] (fun j => .v (.run br j)) (anMsg br (claimCells * G)) nb false (recTms (.out br)) ++
+    recLoads (.out br) (.v .chain) keccakState
 
 /-- Arm `k` of dispatch `br` at `fresh = f`: the call of `child_claim_list_last__L{k}_L{f}`. -/
 def anArm (br f k : ℕ) : List (Cmd AnName) :=
@@ -137,18 +136,18 @@ def anyRef : Func AnName where
   rets := [.v .d0, .v .d1]
 
 /-- **A first frame of the walk by hinted indices**: `G` claims at offsets `offs` (`ChildClaimAt`,
-marks from `base`), their cells hashed fresh in `nb` whole blocks, the token they end on in the
+marks from `base`), their cells hashed fresh in `nb` whole blocks, the state they end on in the
 record after `chain`. -/
 def AnyFirstM (G nb : ℕ) (rd : Reader) (chain ent reg base lastg : E) : Prop :=
   ∃ offs cells : List E, offs.length = G ∧ cells.length = claimCells * G ∧
     (∀ j < G, ChildClaimAt rd ent reg base lastg j (offs.getD j 0) cells) ∧
-    ∃ o0 o1 t, ChainR rd none cells nb false [o0, o1, t] ∧ LoadHolds rd chain (keccakState + fsToken) t
+    ∃ out, ChainR [] cells nb false out ∧ RecAt rd (chain * gen ^ keccakState) out
 
 /-- `AnyFirstM` at the offsets `offs` and the cells `cells`. -/
 abbrev AnyFirstAt (G nb : ℕ) (rd : Reader) (chain ent reg base lastg : E) (offs cells : List E) : Prop :=
   offs.length = G ∧ cells.length = claimCells * G ∧
     (∀ j < G, ChildClaimAt rd ent reg base lastg j (offs.getD j 0) cells) ∧
-    ∃ o0 o1 t, ChainR rd none cells nb false [o0, o1, t] ∧ LoadHolds rd chain (keccakState + fsToken) t
+    ∃ out, ChainR [] cells nb false out ∧ RecAt rd (chain * gen ^ keccakState) out
 
 /-- A loop's call with the claims of `entries`, `region`, `last_g`: unless `x + n = 0`, its relation. -/
 def AnyCallM (rd : Reader) (f : FnId) (x n c ent reg mk lastg : E) : Prop :=
@@ -230,20 +229,19 @@ private theorem anMsg_eval (ρ : AnName → E) (br n : ℕ) :
 
 /-- A first frame calls no function. -/
 theorem anFrame_callsOk {C : CallRel} (br G nb : ℕ) : Cmd.CallsOk C rd (anFrame br G nb) := by
-  simp only [anFrame, chainC, Cmd.callsOk_append, Cmd.callsOk_unroll]
-  refine ⟨⟨fun j _ _ => ?_, fun _ _ _ => ⟨trivial, trivial⟩⟩, trivial, trivial⟩
+  simp only [anFrame, chainC, recLoads, Cmd.callsOk_append, Cmd.callsOk_unroll]
+  refine ⟨⟨fun j _ _ => ?_, fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
   simp only [anClaim, Cmd.callsOk_append, Cmd.callsOk_unroll]
   exact ⟨⟨trivial, trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
 
 /-- **A first frame's commands give its meaning.** -/
 theorem anFrame_fwd {ρ : AnName → E} {br G nb : ℕ} (h : Cmd.SatList rd ρ (anFrame br G nb)) :
     AnyFirstM G nb rd (ρ .chain) (ρ .e) (ρ .reg) (ρ .base) (ρ .lastg) := by
-  rw [anFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll] at h
+  rw [anFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff] at h
   obtain ⟨⟨hcl, hch⟩, hs⟩ := h
-  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval] at hs
   refine ⟨(List.range G).map fun j => ρ (.off br j),
     (List.range (claimCells * G)).map fun i => ρ (.cell br i), by simp, by simp, fun j hj => ?_,
-    ρ (.out br 0), ρ (.out br 1), ρ (.out br 2), ?_, hs⟩
+    _, ?_, hs⟩
   · have h := hcl j (Nat.zero_le j) hj
     rw [anClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
       Cmd.satList_cons, Cmd.satList_unroll] at h
@@ -329,8 +327,8 @@ private theorem anClaim_bwd {ρ : AnName → E} {br j : ℕ} {o : E} {cells : Li
     Cmd.satList_cons, Cmd.satList_nil, and_true, ho]
   exact ⟨hy, hm, fun c _ hc4 => by rw [hcell c hc4]; exact hcl c hc4⟩
 
-/-- **A first frame's commands from its meaning**, for words of its offsets, range checks, cells, token
-run and outputs. -/
+/-- **A first frame's commands from its meaning**, for words of its offsets, range checks, cells,
+blocks' states and outputs. -/
 private theorem anFrame_bwd {G nb : ℕ} {chain e reg base lastg : E} {offs cells : List E}
     (h : AnyFirstAt G nb rd chain e reg base lastg offs cells) (br : ℕ) :
     ∃ (ry rt1 rt2 run : ℕ → E) (out : List E), ∀ ρ : AnName → E, ρ .chain = chain →
@@ -338,15 +336,16 @@ private theorem anFrame_bwd {G nb : ℕ} {chain e reg base lastg : E} {offs cell
       (∀ j, ρ (.ry br j) = ry j) → (∀ j, ρ (.rt1 br j) = rt1 j) → (∀ j, ρ (.rt2 br j) = rt2 j) →
       (∀ i, ρ (.cell br i) = cells.getD i 0) → (∀ j, ρ (.run br j) = run j) →
       (∀ j, ρ (.out br j) = out.getD j 0) → Cmd.SatList rd ρ (anFrame br G nb) := by
-  obtain ⟨hlo, hl, hcl, o0, o1, t, hch, hst⟩ := h
+  obtain ⟨hlo, hl, hcl, out, hch, hst⟩ := h
   choose y t1 t2 hy using fun j (hj : j < G) => (hcl j hj).1
-  obtain ⟨f, hf⟩ := chainC_of_chainR (t0 := (none : Option (Tm AnName))) (tk := fun j => .v (.run br j))
-    (P := anMsg br (claimCells * G)) (out := [.v (.out br 0), .v (.out br 1), .v (.out br 2)]) hch (by simp)
+  obtain ⟨f, hf⟩ := chainC_of_chainR (rd := rd) (st := ([] : List (Tm AnName)))
+    (tk := fun j => .v (.run br j)) (P := anMsg br (claimCells * G)) (out := recTms (AnName.out br)) hch
   refine ⟨fun j => if hj : j < G then y j hj else 0, fun j => if hj : j < G then t1 j hj else 0,
-    fun j => if hj : j < G then t2 j hj else 0, f, [o0, o1, t],
+    fun j => if hj : j < G then t2 j hj else 0, f, out,
     fun ρ hc he hr hb hl' hoff hry hrt1 hrt2 hcell hrun hout => ?_⟩
-  rw [anFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll]
-  refine ⟨⟨fun j _ hj => ?_, hf ρ rfl ?_ ?_ fun j => hrun j⟩, ?_⟩
+  have ho : (recTms (AnName.out br)).map (Tm.eval ρ) = out := recTms_of hst.1 hout
+  rw [anFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, ho]
+  refine ⟨⟨fun j _ hj => ?_, hf ρ rfl ?_ ho fun j => hrun j⟩, ?_⟩
   · have hc' := hcl j hj
     rw [← he, ← hr, ← hb, ← hl'] at hc'
     obtain ⟨y1, y2, y3⟩ := hy j hj
@@ -357,9 +356,7 @@ private theorem anFrame_bwd {G nb : ℕ} {chain e reg base lastg : E} {offs cell
   · rw [anMsg_eval]
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 => ?_
     simp [hcell, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
-  · simp [Tm.eval, hout]
-  · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval, hc, hout]
-    simpa using hst
+  · rw [Tm.eval, hc]; exact hst
 
 private theorem anDisp_bwd {ρ : AnName → E} {br f : ℕ}
     (h : AnyTailM f rd (anLast.eval ρ) (ρ .e) (ρ .reg) (anLastB.eval ρ) (ρ .lastg) (ρ .r) (ρ (.res br 0))
@@ -380,8 +377,8 @@ private theorem anLoop_bwd {ρ : AnName → E} {f : FnId} {x n c mk : Tm AnName}
   exact ⟨h.1, fun _ => trivial, h.2⟩
 
 /-- A valuation of `anyRef`'s names: the arguments, `last_g`, the record chain, the read words, the
-digest, one first frame's offsets, range checks, cells, token run and outputs (every branch's names
-reading them). -/
+digest, one first frame's offsets, range checks, cells, blocks' states and outputs (every branch's
+names reading them). -/
 def anRho (e reg base lim b g r lastg chain tb tg d0 d1 : E) (offs cells : List E) (ry rt1 rt2 run : ℕ → E)
     (out : List E) : AnName → E
   | .e => e | .reg => reg | .base => base | .lim => lim | .b => b | .g => g | .r => r

@@ -100,7 +100,7 @@ noncomputable def preOk : Bool :=
     (B2C.dropR A (44 + 2 * v)).any (isLoadAt (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v)) &&
   isMul A (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")) &&
   guardOk P (.n (val% «main» "s44#1")) fn_idx% «main_loop2» (.n (val% «main» "s44#2")) (.n (val% «main» "meta[2]")) [.n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] &&
-  guardOk P (.n (val% «main» "s45#1")) fn_idx% «main_loop3» (.n (val% «main» "s45#2")) (.n (val% «main» "meta[5]")) [.n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")] &&
+  guardOk P (.n (val% «main» "s45#1")) fn_idx% «main_loop3» (.n (val% «main» "s45#2")) (.n (val% «main» "meta[5]")) [.n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table")] &&
   isMul A (.n (val% «main» "own_da~0")) (.n (val% «main» "meta[6]")) (.n (val% «main» "meta[6]")) && isMul A (.n (val% «main» "own_da")) (.n (val% «main» "da_digests")) (.n (val% «main» "own_da~0")) &&
   A.any (isAddAt (.n (val% «main» "s48#1")) (.n (val% «main» "meta[7]")) (.n (val% «main» "s48#0"))) && A.any (isConstAt (.n (val% «main» "s48#0")) 2 0)
 

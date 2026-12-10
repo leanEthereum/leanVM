@@ -442,7 +442,7 @@ theorem loadHolds_gen_pow_iff {rd : Reader} {p : E} {c k : ℕ} {w : E} :
   loadHolds_mul_gen_pow rd p c k w
 
 /-- **Each child's records**, given `child_claim_list_digest`'s statement. -/
-theorem kid_rec {rd : Reader} (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+theorem kid_rec {rd : Reader} (hm : MemOk rd)
     (hccl : Digest.child_claim_list_digest_sound_Spec) {σ : Val} (MF : MainFacts C rd σ) :
     ∀ c < lg σ 6, ∃ k : KidRec, KidOk C rd σ c k := by
   intro c hc
@@ -455,10 +455,10 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd) (hf : rd.free = false) (hrows : rd
   obtain ⟨ms, os, cellss, hls, hmonos, hrecs, hdigs⟩ :=
     hccl rd hm _ _ hcs es (by omega) rfl
   -- the statement's digest
-  obtain ⟨defer, hdlen, hdefr, hpdig⟩ := MeaningStatementDigest.sound hf hrows (statement_digest_sound rd _ _ hsd)
+  obtain ⟨defer, hdlen, hdefr, hpdig⟩ := (statement_digest_sound rd _ _ hsd)
   refine ⟨⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, ox, cellsx, os, cellss, defer, mx, ms⟩,
     ?_⟩
-  refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx hf hrows, hls, hrecs, hmonos, hdigs hf hrows,
+  refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx, hls, hrecs, hmonos, hdigs,
     ?_, ?_, hdlen, ?_, hpdig, ?_, ?_, ?_⟩
   · have := loadHolds_gen_pow_iff.mp hb; simpa using this
   · have := loadHolds_gen_pow_iff.mp hnext; exact this

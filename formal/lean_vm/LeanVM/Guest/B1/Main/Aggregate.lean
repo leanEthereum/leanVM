@@ -24,21 +24,20 @@ import LeanVM.Guest.Value.FieldBits
 /-!
 # `aggregate_claims`
 
-`aggregate_claims_val`: on a table's reader, at a valuation of its body, `aggregate_claims` writes
-the batching of the children whose words the memory holds (`MeaningAggregateClaimsW`), from its
-condition with its hints' cells named (`agg_iff`), `batch_sumcheck__L23`'s meaning
-(`batch_sumcheck_holds`, `BsRunR.sound`) and the inlined grind's (`grindV_sound`, on the memory
-image). For `n_children_g = g^m`, the hints are the nonce `bc_sumcheck_msgs[0]`, the rounds after
+`aggregate_claims_val`: at a valuation of its body, `aggregate_claims` writes the batching of the
+children whose words the memory holds (`MeaningAggregateClaimsW`), from its condition with its
+hints' cells named (`agg_iff`), `batch_sumcheck__L23`'s meaning (`batch_sumcheck_holds`,
+`MeaningBatchSumcheck.sound`) and the inlined grind's (`grindV_sound`, on the memory image). For `n_children_g = g^m`, the hints are the nonce `bc_sumcheck_msgs[0]`, the rounds after
 it and `bc_star_hint` (`aggHints`), and the claim written at `defer_stmt` is the sumcheck's point
 and the hint. For `m` children whose words the memory holds (`ChildWordsAt`), `batch_fs` reads
 `Batch.batch` on the carried sponge:
 
-* the seed's token names `Batch.batchSeed` (`seedV_token`), and the absorbing rows
+* row `0`'s pointer names `Batch.batchSeed` (`seedState_eq`), and the absorbing rows
   (`aggregate_claims_loop0`, `l25_step`) carry the sponge after the count and the first `c`
   children's words (`absorb_rows`);
-* the last absorbing row is permuted, the nonce absorbed with the tag `4` and permuted (`aggN`),
-  the inlined grind on that permutation's second cell is its proof of work, `λ` its first cell, and
-  its token names the state `batch_sumcheck__L23` starts from (`aggLam`);
+* the last absorbing row is permuted (`row_perm`), the nonce absorbed with the tag `4` and permuted
+  (`aggN`), the inlined grind on that permutation's second cell is its proof of work, `λ` its first
+  cell, and the address of its run names the state `batch_sumcheck__L23` starts from (`aggLam`);
 * the records of `bc_chain` (`aggregate_claims_loop1`, `l26_step`) hold `λ^(2c)` and the lambdas'
   combination of the first `c` children's values (`chain_rows`); the last one's feeds
   `batch_sumcheck__L23`;
@@ -170,10 +169,9 @@ theorem kid_words {cpi cfresh ccarried : E} {c : ℕ} {cc : ChildClaims}
 
 /-! ## The rows -/
 
-/-- **The absorbing rows**, on a table's reader: row `c` carries the sponge after the count and the
-first `c` children's words. -/
-theorem absorb_rows (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {absorb cpi cfresh lfT ccarried lcT : E} {m : ℕ} {cs : List ChildClaims}
+/-- **The absorbing rows**: row `c` carries the sponge after the count and the first `c` children's
+words. -/
+theorem absorb_rows {absorb cpi cfresh lfT ccarried lcT : E} {m : ℕ} {cs : List ChildClaims}
     (hcl : cs.length = m)
     (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])
     (L25 : ∀ c < m, L25Step rd absorb cfresh lfT ccarried lcT cpi (gen ^ c))
@@ -191,7 +189,7 @@ theorem absorb_rows (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
     obtain ⟨-, -, hstep⟩ := L25 c (by omega)
     rw [List.take_succ_eq_append_getElem hcc, List.flatMap_append, List.flatMap_singleton,
       ← List.append_assoc, absorbAll_append, ← hw]
-    have := hstep hf hrows _ hr
+    have := hstep _ hr
     rwa [show absorb * (gen ^ c) ^ 9 * gen ^ 9 = absorb * (gen ^ (c + 1)) ^ 9 by ring] at this
 
 /-- **The records of `bc_chain`**: record `c` holds `λ^(2c)` and the lambdas' combination of the
@@ -316,10 +314,10 @@ def MeaningAggregateClaimsW (rd : Reader) (h : BatchingHints) : List E → List 
 
 kernel_rfl agg_params : (fn% «aggregate_claims»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5]
 
-/-- **`aggregate_claims` at a valuation**, on a table's reader, writes the batching, with the hints
-`aggHints rd σ`, of the children whose words the memory holds. -/
-theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd) (hf : rd.free = false)
-    (hrows : rd.rows ≤ 2 ^ 30) (hle : CallRel.Le C (coreProgram.Rel rd))
+/-- **`aggregate_claims` at a valuation** writes the batching, with the hints `aggHints rd σ`, of
+the children whose words the memory holds. -/
+theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
+    (hle : CallRel.Le C (coreProgram.Rel rd))
     {σ : Val} {args rets : List E} (hpar : (fn% «aggregate_claims»).params.map σ = args)
     (hbC : Stmt.HoldsList C rd σ (Fn.body fn% «aggregate_claims») False (fun rs => rs = rets)) :
     MeaningAggregateClaimsW rd (aggHints rd σ) args rets := by
@@ -330,23 +328,32 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd) (hf : r
       σ (.n 5), σ (.n (val% «aggregate_claims» "bc_msgs")), σ (.n (val% «aggregate_claims» "bytecode_star"))] rets :=
     ⟨σ, by simp only [aggFn, agg_params, List.map_append, List.map_cons, List.map_nil]; rfl, hb⟩
   rw [agg_iff] at hsem
-  obtain ⟨-, c, d, t, hseed, ab, l0, l1, l2, l3, l4, l5, l6, l7, l8, -, lf, lc, hg0, hrow⟩ := hsem
-  obtain ⟨t41, r41, r0, q1, r1, q2, r2, q3, r3, q4, r4, q5, r5, q6, r6, q7, r7, q8, -, c0, c1, t1, hP1,
-    n, hnl, -, lam, w, tok, hP2, hG⟩ := hrow
+  obtain ⟨q0, hq0K, hq0s, ab, l0, l1, l2, l3, l4, l5, l6, l7, l8, -, lf, lc, hg0, hrow⟩ := hsem
+  obtain ⟨q, hq, r0, q1, r1, q2, r2, q3, r3, q4, r4, q5, r5, q6, r6, q7, r7, q8, w0, g0, w1, g1, w2, g2,
+    w3, g3, w4, g4, n, hnl, hG⟩ := hrow
+  have hws : CapAt rd q [w0, w1, w2, w3, w4] := capAt_iff.mpr ⟨_, _, _, _, _, rfl, g0, g1, g2, g3, g4⟩
   obtain ⟨κ, -, hκ, L, hL⟩ := hm
   simp only [List.map_cons, List.map_nil, MeaningAggregateClaimsW]
   intro hW m hm1 hm16 hN
-  obtain ⟨hpow, ch, c0', c1', -, hg1, run, hrun, pt, t', fin, hbs, a0, ha0, pt1, hpt10, hpt⟩ :=
+  obtain ⟨hpow, ch, c0', c1', -, hg1, run, hrun, p, hpK, hps, pt, t', fin, hbs, a0, ha0, pt1, hpt10, hpt⟩ :=
     grindV_sound hκ L hL hW hG
   obtain ⟨hpts, wT, hw0, -, hg2, x, hx, hchk, hdst⟩ := ptV_sound hpt
   obtain ⟨hdsts, hl23, hr⟩ := dstV_sound hdst
   subst hr
   refine ⟨rfl, ?_⟩
+  -- the nonce's permutation, named
+  set N := keccakF1600 (stateOfCells (cells13 (tagRate [(n, dsPowNonce)] ++
+    capOf (keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++
+      [w0, w1, w2, w3, w4])) false)))) false) with hNdef
+  have hpN : PtrOf rd p N := (stateAt_iff.mpr ⟨hpK, hps⟩).ptrOf
   -- the sumcheck
-  obtain ⟨rounds, hrl, hrdm, rs, fin', t'', hbr, hrsp, hret⟩ := (batch_sumcheck_holds rd _ _).1 hbs
+  obtain ⟨rounds, hrl, hrdm, hrsp, p', -, hret⟩ :=
+    MeaningBatchSumcheck.sound (by omega) ((batch_sumcheck_holds rd _ _).1 hbs) hpN
   simp only [List.cons.injEq, and_true] at hret
-  obtain ⟨rfl, rfl⟩ := hret
-  have hrsl : rs.length = 23 := by rw [bsRunR_length hbr, hrl]
+  obtain ⟨-, rfl⟩ := hret
+  obtain ⟨rs, hrs⟩ : ∃ rs, rs = (bsRun rounds run ⟨N, []⟩).1.1 := ⟨_, rfl⟩
+  rw [← hrs] at hrsp
+  have hrsl : rs.length = 23 := by rw [hrs, bsRun_len, hrl]
   have hrnd : rounds = aggRounds rd σ := rounds_of_reads hrl hrdm
   refine ⟨⟨rs, σ (.n 7)⟩, hrsl, ?_, ?_⟩
   · -- the claim written
@@ -370,46 +377,39 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd) (hf : r
   -- the seed and row 0
   have hrow0 : RowR rd ab (aggS0.absorbAll (Batch.childCountCells m) dsObserve) := by
     rw [absorb_head]
-    refine ⟨rfl, ⟨t, l0, seedV_token hf hseed⟩, ?_⟩
-    rw [rateOf_four _ _ rfl, ← hN]
-    exact reads8 l1 l2 l3 l4 l5 l6 l7 l8
+    refine ⟨rfl, ⟨q0, l0, ?_⟩, ?_⟩
+    · rw [← seedState_eq]
+      exact (stateAt_iff.mpr ⟨hq0K, hq0s⟩).ptrOf
+    · rw [rateOf_four _ _ rfl, ← hN]
+      exact reads8 l1 l2 l3 l4 l5 l6 l7 l8
   -- the absorbing rows
   have L25 : ∀ c < m, L25Step rd ab (σ (.n 2)) lf (σ (.n 3)) lc (σ (.n 1)) (gen ^ c) :=
     Digest.loop_sound (f := fn_idx% «aggregate_claims_loop0»)
       (ps := [σ (.n 0), ab, σ (.n 2), lf, σ (.n 3), lc, σ (.n 1)]) hmo hN
       (fun _ ⟨k, hk⟩ ↦ match k, hk with
         | j + 1, hk => ⟨(l25_step hk).1, fun hne ↦ ⟨j, (l25_step hk).2 hne⟩⟩) hg0
-  have hrowm := absorb_rows hf hrows hcl hcw L25 hrow0 m le_rfl
+  have hrowm := absorb_rows hcl hcw L25 hrow0 m le_rfl
   rw [List.take_of_length_le (by omega), show Batch.childCountCells m ++ cs.flatMap Batch.childCells =
     Batch.cellsBeforeChallenge cs by rw [Batch.cellsBeforeChallenge, hcl]] at hrowm
-  -- the last row's permutation
+  -- the last row's permutation and the nonce's
   change RowR rd _ (aggAbs cs) at hrowm
-  set S := aggAbs cs
-  obtain ⟨hp4, ⟨t0, ht0, htk⟩, hreads⟩ := hrowm
-  rw [← hN, ← p9_eq] at ht0 hreads
-  obtain rfl : t41 = t0 := loadHolds_unique r41 ht0
-  have hrate : rateOf S.pend = [r0, r1, r2, r3, r4, r5, r6, r7] :=
-    readsAt_unique hreads (reads8 q1 q2 q3 q4 q5 q6 q7 q8) (by simp [rateOf])
-  have hP1' : PermR rd t41 (permMsgs S.pend) c0 c1 t1 := by
-    rw [permMsgs, hrate]
-    exact (permV_iff rfl _ _ _ _).1 hP1
-  obtain ⟨-, -, ht1⟩ := hP1'.sound hf hrows (by omega) htk
-  -- the nonce's permutation
-  have hab : S.absorb n dsPowNonce = ⟨S.perm, [(n, dsPowNonce)]⟩ := by
-    simp [Fs.absorb, hp4, rateScalars]
-  have hP2' : PermR rd t1 (permMsgs (S.absorb n dsPowNonce).pend) lam w tok := by
-    rw [hab]
-    exact (permV_iff rfl _ _ _ _).1 hP2
-  obtain ⟨hlam, hw, htok⟩ := hP2'.sound hf hrows (by rw [hab]; simp) (by rw [hab]; exact ht1)
+  have hp4 := hrowm.1
+  rw [← hN, ← p9_eq] at hrowm
+  have hperm := row_perm hrowm hq (reads8 q1 q2 q3 q4 q5 q6 q7 q8) hws
   have hn : n = (aggHints rd σ).lambdaGrindNonce := (memAt_of_load hnl).symm
-  replace hlam : lam = challengeOf (aggN cs (aggHints rd σ).lambdaGrindNonce) := by rw [hlam, ← hn]; rfl
-  replace hw : w = powCell (aggN cs (aggHints rd σ).lambdaGrindNonce) := by rw [hw, ← hn]; rfl
-  replace htok : rd.TokenOf tok (aggN cs (aggHints rd σ).lambdaGrindNonce) := by rw [← hn]; exact htok
+  have hNeq : N = aggN cs (aggHints rd σ).lambdaGrindNonce := by
+    have ha : (aggAbs cs).absorb n dsPowNonce = ⟨(aggAbs cs).perm, [(n, dsPowNonce)]⟩ := by
+      simp [Fs.absorb, hp4, rateScalars]
+    rw [hNdef, hperm, ← hn, aggN, Fs.nonceState, ha, tagRate_eq _ (by simp)]
+    exact permOf_carried (aggAbs cs).perm [(n, dsPowNonce)]
+  have hlam : cellsOfState N false 0 = challengeOf (aggN cs (aggHints rd σ).lambdaGrindNonce) := by
+    rw [hNeq, cellsOfState_zero]
   -- the proof of work
   have hpowOk : powOk Batch.batchLambdaGrindBits
       (Keccak.lane (aggN cs (aggHints rd σ).lambdaGrindNonce) 2) = true :=
-    ((grindOk_iff (s := S) (bits := 2) (by omega) (aggHints rd σ).lambdaGrindNonce).2
-      (by rw [← aggN, ← hw]; exact hpow)).resolve_left (by omega)
+    ((grindOk_iff (s := aggAbs cs) (bits := 2) (by omega) (aggHints rd σ).lambdaGrindNonce).2
+      (by rw [← aggN, ← cellsOfState_one, ← hNeq]; exact hpow)).resolve_left (by omega)
+  set lam := cellsOfState N false 0
   have hagg : (aggLam cs (aggHints rd σ).lambdaGrindNonce).1 = Batch.lambdaPowers lam m := by
     simp only [aggLam, hcl, hlam]
   -- the records
@@ -423,9 +423,8 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd) (hf : r
     rw [hagg, ← memAt_of_load hrun, hN, ← pow_two, hacc]
     rfl
   -- the sumcheck's run
-  obtain ⟨i1, i2, -, -⟩ := BsRunR.sound hf hrows hbr htok
-  have hrun' : aggRun cs (aggHints rd σ) = bsRun rounds run ⟨aggN cs (aggHints rd σ).lambdaGrindNonce, []⟩ := by
-    rw [aggRun, hclaim, hrnd]
+  have hrun' : aggRun cs (aggHints rd σ) = bsRun rounds run ⟨N, []⟩ := by
+    rw [aggRun, hclaim, hrnd, hNeq]
     rfl
   -- the point plus one
   have hpt1 : ∀ k < 23, memAt rd pt1 k = 1 + memAt rd pt k := by
@@ -447,6 +446,9 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd) (hf : r
     rw [hagg, ← memAt_of_load hx, hN, W]
     rfl
   -- the check
-  have hfin : fin = σ (.n 7) * x := e_add_eq_zero_iff.mp hchk
-  rw [batch_fs, ite_pos' hpowOk, hrun', ← i1, ← i2, hwgt, hfin]
+  have hfin : (bsRun rounds run ⟨N, []⟩).1.2 = σ (.n 7) * x := e_add_eq_zero_iff.mp hchk
+  rw [batch_fs, ite_pos' hpowOk, hrun', ← hrs, hwgt, hfin]
   exact ite_pos' rfl
+
+end
+end LeanVM.Guest.B1.Main

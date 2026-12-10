@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 (`LeanVM.Guest.Ref.Lang`). Its record chain `chain` is a heap buffer (a hint); `mid = chain ·
 bigs^KECCAK_STATE`, `last = mid · groups^KECCAK_STATE`, and the claims after the big frames and
 after the groups are at `entries · bigs^(CLAIM_CELLS CLAIM_BIG)` and `· groups^(CLAIM_CELLS
-CLAIM_GROUP)`. With `bigs ≠ 1`, the first big frame hashed fresh, its token in the record after
+CLAIM_GROUP)`. With `bigs ≠ 1`, the first big frame hashed fresh, its state in the record after
 `chain` (`chFrame`), then the big frames' loop from `g` on `chain`, the groups' loop from `1` on
 `mid`, and `claim_list_tail__L0` from `last`. With `bigs = 1` and `groups ≠ 1`, the first group
 frame, the groups' loop from `g` on `chain`, and `claim_list_tail__L0`. With both `1`,
@@ -81,13 +81,12 @@ def chGen : Tm ChName := .const (word 2 0)
 def chMsg (br n : ℕ) : List (Tm ChName) := (List.range n).map fun i => .v (.cell br i)
 
 /-- **The first frame** (`claim_frame(entries, G, chain · g^KECCAK_STATE, chain, 1)`): its cells
-read at `entries`, their `nb` whole blocks hashed fresh, the token stored in the record after
+read at `entries`, their `nb` whole blocks hashed fresh, the state stored in the record after
 `chain`. -/
 def chFrame (br G nb : ℕ) : List (Cmd ChName) :=
   unroll 0 (claimCells * G) (fun i => [.load (.v (.cell br i)) (.v .e) i]) ++
-    chainC none (fun j => .v (.run br j)) (chMsg br (claimCells * G)) nb false
-      [.v (.out br 0), .v (.out br 1), .v (.out br 2)] ++
-    [.load (.v (.out br 2)) (.v .chain) (keccakState + fsToken)]
+    chainC [] (fun j => .v (.run br j)) (chMsg br (claimCells * G)) nb false (recTms (.out br)) ++
+    recLoads (.out br) (.v .chain) keccakState
 
 /-- The tail in branch `br` at `fresh = f`, its digest returned. -/
 def chTail (br f : ℕ) : List (Cmd ChName) :=
@@ -130,11 +129,11 @@ def ClaimChainAt (rd : Reader) (chain : E) : List E → List E → Prop
       (b + 1 = 0 → IsInK (g + 1) ∧
         (g + 1 = 0 → ClaimTailM 1 rd [chain * b ^ keccakState * g ^ keccakState,
           e * b ^ (claimCells * claimBig) * g ^ (claimCells * claimGroup), r] [d0, d1]) ∧
-        (g + 1 ≠ 0 → FrameChainM claimGroup 4 rd chain e none ∧
+        (g + 1 ≠ 0 → FrameChainM claimGroup 4 rd chain e [] ∧
           LoopCallM rd fn_idx% «claim_list_chain_loop0» gen g chain e ∧
           ClaimTailM 0 rd [chain * b ^ keccakState * g ^ keccakState,
             e * b ^ (claimCells * claimBig) * g ^ (claimCells * claimGroup), r] [d0, d1])) ∧
-      (b + 1 ≠ 0 → FrameChainM claimBig 32 rd chain e none ∧
+      (b + 1 ≠ 0 → FrameChainM claimBig 32 rd chain e [] ∧
         LoopCallM rd fn_idx% «claim_list_chain_loop1» gen b chain e ∧
         LoopCallM rd fn_idx% «claim_list_chain_loop2» 1 g (chain * b ^ keccakState)
           (e * b ^ (claimCells * claimBig)) ∧
@@ -171,19 +170,18 @@ private theorem chMsg_eval (ρ : ChName → E) (br n : ℕ) :
 
 /-- A first frame calls no function. -/
 theorem chFrame_callsOk {C : CallRel} (br G nb : ℕ) : Cmd.CallsOk C rd (chFrame br G nb) := by
-  simp only [chFrame, chainC, Cmd.callsOk_append, Cmd.callsOk_unroll]
-  exact ⟨⟨fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩, trivial, trivial⟩
+  simp only [chFrame, chainC, recLoads, Cmd.callsOk_append, Cmd.callsOk_unroll]
+  exact ⟨⟨fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
 
 /-- **A first frame's commands are its meaning.** -/
 theorem chFrame_fwd {ρ : ChName → E} {br G nb : ℕ} (h : Cmd.SatList rd ρ (chFrame br G nb)) :
-    FrameChainM G nb rd (ρ .chain) (ρ .e) none := by
-  rw [chFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll] at h
-  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval] at h
+    FrameChainM G nb rd (ρ .chain) (ρ .e) [] := by
+  rw [chFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff] at h
   obtain ⟨⟨hr, hc⟩, hs⟩ := h
   refine ⟨(List.range (claimCells * G)).map fun i => ρ (.cell br i), by simp, fun i hi => ?_,
-    ρ (.out br 0), ρ (.out br 1), ρ (.out br 2), ?_, hs⟩
+    _, ?_, hs⟩
   · have := hr i (Nat.zero_le _) (by simpa using hi)
-    simpa using this
+    simpa [Cmd.SatList, Cmd.Sat, Tm.eval] using this
   · have := chainC_chainR hc
     rwa [chMsg_eval] at this
 
@@ -236,18 +234,19 @@ theorem chRef_fwd {args rets : List E} (h : chRef.Sem rd args rets) : ClaimChain
 
 /-! ## Backward -/
 
-/-- A first frame's commands from its meaning, for words of its cells, token run and outputs. -/
-private theorem chFrame_bwd {G nb : ℕ} {chain e : E} (h : FrameChainM G nb rd chain e none) (br : ℕ) :
+/-- A first frame's commands from its meaning, for words of its cells, blocks' states and
+outputs. -/
+private theorem chFrame_bwd {G nb : ℕ} {chain e : E} (h : FrameChainM G nb rd chain e []) (br : ℕ) :
     ∃ (cells : List E) (run : ℕ → E) (out : List E), ∀ ρ : ChName → E, ρ .chain = chain →
       ρ .e = e → (∀ i, ρ (.cell br i) = cells.getD i 0) → (∀ j, ρ (.run br j) = run j) →
       (∀ j, ρ (.out br j) = out.getD j 0) → Cmd.SatList rd ρ (chFrame br G nb) := by
-  obtain ⟨cells, hl, hrd, o0, o1, t, hch, hst⟩ := h
-  obtain ⟨f, hf⟩ := chainC_of_chainR (t0 := (none : Option (Tm ChName))) (tk := fun j => .v (.run br j))
-    (P := chMsg br (claimCells * G)) (out := [.v (.out br 0), .v (.out br 1), .v (.out br 2)]) hch
-    (by simp)
-  refine ⟨cells, f, [o0, o1, t], fun ρ hc he hcell hrun hout => ?_⟩
-  rw [chFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll]
-  refine ⟨⟨fun i _ hi => ?_, hf ρ rfl ?_ ?_ fun j => hrun j⟩, ?_⟩
+  obtain ⟨cells, hl, hrd, out, hch, hst⟩ := h
+  obtain ⟨f, hf⟩ := chainC_of_chainR (rd := rd) (st := ([] : List (Tm ChName)))
+    (tk := fun j => .v (.run br j)) (P := chMsg br (claimCells * G)) (out := recTms (ChName.out br)) hch
+  refine ⟨cells, f, out, fun ρ hc he hcell hrun hout => ?_⟩
+  have ho : (recTms (ChName.out br)).map (Tm.eval ρ) = out := recTms_of hst.1 hout
+  rw [chFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, ho]
+  refine ⟨⟨fun i _ hi => ?_, hf ρ rfl ?_ ho fun j => hrun j⟩, ?_⟩
   · have := hrd i (by omega)
     simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval, he, hcell]
     simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < cells.length by omega)]
@@ -255,9 +254,7 @@ private theorem chFrame_bwd {G nb : ℕ} {chain e : E} (h : FrameChainM G nb rd 
   · rw [chMsg_eval]
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 => ?_
     simp [hcell, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
-  · simp [Tm.eval, hout]
-  · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval, hc, hout]
-    simpa using hst
+  · rw [Tm.eval, hc]; exact hst
 
 private theorem chTail_bwd {ρ : ChName → E} {br f : ℕ}
     (h : ClaimTailM f rd [chLast.eval ρ, chLastE.eval ρ, ρ .r] [ρ (.res br 0), ρ (.res br 1)])
@@ -274,7 +271,7 @@ private theorem chLoop_bwd {ρ : ChName → E} {f : FnId} {x n c ent : Tm ChName
   exact ⟨h.1, fun _ => trivial, h.2⟩
 
 /-- A valuation of `chRef`'s names: the arguments, the record chain, the read words, the digest,
-one first frame's cells, token run and outputs (every branch's names reading them). -/
+one first frame's cells, blocks' states and outputs (every branch's names reading them). -/
 def chRho (e ng b g r chain tb tg tr tn d0 d1 : E) (cells : List E) (run : ℕ → E) (out : List E) :
     ChName → E
   | .e => e | .ng => ng | .b => b | .g => g | .r => r | .chain => chain

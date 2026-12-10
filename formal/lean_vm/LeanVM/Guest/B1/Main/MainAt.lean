@@ -154,7 +154,7 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
       ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
       ⟨fn_idx% «main_loop2», [.n (val% «main» "s44#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], [],
           decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
+      ⟨fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table")], [],
         decide (σ (.n (val% «main» "s45#1")) ≠ 0)⟩] ++
     (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
       else []) ++
@@ -403,7 +403,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
           ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
           ⟨fn_idx% «main_loop2», [.n (val% «main» "s44#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], [],
               decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩,
-          ⟨fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
+          ⟨fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table")], [],
             decide (σ (.n (val% «main» "s45#1")) ≠ 0)⟩] ++
         (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
           else []) ++
@@ -439,7 +439,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · show [σ (.n (val% «main» "s44#2")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))] = _
         rw [hv.g378, hO (by decide), hv.v40, hO (by decide), hO (by decide)]; rfl
       · rw [(q5 (by assumption)).1]; rfl
-      · show [σ (.n (val% «main» "s45#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "byte_bits"))] = _
+      · show [σ (.n (val% «main» "s45#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table"))] = _
         rw [hv.g381, hO (by decide), hv.v41, hv.v67, hO (by decide), hO (by decide),
           hO (by decide)]; rfl
       · rw [(q6 (by assumption)).1]; rfl
