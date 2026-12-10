@@ -261,6 +261,12 @@ pub fn verify_keccak_batch(
 pub const KECCAK_WORD_BITS: usize = 7;
 pub const KECCAK_INPUT_BASE: usize = 48;
 const _: () = assert!(OUTPUT_WORDS <= KECCAK_INPUT_BASE && KECCAK_INPUT_BASE + INPUT_WORDS <= 1 << KECCAK_WORD_BITS);
+// The public input, word and segment challenges are one verifier message: its error stays at most 8/|E|, no grind.
+const _: () = assert!(
+    transcript::grinding_bits(
+        (KECCAK_WORD_BITS + (ROUNDS / layout::KECCAK_DEPTH).next_power_of_two().ilog2() as usize) as u128
+    ) == 0
+);
 
 /// The KECCAK table's claims at its point on the output words, `out`, and the input words, `input`, as one claim on the
 /// output's bits and one on the input words, batched by an `eq` table over [`KECCAK_WORD_BITS`] challenges (degree 7

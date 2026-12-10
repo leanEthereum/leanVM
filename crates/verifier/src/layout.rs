@@ -1038,7 +1038,6 @@ mod tests {
     /// A slow check: in every configuration of a row's reads, the reads pin every input bit: the bit flips' effects on
     /// the cells read are linearly independent, so no input is the execution's to choose.
     #[test]
-    #[ignore]
     fn keccak_reads_pin_every_input_bit() {
         let t = &tables()[OP_KECCAK];
         let mut words = valid_words();

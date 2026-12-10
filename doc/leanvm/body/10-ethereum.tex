@@ -31,7 +31,7 @@ Each list digest is the hash of that scheme's claim list, two cells a claim (\S\
 
 \subsubsection{Checking coverage}
 
-Every published claim needs support from a direct check or a recursively verified child. The guest builds a table with one region for leanXMSS and one for SPHINCS+. Each region starts with the claims the parent publishes, followed by extra slots for duplicates and omitted claims.
+Every published claim needs support from a direct check or a recursively verified child. The guest builds a table with one region for leanXMSS and one for leanSPHINCS. Each region starts with the claims the parent publishes, followed by extra slots for duplicates and omitted claims.
 
 Each occurrence of a supporting claim needs its own slot. If two children prove the same published claim, one occurrence uses its published slot and the other uses an extra slot. Every occurrence of a claim the parent omits uses an extra slot. These claims are still verified; only the published prefixes enter the parent's list digests.
 
