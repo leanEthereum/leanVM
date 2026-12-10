@@ -47,7 +47,7 @@ def midStates (R : Array (Array K)) (h : Nat) : Array KeccakState :=
 
 /-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
 `l` of row `x`, slot `25 + l` lane `l` of its state after twelve rounds, slot `50 + k` its cell of
-the column `k`, `pc` through `o_out`. -/
+the column `k`, `pc` through `o_x1`. -/
 def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : Array K :=
   let p := 2 ^ h
   Array.ofFn (n := 2 ^ (h + 6)) fun i ↦
@@ -138,8 +138,7 @@ def witness? (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) 
     match runSteps memIdx (powIndex prog.logSize) prog t with
     | some steps =>
       if committedSizeOf prog.logSize t.logMemorySize (opCount steps) ≤ maxCommitted then
-        match keccakTable memIdx t.memory t.keccakFreeAt
-            (rowsOf memIdx t.memory prog.logSize steps) with
+        match keccakTable memIdx t.memory (rowsOf memIdx t.memory prog.logSize steps) with
         | some acc =>
           (buildLayout (bytecodeWords prog) t.logMemorySize (acc.tabs.toList.map (·.size))).map
             (buildWitness t.memory acc)
