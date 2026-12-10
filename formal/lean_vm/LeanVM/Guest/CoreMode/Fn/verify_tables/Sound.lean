@@ -49,7 +49,7 @@ theorem vtStC_inst_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     subst hf'
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
     obtain ⟨p, n, e5, hgn, hn34, hroom⟩ := hQ r hr I hI σ bufs kids ht
-    obtain ⟨args, rets, hv⟩ := hr.instValidT hI ht
+    obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
     obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
     have hcur : σ (.n (val% «verify_tables» "cursor@5")) =
@@ -100,7 +100,7 @@ theorem st_vt_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
       σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q ∧
       q + 3 ≤ 8192 := by
   obtain ⟨a, jj, n, q, hhd, ha22, -, -, hjn, -, hld, hroom⟩ := vtLQ_all_of hQ hr I hI σ bufs kids ht
-  obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := hr.instValidT hI ht
+  obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := hr.instValid hI ht
   obtain rfl : fn' = fn% «verify_tables_loop0» := Option.some.inj (hf'.symm.trans find_l10)
   obtain ⟨t6, t7, t8, tl⟩ := l10_atoms_fn
   have m6 : σ (.n (val% «verify_tables_loop0» "rd~0")) = σ (.n (val% «verify_tables_loop0» "xk")) * σ (.n (val% «verify_tables_loop0» "xk")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t6))
@@ -143,7 +143,7 @@ theorem expFacts_ok_of (hP : VtPQAll) : ∀ c ∈ expFacts, ExpOk c := by
   · exact ⟨pt.length, hlen, hgmu⟩
   · exact ⟨lm, show lm < 33 by omega, hds 0 (by simp)⟩
   · -- `dims_g`'s other words: the tables' log-heights, below `31`, by its body (`vt_pads`)
-    obtain ⟨args, rets, hJv⟩ := hr.instValidT hJ hJt
+    obtain ⟨args, rets, hJv⟩ := hr.instValid hJ hJt
     obtain ⟨-, hbJ⟩ := Res.holds_of_valid Res.fs_pos hJv vt_find
     obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hbJ
     have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size

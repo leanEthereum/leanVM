@@ -496,7 +496,7 @@ theorem wAt_mono {q q' : ℕ} (h : q ≤ q') {x : K} (hx : WAt sigOf H rd σ ws0
 
 /-- **A statement's own events are written from the next position**, on a path that does not get stuck. -/
 theorem wAt_after {c : Ctx} {q : ℕ} {s : Stmt} {c' : Ctx} (hat : AtL c p ss q s c') (hr : RunsL σ p ss q)
-    (hs : walk σ ss ≠ .stuck) {e : Ev} (he : EvAt σ s e) {x : K} (hx : EvW sigOf H rd σ e x) :
+    (hs : walk σ ss ≠ .stuck) {e : Ev} (he : EvAt σ s e) {x : K} (hx : EvW sigOf rd σ e x) :
     WAt sigOf H rd σ ws0 p ss (q + 1) x :=
   .inr ⟨e, mem_before (mem_walkP hat hr (walkP_ne_stuck hs) he) (Nat.lt_succ_self q), hx⟩
 
@@ -591,12 +591,12 @@ theorem HFact.holds_join_match {c : Ctx} {t : ℕ} {x : V} {arms : List (List St
 
 /-! ## The facts a statement establishes -/
 
-/-- **A load of the pass's kind writes its cell** (`atomC`'s write event): `p·g^off`, `p`'s monomial `m`. -/
+/-- **A load's cell is written after it** (`atomC`'s write event): `p·g^off`, `p`'s monomial `m`. -/
 theorem HFact.w_after_load {c : Ctx} {q : ℕ} {d : V} {k off : ℕ} {c' : Ctx}
     (hat : AtL c p ss q (.atom (.load d (V.n k) off)) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck)
-    (hk : H.kindOk (.load d (V.n k) off) = true) {W : K → Prop} {m : CCell} (hm : (HFact.env k m).Holds rd W σ) :
+    {W : K → Prop} {m : CCell} (hm : (HFact.env k m).Holds rd W σ) :
     (HFact.w (m.shift off)).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
-  wAt_after hat hr hs rfl ⟨hk, (cellAt_env hm off).symm⟩
+  wAt_after hat hr hs rfl (show (m.shift off).addr σ = cellAt σ (V.n k) off from (cellAt_env hm off).symm)
 
 /-- **A call's guarantees at its words are written after it** (`callC`'s pushes). -/
 theorem wAt_call {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}

@@ -109,7 +109,7 @@ theorem getElem?_map_eq {α β : Type} {f : α → β} {l : List α} {k : ℕ} {
 
 /-- **The link passes down a call.** -/
 theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
       (LinkQ (refMem r.img) L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci _ _ _ hhdr hname hval hph hQI
     f σ bufs kids hJt F hF hFf fn hfn pE pL hpE hpL

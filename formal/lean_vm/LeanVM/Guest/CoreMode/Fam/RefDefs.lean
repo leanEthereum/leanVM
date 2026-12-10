@@ -12,8 +12,6 @@ public import LeanVM.Guest.Memory.GuestExtra
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.Complete
-public import LeanVM.Guest.LogicKeccak
-public import LeanVM.Guest.Mode.KInvLive
 public import LeanVM.Guest.FreeMachine
 
 namespace LeanVM.Guest.EndExec
@@ -25,16 +23,18 @@ open LeanVM.Prover.Exec (Advice)
 
 @[expose] public section
 
-/-- **A node and its reference run**: the IV, statement and witness; the honest tree `T`; the words
-`X` its hints write beyond its frames' cells; the run's steps and its `KECCAK` table. -/
+/-- **A node and its reference run**: the IV, statement and witness; the memory `rd0` B1's tree is
+valid on; the honest tree `T`; the words `X` its hints write beyond its frames' cells; the run's
+steps and its `KECCAK` steps' hinted values by registers. -/
 structure Ref where
   iv : Digest256
   s : NodeStatement
   w : NodeWitness
+  rd0 : Reader
   T : Tree
   X : List Write
   n : ℕ
-  rows : List (Registers K × Vector UInt8 18)
+  kf : List (Registers K × Vector UInt8 18)
 
 /-- The header of the node's statement digest. -/
 abbrev Ref.hdr (r : Ref) : E × E := hdrOf (statementDigest r.iv r.s)
@@ -46,10 +46,6 @@ noncomputable abbrev Ref.κ (r : Ref) : ℕ := logMem (r.T.total B2C.fs)
 noncomputable abbrev Ref.img (r : Ref) : MemoryImage r.κ :=
   honestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T r.X
 
-/-- **The completeness reader of the reference**: its memory, every `KECCAK` atom holding
-(`Reader.freeOf`). B1's tree is valid on it. -/
-noncomputable abbrev Ref.rd0 (r : Ref) : Reader := Reader.freeOf r.img.read
-
 /-- The node's public input. -/
 abbrev Ref.input (r : Ref) : PublicInput := publicInputOf (statementDigest r.iv r.s)
 
@@ -57,18 +53,10 @@ abbrev Ref.input (r : Ref) : PublicInput := publicInputOf (statementDigest r.iv 
 abbrev Ref.adv (r : Ref) : Advice := honestAdvice r.iv r.s r.w
 
 /-- **The reference execution.** -/
-noncomputable abbrev Ref.exec (r : Ref) : Execution guestProgram := ⟨r.κ, r.img, r.n, r.rows⟩
+noncomputable abbrev Ref.exec (r : Ref) : Execution guestProgram := ⟨r.κ, r.img, r.n, r.kf⟩
 
-/-- **The table reader of the reference**: its memory and its `KECCAK` table's rows, as the soundness
-side reads an execution (`KeccakTable.tableReader`). -/
-noncomputable abbrev Ref.rdT (r : Ref) : Reader := KeccakTable.tableReader guestProgram r.img r.rows
-
-theorem Ref.rdT_free (r : Ref) : r.rdT.free = false := KeccakTable.tableReader_free _ _ _
-
-theorem Ref.rdT_rows (r : Ref) : r.rdT.rows ≤ 2 ^ 30 := KeccakTable.tableReader_rows _ _ _
-
-/-- The completeness and the table reader read the same memory. -/
-theorem Ref.rd0_read (r : Ref) : r.rd0.read = r.rdT.read := rfl
+/-- **The reference run's hinted values**, by registers (`Execution.keccakFreeAt`). -/
+noncomputable abbrev Ref.free (r : Ref) : Registers K → Vector UInt8 18 := r.exec.keccakFreeAt
 
 /-- **What is proved of a node's reference run.** -/
 structure Ref.Ok (r : Ref) : Prop where
@@ -87,8 +75,6 @@ structure Ref.Ok (r : Ref) : Prop where
   honest : ∃ rd, HonestAt coreProgram B2C.fs B2C.H B2C.C r.hdr r.T B2C.cert rd [] [] ∧
     HonestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T rd [] [] r.X
   valid : ValidExecution guestProgram r.input r.exec
-  /-- The tree is valid on the table reader of the reference memory. -/
-  validT : r.T.Valid coreProgram r.rdT [] []
   size : r.exec.committedSize ≤ 2 ^ 30
   /-- The extension holds each heap word the tree's hints write, as `rd0` does. -/
   hintWords : ∀ a ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T, ∃ v, r.rd0 a = some v ∧
@@ -99,16 +85,16 @@ structure Ref.Ok (r : Ref) : Prop where
       I.fp + c < 2 ^ 30 ∧ r.img.read (Parameters.addressOfIndex (I.fp + c)) = some (σ v)
   /-- The tree pops the honest pushes, stream by stream. -/
   pops : SameStreams (r.T.pops coreProgram r.rd0) (Hints.honestPushes bytecode r.iv r.s r.w)
-  /-- **The reference's tokens**: a token map and the `KECCAK` outputs, the reference run typed by them on the
-  executor's tables of the guest's advice (`Mode.RefTok`), its `KECCAK`s taking the hinted values of the reference
-  run's pcs (`vTrace`), each that takes one finding an entry that gives it (`FreeHinted`). -/
-  tok : ∃ (τ : ℕ → Option ℕ) (S : ℕ → KeccakState), ∀ C, Prover.Exec.Ctx.of guestProgram r.adv = .ok C →
-    Mode.RefTok guestProgram C r.img τ r.n S (vTrace C (refPcs guestProgram r.img r.n)) ∧
-      FreeHinted C (refPcs guestProgram r.img r.n)
-
-/-- The reference's rows are a `KECCAK` table of its memory, the one `Ref.rdT` reads. -/
-theorem Ref.Ok.table {r : Ref} (h : r.Ok) : KeccakTable guestProgram r.img r.rows :=
-  KeccakTable.ofValid h.valid
+  /-- **The hinted values**: on the executor's tables of the guest's advice, each `KECCAK` of the reference run that
+  takes a hinted value finds an entry pending (`FreeHinted`), and the run's value at its registers is the one that
+  entry gives (`kFree`). -/
+  free : ∀ C, Prover.Exec.Ctx.of guestProgram r.adv = .ok C →
+    FreeHinted C (refPcs guestProgram r.img r.free r.n) ∧
+    ∀ k pc ins out imm f, (refPcs guestProgram r.img r.free r.n)[k]? = some pc →
+      C.ops[pc]? = some (.keccak ins out imm f) → f.free = true →
+      ∃ fp, run guestProgram r.img r.free k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ ∧
+        r.free ⟨g ^ pc, g ^ fp⟩ = Prover.Exec.kFree f
+          (freeHintsAt C pc (freeRun C FreeM.init ((refPcs guestProgram r.img r.free r.n).take k))).2
 
 end
 

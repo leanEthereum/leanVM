@@ -135,7 +135,7 @@ variable {r : Ref}
 
 /-- **`column_selector`'s arguments pass down the terminal's dispatch.** -/
 theorem csQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt κ hκ hf fn hfn
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
@@ -255,7 +255,7 @@ theorem csQ_step (hr : r.Ok) :
 
 /-- **`column_selector`'s arguments at every honest instance.** -/
 theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CsQ r J := by
-  refine hr.instsAllT (csQ_step hr) fun J hm ↦ ?_
+  refine insts_all hr (csQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt κ hκ hf
   have hn := hm _ _ _ _ hJt
   subst hn

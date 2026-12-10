@@ -230,9 +230,9 @@ variable {r : Ref}
 at every honest instance (`VtPQAll`). -/
 theorem vt_inst_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
-    VtH r.rdT σ ∧ ∃ pi lm weights point values,
-      TablesPre pi lm weights point values r.rdT ((List.range 18).map fun k ↦ σ (.n k)) := by
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hJ hJt
+    VtH r.img.read σ ∧ ∃ pi lm weights point values,
+      TablesPre pi lm weights point values r.img.read ((List.range 18).map fun k ↦ σ (.n k)) := by
+  obtain ⟨args, rets, hv⟩ := hr.instValid hJ hJt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv vt_find
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hb
   exact ⟨hH, hP r hr J hJ σ bufs kids hJt⟩
@@ -270,7 +270,7 @@ theorem nzVal_vtKey_of (hP : VtPQAll) {v : ℕ}
 theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "kb[2]" + t)) := by
   intro r hr J hJ σ bufs kids hJt
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hJ hJt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hJ hJt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv vt_find
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hb
   obtain ⟨τ, -, -, -, hτ, -⟩ := vt_pads (by omega) r.img rfl σ hH t ht

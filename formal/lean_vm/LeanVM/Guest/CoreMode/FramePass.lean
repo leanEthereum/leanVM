@@ -140,11 +140,11 @@ theorem curOk_adv {d c : List (ℕ × List Hint)} {P : ℕ} (h : CurOk d P c) :
 theorem optFSeq_eq {β : Type} (o : Option FSt) (k : Option FSt → β) : optFSeq o k = k o := by
   cases o with
   | none => rfl
-  | some A => obtain ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩ := A; simp only [optFSeq, FSt.force,
+  | some A => obtain ⟨st, w, nz, hq, hs, cp, one⟩ := A; simp only [optFSeq, FSt.force,
       Exec.St.seq_eq, Exec.natSeq_eq, Exec.Trie.seq_eq]
 
 theorem FSt.force_eq {β : Type} (A : FSt) (k : FSt → β) : A.force k = k A := by
-  obtain ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩ := A
+  obtain ⟨st, w, nz, hq, hs, cp, one⟩ := A
   simp only [FSt.force, Exec.St.seq_eq, Exec.natSeq_eq, Exec.Trie.seq_eq]
 
 /-- **The pass reads the hints by pc** through its cursor. -/
@@ -191,19 +191,19 @@ theorem frameRunH_append (Fn : FFun) : ∀ (l₁ l₂ : List OffsetInstruction) 
 
 section Pend
 
-variable {κ : ℕ} (img : MemoryImage κ)
+variable {κ : ℕ} (img : MemoryImage κ) (free : Registers K → Vector UInt8 18)
 
 /-- Some group of `P` enters offset `j` with a state that holds at `s`. -/
-def CovF (s : Prover.Exec.St) (P : FPend) (j : ℕ) : Prop := ∃ g ∈ P, j ∈ g.2.1 ∧ FHolds img s g.2.2
+def CovF (s : Prover.Exec.St) (P : FPend) (j : ℕ) : Prop := ∃ g ∈ P, j ∈ g.2.1 ∧ FHolds img free s g.2.2
 
 /-- Every group's targets increase, from `k` on, a tagged group's those of its table in `ar`. -/
 def PendOkF (ar : Exec.Trie (List ℕ)) (P : FPend) (k : ℕ) : Prop :=
   ∀ g ∈ P, incrF g.2.1 = true ∧ (∀ t ∈ g.2.1, k ≤ t) ∧ (g.1 ≠ 0 → ar.get (g.1 - 1) = some g.2.1)
 
 /-- Every edge of `P` is one of `Q`'s. -/
-def PendLeF (P Q : FPend) : Prop := ∀ s j, CovF img s P j → CovF img s Q j
+def PendLeF (P Q : FPend) : Prop := ∀ s j, CovF img free s P j → CovF img free s Q j
 
-variable {img}
+variable {img free}
 
 theorem incrF_lt : ∀ {t : ℕ} {ts : List ℕ}, incrF (t :: ts) = true → ∀ u ∈ ts, t < u
   | _, [], _, _, hu => absurd hu List.not_mem_nil
@@ -233,19 +233,19 @@ theorem popF_cons (i k : ℕ) (ts : List ℕ) (B : FSt) (gs : FPend) :
   rcases popF i gs with ⟨o, ps⟩
   rfl
 
-theorem meetOpt_left {s : Prover.Exec.St} {B : FSt} (h : FHolds img s B) :
-    ∀ o, FHolds img s (meetOpt B o)
+theorem meetOpt_left {s : Prover.Exec.St} {B : FSt} (h : FHolds img free s B) :
+    ∀ o, FHolds img free s (meetOpt B o)
   | none => h.reset
   | some _ => h.meet_right
 
-theorem meetOpt_right {s : Prover.Exec.St} {B A : FSt} (h : FHolds img s A) :
-    FHolds img s (meetOpt B (some A)) := h.meet_left
+theorem meetOpt_right {s : Prover.Exec.St} {B A : FSt} (h : FHolds img free s A) :
+    FHolds img free s (meetOpt B (some A)) := h.meet_left
 
 /-- A state that holds where one of the groups into `i` does. -/
-def PopHolds (s : Prover.Exec.St) (o : Option FSt) : Prop := ∃ A, o = some A ∧ FHolds img s A
+def PopHolds (s : Prover.Exec.St) (o : Option FSt) : Prop := ∃ A, o = some A ∧ FHolds img free s A
 
 theorem popF_cov {ar : Exec.Trie (List ℕ)} {s : Prover.Exec.St} {i : ℕ} :
-    ∀ {P : FPend}, PendOkF ar P i → CovF img s P i → PopHolds (img := img) s (popF i P).1
+    ∀ {P : FPend}, PendOkF ar P i → CovF img free s P i → PopHolds (img := img) (free := free) s (popF i P).1
   | [], _, ⟨_, hG, _⟩ => absurd hG List.not_mem_nil
   | (k, ts, B) :: gs, hP, ⟨G, hG, hj, hH⟩ => by
     rw [popF_cons]
@@ -281,8 +281,8 @@ theorem popF_sub (i : ℕ) (g : ℕ × List ℕ × FSt) (gs : FPend) :
     · exact List.mem_cons_of_mem _ hX
     · exact List.mem_cons_of_mem _ hX
 
-theorem popF_keep {s : Prover.Exec.St} {i j : ℕ} (hji : j ≠ i) : ∀ {P : FPend}, CovF img s P j →
-    CovF img s (popF i P).2 j
+theorem popF_keep {s : Prover.Exec.St} {i j : ℕ} (hji : j ≠ i) : ∀ {P : FPend}, CovF img free s P j →
+    CovF img free s (popF i P).2 j
   | [], ⟨_, hG, _⟩ => absurd hG List.not_mem_nil
   | (k, ts, B) :: gs, ⟨G, hG, hj, hH⟩ => by
     rcases List.mem_cons.mp hG with rfl | hG
@@ -333,8 +333,8 @@ theorem popF_ok {ar : Exec.Trie (List ℕ)} {i : ℕ} : ∀ {P : FPend}, PendOkF
 /-- **The join**: where the live path or a group into `i` holds, the joined path does. -/
 theorem joinF_holds {ar : Exec.Trie (List ℕ)} {s : Prover.Exec.St} {i : ℕ} {cur : Option FSt}
     {pend : FPend} (hP : PendOkF ar pend i)
-    (h : (∃ A, cur = some A ∧ FHolds img s A) ∨ CovF img s pend i) :
-    ∃ A, (joinF i cur pend).1 = some A ∧ FHolds img s A := by
+    (h : (∃ A, cur = some A ∧ FHolds img free s A) ∨ CovF img free s pend i) :
+    ∃ A, (joinF i cur pend).1 = some A ∧ FHolds img free s A := by
   unfold joinF
   rcases e : popF i pend with ⟨_ | P, ps⟩
   · dsimp only
@@ -370,7 +370,7 @@ theorem addGrpF_cons (k : ℕ) (ts : List ℕ) (A : FSt) (k' : ℕ) (us : List �
   · rw [FSt.force_eq]
   · rw [Exec.headSeq_eq]
 
-theorem addGrpF_keep (k : ℕ) (ts : List ℕ) (A : FSt) : ∀ (P : FPend), PendLeF img P (addGrpF k ts A P)
+theorem addGrpF_keep (k : ℕ) (ts : List ℕ) (A : FSt) : ∀ (P : FPend), PendLeF img free P (addGrpF k ts A P)
   | [] => fun _ _ h ↦ by obtain ⟨_, hG, _⟩ := h; exact absurd hG List.not_mem_nil
   | (k', us, B) :: gs => fun s j ⟨G, hG, hj, hH⟩ ↦ by
     rw [addGrpF_cons]
@@ -384,8 +384,8 @@ theorem addGrpF_keep (k : ℕ) (ts : List ℕ) (A : FSt) : ∀ (P : FPend), Pend
         exact ⟨G', List.mem_cons_of_mem _ hG', hj', hH'⟩
 
 theorem addGrpF_new {ar : Exec.Trie (List ℕ)} {s : Prover.Exec.St} {k : ℕ} {ts : List ℕ} {A : FSt}
-    (hA : FHolds img s A) (hk : SameTargets ar k ts) {j : ℕ} (hj : j ∈ ts) {m : ℕ} :
-    ∀ {P : FPend}, PendOkF ar P m → CovF img s (addGrpF k ts A P) j
+    (hA : FHolds img free s A) (hk : SameTargets ar k ts) {j : ℕ} (hj : j ∈ ts) {m : ℕ} :
+    ∀ {P : FPend}, PendOkF ar P m → CovF img free s (addGrpF k ts A P) j
   | [], _ => ⟨_, List.mem_singleton_self _, hj, hA⟩
   | (k', us, B) :: gs, hP => by
     rw [addGrpF_cons]
@@ -445,9 +445,9 @@ theorem tagF_arms {Fn : FFun} {i : ℕ} {A : FSt} {x : Exec.Exit} {ts : List ℕ
 /-- **A taken jump's edges**: the exit the walk accepts, its groups added. -/
 theorem jumpF_spec {Fn : FFun} (har : armsOk Fn = true) {i : ℕ} {A : FSt} {x : Exec.Exit}
     {pend pend' : FPend} (h : jumpF Fn i A x pend = some pend') :
-    ∃ ts B, exitF Fn i A x = some (ts, B) ∧ PendLeF img pend pend' ∧
+    ∃ ts B, exitF Fn i A x = some (ts, B) ∧ PendLeF img free pend pend' ∧
       (PendOkF Fn.arms pend (i + 1) →
-        (∀ s j, j ∈ ts → FHolds img s B → CovF img s pend' j) ∧ PendOkF Fn.arms pend' (i + 1)) := by
+        (∀ s j, j ∈ ts → FHolds img free s B → CovF img free s pend' j) ∧ PendOkF Fn.arms pend' (i + 1)) := by
   unfold jumpF at h
   rcases e : exitF Fn i A x with _ | ⟨_ | ⟨t, ts⟩, B⟩
   · rw [e] at h; cases h
@@ -481,7 +481,7 @@ end Pend
 
 section Off
 
-variable {κ : ℕ} (img : MemoryImage κ)
+variable {κ : ℕ} (img : MemoryImage κ) (free : Registers K → Vector UInt8 18)
 
 /-- The live path and pending groups before offset `i`. -/
 noncomputable def preF (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) : Option (Option FSt × FPend) :=
@@ -491,24 +491,21 @@ noncomputable def preF (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) : O
 does. -/
 def AtF (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) (s : Prover.Exec.St) : Prop :=
   ∃ cur pend, preF Fn code i = some (cur, pend) ∧
-    ((∃ A, cur = some A ∧ FHolds img s A) ∨ CovF img s pend i)
+    ((∃ A, cur = some A ∧ FHolds img free s A) ∨ CovF img free s pend i)
 
-variable {img}
+variable {img free}
 
 /-- The walk's pass from its entry state: `frameOk`'s, with the hints by pc. -/
 def FramePassOk (Fn : FFun) (code : List OffsetInstruction) : Prop :=
   frameRunH Fn code 0 (some (entryF Fn)) [] = some (none, [])
 
-/-- **The frame walk accepts a function's code**: it reads the oracles, and its pass goes through. -/
+/-- **The frame walk accepts a function's code**: it reads the oracle, and its pass goes through. -/
 structure FrameAcc (Fn : FFun) (code : List OffsetInstruction) : Prop where
   oracle : OracleOk Fn
   pass : FramePassOk Fn code
 
-theorem oracleOk_of {Fn : FFun} (h : oracleChk Fn = true) : OracleOk Fn := by
-  unfold oracleChk at h
-  simp only [Bool.and_eq_true] at h
-  exact ⟨fun i hi ↦ by simpa using List.all_eq_true.mp h.1 i (Bits.has_ofNats hi),
-    fun i hi ↦ List.all_eq_true.mp h.2 i (Bits.has_ofNats hi)⟩
+theorem oracleOk_of {Fn : FFun} (h : oracleChk Fn = true) : OracleOk Fn := fun i hi ↦
+  List.all_eq_true.mp h i (Bits.has_ofNats hi)
 
 theorem frameAcc_of {Fn : FFun} {code : List OffsetInstruction} (hd : Mode.pcsIncr Fn.hints = true)
     (h : frameOk Fn code = true) : envOk Fn = true ∧ armsOk Fn = true ∧ FrameAcc Fn code := by
@@ -573,7 +570,7 @@ theorem passH_cases {Fn : FFun} {ins : OffsetInstruction} {i : ℕ} {cur : Optio
         exact Or.inr ⟨A, rfl, eo⟩
 
 theorem pendSub_cov {s : Prover.Exec.St} {j : ℕ} : ∀ {S P : FPend}, pendSub S P = true →
-    CovF img s P j → CovF img s (S.map fun g ↦ (g.1, g.2.1, g.2.2.reset)) j
+    CovF img free s P j → CovF img free s (S.map fun g ↦ (g.1, g.2.1, g.2.2.reset)) j
   | [], [], _, ⟨_, hG, _⟩ => absurd hG List.not_mem_nil
   | [], _ :: _, h, _ => by cases h
   | _ :: _, [], h, _ => by cases h
@@ -600,9 +597,9 @@ theorem pendSub_ok {ar : Exec.Trie (List ℕ)} {m : ℕ} : ∀ {S P : FPend}, pe
 /-- A cut keeps what holds. -/
 theorem cutF_spec {Fn : FFun} {i : ℕ} {cur c1 : Option FSt} {pend p1 : FPend}
     (h : cutF Fn i cur pend = some (c1, p1)) :
-    (∀ s, ((∃ A, cur = some A ∧ FHolds img s A) ∨ CovF img s pend i) →
-      ((∃ A, c1 = some A ∧ FHolds img s A) ∨ CovF img s p1 i)) ∧
-    PendLeF img pend p1 ∧ (∀ ar k, PendOkF ar pend k → PendOkF ar p1 k) := by
+    (∀ s, ((∃ A, cur = some A ∧ FHolds img free s A) ∨ CovF img free s pend i) →
+      ((∃ A, c1 = some A ∧ FHolds img free s A) ∨ CovF img free s p1 i)) ∧
+    PendLeF img free pend p1 ∧ (∀ ar k, PendOkF ar pend k → PendOkF ar p1 k) := by
   unfold cutF at h
   split at h
   · rename_i c hc
@@ -624,7 +621,7 @@ theorem cutF_spec {Fn : FFun} {i : ℕ} {cur c1 : Option FSt} {pend p1 : FPend}
 theorem offF_pend {Fn : FFun} (har : armsOk Fn = true) {i : ℕ} {hs : List Hint} {A : FSt}
     {ins : OffsetInstruction} {pend pend' : FPend} {cur' : Option FSt}
     (h : offF Fn i hs A ins pend = some (cur', pend')) :
-    PendLeF img pend pend' ∧ (PendOkF Fn.arms pend (i + 1) → PendOkF Fn.arms pend' (i + 1)) := by
+    PendLeF img free pend pend' ∧ (PendOkF Fn.arms pend (i + 1) → PendOkF Fn.arms pend' (i + 1)) := by
   unfold offF at h
   split at h
   · cases h
@@ -638,11 +635,11 @@ theorem offF_pend {Fn : FFun} (har : armsOk Fn = true) {i : ℕ} {hs : List Hint
       · cases h; exact ⟨fun _ _ h ↦ h, id⟩
       · obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp h
         cases he
-        obtain ⟨_, _, _, h1, h2⟩ := jumpF_spec (img := img) har hp
+        obtain ⟨_, _, _, h1, h2⟩ := jumpF_spec (img := img) (free := free) har hp
         exact ⟨h1, fun hP ↦ (h2 hP).2⟩
       · obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp h
         cases he
-        obtain ⟨_, _, _, h1, h2⟩ := jumpF_spec (img := img) har hp
+        obtain ⟨_, _, _, h1, h2⟩ := jumpF_spec (img := img) (free := free) har hp
         exact ⟨h1, fun hP ↦ (h2 hP).2⟩
     · obtain ⟨B, -, he⟩ := Option.map_eq_some_iff.mp h
       cases he
@@ -661,16 +658,16 @@ theorem preF_ok (img : MemoryImage κ) {Fn : FFun} (har : armsOk Fn = true) {cod
     have hP0 := preF_ok img har (by omega) h0
     rw [frameRunH_one] at h
     obtain ⟨c1, p1, hc, hj⟩ := passH_cases h
-    have hP1 := (cutF_spec (img := img) hc).2.2 _ i hP0
+    have hP1 := (cutF_spec (img := img) (free := fun _ ↦ Vector.replicate 18 0) hc).2.2 _ i hP0
     have hJ : PendOkF Fn.arms (joinF i c1 p1).2 (i + 1) := by rw [joinF_pend]; exact popF_ok hP1
     rcases hj with ⟨-, -, rfl⟩ | ⟨A, -, ho⟩
     · exact hJ
-    · exact (offF_pend (img := img) har ho).2 hJ
+    · exact (offF_pend (img := img) (free := fun _ ↦ Vector.replicate 18 0) har ho).2 hJ
 
 /-- **A pending group survives** to its target. -/
 theorem covF_forward {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = true)
     (hw : FrameAcc Fn code) {s : Prover.Exec.St} {j : ℕ} : ∀ (d i : ℕ) {cur : Option FSt} {pend : FPend},
-      i + d = j → preF Fn code i = some (cur, pend) → CovF img s pend j → AtF img Fn code j s
+      i + d = j → preF Fn code i = some (cur, pend) → CovF img free s pend j → AtF img free Fn code j s
   | 0, i, cur, pend, hd, h, hc => by
     rw [Nat.add_zero] at hd; subst hd
     exact ⟨cur, pend, h, Or.inr hc⟩
@@ -680,12 +677,12 @@ theorem covF_forward {Fn : FFun} {code : List OffsetInstruction} (har : armsOk F
       have h2' := h2
       rw [preF_succ hi, h, Option.bind_some, frameRunH_one] at h2'
       obtain ⟨c1, p1, hcut, hj⟩ := passH_cases h2'
-      have hc1 := (cutF_spec (img := img) hcut).2.1 s j hc
-      have hc2 : CovF img s (joinF i c1 p1).2 j := by rw [joinF_pend]; exact popF_keep (by omega) hc1
-      have hc3 : CovF img s p2 j := by
+      have hc1 := (cutF_spec (img := img) (free := free) hcut).2.1 s j hc
+      have hc2 : CovF img free s (joinF i c1 p1).2 j := by rw [joinF_pend]; exact popF_keep (by omega) hc1
+      have hc3 : CovF img free s p2 j := by
         rcases hj with ⟨-, -, rfl⟩ | ⟨A, -, ho⟩
         · exact hc2
-        · exact (offF_pend (img := img) har ho).1 s j hc2
+        · exact (offF_pend (img := img) (free := free) har ho).1 s j hc2
       exact covF_forward har hw d (i + 1) (by omega) h2 hc3
     · obtain ⟨G, hG, -⟩ := hc
       rw [(preF_end hw (by omega) h).2] at hG
@@ -693,7 +690,7 @@ theorem covF_forward {Fn : FFun} {code : List OffsetInstruction} (har : armsOk F
 
 /-- **The entry**: the entry state holds at offset `0`. -/
 theorem atF_zero {Fn : FFun} {code : List OffsetInstruction} {s : Prover.Exec.St}
-    (h : FHolds img s (entryF Fn)) : AtF img Fn code 0 s :=
+    (h : FHolds img free s (entryF Fn)) : AtF img free Fn code 0 s :=
   ⟨some (entryF Fn), [], by simp [preF, frameRunH], Or.inl ⟨_, rfl, h⟩⟩
 
 /-- **One offset**: at an offset the walk accepts, the joined path holds and its step goes
@@ -701,19 +698,19 @@ through; what falls through holds at the next offset, and a group the step adds 
 targets. -/
 theorem atF_step {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = true)
     (hw : FrameAcc Fn code) {i : ℕ} (hi : i < code.length) {s : Prover.Exec.St}
-    (h : AtF img Fn code i s) :
-    ∃ A, FHolds img s A ∧ ∃ pa cur' pb,
+    (h : AtF img free Fn code i s) :
+    ∃ A, FHolds img free s A ∧ ∃ pa cur' pb,
       offF Fn i (Mode.hintsAt Fn.hints (Fn.entry + i)) A code[i] pa = some (cur', pb) ∧
       PendOkF Fn.arms pa (i + 1) ∧
-      (∀ s', (∃ X, cur' = some X ∧ FHolds img s' X) → AtF img Fn code (i + 1) s') ∧
-      ∀ s' j, CovF img s' pb j → AtF img Fn code j s' := by
+      (∀ s', (∃ X, cur' = some X ∧ FHolds img free s' X) → AtF img free Fn code (i + 1) s') ∧
+      ∀ s' j, CovF img free s' pb j → AtF img free Fn code j s' := by
   obtain ⟨cur, pend, h0, hh⟩ := h
   obtain ⟨⟨c2, p2⟩, h2⟩ := preF_isSome hw (i + 1)
   have h2' := h2
   rw [preF_succ hi, h0, Option.bind_some, frameRunH_one] at h2'
   obtain ⟨c1, p1, hcut, hj⟩ := passH_cases h2'
   have hP := preF_ok img har (by omega) h0
-  obtain ⟨hc1, -, hc3⟩ := cutF_spec (img := img) hcut
+  obtain ⟨hc1, -, hc3⟩ := cutF_spec (img := img) (free := free) hcut
   have hP1 := hc3 _ i hP
   obtain ⟨A, hA, hH⟩ := joinF_holds hP1 (hc1 s hh)
   have hJ : PendOkF Fn.arms (joinF i c1 p1).2 (i + 1) := by rw [joinF_pend]; exact popF_ok hP1
@@ -737,13 +734,13 @@ noncomputable def retSt (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) : 
 /-- **The state at an offset holds** (`retSt`), at a state the walk reaches there. -/
 theorem atF_ret {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = true)
     (hw : FrameAcc Fn code) {i : ℕ} (hi : i < code.length) {s : Prover.Exec.St}
-    (h : AtF img Fn code i s) : ∃ A, retSt Fn code i = some A ∧ FHolds img s A := by
+    (h : AtF img free Fn code i s) : ∃ A, retSt Fn code i = some A ∧ FHolds img free s A := by
   obtain ⟨cur, pend, h0, hh⟩ := h
   obtain ⟨⟨c2, p2⟩, h2⟩ := preF_isSome hw (i + 1)
   rw [preF_succ hi, h0, Option.bind_some, frameRunH_one] at h2
   obtain ⟨c1, p1, hcut, -⟩ := passH_cases h2
   have hP := preF_ok img har (by omega) h0
-  obtain ⟨hc1, -, hc3⟩ := cutF_spec (img := img) hcut
+  obtain ⟨hc1, -, hc3⟩ := cutF_spec (img := img) (free := free) hcut
   obtain ⟨A, hA, hH⟩ := joinF_holds (hc3 _ i hP) (hc1 s hh)
   refine ⟨A, ?_, hH⟩
   unfold retSt

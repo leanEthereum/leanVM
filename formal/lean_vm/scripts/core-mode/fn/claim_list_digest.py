@@ -12,7 +12,7 @@ CONTRACTS = {'claim_list_digest': _fr.rule('claim_list_chain').sig(range(4), Non
 COUNT_SHAPE = {'claim_list_digest': 'V'}
 COUNT_OM = {'claim_list_digest': ('MvCountData', 2)}
 
-# its tails, continuing a frame's token (`fresh = 0`) and the whole hash (`fresh = 1`)
+# its tails, continuing a frame's state (`fresh = 0`) and the whole hash (`fresh = 1`)
 _TAILS = ['claim_list_tail__L0', 'claim_list_tail__L1']
 
 

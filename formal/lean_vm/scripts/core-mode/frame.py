@@ -12,17 +12,17 @@ class Fail(Exception):
     pass
 
 
-def keccakMsgs(m0, m1, m2, m3, m4, m5, run, b8, f):
-    """The message cells a `KECCAK` with the flags `f` reads (`CoreMode.keccakMsgs`): the nine, but those `f`
-    skips."""
-    return [o for c, o in enumerate([m0, m1, m2, m3, m4, m5, run, run + 1, b8]) if not f.skips(c)]
+def keccakReads(m0, m1, m2, m3, m4, m5, run, b8, cap, f):
+    """The cells a `KECCAK` with the flags `f` reads (`CoreMode.keccakReads`): the thirteen, the capacity run's four
+    last, but those `f` leaves unread."""
+    cells = [m0, m1, m2, m3, m4, m5, run, run + 1, b8, cap, cap + 1, cap + 2, cap + 3]
+    return [o for c, o in enumerate(cells) if not f.unread(c)]
 
 
 def keccakWrites(out, f):
-    """The cells a `KECCAK` with the flags `f` writes in the executor (`CoreMode.keccakWr`): its two value cells as
-    `KF.writes` says. Its token cell stays unwritten until the run ends."""
-    w = f.writes()
-    return ([out] if w[0] else []) + ([out + 1] if w[1] else [])
+    """The cells a `KECCAK` with the flags `f` writes in the executor (`CoreMode.keccakWr`): its output run's cells
+    `KF.writes` names."""
+    return [out + k for k, w in enumerate(f.writes()) if w]
 
 
 def keccakSw(out, f):
@@ -31,15 +31,6 @@ def keccakSw(out, f):
     return [out, out + 1] if f.sw is not None else []
 
 
-def sigT(G, T):
-    """Frame signature `G` (`(entry, self, ret)`) less the token cells `T` (`(tin, tout)`): `Fn.«k».csigT`."""
-    return (tuple(o for o in G[0] if o not in T[0]), G[1], tuple(o for o in G[2] if o not in T[1]))
-
-
-def keccakTok(tok, out, f):
-    """A `KECCAK`'s token cells (`CoreMode.keccakTok`), the one place the walk reads its token layout: the cell whose
-    token it reads (`tok`, under a link flag) and the cell it creates one in (`out + 2`, under `more`)."""
-    return (tok if f.linked else None), (out + 2 if f.more else None)
 
 
 # ------------------------------------------------------------------ ExecCore's step (a mirror)
@@ -176,25 +167,21 @@ def jumpKind(F, entry, ln, i, st, od, of):
 class FS:
     """A path's state (`FSt`): ExecCore's state, written frame offsets `w`, frame cells nonzero in
     the reference `nz`, heap cells past frame cells' words written `hq` ((q, o)), self pointers
-    `hs` ((q, o): the cell `[q]·g^o` holds `[q]`), copies into the own frame `cp` (t -> c:
-    frame cell t holds frame cell c's word), frame offsets holding a token `tk`, heap cells past frame cells' words
-    holding a token `hk` ((q, o))."""
-    __slots__ = ('st', 'w', 'nz', 'hq', 'hs', 'cp', 'one', 'tk', 'hk')
+    `hs` ((q, o): the cell `[q]·g^o` holds `[q]`), and copies into the own frame `cp` (t -> c:
+    frame cell t holds frame cell c's word)."""
+    __slots__ = ('st', 'w', 'nz', 'hq', 'hs', 'cp', 'one')
 
-    def __init__(self, st, w, nz, hq, hs, cp, one, tk=None, hk=None):
+    def __init__(self, st, w, nz, hq, hs, cp, one):
         self.st = st; self.w = w; self.nz = nz; self.hq = hq; self.hs = hs; self.cp = cp; self.one = one
-        self.tk = set() if tk is None else tk; self.hk = set() if hk is None else hk
 
     def copy(self):
-        return FS(self.st.copy(), set(self.w), set(self.nz), set(self.hq), set(self.hs), dict(self.cp), dict(self.one),
-                  set(self.tk), set(self.hk))
+        return FS(self.st.copy(), set(self.w), set(self.nz), set(self.hq), set(self.hs), dict(self.cp), dict(self.one))
 
 
 def meet(A, B):
     env = {o: v for o, v in A.st.env.items() if B.st.env.get(o) == v}
     return FS(XSt(env), A.w & B.w, A.nz & B.nz, A.hq & B.hq, A.hs & B.hs,
-              {t: c for t, c in A.cp.items() if B.cp.get(t) == c}, {t: c for t, c in A.one.items() if B.one.get(t) == c},
-              A.tk & B.tk, A.hk & B.hk)
+              {t: c for t, c in A.cp.items() if B.cp.get(t) == c}, {t: c for t, c in A.one.items() if B.one.get(t) == c})
 
 
 class Walk:
@@ -202,16 +189,11 @@ class Walk:
     (`(entry, self, ret)`), `hints` by offset, `nzr` residual divisors by offset, `tgt` the targets
     of jumps through a cell by offset (pcs), `O` the oracle's offsets, `S` the stores' (a `DEREF` there
     must find its frame side written), `main` whether the frame is
-    `main`'s; `tsig` its tokens `(tin, tout)`, apart from its signature's entry and return cells (`sigT`), `tsigs` the
-    callees' by entry pc (absent: none), `OT` the token oracle's offsets, `ST` the token stores' (a `DEREF` there
-    must find its frame side holding a token). `need(kind, i, x)` is called where the Lean walk fails; True continues (inference)."""
+    `main`'s. `need(kind, i, x)` is called where the Lean walk fails; True continues (inference)."""
 
-    def __init__(self, F, entry, ln, sig, sigs, hints, nzr, tgt, O, halt, need=None, S=frozenset(),
-                 tsig=((), ()), tsigs=None, OT=frozenset(), ST=frozenset()):
+    def __init__(self, F, entry, ln, sig, sigs, hints, nzr, tgt, O, halt, need=None, S=frozenset()):
         self.F = F; self.entry = entry; self.len = ln; self.sig = sig; self.sigs = sigs
         self.hints = hints; self.nzr = nzr; self.tgt = tgt; self.O = O; self.halt = halt; self.S = S
-        self.tsig = tsig; self.tsigs = tsigs or {}; self.OT = OT; self.ST = ST
-        self.tloads = collections.Counter()
         self.need = need or (lambda *a: False)
         self.loads = collections.Counter()
         self.used = set()
@@ -253,15 +235,6 @@ class Walk:
 
     def addHq(self, A, q, o):
         if o < HQ_SHIFT and q * HQ_SHIFT + o < 2 ** 28 - 1: A.hq.add((q, o))
-
-    def addHk(self, A, q, o):
-        if o < HQ_SHIFT and q * HQ_SHIFT + o < 2 ** 28 - 1: A.hk.add((q, o))
-
-    def addT(self, A, o):
-        if okKey(o): A.tk.add(o)
-
-    def tsigAt(self, pc):
-        return self.tsigs.get(pc, ((), ()))
 
     # -- hints
     def stepHints(self, i, A, hs):
@@ -342,10 +315,6 @@ class Walk:
             if x in A.w and y in A.w:
                 self.addW(A, c)
                 if self.nzOf(A, x) and self.nzOf(A, y): self.addNz(A, c)
-            elif x in A.tk and y in A.w and env0.get(y) == ('gp', 0) and c not in A.w and c not in A.tk:
-                self.addT(A, c)
-            elif y in A.tk and x in A.w and env0.get(x) == ('gp', 0) and c not in A.w and c not in A.tk:
-                self.addT(A, c)
             elif c in A.w and x in A.w and (self.divOk(A, x, c) or self.need('nz', i, x)):
                 self.addW(A, y); self.addNz(A, x)
             elif c in A.w and y in A.w and (self.divOk(A, y, c) or self.need('nz', i, y)):
@@ -359,48 +328,34 @@ class Walk:
         elif op == 'deref':
             p, o, c, mode = a
             self.reqW(A, p, i)
-            A0w, A0tk = set(A.w), set(A.tk)
+            A0w = set(A.w)
             ps = env0.get(p)
             # (`ownW`: through a cell holding `fp·g^e`, the frame's own cell `e + o` written)
             own = ps is not None and ps[0] == 'fpg' and ps[1] + o < 2 ** 30 and ps[1] + o in A.w
-            if i in self.S and i not in self.ST and c not in A.w and not own:
+            if i in self.S and c not in A.w and not own:
                 self.fail('store', i, a)
-            if i in self.ST and c not in A.tk:
-                self.fail('tstore', i, a)
             self.addNz(A, p)
             if mode in ('.pc', '.fp'):
                 self.addHq(A, p, o)
             elif c in A.w:
                 self.addHq(A, p, o)
-            elif c in A.tk:
-                self.addHk(A, p, o)
             elif (p, o) in A.hq:
                 self.addW(A, c)
-            elif (p, o) in A.hk:
-                self.addT(A, c)
             elif i in self.O:
                 self.addW(A, c); self.addHq(A, p, o); self.loads[i] += 1
-            elif i in self.OT:
-                self.addT(A, c); self.addHk(A, p, o); self.tloads[i] += 1
             if mode == '.cell' and c == p and o < HQ_SHIFT and p * HQ_SHIFT + o < 2 ** 28 - 1: A.hs.add((p, o))
             if mode == '.cell' and ps is not None and ps[0] == 'fpg' and ps[1] + o < 2 ** 30:
                 # through a cell holding `fp·g^e`: own cell `e + o` holds `[c]`, written once `c` is, and `c` once it
                 # is (`nextF`)
                 e = ps[1] + o
-                ew, et = e in A0w, e in A0tk
+                ew = e in A0w
                 if okKey(e): A.cp[e] = c
                 if c in A.w: self.addW(A, e)
-                elif c in A.tk: self.addT(A, e)
                 elif ew: self.addW(A, c)
-                elif et: self.addT(A, c)
         elif op == 'keccak':
-            m0, m1, m2, m3, m4, m5, run, b8, tok, out, _, f = a
-            for o in keccakMsgs(m0, m1, m2, m3, m4, m5, run, b8, f) + keccakSw(out, f): self.reqW(A, o, i)
-            k, t = keccakTok(tok, out, f)
-            if k is not None: self.req(k in A.tk, 'tok', i, k)
-            if t is not None: self.req(t not in A.w and t not in A.tk, 'more', i, t)
+            m0, m1, m2, m3, m4, m5, run, b8, cap, out, _, f = a
+            for o in keccakReads(m0, m1, m2, m3, m4, m5, run, b8, cap, f) + keccakSw(out, f): self.reqW(A, o, i)
             for o in keccakWrites(out, f): self.addW(A, o)
-            if t is not None: self.addT(A, t)
         else:
             self.fail('op', i, op)
         facts, env, mem = nonJump(F, self.entry + i, A.st, op, a)
@@ -416,7 +371,6 @@ class Walk:
             return 0, succ, A
         if kind[0] == 'ret':
             for o in self.sig[2]: self.req(o in A.w, 'ret', i, o)
-            for o in self.tsig[1]: self.req(o in A.tk, 'tret', i, o)
             return 0, [], A
         if kind[0] == 'call':
             _, pt, q, r = kind
@@ -427,20 +381,16 @@ class Walk:
             else: pcs = None
             if not pcs: self.fail('callee', i, pt)
             self.used.update(pcs)
-            rets = None; touts = None
+            rets = None
             for pc in pcs:
                 G = self.sigs.get(pc)
                 if G is None: self.fail('sig', i, pc)
-                T = self.tsigAt(pc)
                 for o in G[0]: self.req((q, o) in A.hq, 'entry', i, (q, o), pc)
-                for o in T[0]: self.req((q, o) in A.hk, 'tentry', i, (q, o), pc)
                 if G[1] is not None: self.req((q, G[1]) in A.hs and (q, G[1]) in A.hq, 'self', i, (q, G[1]))
                 rets = set(G[2]) if rets is None else rets & set(G[2])
-                touts = set(T[1]) if touts is None else touts & set(T[1])
             if not succ: self.fail('callret', i)
             B = A.copy()
             for o in sorted(rets): self.addHq(B, q, o)
-            for o in sorted(touts): self.addHk(B, q, o)
             if len(succ) != 1: self.fail('callret', i)
             return 0, succ, B
         _, pt, ft = kind
@@ -459,21 +409,19 @@ class Walk:
             e = ft[1]
             G = self.sig
             for o in G[0]: self.req(e + o in A.w, 'tailentry', i, e + o)
-            for o in self.tsig[0]: self.req(e + o in A.tk, 'ttailentry', i, e + o)
             if G[1] is not None:
                 c = A.cp.get(e + G[1])
                 self.req(e + G[1] in A.w and (A.st.env.get(e + G[1]) == ('fpg', e) or
                                               (c is not None and A.st.env.get(c) == ('fpg', e))), 'tailself', i)
             self.req(A.cp.get(e) == 0 and A.cp.get(e + 1) == 1, 'header', i)
             self.req(not G[2], 'tailret', i)
-            self.req(not self.tsig[1], 'ttailret', i)
             return 0, [], A
         self.fail('jump', i, pt, ft)
 
     def run(self, code):
         F = self.F
         ent = set(self.sig[0]) | ({self.sig[1]} if self.sig[1] is not None else set())
-        cur = FS(XSt(dict(F.env)), ent, set(), set(), set(), {}, {}, set(self.tsig[0]), set())
+        cur = FS(XSt(dict(F.env)), ent, set(), set(), set(), {}, {})
         if F.fpOne: pass
         pend = []   # groups [ts, state]
         for i, (op, a) in enumerate(code):

@@ -221,7 +221,7 @@ def route():
         if pf.get('kind') in ('c', 'lc'):
             # a body with calls (`callc.py`) or a loop helper (`loopcc.py`), its
             # certificate by the check with calls
-            out[k] = dict(post=[], pre=[], O=pf['O'], S=pf['S'], ST=pf.get('ST', []), j=pf['j'], bpack=pf['bpack'], kind=pf['kind'])
+            out[k] = dict(post=[], pre=[], O=pf['O'], S=pf['S'], j=pf['j'], bpack=pf['bpack'], kind=pf['kind'])
             continue
         F = fns[k]
         ns = F.get('ns', k)
@@ -249,7 +249,7 @@ def route():
             pre_ok = all(any(mono_cell(G, len(params), m) == c for m in G['pre']) or c in run_points(G, len(params))
                          for c in f.pre)
             if not pre_ok: continue  # precondition
-            out[k] = dict(post=post, pre=list(f.pre), O=pf['O'], S=pf['S'], ST=pf.get('ST', []), j=pf['j'], bpack=pf['bpack'], kind='m1')
+            out[k] = dict(post=post, pre=list(f.pre), O=pf['O'], S=pf['S'], j=pf['j'], bpack=pf['bpack'], kind='m1')
     return out
 
 

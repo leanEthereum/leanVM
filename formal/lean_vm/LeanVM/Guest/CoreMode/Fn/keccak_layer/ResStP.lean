@@ -203,7 +203,7 @@ theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kre
 
 /-- **A loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt first hf rem hfL
   have hct : c.taken = true := by

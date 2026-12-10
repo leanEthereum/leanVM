@@ -67,19 +67,19 @@ noncomputable def pairGoP (P : PairCtx) (code : List OffsetInstruction) :
     (fun ins _ r ↦ goP P ins r) code
 
 /-- **A window of the pinned pass over a slice** (`winOkHS`, by `pairGoP`). -/
-noncomputable def winPinHS (X : AlignCtx) (H : HCert) (O S OT ST : Trie Unit) (body : List Stmt)
+noncomputable def winPinHS (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : List Stmt)
     (C : List (List OffsetInstruction)) (A : List (List (ℕ × List Prover.Exec.Hint))) (a b ha hb : PCut)
     (Ka Kb : KSt) : Bool :=
-  sliceOkK C a b && sliceOkK A ha hb && (PairCtx.ofH X H O S OT ST).seq fun P ↦
+  sliceOkK C a b && sliceOkK A ha hb && (PairCtx.ofH X H O S).seq fun P ↦
     (pairGoP P (sliceK C a b) (stOfK body (sliceK A ha hb) Ka) []).any fun p ↦
       p.1.hs.isEmpty && kstEqK (keyOfSt p.1) Kb
 
 /-- **A chain of windows of the pinned pass** (`ChainHS`, by `winPinHS`). -/
-def ChainPHS (X : AlignCtx) (H : HCert) (O S OT ST : Trie Unit) (body : List Stmt) (C : List (List OffsetInstruction))
+def ChainPHS (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : List Stmt) (C : List (List OffsetInstruction))
     (A : List (List (ℕ × List Prover.Exec.Hint))) : PCut × PCut × KSt → List (PCut × PCut × KSt) → Prop
   | (c, h, K), [] => chainEndS C A c h K = true
   | (c, h, K), (c', h', K') :: ks =>
-    winPinHS X H O S OT ST body C A c c' h h' K K' = true ∧ ChainPHS X H O S OT ST body C A (c', h', K') ks
+    winPinHS X H O S body C A c c' h h' K K' = true ∧ ChainPHS X H O S body C A (c', h', K') ks
 
 end
 

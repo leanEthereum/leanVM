@@ -179,8 +179,8 @@ theorem oqC_pos (base : ℕ) : 0 < CoreMode.oqC base := by
 /-- **A loop's iterations from `i` on, each a path an index**: iteration `k` of a loop of an entry of
 `openingQueriesLoops`, called at `g^i`, is `c` paths at the indices `c·k + t` of `links`, its positions
 `oqIterOf`'s. -/
-theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read)
-    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {p : FnId × FnId × FnId × OqShape}
+theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
+    {p : FnId × FnId × FnId × OqShape}
     (hp : p ∈ openingQueriesLoops) {V : FrameMap} (hU : UnfoldsVP coreProgram rd (coreProgram.Rel rd) V)
     {i N : ℕ} (hNo : N < ordG) {links queries nLast zeros coefs tabs cap flags : E}
     (hc : coreProgram.Rel rd p.2.1 [gen ^ i, gen ^ N, links, queries, nLast, zeros, coefs, tabs, cap, flags] [])
@@ -222,7 +222,7 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     obtain rfl : t = 0 := by omega
     obtain ⟨hpk, hAk⟩ := hfr k hik hkN
     obtain ⟨e0, el, eq, enl, ez, et, ecap, efl⟩ := hparams _ k hpk
-    obtain ⟨rounds, slot, -, -, hpath⟩ := oqIter0_sound hκ hrd hf hrows hs hb0 hpd hpd24 hcd8 hn1 hn
+    obtain ⟨rounds, slot, -, -, hpath⟩ := oqIter0_sound hκ hrd hs hb0 hpd hpd24 hcd8 hn1 hn
       (hAk.blockOk hflat)
       (by rw [enl]; exact hnl) (by rw [eq]; exact hrecs) (by rw [et]; exact hT) (lk := links) (k := k)
       (by rw [el, e0])
@@ -256,7 +256,7 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     rw [hc2] at ht ⊢
     obtain ⟨hpk, hAk⟩ := hfr k hik hkN
     obtain ⟨e0, el, eq, enl, ez, et, ecap, efl⟩ := hparams _ k hpk
-    have hit := oqIter1_sound hκ hrd hf hrows hb1 hf6 hpd hpd24 hcd8 hn1 hn hU l0All hAk
+    have hit := oqIter1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hn1 hn hU l0All hAk
       (by rw [enl]; exact hnl) (by rw [eq]; exact hrecs) (by rw [et]; exact hT) (lk := links) (k := 2 * k)
       (by rw [el, e0, mul_assoc, ← pow_add, ← two_mul])
     rw [ecap, efl, eq, ez] at hit
@@ -270,8 +270,8 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
 `i < N`, over a level's records and tables, opens `c·(N - i)` marked queries at strictly increasing positions: the
 first two iteration `i`'s records (cell `16` deeper; `17` and `24` at level 0, in its frame `V p.2.1 (x :: …) []`),
 and every run at its link cell `links·x^c` lies below the first. -/
-theorem oq_sub {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read)
-    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {p : FnId × FnId × FnId × OqShape}
+theorem oq_sub {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
+    {p : FnId × FnId × FnId × OqShape}
     (hp : p ∈ openingQueriesLoops) {V : FrameMap} (hU : UnfoldsVP coreProgram rd (coreProgram.Rel rd) V)
     {i N : ℕ} (hi : i < N) (hNo : N < ordG) {links queries nLast zeros coefs tabs cap flags : E}
     (hc : coreProgram.Rel rd p.2.1 [gen ^ i, gen ^ N, links, queries, nLast, zeros, coefs, tabs, cap, flags] [])
@@ -304,7 +304,7 @@ theorem oq_sub {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (
     have hk : i + m / CoreMode.oqC p.2.2.2.base < N := by
       have := Nat.div_lt_of_lt_mul hm
       omega
-    have h := oq_iters hκ L hrd hf hrows hp hU hNo hc hrec _ (Nat.le_add_right _ _) hk _ (Nat.mod_lt m hc0)
+    have h := oq_iters hκ L hrd hp hU hNo hc hrec _ (Nat.le_add_right _ _) hk _ (Nat.mod_lt m hc0)
     rwa [Nat.mul_add, Nat.add_assoc, Nat.div_add_mod] at h
   obtain ⟨sl, hsl, hlt, hlow⟩ := paths_chain hd hall
   have hpos0 := (hsl 0 hD).2.2

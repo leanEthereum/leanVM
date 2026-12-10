@@ -93,12 +93,6 @@ def SigOk (W : K → Prop) (cs : List CCell) (rs : List CRun) (ws : List E) : Pr
 def PtrSet (rd : Reader) (a : K) (offs : List ℕ) (x : K) : Prop :=
   ∃ w, rd a = some w ∧ ∃ o ∈ offs, x = w.limb 0 * addressOfIndex o
 
-/-- `PtrSet` reads only the reader's memory. -/
-theorem PtrSet.of_read {rd rd' : Reader} (h : rd.read = rd'.read) {a : K} {offs : List ℕ} {x : K}
-    (hp : PtrSet rd a offs x) : PtrSet rd' a offs x := by
-  obtain ⟨w, hw, o, ho, hx⟩ := hp
-  exact ⟨w, by rw [show rd' a = rd a from (congrFun h a).symm]; exact hw, o, ho, hx⟩
-
 /-- The cells a signature's pointer facts and pointer runs name at the slots' words `ws`. -/
 def PtrSigSet (rd : Reader) (ps : List (CCell × List ℕ)) (prs : List (CRun × List ℕ)) (ws : List E) (x : K) :
     Prop :=
@@ -172,33 +166,9 @@ def derKs (ms : List CCell) : List ℕ :=
 /-- **The words at cells a call's ghost monomials name** (`derKs`). -/
 def callDers (H : HCert) (g : FnId) (args : List V) : List ℕ := derKs (gargsOf H.gargs g args)
 
-/-- An atom of the kind `tok`, the token values `tv`: a `load` of a value of that kind, a hint of a word. -/
-noncomputable def kindB (tok : Bool) (tv : List ℕ) : Atom → Bool
-  | .load d _ _ => isTvL tv d == tok
-  | .hint _ => !tok
-  | _ => true
-
-/-- **An atom of the certificate's kind** (`HCert.tok`): a `load` of a value of that kind, a hint in a word's pass;
-the pass tracks the writes and checks the reads of these only. -/
-noncomputable def HCert.kindOk (H : HCert) (a : Atom) : Bool := kindB H.tok H.tv a
-
-/-- **A word's pass with no token value**: every atom is of its kind (`kindOk_of_wordOnly`). -/
-def HCert.wordOnly (H : HCert) : Bool := H.tv.isEmpty && !H.tok
-
-theorem HCert.isTv_of_wordOnly {H : HCert} (h : H.wordOnly = true) (d : V) : H.isTv d = false := by
-  simp only [HCert.wordOnly, Bool.and_eq_true, List.isEmpty_iff] at h
-  unfold HCert.isTv isTvL; rw [h.1]; split <;> rfl
-
-theorem HCert.kindOk_of_wordOnly {H : HCert} (h : H.wordOnly = true) (a : Atom) : H.kindOk a = true := by
-  simp only [HCert.wordOnly, Bool.and_eq_true, List.isEmpty_iff, Bool.not_eq_true'] at h
-  cases a <;> simp only [HCert.kindOk, kindB, h.1, h.2, Bool.not_false]
-  rename_i d _ _
-  unfold isTvL; split <;> rfl
-
-/-- **The addresses an event writes**: an atom of the certificate's kind its `Writes`, an entered call its callee's
-guarantees at its words. -/
-def EvW (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) : Ev → K → Prop
-  | .atom a, x => H.kindOk a = true ∧ Writes σ a x
+/-- **The addresses an event writes**: an atom's, an entered call's callee guarantees at its words. -/
+def EvW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) : Ev → K → Prop
+  | .atom a, x => Writes σ a x
   | .call f args rets, x => PostSet rd (sigOf f) ((args ++ rets).map σ) x
   | _, _ => False
 
@@ -206,7 +176,7 @@ def EvW (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) : Ev → K 
 own ghost words, or an event's write. -/
 def WrittenC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) :
     Prop :=
-  PreSet rd H.sig (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvW sigOf H rd σ e x
+  PreSet rd H.sig (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvW sigOf rd σ e x
 
 /-- **A callee's preconditions written in `W`**, at a call of `g` on `args`: its argument words and
 the ghost words the caller names (as many as it has ghosts). -/
@@ -246,10 +216,10 @@ def GwOk (G : HSig) (rd : Reader) (σ : Val) : Prop :=
 theorem gwOk_nil {G : HSig} (h : G.gw = []) (rd : Reader) (σ : Val) : GwOk G rd σ := fun c j hc ↦ by
   rw [h] at hc; cases hc
 
-/-- What an event needs written in `W`: an atom of the certificate's kind its reads, an entered call the cells its ghost words read and its
+/-- What an event needs written in `W`: an atom its reads, an entered call the cells its ghost words read and its
 callee's preconditions at its argument and ghost words (`CallReq`). -/
 def ReqOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) : Ev → Prop
-  | .atom a => H.kindOk a = true → ∀ x, Reads H σ a x → W x
+  | .atom a => ∀ x, Reads H σ a x → W x
   | .call f args _ => CallReq sigOf H rd σ W f args
   | _ => True
 

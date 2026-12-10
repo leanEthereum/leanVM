@@ -98,9 +98,9 @@ theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
-  have hb' := holdsList_mono (C' := coreProgram.Rel r.rd0) (fun _ _ _ h => Res.KidRel.rel h) fn.body id
+  have hb' := holdsList_mono (C' := coreProgram.Rel r.img.read) (fun _ _ _ h => Res.KidRel.rel h) fn.body id
     (fun _ h => h) hb
-  have hC : Cmd.CallsOk (coreProgram.Rel r.rd0) r.rd0 (mlpRef G nb cG cE f fun rd => coreProgram.Rel rd f).body := by
+  have hC : Cmd.CallsOk (coreProgram.Rel r.img.read) r.img.read (mlpRef G nb cG cE f fun rd => coreProgram.Rel rd f).body := by
     simp only [mlpRef, Cmd.callsOk_append]
     exact ⟨mlFrame_callsOk G nb cG cE, ⟨trivial, fun _ _ => Iff.rfl, trivial⟩, trivial⟩
   obtain ⟨hp, hown, hsat, -⟩ := Map.checkC_fwd_at hlink hpos hb' hC
@@ -111,7 +111,7 @@ theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   simp only [mlpRef, Cmd.satList_append] at hsat
   obtain ⟨h1, h2, cells, -, hl, hcl, hcv, -⟩ := mlFrame_fwdAt hsat.1
   rw [← hx, ← hch] at h1 h2 hcv
-  change LoadHolds r.rd0 (monoRecAt ch q) _ _ at h1 h2 hcv
+  change LoadHolds r.img.read (monoRecAt ch q) _ _ at h1 h2 hcv
   obtain ⟨O, hOL, hr0⟩ := hrec q le_rfl hqn.le
   obtain ⟨O', hO'L, hr1⟩ := hrec (q + 1) (by omega) hqn
   obtain ⟨os, P, -, -, hcvP, hPk, hreg, hrd⟩ := walk_reads hm hl hcl (loadHolds_unique h1 hr0.1)

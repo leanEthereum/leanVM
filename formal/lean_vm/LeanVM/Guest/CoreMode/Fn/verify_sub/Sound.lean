@@ -43,7 +43,7 @@ def vsE (hs : List ℕ) (d n sl : ℕ) (v : ℕ) : ℕ :=
 cursors. -/
 theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_sub» σ bufs kids)
-    (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.rd0 σ) :
+    (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ) :
     ∃ E : ℕ → ℕ, (∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧
         σ (V.n v) = Protocol.Verifier.gen ^ E v) ∧
       (∀ x y c, (x, y, c) ∈ CoreMode.vsLes → E x ≤ E y + c) ∧
@@ -56,8 +56,8 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
   have hld : ∀ v t, Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1) ∈ Res.topAtoms (fn% «verify_sub»).body → t < 6 →
       σ (.n v) = Protocol.Verifier.gen ^ W.hs.getD t 0 := by
     intro v t hm ht6
-    have hx : (Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1)).Holds r.rd0 σ := hall _ hm
-    have hy : LoadHolds r.rd0 (σ (.n (val% «verify_sub» "dims_g"))) (t + 1)
+    have hx : (Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1)).Holds r.img.read σ := hall _ hm
+    have hy : LoadHolds r.img.read (σ (.n (val% «verify_sub» "dims_g"))) (t + 1)
         ((Protocol.Verifier.gen ^ W.lm :: W.hs.map (Protocol.Verifier.gen ^ ·))[t + 1]'(by simp [W.hsL]; omega)) :=
       W.hdims (t + 1) (by simp [W.hsL]; omega)
     have := loadHolds_det hx hy
@@ -230,7 +230,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (B1.VerifySub.find_vs.symm.trans hf'')
-    have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.rd0 σ :=
+    have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, hL, -⟩ := vs_exps hr hI ht hall
     have hM : σ (.n (val% «verify_sub» "size_sel")) = σ (.n (val% «verify_sub» "gmv")) * σ (.n (val% «verify_sub» "size_sel~0")) :=
@@ -281,7 +281,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (B1.VerifySub.find_vs.symm.trans hf'')
-    have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.rd0 σ :=
+    have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, -, -, gK, hC, hroom⟩ := vs_exps hr hI ht hall
     obtain ⟨cb, k⟩ := c
@@ -303,7 +303,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (B1.VerifySub.find_vs.symm.trans hf'')
-    have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.rd0 σ :=
+    have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, -, gK, hC, hroom⟩ := vs_exps hr hI ht hall
     exact vsRoom_sub hP hC hroom hq ht208

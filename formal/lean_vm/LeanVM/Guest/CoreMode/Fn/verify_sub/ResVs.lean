@@ -58,7 +58,7 @@ structure VsVals (r : Ref) (σ : Core.Val) : Type where
   hs31 : ∀ h ∈ hs, h < 31
   hτ9 : 9 ≤ hs.getD 5 0
   hτ24 : hs.getD 5 0 ≤ 24
-  hdims : ReadsAt r.rdT (σ (.n (val% «verify_sub» "dims_g"))) (gen ^ lm :: hs.map (gen ^ ·))
+  hdims : ReadsAt r.img.read (σ (.n (val% «verify_sub» "dims_g"))) (gen ^ lm :: hs.map (gen ^ ·))
   hτg : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ hs.getD 5 0
   hsl20 : 20 ≤ sl
   hsl30 : sl ≤ 30
@@ -80,7 +80,7 @@ structure VsVals (r : Ref) (σ : Core.Val) : Type where
   hroomT : gG + 114 + Tables.nColEvals ≤ 8192
   hroomK : gS + vkWords (hs.getD 5 0) ≤ 8192
   hroom : gK + 208 ≤ 8192
-  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.rdT ([341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344,
+  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344,
     345, 343, 382, 380, 13].map fun i ↦ σ (.n i))
 
 end
@@ -93,7 +93,7 @@ variable {r : Ref}
 theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node fn_idx% «verify_sub» σ bufs kids) :
     Nonempty (VsVals r σ) := by
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv VerifySub.find_vs
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -101,8 +101,8 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     (fn_idx% «verify_sub», 4, .tab) (by decide) rfl (.n 4) (by rw [VerifySub.vs_params]; rfl)
   have hκw := VerifySub.winTab_kappa (κ := r.κ) (by omega) r.img hwin
   have hcs := VerifySub.vsCallees_of (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate
-    (by omega) hκw r.img r.rdT rfl
-  obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front r.rdT_free r.rdT_rows (by omega) r.img rfl
+    (by omega) hκw r.img r.img.read rfl
+  obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img rfl
     (fun _ _ _ h ↦ Res.KidRel.rel h) List.length_replicate hcs.cp hcs.bg hcs.vt hexp hwin hb
   generalize (List.replicate (2 ^ 23) 0 : List K) = bc at F hcs
   -- the words before each cursor
@@ -146,7 +146,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   simp only [List.map_cons, List.map_nil] at hS
   obtain ⟨xsS, ptS, cs, ins, X, I', t5, s5, -, hrunS, hpend5, ht5, hrho, hptL, hwts, hcsL, hinsL,
       hretS⟩ :=
-    hS r.rdT_free r.rdT_rows F.S4 F.ht383 _ chis (VerifySub.vsOuts F.claims) (VerifySub.vsIns F.claims)
+    hS F.S4 F.ht383 _ chis (VerifySub.vsOuts F.claims) (VerifySub.vsIns F.claims)
       (VerifySub.vsPrevs F.claims) (by omega) hτ28 F.h389 hτc hchi (by simp) (by simp) (by simp)
       (by rw [F.h395]; exact hlR)
   simp only [List.cons.injEq, and_true] at hretS
@@ -160,7 +160,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   have hK := hcs.vk _ _ (Res.KidRel.rel F.hvkc)
   simp only [List.map_cons, List.map_nil] at hK
   obtain ⟨xsK, ptK, slK, t6, s6, -, hrunK, -, -, -, -, -, -, hretK⟩ :=
-    hK r.rdT_free r.rdT_rows s5.state (by rw [e398]; exact ht5)
+    hK s5.state (by rw [e398]; exact ht5)
       (by rw [F.h403]; exact winTabs_of_expWinTab hwin)
       _ ptS cs ins hτ9 hτ28 F.h389 (le_of_eq hptL.symm) hrho hcsL hcsR hinsL
       (by rw [← hcsL]; exact hinsR)

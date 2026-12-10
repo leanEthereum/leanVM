@@ -229,14 +229,12 @@ structure XOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (f : Fn) (σ : V
   ders : X.ders = H.ders
   der : DerOk H rd σ
   gw : GwOk H.sig rd σ
-  tok : X.tok = H.tok
-  tv : X.tv = H.tv
 
 /-- The site under further branch conditions that hold. -/
 theorem XOk.ext {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {l : List CCond}
     (hl : ∀ c ∈ l, c.Holds σ) : XOk sigOf H rd f σ (X.ext l) :=
   ⟨hX.R, hX.pre, hX.pows, hX.sigOf, hX.ga, hX.sig, hX.params, hX.res, hX.term, hX.resF,
-    fun c hc ↦ (List.mem_append.mp hc).elim (hl c) (hX.path c), hX.fas, hX.ders, hX.der, hX.gw, hX.tok, hX.tv⟩
+    fun c hc ↦ (List.mem_append.mp hc).elim (hl c) (hX.path c), hX.fas, hX.ders, hX.der, hX.gw⟩
 
 theorem CCond.beq_eq : ∀ {a b : CCond}, CCond.beq a b = true → a = b
   | .arm x j, .arm x' j', h => by

@@ -117,7 +117,7 @@ specialization's parity on its own path. -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI ht
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
   obtain ⟨fn', hfn', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')

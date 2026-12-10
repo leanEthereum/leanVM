@@ -162,7 +162,7 @@ variable {r : Ref}
 
 /-- **`verify_bus_gkr`'s cursor passes down from `verify_sub`.** -/
 theorem vbgQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VbgQ := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VbgQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -209,7 +209,7 @@ theorem vbgQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.
 
 /-- **`gkr_layers__L{o}`'s depth and root slot pass down from `verify_bus_gkr`.** -/
 theorem glsQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlsQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -266,7 +266,7 @@ theorem gls_q_step {q q1 m : ℕ} (h1 : q1 ≤ q + 140 * 4) (h : q ≤ 28 + 560 
 
 /-- **The loop's slot passes down from `gkr_layers__L{o}`, and from one iteration to the next.** -/
 theorem glsLQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlsLQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlsLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -316,7 +316,7 @@ theorem glsLQ_step (hr : r.Ok) :
     obtain ⟨m, n, q, h0I, h1I, hmn, hn, h5I, hslI, hqI⟩ := hQI o ho σI bufsI kidsI hIt
     rw [hb'] at hb
     obtain ⟨m10, -, hcalls⟩ := glsl_holds hb
-    have hR : ∀ p < 4, coreProgram.Rel r.rd0 (glName p o) [σI (.n (valf% «gkr_layers» «_loop0» "layers")), σI (.n (valf% «gkr_layers» «_loop0» "rounds")), σI (.n (valf% «gkr_layers» «_loop0» "gkr_pts")), gen ^ m,
+    have hR : ∀ p < 4, coreProgram.Rel r.img.read (glName p o) [σI (.n (valf% «gkr_layers» «_loop0» "layers")), σI (.n (valf% «gkr_layers» «_loop0» "rounds")), σI (.n (valf% «gkr_layers» «_loop0» "gkr_pts")), gen ^ m,
         gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "g_bus_mu")), σI (.n (valf% «gkr_layers» «_loop0» "tabs")), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
       have := Res.KidRel.rel (hcalls p hp)
       rwa [m10, h0I, h5I, gl_pow4] at this
@@ -335,7 +335,7 @@ theorem glsLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r
 
 /-- **`gkr_last_layers`' slot passes down from `gkr_layers__L{o}`**, past the loop's run. -/
 theorem glastQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlastQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlastQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     rr hrr o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -373,7 +373,7 @@ theorem glastQ_step (hr : r.Ok) :
           omega
         obtain ⟨dd, hrel⟩ := Res.KidRel.rel (hloop hne)
         rw [c11, h3, h5, ← pow_zero gen] at hrel
-        obtain ⟨q', h', hq'⟩ := glsl_run ho hn dd 0 q hn0 hrel (by have h := hsl; change LoadHolds r.rd0.read _ _ _ at h; simpa using h)
+        obtain ⟨q', h', hq'⟩ := glsl_run ho hn dd 0 q hn0 hrel (by have h := hsl; change LoadHolds r.img.read.read _ _ _ at h; simpa using h)
         exact ⟨q', h', by omega⟩
     obtain ⟨q', h', hq'⟩ := hslot
     exact ⟨n, q', by rw [p3, h3], hn, by rw [p4, m13, h3, glc_pow4], by rw [p5, h5], by rw [p0, p8]; exact h',
@@ -393,7 +393,7 @@ theorem glastQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H 
 /-- **A layer's slot passes down from `gkr_layers__L{o}`'s loop or from `gkr_last_layers`**, past its
 siblings before it. -/
 theorem glQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     p hp o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -427,7 +427,7 @@ theorem glQ_step (hr : r.Ok) :
       rw [hbL] at hb
       obtain ⟨m10, hxs, hcalls⟩ := glsl_holds hb
       obtain ⟨m, n, q, h0I, -, hmn, hn, h5I, hslI, hqI⟩ := glsLQ_all hr I hI o ho σI bufsI kidsI hIt
-      have hR : ∀ p < 4, coreProgram.Rel r.rd0 (glName p o) [σI (.n 2), σI (.n 3), σI (.n 4), gen ^ m,
+      have hR : ∀ p < 4, coreProgram.Rel r.img.read (glName p o) [σI (.n 2), σI (.n 3), σI (.n 4), gen ^ m,
           gen ^ (4 * m + p), gen ^ (2 - o), σI (.n 6), σI (.n 7), σI (.n 8)] [] := fun p hp ↦ by
         have := Res.KidRel.rel (hcalls p hp)
         rwa [m10, h0I, h5I, gl_pow4] at this
@@ -444,7 +444,7 @@ theorem glQ_step (hr : r.Ok) :
       rw [hbL] at hb
       obtain ⟨hxs, hcalls⟩ := glast_holds hb
       obtain ⟨n, q, h3I, hn, h4I, h5I, hslI, hqI⟩ := glastQ_all hr I hI rr hrr o ho σI bufsI kidsI hIt
-      have hR : ∀ p < rr, coreProgram.Rel r.rd0 (glName p o) [σI (.n 0), σI (.n 1), σI (.n 2), gen ^ n,
+      have hR : ∀ p < rr, coreProgram.Rel r.img.read (glName p o) [σI (.n 0), σI (.n 1), σI (.n 2), gen ^ n,
           gen ^ (4 * n + p), gen ^ (2 - o), σI (.n 6), σI (.n 7), σI (.n 8)] [] := fun p hp ↦ by
         have := Res.KidRel.rel (hcalls p hp)
         rwa [h3I, h4I, h5I, ← pow_add] at this

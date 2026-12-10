@@ -16,20 +16,30 @@ def _main(depth, cap):
     return sig(range(7), None, range(7, 8), preR=tab_runs(depth, cap, 5), postR=r0 + rs, postP=p0 + ps)
 
 
-# its squeezes' loop (`xs, squeezes_g, sqz, queries, tabs`): row `xs` of `sqz` (a token) read, the next one written,
-# the squeeze's records written.
+# the sponge's cells a permutation keeps, past a pointer to it (`sigc.SPONGE_CELLS`)
+_SP = range(8, fnrules.guest_const('KECCAK_STATE'))
+
+
+# its squeezes' loop (`xs, squeezes_g, sqz, queries, tabs`): row `xs` of `sqz` (a pointer to a sponge) read with the
+# sponge's cells past it, the next one written with its sponge's, the squeeze's records written.
 def _loop(depth, cap):
     pw = per_word(depth)
     rs, ps = records(depth, cap, 5, ex(2), ex(3), pw, range(pw))
+    row = run(cell(0, [(2, 1), (4, 1)]), num(0), num(1), 1, 0)
+    nxt = run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)
     return sig(range(7), 7, [], pre=[cell(0, [(2, 1), (4, 1)])], preR=tab_runs(depth, cap, 6),
-               term=[lt(ex(2), ex(3))],
-               postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)] + rs, postLP=ps)
+               term=[lt(ex(2), ex(3))], preP=[prun(row, _SP)],
+               postL=[nxt] + rs, postLP=[prun(nxt, _SP)] + ps)
 
 
 CONTRACTS = {}
 for _k, _s in fnrules.shapes('level_positions').items():
     CONTRACTS[_k] = _main(*_s)
     CONTRACTS[_k + '_loop0'] = _loop(*_s)
+
+# a pointer to the sponge at entry (parameter 1), one to the last squeeze's sponge returned (return 0)
+# (`sigc.SPONGE`)
+SPONGE = {k: (1, 0) for k in fnrules.names('level_positions')}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

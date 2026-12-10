@@ -16,12 +16,12 @@ _CC = guest_const('CLAIM_CELLS')
 CM_LOOPS = {e[0]: e[1:] for e in lean_def('child_claim_list_mono', 'Data', 'cmLoops')}
 
 
-_ST, _TOK, _MR = guest_const('KECCAK_STATE'), guest_const('FS_TOKEN'), guest_const('MONO_REC')
+_ST, _MR = guest_const('KECCAK_STATE'), guest_const('MONO_REC')
 _HT, _HL = '⟨0, 0, [((.hp 1 2), 1)]⟩', '(.ex (.hp 1 5) 0)'
 # the caller's table (its cell `2`), read below its `limit` (its cell `5`)
 _TABLE = [run(_HT, num(0), _HL, _CC, d) for d in range(_CC)]
-# a walk record's cells read and written: the token, the coverage slot, the table entry
-_REC = (_TOK, _ST, _ST + 1)
+# a walk record's cells read and written: the sponge's state, the coverage slot, the table entry
+_REC = tuple(range(_ST + 2))
 
 
 def _loop():

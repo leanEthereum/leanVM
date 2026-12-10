@@ -5,8 +5,6 @@ from fnrules import guest_const
 
 _CC, _ST = guest_const('CLAIM_CELLS'), guest_const('KECCAK_STATE')
 _BIG, _GROUP = guest_const('CLAIM_BIG'), guest_const('CLAIM_GROUP')
-# a record's token cell, `FS_TOKEN`
-_TOK = guest_const('FS_TOKEN')
 
 
 def _claims(o, hi):
@@ -15,24 +13,23 @@ def _claims(o, hi):
 
 
 def _loop(G):
-    """A frame loop `(x, n, chain, entries)`, `G` claims a frame: record `x`'s token at entry, each frame's claims and
-    the next record's token written."""
-    return sig(range(6), 6, [], pre=[cell(_TOK, [(2, _ST), (4, 1)])], term=['(%s, %s)' % (ex(2), ex(3))],
-               postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _ST, _ST + _TOK)]
+    """A frame loop `(x, n, chain, entries)`, `G` claims a frame: record `x`'s state at entry, each frame's claims and
+    the next record's state written."""
+    return sig(range(6), 6, [], pre=[cell(d, [(2, _ST), (4, 1)]) for d in range(_ST)], term=['(%s, %s)' % (ex(2), ex(3))],
+               postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _ST, _ST + d) for d in range(_ST)]
                + [run(cell(0, [(5, 1)]), ex(2), ex(3), _CC * G, d) for d in range(_CC * G)])
 
 
 def _last(k, f):
-    """`claim_list_last__L{k}_L{f}(state, blk)`: the record's token unless fresh, `k` claims written at `blk`."""
-    st = [] if f else [cell(_TOK, [(2, 1)])]
-    stR = [] if f else [run(cell(0, [(2, 1)]), num(0), num(1), 1, _TOK)]
+    """`claim_list_last__L{k}_L{f}(state, blk)`: the record's state unless fresh, `k` claims written at `blk`."""
+    stR = [] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
     blk = [run(cell(0, [(3, 1)]), num(0), num(_CC * k), 1, 0)] + _claims(3, num(k)) if k else []
-    return sig(range(4), None, [4, 5], pre=st, postR=stR + blk)
+    return sig(range(4), None, [4, 5], preR=stR, postR=stR + blk)
 
 
 def _tail(f):
-    """`claim_list_tail__L{f}(state, blk, rest)`: the record's token unless fresh, the claims below `rest` written."""
-    stR = [] if f else [run(cell(0, [(2, 1)]), num(0), num(1), 1, _TOK)]
+    """`claim_list_tail__L{f}(state, blk, rest)`: the record's state unless fresh, the claims below `rest` written."""
+    stR = [] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
     return sig(range(5), None, [5, 6], preR=stR, postR=stR + _claims(3, ex(4)))
 
 

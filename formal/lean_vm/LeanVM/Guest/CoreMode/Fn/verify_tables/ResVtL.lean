@@ -155,7 +155,7 @@ variable {r : Ref}
 
 /-- **The rounds loop's cursor passes down from `verify_tables`, and from one round to the next.** -/
 theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VtLQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VtLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -215,7 +215,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
         (by rw [h20]; omega) (by rw [h20]; omega))
     rw [h20] at hlt22 hm22
     -- `verify_tables`' cursor and its rounds' setup
-    obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+    obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
     obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
     obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hfI hb
     obtain ⟨e2638, hrec0⟩ := vt_zc_front hVt
@@ -241,7 +241,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
     -- the round's cursor
     obtain ⟨a, jI, n, q, hhdI, ha22, h0I, h1I, hjn, hn, hldI, hroomI⟩ := hQI σI bufsI kidsI hIt
-    obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+    obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
     have hrel := Tree.Valid.rel _ hv
     unfold Tree.Valid at hv
     obtain ⟨fn', hf'', hp', -⟩ := hv

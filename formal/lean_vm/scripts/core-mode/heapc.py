@@ -103,58 +103,9 @@ class HSig:
             setattr(self, f, list(kw.get(f, ())))
         self.ghosts = kw.get('ghosts', 0)
         self.gw = list(kw.get('gw', ()))   # own parameter words: (cell, j), ghost `j` the word at the cell (`HSig.gw`)
-        # the token entries `(f, i)`: entry `i` of the field coded `f` (`HSig.tk`, `TK_FIELDS`)
-        self.tk = sorted(set(map(tuple, kw.get('tk', ()))))
 
 
 EMPTY = HSig()
-# `HSig.tk`'s field codes
-TK_FIELDS = ('pre', 'preR', 'preP', 'post', 'postR', 'postP')
-
-
-def view(G, kappa):
-    """`HSig.view`: the entries of kind `kappa` (`False` words, `True` tokens)."""
-    tk = set(G.tk)
-    if kappa:
-        V = HSig(term=G.term, retM=G.retM, retEq=G.retEq, nv=G.nv, gw=G.gw)
-        if not tk:
-            return V
-    else:
-        if not tk:
-            return G
-        V = HSig(**{f: getattr(G, f) for f in HSig.FIELDS}, ghosts=G.ghosts, gw=G.gw)
-    for c, f in enumerate(TK_FIELDS):
-        setattr(V, f, [e for i, e in enumerate(getattr(G, f)) if ((c, i) in tk) == kappa])
-    return V
-
-
-def sigK(kappa, sigOf):
-    """`sigK`: the callees' signatures of the pass of kind `kappa`."""
-    return lambda g: view(sigOf(g), kappa)
-
-
-def own(tok, tv, a):
-    """`kindB`: an atom of the pass's kind, a `load` of a value of that kind, a hint of a word."""
-    if a[0] == 'load':
-        return (a[1] in tv) == tok
-    if a[0] == 'hint':
-        return not tok
-    return True
-
-
-def atK(H, kappa):
-    """`HCert.atK`: the certificate of the pass of kind `kappa` (its parts shared with `H`'s, the reads included)."""
-    A = HCert(view(H.sig, kappa))
-    for k, v in H.__dict__.items():
-        if k != 'sig':
-            setattr(A, k, v)
-    A.tok = kappa
-    if kappa:
-        A.calls, A.rets, A.fas, A.ders, A.gargs = H.callsT, H.retsT, [], [], []
-        A.arms = [atK(a, True) for a in getattr(H, 'arms', [])] if getattr(H, 'arms', None) else getattr(H, 'arms', [])
-    return A
-
-
 class HCert:
     def __init__(self, sig):
         self.sig = sig
@@ -169,10 +120,6 @@ class HCert:
         self.fas = []            # frame run cells guaranteed at return: `(kp, i)`, cell `i` of `frameAddr kp run`
         self.ders = []           # words at cells: value `DB + k` is the word at the cell `ders[k]`
         self.dups = []           # `ite`s (by guard) whose continuation is checked in each branch (`dupB`)
-        self.tv = []             # the values holding a token (`HCert.tv`)
-        self.tok = False         # the pass's kind (`HCert.tok`)
-        self.callsT = []         # the token pass's witnesses (`HCert.callsT`, `retsT`)
-        self.retsT = []
 
 
 def nth(l, n):
@@ -600,7 +547,6 @@ class X:
         self.pows, self.H, self.sigOf, self.params = pows, H, sigOf, params
         self.sig = H.sig
         self.dv, self.hv, self.eqk = set(H.divs), set(H.hvs), set(H.eqs)
-        self.tok, self.tv = getattr(H, 'tok', False), set(getattr(H, 'tv', ()))
         self.solver = solver
         self.path = [('arm',) + SEL] if SEL is not None else []
 
@@ -1156,9 +1102,6 @@ class Pass:
         self.eqAt(st, a)
         k = a[0]
         X = self.X
-        if not own(X.tok, X.tv, a):
-            self.atomO(st, a)
-            return
         if k == 'load':
             d, p, off = a[1:]
             c = cshift(mono(st.env, p), off)
@@ -1234,24 +1177,6 @@ class Pass:
                     w = S.bit(self, st, c, key) if S is not None else X.H.reads.get(key)
                     if w is None or w[0] == 'fail' or not ptOk(X, st, c, w):
                         self.fail('log2Ceil-bit', key, c, w)
-
-    def atomO(self, st, a):
-        """`atomO`: an atom of the other kind; a `load` names its value as a read would (`hvDef`, `gwDef`, its cell its
-        source), no read checked, no write event."""
-        if a[0] != 'load':
-            return
-        X = self.X
-        d, p, off = a[1:]
-        c = cshift(mono(st.env, p), off)
-        w = X.H.reads.get((d, p, off))
-        if w is not None and w[0] == 'ev' and d in X.hv:
-            p2 = st.sv.get(w[1])
-            if p2 is not None and p2[0] == c:
-                st.define(d, p2[1])
-        if getattr(X.sig, 'gw', None):
-            gw_def(st, X.sig.gw, c, d)
-        if d not in st.src:
-            st.src[d] = c
 
     # -- calls
     def call(self, st, g, args, rets):
@@ -1755,7 +1680,7 @@ def atom_vals(a, hint_vals=None):
     """Every value atom `a` names (`atomUses ++ atomTmps`), a hint's by `hint_vals` (none without it)."""
     k = a[0]
     if k == 'keccak':
-        return list(a[1]) + [a[2]] + list(a[3])
+        return list(a[1]) + list(a[2])
     if k == 'frameAddr':
         return [a[1]] + list(a[2])
     if k == 'hint':

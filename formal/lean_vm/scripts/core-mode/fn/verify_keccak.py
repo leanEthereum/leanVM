@@ -30,7 +30,7 @@ ST_LOOPS = {e[0]: e[1:] for e in lean_def('verify_keccak', 'Data', 'stLoops')}
 
 # `verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream)`, `tau_g = g^τ`:
 # the cursor's first words, `rho`'s pack coordinates and run `[0, τ)`, the weights; it writes the point `z_vals`, its
-# run `[0, τ + SLOT_LOG)`, the slot coordinates at `z_vals·tau_g`, and the slices; it returns the token and the cursor
+# run `[0, τ + SLOT_LOG)`, the slot coordinates at `z_vals·tau_g`, and the slices; it returns the sponge and the cursor
 CONTRACTS = {
     'verify_keccak': sig(
         range(13), None, [13, 14],
@@ -163,6 +163,9 @@ def arg_bound(k, x):
 # callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
 RATIO_WORDS = {'verify_keccak': 36490}
 RATIOV = {'verify_keccak': (1, 'Vk')}
+
+# a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)
+SPONGE = {k: (0, 0) for k in fnrules.names('verify_keccak')}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
