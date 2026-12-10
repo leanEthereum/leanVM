@@ -53,7 +53,7 @@ For a given pair of bytecode and public input, there is in general more than one
 \begin{itemize}
   \item an \emph{fp-relative reference} $o=\gen^{\,j}$, which names the word $\mem[\fp\cdot o]$, at offset $j$ in the current frame;
   \item one $\K$-limb of an \emph{immediate} ($k_0,k_1$ in \texttt{SET\_CONSTANT});
-  \item \emph{flags}, bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$, whose high bits also hold an immediate).
+  \item \emph{flags}, bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$).
 \end{itemize}
 
 \paragraph{Instruction set.} The machine implements six instructions.
@@ -67,7 +67,7 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1]$ & $\loc{o}=k_0+k_1y$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3;\,\dmode]$ & $\mem[\loc{o_1}\cdot o_2]=\srcsel{\dmode}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_5},o_{\mathit{run}},\\ \;\:o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},o_{\mathit{lo}};\,F]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},\\ \;\:o_{\mathit{cap}},o_{\mathit{out}},o_{x_0},o_{x_1};\,F]\end{array}$ & one Keccak permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -92,51 +92,40 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits, lanes $0$ to $16$ its \emph{rate} and lanes $17$ to $24$ its \emph{capacity}. A state's bytes are its lanes' in little-endian order, lane $0$ first, and a cell's are its low limb's then its high limb's, byte $b$ of a limb being its bits $8b$ to $8b+7$ (the coefficients of $x^{8b},\dots,x^{8b+7}$). Write $a=(a_0,\dots,a_{24})$ for the permutation's input and $h=(h_0,\dots,h_{24})$ for its output. The flag operand $F\in\K$ holds fifteen flags, flag $k$ being bit $k$ of $F$ (its coefficient of $x^{k}$), and an \emph{immediate} $\mathit{imm}\in\K$, the word whose bit $k$ is bit $24+k$ of $F$, of degree below $40$:
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits, lanes $0$ to $16$ its \emph{rate} and lanes $17$ to $24$ its \emph{capacity}. A state's bytes are its lanes' in little-endian order, lane $0$ first, and a cell's are its low limb's then its high limb's, byte $b$ of a limb being its bits $8b$ to $8b+7$ (the coefficients of $x^{8b},\dots,x^{8b+7}$). Write $a=(a_0,\dots,a_{24})$ for the permutation's input and $h=(h_0,\dots,h_{24})$ for its output. The flag operand $F\in\K$ holds thirteen flags, flag $k$ being bit $k$ of $F$ (its coefficient of $x^{k}$):
 \begin{center}
 \small
 \begin{tabular}{@{}lll@{\qquad}lll@{}}
 \hline
 bit & flag & meaning & bit & flag & meaning\\
 \hline
-$0$ & $\kflag{odd}$ & the message cells' layout & $4$ & $\kflag{be}$ & the address cell big endian\\
-$1$ & $\kflag{odd}_{\mathrm{out}}$ & the written cells' layout & $5+c$ & $\kflag{place}_{2c}$ ($c<8$) & a placed write at byte $2c$\\
-$2$ & $\kflag{out}_{\mathrm{two}}$ & write cells $0$ and $1$ & $13$ & $\kflag{split}_{58}$ & a split read at byte $58$\\
-$3$ & $\kflag{out}_{\mathrm{all}}$ & write all $13$ cells & $14$ & $\kflag{split}_{76}$ & a split read at byte $76$\\
+$0$ & $\kflag{odd}$ & the message cells' layout & $3$ & $\kflag{out}_{\mathrm{all}}$ & write all $13$ cells\\
+$1$ & $\kflag{odd}_{\mathrm{out}}$ & the written cells' layout & $4$ & $\kflag{val}$ & read the value slots\\
+$2$ & $\kflag{out}_{\mathrm{two}}$ & write cells $0$ and $1$ & $5+c$ & $\kflag{place}_{2c}$ ($c<8$) & a placed write at byte $2c$\\
 \hline
 \end{tabular}
 \end{center}
-A state's \emph{value} is its first $18$ bytes, and for an integer $s$ its \emph{window} $\kwin{s}(h)\in\K$ is the word whose byte $b<8$ is the value's byte $s+b$, zero when $s+b$ is outside $0$ to $17$: so $\kwin{0}(h)=h_0$, $\kwin{8}(h)=h_1$ and $\kwin{16}(h)=h_2\bmod x^{16}$. For a word $u\in\K$, $u\bmod x^{n}$ keeps its bits below $n$, and $\bswap(u)$ reverses its eight bytes: an address word read big endian.
+A state's \emph{value} is its first $18$ bytes, and for an integer $s$ its \emph{window} $\kwin{s}(h)\in\K$ is the word whose byte $b<8$ is the value's byte $s+b$, zero when $s+b$ is outside $0$ to $17$: so $\kwin{0}(h)=h_0$, $\kwin{8}(h)=h_1$ and $\kwin{16}(h)=h_2\bmod x^{16}$. Likewise the input's window $\kiwin{s}\in\K$ is the word whose byte $b<8$ is the input's byte $s+b$, so $\kiwin{8\ell}=a_\ell$. For a word $u\in\K$, $u\bmod x^{n}$ keeps its bits below $n$.
 
-\emph{The input cells.} The instruction reads nine \emph{message} cells: $\loc{o_{m_c}}$ for $c<6$, $\loc{\gen^{c-6}\cdot o_{\mathit{run}}}$ for $c\in\{6,7\}$ and $\loc{o_{\mathit{b8}}}$ for $c=8$. They hold lanes $0$ to $16$, one lane a limb, in the layout $\kflag{odd}\in\{0,1\}$:
+\emph{The input cells.} The instruction reads nine \emph{message} cells: $\loc{o_{m_c}}$ for $c<4$, $\loc{\gen^{c-4}\cdot o_{\mathit{tail}}}$ for $4\le c<8$ and $\loc{o_{\mathit{b8}}}$ for $c=8$. They hold lanes $0$ to $16$, one lane a limb, in the layout $\kflag{odd}\in\{0,1\}$:
 \begin{itemize}
 \item even ($0$): cell $c<8$ holds lanes $(2c,2c+1)$, cell $8$ holds $(16,\cdot)$;
 \item odd ($1$): cell $0$ holds $(\cdot,0)$, cell $1\le c\le8$ holds $(2c-1,2c)$.
 \end{itemize}
-The \emph{fill} limb, marked $\cdot$ (cell $8$ even, cell $0$ odd), holds no lane: the instruction asserts nothing of it. The instruction asserts that the limb holding lane $\ell$ is $a_\ell$, except where $\kflag{be}$ and $\kflag{split}_p$ say otherwise (below). It then reads four \emph{capacity} cells and asserts $\loc{\gen^{k}\cdot o_{\mathit{cap}}}=a_{17+2k}+a_{18+2k}\,y$ for $k<4$. So with no other flag the input is the nine cells' seventeen lanes and the four cells' eight. A hash's first block reads four zero cells as its capacity. Each later block reads the capacity cells of the state the block before wrote under $\kflag{out}_{\mathrm{all}}$ (below), and as message cells its message added to that state's rate cells. The transcript's duplex step (\S\ref{sec:e2e-fiat-shamir}) is one execution in the even layout under $\kflag{out}_{\mathrm{all}}$, its cell $8$ and capacity cells the previous state's cells $8$ to $12$.
+The \emph{fill} limb, marked $\cdot$ (cell $8$ even, cell $0$ odd), holds no lane: the instruction asserts nothing of it. The instruction asserts that the limb holding lane $\ell$ is $a_\ell$, except where $\kflag{val}$ says otherwise (below). It then reads four \emph{capacity} cells and asserts $\loc{\gen^{k}\cdot o_{\mathit{cap}}}=a_{17+2k}+a_{18+2k}\,y$ for $k<4$. So with no other flag the input is the nine cells' seventeen lanes and the four cells' eight. A hash's first block reads four zero cells as its capacity. Each later block reads the capacity cells of the state the block before wrote under $\kflag{out}_{\mathrm{all}}$ (below), and as message cells its message added to that state's rate cells. The transcript's duplex step (\S\ref{sec:e2e-fiat-shamir}) is one execution in the even layout under $\kflag{out}_{\mathrm{all}}$, its cell $8$ and capacity cells the previous state's cells $8$ to $12$.
 
-\emph{The address cell.} In the odd layout message cell $2$ holds lanes $3$ and $4$, the input's bytes $24$ to $39$. Under $\kflag{be}$ the instruction asserts instead
+\emph{Value slots.} A \emph{value slot} is two consecutive cells holding an $18$-byte value at their bytes $0$ to $17$ and zero at their bytes $18$ to $31$. The instruction reads two, $x_0$ at $o_{x_0}$ and $x_1$ at $o_{x_1}$. Under $\kflag{val}$, in the even layout, the input's bytes $40$ to $57$ are the value of $x_0$ and its bytes $58$ to $75$ the value of $x_1$: the instruction asserts
 \[
-  \loc{o_{m_2}}=\bswap(a_3)+\bigl(\bswap(a_4)+\mathit{imm}\bigr)\,y:
+  \loc{o_{x_k}}=\kiwin{s_k}+\kiwin{s_k+8}\,y,\qquad\loc{\gen\cdot o_{x_k}}=\kiwin{s_k+16}\bmod x^{16},\qquad s_0=40,\ s_1=58,
 \]
-each lane read big endian, the immediate added to the high limb. So the cell holds the input's bytes $24$ to $31$ and $32$ to $39$ each as a big-endian integer, the integer $\sum_k n_k2^k$ being the word $\sum_k n_kx^k$.
-
-\emph{Split reads.} Under $\kflag{split}_p$, $p\in\{58,76\}$, the odd layout's message cell holding the input's byte $p$ in its low limb, cell $4$ for $p=58$ and cell $5$ for $p=76$, is read as two cells: the cell itself holds its bytes from byte $p$ of the input on, its bytes below it zero, and the cell $\loc{o_{\mathit{lo}}}$ holds its bytes below byte $p$, every other byte zero. The instruction asserts
-\[
-\begin{aligned}
-  &\kflag{split}_{58}: &&\loc{o_{m_4}}=\bigl(a_7+(a_7\bmod x^{16})\bigr)+a_8\,y, &&\loc{o_{\mathit{lo}}}=a_7\bmod x^{16},\\
-  &\kflag{split}_{76}: &&\loc{o_{m_5}}=\bigl(a_9+(a_9\bmod x^{32})\bigr)+a_{10}\,y, &&\loc{o_{\mathit{lo}}}=a_9\bmod x^{32},
-\end{aligned}
-\]
-and with no split $\loc{o_{\mathit{lo}}}=0$. So every bit of the input is a bit of a cell the instruction reads.
+and that the message cells hold zero at those bytes: the limbs holding lanes $5$ to $8$ are zero, and the one holding lane $9$ is $a_9+(a_9\bmod x^{32})$, its bytes from byte $76$ of the input on. Without $\kflag{val}$ the four cells of the two slots are zero. So every bit of the input is a bit of exactly one cell the instruction reads.
 
 \emph{The output.} The output's \emph{cells} hold its rate as the message cells hold the input, in the layout $\kflag{odd}_{\mathrm{out}}$, a limb holding no lane being zero, then its capacity, $h_{2k-1}+h_{2k}\,y$ for $9\le k<13$. The instruction writes the output's cell $k$ at $\loc{\gen^{k}\cdot o_{\mathit{out}}}$: cell $0$ always, cell $1$ under $\kflag{out}_{\mathrm{two}}$ or $\kflag{out}_{\mathrm{all}}$, and cells $2$ to $12$ under $\kflag{out}_{\mathrm{all}}$, the whole state. In the even layout cells $0$ and $1$ are $h_0+h_1y$ and $h_2+h_3y$, the output's first $32$ bytes: Keccak-256's digest, after a hash's last block. Under $\kflag{place}_{o}$, with $\kflag{out}_{\mathrm{two}}$ in the even layout, the two cells written hold instead the value at their bytes $o$ to $o+17$, and the instruction asserts nothing of their other $14$ bytes: a \emph{placed write}, which puts the value where a packed hash input holds it (\S\ref{sec:prog-hashing}). The other bytes are the cells' own.
 
-\emph{Valid flags.} Every valid program (\S\ref{sec:e2e-bc}) sets no bit of $F$ from $15$ to $23$, and sets
+\emph{Valid flags.} Every valid program (\S\ref{sec:e2e-bc}) sets no bit of $F$ from $13$ on, and sets
 \begin{itemize}
 \item not both $\kflag{out}_{\mathrm{two}}$ and $\kflag{out}_{\mathrm{all}}$;
 \item at most one $\kflag{place}_{o}$, and one only with $\kflag{out}_{\mathrm{two}}$ and $\kflag{odd}_{\mathrm{out}}=0$;
-\item at most one $\kflag{split}_p$, and one only with $\kflag{odd}=1$;
-\item $\kflag{be}$ only with $\kflag{odd}=1$, and an immediate other than zero only with $\kflag{be}$.
+\item $\kflag{val}$ only with $\kflag{odd}=0$.
 \end{itemize}
-So at most one of the flags under which cell $1$ is written is set, and the immediate reaches the input only through the address cell.
+So at most one of the flags under which cell $1$ is written is set.

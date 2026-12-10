@@ -19,11 +19,11 @@ Instruction & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ & $12$ & $13
 \texttt{SET\_CONSTANT} & $\opc{SET}$ & $o$   & $k_0$ & $k_1$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$\\
 \texttt{DEREF}         & $\opc{DRF}$ & $o_1$ & $o_2$ & $o_3$ & $f_{\pc}$ & $f_{\fp}$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$\\
 \texttt{JUMP}          & $\opc{JMP}$ & $o_c$ & $o_d$ & $o_f$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$\\
-\texttt{KECCAK}        & $\opc{KEC}$ & $o_{m_0}$ & $o_{m_1}$ & $o_{m_2}$ & $o_{m_3}$ & $o_{m_4}$ & $o_{m_5}$ & $o_{\mathit{run}}$ & $o_{\mathit{b8}}$ & $o_{\mathit{cap}}$ & $o_{\mathit{out}}$ & $o_{\mathit{lo}}$ & $F$\\
+\texttt{KECCAK}        & $\opc{KEC}$ & $o_{m_0}$ & $o_{m_1}$ & $o_{m_2}$ & $o_{m_3}$ & $o_{\mathit{tail}}$ & $o_{\mathit{b8}}$ & $o_{\mathit{cap}}$ & $o_{\mathit{out}}$ & $o_{x_0}$ & $o_{x_1}$ & $F$ & $0$\\
 \hline
 \end{tabular}
 \end{center}
-So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. \texttt{KECCAK}'s fifteen flags and its immediate share slot $15$, the flag word $F$ (\S\ref{sec:vm}), flag $k$ being bit $k$ of the slot's word and the immediate its bits $24$ to $63$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$, and the \texttt{KECCAK} flag word to the combinations of \S\ref{sec:vm}'s \emph{Valid flags}. Every slot the table shows as $0$ must be $0$.
+So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. \texttt{KECCAK}'s thirteen flags share slot $14$, the flag word $F$ (\S\ref{sec:vm}), flag $k$ being bit $k$ of the slot's word. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$, and the \texttt{KECCAK} flag word to the combinations of \S\ref{sec:vm}'s \emph{Valid flags}. Every slot the table shows as $0$ must be $0$.
 
 \paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is one weighted sum, the same on both sides:
 \[
@@ -69,9 +69,9 @@ The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0
 
 \subsection{The \texttt{KECCAK} claims}\label{sec:e2e-keccak}
 
-The table sumcheck (\S\ref{sec:air}) ends at the \texttt{KECCAK} table's point $\tau=\fc_{<\kbatch}$ with claimed values $\bar o_w$ on its $35$ output words and $\bar\iota_v$ on its $23$ input words (\S\ref{sec:tab-keccak}). The verifier samples $a=(a_0,\ldots,a_6)\in\E^{7}$ and weighs the $128$ word indices by $e=\eq(a,\cdot)$, an index $i$ read low bit first, $a_k$ weighing bit $k$ of $i$: the output words at $0$ to $34$, the input words at $48$ to $70$. The Keccak reduction (\S\ref{keccak:statement}, \S\ref{keccak:segments}) starts from two claims at $\tau$:
+The table sumcheck (\S\ref{sec:air}) ends at the \texttt{KECCAK} table's point $\tau=\fc_{<\kbatch}$ with claimed values $\bar o_w$ on its $35$ output words and $\bar\iota_v$ on its $21$ input words (\S\ref{sec:tab-keccak}). The verifier samples $a=(a_0,\ldots,a_6)\in\E^{7}$ and weighs the $128$ word indices by $e=\eq(a,\cdot)$, an index $i$ read low bit first, $a_k$ weighing bit $k$ of $i$: the output words at $0$ to $34$, the input words at $48$ to $68$. The Keccak reduction (\S\ref{keccak:statement}, \S\ref{keccak:segments}) starts from two claims at $\tau$:
 \[
-  X=\sum_{w<35}e_w\,\bar o_w,\qquad I=\sum_{v<23}e_{48+v}\,\bar\iota_v,
+  X=\sum_{w<35}e_w\,\bar o_w,\qquad I=\sum_{v<21}e_{48+v}\,\bar\iota_v,
 \]
 on the output words combined by $e_w$ and on the input words combined by $e_{48+v}$. The prover sends nothing.
 
