@@ -85,11 +85,11 @@ We prove $2^{\kbatch}$ permutations of Keccak-$f[1600]$ at once, indexed by $\kp
 
 The prover commits the inputs as one multilinear $\qkeccak:\cube{\kbatch}\times\cube{5}\to\K$, slot $\ell<25$ of its second coordinate holding input lane $\ell$, bit $z$ being the coefficient of $x^z$; nothing here weighs the seven slots left over, which may hold anything. (\S\ref{keccak:segments} widens the slot index to six bits, and fills the slots left over.) Its bit slices $Q_z$ satisfy $\qkeccak=\sum_{z<64}Q_z\,x^z$ (Annex~\ref{annex:rs}), so bit $z$ of input lane $\ell$ of permutation $\kperm$ is $Q_z(\kperm,\ell)$.
 
-Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permutation $\kperm$, from its committed input. Its output's \emph{words} are made of \emph{runs} of its bits: a run $(\ell,f,n,t)$ takes bits $f$ to $f+n-1$ of lane $\ell$ to bits $t$ to $t+n-1$ of the word, and word $w$ is the sum of its runs $\mathcal R_w$,
+Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permutation $\kperm$, from its committed input. A \emph{word} is a sum of \emph{runs} of bits: a run $(\ell,f,n,t)$ puts bits $f$ to $f+n-1$ of lane $\ell$ at bits $t$ to $t+n-1$. Output word $w$, of runs $\mathcal R_w$, is
 \[
   \kout{w}(\kperm)=\sum_{(\ell,f,n,t)\in\mathcal R_w}\ \sum_{z<n}a_{24}(f+z+64\ell;\kperm)\,x^{t+z}.
 \]
-The $35$ words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): word $\ell<25$ is lane $\ell$, the run $(\ell,0,64,0)$; word $25$ is the value window $\kwin{16}$, $(2,0,16,0)$, the output's bytes $16$ and $17$; words $26$ to $34$ are the value windows $\kwin{s}$ for $s=-6,-4,-2,2,4,6,10,12,14$, which a placed write writes (\S\ref{sec:vm}). The value is the output's first $144$ bits, lanes $0$ and $1$ and bits $0$ to $15$ of lane $2$, and $\kwin{s}$ takes its bits $8s$ to $8s+63$ to bits $0$ to $63$ of the word: a run for each of those three parts of lanes it meets. We are given a weight $c_w\in\E$ per word and a value $X$, claimed to be the combination of the words at one point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$: the weights $e_w$, the value $X$ and the \texttt{KECCAK} table's point $\tau$ of \S\ref{sec:e2e-keccak}. We prove
+The $35$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the run $(\ell,0,64,0)$, $\kwin{16}$ is $(2,0,16,0)$, and $\kwin{s}$ ($s=-6,-4,-2,2,4,6,10,12,14$) puts bit $8s+b$ of the value at bit $b<64$ when $0\le8s+b<144$, one run per lane it meets (the value is lanes $0$, $1$ and bits $0$ to $15$ of lane $2$). We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $e_w$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
 \begin{equation}\label{keccak:eq:statement}
 X=\sum_{w<35}c_w\,\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
@@ -102,7 +102,7 @@ For the first, at depth $0$, $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack
 \[
   \kpw_{z+64\ell}=\sum_{w<35}c_w\sum_{(\ell',f,n,t)\in\mathcal R_w}[\ell'=\ell,\ f\le z<f+n]\,x^{t+z-f}\qquad(z<64),
 \]
-the weight of bit $z$ of lane $\ell$ summed over the runs holding it, and $c=X$: by Fact~\ref{fact:eq}, \eqref{keccak:eq:claim} then reads \eqref{keccak:eq:statement}.
+summed over the runs holding bit $z$ of lane $\ell$, and $c=X$: by Fact~\ref{fact:eq}, \eqref{keccak:eq:claim} then reads \eqref{keccak:eq:statement}.
 
 \paragraph{A layer.}\label{keccak:layer} Layer $d<24$ is the example run on round $24-d$: with $b=\klin(a_{23-d})$,
 \begin{equation}\label{keccak:eq:chi}
@@ -133,7 +133,7 @@ $\kpw^{\mathrm{in}}$ being zero on slots $25$ and above. A degree-two sumcheck b
 \begin{equation}\label{keccak:eq:in-claim}
 s_z=\mle{Q_z}\bigl(\fc^{\mathrm{step}},\fc^{\mathrm{slot}}\bigr)\qquad(z<64),
 \end{equation}
-which ring switching takes (Annex~\ref{annex:rs}). \S\ref{keccak:segments} adds two claims at $(r_{\mathrm{low}},r_{\mathrm{pack}})$ to this one opening.
+which ring switching takes (Annex~\ref{annex:rs}).
 
 \subsection{Committing the middle state}\label{keccak:segments}
 
@@ -142,34 +142,51 @@ This is an optimization to get smaller proofs and faster recursion: we also comm
 a_{0,12}(j;\kperm)=a_{1,0}(j;\kperm)\quad\text{for all }\kperm\text{ and }j<1600.
 \end{equation}
 
-Both halves end on a state, and we claim both at the one point $(r_{\mathrm{low}},r_{\mathrm{pack}})$ we are given, with the same position weights $\kpw$: half $1$ on the output, where $X$ is, and half $0$ on the middle state. Reusing that point is the point: one point, one claim. It and the weights are random, drawn after $\qkeccak$ is committed, so they pin the middle state as firmly as the output: a wrong one survives only where $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})$ vanishes, $\Delta$ the difference of half $0$'s output and the middle state, which \S\ref{sec:e2e-keccak} accounts for. We fold the two halves' claims into one by sampling $r_{\mathrm{seg}}$ over them. After it the prover sends the share of the middle state in the folded value, $c_{\mathrm{st}}$, so the first claim's value is $c_{\mathrm{st}}+\eq(r_{\mathrm{seg}},1)\,X$. The surviving claim carries a coordinate for the half, and twelve layers prove both at once: \eqref{keccak:eq:claim} sums over $m$ too, on $a_{m,12-d}$; layer $d$ crosses round $12(m+1)-d$ of each half, its constant weighted by $\eq(r_{\kbatch-4},m)$; the sumcheck gains a normalized round; and depth $12$ opens as in \S\ref{keccak:openings} over six slot rounds, with $\kpw^{\mathrm{in}}(25m+\ell,z)=\eq(r_{\kbatch-4},m)\,\kpw_{z+64\ell}$: the segment rides the weights, so only $r$'s pack coordinates enter $\kpw^{\mathrm{step}}$.
+We claim both halves at the given point with the same position weights $\kpw$: half $1$ on the output, where $X$ is, and half $0$ on the middle state. The point and the weights are drawn after $\qkeccak$ is committed, so they pin the middle state as firmly as the output: with $\Delta$ the difference between half $0$'s output and the middle state, a wrong one survives only where $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})$ vanishes (\S\ref{sec:e2e-keccak}). The verifier samples $r_{\mathrm{seg}}$ to fold the two claims into one, and the prover sends the middle state's share $c_{\mathrm{st}}$, so the first claim's value is $c_{\mathrm{st}}+\eq(r_{\mathrm{seg}},1)\,X$. The claim carries a coordinate $m$ for the half, and twelve layers prove both halves at once: \eqref{keccak:eq:claim} sums over $m$ too, on $a_{m,12-d}$; layer $d$ crosses round $12(m+1)-d$ of each half, its constant weighted by $\eq(r_{\kbatch-4},m)$; the sumcheck gains a normalized round; and depth $12$ opens as in \S\ref{keccak:openings} over six slot rounds, with $\kpw^{\mathrm{in}}(25m+\ell,z)=\eq(r_{\kbatch-4},m)\,\kpw_{z+64\ell}$, so only $r$'s pack coordinates enter $\kpw^{\mathrm{step}}$.
 
-\paragraph{The input words.} The \texttt{KECCAK} table's input words (\S\ref{sec:tab-keccak}) are runs of bits of the committed slots: a run $(\sigma,f,n,t)$ takes bits $f$ to $f+n-1$ of slot $\sigma$ to bits $t$ to $t+n-1$ of the word, and input word $v<21$ is the sum of its runs $\mathcal R'_v$,
+\paragraph{The input words.} The \texttt{KECCAK} table's input words (\S\ref{sec:tab-keccak}) are words of the committed slots, a run $(\sigma,f,n,t)$ taking its bits from slot $\sigma$ of $\qkeccak$: input word $v<21$, of runs $\mathcal R'_v$, is
 \[
   \kinw{v}(\kperm)=\sum_{(\sigma,f,n,t)\in\mathcal R'_v}\ \sum_{z<n}Q_{f+z}(\kperm,\sigma)\,x^{t+z}.
 \]
-Flag $k<13$ is $(52,k,1,0)$, a bit of the flag word; then come $(7,0,16,0)$ and $(9,0,32,0)$; the input windows $\kiwin{58}$, the runs $(7,16,48,0)$ and $(8,0,16,48)$, $\kiwin{66}$, the runs $(8,16,48,0)$ and $(9,0,16,48)$, and $\kiwin{74}\bmod x^{16}$, $(9,16,16,0)$; and $(53,0,16,0)$, $(53,0,32,0)$, $(53,0,48,0)$, bits of $\mathit{fill}_1$. We are given a weight $c'_v$ per input word and a value $I$, claimed to be their combination at the same point: the weights $e_{48+v}$ and the value $I$ of \S\ref{sec:e2e-keccak}. We prove, on top of \eqref{keccak:eq:statement} and \eqref{keccak:eq:chain},
+Its runs, with $F$ in slot $52$ and $\mathit{fill}_1$ in slot $53$:
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\hline
+$v$ & word & runs\\
+\hline
+$k<13$ & flag $k$ & $(52,k,1,0)$\\
+$13$ & $\kin{7}\bmod x^{16}$ & $(7,0,16,0)$\\
+$14$ & $\kin{9}\bmod x^{32}$ & $(9,0,32,0)$\\
+$15$ & $\kiwin{58}$ & $(7,16,48,0)$, $(8,0,16,48)$\\
+$16$ & $\kiwin{66}$ & $(8,16,48,0)$, $(9,0,16,48)$\\
+$17$ & $\kiwin{74}\bmod x^{16}$ & $(9,16,16,0)$\\
+$18$ to $20$ & $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$ & $(53,0,16,0)$, $(53,0,32,0)$, $(53,0,48,0)$\\
+\hline
+\end{tabular}
+\end{center}
+Given weights $c'_v$ and a value $I$ at the same point ($e_{48+v}$ and $I$ of \S\ref{sec:e2e-keccak}), we also prove
 \begin{equation}\label{keccak:eq:inwords}
 I=\sum_{v<21}c'_v\,\mle{\kinw{v}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
 
-\paragraph{One opening.} Only $c_{\mathrm{st}}$ is still the prover's word. Comparing it with slots $25+\ell$ of the commitment, where half $1$ starts, under the weights $\eq(r_{\mathrm{seg}},0)\,\kpw$ of half $0$, is exactly \eqref{keccak:eq:chain} at a random point. The input words are bits of the same commitment at the same point. So three claims on $\qkeccak$ remain: \eqref{keccak:eq:in}, and at $(r_{\mathrm{low}},r_{\mathrm{pack}})$ those two, with the weights
+\paragraph{One opening.} Only $c_{\mathrm{st}}$ is still the prover's word. Checking it against slots $25+\ell$, where half $1$ starts, is \eqref{keccak:eq:chain} at a random point, and the input words are bits of the same commitment at the same point. So the opening of \S\ref{keccak:openings} takes three claims on $\qkeccak$, batched by a challenge $\kmix\in\E$: \eqref{keccak:eq:in}, and at $(r_{\mathrm{low}},r_{\mathrm{pack}})$ the middle state's and the input words', with the weights
 \[
   \kpw^{\mathrm{st}}(25+\ell,z)=\eq(r_{\mathrm{seg}},0)\,\kpw_{z+64\ell},\qquad
   \kpw^{\mathrm{iw}}(\sigma,z)=\sum_{v<21}c'_v\sum_{(\sigma',f,n,t)\in\mathcal R'_v}[\sigma'=\sigma,\ f\le z<f+n]\,x^{t+z-f},
 \]
-$\kpw^{\mathrm{st}}$ zero on the other slots. The first claim's in-pack weights are $\eq(r_{\mathrm{low}},\cdot)$, so their weight on the permutation $\kperm$ is $\eq((r_{\mathrm{low}},r_{\mathrm{pack}}),\kperm)$. The verifier samples $\kmix\in\E$, and the opening of \S\ref{keccak:openings} proves
+$\kpw^{\mathrm{st}}$ zero on the other slots. The one sumcheck over the permutation and the slot proves
 \[
   \begin{aligned}
   c+\kmix\bigl(c_{\mathrm{st}}+\kmix I\bigr)&=\sum_{\kperm\in\cube{\kbatch}}\sum_{\sigma\in\cube{6}}\sum_{z<64}\Bigl(\kpw^{\mathrm{step}}(\kperm)\,\kpw^{\mathrm{in}}(\sigma,z)\\
-  &\qquad+\eq\bigl((r_{\mathrm{low}},r_{\mathrm{pack}}),\kperm\bigr)\,\kmix\bigl(\kpw^{\mathrm{st}}(\sigma,z)+\kmix\,\kpw^{\mathrm{iw}}(\sigma,z)\bigr)\Bigr)\,\mle{Q_z}(\kperm,\sigma):
+  &\qquad+\eq\bigl((r_{\mathrm{low}},r_{\mathrm{pack}}),\kperm\bigr)\,\kmix\bigl(\kpw^{\mathrm{st}}(\sigma,z)+\kmix\,\kpw^{\mathrm{iw}}(\sigma,z)\bigr)\Bigr)\,\mle{Q_z}(\kperm,\sigma),
   \end{aligned}
 \]
-the same sumcheck over the permutation and the slot, the final claim checked against the same weights at $(\fc^{\mathrm{step}},\fc^{\mathrm{slot}})$, and the one set of slices \eqref{keccak:eq:in-claim} for ring switching.
+and ends on the one set of slices \eqref{keccak:eq:in-claim}.
 
 \subsection{Soundness}\label{keccak:soundness}
 
-Fix $\qkeccak$ before the protocol starts. For every prover, the probability that the verifier accepts with its final claim \eqref{keccak:eq:in-claim} true of $\qkeccak$, while \eqref{keccak:eq:statement} or \eqref{keccak:eq:inwords} fails, or \eqref{keccak:eq:chain} fails with $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})\neq0$ for the first claim's weights (the caller's to make likely, \S\ref{keccak:segments}), is at most
+Fix $\qkeccak$ before the protocol starts. For every prover, the probability that the verifier accepts with its final claim \eqref{keccak:eq:in-claim} true of $\qkeccak$, while \eqref{keccak:eq:statement} or \eqref{keccak:eq:inwords} fails, or \eqref{keccak:eq:chain} fails with $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})\neq0$ (the caller bounds the other case, \S\ref{sec:e2e-keccak}), is at most
 \[
 \frac{38\kbatch+879}{|\E|}=\frac{1+12\,(3\kbatch+72)+2+2(\kbatch+6)}{|\E|},
 \]
@@ -182,7 +199,7 @@ a term per challenge a false claim must survive (Lemma~\ref{lem:sz}, Fact~\ref{f
 \end{itemize}
 A false normalized claim forces the sent quadratic cofactor to differ from the honest cofactor: their equality-weighted Boolean sums cannot agree. The next claim can become true only at a root of that nonzero difference, with probability at most $2/|\E|$. This argument does not divide by $1+r_j+\fc_j$ and justifies retaining the conservative degree-three bound above.
 
-A round message counts as a whole polynomial of bounded degree, of which the compressed messages of \S\ref{sec:prelim} are a special case, and $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is drawn after $\qkeccak$ is committed. The bound holds over any field of characteristic two in which $x^0,\dots,x^{63}$ are independent over $\Ftwo$, as they are in $\E$. Fiat-Shamir is governed by the largest single term (Definition~\ref{def:rbr}): $\kpt$, of degree $46$, grinds $3$ bits (\S\ref{sec:grinding}), and $r_{\mathrm{seg}}$ and $\kmix$ none. The point $(r_{\mathrm{low}},r_{\mathrm{pack}})$ and the weights $c_w$, $c'_v$ come from \S\ref{sec:e2e-keccak}, which accounts for the middle state they pin. The commitment scheme is not accounted for: the claim is the output, for ring switching and the PCS to discharge.
+A round message counts as a whole polynomial of bounded degree, of which the compressed messages of \S\ref{sec:prelim} are a special case, and $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is drawn after $\qkeccak$ is committed. The bound holds over any field of characteristic two in which $x^0,\dots,x^{63}$ are independent over $\Ftwo$, as they are in $\E$. Fiat-Shamir is governed by the largest single term (Definition~\ref{def:rbr}): $\kpt$, of degree $46$, grinds $3$ bits (\S\ref{sec:grinding}), and $r_{\mathrm{seg}}$ and $\kmix$ none. The commitment scheme is not accounted for: the claim is the output, for ring switching and the PCS to discharge.
 
 \subsection{Proof of the embedding lemma}\label{keccak:rmfe-proof}
 
