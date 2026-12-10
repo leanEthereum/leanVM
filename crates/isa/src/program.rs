@@ -1,6 +1,6 @@
 //! A compiled program with its stacked bytecode, shared by both provers.
 
-use crate::{CompiledProgram, Op};
+use crate::{CompiledProgram, KeccakOp, Op};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
@@ -89,19 +89,7 @@ fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
         Op::Set { o, k } => put(OP_SET, &[o], &[k.c0, k.c1]),
         Op::Deref { o1, o2, o3, mode } => put(OP_DEREF, &[o1, o2, o3], &[flag(mode.f_pc()), flag(mode.f_fp())]),
         Op::Jump { oc, od, of } => put(OP_JUMP, &[oc, od, of], &[]),
-        Op::Keccak {
-            m: [m0, m1, m2, m3],
-            tail,
-            b8,
-            cap,
-            out,
-            x: [x0, x1],
-            flags,
-        } => put(
-            OP_KECCAK,
-            &[m0, m1, m2, m3, tail, b8, cap, out, x0, x1],
-            &[flags.word()?],
-        ),
+        Op::Keccak { flags, .. } => put(OP_KECCAK, &KeccakOp::of(op).offsets, &[flags.word()?]),
     }
     Some(tuple)
 }

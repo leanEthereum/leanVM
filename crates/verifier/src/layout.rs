@@ -4,8 +4,7 @@ use crate::bytecode::Bytecode;
 use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
 use crate::keccak::{
-    INPUT_WORDS, IW_FILL_LO, IW_LO16_7, IW_LO32_9, IW_W58, IW_W66, IW_W74, KeccakShape, OUTPUT_WORDS, output_words,
-    window_word,
+    INPUT_WORDS, IW_FILL_LO, KeccakShape, OUTPUT_WORDS, VALUE_AT, VALUE_BYTES, output_words, value_word, window_word,
 };
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
@@ -371,64 +370,62 @@ pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KE
     lanes
 }
 
-/// What limb `high` of message cell `cell` adds to the lane its layout puts there, as terms `(flag, column)` over
-/// local columns, each `flag·column`: under `val` the values' bytes, input bytes 40 to 76 in even cells 2 to 4, cancel
-/// (`val` is only on even rows), so memory holds zero there.
-pub fn keccak_limb_terms(cell: usize, high: bool) -> Vec<(usize, usize)> {
-    let val = KECCAK_INW + KECCAK_FLAG_VAL;
-    let input = |lane: usize| KECCAK_IN + lane;
-    match (cell, high) {
-        (2, true) => vec![(val, input(5))],
-        (3, false) => vec![(val, input(6))],
-        (3, true) => vec![(val, input(7))],
-        (4, false) => vec![(val, input(8))],
-        (4, true) => vec![(val, KECCAK_INW + IW_LO32_9)],
-        _ => vec![],
+/// The local column holding input bytes `[from, to)` under `val`, a run within one lane: the input lane if it is the
+/// whole lane, else a value word; `None` for an empty run.
+const fn value_column(from: usize, to: usize) -> Option<usize> {
+    if from >= to {
+        None
+    } else if from.is_multiple_of(8) && to == from + 8 {
+        Some(KECCAK_IN + from / 8)
+    } else {
+        Some(KECCAK_INW + value_word(from, to))
     }
 }
 
-/// The columns cell `k` of the two value slots holds under `val`, `(low, high)` limbs, a missing high limb zero: slot
-/// `x0` (cells 0, 1) input bytes 40 to 58, slot `x1` (cells 2, 3) bytes 58 to 76, each at the slot's bytes 0 to 18 and
-/// zero at its bytes 18 to 32.
-pub const fn keccak_slot_limbs(k: usize) -> (usize, Option<usize>) {
-    match k {
-        0 => (KECCAK_IN + 5, Some(KECCAK_IN + 6)),
-        1 => (KECCAK_INW + IW_LO16_7, None),
-        2 => (KECCAK_INW + IW_W58, Some(KECCAK_INW + IW_W66)),
-        _ => (KECCAK_INW + IW_W74, None),
-    }
+/// What limb `high` of message cell `cell` adds under `val` to the lane its layout puts there: the column of the lane's
+/// value bytes (`VALUE_AT`), which cancel, so memory holds zero there. `val` is only on even rows.
+pub const fn keccak_limb_terms(cell: usize, high: bool) -> Option<usize> {
+    let (lo, hi) = keccak_cell_lanes(false)[cell];
+    let Some(lane) = (if high { hi } else { lo }) else {
+        return None;
+    };
+    let (start, end) = (VALUE_AT[0], VALUE_AT[1] + VALUE_BYTES);
+    let from = if 8 * lane > start { 8 * lane } else { start };
+    let to = if 8 * lane + 8 < end { 8 * lane + 8 } else { end };
+    value_column(from, to)
+}
+
+/// The columns cell `k` of the two value slots holds under `val`, its two limbs, a missing one zero: slot `x_s` (cells
+/// `2s`, `2s + 1`) input bytes `VALUE_AT[s]..` at its bytes `0..VALUE_BYTES`, zero from there to byte 32.
+pub fn keccak_slot_limbs(k: usize) -> [Option<usize>; 2] {
+    let (at, end) = (VALUE_AT[k / 2] + 16 * (k % 2), VALUE_AT[k / 2] + VALUE_BYTES);
+    let limb = |j: usize| {
+        let from = at + 8 * j;
+        value_column(from, if from + 8 < end { from + 8 } else { end })
+    };
+    [limb(0), limb(1)]
 }
 
 /// Under the placed write `place = 2c`, the local columns whose sum is limb `k` of the two cells written: the output's
 /// windows, `fill0`, and `fill1` and the input words holding its low bytes.
-pub fn keccak_place_limb(c: usize, k: usize) -> Vec<usize> {
-    let lo = |b: usize| {
-        if b == 0 {
-            vec![]
-        } else {
-            vec![KECCAK_INW + IW_FILL_LO + b / 2 - 1]
-        }
-    };
-    let hi = |b: usize| {
-        if b == 8 {
-            vec![]
-        } else {
-            [vec![KECCAK_FILL1_COL], lo(b)].concat()
-        }
-    };
-    let w = |s: isize| KECCAK_OUT + window_word(s);
+pub fn keccak_place_limb(c: usize, k: usize) -> impl Iterator<Item = usize> {
     let o = 2 * (c % 4);
+    let fill_lo = |b: usize| (b > 0 && b < 8).then(|| KECCAK_INW + IW_FILL_LO + b / 2 - 1);
+    let fill1 = (o + 2 < 8).then_some(KECCAK_FILL1_COL);
+    let w = |s: isize| Some(KECCAK_OUT + window_word(s));
     let limbs = [
-        [vec![w(-(o as isize))], lo(o)].concat(),
-        vec![w(8 - o as isize)],
-        [vec![w(16 - o as isize)], hi(o + 2)].concat(),
-        vec![KECCAK_FILL0_COL],
+        [w(-(o as isize)), fill_lo(o), None],
+        [w(8 - o as isize), None, None],
+        [w(16 - o as isize), fill1, fill_lo(o + 2)],
+        [Some(KECCAK_FILL0_COL), None, None],
     ];
-    match (c < 4, k) {
-        (true, _) => limbs[k].clone(),
-        (false, 0) => vec![KECCAK_FILL0_COL],
-        (false, _) => limbs[k - 1].clone(),
-    }
+    // From byte 8 the write moves a limb up, and limb 0 is the one it leaves.
+    let limb = match (c < 4, k) {
+        (true, _) => limbs[k],
+        (false, 0) => limbs[3],
+        (false, _) => limbs[k - 1],
+    };
+    limb.into_iter().flatten()
 }
 
 /// A cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag` selects: `a + flag·(a + b)`,
@@ -491,7 +488,7 @@ fn flushes_keccak() -> Flushes {
     for cell in 0..KECCAK_STATE_CELLS {
         let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
             let lane = |lane: Option<usize>| lane.map(input);
-            let terms = keccak_limb_terms(cell, high).into_iter().map(|(f, c)| prod(f, c, 0));
+            let terms = keccak_limb_terms(cell, high).map(|c| prod(val, c, 0));
             layout_limb(lane(e), lane(o), in_odd, Some(fill)) + Form::sum(terms)
         };
         let values = [
@@ -501,8 +498,7 @@ fn flushes_keccak() -> Flushes {
         flushes.memory(address(cell), KECCAK_CNT + cell, &values);
     }
     for k in 0..KECCAK_SLOT_CELLS {
-        let (lo, hi) = keccak_slot_limbs(k);
-        let values = [prod(val, lo, 0), hi.map_or(constant(E::ZERO), |hi| prod(val, hi, 0))];
+        let values = keccak_slot_limbs(k).map(|c| c.map_or(constant(E::ZERO), |c| prod(val, c, 0)));
         let address = prod(fp, o_x[k / 2], (k % 2) as u64);
         flushes.memory(address, KECCAK_CNT + KECCAK_STATE_CELLS + k, &values);
     }
@@ -514,7 +510,7 @@ fn flushes_keccak() -> Flushes {
         let mut form = base;
         for (c, &f) in place.iter().enumerate() {
             form = form + prod(f, out(k), 0);
-            form = form + Form::sum(keccak_place_limb(c, k).into_iter().map(|column| prod(f, column, 0)));
+            form = form + Form::sum(keccak_place_limb(c, k).map(|column| prod(f, column, 0)));
         }
         form
     };

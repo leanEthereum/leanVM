@@ -2,13 +2,18 @@
 //! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
 //! compiler hands it over ([`CompiledProgram`]) and as the provers prove it ([`Program`]). Machine words are the
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. Each prover tree implements [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the
-//! counts the compiler, provers and benchmarks print.
+//! counts the compiler, provers and benchmarks print. [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on
+//! memory words, which both executors run.
 
 mod export_hints;
+mod keccak;
 mod pretty;
 mod program;
 mod prover;
 
+pub use keccak::{
+    KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
+};
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use prover::{Prover, Stats};
