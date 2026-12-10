@@ -5,7 +5,7 @@
 //!
 //! The prover commits a state every `depth` rounds, as lanes: the input of each of the `24 / depth` segments, for
 //! every instance of the batch. The last segment's output is not committed: the caller holds a claim on it
-//! ([`OutputClaim`]), in the VM the shift sumcheck's claim on the `KECCAK` table's output words. A combination of the
+//! ([`OutputClaim`]), in the VM the `KECCAK` table's claim on its output words. A combination of the
 //! segments' outputs goes through `depth` layers, one per round, to a claim on their committed inputs, which ends with
 //! the committed outputs' part and the caller's claim on the block in one opening of the commitment ([`Opening`]):
 //! the protocol of Annex C (`keccak:statement`, `keccak:segments`), whose soundness is `keccak:soundness`.

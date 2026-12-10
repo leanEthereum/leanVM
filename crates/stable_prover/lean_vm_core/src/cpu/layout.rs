@@ -19,10 +19,8 @@ pub enum KeccakLane {
     /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
     /// (slot = lane), or one of the columns riding the spare slots ([`verifier::layout::qkeccak_slot`]).
     Slot(usize),
-    /// A column with no words in the commitment: an output word (`verifier::keccak::output_words`), whose claim is the
-    /// Keccak reduction's on the permutation's output, a previous row's word (`verifier::keccak::PREV_WORDS`) or an
-    /// input word (`verifier::keccak::input_words`), whose claims the shift sumcheck takes on, or the row index `g^row`,
-    /// which the verifier evaluates.
+    /// A column with no words in the commitment: an output word (`verifier::keccak::output_words`) or an input word
+    /// (`verifier::keccak::input_words`), whose claims the Keccak reduction takes on.
     Virtual,
 }
 
