@@ -141,9 +141,8 @@ theorem packed_direct_bits (q : Nat) (hq : 1 ≤ q) (a : Rpm.SufCma.Adversary Le
     SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
     (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
     Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤ (q : Rat) / 2 ^ 135 := by
-  apply (packed_direct_bound q a hd).trans
-  have h : (1 : Rat) ≤ q := by exact_mod_cast hq
-  linarith
+  exact (packed_direct_bits_136 q hq a hd).trans
+    (div_le_div_of_nonneg_left q.cast_nonneg (by norm_num) (by norm_num))
 
 /-- Counting the full public-key generation budget together with direct queries gives
 143 bits for every budget, with unrestricted signing requests. -/
