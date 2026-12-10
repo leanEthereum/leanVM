@@ -12,8 +12,8 @@
 //! ## The mapping
 //!
 //! The VM's `KECCAK` is Keccak-f\[1600\] of a state whose rate lanes nine message cells give in one of two layouts
-//! ([`keccak_cell_lanes`]), the capacity zero, or of the previous row's output when the row continues it
-//! (`continue_state`). The committed input is the state the row permutes, and the output is the permutation's.
+//! ([`keccak_cell_lanes`]) and whose capacity four more cells give. The committed input is the state the row permutes,
+//! and the output is the permutation's.
 
 use crate::transcript::ProverState;
 use keccak_gkr::witness::{BLOCK, block_lanes};
@@ -21,7 +21,7 @@ use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
-use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
+use verifier::layout::{KECCAK_DEPTH, RATE_LANES, keccak_cell_lanes};
 
 /// The reduction's shape at its fewest steps.
 const MIN_SHAPE: Shape = shape(0);
@@ -49,10 +49,11 @@ pub fn qkeccak_kappa(n_steps: usize) -> usize {
     shape(n_steps).stack_log()
 }
 
-/// Cells one `KECCAK` row flushes: nine read, the token read, three written or, past what it writes, cancelled.
+/// Cells one `KECCAK` row flushes: nine message cells and four capacity cells read, thirteen written or, past what it
+/// writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
-/// The lanes the nine message cells `cell(0..9)` hold in a layout, the capacity zero.
+/// The rate lanes the nine message cells `cell(0..9)` hold in a layout, the capacity zero.
 pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
     // The layout is a constant, so the loop compiles to straight-line moves.
     fn read<const ODD: bool>(cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
@@ -71,6 +72,24 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
     if odd { read::<true>(cell) } else { read::<false>(cell) }
 }
 
+/// The thirteen cells a state takes in memory: its rate lanes in a layout, a limb with no lane zero, then its capacity
+/// lanes two to a cell.
+pub(crate) fn cells_of_state(odd: bool, lanes: &[u64; STATE_LANES]) -> [F128; isa::STATE_CELLS] {
+    let layout = if odd {
+        const { keccak_cell_lanes(true) }
+    } else {
+        const { keccak_cell_lanes(false) }
+    };
+    let lane = |l: Option<usize>| l.map_or(0, |l| lanes[l]);
+    std::array::from_fn(|c| match layout.get(c) {
+        Some(&(lo, hi)) => F128::new(lane(lo), lane(hi)),
+        None => {
+            let l = RATE_LANES + 2 * (c - layout.len());
+            F128::new(lanes[l], lanes[l + 1])
+        }
+    })
+}
+
 /// A `KeccakFree` entry's value as three words, bytes 0..8, 8..16 and 16..18, or `None` if the entry sets a bit past
 /// the value's `bytes` bytes.
 pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> {
@@ -83,14 +102,6 @@ pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> 
         .enumerate()
         .all(fits)
         .then_some([a.c0, a.c1, b.c0])
-}
-
-/// A continued row's input, from its message's lanes and the state `prev` it continues: the message added to the
-/// state, a sponge block.
-pub(crate) fn continue_state(lanes: &mut [u64; STATE_LANES], prev: &[u64; STATE_LANES]) {
-    for (lane, prev) in lanes.iter_mut().zip(prev) {
-        *lane ^= prev;
-    }
 }
 
 /// What the reduction needs beside the committed column.
@@ -242,9 +253,7 @@ impl Blocks {
     /// all-zero steps. `q_keccak` is the states' part of the committed block, its first [`SLOTS`]
     /// slots: the spare slots past them belong to the columns that ride there and are written by
     /// their own fill.
-    ///
-    /// `order`, if given, is the table's row order: row `p` is the step run `order[p]`-th.
-    pub(crate) fn place(self, steps: usize, q_keccak: &mut [MaybeUninit<F64>], order: Option<&[u32]>) -> Reduction {
+    pub(crate) fn place(self, steps: usize, q_keccak: &mut [MaybeUninit<F64>]) -> Reduction {
         assert_eq!(self.steps, steps, "the blocks are of another run");
         let shape = shape(self.steps);
         assert_eq!(
@@ -252,8 +261,7 @@ impl Blocks {
             shape.slots() * shape.n(),
             "the committed states are the wrong size"
         );
-        assert!(order.is_none_or(|order| order.len() == steps), "an order of every step");
-        Witness::write_committed(shape, &self.lanes, order, q_keccak);
+        Witness::write_committed(shape, &self.lanes, q_keccak);
         Reduction { shape, steps }
     }
 }
@@ -304,7 +312,7 @@ mod tests {
             let mut q_keccak = vec![f(0xdead_beef); expected.len()];
             let states = SLOTS * (1 << n_steps_log(n));
             // SAFETY: the witness writes only words.
-            let witness = blocks.place(n, unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) }, None);
+            let witness = blocks.place(n, unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) });
             assert_eq!(q_keccak[..states], expected[..states], "{n} steps");
             // What the columns riding the spare slots left there is none of the reduction's
             // business, but the opening folds it, so the two runs have to see the same.
@@ -323,7 +331,7 @@ mod tests {
     }
 
     /// A padded message laid out in cells, block `k`'s nine cells from cell `17k / 2` in the layout of its parity,
-    /// each block continuing the previous output, hashes to its Keccak-256.
+    /// each block added to the previous output, hashes to its Keccak-256.
     #[test]
     fn blocks_absorb_a_message() {
         use primitives::hash::{PAD_FIRST, PAD_LAST, RATE, permutations};
@@ -342,9 +350,10 @@ mod tests {
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
-                let mut lanes = state_of_cells(k % 2 == 1, |c| cells[17 * k / 2 + c]);
-                continue_state(&mut lanes, &state);
-                state = lanes;
+                let lanes = state_of_cells(k % 2 == 1, |c| cells[17 * k / 2 + c]);
+                for (s, lane) in state.iter_mut().zip(lanes) {
+                    *s ^= lane;
+                }
                 primitives::hash::keccak_f(&mut state);
             }
             let digest: Vec<u8> = state[..4].iter().flat_map(|w| w.to_le_bytes()).collect();

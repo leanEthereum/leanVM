@@ -399,37 +399,15 @@ impl Witness {
         unsafe { Self::from_extents(shape, vec![extent], written, padding.map(|(extent, _)| extent)) }
     }
 
-    /// Write the committed lanes of every block into `committed`, laid out as `generate` does.
-    ///
-    /// - Block `g`'s lanes are `lanes[g]`, or with `order`, instance `p`'s are step `order[p]`'s.
-    /// - The blocks or instances past them are the padding block's.
-    pub fn write_committed(
-        shape: Shape,
-        lanes: &[Vec<u64>],
-        order: Option<&[u32]>,
-        committed: &mut [MaybeUninit<F64>],
-    ) {
+    /// Write the committed lanes of every block into `committed`, laid out as `generate` does: block `g`'s lanes are
+    /// `lanes[g]`, the blocks past them the padding block's.
+    pub fn write_committed(shape: Shape, lanes: &[Vec<u64>], committed: &mut [MaybeUninit<F64>]) {
         let column = Column::new(shape, committed);
-        let padding = (order.is_some() || lanes.len() < shape.n_blocks()).then(|| block_lanes(shape.depth, &[]));
-        let padding = || padding.as_ref().expect("a padding block");
+        let padding = (lanes.len() < shape.n_blocks()).then(|| block_lanes(shape.depth, &[]));
         parallel::for_each(shape.n_blocks(), |g| {
-            let gathered;
-            let lanes = match order {
-                None => lanes.get(g).unwrap_or_else(padding),
-                Some(order) => {
-                    let mut block = vec![0; shape.slots() * BLOCK];
-                    for (slot, words) in block.as_chunks_mut::<BLOCK>().0.iter_mut().enumerate() {
-                        for (i, word) in words.iter_mut().enumerate() {
-                            *word = match order.get(g * BLOCK + i) {
-                                Some(&step) => lanes[step as usize / BLOCK][slot * BLOCK + step as usize % BLOCK],
-                                None => padding()[slot * BLOCK + i],
-                            };
-                        }
-                    }
-                    gathered = block;
-                    &gathered
-                }
-            };
+            let lanes = lanes
+                .get(g)
+                .unwrap_or_else(|| padding.as_ref().expect("a padding block"));
             // SAFETY: block `g` owns its instances' words of every committed lane.
             unsafe { column.write_block(g, lanes) };
         });
