@@ -71,41 +71,40 @@ attribute [local instance] lexOrd
 @[expose] public section
 
 /-- **The witnesses are equal.** -/
-theorem decWitN_eq (bytecode : List K) (xvals : Reader → FrameMap → List E → Sig.XSlot → List UInt8)
-    (svals : Reader → FrameMap → List E → Sig.SpSlot → List UInt8) (σ : Val) (rd : Reader)
+theorem decWitN_eq (bytecode : List K) (xvals : FrameMap → List E → Sig.XSlot → Vector UInt8 18)
+    (svals : FrameMap → List E → Sig.SpSlot → Vector UInt8 18) (σ : Val) (rd : Reader)
     (V : FrameMap) :
-    decWitN bytecode (xvals rd V) (svals rd V) σ rd (fun k ↦ V (canonIndex k)) VerifySub.cursorLen =
+    decWitN bytecode (xvals V) (svals V) σ rd (fun k ↦ V (canonIndex k)) VerifySub.cursorLen =
       decWitV xvals svals σ rd V (VerifySub.vsBytesOf bytecode) := by
   simp only [decWitN, decWitV, decWitVX, kidBytesN, VerifySub.vsBytesOf,
     xCsA_eq Sig.x_distinct xmssOwn_xMap, xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
-    spCsA_eq sphincs_maps_distinct.1 sphincsOwn_maps,
-    sphincsSigOfA_eq sphincs_maps_distinct.1 sphincsOwn_maps, dvWitN_eq,
+    spCsA_eq sphincs_maps_distinct.1 sphincsOwn_maps, dvWitN_eq,
     vsPiOfN_eq, canon_xmss, canon_main_loop3, canon_da_verify, canon_verify_sub, canon_aggregate_claims]
 
 /-- **The decoder reads the frames by index**, through the restated readers, the frames' pointers
 by index, the cursor's length by any discrete logarithm `dl` (`discreteLog`,
 `Fast/DiscreteLog.lean`). -/
 theorem decode_eq_numbered (P : End.DecoderPcs) {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl)
-    {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) :
-    End.decode P L R =
+    {κ : ℕ} (L : MemoryImage κ) (vs : List (Registers K × Vector UInt8 18)) :
+    End.decode P L vs =
       let memT := Extraction.Fast.powTable κ
-      let rdr := End.rowsReader (readTable memT L) R
+      let rdr := readTable memT L
       let states := statesTable memT (Extraction.Fast.powTable guestProgram.logSize) guestProgram L
-        replayFuel ⟨addressOfIndex 0, 1⟩
+        (Extraction.freeAt vs) replayFuel ⟨addressOfIndex 0, 1⟩
       let table := entryTable (preTest rdr) states rdr
       let fpn := fun j args rets ↦ (table.get? (callKey (canonIndex j) args rets)).getD 0
       let Vn := frameVFastN (preTest rdr) states rdr
       let σ := End.mainValWith rdr
       ⟨B1.Main.decIv σ, B1.Main.decStmt σ rdr,
-        decWitN End.bytecode (xvN P.xmss R fpn Vn) (svN P.sphincs R fpn Vn) σ rdr Vn
+        decWitN End.bytecode (xvN P.xmss (Extraction.freeAt vs) fpn Vn) (svN P.sphincs (Extraction.freeAt vs) fpn Vn)
+          σ rdr Vn
           (cursorLenWith dl)⟩ := by
   have hV (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
       frameVFastN pre states rd = fun j ↦ frameVFast pre states rd (canonIndex j) :=
     funext (frameVFastN_eq pre states rd)
   simp only [End.decode, hV, cursorLenWith_eq hdl, decWitN, decWitV, decWitVX, kidBytesN,
     VerifySub.vsBytesOf, xCsA_eq Sig.x_distinct xmssOwn_xMap, xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
-    spCsA_eq sphincs_maps_distinct.1 sphincsOwn_maps,
-    sphincsSigOfA_eq sphincs_maps_distinct.1 sphincsOwn_maps, dvWitN_eq, vsPiOfN_eq, xvN, svN,
+    spCsA_eq sphincs_maps_distinct.1 sphincsOwn_maps, dvWitN_eq, vsPiOfN_eq, xvN, svN,
     End.xvalsOf, End.svalsOf, canon_xmss, canon_main_loop3, canon_sp_layer, canon_da_verify,
     canon_verify_sub, canon_aggregate_claims]
 

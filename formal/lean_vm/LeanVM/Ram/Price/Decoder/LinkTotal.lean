@@ -355,7 +355,7 @@ and an output of `o`, the decoder's function `0` costs at most
 
   `1100·n + 600·o + 217700·S + rowsPrice·R + (698 + readersWord)·2^κ + decConst`:
 
-the input read (`1100` a number, `23100` each of the guest's at most `2^17` `KECCAK` instructions,
+the input read (`1100` a number, `23100` each of the guest's at most `140000` `KECCAK` instructions,
 `keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the rows index
 (`rowsPrice` a row), the lane table (`698` a power, `2^max(κ, 19)` of them) and the pc table, the
 replay (`217700` a step, every bound off the lane table), the sites' cells, the readers and the
@@ -372,7 +372,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM
 
 /-- The decoder's constant price: the baby-step tables, the readers', the program's `KECCAK`
 instructions read, the positions as `pc`s, the rest. -/
-def decConst : ℕ := 2 ^ 33 + readersConst + 60 * dlB + 23100 * 2 ^ 17 + 14100 * 57474 + 381600000
+def decConst : ℕ := 2 ^ 33 + readersConst + 60 * dlB + 23100 * 140000 + 14100 * 57474 + 381600000
 
 /-- `n` positions, each below `2^19`, checked in one pass. -/
 def posOk : List ℕ → ℕ → Bool
@@ -416,31 +416,31 @@ theorem decoderPrice_le (hD : End.DecoderObligations End.decoderPcs) {input : Pu
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
     LeanVM.Ram.End.decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       1100 * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
-        600 * (CostMachine.encode (End.decode End.decoderPcs t.memory t.keccakRows)).length +
-        217700 * t.stepCount + rowsPrice * t.keccakRows.length +
+        600 * (CostMachine.encode (End.decode End.decoderPcs t.memory t.keccakFree)).length +
+        217700 * t.stepCount + rowsPrice * t.keccakFree.length +
         (698 + readersWord) * 2 ^ t.logMemorySize + decConst := by
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hS := hv.stepCount_lt
   have hℓ : guestProgram.logSize = 19 := guest_logSize
   have hm : max t.logMemorySize guestProgram.logSize < 64 := by omega
   have hn := LeanVM.Guest.End.decoderInput_length_le t
-  have hrows : t.keccakRows.length ≤ 2 ^ 30 := hv.2.2.2.1
+  have hrows : t.keccakFree.length ≤ 2 ^ 30 := hv.2.2
   have hp30 : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by omega) hκ
   obtain ⟨hP, hsz⟩ := pcsSmall_decoderPcs
   have c1 := readDecoderInputC_le guestProgram t (by omega) (by omega)
-  have c0 : keccakCount (List.ofFn guestProgram.instructions) ≤ 131072 := keccakCount_guest_le
+  have c0 : keccakCount (List.ofFn guestProgram.instructions) ≤ 140000 := keccakCount_guest_le
   have c2 := discreteLogTablesC_le
   have c3 := genPows_c0_le
-  have cr := fileRows_c0_le t.keccakRows Dict.empty fun pc fp ↦ by
+  have cr := fileRows_c0_le t.keccakFree Dict.empty fun pc fp ↦ by
     rw [show Dict.empty.get (rowKey pc fp) = 0 from fresh_empty tagRows _]
     norm_num
-  have c4 := tablesRC_le (d := fileRows Dict.empty t.keccakRows)
-    (fresh_fileRows_entries t.keccakRows) hm
+  have c4 := tablesRC_le (d := fileRows Dict.empty t.keccakFree)
+    (fresh_fileRows_entries t.keccakFree) hm
   have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory
     (discreteLogWith discreteLogTables)
     (pdl₀ := fun x ↦ decoderFlatDC.lam0.price discreteLogTables x + capture 1) Fast.genPows
     t.stepCount Registers.initial hS
-    (replayOK_tablesR (fresh_fileRows_lanes t.keccakRows) (fresh_fileRows_entries t.keccakRows) hm)
+    (replayOK_tablesR (fresh_fileRows_lanes t.keccakFree) (fresh_fileRows_entries t.keccakFree) hm)
   have c6 := cellTabs_c0_le
   have hR := readOK_replayDict hv pdl_le
   have c7 := readers_le hD hP hv _ pdl_le (n := 16 * 2 ^ guestProgram.logSize)
@@ -451,13 +451,13 @@ theorem decoderPrice_le (hD : End.DecoderObligations End.decoderPcs) {input : Pu
   have c12 := Ext.op_le_word (o := .multiply) (a := 16) (b := 2 ^ guestProgram.logSize)
     (by norm_num) (by rw [hℓ]; norm_num)
   have hDec : (decodeSitesD Dict.empty (discreteLogWith discreteLogTables) End.decoderPcs
-      guestProgram t.memory t.keccakRows t.stepCount).2 =
-      End.decode End.decoderPcs t.memory t.keccakRows := by
+      guestProgram t.memory t.keccakFree t.stepCount).2 =
+      End.decode End.decoderPcs t.memory t.keccakFree := by
     rw [decodeSitesD_snd]
     exact decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries) (fresh_empty tagRows)
       Fast.discreteLog_discreteLogSpec End.decoderPcs hv
   have ho := LeanVM.Guest.End.encode_decode_length_le hD hv
-  have c10 := flatDecodingC_le (End.decode End.decoderPcs t.memory t.keccakRows) (by
+  have c10 := flatDecodingC_le (End.decode End.decoderPcs t.memory t.keccakFree) (by
     rw [LeanVM.Ram.Lang.Flat.flatDecoding_eq]; unfold LeanVM.Guest.End.outBound at ho; omega)
   rw [LeanVM.Ram.Lang.Flat.flatDecoding_eq] at c10
   have hmax := pow_max_le t.logMemorySize 19
@@ -472,7 +472,7 @@ theorem decoderPrice_le (hD : End.DecoderObligations End.decoderPcs) {input : Pu
   simp only []
   rw [decodeSitesDC.price_eq, hosW, hosC]
   rcases hr : decodeSitesD Dict.empty (discreteLogWith discreteLogTables) End.decoderPcs
-    guestProgram t.memory t.keccakRows t.stepCount with ⟨d', D⟩
+    guestProgram t.memory t.keccakFree t.stepCount with ⟨d', D⟩
   rw [hr] at hDec
   simp only [] at hDec ⊢
   rw [hDec]

@@ -39,7 +39,7 @@ structure DecoderFacts (P : MachineProgram) (decoder : Execution guestProgram �
     (encodeValue (CostMachine.encode (decoder t))) d (price t)
   price_le : ∀ input t, ValidExecution guestProgram input t →
     price t ≤ Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
-      Dec.core t.stepCount t.keccakRows.length t.logMemorySize +
+      Dec.core t.stepCount t.keccakFree.length t.logMemorySize +
         Dec.flat * (CostMachine.encode (decoder t)).length
 
 /-- **`GuestKnowledgeSoundness` of the compiled decoder**, from its facts, its decodings
@@ -55,12 +55,12 @@ theorem guestKnowledge_of_facts {P : MachineProgram} {decoder : Execution guestP
     le_rfl le_rfl le_rfl hn (ho input t hv)
   refine ⟨decoder t, output_of_runsBody F.supported hrun F.size_le ?_
     (hc.trans (decoderBudget_le_statement t)), hx input t hv⟩
-  exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hv.2.2.2.1 hn (Nat.le_of_add_right_le hc)
+  exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hv.2.2 hn (Nat.le_of_add_right_le hc)
 
 /-- **`GuestKnowledgeSoundness` of a compiled program computing `decode`**, at positions meeting
 the decoder's obligations. -/
 theorem guestKnowledge_of_decode {P : MachineProgram} {Q : DecoderPcs} (hD : DecoderObligations Q)
-    (F : DecoderFacts P fun t ↦ decode Q t.memory t.keccakRows) : GuestKnowledgeSoundness (compile P) :=
+    (F : DecoderFacts P fun t ↦ decode Q t.memory t.keccakFree) : GuestKnowledgeSoundness (compile P) :=
   guestKnowledge_of_facts F (decoderExplains_decode hD) (decode_short hD)
 
 end

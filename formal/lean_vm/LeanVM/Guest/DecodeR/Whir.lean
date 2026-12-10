@@ -33,7 +33,7 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Gue
 
 @[expose] public section
 
-variable {κ : ℕ} {R : KeccakRows}
+variable {κ : ℕ}
 
 /-! ## The reader -/
 
@@ -229,7 +229,7 @@ theorem queryR_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K}
     {f : ℕ} (hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf f v)) (s : Oq) (query : E)
     (row : List K) (A : ℕ) {sibC : List ℕ}
     (hs : sibC = (List.range (2 * s.pd)).map fun j ↦ cellOf f (A + oqSibVal j)) :
-    queryR d L s.pd fo query row sibC = oqQuery1W s (End.rowsReader (rdR d L) R) query row A σ := by
+    queryR d L s.pd fo query row sibC = oqQuery1W s (rdR d L) query row A σ := by
   subst hs
   unfold queryR oqQuery1W
   dsimp only
@@ -281,7 +281,7 @@ callee's cells. -/
 theorem oqOddR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall} (hc : CallOk c)
     (args rets : List E) :
     oqOddR cellTabs d L (oqS c.sh) c.sh (frR d c.first args rets) =
-      Fast.oqFirstA (oqS c.sh) gLanes (End.rowsReader (rdR d L) R) (framesR d L)
+      Fast.oqFirstA (oqS c.sh) gLanes (rdR d L) (framesR d L)
         (framesR d L c.first args rets) := by
   have hσq : ∀ v, framesR d L c.first args rets (.n v) =
       fwR d L (frR d c.first args rets) (cellOf c.first v) :=
@@ -308,7 +308,7 @@ theorem loopQueryR_eq (d : Dict) (L : MemoryImage κ) {c : OsCall}
     (hc : CallOk c) (la : List E) (x : E) {q : ℕ} (hq : q < 2) (row : List K) (A : ℕ)
     (hA : (oqQ (oqS c.sh) q).2 = A) :
     loopQueryR cellTabs d L (oqS c.sh) c.sh q (frR d c.loop (x :: la) []) row =
-      oqQuery1W (oqS c.sh) (End.rowsReader (rdR d L) R)
+      oqQuery1W (oqS c.sh) (rdR d L)
         (framesR d L c.loop (x :: la) [] (.n (oqQ (oqS c.sh) q).1)) row A
         (framesR d L c.loop (x :: la) []) := by
   have hσ : ∀ v, framesR d L c.loop (x :: la) [] (.n v) =
@@ -323,7 +323,7 @@ theorem loopQueryR_eq (d : Dict) (L : MemoryImage κ) {c : OsCall}
 theorem oqIter1R_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall}
     (hc : CallOk c) (hb : (oqS c.sh).base = 1) (la : List E) (x : E) :
     oqIter1R cellTabs d L (oqS c.sh) c.sh (frR d c.loop (x :: la) []) =
-      oqIterA (oqS c.sh) gLanes (End.rowsReader (rdR d L) R) (framesR d L)
+      oqIterA (oqS c.sh) gLanes (rdR d L) (framesR d L)
         (framesR d L c.loop (x :: la) []) := by
   have hσ : ∀ v, framesR d L c.loop (x :: la) [] (.n v) =
       fwR d L (frR d c.loop (x :: la) []) (cellOf c.loop v) :=
@@ -354,7 +354,7 @@ theorem oqIter1R_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCal
 theorem oqIterDR_eq (d : Dict) (L : MemoryImage κ) {c : OsCall}
     (hc : CallOk c) (hb : ¬(oqS c.sh).base = 1) (la : List E) (x : E) :
     oqIterDR cellTabs d L (oqS c.sh) c.sh (frR d c.loop (x :: la) []) =
-      oqIterA (oqS c.sh) gLanes (End.rowsReader (rdR d L) R) (framesR d L)
+      oqIterA (oqS c.sh) gLanes (rdR d L) (framesR d L)
         (framesR d L c.loop (x :: la) []) := by
   have hσ : ∀ v, framesR d L c.loop (x :: la) [] (.n v) =
       fwR d L (frR d c.loop (x :: la) []) (cellOf c.loop v) :=
@@ -369,12 +369,12 @@ theorem oqIterDR_eq (d : Dict) (L : MemoryImage κ) {c : OsCall}
 theorem oqItersR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall}
     (hc : CallOk c) (la : List E) :
     ∀ n x, oqItersR cellTabs d L c (oqS c.sh) la n x =
-      oqItersFrom (oqS c.sh) gLanes c.loop (End.rowsReader (rdR d L) R) (framesR d L) la n x
+      oqItersFrom (oqS c.sh) gLanes c.loop (rdR d L) (framesR d L) la n x
   | 0, _ => rfl
   | n + 1, x => by
     rw [oqItersR, oqItersFrom, oqItersR_eq d hl L hc la n (x * gen)]
     refine congrArg
-      (· ++ oqItersFrom (oqS c.sh) gLanes c.loop (End.rowsReader (rdR d L) R) (framesR d L) la n (x * gen)) ?_
+      (· ++ oqItersFrom (oqS c.sh) gLanes c.loop (rdR d L) (framesR d L) la n (x * gen)) ?_
     split
     · next hb => exact oqIter1R_eq d hl L hc hb la x
     · next hb => exact oqIterDR_eq d L hc hb la x
@@ -383,22 +383,22 @@ theorem oqItersR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCal
 
 theorem capSibsR_eq (d : Dict) (L : MemoryImage κ) (cap : E) (D p : ℕ) :
     ∀ n j, capSibsR d L cap D p n j = (List.range' j n).map fun j ↦
-      digestOfCells (memRead (End.rowsReader (rdR d L) R) cap (2 * capSib D p j))
-        (memRead (End.rowsReader (rdR d L) R) cap (2 * capSib D p j + 1))
+      digestOfCells (memRead (rdR d L) cap (2 * capSib D p j))
+        (memRead (rdR d L) cap (2 * capSib D p j + 1))
   | 0, _ => rfl
   | n + 1, j => by
     rw [capSibsR, capSibsR_eq d L cap D p n (j + 1), List.range'_succ, List.map_cons]
     rfl
 
 theorem openingR_eq (d : Dict) (L : MemoryImage κ) (cap : E) (cd depth : ℕ) (w : QW) :
-    openingR d L cap cd depth w = toOpening (End.rowsReader (rdR d L) R) cap cd depth w := by
+    openingR d L cap cd depth w = toOpening (rdR d L) cap cd depth w := by
   rw [openingR, toOpening, capSibsOf, capSibsR_eq, ← List.range_eq_range']
 
 /-- The sampled queries' openings off the memory are `levelOsOf`'s. -/
 theorem openingsR_eq (d : Dict) (L : MemoryImage κ) (cap : E) (cd depth : ℕ) (ws : List QW)
     (qs : E) : ∀ n j, openingsR d L cap cd depth ws qs n j =
       (List.range' j n).map fun j ↦
-        toOpening (End.rowsReader (rdR d L) R) cap cd depth (osOpenedAt ws (osQPos (End.rowsReader (rdR d L) R) qs j))
+        toOpening (rdR d L) cap cd depth (osOpenedAt ws (osQPos (rdR d L) qs j))
   | 0, _ => rfl
   | n + 1, j => by
     rw [openingsR, openingsR_eq d L cap cd depth ws qs n (j + 1), List.range'_succ, List.map_cons,
@@ -430,7 +430,7 @@ callee's cells. -/
 theorem openedR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall} (hc : CallOk c)
     (args rets : List E) (odd N : ℕ) :
     openedR cellTabs d L c (frR d c.fn args rets) odd N =
-      oqsOfA (oqShapeAt c.sh).oq gLanes odd c.first c.loop N (End.rowsReader (rdR d L) R)
+      oqsOfA (oqShapeAt c.sh).oq gLanes odd c.first c.loop N (rdR d L)
         (framesR d L c.fn args rets) (framesR d L) := by
   have hσq : ∀ v, framesR d L c.fn args rets (.n v) =
       fwR d L (frR d c.fn args rets) (cellOf c.fn v) :=
@@ -464,7 +464,7 @@ include hl
 theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
     (hfr : ∀ v, frV (.n v) = fwR d L fr (cellOf (openStackedIdx (j % ligNSizes)) v)) :
     levelR cellTabs d L fr (j * osMaxCalls + ci) (osCallAt j ci) =
-      levelOsA gLanes (End.rowsReader (rdR d L) R) frV (framesR d L) (osCallAt j ci) := by
+      levelOsA gLanes (rdR d L) frV (framesR d L) (osCallAt j ci) := by
   have hc := callOk (osCallAt_mem hci)
   have hj : j < osCallsTab.length := by
     by_contra hj
@@ -518,7 +518,7 @@ theorem levelsR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {j : ℕ} {
     (hfr : ∀ v, frV (.n v) = fwR d L fr (cellOf (openStackedIdx (j % ligNSizes)) v)) :
     ∀ (ci : ℕ) (cs : List OsCall), cs = (osCallsTab.getD j []).drop ci →
       levelsR cellTabs d L fr j ci cs =
-        cs.map (levelOsA gLanes (End.rowsReader (rdR d L) R) frV (framesR d L))
+        cs.map (levelOsA gLanes (rdR d L) frV (framesR d L))
   | _, [], _ => rfl
   | ci, c :: cs, h => by
     have hlt : ci < (osCallsTab.getD j []).length := by
@@ -544,7 +544,7 @@ theorem vsWords_vals : vsWords.getD 0 0 = val% «verify_sub» "size_sel" ∧
 theorem vsPiR_eq (d : Dict) (hl : Lanes256 d) (dl₀ : K → Option ℕ) (L : MemoryImage κ)
     (args : List E) :
     vsPiR cellTabs whirTabs d L dl₀ (frR d (fn_idx% verify_sub) args []) =
-      vsPiOfN (End.rowsReader (rdR d L) R) (framesR d L (fn_idx% verify_sub) args []) (framesR d L)
+      vsPiOfN (rdR d L) (framesR d L (fn_idx% verify_sub) args []) (framesR d L)
         (cursorLenWith (dlR d dl₀)) := by
   rw [← vsPiOfA_tabs]
   generalize hσ' : framesR d L (fn_idx% verify_sub) args [] = σ

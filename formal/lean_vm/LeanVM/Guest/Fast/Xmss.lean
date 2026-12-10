@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssSig
 public import LeanVM.Guest.Fast.Owns
+public import LeanVM.Guest.Fast.KeccakRan
 
 /-!
 # leanXMSS's cells, key and signature reader, computable
@@ -14,13 +15,14 @@ of its word (`logGTWith`). The owners are a table (`XmssTabs.words`): the claim'
 stream's cells `st 0..80` (`30` to `110`). `xmssSigOfA T σ vals` is `xSigOf` of the map's names
 (`xmssSigOfA_eq`).
 
-The signature's hinted values (`XSlot`) are in no cell: each is the hinted value of the `KECCAK` row
-whose registers are its instruction's `pc` and the iteration's frame pointer `fp`, one per
-executed step but for a reused frame, where any of the step's rows fits (`rowVal`). A slot's `pc` is static per slot and arm (`xPcIdx`: the randomizer's row, a
-chain's start row in its group's arm, a node's row in its window's arm), from a table of the
-instructions' positions (`pcs`, from the emitter's layout of `main_loop2`). `xValsA_fits`: given the
-generic facts that each executed slot instruction is a row at those registers and that every row
-there holds its `KECCAK` with the row's value (`XRowsRun`), the values read fit (`XFits`).
+The signature's hinted values (`XSlot`) are in no cell: each is the hinted value of the `KECCAK`
+step whose registers are its instruction's `pc` and the iteration's frame pointer `fp` (`xValsA`,
+the execution's hinted values `free`). A slot's `pc` is static per slot and arm (`xPcIdx`: the
+randomizer's row, a chain's start row in its group's arm, a node's row in its window's arm), from a
+table of the instructions' positions (`pcs`, from the emitter's layout of `main_loop2`).
+`cmdFits_of_ran`: a command whose `KECCAK` ran on its words holds with its step's hinted value
+(`KeccakRan`, `executeWith`'s check). `xValsA_fits`: when each running slot's command holds with
+the value at its registers (`XRan`), the values read fit (`XFits`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -61,12 +63,12 @@ def xEndA (T : XmssTabs) (σ : Val) (i : ℕ) : List UInt8 :=
 
 /-- **The leanXMSS signature `main_loop2`'s check reads**, off its valuation `σ` and the hinted
 values `vals`. -/
-def xmssSigOfA (T : XmssTabs) (σ : Val) (vals : XSlot → List UInt8) : LeanXmss.SignatureFields :=
+def xmssSigOfA (T : XmssTabs) (σ : Val) (vals : XSlot → Vector UInt8 18) : LeanXmss.SignatureFields :=
   ⟨⟨xIdxA T σ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-    HashSig.ofLittleEndianBytes 18 (vals .rand),
+    HashSig.ofLittleEndianBytes 18 (vals .rand).toList,
     fun i => HashSig.ofLittleEndianBytes 18
-      (if xDigitA T σ i.val = 3 then xEndA T σ i.val else vals (.chain i.val)),
-    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib z.val))⟩
+      (if xDigitA T σ i.val = 3 then xEndA T σ i.val else (vals (.chain i.val)).toList),
+    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib z.val)).toList⟩
 
 /-- A slot of the signature: the randomizer, a chain below `72`, a node below `32`. -/
 def xSlotValid : XSlot → Prop
@@ -136,7 +138,7 @@ theorem xEndA_eq {i : ℕ} (hi : i < 72) : xEndA T σ i = xEnd (m.rho σ) i := b
         show 30 + (xEndCell i + 1) < 111 by omega])]
 
 /-- **The signature reader is `xSigOf` of the map's names**, for any hinted values. -/
-theorem xmssSigOfA_eq (vals : XSlot → List UInt8) : xmssSigOfA T σ vals = xSigOf (m.rho σ) vals := by
+theorem xmssSigOfA_eq (vals : XSlot → Vector UInt8 18) : xmssSigOfA T σ vals = xSigOf (m.rho σ) vals := by
   unfold xmssSigOfA xSigOf
   congr 1
   · exact Fin.ext (congrArg (· % LeanXmss.lifetime) (xIdxA_eq hd hT σ))
@@ -158,31 +160,6 @@ theorem xmssOwn_of {m : Map XName} {T : XmssTabs} (hl : T.lanes = gLanes) (h : x
   exact ⟨hl, fun j hj x hx => ownsFrom_array h.2 (by omega) hx⟩
 
 /-! ## The hinted values, by registers -/
-
-/-- The value of the row whose registers are `(pc, fp)`: the first such row's, eighteen zeros if none. -/
-def rowVal (rows : List (Registers K × Vector UInt8 18)) (pc fp : K) : List UInt8 :=
-  match rows.find? (fun r => decide (r.1 = ⟨pc, fp⟩)) with
-  | some r => r.2.toList
-  | none => List.replicate 18 0
-
-theorem length_rowVal (rows : List (Registers K × Vector UInt8 18)) (pc fp : K) :
-    (rowVal rows pc fp).length = 18 := by
-  unfold rowVal
-  split <;> simp
-
-/-- **The value read is some row's at the registers**, when some row has them. -/
-theorem rowVal_of {rows : List (Registers K × Vector UInt8 18)} {pc fp : K}
-    (h : ∃ q, ∃ hq : q < rows.length, rows[q].1 = ⟨pc, fp⟩) :
-    ∃ q, ∃ hq : q < rows.length, rows[q].1 = ⟨pc, fp⟩ ∧ rowVal rows pc fp = rows[q].2.toList := by
-  unfold rowVal
-  split
-  · rename_i r hf
-    have hp := List.find?_some hf
-    obtain ⟨q, hq, rfl⟩ := List.getElem_of_mem (List.mem_of_find?_eq_some hf)
-    exact ⟨q, hq, of_decide_eq_true hp, rfl⟩
-  · rename_i hn
-    obtain ⟨q, hq, hr⟩ := h
-    exact absurd (List.find?_eq_none.mp hn rows[q] (List.getElem_mem hq)) (by simp [hr])
 
 /-- A slot's arm: a chain's group's, a node's window's. -/
 noncomputable def xSlotArm (ρ : XName → E) : XSlot → ℕ
@@ -207,9 +184,9 @@ def xPcIdx : XSlot → ℕ → ℕ
 def xPc (pcs : Array ℕ) (s : XSlot) (k : ℕ) : K := addressOfIndex (pcs.getD (xPcIdx s k) 0)
 
 /-- **The hinted values the decoder reads**: each slot's at its instruction's registers. -/
-def xValsA (T : XmssTabs) (pcs : Array ℕ) (rows : List (Registers K × Vector UInt8 18)) (fp : K)
-    (σ : Val) (s : XSlot) : List UInt8 :=
-  rowVal rows (xPc pcs s (xSlotArmA T σ s)) fp
+def xValsA (T : XmssTabs) (pcs : Array ℕ) (free : Registers K → Vector UInt8 18) (fp : K) (σ : Val)
+    (s : XSlot) : Vector UInt8 18 :=
+  free ⟨xPc pcs s (xSlotArmA T σ s), fp⟩
 
 /-- A slot's `KECCAK` command: the randomizer's row, a chain's start row, a node's row. The
 randomizer's is the digest's row (`xRandCmd`), the one place it is named. -/
@@ -224,49 +201,30 @@ noncomputable def xSlotRuns (ρ : XName → E) : XSlot → Prop
   | .chain i => i < 72 ∧ xDigit ρ i ≠ 3
   | .sib z => z < 32
 
-/-- **The command holds at row `q` with the value `v`**: `CmdFits` at a named row. -/
-def CmdFitsAt (rd : Reader) (ρ : XName → E) (c : Cmd XName) (q : ℕ) (v : List UInt8) : Prop :=
-  match c with
-  | .keccak msgs tok outs imm flags =>
-    q < rd.rows ∧ KeccakAt rd q (msgs.map (Tm.eval ρ)) (tok.eval ρ) (outs.map (Tm.eval ρ)) imm flags ∧
-      ∃ input, keccakInput flags (cellsOf flags (msgs.map (Tm.eval ρ))) (K.ofBits imm) (rd.prev q) v =
-        some input ∧ rd.out q = keccakF1600 input
-  | _ => False
+/-- **Each slot the check runs holds with the hinted value at its instruction's registers**: the
+positions `pcs`, the frame pointer `fp`, the hinted values `free`. -/
+def XRan (ρ : XName → E) (free : Registers K → Vector UInt8 18) (fp : K) (pcs : Array ℕ) : Prop :=
+  ∀ s, xSlotRuns ρ s → CmdFits ρ (xSlotCmd ρ s) (free ⟨xPc pcs s (xSlotArm ρ s), fp⟩)
 
-theorem cmdFits_of_at {rd : Reader} {ρ : XName → E} {c : Cmd XName} {q : ℕ} {v : List UInt8}
-    (h : CmdFitsAt rd ρ c q v) : CmdFits rd ρ c v := by
-  unfold CmdFitsAt at h
-  unfold CmdFits
-  split at h
-  · exact ⟨q, h⟩
-  · exact h.elim
+/-- **The slots hold when each running slot's `KECCAK` ran at its position.** -/
+theorem xRan_of_ran {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {ρ : XName → E} {fp : K} {pcs : Array ℕ}
+    (h : ∀ s, xSlotRuns ρ s →
+      KeccakRan prog L free (pcs.getD (xPcIdx s (xSlotArm ρ s)) 0) fp ρ (xSlotCmd ρ s)) :
+    XRan ρ free fp pcs :=
+  fun s hs ↦ cmdFits_of_ran (h s hs)
 
-/-- **Each slot the check runs is a row at its instruction's registers, and every row there fits**:
-the generic facts (an executed `KECCAK` step is a row at its registers; a row's step reads its cells
-from the one memory, so its `KECCAK` holds with that row's hinted value) at the slots, the frame
-pointer `fp` and the positions `pcs`. A step may run twice at the same registers (a reused frame):
-any of its rows fits. -/
-def XRowsRun (rd : Reader) (ρ : XName → E) (rows : List (Registers K × Vector UInt8 18)) (fp : K)
-    (pcs : Array ℕ) : Prop :=
-  ∀ s, xSlotRuns ρ s →
-    (∃ q, ∃ hq : q < rows.length, rows[q].1 = ⟨xPc pcs s (xSlotArm ρ s), fp⟩) ∧
-    ∀ q (hq : q < rows.length), rows[q].1 = ⟨xPc pcs s (xSlotArm ρ s), fp⟩ →
-      CmdFitsAt rd ρ (xSlotCmd ρ s) q rows[q].2.toList
-
-/-- **The decoded values fit their rows.** -/
+/-- **The decoded values fit the check's commands.** -/
 theorem xValsA_fits {m : Map XName} (hd : distinct m.ent 0 = true) {T : XmssTabs} (hT : XmssOwn m T)
-    (σ : Val) {rd : Reader} {rows : List (Registers K × Vector UInt8 18)} {fp : K} {pcs : Array ℕ}
-    (hrun : XRowsRun rd (m.rho σ) rows fp pcs) :
-    XFits rd (m.rho σ) (xValsA T pcs rows fp σ) := by
+    (σ : Val) {free : Registers K → Vector UInt8 18} {fp : K} {pcs : Array ℕ}
+    (hrun : XRan (m.rho σ) free fp pcs) : XFits (m.rho σ) (xValsA T pcs free fp σ) := by
   have key : ∀ s, xSlotRuns (m.rho σ) s → xSlotArmA T σ s = xSlotArm (m.rho σ) s →
-      CmdFits rd (m.rho σ) (xSlotCmd (m.rho σ) s) (xValsA T pcs rows fp σ s) := by
+      CmdFits (m.rho σ) (xSlotCmd (m.rho σ) s) (xValsA T pcs free fp σ s) := by
     intro s hs ha
-    obtain ⟨hex, hall⟩ := hrun s hs
-    obtain ⟨q, hq, hr, hv⟩ := rowVal_of hex
     unfold xValsA
-    rw [ha, hv]
-    exact cmdFits_of_at (hall q hq hr)
-  refine ⟨fun s => length_rowVal _ _ _, key .rand trivial rfl, fun i hi h3 => ?_, fun z hz => ?_⟩
+    rw [ha]
+    exact hrun s hs
+  refine ⟨key .rand trivial rfl, fun i hi h3 => ?_, fun z hz => ?_⟩
   · have hi' : i < 72 := hi
     exact key (.chain i) ⟨hi', h3⟩ (xArmA_eq hd hT σ (by omega))
   · have hz' : z < 32 := hz

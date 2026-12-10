@@ -18,11 +18,11 @@ meta import LeanVM.Guest.B1.Sig.XmssLinks
 open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 run_meta do
-  -- the segment's function and the reference's, as `xmss_map%` builds them
+  -- the segment's map, as `xmss_map% 8 250` builds it (`xMap`, `XmssLinks.lean`'s `xFnOf`, `xFuncM`)
   let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop2».core
-  let ss := (f.body.drop xPP).take (xEndPos - xPP)
-  let fn : Fn := ⟨43, xPre, ss ++ [.ret []]⟩
-  let m := inferA fn ⟨xPreNames, xmssRef, []⟩
+  let ss := (f.body.drop 8).take (250 - 8)
+  let fn : Fn := ⟨43, [.n 13, .n 35, .n 36, .n 37, .n 38], ss ++ [.ret []]⟩
+  let m : Map XName := inferA fn ⟨xPreNames, xmssRef, []⟩
   let mut h : Std.HashMap (ℕ × ℕ × ℕ × ℕ) ℕ := {}
   let mut k := 0
   for e in m.ent do

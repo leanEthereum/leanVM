@@ -195,7 +195,7 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
   simp [l2ArgsR, mwList, length_fwList]
 
 @[simp] theorem length_l3ArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
-    (l3ArgsR T d L).length = 6 := by
+    (l3ArgsR T d L).length = 5 := by
   simp [l3ArgsR, mwList, length_fwList]
 
 /-- **The raw leanXMSS checks of `n` iterations of `main_loop2`**: each its frame (a key of `5`
@@ -349,7 +349,7 @@ theorem aggHints_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSm
   rw [aggHintsRC.price_eq]
   bound_by [hfr, hs, aggRounds_le]
   have hlen : (wordsFromR d L ((fwR d L fo (siteAt T.aggWords 0)).limb 0) 47).length = 47 := by
-    rw [wordsFromR_eq d L [], LeanVM.Guest.Fast.wordsFrom_eq]; simp
+    rw [wordsFromR_eq d L, LeanVM.Guest.Fast.wordsFrom_eq]; simp
   rw [hlen]
   link_norm
   omega

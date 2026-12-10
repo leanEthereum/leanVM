@@ -143,13 +143,14 @@ noncomputable abbrev dlFallback : K → Option ℕ :=
 pc tables, the entry map. -/
 noncomputable def replayDict (t : Execution guestProgram) : Dict :=
   replayR dlFallback guestProgram t.memory Fast.genPows t.stepCount
-    (tablesR (fileRows Dict.empty t.keccakRows) t.logMemorySize guestProgram) Registers.initial
+    (tablesR (fileRows Dict.empty t.keccakFree) t.logMemorySize guestProgram) Registers.initial
 
-theorem fresh_fileRows_lanes (R : KeccakRows) : Fresh (fileRows Dict.empty R) tagLanes := fun k ↦
+theorem fresh_fileRows_lanes (R : List (Registers K × Vector UInt8 18)) :
+    Fresh (fileRows Dict.empty R) tagLanes := fun k ↦
   (get_fileRows_of_ne (by decide) (by decide) k _ _).trans (fresh_empty tagLanes k)
 
-theorem fresh_fileRows_entries (R : KeccakRows) : Fresh (fileRows Dict.empty R) tagEntries :=
-  fun k ↦ (get_fileRows_of_ne (by decide) (by decide) k _ _).trans (fresh_empty tagEntries k)
+theorem fresh_fileRows_entries (R : List (Registers K × Vector UInt8 18)) :
+    Fresh (fileRows Dict.empty R) tagEntries := fun k ↦ (get_fileRows_of_ne (by decide) (by decide) k _ _).trans (fresh_empty tagEntries k)
 
 /-- The tables the replay starts from hold its invariant. -/
 theorem replayOK_tablesR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries) {κ : ℕ}
@@ -177,8 +178,8 @@ theorem powsOK_replayDict (hv : ValidExecution guestProgram input t) :
   have hN : 2 ^ max t.logMemorySize guestProgram.logSize ≤ 2 ^ 64 - 1 :=
     (Nat.pow_le_pow_right (by omega) (show max t.logMemorySize guestProgram.logSize ≤ 63 by
       rw [guest_logSize]; omega)).trans (by norm_num)
-  obtain ⟨h0, hc0, -⟩ := tablesR_ok (fresh_fileRows_lanes t.keccakRows)
-    (fresh_fileRows_entries t.keccakRows) hN
+  obtain ⟨h0, hc0, -⟩ := tablesR_ok (fresh_fileRows_lanes t.keccakFree)
+    (fresh_fileRows_entries t.keccakFree) hN
   have := (tables_replayR dlFallback guestProgram t.memory Fast.genPows t.stepCount
     Registers.initial h0 hc0).1
   rwa [guest_logSize] at this
@@ -186,8 +187,8 @@ theorem powsOK_replayDict (hv : ValidExecution guestProgram input t) :
 theorem replayOK_replayDict (hv : ValidExecution guestProgram input t) :
     ReplayOK (replayDict t) := by
   have hκ := logMemorySize_le hv
-  exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (fresh_fileRows_lanes t.keccakRows)
-    (fresh_fileRows_entries t.keccakRows) (by rw [guest_logSize]; omega))
+  exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (fresh_fileRows_lanes t.keccakFree)
+    (fresh_fileRows_entries t.keccakFree) (by rw [guest_logSize]; omega))
 
 /-- **The reads on the replay's dictionary**: a word `1074`, a logarithm `306` and the
 fallback's price, the rows' packed values below `2^152`. -/
@@ -197,19 +198,19 @@ theorem readOK_replayDict (hv : ValidExecution guestProgram input t) {pdl₀ : K
     have h := replayOK_replayDict hv
     have hκ := logMemorySize_le hv
     ⟨wordRC_le h.lanes (by omega) L, dlRC_le h.lanes dlFallback hdl, h.2.2, h.lanes,
-      rows_replay_lt dlFallback guestProgram t.memory Fast.genPows t.stepCount t.keccakRows
+      rows_replay_lt dlFallback guestProgram t.memory Fast.genPows t.stepCount t.keccakFree
         Registers.initial⟩
 
 /-- `main`'s counts off the replay's dictionary are `main`'s. -/
 theorem gLogR_replayDict (hv : ValidExecution guestProgram input t) (k : ℕ) :
     gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory k) =
-      B1.Main.gLog (End.mainValWith (Check.rdG t.memory t.keccakRows) (.n k)) :=
+      B1.Main.gLog (End.mainValWith (t.memory.read) (.n k)) :=
   gLogR_mw (powsOK_replayDict hv) (by
       have := logMemorySize_le hv
       have : 2 ^ max t.logMemorySize 19 ≤ 2 ^ 63 := Nat.pow_le_pow_right (by omega) (by omega)
       omega)
     (Nat.pow_le_pow_right (by omega) (le_max_left _ _)) Fast.discreteLog_discreteLogSpec
-    t.memory t.keccakRows k
+    t.memory k
 
 /-- A word at cell `c` from `main`'s word `k`, its count off the replay's dictionary, is the
 memory's. -/
@@ -217,14 +218,14 @@ theorem gLogR_cell_replayDict (hv : ValidExecution guestProgram input t) (k c : 
     gLogR (replayDict t) dlFallback
         (wordR (replayDict t) t.memory
           ((mw cellTabs (replayDict t) t.memory k).limb 0 * addressOfIndex c)) =
-      B1.Main.gLog (B1.Digest.memAt (Check.rdG t.memory t.keccakRows)
-        (End.mainValWith (Check.rdG t.memory t.keccakRows) (.n k)) c) :=
+      B1.Main.gLog (B1.Digest.memAt (t.memory.read)
+        (End.mainValWith (t.memory.read) (.n k)) c) :=
   gLogR_cell (powsOK_replayDict hv) (by
       have := logMemorySize_le hv
       have : 2 ^ max t.logMemorySize 19 ≤ 2 ^ 63 := Nat.pow_le_pow_right (by omega) (by omega)
       omega)
     (Nat.pow_le_pow_right (by omega) (le_max_left _ _)) Fast.discreteLog_discreteLogSpec
-    t.memory t.keccakRows k c
+    t.memory k c
 
 /-! ## The children's claims -/
 
@@ -383,8 +384,8 @@ theorem kidFit_replayDict (hD : End.DecoderObligations P) (hv : ValidExecution g
     {c : ℕ} (hc : c < gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) :
     KidFit (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
       (frR (replayDict t) (fn_idx% verify_sub) (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
-  obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_fileRows_lanes t.keccakRows)
-    (fresh_fileRows_entries t.keccakRows) Fast.discreteLog_discreteLogSpec hD hv hc
+  obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_fileRows_lanes t.keccakFree)
+    (fresh_fileRows_entries t.keccakFree) Fast.discreteLog_discreteLogSpec hD hv hc
   exact ⟨h1, h2, h3⟩
 
 /-- **The readers' prices on a valid execution**, the decoder's obligations holding at the

@@ -11,9 +11,9 @@ outside one) is where the verified emitter's transcription (`scripts/emit/emit.p
 `0` where no row runs:
 * leanXMSS (`main_loop2`; `Fast.xPcIdx`): `lx_rand` at `0`, `lx_sib` value `z` arm `k` at `xmssSibBase + xmssArms z + k`,
   `wots_chain` value `i` at `xmssChainBase + xmssArms i + k`;
-* leanSPHINCS (`Fast.spPcIdx`): `main_loop3`'s `sp_fors` values, a tree from each `start` row (its secret, then its
-  siblings), then the top siblings (`sp_sib`); `sp_layer`'s counter (`sp_ctr`), siblings (`sp_sib`) and chains
-  (`wots_chain`).
+* leanSPHINCS (`Fast.spPcIdx`): `main_loop3`'s randomizer (`sp_rand`) at `0`, its `sp_fors` values, a tree from each
+  `start` row (its secret, then its siblings), then the paths' siblings (`sp_sib`, the three layers' in turn);
+  `sp_layer`'s counter (`sp_ctr`) and chains (`wots_chain`).
 The layout's constants are written too; `Fast/DecoderPcs.lean` proves the decoders' index functions are this layout.
 Each table's paths are written with it, entry by entry: the `KECCAK` atom `(f, t, a, i)` (`Located.AtomPath` in compiled
 function `f`) whose instruction the entry is, `none` where no row runs.
@@ -78,9 +78,9 @@ class Rec(E.Emitter):
         st.fas, st.fas_out = outer
         self.at.pop()
 
-    def emit_keccak(self, msgs, tok, outs, imm, f, st):
+    def emit_keccak(self, ins, outs, imm, f, st):
         pc, n = st.pc, len(st.out)
-        super().emit_keccak(msgs, tok, outs, imm, f, st)
+        super().emit_keccak(ins, outs, imm, f, st)
         path, j = self.at[-1]
         assert len(st.out) == n + 1 and st.out[-1][0] == 'keccak', ('no KECCAK emitted', path, j)
         self.pcs[path + ((j, None),)] = (pc, st.out[-1])
@@ -118,8 +118,8 @@ def values(body, path=()):
                 if t[0] == 'a' and t[1][0] == 'hint' and t[1][1][0] == 'keccakFree':
                     break
                 if t[0] == 'a' and t[1][0] == 'keccak':
-                    if t[1][5].free:
-                        k = (path + ((j, None),), t[1][5])
+                    if t[1][4].free:
+                        k = (path + ((j, None),), t[1][4])
                     break
                 if t[0] != 'a':
                     break
@@ -220,6 +220,7 @@ def xmss(prog):
 def sphincs(prog):
     vm, cm, am = positions(prog, 'main_loop3')
     vl, cl, al = positions(prog, 'sp_layer')
+    assert cm.get('sp_rand') == 1 and only(am, 'sp_rand') == 1, 'leanSPHINCS: one randomizer row'
     fors = [v for v in vm if v[0] == 'sp_fors']
     nf = cm.get('sp_fors', 0)
     # a tree's values: its secret, the `start` row's, then its siblings'
@@ -229,27 +230,33 @@ def sphincs(prog):
     per = starts[1] - starts[0] if len(starts) > 1 else nf
     assert starts == list(range(0, nf, per)), 'leanSPHINCS: the trees pop as many values'
     trees, height, fa = len(starts), per - 1, only(am, 'sp_fors')
-    ta, tn = only(am, 'sp_sib'), cm.get('sp_sib', 0)
+    # the paths' siblings, layer l's level z + 1 the path's 5 l + z-th value (heights 5, 5, 18)
+    sa, sn = only(am, 'sp_sib'), cm.get('sp_sib', 0)
+    assert sa == 256 and sn == 28, 'leanSPHINCS: 28 path siblings, in windows of at most 256 arms'
     assert cl.get('sp_ctr') == 1 and only(al, 'sp_ctr') == 1, 'leanSPHINCS: one counter row a layer'
-    na, ca = only(al, 'sp_sib'), only(al, 'wots_chain')
-    base = fa * trees * (height + 1)
-    ctr, node = base + ta * tn, base + ta * tn + 1
-    chain = node + na * cl['sp_sib']
+    ca = only(al, 'wots_chain')
+    assert ca == 256, 'leanSPHINCS: a layer\'s digit groups have 256 arms'
+    base = 1 + fa * trees * (height + 1)
+    ctr = base + sa * sn
+    chain = ctr + 1
     T = Table('leanSPHINCS')
-    for st, n, k, f, pc, q in fors:
-        ch, r = divmod(n, per)
-        T.put(fa * ch + k if r == 0 else fa * (trees + height * ch + r - 1) + k, pc, q)
     for st, n, k, f, pc, q in vm:
-        if st == 'sp_sib':
-            T.put(base + ta * n + k, pc, q)
-        elif st != 'sp_fors':
+        if st == 'sp_rand':
+            assert f is not None and f.dig, 'leanSPHINCS: the randomizer is the digest row'
+            T.put(0, pc, q)
+        elif st == 'sp_fors':
+            ch, r = divmod(n, per)
+            T.put(1 + fa * ch + k if r == 0 else 1 + fa * (trees + height * ch + r - 1) + k, pc, q)
+        elif st == 'sp_sib':
+            T.put(base + sa * n + k, pc, q)
+        else:
             raise SystemExit(f'decoder-pcs: leanSPHINCS: unknown stream {st} in main_loop3')
     for st, n, k, f, pc, q in vl:
         if st == 'sp_ctr':
+            assert f is not None and f.enc, 'leanSPHINCS: the counter is the encoding row'
             T.put(ctr, pc, q)
-        elif st == 'sp_sib':
-            T.put(node + na * n + k, pc, q)
         elif st == 'wots_chain':
+            assert f is None or f.start, 'leanSPHINCS: a chain value starts its chain'
             T.put(chain + ca * n + k, pc, q)
         else:
             raise SystemExit(f'decoder-pcs: leanSPHINCS: unknown stream {st} in sp_layer')
@@ -257,11 +264,9 @@ def sphincs(prog):
     consts = [('spForsArms', fa, 'The arms of a FORS window.'),
               ('spForsTrees', trees, 'The FORS trees.'),
               ('spForsHeight', height, 'A FORS tree\'s height.'),
-              ('spTopArms', ta, 'The arms of the top layer\'s last window.'),
-              ('spBase', base, 'The first entry past the FORS trees\': the top siblings\'.'),
+              ('spSibArms', sa, 'The arms of a path\'s window, at most.'),
+              ('spSibBase', base, 'The first entry past the FORS trees\': the paths\' siblings\'.'),
               ('spCtrIdx', ctr, 'The counter\'s entry.'),
-              ('spNodeArms', na, 'The arms of a layer\'s window.'),
-              ('spNodeBase', node, 'A layer\'s first sibling\'s entry.'),
               ('spChainArms', ca, 'The arms of a layer\'s digit group.'),
               ('spChainBase', chain, 'A layer\'s first chain\'s entry.')]
     return T.array(size), consts
