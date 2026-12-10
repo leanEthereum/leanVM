@@ -19,18 +19,14 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 
 def offset_form(line):
     """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
-    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ...; a `KECCAK` as `.keccak m0 … m5 run b8 cap out imm f`,
-    `f` the flags set, comma-separated, as the exporter names them (`odd`, `shift=s`, ...; `-` for none)."""
+    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ...; a `KECCAK` as `.keccak m0 … m5 run b8 cap out lo f`,
+    `f` the flags set, comma-separated, as the exporter names them (`odd`, `place=c`, ...; `-` for none)."""
     m = re.fullmatch(r"LeanIsaInstruction\.keccak #v\[a (\d+), a (\d+), a (\d+), a (\d+), a (\d+), a (\d+)\] "
-                     r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(kw (\d+)\) "
+                     r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) "
                      r"\(KeccakFlags\.ofBits \{ ?(.*?) ?\}\)", line)
     if m:
         g = m.groups()
-        flags = []
-        for f in filter(None, (x.strip() for x in g[11].split(","))):
-            k, v = (x.strip() for x in f.split(":="))
-            flags.append(k if v == "true" else f"{k}={v.removeprefix('some ')}")
-        return " ".join([".keccak", *g[:11], ",".join(flags) or "-"])
+        return " ".join([".keccak", *g[:11], g[11].replace(" ", "") or "-"])
     line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode)\.", ".", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
@@ -100,17 +96,23 @@ def render(op):
     if k == ".jump":
         return f"JUMP   if fp[{t[1]}]≠0: pc=fp[{t[2]}], fp=fp[{t[3]}]"
     if k == ".keccak":
-        m, run, b8, cap, out, imm = t[1:7], t[7], t[8], t[9], t[10], int(t[11])
-        set_ = {} if t[12] == "-" else dict((f.split("=") + ["true"])[:2] for f in t[12].split(","))
-        b = lambda key: "true" if key in set_ else "false"
-        o = lambda key: f"Some({set_[key]})" if key in set_ else "None"
-        flags = (f"KeccakFlags {{ in_odd: {b('odd')}, w0: {b('w0')}, w1: {b('w1')}, trunc: {b('trunc')}, "
-                 f"st: {b('st')}, out_odd: {b('outOdd')}, kp: {b('kp')}, start: {b('start')}, chain: {b('chain')}, "
-                 f"node_l: {b('nodeL')}, node_r: {b('nodeR')}, shift: {o('shift')}, dig: {b('dig')}, "
-                 f"sw: {o('sw')}, enc: {b('enc')} }}")
-        written = 13 if "st" in set_ else 1 + ("w1" in set_)
+        m = t[1:7]
+        run, b8, cap, out, lo = t[7:12]
+        fields = {}
+        for assignment in ([] if t[12] == "-" else t[12].split(",")):
+            key, value = assignment.split(":=")
+            if key in fields or key not in {"odd", "outOdd", "outTwo", "outAll", "be", "place", "split", "imm"}:
+                raise ValueError(f"unexpected KECCAK flag {assignment}")
+            fields[key] = value
+        b = lambda key: fields.get(key, "false")
+        place = f"Some({2 * int(fields['place'].removeprefix('some'))})" if "place" in fields else "None"
+        split = f"Some({fields['split'].removeprefix('some.at')})" if "split" in fields else "None"
+        flags = (f"KeccakFlags {{ in_odd: {b('odd')}, out_odd: {b('outOdd')}, out_two: {b('outTwo')}, "
+                 f"out_all: {b('outAll')}, be: {b('be')}, place: {place}, split: {split}, "
+                 f"imm: {fields.get('imm', '0')} }}")
+        written = 13 if b("outAll") == "true" else 1 + (b("outTwo") == "true")
         return (f"KECCAK fp[{out}..+{written}] = keccak_f({','.join(f'fp[{x}]' for x in m)}, run=fp[{run}..+2], "
-                f"b8=fp[{b8}], cap=fp[{cap}..+4], imm={hex(imm)}) {flags}")
+                f"b8=fp[{b8}], cap=fp[{cap}..+4], lo=fp[{lo}]) {flags}")
     raise ValueError(op)
 
 

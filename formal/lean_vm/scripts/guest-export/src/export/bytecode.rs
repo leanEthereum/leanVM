@@ -74,35 +74,30 @@ pub fn lean_op(op: &Op) -> String {
             b8,
             cap,
             out,
-            imm,
+            lo,
             flags,
         } => {
-            // The flags set, by their `KeccakFlagBits` names.
+            flags.word().expect("valid KECCAK flag word in the compiled guest");
             let bits = [
                 (flags.in_odd, "odd"),
-                (flags.w0, "w0"),
-                (flags.w1, "w1"),
-                (flags.trunc, "trunc"),
-                (flags.st, "st"),
                 (flags.out_odd, "outOdd"),
-                (flags.kp, "kp"),
-                (flags.start, "start"),
-                (flags.chain, "chain"),
-                (flags.node_l, "nodeL"),
-                (flags.node_r, "nodeR"),
-                (flags.dig, "dig"),
-                (flags.enc, "enc"),
+                (flags.out_two, "outTwo"),
+                (flags.out_all, "outAll"),
+                (flags.be, "be"),
             ];
             let mut fields: Vec<String> =
                 bits.iter().filter(|(b, _)| *b).map(|(_, n)| format!("{n} := true")).collect();
-            if let Some(s) = flags.shift {
-                fields.push(format!("shift := some {s}"));
+            if let Some(byte) = flags.place {
+                fields.push(format!("place := some {}", byte / 2));
             }
-            if let Some(c) = flags.sw {
-                fields.push(format!("sw := some {c}"));
+            if let Some(byte) = flags.split {
+                fields.push(format!("split := some .at{byte}"));
+            }
+            if flags.imm != 0 {
+                fields.push(format!("imm := {}", flags.imm));
             }
             format!(
-                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}, a {m4}, a {m5}] (a {run}) (a {b8}) (a {cap}) (a {out}) (kw {imm}) (KeccakFlags.ofBits {{ {} }})",
+                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}, a {m4}, a {m5}] (a {run}) (a {b8}) (a {cap}) (a {out}) (a {lo}) (KeccakFlags.ofBits {{ {} }})",
                 fields.join(", ")
             )
         }
