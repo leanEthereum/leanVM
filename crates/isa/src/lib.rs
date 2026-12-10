@@ -135,8 +135,8 @@ pub struct KeccakFlags {
     pub place: Option<u8>,
     /// A split at byte `p` of the input, 58 or 76 (`verifier::layout::KECCAK_SPLITS`).
     pub split: Option<u8>,
-    /// The immediate, below `2^40`, added to the address cell's (message cell 2's) high limb: the flag word's bits from
-    /// `verifier::layout::KECCAK_IMM_SHIFT` on.
+    /// The immediate, below `2^40` and zero unless `be`, added to the address cell's (message cell 2's) high limb: the
+    /// flag word's bits from `verifier::layout::KECCAK_IMM_SHIFT` on.
     pub imm: u64,
 }
 

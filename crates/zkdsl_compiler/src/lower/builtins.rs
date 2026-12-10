@@ -71,9 +71,9 @@ impl FnLower<'_> {
     /// the stack run the flags write (`KeccakFlags::written`: 13, 2 or 1 cells); `cap` the four capacity cells, a run
     /// (the shared zero run by default); `lo` the split cell's low part, one cell (the shared zero cell by default).
     /// The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `out_two`, `out_all`, `be` (0 or
-    /// 1), `place=o` (an even byte offset below 16) and `split=p` (58 or 76), and `imm=`, a compile-time element of K
-    /// below `2^40` in the field's arithmetic, added to cell 2's high limb; they must form a bytecode word the verifier
-    /// accepts.
+    /// 1), `place=o` (an even byte offset below 16) and `split=p` (58 or 76), and `imm=` (with `be`), a compile-time
+    /// element of K below `2^40` in the field's arithmetic, added to cell 2's high limb; they must form a bytecode word
+    /// the verifier accepts.
     fn lower_keccak_row(&mut self, args: &[Expr]) {
         const BITS: [&str; 5] = ["odd", "out_odd", "out_two", "out_all", "be"];
         let allowed: Vec<&str> = ["cap", "lo", "place", "split", "imm"].into_iter().chain(BITS).collect();

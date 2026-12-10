@@ -292,8 +292,8 @@ def keccak_row(
       is read with its bytes below `p` zero, and `lo` holds them in its low
       limb, its other bytes zero.
     - `be` (with `odd`): cell 2's two limbs are lanes 3 and 4 byte-reversed.
-    - `imm=`: a compile-time element of K below 2^40, added to cell 2's high
-      limb (after which `be` reverses it).
+    - `imm=` (with `be`): a compile-time element of K below 2^40, added to
+      cell 2's high limb (after which `be` reverses it).
     - `out` is a stack run of the cells written: the output state's first cell,
       its first two under `out_two`, all thirteen under `out_all`, in the
       layout `out_odd` names.

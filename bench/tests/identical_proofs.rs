@@ -221,11 +221,12 @@ struct Case {
     out: [Option<(u64, u64)>; 13],
 }
 
-/// A random row of `fl` with a random immediate, from the row model. A placed write's cells hold random bytes around
-/// the value.
+/// A random row of `fl`, with a random immediate under `be`, from the row model. A placed write's cells hold random
+/// bytes around the value.
 fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
+    let imm = rng.next() >> verifier::layout::KECCAK_IMM_SHIFT;
     let fl = KeccakFlags {
-        imm: rng.next() >> verifier::layout::KECCAK_IMM_SHIFT,
+        imm: if fl.be { imm } else { 0 },
         ..fl
     };
     let model = Flags::of(fl.word().expect("a valid flag word"));

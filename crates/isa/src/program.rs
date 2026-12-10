@@ -160,6 +160,7 @@ mod tests {
         assert_eq!(KeccakFlags { split: Some(62), ..odd }.word(), None);
         assert_eq!(KeccakFlags { imm: 3, ..be }.word(), Some(0x11 | 3 << 24));
         assert_eq!(KeccakFlags { imm: 1 << 40, ..be }.word(), None);
+        assert_eq!(KeccakFlags { imm: 3, ..odd }.word(), None);
         assert_eq!(
             KeccakFlags {
                 split: Some(58),

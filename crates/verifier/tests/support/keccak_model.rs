@@ -87,6 +87,7 @@ impl Flags {
             && splits <= 1
             && (splits == 0 || x.odd)
             && (!x.be || x.odd)
+            && (x.imm == 0 || x.be)
     }
 
     /// The split cell and the bytes of its low limb below the split point, if any: odd cell `c` holds bytes `16c - 8`

@@ -355,7 +355,7 @@ fn jump_constraints(columns: &[E]) -> Vec<E> {
 /// The lanes each of a state's thirteen cells holds, `(lo, hi)`, `None` marking a limb that holds no lane: the rate in
 /// the even layout or the odd one, then the capacity, lanes 17..25 two to a cell. The even layout is lanes 0..16 two to
 /// a cell then lane 16 in a low limb, the odd one lane 0 in a high limb then lanes 1..17 two to a cell. A `KECCAK`
-/// reads its message cells and its capacity cells as such a state's, and writes one under `st`.
+/// reads its message cells and its capacity cells as such a state's, and writes one under `out_all`.
 pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KECCAK_STATE_CELLS] {
     let mut lanes = [(None, None); KECCAK_STATE_CELLS];
     let mut cell = 0;
@@ -908,8 +908,8 @@ mod tests {
             .collect()
     }
 
-    /// `keccak_flags_are_valid` is the description's rule on every word below `2^24`, and an immediate above changes
-    /// nothing.
+    /// `keccak_flags_are_valid` is the description's rule on every word below `2^24`, and on words with an immediate,
+    /// valid only under `be`.
     #[test]
     fn keccak_flag_validity_is_the_models() {
         for word in 0..1u64 << KECCAK_IMM_SHIFT {
@@ -920,10 +920,18 @@ mod tests {
             );
         }
         for imm in [1u64, 1 << 20, (1 << 40) - 1] {
-            for word in [0, 1 << KECCAK_FLAG_BE | 1, 1 << KECCAK_FLAG_BE] {
+            for word in [0, 1, 1 << KECCAK_FLAG_BE | 1, 1 << KECCAK_FLAG_BE] {
                 let with = word | imm << KECCAK_IMM_SHIFT;
-                assert_eq!(crate::keccak_flags_are_valid(with), crate::keccak_flags_are_valid(word));
+                assert_eq!(
+                    crate::keccak_flags_are_valid(with),
+                    Flags::valid(with),
+                    "word {with:#x}"
+                );
             }
+            assert!(crate::keccak_flags_are_valid(
+                1 << KECCAK_FLAG_BE | 1 | imm << KECCAK_IMM_SHIFT
+            ));
+            assert!(!crate::keccak_flags_are_valid(1 | imm << KECCAK_IMM_SHIFT));
         }
     }
 
@@ -1036,7 +1044,12 @@ mod tests {
         let key = |x: &(E, [E; 2])| (x.0.c0, x.0.c1);
         for word in valid_words() {
             for _ in 0..4 {
-                let word = word | rng.next() >> KECCAK_IMM_SHIFT << KECCAK_IMM_SHIFT;
+                let imm = if Flags::of(word).be {
+                    rng.next() >> KECCAK_IMM_SHIFT
+                } else {
+                    0
+                };
+                let word = word | imm << KECCAK_IMM_SHIFT;
                 let mut row = row(&mut rng, word, &t.columns);
                 let mut got = accesses(t, &row.cols);
                 got.sort_by_key(key);
