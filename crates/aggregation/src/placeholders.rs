@@ -228,11 +228,6 @@ fn constants(ph: &mut Placeholders) {
     // into its two K limbs.
     let y_tower = F128::new(0, 1);
     let shape = KECCAK_MIN_SHAPE;
-    // The column evaluations the prover sends, table by table: each one's local column.
-    let sent: Vec<Vec<usize>> = (0..N_TABLES)
-        .map(|t| (0..TABLE_WIDTHS[t]).filter(|&local| layout::sent(t, local)).collect())
-        .collect();
-    let n_sent: Vec<usize> = sent.iter().map(Vec::len).collect();
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
@@ -253,21 +248,10 @@ fn constants(ph: &mut Placeholders) {
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
         ("ETA_FORM_BASE", &xi_form_base()),
         ("N_ETA_POWS", &n_xi_powers()),
-        ("N_TABLE_EVALS", &n_sent),
-        ("EVAL_COL", &sent.concat()),
-        // KECCAK's identities: a fresh row's capacity lanes are zero, a continued one's the previous row's, and a
-        // left node's lane 7 carries the previous row's piece.
-        ("KECCAK_INW_COL", &layout::KECCAK_INW),
-        ("KECCAK_FLAG_CONT_EVEN", &layout::KECCAK_FLAG_CONT_EVEN),
-        ("KECCAK_FLAG_CONT_ODD", &layout::KECCAK_FLAG_CONT_ODD),
-        ("KECCAK_FLAG_NODE_L", &layout::KECCAK_FLAG_NODE_L),
-        ("KECCAK_IW_LO16_7", &keccak::IW_LO16_7),
-        ("KECCAK_IN_COL", &layout::KECCAK_IN),
-        ("KECCAK_PREV_COL", &layout::KECCAK_PREV),
-        ("KECCAK_IDX_COL", &layout::KECCAK_IDX),
-        ("KECCAK_RATE_LANES", &layout::RATE_LANES),
-        ("TABLE_COL_BASE", &xi_offsets(n_sent.iter().copied())),
-        ("N_COL_EVALS", &n_sent.iter().sum::<usize>()),
+        // The column evaluations the prover sends: every column of every table.
+        ("TABLE_WIDTHS", &TABLE_WIDTHS),
+        ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
+        ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
         ("TABLE_COLS_CAP", &(TABLE_WIDTHS.iter().max().unwrap() + 1)),
         // The grinds: the bus's by the push depth, a sumcheck round of degree `d`, eq factor included, then each
         // other challenge the guest grinds for.
@@ -307,11 +291,8 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
         ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),
         ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
-        ("KECCAK_PREV_WORDS", &keccak::PREV_WORDS),
-        ("KECCAK_N_PREV", &keccak::PREV_WORDS.len()),
-        ("SHIFT_WORD_BITS", &verifier::SHIFT_WORD_BITS),
-        ("SHIFT_INPUT_BASE", &verifier::SHIFT_INPUT_BASE),
-        ("SHIFT_PREV_BASE", &verifier::SHIFT_PREV_BASE),
+        ("KECCAK_WORD_BITS", &verifier::KECCAK_WORD_BITS),
+        ("KECCAK_INPUT_BASE", &verifier::KECCAK_INPUT_BASE),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
@@ -480,7 +461,7 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             ClaimSite::TableColumn { column, table } => match keccak_value(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
                 Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                // An output, previous or input word: the verifier evaluates the index, which is not sent.
+                // An output or input word: the Keccak reduction takes its claim.
                 Some(KeccakLane::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
@@ -503,17 +484,15 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .iter()
             .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
-    // The output words' claims, the previous row's words', then the input words', consecutive in the pool (the index
-    // between them is not sent): the shift sumcheck's claims.
+    // The output words' claims, then the input words', consecutive in the pool: the Keccak reduction's claims.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output words' claims");
-    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT - 1;
+    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT;
     const {
         assert!(
-            layout::KECCAK_PREV == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
-                && layout::KECCAK_IDX + 1 == layout::KECCAK_INW
+            layout::KECCAK_INW == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
                 && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_CNT
         )
     };
