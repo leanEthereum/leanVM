@@ -55,6 +55,7 @@
 /formal/elf/Elf/Arm/Basic.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/BinaryBridge.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/ByteMachine.lean @codygunton @dhsorens
+/formal/elf/Elf/Arm/Loader.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Data.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Host.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Restrict.lean @codygunton @dhsorens

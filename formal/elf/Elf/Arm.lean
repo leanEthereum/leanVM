@@ -18,6 +18,9 @@ public import Elf.Arm.ByteMachine.Match
 public import Elf.Arm.ByteMachine.Sim
 public import Elf.Arm.ByteMachine.Loaded
 public import Elf.Arm.ByteMachine.Axioms
+public import Elf.Arm.Loader
+public import Elf.Arm.Loader.File
+public import Elf.Arm.Loader.Axioms
 public import Elf.Arm.Sym
 public import RustcIngest.Arm
 
