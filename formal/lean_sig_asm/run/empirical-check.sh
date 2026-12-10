@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings:
+# End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings, and
+# of Kraken's semantics on the native leanXMSS verifier (steps 4 and 5):
 #   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)`
 #      on `known_answer.hex` and `known_answer_rejects.hex` of `crates/lean_sphincs`.
 #   2. Live GDB runtime snapshot capture (ASLR load bias, post-dlopen GOT slots, real stack/heap pointers,
@@ -8,9 +9,13 @@
 #      and adversarial edge layouts (aliased inputs, exact `2^64` boundaries, unaligned x86-64 stack).
 #   3. AArch64 linked ELF (`--no-relax`) Lean kernel verification with real valid signature + edge layouts.
 #   4. Full-instruction physical x86-64 CPU vs Kraken `step1` differential verification (valid + tampered +
-#      dual undefined-flag seeds), each held to its committed list of unexecuted sites (`sites/`).
+#      dual undefined-flag seeds), each held to its committed list of unexecuted sites (`sites/`), on
+#      `sphincs_verify` and, with `--scheme xmss`, on `xmss_verify` (both in `liblean_pq_native.so`).
 #   5. AArch64 Kraken `step1` against the Unicorn emulator in lockstep (`lockstep-arm.sh`), and concrete
-#      AArch64 Kraken `step1` execution across the known answer and the 21 rejected cases.
+#      AArch64 Kraken `step1` execution across the known answer and the 21 rejected cases; then the same
+#      two with `--scheme xmss`: the lockstep on `xmss_verify`, and the execution across leanXMSS's known
+#      answer and its 22 rejected cases, on a static ELF of `xmss_verify` whose layout
+#      `linked_layout.py --emit-layout-json` writes.
 #   6. The pure Lean linked-ELF checkers, the decoder fuzzers, the gate mutation tests, and Kraken's own
 #      test modules at the pin (`kraken-tests.sh`).
 #
@@ -49,7 +54,7 @@ llvm_objcopy="${LLVM_OBJCOPY:-$(command -v llvm-objcopy || echo "$rust_llvm_bin/
 llvm_strip="${LLVM_STRIP:-$(command -v llvm-strip || echo "$rust_llvm_bin/llvm-strip")}"
 
 echo "=== 1. Build Lean empirical executables ==="
-(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
+(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
 
 echo "=== 2. Lean end-to-end byte-decoder KAT evaluation ==="
 "$native/.lake/build/bin/check-sphincs-bytes-kat" "$crates"
@@ -260,6 +265,9 @@ echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken step1 differential c
 python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
 python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid.txt"
 python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 --unexecuted "$here/sites/x64-tamper-sig0.txt"
+python3 "$here/diff_kraken_cpu.py" --scheme xmss --undef-seed 0 --unexecuted "$here/sites/x64-valid-xmss.txt"
+python3 "$here/diff_kraken_cpu.py" --scheme xmss --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid-xmss.txt"
+python3 "$here/diff_kraken_cpu.py" --scheme xmss --tamper-offset 0 --unexecuted "$here/sites/x64-tamper-sig0-xmss.txt"
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
 python3 "$here/diff_callees_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-callees.txt"
@@ -284,9 +292,19 @@ digest2=$(PYTHONHASHSEED=2 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)
 [[ -n $digest1 && $digest1 == "$digest2" ]]
 bash "$here/test-gates-mutation.sh"
 
-echo "=== 8. AArch64 Kraken step1 against Unicorn, and across the known answer and the 21 rejected cases ==="
+echo "=== 8. AArch64 Kraken step1 against Unicorn, and across the known answers and the rejected cases (leanSPHINCS, leanXMSS) ==="
 bash "$here/lockstep-arm.sh"
 "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"
+bash "$here/lockstep-arm.sh" --scheme xmss
+# A static AArch64 ELF of `xmss_verify`, linked as `xmss-check.sh` links it, and its checked layout.
+clang --target=aarch64-unknown-linux-musl -c "$native/rustc/asm/signatures-aarch64.s" -o "$tmp/sig_xmss_arm.o"
+"$llvm_objcopy" --keep-global-symbol=xmss_verify --set-symbol-visibility=xmss_verify=hidden "$tmp/sig_xmss_arm.o"
+printf 'int xmss_verify(void*,void*,void*); int _start(void){return xmss_verify(0,0,0);}\n' \
+  | clang --target=aarch64-unknown-linux-musl -x c -c - -o "$tmp/main_xmss_arm.o"
+"$rust_lld" -flavor gnu --no-relax -o "$tmp/arm_xmss_test" "$tmp/main_xmss_arm.o" "$tmp/sig_xmss_arm.o"
+python3 "$here/linked_layout.py" --scheme xmss --arch aarch64 --elf "$tmp/arm_xmss_test" \
+  --emit-layout-json "$tmp/arm_xmss_layout.json"
+"$native/.lake/build/bin/run-elf-arm" --scheme xmss --layout "$tmp/arm_xmss_layout.json" --crates "$crates"
 
 echo "=== 9. Kraken's test modules at the pin ==="
 bash "$here/kraken-tests.sh"
