@@ -3,6 +3,8 @@ module
 public import XmssSecurity.EndRpm
 public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
+public import LeanXmss.PrunedCorrectness
+public import XmssSecurity.PrunedWitness
 public import XmssSecurity.SigningFailure.Adaptive
 public import Common.WithHash
 

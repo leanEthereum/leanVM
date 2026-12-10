@@ -37,7 +37,8 @@ private theorem digestBytes_inj {x y : Digest} (eq : littleEndianBytes 18 x = li
   exact (ofLittleEndianBytes_littleEndianBytes_digest x).symm.trans
     ((congrArg (ofLittleEndianBytes 18) eq).trans (ofLittleEndianBytes_littleEndianBytes_digest y))
 
-private theorem node_inj {x y u v : Digest} (eq : nodePayload x y = nodePayload u v) :
+/-- The packed child payload uniquely determines the left and right digest. -/
+theorem eq_children_of_nodePayload_eq {x y u v : Digest} (eq : nodePayload x y = nodePayload u v) :
     x = u ∧ y = v := by
   obtain ⟨left, right⟩ := List.append_inj eq
     ((length_littleEndianBytes 18 x).trans (length_littleEndianBytes 18 u).symm)
@@ -105,8 +106,8 @@ theorem path_witness (h : Hash) (p : PublicParameter) (k : LeafIndex) (s t : Nat
     · simp only [pathInput, thInput, hasherInput, List.append_cancel_left_eq] at eq
       have both : fold h p k s n v = fold h p k t n w ∧ s n = t n := by
         split at eq
-        · exact (node_inj eq).symm
-        · exact node_inj eq
+        · exact (eq_children_of_nodePayload_eq eq).symm
+        · exact eq_children_of_nodePayload_eq eq
       rcases ih both.1 with ⟨leaf,prev⟩ | ⟨l,lt,hit⟩
       · refine Or.inl ⟨leaf, fun l hl ↦ ?_⟩
         rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hl) with lt | rfl
