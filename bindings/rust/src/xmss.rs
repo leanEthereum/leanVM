@@ -24,10 +24,9 @@ use std::fmt;
 use std::ops::RangeInclusive;
 
 use lean_xmss::{
-    key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex,
-    LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature,
-    SecretKey as UpstreamSecretKey, LOG_LIFETIME as UPSTREAM_LOG_LIFETIME,
-    SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
+    LeanXmssPublicKey, LeanXmssSignature, SecretKey as UpstreamSecretKey,
+    LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};

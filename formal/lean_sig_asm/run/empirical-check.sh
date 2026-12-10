@@ -84,8 +84,12 @@ PY
       count=$((count + 1))
     fi
   done < "$log_file"
-  if [[ "$count" -lt 4 ]]; then
-    echo "ERROR: expected at least 4 #print axioms lines in $lean_file, got $count" >&2
+  # Every `#print axioms` of the witness (two per case: the primary case, and each edge layout
+  # with `--edge-layouts`) reports the three standard axioms.
+  local expected
+  expected=$(grep -c '^#print axioms' "$lean_file")
+  if [[ "$expected" -lt 2 || "$count" -ne "$expected" ]]; then
+    echo "ERROR: expected $expected (at least 2) #print axioms lines in $lean_file, got $count" >&2
     exit 1
   fi
 }
