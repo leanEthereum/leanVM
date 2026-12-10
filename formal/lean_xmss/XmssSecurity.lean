@@ -17,8 +17,9 @@ are not charged to `q`. Its proof passes through the random-oracle model at the 
 count (`leanXmss_rom_adversary_bound`, a step), then VCVio's game (`leanXmss_rpm_security_vcv`),
 which the statement's is once read in VCVio (`leanXmssStronglyUnforgeable_iff_vcv`).
 
-`packed_direct_bound` removes the signing-request cap and keeps both seed-guess terms at the
-adversary's actual budget. `packed_setup_bound` counts key generation together with direct queries.
+`packed_direct_bound_103` bounds the advantage with unrestricted signing requests and keeps the
+seed-guess terms at the actual query budget. For every positive budget, `packed_direct_bits_136`
+gives `q / 2^136`. `packed_setup_bound` counts key generation together with direct queries.
 `LeanXmss.Correctness.verify_of_sign` covers successful signatures for every permutation function.
 `LeanXmss.SigningFailure.pr_adaptive_sign_none_le` bounds signing failure after a randomized,
 adaptive choice of key, leaf and message on the shared permutation. -/
@@ -32,9 +33,8 @@ namespace XmssSecurity
 SHAKE256 two independent random oracles: an adversary making at most `q` calls of either hash of its
 own on every path (the signing oracle's, key generation's and the final verification's not counted)
 and at most `lifetime` signing requests forges with probability at most `(q + (2^32 - 1)) / 2^143`.
-The proof gives `2^31 + 140` in place of `2^32 - 1`: half of `2 · 103 + 72`, the verification's
-calls in each lane and lane 1's forgery probes, plus the guesses of the 256-bit secret key `S` and
-of `SK.prf`, each at most `2^31 + 1` units `2^-144` at an own count below `2^143`. -/
+The proof gives `2^31 + 104` in place of `2^32 - 1`: the hash-game bound contributes
+103, and the two secret-guess terms together contribute at most `2^31 + 1` units of `2^-143`. -/
 public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)
     (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
     (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :

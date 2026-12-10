@@ -87,11 +87,11 @@ private theorem bound_one {α : Type} (c : Rpm.Coins α) (event : α → Prop) :
 
 /-- Classical strong unforgeability for the packed byte interface. Only the adversary's
 own forward and inverse queries count towards `q`. Failed requests consume their leaf. -/
-theorem packed_direct_bound (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
+theorem packed_direct_bound_103 (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
     SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
     (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
     Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
-      ((q : Rat) + 139) / 2 ^ 143 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 175 := by
+      ((q : Rat) + 103) / 2 ^ 143 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 175 := by
   by_cases small : q < 2 ^ 143
   · obtain ⟨b, bd, br, wins⟩ := LeanXmss.RequestLimit.exists_capped a q hd
     apply wins.trans ((capped_terms q small b bd br).trans ?_)
@@ -118,6 +118,23 @@ theorem packed_direct_bound (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicK
     have h : (2 : Rat) ^ 143 ≤ q := by exact_mod_cast Nat.le_of_not_gt small
     have z : 0 ≤ (q : Rat) := by positivity
     linarith
+
+/-- The packed direct-query estimate with the 139-unit verifier allowance. -/
+theorem packed_direct_bound (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
+    SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
+    (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
+      ((q : Rat) + 139) / 2 ^ 143 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 175 := by
+  exact (packed_direct_bound_103 q a hd).trans (by linarith)
+
+/-- Every positive direct-query budget certifies 136 bits in direct-query counting. -/
+theorem packed_direct_bits_136 (q : Nat) (hq : 1 ≤ q) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
+    SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
+    (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤ (q : Rat) / 2 ^ 136 := by
+  apply (packed_direct_bound_103 q a hd).trans
+  have h : (1 : Rat) ≤ q := by exact_mod_cast hq
+  linarith
 
 /-- Every positive direct-query budget certifies 135 bits in direct-query counting. -/
 theorem packed_direct_bits (q : Nat) (hq : 1 ≤ q) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
@@ -146,6 +163,14 @@ theorem packed_setup_bound (q setup : Nat) (a : Rpm.SufCma.Adversary LeanXmss.Pu
   have hs : (2 : Rat) ^ 32 ≤ setup := by exact_mod_cast (show 2 ^ 32 ≤ setup by omega)
   push_cast
   linarith
+
+/-- info: 'XmssSecurity.packed_direct_bits_136' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms packed_direct_bits_136
+
+/-- info: 'XmssSecurity.packed_direct_bound_103' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms packed_direct_bound_103
 
 /-- info: 'XmssSecurity.packed_direct_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

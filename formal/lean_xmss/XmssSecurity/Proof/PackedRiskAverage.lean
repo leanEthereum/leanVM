@@ -35,13 +35,8 @@ private theorem client_calls (a : Adversary1) (pk : PublicKey) (q : Nat) (bound 
 
 private theorem twice {α : Type} (x : OracleComp TranscriptCalls α) (m : Nat)
     (h : QueryCostAtMost x fee m) : QueryCostAtMost x jointCalls (2*m) := by
-  induction x using OracleComp.inductionOn generalizing m with
-  | pure => exact isWeightBound_pure ..
-  | query_bind t k ih =>
-    obtain ⟨room,tail⟩ := (isWeightBound_query_bind_iff ..).mp h
-    have cap : jointCalls t ≤ 2 * fee t := by rcases t with (coin|y)|r <;> exact le_rfl
-    apply (isWeightBound_query_bind_iff ..).mpr
-    exact ⟨by omega,fun z => (ih z _ (tail z)).mono (by omega)⟩
+  apply (h.mul_weight 2).mono_weight
+  rintro ((coin | input) | request) <;> exact le_rfl
 
 /-- At fixed hidden chain values and supported setup, averaging the stopped forgery
 and the blind-probe charge over the randomizer table spends two units per call.
