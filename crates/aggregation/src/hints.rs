@@ -165,7 +165,8 @@ const _: () = assert!((PREFIX_LEN + SP_FORS_ROOTS) % 16 == 8);
 // `sp_layer`'s last block is odd, read in the even layout from the stream's last cell, then padding;
 // `verify_lean_sphincs` hashes the FORS key as three blocks over 18 root cells.
 const _: () = assert!(WOTS_BLOCKS >= 2);
-const _: () = assert!(SP_WOTS_BLOCKS % 2 == 0 && (17 * (SP_WOTS_BLOCKS - 1) + 1) / 2 - 3 == SP_WOTS_STREAM - 1);
+const _: () =
+    assert!(SP_WOTS_BLOCKS.is_multiple_of(2) && (17 * (SP_WOTS_BLOCKS - 1)).div_ceil(2) - 3 == SP_WOTS_STREAM - 1);
 const _: () = assert!(keccak256::permutations(PREFIX_LEN + SP_FORS_ROOTS) == 3 && SP_ROOTS == 18);
 
 /// The grid cells of a hash input `P | ADRSc | values`, padded ([`stream_cells`]). The prefix is in none of them.
