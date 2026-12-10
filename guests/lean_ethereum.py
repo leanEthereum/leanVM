@@ -679,10 +679,11 @@ def fs_grind_squeeze(sp, rate, k: Const, cursor, tabs, bits: Const):
 
 
 @inline
-def fs_perm_pending(cap, rec, at: Const):
-    # The permutation taking a full rate held in the record cells at..at+8.
+def fs_perm_pending(rec):
+    # The permutation of a PEND_SLOTS record: its sponge, then the full rate waiting.
+    sp = fs_load(rec, 0, 1)
     nxt = StackBuf(KECCAK_STATE)
-    keccak([rec[GEN ** at], rec[GEN ** (at + 1)]], [rec[GEN ** (at + 2)], rec[GEN ** (at + 3)]], nxt, tail=[rec[GEN ** (at + 4)], rec[GEN ** (at + 5)], rec[GEN ** (at + 6)], rec[GEN ** (at + 7)]], state=cap)
+    keccak([rec[GEN ** 1], rec[GEN ** 2]], [rec[GEN ** 3], rec[GEN ** 4]], nxt, tail=[rec[GEN ** 5], rec[GEN ** 6], rec[GEN ** 7], rec[GEN ** 8]], state=sp)
     return nxt
 
 
@@ -1164,8 +1165,7 @@ def batch_sumcheck(fs0, msgs, running, point, tabs, n_rounds: Const):
         g_zero = running + msg_g1
         c_one = g_zero + msg_g1 + msg_ginf
         running = (msg_ginf * rv + c_one) * rv + g_zero  # fold the degree-2 round at rv
-    fs_out = fs_ptr(sp)
-    return fs_out, running
+    return fs_ptr(sp), running
 
 
 # ==================================== Merkle paths ==================================
@@ -1246,8 +1246,7 @@ def opening_round(fs0, cursor, claim, tabs, alphas, coefs):
     coefs[GEN ** 1] = beta
     # u0 + alpha (u0 + claim) + alpha^2 w + beta c0 + alpha beta (c0 + c1)
     out = u0 + beta * c0 + alpha * (u0 + claim + alpha * w + beta * (c0 + c1))
-    fs_out = fs_ptr(sp)
-    return fs_out, cursor, out
+    return fs_ptr(sp), cursor, out
 
 
 def opening_message(fs0, cursor, out, n: Const, nonce: Const):
@@ -1274,8 +1273,7 @@ def opening_message(fs0, cursor, out, n: Const, nonce: Const):
         sp = fs_perm(sp, rate, 0)
     else:
         sp = fs_perm(sp, rate, (n + 3) % 4 + 1)
-    fs_out = fs_ptr(sp)
-    return sp[0], sp[1], fs_out, cursor
+    return sp[0], sp[1], fs_ptr(sp), cursor
 
 
 def squeeze_point_from(fs0, first, point, n: Const):
@@ -1303,8 +1301,7 @@ def opening_tail_round(fs0, cursor, claim, tabs):
     c0, cursor = fs_next(rate, 0, cursor)
     c2, cursor = fs_next(rate, 1, cursor)
     sp, r, cursor = fs_grind_squeeze(sp, rate, 2, cursor, tabs, ROUND2_GRIND_BITS)
-    fs_out = fs_ptr(sp)
-    return fs_out, cursor, c0 + r * (claim + (1 + r) * c2), r
+    return fs_ptr(sp), cursor, c0 + r * (claim + (1 + r) * c2), r
 
 
 @inline
@@ -2970,7 +2967,7 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
             claim_idx += 1
         # The table's AIR constraint at the final point (col_evals is indexed by
         # local column index; the formulas mirror tables.rs Table::constraint). Every
-        # value relation now rides the bus as a degree-2 coordinate, so only JUMP's
+        # value relation rides the bus as a degree-2 coordinate, so only JUMP's
         # is-nonzero indicator has identities of its own.
         constraint_eval = 0
         if t == TABLE_JUMP:
@@ -3053,8 +3050,7 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
     claim_idx += 1
     claim_pool[GEN ** claim_idx] = hi_0 + rm * (hi_0 + hi_1)
     claim_idx += 1
-    fs_out = fs_ptr(sp)
-    return fs_out, cursor, g_zc_n, bc_value, rm, col_eval_words
+    return fs_ptr(sp), cursor, g_zc_n, bc_value, rm, col_eval_words
 
 
 @inline
@@ -3415,8 +3411,7 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
             flipped += lanes[GEN ** KECCAK_PI[4 + 5 * y]] * slice_weight(slices, top, top1, (2 ** i + KECCAK_RHO[4 + 5 * y]) % 64)
         flips[GEN ** i] = flipped
     out[GEN ** KC_FLIPS] = flips
-    fs_out = fs_ptr(sp)
-    return fs_out, cursor
+    return fs_ptr(sp), cursor
 
 
 def keccak_plain_rounds(fs0, cursor, value, point, tabs, n: Const):
@@ -3430,8 +3425,7 @@ def keccak_plain_rounds(fs0, cursor, value, point, tabs, n: Const):
         c1 = value + c2
         point[GEN ** i] = challenge
         value = c0 + challenge * (c1 + challenge * c2)
-    fs_out = fs_ptr(sp)
-    return fs_out, cursor, value
+    return fs_ptr(sp), cursor, value
 
 
 def keccak_claims(fs0, words, weights):
@@ -3481,16 +3475,14 @@ def keccak_claims(fs0, words, weights):
                 part += low * words[GEN ** (KECCAK_OUT_WORDS + v)]
         if const(used == 1):
             in_value += quarters[q] * part
-    fs_out = fs_ptr(sp)
-    return fs_out, in_value, out_value
-
+    return fs_ptr(sp), in_value, out_value
 
 
 def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream):
     # KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down
     # to the committed states, every segment at once, then one opening of them. The last segment's output is the
     # permutation's: the table's claim on it at its point rho[..tau] (`keccak_claims`) weighs its words by `weights`'
-    # first KECCAK_OUT_WORDS, c, and sums to out_value, and the prover sends the committed outputs' part. Its claim on
+    # first KECCAK_OUT_WORDS, e, and sums to out_value, and the prover sends the committed outputs' part. Its claim on
     # the input words, weighed by e from KECCAK_OUT_WORDS on and summing to in_value at rho, is opened with them. The
     # opening leaves 64 slices of q_keccak, `slices`, at the point written to `z_vals`: the step, tau coordinates,
     # then the slot.
@@ -3519,9 +3511,9 @@ def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals,
     # The claim's point: rho's pack coordinates, then a fresh segment, which `rho` has room for.
     point = rho * GEN ** KECCAK_PACK_LOG
     # The segment, after its grind: the first claim is multilinear in it.
-    pending = StackBuf(8)
+    nonce_rate = StackBuf(8)
     segment = point * pack_g
-    sp, r, cursor = fs_grind_squeeze(sp, pending, 0, cursor, tabs, KECCAK_SEG_GRIND_BITS)
+    sp, r, cursor = fs_grind_squeeze(sp, nonce_rate, 0, cursor, tabs, KECCAK_SEG_GRIND_BITS)
     segment[GEN ** 0] = r
     for i in unroll(1, KECCAK_SEG_LOG):
         sp, r = squeeze(sp, no_rate, 0)
@@ -3531,7 +3523,7 @@ def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals,
     committed, cursor = fs_next(value_rate, 0, cursor)
     fs0 = fs_ptr(sp)
 
-    # The first claim combines the output words: instance weights eq(rho_low), position weights c on the word times
+    # The first claim combines the output words: instance weights eq(rho_low), position weights e on the word times
     # x^z on the bit.
     claims = HeapBuf((KECCAK_DEPTH + 1) * KC_SIZE)
     claims[GEN ** KC_KAPPA] = 1
@@ -3592,8 +3584,7 @@ def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals,
     last = claims * GEN ** (KECCAK_DEPTH * KC_SIZE)
     sp, gamma, cursor = fs_grind_squeeze(fs0, no_rate, 0, cursor, tabs, KECCAK_BETA_GRIND_BITS)
     value = last[GEN ** KC_VALUE] + gamma * (committed + gamma * in_value)
-    fs_out = fs_ptr(sp)
-    fs0, cursor, value = keccak_plain_rounds(fs_out, cursor, value, z_vals, tabs, KECCAK_PACK_LOG)
+    fs0, cursor, value = keccak_plain_rounds(fs_ptr(sp), cursor, value, z_vals, tabs, KECCAK_PACK_LOG)
     eq_low = 1 + rho[GEN ** 0] + z_vals[GEN ** 0]
     for i in unroll(1, KECCAK_PACK_LOG):
         eq_low *= 1 + rho[GEN ** i] + z_vals[GEN ** i]
@@ -3718,8 +3709,7 @@ def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals,
             run = prefix[KECCAK_IWIN_END[g] // 8] + prefix[KECCAK_IWIN_FROM[g] // 8]
         inputs += (coef * KECCAK_IWIN_SCALE[g]) * run
     assert on_inputs + opened[GEN ** OPEN_EQ_INST] * gamma * (total + gamma * inputs) == value
-    fs_out = fs_ptr(sp)
-    return fs_out, cursor
+    return fs_ptr(sp), cursor
 
 
 @inline
@@ -4088,8 +4078,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     sp, beta = squeeze(sp, no_rate, 0)
 
     # ---- ONE GKR grand product: every tree batched ----
-    fs_out = fs_ptr(sp)
-    fs0, cursor, gkr_leaves = verify_bus_gkr(fs_out, cursor, g_bus_mu, zeta, tabs, stream)
+    fs0, cursor, gkr_leaves = verify_bus_gkr(fs_ptr(sp), cursor, g_bus_mu, zeta, tabs, stream)
 
     # ---- the bus leaves, the table sumcheck, and the public-input claim ----
     chi = HeapBuf(SIZE_BITS)  # chi[i] = the challenge that bound variable i
@@ -5405,8 +5394,7 @@ def aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_s
         absorb[GEN ** (1 + j)] = rate[j]
     for xc in mul_range(1, n_children_g):
         row = absorb * xc ** PEND_SLOTS
-        row_cap = fs_load(row, 0, 1)
-        st = fs_perm_pending(row_cap, row, 1)
+        st = fs_perm_pending(row)
         rate = StackBuf(8)
         pi = xc * xc
         fresh = child_fresh * xc ** DEFER_SIZE
@@ -5439,8 +5427,7 @@ def aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_s
     # claim takes lam^(2i), its carried one lam^(2i+1). Fresh and carried share one
     # layout (point, then value), so the two differ only in which buffer they come
     # from. Each record holds the child's power of lam^2, then the running value.
-    absorbed_cap = fs_load(absorbed, 0, 1)
-    full = fs_perm_pending(absorbed_cap, absorbed, 1)
+    full = fs_perm_pending(absorbed)
     if const(BATCH_LAM_GRIND_BITS == 0):
         st = full
     else:
@@ -5463,8 +5450,7 @@ def aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_s
     bc_end = bc_chain * n_children_g ** PAIR_SLOTS
     bc_running = bc_end[GEN ** 1]
     bc_point = HeapBuf(BYTECODE_VARS)
-    fs_out = fs_ptr(st)
-    fs0, bc_running = batch_sumcheck(fs_out, bc_msgs * GEN ** BC_LAM_WORDS, bc_running, bc_point, tabs, BYTECODE_VARS)
+    fs0, bc_running = batch_sumcheck(fs_ptr(st), bc_msgs * GEN ** BC_LAM_WORDS, bc_running, bc_point, tabs, BYTECODE_VARS)
     bc_point1 = HeapBuf(BYTECODE_VARS)  # 1 + bc_point, so an eq factor is one XOR
     for k in unroll(0, BYTECODE_VARS):
         bc_point1[GEN ** k] = 1 + bc_point[GEN ** k]
