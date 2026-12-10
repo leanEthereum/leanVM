@@ -91,12 +91,16 @@ cargo build --release --quiet --manifest-path "$here/reference/Cargo.toml"
 "$here/reference/target/release/reference" "$out" "$fixtures"
 
 echo "assembling $asm"
-clang --target="$triple" -c -o "$out/vm.o" "$asm"
+asflags=()
+[[ $arch != x86 ]] || asflags+=(-Wa,-mrelax-relocations=no)
+clang --target="$triple" "${asflags[@]}" -c -o "$out/vm.o" "$asm"
 # Only the entry stays global.
 "$objcopy" --keep-global-symbol=leanvm_verify "$out/vm.o"
 
 echo "building the harness for $triple"
-rustc --edition 2024 -C opt-level=1 --target "$triple" -C linker=rust-lld -C "link-arg=$out/vm.o" \
+# The fixture runner executes the pinned instruction forms, not the linker's relaxed forms.
+rustc --edition 2024 -C opt-level=1 --target "$triple" -C linker=rust-lld -C link-arg=--no-relax \
+  -C "link-arg=$out/vm.o" \
   -o "$out/harness" "$here/harness.rs"
 
 total=0

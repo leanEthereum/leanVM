@@ -23,15 +23,17 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
      definitions in `Elf` (never `Sym`), pure wire decoders (`Native.Bytes`, `Native.Codec`,
      `Native.Keccak.*`, `Native.{Sphincs,Xmss}.Layout`), and pure ingested assembly/label data
      (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`).
+   - `VmAsm/Statement/` may import the same pure ELF definitions, Kraken, and its own ingested
+     code and label data. Its entry ABI and prepared-program dependencies are individually
+     allowlisted and checked for proof declarations too.
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`,
      `Statement`, and `*.Statement.*`.
 
-3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
-   `CODEOWNED` (`formal/elf`, `formal/lean_sig_asm`) among the transitive import closure of all
-   discovered statement files, the adjacent root witness files and the pinned assembly hashes
-   (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each owner an `@user`
-   or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects need
-   no owner.
+3. CODEOWNERS coverage (when `--codeowners PATH` is passed): every file in `CODEOWNED` projects
+   (`formal/elf`, `formal/lean_sig_asm`, `formal/lean_vm_asm`) that belongs to a statement's
+   transitive import closure, a root proof or witness, or the pinned assembly hashes
+   (`formal/*/rustc/SHA256SUMS`) must match a rule with at least one `@user` or `@org/team` owner
+   (using last-match-wins GitHub CODEOWNERS semantics).
 """
 
 import importlib.util
@@ -47,8 +49,8 @@ _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
 
 # The projects whose statement closure, root witnesses and pinned assembly hashes CODEOWNERS must cover
-# (`--codeowners`): the machine-code proofs of the signature verifiers.
-CODEOWNED = ("elf", "lean_sig_asm")
+# (`--codeowners`): the machine-code proof projects.
+CODEOWNED = ("elf", "lean_sig_asm", "lean_vm_asm")
 
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
 # statements they state are in `FORMAL_DIR/Statement/`.
@@ -101,6 +103,29 @@ PURE_SPHINCS_ASM_DATA_MODS = {
     "NativeRustcX64.Rodata.Names",
     "NativeRustcArm.Rodata.Names",
 }
+
+PURE_VM_ASM_MODEL_MODS = {
+    "NativeVm.Entry",
+    "NativeVm.Entry.Data",
+    "NativeVm.Model.Field.ScaledParams",
+    "NativeVm.Model.Program.Prepare",
+    "NativeVm.Transcript.Layout",
+    "NativeRustcVm.Mem.Basic",
+}
+
+PURE_VM_ASM_DATA_MODS = PURE_VM_ASM_MODEL_MODS | {
+    "NativeRustcVmX64.Rodata.Names",
+    "NativeRustcVmArm.Rodata.Names",
+}
+
+SIG_CODE_INGEST_PREFIXES = (
+    "NativeRustcX64.Code.",
+    "NativeRustcArm.Code.",
+    "NativeRustcX64.Wrapper.Code.",
+    "NativeRustcArm.Wrapper.Code.",
+)
+VM_CODE_INGEST_PREFIXES = ("NativeRustcVmX64.Code.", "NativeRustcVmArm.Code.")
+CODE_INGEST_PREFIXES = SIG_CODE_INGEST_PREFIXES + VM_CODE_INGEST_PREFIXES
 
 CODE_INGEST_MODS = {
     "RustcIngest.Core",
@@ -223,12 +248,7 @@ def lean_files(top: str):
 
 
 def is_code_ingest_module(module: str) -> bool:
-    return module.startswith((
-        "NativeRustcX64.Code.",
-        "NativeRustcArm.Code.",
-        "NativeRustcX64.Wrapper.Code.",
-        "NativeRustcArm.Wrapper.Code.",
-    ))
+    return module.startswith(CODE_INGEST_PREFIXES)
 
 
 def allowed_in_statement(project: str, root: str, module: str, is_all: bool, from_code_ingest: bool = False) -> bool:
@@ -245,16 +265,18 @@ def allowed_in_statement(project: str, root: str, module: str, is_all: bool, fro
     if len(parts) >= 3 and parts[0] == root and parts[1] == "Statement":
         return True
     if project == "lean_sig_asm" and root in ("SphincsAsm", "XmssAsm"):
-        if mod_root == "Kraken":
-            return True
-        if from_code_ingest and (module in CODE_INGEST_MODS or mod_root in ("Lean", "Batteries")):
-            return True
-        if module in PURE_ELF_STATEMENT_MODS or module in PURE_SPHINCS_ASM_DATA_MODS:
-            return True
-        if is_code_ingest_module(module):
-            return True
+        data_mods, code_prefixes = PURE_SPHINCS_ASM_DATA_MODS, SIG_CODE_INGEST_PREFIXES
+    elif project == "lean_vm_asm" and root == "VmAsm":
+        data_mods, code_prefixes = PURE_VM_ASM_DATA_MODS, VM_CODE_INGEST_PREFIXES
+    else:
         return False
-    return False
+    return (
+        mod_root == "Kraken"
+        or module in PURE_ELF_STATEMENT_MODS
+        or module in data_mods
+        or module.startswith(code_prefixes)
+        or (from_code_ingest and (module in CODE_INGEST_MODS or mod_root in ("Lean", "Batteries")))
+    )
 
 
 def build_module_index(formal: str) -> dict[str, str]:
@@ -357,11 +379,19 @@ def rel_to(formal: str, path: str) -> str:
     return os.path.relpath(path, formal).replace(os.sep, "/")
 
 
+def check_statement_body(path: str, body: str, body_line: int, pattern: re.Pattern[str], hits: list[str]) -> None:
+    for off, line_text in enumerate(body.split("\n")):
+        m = pattern.search(line_text)
+        if m:
+            hits.append(f"{path}:{body_line + off}: statement module forbids `{m.group(0)}` in body")
+
+
 def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
     owner, closure, hits = read_lakefiles(formal)
     mod_index = build_module_index(formal)
     imports_cache: dict[str, list[tuple[int, str, bool]]] = {}
     guarded_paths: set[str] = set()
+    checked_model_paths: set[str] = set()
 
     def get_imports(path: str) -> list[tuple[int, str, bool]]:
         if path not in imports_cache:
@@ -390,17 +420,14 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
                 cand_witness = os.path.join(root_dir, name)
                 if name.endswith(".lean") and os.path.isfile(cand_witness):
                     guarded_paths.add(os.path.abspath(cand_witness))
+            if p == "lean_vm_asm" and entry == "VmAsm":
+                guarded_paths.update(os.path.abspath(path) for path in lean_files(os.path.join(root_dir, "Witness")))
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))
             imports, body, body_line = header_imports_and_body(path)
             body_pat = FORBIDDEN_STMT_BODY_BASE if p == "Statement" else FORBIDDEN_STMT_BODY_PROJ
-            for off, line_text in enumerate(body.split("\n")):
-                m = body_pat.search(line_text)
-                if m:
-                    hits.append(
-                        f"{path}:{body_line + off}: statement module forbids `{m.group(0)}` in body"
-                    )
+            check_statement_body(path, body, body_line, body_pat, hits)
             # BFS over direct and transitive local imports
             queue: list[tuple[str, int, str, bool, bool, list[str]]] = [
                 (path, line, module, is_all, False, []) for line, module, is_all in imports
@@ -428,6 +455,10 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
                 target_path = mod_index.get(module)
                 if target_path is not None:
                     guarded_paths.add(os.path.abspath(target_path))
+                    if module in PURE_VM_ASM_MODEL_MODS and target_path not in checked_model_paths:
+                        _, body, body_line = header_imports_and_body(target_path)
+                        check_statement_body(target_path, body, body_line, FORBIDDEN_STMT_BODY_PROJ, hits)
+                        checked_model_paths.add(target_path)
                     for tline, tmod, tall in get_imports(target_path):
                         queue.append((target_path, tline, tmod, tall, next_in_code, via + [module]))
 

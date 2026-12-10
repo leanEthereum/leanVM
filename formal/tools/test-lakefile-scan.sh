@@ -292,6 +292,30 @@ root = "LeanvmVerify"
 srcDir = "cli"'
 expect_status 0 own_roots
 
+# The VM assembly project's architecture roots and its statement library are allowed, but the
+# project must pin Statement.
+proof vm_asm "$PIN"
+mkdir -p "$work/vm_asm/lean_vm_asm"
+echo "$TC" > "$work/vm_asm/lean_vm_asm/lean-toolchain"
+printf '{"packages": [%s]}\n' "$ENTRY" > "$work/vm_asm/lean_vm_asm/lake-manifest.json"
+cat > "$work/vm_asm/lean_vm_asm/lakefile.toml" <<EOF
+name = "lean-vm-asm"
+$PIN
+[[lean_lib]]
+name = "VmAsmStatement"
+globs = ["VmAsm.Statement.+"]
+[[lean_lib]]
+name = "VmAsm"
+roots = ["VmAsm.X64", "VmAsm.Arm"]
+[[lean_lib]]
+name = "NativeRustcVmArmCode"
+roots = ["NativeRustcVmArm.Code"]
+EOF
+expect_status 0 vm_asm
+sed -i.bak '/^\[\[require\]\]$/,/^path = /d' "$work/vm_asm/lean_vm_asm/lakefile.toml"
+expect_status 1 vm_asm
+grep -F 'lean_vm_asm/lakefile.toml: it does not require `statement`' "$work/vm_asm.out"
+
 # A glob `Statement` builds `FORMAL_DIR/Statement.lean` as the module `Statement`.
 statement glob_root '' 'globs = ["Statement", "Statement.Theorems"]'
 expect_status 1 glob_root

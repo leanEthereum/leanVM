@@ -1,4 +1,4 @@
-"""Addresses of the proved leanSPHINCS code in a linked ELF, as the Lean checkers verify them.
+"""Addresses of proved code in a linked ELF, as the Lean checkers verify them.
 
 `inspect_elf` runs `check-linked-elf-{x64,arm}` on the ELF, which fails unless the linked bytes are
 the proved bytes, and reads the addresses it prints. The size of each function and the expected
@@ -37,22 +37,24 @@ def load_compare():
     return mod
 
 
-def checker_bin(arch):
-    name = f"check-linked-elf-{ARCH_SUFFIX[arch]}"
-    path = PKG_DIR / ".lake/build/bin" / name
+def checker_bin(arch, *, vm=False):
+    family = "vm-" if vm else ""
+    name = f"check-linked-elf-{family}{ARCH_SUFFIX[arch]}"
+    project = PKG_DIR.with_name("lean_vm_asm") if vm else PKG_DIR
+    path = project / ".lake/build/bin" / name
+    if vm and not path.is_file():
+        raise SystemExit(f"missing {path}; build {name} with formal/lake-build.py first")
     if not path.exists():
         subprocess.run(["lake", "build", name], cwd=PKG_DIR, check=True)
     return path
 
 
-def run_checker(arch, elf_path, checker_args=()):
-    """The addresses `check-linked-elf-<arch>` prints for `elf_path`: (code, rodata, got), each a
-    map from name to virtual address. Fails if the checker rejects the ELF."""
-    res = subprocess.run(
-        [str(checker_bin(arch)), *checker_args, str(elf_path)], capture_output=True, text=True
-    )
+def checked_layout(arch, elf_path, checker_args=(), *, vm=False, checker=None):
+    """Run the Lean checker, returning its named code, rodata (address and size) and GOT."""
+    checker = pathlib.Path(checker).resolve() if checker else checker_bin(arch, vm=vm)
+    res = subprocess.run([str(checker), *checker_args, str(elf_path)], capture_output=True, text=True)
     if res.returncode != 0:
-        raise SystemExit(f"check-linked-elf-{ARCH_SUFFIX[arch]} rejected {elf_path}:\n{res.stdout}{res.stderr}")
+        raise SystemExit(f"{checker.name} rejected {elf_path}:\n{res.stdout}{res.stderr}")
     code, rodata, got = {}, {}, {}
     for line in res.stdout.splitlines():
         m = re.match(r"^\s+(code|rodata|got)\s+(\S+):\s+(0x[0-9a-fA-F]+)(?:\s+\((\d+) B\))?$", line)
@@ -62,10 +64,16 @@ def run_checker(arch, elf_path, checker_args=()):
         if kind == "code":
             code[name] = va
         elif kind == "rodata":
-            rodata[int(m.group(4))] = va
+            rodata[name] = (va, int(m.group(4)))
         else:
             got[name] = va
     return code, rodata, got
+
+
+def run_checker(arch, elf_path, checker_args=()):
+    """The signature checker's addresses, with rodata keyed by byte length."""
+    code, rodata, got = checked_layout(arch, elf_path, checker_args)
+    return code, {size: va for va, size in rodata.values()}, got
 
 
 def reference(arch, clang, asm_path=None):

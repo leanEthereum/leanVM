@@ -426,4 +426,52 @@ NAME="--codeowners: owner without @" \
   EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has owners that are not \`@\` handles: owner" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.handle" "$TMP/co_repo/formal"
 
+# The leanVM statement can see its entry ABI and ingested code but not the verification model.
+# An import through an allowlisted ABI module must be fenced too.
+vm="$TMP/co_repo/formal/lean_vm_asm"
+mkdir -p "$vm/VmAsm/Statement" "$vm/VmAsm/Witness" "$vm/NativeVm" "$vm/NativeRustcVmX64/Code"
+cat > "$vm/lakefile.toml" <<'EOF'
+name = "lean-vm-asm"
+[[lean_lib]]
+name = "VmAsm"
+[[lean_lib]]
+name = "NativeVm"
+[[lean_lib]]
+name = "NativeRustcVmX64"
+EOF
+cat > "$vm/VmAsm/Statement/X64.lean" <<'EOF'
+module
+public import NativeVm.Entry
+public import NativeRustcVmX64.Code.Vm
+EOF
+cat > "$vm/NativeVm/Entry.lean" <<'EOF'
+module
+def ctxWords : Nat := 10
+EOF
+cat > "$vm/NativeRustcVmX64/Code/Vm.lean" <<'EOF'
+module
+public meta import RustcIngest.X64
+EOF
+echo "module" > "$vm/VmAsm/Witness/X64.lean"
+co="$TMP/co_repo/.github/CODEOWNERS"
+cat >> "$co" <<'EOF'
+/formal/lean_vm_asm/VmAsm/Statement/ @owner
+/formal/lean_vm_asm/NativeVm/Entry.lean @owner
+/formal/lean_vm_asm/NativeRustcVmX64/Code/ @owner
+EOF
+NAME="--codeowners: missing VM non-vacuity witness" \
+  EXPECT="statement/guard file \`formal/lean_vm_asm/VmAsm/Witness/X64.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$co" "$TMP/co_repo/formal"
+echo "/formal/lean_vm_asm/VmAsm/Witness/ @owner" >> "$co"
+NAME="VM statement can use its ABI and ingested code" \
+  expect_accept statement-scan.py --codeowners "$co" "$TMP/co_repo/formal"
+printf 'module\npublic import NativeVm.Model.Verify\n' > "$vm/NativeVm/Entry.lean"
+NAME="VM statement importing a proof-side model through the ABI" \
+  EXPECT="NativeVm/Entry.lean:2: statement module forbids \`import NativeVm.Model.Verify\` (transitively via NativeVm.Entry)" \
+  expect_reject statement-scan.py "$TMP/co_repo/formal"
+printf 'module\ntheorem notAbi : True := trivial\n' > "$vm/NativeVm/Entry.lean"
+NAME="VM statement importing a theorem from the ABI" \
+  EXPECT="NativeVm/Entry.lean:2: statement module forbids \`theorem\` in body" \
+  expect_reject statement-scan.py "$TMP/co_repo/formal"
+
 echo "ALL SCANNER TESTS PASSED"

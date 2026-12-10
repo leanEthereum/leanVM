@@ -5,14 +5,16 @@
 # entry of each wrapper the checker selects (`sphincs_verify` with `--wrappers none`), runs `CMD`,
 # and exits 0 only if `CMD` exits 0 and enters one of them at least once. Options before `ELF` go to
 # the checker, such as `--wrappers bool`. Needs `gdb`, and the checker built in `.lake/build/bin`.
+# Use --vm for leanvm_verify or --checker PATH for a separately built checker.
 #
-# Usage: formal/lean_sig_asm/run/assert-proved-entry.sh [CHECKER-OPTION...] ELF -- CMD [ARGS...]
+# Usage: formal/lean_sig_asm/run/assert-proved-entry.sh [--vm] [--checker PATH] [CHECKER-OPTION...] ELF -- CMD [ARGS...]
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-usage="usage: $0 [CHECKER-OPTION...] ELF -- CMD [ARGS...]"
+usage="usage: $0 [--vm] [--checker PATH] [CHECKER-OPTION...] ELF -- CMD [ARGS...]"
 
 checker_args=()
+capture_args=()
 elf=""
 while [[ $# -gt 0 && $1 != "--" ]]; do
   if [[ -n $elf ]]; then
@@ -20,6 +22,8 @@ while [[ $# -gt 0 && $1 != "--" ]]; do
     exit 2
   fi
   case $1 in
+    --vm) capture_args+=("$1"); shift ;;
+    --checker) capture_args+=("$1" "${2:?$usage}"); shift 2 ;;
     --wrappers | --entry-hint) checker_args+=("--checker-arg=$1" "--checker-arg=${2:?$usage}"); shift 2 ;;
     -*) checker_args+=("--checker-arg=$1"); shift ;;
     *) elf=$1; shift ;;
@@ -31,4 +35,5 @@ if [[ -z $elf || $# -lt 2 ]]; then
 fi
 shift
 
-exec python3 "$here/capture_live_snapshot.py" --assert-entry --elf "$elf" "${checker_args[@]}" -- "$@"
+exec python3 "$here/capture_live_snapshot.py" --assert-entry --elf "$elf" \
+  "${capture_args[@]}" "${checker_args[@]}" -- "$@"

@@ -1,0 +1,93 @@
+name: leanVM assembly proofs
+
+# `lean.yml` and the bindings release use this gate. The linked-ELF checkers are Linux executables
+# that validate both architectures' machine code against the pinned assembly.
+on:
+  workflow_call:
+    inputs:
+      cold:
+        description: Build without restoring or saving the Lake build
+        type: boolean
+        default: false
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -C target-cpu=haswell
+  LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+
+jobs:
+  proofs:
+    # Skip here, not at the caller, to keep the check name `lean-vm-asm-formalization / proofs`.
+    if: inputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
+      - name: Install native ELF and trace tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm-19 gdb qemu-user-static
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+      - name: Test the scanners
+        run: |
+          formal/tools/test-statement-scan.sh
+          bash formal/tools/test-lakefile-scan.sh
+          bash formal/tools/test-escape-scan.sh
+      - name: Restore the Lake build
+        if: env.COLD != 'true'
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/lean_vm_asm/.lake
+            !formal/lean_vm_asm/.lake/packages/mathlib/.lake
+            formal/*/.lake/build
+          key: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean', 'formal/lean_vm_asm/rustc/vm/asm/**', 'formal/lean_vm_asm/rustc/ingest/vm-names.txt') }}
+          restore-keys: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_vm_asm
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Test the kernel replay
+        run: formal/tools/test-kernel-replay.sh
+      # The pinned assembly, statement fence, build and witnesses, faithful ingestion, axiom checks,
+      # and kernel replay use the same gate as a local run.
+      - name: Build and check the VM assembly proofs
+        run: formal/check-all.sh lean_vm_asm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-vm-bins
+          path: |
+            formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-x64
+            formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
+          if-no-files-found: error
+      - name: Build the native Rust bindings and run the empirical checks
+        run: |
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/lean_vm_asm/rustc/rust-toolchain.toml)
+          rustup target add --toolchain "$toolchain" x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+          (cd bindings && cargo build --release -p lean-pq-native)
+          formal/lean_vm_asm/run/empirical-check.sh
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/lean_vm_asm/.lake
+            !formal/lean_vm_asm/.lake/packages/mathlib/.lake
+            formal/*/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}

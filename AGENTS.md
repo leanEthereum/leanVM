@@ -176,6 +176,7 @@ Procedures for agents, in `.agents/skills/`:
 | write, refactor or golf a Lean proof | `formal-proofs` |
 | repair the Lean proofs after a change | `formal-repair` |
 | repair the assembly-level signature proofs after a change | `formal-sig-asm-repair` |
+| repair the assembly-level leanVM verifier proofs after a change | `formal-vm-asm-repair` |
 
 ## Env knobs
 

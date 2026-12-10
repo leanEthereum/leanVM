@@ -19,6 +19,7 @@ callee-saved regs, and unchanged input/GOT/return-address memory).
 The `--assert-entry` mode counts the entries of each wrapper that the checker selects (with
 `--wrappers none`, of `sphincs_verify`) while `CMD` runs, and exits 0 only if `CMD` exits 0 and the
 count is at least 1.
+Use `--vm` to count `leanvm_verify` entries instead. `--checker PATH` overrides the executable.
 """
 
 import argparse
@@ -56,8 +57,6 @@ for name, value in CFG["inferior_env"].items():
     gdb.selected_inferior().set_env(name, value)
 
 def find_load_bias(pid):
-    if not IS_DYN:
-        return 0
     best = None
     with open(f"/proc/{{pid}}/maps") as f:
         for line in f:
@@ -131,6 +130,9 @@ else:
     gdb.execute("starti")
     pid = gdb.selected_inferior().pid
     bias = 0
+    if CFG.get("vm") or CFG["mode"] == "vm":
+        if find_load_bias(pid) != 0:
+            raise RuntimeError(f"the inferior is not running the checked executable {{ELF_REAL}}")
 
 if CFG["mode"] == "entries":
     # Count each entry without stopping; signals go to the program, as without a debugger.
@@ -153,6 +155,11 @@ if CFG["mode"] == "entries":
     with open(OUT_PATH, "w") as f:
         json.dump({{"hits": {{c.name: c.hits for c in counters}}, "exit_code": exit_code}}, f)
     gdb.execute("quit 0")
+if CFG["mode"] == "vm":
+    with open(CFG["capture_script"]) as f:
+        exec(compile(f.read(), f.name, "exec"))
+    gdb.execute("quit 0")
+
 
 ENTRY_VADDR = CFG["entry_vaddr"]
 FUNCS = CFG["funcs"]
@@ -301,13 +308,20 @@ def assert_entry(args, cmd, elf_path):
     etype, machine, first_load_diff = linked_layout.elf_type(elf_path)
     if machine not in MACHINE_ARCH:
         raise SystemExit(f"{elf_path}: unsupported e_machine {machine:#x}")
-    code, _, _ = linked_layout.run_checker(MACHINE_ARCH[machine], elf_path, args.checker_arg)
-    entries = {n: code[n] for n in linked_layout.WRAPPER_FUNCS if n in code} or {
-        "sphincs_verify": code["sphincs_verify"]}
+    arch = MACHINE_ARCH[machine]
+    if args.vm:
+        code, _, _ = linked_layout.checked_layout(
+            arch, elf_path, args.checker_arg, vm=True, checker=args.checker)
+        entries = {"leanvm_verify": code["leanvm_verify"]}
+    else:
+        code, _, _ = linked_layout.checked_layout(arch, elf_path, args.checker_arg, checker=args.checker)
+        entries = {n: code[n] for n in linked_layout.WRAPPER_FUNCS if n in code} or {
+            "sphincs_verify": code["sphincs_verify"]}
     with tempfile.TemporaryDirectory() as tmp:
         out_path = pathlib.Path(tmp) / "entries.json"
         cfg = {
             "mode": "entries",
+            "vm": args.vm,
             "out_path": str(out_path),
             "elf_path": str(elf_path),
             "is_dyn": etype == ET_DYN,
@@ -332,6 +346,8 @@ def main():
     parser.add_argument("--expected", type=int, choices=(0, 1), default=None, help="Expected RAX return value")
     parser.add_argument("--allow-growable", action="store_true", help="Allow unmapped [stack] growth within RLIMIT_STACK")
     parser.add_argument("--assert-entry", action="store_true", help="Count wrapper entries instead of a snapshot")
+    parser.add_argument("--vm", action="store_true", help="Count leanvm_verify entries")
+    parser.add_argument("--checker", help="Path to the linked-ELF checker (entry counting)")
     parser.add_argument("--checker-arg", action="append", default=[],
                         help="Option for check-linked-elf-{x64,arm} (repeatable), such as --wrappers=bool")
     parser.add_argument("--asm", help="Path to signatures-x86_64.s")
@@ -346,6 +362,8 @@ def main():
         cmd = cmd[1:]
     if not cmd or (not args.assert_entry and not args.out):
         raise SystemExit(__doc__)
+    if not args.assert_entry and (args.vm or args.checker):
+        parser.error("--vm and --checker require --assert-entry")
     elf_path = pathlib.Path(args.elf).resolve()
     if args.assert_entry:
         assert_entry(args, cmd, elf_path)
