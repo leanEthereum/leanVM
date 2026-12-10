@@ -1,25 +1,24 @@
 module
 
-public import NativeVm.Equiv.Transcript
-public import NativeVm.Model.Verify
+public import NativeVm.Equiv.Execution
 public import Statement.Verifier.Lib
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # The model's verifier is the statement's
 
-`Model.verify bytecode publicInput stream openings` is `verifyWith keccakF1600` of the bytecode's
-`K` words, the public input and the proof the decoded stream and openings denote (`verify_eq`),
-given that the model's walk simulates the statement's (`Sim (Model.verifyExecution …)
-(verifyExecution computedBytecodeValue …)`, which the phases' modules prove).
+`Model.verify (prepare bytecode) publicInput bytes` is `verifyWith keccakF1600` of the bytecode's
+`K` words, the public input and the proof's bytes (`verify_eq`), for a bytecode whose word count
+fits the word `prepare` writes it in. The walk is `Sim.verifyExecution`.
 
 * **The IV.** `ivWords` holds the tag's first eight bytes, then words shifted up a byte (`shiftWord`:
   `(a >>> 56) ||| (b <<< 8)` has the bytes `a`'s top byte, then `b`'s low seven), so its bytes are
   the tag, the bytecode's bytes and seven zeros; the first `9 + 8n` are `versionTag` then the
   bytecode's bytes (`ivBytes`), and `fiatShamirIv` is the statement's (`fiatShamirIv_eq`).
-* **The seed** is then the statement's `spongeSeedWith` (`seed_eq`), and the start states related.
-* **The end.** The walk's final states are related, so the stream is consumed exactly when the
-  cursor reaches its end (the cursor never passes it), and so for the openings: `runProof`'s check.
+* **The seed.** The prepared program's first four words are the IV (`iv_prepare`), so the seed is
+  the statement's `spongeSeedWith` (`seed_eq`), and the start states related.
+* **The end.** The walk's final states are related, so they hold the same bytes left: both accept
+  exactly when none is left (`runProof`'s check).
 -/
 
 @[expose] public section
@@ -155,64 +154,69 @@ theorem fiatShamirIv_eq (bytecode : Array UInt64) :
   rw [Model.fiatShamirIv, ivBytes]
   rfl
 
-theorem seed_eq (bytecode : Array UInt64) (publicInput : Vector UInt64 4) :
-    seed bytecode publicInput =
-      Id.run (spongeSeedWith (m := Id) keccakF1600 (bytecode.toList.map K.ofLane) publicInput) := by
+/-- The prepared program's first four words are the IV. -/
+theorem iv_prepare (bc : List UInt64) :
+    (Program.mk (prepare bc).toArray).iv = fiatShamirIv bc.toArray := by
+  have h := Prepared.prepare_words bc
+  have hiv : (fiatShamirIv bc.toArray).toList.length = 4 := by simp
+  have hw : ∀ i < 4, (prepare bc).toArray.getD i 0 = (fiatShamirIv bc.toArray).toList.getD i 0 :=
+    fun i hi ↦ by
+      rw [Array.getD_eq_getD_getElem?, ← Array.getElem?_toList, h, List.append_assoc,
+        List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD]
+  apply Vector.ext
+  intro i hi
+  simp only [Program.iv]
+  interval_cases i <;> simp [hw, List.getD_eq_getElem?_getD]
+
+theorem seed_eq (bc : List UInt64) (publicInput : Vector UInt64 4) :
+    seed (fiatShamirIv bc.toArray) publicInput =
+      Id.run (spongeSeedWith (m := Id) keccakF1600 (bc.map K.ofLane) publicInput) := by
   rw [seed, fiatShamirIv_eq]
   rfl
 
 /-! ## The end -/
 
-/-- The stream is consumed exactly when the cursor is at its end. -/
-theorem _root_.NativeVm.Model.TState.Rel.stream_consumed {t : TState} {s : VerifierProgramState}
-    (h : t.Rel s) : (t.cursor == t.stream.size) = s.stream.isEmpty := by
-  have := h.cursor_le
-  rw [← h.stream, Bool.eq_iff_iff, beq_iff_eq, List.isEmpty_iff, List.map_eq_nil_iff,
-    List.drop_eq_nil_iff, Array.length_toList]
-  omega
-
-/-- The openings are consumed exactly when the phase cursor is at their end. -/
-theorem _root_.NativeVm.Model.TState.Rel.openings_consumed {t : TState}
-    {s : VerifierProgramState} (h : t.Rel s) : (t.phase == t.openings.size) = s.openings.isEmpty := by
-  have := h.phase_le
-  rw [← h.openings, Bool.eq_iff_iff, beq_iff_eq, List.isEmpty_iff, List.map_eq_nil_iff,
-    List.drop_eq_nil_iff, Array.length_toList]
-  omega
-
-/-- **The model's verifier is the statement's**, given that the model's walk simulates the
-statement's. -/
-theorem verify_eq_of_sim (bytecode : Array UInt64) (publicInput : Vector UInt64 4)
-    (stream : Array EW) (openings : Array (Array OpeningW))
-    (hwalk : Sim (Model.verifyExecution bytecode publicInput)
-      (Verifier.verifyExecution computedBytecodeValue (bytecode.toList.map K.ofLane) publicInput)
-      fun _ _ ↦ True) :
-    Model.verify bytecode publicInput stream openings =
-      Id.run (verifyWith (m := Id) keccakF1600 (bytecode.toList.map K.ofLane) publicInput
-        ⟨stream.toList.map EW.toE, openings.toList.map phaseOpenings⟩) := by
-  let start : TState := ⟨⟨seed bytecode publicInput, #[], none⟩, stream, 0, openings, 0, #[]⟩
+/-- **The model's verifier is the statement's**: `Model.verify` of the prepared bytecode, the
+public input and the proof's bytes is `verifyWith keccakF1600` of the bytecode's `K` words, the
+public input and the bytes, for a bytecode of fewer than `2^64` words (its count is one word). -/
+theorem verify_eq (bytecode : List UInt64) (pub : Vector UInt64 4) (bytes : List UInt8)
+    (hbc : bytecode.length < 2 ^ 64) :
+    Model.verify (prepare bytecode) pub bytes =
+      Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) := by
+  have hnew : Program.new (prepare bytecode).toArray = some ⟨(prepare bytecode).toArray⟩ := by
+    unfold Program.new
+    refine ite_eq_left_of_eq_true _ _ (eq_true ?_)
+    rw [← Array.length_toList, Prepared.prepare_words]
+    simp [programHeader]
+    omega
+  let p : Program := ⟨(prepare bytecode).toArray⟩
+  let start : TState := ⟨⟨seed p.iv pub, #[], none⟩, bytes, #[]⟩
   let s0 : VerifierProgramState :=
-    ⟨⟨Id.run (spongeSeedWith (m := Id) keccakF1600 (bytecode.toList.map K.ofLane) publicInput),
-      [], none⟩, stream.toList.map EW.toE, openings.toList.map phaseOpenings, []⟩
+    ⟨⟨Id.run (spongeSeedWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub), [], none⟩,
+      bytes, [], {}⟩
   have hstart : start.Rel s0 :=
-    ⟨⟨seed_eq bytecode publicInput, rfl, rfl⟩, Nat.zero_le _, by simp [start, s0], Nat.zero_le _,
-      by simp [start, s0], rfl⟩
-  have hrun : Id.run (verifyWith (m := Id) keccakF1600 (bytecode.toList.map K.ofLane) publicInput
-      ⟨stream.toList.map EW.toE, openings.toList.map phaseOpenings⟩) =
-      match runSpec (leanVmVerifierProgram (bytecode.toList.map K.ofLane) publicInput) s0 with
-      | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
-      | _ => false := rfl
-  have hverify : Model.verify bytecode publicInput stream openings =
-      match (Model.verifyExecution bytecode publicInput).run start with
-      | some ((), s) => s.cursor == s.stream.size && s.phase == s.openings.size
+    ⟨⟨by simp only [start, s0, p, iv_prepare, seed_eq], rfl, rfl⟩, rfl, by simp [start, s0],
+      by simp [start]⟩
+  have hrun : Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) =
+      match runSpec (Verifier.verifyExecution computedBytecodeValue (bytecode.map K.ofLane) pub)
+        s0 with
+      | some (_, s) => s.proof.isEmpty
       | none => false := rfl
-  rw [hrun, hverify, leanVmVerifierProgram, runSpec_bind]
-  have hw := hwalk start s0 hstart
+  have hverify : Model.verify (prepare bytecode) pub bytes =
+      match (Model.verifyExecution p pub).run start with
+      | some ((), s) => s.proof.isEmpty
+      | none => false := by
+    unfold Model.verify
+    rw [hnew]
+    rfl
+  rw [hrun, hverify]
+  have hw := Sim.verifyExecution bytecode hbc pub start s0 hstart
   revert hw
-  generalize (Model.verifyExecution bytecode publicInput).run start = x
+  generalize (Model.verifyExecution p pub).run start = x
   generalize runSpec (Verifier.verifyExecution computedBytecodeValue
-    (bytecode.toList.map K.ofLane) publicInput) s0 = y
+    (bytecode.map K.ofLane) pub) s0 = y
   rintro (⟨⟨-, hrel⟩⟩ | _)
-  · exact (congrArg₂ (· && ·) hrel.stream_consumed hrel.openings_consumed)
+  · exact congrArg List.isEmpty hrel.proof
   · rfl
 
 end NativeVm.Equiv

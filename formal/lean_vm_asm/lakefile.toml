@@ -72,7 +72,7 @@ roots = ["VmAsm.X64", "VmAsm.Arm"]
 # The model the Rust mirrors and its equivalence with the statement's verifier.
 [[lean_lib]]
 name = "NativeVm"
-globs = ["NativeVm.Model.+", "NativeVm.Field", "NativeVm.Field.+", "NativeVm.Math.Bus", "NativeVm.Math.QueryRows", "NativeVm.Math.Roots", "NativeVm.Transcript", "NativeVm.Transcript.+", "NativeVm.Entry", "NativeVm.Entry.+"]
+globs = ["NativeVm.+"]
 
 # What the two architectures' proofs share.
 [[lean_lib]]

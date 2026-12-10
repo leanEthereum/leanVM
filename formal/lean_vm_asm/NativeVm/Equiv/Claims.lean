@@ -24,8 +24,9 @@ theorem stackPoint_toSpec (p : Verifier.Placement) (point : Array EW) (stackLog 
   simp [stackPoint, Verifier.Placement.stackPoint, toList_map_selectorPoint]
 
 /-- `ColumnClaim::on_stack`: the claim on the stack is the statement's. -/
-theorem ColumnClaimW.onStack_toSpec (c : ColumnClaimW) (layout : LayoutW) :
-    Option.Rel StackClaimW.Rel (c.onStack layout) (c.toSpec.onStack layout.toSpec) := by
+theorem ColumnClaimW.onStack_toSpec (c : ColumnClaimW) (layout : LayoutW)
+    (bytecode : List LeanVM.Parameters.K) :
+    Option.Rel StackClaimW.Rel (c.onStack layout) (c.toSpec.onStack (layout.toSpec bytecode)) := by
   unfold ColumnClaimW.onStack Verifier.ColumnClaim.onStack
   simp only [LayoutW.toSpec, ColumnClaimW.toSpec, List.getD_eq_getElem?_getD, Array.getElem?_toList]
   rcases (layout.placements[c.column]?).getD none with _ | p

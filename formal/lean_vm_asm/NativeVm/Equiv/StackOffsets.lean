@@ -16,7 +16,7 @@ public section
 
 namespace NativeVm.Model
 
-open NativeVm.Equiv LeanVM.Protocol.Verifier
+open NativeVm.Equiv LeanVM LeanVM.Protocol.Verifier
 
 /-- The insertion sort of the indices by size, largest first, ties by index, is the statement's
 merge sort. -/

@@ -5,6 +5,7 @@ public import NativeVm.Equiv.Folds
 public import NativeVm.Equiv.LayoutSpec
 public import NativeVm.Equiv.Transcript
 public import Statement.Verifier.Whir
+import Mathlib.Data.Nat.Bitwise
 
 /-!
 # Phase 7b's pure steps, the model against the statement
@@ -103,7 +104,7 @@ theorem queryBits_toNat (c : EW) (shift : ℕ) {depth : ℕ} (hd : depth ≤ 64)
     exact Nat.pow_dvd_pow 2 (by omega)
 
 theorem ofBits_toNat (q : UInt64) : K.ofBits q.toNat = K.ofLane q := by
-  simp [K.ofBits, K.ofLane]
+  simp [K.ofBits]
 
 theorem Array.getD_eq_toList_getD {α : Type} (a : Array α) (i : ℕ) (d : α) :
     a.getD i d = a.toList.getD i d := by
@@ -183,10 +184,10 @@ theorem subspaceRootsAux_nil : ∀ (n : ℕ) (last : K), Verifier.subspaceRootsA
 
 theorem subspaceRoots_fold
     {step : Array UInt64 × UInt64 × Array UInt64 → ℕ → Array UInt64 × UInt64 × Array UInt64}
-    (hnil : ∀ roots last layer x, (layer.map fun v ↦ kmul v v ^^^ kmul last v).toList = [] →
+    (hnil : ∀ roots last layer x, (layer.map fun v ↦ ksquare v ^^^ kmul last v).toList = [] →
       step (roots, last, layer) x = (roots, last, #[]))
     (hcons : ∀ roots last layer x root rest,
-      (layer.map fun v ↦ kmul v v ^^^ kmul last v).toList = root :: rest →
+      (layer.map fun v ↦ ksquare v ^^^ kmul last v).toList = root :: rest →
       step (roots, last, layer) x = (roots.push root, root, rest.toArray)) :
     ∀ (l : List ℕ) (roots : Array UInt64) (last : UInt64) (layer : Array UInt64),
     (l.foldl step (roots, last, layer)).1.toList.map K.ofLane =
@@ -196,10 +197,10 @@ theorem subspaceRoots_fold
   | x :: l, roots, last, layer => by
     rw [List.foldl_cons, List.length_cons, Verifier.subspaceRootsAux]
     have hmap : (layer.toList.map K.ofLane).map (fun v ↦ v * v + K.ofLane last * v) =
-        (layer.map fun v ↦ kmul v v ^^^ kmul last v).toList.map K.ofLane := by
-      simp [Function.comp_def, K_ofLane_xor, K_ofLane_kmul]
+        (layer.map fun v ↦ ksquare v ^^^ kmul last v).toList.map K.ofLane := by
+      simp [Function.comp_def, K_ofLane_xor, K_ofLane_kmul, K_ofLane_ksquare]
     rw [hmap]
-    cases h : (layer.map fun v ↦ kmul v v ^^^ kmul last v).toList with
+    cases h : (layer.map fun v ↦ ksquare v ^^^ kmul last v).toList with
     | nil =>
       rw [hnil roots last layer x h, subspaceRoots_fold hnil hcons l roots last #[]]
       simp [subspaceRootsAux_nil]
@@ -225,14 +226,14 @@ theorem toList_map_subspaceTable (mu : ℕ) :
 
 theorem subspaceAt_fold : ∀ (l : List (UInt64 × UInt64)) (out : Array UInt64) (w : UInt64),
     (l.foldl (fun (acc : Array UInt64 × UInt64) (root, inverse) ↦
-      (acc.1.push (kmul acc.2 inverse), kmul acc.2 acc.2 ^^^ kmul root acc.2)) (out, w)).1.toList.map
+      (acc.1.push (kmul acc.2 inverse), ksquare acc.2 ^^^ kmul root acc.2)) (out, w)).1.toList.map
         K.ofLane =
       out.toList.map K.ofLane ++
         Verifier.subspaceAtAux (l.map fun p ↦ (K.ofLane p.1, K.ofLane p.2)) (K.ofLane w)
   | [], out, _ => by simp [Verifier.subspaceAtAux]
   | (root, inverse) :: l, out, w => by
     rw [List.foldl_cons, List.map_cons, Verifier.subspaceAtAux, subspaceAt_fold l]
-    simp [K_ofLane_xor, K_ofLane_kmul]
+    simp [K_ofLane_xor, K_ofLane_kmul, K_ofLane_ksquare]
 
 theorem toList_map_subspaceAtTable (table : Array (UInt64 × UInt64)) (x : UInt64) :
     (Model.subspaceAtTable table x).toList.map K.ofLane =

@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Equiv.WhirPure
+public import NativeVm.Equiv.Opening
 
 /-!
 # Phase 7b: the stacked opening, the model against the statement
@@ -54,7 +55,7 @@ theorem Sim.foldRound {s : WhirStateW} {s' : Verifier.WhirState} (h : s.Rel s') 
   refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun al al' ha ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun be be' hb ↦ Sim.pure ⟨⟨?_, ?_, h.glued⟩, ?_⟩
-  · simp only [EW.toE_add, EW.toE_mul, hu, hw, h0, h1, ha, hb, h.claim]
+  · simp only [EW.toE_add, EW.toE_mul, EW.toE_square, hu, hw, h0, h1, ha, hb, h.claim]
   · simp [h.alphas, ha]
   · simp [FoldRoundW.toSpec, ha, hb]
 
@@ -104,12 +105,12 @@ theorem glueLevel_rel {s : WhirStateW} {s' : Verifier.WhirState} (h : s.Rel s') 
   have hsize : s.alphas.size = s'.alphas.length := by
     rw [← h.alphas, List.length_map, Array.length_toList]
   refine ⟨?_, h.alphas, ?_⟩
-  · simp [Model.glueLevel, Verifier.glueLevel, h.claim, hl, hv, hb]
+  · simp [Model.glueLevel, Verifier.glueLevel, h.claim, hl, hv, hb, EW.toE_square]
   · simp only [Model.glueLevel, Verifier.glueLevel, Array.toList_append]
     refine List.rel_append h.glued (.cons ⟨hl, hsize, ?_⟩ (.cons ⟨?_, hsize, ?_⟩ .nil))
     · subst hp
       exact GluedWeight.rel_eq oodPoint
-    · simp [hl]
+    · simp [hl, EW.toE_square]
     · subst hq hw
       exact GluedWeight.rel_induced mu queries queryWeights
 
@@ -167,6 +168,20 @@ theorem ladder_depth {logN logInvRate : ℕ} {config : List Whir.Level}
 
 /-! ## The level loop -/
 
+/-- A level's openings followed by the rest of the level: the rows' leaves at the queries are the
+statement's openings. -/
+theorem Sim.queryLeaves_bind {α β : Type} {R : α → β → Prop} (i : ℕ) (qs : Array UInt64)
+    {qs' : List ℕ} (hq : qs.toList.map UInt64.toNat = qs') {k : Array (Array UInt64) → VM α}
+    {k' : List (List K) → VerifierProgram β}
+    (hk : ∀ a b, a.toList.map (·.toList.map K.ofLane) = b → Sim (k a) (k' b) R) :
+    Sim (do
+        let rows ← Model.queryOpenings i qs
+        let words ← Model.liftOpt (qs.mapM rows.leaf)
+        k words)
+      (VerifierProgram.queryOpenings i qs' >>= k') R := by
+  subst hq
+  simpa only [bind_assoc] using Sim.bind (Sim.queryLeaves i qs) hk
+
 /-- **The level loop**: from related states, every level of the ladder. -/
 theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : List E → E}
     (hb : basis.Rel evaluateBasis) :
@@ -190,7 +205,7 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
       refine Sim.bind (Sim.readScalars _) fun folded folded' ⟨hf, _⟩ ↦ ?_
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleQueries hd _) fun queries queries' hq ↦ ?_
-      refine Sim.bind (Sim.queryOpenings _ hq) fun words words' hw ↦ ?_
+      refine Sim.queryLeaves_bind _ _ hq fun words words' hw ↦ ?_
       refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
       · rw [← Array.all_toList, Array.toList_zip, ← hq, ← hw, List.zip_map, List.all_map]
         refine Eq.to_iff (congrArg (· = true) (congrArg (List.all _) (funext fun x ↦ ?_)))
@@ -212,8 +227,8 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
       rw [EW.toE_add, EW.toE_mul, hg.scalar, hg.weight, toList_extract_end, List.map_drop, hpoint,
         hg.foldStart]
     | cons next rest =>
-      simp only [Model.levelShape, Verifier.levelShape]
-      refine Sim.bind (Sim.readCommitment _ _) fun _ _ _ ↦ ?_
+      simp only [Model.levelShape, Verifier.levelHeight]
+      refine Sim.bind (Sim.readCommitment _ _ _ le_rfl) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.readScalars _) fun high high' ⟨hh, _⟩ ↦ ?_
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleChallenges _) fun oodPoint oodPoint' ⟨hp, _⟩ ↦ ?_
@@ -221,7 +236,7 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleQueries hd _) fun queries queries' hq ↦ ?_
       refine Sim.bind Sim.sampleChallenge fun lam lam' hl ↦ ?_
-      refine Sim.bind (Sim.queryOpenings _ hq) fun words words' hw ↦ ?_
+      refine Sim.queryLeaves_bind _ _ hq fun words words' hw ↦ ?_
       have hsize : queries.size = queries'.length := by
         rw [← hq, List.length_map, Array.length_toList]
       refine Sim.whirLevels hb (next :: rest) (index + 1)

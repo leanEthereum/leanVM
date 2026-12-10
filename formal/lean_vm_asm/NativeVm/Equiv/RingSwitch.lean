@@ -36,9 +36,9 @@ theorem toE_ringPsi (v : EW) (g : Array EW) :
   unfold Model.ringPsi Verifier.ringPsi
   rw [← Array.foldl_toList]
   have h := foldl_hom (fun p : EW × EW ↦ (p.1.toE, p.2.toE)) EW.toE
-    (f := fun (acc : EW × EW) gB ↦ (acc.1 + gB * acc.2, acc.2 * acc.2))
+    (f := fun (acc : EW × EW) gB ↦ (acc.1 + gB * acc.2, acc.2.square))
     (g := fun (acc : E × E) gB ↦ (acc.1 + gB * acc.2, acc.2 * acc.2))
-    (fun a b ↦ by simp) g.toList (0, v)
+    (fun a b ↦ by simp [EW.toE_square]) g.toList (0, v)
   simpa using congrArg Prod.fst h
 
 theorem toE_ringTarget (s f g : Array EW) :
@@ -94,12 +94,13 @@ theorem toE_ringWeight (r rPrime c : Array EW) :
     (f := fun (acc : EW × Array EW) c ↦
       ((acc.1 + (acc.2.zip rPrime).foldl
         (fun product (value, challenge) ↦ product * (1 + value + challenge)) c),
-        acc.2.map fun value ↦ value * value))
+        acc.2.map fun value ↦ value.square))
     (g := fun (acc : E × List E) c ↦
       ((acc.1 + (List.zip acc.2 (rPrime.toList.map EW.toE)).foldl
         (fun product (value, challenge) ↦ product * (1 + value + challenge)) c),
         acc.2.map fun value ↦ value * value))
-    (fun a b ↦ Prod.ext (by simp only [EW.toE_add, inner]) (by simp [Function.comp_def]))
+    (fun a b ↦ Prod.ext (by simp only [EW.toE_add, inner])
+      (by simp [Function.comp_def, EW.toE_square]))
     c.toList (0, r)
   simpa using congrArg Prod.fst h
 
@@ -133,7 +134,8 @@ theorem Sim.ringSwitch {point s : Array EW} {point' s' : List E}
 
 /-! ## The claim -/
 
-theorem LayoutW.placement_toSpec (l : LayoutW) (c : ℕ) : l.placement c = l.toSpec.placement c := by
+theorem LayoutW.placement_toSpec (l : LayoutW) (bytecode : List LeanVM.Parameters.K) (c : ℕ) :
+    l.placement c = (l.toSpec bytecode).placement c := by
   simp [LayoutW.placement, Verifier.Layout.placement, LayoutW.toSpec]
 
 theorem toE_eqAbove (p : Verifier.Placement) (x : Array EW) :
@@ -145,13 +147,14 @@ theorem toE_eqAbove (p : Verifier.Placement) (x : Array EW) :
     Array.length_toList]
 
 /-- **The ring-switched claim** is the statement's. -/
-theorem ringSwitchClaim_rel (layout : LayoutW) {a : EW × Array EW × Array EW}
+theorem ringSwitchClaim_rel (layout : LayoutW) (bytecode : List LeanVM.Parameters.K)
+    {a : EW × Array EW × Array EW}
     {b : E × (List E → E)} (h : RingSwitchRel a b) :
     StackClaimW.Rel (Model.ringSwitchClaim layout a.1 a.2.1 a.2.2)
-      (Verifier.ringSwitchClaim layout.toSpec b.1 b.2) := by
+      (Verifier.ringSwitchClaim (layout.toSpec bytecode) b.1 b.2) := by
   refine ⟨fun x ↦ ?_, h.1⟩
   simp only [Model.ringSwitchClaim, Verifier.ringSwitchClaim, StackWeight.eval]
-  rw [EW.toE_mul, toE_eqAbove, h.2, Array.toList_extract, LayoutW.placement_toSpec]
+  rw [EW.toE_mul, toE_eqAbove, h.2, Array.toList_extract, LayoutW.placement_toSpec layout bytecode]
   simp [List.extract_eq_take_drop, List.map_take]
 
 end NativeVm.Equiv

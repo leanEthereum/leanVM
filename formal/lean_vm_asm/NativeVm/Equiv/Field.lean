@@ -1,6 +1,9 @@
 module
 
 public import NativeVm.Model.Field
+public import NativeVm.Field.Scaled
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.NormNum
 public import LeanVM.Parameters.Field
 public import Statement.Verifier.Multilinear
 
@@ -35,31 +38,15 @@ theorem K_ofLane_injective : Function.Injective K.ofLane := fun _ _ h ↦ congrA
 
 theorem K_ofLane_two : K.ofLane 2 = g := (rfl)
 
-theorem K_ofLane_kmul (a b : UInt64) : K.ofLane (kmul a b) = K.ofLane a * K.ofLane b := by
-  show _ = BF64.mul _ _
-  rw [BF64.mul_eq_mulShift]
-  rfl
+theorem K_ofLane_kmul (a b : UInt64) : K.ofLane (kmul a b) = K.ofLane a * K.ofLane b := rfl
 
-/-- `mulX t` is `kmul 2 t`, whose loop runs two rounds. -/
-theorem mulX_eq_kmul (t : UInt64) : mulX t = kmul 2 t := by
-  rw [kmul, BF64.mulShift, ite_eq_right (by decide), BF64.mulShift, ite_eq_right (by decide),
-    BF64.mulShift, ite_eq_left (by decide)]
-  simp only [BF64.reduceWords, BF64.tailLow, BF64.tailHigh, mulX]
-  have h2 : (t >>> 63).toNat < 2 := by
-    rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
-    have := t.toNat_lt
-    exact Nat.div_lt_of_lt_mul (by simpa using this)
-  generalize t >>> 63 = h at h2 ⊢
-  generalize t <<< 1 = u
-  have : h = 0 ∨ h = 1 := by
-    rcases Nat.lt_succ_iff_lt_or_eq.mp h2 with h3 | h3
-    · left; exact UInt64.toNat_inj.mp (by simpa using h3)
-    · right; exact UInt64.toNat_inj.mp (by simpa using h3)
-  rcases this with rfl | rfl <;> (apply UInt64.toBitVec_inj.mp; simp)
+theorem K_ofLane_ksquare (a : UInt64) : K.ofLane (ksquare a) = K.ofLane a * K.ofLane a := rfl
 
-theorem K_ofLane_mulX (t : UInt64) : K.ofLane (mulX t) = g * K.ofLane t := by
-  rw [mulX_eq_kmul, K_ofLane_kmul]
-  rfl
+/-- `mulX t` is `kmul 2 t`. -/
+theorem mulX_eq_kmul (t : UInt64) : mulX t = kmul 2 t := NativeVm.Field.mulX_eq_mul t
+
+theorem K_ofLane_mulX (t : UInt64) : K.ofLane (mulX t) = g * K.ofLane t :=
+  NativeVm.Field.ofLane_mulX t
 
 /-- The loop of `kpow` is `acc · base^n` while `n` has at most `fuel` bits. -/
 theorem K_ofLane_kpowAux : ∀ (fuel : ℕ) (b acc : UInt64) (n : ℕ), n < 2 ^ fuel →
@@ -72,7 +59,7 @@ theorem K_ofLane_kpowAux : ∀ (fuel : ℕ) (b acc : UInt64) (n : ℕ), n < 2 ^ 
     split
     · subst ‹n = 0›
       simp
-    · rw [K_ofLane_kpowAux fuel _ _ (n / 2) (by rw [pow_succ] at h; omega), K_ofLane_kmul]
+    · rw [K_ofLane_kpowAux fuel _ _ (n / 2) (by rw [pow_succ] at h; omega), K_ofLane_ksquare]
       split
       · have hn : n = 2 * (n / 2) + 1 := by omega
         conv_rhs => rw [hn]
@@ -90,13 +77,10 @@ theorem K_pow_card_sub_two (a : K) : a ^ (2 ^ 64 - 2) = a⁻¹ := by
   by_cases ha : a = 0
   · subst ha
     rw [inv_zero, zero_pow (by norm_num)]
-  · let := Fintype.ofFinite K
-    have h1 := FiniteField.pow_card_sub_one_eq_one a ha
-    rw [show Fintype.card K = 2 ^ 64 from BF64.card_bf64] at h1
-    have h2 : a ^ (2 ^ 64 - 2) * a = 1 := by
-      rw [← pow_succ]
-      exact h1
-    exact eq_inv_of_mul_eq_one_left h2
+  · have h1 : a ^ (2 ^ 64 - 2) * a * a = 1 * a := by
+      rw [← pow_succ, ← pow_succ, one_mul]
+      exact K.pow_two_pow_sixtyFour a
+    exact eq_inv_of_mul_eq_one_left (mul_right_cancel₀ ha h1)
 
 theorem K_ofLane_kinv (a : UInt64) : K.ofLane (kinv a) = (K.ofLane a)⁻¹ := by
   rw [kinv, K_ofLane_kpow, K_pow_card_sub_two]
@@ -169,10 +153,13 @@ theorem toE_scale (k : UInt64) (x : EW) : (EW.scale k x).toE = ofK (K.ofLane k) 
   rw [ofK_eq_ofLimbs, mul_limbs]
   simp only [K_ofLane_kmul, zero_mul, add_zero, mul_zero]
 
+theorem toE_square (x : EW) : x.square.toE = x.toE * x.toE := by
+  rw [NativeVm.Model.EW.square_eq, toE_mul]
+
 theorem toE_sqIter (k : ℕ) (x : EW) : (EW.sqIter k x).toE = x.toE ^ 2 ^ k := by
   induction k generalizing x with
   | zero => simp [EW.sqIter]
-  | succ k ih => rw [EW.sqIter, ih, toE_mul, ← sq, ← pow_mul, pow_succ']
+  | succ k ih => rw [EW.sqIter, ih, EW.square_eq, toE_mul, ← sq, ← pow_mul, pow_succ']
 
 end EW
 
@@ -234,6 +221,13 @@ theorem toList_map_eqKernel (point : Array EW) :
       (fun out r ↦ by simp [Function.comp_def])]
   simp [Verifier.eqKernel]
 
+theorem toList_map_eqKernelScaled (point : Array EW) :
+    (eqKernelScaled point).toList.map EW.toE = Verifier.eqKernel (point.toList.map EW.toE) := by
+  rw [eqKernelScaled_eq, toList_map_eqKernel]
+
+theorem toE_scaled_mul (r a : EW) : ((Scaled.fill r).mul a).toE = r.toE * a.toE := by
+  rw [Scaled.mul_fill, EW.toE_mul]
+
 theorem foldPairs_list (r : EW) : ∀ (l : List EW),
     ((List.range (l.length / 2)).map fun i ↦ l[2 * i]! * (1 + r) + l[2 * i + 1]! * r).map
       EW.toE = Verifier.foldPairs r.toE (l.map EW.toE)
@@ -285,12 +279,12 @@ theorem toE_paddingWeight (point : Array EW) (n : ℕ) :
   simp [Array.toList_zipIdx, List.zipIdx_map]
 
 theorem indexMle_loop : ∀ (l : List EW) (acc gp : EW),
-    (l.foldl (fun (acc : EW × EW) r ↦ (acc.1 * (1 + r * (1 + acc.2)), acc.2 * acc.2))
+    (l.foldl (fun (acc : EW × EW) r ↦ (acc.1 * (1 + r * (1 + acc.2)), acc.2.square))
       (acc, gp)).1.toE = Verifier.indexMleFrom gp.toE (l.map EW.toE) acc.toE
   | [], _, _ => rfl
   | r :: l, acc, gp => by
     rw [List.foldl_cons, indexMle_loop l, List.map_cons, Verifier.indexMleFrom]
-    simp [sq]
+    simp [sq, EW.square_eq]
 
 theorem toE_indexMle (point : Array EW) :
     (indexMle point).toE = Verifier.indexMle (point.toList.map EW.toE) := by

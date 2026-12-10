@@ -1,7 +1,7 @@
 module
 
 public import NativeVm.Math.Roots
-public import NativeVm.Equiv.Transcript
+public import NativeVm.Equiv.Opening
 
 /-!
 # The roots read by fold rounds and queries
@@ -37,21 +37,46 @@ theorem sampleQueriesAux_keepsRoots (depth : Nat) :
 theorem sampleQueries_keepsRoots (depth count : Nat) : KeepsRoots (sampleQueries depth count) :=
   sampleQueriesAux_keepsRoots depth count count
 
-/-- A query that returned kept the roots. -/
-theorem qy_roots {t t' : TState} {i : Nat} {ps : Array UInt64} {rows : Array (Array UInt64)}
-    (h : (Model.queryOpenings i ps).run t = some (rows, t')) : t'.roots = t.roots := by
-  rw [Equiv.queryOpenings_run] at h
+theorem get_keepsRoots : KeepsRoots (get : VM TState) := by
+  refine ⟨fun t x t' h ↦ ?_⟩
+  cases h
+  rfl
+
+theorem back_keepsRoots (n : Nat) : KeepsRoots (back n) := by
+  refine ⟨fun t x t' h ↦ ?_⟩
+  rw [Equiv.back_run] at h
   split at h
-  · rename_i r ph _ _
-    cases ho : Model.openPhase r.digest r.height r.width ps ph with
-    | none => rw [ho] at h; cases h
-    | some rows' =>
-      rw [ho] at h
-      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-      rfl
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+    rfl
   · cases h
 
-theorem queryOpenings_keeps (i : Nat) (ps : Array UInt64) : KeepsRoots (queryOpenings i ps) :=
-  ⟨fun _ _ _ h ↦ qy_roots h⟩
+theorem backDigest_keepsRoots : KeepsRoots backDigest :=
+  (back_keepsRoots 32).bind fun _ ↦ KeepsRoots.pure _
+
+theorem climbLevel_keepsRoots : ∀ nodes, KeepsRoots (climbLevel nodes)
+  | [] => by rw [climbLevel]; exact KeepsRoots.pure _
+  | [_] => by rw [climbLevel]; exact backDigest_keepsRoots.bind fun _ ↦ KeepsRoots.pure _
+  | node :: other :: rest => by
+    rw [climbLevel]
+    split
+    · exact (climbLevel_keepsRoots rest).bind fun _ ↦ KeepsRoots.pure _
+    · exact backDigest_keepsRoots.bind fun _ ↦
+        (climbLevel_keepsRoots (other :: rest)).bind fun _ ↦ KeepsRoots.pure _
+termination_by nodes => nodes.length
+
+theorem climbLevels_keepsRoots : ∀ height nodes, KeepsRoots (climbLevels height nodes)
+  | 0, _ => by rw [climbLevels]; exact KeepsRoots.pure _
+  | height + 1, nodes => by
+    rw [climbLevels]
+    exact (climbLevel_keepsRoots nodes).bind fun _ ↦ climbLevels_keepsRoots height _
+
+theorem queryOpenings_keeps (i : Nat) (ps : Array UInt64) : KeepsRoots (queryOpenings i ps) := by
+  unfold queryOpenings
+  refine get_keepsRoots.bind fun s ↦ ?_
+  split
+  · exact KeepsRoots.reject
+  · exact (KeepsRoots.require _).bind fun _ ↦ (back_keepsRoots _).bind fun _ ↦
+      (climbLevels_keepsRoots _ _).bind fun _ ↦ (KeepsRoots.require _).bind fun _ ↦
+      KeepsRoots.pure _
 
 end NativeVm.Math.Whir

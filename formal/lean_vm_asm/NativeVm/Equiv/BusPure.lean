@@ -34,7 +34,8 @@ def formsToSpec (forms : Array (Array FormW)) : List (List Verifier.Form) :=
 /-- The bus phase's result as the statement's. -/
 def BusResultW.toSpec (r : BusResultW) : Verifier.BusResult :=
   ⟨r.claims.toList.map ColumnClaimW.toSpec, r.bytecodePoint.toList.map EW.toE,
-    r.point.toList.map EW.toE, formsToSpec r.forms, r.totals.toList.map EW.toE⟩
+    r.bytecodeValue.toE, r.point.toList.map EW.toE, formsToSpec r.forms,
+    r.totals.toList.map EW.toE⟩
 
 /-- An entry read through `EW.toE`, a missing one `0`. -/
 theorem getD_toE (xs : Array EW) (i : ℕ) :

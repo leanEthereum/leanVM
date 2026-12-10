@@ -25,7 +25,7 @@ model's `placementsOf` equal to that (`placementsOf_getD`, `placementsOf_snd`):
 
 namespace NativeVm.Math.Layout
 
-open NativeVm.Model NativeVm.Equiv LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM NativeVm.Model NativeVm.Equiv LeanVM.Parameters LeanVM.Protocol.Verifier
 
 /-! ## The columns -/
 
@@ -273,7 +273,7 @@ theorem mem_blockList {c : Nat} (hc : c < 158) (h : (slotF c).isNone = true) (h'
 
 /-- **`placementsOf`, column by column.** -/
 theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 158) :
-    (Model.placementsOf kappas).2 = max Whir.minLogStack (log2Ceil (sumF (kappas.getD · 0) 0)) ∧
+    (Model.placementsOf kappas).2.1 = max Whir.minLogStack (log2Ceil (sumF (kappas.getD · 0) 0)) ∧
       (Model.placementsOf kappas).1.size = 158 ∧
       ∀ c < 158, (Model.placementsOf kappas).1.getD c none = plF (kappas.getD · 0) c := by
   have hb := blockCols_toList kappas.size hk
@@ -371,34 +371,35 @@ theorem columnKappas_size' (lm lb : Nat) (hs : Array Nat) : (Model.columnKappas 
 /-! ## `buildLayout` and the rest of phase 1 -/
 
 /-- `buildLayout`'s layout, its checks passed. -/
-def layoutF (bc : Array UInt64) (logMemory logBytecode : Nat) (tableRows : Array Nat) : LayoutW :=
+def layoutF (logMemory logBytecode : Nat) (tableRows : Array Nat) : LayoutW :=
   let heights := Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows
     tableLogFloors.toArray
   let (push, pull, count) := busBlocks heights tableRows
-  let (placements, stackLog) := Model.placementsOf (Model.columnKappas logMemory logBytecode heights)
-  ⟨logMemory, logBytecode, bc, push, pull, count, placements, stackLog, heights⟩
+  let (placements, stackLog, stackLanes) :=
+    Model.placementsOf (Model.columnKappas logMemory logBytecode heights)
+  ⟨logMemory, logBytecode, push, pull, count, placements, stackLog, stackLanes, heights⟩
 
-theorem buildLayout_eq (bc : Array UInt64) (lm : Nat) (rows : Array Nat) :
-    Model.buildLayout bc lm rows =
-      if (0 < bc.size ∧ bc.size &&& (bc.size - 1) = 0) ∧ busBits ≤ bitLength bc.size - 1 ∧
-          1 ≤ lm ∧ lm ≤ 30 ∧ rows.all (· ≤ 2 ^ 30) ∧ bitLength bc.size - 1 - busBits ≤ 30 ∧
+theorem buildLayout_eq (n : Nat) (lm : Nat) (rows : Array Nat) :
+    Model.buildLayout n lm rows =
+      if (0 < n ∧ n &&& (n - 1) = 0) ∧ busBits ≤ bitLength n - 1 ∧
+          1 ≤ lm ∧ lm ≤ 30 ∧ rows.all (· ≤ 2 ^ 30) ∧ bitLength n - 1 - busBits ≤ 30 ∧
           rows.size = nTables then
-        some (layoutF bc lm (bitLength bc.size - 1 - busBits) rows)
+        some (layoutF lm (bitLength n - 1 - busBits) rows)
       else none := by
   unfold Model.buildLayout log2Strict
-  by_cases h : 0 < bc.size ∧ bc.size &&& (bc.size - 1) = 0
+  by_cases h : 0 < n ∧ n &&& (n - 1) = 0
   · simp only [h, and_self, ↓reduceIte, true_and]
     rfl
   · simp only [h, ↓reduceIte, false_and]
 
 /-- `readAnnouncedSizes` after its scalars: the checks, the layout, the rate exponent. -/
-def tailP (bc : Array UInt64) (announced : Array EW) : Option (LayoutW × Nat) :=
+def tailP (n : Nat) (announced : Array EW) : Option (LayoutW × Nat) :=
   if announced.all (·.c1 == 0) then
     let logMemory := (announced.getD 0 0).c0.toNat
     let tableRows := (announced.extract 1 (1 + nTables)).map (·.c0.toNat)
     let logInverseRate := (announced.back?.getD 0).c0.toNat
     if 1 ≤ logInverseRate && logInverseRate ≤ 4 then
-      match Model.buildLayout bc logMemory tableRows with
+      match Model.buildLayout n logMemory tableRows with
       | none => none
       | some layout =>
         if Whir.minLogStack ≤ layout.stackLog && layout.stackLog ≤ Whir.maxLogStack then
@@ -407,14 +408,14 @@ def tailP (bc : Array UInt64) (announced : Array EW) : Option (LayoutW × Nat) :
     else none
   else none
 
-theorem readAnnouncedSizes_run (bc : Array UInt64) (t : TState) :
-    (Model.readAnnouncedSizes bc).run t = ((readScalars (2 + nTables)).run t).bind
-      fun p ↦ (tailP bc p.1).map (·, p.2) := by
+theorem readAnnouncedSizes_run (n : Nat) (t : TState) :
+    (Model.readAnnouncedSizes n).run t = ((readScalars (2 + nTables)).run t).bind
+      fun p ↦ (tailP n p.1).map (·, p.2) := by
   unfold Model.readAnnouncedSizes
   rw [StateT.run_bind]
   rcases (readScalars (2 + nTables)).run t with _ | ⟨a, t1⟩
   · rfl
-  · show (_ : Option _) = (tailP bc a).map (·, t1)
+  · show (_ : Option _) = (tailP n a).map (·, t1)
     unfold tailP
     have hr : ∀ (b : Bool) (s : TState), (Model.require b).run s = if b then some ((), s) else none :=
       fun b s ↦ by cases b <;> rfl
@@ -423,7 +424,7 @@ theorem readAnnouncedSizes_run (bc : Array UInt64) (t : TState) :
     · rfl
     cases h2 : (decide (1 ≤ (a.back?.getD 0).c0.toNat) && decide ((a.back?.getD 0).c0.toNat ≤ 4))
     · rfl
-    cases hb : Model.buildLayout bc (a.getD 0 0).c0.toNat
+    cases hb : Model.buildLayout n (a.getD 0 0).c0.toNat
         (Array.map (fun x ↦ x.c0.toNat) (a.extract 1 (1 + nTables))) with
     | none => rfl
     | some layout =>
@@ -508,18 +509,18 @@ theorem rowsA_getD {a : Array EW} (ha : a.size = 8) {i : Nat} (hi : i < 6) :
     Array.getElem?_eq_getElem (show 1 + i < a.size by omega)]
 
 /-- The layout phase 1 builds, from the bytecode and the scalars. -/
-def layoutA (bc : Array UInt64) (a : Array EW) : LayoutW :=
-  layoutF bc (lmA a) (bitLength bc.size - 5) (rowsA a)
+def layoutA (n : Nat) (a : Array EW) : LayoutW :=
+  layoutF (lmA a) (bitLength n - 5) (rowsA a)
 
 /-- Every check of phase 1. -/
-def TailOk (bc : Array UInt64) (a : Array EW) : Prop :=
+def TailOk (n : Nat) (a : Array EW) : Prop :=
   (a.all (·.c1 == 0)) = true ∧ (1 ≤ rateA a ∧ rateA a ≤ 4) ∧
-    (0 < bc.size ∧ bc.size &&& (bc.size - 1) = 0) ∧ (5 ≤ bitLength bc.size ∧ bitLength bc.size ≤ 35) ∧
+    (0 < n ∧ n &&& (n - 1) = 0) ∧ (5 ≤ bitLength n ∧ bitLength n ≤ 35) ∧
     (1 ≤ lmA a ∧ lmA a ≤ 30) ∧ (∀ i < 6, (rowsA a).getD i 0 ≤ 2 ^ 30) ∧
-    (layoutA bc a).stackLog ≤ 30
+    (layoutA n a).stackLog ≤ 30
 
-theorem layoutF_stackLog_ge (bc : Array UInt64) (lm lb : Nat) (rows : Array Nat) :
-    16 ≤ (layoutF bc lm lb rows).stackLog := by
+theorem layoutF_stackLog_ge (lm lb : Nat) (rows : Array Nat) :
+    16 ≤ (layoutF lm lb rows).stackLog := by
   have := (placementsOf_spec _ (columnKappas_size' lm lb (heightsF rows))).1
   simp only [layoutF]
   rw [show Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
@@ -533,8 +534,8 @@ theorem ite_false_of {α : Sort _} {c : Prop} [Decidable c] {a b : α} (h : ¬ c
     (if c then a else b) = b := by simp [h]
 
 open Classical in
-theorem tailP_eq (bc : Array UInt64) (a : Array EW) (ha : a.size = 8) :
-    tailP bc a = if TailOk bc a then some (layoutA bc a, rateA a) else none := by
+theorem tailP_eq (n : Nat) (a : Array EW) (ha : a.size = 8) :
+    tailP n a = if TailOk n a then some (layoutA n a, rateA a) else none := by
   have e1 : (a.getD 0 0).c0.toNat = lmA a := rfl
   have e2 : (a.extract 1 (1 + nTables)).map (·.c0.toNat) = rowsA a := rfl
   have e3 : (a.back?.getD 0).c0.toNat = rateA a := rfl
@@ -549,63 +550,62 @@ theorem tailP_eq (bc : Array UInt64) (a : Array EW) (ha : a.size = 8) :
       have := h i (by omega)
       rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi, Option.getD_some] at this
       simpa using this
-  have hb : bitLength bc.size - 1 - busBits = bitLength bc.size - 5 := by
+  have hb : bitLength n - 1 - busBits = bitLength n - 5 := by
     simp only [busBits]; omega
-  have hsl := layoutF_stackLog_ge bc (lmA a) (bitLength bc.size - 5) (rowsA a)
+  have hsl := layoutF_stackLog_ge (lmA a) (bitLength n - 5) (rowsA a)
   unfold tailP
   simp only [e1, e2, e3]
   rw [buildLayout_eq, hb]
   by_cases h1 : (a.all fun x ↦ x.c1 == 0) = true
   swap
-  · simp only [h1, Bool.false_eq_true, ↓reduceIte, show ¬ TailOk bc a from fun h ↦ h1 h.1]
+  · simp only [h1, Bool.false_eq_true, ↓reduceIte, show ¬ TailOk n a from fun h ↦ h1 h.1]
   by_cases h2 : 1 ≤ rateA a ∧ rateA a ≤ 4
   swap
-  · simp only [h1, ↓reduceIte, show ¬ TailOk bc a from fun h ↦ h2 h.2.1]
+  · simp only [h1, ↓reduceIte, show ¬ TailOk n a from fun h ↦ h2 h.2.1]
     have : (decide (1 ≤ rateA a) && decide (rateA a ≤ 4)) = false := by
       simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     simp only [this, Bool.false_eq_true, ↓reduceIte]
   have h2' : (decide (1 ≤ rateA a) && decide (rateA a ≤ 4)) = true := by simp [h2]
   simp only [h1, h2', ↓reduceIte]
-  by_cases hc : (0 < bc.size ∧ bc.size &&& (bc.size - 1) = 0) ∧ busBits ≤ bitLength bc.size - 1 ∧
+  by_cases hc : (0 < n ∧ n &&& (n - 1) = 0) ∧ busBits ≤ bitLength n - 1 ∧
       1 ≤ lmA a ∧ lmA a ≤ 30 ∧ ((rowsA a).all (· ≤ 2 ^ 30)) = true ∧
-      bitLength bc.size - 5 ≤ 30 ∧ (rowsA a).size = nTables
+      bitLength n - 5 ≤ 30 ∧ (rowsA a).size = nTables
   · rw [ite_true_of hc]
     obtain ⟨c3, c4, c5, c6, c7, c8, -⟩ := hc
     simp only [busBits] at c4
-    by_cases h7 : (layoutF bc (lmA a) (bitLength bc.size - 5) (rowsA a)).stackLog ≤ 30
-    · have hok : TailOk bc a := ⟨h1, h2, c3, ⟨by omega, by omega⟩, ⟨c5, c6⟩, hall.mp c7, h7⟩
-      have : (decide (Whir.minLogStack ≤ (layoutF bc (lmA a) (bitLength bc.size - 5)
-          (rowsA a)).stackLog) && decide ((layoutF bc (lmA a) (bitLength bc.size - 5)
+    by_cases h7 : (layoutF (lmA a) (bitLength n - 5) (rowsA a)).stackLog ≤ 30
+    · have hok : TailOk n a := ⟨h1, h2, c3, ⟨by omega, by omega⟩, ⟨c5, c6⟩, hall.mp c7, h7⟩
+      have : (decide (Whir.minLogStack ≤ (layoutF (lmA a) (bitLength n - 5)
+          (rowsA a)).stackLog) && decide ((layoutF (lmA a) (bitLength n - 5)
           (rowsA a)).stackLog ≤ Whir.maxLogStack)) = true := by
         rw [show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
         simp only [Bool.and_eq_true, decide_eq_true_eq]
         omega
       simp only [this, hok, ↓reduceIte, layoutA]
-    · have hok : ¬ TailOk bc a := fun h ↦ h7 h.2.2.2.2.2.2
-      have : (decide (Whir.minLogStack ≤ (layoutF bc (lmA a) (bitLength bc.size - 5)
-          (rowsA a)).stackLog) && decide ((layoutF bc (lmA a) (bitLength bc.size - 5)
+    · have hok : ¬ TailOk n a := fun h ↦ h7 h.2.2.2.2.2.2
+      have : (decide (Whir.minLogStack ≤ (layoutF (lmA a) (bitLength n - 5)
+          (rowsA a)).stackLog) && decide ((layoutF (lmA a) (bitLength n - 5)
           (rowsA a)).stackLog ≤ Whir.maxLogStack)) = false := by
         rw [show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
         simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]
         omega
       simp only [this, hok, Bool.false_eq_true, ↓reduceIte]
   · rw [ite_false_of hc]
-    have hok : ¬ TailOk bc a := fun ⟨_, _, c3, c4, c5, c6, _⟩ ↦
+    have hok : ¬ TailOk n a := fun ⟨_, _, c3, c4, c5, c6, _⟩ ↦
       hc ⟨c3, by simp only [busBits]; omega, c5.1, c5.2, hall.mpr c6, by omega, by
         rw [hrs]; rfl⟩
     simp only [hok, ↓reduceIte]
 
 /-- **The layout's fields** as the code computes them. -/
-theorem layoutF_facts (bc : Array UInt64) (lm lb : Nat) (rows : Array Nat) :
-    (layoutF bc lm lb rows).logMemory = lm ∧ (layoutF bc lm lb rows).logBytecode = lb ∧
-      (layoutF bc lm lb rows).bytecode = bc ∧
-      (layoutF bc lm lb rows).tableLogHeights = heightsF rows ∧
-      busBlocks (heightsF rows) rows = ((layoutF bc lm lb rows).push,
-        (layoutF bc lm lb rows).pull, (layoutF bc lm lb rows).count) ∧
-      (layoutF bc lm lb rows).placements.size = 158 ∧
-      (∀ c < 158, (layoutF bc lm lb rows).placements.getD c none =
+theorem layoutF_facts (lm lb : Nat) (rows : Array Nat) :
+    (layoutF lm lb rows).logMemory = lm ∧ (layoutF lm lb rows).logBytecode = lb ∧
+      (layoutF lm lb rows).tableLogHeights = heightsF rows ∧
+      busBlocks (heightsF rows) rows = ((layoutF lm lb rows).push,
+        (layoutF lm lb rows).pull, (layoutF lm lb rows).count) ∧
+      (layoutF lm lb rows).placements.size = 158 ∧
+      (∀ c < 158, (layoutF lm lb rows).placements.getD c none =
         plF (kapF lm lb (heightsF rows)) c) ∧
-      (layoutF bc lm lb rows).stackLog =
+      (layoutF lm lb rows).stackLog =
         max Whir.minLogStack (log2Ceil (sumF (kapF lm lb (heightsF rows)) 0)) := by
   have hk := columnKappas_size' lm lb (heightsF rows)
   obtain ⟨h1, h2, h3⟩ := placementsOf_spec _ hk
@@ -614,7 +614,7 @@ theorem layoutF_facts (bc : Array UInt64) (lm lb : Nat) (rows : Array Nat) :
   simp only [layoutF]
   rw [show Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
     tableLogFloors.toArray = heightsF rows from rfl]
-  refine ⟨trivial, trivial, trivial, rfl, rfl, h2, fun c hc ↦ ?_, ?_⟩
+  refine ⟨trivial, trivial, rfl, rfl, h2, fun c hc ↦ ?_, ?_⟩
   · rw [h3 c hc]; exact plF_congr hκ hc
   · rw [h1, sumF_congr hκ]
 
@@ -624,5 +624,50 @@ theorem kapF_le {lm lb : Nat} {hs : Array Nat} (hlm : lm ≤ 30) (hlb : lb ≤ 3
   have := hhs 3 (by omega); have := hhs 4 (by omega); have := hhs 5 (by omega)
   unfold kapF
   split_ifs <;> omega
+
+/-! ## The stack's committed lanes -/
+
+theorem le_two_pow_log2Ceil (P : Nat) : P ≤ 2 ^ log2Ceil P := by
+  unfold log2Ceil bitLength
+  split
+  · rename_i h; omega
+  · have := Nat.lt_log2_self (n := P - 1)
+    omega
+
+/-- **The stack's commitment encodes at most `2^initialFold` lanes**: the placed words fit in the
+stack. -/
+theorem placementsOf_lanes_le (kappas : Array Nat) :
+    (Model.placementsOf kappas).2.2 ≤ 2 ^ Whir.initialFold := by
+  unfold Model.placementsOf
+  simp only []
+  generalize Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
+        !keccakOutputTable[c]?.getD false) (Array.range kappas.size) = bw
+  generalize hs : bw.map (kappas.getD · 0) = sizes
+  obtain ⟨h2, -, -⟩ := stackOffsets_spec sizes
+  generalize Model.stackOffsets sizes = sw at h2 ⊢
+  obtain ⟨ow, tw⟩ := sw
+  simp only at h2 ⊢
+  have hP : sizes.foldl (fun placed kappa ↦ placed + 2 ^ kappa) 0 =
+      ((List.range sizes.size).map (2 ^ sizes.getD · 0)).sum := by
+    rw [← Array.foldl_toList, foldl_pow_sum, Nat.zero_add]
+    conv_lhs => rw [list_eq_map_range sizes.toList]
+    simp [List.map_map, Function.comp_def, List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?]
+  rw [hP]
+  generalize ((List.range sizes.size).map (2 ^ sizes.getD · 0)).sum = P at h2 ⊢
+  have hle := le_two_pow_log2Ceil P
+  rw [← h2] at hle
+  have hmin : Whir.minLogStack = 16 := rfl
+  have hfold : Whir.initialFold = 6 := rfl
+  rw [hfold, Nat.shiftRight_eq_div_pow]
+  generalize hL : max Whir.minLogStack tw = L
+  have hL16 : 16 ≤ L := by rw [← hL, hmin]; exact Nat.le_max_left _ _
+  have htw : tw ≤ L := by rw [← hL]; exact Nat.le_max_right _ _
+  have hPL : P ≤ 2 ^ 6 * 2 ^ (L - 6) := by
+    rw [← pow_add, show 6 + (L - 6) = L by omega]
+    exact le_trans hle (Nat.pow_le_pow_right (by norm_num) htw)
+  have hM : 0 < 2 ^ (L - 6) := Nat.two_pow_pos _
+  generalize 2 ^ (L - 6) = M at hPL hM ⊢
+  rw [Nat.div_le_iff_le_mul_add_pred hM]
+  omega
 
 end NativeVm.Math.Layout

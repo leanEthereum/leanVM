@@ -12,10 +12,8 @@ Keccak-f[1600] in `Id`). `TState.Rel t s` says the two states agree:
 
 * the sponges' states are equal, their waiting scalars equal under `EW.toE` (tags as numbers), their
   ground challenges equal under `EW.toE` (`SpongeW.Rel`);
-* the stream from the cursor is the statement's stream under `EW.toE`, the cursor within the stream;
-* the openings from the phase cursor are the statement's under `OpeningW.toOpening`, the phase
-  cursor within them;
-* the roots read are equal (`RootW.toRoot`).
+* the proof's bytes between the cursors are the statement's bytes not yet read;
+* the roots read are equal (`RootW.toRoot`), each with its row no wider than its leaf.
 
 `Sim m p R` (`m` simulates `p`, the results related by `R`): from related states, both reject, or
 both return, with related results and related states. A phase is proved by composing the
@@ -33,15 +31,9 @@ open LeanVM.Protocol.KeccakHash
 
 /-! ## The correspondence of states -/
 
-/-- The opening a decoded one denotes: its position as a number, its leaf's words as `K`. -/
-def _root_.NativeVm.Model.OpeningW.toOpening (o : OpeningW) : Opening :=
-  ⟨o.leafIndex.toNat, o.leaf.toList.map K.ofLane, o.path.toList⟩
-
-/-- A phase of openings as the statement holds it. -/
-def phaseOpenings (phase : Array OpeningW) : List Opening := phase.toList.map OpeningW.toOpening
-
-/-- A root as the statement holds it: digest, height, width. -/
-def _root_.NativeVm.Model.RootW.toRoot (r : RootW) : Digest × ℕ × ℕ := (r.digest, r.height, r.width)
+/-- A root as the statement holds it: digest, height, width, row. -/
+def _root_.NativeVm.Model.RootW.toRoot (r : RootW) : Digest256 × ℕ × ℕ × ℕ :=
+  (r.digest, r.height, r.width, r.row)
 
 /-- The waiting scalars as the statement holds them. -/
 def pendingE (pending : Array (EW × UInt64)) : List (E × ℕ) :=
@@ -53,15 +45,13 @@ structure _root_.NativeVm.Model.SpongeW.Rel (w : SpongeW) (s : Sponge) : Prop wh
   pending : pendingE w.pending = s.pending
   ground : w.ground.map EW.toE = s.ground
 
-/-- **The correspondence of states**: the sponges agree, the stream from the cursor and the
-openings from the phase cursor are the statement's, the cursors within bounds, the roots equal. -/
+/-- **The correspondence of states**: the sponges agree, the proof's bytes left are the same, the
+roots are equal, and every root's row fits in its leaf (as `readCommitment`'s callers make it). -/
 structure _root_.NativeVm.Model.TState.Rel (t : TState) (s : VerifierProgramState) : Prop where
   sponge : t.sponge.Rel s.sponge
-  cursor_le : t.cursor ≤ t.stream.size
-  stream : (t.stream.toList.drop t.cursor).map EW.toE = s.stream
-  phase_le : t.phase ≤ t.openings.size
-  openings : (t.openings.toList.drop t.phase).map phaseOpenings = s.openings
+  proof : t.proof = s.proof
   roots : t.roots.toList.map RootW.toRoot = s.roots
+  rowLe : ∀ r ∈ t.roots.toList, r.row ≤ r.width
 
 /-! ## The simulation judgement -/
 
@@ -95,7 +85,7 @@ theorem bind_assoc' (p : VerifierProgram α) (f : α → VerifierProgram β)
   | read k ih => exact congrArg VerifierProgram.read (funext ih)
   | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
-  | commit h w k ih => exact congrArg (VerifierProgram.commit h w) ih
+  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
 
 theorem bind_ret (p : VerifierProgram α) : p.bind .ret = p := by
@@ -105,7 +95,7 @@ theorem bind_ret (p : VerifierProgram α) : p.bind .ret = p := by
   | read k ih => exact congrArg VerifierProgram.read (funext ih)
   | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
-  | commit h w k ih => exact congrArg (VerifierProgram.commit h w) ih
+  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
 
 /-- The verifier language is a lawful monad, so the monad laws normalize its programs. -/
@@ -123,40 +113,53 @@ end VerifierProgram
 @[simp] theorem runSpec_fail {β : Type} (s : VerifierProgramState) :
     runSpec (.fail : VerifierProgram β) s = none := rfl
 
-/-- The run of a sequence is the runs in turn. -/
-theorem runSpec_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
-    (s : VerifierProgramState) :
-    runSpec (p >>= f) s = (runSpec p s).bind fun y ↦ runSpec (f y.1) y.2 := by
-  rw [VerifierProgram.bind_eq]
+/-- The run of a sequence over any permutation in `Id` is the runs in turn. -/
+theorem run_bind_id (π : KeccakState → Id KeccakState) {α β : Type} (p : VerifierProgram α)
+    (f : α → VerifierProgram β) (s : VerifierProgramState) :
+    Id.run (run π (p.bind f) s) =
+      (Id.run (run π p s)).bind fun y ↦ Id.run (run π (f y.1) y.2) := by
   induction p generalizing s with
   | ret a => rfl
   | fail => rfl
   | read k ih =>
-    rcases s with ⟨⟨st, pend, _ | c⟩, _ | ⟨x, xs⟩, os, rs⟩
-    · rfl
-    · exact ih x _
-    · rfl
+    simp only [VerifierProgram.bind, Compile.run]
+    split
+    · exact ih _ _
     · rfl
   | sample k ih => exact ih _ _
   | grind b k ih =>
-    rcases s with ⟨⟨st, pend, _ | c⟩, _ | ⟨x, xs⟩, os, rs⟩
-    · rfl
-    · simp only [VerifierProgram.bind, runSpec, Compile.run, Id.run_bind]
+    simp only [VerifierProgram.bind, Compile.run]
+    split
+    · show (if _ then _ else _) = Option.bind (if _ then _ else _) _
       split
       · exact ih _
       · rfl
     · rfl
+  | commit h w r k ih =>
+    simp only [VerifierProgram.bind, Compile.run]
+    split
+    · split
+      · exact ih _
+      · rfl
     · rfl
-  | commit h w k ih =>
-    rcases s with ⟨⟨st, pend, _ | c⟩, _ | ⟨x0, _ | ⟨x1, xs⟩⟩, os, rs⟩ <;> first | rfl | exact ih _
   | query i ps k ih =>
-    rcases s with ⟨sp, st, _ | ⟨ph, rest⟩, rs⟩ <;> rcases hr : rs[i]? with _ | ⟨root, height, width⟩
-    all_goals simp only [VerifierProgram.bind, runSpec, Compile.run, hr]
-    all_goals try rfl
-    generalize openPhase (m := Id) keccakF1600 root height width ps ph = o
-    rcases o with _ | rows
+    simp only [VerifierProgram.bind, Compile.run]
+    split
+    · rename_i root height width row _
+      show (match Id.run (openWith π root height width row ps s.proof) with
+          | some (openings, rest) => _ | none => _) =
+        Option.bind (match Id.run (openWith π root height width row ps s.proof)
+          with | some (openings, rest) => _ | none => _) _
+      rcases Id.run (openWith π root height width row ps s.proof) with _ | ⟨openings, rest⟩
+      · rfl
+      · exact ih _ _
     · rfl
-    · exact ih rows _
+
+/-- The run of a sequence is the runs in turn. -/
+theorem runSpec_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
+    (s : VerifierProgramState) :
+    runSpec (p >>= f) s = (runSpec p s).bind fun y ↦ runSpec (f y.1) y.2 :=
+  run_bind_id keccakF1600 p f s
 
 /-! ## Composition -/
 

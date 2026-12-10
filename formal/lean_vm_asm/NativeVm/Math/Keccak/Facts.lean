@@ -1,6 +1,8 @@
 module
 
 public import NativeVm.Math.Keccak.Pure
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 /-!
 # Phase 6's model values, entry by entry
@@ -451,7 +453,7 @@ theorem slotWeights_size (logSteps : Nat) (claim : KeccakClaimW) (first count : 
   obtain ⟨hs, hr⟩ := slotOuter_size first
     (eqKernel (claim.point.extract (logSteps - 4) claim.point.size)) claim.weights count
     (Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 0))
-  rw [keccakSlotWeights]
+  simp only [keccakSlotWeights, Scaled.mul_fill]
   refine ⟨by rw [hs, Array.size_replicate, qkeccakSlotBits_eq]; rfl, fun r h ↦ ?_⟩
   rw [hr, slotInit_getD h, Array.size_replicate]
 
@@ -460,7 +462,8 @@ theorem slotWeights_getD (logSteps : Nat) (claim : KeccakClaimW) {first count : 
     ((keccakSlotWeights logSteps claim first count).getD r #[]).getD z 0 =
       slotRow logSteps claim first count r z := by
   -- `r < 64` bounds every write: `first + count ≤ 2` is not needed.
-  rw [keccakSlotWeights, slotOuter first _ _ count _ (fun r h ↦ by
+  simp only [keccakSlotWeights, Scaled.mul_fill]
+  rw [slotOuter first _ _ count _ (fun r h ↦ by
     rw [slotInit_getD h, Array.size_replicate]) r hr z hz, slotInit_getD hr, slotRow]
   simp [Array.getD_eq_getD_getElem?, hz]
 

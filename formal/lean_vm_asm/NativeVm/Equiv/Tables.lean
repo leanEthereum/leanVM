@@ -94,8 +94,8 @@ theorem Sim.tableSumcheck (heights : Array ℕ) (busForms : Array (Array FormW))
   · simpa [Array.toList_reverse, List.map_reverse] using hab.2
 
 /-- **Phase 4** (`tablePhase`): each table's point and evaluations. -/
-theorem Sim.tablePhase (layout : LayoutW) (bus : BusResultW) :
-    Sim (Model.tablePhase layout bus) (Verifier.tablePhase layout.toSpec bus.toSpec)
+theorem Sim.tablePhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K) (bus : BusResultW) :
+    Sim (Model.tablePhase layout bus) (Verifier.tablePhase (layout.toSpec bytecode) bus.toSpec)
       (fun a b ↦ a.toList.map convEval = b) := by
   unfold Model.tablePhase Verifier.tablePhase
   rw [nConstraints_eq]

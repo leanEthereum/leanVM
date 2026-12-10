@@ -136,6 +136,7 @@ theorem keccakSlotWeights_eq (logSteps : ℕ) (claim : KeccakClaimW) (first coun
       Verifier.keccakSlotWeights logSteps claim.toSpec first count := by
   unfold Model.keccakSlotWeights Verifier.keccakSlotWeights KeccakClaimW.toSpec
   dsimp only
+  simp only [Scaled.mul_fill]
   rw [eqKernel_drop, toArray_map_toE]
   generalize Model.eqKernel (claim.point.extract (logSteps - 4) claim.point.size) = seg
   generalize hW : (List.range count).foldl (fun rows segment ↦

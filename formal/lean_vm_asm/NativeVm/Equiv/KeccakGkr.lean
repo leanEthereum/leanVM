@@ -43,6 +43,7 @@ theorem sim_keccakOpen (logSteps : ℕ) (claim : KeccakClaimW) (first count : �
     Sim (Model.keccakOpen logSteps claim first count value)
       (Verifier.keccakOpen logSteps claim.toSpec first count value') OpenRel := by
   unfold Model.keccakOpen Verifier.keccakOpen Model.sumcheckPlain
+  simp only [Scaled.mul_fill]
   refine Sim.bind (Sim.sumcheck hv _ (replicate_none_map _)) fun a b h ↦ ?_
   obtain ⟨slot, v⟩ := a
   obtain ⟨slot', v'⟩ := b
@@ -55,6 +56,7 @@ theorem sim_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaimW) :
     Sim (Model.verifyKeccakLayer logSteps step claim)
       (Verifier.verifyKeccakLayer logSteps step claim.toSpec) (fun a b ↦ a.toSpec = b) := by
   unfold Model.verifyKeccakLayer Verifier.verifyKeccakLayer Model.sumcheckPlain
+  simp only [Scaled.mul_fill, eqKernelScaled_eq]
   dsimp only [KeccakClaimW.toSpec]
   refine Sim.bind (Sim.readScalars _) fun product product' hp ↦ ?_
   obtain ⟨rfl, -⟩ := hp
@@ -128,11 +130,7 @@ theorem sim_verifyKeccak (logSteps : ℕ) (inst output : Array EW) :
   subst hw
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · simp only [EW.beq_iff_toE, EW.toE_mul, toE_getD, List.headD_eq_getD]
-  refine Sim.bind (R := fun o o' ↦ o.toList.map ColumnClaimW.toSpec = o') (Sim.pure ?_)
-    fun outputs outputs' houtputs ↦ ?_
-  · simp only [List.map_cons, List.map_nil, ColumnClaimW.toSpec,
-      Array.toList_append, List.map_append, toList_extract_zero, toList_extract_size,
-      List.map_take, List.map_drop]
+  simp only [pure_bind]
   refine Sim.bind (Sim.sumcheck rfl _ (replicate_none_map _)) fun a b h ↦ ?_
   obtain ⟨low, v⟩ := a
   obtain ⟨low', v'⟩ := b
@@ -149,17 +147,22 @@ theorem sim_verifyKeccak (logSteps : ℕ) (inst output : Array EW) :
   obtain ⟨rfl, -⟩ := hsl
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · simp only [EW.beq_iff_toE, EW.toE_mul, toE_multilinearEval, toE_dot, KeccakClaimW.toSpec]
-  refine Sim.pure ⟨houtputs, ?_, rfl⟩
-  simp only [Array.toList_append, List.map_append, toList_extract_zero, List.map_take,
-    KeccakClaimW.toSpec]
+  refine Sim.pure ⟨?_, ?_, rfl⟩
+  · simp only [List.map_cons, List.map_nil, ColumnClaimW.toSpec,
+      Array.toList_append, List.map_append, toList_extract_zero, toList_extract_size,
+      List.take_append_drop]
+  · simp only [Array.toList_append, List.map_append, toList_extract_zero, List.map_take,
+      KeccakClaimW.toSpec]
 
 /-- **Phase 6**: the model's `keccakPhase` simulates the statement's, the layout read by
 `LayoutW.toSpec` and the tables' evaluations through `EW.toE`. -/
-theorem sim_keccakPhase (layout : LayoutW) (evaluations : Array (Array EW × Array EW))
+theorem sim_keccakPhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K)
+    (evaluations : Array (Array EW × Array EW))
     (evaluations' : List (List E × List E))
     (hev : evaluations.toList.map (fun (p, v) ↦ (p.toList.map EW.toE, v.toList.map EW.toE)) =
       evaluations') :
-    Sim (Model.keccakPhase layout evaluations) (Verifier.keccakPhase layout.toSpec evaluations')
+    Sim (Model.keccakPhase layout evaluations)
+      (Verifier.keccakPhase (layout.toSpec bytecode) evaluations')
       KeccakRel := by
   unfold Model.keccakPhase Verifier.keccakPhase
   have hget : evaluations'.getD Verifier.opKeccak ([], []) =
@@ -169,7 +172,7 @@ theorem sim_keccakPhase (layout : LayoutW) (evaluations : Array (Array EW × Arr
     simp only [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, List.getElem?_map,
       Array.getElem?_toList]
     cases evaluations[Verifier.opKeccak]? <;> rfl
-  have hlog : layout.toSpec.tableLogHeights.getD Verifier.opKeccak 0 =
+  have hlog : (layout.toSpec bytecode).tableLogHeights.getD Verifier.opKeccak 0 =
       layout.tableLogHeights.getD Verifier.opKeccak 0 := by
     simp [LayoutW.toSpec, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   rw [hget, hlog]

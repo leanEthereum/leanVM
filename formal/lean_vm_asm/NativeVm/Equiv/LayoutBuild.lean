@@ -25,7 +25,7 @@ through `LayoutW.toSpec`, `none` where it is `none`. Its parts:
 
 namespace NativeVm.Model
 
-open LeanVM.Protocol.Verifier NativeVm.Equiv
+open LeanVM LeanVM.Protocol.Verifier NativeVm.Equiv
 
 /-- `N_TABLES`. -/
 theorem nTables_eq : nTables = tables.length := rfl
@@ -108,10 +108,18 @@ theorem offsets_getD (n : ℕ) (bw ow : Array ℕ) (os : List ℕ) (h1 : ow.toLi
     rcases Nat.lt_or_ge c n with hcn | hcn <;>
       simp [List.getD_eq_getElem?_getD, hcn]
 
+theorem foldl_pow_sum : ∀ (l : List ℕ) (a : ℕ),
+    l.foldl (fun p k ↦ p + 2 ^ k) a = a + (l.map (2 ^ ·)).sum
+  | [], a => by simp
+  | k :: l, a => by
+    rw [List.foldl_cons, foldl_pow_sum l, List.map_cons, List.sum_cons]
+    omega
+
 /-- `placementsOf`, on a column count within the global columns. -/
 theorem placementsOf_toSpec (kappas : Array ℕ) (h : kappas.size ≤ columnCount) :
     (placementsOf kappas).1.toList = (LeanVM.Protocol.Verifier.placementsOf kappas.toList).1 ∧
-      (placementsOf kappas).2 = (LeanVM.Protocol.Verifier.placementsOf kappas.toList).2 := by
+      (placementsOf kappas).2.1 = (LeanVM.Protocol.Verifier.placementsOf kappas.toList).2.1 ∧
+      (placementsOf kappas).2.2 = (LeanVM.Protocol.Verifier.placementsOf kappas.toList).2.2 := by
   have hsize : kappas.toList.length = kappas.size := Array.length_toList
   have hb : (Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
         !keccakOutputTable[c]?.getD false) (Array.range kappas.size)).toList =
@@ -148,7 +156,15 @@ theorem placementsOf_toSpec (kappas : Array ℕ) (h : kappas.size ≤ columnCoun
   obtain ⟨ow, tw⟩ := sw
   obtain ⟨os, ts⟩ := ss
   simp only at h1 h2 hlen ⊢
-  refine ⟨?_, by rw [h2]⟩
+  refine ⟨?_, by rw [h2], ?_⟩
+  swap
+  · simp only [h2, committedLanes, Nat.shiftRight_eq_div_pow]
+    congr 2
+    rw [← Array.foldl_toList, foldl_pow_sum, Nat.zero_add, Array.toList_map, List.map_map]
+    congr 2
+    apply List.map_congr_left
+    intro c _
+    simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?]
   simp only [offsets_getD kappas.size bw ow os h1 hnd hlt hlen, Array.toList_map,
     Array.toList_zipIdx]
   refine List.map_congr_left fun x hx ↦ ?_
@@ -194,21 +210,20 @@ theorem columnKappas_size (logMemory logBytecode : ℕ) (heights : Array ℕ) :
   omega
 
 /-- **`buildLayout`** is the statement's, through `LayoutW.toSpec`. -/
-theorem buildLayout_toSpec (bytecode : Array UInt64) (logMemory : ℕ) (tableRows : Array ℕ) :
-    (buildLayout bytecode logMemory tableRows).map LayoutW.toSpec =
-      LeanVM.Protocol.Verifier.buildLayout (bytecode.toList.map LeanVM.Parameters.K.ofLane)
-        logMemory tableRows.toList := by
+theorem buildLayout_toSpec (bytecode : List LeanVM.Parameters.K) (logMemory : ℕ)
+    (tableRows : Array ℕ) :
+    (buildLayout bytecode.length logMemory tableRows).map (·.toSpec bytecode) =
+      LeanVM.Protocol.Verifier.buildLayout bytecode logMemory tableRows.toList := by
   unfold buildLayout LeanVM.Protocol.Verifier.buildLayout
-  rw [List.length_map, Array.length_toList]
-  rcases log2Strict bytecode.size with _ | logLength
+  rcases log2Strict bytecode.length with _ | logLength
   · rfl
   simp only []
   have hcond : (busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
       tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧ tableRows.size = nTables) ↔
-      (busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
+      (busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧ logMemory ≤ Parameters.maxLogMem ∧
       tableRows.toList.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧
       tableRows.toList.length = tables.length) := by
-    simp [nTables_eq]
+    simp [nTables_eq, Parameters.minLogMem, Parameters.maxLogMem]
   by_cases hc : busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
       tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧ tableRows.size = nTables
   · have hc' := hcond.1 hc
@@ -223,12 +238,12 @@ theorem buildLayout_toSpec (bytecode : Array UInt64) (logMemory : ℕ) (tableRow
         tableLogFloors.toArray).size = 6 := by
       simp [hrows, tableLogFloors]
     obtain ⟨hb1, hb2, hb3⟩ := busBlocks_toSpec _ _ hhs hrows
-    obtain ⟨hp1, hp2⟩ := placementsOf_toSpec (columnKappas logMemory (logLength - busBits)
+    obtain ⟨hp1, hp2, hp3⟩ := placementsOf_toSpec (columnKappas logMemory (logLength - busBits)
       (Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows tableLogFloors.toArray))
       (columnKappas_size .. ).le
-    rw [columnKappas_toSpec, hh] at hp1 hp2
+    rw [columnKappas_toSpec, hh] at hp1 hp2 hp3
     rw [hh] at hb1 hb2 hb3
-    simp only [Option.map_some, LayoutW.toSpec, hb1, hb2, hb3, hp1, hp2, hh]
+    simp only [Option.map_some, LayoutW.toSpec, hb1, hb2, hb3, hp1, hp2, hp3, hh]
   · have hc' := mt hcond.2 hc
     split_ifs
     rfl

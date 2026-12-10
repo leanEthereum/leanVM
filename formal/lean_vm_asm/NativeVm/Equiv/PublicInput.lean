@@ -21,19 +21,22 @@ namespace NativeVm.Equiv
 open NativeVm.Model LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-- `Layout.placement`. -/
-theorem _root_.NativeVm.Model.LayoutW.placement_toSpec (layout : LayoutW) (column : ℕ) :
-    layout.placement column = layout.toSpec.placement column := by
+theorem _root_.NativeVm.Model.LayoutW.placement_toSpec (layout : LayoutW)
+    (bytecode : List LeanVM.Parameters.K) (column : ℕ) :
+    layout.placement column = (layout.toSpec bytecode).placement column := by
   simp [LayoutW.placement, Verifier.Layout.placement, LayoutW.toSpec, List.getD_eq_getElem?_getD]
 
 /-- **Phase 5** (`publicInputPhase`): the two memory columns' claims. -/
-theorem Sim.publicInputPhase (layout : LayoutW) (publicInput : Vector UInt64 4) :
+theorem Sim.publicInputPhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K)
+    (publicInput : Vector UInt64 4) :
     Sim (Model.publicInputPhase layout publicInput)
-      (Verifier.publicInputPhase layout.toSpec publicInput)
+      (Verifier.publicInputPhase (layout.toSpec bytecode) publicInput)
       (fun a b ↦ a.toList.map ColumnClaimW.toSpec = b) := by
   unfold Model.publicInputPhase Verifier.publicInputPhase
   refine Sim.bind Sim.sampleChallenge fun c c' hc ↦ Sim.pure ?_
   subst hc
-  simp [ColumnClaimW.toSpec, toE_multilinearEval, LayoutW.placement_toSpec, KeccakHash.digestHalves,
+  simp [ColumnClaimW.toSpec, toE_multilinearEval, LayoutW.placement_toSpec layout bytecode,
+    KeccakHash.digestHalves,
     Verifier.memory0, Verifier.memory1]
 
 end NativeVm.Equiv
