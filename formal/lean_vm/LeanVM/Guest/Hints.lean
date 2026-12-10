@@ -54,8 +54,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup lxWindow count
-  cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints valueCells xmssHints
-  lowWord sphincsLayer sphincsHints daHints climbSteps leafCells queryWindowBits capDepthOf
+  cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints valueCells bytesCells
+  randomizerHint indexWord treeWord paddedKeyInput keyGrid windowQ lxQ xmssHints lowWord
+  sphincsLayer spTopWindows sphincsHints daHints climbSteps leafCells queryWindowBits capDepthOf
   openedPositions pathTie blockOrder runHeads runGroups kappaKey blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)
 
