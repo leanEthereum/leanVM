@@ -454,7 +454,8 @@ def main():
     kat_path = pathlib.Path(args.kat_hex) if args.kat_hex else repo_root / f"crates/{crate}/tests/{crate}/known_answer.hex"
 
     funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf(
-        "x86_64", elf_path, args.clang, args.objdump, scheme=args.scheme
+        "x86_64", elf_path, args.clang, args.objdump,
+        ["--no-wrappers"] if args.scheme == "xmss" else [], scheme=args.scheme
     )
     _, _, first_diff = linked_layout.elf_type(elf_path)
 

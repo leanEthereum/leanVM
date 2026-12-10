@@ -5,8 +5,8 @@ Usage:
   lockstep_arm.py [--scheme sphincs|xmss] --elf ELF --unexecuted FILE [--update-sites] [--kat-hex PATH]
 
 `ELF` must hold the proved `sphincs_verify` without wrappers (`check-linked-elf-arm --no-wrappers`
-accepts it), or with `--scheme xmss` the proved `xmss_verify` (`check-linked-elf-xmss-arm` accepts
-it). For each input (the valid known answer, the signature with one bit flipped, the public
+accepts it), or with `--scheme xmss` the proved `xmss_verify`
+(`check-linked-elf-xmss-arm --no-wrappers` accepts it). For each input (the valid known answer, the signature with one bit flipped, the public
 key with one bit flipped), runs `lockstep-arm`, which executes the proved programs with Kraken's
 `Directives.interp` at the ELF's addresses, and Unicorn on the ELF's bytes from the same entry
 state, and compares, after every instruction, the PC, `X0` to `X30`, `SP` and `NZCV`; then, at
@@ -179,7 +179,7 @@ def main():
     elf_path = pathlib.Path(args.elf)
     funcs, rodata, _, _, _, _ = linked_layout.inspect_elf(
         "aarch64", elf_path, args.clang, args.objdump,
-        ["--no-wrappers"] if args.scheme == "sphincs" else [], scheme=args.scheme
+        ["--no-wrappers"], scheme=args.scheme
     )
     lines = [l.strip() for l in kat.read_text().splitlines() if l.strip()]
     pk, sig = bytes.fromhex(lines[0]), bytes.fromhex(lines[1])

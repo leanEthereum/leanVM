@@ -3,7 +3,7 @@
 #
 # Links the proved `sphincs_verify` (with `--scheme xmss`: `xmss_verify`) of
 # `rustc/asm/signatures-aarch64.s` into a static AArch64 ELF with `--no-relax`, checks it with
-# `check-linked-elf-arm --no-wrappers` (`check-linked-elf-xmss-arm`), and runs the valid known
+# `check-linked-elf-arm --no-wrappers` (`check-linked-elf-xmss-arm --no-wrappers`), and runs the valid known
 # answer, one tampered signature and one tampered public key in lockstep: after every instruction,
 # the PC, `X0` to `X30`, `SP` and `NZCV` of Kraken and Unicorn must be equal, and at return the
 # stack. Exits 0 only if they agree at each step and the instruction sites that no input executes

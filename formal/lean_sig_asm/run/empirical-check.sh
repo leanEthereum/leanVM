@@ -303,7 +303,7 @@ printf 'int xmss_verify(void*,void*,void*); int _start(void){return xmss_verify(
   | clang --target=aarch64-unknown-linux-musl -x c -c - -o "$tmp/main_xmss_arm.o"
 "$rust_lld" -flavor gnu --no-relax -o "$tmp/arm_xmss_test" "$tmp/main_xmss_arm.o" "$tmp/sig_xmss_arm.o"
 python3 "$here/linked_layout.py" --scheme xmss --arch aarch64 --elf "$tmp/arm_xmss_test" \
-  --emit-layout-json "$tmp/arm_xmss_layout.json"
+  --checker-arg=--no-wrappers --emit-layout-json "$tmp/arm_xmss_layout.json"
 "$native/.lake/build/bin/run-elf-arm" --scheme xmss --layout "$tmp/arm_xmss_layout.json" --crates "$crates"
 
 echo "=== 9. Kraken's test modules at the pin ==="
