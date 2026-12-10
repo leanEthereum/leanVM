@@ -39,8 +39,8 @@ empty_aligns="$here/vm-x86_64-empty-aligns.txt"
 empty_tool="$here/empty-aligns.py"
 for arch in arm x64; do
   case $arch in
-    arm) target=aarch64-unknown-none-softfloat rustc=$out/vm-aarch64.s ;;
-    x64) target=x86_64-unknown-none rustc=$out/vm-x86_64.s ;;
+    arm) target=aarch64-unknown-linux-musl rustc=$out/vm-aarch64.s ;;
+    x64) target=x86_64-unknown-linux-musl rustc=$out/vm-x86_64.s ;;
   esac
   "$native/.lake/build/bin/print-rustc-code-vm-$arch" "$tmp/vm-$arch-ingested.s"
   if [ "$arch" = x64 ]; then
