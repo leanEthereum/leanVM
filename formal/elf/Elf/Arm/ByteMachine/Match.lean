@@ -18,11 +18,6 @@ open NativeRustc.Binary.Arm NativeRustc.Binary.Elf64
 
 /-! ## What `decodeArmWord` returns mentions no label -/
 
-/-- An instruction whose semantics reads no label. -/
-@[expose] public def LabelIndep (i : Instr) : Prop :=
-  ∀ (L1 L2 : Labels) s p next jmp,
-    @Instr.interp L1 i s p next jmp = @Instr.interp L2 i s p next jmp
-
 private theorem ite_ok {ε α : Type} {c : Prop} [Decidable c] {a b : Except ε α} {P : α → Prop}
     (ha : ∀ i, a = .ok i → P i) (hb : ∀ i, b = .ok i → P i) :
     ∀ i, (if c then a else b) = .ok i → P i := by
@@ -55,13 +50,6 @@ public theorem relativize_decodeArmWord_labelIndep (pc : Nat) (w : UInt32) :
     | split
 
 /-! ## Constant expressions -/
-
-/-- The labels `L` give each label the address `lookup` gives it. -/
-@[expose] public def LabelsAgree (L : Labels) (lookup : Label → Option Nat) : Prop :=
-  ∀ l a, lookup l = some a → L.label l = Int64.ofNat a
-
-/-- The address range of the instruction at `pc`, as Kraken's semantics takes it. -/
-@[expose] public def instrRange (pc : Nat) : Std.Rco Int64 := ⟨.ofNat pc, .ofNat pc + 4⟩
 
 private theorem ofInt_toInt (x : Int64) : BitVec.ofInt 64 x.toInt = x.toBitVec := by
   rw [← Int64.toInt_toBitVec, BitVec.ofInt_toInt]
@@ -359,9 +347,6 @@ public theorem armInstrMatches_sound {L : Labels} {lookup : Label → Option Nat
 
 /-! ## The matching loop -/
 
-/-- The number of code bytes before directive `j` of a program: four for each instruction. -/
-@[expose] public def codeOffset (prog : Program) (j : Nat) : Nat := countArmInstrs (prog.take j) * 4
-
 private def cnt (n : Nat) (d : Directive) : Nat :=
   match d with
   | .instr _ => n + 1
@@ -478,9 +463,6 @@ private theorem go_instr {bytes : ByteArray} {vaddr : Nat} {lookup : Label → O
       · go_instr_fin
       · intro e2 ds' hc
         cases hc
-
-/-- A directive of a code section: a label or an instruction. -/
-@[expose] public def IsCode (d : Directive) : Prop := (∃ l, d = .label l) ∨ ∃ i, d = .instr i
 
 private theorem go_sound {bytes : ByteArray} {vaddr : Nat} {lookup : Label → Option Nat}
     {allowExt : Label → Bool} :

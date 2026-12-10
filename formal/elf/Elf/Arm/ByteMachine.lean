@@ -2,6 +2,7 @@ module
 
 public import Elf.Binary.DecodeArm
 public import Kraken.AArch64.OmniSemantics
+public import Elf.Arm.Host
 
 /-!
 # A byte-level AArch64 machine (statement)
@@ -11,7 +12,7 @@ Its state holds no code. The machine here holds code as bytes: a step fetches th
 program counter, decodes them and runs the decoded instruction with Kraken's `Instr.interp`.
 
 This file is a statement: it imports no proof, and every definition in it is trusted by the
-theorems that mention the byte machine (`Elf.Arm.ByteMachine.Sim`). What is trusted:
+theorems that mention the byte machine (`Elf.Arm.ByteMachine.{Match,Sim,Loaded}`). What is trusted:
 
 - `decodeArmWord` (`Elf.Binary.DecodeArm`) is the decode specification of the machine. Nothing here
   proves that it agrees with the Arm architecture's encoding.
@@ -24,6 +25,10 @@ theorems that mention the byte machine (`Elf.Arm.ByteMachine.Sim`). What is trus
   act on Kraken's `MachineData.dmem`. A program that reads or writes its own code is outside the
   model, as it is outside Kraken's.
 - A step whose fetch or decode fails is `Effects.unimplemented`, which satisfies no postcondition.
+
+The file also holds the definitions that the statements of the theorems use: `symbolicTargets`
+(a condition on programs), `LabelsAgree`, `instrRange`, `codeOffset`, `IsCode`, `LabelIndep`,
+`Agrees`, `tableLookup`, `Holds` and `Loaded`.
 -/
 
 namespace NativeRustcArm.ByteMachine
@@ -117,6 +122,39 @@ def Run (post : @Post State) (s : State) : Prop := Eventually step1 post s
 /-- The code memory holds `bytes` at address `vaddr`. -/
 def Holds (code : CodeMem) (vaddr : Nat) (bytes : ByteArray) : Prop :=
   ∀ i (h : i < bytes.size), code (vaddr + i) = some (bytes.get i h)
+
+/-- An instruction whose semantics reads no label. -/
+def LabelIndep (i : Instr) : Prop :=
+  ∀ (L1 L2 : Labels) s p next jmp,
+    @Instr.interp L1 i s p next jmp = @Instr.interp L2 i s p next jmp
+
+/-- The labels `L` give each label the address `lookup` gives it. -/
+def LabelsAgree (L : Labels) (lookup : Label → Option Nat) : Prop :=
+  ∀ l a, lookup l = some a → L.label l = Int64.ofNat a
+
+/-- The address range of the instruction at `pc`, as Kraken's semantics takes it. -/
+def instrRange (pc : Nat) : Std.Rco Int64 := ⟨.ofNat pc, .ofNat pc + 4⟩
+
+/-- The number of code bytes before directive `j` of a program: four for each instruction. -/
+def codeOffset (prog : Program) (j : Nat) : Nat := countArmInstrs (prog.take j) * 4
+
+/-- A directive of a code section: a label or an instruction. -/
+def IsCode (d : Directive) : Prop := (∃ l, d = .label l) ∨ ∃ i, d = .instr i
+
+/-- The code memory `code` agrees with the host's program: each instruction of the program is four
+bytes in the layout, and at its address `code` holds a word that `decodeArmWord` decodes to an
+instruction which the byte machine runs with the semantics the program's instruction has under the
+host's labels. -/
+structure Agrees [Host] (code : CodeMem) : Prop where
+  /-- Each instruction is four bytes in the layout. -/
+  size : ∀ k i, Host.prog[k]? = some (.instr i) → Host.layout.size (.instr i) k = 4
+  /-- The word at an instruction's address decodes to an instruction of the same semantics. -/
+  instr : ∀ k i, Host.prog[k]? = some (.instr i) →
+    ∃ w dec, fetch code (pcAddr (Host.addrOf k)) = some w ∧
+      decodeArmWord (pcAddr (Host.addrOf k)) w = .ok dec ∧
+      ∀ s next jmp, Instr.interp i s ⟨Host.addrOf k, Host.addrOf k + 4⟩ next jmp =
+        @Instr.interp noLabels (relativize (pcAddr (Host.addrOf k)) dec) s
+          ⟨Host.addrOf k, Host.addrOf k + 4⟩ next jmp
 
 /-- The address a label table gives a label: that of the table's first entry for it. This is the
 lookup `verifyArmElfBytes` hands to `matchArmProgram`. -/

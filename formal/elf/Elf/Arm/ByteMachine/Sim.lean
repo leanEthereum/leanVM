@@ -16,21 +16,6 @@ namespace NativeRustcArm.ByteMachine
 
 open NativeRustc.Binary.Arm
 
-/-- The code memory `code` agrees with the host's program: each instruction of the program is four
-bytes in the layout, and at its address `code` holds a word that `decodeArmWord` decodes to an
-instruction which the byte machine runs with the semantics the program's instruction has under the
-host's labels. -/
-public structure Agrees [Host] (code : CodeMem) : Prop where
-  /-- Each instruction is four bytes in the layout. -/
-  size : ∀ k i, Host.prog[k]? = some (.instr i) → Host.layout.size (.instr i) k = 4
-  /-- The word at an instruction's address decodes to an instruction of the same semantics. -/
-  instr : ∀ k i, Host.prog[k]? = some (.instr i) →
-    ∃ w dec, fetch code (pcAddr (Host.addrOf k)) = some w ∧
-      decodeArmWord (pcAddr (Host.addrOf k)) w = .ok dec ∧
-      ∀ s next jmp, Instr.interp i s ⟨Host.addrOf k, Host.addrOf k + 4⟩ next jmp =
-        @Instr.interp noLabels (relativize (pcAddr (Host.addrOf k)) dec) s
-          ⟨Host.addrOf k, Host.addrOf k + 4⟩ next jmp
-
 private theorem all_mono {p q : MachineState → Prop} (h : ∀ m, p m → q m) :
     ∀ e : Effects, e.All p → e.All q := by
   intro e

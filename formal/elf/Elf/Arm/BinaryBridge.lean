@@ -95,6 +95,10 @@ def ArmElfLayout.labelTable (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Lab
   (spec.codeFns.zip lay.codeAddrs).flatMap (fun (fn, va) => armProgramLabels va fn.2) ++
   (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => (rd.1, va))
 
+/-- The functions of `spec` with their addresses in `lay`, as `ByteMachine.Loaded` takes them. -/
+def ArmElfLayout.placedFns (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Nat × Program) :=
+  (spec.codeFns.zip lay.codeAddrs).map fun p => (p.2, p.1.2)
+
 /-- Structural `Host` checks (section lengths, non-overlap/no-wrap, and global label uniqueness). -/
 def ArmElfLayout.structuralOk (spec : ArmElfSpec) (lay : ArmElfLayout) : Bool :=
   let secs := lay.sortedSections spec

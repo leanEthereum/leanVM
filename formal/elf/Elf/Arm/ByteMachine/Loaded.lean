@@ -148,10 +148,6 @@ private theorem mem_armProgramLabels {l : Label} {a : Nat} {va : Nat} {prog : Pr
 
 /-! ## The host of a checked layout -/
 
-/-- The functions of `spec` with their addresses in `lay`, as `Loaded` takes them. -/
-@[expose] public def placedFns (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Nat × Program) :=
-  (spec.codeFns.zip lay.codeAddrs).map fun p => (p.2, p.1.2)
-
 private theorem host_nodup {spec : ArmElfSpec} {lay : ArmElfLayout}
     (hst : lay.structuralOk spec = true) : (progLabels (lay.flatProg spec)).Nodup := by
   simp only [ArmElfLayout.structuralOk, Bool.and_eq_true] at hst
@@ -170,8 +166,9 @@ private theorem host_addrOf (spec : ArmElfSpec) (lay : ArmElfLayout)
   unfold Host.addrOf Host.exe
   rw [mkArmHost_prog, mkArmHost_layout]
 
-/-- A function of `spec` is placed in the host at its address in `lay`, and ends below `2^64`. -/
-private theorem code_section (spec : ArmElfSpec) (lay : ArmElfLayout)
+/-- A function of `spec` is placed in the host of a structurally checked layout, at its address in
+`lay`, and ends below `2^64`. -/
+public theorem placed_at (spec : ArmElfSpec) (lay : ArmElfLayout)
     (hst : lay.structuralOk spec = true) {fn : String × Program} {va : Nat}
     (hmem : (fn, va) ∈ spec.codeFns.zip lay.codeAddrs) :
     ∃ k0, @Placed (mkArmHost spec lay hst) fn.2 k0 ∧
@@ -220,7 +217,7 @@ private theorem host_label (spec : ArmElfSpec) (lay : ArmElfLayout)
   rcases List.mem_append.mp h with h | h
   · obtain ⟨⟨fn, va⟩, hp, hl⟩ := List.mem_flatMap.mp h
     obtain ⟨j, hj, rfl⟩ := mem_armProgramLabels (hcode _ hp) hl
-    obtain ⟨k0, hpl, haddr, _⟩ := code_section spec lay hst hp
+    obtain ⟨k0, hpl, haddr, _⟩ := placed_at spec lay hst hp
     rw [@Placed.label (mkArmHost spec lay hst) _ _ hpl _ _ hj,
       @addrOf_code (mkArmHost spec lay hst) (host_instrSize spec lay hst) _ _ hpl.1 (hcode _ hp) j
         (Nat.le_of_lt (List.getElem?_eq_some_iff.mp hj).1), haddr, ofNat_add]
@@ -256,7 +253,7 @@ private theorem host_labelsAgree (spec : ArmElfSpec) (lay : ArmElfLayout)
 private theorem agrees (spec : ArmElfSpec) (lay : ArmElfLayout)
     (hst : lay.structuralOk spec = true)
     (hsym : ∀ fn ∈ spec.codeFns, symbolicTargets fn.2 = true) {code : CodeMem}
-    (hload : Loaded code (tableLookup (lay.labelTable spec)) (placedFns spec lay)) :
+    (hload : Loaded code (tableLookup (lay.labelTable spec)) (lay.placedFns spec)) :
     @Agrees (mkArmHost spec lay hst) code := by
   have hmatch : ∀ p ∈ spec.codeFns.zip lay.codeAddrs, ∃ bytes, Holds code p.2 bytes ∧
       matchArmProgram bytes p.2 p.1.2 (tableLookup (lay.labelTable spec)) (fun _ => false) false =
@@ -319,7 +316,7 @@ every run of the byte machine from `s` over that code memory reaches, with the c
 public theorem run_of_loaded (spec : ArmElfSpec) (lay : ArmElfLayout)
     (hst : lay.structuralOk spec = true)
     (hsym : ∀ fn ∈ spec.codeFns, symbolicTargets fn.2 = true) {code : CodeMem}
-    (hload : Loaded code (tableLookup (lay.labelTable spec)) (placedFns spec lay))
+    (hload : Loaded code (tableLookup (lay.labelTable spec)) (lay.placedFns spec))
     {post : @Post MachineState} {s : MachineState}
     (h : Eventually (@_root_.step1 (mkArmHost spec lay hst).layout
       (@Host.exe (mkArmHost spec lay hst))) post s) :
