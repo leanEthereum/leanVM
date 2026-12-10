@@ -72,7 +72,7 @@ pub fn lean_op(op: &Op) -> String {
             m: [m0, m1, m2, m3, m4, m5],
             run,
             b8,
-            tok,
+            cap,
             out,
             imm,
             flags,
@@ -83,8 +83,8 @@ pub fn lean_op(op: &Op) -> String {
                 (flags.w0, "w0"),
                 (flags.w1, "w1"),
                 (flags.trunc, "trunc"),
-                (flags.more, "more"),
-                (flags.cont, "cont"),
+                (flags.st, "st"),
+                (flags.out_odd, "outOdd"),
                 (flags.kp, "kp"),
                 (flags.start, "start"),
                 (flags.chain, "chain"),
@@ -102,7 +102,7 @@ pub fn lean_op(op: &Op) -> String {
                 fields.push(format!("sw := some {c}"));
             }
             format!(
-                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}, a {m4}, a {m5}] (a {run}) (a {b8}) (a {tok}) (a {out}) (kw {imm}) (KeccakFlags.ofBits {{ {} }})",
+                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}, a {m4}, a {m5}] (a {run}) (a {b8}) (a {cap}) (a {out}) (kw {imm}) (KeccakFlags.ofBits {{ {} }})",
                 fields.join(", ")
             )
         }
