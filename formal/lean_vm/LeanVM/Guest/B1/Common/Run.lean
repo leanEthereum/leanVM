@@ -8,19 +8,19 @@
 module
 
 public import LeanVM.Guest.B1.Common.Sponge
-public import LeanVM.Guest.Value.KeccakChain
-import LeanVM.Guest.Value.KeccakLayout
 import LeanVM.Guest.Value.Tower
 import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
+import LeanVM.KernelRfl
 
 /-!
 # Runs on the carried sponge
 
 * `perm_eq`: the Spec's permutation input of a sponge the guest carries as `s` permutes to
-  `s.perm`; `KeccakAt.out_perm`: so does the guest's `KECCAK` continuing the state its token names
-  over the waiting scalars' rate cells (`fs_perm`); `carries_absorb`, `carries_squeeze`:
+  `s.perm`; `permOf_carried`: so does the guest's `KECCAK` over the waiting scalars' rate cells and
+  the state's `capOf` (`fs_perm`), whose atom `holds_keccak_fs` and `keccakHolds_fs` read as the
+  thirteen cells of `permOf` of its inputs; `carries_absorb`, `carries_squeeze`:
   `Fs.absorb` and `Fs.squeeze` are `absorb` and `squeeze` (`Statement/Verifier/Transcript.lean`,
   at `Id` and `keccakF1600`) on the carried sponge.
 * `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsToG.bindFrom`, `RunsFromG.bind` through a ground challenge); `runsTo_readE`, `runsTo_readN`, `runsTo_sampleE`,
@@ -41,28 +41,109 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The operations -/
 
+/-- The cells of the permutation input: the rate cells of the waiting scalars, then the state's
+`capOf`. -/
+theorem stateOfCells_carried (S : KeccakState) (pend : List (E × ℕ)) :
+    stateOfCells (cells13 (rateOf pend ++ capOf S)) false = duplexInput ⟨S, pend, none⟩ := by
+  apply Keccak.stateOfCells_duplex
+  · intro c hc
+    simp only [cells13, rateOf]
+    rw [List.getD_append _ _ _ _ (by simpa using hc), List.getD_eq_getElem?_getD,
+      List.getElem?_map, List.getElem?_range hc]
+    rfl
+  · intro c hc
+    fin_cases c <;> simp_all [cells13, rateOf, capOf]
+
+/-- **The guest's permutation of a sponge is the carried sponge's**: the rate cells of the waiting
+scalars and the state's `capOf` permute to `Fs.perm`. -/
+theorem permOf_carried (S : KeccakState) (pend : List (E × ℕ)) :
+    permOf (rateOf pend ++ capOf S) = (⟨S, pend⟩ : Fs).perm := by
+  rw [permOf, stateOfCells_carried]
+  rfl
+
+/-- Two states with one `capOf` permute alike. -/
+theorem perm_congr_capOf {S S' : KeccakState} (h : capOf S = capOf S') (pend : List (E × ℕ)) :
+    (⟨S, pend⟩ : Fs).perm = (⟨S', pend⟩ : Fs).perm := by
+  rw [← permOf_carried, ← permOf_carried, h]
+
 /-- **The carried sponge permutes as the Spec's.** -/
 theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF1600 (duplexInput sp) = s.perm := by
   obtain ⟨st, p, g⟩ := sp
   obtain ⟨h1, h2, h3⟩ := h
   simp only at h1 h2 h3
-  subst h1 h2 h3
+  subst h2 h3
+  exact perm_congr_capOf h1 _
+
+/-- The thirteen cells a permutation from five loaded words `ws` reads: the waiting scalars' rate
+cells, then the words. -/
+def loadedCells (pend : List (E × ℕ)) (ws : List E) (c : Fin 13) : E :=
+  if c.val < 8 then Keccak.rateCell pend c.val else ws.getD (c.val - 8) 0
+
+theorem stateOfCells_loadedCells (ws : List E) (pend : List (E × ℕ)) :
+    stateOfCells (loadedCells pend ws) false = duplexInput ⟨ofCap ws, pend, none⟩ := by
+  kernel_rfl
+
+/-- The words of a permutation's five loads permute as a state of them (`ofCap`). -/
+theorem stateOfCells_ofCap (ws : List E) (pend : List (E × ℕ)) :
+    stateOfCells (cells13 (rateOf pend ++ ws)) false = duplexInput ⟨ofCap ws, pend, none⟩ := by
+  have h : cells13 (rateOf pend ++ ws) = loadedCells pend ws := by
+    funext c
+    unfold cells13 loadedCells
+    split
+    · rw [List.getD_append _ _ _ _ (by simpa [rateOf] using ‹_›), List.getD_eq_getElem?_getD,
+        rateOf, List.getElem?_map, List.getElem?_range ‹_›]
+      rfl
+    · rw [List.getD_append_right _ _ _ _ (by simp [rateOf]; omega)]
+      simp [rateOf]
+  rw [h, stateOfCells_loadedCells]
+
+/-- **A permutation from five loaded words** is the carried sponge's of `ofCap` of them. -/
+theorem permOf_ofCap (ws : List E) (pend : List (E × ℕ)) :
+    permOf (rateOf pend ++ ws) = (⟨ofCap ws, pend⟩ : Fs).perm := by
+  rw [permOf, stateOfCells_ofCap]
   rfl
 
-/-- **A permutation of the carried sponge** (`fs_perm`): a `KECCAK` atom continuing, in the even
-layout, the state `s.state` its token names, its cells `0..7` the waiting scalars' rate cells and
-cell `8` zero, outputs `s.perm`. -/
-theorem _root_.LeanVM.Guest.Core.KeccakAt.out_perm {rd : Reader} {p imm : ℕ} {msgs outs : List E}
-    {tok : E} {flags : KeccakFlags} (hrows : rd.rows ≤ 2 ^ 30) (hp : p < rd.rows)
-    (h : KeccakAt rd p msgs tok outs imm flags) (hf : Keccak.plainFlags flags = true) (hc : flags.cont = true)
-    (hodd : flags.odd = false) {s : Fs} (ht : rd.TokenOf tok s.state) (hlen : s.pend.length ≤ 4)
-    (hcells : ∀ c : Fin 9, withImmediate (cells9 msgs) (K.ofBits imm) c = (rateOf s.pend).getD c 0) :
-    rd.out p = s.perm := by
-  refine h.out_duplex hrows hp hf hc hodd ht hlen (fun c hc ↦ ?_) ?_
-  · rw [hcells, rateOf, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc]
-    rfl
-  · rw [hcells]
-    simp [rateOf]
+/-- A state's capacity, loaded, is its capacity: `ofCap` of it permutes as the state. -/
+theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S := by
+  kernel_rfl
+
+/-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the
+state written whole, both layouts even. -/
+abbrev fsFlags : KeccakFlags := ⟨{ st := true }, by decide⟩
+
+theorem keccakInput_fs (cells : Fin 13 → E) (v : List UInt8) :
+    keccakInput fsFlags cells (K.ofBits 0) v = some (stateOfCells cells false) := by
+  have hw : withImmediate cells (K.ofBits 0) = cells := by
+    funext c
+    unfold withImmediate
+    split
+    · rw [show E.ofLimbs 0 (K.ofBits 0) = 0 from rfl, add_zero]
+    · rfl
+  rw [show keccakInput fsFlags cells (K.ofBits 0) v =
+    some (stateOfCells (withImmediate cells (K.ofBits 0)) false) from rfl, hw]
+
+/-- **The Fiat-Shamir permutation's relation**: its output run holds the thirteen cells, in the
+even layout, of `permOf` of the thirteen words it reads, with any hinted value. -/
+theorem keccakHolds_fs {ins outs : List E} {v : Vector UInt8 18} :
+    KeccakHolds fsFlags ins outs 0 v ↔
+      ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
+  have hc : cellsOf fsFlags ins = cells13 ins := by
+    funext c
+    simp [cellsOf, KeccakFlagBits.unread]
+  unfold KeccakHolds KeccakWrites
+  rw [hc, keccakInput_fs]
+  simp [permOf]
+
+/-- **`fs_perm`'s atom holds** exactly when its thirteen output values are the cells of `permOf`
+of its thirteen input words. -/
+theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 13)
+    (ho : outs.length = 13) :
+    (Atom.keccak ins outs 0 fsFlags).Holds rd σ ↔
+      ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
+  simp only [Atom.Holds, hi, ho, keccakOutCount, ite_true, true_and, keccakHolds_fs, exists_const]
+  refine forall_congr' fun c ↦ ?_
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
+  rfl
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
@@ -95,6 +176,82 @@ theorem carries_squeeze {s : Fs} {sp : Sponge} (h : s.Carries sp) :
   generalize s.perm = S
   exact ⟨rfl, rfl, rfl, rfl⟩
 
+/-! ## Sponges with one capacity
+
+A permutation reads only the capacity of the state it continues (`perm_congr_capOf`), so two
+sponges with one capacity and one queue (`Fs.Sim`) give the same challenges and, after a
+permutation, the same sponge. A function's meaning starts from the words it loaded through its
+pointer (`Fs.ofWords`); through a pointer naming `S` that sponge is `Sim` to `⟨S, []⟩`
+(`sim_ofWords`). -/
+
+/-- The sponge of the five words a function loads through its pointer, nothing waiting. -/
+def Fs.ofWords (ws : List E) : Fs := ⟨ofCap ws, []⟩
+
+/-- Two sponges with one capacity and one queue. -/
+def Fs.Sim (s t : Fs) : Prop := capOf s.state = capOf t.state ∧ s.pend = t.pend
+
+theorem Fs.Sim.refl (s : Fs) : s.Sim s := ⟨rfl, rfl⟩
+
+theorem Fs.Sim.symm {s t : Fs} (h : s.Sim t) : t.Sim s := ⟨h.1.symm, h.2.symm⟩
+
+theorem Fs.Sim.trans {s t u : Fs} (h : s.Sim t) (h' : t.Sim u) : s.Sim u :=
+  ⟨h.1.trans h'.1, h.2.trans h'.2⟩
+
+theorem Fs.Sim.perm {s t : Fs} (h : s.Sim t) : s.perm = t.perm := by
+  obtain ⟨S, p⟩ := s
+  obtain ⟨T, q⟩ := t
+  obtain ⟨h1, h2⟩ := h
+  simp only at h1 h2
+  subst h2
+  exact perm_congr_capOf h1 p
+
+theorem Fs.Sim.absorb {s t : Fs} (h : s.Sim t) (x : E) (tag : ℕ) :
+    (s.absorb x tag).Sim (t.absorb x tag) := by
+  unfold Fs.absorb
+  rw [h.2]
+  split
+  · rw [h.perm]
+    exact Fs.Sim.refl _
+  · exact ⟨h.1, rfl⟩
+
+theorem Fs.Sim.absorbAll {s t : Fs} (h : s.Sim t) (xs : List E) (tag : ℕ) :
+    (s.absorbAll xs tag).Sim (t.absorbAll xs tag) := by
+  induction xs generalizing s t with
+  | nil => exact h
+  | cons x xs ih => exact ih (h.absorb x tag)
+
+theorem Fs.Sim.squeeze {s t : Fs} (h : s.Sim t) : s.squeeze = t.squeeze := by
+  simp only [Fs.squeeze, h.perm]
+
+theorem Fs.Sim.squeezeN {s t : Fs} (h : s.Sim t) (n : ℕ) :
+    (s.squeezeN n).1 = (t.squeezeN n).1 ∧ (s.squeezeN n).2.Sim (t.squeezeN n).2 := by
+  cases n with
+  | zero => exact ⟨rfl, h⟩
+  | succ n =>
+    simp only [Fs.squeezeN, h.squeeze]
+    exact ⟨trivial, Fs.Sim.refl _⟩
+
+theorem Fs.Sim.nonceState {s t : Fs} (h : s.Sim t) (n : E) : s.nonceState n = t.nonceState n :=
+  (h.absorb n dsPowNonce).perm
+
+theorem Fs.Sim.grindSqueeze {s t : Fs} (h : s.Sim t) (bits : ℕ) (n : E) :
+    s.grindSqueeze bits n = t.grindSqueeze bits n := by
+  simp only [Fs.grindSqueeze, h.squeeze, h.nonceState]
+
+theorem Fs.Sim.grindOk {s t : Fs} (h : s.Sim t) (bits : ℕ) (n : E) :
+    s.GrindOk bits n ↔ t.GrindOk bits n := by
+  simp only [Fs.GrindOk, h.nonceState]
+
+/-- **The words loaded through a pointer naming `S`** are a sponge `Sim` to `S`'s. -/
+theorem sim_ofWords (S : KeccakState) : (Fs.ofWords (capOf S)).Sim ⟨S, []⟩ :=
+  ⟨capOf_ofCap_capOf S, rfl⟩
+
+/-- A pointer names a sponge through its capacity alone. -/
+theorem PtrOf.congr {rd : Reader} {p : E} {S S' : KeccakState} (h : PtrOf rd p S)
+    (hc : capOf S = capOf S') : PtrOf rd p S' := by
+  rw [PtrOf, ← hc]
+  exact h
+
 /-! ## Composing runs -/
 
 theorem prog_bind_eq {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) : p >>= f =
@@ -124,6 +281,31 @@ theorem RunsTo.of_eq {α : Type} {p : VerifierProgram α} {s s' t t' : Fs} {xs x
     (h : RunsTo p s xs a t) (hs : s = s') (hx : xs = xs') (ha : a = a') (ht : t = t') :
     RunsTo p s' xs' a' t' := by
   subst hs hx ha ht; exact h
+
+/-- A run depends on the sponge it starts from only through its capacity and waiting scalars. -/
+theorem RunsTo.congr_start {α : Type} {p : VerifierProgram α} {s s0 t : Fs} {xs : List E} {a : α}
+    (h : RunsTo p s xs a t) (hc : capOf s0.state = capOf s.state) (hp : s0.pend = s.pend) :
+    RunsTo p s0 xs a t :=
+  fun sp hs ↦ h sp ⟨hs.1.trans hc, hs.2.1.trans hp, hs.2.2⟩
+
+/-- A run's final sponge matters only through its capacity and waiting scalars. -/
+theorem RunsTo.congr_end {α : Type} {p : VerifierProgram α} {s t t0 : Fs} {xs : List E} {a : α}
+    (h : RunsTo p s xs a t) (hc : capOf t.state = capOf t0.state) (hp : t.pend = t0.pend) :
+    RunsTo p s xs a t0 := by
+  intro sp hs rest os roots
+  obtain ⟨sp', h1, h2⟩ := h sp hs rest os roots
+  exact ⟨sp', ⟨h1.1.trans hc, h1.2.1.trans hp, h1.2.2⟩, h2⟩
+
+/-- **A run from the words loaded through a pointer naming `S`** is a run from `S`. -/
+theorem RunsTo.of_ofCap {α : Type} {p : VerifierProgram α} {S : KeccakState} {pend : List (E × ℕ)}
+    {t : Fs} {xs : List E} {a : α} (h : RunsTo p ⟨ofCap (capOf S), pend⟩ xs a t) :
+    RunsTo p ⟨S, pend⟩ xs a t :=
+  h.congr_start (capOf_ofCap_capOf S).symm rfl
+
+/-- A run from a sponge is a run from any `Sim` one. -/
+theorem RunsTo.sim {α : Type} {p : VerifierProgram α} {s s0 t t0 : Fs} {xs : List E} {a : α}
+    (h : RunsTo p s xs a t) (hs : s0.Sim s) (ht : t.Sim t0) : RunsTo p s0 xs a t0 :=
+  (h.congr_start hs.1 hs.2).congr_end ht.1 ht.2
 
 /-! ## The steps -/
 
@@ -271,20 +453,22 @@ theorem runsTo_grindSample (bits : ℕ) (s : Fs) (n : E) (hok : s.GrindOk bits n
 def pendCells (pend : List (E × ℕ)) : List E :=
   pend.flatMap fun p => [(Keccak.scalarCells p.1 p.2).1, (Keccak.scalarCells p.1 p.2).2]
 
+private theorem kZero : ({ lane := 0 } : K) = 0 := rfl
+
 /-- The rate cells of up to four waiting scalars: their cells, then zeros. -/
 theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
     rateOf pend = pendCells pend ++ List.replicate (8 - 2 * pend.length) 0 := by
   match pend, h with
   | [], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      zero_eq_ofLimbs]
+      zero_eq_ofLimbs, kZero]
   | [a], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
+      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb, kZero]
   | [a, b], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
+      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb, kZero]
   | [a, b, c], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
-      pendCells, Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
+      pendCells, Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb, kZero]
   | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
-      pendCells, Keccak.scalarCells, ofLimbs_limb]
+      pendCells, Keccak.scalarCells, ofLimbs_limb, kZero]
 
 /-- Absorbing below a full queue appends. -/
 theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs.length ≤ 4) :
@@ -298,6 +482,11 @@ theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs
     rw [show s.absorb x t = ⟨s.state, s.pend ++ [(x, t)]⟩ by simp [Fs.absorb, hl],
       ih _ (by simp; omega)]
     simp
+
+/-- A sponge's next permutation, its cells written out. -/
+theorem perm_eq_cells (s : Fs) (h : s.pend.length ≤ 4) :
+    s.perm = permOf (pendCells s.pend ++ List.replicate (8 - 2 * s.pend.length) 0 ++ capOf s.state) := by
+  rw [← rateOf_eq_cells _ h, permOf_carried]
 
 end
 end LeanVM.Guest.B1

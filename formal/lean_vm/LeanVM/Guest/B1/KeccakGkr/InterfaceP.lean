@@ -18,8 +18,9 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The Keccak GKR reduction: the interface
 
-`verify_keccak` (`guests/lean_ethereum.py`, G below) runs the specification's `verifyKeccak`
-and permutes the last four slices waiting, which the specification permutes at its next absorb.
+`verify_keccak` (`guests/lean_ethereum.py`, G below) runs the specification's `verifyKeccak` at
+the `KECCAK` table's point and claims (`keccakClaims`, `keccak_claims`) and permutes the last four
+slices waiting, which the specification permutes at its next absorb.
 Its callees:
 
 | function | meaning |
@@ -33,11 +34,11 @@ Its grinds are of `0` bits at the deployed parameters (`grindingBits` of `2` and
 `grindingBits (productBits - 1) = 3` bits: its nonce is the stream word at the cursor and
 `grind_check` reads the window table `tabs`.
 
-A sponge travels as one word, the token of its last permutation (`Reader.TokenOf`). The meaning of
-`keccak_plain_rounds` holds of any reader, each permutation stated as the `KECCAK` it is (`PermR`),
-and `MeaningPlainRounds.sound` gives the specification's rounds on a table's reader. The meanings of
-`keccak_layer` and `verify_keccak` are their soundness, on a table's reader (`rd.free = false`)
-and a token naming the carried state.
+A sponge travels as one word, a pointer to its last permutation's state (`PtrOf`). The meaning of
+`keccak_plain_rounds` is its relation, its first permutation continuing the sponge of the five
+words it loads (`CapAt`, `Fs.ofWords`), and `MeaningPlainRounds.sound` gives the specification's
+rounds through a pointer naming the carried sponge. The meanings of `keccak_layer` and
+`verify_keccak` are their soundness through such a pointer.
 
 The pack rounds of a layer run in two loops (`keccak_layer__L1_loop0` .. `keccak_layer__L0_loop1`,
 `PackLoop`): eight equality-mode rounds an iteration, then one an iteration. The inline helpers
@@ -61,10 +62,10 @@ Statements (`…_SpecP`):
   `verifyKeccakLayer (y + 3) step c` (`y` the point's length) on the carried sponge, the guest's
   `iota` being the specification's (`keccakIota`), and write the next claim's record;
 * `verify_keccak_SpecP`: `verifyKeccak τ (chis.take τ) (keccakOutputWeights cs, out_value)
-  (es, in_value)`, then the full queue permuted, on the carried sponge with `in_value` waiting,
-  `τ` the `KECCAK` table's log-height (`9 ≤ τ ≤ 28`), `chis` the shift sumcheck's point at `rho`,
-  `cs` and `es` the output and input words' weights at `weights`; the opening's point at
-  `z_vals`, the slices at `slices`.
+  (es, in_value)`, then the full queue permuted, on the carried sponge, `τ` the `KECCAK` table's
+  log-height (`9 ≤ τ ≤ 28`), `chis` the table's point at `rho`, `cs` and `es` the output and input
+  words' weights at `weights` (`keccak_claims`); the opening's point at `z_vals`, the slices at
+  `slices`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -81,7 +82,7 @@ abbrev krCap : ℕ := 11
 
 /-! ## Round records -/
 
-/-- The round record at `rec`, from offset `k` (record `rec·g^k`): the token `t`, the cursor `cur`
+/-- The round record at `rec`, from offset `k` (record `rec·g^k`): the pointer `t`, the cursor `cur`
 and the normalized claim, its fields `KR_CAP` words apart (`KR_FS = 0`, `KR_CURSOR = 1`,
 `KR_CLAIM = 2`). -/
 def RoundRec (rd : Reader) (rec : E) (k : ℕ) (t cur claim : E) : Prop :=
@@ -110,27 +111,53 @@ waiting. -/
 def plainStart (k0 : ℕ) (S : KeccakState) (w : E) : Fs :=
   ⟨S, if k0 = 1 then [(w, dsObserve)] else []⟩
 
-/-- The message words of a plain round's permutation: the rate cells `pre` of the scalars waiting
-before it, then `c₀`, `c₂` (`fs_next`), zeros to nine. -/
-def plainMsgs (pre : List E) (c0 c2 : E) : List E :=
-  pre ++ [c0, word 0 dsObserve, c2, word 0 dsObserve] ++ List.replicate (5 - pre.length) 0
+theorem _root_.LeanVM.Guest.B1.Fs.Sim.plainRun_eq {s t : Fs} (h : s.Sim t) :
+    ∀ (rounds : List (E × E)) (v : E),
+      (plainRun rounds v s).1 = (plainRun rounds v t).1 ∧
+        (plainRun rounds v s).2.1 = (plainRun rounds v t).2.1 ∧
+        (plainRun rounds v s).2.2.Sim (plainRun rounds v t).2.2
+  | [], _ => ⟨rfl, rfl, h⟩
+  | (c0, c2) :: rest, v => by
+    simp only [plainRun, ((h.absorb c0 dsObserve).absorb c2 dsObserve).squeeze]
+    exact ⟨trivial, trivial, Fs.Sim.refl _⟩
 
-/-- `n` plain rounds as the guest performs them from round `i`, the token `t` and the claim `v`:
-each reads `c₀`, `c₂` at `cur·g^(2i)`, permutes (`PermR`, the rate cells `pre` waiting before the
-first), stores its challenge at `point·g^i`; the final token and claim satisfy `k`. -/
-def PlainRunR (rd : Reader) (cur point : E) : ℕ → List E → ℕ → E → E → (E → E → Prop) → Prop
-  | 0, _, _, t, v, k => k t v
-  | n + 1, pre, i, t, v, k =>
-      ∃ c0 c2 : E, LoadHolds rd cur (2 * i) c0 ∧ LoadHolds rd cur (2 * i + 1) c2 ∧
-        ∃ r d t1, PermR rd t (plainMsgs pre c0 c2) r d t1 ∧ LoadHolds rd point i r ∧
-          PlainRunR rd cur point n [] (i + 1) t1 (c0 + r * ((v + c2) + r * c2)) k
+/-- At least one round, the final sponge is the same. -/
+theorem _root_.LeanVM.Guest.B1.Fs.Sim.plainRun_cons {s t : Fs} (h : s.Sim t) (c : E × E) (rest : List (E × E)) (v : E) :
+    plainRun (c :: rest) v s = plainRun (c :: rest) v t := by
+  obtain ⟨c0, c2⟩ := c
+  simp only [plainRun, ((h.absorb c0 dsObserve).absorb c2 dsObserve).squeeze]
 
-/-- **`keccak_plain_rounds(fs0, cursor, value, point, tabs, n)`**: from the token `fs0`, nothing
-waiting, the `n` rounds (`PlainRunR`) from the claim `value`; it returns the final token, the cursor
-`2n` words on and the final claim. -/
+/-- A round's final sponge is the rest's, from the round's squeeze. -/
+theorem plainRun_cons_sponge (c0 c2 : E) (rest : List (E × E)) (v : E) (s : Fs) :
+    let q := ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze
+    (plainRun ((c0, c2) :: rest) v s).2.2 = (plainRun rest (c0 + q.1 * ((v + c2) + q.1 * c2)) q.2).2.2 := by
+  rw [plainRun]
+
+theorem plainRun_pend (c : E × E) (rest : List (E × E)) (v : E) (s : Fs) :
+    (plainRun (c :: rest) v s).2.2.pend = [] := by
+  induction rest generalizing c v s with
+  | nil =>
+    obtain ⟨c0, c2⟩ := c
+    rw [plainRun_cons_sponge]
+    exact Fs.squeeze_pend ((s.absorb c0 dsObserve).absorb c2 dsObserve)
+  | cons d rest ih =>
+    obtain ⟨c0, c2⟩ := c
+    rw [plainRun_cons_sponge]
+    exact ih d (c0 + ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze.1 *
+      ((v + c2) + ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze.1 * c2))
+      ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze.2
+
+/-- **`keccak_plain_rounds(fs0, cursor, value, point, tabs, n)`**, `n ≥ 1`: the `n` rounds'
+words `c₀`, `c₂` at the cursor, from the sponge of the five words loaded through `fs0` and the
+claim `value` (`plainRun`), the challenges stored at `point`; it returns a pointer to the final
+state, the cursor `2n` words on and the final claim. -/
 def MeaningPlainRounds (n : ℕ) (rd : Reader) : List E → List E → Prop
   | [fs0, cur, value, point, _tabs], rets =>
-      PlainRunR rd cur point n [] 0 fs0 value fun t' v' ↦ rets = [t', cur * gen ^ (2 * n), v']
+      ∃ rounds : List (E × E), rounds.length = n ∧
+        ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2]) ∧ ∃ ws, CapAt rd fs0 ws ∧
+          ReadsAt rd point (plainRun rounds value (Fs.ofWords ws)).1 ∧ ∃ p,
+            StateAt rd p (plainRun rounds value (Fs.ofWords ws)).2.2.state ∧
+            rets = [p, cur * gen ^ (2 * n), (plainRun rounds value (Fs.ofWords ws)).2.1]
   | _, _ => False
 
 /-- The two specializations: `n = 4` (the pack, `KECCAK_PACK_LOG`) and `n = 6` (the slot,
@@ -148,90 +175,26 @@ theorem readsAt_gen_pow_iff {rd : K → Option E} {p : E} {a : ℕ} {xs : List E
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 
-theorem plainMsgs_eq (pend : List (E × ℕ)) (c0 c2 : E) (hl : pend.length ≤ 2) :
-    plainMsgs (pendCells pend) c0 c2 = permMsgs (pend ++ [(c0, dsObserve), (c2, dsObserve)]) := by
-  have hpl : (pendCells pend).length = 2 * pend.length := by
-    induction pend with
-    | nil => rfl
-    | cons a pend ih => simp [pendCells] at ih ⊢; omega
-  rw [permMsgs_eq _ (by simp; omega), plainMsgs, hpl]
-  simp only [pendCells, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
-    List.length_append, List.length_cons, List.length_nil, List.append_assoc, List.cons_append,
-    List.nil_append, List.append_nil,
-    show ∀ m : ℕ, 9 - 2 * (m + (0 + 1 + 1)) = 5 - 2 * m from fun m ↦ by omega]
-  rfl
-
-/-- **Plain rounds on a table's reader**: from round `i`, a token naming `S` and the waiting
-scalars `pend` (at most two, their rate cells waiting), `PlainRunR` is `plainRun` of the words it
-reads. -/
-theorem PlainRunR.sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {cur point : E} {k : E → E → Prop} :
-    ∀ (n : ℕ) {i : ℕ} {t v : E} {S : KeccakState} {pend : List (E × ℕ)},
-      PlainRunR rd cur point n (pendCells pend) i t v k → rd.TokenOf t S → pend.length ≤ 2 →
-      ∃ rounds : List (E × E), rounds.length = n ∧
-        ReadsAt rd (cur * gen ^ (2 * i)) (rounds.flatMap fun c ↦ [c.1, c.2]) ∧
-        ReadsAt rd (point * gen ^ i) (plainRun rounds v ⟨S, pend⟩).1 ∧
-        (0 < n → (plainRun rounds v ⟨S, pend⟩).2.2.pend = []) ∧
-        ∃ t', rd.TokenOf t' (plainRun rounds v ⟨S, pend⟩).2.2.state ∧
-          k t' (plainRun rounds v ⟨S, pend⟩).2.1
-  | 0, i, t, v, S, pend, h, ht, _ =>
-    ⟨[], rfl, readsAt_nil _ _, readsAt_nil _ _, fun h ↦ absurd h (lt_irrefl 0), t, ht, h⟩
-  | n + 1, i, t, v, S, pend, ⟨c0, c2, h0, h2, r, d, t1, hp, hr, hrest⟩, ht, hl => by
-    have hs : ((⟨S, pend⟩ : Fs).absorb c0 dsObserve).absorb c2 dsObserve =
-        ⟨S, pend ++ [(c0, dsObserve), (c2, dsObserve)]⟩ :=
-      absorbAll_short ⟨S, pend⟩ [c0, c2] dsObserve (by simp; omega)
-    rw [plainMsgs_eq pend c0 c2 hl] at hp
-    obtain ⟨hc, ht1, -⟩ := PermR.squeeze (s := ⟨S, pend ++ [(c0, dsObserve), (c2, dsObserve)]⟩)
-      hf hrows (by simp; omega) hp ht
-    obtain ⟨rounds, hlen, hcur, hpt, hpe, t', htok, hk⟩ :=
-      PlainRunR.sound hf hrows n (pend := []) hrest ht1 (by simp)
-    subst hc
-    rw [show (⟨(⟨S, pend ++ [(c0, dsObserve), (c2, dsObserve)]⟩ : Fs).squeeze.2.state, []⟩ : Fs) =
-      (⟨S, pend ++ [(c0, dsObserve), (c2, dsObserve)]⟩ : Fs).squeeze.2 from rfl]
-      at hpt htok hpe hk
-    refine ⟨(c0, c2) :: rounds, by simp [hlen], ?_, ?_, fun _ ↦ ?_, t', ?_, ?_⟩
-    · rw [readsAt_gen_pow_iff] at hcur ⊢
-      intro k hk
-      match k, hk with
-      | 0, _ => simpa using h0
-      | 1, _ => simpa using h2
-      | k + 2, hk =>
-        have := hcur k (by simp at hk ⊢; omega)
-        rw [show 2 * (i + 1) + k = 2 * i + (k + 2) by omega] at this
-        simpa using this
-    · rw [readsAt_gen_pow_iff] at hpt ⊢
-      intro k hk
-      match k, hk with
-      | 0, _ => simpa [plainRun, hs] using hr
-      | k + 1, hk =>
-        have := hpt k (by simp [plainRun, hs] at hk ⊢; omega)
-        rw [show i + 1 + k = i + (k + 1) by omega] at this
-        simpa [plainRun, hs] using this
-    · rcases Nat.eq_zero_or_pos n with rfl | hn
-      · cases rounds with
-        | nil => simp [plainRun, hs, Fs.squeeze]
-        | cons _ _ => simp at hlen
-      · simpa [plainRun, hs] using hpe hn
-    · simpa [plainRun, hs] using htok
-    · simpa [plainRun, hs] using hk
-
-/-- **`keccak_plain_rounds` on a table's reader**: from a token naming `S`, its `n > 0` rounds are
-`plainRun` of the stream words at the cursor from `⟨S, []⟩`; the challenges are at `point`, and the
-function returns a token naming the final state, nothing waiting, the cursor `2n` words on and the
-final claim. -/
-theorem MeaningPlainRounds.sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {n : ℕ} (hn : 0 < n) {fs0 cur value point tabs : E} {rets : List E} {S : KeccakState}
-    (h : MeaningPlainRounds n rd [fs0, cur, value, point, tabs] rets) (ht : rd.TokenOf fs0 S) :
+/-- **`keccak_plain_rounds` through a pointer naming `S`**: its `n > 0` rounds are `plainRun` of
+the stream words at the cursor from `⟨S, []⟩`; the challenges are at `point`, and the function
+returns a pointer to the final state, nothing waiting, the cursor `2n` words on and the final
+claim. -/
+theorem MeaningPlainRounds.sound {rd : Reader} {n : ℕ} (hn : 0 < n) {fs0 cur value point tabs : E}
+    {rets : List E} {S : KeccakState} (h : MeaningPlainRounds n rd [fs0, cur, value, point, tabs] rets)
+    (ht : PtrOf rd fs0 S) :
     ∃ rounds : List (E × E), rounds.length = n ∧
       ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2]) ∧
       ReadsAt rd point (plainRun rounds value ⟨S, []⟩).1 ∧
       (plainRun rounds value ⟨S, []⟩).2.2.pend = [] ∧
-      ∃ t', rd.TokenOf t' (plainRun rounds value ⟨S, []⟩).2.2.state ∧
-        rets = [t', cur * gen ^ (2 * n), (plainRun rounds value ⟨S, []⟩).2.1] := by
-  have hr : PlainRunR rd cur point n (pendCells []) 0 fs0 value _ := h
-  obtain ⟨rounds, hlen, hcur, hpt, hpe, t', htok, hk⟩ := PlainRunR.sound hf hrows n hr ht (by simp)
-  simp only [pow_zero, mul_one, Nat.mul_zero] at hcur hpt
-  exact ⟨rounds, hlen, hcur, hpt, hpe hn, t', htok, hk⟩
+      ∃ p, StateAt rd p (plainRun rounds value ⟨S, []⟩).2.2.state ∧
+        rets = [p, cur * gen ^ (2 * n), (plainRun rounds value ⟨S, []⟩).2.1] := by
+  obtain ⟨rounds, hl, hc, ws, hw, hp, p, hs, rfl⟩ := h
+  obtain ⟨c, rest, rfl⟩ : ∃ c rest, rounds = c :: rest :=
+    match rounds, hl with
+    | c :: rest, _ => ⟨c, rest, rfl⟩
+    | [], h => absurd h (by simp at h; omega)
+  rw [hw.eq_capOf ht, (sim_ofWords S).plainRun_cons] at hp hs ⊢
+  exact ⟨c :: rest, hl, hc, hp, plainRun_pend _ _ _ _, p, hs, rfl⟩
 
 /-! ## Claim records -/
 
@@ -287,24 +250,24 @@ def layerName : ℕ → FnId
 abbrev krStep : ℕ := guest_const% KR_STEP
 
 /-- **`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, stream,
-first)`**, on a table's reader: on the window table `tabs` (`WinTabs`, which `s`'s grind reads),
+first)`**: on the window table `tabs` (`WinTabs`, which `s`'s grind reads),
 for every reading of its arguments as the claim `c` on points of `y = 8·⌊y/8⌋ + y % 8` coordinates
 (`y_g = g^y`, `step_g = g^⌊y/8⌋`, `rem_g = g^(y % 8)`) whose record is at `claim`, the step
 `step`'s `ι` term (`keccakIota`), and with `first = 1` the committed outputs' word `w` waiting in
-the sponge (rate cells `p0`, `p1`): from the state `S` the token `fs0` names, the stream words `xs`
-at the cursor run `verifyKeccakLayer (y + 3) step c` to the claim `c'`, whose record the function
-writes at `out`, ending at a state `S'` with nothing waiting; it returns a token naming `S'` and
-the cursor past `xs`. -/
+the sponge (rate cells `p0`, `p1`): from any sponge `S` the pointer `fs0` names, the stream words
+`xs` at the cursor run `verifyKeccakLayer (y + 3) step c` to the claim `c'`, whose record the
+function writes at `out`, ending at a sponge `S'` with nothing waiting; it returns a pointer
+naming `S'` and the cursor past `xs`. -/
 def MeaningKeccakLayer (first : ℕ) (rd : Reader) : List E → List E → Prop
   | [fs0, p0, p1, cur, yg, sg, rg, claim, out, iota, tabs, _], rets =>
-      rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ S : KeccakState, rd.TokenOf fs0 S →
+      ∀ S : KeccakState, PtrOf rd fs0 S →
       WinTabs rd tabs → ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
         sg = gen ^ (y / krStep) → rg = gen ^ (y % krStep) → ClaimRec rd (first = 1) claim c y →
         (first = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) →
         iota = keccakIota (y + 3) step c →
         ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState) (t' : E), ReadsAt rd cur xs ∧
           RunsTo (verifyKeccakLayer (y + 3) step c) (plainStart first S w) xs c' ⟨S', []⟩ ∧
-          rd.TokenOf t' S' ∧ ClaimRec rd false out c' y ∧ rets = [t', cur * gen ^ xs.length]
+          PtrOf rd t' S' ∧ ClaimRec rd false out c' y ∧ rets = [t', cur * gen ^ xs.length]
   | _, _ => False
 
 /-- `keccak_layer`'s two specializations are sound on the reader `rd` (proved on a memory image,
@@ -316,27 +279,27 @@ def keccak_layer_SpecP (P : Program) (rd : Reader) : Prop :=
 /-! ## `verify_keccak` -/
 
 /-- **`verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs,
-stream)`**, on a table's reader: on the window table `tabs` (`WinTabs`, which the layers' grinds
-read), for the `KECCAK` table's log-height `τ` (`tau_g = g^τ`, `9 ≤ τ ≤ 28`, which `verify_tables`
-certifies), the shift sumcheck's point `chis` at `rho` (at least `τ` coordinates), the output words'
-weights `cs` at `weights` and the input words' `es` after them: from the state `S` the token `fs0`
-names, `in_value` waiting (`verify_shift`), the stream words `xs` at the cursor run `verifyKeccak τ
-(chis.take τ) (keccakOutputWeights cs, out_value) (es, in_value)` to the opening's point and slices,
-leaving the sponge `s'` with a full queue, the last four slices; the point is at `z_vals`, the
-slices at `slices`; the function returns a token naming the state of that queue's permutation
-(which the next absorb makes) and the cursor past `xs`. -/
+stream)`**: on the window table `tabs` (`WinTabs`, which the layers' grinds read), for the `KECCAK`
+table's log-height `τ` (`tau_g = g^τ`, `9 ≤ τ ≤ 28`, which `verify_tables` certifies), the table's
+point `chis` at `rho` (at least `τ` coordinates), the output words' weights `cs` at `weights` and the
+input words' `es` after them (`keccak_claims`): from any sponge `S` the pointer `fs0` names, nothing
+waiting, the stream words `xs` at the cursor run `verifyKeccak τ (chis.take τ) (keccakOutputWeights
+cs, out_value) (es, in_value)` to the opening's point and slices, leaving the sponge `s'` with a full
+queue, the last four slices; the point is at `z_vals`, the slices at `slices`; the function returns
+a pointer naming the state of that queue's permutation (which the next absorb makes) and the
+cursor past `xs`. -/
 def MeaningVerifyKeccak (rd : Reader) : List E → List E → Prop
   | [fs0, cur, tg, rho, wts, inv, outv, zv, sl, tabs, _], rets =>
-      rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ S : KeccakState, rd.TokenOf fs0 S →
+      ∀ S : KeccakState, PtrOf rd fs0 S →
       WinTabs rd tabs → ∀ (τ : ℕ) (chis cs es : List E), 9 ≤ τ → τ ≤ 28 → tg = gen ^ τ →
         τ ≤ chis.length → ReadsAt rd rho chis → cs.length = keccakOutputWords →
         ReadsAt rd wts cs → es.length = keccakInputWords →
         ReadsAt rd (wts * gen ^ keccakOutputWords) es →
         ∃ (xs point slices : List E) (t' : E) (s' : Fs), ReadsAt rd cur xs ∧
           RunsTo (verifyKeccak τ (chis.take τ) (keccakOutputWeights cs, outv) (es, inv))
-            ⟨S, [(inv, dsObserve)]⟩ xs (point, slices) s' ∧ s'.pend.length = rateScalars ∧
+            ⟨S, []⟩ xs (point, slices) s' ∧ s'.pend.length = rateScalars ∧
           ReadsAt rd zv point ∧ ReadsAt rd sl slices ∧ point.length = τ + qkeccakSlotBits ∧
-          slices.length = 64 ∧ rd.TokenOf t' s'.perm ∧ rets = [t', cur * gen ^ xs.length]
+          slices.length = 64 ∧ PtrOf rd t' s'.perm ∧ rets = [t', cur * gen ^ xs.length]
   | _, _ => False
 
 /-- `verify_keccak` is sound on the reader `rd` (proved on a memory image). -/

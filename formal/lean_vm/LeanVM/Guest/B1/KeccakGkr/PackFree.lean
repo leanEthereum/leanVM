@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 public import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-import LeanVM.Guest.B1.KeccakGkr.PlainFree
+import LeanVM.Guest.B1.KeccakGkr.PlainComplete
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.PackFree
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import LeanVM.Guest.B1.KeccakGkr.Chain
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -30,6 +31,13 @@ product, the nonce, the pack rounds' and the position rounds' messages, `t`). Fr
 
 `packRunF_val`: the pack rounds' claim is `packCl` of their challenges. `pack8_free`,
 `packRem_free`: the loops' iterations, as memory holding the buffers gives them.
+
+**The layer's sponge** (`Chain.lean`'s chains): `ps0` the scalars of the product's permutations from
+`D.S` (the waiting word with `first = 1`, the product, the nonce), `outs0` their states, the last the
+nonce's (`chainLast_ps0`); `S1` the state the pack rounds leave, `ps1` the position rounds' and `t`'s
+scalars, `outs1` their states, whose challenges are the local point and `β` (`outs1_loc`,
+`outs1_beta`); `packOuts`: the pack rounds' states, whose challenges are `chs` (`chs_eq`), and
+`packSt k` the state after the first `k` of them.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -351,6 +359,165 @@ theorem packRem_free (hpm : D.packMsgs.length = D.y) (hy : D.y < 32) {rec pp pt 
     refine roundRec_pred ?_
     rw [mul_assoc, ← pow_add, show 48 + 2 * k + 2 = 48 + 2 * (k + 1) by ring]
     exact r1
+
+end LayerData
+
+/-! ## The rounds' chains -/
+
+/-- **The pack rounds from a state with nothing waiting**: their challenges are their chain's, and they leave its
+end with nothing waiting. -/
+theorem packRunF_chain : ∀ (rs : List E) (ms : List (E × E)) (v : E) (S : KeccakState),
+    ms.length = rs.length →
+    (packRunF rs ms v ⟨S, []⟩).1.2 = (chainOuts S (ms.map pair2)).map challengeOf ∧
+      (packRunF rs ms v ⟨S, []⟩).2 = ⟨chainLast S (ms.map pair2), []⟩
+  | [], [], _, _, _ => by simp [packRunF, chainOuts, chainLast]
+  | r :: rs, (g1, g2) :: ms, v, S, h => by
+    have hs : (⟨S, []⟩ : Fs).absorbAll [g1, g2] dsObserve = ⟨S, pair2 (g1, g2)⟩ := by
+      rw [absorbAll_short _ _ _ (by simp)]; rfl
+    obtain ⟨h1, h2⟩ := packRunF_chain rs ms (polyEval [v + r * sumE [g1, g2], g1, g2]
+      (challengeOf (⟨S, pair2 (g1, g2)⟩ : Fs).perm)) (⟨S, pair2 (g1, g2)⟩ : Fs).perm (by simpa using h)
+    simp only [packRunF, hs, Fs.squeeze, List.map_cons, chainOuts, h1, h2]
+    refine ⟨trivial, ?_⟩
+    simp only [chainLast, chainOuts, Fs.mk.injEq, and_true]
+    rw [List.getLastD_cons]
+  | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp at h
+
+/-- **The position rounds from a state with nothing waiting**: their challenges are their chain's, and they leave
+its end with nothing waiting. -/
+theorem localRunF_chain : ∀ (ms : List (E × E × E)) (v : E) (S : KeccakState),
+    (localRunF ms v ⟨S, []⟩).1.1 = (chainOuts S (ms.map tri3)).map challengeOf ∧
+      (localRunF ms v ⟨S, []⟩).2 = ⟨chainLast S (ms.map tri3), []⟩
+  | [], _, _ => by simp [localRunF, chainOuts, chainLast]
+  | (c0, c2, c3) :: ms, v, S => by
+    have hs : (⟨S, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve = ⟨S, tri3 (c0, c2, c3)⟩ := by
+      rw [absorbAll_short _ _ _ (by simp)]; rfl
+    obtain ⟨h1, h2⟩ := localRunF_chain ms (polyEval [c0, v + sumE [c2, c3], c2, c3]
+      (challengeOf (⟨S, tri3 (c0, c2, c3)⟩ : Fs).perm)) (⟨S, tri3 (c0, c2, c3)⟩ : Fs).perm
+    simp only [localRunF, hs, Fs.squeeze, List.map_cons, chainOuts, h1, h2]
+    refine ⟨trivial, ?_⟩
+    simp only [chainLast, chainOuts, Fs.mk.injEq, and_true]
+    rw [List.getLastD_cons]
+
+/-! ## A layer's sponge -/
+
+namespace LayerData
+
+variable (D : LayerData) (first : ℕ)
+
+/-- The scalars of the product's permutations: the waiting word with `first = 1`, the product, the nonce. -/
+def ps0 : List (E × ℕ) :=
+  (if first = 1 then [(D.w0, dsObserve)] else []) ++ D.product.map (·, dsObserve) ++ [(D.nonce, dsPowNonce)]
+
+/-- The states the product's permutations write, from `D.S`. -/
+noncomputable def outs0 : List KeccakState := chainOuts D.S (msgChunks (D.ps0 first))
+
+/-- The nonce's permutation. -/
+noncomputable def nonceSt : KeccakState := ((D.s0 first).absorbAll D.product dsObserve).nonceState D.nonce
+
+/-- The state the pack rounds leave. -/
+noncomputable def S1 : KeccakState := (D.pack first).2.state
+
+/-- The position rounds' and `t`'s scalars. -/
+def ps1 : List (List (E × ℕ)) := D.localMsgs.map tri3 ++ [tri3 D.t]
+
+/-- The states the position rounds and `β`'s squeeze write, from `S1`. -/
+noncomputable def outs1 : List KeccakState := chainOuts (D.S1 first) D.ps1
+
+/-- The states the pack rounds write, from the nonce's. -/
+noncomputable def packOuts : List KeccakState := chainOuts (D.nonceSt first) (D.packMsgs.map pair2)
+
+variable {D first}
+
+theorem s0_pairs : D.s0 first = (⟨D.S, []⟩ : Fs).absorbPairs (if first = 1 then [(D.w0, dsObserve)] else []) := by
+  unfold s0 plainStart
+  split
+  · rw [Fs.absorbPairs_short _ _ (by simp)]; rfl
+  · rfl
+
+/-- **The nonce's permutation ends the product's chain.** -/
+theorem chainLast_ps0 : chainLast D.S (msgChunks (D.ps0 first)) = D.nonceSt first := by
+  rw [chainLast_msgChunks, nonceSt, Fs.nonceState, absorbAll_pairs, s0_pairs, ← absorbPairs_append, ps0,
+    absorbPairs_append _ (_ ++ _)]
+  rfl
+
+theorem sq_eq : layerSq (D.s0 first) D.product D.nonce = (challengeOf (D.nonceSt first), ⟨D.nonceSt first, []⟩) := by
+  rw [layerSq, Fs.grindSqueeze_pos _ (by rw [sGrindBits_eq]; decide)]
+  rfl
+
+theorem sv_eq : D.sv first = challengeOf (D.nonceSt first) := by
+  rw [sv, sq_eq]
+
+theorem pack_chain (hpm : D.packMsgs.length = D.y) :
+    D.chs first = (D.packOuts first).map challengeOf ∧
+      (D.pack first).2 = ⟨chainLast (D.nonceSt first) (D.packMsgs.map pair2), []⟩ := by
+  have h := packRunF_chain D.c.point D.packMsgs (polyEval D.product (D.sv first)) (D.nonceSt first) hpm
+  rw [chs, pack, layerPack, sq_eq, ← sv_eq]
+  exact h
+
+/-- **The pack challenges are the pack rounds' chain's.** -/
+theorem chs_eq (hpm : D.packMsgs.length = D.y) : D.chs first = (D.packOuts first).map challengeOf :=
+  (pack_chain hpm).1
+
+theorem S1_eq (hpm : D.packMsgs.length = D.y) : D.S1 first = chainLast (D.nonceSt first) (D.packMsgs.map pair2) := by
+  rw [S1, (pack_chain hpm).2]
+
+theorem pack_eq (hpm : D.packMsgs.length = D.y) : (D.pack first).2 = ⟨D.S1 first, []⟩ := by
+  rw [S1_eq hpm, (pack_chain hpm).2]
+
+theorem loc_chain (hpm : D.packMsgs.length = D.y) :
+    D.locPt first = (chainOuts (D.S1 first) (D.localMsgs.map tri3)).map challengeOf ∧
+      (D.loc first).2 = ⟨chainLast (D.S1 first) (D.localMsgs.map tri3), []⟩ := by
+  have h := localRunF_chain D.localMsgs (D.pack first).1.1 (D.S1 first)
+  rw [locPt, loc, layerLocal, ← pack, pack_eq hpm]
+  exact h
+
+/-- **The position rounds' challenges are the local point.** -/
+theorem outs1_loc (hpm : D.packMsgs.length = D.y) (hlm : D.localMsgs.length = 11) {i : ℕ} (hi : i < 11) :
+    challengeOf ((D.outs1 first).getD i default) = (D.locPt first).getD i 0 := by
+  have hl : i < (chainOuts (D.S1 first) (D.localMsgs.map tri3)).length := by
+    rw [chainOuts_length, List.length_map, hlm]; exact hi
+  rw [(loc_chain hpm).1, outs1, ps1, chainOuts_append]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_append_left hl,
+    List.getElem?_eq_getElem hl, Option.getD_some, Option.map_some]
+
+/-- **`β`'s squeeze ends the chain.** -/
+theorem outs1_beta (hpm : D.packMsgs.length = D.y) (hlm : D.localMsgs.length = 11) :
+    challengeOf ((D.outs1 first).getD 11 default) = D.beta first := by
+  have hl : (chainOuts (D.S1 first) (D.localMsgs.map tri3)).length = 11 := by
+    rw [chainOuts_length, List.length_map, hlm]
+  rw [outs1, ps1, chainOuts_append, List.getD_eq_getElem?_getD, List.getElem?_append_right hl.le, hl]
+  simp only [Nat.sub_self, chainOuts, List.getElem?_cons_zero, Option.getD_some]
+  rw [beta, layerBeta, ← loc, (loc_chain hpm).2, absorbAll_short _ _ _ (by simp)]
+  rfl
+
+end LayerData
+
+/-! ## The pack rounds' sponges -/
+
+namespace LayerData
+
+variable (D : LayerData) (first : ℕ)
+
+/-- The state after the first `k` pack rounds. -/
+noncomputable def packSt (k : ℕ) : KeccakState := chainLast (D.nonceSt first) ((D.packMsgs.take k).map pair2)
+
+variable {D first}
+
+/-- **The `n` pack rounds from round `k`** write the pack rounds' states `k ..`. -/
+theorem packSt_outs {k : ℕ} (hk : k ≤ D.packMsgs.length) (n : ℕ) :
+    chainOuts (D.packSt first k) (((D.packMsgs.drop k).take n).map pair2) =
+      ((D.packOuts first).drop k).take n := by
+  have h := chainOuts_append (D.nonceSt first) ((D.packMsgs.take k).map pair2) ((D.packMsgs.drop k).map pair2)
+  rw [← List.map_append, List.take_append_drop] at h
+  rw [List.map_take, chainOuts_take, packSt, packOuts, h, List.drop_left' (by
+    rw [chainOuts_length, List.length_map, List.length_take]; omega)]
+
+theorem chs_at (hpm : D.packMsgs.length = D.y) {k : ℕ} (hk : k < D.y) :
+    (D.chs first).getD k 0 = challengeOf ((D.packOuts first).getD k default) := by
+  have hl : k < (D.packOuts first).length := by rw [packOuts, chainOuts_length, List.length_map, hpm]; exact hk
+  rw [chs_eq hpm, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hl,
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl]
+  rfl
 
 end LayerData
 

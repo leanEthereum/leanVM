@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Gkr.Rounds
+public import LeanVM.Guest.B1.Fs.Steps
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Vc
@@ -23,22 +24,24 @@ import Mathlib.Tactic.IntervalCases
 # The layer loop
 
 `gkr_layer__L{p}_L{o}`'s loop (`guests/lean_ethereum.py`, `gkr_layer`'s `for y in mul_range(1,
-x_m)`), at `(y, x_m, head, qrow, nqrow, tabs)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: the
-token, the cursor, the claim), runs eight rounds (`gkr_round`, inlined: four words at the cursor
-absorbed, the permutation and its challenge, the eq factor `qrow·y^8[q]`, the challenge stored at
-`nqrow·y^8[q]`, the claim folded), stores the token, the cursor `32` words on and the claim in the
+x_m)`), at `(y, x_m, head, qrow, nqrow, tabs)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: a
+pointer to the sponge's state, the cursor, the claim), runs eight rounds (`gkr_round`, inlined:
+four words at the cursor absorbed, the permutation and its challenge, the first from the five words
+loaded through the pointer, the eq factor `qrow·y^8[q]`, the challenge stored at `nqrow·y^8[q]`, the
+claim folded), stores a pointer to the last state, the cursor `32` words on and the claim in the
 next record, and runs on at `y·g` below `x_m`. Each round's grind is of `0` bits as deployed, a
 plain permutation, and `tabs` goes unread.
 
 `vc` computes an iteration's condition, which the kernel compares with `GlIterV` (`kernel_rfl`);
-`GkLoopV.sound` reads its rounds as `GkrRunR`, so an iteration is `GkRoundsOut 8 1`
-(`glIter_sound`), and the loop from `g^k` to `x_m = g^m` the iterations `k ≤ j < m`
-(`glLoop_sound`).
+`GkLoopV` is a run of rounds from a source (`PermFrom`), which `gkLoopV_some_iff` reads as
+`gkrRun` from a state and `GkLoopV.sound` through a pointer naming one; so an iteration is
+`GkRoundsOut 8 1` (`glIter_sound`), and the loop from `g^k` to `x_m = g^m` the iterations
+`k ≤ j < m` (`glLoop_sound`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -54,94 +57,102 @@ def glLoopName : ℕ → ℕ → FnId
   | 2, _ => fn_idx% «gkr_layer__L2_L1_loop0»
   | _, _ => fn_idx% «gkr_layer__L3_L1_loop0»
 
-/-- `n` rounds from round `q` on the claim `claim` and the token `t`, as `vc` computes them: each
-round's four words at `cur[4q ..]`, its permutation (`PermV`), its eq factor at `pt[q]`, its
-challenge at `npt[noff + q]`, the claim folded; then `post` of the final claim and token. -/
-def GkLoopV (rd : Reader) (cur pt npt : E) (noff : ℕ) (post : E → E → Prop) : ℕ → ℕ → E → E → Prop
-  | _, 0, claim, t => post claim t
-  | q, n + 1, claim, t =>
-    ∃ a, LoadHolds rd.read cur (4 * q) a ∧ ∃ b, LoadHolds rd.read cur (4 * q + 1) b ∧
-      ∃ c, LoadHolds rd.read cur (4 * q + 2) c ∧ ∃ e, LoadHolds rd.read cur (4 * q + 3) e ∧ 3 ≤ 3 ∧
-        ∃ r d t1, PermV rd [a, word 0 1, b, word 0 1, c, word 0 1, e, word 0 1, 0] t r d t1 ∧
-          ∃ f, LoadHolds rd.read pt q f ∧ LoadHolds rd.read npt (noff + q) r ∧
-            GkLoopV rd cur pt npt noff post (q + 1) n
-              (claim + f * (a + b + c + e) + r * (a + r * (b + r * (c + r * e)))) t1
+/-- The claim after an equality-mode round, the guest's Horner form: the eq factor `f`, the
+coefficients `a, b, c, e`, the challenge `r`. -/
+def gkFold (claim f a b c e r : E) : E :=
+  claim + f * (a + b + c + e) + r * (a + r * (b + r * (c + r * e)))
+
+/-- `n` rounds from round `q` on the claim `claim` and the source `st`, as `vc` computes them:
+each round's four words at `cur[4q ..]`, its permutation (`PermFrom`, the first from the five
+words loaded through `t`), its eq factor at `pt[q]`, its challenge at `npt[noff + q]`, the claim
+folded; then `post` of the final claim and state. -/
+def GkLoopV (rd : Reader) (t cur pt npt : E) (noff : ℕ) (post : E → KeccakState → Prop) :
+    ℕ → ℕ → E → Option KeccakState → Prop
+  | _, 0, claim, some S => post claim S
+  | _, 0, _, none => False
+  | q, n + 1, claim, st =>
+    ∃ a, LoadHolds rd cur (4 * q) a ∧ ∃ b, LoadHolds rd cur (4 * q + 1) b ∧
+      ∃ c, LoadHolds rd cur (4 * q + 2) c ∧ ∃ e, LoadHolds rd cur (4 * q + 3) e ∧
+        PermFrom rd t (tagRate [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)]) st
+          fun S ↦ ∃ f, LoadHolds rd pt q f ∧ LoadHolds rd npt (noff + q) (cellsOfState S false 0) ∧
+            GkLoopV rd t cur pt npt noff post (q + 1) n
+              (gkFold claim f a b c e (cellsOfState S false 0)) (some S)
 
 /-- An iteration of the loop `nm` at depth `d + 1`, as `vc` computes it. -/
 def GlIterV (rd : Reader) (d : ℕ) (nm : FnId) (y xm head qrow nqrow tabs : E) : Prop :=
-  ∃ t, LoadHolds rd.read (head * (y * y * y)) 0 t ∧
-    ∃ cur, LoadHolds rd.read (head * (y * y * y)) 1 cur ∧
-      ∃ claim, LoadHolds rd.read (head * (y * y * y)) 2 claim ∧
-        GkLoopV rd cur (qrow * (y * y * (y * y) * (y * y * (y * y))))
+  ∃ t, LoadHolds rd (head * (y * y * y)) 0 t ∧
+    ∃ cur, LoadHolds rd (head * (y * y * y)) 1 cur ∧
+      ∃ claim, LoadHolds rd (head * (y * y * y)) 2 claim ∧
+        GkLoopV rd t cur (qrow * (y * y * (y * y) * (y * y * (y * y))))
           (nqrow * (y * y * (y * y) * (y * y * (y * y)))) 0
-          (fun claim' t' ↦ LoadHolds rd.read (head * (y * y * y)) 3 t' ∧
-            LoadHolds rd.read (head * (y * y * y)) 4 (cur * word 4294967296 0) ∧
-            LoadHolds rd.read (head * (y * y * y)) 5 claim' ∧ IsInK (y * gen + xm) ∧
+          (fun claim' S' ↦ RetRun rd S' fun t' ↦ LoadHolds rd (head * (y * y * y)) 3 t' ∧
+            LoadHolds rd (head * (y * y * y)) 4 (cur * word 4294967296 0) ∧
+            LoadHolds rd (head * (y * y * y)) 5 claim' ∧ IsInK (y * gen + xm) ∧
             (y * gen + xm ≠ 0 → coreProgram.relN rd d nm [y * gen, xm, head, qrow, nqrow, tabs] []) ∧
-            True) 0 8 claim t
+            True) 0 8 claim none
 
 private theorem glLoop_iff00 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L0_L0_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L0_L0_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L0_L0_loop0») (f := fn% «gkr_layer__L0_L0_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L0_L0_loop0») (f := fn% «gkr_layer__L0_L0_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff10 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L1_L0_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L1_L0_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L1_L0_loop0») (f := fn% «gkr_layer__L1_L0_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L1_L0_loop0») (f := fn% «gkr_layer__L1_L0_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff20 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L2_L0_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L2_L0_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L2_L0_loop0») (f := fn% «gkr_layer__L2_L0_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L2_L0_loop0») (f := fn% «gkr_layer__L2_L0_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff30 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L3_L0_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L3_L0_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L3_L0_loop0») (f := fn% «gkr_layer__L3_L0_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L3_L0_loop0») (f := fn% «gkr_layer__L3_L0_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff01 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L0_L1_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L0_L1_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L0_L1_loop0») (f := fn% «gkr_layer__L0_L1_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L0_L1_loop0») (f := fn% «gkr_layer__L0_L1_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff11 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L1_L1_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L1_L1_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L1_L1_loop0») (f := fn% «gkr_layer__L1_L1_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L1_L1_loop0») (f := fn% «gkr_layer__L1_L1_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff21 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L2_L1_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L2_L1_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L2_L1_loop0») (f := fn% «gkr_layer__L2_L1_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L2_L1_loop0») (f := fn% «gkr_layer__L2_L1_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 private theorem glLoop_iff31 (rd : Reader) (d : ℕ) (y xm head qrow nqrow tabs : E) :
     coreProgram.relN rd (d + 1) fn_idx% «gkr_layer__L3_L1_loop0» [y, xm, head, qrow, nqrow, tabs] [] ↔
       GlIterV rd d fn_idx% «gkr_layer__L3_L1_loop0» y xm head qrow nqrow tabs := by
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L3_L1_loop0») (f := fn% «gkr_layer__L3_L1_loop0»)
+  rw [relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L3_L1_loop0») (f := fn% «gkr_layer__L3_L1_loop0»)
     (by kernel_rfl) (by kernel_rfl))]
-  vc [B1.word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one]
   kernel_rfl
 
 /-- **The loop's iteration is its condition.** -/
@@ -162,64 +173,165 @@ theorem glLoop_iff (p o : ℕ) (hp : p < 4) (ho : o < 2) (rd : Reader) (d : ℕ)
 /-! ## The rounds -/
 
 /-- The guest's Horner form of a round polynomial. -/
-theorem gk_eval (claim e c1 c2 c3 c4 r : E) :
-    claim + e * (c1 + c2 + c3 + c4) + r * (c1 + r * (c2 + r * (c3 + r * c4))) =
-      polyEval ((claim + e * sumE [c1, c2, c3, c4]) :: [c1, c2, c3, c4]) r := by
-  simp only [polyEval, List.foldr, sumE, List.foldl, zero_add, zero_mul]
+theorem gkFold_eq (claim f a b c e r : E) :
+    gkFold claim f a b c e r = polyEval ((claim + f * sumE [a, b, c, e]) :: [a, b, c, e]) r := by
+  simp only [gkFold, polyEval, List.foldr, sumE, List.foldl, zero_add, zero_mul]
   ring
 
-theorem permV_gk {rd : Reader} (a b c e t r d t1 : E) :
-    PermV rd [a, word 0 1, b, word 0 1, c, word 0 1, e, word 0 1, 0] t r d t1 ↔
-      PermR rd t (obsMsgs [a, b, c, e] dsObserve) r d t1 := by
-  rw [permV_iff rfl]
-  rfl
+/-- A round of `gkrRun` from a sponge with nothing waiting: the permutation of its four words, its
+challenge the cell `0`. -/
+theorem gkrRun_cons_eq (S0 : KeccakState) (a b c e f : E) (cs : List (List E)) (es : List E)
+    (claim : E) :
+    gkrRun ([a, b, c, e] :: cs) (f :: es) claim ⟨S0, []⟩ =
+      let P := (⟨S0, [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)]⟩ : Fs).perm
+      let res := gkrRun cs es (gkFold claim f a b c e (cellsOfState P false 0)) ⟨P, []⟩
+      (cellsOfState P false 0 :: res.1, res.2) := by
+  have h : (⟨S0, []⟩ : Fs).absorbAll [a, b, c, e] dsObserve =
+      ⟨S0, [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)]⟩ := by
+    rw [absorbAll_short _ _ _ (by simp)]
+    rfl
+  rw [gkrRun, h]
+  simp only [Fs.squeeze, cellsOfState_zero, gkFold_eq]
 
-/-- Four words at `p·g^(4q)`. -/
-theorem readsAt_four {rd : Reader} {p a b c e : E} {q : ℕ} (ha : LoadHolds rd.read p (4 * q) a)
-    (hb : LoadHolds rd.read p (4 * q + 1) b) (hc : LoadHolds rd.read p (4 * q + 2) c)
-    (he : LoadHolds rd.read p (4 * q + 3) e) : ReadsAt rd (p * gen ^ (4 * q)) [a, b, c, e] := by
-  intro k hk
-  rw [loadHolds_mul_gen_pow]
-  simp only [List.length_cons, List.length_nil] at hk
-  interval_cases k
-  · exact ha
-  · exact hb
-  · exact hc
-  · exact he
+/-- From two sponges of one capacity and one queue, at least one round runs the same. -/
+theorem gkrRun_cons_sim {s t : Fs} (h : s.Sim t) (c : List E) (cs : List (List E)) (e : E)
+    (es : List E) (claim : E) : gkrRun (c :: cs) (e :: es) claim s = gkrRun (c :: cs) (e :: es) claim t := by
+  simp only [gkrRun, (h.absorbAll c dsObserve).squeeze]
 
-/-- **`GkLoopV` is `n` rounds of `GkrRunR`**, their words at `cur·g^(4q)`, their eq factors at
-`pt·g^q`, their challenges at `npt·g^q`. -/
-theorem GkLoopV.sound {rd : Reader} {cur pt npt : E} {noff : ℕ} {post : E → E → Prop} :
-    ∀ {n q : ℕ} {claim t : E}, GkLoopV rd cur pt npt noff post q n claim t →
-      ∃ (cs : List (List E)) (es : List E), cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧
-        ReadsAt rd (cur * gen ^ (4 * q)) cs.flatten ∧ es.length = n ∧ ReadsAt rd (pt * gen ^ q) es ∧
-        ∃ (rs : List E) (fin t' : E), GkrRunR rd cs es claim t rs fin t' ∧
-          ReadsAt rd (npt * gen ^ (noff + q)) rs ∧ post fin t'
-  | 0, _, claim, t, h => ⟨[], [], rfl, by simp, readsAt_nil _ _, rfl, readsAt_nil _ _, [], claim, t,
-      ⟨rfl, rfl, rfl⟩, readsAt_nil _ _, h⟩
-  | n + 1, q, claim, t, ⟨a, ha, b, hb, c, hc, e, he, _, r, d, t1, hp, f, hf, hr, hrest⟩ => by
-    obtain ⟨cs, es, hl, h4, hcs, hel, hes, rs, fin, t', hrun, hrs, hpost⟩ := GkLoopV.sound hrest
-    rw [gk_eval] at hrun
-    refine ⟨[a, b, c, e] :: cs, f :: es, by simp [hl], fun c' hc' => ?_, ?_, by simp [hel], ?_,
-      r :: rs, fin, t', ⟨r, d, t1, rs, (permV_gk a b c e t r d t1).mp hp, rfl, hrun⟩, ?_, hpost⟩
+/-- Four words at `p·g^(4q)`, then a run four words on. -/
+theorem readsAt_four_pow {rd : Reader} {p a b c e : E} {q : ℕ} {xs : List E} :
+    ReadsAt rd (p * gen ^ (4 * q)) ([a, b, c, e] ++ xs) ↔
+      LoadHolds rd p (4 * q) a ∧ LoadHolds rd p (4 * q + 1) b ∧ LoadHolds rd p (4 * q + 2) c ∧
+        LoadHolds rd p (4 * q + 3) e ∧ ReadsAt rd (p * gen ^ (4 * (q + 1))) xs := by
+  rw [List.cons_append, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
+    readsAt_cons_pow, readsAt_cons_pow, readsAt_cons_pow, readsAt_cons_pow,
+    show 4 * q + 1 + 1 = 4 * q + 2 by omega, show 4 * q + 2 + 1 = 4 * q + 3 by omega,
+    show 4 * q + 3 + 1 = 4 * (q + 1) by omega]
+
+private theorem length_four {c : List E} (h : c.length = 4) : ∃ a b d e, c = [a, b, d, e] :=
+  match c, h with
+  | [a, b, d, e], _ => ⟨a, b, d, e, rfl⟩
+
+/-- **`GkLoopV` from a state is `gkrRun`**: `n` rounds from round `q`, their words at
+`cur·g^(4q)`, their eq factors at `pt·g^q`, their challenges stored at `npt·g^(noff + q)`. -/
+theorem gkLoopV_some_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
+    (post : E → KeccakState → Prop) :
+    ∀ (n q : ℕ) (claim : E) (S : KeccakState),
+      GkLoopV rd t cur pt npt noff post q n claim (some S) ↔
+        ∃ (cs : List (List E)) (es : List E), cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧
+          ReadsAt rd (cur * gen ^ (4 * q)) cs.flatten ∧ es.length = n ∧ ReadsAt rd (pt * gen ^ q) es ∧
+          ReadsAt rd (npt * gen ^ (noff + q)) (gkrRun cs es claim ⟨S, []⟩).1 ∧
+          post (gkrRun cs es claim ⟨S, []⟩).2.1 (gkrRun cs es claim ⟨S, []⟩).2.2.state
+  | 0, q, claim, S => by
+    rw [GkLoopV]
+    constructor
+    · intro h
+      exact ⟨[], [], rfl, by simp, readsAt_nil _ _, rfl, readsAt_nil _ _, readsAt_nil _ _, h⟩
+    · rintro ⟨cs, es, hl, -, -, he, -, -, h⟩
+      rw [List.length_eq_zero_iff.mp hl, List.length_eq_zero_iff.mp he] at h
+      exact h
+  | n + 1, q, claim, S => by
+    rw [GkLoopV]
+    constructor
+    · rintro ⟨a, ha, b, hb, c, hc, e, he, hp⟩
+      rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)])
+        (by simp), startOf_some] at hp
+      obtain ⟨f, hf, hr, hrest⟩ := hp
+      obtain ⟨cs, es, hl, h4, hcs, hel, hes, hrs, hpost⟩ :=
+        (gkLoopV_some_iff rd t cur pt npt noff post n (q + 1) _ _).mp hrest
+      refine ⟨[a, b, c, e] :: cs, f :: es, by simp [hl], fun c' hc' => ?_, ?_, by simp [hel], ?_, ?_, ?_⟩
+      · rcases List.mem_cons.mp hc' with rfl | h
+        · rfl
+        · exact h4 c' h
+      · rw [List.flatten_cons, readsAt_four_pow]
+        exact ⟨ha, hb, hc, he, hcs⟩
+      · exact readsAt_cons_pow.mpr ⟨hf, hes⟩
+      · simp only [gkrRun_cons_eq]
+        rw [readsAt_cons_pow]
+        exact ⟨hr, by rwa [Nat.add_assoc]⟩
+      · simp only [gkrRun_cons_eq]
+        exact hpost
+    · rintro ⟨_ | ⟨c0, cs⟩, _ | ⟨f, es⟩, hl, h4, hcs, hel, hes, hrs, hpost⟩
+      · simp at hl
+      · simp at hl
+      · simp at hel
+      obtain ⟨a, b, c, e, rfl⟩ := length_four (h4 c0 (by simp))
+      rw [List.flatten_cons, readsAt_four_pow] at hcs
+      obtain ⟨hf, hes⟩ := readsAt_cons_pow.mp hes
+      simp only [gkrRun_cons_eq] at hrs hpost
+      obtain ⟨hr, hrs⟩ := readsAt_cons_pow.mp hrs
+      refine ⟨a, hcs.1, b, hcs.2.1, c, hcs.2.2.1, e, hcs.2.2.2.1, ?_⟩
+      rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)])
+        (by simp), startOf_some]
+      exact ⟨f, hf, hr, (gkLoopV_some_iff rd t cur pt npt noff post n (q + 1) _ _).mpr
+        ⟨cs, es, by simpa using hl, fun c' hc' => h4 c' (by simp [hc']), hcs.2.2.2.2,
+          by simpa using hel, hes, by rwa [Nat.add_assoc] at hrs, hpost⟩⟩
+
+/-- **`GkLoopV` from the pointer `t`**: at least one round, the first from the five words `ws`
+loaded through `t`, the rest `gkrRun` from `Fs.ofWords ws`. -/
+theorem gkLoopV_none_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
+    (post : E → KeccakState → Prop) (n q : ℕ) (claim : E) :
+    GkLoopV rd t cur pt npt noff post q (n + 1) claim none ↔
+      ∃ (cs : List (List E)) (es : List E), cs.length = n + 1 ∧ (∀ c ∈ cs, c.length = 4) ∧
+        ReadsAt rd (cur * gen ^ (4 * q)) cs.flatten ∧ es.length = n + 1 ∧
+        ReadsAt rd (pt * gen ^ q) es ∧ ∃ ws, CapAt rd t ws ∧
+          ReadsAt rd (npt * gen ^ (noff + q)) (gkrRun cs es claim (Fs.ofWords ws)).1 ∧
+          post (gkrRun cs es claim (Fs.ofWords ws)).2.1 (gkrRun cs es claim (Fs.ofWords ws)).2.2.state := by
+  rw [GkLoopV]
+  constructor
+  · rintro ⟨a, ha, b, hb, c, hc, e, he, hp⟩
+    rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)])
+      (by simp)] at hp
+    obtain ⟨ws, hw, f, hf, hr, hrest⟩ := hp
+    obtain ⟨cs, es, hl, h4, hcs, hel, hes, hrs, hpost⟩ :=
+      (gkLoopV_some_iff rd t cur pt npt noff post n (q + 1) _ _).mp hrest
+    refine ⟨[a, b, c, e] :: cs, f :: es, by simp [hl], fun c' hc' => ?_, ?_, by simp [hel],
+      readsAt_cons_pow.mpr ⟨hf, hes⟩, ws, hw, ?_, ?_⟩
     · rcases List.mem_cons.mp hc' with rfl | h
       · rfl
       · exact h4 c' h
-    · rw [List.flatten_cons, tbReadsAt_append]
-      refine ⟨readsAt_four ha hb hc he, ?_⟩
-      rw [mul_assoc, ← pow_add, show 4 * q + [a, b, c, e].length = 4 * (q + 1) by simp; ring]
-      exact hcs
-    · rw [tbReadsAt_cons, loadHolds_mul_gen_pow, Nat.add_zero, mul_assoc, ← pow_succ]
-      exact ⟨hf, hes⟩
-    · rw [tbReadsAt_cons, loadHolds_mul_gen_pow, Nat.add_zero, mul_assoc, ← pow_succ,
-        Nat.add_assoc]
-      exact ⟨hr, hrs⟩
+    · rw [List.flatten_cons, readsAt_four_pow]
+      exact ⟨ha, hb, hc, he, hcs⟩
+    · simp only [Fs.ofWords, gkrRun_cons_eq]
+      rw [readsAt_cons_pow]
+      exact ⟨hr, by rwa [Nat.add_assoc]⟩
+    · simp only [Fs.ofWords, gkrRun_cons_eq]
+      exact hpost
+  · rintro ⟨_ | ⟨c0, cs⟩, _ | ⟨f, es⟩, hl, h4, hcs, hel, hes, ws, hw, hrs, hpost⟩
+    · simp at hl
+    · simp at hl
+    · simp at hel
+    obtain ⟨a, b, c, e, rfl⟩ := length_four (h4 c0 (by simp))
+    rw [List.flatten_cons, readsAt_four_pow] at hcs
+    obtain ⟨hf, hes⟩ := readsAt_cons_pow.mp hes
+    simp only [Fs.ofWords, gkrRun_cons_eq] at hrs hpost
+    obtain ⟨hr, hrs⟩ := readsAt_cons_pow.mp hrs
+    refine ⟨a, hcs.1, b, hcs.2.1, c, hcs.2.2.1, e, hcs.2.2.2.1, ?_⟩
+    rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)])
+      (by simp)]
+    exact ⟨ws, hw, f, hf, hr, (gkLoopV_some_iff rd t cur pt npt noff post n (q + 1) _ _).mpr
+      ⟨cs, es, by simpa using hl, fun c' hc' => h4 c' (by simp [hc']), hcs.2.2.2.2,
+        by simpa using hel, hes, by rwa [Nat.add_assoc] at hrs, hpost⟩⟩
+
+/-- **Rounds from the loaded words are the rounds from a state the pointer names**: at least one
+round, the five words loaded through a pointer naming `S` give the run from `⟨S, []⟩`. -/
+theorem gkrRun_ofWords {rd : Reader} {t : E} {ws : List E} {S : KeccakState} (hw : CapAt rd t ws)
+    (hS : PtrOf rd t S) (c : List E) (cs : List (List E)) (e : E) (es : List E) (claim : E) :
+    gkrRun (c :: cs) (e :: es) claim (Fs.ofWords ws) = gkrRun (c :: cs) (e :: es) claim ⟨S, []⟩ := by
+  rw [hw.eq_capOf hS]
+  exact gkrRun_cons_sim (sim_ofWords S) c cs e es claim
 
 /-! ## The iteration and the loop -/
 
 theorem word_g32 : word 4294967296 0 = gen ^ 32 := by
   rw [show (4294967296 : ℕ) = 2 ^ 32 by norm_num]
-  exact B1.word_two_pow (by norm_num)
+  exact word_two_pow (by norm_num)
+
+/-- The powers of `y = g^j` an iteration computes. -/
+private theorem pow3_eq (j : ℕ) : gen ^ j * gen ^ j * gen ^ j = gen ^ (3 * j) := by ring
+
+private theorem pow8_eq (j : ℕ) : gen ^ j * gen ^ j * (gen ^ j * gen ^ j) *
+    (gen ^ j * gen ^ j * (gen ^ j * gen ^ j)) = gen ^ (8 * j) := by ring
 
 /-- **An iteration** at `y = g^j`: eight rounds from the record `head·g^(3j)` to the next, their
 eq factors at `qrow·g^(8j)`, their challenges at `nqrow·g^(8j)`; and the guard and the next call. -/
@@ -229,17 +341,22 @@ theorem glIter_sound {rd : Reader} {d : ℕ} {nm : FnId} {j : ℕ} {xm head qrow
       (gen ^ j * gen + xm ≠ 0 →
         coreProgram.relN rd d nm [gen ^ j * gen, xm, head, qrow, nqrow, tabs] []) := by
   obtain ⟨t, ht, cur, hcur, claim, hcl, hv⟩ := h
-  obtain ⟨cs, es, hl, h4, hcs, hel, hes, rs, fin, t', hrun, hrs, h3, h4', h5, -, hcall, -⟩ :=
-    GkLoopV.sound hv
-  have e3 : gen ^ j * gen ^ j * gen ^ j = gen ^ (3 * j) := by ring
-  have e8 : gen ^ j * gen ^ j * (gen ^ j * gen ^ j) * (gen ^ j * gen ^ j * (gen ^ j * gen ^ j)) =
-      gen ^ (8 * j) := by ring
-  rw [e3] at ht hcur hcl h3 h4' h5
-  rw [e8] at hes hrs
+  obtain ⟨cs, es, hl, h4, hcs, hel, hes, ws, hw, hrs, hpost⟩ := (gkLoopV_none_iff ..).mp hv
+  obtain ⟨t', hst, h3, h4', h5, -, hcall, -⟩ := retRun_iff.mp hpost
+  rw [pow3_eq] at ht hcur hcl h3 h4' h5
+  rw [pow8_eq] at hes hrs
   simp only [Nat.mul_zero, Nat.add_zero, pow_zero, mul_one] at hcs hes hrs
   rw [word_g32] at h4'
-  exact ⟨⟨t, cur, claim, cs, es, ht, hcur, hcl, hl, h4, hcs, hel, hes, rs, fin, t', hrun, hrs, h3,
-    h4', h5⟩, hcall⟩
+  obtain ⟨c0, cs', rfl⟩ : ∃ c0 cs', cs = c0 :: cs' :=
+    match cs, hl with
+    | c0 :: cs', _ => ⟨c0, cs', rfl⟩
+  obtain ⟨f0, es', rfl⟩ : ∃ f0 es', es = f0 :: es' :=
+    match es, hel with
+    | f0 :: es', _ => ⟨f0, es', rfl⟩
+  refine ⟨⟨t, cur, claim, c0 :: cs', f0 :: es', ht, hcur, hcl, hl, h4, hcs, hel, hes, t', h3, h4',
+    fun S hS => ?_⟩, hcall⟩
+  rw [← gkrRun_ofWords hw hS]
+  exact ⟨hrs, h5, hst.ptrOf⟩
 
 /-- **The loop from `g^k`**: it ends at `x_m = g^m`, `k < m`, and every iteration `k ≤ j < m` is
 eight rounds between records. -/
@@ -255,8 +372,9 @@ theorem glLoop_sound {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader} {k : �
   refine ⟨fun j hj => ?_, fun hne => ?_⟩
   · subst hj
     exact (glIter_sound hx).1
-  · obtain ⟨t, ht, cur, hcur, claim, hcl, hv⟩ := hx
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcall, -⟩ := GkLoopV.sound hv
+  · obtain ⟨t, -, cur, -, claim, -, hv⟩ := hx
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, hpost⟩ := (gkLoopV_none_iff ..).mp hv
+    obtain ⟨-, -, -, -, -, -, hcall, -⟩ := retRun_iff.mp hpost
     exact hcall hne
 
 /-- Iterations `k ≤ j ≤ k + n` in sequence: `8(n + 1)` rounds from the record `head·g^(3k)`. -/
