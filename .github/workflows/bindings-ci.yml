@@ -163,7 +163,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
-        run: cargo fmt --all --check
+        # Without --all: the workspace's members, not their path dependencies (crates/ has its own check, and formal/lean_vm_asm/rustc/vm is pinned source).
+        run: cargo fmt --check
         working-directory: bindings
 
       - name: Check the header copies match
