@@ -47,7 +47,7 @@ impl FnLower<'_> {
                 out_all: true,
                 ..KeccakFlags::default()
             };
-            let zero = self.keccak_pad_run() + 1;
+            let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
                 m,
                 tail,
@@ -99,19 +99,19 @@ impl FnLower<'_> {
         }
         let (m, tail, b8) = self.block_operands(&cells);
         let cap = match kwargs.get("cap") {
-            Some(e) => match self.cell_run(e) {
-                CellRun::Stack { base, len: CAP_CELLS } => base,
-                CellRun::Heap {
-                    ptr,
-                    lo,
-                    len: CAP_CELLS,
-                } => self.heap_to_stack(ptr, lo, CAP_CELLS),
-                _ => self.fail(format!("keccak_row cap= is a run of {CAP_CELLS} cells")),
-            },
-            None => self.keccak_pad_run() + 1,
+            Some(e) => {
+                let run = self.cell_run(e);
+                self.exact_run(
+                    run,
+                    CAP_CELLS,
+                    0,
+                    &format!("keccak_row cap= is a run of {CAP_CELLS} cells"),
+                )
+            }
+            None => self.keccak_zero_run(),
         };
         let x = ["x0", "x1"].map(|key| self.value_slot(kwargs.get(key).copied()));
-        let written = keccak_out_len(&flags);
+        let written = flags.written() as u32;
         let c = match self.cell_run(&args[1]) {
             CellRun::Stack { base, len } if len == written => base,
             CellRun::Stack { len, .. } => self.fail(format!(
@@ -135,7 +135,7 @@ impl FnLower<'_> {
     /// zero run when omitted.
     fn value_slot(&mut self, e: Option<&Expr>) -> Off {
         let Some(e) = e else {
-            return self.keccak_pad_run() + 1;
+            return self.keccak_zero_run();
         };
         if let Expr::ListLit(words) = e {
             if words.len() != 2 {
@@ -150,11 +150,13 @@ impl FnLower<'_> {
                 .collect();
             return self.sponge_run(&cells);
         }
-        match self.cell_run(e) {
-            CellRun::Stack { base, len: 2 } => base,
-            CellRun::Heap { ptr, lo, len: 2 } => self.heap_to_stack(ptr, lo, 2),
-            _ => self.fail("a keccak_row value slot is a run of 2 cells or a list of 2 words"),
-        }
+        let run = self.cell_run(e);
+        self.exact_run(
+            run,
+            2,
+            0,
+            "a keccak_row value slot is a run of 2 cells or a list of 2 words",
+        )
     }
 
     /// The compile-time integer keyword `key`, at most `max`, if given.
@@ -315,29 +317,18 @@ impl FnLower<'_> {
     /// The consecutive frame cells holding cells `from..13` of the state `e`: a 13-cell stack run's in place, a
     /// 13-cell heap run's, or those of the 13-cell heap run a scalar points to, through the stack (a `DEREF` a cell).
     fn state_run(&mut self, e: &Expr, from: u32) -> Off {
+        let what = format!("a keccak state is a {STATE_CELLS}-cell run, or a pointer to one");
         let run = match e {
             Expr::Slice(..) => self.cell_run(e),
             Expr::Var(_) if self.stack_of(e).is_some() => self.cell_run(e),
-            Expr::ListLit(_) | Expr::ListComp(..) | Expr::Str(_) => self.fail(format!(
-                "a keccak state is a {STATE_CELLS}-cell run, or a pointer to one"
-            )),
+            Expr::ListLit(_) | Expr::ListComp(..) => self.fail(what),
             pointer => self.cell_run(&Expr::Slice(
                 Arc::new(pointer.clone()),
                 Arc::new(Expr::Lit(0)),
                 Arc::new(Expr::Lit(STATE_CELLS.into())),
             )),
         };
-        match run {
-            CellRun::Stack { base, len: STATE_CELLS } => base + from,
-            CellRun::Heap {
-                ptr,
-                lo,
-                len: STATE_CELLS,
-            } => self.heap_to_stack(ptr, lo + from, STATE_CELLS - from),
-            _ => self.fail(format!(
-                "a keccak state is a {STATE_CELLS}-cell run, or a pointer to one"
-            )),
-        }
+        self.exact_run(run, STATE_CELLS, from, &what)
     }
 
     /// Emit the `KECCAK` blocks absorbing `cells`, the first into the 13-cell `state` if given (else the zero
@@ -381,7 +372,7 @@ impl FnLower<'_> {
                 None => self.block_operands(block),
                 Some(st) => self.block_operands_into(block, st),
             };
-            let cap = state.map_or_else(|| self.keccak_pad_run() + 1, |st| st + BLOCK_CELLS);
+            let cap = state.map_or_else(|| self.keccak_zero_run(), |st| st + BLOCK_CELLS);
             let mut flags = KeccakFlags {
                 in_odd: k % 2 == 1,
                 ..KeccakFlags::default()
@@ -397,7 +388,7 @@ impl FnLower<'_> {
                 flags.out_two = out.cells == 2;
                 out.run
             };
-            let zero = self.keccak_pad_run() + 1;
+            let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
                 m,
                 tail,
@@ -512,7 +503,7 @@ impl FnLower<'_> {
         }
         let zero = |c: &SpongeCell| matches!(c, SpongeCell::Zero);
         if cells.iter().all(zero) {
-            return self.keccak_pad_run() + 1;
+            return self.keccak_zero_run();
         }
         if matches!(cells[0], SpongeCell::Const(v) if v == keccak_pad_value()) && cells[1..].iter().all(zero) {
             return self.keccak_pad_run();
@@ -711,7 +702,7 @@ impl FnLower<'_> {
     /// A frame cell holding `c`.
     fn sponge_cell(&mut self, c: SpongeCell) -> Off {
         match c {
-            SpongeCell::Zero => self.keccak_pad_run() + 1,
+            SpongeCell::Zero => self.keccak_zero_run(),
             SpongeCell::Const(v) if v == keccak_pad_value() => self.keccak_pad_run(),
             SpongeCell::Const(v) => self.const_cell(v),
             SpongeCell::Cell(o) => o,
@@ -733,6 +724,11 @@ impl FnLower<'_> {
         }
         self.scope.keccak_pad = Some(o);
         o
+    }
+
+    /// The shared run of four zero cells, inside [`Self::keccak_pad_run`].
+    fn keccak_zero_run(&mut self) -> Off {
+        self.keccak_pad_run() + 1
     }
 
     /// A computed-advice bit buffer's destination ([`BitsDest`]). Not

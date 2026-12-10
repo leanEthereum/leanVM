@@ -700,8 +700,6 @@ impl FnLower<'_> {
         }
     }
 
-    /// Whether every arm is an `@inline` call: a `match` that lowers through
-    /// [`Self::lower_match_dispatch`] into the dispatching frame.
     /// Whether lowering the calls `calls` in this frame hashes: one is a `keccak` builtin, or an `@inline` function
     /// whose body's calls do, `depth` inlinings down. A plain call and a `mul_range` body run in frames of their own.
     fn hashes_in_place(&self, calls: &[&str], depth: u32) -> bool {
@@ -716,6 +714,8 @@ impl FnLower<'_> {
         })
     }
 
+    /// Whether every arm is an `@inline` call: a `match` that lowers through
+    /// [`Self::lower_match_dispatch`] into the dispatching frame.
     fn all_inline(&self, arms: &[Expr]) -> bool {
         arms.iter()
             .all(|a| matches!(a, Expr::Call(f, _) if self.defs.get(f.as_str()).is_some_and(|d| d.inline)))
@@ -1158,7 +1158,6 @@ impl FnLower<'_> {
                 arr
             }
             Expr::StackBuf(_) => self.fail("StackBuf(n) must be bound to a name: `x = StackBuf(n)`"),
-            Expr::Str(s) => self.fail(format!("no keyword takes a string literal: `\"{s}\"`")),
             // A frame cell IS the answer; a heap cell needs a `DEREF` to read.
             Expr::Index(arr, idx) => {
                 if let Some(c) = self.frame_cell(arr, idx) {
@@ -1749,13 +1748,7 @@ fn expr_calls<'e>(e: &'e Expr, out: &mut Vec<&'e str>) {
         }
         Expr::GenPow(x) | Expr::HeapBufDyn(x) => expr_calls(x, out),
         Expr::ListLit(xs) => xs.iter().for_each(|x| expr_calls(x, out)),
-        Expr::Lit(_)
-        | Expr::Gen
-        | Expr::GPow(_)
-        | Expr::Var(_)
-        | Expr::Str(_)
-        | Expr::HeapBuf(_)
-        | Expr::StackBuf(_) => {}
+        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) => {}
     }
 }
 
@@ -1825,7 +1818,7 @@ fn calls_or_allocates(e: &Expr) -> bool {
         | Expr::Pow(a, b) => calls_or_allocates(a) || calls_or_allocates(b),
         Expr::Slice(a, lo, hi) => calls_or_allocates(a) || calls_or_allocates(lo) || calls_or_allocates(hi),
         Expr::GenPow(x) => calls_or_allocates(x),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) | Expr::Str(_) => false,
+        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
     }
 }
 

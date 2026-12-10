@@ -80,7 +80,7 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             for slot in x {
                 f(slot, Role::Run(2));
             }
-            f(c, Role::OutRun(keccak_out_len(flags)));
+            f(c, Role::OutRun(flags.written() as u32));
         }
     }
 }

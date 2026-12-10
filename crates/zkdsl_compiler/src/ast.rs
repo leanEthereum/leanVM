@@ -81,8 +81,6 @@ pub enum Expr {
     /// `lo..hi`, expanded once the bounds are compile-time integers. Only a `keccak_cells`
     /// argument.
     ListComp(Arc<Expr>, String, Arc<Expr>, Arc<Expr>),
-    /// `"name"`: a string literal as a keyword's value, which no keyword takes: lowering refuses it.
-    Str(String),
 }
 
 /// A statement, with the source line it came from. The line is what every
@@ -335,7 +333,7 @@ pub(crate) fn free_vars_expr<'a>(e: &'a Expr, refs: &mut Vec<&'a str>) {
             free_vars_expr(hi, refs);
         }
         Expr::HeapBufDyn(sz) | Expr::GenPow(sz) => free_vars_expr(sz, refs),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) | Expr::Str(_) => {}
+        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) => {}
     }
 }
 
