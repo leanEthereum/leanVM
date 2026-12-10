@@ -525,7 +525,8 @@ SP_ENC_TYPE = SP_ENC_TYPE_PLACEHOLDER
 SP_WOTS_STREAM = SP_WOTS_STREAM_PLACEHOLDER
 SP_WOTS_BLOCKS = SP_WOTS_BLOCKS_PLACEHOLDER
 # The FORS key's input: grid cells 3 to SP_ROOTS + 2 of its three blocks hold the roots, the rest of the last block is
-# padding alone.
+# padding alone. The hashes over these keys assume their block counts and parities, which aggregation's hints.rs
+# asserts.
 SP_ROOTS = SP_ROOTS_PLACEHOLDER
 SP_CELL_BITS = 128
 # The index's hinted pieces, field values: the bottom layer's leaf, the middle layer's, the top layer's (its tree is

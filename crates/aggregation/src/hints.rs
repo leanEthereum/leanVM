@@ -161,6 +161,12 @@ const _: () = assert!((PREFIX_LEN + SP_ENDS).is_multiple_of(16));
 pub(super) const SP_ROOTS: usize = (PREFIX_LEN + SP_FORS_ROOTS) / 16 - 2;
 const SP_FORS_ROOTS: usize = lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::N;
 const _: () = assert!((PREFIX_LEN + SP_FORS_ROOTS) % 16 == 8);
+// The guest's key hashes assume their shapes: `verify_lean_xmss` hashes a one-time key of two blocks at least;
+// `sp_layer`'s last block is odd, read in the even layout from the stream's last cell, then padding;
+// `verify_lean_sphincs` hashes the FORS key as three blocks over 18 root cells.
+const _: () = assert!(WOTS_BLOCKS >= 2);
+const _: () = assert!(SP_WOTS_BLOCKS % 2 == 0 && (17 * (SP_WOTS_BLOCKS - 1) + 1) / 2 - 3 == SP_WOTS_STREAM - 1);
+const _: () = assert!(keccak256::permutations(PREFIX_LEN + SP_FORS_ROOTS) == 3 && SP_ROOTS == 18);
 
 /// The grid cells of a hash input `P | ADRSc | values`, padded ([`stream_cells`]). The prefix is in none of them.
 pub(super) fn packed_stream(values: &[u8]) -> Vec<F128> {
