@@ -181,10 +181,10 @@ public theorem stackFacts : StackFacts where
     rw [he, ← logBytecode_of_built hb]
     exact (logBytecode_lt_stackLog hb).le
   logMemory_le _ _ _ _ _ _ ht := (logMemory_lt_of_extract ht).le
-  keccakRows_le _ _ _ _ _ _ ht := by
+  keccakFree_le _ _ _ _ _ _ ht := by
     change extractML _ _ (permutationQueriesVcv _) _ = some _ at ht
     rw [← Direct.extractFL_eq] at ht
-    exact Ram.Price.Ext.extractFDL_keccakRows_le ht
+    exact Ram.Price.Ext.extractFDL_keccakFree_le ht
 
 /-! ## The program's facts -/
 

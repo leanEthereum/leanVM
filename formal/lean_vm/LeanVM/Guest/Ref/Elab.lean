@@ -62,10 +62,10 @@ private def decFin8 (e : Expr) : MetaM (Option (Fin 8)) := do
 private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := do
   let bits (e : Expr) : MetaM LeanVM.Semantics.KeccakFlagBits := do
     match e.getAppFnArgs with
-    | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL,
+    | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, w0, w1, trunc, st, outOdd, kp, start, chain, nodeL,
         nodeR, shift, dig, sw, enc]) =>
         return LeanVM.Semantics.KeccakFlagBits.mk (← decBool odd) (← decBool w0) (← decBool w1)
-          (← decBool trunc) (← decBool more) (← decBool cont) (← decBool kp) (← decBool start)
+          (← decBool trunc) (← decBool st) (← decBool outOdd) (← decBool kp) (← decBool start)
           (← decBool chain) (← decBool nodeL) (← decBool nodeR) (← decFin8 shift) (← decBool dig)
           (← decFin8 sw) (← decBool enc)
     | _ => throwError "decFlags: {e}"
@@ -115,8 +115,8 @@ def decAtom (e : Expr) : MetaM Atom := do
   | (``Atom.assertEq, #[a, b]) => return .assertEq (← decV a) (← decV b)
   | (``Atom.rangeCheck, #[x, y, t1, t2, k]) =>
       return .rangeCheck (← decV x) (← decV y) (← decV t1) (← decV t2) (← decV k)
-  | (``Atom.keccak, #[m, t, o, i, f]) =>
-      return .keccak (← decList decV m) (← decV t) (← decList decV o) (← decNat i) (← decFlags f)
+  | (``Atom.keccak, #[m, o, i, f]) =>
+      return .keccak (← decList decV m) (← decList decV o) (← decNat i) (← decFlags f)
   | (``Atom.assertInK, #[a, b]) => return .assertInK (← decV a) (← decV b)
   | (``Atom.hint, #[_]) => return .hint (.witness "" (.stack []))
   | _ => throwError "decAtom: {e.getAppFn}"
@@ -150,7 +150,7 @@ def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
     | none => mkApp (mkConst ``Option.none [.zero]) (toTypeExpr (Fin 8))
     | some k => mkApp2 (mkConst ``Option.some [.zero]) (toTypeExpr (Fin 8)) (toExpr k)
   mkApp (mkConst ``LeanVM.Semantics.KeccakFlags.ofBits) (mkAppN (mkConst ``LeanVM.Semantics.KeccakFlagBits.mk)
-    #[toExpr f.odd, toExpr f.w0, toExpr f.w1, toExpr f.trunc, toExpr f.more, toExpr f.cont, toExpr f.kp,
+    #[toExpr f.odd, toExpr f.w0, toExpr f.w1, toExpr f.trunc, toExpr f.st, toExpr f.outOdd, toExpr f.kp,
       toExpr f.start, toExpr f.chain, toExpr f.nodeL, toExpr f.nodeR, fin8 f.shift, toExpr f.dig, fin8 f.sw,
       toExpr f.enc])
 
@@ -174,9 +174,8 @@ partial def cmdE {X : Type} [ToExpr X] : Cmd X → Expr
   | .eq a b => mkApp3 (mkConst ``Cmd.eq) (toTypeExpr X) (tmE a) (tmE b)
   | .range x y t1 t2 k =>
       mkAppN (mkConst ``Cmd.range) #[toTypeExpr X, tmE x, tmE y, tmE t1, tmE t2, tmE k]
-  | .keccak msgs tok outs imm flags =>
-      mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE msgs, tmE tok, tmsE outs, mkNatLit imm,
-        flagsE flags]
+  | .keccak ins outs imm flags =>
+      mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE ins, tmsE outs, mkNatLit imm, flagsE flags]
   | .inK a b => mkApp3 (mkConst ``Cmd.inK) (toTypeExpr X) (tmE a) (tmE b)
   | .match_ c arms => mkApp3 (mkConst ``Cmd.match_) (toTypeExpr X) (tmE c)
       (listE (mkApp (mkConst ``List [.zero]) (mkApp (mkConst ``Cmd) (toTypeExpr X)))

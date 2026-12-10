@@ -13,9 +13,10 @@ The fast form of the finish with the trace's first `kn` rounds known (`finishLL`
 `AS/FinishL.lean`), every table in one dictionary holding the transcript's replay: its preimage
 index (`preIndexD`, table `tagPre`), the words read from it (`wordsGoD`), the descent with
 erasure decoding (`descTraceFL (erasureDecWith ht dc)`, its tables `ht`, `dc` built once), and the
-candidate run on the address tables `tagMem`, `tagCode` (`candidateD`) (`finishFL`).
+candidate run on the address tables `tagMem`, `tagCode` and the hinted values' index `tagFree`
+(`candidateD`) (`finishFL`).
 **`finishFL_eq`**: on a dictionary simulating the transcript's replay (`Sim`, `WF`) whose
-preimage and address tables are empty, the fast finish is `finishLL`. The descent's equality needs an admissible shape (`descTraceFL_eq`), which the
+preimage, address and hinted values' tables are empty, the fast finish is `finishLL`. The descent's equality needs an admissible shape (`descTraceFL_eq`), which the
 sizes' check gives wherever the descent runs (`admissible_of_decSizesL`).
 -/
 
@@ -47,7 +48,7 @@ theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × 
 the transcript's replay of `n` paths: its preimage index at the roots' longest lookup, the words,
 the descent, the run. -/
 def finishFL (prog : LeanIsaProgram) (input : PublicInput) (ht : Array (Array K))
-    (dc : Array K) (d : Dict) (n kn : ℕ) (lay : LayoutLite) (ρ : ℕ)
+    (dc : Array K) (kc : KConsts) (d : Dict) (n kn : ℕ) (lay : LayoutLite) (ρ : ℕ)
     (tr : WhirTrace) (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Dict × Option (Execution prog) :=
   if laneBits ≤ lay.stackLog ∧ 2 ^ (lay.stackLog - laneBits) ≤
       2 ^ ((lvC lay.stackLog ρ 0).1 + (lvC lay.stackLog ρ 0).2.1) then
@@ -55,7 +56,7 @@ def finishFL (prog : LeanIsaProgram) (input : PublicInput) (ht : Array (Array K)
     match descTraceFL (erasureDecWith ht dc) ht lay.stackLog ρ (wordsGoD d lay.stackLog ρ 0 roots)
         kn tr 0 with
     | some T =>
-      if T.1 = laneBits then candidateD d prog input lay (stackA lay.stackLog T.2) else (d, none)
+      if T.1 = laneBits then candidateD d kc prog input lay (stackA lay.stackLog T.2) else (d, none)
     | none => (d, none)
   else (d, none)
 
@@ -73,10 +74,11 @@ theorem wordsGoD_preIndexD (qs : List (PermutationQuery KeccakState × KeccakSta
 theorem finishFL_eq (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) {d : Dict} {n : ℕ}
     (hS : ∀ B, Sim B (qs.foldl (ReplayFast.step B) ReplayFast.init) d n) (hW : WF d n)
-    (hp : Fresh d tagPre) (hm : Fresh d tagMem) (hc : Fresh d tagCode) (kn : ℕ) (lay : LayoutLite)
+    (hp : Fresh d tagPre) (hm : Fresh d tagMem) (hc : Fresh d tagCode) (hf : Fresh d tagFree)
+    (kn : ℕ) (lay : LayoutLite)
     (ρ : ℕ) (tr : WhirTrace) (roots : List (Digest256 × ℕ × ℕ × ℕ))
     (hadm : Whir.Admissible lay.stackLog ρ) :
-    (finishFL prog input hatTable derivConsts d n kn lay ρ tr roots).2 =
+    (finishFL prog input hatTable derivConsts KConsts.std d n kn lay ρ tr roots).2 =
       finishLL prog input qs kn lay ρ tr roots := by
   have hk := keeps_preIndexD (capOf roots) n d
   unfold finishFL finishLL
@@ -90,7 +92,7 @@ theorem finishFL_eq (prog : LeanIsaProgram) (input : PublicInput)
       simp only [Option.bind_some]
       split_ifs
       · exact candidateD_eq (hk.fresh (by decide) (by decide) hm)
-          (hk.fresh (by decide) (by decide) hc) _ _ _ _
+          (hk.fresh (by decide) (by decide) hc) (hk.fresh (by decide) (by decide) hf) _ _ _ _
       · rfl
   · rfl
 

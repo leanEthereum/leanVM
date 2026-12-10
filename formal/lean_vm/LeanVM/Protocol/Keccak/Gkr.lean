@@ -664,8 +664,9 @@ position round at `L₀·3/|E|` (`h3`), `β` at `L₀·2/|E|` (the last one's fo
 `L₀·2/|E|`, `h2`); `gamma` at `L₀·2/|E|`, the batch being quadratic in it; each of the `h + 6`
 opening rounds at `L₀·2/|E|`.
 
-The statement needs `MidTrue` at `inst`, which the shift sumcheck's challenges give (the middle
-state's words agree at its point, `Shift.lean`): `inst` is drawn before this phase.
+The statement needs `MidTrue` at `inst`, which the table sumcheck's zero test and the batch of the
+table's claims give (the middle state's words agree at the table's point, `Phase.lean`): `inst` is
+drawn before this phase.
 -/
 
 section

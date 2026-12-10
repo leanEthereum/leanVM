@@ -51,19 +51,6 @@ so $\padw{n}$ costs $\kappa$ steps, unrolled from the low bit.
 Split on the top bit $x_{\kappa-1}$. If $n_{\kappa-1}=0$, every $x$ with $x_{\kappa-1}=1$ counts; if $n_{\kappa-1}=1$, none with $x_{\kappa-1}=0$ does. The others count when their low bits do.
 \end{proof}
 
-\begin{lemma}[The successor]\label{lem:next}
-Read $x,t\in\cube{\kappa}$ as integers, low bit first, and let $\ksucc(x,t)=[t=x+1]$, zero at $x=2^{\kappa}-1$. For $x,t\in\E^{\kappa}$ put $N_0=0$, $B_0=1$ and, for $k<\kappa$,
-\[
-  N_{k+1}=N_k\,\eq(x_k,t_k)+B_k\,(1+x_k)\,t_k,\qquad B_{k+1}=B_k\,x_k\,(1+t_k).
-\]
-Then $\mle{\ksucc}(x,t)=N_{\kappa}$, which costs $\kappa$ steps.
-\end{lemma}
-
-\begin{proof}
-On the cube, $t=x+1$ exactly when, for some $k$, the bits of $x$ below $k$ are $1$ and those of $t$ are $0$, $x_k=0$, $t_k=1$, and $x$ and $t$ agree above $k$. So $\ksucc(x,t)=\sum_{k<\kappa}\prod_{i<k}x_i(1+t_i)\cdot(1+x_k)\,t_k\cdot\prod_{i>k}\eq(x_i,t_i)$, a polynomial of degree at most one in each variable, hence the extension. $N_k$ is the same sum over the bits below $k$, and $B_k$ the product of their carries.
-\end{proof}
-
-
 \begin{lemma}[Every element outside $\K$ generates $\E$]\label{lem:kbasis}
 For $a\in\E\setminus\K$, the set $\{1,a\}$ is a $\K$-basis of $\E$.
 \end{lemma}

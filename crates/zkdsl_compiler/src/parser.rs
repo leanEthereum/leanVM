@@ -314,7 +314,6 @@ const BUILTINS: &[&str] = &[
     "keccak",
     "keccak_cells",
     "keccak_row",
-    "free_skip",
     "const",
     "hint_decompose_bits",
     "hint_decompose_bits_exponent",

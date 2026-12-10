@@ -88,7 +88,7 @@ theorem logBytecode_lt_stackLog {L : LayoutLite}
 What the run's price assumes of a layout, proved for every layout `buildLayoutLite` returns
 (`buildLayoutLite_facts`): `logMemory ≤ 30`, `logBytecode ≤ 30`, at most six tables of
 log-height at most `30`, every placement's offset below `2^48` (`placementsOf_index_lt`: at most
-`225` columns of log-size at most `40`, a Keccak slot below `64`). -/
+`210` columns of log-size at most `40`, a Keccak slot below `64`). -/
 
 /-- `stackOffsets`' fold: each offset at most the running total, the total grown by at most `2^s`
 per block. -/
@@ -148,16 +148,16 @@ theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
       omega
   · cases h
 
-/-- **The placements' offsets**: at most `225` columns of log-size at most `40`, so at most `107`
+/-- **The placements' offsets**: at most `210` columns of log-size at most `40`, so at most `95`
 blocks: every placement's offset below `2^48`. -/
-theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 225)
+theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 210)
     (hk : ∀ x ∈ kappas, x ≤ 40) :
     ∀ o ∈ (placementsOf kappas).1, ∀ p : Placement, o = some p → p.index < 2 ^ 48 := by
   unfold placementsOf
   dsimp only
   set cols := (List.range kappas.length).filter fun c ↦
     decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns)
-  have hcl : cols.length ≤ 107 :=
+  have hcl : cols.length ≤ 95 :=
     ((List.range_sublist.2 hn).filter _).length_le.trans (by decide +kernel)
   have hoff := stackOffsets_le (cols.map (kappas.getD · 0)) 40 (fun x hx ↦ by
     obtain ⟨i, -, rfl⟩ := List.mem_map.1 hx
@@ -167,8 +167,8 @@ theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 225)
   generalize stackOffsets (cols.map (kappas.getD · 0)) = so at hoff
   obtain ⟨offs, tl⟩ := so
   simp only [List.length_map] at hoff
-  have hT : 2 ^ 40 * cols.length ≤ 107 * 2 ^ 40 := by omega
-  have hget : ∀ c, offs.getD (cols.idxOf c) 0 ≤ 107 * 2 ^ 40 := fun c ↦ by
+  have hT : 2 ^ 40 * cols.length ≤ 95 * 2 ^ 40 := by omega
+  have hget : ∀ c, offs.getD (cols.idxOf c) 0 ≤ 95 * 2 ^ 40 := fun c ↦ by
     rcases List.getD_mem_or offs (cols.idxOf c) 0 with h | h
     · have := hoff _ h; omega
     · rw [h]; omega
@@ -223,10 +223,10 @@ theorem heights_facts (rows : List ℕ) (hr : ∀ r ∈ rows, r ≤ 2 ^ 30) :
   have hfl : tableLogFloors = [0, 0, 0, 0, 0, 9] := rfl
   refine ⟨by simp [hfl], key rows tableLogFloors hr (by rw [hfl]; intro f hf; simp at hf; omega)⟩
 
-/-- The columns' log-sizes: `225` of them, each at most `40`. -/
+/-- The columns' log-sizes: `210` of them, each at most `40`. -/
 theorem columnKappas_facts {lm lb : ℕ} {hs : List ℕ} (hm : lm ≤ 30) (hb : lb ≤ 30)
     (hh : ∀ h ∈ hs, h ≤ 30) :
-    (columnKappas lm lb hs).length = 225 ∧ ∀ k ∈ columnKappas lm lb hs, k ≤ 40 := by
+    (columnKappas lm lb hs).length = 210 ∧ ∀ k ∈ columnKappas lm lb hs, k ≤ 40 := by
   have hg (i : ℕ) : hs.getD i 0 ≤ 30 := by
     rcases List.getD_mem_or hs i 0 with h | h
     · exact hh _ h

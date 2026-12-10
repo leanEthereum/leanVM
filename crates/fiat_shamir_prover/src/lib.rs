@@ -2,16 +2,14 @@
 //! The prover's Fiat-Shamir state and proof transport, for both provers. The state is a duplex sponge over
 //! Keccak-f\[1600\], in overwrite mode; the verifier's is `verifier`'s transcript, which reads the bytes it writes.
 //!
-//! The state is 25 lanes: the rate is lanes `0..16` and the capacity lanes `16..25`. Absorbed
-//! scalars wait, up to four, and a permutation takes them all: scalar `i` overwrites lanes
-//! `4i..4i + 4` with its two limbs, a zero and a domain tag, the rate past the last scalar is zeroed, and
-//! the capacity carries over. A fifth scalar, or a challenge, permutes what is waiting; every
-//! challenge takes a permutation of its own and is the first two lanes of its output. A grinding
-//! nonce waits like a scalar, and the challenge drawn next carries the proof of work in its
-//! permutation's third lane, so a grind costs no permutation of its own. So sending
-//! a round's coefficients and drawing its challenge is one permutation, and a guest replays it as
-//! one `KECCAK` instruction whose message cells are the scalars and whose lane 16 and capacity
-//! cells are the previous output's.
+//! The state is 25 lanes: the rate is lanes `0..16` and the capacity lanes `16..25`. Absorbed scalars wait, up to
+//! four, and a permutation takes them all: scalar `i` overwrites lanes `4i..4i + 4` with its two limbs, a zero and a
+//! domain tag, the rate past the last scalar is zeroed, and the capacity carries over. A fifth scalar, or a challenge,
+//! permutes what is waiting; every challenge takes a permutation of its own and is the first two lanes of its output.
+//! A grinding nonce waits like a scalar, and the challenge drawn next carries the proof of work in its permutation's
+//! third lane, so a grind costs no permutation of its own. So sending a round's coefficients and drawing its challenge
+//! is one permutation, and a guest replays it as one `KECCAK` instruction whose message cells are the scalars and
+//! whose lane 16 and capacity cells are the previous output's.
 
 pub mod merkle;
 mod transcript;
@@ -67,8 +65,8 @@ const DS_POW_NONCE: u64 = 4;
 /// callers'), so the state only ever absorbs and squeezes.
 #[derive(Clone)]
 pub struct FiatShamirState<F> {
-    /// The next permutation's input: the capacity the last one left, and in the rate the
-    /// `n_pending` scalars absorbed since, then zeros.
+    /// The next permutation's input: the capacity the last one left, and in the rate the `n_pending` scalars absorbed
+    /// since, then zeros.
     state: [u64; STATE_LANES],
     n_pending: usize,
     /// The challenge a grind's permutation drew, which the next [`Self::sample`] returns.

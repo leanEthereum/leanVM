@@ -35,10 +35,10 @@ import Mathlib.Tactic.Basify
   distinct rows.
 * **`rows_le_stepCap`**: the opcode tables of the witness read off a stack have the announced
   rows, at most the layout's `stepCap`.
-* **`keccakRows_extracted`**: the `KECCAK` table of the execution a stack represents is the
-  stack's (`keccakRowsOf`): its rows' `pc`, `fp` and hinted values.
+* **`keccakFree_extracted`**: the hinted values of the execution a stack represents are the
+  stack's (`keccakFreeOf`): its `KECCAK` rows' `pc`, `fp` and hinted values.
 * **`haltingRunC_eq_of_extracted`**: for a stack satisfying the leanISA relation at admissible
-  sizes, the capped search on its memory image is `haltingRun`, and
+  sizes, the capped search on its memory image with its hinted values is `haltingRun`, and
   **`candidateExecution_of_extracted`**: it gives a valid execution.
 -/
 
@@ -78,10 +78,13 @@ halting run are distinct (`run_injective`), so distinct steps have distinct rows
 theorem steps_le_rows {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)}
     {t : Execution prog}
     (hrep : AssignmentRepresents w t)
-    (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) :
+    (hv : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial =
+      some (Registers.final prog)) :
     t.stepCount ≤ ((w.tables.take 6).map fun tb ↦ tb.table.length).sum := by
-  let st : ℕ → Registers K := fun k ↦ (run prog t.memory k Registers.initial).getD Registers.initial
-  have hst : ∀ k ≤ t.stepCount, run prog t.memory k Registers.initial = some (st k) := fun k hk ↦ by
+  let st : ℕ → Registers K := fun k ↦
+    (run prog t.memory t.keccakFreeAt k Registers.initial).getD Registers.initial
+  have hst : ∀ k ≤ t.stepCount,
+      run prog t.memory t.keccakFreeAt k Registers.initial = some (st k) := fun k hk ↦ by
     rcases hk.lt_or_eq with hk | rfl
     · obtain ⟨r₁, h₁, -⟩ := run_intermediate hv hk
       simp only [st, h₁, Option.getD_some]
@@ -157,7 +160,7 @@ theorem rows_le_stepCap (s : Sizes) (q : Column (leanIsaμ prog s))
 
 end Rows
 
-/-! ## 2. The `KECCAK` table of a stack -/
+/-! ## 2. The hinted values of a stack -/
 
 section Keccak
 
@@ -212,11 +215,11 @@ theorem lane_laneState (L : Fin 25 → K) {l : ℕ} (hl : l < 25) :
     Keccak.lane (laneState L) l = (L ⟨l, hl⟩).lane := by
   simp [Keccak.lane, laneState, Array.getD_eq_getD_getElem?, hl]
 
-/-- **The `KECCAK` table of an extracted execution is the stack's** (`keccakRowsOf`): the trace's
-table, read off the stack's `KECCAK` columns (`execution_of_extracted`), has the registers and
+/-- **The hinted values of an extracted execution are the stack's** (`keccakFreeOf`): the
+trace's, read off the stack's `KECCAK` columns (`execution_of_extracted`), are the registers and
 hinted values of the stack's `pc`, `fp`, flag word and input lanes at their placements. -/
-theorem keccakRows_extracted {s : Sizes} {q : Column (leanIsaμ prog s)} {t : Execution prog}
-    (hk : t.keccakRows = List.ofFn fun x : Fin (s.rows 5) ↦
+theorem keccakFree_extracted {s : Sizes} {q : Column (leanIsaμ prog s)} {t : Execution prog}
+    (hk : t.keccakFree = List.ofFn fun x : Fin (s.rows 5) ↦
         let col (i : ℕ) (hi : i < 14) : K := ((leanIsaInstance prog s).column q
           ⟨opIdx 5, ⟨i, lt_of_lt_of_le (by omega) width_keccak.ge⟩⟩).values.get
             (Fin.castLE (s.rows_le 5) x)
@@ -224,9 +227,9 @@ theorem keccakRows_extracted {s : Sizes} {q : Column (leanIsaμ prog s)} {t : Ex
           Extraction.hintedValueOf (col 2 (by norm_num)).lane (Keccak.lane (laneState fun l ↦
             ((leanIsaInstance prog s).column q (inCol l)).values.get
               (Fin.castLE (s.rows_le 5) x))))) :
-    t.keccakRows = keccakRowsOf (verifierLayout prog s) (q.values : Vector K (2 ^ _)) := by
+    t.keccakFree = keccakFreeOf (verifierLayout prog s) (q.values : Vector K (2 ^ _)) := by
   rw [hk]
-  unfold keccakRowsOf
+  unfold keccakFreeOf
   rw [keccakRowCount_verifierLayout]
   refine List.ext_getElem (by simp) fun x h₁ _ ↦ ?_
   simp only [List.getElem_ofFn, List.getElem_map, List.getElem_range, keccakStackRow]
@@ -246,14 +249,15 @@ section Extracted
 variable {prog : LeanIsaProgram} {input : PublicInput}
 
 /-- A witness representing a halting trace has the trace's halting run on the image it names,
-with any `KECCAK` table. -/
+with the trace's hinted values. -/
 theorem haltingRun_of_represents {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)}
     {t : Execution prog} (hrep : AssignmentRepresents w t)
-    (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog))
-    (rows : List (Registers K × Vector UInt8 18)) :
-    ∃ t', haltingRun prog (imageOf w.data).2 rows = some t' ∧ t'.stepCount = t.stepCount := by
+    (hv : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial =
+      some (Registers.final prog)) :
+    ∃ t', haltingRun prog (imageOf w.data).2 t.keccakFree = some t' ∧
+      t'.stepCount = t.stepCount := by
   obtain ⟨κ, image, steps, trows⟩ := t
-  obtain ⟨hκ, himage, -, -⟩ := hrep
+  obtain ⟨hκ, himage, -⟩ := hrep
   generalize imageOf w.data = p at hκ himage ⊢
   obtain ⟨κ', image'⟩ := p
   dsimp only at hκ himage hv ⊢
@@ -262,20 +266,21 @@ theorem haltingRun_of_represents {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanI
   exact ⟨_, haltingRun_eq_some_iff.mpr ⟨steps, rfl, hv⟩, rfl⟩
 
 /-- **On a stack satisfying the leanISA relation at admissible sizes, the capped search on its
-memory image is `haltingRun`**: the valid execution the stack represents takes at most the
-witness's opcode rows, at most the layout's cap, and every halting run of the image takes as many
-steps. -/
+memory image with its hinted values is `haltingRun`**: the valid execution the stack represents,
+whose hinted values are the stack's, takes at most the witness's opcode rows, at most the layout's
+cap, and every halting run of the image with these values takes as many steps. -/
 theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
-    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q)
-    (rows : List (Registers K × Vector UInt8 18)) :
+    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     haltingRunC prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _)))
-        (stepCap (verifierLayout prog s)) rows =
-      haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) rows := by
-  obtain ⟨t, hrep, hv, -⟩ := execution_of_extracted hs h
+        (stepCap (verifierLayout prog s))
+        (keccakFreeOf (verifierLayout prog s) (q.values : Vector K (2 ^ _))) =
+      haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _)))
+        (keccakFreeOf (verifierLayout prog s) (q.values : Vector K (2 ^ _))) := by
+  obtain ⟨t, hrep, hv, hk⟩ := execution_of_extracted hs h
   have hsteps : t.stepCount ≤ stepCap (verifierLayout prog s) :=
     (steps_le_rows hrep hv.2.1).trans (rows_le_stepCap s q hs.rows_le_size)
-  obtain ⟨t', ht', hst'⟩ := haltingRun_of_represents hrep hv.2.1 rows
-  rw [Sound.haltingRun_imageOf s hs.2.1 q] at ht'
+  obtain ⟨t', ht', hst'⟩ := haltingRun_of_represents hrep hv.2.1
+  rw [Sound.haltingRun_imageOf s hs.2.1 q, keccakFree_extracted hk] at ht'
   have hκ : (verifierLayout prog s).logMemory < 64 := by
     have : (verifierLayout prog s).logMemory = s.logMem := rfl
     have h2 := hs.2.1
@@ -295,7 +300,7 @@ theorem candidateExecution_of_extracted {s : Sizes} {q : Column (leanIsaμ prog 
   obtain ⟨t', ht', hv'⟩ := Sound.haltingRun_valid hrep hv
   rw [Sound.haltingRun_imageOf s hs.2.1 q] at ht'
   refine ⟨t', ?_, hv'⟩
-  rw [candidateExecution_eq, haltingRunC_eq_of_extracted hs h, ← keccakRows_extracted hk,
+  rw [candidateExecution_eq, haltingRunC_eq_of_extracted hs h, ← keccakFree_extracted hk,
     ht']
   exact Option.filter_eq_some_iff.mpr ⟨rfl, (boundaryOK_iff input t').mpr hv'.1⟩
 

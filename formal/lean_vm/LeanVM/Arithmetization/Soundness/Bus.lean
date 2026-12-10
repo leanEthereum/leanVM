@@ -173,7 +173,8 @@ def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K
       (p.1.component.CircuitAssumptions (p.1.environment p.2) →
         p.1.component.operations.ConstraintsHold (p.1.environment p.2) →
         p.1.component.operations.FullGuarantees (p.1.environment p.2) →
-        ∃ ins, (f p).e = busEntry ins ∧ execute (imageOf w.data).2 (f p).src ins = some (f p).next ∧
+        ∃ ins, (f p).e = busEntry ins ∧
+          (ins.opcode ≠ .keccak → execute (imageOf w.data).2 noHint (f p).src ins = some (f p).next) ∧
           (ins.opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩)) ∧
       ((f p).e[0] = Opcode.keccak.busCode → p.1 = tableAt w 5)
 

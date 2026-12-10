@@ -37,11 +37,10 @@ A fresh hash answer `u` at the input `x`, appended to the log `ℓ`, *fails* (`B
 * `u` is the 32-byte chunk at offset `0`, `32` or one of the seeding offsets `σ.offs` of `x` or
   of a hash input of `ℓ` (a prediction: Merkle node inputs carry their children at `0` and `32`,
   the IV's preimage the relation's and the bytecode's digests);
-* `u` is a root a permutation input of `ℓ` absorbs (`RootOf`), read off the lanes it adds to the
-  state it continues, the output of the first permutation entry with the input's capacity
-  (`blockIn`): two adjacent waiting scalars with tag `1` that encode it, or the last waiting scalar
-  of the input that produced the state (`predIn`) and the first one of this input, a root
-  straddling a forced permutation;
+* `u` is a root a permutation input of `ℓ` absorbs (`RootOf`): two adjacent waiting scalars with
+  tag `1` that encode it, or the last waiting scalar of the input that produced the state (the
+  first permutation entry whose output has the input's capacity, `predIn`) and the first one of
+  this input, a root straddling a forced permutation;
 * `u` is the IV a permutation input of `ℓ` carries in its first four lanes (`laneDigest`).
 
 A fresh permutation answer `u` at the input `s` *fails* (`BadF`) if its capacity, lanes
@@ -365,10 +364,10 @@ structure Seeds (X : Type) where
 
 /-! ### Failure -/
 
-/-- The root two adjacent waiting scalars of tag `1`, in slots `i` and `i + 1` of the lanes `b` a
-permutation input adds, encode. -/
-def pairRoot (b : KeccakState) (i : ℕ) : Option Digest256 :=
-  if slotTag b i = 1 ∧ slotTag b (i + 1) = 1 then digestFromHalves (slotE b i, slotE b (i + 1))
+/-- The root two adjacent waiting scalars of tag `1`, in slots `i` and `i + 1` of a permutation
+input, encode. -/
+def pairRoot (t : KeccakState) (i : ℕ) : Option Digest256 :=
+  if slotTag t i = 1 ∧ slotTag t (i + 1) = 1 then digestFromHalves (slotE t i, slotE t (i + 1))
   else none
 
 /-- The input that produced the state a permutation input continues: the first permutation
@@ -376,20 +375,15 @@ entry of the log whose output has the input's capacity. -/
 def predIn (ℓ : Log) (t : KeccakState) : Option KeccakState :=
   ((rightOf ℓ).find? fun e ↦ decide (capOf e.2 = capOf t)).map Prod.fst
 
-/-- The lanes a permutation input adds to the state it continues, the output of the first
-permutation entry of the log with the input's capacity. -/
-def blockIn (ℓ : Log) (t : KeccakState) : Option KeccakState :=
-  ((rightOf ℓ).find? fun e ↦ decide (capOf e.2 = capOf t)).map fun e ↦ xorState t e.2
-
 /-- The root straddling a forced permutation: the last waiting scalar of the input before, and
 the first of this one, both of tag `1`. -/
 def straddleRoot (ℓ : Log) (t : KeccakState) : Option Digest256 :=
-  (predIn ℓ t).bind fun t' ↦ (blockIn ℓ t').bind fun b' ↦ (blockIn ℓ t).bind fun b ↦
-    if slotTag b' 3 = 1 ∧ slotTag b 0 = 1 then digestFromHalves (slotE b' 3, slotE b 0) else none
+  (predIn ℓ t).bind fun t' ↦
+    if slotTag t' 3 = 1 ∧ slotTag t 0 = 1 then digestFromHalves (slotE t' 3, slotE t 0) else none
 
 /-- The permutation input `t` absorbs the root `r` in the log `ℓ`. -/
 def RootOf (ℓ : Log) (t : KeccakState) (r : Digest256) : Prop :=
-  (∃ b, blockIn ℓ t = some b ∧ ∃ i < 3, pairRoot b i = some r) ∨ straddleRoot ℓ t = some r
+  (∃ i < 3, pairRoot t i = some r) ∨ straddleRoot ℓ t = some r
 
 /-- A fresh hash answer `u` at `x` appended to `ℓ` fails. -/
 def BadH {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) (u : Digest256) : Prop :=
@@ -470,25 +464,21 @@ theorem ind_exists_le {β : Type} (L : List β) (q : β → Prop) :
 
 /-- The roots an input absorbs: at most four. -/
 theorem sum_rootOf_le (ℓ : Log) (t : KeccakState) : ∑ u, ind (RootOf ℓ t u) ≤ 4 := by
-  set P := fun i u ↦ ∃ b, blockIn ℓ t = some b ∧ pairRoot b i = some u
-  have hpair : ∀ i, ∑ u, ind (P i u) ≤ 1 := fun i ↦
-    sum_ind_le_one fun u u' ⟨b, hb, hu⟩ ⟨b', hb', hu'⟩ ↦ by
-      rw [hb] at hb'
-      cases hb'
-      exact Option.some.inj (hu.symm.trans hu')
+  have hpair : ∀ i, ∑ u, ind (pairRoot t i = some u) ≤ 1 := fun i ↦
+    sum_ind_le_one fun u u' hu hu' ↦ Option.some.inj (hu.symm.trans hu')
   have hstr : ∑ u, ind (straddleRoot ℓ t = some u) ≤ 1 :=
     sum_ind_le_one fun u u' hu hu' ↦ Option.some.inj (hu.symm.trans hu')
   have hpt : ∀ u, ind (RootOf ℓ t u) ≤
-      ([0, 1, 2].map fun i ↦ ind (P i u)).sum + ind (straddleRoot ℓ t = some u) := by
+      ([0, 1, 2].map fun i ↦ ind (pairRoot t i = some u)).sum + ind (straddleRoot ℓ t = some u) := by
     intro u
     refine (ind_or_le _ _).trans (add_le_add ?_ le_rfl)
-    refine (ind_mono fun ⟨b, hb, i, hi, h⟩ ↦ ⟨i, ?_, b, hb, h⟩).trans (ind_exists_le [0, 1, 2] _)
+    refine (ind_mono fun ⟨i, hi, h⟩ ↦ ⟨i, ?_, h⟩).trans (ind_exists_le [0, 1, 2] _)
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     omega
   calc ∑ u, ind (RootOf ℓ t u)
-      ≤ ∑ u, (([0, 1, 2].map fun i ↦ ind (P i u)).sum +
+      ≤ ∑ u, (([0, 1, 2].map fun i ↦ ind (pairRoot t i = some u)).sum +
           ind (straddleRoot ℓ t = some u)) := Finset.sum_le_sum fun u _ ↦ hpt u
-    _ = ([0, 1, 2].map fun i ↦ ∑ u, ind (P i u)).sum +
+    _ = ([0, 1, 2].map fun i ↦ ∑ u, ind (pairRoot t i = some u)).sum +
           ∑ u, ind (straddleRoot ℓ t = some u) := by
         rw [Finset.sum_add_distrib, sum_list_sum_comm]
     _ ≤ ([0, 1, 2] : List ℕ).length * 1 + 1 :=
@@ -688,35 +678,16 @@ theorem predIn_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t t' : KeccakS
   rw [hsplit, rightOf_append, List.find?_append, he]
   rfl
 
-/-- The lanes an input adds, found in a prefix, are found in every longer prefix. -/
-theorem blockIn_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t b : KeccakState}
-    (h : blockIn (ℓ.take j) t = some b) : blockIn (ℓ.take i) t = some b := by
-  obtain ⟨n, rfl⟩ : ∃ n, i = j + n := ⟨i - j, by omega⟩
-  have hsplit : ℓ.take (j + n) = ℓ.take j ++ (ℓ.drop j).take n := by
-    rw [List.take_add]
-  unfold blockIn at h ⊢
-  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
-  refine Option.map_eq_some_iff.mpr ⟨e, ?_, rfl⟩
-  rw [hsplit, rightOf_append, List.find?_append, he]
-  rfl
-
 /-- Roots absorbed in a prefix are absorbed in every longer prefix. -/
 theorem rootOf_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t : KeccakState} {r : Digest256}
     (h : RootOf (ℓ.take j) t r) : RootOf (ℓ.take i) t r := by
-  rcases h with ⟨b, hb, h⟩ | h
-  · exact Or.inl ⟨b, blockIn_take_mono hji hb, h⟩
+  rcases h with h | h
+  · exact Or.inl h
   · right
     unfold straddleRoot at h ⊢
     rcases hp : predIn (ℓ.take j) t with _ | t'
     · rw [hp] at h; simp at h
-    rcases hb' : blockIn (ℓ.take j) t' with _ | b'
-    · rw [hp, Option.bind_some, hb'] at h; simp at h
-    rcases hb : blockIn (ℓ.take j) t with _ | b
-    · rw [hp, Option.bind_some, hb', Option.bind_some, hb] at h; simp at h
-    rw [hp, Option.bind_some, hb', Option.bind_some, hb, Option.bind_some] at h
-    rw [predIn_take_mono hji hp, Option.bind_some, blockIn_take_mono hji hb', Option.bind_some,
-      blockIn_take_mono hji hb, Option.bind_some]
-    exact h
+    · rw [hp] at h; rw [predIn_take_mono hji hp]; exact h
 
 /-- Without failure, a hash entry whose output is a root a permutation input absorbs comes
 before it. -/

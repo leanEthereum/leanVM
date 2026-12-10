@@ -226,11 +226,10 @@ structure FrontIface (ev : List K → List E → E → VerifierProgram Unit) (pr
   frontSpec : ∀ (s : Sizes) (ρ : ℕ), s.Admissible prog →
     Whir.Admissible (verifierLayout prog s).stackLog ρ →
     ∀ (S : Set (Column (verifierLayout prog s).stackLog)), S.Finite → S.ncard ≤ 1 →
-    ∀ T : ℝ≥0∞, T ≤ εmsg →
     Spec (frontProg ev (verifierLayout prog s) publicInput)
       (fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
-      (FrontPost prog s S) εmsg εmsg T
+      (FrontPost prog s S) εmsg εmsg 0
 
 
 /-! ## The program after the announced sizes -/
@@ -258,7 +257,7 @@ theorem moves_tableTermsClaims (cP fP point : List E) :
         (tableTermsClaims cP fP point rows cursor final claims)
   | [], _, _, _ => Moves.pure trivial
   | _ :: rest, _, _, _ =>
-    Moves.seq' (moves_readTableEvaluations _ _) fun _ _ ↦
+    Moves.seq' (Moves.readN _) fun _ _ ↦
       moves_tableTermsClaims cP fP point rest _ _ _
 
 theorem moves_tableSumcheckClaims (heights : List ℕ) (busForms : List (List Form))
@@ -287,8 +286,8 @@ theorem moves_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifi
   unfold keccakPhaseClaims
   refine Moves.seq' (Moves.require _) fun _ _ ↦ ?_
   dsimp only
-  refine Moves.seq' (moves_verifyShift_le (by decide) _ _ _ _) fun r _ ↦ ?_
-  obtain ⟨inst, output, input⟩ := r
+  refine Moves.seq' (moves_keccakClaims _ _) fun r _ ↦ ?_
+  obtain ⟨output, input⟩ := r
   refine Moves.seq' (moves_verifyKeccak _ _ _ _) fun r _ ↦ ?_
   obtain ⟨point, slices⟩ := r
   exact Moves.pure trivial
@@ -514,7 +513,7 @@ noncomputable def afterOodPart (hev : ∀ w p v, Moves G64 False (fun _ ↦ True
               claims.map (·.stackClaim (verifierLayout prog s)) ++ [oodClaim z y]))
       (WordShape O prog s ρ W) (goodTr O prog input s ρ) εmsg εmsg 0 :=
   (Spec.frame (F.frontSpec s ρ hs hadm (leftBad O prog input s ρ W z y)
-      (leftBad_finite O hadm W z y) (leftBad_ncard_le O hadm W z y) 0 zero_le)
+      (leftBad_finite O hadm W z y) (leftBad_ncard_le O hadm W z y))
     (WordShape O prog s ρ W) (fun h₀ l hl hJ ↦
       ⟨keep_commits (moves_frontProg hev _ pd) (fun cs ↦ firstWordC cs = some W) h₀ l hl hJ.1,
         keep_commits (moves_frontProg hev _ pd) (O.ShapeOK₀ (μs prog s) ρ) h₀ l hl hJ.2⟩)).mono

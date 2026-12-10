@@ -280,6 +280,6 @@ fn touched(op: &LOp) -> Vec<Off> {
         LOp::Deref { o1, .. } => vec![o1],
         LOp::Jump { .. } => Vec::new(),
         LOp::Slot { x, .. } => vec![x],
-        LOp::Keccak { c, flags, .. } => (c..c + keccak_written(&flags)).collect(),
+        LOp::Keccak { c, flags, .. } => keccak_written(c, &flags),
     }
 }

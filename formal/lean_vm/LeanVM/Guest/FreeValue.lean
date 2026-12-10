@@ -2,7 +2,7 @@
   LeanVM.Guest.FreeValue
 
   The hinted value a two-cell entry of a free stream gives (`hintedValue`): a value's cells (`valueCells`) give
-  the value's bytes.
+  the value's bytes, and a slot's (`bytesCells`) a value of as many bytes as it holds.
 -/
 
 module
@@ -32,6 +32,29 @@ theorem hintedValue_cells {b : List UInt8} (h : b.length = 32) {n : ℕ} (hz : �
       List.take_of_length_le (by omega)]
   have hc : ((b.drop n).all (· == 0)) = true := List.all_eq_true.mpr fun x hx ↦ by simp [hz x hx]
   simp only [Prover.Exec.hintedValue, hall, hc, ↓reduceIte]
+
+/-- The two cells of `bytesCells v`: its 32-byte slot's halves. -/
+theorem bytesCells_eq (v : List UInt8) :
+    Prover.bytesCells v = [Prover.cellOfBytes (v.take 18 ++ List.replicate (32 - (v.take 18).length) 0),
+      Prover.cellOfBytes ((v.take 18 ++ List.replicate (32 - (v.take 18).length) 0).drop 16)] := by
+  have hlen : (v.take 18 ++ List.replicate (32 - (v.take 18).length) 0).length = 32 := by
+    simp only [List.length_append, List.length_replicate, List.length_take]; omega
+  simp only [Prover.bytesCells, Prover.cellsOfBytes, hlen]
+  rfl
+
+/-- **A value's slot gives a hinted value of `n` bytes** when the value has at most `n`
+(`n` is `18`, or `4` for a counter). -/
+theorem hintedValue_bytesCells_isSome {v : List UInt8} {n : ℕ} (hn : (v.take 18).length ≤ n) :
+    (Prover.Exec.hintedValue ((Prover.bytesCells v).getD 0 0) ((Prover.bytesCells v).getD 1 0) n).isSome =
+      true := by
+  have hlen : (v.take 18 ++ List.replicate (32 - (v.take 18).length) 0).length = 32 := by
+    simp only [List.length_append, List.length_replicate, List.length_take]; omega
+  have hz : ∀ x ∈ (v.take 18 ++ List.replicate (32 - (v.take 18).length) 0).drop n, x = 0 := by
+    intro x hx
+    rw [List.drop_append, List.drop_eq_nil_of_le hn, List.nil_append] at hx
+    exact List.eq_of_mem_replicate (List.mem_of_mem_drop hx)
+  rw [bytesCells_eq, List.getD_cons_zero, List.getD_cons_succ, List.getD_cons_zero, hintedValue_cells hlen hz]
+  rfl
 
 /-- **A value's cells give its bytes** as an `18`-byte hinted value. -/
 theorem hintedValue_valueCells (v : _root_.HashSig.Digest) :

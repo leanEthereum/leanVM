@@ -8,6 +8,7 @@ module
 
 import LeanVM.Cli.FastBytecode
 public import Statement.LeanIsa
+public import Statement.LeanSphincs
 
 /-!
 # What the drivers share
@@ -50,14 +51,6 @@ def scalarsOfBytes (bytes : ByteArray) : Option (Array E) :=
       E.ofLimbs (K.ofLane (laneAt bytes (16 * i))) (K.ofLane (laneAt bytes (16 * i + 8))))
   else none
 
-/-- The `KECCAK` table's rows of `keccak_rows.txt` (`scripts/export-rust.sh`): a `<pc> <fp>` line per
-row, as indices, read as the registers `(g^pc, g^fp)`. -/
-def keccakRowsOf (text : String) : Except String (List (LeanVM.Semantics.Registers K)) :=
-  ((text.splitOn "\n").filter (· ≠ "")).mapM fun line ↦
-    match (line.splitOn " ").map String.toNat? with
-    | [some pc, some fp] => pure ⟨addressOfIndex pc, addressOfIndex fp⟩
-    | _ => throw s!"bad keccak_rows.txt line: {line}"
-
 /-! ## Test cases -/
 
 /-- A hexadecimal digit's value. -/
@@ -69,6 +62,14 @@ def hexDigit? (c : Char) : Option Nat :=
 /-- The little-endian number of `n` bits of some bytes. -/
 def bitsLE (n : Nat) (bytes : List Nat) : BitVec n :=
   BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
+
+/-- A leanSPHINCS public key of exactly its `36` bytes. -/
+def sphincsPublicKey? (bytes : List UInt8) : Option Sphincs.PublicKey :=
+  if bytes.length = 36 then some (Sphincs.PublicKey.ofBytes bytes) else none
+
+/-- A leanSPHINCS signature of exactly its `signatureByteCount` bytes. -/
+def sphincsSignature? (bytes : List UInt8) : Option Sphincs.Signature :=
+  if bytes.length = Sphincs.signatureByteCount then some (Sphincs.Signature.ofBytes bytes) else none
 
 /-! ## Programs -/
 
@@ -95,11 +96,12 @@ not give decodes to flags of another word, which `decodeProgram`'s re-encoding r
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
   let bit (k : Nat) : Bool := (word.lane >>> k.toUInt64) &&& 1 == 1
   let one (k : Nat) : Option (Fin 8) := (List.finRange 8).find? fun s ↦ bit (k + s.val)
-  if 2 ^ 30 ≤ word.lane.toNat then none
+  if 2 ^ 29 ≤ word.lane.toNat then none
   else
-    -- the fields in order: odd w0 w1 trunc more cont kp start chain nodeL nodeR shift dig sw enc
-    let f : KeccakFlagBits := ⟨bit 0, bit 1, bit 2, bit 3, bit 4, bit 5 || bit 6, bit 7, bit 8,
-      bit 9, bit 10, bit 11, one 12, bit 20, one 21, bit 29⟩
+    let f : KeccakFlagBits :=
+      { odd := bit 0, w0 := bit 1, w1 := bit 2, trunc := bit 3, st := bit 4, outOdd := bit 5,
+        kp := bit 6, start := bit 7, chain := bit 8, nodeL := bit 9, nodeR := bit 10,
+        shift := one 11, dig := bit 19, sw := one 20, enc := bit 28 }
     if h : f.valid = true then some ⟨f, h⟩ else none
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/

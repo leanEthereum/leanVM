@@ -45,9 +45,9 @@ def toOffset : LeanIsaInstruction → Except String OffsetInstruction
   | .setConstant o k => return .set (← offsetOf o) (k.limb 0).lane.toNat (k.limb 1).lane.toNat
   | .deref a b c mode => return .deref (← offsetOf a) (← offsetOf b) (← offsetOf c) mode
   | .jump a b c => return .jump (← offsetOf a) (← offsetOf b) (← offsetOf c)
-  | .keccak m run b8 tok out imm flags =>
+  | .keccak m run b8 cap out imm flags =>
       return .keccak (← offsetOf m[0]) (← offsetOf m[1]) (← offsetOf m[2]) (← offsetOf m[3])
-        (← offsetOf m[4]) (← offsetOf m[5]) (← offsetOf run) (← offsetOf b8) (← offsetOf tok)
+        (← offsetOf m[4]) (← offsetOf m[5]) (← offsetOf run) (← offsetOf b8) (← offsetOf cap)
         (← offsetOf out) imm.lane.toNat flags
 
 /-- The function table: each header given its chunks, the next blocks of the statement's. -/

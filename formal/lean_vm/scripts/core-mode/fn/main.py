@@ -21,11 +21,9 @@ def _dup(o_tab, o_cov):
 CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5),
              'main_loop2': sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
                                term=['(%s, %s)' % (ex(2), ex(3))]),
-             # `main_loop3(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table, byte_bits)`: the
-             # same over the leanSPHINCS table
-             # and `byte_bits[g^v] = v` for each byte `v`, read at hinted bytes' exponents
-             'main_loop3': sig(range(9), 9, [], preR=[run(cell(0, [(7, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)]
-                               + [run(cell(0, [(8, 1)]), num(0), num(guest_const('SP_BYTE_VALUES')), 1, 0)],
+             # `main_loop3(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table)`: the same over the
+             # leanSPHINCS table
+             'main_loop3': sig(range(8), 8, [], preR=[run(cell(0, [(7, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
                                term=['(%s, %s)' % (ex(2), ex(3))])}
 
 

@@ -123,18 +123,7 @@ impl FlushBuilder {
     /// is `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches
     /// no cell.
     pub(crate) fn memory_coords_if_any(&mut self, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        self.memory_toggled(Col(count), flags, addr, count, vals);
-    }
-
-    /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's
-    /// counter is the pull's and the pair cancels.
-    pub(crate) fn memory_coords_unless(&mut self, gates: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        self.memory_toggled(GCol(count, 1), gates, addr, count, vals);
-    }
-
-    /// A memory pair whose push counter is `counter`, swapped between `count` and `g·count` by each of `flags` at 1.
-    fn memory_toggled(&mut self, counter: Coord, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![counter];
+        let mut counter = vec![Col(count)];
         for &flag in flags {
             counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
         }
@@ -332,19 +321,20 @@ pub(crate) fn tables() -> [&'static dyn Table; N_TABLES] {
 pub use verifier::layout::TABLE_LOG_FLOORS;
 const _: () = assert!(crate::keccak::MIN_STEPS == 1 << TABLE_LOG_FLOORS[verifier::layout::OP_KECCAK]);
 
-/// Per message cell a `KECCAK` reads, its operand (an index into [`KeccakOp`]'s offsets) and the step past it.
-const KECCAK_CELLS: [(usize, u32); isa::RATE_CELLS] =
-    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0)];
-/// The offsets operand of the capacity run and of the output run.
-const OPERAND_CAP: usize = 8;
+/// Per cell a `KECCAK` reads, the nine message cells then the four capacity cells, its operand (an index into
+/// [`KeccakOp`]'s offsets) and the step past it.
+#[rustfmt::skip]
+const KECCAK_CELLS: [(usize, u32); isa::STATE_CELLS] =
+    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0), (8, 0), (8, 1), (8, 2), (8, 3)];
+/// The offsets operands of the output run and of the low part.
 const OPERAND_OUT: usize = 9;
+const OPERAND_LO: usize = 10;
 
-/// A `KECCAK` instruction: its ten offsets (the six `m`, `run`, `b8`, `cap`, `out`) in the order of their bytecode
-/// slots, its immediate and its flags.
+/// A `KECCAK` instruction: its eleven offsets (the six `m`, `run`, `b8`, `cap`, `out`, `lo`) in the order of their
+/// bytecode slots, and its flags.
 #[derive(Clone, Copy)]
 pub(crate) struct KeccakOp {
-    pub(crate) offsets: [u32; 10],
-    pub(crate) imm: u64,
+    pub(crate) offsets: [u32; 11],
     pub(crate) flags: isa::KeccakFlags,
 }
 
@@ -357,29 +347,28 @@ impl KeccakOp {
                 b8,
                 cap,
                 out,
-                imm,
+                lo,
                 flags,
             } => Self {
-                offsets: [m[0], m[1], m[2], m[3], m[4], m[5], run, b8, cap, out],
-                imm,
+                offsets: [m[0], m[1], m[2], m[3], m[4], m[5], run, b8, cap, out, lo],
                 flags,
             },
             op => unreachable!("not a KECCAK: {op:?}"),
         }
     }
 
-    /// Message cell `c` of a row at frame `fp` is `fp + offset + step`.
+    /// Cell `c` a row at frame `fp` reads ([`KECCAK_CELLS`]) is `fp + offset + step`.
     pub(crate) fn cell_parts(&self, c: usize) -> (u32, u32) {
         let (operand, step) = KECCAK_CELLS[c];
         (self.offsets[operand], step)
     }
 
-    pub(crate) fn cap(&self) -> u32 {
-        self.offsets[OPERAND_CAP]
-    }
-
     pub(crate) fn out(&self) -> u32 {
         self.offsets[OPERAND_OUT]
+    }
+
+    pub(crate) fn lo(&self) -> u32 {
+        self.offsets[OPERAND_LO]
     }
 }
 
@@ -745,10 +734,11 @@ impl Table for JumpTable {
 
 /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the six `m` cells
 /// and `b8` addressed independently, the `run` cells consecutive, in the layout the flag `in_odd` names, and whose
-/// capacity lanes the four cells from `cap` give. It writes the output state's thirteen cells from `out` under `st`,
-/// else the digest's cells its flags name. The input lanes are `q_keccak`'s slots, and the output and input words'
-/// claims go to the Keccak reduction ([`crate::cpu::keccak_value`]). No identity: a row reads only memory, the
-/// bytecode and its hinted bits.
+/// capacity lanes the four cells from `cap` give; under a split the cell `lo` holds the split cell's bytes below the
+/// split point. It writes the output state's first cell from `out`, its first two under `out_two`, all thirteen under
+/// `out_all`, or under a placed write the output's 18 bytes into two cells. The input lanes are `q_keccak`'s slots,
+/// and the output and input words' claims go to the Keccak reduction ([`crate::cpu::keccak_value`]). No identity: a
+/// row reads only memory and the bytecode.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -758,10 +748,10 @@ pub(crate) mod keccakt {
     pub const PC: usize = 0;
     pub const FP: usize = 1;
     pub const FLAG_WORD: usize = 2; // the flags, one word
-    pub const FILL1: usize = 3;
-    pub const O_M0: usize = 4; // the g-powers of the ten offset operands, as `KeccakOp` orders them
-    pub const IMM: usize = O_M0 + 10; // the immediate added to message cell 2's high limb
-    pub const FILL0: usize = IMM + 1; // the read limb that holds no lane, and a stream write's fill
+    pub const FILL1: usize = 3; // a placed write's partial limbs' other bytes
+    pub const O_M0: usize = 4; // the g-powers of the eleven offset operands, as `KeccakOp` orders them
+    pub const FILL: usize = O_M0 + 11; // the read limb that holds no lane
+    pub const FILL0: usize = FILL + 1; // a placed write's untouched limb
     pub const V_IN: usize = FILL0 + 1; // the 25 input lanes, in lane order
     pub const V_OUT: usize = V_IN + STATE_LANES; // the output words
     pub const V_INW: usize = V_OUT + OUTPUT_WORDS; // the input words: the flags, then words of the input and fill1
@@ -805,97 +795,68 @@ impl Table for KeccakTable {
     }
     fn flushes(&self, f: &mut FlushBuilder) {
         use keccakt::*;
-        use verifier::keccak::PIECE_LANE;
         use verifier::layout::{
-            KECCAK_CAP_CELLS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_ST, KECCAK_FLAG_SW,
-            KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0, KECCAK_FLAG_W1, KECCAK_PORT_GATES, KECCAK_READS, KECCAK_STATE_CELLS,
-            RATE_LANES, keccak_cell_lanes, keccak_limb_terms, keccak_stream_limb,
+            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_PLACE,
+            keccak_cell_lanes, keccak_limb_terms, keccak_lo_terms, keccak_place_limb,
         };
         let flag = |k: usize| V_INW + k;
-        let sw: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_SW + c));
+        let place: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_PLACE + c));
         f.state_step(PC, FP);
-        // The ten offsets, the flag word, then the immediate.
-        let mut operands: Vec<Coord> = (O_M0..IMM).map(Col).collect();
+        // The eleven offsets, then the flag word.
+        let mut operands: Vec<Coord> = (O_M0..FILL).map(Col).collect();
         operands.push(Col(FLAG_WORD));
-        operands.push(Col(IMM));
         f.bytecode(PC, RBC, OP_KECCAK, &operands);
-        // The nine message cells, each holding its lanes in the layout `in_odd` names, plus the flags' terms, a term
-        // with no column a constant `g^k`.
-        let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
-        for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
-            let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
-                let mut terms = vec![layout_limb(e, o, V_IN, flag(KECCAK_FLAG_IN_ODD), Some(FILL0))];
-                terms.extend(keccak_limb_terms(c, high).into_iter().map(|(flag, column, k)| {
-                    match (flag, column, k as u32) {
+        // A limb's terms `(flag, column, k)`, each `g^k·flag·column` (a missing column 1), summed onto `base`.
+        let with_terms = |base: Coord, terms: Vec<(Option<usize>, Option<usize>, u64)>| {
+            let mut sum = vec![base];
+            sum.extend(
+                terms
+                    .into_iter()
+                    .map(|(flag, column, k)| match (flag, column, k as u32) {
                         (Some(flag), Some(column), k) => Prod(flag, column, k),
                         (Some(only), None, 0) | (None, Some(only), 0) => Col(only),
                         (Some(only), None, k) | (None, Some(only), k) => GCol(only, k),
                         (None, None, k) => Const(g_pow(k as usize)),
-                    }
-                }));
-                Coord::Sum(terms)
+                    }),
+            );
+            Coord::Sum(sum)
+        };
+        // The cells read: the nine message cells, each holding its lanes in the layout `in_odd` names (a limb with no
+        // lane `FILL`) plus `keccak_limb_terms`, then the four capacity cells, then the split cell's low part at `lo`.
+        let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
+        for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
+            let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
+                let lane = layout_limb(e, o, V_IN, flag(KECCAK_FLAG_IN_ODD), Some(FILL));
+                with_terms(lane, keccak_limb_terms(c, high))
             };
             let vals = [limb(even[c].0, odd[c].0, false), limb(even[c].1, odd[c].1, true)];
-            let gates: Vec<usize> = KECCAK_PORT_GATES[c].iter().map(|&k| flag(k)).collect();
-            f.memory_coords_unless(&gates, Prod(FP, O_M0 + operand, step), R0 + c, vals);
+            f.memory_coords(Prod(FP, O_M0 + operand, step), R0 + c, vals);
         }
-        // The capacity, lanes 17..25 two to a cell.
-        for c in 0..KECCAK_CAP_CELLS {
-            let lane = V_IN + RATE_LANES + 2 * c;
-            f.memory(
-                Prod(FP, O_M0 + OPERAND_CAP, c as u32),
-                R0 + KECCAK_READS + c,
-                lane,
-                lane + 1,
-            );
-        }
-        // The writes: under `st` the output state's thirteen cells, its rate in the layout `out_odd` names, a limb with
-        // no lane zero, then its capacity; else the digest's first cell under `w0`, its second under `w1` (under
-        // `trunc` the output's piece of bytes 16 and 17, then zeros). Under a stream write, limb `k` leaves its
-        // default, output word `k`, for the window's.
+        let lo = [with_terms(Const(F64::ZERO), keccak_lo_terms()), Const(F64::ZERO)];
+        f.memory_coords(Prod(FP, O_M0 + OPERAND_LO, 0), R0 + KECCAK_CELLS.len(), lo);
+        // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero: cell 0 always,
+        // cell 1 under `out_two` or `out_all`, the rest under `out_all`. Under a placed write limb `k` leaves its
+        // default, output lane `k`, for `keccak_place_limb`'s.
         let out = O_M0 + OPERAND_OUT;
-        let [trunc, w0, w1, st, out_odd] = [
-            KECCAK_FLAG_TRUNC,
-            KECCAK_FLAG_W0,
-            KECCAK_FLAG_W1,
-            KECCAK_FLAG_ST,
-            KECCAK_FLAG_OUT_ODD,
-        ]
-        .map(flag);
-        let piece = V_OUT + primitives::hash::STATE_LANES;
-        let gated = |mut terms: Vec<Coord>, k: usize| {
-            for (c, &f) in sw.iter().enumerate() {
+        let [out_odd, out_two, out_all] = [KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_OUT_ALL].map(flag);
+        let placed = |base: Coord, k: usize| {
+            let mut terms = vec![base];
+            for (c, &f) in place.iter().enumerate() {
                 terms.push(Prod(f, V_OUT + k, 0));
-                terms.extend(keccak_stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
+                terms.extend(keccak_place_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
             }
             Coord::Sum(terms)
         };
-        let written = R0 + KECCAK_READS + KECCAK_CAP_CELLS;
-        for c in 0..KECCAK_STATE_CELLS {
-            let [lo, hi] = if c < KECCAK_READS {
-                [
-                    layout_limb(even[c].0, odd[c].0, V_OUT, out_odd, None),
-                    layout_limb(even[c].1, odd[c].1, V_OUT, out_odd, None),
-                ]
-            } else {
-                let lane = V_OUT + RATE_LANES + 2 * (c - KECCAK_READS);
-                [Col(lane), Col(lane + 1)]
-            };
-            let (vals, gates) = match c {
-                0 => ([gated(vec![lo], 0), gated(vec![hi], 1)], vec![w0, st]),
-                1 => {
-                    let low = V_OUT + PIECE_LANE;
-                    (
-                        [
-                            gated(vec![lo, Prod(trunc, low, 0), Prod(trunc, piece, 0)], 2),
-                            gated(vec![hi, Prod(trunc, low + 1, 0)], 3),
-                        ],
-                        vec![w1, st],
-                    )
-                }
-                _ => ([lo, hi], vec![st]),
-            };
-            f.memory_coords_if_any(&gates, Prod(FP, out, c as u32), written + c, vals);
+        let written = R0 + KECCAK_CELLS.len() + 1;
+        for c in 0..isa::STATE_CELLS {
+            let lo = layout_limb(even[c].0, odd[c].0, V_OUT, out_odd, None);
+            let hi = layout_limb(even[c].1, odd[c].1, V_OUT, out_odd, None);
+            let addr = Prod(FP, out, c as u32);
+            match c {
+                0 => f.memory_coords(addr, written + c, [placed(lo, 0), placed(hi, 1)]),
+                1 => f.memory_coords_if_any(&[out_two, out_all], addr, written + c, [placed(lo, 2), placed(hi, 3)]),
+                _ => f.memory_coords_if_any(&[out_all], addr, written + c, [lo, hi]),
+            }
         }
     }
     /// Every column but the input lanes, which are `q_keccak`'s and have no window here. The output words are the
@@ -911,10 +872,10 @@ impl Table for KeccakTable {
             let k = op(r);
             let mut v = [F64::ZERO; V_IN - FLAG_WORD];
             v[0] = F64(k.flags.word().expect("a program's flags encode"));
-            v[FILL1 - FLAG_WORD] = F64(r.fill[1]);
-            v[O_M0 - FLAG_WORD..IMM - FLAG_WORD].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
-            v[IMM - FLAG_WORD] = F64(k.imm);
-            v[FILL0 - FLAG_WORD] = F64(r.fill[0]);
+            v[FILL1 - FLAG_WORD] = F64(r.fill[2]);
+            v[O_M0 - FLAG_WORD..FILL - FLAG_WORD].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
+            v[FILL - FLAG_WORD] = F64(r.fill[0]);
+            v[FILL0 - FLAG_WORD] = F64(r.fill[1]);
             v
         });
         let inputs = &ctx.trace.keccak_inputs;
@@ -922,7 +883,7 @@ impl Table for KeccakTable {
             let words: [u64; INPUT_WORDS] = verifier::keccak::input_words(
                 &inputs[i],
                 op(&rows[i]).flags.word().expect("a program's flags encode"),
-                rows[i].fill[1],
+                rows[i].fill[2],
             );
             words.map(F64)
         });
@@ -953,7 +914,7 @@ const _: () = assert!(set::N <= arith::N && set::N <= deref::N && set::N <= jump
 // Each table's columns are the verifier's, in number, and the KECCAK columns where the verifier expects them.
 const _: () = {
     use verifier::layout::{
-        KECCAK_CNT, KECCAK_FILL0_COL, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_IMM_COL, KECCAK_IN, KECCAK_INW,
+        KECCAK_CNT, KECCAK_FILL_COL, KECCAK_FILL0_COL, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_IN, KECCAK_INW,
         KECCAK_OUT, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR,
     };
     assert!(arith::N == TABLE_WIDTHS[OP_XOR] && arith::N == TABLE_WIDTHS[OP_MUL]);
@@ -961,7 +922,9 @@ const _: () = {
     assert!(keccakt::N == TABLE_WIDTHS[OP_KECCAK] && keccakt::FLAG_WORD == KECCAK_FLAG_COL);
     assert!(keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
     assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
-    assert!(keccakt::IMM == KECCAK_IMM_COL && keccakt::FILL0 == KECCAK_FILL0_COL && keccakt::FILL1 == KECCAK_FILL1_COL);
+    assert!(
+        keccakt::FILL == KECCAK_FILL_COL && keccakt::FILL0 == KECCAK_FILL0_COL && keccakt::FILL1 == KECCAK_FILL1_COL
+    );
 };
 
 #[cfg(test)]

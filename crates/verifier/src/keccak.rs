@@ -2,7 +2,7 @@
 //! committed states.
 //!
 //! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]): the 25 lanes, the piece of
-//! its bytes 16 and 17 that `KECCAK`'s truncated output writes, then the value windows.
+//! its bytes 16 and 17, then the value windows a placed write writes.
 //!
 //! A claim is a weighted sum of the bits of one state per segment: the weight of bit `j` of instance `i` of pack `y`
 //! in segment `m` is `eq(point, (y, m)) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
@@ -11,7 +11,7 @@ use std::ops::{Add, AddAssign};
 
 use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
-use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS};
+use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, KECCAK_IMM_SHIFT, QKECCAK_SLOTS};
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{VerifierError, require};
@@ -26,7 +26,7 @@ pub const BITS: usize = 64 * STATE_LANES;
 pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index.
 pub const LANE_BITS: usize = 5;
-/// The lane holding the output's bytes 16 and 17, the piece of `KECCAK`'s truncated output: its low 16 bits.
+/// The lane holding the value's bytes 16 and 17, the piece: its low 16 bits.
 pub const PIECE_LANE: usize = 2;
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
@@ -156,27 +156,21 @@ pub fn value_window(value: &[u64; 3], s: isize) -> u64 {
     word_of(value_windows(s).iter().flatten(), |l| value[l])
 }
 
-/// q_keccak's slot holding the KECCAK flag word `F`, and the one holding the fill limb `fill1`: the spare slots carry
-/// the table's head columns in order.
+/// q_keccak's slot holding the KECCAK flag word `F`, and the one holding the placed write's fill `fill1`: the spare
+/// slots carry the table's head columns in order.
 pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
 pub const FILL_SLOT: usize = QKECCAK_SLOTS + KECCAK_FILL1_COL;
-/// The input words: the flags, then `lo16(in_2)`, `lo16(in_7)`, `lo32(in_9)`, `Usw(in_3)`, `Vsw(in_4)`, `lo16`, `lo32`
-/// and `lo48` of `fill1`, bits 16..48 of `in_7`, then the 18 bytes from byte 58 as a value's two cells (`R0`, `R1`,
-/// `R2`). `Usw` and `Vsw` are the lane read big endian (its bytes reversed): an address lane's two fields as
-/// integers, the first in the high half.
-pub const INPUT_WORDS: usize = KECCAK_FLAGS + 12;
-pub const IW_LO16_2: usize = KECCAK_FLAGS;
+/// The input words: the flags, then the immediate (`F`'s bits from `KECCAK_IMM_SHIFT` on), `lo16(in_7)` and
+/// `lo32(in_9)` (a split cell's low bytes), `bswap(in_3)` and `bswap(in_4)` (the address lanes read big endian), and
+/// `lo16`, `lo32`, `lo48` of `fill1` (a placed write's partial fill).
+pub const INPUT_WORDS: usize = KECCAK_FLAGS + 8;
+pub const IW_IMM: usize = KECCAK_FLAGS;
 pub const IW_LO16_7: usize = KECCAK_FLAGS + 1;
 pub const IW_LO32_9: usize = KECCAK_FLAGS + 2;
-pub const IW_USW_3: usize = KECCAK_FLAGS + 3;
-pub const IW_VSW_4: usize = KECCAK_FLAGS + 4;
+pub const IW_BSW_3: usize = KECCAK_FLAGS + 3;
+pub const IW_BSW_4: usize = KECCAK_FLAGS + 4;
 /// `lo_(2b)(fill1)` for `b = 1, 2, 3`.
 pub const IW_FILL_LO: usize = KECCAK_FLAGS + 5;
-/// Bits 16..48 of `in_7`, in place: an encoding's counter.
-pub const IW_MID_7: usize = KECCAK_FLAGS + 8;
-/// A value at byte 58 (a right node's current child), as the two cells of a truncated output hold it: `R0` its bytes
-/// 0..8 (bits 16..64 of `in_7`, then bits 0..16 of `in_8`), `R1` its bytes 8..16, `R2` its bytes 16 and 17.
-pub const IW_R58: usize = KECCAK_FLAGS + 9;
 
 static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
     let mut t = WordWindows::new();
@@ -184,25 +178,18 @@ static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
     while v < INPUT_WORDS {
         match v {
             _ if v < KECCAK_FLAGS => t.push(v, window(FLAG_SLOT, v, 1, 0)),
-            IW_LO16_2 => t.push(v, window(2, 0, 16, 0)),
+            IW_IMM => t.push(v, window(FLAG_SLOT, KECCAK_IMM_SHIFT, K_BITS - KECCAK_IMM_SHIFT, 0)),
             IW_LO16_7 => t.push(v, window(7, 0, 16, 0)),
             IW_LO32_9 => t.push(v, window(9, 0, 32, 0)),
             // The lane read big endian: its bytes reversed.
-            IW_USW_3 | IW_VSW_4 => {
-                let slot = if v == IW_USW_3 { 3 } else { 4 };
+            IW_BSW_3 | IW_BSW_4 => {
+                let slot = if v == IW_BSW_3 { 3 } else { 4 };
                 let mut k = 0;
                 while k < 8 {
                     t.push(v, window(slot, 8 * k, 8, 8 * (7 - k)));
                     k += 1;
                 }
             }
-            IW_MID_7 => t.push(v, window(7, 16, 32, 16)),
-            _ if v >= IW_R58 && v < IW_R58 + 2 => {
-                let lane = 7 + v - IW_R58;
-                t.push(v, window(lane, 16, 48, 0));
-                t.push(v, window(lane + 1, 0, 16, 48));
-            }
-            _ if v == IW_R58 + 2 => t.push(v, window(9, 16, 16, 0)),
             _ => t.push(v, window(FILL_SLOT, 0, 16 * (v - IW_FILL_LO + 1), 0)),
         }
         v += 1;

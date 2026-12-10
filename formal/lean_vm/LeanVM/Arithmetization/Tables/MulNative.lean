@@ -122,7 +122,7 @@ structure MulRefines {κ : ℕ} (mem : MemoryImage κ) (r : MulRow K) (next : Re
   /-- The row is bound to the image. -/
   bindings : MulBindings mem r
   /-- From the row's registers the machine executes `MUL_NATIVE o_A o_B o_C` to `next`. -/
-  exec_eq : execute mem ⟨r.pc, r.fp⟩ (.mulNative r.oA r.oB r.oC) = some next
+  exec_eq : execute mem noHint ⟨r.pc, r.fp⟩ (.mulNative r.oA r.oB r.oC) = some next
 
 /-- `MulRefines`, expanded: the bindings, the result cell holds the product in `E`, and the
 successor is the fall-through `(g·pc, fp)`. -/
@@ -224,7 +224,7 @@ noncomputable def mulRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp oA oB oC rA 
 /-- A valid execution of `MUL_NATIVE oA oB oC` is represented by `mulRowOf`, with any counts:
 the honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem mulRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K) :
+    (hexec : execute mem noHint ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K) :
     MulRefines mem (mulRowOf mem pc fp oA oB oC rA rB rC rbc) next := by
   have h := hexec
   simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -240,7 +240,7 @@ theorem mulRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} 
 /-- Every valid `MUL_NATIVE` execution has a satisfying row, from the execution alone: the
 constraints of `main` hold of `mulRowOf` in the row environment over the data. -/
 theorem mul_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.mulNative oA oB oC) = some next)
+    (hexec : execute (imageOf data).2 noHint ⟨pc, fp⟩ (.mulNative oA oB oC) = some next)
     (rA rB rC rbc : K) :
     ConstraintsHold.Completeness (rowEnv data)
       ((mulTable.main (const (mulRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations

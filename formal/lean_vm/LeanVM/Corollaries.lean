@@ -35,12 +35,12 @@ theorem GuestChoice.toChoice_valid (hE : GuestExecutionComplete) {c : GuestChoic
         Prover.prove Common.queryPermutation c.toChoice.program c.toChoice.input
           c.toChoice.execution c.toChoice.ρ (2 ^ 35) := by
   obtain ⟨hrel, hlim, hρ1, hρ4⟩ := hc
-  obtain ⟨t, he, hv, hkx, hsz⟩ := hE c.statement c.witness hrel hlim
+  obtain ⟨t, he, hv, hsz⟩ := hE c.statement c.witness hrel hlim
   have hx : c.execution = t := by
     rw [GuestChoice.execution, he]
     rfl
   rw [GuestChoice.toChoice, hx]
-  exact ⟨⟨hv, hkx, hsz, hρ1, hρ4⟩, by rw [guestProve, he]⟩
+  exact ⟨⟨hv, hsz, hρ1, hρ4⟩, by rw [guestProve, he]⟩
 
 /-- **`GuestProverCompleteVcv`** from `CompletenessVcv` at the adversary's choices mapped to
 completeness choices (`completeness_of_choice`: on a choice in scope the guest's prover proves the

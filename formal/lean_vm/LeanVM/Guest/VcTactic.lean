@@ -61,9 +61,11 @@ where the condition meets the composed proof. The words are tracked as terms of 
 where generalizing would tell apart two terms that are one word of the body, `vc` computes again
 without generalizing (`trace.vc` says so).
 
-A `KECCAK`'s relation is unfolded (`Core.KeccakAt`): its written cells' words are substituted,
-functions of its row's output, a word of the table, so a sponge chain nests no permutation in
-another; the token lemmas of `CoreKeccak` relate a row's output to the state it continues.
+A `KECCAK`'s flags, `KeccakFlags.ofBits` of literal bits, are evaluated (`reduceKeccakFlags`),
+and its relation rewritten by `Vc.lean`'s rules: no hinted value where the flags hint none
+(`keccak_exists_of_free`), a plain block's input the state its cells hold (`keccakHolds_plain`),
+and its written cells' words substituted (`keccakWrites_st`, `keccakWrites_cells`,
+`keccakWrites_sw`), so a chain of permutations is a deep word.
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
 let-variable may stand anywhere in the goal (the function, a statement, an argument, `rets`, a
@@ -71,6 +73,24 @@ word's type) and a rule may rely on its value. They are added with the kernel ch
 so that a failure fails the tactic and leaves the goal. The tactic does not type-check its proof
 itself, so `lake-build.py --dev` keeps the kernel on in every module that uses it.
 -/
+
+public section
+
+namespace LeanVM.Guest.Core.VcTactic
+
+open Lean Meta LeanVM.Semantics in
+/-- `KeccakFlags.ofBits b` is `⟨b, rfl⟩` when `b` is a valid combination, by evaluation: the flags
+the generated code writes, whose fields then reduce. -/
+dsimproc reduceKeccakFlags (KeccakFlags.ofBits _) := fun e ↦ do
+  let_expr KeccakFlags.ofBits b := e | return .continue
+  let valid ← whnfD (mkApp (mkConst ``KeccakFlagBits.valid) b)
+  unless valid.isConstOf ``Bool.true do return .continue
+  return .done (mkApp2 (mkConst ``KeccakFlags.mk) b
+    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
+
+end LeanVM.Guest.Core.VcTactic
+
+end
 
 public meta section
 
@@ -575,7 +595,11 @@ syntax (name := vcTac) "vc"
     true_and, and_assoc, false_and, and_false, exists_false, false_implies, implies_true,
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
-    Nat.reduceAdd, Core.KeccakAt, $rules,*])
+    Nat.reduceAdd, ↓reduceIte, reduceKeccakFlags, LeanVM.Semantics.KeccakFlagBits.free, Value.Keccak.plainFlags,
+    keccakOutCount, keccak_exists_of_free, keccakHolds_plain, keccakWrites_st, keccakWrites_cells,
+    keccakWrites_sw, Value.Keccak.withImmediate_zero, List.getD_cons_zero, List.getD_cons_succ,
+    Bool.false_eq_true, Option.isNone_none, Option.isNone_some, Bool.not_false, Bool.not_true,
+    Bool.and_true, Bool.true_and, Bool.or_false, Bool.false_or, exists_const, $rules,*])
   let { ctx, simprocs, .. } ← mkSimpContext simpStx (eraseLocal := false)
   let goal ← getMainGoal
   let target ← instantiateMVars (← goal.getType)

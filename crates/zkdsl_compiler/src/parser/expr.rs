@@ -150,7 +150,7 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
                         if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                             return Err(format!("invalid keyword argument `{key}`"));
                         }
-                        // A string literal is a stream name: `free="name"`.
+                        // A string literal, which no keyword takes: lowering refuses it.
                         let value = match string_lit(value) {
                             Some(_) => Expr::Str(super::stream_name(value.trim())?),
                             None => parse_expr(value)?,

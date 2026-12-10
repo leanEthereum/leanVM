@@ -189,9 +189,9 @@ last's output is the permutation's, `output.1` weighing its bits (bit `j` is bit
 and `inputs.2` claims their weighted sum at `inst`. Three claims on `q_keccak`, the inputs' the
 layers leave and at `inst` the committed outputs' and the input words', batched by the powers of
 `gamma`: one sumcheck over the step then the slot, then the `64` slices there. It returns the
-opening's point and its slices (for ring switching). The shift sumcheck's point and claims always
-have the shape the reduction needs, the `KECCAK` table's log-height at least `keccakMinStepsLog`,
-so the shape is not checked. -/
+opening's point and its slices (for ring switching). The `KECCAK` table's point and claims
+(`keccakClaims`) always have the shape the reduction needs, the table's log-height at least
+`keccakMinStepsLog`, so the shape is not checked. -/
 def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) :
     VerifierProgram (List E × List E) := do
   let packBits := logSteps - 4

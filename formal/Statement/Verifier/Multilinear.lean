@@ -88,14 +88,6 @@ def indexMleFrom (generatorPower : E) : List E → E → E
 `Π (1 + r_i·(1 + g^(2^i)))`. -/
 def indexMle (point : List E) : E := indexMleFrom gen point 1
 
-/-- The successor multilinear at `(x, t)`, both low bit first: `1` on the cube where `t = x + 1`,
-`0` elsewhere (`x + 1` past the cube is no point of it): for some `k`, `x`'s bits below `k` are `1`
-and `t`'s `0`, `x_k = 0`, `t_k = 1`, and the bits above agree. -/
-def nextEval (x t : List E) : E :=
-  sumE ((List.range x.length).map fun k ↦
-    (List.zipWith (fun a b ↦ a * (1 + b)) (x.take k) (t.take k)).foldl (· * ·) 1 *
-      ((1 + x.getD k 0) * t.getD k 0) * eqEval (x.drop (k + 1)) (t.drop (k + 1)))
-
 /-- The polynomial with these coefficients, constant first, at `point`, by Horner's rule. -/
 def polyEval (coefficients : List E) (point : E) : E :=
   coefficients.foldr (fun c acc ↦ acc * point + c) 0

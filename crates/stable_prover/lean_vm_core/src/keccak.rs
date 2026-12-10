@@ -1,11 +1,11 @@
 //! The `KECCAK` glue to the Keccak reduction ([`keccak_gkr`], Annex C), over the one commitment.
 //!
 //! The VM's `KECCAK` is Keccak-f\[1600\] of a state whose rate lanes nine message cells give in one of two layouts
-//! ([`keccak_cell_lanes`]) and whose capacity lanes four more cells give. The committed column `q_keccak` holds every
+//! and whose capacity lanes four more cells give ([`keccak_cell_lanes`]). The committed column `q_keccak` holds every
 //! step's input lanes and its state every [`KECCAK_DEPTH`] rounds before the output, a slot per lane and a word per
 //! step; the output is not committed. The `KECCAK` table commits no lane of its own: a claim on an input lane is a
 //! claim on its slot of `q_keccak`, and the table's claims on its output and input words are the reduction's claims
-//! on the permutation's output and on the committed block ([`claims`]). The reduction proves the rounds between, and
+//! on the permutation's output and on the committed block (`claims`). The reduction proves the rounds between, and
 //! its claim on `q_keccak` joins the one opening.
 
 use crate::cpu::{from_scalar, to_scalar};
@@ -27,8 +27,8 @@ pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 pub const SLOTS: usize = MIN_SHAPE.slots();
 /// The fewest steps the reduction is sized for, one of its blocks.
 pub const MIN_STEPS: usize = MIN_SHAPE.n();
-/// Cells one `KECCAK` row flushes: nine message cells and four capacity cells read, thirteen written or, past what it
-/// writes, cancelled.
+/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the low part read, thirteen written
+/// or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 const fn shape(n_steps: usize) -> Shape {
@@ -40,7 +40,7 @@ pub(crate) fn n_steps_log(n: usize) -> usize {
     shape(n).n_log()
 }
 
-/// The rate lanes the nine message cells `cell(0..9)` hold in a layout, the capacity zero.
+/// The lanes a state's thirteen cells `cell(0..13)` hold, its rate in a layout ([`keccak_cell_lanes`]).
 pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
     // The layout a constant, the loop compiles to straight-line moves.
     fn read<const ODD: bool>(cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
@@ -57,20 +57,6 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
         s
     }
     if odd { read::<true>(cell) } else { read::<false>(cell) }
-}
-
-/// A `KeccakFree` entry's value as three words, bytes 0..8, 8..16 and 16..18, or `None` if the entry sets a bit past
-/// the value's `bytes` bytes.
-pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> {
-    let fits = |(i, &limb): (usize, &u64)| {
-        let kept = bytes.saturating_sub(8 * i);
-        kept >= 8 || limb >> (8 * kept) == 0
-    };
-    [a.c0, a.c1, b.c0, b.c1]
-        .iter()
-        .enumerate()
-        .all(fits)
-        .then_some([a.c0, a.c1, b.c0])
 }
 
 /// The `KECCAK` table's claims at its point `tau` on the output words and the input words as the reduction's claims
@@ -158,7 +144,8 @@ mod tests {
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
-                let lanes = state_of_cells(k % 2 == 1, |c| cells[17 * k / 2 + c]);
+                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { F128::ZERO };
+                let lanes = state_of_cells(k % 2 == 1, block);
                 for (lane, block) in state.iter_mut().zip(lanes) {
                     *lane ^= block;
                 }

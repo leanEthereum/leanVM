@@ -35,8 +35,8 @@ open LeanVM.Ram.Price
 def pendingLanesM : ℕ :=
   call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
 
-/-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the state's
-lane plus an entry, within a word, a case, a read and a lane. -/
+/-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the test, an
+entry or the state's lane. -/
 def duplexInputM : ℕ :=
   call 1 + 2 * field + call 1 + pendingLanesM + arrOfList 16 + letIn +
     ofFn 25 (word + case + get + laneM) + body

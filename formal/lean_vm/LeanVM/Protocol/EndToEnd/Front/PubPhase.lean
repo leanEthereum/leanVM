@@ -34,9 +34,9 @@ history (for the leanVM program, the candidates of the level-0 commitment, `Cand
 reads a candidate as a stack of the instance:
 
 * `PubPre`: no candidate satisfies the earlier claims, the public lines and the Keccak predicate
-  (`M3Instance.aux`);
+  at the table sumcheck's point `pt` (`M3Instance.auxAt`);
 * `PubPost`: no candidate satisfies the earlier claims with the public claims appended and the
-  Keccak predicate (the reading of `Seam.pub`).
+  Keccak predicate at `pt` (the reading of `Seam.pub`).
 
 The challenge escapes with average at most `L₀ · 1/|E|` (`pub_escape`) for at most `L₀`
 candidates: for each candidate satisfying the earlier claims, the phase's statement whose
@@ -143,17 +143,17 @@ variable (prog : LeanIsaProgram) (s : LeanIsa.Sizes)
   (pt : Vector E (leanIsaWith prog s fl).τmax)
 
 /-- **The public-input phase's precondition**: no candidate satisfies the earlier claims, the public
-lines and the Keccak predicate. -/
+lines and the Keccak predicate at the table sumcheck's point `pt`. -/
 def PubPreWith (h : List Ev) : Prop :=
   ∀ q ∈ C h, ¬ (ClaimsHoldBy H claims q ∧
     (leanIsaWith prog s fl).PublicLinesHold input (toI q) ∧
-      (leanIsaWith prog s fl).aux (toI q))
+      (leanIsaWith prog s fl).auxAt pt.toList (toI q))
 
 /-- **The public-input phase's postcondition** (the reading of `Seam.pub`): no candidate satisfies
-the earlier claims with the public claims appended and the Keccak predicate. -/
+the earlier claims with the public claims appended and the Keccak predicate at `pt`. -/
 def PubPostWith (publicClaims : List Verifier.ColumnClaim) (h : List Ev) : Prop :=
   ∀ q ∈ C h, ¬ (ClaimsHoldBy H (claims ++ publicClaims) q ∧
-    (leanIsaWith prog s fl).aux (toI q))
+    (leanIsaWith prog s fl).auxAt pt.toList (toI q))
 
 /-- **What the public-input phase needs of the layout** (bridge A): the program's claim on memory
 column `j < 2` at the public point holds of a candidate only if the instance's claim on `MEM_j` at
@@ -166,10 +166,10 @@ def pubLayoutHypWith : Prop :=
           Protocol.ColumnClaim (leanIsaWith prog s fl))
 
 /-- A good challenge of the program: some candidate satisfies the earlier claims, the public
-claims and the Keccak predicate. -/
+claims and the Keccak predicate at `pt`. -/
 def PubGoodWith (publicInput : Digest256) (h₀ : List Ev) (r : E) : Prop :=
   ∃ q ∈ C h₀, ClaimsHoldBy H (claims ++ pubClaims layout publicInput r) q ∧
-    (leanIsaWith prog s fl).aux (toI q)
+    (leanIsaWith prog s fl).auxAt pt.toList (toI q)
 
 /-! ## The ArkLib statement of a candidate -/
 
@@ -191,24 +191,24 @@ def trueStmtWith (q : Column (leanIsaWith prog s fl).μ) :
 def stackOracleWith (q : Column (leanIsaWith prog s fl).μ) :
     ∀ i, TheOracle (leanIsaWith prog s fl) i := fun _ ↦ q
 
-/-- A candidate satisfying the earlier claims but not the public lines and the Keccak predicate is,
-with its true statement, outside the table seam. -/
+/-- A candidate satisfying the earlier claims but not the public lines and the Keccak predicate at
+`pt` is, with its true statement, outside the table seam. -/
 theorem trueStmt_not_table (q : Column (leanIsaWith prog s fl).μ)
     (h : ¬ ((leanIsaWith prog s fl).PublicLinesHold input q ∧
-      (leanIsaWith prog s fl).aux q)) :
+      (leanIsaWith prog s fl).auxAt pt.toList q)) :
     ((trueStmtWith prog s fl input pt q, stackOracleWith prog s fl q), ()) ∉
       Seam.table (leanIsaWith prog s fl) := by
   rintro ⟨-, hl, ha⟩
   exact h ⟨hl, ha⟩
 
 /-- **A good challenge is in the phase's state after the challenge.** If the candidate satisfies
-the public claims at `r` and the Keccak predicate, the phase's pool at `r` is in the
+the public claims at `r` and the Keccak predicate at `pt`, the phase's pool at `r` is in the
 public seam. -/
 theorem good_imp_state (hlayout : pubLayoutHypWith prog s fl layout toI H)
     {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
     {q : Column layout.stackLog} {r : E}
     (hcl : ClaimsHoldBy H (pubClaims layout publicInput r) q)
-    (haux : (leanIsaWith prog s fl).aux (toI q)) :
+    (haux : (leanIsaWith prog s fl).auxAt pt.toList (toI q)) :
     ((PublicInput.pooled (leanIsaWith prog s fl) (trueStmtWith prog s fl input pt (toI q)) r,
       stackOracleWith prog s fl (toI q)), ()) ∈ Seam.pub (leanIsaWith prog s fl) := by
   refine ⟨?_, haux⟩
@@ -232,11 +232,10 @@ round-by-round knowledge soundness at the slot's error `1/|E|`, and the union bo
 theorem pub_escape (hlayout : pubLayoutHypWith prog s fl layout toI H)
     {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
     {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀) {h₀ : List Ev}
-    (hpre : PubPreWith prog s fl layout C toI H claims input h₀) :
-    avgE (fun r ↦ indE (PubGoodWith prog s fl layout C toI H claims publicInput h₀ r)) ≤
+    (hpre : PubPreWith prog s fl layout C toI H claims input pt h₀) :
+    avgE (fun r ↦ indE (PubGoodWith prog s fl layout C toI H claims pt publicInput h₀ r)) ≤
       L₀ * ((overE 1 : ℝ≥0) : ℝ≥0∞) := by
   have := finite_column layout.stackLog
-  let pt : Vector E (leanIsaWith prog s fl).τmax := Vector.replicate _ 0
   have hfin : (C h₀).Finite := Set.toFinite _
   let P : Column layout.stackLog → E → Prop := fun q r ↦ ClaimsHoldBy H claims q ∧
     ((PublicInput.pooled (leanIsaWith prog s fl) (trueStmtWith prog s fl input pt (toI q)) r,
@@ -288,22 +287,22 @@ noncomputable def pubPhaseSpecWith (hlayout : pubLayoutHypWith prog s fl layout 
     (hstable : CandsStable layout C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} :
     Spec (Verifier.publicInputPhase layout publicInput)
-      (PubPreWith prog s fl layout C toI H claims input)
-      (PubPostWith prog s fl layout C toI H claims) εmax (L₀ * ((overE 1 : ℝ≥0) : ℝ≥0∞) + T) T :=
+      (PubPreWith prog s fl layout C toI H claims input pt)
+      (PubPostWith prog s fl layout C toI H claims pt) εmax (L₀ * ((overE 1 : ℝ≥0) : ℝ≥0∞) + T) T :=
   Spec.congr (publicInputPhase_eq layout publicInput).symm
     ((Spec.sampleE (L₀ * ((overE 1 : ℝ≥0) : ℝ≥0∞))
       (Post := fun r h ↦
-        PubPostWith prog s fl layout C toI H claims (pubClaims layout publicInput r) h)
+        PubPostWith prog s fl layout C toI H claims pt (pubClaims layout publicInput r) h)
       fun h₀ hpre ↦ by
         refine le_trans ?_
-          (pub_escape prog s fl layout C toI H claims input hlayout hinput hcard hpre)
+          (pub_escape prog s fl layout C toI H claims input pt hlayout hinput hcard hpre)
         unfold avgE
         gcongr
         refine card_filter_le_sum_indE fun r hr ↦ ?_
         by_contra hg
         refine hr fun q hq hq' ↦ hg ⟨q, ?_, hq'⟩
         rwa [hstable h₀ [Ev.sample r] rfl] at hq).bind' fun r ↦
-      Spec.ret (Post := PubPostWith prog s fl layout C toI H claims)
+      Spec.ret (Post := PubPostWith prog s fl layout C toI H claims pt)
         (pubClaims layout publicInput r))
 
 end Spec
@@ -321,11 +320,11 @@ variable (prog : LeanIsaProgram) (s : LeanIsa.Sizes) (layout : Verifier.Layout)
 
 /-- `PubPreWith` at the deployed instance. -/
 abbrev PubPre : List Ev → Prop :=
-  PubPreWith prog s (some (LeanIsa.keccakRegion prog s)) layout C toI H claims input
+  PubPreWith prog s (some (LeanIsa.keccakRegion prog s)) layout C toI H claims input pt
 
 /-- `PubPostWith` at the deployed instance. -/
 abbrev PubPost : List Verifier.ColumnClaim → List Ev → Prop :=
-  PubPostWith prog s (some (LeanIsa.keccakRegion prog s)) layout C toI H claims
+  PubPostWith prog s (some (LeanIsa.keccakRegion prog s)) layout C toI H claims pt
 
 /-- `pubLayoutHypWith` at the deployed instance. -/
 abbrev pubLayoutHyp : Prop :=
@@ -338,9 +337,9 @@ noncomputable def pubPhaseSpec (hlayout : pubLayoutHyp prog s layout toI H)
     (hstable : CandsStable layout C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} :
     Spec (Verifier.publicInputPhase layout publicInput)
-      (PubPre prog s layout C toI H claims input)
-      (PubPost prog s layout C toI H claims) εmax (L₀ * ((overE 1 : ℝ≥0) : ℝ≥0∞) + T) T :=
-  pubPhaseSpecWith prog s _ layout C toI H claims input hlayout hinput hstable hcard
+      (PubPre prog s layout C toI H claims input pt)
+      (PubPost prog s layout C toI H claims pt) εmax (L₀ * ((overE 1 : ℝ≥0) : ℝ≥0∞) + T) T :=
+  pubPhaseSpecWith prog s _ layout C toI H claims input pt hlayout hinput hstable hcard
 
 end Deployed
 

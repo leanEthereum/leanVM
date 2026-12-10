@@ -12,7 +12,7 @@
 //! ## The mapping
 //!
 //! The VM's `KECCAK` is Keccak-f\[1600\] of a state whose rate lanes nine message cells give in one of two layouts
-//! ([`keccak_cell_lanes`]) and whose capacity four more cells give. The committed input is the state the row permutes,
+//! and whose capacity four more cells give ([`keccak_cell_lanes`]). The committed input is the state the row permutes,
 //! and the output is the permutation's.
 
 use crate::transcript::ProverState;
@@ -21,7 +21,7 @@ use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
-use verifier::layout::{KECCAK_DEPTH, RATE_LANES, keccak_cell_lanes};
+use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
 
 /// The reduction's shape at its fewest steps.
 const MIN_SHAPE: Shape = shape(0);
@@ -49,11 +49,11 @@ pub fn qkeccak_kappa(n_steps: usize) -> usize {
     shape(n_steps).stack_log()
 }
 
-/// Cells one `KECCAK` row flushes: nine message cells and four capacity cells read, thirteen written or, past what it
-/// writes, cancelled.
+/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the split cell's low part read, then
+/// thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
-/// The rate lanes the nine message cells `cell(0..9)` hold in a layout, the capacity zero.
+/// The lanes a state's thirteen cells `cell(0..13)` hold, its rate in a layout ([`keccak_cell_lanes`]).
 pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
     // The layout is a constant, so the loop compiles to straight-line moves.
     fn read<const ODD: bool>(cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
@@ -72,8 +72,8 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
     if odd { read::<true>(cell) } else { read::<false>(cell) }
 }
 
-/// The thirteen cells a state takes in memory: its rate lanes in a layout, a limb with no lane zero, then its capacity
-/// lanes two to a cell.
+/// The thirteen cells a state takes in memory, its rate in a layout, a limb with no lane zero: [`state_of_cells`]'s
+/// inverse.
 pub(crate) fn cells_of_state(odd: bool, lanes: &[u64; STATE_LANES]) -> [F128; isa::STATE_CELLS] {
     let layout = if odd {
         const { keccak_cell_lanes(true) }
@@ -81,27 +81,7 @@ pub(crate) fn cells_of_state(odd: bool, lanes: &[u64; STATE_LANES]) -> [F128; is
         const { keccak_cell_lanes(false) }
     };
     let lane = |l: Option<usize>| l.map_or(0, |l| lanes[l]);
-    std::array::from_fn(|c| match layout.get(c) {
-        Some(&(lo, hi)) => F128::new(lane(lo), lane(hi)),
-        None => {
-            let l = RATE_LANES + 2 * (c - layout.len());
-            F128::new(lanes[l], lanes[l + 1])
-        }
-    })
-}
-
-/// A `KeccakFree` entry's value as three words, bytes 0..8, 8..16 and 16..18, or `None` if the entry sets a bit past
-/// the value's `bytes` bytes.
-pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> {
-    let fits = |(i, &limb): (usize, &u64)| {
-        let kept = bytes.saturating_sub(8 * i);
-        kept >= 8 || limb >> (8 * kept) == 0
-    };
-    [a.c0, a.c1, b.c0, b.c1]
-        .iter()
-        .enumerate()
-        .all(fits)
-        .then_some([a.c0, a.c1, b.c0])
+    layout.map(|(lo, hi)| F128::new(lane(lo), lane(hi)))
 }
 
 /// What the reduction needs beside the committed column.
@@ -350,7 +330,8 @@ mod tests {
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
-                let lanes = state_of_cells(k % 2 == 1, |c| cells[17 * k / 2 + c]);
+                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { F128::ZERO };
+                let lanes = state_of_cells(k % 2 == 1, block);
                 for (s, lane) in state.iter_mut().zip(lanes) {
                     *s ^= lane;
                 }

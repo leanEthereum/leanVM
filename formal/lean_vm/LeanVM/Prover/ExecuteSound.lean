@@ -3,8 +3,7 @@ module
 public import LeanVM.Prover.ExecuteLinked
 import all Init.Data.Nat.Power2.Basic
 public import LeanVM.Prover.ExecuteOp
-import LeanVM.Prover.ExecuteKeccak
-public import LeanVM.Prover.ExecuteRows
+public import LeanVM.Prover.ExecuteKeccak
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.NormNum
@@ -12,13 +11,17 @@ import Mathlib.Tactic.NormNum
 /-!
 # The executor is sound
 
-`execute_sound`: an execution the executor returns is a valid execution of the program on the
-public input, whatever the program, its hints and its streams. A step's hints keep its registers
-and only extend the memory, and its instruction is a step of the ISA on every final memory
-extending the state after it (`step_spec`); by induction on the loop's fuel, the run from the
-initial state reaches the final state on the final image (`loop_spec`). The memory stays sound
-(`step_sound`), so the final memory's links agree and its `used` is at most `maxCells`: the image's
-size is the least power of two covering `used`, between `2` and `maxCells`.
+`execute_sound`: an execution the executor returns is a valid execution of the program on the public
+input, whatever the program, its hints and its streams. A step's hints keep its registers and only
+extend the memory, and its instruction is a step of the ISA on every final memory extending the
+state after it, with hinted values giving the one it took (`step_spec`); by induction on the loop's
+fuel, the run from the initial state is a walk to the final state on the final image (`loop_spec`,
+`Walk`). A step's successor does not depend on the hinted values (`executeWith_free_eq`), so a walk
+never returns to registers it left (`Walk.nodup`): the execution's first hinted value for a step's
+registers is the one that step took (`Execution.keccakFreeAt_of_nodup`), and the run with them
+reaches the final state (`Walk.run`). The memory stays sound (`step_sound`), so the final memory's
+links agree and its `used` is at most `maxCells`: the image's size is the least power of two
+covering `used`, between `2` and `maxCells`.
 -/
 
 namespace LeanVM.Prover.Exec
@@ -28,106 +31,180 @@ open LeanVM.Parameters LeanVM.Semantics
 @[expose] public section
 
 theorem runOp_spec {C : Ctx} {s s' : St} {ins : LeanIsaInstruction} {op : Op} (hs : s.Good)
-    (hS : s.mem.Sound) (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size) (hop : OpOf ins op)
+    (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size) (hop : OpOf ins op)
     (e : runOp C s op = .ok s') : OpSpec ins C.ops.size s s' := by
   cases op <;> cases ins <;> simp only [OpOf] at hop
-  · obtain ⟨rfl, rfl, rfl⟩ := hop; exact xor_spec hs hS hfp hpc e
-  · obtain ⟨rfl, rfl, rfl⟩ := hop; exact mul_spec hs hS hfp hpc e
+  · obtain ⟨rfl, rfl, rfl⟩ := hop; exact xor_spec hs hfp hpc e
+  · obtain ⟨rfl, rfl, rfl⟩ := hop; exact mul_spec hs hfp hpc e
   · obtain ⟨rfl, rfl⟩ := hop; exact set_spec hs hfp hpc e
-  · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_spec hs hS hfp hpc e
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_spec hs hfp hpc e
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact jump_spec hs hfp hpc e
-  · exact keccak_spec rfl hs hS hfp hpc e
+  · obtain ⟨rfl, rfl, rfl, l, rfl, hl⟩ := hop; exact keccak_spec rfl hl hs hfp hpc e
 
 /-- What a successful step gives. -/
-structure StepSpec (C : Ctx) (ins : LeanIsaInstruction) (nops : ℕ) (s s' : St) : Prop where
+structure StepSpec (ins : LeanIsaInstruction) (nops : ℕ) (s s' : St) : Prop where
   good : s'.Good
   le : s.mem ≤ s'.mem
   steps : s'.steps = s.steps + 1
   pc : s'.pc ≤ nops
   fp : s'.fp < maxCells
-  exec : ∀ M rd, s'.mem ≤ M → Final M rd →
-    executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ ins = some ⟨g ^ s'.pc, g ^ s'.fp⟩
-  /-- A `KECCAK` records its step; another instruction records none. -/
-  keccak : if ins.opcode = .keccak then ∃ x : KStep, x.pc = s.pc ∧ x.fp = s.fp ∧
-    s'.keccak = s.keccak.push x else s'.keccak = s.keccak
-  /-- The `KECCAK` steps' invariant. -/
-  kinv : ∀ outs, KInv C s outs → ∃ outs', KInv C s' outs'
+  /-- The hinted values taken: none, or the step's, with its registers. -/
+  keccakFree : s'.keccakFree = s.keccakFree ∨ ∃ v, s'.keccakFree = s.keccakFree.push (s.pc, s.fp, v)
+  exec : ∀ M rd (free : Registers K → Vector UInt8 18), s'.mem ≤ M → Final M rd →
+    (∀ v, s'.keccakFree = s.keccakFree.push (s.pc, s.fp, v) → free ⟨g ^ s.pc, g ^ s.fp⟩ = v) →
+    executeWith rd free ⟨g ^ s.pc, g ^ s.fp⟩ ins = some ⟨g ^ s'.pc, g ^ s'.fp⟩
 
 theorem step_spec {C : Ctx} {s s' : St} {ins : LeanIsaInstruction} (hs : s.Good)
-    (hS : s.mem.Sound) (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
+    (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
     (hins : ∀ op, C.ops[s.pc]? = some op → OpOf ins op) (e : step C s = .ok s') :
-    StepSpec C ins C.ops.size s s' := by
+    StepSpec ins C.ops.size s s' := by
   simp only [step, bind_ok] at e
   obtain ⟨s1, h1, e⟩ := e
   rw [mapError_ok] at h1
   have f1 := hints_follows _ s s1 hs h1
-  have g1 := hints_sound _ s s1 hS h1
   split at e
   · rename_i op hop
     rw [bind_ok] at e
     obtain ⟨s2, h2, e⟩ := e
     rw [mapError_ok] at h2
     simp only [pure_ok] at e; subst e
-    have hop1 := hins op hop
-    have o := runOp_spec f1.good g1 (by rw [f1.fp]; exact hfp) (by rw [f1.pc]; exact hpc) hop1 h2
+    have o := runOp_spec f1.good (by rw [f1.fp]; exact hfp) (by rw [f1.pc]; exact hpc)
+      (hins op hop) h2
     refine ⟨⟨o.good.wf, o.good.dl⟩, Mem.le_trans f1.le o.le, by rw [o.steps, f1.steps], o.pc, o.fp,
-      fun M rd hM hF ↦ ?_, ?_, fun outs hk ↦ ?_⟩
-    · have := o.exec M rd hM hF
+      ?_, fun M rd free hM hF hfree ↦ ?_⟩
+    · rw [← f1.keccakFree, ← f1.pc, ← f1.fp]; exact o.keccakFree
+    · have := o.exec M rd free hM hF (by rw [f1.keccakFree, f1.pc, f1.fp]; exact hfree)
       rw [f1.pc, f1.fp] at this
       exact this
-    · show if ins.opcode = .keccak then ∃ x : KStep, x.pc = s.pc ∧ x.fp = s.fp ∧
-        s2.keccak = s.keccak.push x else s2.keccak = s.keccak
-      cases op with
-      | keccak i t o' m f =>
-        cases ins <;> simp only [OpOf] at hop1
-        obtain ⟨-, -, -, -, -, hk⟩ := keccak_mem g1 h2
-        simp only [LeanIsaInstruction.opcode, ↓reduceIte]
-        exact ⟨_, f1.pc, f1.fp, by rw [hk, f1.keccak]⟩
-      | _ =>
-        cases ins <;> simp only [OpOf] at hop1
-        simp only [LeanIsaInstruction.opcode, reduceCtorEq, ↓reduceIte]
-        exact (runOp_keep (fun _ _ _ _ _ h ↦ by cases h) h2).1.trans f1.keccak
-    · have hk1 : KInv C s1 outs := hk.mono f1.le f1.keccak f1.live
-      cases op with
-      | keccak i t o' m f =>
-        obtain ⟨outs', h', -⟩ := keccak_kinv hk1 g1 (by rw [f1.fp]; exact hfp)
-          (by rw [f1.pc]; exact hop) h2
-        exact ⟨outs', h'.mono (Mem.le_refl _) rfl rfl⟩
-      | _ =>
-        obtain ⟨hkk, hll⟩ := runOp_keep (fun _ _ _ _ _ h ↦ by cases h) h2
-        exact ⟨outs, hk1.mono o.le hkk hll⟩
   · simp at e
 
 theorem gpow_lt (n : ℕ) (h : n < 2 ^ 30) : n < 2 ^ 64 - 1 :=
   lt_of_lt_of_le h (by norm_num)
 
-/-- The registers of a recorded `KECCAK` step. -/
-def KStep.regs (x : KStep) : Registers K := ⟨g ^ x.pc, g ^ x.fp⟩
+/-! ## The executor's walk -/
 
-/-- By induction on the fuel: the run from a state reaches the final state, on every final
-memory extending the loop's last state, and its `KECCAK` steps are those the loop records. -/
+theorem step_free_eq {κ : ℕ} {prog : LeanIsaProgram} {img : MemoryImage κ}
+    {f1 f2 : Registers K → Vector UInt8 18} {r r1 r2 : Registers K}
+    (h1 : LeanVM.Semantics.step prog img f1 r = some r1)
+    (h2 : LeanVM.Semantics.step prog img f2 r = some r2) : r1 = r2 := by
+  cases hf : prog.fetch r.pc with
+  | none => rw [step_eq_none_of_fetch_eq_none hf] at h1; cases h1
+  | some ins =>
+    rw [step_of_fetch_eq_some hf] at h1 h2
+    exact executeWith_free_eq h1 h2
+
+/-- The executor's run on a final image: from `r`, the registers it steps from (`rs`) and the
+hinted values it takes with their registers (`L`), each step one of the ISA's under hinted values
+giving the one it takes, to the final state. -/
+inductive Walk (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) :
+    Registers K → List (Registers K) → List (Registers K × Vector UInt8 18) → Prop
+  | halt : Walk prog img (Registers.final prog) [] []
+  | step {r r' : Registers K} {rs : List (Registers K)} {L : List (Registers K × Vector UInt8 18)}
+      (v : Option (Vector UInt8 18)) (hne : r ≠ Registers.final prog)
+      (h : ∀ free : Registers K → Vector UInt8 18, (∀ x ∈ v, free r = x) →
+        LeanVM.Semantics.step prog img free r = some r')
+      (w : Walk prog img r' rs L) : Walk prog img r (r :: rs) (v.toList.map (r, ·) ++ L)
+
+section Walk
+
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ}
+
+/-- A walk is a run, under hinted values giving each step's. -/
+theorem Walk.run {r : Registers K} {rs : List (Registers K)}
+    {L : List (Registers K × Vector UInt8 18)} (w : Walk prog img r rs L)
+    (free : Registers K → Vector UInt8 18) (hfree : ∀ x ∈ L, free x.1 = x.2) :
+    LeanVM.Semantics.run prog img free rs.length r = some (Registers.final prog) := by
+  induction w with
+  | halt => rfl
+  | @step r r' rs L v hne h w ih =>
+    rw [List.length_cons, run_succ_of_ne_final hne,
+      h free fun x hx ↦ hfree (r, x) (List.mem_append_left _ (by
+        rw [Option.mem_def] at hx; simp [hx]))]
+    exact ih fun x hx ↦ hfree x (List.mem_append_right _ hx)
+
+/-- Two walks from the same registers take as many steps. -/
+theorem Walk.length_eq {r : Registers K} {rs rs' : List (Registers K)}
+    {L L' : List (Registers K × Vector UInt8 18)} (w : Walk prog img r rs L)
+    (w' : Walk prog img r rs' L') : rs.length = rs'.length := by
+  induction w generalizing rs' L' with
+  | halt => cases w' with
+    | halt => rfl
+    | step _ hne _ _ => exact absurd rfl hne
+  | step v hne h w ih =>
+    cases w' with
+    | halt => exact absurd rfl hne
+    | step v' _ h' w' =>
+      have e := step_free_eq (h (fun _ ↦ v.getD (Vector.replicate 18 0)) fun x hx ↦ by
+          rw [Option.mem_def] at hx; simp [hx])
+        (h' (fun _ ↦ v'.getD (Vector.replicate 18 0)) fun x hx ↦ by
+          rw [Option.mem_def] at hx; simp [hx])
+      subst e
+      rw [List.length_cons, List.length_cons, ih w']
+
+/-- A walk from each registers it steps from, no longer. -/
+theorem Walk.suffix {r x : Registers K} {rs : List (Registers K)}
+    {L : List (Registers K × Vector UInt8 18)} (w : Walk prog img r rs L) (hx : x ∈ rs) :
+    ∃ rs' L', Walk prog img x rs' L' ∧ rs'.length ≤ rs.length := by
+  induction w with
+  | halt => simp at hx
+  | step v hne h w ih =>
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨_, _, .step v hne h w, le_rfl⟩
+    · obtain ⟨rs', L', w', hl⟩ := ih hx
+      exact ⟨rs', L', w', by rw [List.length_cons]; omega⟩
+
+/-- **A walk never returns to registers it left.** -/
+theorem Walk.nodup {r : Registers K} {rs : List (Registers K)}
+    {L : List (Registers K × Vector UInt8 18)} (w : Walk prog img r rs L) : rs.Nodup := by
+  induction w with
+  | halt => exact List.nodup_nil
+  | @step r r' rs L v hne h w ih =>
+    refine List.nodup_cons.mpr ⟨fun hr ↦ ?_, ih⟩
+    obtain ⟨rs', L', w', hl⟩ := w.suffix hr
+    have := w'.length_eq (.step v hne h w)
+    rw [List.length_cons] at this
+    omega
+
+/-- A walk takes at most one hinted value a step, with the step's registers. -/
+theorem Walk.keys {r : Registers K} {rs : List (Registers K)}
+    {L : List (Registers K × Vector UInt8 18)} (w : Walk prog img r rs L) :
+    (L.map (·.1)).Sublist rs := by
+  induction w with
+  | halt => exact List.Sublist.slnil
+  | step v hne h w ih =>
+    cases v with
+    | none => exact ih.cons _
+    | some v => exact ih.cons_cons _
+
+end Walk
+
+/-- A recorded hinted value as an execution's entry: its registers and the value. -/
+def kEntry (x : ℕ × ℕ × Vector UInt8 18) : Registers K × Vector UInt8 18 :=
+  (⟨g ^ x.1, g ^ x.2.1⟩, x.2.2)
+
+/-- By induction on the fuel: the run from a state is a walk to the final state, on every final
+memory extending the loop's last state, taking the hinted values the loop records. -/
 theorem loop_spec {prog : LeanIsaProgram} {C : Ctx} (hsize : C.ops.size = 2 ^ prog.logSize)
     (hdec : ∀ (i : ℕ) (hi : i < 2 ^ prog.logSize) (hi' : i < C.ops.size),
       OpOf (prog.instructions ⟨i, hi⟩) C.ops[i]) (n : ℕ) :
     ∀ (s sf : St), s.Good → s.mem.Sound → s.fp < maxCells → s.pc ≤ C.ops.size → loop C n s = .ok sf →
-      sf.Good ∧ sf.mem.Sound ∧ s.mem ≤ sf.mem ∧
-        (∀ outs, KInv C s outs → ∃ outs', KInv C sf outs') ∧
-        ∃ k, k ≤ n ∧ sf.steps = s.steps + k ∧ ∃ ext : List KStep, sf.keccak.toList = s.keccak.toList ++ ext ∧
+      sf.Good ∧ sf.mem.Sound ∧ s.mem ≤ sf.mem ∧ ∃ k, k ≤ n ∧ sf.steps = s.steps + k ∧
+        ∃ ext : List (ℕ × ℕ × Vector UInt8 18), sf.keccakFree.toList = s.keccakFree.toList ++ ext ∧
         ∀ (M : Mem) {κ : ℕ} (img : MemoryImage κ), sf.mem ≤ M → Final M img.read →
-          run prog img k ⟨g ^ s.pc, g ^ s.fp⟩ = some (Registers.final prog) ∧
-            keccakStepsInRun prog img k ⟨g ^ s.pc, g ^ s.fp⟩ = ext.map KStep.regs := by
+          ∃ rs, rs.length = k ∧ Walk prog img ⟨g ^ s.pc, g ^ s.fp⟩ rs (ext.map kEntry) := by
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   have halt : ∀ (n : ℕ) (s : St), s.Good → s.mem.Sound → s.pc = C.ops.size - 1 ∧ s.fp = 0 →
-      s.Good ∧ s.mem.Sound ∧ s.mem ≤ s.mem ∧ (∀ outs, KInv C s outs → ∃ outs', KInv C s outs') ∧
-        ∃ k, k ≤ n ∧ s.steps = s.steps + k ∧ ∃ ext : List KStep, s.keccak.toList = s.keccak.toList ++ ext ∧
+      s.Good ∧ s.mem.Sound ∧ s.mem ≤ s.mem ∧ ∃ k, k ≤ n ∧ s.steps = s.steps + k ∧
+        ∃ ext : List (ℕ × ℕ × Vector UInt8 18), s.keccakFree.toList = s.keccakFree.toList ++ ext ∧
         ∀ (M : Mem) {κ : ℕ} (img : MemoryImage κ), s.mem ≤ M → Final M img.read →
-          run prog img k ⟨g ^ s.pc, g ^ s.fp⟩ = some (Registers.final prog) ∧
-            keccakStepsInRun prog img k ⟨g ^ s.pc, g ^ s.fp⟩ = ext.map KStep.regs := by
+          ∃ rs, rs.length = k ∧ Walk prog img ⟨g ^ s.pc, g ^ s.fp⟩ rs (ext.map kEntry) := by
     intro n s hs hS hh
-    refine ⟨hs, hS, Mem.le_refl _, fun outs h ↦ ⟨outs, h⟩, 0, Nat.zero_le _, rfl, [], by simp,
-      fun M κ img _ _ ↦ ⟨?_, rfl⟩⟩
-    rw [run_zero, hh.1, hh.2, hsize, pow_zero]
-    rfl
+    refine ⟨hs, hS, Mem.le_refl _, 0, Nat.zero_le _, rfl, [], by simp,
+      fun M κ img _ _ ↦ ⟨[], rfl, ?_⟩⟩
+    have hf : (⟨g ^ s.pc, g ^ s.fp⟩ : Registers K) = Registers.final prog := by
+      rw [hh.1, hh.2, hsize, pow_zero]; rfl
+    rw [hf]
+    exact .halt
   induction n with
   | zero =>
     intro s sf hs hS hfp hpc e
@@ -147,24 +224,23 @@ theorem loop_spec {prog : LeanIsaProgram} {C : Ctx} (hsize : C.ops.size = 2 ^ pr
       have : 1 ≤ C.ops.size := hsize ▸ Nat.one_le_two_pow
       omega
     have hpc2 : s.pc < 2 ^ prog.logSize := hsize ▸ hpc'
-    have sp := step_spec (ins := prog.instructions ⟨s.pc, hpc2⟩) hs hS hfp hpc' (fun op hop ↦ by
+    have sp := step_spec (ins := prog.instructions ⟨s.pc, hpc2⟩) hs hfp hpc' (fun op hop ↦ by
       obtain ⟨h, rfl⟩ := Array.getElem?_eq_some_iff.mp hop
       exact hdec s.pc hpc2 h) h1
-    obtain ⟨g1, S1, le1, kinv1, k, hkn, hk, ext1, hext1, hrun⟩ :=
+    obtain ⟨g1, S1, le1, k, hkn, hk, ext1, hext1, hwalk⟩ :=
       ih s1 sf sp.good (step_sound hs hS h1) sp.fp sp.pc e
-    have hstep : ∃ ext0 : List KStep, s1.keccak.toList = s.keccak.toList ++ ext0 ∧
-        ext0.map KStep.regs = if (prog.instructions ⟨s.pc, hpc2⟩).opcode = .keccak then
-          [⟨g ^ s.pc, g ^ s.fp⟩] else [] := by
-      have := sp.keccak
-      split_ifs at this ⊢ with hkc
-      · obtain ⟨x, hxp, hxf, hx⟩ := this
-        exact ⟨[x], by rw [hx, Array.toList_push], by simp [KStep.regs, hxp, hxf]⟩
-      · exact ⟨[], by rw [this, List.append_nil], rfl⟩
-    obtain ⟨ext0, hext0, hmap0⟩ := hstep
-    refine ⟨g1, S1, Mem.le_trans sp.le le1, fun outs h ↦ ?_, k + 1, by omega, by rw [hk, sp.steps]; omega,
-      ext0 ++ ext1, by rw [hext1, hext0, List.append_assoc], fun M κ img hM hF ↦ ?_⟩
-    · obtain ⟨outs1, h1'⟩ := sp.kinv outs h
-      exact kinv1 outs1 h1'
+    -- The hinted value the step took, if any.
+    obtain ⟨v, hv0, hv⟩ : ∃ v : Option (Vector UInt8 18),
+        s1.keccakFree.toList = s.keccakFree.toList ++ (v.toList.map fun x ↦ (s.pc, s.fp, x)) ∧
+        ∀ x, s1.keccakFree = s.keccakFree.push (s.pc, s.fp, x) → x ∈ v := by
+      rcases sp.keccakFree with h | ⟨x, h⟩
+      · refine ⟨none, by simp [h], fun x hx ↦ ?_⟩
+        have := congrArg Array.size (h.symm.trans hx)
+        simp at this
+      · refine ⟨some x, by simp [h], fun y hy ↦ ?_⟩
+        have := congrArg (fun a ↦ a.back?) (h.symm.trans hy)
+        simp only [Array.back?_push, Option.some.injEq, Prod.mk.injEq, true_and] at this
+        rw [this]; rfl
     have hne : (⟨g ^ s.pc, g ^ s.fp⟩ : Registers K) ≠ Registers.final prog := by
       intro hr
       simp only [Registers.final, LeanIsaProgram.pcFinal, Registers.mk.injEq] at hr
@@ -174,17 +250,18 @@ theorem loop_spec {prog : LeanIsaProgram} {C : Ctx} (hsize : C.ops.size = 2 ^ pr
           (gpow_lt _ (by rw [← hsize]; omega)) hr.1
       · exact gpow_injOn (gpow_lt _ (lt_trans hfp (by unfold maxCells; norm_num)))
           (gpow_lt 0 (by norm_num)) (hr.2.trans (pow_zero g).symm)
-    have hstp : LeanVM.Semantics.step prog img ⟨g ^ s.pc, g ^ s.fp⟩ =
-        some ⟨g ^ s1.pc, g ^ s1.fp⟩ := by
-      rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute,
-        sp.exec M img.read (Mem.le_trans le1 hM) hF]
-    obtain ⟨hr1, hk1⟩ := hrun M img hM hF
-    refine ⟨?_, ?_⟩
-    · rw [run_succ_of_ne_final hne, hstp]
-      exact hr1
-    · rw [keccakStepsInRun]
-      simp only [show prog.fetch (g ^ s.pc) = some (prog.instructions ⟨s.pc, hpc2⟩) from
-        prog.fetch_gpow ⟨s.pc, hpc2⟩, hstp, hk1, List.map_append, hmap0]
+    refine ⟨g1, S1, Mem.le_trans sp.le le1, k + 1, by omega, by rw [hk, sp.steps]; omega,
+      (v.toList.map fun x ↦ (s.pc, s.fp, x)) ++ ext1, by rw [hext1, hv0, List.append_assoc],
+      fun M κ img hM hF ↦ ?_⟩
+    obtain ⟨rs, hrs, w⟩ := hwalk M img hM hF
+    refine ⟨⟨g ^ s.pc, g ^ s.fp⟩ :: rs, by rw [List.length_cons, hrs], ?_⟩
+    have hmap : ((v.toList.map fun x ↦ (s.pc, s.fp, x)) ++ ext1).map kEntry =
+        v.toList.map (⟨g ^ s.pc, g ^ s.fp⟩, ·) ++ ext1.map kEntry := by
+      rw [List.map_append, List.map_map]; rfl
+    rw [hmap]
+    refine .step v hne (fun free hfree ↦ ?_) w
+    rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute]
+    exact sp.exec M img.read free (Mem.le_trans le1 hM) hF fun x hx ↦ hfree x (hv x hx)
 
 theorem ctx_of_spec {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (h : Ctx.of prog adv = .ok C) :
     C.ops.size = 2 ^ prog.logSize ∧ ∀ (i : ℕ) (hi : i < 2 ^ prog.logSize) (hi' : i < C.ops.size),
@@ -242,41 +319,11 @@ theorem final_image {m : Mem} (hwf : m.WF) (h2 : 2 ≤ m.used) (hu : m.used ≤ 
     (by change Nat.log2 m.used.nextPowerOfTwo < 64; omega) m.image.snd
     ⟨c, lt_of_lt_of_le hc hcov⟩, hlinks⟩
 
-theorem keccakStepsInRun_length {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) :
-    ∀ (n : ℕ) (r : Registers K), (keccakStepsInRun prog img n r).length ≤ n
-  | 0, _ => by simp [keccakStepsInRun]
-  | n + 1, r => by
-    rw [keccakStepsInRun]
-    split
-    · have := keccakStepsInRun_length prog img n ‹_›
-      split_ifs <;> simp only [List.length_append, List.length_cons, List.length_nil] <;> omega
-    · simp
-
-theorem toList_map_regs (ks : Array KStep) :
-    ks.toList.map KStep.regs = (List.range ks.size).map (kRegs ks) :=
-  List.ext_getElem (by simp) fun i h1 _ ↦ by
-    simp only [List.length_map, Array.length_toList] at h1
-    simp [kRegs, KStep.regs, h1]
-
-/-- A sound memory over at least two cells, its tokens filled: an extension, final on its own
-image, of the same `used`. -/
-theorem fill_final {m : Mem} (hS : m.Sound) (h2 : 2 ≤ m.used) (value : ℕ → E) :
-    m ≤ m.fillTokens value ∧
-      Final (m.fillTokens value) (MemoryImage.read (m.fillTokens value).image.snd) ∧
-      (m.fillTokens value).used = m.used := by
-  have hused : (m.fillTokens value).used = m.used := by rw [fillTokens_eq]
-  refine ⟨fill_le hS.toCore _, final_image (fill_wf hS.wf _) (hused ▸ h2) (hused ▸ hS.used)
-    fun p hp ↦ ?_, hused⟩
-  rw [fillTokens_eq] at hp
-  obtain ⟨k, h1, h2⟩ := (hS.links p hp).2
-  unfold Mem.peek
-  rw [fill_get_cls _ h1 h2]
-
 /-- **The executor is sound**, on its tabulated program: an execution it returns is a valid
-execution of the program on the public input, its table holding exactly the run's `KECCAK` steps. -/
+execution of the program on the public input, no registers holding two hinted values. -/
 theorem executeIn_spec {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {C : Ctx}
     {t : Execution prog} (hC : Ctx.of prog adv = .ok C) (h : executeIn C prog input adv = .ok t) :
-    ValidExecution prog input t ∧ t.KeccakRowsExact := by
+    ValidExecution prog input t ∧ (t.keccakFree.map (·.1)).Nodup := by
   obtain ⟨hsize, hdec⟩ := ctx_of_spec hC
   unfold executeIn at h
   split_ifs at h with hmf
@@ -286,48 +333,45 @@ theorem executeIn_spec {prog : LeanIsaProgram} {input : PublicInput} {adv : Advi
   simp only [pure_ok] at h; subst h
   rw [mapError_ok, exbind_ok] at hmem
   obtain ⟨m1, hm1, hmem⟩ := hmem
-  have hA0 : Agree ⟨#[], #[], #[], #[], max adv.mainFrame 2, #[]⟩ (fun _ ↦ 0) :=
+  have hA0 : Agree ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ (fun _ ↦ 0) :=
     ⟨⟨⟨fun c k h ↦ by simp [Mem.cellOf] at h, fun c h ↦ by simp [Mem.cellOf] at h⟩,
       fun c v h ↦ by simp [Mem.get] at h, fun c d k h ↦ by simp [Mem.cellOf] at h,
-      fun c k h ↦ by simp [Mem.cellOf] at h, rfl, rfl, fun k t h ↦ by simp at h,
+      fun c k h ↦ by simp [Mem.cellOf] at h, rfl,
       show max adv.mainFrame 2 ≤ maxCells by unfold maxCells at hmf ⊢; omega⟩,
       fun p hp ↦ by simp at hp⟩
   have hS1 := hA0.self.put (by unfold maxCells; norm_num) hm1
   have hS2 := hS1.put (by unfold maxCells; norm_num) hmem
   obtain ⟨le1, -, g1⟩ := Mem.put_ok hA0.wf hm1
   obtain ⟨le2, -, g2⟩ := Mem.put_ok hS1.wf hmem
-  obtain ⟨gs, hSf, les, hkinv, k, hkn, hk, ext, hext, hrun⟩ := loop_spec hsize hdec maxSteps _ s
+  obtain ⟨gs, hSf, les, k, hkn, hk, ext, hext, hwalk⟩ := loop_spec hsize hdec maxSteps _ s
     ⟨hS2.wf, Dlog.ok_empty.grow _⟩ hS2 (by unfold maxCells; norm_num) (Nat.zero_le _) hloop
-  obtain ⟨outs, hinv⟩ := hkinv (fun _ ↦ zeroState) (KInv.empty C _ rfl rfl _)
-  simp only [List.nil_append] at hext
-  set Mf := s.mem.fillTokens fun w ↦
-    ofK (g ^ ((positionsOf s.keccak.size (keccakOrder s.keccak)).getD w 0 + 1)) with hMf
-  have hu2' : 2 ≤ s.mem.used :=
+  have hu2 : 2 ≤ s.mem.used :=
     le_trans (le_max_right _ _) (le_trans le1.used (le_trans le2.used les.used))
-  obtain ⟨hlf, hF, hused⟩ := fill_final hSf hu2' fun w ↦
-    ofK (g ^ ((positionsOf s.keccak.size (keccakOrder s.keccak)).getD w 0 + 1))
-  have hu2 : 2 ≤ Mf.used := hused ▸ hu2'
-  obtain ⟨-, -, hκ1, hκ28⟩ := image_log hu2 (hused ▸ hSf.used)
-  obtain ⟨hr, hks⟩ := hrun Mf _ hlf hF
+  obtain ⟨-, -, hκ1, hκ28⟩ := image_log hu2 hSf.used
+  have hF := final_image gs.wf hu2 hSf.used fun p hp ↦ (hSf.links p hp).1
+  obtain ⟨rs, hrs, w⟩ := hwalk s.mem s.mem.image.snd (Mem.le_refl _) hF
+  simp only [List.nil_append] at hext
+  have hL : (s.keccakFree.toList.map fun (pc, fp, v) ↦ ((⟨g ^ pc, g ^ fp⟩ : Registers K), v)) =
+      ext.map kEntry := by
+    rw [hext]; rfl
+  have hn : ((ext.map kEntry).map (·.1)).Nodup := w.keys.nodup w.nodup
   have hinit : (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ := by rw [pow_zero]; rfl
   rw [Nat.zero_add] at hk
-  have hperm : (keccakStepsInRun prog Mf.image.snd s.steps Registers.initial).Perm
-      (((keccakOrder s.keccak).map (kRow s.keccak)).map (·.1)) := by
-    rw [List.map_map, show (Prod.fst ∘ kRow s.keccak) = kRegs s.keccak from rfl, hinit, hk, hks,
-      ← hext, toList_map_regs]
-    exact ((keccakOrder_perm hinv.chain).symm.map _)
-  have hlen : ((keccakOrder s.keccak).map (kRow s.keccak)).length ≤ 2 ^ 30 := by
-    have hl := hperm.length_eq
-    rw [List.length_map] at hl
-    rw [← hl]
-    exact le_trans (keccakStepsInRun_length _ _ _ _)
-      (le_trans (hk ▸ hkn) (by unfold maxSteps; norm_num))
-  refine ⟨⟨⟨hκ1, le_trans hκ28 (by decide), ?_, ?_⟩, ?_, ⟨[], by rw [List.append_nil]; exact hperm⟩,
-    hlen, keccakRows_hold hsize hdec hinv hSf hF⟩, hperm⟩
-  · exact hF.get (Mem.le_trans le2 (Mem.le_trans les hlf)) g1
-  · exact hF.get (Mem.le_trans les hlf) g2
-  · rw [hinit, hk]
-    exact hr
+  refine ⟨⟨⟨hκ1, le_trans hκ28 (by decide), ?_, ?_⟩, ?_, ?_⟩, ?_⟩
+  · exact hF.get (Mem.le_trans le2 les) g1
+  · exact hF.get les g2
+  · show LeanVM.Semantics.run prog _ (Execution.keccakFreeAt ⟨_, _, _, _⟩) s.steps _ = _
+    rw [hinit, hk, ← hrs]
+    exact w.run _ fun x hx ↦ Execution.keccakFreeAt_of_nodup (prog := prog) ⟨_, s.mem.image.snd, s.steps, _⟩
+      (hL ▸ hn) (hL ▸ hx)
+  · show (s.keccakFree.toList.map _).length ≤ 2 ^ 30
+    rw [hL]
+    have := w.keys.length_le
+    rw [List.length_map] at this
+    rw [List.length_map] at this ⊢
+    exact le_trans this (by rw [hrs]; exact le_trans hkn (by unfold maxSteps; norm_num))
+  · show (List.map _ (s.keccakFree.toList.map _)).Nodup
+    rw [hL]; exact hn
 
 /-- **The executor is sound**: an execution it returns is a valid execution of the program on the
 public input, for every program, hint list and stream. -/
@@ -337,12 +381,13 @@ theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advic
   obtain ⟨C, hC, h⟩ := h
   exact (executeIn_spec hC h).1
 
-/-- The executor's `KECCAK` table holds exactly the run's `KECCAK` steps. -/
-theorem execute_exact {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice}
-    {t : Execution prog} (h : execute prog input adv = .ok t) : t.KeccakRowsExact := by
+/-- The executor's execution takes each of its hinted values at its registers' first entry. -/
+theorem execute_keccakFreeAt {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice}
+    {t : Execution prog} (h : execute prog input adv = .ok t) :
+    ∀ x ∈ t.keccakFree, t.keccakFreeAt x.1 = x.2 := by
   simp only [execute, bind_ok] at h
   obtain ⟨C, hC, h⟩ := h
-  exact (executeIn_spec hC h).2
+  exact fun x hx ↦ t.keccakFreeAt_of_nodup (executeIn_spec hC h).2 hx
 
 end
 

@@ -81,7 +81,7 @@ pub enum Expr {
     /// `lo..hi`, expanded once the bounds are compile-time integers. Only a `keccak_cells`
     /// argument.
     ListComp(Arc<Expr>, String, Arc<Expr>, Arc<Expr>),
-    /// `"name"`: a hint stream's name, only the value of a `free=` keyword.
+    /// `"name"`: a string literal as a keyword's value, which no keyword takes: lowering refuses it.
     Str(String),
 }
 

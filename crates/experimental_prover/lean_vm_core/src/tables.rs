@@ -270,18 +270,19 @@ pub fn tables() -> [&'static dyn Table; N_TABLES] {
 /// Each table's least log height: 0, but the Keccak reduction's block of steps for `KECCAK`.
 pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, crate::keccak::MIN_STEPS.ilog2() as usize];
 
-/// Per message cell a `KECCAK` reads, its operand (an index into [`KeccakOp`]'s offsets) and the step past it.
-const KECCAK_CELLS: [(usize, u32); isa::RATE_CELLS] =
-    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0)];
-/// The offsets operand of the capacity run and of the output run.
-const OPERAND_CAP: usize = 8;
+/// Per cell a `KECCAK` reads, the nine message cells then the four capacity cells, its operand (an index into
+/// [`KeccakOp`]'s offsets) and the step past it.
+#[rustfmt::skip]
+const KECCAK_CELLS: [(usize, u32); isa::STATE_CELLS] =
+    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0), (8, 0), (8, 1), (8, 2), (8, 3)];
+/// The offset operands of the output run and of the split cell's low part.
 const OPERAND_OUT: usize = 9;
+const OPERAND_LO: usize = 10;
 
-/// A `KECCAK`'s operands: its ten offsets (the six `m`, `run`, `b8`, `cap`, `out`), its immediate and its flags.
+/// A `KECCAK`'s operands: its eleven offsets (the six `m`, `run`, `b8`, `cap`, `out`, `lo`) and its flags.
 #[derive(Clone, Copy)]
 pub(crate) struct KeccakOp {
-    pub(crate) offsets: [u32; 10],
-    pub(crate) imm: u64,
+    pub(crate) offsets: [u32; 11],
     pub(crate) flags: isa::KeccakFlags,
 }
 
@@ -294,11 +295,10 @@ impl KeccakOp {
                 b8,
                 cap,
                 out,
-                imm,
+                lo,
                 flags,
             } => Self {
-                offsets: [m[0], m[1], m[2], m[3], m[4], m[5], run, b8, cap, out],
-                imm,
+                offsets: [m[0], m[1], m[2], m[3], m[4], m[5], run, b8, cap, out, lo],
                 flags,
             },
             op => unreachable!("not a KECCAK: {op:?}"),
@@ -310,12 +310,12 @@ impl KeccakOp {
         (self.offsets[operand], step)
     }
 
-    pub(crate) fn cap(&self) -> u32 {
-        self.offsets[OPERAND_CAP]
-    }
-
     pub(crate) fn out(&self) -> u32 {
         self.offsets[OPERAND_OUT]
+    }
+
+    pub(crate) fn lo(&self) -> u32 {
+        self.offsets[OPERAND_LO]
     }
 }
 
@@ -595,10 +595,10 @@ pub(crate) mod keccakt {
     pub const PC: usize = 0;
     pub const FP: usize = 1;
     pub const FLAG_WORD: usize = 2; // the flags, one word
-    pub const FILL1: usize = 3;
-    pub const O_M0: usize = 4; // the g-powers of the ten offset operands, as `KeccakOp` orders them
-    pub const IMM: usize = O_M0 + 10; // the immediate added to message cell 2's high limb
-    pub const FILL0: usize = IMM + 1; // the read limb that holds no lane, and a stream write's fill
+    pub const FILL1: usize = 3; // a placed write's partial limbs' other bytes
+    pub const O_M0: usize = 4; // the g-powers of the eleven offset operands, as `KeccakOp` orders them
+    pub const FILL: usize = O_M0 + 11; // the read limb that holds no lane
+    pub const FILL0: usize = FILL + 1; // a placed write's untouched limb
     pub const V_IN: usize = FILL0 + 1; // the 25 input lanes, in lane order …
     pub const V_OUT: usize = V_IN + STATE_LANES; // … the output words
     pub const V_INW: usize = V_OUT + OUTPUT_WORDS; // the input words: the flags, then words of the input and fill1
@@ -608,8 +608,13 @@ pub(crate) mod keccakt {
 }
 // The KECCAK columns where the verifier expects them.
 const _: () = {
-    use verifier::layout::{KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_IN, KECCAK_INW, KECCAK_OUT};
+    use verifier::layout::{
+        KECCAK_CNT, KECCAK_FILL_COL, KECCAK_FILL0_COL, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_IN, KECCAK_INW,
+        KECCAK_OUT,
+    };
     assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
+    assert!(keccakt::FILL == KECCAK_FILL_COL && keccakt::FILL0 == KECCAK_FILL0_COL);
+    assert!(keccakt::FILL1 == KECCAK_FILL1_COL);
     assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
 };
 
@@ -643,12 +648,11 @@ impl Table for KeccakTable {
                 let mut v = [F64::ZERO; N];
                 v[PC] = ctx.g_at(r.pc);
                 v[FP] = ctx.g_at(r.fp);
-                v[O_M0..IMM].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
+                v[O_M0..FILL].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
                 v[FLAG_WORD] = F64(word);
-                v[IMM] = F64(k.imm);
-                v[FILL0] = F64(r.fill[0]);
-                v[FILL1] = F64(r.fill[1]);
-                v[V_INW..R0].copy_from_slice(&verifier::keccak::input_words(&lanes, word, r.fill[1]).map(F64));
+                let [fill, fill0, fill1] = r.fill;
+                (v[FILL], v[FILL0], v[FILL1]) = (F64(fill), F64(fill0), F64(fill1));
+                v[V_INW..R0].copy_from_slice(&verifier::keccak::input_words(&lanes, word, fill1).map(F64));
                 primitives::hash::keccak_f(&mut lanes);
                 v[V_OUT..V_INW].copy_from_slice(&verifier::keccak::output_words(&lanes).map(F64));
                 v[R0..RBC].copy_from_slice(&r.r.map(|c| ctx.g_at(c)));

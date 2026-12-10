@@ -57,8 +57,8 @@ def busEntryFast : LeanIsaInstruction → Vector K 13
       #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
         0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .keccak om orun ob8 otok oout imm flags =>
-      #v[Opcode.keccak.busCode, om[0], om[1], om[2], om[3], om[4], om[5], orun, ob8, otok, oout,
+  | .keccak om orun ob8 ocap oout imm flags =>
+      #v[Opcode.keccak.busCode, om[0], om[1], om[2], om[3], om[4], om[5], orun, ob8, ocap, oout,
         keccakFlagWord flags, imm]
 
 /-- `busEntry` compiles as `busEntryFast`. -/

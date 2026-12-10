@@ -216,8 +216,7 @@ pub(super) fn run(
         let j = (n - 3) as u64;
         let reserved = u64::from(pred.at2.fp) + (j + 1) * u64::from(pred.stride) <= u64::from(nf0);
         let reach = u64::from(pred.at2.next_free) + j * u64::from(pred.dnf);
-        // A value hinted before the loop for a `KECCAK` after it: no segment would hold it.
-        if segments < 2 || run.free_value.is_some() || !reserved || pred.dnf != heap0 || reach >= u64::from(MAX_CELLS) {
+        if segments < 2 || !reserved || pred.dnf != heap0 || reach >= u64::from(MAX_CELLS) {
             continue;
         }
         let bounds: Vec<usize> = (0..=segments).map(|c| 2 + c * (n - 3) / segments).collect();
@@ -323,15 +322,7 @@ fn dispatch(
             let mut r = Run::new(pred.pc, start.fp, start.next_free, streams, run.bytecode_count.len());
             let mut lanes = Vec::new();
             let walked = walk(plan, &mut seg, &mut r, &mut |l: &Lanes| lanes.push(*l), pred.stop(b));
-            // A hinted value a segment but the last leaves pending sends the run back to a serial one.
-            let held = c + 1 < segments && r.free_value.is_some();
-            if held {
-                tracing::debug!(
-                    segment = c,
-                    "a KECCAK hinted value crosses the segment's bounds: the run goes serial"
-                );
-            }
-            (matches!(walked, Ok(true)) && !seg.abandoned && !held).then_some((r, seg, lanes))
+            (matches!(walked, Ok(true)) && !seg.abandoned).then_some((r, seg, lanes))
         })
     });
     let merged = crate::stage!("Merge segments", || {
@@ -421,7 +412,7 @@ fn merge(
         }
     }
     m.counts = m.counts.max(seg.counts);
-    (run.fp, run.next_free, run.free_value) = (end.fp, end.next_free, r.free_value);
+    (run.fp, run.next_free) = (end.fp, end.next_free);
     for (s, &next) in run.streams.iter_mut().zip(&end.cursors) {
         s.next = next;
     }
@@ -667,10 +658,6 @@ impl Machine for Segment<'_> {
             self.link(a2, a3);
             Ok(())
         }
-    }
-    #[inline(always)]
-    fn skip(&mut self) {
-        self.nbump += 1;
     }
     #[inline(always)]
     fn row(&mut self, table: Table, row: usize) {

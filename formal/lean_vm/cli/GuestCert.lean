@@ -548,9 +548,11 @@ def copyPred (d x : ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := d
     unify [(d, b), (x, a)]
   | _ => return none
 
-/-- Place an open copy destination at its default cell. -/
+/-- Place an open copy destination at its copy instruction's destination (`copyAt`), else at its default cell: a
+`match`'s result copied into its join cell in every arm, then asserted, sits in the join cell, not in the last arm's
+source. -/
 def settle (v : ℕ) : WM Unit :=
-  modify fun st => if st.loc.contains v then st else match defaultIn st 64 v with
+  modify fun st => if st.loc.contains v then st else match (st.copyAt.get? v).orElse fun _ => defaultIn st 64 v with
     | some c => { st with loc := st.loc.insert v c }
     | none => st
 
@@ -1182,8 +1184,7 @@ memory bounds they take from named obligations. `verify_tables` dispatches on `g
 `lean_ethereum.py`; the logs `t ≥ 1` it range checks itself),
 `log2_ceil_in_the_exponent`'s returned power (cell 4); `claim_list_tail`, `claim_list_chain` and
 `child_claim_list_any`/`child_claim_list_mono` on `list_split`'s `rest` (its cell 5, below
-`CLAIM_GROUP = 17`; their arguments 2, 4 and 6); `sp_layer` on its window byte `win` (argument 5, cell 7, below
-`256`, which its caller range checks);
+`CLAIM_GROUP = 17`; their arguments 2, 4 and 6);
 `check_opening_terminal` on `kb[i] = kappa_base[g^i]` (argument 8, cell 10) and on `kb[0]·g^19`,
 `kb[7]·g^6`, which `verify_sub` knows from an obligation: `kb[0] = g^0`, `kb[1..6] < g^31`,
 `kb[7] < g^25` (`lean_ethereum.py`); `gkr_layers` on `rem_g` (argument 4, cell 6, below the four
@@ -1199,7 +1200,6 @@ def bounds (name : String) :
   else if isSrc "child_claim_list_any" || isSrc "child_claim_list_mono" then ([(8, 17)], [], [], [])
   else if isSrc "claim_list_tail" then ([(4, 17)], [], [], [])
   else if isSrc "claim_list_chain" then ([(6, 17)], [], [], [])
-  else if name == "sp_layer" then ([(7, 256)], [], [], [])
   else if name == "verify_tables" then ([(7, 34)], [], [(8, 0, 34)], [])
   else if name.startsWith "log2_ceil_in_the_exponent__L" && name.endsWith "_L34" then
     ([], [(4, 34)], [], [])

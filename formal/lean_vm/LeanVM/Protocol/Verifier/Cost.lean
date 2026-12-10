@@ -34,12 +34,12 @@ memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, 
 * the stack's root (`commitStack`): one commitment, `2`, and its out-of-domain sample
   (`readOod`): a proof of work, at most `30` challenges and a read;
 * the bus (`verifyBusBalance`): the proof of work, the `16` slot weights and `β`, the GKR walk over
-  the push side's depth, at most `36` (`3 + 38` blocks of at most `2^30` rows), `gkrCost 36 0 =
+  the push side's depth, at most `36` (`3 + 51` blocks of at most `2^30` rows), `gkrCost 36 0 =
   gkrBound`, the framework's reads and the bytecode's sumcheck;
 * the table sumcheck (`tablePhase`): a proof of work and `ξ`, at most `30` rounds, the tables'
   columns read once;
 * the public input: one challenge (the prover sends nothing);
-* `KECCAK`'s shift sumcheck (`verifyShift`) over at most `30` rows' variables, `shiftCost 30`, and
+* `KECCAK`'s claims' batch (`keccakClaims`), `keccakWordBits` challenges, and
   its reduction (`verifyKeccak`) at a point of at most `27` coordinates on a table of at most `2^30`
   rows, `keccakCost 27 30`;
 * ring switching: a proof of work and `16` challenges;
@@ -172,11 +172,6 @@ def keccakCost (L N : ℕ) : ℕ :=
   5 + 4 * keccakSegmentBits + 1 + keccakDepth * keccakLayerCost L + 5 + 4 +
     (N + qkeccakSlotBits) * roundCost 3 + kBits
 
-/-- The cost of the shift sumcheck over `L` rows' variables: the batching challenges, the rounds,
-and the input words' value. -/
-def shiftCost (L : ℕ) : ℕ :=
-  4 * shiftWordBits + L * roundCost 3 + 1
-
 /-- The cost of the stack's out-of-domain sample: a proof of work, at most `30` challenges and a
 read. -/
 def oodCost : ℕ := 5 + 4 * Whir.maxLogStack + 1
@@ -186,7 +181,7 @@ def ringCost : ℕ := 5 + 4 * (2 * ringMapWidth)
 
 /-- **The cost of the leanVM verifier program**, phase by phase, in quarters of a query. -/
 def leanVmCost : ℕ :=
-  8 + 2 + oodCost + busCost + tableCost + 4 + shiftCost 30 + keccakCost 27 30 + ringCost +
+  8 + 2 + oodCost + busCost + tableCost + 4 + 4 * keccakWordBits + keccakCost 27 30 + ringCost +
     (4 + whirBound)
 
 /-! ## Sumcheck rounds -/
@@ -377,9 +372,9 @@ theorem busBlocks_push_logRows (hs rows : List ℕ) :
   obtain ⟨⟨t, h, n⟩, hmem, c, -, rfl⟩ := hb
   exact (List.of_mem_zip (List.of_mem_zip hmem).2).1
 
-/-- The tables flush `38` pushes. -/
+/-- The tables flush `51` pushes. -/
 theorem busBlocks_push_length (hs rows : List ℕ) (h : hs.length = 6) (hr : rows.length = 6) :
-    (busBlocks hs rows).1.length = 38 := by
+    (busBlocks hs rows).1.length = 51 := by
   match hs, rows, h, hr with
   | [_, _, _, _, _, _], [_, _, _, _, _, _], _, _ => rfl
 
@@ -493,16 +488,6 @@ theorem costs_mapM {γ β : Type} (f : γ → VerifierProgram β)
           simp [hr])
     exact h.mono (by simp; omega) fun _ h ↦ h
 
-/-- A table's evaluations: a read per sent column, one value per column. -/
-theorem costs_readTableEvaluations (table : Table) (point : List E) :
-    VerifierProgram.Costs height (readTableEvaluations table point) table.width
-      fun r ↦ r.length = table.width := by
-  unfold readTableEvaluations
-  refine (costs_mapM _ (fun l ↦ ?_) _).mono (by simp) fun _ h ↦ by simpa using h
-  split
-  · exact VerifierProgram.Costs.readE
-  · exact (VerifierProgram.Costs.pure0 _).mono (Nat.zero_le 1) fun _ h ↦ h
-
 /-- The tables' row evaluations: each table's columns read once; the claims at points of at most
 the rows' heights. -/
 theorem costs_tableTerms (constraintPowers formPowers point : List E) :
@@ -514,7 +499,7 @@ theorem costs_tableTerms (constraintPowers formPowers point : List E) :
   | [], _, _, claims, hc, _ => hc
   | (table, h, forms, weight) :: rest, cursor, final, claims, hc, hh => by
     have h0 : h ≤ 30 := hh _ List.mem_cons_self
-    refine VerifierProgram.Costs.seq (costs_readTableEvaluations table _) (fun evals _ ↦
+    refine VerifierProgram.Costs.seq (VerifierProgram.Costs.readN table.width) (fun evals _ ↦
       (costs_tableTerms constraintPowers formPowers point rest _ _ _ ?_
         fun r hr ↦ hh r (List.mem_cons_of_mem _ hr)).mono ?_ fun _ h ↦ h) ?_
     · intro c hc' hcol
@@ -718,31 +703,25 @@ theorem headD_filter_short : ∀ (l : List ColumnClaim), ClaimsShort l →
     · simp only [List.filter_cons, hc, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact headD_filter_short l fun c' hc' ↦ h c' (List.mem_cons_of_mem _ hc')
 
-/-- **The shift sumcheck** over a point of at most `30` coordinates: it returns a point of as
-many. -/
-theorem costs_verifyShift (tau out input prev : List E) (ht : tau.length ≤ 30) :
-    VerifierProgram.Costs height (verifyShift tau out input prev) (shiftCost 30)
-      fun r ↦ r.1.length ≤ 30 := by
-  have hr3 : roundCost 3 = 11 := rfl
-  unfold verifyShift
-  refine VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun _ _ ↦
-    VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r hr ↦
-      VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦ ?_) ?_) ?_) ?_
-  · exact (show r.1.length ≤ 30 by rw [hr, List.length_replicate]; exact ht)
-  all_goals simp only [shiftCost, List.length_replicate, hr3, shiftWordBits]
-  all_goals have := Nat.mul_le_mul_right 11 ht
-  all_goals omega
+/-- **The batch of the `KECCAK` table's claims**: its challenges. -/
+theorem costs_keccakClaims (out input : List E) :
+    VerifierProgram.Costs height (keccakClaims out input) (4 * keccakWordBits) fun _ ↦ True := by
+  unfold keccakClaims
+  exact VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _)
+    (fun _ _ ↦ (VerifierProgram.Costs.pure0 _).mono (Nat.zero_le _) fun _ _ ↦ trivial)
+    (by simp)
 
 /-- **The Keccak phase**, its claims at points of at most `30` coordinates: the claims' check,
-the shift sumcheck and the reduction. -/
+their batch and the reduction at their point. -/
 theorem costs_keccakPhase (layout : Layout) (claims : List ColumnClaim)
     (hc : ClaimsShort claims) (hτ : layout.tableLogHeights.getD opKeccak 0 ≤ 30) :
     VerifierProgram.Costs height (keccakPhaseClaims layout claims)
-      (shiftCost 30 + keccakCost 27 30) fun _ ↦ True := by
+      (4 * keccakWordBits + keccakCost 27 30) fun _ ↦ True := by
   unfold keccakPhaseClaims
   exact VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
-    VerifierProgram.Costs.seq (costs_verifyShift _ _ _ _ (headD_filter_short claims hc))
-      (fun s hs ↦ VerifierProgram.Costs.seq (costs_verifyKeccak _ _ _ _ hs hτ)
+    VerifierProgram.Costs.seq (costs_keccakClaims _ _)
+      (fun _ _ ↦ VerifierProgram.Costs.seq
+        (costs_verifyKeccak _ _ _ _ (headD_filter_short claims hc) hτ)
         (fun _ _ ↦ trivial) (by omega)) (by omega)) (by omega)
 
 /-- **Ring switching**: a proof of work and sixteen challenges, for any claim. -/
@@ -1058,9 +1037,9 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 13866 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = 13780 := by decide +kernel
 
-/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13866` queries** to the random
+/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13780` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
 theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :

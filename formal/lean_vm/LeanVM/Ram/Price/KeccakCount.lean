@@ -9,7 +9,7 @@ import Mathlib.Data.Nat.Notation
 
 Reading a `KECCAK` instruction costs more than its numbers (its flag word is decoded), so a
 program's read is priced by its numbers and its `KECCAK` instructions (`keccakCount`). A `KECCAK`
-is `13` numbers (`thirteen_mul_keccakCount_le`), and the deployed guest has at most `2^17` of them
+is `13` numbers (`thirteen_mul_keccakCount_le`), and the deployed guest has at most `140000` of them
 (`keccakCount_guest_le`, the kernel counting the statement's blocks).
 -/
 
@@ -125,11 +125,11 @@ theorem blocksA_eq : ∀ (bs : List (List LeanIsaInstruction)) (acc : ℕ),
     show seqN (countA b acc) (blocksA bs) = _
     rw [seqN_eq, blocksA_eq bs, countA_eq, List.flatten_cons, keccakCount_append, Nat.add_assoc]
 
-/-- **The deployed guest's `KECCAK` instructions**: at most `2^17`. -/
+/-- **The deployed guest's `KECCAK` instructions**: at most `140000`. -/
 theorem keccakCount_guest_le :
-    keccakCount (List.ofFn Guest.guestProgram.instructions) ≤ 2 ^ 17 := by
+    keccakCount (List.ofFn Guest.guestProgram.instructions) ≤ 140000 := by
   -- The kernel's walk of one `2048`-instruction block nests past the default depth (`512`).
-  have h : blocksA Guest.Data.blocks 0 ≤ 2 ^ 17 := by
+  have h : blocksA Guest.Data.blocks 0 ≤ 140000 := by
     set_option maxRecDepth 1024 in decide +kernel
   rw [blocksA_eq, Nat.zero_add] at h
   refine Nat.le_trans ?_ h

@@ -447,30 +447,13 @@ theorem moves_readSizes_le {g : ℕ → Prop} (bytecode : List K) :
     (fun _ hx ↦ ⟨(sizesOf_spec hx).stack_ge, (sizesOf_spec hx).stack_le, _, _, (sizesOf_spec hx).layout⟩)
     (fun _ h ↦ h)
 
-theorem moves_mapM {β : Type} (f : β → VerifierProgram E)
-    (hf : ∀ a, Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (f a)) :
-    ∀ l : List β, Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (l.mapM f)
-  | [] => by rw [List.mapM_nil]; exact Moves.pure trivial
-  | a :: l => by
-    rw [List.mapM_cons]
-    exact Moves.seq' (hf a) fun _ _ ↦ Moves.seq' (moves_mapM f hf l) fun _ _ ↦ Moves.pure trivial
-
-/-- A table's evaluations: reads, and the index the verifier evaluates. -/
-theorem moves_readTableEvaluations (table : Table) (point : List E) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (readTableEvaluations table point) := by
-  unfold readTableEvaluations
-  refine moves_mapM _ (fun l ↦ ?_) _
-  split
-  · exact Moves.readE
-  · exact Moves.pure trivial
-
 theorem moves_tableTerms_le (constraintPowers formPowers point : List E) :
     ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E),
       Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False)
         (tableTerms constraintPowers formPowers point rows cursor final)
   | [], _, _ => Moves.pure trivial
   | (table, height, forms, weight) :: rest, cursor, final =>
-    Moves.seq' (moves_readTableEvaluations _ _) fun _ _ ↦
+    Moves.seq' (Moves.readN _) fun _ _ ↦
       Moves.seq' (moves_tableTerms_le constraintPowers formPowers point rest _ _) fun r _ ↦ by
         obtain ⟨final, rows⟩ := r
         exact Moves.pure trivial
@@ -548,23 +531,19 @@ theorem moves_verifyKeccak_le (hB : grindCap ≤ B) (logSteps : ℕ) (inst : Lis
   exact Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
     Moves.pure trivial
 
-/-- **The shift sumcheck**: a batching sample, a sumcheck of degree `2` (no grind), and the input
-words' value. -/
-theorem moves_verifyShift_le (hB : grindCap ≤ B) (tau out input prev : List E) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyShift tau out input prev) := by
-  unfold verifyShift
-  refine Moves.seq' (Moves.sampleN _) fun _ _ ↦ ?_
-  refine Moves.seq' (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num)) _ _) fun r _ ↦ ?_
-  obtain ⟨point, value⟩ := r
-  exact Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
+/-- **The batch of the `KECCAK` table's claims**: its samples. -/
+theorem moves_keccakClaims {g : ℕ → Prop} (out input : List E) :
+    Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakClaims out input) := by
+  unfold keccakClaims
+  exact Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.pure trivial
 
 theorem moves_keccakPhase_le (hB : grindCap ≤ B) (layout : Layout)
     (evaluations : List (List E × List E)) :
     Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase layout evaluations) := by
   unfold keccakPhase
   split
-  refine Moves.seq' (moves_verifyShift_le hB _ _ _ _) fun r _ ↦ ?_
-  obtain ⟨inst, output, inputs⟩ := r
+  refine Moves.seq' (moves_keccakClaims _ _) fun r _ ↦ ?_
+  obtain ⟨output, inputs⟩ := r
   exact moves_verifyKeccak_le hB _ _ _ _
 
 theorem moves_ringSwitch_le (hB : grindCap ≤ B) (point s : List E) :

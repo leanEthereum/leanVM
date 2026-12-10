@@ -16,10 +16,8 @@ import LeanVM.Prover.Advice
 * `public_input.bin`: the public input's 32 bytes;
 * `memory.bin`: the execution's memory, 16 bytes per cell;
 * `trace.txt`: `<log2 cells> <steps> <rate>`;
-* `keccak_rows.txt`: the `KECCAK` table's rows in order (`Execution.keccakRows`' registers), a
-  `<pc> <fp>` line per row, as indices;
 * `advice.txt`: the advice (`CompiledProgram::export_hints`), which the statement's executor runs
-  on for each row's hinted value (the Rust exports none), its rows checked to be the file's;
+  on for the `KECCAK` steps' hinted values (`Execution.keccakFree`; the Rust exports none);
 
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),
 compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), at
@@ -53,18 +51,13 @@ def main (args : List String) : IO UInt32 := do
     let nums := (((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ")).filterMap String.toNat?
     let [κ, steps, ρ] := nums | do IO.eprintln "bad trace.txt"; return 2
     unless mem.size = 2 ^ κ do IO.eprintln "the memory is not 2^κ cells"; return 2
-    let regs ← match LeanVM.Cli.keccakRowsOf (← IO.FS.readFile (dir ++ "/keccak_rows.txt")) with
-      | .ok rows => pure rows
-      | .error e => do IO.eprintln e; return 2
     let adv ← match LeanVM.Prover.parseAdvice (← IO.FS.readFile (dir ++ "/advice.txt")) with
       | .ok adv => pure adv
       | .error e => do IO.eprintln e; return 2
-    let rows ← match LeanVM.Cli.executeWith (LeanVM.Cli.opsOf prog) prog input adv with
-      | .ok e =>
-        if e.keccakRows.map (·.1) == regs then pure e.keccakRows
-        else do IO.eprintln s!"{dir}: the executor's KECCAK rows are not keccak_rows.txt's"; return 1
+    let free ← match LeanVM.Cli.executeWith (LeanVM.Cli.opsOf prog) prog input adv with
+      | .ok e => pure e.keccakFree
       | .error (pc, _) => do IO.eprintln s!"{dir}: the executor fails at pc {pc}"; return 1
-    let t : Execution prog := ⟨κ, fun i ↦ mem.getD i.val 0, steps, rows⟩
+    let t : Execution prog := ⟨κ, fun i ↦ mem.getD i.val 0, steps, free⟩
     let start ← IO.monoMsNow
     let some proof := LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel
       | do

@@ -29,7 +29,7 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- The streams of the `KECCAK` hinted values, each entry two words (`honestPushes_free`). -/
-def freeStreams : List String := ["wots_chain", "lx_sib", "lx_rand", "sp_fors", "sp_sib", "sp_ctr"]
+def freeStreams : List String := ["wots_chain", "lx_sib", "lx_rand", "sp_rand", "sp_fors", "sp_sib", "sp_ctr"]
 
 /-- What the hint track reads of an advice hint's constants: a heap witness run's bounds, a `KECCAK`
 hinted value's stream. -/

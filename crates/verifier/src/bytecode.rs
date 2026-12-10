@@ -108,7 +108,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         (0..3).all(|s| slot(s) == 0)
             && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
-                Some(OP_KECCAK) => keccak_flags_are_valid(slot(14)),
+                Some(OP_KECCAK) => keccak_flags_are_valid(slot(15)),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -119,38 +119,23 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): the truncated output in the second cell; the state
-/// written whole, in either layout, or the digest's cells, never both. At most one value source (`start`, `chain`,
-/// `nodeL`, `nodeR`, `enc`), each an odd row; a shift only on a node or a start; at most one stream write, which writes
-/// both cells and nothing else; the key pair word on an odd row; the digest on an even row with no source.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`), its immediate from bit `KECCAK_IMM_SHIFT` on: not both
+/// the two-cell write and the whole state; at most one placed write, a mode of the two-cell write in the even output
+/// layout; at most one split; a split and the big-endian address cell on an odd row; an immediate only with the
+/// big-endian address cell.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
     let odd = flag(KECCAK_FLAG_IN_ODD);
-    let st = flag(KECCAK_FLAG_ST);
-    let sources = [
-        KECCAK_FLAG_START,
-        KECCAK_FLAG_CHAIN,
-        KECCAK_FLAG_NODE_L,
-        KECCAK_FLAG_NODE_R,
-        KECCAK_FLAG_ENC,
-    ]
-    .map(flag);
-    let source = sources.iter().filter(|&&f| f).count();
-    let node = flag(KECCAK_FLAG_NODE_L) || flag(KECCAK_FLAG_NODE_R);
-    let shifts = (word >> KECCAK_FLAG_SH & 0xff).count_ones();
-    let writes = (word >> KECCAK_FLAG_SW & 0xff).count_ones();
-    word >> KECCAK_FLAGS == 0
-        && (!flag(KECCAK_FLAG_TRUNC) || flag(KECCAK_FLAG_W1))
-        && (!st || !(flag(KECCAK_FLAG_W0) || flag(KECCAK_FLAG_W1)))
-        && (!flag(KECCAK_FLAG_OUT_ODD) || st)
-        && source <= 1
-        && (source == 0 || odd)
-        && shifts <= 1
-        && (shifts == 0 || node || flag(KECCAK_FLAG_START))
-        && writes <= 1
-        && (writes == 0 || (flag(KECCAK_FLAG_W0) && flag(KECCAK_FLAG_W1) && !flag(KECCAK_FLAG_TRUNC) && odd))
-        && (!flag(KECCAK_FLAG_KP) || odd)
-        && (!flag(KECCAK_FLAG_DIG) || (!odd && source == 0))
+    let places = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones();
+    let splits = (word >> KECCAK_FLAG_SPLIT & 0b11).count_ones();
+    word & ((1 << KECCAK_IMM_SHIFT) - (1 << KECCAK_FLAGS)) == 0
+        && !(flag(KECCAK_FLAG_OUT_TWO) && flag(KECCAK_FLAG_OUT_ALL))
+        && places <= 1
+        && (places == 0 || (flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ODD)))
+        && splits <= 1
+        && (splits == 0 || odd)
+        && (!flag(KECCAK_FLAG_BE) || odd)
+        && (word >> KECCAK_IMM_SHIFT == 0 || flag(KECCAK_FLAG_BE))
 }
 
 #[cfg(test)]
@@ -183,8 +168,8 @@ mod tests {
     }
 
     #[test]
-    fn key_pair_word_only_on_an_odd_row() {
-        assert!(keccak_flags_are_valid(1 << KECCAK_FLAG_KP | 1 << KECCAK_FLAG_IN_ODD));
-        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_KP));
+    fn big_endian_address_only_on_an_odd_row() {
+        assert!(keccak_flags_are_valid(1 << KECCAK_FLAG_BE | 1 << KECCAK_FLAG_IN_ODD));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_BE));
     }
 }

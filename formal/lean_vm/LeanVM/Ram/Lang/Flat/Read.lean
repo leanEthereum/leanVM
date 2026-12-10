@@ -303,7 +303,7 @@ def readExtractorInput (a : Array ℕ) :
 
 /-! ## The decoder's input -/
 
-/-- A `KECCAK` row: its registers, then its `18` bytes. -/
+/-- A hinted value: its step's registers, then its `18` bytes. -/
 def readRow (a : Array ℕ) (i : ℕ) : Option ((Registers K × Vector UInt8 18) × ℕ) :=
   match readK a i with
   | some (pc, j) =>
@@ -317,7 +317,7 @@ def readRow (a : Array ℕ) (i : ℕ) : Option ((Registers K × Vector UInt8 18)
     | none => none
   | none => none
 
-/-- `n` `KECCAK` rows. -/
+/-- `n` hinted values. -/
 def readRows (a : Array ℕ) : ℕ → ℕ → Option (List (Registers K × Vector UInt8 18) × ℕ)
   | 0, i => some ([], i)
   | n + 1, i =>
@@ -328,8 +328,8 @@ def readRows (a : Array ℕ) : ℕ → ℕ → Option (List (Registers K × Vect
       | none => none
     | none => none
 
-/-- An execution as the decoder reads it: `κ`, the memory's `2^κ` words, the steps, the `KECCAK`
-rows. -/
+/-- An execution as the decoder reads it: `κ`, the memory's `2^κ` words, the steps, the hinted
+values. -/
 def readExecution (prog : LeanIsaProgram) (a : Array ℕ) (i : ℕ) : Option (Execution prog × ℕ) :=
   match a[i]? with
   | some κ =>
@@ -693,9 +693,9 @@ theorem readRows_at {l : List (Registers K × Vector UInt8 18)} {i : ℕ}
 /-- An execution's encoding, its parts. -/
 theorem encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
     CostMachine.encode t = (t.logMemorySize :: CostMachine.encode t.memory) ++
-      (t.stepCount :: t.keccakRows.length :: t.keccakRows.flatMap CostMachine.encode) := by
+      (t.stepCount :: t.keccakFree.length :: t.keccakFree.flatMap CostMachine.encode) := by
   change (([t.logMemorySize] ++ CostMachine.encode t.memory) ++ [t.stepCount]) ++
-    (t.keccakRows.length :: t.keccakRows.flatMap CostMachine.encode) = _
+    (t.keccakFree.length :: t.keccakFree.flatMap CostMachine.encode) = _
   simp
 
 theorem readExecution_at {prog : LeanIsaProgram} {i : ℕ} {t : Execution prog}
@@ -724,7 +724,7 @@ theorem encodeGuestWitnessDecoderInput_eq (prog : LeanIsaProgram) (t : Execution
     CostMachine.encodeGuestWitnessDecoderInput prog t =
       CostMachine.encode prog ++ CostMachine.encode t := by
   change _ = _ ++ (CostMachine.encode t.logMemorySize ++ CostMachine.encode t.memory ++
-    CostMachine.encode t.stepCount ++ CostMachine.encode t.keccakRows)
+    CostMachine.encode t.stepCount ++ CostMachine.encode t.keccakFree)
   simp only [CostMachine.encodeGuestWitnessDecoderInput, List.append_assoc]
 
 /-- **The decoder's input reads back.** -/

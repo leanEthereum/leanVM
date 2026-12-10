@@ -164,8 +164,6 @@ fn main() {
             format!("{log_mem} {} {log_inv_rate}\n", exec.cycles),
         )
         .expect("write trace");
-        let rows: String = exec.keccak_rows().iter().map(|(pc, fp)| format!("{pc} {fp}\n")).collect();
-        std::fs::write(directory.join("keccak_rows.txt"), rows).expect("write the KECCAK rows");
         std::fs::write(directory.join("rust.txt"), format!("{seconds}\n")).expect("write time");
         println!(
             "{name}: {} instructions, 2^{log_mem} cells, {} cycles, Rust prover {seconds:.3} s",

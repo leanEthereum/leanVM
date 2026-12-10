@@ -160,25 +160,10 @@ theorem opComponent_width (op : Opcode) : (opComponent op).width = opWidth op :=
 /-- `2^maxLogRows` rows fit the `u64` row indices. -/
 theorem pow_maxLogRows_le : 2 ^ maxLogRows ≤ UInt64.size := by decide
 
-/-- The order of a table's rows: the `KECCAK` table's by their positions, every other in the
-order given. -/
-def opOrder : Opcode → List PRow → List PRow
-  | .keccak, l => l.mergeSort fun a b ↦ a.sk.pos ≤ b.sk.pos
-  | _, l => l
-
-/-- A table's rows in its order are its rows, up to order. -/
-theorem opOrder_perm (op : Opcode) (l : List PRow) : (opOrder op l).Perm l := by
-  cases op <;> first | exact List.mergeSort_perm _ _ | exact List.Perm.refl _
-
-/-- The rows of the opcode's table: the rows of `R` whose instruction has the opcode, in the
-table's order (`opOrder`). -/
-noncomputable def opPRows (R : List PRow) (op : Opcode) : List PRow :=
-  opOrder op (R.filter fun r ↦ r.sk.ins.opcode = op)
-
-/-- The raw rows of the opcode's table. -/
+/-- The raw rows of the rows of `R` whose instruction has the opcode. -/
 noncomputable def opRows {κ : ℕ} (img : MemoryImage κ) (R : List PRow) (op : Opcode) :
     List (Array K) :=
-  (opPRows R op).map (PRow.raw img)
+  (R.filter fun r ↦ r.sk.ins.opcode = op).map (PRow.raw img)
 
 /-- The table of an opcode: the raw rows of the rows of `R` whose instruction has the opcode,
 at most `2^maxLogRows` of them. -/
@@ -188,7 +173,7 @@ noncomputable def opTable {κ : ℕ} (img : MemoryImage κ) (R : List PRow) (op 
     (by
       intro row hrow
       obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hrow
-      have h := (List.mem_filter.mp ((opOrder_perm op _).mem_iff.mp hr)).2
+      have h := (List.mem_filter.mp hr).2
       simp only [decide_eq_true_eq] at h
       simp only [PRow.raw, rowOf_size, h, opComponent_width])
     (hrows.trans pow_maxLogRows_le)
@@ -278,9 +263,7 @@ noncomputable def skelTables (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryIma
     (hκ : κ ≤ maxLogMem) (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
     List (Air.Flat.Table K) :=
   have h : ∀ op, (opRows img (skelRows img S) op).length ≤ 2 ^ maxLogRows := fun op ↦ by
-    rw [opRows, List.length_map, opPRows, (opOrder_perm op _).length_eq, skelRows,
-      length_filter_mkRows]
-    exact hrows op
+    rw [opRows, List.length_map, skelRows, length_filter_mkRows]; exact hrows op
   [opTable img (skelRows img S) .xor (h _), opTable img (skelRows img S) .mulNative (h _),
     opTable img (skelRows img S) .setConstant (h _), opTable img (skelRows img S) .deref (h _),
     opTable img (skelRows img S) .jump (h _), opTable img (skelRows img S) .keccak (h _),

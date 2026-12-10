@@ -20,9 +20,7 @@ OUTS = ("LeanVM/Guest/CoreMode", "LeanVM/Guest/Bridge")
 STEPS = [
     ["scripts/bridge-cert/align.py"], ["scripts/bridge-cert/progal.py"], ["scripts/bridge-cert/checks.py"],
     ["scripts/core-mode/fnreg.py"], ["scripts/core-mode/anylink.py"], ["scripts/core-mode/sigc.py"],
-    ["scripts/core-mode/pows.py"], ["scripts/core-mode/glue.py"], ["scripts/core-mode/kinds.py", "--emit"],
-    ["scripts/core-mode/codekinds.py", "--emit"],
-    ["scripts/core-mode/callc.py", "--emit"],
+    ["scripts/core-mode/pows.py"], ["scripts/core-mode/glue.py"], ["scripts/core-mode/callc.py", "--emit"],
     ["scripts/core-mode/loopcc.py", "--emit"],
     ["scripts/core-mode/heap.py", "--emit", "LeanVM/Guest/CoreMode/GenOk"],
     ["scripts/core-mode/heaploc.py"],

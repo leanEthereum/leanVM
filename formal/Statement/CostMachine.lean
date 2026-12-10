@@ -190,21 +190,21 @@ instance : Encode LeanIsaInstruction where
     | .setConstant o k => 2 :: encode (o, k)
     | .deref a b c m => 3 :: encode (a, b, c, m)
     | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om r b t o i f => 5 :: encode (om, r, b, t, o, i, f)
+    | .keccak om r b c o i f => 5 :: encode (om, r, b, c, o, i, f)
 
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
-  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount ++ encode t.keccakRows⟩
+  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount ++ encode t.keccakFree⟩
 
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
     (transcript : Rpm.Log) (proof : Proof) : List Nat :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
 /-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
-modulo `2^64`), the steps, then the `KECCAK` table's length `n` and its `n` rows, each its `pc` and
-`fp` (each modulo `2^64`) and its hinted value's `18` bytes (each modulo `2^8`); `none` on any
+modulo `2^64`), the steps, then the number `n` of hinted values and the `n` values, each its
+step's `pc` and `fp` (each modulo `2^64`) and its `18` bytes (each modulo `2^8`); `none` on any
 other length. -/
 def decodeExecution (program : Semantics.LeanIsaProgram) : List Nat → Option (Execution program)
   | κ :: rest =>

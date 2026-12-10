@@ -41,7 +41,7 @@ open LeanVM.Ram.Lang (MachineProgram)
 /-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)
     (hS : StackFacts)
-    (FD : DecoderFacts PD fun t ↦ Guest.End.decode Guest.End.decoderPcs t.memory t.keccakRows) :
+    (FD : DecoderFacts PD fun t ↦ Guest.End.decode Guest.End.decoderPcs t.memory t.keccakFree) :
     Statement.Theorems (leanVmKnowledgeExtractor := compile PE)
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness :=

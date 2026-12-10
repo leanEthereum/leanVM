@@ -256,41 +256,5 @@ theorem jumpConstraints_evalE (e : Fin (width (opIdx 4)) → E) (ev : List E)
   simp only [List.cons.injEq, and_true]
   constructor <;> ring
 
-/-- `KECCAK`'s verifier constraints, with the column indices resolved: the capacity lanes `in_l`
-(`16 + l`) are the previous row's words `prev_l` (`76 + l`) times the link `cont_e + cont_o`
-(`111, 112`), and under `nodeL` (`116`) `lo16(in_7)` (`137`) is the previous piece (`101`). -/
-theorem keccakConstraints_getD (ev : List E) :
-    keccakConstraints ev =
-      (List.range 8).map (fun l ↦
-          ev.getD (33 + l) 0 + (ev.getD 111 0 + ev.getD 112 0) * ev.getD (93 + l) 0) ++
-        [ev.getD 116 0 * (ev.getD 137 0 + ev.getD 101 0)] := by
-  have hi : keccakIn = 16 := by decide +kernel
-  have hp : keccakPrev = 76 := by decide +kernel
-  have hw : keccakInw = 106 := by decide +kernel
-  simp only [keccakConstraints, hi, hp, hw, keccakFlagContEven, keccakFlagContOdd,
-    keccakFlagNodeL, iwLo16In7, keccakFlagCount]
-
-/-- **`KECCAK`'s constraints at values in `E`**: the verifier's `KECCAK` constraints of values read
-by index as `e` are the instance's constraint polynomials evaluated on `e`. -/
-theorem keccakConstraints_evalE (e : Fin (width (opIdx 5)) → E) (ev : List E)
-    (hev : ∀ i, ev.getD i 0 = rowE e i) :
-    keccakConstraints ev = (LeanIsa.constraints (opIdx 5)).map (·.eval₂ (algebraMap K E) e) := by
-  have hl : (LeanIsa.constraints (opIdx 5)).map (·.eval₂ (algebraMap K E) e) =
-      ((opcodeComponent 5).rowOperations.constraints.map (canon ∘ exprTerms)).map
-        fun l ↦ termsEval (rowE e) (liftTerms l) := by
-    rw [constraints_opIdx, List.map_map, List.map_map]
-    refine List.map_congr_left fun x _ ↦ ?_
-    simp only [Function.comp_apply, termsEval_liftTerms_canon, termsEval_liftTerms_exprTerms]
-  rw [hl, keccak_constraints_canon, keccakConstraints_getD, List.map_append, List.map_map]
-  refine congrArg₂ (· ++ ·) (List.map_congr_left fun l _ ↦ ?_) ?_
-  · simp only [Function.comp_apply, liftTerms_cons, liftTerms_nil, termsEval_cons, termsEval_nil,
-      List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, ofK_one, one_mul, mul_one,
-      add_zero, hev]
-    ring
-  · simp only [liftTerms_cons, liftTerms_nil, termsEval_cons, termsEval_nil, List.map_cons,
-      List.map_nil, List.prod_cons, List.prod_nil, ofK_one, one_mul, mul_one, add_zero, hev,
-      List.cons.injEq, and_true]
-    ring
-
 end
 end LeanVM.Protocol.EndToEnd.Front

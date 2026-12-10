@@ -10,6 +10,7 @@ module
 public import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
+public import LeanVM.Semantics.Lemmas
 public import LeanVM.Arithmetization.Channels
 import LeanVM.Parameters.Field
 
@@ -89,7 +90,7 @@ instruction it names, `SET_CONSTANT o k` with the row's immediate, to `next` (`e
 structure SetRefines {κ : ℕ} (mem : MemoryImage κ) (r : SetRow K) (next : Registers K) : Prop where
   /-- From the row's registers the machine executes `SET_CONSTANT o k` to `next`. -/
   exec_eq :
-    execute mem ⟨r.pc, r.fp⟩ (.setConstant r.o (E.ofLimbs r.k[0] r.k[1])) = some next
+    execute mem noHint ⟨r.pc, r.fp⟩ (.setConstant r.o (E.ofLimbs r.k[0] r.k[1])) = some next
 
 /-- `SetRefines`, expanded: the cell `fp·o` holds the immediate, and the successor is the
 fall-through `(g·pc, fp)`. -/
@@ -185,16 +186,16 @@ def setRowOf (pc fp o : K) (k : E) (rc rbc : K) : SetRow K :=
 /-- A valid execution of `SET_CONSTANT o k` is represented by `setRowOf`, with any counts: the
 honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem setRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
+    (hexec : execute mem noHint ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
     SetRefines mem (setRowOf pc fp o k rc rbc) next :=
   ⟨by
-    show execute mem ⟨pc, fp⟩ (.setConstant o (E.ofLimbs (k.limb 0) (k.limb 1))) = some next
+    show execute mem noHint ⟨pc, fp⟩ (.setConstant o (E.ofLimbs (k.limb 0) (k.limb 1))) = some next
     rw [ofLimbs_limb]; exact hexec⟩
 
 /-- Every valid `SET_CONSTANT` execution has a satisfying row, from the execution alone: the
 constraints of `main` hold of `setRowOf` in the row environment over the data. -/
 theorem set_exec_complete {data : ProverData K} {pc fp o : K} {k : E} {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
+    (hexec : execute (imageOf data).2 noHint ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
     ConstraintsHold.Completeness (rowEnv data)
       ((setTable.main (const (setRowOf pc fp o k rc rbc))).operations 0) :=
   (setTable.completeness 0 (rowEnv data) (const _)

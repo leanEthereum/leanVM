@@ -35,7 +35,7 @@ words `v_A, v_B` as two limbs each; the memory counts `r_A, r_B, r_C`; the bytec
 
 **The relation.** `XorBindings mem r` binds the row to an image, as named facts: `readA_eq`,
 `readB_eq`, the operand cells `fp·o_A`, `fp·o_B` hold the row's words. `XorRefines mem r next`
-is the bindings together with `exec_eq : execute mem ⟨pc, fp⟩ (.xor o_A o_B o_C) = some next`,
+is the bindings together with `exec_eq : execute mem noHint ⟨pc, fp⟩ (.xor o_A o_B o_C) = some next`,
 `execute` of the instruction the row names, `XOR o_A o_B o_C`, from the row's
 registers to `next`: the relation an `XOR` row refines, stated over the image itself, so that
 execution and witness proofs state their obligations over theirs. The program is not in it:
@@ -158,7 +158,7 @@ structure XorRefines {κ : ℕ} (mem : MemoryImage κ) (r : XorRow K) (next : Re
   /-- The row is bound to the image. -/
   bindings : XorBindings mem r
   /-- From the row's registers the machine executes `XOR o_A o_B o_C` to `next`. -/
-  exec_eq : execute mem ⟨r.pc, r.fp⟩ (.xor r.oA r.oB r.oC) = some next
+  exec_eq : execute mem noHint ⟨r.pc, r.fp⟩ (.xor r.oA r.oB r.oC) = some next
 
 /-- `XorRefines`, expanded: the bindings, the result cell holds the sum in `E`, and the
 successor is the fall-through `(g·pc, fp)`. -/
@@ -258,7 +258,7 @@ noncomputable def xorRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp oA oB oC rA 
 /-- A valid execution of `XOR oA oB oC` is represented by `xorRowOf`, with any counts: the
 honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem xorRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
+    (hexec : execute mem noHint ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
     XorRefines mem (xorRowOf mem pc fp oA oB oC rA rB rC rbc) next := by
   have h := hexec
   simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -275,7 +275,7 @@ theorem xorRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} 
 of `main` hold of `xorRowOf` in the row environment over the data. A step of a program that
 fetches `XOR oA oB oC` is such an execution (`step_of_fetch_eq_some`). -/
 theorem xor_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
+    (hexec : execute (imageOf data).2 noHint ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
     ConstraintsHold.Completeness (rowEnv data)
       ((xorTable.main (const (xorRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations
         0) :=

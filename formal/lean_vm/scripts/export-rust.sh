@@ -17,8 +17,6 @@
 #
 #   memory.bin            the execution's memory, 16 bytes per cell (two limbs, little-endian);
 #   trace.txt             `<log2 cells> <instructions executed> <rate>`;
-#   keccak_rows.txt       the `KECCAK` table's rows in order (`Execution::keccak_rows`), one `<pc> <fp>` line
-#                         each, as indices (`g^pc`, `g^fp`);
 #   advice.txt            the run's advice (`CompiledProgram::export_hints`), for `lake exe leanvm-execute`;
 #   rust.txt              the Rust prover's wall time in seconds.
 #

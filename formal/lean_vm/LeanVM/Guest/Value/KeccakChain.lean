@@ -1,28 +1,29 @@
 /-
   LeanVM.Guest.Value.KeccakChain
 
-  A `KECCAK` atom of the core semantics as the absorption of a block, a duplex step, and its
-  output cells as a digest's: the step from `KeccakAt` to the sponge models.
+  A `KECCAK` atom of the core semantics as the absorption of a block or a duplex step, and its
+  output cells as a state's or a digest's: the step from `KeccakHolds` to the sponge models.
 -/
 
 module
 
-public import LeanVM.Guest.CoreKeccak
+public import LeanVM.Guest.Core
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Value.KeccakDuplex
 
 /-!
 # `KECCAK` atoms as sponge steps
 
-A `KECCAK` atom holds at a position of the table (`KeccakAt`, `Core.lean`): its output is
-Keccak-f[1600] of its input, which for a plain block (`plainFlags`) is its message's state, the
-state its token names added under `cont` (`KeccakAt.out_plain`). With its message cells those of a
-block (`blockMsg`), a sponge block is `absorbBlock` of the state its token names
-(`KeccakAt.out_cont`), a fresh one `absorbBlock` of the zero state (`KeccakAt.out_fresh`), and the
-duplex step over a sponge's waiting scalars its `duplex` (`KeccakAt.out_duplex`). Its output cells
-are the digest's two cells (`KeccakAt.first`, `KeccakAt.second_full`) or a slot's
-(`KeccakAt.second_trunc`). A chain of them feeds `chain_absorb` (`KeccakSponge.lean`) one block at
-a time.
+A `KECCAK` atom holds with some hinted value (`KeccakHolds`, `Core.lean`): its output cells hold
+Keccak-f[1600] of its input (`KeccakWrites`), which for a plain block (`plainFlags`) is the state
+its thirteen read cells hold, `imm` added (`KeccakHolds.out_plain`). With its read cells a state's
+cells plus a block's nine (`blockMsg`), a block is `absorbBlock` of that state
+(`KeccakHolds.out_block`), the zero state's for a fresh block over the zero capacity; with its
+rate cells a sponge's waiting scalars and its cells `8..12` a state's, the duplex step is the
+sponge's `duplex` (`KeccakHolds.out_duplex`). Its output cells are the state's thirteen under `st`
+(`KeccakWrites.cell`), else the digest's two cells (`KeccakWrites.first`,
+`KeccakWrites.second_full`) or a slot's (`KeccakWrites.second_trunc`). A chain of them feeds
+`chain_absorb` (`KeccakSponge.lean`) one block at a time.
 -/
 
 namespace LeanVM.Guest.Core
@@ -32,79 +33,76 @@ open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-variable {rd : Reader} {p imm : Nat} {msgs outs : List E} {tok : E} {flags : KeccakFlags}
+variable {imm : Nat} {ins outs : List E} {flags : KeccakFlags} {v : Vector UInt8 18}
+  {O : KeccakState}
 
-/-- A plain block reads all nine of its message cells. -/
-theorem cellsOf_plain (hf : plainFlags flags = true) : cellsOf flags msgs = cells9 msgs := by
+/-- A plain block reads all thirteen of its cells. -/
+theorem cellsOf_plain (hf : plainFlags flags = true) : cellsOf flags ins = cells13 ins := by
   simp only [plainFlags, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hf
   funext c
-  simp [cellsOf, KeccakFlagBits.skips, hf]
+  simp [cellsOf, KeccakFlagBits.unread, hf]
 
-/-- **A plain block's output**: Keccak-f[1600] of its message's state, the state it continues
-added under `cont`. -/
-theorem KeccakAt.out_plain (h : KeccakAt rd p msgs tok outs imm flags) (hf : plainFlags flags = true) :
-    rd.out p = keccakF1600 (if flags.cont then
-      addStates (messageState (withImmediate (cells9 msgs) (K.ofBits imm)) flags.odd) (rd.prev p)
-      else messageState (withImmediate (cells9 msgs) (K.ofBits imm)) flags.odd) := by
-  obtain ⟨v, input, hi, ho⟩ := h.1
+/-- **A plain block's output**: its output cells hold Keccak-f[1600] of the state its read cells
+hold, `imm` added. -/
+theorem KeccakHolds.out_plain (h : KeccakHolds flags ins outs imm v) (hf : plainFlags flags = true) :
+    KeccakWrites flags
+      (keccakF1600 (stateOfCells (withImmediate (cells13 ins) (K.ofBits imm)) flags.odd)) outs := by
+  obtain ⟨input, hi, hw⟩ := h
   rw [keccakInput_plain hf, cellsOf_plain hf] at hi
-  rw [ho, Option.some.inj hi]
+  rwa [Option.some.inj hi]
 
-/-- **A sponge block absorbs its cells into the state its token names.** -/
-theorem KeccakAt.out_cont (hrows : rd.rows ≤ 2 ^ 30) (hp : p < rd.rows)
-    (h : KeccakAt rd p msgs tok outs imm flags) (hf : plainFlags flags = true)
-    (hc : flags.cont = true) {odd : Bool} (hodd : flags.odd = odd)
-    {S : KeccakState} (ht : rd.TokenOf tok S) {blk : List E}
-    (hcells : withImmediate (cells9 msgs) (K.ofBits imm) = blockMsg blk) :
-    rd.out p = absorbBlock S (blockBytes odd blk) := by
-  have hlink : flags.linked = true := by simp [KeccakFlagBits.linked, hc]
-  rw [h.out_plain hf, ite_eq_left hc, h.prev_of_tokenOf hrows hp hlink ht, hcells, hodd, keccak_cont]
+/-- **A block absorbs its cells into a state**: read cells that are the cells of `S` in the block's
+layout plus the block's nine cells (the capacity cells `S`'s) write `absorbBlock S` of the block. -/
+theorem KeccakHolds.out_block (h : KeccakHolds flags ins outs imm v) (hf : plainFlags flags = true)
+    {S : KeccakState} {blk : List E}
+    (hI : ∀ c : Fin 13, withImmediate (cells13 ins) (K.ofBits imm) c =
+      cellsOfState S flags.odd c + if c.val < 9 then blk.getD c 0 else 0) :
+    KeccakWrites flags (absorbBlock S (blockBytes flags.odd blk)) outs := by
+  have := h.out_plain hf
+  rwa [keccak_block hI] at this
 
-/-- **A fresh block absorbs its cells into the zero state.** -/
-theorem KeccakAt.out_fresh (h : KeccakAt rd p msgs tok outs imm flags) (hf : plainFlags flags = true)
-    (hc : flags.cont = false) {odd : Bool} (hodd : flags.odd = odd) {blk : List E}
-    (hcells : withImmediate (cells9 msgs) (K.ofBits imm) = blockMsg blk) :
-    rd.out p = absorbBlock zeroState (blockBytes odd blk) := by
-  rw [h.out_plain hf, ite_eq_right (by simp [hc]), hcells, hodd, keccak_fresh]
+/-- **The duplex step is the sponge's `duplex`**: a plain block in the even layout whose rate cells
+`0..7` are the waiting scalars' rate cells and whose cells `8..12` are those of `S`. -/
+theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs imm v) (hf : plainFlags flags = true)
+    (hodd : flags.odd = false) {S : KeccakState} {pending : List (E × Nat)}
+    (hrate : ∀ c : Fin 13, c.val < 8 → withImmediate (cells13 ins) (K.ofBits imm) c = rateCell pending c)
+    (hcap : ∀ c : Fin 13, 8 ≤ c.val → withImmediate (cells13 ins) (K.ofBits imm) c = cellsOfState S false c) :
+    KeccakWrites flags (keccakF1600 (Compile.duplexInput ⟨S, pending, none⟩)) outs := by
+  have := h.out_plain hf
+  rwa [hodd, stateOfCells_duplex hrate hcap] at this
 
-/-- **The duplex step is the sponge's `duplex`**: a sponge block in the even layout continuing the
-state `S` its token names, its cells `0..7` the waiting scalars' rate cells and cell `8` zero. -/
-theorem KeccakAt.out_duplex (hrows : rd.rows ≤ 2 ^ 30) (hp : p < rd.rows)
-    (h : KeccakAt rd p msgs tok outs imm flags) (hf : plainFlags flags = true)
-    (hc : flags.cont = true) (hodd : flags.odd = false) {S : KeccakState}
-    (ht : rd.TokenOf tok S) {pending : List (E × Nat)} (hlen : pending.length ≤ 4)
-    (hrate : ∀ c : Fin 9, c.val < 8 →
-      withImmediate (cells9 msgs) (K.ofBits imm) c = rateCell pending c)
-    (h8 : withImmediate (cells9 msgs) (K.ofBits imm) 8 = 0) :
-    rd.out p = keccakF1600 (Compile.duplexInput ⟨S, pending, none⟩) := by
-  have hlink : flags.linked = true := by simp [KeccakFlagBits.linked, hc]
-  rw [h.out_plain hf, ite_eq_left hc, h.prev_of_tokenOf hrows hp hlink ht, hodd,
-    messageState_duplex hlen hrate h8]
+/-- Under `st` output cell `c` is the output's cell `c` in the layout `outOdd`. -/
+theorem KeccakWrites.cell (h : KeccakWrites flags O outs) (hst : flags.st = true) (c : Fin 13) :
+    outs.getD c.val 0 = cellsOfState O flags.outOdd c := by
+  unfold KeccakWrites at h
+  rw [ite_eq_left hst] at h
+  exact h c
 
-/-- Under `w0` and no stream write the first output word is the digest's first cell. -/
-theorem KeccakAt.first (h : KeccakAt rd p msgs tok outs imm flags) (hsw : flags.sw = none)
-    (hw0 : flags.w0 = true) : outs.getD 0 0 = (digestHalves (digestOf (rd.out p))).1 := by
-  have h3 := h.2.2.1
-  rw [hsw] at h3
-  rw [h3.1 hw0, digestHalves_digestOf]
+/-- Under `w0` and neither `st` nor a stream write the first output word is the digest's first
+cell. -/
+theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hst : flags.st = false)
+    (hsw : flags.sw = none) (hw0 : flags.w0 = true) : outs.getD 0 0 = (digestHalves (digestOf O)).1 := by
+  unfold KeccakWrites at h
+  rw [ite_eq_right (by simp [hst]), hsw] at h
+  rw [h.1 hw0, digestHalves_digestOf]
 
 /-- A full second output word is the digest's second cell. -/
-theorem KeccakAt.second_full (h : KeccakAt rd p msgs tok outs imm flags) (hsw : flags.sw = none)
-    (hw1 : flags.w1 = true) (htr : flags.trunc = false) :
-    outs.getD 1 0 = (digestHalves (digestOf (rd.out p))).2 := by
-  have h3 := h.2.2.1
-  rw [hsw] at h3
-  rw [h3.2 hw1, htr, digestHalves_digestOf]
+theorem KeccakWrites.second_full (h : KeccakWrites flags O outs) (hst : flags.st = false)
+    (hsw : flags.sw = none) (hw1 : flags.w1 = true) (htr : flags.trunc = false) :
+    outs.getD 1 0 = (digestHalves (digestOf O)).2 := by
+  unfold KeccakWrites at h
+  rw [ite_eq_right (by simp [hst]), hsw] at h
+  rw [h.2 hw1, htr, digestHalves_digestOf]
   rfl
 
 /-- A truncated second output word is lane `2`'s low `16` bits: with the first, the first `18`
 bytes of the output in a slot. -/
-theorem KeccakAt.second_trunc (h : KeccakAt rd p msgs tok outs imm flags) (hsw : flags.sw = none)
-    (hw1 : flags.w1 = true) (htr : flags.trunc = true) :
-    outs.getD 1 0 = ofK (K.ofLane (Keccak.lane (rd.out p) 2 &&& 0xFFFF)) := by
-  have h3 := h.2.2.1
-  rw [hsw] at h3
-  rw [h3.2 hw1, htr]
+theorem KeccakWrites.second_trunc (h : KeccakWrites flags O outs) (hst : flags.st = false)
+    (hsw : flags.sw = none) (hw1 : flags.w1 = true) (htr : flags.trunc = true) :
+    outs.getD 1 0 = ofK (K.ofLane (Keccak.lane O 2 &&& 0xFFFF)) := by
+  unfold KeccakWrites at h
+  rw [ite_eq_right (by simp [hst]), hsw] at h
+  rw [h.2 hw1, htr]
   rfl
 
 end

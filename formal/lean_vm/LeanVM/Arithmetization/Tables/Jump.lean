@@ -159,7 +159,7 @@ structure JumpRefines {κ : ℕ} (mem : MemoryImage κ) (r : JumpRow K) (next : 
   /-- The row is bound to the image. -/
   bindings : JumpBindings mem r
   /-- From the row's registers the machine executes `JUMP o_c o_d o_f` to `next`. -/
-  exec_eq : execute mem ⟨r.pc, r.fp⟩ (.jump r.oc r.od r.of) = some next
+  exec_eq : execute mem noHint ⟨r.pc, r.fp⟩ (.jump r.oc r.od r.of) = some next
 
 /-- `JumpRefines`, expanded: the bindings, and the successor is `(v_pc, v_fp)` when the
 condition is nonzero and the fall-through `(g·pc, fp)` otherwise. -/
@@ -302,7 +302,7 @@ noncomputable def jumpRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp oc od of rc
 /-- A valid execution of `JUMP o_c o_d o_f` is represented by `jumpRowOf`, with any counts: the
 honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem jumpRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
+    (hexec : execute mem noHint ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
     JumpRefines mem (jumpRowOf mem pc fp oc od of rc rd rf rbc) next := by
   have h := hexec
   simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -319,7 +319,7 @@ theorem jumpRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K}
 /-- Every valid `JUMP` execution has a satisfying row, witnesses included, from the execution
 alone: the constraints of `main` hold of `jumpRowOf` in its honest environment over the data. -/
 theorem jump_exec_complete {data : ProverData K} {pc fp oc od of : K} {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
+    (hexec : execute (imageOf data).2 noHint ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
     ConstraintsHold.Completeness
       (jumpEnv data (jumpRowOf (imageOf data).2 pc fp oc od of rc rd rf rbc))
       ((jumpTable.main

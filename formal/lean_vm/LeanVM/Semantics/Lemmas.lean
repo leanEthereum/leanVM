@@ -169,15 +169,15 @@ theorem LeanIsaProgram.fetch_zero (prog : LeanIsaProgram) : prog.fetch 0 = none 
 /-! ### Load-bearing lemmas -/
 
 /-- A counter that fetches nothing steps nowhere. -/
-theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r :
-    Registers K}
-    (h : prog.fetch r.pc = none) : step prog L r = none := by
+theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {r : Registers K}
+    (h : prog.fetch r.pc = none) : step prog L free r = none := by
   rw [step, h]; rfl
 
 /-- A step from a counter that fetches `ins` executes `ins`. -/
-theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r : Registers K}
-    {ins : LeanIsaInstruction} (h : prog.fetch r.pc = some ins) : step prog L r = execute L r
-        ins := by
+theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {r : Registers K} {ins : LeanIsaInstruction}
+    (h : prog.fetch r.pc = some ins) : step prog L free r = execute L free r ins := by
   rw [step, h]; rfl
 
 /-! ## Execution -/
@@ -188,40 +188,42 @@ theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImag
 run is dropped, so a valid trace has exactly `steps + 1` entries (`Execution.regs_length`). -/
 noncomputable def Execution.regs {prog : LeanIsaProgram} (t : Execution prog) : List
     (Registers K) :=
-  (List.range (t.stepCount + 1)).filterMap fun n ↦ run prog t.memory n Registers.initial
+  (List.range (t.stepCount + 1)).filterMap fun n ↦
+    run prog t.memory t.keccakFreeAt n Registers.initial
 
 /-! ### Load-bearing lemmas -/
 
 section
 
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18}
 
 /-- Zero steps go nowhere. -/
-@[simp] theorem run_zero (r : Registers K) : run prog L 0 r = some r := rfl
+@[simp] theorem run_zero (r : Registers K) : run prog L free 0 r = some r := rfl
 
 /-- The loop: test for the final state, then fetch, execute, and continue. -/
 theorem run_succ (n : ℕ) (r : Registers K) :
-    run prog L (n + 1) r = if r = Registers.final prog then none else step prog L r >>= run prog L n :=
+    run prog L free (n + 1) r =
+      if r = Registers.final prog then none else step prog L free r >>= run prog L free n :=
   rfl
 
 /-- Away from the final state, a step is taken. -/
 theorem run_succ_of_ne_final {r : Registers K} (h : r ≠ Registers.final prog) (n : ℕ) :
-    run prog L (n + 1) r = step prog L r >>= run prog L n := by
+    run prog L free (n + 1) r = step prog L free r >>= run prog L free n := by
   rw [run_succ, ite_eq_right h]
 
 /-- Away from the last slot, a step is taken. -/
 theorem run_succ_of_ne {r : Registers K} (h : r.pc ≠ prog.pcFinal) (n : ℕ) :
-    run prog L (n + 1) r = step prog L r >>= run prog L n :=
+    run prog L free (n + 1) r = step prog L free r >>= run prog L free n :=
   run_succ_of_ne_final (fun hr ↦ h (congrArg Registers.pc hr)) n
 
 /-- In the final state, no step is taken. -/
 theorem run_succ_of_eq {r : Registers K} (h : r = Registers.final prog) (n : ℕ) :
-    run prog L (n + 1) r = none := by
+    run prog L free (n + 1) r = none := by
   rw [run_succ, ite_eq_left h]
 
 /-- Runs compose. -/
 theorem run_add (m n : ℕ) (r : Registers K) :
-    run prog L (m + n) r = run prog L m r >>= run prog L n := by
+    run prog L free (m + n) r = run prog L free m r >>= run prog L free n := by
   induction m generalizing r with
   | zero => simp
   | succ m ih =>
@@ -232,46 +234,95 @@ theorem run_add (m n : ℕ) (r : Registers K) :
       exact bind_congr fun r' ↦ ih r'
 
 /-- A run of `m + n` steps passes through the registers after `m`. -/
-theorem run_prefix {m n : ℕ} {r r'' : Registers K} (h : run prog L (m + n) r = some r'') :
-    ∃ r', run prog L m r = some r' ∧ run prog L n r' = some r'' := by
+theorem run_prefix {m n : ℕ} {r r'' : Registers K} (h : run prog L free (m + n) r = some r'') :
+    ∃ r', run prog L free m r = some r' ∧ run prog L free n r' = some r'' := by
   rw [run_add] at h
   exact Option.bind_eq_some_iff.mp h
 
 /-- A state that is stepped from is not the final state. -/
-theorem ne_final_of_run_succ {n : ℕ} {r r' : Registers K} (h : run prog L (n + 1) r = some r') :
+theorem ne_final_of_run_succ {n : ℕ} {r r' : Registers K}
+    (h : run prog L free (n + 1) r = some r') :
     r ≠ Registers.final prog :=
   fun hr ↦ by rw [run_succ_of_eq hr] at h; exact Option.some_ne_none r' h.symm
 
 /-- Along a run, every state before the last is not the final state: the halting test precedes
 every fetch. -/
-theorem run_intermediate {n : ℕ} {r r' : Registers K} (h : run prog L n r = some r') {m : ℕ}
-    (hm : m < n) : ∃ r₁, run prog L m r = some r₁ ∧ r₁ ≠ Registers.final prog := by
+theorem run_intermediate {n : ℕ} {r r' : Registers K} (h : run prog L free n r = some r') {m : ℕ}
+    (hm : m < n) : ∃ r₁, run prog L free m r = some r₁ ∧ r₁ ≠ Registers.final prog := by
   obtain ⟨k, rfl⟩ : ∃ k, n = m + (k + 1) := ⟨n - m - 1, by omega⟩
   obtain ⟨r₁, h₁, h₂⟩ := run_prefix h
   exact ⟨r₁, h₁, ne_final_of_run_succ h₂⟩
 
-/-- The `KECCAK` steps of a run in two parts. -/
-theorem keccakStepsInRun_add {m n : ℕ} {s r : Registers K} (h : run prog L m s = some r) :
-    keccakStepsInRun prog L (m + n) s = keccakStepsInRun prog L m s ++ keccakStepsInRun prog L n r := by
-  induction m generalizing s with
-  | zero => simp at h; subst h; simp [keccakStepsInRun]
-  | succ m ih =>
-    have hne := ne_final_of_run_succ h
-    rw [run_succ_of_ne_final hne, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨s', hs', hrest⟩ := h
-    obtain ⟨ins, hins⟩ : ∃ ins, prog.fetch s.pc = some ins := by
-      cases hf : prog.fetch s.pc with
-      | none => rw [step_eq_none_of_fetch_eq_none hf] at hs'; exact absurd hs' (by simp)
-      | some ins => exact ⟨ins, rfl⟩
-    rw [show m + 1 + n = (m + n) + 1 by omega]
-    simp only [keccakStepsInRun, hins, hs', ih hrest, List.append_assoc]
+/-- **A halting run never repeats a state**: from a repeated state the run would reach the final
+state before its end, where it halts. -/
+theorem run_injective {N : ℕ}
+    (hv : run prog L free N Registers.initial = some (Registers.final prog)) {i j : ℕ} (hij : i < j)
+    (hj : j ≤ N) {r : Registers K} (hi : run prog L free i Registers.initial = some r)
+    (hj' : run prog L free j Registers.initial = some r) : False := by
+  obtain ⟨e, rfl⟩ : ∃ e, N = j + e := ⟨N - j, by omega⟩
+  have hre : run prog L free e r = some (Registers.final prog) := by
+    have h := hv
+    rw [run_add, hj'] at h
+    exact h
+  have h1 : run prog L free (i + e) Registers.initial = some (Registers.final prog) := by
+    rw [run_add, hi]
+    exact hre
+  obtain ⟨r₁, h₁, hne⟩ := run_intermediate hv (show i + e < j + e by omega)
+  rw [h₁] at h1
+  exact hne (Option.some.inj h1)
 
 end
 
+/-! ### The hinted values by registers -/
+
+/-- A step reads the hinted values only at its own registers. -/
+theorem executeWith_free_congr (read : K → Option E) {free free' : Registers K → Vector UInt8 18}
+    {r : Registers K} (h : free r = free' r) (ins : LeanIsaInstruction) :
+    executeWith read free r ins = executeWith read free' r ins := by
+  cases ins <;> simp only [executeWith, h]
+
+/-- A step with the hinted values `free` is the step with the constant `free r`. -/
+theorem executeWith_eq_const (read : K → Option E) (free : Registers K → Vector UInt8 18)
+    (r : Registers K) (ins : LeanIsaInstruction) :
+    executeWith read free r ins = executeWith read (fun _ ↦ free r) r ins :=
+  executeWith_free_congr read rfl ins
+
+/-- No hinted values: the value every registers name, zeros. The steps but `KECCAK` read none
+(`executeWith_free_irrel`). -/
+def noHint : Registers K → Vector UInt8 18 := fun _ ↦ Vector.replicate 18 0
+
+/-- A step but a `KECCAK` reads no hinted value. -/
+theorem executeWith_free_irrel (read : K → Option E) (free free' : Registers K → Vector UInt8 18)
+    (r : Registers K) {ins : LeanIsaInstruction} (h : ins.opcode ≠ .keccak) :
+    executeWith read free r ins = executeWith read free' r ins := by
+  cases ins
+  case keccak => exact absurd rfl h
+  all_goals rfl
+
+/-- **The hinted value at registers the list names is one of their entries'**: the first. So when
+every entry's value makes its registers' step succeed, so do the hinted values `keccakFreeAt`. -/
+theorem Execution.keccakFreeAt_mem {prog : LeanIsaProgram} (t : Execution prog) {r : Registers K}
+    {v : Vector UInt8 18} (h : (r, v) ∈ t.keccakFree) : (r, t.keccakFreeAt r) ∈ t.keccakFree := by
+  obtain ⟨e, he⟩ : ∃ e, t.keccakFree.find? (·.1 = r) = some e := by
+    cases hf : t.keccakFree.find? (·.1 = r) with
+    | none => exact absurd (List.find?_eq_none.mp hf _ h) (by simp)
+    | some e => exact ⟨e, rfl⟩
+  have hr : e.1 = r := by simpa using List.find?_some he
+  rw [Execution.keccakFreeAt, he, Option.map_some, Option.getD_some, ← hr]
+  exact List.mem_of_find?_eq_some he
+
+/-- **With distinct registers, the hinted value at an entry's registers is its own.** A halting
+run's `KECCAK` steps have distinct registers (`run_injective`), so a list of their values in run
+order gives each step its own. -/
+theorem Execution.keccakFreeAt_of_nodup {prog : LeanIsaProgram} (t : Execution prog)
+    (hnd : (t.keccakFree.map Prod.fst).Nodup) {r : Registers K} {v : Vector UInt8 18}
+    (h : (r, v) ∈ t.keccakFree) : t.keccakFreeAt r = v := by
+  exact congrArg Prod.snd (List.inj_on_of_nodup_map hnd (t.keccakFreeAt_mem h) h rfl)
+
 /-- A trace that runs has `steps + 1` register states. -/
 theorem Execution.regs_length {prog : LeanIsaProgram} {t : Execution prog} {r : Registers K}
-    (h : run prog t.memory t.stepCount Registers.initial = some r) : t.regs.length = t.stepCount +
-        1 := by
+    (h : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial = some r) :
+    t.regs.length = t.stepCount + 1 := by
   rw [Execution.regs]
   refine (List.filterMap_length_eq_length.mpr ?_).trans List.length_range
   intro n hn

@@ -82,15 +82,15 @@ theorem flatKeccakRows_price_le (tail : List ℕ) :
 /-- **The execution flattened**: `flatExecution t` on a memory of `2^κ` words and `R` `KECCAK`
 rows. -/
 theorem flatExecution_price_le {prog : LeanIsaProgram} (t : Execution prog)
-    (hκ : t.logMemorySize < 64) (hR : t.keccakRows.length < 2 ^ 64) :
-    flatExecutionC.price t ≤ 2 ^ t.logMemorySize * 1200 + t.keccakRows.length * 7200 + 1000 := by
+    (hκ : t.logMemorySize < 64) (hR : t.keccakFree.length < 2 ^ 64) :
+    flatExecutionC.price t ≤ 2 ^ t.logMemorySize * 1200 + t.keccakFree.length * 7200 + 1000 := by
   have hp : 2 ^ t.logMemorySize < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hκ
   have hl := flatMemoryFrom_le t.memory (fun a ↦ flatExecutionC.lam0.price t a + capture 2)
-    (c := 0) (t.stepCount :: t.keccakRows.length :: LeanVM.Ram.Lang.Flat.flatKeccakRows t.keccakRows []) hp
+    (c := 0) (t.stepCount :: t.keccakFree.length :: LeanVM.Ram.Lang.Flat.flatKeccakRows t.keccakFree []) hp
     (fun j ↦ by
       rw [flatExecutionC.lam0.price_eq]; price_omega) _ 0 rfl
-  have := flatKeccakRows_price_le [] t.keccakRows
-  have := length_price_le t.keccakRows hR
+  have := flatKeccakRows_price_le [] t.keccakFree
+  have := length_price_le t.keccakFree hR
   have := op_shl_one_le_word hκ
   rw [flatExecutionC.price_eq]
   rw [Nat.sub_zero] at hl
@@ -106,7 +106,7 @@ theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).length < 2 ^ 190)
     {X μ : ℕ} (hX : extractFDLC.price Ram.Dict.empty prog input (permutationQueriesVcv T) π ≤ X)
     (hκ : ∀ t, (extractFDL Ram.Dict.empty prog input (permutationQueriesVcv T) π).2 = some t →
-      t.logMemorySize ≤ μ ∧ t.logMemorySize < 64 ∧ t.keccakRows.length ≤ 2 ^ μ ∧ μ ≤ 30) :
+      t.logMemorySize ≤ μ ∧ t.logMemorySize < 64 ∧ t.keccakFree.length ≤ 2 ^ μ ∧ μ ≤ 30) :
     extractorFlatDC.price Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
       3000 * (CostMachine.encode prog).length +
