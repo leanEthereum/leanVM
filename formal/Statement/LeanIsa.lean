@@ -257,7 +257,7 @@ def keccakInput (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState :=
     let w (k : Fin 4) (i : Fin 2) : UInt64 := ((slot k).limb i).lane
     guard (lane 5 = 0 ∧ lane 6 = 0 ∧ lane 7 = 0 ∧ lane 8 = 0 ∧ lane 9 &&& 0xFFFFFFFF = 0)
     guard (w 1 0 >>> 16 = 0 ∧ w 1 1 = 0 ∧ w 3 0 >>> 16 = 0 ∧ w 3 1 = 0)
-    pure ((((s.set 5 (w 0 0)).set 6 (w 0 1)).set 7 (w 1 0 ||| w 2 0 <<< 16)).set 8
+    pure (((((s.set 5 (w 0 0)).set 6 (w 0 1)).set 7 (w 1 0 ||| w 2 0 <<< 16)).set 8
       (w 2 0 >>> 48 ||| w 2 1 <<< 16)).set 9 (lane 9 ||| w 2 1 >>> 48 ||| w 3 0 <<< 16))
   else
     guard (∀ k : Fin 4, slot k = 0)
