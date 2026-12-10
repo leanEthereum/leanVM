@@ -4,7 +4,7 @@ This page lists what stands between the Lean theorems of `formal/lean_sig_asm` a
 
 ## leanXMSS: what is proved now, and what it trusts
 
-The machine-code proof of the leanXMSS verifier `xmss_verify` is current: it is about the pinned 144-bit assembly, and it is built and checked. This section is its account. The sections after it describe the previous leanSPHINCS proof; where one of them applies to leanXMSS as it stands, this section says so.
+This section is the account of the machine-code proof of the leanXMSS verifier `xmss_verify`. The sections after it describe the leanSPHINCS proof; where one of them applies to leanXMSS, this section says so.
 
 **Proved.** `XmssAsm.X64.theorems_hold` and `XmssAsm.Arm.theorems_hold` prove the records `XmssAsm.Statement.X64.Theorems` and `XmssAsm.Statement.Arm.Theorems`, whose fields are `VerifyCorrect` and `VerifyConfined`. `VerifyCorrect` states the following for one architecture. Take any Kraken `Host` in which the seven programs `xmss_verify`, `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash` are `Placed`. Take any entry state that meets the hypotheses: `StackOk` for a stack of `xmssStackSize` bytes (5872 on x86-64, 5776 on AArch64), `ReadOnlyBuf` for the 36-byte public key, the 36-byte message, the 1894-byte signature and the round constants (`roundConstsBytes`, the bytes rustc's assembly holds at their label), on x86-64 the return address at `rsp` and the `GotAt` slots of `memcpy` and `memset`, and on AArch64 `ReadOnlyBuf` for the 28-byte framed context (`framedContextBytes`) and a return address in `X30` other than the entry of `xmss_verify`. Then every execution from the entry of `xmss_verify` reaches a state in which:
 
@@ -15,7 +15,7 @@ The machine-code proof of the leanXMSS verifier `xmss_verify` is current: it is 
 
 `VerifyConfined` is the same conclusion with all memory outside the declared stack, input, `.rodata` and (x86-64) GOT regions removed. The statements are in `XmssAsm/Statement/{Sizes,X64,Arm}.lean`, modules of definitions that import no proof (`formal/tools/statement-scan.py`); `LeanXmss.verifyWithKeccak` is the trusted statement's, `formal/Statement/LeanXmss.lean`.
 
-**Not proved for leanXMSS.** What the leanSPHINCS proof had and this one does not:
+**Not proved for leanXMSS.** What the leanSPHINCS proof has and this one does not:
 
 - No binding links the proved `xmss_verify`: the bindings' leanXMSS verification is the Rust crate compiled with the binding. The theorems are about code that does not ship.
 - The wrappers `xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, a compilation unit of its own pinned as `asm/xmss-wrapper-*.s`, with the order of checks and the codes of the leanSPHINCS wrappers) are proved at the level of the theorems only. `Theorems` has the six wrapper fields the leanSPHINCS record has (`wrapperBoolConfined`, `wrapperCheckedInvalid`, `wrapperCheckedValidConfined` and their `Correct` forms), proved in `NativeRustc{X64,Arm}/Wrapper/Xmss/`; `checkedErrorCode` (`XmssAsm/Statement/Sizes.lean`) is the specification of the checks. `LinkedElfVerifyConfined` has no wrapper modes, the compiled checkers have no `--wrappers`, and no witness places a wrapper, so nothing checks a wrapper in a linked file. On AArch64 the wrapper statements assume `RetOutside` for the wrapper's own code only; the proofs do not use the hypothesis, since the inner call needs only that its return address, an instruction of the wrapper, is not the entry of `xmss_verify`, which they prove.
