@@ -352,6 +352,21 @@ fn keccak_row_out_longer_than_written_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// A `KECCAK` whose out overlaps what it reads, a duplex step's state or a row's `cap`, is a compile error rather than
+/// a write-once conflict at run time.
+#[test]
+fn keccak_out_over_its_reads_is_rejected() {
+    for source in [
+        "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    keccak([0, 0], [0, 0], s, state=s)\n    return\n",
+        "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], st=1)\n    return\n",
+    ] {
+        let ast = parse(source).unwrap();
+        let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
+        let error = error.downcast_ref::<String>().unwrap();
+        assert!(error.contains("a keccak writes a cell it reads"), "{error}");
+    }
+}
+
 /// A general (non-keccak) `StackBuf(3)`: indexed writes, an indexed read feeding
 /// an arithmetic write into another slot, then two slots published. Confirms the
 /// stack cells are plain consecutive frame cells addressable by index.

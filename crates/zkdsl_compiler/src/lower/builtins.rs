@@ -54,7 +54,7 @@ impl FnLower<'_> {
                 st: true,
                 ..KeccakFlags::default()
             };
-            self.emit(LOp::Keccak {
+            self.emit_keccak(LOp::Keccak {
                 m,
                 run,
                 b8,
@@ -151,7 +151,7 @@ impl FnLower<'_> {
         if let Some(name) = free {
             self.pending.push(Hint::Resolved(RHint::KeccakFree { name }));
         }
-        self.emit(LOp::Keccak {
+        self.emit_keccak(LOp::Keccak {
             m,
             run,
             b8,
@@ -427,7 +427,7 @@ impl FnLower<'_> {
                 flags.trunc = out.trunc;
                 out.run
             };
-            self.emit(LOp::Keccak {
+            self.emit_keccak(LOp::Keccak {
                 m,
                 run,
                 b8,
@@ -438,6 +438,28 @@ impl FnLower<'_> {
             });
             state = Some(c);
         }
+    }
+
+    /// Emit a `KECCAK`, rejecting one that writes a cell it reads: its write would conflict with the value read.
+    fn emit_keccak(&mut self, op: LOp) {
+        let LOp::Keccak {
+            m,
+            run,
+            b8,
+            cap,
+            c,
+            flags,
+            ..
+        } = op
+        else {
+            unreachable!("a KECCAK")
+        };
+        let reads =
+            |o: &Off| m.contains(o) || (run..run + 2).contains(o) || *o == b8 || (cap..cap + CAP_CELLS).contains(o);
+        if keccak_written(c, &flags).iter().any(reads) {
+            self.fail("a keccak writes a cell it reads: its out overlaps its message, state or cap")
+        }
+        self.emit(op);
     }
 
     /// XOR the byte `v` into byte `at` of the message cells.
