@@ -637,14 +637,10 @@ impl FnLower<'_> {
         let before = self.code.len();
         let xo = if entered { 0 } else { self.expr(x) };
         let (rcells, binds) = self.ret_targets(targets);
-        // `@inline` arms expand here, and those are mostly hash walks: when one hashes, the `keccak`
-        // padding run and a two-to-one hash's closing lane are set once above the dispatch, where
+        // `@inline` arms expand here, and those are mostly hash walks: the `keccak` padding
+        // run and a two-to-one hash's closing lane are set once above the dispatch, where
         // they dominate every arm, not again in each.
-        if !entered && self.all_inline(arms) && {
-            let mut calls = Vec::new();
-            arms.iter().for_each(|a| expr_calls(a, &mut calls));
-            self.hashes_in_place(&calls, 0)
-        } {
+        if !entered && self.all_inline(arms) {
             self.keccak_pad_run();
             self.const_cell(crate::lower::builtins::two_to_one_close());
         }
@@ -698,20 +694,6 @@ impl FnLower<'_> {
             }
             _ => None,
         }
-    }
-
-    /// Whether lowering the calls `calls` in this frame hashes: one is a `keccak` builtin, or an `@inline` function
-    /// whose body's calls do, `depth` inlinings down. A plain call and a `mul_range` body run in frames of their own.
-    fn hashes_in_place(&self, calls: &[&str], depth: u32) -> bool {
-        calls.iter().any(|&f| {
-            matches!(f, "keccak" | "keccak_cells" | "keccak_row")
-                || self.defs.get(f).is_some_and(|d| {
-                    let mut inner = Vec::new();
-                    stmt_calls(&d.body, &mut inner);
-                    // An inline cycle fails later, with its own error.
-                    d.inline && depth < MAX_INLINE_DEPTH && self.hashes_in_place(&inner, depth + 1)
-                })
-        })
     }
 
     /// Whether every arm is an `@inline` call: a `match` that lowers through
@@ -1722,70 +1704,6 @@ impl FnLower<'_> {
                 self.stmt(&stmt);
             }
         }
-    }
-}
-
-/// How deep [`FnLower::hashes_in_place`] follows `@inline` calls, far past any program's nesting: deeper is a cycle.
-const MAX_INLINE_DEPTH: u32 = 64;
-
-/// The names `e` calls, builtins included.
-fn expr_calls<'e>(e: &'e Expr, out: &mut Vec<&'e str>) {
-    match e {
-        Expr::Call(f, args) => {
-            out.push(f);
-            args.iter().for_each(|a| expr_calls(a, out));
-        }
-        Expr::Add(a, b)
-        | Expr::Mul(a, b)
-        | Expr::Sub(a, b)
-        | Expr::Div(a, b)
-        | Expr::FieldDiv(a, b)
-        | Expr::Mod(a, b)
-        | Expr::Index(a, b)
-        | Expr::Pow(a, b) => [a, b].into_iter().for_each(|x| expr_calls(x, out)),
-        Expr::Slice(a, lo, hi) | Expr::ListComp(a, _, lo, hi) => {
-            [a, lo, hi].into_iter().for_each(|x| expr_calls(x, out))
-        }
-        Expr::GenPow(x) | Expr::HeapBufDyn(x) => expr_calls(x, out),
-        Expr::ListLit(xs) => xs.iter().for_each(|x| expr_calls(x, out)),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) => {}
-    }
-}
-
-/// The names `body` calls in its own frame, builtins included: a `mul_range` body's are its helper's.
-fn stmt_calls<'e>(body: &'e [Stmt], out: &mut Vec<&'e str>) {
-    for stmt in body {
-        let exprs: Vec<&Expr> = match &stmt.kind {
-            StmtKind::Let(_, e) | StmtKind::HintWitness { dest: e, .. } | StmtKind::Print { value: e, .. } => vec![e],
-            StmtKind::Call(f, args) | StmtKind::LetTuple(_, f, args) => {
-                out.push(f);
-                args.iter().collect()
-            }
-            StmtKind::AssertEq(a, b) | StmtKind::AssertNe(a, b) => vec![a, b],
-            StmtKind::AssertLt(e, LtBound::Runtime(b)) => vec![e, b],
-            StmtKind::AssertLt(e, LtBound::Const(_)) => vec![e],
-            StmtKind::If {
-                lhs, rhs, then, els, ..
-            } => {
-                stmt_calls(then, out);
-                stmt_calls(els, out);
-                vec![lhs, rhs]
-            }
-            StmtKind::Match { targets, x, arms } => targets.iter().chain([x]).chain(arms).collect(),
-            StmtKind::Store(a, b, c) => vec![a, b, c],
-            StmtKind::For {
-                hi: ForBound::Runtime(e),
-                ..
-            } => vec![e],
-            StmtKind::Unroll { lo, hi, body, .. } => {
-                stmt_calls(body, out);
-                vec![lo, hi]
-            }
-            StmtKind::Return(es) => es.iter().collect(),
-            StmtKind::CallIfNe(a, b, _, args) => [a, b].into_iter().chain(args).collect(),
-            StmtKind::For { .. } | StmtKind::LetHintWitness { .. } => Vec::new(),
-        };
-        exprs.into_iter().for_each(|e| expr_calls(e, out));
     }
 }
 
