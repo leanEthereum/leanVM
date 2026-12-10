@@ -2,38 +2,49 @@
   LeanVM.Protocol.Keccak.Phase
 
   The Keccak phase of the verifier (`keccakPhaseClaims`) as a specification, over any reading of
-  the claims: the shift sumcheck, then the Keccak reduction.
+  the claims: the batch of the table's claims (`keccakClaims`), then the Keccak reduction.
 -/
 
 module
 
-public import LeanVM.Protocol.Keccak.Shift
+public import LeanVM.Protocol.Keccak.Gkr
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.Verifier.KeccakPack
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier.EqKernel
+import LeanVM.ToMathlib.Finset
+import LeanVM.ToMathlib.List
 
 /-!
 # The Keccak phase
 
-`keccakPhaseClaims` takes the `104` claims on the `KECCAK` table's virtual columns (`vcol j`: the
-output words for `j < 35`, the previous row's words for `35 ≤ j < 64`, the row index at `64`, the
-input words from `65`) out of the claim list, checks there is one per column, in order, at one
-point, runs the shift sumcheck on the words (`shiftSpec`), and hands the claims it returns to the
-Keccak reduction (`gkrSpec`). The index claim's value is the verifier's own, `indexMle` at its
-point (`IdxOk`), true of every candidate.
+`keccakPhaseClaims` takes the `76` claims on the `KECCAK` table's virtual columns (`vcol j`: the
+output words for `j < 35`, the input words from `35`) out of the claim list, checks there is one
+per column, in order, at one point `τ`, batches them into a claim on the output's bits and one on
+the input words (`keccakClaims`, seven challenges), and hands the two to the Keccak reduction
+(`gkrSpec`) at `τ`.
 
 A candidate `q` is read through `Wire q c`, how a claim holds of it, and its `q_keccak` column
 `qk q`: its output word `w` at row `x` is `keccakO qk q x w`, word `w` of twelve rounds from its
-committed middle state, its input word `v` is `inWord`, and the Keccak predicate is `KeccakValid`,
-every step's committed middle state's words those of twelve rounds of its input (`midDelta` zero
-on the whole cube). The reading must make a virtual claim hold when its value is the extension the
-candidate gives it (`VirtualReading`).
+committed middle state, and its input word `v` is `inWord`. The reading must make a virtual claim
+hold when its value is the extension the candidate gives it (`VirtualReading`).
 
-**`keccakPhaseSpec`**: from doom of the claims and `KeccakValid` at a point of `P + 4`
-coordinates holding the `104` virtual claims (`PhasePre`), to doom of the claims left and the
-slices ring switching takes (`PhaseOut`): the shift sumcheck (`shiftSpec`), whose claims at its
-point are what the Keccak reduction's precondition needs (`shift_of_keccakPre`), then the reduction
-(`gkrSpec`).
+The committed middle state is not tested by challenges of the phase: the table sumcheck drew `τ`
+after the commitment, and carried the test "every output word of the middle state's mismatch has
+a zero extension" along its rounds, so the phase starts from that test at `τ` (`midAgree`).
+
+* **The batch** (`keccakClaimsSpec`): two zero tests on the `128` word indices, the claims'
+  mismatches (`claimDelta`, the output words at `0`, the input words from `keccakInputBase`) and
+  the middle state's (`midT`, the output words). Each of the seven challenges escapes at `1/|E|`
+  (a candidate alive after it passed both tests before it, or the challenge is the root of the
+  test it failed), lead `L₀·7/|E|`. Bound to the challenges, the tests are the reduction's
+  precondition: the output's claim, the middle state's agreement and the input words' claim
+  under the weights the verifier computes (`OutTrue`, `MidTrue`, `InTrue`).
+
+**`keccakPhaseSpec`**: from doom of the claims and `midAgree` at a point of `P + 4` coordinates
+holding the `76` virtual claims (`PhasePre`), to doom of the claims left and the slices ring
+switching takes (`PhaseOut`).
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -91,6 +102,20 @@ theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : Ke
   | _ :: steps, _ => (retOK_verifyKeccakLayer _ _ _).bind fun c hc ↦
       (retOK_keccakLayers logSteps steps c).mono fun _ h ↦ h.trans hc
 
+/-- The reduction returns a point of `h + 6` coordinates and `64` slices. -/
+theorem retOK_verifyKeccak (h : ℕ) (inst : List E) (output inputs : List E × E) :
+    RetOK (fun r : List E × List E ↦ r.1.length = h + 6 ∧ r.2.length = 64)
+      (verifyKeccak h inst output inputs) := by
+  rw [verifyKeccak_split]
+  simp only [VerifierProgram.bind_eq]
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
+    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
+  unfold openTail
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  exact (retOK_sumcheck 3 _ _).bind fun r hr ↦ (RetOK.readN kBits).bind fun sl hsl ↦
+    RetOK.bind_true fun _ ↦ RetOK.ret ⟨by
+      rw [hr, List.length_replicate, show qkeccakSlotBits = 6 by decide], hsl⟩
+
 /-- A specification from a precondition that never holds. -/
 def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (h : ∀ h, Pre h → False) :
@@ -100,10 +125,10 @@ def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
 
 /-! ## The reading -/
 
-/-- Global column of virtual column `j < 104` of the `KECCAK` table. -/
+/-- Global column of virtual column `j < 76` of the `KECCAK` table. -/
 def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 
-theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 104).map vcol := by
+theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 76).map vcol := by
   decide +kernel
 
 theorem vcol_lt (j : ℕ) : vcol j = 107 + j := by
@@ -116,43 +141,251 @@ variable (h : ℕ)
 def keccakO {β : Type} (qk : β → ℕ → K) (q : β) (x w : ℕ) : K :=
   outWord (roundsFrom 12 12 (inState h (qk q) 1 x)) w
 
-/-- The mismatch of output word `w` of the committed middle state at row `u`: that of twelve
-rounds of the input less the committed one. -/
-def midDelta (col : ℕ → K) (w u : ℕ) : E :=
-  ofK (outWord (roundsFrom 0 12 (inState h col 0 u)) w) - ofK (outWord (inState h col 1 u) w)
-
-/-- **The Keccak predicate**: every step's committed middle state has the output words of twelve
-rounds of its input. -/
-def KeccakValid (col : ℕ → K) : Prop := WordsZero (midDelta h col) h []
-
-theorem keccakValid_iff (col : ℕ → K) :
-    KeccakValid h col ↔ ∀ w < keccakOutputWords, ∀ u < 2 ^ h,
-      outWord (roundsFrom 0 12 (inState h col 0 u)) w = outWord (inState h col 1 u) w := by
-  unfold KeccakValid WordsZero
-  refine forall₂_congr fun w _ ↦ ?_
-  simp only [ZeroOn, List.length_nil, Nat.sub_zero, foldT_nil, midDelta, sub_eq_zero]
-  exact forall₂_congr fun u _ ↦ ⟨fun e ↦ ofK_injective e, fun e ↦ by rw [e]⟩
-
-/-- A column whose committed middle state is twelve rounds of the input satisfies the Keccak
-predicate. -/
-theorem keccakValid_of_regionValid {col : ℕ → K} (hr : RegionValid h col) : KeccakValid h col :=
-  (keccakValid_iff h col).2 fun _ _ u hu ↦ by rw [hr u hu]
-
 variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T : ℝ≥0∞}
 
 /-- **A reading of the virtual claims**: a virtual claim at a point of `h` coordinates holds of a
 candidate when its value is what the candidate's table gives there: the extension of output word
-`j`, of the previous row's word `j - 35` (`prevOf`, zero at row `0`), of the index, or of input
-word `j - 65`. -/
+`j`, or of input word `j - 35`. -/
 structure VirtualReading (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) : Prop where
   out : ∀ q pt v (j : ℕ), pt.length = h → j < keccakOutputWords →
     stepMle h pt (fun x ↦ keccakO h qk q x j) = v → Wire q ⟨vcol j, pt, v⟩
-  prev : ∀ q pt v (p : ℕ), pt.length = h → p < keccakPrevWords.length →
-    stepMle h pt (fun x ↦ prevOf (keccakO h qk q) x (keccakPrevWords.getD p 0)) = v →
-      Wire q ⟨vcol (35 + p), pt, v⟩
-  idx : ∀ q pt v, pt.length = h → v = indexMle pt → Wire q ⟨vcol 64, pt, v⟩
   inw : ∀ q pt v' (v : ℕ), pt.length = h → v < keccakInputWords →
-    stepMle h pt (fun x ↦ inWord h (qk q) x v) = v' → Wire q ⟨vcol (65 + v), pt, v'⟩
+    stepMle h pt (fun x ↦ inWord h (qk q) x v) = v' → Wire q ⟨vcol (35 + v), pt, v'⟩
+
+/-! ## The batch of the table's claims -/
+
+theorem claims_consts : keccakOutputWords = 35 ∧ keccakInputWords = 41 ∧ keccakInputBase = 48 ∧
+    keccakWordBits = 7 := by decide
+
+/-- A window of the word indices: `f (u - b)` on `b ≤ u < b + L`, `0` elsewhere. -/
+def win (b L : ℕ) (f : ℕ → E) (u : ℕ) : E := if b ≤ u ∧ u < b + L then f (u - b) else 0
+
+theorem sum_win (g : ℕ → E) {b L N : ℕ} (hbL : b + L ≤ N) (f : ℕ → E) :
+    ∑ u ∈ range N, g u * win b L f u = ∑ v ∈ range L, g (b + v) * f v := by
+  have e : range N = range (b + (L + (N - b - L))) := by congr 1; omega
+  rw [e, Finset.sum_range_add, Finset.sum_range_add,
+    Finset.sum_eq_zero (s := range b) fun u hu ↦ by
+      rw [win, ite_eq_right (by have := Finset.mem_range.1 hu; omega), mul_zero],
+    Finset.sum_eq_zero (s := range (N - b - L)) fun u _ ↦ by
+      rw [win, ite_eq_right (by omega), mul_zero], zero_add, add_zero]
+  refine Finset.sum_congr rfl fun v hv ↦ ?_
+  rw [win, ite_eq_left (by have := Finset.mem_range.1 hv; omega), Nat.add_sub_cancel_left]
+
+/-- The verifier's weights on a window of the word indices. -/
+theorem getD_window {a : List E} (ha : a.length = 7) {b L v : ℕ} (hbL : b + L ≤ 128)
+    (hv : v < L) : (((eqKernel a).drop b).take L).getD v 0 = eqAt a (b + v) := by
+  have e : (((eqKernel a).drop b).take L).getD v 0 = (eqKernel a).getD (b + v) 0 := by
+    simp [List.getD_eq_getElem?_getD, hv]
+  rw [e, eqKernel_getD, ha, ite_eq_left (by omega)]
+
+/-- The verifier's weighted sum of a window. -/
+theorem dot_window {a : List E} (ha : a.length = 7) {b L : ℕ} (hbL : b + L ≤ 128) {l : List E}
+    (hl : l.length = L) :
+    dot (((eqKernel a).drop b).take L) l = ∑ v ∈ range L, eqAt a (b + v) * l.getD v 0 := by
+  have hk : (eqKernel a).length = 128 := by rw [eqKernel_length, ha]; rfl
+  rw [dot_eq _ _ (by simp [hk, hl]; omega), show (((eqKernel a).drop b).take L).length = L by
+    simp [hk]; omega]
+  exact Finset.sum_congr rfl fun v hv ↦ by rw [getD_window ha hbL (Finset.mem_range.1 hv)]
+
+/-- The output words' weights: the first `35` of the batch's. -/
+abbrev outWeights (a : List E) : List E := ((eqKernel a).drop 0).take keccakOutputWords
+
+/-- The input words' weights: the batch's from `keccakInputBase`. -/
+abbrev inWeights (a : List E) : List E := ((eqKernel a).drop keccakInputBase).take keccakInputWords
+
+/-- `keccakClaims` after its challenges `a`. -/
+theorem keccakClaims_eq (out input : List E) :
+    keccakClaims out input = VerifierProgram.sampleChallenges keccakWordBits >>= fun a ↦
+      pure ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
+        (inWeights a, dot (inWeights a) input)) := by
+  unfold keccakClaims
+  rfl
+
+/-- The claims' mismatches on the word indices: each claim's value less the candidate's. -/
+noncomputable def claimDelta (col : ℕ → K) (tau out input : List E) (u : ℕ) : E :=
+  win 0 keccakOutputWords (fun w ↦ out.getD w 0 +
+      stepMle h tau (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w)) u +
+    win keccakInputBase keccakInputWords
+      (fun v ↦ input.getD v 0 + stepMle h tau (fun x ↦ inWord h col x v)) u
+
+/-- The middle state's mismatches on the word indices: twelve rounds of the input less the
+committed middle state, word by word. -/
+noncomputable def midT (col : ℕ → K) (tau : List E) (u : ℕ) : E :=
+  win 0 keccakOutputWords (fun w ↦
+    stepMle h tau (fun x ↦ outWord (roundsFrom 0 12 (inState h col 0 x)) w) +
+      stepMle h tau (fun x ↦ outWord (inState h col 1 x) w)) u
+
+/-- No mismatch: the claims hold. -/
+theorem claims_of_claimDelta (col : ℕ → K) {tau out input : List E}
+    (hz : ZeroOn (claimDelta h col tau out input) [] 7) :
+    outClaimsTrueMid h col tau out ∧ inClaimsTrue h col tau input := by
+  obtain ⟨c1, c2, c4, -⟩ := claims_consts
+  rw [zeroOn_nil] at hz
+  refine ⟨fun w hw ↦ ?_, fun v hv ↦ ?_⟩
+  · have := hz w (by omega)
+    simp only [claimDelta, win, c1, c2, c4] at this
+    rw [ite_eq_left (by omega), ite_eq_right (by omega), add_zero, Nat.sub_zero] at this
+    exact (add_eq_zero_iff_E.1 this).symm
+  · have := hz (48 + v) (by omega)
+    simp only [claimDelta, win, c1, c2, c4] at this
+    rw [ite_eq_right (by omega), ite_eq_left (by omega), zero_add,
+      Nat.add_sub_cancel_left] at this
+    exact (add_eq_zero_iff_E.1 this).symm
+
+/-- No mismatch: the middle state agrees. -/
+theorem midAgree_of_midT (col : ℕ → K) {tau : List E} (hz : ZeroOn (midT h col tau) [] 7) :
+    midAgree h col tau := by
+  obtain ⟨c1, -⟩ := claims_consts
+  rw [zeroOn_nil] at hz
+  intro w hw
+  have := hz w (by omega)
+  simp only [midT, win, c1] at this
+  rw [ite_eq_left (by omega), Nat.sub_zero] at this
+  exact add_eq_zero_iff_E.1 this
+
+/-- The output's bit weights read the output words. -/
+theorem wSum_outputWeights (pt words : List E) (st : ℕ → KeccakState) :
+    wSum h pt (keccakOutputWeights words) st =
+      ∑ w ∈ range keccakOutputWords, words.getD w 0 * stepMle h pt (fun x ↦ outWord (st x) w) := by
+  simp only [wSum, stepMle]
+  rw [Finset.sum_congr rfl fun x _ ↦ by rw [show (1600 : ℕ) = keccakBits from rfl,
+    sum_outputWeights]]
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun _ _ ↦ Finset.sum_congr rfl fun _ _ ↦ by ring
+
+/-- **Bound to the challenges, the claims' test is the reduction's output and input claims**: a
+candidate whose output and input words give the batched claims passes it. -/
+theorem claimDelta_of_true (col : ℕ → K) {tau out input a : List E} (ha : a.length = 7)
+    (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords)
+    (ho : OutTrue h col tau (keccakOutputWeights (outWeights a), dot (outWeights a) out))
+    (hi : InTrue h col tau (inWeights a, dot (inWeights a) input)) :
+    ZeroOn (claimDelta h col tau out input) a 7 := by
+  obtain ⟨c1, c2, c4, -⟩ := claims_consts
+  rw [zeroOn_full _ ha]
+  rw [OutTrue, wSum_outputWeights] at ho
+  rw [InTrue, InComb] at hi
+  have hO : ∑ w ∈ range keccakOutputWords, (outWeights a).getD w 0 *
+      stepMle h tau (fun x ↦ outWord (segState h col 1 12 x) w) =
+      ∑ w ∈ range keccakOutputWords, eqAt a (0 + w) *
+        stepMle h tau (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w) :=
+    Finset.sum_congr rfl fun w hw ↦ by
+      rw [getD_window ha (by rw [c1]; decide) (Finset.mem_range.1 hw)]; rfl
+  have hI : ∑ v ∈ range keccakInputWords, (inWeights a).getD v 0 *
+      stepMle h tau (fun x ↦ inWord h col x v) =
+      ∑ v ∈ range keccakInputWords, eqAt a (keccakInputBase + v) *
+        stepMle h tau (fun x ↦ inWord h col x v) :=
+    Finset.sum_congr rfl fun v hv ↦ by
+      rw [getD_window ha (by rw [c2, c4]; decide) (Finset.mem_range.1 hv)]
+  rw [hO, dot_window ha (by rw [c1]; decide) hout] at ho
+  rw [hI, dot_window ha (by rw [c2, c4]; decide) hin] at hi
+  simp only [claimDelta, mul_add, Finset.sum_add_distrib]
+  rw [sum_win _ (by rw [c1]; decide), sum_win _ (by rw [c2, c4]; decide)]
+  simp only [mul_add, Finset.sum_add_distrib]
+  rw [ho, hi]
+  linear_combination (CharTwo.two_eq_zero (R := E)) *
+    (∑ v ∈ range keccakOutputWords, eqAt a (0 + v) * out.getD v 0 +
+      ∑ v ∈ range keccakInputWords, eqAt a (keccakInputBase + v) * input.getD v 0)
+
+/-- **Bound to the challenges, the middle state's test is the reduction's agreement.** -/
+theorem midT_of_true (col : ℕ → K) {tau a : List E} (ha : a.length = 7)
+    (hm : MidTrue h col tau (keccakOutputWeights (outWeights a))) :
+    ZeroOn (midT h col tau) a 7 := by
+  obtain ⟨c1, -⟩ := claims_consts
+  rw [zeroOn_full _ ha]
+  rw [MidTrue, wSum_outputWeights, wSum_outputWeights] at hm
+  have hw : ∀ w ∈ range keccakOutputWords, (outWeights a).getD w 0 = eqAt a (0 + w) :=
+    fun w hw ↦ getD_window ha (by rw [c1]; decide) (Finset.mem_range.1 hw)
+  have e1 : ∑ w ∈ range keccakOutputWords, (outWeights a).getD w 0 *
+      stepMle h tau (fun x ↦ outWord (segState h col 0 12 x) w) =
+      ∑ w ∈ range keccakOutputWords, eqAt a (0 + w) *
+        stepMle h tau (fun x ↦ outWord (roundsFrom 0 12 (inState h col 0 x)) w) :=
+    Finset.sum_congr rfl fun w hw' ↦ by rw [hw w hw']; rfl
+  have e2 : ∑ w ∈ range keccakOutputWords, (outWeights a).getD w 0 *
+      stepMle h tau (fun x ↦ outWord (inState h col 1 x) w) =
+      ∑ w ∈ range keccakOutputWords, eqAt a (0 + w) *
+        stepMle h tau (fun x ↦ outWord (inState h col 1 x) w) :=
+    Finset.sum_congr rfl fun w hw' ↦ by rw [hw w hw']
+  rw [e1, e2] at hm
+  simp only [midT]
+  rw [sum_win _ (by rw [c1]; decide)]
+  simp only [mul_add, Finset.sum_add_distrib]
+  exact add_eq_zero_iff_E.2 hm
+
+theorem lead_eq7 (L₀ : ℕ) :
+    (∑ i ∈ range keccakWordBits, (L₀ : ℝ≥0∞) * ztE 7 (0 + i)) = (L₀ : ℝ≥0∞) * errE 7 := by
+  simp only [show keccakWordBits = 7 from rfl, Finset.sum_range_succ, Finset.sum_range_zero, ztE,
+    errE]
+  norm_num
+  ring
+
+omit [Finite β] in
+/-- The escape of a batching challenge: the claims' test and the middle state's, `1/|E|` each, in
+separate states. -/
+theorem batch_escape (δ μ : β → ℕ → E) (R : β → Prop) (acc : List E) (q : β)
+    (hq : ¬ (ZeroOn (δ q) acc 7 ∧ ZeroOn (μ q) acc 7 ∧ R q)) :
+    avgE (fun c ↦ indE (ZeroOn (δ q) (acc ++ [c]) 7 ∧ ZeroOn (μ q) (acc ++ [c]) 7 ∧ R q)) ≤
+      ztE 7 acc.length := by
+  unfold ztE
+  split_ifs with hn
+  · by_cases hR : R q
+    · by_cases hz : ZeroOn (δ q) acc 7
+      · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.2.1).trans
+          (zeroOn_escape (μ q) hn fun hb ↦ hq ⟨hz, hb, hR⟩)
+      · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.1).trans (zeroOn_escape (δ q) hn hz)
+    · exact (avgE_mono fun c ↦ indE_mono (q := False) fun h ↦ hR h.2.2).trans
+        ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)
+  · exact avgE_indE_le_one _
+
+/-- The batch's precondition: the table's claims at `tau`, and the middle state's agreement. -/
+def ClaimsPre (C : List Ev → Set β) (qk : β → ℕ → K) (R : β → Prop) (tau out input : List E)
+    (hist : List Ev) : Prop :=
+  Doomed C (fun q ↦ (outClaimsTrueMid h (qk q) tau out ∧ inClaimsTrue h (qk q) tau input) ∧
+    midAgree h (qk q) tau ∧ R q) hist
+
+/-- The batch's postcondition: the reduction's precondition at `tau`. -/
+def ClaimsPost (C : List Ev → Set β) (qk : β → ℕ → K) (R : β → Prop) (tau : List E)
+    (r : (List E × E) × (List E × E)) (hist : List Ev) : Prop :=
+  r.1.1.length = 1600 ∧ Doomed C (fun q ↦ OutTrue h (qk q) tau r.1 ∧ MidTrue h (qk q) tau r.1.1 ∧
+    InTrue h (qk q) tau r.2 ∧ R q) hist
+
+omit [Finite β] in
+/-- Bound to the challenges `a`, the two tests give the reduction's precondition. -/
+theorem claimsPost_of {qk : β → ℕ → K} {R : β → Prop} {tau out input a : List E}
+    (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords)
+    (ha : a.length = 7) {hist : List Ev}
+    (hd : Doomed C (fun q ↦ ZeroOn (claimDelta h (qk q) tau out input) a 7 ∧
+      ZeroOn (midT h (qk q) tau) a 7 ∧ R q) hist) :
+    ClaimsPost h C qk R tau ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
+      (inWeights a, dot (inWeights a) input)) hist := by
+  dsimp only [ClaimsPost]
+  refine ⟨keccakOutputWeights_length (outWeights a), Doomed.mono hd fun q hq ↦ ?_⟩
+  obtain ⟨ho, hm, hi, hR⟩ := hq
+  exact ⟨claimDelta_of_true h (qk q) ha hout hin ho hi, midT_of_true h (qk q) ha hm, hR⟩
+
+open Classical in
+/-- **The batch of the table's claims** (`keccakClaims`): from doom of "the output and input
+words' claims hold at `tau` and the middle state agrees there" to doom of the reduction's
+precondition at `tau`. Lead `L₀·7/|E|`, then the follower's `T`. -/
+noncomputable def keccakClaimsSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
+    (qk : β → ℕ → K) (R : β → Prop) {tau out input : List E}
+    (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords) :
+    Spec (keccakClaims out input) (ClaimsPre h C qk R tau out input) (ClaimsPost h C qk R tau)
+      εmax ((L₀ : ℝ≥0∞) * errE 7 + T) T :=
+  let δ := fun q ↦ claimDelta h (qk q) tau out input
+  let μ := fun q ↦ midT h (qk q) tau
+  Spec.congr (keccakClaims_eq out input).symm <|
+  ((doomSampleN (εmax := εmax) (T := T) hst hcard
+    (fun acc q ↦ ZeroOn (δ q) acc 7 ∧ ZeroOn (μ q) acc 7 ∧ R q)
+    (ztE 7) (fun acc q hq ↦ batch_escape δ μ R acc q hq) keccakWordBits []).mono
+    (fun _ hd ↦ Doomed.mono hd fun q ⟨hz, hm, hR⟩ ↦
+      ⟨claims_of_claimDelta h (qk q) hz, midAgree_of_midT h (qk q) hm, hR⟩)
+    (fun _ _ h' ↦ h') le_rfl (by simp only [List.length_nil, lead_eq7, le_refl]) le_rfl).bind' fun a ↦
+  (Spec.ret (Post := ClaimsPost h C qk R tau)
+      ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
+        (inWeights a, dot (inWeights a) input))).mono
+    (fun _ hp ↦ claimsPost_of h hout hin hp.1 hp.2)
+    (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
 /-! ## The phase -/
 
@@ -160,21 +393,18 @@ structure VirtualReading (Wire : β → ColumnClaim → Prop) (qk : β → ℕ �
 abbrev virtOf (claims : List ColumnClaim) : List ColumnClaim :=
   claims.filter fun c ↦ c.column ∈ keccakVirtualColumns
 
-/-- The index claim's value is the index's extension at its point, as the verifier evaluates it. -/
-def IdxOk (claims : List ColumnClaim) : Prop :=
-  ∀ c ∈ claims, c.column = vcol 64 → c.value = indexMle c.point
-
 /-- The program's check on the virtual claims. -/
 abbrev VirtOk (claims : List ColumnClaim) : Prop :=
   (virtOf claims).map (·.column) = keccakVirtualColumns ∧
     ∀ c ∈ virtOf claims, c.point = ((virtOf claims).headD default).point
 
 /-- **The phase's precondition**: at a point `pt` of `h` coordinates the claims hold a claim on
-every virtual column, and no candidate satisfies every claim with `KeccakValid`. -/
+every virtual column, and no candidate satisfies every claim with its middle state agreeing at
+`pt`. -/
 def PhasePre (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) (claims : List ColumnClaim)
     (hist : List Ev) : Prop :=
-  ∃ pt : List E, pt.length = h ∧ (∀ j < 104, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) ∧
-    Doomed C (fun q ↦ (∀ c ∈ claims, Wire q c) ∧ KeccakValid h (qk q)) hist
+  ∃ pt : List E, pt.length = h ∧ (∀ j < 76, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) ∧
+    Doomed C (fun q ↦ (∀ c ∈ claims, Wire q c) ∧ midAgree h (qk q) pt) hist
 
 /-- **The phase's postcondition**: `64` slices at a point of `h + 6` coordinates, and no candidate
 satisfies the claims returned and the slices of its `q_keccak`. -/
@@ -183,23 +413,29 @@ def PhaseOut (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K)
   (r.2.1.length = h + 6 ∧ r.2.2.length = 64) ∧
     Doomed C (fun q ↦ (∀ c ∈ r.1, Wire q c) ∧ slicesTrue h (qk q) r.2.1 r.2.2) hist
 
+theorem keccakInw_sub : keccakInw - keccakOut = 35 := by decide +kernel
+
+/-- The batch's claims of a claim list, at its virtual claims. -/
+abbrev outOf (claims : List ColumnClaim) : List E :=
+  (List.range keccakOutputWords).map fun w ↦ ((virtOf claims).map (·.value)).getD w 0
+
+abbrev inOf (claims : List ColumnClaim) : List E :=
+  (List.range keccakInputWords).map fun v ↦
+    ((virtOf claims).map (·.value)).getD (keccakInw - keccakOut + v) 0
+
 /-- The program, step by step. -/
 theorem keccakPhaseClaims_split (layout : Layout) (claims : List ColumnClaim) :
     keccakPhaseClaims layout claims =
       (VerifierProgram.require (VirtOk claims)).bind fun _ ↦
-      (verifyShift ((virtOf claims).headD default).point
-        ((List.range keccakOutputWords).map fun w ↦ ((virtOf claims).map (·.value)).getD w 0)
-        ((List.range keccakInputWords).map fun v ↦
-          ((virtOf claims).map (·.value)).getD (keccakInw - keccakOut + v) 0)
-        ((List.range keccakPrevWords.length).map fun p ↦
-          ((virtOf claims).map (·.value)).getD (keccakPrev - keccakOut + p) 0)).bind fun s ↦
-      (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) s.1 s.2.1 s.2.2).bind fun r ↦
+      (keccakClaims (outOf claims) (inOf claims)).bind fun s ↦
+      (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) ((virtOf claims).headD default).point
+        s.1 s.2).bind fun r ↦
       VerifierProgram.ret (claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns), r.1, r.2) :=
   rfl
 
-/-- The virtual claims are `104`, claim `j` on `vcol j`. -/
+/-- The virtual claims are `76`, claim `j` on `vcol j`. -/
 theorem virtOf_get {claims : List ColumnClaim} (hok : VirtOk claims) :
-    (virtOf claims).length = 104 ∧ ∀ j (hj : j < (virtOf claims).length),
+    (virtOf claims).length = 76 ∧ ∀ j (hj : j < (virtOf claims).length),
       ((virtOf claims)[j]).column = vcol j := by
   have hl := congrArg List.length hok.1
   rw [List.length_map, keccakVirtualColumns_eq, List.length_map, List.length_range] at hl
@@ -212,7 +448,7 @@ theorem virtOf_get {claims : List ColumnClaim} (hok : VirtOk claims) :
 
 /-- Once the check passes, the virtual claims' point is `pt`. -/
 theorem virt_point {claims : List ColumnClaim} {pt : List E} (hok : VirtOk claims)
-    (hv : ∀ j < 104, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) :
+    (hv : ∀ j < 76, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) :
     ((virtOf claims).headD default).point = pt := by
   obtain ⟨v, hmem⟩ := hv 0 (by norm_num)
   have hin : (⟨vcol 0, pt, v⟩ : ColumnClaim) ∈ virtOf claims := by
@@ -225,194 +461,97 @@ theorem virt_point {claims : List ColumnClaim} {pt : List E} (hok : VirtOk claim
 /-- A claim of the list on a virtual column is the `j`-th virtual claim. -/
 theorem virt_mem {claims : List ColumnClaim} (hok : VirtOk claims) {c : ColumnClaim}
     (hc : c ∈ claims) (hm : c.column ∈ keccakVirtualColumns) :
-    ∃ j < 104, c.column = vcol j ∧ c.point = ((virtOf claims).headD default).point ∧
+    ∃ j < 76, c.column = vcol j ∧ c.point = ((virtOf claims).headD default).point ∧
       c.value = ((virtOf claims).map (·.value)).getD j 0 := by
   have hcv : c ∈ virtOf claims := List.mem_filter.mpr ⟨hc, by simpa using hm⟩
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hcv
   obtain ⟨hl, hcol⟩ := virtOf_get hok
   refine ⟨j, by omega, hcol j hj, hok.2 _ hcv, by simp [hj]⟩
 
-theorem keccakIdx_sub : keccakIdx - keccakOut = 64 := by decide +kernel
-
-/-- Once the check passes, the index claim's value is the index's extension at the virtual
-claims' point. -/
-theorem idx_of_idxOk {claims : List ColumnClaim} (hok : VirtOk claims) (hidx : IdxOk claims) :
-    ((virtOf claims).map (·.value)).getD (keccakIdx - keccakOut) 0 =
-      indexMle ((virtOf claims).headD default).point := by
-  obtain ⟨hl, hcol⟩ := virtOf_get hok
-  have h64 : 64 < (virtOf claims).length := by omega
-  have hmem : (virtOf claims)[64] ∈ virtOf claims := List.getElem_mem h64
-  rw [keccakIdx_sub, List.getD_eq_getElem _ _ (by simpa using h64), List.getElem_map,
-    ← hok.2 _ hmem]
-  exact hidx _ (List.mem_filter.mp hmem).1 (hcol 64 h64)
-
-theorem keccakPrev_sub : keccakPrev - keccakOut = 35 := by decide +kernel
-
-theorem keccakInw_sub : keccakInw - keccakOut = 65 := by decide +kernel
-
-/-- The shift's claims of a claim list, at its virtual claims. -/
-abbrev outOf (claims : List ColumnClaim) : List E :=
-  (List.range keccakOutputWords).map fun w ↦ ((virtOf claims).map (·.value)).getD w 0
-
-abbrev inOf (claims : List ColumnClaim) : List E :=
-  (List.range keccakInputWords).map fun v ↦
-    ((virtOf claims).map (·.value)).getD (keccakInw - keccakOut + v) 0
-
-abbrev prevOfClaims (claims : List ColumnClaim) : List E :=
-  (List.range keccakPrevWords.length).map fun p ↦
-    ((virtOf claims).map (·.value)).getD (keccakPrev - keccakOut + p) 0
-
 omit [Finite β] in
-/-- **Before the shift, the doom carried in is the shift's precondition**: once both checks pass,
-a candidate whose table gives the words the claims list, `KeccakValid`, and the claims off the
-virtual columns, satisfies every claim. -/
-theorem shiftPre_of_phasePre {Wire : β → ColumnClaim → Prop} {qk : β → ℕ → K}
+/-- **Before the batch, the doom carried in is the batch's precondition**: once the check passes,
+a candidate whose table gives the words the claims list, whose middle state agrees, and which
+satisfies the claims off the virtual columns, satisfies every claim. -/
+theorem claimsPre_of_phasePre {Wire : β → ColumnClaim → Prop} {qk : β → ℕ → K}
     (hW : VirtualReading h Wire qk) {claims : List ColumnClaim} {hist : List Ev}
-    (hpre : PhasePre h (C := C) Wire qk claims hist) (hok : VirtOk claims)
-    (hidx : ((virtOf claims).map (·.value)).getD (keccakIdx - keccakOut) 0 =
-      indexMle ((virtOf claims).headD default).point) :
-    Doomed C (fun q ↦ ShiftClaims h (keccakO h qk q) (fun x v ↦ inWord h (qk q) x v)
-        ((virtOf claims).headD default).point (outOf claims) (inOf claims) (prevOfClaims claims) ∧
-      WordsZero (midDelta h (qk q)) h [] ∧
-      ∀ c ∈ claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns), Wire q c) hist := by
+    (hpre : PhasePre h (C := C) Wire qk claims hist) (hok : VirtOk claims) :
+    ClaimsPre h C qk (fun q ↦ ∀ c ∈ claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns),
+      Wire q c) ((virtOf claims).headD default).point (outOf claims) (inOf claims) hist := by
   obtain ⟨pt, hpt, hv, hdoom⟩ := hpre
   have hp := virt_point hok hv
-  intro q hq ⟨⟨hout, hin, hprev⟩, hz, hR⟩
+  intro q hq ⟨⟨hout, hin⟩, hz, hR⟩
+  rw [hp] at hz
   refine hdoom q hq ⟨fun c hc ↦ ?_, hz⟩
   by_cases hm : c.column ∈ keccakVirtualColumns
   · obtain ⟨j, hj, hcol, hcp, hcv⟩ := virt_mem hok hc hm
     obtain ⟨col, cpt, v⟩ := c
     simp only at hcol hcp hcv
     subst hcol hcp hcv
-    rw [hp] at hout hin hprev hidx ⊢
+    rw [hp] at hout hin ⊢
     by_cases h35 : j < 35
-    · refine hW.out q pt _ j hpt h35 ?_
-      rw [hout j h35]
+    · refine hW.out q pt _ j hpt h35 ((hout j h35).trans ?_)
       simp [List.getD_eq_getElem?_getD, h35, show keccakOutputWords = 35 from rfl]
-    · by_cases h64 : j < 64
-      · have e := hW.prev q pt (((virtOf claims).map (·.value)).getD j 0) (j - 35) hpt
-          (by simp [keccakPrevWords]; omega) ?_
-        · rwa [show 35 + (j - 35) = j by omega] at e
-        rw [hprev (j - 35) (by simp [keccakPrevWords]; omega)]
-        simp [List.getD_eq_getElem?_getD, show j - 35 < keccakPrevWords.length by
-          simp [keccakPrevWords]; omega, keccakPrev_sub, show 35 + (j - 35) = j by omega]
-      · by_cases h65 : j = 64
-        · subst h65
-          exact hW.idx q pt _ hpt (by rwa [keccakIdx_sub] at hidx)
-        · have e := hW.inw q pt (((virtOf claims).map (·.value)).getD j 0) (j - 65) hpt
-            (by simp [keccakInputWords, keccakFlagCount]; omega) ?_
-          · rwa [show 65 + (j - 65) = j by omega] at e
-          rw [hin (j - 65) (by simp [keccakInputWords, keccakFlagCount]; omega)]
-          simp [List.getD_eq_getElem?_getD, show j - 65 < keccakInputWords by
-            simp [keccakInputWords, keccakFlagCount]; omega, keccakInw_sub,
-            show 65 + (j - 65) = j by omega]
+    · have e := hW.inw q pt (((virtOf claims).map (·.value)).getD j 0) (j - 35) hpt
+        (by simp [keccakInputWords, keccakFlagCount]; omega) ?_
+      · rwa [show 35 + (j - 35) = j by omega] at e
+      rw [hin (j - 35) (by simp [keccakInputWords, keccakFlagCount]; omega)]
+      simp [List.getD_eq_getElem?_getD, show j - 35 < keccakInputWords by
+        simp [keccakInputWords, keccakFlagCount]; omega, keccakInw_sub,
+        show 35 + (j - 35) = j by omega]
   · exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
 
-omit [Finite β] in
-/-- The output's bit weights read the output words. -/
-theorem wSum_outputWeights (pt words : List E) (st : ℕ → KeccakState) :
-    wSum h pt (keccakOutputWeights words) st =
-      ∑ w ∈ range keccakOutputWords, words.getD w 0 * stepMle h pt (fun x ↦ outWord (st x) w) := by
-  simp only [wSum, stepMle]
-  rw [Finset.sum_congr rfl fun x _ ↦ by rw [show (1600 : ℕ) = keccakBits from rfl,
-    sum_outputWeights]]
-  simp only [Finset.mul_sum]
-  rw [Finset.sum_comm]
-  exact Finset.sum_congr rfl fun _ _ ↦ Finset.sum_congr rfl fun _ _ ↦ by ring
-
-omit [Finite β] in
-/-- **The Keccak reduction's precondition gives the shift's claims at its point**: the output's
-claim under the words' bit weights is the output words' claim, the middle state's agreement under
-them is the weighted agreement of its words, and the input words' claim is the same. -/
-theorem shift_of_keccakPre (qk : β → ℕ → K) (q : β) {pt words : List E}
-    {output inputs : List E × E} (hw : output.1 = keccakOutputWeights words)
-    (hout : OutTrue h (qk q) pt output) (hmid : MidTrue h (qk q) pt output.1)
-    (hin : InTrue h (qk q) pt inputs) :
-    OutComb h (keccakO h qk q) pt words output.2 ∧
-      InComb h (fun x v ↦ inWord h (qk q) x v) pt inputs.1 inputs.2 ∧
-      MidComb h (midDelta h (qk q)) pt words := by
-  refine ⟨?_, hin, ?_⟩
-  · rw [OutTrue, hw, wSum_outputWeights] at hout
-    exact hout
-  · rw [MidTrue, hw, wSum_outputWeights, wSum_outputWeights] at hmid
-    have e : ∀ w, midMle h (midDelta h (qk q)) w pt =
-        stepMle h pt (fun x ↦ outWord (segState h (qk q) 0 12 x) w) -
-          stepMle h pt (fun x ↦ outWord (inState h (qk q) 1 x) w) := fun w ↦ by
-      simp only [midMle, stepMle, midDelta, mul_sub, Finset.sum_sub_distrib]
-      rfl
-    unfold MidComb
-    simp only [e, mul_sub, Finset.sum_sub_distrib]
-    rw [hmid, sub_self]
-
-omit [Finite β] in
 /-- **The honest side**: on a column whose committed middle state is twelve rounds of the input,
-the shift's output claim is the reduction's output claim, and the middle state agrees. -/
-theorem keccakPre_of_valid (col : ℕ → K) {pt words : List E} {output : List E × E}
-    (hw : output.1 = keccakOutputWeights words)
-    (hout : OutComb h (fun x w ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w) pt words
-      output.2)
-    (hreg : RegionValid h col) :
-    OutTrue h col pt output ∧ MidTrue h col pt output.1 := by
-  refine ⟨?_, ?_⟩
-  · rw [OutTrue, hw, wSum_outputWeights]
-    exact hout
-  · refine Finset.sum_congr rfl fun x hx ↦ ?_
-    rw [hreg x (Finset.mem_range.1 hx)]
-    rfl
+the middle state agrees at every point. -/
+theorem midAgree_of_valid {col : ℕ → K} (hreg : RegionValid h col) (pt : List E) :
+    midAgree h col pt := fun _ _ ↦ by
+  unfold stepMle
+  exact Finset.sum_congr rfl fun x hx ↦ by simp only [hreg x (Finset.mem_range.1 hx)]
+
+theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
+  simp only [errE, Nat.cast_add, add_mul]
 
 open Classical in
 /-- **The Keccak phase's specification**, for `h = P + 4` steps' variables: from `PhasePre` to
-`PhaseOut`, by the shift sumcheck (`shiftSpec`, lead `L₀·7/|E|`, each round `L₀·2/|E|`) and the
-Keccak reduction (`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·46/|E|` after their grinds,
-every pack and position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
+`PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·7/|E|`) and the Keccak reduction
+(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·46/|E|` after their grinds, every pack and
+position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard ≤ L₀)
     (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) (P : ℕ) (hW : VirtualReading (P + 4) Wire qk)
     (layout : Layout) (hτ : layout.tableLogHeights.getD opKeccak 0 = P + 4) (hT : T ≤ εmax)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax)
-    (claims : List ColumnClaim) (hidx : IdxOk claims) :
+    (claims : List ColumnClaim) :
     Spec (keccakPhaseClaims layout claims) (PhasePre (P + 4) (C := C) Wire qk claims)
-      (PhaseOut (P + 4) (C := C) Wire qk) εmax ((L₀ : ℝ≥0∞) * errE 7) T :=
-  have h2' : (L₀ : ℝ≥0∞) * errE 2 ≤ εmax := le_trans le_add_self h2
-  have h1' : (L₀ : ℝ≥0∞) * errE 1 ≤ εmax :=
-    le_trans (by gcongr; exact errE_mono (by norm_num)) h2'
+      (PhaseOut (P + 4) (C := C) Wire qk) εmax ((L₀ : ℝ≥0∞) * errE 8) T :=
   let point := ((virtOf claims).headD default).point
   let claims' := claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
   let R := fun q ↦ ∀ c ∈ claims', Wire q c
-  let O := keccakO (P + 4) qk
-  let I := fun q x v ↦ inWord (P + 4) (qk q) x v
-  let D := fun q ↦ midDelta (P + 4) (qk q)
+  have hlead : (L₀ : ℝ≥0∞) * errE 7 + (L₀ : ℝ≥0∞) * errE 1 = (L₀ : ℝ≥0∞) * errE 8 := by
+    rw [← mul_add, errE_add]
   Spec.congr (keccakPhaseClaims_split layout claims).symm <|
-  (Spec.require (εmax := εmax) (T := (L₀ : ℝ≥0∞) * errE 7)
-      (Post := fun _ hh ↦ point.length = P + 4 ∧ Doomed C (fun q ↦
-        ShiftClaims (P + 4) (O q) (I q) point (outOf claims) (inOf claims) (prevOfClaims claims) ∧
-          WordsZero (D q) (P + 4) [] ∧ R q) hh)
+  (Spec.require (εmax := εmax) (T := (L₀ : ℝ≥0∞) * errE 8)
+      (Post := fun _ hh ↦ point.length = P + 4 ∧
+        ClaimsPre (P + 4) C qk R point (outOf claims) (inOf claims) hh)
       (fun _ hp hc ↦ ⟨by
         obtain ⟨pt, hpt, hv, -⟩ := hp
         show ((virtOf claims).headD default).point.length = P + 4
         rw [virt_point hc hv]; exact hpt,
-        shiftPre_of_phasePre (P + 4) hW hp hc (idx_of_idxOk hc hidx)⟩)).bind' fun _ ↦
+        claimsPre_of_phasePre (P + 4) hW hp hc⟩)).bind' fun _ ↦
   if hn : point.length = P + 4 then
-    ((shiftSpec (P + 4) (T := (L₀ : ℝ≥0∞) * errE 1) hst hcard R O I D hn (by simp) (by simp)
-      (by simp) h1' h2').mono (fun _ hp ↦ hp.2) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind'
+    ((keccakClaimsSpec (P + 4) (T := (L₀ : ℝ≥0∞) * errE 1) hst hcard qk R (by simp)
+      (by simp)).mono (fun _ hp ↦ hp.2) (fun _ _ h' ↦ h') le_rfl (le_of_eq hlead) le_rfl).bind'
       fun s ↦
-    if hs : s.1.length = P + 4 ∧ s.2.1.1.length = 1600 then
+    if hs : s.1.1.length = 1600 then
       Spec.congr (by rw [hτ]; rfl) <|
-      ((gkrSpec (output := s.2.1) (inputs := s.2.2) hst hcard R qk P hs.1 hs.2 hT h46 h3 h2).mono
-          (fun _ (hp : ShiftPost (P + 4) C O I D R s _) ↦ by
-            obtain ⟨-, words, hwords, hd⟩ := hp
-            exact Doomed.mono hd fun q ⟨ho, hm, hi, hR⟩ ↦
-              (shift_of_keccakPre (P + 4) qk q (output := s.2.1) (inputs := s.2.2) hwords ho hm
-                hi).imp id fun h' ↦ h'.imp id fun h'' ↦ ⟨h'', hR⟩)
+      ((gkrSpec (output := s.1) (inputs := s.2) hst hcard R qk P hn hs hT h46 h3 h2).mono
+          (fun _ (hp : ClaimsPost (P + 4) C qk R point s _) ↦ hp.2)
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl).bind' fun r ↦
         (Spec.ret (Post := PhaseOut (P + 4) (C := C) Wire qk) (claims', r.1, r.2)).mono
           (fun _ ⟨hl1, hl2, hpost⟩ ↦
             ⟨⟨hl1, hl2⟩, fun q hq ⟨hcl, hsl⟩ ↦ hpost q hq ⟨hsl, hcl⟩⟩)
           (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
-    else specOfFalse' fun _ (hp : ShiftPost (P + 4) C O I D R s _) ↦ hs ⟨hp.1, by
-      obtain ⟨-, words, hwords, -⟩ := hp
-      rw [hwords, keccakOutputWeights_length]⟩
+    else specOfFalse' fun _ (hp : ClaimsPost (P + 4) C qk R point s _) ↦ hs hp.1
   else specOfFalse' fun _ hp ↦ hn hp.1
 
 end

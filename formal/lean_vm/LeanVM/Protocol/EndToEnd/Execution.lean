@@ -19,8 +19,8 @@ public import LeanVM.Protocol.Extraction.Hinted
 leanISA instance at admissible sizes carries a witness
 (`witnessOf`, the adaptor's read-back) that represents a valid execution of the program on the
 input. It composes `satisfiedBy_witnessOf` (the adaptor's soundness) with `constraintSoundness`
-(`Arithmetization.Soundness.Theorem`), and reads the execution's `KECCAK` table off the stack
-(`keccakRows_witnessOf`). The witness is kept, as recursion needs it.
+(`Arithmetization.Soundness.Theorem`), and reads the execution's hinted values off the stack's
+`KECCAK` table (`keccakRows_witnessOf`). The witness is kept, as recursion needs it.
 -/
 
 namespace LeanVM.Protocol.EndToEnd
@@ -31,14 +31,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.L
 
 /-- **The extracted stack has an execution.** On admissible sizes, a stack satisfying the leanISA
 instance's relation reads back to a witness that represents a valid execution of the program on
-the input, whose `KECCAK` table is the stack's: each row's registers are the `pc` and `fp` columns'
-cells, its hinted value is read off the flag word's column and the input lanes' (`QKECCAK`'s
-slots). -/
+the input, whose hinted values are the stack's `KECCAK` table's: each row's registers are the `pc`
+and `fp` columns' cells, its hinted value is read off the flag word's column and the input lanes'
+(`QKECCAK`'s slots). -/
 theorem execution_of_extracted {prog : LeanIsaProgram} {input : PublicInput}
     {s : Sizes} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog)
     (h : M3Holds (leanIsaInstance prog s) input q) :
     ∃ t, AssignmentRepresents (witnessOf prog s q) t ∧ ValidExecution prog input t ∧
-      t.keccakRows = List.ofFn fun x : Fin (s.rows 5) ↦
+      t.keccakFree = List.ofFn fun x : Fin (s.rows 5) ↦
         let col (i : ℕ) (hi : i < 14) : K := ((leanIsaInstance prog s).column q
           ⟨opIdx 5, ⟨i, lt_of_lt_of_le (by omega) width_keccak.ge⟩⟩).values.get
             (Fin.castLE (s.rows_le 5) x)

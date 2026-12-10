@@ -670,23 +670,20 @@ the root's words in lanes `4 … 7`, the rest zero. -/
 def daFirst (root iv : Common.DigestBytes) : KState := lanesToState (freshSpongeInput iv root)
 
 /-- **The state of label `j`'s nonce, `j - 1`, after the seeded sponge's answer `y`**: the nonce
-and its tag added to its first four lanes (`absorb_nonce` on a copy of the seeded sponge). -/
+and its tag over the rate, the capacity kept (`absorb_nonce` on a copy of the seeded sponge). -/
 def daNext (j : Fin nLabels) (y : KState) : KState :=
   lanesToState (nonceInput (stateToLanes y) (j.val - 1))
 
-/-- At most four waiting scalars keep the lanes from `16` on. -/
-theorem duplexInput_high (s : Sponge) (hs : s.pending.length ≤ 4) (i : ℕ) (hi : 16 ≤ i)
-    (hi' : i < 25) : (duplexInput s)[i] = s.state[i] := by
-  simp only [duplexInput, Vector.getElem_ofFn]
-  rw [List.getD_eq_default _ _ (by rw [length_rateWords]; omega)]
-  exact UInt64.xor_zero
+theorem duplexInput_high (s : Sponge) (i : ℕ) (hi : 16 ≤ i) (hi' : i < 25) :
+    (duplexInput s)[i] = s.state[i] := by
+  simp only [duplexInput, Vector.getElem_ofFn, rateLanes, show ¬ i < 16 by omega, ↓reduceIte]
+  rfl
 
-/-- A duplexing of at most four scalars keeps the capacity bytes. -/
-theorem byteAt_duplexInput (y : KState) (pending : List (E × K)) (hs : pending.length ≤ 4) (p : ℕ)
-    (hp : 128 ≤ p) (hp' : p < 200) :
-    byteAt (lanesToState (duplexInput ⟨stateToLanes y, pending⟩)) p = byteAt y p := by
+/-- A duplexing keeps the capacity bytes. -/
+theorem byteAt_duplexInput (y : KState) (pending : List (E × K)) (p : ℕ) (hp : 128 ≤ p)
+    (hp' : p < 200) : byteAt (lanesToState (duplexInput ⟨stateToLanes y, pending⟩)) p = byteAt y p := by
   rw [byteAt_lanesToState _ p hp', ← byteAt_stateToLanes y p hp']
-  have := duplexInput_high ⟨stateToLanes y, pending⟩ hs (p / 8) (by omega) (by omega)
+  have := duplexInput_high ⟨stateToLanes y, pending⟩ (p / 8) (by omega) (by omega)
   simp only at this
   rw [this]
 
@@ -753,13 +750,13 @@ theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes
     congr 1
     exact daFirst_injective iv (hx.choose_spec.trans h.symm)
 
-/-- Lane `0` of a nonce's state is the nonce added to the seeded answer's. -/
+/-- Lane `0` of a nonce's state is the nonce. -/
 theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
-    (nonceInput y a)[0] = y[0] ^^^ (K.ofBits a).lane := by
+    (nonceInput y a)[0] = (K.ofBits a).lane := by
   have h : (LeanVM.Protocol.Verifier.eOfNat a).limb 0 = K.ofBits a := by
     rw [LeanVM.Protocol.Verifier.eOfNat, LeanVM.Parameters.ofK_def]
     rfl
-  simp [nonceInput, duplexInput, rateWords, h]
+  simp [nonceInput, duplexInput, rateLanes, rateWords, h]
 
 theorem lane_ofBits_toNat (a : ℕ) : (K.ofBits a).lane.toNat = a % 2 ^ 64 := by
   show (BitVec.ofNat 64 a).toNat = a % 2 ^ 64
@@ -769,7 +766,7 @@ theorem lane_ofBits_toNat (a : ℕ) : (K.ofBits a).lane.toNat = a % 2 ^ 64 := by
 theorem daNext_inj (j j' : Fin nLabels) (y : KState) (hj : j.val ≠ 0) (hj' : j'.val ≠ 0)
     (h : daNext j y = daNext j' y) : j = j' := by
   have h' := congrArg (fun L : Lanes ↦ L[0]) (lanesToState_injective h)
-  simp only [nonceInput_lane0, UInt64.xor_right_inj] at h'
+  simp only [nonceInput_lane0] at h'
   have e := congrArg UInt64.toNat h'
   rw [lane_ofBits_toNat, lane_ofBits_toNat] at e
   have h1 := j.isLt
@@ -801,7 +798,7 @@ noncomputable def daDuplex :
   cap_next _ y := by
     funext j
     rw [daBuild_symm_cap, daBuild_symm_cap]
-    exact byteAt_duplexInput y _ (by simp) _ (by omega) (by omega)
+    exact byteAt_duplexInput y _ _ (by omega) (by omega)
   next_inj := daNext_inj
 
 end LeanDa
@@ -1538,14 +1535,13 @@ theorem stateToLanes_zero : stateToLanes KState.zero = Vector.replicate 25 0 :=
 /-- A sponge whose state is the lanes of an earlier answer. -/
 def SpongeOK (hist : List KState) (s : Sponge) : Prop := ∃ y ∈ hist, s.state = stateToLanes y
 
-/-- A duplexing of at most four scalars permutes an admissible state. -/
-theorem admissible_duplexInput {hist : List KState} {s : Sponge} (hs : SpongeOK hist s)
-    (hp : s.pending.length ≤ 4) :
+/-- A duplexing permutes an admissible state. -/
+theorem admissible_duplexInput {hist : List KState} {s : Sponge} (hs : SpongeOK hist s) :
     Admissible KState.zero keccakNF hist (lanesToState (duplexInput s)) := by
   obtain ⟨y, hy, hsy⟩ := hs
   have hk := lanesToState_keep (L := duplexInput s) (y := y) fun i hi ↦ by
-    rw [Fin.getElem_fin, duplexInput_high s hp i hi i.isLt, hsy]
-    rfl
+    simp only [duplexInput, Vector.getElem_ofFn, rateLanes, Fin.getElem_fin,
+      show ¬ (i : ℕ) < 16 by omega, ↓reduceIte, hsy]
   exact Or.inr ⟨y, hy, hk.1, keccakNF_blockTo y _ hk.2⟩
 
 /-- A fresh sponge permutes an admissible state. -/
@@ -1579,10 +1575,10 @@ theorem duplexP_nonceR {hist : List KState} {y : Lanes} (hy : ∃ y' ∈ hist, y
     (nonce : ℕ) :
     DuplexP (fun L' hist' ↦ (∃ y ∈ hist', L' = stateToLanes y) ∧ hist ⊆ hist')
       (pR (nonceInput y nonce)) hist :=
-  duplexP_pR (admissible_duplexInput (s := ⟨y, _⟩) hy (by simp))
+  duplexP_pR (admissible_duplexInput (s := ⟨y, _⟩) hy)
 
 /-- **The nonce search follows the duplex discipline**: each nonce's call permutes the seeded
-answer's lanes with the nonce added. -/
+answer's lanes with the nonce over the rate. -/
 theorem duplexP_grindR (y : Lanes) : ∀ (fuel nonce : ℕ) (hist₀ hist : List KState),
     hist₀ ⊆ hist → (∃ y' ∈ hist, y = stateToLanes y') →
       DuplexP (fun _ hist' ↦ hist₀ ⊆ hist') (grindMWithHash pR y nonce fuel) hist
@@ -1618,7 +1614,7 @@ The challenge's sponge (`membershipChallengeMWithHash`, and the draws of all its
 derivation in the sense of `Common.SeedDuplex` (`daDuplex`, `2^64 + 1` labels): a root's
 derivation starts at the fresh sponge of the label's hash and the root (`first`, `Sponge::new`:
 lanes `0 … 3` the hash, `4 … 7` the root's words, the rest zero), label `j` writes the nonce
-`j - 1` and its tag added to the seeded answer (`next`), and a draw is the three lanes
+`j - 1` and its tag over the rate of the seeded answer (`next`), and a draw is the three lanes
 `0 … 2` of an answer (`out`: the challenge and the proof of work); the nonce search reads the
 deployed challenge off the draws. The fresh sponges have the zero capacity, and a nonce keeps lanes
 `16 … 24`, the bytes `128 … 199` of the seeded answer (`cap_first`, `cap_next`), which the duplex

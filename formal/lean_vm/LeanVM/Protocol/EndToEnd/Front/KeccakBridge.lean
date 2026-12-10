@@ -25,24 +25,23 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 /-!
 # The Keccak phase on doom
 
-Step 6 of `verify_execution` (`keccakPhaseClaims`): the table's `104` claims on the `KECCAK`
-virtual columns (the output words, the previous row's words, the index, the input words), all at
-one point, leave the batch (the index's value the verifier's own, `indexMle` at the point); the
-shift sumcheck turns the words into claims on the output words and the input words at a fresh
-point, and the Keccak reduction leaves a point and `64` bit-slice claims of `q_keccak` for ring
-switching (`KeccakGkr.keccakPhaseSpec`, over any reading of the claims).
+Step 6 of `verify_execution` (`keccakPhaseClaims`): the table's `76` claims on the `KECCAK`
+virtual columns (the output words, the input words), all at one point, leave the batch; seven
+challenges batch them into a claim on the output and one on the input words at that point
+(`keccakClaims`), and the Keccak reduction leaves a point and `64` bit-slice claims of `q_keccak`
+for ring switching (`KeccakGkr.keccakPhaseSpec`, over any reading of the claims).
 
 **The reading.** A candidate's claims are read by `WireHolds`: a virtual column's claim on the
 instance's derived column, every other claim on the stack. `virtualReading` is the phase's
 `VirtualReading` of it: a virtual claim is the extension of the candidate's cells over the steps
-(`virtHolds_iff`, `Front/KeccakVirtual.lean`). The instance's Keccak predicate is `RegionValid`
-(`aux_iff_regionValid`), the same as the phase's `KeccakValid`, since the output words hold the
-lanes (`regionValid_of_keccakValid`).
+(`virtHolds_iff`, `Front/KeccakVirtual.lean`). The instance's Keccak predicate at the table
+sumcheck's point `pt` (`M3Instance.auxAt`) is the phase's `midAgree` at `pt`'s low `τ_KECCAK`
+coordinates (`auxAt_iff_midAgree`).
 
 **The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
-program's claims read on it and the Keccak predicate, the `104` virtual claims being at the table
-sumcheck point's low `τ_KECCAK` coordinates (`VirtAt`). `tablePost_pubPre` reads the table seam so,
-and the phase's precondition `PhasePre` is that doom (`keccakPre_of`).
+program's claims read on it and the Keccak predicate at the table sumcheck's point, the `76`
+virtual claims being at that point's low `τ_KECCAK` coordinates (`VirtAt`). `tablePost_pubPre`
+reads the table seam so, and the phase's precondition `PhasePre` is that doom (`keccakPre_of`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -62,14 +61,6 @@ section Reading
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- The extension of the powers `g^x` over the steps is `index_mle`. -/
-theorem stepMle_index (pt : List E) (hl : pt.length = s.τ 5) :
-    KeccakGkr.stepMle (s.τ 5) pt (fun x ↦ addressOfIndex x) = indexMle pt := by
-  rw [Complete.indexMle_eq, hl]
-  unfold KeccakGkr.stepMle
-  refine Finset.sum_congr rfl fun x _ ↦ ?_
-  rw [eqAt_eq_eqEval, hl, mul_comm, Whir.Complete.eqEval_comm, Complete.ofK_gpow]
-
 /-- **The phase's reading of the instance's claims.** -/
 theorem virtualReading :
     KeccakGkr.VirtualReading (s.τ 5) (fun q c ↦ WireHolds prog s c q)
@@ -82,48 +73,13 @@ theorem virtualReading :
     unfold virtCell
     simp only [hj', ↓reduceIte]
     rfl
-  prev q pt v p hl hlt hv := by
-    have hp : p < 29 := by simpa [keccakPrevWords] using hlt
-    rw [KeccakGkr.vcol_lt]
-    refine (virtHolds_iff prog s q ⟨35 + p, by omega⟩ pt hl v).mpr ?_
-    rw [← hv]
-    unfold virtCell
-    simp only [show ¬ 35 + p < 35 by omega, show 35 + p < 64 by omega, ↓reduceIte,
-      Nat.add_sub_cancel_left]
-    rfl
-  idx q pt v hl hv := by
-    rw [KeccakGkr.vcol_lt]
-    refine (virtHolds_iff prog s q ⟨64, by omega⟩ pt hl v).mpr ?_
-    rw [hv, ← stepMle_index s pt hl]
-    unfold virtCell
-    simp only [show ¬ (64 : ℕ) < 35 by omega, show ¬ (64 : ℕ) < 64 by omega, ↓reduceIte]
   inw q pt v' v hl hv hv' := by
-    have hv39 : v < 39 := by simpa [keccakInputWords, keccakFlagCount] using hv
+    have hv41 : v < 41 := by simpa [keccakInputWords, keccakFlagCount] using hv
     rw [KeccakGkr.vcol_lt]
-    refine (virtHolds_iff prog s q ⟨65 + v, by omega⟩ pt hl v').mpr ?_
+    refine (virtHolds_iff prog s q ⟨35 + v, by omega⟩ pt hl v').mpr ?_
     rw [← hv']
     unfold virtCell
-    simp only [show ¬ 65 + v < 35 by omega, show ¬ 65 + v < 64 by omega,
-      show 65 + v ≠ 64 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
-
-/-- Output word `w < 25` of a state is its lane `w`. -/
-theorem outWord_lane (a : KeccakState) {w : ℕ} (hw : w < 25) :
-    KeccakGkr.outWord a w = K.ofLane (Keccak.lane a w) := by
-  unfold KeccakGkr.outWord
-  simp only [outputWordWindows, hw, ↓reduceIte]
-  simp [wordOf]
-
-/-- **The phase's Keccak predicate is the instance's**: the output words hold the lanes, so a
-middle state whose output words are twelve rounds' of its input is that state. -/
-theorem regionValid_of_keccakValid {h : ℕ} {col : ℕ → K} (hv : KeccakGkr.KeccakValid h col) :
-    KeccakGkr.RegionValid h col := by
-  intro x hx
-  refine state_ext fun l hl ↦ ?_
-  have e := (KeccakGkr.keccakValid_iff h col).1 hv l (by show l < 35; omega) x hx
-  rw [outWord_lane _ hl, outWord_lane _ hl] at e
-  have e' := congrArg K.lane e
-  rw [K.lane_ofLane, K.lane_ofLane] at e'
-  exact e'.symm
+    simp only [show ¬ 35 + v < 35 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
 
 end Reading
 
@@ -133,10 +89,10 @@ section TablePub
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- The program's claims hold claims on all `104` virtual columns at the low `τ_KECCAK`
+/-- The program's claims hold claims on all `76` virtual columns at the low `τ_KECCAK`
 coordinates of the point `pt`. -/
 def VirtAt (claims : List Verifier.ColumnClaim) (pt : List E) : Prop :=
-  ∀ j < 104, ∃ v, (⟨KeccakGkr.vcol j, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
+  ∀ j < 76, ∃ v, (⟨KeccakGkr.vcol j, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
 
 /-- The `KECCAK` table is a sumcheck table. -/
 theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) :=
@@ -146,7 +102,7 @@ theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) 
 `τ_KECCAK` coordinates. -/
 theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance prog s)) E
       (leanIsaInstance prog s).τmax)
-    (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 104) :
+    (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 76) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
       refCol c.col = 107 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
@@ -168,17 +124,17 @@ theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
     rfl
 
 /-- **The table seam on the wire is the public-input phase's doom**: at the verifier's layout,
-if the table seam holds of no candidate at the protocol's output, then no candidate of `C`
-satisfies the program's claims read on it (`WireHolds`), the public lines and the Keccak
-predicate, `C` being read off the same commitment; and, at the table sumcheck's point `pt`, the
-program's claims hold claims on every virtual column at `pt`'s low `τ_KECCAK` coordinates. -/
+if the table seam holds of no candidate at the protocol's output, then at the table sumcheck's
+point `pt` no candidate of `C` satisfies the program's claims read on it (`WireHolds`), the public
+lines and the Keccak predicate at `pt`, `C` being read off the same commitment; and the program's
+claims hold claims on every virtual column at `pt`'s low `τ_KECCAK` coordinates. -/
 theorem tablePost_pubPre (cands' : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i))
     (input' : PublicInput) (C : List Ev → Set (Column (verifierLayout prog s).stackLog))
     (hC : ∀ h q, q ∈ C h → ∀ W, firstWord h = some W → (fun _ ↦ toI prog s q) ∈ cands' W)
     (claims : List Verifier.ColumnClaim) (h : List Ev)
     (hpost : TablePost (leanIsaInstance prog s) cands' input' refCol claims h) :
     ∃ pt : Vector E (leanIsaInstance prog s).τmax, VirtAt s claims pt.toList ∧
-      PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) claims input' h := by
+      PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) claims input' pt h := by
   obtain ⟨W, tout, hW, hR, hin, hcl, st, v, rfl⟩ := hpost
   refine ⟨st.2.1.reverse, fun j hj ↦ ?_, ?_⟩
   · obtain ⟨c, hc, hcol, hpt⟩ := derived_mem_tableOut prog s st v ⟨j, hj⟩
@@ -212,17 +168,50 @@ def KeccakOut (r : List Verifier.ColumnClaim × List E × List E) (h : List Ev) 
     Doomed C (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q ∧
       KeccakGkr.slicesTrue (s.τ 5) (qkOf (verifierLayout prog s) q) r.2.1 r.2.2) h
 
+/-- **The instance's Keccak predicate at a point is the phase's `midAgree`** at the point's low
+`τ_KECCAK` coordinates: every output word of the middle state's mismatch has a zero extension
+there. -/
+theorem auxAt_iff_midAgree (q : Column (verifierLayout prog s).stackLog) {pt : List E}
+    (hpt : (leanIsaInstance prog s).τmax ≤ pt.length) :
+    (leanIsaInstance prog s).auxAt pt (toI prog s q) ↔
+      KeccakGkr.midAgree (s.τ 5) (qkOf (verifierLayout prog s) q) (pt.take (s.τ 5)) := by
+  have hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
+    (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
+  have hm : min (keccakRegion prog s).logSteps (leanIsaInstance prog s).τmax = s.τ 5 :=
+    min_eq_left hτ
+  have hlen : (pt.take (s.τ 5)).length = (keccakRegion prog s).logSteps := by
+    simp only [List.length_take]; exact min_eq_left (by omega)
+  have key : ∀ w : Fin keccakOutputWords,
+      KeccakZero.ZeroOnHi ((keccakRegion prog s).delta ((leanIsaInstance prog s).keccakColumn
+        (keccakRegion prog s) (toI prog s q)) w) (pt.take (s.τ 5)) (keccakRegion prog s).logSteps ↔
+      KeccakGkr.stepMle (s.τ 5) (pt.take (s.τ 5)) (fun x ↦ KeccakGkr.outWord (KeccakGkr.roundsFrom 0 12
+          (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 0 x)) w) =
+        KeccakGkr.stepMle (s.τ 5) (pt.take (s.τ 5)) (fun x ↦ KeccakGkr.outWord
+          (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 1 x) w) := fun w ↦ by
+    rw [KeccakZero.zeroOnHi_full _ hlen]
+    refine (Eq.congr_left ?_).trans sub_eq_zero
+    unfold KeccakGkr.stepMle
+    rw [← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun x hx ↦ by
+      rw [zeroEqAt_eq, delta_eq prog s q w (Finset.mem_range.1 hx), mul_sub]
+  unfold M3Instance.auxAt
+  show (∀ r ∈ some (keccakRegion prog s), r.HoldsOn ((leanIsaInstance prog s).keccakColumn r
+    (toI prog s q)) (pt.take (min r.logSteps (leanIsaInstance prog s).τmax))) ↔ _
+  simp only [Option.mem_def, Option.some.injEq, forall_eq', hm, KeccakRegion.HoldsOn]
+  exact ⟨fun h w hw ↦ (key ⟨w, hw⟩).mp (h ⟨w, hw⟩), fun h w ↦ (key w).mpr (h w.val w.isLt)⟩
+
 /-- **The doom the public input leaves is the phase's precondition**: no candidate satisfies the
-claims with the instance's Keccak predicate, the virtual claims at the point's low coordinates. -/
+claims with the instance's Keccak predicate at the point, the virtual claims at the point's low
+coordinates. -/
 theorem keccakPre_of {claims : List Verifier.ColumnClaim} {pt : List E}
     (hpt : (leanIsaInstance prog s).τmax ≤ pt.length) (hv : VirtAt s claims pt) {h : List Ev}
     (hd : Doomed C (fun q ↦ ClaimsHoldBy (WireHolds prog s) claims q ∧
-      (leanIsaInstance prog s).aux (toI prog s q)) h) :
+      (leanIsaInstance prog s).auxAt pt (toI prog s q)) h) :
     KeccakPre prog s C claims h := by
   have hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
     (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   refine ⟨pt.take (s.τ 5), by simp; omega, hv, fun q hq ⟨hcl, hk⟩ ↦ hd q hq ⟨hcl, ?_⟩⟩
-  exact (aux_iff_regionValid prog s q).mpr (regionValid_of_keccakValid hk)
+  exact (auxAt_iff_midAgree prog s q hpt).mpr hk
 
 /-- The Keccak phase returns the claims it receives off the virtual columns. -/
 theorem retOK_keccakPhase_filter (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
@@ -248,17 +237,18 @@ theorem retOK_keccakPhase_columns (layout : Verifier.Layout) (claims : List Veri
 
 open Classical in
 /-- **The Keccak phase's specification** on the instance's reading: from `KeccakPre` to
-`KeccakOut`, by `KeccakGkr.keccakPhaseSpec` (lead `L₀·7/|E|`, the evaluation points `L₀·46/|E|`
-after their grinds (`h46`), every other group at most `L₀·3/|E|`). -/
+`KeccakOut`, by `KeccakGkr.keccakPhaseSpec` (lead `L₀·8/|E|`: the batch's seven
+challenges and the segment challenge; the evaluation points `L₀·46/|E|` after their grinds
+(`h46`), every other group at most `L₀·3/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} (hT : T ≤ εmax)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * KeccakGkr.errE 46) ≤
       εmax)
     (h3 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 + (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 ≤ εmax)
-    (claims : List Verifier.ColumnClaim) (hidx : KeccakGkr.IdxOk claims) :
+    (claims : List Verifier.ColumnClaim) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s C claims)
-      (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE 7) T :=
+      (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE 8) T :=
   haveI := finite_column (verifierLayout prog s).stackLog
   have hP : s.τ 5 - 4 + 4 = s.τ 5 := by
     have := s.minSteps_le
@@ -271,7 +261,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
     rw [hP]; exact virtualReading prog s
   (Sound.Spec.retInv ((KeccakGkr.keccakPhaseSpec hst hcard (fun q c ↦ WireHolds prog s c q)
       (qkOf (verifierLayout prog s)) (s.τ 5 - 4) hW (verifierLayout prog s) hτ hT h46 h3 h2
-      claims hidx).mono (Pre' := KeccakPre prog s C claims) (fun _ hp ↦ by rw [hP]; exact hp)
+      claims).mono (Pre' := KeccakPre prog s C claims) (fun _ hp ↦ by rw [hP]; exact hp)
       (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl)
     (fun r ↦ ∀ c ∈ r.1, c.column ∉ keccakVirtualColumns)
     (retOK_keccakPhase_columns _ claims)).mono (fun _ hp ↦ hp)

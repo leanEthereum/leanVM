@@ -915,9 +915,9 @@ end
 
 The table sumcheck reads each table's evaluations, one table per form the bus left
 (`skel_tableSumcheckClaims`); its claims on the `KECCAK` output columns are at the `KECCAK`
-table's point, of `kLen` coordinates (`KL`). The shift sumcheck's and the Keccak reduction's
-skeletons are fixed by that length (`skel_verifyShift`, `skel_verifyKeccak`), so the front
-program's is fixed by the layout (`skel_frontProg`).
+table's point, of `kLen` coordinates (`KL`). The batch of its claims samples a fixed number of
+challenges (`skel_keccakClaims`) and the Keccak reduction's skeleton is fixed by that length
+(`skel_verifyKeccak`), so the front program's is fixed by the layout (`skel_frontProg`).
 -/
 
 section
@@ -961,33 +961,8 @@ theorem map_fst_zip {α β : Type} : ∀ (a : List α) (b : List β),
 
 /-! ### The table sumcheck -/
 
-/-- The skeleton of a table's column `l`'s evaluation: a read if the prover sends it. -/
-def skRead (t : Table) (l : ℕ) : List Op := if sent t.opcode l then [Op.read] else []
-
 /-- The skeleton of the tables' reads. -/
-def skTables (ts : List Table) : List Op := ts.flatMap fun t ↦ (List.range t.width).flatMap (skRead t)
-
-theorem skel_mapM {β : Type} (f : β → VerifierProgram E) (sk : β → List Op)
-    (hf : ∀ a, SkelP (f a) (sk a) fun _ ↦ True) :
-    ∀ l : List β, SkelP (l.mapM f) (l.flatMap sk) fun r ↦ r.length = l.length
-  | [] => by rw [List.mapM_nil]; exact SkelP.ret rfl
-  | a :: l => by
-    rw [List.mapM_cons]
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    exact ((hf a).bind fun _ _ ↦ (skel_mapM f sk hf l).bind fun r hr ↦
-      SkelP.ret (Q := fun r : List E ↦ r.length = (a :: l).length) (by simp [hr])).mono
-      (by simp) fun _ h ↦ h
-
-/-- The skeleton of a table's evaluations: a read per column the prover sends. -/
-theorem skel_readTableEvaluations (t : Table) (point : List E) :
-    SkelP (readTableEvaluations t point) ((List.range t.width).flatMap (skRead t))
-      fun evs ↦ evs.length = t.width := by
-  unfold readTableEvaluations
-  refine (skel_mapM _ (skRead t) (fun l ↦ ?_) _).mono rfl fun _ h ↦ by simpa using h
-  unfold skRead
-  split
-  · exact skel_readScalar
-  · exact SkelP.ret trivial
+def skTables (ts : List Table) : List Op := ts.flatMap fun t ↦ List.replicate t.width Op.read
 
 theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
     ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
@@ -1000,7 +975,7 @@ theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
     unfold tableTermsClaims
     simp only [VerifierProgram.bind_eq]
     obtain ⟨hmem, hk⟩ := hr _ List.mem_cons_self
-    refine ((skel_readTableEvaluations table _).bind fun ev hev ↦
+    refine ((skel_readScalars table.width).bind fun ev hev ↦
       skel_tableTermsClaims cp fp pt L rest _ _ _ (KL.append hc ?_)
         (fun r hr' ↦ hr r (List.mem_cons_of_mem _ hr'))).mono (by simp [skTables]) fun _ h ↦ h
     intro c hc' hcol
@@ -1168,25 +1143,17 @@ theorem skel_verifyKeccak (inst : List E) (output inputs : List E × E) :
     (by simp only [skReduction, List.append_assoc, List.cons_append,
       List.nil_append, List.append_nil, List.map_replicate, Option.isSome_none]) fun _ h ↦ h
 
-/-- The skeleton of the shift sumcheck at a point of `L` coordinates. -/
-def skShift (L : ℕ) : List Op :=
-  List.replicate shiftWordBits Op.sample ++ skSum 3 (List.replicate L false) ++ [Op.read]
-
-theorem skel_verifyShift (tau out input prev : List E) :
-    SkelP (verifyShift tau out input prev) (skShift tau.length)
-      fun r ↦ r.1.length = tau.length := by
-  unfold verifyShift
+theorem skel_keccakClaims (out input : List E) :
+    SkelP (keccakClaims out input) (List.replicate keccakWordBits Op.sample) fun _ ↦ True := by
+  unfold keccakClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_sampleChallenges _).bind fun _ _ ↦ (skel_sumcheck 3 _ _).bind fun r hr ↦
-    skel_readScalar.bind fun _ _ ↦
-    SkelP.ret (Q := fun r : List E × (List E × E) × (List E × E) ↦ r.1.length = tau.length)
-      (by simpa using hr)).mono
-    (by simp only [skShift, List.append_assoc, List.map_replicate, Option.isSome_none,
-      List.append_nil]) fun _ h ↦ h
+  exact ((skel_sampleChallenges _).bind fun _ _ ↦
+    SkelP.ret (Q := fun _ : (List E × E) × (List E × E) ↦ True) trivial).mono
+    (by simp) fun _ h ↦ h
 
-/-- The skeleton of the Keccak phase at the `KECCAK` table's point of `L` coordinates: the shift
-sumcheck, then the Keccak reduction at its point. -/
-def skKeccak (L : ℕ) : List Op := skShift L ++ skReduction L
+/-- The skeleton of the Keccak phase at the `KECCAK` table's point of `L` coordinates: the batch
+of the table's claims (`keccakClaims`), then the Keccak reduction at that point. -/
+def skKeccak (L : ℕ) : List Op := List.replicate keccakWordBits Op.sample ++ skReduction L
 
 theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim)
     {L : ℕ} (hc : KL L claims) (hL : layout.tableLogHeights.getD opKeccak 0 = L) :
@@ -1206,12 +1173,11 @@ theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifie
         obtain ⟨hcm, hck⟩ := List.mem_filter.mp hcm
         rw [hl, List.headD_cons]
         exact hc c hcm (of_decide_eq_true hck)
-    ((skel_verifyShift _ _ _ _).mono (sk' := skShift L) (by rw [hlen])
-      (Q' := fun r : List E × (List E × E) × (List E × E) ↦ r.1.length = L)
-      fun _ h ↦ h.trans hlen).bind fun sh hsh ↦
-    (show SkelP (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) sh.1 sh.2.1 sh.2.2)
-        (skReduction L) fun _ ↦ True by
-      rw [hL, ← hsh]; exact skel_verifyKeccak sh.1 _ _).bind fun _ _ ↦
+    (skel_keccakClaims _ _).bind fun sh _ ↦
+    (show SkelP (verifyKeccak (layout.tableLogHeights.getD opKeccak 0)
+        ((claims.filter fun c ↦ decide (c.column ∈ keccakVirtualColumns)).headD default).point
+        sh.1 sh.2) (skReduction L) fun _ ↦ True by
+      rw [hL, ← hlen]; exact skel_verifyKeccak _ _ _).bind fun _ _ ↦
     SkelP.ret (Q := fun _ : List Verifier.ColumnClaim × List E × List E ↦ True) trivial).mono
     (by simp [skKeccak]) fun _ h ↦ h
 

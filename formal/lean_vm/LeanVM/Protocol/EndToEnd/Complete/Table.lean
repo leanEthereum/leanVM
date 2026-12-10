@@ -16,9 +16,6 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaRows
-import LeanVM.Protocol.EndToEnd.Complete.BusFramework
-import LeanVM.Protocol.LeanIsa.Read
 
 /-!
 # The table phase
@@ -28,8 +25,7 @@ Step 4 of `verify_execution` (`tablePhase`, `crates/verifier/src/lib.rs`, and
 samples `ξ`, splits its powers into the constraint powers and the three form powers, and runs one
 plain sumcheck of four coefficients per round over `n = max_t τ_t` coordinates against the target
 `Σ_side ξ^side · total_side`; it then reads every table's row evaluations at the point (the
-challenges reversed; `KECCAK`'s `idx` it evaluates itself, `index_mle`), checks the terminal
-claim, and claims each evaluation on its column.
+challenges reversed), checks the terminal claim, and claims each evaluation on its column.
 
 **The summand.** At a point `r` of `n` coordinates the honest summand (`summand`) is exactly what
 the verifier computes in `tableTerms` from the honest evaluations (`evalsAt`: each column's
@@ -45,9 +41,7 @@ over the free coordinates, the first challenge binding the highest one.
   which only the all-ones corner survives (`sum_prod_bits`); on a row the extensions are the cells
   (`multilinearEval_boolPoint_getD`), the constraints vanish (`M3Holds`), and the forms sum to the
   true totals, which `BusGood.totals` makes the bus's.
-* `follows_tablePhase`: the honest prover follows `tablePhase`, sending every evaluation but
-  `KECCAK`'s `idx`, whose honest value is the verifier's (`evalsAt_idx`); every claim it returns
-  is true.
+* `follows_tablePhase`: the honest prover follows `tablePhase`, every claim it returns true.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -81,71 +75,23 @@ theorem sendList_append : ∀ (a b : List E),
   | x :: a, b => by
     simp only [List.cons_append, Script.sendList, Script.bind, sendList_append a b]
 
-/-- The evaluations of columns `cols` a table's prover sends: those `sent` reads, in order. -/
-def sentVals (op : ℕ) : List ℕ → List E → List E
-  | c :: cols, x :: ev => if sent op c then x :: sentVals op cols ev else sentVals op cols ev
-  | _, _ => []
-
-/-- **Reading a table's evaluations.** Sending the evaluations of the columns the verifier reads
-follows `readTableEvaluations`' loop, when the others are the row index at the point. -/
-theorem follows_readCols (op : ℕ) (pt : List E) (cs : Commits) :
-    ∀ (cols : List ℕ) (ev : List E), cols.length = ev.length →
-      (∀ c x, (c, x) ∈ cols.zip ev → sent op c = false → x = indexMle pt) →
-      Follows (fun cs' _ b ↦ cs' = cs ∧ b = ev) (Script.sendList (sentVals op cols ev))
-        (cols.mapM fun c ↦ if sent op c then VerifierProgram.readScalar else pure (indexMle pt))
-        cs
-  | [], [], _, _ => by simp [Follows, Script.sendList, sentVals]
-  | [], _ :: _, h, _ => by simp at h
-  | _ :: _, [], h, _ => by simp at h
-  | c :: cols, x :: ev, hl, hi => by
-    have ih := follows_readCols op pt cs cols ev (by simpa using hl)
-      fun c' x' hm hs ↦ hi c' x' (by simp [hm]) hs
-    rw [List.mapM_cons]
-    by_cases hs : sent op c
-    · simp only [sentVals, hs, ↓reduceIte]
-      rw [show Script.sendList (x :: sentVals op cols ev) =
-        Script.sendE x >>= fun _ ↦ Script.sendList (sentVals op cols ev) from rfl]
-      refine Follows.bind_of (Follows.sendE_readE x cs) fun cs' _ b hb ↦ ?_
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [← Script.bind_ret (Script.sendList _)]
-      exact Follows.bind (fun cs'' _ bs hbs ↦ by obtain ⟨rfl, rfl⟩ := hbs; exact ⟨rfl, rfl⟩) _ _ _
-        ih
-    · have hx : x = indexMle pt := hi c x (by simp) (by simpa using hs)
-      simp only [sentVals, hs, Bool.false_eq_true, ↓reduceIte, VerifierProgram.pure_eq,
-        VerifierProgram.bind_eq, VerifierProgram.ret_bind]
-      rw [← Script.bind_ret (Script.sendList _)]
-      exact Follows.bind (fun cs'' _ bs hbs ↦ by
-        obtain ⟨rfl, rfl⟩ := hbs; exact ⟨rfl, by rw [hx]⟩) _ _ _ ih
-
-/-- What a row's prover sends: its table's evaluations the verifier reads. -/
-def sentOf (p : (Table × ℕ × List Form × E) × List E) : List E :=
-  sentVals p.1.1.opcode (List.range p.1.1.width) p.2
-
-/-- A row the loop reads: as many evaluations as its table has columns, those the verifier does
-not read the row index at the point. -/
-def RowOk (point : List E) (p : (Table × ℕ × List Form × E) × List E) : Prop :=
-  p.2.length = p.1.1.width ∧ ∀ c x, (c, x) ∈ (List.range p.1.1.width).zip p.2 →
-    sent p.1.1.opcode c = false → x = indexMle (point.take p.1.2.1)
-
-/-- **The per-table loop.** Sending every table's evaluations the verifier reads, in turn, follows
-`tableTerms`, which returns what `termsPure` computes. -/
+/-- **The per-table loop.** Sending every table's evaluations in turn follows `tableTerms`, which
+returns what `termsPure` computes. -/
 theorem follows_tableTerms (cp fp point : List E) :
     ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
       (claims : List Verifier.ColumnClaim) (cs : Commits),
-      (∀ p ∈ pairs, RowOk point p) →
+      (∀ p ∈ pairs, p.2.length = p.1.1.width) →
       Follows (fun cs' _ b ↦ cs' = cs ∧ b = termsPure cp fp point pairs cursor final claims)
-        (Script.sendList (pairs.flatMap sentOf))
+        (Script.sendList (pairs.flatMap (·.2)))
         (tableTermsClaims cp fp point (pairs.map (·.1)) cursor final claims) cs
   | [], cursor, final, claims, cs, _ => by
     simp [Script.sendList, tableTermsClaims, termsPure, Follows]
   | ((table, height, forms, weight), ev) :: rest, cursor, final, claims, cs, h => by
-    obtain ⟨hev, hidx⟩ := h ((table, height, forms, weight), ev) (by simp)
+    have hev : ev.length = table.width := h ((table, height, forms, weight), ev) (by simp)
     simp only [List.flatMap_cons, List.map_cons, tableTermsClaims, termsPure,
         VerifierProgram.bind_eq]
-    rw [sendList_append]
-    refine Follows.bind (fun cs' _ b hb ↦ ?_) _ _ _
-      (follows_readCols table.opcode (point.take height) cs (List.range table.width) ev
-        (by rw [List.length_range, hev]) hidx)
+    rw [sendList_append, ← hev]
+    refine Follows.bind (fun cs' _ b hb ↦ ?_) _ _ _ (Follows.sendList_readN cs ev)
     obtain ⟨rfl, rfl⟩ := hb
     exact follows_tableTerms cp fp point rest _ _ _ cs' fun p hp ↦ h p (by simp [hp])
 
@@ -200,9 +146,9 @@ def pairsAt (bus : BusResult) (r : List E) : List ((Table × ℕ × List Form ×
   [tableRow prog s q bus r 0, tableRow prog s q bus r 1, tableRow prog s q bus r 2,
     tableRow prog s q bus r 3, tableRow prog s q bus r 4, tableRow prog s q bus r 5]
 
-/-- The tables' claims are one per column, `220` of them. -/
+/-- The tables' claims are one per column, `205` of them. -/
 theorem length_termsPure_pairsAt (bus : BusResult) (cp fp r : List E) :
-    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 220 := by
+    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 205 := by
   rw [termsPure_snd]
   simp only [pairsAt, tableRow, evalsAt, List.flatMap_cons, List.flatMap_nil, List.length_append,
     List.length_map, List.length_zipIdx, List.length_finRange, List.nil_append, List.append_nil]
@@ -217,11 +163,9 @@ def summand (cp fp : List E) (bus : BusResult) (r : List E) : E :=
 def formPart (fp : List E) (bus : BusResult) (t : Fin 6) (ev : List E) : E :=
   dot fp ((bus.forms.getD t []).map (·.evaluate (ev.getD · 0)))
 
-/-- The constraints of table `t` at the evaluations `ev`, batched: `JUMP`'s two at the first
-powers, `KECCAK`'s nine at the next, the others none. -/
+/-- The constraints of table `t` at the evaluations `ev`, batched: only `JUMP` has any. -/
 def consPart (cp : List E) (t : Fin 6) (ev : List E) : E :=
-  if t = 4 then dot (cp.take 2) (jumpConstraints ev)
-  else if t = 5 then dot ((cp.drop 2).take 9) (keccakConstraints ev) else 0
+  if t = 4 then dot (cp.take 2) (jumpConstraints ev) else 0
 
 /-- The honest summand, table by table: weight times constraints and forms. -/
 theorem summand_eq (cp fp : List E) (bus : BusResult) (r : List E) :
@@ -316,25 +260,8 @@ theorem coordPoly_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp :
             ((coordPoly_evalsAt prog s q 4 5).mul (coordPoly_evalsAt prog s q 4 12))
         · exact (coordPoly_evalsAt prog s q 4 5).mul
             ((coordPoly_evalsAt prog s q 4 13).add (CoordPoly.const 1 _ 1))
-      · by_cases ht5 : t = 5
-        · subst ht5
-          simp only [Fin.reduceEq, ↓reduceIte, keccakConstraints_getD]
-          let e := fun (r : List E) (i : ℕ) ↦ (evalsAt prog s q 5 r).getD i 0
-          refine (CoordPoly.dot_map ((cp.drop 2).take 9)
-            (((List.range 8).map fun l r ↦ e r (33 + l) + (e r 111 + e r 112) * e r (93 + l)) ++
-              [fun r ↦ e r 116 * (e r 137 + e r 101)])
-            ?_).congr fun r _ ↦ by simp [e, List.map_map, Function.comp_def]
-          intro F hF
-          rcases List.mem_append.mp hF with hF | hF
-          · obtain ⟨l, -, rfl⟩ := List.mem_map.mp hF
-            exact ((coordPoly_evalsAt prog s q 5 _).mono (by omega)).add
-              (((coordPoly_evalsAt prog s q 5 _).add (coordPoly_evalsAt prog s q 5 _)).mul
-                (coordPoly_evalsAt prog s q 5 _))
-          · rw [List.mem_singleton.mp hF]
-            exact (coordPoly_evalsAt prog s q 5 _).mul
-              ((coordPoly_evalsAt prog s q 5 _).add (coordPoly_evalsAt prog s q 5 _))
-        · simp only [ht, ht5, ↓reduceIte]
-          exact CoordPoly.const 2 _ 0
+      · simp only [ht, ↓reduceIte]
+        exact CoordPoly.const 2 _ 0
     · unfold formPart
       refine (CoordPoly.dot_map fp ((bus.forms.getD t []).map fun f r ↦
         f.evaluate ((evalsAt prog s q t r).getD · 0)) ?_).congr fun r _ ↦ by
@@ -512,7 +439,7 @@ noncomputable def hTable (bus : BusResult) : Script (List Verifier.ColumnClaim) 
     fun _ ↦ Script.sampleE.bind fun xi ↦
     (hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
       []).bind fun r ↦
-      (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap sentOf)).bind fun _ ↦
+      (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
         .ret (bus.claims ++
           (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2)
 
@@ -595,55 +522,28 @@ theorem trueClaims_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : nRound
   · exact trueClaim_tableRow prog s q bus _ 4 (hτ 4) _ hmem
   · exact trueClaim_tableRow prog s q bus _ 5 (hτ 5) _ hmem
 
-/-- **The honest `idx` evaluation is the verifier's**: `KECCAK`'s column `idx` holds `g^x` at row
-`x`, so its extension is `index_mle`. -/
-theorem evalsAt_idx (r : List E) (hr : s.τ 5 ≤ r.length) :
-    (evalsAt prog s q 5 r).getD 105 0 = indexMle (r.take (s.τ 5)) := by
-  have h105 : 105 < width (opIdx 5) := by rw [width_keccak]; omega
-  have hcol : tableColList prog s q 5 ⟨105, h105⟩ = (List.range (2 ^ s.τ 5)).map Verifier.gpow := by
-    apply List.ext_getElem (by simp [length_tableColList])
-    intro i h1 h2
-    have hi : i < 2 ^ s.τ 5 := by simpa using h2
-    rw [List.getElem_map, List.getElem_range, ← ofK_gpow, ← column_idxCol prog s q ⟨i, hi⟩]
-    simp only [tableColList, List.getElem_map, Vector.getElem_toList]
-    rfl
-  rw [evalsAt, getD_finRange_map _ 105 h105, hcol,
-    multilinearEval_range _ _ _ (List.length_take_of_le hr), indexMle_eq,
-    List.length_take_of_le hr]
-
-/-- **Every honest row is one the loop reads**: as many evaluations as its table has columns, and
-`idx` the row index. -/
-theorem rowOk_pairsAt (bus : BusResult) (pt : List E) (hpt : nRounds s ≤ pt.length) :
-    ∀ p ∈ pairsAt prog s q bus pt, RowOk pt p := by
-  have hrow : ∀ t : Fin 6, RowOk pt (tableRow prog s q bus pt t) := fun t ↦ by
-    refine ⟨by
-      simp only [tableRow, evalsAt, List.length_map, List.length_finRange]
-      exact width_opIdx t, fun c x hm hs ↦ ?_⟩
-    simp only [tableRow, opcode_tables_getD t] at hm hs ⊢
-    have hidx : keccakIdx = 105 := by decide +kernel
-    simp only [sent, Bool.not_eq_false', Bool.and_eq_true, beq_iff_eq, hidx] at hs
-    obtain ⟨ht, rfl⟩ := hs
-    obtain rfl : t = 5 := Fin.ext ht
-    obtain ⟨i, hi, he⟩ := List.getElem_of_mem hm
-    simp only [List.getElem_zip, List.getElem_range, Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    exact (List.getD_eq_getElem _ _ (List.lt_length_right_of_zip hi)).symm.trans
-      (evalsAt_idx prog s q pt ((τ_le_nRounds s 5).trans hpt))
+/-- Every honest row carries as many evaluations as its table has columns. -/
+theorem width_pairsAt (bus : BusResult) (pt : List E) :
+    ∀ p ∈ pairsAt prog s q bus pt, p.2.length = p.1.1.width := by
   intro p hp
   simp only [pairsAt, List.mem_cons, List.not_mem_nil, or_false] at hp
+  have hw : ∀ t : Fin 6, (tableRow prog s q bus pt t).2.length =
+      (tableRow prog s q bus pt t).1.1.width := fun t ↦ by
+    simp only [tableRow, evalsAt, List.length_map, List.length_finRange]
+    exact width_opIdx t
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
-  exacts [hrow 0, hrow 1, hrow 2, hrow 3, hrow 4, hrow 5]
+  exacts [hw 0, hw 1, hw 2, hw 3, hw 4, hw 5]
 
 /-- **After the rounds**: sending the rows' evaluations passes the terminal check when their
 loop's value is the final claim, and returns the claims. -/
 theorem follows_tableTail (claims : List Verifier.ColumnClaim) (cp fp pt : List E) (fin : E)
-    (P : List ((Table × ℕ × List Form × E) × List E)) (hP : ∀ p ∈ P, RowOk pt p)
+    (P : List ((Table × ℕ × List Form × E) × List E)) (hP : ∀ p ∈ P, p.2.length = p.1.1.width)
     (hcheck : (termsPure cp fp pt P 0 0 []).1 = fin)
     (Good : List Verifier.ColumnClaim → Prop)
     (hgood : Good (claims ++ (termsPure cp fp pt P 0 0 []).2))
     (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ Good b)
-      ((Script.sendList (P.flatMap sentOf)).bind fun _ ↦
+      ((Script.sendList (P.flatMap (·.2))).bind fun _ ↦
         Script.ret (claims ++ (termsPure cp fp pt P 0 0 []).2))
       ((tableTermsClaims cp fp pt (P.map (·.1)) 0 0 []).bind fun a ↦
         ((VerifierProgram.require (a.1 = fin)).bind fun _ ↦ pure a.2).bind fun tableClaims ↦
@@ -712,30 +612,28 @@ theorem consPart_rowEvals {input : PublicInput} (hq : M3Holds (inst prog s) inpu
     rw [hv]
     simp
   unfold consPart
-  split_ifs with h4 h5
+  split_ifs with h4
   · subst h4
-    exact dot_eq_zero_of_forall _ _ hz
-  · subst h5
     exact dot_eq_zero_of_forall _ _ hz
   · rfl
 
 /-! ## The virtual columns' claims -/
 
-/-- `KECCAK`'s virtual column `j` (`j < 104`: the output words, the previous words, `idx`, the
-input words): its column `41 + j`. -/
-def virtIdx (j : Fin 104) : Fin (width (opIdx 5)) := ⟨41 + j, by rw [width_keccak]; omega⟩
+/-- `KECCAK`'s virtual column `j` (`j < 76`: the output words, then the input words): its column
+`41 + j`. -/
+def virtIdx (j : Fin 76) : Fin (width (opIdx 5)) := ⟨41 + j, by rw [width_keccak]; omega⟩
 
 /-- **The honest claims on the virtual columns**: column `41 + j` of `KECCAK` on its global
 column, at the point `z` of the table's coordinates, with its true value. -/
 def honestVirt (z : Vector E (s.τ 5)) : List Verifier.ColumnClaim :=
-  (List.finRange 104).map fun j ↦
+  (List.finRange 76).map fun j ↦
     ⟨globalColumnBases.getD 5 0 + 41 + j.val, z.toList, colEval prog s q ⟨opIdx 5, virtIdx j⟩ z⟩
 
-/-- The virtual columns are, among the `KECCAK` table's columns, its `41`st to `144`th. -/
+/-- The virtual columns are, among the `KECCAK` table's columns, its `41`st to `116`th. -/
 theorem finRange_filter_virt :
     (List.finRange (width (opIdx 5))).filter
         (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) =
-      (List.finRange 104).map virtIdx := by
+      (List.finRange 76).map virtIdx := by
   decide +kernel
 
 /-- The indexed entries of a list over `Fin n`. -/
@@ -806,7 +704,7 @@ bus result, every check of `tablePhase` passes and every claim it returns is tru
 theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
     (bus : BusResult) (hb : BusGood prog s q bus) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 220 ∧ ∃ z : Vector E (s.τ 5),
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 205 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (hTable prog s q bus) (tablePhaseClaims (verifierLayout prog s) bus) cs := by
   unfold tablePhaseClaims tableSumcheckClaims hTable
@@ -843,7 +741,7 @@ theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) inp
         (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2) ∧
         ∃ tc, bus.claims ++
           (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2 =
-            bus.claims ++ tc ∧ tc.length = 220 ∧ ∃ z : Vector E (s.τ 5),
+            bus.claims ++ tc ∧ tc.length = 205 ∧ ∃ z : Vector E (s.τ 5),
               tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z :=
       ⟨trueClaims_append hb.claims
         (trueClaims_termsPure prog s q bus (cpOf xi) (fpOf xi) r.1.reverse
@@ -851,7 +749,7 @@ theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) inp
         length_termsPure_pairsAt prog s q bus _ _ _, _,
         virt_termsPure prog s q bus _ _ r.1.reverse
           (by rw [List.length_reverse, hlen]; exact τ_le_nRounds s 5)⟩
-    have hP := rowOk_pairsAt prog s q bus r.1.reverse (by rw [List.length_reverse, hlen])
+    have hP := width_pairsAt prog s q bus r.1.reverse
     generalize pairsAt prog s q bus r.1.reverse = P at hcheck hgood hP ⊢
     exact follows_tableTail bus.claims (cpOf xi) (fpOf xi) r.1.reverse r.2 P hP hcheck _ hgood cs₂
   · intro ext hext

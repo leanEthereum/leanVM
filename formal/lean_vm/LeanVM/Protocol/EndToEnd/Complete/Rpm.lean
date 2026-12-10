@@ -29,8 +29,7 @@ and `π⁻¹` chooses the statement, the execution and the rate, and the honest 
 * There, the potential `powPot` of the log, which sums over its proof-of-work positions the chance
   that the untried nonces all fail, is at least `1` where the honest proof of a valid choice is
   rejected (`one_le_powPot_at`), and each of the `Q + completenessQueries` queries raises it in
-  expectation by at most `4 · 2^35 · missK 27 ^ 2^35`, a query being a nonce input of at most
-  `4 · 2^35` positions (`Rom.prEvent_romExperiment_le_powPot`).
+  expectation by at most `missK 27 ^ 2^35` (`Rom.prEvent_romExperiment_le_powPot`).
 
 The errors are within `completenessBoundVcv Q` (`completenessErrors_le`); the bound on a fixed
 statement follows (`completeness_fixed`, `Complete/Fixed.lean`).
@@ -51,7 +50,7 @@ answered from the log `ℓ`, the specification's honest prover at an honest witn
 the verifier rejects, the potential of `ℓ` at `27` bits is at least `1`. -/
 private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)} {s : Sizes}
-    (hw : HonestFor prog input t ρ w s) {fuel : ℕ} (hfuel0 : fuel ≠ 0)
+    (hw : HonestFor prog input t ρ w s) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
     {ℓ : Log} {π : Proof}
     (hA : simulateQ (lookImpl ℓ) (Rom.honestComp (leanVmSeed (bytecodeWords prog)
       (publicInputDigest input)) (leanVmVerifierProgram (bytecodeWords prog)
@@ -63,7 +62,7 @@ private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {
   obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
   have hrun := runI_leanVmProgram hadm' hρ (m3Honest_stackOf hw' hs') (zeroPastBlocks_stackOf w)
   generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun hA
-  exact Rom.one_le_powPot_of_look hfuel0 (Sound.grindThenSample_leanVmProgram _ _)
+  exact Rom.one_le_powPot_of_look hfuel hfuel0 (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
     (fun _ _ _ hg _ ↦ ((moves_leanVm_twentySeven prog _).after hg).1) hA hV
 
@@ -90,8 +89,8 @@ def proveThenVerify (c : CompletenessChoice) : OracleComp KeccakCalls Bool :=
 /-- On a valid choice within the cap, the honest prover is the specification's at the execution's
 witness. -/
 private theorem proveThenVerify_valid {c : CompletenessChoice}
-    (hv : ValidExecution c.program c.input c.execution) (hex : c.execution.KeccakRowsExact)
-    (hcap : c.execution.committedSize ≤ 2 ^ 30) (hρ : 1 ≤ c.ρ ∧ c.ρ ≤ 4) :
+    (hv : ValidExecution c.program c.input c.execution) (hcap : c.execution.committedSize ≤ 2 ^ 30)
+    (hρ : 1 ≤ c.ρ ∧ c.ρ ≤ 4) :
     proveThenVerify c =
       Rom.honestComp (leanVmSeed (bytecodeWords c.program) (publicInputDigest c.input))
         (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
@@ -99,7 +98,7 @@ private theorem proveThenVerify_valid {c : CompletenessChoice}
           (stackOf c.program (traceSizes c.program c.input c.execution)
             (traceWitness c.program c.input c.execution))) (2 ^ 35) >>=
         verifierWithHash callKeccak256 callKeccakF1600 c.program c.input := by
-  rw [proveThenVerify, proverWithHash, prove_eq_honestComp hv hex hcap hρ, ← honestComp_eq_getD]
+  rw [proveThenVerify, proverWithHash, prove_eq_honestComp hv.runsToFinal hcap hρ, ← honestComp_eq_getD]
 
 /-- On every choice, the honest prover then the verifier: the verifier on the empty proof, or the
 specification's honest prover at a child's witness then the verifier. -/
@@ -142,7 +141,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 35)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13866 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13780 := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h
@@ -215,7 +214,7 @@ theorem completenessExperiment_evalDistEq (B : CompletenessAdversaryVcv) :
 /-- **The proof's errors are within the bound**: the random-oracle term at most
 `(Q + 2^52) · 2^-320`, the transfer's at most `(Q + 2^82)^2 · 2^-508`. -/
 theorem completenessErrors_le (Q : ℕ) :
-    ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) * (4 * (2 ^ 35 : ℕ) * missK 27 ^ (2 ^ 35)) +
+    ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) * missK 27 ^ (2 ^ 35) +
         rpmError (Q + completenessPermCalls (2 ^ 35)) ≤
       completenessBoundVcv Q := by
   have hq : completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by norm_num [completenessQueries]
@@ -227,10 +226,7 @@ theorem completenessErrors_le (Q : ℕ) :
     exact_mod_cast Nat.add_le_add_left hp Q
   rw [completenessBoundVcv, rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
     mul_comm _ (_ ^ 2)]
-  have hm : 4 * ((2 ^ 35 : ℕ) : ℝ≥0∞) * missK 27 ^ (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
-    (mul_le_mul' le_self_add le_rfl).trans (fuelFactor_missK_le.trans
-      (pow_le_pow_of_le_one bot_le (ENNReal.inv_le_one.mpr one_le_two) (by norm_num)))
-  exact add_le_add (mul_le_mul' hq' hm)
+  exact add_le_add (mul_le_mul' hq' missK_pow_le)
     (mul_le_mul' (pow_le_pow_left₀ bot_le hp' 2) le_rfl)
 
 end LeanVM.RpmVcv
@@ -258,11 +254,11 @@ theorem completeness_holds_vcv : CompletenessVcv := by
   have h3 := Rom.prEvent_romExperiment_le_powPot (bits := 27) (fuel := 2 ^ 35) (by norm_num)
     (by norm_num) A' proveThenVerify hA' isTotalQueryBound_proveThenVerify CompletenessChoice.Valid
     fun ℓ c hc _ hrej ↦ by
-      rw [proveThenVerify_valid hc.1 hc.2.1 hc.2.2.1 hc.2.2.2, simulateQ_bind] at hrej
+      rw [proveThenVerify_valid hc.1 hc.2.1 hc.2.2, simulateQ_bind] at hrej
       obtain ⟨π, hπ, hrej⟩ := Option.bind_eq_some_iff.mp hrej
       rw [verifier_eq] at hrej
-      exact one_le_powPot_at (Prover.childFor_trace hc.1 hc.2.1 hc.2.2.1 hc.2.2.2).1 (by norm_num)
-        hπ hrej
+      exact one_le_powPot_at (Prover.childFor_trace hc.1.runsToFinal hc.2.1 hc.2.2).1 (by norm_num)
+        (by norm_num) hπ hrej
   rw [← hE, ← prEvent_map, ← romStep_eq] at h3
   exact h1.trans (h2.trans ((add_le_add h3 le_rfl).trans (completenessErrors_le Q)))
 

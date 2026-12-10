@@ -216,7 +216,7 @@ end
 The index column is evaluated in the specification's form and against the form with the two
 coordinates swapped. The bytecode column uses two distinct instructions, a spare zero slot, the
 native evaluation at a point outside `K`, and the slot bits reversed as the mutation; a program
-of sixteen instructions of the seven kinds with distinct operands is laid out as the Rust encoder
+of sixteen instructions of the six kinds with distinct operands is laid out as the Rust encoder
 lays it out, slot by slot, and not instruction by instruction. No private witness is needed to
 construct any of these columns.
 -/
@@ -309,14 +309,13 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
 
 /-! ### Sixteen instructions against the Rust encoder -/
 
-/-- The flags of the first `KECCAK`: a continued sponge block in the even layout writing its
-first output cell and the full second one, flag word `2 + 4 + 32 = 38`. -/
-def flagsA : KeccakFlags := { w0 := true, w1 := true, cont := true }
+/-- The flags of the first `KECCAK`: a chained hash in the odd layout writing its first output
+cell and the truncated second one, flag word `1 + 2 + 4 + 8 + 256 = 271`. -/
+def flagsA : KeccakFlags := { odd := true, w0 := true, w1 := true, trunc := true, chain := true }
 
-/-- The flags of the second: a continued sponge block in the odd layout writing its first output
-cell, the truncated second one and a token, flag word `1 + 2 + 4 + 8 + 16 + 64 = 95`. -/
-def flagsB : KeccakFlags :=
-  { odd := true, w0 := true, w1 := true, trunc := true, more := true, cont := true }
+/-- The flags of the second: a sponge block writing its whole state in the odd layout, flag word
+`16 + 32 = 48`. -/
+def flagsB : KeccakFlags := { st := true, outOdd := true }
 
 /-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
 `K.ofBits 67` in order of appearance (each `KECCAK`'s immediate last), the three `DEREF` modes and
@@ -390,14 +389,14 @@ def slot10 : List K := [0, 0, 0, 0, 0, K.ofBits 23, 0, 0, 0, 0, 0, 0, K.ofBits 5
 /-- Slot 11: `KECCAK`'s `b8` operand. -/
 def slot11 : List K := [0, 0, 0, 0, 0, K.ofBits 24, 0, 0, 0, 0, 0, 0, K.ofBits 54, 0, 0, 0]
 
-/-- Slot 12: `KECCAK`'s token operand. -/
+/-- Slot 12: `KECCAK`'s capacity operand. -/
 def slot12 : List K := [0, 0, 0, 0, 0, K.ofBits 25, 0, 0, 0, 0, 0, 0, K.ofBits 55, 0, 0, 0]
 
 /-- Slot 13: `KECCAK`'s output operand. -/
 def slot13 : List K := [0, 0, 0, 0, 0, K.ofBits 26, 0, 0, 0, 0, 0, 0, K.ofBits 56, 0, 0, 0]
 
 /-- Slot 14: `KECCAK`'s flag word. -/
-def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 38, 0, 0, 0, 0, 0, 0, K.ofBits 95, 0, 0, 0]
+def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 271, 0, 0, 0, 0, 0, 0, K.ofBits 48, 0, 0, 0]
 
 /-- Slot 15: `KECCAK`'s immediate. -/
 def slot15 : List K := [0, 0, 0, 0, 0, K.ofBits 27, 0, 0, 0, 0, 0, 0, K.ofBits 57, 0, 0, 0]

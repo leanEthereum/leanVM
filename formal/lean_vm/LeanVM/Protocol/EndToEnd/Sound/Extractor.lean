@@ -226,7 +226,7 @@ theorem haltingRun_imageOf (s : Sizes) (hs : s.logMem ≤ maxLogMem)
 theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κw)}
     {t : Execution prog}
     (hrep : AssignmentRepresents w t) (hv : ValidExecution prog input t) :
-    ∃ t', Extraction.haltingRun prog (imageOf w.data).2 t.keccakRows = some t' ∧
+    ∃ t', Extraction.haltingRun prog (imageOf w.data).2 t.keccakFree = some t' ∧
       ValidExecution prog input t' := by
   obtain ⟨κ, image, steps, rows⟩ := t
   obtain ⟨hκ, himage, -⟩ := hrep
