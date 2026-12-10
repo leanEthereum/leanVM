@@ -468,7 +468,11 @@ fn flushes_keccak() -> Flushes {
     let out = |w: usize| KECCAK_OUT + w;
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let offsets = o_m.into_iter().chain([o_tail, o_b8, o_cap, o_out]).chain(o_x).map(|i| col(i, 0));
+    let offsets = o_m
+        .into_iter()
+        .chain([o_tail, o_b8, o_cap, o_out])
+        .chain(o_x)
+        .map(|i| col(i, 0));
     flushes.bytecode(
         pc,
         KECCAK_CNT_BC,
@@ -946,7 +950,14 @@ mod tests {
         for c in 0..4 {
             cols[head(&format!("o_m{c}"))] = gpow(10 + c as u64);
         }
-        let operands = [("o_tail", 20), ("o_b8", 30), ("o_cap", 40), ("o_out", 50), ("o_x0", 60), ("o_x1", 70)];
+        let operands = [
+            ("o_tail", 20),
+            ("o_b8", 30),
+            ("o_cap", 40),
+            ("o_out", 50),
+            ("o_x0", 60),
+            ("o_x1", 70),
+        ];
         for (name, offset) in operands {
             cols[head(name)] = gpow(offset);
         }

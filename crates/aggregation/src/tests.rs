@@ -231,7 +231,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "0bf8f9853fea1691fbfa0625feeef17cdf9cdd8fcb9d71f3fea920c810f39a5c"),
+        (7, "4b722b389900747356b076bb5ac82b9291796a259ff389c90c74c951cd258fa4"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
