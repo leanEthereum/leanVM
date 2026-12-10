@@ -6,7 +6,7 @@ Writes `src/data.rs`: the model's fixed data (`NativeVm.Model`'s `tablesW` with 
 `keccakRCW`, `keccakRhoW`, `Whir.queryTable`), evaluated here so the Rust holds the model's values
 term for term, in the model's order.
 
-From `formal/native`: `lake env lean --run rustc/vm/gen/Data.lean rustc/vm/src/data.rs`.
+From `formal/lean_vm_asm`: `lake env lean --run rustc/vm/gen/Data.lean rustc/vm/src/data.rs`.
 -/
 
 open NativeVm.Model LeanVM.Parameters LeanVM.Protocol.Verifier
