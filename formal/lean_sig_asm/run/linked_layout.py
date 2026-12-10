@@ -2,7 +2,7 @@
 
 `inspect_elf` runs `check-linked-elf-{x64,arm}` on the ELF, which fails unless the linked bytes are
 the proved bytes, and reads the addresses it prints. The size of each function and the expected
-`.rodata` bytes (the round constants, the one-byte constant and, on AArch64, the framed context)
+`.rodata` bytes (the round constants and, on AArch64, the framed context)
 come from the reference object assembled from `rustc/asm/signatures-<arch>.s`. On
 x86-64, the instruction sizes come from `llvm-objdump` on the linked ELF, with the `nop`s of one
 alignment directive merged into one site, as Kraken's `.nopalign` is one directive.
@@ -21,8 +21,8 @@ PKG_DIR = RUN_DIR.parent
 WRAPPER_FUNCS = ("sphincs_verify_bool", "sphincs_verify_checked")
 CORE_FUNC_COUNT = 9
 # The `.rodata` tables by byte length, as `check-linked-elf-*` prints them: the 24 Keccak-f round
-# constants, the byte `1`, and (AArch64 only) the 42-byte framed context.
-RC_LEN, ONE_LEN, FRAME_LEN = 192, 1, 42
+# constants and (AArch64 only) the 42-byte framed context.
+RC_LEN, FRAME_LEN = 192, 42
 ARCH_SUFFIX = {"x86_64": "x64", "aarch64": "arm"}
 ARCH_NS = {"x86_64": "X64", "aarch64": "Arm"}
 
@@ -82,7 +82,7 @@ def run_checker(arch, elf_path, checker_args=()):
 
 
 def reference(arch, clang, asm_path=None):
-    """Function sizes and the `.rodata` tables (rc, one, and frame on AArch64) of the reference object."""
+    """Function sizes and the `.rodata` tables (rc, and frame on AArch64) of the reference object."""
     asm_path = pathlib.Path(asm_path) if asm_path else PKG_DIR / f"rustc/asm/signatures-{arch}.s"
     cmp = load_compare()
     with tempfile.TemporaryDirectory() as tmp:
@@ -98,11 +98,9 @@ def reference(arch, clang, asm_path=None):
         n = len(s["data"])
         if n == RC_LEN and struct.unpack_from("<Q", s["data"], 0)[0] == 1:
             tables["rc"] = s["data"]
-        elif n == ONE_LEN and s["data"] == b"\x01":
-            tables["one"] = s["data"]
         elif n == FRAME_LEN and arch == "aarch64" and b"leanSPHINCS:" in s["data"]:
             tables["frame"] = s["data"]
-    want = ("rc", "one", "frame") if arch == "aarch64" else ("rc", "one")
+    want = ("rc", "frame") if arch == "aarch64" else ("rc",)
     missing = [k for k in want if k not in tables]
     if missing:
         raise SystemExit(f"no {', '.join(missing)} table in the object of {asm_path}")
@@ -138,7 +136,7 @@ def inspect_elf(arch, elf_path, clang, objdump, checker_args=(), asm_path=None):
 
     Returns `(funcs, rodata, got_slots, fn_sizes, wrappers, tables)`: `funcs` maps each core
     function (every code entry the checker prints but the wrappers) to `(vaddr, size)`, `rodata`
-    the tables `rc`, `one` (and `frame` on AArch64) to their vaddrs, `got_slots` (on x86-64) each
+    the tables `rc` (and `frame` on AArch64) to their vaddrs, `got_slots` (on x86-64) each
     GOT-called function to its slot, `fn_sizes` (on x86-64) each core function to its instruction
     sizes, `wrappers` each checked wrapper to its vaddr, and `tables` holds the expected bytes of
     the rodata tables."""

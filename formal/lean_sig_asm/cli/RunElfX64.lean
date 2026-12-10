@@ -111,6 +111,13 @@ def isNopSlice (ds : List (Kraken.Sized Directive)) : Bool :=
     | .instr (.regular _ _ (.nopalign _ _)) => true
     | _ => false
 
+/-- The element width in bytes of the `rep movs` the slice `ds` holds, if it holds one. -/
+def repMovsWidth (ds : List (Kraken.Sized Directive)) : Option Nat :=
+  ds.findSome? fun sd =>
+    match sd.directive with
+    | .instr (.regular _ w (.movs true)) => some w.bytes
+    | _ => none
+
 def inRangeU64 (a : UInt64) (base : UInt64) (len : Nat) : Bool :=
   let lo := base.toNat
   let hi := lo + len
@@ -323,9 +330,11 @@ def stepUndefMask (labels : Labels) (ds : List (Kraken.Sized Directive)) (data :
 
 /-- Checks the hardware records of the Kraken step from `cur` to `next`, which follow record
 `hwIdx`. One Kraken step over an alignment pad (`nopalign`) spans one hardware record for each
-`nop` it holds: each must lie strictly between the two PCs and hold `cur`'s state. Returns the
-index of `next`'s record and the number of flag bits compared. -/
-def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (cur next : MachineState)
+`nop` it holds: each must lie strictly between the two PCs and hold `cur`'s state. One Kraken step
+over a `rep movs` of element width `repWidth` and count RCX spans the hardware's record of each
+iteration: all but the last stay at the instruction, with RSI and RDI that many elements up and RCX
+that many down. Returns the index of `next`'s record and the number of flag bits compared. -/
+def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (repWidth : Option Nat) (cur next : MachineState)
     (defMask : UInt64) (label : String) : Except String (Nat × Nat) := do
   let numHw := ba.size / recSize
   let curPc := UInt64.ofBitVec cur.pc.toBitVec
@@ -340,6 +349,14 @@ def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (cur next : Machin
       compareHwRecord ba idx midRip cur.data defMask s!"{label} (nop)"
       checks := checks + popcountFlags defMask
       idx := idx + 1
+  if let some w := repWidth then
+    let r := cur.data.regs
+    for k in [1 : r.rcx.toNat] do
+      let up := UInt64.ofNat (w * k)
+      let mid := { cur.data with regs := { r with rsi := r.rsi + up, rdi := r.rdi + up, rcx := r.rcx - UInt64.ofNat k } }
+      compareHwRecord ba idx curPc mid defMask s!"{label} (rep movs {k})"
+      checks := checks + popcountFlags defMask
+      idx := idx + 1
   compareHwRecord ba idx nextPc next.data defMask label
   return (idx, checks + popcountFlags defMask)
 
@@ -352,7 +369,6 @@ structure Loaded where
   labels : Labels
   fnAddrs : Std.HashMap String UInt64
   rcVaddr : UInt64
-  oneVaddr : UInt64
   gotMemcpy : UInt64
   gotMemset : UInt64
 
@@ -386,13 +402,11 @@ def loadLayout (layoutPath : String) : IO Loaded := do
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := dirSzs, byteLen := byteLen }]
 
   let rcVaddr ← IO.ofExcept (parseU64Field rodataJson "rc")
-  let oneVaddr ← IO.ofExcept (parseU64Field rodataJson "one")
   let gotMemcpy ← IO.ofExcept (parseU64Field gotJson "memcpy")
   let gotMemset ← IO.ofExcept (parseU64Field gotJson "memset")
 
   rawSecs := rawSecs ++ [
-    { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [1, 1], byteLen := roundConstsBytes.length },
-    { vaddr := oneVaddr.toNat, prog := [.label oneByteLabel, .byteArray ⟨oneByteBytes.toArray⟩], dirSizes := [1, 1], byteLen := oneByteBytes.length }
+    { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [1, 1], byteLen := roundConstsBytes.length }
   ]
 
   let sorted := sortByVaddr rawSecs
@@ -415,16 +429,15 @@ def loadLayout (layoutPath : String) : IO Loaded := do
   -- The fast label map must agree with `Executable.labels` on the entries and the rodata.
   let slowLabels := Executable.labels exe gotSlotFn
   for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
-      roundConstantsLabel, oneByteLabel] do
+      roundConstantsLabel] do
     if labels.label l != slowLabels.label l then
       throw (IO.userError s!"label mismatch for {l}")
-  return { exe, pcMap, flagKind, staticOps, labels, fnAddrs, rcVaddr, oneVaddr, gotMemcpy, gotMemset }
+  return { exe, pcMap, flagKind, staticOps, labels, fnAddrs, rcVaddr, gotMemcpy, gotMemset }
 
 /-- The rodata tables and the GOT slots of `memcpy` and `memset`, in memory. -/
 def baseMem (h : Loaded) : DataMem := Id.run do
   let mut dmem : DataMem := ∅
   dmem := storeArr dmem h.rcVaddr.toBitVec roundConstsBytes.toArray
-  dmem := storeArr dmem h.oneVaddr.toBitVec oneByteBytes.toArray
   dmem := storeU64LE dmem h.gotMemcpy.toBitVec h.fnAddrs[Common.Memcpy.entryLabel]!
   dmem := storeU64LE dmem h.gotMemset.toBitVec h.fnAddrs[Common.Memset.entryLabel]!
   return dmem
@@ -488,12 +501,14 @@ def run (layoutPath snapPath : String) (tracePath? : Option String)
     (entryRegs.rsi, msgSize),
     (entryRegs.rdx, sigSize),
     (h.rcVaddr, roundConstsSize),
-    (h.oneVaddr, oneByteSize),
     (h.gotMemcpy, 8),
     (h.gotMemset, 8)
   ]
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, sphincsStackSize)]
 
+  if dfOfU64 entryFlagsU64 then
+    IO.eprintln "the entry direction flag is set: `sphincs_verify` is proved from a clear flag"
+    return 1
   let initDmem := dmem
   let entryPc := labels.label Sphincs.SphincsVerify.entryLabel
   let mut state : MachineState := ⟨{
@@ -520,7 +535,7 @@ def run (layoutPath snapPath : String) (tracePath? : Option String)
   let mut seenOps : Std.HashSet String := {}
   let mut steps : Nat := 0
   let mut nopMerged : Nat := 0
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
 
   while state.pc != retAddr do
     if steps ≥ maxSteps then
@@ -542,7 +557,7 @@ def run (layoutPath snapPath : String) (tracePath? : Option String)
     let nextUndefMask ← IO.ofExcept (stepUndefMask labels ds state.data state.pc
       (h.flagKind.getD state.pc .probe) eff hadUndef undefMask allowedRead allowedWrite)
     if let some ba := traceBa? then
-      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) state nextState
+      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) (repMovsWidth ds) state nextState
         (allFlagsMask &&& ~~~nextUndefMask) s!"step {steps}")
       if idx > hwIdx + 1 then nopMerged := nopMerged + 1
       hwIdx := idx
@@ -631,12 +646,11 @@ def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UIn
     let mut allowedRead : List (UInt64 × Nat) := [
       (stkLowU64, stackSize + 8),
       (h.rcVaddr, roundConstsSize),
-      (h.oneVaddr, oneByteSize),
       (h.gotMemcpy, 8),
       (h.gotMemset, 8)
     ]
     let mut allowedWrite : List (UInt64 × Nat) := if stackSize > 0 then [(stkLowU64, stackSize)] else []
-    let mut roCheck : List (UInt64 × Nat) := [(h.rcVaddr, roundConstsSize), (h.oneVaddr, oneByteSize), (h.gotMemcpy, 8), (h.gotMemset, 8)]
+    let mut roCheck : List (UInt64 × Nat) := [(h.rcVaddr, roundConstsSize), (h.gotMemcpy, 8), (h.gotMemset, 8)]
 
     let memInit ← IO.ofExcept ((← IO.ofExcept (c.getObjVal? "mem_init")).getArr?)
     for mobj in memInit do
@@ -682,7 +696,7 @@ def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UIn
       let (nextState, hadUndef) ← IO.ofExcept (handleStepEffectsTrack eff undefSeed allowedRead allowedWrite)
       let nextUndefMask ← IO.ofExcept (stepUndefMask labels ds state.data state.pc
         (h.flagKind.getD state.pc .probe) eff hadUndef undefMask allowedRead allowedWrite)
-      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) state nextState
+      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) (repMovsWidth ds) state nextState
         (allFlagsMask &&& ~~~nextUndefMask) s!"{caseName}:step {steps}")
       hwIdx := idx
       flagChecks := flagChecks + checks

@@ -159,7 +159,6 @@ FUNCS = CFG["funcs"]
 RODATA = CFG["rodata"]
 GOT_SLOTS = CFG["got_slots"]
 EXPECTED_RC = bytes.fromhex(CFG["expected_rc_hex"])
-EXPECTED_ONE = bytes.fromhex(CFG["expected_one_hex"])
 EXPECTED_RAX = CFG["expected_rax"]
 ALLOW_GROWABLE = CFG["allow_growable"]
 STACK_SIZE = CFG["stack_size"]
@@ -175,6 +174,8 @@ if not gdb.selected_thread() or not gdb.selected_thread().is_valid():
 regs_entry = read_regs()
 if regs_entry["rip"] != live_entry:
     raise RuntimeError(f"stopped at {{regs_entry['rip']:#x}}, expected sphincs_verify entry {{live_entry:#x}}")
+if int(gdb.parse_and_eval("$eflags")) & 0x400:
+    raise RuntimeError("the direction flag is set at the entry: the proved code requires it clear")
 
 bp.delete()
 
@@ -190,13 +191,9 @@ msg_bytes = read_mem(rsi, MSG_LEN)
 sig_bytes = read_mem(rdx, SIG_LEN)
 
 live_rc_addr = bias + RODATA["rc"]
-live_one_addr = bias + RODATA["one"]
 live_rc = read_mem(live_rc_addr, 192)
-live_one = read_mem(live_one_addr, len(EXPECTED_ONE))
 if live_rc != EXPECTED_RC:
     raise RuntimeError(f"live roundConstants at {{live_rc_addr:#x}} mismatch")
-if live_one != EXPECTED_ONE:
-    raise RuntimeError(f"live one-byte constant at {{live_one_addr:#x}} mismatch")
 
 live_got_addrs = {{}}
 live_got_vals = {{}}
@@ -251,7 +248,7 @@ snapshot = {{
     "regs_exit": regs_exit,
     "ret_addr": ret_addr,
     "stack_vma": stack_vma,
-    "live_rodata": {{"rc": live_rc_addr, "one": live_one_addr}},
+    "live_rodata": {{"rc": live_rc_addr}},
     "live_got_addrs": live_got_addrs,
     "live_got_vals": live_got_vals,
     "pk_hex": pk_bytes.hex(),
@@ -370,7 +367,6 @@ def main():
         "rodata": rodata,
         "got_slots": got_slots,
         "expected_rc_hex": tables["rc"].hex(),
-        "expected_one_hex": tables["one"].hex(),
         "stack_size": sizes["stack"],
         "pk_len": sizes["pk"],
         "msg_len": sizes["msg"],
