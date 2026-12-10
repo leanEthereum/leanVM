@@ -199,7 +199,8 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
 /-- `n` as a word, its low limb `n` (mod `2^64`). -/
 def lowWord (n : Nat) : E := ofK (K.ofBits n)
 
-/-- An 18-byte value as its slot's two cells. -/
+/-- A value of at most 18 bytes (`v`'s first 18) as its 32-byte slot's two cells, zeros past it:
+its first 16 bytes, then the rest; a `KeccakFree` entry. -/
 def bytesCells (v : List UInt8) : Entry :=
   cellsOfBytes (v.take 18 ++ List.replicate (32 - (v.take 18).length) 0)
 
@@ -209,11 +210,11 @@ holds the input's bytes `16 m − 8` to `16 m + 7`. -/
 def valueStreamCells (n : Nat) : Nat := (40 + n + 7) / 16 - 2
 
 /-- One layer's hints, of the WOTS+C key `position index layer` signing `signed`, from the layer's
-part of the signature `sig`: its counter, big-endian, as a value (`sp_ctr`); its key's input as the
-stream of its chains' ends, all cells but the last that holds ends (`sp_stream`), and that cell's
-low limb (`sp_stream_lane`); the bytes of its encoding, two digits each, in the exponent
-(`sp_digits`); then every chain's value (`wots_chain`) and the path's siblings from the leaf up
-(`sp_sib`); and the root the layer reaches, which the layer above signs. -/
+part of the signature `sig`: its counter's 4 bytes, big-endian, as a value (`sp_ctr`); its key's
+input as the stream of its chains' ends, all cells but the last that holds ends (`sp_stream`), and
+that cell's low limb (`sp_stream_lane`); the bytes of its encoding, two digits each, in the
+exponent (`sp_digits`); then every chain's value (`wots_chain`) and the path's siblings from the
+leaf up (`sp_sib`); and the root the layer reaches, which the layer above signs. -/
 def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) :
     List (String × Entry) × List UInt8 :=
   let (tree, leaf) := Sphincs.position index layer
@@ -228,7 +229,7 @@ def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) 
     Sphincs.valueBytes
   let stream := packedStream ends.flatten
   let cells := valueStreamCells ends.flatten.length
-  ([("sp_ctr", cellsOfBytes (wots.take 4 ++ List.replicate 28 0)),
+  ([("sp_ctr", bytesCells (wots.take 4)),
       ("sp_stream", stream.take (cells - 1)),
       ("sp_stream_lane", [ofK ((stream.getD (cells - 1) 0).limb 0)]),
       ("sp_digits", (List.range (Sphincs.chainCount / 2)).map fun b ↦
