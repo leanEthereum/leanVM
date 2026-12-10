@@ -3,7 +3,7 @@ name: Signature assembly proofs (leanSPHINCS)
 # The proofs of rustc's machine code for the leanSPHINCS verifier and the functions that it shares with the leanXMSS
 # verifier (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and
 # their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay (input `replay`), the
-# empirical checks against real callers, and the two linked-ELF checkers as the artifact `check-linked-elf-bins`. The
+# empirical checks against real callers, and the linked-ELF checkers of both schemes as the artifact `check-linked-elf-bins`. The
 # replay adds every module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach,
 # again through the kernel.
 # `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
@@ -95,7 +95,7 @@ jobs:
           (cd formal/elf && lake build)
           (cd formal/lean_sig_asm && lake build)
           (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
-          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
+          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
           (cd formal/lean_sig_asm && lake build XmssAsmWitness)
       - name: Check leanXMSS's byte model and statement on its known answers
         run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
@@ -188,6 +188,8 @@ jobs:
           path: |
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
       # Includes the AArch64 lockstep against Unicorn (`lockstep-arm.sh`) and Kraken's own tests (`kraken-tests.sh`).
       - name: Build native Rust bindings and run empirical validation suite
