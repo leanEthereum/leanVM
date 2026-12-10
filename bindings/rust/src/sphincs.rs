@@ -94,7 +94,7 @@ impl PublicKey {
     /// Checks a signature of a message under this key.
     ///
     /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
-    /// `wrapperStackSize` bytes of stack below its entry (30176 on `x86_64`, 30032 on `aarch64`;
+    /// `wrapperStackSize` bytes of stack below its entry (17168 on `x86_64`, 17232 on `aarch64`;
     /// `formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
     /// also leaves headroom for its own frames and for the conversion frames of this method, which
     /// sit outside that budget.

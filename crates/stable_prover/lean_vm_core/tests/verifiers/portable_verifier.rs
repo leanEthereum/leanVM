@@ -51,9 +51,9 @@ fn tampers_fail_their_check() {
     // for it, a degree-3 one sending two scalars.
     let nonce = |numerator: u128| usize::from(grinding_bits(numerator) > 0);
     let round = 2 + nonce(2);
-    // The reduction's stream: the shift sumcheck (a round per row variable, then the input words' share), a grind and
-    // the committed outputs' claim, then each layer opening on its product polynomial and ending on three evaluations
-    // and the grind before beta. The opening follows: a grind, a sumcheck over the step and the slot, then the slices.
+    // The reduction's stream: a grind and the committed outputs' claim, then each layer opening on its product
+    // polynomial and ending on three evaluations and the grind before beta. The opening follows: a grind, a sumcheck
+    // over the step and the slot, then the slices.
     const SEGMENT_BITS: u128 = 1; // two segments
     const PRODUCT_COEFFICIENTS: usize = 47; // a product of two degree-23 embeddings
     const SLOT_BITS: usize = 6; // 25 lanes of the 2 segments' states
@@ -70,7 +70,6 @@ fn tampers_fail_their_check() {
     )
     .unwrap();
     let stack_log = layout.stack_log;
-    let shift = round * layout.keccak.log_steps + 1;
     let opening = nonce(2) + round * (layout.keccak.log_steps + SLOT_BITS) + SLICES;
     let last_layer = keccak.end - opening - nonce(2);
     let (mut mu, mut k) = (stack_log - 6, 6); // the ladder: 6 lane variables, then 4 a level while over 5 remain
@@ -105,7 +104,7 @@ fn tampers_fail_their_check() {
         (end - tail - 1, VerifierError::GrindingNonce),
         (end - nonce(2) - 1, VerifierError::WhirTerminal),
         (
-            keccak.start + shift + nonce(SEGMENT_BITS) + PRODUCT_COEFFICIENTS,
+            keccak.start + nonce(SEGMENT_BITS) + PRODUCT_COEFFICIENTS,
             VerifierError::KeccakProduct,
         ),
         (last_layer - 1, VerifierError::KeccakLayer),

@@ -186,8 +186,8 @@ static void write_bin_file(const char *path, const uint8_t *buf, size_t len) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 16) {
-        fprintf(stderr, "usage: tracer ELF_SO KAT_HEX TAMPER_OFF FIRST_LOAD_DIFF ENTRY_VADDR MEMCPY_VADDR MEMSET_VADDR RC_VADDR ONE_VADDR GOT_MEMCPY GOT_MEMSET SNAP_JSON TRACE_BIN STACK_INIT_BIN STACK_EXIT_BIN\n");
+    if (argc < 15) {
+        fprintf(stderr, "usage: tracer ELF_SO KAT_HEX TAMPER_OFF FIRST_LOAD_DIFF ENTRY_VADDR MEMCPY_VADDR MEMSET_VADDR RC_VADDR GOT_MEMCPY GOT_MEMSET SNAP_JSON TRACE_BIN STACK_INIT_BIN STACK_EXIT_BIN\n");
         return 2;
     }
     const char *elf_so = argv[1];
@@ -198,13 +198,12 @@ int main(int argc, char **argv) {
     uint64_t memcpy_vaddr = strtoull(argv[6], NULL, 0);
     uint64_t memset_vaddr = strtoull(argv[7], NULL, 0);
     uint64_t rc_vaddr = strtoull(argv[8], NULL, 0);
-    uint64_t one_vaddr = strtoull(argv[9], NULL, 0);
-    uint64_t got_memcpy_vaddr = strtoull(argv[10], NULL, 0);
-    uint64_t got_memset_vaddr = strtoull(argv[11], NULL, 0);
-    const char *snap_path = argv[12];
-    const char *trace_path = argv[13];
-    const char *stack_init_path = argv[14];
-    const char *stack_exit_path = argv[15];
+    uint64_t got_memcpy_vaddr = strtoull(argv[9], NULL, 0);
+    uint64_t got_memset_vaddr = strtoull(argv[10], NULL, 0);
+    const char *snap_path = argv[11];
+    const char *trace_path = argv[12];
+    const char *stack_init_path = argv[13];
+    const char *stack_exit_path = argv[14];
 
     char elf_real[4096];
     if (!realpath(elf_so, elf_real)) { perror("realpath"); return 2; }
@@ -282,12 +281,11 @@ int main(int argc, char **argv) {
 
     uint64_t ret_addr = 0;
     read_child_mem(pid, regs_entry.rsp, (uint8_t*)&ret_addr, 8);
-    uint8_t pk[PK_SIZE], msg[MSG_SIZE], sig[SIG_SIZE], rc_init[192], one_init[1], stk_init[SPHINCS_STACK_SIZE];
+    uint8_t pk[PK_SIZE], msg[MSG_SIZE], sig[SIG_SIZE], rc_init[192], stk_init[SPHINCS_STACK_SIZE];
     read_child_mem(pid, regs_entry.rdi, pk, PK_SIZE);
     read_child_mem(pid, regs_entry.rsi, msg, MSG_SIZE);
     read_child_mem(pid, regs_entry.rdx, sig, SIG_SIZE);
     read_child_mem(pid, load_bias + rc_vaddr, rc_init, 192);
-    read_child_mem(pid, load_bias + one_vaddr, one_init, 1);
     read_child_mem(pid, regs_entry.rsp - SPHINCS_STACK_SIZE, stk_init, SPHINCS_STACK_SIZE);
     write_bin_file(stack_init_path, stk_init, SPHINCS_STACK_SIZE);
 
@@ -315,8 +313,8 @@ int main(int argc, char **argv) {
         if (ptrace(PTRACE_GETREGS, pid, NULL, &cur) != 0) { perror("PTRACE_GETREGS loop"); return 7; }
         write_regs_record(tf, &cur);
         hw_steps++;
-        if (hw_steps > 5000000ULL) {
-            fprintf(stderr, "exceeded 5M hardware steps\n");
+        if (hw_steps > 20000000ULL) {
+            fprintf(stderr, "exceeded 20M hardware steps\n");
             return 8;
         }
     }
@@ -324,27 +322,26 @@ int main(int argc, char **argv) {
 
     uint8_t stk_exit[SPHINCS_STACK_SIZE];
     uint64_t ret_addr_exit = 0, got_memcpy_exit = 0, got_memset_exit = 0;
-    uint8_t pk_exit[PK_SIZE], msg_exit[MSG_SIZE], sig_exit[SIG_SIZE], rc_exit[192], one_exit[1];
+    uint8_t pk_exit[PK_SIZE], msg_exit[MSG_SIZE], sig_exit[SIG_SIZE], rc_exit[192];
     read_child_mem(pid, regs_entry.rsp - SPHINCS_STACK_SIZE, stk_exit, SPHINCS_STACK_SIZE);
     read_child_mem(pid, regs_entry.rsp, (uint8_t*)&ret_addr_exit, 8);
     read_child_mem(pid, regs_entry.rdi, pk_exit, PK_SIZE);
     read_child_mem(pid, regs_entry.rsi, msg_exit, MSG_SIZE);
     read_child_mem(pid, regs_entry.rdx, sig_exit, SIG_SIZE);
     read_child_mem(pid, load_bias + rc_vaddr, rc_exit, 192);
-    read_child_mem(pid, load_bias + one_vaddr, one_exit, 1);
     read_child_mem(pid, load_bias + got_memcpy_vaddr, (uint8_t*)&got_memcpy_exit, 8);
     read_child_mem(pid, load_bias + got_memset_vaddr, (uint8_t*)&got_memset_exit, 8);
     write_bin_file(stack_exit_path, stk_exit, SPHINCS_STACK_SIZE);
 
-    if (ret_addr_exit != ret_addr ||
-        memcmp(pk_exit, pk, PK_SIZE) != 0 ||
-        memcmp(msg_exit, msg, MSG_SIZE) != 0 ||
-        memcmp(sig_exit, sig, SIG_SIZE) != 0 ||
-        memcmp(rc_exit, rc_init, 192) != 0 ||
-        memcmp(one_exit, one_init, 1) != 0 ||
-        got_memcpy_exit != got_memcpy_val ||
-        got_memset_exit != got_memset_val) {
-        fprintf(stderr, "hardware read-only region modified during sphincs_verify!\n");
+    const char *modified = ret_addr_exit != ret_addr ? "the return address"
+        : memcmp(pk_exit, pk, PK_SIZE) != 0 ? "the public key"
+        : memcmp(msg_exit, msg, MSG_SIZE) != 0 ? "the message"
+        : memcmp(sig_exit, sig, SIG_SIZE) != 0 ? "the signature"
+        : memcmp(rc_exit, rc_init, 192) != 0 ? "the round constants"
+        : got_memcpy_exit != got_memcpy_val ? "the memcpy GOT slot"
+        : got_memset_exit != got_memset_val ? "the memset GOT slot" : NULL;
+    if (modified) {
+        fprintf(stderr, "hardware read-only region modified during sphincs_verify: %s\n", modified);
         return 8;
     }
 
@@ -361,8 +358,8 @@ int main(int argc, char **argv) {
     fprintf(sf, "  \"ret_addr\": %llu,\n", (unsigned long long)ret_addr);
     fprintf(sf, "  \"rax_exit\": %llu,\n", (unsigned long long)cur.rax);
     fprintf(sf, "  \"hw_steps\": %llu,\n", (unsigned long long)hw_steps);
-    fprintf(sf, "  \"live_rodata\": {\"rc\": %llu, \"one\": %llu},\n",
-            (unsigned long long)(load_bias + rc_vaddr), (unsigned long long)(load_bias + one_vaddr));
+    fprintf(sf, "  \"live_rodata\": {\"rc\": %llu},\n",
+            (unsigned long long)(load_bias + rc_vaddr));
     fprintf(sf, "  \"live_got_addrs\": {\"memcpy\": %llu, \"memset\": %llu},\n",
             (unsigned long long)(load_bias + got_memcpy_vaddr), (unsigned long long)(load_bias + got_memset_vaddr));
     fprintf(sf, "  \"live_got_vals\": {\"memcpy\": %llu, \"memset\": %llu},\n",
@@ -452,7 +449,6 @@ def main():
                 hex(funcs["memcpy"][0]),
                 hex(funcs["memset"][0]),
                 hex(rodata["rc"]),
-                hex(rodata["one"]),
                 hex(got_slots["memcpy"]),
                 hex(got_slots["memset"]),
                 str(snap_json),

@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcArm.SphincsVerify.KeyMem
-public import NativeRustcArm.SphincsVerify.KeyLayers
 
 /-!
 # What a layer's calls read, from the frame's inputs
@@ -22,7 +21,7 @@ namespace Run
 variable (r : Run)
 
 /-- **`PK.seed`** read from the key in the frame. -/
-theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 56) 18 = r.seed := by
+theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 248) 18 = r.seed := by
   have h1 := bytesAt_take h.1 18
   have hl : (r.pkBytes.take 18).length = 18 := by simp [r.hpk]
   rw [bytesOf_eq h1 hl]
@@ -30,8 +29,8 @@ theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 56) 1
 
 /-- Layer `l`'s signature in the frame. -/
 theorem Inputs.layer {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
-    BytesAt m.dmem (r.off (5636 + 1300 * l)) (r.layerBytes l) := by
-  obtain ⟨_, _, h0, h1, h2, _⟩ := h
+    BytesAt m.dmem (r.off (3960 + 652 * l)) (r.layerBytes l) := by
+  obtain ⟨_, _, _, h0, h1, h2, _⟩ := h
   interval_cases l
   · exact h0
   · exact h1
@@ -39,22 +38,22 @@ theorem Inputs.layer {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
 
 /-- **Layer `l`'s chain values** read from the frame. -/
 theorem chains_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
-    digestsOfMem m.dmem (r.off (5636 + 1300 * l)) 72 = (r.layerSig l).wots := by
+    digestsOfMem m.dmem (r.off (3960 + 652 * l)) 36 = (r.layerSig l).wots := by
   have := bytesAt_append_left (Inputs.layer r h hl)
   exact digestsOfMem_of_bytesAt (r.length_wots_mem hl) (r.length_wots hl) this
 
 /-- **Layer `l`'s counter** read from the frame. -/
 theorem counter_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) {vars : Nat → BitVec 64} :
-    UInt32.ofNat ((r.env m vars).load 0 (5636 + 1300 * l + 1296) 4).toNat = (r.layerSig l).counter := by
+    UInt32.ofNat ((r.env m vars).load 0 (3960 + 652 * l + 648) 4).toNat = (r.layerSig l).counter := by
   have h1 := bytesAt_append_right (Inputs.layer r h hl)
-  rw [show (r.layerSig l).wots.flatten.length = 1296 by
+  rw [show (r.layerSig l).wots.flatten.length = 648 by
     rw [length_flatten_uniform' _ (r.length_wots_mem hl), r.length_wots hl], Run.off_add] at h1
   exact r.counter_load h1
 
 /-- **The path nodes `s .. s + n`** read from the frame. -/
-theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + n ≤ 26) :
-    digestsOfMem m.dmem (r.off (9536 + 18 * s)) n = (r.sig.paths.drop s).take n := by
-  have hP := h.2.2.2.2.2.1
+theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + n ≤ 28) :
+    digestsOfMem m.dmem (r.off (3456 + 18 * s)) n = (r.sig.paths.drop s).take n := by
+  have hP := h.2.2.1
   have hlen := r.length_paths
   apply List.ext_getElem (by simp [digestsOfMem]; omega)
   intro i h1 h2
@@ -69,7 +68,7 @@ theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + 
   rw [hc, List.drop_zero, List.take_of_length_le (by rw [r.paths_mem _ (List.getElem_mem _)])] at hs
   have := bytesOf_eq hs (by rw [r.paths_mem _ (List.getElem_mem _)])
   rw [Run.off_add] at this
-  rw [show r.off (9536 + 18 * s) + BitVec.ofNat 64 (18 * i) = r.off (9536 + 18 * (s + i)) by
+  rw [show r.off (3456 + 18 * s) + BitVec.ofNat 64 (18 * i) = r.off (3456 + 18 * (s + i)) by
     rw [Run.off_add]; congr 1; omega]
   exact this
 
@@ -103,9 +102,17 @@ theorem resultFrom_some {l : Nat} {s x leaf : List UInt8} (hl : l < 3)
 /-- After the last layer: the comparison with `PK.root`. -/
 theorem resultFrom_three (s : List UInt8) : r.resultFrom 3 s = (s == r.pk.root) := rfl
 
+theorem length_hashBytes_32 (input : List UInt8) :
+    (NativeRustc.Keccak.hashBytes input).length = 32 := by
+  rw [NativeRustc.Keccak.hashBytes, show LeanVM.Protocol.KeccakHash.digestBytes
+      (LeanVM.Protocol.KeccakHash.keccak256 input) = Native.Keccak.wordsBytes
+      (LeanVM.Protocol.KeccakHash.keccak256 input).toList from rfl,
+    Native.Keccak.Proof.length_wordsBytes]
+  simp
+
 /-- The one-time leaf's digits and leaf have the lengths of the output buffer. -/
 theorem wotsLeaf_lengths {seed key msg c sg x leaf}
-    (h : wotsLeaf seed key msg c sg = some (x, leaf)) : x.length = 72 ∧ leaf.length = 18 := by
+    (h : wotsLeaf seed key msg c sg = some (x, leaf)) : x.length = 36 ∧ leaf.length = 18 := by
   unfold wotsLeaf at h
   rw [Option.map_eq_some_iff] at h
   obtain ⟨y, hy, hxy⟩ := h
@@ -118,27 +125,27 @@ theorem wotsLeaf_lengths {seed key msg c sg x leaf}
       rw [← hy]
       simp [digits]
     · cases hy
-  · simp [wotsLeafHash, th, length_hashBytes']
+  · simp [wotsLeafHash, th, length_hashBytes_32]
 
-theorem length_th (seed adrs m : List UInt8) : (th seed adrs m).length = 18 := by
-  simp [th, length_hashBytes']
+theorem th_length_18 (seed adrs m : List UInt8) : (th seed adrs m).length = 18 := by
+  simp [th, length_hashBytes_32]
 
-theorem length_foldl_th {α : Type} (f : List UInt8 → α → List UInt8)
+theorem foldl_th_length {α : Type} (f : List UInt8 → α → List UInt8)
     (hf : ∀ c a, (f c a).length = 18) :
     ∀ (L : List α) (c : List UInt8), c.length = 18 → (L.foldl f c).length = 18
   | [], _, h => h
-  | a :: L, c, _ => length_foldl_th f hf L (f c a) (hf c a)
+  | a :: L, c, _ => foldl_th_length f hf L (f c a) (hf c a)
 
 /-- **A fold's root** has the digest's length. -/
 theorem treeFold_length (seed : List UInt8) (key : OtsKey) (leaf : List UInt8) (path : List (List UInt8))
     (h : leaf.length = 18) : (treeFold seed key leaf path).length = 18 := by
   unfold treeFold NativeRustc.Keccak.pathFold
-  exact length_foldl_th _ (fun c z ↦ by simp [node, length_th]) _ _ h
+  exact foldl_th_length _ (fun c z ↦ by simp [node, th_length_18]) _ _ h
 
 /-- **The FORS key** has the digest's length. -/
 theorem forsPk_length : r.forsPk.length = 18 := by
   unfold forsPk forsRecover forsKey
-  exact length_th _ _ _
+  exact th_length_18 _ _ _
 
 end Run
 

@@ -106,7 +106,7 @@ theorem frame_wfS (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
 theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Nat → BitVec 64}
     {ret : BitVec 64} {k : List (Reg64 × Sym)}
     (hk : Sym.AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.envS m vars ret)) k)
-    (hseed : (Sym.load 0 224 8).eval (r.envS m vars ret) = r.seedPtr) :
+    (hseed : (Sym.load 0 192 8).eval (r.envS m vars ret) = r.seedPtr) :
     Sym.Match (r.envS m vars ret) (frameStateS k) m := by
   apply Sym.Match.withKnownBytes
   · apply Sym.Match.withKnownBytes
@@ -123,7 +123,7 @@ theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : N
           bv_omega
         · simp [Sym.eval, Sym.Env.base, gotAddr]
         · simp [Sym.eval, Sym.Env.base, gotAddr]
-        · show Sym.eval (r.envS m vars ret) (Sym.load 0 224 8) = r.seedPtr + BitVec.ofInt 64 0
+        · show Sym.eval (r.envS m vars ret) (Sym.load 0 192 8) = r.seedPtr + BitVec.ofInt 64 0
           rw [hseed]
           simp
     · intro i hi
@@ -135,7 +135,7 @@ theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : N
 
 theorem bytesAt_keptS (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : Sym.SState} (hm : Sym.Match (r.envS m vars ret) S m')
-    (hwf : (r.envS m vars ret).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 3688)
+    (hwf : (r.envS m vars ret).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2072)
     (h : BytesAt m.dmem (r.off o) bs) (hn : noWriteIn S o bs.length = true) :
     BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -157,7 +157,7 @@ theorem bytesAt_keptS (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec
 
 theorem written_areaS (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hw : frameWrites S = true) :
-    ∀ p, Sym.Written (r.envS m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 3640) 48 p := by
+    ∀ p, Sym.Written (r.envS m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 2024) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
   simp only [frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -165,13 +165,13 @@ theorem written_areaS (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 3640) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 2024) (by decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    have hs := r.off_toNat hpre (a := 3640) (by decide)
+    have hs := r.off_toNat hpre (a := 2024) (by decide)
     rw [hlo] at h1 h2
     rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
     omega

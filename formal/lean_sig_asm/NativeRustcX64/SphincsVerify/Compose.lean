@@ -36,17 +36,20 @@ theorem at_pc {r : Run} {j : Nat} {P : MachineData → Prop} {Q : MachineState �
 /-- **`sphincs_verify` from its regions**: from the entry the machine inevitably returns
 `sphincsVerifyBytes` of the input buffers. -/
 theorem run_correct (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
-    (hl : LayerCallees) (hpre : r.Pre) (h1 : ParseSpec) (h2 : DigestSpec) (h3 : ForsSpec)
-    (h4 : LayersSpec) :
+    (hl : LayerCallees) (hk : DfKept) (hpre : r.Pre) (h1 : ParseSpec) (h2 : DigestSpec)
+    (h3 : ForsSpec) (h4 : LayersSpec) :
     Eventually (step1 Host.exe) (r.Done (sphincsVerifyBytes r.pkB r.msgB r.sigB))
       ⟨r.m0, Host.addrOf r.k⟩ := by
-  have e1 := h1 r hp hc hpre r.m0 rfl
+  have e1 := Eventually.dfKept hk (h1 r hp hc hk hpre r.m0 rfl)
   rw [Sphincs.SphincsVerify.b0Offset, Nat.add_zero] at e1
-  refine Eventually.bind e1 (at_pc fun m hm ↦ ?_)
-  refine Eventually.bind (h2 r hp hc hpre m hm) (at_pc fun m hm ↦ ?_)
-  refine Eventually.bind (h3 r hp hc hpre m hm) (at_pc fun m hm ↦ ?_)
+  refine Eventually.bind e1 fun st ⟨⟨hpc, hm⟩, hd⟩ ↦ ?_
+  obtain ⟨m, pc⟩ := st
+  cases hpc
+  refine Eventually.bind (h2 r hp hc hk hpre m ⟨hm, hd.trans hpre.2.2.2.2.2.2.2.2.2.2.2.2⟩)
+    (at_pc fun m hm ↦ ?_)
+  refine Eventually.bind (h3 r hp hc hk hpre m hm) (at_pc fun m hm ↦ ?_)
   rw [r.sphincsVerifyBytes_eq]
-  exact h4 r hp hc hl hpre m hm
+  exact h4 r hp hc hl hk hpre m hm
 
 end
 

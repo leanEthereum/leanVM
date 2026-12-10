@@ -8,7 +8,7 @@ public import NativeRustcX64.Spec.Keccak
 
 `tree_fold(out, pk_seed, key, leaf, path, n)` (RDI, RSI, RDX, RCX, R8, R9; `leaf` by pointer): the
 18 bytes at `out` become `Sphincs.treeFold` of the 18-byte `PK.seed` at `pk_seed`, the `OtsKey`
-struct at `key`, the 18-byte leaf and the `n` digests of 18 bytes at `path`, with `1 ≤ n ≤ 10` (the
+struct at `key`, the 18-byte leaf and the `n` digests of 18 bytes at `path`, with `1 ≤ n ≤ 18` (the
 loop tests its counter at its end). It reads the round constants and the GOT slots of `memcpy` and
 `memset` through its callees, uses the stack below RSP (`treeFoldStack` bytes: its pushes, its
 frame, then `Hasher::finalize`'s return address and stack) and changes no byte outside `out` and
@@ -32,7 +32,7 @@ variable [Labels]
 def TreeFoldPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let s := reg m .rsi; let k := reg m .rdx; let l := reg m .rcx
   let p := reg m .r8; let n := (reg m .r9).toNat
-  1 ≤ n ∧ n ≤ 10 ∧ StackOk m treeFoldStack ∧ RcAt m treeFoldStack ∧
+  1 ≤ n ∧ n ≤ 18 ∧ StackOk m treeFoldStack ∧ RcAt m treeFoldStack ∧
     Mapped m.dmem o 18 ∧ NoWrap o 18 ∧ Mapped m.dmem s 18 ∧ NoWrap s 18 ∧
     Mapped m.dmem k 24 ∧ NoWrap k 24 ∧ Mapped m.dmem l 18 ∧ NoWrap l 18 ∧
     Mapped m.dmem p (18 * n) ∧ NoWrap p (18 * n) ∧

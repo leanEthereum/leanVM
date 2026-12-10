@@ -34,52 +34,52 @@ theorem matchS {m0 mc m : MachineData} {j : Nat} (hpre : WotsLeafPre m0) (hG : S
   have hf := frA_toNat g
   have e : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
   refine match_ofMachine ⟨rfl, fun _ ↦ ?_, rfl, fun h ↦ Bool.noConfusion h, trivial⟩ ?_
-    (allOf_append hx ⟨?_, ?_, ?_, ?_, ?_, trivial⟩) trivial trivial trivial
+    (allOf_append hx ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩) trivial trivial ⟨?_, trivial⟩
   · show (frA m0).toNat % 16 = 0
     have := g.al
     omega
   · show m.regs.SP.toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 0
     rw [baseStep0, hG.sp]; simp
-  · show (m.regs.getXReg .X20).toBitVec = (Env.ofMachine m (regsStep m0)).base 1 + BitVec.ofInt 64 0
-    rw [baseStep1, hG.x20]; simp
-  · show (m.regs.getXReg .X22).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 704
+  · show (m.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 136
+    exact hG.x21
+  · show (m.regs.getXReg .X22).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 384
     rw [baseStep0, hG.x22]; rfl
-  · show (m.regs.getXReg .X26).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 3184
+  · show (m.regs.getXReg .X26).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 832
     rw [baseStep0, hG.x26]; rfl
-  · show (m.regs.getXReg .X27).toBitVec = BitVec.ofNat 64 136
-    exact hG.x27
-  · show (m.regs.getXReg .X29).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 3552
+  · show (m.regs.getXReg .X27).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 184
+    rw [baseStep0, hG.x27]; rfl
+  · show (m.regs.getXReg .X28).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 1568
+    rw [baseStep0, hG.x28]; rfl
+  · show (m.regs.getXReg .X29).toBitVec = (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 1936
     rw [baseStep0, hG.x29]; rfl
+  · show (Env.ofMachine m (regsStep m0)).load 0 136 8 =
+      (Env.ofMachine m (regsStep m0)).base 1 + BitVec.ofInt 64 0
+    rw [load_wordB (baseStep0 m m0) hG.c136, baseStep1]; simp
 
 /-- **A state that keeps `knS`** describes a machine state that holds `SG`'s registers. -/
 theorem sg_of_match {m0 mc m m' : MachineData} {j : Nat} {S : SState}
     (hm : Match (Env.ofMachine m (regsStep m0)) S m') (hK : KeepsS S)
-    (hx28 : (m'.regs.getXReg .X28).toBitVec = BitVec.ofNat 64 j)
-    (hx19 : m.regs.getXReg .X19 = mc.regs.getXReg .X19)
+    (hx19 : (m'.regs.getXReg .X19).toBitVec = BitVec.ofNat 64 j)
+    (hc : BytesAt m'.dmem (frA m0 + BitVec.ofNat 64 136) (wordB (seedA m0)))
     (hs : SameOutside mc.dmem m'.dmem (ChgS m0)) (hk : Kept m0.dmem m'.dmem)
     (hkc : Kept mc.dmem m'.dmem) : SG m0 mc m' j := by
-  obtain ⟨k20, k22, k26, k27, k29, ksp, k19⟩ := hK
+  obtain ⟨k21, k22, k26, k27, k28, k29, ksp⟩ := hK
   have hf : ∀ n : Nat, (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 (n : Int) =
       frA m0 + BitVec.ofNat 64 n := fun n ↦ by rw [baseStep0, BitVec.ofInt_natCast]
-  refine ⟨?_, ?_, ?_, ?_, ?_, hx28, ?_, ?_, hs, hk, hkc⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hx19, hc, hs, hk, hkc⟩
   · rw [hm.sp, ksp]
     show (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 0 = _
     rw [baseStep0]; simp
-  · rw [hm.regs .X20 _ k20]
-    show (Env.ofMachine m (regsStep m0)).base 1 + BitVec.ofInt 64 0 = _
-    rw [baseStep1]; simp
-  · rw [hm.regs .X22 _ k22]; exact hf 704
-  · rw [hm.regs .X26 _ k26]; exact hf 3184
-  · rw [hm.regs .X27 _ k27]; rfl
-  · rw [hm.regs .X29 _ k29]; exact hf 3552
-  · apply UInt64.toBitVec_inj.mp
-    rw [hm.regs .X19 _ k19]
-    show (m.regs.getXReg .X19).toBitVec = _
-    rw [hx19]
+  · rw [hm.regs .X21 _ k21]; rfl
+  · rw [hm.regs .X22 _ k22]; exact hf 384
+  · rw [hm.regs .X26 _ k26]; exact hf 832
+  · rw [hm.regs .X27 _ k27]; exact hf 184
+  · rw [hm.regs .X28 _ k28]; exact hf 1568
+  · rw [hm.regs .X29 _ k29]; exact hf 1936
 
-/-- A block's writes in `F + 504 .. 848` and `F + 3128 .. 3552` are among `ChgS`. -/
+/-- A block's writes in `F + 184 .. 528` and `F + 1512 .. 1928` are among `ChgS`. -/
 theorem writtenS {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState}
-    (hS : ∀ w ∈ S.mem, w.r = 0 ∧ ((504 ≤ w.off ∧ w.off + w.n ≤ 848) ∨ (3128 ≤ w.off ∧ w.off + w.n ≤ 3552)))
+    (hS : ∀ w ∈ S.mem, w.r = 0 ∧ ((184 ≤ w.off ∧ w.off + w.n ≤ 528) ∨ (1512 ≤ w.off ∧ w.off + w.n ≤ 1928)))
     {a : BitVec 64} (h : Written (Env.ofMachine m (regsStep m0)) S a) : ChgS m0 a := by
   have g := geo_of hpre
   have hf := frA_toNat g
@@ -89,7 +89,7 @@ theorem writtenS {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState}
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := h
   obtain ⟨hr, ho⟩ := hS w hw
   rw [hr] at hb
-  have hb' : (regsStep m0)[0]? = some (frA m0, 3648) := rfl
+  have hb' : (regsStep m0)[0]? = some (frA m0, 2032) := rfl
   have := Option.some.inj (hb.symm.trans hb')
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj this
   rcases ho with ho | ho
@@ -126,7 +126,7 @@ theorem bytesAt_zeros {env : Env} {S : SState} {m : MachineData} (hm : Match env
 
 /-- A block's writes inside bytes `o .. o + n` of the frame stay inside. -/
 theorem writtenR {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState} {o n : Nat}
-    (hon : o + n ≤ 3648) (hS : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n)
+    (hon : o + n ≤ 2032) (hS : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n)
     {a : BitVec 64} (h : Written (Env.ofMachine m (regsStep m0)) S a) :
     InRange (frA m0 + BitVec.ofNat 64 o) n a := by
   have g := geo_of hpre
@@ -137,7 +137,7 @@ theorem writtenR {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState} {o n 
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := h
   obtain ⟨hr, ho1, ho2⟩ := hS w hw
   rw [hr] at hb
-  have hb' : (regsStep m0)[0]? = some (frA m0, 3648) := rfl
+  have hb' : (regsStep m0)[0]? = some (frA m0, 2032) := rfl
   have := Option.some.inj (hb.symm.trans hb')
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj this
   rw [inRange_iff (by rw [toNat_add_ofNat' (by omega)]; omega), toNat_add_ofNat' (by omega)]

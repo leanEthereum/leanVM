@@ -156,38 +156,15 @@ pub fn value_window(value: &[u64; 3], s: isize) -> u64 {
     word_of(value_windows(s).iter().flatten(), |l| value[l])
 }
 
-/// The previous row's words the KECCAK table reads: its 25 lanes, the piece, `W_-2`, `W_6`, `W_14`, by output word.
-pub const PREV_WORDS: [usize; STATE_LANES + 4] = {
-    let mut words = [0; STATE_LANES + 4];
-    let mut l = 0;
-    while l < STATE_LANES {
-        words[l] = l;
-        l += 1;
-    }
-    words[STATE_LANES] = STATE_LANES;
-    words[STATE_LANES + 1] = window_word(-2);
-    words[STATE_LANES + 2] = window_word(6);
-    words[STATE_LANES + 3] = window_word(14);
-    words
-};
-
-/// The index in [`PREV_WORDS`] of output word `w`.
-pub const fn prev_word(w: usize) -> usize {
-    let mut p = 0;
-    while PREV_WORDS[p] != w {
-        p += 1;
-    }
-    p
-}
-
 /// q_keccak's slot holding the KECCAK flag word `F`, and the one holding the fill limb `fill1`: the spare slots carry
 /// the table's head columns in order.
 pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
 pub const FILL_SLOT: usize = QKECCAK_SLOTS + KECCAK_FILL1_COL;
 /// The input words: the flags, then `lo16(in_2)`, `lo16(in_7)`, `lo32(in_9)`, `Usw(in_3)`, `Vsw(in_4)`, `lo16`, `lo32`
-/// and `lo48` of `fill1`, then bits 16..48 of `in_7`. `Usw` and `Vsw` are the lane read big endian (its bytes
-/// reversed): an address lane's two fields as integers, the first in the high half.
-pub const INPUT_WORDS: usize = KECCAK_FLAGS + 9;
+/// and `lo48` of `fill1`, bits 16..48 of `in_7`, then the 18 bytes from byte 58 as a value's two cells (`R0`, `R1`,
+/// `R2`). `Usw` and `Vsw` are the lane read big endian (its bytes reversed): an address lane's two fields as
+/// integers, the first in the high half.
+pub const INPUT_WORDS: usize = KECCAK_FLAGS + 12;
 pub const IW_LO16_2: usize = KECCAK_FLAGS;
 pub const IW_LO16_7: usize = KECCAK_FLAGS + 1;
 pub const IW_LO32_9: usize = KECCAK_FLAGS + 2;
@@ -197,6 +174,9 @@ pub const IW_VSW_4: usize = KECCAK_FLAGS + 4;
 pub const IW_FILL_LO: usize = KECCAK_FLAGS + 5;
 /// Bits 16..48 of `in_7`, in place: an encoding's counter.
 pub const IW_MID_7: usize = KECCAK_FLAGS + 8;
+/// A value at byte 58 (a right node's current child), as the two cells of a truncated output hold it: `R0` its bytes
+/// 0..8 (bits 16..64 of `in_7`, then bits 0..16 of `in_8`), `R1` its bytes 8..16, `R2` its bytes 16 and 17.
+pub const IW_R58: usize = KECCAK_FLAGS + 9;
 
 static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
     let mut t = WordWindows::new();
@@ -217,6 +197,12 @@ static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
                 }
             }
             IW_MID_7 => t.push(v, window(7, 16, 32, 16)),
+            _ if v >= IW_R58 && v < IW_R58 + 2 => {
+                let lane = 7 + v - IW_R58;
+                t.push(v, window(lane, 16, 48, 0));
+                t.push(v, window(lane + 1, 0, 16, 48));
+            }
+            _ if v == IW_R58 + 2 => t.push(v, window(9, 16, 16, 0)),
             _ => t.push(v, window(FILL_SLOT, 0, 16 * (v - IW_FILL_LO + 1), 0)),
         }
         v += 1;

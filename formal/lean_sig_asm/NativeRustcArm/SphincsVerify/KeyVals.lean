@@ -1,13 +1,14 @@
 module
 
-public import NativeRustcArm.SphincsVerify.Core
+public import NativeRustcArm.SphincsVerify.KeyMem
+public import NativeRustcArm.SphincsVerify.KeyLayers
 public import NativeRustcArm.SphincsVerify.Ubfm
 
 /-!
 # The key struct a layer's block writes is the layer's key
 
-`key0_eq`, `key1_eq`, `key2_eq`: the three fields the blocks store, evaluated in the state before
-the block (the words `r.w0`, `r.w8`, `r.tree0`, `r.leaf0` in the frame), are `r.key l`.
+`key0_eq`, `key1_eq`, `key2_eq`: the three fields the layers' blocks store at `13520`, evaluated in
+the state before the block (the index words at `192` and `208`, `200`), are `r.key l`.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -16,94 +17,85 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
 
 public section
 
-theorem otsKey_eta (k : OtsKey) : k = ⟨k.layer, k.tree, k.leaf⟩ := rfl
+theorem toNat_mod_and_31 (x : Nat) : x % 4294967296 &&& 31 = x % 32 := by
+  have h := Nat.and_two_pow_sub_one_eq_mod (x % 4294967296) 5
+  norm_num at h
+  rw [h]
+
+theorem otsKey_ext_of {a b : OtsKey} (h1 : a.layer = b.layer) (h2 : a.tree = b.tree)
+    (h3 : a.leaf = b.leaf) : a = b := by
+  cases a; cases b; simp_all
 
 namespace Run
 
-variable (r : Run)
+variable (r : Run) [Labels]
 
-theorem key0_mk : r.key 0 = ⟨0, r.tree0, r.leaf0.toUInt32⟩ := by
-  rw [otsKey_eta (r.key 0), r.key0_tree, r.key0_leaf]
-  rfl
-
-theorem key1_mk : r.key 1 = ⟨1, r.w8 >>> 16, ((r.w8 >>> 8) &&& 255).toUInt32⟩ := by
-  rw [otsKey_eta (r.key 1), r.key1_tree, r.key1_leaf]
-  rfl
-
-theorem key2_mk : r.key 2 = ⟨2, 0, ((r.w0 >>> 16) &&& 1023).toUInt32⟩ := by
-  rw [otsKey_eta (r.key 2), r.key2_tree, r.key2_leaf]
-  rfl
-
-variable [Labels]
-
-theorem key0_eq {m : MachineData} {vars : Nat → BitVec 64} (h16 : r.WordAt m 16 r.tree0)
-    (h24 : r.WordAt m 24 r.leaf0) :
+theorem key0_eq {m : MachineData} {vars : Nat → BitVec 64} (h208 : r.WordAt m 208 r.tree0)
+    (h200 : r.WordAt m 200 r.leaf0) :
     (⟨((Sym.lit 0).eval (r.env m vars)).toNat % 256,
-      UInt64.ofNat ((Sym.load 0 16 8).eval (r.env m vars)).toNat,
-      UInt32.ofNat (((Sym.load 0 24 8).eval (r.env m vars)).toNat % 2 ^ 32)⟩ : OtsKey) = r.key 0 := by
-  rw [r.key0_mk]
-  have e16 : (r.env m vars).load 0 16 8 = r.tree0.toBitVec := r.load_word h16
-  have e24 : (r.env m vars).load 0 24 8 = r.leaf0.toBitVec := r.load_word h24
-  simp only [Sym.eval, e16, e24]
-  have hl : UInt32.ofNat (r.leaf0.toBitVec.toNat % 2 ^ 32) = r.leaf0.toUInt32 := by
-    rw [show (2 : Nat) ^ 32 = 4294967296 from rfl, UInt32.ofNat_mod_size]
-    rfl
-  rw [hl]
-  simp
-
-theorem key1_eq {m : MachineData} {vars : Nat → BitVec 64} (h8 : r.WordAt m 8 r.w8) :
-    (⟨((Sym.lit 1).eval (r.env m vars)).toNat % 256,
-      UInt64.ofNat ((Sym.un (.ubfm 16 63) .W64 (.load 0 8 8)).eval (r.env m vars)).toNat,
-      UInt32.ofNat (((Sym.un (.ubfm 8 15) .W32 (.load 0 8 8)).eval (r.env m vars)).toNat % 2 ^ 32)⟩ :
-      OtsKey) = r.key 1 := by
-  rw [r.key1_mk]
-  have e8 : (r.env m vars).load 0 8 8 = r.w8.toBitVec := r.load_word h8
-  sym_simp
-  rw [e8]
-  have hw := r.w8.toNat_lt
-  have u1 := ubfm64 r.w8.toBitVec 16 63 (by omega) (by omega)
-  have u2 := ubfm32 (BitVec.setWidth 32 r.w8.toBitVec) 8 15 (by omega) (by omega)
-  simp only [BitVec.toNat_setWidth, UInt64.toNat_toBitVec] at u1 u2 ⊢
-  rw [u1, u2]
-  simp only [OtsKey.mk.injEq]
-  refine ⟨by simp, ?_, ?_⟩
+      UInt64.ofNat ((Sym.load 0 208 8).eval (r.env m vars)).toNat,
+      UInt32.ofNat (((Sym.load 0 200 8).eval (r.env m vars)).toNat % 2 ^ 32)⟩ : OtsKey) =
+      r.key 0 := by
+  have e208 : (r.env m vars).load 0 208 8 = r.tree0.toBitVec := r.load_word h208
+  have e200 : (r.env m vars).load 0 200 8 = r.leaf0.toBitVec := r.load_word h200
+  have k := r.key0_toNat
+  have hl := r.leaf0_toNat_lt
+  have ht := r.tree0_toNat_lt
+  simp only [Sym.eval, e208, e200]
+  apply otsKey_ext_of
+  · rfl
   · apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_ofNat', UInt64.toNat_shiftRight]
-    simp only [Nat.shiftRight_eq_div_pow]
-    show _ = r.w8.toNat / 2 ^ (UInt64.toNat 16 % 64)
-    rw [show UInt64.toNat 16 % 64 = 16 from rfl]
+    simp only [UInt64.toNat_ofNat', UInt64.toNat_toBitVec]
     omega
   · apply UInt32.toNat_inj.mp
-    rw [UInt32.toNat_ofNat', UInt64.toNat_toUInt32, UInt64.toNat_and, UInt64.toNat_shiftRight]
-    rw [show (255 : UInt64).toNat = 2 ^ 8 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
-    simp only [Nat.shiftRight_eq_div_pow]
-    rw [show UInt64.toNat 8 % 64 = 8 from rfl]
+    simp only [UInt32.toNat_ofNat', UInt64.toNat_toBitVec]
     omega
 
-theorem key2_eq {m : MachineData} {vars : Nat → BitVec 64} (h0 : r.WordAt m 0 r.w0) :
+theorem key1_eq {m : MachineData} {vars : Nat → BitVec 64} (h208 : r.WordAt m 208 r.tree0) :
+    (⟨((Sym.lit 1).eval (r.env m vars)).toNat % 256,
+      UInt64.ofNat ((Sym.un (.ubfm 5 63) .W64 (.load 0 208 8)).eval (r.env m vars)).toNat,
+      UInt32.ofNat (((Sym.bin .and .W32 (.load 0 208 8) (.lit 31)).eval (r.env m vars)).toNat % 2 ^ 32)⟩ :
+      OtsKey) = r.key 1 := by
+  have e := r.load_word (vars := vars) h208
+  sym_simp
+  rw [e]
+  have k := r.key1_toNat
+  have ht := r.tree0_toNat_lt
+  have u1 := ubfm64 r.tree0.toBitVec 5 63 (by omega) (by omega)
+  apply otsKey_ext_of
+  · rfl
+  · apply UInt64.toNat_inj.mp
+    simp only [UInt64.toNat_ofNat', u1, UInt64.toNat_toBitVec]
+    omega
+  · apply UInt32.toNat_inj.mp
+    simp only [UInt32.toNat_ofNat', BitVec.toNat_setWidth, BitVec.toNat_and, Nat.reducePow,
+      UInt64.toNat_toBitVec, BitVec.toNat_ofNat, Nat.reduceMod, toNat_mod_and_31]
+    omega
+
+theorem key2_eq {m : MachineData} {vars : Nat → BitVec 64} (h192 : r.WordAt m 192 r.treeHi) :
     (⟨((Sym.lit 2).eval (r.env m vars)).toNat % 256,
       UInt64.ofNat ((Sym.lit 0).eval (r.env m vars)).toNat,
-      UInt32.ofNat (((Sym.un (.ubfm 16 25) .W32 (.load 0 0 8)).eval (r.env m vars)).toNat % 2 ^ 32)⟩ :
+      UInt32.ofNat (((Sym.un (.ubfm 10 31) .W32 (.load 0 192 8)).eval (r.env m vars)).toNat % 2 ^ 32)⟩ :
       OtsKey) = r.key 2 := by
-  rw [r.key2_mk]
-  have e0 : (r.env m vars).load 0 0 8 = r.w0.toBitVec := r.load_word h0
+  have e := r.load_word (vars := vars) h192
   sym_simp
-  rw [e0]
-  have hw := r.w0.toNat_lt
-  have u2 := ubfm32 (BitVec.setWidth 32 r.w0.toBitVec) 16 25 (by omega) (by omega)
-  simp only [BitVec.toNat_setWidth, UInt64.toNat_toBitVec] at u2 ⊢
-  rw [u2]
-  simp only [OtsKey.mk.injEq]
-  refine ⟨by simp, by simp, ?_⟩
-  apply UInt32.toNat_inj.mp
-  rw [UInt32.toNat_ofNat', UInt64.toNat_toUInt32, UInt64.toNat_and, UInt64.toNat_shiftRight]
-  rw [show (1023 : UInt64).toNat = 2 ^ 10 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
-  simp only [Nat.shiftRight_eq_div_pow]
-  rw [show UInt64.toNat 16 % 64 = 16 from rfl]
-  omega
+  rw [e]
+  have k := r.key2_toNat
+  have ht := r.tree0_toNat_lt
+  have hw : r.treeHi.toNat = r.tree0.toNat * 32 := by
+    rw [treeHi, UInt64.toNat_shiftLeft]
+    simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq]
+    exact Nat.mod_eq_of_lt (by omega)
+  have u2 := ubfm32 (BitVec.setWidth 32 r.treeHi.toBitVec) 10 31 (by omega) (by omega)
+  apply otsKey_ext_of
+  · rfl
+  · apply UInt64.toNat_inj.mp
+    simp only [UInt64.toNat_ofNat', BitVec.toNat_ofNat]
+    omega
+  · apply UInt32.toNat_inj.mp
+    simp only [UInt32.toNat_ofNat', BitVec.toNat_setWidth, u2, UInt64.toNat_toBitVec, hw]
+    omega
 
 end Run
-
 end
-
 end NativeRustcArm.SphincsVerifyProof

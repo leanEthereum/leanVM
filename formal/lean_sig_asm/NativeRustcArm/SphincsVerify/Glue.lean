@@ -52,7 +52,7 @@ theorem load_word {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {v : UI
 
 /-- **A write's bytes** in the frame. -/
 theorem write_bytes {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} {v : Sym} (hle : o + n ≤ 25776)
+    (hm : Match (r.env m vars) S m') {o n : Nat} {v : Sym} (hle : o + n ≤ 14592)
     (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (v, i)) {bs : List UInt8}
     (hbs : (List.range n).map (byteOf (v.eval (r.env m vars))) = bs) :
     BytesAt m'.dmem (r.off o) bs :=
@@ -60,7 +60,7 @@ theorem write_bytes {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
 
 /-- **A write of a load**: the bytes a block copies from `a` to `o`. -/
 theorem write_load {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o a n : Nat} (hn : n ≤ 8) (hle : o + n ≤ 25776)
+    (hm : Match (r.env m vars) S m') {o a n : Nat} (hn : n ≤ 8) (hle : o + n ≤ 14592)
     (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (.load 0 a n, i)) {bs : List UInt8}
     (hs : BytesAt m.dmem (r.off a) bs) (hl : bs.length = n) : BytesAt m'.dmem (r.off o) bs :=
   r.write_bytes hm hle hw (r.bytes_load hs hl hn)

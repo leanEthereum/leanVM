@@ -4,12 +4,17 @@ on:
   push:
     tags: ['bindings-v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version a dry run builds and checks, e.g. 0.23.0-beta.1 (ignored on a tag)
+        default: 0.0.0
 
 env:
-  # The release tag, bindings-vX.Y.Z (a bare vX.Y.Z would name a leanVM version); every step takes
-  # the version as ${RELEASE_TAG#bindings-v}. Dispatching this workflow from a branch is a dry run:
-  # every build and check runs at version 0.0.0, and nothing is published or uploaded.
-  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/bindings-v') && github.ref_name || 'bindings-v0.0.0' }}
+  # The release tag, bindings-vX.Y.Z or a prerelease's bindings-vX.Y.Z-beta.N (a bare vX.Y.Z would
+  # name a leanVM version); every step takes the version as ${RELEASE_TAG#bindings-v}. Dispatching
+  # this workflow from a branch is a dry run: every build and check runs at the `version` input,
+  # 0.0.0 by default, and nothing is published or uploaded.
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/bindings-v') && github.ref_name || format('bindings-v{0}', inputs.version || '0.0.0') }}
   # Python interpreters to build wheels against, one per line for actions/setup-python.
   PYTHON_VERSIONS: |
     3.11
@@ -206,6 +211,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Every package takes its version from the tag but the wheels and the sdist, which take
+      # bindings/Cargo.toml's (maturin writes 1.2.3-beta.1 as 1.2.3b1).
+      - name: Check bindings/Cargo.toml has the tag's version
+        run: |
+          version=${RELEASE_TAG#bindings-v}
+          if [ "$version" != 0.0.0 ] && ! grep -qxF "version = \"$version\"" bindings/Cargo.toml; then
+            echo "::error::bindings/Cargo.toml's workspace version is not $version"
+            exit 1
+          fi
       - name: Stage Python license notices
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Build sdist
@@ -707,6 +721,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # A Nimble install downloads the archives from the release leanPqVersion names; nim-consumer
+      # passes leanPqNativeUrl, so it does not check that name.
+      - name: Check abi.nim's leanPqVersion is the tag's version
+        run: |
+          version=${RELEASE_TAG#bindings-v}
+          if [ "$version" != 0.0.0 ] && ! grep -qF "leanPqVersion = \"$version\"" bindings/nim/lean_pq/abi.nim; then
+            echo "::error::leanPqVersion in bindings/nim/lean_pq/abi.nim is not $version"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           path: native

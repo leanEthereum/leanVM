@@ -49,7 +49,7 @@ fn main() {
         let held = shape.committed_len();
         let commitment = pcs::commit(&mut ps, &committed[..held], shape.stack_log(), log_inv_rate);
         let (output, value) = tracing::info_span!("Output claim").in_scope(|| output_claim(&mut ps, shape, &inputs));
-        // The output is not committed: a claim on it is bound in the transcript, as the VM's shift sumcheck does.
+        // The output is not committed: a claim on it is bound in the transcript, as the VM's table sumcheck does.
         ps.add_scalar(value);
         let opening = witness.prove(&mut ps, &committed, &output);
         let ring = opening.into_pcs_claims(0);

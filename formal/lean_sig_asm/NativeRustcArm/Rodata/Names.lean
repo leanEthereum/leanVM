@@ -14,9 +14,6 @@ namespace NativeRustcArm
 /-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/
 @[expose] public def roundConstantsLabel : String := Sphincs.Symbols.rodata0Label
 
-/-- The label of the one-byte constant, the byte `1`, in rustc's assembly. -/
-@[expose] public def oneByteLabel : String := Sphincs.Symbols.rodata7Label
-
 /-- The label of the framed context in rustc's assembly. -/
 @[expose] public def frameLabel : String := Sphincs.Symbols.rodata6Label
 

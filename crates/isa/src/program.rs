@@ -92,13 +92,13 @@ fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
             m: [m0, m1, m2, m3, m4, m5],
             run,
             b8,
-            tok,
+            cap,
             out,
             imm,
             flags,
         } => put(
             OP_KECCAK,
-            &[m0, m1, m2, m3, m4, m5, run, b8, tok, out],
+            &[m0, m1, m2, m3, m4, m5, run, b8, cap, out],
             &[flags.word()?, imm],
         ),
     }
@@ -139,7 +139,7 @@ mod tests {
         }
     }
 
-    /// A shift or a stream write past 7, and `kp` on a continued row, encode no word.
+    /// A shift or a stream write past 7, `kp` on an even row, and the state with the digest's cells encode no word.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::KeccakFlags;
@@ -148,8 +148,11 @@ mod tests {
             ..KeccakFlags::default()
         };
         let kp = KeccakFlags { kp: true, ..odd };
-        assert_eq!(kp.word(), Some(0x81));
-        assert_eq!(KeccakFlags { cont: true, ..kp }.word(), None);
+        assert_eq!(kp.word(), Some(0x41));
+        assert_eq!(KeccakFlags { in_odd: false, ..kp }.word(), None);
+        let st = KeccakFlags { st: true, ..odd };
+        assert!(st.word().is_some());
+        assert_eq!(KeccakFlags { w0: true, ..st }.word(), None);
         let node = KeccakFlags { node_l: true, ..odd };
         assert!(KeccakFlags { shift: Some(7), ..node }.word().is_some());
         assert_eq!(KeccakFlags { shift: Some(9), ..node }.word(), None);

@@ -15,8 +15,8 @@ wrapper per callee (`Run.memsetCall`, `Run.memcpyCall`, `Run.updateCall`, `Run.f
 `Run.wotsLeafCall`, `Run.treeFoldCall`).
 
 `Keep` is what a region from the FORS trees on keeps: the frame, the inputs, the index's words.
-Those bytes are in the frame's persistent part (`Persist`): below `32`, and from `56` to `10024`;
-the scratch is from `10024` on (`Scratch`).
+Those bytes are in the frame's persistent part (`Persist`): from `192` to `224` and from `248` to
+`5934`; the scratch is from `5934` on (`Scratch`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -29,15 +29,15 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
 def Keep (r : Run) (m : MachineData) : Prop := r.Frame m ∧ r.Inputs m ∧ r.IdxWords m
 
 /-- The frame's persistent bytes `o .. o + n`. -/
-def Persist (o n : Nat) : Prop := o + n ≤ 32 ∨ (56 ≤ o ∧ o + n ≤ 10024)
+def Persist (o n : Nat) : Prop := (192 ≤ o ∧ o + n ≤ 224) ∨ (248 ≤ o ∧ o + n ≤ 5934)
 
 /-- The frame's scratch bytes `a .. a + n`. -/
-def Scratch (a n : Nat) : Prop := 10024 ≤ a ∧ a + n ≤ 25680
+def Scratch (a n : Nat) : Prop := 5934 ≤ a ∧ a + n ≤ 14496
 
 /-- The frame's symbolic state: region 0 the frame, SP its base, X29 the saved registers, the
 registers `k`. -/
 def frameS (k : List (XReg × Sym)) : SState :=
-  init [(25776, true)] (.ptr 0 0) ((.X29, .ptr 0 25680) :: k)
+  init [(14592, true)] (.ptr 0 0) ((.X29, .ptr 0 14496) :: k)
 
 section
 variable {r : Run} [Labels]
@@ -64,12 +64,12 @@ omit [Labels] in
 theorem Keep.persist {m m' : MachineData} (hK : Keep r m)
     (hk : ∀ {o : Nat} {bs : List UInt8}, Persist o bs.length → BytesAt m.dmem (r.off o) bs →
       BytesAt m'.dmem (r.off o) bs) (hF : r.Frame m') : Keep r m' := by
-  obtain ⟨_, ⟨h1, h2, h3, h4, h5, h6, h7⟩, ⟨w1, w2, w3, w4⟩⟩ := hK
+  obtain ⟨_, ⟨h1, h2, h3, h4, h5, h6, h7⟩, ⟨w1, w2, w3⟩⟩ := hK
   have e0 := r.length_layerBytes (l := 0) (by decide)
   have e1 := r.length_layerBytes (l := 1) (by decide)
   have e2 := r.length_layerBytes (l := 2) (by decide)
   refine ⟨hF, ⟨hk ?_ h1, hk ?_ h2, hk ?_ h3, hk ?_ h4, hk ?_ h5, hk ?_ h6, hk ?_ h7⟩,
-    ⟨hk ?_ w1, hk ?_ w2, hk ?_ w3, hk ?_ w4⟩⟩ <;>
+    ⟨hk ?_ w1, hk ?_ w2, hk ?_ w3⟩⟩ <;>
     simp only [Persist, r.hpk, r.length_forsMem, e0, e1, e2, r.length_pathsMem,
       r.length_randomizer, NativeRustc.length_wordBytes] <;> omega
 
@@ -93,8 +93,8 @@ theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n =
 /-- A block's literal state keeps what the layers keep: its writes in the frame's scratch, SP and
 X29 as they were. -/
 def keepOK (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 0 32 && Run.noWriteIn S 56 9968 && S.sp == .ptr 0 0 &&
-    S.reg .X29 == some (.ptr 0 25680)
+  Run.frameWrites S && Run.noWriteIn S 192 32 && Run.noWriteIn S 248 5686 && S.sp == .ptr 0 0 &&
+    S.reg .X29 == some (.ptr 0 14496)
 
 /-- **A persistent byte stays through a block** whose writes miss it. -/
 theorem low_of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
@@ -104,8 +104,8 @@ theorem low_of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 
   simp only [keepOK, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨⟨⟨hw, h0⟩, h56⟩, -⟩, -⟩ := hok
   unfold Persist at ho
-  rcases ho with ho | ⟨ho1, ho2⟩
-  · exact r.bytesAt_kept hpre hm hwf (by omega) h (noWriteIn_mono h0 (by omega) ho)
+  rcases ho with ⟨ho1, ho2⟩ | ⟨ho1, ho2⟩
+  · exact r.bytesAt_kept hpre hm hwf (by omega) h (noWriteIn_mono h0 ho1 (by omega))
   · exact r.bytesAt_kept hpre hm hwf (by omega) h (noWriteIn_mono h56 ho1 (by omega))
 
 /-- **A block whose writes miss the kept bytes keeps what the layers keep.** -/
@@ -193,19 +193,19 @@ theorem knownOK_lit {m : MachineData} {y : XReg} {c : Nat} {k : List (XReg × Sy
 /-- The frame's symbolic state for a state of the frame. -/
 theorem Run.frame_match (r : Run) (hpre : r.Pre) {m : MachineData} (hK : Keep r m)
     {k : List (XReg × Sym)} (hk : KnownOK r m k) : Match (r.env m) (frameS k) m :=
-  r.match_frame hpre hK.1 (known := (.X29, .ptr 0 25680) :: k)
-    (known_cons (o := 25680) hK.1.2.1 hk) trivial trivial trivial
+  r.match_frame hpre hK.1 (known := (.X29, .ptr 0 14496) :: k)
+    (known_cons (o := 14496) hK.1.2.1 hk) trivial trivial trivial
 
 end
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 25776 → Run.noWriteIn S o bs.length = true →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 14592 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 25776 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 14592 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- A hasher that has absorbed `x` at the frame's byte `a`. -/
@@ -320,7 +320,7 @@ abbrev After (r : Run) (m₁ : MachineData) (a n : Nat) (j' : Nat) (Res : Machin
 
 omit [NativeRustcArm.Host] in
 theorem kc_of_call {r : Run} [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hF : r.Frame m₁) {a n N : Nat}
-    (ha : a + n ≤ 25776) (hN : N ≤ calleeStack)
+    (ha : a + n ≤ 14592) (hN : N ≤ calleeStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hF ha hN hout ho hd h
 
@@ -359,7 +359,7 @@ theorem Run.memcpyCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
     (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a n) (hbn : b + n ≤ 25776)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a n) (hbn : b + n ≤ 14592)
     (hd : a + n ≤ b ∨ b + n ≤ a) {bs : List UInt8} (hl : bs.length = n) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
       BytesAt m₁.dmem (r.off b) bs ∧
@@ -386,7 +386,7 @@ theorem Run.updateCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
     (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Common.Update.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a 344) (hbn : b + n ≤ 25776)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a 344) (hbn : b + n ≤ 14592)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) {x bs : List UInt8} (hl : bs.length = n)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
@@ -416,7 +416,7 @@ theorem Run.finalizeCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
     (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Common.Finalize.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k) {o a : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 a))
-    (ho : Scratch o 32) (ha : a + 344 ≤ 25776) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
+    (ho : Scratch o 32) (ha : a + 344 ≤ 14592) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
       HasherAt r m₁ a x ∧
@@ -455,7 +455,7 @@ theorem LeafOut.some {seed key msg c sg d a} (h : LeafOut seed key msg c sg d a)
 -- The linter's `whnf` unfolds `wotsLeaf` on the free variables of the hypotheses.
 set_option linter.constructorNameAsVariable false in
 /-- **`wots_leaf(o, p, k, x, c, s)`** after a block, the output at `o`: what the callee reads
-(the seed at `p`, the key at `k`, the message at `x`, the counter in X4, the 72 digests at `s`) and
+(the seed at `p`, the key at `k`, the message at `x`, the counter in X4, the 36 digests at `s`) and
 what it writes. -/
 theorem Run.wotsLeafCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (hc : LayerCallees) {ds : List Directive} {j j' : Nat}
@@ -466,17 +466,17 @@ theorem Run.wotsLeafCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
     {o p kk xx s : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 p))
     (h2 : S'.reg .X2 = some (.ptr 0 kk)) (h3 : S'.reg .X3 = some (.ptr 0 xx))
-    (h5 : S'.reg .X5 = some (.ptr 0 s)) (ho : Scratch o 91) (hp' : p + 18 ≤ 25776)
-    (hk' : kk + 24 ≤ 25776) (hx' : xx + 18 ≤ 25776) (hs : s + 1296 ≤ 25776)
-    (dp : o + 91 ≤ p ∨ p + 18 ≤ o) (dk : o + 91 ≤ kk ∨ kk + 24 ≤ o)
-    (dx : o + 91 ≤ xx ∨ xx + 18 ≤ o) (ds' : o + 91 ≤ s ∨ s + 1296 ≤ o)
+    (h5 : S'.reg .X5 = some (.ptr 0 s)) (ho : Scratch o 55) (hp' : p + 18 ≤ 14592)
+    (hk' : kk + 24 ≤ 14592) (hx' : xx + 18 ≤ 14592) (hs : s + 648 ≤ 14592)
+    (dp : o + 55 ≤ p ∨ p + 18 ≤ o) (dk : o + 55 ≤ kk ∨ kk + 24 ≤ o)
+    (dx : o + 55 ≤ xx ∨ xx + 18 ≤ o) (ds' : o + 55 ≤ s ∨ s + 648 ≤ o)
     (dpk : p + 18 ≤ kk ∨ kk + 24 ≤ p) (dpx : p + 18 ≤ xx ∨ xx + 18 ≤ p)
     (dkx : kk + 24 ≤ xx ∨ xx + 18 ≤ kk) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
       ∃ seed key msg c sg, bytesOf m₁.dmem (r.off p) 18 = seed ∧ keyOfMem m₁.dmem (r.off kk) = key ∧
         bytesOf m₁.dmem (r.off xx) 18 = msg ∧ UInt32.ofNat m₁.regs.X4.toNat = c ∧
-        digestsOfMem m₁.dmem (r.off s) 72 = sg ∧
-        After r m₁ o 91 j' (fun m₂ ↦ LeafOut seed key msg c sg m₂.dmem (r.off o)) R) :
+        digestsOfMem m₁.dmem (r.off s) 36 = sg ∧
+        After r m₁ o 55 j' (fun m₂ ↦ LeafOut seed key msg c sg m₂.dmem (r.off o)) R) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
   unfold Scratch at ho
   refine Run.frameCall r hp hpre hb hj hx hok hK hk hc.1 fun m₁ hm₁ hK₁ hkb ↦ ?_
@@ -526,8 +526,8 @@ theorem Run.treeFoldCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 s))
     (h2 : S'.reg .X2 = some (.ptr 0 kk)) (h3 : S'.reg .X3 = some (.ptr 0 l))
     (h4 : S'.reg .X4 = some (.ptr 0 p)) (h5 : S'.reg .X5 = some (.lit n))
-    (hn1 : 1 ≤ n) (hn2 : n ≤ 10) (ho : Scratch o 18) (hs : s + 18 ≤ 25776)
-    (hk' : kk + 24 ≤ 25776) (hl : l + 18 ≤ 25776) (hp' : p + 18 * n ≤ 25776)
+    (hn1 : 1 ≤ n) (hn2 : n ≤ 18) (ho : Scratch o 18) (hs : s + 18 ≤ 14592)
+    (hk' : kk + 24 ≤ 14592) (hl : l + 18 ≤ 14592) (hp' : p + 18 * n ≤ 14592)
     (ds' : o + 18 ≤ s ∨ s + 18 ≤ o) (dk : o + 18 ≤ kk ∨ kk + 24 ≤ o)
     (dp : o + 18 ≤ p ∨ p + 18 * n ≤ o) (dlk : l + 18 ≤ kk ∨ kk + 24 ≤ l) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →

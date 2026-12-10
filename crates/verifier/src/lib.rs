@@ -44,15 +44,15 @@ pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
 use field::powers;
 use hash::{ROUNDS, STATE_LANES};
-use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, PREV_WORDS, output_weights, verify_keccak};
+use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, output_weights, verify_keccak};
 use layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, KECCAK_PREV, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK,
+    GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK,
     build_layout,
 };
-use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval, next_eval};
+use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
-use transcript::{Transcript, sumcheck};
+use transcript::Transcript;
 use whir::verify_whir;
 
 /// Why a proof was rejected.
@@ -257,55 +257,27 @@ pub fn verify_keccak_batch(
     transcript.finish().map(drop)
 }
 
-/// Variables of the word index the shift sumcheck batches its claims with: the output words at 0, the input words
-/// from [`SHIFT_INPUT_BASE`], the previous row's words from [`SHIFT_PREV_BASE`].
-pub const SHIFT_WORD_BITS: usize = 7;
-pub const SHIFT_INPUT_BASE: usize = 48;
-pub const SHIFT_PREV_BASE: usize = 96;
-const _: () = assert!(
-    OUTPUT_WORDS <= SHIFT_INPUT_BASE
-        && SHIFT_INPUT_BASE + INPUT_WORDS <= SHIFT_PREV_BASE
-        && SHIFT_PREV_BASE + PREV_WORDS.len() <= 1 << SHIFT_WORD_BITS
-);
+/// Variables of the word index the KECCAK table's claims are batched by: the output words at 0, the input words from
+/// [`KECCAK_INPUT_BASE`].
+pub const KECCAK_WORD_BITS: usize = 7;
+pub const KECCAK_INPUT_BASE: usize = 48;
+const _: () = assert!(OUTPUT_WORDS <= KECCAK_INPUT_BASE && KECCAK_INPUT_BASE + INPUT_WORDS <= 1 << KECCAK_WORD_BITS);
 
-/// The KECCAK table's claims at its point `tau` on the output words, `out`, the input words, `input`, and the previous
-/// row's words, `prev`, become one claim on the output words and one on the input words at a fresh point: what the
-/// Keccak reduction takes.
-///
-/// `prev(r) = out(r - 1)`, zero at row 0, so `prev(tau) = sum_r next(r, tau) out(r)`, `next` the successor multilinear.
-/// An `eq` table `e` over [`SHIFT_WORD_BITS`] challenges batches the claims, degree 7 in them. A sumcheck over the row
-/// binds `sum_r eq(tau, r) O(r) + next(r, tau) P(r)`, `O` and `P` the two weighted sums of words, degree 2 a round. It
-/// ends at `rho` on `eq(tau, rho) (sum_w e_w out_w(rho) + I) + next(rho, tau) sum_p e_p out_(w(p))(rho)`, where the
-/// prover sends `I = sum_v e_v in_v(rho)`: what is left is linear in the output words.
-fn verify_shift(
-    transcript: &mut Transcript,
-    tau: &[E],
-    out: &[E],
-    input: &[E],
-    prev: &[E],
-) -> Result<ShiftClaims, VerifierError> {
-    let weights = eq_kernel(&transcript.samples(SHIFT_WORD_BITS));
-    let (w_in, w_prev) = (&weights[SHIFT_INPUT_BASE..], &weights[SHIFT_PREV_BASE..]);
-    let claim =
-        dot(&weights[..OUTPUT_WORDS], out) + dot(&w_in[..INPUT_WORDS], input) + dot(&w_prev[..PREV_WORDS.len()], prev);
-    let (point, value) = sumcheck(transcript, claim, 3, &vec![None; tau.len()])?;
-    let input_value = transcript.next_scalar()?;
-    let (eq, next) = (eq_eval(tau, &point), next_eval(&point, tau));
-    let mut words: Vec<E> = weights[..OUTPUT_WORDS].iter().map(|&e| eq * e).collect();
-    for (&w, &e) in PREV_WORDS.iter().zip(w_prev) {
-        words[w] += next * e;
-    }
-    Ok(ShiftClaims {
-        output: (output_weights(&words), value + eq * input_value),
-        inputs: (w_in[..INPUT_WORDS].to_vec(), input_value),
-        point,
+/// The KECCAK table's claims at its point on the output words, `out`, and the input words, `input`, as one claim on the
+/// output's bits and one on the input words, batched by an `eq` table over [`KECCAK_WORD_BITS`] challenges (degree 7
+/// in them): what the Keccak reduction takes.
+fn keccak_claims(transcript: &mut Transcript, out: &[E], input: &[E]) -> Result<KeccakClaims, VerifierError> {
+    let weights = eq_kernel(&transcript.samples(KECCAK_WORD_BITS));
+    let (w_out, w_in) = (&weights[..OUTPUT_WORDS], &weights[KECCAK_INPUT_BASE..][..INPUT_WORDS]);
+    Ok(KeccakClaims {
+        output: (output_weights(w_out), dot(w_out, out)),
+        inputs: (w_in.to_vec(), dot(w_in, input)),
     })
 }
 
-/// The shift sumcheck's two claims at `point`: the output's, a weight per bit and its value, and the input words', a
-/// weight per word and its value.
-struct ShiftClaims {
-    point: Vec<E>,
+/// The KECCAK table's two claims: the output's, a weight per bit and its value, and the input words', a weight per word
+/// and its value.
+struct KeccakClaims {
     output: (Vec<E>, E),
     inputs: (Vec<E>, E),
 }
@@ -386,23 +358,21 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         });
     }
 
-    // 6] KECCAK validity. The table's claims on its output, input and previous words become a claim on the output and
-    // one on the input words at a fresh point (`verify_shift`), which the reduction takes: they leave the batch, their
-    // columns having no placement.
+    // 6] KECCAK validity. The table's claims on its output and input words become a claim on the output and one on the
+    // input words at the table's point (`keccak_claims`), which the reduction takes: they leave the batch, their columns
+    // having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
     let keccak_start = transcript.scalars_read();
-    let shift = verify_shift(
+    let words = keccak_claims(
         &mut transcript,
-        point,
         &values[KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS],
         &values[KECCAK_INW..KECCAK_INW + INPUT_WORDS],
-        &values[KECCAK_PREV..KECCAK_PREV + PREV_WORDS.len()],
     )?;
-    let (output, inputs) = (&shift.output, &shift.inputs);
+    let (output, inputs) = (&words.output, &words.inputs);
     let (opening, slices) = verify_keccak(
         &mut transcript,
         layout.keccak,
-        &shift.point,
+        point,
         (&output.0, output.1),
         (&inputs.0, inputs.1),
     )?;

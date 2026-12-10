@@ -22,13 +22,6 @@ pub fn value(h: &[u64; 25]) -> [u8; 18] {
     v
 }
 
-/// The value window `W_s`: byte `b` is the value's byte `s + b`, zero outside the value.
-pub fn window(v: &[u8; 18], s: isize) -> u64 {
-    (0..8isize)
-        .filter(|b| (0..18).contains(&(s + b)))
-        .fold(0, |w, b| w | u64::from(v[(s + b) as usize]) << (8 * b))
-}
-
 /// Up to eight bytes, little endian.
 pub fn le(b: &[u8]) -> u64 {
     let mut x = [0u8; 8];
@@ -54,9 +47,8 @@ pub struct Flags {
     pub w0: bool,
     pub w1: bool,
     pub trunc: bool,
-    pub more: bool,
-    pub cont_even: bool,
-    pub cont_odd: bool,
+    pub st: bool,
+    pub out_odd: bool,
     pub kp: bool,
     pub start: bool,
     pub chain: bool,
@@ -77,27 +69,18 @@ impl Flags {
             w0: f(1),
             w1: f(2),
             trunc: f(3),
-            more: f(4),
-            cont_even: f(5),
-            cont_odd: f(6),
-            kp: f(7),
-            start: f(8),
-            chain: f(9),
-            node_l: f(10),
-            node_r: f(11),
-            shift: one(12),
-            dig: f(20),
-            sw: one(21),
-            enc: f(29),
+            st: f(4),
+            out_odd: f(5),
+            kp: f(6),
+            start: f(7),
+            chain: f(8),
+            node_l: f(9),
+            node_r: f(10),
+            shift: one(11),
+            dig: f(19),
+            sw: one(20),
+            enc: f(28),
         }
-    }
-
-    pub fn cont(self) -> bool {
-        self.cont_even || self.cont_odd
-    }
-
-    pub fn linked(self) -> bool {
-        self.cont() || self.chain || self.node_l || self.node_r
     }
 
     /// Whether the row takes a hinted value.
@@ -109,20 +92,14 @@ impl Flags {
 /// A row's input state, its hinted value and the input bits, `(lane, bit)`, the value rides.
 pub type Input = ([u64; 25], [u8; 18], Vec<(usize, usize)>);
 
-/// A random input state of a row of `fl` after a row of output `prev`: rate lanes random, the capacity `prev`'s under
-/// `cont` and zero otherwise, with a random hinted value (four bytes for an encoding) in place.
-pub fn input(rng: &mut Rng, fl: Flags, prev: &[u64; 25]) -> Input {
-    let pv = value(prev);
+/// A random input state of a row of `fl`, with a random hinted value (four bytes for an encoding) in place.
+pub fn input(rng: &mut Rng, fl: Flags) -> Input {
     let mut hinted = [0u8; 18];
     let hinted_len = if fl.enc { 4 } else { 18 };
     for b in &mut hinted[..hinted_len] {
         *b = rng.next() as u8;
     }
-    let mut a: [u64; 25] = std::array::from_fn(|l| match l {
-        0..17 => rng.next(),
-        _ if fl.cont() => prev[l],
-        _ => 0,
-    });
+    let mut a: [u64; 25] = std::array::from_fn(|_| rng.next());
     let mut free = Vec::new();
     let mut ride = |bits: &[(usize, std::ops::Range<usize>)]| {
         free.extend(bits.iter().flat_map(|(lane, bits)| bits.clone().map(|b| (*lane, b))))
@@ -132,7 +109,7 @@ pub fn input(rng: &mut Rng, fl: Flags, prev: &[u64; 25]) -> Input {
         ride(&[(5, 0..64), (6, 0..64), (7, 0..16)]);
     }
     if fl.node_l {
-        a[7] = le(&pv[16..]) | le(&hinted[..6]) << 16;
+        a[7] = lo16(a[7]) | le(&hinted[..6]) << 16;
         (a[8], a[9]) = (le(&hinted[6..14]), a[9] & !0xffff_ffff | le(&hinted[14..]));
         ride(&[(7, 16..64), (8, 0..64), (9, 0..32)]);
     }
@@ -161,42 +138,37 @@ fn mid(x: u64) -> u64 {
 
 /// Whether a row of `fl` leaves message cell `c` unread.
 pub fn unread(fl: Flags, c: usize) -> bool {
-    (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l)
+    (c == 0 && fl.dig) || (c == 3 && fl.start)
 }
 
 /// The limb of message cell `c` on `lane`, its high one if `high`, that a row of `fl` with input `a` and immediate
-/// `imm` reads after a row of output `prev`. A limb with no lane is the fill limb `fill`, zero under a stream write.
-#[allow(clippy::too_many_arguments)]
-pub fn message_limb(
-    fl: Flags,
-    a: &[u64; 25],
-    prev: &[u64; 25],
-    imm: u64,
-    c: usize,
-    lane: Option<usize>,
-    high: bool,
-    fill: u64,
-) -> u64 {
+/// `imm` reads. A limb with no lane is the fill limb `fill`, zero under a stream write.
+pub fn message_limb(fl: Flags, a: &[u64; 25], imm: u64, c: usize, lane: Option<usize>, high: bool, fill: u64) -> u64 {
     let Some(l) = lane else {
         return if fl.sw.is_some() { 0 } else { fill };
     };
-    let pv = value(prev);
     // Under `sh_s`, cell 2's high limb is `x^(8 - s)` times lane 4 read big endian.
     let times_x = |v: u64| v << 1 ^ if v >> 63 == 1 { 0x1b } else { 0 };
     let shifted = fl.shift.map(|s| (s..8).fold(a[4].swap_bytes(), |v, _| times_x(v)));
+    // Under `nodeR` the value at byte 58 as a truncated output's cells: bytes 0..8, 8..16, then 16 and 17.
+    let r58 = |k: usize| match k {
+        0 | 1 => a[7 + k] >> 16 | a[8 + k] << 48,
+        _ => a[9] >> 16 & 0xffff,
+    };
     let term = match (c, high) {
         (2, false) if fl.kp => a[3].swap_bytes(),
         (2, true) => shifted.unwrap_or(a[l]),
         (4, false) if fl.start => a[7] ^ lo16(a[7]),
-        (3, _) if fl.chain || fl.node_l => a[l] ^ if high { prev[1] } else { prev[0] },
-        (4, false) if fl.chain => a[7] ^ lo16(prev[2]) ^ if fl.enc { mid(a[7]) } else { 0 },
-        (5, false) if fl.node_l => a[9] ^ lo32(a[9]),
-        (4, false) if fl.node_r => a[7] ^ lo16(a[7]) ^ window(&pv, -2),
-        (4, true) if fl.node_r => a[8] ^ window(&pv, 6),
-        (5, false) if fl.node_r => a[9] ^ window(&pv, 14),
+        (4, false) if fl.chain => a[7] ^ 1 << 16,
+        (4, false) if fl.enc => a[7] ^ mid(a[7]) ^ 1 << 48,
+        (4, false) if fl.node_l => lo16(a[7]),
+        (3, false) if fl.node_r => r58(0),
+        (3, true) if fl.node_r => r58(1),
+        (4, false) if fl.node_r => r58(2),
+        (4, true) if fl.node_l || fl.node_r => 0,
+        (5, false) if fl.node_l || fl.node_r => a[9] ^ lo32(a[9]),
         (1, false) if fl.dig => a[2] ^ lo16(a[2]),
         _ => a[l],
     };
-    let cont = if fl.cont() { prev[l] } else { 0 };
-    term ^ cont ^ if c == 2 && high { imm } else { 0 }
+    term ^ if c == 2 && high { imm } else { 0 }
 }

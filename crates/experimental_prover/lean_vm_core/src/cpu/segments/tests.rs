@@ -217,7 +217,7 @@ fn a_hinted_value_crosses_the_loop() {
         m: [1 << 31, 40, 41, 42, 43, 44],
         run: 45,
         b8: 47,
-        tok: 0,
+        cap: 40,
         out: 50,
         imm: 0,
         flags: isa::KeccakFlags {

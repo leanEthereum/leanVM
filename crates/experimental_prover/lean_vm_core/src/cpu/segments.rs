@@ -21,8 +21,7 @@
 use std::ops::Range;
 
 use super::execute::{
-    Cell, ExecError, FastMap as HashMap, Fault, Lanes, MAX_STEPS, Machine, Mem, PAGE, PAGE_LOG, Plan, Run, State, Stop,
-    walk,
+    Cell, ExecError, FastMap as HashMap, Lanes, MAX_STEPS, Machine, Mem, PAGE, PAGE_LOG, Plan, Run, State, Stop, walk,
 };
 use super::hints::{GPow, MAX_CELLS};
 use super::trace::Table;
@@ -324,14 +323,12 @@ fn dispatch(
             let mut r = Run::new(pred.pc, start.fp, start.next_free, streams, run.bytecode_count.len());
             let mut lanes = Vec::new();
             let walked = walk(plan, &mut seg, &mut r, &mut |l: &Lanes| lanes.push(*l), pred.stop(b));
-            // A state continued past its segment, or one from before it, sends the run back to a serial one, as does a
-            // hinted value a segment but the last leaves pending.
-            let crossing = matches!(&walked, Err(e) if matches!(e.fault, Fault::NotAToken { .. }));
-            let held = !r.chains.is_empty() || (c + 1 < segments && r.free_value.is_some());
-            if crossing || held {
+            // A hinted value a segment but the last leaves pending sends the run back to a serial one.
+            let held = c + 1 < segments && r.free_value.is_some();
+            if held {
                 tracing::debug!(
                     segment = c,
-                    "a KECCAK token or hinted value crosses the segment's bounds: the run goes serial"
+                    "a KECCAK hinted value crosses the segment's bounds: the run goes serial"
                 );
             }
             (matches!(walked, Ok(true)) && !seg.abandoned && !held).then_some((r, seg, lanes))
@@ -670,6 +667,10 @@ impl Machine for Segment<'_> {
             self.link(a2, a3);
             Ok(())
         }
+    }
+    #[inline(always)]
+    fn skip(&mut self) {
+        self.nbump += 1;
     }
     #[inline(always)]
     fn row(&mut self, table: Table, row: usize) {

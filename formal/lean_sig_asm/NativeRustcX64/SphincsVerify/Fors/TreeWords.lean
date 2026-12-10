@@ -9,7 +9,7 @@ public import Elf.X64.Sym.Sound.Shift
 
 Known registers and fresh symbolic states in the frame (`known_ptr`, `known_lit`,
 `match_frameS`, `match_litS`); the carry that orders a node's children (`bit_eval`: bit `z` (R9)
-of the leaf index at `192`); the words of a leaf's and a node's address: the leaf's index word
+of the leaf index at `832`); the words of a leaf's and a node's address: the leaf's index word
 (`bytes_leafIndex`), the height's (`bytes_height`) and the node's index word (`bytes_nodeIndex`);
 a load's bytes (`bytes_load`); bytes of a copy of 18 bytes by loads and stores (`write18`).
 -/
@@ -84,8 +84,8 @@ end
 
 /-! ## Bits and words -/
 
-/-- The carry ordering a node's children: bit `z` (R9) of the leaf index (`192(%rsp)`). -/
-@[expose] def bitC : SBool := .cmp .bit .W64 (.load 0 192 8) (.reg .r9)
+/-- The carry ordering a node's children: bit `z` (R9) of the leaf index (`832(%rsp)`). -/
+@[expose] def bitC : SBool := .cmp .bit .W64 (.load 0 832 8) (.reg .r9)
 
 theorem testBit_eq (l z : Nat) : l.testBit z = !decide (l >>> z &&& 1 = 0) := by
   rw [Nat.testBit, Nat.and_comm]
@@ -93,7 +93,7 @@ theorem testBit_eq (l z : Nat) : l.testBit z = !decide (l >>> z &&& 1 = 0) := by
 
 /-- **The bit ordering a node's children**: the carry from `btq`. -/
 theorem bit_eval [Labels] {env : Env} {l z : Nat} (hz : z < 10)
-    (hl : env.load 0 192 8 = BitVec.ofNat 64 l)
+    (hl : env.load 0 832 8 = BitVec.ofNat 64 l)
     (hc : env.regs .r9 = BitVec.ofNat 64 z) :
     bitC.eval env = !decide (l >>> z &&& 1 = 0) := by
   simp only [bitC, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hc, hl, Width.bits]
@@ -115,12 +115,12 @@ theorem toNat_or32 (x y : BitVec 64) :
     Nat.or_lt_two_pow (Nat.mod_lt _ (by positivity)) (Nat.mod_lt _ (by positivity))
   rw [Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h1 (by norm_num))]
 
-theorem shl10 : ∀ c < 28, (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c))
+theorem shl10 : ∀ c < 16, (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c))
     (BitVec.ofNat 64 10)).toNat = c * 1024 := by
   decide +kernel
 
-/-- **The leaf's index word**, as `b44` computes it. -/
-theorem bytes_leafIndex {c l : Nat} (hc : c < 28) (hl : l < 1024) :
+/-- **The leaf's index word**, as `b32` computes it. -/
+theorem bytes_leafIndex {c l : Nat} (hc : c < 16) (hl : l < 1024) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
       (BinOp.apply .or .W32 (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c))
         (BitVec.ofNat 64 10)) (BitVec.ofNat 64 l))))) =
@@ -139,7 +139,7 @@ theorem bytes_leafIndex {c l : Nat} (hc : c < 28) (hl : l < 1024) :
     rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
   rw [h1, h2, hor, show 10 - 0 = 10 from rfl, Nat.shiftLeft_eq]
 
-/-- The height's word, as `b50` computes it. -/
+/-- The height's word, as `b38` computes it. -/
 theorem bytes_height (z : Nat) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
       (UnOp.apply .trunc .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 z) (BitVec.ofNat 64 1)))))) =
@@ -178,17 +178,16 @@ theorem shl_clW (x p : BitVec 64) (z : Nat) :
     rw [low8_merge, low8_merge]
   simp only [BinOp.apply, shiftCount, h]
 
-/-- `c << (9 - z)`, as `b50` computes it. -/
-theorem shl_cl : ∀ c < 28, ∀ z < 10,
-    (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c)) (clW 0 z)).toNat =
+/-- `c << (9 - z)`, as `b38` computes it. -/
+theorem shl_cl : ∀ c < 16, ∀ z < 10,
+    (BinOp.apply .shl .W32 (BitVec.ofNat 64 c) (clW 0 z)).toNat =
       c * 2 ^ (9 - z) := by
   decide +kernel
 
-/-- **The node's index word**, as `b50` computes it. -/
-theorem bytes_nodeIndex {c z l : Nat} (p : BitVec 64) (hc : c < 28) (hz : z < 10) (hl : l < 1024) :
+/-- **The node's index word**, as `b38` computes it. -/
+theorem bytes_nodeIndex {c z l : Nat} (p : BitVec 64) (hc : c < 16) (hz : z < 10) (hl : l < 1024) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
-      (BinOp.apply .or .W32 (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c))
-          (clW p z))
+      (BinOp.apply .or .W32 (BinOp.apply .shl .W32 (BitVec.ofNat 64 c) (clW p z))
         (BinOp.apply .shr .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 l)
           (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))) (BitVec.ofNat 64 1)))))) =
       be32 ((c <<< (10 - (z + 1))) + (l >>> (z + 1))).toUInt32 := by
@@ -282,8 +281,8 @@ theorem BytesAt.adrs {r : Run} {d : DataMem} {o : Nat} {t : UInt64} {kp w2 w3 : 
 
 /-- Tree `c`'s leaf index in the leaves' copy. -/
 theorem wordAt_leaf {r : Run} {m : MachineData}
-    (h : BytesAt m.dmem (r.off 10120) (Native.Keccak.wordsBytes (r.leaves.map Nat.toUInt64))) {c : Nat}
-    (hc : c < 28) : r.WordAt m (10120 + 8 * c) (leafOf r c).toUInt64 := by
+    (h : BytesAt m.dmem (r.off 8056) (Native.Keccak.wordsBytes (r.leaves.map Nat.toUInt64))) {c : Nat}
+    (hc : c < 16) : r.WordAt m (8056 + 8 * c) (leafOf r c).toUInt64 := by
   have := BytesAt.slice h (8 * c) (8 * 1)
   rw [slice_wordsBytes, Run.off_add] at this
   have e : ((r.leaves.map Nat.toUInt64).drop c).take 1 = [(leafOf r c).toUInt64] := by
@@ -292,7 +291,7 @@ theorem wordAt_leaf {r : Run} {m : MachineData}
       List.getElem_map, leafOf, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem (by rw [length_leaves]; exact hc), Option.getD_some]
   rw [e] at this
-  show BytesAt m.dmem (r.off (10120 + 8 * c)) (wordBytes (leafOf r c).toUInt64)
+  show BytesAt m.dmem (r.off (8056 + 8 * c)) (wordBytes (leafOf r c).toUInt64)
   simpa [Native.Keccak.wordsBytes] using this
 
 /-- **A frame word loaded** by an environment load. -/
@@ -306,7 +305,7 @@ theorem env_load_word {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
 
 /-- The address of tree `c`'s opening (and secret) computed from `R13`. -/
 theorem eval_openAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
-    (ho : o + 198 * c ≤ 25784) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
+    (ho : o + 198 * c ≤ 14392) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 o) (BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 0)
       (BinOp.apply .mul .W64 x (BitVec.ofNat 64 198))) = r.off (o + 198 * c) := by
   subst hx

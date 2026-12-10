@@ -119,11 +119,9 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
     let v ← IO.ofExcept ((← IO.ofExcept (funcsJson.getObjVal? sym)).getObjValAs? Nat "vaddr")
     secs := secs ++ [{ vaddr := v, prog := prog, dirSizes := [], byteLen := countArmInstrs prog * 4 }]
   let rc ← IO.ofExcept (rodataJson.getObjValAs? Nat "rc")
-  let one ← IO.ofExcept (rodataJson.getObjValAs? Nat "one")
   let frame ← IO.ofExcept (rodataJson.getObjValAs? Nat "frame")
   secs := secs ++ [
     { vaddr := rc, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [], byteLen := roundConstsBytes.length },
-    { vaddr := one, prog := [.label oneByteLabel, .byteArray ⟨oneByteBytes.toArray⟩], dirSizes := [], byteLen := oneByteBytes.length },
     { vaddr := frame, prog := [.label frameLabel, .byteArray ⟨frameBytes.toArray⟩], dirSizes := [], byteLen := frameBytes.length }]
   let sorted := sortByVaddr secs
   let exe : Executable := Kraken.Layout.apply (arm4Layout (flatStartAddr sorted)) (flattenProg (.int64 0) sorted)
@@ -143,7 +141,7 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
   let slowLabels := Executable.labels exe
   for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
       Common.Hash.entryLabel, Sphincs.WotsLeaf.entryLabel, Sphincs.TreeFold.entryLabel,
-      roundConstantsLabel, oneByteLabel, frameLabel] do
+      roundConstantsLabel, frameLabel] do
     if labels.label l != slowLabels.label l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
@@ -158,14 +156,13 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
   let mut d : DataMem := ∅
   d := storeArr d stackLow ⟨Array.replicate stackRegion 0xa5⟩
   d := storeArr d (UInt64.ofNat rc) ⟨roundConstsBytes.toArray⟩
-  d := storeArr d (UInt64.ofNat one) ⟨oneByteBytes.toArray⟩
   d := storeArr d (UInt64.ofNat frame) ⟨frameBytes.toArray⟩
   d := storeArr d pkAddr pk
   d := storeArr d msgAddr msg
   d := storeArr d sigAddr sig
   let frameLow := stackTop - UInt64.ofNat sphincsStackSize
   let readRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize), (pkAddr, pkSize), (msgAddr, msgSize),
-    (sigAddr, sigSize), (UInt64.ofNat rc, roundConstsBytes.length), (UInt64.ofNat one, oneByteBytes.length),
+    (sigAddr, sigSize), (UInt64.ofNat rc, roundConstsBytes.length),
     (UInt64.ofNat frame, frameBytes.length)]
   let writeRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize)]
   let regs : Reg64s := {
@@ -178,7 +175,7 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
   let mut st := entry
   out.write (record st)
   let ret : Int64 := Int64.ofBitVec retAddr.toBitVec
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
   let mut steps : Nat := 0
   while st.pc != ret do
     if steps ≥ maxSteps then

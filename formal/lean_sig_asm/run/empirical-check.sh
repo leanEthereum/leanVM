@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings:
-#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)`
+#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak` of the bytes (`pk`, `msg`, `sig`)
 #      on `known_answer.hex` and `known_answer_rejects.hex` of `crates/lean_sphincs`.
 #   2. Live GDB runtime snapshot capture (ASLR load bias, post-dlopen GOT slots, real stack/heap pointers,
 #      real valid signature bytes, and live ABI postcondition check) across Linux x86-64 callers
@@ -79,8 +79,12 @@ PY
       count=$((count + 1))
     fi
   done < "$log_file"
-  if [[ "$count" -lt 4 ]]; then
-    echo "ERROR: expected at least 4 #print axioms lines in $lean_file, got $count" >&2
+  # Every `#print axioms` of the witness (two per case: the primary case, and each edge layout
+  # with `--edge-layouts`) reports the three standard axioms.
+  local expected
+  expected=$(grep -c '^#print axioms' "$lean_file")
+  if [[ "$expected" -lt 2 || "$count" -ne "$expected" ]]; then
+    echo "ERROR: expected $expected (at least 2) #print axioms lines in $lean_file, got $count" >&2
     exit 1
   fi
 }
@@ -123,12 +127,12 @@ int main(int argc, char **argv) {
     if (!vfn) return 4;
     FILE *f = fopen(argv[2], "r");
     if (!f) return 5;
-    uint8_t pk[36], msg[36], sig[9930];
+    uint8_t pk[36], msg[36], sig[5646];
     read_hex_line(f, pk, 36);
-    read_hex_line(f, sig, 9930);
+    read_hex_line(f, sig, 5646);
     fclose(f);
     for (int i = 0; i < 36; i++) msg[i] = (uint8_t)((7 * i + 3) & 0xff);
-    return vfn(pk, 36, msg, 36, sig, 9930) == 0 ? 0 : 1;
+    return vfn(pk, 36, msg, 36, sig, 5646) == 0 ? 0 : 1;
 }
 EOF
   clang -O2 "$tmp/native_driver.c" -ldl -o "$tmp/native_driver"

@@ -105,24 +105,6 @@ pub fn index_mle(point: &[E]) -> E {
     result
 }
 
-/// The successor multilinear at `(x, t)`, both LSB-first: 1 on the cube when `t = x + 1`, 0 elsewhere, `x + 1` wrapping
-/// to nothing. `x + 1 = t` when, for some `k`, `x`'s bits below `k` are 1 and `t`'s 0, `x_k = 0`, `t_k = 1`, and they
-/// agree above.
-pub fn next_eval(x: &[E], t: &[E]) -> E {
-    assert_eq!(x.len(), t.len());
-    let mut above = vec![E::ONE; x.len() + 1];
-    for k in (0..x.len()).rev() {
-        above[k] = above[k + 1] * (x[k] * t[k] + (E::ONE + x[k]) * (E::ONE + t[k]));
-    }
-    let mut below = E::ONE;
-    let mut sum = E::ZERO;
-    for k in 0..x.len() {
-        sum += below * (E::ONE + x[k]) * t[k] * above[k + 1];
-        below *= x[k] * (E::ONE + t[k]);
-    }
-    sum
-}
-
 /// A polynomial at `point`, by Horner over its coefficients, constant first.
 pub fn poly_eval(coefficients: &[E], point: E) -> E {
     coefficients.iter().rev().fold(E::ZERO, |acc, &c| acc * point + c)

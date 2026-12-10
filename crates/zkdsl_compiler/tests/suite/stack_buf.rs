@@ -69,7 +69,7 @@ def main():
 
 /// A 304-byte message is three blocks: a block pair of seventeen cells absorbed with no
 /// padding, the second block starting halfway through the ninth cell, then a final
-/// block from the state carried between them.
+/// block XORed into the state written between them.
 #[test]
 fn keccak_two_blocks() {
     let src = "\
@@ -77,7 +77,7 @@ def main():
     pair = StackBuf(17)
     for k in unroll(0, 17):
         pair[k] = const(k + 1)
-    st = StackBuf(3)
+    st = StackBuf(13)
     keccak_cells(pair, st, final=0)
     out = StackBuf(2)
     keccak_cells([18, 19], out, state=st)
@@ -190,25 +190,63 @@ def main():
 }
 
 /// A state carried through the heap, the shape a hash in a runtime loop has: the
-/// first block pair writes its 3-cell output, the state's token last, to a heap run, and the final block reads it
-/// back as its `state`.
+/// first block pair writes its 13-cell state to a heap run, and the final block reads it
+/// back as its `state`, a slice or the bare pointer.
 #[test]
 fn keccak_state_through_the_heap() {
-    let src = "\
+    for state in ["chain[0:13]", "chain"] {
+        let src = format!(
+            "\
 def main():
     pair = StackBuf(17)
     for k in unroll(0, 17):
         pair[k] = const(k + 1)
-    chain = HeapBuf(3)
-    keccak_cells(pair, chain[0:3], final=0)
+    chain = HeapBuf(13)
+    keccak_cells(pair, chain[0:13], final=0)
     out = StackBuf(2)
-    keccak_cells([18, 19], out, state=chain[0:3])
+    keccak_cells([18, 19], out, state={state})
+    p = 1
+    p[1] = out[0]
+    p[GEN] = out[1]
+    return
+"
+        );
+        proves(&src, hash_cells(&scalar_cells(1..=19)));
+    }
+}
+
+/// `keccak_row` with every operand named: a state written under `st` in the odd layout, its rate cells XORed into the
+/// next row's message cells and its capacity read as that row's `cap`.
+#[test]
+fn keccak_row_continues_a_state() {
+    let src = "\
+def main():
+    st = StackBuf(13)
+    keccak_row([1, 2, 3, 4, 5, 6, 7, 8, 9], st, st=1, out_odd=1)
+    m = StackBuf(9)
+    for k in unroll(0, 9):
+        m[k] = st[k] + const(k + 10)
+    out = StackBuf(2)
+    keccak_row([m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]], out, cap=st[9:13], odd=1, w0=1, w1=1)
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
     return
 ";
-    proves(src, hash_cells(&scalar_cells(1..=19)));
+    // The first row's input: cell `k` holds `k + 1` in lane `2k`, the capacity zero. Its state in the odd layout
+    // puts lane `2k - 1` in cell `k`'s low limb, so the second row's input is that state with `k + 10` added there.
+    let mut h = [0u64; 25];
+    for k in 0..9 {
+        h[2 * k] = k as u64 + 1;
+    }
+    primitives::hash::keccak_f(&mut h);
+    for k in 1..9 {
+        h[2 * k - 1] ^= k as u64 + 10;
+    }
+    primitives::hash::keccak_f(&mut h);
+    let want = [F128::new(h[0], h[1]), F128::new(h[2], h[3])];
+    assert_eq!(mix(src, want)[5], 2);
+    proves(src, want);
 }
 
 /// A padding run first materialized in an untaken runtime branch must not leak
@@ -287,23 +325,23 @@ fn keccak_cell_past_len_is_rejected() {
 #[test]
 #[should_panic(expected = "keccak_cells final=0 absorbs whole cells: it takes no len=")]
 fn keccak_cells_non_final_len_is_rejected() {
-    let src = "def main():\n    out = StackBuf(3)\n    keccak_cells([1, 2], out, final=0, len=16)\n    return\n";
+    let src = "def main():\n    out = StackBuf(13)\n    keccak_cells([1, 2], out, final=0, len=16)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 
 #[test]
-#[should_panic(expected = "a continued keccak's state is the 3-cell run a keccak wrote, or its token cell")]
+#[should_panic(expected = "a keccak state is a 13-cell run, or a pointer to one")]
 fn keccak_short_state_is_rejected() {
     let src =
         "def main():\n    st = [1, 2]\n    out = StackBuf(2)\n    keccak_cells([1, 2], out, state=st)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// The key pair word on a continued row, which no bytecode word allows.
+/// The state written with the digest's first cell, which no bytecode word allows.
 #[test]
 #[should_panic(expected = "line 5: keccak_row's flags")]
-fn keccak_row_kp_with_continuation_is_rejected() {
-    let src = "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, more=1)\n    out = StackBuf(2)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, odd=1, cont=1, kp=1, tok=t, w0=1, w1=1)\n    return\n";
+fn keccak_row_state_with_the_digest_is_rejected() {
+    let src = "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, st=1)\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, cap=t[9:13], st=1, w0=1)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 

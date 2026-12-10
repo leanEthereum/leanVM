@@ -84,7 +84,7 @@ void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
  * and does not overlap the stack that the call uses below the caller's stack pointer.
  *
  * There the proved wrapper uses wrapperStackSize bytes of stack below its entry stack pointer:
- * 30176 on x86-64 and 30032 on AArch64 (formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean).
+ * 17168 on x86-64 and 17232 on AArch64 (formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean).
  * A caller on a custom stack reserves that, plus on x86-64 the 8-byte return address slot, plus
  * headroom for its own frames and this library's Rust frames between the call and the wrapper.
  */

@@ -138,7 +138,7 @@ where
 
 def runOne (exe : Executable)
     (pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)))
-    (labels : Labels) (rcVaddr oneVaddr frameVaddr : UInt64)
+    (labels : Labels) (rcVaddr frameVaddr : UInt64)
     (pkBytes msgBytes sigBytes : Array UInt8) (expected : Bool)
     (verifiedPcs : Std.HashSet Int64) (seenOps : Std.HashSet String) :
     IO (Except String (Nat × Std.HashSet Int64 × Std.HashSet String)) := do
@@ -153,7 +153,6 @@ def runOne (exe : Executable)
   let mut dmem : DataMem := ∅
   dmem := storeZeroRange dmem stkLowU64.toBitVec sphincsStackSize
   dmem := storeArr dmem rcVaddr.toBitVec roundConstsBytes.toArray
-  dmem := storeArr dmem oneVaddr.toBitVec oneByteBytes.toArray
   dmem := storeArr dmem frameVaddr.toBitVec frameBytes.toArray
   dmem := storeArr dmem pkAddr.toBitVec pkBytes
   dmem := storeArr dmem msgAddr.toBitVec msgBytes
@@ -163,7 +162,7 @@ def runOne (exe : Executable)
   let allowedRead : List (UInt64 × Nat) := [
     (stkLowU64, sphincsStackSize),
     (pkAddr, pkSize), (msgAddr, msgSize), (sigAddr, sigSize),
-    (rcVaddr, roundConstsSize), (oneVaddr, oneByteSize), (frameVaddr, frameSize)
+    (rcVaddr, roundConstsSize), (frameVaddr, frameSize)
   ]
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, sphincsStackSize)]
 
@@ -179,7 +178,7 @@ def runOne (exe : Executable)
   let mut vPcs := verifiedPcs
   let mut sOps := seenOps
   let mut steps : Nat := 0
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
 
   while state.pc != retAddr do
     if steps ≥ maxSteps then
@@ -243,11 +242,9 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) : IO UInt32 :
     let vaddr ← IO.ofExcept (parseU64Field fobj "vaddr")
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := [], byteLen := countArmInstrs prog * 4 }]
   let rcVaddr ← IO.ofExcept (parseU64Field rodataJson "rc")
-  let oneVaddr ← IO.ofExcept (parseU64Field rodataJson "one")
   let frameVaddr ← IO.ofExcept (parseU64Field rodataJson "frame")
   rawSecs := rawSecs ++ [
     { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [], byteLen := roundConstsBytes.length },
-    { vaddr := oneVaddr.toNat, prog := [.label oneByteLabel, .byteArray ⟨oneByteBytes.toArray⟩], dirSizes := [], byteLen := oneByteBytes.length },
     { vaddr := frameVaddr.toNat, prog := [.label frameLabel, .byteArray ⟨frameBytes.toArray⟩], dirSizes := [], byteLen := frameBytes.length }
   ]
   let sorted := sortByVaddr rawSecs
@@ -258,7 +255,7 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) : IO UInt32 :
   let slowLabels := Executable.labels exe
   for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
       Common.Hash.entryLabel, Sphincs.WotsLeaf.entryLabel, Sphincs.TreeFold.entryLabel,
-      roundConstantsLabel, oneByteLabel, frameLabel] do
+      roundConstantsLabel, frameLabel] do
     if labels.label l != slowLabels.label l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
@@ -294,7 +291,7 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) : IO UInt32 :
 
   for idx in [0 : min limit vectors.size] do
     let (name, pk, msg, sig, exp) := vectors[idx]!
-    match ← runOne exe pcMap labels rcVaddr oneVaddr frameVaddr pk msg sig exp verifiedPcs seenOps with
+    match ← runOne exe pcMap labels rcVaddr frameVaddr pk msg sig exp verifiedPcs seenOps with
     | .ok (st, vp, so) =>
       verifiedPcs := vp
       seenOps := so

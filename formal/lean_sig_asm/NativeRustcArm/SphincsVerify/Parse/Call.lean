@@ -27,7 +27,7 @@ theorem Run.pfall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j') (hne : ds ≠ [])
     {S₀ S' : SState} (hx : exec ds S₀ = some (S', .fall)) {m : MachineData} (hF : r.Frame m)
     (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m) (hsp : S'.sp = .ptr 0 0)
-    (hx29 : S'.reg .X29 = some (.ptr 0 25680)) (hfw : frameWrites S' = true)
+    (hx29 : S'.reg .X29 = some (.ptr 0 14496)) (hfw : frameWrites S' = true)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.envG m rs) S' m₁ → r.Frame m₁ →
       Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, r.pc j'⟩) :
@@ -41,7 +41,7 @@ theorem Run.pcond (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j') (hne : ds ≠ [])
     {S₀ S' : SState} {c : SBool} {l : Label} (hx : exec ds S₀ = some (S', .cond c l))
     {m : MachineData} (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 25680))
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
     (hfw : frameWrites S' = true) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.envG m rs) S' m₁ → r.Frame m₁ →
       (c.eval (r.envG m rs) = true → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Labels.label l⟩) ∧
@@ -71,7 +71,7 @@ theorem Run.pcall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {S₀ S' : SState} {l : Label} (hx : exec ds S₀ = some (S', .call l)) {m : MachineData}
     (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 25680))
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
     (hfw : frameWrites S' = true) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.envG m rs) S' m₁ → r.Frame m₁ → P m₁ ∧
@@ -86,12 +86,12 @@ theorem Run.pmemcpy (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {S₀ S' : SState} (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
     {m : MachineData} (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 25680))
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
     (hfw : frameWrites S' = true) {a b n : Nat}
     (h0 : ∀ m₁, Match (r.envG m rs) S' m₁ → Run.RegIs m₁ .X0 (r.off a))
     (h1 : ∀ m₁, Match (r.envG m rs) S' m₁ → Run.RegIs m₁ .X1 (r.off b))
     (h2 : ∀ m₁, Match (r.envG m rs) S' m₁ → m₁.regs.X2.toNat = n)
-    (ha : a + n ≤ 25680) (hbn : b + n ≤ 25776) (hab : a + n ≤ b ∨ b + n ≤ a)
+    (ha : a + n ≤ 14496) (hbn : b + n ≤ 14592) (hab : a + n ≤ b ∨ b + n ≤ a)
     {R : MachineState → Prop}
     (h : ∀ m₁ m₂, Match (r.envG m rs) S' m₁ → r.Frame m₁ → r.Frame m₂ → Saved m₁ m₂ →
       BytesAt m₂.dmem (r.off a) (bytesOf m₁.dmem (r.off b) n) →
@@ -118,11 +118,11 @@ theorem Run.pmemset (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {S₀ S' : SState} (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Memset.entryLabel))
     {m : MachineData} (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 25680))
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
     (hfw : frameWrites S' = true) {a n : Nat}
     (h0 : ∀ m₁, Match (r.envG m rs) S' m₁ → Run.RegIs m₁ .X0 (r.off a))
     (h1 : ∀ m₁, Match (r.envG m rs) S' m₁ → m₁.regs.X1.toUInt8 = 0)
-    (h2 : ∀ m₁, Match (r.envG m rs) S' m₁ → m₁.regs.X2.toNat = n) (ha : a + n ≤ 25680)
+    (h2 : ∀ m₁, Match (r.envG m rs) S' m₁ → m₁.regs.X2.toNat = n) (ha : a + n ≤ 14496)
     {R : MachineState → Prop}
     (h : ∀ m₁ m₂, Match (r.envG m rs) S' m₁ → r.Frame m₁ → r.Frame m₂ → Saved m₁ m₂ →
       BytesAt m₂.dmem (r.off a) (List.replicate n 0) →

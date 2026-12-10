@@ -82,9 +82,9 @@ theorem enc_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
   change Apart r.seedPtr 18 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at as
   change Apart r.keyPtr 24 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ak
   change Apart r.msgPtr 18 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ag
-  have hac' : ∀ a ∈ [(r.outPtr, 91), (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18), (r.sigPtr, 1296)],
+  have hac' : ∀ a ∈ [(r.outPtr, 55), (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18), (r.sigPtr, 648)],
       Apart (gotAddr "memcpy") 8 a.1 a.2 := hac
-  have has' : ∀ a ∈ [(r.outPtr, 91), (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18), (r.sigPtr, 1296)],
+  have has' : ∀ a ∈ [(r.outPtr, 55), (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18), (r.sigPtr, 648)],
       Apart (gotAddr "memset") 8 a.1 a.2 := has
   have c1 := hac' (r.seedPtr, 18) (by simp)
   have c2 := hac' (r.keyPtr, 24) (by simp)

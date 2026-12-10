@@ -78,6 +78,7 @@ def opKey : Instr → Option String
     | .movzx (w' := w') _ _ => some s!"movzx_{w'.bits}_{ws}"
     | .movsx (w' := w') _ _ => some s!"movsx_{w'.bits}_{ws}"
     | .lea _ _ => some s!"lea_{ws}"
+    | .movs _ => some s!"movs_{ws}"
     | .cmovcc cc _ _ => some s!"cmov_{ccTag cc}_{ws}"
     | .setcc cc _ => some s!"set_{ccTag cc}_{ws}"
     -- `jcc` uses the exact same `CondCode.interp` as `setcc`; map both to `cc_<cond>`.

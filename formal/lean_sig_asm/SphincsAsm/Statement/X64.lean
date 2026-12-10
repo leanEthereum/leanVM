@@ -30,6 +30,10 @@ Statement-only module defining `VerifyCorrect`, `VerifyConfined`, and `Theorems`
 x86-64 `sphincs_verify` assembly over Kraken's `Host`. Imports no proof or `Sym`
 modules. `SphincsAsm.X64` proves `SphincsAsm.X64.theorems_hold : Theorems` under Lean's
 three standard axioms.
+
+Every statement that runs `sphincs_verify` takes the direction flag clear at entry (`_hDf`), as
+the System V ABI requires of a caller: the code copies with `rep movsq`, which moves down when the
+flag is set.
 -/
 
 @[expose] public section
@@ -37,13 +41,6 @@ three standard axioms.
 namespace SphincsAsm.Statement.X64
 
 open NativeRustc NativeRustcX64 LeanVM.Protocol.KeccakHash SphincsAsm.Statement
-
-/-- The bytes rustc's assembly holds at the one-byte label, in leanSPHINCS's program. -/
-abbrev oneByteBytes : List UInt8 :=
-  tableAt NativeRustcX64.oneByteLabel Sphincs.rodata
-
-/-- Byte length of the one-byte constant. -/
-abbrev oneByteSize : Nat := 1
 
 /-- The bytes rustc's assembly holds at the Keccak round-constants label, in the shared functions'
 program. -/
@@ -59,14 +56,11 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (30,160 bytes). -/
-abbrev sphincsStackSize : Nat := 30160
+/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (17,152 bytes). -/
+abbrev sphincsStackSize : Nat := 17152
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcX64.roundConstantsLabel).toBitVec
-
-/-- Address of the one-byte constant in `.rodata`. -/
-abbrev oneByteAddr [Labels] : BitVec 64 := (label NativeRustcX64.oneByteLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -97,9 +91,8 @@ def VerifyCorrect : Prop :=
     (retAddr : Int64)
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (_hDf : initState.df = false)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
-      initState (sphincsStackSize + retAddrSize))
-    (_hOneByte : ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes
       initState (sphincsStackSize + retAddrSize))
     (_hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList
       initState (sphincsStackSize + retAddrSize))
@@ -139,9 +132,8 @@ def VerifyConfined : Prop :=
     (retAddr : Int64)
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (_hDf : initState.df = false)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
-      initState (sphincsStackSize + retAddrSize))
-    (_hOneByte : ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes
       initState (sphincsStackSize + retAddrSize))
     (_hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList
       initState (sphincsStackSize + retAddrSize))
@@ -154,7 +146,6 @@ def VerifyConfined : Prop :=
       (stackBottom initState sphincsStackSize, sphincsStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       (roundConstsAddr, roundConstsSize),
-      (oneByteAddr, oneByteSize),
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -170,7 +161,7 @@ def VerifyConfined : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
 
-/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 30160 = 30176`). -/
+/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 17152 = 17168`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's entry stack span. -/
@@ -197,8 +188,8 @@ def WrapperBoolConfined : Prop :=
     (initState : MachineData) (retAddr : Int64)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (_hDf : initState.df = false)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState)
@@ -206,7 +197,7 @@ def WrapperBoolConfined : Prop :=
     let allowedRegions := [
       (stackBottom initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize),
+      (roundConstsAddr, roundConstsSize),
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -265,8 +256,8 @@ def WrapperCheckedValidConfined : Prop :=
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (_hDf : initState.df = false)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .r8) sigBytes.toList initState)
@@ -274,7 +265,7 @@ def WrapperCheckedValidConfined : Prop :=
     let allowedRegions := [
       (stackBottom initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rdx, msgSize), (reg initState .r8, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize),
+      (roundConstsAddr, roundConstsSize),
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -308,8 +299,8 @@ def WrapperBoolCorrect : Prop :=
     (initState : MachineData) (retAddr : Int64)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (_hDf : initState.df = false)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState)
@@ -366,8 +357,8 @@ def WrapperCheckedValidCorrect : Prop :=
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (_hDf : initState.df = false)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .r8) sigBytes.toList initState)

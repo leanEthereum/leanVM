@@ -27,34 +27,34 @@ theorem isInfixAt_sub {ds P : List Directive} {k : Nat} (h : ds.IsInfixAt P k) (
   rw [← List.append_assoc, List.take_append_drop, ← List.drop_append_of_le_length (by omega), ht,
     List.drop_drop]
 
-theorem b52a_in_code : b52a.IsInfixAt code b52Offset := by
-  have := isInfixAt_sub b52_in_code 0 22 (by decide)
-  simpa [b52a] using this
+theorem b38a_in_code : b38a.IsInfixAt code b38Offset := by
+  have := isInfixAt_sub b38_in_code 0 22 (by decide)
+  simpa [b38a] using this
 
-theorem b52b_in_code : b52b.IsInfixAt code (b52Offset + 22) := by
-  have := isInfixAt_sub b52_in_code 22 2 (by decide)
-  simpa [b52b] using this
+theorem b38b_in_code : b38b.IsInfixAt code (b38Offset + 22) := by
+  have := isInfixAt_sub b38_in_code 22 2 (by decide)
+  simpa [b38b] using this
 
-theorem b52c_in_code : b52c.IsInfixAt code (b52Offset + 24) := by
-  have := isInfixAt_sub b52_in_code 24 4 (by decide)
-  simpa [b52c] using this
+theorem b38c_in_code : b38c.IsInfixAt code (b38Offset + 24) := by
+  have := isInfixAt_sub b38_in_code 24 3 (by decide)
+  simpa [b38c] using this
 
-theorem b52d_in_code : b52d.IsInfixAt code (b52Offset + 28) := by
-  have := isInfixAt_sub b52_in_code 28 1 (by decide)
-  simpa [b52d] using this
+theorem b38d_in_code : b38d.IsInfixAt code (b38Offset + 27) := by
+  have := isInfixAt_sub b38_in_code 27 1 (by decide)
+  simpa [b38d] using this
 
-theorem b52e_in_code : b52e.IsInfixAt code (b52Offset + 29) := by
-  have := isInfixAt_sub b52_in_code 29 1 (by decide)
-  simpa [b52e] using this
+theorem b38e_in_code : b38e.IsInfixAt code (b38Offset + 28) := by
+  have := isInfixAt_sub b38_in_code 28 1 (by decide)
+  simpa [b38e] using this
 
-theorem b52f_in_code : b52f.IsInfixAt code (b52Offset + 30) := by
-  have := isInfixAt_sub b52_in_code 30 1 (by decide)
-  simpa [b52f] using this
+theorem b38f_in_code : b38f.IsInfixAt code (b38Offset + 29) := by
+  have := isInfixAt_sub b38_in_code 29 1 (by decide)
+  simpa [b38f] using this
 
-theorem b52g_in_code : b52g.IsInfixAt code (b52Offset + 31) := by
-  have := isInfixAt_sub b52_in_code 31 22 (by decide)
+theorem b38g_in_code : b38g.IsInfixAt code (b38Offset + 30) := by
+  have := isInfixAt_sub b38_in_code 30 23 (by decide)
   rw [List.take_of_length_le (by decide)] at this
-  simpa [b52g] using this
+  simpa [b38g] using this
 
 end
 
@@ -63,7 +63,7 @@ variable {r : Run} [Labels]
 
 /-- The ld environment is well formed. -/
 theorem Run.ld_wf (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
-    (ha : a + 18 ≤ 25776) : (Env.ofMachine m [(r.off a, 18)]).WF :=
+    (ha : a + 18 ≤ 14592) : (Env.ofMachine m [(r.off a, 18)]).WF :=
   Env.wf_of ⟨r.frame_mapped hpre hF ha, trivial⟩ (List.pairwise_singleton _ _)
 
 /-- `ldE x` describes a frame state whose `x` points to the frame's byte `a`. -/

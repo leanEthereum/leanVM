@@ -8,7 +8,7 @@ import Mathlib.Tactic.IntervalCases
 # The digest's bit loop, bit by bit
 
 `digest_fields`' leaf `c` is ten bits of `h_msg` from bit `10 c`, most significant first. Turn
-`c` of the loop `b43` (X8 `10 c`, X20 the digest) computes bit `10 c + j` as `t<j>`: the byte
+`c` of the loop `b30` (X8 `10 c`, X21 the digest) computes bit `10 c + j` as `t<j>`: the byte
 `(X8 + j) >> 3` shifted right by `7 - (X8 + j) % 8` (the shift computed from `X8 & 6`, X8 even);
 its bit 0 is the bit (`t_eval`). The leaf assembles the ten bits at fixed places (`comb`,
 `comb_eval`: `bitsVal` of the bits' low bits). So the leaf is `digest_fields`' (`comb_leaf`).
@@ -130,9 +130,9 @@ theorem lsrv_bit_W64 {L : BitVec 64} {x : UInt8} (hL : L = BitVec.ofNat 64 x.toN
   omega
 
 /-- **Bit `10 c + j` of `h_msg`** (the bytes `h` region 0 holds), turn `c` of the loop. -/
-theorem t_eval [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 28) {j : Nat} (hj : j < 10)
+theorem t_eval [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 16) {j : Nat} (hj : j < 10)
     (hx : env.regs .X8 = BitVec.ofNat 64 (10 * c))
-    (hb : ∀ k < 35, env.load 0 k 1 = BitVec.ofNat 64 (h.getD k 0).toNat) :
+    (hb : ∀ k < 20, env.load 0 k 1 = BitVec.ofNat 64 (h.getD k 0).toNat) :
     (T j).eval env &&& 1 =
       BitVec.ofNat 64 ((h.getD ((10 * c + j) / 8) 0).toNat / 2 ^ (7 - (10 * c + j) % 8) % 2) := by
   interval_cases j <;>
@@ -175,9 +175,9 @@ theorem bitsVal_congr {b b' : Nat → BitVec 64} (h : ∀ j < 10, b j = b' j) : 
 
 /-- **Turn `c` of the loop computes leaf `c`** of `digest_fields` of `h`, the bytes region 0
 holds. -/
-theorem comb_leaf [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 28)
+theorem comb_leaf [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 16)
     (hx : env.regs .X8 = BitVec.ofNat 64 (10 * c))
-    (hb : ∀ k < 35, env.load 0 k 1 = BitVec.ofNat 64 (h.getD k 0).toNat) :
+    (hb : ∀ k < 20, env.load 0 k 1 = BitVec.ofNat 64 (h.getD k 0).toNat) :
     (comb t0 t1 t2 t3 t4 t5 t6 t7 t8 t9).eval env =
       BitVec.ofNat 64 ((List.range 10).foldl (fun v j ↦ v <<< 1 ||| digestBit h (10 * c + j)) 0) := by
   rw [comb_eval, ofNat_bitsVal]

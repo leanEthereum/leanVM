@@ -73,7 +73,7 @@ fn main() {
         let lanes = ps.sample_vec(LANE_BITS);
         let output =
             tracing::info_span!("Output claim").in_scope(|| OutputClaim::of_inputs(shape, &inputs, instance, &lanes));
-        // The output is not committed: a claim on it is bound in the transcript, as the VM's shift sumcheck does.
+        // The output is not committed: a claim on it is bound in the transcript, as the VM's table sumcheck does.
         ps.add_scalar(output.value);
         let output_s = t.elapsed().as_secs_f64();
 

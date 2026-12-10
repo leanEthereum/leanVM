@@ -268,8 +268,8 @@ fn hint_writes(h: &Hint) -> Vec<Off> {
 /// reads, which both executors require written (an unwritten read fails in the Lean executor, and
 /// in the Rust one is a read of zero that writes it). A `MUL` back-solves at most one operand, so its
 /// three cells are written. A `DEREF` of mode `Cell` writes its frame cell only if its other side is
-/// written, and a slot's destination is not counted for the same reason. A `JUMP`'s cells are not
-/// counted, conservatively.
+/// written, and a slot's destination is not counted for the same reason. A `JUMP`'s cells and a `KECCAK`'s reads
+/// are not counted, conservatively.
 fn touched(op: &LOp) -> Vec<Off> {
     match *op {
         LOp::Set { o, .. } => vec![o],
@@ -280,6 +280,6 @@ fn touched(op: &LOp) -> Vec<Off> {
         LOp::Deref { o1, .. } => vec![o1],
         LOp::Jump { .. } => Vec::new(),
         LOp::Slot { x, .. } => vec![x],
-        LOp::Keccak { .. } => Vec::new(),
+        LOp::Keccak { c, flags, .. } => (c..c + keccak_written(&flags)).collect(),
     }
 }

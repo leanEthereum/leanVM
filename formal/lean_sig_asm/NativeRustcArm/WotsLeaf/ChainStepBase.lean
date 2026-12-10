@@ -18,24 +18,25 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 
 @[expose] public section
 
-/-- The bytes the step changes: the hasher's 344 bytes, `F + 3128 .. 3552`, the stack below. -/
+/-- The bytes the step changes: the hasher's 344 bytes, `F + 1512 .. 1928`, the stack below. -/
 def ChgS (m0 : MachineData) (p : BitVec 64) : Prop :=
-  InRange (frA m0 + BitVec.ofNat 64 504) 344 p ∨ InRange (frA m0 + BitVec.ofNat 64 3128) 424 p ∨
+  InRange (frA m0 + BitVec.ofNat 64 184) 344 p ∨ InRange (frA m0 + BitVec.ofNat 64 1512) 416 p ∨
     InRange (frA m0 - BitVec.ofNat 64 192) 192 p
 
 /-- The environment's regions of the step's blocks: the frame and the seed. -/
-def regsStep (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 3648), (seedA m0, 18)]
+def regsStep (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2032), (seedA m0, 18)]
 
-/-- What the machine keeps through the step, `mc` the state at `b8`. -/
+/-- What the machine keeps through the step, `mc` the state at `b6`. -/
 structure SG (m0 mc m : MachineData) (j : Nat) : Prop where
   sp : m.regs.SP.toBitVec = frA m0
-  x20 : (m.regs.getXReg .X20).toBitVec = seedA m0
-  x22 : (m.regs.getXReg .X22).toBitVec = frA m0 + BitVec.ofNat 64 704
-  x26 : (m.regs.getXReg .X26).toBitVec = frA m0 + BitVec.ofNat 64 3184
-  x27 : (m.regs.getXReg .X27).toBitVec = BitVec.ofNat 64 136
-  x28 : (m.regs.getXReg .X28).toBitVec = BitVec.ofNat 64 j
-  x29 : (m.regs.getXReg .X29).toBitVec = frA m0 + BitVec.ofNat 64 3552
-  x19 : m.regs.getXReg .X19 = mc.regs.getXReg .X19
+  x21 : (m.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 136
+  x22 : (m.regs.getXReg .X22).toBitVec = frA m0 + BitVec.ofNat 64 384
+  x26 : (m.regs.getXReg .X26).toBitVec = frA m0 + BitVec.ofNat 64 832
+  x27 : (m.regs.getXReg .X27).toBitVec = frA m0 + BitVec.ofNat 64 184
+  x28 : (m.regs.getXReg .X28).toBitVec = frA m0 + BitVec.ofNat 64 1568
+  x29 : (m.regs.getXReg .X29).toBitVec = frA m0 + BitVec.ofNat 64 1936
+  x19 : (m.regs.getXReg .X19).toBitVec = BitVec.ofNat 64 j
+  c136 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 136) (wordB (seedA m0))
   same : SameOutside mc.dmem m.dmem (ChgS m0)
   kept : Kept m0.dmem m.dmem
   keptc : Kept mc.dmem m.dmem
@@ -63,7 +64,7 @@ theorem wfStep {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m
   have hmap := mapped_frame0 hpre
   obtain ⟨-, -, -, -, hp, hnp, -⟩ := hpre
   refine Env.wf_of ⟨⟨fun i hi ↦ hk _ (hmap i hi), ?_⟩, ⟨fun i hi ↦ hk _ (hp i hi), hnp⟩, trivial⟩ ?_
-  · show (frA m0).toNat + 3648 ≤ 2 ^ 64
+  · show (frA m0).toNat + 2032 ≤ 2 ^ 64
     omega
   · simp only [Env.ofMachine_regions, regsStep, List.pairwise_cons, List.mem_cons, List.not_mem_nil,
       or_false, forall_eq, List.Pairwise.nil, and_true]
@@ -76,8 +77,8 @@ theorem wfStep {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m
 omit [Labels] in
 theorem chgS_sub {m0 : MachineData} (g : Geo m0) {p : BitVec 64} (h : ChgS m0 p) : ChgW m0 p := by
   rcases h with h | h | h
-  · exact chg_sub g (o := 504) (n := 344) (by omega) h
-  · exact chg_sub g (o := 3128) (n := 424) (by omega) h
+  · exact chg_sub g (o := 184) (n := 344) (by omega) h
+  · exact chg_sub g (o := 1512) (n := 416) (by omega) h
   · exact chg_below g (k := 192) (by omega) h
 
 omit [Labels] in
@@ -99,13 +100,16 @@ theorem byteOf_ofNat_zero (l : Nat) : byteOf (BitVec.ofNat 64 l) 0 = l.toUInt8 :
   rw [Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
 
 omit [Labels] in
-/-- Masking with `0xffff` keeps the low two bytes. -/
-theorem byteOf_mask16 (x : BitVec 64) {t : Nat} (ht : t < 2) :
-    byteOf (BinOp.apply .and .W64 x (BitVec.ofNat 64 65535)) t = byteOf x t := by
-  apply byteOf_eq_of_getLsbD
-  intro j hj
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.getLsbD_and]
-  interval_cases t <;> interval_cases j <;> simp
+/-- The low two bytes of a value have its low two bytes. -/
+theorem byteOf_bytes02 (x : BitVec 64) {t : Nat} (ht : t < 2) :
+    byteOf (UnOp.apply (.bytes 0 2) .W64 x) t = byteOf x t := by
+  have hx := x.isLt
+  simp only [UnOp.apply, byteOf_mod, Sym.bytesOf, BitVec.toNat_ofNat]
+  interval_cases t
+  · simp
+  · simp
+    congr 1
+    omega
 
 omit [Labels] in
 theorem same_trans {d d' d'' : DataMem} {P Q : BitVec 64 → Prop} (h1 : SameOutside d d' P)
@@ -115,8 +119,8 @@ theorem same_trans {d d' d'' : DataMem} {P Q : BitVec 64 → Prop} (h1 : SameOut
 omit [Labels] in
 /-- **Bytes of the frame kept** outside `ChgS`. -/
 theorem keepS {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt8}
-    (g : Geo m0) (hcl : c + bs.length ≤ 3648)
-    (hd1 : c + bs.length ≤ 504 ∨ 848 ≤ c) (hd2 : c + bs.length ≤ 3128 ∨ 3552 ≤ c)
+    (g : Geo m0) (hcl : c + bs.length ≤ 2032)
+    (hd1 : c + bs.length ≤ 184 ∨ 528 ≤ c) (hd2 : c + bs.length ≤ 1512 ∨ 1928 ≤ c)
     (hs : SameOutside d d' (ChgS m0)) (h : BytesAt d (frA m0 + BitVec.ofNat 64 c) bs) :
     BytesAt d' (frA m0 + BitVec.ofNat 64 c) bs := by
   have hf := frA_toNat g
@@ -136,7 +140,7 @@ theorem keepS {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt8}
 omit [Labels] in
 /-- **Bytes of the frame kept** outside one range of it. -/
 theorem keepF {d d' : DataMem} {F : BitVec 64} {o n c : Nat} {bs : List UInt8}
-    (hF : F.toNat + 3648 ≤ 2 ^ 64) (hon : o + n ≤ 3648) (hcl : c + bs.length ≤ 3648)
+    (hF : F.toNat + 2032 ≤ 2 ^ 64) (hon : o + n ≤ 2032) (hcl : c + bs.length ≤ 2032)
     (hdisj : c + bs.length ≤ o ∨ o + n ≤ c)
     (hs : SameOutside d d' (InRange (F + BitVec.ofNat 64 o) n))
     (h : BytesAt d (F + BitVec.ofNat 64 c) bs) : BytesAt d' (F + BitVec.ofNat 64 c) bs := by

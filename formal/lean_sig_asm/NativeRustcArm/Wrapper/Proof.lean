@@ -11,14 +11,14 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Exec`
 `NativeRustcArm.SphincsVerifier.verify_confined` via `Eventually.frame_restrict`:
 
 - `verify_bool_confined`: `sphincs_verify_bool` forwards `(pk, msg, sig)` to `sphincs_verify`
-  and returns `1` iff `Sphincs.verifyWithKeccak` accepts the decoded inputs, confined to its
-  `30,032`-byte stack plus inputs and `.rodata`.
+  and returns `1` iff `Sphincs.verifyWithKeccak` accepts the input bytes, confined to its
+  `17,232`-byte stack plus inputs and `.rodata`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `sphincs_verify_checked` returns the exact error code (`2..7`) in `X0` with zero data-memory
   accesses (empty confined memory) and full ABI register preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `sphincs_verify_checked`
   calls `sphincs_verify` and returns `0` iff `Sphincs.verifyWithKeccak` accepts else `1`, confined
-  to its `30,032`-byte stack plus inputs and `.rodata`.
+  to its `17,232`-byte stack plus inputs and `.rodata`.
 -/
 
 namespace NativeRustcArm.Wrapper
@@ -28,7 +28,7 @@ open Native.SphincsVerifier
 
 @[expose] public section
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 30016 = 30032`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 17216 = 17232`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's `wrapperStackSize`-byte
@@ -161,7 +161,6 @@ private theorem verify_confined_framed [NativeRustcArm.Host]
     (m1 : MachineData)
     (hStackOk : StackOk m1 sphincsStackSize)
     (hRoundConsts : ReadOnlyBuf m1.dmem roundConstsAddr roundConstsBytes m1 sphincsStackSize)
-    (hOneByte : ReadOnlyBuf m1.dmem oneByteAddr oneByteBytes m1 sphincsStackSize)
     (hFrame : ReadOnlyBuf m1.dmem frameCtxAddr frameCtxBytes m1 sphincsStackSize)
     (hPkBuf : ReadOnlyBuf m1.dmem m1.regs.X0.toBitVec pkBytes.toList m1 sphincsStackSize)
     (hMsgBuf : ReadOnlyBuf m1.dmem m1.regs.X1.toBitVec msgBytes.toList m1 sphincsStackSize)
@@ -169,14 +168,13 @@ private theorem verify_confined_framed [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦
         st.pc = returnAddrOf m1 ∧
-        st.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
-          (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
+        st.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
       ⟨m1, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
   have ⟨_, hev⟩ := verify_confined hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-    pkBytes msgBytes sigBytes m1 hStackOk hRoundConsts hOneByte hFrame hPkBuf hMsgBuf hSigBuf
+    pkBytes msgBytes sigBytes m1 hStackOk hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hregs, hsp, _⟩⟩
   refine ⟨hpc, hx0, ?_, ⟨hregs, hsp, ?_⟩⟩
@@ -336,7 +334,6 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     (initState : MachineData)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (hFrame : WrapperReadOnlyBuf initState.dmem frameCtxAddr frameCtxBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
@@ -346,14 +343,13 @@ theorem verify_bool_confined [NativeRustcArm.Host]
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
       (roundConstsAddr, roundConstsSize),
-      (oneByteAddr, oneByteSize), (frameCtxAddr, frameCtxSize)]
+      (frameCtxAddr, frameCtxSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
-          (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -365,13 +361,12 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
     (initState.regs.X2.toBitVec, sigSize),
     (roundConstsAddr, roundConstsSize),
-    (oneByteAddr, oneByteSize), (frameCtxAddr, frameCtxSize)]
+    (frameCtxAddr, frameCtxSize)]
   let m0 : MachineData := { initState with dmem := restrictMemory initState.dmem allowedRegions }
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hStack0 : StackOk m0 wrapperStackSize :=
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (List.mem_cons_self)⟩
   have hRC0 := hRoundConsts.restrict (areas := allowedRegions) (by change (roundConstsAddr, roundConstsSize) ∈ allowedRegions; simp [allowedRegions])
-  have hOB0 := hOneByte.restrict (areas := allowedRegions) (by simp [allowedRegions, oneByteBytes_length])
   have hFR0 := hFrame.restrict (areas := allowedRegions) (by simp [allowedRegions, frameCtxBytes_length])
   have hPk0 := hPkBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, pkBytes.length_toList])
   have hMsg0 := hMsgBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, msgBytes.length_toList])
@@ -466,7 +461,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     refine ⟨bytesAt_of_sameOutside hro.1 hro.2.1 hnw16 hap16 h01same, hro.2.1, ?_⟩
     simpa [stackBottomAddr, stackBelow, hm1sp] using hapC
   have hCall := verify_confined_framed hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-    pkBytes msgBytes sigBytes m1 hStack1 (mkRO hRC0) (mkRO hOB0) (mkRO hFR0)
+    pkBytes msgBytes sigBytes m1 hStack1 (mkRO hRC0) (mkRO hFR0)
     (by rw [hm1x0]; exact mkRO hPk0) (by rw [hm1x1]; exact mkRO hMsg0) (by rw [hm1x2]; exact mkRO hSig0)
   rw [← hpc1_call] at hCall
   refine Eventually.bind hCall fun st2 ⟨hpc2, hx02, h12same, ⟨h12regs, h12sp, h12kept⟩⟩ => ?_
@@ -511,8 +506,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases Native.SphincsVerifier.verifyFieldsWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
-      (decodeSig sigBytes.toList) <;> decide +kernel
+  cases _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 private structure ArgsKept (m0 m : MachineData) : Prop where
   x0 : m.regs.X0 = m0.regs.X0
@@ -732,7 +726,7 @@ theorem verify_checked_invalid [NativeRustcArm.Host]
                   split at hErr
                   · next h9 =>
                     cases hErr
-                    have hne : (s8.data.regs.X5.toBitVec == 9930#64) = false := beq_false_of_ne (by rw [ha8.x5]; exact h9)
+                    have hne : (s8.data.regs.X5.toBitVec == 5646#64) = false := beq_false_of_ne (by rw [ha8.x5]; exact h9)
                     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, hne, Bool.not_false, ↓reduceIte] at hp9
                     exact stepErrRet hpChk Checked.b15_in_code (by simp [Checked.b15]) chk_b15 (by decide +kernel)
                       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -761,7 +755,6 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (hFrame : WrapperReadOnlyBuf initState.dmem frameCtxAddr frameCtxBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
@@ -771,14 +764,13 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X2.toBitVec, msgSize),
       (initState.regs.X4.toBitVec, sigSize),
       (roundConstsAddr, roundConstsSize),
-      (oneByteAddr, oneByteSize), (frameCtxAddr, frameCtxSize)]
+      (frameCtxAddr, frameCtxSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
-          (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -790,13 +782,12 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     (initState.regs.X0.toBitVec, pkSize), (initState.regs.X2.toBitVec, msgSize),
     (initState.regs.X4.toBitVec, sigSize),
     (roundConstsAddr, roundConstsSize),
-    (oneByteAddr, oneByteSize), (frameCtxAddr, frameCtxSize)]
+    (frameCtxAddr, frameCtxSize)]
   let m0 : MachineData := { initState with dmem := restrictMemory initState.dmem allowedRegions }
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hStack0 : StackOk m0 wrapperStackSize :=
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (List.mem_cons_self)⟩
   have hRC0 := hRoundConsts.restrict (areas := allowedRegions) (by change (roundConstsAddr, roundConstsSize) ∈ allowedRegions; simp [allowedRegions])
-  have hOB0 := hOneByte.restrict (areas := allowedRegions) (by simp [allowedRegions, oneByteBytes_length])
   have hFR0 := hFrame.restrict (areas := allowedRegions) (by simp [allowedRegions, frameCtxBytes_length])
   have hPk0 := hPkBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, pkBytes.length_toList])
   have hMsg0 := hMsgBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, msgBytes.length_toList])
@@ -805,7 +796,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   split_ifs at hValid with h1 h2 h3 h4 h5 h6 h7 h8 h9
   have hpkLen : initState.regs.X1.toBitVec = 36#64 := Classical.not_not.mp h3
   have hmsgLen : initState.regs.X3.toBitVec = 36#64 := Classical.not_not.mp h6
-  have hsigLen : initState.regs.X5.toBitVec = 9930#64 := Classical.not_not.mp h9
+  have hsigLen : initState.regs.X5.toBitVec = 5646#64 := Classical.not_not.mp h9
   have hEntry : Labels.label Checked.entryLabel = NativeRustcArm.Host.addrOf (kChk + Checked.b0Offset) := by
     simpa [Checked.entryOffset, Checked.b0Offset] using hpChk.label Checked.entry_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, rfl, fun _ h => h⟩
@@ -827,7 +818,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   refine stepRegBlock hpChk Checked.b7_in_code (by simp [Checked.b7]) chk_b7 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hp7 hd7 hs7 ha7 fun s8 hd8 hs8 ha8 hp8 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, show (s7.data.regs.X4.toBitVec == 0#64) = false from beq_false_of_ne (by rw [ha7.x4]; exact h8), Bool.false_eq_true, ↓reduceIte] at hp8
   refine stepRegBlock hpChk Checked.b8_in_code (by simp [Checked.b8]) chk_b8 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hp8 hd8 hs8 ha8 fun s9 hd9 hs9 ha9 hp9 => ?_
-  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, show s8.data.regs.X5.toBitVec = 9930#64 by rw [ha8.x5]; exact hsigLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp9
+  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, show s8.data.regs.X5.toBitVec = 5646#64 by rw [ha8.x5]; exact hsigLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp9
   -- Now at b9: prologue + arg shuffle + bl sphincs_verify
   have hal0 : m0.regs.SP.toBitVec.toNat % 16 = 0 := hStack0.1
   have hsp0 : wrapperStackSize ≤ m0.regs.SP.toBitVec.toNat := hStack0.2.1
@@ -916,7 +907,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     refine ⟨bytesAt_of_sameOutside hro.1 hro.2.1 hnw16 hap16 h01same, hro.2.1, ?_⟩
     simpa [stackBottomAddr, stackBelow, hm1sp] using hapC
   have hCall := verify_confined_framed hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-    pkBytes msgBytes sigBytes m1 hStack1 (mkRO hRC0) (mkRO hOB0) (mkRO hFR0)
+    pkBytes msgBytes sigBytes m1 hStack1 (mkRO hRC0) (mkRO hFR0)
     (by rw [hm1x0]; exact mkRO hPk0) (by rw [hm1x1]; exact mkRO hMsg0) (by rw [hm1x2]; exact mkRO hSig0)
   rw [← hpc1_call] at hCall
   refine Eventually.bind hCall fun st2 ⟨hpc2, hx02, h12same, ⟨h12regs, h12sp, h12kept⟩⟩ => ?_
@@ -954,8 +945,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases Native.SphincsVerifier.verifyFieldsWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
-      (decodeSig sigBytes.toList) <;> decide +kernel
+  cases _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 end
 
