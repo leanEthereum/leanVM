@@ -93,7 +93,8 @@ def checkBytes (elfBytes : ByteArray) (wrappers : WrapperMode)
   let lay ← checkLinkedElfX64 spec elfBytes entryHints
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
   -- The entry points: `sphincs_verify` and the selected wrappers, which follow the core functions.
-  for (name, copies) in x64DuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf do
+  for (name, copies) in x64DuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf
+      spec.codeFns do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (lay.instrSizes.map fun szs => szs.foldl (· + ·) 0)
   let mut callerLines : List String := []
