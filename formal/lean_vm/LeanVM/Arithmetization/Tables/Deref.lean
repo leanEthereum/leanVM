@@ -152,7 +152,7 @@ from its registers the machine executes the instruction it names in that mode,
 it (`flags_eq`), and nothing outside the row fixes it. -/
 def DerefRefines {κ : ℕ} (mem : MemoryImage κ) (r : DerefRow K) (next : Registers K) : Prop :=
   ∃ mode, DerefBindings mem r mode ∧
-    execute mem ⟨r.pc, r.fp⟩ (.deref r.o1 r.o2 r.o3 mode) = some next
+    execute mem noHint ⟨r.pc, r.fp⟩ (.deref r.o1 r.o2 r.o3 mode) = some next
 
 /-- `DerefRefines`, expanded with the same mode: the bindings, the target cell `p·o₂` holds the
 source the mode selects, and the successor is the fall-through `(g·pc, fp)`. -/
@@ -282,7 +282,7 @@ noncomputable def derefRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp o1 o2 o3 :
 /-- A valid execution of `DEREF o₁ o₂ o₃ mode` is represented by `derefRowOf`, with any counts:
 the honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem derefRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K} {mode : DerefMode}
-    {next : Registers K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
+    {next : Registers K} (hexec : execute mem noHint ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
     (r1 r2 r3 rbc : K) :
     DerefRefines mem (derefRowOf mem pc fp o1 o2 o3 mode r1 r2 r3 rbc) next := by
   have h := hexec
@@ -299,7 +299,7 @@ theorem derefRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K
 /-- Every valid `DEREF` execution has a satisfying row, from the execution alone: the
 constraints of `main` hold of `derefRowOf` in the row environment over the data. -/
 theorem deref_exec_complete {data : ProverData K} {pc fp o1 o2 o3 : K} {mode : DerefMode}
-    {next : Registers K} (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
+    {next : Registers K} (hexec : execute (imageOf data).2 noHint ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
     (r1 r2 r3 rbc : K) :
     ConstraintsHold.Completeness (rowEnv data)
       ((derefTable.main

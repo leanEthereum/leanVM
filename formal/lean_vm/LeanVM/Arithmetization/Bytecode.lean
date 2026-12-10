@@ -101,11 +101,10 @@ def oneOf? (n k : ℕ) : Option (Option (Fin 8)) :=
 most one bit set. -/
 def flagBitsOf? (w : K) : Option KeccakFlagBits := do
   let n := w.lane.toNat
-  let shift ← oneOf? n 12
-  let sw ← oneOf? n 21
-  pure ⟨wordBit n 0, wordBit n 1, wordBit n 2, wordBit n 3, wordBit n 4, wordBit n 5 || wordBit n 6,
-    wordBit n 7, wordBit n 8, wordBit n 9, wordBit n 10, wordBit n 11, shift, wordBit n 20, sw,
-    wordBit n 29⟩
+  let shift ← oneOf? n 11
+  let sw ← oneOf? n 20
+  pure ⟨wordBit n 0, wordBit n 1, wordBit n 2, wordBit n 3, wordBit n 4, wordBit n 5, wordBit n 6,
+    wordBit n 7, wordBit n 8, wordBit n 9, wordBit n 10, shift, wordBit n 19, sw, wordBit n 28⟩
 
 /-- The `KECCAK` flags whose word `w` is, if any (`keccakFlagWord`): the flags its bits name, if
 they are a valid combination whose word is `w`. -/
@@ -227,15 +226,15 @@ private theorem oneOf?_oneNat (o : Option (Fin 8)) {n k : ℕ} (h : n / 2 ^ k % 
 /-- The number a combination's flag word is (`keccakFlagWord`). -/
 def flagNat (f : KeccakFlagBits) : ℕ :=
   2 ^ 0 * bitNat f.odd + 2 ^ 1 * bitNat f.w0 + 2 ^ 2 * bitNat f.w1 + 2 ^ 3 * bitNat f.trunc +
-    2 ^ 4 * bitNat f.more + 2 ^ 5 * bitNat (f.cont && !f.odd) + 2 ^ 6 * bitNat (f.cont && f.odd) +
-    2 ^ 7 * bitNat f.kp + 2 ^ 8 * bitNat f.start + 2 ^ 9 * bitNat f.chain +
-    2 ^ 10 * bitNat f.nodeL + 2 ^ 11 * bitNat f.nodeR + 2 ^ 12 * oneNat f.shift +
-    2 ^ 20 * bitNat f.dig + 2 ^ 21 * oneNat f.sw + 2 ^ 29 * bitNat f.enc
+    2 ^ 4 * bitNat f.st + 2 ^ 5 * bitNat f.outOdd + 2 ^ 6 * bitNat f.kp +
+    2 ^ 7 * bitNat f.start + 2 ^ 8 * bitNat f.chain + 2 ^ 9 * bitNat f.nodeL +
+    2 ^ 10 * bitNat f.nodeR + 2 ^ 11 * oneNat f.shift + 2 ^ 19 * bitNat f.dig +
+    2 ^ 20 * oneNat f.sw + 2 ^ 28 * bitNat f.enc
 
 theorem keccakFlagWord_toNat (f : KeccakFlags) : (keccakFlagWord f).lane.toNat = flagNat f.toKeccakFlagBits := by
-  obtain ⟨⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩, -⟩ := f
+  obtain ⟨⟨odd, w0, w1, trunc, st, outOdd, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩, -⟩ := f
   have := bitNat_le odd; have := bitNat_le w0; have := bitNat_le w1; have := bitNat_le trunc
-  have := bitNat_le more; have := bitNat_le (cont && !odd); have := bitNat_le (cont && odd)
+  have := bitNat_le st; have := bitNat_le outOdd
   have := bitNat_le kp; have := bitNat_le start; have := bitNat_le chain; have := bitNat_le nodeL
   have := bitNat_le nodeR; have := bitNat_le dig; have := bitNat_le enc
   have h1 := oneNat_lt shift; have h2 := oneNat_lt sw
@@ -248,10 +247,10 @@ theorem keccakFlagWord_toNat (f : KeccakFlags) : (keccakFlagWord f).lane.toNat =
 /-- **A combination's word names its bits.** -/
 theorem flagBitsOf?_word (f : KeccakFlags) : flagBitsOf? (keccakFlagWord f) = some f.toKeccakFlagBits := by
   have hn := keccakFlagWord_toNat f
-  obtain ⟨⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩, hv⟩ := f
+  obtain ⟨⟨odd, w0, w1, trunc, st, outOdd, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩, hv⟩ := f
   simp only [flagNat] at hn
   have := bitNat_le odd; have := bitNat_le w0; have := bitNat_le w1; have := bitNat_le trunc
-  have := bitNat_le more; have := bitNat_le (cont && !odd); have := bitNat_le (cont && odd)
+  have := bitNat_le st; have := bitNat_le outOdd
   have := bitNat_le kp; have := bitNat_le start; have := bitNat_le chain; have := bitNat_le nodeL
   have := bitNat_le nodeR; have := oneNat_lt shift; have := bitNat_le dig; have := oneNat_lt sw
   have := bitNat_le enc
@@ -260,39 +259,36 @@ theorem flagBitsOf?_word (f : KeccakFlags) : flagBitsOf? (keccakFlagWord f) = so
   simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq]
   rw [wordBit_of (b := odd) (by omega), wordBit_of (b := w0) (by omega),
     wordBit_of (b := w1) (by omega), wordBit_of (b := trunc) (by omega),
-    wordBit_of (b := more) (by omega), wordBit_of (b := cont && !odd) (by omega),
-    wordBit_of (b := cont && odd) (by omega), wordBit_of (b := kp) (by omega),
+    wordBit_of (b := st) (by omega), wordBit_of (b := outOdd) (by omega),
+    wordBit_of (b := kp) (by omega),
     wordBit_of (b := start) (by omega), wordBit_of (b := chain) (by omega),
     wordBit_of (b := nodeL) (by omega), wordBit_of (b := nodeR) (by omega),
     wordBit_of (b := dig) (by omega), wordBit_of (b := enc) (by omega)]
-  cases cont <;> cases odd <;> rfl
 
 /-- Bit `k` of a combination's flag word (`keccakFlagWord`): `0` `odd`, `1` `w0`, `2` `w1`, `3`
-`trunc`, `4` `more`, `5` `cont` in the even layout, `6` in the odd one, `7` `kp`, `8` `start`, `9`
-`chain`, `10` `nodeL`, `11` `nodeR`, `12 + s` the shift `s`, `20` `dig`, `21 + c` the stream write
-at `c`, `29` `enc`. -/
+`trunc`, `4` `st`, `5` `outOdd`, `6` `kp`, `7` `start`, `8` `chain`, `9` `nodeL`, `10` `nodeR`,
+`11 + s` the shift `s`, `19` `dig`, `20 + c` the stream write at `c`, `28` `enc`. -/
 def keccakFlagBit (f : KeccakFlagBits) : ℕ → Bool
   | 0 => f.odd
   | 1 => f.w0
   | 2 => f.w1
   | 3 => f.trunc
-  | 4 => f.more
-  | 5 => f.cont && !f.odd
-  | 6 => f.cont && f.odd
-  | 7 => f.kp
-  | 8 => f.start
-  | 9 => f.chain
-  | 10 => f.nodeL
-  | 11 => f.nodeR
-  | 20 => f.dig
-  | 29 => f.enc
-  | k => if 12 ≤ k ∧ k < 20 then f.shift.any (·.val = k - 12)
-    else if 21 ≤ k ∧ k < 29 then f.sw.any (·.val = k - 21) else false
+  | 4 => f.st
+  | 5 => f.outOdd
+  | 6 => f.kp
+  | 7 => f.start
+  | 8 => f.chain
+  | 9 => f.nodeL
+  | 10 => f.nodeR
+  | 19 => f.dig
+  | 28 => f.enc
+  | k => if 11 ≤ k ∧ k < 19 then f.shift.any (·.val = k - 11)
+    else if 20 ≤ k ∧ k < 28 then f.sw.any (·.val = k - 20) else false
 
-/-- A combination's flag word's thirty bits, bit `k` at `k`. -/
+/-- A combination's flag word's twenty-nine bits, bit `k` at `k`. -/
 def flagBitList (f : KeccakFlagBits) : List Bool :=
-  [f.odd, f.w0, f.w1, f.trunc, f.more, f.cont && !f.odd, f.cont && f.odd, f.kp, f.start, f.chain,
-    f.nodeL, f.nodeR] ++ (List.range 8).map (fun j ↦ f.shift.any (·.val = j)) ++ [f.dig] ++
+  [f.odd, f.w0, f.w1, f.trunc, f.st, f.outOdd, f.kp, f.start, f.chain, f.nodeL, f.nodeR] ++
+    (List.range 8).map (fun j ↦ f.shift.any (·.val = j)) ++ [f.dig] ++
     (List.range 8).map (fun j ↦ f.sw.any (·.val = j)) ++ [f.enc]
 
 /-- The number of a list of bits, the first the lowest. -/
@@ -334,7 +330,7 @@ theorem flagNat_eq (f : KeccakFlagBits) : flagNat f = bitsNat (flagBitList f) :=
   ring
 
 /-- **The bits of a combination's flag word** are its flags. -/
-theorem wordBit_keccakFlagWord (f : KeccakFlags) {k : ℕ} (hk : k < 30) :
+theorem wordBit_keccakFlagWord (f : KeccakFlags) {k : ℕ} (hk : k < 29) :
     wordBit (keccakFlagWord f).lane.toNat k = keccakFlagBit f.toKeccakFlagBits k := by
   have e : ∀ b : Bool, decide (b.toNat = 1) = b := by decide
   rw [keccakFlagWord_toNat, flagNat_eq, wordBit, bitsNat_div, e]
@@ -362,7 +358,7 @@ theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
 /-- Every instruction's entry decodes to it. -/
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
-  | keccak om orun ob8 otok oout imm flags =>
+  | keccak om orun ob8 ocap oout imm flags =>
     simp [decode, busEntry, opcode?_code, vec6_self, keccakFlags?_word]
   | _ => simp [decode, busEntry, opcode?_code, derefMode?_flags, ofLimbs_limb, Spare5]
 

@@ -67,10 +67,10 @@ example : prog.fetch 0 = none := prog.fetch_zero
 def msg : Vector K 6 :=
   #v[1, g, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5]
 
-/-- A fresh block in the even layout, writing both output cells and a token. -/
-def flagsA : KeccakFlags := KeccakFlags.ofBits { w0 := true, w1 := true, more := true }
+/-- A fresh block in the even layout, writing both output cells. -/
+def flagsA : KeccakFlags := KeccakFlags.ofBits { w0 := true, w1 := true }
 
-/-- A `KECCAK` with fixed run, byte, token and output cells. -/
+/-- A `KECCAK` with fixed run, byte, capacity and output cells. -/
 def kc (om : Vector K 6) (flags : KeccakFlags) : LeanIsaInstruction :=
   .keccak om (addressOfIndex 6) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) 0 flags
 
@@ -78,12 +78,16 @@ def kc (om : Vector K 6) (flags : KeccakFlags) : LeanIsaInstruction :=
 #guard kc msg flagsA = kc msg flagsA
 #guard kc msg flagsA ≠ kc (msg.set 5 (addressOfIndex 7)) flagsA
 #guard flagsA.toKeccakFlagBits ≠ {}
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true, w1 := true, more := true, cont := true })
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, more := true })
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true, w1 := true, trunc := true, more := true })
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true, w1 := true })
+#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true })
+#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true, w1 := true, trunc := true })
+#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true })
+#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { st := true })
+#guard kc msg flagsA ≠
+  kc msg (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, chain := true })
 #guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 6) (addressOfIndex 8)
   (addressOfIndex 9) (addressOfIndex 13) 1 flagsA
+#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 6) (addressOfIndex 8)
+  (addressOfIndex 10) (addressOfIndex 13) 0 flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) .pc ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 2) .fp
 #guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3)) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4))

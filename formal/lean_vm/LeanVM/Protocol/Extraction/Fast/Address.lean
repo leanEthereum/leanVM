@@ -187,47 +187,49 @@ theorem gLogTable_eq {κ : ℕ} (hκ : κ < 64) (a : K) :
 
 /-- `stepIn`, with tables. -/
 @[expose] def stepTable (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (r : Registers K) : Option (Registers K) :=
+    (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (r : Registers K) :
+    Option (Registers K) :=
   (gLogTable codeT prog.logSize r.pc).map prog.instructions >>=
-    executeWith (fun a ↦ (gLogTable memT κ a).map L) r
+    executeWith (fun a ↦ (gLogTable memT κ a).map L) free r
 
 /-- `haltLoop`, with tables. -/
 @[expose] def haltLoopTable (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) : ℕ → ℕ → Registers K → Option ℕ
+    (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) : ℕ → ℕ → Registers K → Option ℕ
   | 0, n, r => if r = Registers.final prog then some n else none
   | fuel + 1, n, r =>
     if r = Registers.final prog then some n
     else
-      match stepTable memT codeT prog L r with
+      match stepTable memT codeT prog L free r with
       | none => none
-      | some r' => haltLoopTable memT codeT prog L fuel (n + 1) r'
+      | some r' => haltLoopTable memT codeT prog L free fuel (n + 1) r'
 
 /-- `candidateExecutionIn`, with tables. -/
 @[expose] def candidateExecutionTable (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram)
     (input : PublicInput) (layout : Verifier.Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
     Option (Execution prog) :=
-  ((haltLoopTable memT codeT prog (memoryImage layout q) (stepCap layout) 0
-      Registers.initial).map fun n ↦
-        ⟨layout.logMemory, memoryImage layout q, n, keccakRowsOf layout q⟩).filter
+  ((haltLoopTable memT codeT prog (memoryImage layout q) (freeAt (keccakFreeOf layout q))
+      (stepCap layout) 0 Registers.initial).map fun n ↦
+        ⟨layout.logMemory, memoryImage layout q, n, keccakFreeOf layout q⟩).filter
     (boundaryOK input)
 
-theorem stepTable_eq {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) (r :
-    Registers K) :
-    stepTable (powTable κ) (powTable prog.logSize) prog L r =
-      stepIn (powIndex κ) (powIndex prog.logSize) prog L r := by
+theorem stepTable_eq {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
+    (free : Registers K → Vector UInt8 18) (r : Registers K) :
+    stepTable (powTable κ) (powTable prog.logSize) prog L free r =
+      stepIn (powIndex κ) (powIndex prog.logSize) prog L free r := by
   simp only [stepTable, stepIn, gLogTable_eq hκ, gLogTable_eq (logSize_lt prog)]
 
-theorem haltLoopTable_eq {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    ∀ fuel n r, haltLoopTable (powTable κ) (powTable prog.logSize) prog L fuel n r =
-      haltLoop (powIndex κ) (powIndex prog.logSize) prog L fuel n r
+theorem haltLoopTable_eq {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
+    (free : Registers K → Vector UInt8 18) :
+    ∀ fuel n r, haltLoopTable (powTable κ) (powTable prog.logSize) prog L free fuel n r =
+      haltLoop (powIndex κ) (powIndex prog.logSize) prog L free fuel n r
   | 0, n, r => rfl
   | fuel + 1, n, r => by
     rw [haltLoopTable, haltLoop, stepTable_eq hκ]
     split
     · rfl
-    · cases stepIn (powIndex κ) (powIndex prog.logSize) prog L r with
+    · cases stepIn (powIndex κ) (powIndex prog.logSize) prog L free r with
       | none => rfl
-      | some r' => exact haltLoopTable_eq hκ L fuel (n + 1) r'
+      | some r' => exact haltLoopTable_eq hκ L free fuel (n + 1) r'
 
 /-- **The halting search with the tables is the statement's**, on at most `2^63` words. -/
 theorem candidateExecutionTable_eq {prog : LeanIsaProgram} {input : PublicInput} {layout :

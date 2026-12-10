@@ -37,34 +37,26 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 159]
-
-/-- The tables' columns the prover sends: all but `KECCAK`'s `idx`. -/
-def tableReadsL : List ℕ := [13, 13, 7, 14, 14, 158]
+def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 144]
 
 /-- The tables' push counts. -/
-def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 15]
+def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 28]
 
 theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
-
-/-- Each table's reads, one per sent column. -/
-theorem tableReads_eq : (tables.map fun t ↦ (List.range t.width).flatMap (skRead t)) =
-    tableReadsL.map fun n ↦ List.replicate n Op.read := by
-  decide +kernel
 
 theorem pushCountsL_eq : tables.map (fun t ↦ t.flushes.push.length) = pushCountsL := by
   decide +kernel
 
 /-- The skeleton of the first `k` tables' reads. -/
-def skTablesL (k : ℕ) : List Op := (tableReadsL.take k).flatMap fun n ↦ List.replicate n .read
+def skTablesL (k : ℕ) : List Op := (tableWidthsL.take k).flatMap fun w ↦ List.replicate w .read
 
 theorem skTables_take (k : ℕ) : skTables (tables.take k) = skTablesL k := by
-  show ((tables.take k).map _).flatten = ((tableReadsL.take k).map _).flatten
-  rw [List.map_take, tableReads_eq, List.map_take]
+  unfold skTables skTablesL
+  rw [← tableWidthsL_eq, ← List.map_take, List.flatMap_map]
 
 /-- The table phase's skeleton. -/
 def skTablePhaseL (heights : List ℕ) : List Op :=
-  skGrind (grindingBits (11 + nTrees - 1)) ++ [.sample] ++
+  skGrind (grindingBits (2 + nTrees - 1)) ++ [.sample] ++
     (skSum 4 (List.replicate (heights.foldl max 0) false) ++ skTablesL (min heights.length 6))
 
 theorem skTablePhase_eq (heights : List ℕ) : skTablePhase heights = skTablePhaseL heights := by

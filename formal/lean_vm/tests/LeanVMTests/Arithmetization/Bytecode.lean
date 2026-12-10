@@ -11,7 +11,7 @@ One instruction per constructor, `DEREF` in each of its three modes, laid out by
 back by `decode` under compiled evaluation. The slot positions are
 pinned against the table of specification §8.1 (`08-end-to-end-protocol.tex`):
 `SET_CONSTANT`'s `k₁` at slot 6, slot 7 spare, `KECCAK`'s ten offsets at slots 4 to 13
-(`o_{m₀..m₅}, o_run, o_b8, o_tok, o_out`), its flag word at slot 14 and its immediate at slot 15.
+(`o_{m₀..m₅}, o_run, o_b8, o_cap, o_out`), its flag word at slot 14 and its immediate at slot 15.
 The flag pairs, the flag word's bits and the opcode words are pinned against the specification's
 tables.
 The mutations at the end reject the flag pair `(1, 1)`, a non-Boolean flag, a `KECCAK` flag word
@@ -42,15 +42,16 @@ def keccakI : LeanIsaInstruction :=
   .keccak #v[addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7,
       addressOfIndex 9, addressOfIndex 10] (addressOfIndex 8) (addressOfIndex 12)
     (addressOfIndex 13) (addressOfIndex 17) (K.ofBits 5)
-    (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, trunc := true, cont := true })
+    (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, trunc := true, chain := true })
 
 /-- Flag combinations, one per input source and output mode. -/
 def sampleFlags : List KeccakFlags :=
-  [{}, KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, trunc := true, cont := true },
+  [{}, KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, trunc := true, chain := true },
     KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, sw := some 3 },
-    KeccakFlags.ofBits { odd := true, w0 := true, more := true, kp := true },
+    KeccakFlags.ofBits { odd := true, st := true, kp := true },
+    KeccakFlags.ofBits { st := true, outOdd := true },
     KeccakFlags.ofBits { odd := true, w0 := true, start := true, shift := some 2 },
-    KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, chain := true, enc := true },
+    KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, enc := true },
     KeccakFlags.ofBits { odd := true, w0 := true, nodeL := true, shift := some 7 },
     KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, nodeR := true },
     KeccakFlags.ofBits { w0 := true, w1 := true, dig := true }]
@@ -93,12 +94,12 @@ def sampleFlags : List KeccakFlags :=
     1, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry jumpI).toList = [Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
--- `cont` in the odd layout sets bits `0` and `6`; `w0` bit `1`; a truncated second cell bits `2`
--- and `3`: the word `0b1001111`.
+-- `chain` sets bit `8` and the odd layout bit `0`; `w0` bit `1`; a truncated second cell bits `2`
+-- and `3`: the word `0b100001111`.
 #guard (busEntry keccakI).toList =
   [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7,
       addressOfIndex 9, addressOfIndex 10, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13,
-      addressOfIndex 17, K.ofBits 0b1001111, K.ofBits 5]
+      addressOfIndex 17, K.ofBits 0b100001111, K.ofBits 5]
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
@@ -106,7 +107,7 @@ def sampleFlags : List KeccakFlags :=
 #guard (instructionSlots keccakI).toList =
   [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
       addressOfIndex 7, addressOfIndex 9, addressOfIndex 10, addressOfIndex 8, addressOfIndex 12,
-      addressOfIndex 13, addressOfIndex 17, K.ofBits 0b1001111, K.ofBits 5]
+      addressOfIndex 13, addressOfIndex 17, K.ofBits 0b100001111, K.ofBits 5]
 
 /-- Slot 3 is the opcode, through `encodeSlots_getElem` and `entry_getElem_zero`. -/
 example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
@@ -164,8 +165,9 @@ example : derefPcI ≠ derefFpI := fun h ↦ by cases h
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
 -- A `KECCAK` flag word must be a valid combination's: the truncated output without the second
--- cell (bit `3` alone), a continuation in the other layout (bit `5` with bit `0`), and two ways of
--- continuing (bits `5` and `7`) are none.
+-- cell (bit `3` alone), the odd output layout without the state (bit `5` with bit `0`), a `start`
+-- in the even layout with it (bits `5` and `7`), and a chain in the even layout (bit `8`) are
+-- none.
 #guard keccakFlags? (K.ofBits 0b1000) = none
 #guard keccakFlags? (K.ofBits 0b100001) = none
 #guard keccakFlags? (K.ofBits 0b10100000) = none

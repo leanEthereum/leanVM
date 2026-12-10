@@ -37,8 +37,9 @@ word).
 image's words, the bytecode entry decodes), Clean's
 instantiated soundness theorem (`Component.weakSoundness`) gives the table's `Spec`: some
 instruction `ins` with `entry ins = e` executes from `(pc, fp)` to `next`, and to the fall-through
-`(g·pc, fp)` unless it is a `JUMP`. A `KECCAK` step moves on (`executeWith`); what its row binds of
-the image is `keccak_row_bound`, which `Soundness.Theorem` reads at the row's position.
+`(g·pc, fp)` unless it is a `JUMP`; a step but a `KECCAK` reads no hinted value (`noHint`). A
+`KECCAK` row moves to the fall-through; that its step holds is `keccak_row_bound` with
+`Soundness.KeccakRow`, under the hinted value its lanes carry, which `Soundness.Theorem` reads.
 
 ## Wrong readings excluded
 
@@ -142,7 +143,8 @@ def OpRow (op : Opcode) (c : Component K) (env : Environment K) : Prop :=
         i.msg ∈ x.real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ∧
     (c.CircuitAssumptions env → (∃ ins, x.e = busEntry ins) → ∀ y ∈ x.gated, y.1 = 0 ∨ y.1 = 1) ∧
     (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
-      ∃ ins, x.e = busEntry ins ∧ execute (imageOf env.data).2 x.src ins = some x.next ∧
+      ∃ ins, x.e = busEntry ins ∧
+        (ins.opcode ≠ .keccak → execute (imageOf env.data).2 noHint x.src ins = some x.next) ∧
         (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩)) ∧
     x.e[0] = op.busCode
 
@@ -166,7 +168,8 @@ theorem opRow_of_assumptions {op : Opcode} {c : Component K} {env : Environment 
     (h : ∃ x : RowRec, rowSends c env = x.sends ∧ x.gated = [] ∧
       x.reads.length ≤ 26 ∧
       (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
-        ∃ ins, x.e = busEntry ins ∧ execute (imageOf env.data).2 x.src ins = some x.next ∧
+        ∃ ins, x.e = busEntry ins ∧
+          (ins.opcode ≠ .keccak → execute (imageOf env.data).2 noHint x.src ins = some x.next) ∧
           (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩)) ∧ x.e[0] = op.busCode) :
     OpRow op c env := by
   obtain ⟨x, hs, hg, hl, hd, he⟩ := h
@@ -192,7 +195,7 @@ theorem xor_opRow (env : Environment K) : OpRow .xor (opcodeComponent xorTable) 
     obtain ⟨-, -, hnext⟩ := (xor_refines_iff _ _ _).mp hs'
     refine ⟨.xor r.oA r.oB r.oC, rfl, ?_, fun _ ↦ rfl⟩
     rw [← show ((opcodeComponent xorTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
-    exact hs'.exec_eq
+    exact fun _ ↦ hs'.exec_eq
 
 /-- A `SET_CONSTANT` row has the shape and, under the guarantees, steps. -/
 theorem set_opRow (env : Environment K) : OpRow .setConstant (opcodeComponent setTable) env := by
@@ -210,7 +213,7 @@ theorem set_opRow (env : Environment K) : OpRow .setConstant (opcodeComponent se
     refine ⟨.setConstant r.o (E.ofLimbs r.k[0] r.k[1]), by simp [busEntry, limb_ofLimbs],
       ?_, fun _ ↦ rfl⟩
     rw [← show ((opcodeComponent setTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
-    exact hs'.exec_eq
+    exact fun _ ↦ hs'.exec_eq
 
 /-- A `MUL_NATIVE` row has the shape and, under the guarantees, steps. -/
 theorem mul_opRow (env : Environment K) : OpRow .mulNative (opcodeComponent mulTable) env := by
@@ -230,7 +233,7 @@ theorem mul_opRow (env : Environment K) : OpRow .mulNative (opcodeComponent mulT
     obtain ⟨-, -, hnext⟩ := (mul_refines_iff _ _ _).mp hs'
     refine ⟨.mulNative r.oA r.oB r.oC, rfl, ?_, fun _ ↦ rfl⟩
     rw [← show ((opcodeComponent mulTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
-    exact hs'.exec_eq
+    exact fun _ ↦ hs'.exec_eq
 
 /-- A `DEREF` row has the shape and, under the guarantees, steps: the mode is the one its flags
 name. -/
@@ -263,7 +266,7 @@ theorem deref_opRow (env : Environment K) : OpRow .deref (opcodeComponent derefT
     refine ⟨.deref r.o1 r.o2 r.o3 mode', ?_, ?_, fun _ ↦ rfl⟩
     · simp [busEntry, hflags]
     · rw [← show ((opcodeComponent derefTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
-      exact hexec
+      exact fun _ ↦ hexec
 
 /-- The output of the `JUMP` row circuit at a row variable that evaluates to `r`: the successor
 selected by the indicator `b`, the local witness at slot `n + 1`. -/
@@ -294,7 +297,7 @@ theorem jump_opRow (env : Environment K) : OpRow .jump (opcodeComponent jumpTabl
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : JumpRefines (imageOf env.data).2 r
       ((opcodeComponent jumpTable).rowOutput env) := hs
-    exact ⟨_, rfl, hs'.exec_eq, fun h ↦ absurd rfl h⟩
+    exact ⟨_, rfl, fun _ ↦ hs'.exec_eq, fun h ↦ absurd rfl h⟩
 
 /-- A read is a read the row makes. -/
 theorem RowRec.mem_real_of_read {x : RowRec} {y : K × K × Vector K 2} (h : y ∈ x.reads) :
@@ -337,36 +340,48 @@ theorem RowRec.mem_real_of_mults {x : RowRec} {t : (String × Array K) × K} (ht
     · exact RowRec.mem_real_of_gated hy hm
     · exact absurd (show MemPush.name = MemPull.name from hn) (by decide)
 
-/-- The limbs of a `KECCAK` row's message cell `c`, as its circuit reads them. -/
-def keccakCellVec (r : KeccakRow K) (c : Fin 9) : Vector K 2 :=
-  #v[(keccakCells r.lin r.prev r.inw r.fill0 r.imm c).c0,
-    (keccakCells r.lin r.prev r.inw r.fill0 r.imm c).c1]
+/-- The limbs of a `KECCAK` row's cell `c`, as its circuit reads them. -/
+def keccakCellVec (r : KeccakRow K) (c : Fin 13) : Vector K 2 :=
+  #v[(keccakCells r.lin r.inw r.fill0 r.imm c).c0, (keccakCells r.lin r.inw r.fill0 r.imm c).c1]
+
+/-- The limbs of a `KECCAK` row's written cell `c`, as its circuit writes them. -/
+def keccakWriteVec (r : KeccakRow K) (c : Fin 13) : Vector K 2 :=
+  #v[(keccakWrites r.out r.inw r.fill0 r.fill1 c).c0, (keccakWrites r.out r.inw r.fill0 r.fill1 c).c1]
 
 /-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
-and its thirteen reads as gated reads: the nine message cells (gate `1` but cells `0`, `3`, `4`,
-read unless their gates), the token read (gate the link) and the three writes (gates `w0`, `w1`,
-`more`). -/
+and its twenty-six reads as gated reads: the nine message cells (gate `1` but cells `0` and `3`,
+read unless their gates), the four capacity cells, and the thirteen writes (gates `w0 + st`,
+`w1 + st`, then `st`). -/
 def keccakRecOf (r : KeccakRow K) : RowRec :=
   ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.orun, r.ob8,
-      r.otok, r.oout, r.fword, r.imm], [],
-    [(1 + r.inw[20], r.fp * r.om[0], r.cnt[0], keccakCellVec r 0),
+      r.ocap, r.oout, r.fword, r.imm], [],
+    [(1 + r.inw[19], r.fp * r.om[0], r.cnt[0], keccakCellVec r 0),
      (1, r.fp * r.om[1], r.cnt[1], keccakCellVec r 1),
      (1, r.fp * r.om[2], r.cnt[2], keccakCellVec r 2),
-     (1 + r.inw[8] + r.inw[11], r.fp * r.om[3], r.cnt[3], keccakCellVec r 3),
-     (1 + r.inw[10], r.fp * r.om[4], r.cnt[4], keccakCellVec r 4),
+     (1 + r.inw[7], r.fp * r.om[3], r.cnt[3], keccakCellVec r 3),
+     (1, r.fp * r.om[4], r.cnt[4], keccakCellVec r 4),
      (1, r.fp * r.om[5], r.cnt[5], keccakCellVec r 5),
      (1, r.fp * (g ^ 0 * r.orun), r.cnt[6], keccakCellVec r 6),
      (1, r.fp * (g ^ 1 * r.orun), r.cnt[7], keccakCellVec r 7),
      (1, r.fp * r.ob8, r.cnt[8], keccakCellVec r 8),
-     (r.inw[5] + r.inw[6] + r.inw[9] + r.inw[10] + r.inw[11], r.fp * r.otok, r.cnt[9],
-       #v[r.inw[5] * r.idx + r.inw[6] * r.idx + r.inw[9] * r.idx + r.inw[10] * r.idx +
-         r.inw[11] * r.idx, 0]),
-     (r.inw[1], r.fp * r.oout, r.cnt[10],
-       #v[(keccakWrites r.out r.inw r.fill0 r.fill1)[0], (keccakWrites r.out r.inw r.fill0 r.fill1)[1]]),
-     (r.inw[2], r.fp * (g * r.oout), r.cnt[11],
-       #v[(keccakWrites r.out r.inw r.fill0 r.fill1)[2], (keccakWrites r.out r.inw r.fill0 r.fill1)[3]]),
-     (r.inw[4], r.fp * (g ^ 2 * r.oout), r.cnt[12], #v[g * (r.inw[4] * r.idx), 0])]⟩
+     (1, r.fp * (g ^ 0 * r.ocap), r.cnt[9], keccakCellVec r 9),
+     (1, r.fp * (g ^ 1 * r.ocap), r.cnt[10], keccakCellVec r 10),
+     (1, r.fp * (g ^ 2 * r.ocap), r.cnt[11], keccakCellVec r 11),
+     (1, r.fp * (g ^ 3 * r.ocap), r.cnt[12], keccakCellVec r 12),
+     (r.inw[1] + r.inw[4], r.fp * (g ^ 0 * r.oout), r.cnt[13], keccakWriteVec r 0),
+     (r.inw[2] + r.inw[4], r.fp * (g ^ 1 * r.oout), r.cnt[14], keccakWriteVec r 1),
+     (r.inw[4], r.fp * (g ^ 2 * r.oout), r.cnt[15], keccakWriteVec r 2),
+     (r.inw[4], r.fp * (g ^ 3 * r.oout), r.cnt[16], keccakWriteVec r 3),
+     (r.inw[4], r.fp * (g ^ 4 * r.oout), r.cnt[17], keccakWriteVec r 4),
+     (r.inw[4], r.fp * (g ^ 5 * r.oout), r.cnt[18], keccakWriteVec r 5),
+     (r.inw[4], r.fp * (g ^ 6 * r.oout), r.cnt[19], keccakWriteVec r 6),
+     (r.inw[4], r.fp * (g ^ 7 * r.oout), r.cnt[20], keccakWriteVec r 7),
+     (r.inw[4], r.fp * (g ^ 8 * r.oout), r.cnt[21], keccakWriteVec r 8),
+     (r.inw[4], r.fp * (g ^ 9 * r.oout), r.cnt[22], keccakWriteVec r 9),
+     (r.inw[4], r.fp * (g ^ 10 * r.oout), r.cnt[23], keccakWriteVec r 10),
+     (r.inw[4], r.fp * (g ^ 11 * r.oout), r.cnt[24], keccakWriteVec r 11),
+     (r.inw[4], r.fp * (g ^ 12 * r.oout), r.cnt[25], keccakWriteVec r 12)]⟩
 
 /-- The interactions of the `KECCAK` row circuit, as `((channel name, message), multiplicity)`, are
 its record's (`keccakRecOf`): a gated pull's multiplicity is its gate. -/
@@ -375,12 +390,12 @@ theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ ((i.channel.name, i.msg), i.mult)) = (keccakRecOf r).mults := by
   subst hx
-  obtain ⟨pc, fp, fword, fill1, om, orun, ob8, otok, oout, imm, fill0, lin, out, prev, idx, inw,
-    cnt, rbc⟩ := x
+  obtain ⟨pc, fp, fword, fill1, om, orun, ob8, ocap, oout, imm, fill0, lin, out, inw, cnt, rbc⟩ :=
+    x
   simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
     memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, sendsOf,
-    memMsgOf, bcMsgOf, keccakCellVec, keccakCells, keccakWrites, List.flatMap_cons,
+    memMsgOf, bcMsgOf, keccakCellVec, keccakWriteVec, keccakCells, keccakWrites, List.flatMap_cons,
     List.flatMap_nil, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
     List.append_nil, gatedCount_one, -BitVec.reduceNeg]
   simp only [gatedCount]
@@ -418,37 +433,25 @@ theorem keccak_sends_eq (env : Environment K) (n : String) :
 its flags are the word's bits. -/
 theorem keccak_gates_bits {r : KeccakRow K} (hv : KeccakRowValid r) {f : KeccakFlags}
     (hF : r.fword = keccakFlagWord f) : ∀ y ∈ (keccakRecOf r).gated, y.1 = 0 ∨ y.1 = 1 := by
-  have hW : ∀ k (hk : k < 30), r.inw[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) :=
+  have hW : ∀ k (hk : k < 29), r.inw[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) :=
     fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact inputWordK_flag _ f _ hk)
-  have hl := keccak_link f r.inw hW
-  have hg3 := keccak_gate3 f r.inw hW
-  have g0 : 1 + r.inw[20] = bitK !f.dig := by
-    rw [hW 20 (by decide)]; simp only [keccakFlagBit]
-    cases f.dig <;> simp [bitK, CharTwo.add_self_eq_zero]
-  have g4 : 1 + r.inw[10] = bitK !f.nodeL := by
-    rw [hW 10 (by decide)]; simp only [keccakFlagBit]
-    cases f.nodeL <;> simp [bitK, CharTwo.add_self_eq_zero]
-  have e : (keccakRecOf r).gated.map (·.1) = [1 + r.inw[20], 1, 1, 1 + r.inw[8] + r.inw[11],
-      1 + r.inw[10], 1, 1, 1, 1, r.inw[5] + r.inw[6] + r.inw[9] + r.inw[10] + r.inw[11], r.inw[1],
-      r.inw[2], r.inw[4]] := rfl
+  obtain ⟨g0, g3, gw0, gw1, gw⟩ := keccak_gates f r.inw hW
+  have e : (keccakRecOf r).gated.map (·.1) = [1 + r.inw[19], 1, 1, 1 + r.inw[7], 1, 1, 1, 1, 1,
+      1, 1, 1, 1, r.inw[1] + r.inw[4], r.inw[2] + r.inw[4], r.inw[4], r.inw[4], r.inw[4],
+      r.inw[4], r.inw[4], r.inw[4], r.inw[4], r.inw[4], r.inw[4], r.inw[4], r.inw[4]] := rfl
   intro y hy
   have hm : y.1 ∈ (keccakRecOf r).gated.map (·.1) := List.mem_map_of_mem hy
   rw [e] at hm
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-  rcases hm with h | h | h | h | h | h | h | h | h | h | h | h | h <;> rw [h]
-  · rw [g0]; exact bitK_bit _
-  · exact Or.inr rfl
-  · exact Or.inr rfl
-  · rw [hg3]; exact bitK_bit _
-  · rw [g4]; exact bitK_bit _
-  · exact Or.inr rfl
-  · exact Or.inr rfl
-  · exact Or.inr rfl
-  · exact Or.inr rfl
-  · rw [hl]; exact bitK_bit _
-  · rw [hW 1 (by decide)]; exact bitK_bit _
-  · rw [hW 2 (by decide)]; exact bitK_bit _
-  · rw [hW 4 (by decide)]; exact bitK_bit _
+  rcases hm with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h |
+    h | h | h | h | h | h <;> rw [h]
+  all_goals first
+    | exact Or.inr rfl
+    | (rw [g0]; exact bitK_bit _)
+    | (rw [g3]; exact bitK_bit _)
+    | (rw [gw0]; exact bitK_bit _)
+    | (rw [gw1]; exact bitK_bit _)
+    | (rw [gw]; exact bitK_bit _)
 
 /-- **What a `KECCAK` row binds**, under its words, its constraints and its pull guarantees: its
 flag word is a combination's and the row is bound to the image the data names under it
@@ -470,39 +473,35 @@ theorem keccak_opRow_gates (env : Environment K)
   generalize (opcodeComponent keccakTable).rowInput env = r at he hv ⊢
   have hdec : decode (keccakRecOf r).e = some ins := by rw [he]; exact decode_entry ins
   have hdec' : decode #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4],
-      r.om[5], r.orun, r.ob8, r.otok, r.oout, r.fword, r.imm] = some ins := hdec
+      r.om[5], r.orun, r.ob8, r.ocap, r.oout, r.fword, r.imm] = some ins := hdec
   obtain ⟨f, hf⟩ := keccak_flags_of_decode hdec'
   exact keccak_gates_bits hv hf
 
 /-- A `KECCAK` row's bytecode coordinates are its instruction's entry. -/
 theorem keccakRecOf_e (r : KeccakRow K) (f : KeccakFlags) (hf : r.fword = keccakFlagWord f) :
-    (keccakRecOf r).e = busEntry (.keccak r.om r.orun r.ob8 r.otok r.oout r.imm f) := by
+    (keccakRecOf r).e = busEntry (.keccak r.om r.orun r.ob8 r.ocap r.oout r.imm f) := by
   show #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.orun, r.ob8,
-      r.otok, r.oout, r.fword, r.imm] = #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3],
-      r.om[4], r.om[5], r.orun, r.ob8, r.otok, r.oout, keccakFlagWord f, r.imm]
+      r.ocap, r.oout, r.fword, r.imm] = #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3],
+      r.om[4], r.om[5], r.orun, r.ob8, r.ocap, r.oout, keccakFlagWord f, r.imm]
   rw [hf]
 
-/-- A `KECCAK` moves to the fall-through. -/
-theorem execute_keccak {κ : ℕ} (img : MemoryImage κ) (pc fp : K) (om : Vector K 6)
-    (orun ob8 otok oout imm : K) (f : KeccakFlags) :
-    execute img ⟨pc, fp⟩ (.keccak om orun ob8 otok oout imm f) = some ⟨g * pc, fp⟩ := rfl
-
-/-- A `KECCAK` row steps to the fall-through under its words, its constraints and its pull
-guarantees. -/
+/-- A `KECCAK` row moves to the fall-through under its words, its constraints and its pull
+guarantees; that its step holds is `Soundness.KeccakRow`'s, under its hinted value. -/
 theorem keccak_opRow_step (env : Environment K)
     (ha : (opcodeComponent keccakTable).CircuitAssumptions env)
     (hc : (opcodeComponent keccakTable).operations.ConstraintsHold env)
     (hg : (opcodeComponent keccakTable).operations.FullGuarantees env) :
     ∃ ins, (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).e = busEntry ins ∧
-      execute (imageOf env.data).2 (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).src
-        ins = some (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).next ∧
+      (ins.opcode ≠ .keccak → execute (imageOf env.data).2 noHint
+        (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).src ins =
+          some (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).next) ∧
       (ins.opcode ≠ .jump → (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).next =
         ⟨g * (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).pc,
           (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).fp⟩) := by
   obtain ⟨f, hf, -⟩ := keccak_row_bound env ha hc hg
   generalize (opcodeComponent keccakTable).rowInput env = r at hf ⊢
-  exact ⟨.keccak r.om r.orun r.ob8 r.otok r.oout r.imm f, keccakRecOf_e r f hf,
-    execute_keccak _ _ _ _ _ _ _ _ _ _, fun _ ↦ rfl⟩
+  exact ⟨.keccak r.om r.orun r.ob8 r.ocap r.oout r.imm f, keccakRecOf_e r f hf,
+    fun h ↦ absurd rfl h, fun _ ↦ rfl⟩
 
 /-- **A `KECCAK` row has the shape and, under the guarantees, steps**: it moves to the
 fall-through. Its gates are bits under its words and an instruction's entry. -/

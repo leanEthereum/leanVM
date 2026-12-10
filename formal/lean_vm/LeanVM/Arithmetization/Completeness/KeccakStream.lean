@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Keccak
+public import LeanVM.Semantics.KeccakCells
 public import Statement.Prover.Witness
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.Fintype.Basic
 
 @[expose] public section
 
@@ -18,9 +20,10 @@ import Mathlib.Tactic.IntervalCases
 
 A stream write at byte `2c` writes the `18`-byte value into bytes `2c` to `2c + 17` of the two
 cells at `[o_out]` and `[g · o_out]` (`streamWindow`); the other `14` bytes are the cells' own. The
-`KECCAK` table writes the cells as `streamLimbs`: the output words that are the value's windows,
-and the fill limbs `fill0` (the cell's limb the window leaves whole) and `fill1` (the bytes the
-window shares a limb with), which the honest prover reads off the cells (`keccakFills`).
+`KECCAK` table writes the cells as `streamLimbs` (`writeCell`): the output words that are the
+value's windows, and the fill limbs `fill0` (the cell's limb the window leaves whole) and `fill1`
+(the bytes the window shares a limb with), which the honest prover reads off the cells
+(`keccakFills`).
 `streamCells_eq` says the two agree, byte by byte.
 -/
 
@@ -80,11 +83,11 @@ local macro "stream_cells" : tactic => `(tactic| (
   have o32 := hO 32 (by decide)
   have o33 := hO 33 (by decide)
   have o34 := hO 34 (by decide)
-  have w35 := hW 0 (by decide)
-  have w36 := hW 1 (by decide)
-  have w37 := hW 2 (by decide)
+  have w0 := hW 0 (by decide)
+  have w1 := hW 1 (by decide)
+  have w2 := hW 2 (by decide)
   simp only [streamOffset, windowOffsets] at o0 o1 o25 o26 o27 o28 o29 o30 o31 o32 o33 o34
-  simp only [Nat.add_zero, Nat.zero_add] at w35 w36 w37
+  simp only [Nat.add_zero] at w0
   rw [streamWindow_lanes] at o0 o1 o25 o26 o27 o28 o29 o30 o31 o32 o33 o34
   simp only [streamLimbs]
   refine ⟨congrArg₂ E.ofLimbs (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))
@@ -92,119 +95,120 @@ local macro "stream_cells" : tactic => `(tactic| (
     congrArg₂ E.ofLimbs (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))
     (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))⟩ <;>
   interval_cases k <;>
-  simp [o0, o1, o25, o26, o27, o28, o29, o30, o31, o32, o33, o34, w35, w36,
-    w37, E.limb, byteOf_valueWindow, byteOf_lowBytes, byteOf_not_lowBytes, List.range_succ,
+  simp [o0, o1, o25, o26, o27, o28, o29, o30, o31, o32, o33, o34, w0, w1,
+    w2, E.limb, byteOf_valueWindow, byteOf_lowBytes, byteOf_not_lowBytes, List.range_succ,
     UInt8.xor_assoc]))
 
-theorem streamCells_eq_0 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 0)
+theorem streamCells_eq_0 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 0)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 0 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 0)[0]
         (streamLimbs Ow Wf fill0 fill1 0)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 0)[2]
         (streamLimbs Ow Wf fill0 fill1 0)[3] := by
   stream_cells
 
-theorem streamCells_eq_1 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 1)
+theorem streamCells_eq_1 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 1)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 1 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 1)[0]
         (streamLimbs Ow Wf fill0 fill1 1)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 1)[2]
         (streamLimbs Ow Wf fill0 fill1 1)[3] := by
   stream_cells
 
-theorem streamCells_eq_2 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 2)
+theorem streamCells_eq_2 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 2)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 2 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 2)[0]
         (streamLimbs Ow Wf fill0 fill1 2)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 2)[2]
         (streamLimbs Ow Wf fill0 fill1 2)[3] := by
   stream_cells
 
-theorem streamCells_eq_3 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 3)
+theorem streamCells_eq_3 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 3)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 3 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 3)[0]
         (streamLimbs Ow Wf fill0 fill1 3)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 3)[2]
         (streamLimbs Ow Wf fill0 fill1 3)[3] := by
   stream_cells
 
-theorem streamCells_eq_4 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 4)
+theorem streamCells_eq_4 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 4)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 4 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 4)[0]
         (streamLimbs Ow Wf fill0 fill1 4)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 4)[2]
         (streamLimbs Ow Wf fill0 fill1 4)[3] := by
   stream_cells
 
-theorem streamCells_eq_5 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 5)
+theorem streamCells_eq_5 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 5)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 5 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 5)[0]
         (streamLimbs Ow Wf fill0 fill1 5)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 5)[2]
         (streamLimbs Ow Wf fill0 fill1 5)[3] := by
   stream_cells
 
-theorem streamCells_eq_6 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 6)
+theorem streamCells_eq_6 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 6)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 6 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 6)[0]
         (streamLimbs Ow Wf fill0 fill1 6)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 6)[2]
         (streamLimbs Ow Wf fill0 fill1 6)[3] := by
   stream_cells
 
-theorem streamCells_eq_7 (f : KeccakFlags) (cells : Fin 9 → E) (hs : f.sw = some 7)
+theorem streamCells_eq_7 (f : KeccakFlags) (cells : Fin 13 → E) (hs : f.sw = some 7)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow 7 a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
     a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 7)[0]
         (streamLimbs Ow Wf fill0 fill1 7)[1] ∧
       b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 7)[2]
         (streamLimbs Ow Wf fill0 fill1 7)[3] := by
   stream_cells
 
-/-- **A stream write's cells are the table's limbs**: when the window of the cells `a`, `b` at byte
-`2c` is the value whose windows the output words `Ow` are, and `Wf` holds `fill1`'s low `2`, `4`
-and `6` bytes, the cells are `streamLimbs` with the fill limbs `keccakFills` reads off them. -/
-theorem streamCells_eq (f : KeccakFlags) (cells : Fin 9 → E) (c : Fin 8) (hs : f.sw = some c)
+/-- **A stream write's cells are the cells a row writes**: when the window of the cells `a`, `b` at
+byte `2c` is the value whose windows the output words `Ow` are, and `Wf` holds `fill1`'s low `2`,
+`4` and `6` bytes, the cells are `writeCell`'s first two with the fill limbs `keccakFills` reads off
+them. -/
+theorem streamCells_eq (f : KeccakFlags) (cells : Fin 13 → E) (c : Fin 8) (hs : f.sw = some c)
     (a b : E) (Ow Wf : ℕ → K) (fill0 fill1 : K)
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill0, fill1))
     (hO : ∀ w ∈ streamWords, Ow w =
       K.ofLane (valueWindow (streamWindow c a b) (streamOffset w)))
-    (hW : ∀ i < 3, Wf (35 + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
-    a = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 c.val)[0]
-        (streamLimbs Ow Wf fill0 fill1 c.val)[1] ∧
-      b = E.ofLimbs (streamLimbs Ow Wf fill0 fill1 c.val)[2]
-        (streamLimbs Ow Wf fill0 fill1 c.val)[3] := by
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    a = writeCell f.toKeccakFlagBits Ow Wf fill0 fill1 0 ∧
+      b = writeCell f.toKeccakFlagBits Ow Wf fill0 fill1 1 := by
+  unfold writeCell
+  rw [hs]
   fin_cases c
   exacts [streamCells_eq_0 f cells hs a b Ow Wf fill0 fill1 hf hO hW,
     streamCells_eq_1 f cells hs a b Ow Wf fill0 fill1 hf hO hW,
