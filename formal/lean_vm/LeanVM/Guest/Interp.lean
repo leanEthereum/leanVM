@@ -21,10 +21,8 @@ public import Common.KBits
 is the witness generation of `lean_vm_core::cpu::execute` on the core IR: an atom whose inputs are
 known computes its output, and one whose output is known back-solves its single unknown input
 (`a / b` as `mul a q b`, the range check's complement, `a + b` with the sum known), and a
-`KECCAK` computes Keccak-f[1600] of its input (`Statement/Fast/Keccak`'s `@[csimp]` lemmas make it
-fast), its row taken in run order, so that its token is `g^(k + 1)` for the `k`-th `KECCAK` run
-(provisional: the executor orders the rows by chain and writes each token once the run ends,
-`Prover.Exec`), a linked one continuing, once, the output its token names; a word read
+`KECCAK` computes Keccak-f[1600] of the input its read cells and hinted value form
+(`Statement/Fast/Keccak`'s `@[csimp]` lemmas make it fast) and writes its output cells; a word read
 through a pointer and the memory cell it names are unified, so a load before the store sees the
 stored word. A second write of a value or a cell is the write-once check.
 
@@ -70,10 +68,6 @@ structure IState where
   streams : List (String × List (List E)) := []
   nextFrame : Nat := 0
   heapTop : Nat := 0
-  /-- Each `KECCAK`'s output, in run order: its position here is its provisional row. -/
-  keccakOuts : Array KeccakState := #[]
-  /-- The rows whose tokens a linked `KECCAK` has continued. -/
-  continued : List Nat := []
   /-- The hinted value the next `KECCAK` that takes one takes (`keccakFree`). -/
   free : Option (List UInt8) := none
 
@@ -286,44 +280,35 @@ def execAtom (fr : Nat) : Atom → IM Unit
   | .assertInK a b => do
       discard <| needK (← needV fr a) "an assert_in_k operand"
       discard <| needK (← needV fr b) "an assert_in_k operand"
-  | .keccak msgs tok outs imm flags => do
-      if msgs.length != 9 || 3 < outs.length then
-        throw "a KECCAK atom not of nine message cells and at most three written"
-      let xs ← (List.finRange 9).mapM fun c ↦
-        if flags.skips c then pure 0 else needV fr (msgs.getD c.val default)
-      let cells (c : Fin 9) : E := xs.getD c.val 0
+  | .keccak ins outs imm flags => do
+      if ins.length != 13 || outs.length != keccakOutCount flags then
+        throw "a KECCAK atom not of thirteen read cells and its output run"
+      let xs ← (List.finRange 13).mapM fun c ↦
+        if flags.unread c then pure 0 else needV fr (ins.getD c.val default)
+      let cells (c : Fin 13) : E := xs.getD c.val 0
       let v ← if flags.free then do
           let some v := (← get).free | throw "a KECCAK with no hinted value"
           modify fun st => { st with free := none }
           pure v
         else pure (List.replicate 18 0)
-      let p := (← get).keccakOuts.size
-      let prev ← if flags.linked then do
-          let t ← needV fr tok
-          let some q := (List.range p).find? fun q => t == ofK (addressOfIndex (q + 1))
-            | throw "a linked KECCAK reads no token"
-          if (← get).continued.contains q then throw "a token continued twice"
-          modify fun st => { st with continued := q :: st.continued }
-          pure ((← get).keccakOuts.getD q zeroState)
-        else pure zeroState
-      let some input := keccakInput flags cells (K.ofBits imm) prev v
+      let some input := keccakInput flags cells (K.ofBits imm) v
         | throw "a KECCAK cell holds bits its flags pin otherwise"
       let out := keccakF1600 input
-      modify fun st => { st with keccakOuts := st.keccakOuts.push out }
-      match flags.sw with
-      | some c => do
-          if (cells 0).limb 0 ≠ 0 then throw "a stream write's cell 0 has a nonzero low limb"
-          let a ← getV fr (outs.getD 0 default)
-          let b ← getV fr (outs.getD 1 default)
-          let bytes := (a.getD 0).toBytes ++ (b.getD 0).toBytes
-          let bytes := bytes.take (2 * c.val) ++ outputValue out ++ bytes.drop (2 * c.val + 18)
-          let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          setV fr (outs.getD 0 default) (E.ofLimbs (word 0) (word 1))
-          setV fr (outs.getD 1 default) (E.ofLimbs (word 2) (word 3))
-      | none => do
-          if flags.w0 then setV fr (outs.getD 0 default) (firstOutputCell out)
-          if flags.w1 then setV fr (outs.getD 1 default) (secondOutputCell flags.trunc out)
-      if flags.more then setV fr (outs.getD 2 default) (ofK (addressOfIndex (p + 1)))
+      if flags.st then
+        (List.finRange 13).forM fun c ↦ setV fr (outs.getD c.val default) (cellsOfState out flags.outOdd c)
+      else
+        match flags.sw with
+        | some c => do
+            let a ← getV fr (outs.getD 0 default)
+            let b ← getV fr (outs.getD 1 default)
+            let bytes := (a.getD 0).toBytes ++ (b.getD 0).toBytes
+            let bytes := bytes.take (2 * c.val) ++ outputValue out ++ bytes.drop (2 * c.val + 18)
+            let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
+            setV fr (outs.getD 0 default) (E.ofLimbs (word 0) (word 1))
+            setV fr (outs.getD 1 default) (E.ofLimbs (word 2) (word 3))
+        | none => do
+            if flags.w0 then setV fr (outs.getD 0 default) (firstOutputCell out)
+            if flags.w1 then setV fr (outs.getD 1 default) (secondOutputCell flags.trunc out)
   | .frameAddr p run => do
       let p' ← alloc run.length
       setV fr p p'
@@ -480,8 +465,8 @@ def showAtom : Atom → String
   | .assertNe x inv p => s!"assert {showV x} != 0 by {showV inv}, {showV p}"
   | .rangeCheck x y t1 t2 k => s!"assert log {showV x} < log g*{showV k} by {showVs [y, t1, t2]}"
   | .assertInK a b => s!"assert_in_k {showV a}, {showV b}"
-  | .keccak msgs tok outs imm _ =>
-      s!"[{showVs outs}] = keccak_f([{showVs msgs}], tok {showV tok}, imm {imm})"
+  | .keccak ins outs imm _ =>
+      s!"[{showVs outs}] = keccak_f([{showVs ins}], imm {imm})"
   | .frameAddr p run => s!"{showV p} = addr [{showVs run}]"
   | .touch t p => s!"{showV t} = mem[{showV p}] (touch)"
   | .hint h => match h with

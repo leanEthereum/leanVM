@@ -7,11 +7,11 @@
 
 module
 
-import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.KeccakEval
 public import Statement.LeanIsa
+import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 
 /-!
@@ -20,13 +20,12 @@ import Mathlib.Tactic.Ring
 The verifier's transcript (`Statement/Verifier/Transcript.lean`, `Sponge`, `duplex`, `absorb`,
 `squeeze`) is a duplex over Keccak-f[1600]: up to four waiting scalars, each its two limbs, a zero
 lane and its tag (`pendingLanes`), are added to the rate lanes `0..16`, and the other lanes are
-kept (`duplexInput`). The guest holds the sponge as a token naming its last permutation's output;
-a waiting scalar `x` with tag `t` is two rate cells, `x` itself and `y·t` (`scalarCells`); a
-permutation is `keccak(a, b, out, tail=, state=tok)`, lowered as one `KECCAK` continuing the state
-the token names (`.cont false`), in the even layout, whose cells `0..7` are the waiting cells (zeros
-past them) and whose cell `8` is zero.
+kept (`duplexInput`). A waiting scalar `x` with tag `t` is two rate cells, `x` itself and `y·t`
+(`scalarCells`); a permutation is `keccak(a, b, out, tail=, state=sp)`, one `KECCAK` in the even
+layout whose cells `0..7` are the waiting cells (zeros past them) and whose cells `8..12` are those
+of the state it continues.
 
-* `messageState_duplex`: that `KECCAK`'s input is `duplexInput ⟨S, pending⟩`;
+* `stateOfCells_duplex`: that `KECCAK`'s input is `duplexInput ⟨S, pending⟩`;
 * `squeeze_id`, `absorb_id_full`: the Spec's operations at `m = Id`, `F = keccakF1600`;
 * `challengeOf_eq`: `challenge_from_state` reads `challengeOf`, the first output cell;
 * `powLane_eq`: the proof of work, lane `2`, is the low limb of the second output cell.
@@ -93,7 +92,7 @@ theorem rateCell_past (ps : List (E × ℕ)) {c : ℕ} (hc : 2 * ps.length ≤ c
   have h1 : (Compile.pendingLanes ps).length ≤ 2 * c := by rw [length_pendingLanes]; omega
   simp only [rateCell, List.getD_eq_getElem?_getD, List.getElem?_eq_none h1,
     List.getElem?_eq_none (show (Compile.pendingLanes ps).length ≤ 2 * c + 1 by omega),
-    Option.getD_none, ofLane_zero]
+    Option.getD_none, show K.ofLane 0 = 0 from rfl]
   exact zero_eq_ofLimbs.symm
 
 /-! ## The duplex step -/
@@ -105,39 +104,29 @@ theorem getD_pendingLanes_past (ps : List (E × ℕ)) {i : ℕ} (h : 4 * ps.leng
     List.getElem?_eq_none (show (Compile.pendingLanes ps).length ≤ i by rw [length_pendingLanes]; omega),
     Option.getD_none]
 
-/-- **The duplex step's input is `duplexInput`**: nine message cells in the even layout, cells
-`0..7` the waiting scalars' rate cells (`rateCell`, at most four scalars) and cell `8` zero, added
-to the state `S` a sponge block continues, are `duplexInput ⟨S, pending⟩`. -/
-theorem messageState_duplex {S : KeccakState} {pending : List (E × ℕ)} {cells : Fin 9 → E}
-    (hlen : pending.length ≤ 4) (hrate : ∀ c : Fin 9, c.val < 8 → cells c = rateCell pending c)
-    (h8 : cells 8 = 0) :
-    addStates (messageState cells false) S =
-      Compile.duplexInput ⟨S, pending, none⟩ := by
-  apply Vector.ext
-  intro i hi
-  have hl := lane_addStates (messageState cells false) S ⟨i, hi⟩
-  have e := lane_fin (addStates (messageState cells false) S) ⟨i, hi⟩
-  simp only [Fin.getElem_fin] at e
-  rw [← e, hl, lane_messageState cells false ⟨i, hi⟩]
-  simp only [Compile.duplexInput, Vector.getElem_ofFn]
-  rw [UInt64.xor_comm (Keccak.lane S i)]
-  refine congrArg (· ^^^ Keccak.lane S i) ?_
-  by_cases h : i < 16
-  · have hc : laneCellIdx false i < 8 := by simp only [laneCellIdx, Bool.false_eq_true, ↓reduceIte]; omega
-    simp only [show i < 17 by omega, ↓reduceDIte]
-    rw [hrate _ hc]
-    simp only [rateCell, laneCellIdx, laneLimb, laneLimbIdx, Bool.false_eq_true, ↓reduceIte]
-    rcases Nat.mod_two_eq_zero_or_one i with h2 | h2
-    · simp only [h2, Fin.zero_eta, limb_ofLimbs, Matrix.cons_val_zero, lane_ofLane,
-        show 2 * (i / 2) = i by omega]
-    · simp only [h2, Fin.mk_one, limb_ofLimbs, Matrix.cons_val_one, Matrix.cons_val_zero,
-        lane_ofLane, show 2 * (i / 2) + 1 = i by omega]
-  · rw [getD_pendingLanes_past pending (by omega)]
-    by_cases h16 : i = 16
-    · subst h16
-      have h8' : cells ⟨laneCellIdx false 16, by decide⟩ = 0 := h8
-      simp only [show (16 : ℕ) < 17 by omega, ↓reduceDIte, h8', limb_zero, lane_zero]
-    · simp only [show ¬ i < 17 by omega, ↓reduceDIte]
+/-- The thirteen cells of a duplex step: the rate cells of the waiting scalars, then the state's
+cells `8..12`. -/
+def duplexCells (S : KeccakState) (pending : List (E × ℕ)) (c : Fin 13) : E :=
+  if c.val < 8 then rateCell pending c.val else cellsOfState S false c
+
+theorem stateOfCells_duplexCells (S : KeccakState) (pending : List (E × ℕ)) :
+    stateOfCells (duplexCells S pending) false = Compile.duplexInput ⟨S, pending, none⟩ := by
+  kernel_rfl
+
+/-- **The duplex step's input is `duplexInput`**: thirteen cells in the even layout, cells `0..7`
+the waiting scalars' rate cells (`rateCell`) and cells `8..12` those of the state `S`, hold
+`duplexInput ⟨S, pending⟩`. -/
+theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : Fin 13 → E}
+    (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
+    (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c) :
+    stateOfCells I false = Compile.duplexInput ⟨S, pending, none⟩ := by
+  have hI : I = duplexCells S pending := by
+    funext c
+    unfold duplexCells
+    split
+    · exact hrate c ‹_›
+    · exact hcap c (by omega)
+  rw [hI, stateOfCells_duplexCells]
 
 /-- `squeeze` with Keccak-f and no ground challenge: a permutation, its challenge. -/
 theorem squeeze_id (sp : Compile.Sponge) (hg : sp.ground = none) :

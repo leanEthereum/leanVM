@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Value.KeccakLayout
 
-  The bytes of canonical cells, the lanes of the nine message cells of a `KECCAK` in either
-  layout, and one `KECCAK` as the absorption of a block of message cells into a state.
+  The bytes of canonical cells, the lanes of the thirteen cells of a `KECCAK` in either layout,
+  and one `KECCAK` as the absorption of a block of message cells XORed into a previous output.
 -/
 
 module
@@ -18,21 +18,23 @@ import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# The message cells of a `KECCAK`
+# The cells of a Keccak state
 
 A canonical cell holds sixteen message bytes, its limb `0` then its limb `1`, each as eight
-little-endian bytes (`cellBytes`; the Rust's `pack_16_bytes`, the Spec's `E.toBytes`). A `KECCAK`
-reads nine message cells in one of two layouts (`cellLanes`, `Statement/LeanIsa.lean`): rate lane
-`l < 17` is limb `laneLimb odd l` of cell `laneCellIdx odd l` (`lane_messageState`). The
-compiler's `emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs`) reads block `k` of a
-message from its cell `17k/2` in the layout of `k`'s parity: a block of `136` bytes is `8.5` cells,
-so an odd block starts in its first cell's limb `1`, which the odd layout places at lane `0`. So a
-block's message state is the block XORed into the zero state's rate (`messageState_blockMsg`),
-and a sponge block continuing `S` is `absorbBlock S` of the block (`keccak_cont`).
+little-endian bytes (`cellBytes`; the Rust's `pack_16_bytes`, the Spec's `E.toBytes`). A Keccak state
+sits in thirteen cells in one of two layouts (`cellLanes`, `Statement/LeanIsa.lean`): lane `l` is
+limb `laneLimbIdx odd l` of cell `laneCellIdx odd l` (`lane_stateOfCells`). The compiler's
+`emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs`)
+reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136`
+bytes is `8.5` cells, so an odd block starts in its first cell's limb `1`, which the odd layout
+places at lane `0`. XORing the block's nine cells into the previous output, which `KECCAK` wrote in
+that same layout, XORs its seventeen lanes into the rate (`stateOfCells_xor`), and the instruction
+is `absorbBlock` (`keccak_block`).
 
 * `leLane_cellsBytes`: lane `l` of the bytes of cells is limb `l % 2` of cell `l / 2`;
-* `lane_messageState`: where each lane sits;
-* `keccak_cont`, `keccak_fresh`: a sponge block and a fresh block are `absorbBlock`.
+* `lane_stateOfCells`, `limb_cellsOfState`: where each lane sits;
+* `keccak_block`: a `KECCAK` whose inputs are a state's cells plus a block's is `absorbBlock`;
+* `keccakInput_plain`: a `KECCAK` whose flags change no lane reads the state its cells hold.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -170,36 +172,46 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 
 /-! ## Lanes in the two layouts -/
 
-/-- The message cell holding rate lane `l < 17` in the layout `odd` (`cellLanes`). -/
-def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd then (l + 1) / 2 else l / 2
+/-- The cell holding lane `l` in the layout `odd` (`cellLanes`). -/
+def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
 
 /-- The limb of `laneCellIdx odd l` holding lane `l`. -/
-def laneLimbIdx (odd : Bool) (l : ℕ) : ℕ := if odd then (l + 1) % 2 else l % 2
+def laneLimbIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) % 2 else l % 2
 
-theorem laneCellIdx_lt_nine (odd : Bool) {l : ℕ} (hl : l < 17) : laneCellIdx odd l < 9 := by
+theorem laneCellIdx_lt (odd : Bool) {l : ℕ} (hl : l < 25) : laneCellIdx odd l < 13 := by
   unfold laneCellIdx; split <;> omega
 
 theorem laneLimbIdx_lt (odd : Bool) (l : ℕ) : laneLimbIdx odd l < 2 := by
   unfold laneLimbIdx; split <;> omega
 
+/-- The cell holding lane `l < 25`. -/
+def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCellIdx_lt odd l.isLt⟩
+
 /-- The limb holding lane `l`. -/
 def laneLimb (odd : Bool) (l : ℕ) : Fin 2 := ⟨laneLimbIdx odd l, laneLimbIdx_lt odd l⟩
 
-private theorem lane_messageState_nat (cells : Fin 9 → E) (odd : Bool) (l : ℕ) (_hl : l < 25) :
-    Keccak.lane (messageState cells odd) l =
-      if h : l < 17 then
-        ((cells ⟨laneCellIdx odd l, laneCellIdx_lt_nine odd h⟩).limb (laneLimb odd l)).lane
-      else 0 := by
+private theorem lane_stateOfCells_nat (cells : Fin 13 → E) (odd : Bool) (l : ℕ) (hl : l < 25) :
+    Keccak.lane (stateOfCells cells odd) l =
+      ((cells ⟨laneCellIdx odd l, laneCellIdx_lt odd hl⟩).limb (laneLimb odd l)).lane := by
   cases odd <;> interval_cases l <;> kernel_rfl
 
-/-- **Where the message cells hold each lane**: rate lane `l < 17` of the state nine message cells
-hold is limb `laneLimb odd l` of cell `laneCellIdx odd l`; the capacity lanes are zero. -/
-theorem lane_messageState (cells : Fin 9 → E) (odd : Bool) (l : Fin 25) :
-    Keccak.lane (messageState cells odd) l =
-      if h : l.val < 17 then
-        ((cells ⟨laneCellIdx odd l, laneCellIdx_lt_nine odd h⟩).limb (laneLimb odd l)).lane
-      else 0 :=
-  lane_messageState_nat cells odd l l.isLt
+/-- **Where the cells hold each lane**: lane `l` of the state thirteen cells hold is limb
+`laneLimb odd l` of cell `laneCell odd l`. -/
+theorem lane_stateOfCells (cells : Fin 13 → E) (odd : Bool) (l : Fin 25) :
+    Keccak.lane (stateOfCells cells odd) l =
+      ((cells (laneCell odd l)).limb (laneLimb odd l)).lane :=
+  lane_stateOfCells_nat cells odd l l.isLt
+
+/-- The cells `KECCAK` writes hold lane `l` where `lane_stateOfCells` reads it. -/
+theorem limb_cellsOfState (S : KeccakState) (odd : Bool) (l : Fin 25) :
+    (cellsOfState S odd (laneCell odd l)).limb (laneLimb odd l) = K.ofLane (Keccak.lane S l) := by
+  cases odd <;> fin_cases l <;> rfl
+
+theorem laneCellIdx_lt_nine (odd : Bool) {l : ℕ} (hl : l < 17) : laneCellIdx odd l < 9 := by
+  unfold laneCellIdx; split <;> omega
+
+theorem nine_le_laneCellIdx (odd : Bool) {l : ℕ} (hl : 17 ≤ l) : 9 ≤ laneCellIdx odd l := by
+  unfold laneCellIdx; split <;> omega
 
 /-! ## A block XORed into a state -/
 
@@ -227,88 +239,73 @@ theorem absorbBlock_eq (S : KeccakState) (block : List UInt8) :
     absorbBlock S block = keccakF1600 (xorRate S block) := rfl
 
 /-- Lane `l` of a block is where its cells hold it in the block's layout. -/
-theorem leLane_blockBytes (odd : Bool) (blk : List E) (l : ℕ) :
+theorem leLane_blockBytes (odd : Bool) (blk : List E) {l : ℕ} (hl : l < 17) :
     littleEndianLane (blockBytes odd blk) l =
       ((blk.getD (laneCellIdx odd l) 0).limb (laneLimb odd l)).lane := by
   cases odd
   · simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, leLane_cellsBytes, laneCellIdx,
-      laneLimb, laneLimbIdx]
+      laneLimb, laneLimbIdx, false_or, show ¬ 17 ≤ l by omega]
   · simp only [blockBytes, ↓reduceIte, ← leLane_succ, leLane_cellsBytes, laneCellIdx, laneLimb,
-      laneLimbIdx]
+      laneLimbIdx, true_or]
+
+/-- **The cells of a state plus a block's nine cells hold the state with the block XORed into
+its rate**, in the block's layout. -/
+theorem stateOfCells_xor {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 13 → E}
+    (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0) :
+    stateOfCells I odd = xorRate S (blockBytes odd blk) := by
+  apply Vector.ext
+  intro i hi
+  have e := lane_fin (stateOfCells I odd) ⟨i, hi⟩
+  simp only [Fin.getElem_fin] at e
+  rw [← e, lane_stateOfCells I odd ⟨i, hi⟩, xorRate, Vector.getElem_ofFn, hI, limb_add,
+    limb_cellsOfState, lane_add, lane_ofLane]
+  by_cases h : i < 17
+  · have h9 := laneCellIdx_lt_nine odd h
+    simp only [laneCell, h9, ↓reduceIte, h, leLane_blockBytes odd blk h]
+  · have h9 := nine_le_laneCellIdx odd (Nat.le_of_not_lt h)
+    simp only [laneCell, show ¬ laneCellIdx odd i < 9 by omega, ↓reduceIte, h, limb_zero,
+      lane_zero, UInt64.xor_zero]
+
+/-- **One `KECCAK` absorbs a block**: inputs that are the cells of `S` in the block's layout plus
+the block's nine cells (the capacity cells unchanged) permute to `absorbBlock S (blockBytes inOdd
+blk)`. -/
+theorem keccak_block {S : KeccakState} {inOdd : Bool} {blk : List E} {I : Fin 13 → E}
+    (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blk.getD c 0 else 0) :
+    keccakF1600 (stateOfCells I inOdd) = absorbBlock S (blockBytes inOdd blk) := by
+  rw [stateOfCells_xor hI, absorbBlock_eq]
+
+/-- The zero state. -/
+abbrev zeroState : KeccakState := Vector.replicate 25 0
 
 /-- The zero state's lanes are zero. -/
 @[simp] theorem lane_zeroState (l : ℕ) : Keccak.lane zeroState l = 0 := by
   unfold Keccak.lane zeroState; simp [Array.getD]
 
-/-- The nine message cells of a block, from the list of its cells (`0` past its end). -/
-def blockMsg (blk : List E) (c : Fin 9) : E := blk.getD c.val 0
+/-- The zero state's cells are zero. -/
+theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
+    cellsOfState (Vector.replicate 25 0) odd c = 0 := by
+  apply E.ext
+  intro i
+  rw [limb_zero]
+  cases odd <;> fin_cases c <;> fin_cases i <;> rfl
 
-/-- **A block's message state is the block XORed into the zero state's rate**, in the block's
-layout. -/
-theorem messageState_blockMsg (odd : Bool) (blk : List E) :
-    messageState (blockMsg blk) odd = xorRate zeroState (blockBytes odd blk) := by
-  apply Vector.ext
-  intro i hi
-  have e := lane_fin (messageState (blockMsg blk) odd) ⟨i, hi⟩
-  simp only [Fin.getElem_fin] at e
-  rw [← e, lane_messageState (blockMsg blk) odd ⟨i, hi⟩, xorRate, Vector.getElem_ofFn]
-  by_cases h : i < 17
-  · simp only [h, ↓reduceDIte, ↓reduceIte, leLane_blockBytes odd blk, blockMsg,
-      lane_zeroState, UInt64.zero_xor]
-  · simp only [h, ↓reduceDIte, ↓reduceIte, lane_zeroState]
-
-/-- Lane `l < 25` of two states added is the two lanes XORed. -/
-theorem lane_addStates (a b : KeccakState) (l : Fin 25) :
-    Keccak.lane (addStates a b) l = Keccak.lane a l ^^^ Keccak.lane b l := by
-  rw [lane_fin, lane_fin, lane_fin]
-  simp [addStates]
-
-/-- A block XORed into the zero state's rate, added to `S`, is the block XORed into `S`'s. -/
-theorem addStates_xorRate_zero (S : KeccakState) (bs : List UInt8) :
-    addStates (xorRate zeroState bs) S = xorRate S bs := by
-  apply Vector.ext
-  intro i hi
-  have hs : Keccak.lane S i = S[i] := lane_fin S ⟨i, hi⟩
-  simp only [addStates, xorRate, Vector.getElem_ofFn, lane_zeroState, hs]
-  by_cases h : i < 17 <;> simp [h, UInt64.xor_comm]
-
-/-- The zero state added changes nothing. -/
-theorem addStates_zeroState (a : KeccakState) : addStates a zeroState = a := by
-  apply Vector.ext
-  intro i hi
-  simp [addStates, zeroState]
-
-/-- **A sponge block absorbs its cells**: a `KECCAK` continuing `S` as a sponge block, its nine
-message cells those of `blk` in the layout `odd`, outputs `absorbBlock S (blockBytes odd blk)`. -/
-theorem keccak_cont (S : KeccakState) (odd : Bool) (blk : List E) :
-    keccakF1600 (addStates (messageState (blockMsg blk) odd) S) =
-      absorbBlock S (blockBytes odd blk) := by
-  simp only [messageState_blockMsg, addStates_xorRate_zero, absorbBlock_eq]
-
-/-- **A fresh block absorbs its cells into the zero state.** -/
-theorem keccak_fresh (odd : Bool) (blk : List E) :
-    keccakF1600 (messageState (blockMsg blk) odd) = absorbBlock zeroState (blockBytes odd blk) := by
-  rw [← keccak_cont, addStates_zeroState]
-
-/-- A plain sponge block's flags: its layout, `cont` and its outputs, no flag changing a lane. -/
+/-- A plain block's flags: no flag changes a lane or takes a hinted value, and no stream write. -/
 def plainFlags (f : KeccakFlags) : Bool :=
-  !f.kp && f.shift.isNone && !f.start && !f.chain && !f.nodeL && !f.nodeR && !f.dig && !f.enc
+  !f.kp && f.shift.isNone && !f.start && !f.chain && !f.nodeL && !f.nodeR && !f.dig && !f.enc &&
+    f.sw.isNone
 
-/-- **A plain block's input** is its message's state, the previous state added under `cont`, whatever
-the hinted value. -/
-theorem keccakInput_plain {f : KeccakFlags} (hf : plainFlags f = true) (cells : Fin 9 → E) (imm : K)
-    (prev : KeccakState) (v : List UInt8) :
-    keccakInput f cells imm prev v = some (if f.cont then
-      addStates (messageState (withImmediate cells imm) f.odd) prev
-      else messageState (withImmediate cells imm) f.odd) := by
+/-- **A plain block's input** is the state its cells hold, `imm` added to cell `2`'s high limb,
+whatever the hinted value. -/
+theorem keccakInput_plain {f : KeccakFlags} (hf : plainFlags f = true) (cells : Fin 13 → E) (imm : K)
+    (v : List UInt8) : keccakInput f cells imm v = some (stateOfCells (withImmediate cells imm) f.odd) := by
   simp only [plainFlags, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     Option.isNone_iff_eq_none] at hf
-  obtain ⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hf
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hf
   unfold keccakInput
-  cases hc : f.cont <;> simp [*]
+  simp [*]
 
 /-- No immediate leaves the cells as they are. -/
-theorem withImmediate_zero (cells : Fin 9 → E) : withImmediate cells (K.ofBits 0) = cells := by
+theorem withImmediate_zero (cells : Fin 13 → E) : withImmediate cells (K.ofBits 0) = cells := by
   funext c
   unfold withImmediate
   split

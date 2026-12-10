@@ -32,16 +32,16 @@ inductive OffsetInstruction
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
   /-- `KECCAK`: its nine message cells `fp[m0], …, fp[m5]`, `fp[run]`, `fp[run + 1]`, `fp[b8]`,
-  `imm` added to cell `2`'s high limb, the token cell `fp[tok]` and the output cells from
-  `fp[out]` on, as `flags` say (`keccakRow?`). -/
-  | keccak (m0 m1 m2 m3 m4 m5 run b8 tok out imm : ℕ) (flags : KeccakFlags)
+  `imm` added to cell `2`'s high limb, and its four capacity cells `fp[cap + k]` are read, and the
+  output cells from `fp[out]` on are written, as `flags` say (`executeWith`). -/
+  | keccak (m0 m1 m2 m3 m4 m5 run b8 cap out imm : ℕ) (flags : KeccakFlags)
   deriving DecidableEq
 
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
 `KeccakFlags`, the set ones only: `(.ofBits { odd := true, shift := some 3 })`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String :=
-  let bits := [(f.odd, "odd"), (f.w0, "w0"), (f.w1, "w1"), (f.trunc, "trunc"), (f.more, "more"),
-    (f.cont, "cont"), (f.kp, "kp"), (f.start, "start"), (f.chain, "chain"), (f.nodeL, "nodeL"),
+  let bits := [(f.odd, "odd"), (f.w0, "w0"), (f.w1, "w1"), (f.trunc, "trunc"), (f.st, "st"),
+    (f.outOdd, "outOdd"), (f.kp, "kp"), (f.start, "start"), (f.chain, "chain"), (f.nodeL, "nodeL"),
     (f.nodeR, "nodeR"), (f.dig, "dig"), (f.enc, "enc")]
   let fields := (bits.filter (·.1)).map (s!"{·.2} := true") ++
     (f.shift.toList.map fun s ↦ s!"shift := some {s.val}") ++ (f.sw.toList.map fun c ↦ s!"sw := some {c.val}")
@@ -60,10 +60,10 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .set o k0 k1 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1)
   | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out imm flags =>
+  | .keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm flags =>
       .keccak #v[addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3,
           addressOfIndex m4, addressOfIndex m5] (addressOfIndex run) (addressOfIndex b8)
-        (addressOfIndex tok) (addressOfIndex out) (K.ofBits imm) flags
+        (addressOfIndex cap) (addressOfIndex out) (K.ofBits imm) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :

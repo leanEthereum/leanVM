@@ -273,31 +273,32 @@ def _word(e):
     return (a[0], a[1])
 
 
-KF_BITS = ('odd', 'w0', 'w1', 'trunc', 'more', 'cont', 'kp', 'start', 'chain', 'nodeL', 'nodeR', 'dig', 'enc')
+KF_BITS = ('odd', 'w0', 'w1', 'trunc', 'st', 'outOdd', 'kp', 'start', 'chain', 'nodeL', 'nodeR', 'dig', 'enc')
 
 
 class KF(collections.namedtuple('KF', KF_BITS + ('shift', 'sw'))):
     """A `KECCAK`'s flags (`KeccakFlagBits`): the thirteen bits, then `shift` and `sw`, each `None` or `0..7`."""
 
     @property
-    def linked(self):
-        """`KeccakFlagBits.linked`: the row reads a token."""
-        return self.cont or self.chain or self.nodeL or self.nodeR
-
-    @property
     def free(self):
         """`KeccakFlagBits.free`: the row takes a hinted value."""
         return self.start or self.nodeL or self.nodeR or self.dig or self.enc
 
-    def skips(self, c):
-        """`KeccakFlagBits.skips`: message cell `c` is not read."""
-        return (c == 0 and self.dig) or (c == 3 and (self.start or self.nodeR)) or (c == 4 and self.nodeL)
+    def unread(self, c):
+        """`KeccakFlagBits.unread`: read cell `c` (of thirteen) is not read."""
+        return (c == 0 and self.dig) or (c == 3 and self.start)
+
+    def out_count(self):
+        """`Core.keccakOutCount`: the cells of the output run, thirteen under `st`, two under `w1`, else one."""
+        return 13 if self.st else 2 if self.w1 else 1
 
     def writes(self):
-        """Which of the output cells `out`, `out + 1`, `out + 2` the row writes: both value cells under a stream
-        write, else the first under `w0` and the second under `w1`; the token cell under `more`."""
+        """Which cells of the output run the row writes: all thirteen under `st`; else both under a stream write,
+        otherwise the first under `w0` and the second under `w1`."""
+        if self.st:
+            return (True,) * 13
         sw = self.sw is not None
-        return (sw or self.w0, sw or self.w1, self.more)
+        return (sw or self.w0, sw or self.w1)
 
 
 def kf(**bits):
@@ -340,7 +341,8 @@ def keccak_flags_text(f):
 def core_atom(e, env):
     """An atom as `Core.Atom`, values by number: `('const', x, word)`, `('add'|'mul', x, a, b)`, `('copy', x, a)`,
     `('load', p, o, w)`, `('assertEq', a, b)`, `('assertNe', a, b, c)`, `('rangeCheck', ...)`, `('assertInK', a, b)`,
-    `('keccak', msgs, tok, outs, imm, flags)` (`keccak_flags`), `('frameAddr', x, xs)`,
+    `('keccak', ins, outs, imm, flags)` (`keccak_flags`; `ins` the thirteen read values, `outs` the output run),
+    `('frameAddr', x, xs)`,
     `('hint', core_hint)`, `('touch', p, o)`."""
     h, a = head(e)
     k = h[1:]
@@ -361,7 +363,7 @@ def core_atom(e, env):
     if k == 'assertInK':
         return ('assertInK', val(a[0]), val(a[1]))
     if k == 'keccak':
-        return ('keccak', vals(a[0], env), val(a[1]), vals(a[2], env), a[3], keccak_flags(a[4]))
+        return ('keccak', vals(a[0], env), vals(a[1], env), a[2], keccak_flags(a[3]))
     if k == 'frameAddr':
         return ('frameAddr', val(a[0]), vals(a[1], env))
     if k == 'hint':

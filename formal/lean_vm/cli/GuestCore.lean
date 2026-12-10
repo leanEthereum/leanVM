@@ -110,7 +110,7 @@ def pAtom : Atom → String
   | .assertNe x inv p => s!".assertNe {pV x} {pV inv} {pV p}"
   | .rangeCheck x y t1 t2 k => s!".rangeCheck {pV x} {pV y} {pV t1} {pV t2} {pV k}"
   | .assertInK a b => s!".assertInK {pV a} {pV b}"
-  | .keccak msgs tok outs imm f => s!".keccak {pVs msgs} {pV tok} {pVs outs} {imm} {keccakFlagsTerm f}"
+  | .keccak ins outs imm f => s!".keccak {pVs ins} {pVs outs} {imm} {keccakFlagsTerm f}"
   | .frameAddr p run => s!".frameAddr {pV p} {pVs run}"
   | .hint h => s!".hint {pHint h}"
   | .touch t p => s!".touch {pV t} {pV p}"
