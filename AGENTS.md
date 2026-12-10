@@ -54,6 +54,7 @@ Rules:
 
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
+- **`crates/verifier`'s verdict or the proof's bytes**: the port `formal/lean_vm_asm/rustc/vm`, its pinned assembly (`formal/lean_vm_asm/rustc/build.sh --pin`) and the machine-code proofs (`formal-vm-asm-repair`). Until the port is in sync, the machine-code theorems do not establish correctness against the changed verifier, and the Linux bindings can reject proofs it accepts.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the proof's bytes in `formal/Statement/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
@@ -120,6 +121,8 @@ cargo leanvm-bench --prover stable fibonacci --n <steps>
 1. **Rust**, `crates/verifier`: what `AggregateProof::verify` and `cpu::verify` run. No dependencies, `unsafe`, `core::arch`, `cfg(target_arch)` or threads.
 2. **Lean**, `formal/Statement/Verifier/` (its constants in `formal/Statement/LeanVmVerifier.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
 3. **Recursive**, `guests/lean_ethereum.py`.
+
+A fourth implementation, not a fourth reference: `formal/lean_vm_asm/rustc/vm`, a `no_std`, allocation-free port of `crates/verifier` that takes the program prepared once. `formal/lean_vm_asm` proves the assembly the pinned rustc emits from it against the Lean verifier, and the bindings run that assembly on Linux x86-64 and AArch64 (`bindings/proved_vm`); on other targets they run `crates/verifier`.
 
 Security and Fiat-Shamir:
 

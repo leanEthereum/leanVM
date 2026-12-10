@@ -1,36 +1,55 @@
 # Machine-code proofs of the leanVM verifier
 
-`formal/lean_vm_asm` holds the leanVM part of [#837](https://github.com/leanEthereum/leanVM/pull/837) (at `df4acb9ce9`), without its leanXMSS and leanSPHINCS parts, which `formal/lean_sig_asm` and `formal/elf` replace. It is a Lake package (`lakefile.toml`); its code libraries `NativeRustcVm{X64,Arm}Code` build, the proofs do not yet, and no gate builds it.
+`formal/lean_vm_asm` proves verdict correctness and memory confinement for the pinned x86-64 and AArch64 assembly of `leanvm_verify(ctx)`. The pinned `rustc` emits that assembly from `rustc/vm/`, a port of `crates/verifier` that uses neither the standard library nor an allocator for verification. Under the caller and placement premises, if the entry checks pass, the assembly returns the verdict of `verifyWith` (`formal/Statement/Verifier/Lib.lean`) for the proof's bytes, bytecode and public input. At return, memory agrees with entry memory outside the working area and stack frame. The theorems assume the caller prepares the bytecode with `NativeVm.Model.prepare`.
+
+[`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and how to check the shipped artifact.
+
+## Statements
+
+The statement files are in `VmAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
+
+| File | Defines |
+| --- | --- |
+| `Sizes.lean` | `ctxWords`, `workWords`, `leanvmStackSizeX64` |
+| `FunctionsX64.lean`, `FunctionsArm.lean` | `vmFunctions`, `AllPlaced` |
+| `X64.lean`, `Arm.lean` | `Pre`, `verdict`, `Returns`, `VerifyCorrect`, `VerifyConfined`, `Theorems` |
+| `BinaryX64.lean`, `BinaryArm.lean` | the linked-ELF specification and `LinkedElfVerifyConfined` |
+
+## Theorems
+
+| Theorem | Module | States |
+| --- | --- | --- |
+| `VmAsm.X64.theorems_hold`, `VmAsm.Arm.theorems_hold` | `VmAsm/{X64,Arm}.lean` | `VmAsm.Statement.{X64,Arm}.Theorems` |
+| `VmAsm.{X64,Arm}.verifyConfined_iff_verifyCorrect` | `VmAsm/{X64,Arm}.lean` | `VerifyConfined` and `VerifyCorrect` are equivalent |
+| `VmAsm.{X64,Arm}.linkedElfVerifyConfined` | `VmAsm/{X64,Arm}.lean` | `LinkedElfVerifyConfined`, a layout instance whose proof does not check the ELF's instruction bytes |
+| `VmAsm.Witness.{X64,Arm}.hypotheses_hold_together` | `VmAsm/Witness/{X64,Arm}.lean` (the [witness library](lakefile.toml)) | the hypotheses hold together on one host and one entry state, without exhibiting an accepting proof |
+| `NativeVm.Equiv.verify_eq` | `NativeVm/Equiv/Verify.lean` | the model on prepared words returns `verifyWith`'s verdict |
+
+`#guard_msgs` on `#print axioms` pins the first three rows to `propext`, `Classical.choice` and `Quot.sound`. The gate checks all five rows.
 
 ## What is here
 
-| Path | Holds | State |
-| --- | --- | --- |
-| `rustc/vm/` | `leanvm_verify`, a `no_std`, allocation-free verifier, and its tests against `crates/verifier` | follows `main`'s proof format and `crates/verifier`'s verdicts |
-| `rustc/vm/asm/`, `rustc/SHA256SUMS` | the assembly `rustc/build.sh` writes from it for x86-64 and AArch64 | current, reproducible (`rustc/build.sh --check`) |
-| `run/check.sh`, `run/harness.rs`, `run/reference/` | the assembled verifier against `crates/verifier`, on fixtures and altered copies, with guard pages | current on x86-64, AArch64 needs `qemu-aarch64-static` |
-| `run/timing.sh` | times the crate as cargo compiles it, the assembly, and `crates/verifier` | current |
-| `NativeVm/` | the Lean model the Rust mirrors, and `NativeVm/Equiv`, its equivalence with `Statement/Verifier` | #837's: the proof format and the program argument below are not in it |
-| `NativeRustcVm/`, `NativeRustcVmX64/`, `NativeRustcVmArm/` | the proofs about #837's assembly | #837's: about assembly that `rustc/vm/asm/` no longer holds, importing `NativeRustc{X64,Arm}` modules that now live in `formal/lean_sig_asm` and `formal/elf` |
-| `rustc/ingest/vm-names.txt`, `rustc/vm/gen/Data.lean` | the function names the ingestion reads, and the generator of `rustc/vm/src/data.rs` | #837's |
-
-## What the Rust does that #837's did not
-
-- It reads the proof as `crates/verifier` does: scalars from the front, each Merkle opening pruned and read from the back, no decoding pass and no decoded area.
-- A level-0 leaf is its row behind the zero words of the lanes the commitment leaves out (`LayoutW::stack_lanes`).
-- The bus's bytecode claim is checked last.
-- It takes the program prepared once (`native_vm::prepare`, as `crates/verifier`'s `Bytecode::new`): the Fiat-Shamir IV and the bytecode grouped by block and value. The verifier trusts those words as it trusted the bytecode's, so an end theorem has to assume, or a separate proof has to show, that they are `prepare`'s of the bytecode.
-
-The context is 10 words (`rustc/vm/src/lib.rs`).
+| Path | Holds |
+| --- | --- |
+| `rustc/vm/` | the Rust that is compiled: `leanvm_verify`, and `prepare` for callers with an allocator. `gen/Data.lean` writes `src/data.rs` from the model |
+| `rustc/vm/asm/`, `rustc/SHA256SUMS` | the pinned assembly and its hashes (`rustc/build.sh --pin` writes them, `--check` reproduces them) |
+| `rustc/ingest/` | the generated wrappers' check (`wrappers.sh`) and the comparison of the ingested programs with rustc's assembly (`faithful.sh`) |
+| `NativeVm/` | the Lean model the Rust mirrors (`Model/`), the caller's contract (`Entry.lean`) and the model's equivalence with the statement's verifier (`Equiv/`) |
+| `NativeRustcVm/` | representation and framing lemmas both architectures share |
+| `NativeRustcVmX64/`, `NativeRustcVmArm/` | the ingested code (`Code/`, generated) and the proofs, function by function |
+| `VmAsm/` | the statements, the root theorems and the witnesses |
+| `cli/` | the linked-ELF checkers `check-linked-elf-vm-{x64,arm}`, the printers and the wrapper generators |
+| `run/` | the assembled verifier against `crates/verifier` on fixtures (`check.sh`), the live checks of a linked library (`empirical-check.sh`), the mutation test of the gates, and `timing.sh` |
 
 ## Checks
 
+From the repository root:
+
 ```sh
-formal/lean_vm/scripts/export-verifier-fixtures-rust.sh /tmp/vmfix
-(cd formal/lean_vm_asm/rustc/vm && VM_FIXTURES=/tmp/vmfix cargo test --release)
-formal/lean_vm_asm/rustc/build.sh --check
-CHECK_VM_FIXTURES=/tmp/vmfix formal/lean_vm_asm/run/check.sh
-formal/lean_vm_asm/run/timing.sh /tmp/vmfix
+formal/check-all.sh lean_vm_asm
+formal/lean_vm_asm/run/check.sh --arch arm
+(cd bindings && cargo build --release -p lean-pq-native)
+formal/lean_vm_asm/run/empirical-check.sh
 ```
 
-`run/timing.sh` says how to export aggregation proofs as fixtures.
+`formal/check-all.sh lean_vm_asm` is the gate CI runs (`.github/workflows/vm-asm-proofs.yml`). After a change to the Rust, the compiler or Kraken, follow `.agents/skills/formal-vm-asm-repair`.
