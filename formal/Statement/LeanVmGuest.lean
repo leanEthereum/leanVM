@@ -417,13 +417,9 @@ instance : Encode NodeWitness := .via fun w ↦
     w.xmssOtherCells, w.sphincsOtherCells)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 
-/-- The guest decoder's input: the program, then the execution's memory log-size, memory, steps
-and the `KECCAK` steps' hinted values (`Execution.keccakFree`), which hold signature data that
-memory does not. -/
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
     (execution : Execution program) : List Nat :=
-  encode program ++ encode execution.logMemorySize ++ encode execution.memory ++
-    encode execution.stepCount ++ encode execution.keccakFree
+  encode program ++ encode execution
 
 end LeanVM.CostMachine
 
@@ -444,8 +440,7 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
 /-- The decoder's budget, with the deployed guest's constants: `program` is only ever
 `Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : Nat :=
-  2 ^ 18 * (execution.stepCount + execution.keccakFree.length) +
-    2 ^ 24 * 2 ^ execution.logMemorySize + 2 ^ 36
+  2 ^ 18 * execution.stepCount + 2 ^ 24 * 2 ^ execution.logMemorySize + 2 ^ 36
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
