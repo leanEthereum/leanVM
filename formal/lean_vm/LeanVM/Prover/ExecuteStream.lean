@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteKeccak
+public import Statement.Prover.Execute
 import LeanVM.Parameters.Field
 import LeanVM.Semantics.Lemmas
 import Common.Lanes
@@ -17,6 +17,14 @@ namespace LeanVM.Prover.Exec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
+
+/-- The two cells a stream write at byte `2c` leaves of the cells `a` and `b`: `value` at bytes
+`2c` to `2c + 17`, the others as they were. -/
+def streamCells (c : Fin 8) (a b : E) (value : List UInt8) : E × E :=
+  let bytes := a.toBytes ++ b.toBytes
+  let bytes := bytes.take (2 * c.val) ++ value ++ bytes.drop (2 * c.val + 18)
+  let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
+  (E.ofLimbs (word 0) (word 1), E.ofLimbs (word 2) (word 3))
 
 /-- Bytes `m` to `m + n - 1` of `l`, read one by one. -/
 theorem rangeMap_getD (l : List UInt8) (m n : ℕ) (h : m + n ≤ l.length) :

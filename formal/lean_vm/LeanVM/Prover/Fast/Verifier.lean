@@ -8,8 +8,8 @@ import LeanVM.Facts.Verifier
 /-!
 # The sponge's permutation input, compiled once per permutation
 
-`duplexInput` reads each lane's addend from the list of the waiting scalars' lanes, rebuilt for
-each; `duplexInput.fast` builds it once, as an array.
+`duplexInput` reads each of the sixteen rate lanes from the list of the waiting scalars' lanes,
+rebuilt for each; `duplexInput.fast` builds it once, as an array.
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -19,7 +19,7 @@ open LeanVM.Semantics
 /-- `duplexInput`, the waiting scalars' lanes built once. -/
 def duplexInput.fast (sp : Sponge) : KeccakState :=
   let lanes := (pendingLanes sp.pending).toArray
-  Vector.ofFn fun i ↦ Keccak.lane sp.state i ^^^ lanes.getD i 0
+  Vector.ofFn fun i ↦ if i.val < 16 then lanes.getD i 0 else Keccak.lane sp.state i
 
 /-- **`duplexInput` compiles with the lanes built once.** -/
 @[csimp] theorem duplexInput.fast_eq : @duplexInput = @duplexInput.fast := by
@@ -66,7 +66,7 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
-  -- claim. The polynomial has degree `PRODUCT_BITS - 1`.
+  -- claim. The polynomial has degree `productBits - 1`.
   VerifierProgram.grindProofOfWork (grindingBits (productBits - 1))
   let s ← VerifierProgram.sampleChallenge
   let mu := keccakInstanceWeights s
