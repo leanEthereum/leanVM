@@ -24,8 +24,9 @@ namespace HashSig
 
 /-- `8 n`: a digest's bits (`144`, `n = 18` bytes), leanXMSS's. -/
 def digestBits : Nat := 144
-/-- `w`: the bits of a Winternitz digit (`2`). -/
+/-- The bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
+/-- `w`: a chain's positions (`4`). -/
 def chainLength : Nat := 2 ^ winternitzBits
 /-- A digest: a tweakable hash's output, `n` bits (a chain value, a Merkle node, a root). -/
 abbrev Digest := BitVec digestBits
