@@ -283,7 +283,7 @@ pub fn disassemble(prog: &[Op]) -> String {
                 flags,
             } => format!(
                 "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}],fp[{}],fp[{}], run=fp[{run}..+2], b8=fp[{b8}], cap=fp[{cap}..+4], imm={imm:#x}) {flags:?}",
-                keccak_written(flags),
+                keccak_out_len(flags),
                 m[0],
                 m[1],
                 m[2],

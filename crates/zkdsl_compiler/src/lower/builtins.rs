@@ -139,7 +139,7 @@ impl FnLower<'_> {
             },
             None => self.keccak_pad_run() + 1,
         };
-        let written = keccak_written(&flags);
+        let written = keccak_out_len(&flags);
         let c = match self.cell_run(&args[1]) {
             CellRun::Stack { base, len } if len == written => base,
             CellRun::Stack { len, .. } => self.fail(format!(

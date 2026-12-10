@@ -77,7 +77,7 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             f(run, Role::Run(2));
             f(b8, Role::Use);
             f(cap, Role::Run(isa::CAP_CELLS as u32));
-            f(c, Role::OutRun(keccak_written(flags)));
+            f(c, Role::OutRun(keccak_out_len(flags)));
         }
     }
 }

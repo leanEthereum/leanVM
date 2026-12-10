@@ -86,7 +86,7 @@ pub(crate) enum LOp {
         dst: Off,
     },
     /// `KECCAK`: one permutation. The six `m` cells and `b8` are addressed independently, `run` (2 cells), the
-    /// capacity `cap` (4 cells) and the output `c` (the [`keccak_written`] cells its flags write) are consecutive runs.
+    /// capacity `cap` (4 cells) and the output `c` (the [`keccak_out_len`] cells its flags name) are consecutive runs.
     Keccak {
         m: [Off; 6],
         run: Off,
@@ -98,13 +98,26 @@ pub(crate) enum LOp {
     },
 }
 
-/// The cells a `KECCAK` of `flags` writes from its `out`: the state's thirteen under `st`, else the digest's first,
+/// The cells a `KECCAK` of `flags` names from its `out`: the state's thirteen under `st`, else the digest's first,
 /// and its second under `w1`.
-pub(crate) fn keccak_written(flags: &KeccakFlags) -> u32 {
+pub(crate) fn keccak_out_len(flags: &KeccakFlags) -> u32 {
     if flags.st {
         isa::STATE_CELLS as u32
     } else {
         1 + u32::from(flags.w1)
+    }
+}
+
+/// The cells a `KECCAK` of `flags` writes from its `out` `c`: the state's thirteen under `st`, else `c` under `w0` and
+/// `c + 1` under `w1`.
+pub(crate) fn keccak_written(c: Off, flags: &KeccakFlags) -> Vec<Off> {
+    if flags.st {
+        (c..c + isa::STATE_CELLS as u32).collect()
+    } else {
+        [(flags.w0, c), (flags.w1, c + 1)]
+            .into_iter()
+            .filter_map(|(w, o)| w.then_some(o))
+            .collect()
     }
 }
 
