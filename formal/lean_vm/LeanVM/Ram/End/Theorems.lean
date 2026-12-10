@@ -15,7 +15,7 @@ import LeanVM.Guest.EndExecFinal
 import LeanVM.Guest.Batch.End
 import LeanVM.Protocol.ExperimentRpm
 import XmssSecurity.Correctness
-import XmssSecurity.EndRpm
+import XmssSecurity.PackedBounds
 import XmssSecurity.Natural
 import Sphincs.Security
 import Sphincs.Natural
@@ -53,6 +53,7 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
   batchingSound := LeanVM.Guest.Batch.batchingSound_holds
   leanXmssCorrect := LeanXmss.Correctness.verify_of_sign
   leanXmssStronglyUnforgeable := XmssSecurity.leanXmss_rpm_security
+  leanXmssDirectQuerySecurity := XmssSecurity.packed_direct_selected_bound
   leanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyUnforgeable
   leanDaComplete := LeanDa.leanDa_complete
   leanDaPositionBinding := LeanDa.leanDa_positionBinding_rpm
@@ -79,6 +80,7 @@ public theorem theorems_iff_vcv (PE PD : CostMachine.Program) :
         LeanVM.Node.GuestKnowledgeSoundness PD ∧ LeanVM.Node.StatementDigestBinds ∧
         LeanVM.Guest.Completeness.GuestExecutionComplete ∧ LeanVM.Guest.Batch.BatchingSoundVcv ∧
         LeanXmss.LeanXmssCorrect ∧ LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeableVcv ∧
+        LeanXmss.RandomPermutationModel.DirectQuerySecurityVcv ∧
         Sphincs.LeanSphincsStronglyUnforgeableVcv ∧ LeanDa.LeanDaComplete ∧
         LeanDa.LeanDaPositionBindingVcv ∧ LeanDa.LeanDaMembershipSoundVcv) := by
   constructor
@@ -89,13 +91,15 @@ public theorem theorems_iff_vcv (PE PD : CostMachine.Program) :
       h.statementDigestBinds, h.guestExecutionComplete,
       LeanVM.Guest.Batch.batchingSound_iff_vcv.1 h.batchingSound, h.leanXmssCorrect,
       XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv.1 h.leanXmssStronglyUnforgeable,
+      XmssSecurity.directQuerySecurity_iff_vcv.1 h.leanXmssDirectQuerySecurity,
       Sphincs.leanSphincsStronglyUnforgeable_iff_vcv.1 h.leanSphincsStronglyUnforgeable,
       h.leanDaComplete, LeanDa.leanDaPositionBinding_iff_vcv.1 h.leanDaPositionBinding,
       LeanDa.leanDaMembershipSound_iff_vcv.1 h.leanDaMembershipSound⟩
-  · rintro ⟨h1, h2, h3, h4, h5, h6, hxc, h7, h8, h9, h10, h11⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, hxc, h7, hd, h8, h9, h10, h11⟩
     exact ⟨(LeanVM.knowledgeSoundness_extractorComputedBy_iff_vcv PE).2 h1,
       LeanVM.completeness_iff_vcv.2 h2, h3, h4, h5, LeanVM.Guest.Batch.batchingSound_iff_vcv.2 h6,
       hxc, XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv.2 h7,
+      XmssSecurity.directQuerySecurity_iff_vcv.2 hd,
       Sphincs.leanSphincsStronglyUnforgeable_iff_vcv.2 h8, h9,
       LeanDa.leanDaPositionBinding_iff_vcv.2 h10, LeanDa.leanDaMembershipSound_iff_vcv.2 h11⟩
 

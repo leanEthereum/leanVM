@@ -512,6 +512,18 @@ bytes the signer did not return for its message. -/
 abbrev LeanXmssStronglyUnforgeable : Prop :=
   StronglyUnforgeable sufCmaScheme lifetime securitySlack 143
 
+/-- The full-key forgery bound at a budget of direct permutation queries, including zero. -/
+def directForgeryBound (q : Nat) : Rat :=
+  ((2 * q + min 173 (2 * q + 38) : Nat) : Rat) / 2 ^ 144 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 179
+
+/-- Classical strong unforgeability of one full key. Only the adversary's forward and inverse
+permutation calls count towards the budget on each path. The game records every signing request
+and a repeated leaf loses, including when a signing request failed. -/
+abbrev DirectQuerySecurity : Prop :=
+  ∀ (q : Nat) (a : Adversary PublicKey SigningRequest (Option Signature) Forgery),
+    (∀ pk, (a pk).QueryCostAtMost adversaryPermutationCost q) →
+      Pr (run (forgeryGame sufCmaScheme a)) (· = true) ≤ directForgeryBound q
+
 end RandomPermutationModel
 
 end LeanXmss

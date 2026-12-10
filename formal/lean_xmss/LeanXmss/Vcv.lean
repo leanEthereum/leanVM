@@ -52,6 +52,13 @@ noncomputable def sufCmaSchemeVcv :
 abbrev LeanXmssStronglyUnforgeableVcv : Prop :=
   StronglyUnforgeable sufCmaSchemeVcv lifetime securitySlack 143
 
+/-- Direct-query security of the same key with the game and probability evaluated in VCVio. -/
+abbrev DirectQuerySecurityVcv : Prop :=
+  ∀ (q : Nat) (a : PublicKey → OracleComp (RandomPermutationOracles + SigningOracleSpec) Forgery),
+    (∀ pk, QueryCostAtMost (a pk) adversaryPermutationCost q) →
+      Pr{let b ← runWithRandomPermutation (forgeryGame sufCmaSchemeVcv a)}[b = true] ≤
+        ENNReal.ofReal (directForgeryBound q)
+
 end RandomPermutationModel
 
 end LeanXmss

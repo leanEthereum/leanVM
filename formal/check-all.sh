@@ -261,7 +261,7 @@ lean_xmss() {
   build lean_xmss '(LeanXmss|XmssSecurity)'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
     XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
-    XmssSecurity.packed_direct_selected_bound XmssSecurity.packed_direct_bits_138 XmssSecurity.packed_direct_min_bound XmssSecurity.packed_direct_bits_137 XmssSecurity.packed_direct_weighted_bound \
+    XmssSecurity.packed_direct_selected_bound XmssSecurity.packed_direct_bits_138 XmssSecurity.directQuerySecurity_iff_vcv XmssSecurity.packed_direct_min_bound XmssSecurity.packed_direct_bits_137 XmssSecurity.packed_direct_weighted_bound \
     XmssSecurity.packed_direct_bound_103 XmssSecurity.packed_direct_bits_136 XmssSecurity.packed_direct_bound XmssSecurity.packed_direct_bits XmssSecurity.packed_setup_bound \
     LeanXmss.Correctness.verify_of_sign LeanXmss.SigningFailure.pr_adaptive_sign_none_le
 }

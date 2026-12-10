@@ -54,3 +54,5 @@ LeanVM.Ram.End.decoder_total_le
 LeanVM.Ram.Price.Dec.decoderPrice_le
 LeanVM.Guest.DecodeR.counts_valid
 LeanXmss.Correctness.verify_of_sign
+XmssSecurity.packed_direct_selected_bound
+XmssSecurity.directQuerySecurity_iff_vcv

@@ -19,7 +19,8 @@ which the statement's is once read in VCVio (`leanXmssStronglyUnforgeable_iff_vc
 
 `packed_direct_bits_138` bounds forgery by `q / 2^138` for every positive direct-query
 budget with unrestricted signing requests. `packed_direct_selected_bound` gives the concrete
-bound for all budgets, including zero. Its verifier allowance uses the smaller of
+bound for all budgets, including zero, and supplies the trusted bundle field
+`leanXmssDirectQuerySecurity`. Its verifier allowance uses the smaller of
 173 digest units and a bound that charges collisions on one selected chain, the leaf
 and the authentication path.
 `packed_setup_bound` counts key generation together with direct queries.

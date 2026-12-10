@@ -44,6 +44,8 @@ structure Theorems
   leanXmssCorrect : LeanXmss.LeanXmssCorrect
   /-- leanXMSS is strongly unforgeable, for one key (`LeanXmss.lean`). -/
   leanXmssStronglyUnforgeable : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable
+  /-- The concrete leanXMSS bound for every direct-query budget, with unrestricted signing. -/
+  leanXmssDirectQuerySecurity : LeanXmss.RandomPermutationModel.DirectQuerySecurity
   /-- leanSPHINCS is strongly unforgeable, for one key (`LeanSphincs.lean`). -/
   leanSphincsStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable
 
