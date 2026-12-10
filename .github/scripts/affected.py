@@ -49,6 +49,8 @@ SCANS = frozenset({"statement", "sig_asm"})
 RULES = [
     (r"\.github/scripts/(test_)?affected\.py|\.github/workflows/changes\.yml", ALL, None),
     (r"\.github/CODEOWNERS", SCANS, None),
+    # Run by hand (`AGENTS.md`, "Benchmarking"). No workflow reaches it, so, as for every such file, every group.
+    (r"\.github/scripts/ci_report\.py", ALL, None),
     # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers, and for
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
