@@ -249,7 +249,7 @@ theorem osCommit_k2 (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
   show s.k + 2 ≤ o0.2.2.k + 1 + 9
   omega
 
-theorem osLam_lt (s : OsSt) : (osLam c s).2.lam < (osLam c s).2.k ∧ (osLam c s).2.lamInv < (osLam c s).2.k := by
+theorem osLam_lt (s : OsSt) : (osLam s).2.lam < (osLam s).2.k ∧ (osLam s).2.lamInv < (osLam s).2.k := by
   simp only [osLam]; omega
 
 theorem osQueries_fields (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
@@ -310,7 +310,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   set s2 := (osCommit c lvl lv s1).2 with hs2
   set s3 := (osQGrind s2).2 with hs3
   set s4 := (osPositions c lvl s3).2 with hs4
-  set s5 := (osLam c s4).2 with hs5
+  set s5 := (osLam s4).2 with hs5
   set s6 := (osHsMid c lvl lv s5).2 with hs6
   set s7 := (osQueries c lvl lv s6).2 with hs7
   have k0 : s0.k = k + 1 + 8 + 4 * (ligNRates - 1) + 1 := rfl
@@ -430,11 +430,11 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
       exact ⟨hst.ok, hst.le, by rw [hcur]; exact hcur2, hargs, hrets⟩)
     (fun σ' h ↦ h.2.1)
   -- the batching challenge
-  have b5 := BlkA.seqK b4 (fun σ' h ↦ by have := h.2.2.1; show st.k ≤ s4.k; omega) (B := (osLam c s4).1)
+  have b5 := BlkA.seqK b4 (fun σ' h ↦ by have := h.2.2.1; show st.k ≤ s4.k; omega) (B := (osLam s4).1)
     (OutB := fun σ' ↦ s5.Ok c σ' ∧ s4.k ≤ s5.k ∧
       σ' (.n s5.lam) = W.lam lv S cl ∧ σ' (.n s5.lamInv) = lamInvOf (W.lam lv S cl) ∧
       s5.cur σ' = MidW.cur1 lv cur * gen ^ (2 + lv.folds) * gen ^ 3 ∧
-      cvOf (osLam c s4).1 σ' = [[W.lam lv S cl, zeroOf (W.lam lv S cl)]] ∧ σ' (.n s5.tok) = 0 ∧
+      cvOf (osLam s4).1 σ' = [[W.lam lv S cl, zeroOf (W.lam lv S cl)]] ∧ σ' (.n s5.tok) = 0 ∧
       ∀ d : OsLvSp, d.Q = W.S3 lv S cl → PermD σ' (osLamSite c s4 d))
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       obtain ⟨ok4, -, hcur4, -⟩ := (ho1 C0 rd1 hH0).2
@@ -542,7 +542,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
     (fun σ' h ↦ h.2.1)
   -- the level
   have eL : osLevel c lvl lv st = ((osRates c lvl st).1 ++ (osRounds c lv.foldsOff lv.folds s0).1 ++
-      (osCommit c lvl lv s1).1 ++ (osQGrind s2).1 ++ (osPositions c lvl s3).1 ++ (osLam c s4).1 ++
+      (osCommit c lvl lv s1).1 ++ (osQGrind s2).1 ++ (osPositions c lvl s3).1 ++ (osLam s4).1 ++
       (osHsMid c lvl lv s5).1 ++ (osQueries c lvl lv s6).1 ++ (osGlue c lvl s7).1, (osGlue c lvl s7).2) := by
     simp only [osLevel, hfin, ↓reduceIte, List.append_assoc]
     rfl
@@ -568,7 +568,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
     rw [show (osGlue c lvl s7).2.cb = s5.cb from fq.2.2.2.2.2.1,
       show (osGlue c lvl s7).2.co = s5.co from fq.2.2.2.2.2.2]
   · show cvOf ((osRates c lvl st).1 ++ (osRounds c lv.foldsOff lv.folds s0).1 ++ (osCommit c lvl lv s1).1 ++
-      (osQGrind s2).1 ++ (osPositions c lvl s3).1 ++ (osLam c s4).1 ++ (osHsMid c lvl lv s5).1 ++
+      (osQGrind s2).1 ++ (osPositions c lvl s3).1 ++ (osLam s4).1 ++ (osHsMid c lvl lv s5).1 ++
       (osQueries c lvl lv s6).1 ++ (osGlue c lvl s7).1) σ' = _
     simp only [cvOf_append, cvOf_of_calls (osRates_calls _ _ _), cvOf_of_calls (osRounds_calls _ _ _ _),
       cvOf_of_calls (osQGrind_calls _), cvOf_of_calls (osHsMid_calls _ _ _ _), cvOf_of_calls (osGlue_calls _ _ _),
@@ -908,11 +908,11 @@ theorem osLevel_fields (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) :
         (osQGrind (osFinalMsg c lv (osRndSt c lvl lv st)).2).2).2).2
     rw [eco, osQueries_rts]
     exact ⟨Nat.zero_le _ |>.trans (by show 0 ≤ 2; omega), hrts1⟩
-  · have e : (osLevel c lvl lv st).2 = (osGlue c lvl (osQueries c lvl lv (osHsMid c lvl lv (osLam c (osPositions c lvl
+  · have e : (osLevel c lvl lv st).2 = (osGlue c lvl (osQueries c lvl lv (osHsMid c lvl lv (osLam (osPositions c lvl
         (osQGrind (osCommit c lvl lv (osRndSt c lvl lv st)).2).2).2).2).2).2).2 := by
       simp only [osLevel, hfin, ↓reduceIte]; rfl
     rw [e]
-    obtain ⟨-, -, -, -, -, -, eco⟩ := osQueries_fields c lvl lv (osHsMid c lvl lv (osLam c (osPositions c lvl
+    obtain ⟨-, -, -, -, -, -, eco⟩ := osQueries_fields c lvl lv (osHsMid c lvl lv (osLam (osPositions c lvl
         (osQGrind (osCommit c lvl lv (osRndSt c lvl lv st)).2).2).2).2).2
     refine ⟨?_, ?_⟩
     · show (osQueries c lvl lv _).2.co ≤ 2

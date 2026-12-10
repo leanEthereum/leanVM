@@ -110,7 +110,7 @@ end Arms
 
 /-- **A walk's tie.** With `0` for the previous run the path lands on its cap leaf; with a
 previous path's run it is tied to that path. -/
-theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd.read = L.read) {s : Oq} (hpd : s.pd = 6 * oqNpw s)
+theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd = 6 * oqNpw s)
     {cd : ℕ} (hcd8 : cd ≤ 8)
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))

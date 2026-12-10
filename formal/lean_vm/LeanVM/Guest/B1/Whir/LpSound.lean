@@ -14,7 +14,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Whir.DataSpecP
 import LeanVM.Guest.B1.Whir.Commit
-import LeanVM.Guest.B1.Whir.SqLoop
+public import LeanVM.Guest.B1.Whir.SqLoop
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -22,12 +22,12 @@ import Mathlib.Tactic.Ring
 /-!
 # `level_positions`, soundly
 
-`MeaningLevelPositions S d cd`: on `[w0, t0, queries, tabs, g^S]`, the `S - 1` squeezes from the
-token `t0` (`SqueezesR`), sample `j < S` (`w0`, then the squeezes) decoded into the records at
-`queries·g^(j·(128/d))`, the return the last squeeze's token. `lp_sound`: a call of a
+`MeaningLevelPositions S d cd`: on `[w0, t0, queries, tabs, g^S]`, the `S - 1` squeezes through
+the pointer `t0` (`SqRun`), sample `j < S` (`w0`, then the squeezes) decoded into the records at
+`queries·g^(j·(128/d))`, the return the last squeeze's pointer. `lp_sound`: a call of a
 specialization whose body and loop are the templates establishes it (`sqLoop_sound`, `sqChain`);
-`MeaningLevelPositions.sound`: on a table's reader, from a token naming `S0`, the samples are
-`sqSample w0 S0` and the token returned names the state after the squeezes.
+`MeaningLevelPositions.sound`: from a pointer naming `S0`, the samples are `sqSample w0 S0` and the
+pointer returned names the state after the squeezes.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -42,7 +42,7 @@ variable {P : Program} {rd : Reader}
 /-- **What `level_positions__L{d}_L{cd}` establishes** at `S` squeezes on
 `[w0, t0, queries, tabs, g^S]`. -/
 def MeaningLevelPositions (S d cd : ℕ) (rd : Reader) (args rets : List E) : Prop :=
-  ∃ (rs : List E) (t' : E), SqueezesR rd (S - 1) (args.getD 1 0) rs t' ∧
+  ∃ (rs : List E) (t' : E), SqRun rd (S - 1) (args.getD 1 0) rs t' ∧
     (∀ j < S, MeaningDecodeQueryWindows d cd rd
       [(args.getD 0 0 :: rs).getD j 0, args.getD 2 0 * gen ^ (j * (128 / d)), args.getD 3 0] []) ∧
     rets = [t']
@@ -55,16 +55,16 @@ theorem squeezeN_getD (S : KeccakState) : ∀ (n j : ℕ), j < n →
     rw [Fs.squeezeN, List.getD_cons_succ, hp, squeezeN_getD _ n j (by omega)]
     rfl
 
-/-- **`level_positions` on a table's reader**: from a token naming `S0`, sample `j` is
-`sqSample w0 S0 j`, and the token returned names the state after the `S - 1` squeezes. -/
-theorem MeaningLevelPositions.sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {S d cd : ℕ} {w0 t0 queries tabs gS : E} {rets : List E} {S0 : KeccakState}
-    (h : MeaningLevelPositions S d cd rd [w0, t0, queries, tabs, gS] rets) (ht : rd.TokenOf t0 S0) :
+/-- **`level_positions` from a pointer naming `S0`**: sample `j` is `sqSample w0 S0 j`, and the
+pointer returned names the state after the `S - 1` squeezes. -/
+theorem MeaningLevelPositions.sound {S d cd : ℕ} {w0 t0 queries tabs gS : E} {rets : List E}
+    {S0 : KeccakState} (h : MeaningLevelPositions S d cd rd [w0, t0, queries, tabs, gS] rets)
+    (ht : PtrOf rd t0 S0) :
     (∀ j < S, MeaningDecodeQueryWindows d cd rd
       [sqSample w0 S0 j, queries * gen ^ (j * (128 / d)), tabs] []) ∧
-    ∃ t', rd.TokenOf t' ((⟨S0, []⟩ : Fs).squeezeN (S - 1)).2.state ∧ rets = [t'] := by
+    ∃ t', PtrOf rd t' ((⟨S0, []⟩ : Fs).squeezeN (S - 1)).2.state ∧ rets = [t'] := by
   obtain ⟨rs, t', hs, hdec, rfl⟩ := h
-  obtain ⟨hrs, ht', -⟩ := hs.sound hf hrows ht
+  obtain ⟨hrs, ht'⟩ := SqRun.sound _ hs ht
   refine ⟨fun j hj ↦ ?_, t', ht', rfl⟩
   have := hdec j hj
   rcases j with _ | j
@@ -136,7 +136,7 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
         rwa [g3, hS4, hg1] at this) j h1 (by omega)
   have h0 : LoadHolds rd (σ (.n 7)) 1 (σ (.n 1)) := l1
   obtain ⟨rs, t', hs, hlt, hdecs⟩ := sqChain (S - 1) 1 (σ (.n 1)) h0 hit
-  -- the last token
+  -- the last pointer
   have h11 : σ (.n 11) = σ (.n 7) * gen ^ (1 + (S - 1)) := by
     rw [m11, hS4, show 1 + (S - 1) = S by omega]
   rw [h11, loadHolds_mul_gen_pow, Nat.add_zero] at l12
@@ -150,27 +150,27 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
 
 /-! ## The template's positions -/
 
-/-- **A level's positions, soundly**, on a table's reader: the dispatch on the rate into
+/-- **A level's positions, soundly**: the dispatch on the rate into
 `level_positions` (whose calls of `C` give `MeaningLevelPositions` at the rate's row `lv`), at the
-level's records `queries·g^posOff` and `g^squeezes` (`osRates`), from the token naming `S` the
+level's records `queries·g^posOff` and `g^squeezes` (`osRates`), from the pointer naming `S` the
 guest carries and the query grind's challenge `w0`. -/
-theorem osPositions_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
+theorem osPositions_sound {C : CallRel}
     {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
     (hlp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes →
       C (osPositionsName lv) a r → MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r)
     (hr : LvRate σ c lvl lv) (hwt : WinTabs rd (σ (.n osTabs)))
     (hlpv : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
     (hsq : σ (.n ((st.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes)
-    {S : KeccakState} (ht : rd.TokenOf (σ (.n st.tok)) S)
+    {S : KeccakState} (ht : PtrOf rd (σ (.n st.sp)) S)
     {w0 : E} (hw0 : σ (.n st.word0) = w0) (hok : AllOk C rd σ (osPositions c lvl st).1) :
     SqOut rd σ c lv st (osPositions c lvl st).2 w0 S := by
   unfold osPositions at hok ⊢
   simp only [allOk_cons, allOk_nil, and_true] at hok
   have hc := hlp _ _ (by simpa using hwt) (by simpa using hsq) (dispatch_rate hr osPositionsName hok)
   simp only [List.map_cons, List.map_nil] at hc
-  obtain ⟨hdec, t', ht', hret⟩ := hc.sound hf hrows ht
+  obtain ⟨hdec, t', ht', hret⟩ := hc.sound ht
   simp only [List.cons.injEq, and_true] at hret
-  refine ⟨fun j hj ↦ ?_, by rw [hret]; exact ht', rfl, rfl, rfl, rfl⟩
+  refine ⟨fun j hj ↦ ?_, by rw [hret]; exact ht', rfl, rfl, rfl, rfl, rfl⟩
   have := hdec j hj
   rw [hw0, hlpv, mul_assoc, ← pow_add] at this
   exact this

@@ -45,13 +45,11 @@ theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}
   classical
   by_contra hn
   simp only [not_exists, not_and] at hn
-  let m2 : K → Option E := fun B => if B = A then some (v + 1) else rd B
-  let rd2 : Reader := Reader.freeOf m2
-  have hlow2 : LowDef κ rd2 := ⟨rfl, fun i hi => by
-    show (m2 (addressOfIndex i)).isSome
-    simp only [m2]; split
+  let rd2 : Reader := fun B => if B = A then some (v + 1) else rd B
+  have hlow2 : LowDef κ rd2 := fun i hi => by
+    simp only [rd2]; split
     · rfl
-    · exact hlow i hi⟩
+    · exact hlow i hi
   have hL2 : MemL rd2 M := by
     intro q hq k hk
     refine ⟨(hL q hq k hk).1, ?_⟩

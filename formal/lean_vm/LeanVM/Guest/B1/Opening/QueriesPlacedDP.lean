@@ -2,8 +2,7 @@
   LeanVM.Guest.B1.Opening.QueriesPlacedDP
 
   `opening_queries` complete, placed, popping its positions' entries by a tree of exactly its
-  words, every node satisfying a node predicate from its honest data (`CompleteAtEPE`, `OqQ`), from the call's
-  honest data in the caller's words.
+  words (`CompleteAtEP`), from the call's honest data in the caller's words.
 -/
 
 module
@@ -17,12 +16,10 @@ public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Guest.B1.Opening.QueriesPlaced5
 import LeanVM.Guest.B1.Opening.QueriesPlaced2
 import LeanVM.Guest.B1.Main.CompleteP
-public import LeanVM.Guest.B1.Place.HelperAtPE
-public import LeanVM.Guest.B1.Opening.QueriesPlacedP
 import LeanVM.Guest.B1.Opening.WalkPath
 
 /-!
-# `opening_queries`, `CompleteAtEPE`
+# `opening_queries`, `CompleteAtEP`
 
 The function's own words are its links and its paths' runs: `links[0] = 0`,
 `links[j + 1]` the address of position `j`'s run, and at that address the run's cells (`runV`).
@@ -33,8 +30,7 @@ The runs lie in the frames that walk them: an iteration's of the loop, or `openi
 * `posOk_base`: position `j` at the honest data (`PosOk`), its link's cells `links[j]` and
   `links[j + 1]`, loading from the caller's words, the links and the run before it;
   `PosOk.shift`: the link `links·g^e`;
-* `oqMain0_completeAtEP`, `oqMain1_completeAtEP`: the function deeper and at level 0, every node satisfying `Qn`
-  (`OqQ`).
+* `oqMain0_completeAtEP`, `oqMain1_completeAtEP`: the function deeper and at level 0.
 -/
 
 namespace LeanVM.Guest.B1
@@ -259,8 +255,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     (hpm : fm.params = oqMainParams) (hbm : fm.body = oqMainT s first loop)
     (hlm : coreProgram.loop name = false) (hfl : coreProgram.find? loop = some fl)
     (hpl : fl.params = oqLoopParams) (hbl : fl.body = oqLoop0T s loop)
-    (hlp : coreProgram.loop loop = true) {Qn : FnId → Val → Prop} (hQ : OqQ Qn s name loop first) {κ : ℕ}
-    {Lin : Main.Layout} {N n : ℕ}
+    (hlp : coreProgram.loop loop = true) {κ : ℕ} {Lin : Main.Layout} {N n : ℕ}
     {ecap eflags ecoefs equeries etabs : ℕ} {oddG zeros : E} {rounds : List FoldRound}
     {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K} {sibs : ℕ → List Digest256} (hκ : 8 ≤ κ)
     (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) (hN : 2 * N + 2 < ordG) (hrl : rounds.length = s.folds)
@@ -271,15 +266,15 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
         (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
         (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
         slot tie qs rows sibs eb N) :
-    CompleteAtEPE fs cert κ name Lin
+    CompleteAtEP fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
         ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),
         ofK (Parameters.addressOfIndex etabs), gen ^ N, oddG, gen ^ (n - 1), zeros]
       (Returns []) (fs name + (N + 2) + (N * fs loop + fs (tailKey loop)))
-      (fun _ => (List.range N).flatMap (oqPosE s slot tie (oqQW qs rows sibs))) Qn := by
-  refine CompleteAtEPE.of_eq fun fp ↦ ?_
+      (fun _ => (List.range N).flatMap (oqPosE s slot tie (oqQW qs rows sibs))) := by
+  refine CompleteAtEP.of_eq fun fp ↦ ?_
   set lb := fp + fs name with hlb
-  set c0 := cert loop (.n (oqDig s oqB0)) with hc0
+  set c0 := cert loop (.n (oqDig s oqB0 true)) with hc0
   set ra : ℕ → ℕ := fun j ↦ lb + (N + 2) + j * fs loop + c0 with hra
   set W := oqQW qs rows sibs with hW
   have hfitL : c0 + oqL s ≤ fs loop := oqRun_fit hfit hfl (A := oqA0 s) (by
@@ -305,12 +300,12 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   obtain ⟨hOwn, hLin⟩ := hL
   obtain ⟨hl0, hlj, hrun⟩ := oqOwn_mem hOwn
   have hm := hmem rd hl hLin
-  refine RelAtInPE.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi (regionL_nil i))
+  refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi (regionL_nil i))
   have hbase := fun j (hj : j < N) ↦ posOk_base (S := N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
   set Rj : ℕ → ℕ → Prop := fun j i ↦ RegionL Lin i ∨ (lb ≤ i ∧ i < lb + (N + 2)) ∨
     (1 ≤ j ∧ ra (j - 1) ≤ i ∧ i < ra (j - 1) + oqL s) with hRj
   have hloopN := fun hN0 : 0 < N ↦ oqLoop0_relAtInP (fs := fs) (cert := cert) (rd := rd)
-    coreProgram_wf hs hb0 hpd hpd24 hfl hpl hbl hlp hQ hl hκ hn hcd (Rj := Rj) (fp := lb + (N + 2))
+    coreProgram_wf hs hb0 hpd hpd24 hfl hpl hbl hlp hl hκ hn hcd (Rj := Rj) (fp := lb + (N + 2))
     (N := N) (by omega) hN0 (links := ofK (Parameters.addressOfIndex lb)) (zeros := zeros) (slot := slot)
     (tie := tie) (W := W) (pw := fun j ↦ W (j - 1))
     (prev := fun j ↦ if j = 0 then 0 else ofK (Parameters.addressOfIndex (ra (j - 1))))
@@ -327,7 +322,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
       · refine Or.inr ⟨?_, ?_⟩
         · simpa [hra, Nat.add_assoc] using h1
         · simpa [hra, oqL, Nat.add_assoc] using h2)
-  refine oqMain0_relAtInP coreProgram_wf fs cert (by omega) hfm hpm hbm hlm hQ.main (Rl := Rj 0)
+  refine oqMain0_relAtInP coreProgram_wf fs cert (by omega) hfm hpm hbm hlm (Rl := Rj 0)
     (by omega) hl0 ?_ ?_
   · rintro i (hi | hi | ⟨h1, -⟩)
     · exact Or.inl hi
@@ -361,7 +356,7 @@ theorem oqRuns_apart (hinj : RunsInj cert) {loop : FnId} {fl : Fn}
   have hmemA := oqLoop1_runA hbl
   have hmemB := oqLoop1_runB hbl
   have hAb : oqAa + oqL s < oqAb s := by
-    simp only [oqAb, oqEnd, oqTi, oqWk, oqHo, oqBd, oqWp, oqIdx, oqW, oqL, oqWinLen]
+    simp only [oqAb, oqEnd, oqTi, oqHo, oqBd, oqWp, oqIdx, oqW, oqL, oqWinLen]
     split <;> omega
   have hL : oqL s = 4 * s.pd + oqNpw s + 3 := rfl
   by_contra hno
@@ -407,9 +402,8 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)
     (hbl : fl.body = oqLoop1T s level0RowsFns loop) (hlp : coreProgram.loop loop = true)
     (hff : coreProgram.find? first = some ff) (hpf : ff.params = oqFirstParams)
-    (hbf : ff.body = oqFirstT s level0RowFns) (hlf : coreProgram.loop first = false)
-    {Qn : FnId → Val → Prop} (hQ : OqQ Qn s name loop first) {κ : ℕ} {Lin : Main.Layout} {N n odd z : ℕ}
-    {ecap eflags ecoefs equeries etabs : ℕ}
+    (hbf : ff.body = oqFirstT s level0RowFns) (hlf : coreProgram.loop first = false) {κ : ℕ}
+    {Lin : Main.Layout} {N n odd z : ℕ} {ecap eflags ecoefs equeries etabs : ℕ}
     {rounds : List FoldRound} {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K}
     {sibs : ℕ → List Digest256} (hκ : 8 ≤ κ) (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) (hodd : odd ≤ 1)
     (hN : 2 * N + 2 < ordG) (hrl : rounds.length = s.folds) (hz : z < l0Zeros)
@@ -422,15 +416,15 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
         (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
         (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
         slot tie qs rows sibs eb (odd + 2 * N)) :
-    CompleteAtEPE fs cert κ name Lin
+    CompleteAtEP fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
         ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),
         ofK (Parameters.addressOfIndex etabs), gen ^ N, gen ^ odd, gen ^ (n - 1), gen ^ z]
       (Returns [])
       (fs name + (2 * N + 2) + (odd * (fs first + fs (level0RowFns.getD z 1)) +
         (N * fs loop + fs (tailKey loop) + N * fs (level0RowsFns.getD z 1))))
-      (fun _ => oqPops s z slot tie (oqQW qs rows sibs) odd N) Qn := by
-  refine CompleteAtEPE.of_eq fun fp ↦ ?_
+      (fun _ => oqPops s z slot tie (oqQW qs rows sibs) odd N) := by
+  refine CompleteAtEP.of_eq fun fp ↦ ?_
   set lb := fp + fs name with hlb
   set kb := lb + (2 * N + 2) with hkb
   set nf := fs first + fs (level0RowFns.getD z 1) with hnf
@@ -529,7 +523,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   obtain ⟨hOwn, hLin⟩ := hL'
   obtain ⟨hl0, hlj, hrun⟩ := oqOwn_mem hOwn
   have hm := hmem rd hl hLin
-  refine RelAtInPE.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi (regionL_nil i))
+  refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi (regionL_nil i))
   have hbase := fun j (hj : j < odd + 2 * N) ↦
     posOk_base (S := 2 * N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
   have h64 : rowLen s.base s.folds = 64 := by rw [rowLen, ite_pos' hb1, hf6]; rfl
@@ -581,7 +575,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     rw [hraB, ite_neg' (by omega), show odd + 2 * i + 1 - 1 = odd + 2 * i by omega, hraA] at h
     exact ((h.shiftAt (e := odd) (lo := i + (i + 1)) (by omega)).shift (e := i)).shift (e := i)
   have hloopN := fun hN0 : 0 < N ↦ oqLoop1_relAtInP (fs := fs) (cert := cert) (rd := rd)
-    coreProgram_wf hb1 hf6 hpd hpd24 hfl hpl hbl hlp hQ hl hκ hn hcd (Rj := Rj) (fp := fl0) (N := N)
+    coreProgram_wf hb1 hf6 hpd hpd24 hfl hpl hbl hlp hl hκ hn hcd (Rj := Rj) (fp := fl0) (N := N)
     hz (by omega) hN0 (links := lk * gen ^ odd)
     (coefs := ofK (Parameters.addressOfIndex ecoefs)) HA HB hrl
     (fun i hi ↦ ⟨((hst.1 _ (by omega)).2.2.1).trans h64, ((hst.1 _ (by omega)).2.2.1).trans h64,
@@ -595,7 +589,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
       · rw [Nat.add_sub_cancel] at hx
         exact Or.inr hx)
   -- `opening_first`
-  have hfirst : odd = 1 → RelAtInPE coreProgram fs cert rd Qn (fun i ↦ RegionL Lin i ∨ Links i) Df kb
+  have hfirst : odd = 1 → RelAtInP coreProgram fs cert rd (fun i ↦ RegionL Lin i ∨ Links i) Df kb
       nf first [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
         ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries), lk,
         ofK (Parameters.addressOfIndex etabs), gen ^ (n - 1), gen ^ z] []
@@ -607,10 +601,10 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
       · exact Or.inr hx
       · omega)
     rw [hraF ho] at h
-    exact oqFirst_relAtInP coreProgram_wf fs cert hb1 hf6 hpd hpd24 hff hpf hbf hlf hQ hl hκ hn hcd
+    exact oqFirst_relAtInP coreProgram_wf fs cert hb1 hf6 hpd hpd24 hff hpf hbf hlf hl hκ hn hcd
       hz h hrl (((hst.1 0 (by omega)).2.2.1).trans h64) (hzr 0 (by omega)) hm.1
       (fun l hl' ↦ inR_ofK (Or.inl (hRc12 l hl')))
-  have hmain := oqMain1_relAtInP (rd := rd) coreProgram_wf fs cert hb1 hfm hpm hbm hlm hQ.main
+  have hmain := oqMain1_relAtInP (rd := rd) coreProgram_wf fs cert hb1 hfm hpm hbm hlm
     (R := RegionL Lin) (Rl := Rj 0) (Df := Df) (fp := fp) (N := N) (nf := nf) (odd := odd)
     (nl := N * fs loop + fs (tailKey loop) + N * fs (level0RowsFns.getD z 1)) hodd hN
     (cap := ofK (Parameters.addressOfIndex ecap)) (flags := ofK (Parameters.addressOfIndex eflags))

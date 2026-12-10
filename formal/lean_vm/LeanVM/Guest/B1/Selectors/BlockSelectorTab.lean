@@ -127,7 +127,7 @@ variable {C : CallRel} {σ : Val} {kret : List E → Prop}
 include hμ in
 /-- **A nibble**: its digit `g^u` read at `digits`, `u < 2^w`; the eq weight and the share it
 reads, at `g^u` past the tables' offsets; the running products. -/
-theorem holds_btNib {rd : Reader} (hrd : rd.read = Lm.read) {n k : ℕ} (hk : k < btN n)
+theorem holds_btNib {rd : Reader} (hrd : rd = Lm.read) {n k : ℕ} (hk : k < btN n)
     (h : Stmt.HoldsList C rd σ (btNibT n k) True kret) :
     ∃ u < 2 ^ btW n k, LoadHolds Lm.read (σ (.n (valf% «block_selector_tab» "digits"))) k (gen ^ u) ∧
       ∃ xe xg, LoadHolds Lm.read (σ (.n (valf% «block_selector_tab» "eq_tab"))) (u + (32 * k + 2 ^ btW n k - 2)) xe ∧
@@ -210,7 +210,7 @@ theorem nib_length {l : List E} {n k : ℕ} (hl : l.length = n) (hk : k < btN n)
 
 /-- **`block_selector_tab` is sound** at its 34 specializations. -/
 theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-    (rd : Reader) (hrd : rd.read = Lm.read) {args rets : List E}
+    (rd : Reader) (hrd : rd = Lm.read) {args rets : List E}
     (h : coreProgram.Rel rd (lName blockSelectorTabS n) args rets) :
     BlockSelTabOut n rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := btFound hn
@@ -309,7 +309,6 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
       rw [show U k hk + (32 * k + 2 ^ btW n k - 2) = 32 * k + (2 ^ btW n k - 2 + U k hk) by omega]
         at h2
       simp only [xe', hk, ↓reduceDIte]
-      rw [hrd] at h1
       rw [loadHolds_unique h2 h1]
       refine Finset.prod_congr rfl fun t ht => ?_
       have ht' := Finset.mem_range.mp ht
@@ -332,7 +331,6 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
       have h2 := hxg k hk
       rw [show U k hk + 16 * k = 16 * k + U k hk by omega] at h2
       simp only [xg', hk, ↓reduceDIte]
-      rw [hrd] at h1
       rw [loadHolds_unique h2 h1]
       refine Finset.prod_congr rfl fun t ht => ?_
       have ht' := Finset.mem_range.mp ht

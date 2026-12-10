@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesLeaf
+public import LeanVM.Guest.B1.Opening.LeafRun
 public import LeanVM.Facts.MerkleLeaf
 public import Statement.Verifier.Whir
 import Mathlib.Data.List.GetD
@@ -18,13 +19,13 @@ import Mathlib.Data.Nat.Basic
 /-!
 # A deeper position's honest values
 
-`QD` is what an honest deeper position's row is made of: the shape, its first value, the row's `K`
-words, the position `q` and the fold rounds. Its values from `b` are the list `vals`, piece by
-piece as `oqLoop0A` numbers them:
+`QD` is what an honest deeper position's row is made of: the shape, its first value, whether it
+emits the padding run, the row's `K` words, the position `q` and the fold rounds. Its values from
+`b` are the list `vals`, piece by piece as `oqLoop0A` numbers them:
 
 * the row's cells (`cell`: `E.ofLimbs` of two words);
-* the leaf hash (`leafVals`): its token run, free words (`0`); the last block's padding values;
-  the leaf's digest, its two halves;
+* the padding run `1, 0, 0, 0, 0` when emitted;
+* the leaf hash: per block the XORed inputs and the permutation's output (`leafV`);
 * the point, the position's word;
 * the fold (`foldVals`): round `j`'s `α, β, β·x, t`, its outputs `t·lo`, `hi + t·lo`
   (`roundVals`); the value the last lane (`foldVal`).
@@ -95,10 +96,13 @@ theorem getD_flatMap_const {α : Type} (f : ℕ → List α) {c : ℕ} (hf : ∀
 
 /-! ## An honest query -/
 
-/-- An honest deeper position's row: its shape, first value, row, position and rounds. -/
+/-- An honest deeper position's row: its shape, first value, padding run, row, position and
+rounds. -/
 structure QD where
   s : Oq
   b : ℕ
+  emit : Bool
+  pr : ℕ
   row : List K
   q : ℕ
   rounds : List FoldRound
@@ -107,10 +111,14 @@ namespace QD
 
 variable (d : QD)
 
-/-- The first value after the row: the leaf hash's. -/
+/-- The padding run's first value. -/
+def prV : ℕ := oqPr d.s d.b d.emit d.pr
+/-- The first value after the row. -/
 def k1 : ℕ := oqK1 d.s d.b
+/-- The first value of the leaf hash. -/
+def kL : ℕ := oqKL d.s d.b d.emit
 /-- The first value after the leaf hash: the point. -/
-def ch : ℕ := oqCh d.s d.b
+def ch : ℕ := oqCh d.s d.b d.emit
 /-- The fold's start. -/
 def fo : ℕ := d.ch + 1
 /-- The fold's value. -/
@@ -127,20 +135,49 @@ def cell (j : ℕ) : E := E.ofLimbs (d.row.getD (2 * j) 0) (d.row.getD (2 * j + 
 /-- The row's values. -/
 def rowVals : List E := (List.range d.s.I).map d.cell
 
+/-- The padding run's values, when emitted. -/
+def padVals : List E := if d.emit then [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0] else []
+
 /-! ### The leaf hash -/
+
+/-- The padded message cell `m` of the leaf hash. -/
+def P (m : ℕ) : E :=
+  if m < d.s.ncells then d.cell m
+  else if m = d.s.ncells then (if m = d.s.lc then oqW81 d.s else word 1 0) else oqW80 d.s
+
+/-- The leaf hash's state before block `k`, as the cells block `k - 1` writes (`leafOutCell`). -/
+def leafO : ℕ → Fin 13 → E
+  | 0, _ => 0
+  | k + 1, c => leafOutCell (oqBlockFlags d.s k) (keccakF1600 (stateOfCells (fun c' ↦
+      if k = 0 then (if c'.val < 9 then d.P c'.val else 0)
+      else if c'.val < 9 then leafO k c' + d.P (17 * k / 2 + c'.val) else leafO k c')
+      (inLayout k))) c.val
+
+/-- The cells the leaf's block `k` reads. -/
+def leafI (k : ℕ) (c : Fin 13) : E :=
+  if k = 0 then (if c.val < 9 then d.P c.val else 0)
+  else if c.val < 9 then d.leafO k c + d.P (17 * k / 2 + c.val) else d.leafO k c
+
+/-- The leaf hash's value at offset `i`: block `0`'s outputs, then per block the XORed inputs (the
+last's padding constant before its cell `8`) and the outputs. -/
+def leafV (i : ℕ) : E :=
+  if i < 13 then d.leafO 1 (Fin.ofNat 13 i)
+  else
+    let k := min ((i - 13) / 22 + 1) (d.s.B - 1)
+    let r := i - (13 + (k - 1) * 22)
+    if k + 1 = d.s.B then
+      (if r < 8 then d.leafI k (Fin.ofNat 13 r)
+        else if r = 8 then d.P d.s.lc
+        else if r = 9 then d.leafI k 8
+        else d.leafO (k + 1) (Fin.ofNat 13 (r - 10)))
+    else
+      (if r < 9 then d.leafI k (Fin.ofNat 13 r) else d.leafO (k + 1) (Fin.ofNat 13 (r - 9)))
+
+/-- The leaf hash's values. -/
+def leafVals : List E := (List.range d.s.chainLen).map d.leafV
 
 /-- The leaf's digest. -/
 def leaf : Digest256 := merkleLeafDigest d.row
-
-/-- The last block's values before it (`oqLastT`): both paddings in one cell, or the copy of the
-leaf's cell `lastAt + 6` and the two padding constants. -/
-def lastVals : List E :=
-  if d.s.ncells = d.s.lastAt + 8 then [oqW81 d.s] else [d.cell (d.s.lastAt + 6), word 1 0, oqW80 d.s]
-
-/-- The leaf hash's values: its token run, which nothing reads but its `KECCAK`s (free, `0`), the
-last block's values, the leaf's digest. -/
-def leafVals : List E :=
-  List.replicate (d.s.B + 1) 0 ++ d.lastVals ++ [(digestHalves d.leaf).1, (digestHalves d.leaf).2]
 
 /-! ### The fold -/
 
@@ -176,7 +213,7 @@ def foldVals : List E := (List.range d.s.folds).flatMap d.roundVals
 
 /-- **The values from `b`.** -/
 def vals : List E :=
-  d.rowVals ++ d.leafVals ++ [d.x] ++ d.foldVals
+  d.rowVals ++ d.padVals ++ d.leafVals ++ [d.x] ++ d.foldVals
 
 /-- **The honest value of index `i`.** -/
 def val (i : ℕ) : E := if d.b ≤ i then d.vals.getD (i - d.b) 0 else 0
@@ -192,17 +229,16 @@ variable (d : QD)
 
 /-! ## The pieces' places -/
 
-theorem vals_eq : d.vals = d.rowVals ++ (d.leafVals ++ ([d.x] ++ d.foldVals)) := by
+theorem vals_eq : d.vals =
+    d.rowVals ++ (d.padVals ++ (d.leafVals ++ ([d.x] ++ d.foldVals))) := by
   simp only [vals, List.append_assoc]
 
 theorem rowVals_length : d.rowVals.length = d.s.I := by simp [rowVals]
 
-theorem lastVals_length : d.lastVals.length = d.s.lastN := by
-  unfold lastVals Oq.lastN; split <;> rfl
+theorem padVals_length : d.padVals.length = if d.emit then 5 else 0 := by
+  unfold padVals; split <;> rfl
 
-theorem leafVals_length : d.leafVals.length = d.s.chainLen := by
-  simp only [leafVals, List.length_append, List.length_replicate, lastVals_length,
-    List.length_cons, List.length_nil, Oq.chainLen]
+theorem leafVals_length : d.leafVals.length = d.s.chainLen := by simp [leafVals]
 
 theorem roundVals_length (j : ℕ) :
     (d.roundVals j).length = 4 + 2 * 2 ^ (d.s.folds - 1 - j) := by
@@ -226,7 +262,10 @@ theorem offOf_last (hf : 1 ≤ d.s.folds) :
 theorem k1_eq : d.k1 = d.b + d.rowVals.length := by
   rw [rowVals_length]; rfl
 
-theorem ch_eq : d.ch = d.k1 + d.leafVals.length := by
+theorem kL_eq : d.kL = d.k1 + d.padVals.length := by
+  rw [padVals_length]; rfl
+
+theorem ch_eq : d.ch = d.kL + d.leafVals.length := by
   rw [leafVals_length]; rfl
 
 theorem v_eq (hf : 1 ≤ d.s.folds) : d.v + 1 = d.fo + offOf d.roundVals d.s.folds := by
@@ -240,30 +279,42 @@ theorem val_add (o : ℕ) : d.val (d.b + o) = d.vals.getD o 0 := by
   simp [val]
 
 /-- The walk's start, from `b`. -/
-theorem ch_off : d.ch = d.b + (d.rowVals.length + d.leafVals.length) := by
-  rw [ch_eq, k1_eq]; omega
+theorem ch_off : d.ch = d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) := by
+  rw [ch_eq, kL_eq, k1_eq]; omega
 
 theorem val_row {j : ℕ} (hj : j < d.s.I) : d.val (d.b + j) = d.cell j := by
   rw [val_add, vals_eq, List.getD_append _ _ _ _ (by rw [rowVals_length]; exact hj)]
   simp [rowVals, List.getD_eq_getElem?_getD, hj]
 
-theorem val_leaf {i : ℕ} (hi : i < d.s.chainLen) : d.val (d.k1 + i) = d.leafVals.getD i 0 := by
-  have hl := d.leafVals_length
+theorem val_pad (he : d.emit = true) {i : ℕ} (hi : i < 5) :
+    d.val (d.k1 + i) = [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD i 0 := by
+  have hl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
   rw [k1_eq, Nat.add_assoc, val_add, vals_eq,
     List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left,
     List.getD_append _ _ _ _ (by omega)]
+  simp [padVals, he]
+
+theorem val_leaf {i : ℕ} (hi : i < d.s.chainLen) : d.val (d.kL + i) = d.leafV i := by
+  have hl := d.leafVals_length
+  rw [kL_eq, k1_eq, show d.b + d.rowVals.length + d.padVals.length + i =
+      d.b + (d.rowVals.length + (d.padVals.length + i)) by omega, val_add, vals_eq]
+  repeat rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
+  rw [List.getD_append _ _ _ _ (by omega)]
+  simp [leafVals, List.getD_eq_getElem?_getD, hi]
 
 /-- The point. -/
 theorem val_x : d.val d.ch = d.x := by
-  rw [ch_off, show d.b + (d.rowVals.length + d.leafVals.length) =
-      d.b + (d.rowVals.length + (d.leafVals.length + 0)) by omega, val_add, vals_eq]
+  rw [ch_off, show d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) =
+      d.b + (d.rowVals.length + (d.padVals.length + (d.leafVals.length + 0))) by omega, val_add,
+    vals_eq]
   repeat rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
   rfl
 
 /-- The fold's values, from its start. -/
 theorem val_foldVals (o : ℕ) : d.val (d.fo + o) = d.foldVals.getD o 0 := by
-  rw [fo_eq, ch_off, show d.b + (d.rowVals.length + d.leafVals.length) + 1 + o =
-      d.b + (d.rowVals.length + (d.leafVals.length + (1 + o))) by omega, val_add, vals_eq]
+  rw [fo_eq, ch_off, show d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) +
+      1 + o = d.b + (d.rowVals.length + (d.padVals.length + (d.leafVals.length +
+      (1 + o)))) by omega, val_add, vals_eq]
   repeat rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
   rw [List.getD_append_right _ _ _ _ (by simp), List.length_singleton, Nat.add_sub_cancel_left]
 

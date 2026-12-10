@@ -79,15 +79,7 @@ theorem osHead_roots {c : OsCfg} (h : AllOk C rd σ (osHead c).1) :
   exact ⟨(holds_load _ _ _).mp (h _ m1), (holds_load _ _ _).mp (h _ m2)⟩
 
 theorem osHead_st (c : OsCfg) : (osHead c).2 =
-    { k := osPadV c + 3, tok := 1, cb := osCur, co := 0, claim := 2, mats := [] } := rfl
-
-/-- The head's zero run: its last two constants. -/
-theorem osHead_pad {c : OsCfg} (h : AllOk C rd σ (osHead c).1) : PadZ σ c := by
-  have m1 : osCst (osZ c) (word 0 0) ∈ (osHead c).1 := by simp [osHead]
-  have m2 : osCst (osZ c + 1) (word 0 0) ∈ (osHead c).1 := by simp [osHead]
-  have e1 := (holds_const _ _).mp ((stmtOk_atom _).mp (h _ m1))
-  have e2 := (holds_const _ _).mp ((stmtOk_atom _).mp (h _ m2))
-  exact ⟨by rw [e1]; rfl, by rw [e2]; rfl⟩
+    { k := osHeadK c, sp := 1, cb := osCur, co := 0, claim := 2, pad := none, mats := [] } := rfl
 
 /-- The head's lane count statements (`osLanes`, `osLanesChk`). -/
 theorem osHead_lanes {c : OsCfg} (h : AllOk C rd σ (osHead c).1) :
@@ -124,7 +116,7 @@ structure FinStaticS (rd : Reader) (C : CallRel) (c : OsCfg) : Prop where
 selector, its finish's facts and its head's pin of the lane count (`hpin`, `osLanes_pin`), a call
 establishes `OpenOutW` at the witness's words and openings, each level's openings agreeing where
 they meet. -/
-theorem open_generic (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : FrameMap}
+theorem open_generic {V : FrameMap}
     (hU : UnfoldsV rd C V)
     {c : OsCfg} {μ r lanes : ℕ} {cfg : List Whir.Level} (hdc : Whir.ladder μ r = some cfg)
     (hmu : c.nFolds + c.yrLog = μ)
@@ -138,7 +130,7 @@ theorem open_generic (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : F
     {fn : Fn} (hfp : fn.params = osParams 9) (hfb : fn.body = osBody c)
     {root : Digest256} {sel fs0 : E} {S : KeccakState} {target root0 root1 gtot cur tabs sq : E}
     {rets : List E}
-    (hfs : rd.TokenOf fs0 S) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
+    (hfs : PtrOf rd fs0 S) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
     (hst : SplitTabs rd tabs)
     (hp : fn.params.map σ = [sel, fs0, target, root0, root1, gtot, cur, tabs, sq])
     (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets)) :
@@ -170,9 +162,8 @@ theorem open_generic (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : F
   rw [hhead] at hw0
   have hin : LvIn rd σ c 0 lv0 (osHead c).2 ⟨target, [], []⟩ [] [(root, stackRow μ r lanes)] root
       lanes := by
-    have hpd := osHead_pad hH
     rw [osHead_st]
-    refine ⟨Nat.zero_le _, hpd, matsOk_nil σ, ?_, ?_,
+    refine ⟨Nat.zero_le _, (fun _ h ↦ by cases h), matsOk_nil σ, ?_, ?_,
       fun j h ↦ absurd h (by simp), rfl, ?_, by rw [hw0]; exact hln,
       fun _ ↦ by rw [hw0]; exact ⟨hlz, hzv⟩, fun h ↦ absurd rfl h, ?_, ?_, rfl,
       fun r hr ↦ absurd hr (by simp), rfl⟩
@@ -182,10 +173,10 @@ theorem open_generic (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : F
     · rw [p6] at hr0; rw [← hroot]; exact hr0
     · rw [p7] at hr1; rw [← hroot]; exact hr1
   rw [hlv] at hL hT hLOk
-  have ht0 : rd.TokenOf (σ (.n (osHead c).2.tok)) S := by rw [osHead_st]; simp only; rw [p1]; exact hfs
+  have ht0 : PtrOf rd (σ (.n (osHead c).2.sp)) S := by rw [osHead_st]; simp only; rw [p1]; exact hfs
   obtain ⟨xs, recs', gs, fold, T, R', S', hxl, hrd, hrun, -, hag, hrl, hrecs, -, hgl, hfch, hfm, hfl,
     hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
-    osLevels_sound hfr hrows hU hwt' hst' lv0.folds 0 lv0 rest cfg _ _ [] _ root _ S hLOk hin ht0 hL hT
+    osLevels_sound hU hwt' hst' lv0.folds 0 lv0 rest cfg _ _ [] _ root _ S hLOk hin ht0 hL hT
   simp only [List.nil_append] at hrun hfch hfch
   -- the finish
   have hy : c.yrLevel = rest.length := by rw [hFS.yr, hlv]; simp
@@ -321,7 +312,7 @@ theorem lvFin_of {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir
     LvFin c lv lv' := by
   have ⟨_, _, _, h1, _, _, _, hqu, _, _, _, _, h2, _, _, _, _, _, _, _, _, h3, _, _, _, _, _, _, _,
     _, _, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
-  exact ⟨h4, h5, h6, h7, h3, h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
+  exact ⟨h4, h5, h6, h7, h3, le_trans (by decide) h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
 
 /-- **The levels' facts and callees** from the checked facts and the rows at the rate's
 selector. -/
@@ -410,7 +401,8 @@ theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {c
     rw [Nat.zero_add] at hm
     have ⟨_, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
       hlr, _, _, _, _, _, h2, h3, h4, _, _⟩ := hm
-    exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2 h1 h2 h3 h4
+    exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2
+      (le_trans (by decide) h1) h2 h3 h4
       hB hR (hle _ _ _ hc)
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm

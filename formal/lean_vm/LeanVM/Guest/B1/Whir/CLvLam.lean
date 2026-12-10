@@ -43,14 +43,14 @@ def lamVals (S : KeccakState) : List E :=
 /-- **The batching challenge, honestly**, from the sponge's state `S`. -/
 theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, HM M H C rd → st.Ok c σ)
     (hiz : IsZeroC (HM M H)) (hfr : FreeHM M H) (S : KeccakState) :
-    BlkA M H σ st.k (osLam c st).2.k (osLam c st).1 (fun σ' ↦
-      OsStep c σ σ' st (osLam c st).2 ∧
-      σ' (.n (osLam c st).2.lam) = challengeOf (lamS S) ∧
-      σ' (.n (osLam c st).2.lamInv) = lamInvOf (challengeOf (lamS S)) ∧
-      (osLam c st).2.cur σ' = st.cur σ ∧ (osLam c st).2.claim = st.claim ∧
-      (osLam c st).2.ys = st.ys ∧ (osLam c st).2.sent = st.sent ∧
-      cvOf (osLam c st).1 σ' = [[challengeOf (lamS S), zeroOf (challengeOf (lamS S))]] ∧
-      σ' (.n (osLam c st).2.tok) = 0 ∧ ∀ d : OsLvSp, d.Q = S → PermD σ' (osLamSite c st d)) := by
+    BlkA M H σ st.k (osLam st).2.k (osLam st).1 (fun σ' ↦
+      OsStep c σ σ' st (osLam st).2 ∧
+      σ' (.n (osLam st).2.lam) = challengeOf (lamS S) ∧
+      σ' (.n (osLam st).2.lamInv) = lamInvOf (challengeOf (lamS S)) ∧
+      (osLam st).2.cur σ' = st.cur σ ∧ (osLam st).2.claim = st.claim ∧
+      (osLam st).2.ys = st.ys ∧ (osLam st).2.sent = st.sent ∧
+      cvOf (osLam st).1 σ' = [[challengeOf (lamS S), zeroOf (challengeOf (lamS S))]] ∧
+      σ' (.n (osLam st).2.tok) = 0 ∧ ∀ d : OsLvSp, d.Q = S → PermD σ' (osLamSite c st d)) := by
   set k := st.k with hk
   set S' := lamS S with hS
   -- the permutation
@@ -80,7 +80,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
       rw [v0, v1, v2, v3, word_one]
       refine ⟨rfl, hiz C rd hH _, rfl, ?_⟩
       exact (lamInvOf_mul _).symm
-  have ek : (osLam c st).2.k = k + 3 + 4 := rfl
+  have ek : (osLam st).2.k = k + 3 + 4 := rfl
   rw [ek]
   refine BlkA.congr (BlkA.monoH b5.agree fun C rd hH σ' ha ⟨ho, hag⟩ ↦ ?_) rfl
   obtain ⟨e3, e5⟩ := ho
@@ -100,7 +100,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
     simpa [lamVals] using e5 3 (by omega)
   · show σ' (.n st.cb) * gen ^ st.co = σ (.n st.cb) * gen ^ st.co
     rw [hag _ hsf.below.cb]
-  · have hcalls : (osLam c st).1.filterMap callVs = [[.n k, .n (k + 4)]] := rfl
+  · have hcalls : (osLam st).1.filterMap callVs = [[.n k, .n (k + 4)]] := rfl
     rw [cvOf_of_calls hcalls]
     have e14 := e5 1 (by omega)
     simp only [lamVals, List.getD_cons_zero, List.getD_cons_succ, show k + 3 + 1 = k + 4 by omega] at e14

@@ -140,7 +140,7 @@ theorem holds_gcInlineT {C : CallRel} {rd : Reader} {σ : Val} (b o : ℕ) (w ta
 
 /-- **The running value**: after Horner step `i ≤ W` it is `E(V)` with `V < 2^(T + 11 i)`. -/
 theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val} {W T : ℕ}
+    (hrd : rd = L.read) {σ : Val} {W T : ℕ}
     (hT : T ≤ 11) (hWT : T + 11 * W ≤ 64) (ht : WinTabs rd (σ (.n 1)))
     (hh : GcHeadOk rd σ W T) (hi : ∀ i < W, GcIterOk rd σ W (i + 1)) :
     ∀ i ≤ W, ∃ V < 2 ^ (T + 11 * i), σ (.n (W + 9 * i + 8)) = eOfNat V := by
@@ -175,7 +175,7 @@ theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage
 
 /-- **`grind_check` is sound.** -/
 theorem gc_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val} {b : ℕ}
+    (hrd : rd = L.read) {σ : Val} {b : ℕ}
     (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64)
     (ht : WinTabs rd (σ (.n 1))) (hh : GcHeadOk rd σ (gcW b) (gcTop b))
     (hi : ∀ i < gcW b, GcIterOk rd σ (gcW b) (i + 1)) (htl : GcTailOk σ (gcW b) b) :
@@ -445,7 +445,7 @@ theorem gcRen_vals {rd : Reader} {b o : ℕ} {w tabs : V} {σ : Val}
 /-- **`grind_check` inlined is sound**: on a memory image of `2^κ ≥ 2^11` words whose `tabs` holds
 the windows, the word passes the proof of work. -/
 theorem gcInline_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
-    {rd : Reader} (hrd : rd.read = L.read)
+    {rd : Reader} (hrd : rd = L.read)
     {σ : Val} {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V} (ht : WinTabs rd (σ tabs))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret) :
@@ -462,7 +462,7 @@ def GcSoundOn (rd : Reader) (b : ℕ) : Prop :=
       ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next
 
 theorem gcSoundOn_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {b : ℕ} (hb : b ∈ grindBitsDeployed) : GcSoundOn rd b :=
+    (hrd : rd = L.read) {b : ℕ} (hb : b ∈ grindBitsDeployed) : GcSoundOn rd b :=
   fun ht h => gcInline_sound hκ hκ11 L hrd hb ht h
 
 /-- **The expansion is complete** wherever the windows' range checks pass: on a valuation holding

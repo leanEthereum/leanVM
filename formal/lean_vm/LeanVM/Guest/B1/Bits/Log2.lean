@@ -437,11 +437,11 @@ theorem lc_square {rd : K → Option E} {q s : E} (ht : ExpTables rd q) {L : ℕ
   exact loadHolds_unique h (ht.1 L hL)
 
 theorem lc_iff (fl : ℕ) (hfl : fl < 34) {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (Lm : MemoryImage κ)
-    {gN q : E} (ht : ExpTables Lm.read q) (rd : Reader) (hrd : rd.read = Lm.read) (rets : List E) :
+    {gN q : E} (ht : ExpTables Lm.read q) (rd : Reader) (hrd : rd = Lm.read) (rets : List E) :
     LcCond fl rd gN q rets ↔ MeaningLog2CeilExp fl [gN, q] rets := by
-  have hsmall := fun x ↦ assert_small_g_power_holds hκ hκ6 Lm x q ht rd hrd []
+  subst hrd
+  have hsmall := fun x ↦ assert_small_g_power_holds hκ hκ6 Lm x q ht _ rfl []
   unfold LcCond
-  rw [hrd]
   have wfl : word (2 ^ fl) 0 = gen ^ fl := word_two_pow (by omega)
   constructor
   · rintro ⟨gL, y1, t1, l1, r1, t2, l2, gc, m4, y2, u1, l3, r2, u2, l4, s, ls, e, ms, ce, -, h0,

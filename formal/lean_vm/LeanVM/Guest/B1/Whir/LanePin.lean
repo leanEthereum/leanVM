@@ -71,7 +71,7 @@ theorem osLanes_ne_zero {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 `zeros` is `g^z` for the `z < ZERO_LANES_CAP` lanes `committedLanes placed μ` leaves of the
 `LANES_0`. -/
 theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {C : CallRel}
+    (hrd : rd = L.read) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} {c : OsCfg} {μ placed : ℕ}
     (hll : c.laneLog = μ - Whir.initialFold) (hμ : μ ≤ 30) (hpl : placed ≤ 2 ^ μ)
     (hg : σ (.n osGTotal) = gen ^ placed) (hexp : ExpTables L.read (σ (.n osGSq)))

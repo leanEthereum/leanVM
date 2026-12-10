@@ -52,14 +52,20 @@ theorem osCurS_flat (s : OsSt) : Flat (osCurS s).1 := osMat_flat _ _ _
 
 theorem osHeap_flat (e k : ℕ) : Flat (osHeap e k) := rfl
 
-theorem osRoundCore_flat (c : OsCfg) (b cb co claim i tok : ℕ) :
-    Flat (osRoundCore c b cb co claim i tok) := by
+theorem osPad_flat (pad : Option ℕ) (k : ℕ) : Flat (osPad pad k).1 := by
+  cases pad <;> rfl
+
+theorem osRoundCore_flat (c : OsCfg) (b cb co claim i sp : ℕ) (pad : Option ℕ) :
+    Flat (osRoundCore c b cb co claim i sp pad) := by
   unfold osRoundCore
-  refine flat_append ?_ (flat_append rfl (flat_append (gcInlineT_flat _ _ _ _) rfl))
-  simp [Flat, Stmt.flat, List.range_succ]
+  have hp := osPad_flat pad (b + 33)
+  have hg := gcInlineT_flat foldGrind ((osPad pad (b + 33)).2.2 + 13)
+    (.n ((osPad pad (b + 33)).2.2 + 1)) (.n osTabs)
+  simp only [Flat] at hp hg
+  simp [Flat, Stmt.flat, List.range_succ, hp, hg, stLoadT, osPerm, permA, addrT]
 
 theorem osRound_flat (c : OsCfg) (i : ℕ) (s : OsSt) : Flat (osRound c i s).1 :=
-  osRoundCore_flat _ _ _ _ _ _ _
+  osRoundCore_flat _ _ _ _ _ _ _ _
 
 theorem osRounds_flat (c : OsCfg) : ∀ i n s, Flat (osRounds c i n s).1
   | _, 0, _ => rfl
@@ -72,8 +78,8 @@ theorem osCommit_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osC
   unfold osCommit
   simp only [Flat, List.all_append, List.all_cons, List.all_nil, Stmt.flat,
     osHeap_flat _ _, osCurS_flat _, osMatS_flat _ _ _ _, gcInlineT_flat _ _ _ _, Bool.and_true,
-    Bool.true_and]
-  simp [osKeccak]
+    Bool.true_and, osPad_flat]
+  simp [stLoadT, osPerm, permA, addrT, Stmt.flat]
 
 theorem osPositions_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osPositions c lvl s).1 := rfl
 
@@ -82,8 +88,10 @@ theorem osQGrind_flat (s : OsSt) : Flat (osQGrind s).1 := gcInlineT_flat _ _ _ _
 theorem osRates_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osRates c lvl s).1 := by
   simp [osRates, Flat, Stmt.flat, Stmt.isAtom, osCst, osCp, osMul]
 
-theorem osLam_flat (c : OsCfg) (s : OsSt) : Flat (osLam c s).1 := by
-  simp [osLam, Flat, Stmt.flat, osKeccak]
+theorem osLam_flat (s : OsSt) : Flat (osLam s).1 := by
+  have hp := osPad_flat s.pad (s.k + 5)
+  simp only [Flat] at hp
+  simp [osLam, Flat, Stmt.flat, hp, stLoadT, osPerm, permA, addrT]
 
 theorem osHsCoefs_flat (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
     ∀ n i k, Flat (osHsCoefs src dst sc si di n i k).1
@@ -118,7 +126,7 @@ theorem osLevel_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osLe
     · exact osCommit_flat _ _ _ _
   · split_ifs
     · rfl
-    · exact osLam_flat _ _
+    · exact osLam_flat _
   · split_ifs
     · exact osHsFinal_flat _ _ _
     · exact osHsMid_flat _ _ _ _

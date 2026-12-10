@@ -46,7 +46,7 @@ def stW (ese : ℕ) : ℕ → E := fun _ => ofK (addressOfIndex ese)
 
 /-- **The honest valuation.** -/
 noncomputable def stVal (ept ept1 ese : ℕ) (p p1 : List E) : Val :=
-  B1.Val.ofArgs (ev (Reader.freeOf (layRd (stLin ept ept1 p p1))) (stW ese)
+  B1.Val.ofArgs (ev (layRd (stLin ept ept1 p p1)) (stW ese)
     [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)] stPre)
 
 /-- The level of the buffer's offset `o`: past `16` in its nibble's row, level `3`; before it,
@@ -114,11 +114,11 @@ theorem pure_holds_rd {a : Atom} (ha : pureB a = true) {rd rd' : Reader} {σ : V
 
 theorem st_rdAt {rd : Reader} {L : TLay} (hm : MemLay rd L) {q : ℕ × List E} (hq : q ∈ L)
     {o : ℕ} (ho : o < q.2.length) :
-    rdAt (Reader.freeOf (layRd L)) (ofK (addressOfIndex q.1)) o = q.2.getD o 0 ∧
+    rdAt (layRd L) (ofK (addressOfIndex q.1)) o = q.2.getD o 0 ∧
       LoadHolds rd (ofK (addressOfIndex q.1)) o (q.2.getD o 0) := by
   have hr := memLay_read hm hq ho
   refine ⟨?_, tb_isInK_ofK _, by rw [tb_addr_ofK]; exact hr⟩
-  rw [rdAt, tb_addr_ofK, show (Reader.freeOf (layRd L)) _ = layRd L _ from rfl, layRd_agree hm ⟨q, hq, o, ho, rfl⟩, hr]
+  rw [rdAt, tb_addr_ofK, layRd_agree hm ⟨q, hq, o, ho, rfl⟩, hr]
   rfl
 
 theorem stVal_param (ept ept1 ese : ℕ) (p p1 : List E) :
@@ -131,9 +131,9 @@ theorem stVal_param (ept ept1 ese : ℕ) (p p1 : List E) :
 theorem stVal_bufs (ept ept1 ese : ℕ) (p p1 : List E) :
     stVal ept ept1 ese p p1 (.n (val% «selector_tables» "sel_eq")) = ofK (addressOfIndex ese) ∧
       stVal ept ept1 ese p p1 (.n (val% «selector_tables» "s2#0")) = ofK (addressOfIndex ese) := by
-  have hg : ∀ s ∈ stPre, GoodS (Reader.freeOf (layRd (stLin ept ept1 p p1))) (storesOf 2 stPre) (stW ese)
+  have hg : ∀ s ∈ stPre, GoodS (layRd (stLin ept ept1 p p1)) (storesOf 2 stPre) (stW ese)
       (stVal ept ept1 ese p p1) s :=
-    (ev_spec (Reader.freeOf (layRd (stLin ept ept1 p p1))) (stW ese) stPre
+    (ev_spec (layRd (stLin ept ept1 p p1)) (stW ese) stPre
       [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)] st_chk).2.2
   have e2 : stVal ept ept1 ese p p1 (.n (val% «selector_tables» "sel_eq")) = ofK (addressOfIndex ese) := by
     simpa [GoodS, Good, stW] using hg _ st_alloc_mem
@@ -147,9 +147,9 @@ theorem st_sholds (ept ept1 ese : ℕ) (p p1 : List E) (hl : p.length = 32)
     (hl1 : p1.length = 32) (rd : Reader)
     (hm : MemLay rd (stOwn ept ept1 ese p p1 ++ stLin ept ept1 p p1)) :
     ∀ s ∈ stPre, SHolds (coreProgram.Rel rd) rd (stVal ept ept1 ese p p1) s := by
-  have hg : ∀ s ∈ stPre, GoodS (Reader.freeOf (layRd (stLin ept ept1 p p1))) (storesOf 2 stPre) (stW ese)
+  have hg : ∀ s ∈ stPre, GoodS (layRd (stLin ept ept1 p p1)) (storesOf 2 stPre) (stW ese)
       (stVal ept ept1 ese p p1) s :=
-    (ev_spec (Reader.freeOf (layRd (stLin ept ept1 p p1))) (stW ese) stPre
+    (ev_spec (layRd (stLin ept ept1 p p1)) (stW ese) stPre
       [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)] st_chk).2.2
   obtain ⟨e0, e1⟩ := stVal_param ept ept1 ese p p1
   obtain ⟨e2, -⟩ := stVal_bufs ept ept1 ese p p1

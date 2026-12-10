@@ -18,8 +18,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 
 `squeeze`: the query message's last squeeze, a permutation of the carried state (the zero run's
 cells for the rate), `λ` its first cell and `μ` constrained by `(λ + is_zero(λ))·μ = 1`.
-`osLam_sound`: on a table's reader, that is `Fs.squeeze`, the token after it naming its state, and
-`λ·μ = 1` where `λ ≠ 0`.
+`osLam_sound`: that is `Fs.squeeze` from the state loaded through the sponge's pointer, the pointer
+after it naming its state, and `λ·μ = 1` where `λ ≠ 0`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -31,35 +31,42 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-/-- What a non-final level's batching challenge leaves, from the token naming `S`: `λ`
-and the token of `Fs.squeeze` of the carried sponge, `λ·μ = 1` where `λ ≠ 0`. -/
+/-- What a non-final level's batching challenge leaves, from the pointer naming `S`: `λ`
+and a pointer naming the state of `Fs.squeeze` of the carried sponge, `λ·μ = 1` where `λ ≠ 0`;
+the padding run set. -/
 structure LamOut (rd : Reader) (σ : Val) (S : KeccakState) (st st' : OsSt) : Prop where
   lam : σ (.n st'.lam) = (⟨S, []⟩ : Fs).squeeze.1
-  tok : rd.TokenOf (σ (.n st'.tok)) (⟨S, []⟩ : Fs).squeeze.2.state
+  sp : PtrOf rd (σ (.n st'.sp)) (⟨S, []⟩ : Fs).squeeze.2.state
+  pad : PadOk σ st'.pad
   inv : σ (.n st'.lam) ≠ 0 → σ (.n st'.lam) * σ (.n st'.lamInv) = 1
   cur : st'.cur σ = st.cur σ
   mats : st'.mats = st.mats
   co : st'.co = st.co
   claim : st'.claim = st.claim
 
-/-- **A non-final level's batching challenge, soundly**, on a table's reader. -/
-theorem osLam_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hz : PadZ σ c)
-    {st : OsSt} {S : KeccakState} (ht : rd.TokenOf (σ (.n st.tok)) S)
+/-- **A non-final level's batching challenge, soundly.** -/
+theorem osLam_sound {st : OsSt} (hp : PadOk σ st.pad) {S : KeccakState}
+    (ht : PtrOf rd (σ (.n st.sp)) S)
     (hiz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r)
-    (hok : AllOk C rd σ (osLam c st).1) : LamOut rd σ S st (osLam c st).2 := by
+    (hok : AllOk C rd σ (osLam st).1) : LamOut rd σ S st (osLam st).2 := by
   unfold osLam at hok ⊢
+  simp only [allOk_append] at hok
+  obtain ⟨hst, hpd, hok⟩ := hok
+  have hz := osPad_ok hp hpd
+  obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad (st.k + 5) = (ss, p, j) := ⟨_, _, _, rfl⟩
+  simp only [e] at hz hok ⊢
+  have hz' : PadRunOk σ (p + 1 - 1) := by simpa using hz
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_const, holds_mul,
     holds_add, osCst, osMul, osAdd] at hok
-  obtain ⟨hK, one, hiz0, hadd, hinv⟩ := hok
-  rw [stmtOk_osKeccak (osMsg_length _ _), osMsg_tag hz.1 hz.2 (ps := []) rfl (by simp) (by simp)]
-    at hK
-  obtain ⟨h1, h2, -⟩ := hK.squeeze (s := ⟨S, []⟩) hf hrows (by simp) ht
-  refine ⟨h1, h2, ?_, rfl, rfl, rfl, rfl⟩
-  show σ (.n st.k) ≠ 0 → σ (.n st.k) * σ (.n (st.k + 6)) = 1
+  obtain ⟨hK, one, hiz0, hadd, hinv, hA⟩ := hok
+  have rK := osPerm_run (ps := []) rfl (by simp) rfl (by simp) hz' (by omega) (stLoadT_cap hst ht) hK
+  refine ⟨(runOf_osRun rK 0 (by omega)).trans (cellsOfState_zero _), addrT_ptrOf hA rK,
+    fun _ h ↦ by cases Option.some.inj h; exact hz, ?_, rfl, rfl, rfl, rfl⟩
+  show σ (.n j) ≠ 0 → σ (.n j) * σ (.n (j + 16)) = 1
   intro h0
-  have hz' := zeroOf_of_meaning (hiz _ _ (by simpa using hiz0))
-  simp only [zeroOf, h0, ↓reduceIte] at hz'
-  rw [hz', add_zero] at hadd
+  have hz0 := zeroOf_of_meaning (hiz _ _ (by simpa using hiz0))
+  simp only [zeroOf, h0, ↓reduceIte] at hz0
+  rw [hz0, add_zero] at hadd
   rw [mul_comm, ← hadd, ← hinv, one]
   exact word_one
 

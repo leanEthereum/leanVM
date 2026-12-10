@@ -55,7 +55,7 @@ noncomputable def lrpVals (rd : Reader) (Q N : E) (n d r o : ℕ) (x f : E) : Li
 and the opener's records are at `Q·g^r` and `Q·g^o`, the opener's mark is `1`, and at `x = g^d` the repeat's is
 `g^(d+1)`. -/
 theorem lrpLoop_slots {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ)
-    {C : CallRel} {rd : Reader} (hrd : rd.read = L.read) (σ : Val) (x N Q : E)
+    {C : CallRel} {rd : Reader} (hrd : rd = L.read) (σ : Val) (x N Q : E)
     (hp : (osParams 4).map σ = [x, N, gen ^ (n - 1), Q]) (hA : AllOk C rd σ lrpLoopA) :
     ∃ r < n, ∃ o < n, σ (.n 4) = gen ^ r ∧ σ (.n 5) = gen ^ o ∧ σ (.n 12) = Q * gen ^ r ∧
       σ (.n 13) = Q * gen ^ o ∧ LoadHolds rd Q (qMark + o) 1 ∧

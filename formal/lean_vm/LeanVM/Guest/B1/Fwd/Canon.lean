@@ -29,7 +29,7 @@ variable {rd : Reader} {S : List Atom} {w : Nat → E}
 
 /-! ## Side conditions -/
 
-/-- The atoms whose side condition is not automatic (a `KECCAK`'s is its row, or a free reader). -/
+/-- The atoms whose side condition is not automatic (a `KECCAK`'s is its relation). -/
 def needsSide : Atom → Bool
   | .load .. | .assertEq .. | .assertInK .. | .assertNe .. | .rangeCheck .. | .frameAddr .. | .touch ..
   | .keccak .. => true
