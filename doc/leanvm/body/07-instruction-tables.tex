@@ -109,11 +109,11 @@ The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\r
 
 \subsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. A row has $128$ columns, in this order:
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. The \emph{window} $\kwin{s}$ is the word whose byte $b<8$ is the output's byte $s+b$ if $0\le s+b<18$, and zero otherwise; the input window $\kiwin{s}$ is the word whose byte $b$ is the input's byte $s+b$. A row has $128$ columns, in this order:
 \begin{itemize}
 \item $\pc$, $\fp$, the flag word $F$, the fill word $\mathit{fill}_1$, the ten offsets $o_{m_0},\dots,o_{m_3}$, $o_{\mathit{tail}}$, $o_{\mathit{b8}}$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$, $o_{x_0}$, $o_{x_1}$, then the fill limbs $\mathit{fill}$ and $\mathit{fill}_0$;
 \item the $25$ input lanes $\kin{\ell}$;
-\item the $35$ output words $\kout{w}$: the $25$ output lanes, then the windows (\S\ref{sec:vm}) $\kwin{16}$, which is lane $2\bmod x^{16}$, and $\kwin{s}$ for $s=-6,-4,-2,2,4,6,10,12,14$. Also $\kwin{0}=\kout{0}$ and $\kwin{8}=\kout{1}$;
+\item the $35$ output words $\kout{w}$: the $25$ output lanes, then the windows $\kwin{16}$, which is lane $2\bmod x^{16}$, and $\kwin{s}$ for $s=-6,-4,-2,2,4,6,10,12,14$. Also $\kwin{0}=\kout{0}$ and $\kwin{8}=\kout{1}$;
 \item the $21$ input words $\kinw{v}$: the $13$ flags, $\kinw{k}$ being bit $k$ of $F$; then $\kin{7}\bmod x^{16}$, $\kin{9}\bmod x^{32}$, $\kiwin{58}$, $\kiwin{66}$, $\kiwin{74}\bmod x^{16}$; then $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$, where $\mathrm{lo}_b=\mathit{fill}_1\bmod x^{8b}$;
 \item $31$ counts: $r_c$ for message cell $c<9$, $r_{9+k}$ for capacity cell $k<4$, $r_{13+2k+j}$ for cell $j<2$ of slot $x_k$, $r_{17+k}$ for written cell $k<13$, then $r_{\mathrm{bc}}$.
 \end{itemize}
