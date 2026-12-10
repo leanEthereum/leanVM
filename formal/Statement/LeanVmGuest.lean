@@ -45,16 +45,16 @@ abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
 
 /-- **A claim's eight cells**, either scheme's, from its public parameter `p` (`18` bytes), its
 message digest's input `x` (at most a block, the randomizer zero) and the first of its message's
-three lane pairs `m`: `p` as the cells `(0, p[0…8))` and `(p[8…16), p[16…18))`, the limbs a hash
-input's odd layout reads it in, then `x`'s first block (`padBlock`ed if shorter than a block) as its
-lanes `2` to `7` and `m` to `m + 5`, two a cell, a lane past the block zero; the other lanes are the
-same for every claim of a scheme, and the guest program reads them as constants
+three lane pairs `m`: `p` as the cells `(p[0…8), p[8…16))` and `(p[16…18), 0)`, the limbs a
+hash input's even layout reads it in, then `x`'s first block (`padBlock`ed if shorter than a block)
+as its lanes `2` to `7` and `m` to `m + 5`, two a cell, a lane past the block zero; the other lanes
+are the same for every claim of a scheme, and the guest program reads them as constants
 (`lean_ethereum.py`). -/
 def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
   let block := if x.length < rate then padBlock x else x
   let lane (l : Nat) : K := K.ofLane (littleEndianLane block l)
   let pLane (l : Nat) : K := K.ofLane (littleEndianLane p l)
-  [E.ofLimbs 0 (pLane 0), E.ofLimbs (pLane 1) (pLane 2), E.ofLimbs (lane 2) (lane 3),
+  [E.ofLimbs (pLane 0) (pLane 1), E.ofLimbs (pLane 2) 0, E.ofLimbs (lane 2) (lane 3),
     E.ofLimbs (lane 4) (lane 5), E.ofLimbs (lane 6) (lane 7), E.ofLimbs (lane m) (lane (m + 1)),
     E.ofLimbs (lane (m + 2)) (lane (m + 3)), E.ofLimbs (lane (m + 4)) (lane (m + 5))]
 
