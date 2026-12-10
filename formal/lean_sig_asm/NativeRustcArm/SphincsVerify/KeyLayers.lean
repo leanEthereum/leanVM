@@ -1,12 +1,14 @@
 module
 
-public import NativeRustcArm.SphincsVerify.ForsKey.Idx
+public import NativeRustcArm.SphincsVerify.Basic
 
 /-!
-# The second and third layers' keys from the index words
+# The layers' keys from the index words
 
-`key1_tree`, `key1_leaf`, `key2_tree`, `key2_leaf`: the keys of layers `1` and `2` from the words
-`r.w8` and `r.w0` the layer blocks read.
+The index is `tree0 << 5 | leaf0` with `tree0` of 23 bits and `leaf0` of 5 (`idx_toNat_eq`). Layer
+`l`'s key (`OtsKey.ofIndex l idx`, heights 5, 5, 18) in the numbers of the words the layers' blocks
+read: `key_tree_toNat` and `key_leaf_toNat` give its tree and leaf as quotient and remainder of
+the index; `key0_toNat`, `key1_toNat` and `key2_toNat` those quotients in `tree0` and `leaf0`.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -15,120 +17,83 @@ open NativeRustc NativeRustc.Sphincs
 
 public section
 
--- The bit lemmas are given to every case split; each case uses some.
-set_option linter.unusedSimpArgs false
+/-- A value cut to `bits` bits by a mask is its remainder modulo `2 ^ bits`. -/
+theorem layer_toNat_and_mask (e : UInt64) {bits : Nat} (hb : bits < 64) :
+    (e &&& ((1 <<< bits.toUInt64) - 1)).toNat = e.toNat % 2 ^ bits := by
+  have h1 : ((1 : UInt64) <<< bits.toUInt64).toNat = 2 ^ bits := by
+    rw [UInt64.toNat_shiftLeft, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.shiftLeft_eq,
+      Nat.mod_eq_of_lt (by omega : bits < 2 ^ 64), Nat.mod_eq_of_lt hb]
+    simp only [UInt64.reduceToNat, Nat.one_mul]
+    exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by omega) hb)
+  have hle : (1 : UInt64) ≤ 1 <<< bits.toUInt64 := by
+    rw [UInt64.le_iff_toNat_le, h1]
+    exact Nat.one_le_two_pow
+  rw [UInt64.toNat_and, UInt64.toNat_sub_of_le _ _ hle, h1,
+    show (1 : UInt64).toNat = 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
 
-theorem tb1023 (i : Nat) : (1023#64).getLsbD i = (decide (i < 10) && decide (i < 64)) := by
-  rw [BitVec.getLsbD_ofNat, show (1023 : Nat) = 2 ^ 10 - 1 from rfl, Nat.testBit_two_pow_sub_one]
-  simp [Bool.and_comm]
+theorem layer_toNat_shiftRight (x : UInt64) {n : Nat} (hn : n < 64) :
+    (x >>> n.toUInt64).toNat = x.toNat / 2 ^ n := by
+  rw [UInt64.toNat_shiftRight, Nat.toUInt64_eq, UInt64.toNat_ofNat',
+    Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), Nat.mod_eq_of_lt hn, Nat.shiftRight_eq_div_pow]
 
-theorem tb3ffff00 (i : Nat) : (67108608#64).getLsbD i =
-    (decide (8 ≤ i) && decide (i < 26) && decide (i < 64)) := by
-  rcases Nat.lt_or_ge i 64 with h | h
-  · interval_cases i <;> decide
-  · rw [BitVec.getLsbD_of_ge _ _ h]
-    simp [show ¬ i < 64 by omega]
+/-- **A key of the hypertree** in numbers: the tree and the leaf of the index above the layers
+below. -/
+theorem ofIndex_toNat (layer : Nat) (idx : UInt64) {s h : Nat}
+    (hs : (layerHeights.take layer).sum = s) (hh : layerHeights.getD layer 0 = h) (hs64 : s < 64)
+    (hh64 : h < 64) : (OtsKey.ofIndex layer idx).tree.toNat = idx.toNat / 2 ^ s / 2 ^ h ∧
+      (OtsKey.ofIndex layer idx).leaf.toNat = idx.toNat / 2 ^ s % 2 ^ h % 2 ^ 32 := by
+  simp only [OtsKey.ofIndex, hs, hh, layer_toNat_shiftRight _ hh64, layer_toNat_shiftRight _ hs64,
+    UInt64.toNat_toUInt32, layer_toNat_and_mask _ hh64, and_self]
 
 namespace Run
 
 variable (r : Run)
 
-theorem key1_tree : (r.key 1).tree = r.w8 >>> 16 := by
-  rw [key, OtsKey.ofIndex, idx_eq]
-  simp only [layerHeights, List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil,
-    List.getD_cons_succ, List.getD_cons_zero]
-  unfold w8 w0 top24 leaf0
-  generalize r.dg.getD 35 0 = a
-  generalize r.dg.getD 36 0 = b
-  generalize r.dg.getD 37 0 = c
-  generalize r.dg.getD 38 0 = d
-  apply UInt64.eq_of_toBitVec_eq
-  simp only [UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft,
-    UInt64.toBitVec_shiftRight, UInt8.toBitVec_toUInt64, UInt64.toBitVec_ofNat]
-  have s0 : (8 + 0).toUInt64.toBitVec % 64 = 8#64 := by decide
-  have s8' : (8#64 % 64) = 8#64 := by decide
-  have s16 : (16#64 % 64) = 16#64 := by decide
-  rw [s0, s8', s16]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.getLsbD_and, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft',
-    BitVec.ushiftRight_eq', BitVec.getLsbD_ushiftRight, BitVec.getLsbD_setWidth, tb262143, tb3ffff00,
-    BitVec.toNat_ofNat]
-  interval_cases i <;> simp [BitVec.getLsbD_of_ge]
+theorem tree0_toNat_lt : r.tree0.toNat < 2 ^ 23 := by
+  unfold tree0 digestInt
+  rw [layer_toNat_and_mask _ (by omega)]
+  exact Nat.mod_lt _ (by positivity)
 
-theorem key1_leaf : (r.key 1).leaf = ((r.w8 >>> 8) &&& 255).toUInt32 := by
-  rw [key, OtsKey.ofIndex, idx_eq]
-  simp only [layerHeights, List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil,
-    List.getD_cons_succ, List.getD_cons_zero]
-  congr 1
-  unfold w8 w0 top24 leaf0
-  generalize r.dg.getD 35 0 = a
-  generalize r.dg.getD 36 0 = b
-  generalize r.dg.getD 37 0 = c
-  generalize r.dg.getD 38 0 = d
-  apply UInt64.eq_of_toBitVec_eq
-  simp only [UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft,
-    UInt64.toBitVec_shiftRight, UInt64.toBitVec_sub, UInt8.toBitVec_toUInt64, UInt64.toBitVec_ofNat]
-  have s0 : (8 + 0).toUInt64.toBitVec % 64 = 8#64 := by decide
-  have s8' : (8#64 % 64) = 8#64 := by decide
-  have s16 : (16#64 % 64) = 16#64 := by decide
-  have e2 : (1#64 <<< (8#64) - 1#64) = 255#64 := by decide
-  rw [s0, s8', s16, e2]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.getLsbD_and, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft',
-    BitVec.ushiftRight_eq', BitVec.getLsbD_ushiftRight, BitVec.getLsbD_setWidth, tb255, tb262143,
-    tb1023, tb3ffff00, BitVec.toNat_ofNat]
-  interval_cases i <;> simp [BitVec.getLsbD_of_ge]
+theorem leaf0_toNat_lt : r.leaf0.toNat < 2 ^ 5 := by
+  unfold leaf0 digestInt
+  rw [layer_toNat_and_mask _ (by omega)]
+  exact Nat.mod_lt _ (by positivity)
 
-theorem key2_tree : (r.key 2).tree = 0 := by
-  rw [key, OtsKey.ofIndex, idx_eq]
-  simp only [layerHeights, List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil,
-    List.getD_cons_succ, List.getD_cons_zero]
-  unfold top24 leaf0
-  generalize r.dg.getD 35 0 = a
-  generalize r.dg.getD 36 0 = b
-  generalize r.dg.getD 37 0 = c
-  generalize r.dg.getD 38 0 = d
-  apply UInt64.eq_of_toBitVec_eq
-  simp only [UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft,
-    UInt64.toBitVec_shiftRight, UInt64.toBitVec_sub, UInt8.toBitVec_toUInt64, UInt64.toBitVec_ofNat]
-  have s16 : (8 + (8 + 0)).toUInt64.toBitVec % 64 = 16#64 := by decide
-  have s10 : (Nat.toUInt64 10).toBitVec % 64 = 10#64 := by decide
-  have s8' : (8#64 % 64) = 8#64 := by decide
-  have s16' : (16#64 % 64) = 16#64 := by decide
-  rw [s16, s10, s8', s16']
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.getLsbD_and, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft',
-    BitVec.ushiftRight_eq', BitVec.getLsbD_ushiftRight, BitVec.getLsbD_setWidth, tb255, tb262143,
-    tb1023, tb3ffff00, BitVec.toNat_ofNat]
-  interval_cases i <;> simp [BitVec.getLsbD_of_ge]
+/-- **The index** as a number: the tree above the leaf's five bits. -/
+theorem idx_toNat_eq : r.idx.toNat = r.tree0.toNat * 32 + r.leaf0.toNat := by
+  have h1 := r.tree0_toNat_lt
+  have h2 := r.leaf0_toNat_lt
+  rw [idx_eq, treeHi, UInt64.toNat_or, UInt64.toNat_shiftLeft]
+  simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq]
+  rw [Nat.mod_eq_of_lt (by omega), Nat.or_comm, lor_eq_add (n := 5) (by omega) (Dvd.intro_left _ rfl)]
+  omega
 
-theorem key2_leaf : (r.key 2).leaf = ((r.w0 >>> 16) &&& 1023).toUInt32 := by
-  rw [key, OtsKey.ofIndex, idx_eq]
-  simp only [layerHeights, List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil,
-    List.getD_cons_succ, List.getD_cons_zero]
-  congr 1
-  unfold w0 top24 leaf0
-  generalize r.dg.getD 35 0 = a
-  generalize r.dg.getD 36 0 = b
-  generalize r.dg.getD 37 0 = c
-  generalize r.dg.getD 38 0 = d
-  apply UInt64.eq_of_toBitVec_eq
-  simp only [UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft,
-    UInt64.toBitVec_shiftRight, UInt64.toBitVec_sub, UInt8.toBitVec_toUInt64, UInt64.toBitVec_ofNat]
-  have s16 : (8 + (8 + 0)).toUInt64.toBitVec % 64 = 16#64 := by decide
-  have s8' : (8#64 % 64) = 8#64 := by decide
-  have s16' : (16#64 % 64) = 16#64 := by decide
-  have e2 : (1#64 <<< ((Nat.toUInt64 10).toBitVec % 64) - 1#64) = 1023#64 := by decide
-  rw [s16, s8', s16', e2]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.getLsbD_and, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft',
-    BitVec.ushiftRight_eq', BitVec.getLsbD_ushiftRight, BitVec.getLsbD_setWidth, tb255, tb262143,
-    tb1023, tb3ffff00, BitVec.toNat_ofNat]
-  interval_cases i <;> simp [BitVec.getLsbD_of_ge]
+/-- The bottom layer's key: the tree `tree0` and the leaf `leaf0`. -/
+theorem key0_toNat : (r.key 0).tree.toNat = r.tree0.toNat ∧ (r.key 0).leaf.toNat = r.leaf0.toNat := by
+  have h := ofIndex_toNat 0 r.idx (s := 0) (h := 5) rfl rfl (by omega) (by omega)
+  have := r.idx_toNat_eq
+  have := r.leaf0_toNat_lt
+  unfold key
+  omega
+
+/-- The middle layer's key: the tree `tree0 / 32` and the leaf `tree0 % 32`. -/
+theorem key1_toNat :
+    (r.key 1).tree.toNat = r.tree0.toNat / 32 ∧ (r.key 1).leaf.toNat = r.tree0.toNat % 32 := by
+  have h := ofIndex_toNat 1 r.idx (s := 5) (h := 5) rfl rfl (by omega) (by omega)
+  have := r.idx_toNat_eq
+  have := r.leaf0_toNat_lt
+  unfold key
+  omega
+
+/-- The last layer's key: the tree `0` and the leaf `tree0 / 32`. -/
+theorem key2_toNat :
+    (r.key 2).tree.toNat = 0 ∧ (r.key 2).leaf.toNat = r.tree0.toNat / 32 := by
+  have h := ofIndex_toNat 2 r.idx (s := 10) (h := 18) rfl rfl (by omega) (by omega)
+  have := r.idx_toNat_eq
+  have := r.leaf0_toNat_lt
+  have := r.tree0_toNat_lt
+  unfold key
+  omega
 
 end Run
 

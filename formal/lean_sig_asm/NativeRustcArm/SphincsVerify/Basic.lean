@@ -15,51 +15,58 @@ public import NativeRustcArm.Code.Sphincs.TreeFold
 /-!
 # `sphincs_verify` on AArch64: its map, its frame, its regions
 
-rustc compiles `rustc/sphincs.rs`'s `sphincs_verify(pk, msg, sig)` (directives `0` to `1505` of
-`NativeRustcArm.Sphincs.SphincsVerify`, blocks `b0` to `b114`, assembly
-`rustc/asm/signatures-aarch64.s`). It calls `memcpy`, `memset`, `Hasher::update`,
+rustc compiles `rustc/sphincs.rs`'s `sphincs_verify(pk, msg, sig)` (directives `0` to `2156` of
+`NativeRustcArm.Sphincs.SphincsVerify`, blocks `b0` to `b100`, assembly
+`rustc/asm/signatures-aarch64.s`). It calls `memcpy` (the parse), `memset`, `Hasher::update`,
 `Hasher::finalize`, `keccak_f` (the FORS trees inline `Hasher::update`'s buffer loop and
-`Hasher::finalize`), `wots_leaf` and `tree_fold` (three calls each, the layers unrolled).
+`Hasher::finalize`), `keccak256::hash` (`H_msg`, once), `wots_leaf` and `tree_fold` (three calls
+each, the layers unrolled).
 
 ## The frame
 
-The prologue saves X29, X30, X28 to X19 at `SP₀ - 96` (`savedBytes`), probes six pages and
-allocates `1104` more bytes: the frame is the `frameSize = 25776` bytes from `base = SP₀ - 25776`,
-SP stays `base`, X29 is `base + 25680`. The callees use at most `calleeStack` (`wots_leaf`'s) bytes
-below `base`. Offsets from `base`:
+The prologue saves X29, X30, X28 to X19 at `SP₀ - 96` (`savedBytes`), probes three pages and
+allocates `2208` more bytes: the frame is the `frameSize = 14592` bytes from `base = SP₀ - 14592`,
+SP stays `base`, X29 is `base + 14496`. The callees use at most `calleeStack` (`wots_leaf`'s)
+bytes below `base`. Offsets from `base`, in the order the regions use them:
 
-- `0, 8, 16, 24`: the index words (`IdxWords`); `32` the leaves' address, `40` the current FORS
-  opening, `48` the message pointer, then the tree's big-endian bytes.
-- `56`: `pk` (36 bytes: `PK.seed`, then `PK.root` at `74`).
-- `92`: the parsed signature (9930 bytes, `Inputs`): the 28 FORS openings (path, then secret: 198
-  each), the three layers (72 chain values, then the counter as a little-endian word: 1300 each,
-  from `5636`), the 26 path nodes (`9536`), the randomizer (`10004`).
-- `10024`, `10048 ..`: scratch of the parse (the randomizer's, the paths' and the layers' copies up
-  to `19952`); `10520`: hasher A (344 bytes; state, buffer `10720`, `buf_len` `10856`), also the
-  digest input (132 bytes) and the leaves before their copy, and `wots_leaf`'s and `tree_fold`'s output.
-- `16064`, `17360`: the layers' chain copies during the parse, then the first node of a FORS level;
-  `18656`: a level's two children; `21248`: the second digest, then the layer leaf;
-  `22544`: the digest (39 bytes), then the 22-byte address of a FORS node, then the `OtsKey`
-  (24 bytes: layer, tree at `8`, leaf at `16`); `23840`: the digest input copy (132 bytes),
-  the index word, `23848` the 28 leaves as words.
-- `25136`: the 28 FORS roots (504 bytes); `25640`: `signed`, the current layer's message (a 32-byte
-  digest, 18 bytes used); `25680`: the saved registers.
+- `192`: the message pointer (the parse writes it, the digest reads it), then `tree << 5`
+  (`IdxWords`); `200`: the first layer's leaf; `208`: its tree; `216`: the leaves' address
+  `base + 12232`; `224`: the current FORS opening (a tree's scratch); `232`: the leaf shifted by 24
+  (4 bytes); `240`: the tree's big-endian bytes (`ForsWords`). The words below `192` are the
+  parse's scratch.
+- `248`: `pk` (36 bytes: `PK.seed`, then `PK.root` at `266`).
+- `288`: the parsed signature (5646 bytes, `Inputs`), `LeanSphincsSignature` as rustc lays it out
+  (`sigMem`): the 16 FORS openings (path, then secret: 198 each), the 28 path nodes (`3456`), the
+  three layers (`3960 + 652 l`: 36 chain values, then the counter as a little-endian word at
+  `+ 648`), the randomizer (`5916`).
+- `5934` to `6464`: the parse's scratch (the randomizer's copy at `5936`).
+- `6464`: hasher A (344 bytes; state, buffer `6664`, `buf_len` `6800`); also the parse's FORS
+  openings (3168 bytes from `6464`), the digest input (132 bytes), the leaves before their copy,
+  `wots_leaf`'s output (55 bytes) and `tree_fold`'s.
+- `9632`: a FORS level's scratch: the node chain (`10280`, `10928`, `11576`), the second child;
+  `12224`: `digest_fields`' result, the index word and the 16 leaves as words (`12232`);
+  `12872`: the digest (32 bytes), then the layer leaf (18 bytes, a copy of `wots_leaf`'s);
+  `13520`: the digest input copy (132 bytes), then the 22-byte address of a FORS node and the
+  key `OtsKey` of a layer (24 bytes: layer, tree at `8`, leaf at `16`).
+- `14168`: the 16 FORS roots (288 bytes); `14456`: `signed`, the current layer's message (a
+  32-byte buffer, 18 bytes used); `14496`: the saved registers.
 
 ## The regions
 
-1. **Parse** `b0` to `b36`: prologue, probe loop `b1`, `pk` copy, the 28 openings' loop `b3`
-   (three `memcpy`s each), the layers' loops `b6`, `b9`, `b12` and `memcpy`s, the counters
-   (`rev`), the assembly of the parsed signature (`memcpy`s at `92`). Exit: `AtDigest` at `b36`.
-2. **Digest** `b36` to `b46`: the digest input at `10520`, its copy, `Hasher` memset, `update`,
-   `finalize`, `update` of the byte `1`, `finalize`; the digest's 39 bytes at `22544`; the 28
-   leaves (loop at directive `613`), the index words. Exit: `AtFors` at `b46`.
-3. **FORS** `b46` to `b83`: 28 trees (loop `b46`, directives `720` to `1251`), each a leaf hash by
-   calls and ten levels of an inlined hash (`b47` to `b77`); the roots at `25136`; the key's hash
-   (`b78` to `b83`). Exit: `AtForsEnd` at `b78`, then `AtLayers` at `b83`.
-4. **Layers** `b83` to `b112`: `wots_leaf` then `tree_fold`, three times; a layer without codeword
-   goes to `b113`; then the comparison with `PK.root` (18 bytes), `b113` (`mov x0, xzr`) and the
-   epilogue `b114`.
-5. **Panics** `b111`, `b112`: `slice_index_fail`.
+1. **Parse** `b0` to `b26`: prologue, `pk` copy, the 16 openings' loop `b1` to `b4` (three
+   `memcpy`s each), the layers' copies (`memcpy`s of 648 and 504 bytes, `rev` of the counters),
+   the assembly of the parsed signature. Exit: `AtDigest` at `b27`.
+2. **Digest** `b27` to `b32`: the digest input at `6464`, its copy to `13520`, `keccak256::hash`
+   to `12872`, `digest_fields` (the loop `b30`), the index word and the leaves at `12224`, the
+   index's words. Exit: `AtFors` at `b32`.
+3. **FORS** `b32` to `b69`: 16 trees (loop `b32` to `b63`), each a leaf hash by calls (`b32` to
+   `b36`) and ten levels of an inlined hash (loop `b38` to `b62`); the roots at `14168`; the key's
+   hash (`b64` to `b68`). Exit: `AtForsEnd` at `b64`, then `AtLayers` at `b69`.
+4. **Layers** `b69` to `b96`: `wots_leaf` then `tree_fold`, three times (`b69` to `b77`; a layer
+   without codeword goes to `b99`); the comparison with `PK.root` (18 bytes, `b78` to `b95`),
+   `b96` (`mov w0, #1`).
+5. **Return** `b99` (`mov x0, xzr`) and `b100` (the epilogue). **Panics** `b97`, `b98`:
+   `slice_index_fail`.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -70,8 +77,8 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Sphincs LeanVM.Protocol.KeccakHa
 
 /-! ## The frame -/
 
-/-- The frame: the 96 bytes of saved registers, six pages of probes and `1104`. -/
-def frameSize : Nat := 96 + 6 * 4096 + 1104
+/-- The frame: the 96 bytes of saved registers, three pages of probes and `2208`. -/
+def frameSize : Nat := 96 + 3 * 4096 + 2208
 
 /-- The saved registers' offset in the frame. -/
 def savedOff : Nat := frameSize - 96
@@ -81,12 +88,6 @@ def calleeStack : Nat := wotsLeafStack
 
 /-- The stack `sphincs_verify` uses: its frame and the deepest callee's. -/
 def sphincsStack : Nat := frameSize + calleeStack
-
-/-- The label of `FRAME`, `0 | len(CONTEXT) | CONTEXT`, in rustc's data. -/
-def frameLabel : String := ".Lanon.cb197ab33080babb539ef87787977ec7.5"
-
-/-- The label of the byte `1`, `H_msg`'s second domain separator. -/
-def oneLabel : String := ".Lanon.cb197ab33080babb539ef87787977ec7.6"
 
 /-- The bytes the prologue saves at `SP₀ - 96`: X29, X30, X28, X27, ..., X19. -/
 def savedBytes (m : MachineData) : List UInt8 :=
@@ -104,7 +105,7 @@ structure Run where
   sigBytes : List UInt8
   hpk : pkBytes.length = 36
   hmsg : msgBytes.length = 36
-  hsig : sigBytes.length = 9930
+  hsig : sigBytes.length = 5646
   k : Nat
 
 namespace Run
@@ -137,7 +138,7 @@ def msg : List UInt8 := r.msgBytes
 def sig : Signature := Signature.fromBytes r.sigBytes
 /-- `PK.seed`. -/
 def seed : List UInt8 := r.pk.pkSeed
-/-- `H_msg`'s 64 bytes. -/
+/-- `H_msg`'s 32 bytes. -/
 def dg : List UInt8 := hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msg
 /-- The message digest's fields. -/
 def digest : UInt64 × List Nat := messageDigest r.pk r.sig.randomizer r.msg
@@ -150,18 +151,14 @@ def layerSig (l : Nat) : LayerSignature := r.sig.layers.getD l ⟨0, []⟩
 /-- Layer `l`'s key. -/
 def key (l : Nat) : OtsKey := OtsKey.ofIndex l r.idx
 
-/-- Digest bytes `35 .. 38` as a number, `ldrb`s combined. -/
-def top24 : UInt64 :=
-  ((r.dg.getD 35 0).toUInt64 <<< 16) ||| ((r.dg.getD 36 0).toUInt64 <<< 8) |||
-    (r.dg.getD 37 0).toUInt64
-/-- The word at `0`: the digest's three bytes, shifted. -/
-def w0 : UInt64 := r.top24 <<< 8
-/-- The word at `8`: the tree's 18 bits of it. -/
-def w8 : UInt64 := r.w0 &&& 0x3ffff00
-/-- The word at `16`: the first layer's tree. -/
-def tree0 : UInt64 := (r.w0 >>> 8) &&& 0x3ffff
-/-- The word at `24`: the first layer's leaf, digest byte `38`. -/
-def leaf0 : UInt64 := (r.dg.getD 38 0).toUInt64
+/-- The bottom layer's tree: digest bytes `20 .. 22` cut to 23 bits. -/
+def tree0 : UInt64 := digestInt (slice r.dg 20 3) 23
+/-- The bottom layer's leaf: digest byte `23` cut to 5 bits. -/
+def leaf0 : UInt64 := digestInt (slice r.dg 23 1) 5
+/-- The index's tree part, shifted into place: `tree0 << 5`. -/
+def treeHi : UInt64 := r.tree0 <<< 5
+
+theorem idx_eq : r.idx = r.treeHi ||| r.leaf0 := rfl
 
 /-- FORS tree `c`'s root, as `forsRecover` computes it. -/
 def forsRoot (c : Nat) : List UInt8 :=
@@ -179,21 +176,19 @@ def resultFrom (l : Nat) (s : List UInt8) : Bool :=
 
 /-! ## The run's facts -/
 
-/-- **The precondition**: the stack, the round constants, `FRAME` and the byte `1` in rustc's data,
-and the three raw-byte input buffers (`pk`, `msg`, `sig`) in place, apart from the stack. -/
+/-- **The precondition**: the stack, the round constants, `FRAME` in rustc's data, and the three
+raw-byte input buffers (`pk`, `msg`, `sig`) in place, apart from the stack. -/
 def Pre [Labels] : Prop :=
   StackOk r.m0 sphincsStack ∧ RcAt r.m0 sphincsStack ∧
     BytesAt r.m0.dmem (label frameLabel).toBitVec NativeRustc.Sphincs.frame ∧
     NoWrap (label frameLabel).toBitVec 42 ∧
     Apart (label frameLabel).toBitVec 42 (stackBelow r.m0 sphincsStack) sphincsStack ∧
-    BytesAt r.m0.dmem (label oneLabel).toBitVec [1] ∧ NoWrap (label oneLabel).toBitVec 1 ∧
-    Apart (label oneLabel).toBitVec 1 (stackBelow r.m0 sphincsStack) sphincsStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkBytes ∧ NoWrap r.pkPtr 36 ∧
     Apart r.pkPtr 36 (stackBelow r.m0 sphincsStack) sphincsStack ∧
     BytesAt r.m0.dmem r.msgPtr r.msgBytes ∧ NoWrap r.msgPtr 36 ∧
     Apart r.msgPtr 36 (stackBelow r.m0 sphincsStack) sphincsStack ∧
-    BytesAt r.m0.dmem r.sigPtr r.sigBytes ∧ NoWrap r.sigPtr 9930 ∧
-    Apart r.sigPtr 9930 (stackBelow r.m0 sphincsStack) sphincsStack
+    BytesAt r.m0.dmem r.sigPtr r.sigBytes ∧ NoWrap r.sigPtr 5646 ∧
+    Apart r.sigPtr 5646 (stackBelow r.m0 sphincsStack) sphincsStack
 
 /-- **The frame's invariant**: SP and X29, the saved registers in place, no byte changed outside
 the stack area, every mapped byte still mapped. -/
@@ -211,27 +206,35 @@ def WordAt (m : MachineData) (off : Nat) (v : UInt64) : Prop := BytesAt m.dmem (
 /-- The frame's address `a`, as a word. -/
 def addr (off : Nat) : UInt64 := UInt64.ofBitVec (r.off off)
 
-/-- The FORS openings in rustc's layout, 28 of 198 bytes. -/
+/-- The FORS openings in rustc's layout, 16 of 198 bytes. -/
 def forsMem : List UInt8 := (r.sig.fors.map openingMem).flatten
 
-/-- Layer `l`'s signature in rustc's layout, 1300 bytes. -/
+/-- Layer `l`'s signature in rustc's layout, 652 bytes. -/
 def layerBytes (l : Nat) : List UInt8 := layerMem (r.layerSig l)
 
-/-- The 26 path nodes, 468 bytes. -/
+/-- The 28 path nodes, 504 bytes. -/
 def pathsMem : List UInt8 := r.sig.paths.flatten
 
 /-- **The key and the parsed signature in the frame**: `LeanSphincsSignature` as rustc lays it
-out: the FORS openings at `92`, the three layers at `5636`, `6936` and `8236`, the path nodes at
-`9536`, the randomizer at `10004`; the key at `56`. -/
+out from `288` (`sigMem`): the FORS openings at `288`, the path nodes at `3456`, the layers at
+`3960`, `4612` and `5264`, the randomizer at `5916`; the key at `248`. -/
 def Inputs (m : MachineData) : Prop :=
-  BytesAt m.dmem (r.off 56) r.pkBytes ∧ BytesAt m.dmem (r.off 92) r.forsMem ∧
-    BytesAt m.dmem (r.off 5636) (r.layerBytes 0) ∧ BytesAt m.dmem (r.off 6936) (r.layerBytes 1) ∧
-    BytesAt m.dmem (r.off 8236) (r.layerBytes 2) ∧ BytesAt m.dmem (r.off 9536) r.pathsMem ∧
-    BytesAt m.dmem (r.off 10004) r.sig.randomizer
+  BytesAt m.dmem (r.off 248) r.pkBytes ∧ BytesAt m.dmem (r.off 288) r.forsMem ∧
+    BytesAt m.dmem (r.off 3456) r.pathsMem ∧
+    BytesAt m.dmem (r.off 3960) (r.layerBytes 0) ∧ BytesAt m.dmem (r.off 4612) (r.layerBytes 1) ∧
+    BytesAt m.dmem (r.off 5264) (r.layerBytes 2) ∧ BytesAt m.dmem (r.off 5916) r.sig.randomizer
 
-/-- The index's words at `0`, `8`, `16`, `24`: what the layers' keys are computed from. -/
+/-- The index's words at `192`, `200`, `208`: `tree << 5`, the first layer's leaf and tree, what
+the layers' keys are computed from. -/
 def IdxWords (m : MachineData) : Prop :=
-  r.WordAt m 0 r.w0 ∧ r.WordAt m 8 r.w8 ∧ r.WordAt m 16 r.tree0 ∧ r.WordAt m 24 r.leaf0
+  r.WordAt m 192 r.treeHi ∧ r.WordAt m 200 r.leaf0 ∧ r.WordAt m 208 r.tree0
+
+/-- The words the FORS trees read: the leaves' address at `216`, the leaf shifted by 24 as a
+4-byte big-endian number (the key pair of the nodes' addresses) at `232`, the tree's big-endian
+bytes at `240`. -/
+def ForsWords (m : MachineData) : Prop :=
+  r.WordAt m 216 (r.addr 12232) ∧ BytesAt m.dmem (r.off 232) (be32 r.leaf0.toUInt32) ∧
+    BytesAt m.dmem (r.off 240) (be64 r.tree0)
 
 /-- **Done**: returned to the caller with `v` in X0, no byte changed outside the stack area, its
 registers and memory kept. -/
@@ -241,44 +244,46 @@ def Done (v : Bool) (st : MachineState) : Prop :=
 
 /-! ## The states between regions -/
 
-/-- **At `b36`** (after the parse): the key at `56`, the parsed signature (`Inputs`), the message
-pointer at `48`; X23 `base + 92`, X21 the randomizer's address `base + 10004`, X27 `base + 10048`, X20 `base + 22544`. -/
+/-- **At `b27`** (after the parse): the key at `248`, the parsed signature (`Inputs`), the message
+pointer at `192`; X21 `base + 12872`, X22 the randomizer's address `base + 5916`, X23
+`base + 13520`, X25 `base + 6464`. -/
 def AtDigest (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.WordAt m 48 (UInt64.ofBitVec r.msgPtr) ∧
-    RegIs m .X23 (r.off 92) ∧ RegIs m .X21 (r.off 10004) ∧ RegIs m .X27 (r.off 10048) ∧
-    RegIs m .X20 (r.off 22544)
+  r.Frame m ∧ r.Inputs m ∧ r.WordAt m 192 (UInt64.ofBitVec r.msgPtr) ∧
+    RegIs m .X21 (r.off 12872) ∧ RegIs m .X22 (r.off 5916) ∧ RegIs m .X23 (r.off 13520) ∧
+    RegIs m .X25 (r.off 6464)
 
-/-- The registers of the FORS loop after tree `c - 1`, at its head `b46`: X8 the tree's
-big-endian word, X9 `198`, X10 `base + 92`, X11 `3`, X20 the hasher's buffer `base + 10720`, X21
-`base + 22544`, X24 the leaves, X25 `136`, X26 the first layer's leaf shifted by 24, X28 `c`. -/
+/-- The registers of the FORS loop at its head `b32` before tree `c`: X8 `198`, X9 `3`, X10 the
+leaf shifted by 24, X11 `base + 288` (the openings), X13 the leaves' address `base + 12232`, X17
+the tree's big-endian word, X19 the hasher's buffer `base + 6664`, X20 `c`, X23 `base + 13520`
+(the node address), X25 `base + 6464` (hasher A), X28 `136` (the buffer's size). -/
 def ForsRegs (c : Nat) (m : MachineData) : Prop :=
-  wordBytes (m.regs.getXReg .X8) = be64 r.tree0 ∧ RegIs m .X9 198 ∧ RegIs m .X10 (r.off 92) ∧
-    RegIs m .X11 3 ∧ RegIs m .X20 (r.off 10720) ∧ RegIs m .X21 (r.off 22544) ∧
-    RegIs m .X24 (r.off 23848) ∧ RegIs m .X25 136 ∧
-    RegIs m .X26 ((r.leaf0 <<< 24).toBitVec) ∧ RegIs m .X28 (BitVec.ofNat 64 c)
+  RegIs m .X8 198 ∧ RegIs m .X9 3 ∧ RegIs m .X10 ((r.leaf0 <<< 24).toBitVec) ∧
+    RegIs m .X11 (r.off 288) ∧ RegIs m .X13 (r.off 12232) ∧
+    wordBytes (m.regs.getXReg .X17) = be64 r.tree0 ∧ RegIs m .X19 (r.off 6664) ∧
+    RegIs m .X20 (BitVec.ofNat 64 c) ∧ RegIs m .X23 (r.off 13520) ∧
+    RegIs m .X25 (r.off 6464) ∧ RegIs m .X28 136
 
-/-- **At `b46`** (after the digest), the FORS loop's head with no tree done: the index's words, the
-28 leaves as words at `23848` and their address at `32`, the tree's big-endian bytes at `48`. -/
+/-- **At `b32`** (after the digest), the FORS loop's head with no tree done: the index's words,
+`digest_fields`' result at `12224` (the index word, then the 16 leaves as words), the words the
+trees read. -/
 def AtFors (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.IdxWords m ∧ r.ForsRegs 0 m ∧
-    BytesAt m.dmem (r.off 23848) (wordsBytes (r.leaves.map Nat.toUInt64)) ∧
-    r.WordAt m 32 (r.addr 23848) ∧ BytesAt m.dmem (r.off 48) (be64 r.tree0)
+  r.Frame m ∧ r.Inputs m ∧ r.IdxWords m ∧ r.ForsWords m ∧ r.ForsRegs 0 m ∧
+    r.WordAt m 12224 r.idx ∧ BytesAt m.dmem (r.off 12232) (wordsBytes (r.leaves.map Nat.toUInt64))
 
-/-- **At `b78`** (after the 28 trees): the 28 roots at `25136`; X8 the tree's big-endian word, X21
-`base + 22544`, X26 the leaf shifted, X22 hasher A, X23 `base + 21248`. -/
+/-- **At `b64`** (after the 16 trees): the 16 roots at `14168`; X10 the leaf shifted by 24, X17
+the tree's big-endian word, X22 `base + 9632`, X23 `base + 13520`, X25 `base + 6464`. -/
 def AtForsEnd (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ r.IdxWords m ∧
-    BytesAt m.dmem (r.off 25136) ((List.range 28).map r.forsRoot).flatten ∧
-    wordBytes (m.regs.getXReg .X8) = be64 r.tree0 ∧ RegIs m .X21 (r.off 22544) ∧
-    RegIs m .X26 ((r.leaf0 <<< 24).toBitVec) ∧ RegIs m .X22 (r.off 10520) ∧
-    RegIs m .X23 (r.off 21248)
+    BytesAt m.dmem (r.off 14168) ((List.range 16).map r.forsRoot).flatten ∧
+    RegIs m .X10 ((r.leaf0 <<< 24).toBitVec) ∧ wordBytes (m.regs.getXReg .X17) = be64 r.tree0 ∧
+    RegIs m .X22 (r.off 9632) ∧ RegIs m .X23 (r.off 13520) ∧ RegIs m .X25 (r.off 6464)
 
-/-- **At `b83`** (after the FORS key): `signed`, the first layer's message, at `25640`; X19 and X22
-hasher A, X21 `base + 22544`, X23 `base + 21248`. -/
+/-- **At `b69`** (after the FORS key): `signed`, the first layer's message, at `14456`; X19 and X25
+`base + 6464`, X22 `base + 9632`, X23 `base + 13520`. -/
 def AtLayers (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.IdxWords m ∧ BytesAt m.dmem (r.off 25640) r.forsPk ∧
-    RegIs m .X19 (r.off 10520) ∧ RegIs m .X22 (r.off 10520) ∧ RegIs m .X21 (r.off 22544) ∧
-    RegIs m .X23 (r.off 21248)
+  r.Frame m ∧ r.Inputs m ∧ r.IdxWords m ∧ BytesAt m.dmem (r.off 14456) r.forsPk ∧
+    RegIs m .X19 (r.off 6464) ∧ RegIs m .X22 (r.off 9632) ∧ RegIs m .X23 (r.off 13520) ∧
+    RegIs m .X25 (r.off 6464)
 
 end Run
 
@@ -305,35 +310,35 @@ def RegionSpec (P : Run → MachineData → Prop) (j : Nat) (Q : Run → Machine
 /-- The pc of the function's directive `j`. -/
 def Run.pc (r : Run) (j : Nat) : Int64 := NativeRustcArm.Host.addrOf (r.k + j)
 
-/-- Region 1, the parse: from the entry to `b36`. -/
+/-- Region 1, the parse: from the entry to `b27`. -/
 def ParseSpec : Prop :=
   RegionSpec (fun r m ↦ m = r.m0) NativeRustcArm.Sphincs.SphincsVerify.b0Offset
-    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b36Offset ∧ r.AtDigest st.data
+    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b27Offset ∧ r.AtDigest st.data
 
-/-- Region 2, the digest: from `b36` to `b46`. -/
+/-- Region 2, the digest: from `b27` to `b32`. -/
 def DigestSpec : Prop :=
-  RegionSpec Run.AtDigest NativeRustcArm.Sphincs.SphincsVerify.b36Offset
-    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b46Offset ∧ r.AtFors st.data
+  RegionSpec Run.AtDigest NativeRustcArm.Sphincs.SphincsVerify.b27Offset
+    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b32Offset ∧ r.AtFors st.data
 
-/-- Region 3a, the FORS trees: from `b46` to `b78`. -/
+/-- Region 3a, the FORS trees: from `b32` to `b64`. -/
 def ForsTreesSpec : Prop :=
-  RegionSpec Run.AtFors NativeRustcArm.Sphincs.SphincsVerify.b46Offset
-    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b78Offset ∧ r.AtForsEnd st.data
+  RegionSpec Run.AtFors NativeRustcArm.Sphincs.SphincsVerify.b32Offset
+    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b64Offset ∧ r.AtForsEnd st.data
 
-/-- Region 3b, the FORS key: from `b78` to `b83`. -/
+/-- Region 3b, the FORS key: from `b64` to `b69`. -/
 def ForsKeySpec : Prop :=
-  RegionSpec Run.AtForsEnd NativeRustcArm.Sphincs.SphincsVerify.b78Offset
-    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b83Offset ∧ r.AtLayers st.data
+  RegionSpec Run.AtForsEnd NativeRustcArm.Sphincs.SphincsVerify.b64Offset
+    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b69Offset ∧ r.AtLayers st.data
 
-/-- Region 3, FORS: from `b46` to `b83`. -/
+/-- Region 3, FORS: from `b32` to `b69`. -/
 def ForsSpec : Prop :=
-  RegionSpec Run.AtFors NativeRustcArm.Sphincs.SphincsVerify.b46Offset
-    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b83Offset ∧ r.AtLayers st.data
+  RegionSpec Run.AtFors NativeRustcArm.Sphincs.SphincsVerify.b32Offset
+    fun r st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b69Offset ∧ r.AtLayers st.data
 
-/-- Region 4, the layers: from `b83` the machine returns what verification gives from layer 0 on,
+/-- Region 4, the layers: from `b69` the machine returns what verification gives from layer 0 on,
 its message the FORS key. -/
 def LayersSpec : Prop :=
-  RegionSpec Run.AtLayers NativeRustcArm.Sphincs.SphincsVerify.b83Offset
+  RegionSpec Run.AtLayers NativeRustcArm.Sphincs.SphincsVerify.b69Offset
     fun r st ↦ r.Done (r.resultFrom 0 r.forsPk) st
 
 end

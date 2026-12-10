@@ -2,14 +2,13 @@ module
 
 public import NativeRustcArm.SphincsVerify.Glue
 public import NativeRustcArm.SphincsVerify.Sig
-public import NativeRustc.Sphincs.Verify
 public import NativeRustcArm.Spec.Sphincs
 
 /-!
 # A key struct and a counter written by a block
 
 `key_of_writes`: where a block writes the `OtsKey` struct's three fields (8, 8 and 4 bytes at
-`22544`, `22552`, `22560`), `keyOfMem` reads the values' low bytes. `counter_load`: a `u32`'s
+`13520`, `13528`, `13536`), `keyOfMem` reads the values' low bytes. `counter_load`: a `u32`'s
 `le32` bytes are the low 32 bits of the 4-byte load.
 -/
 
@@ -76,19 +75,19 @@ variable (r : Run) [Labels]
 /-- **The key struct written by a block**: `keyOfMem` of the three fields' values. -/
 theorem key_of_writes {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
     (hm : Match (r.env m vars) S m') {v0 v1 v2 : Sym}
-    (h0 : ∀ i < 8, findWrite 0 (22544 + i) S.mem = some (v0, i))
-    (h1 : ∀ i < 8, findWrite 0 (22552 + i) S.mem = some (v1, i))
-    (h2 : ∀ i < 4, findWrite 0 (22560 + i) S.mem = some (v2, i)) :
-    keyOfMem m'.dmem (r.off 22544) = ⟨((v0.eval (r.env m vars)).toNat % 256),
+    (h0 : ∀ i < 8, findWrite 0 (13520 + i) S.mem = some (v0, i))
+    (h1 : ∀ i < 8, findWrite 0 (13528 + i) S.mem = some (v1, i))
+    (h2 : ∀ i < 4, findWrite 0 (13536 + i) S.mem = some (v2, i)) :
+    keyOfMem m'.dmem (r.off 13520) = ⟨((v0.eval (r.env m vars)).toNat % 256),
       UInt64.ofNat (v1.eval (r.env m vars)).toNat,
       UInt32.ofNat ((v2.eval (r.env m vars)).toNat % 2 ^ 32)⟩ :=
   keyOfMem_of_bytes (r.write_bytes hm (by omega) h0 rfl)
     (by
-      have := r.write_bytes hm (o := 22552) (by omega) h1 rfl
-      rwa [show r.off 22552 = r.off 22544 + 8 from (Run.off_add r 22544 8).symm] at this)
+      have := r.write_bytes hm (o := 13528) (by omega) h1 rfl
+      rwa [show r.off 13528 = r.off 13520 + 8 from (Run.off_add r 13520 8).symm] at this)
     (by
-      have := r.write_bytes hm (o := 22560) (by omega) h2 rfl
-      rwa [show r.off 22560 = r.off 22544 + 16 from (Run.off_add r 22544 16).symm] at this)
+      have := r.write_bytes hm (o := 13536) (by omega) h2 rfl
+      rwa [show r.off 13536 = r.off 13520 + 16 from (Run.off_add r 13520 16).symm] at this)
 
 omit [Labels] in
 /-- **A counter's load**: a `u32` stored little-endian, loaded. -/
