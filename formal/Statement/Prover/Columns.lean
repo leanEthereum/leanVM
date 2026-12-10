@@ -36,6 +36,9 @@ def roundsOf (start e : Nat) (a : KeccakState) : KeccakState :=
 def inState (R : Array (Array K)) (x : Nat) : KeccakState :=
   Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (keccakIn + l.val)).lane
 
+/-- The zero state, a padding row's input. -/
+def zeroState : KeccakState := Vector.replicate 25 0
+
 /-- The state after twelve rounds of every step of the `KECCAK` table at the height `2^h`, once
 per row; a padding row's is that of the zero state, computed once. -/
 def midStates (R : Array (Array K)) (h : Nat) : Array KeccakState :=
@@ -63,17 +66,13 @@ def tableIndexOf (c : Nat) : Nat :=
   ((List.range tables.length).filter fun t ↦ globalColumnBases.getD t 0 ≤ c).length - 1
 
 /-- The `KECCAK` table's virtual column `i` (`keccakOut ≤ i < keccakCnt`) at the height `2^h`:
-an output word, the row's for a row of `R`, else the padding row's (`Table.padding`); a previous
-word, `0` at row `0`, else the output word of the row before it reads (`keccakPrevWords`); the
-index, `g^x`; an input word, the row's for a row of `R`, else `0`. -/
+an output word, the row's for a row of `R`, else the padding row's (`Table.padding`); an input
+word, the row's for a row of `R`, else `0`. -/
 def keccakVirtual (R : Array (Array K)) (h i : Nat) : Array K :=
   let pad := outputWordsK (keccakF1600 zeroState)
-  let word (x w : Nat) : K := if x < R.size then cellAt R x (keccakOut + w) else pad.getD w 0
   Array.ofFn (n := 2 ^ h) fun x ↦
-    if i < keccakPrev then word x.val (i - keccakOut)
-    else if i < keccakIdx then
-      (if x.val = 0 then 0 else word (x.val - 1) (keccakPrevWords.getD (i - keccakPrev) 0))
-    else if i = keccakIdx then g ^ x.val
+    if i < keccakInw then
+      (if x.val < R.size then cellAt R x.val i else pad.getD (i - keccakOut) 0)
     else cellAt R x.val i
 
 /-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
@@ -131,16 +130,16 @@ def buildWitness {κ : Nat} (img : MemoryImage κ) (acc : Rows) (layout : Layout
   ⟨acc.tabs.toList.map (·.size), layout, cols, stackArray layout cols⟩
 
 /-- **The prover's data of an execution**: `none` unless the trace has the public boundary of
-`input`, its run ends in the final state, its committed size is at most `2^30`, its `KECCAK` table
-is its run's `KECCAK` steps (`keccakTable`), and its sizes pass `buildLayout`. -/
+`input`, its run ends in the final state, its committed size is at most `2^30`, its `KECCAK` rows
+hold (`keccakTable`), and its sizes pass `buildLayout`. -/
 def witness? (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) : Option Witness :=
   if boundaryOK input t then
     let memIdx := powIndex t.logMemorySize
     match runSteps memIdx (powIndex prog.logSize) prog t with
     | some steps =>
       if committedSizeOf prog.logSize t.logMemorySize (opCount steps) ≤ maxCommitted then
-        match keccakTable memIdx t.memory t.keccakRows (rowsOf memIdx t.memory prog.logSize steps)
-          with
+        match keccakTable memIdx t.memory t.keccakFreeAt
+            (rowsOf memIdx t.memory prog.logSize steps) with
         | some acc =>
           (buildLayout (bytecodeWords prog) t.logMemorySize (acc.tabs.toList.map (·.size))).map
             (buildWitness t.memory acc)
