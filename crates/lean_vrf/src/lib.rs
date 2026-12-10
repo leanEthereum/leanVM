@@ -32,7 +32,7 @@
 
 use std::ops::{Range, RangeInclusive};
 
-use keccak256::{PAD_LAST, RATE, STATE_LANES};
+use keccak256::RATE;
 
 /// Depth of the tree: `2^32` slots, every `u32`.
 pub const VRF_TREE_DEPTH: usize = 32;
@@ -65,12 +65,6 @@ const SECRET_BATCH_LOG: usize = 10;
 /// `2^CHUNK_LOG` is the least number of slots hashed together: enough secret batches and leaves for
 /// every lane of the batched permutation, and few enough to keep their states small.
 const CHUNK_LOG: usize = 16;
-
-/// SHAKE256's domain bits `1111` and the padding's first bit, as the byte XORed right after the message.
-const SHAKE_PAD_FIRST: u8 = 0x1F;
-
-/// States [`shake36_each`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
-const SHAKE_GROUP: usize = 64;
 
 /// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and its tree from one cached layer up.
 #[derive(Clone)]
@@ -259,24 +253,12 @@ fn secrets(seed: &[u8; 32], slots: Range<u64>) -> Vec<VrfValue> {
         (slots.end - (batches.start << SECRET_BATCH_LOG)) as usize
     };
     let len = VRF_VALUE_LEN * per_batch;
-    let mut states: Vec<_> = batches
+    let inputs: Vec<u8> = batches
         .clone()
-        .map(|b| {
-            absorbed(&concat::<SECRET_INPUT_LEN>(&[
-                VRF_SECRET_DOMAIN,
-                seed,
-                &b.to_le_bytes(),
-            ]))
-        })
+        .flat_map(|b| concat::<SECRET_INPUT_LEN>(&[VRF_SECRET_DOMAIN, seed, &b.to_le_bytes()]))
         .collect();
-    let mut stream = vec![0u8; states.len() * len];
-    for at in (0..len).step_by(RATE) {
-        keccak256::keccak_f_many(&mut states);
-        for (state, out) in states.iter().zip(stream.chunks_exact_mut(len)) {
-            let take = (len - at).min(RATE);
-            out[at..at + take].copy_from_slice(&rate_bytes(state)[..take]);
-        }
-    }
+    let mut stream = vec![0u8; (batches.end - batches.start) as usize * len];
+    keccak256::shake256_many(&inputs, SECRET_INPUT_LEN, &mut stream, len);
     let values = stream.as_chunks::<VRF_VALUE_LEN>().0;
     slots
         .map(|s| {
@@ -286,22 +268,10 @@ fn secrets(seed: &[u8; 32], slots: Range<u64>) -> Vec<VrfValue> {
         .collect()
 }
 
-/// `SHAKE256_36` of each input, batched: [`SHAKE_GROUP`] states at a time, permuted together.
+/// `SHAKE256_36` of each input, batched.
 fn shake36_each<const N: usize>(inputs: &[[u8; N]]) -> Vec<VrfValue> {
-    let mut states = [[0; STATE_LANES]; SHAKE_GROUP];
-    let mut out = Vec::with_capacity(inputs.len());
-    for group in inputs.chunks(SHAKE_GROUP) {
-        let states = &mut states[..group.len()];
-        for (state, input) in states.iter_mut().zip(group) {
-            *state = absorbed(input);
-        }
-        keccak256::keccak_f_many(states);
-        out.extend(
-            states
-                .iter()
-                .map(|state| -> VrfValue { rate_bytes(state)[..VRF_VALUE_LEN].try_into().unwrap() }),
-        );
-    }
+    let mut out = vec![[0; VRF_VALUE_LEN]; inputs.len()];
+    keccak256::shake256_many(inputs.as_flattened(), N, out.as_flattened_mut(), VRF_VALUE_LEN);
     out
 }
 
@@ -309,28 +279,6 @@ fn shake36_each<const N: usize>(inputs: &[[u8; N]]) -> Vec<VrfValue> {
 fn shake36(parts: &[&[u8]]) -> VrfValue {
     let mut out = [0; VRF_VALUE_LEN];
     keccak256::shake256(parts, &mut out);
-    out
-}
-
-/// The state before SHAKE256's one permutation of `input`, shorter than a block: the input and its padding.
-fn absorbed(input: &[u8]) -> [u64; STATE_LANES] {
-    let mut block = [0u8; RATE];
-    block[..input.len()].copy_from_slice(input);
-    block[input.len()] ^= SHAKE_PAD_FIRST;
-    block[RATE - 1] ^= PAD_LAST;
-    let mut state = [0; STATE_LANES];
-    for (lane, word) in state.iter_mut().zip(block.as_chunks::<8>().0) {
-        *lane = u64::from_le_bytes(*word);
-    }
-    state
-}
-
-/// The rate's bytes of `state`, the squeeze of one permutation.
-fn rate_bytes(state: &[u64; STATE_LANES]) -> [u8; RATE] {
-    let mut out = [0; RATE];
-    for (bytes, lane) in out.as_chunks_mut::<8>().0.iter_mut().zip(state) {
-        *bytes = lane.to_le_bytes();
-    }
     out
 }
 
