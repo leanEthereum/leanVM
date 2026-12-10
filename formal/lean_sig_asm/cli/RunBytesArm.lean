@@ -1,20 +1,21 @@
 module
 
-import SphincsAsm.Statement.BytesArm
+import SphincsAsm.Statement.FileArm
 
 /-!
 # The byte machine on a linked AArch64 ELF (`run-bytes-arm`)
 
 Runs `NativeRustcArm.ByteMachine.step` (`Elf.Arm.ByteMachine`): each step fetches the four bytes at
-the program counter from the executable segments of the ELF, decodes them with `decodeArmWord` and
-runs Kraken's `Instr.interp`. No Kraken `Program` is run.
+the program counter from the memory of the loaded file (`NativeRustcArm.Loader.loadMem`, the loader
+model of `Elf.Arm.Loader`), decodes them with `decodeArmWord` and runs Kraken's `Instr.interp`. No
+Kraken `Program` is run.
 
 Before it runs, the executor checks, on this file, the hypotheses of
-`SphincsAsm.Statement.BytesArm.LoadedVerifyConfined`: it finds a layout with `checkLinkedElfArm`,
-gives each label of `NativeRustcArm.deadLabels` the address the code refers to (`scanArmRefs`), and
-checks `ArmElfLayout.structuralOk` and, for each of the nine functions, that the code memory holds
-the bytes at its address (`ByteMachine.Holds`) and that `matchArmProgram` accepts them with no label
-left unresolved (`ByteMachine.Loaded`).
+`SphincsAsm.Statement.FileArm.FileVerifyConfined`: the file parses and is a static executable
+(`Loader.isStaticExec`); it finds a layout with `checkLinkedElfArm`, gives each label of
+`NativeRustcArm.deadLabels` the address the code refers to (`scanArmRefs`), and checks
+`Loader.strictCodeOk closedSpec` at that layout. It also checks the side condition of
+`ByteMachine.run_of_loaded` (`symbolicTargets`), which is a theorem for `closedSpec`.
 
 It then runs `sphincs_verify` from its entry on the leanSPHINCS known answer, which must return 1,
 on the known answer with one bit of the signature flipped, which must return 0, and with `--rejects`
@@ -24,17 +25,9 @@ on each case of `known_answer_rejects.hex`, which must return 0.
 namespace RunBytesArm
 
 open NativeRustc.Binary.Elf64 NativeRustc.Binary.Arm
-open NativeRustcArm NativeRustcArm.BinaryBridge NativeRustcArm.ByteMachine
+open NativeRustcArm NativeRustcArm.BinaryBridge NativeRustcArm.ByteMachine NativeRustcArm.Loader
 open SphincsAsm.Statement SphincsAsm.Statement.Arm SphincsAsm.Statement.BinaryArm
 open SphincsAsm.Statement.BytesArm
-
-/-- The code memory of an ELF: the bytes of its executable `PT_LOAD` segments, at their addresses. -/
-def codeOfElf (elf : File) : CodeMem := fun a =>
-  match elf.execSegments.find? (fun p => p.pVaddr ≤ a && a < p.pVaddr + p.pFilesz) with
-  | some p =>
-    let off := p.pOffset + (a - p.pVaddr)
-    if h : off < elf.bytes.size then some (elf.bytes.get off h) else none
-  | none => none
 
 /-- The layout `lay` of `sphincsArmElfSpecFor .none` with an address for each dead label: the one
 the code of the nine functions refers to. -/
@@ -53,22 +46,15 @@ def closeLayout (elf : File) (lay : ArmElfLayout) : Except String ArmElfLayout :
     dead := dead ++ [a]
   pure { lay with rodataAddrs := lay.rodataAddrs ++ dead }
 
-/-- The executable form of the hypotheses of `LoadedVerifyConfined` on `lay` and the code memory
-of `elf`. -/
+/-- The executable form of the hypotheses of `FileVerifyConfined` on `elf` and `lay`. -/
 def checkLoaded (elf : File) (lay : ArmElfLayout) : Except String Unit := do
-  if !lay.structuralOk closedSpec then
-    throw "the closed layout fails the structural checks"
-  let code := codeOfElf elf
-  let lookup := tableLookup (lay.labelTable closedSpec)
+  if !isStaticExec elf then
+    throw "the file is not a static executable (ET_EXEC, no PT_INTERP, no PT_DYNAMIC, no relocation)"
   for (va, prog) in lay.placedFns closedSpec do
     if !symbolicTargets prog then
       throw s!"the function at {hexNat va} has a literal PC-relative operand"
-    let some slice := elf.vaddrToSlice va (countArmInstrs prog * 4)
-      | throw s!"the function at {hexNat va} is not in a PT_LOAD segment"
-    for i in [0 : slice.size] do
-      if code (va + i) != slice.data[i]? then
-        throw s!"the code memory does not hold the byte at {hexNat (va + i)}"
-    matchArmProgram slice va prog lookup (fun _ => false) false
+  if !strictCodeOk closedSpec elf lay then
+    throw "the file fails strictCodeOk for the closed specification at the closed layout"
 
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
@@ -173,8 +159,8 @@ def run (elfPath cratesDir : String) (rejects : Bool) : IO UInt32 := do
     | .ok r => pure r
     | .error e => IO.eprintln s!"FAIL: {e}"; return 1
   IO.println s!"layout: code {lay.codeAddrs.map hexNat}, tables and dead labels {lay.rodataAddrs.map hexNat}"
-  IO.println "OK the closed layout passes structuralOk; the code memory holds the bytes of the nine functions, and matchArmProgram accepts them with no label left unresolved"
-  let code := codeOfElf elf
+  IO.println "OK the file is a static executable and passes strictCodeOk for the closed specification; the code memory is the loader model of the file"
+  let code := loadMem elf
   let some entry := lay.codeAddrs[0]? | do IO.eprintln "FAIL: no entry"; return 1
   let mut tables : List (UInt64 × Array UInt8) := []
   for ((lbl, expected), va) in (sphincsArmElfSpecFor .none).rodataSecs.zip lay.rodataAddrs do

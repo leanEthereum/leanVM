@@ -1,0 +1,270 @@
+module
+
+public import SphincsAsm.Witness.BytesArm
+public import SphincsAsm.Witness.BytesArm.Elf
+public import SphincsAsm.FileArm
+
+/-!
+# Non-vacuity witness for the file statement of AArch64 `sphincs_verify`
+
+`elfBytes` (`SphincsAsm.Witness.BytesArm.Elf`) is the whole of the static AArch64 link of
+`sphincs_verify` whose functions `SphincsAsm.Witness.BytesArm` checks. `headers` has the Lean kernel read the
+type and the program headers from the start of those bytes, and the kernel checks that `file`, those bytes
+with those headers, is a static executable with disjoint segments that
+holds, at each function's address in an executable segment that is not writable, the bytes that the
+witness of `SphincsAsm.Witness.BytesArm` matched in the kernel. So the hypotheses of
+`FileVerifyConfined` hold together on this file (`hypotheses_hold_together`), and
+`verifyConfinedBytesOn` is the contract on its loaded memory.
+
+The kernel does not run `checkLinkedElfArm` or `strictCodeOk` on the file as one computation: that
+is too slow. It checks that the file holds the witness's bytes, and `strictCodeOk` follows from the
+witness's chunked matches (`Loader.strictCodeOk_of_slices`).
+-/
+
+public section
+
+namespace SphincsAsm.Witness.FileArm
+
+open NativeRustc.Binary.Elf64 NativeRustc.Binary.Arm
+open NativeRustc NativeRustcArm NativeRustcArm.BinaryBridge NativeRustcArm.ByteMachine
+open NativeRustcArm.Loader
+open SphincsAsm.Statement SphincsAsm.Statement.Arm SphincsAsm.Statement.BinaryArm
+open SphincsAsm.Statement.BytesArm SphincsAsm.Statement.FileArm SphincsAsm.Witness.BytesArm
+
+/-- The ELF header of the file. -/
+def ehdr : Ehdr := ⟨2, 183, 2164312, 64, 21848, 56, 6, 64, 17, 15⟩
+
+/-- The executable segment of the file. -/
+def textSeg : Phdr := ⟨1, 5, 1624, 0x210658, 16288, 16288⟩
+
+/-- The program headers of the file. -/
+def phdrs : List Phdr :=
+  [⟨6, 4, 64, 0x200040, 336, 336⟩, ⟨1, 4, 0, 0x200000, 1624, 1624⟩, textSeg,
+   ⟨1, 6, 17912, 0x2245f8, 72, 2568⟩, ⟨1685382482, 4, 17912, 0x2245f8, 72, 2568⟩,
+   ⟨1685382481, 6, 0, 0, 0, 0⟩]
+
+/-- The program header at index `i` of a file whose program header table is at offset 64 with
+entries of 56 bytes, read from the bytes by the ELF64 layout (`Elf64_Phdr`). -/
+def phdrAt (bs : ByteArray) (i : Nat) : Option Phdr := do
+  let t ← readU32LE bs (64 + 56 * i)
+  let fl ← readU32LE bs (64 + 56 * i + 4)
+  let off ← readU64LE bs (64 + 56 * i + 8)
+  let va ← readU64LE bs (64 + 56 * i + 16)
+  let fsz ← readU64LE bs (64 + 56 * i + 32)
+  let msz ← readU64LE bs (64 + 56 * i + 40)
+  pure ⟨t, fl, off.toNat, va.toNat, fsz.toNat, msz.toNat⟩
+
+set_option maxRecDepth 1000000 in
+/-- The kernel reads the headers from `elfGap0`, the first 1708 bytes of the file: the type
+(`e_type` at 16) is `ET_EXEC`, the program header table (`e_phoff` at 32) is at 64 with 6 entries
+(`e_phnum` at 56) of 56 bytes (`e_phentsize` at 54), and the entries are `phdrs`. The kernel cannot
+run the parser (`parseEhdr` does not reduce in it), so this reads the fields at their offsets in the
+ELF64 layout. -/
+theorem headers :
+    elfGap0.size = 1708 ∧ readU16LE elfGap0 16 = some ET_EXEC ∧ readU64LE elfGap0 32 = some 64 ∧
+      readU16LE elfGap0 54 = some 56 ∧ readU16LE elfGap0 56 = some 6 ∧
+      (List.range 6).map (phdrAt elfGap0) = phdrs.map some := by
+  decide +kernel
+
+/-- The file: the bytes of the ELF, with the type and the program headers that the kernel reads
+from their first 1708 bytes (`headers`), and no section header, symbol or relocation. It is not
+`parse elfBytes`, which the kernel cannot run: `run-bytes-arm` runs the parser and the checks of
+`FileVerifyConfined` on the file itself. -/
+def file : File :=
+  { bytes := elfBytes, ehdr := ehdr, phdrs := phdrs,
+    shdrs := [], symtab := [], dynsym := [], relas := [] }
+
+set_option maxRecDepth 1000000 in
+/-- The file is a static executable with disjoint segments. -/
+private theorem file_static :
+    isStaticExec file = true ∧ file.loadSegmentsDisjoint AARCH64_PAGE_SIZE = true := by
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+private theorem verify_seg :
+    file.findLoadSegment verifyAddr verifyBytes.size = some textSeg ∧
+      file.isExecNonWritable verifyAddr verifyBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem verify_file : file.vaddrToSlice verifyAddr verifyBytes.size = some verifyBytes := by
+  simp only [File.vaddrToSlice, verify_seg.1]
+  exact verify_slice
+
+set_option maxRecDepth 1000000 in
+private theorem memcpy_seg :
+    file.findLoadSegment memcpyAddr BytesArm.memcpyBytes.size = some textSeg ∧
+      file.isExecNonWritable memcpyAddr BytesArm.memcpyBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem memcpy_file : file.vaddrToSlice memcpyAddr BytesArm.memcpyBytes.size = some BytesArm.memcpyBytes := by
+  simp only [File.vaddrToSlice, memcpy_seg.1]
+  exact memcpy_slice
+
+set_option maxRecDepth 1000000 in
+private theorem memset_seg :
+    file.findLoadSegment memsetAddr BytesArm.memsetBytes.size = some textSeg ∧
+      file.isExecNonWritable memsetAddr BytesArm.memsetBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem memset_file : file.vaddrToSlice memsetAddr BytesArm.memsetBytes.size = some BytesArm.memsetBytes := by
+  simp only [File.vaddrToSlice, memset_seg.1]
+  exact memset_slice
+
+set_option maxRecDepth 1000000 in
+private theorem keccakF_seg :
+    file.findLoadSegment keccakFAddr keccakFBytes.size = some textSeg ∧
+      file.isExecNonWritable keccakFAddr keccakFBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem keccakF_file : file.vaddrToSlice keccakFAddr keccakFBytes.size = some keccakFBytes := by
+  simp only [File.vaddrToSlice, keccakF_seg.1]
+  exact keccakF_slice
+
+set_option maxRecDepth 1000000 in
+private theorem update_seg :
+    file.findLoadSegment updateAddr updateBytes.size = some textSeg ∧
+      file.isExecNonWritable updateAddr updateBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem update_file : file.vaddrToSlice updateAddr updateBytes.size = some updateBytes := by
+  simp only [File.vaddrToSlice, update_seg.1]
+  exact update_slice
+
+set_option maxRecDepth 1000000 in
+private theorem finalize_seg :
+    file.findLoadSegment finalizeAddr finalizeBytes.size = some textSeg ∧
+      file.isExecNonWritable finalizeAddr finalizeBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem finalize_file : file.vaddrToSlice finalizeAddr finalizeBytes.size = some finalizeBytes := by
+  simp only [File.vaddrToSlice, finalize_seg.1]
+  exact finalize_slice
+
+set_option maxRecDepth 1000000 in
+private theorem hash_seg :
+    file.findLoadSegment hashAddr hashBytes.size = some textSeg ∧
+      file.isExecNonWritable hashAddr hashBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem hash_file : file.vaddrToSlice hashAddr hashBytes.size = some hashBytes := by
+  simp only [File.vaddrToSlice, hash_seg.1]
+  exact hash_slice
+
+set_option maxRecDepth 1000000 in
+private theorem wots_seg :
+    file.findLoadSegment wotsAddr wotsBytes.size = some textSeg ∧
+      file.isExecNonWritable wotsAddr wotsBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem wots_file : file.vaddrToSlice wotsAddr wotsBytes.size = some wotsBytes := by
+  simp only [File.vaddrToSlice, wots_seg.1]
+  exact wots_slice
+
+set_option maxRecDepth 1000000 in
+private theorem tree_seg :
+    file.findLoadSegment treeAddr treeBytes.size = some textSeg ∧
+      file.isExecNonWritable treeAddr treeBytes.size = true := by
+  decide +kernel
+
+/-- The file holds the bytes of the witness at the address of the function. -/
+private theorem tree_file : file.vaddrToSlice treeAddr treeBytes.size = some treeBytes := by
+  simp only [File.vaddrToSlice, tree_seg.1]
+  exact tree_slice
+
+private theorem zip_eq : closedSpec.codeFns.zip lay.codeAddrs =
+    [((closedSpec.codeFns[0]!.1, Sphincs.SphincsVerify.code), verifyAddr),
+     ((closedSpec.codeFns[1]!.1, Common.Memcpy.code), memcpyAddr),
+     ((closedSpec.codeFns[2]!.1, Common.Memset.code), memsetAddr),
+     ((closedSpec.codeFns[3]!.1, Common.KeccakF.code), keccakFAddr),
+     ((closedSpec.codeFns[4]!.1, Common.Update.code), updateAddr),
+     ((closedSpec.codeFns[5]!.1, Common.Finalize.code), finalizeAddr),
+     ((closedSpec.codeFns[6]!.1, Common.Hash.code), hashAddr),
+     ((closedSpec.codeFns[7]!.1, Sphincs.WotsLeaf.code), wotsAddr),
+     ((closedSpec.codeFns[8]!.1, Sphincs.TreeFold.code), treeAddr)] := by
+  rfl
+
+set_option maxRecDepth 100000 in
+/-- **The hypotheses of `FileVerifyConfined` hold together on a linked file.** `file`, the bytes
+and the headers of a static AArch64 link of `sphincs_verify`, is a static executable that passes
+`strictCodeOk` for `closedSpec` at `lay`, and a concrete entry state meets every hypothesis of
+`VerifyConfinedBytesOn` on the host of `lay`. -/
+theorem hypotheses_hold_together :
+    isStaticExec file = true ∧ strictCodeOk closedSpec file lay = true ∧
+      ∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
+          (sigBytes : Vector UInt8 sigSize) (s : MachineData),
+        RetOutside s verifyCodes ∧ StackOk s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem oneByteAddr oneByteBytes s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem frameAddr frameBytes s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem s.regs.X1.toBitVec msgBytes.toList s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s sphincsStackSize := by
+  refine ⟨file_static.1, ?_, SphincsAsm.Witness.BytesArm.hypotheses_hold_together.2.2.2⟩
+  refine strictCodeOk_of_slices file_static.2 lay_structuralOk ?_
+  rw [zip_eq]
+  intro p hpm
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hpm
+  rcases hpm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · have h1 := verify_seg.2
+    have h2 := verify_file
+    rw [verify_count] at h1 h2
+    exact ⟨h1, verifyBytes, h2, verify_ok⟩
+  · have h1 := memcpy_seg.2
+    have h2 := memcpy_file
+    rw [memcpy_count] at h1 h2
+    exact ⟨h1, BytesArm.memcpyBytes, h2, memcpy_ok⟩
+  · have h1 := memset_seg.2
+    have h2 := memset_file
+    rw [memset_count] at h1 h2
+    exact ⟨h1, BytesArm.memsetBytes, h2, memset_ok⟩
+  · have h1 := keccakF_seg.2
+    have h2 := keccakF_file
+    rw [keccakF_count] at h1 h2
+    exact ⟨h1, keccakFBytes, h2, keccakF_ok⟩
+  · have h1 := update_seg.2
+    have h2 := update_file
+    rw [update_count] at h1 h2
+    exact ⟨h1, updateBytes, h2, update_ok⟩
+  · have h1 := finalize_seg.2
+    have h2 := finalize_file
+    rw [finalize_count] at h1 h2
+    exact ⟨h1, finalizeBytes, h2, finalize_ok⟩
+  · have h1 := hash_seg.2
+    have h2 := hash_file
+    rw [hash_count] at h1 h2
+    exact ⟨h1, hashBytes, h2, hash_ok⟩
+  · have h1 := wots_seg.2
+    have h2 := wots_file
+    rw [wots_count] at h1 h2
+    exact ⟨h1, wotsBytes, h2, wots_ok⟩
+  · have h1 := tree_seg.2
+    have h2 := tree_file
+    rw [tree_count] at h1 h2
+    exact ⟨h1, treeBytes, h2, tree_ok⟩
+
+/-- **The contract of `sphincs_verify` on the loaded file**: every run of the byte machine over the
+memory of the loaded file, from the entry of `sphincs_verify`, returns the verdict of
+`Sphincs.verifyWithKeccak`. -/
+theorem verifyConfinedBytesOn : VerifyConfinedBytesOn (loadMem file) := by
+  obtain ⟨hstatic, hcode, -⟩ := hypotheses_hold_together
+  exact (SphincsAsm.FileArm.fileVerifyConfined file lay lay_structuralOk hstatic hcode).2.2.2.2
+
+end SphincsAsm.Witness.FileArm
+
+end
+
+/-- info: 'SphincsAsm.Witness.FileArm.hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms SphincsAsm.Witness.FileArm.hypotheses_hold_together
+
+/-- info: 'SphincsAsm.Witness.FileArm.verifyConfinedBytesOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms SphincsAsm.Witness.FileArm.verifyConfinedBytesOn

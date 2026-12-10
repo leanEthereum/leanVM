@@ -261,4 +261,13 @@ public theorem strictCodeOk_of_slices {spec : ArmElfSpec} {f : File} {lay : ArmE
   rw [hm]
   rfl
 
+/-- A parsed file holds the bytes it was parsed from. -/
+public theorem parse_bytes {bs : ByteArray} {f : File} (h : parse bs = .ok f) : f.bytes = bs := by
+  unfold parse at h
+  simp only [bind, Except.bind, throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at h
+  repeat' split at h
+  all_goals first
+    | (injection h with h; subst h; rfl)
+    | cases h
+
 end NativeRustcArm.Loader

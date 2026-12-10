@@ -8,8 +8,9 @@ public import Elf.Arm.Loader
 
 `LoadedVerifyConfined` (`SphincsAsm.Statement.BytesArm`) states the contract of `sphincs_verify` for
 a code memory that is assumed to hold accepted bytes. `FileVerifyConfined` states it for a file: for
-the bytes of any ELF file that parses, is a static executable (`Loader.isStaticExec`) and passes
-`Loader.strictCodeOk` for `closedSpec` at a layout, every run of the byte machine over the memory of
+any ELF file (a `File`, which `NativeRustc.Binary.Elf64.parse` gives from the bytes of a file) that
+is a static executable (`Loader.isStaticExec`) and passes `Loader.strictCodeOk` for `closedSpec` at
+a layout, every run of the byte machine over the memory of
 the loaded file (`Loader.loadMem`) from the entry of `sphincs_verify` reaches the postcondition of
 `VerifyConfined`.
 
@@ -29,17 +30,15 @@ open NativeRustcArm.Loader
 open SphincsAsm.Statement SphincsAsm.Statement.Arm SphincsAsm.Statement.BinaryArm
 open SphincsAsm.Statement.BytesArm
 
-/-- **The contract of `sphincs_verify` on a loaded file.** Let `elfBytes` parse to `f`, a static
-executable that passes `strictCodeOk` for `closedSpec` at the layout `lay`. Then the three tables
+/-- **The contract of `sphincs_verify` on a loaded file.** Let `f` be a static executable that
+passes `strictCodeOk` for `closedSpec` at the layout `lay`. Then the three tables
 and the entry of `sphincs_verify` are at their addresses in `lay`, and `VerifyConfinedBytesOn` holds
 of the memory of the loaded file.
 
 The `Host` of the statement gives the labels their addresses; the machine that runs is the byte
 machine, over the bytes of the file. -/
 def FileVerifyConfined : Prop :=
-  ∀ (elfBytes : ByteArray) (f : File) (lay : ArmElfLayout)
-    (hst : lay.structuralOk closedSpec = true),
-    parse elfBytes = .ok f →
+  ∀ (f : File) (lay : ArmElfLayout) (hst : lay.structuralOk closedSpec = true),
     isStaticExec f = true →
     strictCodeOk closedSpec f lay = true →
     letI : NativeRustcArm.Host := mkArmHost closedSpec lay hst

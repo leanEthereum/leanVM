@@ -22,8 +22,19 @@ open SphincsAsm.Statement.BytesArm SphincsAsm.Statement.FileArm
 
 /-- **The contract of `sphincs_verify` on a loaded file**: `FileVerifyConfined`. -/
 theorem fileVerifyConfined : FileVerifyConfined := by
-  intro elfBytes f lay hst _ _ hcode
+  intro f lay hst _ hcode
   exact SphincsAsm.BytesArm.loadedVerifyConfined lay hst (loadMem f) (loaded_of_strictCodeOk hcode)
+
+/-- `FileVerifyConfined` for the bytes of a file that `checkLinkedElfArm` also accepts for the
+shipping specification: the form in which a caller that has run both checks uses it. -/
+theorem fileVerifyConfined_of_checks {elfBytes : ByteArray} {f : File} {lay0 lay : ArmElfLayout}
+    (hst : lay.structuralOk closedSpec = true) (_hp : parse elfBytes = .ok f)
+    (_hship : checkLinkedElfArm (SphincsAsm.Statement.BinaryArm.sphincsArmElfSpecFor .none) elfBytes =
+      .ok lay0)
+    (hstatic : isStaticExec f = true) (hcode : strictCodeOk closedSpec f lay = true) :
+    letI : NativeRustcArm.Host := mkArmHost closedSpec lay hst
+    VerifyConfinedBytesOn (loadMem f) :=
+  (fileVerifyConfined f lay hst hstatic hcode).2.2.2.2
 
 end SphincsAsm.FileArm
 
