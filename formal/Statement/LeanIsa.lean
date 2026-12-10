@@ -135,10 +135,11 @@ def KeccakFlagBits.written (f : KeccakFlagBits) : Nat :=
 structure KeccakFlags extends KeccakFlagBits where
   valid : toKeccakFlagBits.valid = true := by decide
 
-/-- The flags `bits` if they are a valid combination, else none set: the guest's generated code
-writes its flags this way, so that their validity is evaluated, not elaborated. -/
-def KeccakFlags.ofBits (bits : KeccakFlagBits) : KeccakFlags :=
-  if h : bits.valid = true then ⟨bits, h⟩ else {}
+/-- The flags `bits`, which must be a valid combination (`h`, by default decided): the guest's
+generated code writes its flags this way, so an invalid combination is no instruction at all. -/
+def KeccakFlags.ofBits (bits : KeccakFlagBits) (h : bits.valid = true := by decide) :
+    KeccakFlags :=
+  ⟨bits, h⟩
 
 instance : DecidableEq KeccakFlags := fun a b ↦
   decidable_of_iff (a.toKeccakFlagBits = b.toKeccakFlagBits) (by
@@ -228,9 +229,9 @@ bits. -/
 def outputValue (output : KeccakState) : List UInt8 :=
   ((List.range 3).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane output l)).take 18
 
-/-- The offset of cell `c`: `o_m₀, …, o_m₃`, then `g^k · o_tail` for the message cell `4 + k`,
-then `o_b8`, then `g^k · o_cap` for the capacity cell `9 + k`, then `g^k · o_x₀` for the slot cell
-`13 + k` and `g^k · o_x₁` for the slot cell `15 + k`. -/
+/-- The offset of cell `c`: `o_m₀, …, o_m₃`, then `g^k · o_tail` for the message cell
+`4 + k`, then `o_b8`, then `g^k · o_cap` for the capacity cell `9 + k`, then `g^k · o_x₀` for the
+slot cell `13 + k` and `g^k · o_x₁` for the slot cell `15 + k`. -/
 def keccakCellOffset (om : Vector K 4) (otail ob8 ocap : K) (ox : Vector K 2) (c : Fin 17) : K :=
   if h : c.val < 4 then om[c.val] else if c.val < 8 then g ^ (c.val - 4) * otail
   else if c.val = 8 then ob8 else if c.val < 13 then g ^ (c.val - 9) * ocap
@@ -297,9 +298,10 @@ value at its byte of the two cells at `[o_out]` and `[g · o_out]`; otherwise th
 `written` cells at `[g^k · o_out]` in the layout `outOdd` (`cellsOfState`). A taken `JUMP` moves
 to any elements `(d, f)` of `K`, as in the specification and the verifier. The deployed executor
 also requires both to be powers `g^k`, the target's `k` inside the bytecode and the frame's below
-`2^28`, its own address space, and stops after `2^30 / 7` steps (`2^30` committed words over the
-narrowest table's `7` columns); nothing here bounds either: those are the executor's limits, not
-the statement's. -/
+`2^28`, its own address space, and stops after `min(2^30 / 7, (2^32 - 2) / 30)` steps (`2^30`
+committed words over the narrowest table's `7` columns, and every access count below `2^32 - 1`
+at `30` cells a step); nothing here bounds either: those are the executor's limits, not the
+statement's. -/
 def executeWith (read : K → Option E) (registers : Registers K) :
     LeanIsaInstruction → Option (Registers K)
   | .xor oA oB oC => do
@@ -440,7 +442,8 @@ def derefFlags : DerefMode → K × K
 `outAll`, `4` `val`, `5 + c` `place` `c`. -/
 def keccakFlagWord (f : KeccakFlags) : K :=
   let bit (b : Bool) (k : Nat) : Nat := if b then 2 ^ k else 0
-  let one (o : Option (Fin 8)) (k : Nat) : Nat := match o with | some c => 2 ^ (k + c.val) | none => 0
+  let one (o : Option (Fin 8)) (k : Nat) : Nat :=
+    match o with | some c => 2 ^ (k + c.val) | none => 0
   K.ofBits (bit f.odd 0 + bit f.outOdd 1 + bit f.outTwo 2 + bit f.outAll 3 + bit f.val 4 +
     one f.place 5)
 

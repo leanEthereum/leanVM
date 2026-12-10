@@ -39,7 +39,8 @@ reads zero and records the read, an execution its prover refuses. The compiler's
 guest are such programs, and the differential tests compare the two on them
 (`lake exe leanvm-execute`, `lake exe guest-run --rust`). Elsewhere they differ:
 * an instruction that does not decode (`decode`: an operand, or a `KECCAK` cell's offset
-  `g^k · o`, no `g^o` with `o < 2^28`) fails here before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
+  `g^k · o`, no `g^o` with `o < 2^28`) fails here before the run, reached or not. The deployed
+  executor faults on reaching it, but for a `DEREF`
   whose offset `o2` (a 32-bit word) is `2^28` or more: when the pointer has no logarithm in range,
   it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
   in range, and runs on; on such a program the two differ even where the instruction is reached;
@@ -67,9 +68,10 @@ open LeanVM.Parameters LeanVM.Semantics
 /-- The cells a run addresses, the most a committed stack holds. -/
 def maxCells : Nat := 2 ^ 28
 
-/-- The most steps a run takes: `2^30` committed words over the narrowest table's `7`
-columns. -/
-def maxSteps : Nat := 2 ^ 30 / 7
+/-- The most steps a run takes: at most `2^30` committed words over the narrowest table's `7`
+columns, and few enough that every cell's access count, a step touching at most `30` cells (a
+`KECCAK`'s seventeen reads and thirteen writes), stays below `2^32 - 1`. -/
+def maxSteps : Nat := min (2 ^ 30 / 7) ((2 ^ 32 - 2) / 30)
 
 /-! ## Discrete logarithms -/
 
