@@ -233,12 +233,6 @@ def tableWeights (heights : List Nat) (equalityPoint point : List E) : List E :=
     List.zipWith (fun weight height ↦ weight * if coord < height then equality else challenge)
       weights heights) (heights.map fun _ ↦ 1)
 
-/-- A table's column evaluations at `point`: those the prover sends (`sent`), read in order, and
-`KECCAK`'s `idx` the verifier's, the row index at `point`. -/
-def readTableEvaluations (table : Table) (point : List E) : VerifierProgram (List E) :=
-  (List.range table.width).mapM fun l ↦
-    if sent table.opcode l then VerifierProgram.readScalar else pure (indexMle point)
-
 /-- The per-table loop of `tableSumcheck`: read each table's row evaluations, add its weighted
 terms to `final`, and collect its point and evaluations. Summing as it reads gives the same reads,
 in the same order, as reading every table first. -/
@@ -246,7 +240,7 @@ def tableTerms (constraintPowers formPowers point : List E) :
     List (Table × Nat × List Form × E) → Nat → E → VerifierProgram (E × List (List E × List E))
   | [], _, final => return (final, [])
   | (table, height, forms, weight) :: rest, cursor, final => do
-    let evaluations ← readTableEvaluations table (point.take height)
+    let evaluations ← VerifierProgram.readScalars table.width
     let summand := dot ((constraintPowers.drop cursor).take table.nConstraints)
       (table.constraints evaluations)
     let final := final +
