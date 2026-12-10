@@ -46,9 +46,9 @@ committed column at its table's height, the least power of two holding the table
 row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`, `Verifier/Layout.lean`). The
 memory has three columns of `2^κ` rows (its two limbs and its final counts) and the bytecode's
 counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table of one row per instruction
-of that opcode the execution executes (`Execution.opcodeCount`), with `13, 13, 7, 14, 14, 29`
+of that opcode the execution executes (`Execution.opcodeCount`), with `13, 13, 7, 14, 14, 33`
 committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the `KECCAK`
-table's `43` committed columns, `14` ride `q_keccak`'s spare slots; its `25` input lanes are
+table's `47` committed columns, `14` ride `q_keccak`'s spare slots; its `25` input lanes are
 `q_keccak`'s slots, and its output and input words are not committed);
 and `q_keccak` has `2^6` rows per row of the `KECCAK` table. -/
 noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
@@ -57,7 +57,7 @@ noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
   let keccakHeight : Nat := 2 ^ max (log2Ceil (execution.opcodeCount .keccak)) 9
   3 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
-    14 * height .jump + 29 * keccakHeight + 2 ^ 6 * keccakHeight
+    14 * height .jump + 33 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-! ### The experiment -/
 
