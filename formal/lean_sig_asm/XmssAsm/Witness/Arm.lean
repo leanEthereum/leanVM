@@ -8,7 +8,7 @@ public import XmssAsm.Witness.Mem
 
 `lay` is the layout that `checkLinkedElfArm` finds in the static AArch64 ELF that
 `run/xmss-check.sh` links from the pinned assembly (`check-linked-elf-xmss-arm` prints it), and
-`host` is the `Host` that `mkArmHost` builds from it, the host of `LinkedElfVerifyConfined`.
+`host` is the `Host` that `mkArmHost` builds from it, the host of `LinkedElfVerifyConfined .none`.
 `hypotheses_hold_together` shows that on this one host the seven `Placed` hypotheses of
 `VerifyCorrect` and its hypotheses on the entry state all hold for a concrete entry state, so the
 theorem is not vacuous there.
@@ -21,8 +21,8 @@ namespace XmssAsm.Witness.Arm
 open NativeRustc NativeRustcArm NativeRustcArm.BinaryBridge
 open XmssAsm.Statement XmssAsm.Statement.Arm XmssAsm.Statement.BinaryArm XmssAsm.Witness
 
-/-- The specification of `LinkedElfVerifyConfined`. -/
-abbrev spec : ArmElfSpec := xmssArmElfSpec
+/-- The specification of `LinkedElfVerifyConfined .none`: `xmss_verify` and its callees, no wrapper. -/
+abbrev spec : ArmElfSpec := xmssArmElfSpecFor .none
 
 /-- The layout that `checkLinkedElfArm spec` finds in the static AArch64 ELF of the pinned
 assembly. -/
@@ -33,7 +33,7 @@ def lay : ArmElfLayout where
 /-- The layout passes the structural checks of `verifyArmElf`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
-/-- The host of `LinkedElfVerifyConfined` at `lay`. -/
+/-- The host of `LinkedElfVerifyConfined .none` at `lay`. -/
 instance host : NativeRustcArm.Host := mkArmHost spec lay lay_structuralOk
 
 private theorem rcAddr : roundConstsAddr = (0x200248 : BitVec 64) :=

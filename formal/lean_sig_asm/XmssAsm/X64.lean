@@ -127,21 +127,39 @@ theorem theorems_hold : Theorems where
     exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
       ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
 
-/-- **Linked-ELF binary end theorem (x86-64)**: any raw ELF64 byte array that `verifyX64Elf`
-accepts against `xmssX64ElfSpec` satisfies, on `mkX64Host`, the conclusion of `VerifyConfined`. -/
-theorem linkedElfVerifyConfined : LinkedElfVerifyConfined := by
+/-- **Linked-ELF binary end theorem (x86-64)**: for every wrapper mode `mode`, any raw ELF64 byte
+array that `verifyX64Elf` accepts against `xmssX64ElfSpecFor mode` satisfies, on `mkX64Host`, the
+conclusions of `VerifyConfined` and of the confined theorems of the wrappers that `mode` includes. -/
+theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined mode := by
   intro elfBytes lay hok
   have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok
   let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok)
-  obtain ⟨_, hVerify⟩   := hPlaced 0 (by decide)
-  obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by decide)
-  obtain ⟨_, hMemset⟩   := hPlaced 2 (by decide)
-  obtain ⟨_, hKeccakF⟩  := hPlaced 3 (by decide)
-  obtain ⟨_, hUpdate⟩   := hPlaced 4 (by decide)
-  obtain ⟨_, hFinalize⟩ := hPlaced 5 (by decide)
-  obtain ⟨_, hHash⟩     := hPlaced 6 (by decide)
+  have hlen : 7 ≤ (xmssX64ElfSpecFor mode).codeFns.length := by cases mode <;> decide
+  obtain ⟨_, hVerify⟩   := hPlaced 0 (by omega)
+  obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by omega)
+  obtain ⟨_, hMemset⟩   := hPlaced 2 (by omega)
+  obtain ⟨_, hKeccakF⟩  := hPlaced 3 (by omega)
+  obtain ⟨_, hUpdate⟩   := hPlaced 4 (by omega)
+  obtain ⟨_, hFinalize⟩ := hPlaced 5 (by omega)
+  obtain ⟨_, hHash⟩     := hPlaced 6 (by omega)
   have hRc := congrArg Int64.toBitVec (hRodata 0 (show 0 < 1 by decide))
-  exact ⟨hRc, theorems_hold.verifyConfined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash⟩
+  refine ⟨hRc, theorems_hold.verifyConfined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash, ?_⟩
+  -- The wrappers follow the seven core functions in `codeFns`, in the order `bool`, `checked`.
+  cases mode with
+  | none => trivial
+  | bool =>
+    obtain ⟨_, hBool⟩ := hPlaced 7 (by decide)
+    exact theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash
+  | checked =>
+    obtain ⟨_, hChecked⟩ := hPlaced 7 (by decide)
+    exact ⟨theorems_hold.wrapperCheckedInvalid hChecked,
+      theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash⟩
+  | all =>
+    obtain ⟨_, hBool⟩ := hPlaced 7 (by decide)
+    obtain ⟨_, hChecked⟩ := hPlaced 8 (by decide)
+    exact ⟨theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash,
+      theorems_hold.wrapperCheckedInvalid hChecked,
+      theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash⟩
 
 end XmssAsm.X64
 
