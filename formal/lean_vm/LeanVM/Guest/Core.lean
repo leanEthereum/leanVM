@@ -26,7 +26,7 @@ loads, which changes no relation).
 **Statements.** An `Atom` is one or a few instructions on values: constants (`SET`), `+`
 (`XOR`), `*` (`MUL`), copies (`MUL` by the frame's one cell), memory words through a pointer
 (`DEREF`, a heap read and a heap store being the same relation), the three assertions,
-`assert_in_k` (an untaken `JUMP`), `KECCAK` (one atom per instruction, its thirteen read cells and
+`assert_in_k` (an untaken `JUMP`), `KECCAK` (one atom per instruction, its seventeen read cells and
 its one, two or thirteen output cells as values), the address of a frame run (`addr`) and hints. A
 `Stmt` adds the control flow: a forward branch on a `K` word, a `match` whose arms run inline in
 the frame, a call, the conditional call that ends a loop helper, and a fused `match` of calls.
@@ -34,7 +34,7 @@ the frame, a call, the conditional call that ends a loop helper, and a fused `ma
 **Semantics** (`Fn.Sem`, `Program.Rel`). A function relates the memory reader `rd`, its argument
 words and its return words: some valuation `σ` of all its values satisfies every atom on the path
 the branches take. Every atom's relation is the conjunction of its instructions' relations
-(`LeanVM.Semantics.executeWith`; a `KECCAK`'s with some hinted value, `KeccakHolds`), so nothing is
+(`LeanVM.Semantics.executeWith`; a `KECCAK`'s, `KeccakHolds`), so nothing is
 assumed of the allocator: a hint, a `HeapBuf` pointer and a fresh frame cell are unconstrained
 values, and distinct names may hold the same word. Frame plumbing (frame pointers, return
 addresses, jump targets) is not in the IR. Calls are interpreted by a relation `C`;
@@ -136,9 +136,6 @@ inductive Hint where
   | alloc (dst : V) (size : Nat)
   /-- A fresh `HeapBuf` pointer, the size in the exponent of `size`. -/
   | allocDyn (dst size : V)
-  /-- The next entry of a witness stream as the next `KECCAK`'s hinted value, written to no cell
-  (`free=`, `free_skip`). -/
-  | keccakFree (stream : String)
   deriving DecidableEq, Repr, Inhabited
 
 /-- An atom: one or a few instructions of the compiled function, on values. -/
@@ -162,13 +159,13 @@ inductive Atom where
   | rangeCheck (x y t1 t2 k : V)
   /-- `assert_in_k(a, b)`: a `JUMP` on the zero cell, to `a`, with frame `b`. -/
   | assertInK (a b : V)
-  /-- `KECCAK`, one instruction: the thirteen values `ins` it reads (cells `m0, …, m5`, the run's
-  two, `b8`, the capacity run's four, in the instruction's order, `LeanVM.Guest.keccakIns`; a cell
-  the flags leave unread is not read), the values `outs` of its output run (cell `out + k`,
-  `LeanVM.Guest.keccakOuts`, `keccakOutCount flags` of them), the immediate `imm` and the flags
-  (`Atom.Holds`: `KeccakHolds` with some hinted value). An atom with `ins` not thirteen long or
-  `outs` not `keccakOutCount flags` long holds of no valuation. -/
-  | keccak (ins outs : List V) (imm : Nat) (flags : KeccakFlags)
+  /-- `KECCAK`, one instruction: the seventeen values `ins` it reads (cells `m0, …, m3`, the tail
+  run's four, `b8`, the capacity run's four, the value slots' two and two, in the instruction's
+  order, `LeanVM.Guest.keccakIns`), the values `outs` of its output run (cell `out + k`,
+  `LeanVM.Guest.keccakOuts`, `keccakOutCount flags` of them) and the flags (`Atom.Holds`:
+  `KeccakHolds`). An atom with `ins` not seventeen long or `outs` not `keccakOutCount flags` long
+  holds of no valuation. -/
+  | keccak (ins outs : List V) (flags : KeccakFlags)
   /-- `addr(run)`: `p` is the address of the frame run. -/
   | frameAddr (p : V) (run : List V)
   /-- A hint. -/
@@ -368,47 +365,27 @@ abbrev CallRel := FnId → List E → List E → Prop
 def LoadHolds (rd : K → Option E) (p : E) (off : Nat) (d : E) : Prop :=
   IsInK p ∧ rd (p.limb 0 * addressOfIndex off) = some d
 
-/-- The thirteen read words of a `KECCAK`, from the list of their values' words (`0` past its end,
-which `Atom.keccak`'s semantics excludes). -/
-def cells13 (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
+/-- The seventeen read words of a `KECCAK`, from the list of their values' words (`0` past its
+end, which `Atom.keccak`'s semantics excludes), as `readCells` gives them. -/
+def cellsOf (ws : List E) (c : Fin 17) : E := ws.getD c.val 0
 
-/-- The cells a `KECCAK` reads from the words `ws`: `0` where the flags leave the cell unread
-(`KeccakFlagBits.unread`), as `readCells` gives them. -/
-def cellsOf (f : KeccakFlags) (ws : List E) (c : Fin 13) : E := if f.unread c then 0 else cells13 ws c
-
-/-- The cells of a `KECCAK`'s output run: thirteen under `st`, two under `w1`, else one. -/
-def keccakOutCount (f : KeccakFlags) : Nat := if f.st then 13 else if f.w1 then 2 else 1
+/-- The cells of a `KECCAK`'s output run: two under a placed write, else `KeccakFlagBits.written`
+(thirteen under `outAll`, two under `outTwo`, else one). -/
+def keccakOutCount (f : KeccakFlags) : Nat := f.written
 
 /-- **What a `KECCAK` writes**, on the words `outs` of its output run, of its output `output`: under
-`st` the thirteen cells of the output in the layout `outOdd` (`cellsOfState`); under a stream write
-the output's value at byte `2c` of the first two; otherwise the first output cell under `w0` and
-the second under `w1`, as `executeWith` checks them. -/
+a placed write at byte `2c` the output's value at byte `2c` of the first two (`placedBytes`);
+otherwise the first `written` cells of the output in the layout `outOdd` (`cellsOfState`), as
+`executeWith` checks them. -/
 def KeccakWrites (f : KeccakFlags) (output : KeccakState) (outs : List E) : Prop :=
-  if f.st then ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState output f.outOdd c
-  else match f.sw with
-    | some c => streamWindow c (outs.getD 0 0) (outs.getD 1 0) = outputValue output
-    | none => (f.w0 = true → outs.getD 0 0 = firstOutputCell output) ∧
-        (f.w1 = true → outs.getD 1 0 = secondOutputCell f.trunc output)
+  match f.place with
+  | some c => placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue output
+  | none => ∀ c : Fin 13, c.val < f.written → outs.getD c.val 0 = cellsOfState output f.outOdd c
 
-/-- **A `KECCAK` with the hinted value `v`**, on the words of its values: the input its read
-cells (`cellsOf`), `imm` and `v` form (`keccakInput`) exists, and its output cells hold
-Keccak-f[1600] of it (`KeccakWrites`). -/
-def KeccakHolds (f : KeccakFlags) (ins outs : List E) (imm : Nat) (v : Vector UInt8 18) : Prop :=
-  ∃ input, keccakInput f (cellsOf f ins) (K.ofBits imm) v.toList = some input ∧
-    KeccakWrites f (keccakF1600 input) outs
-
-/-- Without a flag that hints a value, a `KECCAK`'s input does not depend on the hinted value. -/
-theorem keccakInput_of_free_eq_false {f : KeccakFlags} (h : f.free = false) (cells : Fin 13 → E)
-    (imm : K) (v v' : List UInt8) : keccakInput f cells imm v = keccakInput f cells imm v' := by
-  simp only [KeccakFlagBits.free, Bool.or_eq_false_iff] at h
-  obtain ⟨⟨⟨⟨hs, hl⟩, hr⟩, hd⟩, he⟩ := h
-  simp [keccakInput, hs, hl, hr, hd, he]
-
-/-- Without a flag that hints a value, a `KECCAK` holds with every hinted value or none. -/
-theorem keccakHolds_of_free_eq_false {f : KeccakFlags} (h : f.free = false) (ins outs : List E)
-    (imm : Nat) (v v' : Vector UInt8 18) : KeccakHolds f ins outs imm v ↔ KeccakHolds f ins outs imm v' := by
-  unfold KeccakHolds
-  rw [keccakInput_of_free_eq_false h _ _ v.toList v'.toList]
+/-- **A `KECCAK`**, on the words of its values: the input its read cells form (`keccakInput`)
+exists, and its output cells hold Keccak-f[1600] of it (`KeccakWrites`). -/
+def KeccakHolds (f : KeccakFlags) (ins outs : List E) : Prop :=
+  ∃ input, keccakInput f (cellsOf ins) = some input ∧ KeccakWrites f (keccakF1600 input) outs
 
 /-- The relation of an atom. -/
 def Atom.Holds (rd : Reader) (σ : Val) : Atom → Prop
@@ -422,9 +399,9 @@ def Atom.Holds (rd : Reader) (σ : Val) : Atom → Prop
   | .rangeCheck x y t1 t2 k =>
       LoadHolds rd (σ x) 0 (σ t1) ∧ σ k = σ x * σ y ∧ LoadHolds rd (σ y) 0 (σ t2)
   | .assertInK a b => IsInK (σ a) ∧ IsInK (σ b)
-  | .keccak ins outs imm flags =>
-      ins.length = 13 ∧ outs.length = keccakOutCount flags ∧
-        ∃ v, KeccakHolds flags (ins.map σ) (outs.map σ) imm v
+  | .keccak ins outs flags =>
+      ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
+        KeccakHolds flags (ins.map σ) (outs.map σ)
   | .frameAddr p run =>
       IsInK (σ p) ∧ ∀ (k : Nat) (hk : k < run.length) (w : E),
         rd ((σ p).limb 0 * addressOfIndex k) = some w → w = σ run[k]
