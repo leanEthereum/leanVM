@@ -89,9 +89,14 @@ concurrency:
 jobs:
   elf-verifier:
     name: Build Lean ELF verifiers
-    runs-on: ubuntu-latest
+    # On EF DevOps' self-hosted runners, as `sig-asm-proofs.yml`'s proofs: every Linux language job waits for this one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+      # As in `sig-asm-proofs.yml`: one Lean process per core passes the runner's memory.
+      - name: Bound the Lean processes
+        if: runner.environment == 'self-hosted'
+        run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
           python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
