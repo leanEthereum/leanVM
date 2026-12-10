@@ -68,8 +68,8 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             b8,
             cap,
             c,
+            lo,
             flags,
-            ..
         } => {
             for x in m {
                 f(x, Role::Use);
@@ -77,6 +77,7 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             f(run, Role::Run(2));
             f(b8, Role::Use);
             f(cap, Role::Run(isa::CAP_CELLS as u32));
+            f(lo, Role::Use);
             f(c, Role::OutRun(keccak_out_len(flags)));
         }
     }
@@ -164,7 +165,6 @@ fn visit_hint(h: &mut Hint, f: &mut dyn FnMut(&mut Off, u32)) {
                 f(dst, 1);
             }
             RHint::Print { cell, .. } => f(cell, 1),
-            RHint::KeccakFree { .. } => {}
         },
     }
 }

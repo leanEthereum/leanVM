@@ -314,7 +314,7 @@ mod tests {
         })
     }
 
-    /// A `KECCAK` without immediate.
+    /// A `KECCAK` with no split, its low part cell 19, a zero cell.
     fn keccak(m: [u32; 6], run: u32, b8: u32, cap: u32, out: u32, flags: isa::KeccakFlags) -> Op {
         Op::Keccak {
             m,
@@ -322,7 +322,7 @@ mod tests {
             b8,
             cap,
             out,
-            imm: 0,
+            lo: 19,
             flags,
         }
     }
@@ -348,7 +348,7 @@ mod tests {
         prog.extend((19..23).map(|c| set(c, F128::ZERO)));
         let flags = isa::KeccakFlags::default();
         let first = isa::KeccakFlags {
-            st: true,
+            out_all: true,
             out_odd: true,
             ..flags
         };
@@ -360,12 +360,11 @@ mod tests {
         }));
         let second = isa::KeccakFlags {
             in_odd: true,
-            w0: true,
-            w1: true,
+            out_two: true,
             ..flags
         };
         prog.push(keccak([50, 51, 52, 53, 54, 55], 56, 58, 39, 60, second));
-        let duplex = isa::KeccakFlags { st: true, ..flags };
+        let duplex = isa::KeccakFlags { out_all: true, ..flags };
         prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 38, 39, 62, duplex));
         while prog.len() < 63 {
             prog.push(set(100 + prog.len() as u32, F128::ONE));
@@ -420,256 +419,154 @@ mod tests {
         verify(&program, &pi, &proof).expect_err("a capacity off its cells verifies");
     }
 
-    /// The cell of 16 bytes.
-    fn cell_of(b: &[u8]) -> F128 {
-        let mut c = [0u8; 16];
-        c[..b.len()].copy_from_slice(b);
-        u128::from_le_bytes(c).into()
-    }
-
-    fn bytes_of(c: F128) -> [u8; 16] {
-        let mut out = [0u8; 16];
-        out[..8].copy_from_slice(&c.c0.to_le_bytes());
-        out[8..].copy_from_slice(&c.c1.to_le_bytes());
-        out
-    }
-
     /// Keccak-256 of `input`, its first 18 bytes.
     fn th(input: &[u8]) -> [u8; 18] {
         primitives::hash::hash(input)[..18].try_into().unwrap()
     }
 
-    /// `x^k v` in K.
-    fn xk(v: u64, k: usize) -> u64 {
-        (F64(v) * primitives::field::g_pow(k)).0
+    /// `msg` padded to one block, then eight zero bytes.
+    fn padded(msg: &[u8]) -> [u8; 144] {
+        let mut b = [0u8; 144];
+        b[..msg.len()].copy_from_slice(msg);
+        b[msg.len()] ^= primitives::hash::PAD_FIRST;
+        b[primitives::hash::RATE - 1] ^= primitives::hash::PAD_LAST;
+        b
     }
 
-    /// The flagged rows: a chain start (`start`, `kp`) and a step from its truncated output (`chain`), a right then a
-    /// left Merkle parent of the previous truncated output (`node_r`, `node_l`, shifts), a digest (`dig`), and a stream
-    /// write (`sw`), each its Keccak-256, and the proof verifies. A cell whose bits a row's form pins to zero is
-    /// refused when they are not.
+    /// Eight bytes from `at`, little endian.
+    fn limb(b: &[u8], at: usize) -> u64 {
+        u64::from_le_bytes(b[at..at + 8].try_into().unwrap())
+    }
+
+    /// The nine message cells holding the block `block`: in the even layout cell `c` its bytes `16c..16c + 16`, in the
+    /// odd one `16c - 8..16c + 8`, the limb with no lane `fill`; under `be` cell 2's limbs byte-reversed.
+    fn message_cells(block: &[u8; 144], odd: bool, be: bool, fill: u64) -> [F128; 9] {
+        std::array::from_fn(|c| match (odd, c) {
+            (false, 8) => F128::new(limb(block, 128), fill),
+            (false, c) => F128::new(limb(block, 16 * c), limb(block, 16 * c + 8)),
+            (true, 0) => F128::new(fill, limb(block, 0)),
+            (true, 2) if be => F128::new(limb(block, 24).swap_bytes(), limb(block, 32).swap_bytes()),
+            (true, c) => F128::new(limb(block, 16 * c - 8), limb(block, 16 * c)),
+        })
+    }
+
+    /// Cells holding `bytes`, 16 to a cell.
+    fn cells_of(bytes: &[u8]) -> Vec<F128> {
+        bytes.chunks(16).map(|c| F128::new(limb(c, 0), limb(c, 8))).collect()
+    }
+
+    /// Rows of the three rules: two chain steps (`be`, a split at 58), the first placing its value at byte 0 of two
+    /// fresh cells, the second at byte 2 of a node's run; the node (`be`, a split at 76) placing its value at byte 4 of
+    /// two fresh cells; an even row placing its value at byte 10 of two cells holding other bytes. Each writes its Keccak-256, and the proof verifies. A row
+    /// whose cells break a split, or whose low part is not zero with no split, is refused; and an input bit the low
+    /// part's read pins, flipped, does not verify.
     #[test]
-    fn flagged_keccak_rows_prove() {
+    fn placed_split_and_big_endian_rows_prove() {
         let pi = [w(7), w(11)];
-        let p: Vec<u8> = (0..18u32).map(|i| (i * 13 + 5) as u8).collect();
-        let v: Vec<u8> = (0..18u32).map(|i| (i * 29 + 1) as u8).collect();
-        let sib1: Vec<u8> = (0..18u32).map(|i| (i * 31 + 7) as u8).collect();
-        let sib2: Vec<u8> = (0..18u32).map(|i| (i * 37 + 11) as u8).collect();
-        let r: Vec<u8> = (0..18u32).map(|i| (i * 41 + 3) as u8).collect();
-        let (e, i, j) = (0x0102_0304u32, 5u32, 1u32);
-        let adrs = |typ: u8, kp: u32, w2: u32, w3: u32| {
-            let mut a = vec![0u8; 9];
-            a.push(typ);
-            a.extend(kp.to_be_bytes());
-            a.extend(w2.to_be_bytes());
-            a.extend(w3.to_be_bytes());
-            a
-        };
-        let slot = |b: &[u8]| [cell_of(&b[..16]), cell_of(&b[16..])];
+        let bytes = |n: usize, seed: u32| -> Vec<u8> { (0..n as u32).map(|i| (i * seed + 5) as u8).collect() };
+        // `P`, then the address fields, an address cell read big endian.
+        let prefix = |tag: u8| [&bytes(39, 13)[..], &[tag]].concat();
+        let (x0, sib, around) = (bytes(18, 29), bytes(18, 31), bytes(32, 37));
+        let s1 = th(&[&prefix(1)[..], &x0].concat());
+        let s2 = th(&[&prefix(2)[..], &s1].concat());
+        let node = th(&[&prefix(3)[..], &sib, &s2].concat());
+        let even_msg = bytes(120, 41);
+        let even = th(&even_msg);
+        let chain_block = |tag: u8, x: &[u8]| padded(&[&prefix(tag)[..], x].concat());
+        let (b1, b2) = (chain_block(1, &x0), chain_block(2, &s1));
+        let b3 = padded(&[&prefix(3)[..], &sib, &s2].concat());
+        let [c1, c2, c3] = [&b1, &b2, &b3].map(|b| message_cells(b, true, true, 0x5a5a));
+        let c4 = message_cells(&padded(&even_msg), false, false, 0xdead);
+        // A chain step's cell 4 holds the padding alone, its two low bytes the low part's; a node's cell 5 likewise.
+        assert_eq!(
+            c1[4],
+            F128::new(1 << 16 | u64::from(x0[16]) | u64::from(x0[17]) << 8, 0)
+        );
+        let pad58 = F128::new(1 << 16, 0);
+        let pad76 = F128::new(1 << 32, 0);
+        let low = |c: F128, bytes: usize| F128::new(c.c0 & ((1 << (8 * bytes)) - 1), 0);
+        // The node's run: the sibling at bytes 0..18, the child at 18..36, then zeros. A placed write's other bytes.
+        let run = cells_of(&[&sib[..], &s2, &[0; 12]].concat());
+        let mut at4 = vec![0; 32];
+        at4[4..22].copy_from_slice(&node);
+        let mut at10 = around.clone();
+        at10[10..28].copy_from_slice(&even);
         let mut prog = vec![
-            set(2, cell_of(&[&[0u8; 8][..], &p[..8]].concat())),
-            set(3, cell_of(&p[8..])),
-            set(4, w(u64::from(e))), // the key pair word: type 0, then e
-            set(5, F128::ZERO),
-            set(6, w(1 << 16)),
-            set(7, F128::new(0, 0x80 << 56)),
-            set(8, F128::ZERO),
-            set(9, F128::ZERO),
-            set(10, w(1 << 32)),
+            set(20, c1[0]),
+            set(21, c1[1]),
+            set(22, c1[2]),
+            set(23, c1[3]),
+            set(24, pad58),
+            set(25, F128::ZERO),
+            set(26, F128::ZERO),
+            set(27, F128::ZERO),
+            set(28, c1[8]),
+            set(29, low(c1[4], 2)),
+            set(30, c2[2]),
+            set(32, c3[2]),
+            set(33, pad76),
+            set(50, run[0]),
+            set(51, run[1]),
+            set(52, run[2]),
         ];
-        // The capacity of every row, a zero run.
-        prog.extend((12..16).map(|c| set(c, F128::ZERO)));
-        let keccak = |m: [u32; 6], run, b8, out, imm, flags| Op::Keccak {
+        prog.extend(cells_of(&at10).into_iter().zip(62..).map(|(c, o)| set(o, c)));
+        prog.extend(c4.iter().zip(70..).map(|(&c, o)| set(o, c)));
+        prog.extend((12..17).map(|c| set(c, F128::ZERO)));
+        let row = |m: [u32; 6], run, b8, out, lo, flags| Op::Keccak {
             m,
             run,
             b8,
             cap: 12,
             out,
-            imm,
+            lo,
             flags,
         };
-        let slot_out = isa::KeccakFlags {
+        let odd = |split, place| isa::KeccakFlags {
             in_odd: true,
-            w0: true,
-            w1: true,
-            trunc: true,
+            be: true,
+            out_two: true,
+            split: Some(split),
+            place: Some(place),
             ..Default::default()
         };
-        let f = isa::KeccakFlags::default();
-        let step_imm = |i: u32, j: u32| xk(u64::from(i), 24) ^ xk(u64::from(j), 56);
-        let mut hints: std::collections::HashMap<u32, Vec<isa::RHint>> = Default::default();
-        let free = |name: &str| vec![isa::RHint::KeccakFree { name: name.into() }];
-        // A chain start, then a step from it.
-        hints.insert(prog.len() as u32, free("start"));
-        prog.push(keccak(
-            [2, 3, 4, 5, 6, 5],
-            8,
-            7,
-            20,
-            step_imm(i, j),
-            isa::KeccakFlags {
-                kp: true,
-                start: true,
-                ..slot_out
-            },
-        ));
-        prog.push(keccak(
-            [2, 3, 4, 20, 21, 5],
-            8,
-            7,
-            23,
-            step_imm(i, j + 1),
-            isa::KeccakFlags {
-                kp: true,
-                chain: true,
-                ..slot_out
-            },
-        ));
-        // A right parent at height 3 of the step's output, its left sibling hinted, then a left parent at height 4.
-        let leaf = 0b1011_0100u32; // the node index bits
-        let window = |z: usize| {
-            let (wd, rr) = ((z - 1) / 8, (z - 1) % 8);
-            let s = 7 - rr;
-            let idx = leaf >> z;
-            let big = leaf >> (8 * (wd + 1));
-            let sub = idx & ((1 << s) - 1);
-            let imm = xk((u64::from(z as u32) << 32) | u64::from(sub), 8 - s);
-            (s as u8, idx, big, imm)
-        };
-        let (s3, i3, big3, imm3) = window(3);
-        let (s4, i4, big4, imm4) = window(4);
-        assert_eq!(big3, big4);
-        prog.push(set(11, F128::new(1 << 25, xk(u64::from(big3), 8))));
-        hints.insert(prog.len() as u32, free("sib"));
-        prog.push(keccak(
-            [2, 3, 11, 23, 24, 10],
-            8,
-            7,
-            26,
-            imm3,
-            isa::KeccakFlags {
-                node_r: true,
-                shift: Some(s3),
-                ..slot_out
-            },
-        ));
-        hints.insert(prog.len() as u32, free("sib"));
-        prog.push(keccak(
-            [2, 3, 11, 26, 27, 10],
-            8,
-            7,
-            29,
-            imm4,
-            isa::KeccakFlags {
-                node_l: true,
-                shift: Some(s4),
-                ..slot_out
-            },
-        ));
-        // A digest: R free, then 114 bytes from cells.
-        let mut dig_in = r.clone();
-        dig_in.extend((0..114u8).map(|i| i.wrapping_mul(3) ^ 0x5a));
-        dig_in.extend([0x01, 0, 0, 0x80]);
-        let lanes_from = |a: usize| cell_of(&dig_in[a..a + 16]);
-        let d1 = {
-            let mut b = dig_in[16..32].to_vec();
-            b[0] = 0;
-            b[1] = 0;
-            cell_of(&b)
-        };
         prog.extend([
-            set(40, d1),
-            set(41, lanes_from(32)),
-            set(42, lanes_from(48)),
-            set(43, lanes_from(64)),
-            set(44, lanes_from(80)),
-            set(45, lanes_from(96)),
-            set(46, lanes_from(112)),
-            set(47, cell_of(&dig_in[128..136])),
+            row([20, 21, 22, 23, 24, 25], 26, 28, 40, 29, odd(58, 0)),
+            row([20, 21, 30, 40, 24, 25], 26, 28, 51, 41, odd(58, 2)),
+            row([20, 21, 32, 50, 51, 33], 26, 28, 60, 52, odd(76, 4)),
         ]);
-        hints.insert(prog.len() as u32, free("r"));
-        prog.push(keccak(
-            [0, 40, 41, 42, 43, 44],
-            45,
-            47,
-            50,
-            0,
-            isa::KeccakFlags {
-                dig: true,
-                w0: true,
-                w1: true,
-                trunc: true,
-                ..f
-            },
-        ));
-        // A stream write at byte 6 of two hinted cells, from a chain start.
-        // The cells already hold the stream, the step's bytes included: the write pins them.
-        let around: Vec<u8> = (0..32u8).map(|i| i * 5 + 9).collect();
-        let s0 = th(&[&p[..], &adrs(0, e, i, 0), &v[..]].concat());
-        let mut expect = around.clone();
-        expect[6..24].copy_from_slice(&s0);
-        prog.extend([set(60, cell_of(&expect[..16])), set(61, cell_of(&expect[16..]))]);
-        hints.insert(prog.len() as u32, free("start"));
-        prog.push(keccak(
-            [2, 3, 4, 5, 6, 5],
-            8,
-            7,
-            60,
-            step_imm(i, 0),
-            isa::KeccakFlags {
-                in_odd: true,
-                kp: true,
-                start: true,
-                w0: true,
-                w1: true,
-                sw: Some(3),
-                ..f
-            },
-        ));
+        let even_row = isa::KeccakFlags {
+            out_two: true,
+            place: Some(10),
+            ..Default::default()
+        };
+        prog.push(row([70, 71, 72, 73, 74, 75], 76, 78, 62, 16, even_row));
         while prog.len() < 63 {
-            prog.push(set(70 + prog.len() as u32, F128::ONE));
+            prog.push(set(90 + prog.len() as u32, F128::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        let program_of = |prog: Vec<Op>| {
-            Program::from(isa::CompiledProgram {
-                prog,
-                hints: hints.clone(),
-                main_frame: 140,
-                fn_ranges: Vec::new(),
-                src_lines: Vec::new(),
-            })
-        };
-        let program = program_of(prog.clone());
-        let witness = vec![
-            ("start".to_string(), vec![slot(&v).to_vec(), slot(&v).to_vec()]),
-            ("sib".to_string(), vec![slot(&sib1).to_vec(), slot(&sib2).to_vec()]),
-            ("r".to_string(), vec![slot(&r).to_vec()]),
-        ];
-        let exec = execute(&program, &witness, pi).unwrap();
-        let step = |jj: u32, x: &[u8]| th(&[&p[..], &adrs(0, e, i, jj), x].concat());
-        let s1 = step(j, &v);
-        let s2 = step(j + 1, &s1);
-        let digest = |at: usize| -> Vec<u8> {
-            [bytes_of(exec.mem.word(at)), bytes_of(exec.mem.word(at + 1))].concat()[..18].to_vec()
-        };
-        assert_eq!(digest(23), s2.to_vec(), "chain");
-        let node = |z: u32, idx: u32, l: &[u8], rr: &[u8]| th(&[&p[..], &adrs(2, 0, z, idx), l, rr].concat());
-        let n3 = node(3, i3, &sib1, &s2);
-        let n4 = node(4, i4, &n3, &sib2);
-        assert_eq!(digest(29), n4.to_vec(), "nodes");
-        assert_eq!(digest(50), th(&dig_in[..132]).to_vec(), "digest");
-        assert_eq!(step(0, &v), s0);
+        let program = from_bytecode(prog.clone(), 160);
+        let exec = execute(&program, &[], pi).unwrap();
+        let cells = |at: usize, n: usize| (at..at + n).map(|c| exec.mem.word(c)).collect::<Vec<_>>();
         assert_eq!(
-            [bytes_of(exec.mem.word(60)), bytes_of(exec.mem.word(61))].concat(),
-            expect,
-            "stream write"
+            cells(40, 2),
+            cells_of(&[&s1[..], &[0; 14]].concat()),
+            "a placed write into fresh cells"
         );
-        let (proof, _) = prove(&program, &witness, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("the flagged rows verify");
-        // A set bit where a row's form pins zeros: the start's free bytes of lane 7 (cell 6), a parent's sibling or
-        // child bytes of lane 9 (cell 10), the digest's free bytes of lane 2 (cell 40), the stream write's unused limb
-        // (cell 2).
-        for (o, row) in [(6, "start"), (10, "node"), (40, "dig"), (2, "sw")] {
+        assert_eq!(cells(50, 3), run, "a right child into its run");
+        assert_eq!(cells(60, 2), cells_of(&at4), "a node at byte 4");
+        assert_eq!(cells(62, 2), cells_of(&at10), "an even row at byte 10");
+        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect("the rows verify");
+        // A cell that breaks the row's split or low part: the step's cell 4 with a low byte set, its low part with a
+        // byte past the split or a high limb, the node's cell 5 with a low byte set, a zero low part set.
+        let forgeries = [
+            (24, F128::new(1, 0)),
+            (29, F128::new(1 << 16, 0)),
+            (29, F128::new(0, 1)),
+            (33, F128::new(1 << 24, 0)),
+            (16, F128::new(1, 0)),
+        ];
+        for (o, flip) in forgeries {
             let mut forged = prog.clone();
             let Some(Op::Set { k, .. }) = forged
                 .iter_mut()
@@ -677,34 +574,22 @@ mod tests {
             else {
                 unreachable!()
             };
-            k.c0 ^= 1;
-            let refused = execute(&program_of(forged), &witness, pi).err().map(|e| e.fault);
-            assert_eq!(refused, Some(Fault::KeccakInput { cell: o }), "{row}");
+            *k = to_scalar(&(from_scalar(*k) + flip));
+            let refused = execute(&from_bytecode(forged, 160), &[], pi).err().map(|e| e.fault);
+            assert_eq!(refused, Some(Fault::KeccakInput { cell: o }), "cell {o}");
         }
-        // The left parent's input with bit `b` of lane 7 flipped, its writes the outputs of that input: bit 16 is the
-        // hinted sibling's, so the proof verifies; bit 0 is the child's, which its read of cell 27 pins, so the
-        // verifier refuses it.
-        let left = prog
-            .iter()
-            .position(|op| matches!(op, Op::Keccak { flags, .. } if flags.node_l));
-        let flipped = |b: u32| {
-            let mut exec = execute(&program, &witness, pi).unwrap();
-            let row = exec
-                .trace
-                .keccak
-                .iter()
-                .position(|row| Some(row.pc as usize) == left)
-                .unwrap();
-            exec.trace.keccak_inputs[row][7] ^= 1 << b;
-            let mut out = exec.trace.keccak_inputs[row];
-            primitives::hash::keccak_f(&mut out);
-            exec.mem.cell_mut(29).word = F128::new(out[0], out[1]);
-            exec.mem.cell_mut(30).word = F128::new(out[verifier::keccak::PIECE_LANE] & 0xFFFF, 0);
-            let (proof, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-            verify(&program, &pi, &proof)
-        };
-        flipped(16).expect("another sibling verifies");
-        flipped(0).expect_err("a left parent off its child verifies");
+        // The node's input with bit 0 of lane 9 flipped, its write that input's output: the low part's read pins it.
+        let mut exec = execute(&program, &[], pi).unwrap();
+        exec.trace.keccak_inputs[2][9] ^= 1;
+        let mut out = exec.trace.keccak_inputs[2];
+        primitives::hash::keccak_f(&mut out);
+        let value: Vec<u8> = out[..3].iter().flat_map(|l| l.to_le_bytes()).collect();
+        at4[4..22].copy_from_slice(&value[..18]);
+        for (k, c) in cells_of(&at4).into_iter().enumerate() {
+            exec.mem.cell_mut(60 + k).word = c;
+        }
+        let (proof, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect_err("a node off its low part verifies");
     }
 
     /// The last slot in a frame other than main's is an ordinary slot: the machine halts in the

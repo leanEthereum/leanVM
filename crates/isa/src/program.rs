@@ -158,6 +158,13 @@ mod tests {
         assert_eq!(KeccakFlags { place: Some(0), ..odd }.word(), None);
         assert!(KeccakFlags { split: Some(76), ..odd }.word().is_some());
         assert_eq!(KeccakFlags { split: Some(62), ..odd }.word(), None);
-        assert_eq!(KeccakFlags { split: Some(58), ..KeccakFlags::default() }.word(), None);
+        assert_eq!(
+            KeccakFlags {
+                split: Some(58),
+                ..KeccakFlags::default()
+            }
+            .word(),
+            None
+        );
     }
 }

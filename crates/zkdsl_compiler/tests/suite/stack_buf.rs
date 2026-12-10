@@ -215,19 +215,19 @@ def main():
     }
 }
 
-/// `keccak_row` with every operand named: a state written under `st` in the odd layout, its rate cells XORed into the
+/// `keccak_row` with every operand named: a state written under `out_all` in the odd layout, its rate cells XORed into the
 /// next row's message cells and its capacity read as that row's `cap`.
 #[test]
 fn keccak_row_continues_a_state() {
     let src = "\
 def main():
     st = StackBuf(13)
-    keccak_row([1, 2, 3, 4, 5, 6, 7, 8, 9], st, st=1, out_odd=1)
+    keccak_row([1, 2, 3, 4, 5, 6, 7, 8, 9], st, out_all=1, out_odd=1)
     m = StackBuf(9)
     for k in unroll(0, 9):
         m[k] = st[k] + const(k + 10)
     out = StackBuf(2)
-    keccak_row([m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]], out, cap=st[9:13], odd=1, w0=1, w1=1)
+    keccak_row([m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]], out, cap=st[9:13], odd=1, out_two=1)
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
@@ -247,6 +247,52 @@ def main():
     let want = [F128::new(h[0], h[1]), F128::new(h[2], h[3])];
     assert_eq!(mix(src, want)[5], 2);
     proves(src, want);
+}
+
+/// An odd `keccak_row` with a split at byte 58 (`lo` the cell's low two bytes), the address cell read big endian, and
+/// the output's 18 bytes placed at byte 2 of two cells, the second written before: its placed bytes checked, its last
+/// bytes kept.
+#[test]
+fn keccak_row_split_be_place() {
+    let mut cells: [F128; 9] =
+        std::array::from_fn(|c| F128::new(0x0101_0101 * (2 * c as u64 + 1), 0x0303 * (c as u64 + 1)));
+    // Cell 4's low limb has its two low bytes zero: `lo` holds them.
+    cells[4] = F128::new(0x5555_0000, 0x77);
+    let x = 0x1234u64;
+    // The odd layout: cell 0's high limb is lane 0, cell `c >= 1` holds lanes `2c - 1` and `2c`.
+    let mut h = [0u64; 25];
+    h[0] = cells[0].c1;
+    for c in 1..9 {
+        h[2 * c - 1] = cells[c].c0;
+        h[2 * c] = cells[c].c1;
+    }
+    h[3] = h[3].swap_bytes();
+    h[4] = h[4].swap_bytes();
+    h[7] |= x;
+    primitives::hash::keccak_f(&mut h);
+    let mut bytes = [0u8; 32];
+    bytes[24..].copy_from_slice(&0xabcd_u64.to_le_bytes());
+    let value: Vec<u8> = h[..3].iter().flat_map(|l| l.to_le_bytes()).collect();
+    bytes[2..20].copy_from_slice(&value[..18]);
+    let limb = |k: usize| u64::from_le_bytes(bytes[8 * k..8 * k + 8].try_into().unwrap());
+    let want = [F128::new(limb(0), limb(1)), F128::new(limb(2), limb(3))];
+    let src = format!(
+        "\
+def main():
+    lo = StackBuf(1)
+    lo[0] = {x}
+    out = StackBuf(2)
+    out[1] = {}
+    keccak_row([{}], out, lo=lo[0], odd=1, be=1, split=58, out_two=1, place=2)
+    p = 1
+    p[1] = out[0]
+    p[GEN] = out[1]
+    return
+",
+        f128_literal(want[1]),
+        cells.map(f128_literal).join(", "),
+    );
+    proves(&src, want);
 }
 
 /// A padding run first materialized in an untaken runtime branch must not leak
@@ -337,28 +383,30 @@ fn keccak_short_state_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// The state written with the digest's first cell, which no bytecode word allows.
+/// The state written with the two-cell write, which no bytecode word allows.
 #[test]
 #[should_panic(expected = "line 5: keccak_row's flags")]
-fn keccak_row_state_with_the_digest_is_rejected() {
-    let src = "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, st=1)\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, cap=t[9:13], st=1, w0=1)\n    return\n";
+fn keccak_row_state_with_two_cells_is_rejected() {
+    let src = "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, out_all=1)\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, cap=t[9:13], out_all=1, out_two=1)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 
 #[test]
 #[should_panic(expected = "keccak_row's flags write a 2-cell out, got 3 cells")]
 fn keccak_row_out_longer_than_written_is_rejected() {
-    let src = "def main():\n    out = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, w0=1, w1=1)\n    return\n";
+    let src =
+        "def main():\n    out = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, out_two=1)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// A `KECCAK` whose out overlaps what it reads, a duplex step's state or a row's `cap`, is a compile error rather than
+/// A `KECCAK` whose out overlaps what it reads, a duplex step's state or a row's `cap` or `lo`, is a compile error rather than
 /// a write-once conflict at run time.
 #[test]
 fn keccak_out_over_its_reads_is_rejected() {
     for source in [
         "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    keccak([0, 0], [0, 0], s, state=s)\n    return\n",
-        "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], st=1)\n    return\n",
+        "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], out_all=1)\n    return\n",
+        "def main():\n    t = StackBuf(1)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, lo=t[0])\n    return\n",
     ] {
         let ast = parse(source).unwrap();
         let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();

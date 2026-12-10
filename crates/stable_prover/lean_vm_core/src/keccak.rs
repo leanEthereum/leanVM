@@ -27,8 +27,8 @@ pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 pub const SLOTS: usize = MIN_SHAPE.slots();
 /// The fewest steps the reduction is sized for, one of its blocks.
 pub const MIN_STEPS: usize = MIN_SHAPE.n();
-/// Cells one `KECCAK` row flushes: nine message cells and four capacity cells read, thirteen written or, past what it
-/// writes, cancelled.
+/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the low part read, thirteen written
+/// or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 const fn shape(n_steps: usize) -> Shape {
@@ -57,20 +57,6 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
         s
     }
     if odd { read::<true>(cell) } else { read::<false>(cell) }
-}
-
-/// A `KeccakFree` entry's value as three words, bytes 0..8, 8..16 and 16..18, or `None` if the entry sets a bit past
-/// the value's `bytes` bytes.
-pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> {
-    let fits = |(i, &limb): (usize, &u64)| {
-        let kept = bytes.saturating_sub(8 * i);
-        kept >= 8 || limb >> (8 * kept) == 0
-    };
-    [a.c0, a.c1, b.c0, b.c1]
-        .iter()
-        .enumerate()
-        .all(fits)
-        .then_some([a.c0, a.c1, b.c0])
 }
 
 /// The `KECCAK` table's claims at its point `tau` on the output words and the input words as the reduction's claims

@@ -49,8 +49,8 @@ pub fn qkeccak_kappa(n_steps: usize) -> usize {
     shape(n_steps).stack_log()
 }
 
-/// Cells one `KECCAK` row flushes: nine message cells and four capacity cells read, thirteen written or, past what it
-/// writes, cancelled.
+/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the split cell's low part read, then
+/// thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 /// The lanes a state's thirteen cells `cell(0..13)` hold, its rate in a layout ([`keccak_cell_lanes`]).
@@ -82,20 +82,6 @@ pub(crate) fn cells_of_state(odd: bool, lanes: &[u64; STATE_LANES]) -> [F128; is
     };
     let lane = |l: Option<usize>| l.map_or(0, |l| lanes[l]);
     layout.map(|(lo, hi)| F128::new(lane(lo), lane(hi)))
-}
-
-/// A `KeccakFree` entry's value as three words, bytes 0..8, 8..16 and 16..18, or `None` if the entry sets a bit past
-/// the value's `bytes` bytes.
-pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> {
-    let fits = |(i, &limb): (usize, &u64)| {
-        let kept = bytes.saturating_sub(8 * i);
-        kept >= 8 || limb >> (8 * kept) == 0
-    };
-    [a.c0, a.c1, b.c0, b.c1]
-        .iter()
-        .enumerate()
-        .all(fits)
-        .then_some([a.c0, a.c1, b.c0])
 }
 
 /// What the reduction needs beside the committed column.

@@ -65,7 +65,11 @@ impl Flags {
             out_all: f(3),
             be: f(4),
             place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
-            split: [58, 76].into_iter().enumerate().find(|&(k, _)| f(13 + k)).map(|(_, p)| p),
+            split: [58, 76]
+                .into_iter()
+                .enumerate()
+                .find(|&(k, _)| f(13 + k))
+                .map(|(_, p)| p),
         }
     }
 

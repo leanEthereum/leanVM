@@ -4,8 +4,8 @@ use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, byte
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{
-    DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, WOTS_STREAM, digit_hints, lean_sphincs_hints,
-    lean_sphincs_hints_at, lean_xmss_hints, value_cells, wots_stream,
+    DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, WOTS_STREAM, chain_starts, digit_hints,
+    lean_sphincs_hints, lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_runs, randomizer_hint, wots_stream,
 };
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
@@ -230,7 +230,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "c8e2411b730aba4c556f84a28cbee5b8e411e0d715a76c7608c475ba5b7189e1"),
+        (6, "7c147729600d1860036cbd054598b447934f9be6870d197f8e5a81b2b54e428a"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -247,6 +247,13 @@ fn stream_entries(hints: &[(&str, Vec<F128>)], name: &str) -> Vec<Vec<F128>> {
 /// A cell's 16 bytes, little endian.
 fn cell_bytes(c: &F128) -> [u8; 16] {
     u128::from(*c).to_le_bytes()
+}
+
+/// The byte a hint holds in the exponent.
+fn byte(e: F128) -> u8 {
+    (0..=u8::MAX)
+        .find(|&v| count(v.into()) == e)
+        .expect("a byte in the exponent")
 }
 
 /// A leanXMSS claim's cells and a signature's witness are the native verification's inputs as the guest's rows read
@@ -273,7 +280,7 @@ fn lean_xmss_witness_is_the_native_verification() {
     assert_eq!(cell_bytes(&cells[0])[..8], [0; 8]);
     // The digest's block.
     let rand = &stream("lx_rand")[0];
-    let mut block = [&cell_bytes(&rand[0])[..], &cell_bytes(&rand[1])[..2]].concat();
+    let mut block = [&cell_bytes(&rand[0])[..], &[byte(rand[1]), byte(rand[2])]].concat();
     block.extend(&cell_bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], lean_xmss_frame_cell(), cells[5], cells[6], cells[7]] {
         block.extend(cell_bytes(&c));
@@ -304,9 +311,20 @@ fn lean_xmss_witness_is_the_native_verification() {
         assert_eq!(&packed[16 * m - 8 + 2 * (i % 8)..][..N], end, "end {i}");
     }
     assert_eq!((grid[81], grid[82]), (F128::ONE, F128::new(1 << 63, 0)));
-    // Every chain's value (`free_skip` pops an unwalked one's) and the siblings.
-    assert_eq!(stream("wots_chain").len(), V);
-    assert_eq!(stream("lx_sib").len(), lean_xmss::LOG_LIFETIME);
+    // Each walked chain's start, and the path's runs, whose last one's children hash to the root.
+    assert_eq!(
+        stream("wots_chain").len(),
+        x.iter().filter(|&&d| usize::from(d) < CHAIN_LEN - 1).count()
+    );
+    let runs: Vec<u8> = stream("lx_runs")[0].iter().flat_map(cell_bytes).collect();
+    assert_eq!(runs.len(), 48 * lean_xmss::LOG_LIFETIME);
+    let top = &runs[48 * (lean_xmss::LOG_LIFETIME - 1)..];
+    let children = [top[..N].try_into().unwrap(), top[N..2 * N].try_into().unwrap()];
+    assert_eq!(top[2 * N..], [0; 48 - 2 * N]);
+    assert_eq!(
+        node(pk_public_param(&pk), lean_xmss::LOG_LIFETIME, 0, &children),
+        *pk_root(&pk)
+    );
     assert_eq!(stream("lx_index")[0][1], F128::new(u64::from(sig.leaf_index() >> 8), 0));
 }
 
@@ -333,7 +351,7 @@ fn lean_sphincs_witness_is_the_native_verification() {
     // H_msg's block: R from its free value, then the claim's cells and FRAME's.
     let rand = &stream("sp_rand")[0];
     let [frame_0, frame_1] = frame_cells(&FRAME);
-    let mut block = [&cell_bytes(&rand[0])[..], &cell_bytes(&rand[1])[..2]].concat();
+    let mut block = [&cell_bytes(&rand[0])[..], &[byte(rand[1]), byte(rand[2])]].concat();
     block.extend(&cell_bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], frame_0, frame_1, cells[5], cells[6], cells[7]] {
         block.extend(cell_bytes(&c));
@@ -442,34 +460,20 @@ fn aggregate_mixed_leaf() {
 
 /// A leanSPHINCS signature's digest and openings are bound in-circuit: a node whose hints change an index piece,
 /// dispatch an index window, a FORS half or a digit group other than the digest's, move a FORS leaf's high half, change
-/// the digest's unused lane, flip a bit of the randomizer, a FORS secret or sibling, a counter, a chain's start, a path
-/// sibling, the roots' stream, a key's stream or its last lane, or the claim's cells, or swap two FORS siblings, two
-/// FORS trees' openings, two path siblings or two layers' counters fails the guest's run.
+/// the digest's unused lane, flip a bit of the randomizer, a FORS secret or run, a counter byte, a chain's start, a path
+/// run, the roots' stream, a key's stream or its last lane, or the claim's cells, or swap two FORS secrets, two FORS
+/// trees' runs, two layers' runs or two layers' counters fails the guest's run.
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
     // The first chain of the bottom layer the guest walks: a chain at its last digit is its own end, its value unread.
-    let walked = {
-        use lean_sphincs::internals::*;
-        let (pk, message, sig) = &signers[0];
-        let digest = message_digest(sig_randomizer(sig), pk_seed(pk), pk_root(pk), message);
-        let (idx, leaves) = digest_fields(&digest);
-        let key = OtsKey::of_index(0, idx);
-        let signed = fors_recover(pk_seed(pk), &key, &leaves, sig_fors(sig));
-        let x = codeword(&encoding(pk_seed(pk), &key, &signed, sig_layers(sig)[0].counter())).unwrap();
-        x.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap()
-    };
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_index", 0)[3] += F128::new(32, 0)),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_fors").swap(1, 2)),
-        Box::new(|hints: &mut Hints| {
-            let fors = hints.stream_mut("sp_fors");
-            let opening = 1 + lean_sphincs::internals::FORS_HEIGHT;
-            (0..opening).for_each(|k| fors.swap(k, opening + k));
-        }),
-        Box::new(|hints: &mut Hints| hints.stream_mut("sp_sib").swap(8, 9)),
-        Box::new(|hints: &mut Hints| hints.stream_mut("sp_sib").swap(12, 13)),
+        Box::new(|hints: &mut Hints| hints.stream_mut("sp_fors_runs").swap(0, 1)),
+        Box::new(|hints: &mut Hints| hints.stream_mut("sp_runs").swap(0, 1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_runs", 2)[13] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_ctr").swap(0, 1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_windows", 0)[25] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_index", 0)[12] += F128::ONE),
@@ -481,8 +485,9 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 13)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_ctr", 1)[0] += F128::ONE),
-        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", walked)[1] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_sib", 3)[0] += F128::new(0, 1 << 60)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_runs", 5)[4] += F128::new(0, 1 << 60)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_runs", 1)[5] += F128::new(1 << 40, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_roots", 0)[7] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream", 2)[10] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream_lane", 1)[0] += F128::ONE),
@@ -523,8 +528,9 @@ fn forged_lean_xmss_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F128::new(1 << 15, 0)),
-        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", walked)[1] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_sib", 5)[0] += F128::new(0, 1 << 60)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_runs", 0)[16] += F128::new(0, 1 << 60)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_runs", 0)[95] += F128::new(1 << 40, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[40] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[WOTS_STREAM - 1] += F128::ONE),
@@ -569,7 +575,7 @@ fn forged_lean_xmss_hints_are_rejected() {
     }
     for z in [0, 7, 8, 31] {
         forgeries.push(Box::new(move |hints: &mut Hints| {
-            hints.entry_mut("lx_sib", z)[1] += F128::ONE
+            hints.entry_mut("lx_runs", 0)[3 * z + 1] += F128::new(0, 1 << 40)
         }));
     }
     for forgery in forgeries {
@@ -664,11 +670,13 @@ fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xms
     use lean_xmss::internals::*;
     let (randomizer, values, e) = (*sig_randomizer(opening), *sig_chain_values(opening), key.e);
     let ends = chain_ends(&CraftedKey::PP, e, &x, &values);
+    let runs = lean_xmss_runs(&CraftedKey::PP, e, &ends, sig_path(opening));
     Box::new(move |hints: &mut Hints| {
-        *hints.entry_mut("lx_rand", 0) = value_cells(&randomizer);
+        *hints.entry_mut("lx_rand", 0) = randomizer_hint(&randomizer);
         *hints.entry_mut("lx_digits", 0) = digit_hints(&x, DIGIT_GROUP, lean_xmss::internals::CHAIN_LEN);
         *hints.entry_mut("lx_stream", 0) = wots_stream(&ends);
-        *hints.stream_mut("wots_chain") = values.iter().map(value_cells).collect();
+        *hints.entry_mut("lx_runs", 0) = runs;
+        *hints.stream_mut("wots_chain") = chain_starts(&x, &values, (CHAIN_LEN - 1) as u8).collect();
     })
 }
 
@@ -956,7 +964,7 @@ fn forged_lean_sphincs_claims_are_rejected() {
         "another root",
     );
     let root_write = (GUEST_SOURCE.lines())
-        .find(|line| line.contains("c[3:5], odd=1, kp=1, node_l=1 - b // 2 ** r % 2"))
+        .find(|line| line.contains("out[at:at + 2], lo=runs[3 * z - 1]"))
         .expect("the top node's row");
     assert_refused_at(&refused, "main", root_write.trim());
 

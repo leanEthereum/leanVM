@@ -975,10 +975,10 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, a node's type at its
-    // lane 3's byte 3, and the leaf's as the big-endian lane 3 reads it, at x^32.
+    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
+    // leaf's type as the big-endian lane 3 reads it, at x^32.
     ph.set("LX_FRAME", lean_xmss_frame_cell());
-    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
+    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 32);
     ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 32);
 
     // leanSPHINCS: FRAME's cells, and each type as the big-endian lane 3 reads it, at x^32.

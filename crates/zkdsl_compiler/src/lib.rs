@@ -279,10 +279,10 @@ pub fn disassemble(prog: &[Op]) -> String {
                 b8,
                 cap,
                 out,
-                imm,
+                lo,
                 flags,
             } => format!(
-                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}],fp[{}],fp[{}], run=fp[{run}..+2], b8=fp[{b8}], cap=fp[{cap}..+4], imm={imm:#x}) {flags:?}",
+                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}],fp[{}],fp[{}], run=fp[{run}..+2], b8=fp[{b8}], cap=fp[{cap}..+4], lo=fp[{lo}]) {flags:?}",
                 keccak_out_len(flags),
                 m[0],
                 m[1],
@@ -342,7 +342,7 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             b8,
             cap,
             c,
-            imm,
+            lo,
             flags,
         } => Op::Keccak {
             m: *m,
@@ -350,7 +350,7 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             b8: *b8,
             cap: *cap,
             out: *c,
-            imm: *imm,
+            lo: *lo,
             flags: *flags,
         },
     }

@@ -4,8 +4,8 @@ use crate::bytecode::Bytecode;
 use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
 use crate::keccak::{
-    INPUT_WORDS, IW_BSW_3, IW_BSW_4, IW_FILL_LO, IW_LO16_7, IW_LO32_9, KeccakShape,
-    OUTPUT_WORDS, output_words, window_word,
+    INPUT_WORDS, IW_BSW_3, IW_BSW_4, IW_FILL_LO, IW_LO16_7, IW_LO32_9, KeccakShape, OUTPUT_WORDS, output_words,
+    window_word,
 };
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
@@ -472,7 +472,10 @@ fn flushes_keccak() -> Flushes {
     let out = |w: usize| KECCAK_OUT + w;
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let offsets = o_m.into_iter().chain([o_run, o_b8, o_cap, o_out, o_lo]).map(|i| col(i, 0));
+    let offsets = o_m
+        .into_iter()
+        .chain([o_run, o_b8, o_cap, o_out, o_lo])
+        .map(|i| col(i, 0));
     flushes.bytecode(
         pc,
         KECCAK_CNT_BC,
@@ -531,7 +534,12 @@ fn flushes_keccak() -> Flushes {
         let address = prod(fp, o_out, cell as u64);
         match cell {
             0 => flushes.memory(address, base + cell, &[placed(lo, 0), placed(hi, 1)]),
-            1 => flushes.memory_if_any(&[out_two, out_all], address, base + cell, &[placed(lo, 2), placed(hi, 3)]),
+            1 => flushes.memory_if_any(
+                &[out_two, out_all],
+                address,
+                base + cell,
+                &[placed(lo, 2), placed(hi, 3)],
+            ),
             _ => flushes.memory_if_any(&[out_all], address, base + cell, &[lo, hi]),
         }
     }
@@ -901,7 +909,11 @@ mod tests {
     #[test]
     fn keccak_flag_validity_is_the_models() {
         for word in 0..1u64 << KECCAK_FLAGS {
-            assert_eq!(crate::keccak_flags_are_valid(word), Flags::valid(word), "word {word:#x}");
+            assert_eq!(
+                crate::keccak_flags_are_valid(word),
+                Flags::valid(word),
+                "word {word:#x}"
+            );
         }
         for word in [1u64 << 15, 1 << 31, 1 << 40, 1 << 63] {
             assert!(!crate::keccak_flags_are_valid(word));

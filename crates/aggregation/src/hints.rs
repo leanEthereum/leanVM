@@ -94,7 +94,7 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F12
     codeword.chunks(group).map(|digits| count(index(digits))).collect()
 }
 
-/// An 18-byte value as a `KeccakFree` entry: two cells, its first 16 bytes, then its last two and zeros.
+/// An 18-byte value as a run of two cells: its first 16 bytes, then its last two and zeros.
 pub(super) fn value_cells(value: &[u8; lx::N]) -> Vec<F128> {
     let mut tail = [0; 16];
     tail[..2].copy_from_slice(&value[16..]);
@@ -102,10 +102,58 @@ pub(super) fn value_cells(value: &[u8; lx::N]) -> Vec<F128> {
 }
 const _: () = assert!(lx::N == 18);
 
+/// A randomizer as the guest hints it: its first 16 bytes, then its last two in the exponent.
+pub(super) fn randomizer_hint(r: &[u8; lx::N]) -> Vec<F128> {
+    vec![pack_16_bytes(r), count(r[16].into()), count(r[17].into())]
+}
+
+/// The runs a Merkle path's nodes read, from the leaf's parent up, each three cells: its two children, then zeros.
+/// `node(z, i, children)` is node `i` at height `z`.
+fn path_runs(
+    leaf: [u8; lx::N],
+    e: usize,
+    path: &[[u8; lx::N]],
+    node: impl Fn(usize, usize, &[[u8; lx::N]; 2]) -> [u8; lx::N],
+) -> Vec<F128> {
+    let mut runs = Vec::with_capacity(3 * path.len());
+    let mut current = leaf;
+    for (z, sibling) in path.iter().enumerate() {
+        let children = if (e >> z) & 1 == 0 {
+            [current, *sibling]
+        } else {
+            [*sibling, current]
+        };
+        let mut bytes = [0; 48];
+        bytes[..2 * lx::N].copy_from_slice(children.as_flattened());
+        runs.extend(bytes.chunks(16).map(pack_16_bytes));
+        current = node(z + 1, (e >> z) >> 1, &children);
+    }
+    runs
+}
+
+/// A leanXMSS path's runs ([`path_runs`]) from the one-time key of `ends` at leaf index `e`.
+pub(super) fn lean_xmss_runs(
+    pp: &lx::PublicParam,
+    e: u32,
+    ends: &[[u8; lx::N]; lx::V],
+    path: &[[u8; lx::N]],
+) -> Vec<F128> {
+    path_runs(lx::wots_pk(pp, e, ends), e as usize, path, |z, j, pair| {
+        lx::node(pp, z, j as u32, pair)
+    })
+}
+
+/// The starts of the chains a verifier walks, those below digit `top`, in order.
+pub(super) fn chain_starts(x: &[u8], values: &[[u8; lx::N]], top: u8) -> impl Iterator<Item = Vec<F128>> {
+    x.iter()
+        .zip(values)
+        .filter(move |&(&d, _)| d < top)
+        .map(|(_, value)| value_cells(value))
+}
+
 /// One leanXMSS signature's witness: the cells its claim is the hash of, the leaf index shifted by each multiple of
 /// `LX_WINDOW` and those windows in the exponent, the one-time public key's input ([`wots_stream`]), the digest's
-/// bytes in the exponent, and the `KeccakFree` values: the randomizer, every chain's value, the path's siblings from
-/// the leaf up.
+/// bytes in the exponent, the randomizer, each walked chain's start and the path's runs from the leaf up.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
@@ -118,6 +166,7 @@ pub(super) fn lean_xmss_hints(
     let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), e, message);
     let x = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     let values = sig_chain_values(sig);
+    let ends = chain_ends(pp, e, &x, values);
     let mut hints: SubHints = vec![
         ("lx_claim", lean_xmss_claim_input(&(*pk, *message)).to_vec()),
         ("lx_index", windows.clone().map(|x| F128::new(x, 0)).collect()),
@@ -125,17 +174,13 @@ pub(super) fn lean_xmss_hints(
             "lx_windows",
             windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
         ),
-        ("lx_stream", wots_stream(&chain_ends(pp, e, &x, values))),
-        ("lx_rand", value_cells(sig_randomizer(sig))),
+        ("lx_stream", wots_stream(&ends)),
+        ("lx_runs", lean_xmss_runs(pp, e, &ends, sig_path(sig))),
+        ("lx_rand", randomizer_hint(sig_randomizer(sig))),
         ("lx_digits", digit_hints(&x, DIGIT_GROUP, lx::CHAIN_LEN)),
     ];
-    // Every chain's value, in order: a walked chain's start, an unwalked one's popped for no row (`free_skip`).
-    for value in values {
-        hints.push(("wots_chain", value_cells(value)));
-    }
-    for sibling in sig_path(sig) {
-        hints.push(("lx_sib", value_cells(sibling)));
-    }
+    let top = (lx::CHAIN_LEN - 1) as u8;
+    hints.extend(chain_starts(&x, values, top).map(|start| ("wots_chain", start)));
     Ok(hints)
 }
 
@@ -184,9 +229,9 @@ pub(super) fn wots_stream(ends: &[[u8; lx::N]]) -> Vec<F128> {
 
 /// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the windows that spell it in
 /// the exponent; `R`; each FORS leaf index's halves in the exponent and its high half; the FORS key's stream of the
-/// roots; `H_msg`'s unused lane; then per layer, bottom first, the key's stream, its last cell's low limb and its
-/// codeword's bytes in the exponent; and the `KeccakFree` values: each FORS tree's secret and path, each layer's
-/// counter, every chain's value and the path.
+/// roots; `H_msg`'s unused lane; each FORS tree's secret and its path's runs; then per layer, bottom first, the
+/// counter's bytes in the exponent, the key's stream, its last cell's low limb, its codeword's bytes in the exponent,
+/// each walked chain's start and the path's runs.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
@@ -226,7 +271,7 @@ pub(super) fn lean_sphincs_hints_at(
         ("sp_claim", lean_sphincs_claim_input(&(*pk, *message)).to_vec()),
         ("sp_index", pieces.map(|v| F128::new(v, 0)).to_vec()),
         ("sp_index_windows", windows.map(|w| count(w as usize)).to_vec()),
-        ("sp_rand", value_cells(r)),
+        ("sp_rand", randomizer_hint(r)),
         (
             "sp_fors_windows",
             leaves
@@ -243,11 +288,16 @@ pub(super) fn lean_sphincs_hints_at(
             vec![F128::new(u64::from_le_bytes(digest[24..].try_into().unwrap()), 0)],
         ),
     ];
-    for tree in sig_fors(sig) {
-        hints.push(("sp_fors", value_cells(tree.secret())));
-        hints.extend(tree.path().iter().map(|sibling| ("sp_fors", value_cells(sibling))));
-    }
     let key = OtsKey::of_index(0, idx);
+    for (c, tree) in sig_fors(sig).iter().enumerate() {
+        let s = leaves[c];
+        hints.push(("sp_fors", value_cells(tree.secret())));
+        let leaf = fors_leaf(seed, &key, c, s as u32, tree.secret());
+        let runs = path_runs(leaf, s, tree.path(), |z, i, pair| {
+            fors_node(seed, &key, c, z, i as u32, pair)
+        });
+        hints.push(("sp_fors_runs", runs));
+    }
     let roots = fors_roots(seed, &key, &leaves, sig_fors(sig));
     hints.push(("sp_roots", packed_stream(roots.as_flattened())[..SP_ROOTS].to_vec()));
     let (mut signed, mut valid) = (fors_pk(seed, &key, &roots), true);
@@ -256,20 +306,21 @@ pub(super) fn lean_sphincs_hints_at(
         let enc = encoding(seed, &key, &signed, layer_sig.counter());
         valid &= codeword(&enc).is_some();
         let x = digits(&enc);
-        let mut counter = [0; N];
-        counter[..COUNTER_LEN].copy_from_slice(&layer_sig.counter().to_be_bytes());
-        hints.push(("sp_ctr", value_cells(&counter)));
+        let counter = layer_sig.counter().to_be_bytes().map(|b| count(b.into()));
+        hints.push(("sp_ctr", counter.to_vec()));
         let values = layer_sig.wots();
         let ends = chain_ends(seed, &key, &x, values);
         let stream = wots_stream(&ends);
         hints.push(("sp_stream", stream[..SP_WOTS_STREAM - 1].to_vec()));
         hints.push(("sp_stream_lane", vec![F128::new(stream[SP_WOTS_STREAM - 1].c0, 0)]));
         hints.push(("sp_digits", digit_hints(&x, 2, CHAIN_LEN)));
-        // Every chain's value, an unwalked one's popped for no row (`free_skip`).
-        hints.extend(values.iter().map(|value| ("wots_chain", value_cells(value))));
-        let path = sig_path(sig, layer);
-        hints.extend(path.iter().map(|sibling| ("sp_sib", value_cells(sibling))));
-        signed = tree_fold(seed, &key, wots_pk(seed, &key, &ends), path);
+        hints.extend(chain_starts(&x, values, (CHAIN_LEN - 1) as u8).map(|start| ("wots_chain", start)));
+        let (path, leaf) = (sig_path(sig, layer), wots_pk(seed, &key, &ends));
+        let runs = path_runs(leaf, key.leaf as usize, path, |z, i, pair| {
+            tree_node(seed, &key, z, i as u32, pair)
+        });
+        hints.push(("sp_runs", runs));
+        signed = tree_fold(seed, &key, leaf, path);
     }
     (hints, valid && signed == *pk_root(pk))
 }

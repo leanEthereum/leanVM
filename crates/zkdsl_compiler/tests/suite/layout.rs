@@ -100,8 +100,7 @@ fn heap_buf_passing_one_that_stays_fails() {
 }
 
 /// A `HeapBuf` the compiler cannot reserve before its function's first call, sized after it, by a cell a `DEREF`
-/// only linked before it or a `KECCAK` named but did not write, or in a branch some run reaches after a call, is a
-/// compile error naming it.
+/// only linked before it, or in a branch some run reaches after a call, is a compile error naming it.
 #[test]
 fn heap_buf_not_sized_before_the_first_call_fails() {
     for source in [
@@ -109,7 +108,6 @@ fn heap_buf_not_sized_before_the_first_call_fails() {
         "def setbuf(b):\n    b[1] = GEN * GEN\n    return\n\ndef main():\n    buf = HeapBuf(2)\n    n = buf[1]\n    setbuf(buf)\n    late = HeapBuf(n)\n    late[1] = 1\n    return\n",
         "def square(x):\n    return x * x\n\ndef main():\n    public = 1\n    n = public[1]\n    if n != 1:\n        late = HeapBuf(square(n))\n        late[1] = 1\n    return\n",
         "def square(x):\n    return x * x\n\ndef main():\n    public = 1\n    n = public[1]\n    if n != 1:\n        m = square(n)\n    if n != 3:\n        late = HeapBuf(2)\n        late[1] = 1\n    return\n",
-        "def f():\n    return\n\ndef main():\n    o = StackBuf(2)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], o, w1=1)\n    f()\n    public = 1\n    o[0] = public[1]\n    late = HeapBuf(o[0])\n    late[1] = 1\n    return\n",
     ] {
         let ast = parse(source).unwrap();
         let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
