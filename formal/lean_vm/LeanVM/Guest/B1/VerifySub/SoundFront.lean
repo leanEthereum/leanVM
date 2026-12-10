@@ -115,7 +115,7 @@ theorem vs_gen_pow_ne_one {n : ℕ} (h0 : 0 < n) (h : n < 2 ^ 64 - 1) : gen ^ n 
   omega
 
 /-- The size selector: `g^m·g^-20` below `g^11` gives `20 ≤ m`, `size_sel = g^(m - 20)`. -/
-theorem vsPlaceT_size {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read)
+theorem vsPlaceT_size {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
     {m : ℕ} (hm : m ≤ 30) (h205 : σ (.n 205) = gen ^ m)
     (h : Stmt.HoldsList C rd σ vsPlaceT next kret) :
     20 ≤ m ∧ σ (.n 207) = gen ^ (m - 20) := by
@@ -254,16 +254,16 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hT : RunsTo (Tables.tablesSeg (claimedBytecodeValue ⟨bus.bytecodePoint, σ (.n 386)⟩)
       (Tables.layoutOf bytecode logMem rowsN) pi weights (σ (.n 336)) r.2.1 r.2.2)
     ⟨S3, []⟩ xsT (bus, claims) ⟨S4, []⟩
-  hcl : (Tables.sentClaims claims).length = Tables.nClaims
+  hcl : claims.length = Tables.nClaims
   hTP : ∃ pi' lm w p v, Tables.TablesPre pi' lm w p v rd ([341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344,
     345, 343, 382, 380, 13].map fun i ↦ σ (.n i))
   hpool : ReadsAt rd (σ (.n 6))
-    (((Tables.sentClaims claims).take Tables.nBusClaims).map (·.value))
+    ((claims.take Tables.nBusClaims).map (·.value))
   hcew : ReadsAt rd (σ (.n 388))
-    ((((Tables.sentClaims claims).drop Tables.nBusClaims).take Tables.nColEvals).map (·.value))
+    (((claims.drop Tables.nBusClaims).take Tables.nColEvals).map (·.value))
   hpiv : ReadsAt rd (σ (.n 6) * gen ^ Tables.nPooled)
-    (((Tables.sentClaims claims).drop Tables.nPooled).map (·.value))
-  hctx : Tables.TCtx rd (Tables.layoutOf bytecode logMem rowsN) bus (Tables.sentClaims claims)
+    ((claims.drop Tables.nPooled).map (·.value))
+  hctx : Tables.TCtx rd (Tables.layoutOf bytecode logMem rowsN) bus claims
     [σ (.n 193), σ (.n 344), σ (.n 387), σ (.n 192), σ (.n 385)]
   ht383 : rd.TokenOf (σ (.n 383)) S4
   h384 : σ (.n 384) = σ (.n 342) * gen ^ xsT.length
@@ -280,7 +280,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
 /-- **`verify_sub`'s front.** -/
 theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} (hf : rd.free = false)
     (hrows : rd.rows ≤ 2 ^ 30) {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ)
-    (hrd : rd.read = L.read) (hC : CallRel.Le C (coreProgram.Rel rd)) {bytecode : List K}
+    (hrd : rd = L.read) (hC : CallRel.Le C (coreProgram.Rel rd)) {bytecode : List K}
     (hbl : bytecode.length = 2 ^ 23) (hcp : Tables.certify_placement_Spec rd)
     (hbg : Tables.verify_bus_gkr_SpecP coreProgram rd)
     (hvt : Tables.verify_tables_SpecP coreProgram bytecode rd) {rets : List E}

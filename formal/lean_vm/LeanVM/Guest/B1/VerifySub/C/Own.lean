@@ -35,7 +35,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-- The allocations' values, in order. -/
 def vsAllocVars : List ℕ :=
-  [val% «verify_sub» "claim_pool", val% «verify_sub» "stream", val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "zeta", val% «verify_sub» "ood_z", val% «verify_sub» "ood_value", val% «verify_sub» "fp_w", val% «verify_sub» "chi", val% «verify_sub» "idx_tab", val% «verify_sub» "bc_point", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "rho", val% «verify_sub» "shift_weights", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table"]
+  [val% «verify_sub» "claim_pool", val% «verify_sub» "stream", val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "zeta", val% «verify_sub» "ood_z", val% «verify_sub» "ood_value", val% «verify_sub» "fp_w", val% «verify_sub» "chi", val% «verify_sub» "idx_tab", val% «verify_sub» "bc_point", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "rho", val% «verify_sub» "word_weights", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table"]
 
 /-- The own buffers' sizes. -/
 def vsSizes : List ℕ :=

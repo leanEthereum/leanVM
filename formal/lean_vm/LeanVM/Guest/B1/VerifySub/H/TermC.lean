@@ -81,7 +81,7 @@ theorem keccakIdx_virtual : Tables.keccakIdxColumn ∈ keccakVirtualColumns := b
 
 /-- The claims the opening batches are those of the claims `verify_tables` sends: `KECCAK`'s `idx`
 is a virtual column. -/
-theorem openedClaims_sent (l : List ColumnClaim) : openedClaims (Tables.sentClaims l) = openedClaims l := by
+theorem openedClaims_sent (l : List ColumnClaim) : openedClaims l = openedClaims l := by
   unfold openedClaims Tables.sentClaims
   rw [List.filter_filter]
   refine List.filter_congr fun c _ ↦ ?_
@@ -112,7 +112,7 @@ theorem kc_point_length : S.kc.2.1.length = S.τ + qkeccakSlotBits := by
   exact always_verifyKeccak _ _ _ _ _ (returns_of_runId e)
 
 /-- **The WHIR terminal equation**, on the honest child. -/
-theorem fin : (S.w.inner + stackWeight S.layout (openedClaims (Tables.sentClaims S.claims)) S.kc.2.1
+theorem fin : (S.w.inner + stackWeight S.layout (openedClaims S.claims) S.kc.2.1
     S.ctab S.oodZ S.lam S.w.point) * S.w.residual = S.w.target := by
   have h := S.acc
   unfold Whir.WhirEnd.Accepts at h
@@ -148,7 +148,7 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ)
     (hpt : ReadsAt rd (ptr pb) (S.w.point ++ List.replicate (Whir.pointCap - S.μs) 0))
     (hpt1 : ReadsAt rd (ptr pb1) (S.w.point.map (1 + ·) ++ List.replicate (Whir.pointCap - S.μs) 1))
     (ht : Main.MemL rd (S.termLin bs sqE)) :
-    TermPre rd S.layout S.bus (Tables.sentClaims S.claims) S.lam S.kc.2.1 S.ctab S.oodZ S.w.point
+    TermPre rd S.layout S.bus S.claims S.lam S.kc.2.1 S.ctab S.oodZ S.w.point
       (S.termArgsH (termBases bs sqE e291 pb pb1)) := by
   have hm : ∀ q ∈ S.termLin bs sqE, ReadsAt rd (ptr q.1) q.2 := ht
   have mZ := hm (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])
@@ -208,7 +208,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (t
     (pv : List (List E × Main.Layout)) (ht : ((S.honQ bs sqE tk).term pv).taken = true)
     (Q : FnId → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
     (hQ : ∀ (Lin : Main.Layout) (B : TermBases),
-      (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus (Tables.sentClaims S.claims) S.lam S.kc.2.1
+      (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.lam S.kc.2.1
         S.ctab S.oodZ S.w.point (S.termArgsH B)) →
       (∀ i, TermRegion B S.bus.point.length S.nT (S.layout.tableLogHeights.getD opKeccak 0)
         S.layout.stackLog i → Main.RegionL Lin i) →

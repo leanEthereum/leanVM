@@ -58,7 +58,7 @@ instance finds_verify_shift_loop0 :
 /-- **`verify_sub`'s callees are sound** on a table's reader of a memory image of at most `2^32`
 words holding the window table. -/
 theorem vsCallees_of {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (hκ : κ ≤ 32)
-    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (rd : Reader) (hrd : rd.read = L.read) :
+    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (rd : Reader) (hrd : rd = L.read) :
     VsCallees bytecode rd :=
   ⟨Tables.certify_placement_holds hκ L rd hrd, Tables.verify_bus_gkr_holds hκ L rd hrd,
     Tables.verify_tables_holds hκ hκw L hrd bytecode hbl,
@@ -67,7 +67,7 @@ theorem vsCallees_of {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVa
     check_opening_terminal_holds Tables.column_selector_holds Tables.selector_tables_holds hκ L rd hrd⟩
 
 theorem winTab_of_pre {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val}
+    (hrd : rd = L.read) {σ : Val}
     (hpre : VerifySubPre rd ((fn% «verify_sub»).params.map σ)) : winTabBits ≤ κ := by
   have hwin : ExpWinTab rd (σ (.n 4)) := by
     have h : ExpTables rd (σ (.n 4)) ∧ ExpWinTab rd (σ (.n 4)) ∧ ExpSplitTab rd (σ (.n 4)) := by
@@ -86,7 +86,7 @@ theorem verify_sub_sound_w (bytecode : List K) :
 /-- **The deferring verifier's typed run accepts what `verify_sub` read**, no scalar left. -/
 theorem verify_sub_typed (bytecode : List K)
     (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32)
-    (rd : Reader) (hrd : rd.read = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (rd : Reader) (hrd : rd = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
     (C : CallRel) (V : FrameMap) (hU : UnfoldsV rd C V) (hLe : CallRel.Le C (coreProgram.Rel rd))
     (σ : Val) (rets : List E)
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))

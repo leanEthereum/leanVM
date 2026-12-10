@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.VerifySub.Front
 /-!
 # `verify_sub`'s cut obligations
 
-Both hold on any reader `rd` of the memory image (`rd.read = L.read`), the guest's table reader
+Both hold on any reader `rd` of the memory image (`rd = L.read`), the guest's table reader
 among them.
 
 `vsKnown_holds`: `vsKnown_of` with `certify_placement`'s soundness (`certify_placement_holds`):
@@ -48,7 +48,7 @@ theorem vsT_front : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT) ++ (vsPushT ++ vsRoo
 
 /-- **`VsKnown`**: `kappa_base`'s entries below `kbBound`. -/
 theorem vsKnown_holds {κ : ℕ} (L : MemoryImage κ) (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
-    {rd : Reader} (hrd : rd.read = L.read) (σ : Val) (hexp : ExpTables L.read (σ (.n 4)))
+    {rd : Reader} (hrd : rd = L.read) (σ : Val) (hexp : ExpTables L.read (σ (.n 4)))
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
     ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds L.read (σ (.n End.vsKb)) i (ofK (addressOfIndex e)) := by
@@ -61,7 +61,7 @@ theorem vsKnown_holds {κ : ℕ} (L : MemoryImage κ) (h16 : minLogMem ≤ κ) (
 /-- **`dims_g`'s first word** (the memory's log): the body's first `vsDimsAt` statements
 (up to the call of `verify_tables`) put `dims_g[g^0] = g^logMem`, `logMem ≤ 30`, below `g^34`. -/
 theorem vsDimsKnown0_holds {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem ≤ κ)
-    (h32 : κ ≤ maxLogMem) {rd : Reader} (hrd : rd.read = L.read) (σ : Val)
+    (h32 : κ ≤ maxLogMem) {rd : Reader} (hrd : rd = L.read) (σ : Val)
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsDimsAt)
       True (fun _ ↦ True)) :
     ∃ e < 34, LoadHolds L.read (σ (.n End.vsDims)) 0 (ofK (addressOfIndex e)) := by

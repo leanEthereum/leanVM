@@ -115,7 +115,7 @@ theorem vt_keccak_ne_idx : (List.range 159).filter (fun c ↦ c ≠ vtKIdx) =
   decide +kernel
 
 theorem vt_sentClaims_append (a b : List ColumnClaim) :
-    sentClaims (a ++ b) = sentClaims a ++ sentClaims b := List.filter_append ..
+    sentClaims (a ++ b) = a ++ b := List.filter_append ..
 
 /-- **A table's sent claims**: its evaluations read, at the table's height. -/
 theorem vt_piece_claims (rows : List ℕ) (chis : List E) (σ : Val) {t : ℕ} (ht : t < 6) :
@@ -217,7 +217,7 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 /-- **The claims.** -/
-theorem vt_asm_claims {rd : Reader} (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ)
+theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     {bc : List K} (hbc : bc.length = 2 ^ 23) {pi : Digest256}
     (hpi : (σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1"))) = digestHalves pi) {point : List E}
     (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length)

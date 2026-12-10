@@ -212,9 +212,9 @@ def vtFV : List (List ℕ) :=
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     (hbc : bc.length = 2 ^ 23) {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
-    (hP : ∀ i < 38, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < 51, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
-    (hC : ∀ i < 32, σ (.n (vtCountPadData.getD i default).2.2.1) =
+    (hC : ∀ i < 45, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ) {weights : List E} (hwl : weights.length = 16)
     (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :

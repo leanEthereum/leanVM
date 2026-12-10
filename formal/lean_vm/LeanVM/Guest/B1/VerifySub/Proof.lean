@@ -56,8 +56,8 @@ def rateOf (x : E) : ℕ := gIdx 4 x + 1
 
 /-- `open_stacked`'s argument words in `verify_sub`. -/
 def vsOsArgs (σ : Val) : List E :=
-  [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[2]@36")),
-    σ (.n (val% «verify_sub» "target@124")), σ (.n (val% «verify_sub» "x@9")),
+  [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "s82.i0:fs_ptr.s0#0")),
+    σ (.n (val% «verify_sub» "target@137")), σ (.n (val% «verify_sub» "x@9")),
     σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")),
     σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4")),
     σ (.n (val% «verify_sub» "g_squares"))]

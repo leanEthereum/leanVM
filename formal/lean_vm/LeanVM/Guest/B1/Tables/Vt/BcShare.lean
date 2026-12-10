@@ -26,9 +26,9 @@ After the framework's four words, the share `S` and the first round's `c0`, `c2`
 calls. Each challenge is stored in `bc_point`. The bytecode's value is then read, and the last
 claim checked against `fp_w` folded at the four challenges (`multilinearEval`) times the value.
 
-`vt_bc`: on a table's reader, from the token `fs0` naming `S0`, `bytecodeShare` reads `S`, `c0`,
-`c2`, the three rounds' six words and the value, and returns the share, the point and the value,
-leaving the value waiting on the state the last round's token names.
+`vt_bc`: from the pointer `fs0` naming `S0`, `bytecodeShare` reads `S`, `c0`, `c2`, the three
+rounds' six words and the value, and returns the share, the point and the value, leaving the value
+waiting on the state at the last round's returned pointer.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -61,118 +61,117 @@ theorem vt_list16 (w : List E) (hw : w.length = 16) :
 def vtBcSlots (σ : Val) : List E :=
   [σ (.n (val% «verify_tables» "nxt[0]@2")), σ (.n (val% «verify_tables» "bc_r@1")), σ (.n (val% «verify_tables» "bc_r@2")), σ (.n (val% «verify_tables» "bc_r@3"))]
 
-/-- **The bytecode share**, on a table's reader from the token `fs0` naming `S0`. -/
-theorem vt_bc {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {σ : Val}
-    (h : VtH rd σ) {weights : List E} (hwl : weights.length = 16)
+/-- **The bytecode share**, from the pointer `fs0` naming `S0`. -/
+theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E} (hwl : weights.length = 16)
     (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) (low : List E) {S0 : KeccakState}
-    (ht : rd.TokenOf (σ (.n (val% «verify_tables» "fs0"))) S0) :
+    (ht : PtrOf rd (σ (.n (val% «verify_tables» "fs0"))) S0) :
     ∃ (ys : List E) (S4 : KeccakState), ys.length = 6 ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 7) (ys ++ [σ (.n (val% «verify_tables» "x@8"))]) ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "bc_point"))) (vtBcSlots σ) ∧
       σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 7 * gen ^ 6 ∧
-      rd.TokenOf (σ (.n (val% «verify_tables» "bfs0@3"))) S4 ∧
+      StateAt rd (σ (.n (val% «verify_tables» "bfs0@3"))) S4 ∧
       FsPackOk σ (.n (val% «verify_tables» "x@8")) ((val% «verify_tables» "x@8") + 1) dsObserve ∧
       RunsTo (bytecodeShare weights low)
         ((⟨S0, []⟩ : Fs).absorbAll [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3")), σ (.n (val% «verify_tables» "x@4"))] dsObserve)
         ([σ (.n (val% «verify_tables» "x@5")), σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7"))] ++ ys ++ [σ (.n (val% «verify_tables» "x@8"))])
         (σ (.n (val% «verify_tables» "x@5")), low ++ vtBcSlots σ, σ (.n (val% «verify_tables» "x@8")))
         ((⟨S4, []⟩ : Fs).absorb (σ (.n (val% «verify_tables» "x@8"))) dsObserve) := by
-  obtain ⟨-, hr0, ht1, d6, d7, d8⟩ := vt_fresh hf hrows h ht
-  have s0 := h.atomAt 1343 (.load (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_point")) 0) (by decide +kernel)
-  have c1 := h.atomAt 1344 (.const (.n (val% «verify_tables» "bc_claim@1~0")) (word 1 0)) (by decide +kernel)
-  have c2 := h.atomAt 1345 (.add (.n (val% «verify_tables» "bc_claim@1~1")) (.n (val% «verify_tables» "bc_claim@1~0")) (.n (val% «verify_tables» "nxt[0]@2"))) (by decide +kernel)
-  have c3 := h.atomAt 1346 (.mul (.n (val% «verify_tables» "bc_claim@1~2")) (.n (val% «verify_tables» "bc_claim@1~1")) (.n (val% «verify_tables» "bc_msg[2]"))) (by decide +kernel)
-  have c4 := h.atomAt 1347 (.add (.n (val% «verify_tables» "bc_claim@1~3")) (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "bc_claim@1~2"))) (by decide +kernel)
-  have c5 := h.atomAt 1348 (.mul (.n (val% «verify_tables» "bc_claim@1~4")) (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_claim@1~3"))) (by decide +kernel)
-  have c6 := h.atomAt 1349 (.add (.n (val% «verify_tables» "bc_claim@1")) (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "bc_claim@1~4"))) (by decide +kernel)
-  have c7 := h.atomAt 1350 (.const (.n (val% «verify_tables» "bfs0@1~4")) (word 128 0)) (by decide +kernel)
-  have c8 := h.atomAt 1351 (.mul (.n (val% «verify_tables» "bfs0@1~5")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~4"))) (by decide +kernel)
-  have k1 := h.callAt 1352 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "nxt[2]@2"), .n (val% «verify_tables» "bfs0@1~5"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
-  have s1 := h.atomAt 1353 (.load (.n (val% «verify_tables» "bc_r@1")) (.n (val% «verify_tables» "bc_point")) 1) (by decide +kernel)
-  have k2 := h.callAt 1354 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
-  have s2 := h.atomAt 1355 (.load (.n (val% «verify_tables» "bc_r@2")) (.n (val% «verify_tables» "bc_point")) 2) (by decide +kernel)
-  have k3 := h.callAt 1356 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
-  have s3 := h.atomAt 1357 (.load (.n (val% «verify_tables» "bc_r@3")) (.n (val% «verify_tables» "bc_point")) 3) (by decide +kernel)
-  have a1361 := h.atomAt 1361 (.load (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "bc_point")) 0) (by decide +kernel)
-  have a1362 := h.atomAt 1362 (.load (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "fp_w")) 0) (by decide +kernel)
-  have a1363 := h.atomAt 1363 (.load (.n (val% «verify_tables» "s42.u0.s1#0")) (.n (val% «verify_tables» "fp_w")) 1) (by decide +kernel)
-  have a1364 := h.atomAt 1364 (.add (.n (val% «verify_tables» "s42.u0.s1#1")) (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "s42.u0.s1#0"))) (by decide +kernel)
-  have a1365 := h.atomAt 1365 (.mul (.n (val% «verify_tables» "s42.u0.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u0.s1#1"))) (by decide +kernel)
-  have a1366 := h.atomAt 1366 (.add (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "s42.u0.s1#2"))) (by decide +kernel)
-  have a1367 := h.atomAt 1367 (.load (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "fp_w")) 2) (by decide +kernel)
-  have a1368 := h.atomAt 1368 (.load (.n (val% «verify_tables» "s42.u1.s1#0")) (.n (val% «verify_tables» "fp_w")) 3) (by decide +kernel)
-  have a1369 := h.atomAt 1369 (.add (.n (val% «verify_tables» "s42.u1.s1#1")) (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "s42.u1.s1#0"))) (by decide +kernel)
-  have a1370 := h.atomAt 1370 (.mul (.n (val% «verify_tables» "s42.u1.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u1.s1#1"))) (by decide +kernel)
-  have a1371 := h.atomAt 1371 (.add (.n (val% «verify_tables» "w_fold[1]")) (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "s42.u1.s1#2"))) (by decide +kernel)
-  have a1372 := h.atomAt 1372 (.load (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "fp_w")) 4) (by decide +kernel)
-  have a1373 := h.atomAt 1373 (.load (.n (val% «verify_tables» "s42.u2.s1#0")) (.n (val% «verify_tables» "fp_w")) 5) (by decide +kernel)
-  have a1374 := h.atomAt 1374 (.add (.n (val% «verify_tables» "s42.u2.s1#1")) (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "s42.u2.s1#0"))) (by decide +kernel)
-  have a1375 := h.atomAt 1375 (.mul (.n (val% «verify_tables» "s42.u2.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u2.s1#1"))) (by decide +kernel)
-  have a1376 := h.atomAt 1376 (.add (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "s42.u2.s1#2"))) (by decide +kernel)
-  have a1377 := h.atomAt 1377 (.load (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "fp_w")) 6) (by decide +kernel)
-  have a1378 := h.atomAt 1378 (.load (.n (val% «verify_tables» "s42.u3.s1#0")) (.n (val% «verify_tables» "fp_w")) 7) (by decide +kernel)
-  have a1379 := h.atomAt 1379 (.add (.n (val% «verify_tables» "s42.u3.s1#1")) (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "s42.u3.s1#0"))) (by decide +kernel)
-  have a1380 := h.atomAt 1380 (.mul (.n (val% «verify_tables» "s42.u3.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u3.s1#1"))) (by decide +kernel)
-  have a1381 := h.atomAt 1381 (.add (.n (val% «verify_tables» "w_fold[3]")) (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "s42.u3.s1#2"))) (by decide +kernel)
-  have a1382 := h.atomAt 1382 (.load (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "fp_w")) 8) (by decide +kernel)
-  have a1383 := h.atomAt 1383 (.load (.n (val% «verify_tables» "s42.u4.s1#0")) (.n (val% «verify_tables» "fp_w")) 9) (by decide +kernel)
-  have a1384 := h.atomAt 1384 (.add (.n (val% «verify_tables» "s42.u4.s1#1")) (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "s42.u4.s1#0"))) (by decide +kernel)
-  have a1385 := h.atomAt 1385 (.mul (.n (val% «verify_tables» "s42.u4.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u4.s1#1"))) (by decide +kernel)
-  have a1386 := h.atomAt 1386 (.add (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "s42.u4.s1#2"))) (by decide +kernel)
-  have a1387 := h.atomAt 1387 (.load (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "fp_w")) 10) (by decide +kernel)
-  have a1388 := h.atomAt 1388 (.load (.n (val% «verify_tables» "s42.u5.s1#0")) (.n (val% «verify_tables» "fp_w")) 11) (by decide +kernel)
-  have a1389 := h.atomAt 1389 (.add (.n (val% «verify_tables» "s42.u5.s1#1")) (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "s42.u5.s1#0"))) (by decide +kernel)
-  have a1390 := h.atomAt 1390 (.mul (.n (val% «verify_tables» "s42.u5.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u5.s1#1"))) (by decide +kernel)
-  have a1391 := h.atomAt 1391 (.add (.n (val% «verify_tables» "w_fold[5]")) (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "s42.u5.s1#2"))) (by decide +kernel)
-  have a1392 := h.atomAt 1392 (.load (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "fp_w")) 12) (by decide +kernel)
-  have a1393 := h.atomAt 1393 (.load (.n (val% «verify_tables» "s42.u6.s1#0")) (.n (val% «verify_tables» "fp_w")) 13) (by decide +kernel)
-  have a1394 := h.atomAt 1394 (.add (.n (val% «verify_tables» "s42.u6.s1#1")) (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "s42.u6.s1#0"))) (by decide +kernel)
-  have a1395 := h.atomAt 1395 (.mul (.n (val% «verify_tables» "s42.u6.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u6.s1#1"))) (by decide +kernel)
-  have a1396 := h.atomAt 1396 (.add (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "s42.u6.s1#2"))) (by decide +kernel)
-  have a1397 := h.atomAt 1397 (.load (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "fp_w")) 14) (by decide +kernel)
-  have a1398 := h.atomAt 1398 (.load (.n (val% «verify_tables» "s42.u7.s1#0")) (.n (val% «verify_tables» "fp_w")) 15) (by decide +kernel)
-  have a1399 := h.atomAt 1399 (.add (.n (val% «verify_tables» "s42.u7.s1#1")) (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "s42.u7.s1#0"))) (by decide +kernel)
-  have a1400 := h.atomAt 1400 (.mul (.n (val% «verify_tables» "s42.u7.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u7.s1#1"))) (by decide +kernel)
-  have a1401 := h.atomAt 1401 (.add (.n (val% «verify_tables» "w_fold[7]")) (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "s42.u7.s1#2"))) (by decide +kernel)
-  have a1402 := h.atomAt 1402 (.load (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "bc_point")) 1) (by decide +kernel)
-  have a1403 := h.atomAt 1403 (.add (.n (val% «verify_tables» "s43.u1.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "w_fold[1]"))) (by decide +kernel)
-  have a1404 := h.atomAt 1404 (.mul (.n (val% «verify_tables» "s43.u1.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u0.s2#0"))) (by decide +kernel)
-  have a1405 := h.atomAt 1405 (.add (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "s43.u1.s1.u0.s2#1"))) (by decide +kernel)
-  have a1406 := h.atomAt 1406 (.add (.n (val% «verify_tables» "s43.u1.s1.u1.s2#0")) (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "w_fold[3]"))) (by decide +kernel)
-  have a1407 := h.atomAt 1407 (.mul (.n (val% «verify_tables» "s43.u1.s1.u1.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u1.s2#0"))) (by decide +kernel)
-  have a1408 := h.atomAt 1408 (.add (.n (val% «verify_tables» "w_fold[9]")) (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "s43.u1.s1.u1.s2#1"))) (by decide +kernel)
-  have a1409 := h.atomAt 1409 (.add (.n (val% «verify_tables» "s43.u1.s1.u2.s2#0")) (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "w_fold[5]"))) (by decide +kernel)
-  have a1410 := h.atomAt 1410 (.mul (.n (val% «verify_tables» "s43.u1.s1.u2.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u2.s2#0"))) (by decide +kernel)
-  have a1411 := h.atomAt 1411 (.add (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "s43.u1.s1.u2.s2#1"))) (by decide +kernel)
-  have a1412 := h.atomAt 1412 (.add (.n (val% «verify_tables» "s43.u1.s1.u3.s2#0")) (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "w_fold[7]"))) (by decide +kernel)
-  have a1413 := h.atomAt 1413 (.mul (.n (val% «verify_tables» "s43.u1.s1.u3.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u3.s2#0"))) (by decide +kernel)
-  have a1414 := h.atomAt 1414 (.add (.n (val% «verify_tables» "w_fold[11]")) (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "s43.u1.s1.u3.s2#1"))) (by decide +kernel)
-  have a1415 := h.atomAt 1415 (.load (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "bc_point")) 2) (by decide +kernel)
-  have a1416 := h.atomAt 1416 (.add (.n (val% «verify_tables» "s43.u2.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "w_fold[9]"))) (by decide +kernel)
-  have a1417 := h.atomAt 1417 (.mul (.n (val% «verify_tables» "s43.u2.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "s43.u2.s1.u0.s2#0"))) (by decide +kernel)
-  have a1418 := h.atomAt 1418 (.add (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "s43.u2.s1.u0.s2#1"))) (by decide +kernel)
-  have a1419 := h.atomAt 1419 (.add (.n (val% «verify_tables» "s43.u2.s1.u1.s2#0")) (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "w_fold[11]"))) (by decide +kernel)
-  have a1420 := h.atomAt 1420 (.mul (.n (val% «verify_tables» "s43.u2.s1.u1.s2#1")) (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "s43.u2.s1.u1.s2#0"))) (by decide +kernel)
-  have a1421 := h.atomAt 1421 (.add (.n (val% «verify_tables» "w_fold[13]")) (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "s43.u2.s1.u1.s2#1"))) (by decide +kernel)
-  have a1422 := h.atomAt 1422 (.load (.n (val% «verify_tables» "rj@3")) (.n (val% «verify_tables» "bc_point")) 3) (by decide +kernel)
-  have a1423 := h.atomAt 1423 (.add (.n (val% «verify_tables» "s43.u3.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "w_fold[13]"))) (by decide +kernel)
-  have a1424 := h.atomAt 1424 (.mul (.n (val% «verify_tables» "s43.u3.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@3")) (.n (val% «verify_tables» "s43.u3.s1.u0.s2#0"))) (by decide +kernel)
-  have a1425 := h.atomAt 1425 (.add (.n (val% «verify_tables» "w_fold[14]")) (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "s43.u3.s1.u0.s2#1"))) (by decide +kernel)
-  have a1426 := h.atomAt 1426 (.mul (.n (val% «verify_tables» "s44#0")) (.n (val% «verify_tables» "w_fold[14]")) (.n (val% «verify_tables» "x@8"))) (by decide +kernel)
-  have a1427 := h.atomAt 1427 (.assertEq (.n (val% «verify_tables» "bc_claim@4")) (.n (val% «verify_tables» "s44#0"))) (by decide +kernel)
+  obtain ⟨-, hr0, ht1, d6, d7, d8⟩ := vt_fresh h ht
+  have s0 := h.atomAt 1560 (.load (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_point")) 0) (by decide +kernel)
+  have c1 := h.atomAt 1561 (.const (.n (val% «verify_tables» "bc_claim@1~0")) (word 1 0)) (by decide +kernel)
+  have c2 := h.atomAt 1562 (.add (.n (val% «verify_tables» "bc_claim@1~1")) (.n (val% «verify_tables» "bc_claim@1~0")) (.n (val% «verify_tables» "nxt[0]@2"))) (by decide +kernel)
+  have c3 := h.atomAt 1563 (.mul (.n (val% «verify_tables» "bc_claim@1~2")) (.n (val% «verify_tables» "bc_claim@1~1")) (.n (val% «verify_tables» "bc_msg[2]"))) (by decide +kernel)
+  have c4 := h.atomAt 1564 (.add (.n (val% «verify_tables» "bc_claim@1~3")) (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "bc_claim@1~2"))) (by decide +kernel)
+  have c5 := h.atomAt 1565 (.mul (.n (val% «verify_tables» "bc_claim@1~4")) (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_claim@1~3"))) (by decide +kernel)
+  have c6 := h.atomAt 1566 (.add (.n (val% «verify_tables» "bc_claim@1")) (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "bc_claim@1~4"))) (by decide +kernel)
+  have c7 := h.atomAt 1568 (.const (.n (val% «verify_tables» "bfs0@1~4")) (word 128 0)) (by decide +kernel)
+  have c8 := h.atomAt 1569 (.mul (.n (val% «verify_tables» "bfs0@1~5")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~4"))) (by decide +kernel)
+  have k1 := h.callAt 1570 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "s35.i0:fs_ptr.s0#0"), .n (val% «verify_tables» "bfs0@1~5"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
+  have s1 := h.atomAt 1571 (.load (.n (val% «verify_tables» "bc_r@1")) (.n (val% «verify_tables» "bc_point")) 1) (by decide +kernel)
+  have k2 := h.callAt 1572 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
+  have s2 := h.atomAt 1573 (.load (.n (val% «verify_tables» "bc_r@2")) (.n (val% «verify_tables» "bc_point")) 2) (by decide +kernel)
+  have k3 := h.callAt 1574 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
+  have s3 := h.atomAt 1575 (.load (.n (val% «verify_tables» "bc_r@3")) (.n (val% «verify_tables» "bc_point")) 3) (by decide +kernel)
+  have a1361 := h.atomAt 1579 (.load (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "bc_point")) 0) (by decide +kernel)
+  have a1362 := h.atomAt 1580 (.load (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "fp_w")) 0) (by decide +kernel)
+  have a1363 := h.atomAt 1581 (.load (.n (val% «verify_tables» "s42.u0.s1#0")) (.n (val% «verify_tables» "fp_w")) 1) (by decide +kernel)
+  have a1364 := h.atomAt 1582 (.add (.n (val% «verify_tables» "s42.u0.s1#1")) (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "s42.u0.s1#0"))) (by decide +kernel)
+  have a1365 := h.atomAt 1583 (.mul (.n (val% «verify_tables» "s42.u0.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u0.s1#1"))) (by decide +kernel)
+  have a1366 := h.atomAt 1584 (.add (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "s42.u0.s1#2"))) (by decide +kernel)
+  have a1367 := h.atomAt 1585 (.load (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "fp_w")) 2) (by decide +kernel)
+  have a1368 := h.atomAt 1586 (.load (.n (val% «verify_tables» "s42.u1.s1#0")) (.n (val% «verify_tables» "fp_w")) 3) (by decide +kernel)
+  have a1369 := h.atomAt 1587 (.add (.n (val% «verify_tables» "s42.u1.s1#1")) (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "s42.u1.s1#0"))) (by decide +kernel)
+  have a1370 := h.atomAt 1588 (.mul (.n (val% «verify_tables» "s42.u1.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u1.s1#1"))) (by decide +kernel)
+  have a1371 := h.atomAt 1589 (.add (.n (val% «verify_tables» "w_fold[1]")) (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "s42.u1.s1#2"))) (by decide +kernel)
+  have a1372 := h.atomAt 1590 (.load (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "fp_w")) 4) (by decide +kernel)
+  have a1373 := h.atomAt 1591 (.load (.n (val% «verify_tables» "s42.u2.s1#0")) (.n (val% «verify_tables» "fp_w")) 5) (by decide +kernel)
+  have a1374 := h.atomAt 1592 (.add (.n (val% «verify_tables» "s42.u2.s1#1")) (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "s42.u2.s1#0"))) (by decide +kernel)
+  have a1375 := h.atomAt 1593 (.mul (.n (val% «verify_tables» "s42.u2.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u2.s1#1"))) (by decide +kernel)
+  have a1376 := h.atomAt 1594 (.add (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "s42.u2.s1#2"))) (by decide +kernel)
+  have a1377 := h.atomAt 1595 (.load (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "fp_w")) 6) (by decide +kernel)
+  have a1378 := h.atomAt 1596 (.load (.n (val% «verify_tables» "s42.u3.s1#0")) (.n (val% «verify_tables» "fp_w")) 7) (by decide +kernel)
+  have a1379 := h.atomAt 1597 (.add (.n (val% «verify_tables» "s42.u3.s1#1")) (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "s42.u3.s1#0"))) (by decide +kernel)
+  have a1380 := h.atomAt 1598 (.mul (.n (val% «verify_tables» "s42.u3.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u3.s1#1"))) (by decide +kernel)
+  have a1381 := h.atomAt 1599 (.add (.n (val% «verify_tables» "w_fold[3]")) (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "s42.u3.s1#2"))) (by decide +kernel)
+  have a1382 := h.atomAt 1600 (.load (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "fp_w")) 8) (by decide +kernel)
+  have a1383 := h.atomAt 1601 (.load (.n (val% «verify_tables» "s42.u4.s1#0")) (.n (val% «verify_tables» "fp_w")) 9) (by decide +kernel)
+  have a1384 := h.atomAt 1602 (.add (.n (val% «verify_tables» "s42.u4.s1#1")) (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "s42.u4.s1#0"))) (by decide +kernel)
+  have a1385 := h.atomAt 1603 (.mul (.n (val% «verify_tables» "s42.u4.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u4.s1#1"))) (by decide +kernel)
+  have a1386 := h.atomAt 1604 (.add (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "s42.u4.s1#2"))) (by decide +kernel)
+  have a1387 := h.atomAt 1605 (.load (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "fp_w")) 10) (by decide +kernel)
+  have a1388 := h.atomAt 1606 (.load (.n (val% «verify_tables» "s42.u5.s1#0")) (.n (val% «verify_tables» "fp_w")) 11) (by decide +kernel)
+  have a1389 := h.atomAt 1607 (.add (.n (val% «verify_tables» "s42.u5.s1#1")) (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "s42.u5.s1#0"))) (by decide +kernel)
+  have a1390 := h.atomAt 1608 (.mul (.n (val% «verify_tables» "s42.u5.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u5.s1#1"))) (by decide +kernel)
+  have a1391 := h.atomAt 1609 (.add (.n (val% «verify_tables» "w_fold[5]")) (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "s42.u5.s1#2"))) (by decide +kernel)
+  have a1392 := h.atomAt 1610 (.load (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "fp_w")) 12) (by decide +kernel)
+  have a1393 := h.atomAt 1611 (.load (.n (val% «verify_tables» "s42.u6.s1#0")) (.n (val% «verify_tables» "fp_w")) 13) (by decide +kernel)
+  have a1394 := h.atomAt 1612 (.add (.n (val% «verify_tables» "s42.u6.s1#1")) (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "s42.u6.s1#0"))) (by decide +kernel)
+  have a1395 := h.atomAt 1613 (.mul (.n (val% «verify_tables» "s42.u6.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u6.s1#1"))) (by decide +kernel)
+  have a1396 := h.atomAt 1614 (.add (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "s42.u6.s1#2"))) (by decide +kernel)
+  have a1397 := h.atomAt 1615 (.load (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "fp_w")) 14) (by decide +kernel)
+  have a1398 := h.atomAt 1616 (.load (.n (val% «verify_tables» "s42.u7.s1#0")) (.n (val% «verify_tables» "fp_w")) 15) (by decide +kernel)
+  have a1399 := h.atomAt 1617 (.add (.n (val% «verify_tables» "s42.u7.s1#1")) (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "s42.u7.s1#0"))) (by decide +kernel)
+  have a1400 := h.atomAt 1618 (.mul (.n (val% «verify_tables» "s42.u7.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s42.u7.s1#1"))) (by decide +kernel)
+  have a1401 := h.atomAt 1619 (.add (.n (val% «verify_tables» "w_fold[7]")) (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "s42.u7.s1#2"))) (by decide +kernel)
+  have a1402 := h.atomAt 1620 (.load (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "bc_point")) 1) (by decide +kernel)
+  have a1403 := h.atomAt 1621 (.add (.n (val% «verify_tables» "s43.u1.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "w_fold[1]"))) (by decide +kernel)
+  have a1404 := h.atomAt 1622 (.mul (.n (val% «verify_tables» "s43.u1.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u0.s2#0"))) (by decide +kernel)
+  have a1405 := h.atomAt 1623 (.add (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "s43.u1.s1.u0.s2#1"))) (by decide +kernel)
+  have a1406 := h.atomAt 1624 (.add (.n (val% «verify_tables» "s43.u1.s1.u1.s2#0")) (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "w_fold[3]"))) (by decide +kernel)
+  have a1407 := h.atomAt 1625 (.mul (.n (val% «verify_tables» "s43.u1.s1.u1.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u1.s2#0"))) (by decide +kernel)
+  have a1408 := h.atomAt 1626 (.add (.n (val% «verify_tables» "w_fold[9]")) (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "s43.u1.s1.u1.s2#1"))) (by decide +kernel)
+  have a1409 := h.atomAt 1627 (.add (.n (val% «verify_tables» "s43.u1.s1.u2.s2#0")) (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "w_fold[5]"))) (by decide +kernel)
+  have a1410 := h.atomAt 1628 (.mul (.n (val% «verify_tables» "s43.u1.s1.u2.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u2.s2#0"))) (by decide +kernel)
+  have a1411 := h.atomAt 1629 (.add (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "s43.u1.s1.u2.s2#1"))) (by decide +kernel)
+  have a1412 := h.atomAt 1630 (.add (.n (val% «verify_tables» "s43.u1.s1.u3.s2#0")) (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "w_fold[7]"))) (by decide +kernel)
+  have a1413 := h.atomAt 1631 (.mul (.n (val% «verify_tables» "s43.u1.s1.u3.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s43.u1.s1.u3.s2#0"))) (by decide +kernel)
+  have a1414 := h.atomAt 1632 (.add (.n (val% «verify_tables» "w_fold[11]")) (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "s43.u1.s1.u3.s2#1"))) (by decide +kernel)
+  have a1415 := h.atomAt 1633 (.load (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "bc_point")) 2) (by decide +kernel)
+  have a1416 := h.atomAt 1634 (.add (.n (val% «verify_tables» "s43.u2.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "w_fold[9]"))) (by decide +kernel)
+  have a1417 := h.atomAt 1635 (.mul (.n (val% «verify_tables» "s43.u2.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "s43.u2.s1.u0.s2#0"))) (by decide +kernel)
+  have a1418 := h.atomAt 1636 (.add (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "s43.u2.s1.u0.s2#1"))) (by decide +kernel)
+  have a1419 := h.atomAt 1637 (.add (.n (val% «verify_tables» "s43.u2.s1.u1.s2#0")) (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "w_fold[11]"))) (by decide +kernel)
+  have a1420 := h.atomAt 1638 (.mul (.n (val% «verify_tables» "s43.u2.s1.u1.s2#1")) (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "s43.u2.s1.u1.s2#0"))) (by decide +kernel)
+  have a1421 := h.atomAt 1639 (.add (.n (val% «verify_tables» "w_fold[13]")) (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "s43.u2.s1.u1.s2#1"))) (by decide +kernel)
+  have a1422 := h.atomAt 1640 (.load (.n (val% «verify_tables» "rj@3")) (.n (val% «verify_tables» "bc_point")) 3) (by decide +kernel)
+  have a1423 := h.atomAt 1641 (.add (.n (val% «verify_tables» "s43.u3.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "w_fold[13]"))) (by decide +kernel)
+  have a1424 := h.atomAt 1642 (.mul (.n (val% «verify_tables» "s43.u3.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@3")) (.n (val% «verify_tables» "s43.u3.s1.u0.s2#0"))) (by decide +kernel)
+  have a1425 := h.atomAt 1643 (.add (.n (val% «verify_tables» "w_fold[14]")) (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "s43.u3.s1.u0.s2#1"))) (by decide +kernel)
+  have a1426 := h.atomAt 1644 (.mul (.n (val% «verify_tables» "s44#0")) (.n (val% «verify_tables» "w_fold[14]")) (.n (val% «verify_tables» "x@8"))) (by decide +kernel)
+  have a1427 := h.atomAt 1645 (.assertEq (.n (val% «verify_tables» "bc_claim@4")) (.n (val% «verify_tables» "s44#0"))) (by decide +kernel)
   obtain ⟨_, fv⟩ := h.sliceAt 1358 (fsNextT (.n (val% «verify_tables» "cursor@4")) 0 (val% «verify_tables» "x@8")) (by decide +kernel)
   rw [holds_fsNextT] at fv
   obtain ⟨⟨lv, pv⟩, -⟩ := fv
   simp only [Atom.Holds] at s0 c1 c2 c3 c4 c5 c6 c7 c8 s1 s2 s3 a1361 a1362 a1363 a1364 a1365 a1366 a1367 a1368 a1369 a1370 a1371 a1372 a1373 a1374 a1375 a1376 a1377 a1378 a1379 a1380 a1381 a1382 a1383 a1384 a1385 a1386 a1387 a1388 a1389 a1390 a1391 a1392 a1393 a1394 a1395 a1396 a1397 a1398 a1399 a1400 a1401 a1402 a1403 a1404 a1405 a1406 a1407 a1408 a1409 a1410 a1411 a1412 a1413 a1414 a1415 a1416 a1417 a1418 a1419 a1420 a1421 a1422 a1423 a1424 a1425 a1426 a1427
   simp only [List.map_cons, List.map_nil] at k1 k2 k3
   -- the three tail rounds
-  obtain ⟨x0, x1, t1, hx01, ht2, -, e1⟩ := ((opening_tail_round_holds rd _ _).mp k1).sound hf hrows ht1
+  obtain ⟨x0, x1, hx01, t1, ht2, -, e1⟩ := ((opening_tail_round_holds rd _ _).mp k1).sound ht1.ptrOf
   obtain ⟨q1, u1, v1, r1⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [List.cons.injEq, and_true] using e1
   rw [← q1] at ht2
-  obtain ⟨x2, x3, t2, hx23, ht3, -, e2⟩ := ((opening_tail_round_holds rd _ _).mp k2).sound hf hrows ht2
+  obtain ⟨x2, x3, hx23, t2, ht3, -, e2⟩ := ((opening_tail_round_holds rd _ _).mp k2).sound ht2.ptrOf
   obtain ⟨q2, u2, v2, r2⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [List.cons.injEq, and_true] using e2
   rw [← q2] at ht3
-  obtain ⟨x4, x5, t3, hx45, ht4, -, e3⟩ := ((opening_tail_round_holds rd _ _).mp k3).sound hf hrows ht3
+  obtain ⟨x4, x5, hx45, t3, ht4, -, e3⟩ := ((opening_tail_round_holds rd _ _).mp k3).sound ht3.ptrOf
   obtain ⟨q3, u3, v3, r3⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [List.cons.injEq, and_true] using e3
   rw [← q3] at ht4
   -- the claims

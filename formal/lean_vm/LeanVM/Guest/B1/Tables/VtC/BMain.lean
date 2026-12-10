@@ -369,9 +369,9 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     · exact bc
     · exact vtB_glue_1428 hl hw hleavesσ
   -- the totals
-  have i1' := (vt_readAt hl 1021 (d := .n (val% «verify_tables» "coord_vals[237]")) (by decide +kernel) (by decide +kernel)
+  have i1' := (vt_readAt hl 1021 (d := .n (val% «verify_tables» "coord_vals[302]")) (by decide +kernel) (by decide +kernel)
     (hidxσ 1 (by norm_num))).1
-  have i2' := (vt_readAt hl 1036 (d := .n (val% «verify_tables» "coord_vals[242]")) (by decide +kernel) (by decide +kernel)
+  have i2' := (vt_readAt hl 1036 (d := .n (val% «verify_tables» "coord_vals[307]")) (by decide +kernel) (by decide +kernel)
     (hidxσ 2 (by norm_num))).1
   have m0 := (vt_readAt hl 1027 (d := .n (val% «verify_tables» "coord_val@3")) (by decide +kernel) (by decide +kernel)
     (hpoolσ 0 (by norm_num))).1

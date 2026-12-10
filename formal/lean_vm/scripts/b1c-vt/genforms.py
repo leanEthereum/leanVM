@@ -11,17 +11,10 @@ _ed = _ed[_ed.index(':=') + 2:_ed.index('\n\n')]
 EV = [(p, b, k) for k, (p, b) in enumerate(ast.literal_eval(' '.join(_ed.split())))]
 from vtconst import KB, NT, P, arr, const
 from vtanchor import WLO, WHI, totals
-BASE = arr('TABLE_COL_BASE')[:NT]; WIDTH = arr('N_TABLE_EVALS')[:NT]
-ECOL = arr('EVAL_COL')
-TK, IDXC = const('TABLE_KECCAK'), const('KECCAK_IDX_COL')
+BASE = arr('TABLE_COL_BASE')[:NT]; WIDTH = arr('TABLE_WIDTHS')[:NT]
 evvar={}   # copy var -> k
 for (p,b,k) in EV: evvar[b+3]=k
-# KECCAK's row index MLE, the verifier's own: the value its `index_mle` dispatch returns, its column `IDXC`
-_idx = [int(re.findall(r'\.n (\d+)', IR[p])[-1]) for p in range(WLO, WHI + 1)
-        if IR[p].startswith('.dispatch') and 'vtImNames' in IR[p] and int(re.findall(r'\.n (\d+)', IR[p])[0]) == KB[2 + TK]]
-assert len(_idx) == 1, _idx
-IDXV = _idx[0]
-EVS = set(evvar) | {IDXV}  # the values that are column evaluations
+EVS = set(evvar)  # the values that are column evaluations
 WV, BV = P['fp_w'], P['beta']
 
 
@@ -40,33 +33,20 @@ XI = _xi()
 
 
 def ev_hyp(t):
-    """Table `t`'s column evaluations as `ev`: its evaluations at the cursor by column (`EVAL_COL`), and KECCAK's
-    row index MLE."""
-    if t != TK:
-        return f'(hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c)'
-    return (f'(hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev (if c < {IDXC} then c else c + 1))\n'
-            f'    (hidx : σ (.n {IDXV}) = ev {IDXC})')
+    """Table `t`'s column evaluations as `ev`: its evaluations at the cursor, by column."""
+    return f'(hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c)'
 
 
 def ev_args(t):
-    return 'hev hidx' if t == TK else 'hev'
+    return 'hev'
 
 
 def ev_have(x, t):
     """`v{x} : σ x = ev col`, for a column evaluation `x` of table `t`."""
-    if x == IDXV:
-        assert t == TK
-        return [f'  have v{x} : σ (.n {x}) = ev {IDXC} := hidx'], IDXC
     k = evvar[x]; c = k - BASE[t]
     assert 0 <= c < WIDTH[t]
-    col = ECOL[k]
-    if t != TK:
-        assert col == c
-        return [f'  have v{x} : σ (.n {x}) = ev {c} := by',
-                f'    rw [← hev {c} (by norm_num)]; exact (vt_eval h (k := {k}) (by norm_num)).2.2'], c
-    return [f'  have v{x} : σ (.n {x}) = ev {col} := by',
-            f'    rw [show ({col} : ℕ) = if {c} < {IDXC} then {c} else {c} + 1 by decide, ← hev {c} (by norm_num)]',
-            f'    exact (vt_eval h (k := {k}) (by norm_num)).2.2'], col
+    return [f'  have v{x} : σ (.n {x}) = ev {c} := by',
+            f'    rw [← hev {c} (by norm_num)]; exact (vt_eval h (k := {k}) (by norm_num)).2.2'], c
 
 
 # Each table's form values per side: the operands of its `ξ²·F0`, `ξ³·F1`, `ξ⁴·F2`, in table order.

@@ -35,9 +35,8 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `KECCAK`'s virtual columns (the output, previous and input words and the index) are global
-columns `107 .. 210`. -/
-theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 104).map (107 + ·) := by
+/-- `KECCAK`'s virtual columns (the output and input words) are global columns `107 .. 182`. -/
+theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 76).map (107 + ·) := by
   decide +kernel
 
 /-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes `82 .. 106` at
@@ -54,8 +53,8 @@ theorem keccakSlot_eq {c : ℕ} (hc : c < Tables.nGlobalCols) : keccakSlot c = s
   simpa using this
 
 /-- Committed column `cc`'s global column: `0 .. 65`, then `KECCAK`'s other committed columns
-`80`, `81`, then its columns past the virtual ones, `211 .. 224`. -/
-def colOfCommitted (cc : ℕ) : ℕ := if cc < 66 then cc else if cc < 68 then cc + 14 else cc + 143
+`80`, `81`, then its columns past the virtual ones, `183 .. 209`. -/
+def colOfCommitted (cc : ℕ) : ℕ := if cc < 66 then cc else if cc < 68 then cc + 14 else cc + 115
 
 theorem committedCols_idxOf_all :
     (List.range Tables.nCommittedCols).all

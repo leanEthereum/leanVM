@@ -39,7 +39,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 theorem vtZeta1_check : stmtsEqb [.dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOneRunNames [.n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "zeta1_done")]]
-    ((vtAt 682).take 1) = true := by
+    ((vtAt 710).take 1) = true := by
   decide +kernel
 
 theorem vt_word_g33 : vtW33 = ofK (Parameters.addressOfIndex 33) := by
@@ -49,7 +49,7 @@ theorem vt_word_g33 : vtW33 = ofK (Parameters.addressOfIndex 33) := by
 theorem vt_zeta1 {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
     (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length)
     (hml : point.length < 34) : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)) := by
-  obtain ⟨j, hj, hjv, hrel⟩ := h.dispatchAt 682 _ _ _ _ vtZeta1_check
+  obtain ⟨j, hj, hjv, hrel⟩ := h.dispatchAt 710 _ _ _ _ vtZeta1_check
   have hj34 : j ≤ 33 := by simp [plusOneRunNames] at hj; omega
   rw [hmu, ← gen_pow_eq_ofK] at hjv
   obtain rfl : point.length = j := gen_pow_inj (by omega) (by omega) hjv
@@ -72,7 +72,7 @@ theorem tbReadsAt_take {rd : Reader} {p : E} {l : List E} (h : ReadsAt rd p l) (
   rw [List.getElem_take]; exact h _ _
 
 theorem vt_shared_raw {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
-    (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ) {t : ℕ} (ht : t < 6) :
+    (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {t : ℕ} (ht : t < 6) :
     σ (.n (val% «verify_tables» "g_bus_mu")) = σ (.n (vtShLen t)) * σ (.n (20 + t)) ∧ (∃ d < 34, σ (.n (vtShLen t)) = gen ^ d) ∧
       coreProgram.Rel rd fn_idx% «shared_selector_tables»
         [σ (.n (vtEqV t)), σ (.n (vtGV t)), σ (.n (val% «verify_tables» "zeta")) * σ (.n (20 + t)),
@@ -90,7 +90,7 @@ theorem vt_shared_raw {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : R
 
 /-- **Table `t`'s shared tables.** -/
 theorem vt_shared {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
-    (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ)
+    (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     {point : List E} (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point)
     (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
     (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))

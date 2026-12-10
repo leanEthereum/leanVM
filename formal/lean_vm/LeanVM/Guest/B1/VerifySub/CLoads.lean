@@ -166,7 +166,7 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
   have hdims : ReadsAt rd (w 49) (vsDimsW S.logMem S.hs) := by
     rw [wa (i := 3) (a := 49) (by norm_num) rfl]
     exact hB _ (vs_own_mem S b (i := 3) (by norm_num))
-  have hkb : ∀ s < 8, σ (.n (62 + s)) = gen ^ ([0, S.logMem] ++ S.hs).getD s 0 := by
+  have hkb : ∀ s < 8, σ (.n (84 + s)) = gen ^ ([0, S.logMem] ++ S.hs).getD s 0 := by
     intro s hs
     rw [← S.kb_pow hbl hs]
     rcases s with _ | _ | t
@@ -175,9 +175,9 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
     · rw [show 62 + (t + 2) = 64 + t by omega, h64 t (by omega),
         vs_rdAt_of_load (vs_rdg hdims (k := 1 + t) (by simp [vsDimsW, S.hs_length]; omega))]
       simp only [vsDimsW, List.getD_cons_succ, show 1 + t = t + 1 by omega]
-  have h405 : σ (.n 405) = ptr (S.cK bs + S.xsKk.length) := by
+  have h405 : σ (.n 653) = ptr (S.cK bs + S.xsKk.length) := by
     rw [pr (j := 11) (k := 1) (a := 405) (by norm_num) (by decide) rfl (by decide), O.o11, vs_ptr_add]
-  have h388 : σ (.n 388) = ptr (S.cE bs) := by
+  have h388 : σ (.n 636) = ptr (S.cE bs) := by
     rw [pr (j := 9) (k := 5) (a := 388) (by norm_num) (by decide) rfl (by decide), O.o9.2.2]
   have hcl : (BytecodeClaim.toWords c.freshClaim).length = 24 := by
     have hsl : S.H.slots.length = 4 := by simp [Tables.VtHonest.slots, Tables.bcSlots, busBits]

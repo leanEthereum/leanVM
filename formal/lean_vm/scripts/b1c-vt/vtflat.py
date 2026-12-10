@@ -13,7 +13,7 @@ def chkS(c, s):
     m = re.match(r'\.atom \(\.(\w+) (.*)\)$', s)
     op, rest = m.group(1), m.group(2)
     v = vs(rest)
-    if op in ('const', 'add', 'copy'): return c + 1
+    if op in ('const', 'add', 'copy', 'frameAddr'): return c + 1
     if op == 'mul': return c + 1
     if op == 'load': return c + 1 if v[0] == c else c
     if op in ('assertEq', 'assertInK'): return c

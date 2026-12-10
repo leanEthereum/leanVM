@@ -219,9 +219,9 @@ theorem filter_notLanes_eq {claims : List ColumnClaim}
 
 /-- **The claims the opening keeps** are the sent ones, slots `0 .. 105` and `209 .. 224`. -/
 theorem notLanes_eq {claims : List ColumnClaim}
-    (hcol : (Tables.sentClaims claims).map (·.column) = Tables.claimColumns) :
+    (hcol : claims.map (·.column) = Tables.claimColumns) :
     claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns) =
-      (Tables.sentClaims claims).take 106 ++ (Tables.sentClaims claims).drop 209 := by
+      claims.take 106 ++ claims.drop 209 := by
   rw [← filter_notLanes_eq hcol, Tables.sentClaims, List.filter_filter]
   refine List.filter_congr fun c _ ↦ ?_
   by_cases h : c.column = Tables.keccakIdxColumn
@@ -256,21 +256,21 @@ previous words and the input words it hands `verifyShift` are the `103` values a
 `col_eval_words·g^102`. -/
 theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
     (hv : claims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = laneClaims row)
-    (hcl : (Tables.sentClaims claims).length = 225)
-    (hcol : (Tables.sentClaims claims).map (·.column) = Tables.claimColumns) {chis : List E}
+    (hcl : claims.length = 225)
+    (hcol : claims.map (·.column) = Tables.claimColumns) {chis : List E}
     {logMem : ℕ} {taus : List ℕ}
-    (hpts : ∀ j (p : List E), ((Tables.sentClaims claims).map (·.point))[j]? = some p →
+    (hpts : ∀ j (p : List E), (claims.map (·.point))[j]? = some p →
       (j < Tables.nPooled → p.length = Tables.claimLowDim logMem taus j) ∧
       (Tables.nBusClaims ≤ j → j < Tables.nPooled → p = chis.take p.length))
     {cew : E}
-    (hcew : ReadsAt rd cew ((((Tables.sentClaims claims).drop 4).take 219).map (·.value))) :
+    (hcew : ReadsAt rd cew (((claims.drop 4).take 219).map (·.value))) :
     let virt := claims.filter fun c ↦ c.column ∈ keccakVirtualColumns
     (virt.map (·.column) = keccakVirtualColumns ∧ ∀ c ∈ virt, c.point = (virt.headD default).point) ∧
     (virt.headD default).point = chis.take (taus.getD 5 0) ∧
     ReadsAt rd (cew * gen ^ 102) (vsShiftWords virt) := by
   intro virt
   have hvirt : virt = laneClaims row := hv
-  set sc := Tables.sentClaims claims with hsc
+  set sc := claims with hsc
   -- the sent virtual claims are the row's but the index's
   have hsent : (sc.drop 106).take 103 = (laneClaims row).take 64 ++ (laneClaims row).drop 65 := by
     rw [← filter_lanes_eq hcol, ← laneClaims_sent, ← hvirt, hsc, Tables.sentClaims,
