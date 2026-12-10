@@ -15,11 +15,13 @@ pub use prover::{Prover, Stats};
 use std::collections::HashMap;
 use verifier::{E, K};
 
-/// Cells a `KECCAK` reads: a message block's nine, the rate lanes 0..17 in a layout.
+/// Message cells a `KECCAK` reads: a block's nine, the rate lanes 0..17 in a layout.
 pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
-/// Cells a continued hash's state takes in memory: the digest's two cells, then the token
-/// ([`Op::Keccak`]'s `out`), of which a row writes those its flags name.
-pub const STATE_CELLS: usize = 3;
+/// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
+pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
+/// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under `st`
+/// writes them at `out`.
+pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
 
 /// Frame-relative offset operand.
 pub type Off = u32;
@@ -98,20 +100,17 @@ pub enum Op {
     },
     /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, in the
     /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): six independently addressed cells `m`,
-    /// two consecutive cells from `run`, and the cell `b8`. `imm` is added to cell 2's high limb.
+    /// two consecutive cells from `run`, and the cell `b8`; and whose capacity lanes 17..25 the four cells from `cap`
+    /// give. `imm` is added to cell 2's high limb.
     ///
-    /// The input state is the message, the capacity zero, unless the row continues a state under `cont`: the one the
-    /// token in cell `tok` names, a token being what a row with `more` wrote, with the message added to its rate lanes
-    /// (a sponge block). A token is continued at most once.
-    ///
-    /// The output: the digest's first cell at `out` under `w0`, its second at `out + 1` under `w1` (under `trunc` the
-    /// output's bytes 16 and 17, then zeros), a token at `out + 2` under `more`. Each prover proves the relation by
-    /// its Keccak reduction.
+    /// The output: under `st` the whole state's thirteen cells from `out`, its rate in the layout `out_odd` names, then
+    /// its capacity; else the digest's first cell at `out` under `w0`, its second at `out + 1` under `w1` (under `trunc`
+    /// the output's bytes 16 and 17, then zeros). Each prover proves the relation by its Keccak reduction.
     Keccak {
         m: [u32; 6],
         run: u32,
         b8: u32,
-        tok: u32,
+        cap: u32,
         out: u32,
         imm: u64,
         flags: KeccakFlags,
@@ -125,17 +124,21 @@ pub struct KeccakFlags {
     pub w0: bool,
     pub w1: bool,
     pub trunc: bool,
-    pub more: bool,
-    pub cont: bool,
+    /// The whole output state is written, thirteen cells.
+    pub st: bool,
+    /// The written state's rate is in the odd layout.
+    pub out_odd: bool,
     /// Lane 3 is read big endian (an address word).
     pub kp: bool,
     /// Lanes 5, 6 and bits 0..15 of lane 7 are a hinted value (`RHint::KeccakFree`).
     pub start: bool,
-    /// The value at byte 40 is the previous row's output (through the token).
+    /// A chain step: the value at byte 40 is a truncated output's two cells (cells 3 and 4), the padding byte after
+    /// it a constant.
     pub chain: bool,
-    /// A Merkle parent whose current child, the previous row's output, is the left one; the sibling is hinted.
+    /// A Merkle parent whose current child, a truncated output's two cells (cells 3 and 4), is the left one; the
+    /// sibling is hinted.
     pub node_l: bool,
-    /// The same, the current child the right one.
+    /// The same, the current child the right one, at byte 58.
     pub node_r: bool,
     /// A node address at shift `s`: port 2's high limb reads `x^(8 - s)` times lane 4 read big endian.
     pub shift: Option<u8>,
@@ -143,13 +146,14 @@ pub struct KeccakFlags {
     pub dig: bool,
     /// A stream write at byte offset `2 c` (`c < 8`): `out` and `out + 1` take the output's 18 bytes there.
     pub sw: Option<u8>,
-    /// An encoding: bits 16..48 of lane 7 are the hinted counter (`RHint::KeccakFree`, its first four bytes).
+    /// An encoding: the value at byte 40 as under `chain`, then bits 16..48 of lane 7 the hinted counter
+    /// (`RHint::KeccakFree`, its first four bytes), the padding byte after it a constant.
     pub enc: bool,
 }
 
 impl KeccakFlags {
-    /// The bytecode word, `cont` the even layout's or the odd one's continuation as `in_odd` says, or `None` if
-    /// `shift` or `sw` is 8 or more or the flags combine as no word may ([`verifier::keccak_flags_are_valid`]).
+    /// The bytecode word, or `None` if `shift` or `sw` is 8 or more or the flags combine as no word may
+    /// ([`verifier::keccak_flags_are_valid`]).
     pub fn word(&self) -> Option<u64> {
         if self.shift.is_some_and(|s| s >= 8) || self.sw.is_some_and(|c| c >= 8) {
             return None;
@@ -166,9 +170,8 @@ impl KeccakFlags {
             (self.w0, KECCAK_FLAG_W0),
             (self.w1, KECCAK_FLAG_W1),
             (self.trunc, KECCAK_FLAG_TRUNC),
-            (self.more, KECCAK_FLAG_MORE),
-            (self.cont && !self.in_odd, KECCAK_FLAG_CONT_EVEN),
-            (self.cont && self.in_odd, KECCAK_FLAG_CONT_ODD),
+            (self.st, KECCAK_FLAG_ST),
+            (self.out_odd, KECCAK_FLAG_OUT_ODD),
             (self.kp, KECCAK_FLAG_KP),
             (self.start, KECCAK_FLAG_START),
             (self.chain, KECCAK_FLAG_CHAIN),
@@ -185,11 +188,6 @@ impl KeccakFlags {
     /// Whether one of the flags `flags` (bits of the word) is set in `bits`.
     fn any(bits: u64, flags: &[usize]) -> bool {
         flags.iter().any(|&k| bits >> k & 1 == 1)
-    }
-
-    /// Whether the row reads the previous row's output through a token (`verifier::layout::KECCAK_LINK_FLAGS`).
-    pub fn linked(&self) -> bool {
-        Self::any(self.bits(), &verifier::layout::KECCAK_LINK_FLAGS)
     }
 
     /// Whether the row takes a hinted value, `RHint::KeccakFree` (`verifier::layout::KECCAK_FREE_FLAGS`).

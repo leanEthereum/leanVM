@@ -119,20 +119,20 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, which leaves at
-/// most one way of continuing, and the truncated output in the second cell. At most one value source (`start`, `chain`,
-/// `nodeL`, `nodeR`), each a fresh odd row; a shift only on a node or a start; at most one stream write, which writes
-/// both cells and nothing else; the key pair word on a fresh odd row; the digest a fresh even row; an encoding's
-/// counter on a chained row.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): the truncated output in the second cell; the state
+/// written whole, in either layout, or the digest's cells, never both. At most one value source (`start`, `chain`,
+/// `nodeL`, `nodeR`, `enc`), each an odd row; a shift only on a node or a start; at most one stream write, which writes
+/// both cells and nothing else; the key pair word on an odd row; the digest on an even row with no source.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
     let odd = flag(KECCAK_FLAG_IN_ODD);
-    let cont = flag(KECCAK_FLAG_CONT_EVEN) || flag(KECCAK_FLAG_CONT_ODD);
+    let st = flag(KECCAK_FLAG_ST);
     let sources = [
         KECCAK_FLAG_START,
         KECCAK_FLAG_CHAIN,
         KECCAK_FLAG_NODE_L,
         KECCAK_FLAG_NODE_R,
+        KECCAK_FLAG_ENC,
     ]
     .map(flag);
     let source = sources.iter().filter(|&&f| f).count();
@@ -140,24 +140,17 @@ pub fn keccak_flags_are_valid(word: u64) -> bool {
     let shifts = (word >> KECCAK_FLAG_SH & 0xff).count_ones();
     let writes = (word >> KECCAK_FLAG_SW & 0xff).count_ones();
     word >> KECCAK_FLAGS == 0
-        && (!flag(KECCAK_FLAG_CONT_EVEN) || !odd)
-        && (!flag(KECCAK_FLAG_CONT_ODD) || odd)
         && (!flag(KECCAK_FLAG_TRUNC) || flag(KECCAK_FLAG_W1))
+        && (!st || !(flag(KECCAK_FLAG_W0) || flag(KECCAK_FLAG_W1)))
+        && (!flag(KECCAK_FLAG_OUT_ODD) || st)
         && source <= 1
-        && (source == 0 || (odd && !cont))
+        && (source == 0 || odd)
         && shifts <= 1
         && (shifts == 0 || node || flag(KECCAK_FLAG_START))
         && writes <= 1
-        && (writes == 0
-            || (flag(KECCAK_FLAG_W0)
-                && flag(KECCAK_FLAG_W1)
-                && !flag(KECCAK_FLAG_TRUNC)
-                && !flag(KECCAK_FLAG_MORE)
-                && odd
-                && !cont))
-        && (!flag(KECCAK_FLAG_KP) || (odd && !cont))
-        && (!flag(KECCAK_FLAG_ENC) || flag(KECCAK_FLAG_CHAIN))
-        && (!flag(KECCAK_FLAG_DIG) || (!odd && !cont && source == 0))
+        && (writes == 0 || (flag(KECCAK_FLAG_W0) && flag(KECCAK_FLAG_W1) && !flag(KECCAK_FLAG_TRUNC) && odd))
+        && (!flag(KECCAK_FLAG_KP) || odd)
+        && (!flag(KECCAK_FLAG_DIG) || (!odd && source == 0))
 }
 
 #[cfg(test)]
@@ -190,10 +183,8 @@ mod tests {
     }
 
     #[test]
-    fn key_pair_word_only_on_a_fresh_row() {
-        // `kp` on an odd row (0x81), and with the odd layout's continuation (0xC1), which every executor applies
-        // before continuing the state.
-        assert!(keccak_flags_are_valid(0x81));
-        assert!(!keccak_flags_are_valid(0xC1));
+    fn key_pair_word_only_on_an_odd_row() {
+        assert!(keccak_flags_are_valid(1 << KECCAK_FLAG_KP | 1 << KECCAK_FLAG_IN_ODD));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_KP));
     }
 }
