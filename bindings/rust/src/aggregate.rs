@@ -12,6 +12,7 @@
 use std::fmt;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 
@@ -30,14 +31,28 @@ const LOG_INV_RATE: usize = 2;
 /// The pool's thread count, once it runs.
 static POOL: OnceLock<usize> = OnceLock::new();
 
-/// Lets one proof or warm-up run at a time, and keeps the last proof's release.
-static MEMORY: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+/// How long memory stays after the last aggregation, one Ethereum slot: an aggregation in that time
+/// reuses it.
+#[cfg(unix)]
+const KEEP: std::time::Duration = std::time::Duration::from_secs(12);
 
-/// Locks [`MEMORY`], after waiting for the last release to end.
-fn memory() -> MutexGuard<'static, Option<JoinHandle<()>>> {
+/// Lets one aggregation or warm-up run at a time, and holds the release that follows the last
+/// aggregation.
+static MEMORY: Mutex<Option<Release>> = Mutex::new(None);
+
+/// A release that waits [`KEEP`], unless dropping `cancel` cancels it.
+struct Release {
+    thread: JoinHandle<()>,
+    cancel: Sender<()>,
+}
+
+/// Locks [`MEMORY`], after cancelling the pending release, or waiting for it to end if it already
+/// runs.
+fn memory() -> MutexGuard<'static, Option<Release>> {
     let mut memory = lock(&MEMORY);
-    if let Some(release) = memory.take() {
-        let _ = release.join();
+    if let Some(Release { thread, cancel }) = memory.take() {
+        drop(cancel);
+        let _ = thread.join();
     }
     memory
 }
@@ -73,8 +88,9 @@ pub fn set_low_memory(on: bool) {
     lean_vm::set_low_memory(on);
 }
 
-/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use until that aggregation
-/// ends. Call [`setup`] first to choose the thread count. Does nothing on Windows.
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+/// seconds after that aggregation ends. Call [`setup`] first to choose the thread count. Does
+/// nothing on Windows.
 ///
 /// # Errors
 ///
@@ -113,27 +129,35 @@ fn touch(bytes: usize) -> Result<(), Error> {
     Ok(())
 }
 
-/// Holds [`MEMORY`] during a proof, and starts the release when the proof ends, even on failure.
-struct Proving(MutexGuard<'static, Option<JoinHandle<()>>>);
+/// Holds [`MEMORY`] during an aggregation, and starts the release when it ends, even on failure.
+struct Proving(MutexGuard<'static, Option<Release>>);
 
 impl Drop for Proving {
     fn drop(&mut self) {
-        *self.0 = release_in_background();
+        *self.0 = release_later();
     }
 }
 
-/// Returns freed memory to the kernel on another thread, so that a proof returns without waiting.
+/// Returns freed memory to the kernel [`KEEP`] from now, on another thread, unless cancelled.
 #[cfg(unix)]
-fn release_in_background() -> Option<JoinHandle<()>> {
+fn release_later() -> Option<Release> {
+    let (cancel, cancelled) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
         .name("lean-pq-release".to_owned())
-        .spawn(allocator::release);
-    spawned.inspect_err(|_| allocator::release()).ok()
+        .spawn(move || {
+            if cancelled.recv_timeout(KEEP) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                allocator::release();
+            }
+        });
+    spawned
+        .map(|thread| Release { thread, cancel })
+        .inspect_err(|_| allocator::release())
+        .ok()
 }
 
 /// Windows keeps the system allocator.
 #[cfg(not(unix))]
-fn release_in_background() -> Option<JoinHandle<()>> {
+fn release_later() -> Option<Release> {
     None
 }
 

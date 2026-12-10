@@ -1,5 +1,6 @@
 use lean_pq_native::*;
 use std::ptr;
+use std::time::{Duration, Instant};
 
 const OK: i32 = 0;
 const ERROR: i32 = 1;
@@ -17,15 +18,28 @@ fn resident() -> Option<usize> {
     Some(kib << 10)
 }
 
-/// Checks that the last aggregation released the memory warmed before it.
-fn assert_released(warmed: Option<usize>) {
-    // Warming waits for the release.
-    assert_eq!(lpq_warm_memory(0), OK);
-    if let (Some(warmed), Some(after)) = (warmed, resident()) {
+/// Longer than memory stays after the last aggregation.
+const IDLE: Duration = Duration::from_secs(20);
+
+/// Checks that memory stays for a while after the last aggregation, then returns to the kernel.
+fn assert_kept_then_released(warmed: Option<usize>) {
+    let Some(warmed) = warmed else {
+        return;
+    };
+    // Well within the delay, and long after an immediate release would have ended.
+    std::thread::sleep(Duration::from_secs(1));
+    let kept = resident().unwrap();
+    assert!(
+        kept + WARM / 4 >= warmed,
+        "memory stays for the next aggregation: {warmed} -> {kept} bytes resident"
+    );
+    let idle = Instant::now();
+    while let Some(after) = resident().filter(|after| after + WARM / 2 > warmed) {
         assert!(
-            after + WARM / 2 <= warmed,
-            "an aggregation releases its memory: {warmed} -> {after} bytes resident"
+            idle.elapsed() < IDLE,
+            "an idle process releases its memory: {warmed} -> {after} bytes resident"
         );
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
 
@@ -218,6 +232,23 @@ fn native_abi_signs_verifies_and_aggregates() {
             );
             lpq_sphincs_secret_key_destroy(sphincs_key);
 
+            // Warming maps memory, which stays until the next aggregation.
+            let before = resident();
+            assert_eq!(lpq_warm_memory(WARM), OK);
+            let warmed = resident();
+            if let (Some(before), Some(warmed)) = (before, warmed) {
+                assert!(
+                    warmed >= before + WARM * 3 / 4,
+                    "warming maps its memory: {before} -> {warmed} bytes resident"
+                );
+                std::thread::sleep(IDLE);
+                let kept = resident().unwrap();
+                assert!(
+                    kept + WARM / 4 >= warmed,
+                    "warmed memory stays: {warmed} -> {kept} bytes resident"
+                );
+            }
+
             // Aggregate one record of each scheme.
             let xmss_record = [&xmss_pk[..], &message, &xmss_sig].concat();
             let sphincs_record = [&sphincs_pk[..], &message, &sphincs_sig].concat();
@@ -238,19 +269,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_aggregate_to_bytes(aggregate, &mut buffer), OK);
             let aggregate_bytes = take(buffer);
             lpq_aggregate_destroy(aggregate);
-
-            // Warming waits for the aggregation's release. The warmed memory stays until the next
-            // aggregation ends.
-            assert_eq!(lpq_warm_memory(0), OK);
-            let before = resident();
-            assert_eq!(lpq_warm_memory(WARM), OK);
-            let warmed = resident();
-            if let (Some(before), Some(warmed)) = (before, warmed) {
-                assert!(
-                    warmed >= before + WARM * 3 / 4,
-                    "warming keeps its memory: {before} -> {warmed} bytes resident"
-                );
-            }
+            assert_kept_then_released(warmed);
 
             // Decoding takes the claims the proof must prove, as 64-byte records.
             let xmss_claim = [&xmss_pk[..], &message].concat();
@@ -300,7 +319,6 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_aggregate_sphincs_claims(only, &mut buffer), OK);
             assert!(take(buffer).is_empty());
             lpq_aggregate_destroy(only);
-            assert_released(warmed);
 
             // A claim the inputs do not cover fails, and leaves no handle.
             let uncovered = [&xmss_pk[..], &other].concat();
