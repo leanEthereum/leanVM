@@ -1,4 +1,5 @@
-"""A function's Fiat-Shamir permutations as chains, read off its core IR (`scripts/coredata.py`).
+"""A function's Fiat-Shamir permutations as chains, read off its core IR (`scripts/coredata.py`, parsed by
+`bridge-cert/data.py`).
 
 `B1/Fs/PermChainKeccak.lean` states a body's `fs_perm` `KECCAK`s (flags `fsFlags`, immediate `0`, nine message
 cells, three written words) as chains of `PermSpec`s: each permutation's waiting scalars (pairs of a scalar's cell and
@@ -6,63 +7,71 @@ its tag cell, whose constant is the scalar's tag), its zero cells, its token, it
 its next token; a chain's permutations linked by their tokens, its first one continuing a token from outside (a
 parameter, a load, a callee's return). `chains` reads them, with the spine's constants their cells read (`need`).
 """
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge-cert"))
 import coredata  # noqa: E402
+import data as BD  # noqa: E402
 
 DATA = Path("LeanVM/Guest/Data")
-# `fsFlags`: a Fiat-Shamir permutation's flags as the core IR prints them
-FS = "w0 := true, w1 := true, more := true, cont := true"
-KECCAK = re.compile(r"\.keccak \[([^\]]*)\] \(\.n (\d+)\) \[([^\]]*)\] (\d+) \(\.ofBits \{([^}]*)\}\)")
-CONST = re.compile(r"\.const \(\.n (\d+)\) \(word (\d+) (\d+)\)")
-COPY = re.compile(r"\.copy \(\.n (\d+)\) \(\.n (\d+)\)")
-BLOCK = re.compile(r"^noncomputable def (\w+) : List Core\.Stmt := ([^\n]*)\n", re.M)
-SPINE_CONST = re.compile(r"^  \.atom \(\.const \(\.n (\d+)\) \(word (\d+) (\d+)\)\)", re.M)
-
-
-def nums(s):
-    return [int(x) for x in re.findall(r"\.n (\d+)", s)]
+# `fsFlags`: a Fiat-Shamir permutation's flags
+FS = BD.kf(w0=True, w1=True, more=True, cont=True)
 
 
 class Fn:
-    """Function `key`'s core IR: its text, its blocks (a block of statements a branch, a chunk or the body names) and
-    its constants and copies."""
+    """Function `key`'s core IR: its blocks (a block of statements a branch, a chunk or the body names), each one's
+    atoms, and its constants and copies."""
 
     def __init__(self, key):
         self.key = key
-        self.text = coredata.fn_text(DATA, key)
-        if not self.text:
+        text = coredata.fn_text(DATA, key)
+        if not text:
             sys.exit(f"keccak-exact: no core function {key}")
-        self.starts = {m.group(1): (m.start(), m.group(2)) for m in BLOCK.finditer(self.text)}
-        self.consts = {}
-        for m in CONST.finditer(self.text):
-            self.consts.setdefault(int(m.group(1)), []).append((int(m.group(2)), int(m.group(3))))
-        self.copies = {int(a): int(b) for a, b in COPY.findall(self.text)}
+        text = text[text.index("namespace core"):]
+        self.terms = BD.defs(text)
+        self.parsed = {}
+        # the blocks in their definitions' order
+        self.blocks = [m.group(1) for m in BD.DEF.finditer(text) if m.group(2) == "List Core.Stmt"]
+        self.consts, self.copies = {}, {}
+        for a in (a for b in self.blocks for a in self.atoms(b)):
+            if a[0] == "const":
+                self.consts.setdefault(a[1], []).append(a[2])
+            elif a[0] == "copy":
+                self.copies[a[1]] = a[2]
 
-    def block(self, name):
-        """Block `name`'s text, from its definition to the next one."""
-        i = self.starts[name][0]
-        j = min([s for s, _ in self.starts.values() if s > i] + [self.text.find("\nnoncomputable def core ", i)])
-        return self.text[i:j]
+    def env(self, name):
+        if name not in self.parsed:
+            self.parsed[name] = BD.parse(self.terms[name])
+        return self.parsed[name]
 
-    def spine(self):
-        """The body's top-level blocks in order: its chunks when it is `Core.flatR` of them, else the body."""
-        m = re.match(r"Core\.flatR \[([^\]]*)\]", self.starts["body"][1])
-        return [c.strip() for c in m.group(1).split(",")] if m else ["body"]
+    def atoms(self, name):
+        """Block `name`'s atoms in its text's order: those of the blocks written in it, not of the blocks it names (each
+        its own definition)."""
+        def block(e):
+            if e[0] == "id":
+                return []
+            if e[0] == "++":
+                return [a for x in e[1] for a in block(x)]
+            if e[0] == "app" and e[1] == ("id", "Core.flatR"):
+                return [a for x in e[2][0][1] for a in block(x)]
+            return [a for s in e[1] for a in stmt(s)]
+
+        def stmt(s):
+            h, a = BD.head(s)
+            if h == ".atom":
+                return [BD.core_atom(a[0], self.env)]
+            if h == ".ite":
+                return block(a[1]) + block(a[2])
+            if h == ".match_" and a[1][0] == "list":
+                return [x for arm in a[1][1] for x in block(arm)]
+            return []
+        return block(self.env(name))
 
     def top(self):
-        """The body's top-level statements, each the text from its first line (indented two spaces) on."""
-        out = []
-        for b in self.spine():
-            for line in self.block(b).split("\n")[1:]:
-                if re.match(r"  \S", line):
-                    out.append(line)
-                elif out and line.startswith("   "):
-                    out[-1] += "\n" + line
-        return out
+        """The body's top-level statements, as terms (its chunks' when it is `Core.flatR` of them)."""
+        return BD.as_list(self.env("body"), self.env)
 
     def tag(self, v, ext):
         """The tag a message cell holds: its constant `(hi, lo)`, a copy of a parameter of `ext`'s, or `None`."""
@@ -76,17 +85,19 @@ class Fn:
         return None
 
 
-def specs(fn, text, ext, other):
-    """The Fiat-Shamir permutations of `text`, in order; with `other`, a `KECCAK` with other flags is left out."""
+def specs(fn, atoms, ext, other):
+    """The Fiat-Shamir permutations among `atoms`, in order; with `other`, a `KECCAK` with other flags is left out."""
     out = []
-    for m in KECCAK.finditer(text):
-        msgs, tok, outs = nums(m.group(1)), int(m.group(2)), nums(m.group(3))
-        if m.group(5).strip() != FS:
+    for a in atoms:
+        if a[0] != "keccak":
+            continue
+        msgs, tok, outs, imm, f = a[1:]
+        if f != FS:
             if other:
                 continue
-            sys.exit(f"keccak-exact: {fn.key}: a KECCAK that is not a Fiat-Shamir permutation: {m.group(0)}")
-        if m.group(4) != "0" or len(msgs) != 9 or len(outs) != 3:
-            sys.exit(f"keccak-exact: {fn.key}: a Fiat-Shamir KECCAK of another shape: {m.group(0)}")
+            sys.exit(f"keccak-exact: {fn.key}: a KECCAK that is not a Fiat-Shamir permutation: {a}")
+        if imm != 0 or len(msgs) != 9 or len(outs) != 3:
+            sys.exit(f"keccak-exact: {fn.key}: a Fiat-Shamir KECCAK of another shape: {a}")
         cells = []
         while len(cells) < 4:
             t = fn.tag(msgs[2 * len(cells) + 1], ext)
@@ -96,7 +107,7 @@ def specs(fn, text, ext, other):
         zs = msgs[2 * len(cells):]
         for z in zs:
             if fn.tag(z, ext) != (0, 0):
-                sys.exit(f"keccak-exact: {fn.key}: message cell {z} after the scalars is not zero: {m.group(0)}")
+                sys.exit(f"keccak-exact: {fn.key}: message cell {z} after the scalars is not zero: {a}")
         out.append(dict(cells=cells, zs=zs, tok=tok, c=outs[0], d=outs[1], t=outs[2]))
     return out
 
@@ -125,17 +136,17 @@ def chains(fn, block=None, ext=None, other=False):
     """`fn`'s permutation chains, those of `block` alone when given, and the spine's constants their cells read
     (`None` for an arm's block, whose constants its caller's check takes from the spine): `(chains, need)`."""
     ext = ext or {}
-    ps = specs(fn, fn.block(block) if block else fn.text, ext, other)
+    ps = specs(fn, fn.atoms(block) if block else [a for b in fn.blocks for a in fn.atoms(b)], ext, other)
     cs = link(fn, ps)
     if block not in (None, "body"):
         return cs, None
     used = {b for p in ps for _, b, _ in p["cells"] if b in fn.consts} | {z for p in ps for z in p["zs"]}
     need = []
-    for b in fn.spine():
-        for m in SPINE_CONST.finditer(fn.block(b)):
-            v = int(m.group(1))
-            if v in used and v not in [n[0] for n in need]:
-                need.append((v, int(m.group(2)), int(m.group(3))))
+    for s in fn.top():
+        h, a = BD.head(s)
+        x = BD.core_atom(a[0], fn.env) if h == ".atom" else None
+        if x and x[0] == "const" and x[1] in used and x[1] not in [n[0] for n in need]:
+            need.append((x[1],) + x[2])
     if len(need) != len(used):
         missing = sorted(used - {n[0] for n in need})
         sys.exit(f"keccak-exact: {fn.key}: constants its permutations read that are not on its spine: {missing}")
@@ -146,9 +157,9 @@ def arm_ite(fn):
     """The body's one top-level branch whose arms are blocks: its index, condition and arms' block names."""
     hits = []
     for i, s in enumerate(fn.top()):
-        m = re.match(r"  \.ite \(\.n (\d+)\) (\w+) (\w+)(?: ::|,|\])?$", s)
-        if m:
-            hits.append((i, int(m.group(1)), m.group(2), m.group(3)))
+        h, a = BD.head(s)
+        if h == ".ite" and a[1][0] == "id" and a[2][0] == "id":
+            hits.append((i, BD.val(a[0]), a[1][1], a[2][1]))
     if len(hits) != 1:
         sys.exit(f"keccak-exact: {fn.key}: {len(hits)} top-level branches on blocks, not one")
     return hits[0]

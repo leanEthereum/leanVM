@@ -17,19 +17,14 @@ sys.path.append(os.path.join(HERE, '..'))
 import coreir  # noqa: E402
 import genfiles  # noqa: E402
 import packed  # noqa: E402
-from kinds import infer, stmts, svals  # noqa: E402
+import frame as FR  # noqa: E402
+from heapc import stmts, values  # noqa: E402
+from kinds import infer, hint_vals  # noqa: E402
+BD = coreir.BD
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'CoreMode', 'Pack', 'CodeKinds.lean'))
 # function `0`, `__jump_tables`, is checked apart (its `SET`s write `main`'s jump table): every offset passes
 BIG = 1 << 28
-
-
-def flags(txt):
-    f = dict(w0=False, w1=False, more=False, cont=False, chain=False, nodeL=False, nodeR=False, start=False,
-             dig=False, sw=None)
-    for m in re.finditer(r'(\w+) := (true|some (\d+))', txt):
-        f[m.group(1)] = True if m.group(2) == 'true' else int(m.group(3))
-    return f
 
 
 def ins_ok(op, a, t, ones, fs):
@@ -42,15 +37,10 @@ def ins_ok(op, a, t, ones, fs):
     if op in ('set', 'deref'):
         return not t(a[0])
     if op == 'keccak':
-        m, run, b8, tok, out = a[:6], a[6], a[7], a[8], a[9]
-        f = flags(' '.join(str(x) for x in a[11:]))
-        msgs = m + [run, run + 1, b8]
-        skips = {0: f['dig'], 3: f['start'] or f['nodeR'], 4: f['nodeL']}
-        sw = f['sw'] is not None
-        linked = f['cont'] or f['chain'] or f['nodeL'] or f['nodeR']
-        return (all(skips.get(c, False) or not t(msgs[c]) for c in range(9)) and
-                (not (sw or f['w0']) or not t(out)) and (not (sw or f['w1']) or not t(out + 1)) and
-                out + 2 < fs and (not linked or tok < fs))
+        run, b8, tok, out = a[6], a[7], a[8], a[9]
+        f = BD.keccak_flags(BD.parse(' '.join(map(str, a[11:]))))
+        return (not any(map(t, FR.keccakMsgs(*a[:6], run, b8, f) + FR.keccakWrites(out, f))) and
+                out + 2 < fs and (not f.linked or tok < fs))
     raise ValueError(op)
 
 
@@ -71,7 +61,7 @@ def tables(D, blocks, bund, ids):
             for m in re.finditer(r'\(%s, \(\.k %s %s\)\)' % (num, num, num), st.group(1)):
                 if m.group(2) == '1' and m.group(3) == '0':
                     ones.add(int(m.group(1)))
-        vals = {v for s in stmts(body) for v in svals(s)} | set(params)
+        vals = values(params, body, hint_vals)
         tmps = set()
         for s in stmts(body):
             if s[0] == 'a' and s[1][0] == 'rangeCheck': tmps |= {s[1][3], s[1][4]}
@@ -129,7 +119,6 @@ end LeanVM.Guest.CoreMode
 
 def main():
     D = coreir.load()
-    BD = coreir.BD
     ids = {k: BD.fn_id(name) for name, k in D['stable'].items()}
     tabs, errs = tables(D, BD.bundle_blocks(), BD.bundles(), ids)
     for e in errs[:200]:

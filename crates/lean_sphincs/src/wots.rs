@@ -1,4 +1,4 @@
-//! The one-time signature: `v` hash chains of `2^w - 1` steps, and the
+//! The one-time signature: `v` hash chains of `w - 1` steps, and the
 //! target-sum code that replaces the Winternitz checksum (WOTS+C), hashed as
 //! FIPS 205's WOTS+ is (§5).
 //!
@@ -82,10 +82,11 @@ pub fn encoding(pk_seed: &PkSeed, key: &OtsKey, message: &Digest, counter: u32) 
     keccak256::hash(&encoding_input(pk_seed, key, message, counter))
 }
 
-/// The `v` digits of the first `n` bytes, codeword or not: digit `4 b + k` is `(byte_b >> (6 - 2 k)) & 3`.
+/// The `v` digits of the first `n` bytes, codeword or not, most significant first: digit `2 b + k` is
+/// `(byte_b >> (4 - 4 k)) & 15`.
 pub fn digits(encoding: &keccak256::Hash) -> [u8; V] {
-    const _: () = assert!(W == 2 && 4 * N == V);
-    core::array::from_fn(|i| (encoding[i / 4] >> (6 - 2 * (i % 4))) & 3)
+    const _: () = assert!(W == 4 && 2 * N == V);
+    core::array::from_fn(|i| (encoding[i / 2] >> (4 - 4 * (i % 2))) & 15)
 }
 
 /// The digits, if they sum to `T`.
@@ -102,7 +103,7 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let pk_seed = &sk.pk_seed;
     let mut input = encoding_input(pk_seed, key, message, 0);
-    let (c, x) = (0..MAX_ENCODING_ATTEMPTS).find_map(|c| {
+    let (c, x) = (0..MAX_ATTEMPTS).find_map(|c| {
         let c = c as u32;
         input[PREFIX_LEN + N..].copy_from_slice(&c.to_be_bytes());
         codeword(&keccak256::hash(&input)).map(|x| (c, x))
@@ -131,11 +132,27 @@ pub(crate) fn chain_ends(pk_seed: &PkSeed, key: &OtsKey, x: &[u8; V], values: &[
     })
 }
 
-/// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
-/// tree spends its hashes on.
+/// `wots_pkGen` of the keys at `leaves` of `key`'s tree, what building a tree spends its hashes on. Each key's calls
+/// are the specification's, in its order: its secrets, its chains one after the other, its public key. The keys'
+/// chains are walked in lockstep, the same step of every chain at once, and their public keys hashed together: calls
+/// of different keys or chains do not depend on each other.
 #[cfg(feature = "std")]
-pub(crate) fn wots_public_leaf(sk: &ExpandedKey, key: &OtsKey) -> Digest {
-    wots_pk(&sk.pk_seed, key, &wots_open(sk, key, &[CHAIN_LEN as u8 - 1; V]))
+pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, leaves: core::ops::Range<u32>) -> Vec<Digest> {
+    let keys: Vec<OtsKey> = leaves.map(|leaf| OtsKey { leaf, ..*key }).collect();
+    let mut values: Vec<Digest> = keys.iter().flat_map(|key| wots_secrets(sk, key)).collect();
+    for j in 0..CHAIN_LEN - 1 {
+        let steps = values.iter().enumerate().map(|(k, value)| {
+            let key = &keys[k / V];
+            (key.adrs(ADRS_CHAIN, (k % V) as u32, j as u32), value.as_slice())
+        });
+        values = th_many(&sk.pk_seed, N, steps);
+    }
+    let ends = keys.iter().zip(values.as_flattened().chunks(V * N));
+    th_many(
+        &sk.pk_seed,
+        V * N,
+        ends.map(|(key, ends)| (key.adrs(ADRS_WOTS_PK, 0, 0), ends)),
+    )
 }
 
 /// The value of each chain at its digit's position.

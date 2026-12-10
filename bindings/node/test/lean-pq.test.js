@@ -31,7 +31,7 @@ test('signs and verifies with both schemes', async () => {
 
   const sphincsKey = await lpq.SphincsSecretKey.fromSeed(seed(2))
   const sphincsSignature = await sphincsKey.sign(message)
-  assert.equal(sphincsSignature.length, 9930)
+  assert.equal(sphincsSignature.length, 5646)
   lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSignature)
   assert.throws(() => lpq.sphincsVerify(sphincsKey.publicKey, other, sphincsSignature), /leanSPHINCS/)
 })

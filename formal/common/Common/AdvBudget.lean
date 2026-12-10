@@ -363,17 +363,6 @@ section Weight
 
 variable {ι ι' : Type} {spec : OracleSpec.{0, 0} ι} {spec' : OracleSpec.{0, 0} ι'} {α : Type}
 
-/-- **A weight's bound scales.** -/
-theorem QueryCostAtMost.mul_weight {oa : OracleComp spec α} {w : ι → ℕ} {a : ℕ} (k : ℕ)
-    (h : QueryCostAtMost oa w a) : QueryCostAtMost oa (fun t ↦ k * w t) (k * a) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x => trivial
-  | query_bind t k' ih =>
-    rw [isWeightBound_query_bind_iff] at h ⊢
-    refine ⟨Nat.mul_le_mul_left k h.1, fun u ↦ ?_⟩
-    rw [← Nat.mul_sub]
-    exact ih u (h.2 u)
-
 /-- **Weight bounds through a writer simulation.** -/
 theorem isWeightBound_run_simulateQ_writer {L : Type} [EmptyCollection L] [Append L]
     [LawfulAppend L] (impl : QueryImpl spec (WriterT L (OracleComp spec'))) (w : ι → ℕ)

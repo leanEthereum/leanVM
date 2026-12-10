@@ -7,7 +7,7 @@
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
  * Public keys and messages are 36 bytes. Secret keys in both schemes are their 32-byte seed.
- * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 9930 bytes.
+ * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 5646 bytes.
  *
  * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 36 bytes and
  * proofs 1188: the slot's 36-byte secret, then its leaf's 32 36-byte siblings.
@@ -36,8 +36,8 @@ int32_t lpq_setup(size_t threads);
 /* Nonzero on: lower peak memory, slower proving. Off by default. */
 void lpq_set_low_memory(int32_t on);
 /*
- * Prepares bytes of memory so that the next aggregation runs faster. The memory stays in use until that aggregation
- * ends. Call lpq_setup first to choose the thread count. Does nothing on Windows.
+ * Prepares bytes of memory so that the next aggregation runs faster. The memory stays until 12 seconds after that
+ * aggregation ends. Call lpq_setup first to choose the thread count. Does nothing on Windows.
  */
 int32_t lpq_warm_memory(size_t bytes);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
@@ -92,7 +92,7 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
 
 /*
  * Raw signatures are concatenated fixed-width records of public key (36) | message (36) |
- * signature: 1966-byte records for leanXMSS and 10002-byte records for leanSPHINCS. Children are
+ * signature: 1966-byte records for leanXMSS and 5718-byte records for leanSPHINCS. Children are
  * at most 16 aggregates; the call neither consumes nor retains them.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);

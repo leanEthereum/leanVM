@@ -59,9 +59,9 @@ MODULES = {
     "Layer": ("LeanVM.Guest.B1.VerifySub", "KeccakGkr/LayerKeccak", [], [
         family("plainFam", r"keccak_plain_rounds__L\d+", lambda k: "plain" + k[len("keccak_plain_rounds__L"):]),
         # `keccak_layer__L1` takes its caller's waiting scalar, whose tag cell, its parameter `2`, holds
-        # `DS_OBSERVE` (`1`)
+        # `DS_OBSERVE`
         family("layerFam", r"keccak_layer__L\d+", lambda k: "layer" + k[len("keccak_layer__L"):],
-               ext={"keccak_layer__L1": {2: 1}}),
+               ext={"keccak_layer__L1": {2: coredata.const("DS_OBSERVE")}}),
         family("layerLoop0Fam", r"keccak_layer__L\d+_loop0",
                lambda k: "layer" + k[len("keccak_layer__L"):-len("_loop0")] + "Loop0"),
         family("layerLoop1Fam", r"keccak_layer__L\d+_loop1",

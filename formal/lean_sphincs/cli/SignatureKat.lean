@@ -61,7 +61,7 @@ open _root_.Sphincs
 
 def verify (publicKey : _root_.Sphincs.PublicKey) (message : Message)
     (signature : _root_.Sphincs.Signature) : Bool :=
-  (Verification.verify (m := StateM Unit) keccak publicKey message signature).run' ()
+  (_root_.Sphincs.verify (m := StateM Unit) keccak publicKey message signature).run' ()
 
 end Sphincs
 
@@ -91,8 +91,8 @@ end Xmss
 /-! ## The cases -/
 
 /-- leanSPHINCS's known answer (`known_answer`, `tests/lean_sphincs/scheme.rs`): the public key
-and the signature of `SK.seed[i] = 37 i + 11` and the message `m[i] = 7 i + 3`, `sign` on the
-expanded key, and its verification. -/
+and the signature of the secret key `S[i] = 37 i + 11` and the message
+`m[i] = 7 i + 3`, and its verification. -/
 def knownAnswer (path : System.FilePath) : IO Bool := do
   let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
   -- the constants from the file's length, so that the compiler does not evaluate the known answer
@@ -101,16 +101,9 @@ def knownAnswer (path : System.FilePath) : IO Bool := do
   let secretKey : _root_.Sphincs.SecretKey := ⟨Vector.ofFn fun i => UInt8.ofNat (a * i.val + 11)⟩
   let message : Message := ⟨Vector.ofFn fun i => UInt8.ofNat (b * i.val + 3)⟩
   let (publicKey, signature) := (do
-      let key ← _root_.Sphincs.KeyGenerationAndSigning.expandKey (m := StateM Unit) keccak
-        secretKey
-      let (publicKey, _) ←
-        _root_.Sphincs.KeyGenerationAndSigning.keygenInternal (m := StateM Unit) keccak key
-      let signature ←
-        _root_.Sphincs.KeyGenerationAndSigning.signWithExpandedKey (m := StateM Unit) keccak key
-          message
+      let (publicKey, _) ← _root_.Sphincs.keygen (m := StateM Unit) keccak secretKey
+      let signature ← _root_.Sphincs.sign (m := StateM Unit) keccak secretKey message
       return (publicKey, signature) : StateM Unit _).run' ()
-  let publicKey := publicKey.toPublicKey
-  let signature := signature.map _root_.Sphincs.SignatureFields.toSignature
   let publicKeyOk := hexOf publicKey.bytes.toList == "0x" ++ lines[0]!
   let signatureOk :=
     (signature.map fun s => hexOf s.bytes.toList) == some ("0x" ++ lines[1]!)

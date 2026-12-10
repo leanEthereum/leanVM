@@ -6,8 +6,8 @@ public import Statement.LeanSphincs
 /-!
 # leanSPHINCS in the SUF-CMA game in VCVio
 
-leanSPHINCS in `Common.SufCma`'s game, its secret key uniform in VCVio (`sampleSecretKeyVcv`), and
-its end statement over it (`LeanSphincsStronglyUnforgeableVcv`).
+leanSPHINCS in `Common.SufCma`'s game, its secret key uniform in VCVio
+(`sampleSecretKeyVcv`), and its end statement over it (`LeanSphincsStronglyUnforgeableVcv`).
 -/
 
 @[expose] public section
@@ -17,7 +17,7 @@ open scoped ENNReal
 
 namespace Sphincs
 
-open HashSig
+open HashSig (Message)
 
 /-- A uniform secret key, in VCVio. -/
 noncomputable def sampleSecretKeyVcv : ProbComp SecretKey :=
@@ -31,16 +31,15 @@ open Common Common.SufCma
 noncomputable def sufCmaSchemeVcv :
     Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleSecretKeyVcv
-  generateKeys secretKey :=
-    (·, secretKey) <$> KeyGenerationAndSigning.keygen queryPermutation secretKey
-  sign sk message := KeyGenerationAndSigning.sign queryPermutation sk message
-  verify pk forgery := Verification.verify queryPermutation pk forgery.message forgery.signature
+  generateKeys secretKey := (fun keys ↦ (keys.1, secretKey)) <$> keygen queryPermutation secretKey
+  sign secretKey message := sign queryPermutation secretKey message
+  verify pk forgery := verify queryPermutation pk forgery.message forgery.signature
   winningCondition log forgery :=
     decide (¬SignerReturnedForgery id log forgery.message forgery.signature)
 
 end RandomPermutationModel
 
-/-- `LeanSphincsStronglyUnforgeable` in VCVio: its game and the bound `(q + 2^19) / 2^143` in
+/-- `LeanSphincsStronglyUnforgeable` in VCVio: its game and the bound `(q + 815) / 2^143` in
 `ℝ≥0∞`. -/
 abbrev LeanSphincsStronglyUnforgeableVcv : Prop :=
   Common.SufCma.StronglyUnforgeable RandomPermutationModel.sufCmaSchemeVcv signatureLimit

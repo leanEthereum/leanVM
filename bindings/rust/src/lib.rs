@@ -4,7 +4,7 @@
     doc = "leanXMSS and leanSPHINCS signatures and the consensus VRF tree."
 )]
 
-// Each aggregation releases its memory. Windows keeps the system allocator.
+// Idle memory returns to the kernel (`aggregate::KEEP`). Windows keeps the system allocator.
 #[cfg(all(unix, feature = "aggregation"))]
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;

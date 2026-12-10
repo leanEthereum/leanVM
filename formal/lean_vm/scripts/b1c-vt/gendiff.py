@@ -4,6 +4,8 @@ import os, sys, re, ast
 # LeanVM/Guest/Data/Consts.lean, and the kernel's check that pull = push + difference, term by term.
 # Library: `DT[t]` (table t's difference terms per pull block), `blocks(sd, t)`.
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from coredata import const  # noqa: E402
 SRC = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')
 VT_LEAN = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'B1', 'Tables', 'Vt')
 
@@ -19,7 +21,7 @@ USED = ('BLOCK_TABLE', 'BLOCK_SIDE', 'BLOCK_COORD_OFF', 'BLOCK_COORD_COUNT', 'CO
         'COORD_TERM_COUNT', 'COORD_DIFF_OFF', 'COORD_DIFF_COUNT', 'TERM_TYPE', 'TERM_CONST',
         'TERM_COL_A', 'TERM_COL_B')
 A = load_arrays()
-NT = int(re.search(r'^def const_N_TABLES : Nat := (\d+)$', open(SRC).read(), re.M).group(1))
+NT = const('N_TABLES')
 
 def term(tj):
     ty, c, a, b = (A[k][tj] for k in ('TERM_TYPE', 'TERM_CONST', 'TERM_COL_A', 'TERM_COL_B'))

@@ -35,7 +35,7 @@ class LeanPqTest {
             assertThrows(IllegalArgumentException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 0, 1L << 32));
 
             byte[] sphincsSignature = sphincs.sign(message);
-            assertEquals(9930, sphincsSignature.length);
+            assertEquals(5646, sphincsSignature.length);
             assertTrue(LeanPq.sphincsVerify(sphincs.publicKey(), message, sphincsSignature));
             assertFalse(LeanPq.sphincsVerify(sphincs.publicKey(), other, sphincsSignature));
         }

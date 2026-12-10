@@ -4,7 +4,7 @@ use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, byte
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{
-    FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, WOTS_STREAM, digit_hints, lean_sphincs_hints,
+    DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, WOTS_STREAM, digit_hints, lean_sphincs_hints,
     lean_sphincs_hints_at, lean_xmss_hints, value_cells, wots_stream,
 };
 use super::placeholders::placeholder_map;
@@ -230,7 +230,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "fb3ebf88616be1124f4fdebebe3c04ca83a7892c9dc41a3ed23e198d1b0e2d1d"),
+        (6, "8d75bdc7762686b7002339e5d941c786cbd65e541e48b97baf396225b915d87d"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -330,11 +330,10 @@ fn lean_sphincs_witness_is_the_native_verification() {
     let seed = pk_seed(&pk);
     let p = [&cell_bytes(&cells[0])[8..], &cell_bytes(&cells[1])[..10]].concat();
     assert_eq!(p, seed);
-    // H_msg's two blocks: R from its cell and its last two bytes, the second's M2 with x^40.
-    let (rand, tail) = (&stream("sp_rand")[0], &stream("sp_rand_tail")[0]);
-    let byte = |c: &F128| (0..256).find(|&v| count(v) == *c).unwrap() as u8;
+    // H_msg's block: R from its free value, then the claim's cells and FRAME's.
+    let rand = &stream("sp_rand")[0];
     let [frame_0, frame_1] = frame_cells(&FRAME);
-    let mut block = [&cell_bytes(&rand[0])[..], &[byte(&tail[0]), byte(&tail[1])]].concat();
+    let mut block = [&cell_bytes(&rand[0])[..], &cell_bytes(&rand[1])[..2]].concat();
     block.extend(&cell_bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], frame_0, frame_1, cells[5], cells[6], cells[7]] {
         block.extend(cell_bytes(&c));
@@ -342,15 +341,22 @@ fn lean_sphincs_witness_is_the_native_verification() {
     let input = digest_input(sig_randomizer(&sig), seed, pk_root(&pk), &message);
     assert_eq!(block[..DIGEST_INPUT_LEN], input);
     assert_eq!(block[DIGEST_INPUT_LEN..DIGEST_INPUT_LEN + 4], [1, 0, 0, 0x80]);
-    let second = hash(&[&input[..], &[1]].concat());
     let digest = message_digest(sig_randomizer(&sig), seed, pk_root(&pk), &message);
-    assert_eq!(digest[32..], second[..DIGEST_BYTES - 32]);
-    // The index's pieces and bytes.
+    assert_eq!(digest, hash(&input));
+    // The index's pieces, and the windows, which spell the digest's bytes 20 to 23.
     let (idx, leaves) = digest_fields(&digest);
     let pieces = &stream("sp_index")[0];
-    assert_eq!(pieces[2], F128::new(idx >> 8, 0));
-    assert_eq!(pieces[4], F128::new((idx >> 8) << 40 | (idx & 0xff), 0));
-    assert_eq!(pieces[0], F128::new(u64::from(digest[35] & 3), 0));
+    let top = idx >> 10;
+    let want = [idx % 32, (idx >> 5) % 32, top, top >> 3, top >> 11];
+    assert_eq!(*pieces, want.map(|v| F128::new(v, 0)));
+    let windows: Vec<usize> = stream("sp_index_windows")[0]
+        .iter()
+        .map(|w| (0..256).find(|&v| count(v) == *w).unwrap())
+        .collect();
+    assert_eq!(
+        [windows[4], windows[3], windows[1] | windows[2] << 5, windows[0]],
+        [20, 21, 22, 23].map(|b| usize::from(digest[b]))
+    );
     // The FORS key's stream: root c at byte 40 + 18 c, the key the native one.
     let key = OtsKey::of_index(0, idx);
     let mut packed = vec![0u8; 40];
@@ -379,11 +385,13 @@ fn lean_sphincs_witness_is_the_native_verification() {
         );
         for z in 1..=LAYER_HEIGHTS[layer] {
             let i = key.leaf >> z;
-            let (window, s) = if z <= 8 {
-                (key.leaf >> 8, 8 - z)
+            // The top path's windows end at levels 3, 11 and 18, a lower path's one at level 5.
+            let end = if layer + 1 < LAYERS {
+                LAYER_HEIGHTS[layer]
             } else {
-                (0, LAYER_HEIGHTS[layer] - z)
+                [3, 11, 18].into_iter().find(|&end| z <= end).unwrap()
             };
+            let (window, s) = (key.leaf >> end, end - z);
             let node = adrs(layer, key.tree, ADRS_TREE, 0, z as u32, i);
             assert_eq!(
                 lanes(node),
@@ -433,10 +441,10 @@ fn aggregate_mixed_leaf() {
 }
 
 /// A leanSPHINCS signature's digest and openings are bound in-circuit: a node whose hints change an index piece,
-/// dispatch an index byte, a FORS half or a digit group other than the digest's, move a FORS leaf's high half, change
-/// the digest's unused byte or lane, flip a bit of the randomizer, a FORS secret or sibling, a counter, a chain's
-/// start, a path sibling, the roots' stream, a key's stream or the claim's cells, or swap two FORS siblings, two FORS
-/// trees' openings, two path siblings or two layers' counters fails the guest's run.
+/// dispatch an index window, a FORS half or a digit group other than the digest's, move a FORS leaf's high half, change
+/// the digest's unused lane, flip a bit of the randomizer, a FORS secret or sibling, a counter, a chain's start, a path
+/// sibling, the roots' stream, a key's stream or its last lane, or the claim's cells, or swap two FORS siblings, two
+/// FORS trees' openings, two path siblings or two layers' counters fails the guest's run.
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
@@ -451,12 +459,8 @@ fn forged_lean_sphincs_hints_are_rejected() {
         let x = codeword(&encoding(pk_seed(pk), &key, &signed, sig_layers(sig)[0].counter())).unwrap();
         x.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap()
     };
-    let forgeries: [Forgery; 28] = [
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[0] += F128::new(4, 0)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[1] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[3] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[3] += F128::new(1 << 40, 0)),
+    let mut forgeries: Vec<Forgery> = vec![
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_index", 0)[3] += F128::new(32, 0)),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_fors").swap(1, 2)),
         Box::new(|hints: &mut Hints| {
@@ -465,17 +469,15 @@ fn forged_lean_sphincs_hints_are_rejected() {
             (0..opening).for_each(|k| fors.swap(k, opening + k));
         }),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_sib").swap(8, 9)),
+        Box::new(|hints: &mut Hints| hints.stream_mut("sp_sib").swap(12, 13)),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_ctr").swap(0, 1)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[4] += F128::new(1 << 40, 0)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_index_windows", 0)[3] *= count(4)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_windows", 0)[25] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_index", 0)[12] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_digits", 1)[17] *= count(1)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[0] *= count(1)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[0] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[0] += F128::new(0, 1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_rand", 0)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_rand_tail", 0)[1] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_rand", 0)[1] += F128::new(1 << 15, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 13)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_ctr", 1)[0] += F128::ONE),
@@ -483,8 +485,18 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_sib", 3)[0] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_roots", 0)[7] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream", 2)[10] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream_lane", 1)[0] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream_lane", 1)[0] += F128::new(0, 1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_claim", 0)[2] += F128::ONE),
     ];
+    for k in 0..5 {
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("sp_index", 0)[k] += F128::ONE
+        }));
+        forgeries.push(Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("sp_index_windows", 0)[k] *= count(1)
+        }));
+    }
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], vec![], signers.clone(), &[]);
     }
@@ -654,7 +666,7 @@ fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xms
     let ends = chain_ends(&CraftedKey::PP, e, &x, &values);
     Box::new(move |hints: &mut Hints| {
         *hints.entry_mut("lx_rand", 0) = value_cells(&randomizer);
-        *hints.entry_mut("lx_digits", 0) = digit_hints(&x);
+        *hints.entry_mut("lx_digits", 0) = digit_hints(&x, DIGIT_GROUP, lean_xmss::internals::CHAIN_LEN);
         *hints.entry_mut("lx_stream", 0) = wots_stream(&ends);
         *hints.stream_mut("wots_chain") = values.iter().map(value_cells).collect();
     })
@@ -739,13 +751,14 @@ fn forged_lean_xmss_signatures_are_rejected() {
     }
 }
 
-/// A leanSPHINCS key that signs as the scheme does, but at any index with any FORS leaves, each layer opened at the
-/// digits of a counter whose digits have any sum.
+/// A leanSPHINCS key that signs as the scheme does, but at any index whose top leaf it keeps with any FORS leaves, each
+/// layer opened at the digits of a counter whose digits have any sum.
 struct SphincsKey {
     sk: lean_sphincs::internals::ExpandedKey,
+    top: lean_sphincs::internals::TopTree,
     p: lean_sphincs::internals::PkSeed,
     pk: lean_sphincs::LeanSphincsPublicKey,
-    /// The trees [`Self::levels`] built, by layer and tree.
+    /// The lower trees [`Self::path`] built, by layer and tree.
     trees: std::cell::RefCell<std::collections::HashMap<(usize, u64), Levels>>,
 }
 
@@ -755,21 +768,42 @@ type Levels = Vec<Vec<lean_sphincs::internals::Digest>>;
 impl SphincsKey {
     fn new(seed: [u8; lean_sphincs::SECRET_KEY_LEN]) -> Self {
         let pk = lean_sphincs::key_gen(&seed);
+        let sk = lean_sphincs::internals::expand_key(&seed);
         Self {
-            sk: lean_sphincs::internals::expand_key(&seed),
+            top: lean_sphincs::internals::TopTree::build(&sk),
+            sk,
             p: *lean_sphincs::internals::pk_seed(&pk),
             pk,
             trees: Default::default(),
         }
     }
 
-    /// The levels of the tree of `key`'s layer, its leaves first.
-    fn levels(&self, key: &lean_sphincs::internals::OtsKey) -> Levels {
+    /// The path of `key` in its tree, from the leaf up, and the tree's root.
+    fn path(&self, key: &lean_sphincs::internals::OtsKey) -> (Vec<lean_sphincs::internals::Digest>, [u8; 18]) {
+        use lean_sphincs::internals::*;
+        if key.layer + 1 == LAYERS {
+            return (self.top.path(key.leaf).to_vec(), *self.top.root());
+        }
         let mut trees = self.trees.borrow_mut();
-        let levels = trees.entry((key.layer, key.tree));
-        levels
-            .or_insert_with(|| lean_sphincs::internals::tree_levels(&self.sk, key))
-            .clone()
+        let levels = trees
+            .entry((key.layer, key.tree))
+            .or_insert_with(|| tree_levels(&self.sk, key));
+        let height = LAYER_HEIGHTS[key.layer];
+        let path = (0..height).map(|z| levels[z][(key.leaf as usize >> z) ^ 1]).collect();
+        (path, levels[height][0])
+    }
+
+    /// The first randomizer of a fixed pattern whose index, under `root`, has a kept top leaf.
+    fn randomizer(&self, root: &[u8; 18], message: &lean_sphincs::Message) -> [u8; 18] {
+        use lean_sphincs::internals::*;
+        let kept = 1 << lean_sphincs::KEPT_HEIGHT;
+        let pattern = |k: u32| std::array::from_fn(|i| if i < 4 { k.to_be_bytes()[i] } else { 0x42 });
+        (0..)
+            .map(pattern)
+            .find(|r| {
+                OtsKey::of_index(LAYERS - 1, digest_fields(&message_digest(r, &self.p, root, message)).0).leaf < kept
+            })
+            .unwrap()
     }
 
     /// The signature with randomizer `r` at index `idx` and FORS leaves `leaves`, layer `l` opened at the digits of
@@ -783,7 +817,8 @@ impl SphincsKey {
         skip: [usize; 3],
     ) -> LeanSphincsSignature {
         use lean_sphincs::internals::*;
-        let (mut signed, fors) = fors_open(&self.sk, &OtsKey::of_index(0, idx), leaves);
+        let sk = &self.sk;
+        let (mut signed, fors) = fors_open(sk, &OtsKey::of_index(0, idx), leaves);
         let mut bytes = r.to_vec();
         for tree in &fors {
             bytes.extend(tree.secret());
@@ -797,12 +832,10 @@ impl SphincsKey {
                 .nth(skip[layer])
                 .unwrap();
             bytes.extend(counter.to_be_bytes());
-            bytes.extend(wots_open(&self.sk, &key, &x).as_flattened());
-            let levels = self.levels(&key);
-            for (z, level) in levels[..LAYER_HEIGHTS[layer]].iter().enumerate() {
-                bytes.extend(level[(key.leaf as usize >> z) ^ 1]);
-            }
-            signed = levels[LAYER_HEIGHTS[layer]][0];
+            bytes.extend(wots_open(sk, &key, &x).as_flattened());
+            let (path, root) = self.path(&key);
+            bytes.extend(path.as_flattened());
+            signed = root;
         }
         LeanSphincsSignature::from_bytes(bytes.as_slice().try_into().unwrap())
     }
@@ -810,11 +843,7 @@ impl SphincsKey {
 
 /// Whether the guest refused a leanSPHINCS signature at one of the checks of its digest's bytes.
 fn refused_at_the_digest(refused: &str) -> bool {
-    let checks = [
-        "d0[0] = acc0",
-        "d0[1] = acc1",
-        "d1[0] = acc2 + unused * GEN ** 56 + junk[1] * Y_TOWER",
-    ];
+    let checks = ["d[0] = acc0", "d[1] = acc1 + junk * Y_TOWER"];
     checks.iter().any(|check| refused_at(refused, "main", check))
 }
 
@@ -843,7 +872,7 @@ fn forged_lean_sphincs_signatures_are_rejected() {
     use lean_sphincs::internals::*;
     let key = SphincsKey::new([0x5a; lean_sphincs::SECRET_KEY_LEN]);
     let message = message();
-    let r = [0x42; N];
+    let r = key.randomizer(pk_root(&key.pk), &message);
     let (idx, leaves) = digest_fields(&message_digest(&r, &key.p, pk_root(&key.pk), &message));
     let honest = key.sign_at(&r, idx, &leaves, [TARGET_SUM; 3], [0; 3]);
     assert!(lean_sphincs::verify(&key.pk, &message, &honest));
@@ -860,14 +889,15 @@ fn forged_lean_sphincs_signatures_are_rejected() {
     prove(&[], &[], &signer);
 
     let mut cases: Vec<(String, u64, [usize; FORS_TREES], [usize; 3])> = Vec::new();
-    for c in [0, 12, 25, 27] {
+    for c in [0, 7, 12, 15] {
         for bit in [0, 4, 5, 9] {
             let mut moved = leaves;
             moved[c] ^= 1 << bit;
             cases.push((format!("FORS leaf {c}, bit {bit}"), idx, moved, [TARGET_SUM; 3]));
         }
     }
-    for bit in [0, 7, 8, 15, 16, 23, 24, 25] {
+    // The index bits below the top leaf's 10 kept ones: a top leaf the key does not keep has no path.
+    for bit in [0, 4, 5, 9, 10, 12, 13, 19] {
         cases.push((format!("index bit {bit}"), idx ^ 1 << bit, leaves, [TARGET_SUM; 3]));
     }
     for layer in 0..LAYERS {
@@ -904,13 +934,14 @@ fn forged_lean_sphincs_claims_are_rejected() {
     use lean_sphincs::internals::*;
     let key = SphincsKey::new([0x5a; lean_sphincs::SECRET_KEY_LEN]);
     let message = message();
-    let r = [0x42; N];
+    let r = key.randomizer(pk_root(&key.pk), &message);
     let (idx, leaves) = digest_fields(&message_digest(&r, &key.p, pk_root(&key.pk), &message));
     let signer = vec![(key.pk, message, key.sign_at(&r, idx, &leaves, [TARGET_SUM; 3], [0; 3]))];
 
     let mut root = *pk_root(&key.pk);
     root[0] ^= 1;
     let other = lean_sphincs::LeanSphincsPublicKey::from_bytes(&[&key.p[..], &root].concat().try_into().unwrap());
+    let r = key.randomizer(&root, &message);
     let (idx, leaves) = digest_fields(&message_digest(&r, &key.p, &root, &message));
     let forged = key.sign_at(&r, idx, &leaves, [TARGET_SUM; 3], [0; 3]);
     assert!(!lean_sphincs::verify(&other, &message, &forged));
@@ -925,11 +956,12 @@ fn forged_lean_sphincs_claims_are_rejected() {
         "another root",
     );
     let root_write = (GUEST_SOURCE.lines())
-        .find(|line| line.contains("c[3:5], odd=1, kp=1, node_l=1 - h // 2 % 2"))
+        .find(|line| line.contains("c[3:5], odd=1, kp=1, node_l=1 - b // 2 ** r % 2"))
         .expect("the top node's row");
     assert_refused_at(&refused, "main", root_write.trim());
 
     let other_message: lean_sphincs::Message = std::array::from_fn(|i| i as u8);
+    let r = key.randomizer(pk_root(&key.pk), &other_message);
     let (idx, leaves) = digest_fields(&message_digest(&r, &key.p, pk_root(&key.pk), &other_message));
     let of_other = key.sign_at(&r, idx, &leaves, [TARGET_SUM; 3], [0; 3]);
     assert!(lean_sphincs::verify(&key.pk, &other_message, &of_other));

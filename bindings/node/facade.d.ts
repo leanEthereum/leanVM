@@ -24,9 +24,9 @@ export declare function setup(threads?: number): Promise<void>
 export declare function setLowMemory(on: boolean): void
 
 /**
- * Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
- * until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
- * Windows.
+ * Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+ * seconds after that aggregation ends. Call `setup` first to choose the thread count. Does nothing
+ * on Windows.
  */
 export declare function warmMemory(bytes: number): Promise<void>
 
@@ -78,7 +78,11 @@ export declare class XmssSecretKey {
 /** Throws if `signature` is not a valid leanXMSS signature of `message` under `publicKey`. */
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
-/** A stateless leanSPHINCS secret key. It signs at most `2^30` messages, deterministically. */
+/**
+ * A stateless leanSPHINCS secret key. It signs at most 340,000 messages, deterministically. Building
+ * a key, and each signature, hashes the first `2^10` one-time keys of the top tree, about 565
+ * thousand Keccak permutations.
+ */
 export declare class SphincsSecretKey {
   private constructor()
   static generate(): Promise<SphincsSecretKey>
@@ -87,7 +91,7 @@ export declare class SphincsSecretKey {
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
   get publicKey(): Buffer
-  /** Resolves to a 9930-byte signature. */
+  /** Resolves to a 5646-byte signature. */
   sign(message: Buffer): Promise<Buffer>
 }
 

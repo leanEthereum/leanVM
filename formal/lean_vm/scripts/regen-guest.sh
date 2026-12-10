@@ -48,9 +48,6 @@ trap 'rm -rf "$tmp"' EXIT
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
 # The count generators' parse of the core IR, shared (`scripts/count/core.py`).
 export COUNT_CORE_CACHE=$tmp/count-core
-# guest-export reads this checkout's guest (`scripts/guest-export/build.rs`), also in a copy of a built tree, whose
-# build script would otherwise not rerun and read the tree it was built in
-export LEANVM_DIR=${LEANVM_DIR:-$(cd ../.. && pwd -P)}
 # `--keep-going`: the generators list here what they left out (`scripts/genfiles.py`'s `keep_going`)
 if [ -n "$keep_going" ]; then export REGEN_KEEP_GOING=$tmp/kept-going; : > "$REGEN_KEEP_GOING"; fi
 # What `--keep-going` left out, printed; the run fails if anything was.
@@ -359,19 +356,26 @@ part_decoder() {
     --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
 }
 
-# Each scheme's owners are read by its own script: under `--keep-going` one scheme's failure is listed and the
-# other's tables are still written.
+# Each scheme's owners, printed by its own script once its links are built: `scheme|script|targets`. Under
+# `--keep-going` one scheme's failure is listed and the other's tables are still written.
+owner_schemes=("leanXMSS|decoder-owners.lean|LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.B1.Sig.XmssInfer LeanVM.Guest.Fast.Xmss"
+  "leanSPHINCS|decoder-owners-sphincs.lean|LeanVM.Guest.B1.Sig.SphincsLinks LeanVM.Guest.B1.Sig.SpLayerLinks LeanVM.Guest.Fast.Sphincs")
 decoder_owners() {
-  local ok=1
+  local s scheme script targets ok=1
   : > "$1/owners.txt"
-  { lakebuild LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.B1.Sig.XmssInfer LeanVM.Guest.Fast.Xmss &&
-      leanrun scripts/decoder-owners.lean >> "$1/owners.txt"; } || {
-    ok=0; [ -z "$keep_going" ] || echo "decoder: leanXMSS's owner tables failed" >> "$REGEN_KEEP_GOING"; }
-  { lakebuild LeanVM.Guest.B1.Sig.SphincsLinks LeanVM.Guest.B1.Sig.SpLayerLinks LeanVM.Guest.Fast.Sphincs &&
-      leanrun scripts/decoder-owners-sphincs.lean >> "$1/owners.txt"; } || {
-    ok=0; [ -z "$keep_going" ] || echo "decoder: leanSPHINCS's owner tables failed" >> "$REGEN_KEEP_GOING"; }
-  [ "$ok" = 1 ] || [ -n "$keep_going" ] || return 1
+  for s in "${owner_schemes[@]}"; do
+    IFS='|' read -r scheme script targets <<< "$s"
+    decoder_part "$scheme's owner tables" owner_lines "$1/owners.txt" "$script" $targets || ok=0
+  done
+  [ "$ok" = 1 ] || return 1
   python3 -I scripts/decoder-owners --owners "$1/owners.txt" ${check[@]+"${check[@]}"}
+}
+
+# One scheme's owner lines, appended to $1: its script $2, after its links $3... are built.
+owner_lines() {
+  local out=$1 script=$2
+  shift 2
+  lakebuild "$@" && leanrun "scripts/$script" >> "$out"
 }
 
 decoder_inputs() {

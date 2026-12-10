@@ -22,9 +22,6 @@ import frame as FR  # noqa: E402
 import frame_data as FD  # noqa: E402
 import frame_run as RUN  # noqa: E402
 
-# the fixpoint's bound: each round only grows the sets
-ROUNDS = 30
-
 
 class IW(FR.Walk):
     """The walk, recording where a cell's word comes from: `why[c]` (frame cell) and `whyq[(q, o)]` (the cell `o`
@@ -136,7 +133,8 @@ def _infer(names, R, seed=None):
     D = FD.load()
     inf = Inf()
     for n, s in (seed or {}).items(): inf.ot[n] |= s
-    for _ in range(ROUNDS):
+    # to a fixpoint: each round only grows the sets
+    while True:
         before = inf.size()
         for n in names:
             w = walk_of(D, n, R[n], inf, {}, lambda *a: True, cls=IW, inf=inf, name=n)
@@ -151,17 +149,18 @@ def _infer(names, R, seed=None):
             'st': {n: sorted(s) for n, s in inf.st.items() if s}}
 
 
-def infer(names, R):
-    """The tokens of the functions `names` (on the route `R`, by name), computed once while what they read is the same
-    (`memo.py`): `{'tin': {entry: offsets}, 'tout': {entry: offsets}, 'ot': {name: offsets}}`. The token reads include
-    those whose `load` the word certificates witness by a heap entry holding a token (`infer.token_reads`), to a
+def infer():
+    """The tokens of the functions on the core route (`infer.route_names`), computed once while what they read is the
+    same (`memo.py`): `{'tin': {entry: offsets}, 'tout': {entry: offsets}, 'ot': {name: offsets}}`. The token reads
+    include those whose `load` the word certificates witness by a heap entry holding a token (`infer.token_reads`), to a
     fixpoint."""
     import memo
-    return memo.cached('tokens', lambda: _close(names, R))
+    return memo.cached('tokens', _close)
 
 
-def _close(names, R):
+def _close():
     import infer as I
+    names, R = I.route_names()
     seed = collections.defaultdict(set)
     while True:
         T = _infer(names, R, seed)
@@ -183,15 +182,8 @@ def of(T):
 
 
 if __name__ == '__main__':
-    import route
-    import compiled as MG
-    R = route.route_sub()
     D = FD.load()
-    names = []
-    for n, f in D['fns'].items():
-        rt = R.get(n) or R.get(f['ns'])
-        if rt: R[n] = rt; names.append(n)
-    T = infer(sorted(names), R)
+    T = infer()
     byentry = {D['fns'][n]['entry']: n for n in D['fns']}
     for pc, s in sorted(T['tin'].items(), key=lambda p: int(p[0])): print('tin', byentry.get(int(pc)), s)
     for pc, s in sorted(T['tout'].items(), key=lambda p: int(p[0])): print('tout', byentry.get(int(pc)), s)

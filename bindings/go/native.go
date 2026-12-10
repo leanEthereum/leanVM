@@ -48,7 +48,7 @@ const (
 type XmssSignature [1894]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
-type SphincsSignature [9930]byte
+type SphincsSignature [5646]byte
 
 // VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 32 36-byte siblings,
 // bottom-up.
@@ -80,8 +80,9 @@ type XmssSecretKey struct {
 	state *owned[*C.lpq_xmss_secret_key]
 }
 
-// SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge. Call Close when
-// finished.
+// SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge: it signs at most
+// 340,000 messages. Building a key, and each signature, hashes the first 2^10 one-time keys of the
+// top tree, about 565 thousand Keccak permutations. Call Close when finished.
 type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }
@@ -154,9 +155,9 @@ func SetLowMemory(on bool) {
 	C.lpq_set_low_memory(v)
 }
 
-// WarmMemory prepares bytes of memory so that the next aggregation runs faster. The memory stays in
-// use until that aggregation ends. Call Setup first to choose the thread count. It does nothing on
-// Windows.
+// WarmMemory prepares bytes of memory so that the next aggregation runs faster. The memory stays
+// until 12 seconds after that aggregation ends. Call Setup first to choose the thread count. It
+// does nothing on Windows.
 func WarmMemory(bytes int) error {
 	if bytes < 0 {
 		return errors.New("leanpq: bytes must not be negative")

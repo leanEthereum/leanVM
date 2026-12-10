@@ -63,22 +63,21 @@ pub fn fors_pk(pk_seed: &PkSeed, key: &OtsKey, roots: &[Digest; FORS_TREES]) -> 
     th_digests(pk_seed, &key.adrs(ADRS_FORS_ROOTS, 0, 0), roots)
 }
 
-/// `fors_sign` and the public key it opens, each tree being built once: the key
-/// of the instance under `key`, and its opening at `leaves`.
+/// `fors_sign` and the public key it opens, each tree being built once: the key of the instance under `key`, and its
+/// opening at `leaves`. Each tree in turn: its secrets, its leaves, its levels; then the FORS key.
 #[cfg(feature = "std")]
 pub fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TREES]) -> (Digest, ForsOpening) {
     let pk_seed = &sk.pk_seed;
     let trees: Vec<_> = (0..FORS_TREES)
         .map(|c| {
             let secrets = fors_secrets(sk, key, c);
-            let leaf_hashes = secrets
-                .iter()
-                .enumerate()
-                .map(|(i, secret)| fors_leaf(pk_seed, key, c, i as u32, secret))
-                .collect();
-            let levels = merkle_levels(leaf_hashes, FORS_HEIGHT, |z, i, pair| {
-                fors_node(pk_seed, key, c, z, i as u32, pair)
-            });
+            let at = secrets.iter().enumerate();
+            let leaf_hashes = th_many(
+                pk_seed,
+                N,
+                at.map(|(i, secret)| (fors_adrs(key, c, 0, i as u32), &secret[..])),
+            );
+            let levels = merkle_levels(pk_seed, leaf_hashes, FORS_HEIGHT, |z, i| fors_adrs(key, c, z, i));
             let s = leaves[c];
             let opening = ForsTreeOpening {
                 secret: secrets[s],

@@ -40,7 +40,7 @@ sphincs_verify_checked:
 	b.ne	.LBB1_12
 	cbz	x5, .LBB1_14
 	cbz	x4, .LBB1_15
-	mov	w8, #9930
+	mov	w8, #5646
 	cmp	x5, x8
 	b.ne	.LBB1_14
 	stp	x29, x30, [sp, #-16]!

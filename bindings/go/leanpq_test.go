@@ -12,11 +12,11 @@ import (
 )
 
 func TestEncodingLengths(t *testing.T) {
-	if got := len(SphincsSignature{}); got != 9930 {
-		t.Fatalf("leanSPHINCS signature length = %d, want 9930", got)
+	if got := len(SphincsSignature{}); got != 5646 {
+		t.Fatalf("leanSPHINCS signature length = %d, want 5646", got)
 	}
-	if sphincsRecordLen != 10002 {
-		t.Fatalf("leanSPHINCS record length = %d, want 10002", sphincsRecordLen)
+	if sphincsRecordLen != 5718 {
+		t.Fatalf("leanSPHINCS record length = %d, want 5718", sphincsRecordLen)
 	}
 	if got := len(XmssSignature{}); got != 1894 {
 		t.Fatalf("leanXMSS signature length = %d, want 1894", got)

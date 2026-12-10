@@ -1,14 +1,12 @@
 # Library: the guest's constants (`Data/Consts.lean`: `const(name)`, `arr(name)`), `verify_tables`' parameters by name
 # (`P`, from `Data/Source.lean`), the table count `NT`, and, from its body (vt_ir.txt or $VT_IR), the values of
 # `kappa_base` (`KB[i]`: `kb[0] = 1`, then `dims_g`'s words).
-import ast, os, re
+import ast, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from coredata import const  # noqa: E402,F401
 DATA = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data')
 _CONSTS = open(os.path.join(DATA, 'Consts.lean')).read()
-
-
-def const(name):
-    return int(re.search(rf'^def const_{name} : Nat := (\d+)$', _CONSTS, re.M).group(1))
 
 
 def arr(name):

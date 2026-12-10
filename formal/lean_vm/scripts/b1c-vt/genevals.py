@@ -1,11 +1,12 @@
-# usage: python3 -I genevals.py  — rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' table evaluations,
+# usage: python3 -I genevals.py: rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' table evaluations,
 # the guest's `N_COL_EVALS`: `fs_next` at the cursor, copied into `col_evals`; the permutations between them) from
 # vt_ir.txt (dump.py).
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, VT_LEAN
-from vtanchor import CUR, EQP, _const
-N_EV = _const('N_COL_EVALS')  # the evaluations read: the tables' columns but KECCAK's `idx`
+from vtanchor import CUR, EQP
+from vtconst import const
+N_EV = const('N_COL_EVALS')  # the evaluations read: the tables' columns but KECCAK's `idx`
 N_PERM = (N_EV - 1) // 4  # a permutation before each fourth evaluation but the first
 def main():
     ev = []; perm = []; last = []

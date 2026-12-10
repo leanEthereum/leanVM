@@ -1746,30 +1746,44 @@ def stmts(ss):
                 yield from stmts(a)
 
 
-def values(params, body):
-    out = set(params)
-    for s in stmts(body):
-        k = s[0]
-        if k == 'a':
-            a = s[1]
-            n = {'const': 1, 'add': 3, 'mul': 3, 'copy': 2, 'load': 2, 'assertEq': 2, 'assertNe': 3, 'rangeCheck': 5,
-                 'assertInK': 2, 'touch': 2, 'frameAddr': 1}.get(a[0], 0)
-            out.update(a[1:1 + n])
-            if a[0] == 'keccak':
-                out.update(a[1]); out.add(a[2]); out.update(a[3])
-            elif a[0] == 'frameAddr':
-                out.update(a[2])
-        elif k in ('ite', 'match'):
-            out.add(s[1])
-        elif k == 'call':
-            out.update(s[2]); out.update(s[3])
-        elif k == 'callIf':
-            out.add(s[1]); out.update(s[3])
-        elif k == 'dispatch':
-            out.add(s[1]); out.update(s[3]); out.update(s[4])
-        elif k == 'ret':
-            out.update(s[1])
-    return out
+# the leading value operands of each atom but `keccak`, `frameAddr` and `hint`
+_ATOM_VALS = {'const': 1, 'add': 3, 'mul': 3, 'copy': 2, 'load': 2, 'assertEq': 2, 'assertNe': 3, 'rangeCheck': 5,
+              'assertInK': 2, 'touch': 2}
+
+
+def atom_vals(a, hint_vals=None):
+    """Every value atom `a` names (`atomUses ++ atomTmps`), a hint's by `hint_vals` (none without it)."""
+    k = a[0]
+    if k == 'keccak':
+        return list(a[1]) + [a[2]] + list(a[3])
+    if k == 'frameAddr':
+        return [a[1]] + list(a[2])
+    if k == 'hint':
+        return hint_vals(a[1]) if hint_vals else []
+    return list(a[1:1 + _ATOM_VALS[k]])
+
+
+def stmt_vals(s, hint_vals=None):
+    """The values a statement names outside its nested blocks (`atom_vals`)."""
+    k = s[0]
+    if k == 'a':
+        return atom_vals(s[1], hint_vals)
+    if k in ('ite', 'match'):
+        return [s[1]]
+    if k == 'call':
+        return list(s[2]) + list(s[3])
+    if k == 'callIf':
+        return [s[1]] + list(s[3])
+    if k == 'dispatch':
+        return [s[1]] + list(s[3]) + list(s[4])
+    if k == 'ret':
+        return list(s[1])
+    return []
+
+
+def values(params, body, hint_vals=None):
+    """The parameters and every value the body names (`stmt_vals`)."""
+    return set(params) | {v for s in stmts(body) for v in stmt_vals(s, hint_vals)}
 
 
 def noret(s):

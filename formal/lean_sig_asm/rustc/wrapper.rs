@@ -9,7 +9,7 @@
 
 const PUB_KEY_SIZE: usize = 36;
 const MESSAGE_LEN: usize = 36;
-const SIG_SIZE: usize = 9930;
+const SIG_SIZE: usize = 5646;
 
 /// Return codes for `sphincs_verify_checked`.
 pub const WRAPPER_OK: i32 = 0;
@@ -47,12 +47,12 @@ pub unsafe extern "C" fn sphincs_verify_bool(
 
 /// Verified C-ABI validation and dispatch bridge over `sphincs_verify` (`lpq_sphincs_verify`).
 ///
-/// Checks `pk_len == 32`, `msg_len == 32`, `sig_len == 7740` and non-null pointers in the exact
+/// Checks `pk_len == 36`, `msg_len == 36`, `sig_len == 5646` and non-null pointers in the exact
 /// order expected by `lpq_sphincs_verify` before calling `sphincs_verify`. Rejects invalid inputs
 /// with codes `2..=7` without dereferencing any input pointer.
 ///
 /// # Safety
-/// When `pk_len == 32`, `msg_len == 32`, `sig_len == 7740`, and all three pointers are non-null,
+/// When `pk_len == 36`, `msg_len == 36`, `sig_len == 5646`, and all three pointers are non-null,
 /// `pk`, `msg`, and `sig` must satisfy `sphincs_verify`'s buffer preconditions and the caller must
 /// provide at least `30,176` bytes of stack below the entry stack pointer on x86-64 (`30,032` bytes
 /// on AArch64, 16-byte aligned; `16 + sphincsStackSize`). Otherwise the input pointers are never

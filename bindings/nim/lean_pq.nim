@@ -2,7 +2,9 @@
 ##
 ## - **leanXMSS** is stateful: a key signs at `2^32` leaf indices, and must never sign two
 ##   different messages at the same leaf index.
-## - **leanSPHINCS** is stateless: a key signs at most `2^30` messages; signing is deterministic.
+## - **leanSPHINCS** is stateless: a key signs at most 340,000 messages, and signing is
+##   deterministic. Building a key, and each signature, hashes the first `2^10` one-time keys of
+##   the top tree, about 565 thousand Keccak permutations.
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Fallible calls
@@ -28,7 +30,7 @@ const
   XmssSecretKeyLen* = 32
   XmssSignatureLen* = 1894
   SphincsSecretKeyLen* = 32
-  SphincsSignatureLen* = 9930
+  SphincsSignatureLen* = 5646
   VrfRootLen* = 36
   VrfProofLen* = 1188
     ## The slot's 36-byte secret, then its leaf's 32 36-byte siblings.
@@ -89,7 +91,7 @@ type
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
   doAssert sizeof(XmssSignedMessage) == 1966
-  doAssert sizeof(SphincsSignedMessage) == 10002
+  doAssert sizeof(SphincsSignedMessage) == 5718
   doAssert sizeof(LeanPqClaim) == 72
 
 # The `var` parameter is the hook signature both `--mm:refc` and `--mm:orc` accept.
@@ -451,9 +453,9 @@ proc leanPqSetLowMemory*(on: bool) =
   lpqSetLowMemory(int32(on))
 
 proc leanPqWarmMemory*(bytes: int): Result[void, string] =
-  ## Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
-  ## until that aggregation ends. Call `leanPqSetup` first to choose the thread count. Does nothing
-  ## on Windows.
+  ## Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+  ## seconds after that aggregation ends. Call `leanPqSetup` first to choose the thread count. Does
+  ## nothing on Windows.
   if bytes < 0:
     return err("bytes must not be negative")
   check(lpqWarmMemory(csize_t(bytes)))
