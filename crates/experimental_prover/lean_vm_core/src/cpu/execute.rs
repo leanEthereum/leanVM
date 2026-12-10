@@ -187,9 +187,13 @@ pub enum Fault {
     KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes, the longest a stack can commit: every step is a row
-/// of at least `MIN_COMMITTED_COLUMNS` committed columns.
-pub(super) const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
+pub(super) const MAX_STEPS: usize = {
+    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
+    if commit < counts { commit } else { counts }
+};
 // A row touches at most a `KECCAK` row's cells, so every access count fits the `u32` exponent.
 const _: () = assert!(crate::keccak::ROW_CELLS * MAX_STEPS < u32::MAX as usize);
 
@@ -1395,63 +1399,34 @@ pub(super) fn walk<M: Machine>(
             Op::Keccak { .. } => {
                 use crate::keccak::ROW_CELLS;
                 use isa::{RATE_CELLS, STATE_CELLS};
+                use verifier::layout::KECCAK_READ_CELLS;
                 let k = crate::tables::KeccakOp::of(&op);
                 let fl = k.flags;
-                let bad = |cell| fail(Fault::KeccakInput { cell });
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A cell not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                // The message cells, then the capacity cells, then the split cell's low part.
-                let mut input = [F128::ZERO; STATE_CELLS];
-                let mut cells = [0u32; STATE_CELLS];
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut input = [F128::ZERO; KECCAK_READ_CELLS];
+                let mut cells = [0u32; KECCAK_READ_CELLS];
                 for (c, input) in input.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
                     cells[c] = at(at(fp, offset)?, step)?;
                     (*input, r[c]) = m.read(cells[c]);
                 }
-                let lo_cell = at(fp, k.lo())?;
-                let (lo, count) = m.read(lo_cell);
-                r[STATE_CELLS] = count;
                 // The read limb with no lane.
                 let fill = if fl.in_odd {
                     input[0].c0
                 } else {
                     input[RATE_CELLS - 1].c1
                 };
-                // The immediate is added to the address cell's high limb.
-                input[2].c1 ^= fl.imm;
                 let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
-                // The address cell holds its lanes byte-reversed.
-                if fl.be {
-                    lanes[3] = input[2].c0.swap_bytes();
-                    lanes[4] = input[2].c1.swap_bytes();
-                }
-                // Under a split at byte `p` the low limb of odd cell `cell`, which starts at byte `16 cell - 8`, has its
-                // bytes below `p` in the low part, and zeros there.
-                let split = fl.split.map(|p| {
-                    let &(p, cell, _) = (verifier::layout::KECCAK_SPLITS.iter())
-                        .find(|&&(q, _, _)| q == usize::from(p))
-                        .expect("a valid split point");
-                    (cell, p + 8 - 16 * cell)
-                });
-                match split {
-                    Some((cell, bytes)) => {
-                        let mask = (1u64 << (8 * bytes)) - 1;
-                        if input[cell].c0 & mask != 0 {
-                            return Err(bad(cells[cell]));
-                        }
-                        if lo.c0 & !mask != 0 || lo.c1 != 0 {
-                            return Err(bad(lo_cell));
-                        }
-                        lanes[2 * cell - 1] |= lo.c0;
-                    }
-                    None if lo != F128::ZERO => return Err(bad(lo_cell)),
-                    None => {}
-                }
+                let slots = std::array::from_fn(|s| input[STATE_CELLS + s]);
+                crate::keccak::take_values(fl.val, &mut lanes, slots)
+                    .map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
                 // The written cells' counts follow the reads'.
-                let writes = STATE_CELLS + 1;
+                let writes = KECCAK_READ_CELLS;
                 let base = at(fp, k.out())?;
                 let mut placed = [0u64; 2];
                 if let Some(o) = fl.place {

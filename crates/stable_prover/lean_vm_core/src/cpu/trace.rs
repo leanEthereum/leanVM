@@ -42,7 +42,7 @@ pub(crate) struct Jrow {
 }
 
 /// `KECCAK` row: the per-cell memory access counts, in the order the table flushes them: the nine message cells, the
-/// four capacity cells, the low part, then the thirteen written cells, zero for one the row does not write. Its input
+/// four capacity cells, the value slots' four, then the thirteen written cells, zero for one the row does not write. Its input
 /// lanes are the trace's `keccak_inputs`, the output lanes their permutation.
 #[derive(Clone, Copy)]
 pub(crate) struct Krow {

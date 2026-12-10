@@ -27,8 +27,8 @@ pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 pub const SLOTS: usize = MIN_SHAPE.slots();
 /// The fewest steps the reduction is sized for, one of its blocks.
 pub const MIN_STEPS: usize = MIN_SHAPE.n();
-/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the low part read, thirteen written
-/// or, past what it writes, cancelled.
+/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the value slots' four read, then
+/// thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 const fn shape(n_steps: usize) -> Shape {
@@ -57,6 +57,38 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
         s
     }
     if odd { read::<true>(cell) } else { read::<false>(cell) }
+}
+
+/// Under `val` the lanes the message cells gave, `lanes`, take input bytes 40 to 76 from the value slots' four cells
+/// `slots`: slot `x0` (cells 0, 1) bytes 40 to 58, slot `x1` (cells 2, 3) bytes 58 to 76, each at its bytes 0 to 18.
+/// The message cells must hold zero there and each slot zero at its bytes 18 to 32; without `val` the slots must be
+/// zero. `Err(k)` names the read, a message cell or `isa::STATE_CELLS + k` for slot cell `k`, holding bits its form
+/// pins otherwise.
+pub(crate) fn take_values(val: bool, lanes: &mut [u64; STATE_LANES], slots: [F128; 4]) -> Result<(), usize> {
+    let slot = isa::STATE_CELLS;
+    if !val {
+        return match slots.iter().position(|&s| s != F128::ZERO) {
+            Some(k) => Err(slot + k),
+            None => Ok(()),
+        };
+    }
+    // Lanes 5 to 8 and lane 9's low half, in even cells 2 to 4.
+    let value_bytes = |l: usize| if l == 9 { u64::from(u32::MAX) } else { u64::MAX };
+    if let Some(l) = (5..10).find(|&l| lanes[l] & value_bytes(l) != 0) {
+        return Err(l / 2);
+    }
+    let [s0, s1, s2, s3] = slots;
+    for (k, s) in [(1, s1), (3, s3)] {
+        if s.c0 >> 16 != 0 || s.c1 != 0 {
+            return Err(slot + k);
+        }
+    }
+    lanes[5] = s0.c0;
+    lanes[6] = s0.c1;
+    lanes[7] = s1.c0 | s2.c0 << 16;
+    lanes[8] = s2.c0 >> 48 | s2.c1 << 16;
+    lanes[9] |= s2.c1 >> 48 | s3.c0 << 16;
+    Ok(())
 }
 
 /// The `KECCAK` table's claims at its point `tau` on the output words and the input words as the reduction's claims

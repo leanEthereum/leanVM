@@ -18,7 +18,7 @@ use verifier::E;
 #[allow(dead_code)]
 #[path = "../../crates/verifier/tests/support/keccak_model.rs"]
 mod keccak_model;
-use keccak_model::{Flags, Rng, cell_lanes, lo_cell, message_limb, writes};
+use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
 /// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
 /// forged signature.
@@ -215,30 +215,24 @@ struct Case {
     cells: [(u64, u64); 9],
     /// The capacity cells.
     cap: [(u64, u64); 4],
-    /// The low part.
-    lo: (u64, u64),
+    /// The value slots' four cells.
+    slots: [(u64, u64); 4],
     /// The cells from `out` after the row, `None` for one it does not write.
     out: [Option<(u64, u64)>; 13],
 }
 
-/// A random row of `fl`, with a random immediate under `be`, from the row model. A placed write's cells hold random
-/// bytes around the value.
+/// A random row of `fl` from the row model. A placed write's cells hold random bytes around the value.
 fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
-    let imm = rng.next() >> verifier::layout::KECCAK_IMM_SHIFT;
-    let fl = KeccakFlags {
-        imm: if fl.be { imm } else { 0 },
-        ..fl
-    };
     let model = Flags::of(fl.word().expect("a valid flag word"));
     let a: [u64; 25] = std::array::from_fn(|_| rng.next());
     let fill = rng.next();
     let cells = std::array::from_fn(|c| {
-        let limb = |lane, high| message_limb(model, &a, c, lane, high, fill);
+        let limb = |lane| message_limb(model, &a, lane, fill);
         let (lo, hi) = cell_lanes(fl.in_odd, c);
-        (limb(lo, false), limb(hi, true))
+        (limb(lo), limb(hi))
     });
     let cap = std::array::from_fn(|k| (a[17 + 2 * k], a[18 + 2 * k]));
-    let [lo, hi] = lo_cell(model, &a);
+    let slots = slot_cells(model, &a).map(|[lo, hi]| (lo, hi));
     let mut h = a;
     keccak256::keccak_f(&mut h);
     let prior = std::array::from_fn(|_| rng.next());
@@ -250,7 +244,7 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
         flags: fl,
         cells,
         cap,
-        lo: (lo, hi),
+        slots,
         out,
     }
 }
@@ -266,10 +260,8 @@ fn valid_flags() -> Vec<KeccakFlags> {
                 out_odd: f.out_odd,
                 out_two: f.out_two,
                 out_all: f.out_all,
-                be: f.be,
+                val: f.val,
                 place: f.place.map(|o| o as u8),
-                split: f.split.map(|p| p as u8),
-                imm: f.imm,
             };
             assert_eq!(flags.word(), Some(word), "{f:?}");
             flags
@@ -277,15 +269,15 @@ fn valid_flags() -> Vec<KeccakFlags> {
         .collect()
 }
 
-/// A program running `cases`, case `i`'s cells from `64 + 32 i`: its nine message cells, four capacity cells, low
-/// part and thirteen output cells.
+/// A program running `cases`, case `i`'s cells from `64 + 32 i`: its nine message cells, four capacity cells, the
+/// value slots' four cells and thirteen output cells.
 fn model_program(cases: &[Case]) -> Program {
     let mut prog = Vec::new();
     let base = |i: usize| 64 + 32 * i as u32;
     let set = |o: u32, (lo, hi): (u64, u64)| Op::Set { o, k: E::new(lo, hi) };
     for (i, c) in cases.iter().enumerate() {
         let b = base(i);
-        let read = c.cells.iter().chain(&c.cap).chain([&c.lo]).map(|&v| Some(v));
+        let read = c.cells.iter().chain(&c.cap).chain(&c.slots).map(|&v| Some(v));
         let cells = read.chain(c.out.iter().copied()).enumerate();
         prog.extend(cells.filter_map(|(k, v)| Some(set(b + k as u32, v?))));
     }
@@ -293,11 +285,11 @@ fn model_program(cases: &[Case]) -> Program {
         let b = base(i);
         prog.push(Op::Keccak {
             m: std::array::from_fn(|k| b + k as u32),
-            run: b + 6,
+            tail: b + 4,
             b8: b + 8,
             cap: b + 9,
-            out: b + 14,
-            lo: b + 13,
+            out: b + 17,
+            x: [b + 13, b + 15],
             flags: c.flags,
         });
     }
@@ -309,41 +301,40 @@ fn model_program(cases: &[Case]) -> Program {
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
     let flags = valid_flags();
-    assert_eq!(flags.len(), 98, "the valid flag words");
+    assert_eq!(flags.len(), 42, "the valid flag words");
     let mut rng = Rng(0x1234_5678_9abc_def1);
     let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
 }
 
-/// A row whose cells break its split, or whose low part is not zero with no split, is refused by both provers alike:
-/// a split cell with a byte below the split point set, a low part with a byte from the split point on or a high limb
-/// set. A flag word no verifier accepts, `be` on an even row, is no program.
+/// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
+/// with a value byte set (lane 5, lane 9's low half) or a slot with a byte from 18 on set, without `val` a slot set. A
+/// flag word no verifier accepts, `val` on an odd row, is no program.
 #[test]
-fn keccak_rows_breaking_a_split_are_refused_identically() {
-    /// The regular cell's low limb, or the low part's limb.
+fn keccak_rows_breaking_a_read_are_refused_identically() {
+    /// A message cell's limb, or a slot cell's.
     enum At {
-        Cell(usize),
-        Lo(bool),
+        Cell(usize, bool),
+        Slot(usize, bool),
     }
     let flags = valid_flags();
-    let split = |p: u8| *flags.iter().find(|f| f.split == Some(p)).unwrap();
-    let none = *flags.iter().find(|f| f.split.is_none()).unwrap();
+    let val = *flags.iter().find(|f| f.val).unwrap();
+    let none = *flags.iter().find(|f| !f.val).unwrap();
     let forgeries = [
-        (split(58), At::Cell(4), 0),
-        (split(58), At::Lo(false), 16),
-        (split(58), At::Lo(true), 0),
-        (split(76), At::Cell(5), 24),
-        (split(76), At::Lo(false), 32),
-        (none, At::Lo(false), 0),
-        (none, At::Lo(true), 63),
+        (val, At::Cell(2, true), 0),
+        (val, At::Cell(4, true), 31),
+        (val, At::Slot(1, false), 16),
+        (val, At::Slot(3, true), 63),
+        (none, At::Slot(0, false), 0),
+        (none, At::Slot(3, true), 63),
     ];
     let mut rng = Rng(0x0f0f_1234_5678_9abc);
     for (f, at, bit) in forgeries {
         let mut row = case(&mut rng, f);
+        let limb = |(lo, hi): &mut (u64, u64), high: bool| if high { *hi ^= 1 << bit } else { *lo ^= 1 << bit };
         match at {
-            At::Cell(c) => row.cells[c].0 ^= 1 << bit,
-            At::Lo(false) => row.lo.0 ^= 1 << bit,
-            At::Lo(true) => row.lo.1 ^= 1 << bit,
+            At::Cell(c, high) => limb(&mut row.cells[c], high),
+            At::Slot(k, high) => limb(&mut row.slots[k], high),
         }
         let public_input = [E::new(3, 0), E::new(5, 0)];
         let refused = prove_identically(&model_program(&[row]), public_input, &[], 1, &format!("{f:?}"));
@@ -355,19 +346,20 @@ fn keccak_rows_breaking_a_split_are_refused_identically() {
             refused.map(drop)
         );
     }
-    let be_even = KeccakFlags {
-        be: true,
+    let val_odd = KeccakFlags {
+        in_odd: true,
+        val: true,
         ..Default::default()
     };
-    assert_eq!(be_even.word(), None);
+    assert_eq!(val_odd.word(), None);
     let keccak = Op::Keccak {
-        m: [3, 4, 5, 6, 7, 8],
-        run: 9,
+        m: [3, 4, 5, 6],
+        tail: 7,
         b8: 11,
         cap: 12,
         out: 20,
-        lo: 16,
-        flags: be_even,
+        x: [16, 18],
+        flags: val_odd,
     };
     assert!(program(vec![keccak], [], 32).is_err());
 }
@@ -414,9 +406,9 @@ fn interleaved_keccak_chains_prove_identically() {
         // Block `j` of chain `k`: its nine message cells, the nine it reads, then the thirteen it writes.
         let block = |k: usize, j: usize| 64 + 160 * k as u32 + 32 * j as u32;
         let (read, written) = (9, 18);
-        // Four zero cells, a fresh hash's capacity, then the zero low part.
+        // Four zero cells, a fresh hash's capacity, then two more, the zero value slots.
         let zero = 8;
-        let mut prog: Vec<Op> = (zero..zero + 5).map(|o| Op::Set { o, k: E::ZERO }).collect();
+        let mut prog: Vec<Op> = (zero..zero + 6).map(|o| Op::Set { o, k: E::ZERO }).collect();
         for (k, chain) in chains.iter().enumerate() {
             let mut state = [0u64; 25];
             for (j, (odd, message)) in chain.iter().enumerate() {
@@ -466,12 +458,12 @@ fn interleaved_keccak_chains_prove_identically() {
                 }
             };
             prog.push(Op::Keccak {
-                m: [m, m + 1, m + 2, m + 3, m + 4, m + 5],
-                run: m + 6,
+                m: [m, m + 1, m + 2, m + 3],
+                tail: m + 4,
                 b8: m + 8,
                 cap,
                 out: b + written,
-                lo: zero + 4,
+                x: [zero + 2, zero + 4],
                 flags: KeccakFlags {
                     in_odd: chains[k][j].0,
                     out_all: !last,

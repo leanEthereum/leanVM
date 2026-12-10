@@ -270,34 +270,31 @@ def keccak_row(
     out,
     *,
     cap=None,
-    lo=None,
+    x0=None,
+    x1=None,
     odd: int = 0,
     out_odd: int = 0,
     out_two: int = 0,
     out_all: int = 0,
-    be: int = 0,
+    val: int = 0,
     place: Optional[int] = None,
-    split: Optional[int] = None,
-    imm: Optional[int] = None,
 ) -> None:
     """One `KECCAK` with every operand named and no padding added: `cells` the
-    nine message cells (a list; a literal 0 the shared zero cell, the 7th and
-    8th read as a run), `cap` the four capacity cells (a run, zero by default),
-    `lo` one cell (zero by default). The flags are compile-time:
+    nine message cells (a list; a literal 0 the shared zero cell, the 5th to
+    8th read as a run), `cap` the four capacity cells (a run, zero by
+    default), `x0` and `x1` the value slots (each a run of two cells or a list
+    of two words, zero by default). The flags are compile-time:
 
     - `odd`: the message cells in the odd layout (cell 0 holds lane 0 in its
       high limb, cell c >= 1 lanes 2c - 1 and 2c), else the even one (cell c
       lanes 2c and 2c + 1, cell 8 lane 16 in its low limb).
-    - `split=p` (58 or 76, with `odd`): the cell holding byte `p`, cell 4 or 5,
-      is read with its bytes below `p` zero, and `lo` holds them in its low
-      limb, its other bytes zero.
-    - `be` (with `odd`): cell 2's two limbs are lanes 3 and 4 byte-reversed.
-    - `imm=` (with `be`): a compile-time element of K below 2^40, added to
-      cell 2's high limb (after which `be` reverses it).
+    - `val` (not with `odd`): input bytes 40..58 are the value in `x0` and
+      bytes 58..76 the value in `x1`, each slot holding its 18 bytes at its
+      bytes 0..18 and zero at 18..32; the message cells hold zero there.
     - `out` is a stack run of the cells written: the output state's first cell,
       its first two under `out_two`, all thirteen under `out_all`, in the
       layout `out_odd` names.
     - `place=o` (an even byte offset below 16, with `out_two` and not
       `out_odd`): the two cells take the output's first 18 bytes at their byte
       `o`, their other bytes kept as they stand."""
-    _ = cells, out, cap, lo, odd, out_odd, out_two, out_all, be, place, split
+    _ = cells, out, cap, x0, x1, odd, out_odd, out_two, out_all, val, place

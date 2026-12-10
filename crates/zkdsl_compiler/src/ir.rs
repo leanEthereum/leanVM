@@ -85,15 +85,16 @@ pub(crate) enum LOp {
         first: u32,
         dst: Off,
     },
-    /// `KECCAK`: one permutation. The six `m` cells, `b8` and `lo` are addressed independently, `run` (2 cells), the
-    /// capacity `cap` (4 cells) and the output `c` (the [`keccak_out_len`] cells its flags write) are consecutive runs.
+    /// `KECCAK`: one permutation. The four `m` cells and `b8` are addressed independently; `tail` (4 cells), the
+    /// capacity `cap` (4 cells), the value slots `x` (2 cells each) and the output `c` (the [`keccak_out_len`] cells its
+    /// flags write) are consecutive runs.
     Keccak {
-        m: [Off; 6],
-        run: Off,
+        m: [Off; 4],
+        tail: Off,
         b8: Off,
         cap: Off,
         c: Off,
-        lo: Off,
+        x: [Off; 2],
         flags: KeccakFlags,
     },
 }

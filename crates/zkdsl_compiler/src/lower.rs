@@ -162,8 +162,8 @@ struct Scope {
     /// so an unrolled walk `p·g, p·g^2, …` pays one `SET` of `g` rather than one per step.
     mat_cells: HashMap<Off, Vec<(u128, Off)>>,
     /// Five consecutive frame cells holding `[pad, 0, 0, 0, 0]`, `pad` the padding's
-    /// first byte at the start of a cell: every constant `run` and zero `cap` a `keccak`
-    /// block needs is a window of it. Emitted lazily at the first dominating
+    /// first byte at the start of a cell: every constant `tail`, zero `cap` and constant
+    /// value slot a `keccak` block needs is a window of it. Emitted lazily at the first dominating
     /// fresh hash in this control-flow scope.
     keccak_pad: Option<Off>,
 }

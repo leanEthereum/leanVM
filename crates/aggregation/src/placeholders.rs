@@ -976,12 +976,12 @@ fn signature_placeholders(ph: &mut Placeholders) {
         }),
     );
     // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
-    // leaf's type as the big-endian lane 3 reads it, at x^32.
+    // leaf's type as lane 3 holds it, its byte 3.
     ph.set("LX_FRAME", lean_xmss_frame_cell());
-    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 32);
-    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 32);
+    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
+    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 24);
 
-    // leanSPHINCS: FRAME's cells, and each type as the big-endian lane 3 reads it, at x^32.
+    // leanSPHINCS: FRAME's cells, and each type as lane 3 holds it, its byte 3.
     let [frame_0, frame_1] = frame_cells(&sp::FRAME);
     ph.set("SP_FRAME_0", frame_0);
     ph.set("SP_FRAME_1", frame_1);
@@ -992,6 +992,6 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ("SP_ROOTS_TYPE", sp::ADRS_FORS_ROOTS),
         ("SP_ENC_TYPE", sp::ADRS_ENCODING),
     ] {
-        ph.set(name, u64::from(t) << 32);
+        ph.set(name, u64::from(t) << 24);
     }
 }
