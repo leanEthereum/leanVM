@@ -1,4 +1,4 @@
-//! The KECCAK row model built from `doc/leanvm/body/02-vm-specification.tex`, shared by the verifier's layout tests and
+//! The KECCAK row model built from the instruction's description, shared by the verifier's layout tests and
 //! `bench/tests/identical_proofs.rs`, independent of every implementation.
 
 /// A xorshift generator, the verifier having no dependencies.
@@ -40,135 +40,115 @@ pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
     }
 }
 
-/// A flag word, read by name.
+/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `out_two`, 3 `out_all`, 4 `be`, 5 to 12 `place = 2c`, 13
+/// and 14 `split = 58, 76`.
 #[derive(Clone, Copy, Debug)]
 pub struct Flags {
     pub odd: bool,
-    pub w0: bool,
-    pub w1: bool,
-    pub trunc: bool,
-    pub st: bool,
     pub out_odd: bool,
-    pub kp: bool,
-    pub start: bool,
-    pub chain: bool,
-    pub node_l: bool,
-    pub node_r: bool,
-    pub shift: Option<usize>,
-    pub dig: bool,
-    pub sw: Option<usize>,
-    pub enc: bool,
+    pub out_two: bool,
+    pub out_all: bool,
+    pub be: bool,
+    /// The byte offset of a placed write.
+    pub place: Option<usize>,
+    /// The split point.
+    pub split: Option<usize>,
 }
 
 impl Flags {
     pub fn of(word: u64) -> Self {
         let f = |k: usize| word >> k & 1 == 1;
-        let one = |base: usize| (0..8).find(|&s| f(base + s));
         Self {
             odd: f(0),
-            w0: f(1),
-            w1: f(2),
-            trunc: f(3),
-            st: f(4),
-            out_odd: f(5),
-            kp: f(6),
-            start: f(7),
-            chain: f(8),
-            node_l: f(9),
-            node_r: f(10),
-            shift: one(11),
-            dig: f(19),
-            sw: one(20),
-            enc: f(28),
+            out_odd: f(1),
+            out_two: f(2),
+            out_all: f(3),
+            be: f(4),
+            place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
+            split: [58, 76].into_iter().enumerate().find(|&(k, _)| f(13 + k)).map(|(_, p)| p),
         }
     }
 
-    /// Whether the row takes a hinted value.
-    pub fn free(self) -> bool {
-        self.start || self.node_l || self.node_r || self.dig || self.enc
+    /// The description's validity rule.
+    pub fn valid(word: u64) -> bool {
+        let x = Self::of(word);
+        let places = (word >> 5 & 0xff).count_ones();
+        let splits = (word >> 13 & 0b11).count_ones();
+        word >> 15 == 0
+            && !(x.out_two && x.out_all)
+            && places <= 1
+            && (places == 0 || (x.out_two && !x.out_odd))
+            && splits <= 1
+            && (splits == 0 || x.odd)
+            && (!x.be || x.odd)
+    }
+
+    /// The split cell and the bytes of its low limb below the split point, if any: odd cell `c` holds bytes `16c - 8`
+    /// to `16c + 8`.
+    pub fn split_cell(self) -> Option<(usize, usize)> {
+        self.split.map(|p| ((p + 8) / 16, (p + 8) % 16))
     }
 }
 
-/// A row's input state, its hinted value and the input bits, `(lane, bit)`, the value rides.
-pub type Input = ([u64; 25], [u8; 18], Vec<(usize, usize)>);
-
-/// A random input state of a row of `fl`, with a random hinted value (four bytes for an encoding) in place.
-pub fn input(rng: &mut Rng, fl: Flags) -> Input {
-    let mut hinted = [0u8; 18];
-    let hinted_len = if fl.enc { 4 } else { 18 };
-    for b in &mut hinted[..hinted_len] {
-        *b = rng.next() as u8;
-    }
-    let mut a: [u64; 25] = std::array::from_fn(|_| rng.next());
-    let mut free = Vec::new();
-    let mut ride = |bits: &[(usize, std::ops::Range<usize>)]| {
-        free.extend(bits.iter().flat_map(|(lane, bits)| bits.clone().map(|b| (*lane, b))))
-    };
-    if fl.start || fl.node_r {
-        (a[5], a[6], a[7]) = (le(&hinted[..8]), le(&hinted[8..16]), a[7] & !0xffff | le(&hinted[16..]));
-        ride(&[(5, 0..64), (6, 0..64), (7, 0..16)]);
-    }
-    if fl.node_l {
-        a[7] = lo16(a[7]) | le(&hinted[..6]) << 16;
-        (a[8], a[9]) = (le(&hinted[6..14]), a[9] & !0xffff_ffff | le(&hinted[14..]));
-        ride(&[(7, 16..64), (8, 0..64), (9, 0..32)]);
-    }
-    if fl.enc {
-        a[7] = a[7] & !mid(u64::MAX) | le(&hinted[..4]) << 16;
-        ride(&[(7, 16..48)]);
-    }
-    if fl.dig {
-        (a[0], a[1], a[2]) = (le(&hinted[..8]), le(&hinted[8..16]), a[2] & !0xffff | le(&hinted[16..]));
-        ride(&[(0, 0..64), (1, 0..64), (2, 0..16)]);
-    }
-    (a, hinted, free)
+/// The low `bytes` bytes of `x`.
+pub fn low(x: u64, bytes: usize) -> u64 {
+    if bytes >= 8 { x } else { x & ((1 << (8 * bytes)) - 1) }
 }
 
-fn lo16(x: u64) -> u64 {
-    x & 0xffff
-}
-
-fn lo32(x: u64) -> u64 {
-    x & 0xffff_ffff
-}
-
-fn mid(x: u64) -> u64 {
-    x & 0x0000_ffff_ffff_0000
-}
-
-/// Whether a row of `fl` leaves message cell `c` unread.
-pub fn unread(fl: Flags, c: usize) -> bool {
-    (c == 0 && fl.dig) || (c == 3 && fl.start)
-}
-
-/// The limb of message cell `c` on `lane`, its high one if `high`, that a row of `fl` with input `a` and immediate
-/// `imm` reads. A limb with no lane is the fill limb `fill`, zero under a stream write.
-pub fn message_limb(fl: Flags, a: &[u64; 25], imm: u64, c: usize, lane: Option<usize>, high: bool, fill: u64) -> u64 {
+/// The limb of message cell `c` on `lane`, its high one if `high`, that a row of `fl` with input `a` reads. A limb
+/// with no lane is the fill limb `fill`.
+pub fn message_limb(fl: Flags, a: &[u64; 25], c: usize, lane: Option<usize>, high: bool, fill: u64) -> u64 {
     let Some(l) = lane else {
-        return if fl.sw.is_some() { 0 } else { fill };
+        return fill;
     };
-    // Under `sh_s`, cell 2's high limb is `x^(8 - s)` times lane 4 read big endian.
-    let times_x = |v: u64| v << 1 ^ if v >> 63 == 1 { 0x1b } else { 0 };
-    let shifted = fl.shift.map(|s| (s..8).fold(a[4].swap_bytes(), |v, _| times_x(v)));
-    // Under `nodeR` the value at byte 58 as a truncated output's cells: bytes 0..8, 8..16, then 16 and 17.
-    let r58 = |k: usize| match k {
-        0 | 1 => a[7 + k] >> 16 | a[8 + k] << 48,
-        _ => a[9] >> 16 & 0xffff,
-    };
-    let term = match (c, high) {
-        (2, false) if fl.kp => a[3].swap_bytes(),
-        (2, true) => shifted.unwrap_or(a[l]),
-        (4, false) if fl.start => a[7] ^ lo16(a[7]),
-        (4, false) if fl.chain => a[7] ^ 1 << 16,
-        (4, false) if fl.enc => a[7] ^ mid(a[7]) ^ 1 << 48,
-        (4, false) if fl.node_l => lo16(a[7]),
-        (3, false) if fl.node_r => r58(0),
-        (3, true) if fl.node_r => r58(1),
-        (4, false) if fl.node_r => r58(2),
-        (4, true) if fl.node_l || fl.node_r => 0,
-        (5, false) if fl.node_l || fl.node_r => a[9] ^ lo32(a[9]),
-        (1, false) if fl.dig => a[2] ^ lo16(a[2]),
+    match (c, high) {
+        (2, _) if fl.be => a[l].swap_bytes(),
+        (c, false) => match fl.split_cell() {
+            Some((cell, bytes)) if cell == c => a[l] ^ low(a[l], bytes),
+            _ => a[l],
+        },
         _ => a[l],
+    }
+}
+
+/// The cell the low part `o_lo` reads: the split cell's low limb's bytes below the split point, else zero.
+pub fn lo_cell(fl: Flags, a: &[u64; 25]) -> [u64; 2] {
+    match fl.split_cell() {
+        Some((cell, bytes)) => [low(a[2 * cell - 1], bytes), 0],
+        None => [0, 0],
+    }
+}
+
+/// The cells a row of `fl` writes from `out` on, `(offset, value)`, the output `h`, a placed write's cells' prior
+/// bytes `prior` (four limbs).
+pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 4]) -> Vec<(u64, [u64; 2])> {
+    if let Some(o) = fl.place {
+        let mut bytes = [0u8; 32];
+        for (k, limb) in prior.iter().enumerate() {
+            bytes[8 * k..8 * k + 8].copy_from_slice(&limb.to_le_bytes());
+        }
+        bytes[o..o + 18].copy_from_slice(&value(h));
+        return vec![
+            (0, [le(&bytes[..8]), le(&bytes[8..16])]),
+            (1, [le(&bytes[16..24]), le(&bytes[24..])]),
+        ];
+    }
+    let n = if fl.out_all {
+        13
+    } else if fl.out_two {
+        2
+    } else {
+        1
     };
-    term ^ if c == 2 && high { imm } else { 0 }
+    (0..n)
+        .map(|k| {
+            let (lo, hi) = if k < 9 {
+                cell_lanes(fl.out_odd, k)
+            } else {
+                (Some(2 * k - 1), Some(2 * k))
+            };
+            let lane = |l: Option<usize>| l.map_or(0, |l| h[l]);
+            (k as u64, [lane(lo), lane(hi)])
+        })
+        .collect()
 }
