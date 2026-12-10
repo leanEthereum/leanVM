@@ -302,9 +302,10 @@ def assert_entry(args, cmd, elf_path):
     etype, machine, first_load_diff = linked_layout.elf_type(elf_path)
     if machine not in MACHINE_ARCH:
         raise SystemExit(f"{elf_path}: unsupported e_machine {machine:#x}")
-    code, _, _ = linked_layout.run_checker(MACHINE_ARCH[machine], elf_path, args.checker_arg)
-    entries = {n: code[n] for n in linked_layout.WRAPPER_FUNCS if n in code} or {
-        "sphincs_verify": code["sphincs_verify"]}
+    cfg_scheme = linked_layout.SCHEMES[args.scheme]
+    code, _, _ = linked_layout.run_checker(MACHINE_ARCH[machine], elf_path, args.checker_arg, scheme=args.scheme)
+    entries = {n: code[n] for n in cfg_scheme["wrappers"] if n in code} or {
+        cfg_scheme["entry"]: code[cfg_scheme["entry"]]}
     with tempfile.TemporaryDirectory() as tmp:
         out_path = pathlib.Path(tmp) / "entries.json"
         cfg = {
@@ -333,6 +334,8 @@ def main():
     parser.add_argument("--expected", type=int, choices=(0, 1), default=None, help="Expected RAX return value")
     parser.add_argument("--allow-growable", action="store_true", help="Allow unmapped [stack] growth within RLIMIT_STACK")
     parser.add_argument("--assert-entry", action="store_true", help="Count wrapper entries instead of a snapshot")
+    parser.add_argument("--scheme", choices=sorted(linked_layout.SCHEMES), default="sphincs",
+                        help="With --assert-entry: the scheme whose checker and entries to use")
     parser.add_argument("--checker-arg", action="append", default=[],
                         help="Option for check-linked-elf-{x64,arm} (repeatable), such as --wrappers=bool")
     parser.add_argument("--asm", help="Path to signatures-x86_64.s")

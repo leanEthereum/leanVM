@@ -128,12 +128,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
-          chmod +x "$bin"
+          chmod +x "$bin" "${bin/check-linked-elf-/check-linked-elf-xmss-}"
           tmp=$(mktemp -d)
           for whl in dist/*.whl; do
             rm -rf "${tmp:?}"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
             "$bin" --wrappers bool "$tmp"/py_lean_pq/*.so
+            "${bin/check-linked-elf-/check-linked-elf-xmss-}" --wrappers bool "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
@@ -186,12 +187,13 @@ jobs:
       - name: Check proved leanSPHINCS ELF in musllinux wheels (pure Lean)
         run: |
           bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
-          chmod +x "$bin"
+          chmod +x "$bin" "${bin/check-linked-elf-/check-linked-elf-xmss-}"
           tmp=$(mktemp -d)
           for whl in dist/*.whl; do
             rm -rf "${tmp:?}"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
             "$bin" --wrappers bool "$tmp"/py_lean_pq/*.so
+            "${bin/check-linked-elf-/check-linked-elf-xmss-}" --wrappers bool "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
@@ -234,10 +236,11 @@ jobs:
       # The extension that pip built from the sdist, as the wheels' are checked.
       - name: Check proved leanSPHINCS ELF in the extension built from the sdist (pure Lean)
         run: |
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
+          chmod +x "$RUNNER_TEMP/elf-verifiers"/check-linked-elf-*
           set -- "$RUNNER_TEMP"/sdist/lib/python3*/site-packages/py_lean_pq/*.so
           [ "$#" -ge 1 ] && [ -f "$1" ]
           for so in "$@"; do "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool "$so"; done
+          for so in "$@"; do "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-x64" --wrappers bool "$so"; done
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-sdist
@@ -363,6 +366,7 @@ jobs:
           so=$(venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-${{ matrix.checker }}" --wrappers bool "$so"
+          "$CHECKERS/check-linked-elf-xmss-${{ matrix.checker }}" --wrappers bool "$so"
           "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- venv/bin/python -c "$SMOKE"
       - name: Sign, verify and aggregate through the installed wheel (Alpine)
         if: matrix.container != ''
@@ -921,8 +925,9 @@ jobs:
         if: contains(matrix.platform.target, '-linux-')
         run: |
           bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ startsWith(matrix.platform.target, 'aarch64') && 'arm' || 'x64' }}"
-          chmod +x "$bin"
+          chmod +x "$bin" "${bin/check-linked-elf-/check-linked-elf-xmss-}"
           "$bin" --wrappers bool bindings/node/lean_pq_node.*.node
+          "${bin/check-linked-elf-/check-linked-elf-xmss-}" --wrappers bool bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
         with:
           name: node-binding-${{ matrix.platform.target }}
@@ -1077,6 +1082,7 @@ jobs:
           tar -xzf "dist/kevaundray-lean-pq-$PACKAGE-${RELEASE_TAG#bindings-v}.tgz" -C "$RUNNER_TEMP"
           addon="$RUNNER_TEMP/package/lean_pq_node.$PACKAGE.node"
           "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers bool "$addon"
+          "$CHECKERS/check-linked-elf-xmss-${{ matrix.platform.checker }}" --wrappers bool "$addon"
           if [ -z "$CONTAINER" ]; then
             "$ASSERT_PROVED_ENTRY" --wrappers bool "$addon" -- node -e '
               const lpq = require(process.argv[1])
@@ -1235,11 +1241,13 @@ jobs:
         run: |
           chmod +x "$RUNNER_TEMP/elf-verifiers"/check-linked-elf-*
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" native/linux-x86_64/liblean_pq_native.so
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-x64" native/linux-x86_64/liblean_pq_native.so
           # build-native.sh links with Zig (cargo-zigbuild), which rejects -Wl,--no-relax and can
           # rewrite the proved AArch64 adrp and add pairs to nop and adr. A gcc build in
           # manylinux2014_aarch64 is not possible: its newest clang (Software Collections' clang 7)
           # rejects the proved AArch64 assembly (`udf #0`).
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
 
   # Assembles io.github.crate-crypto:lean-pq with all four libraries, runs the consumer against it
   # and publishes it to Maven Central through the Central Portal. The plugin signs every file and

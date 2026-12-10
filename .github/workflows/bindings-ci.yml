@@ -76,11 +76,13 @@ on:
 permissions:
   contents: read
 
-# Each Linux job that links a library or a program holding the proved leanSPHINCS code checks it
-# with the linked-ELF checker of its architecture (strict: no relaxed form is accepted), in the
-# wrapper mode of the binary: the native library holds both wrappers, the Python and Node.js
-# extensions only `sphincs_verify_bool`, and the Go, Nim and Zig programs only
-# `sphincs_verify_checked`. A job that runs the binary also runs it under assert-proved-entry.sh,
+# Each Linux job that links a library or a program holding the proved leanSPHINCS and leanXMSS code
+# checks it with the two linked-ELF checkers of its architecture (`check-linked-elf-*` and
+# `check-linked-elf-xmss-*`; strict: no relaxed form is accepted), in the wrapper mode of the
+# binary: the native library holds both wrappers of each scheme, the Python and Node.js extensions
+# only `sphincs_verify_bool` and `xmss_verify_bool`, and the Go, Nim and Zig programs only
+# `sphincs_verify_checked` and, in their test binaries, `xmss_verify_checked`. The consumer
+# programs verify no leanXMSS signature, so only the leanSPHINCS checker runs on them. A job that runs the binary also runs it under assert-proved-entry.sh,
 # which fails unless the run enters the proved code. Both read the checkers from CHECKERS, built
 # for the runner's architecture: `check-linked-elf-bins` on x86-64 (elf-verifier) and
 # `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
@@ -123,13 +125,15 @@ jobs:
       - name: Build pure Lean linked-ELF verifiers
         run: |
           (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
-          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins
           path: |
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
 
   elf-verifier-aarch64:
@@ -189,6 +193,7 @@ jobs:
           cargo build --release -p lean-pq-native
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-xmss-x64" target/release/liblean_pq_native.so
         working-directory: bindings
 
       # Signs and verifies through the library's C ABI, which calls sphincs_verify_checked.
@@ -206,9 +211,16 @@ jobs:
           assert lib.lpq_sphincs_secret_key_sign(key, message, 36, ctypes.byref(signature)) == 0
           assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 36, signature.data, signature.len) == 0
           assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(36), 36, signature.data, signature.len) == 1
+          key, public_key, signature = ctypes.c_void_p(), Buffer(), Buffer()
+          assert lib.lpq_xmss_secret_key_from_seed_pruned(bytes(32), 32, 0, 1, ctypes.byref(key)) == 0
+          assert lib.lpq_xmss_secret_key_public_key(key, ctypes.byref(public_key)) == 0
+          assert lib.lpq_xmss_secret_key_sign(key, message, 36, 0, ctypes.byref(signature)) == 0
+          assert lib.lpq_xmss_verify(public_key.data, public_key.len, message, 36, signature.data, signature.len) == 0
+          assert lib.lpq_xmss_verify(public_key.data, public_key.len, bytes(36), 36, signature.data, signature.len) == 1
           EOF
           so="$PWD/target/release/liblean_pq_native.so"
           "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
         working-directory: bindings
 
       - name: Lint Rust bindings
@@ -287,6 +299,7 @@ jobs:
           so=$(.venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool "$so"
+          "$CHECKERS/check-linked-elf-xmss-x64" --wrappers bool "$so"
           "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))'
         working-directory: bindings/python
 
@@ -341,6 +354,7 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-xmss-x64" bindings/target/release/liblean_pq_native.so
 
   # The release's Windows build: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships,
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
@@ -418,6 +432,7 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-xmss-x64" bindings/target/release/liblean_pq_native.so
 
   # The tests against the host (MSVC) build, then a fresh consumer loading the release's Windows
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
@@ -495,6 +510,7 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
+          "$CHECKERS/check-linked-elf-xmss-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
           "$ASSERT_PROVED_ENTRY" --wrappers bool lean_pq_node.linux-x64-gnu.node -- node -e '
             const lpq = require("./index.js")
             ;(async () => {
@@ -659,7 +675,9 @@ jobs:
           test_binary=$(cat "$RUNNER_TEMP/zig-tests")
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$test_binary"
+          "$CHECKERS/check-linked-elf-xmss-${{ matrix.platform.checker }}" --wrappers checked "$test_binary"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$test_binary" -- "$test_binary"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$test_binary" -- "$test_binary"
         working-directory: bindings/zig
 
       - name: Package and consume the Zig release tarball
@@ -732,7 +750,9 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked nimcache/test_lean_pq
+          "$CHECKERS/check-linked-elf-xmss-${{ matrix.platform.checker }}" --wrappers checked nimcache/test_lean_pq
           "$ASSERT_PROVED_ENTRY" --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
         working-directory: bindings/nim
 
       - name: Package and consume the Nimble package
@@ -834,7 +854,9 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$TEST_BINARY"
+          "$CHECKERS/check-linked-elf-xmss-${{ matrix.platform.checker }}" --wrappers checked "$TEST_BINARY"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Sphincs
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Xmss
         env:
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
