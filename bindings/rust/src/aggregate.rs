@@ -178,9 +178,13 @@ fn build_guest() -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
 /// The aggregation guest's program, prepared once for the proved verifier (`proved_vm::prepare`).
-fn prepared_guest() -> &'static [u64] {
-    static PREPARED: OnceLock<Vec<u64>> = OnceLock::new();
+fn prepared_guest() -> &'static proved_vm::Prepared {
+    static PREPARED: OnceLock<proved_vm::Prepared> = OnceLock::new();
     PREPARED.get_or_init(|| proved_vm::prepare(aggregation::unified_guest().stacked_bytecode()))
 }
 
@@ -326,11 +330,21 @@ impl Aggregate {
         build_guest()?;
         let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
         let claims = statement(xmss_claims, sphincs_claims);
-        // The stark proof is checked by the proved machine code of the verifier on Linux `x86_64` and `aarch64`.
-        let execution = |_: &_, public_input: &[u8; 32], bytes: &[u8]| {
+        // On Linux `x86_64` and `aarch64` the proved machine code of the verifier checks the stark
+        // proof; elsewhere `crates/verifier` does.
+        #[cfg(all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ))]
+        let accepted = proof.__verify_with(&claims, |_, public_input, bytes| {
             proved_vm::verify_execution(prepared_guest(), public_input, bytes)
-        };
-        if !proof.__verify_with(&claims, execution) {
+        });
+        #[cfg(not(all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )))]
+        let accepted = proof.verify(&claims);
+        if !accepted {
             return Err(Error::AggregateRejected);
         }
         Ok(Self { claims, proof })

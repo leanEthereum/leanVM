@@ -22,11 +22,14 @@ aggregation = { workspace = true, optional = true }
 lean_vm = { workspace = true, optional = true, features = ["cpu_tiers"] }
 lean_xmss = { workspace = true }
 proved-sphincs = { workspace = true }
-proved-vm = { workspace = true, optional = true }
 thiserror = "2.0.21"
 
 [target.'cfg(unix)'.dependencies]
 allocator = { workspace = true, optional = true }
+
+# The proved leanVM verifier, linked where its assembly is: elsewhere `Aggregate::from_bytes` runs `crates/verifier`.
+[target.'cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+proved-vm = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.12", default-features = false, features = ["std"] }
