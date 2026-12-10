@@ -36,7 +36,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/WalkOsAll.lean
 /lean_vm/LeanVM/Guest/WalkOsOk[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsData.lean
-/lean_vm/LeanVM/Guest/B1/KeccakExact/
 /lean_vm/LeanVM/Guest/B1/Opening/Level0Body[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Opening/QueriesBody[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/Air.lean

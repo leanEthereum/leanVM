@@ -81,7 +81,7 @@ in_place() {
 
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
-parts_core=(core_ir core_vsat core_valnames core_keccak) targets_core=(guest-core)
+parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_cert=(cert cert_run emit_k) targets_cert=(guest-cert)
@@ -129,11 +129,6 @@ part_core_valnames() {
 part_core_vsat() {
   step "core: where verify_sub's obligations sit (VsAt)"
   python3 -I scripts/vs-at ${check[@]+"${check[@]}"}
-}
-
-part_core_keccak() {
-  step "core: the Fiat-Shamir transcripts' permutation chains (scripts/keccak-exact/gen.py)"
-  python3 -I scripts/keccak-exact/gen.py ${check[@]+"${check[@]}"}
 }
 
 part_changes() {
@@ -408,7 +403,7 @@ done
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
-after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes) after_core_keccak=(core_ir)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
