@@ -225,7 +225,7 @@ theorem getElem_getD {P : Array EW} {i : Nat} (hi : i < P.size) : P[i] = P.getD 
   rfl
 
 theorem getD_map_sq {P : Array EW} {l : Nat} (hl : l < P.size) :
-    (P.map fun v ↦ v * v).getD l 0 = P.getD l 0 * P.getD l 0 := by
+    (P.map fun v ↦ v.square).getD l 0 = (P.getD l 0).square := by
   simp [Array.getD, hl]
 
 theorem if_dt {p : Prop} [Decidable p] {α : Type} {a b : α} (h : p) :

@@ -1,13 +1,15 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Whir.GlueLevel.Basic
 
 /-!
 # `glue_level` up to its first store
 
 `b0` saves the registers and `μ` in the frame, loads the claim and the batched value, and calls
-`EW::mul` for `λ · oodValue`; `b1` adds the claim and calls it for `λ²`; `b2` calls it for
+`EW::mul` for `λ · oodValue`; `b1` adds the claim and calls `EW::square` for `λ²`; `b2` calls
+`EW::mul` for
 `λ² · batched`. At `b3` (`AtB3`): the claim plus `λ · oodValue`, `λ²` and `λ² · batched` in
 registers, the arguments `b4` passes on in callee-saved registers, memory changed in the stack only.
 -/
@@ -31,8 +33,8 @@ structure AtB3 (s : WhirStateW) (m0 m : MachineData) : Prop where
   x22 : m.regs.getXReg .X22 = m0.regs.X4
   x21 : m.regs.getXReg .X21 = m0.regs.X5
   claim1 : (⟨m.regs.getXReg .X29, m.regs.getXReg .X20⟩ : EW) = s.claim + lamOf m0 * oodOf m0
-  l2 : (⟨m.regs.getXReg .X23, m.regs.getXReg .X24⟩ : EW) = lamOf m0 * lamOf m0
-  c2 : (⟨m.regs.X0, m.regs.X1⟩ : EW) = lamOf m0 * lamOf m0 * batOf m0
+  l2 : (⟨m.regs.getXReg .X23, m.regs.getXReg .X24⟩ : EW) = (lamOf m0).square
+  c2 : (⟨m.regs.X0, m.regs.X1⟩ : EW) = (lamOf m0).square * batOf m0
 
 end
 
@@ -46,6 +48,7 @@ variable [Host] {k : Nat} {s : WhirStateW} {m0 : MachineData}
 
 /-- **From the entry to `b3`.** -/
 theorem head_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     (hpre : GlueLevelPre s m0) {R : MachineState → Prop}
     (cont : ∀ m, AtB3 s m0 m → Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.GlueLevel.b3Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.GlueLevel.b0Offset)⟩ := by
@@ -136,14 +139,6 @@ theorem head_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmA
     refine (rv hm3 (r := .X1) rfl).trans ?_
     show m2.regs.getXReg .X25 = _
     rw [hs2 .X25 rfl, e1x25]
-  have e3x2 : st3.data.regs.X2 = m0.regs.X1 := by
-    refine (rv hm3 (r := .X2) rfl).trans ?_
-    show m2.regs.getXReg .X26 = _
-    rw [hs2 .X26 rfl, e1x26]
-  have e3x3 : st3.data.regs.X3 = m0.regs.X2 := by
-    refine (rv hm3 (r := .X3) rfl).trans ?_
-    show m2.regs.getXReg .X25 = _
-    rw [hs2 .X25 rfl, e1x25]
   have e3c1 : (⟨st3.data.regs.getXReg .X29, st3.data.regs.getXReg .X20⟩ : EW) =
       s.claim + lamOf m0 * oodOf m0 := by
     rw [rv hm3 (r := .X29) rfl, rv hm3 (r := .X20) rfl]
@@ -157,14 +152,13 @@ theorem head_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmA
         rw [show m2.regs.getXReg .X1 = m2.regs.X1 from rfl, hq2.2.1, e1x0, e1x1, e1x2, e1x3]; rfl]
     rfl
   -- `λ²`
-  refine mul_call hmul hpre hfr3 hso3 hpc3 fun m4 hfr4 hso4 hq4 ↦ ?_
+  refine sq_call hsq hpre hfr3 hso3 hpc3 fun m4 hfr4 hso4 hq4 ↦ ?_
   have hs4 := hq4.2.2.2.1
   have hk2 : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.GlueLevel.b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk2 run_b2 (Env.wf_nil m4) (match_nil m4) fun st5 hm5 hpc5 ↦ ?_
   obtain ⟨hfr5, hso5, -⟩ := reg_block hfr4 hso4 hm5 rfl rfl
-  have hl2 : (⟨m4.regs.X0, m4.regs.X1⟩ : EW) = lamOf m0 * lamOf m0 := by
-    rw [hq4.1, hq4.2.1, e3x0, e3x1, e3x2, e3x3]
-    rfl
+  have hl2 : (⟨m4.regs.X0, m4.regs.X1⟩ : EW) = (lamOf m0).square := by
+    rw [hq4.1, hq4.2.1, e3x0, e3x1]
   have e5x0 : st5.data.regs.X0 = m4.regs.X0 := (rv hm5 (r := .X0) rfl).trans rfl
   have e5x1 : st5.data.regs.X1 = m4.regs.X1 := (rv hm5 (r := .X1) rfl).trans rfl
   have e5x2 : st5.data.regs.X2 = whirStackArg m0 4 := by

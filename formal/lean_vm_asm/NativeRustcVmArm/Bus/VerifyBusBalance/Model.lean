@@ -16,7 +16,8 @@ public import NativeRustcVmArm.Bus.GkrModel
 namespace NativeRustcVmArm.Bus.VerifyBusBalance
 
 open NativeVm.Model
-open LeanVM.Protocol.Verifier (busGrindingBits bitLength memory0 memory1 memoryFinalCounters
+open LeanVM (bitLength)
+open LeanVM.Protocol.Verifier (busGrindingBits memory0 memory1 memoryFinalCounters
   bytecodeFinalCounters)
 
 @[expose] public section
@@ -64,8 +65,8 @@ def acc2 (L : LayoutW) (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf 
 
 /-- **The bus's result.** -/
 def resultOf (L : LayoutW) (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf share : EW)
-    (bp : Array EW) : BusResultW :=
-  ⟨claimsOf L pt mem mf bf, bp, pt, (acc2 L w beta pt tv mem mf bf share).1,
+    (bp : Array EW) (bv : EW) : BusResultW :=
+  ⟨claimsOf L pt mem mf bf, bp, bv, pt, (acc2 L w beta pt tv mem mf bf share).1,
     #[(acc0 L w beta pt tv mem share).2, (acc1 L w beta pt tv mem mf bf share).2,
       (acc2 L w beta pt tv mem mf bf share).2]⟩
 
@@ -75,8 +76,7 @@ def tailRun (L : LayoutW) (w : Array EW) (beta : EW) (pt tv : Array EW) (s : TSt
   ((readScalars 2).run s).bind fun y1 ↦ (readScalar.run y1.2).bind fun y2 ↦
     (readScalar.run y2.2).bind fun y3 ↦
       ((bytecodeShare w (pt.extract 0 L.logBytecode)).run y3.2).bind fun y4 ↦
-        ((computedBytecodeValue L.bytecode y4.1.2.1 y4.1.2.2).run y4.2).bind fun y5 ↦
-          some (resultOf L w beta pt tv y1.1 y2.1 y3.1 y4.1.1 y4.1.2.1, y5.2)
+        some (resultOf L w beta pt tv y1.1 y2.1 y3.1 y4.1.1 y4.1.2.1 y4.1.2.2, y4.2)
 
 /-- **`verifyBusBalance` step by step.** -/
 theorem vbb_run (L : LayoutW) (s0 : TState) :

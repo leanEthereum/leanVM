@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Bus.GkrModel
 /-!
 # `next_level`: what lasts from `b7` on
 
-`Base`: the registers kept to the end (the `WhirW` X19, the index X20, the fold X21, the
-`TState` X22). `Facts`: frame bytes at offsets, kept by blocks missing a range of the frame
+`Base`: the registers kept to the end (the `WhirW` X19, the index X21, the fold X22, the
+`TState` X23). `Facts`: frame bytes at offsets, kept by blocks missing a range of the frame
 holding them (`Facts.block`) and calls writing elsewhere (`Facts.call`). Words a block writes
 (`word_of`), a branch on a loaded word (`cbz_load`), bytes outside the frame and the outputs
 (`out_keep`).
@@ -23,9 +23,9 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 /-- The registers kept to the end. -/
 structure Base (level : Whir.Level) (m0 st : MachineData) : Prop where
   x19 : st.regs.X19 = m0.regs.X6
-  x20 : st.regs.X20 = m0.regs.X1
-  x21 : st.regs.X21 = level.fold.toUInt64
-  x22 : st.regs.X22 = m0.regs.X0
+  x21 : st.regs.X21 = m0.regs.X1
+  x22 : st.regs.X22 = level.fold.toUInt64
+  x23 : st.regs.X23 = m0.regs.X0
 
 /-- Frame bytes: `bs` at the frame's offset `o` for each `(o, bs)`. -/
 def Facts (m0 : MachineData) (d : Mem 64) (l : List (Nat × List UInt8)) : Prop :=
@@ -42,8 +42,8 @@ public section
 theorem Base.of_cs {level : Whir.Level} {m0 st st' : MachineData} (h : Base level m0 st)
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
     Base level m0 st' :=
-  ⟨(hcs .X19 rfl).trans h.x19, (hcs .X20 rfl).trans h.x20, (hcs .X21 rfl).trans h.x21,
-    (hcs .X22 rfl).trans h.x22⟩
+  ⟨(hcs .X19 rfl).trans h.x19, (hcs .X21 rfl).trans h.x21, (hcs .X22 rfl).trans h.x22,
+    (hcs .X23 rfl).trans h.x23⟩
 
 theorem Base.of_all {level : Whir.Level} {m0 st st' : MachineData} (h : Base level m0 st)
     (hr : ∀ r : XReg, st'.regs.getXReg r = st.regs.getXReg r) : Base level m0 st' :=
@@ -51,10 +51,10 @@ theorem Base.of_all {level : Whir.Level} {m0 st st' : MachineData} (h : Base lev
 
 theorem Base.block [Labels] {level : Whir.Level} {m0 st st' : MachineData} {env : Env}
     {S0 S : SState} (h : Base level m0 st) (hm0 : Match env S0 st) (hm : Match env S st')
-    (hr : sameRegs [.X19, .X20, .X21, .X22] S0 S = true) : Base level m0 st' := by
+    (hr : sameRegs [.X19, .X21, .X22, .X23] S0 S = true) : Base level m0 st' := by
   have e := sameRegs_ok hm0 hm hr
-  exact ⟨(e .X19 (by simp)).trans h.x19, (e .X20 (by simp)).trans h.x20,
-    (e .X21 (by simp)).trans h.x21, (e .X22 (by simp)).trans h.x22⟩
+  exact ⟨(e .X19 (by simp)).trans h.x19, (e .X21 (by simp)).trans h.x21,
+    (e .X22 (by simp)).trans h.x22, (e .X23 (by simp)).trans h.x23⟩
 
 theorem Facts.get {m0 : MachineData} {d : Mem 64} {l : List (Nat × List UInt8)}
     (h : Facts m0 d l) {o : Nat} {bs : List UInt8} (hp : (o, bs) ∈ l) :
@@ -109,20 +109,20 @@ theorem within_ews {o lo n : Nat} {xs : Array EW} {l : List (Nat × List UInt8)}
 
 /-- **Facts across a block** whose writes miss the frame's `[lo, lo + n)` holding them. -/
 theorem Facts.block [Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine st ((base m0 8192, 8192) :: rs)) S m)
-    (hwf : (Env.ofMachine st ((base m0 8192, 8192) :: rs)).WF) {lo n : Nat}
-    (hmiss : missFrame S lo n = true) (hn : lo + n ≤ 8192) {l : List (Nat × List UInt8)}
+    (hm : Match (Env.ofMachine st ((base m0 8208, 8208) :: rs)) S m)
+    (hwf : (Env.ofMachine st ((base m0 8208, 8208) :: rs)).WF) {lo n : Nat}
+    (hmiss : missFrame S lo n = true) (hn : lo + n ≤ 8208) {l : List (Nat × List UInt8)}
     (hl : Within l lo n) (h : Facts m0 st.dmem l) : Facts m0 m.dmem l := fun p hp ↦ by
   have := hl p hp
   exact keepB hm hwf (missAt_mono hmiss this.1 this.2) (by omega) rfl (h p hp)
 
 /-- **Facts across a call** writing its stack, the frame's `n'` bytes at `o'` and the outputs. -/
-theorem Facts.call [Labels] {a : DecArea} {m0 st : MachineData}
-    (c : TCtx m0 8192 nextLevelStack (tA m0) a (outs m0)) (hf : NFr m0 st) {N' o' n' : Nat}
-    (hle : 8192 + N' ≤ nextLevelStack) (ho' : o' + n' ≤ 8192) {d' : Mem 64}
+theorem Facts.call [Labels] {a : NativeRustcVm.Region} {m0 st : MachineData}
+    (c : TCtx m0 8208 nextLevelStack (tA m0) a (outs m0)) (hf : NFr m0 st) {N' o' n' : Nat}
+    (hle : 8208 + N' ≤ nextLevelStack) (ho' : o' + n' ≤ 8208) {d' : Mem 64}
     (hs : SameOutside st.dmem d' fun q ↦ InRange (stackBelow st N') N' q ∨
       InRange (loc m0 o') n' q ∨ outs m0 q)
-    {l : List (Nat × List UInt8)} {lo n : Nat} (hl : Within l lo n) (hn : lo + n ≤ 8192)
+    {l : List (Nat × List UInt8)} {lo n : Nat} (hl : Within l lo n) (hn : lo + n ≤ 8208)
     (hd : lo + n ≤ o' ∨ o' + n' ≤ lo) (h : Facts m0 st.dmem l) : Facts m0 d' l := fun p hp ↦ by
   have := hl p hp
   exact keepC c hf hle ho' hs (by omega) (by omega) (h p hp)

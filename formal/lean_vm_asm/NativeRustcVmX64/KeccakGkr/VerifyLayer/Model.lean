@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Model.KeccakGkr
+public import NativeVm.Field.Scaled
 
 /-!
 # `verifyKeccakLayer` step by step
@@ -80,7 +81,7 @@ theorem run_eq (logSteps step : Nat) (c : KeccakClaimW) (s : TState) :
                   else none
         else none := by
   delta checkA checkB newClaim sqS projectedOf maskedOf iotaOf bitsOf layerWeights
-  simp only [NativeVm.Model.verifyKeccakLayer, StateT.run, bind, StateT.bind, pure, StateT.pure, require,
+  simp only [NativeVm.Model.verifyKeccakLayer, eqKernelScaled_eq, Scaled.mul_fill, StateT.run, bind, StateT.bind, pure, StateT.pure, require,
     sampleChallenge, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, MonadStateOf.set]
   cases readScalars productBits s with
   | none => rfl

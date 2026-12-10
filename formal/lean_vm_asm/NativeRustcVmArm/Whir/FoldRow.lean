@@ -16,7 +16,7 @@ public import NativeRustcVmArm.Whir.FoldRow.Round6
 
 rustc unrolled the rounds (at most six, `FoldRowPre`): the entry and round 1's head (`entry`),
 per round its turns (`turn<r>`, by `Sym.loop`: `run_loop`) and its end (`chk<r>`), the next round's
-head (`head<r>`), round 6 (`Round6`); `b55` returns lane `0`, or `0` once no lane is left (`exit`).
+head (`head<r>`), round 6 (`Round6`); `b44` returns lane `0`, or `0` once no lane is left (`exit`).
 The lanes in memory are `foldMem` (`NativeRustcVm.Whir.MathFold`), so the result is `foldRow`
 (`foldRow_eq`).
 -/
@@ -62,55 +62,55 @@ theorem at_pc {P : MachineData → Prop} {R : MachineState → Prop} {pc : Int64
 
 /-- The end, `Fin`'s. -/
 abbrev FinQ (m0 : MachineData) (k : Nat) : MachineState → Prop :=
-  fun s ↦ Fin m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b55Offset)
+  fun s ↦ Fin m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b44Offset)
 
 section
 variable (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
   (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {m0 : MachineData} (hpre : FoldRowPre m0)
 include hp hkmul hmul hpre
 
-theorem from5 : ∀ st, Head m0 5 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b46Offset)⟩ :=
+theorem from5 : ∀ st, Head m0 5 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b36Offset)⟩ :=
   fun _ h ↦ (head6 hp hkmul hpre h).bind fun _ h ↦ h.elim (fun h ↦ .done _ h)
     (at_pc fun _ h ↦ run_loop (L := Loop6 m0) _ (fun _ _ h ↦ h.hi)
       (fun _ _ h ↦ turn6 hp hmul hpre h) h)
 
-theorem fromChk5 : ∀ st, Chk m0 5 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b45Offset)⟩ :=
+theorem fromChk5 : ∀ st, Chk m0 5 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b35Offset)⟩ :=
   fun _ h ↦ (chk5 hp hpre h).bind fun _ h ↦ h.elim (fun h ↦ .done _ h)
     (at_pc (from5 hp hkmul hmul hpre))
 
-theorem from4 : ∀ st, Head m0 4 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b37Offset)⟩ :=
+theorem from4 : ∀ st, Head m0 4 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b29Offset)⟩ :=
   fun _ h ↦ (head5 hp hkmul hpre h).bind fun _ h ↦ h.elim (at_pc (fromChk5 hp hkmul hmul hpre))
     (at_pc fun _ h ↦ (run_loop (L := Loop m0 5) _ (fun _ _ h ↦ h.hi)
       (fun _ _ h ↦ turn5 hp hmul hpre h) h).bind fun _ h ↦ at_pc (fromChk5 hp hkmul hmul hpre) h)
 
-theorem fromChk4 : ∀ st, Chk m0 4 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b36Offset)⟩ :=
+theorem fromChk4 : ∀ st, Chk m0 4 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b28Offset)⟩ :=
   fun _ h ↦ (chk4 hp hpre h).bind fun _ h ↦ h.elim (fun h ↦ .done _ h)
     (at_pc (from4 hp hkmul hmul hpre))
 
-theorem from3 : ∀ st, Head m0 3 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b28Offset)⟩ :=
+theorem from3 : ∀ st, Head m0 3 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b22Offset)⟩ :=
   fun _ h ↦ (head4 hp hkmul hpre h).bind fun _ h ↦ h.elim (at_pc (fromChk4 hp hkmul hmul hpre))
     (at_pc fun _ h ↦ (run_loop (L := Loop m0 4) _ (fun _ _ h ↦ h.hi)
       (fun _ _ h ↦ turn4 hp hmul hpre h) h).bind fun _ h ↦ at_pc (fromChk4 hp hkmul hmul hpre) h)
 
-theorem fromChk3 : ∀ st, Chk m0 3 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b27Offset)⟩ :=
+theorem fromChk3 : ∀ st, Chk m0 3 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b21Offset)⟩ :=
   fun _ h ↦ (chk3 hp hpre h).bind fun _ h ↦ h.elim (fun h ↦ .done _ h)
     (at_pc (from3 hp hkmul hmul hpre))
 
-theorem from2 : ∀ st, Head m0 2 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b19Offset)⟩ :=
+theorem from2 : ∀ st, Head m0 2 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b15Offset)⟩ :=
   fun _ h ↦ (head3 hp hkmul hpre h).bind fun _ h ↦ h.elim (at_pc (fromChk3 hp hkmul hmul hpre))
     (at_pc fun _ h ↦ (run_loop (L := Loop m0 3) _ (fun _ _ h ↦ h.hi)
       (fun _ _ h ↦ turn3 hp hmul hpre h) h).bind fun _ h ↦ at_pc (fromChk3 hp hkmul hmul hpre) h)
 
-theorem fromChk2 : ∀ st, Chk m0 2 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b18Offset)⟩ :=
+theorem fromChk2 : ∀ st, Chk m0 2 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b14Offset)⟩ :=
   fun _ h ↦ (chk2 hp hpre h).bind fun _ h ↦ h.elim (fun h ↦ .done _ h)
     (at_pc (from2 hp hkmul hmul hpre))
 
-theorem from1 : ∀ st, Head m0 1 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b10Offset)⟩ :=
+theorem from1 : ∀ st, Head m0 1 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b8Offset)⟩ :=
   fun _ h ↦ (head2 hp hkmul hpre h).bind fun _ h ↦ h.elim (at_pc (fromChk2 hp hkmul hmul hpre))
     (at_pc fun _ h ↦ (run_loop (L := Loop m0 2) _ (fun _ _ h ↦ h.hi)
       (fun _ _ h ↦ turn2 hp hmul hpre h) h).bind fun _ h ↦ at_pc (fromChk2 hp hkmul hmul hpre) h)
 
-theorem fromChk1 : ∀ st, Chk m0 1 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b9Offset)⟩ :=
+theorem fromChk1 : ∀ st, Chk m0 1 st → Eventually (step1 Host.exe) (FinQ m0 k) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b7Offset)⟩ :=
   fun _ h ↦ (chk1 hp hpre h).bind fun _ h ↦ h.elim (fun h ↦ .done _ h)
     (at_pc (from1 hp hkmul hmul hpre))
 
@@ -119,30 +119,30 @@ theorem to_fin : Eventually (step1 Host.exe) (FinQ m0 k) ⟨m0, Host.addrOf (k +
   (entry hp hkmul hpre).bind fun _ h ↦ h.elim (fun h ↦ .done _ h) fun h ↦
     h.elim (at_pc (fromChk1 hp hkmul hmul hpre))
       (at_pc fun _ h ↦ (run_loop (L := Loop m0 1) _ (fun _ _ h ↦ h.hi)
-        (fun _ _ h ↦ turn1 hp hmul hpre h) h).bind fun _ h ↦
-          at_pc (fromChk1 hp hkmul hmul hpre) h)
+        (fun _ _ h ↦ turn1 hp hmul hpre h) h).bind fun _ h ↦ at_pc (fromChk1 hp hkmul hmul hpre) h)
 
 end
 
 omit [Host] in
 /-- The model's lanes are the entry's. -/
 theorem foldRow_fin {m0 : MachineData} (hpre : FoldRowPre m0) :
-    foldRow (ewSlice m0 m0.regs.X0.toBitVec (min m0.regs.X1.toNat laneCap)) m0.regs.X2
+    foldRow (ewSlice m0 m0.regs.X0.toBitVec m0.regs.X1.toNat) m0.regs.X2
         (roundsOf m0.dmem m0.regs.X3.toBitVec m0.regs.X4.toNat).toArray =
       if nOf m0 >>> rnOf m0 = 0 then 0 else memOf m0 (rnOf m0) 0 := by
   have h := foldRow_eq m0.regs.X2 (rdsOf m0) (nOf m0) (v0Of m0)
-    (ewSlice m0 m0.regs.X0.toBitVec (min m0.regs.X1.toNat laneCap))
-    (by simp [ewSlice, nOf, laneCap]) (fun j hj ↦ by simp [ewSlice, v0Of, vOf])
-    (by simpa [rdsOf, roundsOf] using (pre_parts hpre).2.2.2.2)
+    (ewSlice m0 m0.regs.X0.toBitVec m0.regs.X1.toNat)
+    (by have := (pre_parts hpre).2.2.2.2.2; simp [ewSlice, nOf] at this ⊢; omega)
+    (fun j hj ↦ by simp [ewSlice, v0Of, vOf])
+    (by simpa [rdsOf, roundsOf] using (pre_parts hpre).2.2.2.2.1)
   rw [show (rdsOf m0).size = rnOf m0 by simp [rdsOf, roundsOf]] at h
   exact h
 
-/-- **The end** (`b55`): lane `0` or `0`, the epilogue. -/
+/-- **The end** (`b44`): lane `0` or `0`, the epilogue. -/
 theorem exit (hp : Placed code k) {m0 : MachineData} (hpre : FoldRowPre m0) {st : MachineData}
     (hF : Fin m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ FoldRowPost m0 s.data)
-      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b55Offset)⟩ := by
-  obtain ⟨hS, hvin, -, -, -⟩ := pre_parts hpre
+      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b44Offset)⟩ := by
+  obtain ⟨hS, hvin, -, -, -, -⟩ := pre_parts hpre
   have hF128 : 128 ≤ foldRowStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF128
   have hfr := hF.fr
@@ -165,9 +165,9 @@ theorem exit (hp : Placed code k) {m0 : MachineData} (hpre : FoldRowPre m0) {st 
       ⟨by
         show env.load 0 24 8 = vOf m0 + BitVec.ofInt 64 0
         rw [lv]; simp [vOf], trivial⟩
-  have hk : b55.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.FoldRow.b55Offset) := b55_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk run_b55 hwf hm fun s1 hm1 hpc1 ↦ .done _ ?_
-  have hb := after_eq run_b55 ▸ b55_restores
+  have hk : b44.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.FoldRow.b44Offset) := b44_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  refine exec_then hk run_b44 hwf hm fun s1 hm1 hpc1 ↦ .done _ ?_
+  have hb := after_eq run_b44 ▸ b44_restores
   obtain ⟨hsaved, hx30⟩ := hfr.ret hm1 hwf x30_mem hb.1
   have hd1 : s1.data.dmem = st.dmem := hm1.dmem_eq hwf hb.2
   refine ⟨hpc1.trans (by simp only [retOf, hx30]), ?_, fun p hp' ↦ ?_, hsaved⟩
@@ -181,13 +181,13 @@ theorem exit (hp : Placed code k) {m0 : MachineData} (hpre : FoldRowPre m0) {st 
     have lw1 : env.load 1 8 8 = (ewOf st.dmem (vOf m0)).c1.toBitVec := by
       rw [load8_eq]
       rfl
-    have h26 : ((st.regs.getXReg .X26).toBitVec == BitVec.ofNat 64 0) =
+    have h26 : ((st.regs.getXReg .X19).toBitVec == BitVec.ofNat 64 0) =
         decide (nOf m0 >>> rnOf m0 = 0) := by
       rw [bv_beq_toNat]
       refine decide_eq_decide.mpr ?_
-      rw [← hF.x26]
+      rw [← hF.x19]
       exact ⟨fun h ↦ UInt64.toNat.inj h, fun h ↦ by
-        show st.regs.X26.toNat = 0
+        show st.regs.X19.toNat = 0
         rw [h]; rfl⟩
     have r0 := hm1.regs .X0 _ rfl
     have r1 := hm1.regs .X1 _ rfl

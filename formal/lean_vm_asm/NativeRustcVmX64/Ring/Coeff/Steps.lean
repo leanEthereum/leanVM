@@ -19,14 +19,20 @@ namespace NativeRustcVmX64.Ring.Coeff
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeVm.Model NativeRustcVm.Ring
 open NativeRustcVmX64.Vm.RingCoefficients
 
-/-- The values a block leaves: each link's symbolic value, evaluated; what `rfl` does not close is
-left. -/
+/-- The values a block leaves: each link's symbolic value, evaluated, both sides read off the
+values' tables (`bvG`, `hvG`, `upd`) first; what `rfl` does not close is left. Comparing two
+tables, the kernel would compare their entries, and on a mismatch evaluate the products in `K`. -/
 macro "vtacR" : tactic => `(tactic|
   (intro ret
    simp only [List.cons_append, List.nil_append, List.forall_mem_cons, Sym.eval,
-    NativeRustcVmX64.Field.Lin.xor_apply]
-   and_intros
-   all_goals (first | rfl | exact fun _ h ↦ nomatch h | skip)))
+    NativeRustcVmX64.Field.Lin.xor_apply, envS, Env.ofMachine, bvG, hvG]
+   try and_intros
+   all_goals (first
+     | rw [upd_of_lookup rfl, upd_of_lookup rfl]
+     | rw [upd_of_lookup rfl]
+     | rfl
+     | exact fun _ h ↦ nomatch h
+     | skip)))
 
 @[expose] public section
 
@@ -134,13 +140,14 @@ theorem mstep (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.V
     (hsz : T'.regions = [184, 128, 16]) (hfl : T'.flags = atomFlags) (hlab : T'.labels = [])
     (hal : ∀ m' ret, AliasesOk T' (envS (own m0 m) m' 176 (rsP m0 p) vals' ret))
     (hbd : T'.bounds = []) {st : MachineState}
-    (hA : TAt m0 m p k off T vals st) (hknown : T'.known = [] := by rfl) :
+    (hA : TAt m0 m p k off T vals st) (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
     Eventually (step1 Host.exe) (TAt m0 m p k off' T' vals') st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB⟩ := hA
   simp only at hpc hB
   subst hpc
-  refine mulStep (hknown := hknown) (lay h hM hpl) hmul (by decide) hB (hds.trans hp.1 hne) hrun hwr hsp hL hLW
+  refine mulStep (hknown := hknown) (hro := hro) (lay h hM hpl) hmul (by decide) hB (hds.trans hp.1 hne) hrun hwr hsp hL hLW
     (hvals d (Mem.of_bnd h hM hpl hB)) (fun i hi mc hR ↦ ?_) (fun i hi mc hR ↦ ?_) hsz hfl hlab hal
     hbd
     fun st hpc' hB' ↦ .done _ ⟨by rw [hpc', Nat.add_assoc, hoff], hB'⟩
@@ -170,13 +177,14 @@ theorem sstep (hp : Placed code k)
     (hsz : T'.regions = [184, 128, 16]) (hfl : T'.flags = atomFlags) (hlab : T'.labels = [])
     (hal : ∀ m' ret, AliasesOk T' (envS (own m0 m) m' 176 (rsP m0 p) vals' ret))
     (hbd : T'.bounds = []) {st : MachineState}
-    (hA : TAt m0 m p k off T vals st) (hknown : T'.known = [] := by rfl) :
+    (hA : TAt m0 m p k off T vals st) (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
     Eventually (step1 Host.exe) (TAt m0 m p k off' T' vals') st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB⟩ := hA
   simp only at hpc hB
   subst hpc
-  refine sqStep (hknown := hknown) (lay h hM hpl) hsq (by decide) hB (hds.trans hp.1 hne) hrun hwr hsp hL hLW
+  refine sqStep (hknown := hknown) (hro := hro) (lay h hM hpl) hsq (by decide) hB (hds.trans hp.1 hne) hrun hwr hsp hL hLW
     (hvals d (Mem.of_bnd h hM hpl hB)) (fun i hi mc hR ↦ ?_) (fun i hi mc hR ↦ ?_) hsz hfl hlab hal
     hbd
     fun st hpc' hB' ↦ .done _ ⟨by rw [hpc', Nat.add_assoc, hoff], hB'⟩

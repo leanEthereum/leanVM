@@ -36,7 +36,7 @@ theorem cws_lt {m0 : MachineData} {p : Nat × BitVec 64} (hp : p ∈ cws m0) : p
   simp only [List.mem_cons, List.not_mem_nil, or_false] at this
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **Table `i`'s constraints and their sum** (`b4`, `constraints_w`, `b5`, `dot`). -/

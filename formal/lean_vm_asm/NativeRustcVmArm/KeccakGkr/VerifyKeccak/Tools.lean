@@ -75,7 +75,7 @@ theorem eval_add_reg {m : MachineData} {rs : List (BitVec 64 × Nat)} {y : XReg}
   simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64, Env.ofMachine_regs, hy]
 
 theorem eval_ptr0 {m : MachineData} {rs : List (BitVec 64 × Nat)} {o : Nat} :
-    (Sym.ptr 0 (o : Int)).eval (Env.ofMachine m ((fb m0, 3360) :: rs)) = loc m0 o := by
+    (Sym.ptr 0 (o : Int)).eval (Env.ofMachine m ((fb m0, 3376) :: rs)) = loc m0 o := by
   simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
     Option.getD_some, BitVec.ofInt_natCast]
 
@@ -89,9 +89,9 @@ theorem reg_add {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
 
 /-- **A frame word a block wrote.** -/
 theorem wordOf_loc {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S st) {o : Nat} {v : Sym}
-    (ho : o + 8 ≤ 3360) (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) {w : UInt64}
-    (hv : v.eval (Env.ofMachine m ((fb m0, 3360) :: rs)) = w.toBitVec) :
+    (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S st) {o : Nat} {v : Sym}
+    (ho : o + 8 ≤ 3376) (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) {w : UInt64}
+    (hv : v.eval (Env.ofMachine m ((fb m0, 3376) :: rs)) = w.toBitVec) :
     NativeRustcVm.wordOf st.dmem (loc m0 o) = w := by
   rw [NativeRustcVm.wordOf_of_wordAt (Sumcheck.Match.wordAt_write hm rfl ho hw), hv]
 
@@ -119,8 +119,13 @@ theorem openRows_eq {st : MachineData} (hsp : st.regs.SP.toBitVec = fb m0) {p : 
     (h : NativeRustcVm.wordOf st.dmem (loc m0 24) = UInt64.ofBitVec p) : openRows st = p := by
   unfold openRows; rw [hsp]; exact congrArg UInt64.toBitVec h
 
+/-- `keccak_open`'s `Scaled` address from the word at SP + 32. -/
+theorem openScaled_eq {st : MachineData} (hsp : st.regs.SP.toBitVec = fb m0) {p : BitVec 64}
+    (h : NativeRustcVm.wordOf st.dmem (loc m0 32) = UInt64.ofBitVec p) : openScaled st = p := by
+  unfold openScaled; rw [hsp]; exact congrArg UInt64.toBitVec h
+
 section
-variable [Labels] {a : DecArea} {inst : Array EW} {st : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {inst : Array EW} {st : MachineData}
 
 omit [Labels] in
 /-- A part of a region the entry's facts make data memory, from an offset. -/
@@ -147,7 +152,7 @@ theorem Mid.of_dmem [Labels] {m m' : MachineData} (h : Mid m0 m) (hfr : VFr m0 m
     Mid m0 m' :=
   ⟨hfr, h.regs.of_eq hregs, by rw [hd]; exact h.pk⟩
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW}
 
 /-- **A branch to the failure exit** from a state of the frame, taken when `b` is false; the
@@ -179,7 +184,7 @@ end
 macro "apart_vk " hn:term:max hfr:term:max : tactic => `(tactic| (
   try unfold NativeRustcVm.Apart
   try unfold NativeRustcArm.Apart
-  try simp only [NativeRustcVmArm.stackRegion, NativeRustcVm.Transcript.DecArea.region,
+  try simp only [NativeRustcVmArm.stackRegion,
     NativeRustcVmArm.rcRegion, NativeRustcVmArm.projectRegion, NativeRustcVmArm.rhoRegion]
   try simp only [NativeRustcVmArm.ewsRegion, NativeVm.Math.Keccak.qkeccakSlotBits_eq]
   try simp only [NativeRustcVm.Transcript.tstateBytes, NativeRustcVm.Layout.claimsBytes,

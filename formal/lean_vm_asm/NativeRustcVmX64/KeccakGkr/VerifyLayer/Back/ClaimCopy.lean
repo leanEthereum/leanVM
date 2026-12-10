@@ -10,11 +10,11 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (DecArea off)
+open NativeRustcVm.Transcript (off)
 
 public section
 
-variable [Host] {m0 : MachineData} {a : DecArea} {s s6 : TState} {c : KeccakClaimW}
+variable [Host] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
   {ch b : EW} {pt lp t : Array EW} {k : Nat}
 
 theorem claim_copy (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
@@ -27,11 +27,11 @@ theorem claim_copy (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       NativeRustcVm.EWAt d'.dmem (cA m0) (t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0)) →
       NativeRustcVm.BufEWAt d'.dmem (cA m0 + BitVec.ofNat 64 16) 16
         (keccakInstanceWeights ch).toList →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b83Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b84Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b83Offset)⟩ := by
   have g := geo_of hpre
   have cx := ctx hpre (F := 2000) (by decide)
-  have h96 := h.fw (96, .ofBitVec (cA m0)) (by apply List.mem_append_left; fw_mem)
+  have h96 := h.fw (112, .ofBitVec (cA m0)) (by apply List.mem_append_left; fw_mem)
   have h224 := h.fw (224, .ofBitVec (cA m0 + BitVec.ofNat 64 16))
     (by apply List.mem_append_left; fw_mem)
   have h192 := h.fw (192, (t.getD 0 0).c0) (by apply List.mem_append_right; fw_mem)
@@ -44,7 +44,7 @@ theorem claim_copy (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hf := frame_ok (pre_stack hpre) hb.fr.kept
   have hc := areas_ok (pre_areas hpre) (r := ⟨cA m0, 768⟩) (.inl (by simp))
   have hwf : (envB m0 d [(cA m0, 768), (gotAddr "memcpy", 8)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset + b82.length)).toBitVec).WF := by
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b83Offset + b83.length)).toBitVec).WF := by
     apply frame_wf hf
     · intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -58,10 +58,10 @@ theorem claim_copy (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       · exact claim_apart g
       · exact Apart.symm' hgf
   have hm : Match (envB m0 d [(cA m0, 768), (gotAddr "memcpy", 8)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset + b82.length)).toBitVec) claimCopyS d := by
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b83Offset + b83.length)).toBitVec) claimCopyS d := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial
-        ⟨by show Env.load _ 0 96 8 = cA m0 + BitVec.ofInt 64 0
+        ⟨by show Env.load _ 0 112 8 = cA m0 + BitVec.ofInt 64 0
             rw [fload8 h96]; simp,
           by simp [Sym.eval, Env.base, gotAddr], trivial⟩
     · intro i hi
@@ -69,7 +69,7 @@ theorem claim_copy (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       change d.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) = _
       rw [hb.got_bytes hpre (fun _ h ↦ h) "memcpy" (by simp) i hi]
       exact hgot.byte (by simp) hi
-  refine Body.blk (o' := 16) g hb hwf (blk hp b82_in_code (by simp [b82])) e82
+  refine Body.blk (o' := 16) g hb hwf (blk hp b83_in_code (by simp [b83])) e83
     (fun _ _ ↦ rfl) hm (by decide +kernel)
     (fun w hw hr p n he q h1 h2 ↦ Or.inr (Or.inl
       (hexClaim g (by decide +kernel) w hw hr p n he q h1 h2)))

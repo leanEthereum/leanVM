@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcrip
 open NativeRustcVmX64.Vm.KeccakOpen
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off inRange_iff' Mapped.keeps
-  bytesAt_congr inRange_off_self DecArea tstateBytes TStateAt Touch)
+  bytesAt_congr inRange_off_self tstateBytes TStateAt Touch)
 
 public section
 
@@ -32,7 +32,7 @@ theorem wfK_of_regsOk {kl : List (Sym × Sym)} {S : SState} {ks : List (Reg64 ×
 
 theorem wsB_of_wordsOk {kl : List (Sym × Sym)} {S : SState} {ws ws' : List (Nat × Sym)}
     (h : wordsOk kl S ws ws' = true) :
-    ws'.all (fun p ↦ decide (16 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true := by
+    ws'.all (fun p ↦ decide (24 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true := by
   refine List.all_eq_true.mpr fun p hp ↦ ?_
   have := List.all_eq_true.mp h p hp
   simp only [wordOk, Bool.and_eq_true] at this ⊢
@@ -60,18 +60,18 @@ theorem elems_copy {d d' : DataMem} {src dst : BitVec 64} {f : Nat → EW} {n : 
   rw [show src + BitVec.ofNat 64 (16 * i + j) = off src (16 * i + j) from rfl, h2]
   rfl
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {cx : Cx} {m0 : MachineData}
+variable [Host] {a : Region} {s : TState} {c : KeccakClaimW} {cx : Cx} {m0 : MachineData}
   {vars : Nat → BitVec 64} {ks ks' : List (Reg64 × Sym)} {ws ws' : List (Nat × Sym)}
 
 /-- **A block around the fold.** -/
 theorem blk_run {k : Nat} (hp : Placed code k) (h : PreOk a s c m0) (hA : cx.a = a)
-    {t : Nat} (hv : VarsOk cx t vars) (hwk : wfK ks = true) (hws : wfW ws = true)
+    {t : Nat} (hv : VarsOk m0 cx t vars) (hwk : wfK ks = true) (hws : wfW ws = true)
     {b : List Directive} {kb : Nat} (hin : b.IsInfixAt code kb) (hne : b ≠ [])
     {S : SState} {x : Exit} (hx : exec b (pS ks) = some (S, x))
     {o' : Nat} (hok : blkOk o' t ws S ks' ws' = true)
     {ret : BitVec 64} (hret : ∀ l, x = .call l → ret = (Host.addrOf (k + kb + b.length)).toBitVec)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + kb))
-    (hm : Mid cx m0 8 st.data) (hk : KAt m0 vars ks st.data) (hw : Words m0 vars ws st.data)
+    (hm : Mid cx m0 24 st.data) (hk : KAt m0 vars ks st.data) (hw : Words m0 vars ws st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState,
       PcOk (E m0 st.data vars ret) x (Host.addrOf (k + kb + b.length)) st' →
@@ -101,17 +101,18 @@ theorem blk_run {k : Nat} (hp : Placed code k) (h : PreOk a s c m0) (hA : cx.a =
 the rows. -/
 theorem copy_run {k : Nat} (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) (h : PreOk a s c m0)
-    (hA : cx.a = a) {t : Nat} (hv : VarsOk cx t vars) (hwk : wfK ks = true) (hws : wfW ws = true)
+    (hA : cx.a = a) {t : Nat} (hv : VarsOk m0 cx t vars) (hwk : wfK ks = true)
+    (hws : wfW ws = true)
     {b : List Directive} {kb : Nat} (hin : b.IsInfixAt code kb) (hne : b ≠ [])
     {S : SState} (hx : exec b (pS ks) = some (S, .call NativeRustcVmX64.Vm.Memcpy.entryLabel))
     {dst : Nat} {src : Sym} (hok : mOk dst src t ws S ks' ws' = true)
     (hdst : 112 ≤ dst ∧ dst + 1024 ≤ 2160) {r : Nat} (hr : r < 64)
     (hsv : src.eval (envK m0 vars) = rwA m0 + BitVec.ofNat 64 (1024 * r))
     {G : Nat → EW} {st : MachineState} (hpc : st.pc = Host.addrOf (k + kb))
-    (hm : Mid cx m0 8 st.data) (hk : KAt m0 vars ks st.data) (hw : Words m0 vars ws st.data)
+    (hm : Mid cx m0 24 st.data) (hk : KAt m0 vars ks st.data) (hw : Words m0 vars ws st.data)
     (hrows : ElemsAt st.data.dmem (rwA m0) G 4096) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + kb + b.length) ∧
-      Mid cx m0 8 st'.data ∧ KAt m0 vars ks' st'.data ∧ Words m0 vars ws' st'.data ∧
+      Mid cx m0 24 st'.data ∧ KAt m0 vars ks' st'.data ∧ Words m0 vars ws' st'.data ∧
       ElemsAt st'.data.dmem (rwA m0) G 4096 ∧
       ElemsAt st'.data.dmem (off (fbA m0) dst) (fun z ↦ G (64 * r + z)) 64 ∧
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (fun q ↦
@@ -140,7 +141,9 @@ theorem copy_run {k : Nat} (hp : Placed code k)
       rw [hrs, Option.map_some, Option.some.injEq] at hsi
       rw [show reg st1.data .rsi = _ from hm1.regs .rsi e hrs, ← subst_eval hkl e, hsi,
         ← eval_K st.data vars _ hsst, hsv]
-  have hsp1 : rspOf st1.data = stackBelow m0 2208 := by rw [hmid1.fr.sp, off_zero]
+  have hsp1 : rspOf st1.data = stackBelow m0 2192 := by rw [hmid1.fr.sp, off_stackBelow (by decide)]
+  have hsp1n : (rspOf st1.data).toNat = (rspOf m0).toNat - 2192 := by
+    rw [hsp1, stackBelow_toNat (by omega)]
   have hrm : NativeRustcVm.Mapped m0.dmem (rwA m0) 65536 :=
     (Areas.ok h.areas (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.head _)))))).1
   have hfm := frame_mapped h.st (F := 2208) (by rw [stack_eq]; decide)
@@ -155,7 +158,7 @@ theorem copy_run {k : Nat} (hp : Placed code k)
     · show _ + _ ≤ _; omega
     · show _ + _ ≤ _; omega
     · show _ + _ ≤ _ ∨ _ + _ ≤ _; omega
-    · show _ + _ ≤ _ ∨ _ + _ ≤ _; rw [hsp1, hfb]; omega
+    · show _ + _ ≤ _ ∨ _ + _ ≤ _; rw [hsp1n]; omega
   refine call_then hpc1 hmemcpy hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   simp only [MemcpyPost] at hpost
   obtain ⟨-, hb2, hso2, hsv2⟩ := hpost
@@ -165,7 +168,7 @@ theorem copy_run {k : Nat} (hp : Placed code k)
       (rspOf m0).toNat - 2208 + dst ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 2208 + dst + 1024 :=
     fun q hq ↦ by
       rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), hdn] at hq; exact hq
-  have hf2 : Frame m0 2208 slots 8 st2.data :=
+  have hf2 : Frame m0 2208 slots 24 st2.data :=
     Frame.call_at hmid1.fr hsv2 hrsp2 hso2 (fun p hp i hi hq ↦ by
         have := slots_le p hp
         have := hin2 _ hq

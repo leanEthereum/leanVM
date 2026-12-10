@@ -8,8 +8,8 @@ public meta import NativeRustcVmX64.Layout.Common
 /-!
 # `LayoutW::placement`'s blocks, run by the symbolic executor (x86-64)
 
-`entryS`, at the entry: region 0 the `144` bytes of the layout from `entryAddr = rdi + 8 (rsi +
-2 rsi)` (the column's `PlacementAt` at their offset `120`). `b0` loads `present` and branches to
+`entryS`, at the entry: region 0 the `152` bytes of the layout from `entryAddr = rdi + 8 (rsi +
+2 rsi)` (the column's `PlacementAt` at their offset `128`). `b0` loads `present` and branches to
 `b2` (`0`: returns zeros) or falls to `b1` (returns the variable count and the index). The `ret`s
 run from `retS`.
 -/
@@ -24,14 +24,14 @@ open NativeRustcVmX64.Transcript (after after_eq exec_after EpiOk)
 /-- `3 rsi`, as `leaq (%rsi,%rsi,2)` computes it. -/
 def raxS : Sym := .bin .add .W64 (.reg .rsi) (.bin .mul .W64 (.reg .rsi) (.lit 2))
 
-/-- `rdi + 8 rax`, the column's entry minus `120`. -/
+/-- `rdi + 8 rax`, the column's entry minus `128`. -/
 def entryAddr : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 raxS (.lit 8))
 
-/-- `120 + entryAddr`, as `addq $120, %rcx` leaves it: the column's entry. -/
-def rcxS : Sym := .bin .add .W64 (.lit 120) entryAddr
+/-- `128 + entryAddr`, as `addq $128, %rcx` leaves it: the column's entry. -/
+def rcxS : Sym := .bin .add .W64 (.lit 128) entryAddr
 
 /-- At the entry: region 0 from `entryAddr`. -/
-def entryS : SState := init [144] [] [] [] [(entryAddr, 0, 0), (rcxS, 0, 120)]
+def entryS : SState := init [152] [] [] [] [(entryAddr, 0, 0), (rcxS, 0, 128)]
 
 /-- `b1` but its `ret`. -/
 def b1a : List Directive := b1.take 4
@@ -55,8 +55,8 @@ public theorem ok_b0 : keeps entryS (after b0 entryS) = true ∧ (after b0 entry
 public theorem ok_b1a : keeps entryS (after b1a (after b0 entryS)) = true ∧
     (after b1a (after b0 entryS)).mem = [] ∧
     (after b1a (after b0 entryS)).reg .rsp = some (.reg .rsp) ∧
-    (after b1a (after b0 entryS)).reg .rax = some (.load 0 128 8) ∧
-    (after b1a (after b0 entryS)).reg .rdx = some (.load 0 136 8) := by
+    (after b1a (after b0 entryS)).reg .rax = some (.load 0 136 8) ∧
+    (after b1a (after b0 entryS)).reg .rdx = some (.load 0 144 8) := by
   decide +kernel
 
 public theorem ok_b1r : EpiOk 0 [] (after b1r retS) = true ∧ (after b1r retS).mem = [] ∧

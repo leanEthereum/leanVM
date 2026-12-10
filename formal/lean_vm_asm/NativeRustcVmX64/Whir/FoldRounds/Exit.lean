@@ -20,7 +20,7 @@ open NativeRustcVm (WordAt EWAt EWsAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- **`b21`**: BL the verdict, returned in AL; the outputs as `foldRounds` leaves them. -/
 theorem exit21 (hp : Placed code k) (h : FoldRoundsPre a s w m0) {st : MachineState}

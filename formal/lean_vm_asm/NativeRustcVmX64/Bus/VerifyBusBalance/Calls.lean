@@ -113,7 +113,7 @@ end
 /-! ## A callee's facts -/
 
 public section
-variable [Labels] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- The entry's context, for a frame of `F'` bytes. -/
 theorem ctxF (h : VerifyBusBalancePre a s0 L m0) {F' : Nat} (hF : F' ≤ NN) :
@@ -190,7 +190,7 @@ end
 /-! ## Calls -/
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- **A call from the frame** at offset `c`: the callee's contract, its changes in its stack below
 `c`, the outputs and `len` bytes of the frame at `lo`. -/

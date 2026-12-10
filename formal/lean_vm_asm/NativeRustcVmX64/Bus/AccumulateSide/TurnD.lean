@@ -56,10 +56,10 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
   have hbx : bkA L rows bl j = blockW L.tableLogHeights rows bl[j] := BA_getD L rows bl hj
   have ho : o < 6 := by
     dsimp [o]; rw [hbx]; exact (h.bown _ (List.getElem_mem hj)).1
-  have hIn := (In.of_inOk h.layOk (Apart.symm' h.fL)).sub (o := 0) (k := 120)
+  have hIn := (In.of_inOk h.layOk (Apart.symm' h.fL)).sub (o := 0) (k := 128)
     (by decide) (by decide)
   rw [off_zero] at hIn
-  let env := frameEnv m0 m F [(reg m0 .r9, 120)] (fun _ ↦ 0) 0
+  let env := frameEnv m0 m F [(reg m0 .r9, 128)] (fun _ ↦ 0) 0
   have hwf : env.WF := wf1 h hst.fr.kept hIn
   have g48 : env.load 0 48 8 = BitVec.ofNat 64 o :=
     hst.hd.load (r := 0) (o := 48) (i := 39) (by decide)
@@ -79,7 +79,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
   have hidx : (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat = 8 * o := by
     rw [mul64, g48]
     simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
-  have hheight : env.load 1 (24 + 8 * o) 8 = BitVec.ofNat 64 (bkA L rows bl j).logRows := by
+  have hheight : env.load 1 (32 + 8 * o) 8 = BitVec.ofNat 64 (bkA L rows bl j).logRows := by
     have hw := NativeRustcVm.WordsAt.getElem h.lay.heights (i := o) (by
       simp only [List.length_map, Array.length_toList, h.lay.heights_size]; exact ho)
     simp only [List.getElem_map, Array.getElem_toList, off_off] at hw
@@ -92,7 +92,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
       rw [hbx]; rfl
     rw [hb, hl]
     exact load_ofMachine (r := 1) rfl (St.word h hst outs_id hIn (by omega) hw)
-  have hrows : env.load 1 (72 + 8 * o) 8 = BitVec.ofNat 64 (bkA L rows bl j).rows := by
+  have hrows : env.load 1 (80 + 8 * o) 8 = BitVec.ofNat 64 (bkA L rows bl j).rows := by
     have hw := NativeRustcVm.WordsAt.getElem h.rowsW (i := o) (by
       simp only [List.length_map, Array.length_toList, h.rows_size]; exact ho)
     simp only [List.getElem_map, Array.getElem_toList, off_off] at hw
@@ -105,7 +105,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     rw [hb, hl]
     exact load_ofMachine (r := 1) rfl (St.word h hst outs_id hIn (by omega) hw)
   obtain ⟨hmid, hw, htr, h14, h15, h12, h24, hsi, hdx⟩ := ok_b23a
-  refine St.run h (rest := [(reg m0 .r9, 120)]) (vs := fun _ ↦ 0) (ret := 0) rfl
+  refine St.run h (rest := [(reg m0 .r9, 128)]) (vs := fun _ ↦ 0) (ret := 0) rfl
     (infix_of b23a_in_code (by simp [b23a, b23]) hp) exit_b23a nofun hst.fr hst.same
     (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm hmid hw (by decide) htr
     fun st hm' hpc hst' hc ↦ ?_
@@ -142,12 +142,12 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
   have esi : reg st.data .rsi = BitVec.ofNat 64 (bkA L rows bl j).logRows := by
     change st.data.regs.get64 .rsi = _
     rw [hm'.regs .rsi _ hsi]
-    change env.load 1 (24 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
+    change env.load 1 (32 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
     rw [hidx]; exact hheight
   have edx : reg st.data .rdx = BitVec.ofNat 64 (bkA L rows bl j).rows := by
     change st.data.regs.get64 .rdx = _
     rw [hm'.regs .rdx _ hdx]
-    change env.load 1 (72 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
+    change env.load 1 (80 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
     rw [hidx]; exact hrows
   have hpc' : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b23Offset + b23a.length) := hpc
   obtain ⟨d, pc⟩ := st

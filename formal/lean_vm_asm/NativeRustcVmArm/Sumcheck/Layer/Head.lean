@@ -21,7 +21,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model NativeRustcVm
 @[expose] public section
 
 /-- At `b7`, round `i`'s polynomial `msg` read, the state `s1`, the first `i` challenges `xs`. -/
-structure Mid [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (i : Nat) (xs msg : Array EW) (s1 : TState) (m : MachineData) : Prop where
   fr : FrL m0 n m
   lt : i < n
@@ -43,7 +43,7 @@ structure Mid [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 
   ts : TStateAt m.dmem (tL m0) a s1
 
 /-- What the loop ends in: the exit (a rejection), or `.L7` after the last round. -/
-abbrev Goal [Host] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (k : Nat) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ SumcheckLayerPost a s pt m0 st.data) ∨
     (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.b10Offset) ∧ Done a s pt n m0 st.data)
@@ -52,7 +52,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
 
 /-- The registers the loop keeps, from one state to the next. -/
 theorem regs_eq {m m' : MachineData}

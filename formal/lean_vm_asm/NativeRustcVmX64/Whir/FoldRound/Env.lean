@@ -101,7 +101,7 @@ theorem ew_of (x : EW) {u v : BitVec 64} (hu : u = x.c0.toBitVec) (hv : v = x.c1
 
 /-! ## The environments -/
 
-variable [Labels] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
 theorem geo (h : FoldRoundPre a s0 w m0) :
     (pA m0).toNat + stateBytes ≤ 2 ^ 64 ∧ (oA m0).toNat + 40 ≤ 2 ^ 64 ∧

@@ -27,7 +27,7 @@ open NativeRustcVmX64.Arrays (pc_cond)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **The inner loop**, from its head after `i` positions, to `b17`. -/
 theorem inner_run (hp : Placed code k) (h : SampleQueriesPre a s0 m0)
@@ -74,7 +74,7 @@ theorem outer_turn (hp : Placed code k) (h : SampleQueriesPre a s0 m0)
 /-- **`sample_queries` meets its contract.** -/
 theorem sampleQueries_spec (hp : Placed code k)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) (a : DecArea)
+    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) (a : NativeRustcVm.Region)
     (s : TState) :
     Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s) (SampleQueriesPost a s) := by
   intro m0 h

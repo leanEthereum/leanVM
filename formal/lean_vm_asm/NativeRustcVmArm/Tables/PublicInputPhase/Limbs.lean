@@ -37,7 +37,7 @@ def claim0 (s : TState) (L : LayoutW) (pub : Vector UInt64 4) : ColumnClaimW :=
 /-- **At a limb's start**: the frame from here on with no output, the registers, the frame's
 words `ws`, the claims `cs'`, the public input, the `TState` after the challenge, the changes since
 the entry. -/
-structure LimbAt [Labels] (a : DecArea) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
+structure LimbAt [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
     (cs' : Array ColumnClaimW) (ws : List (Nat × UInt64)) (m0 m : MachineData) : Prop where
   fr : Fr (reb m0 m.dmem) 608 publicInputPhaseStack slots keep (fun _ ↦ False) m
   x19 : m.regs.getXReg .X19 = m0.regs.X3
@@ -53,7 +53,7 @@ structure LimbAt [Labels] (a : DecArea) (s : TState) (L : LayoutW) (pub : Vector
   same : SameOutside m0.dmem m.dmem (Out m0)
 
 /-- What `public_input_phase` reaches. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
     (cs : Array ColumnClaimW) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ PublicInputPhasePost a s L pub cs m0 st.data
 
@@ -72,7 +72,7 @@ theorem push_push (cs : Array ColumnClaimW) (x y : ColumnClaimW) :
   simp
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- **The exit** (`b8`): the registers restored, X0 kept, `ret`. -/

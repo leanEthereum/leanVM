@@ -32,7 +32,9 @@ theorem foldRound_spec (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) (a : DecArea) (s : TState)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsqr : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (a : NativeRustcVm.Region) (s : TState)
     (w : WhirStateW) :
     Spec (Labels.label NativeRustcVmX64.Vm.FoldRound.entryLabel) (FoldRoundPre a s w) (FoldRoundPost a s w) := by
   intro m0 h
@@ -41,8 +43,8 @@ theorem foldRound_spec (hp : Placed code k)
     s1 hp h hsq hpc hA fun _ hpc hP h15 h13 hax hdx ↦
     s2 hp h hsq hpc hP h15 h13 hax hdx fun _ hpc hP h15 _ hax hdx ↦
     s3 hp h hmul hpc hP h15 hax hdx fun _ hpc hP h15 h13 hax hdx ↦
-    s4 hp h hmul hpc hP h15 h13 hax hdx fun _ hpc hP h15 hax hdx ↦
-    s5_mul hp h hmul hpc hP h15 hax hdx fun _ hpc hP hax hdx ↦
+    s4 hp h hsqr hpc hP h15 h13 hax hdx fun _ hpc hP hax hdx ↦
+    s5_mul hp h hmul hpc hP hax hdx fun _ hpc hP hax hdx ↦
     s6_mul hp h hmul hpc hP hax hdx fun _ hpc hP hax hdx ↦
     s7_mul hp h hmul hpc hP hax hdx fun _ hpc hP h15 h13 hax hdx ↦
     s8_mul hp h hmul hpc hP h15 h13 hax hdx fun _ hpc hP h15 h13 hax hdx ↦

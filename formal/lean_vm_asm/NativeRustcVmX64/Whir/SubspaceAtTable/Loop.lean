@@ -111,6 +111,7 @@ theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + NativeRustcVmX64.
 
 /-- **A turn of the loop.** -/
 theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {i : Nat} (hi : i < nOf m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset)) (hI : Inv m0 i st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset) ∧ Done m0 s.data) ∨
@@ -257,15 +258,17 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
     fun st4 hm6 hpc4 ↦ ?_
   obtain ⟨hk6, hsp6, hw6⟩ := after_eq run_b4b ▸ b4b_call
   have hrsp4 := rsp_call hm6 hsp6
-  refine Frame.call hkmul hfr3 hS hle hL hsl hout hwf5 hfr3.mid_match hm6 hpc4 hk6 hsp6
+  have hleq : 336 + ksquareStack ≤ subspaceAtTableStack := by decide
+  refine Frame.call hksq hfr3 hS hleq hL hsl hout hwf5 hfr3.mid_match hm6 hpc4 hk6 hsp6
     (fun w hw ↦ ⟨(hw6 w hw).1, by have := (hw6 w hw).2; omega⟩)
-    (stackOk_callee hS (fun p h ↦ hm6.kept hwf5 p (hfr3.kept p h)) hrsp4 hle)
+    (stackOk_callee hS (fun p h ↦ hm6.kept hwf5 p (hfr3.kept p h)) hrsp4 hleq)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
     fun st5 hpc5 hfr5 ⟨hax5, hso5, hsv5⟩ ↦ ?_
   have k5 : ∀ {o : Nat} {bs : List UInt8}, 8 ≤ o → o + bs.length ≤ 344 →
       NativeRustcVm.BytesAt st3.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st5.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 o) bs :=
-    fun h8 hlen h ↦ keep hm6 hwf5 rfl rfl hw6 hrsp4 hso5 h8 hlen h
+    fun h8 hlen h ↦ keep hm6 hwf5 rfl rfl hw6 hrsp4
+      (fun p _ ↦ hso5 p fun h' ↦ by unfold InRange ksquareStack at h'; omega) h8 hlen h
   have r5 : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15], reg st5.data r = reg st3.data r := by
     intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -274,8 +277,8 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
   have hww : reg st5.data .rax = (kmul (atAfter (tbOf m0) (xOf m0) i).2
       (atAfter (tbOf m0) (xOf m0) i).2).toBitVec := by
     rw [hax5, show reg st4.data .rdi = reg st3.data .r12 from hm6.regs .rdi _ rfl,
-      show reg st4.data .rsi = reg st3.data .r12 from hm6.regs .rsi _ rfl,
-      r3 .r12 (by simp), r2 .r12 (by simp), hI.r12, UInt64.ofBitVec_toBitVec]
+      r3 .r12 (by simp), r2 .r12 (by simp), hI.r12, UInt64.ofBitVec_toBitVec,
+      NativeVm.Model.ksquare_eq]
   -- `b5`: `kmul(root, W)`
   have hpc5' : st5.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b5Offset) := hpc5
   have hwf7 := hfr5.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b6Offset)).toBitVec) hS hF

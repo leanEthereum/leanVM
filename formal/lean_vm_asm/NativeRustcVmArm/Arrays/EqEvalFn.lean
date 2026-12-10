@@ -1,15 +1,15 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Arrays.EqEvalFn.Exec
 public import NativeRustcVm.Arrays.Folds
 
 /-!
-# `eq_eval_fn` with `eq_above`'s closure on AArch64
+# `eq_eval_fn` with `Program::evaluate`'s closure on AArch64
 
 **`eqEvalFn_spec`**: rustc's `eq_eval_fn(n, |k| bit_e(selector, k), right)`, placed anywhere in
-the program, meets `EqEvalFnOfEqAbovePre`/`EqEvalFnOfEqAbovePost` given `EW::mul`'s contract: the
+the program, meets `EqEvalFnOfProgramEvaluatePre`/`EqEvalFnOfProgramEvaluatePost` given `EW::mul`'s contract: the
 value is `eqEval (selectorPoint selector n) right`. The prologue (`b0`) saves X19-X22 and X30 in
 its 48-byte frame and takes `min n |right|`; at `0` it returns `1` (`b5`); else the loop (`b2`,
 `EW::mul`, `b3`) multiplies the accumulator (X0, X1) by `1 + bit_e(selector, k) + right[k]`
@@ -19,7 +19,7 @@ returns it.
 
 namespace NativeRustcVmArm.Arrays.EqEvalFn
 
-open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EqEvalFnOfEqAbove NativeVm.Model
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate NativeVm.Model
 open NativeRustcVm (ewsOf ewOf)
 
 public section
@@ -60,7 +60,7 @@ theorem acc_succ (m : MachineData) {i : Nat} (h : i < cnt m) :
     acc m (i + 1) = acc m i * (1 + (lft m)[i]'(lt_l h) + (rgt m)[i]'(lt_r h)) :=
   NativeRustcVm.zipFold_take_succ _ _ _ _ _ _ _
 
-/-- **The loop head** `.LEqEvalFnOfEqAbove_2`, `i` factors multiplied. -/
+/-- **The loop head** `.LEqEvalFnOfProgramEvaluate_2`, `i` factors multiplied. -/
 structure Inv (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   body : Body m0 48 eqEvalFnStack slots 0 0 st
   lt : i < cnt m0
@@ -72,33 +72,33 @@ structure Inv (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
 
 variable [Host] {k : Nat}
 
-theorem hb0 (hp : Placed code k) : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b0Offset) :=
+theorem hb0 (hp : Placed code k) : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b0Offset) :=
   b0_in_code.trans hp.1 (by simp [b0])
-theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b1Offset) :=
+theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b1Offset) :=
   b1_in_code.trans hp.1 (by simp [b1])
-theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Offset) :=
+theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Offset) :=
   b2_in_code.trans hp.1 (by simp [b2])
-theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b3Offset) :=
+theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b3Offset) :=
   b3_in_code.trans hp.1 (by simp [b3])
-theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b4Offset) :=
+theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b4Offset) :=
   b4_in_code.trans hp.1 (by simp [b4])
-theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b5Offset) :=
+theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b5Offset) :=
   b5_in_code.trans hp.1 (by simp [b5])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b0Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryOffset) NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entry_at
-theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Offset) NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.label_2_at
-theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b5Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b5Offset) NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.label_4_at
+theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b0Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryOffset) NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entry_at
+theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Offset) NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.label_2_at
+theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b5Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b5Offset) NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.label_4_at
 
 /-- The postcondition, reached. -/
 abbrev Post (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ EqEvalFnOfEqAbovePost m0 st.data
+  st.pc = retOf m0 ∧ EqEvalFnOfProgramEvaluatePost m0 st.data
 
 /-- **The epilogue** `b4`: from the loop's exit, the product returned. -/
-theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqEvalFnOfEqAbovePre m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b4Offset))
+theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqEvalFnOfProgramEvaluatePre m0)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b4Offset))
     (hb : Body m0 48 eqEvalFnStack slots 0 0 st.data)
     (hacc : (⟨st.data.regs.X0, st.data.regs.X1⟩ : EW) = acc m0 (cnt m0)) :
     Eventually (step1 Host.exe) (Post m0) st := by
@@ -121,10 +121,10 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqEvalFnOfEqAbove
 /-- **A turn of the loop**: the accumulator multiplied by `1 + bit_e(selector, i) + right[i]`, back
 at the head or out of the loop and returned. -/
 theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {m0 : MachineData} (hpre : EqEvalFnOfEqAbovePre m0) {i : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Offset)) (hI : Inv m0 i st.data) :
+    {m0 : MachineData} (hpre : EqEvalFnOfProgramEvaluatePre m0) {i : Nat} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Offset)) (hI : Inv m0 i st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
-      (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Offset) ∧ Inv m0 (i + 1) st'.data)) st := by
+      (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Offset) ∧ Inv m0 (i + 1) st'.data)) st := by
   obtain ⟨hS, h64, hrR, hoR⟩ := hpre
   have hlt := hI.lt
   have hiR : i < m0.regs.X3.toNat := Nat.lt_of_lt_of_le hI.lt (Nat.min_le_right _ _)
@@ -139,7 +139,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
       show st.regs.X21.toBitVec = _
       rw [hI.x21, show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, addr_add])
     fun st2 hm2' hpc2 hb2' hR e2 ↦ ?_
-  simp only [NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2_length, NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Length] at hpc2
+  simp only [NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2_length, NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Length] at hpc2
   have hx22 : (st.regs.getXReg .X22).toBitVec.toNat = i := hI.x22
   have hfac : (⟨st2.data.regs.X2, st2.data.regs.X3⟩ : EW) =
       1 + (lft m0)[i]'(lt_l hlt) + (rgt m0)[i]'(lt_r hlt) := by
@@ -218,7 +218,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
       show (st3.data.regs.getXReg .X20).toBitVec = (st3.data.regs.getXReg .X22).toBitVec
       apply BitVec.eq_of_toNat_eq
       rw [hx20, ← hk22, hx22', hlast])
-    simp only [NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b3_length, NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b3Length] at hpc4
+    simp only [NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b3_length, NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b3Length] at hpc4
     refine Eventually.mono (finish hp ⟨hS, h64, hrR, hoR⟩ hpc4 hb4' ?_) fun _ h ↦ Or.inl h
     rw [hacc, hlast]
   · have hpc4 := hpc4'.1 (by
@@ -237,10 +237,10 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
         show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add, addr_add]
       congr 2
 
-/-- **`eq_eval_fn` (`eq_above`'s closure) meets its contract.** -/
+/-- **`eq_eval_fn` (`Program::evaluate`'s closure) meets its contract.** -/
 theorem eqEvalFn_spec (hp : Placed code k)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre EqEvalFnOfEqAbovePost := by
+    Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost := by
   intro m0 hpre
   rw [lbl_entry hp]
   have hS := hpre.1
@@ -248,7 +248,7 @@ theorem eqEvalFn_spec (hp : Placed code k)
   obtain ⟨hwf, hm⟩ := entry_match hS h48 rfl
   have hcnt := min_toNat (m0.regs.getXReg .X0).toBitVec (m0.regs.getXReg .X3).toBitVec
   refine exec_then (hb0 hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
-  simp only [PcOk, NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b0_length, NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b0Length] at hpc1
+  simp only [PcOk, NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b0_length, NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b0Length] at hpc1
   sym_simp at hpc1
   have hpc1' := pc_cond hpc1
   have hc : (((if (m0.regs.getXReg .X3).toBitVec.ult (m0.regs.getXReg .X0).toBitVec then
@@ -285,7 +285,7 @@ theorem eqEvalFn_spec (hp : Placed code k)
     have hpc1 := hpc1'.2 (fun h ↦ hz' (hc.mp h))
     have hpos : 0 < cnt m0 := Nat.pos_of_ne_zero hz'
     refine exec_at (hb1 hp) (exec_after run_b0 run_b1) hwf hpc1 hm1 fun st2 hm2 hpc2 ↦ ?_
-    simp only [PcOk, NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b1_length, NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b1Length] at hpc2
+    simp only [PcOk, NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b1_length, NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b1Length] at hpc2
     obtain ⟨hw, hmem, hregs⟩ := after_eq run_b1 ▸ b1_frame
     have hI : Inv m0 0 st2.data := by
       have h0 := hm2.regs .X0 _ rfl
@@ -309,7 +309,7 @@ theorem eqEvalFn_spec (hp : Placed code k)
       · show (⟨st2.data.regs.getXReg .X0, st2.data.regs.getXReg .X1⟩ : EW) = _
         rw [UInt64.toBitVec_inj.mp (h0.trans rfl), UInt64.toBitVec_inj.mp (h1.trans rfl)]
         rfl
-    refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.b2Offset) ∧ ∃ i, cnt m0 - i = n ∧
+    refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.b2Offset) ∧ ∃ i, cnt m0 - i = n ∧
       Inv m0 i st.data) (fun n st ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨hpc2, 0, rfl, hI⟩
     refine Eventually.mono (step hp hmul hpre hpc hI) fun st' h ↦ ?_
     rcases h with h | ⟨hpc', hI'⟩

@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Ring.Weight.Basic
 
@@ -115,6 +116,24 @@ theorem ew_call (h : RingWeightPre m0) {st m2 : MachineData} (hfr : WFr m0 st)
   rw [e] at hin
   omega
 
+/-- **An element of the frame across a call of `EW::square`.** -/
+theorem ew_callSq (h : RingWeightPre m0) {st m2 : MachineData} (hfr : WFr m0 st)
+    (hq : EWSquarePost st m2) {o : Nat} (ho : o + 16 ≤ 688) {x : EW}
+    (hx : NativeRustcVm.EWAt st.dmem (fb m0 + BitVec.ofNat 64 o) x) :
+    NativeRustcVm.EWAt m2.dmem (fb m0 + BitVec.ofNat 64 o) x := by
+  have e : ewSquareStack = 32 := rfl
+  have hN' := hN h
+  rw [stack_eq] at hN'
+  have hsb := stackBelow_eq hfr.sp (N' := ewSquareStack) (by rw [e]; omega)
+  have hb := base_toNat (m0 := m0) (F := 688 + ewSquareStack) (by rw [e]; omega)
+  have hnw : NoWrap (base m0 (688 + ewSquareStack)) ewSquareStack := by
+    unfold NoWrap; rw [hb]; have := m0.regs.SP.toNat_lt; rw [e]; omega
+  refine NativeRustcVm.BytesAt.of_sameOutside hx hq.2.2.1 fun i hi hin ↦ ?_
+  rw [NativeRustcVm.length_ewBytes] at hi
+  rw [hsb, Sym.inRange_iff hnw, hb, NativeRustcVm.addr_add_add, frame_toNat h (by omega)] at hin
+  rw [e] at hin
+  omega
+
 theorem at_pc {P : MachineState → Prop} {st : MachineState} {a : Int64} (h : st.pc = a)
     (c : P ⟨st.data, a⟩) : P st := by
   obtain ⟨d, pc⟩ := st
@@ -206,6 +225,26 @@ theorem mulStep (h : RingWeightPre m0) (hmul : Spec (Labels.label NativeRustcVmA
     hmul (fun _ _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ h ↦ .inl h, hq.2.2.2⟩) hpc
     (hfr1.stackOk h.1 (by decide) (by decide)) fun m2 hfr2 hq hcs ↦
       cont st.data m2 hm1 hfr1 hfr2 hq hcs
+
+/-- **A block ending in a call of `EW::square`**, writing nothing: the call's contract, the frame
+after it. -/
+theorem squareStep (h : RingWeightPre m0) (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    {rs : List (BitVec 64 × Nat)} {S S' : SState} {ds : List Directive} {i : Nat}
+    {m : MachineData} {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog i)
+    (hrun : exec ds S = some (S', .call NativeRustcVmArm.Vm.EWSquare.entryLabel)) (hfr : WFr m0 m)
+    (hm : Match (Env.ofMachine m rs) S m) (hwf : (Env.ofMachine m rs).WF) (hmem : S'.mem = [])
+    (hsp : S'.sp = S.sp)
+    (cont : ∀ st m2 : MachineData, Match (Env.ofMachine m rs) S' st → WFr m0 st → WFr m0 m2 →
+      EWSquarePost st m2 → (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.regs.getXReg r) →
+      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
+  refine exec_then hk hrun hwf hm fun st hm1 hpc ↦ ?_
+  have hfr1 : WFr m0 st.data := hfr.ofBlock hm hm1 hwf rfl hmem hsp fun r hr ↦ by simp at hr
+  exact Fr.leaf hfr1 (hN h) (N' := ewSquareStack) (by decide) keep_nil slots_le (fun _ h ↦ h.elim)
+    hsq (fun _ _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ h ↦ .inl h, hq.2.2.2⟩) hpc
+    (hfr1.stackOk h.1 (by decide) (by decide)) fun m2 hfr2 hq hcs ↦
+      cont st.data m2 hm1 hfr1 hfr2 hq hcs
+
 
 end
 

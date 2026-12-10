@@ -17,13 +17,13 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `1 << j`, as `b8` computes it from R14. -/
+/-- `1 << j`, as `b8` computes it from R13. -/
 def bitJ (j : Nat) : BitVec 64 :=
   BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (UnOp.apply .trunc .W32 (BitVec.ofNat 64 j))
 
@@ -31,7 +31,7 @@ def bitJ (j : Nat) : BitVec 64 :=
 def keepR (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
 
 /-- The projection's registers. -/
-def pRegs : List Reg64 := [.rax, .r14, .rbx, .r15, .r12, .r13]
+def pRegs : List Reg64 := [.rax, .r13, .r12, .rbx, .r14, .rbp]
 
 end
 
@@ -66,7 +66,7 @@ theorem sel_true (x : EW) : sel true x = x := rfl
 theorem rmfeProjectW_size' : rmfeProjectW.size = 16 := by
   rw [NativeVm.Equiv.rmfeProjectW_eq]; rfl
 
-variable {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- A region of the claim beside the frame. -/
 theorem wfSub [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
@@ -92,7 +92,7 @@ theorem wfSub [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
 /-- A read-only region beside the frame. -/
 theorem wfR [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
     {d : MachineData} (hb : Body m0 W o d) {r : NativeRustcVm.Region}
-    (hr : r ∈ [a.region, rcRegion, projectRegion, rhoRegion])
+    (hr : r ∈ [a, rcRegion, projectRegion, rhoRegion])
     {vars : Nat → BitVec 64} {ret : BitVec 64} : (envB m0 d [(r.addr, r.size)] vars ret).WF := by
   have g := geo_of hpre
   have hok := pre_rok hpre hr
@@ -177,7 +177,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
   {p : Array EW} {s1 : TState} {j : Nat}
 
 /-- **A block writing nothing** keeps the projection's state, and memory. -/
@@ -200,10 +200,10 @@ theorem PCore.pure (hpre : VerifyLayerPre a s c m0) {d : MachineData}
   refine cont st hm' hpc hd ⟨hb', hd ▸ hc.ts, hd ▸ hc.prod, hd ▸ hc.sp, ?_, ?_, ?_, ?_, ?_,
     hc.lt, hc.psize⟩
   · rw [hr .rax (by simp [pRegs])]; exact hc.rax
-  · rw [hr .r14 (by simp [pRegs])]; exact hc.r14
+  · rw [hr .r13 (by simp [pRegs])]; exact hc.r13
+  · rw [hr .r12 (by simp [pRegs])]; exact hc.r12
   · rw [hr .rbx (by simp [pRegs])]; exact hc.rbx
-  · rw [hr .r15 (by simp [pRegs])]; exact hc.r15
-  · rw [hr .r12 (by simp [pRegs]), hr .r13 (by simp [pRegs])]; exact hc.acc
+  · rw [hr .r14 (by simp [pRegs]), hr .rbp (by simp [pRegs])]; exact hc.acc
 
 end
 

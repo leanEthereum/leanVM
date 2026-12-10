@@ -1,7 +1,7 @@
 module
 
 public import Native.Keccak.Lanes
-public import NativeVm.Model.Verify
+public import NativeVm.Model.Transcript
 
 /-!
 # `keccak256_words`, transcribed
@@ -15,8 +15,7 @@ remaining 17 words and the padding (`padLane`: `PAD_FIRST`, `1`, at byte `len % 
 Where the words hold `len` bytes (`HoldsBytes`, the bytes past `len` zero), this is Keccak-256 of
 the bytes (`finalState_eq`, `keccak256Words_eq`): the sponge of `keccak256` absorbs the same
 lanes (`Native.Keccak.Proof.lane_block`, `lane_padBlock`). Hence the model's `hashWords`
-(`hashWords_eq`) and `fiatShamirIv` (`fiatShamirIv_eq`, its words `ivWords` held in `9 + 8 n`
-bytes, `holdsBytes_ivWords`, and word `k` of them `ivWord`, `iv_word`'s, `getD_ivWords`).
+(`hashWords_eq`).
 -/
 
 namespace NativeRustcVm.Keccak
@@ -40,15 +39,9 @@ def finalState (w : Nat → UInt64) (len : Nat) : KeccakState :=
   keccakF1600 (xorRate (wordBlocks w (len / 136)) fun k ↦ w (17 * (len / 136) + k) ^^^ padLane len k)
 
 /-- **`keccak256_words(count, len, word)`**: the first four lanes of the final state. -/
-def keccak256Words (count len : Nat) (word : Nat → UInt64) : LeanVM.Protocol.Digest :=
+def keccak256Words (count len : Nat) (word : Nat → UInt64) : LeanVM.Protocol.Digest256 :=
   Vector.ofFn fun i : Fin 4 ↦
     Keccak.lane (finalState (fun i ↦ if i < count then word i else 0) len) i
-
-/-- Word `k` of `ivWords bc`, as `iv_word(bc, k)` computes it: `tagLow`, then the top byte of word
-`k - 1` of `ext` and the low seven of word `k`, `ext` the tag's ninth byte then the bytecode. -/
-def ivWord (bc : List UInt64) (k : Nat) : UInt64 :=
-  let ext := fun i ↦ if i = 0 then tagLast <<< 56 else bc.getD (i - 1) 0
-  if k = 0 then tagLow else (ext (k - 1) >>> 56) ||| (ext k <<< 8)
 
 end
 
@@ -111,88 +104,50 @@ theorem hashWords_eq (ws : List UInt64) :
         rfl]
   rw [hashWords, List.take_of_length_le (by rw [length_wordsBytes])]
 
-theorem ivWord_succ (bc : List UInt64) (j : Nat) :
-    ivWord bc (j + 1) =
-      ((if j = 0 then tagLast <<< 56 else bc.getD (j - 1) 0) >>> 56) ||| (bc.getD j 0 <<< 8) := by
-  simp [ivWord]
+end
 
-theorem getD_eq_zero {bc : List UInt64} {i : Nat} (h : bc.length ≤ i) : bc.getD i 0 = 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-  rfl
+/-! ## Eight words
 
-theorem getElem?_append_zero (bc : List UInt64) (j : Nat) :
-    (bc ++ [0])[j]?.getD 0 = bc[j]?.getD 0 := by
-  by_cases h : j < bc.length
-  · rw [List.getElem?_append_left h]
-  · rw [List.getElem?_append_right (by omega), List.getElem?_eq_none (show bc.length ≤ j by omega)]
-    cases j - bc.length <;> simp
+`hash_words` hashes 8 words (64 bytes), one block: rustc's `keccak256_words` for it lays out the
+state the block's absorption gives (`eightState`: the words, `1`, zeros, `0x80` in lane 16's top
+byte) and permutes it once. -/
 
-theorem getElem?_ext (bc : List UInt64) (j : Nat) :
-    (tagLast <<< 56 :: (bc ++ [0]))[j]?.getD 0 =
-      if j = 0 then tagLast <<< 56 else bc[j - 1]?.getD 0 := by
-  rcases j with _ | j
+@[expose] public section
+
+/-- The lanes of the padded block of 8 words. -/
+def eightLanes (w : List UInt64) : List UInt64 :=
+  w ++ [1, 0, 0, 0, 0, 0, 0, 0, 0x8000000000000000, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/-- The state of the padded block of 8 words. -/
+def eightState (w : List UInt64) (h : w.length = 8) : KeccakState :=
+  ⟨(eightLanes w).toArray, by simp [eightLanes, h]⟩
+
+end
+
+public section
+
+theorem xorRate_eight (w : List UInt64) (h : w.length = 8) :
+    xorRate (Vector.replicate 25 0)
+      (fun k ↦ (if k < 8 then w.getD k 0 else 0) ^^^ padLane 64 k) = eightState w h := by
+  apply Vector.ext
+  intro k hk
+  match w, h with
+  | [_, _, _, _, _, _, _, _], _ =>
+    interval_cases k <;> simp [xorRate, padLane, eightState, eightLanes, LeanVM.Semantics.Keccak.lane]
+
+/-- **`hashWords` of 8 words**: the first four lanes of the permuted `eightState`. -/
+theorem hashWords_eight (w : List UInt64) (h : w.length = 8) :
+    (hashWords w.toArray).toList = (keccakF1600 (eightState w h)).toList.take 4 := by
+  rw [hashWords_eq, h, keccak256Words, finalState, show 8 * 8 / 136 = 0 from rfl,
+    show (8 * 8 : Nat) = 64 from rfl]
+  simp only [wordBlocks, Nat.mul_zero, Nat.zero_add]
+  rw [xorRate_eight w h]
+  apply List.ext_getElem
   · simp
-  · simp [getElem?_append_zero]
-
-/-- **Word `k` of `ivWords`** is `ivWord`. -/
-theorem getD_ivWords (bc : List UInt64) (k : Nat) :
-    (ivWords bc.toArray).toList.getD k 0 = ivWord bc k := by
-  rcases k with _ | j
-  · simp [ivWords, ivWord]
-  · rw [ivWord_succ]
-    by_cases hj : j < bc.length + 1
-    · simp [ivWords, hj, getElem?_ext, List.getD_eq_getElem?_getD]
-      have := getElem?_append_zero bc j
-      rw [List.getElem?_eq_getElem (by simp; omega), Option.getD_some] at this
-      rw [this]
-    · rw [getD_eq_zero (show bc.length ≤ j by omega), getD_eq_zero (show bc.length ≤ j - 1 by omega),
-        List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [ivWords]; omega)]
-      simp [show j ≠ 0 by omega]
-
-/-- A word shifted right by 56 has no byte past its first. -/
-theorem toUInt8_shift56 (x : UInt64) {r : Nat} (h1 : 1 ≤ r) (h8 : r < 8) :
-    (x >>> 56 >>> (8 * r).toUInt64).toUInt8 = 0 := by
-  apply UInt8.toNat_inj.mp
-  have hx := x.toNat_lt
-  rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_shiftRight,
-    Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow]
-  have h56 : (56 : UInt64).toNat % 64 = 56 := rfl
-  rw [h56]
-  interval_cases r <;> simp <;> omega
-
-theorem getElem_eq_getD' (l : List UInt8) {p : Nat} (h : p < l.length) : l[p] = l.getD p 0 := by
-  simp [List.getD_eq_getElem?_getD, h]
-
-/-- `ivWords` holds `9 + 8 n` bytes. -/
-theorem holdsBytes_ivWords (bc : List UInt64) :
-    HoldsBytes (ivWords bc.toArray).toList (9 + 8 * bc.length) := by
-  have hlen : (ivWords bc.toArray).toList.length = bc.length + 2 := by
-    simp [ivWords]
-  refine ⟨by rw [hlen]; omega, fun b hb ↦ ?_⟩
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb
-  rw [List.getElem_drop, getElem_eq_getD', getD_wordsBytes, getD_ivWords]
-  obtain ⟨q, hq⟩ : ∃ q, (9 + 8 * bc.length + i) / 8 = q + 1 := ⟨_, (Nat.succ_pred_eq_of_pos
-    (show 0 < (9 + 8 * bc.length + i) / 8 by omega)).symm⟩
-  rw [hq, ivWord_succ]
-  by_cases hq' : q = bc.length
-  · subst hq'
-    rw [getD_eq_zero le_rfl, show (0 : UInt64) <<< 8 = 0 from rfl, UInt64.or_zero]
-    exact toUInt8_shift56 _ (by omega) (by omega)
-  · rw [getD_eq_zero (show bc.length ≤ q by omega), getD_eq_zero (show bc.length ≤ q - 1 by omega)]
-    simp [show q ≠ 0 by omega]
-
-/-- **`fiatShamirIv`** is `keccak256_words(n + 2, 9 + 8 n, iv_word)`. -/
-theorem fiatShamirIv_eq (bc : List UInt64) :
-    fiatShamirIv bc.toArray = keccak256Words (bc.length + 2) (9 + 8 * bc.length) (ivWord bc) := by
-  rw [keccak256Words_eq (holdsBytes_ivWords bc) fun i ↦ by
-      rw [getD_ivWords]
-      split
-      · rfl
-      · obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
-        rw [ivWord_succ, getD_eq_zero (show bc.length ≤ j by omega),
-          getD_eq_zero (show bc.length ≤ j - 1 by omega)]
-        simp [show j ≠ 0 by omega]]
-  rfl
+  · intro i h1 h2
+    simp at h1
+    simp [Keccak.lane]
+    interval_cases i <;> rfl
 
 end
 

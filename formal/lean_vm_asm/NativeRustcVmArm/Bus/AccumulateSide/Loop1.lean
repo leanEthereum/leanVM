@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Bus.AccumulateSide.CallKit
 
 /-!
@@ -170,8 +170,8 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
 
 /-- **`b27`**: table block `j`'s selector. -/
 theorem turn27 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TT SL m0 L rows bl Fm j) DL m) {R : MachineState → Prop}
     (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm j) L28 m2 → KeepF m0 m m2 →

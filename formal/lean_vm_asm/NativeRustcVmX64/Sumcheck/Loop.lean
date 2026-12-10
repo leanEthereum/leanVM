@@ -28,7 +28,7 @@ open NativeVm.Model NativeRustcVm.Sumcheck
 
 /-- After `i` rounds of `sumcheckFn claim count E` from `s`: the claim `c`, the challenges in the
 first `i` slots at `sl`, the `TState` at `t` the state. -/
-def Rounds (d : Mem 64) (t : BitVec 64) (a : DecArea) (sl : BitVec 64) (claim : EW) (count : Nat)
+def Rounds (d : Mem 64) (t : BitVec 64) (a : NativeRustcVm.Region) (sl : BitVec 64) (claim : EW) (count : Nat)
     (E : Nat → Option EW) (s : TState) (i : Nat) (c : EW) : Prop :=
   ∃ xs si, (sumcheckFn claim count E i).run s = some ((xs, c), si) ∧ xs.size = i ∧
     NativeRustcVm.EWsAt d sl xs.toList ∧ TStateAt d t a si
@@ -44,7 +44,7 @@ def High (m0 : MachineData) (F lo : Nat) (q : BitVec 64) : Prop :=
 
 /-- A sumcheck's geometry: its precondition (`SumcheckOk`, `N` bytes of stack), a frame of
 `F` bytes above its callees' stacks, its slots between `lo` and `F`. -/
-structure Geo [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (t out sl : BitVec 64)
+structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (t out sl : BitVec 64)
     (count n N F : Nat) (slots : Slots) (lo : Nat) : Prop where
   ok : SumcheckOk a s m0 t out sl count n N
   le : F + sumcheckCallStack ≤ N
@@ -115,7 +115,7 @@ end
 
 /-! ## The model -/
 
-theorem rounds_zero {d : Mem 64} {t : BitVec 64} {a : DecArea} {sl : BitVec 64} {claim : EW}
+theorem rounds_zero {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {sl : BitVec 64} {claim : EW}
     {count : Nat} {E : Nat → Option EW} {s : TState} (h : TStateAt d t a s) :
     Rounds d t a sl claim count E s 0 claim :=
   ⟨#[], s, sumcheckFn_zero claim count E s, rfl, NativeRustcVm.ewsAt_nil d sl, h⟩
@@ -128,19 +128,19 @@ theorem ewsAt_push {d : Mem 64} {sl : BitVec 64} {xs : Array EW} {x : EW}
   exact ⟨h, by simpa using hx⟩
 
 /-- What a sumcheck leaves on a rejection. -/
-theorem sumcheckOut_none {d : Mem 64} {t : BitVec 64} {a : DecArea} {out sl : BitVec 64}
+theorem sumcheckOut_none {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {out sl : BitVec 64}
     (h : NativeRustcVm.WordAt d out 0) : SumcheckOut d t a out sl none :=
   ⟨h, fun _ _ _ h ↦ (nomatch h), fun _ _ h ↦ (nomatch h)⟩
 
 /-- What a sumcheck leaves on a success. -/
-theorem sumcheckOut_some {d : Mem 64} {t : BitVec 64} {a : DecArea} {out sl : BitVec 64}
+theorem sumcheckOut_some {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {out sl : BitVec 64}
     {xs : Array EW} {c : EW} {s' : TState} (ho : OptEWAt d out (some c))
     (hxs : NativeRustcVm.EWsAt d sl xs.toList) (hts : TStateAt d t a s') :
     SumcheckOut d t a out sl (some ((xs, c), s')) :=
   ⟨ho, fun xs' c' s'' h ↦ by cases h; exact hxs, fun x s'' h ↦ by cases h; exact hts⟩
 
 section
-variable [Labels] {a : DecArea} {s : TState} {m0 d d' : MachineData} {t out sl : BitVec 64}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m0 d d' : MachineData} {t out sl : BitVec 64}
   {count n N F : Nat} {slots : Slots} {lo o : Nat}
 
 namespace Geo
@@ -356,7 +356,7 @@ theorem gotAt (hf : SF m0 t sl n N F slots 0 d) {Nc : Nat} (hle : F + Nc ≤ N)
   · exact Or.inr ⟨(sl, 16 * n), by simp, g.slOk.2.1, hq⟩
 
 theorem got_area {l : Label} (hl : l ∈ (["memcpy"] : List Label)) {x : BitVec 64 × Nat}
-    (hx : x ∈ [(t, tstateBytes), (a.words, 8 * a.len), (out, 24), (sl, 16 * n),
+    (hx : x ∈ [(t, tstateBytes), (a.addr, a.size), (out, 24), (sl, 16 * n),
       (rcAddr, 192)]) : Apart (gotAddr l) 8 x.1 x.2 :=
   (g.ok.2.2.2.2.2.2.2.2.2.1 l hl).2.2.2 x hx
 
@@ -445,12 +445,12 @@ theorem squeezePre (hf : SF m0 t sl n N F slots 0 d) {si : TState}
   have hfp := hts.footprint
   unfold SqueezePre
   rw [hrdi]
-  have h1 : t.toNat + 760 ≤ (stackBelow d squeezeStack).toNat ∨
+  have h1 : t.toNat + 688 ≤ (stackBelow d squeezeStack).toNat ∨
       (stackBelow d squeezeStack).toNat + (squeezeStack + 8) ≤ t.toNat := htok.1
-  have h2 : t.toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
-  have hnw : t.toNat + 760 ≤ 2 ^ 64 := hfp.1.2
+  have h2 : t.toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+  have hnw : t.toNat + 688 ≤ 2 ^ 64 := hfp.1.2
   refine ⟨c.stackOk hat hle, c.rcAt hat hle,
-    ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_, ?_, ?_⟩,
+    ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_, ?_, ?_⟩,
     hts.sponge, ?_⟩
   · show t.toNat + 328 ≤ 2 ^ 64; omega
   · show t.toNat + 328 ≤ _ ∨ _ ≤ t.toNat; omega
@@ -463,7 +463,7 @@ theorem squeezePre (hf : SF m0 t sl n N F slots 0 d) {si : TState}
       change (gotAddr l).toNat + 8 ≤ t.toNat ∨
         t.toNat + 328 ≤ (gotAddr l).toNat
       change (gotAddr l).toNat + 8 ≤ t.toNat ∨
-        t.toNat + 760 ≤ (gotAddr l).toNat at ha
+        t.toNat + 688 ≤ (gotAddr l).toNat at ha
       omega
     · exact g.got_area hl (by simp)
 

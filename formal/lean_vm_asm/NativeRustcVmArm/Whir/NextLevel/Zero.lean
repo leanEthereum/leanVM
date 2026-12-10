@@ -17,11 +17,11 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 
 public section
 
-theorem facts_keep [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+theorem facts_keep [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
     {rounds : Array FoldRoundW} {m0 : MachineData} (h : NextLevelPre a s level w rounds m0)
-    {d d' : Mem 64} {o' n' : Nat} (ho' : o' + n' ≤ 8192)
+    {d d' : Mem 64} {o' n' : Nat} (ho' : o' + n' ≤ 8208)
     (hs : SameOutside d d' (InRange (loc m0 o') n')) {l : List (Nat × List UInt8)} {lo n : Nat}
-    (hl : Within l lo n) (hn : lo + n ≤ 8192) (hd : lo + n ≤ o' ∨ o' + n' ≤ lo)
+    (hl : Within l lo n) (hn : lo + n ≤ 8208) (hd : lo + n ≤ o' ∨ o' + n' ≤ lo)
     (hf : Facts m0 d l) : Facts m0 d' l := fun p hp ↦ by
   have g := geo h
   have := hl p hp
@@ -33,7 +33,7 @@ theorem facts_keep [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {w :
   omega
 
 section
-variable [Host] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat} {xs ood : Array EW} {v lam : EW}
   {qs : Array UInt64} {s8 : TState}
 
@@ -46,8 +46,8 @@ theorem zero_step (hp : Placed code k) (h : NextLevelPre a s level w rounds m0) 
       (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NextLevel.b18Offset) ∧ H17 a level m0 xs ood v lam qs s8 57 st'.data)) st := by
   have g := geo h
   have hf := hI.fr
-  have hmu30 : m0.regs.X5.toNat ≤ 30 := h.2.2.2.2.2.2.2.2.2.2.1
-  have hf6 : level.fold ≤ 6 := h.2.2.2.2.2.1
+  have hmu30 : m0.regs.X5.toNat ≤ 30 := h.2.2.2.2.2.2.2.2.2.2.2.1
+  have hf6 : level.fold ≤ 6 := h.2.2.2.2.2.2.1
   set o := 4368 + 64 * i with ho
   have hl := loc_toNat (m0 := m0) (o := o) (hN8 h) (by omega)
   have hnw : NoWrap (loc m0 o) 64 := by
@@ -83,12 +83,12 @@ theorem zero_step (hp : Placed code k) (h : NextLevelPre a s level w rounds m0) 
       omega
     · have := loc_nat h (by omega) hq
       have hsl := slots_le p hp
-      have e : (base m0 8192 + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j).toNat =
-          m0.regs.SP.toNat - 8192 + (p.1 + j) := by
+      have e : (base m0 8208 + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j).toNat =
+          m0.regs.SP.toNat - 8208 + (p.1 + j) := by
         rw [NativeRustcVm.addr_add_add]; exact loc_toNat (hN8 h) (by omega)
       rw [e] at this
       omega
-  have kr : ∀ r ∈ [XReg.X8, .X10, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26],
+  have kr : ∀ r ∈ [XReg.X8, .X10, .X19, .X21, .X22, .X23, .X24, .X25, .X26, .X20],
       st'.data.regs.getXReg r = st.data.regs.getXReg r :=
     sameRegs_ok hm hm' (by decide)
   have x9 : (st'.data.regs.getXReg .X9).toBitVec =
@@ -106,11 +106,11 @@ theorem zero_step (hp : Placed code k) (h : NextLevelPre a s level w rounds m0) 
     (by rw [hI.size]; exact hf6) (by rw [hI.osize]; exact hmu30)
   have hI' : ∀ j, j ≤ 57 → st'.data.regs.X9.toNat = 64 * j →
       H17 a level m0 xs ood v lam qs s8 j st'.data := fun j hj e ↦
-    ⟨hfr, (kr .X19 (by simp)).trans hI.x19, (kr .X20 (by simp)).trans hI.x20,
-      (kr .X21 (by simp)).trans hI.x21, (kr .X22 (by simp)).trans hI.x22,
-      by rw [show st'.data.regs.X23 = st.data.regs.X23 from kr .X23 (by simp)]; exact hI.x23,
+    ⟨hfr, (kr .X19 (by simp)).trans hI.x19, (kr .X21 (by simp)).trans hI.x21,
+      (kr .X22 (by simp)).trans hI.x22, (kr .X23 (by simp)).trans hI.x23,
       by rw [show st'.data.regs.X24 = st.data.regs.X24 from kr .X24 (by simp)]; exact hI.x24,
-      (kr .X25 (by simp)).trans hI.x25, (kr .X26 (by simp)).trans hI.x26,
+      by rw [show st'.data.regs.X25 = st.data.regs.X25 from kr .X25 (by simp)]; exact hI.x25,
+      (kr .X26 (by simp)).trans hI.x26, (kr .X20 (by simp)).trans hI.x20,
       (kr .X8 (by simp)).trans hI.x8, e,
       by rw [show st'.data.regs.X10 = st.data.regs.X10 from kr .X10 (by simp)]; exact hI.x10,
       facts_keep h (by omega) hso hW (by decide) (by omega) hI.facts, hI.size, hI.osize,
@@ -119,7 +119,7 @@ theorem zero_step (hp : Placed code k) (h : NextLevelPre a s level w rounds m0) 
         hI.qbuf,
       ts_keep h (hm'.kept hwf) hso (fun q hq ↦ by
         have := loc_nat h (by omega) hq; have := g.tS; have := g.aS; have := g.hN; omega)
-        hI.ts, hj⟩
+        hI.ts, hj, hI.oo⟩
   simp only [PcOk] at hpc'
   sym_simp at hpc'
   simp only [Env.ofMachine_regs] at hpc'

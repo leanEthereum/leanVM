@@ -41,14 +41,14 @@ theorem whirIn_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} (h : WhirIn
   ⟨⟨fun i hi ↦ by rw [NativeRustcVm.addr_add_add]; exact h.1.1 _ (by omega),
     noWrap_sub h.1.2 hk⟩, apart_sub h.2 h.1.2 hk⟩
 
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨fun i hi ↦ by rw [NativeRustcVm.addr_add_add]; exact h.1 _ (by omega), noWrap_sub h.2.1 hk,
     apart_sub h.2.2.1 h.2.1 hk, apart_sub h.2.2.2.1 h.2.1 hk, apart_sub h.2.2.2.2.1 h.2.1 hk,
     apart_sub h.2.2.2.2.2 h.2.1 hk⟩
 
-theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : WhirOut m t a x n N) (hk : o + k ≤ n) :
     WhirOut m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨outOk_sub h.1 hk, fun t' ↦ apart_sub (h.2 t') h.1.2.1 hk⟩
@@ -142,7 +142,7 @@ theorem v9_eval {x y : BitVec 64} (hx : env.load 0 56 8 = x) (hy : env.load 1 16
 end
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {o : Nat}
 
 namespace Ctx
@@ -176,7 +176,7 @@ theorem got_call {d : MachineData} {F N : Nat} (hat : At m0 F d) (hs : Sm m0 d)
     (hle : F + N ≤ whirLevelsStack) {areas : List (BitVec 64 × Nat)}
     {symbols : List Label} (hlabels : symbols.Sublist ["memcpy", "memset"])
     (hcover : ∀ ar ∈ areas, ∃ b ∈ (stackBelow m0 whirLevelsStack, whirLevelsStack + 8) ::
-      ([(tA m0, tstateBytes), (a.words, 8 * a.len), (pA m0, whirBytes),
+      ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
         (lvA m0, levelBytes * levels.length), (rspOf m0 + 8#64, 8)] ++ rodataAreas),
       b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
     GotAt d N areas symbols := by
@@ -205,7 +205,7 @@ theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hjn : j + n ≤ 1
 /-- A single level is contained in the protected level array. -/
 theorem got_level {k : Nat} (hk : k < levels.length) :
     ∃ b ∈ (stackBelow m0 whirLevelsStack, whirLevelsStack + 8) ::
-      ([(tA m0, tstateBytes), (a.words, 8 * a.len), (pA m0, whirBytes),
+      ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
         (lvA m0, levelBytes * levels.length), (rspOf m0 + 8#64, 8)] ++ rodataAreas),
       b.1.toNat ≤ (lvA m0 + BitVec.ofNat 64 (levelBytes * k)).toNat ∧
         (lvA m0 + BitVec.ofNat 64 (levelBytes * k)).toNat + levelBytes ≤ b.1.toNat + b.2 := by
@@ -230,7 +230,7 @@ theorem frame_stack {hi : Nat} (hhi : hi ≤ 112) {q : BitVec 64}
 /-- The frame's region misses the `TState`, its area and the state. -/
 theorem frame_not {hi : Nat} (hhi : hi ≤ 112) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fa m0) hi q) :
-    ¬NativeRustcVm.InRange (tA m0) tstateBytes q ∧ ¬NativeRustcVm.InRange a.words (8 * a.len) q ∧
+    ¬NativeRustcVm.InRange (tA m0) tstateBytes q ∧ ¬NativeRustcVm.InRange a.addr a.size q ∧
       ¬NativeRustcVm.InRange (pA m0) whirBytes q :=
   ⟨(c.sctx.stack_not_t (c.frame_stack hhi hq)).1, (c.sctx.stack_not_t (c.frame_stack hhi hq)).2,
     fun hp ↦ c.outs_not_frame (Or.inl hp) (inRange_mono hq (by omega))⟩
@@ -299,7 +299,7 @@ theorem call {d d' : MachineData} (hf : Fr m0 0 d) {N' : Nat} (hle : 112 + N' �
 theorem ts_call {d d' : MachineData} (hf : Fr m0 0 d) {N' : Nat}
     (hle : 112 + N' ≤ whirLevelsStack) (hsv : Saved d d') {rs : List NativeRustcVm.Region}
     (hrs : ∀ q, NativeRustcVm.InAny rs q → ¬NativeRustcVm.InRange (tA m0) tstateBytes q ∧
-      ¬NativeRustcVm.InRange a.words (8 * a.len) q)
+      ¬NativeRustcVm.InRange a.addr a.size q)
     (hch : ChangesIn d d' N' rs) {s : TState} (ht : TStateAt d.dmem (tA m0) a s) :
     TStateAt d'.dmem (tA m0) a s := by
   have hat := c.at_call hf

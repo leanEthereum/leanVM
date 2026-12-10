@@ -14,10 +14,10 @@ spill at `n(%rsp)` is at offset `8 + n`). Each run starts where a block follows 
 the proof needs a fact at, from a literal state naming the regions it touches:
 
 - `entryS` (`b0`, then `b1`, `b2`, `b3`, `b5` from its end): the claims' count word at R9;
-- `cntS`, `cntBS` (the counting loop, unrolled by two): the layout from `RAX − 120`, the pair of
+- `cntS`, `cntBS` (the counting loop, unrolled by two): the layout from `RAX − 128`, the pair of
   claims at RSI; `cntBS` with a column below `158` in R9 (`t3`, three times it, below `472`);
 - `tailS` (`b16`): the claims from R13, the last one's index in RCX; `tail2S` (`b17`): the layout
-  from `RAX − 120`, a column below `158` in RCX;
+  from `RAX − 128`, a column below `158` in RCX;
 - `regS`: the frame alone;
 - `argScS` (`b24`): the stack arguments (region 1, aliases of `512(%rsp)` to `528(%rsp)`), the
   scales' count word at the second; `scS` (`b25`): the scales' count word at R14; `sc0S` (`b26`):
@@ -53,18 +53,18 @@ def regS : SState := init [520] [(.rsp, .ptr 0 8)]
 def copyS : SState :=
   (init [520, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
-/-- The counting loop: the layout from `RAX − 120`, the pair of claims at RSI. -/
+/-- The counting loop: the layout from `RAX − 128`, the pair of claims at RSI. -/
 def cntS : SState :=
-  init [520, 3912, 1216] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 120), (.reg .rsi, 2, 0)]
+  init [520, 3920, 1216] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- `cntS` with a column below `158` in R9. -/
 def cntBS : SState :=
-  init [520, 3912, 1216] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .r9), 472)]
-    [(.reg .rax, 1, 120), (.reg .rsi, 2, 0)]
+  init [520, 3920, 1216] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .r9), 472)]
+    [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- `b16`: the claims from R13, the last one's index (below `160`) in RCX. -/
 def tailS : SState := init [520, 97280] [(.rsp, .ptr 0 8)] [] [(.reg .rcx, 160)] [(.reg .r13, 1, 0)]
-/-- `b17`: the layout from `RAX − 120`, a column below `158` in RCX. -/
+/-- `b17`: the layout from `RAX − 128`, a column below `158` in RCX. -/
 def tail2S : SState :=
-  init [520, 3912] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rcx), 472)] [(.reg .rax, 1, 120)]
+  init [520, 3920] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rcx), 472)] [(.reg .rax, 1, 128)]
 /-- `b24`: the stack arguments, the scales' count word at the second. -/
 def argScS : SState := init [520, 24, 8] [(.rsp, .ptr 0 8)] [] [] (argAl ++ [(.load 1 8 8, 2, 0)])
 /-- `b25`: the scales' count word at R14. -/
@@ -76,9 +76,9 @@ def ringS : SState := init [520, 16] [(.rsp, .ptr 0 8)] [] [] [(.load 0 64 8, 1,
 /-- `b34`, `b31`: the claim at `R13 + RBP`. -/
 def claimS : SState :=
   init [520, 608] [(.rsp, .ptr 0 8)] [] [] [(.bin .add .W64 (.reg .r13) (.reg .rbp), 1, 0)]
-/-- `b35`: the layout from the spilled `RAX` (`88(%rsp)`) − 120, a column below `158` in RAX. -/
+/-- `b35`: the layout from the spilled `RAX` (`88(%rsp)`) − 128, a column below `158` in RAX. -/
 def place2S : SState :=
-  init [520, 3912] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rax), 472)] [(.load 0 96 8, 1, 120)]
+  init [520, 3920] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rax), 472)] [(.load 0 96 8, 1, 128)]
 /-- `b37`, `b39`: the scale at R14. -/
 def scaleS : SState := init [520, 16] [(.rsp, .ptr 0 8)] [] [] [(.reg .r14, 1, 0)]
 /-- `b38`, `b46`: the stack arguments. -/

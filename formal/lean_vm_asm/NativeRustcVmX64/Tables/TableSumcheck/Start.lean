@@ -27,7 +27,7 @@ open NativeRustcVm (wordOf ewsOf)
 def nR (heights : Array Nat) : Nat := heights.foldl max 0
 
 /-- **After the prologue**: the arguments in callee-saved registers, `n` in R13, the `TState`. -/
-structure St0 [Labels] (a : DecArea) (s : TState) (heights : Array Nat) (m0 d : MachineData) :
+structure St0 [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (m0 d : MachineData) :
     Prop where
   r13 : reg d .r13 = BitVec.ofNat 64 (nR heights)
   rbp : reg d .rbp = cpA m0
@@ -73,7 +73,7 @@ theorem foldl_max_lt (H : Array Nat) (h : H.size = 6) (hle : ∀ x ∈ H, x ≤ 
     H.foldl max 0 < 2 ^ 64 := by
   have := foldl_max_le H h hle; omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b0Offset) :=

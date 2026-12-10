@@ -20,7 +20,7 @@ open LeanVM.Parameters
 @[expose] public section
 
 /-- **At `b34`**: the levels at the frame's byte 112, their count in X5. -/
-structure AtB34 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB34 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   com : Common a s layout cs m0 st
@@ -62,7 +62,7 @@ theorem written_r {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {F : Nat} (
   rw [Sym.inRange_iff (hwf.noWrap r b F h0)]
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData} {ls : List Whir.Level}
 

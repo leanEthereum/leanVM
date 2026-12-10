@@ -55,7 +55,7 @@ end
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState}
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 theorem stack_eq : ringSwitchStack = 3440 := rfl
 
@@ -85,7 +85,7 @@ theorem o_frame : Apart (oA m0) ringWBytes (fb m0) 432 :=
 theorem s_frame : Apart (sA m0) 1024 (fb m0) 432 :=
   apart_frame (hN h) (by decide) h.2.2.2.2.2.1.2
 
-theorem w_frame : Apart a.words (8 * a.len) (fb m0) 432 :=
+theorem w_frame : Apart a.addr a.size (fb m0) 432 :=
   apart_frame (hN h) (by decide) h.2.2.2.1.2.1
 
 theorem o_noWrap : NoWrap (oA m0) ringWBytes := h.2.2.2.2.1.2.1

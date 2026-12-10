@@ -37,7 +37,7 @@ def cbRegs : List Reg64 := [.rbp, .r12, .r13, .r14, .r15, .rdi, .r8]
 def keeps (rs : List Reg64) (S : SState) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
 
 /-- **From the prologue to the squeeze.** -/
-structure CB [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (m0 st : MachineData) :
+structure CB [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (m0 st : MachineData) :
     Prop where
   ok : Ok m0 st 8
   ts : TStateAt st.dmem (tA m0) a s
@@ -51,11 +51,11 @@ structure CB [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (m0 s
   ring : NativeRustcVm.WordAt st.dmem (off (stackBelow m0 512) 64) (UInt64.ofBitVec (reg m0 .rcx))
 
 /-- **The counting loop's head**, before claims `2j`, `2j + 1`. -/
-structure Head [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Head [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   cb : CB a s cs m0 st
   hj : 2 * j + 2 ≤ cs.size
-  rax : reg st .rax = off (layA m0) 120
+  rax : reg st .rax = off (layA m0) 128
   rdx : (reg st .rdx).toNat = 2 * (cs.size / 2)
   rcx : (reg st .rcx).toNat = 2 * j
   rsi : reg st .rsi = off (clA m0) (8 + 608 * (2 * j))
@@ -65,7 +65,7 @@ structure Head [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Arra
 def headRegs : List Reg64 := [.rax, .rdx, .rcx, .rsi, .rbx]
 
 /-- **The pair's bits**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_6`. -/
-structure Mid [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   hd : Head a s layout cs m0 j st
   r11 : (reg st .r11).toNat = bitAt layout cs (2 * j)
@@ -73,7 +73,7 @@ structure Mid [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array
 
 /-- The counting loop's blocks' environment: the frame, the layout, claims `2j`, `2j + 1`. -/
 abbrev cntEnv (m0 st : MachineData) (j : Nat) (ret : BitVec 64) : Env :=
-  frameEnv m0 st 512 [(layA m0, 3912), (off (clA m0) (8 + 608 * (2 * j)), 1216)] (fun _ ↦ 0) ret
+  frameEnv m0 st 512 [(layA m0, 3920), (off (clA m0) (8 + 608 * (2 * j)), 1216)] (fun _ ↦ 0) ret
 
 end
 
@@ -107,7 +107,7 @@ theorem bitAt_eq {layout : LayoutW} {cs : Array ColumnClaimW} {i : Nat} (hi : i 
   omega
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -161,13 +161,13 @@ theorem Ok.col {st : MachineData} {o : Nat} (hok : Ok m0 st o) {i : Nat} (hi : i
 /-- **Claim `i` counted**, by its column and its placement's `present` word. -/
 theorem Ok.bit_eq {st : MachineData} {o : Nat} (hok : Ok m0 st o) {i : Nat} (hi : i < cs.size) :
     bitAt layout cs i = if cs[i].column ≤ 157 then
-      (if NativeRustcVm.wordOf st.dmem (off (layA m0) (120 + 24 * cs[i].column)) = 0 then 0 else 1)
+      (if NativeRustcVm.wordOf st.dmem (off (layA m0) (128 + 24 * cs[i].column)) = 0 then 0 else 1)
       else 0 := by
   rw [bitAt_eq hi, onStack_isSome (hok.lay h)]
   by_cases hc : cs[i].column ≤ 157
   · have : cs[i].column < 158 := by omega
     simp only [this, decide_true, Bool.true_and, hc, ↓reduceIte]
-    by_cases hw : NativeRustcVm.wordOf st.dmem (off (layA m0) (120 + 24 * cs[i].column)) = 0
+    by_cases hw : NativeRustcVm.wordOf st.dmem (off (layA m0) (128 + 24 * cs[i].column)) = 0
     · simp [hw]
     · simp [hw]
   · have : ¬ cs[i].column < 158 := by omega
@@ -179,7 +179,7 @@ theorem Ok.cnt_wf' {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j : Nat}
   have hl := (h.ins _ mem_lay).1
   have hc := (h.ins _ mem_cl).1
   have hcb : NativeRustcVm.Layout.claimsBytes = 97288 := rfl
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3912 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
   simp only [hcb] at hc
   simp only [hlb] at hl
   have hcn : (clA m0).toNat + 97288 ≤ 2 ^ 64 := hc.1.2
@@ -219,11 +219,11 @@ theorem Ok.col_eval {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j e i : Nat
 /-- A placement's `present` word. -/
 theorem Ok.place_load {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j c : Nat} (hc : c ≤ 157)
     (ret : BitVec 64) :
-    (cntEnv m0 st j ret).load 1 (120 + 24 * c) 8 =
-      (NativeRustcVm.wordOf st.dmem (off (layA m0) (120 + 24 * c))).toBitVec := by
-  have hm : NativeRustcVm.Mapped st.dmem (off (layA m0) (120 + 24 * c)) 8 := by
+    (cntEnv m0 st j ret).load 1 (128 + 24 * c) 8 =
+      (NativeRustcVm.wordOf st.dmem (off (layA m0) (128 + 24 * c))).toBitVec := by
+  have hm : NativeRustcVm.Mapped st.dmem (off (layA m0) (128 + 24 * c)) 8 := by
     have hl := (h.ins _ mem_lay).1.1.1
-    exact mapped_off (Mapped.keeps hl hok.fr.kept) (by show _ ≤ 3912; omega)
+    exact mapped_off (Mapped.keeps hl hok.fr.kept) (by show _ ≤ 3920; omega)
   exact load_ofMachine (r := 1) rfl (NativeRustcVm.wordAt_of_mapped hm)
 
 /-- **The `present` bit** `setne` leaves for claim `i`, its column (at most `157`) in `X`. -/
@@ -231,10 +231,10 @@ theorem Ok.bit_val {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j i : Nat} (
     (hc : cs[i].column ≤ 157) {ret : BitVec 64} (X : Sym)
     (hX : (X.eval (cntEnv m0 st j ret)).toNat = cs[i].column) :
     ((Sym.bin .merge .W8 (.lit 0) (.ite (.not (.cmp .eq .W64
-      (.loadx 1 120 (.bin .mul .W64 (t3 X) (.lit 8)) 8) (.lit 0))) (.lit 1) (.lit 0))).eval
+      (.loadx 1 128 (.bin .mul .W64 (t3 X) (.lit 8)) 8) (.lit 0))) (.lit 1) (.lit 0))).eval
         (cntEnv m0 st j ret)).toNat = bitAt layout cs i := by
   rw [eval_bit]
-  show (BitVec.ofNat 64 (if (cntEnv m0 st j ret).load 1 (120 +
+  show (BitVec.ofNat 64 (if (cntEnv m0 st j ret).load 1 (128 +
     ((Sym.bin .mul .W64 (t3 X) (.lit 8)).eval (cntEnv m0 st j ret)).toNat) 8 = 0#64 then 0 else 1)).toNat = _
   rw [toNat_idx X (by rw [hX]; omega), hX, hok.place_load h hc, hok.bit_eq h hi]
   simp only [hc, ↓reduceIte, u64_bv0]

@@ -9,9 +9,9 @@ public import NativeRustcVm.Whir.MathFold
 
 The lanes at RDI (`aOf`) after `r` rounds are `foldMem` of the entry's (`lanesOf`, `LanesAt`);
 the frame from `fbOf` spills `x` at 32, the rounds' end at 24 (`Base`), the round's pointer at 40,
-the factor's limbs at 16 (`c0`), 8 (`c1`).
-- `RInv r` at a round's head (`b4`); `TInv r i` at the turn's head (`b10`): turn `i` of round
-  `r`; `EInv r` after round `r` (`b3`); `Done` after the rounds (`b13`).
+the size left at 8, the factor's limb `c0` at 16 (`c1` in R15).
+- `RInv r` at a round's head (`b3`); `TInv r i` at the turn's head (`b7`): turn `i` of round
+  `r`; `EInv r` after round `r` (`b2`); `Done` after the rounds (`b10`).
 -/
 
 namespace NativeRustcVmX64.Whir.FoldRow
@@ -66,7 +66,7 @@ structure RInv (m0 : MachineData) (r : Nat) (st : MachineData) : Prop where
   base : Base m0 st
   hr : r < rnOf m0
   rcx : reg st .rcx = rpOf m0 + BitVec.ofNat 64 (32 * r)
-  rbx : reg st .rbx = BitVec.ofNat 64 (nOf m0 >>> r)
+  r12 : reg st .r12 = BitVec.ofNat 64 (nOf m0 >>> r)
   lanes : LanesAt m0 st.dmem (lanesAt m0 r)
 
 /-- A turn's head. -/
@@ -75,11 +75,11 @@ structure TInv (m0 : MachineData) (r i : Nat) (st : MachineData) : Prop where
   hr : r < rnOf m0
   rd : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofBitVec (rpOf m0 + BitVec.ofNat 64 (32 * r)))
   f0 : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 16) (facOf m0 r).c0
-  f1 : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) (facOf m0 r).c1
+  f1 : reg st .r15 = (facOf m0 r).c1.toBitVec
+  half : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) (.ofBitVec (BitVec.ofNat 64 (nOf m0 >>> (r + 1))))
   hi : i < nOf m0 >>> (r + 1)
-  rbx : reg st .rbx = BitVec.ofNat 64 (nOf m0 >>> (r + 1))
-  r12 : reg st .r12 = BitVec.ofNat 64 i
-  r13 : reg st .r13 = BitVec.ofNat 64 (8 + 16 * i)
+  rbx : reg st .rbx = BitVec.ofNat 64 (16 * (nOf m0 >>> (r + 1)))
+  r13 : reg st .r13 = BitVec.ofNat 64 (16 * i)
   lanes : LanesAt m0 st.dmem (foldPart (xOf m0) (rdOf m0 r) i (lanesAt m0 r))
 
 /-- After round `r`. -/
@@ -87,14 +87,14 @@ structure EInv (m0 : MachineData) (r : Nat) (st : MachineData) : Prop where
   base : Base m0 st
   hr : r < rnOf m0
   rd : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofBitVec (rpOf m0 + BitVec.ofNat 64 (32 * r)))
-  rbx : reg st .rbx = BitVec.ofNat 64 (nOf m0 >>> (r + 1))
+  half : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) (.ofBitVec (BitVec.ofNat 64 (nOf m0 >>> (r + 1))))
   lanes : LanesAt m0 st.dmem (lanesAt m0 (r + 1))
 
 /-- After the rounds. -/
 structure Done (m0 : MachineData) (st : MachineData) : Prop where
   fr : Fr m0 st
   r14 : reg st .r14 = aOf m0
-  rbx : reg st .rbx = BitVec.ofNat 64 (nOf m0 >>> rnOf m0)
+  r12 : reg st .r12 = BitVec.ofNat 64 (nOf m0 >>> rnOf m0)
   lanes : LanesAt m0 st.dmem (lanesAt m0 (rnOf m0))
 
 end
@@ -116,13 +116,13 @@ theorem lanesAt_succ (m0 : MachineData) (r : Nat) :
     lanesAt m0 (r + 1) = foldPart (xOf m0) (rdOf m0 r) (nOf m0 >>> (r + 1)) (lanesAt m0 r) := rfl
 
 /-- **The result**: lane `0` after the rounds, `0` once no lane is left. -/
-theorem foldRow_eq' (m0 : MachineData) (hR : rnOf m0 ≤ 6) :
-    foldRow (ewSlice m0 (reg m0 .rdi) (min (reg m0 .rsi).toNat laneCap)) (.ofBitVec (reg m0 .rdx))
+theorem foldRow_eq' (m0 : MachineData) (hR : rnOf m0 ≤ 6) (hn : nOf m0 ≤ laneCap) :
+    foldRow (ewSlice m0 (reg m0 .rdi) (reg m0 .rsi).toNat) (.ofBitVec (reg m0 .rdx))
       (roundsOf m0.dmem (reg m0 .rcx) (reg m0 .r8).toNat).toArray =
       if nOf m0 >>> rnOf m0 = 0 then 0 else lanesAt m0 (rnOf m0) 0 := by
   have := foldRow_eq (xOf m0) (roundsAr m0) (nOf m0) (v0 m0)
-    (ewSlice m0 (reg m0 .rdi) (min (reg m0 .rsi).toNat laneCap))
-    (by simp [ewSlice, nOf, laneCap]) (fun j hj ↦ by simp [ewSlice, v0, aOf])
+    (ewSlice m0 (reg m0 .rdi) (reg m0 .rsi).toNat)
+    (by unfold nOf laneCap at hn; simp [ewSlice, nOf]; omega) (fun j hj ↦ by simp [ewSlice, v0, aOf])
     (by rw [roundsAr_size]; exact hR)
   rw [roundsAr_size] at this
   exact this

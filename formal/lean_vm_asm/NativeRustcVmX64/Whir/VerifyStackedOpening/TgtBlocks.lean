@@ -20,12 +20,12 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 @[expose] public section
 
 /-- **Claim `i` done**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_25`. -/
-structure Done [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
     Prop where
   acc : Acc a s layout target cs value m0 (i + 1) st
   w96 : NativeRustcVm.WordAt st.dmem (off (stackBelow m0 512) 96)
-    (UInt64.ofBitVec (off (layA m0) 120))
+    (UInt64.ofBitVec (off (layA m0) 128))
   hi : i < cs.size
   rbp : (reg st .rbp).toNat = 608 * i
   r15 : (reg st .r15).toNat = 608 * cs.size
@@ -42,7 +42,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -129,7 +129,7 @@ theorem clMatch [Labels] {m0 st : MachineData} {i : Nat} {ret : BitVec 64}
       rw [h13, bv_of_toNat hbp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, off_add]
       rfl, trivial⟩
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

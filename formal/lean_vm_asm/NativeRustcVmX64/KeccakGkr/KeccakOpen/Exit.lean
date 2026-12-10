@@ -16,11 +16,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcrip
 open NativeRustcVmX64.Vm.KeccakOpen
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off inRange_iff' Mapped.keeps
-  bytesAt_congr DecArea tstateBytes TStateAt Touch)
+  bytesAt_congr tstateBytes TStateAt Touch)
 
 @[expose] public section
 
-def Goal [Host] (a : DecArea) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
+def Goal [Host] (a : NativeRustcVm.Region) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ KeccakOpenPost a s c m0 st.data
 
@@ -41,7 +41,7 @@ theorem open_some {L f n : Nat} {c : KeccakClaimW} {v v' : EW} {s s' : TState} {
   rw [← NativeRustcVm.KeccakGkr.keccakOpen_rows, NativeVm.Model.keccakOpen, StateT.run_bind, h]
   rfl
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem wf_out (h : PreOk a s c m0) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     (frameEnv m0 d 2208 [(oA m0, 24)] (fun _ ↦ 0) 0).WF := by
@@ -63,7 +63,7 @@ theorem wf_out (h : PreOk a s c m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
 
 /-- The output tag, restored registers, return address and exact memory frame. -/
 theorem tail_run (hp : Placed code k) (h : PreOk a s c m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakOpen.b95Offset)) (hf : Frame m0 2208 slots 8 st.data)
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakOpen.b101Offset)) (hf : Frame m0 2208 slots 24 st.data)
     (hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem (Out m0))
     (hbx : reg st.data .rbx = oA m0) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
@@ -77,15 +77,15 @@ theorem tail_run (hp : Placed code k) (h : PreOk a s c m0) {st : MachineState}
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp_eval, by
       show reg st.data .rbx = oA m0 + BitVec.ofInt 64 0
       rw [hbx, ofInt0, BitVec.add_zero], trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b95_in_code (by simp [b95]) hp) x95 hwf nofun hpc hm
+  refine exec_at (infix_of b101_in_code (by simp [b101]) hp) x101 hwf nofun hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
-  obtain ⟨hsv, hrsp⟩ := hf.epilogue hwf hm' f95.2.1
+  obtain ⟨hsv, hrsp⟩ := hf.epilogue hwf hm' f101.1
   have hso : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
       (NativeRustcVm.InRange (oA m0) 8) := by
     have ht := sameOutside_touch hwf hm' (r := 1) (b := oA m0) (N := 24)
       (lo := 0) (hi := 8) rfl (by decide) (by
         intro w hw
-        rw [f95.2.2] at hw
+        rw [f101.2] at hw
         simp only [List.mem_singleton] at hw
         subst hw
         exact ⟨rfl, by decide⟩)
@@ -96,7 +96,7 @@ theorem tail_run (hp : Placed code k) (h : PreOk a s c m0) {st : MachineState}
   have htag : NativeRustcVm.WordAt st'.data.dmem (oA m0)
       (UInt64.ofBitVec (reg st.data .rax)) := by
     have ht := wordAt_write hm' (r := 1) (o := 0) (v := .reg .rax) rfl (by decide)
-      (by rw [f95.2.2]; decide +kernel)
+      (by rw [f101.2]; decide +kernel)
     rw [off_zero] at ht
     exact ht
   refine ⟨?_, hrsp, hsv, ?_, htag, hso, hm'.kept hwf⟩

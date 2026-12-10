@@ -27,7 +27,7 @@ open NativeRustcVmX64.Arrays (eval_load eval_reg)
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- **The claims kept** where the memory changed only in the stack. -/
@@ -67,7 +67,7 @@ theorem calleeSaved_cases {r : Reg64} (h : calleeSaved r = true) :
   simpa [NativeRustcVmX64.Arrays.calleeRegs] using this
 
 section
-variable [Host] {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 

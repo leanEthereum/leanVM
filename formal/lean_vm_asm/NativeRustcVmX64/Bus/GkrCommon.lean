@@ -94,7 +94,7 @@ theorem Frame.call_at {c : Nat} (hf : Frame m0 F slots c d) (hs : Saved d d')
   · exact (hs.1 r hr).trans (hf.regs r hr hsl)
 
 /-- A state of the frame at offset `c` is at a call of a function with an `F - c`-byte frame. -/
-theorem Fr.at_ [Labels] {t : BitVec 64} {a : DecArea} {c : Nat} (cx : Ctx m0 t a N F)
+theorem Fr.at_ [Labels] {t : BitVec 64} {a : NativeRustcVm.Region} {c : Nat} (cx : Ctx m0 t a N F)
     (h : Fr m0 F N slots outs c d) (hc : c ≤ F)
     (hout : ∀ q, outs q → ¬ NativeRustcVm.InRange rcAddr 192 q) : At m0 (F - c) d :=
   ⟨by rw [h.frame.sp, off_fb cx.stack cx.le hc], h.frame.kept,
@@ -215,18 +215,20 @@ theorem written_fb [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → Bit
   rw [inRange_toNat (by omega)]
   omega
 
-/-- A block's writes in region 0 below `F` or in region 1, `x`, of `n` bytes. -/
-theorem written_fb1 [Labels] {x : BitVec 64} {n : Nat} {vars : Nat → BitVec 64}
+/-- A block's writes in region 0 below `F` or in region 1, `x` of `n` bytes, between its bytes
+`lo` and `hi`. -/
+theorem written_fb1_iv [Labels] {x : BitVec 64} {n lo hi : Nat} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hS : StackOk m0 N) (hFN : F ≤ N)
-    (h0 : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ w.off + w.n ≤ n))
-    (hx : x.toNat + n ≤ 2 ^ 64) {q : BitVec 64}
+    (h0 : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi))
+    (hhi : hi ≤ n) (hx : x.toNat + n ≤ 2 ^ 64) {q : BitVec 64}
     (hq : Written (frameEnv m0 d F [(x, n)] vars ret) S q) :
-    NativeRustcVm.InRange (stackBelow m0 F) F q ∨ NativeRustcVm.InRange x n q := by
+    NativeRustcVm.InRange (stackBelow m0 F) F q ∨ NativeRustcVm.InRange (off x lo) (hi - lo) q := by
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hq
   have := hS.1
   have := hS.2.1
+  have := q.isLt
   have hfb := stackBelow_toNat (m := m0) (n := F) (by omega)
-  rcases h0 w hw with ⟨hr, hle⟩ | ⟨hr, hle⟩
+  rcases h0 w hw with ⟨hr, hle⟩ | ⟨hr, hlo, hle⟩
   · rw [hr] at hb
     cases hb
     left
@@ -235,8 +237,20 @@ theorem written_fb1 [Labels] {x : BitVec 64} {n : Nat} {vars : Nat → BitVec 64
   · rw [hr] at hb
     cases hb
     right
-    rw [inRange_toNat hx]
+    have ho : (off x lo).toNat = x.toNat + lo := toNat_off (by omega)
+    rw [inRange_toNat (by omega), ho]
     omega
+
+/-- A block's writes in region 0 below `F` or in region 1, `x`, of `n` bytes. -/
+theorem written_fb1 [Labels] {x : BitVec 64} {n : Nat} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} {S : SState} (hS : StackOk m0 N) (hFN : F ≤ N)
+    (h0 : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ w.off + w.n ≤ n))
+    (hx : x.toNat + n ≤ 2 ^ 64) {q : BitVec 64}
+    (hq : Written (frameEnv m0 d F [(x, n)] vars ret) S q) :
+    NativeRustcVm.InRange (stackBelow m0 F) F q ∨ NativeRustcVm.InRange x n q := by
+  have := written_fb1_iv (lo := 0) hS hFN
+    (fun w hw ↦ (h0 w hw).imp id fun h ↦ ⟨h.1, Nat.zero_le _, h.2⟩) le_rfl hx hq
+  rwa [off_zero, Nat.sub_zero] at this
 
 /-- **The prologue**, from the entry, writing only the frame. -/
 theorem Fr.of_prologue [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}

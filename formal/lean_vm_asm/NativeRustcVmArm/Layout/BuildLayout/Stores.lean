@@ -14,6 +14,7 @@ row count's `bit_length` left in X0 (`stores`).
 
 namespace NativeRustcVmArm.Layout.BuildLayout
 
+open LeanVM (bitLength log2Ceil)
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BuildLayout
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
@@ -37,33 +38,33 @@ theorem cs21_callee : ∀ r ∈ XReg.X21 :: cs, calleeSaved r = true := by decid
 omit [Host] in
 theorem lay_match [Labels] {m0 : MachineData} {st : MachineData} (h22 : st.regs.getXReg .X22 = m0.regs.X3) {o : Int}
     (h21 : (st.regs.getXReg .X21).toBitVec = ll m0 + BitVec.ofInt 64 o) :
-    Match (Env.ofMachine st [(ll m0, 120)]) (layS o) st :=
+    Match (Env.ofMachine st [(ll m0, 128)]) (layS o) st :=
   match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
     ⟨by show _ = ll m0 + BitVec.ofInt 64 0; rw [Layout.ofInt_zero, BitVec.add_zero]
         exact congrArg UInt64.toBitVec h22, h21, trivial⟩ trivial trivial trivial
 
 /-- **The stores** `b9` to `b14`. -/
 theorem stores (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {bc : Array UInt64}
+    (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {bc : Nat}
     {m0 : MachineData} (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b9Offset))
     (hbd : Bd m0 st.data) (h22 : st.data.regs.getXReg .X22 = m0.regs.X3) {R : MachineState → Prop}
     (cont : ∀ st6 : MachineState, st6.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b15Offset) → Bd m0 st6.data →
       st6.data.regs.getXReg .X22 = m0.regs.X3 →
-      (st6.data.regs.getXReg .X21).toBitVec = ll m0 + BitVec.ofInt 64 24 →
+      (st6.data.regs.getXReg .X21).toBitVec = ll m0 + BitVec.ofInt 64 32 →
       (∀ r ∈ [XReg.X19, .X20, .X23], st6.data.regs.getXReg r = st.data.regs.getXReg r) →
       st6.data.regs.X0.toNat = bitLength ((st.data.regs.getXReg .X23).toNat - 1) →
       Ws st6.data.dmem (ll m0)
-        [(56, hw (st.data.regs.getXReg .X24)), (104, st.data.regs.getXReg .X24),
-         (48, hw (st.data.regs.getXReg .X25)), (96, st.data.regs.getXReg .X25),
-         (40, hw (st.data.regs.getXReg .X26)), (88, st.data.regs.getXReg .X26),
-         (32, hw (st.data.regs.getXReg .X27)), (80, st.data.regs.getXReg .X27),
-         (24, hw (st.data.regs.getXReg .X28)), (72, st.data.regs.getXReg .X28),
+        [(64, hw (st.data.regs.getXReg .X24)), (112, st.data.regs.getXReg .X24),
+         (56, hw (st.data.regs.getXReg .X25)), (104, st.data.regs.getXReg .X25),
+         (48, hw (st.data.regs.getXReg .X26)), (96, st.data.regs.getXReg .X26),
+         (40, hw (st.data.regs.getXReg .X27)), (88, st.data.regs.getXReg .X27),
+         (32, hw (st.data.regs.getXReg .X28)), (80, st.data.regs.getXReg .X28),
          (0, st.data.regs.getXReg .X19), (8, st.data.regs.getXReg .X20)] →
       Eventually (step1 Host.exe) R st6) :
     Eventually (step1 Host.exe) R st := by
   -- `b9`
   obtain ⟨k9, i9, r9, w9a, w9b, m9⟩ := Arrays.after_eq run_b9 ▸ b9_facts
-  have hm9 : Match (Env.ofMachine st.data [(ll m0, 120)]) lay9S st.data :=
+  have hm9 : Match (Env.ofMachine st.data [(ll m0, 128)]) lay9S st.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
       ⟨by show _ = ll m0 + BitVec.ofInt 64 0; rw [Layout.ofInt_zero, BitVec.add_zero]
           exact congrArg UInt64.toBitVec h22, trivial⟩ trivial trivial trivial

@@ -16,6 +16,9 @@ public import NativeRustcVmArm.Code.Vm.SumcheckOfVerifyLayer.Names
 public import NativeRustcVmArm.Code.Vm.TStateGrind.Names
 public import NativeRustcVmArm.Code.Vm.TStateReadScalars.Names
 public import NativeRustcVmArm.Code.Vm.VerifyLayer.Names
+public import NativeRustcVmArm.Code.Vm.FieldEqKernelScaled.Names
+public import NativeRustcVmArm.Code.Vm.ScaledFill.Names
+public import NativeRustcVmArm.Code.Vm.ScaledMul.Names
 public import NativeRustcVmArm.KeccakGkr.VerifyLayer.FrontF
 public import NativeRustcVmArm.KeccakGkr.VerifyLayer.Weights
 
@@ -39,14 +42,19 @@ public section
 variable [NativeRustcArm.Host] {k : Nat}
 
 /-- **`verify_layer` meets its contract**, given `bit_length`'s, `Buf<EW, 30>::extend`'s, `dot`'s,
-`EW::mul`'s, `eq_kernel`'s, `instance_weights`'s, `linear_transpose`'s, `memcpy`'s,
-`poly_eval`'s, `squeeze`'s, `sum_e`'s, the two sumchecks', `grind`'s and `read_scalars`'s. -/
+`EW::mul`'s, the equality kernels', `Scaled::fill`'s, `Scaled::mul`'s, `instance_weights`'s,
+`linear_transpose`'s, `memcpy`'s, `poly_eval`'s, `squeeze`'s, `sum_e`'s, the two sumchecks',
+`grind`'s and `read_scalars`'s. -/
 theorem verifyLayer_spec (hp : Placed code k)
     (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hek : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heks : Spec (Labels.label NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
+      EqKernelScaledPre EqKernelScaledPost)
+    (hfill : Spec (Labels.label NativeRustcVmArm.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hsm : Spec (Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     (hiw : Spec (Labels.label NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
     (hlt : ∀ ws, Spec (Labels.label NativeRustcVmArm.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws)
       (LinearTransposePost ws))
@@ -70,7 +78,7 @@ theorem verifyLayer_spec (hp : Placed code k)
   refine proj_loop hp h hmul (st0 := st.data) (p := p) (fun st' hpc' hfb hs hk hkr hacc ↦ ?_)
     47 0 st rfl hpc hi (NativeRustcVm.SameOutside.refl _ _) (fun _ h' ↦ h') (fun _ _ ↦ rfl)
   have hai : AtI m0 a c p s1 st'.data :=
-    ⟨hfb, hfm.bel h hk hs, (congrArg UInt64.toNat (kg hkr .X25)).trans hi.mi.x25,
+    ⟨hfb, hfm.bel h hk hs, (congrArg UInt64.toNat (kg hkr .X27)).trans hi.mi.x27,
       by rw [projected_eq]; exact hacc⟩
   have hrun1 : runL s c m0 = rest1 m0.regs.X1.toNat m0.regs.X2.toNat c p s1 := by
     have := run_rest m0.regs.X1.toNat m0.regs.X2.toNat c s
@@ -80,11 +88,11 @@ theorem verifyLayer_spec (hp : Placed code k)
   refine check_run hp h hmul hsum hbl (hgr a) hsq hpc2 hj hrun1
     fun st3 ch s2 hpc3 hh hrun3 ↦ ?_
   refine layer_run hp h hiw hsum hpe (hsl a) hpc3 hh hrun3 fun st4 pt v s3 hpc4 hk4 hrun4 ↦ ?_
-  refine plain_run hp h (hspl a) (hrs a) hek hpc4 hk4 hrun4
+  refine plain_run hp h (hspl a) (hrs a) heks hpc4 hk4 hrun4
     fun st5 lp tv val s5 hpc5 hl5 hrun5 ↦ ?_
   refine check2_run hp h hdot hmul hpc5 hl5 hrun5 fun st6 hpc6 hg ↦ ?_
   exact Bus.Gkr.at_pc hpc6 (g_run hp h hbl (hgr a) hsq
-    (fun st7 _ _ _ _ _ _ _ _ hpc7 hat ↦ weights_run hp h hlt hmul hmemcpy hext hpc7 hat) hg)
+    (fun st7 _ _ _ _ _ _ _ _ hpc7 hat ↦ weights_run hp h hlt hmul hfill hsm hmemcpy hext hpc7 hat) hg)
 
 end
 

@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Ring.OptOut
 public import NativeRustcVmArm.Ring.Claim.Exec
 public import NativeRustcVmArm.Ring.Column.Basic
@@ -262,8 +262,8 @@ theorem hb {ds : List Directive} {j : Nat} (h : ds.IsInfixAt code j) (hne : ds �
 
 /-- **The prologue and `eq_eval_fn`** (`b0`). -/
 theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     {R : MachineState → Prop}
     (cont : ∀ m1, Mid1 m0 m1 → Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b1Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b0Offset)⟩ := by
@@ -318,7 +318,7 @@ theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
     · exact slice_above_nil hlt (by rw [e3]; omega)
     · rw [ite_eq_right hlt] at e2
       exact slice_above (by omega) e2 e3
-  have hpre : EqEvalFnOfEqAbovePre st.data := by
+  have hpre : EqEvalFnOfProgramEvaluatePre st.data := by
     refine ⟨hfr1.stackOk h.1 (by decide) (by decide), by omega, ?_⟩
     have hxs : OffStack st.data m0.regs.X6.toBitVec (16 * m0.regs.X7.toNat) eqEvalFnStack :=
       hfr1.apart (hN h) hx.2 (by decide)

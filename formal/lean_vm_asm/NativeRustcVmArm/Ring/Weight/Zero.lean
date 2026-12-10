@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Ring.Weight.Outer
 
@@ -42,7 +43,7 @@ variable [Host] {k : Nat}
 
 /-- **A turn** (`b22` to `b25`). -/
 theorem zerTurn (hp : Placed code k) (h : RingWeightPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {j : Nat} {m : MachineData}
+    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) {j : Nat} {m : MachineData}
     (hI : ZerI m0 j m) (hQ : nQ m0 = 0) (hR : 0 < nR m0) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b22Offset) ∧ ∃ j',
         ZerI m0 j' st.data ∧ 64 - j' < 64 - j) ∨
@@ -67,7 +68,7 @@ theorem zerTurn (hp : Placed code k) (h : RingWeightPre m0)
     · rw [hm1.dmem_eq hwf rfl]; exact hI.pow l hl
   have h22 : (st1.data.regs.getXReg .X22).toBitVec = slotA m0 (nR m0) := by
     rw [k1 .X22 (by simp)]; exact hI.x22
-  refine (sqLoop h hmul rfl h22 (by decide) (hb b23_in_code (by simp [b23]) hp) run_b23
+  refine (sqLoop h hsq rfl h22 (by decide) (hb b23_in_code (by simp [b23]) hp) run_b23
     (by decide) (show k + NativeRustcVmArm.Vm.RingWeight.b23Offset + b23.length = k + NativeRustcVmArm.Vm.RingWeight.b24Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b23_next]) (hb b24_in_code (by simp [b24]) hp)
     run_b24 (by decide) (hp.label (j := NativeRustcVmArm.Vm.RingWeight.b23Offset) NativeRustcVmArm.Vm.RingWeight.label_20_at) hsI).bind fun st4 ⟨hpc4, hS⟩ ↦ at_pc hpc4 ?_
   rw [show k + NativeRustcVmArm.Vm.RingWeight.b24Offset + b24.length = k + NativeRustcVmArm.Vm.RingWeight.b25Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b24_next]]
@@ -105,9 +106,7 @@ theorem zerTurn (hp : Placed code k) (h : RingWeightPre m0)
     show _ = (A m0 j).1 + prodOf (A m0 j).2 (qL m0) ((cL m0).getD j 0)
     rw [qL_nil hQ, prodOf_nil]
   have hpow' : PowP m0 st5.data.dmem (A m0 (j + 1)).2 := fun l hl ↦ by
-    rw [hd5, hA]
-    show NativeRustcVm.EWAt _ _ (((A m0 j).2.map fun v ↦ v * v).getD l 0)
-    rw [getD_map_sq (by rw [size_A]; exact hl)]
+    rw [hd5, hA, wStep_snd, getD_map_sq (by rw [size_A]; exact hl)]
     exact hS.sq l hl
   have h24 : (st5.data.regs.getXReg .X24).toBitVec = BitVec.ofNat 64 (16 * (j + 1)) := by
     refine reg_bv hm5 rfl ?_

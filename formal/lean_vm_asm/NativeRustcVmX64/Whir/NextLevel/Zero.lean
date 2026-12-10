@@ -5,8 +5,8 @@ public import NativeRustcVmX64.Whir.NextLevel.Queries
 /-!
 # `next_level`: the zeroing loop (x86-64)
 
-`NativeRustcVmX64.Vm.NextLevel.label_9` (`b17`) zeroes the frame's 80 bytes at `RSP + RCX + 616` (the frame's offset
-`760 + 80 i`, RCX `72 + 80 i`) for `i < 46` (`zero_step`, `zero_loop`): to `b18` with `H17`.
+`NativeRustcVmX64.Vm.NextLevel.label_9` (`b17`) zeroes the frame's 80 bytes at `RSP + RCX + 632` (the frame's offset
+`776 + 80 i`, RCX `72 + 80 i`) for `i < 46` (`zero_step`, `zero_loop`): to `b18` with `H17`.
 Nothing it writes is read again.
 -/
 
@@ -18,7 +18,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.NextLevel
 
 public section
 
-theorem ofInt_neg616 : (BitVec.ofInt 64 (-616)).toNat = 2 ^ 64 - 616 := by
+theorem ofInt_neg632 : (BitVec.ofInt 64 (-632)).toNat = 2 ^ 64 - 632 := by
   rw [BitVec.toNat_ofInt]; rfl
 
 theorem mem_filter_rcx {r : Reg64} (h : r ≠ .rcx) : r ∈ allRegs.filter (· != .rcx) := by
@@ -32,7 +32,7 @@ theorem cZero_eval [Labels] (env : Env) {i : Nat} (h : env.regs .rcx = BitVec.of
   have e : (80 + (72 + 80 * i) = 3752) ↔ i = 45 := by omega
   simp only [e]
 
-variable [Host] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat} {xs ood : Array EW} {v lam : EW}
   {qs : Array UInt64} {s8 : TState}
 
@@ -49,7 +49,7 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level w rounds m0) {i : Nat}
   have hK := hH.K
   have hxs : xs.size ≤ 6 := by rw [hH.size]; exact c.fold
   have hos : ood.size ≤ 30 := by rw [hH.osize]; exact c.mu
-  set o := 760 + 80 * i with ho
+  set o := 776 + 80 * i with ho
   have hl := c.loc_toNat (j := o) (by omega)
   have hmap : NativeRustcVm.Mapped st.data.dmem (loc m0 o) 80 := fun j hj ↦ by
     have := (c.region_ok hK.fr.frame.kept).1 (o + j) (by omega)
@@ -61,7 +61,7 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level w rounds m0) {i : Nat}
   have hsp : rspOf st.data = loc m0 72 := hK.fr.frame.sp
   have hal : (Sym.bin .add .W64 (.reg .rsp) (.reg .rcx)).eval
       (Env.ofMachine st.data [(loc m0 o, 80)]) =
-      (Env.ofMachine st.data [(loc m0 o, 80)]).base 0 + BitVec.ofInt 64 (-616) := by
+      (Env.ofMachine st.data [(loc m0 o, 80)]).base 0 + BitVec.ofInt 64 (-632) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs,
       Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some, Option.getD_some]
     rw [show st.data.regs.get64 .rsp = rspOf st.data from rfl, hsp,
@@ -70,10 +70,10 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level w rounds m0) {i : Nat}
     have := g.hN; have := g.hA
     have h72 := c.loc_toNat (j := 72) (by omega)
     have e1 : (loc m0 72 + BitVec.ofNat 64 (72 + 80 * i)).toNat =
-        (rspOf m0).toNat - 8176 + 144 + 80 * i := by
+        (rspOf m0).toNat - 8192 + 144 + 80 * i := by
       rw [NativeRustcVm.toNat_add_ofNat (by rw [h72]; omega), h72]; omega
-    have e2 : (loc m0 o + BitVec.ofInt 64 (-616)).toNat = (rspOf m0).toNat - 8176 + 144 + 80 * i := by
-      rw [BitVec.toNat_add, hl, ofInt_neg616]; omega
+    have e2 : (loc m0 o + BitVec.ofInt 64 (-632)).toNat = (rspOf m0).toNat - 8192 + 144 + 80 * i := by
+      rw [BitVec.toNat_add, hl, ofInt_neg632]; omega
     rw [e1, e2]
   have hm : Match (Env.ofMachine st.data [(loc m0 o, 80)]) zeroS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨hal, trivial⟩
@@ -90,11 +90,11 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level w rounds m0) {i : Nat}
       (NativeRustcVm.InRange (fa m0) (o + 80)) :=
     NativeRustcVm.SameOutside.mono hso fun q hq ↦ c.loc_fa (by omega) hq
   have hH' : H17 a level w rounds m0 xs ood v lam qs s8 st'.data :=
-    ⟨hK', (hr .rbx (by decide)).trans hH.rbx, (hr .r12 (by decide)).trans hH.r12,
-      (hr .r14 (by decide)).trans hH.r14, by rw [hr .r15 (by decide)]; exact hH.r15,
+    ⟨hK', (hr .r14 (by decide)).trans hH.r14, (hr .rbx (by decide)).trans hH.rbx,
+      (hr .r15 (by decide)).trans hH.r15, by rw [hr .r12 (by decide)]; exact hH.r12,
       (hr .rax (by decide)).trans hH.rax, hH.ff.keep hz hxs hos, hH.size, hH.osize,
       c.qbuf_frame (hi := o + 80) (by omega) hfa hH.qbuf,
-      c.ts_frame (hi := o + 80) (by omega) (hm'.kept hwf) hfa hH.ts⟩
+      c.ts_frame (hi := o + 80) (by omega) (hm'.kept hwf) hfa hH.ts, hH.oo⟩
   have e' : reg st'.data .rcx = (Sym.bin .add .W64 (.lit 80) (.reg .rcx)).eval
       (Env.ofMachine st.data [(loc m0 o, 80)]) := hm'.regs .rcx _ hrcx'
   have hrcx2 : reg st'.data .rcx = BitVec.ofNat 64 (72 + 80 * (i + 1)) := by

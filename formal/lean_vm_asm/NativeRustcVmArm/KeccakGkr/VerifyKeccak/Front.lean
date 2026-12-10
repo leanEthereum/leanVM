@@ -12,7 +12,7 @@ public import NativeRustcVmArm.KeccakGkr.VerifyKeccak.Branch
 
 The prologue and the grind (`stepEntry`), its branch (`stepGrind`), the segment and lane
 challenges (`b3`, `b4`), the committed outputs' value (`b5`, its branch `b6`): at `b7` (`AtC`),
-the segment at frame offset 96, the lanes at 112, the value's `Option<EW>` at 960, the model's run
+the segment at frame offset 112, the lanes at 128, the value's `Option<EW>` at 976, the model's run
 the rest from the first claim (`afterCommitted`).
 -/
 
@@ -24,19 +24,19 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.VerifyKeccak
 @[expose] public section
 
 /-- **At the first claim** (`b7`). -/
-structure AtC [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+structure AtC [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m0 m : MachineData) (s4 : TState) (seg lp : Array EW) (c : EW) : Prop where
   mid : Mid m0 m
-  x19 : m.regs.getXReg .X19 = m0.regs.X4
-  x28 : m.regs.getXReg .X28 = m0.regs.X3
-  x29 : m.regs.getXReg .X29 = m0.regs.X7
+  x28 : m.regs.getXReg .X28 = m0.regs.X4
+  x29 : m.regs.getXReg .X29 = m0.regs.X3
+  x23 : m.regs.getXReg .X23 = m0.regs.X7
   ts : TStateAt m.dmem (tA m0) a s4
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) cs
   segSz : seg.size = 1
-  segv : NativeRustcVm.EWsAt m.dmem (loc m0 96) seg.toList
+  segv : NativeRustcVm.EWsAt m.dmem (loc m0 112) seg.toList
   lpSz : lp.size = 5
-  lpv : NativeRustcVm.EWsAt m.dmem (loc m0 112) lp.toList
-  cv : OptEWAt m.dmem (loc m0 960) (some c)
+  lpv : NativeRustcVm.EWsAt m.dmem (loc m0 128) lp.toList
+  cv : OptEWAt m.dmem (loc m0 976) (some c)
   run : run0 s inst output m0 =
     (afterCommitted m0.regs.X1.toNat inst (keccakFirstClaim inst seg lp output c) c).run s4
 
@@ -44,11 +44,11 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
 theorem frame_keep {d d' : Mem 64} {o n o' n' : Nat} (hn : Nums a inst m0) (hs : TKeep m0 o n d d')
-    (hle : o' + n' ≤ 3360) (hap : o' + n' ≤ o ∨ o + n ≤ o') {A : BitVec 64} (hA : A = loc m0 o')
+    (hle : o' + n' ≤ 3376) (hap : o' + n' ≤ o ∨ o + n ≤ o') {A : BitVec 64} (hA : A = loc m0 o')
     {bs : List UInt8} (hl : bs.length = n') (hb : NativeRustcVm.BytesAt d A bs) :
     NativeRustcVm.BytesAt d' A bs := by
   subst hA
@@ -91,32 +91,32 @@ theorem stepFront (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums
       fun _ m3 hmid3 hd3 hcs3 ↦ ?_
     rw [← hd3] at hts1 hcl2
     refine scStep h hn hsc (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hmid3 hts1 hcl2 rfl
-      (by decide) (by decide) (by decide) rfl rfl rfl (o := 96) (n := 1) (by decide) (by decide)
+      (by decide) (by decide) (by decide) rfl rfl rfl (o := 112) (n := 1) (by decide) (by decide)
       (by decide) fun m4 seg s2 hsr hmid4 hts4 hcl4 hseg hk4 hcs4 ↦ ?_
     refine scStep h hn hsc (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hmid4 hts4 hcl4 rfl
-      (by decide) (by decide) (by decide) rfl rfl rfl (o := 112) (n := 5) (by decide) (by decide)
+      (by decide) (by decide) (by decide) rfl rfl rfl (o := 128) (n := 5) (by decide) (by decide)
       (by decide) fun m5 lp s3 hlr hmid5 hts5 hcl5 hlp hk5 hcs5 ↦ ?_
     refine rsStep h hn hrs (b5_in_code.trans hp.1 (by simp [b5])) run_b5 hmid5 hts5 hcl5 rfl rfl
-      (by decide) rfl rfl (o := 960) (by decide) (by decide)
+      (by decide) rfl rfl (o := 976) (by decide) (by decide)
       fun st6 m6 hm6 hv hnx hmid6 hcl6 hk6 hcs6 ↦ ?_
     have hss : seg.size = 1 := Bus.Gkr.sampleChallenges_size hsr
     have hls : lp.size = 5 := Bus.Gkr.sampleChallenges_size hlr
     have hr2 : run0 s inst output m0 = (afterLane m0.regs.X1.toNat inst output seg lp).run s3 := by
       rw [hr1, afterGrind_run hsr, afterSeg_run hlr]
-    have hseg6 : NativeRustcVm.EWsAt m6.dmem (loc m0 96) seg.toList :=
-      frame_keep (o' := 96) (n' := 16) hn hk6 (by omega) (by omega) rfl
+    have hseg6 : NativeRustcVm.EWsAt m6.dmem (loc m0 112) seg.toList :=
+      frame_keep (o' := 112) (n' := 16) hn hk6 (by omega) (by omega) rfl
         (by rw [ews16, Array.length_toList, hss])
-        (frame_keep (o' := 96) (n' := 16) hn hk5 (by omega) (by omega) rfl
+        (frame_keep (o' := 112) (n' := 16) hn hk5 (by omega) (by omega) rfl
           (by rw [ews16, Array.length_toList, hss]) hseg)
-    have hlp6 : NativeRustcVm.EWsAt m6.dmem (loc m0 112) lp.toList :=
-      frame_keep (o' := 112) (n' := 80) hn hk6 (by omega) (by omega) rfl
+    have hlp6 : NativeRustcVm.EWsAt m6.dmem (loc m0 128) lp.toList :=
+      frame_keep (o' := 128) (n' := 80) hn hk6 (by omega) (by omega) rfl
         (by rw [ews16, Array.length_toList, hls]) hlp
     rw [show k + NativeRustcVmArm.Vm.VerifyKeccak.b3Offset + b3.length + b4.length + b5.length = k + NativeRustcVmArm.Vm.VerifyKeccak.b6Offset from by
       rw [← b5_next, ← b4_next, ← b3_next]
       simp only [Nat.add_assoc]]
     refine failBranch hp hn (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hmid6 rfl rfl
       (by decide) (by decide) (b := ((readScalar.run s3).map (·.1)).isSome)
-      (cond8 (o := 960) (r := (readScalar.run s3).map (·.1)) hv) (fun hf ↦ ?_)
+      (cond8 (o := 976) (r := (readScalar.run s3).map (·.1)) hv) (fun hf ↦ ?_)
       fun ht m7 hmid7 hd7 hcs7 ↦ ?_
     · cases hrs3 : readScalar.run s3 with
       | none => rw [hr2, afterLane_none hrs3]
@@ -127,12 +127,12 @@ theorem stepFront (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums
         | some q => exact ⟨q, rfl⟩
       rw [hrs3] at hv hnx
       refine cont m7 s4 seg lp c ⟨hmid7, ?_, ?_, ?_, ?_, ?_, hss, ?_, hls, ?_, ?_, ?_⟩
-      · rw [hcs7 .X19 rfl, hcs6 .X19 rfl, Match.reg_eq (matchM hn hmid5.fr) hm6 (r := .X19) rfl rfl,
-          hcs5 .X19 rfl, hcs4 .X19 rfl, hcs3 .X19 rfl, h19]
       · rw [hcs7 .X28 rfl, hcs6 .X28 rfl, Match.reg_eq (matchM hn hmid5.fr) hm6 (r := .X28) rfl rfl,
-          hcs5 .X28 rfl, hcs4 .X28 rfl, hcs3 .X28 rfl, h28]
+          hcs5 .X28 rfl, hcs4 .X28 rfl, hcs3 .X28 rfl, h19]
       · rw [hcs7 .X29 rfl, hcs6 .X29 rfl, Match.reg_eq (matchM hn hmid5.fr) hm6 (r := .X29) rfl rfl,
-          hcs5 .X29 rfl, hcs4 .X29 rfl, hcs3 .X29 rfl, h29]
+          hcs5 .X29 rfl, hcs4 .X29 rfl, hcs3 .X29 rfl, h28]
+      · rw [hcs7 .X23 rfl, hcs6 .X23 rfl, Match.reg_eq (matchM hn hmid5.fr) hm6 (r := .X23) rfl rfl,
+          hcs5 .X23 rfl, hcs4 .X23 rfl, hcs3 .X23 rfl, h29]
       · rw [hd7]; exact hnx (c, s4).1 s4 rfl
       · rw [hd7]; exact hcl6
       · rw [hd7]; exact hseg6

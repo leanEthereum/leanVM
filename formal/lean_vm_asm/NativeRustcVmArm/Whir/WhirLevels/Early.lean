@@ -19,7 +19,7 @@ open NativeRustcVmArm.Vm.WhirLevels
 public section
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **Level `2`**. -/

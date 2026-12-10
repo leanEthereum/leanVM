@@ -1,301 +1,286 @@
 module
 
-public import NativeRustcVmArm.Placed.Nodup
-public import NativeRustcVmArm.Code.Vm.Offsets
+public import VmAsm.Statement.FunctionsArm
 
 /-!
 # Every function of `leanvm_verify`'s program placed
 
-For each of the program's 137 functions `F`, `placed_F`: `Vm.F.code` sits in `Vm.code` at the index
-`Code/Vm/Offsets.lean` gives (`F.code_at`), each of its labels the only one of its name
-(`labels_nodup`), so `Placed Vm.F.code k` (`placed_of_nodup`).
+`AllPlaced` gives each function a location in the host, without requiring the raw rustc
+function order. The proof for each function reads its location from the table in
+`VmAsm.Statement.FunctionsArm`.
 -/
 
 namespace NativeRustcVmArm.Placement
 
-open NativeRustcArm
+open NativeRustcArm VmAsm.Statement.Arm
+
+set_option maxRecDepth 8000
 
 public section
 
-variable [NativeRustcArm.Host] (hP : NativeRustcArm.Host.prog = Vm.code)
+variable [Host] (hP : AllPlaced)
 include hP
 
-theorem placed_SumcheckOfSumcheckPlain : Placed Vm.SumcheckOfSumcheckPlain.code Vm.SumcheckOfSumcheckPlain.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SumcheckOfSumcheckPlain.code_at
-theorem placed_SumcheckOfVerifyLayer : Placed Vm.SumcheckOfVerifyLayer.code Vm.SumcheckOfVerifyLayer.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SumcheckOfVerifyLayer.code_at
-theorem placed_SumcheckOfGkrStep : Placed Vm.SumcheckOfGkrStep.code Vm.SumcheckOfGkrStep.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SumcheckOfGkrStep.code_at
-theorem placed_EachRowOfNextLevel : Placed Vm.EachRowOfNextLevel.code Vm.EachRowOfNextLevel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EachRowOfNextLevel.code_at
-theorem placed_EachRowOfFinalLevel : Placed Vm.EachRowOfFinalLevel.code Vm.EachRowOfFinalLevel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EachRowOfFinalLevel.code_at
-theorem placed_EqEvalFnOfEqAbove : Placed Vm.EqEvalFnOfEqAbove.code Vm.EqEvalFnOfEqAbove.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EqEvalFnOfEqAbove.code_at
-theorem placed_MultilinearEvalByOfMultilinearEval :
-    Placed Vm.MultilinearEvalByOfMultilinearEval.code Vm.MultilinearEvalByOfMultilinearEval.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.MultilinearEvalByOfMultilinearEval.code_at
-theorem placed_MultilinearEvalByOfComputedBytecodeValue :
-    Placed Vm.MultilinearEvalByOfComputedBytecodeValue.code Vm.MultilinearEvalByOfComputedBytecodeValue.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.MultilinearEvalByOfComputedBytecodeValue.code_at
-theorem placed_Keccak256WordsOfHashWords : Placed Vm.Keccak256WordsOfHashWords.code Vm.Keccak256WordsOfHashWords.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Keccak256WordsOfHashWords.code_at
-theorem placed_Keccak256WordsOfFiatShamirIv : Placed Vm.Keccak256WordsOfFiatShamirIv.code Vm.Keccak256WordsOfFiatShamirIv.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Keccak256WordsOfFiatShamirIv.code_at
-theorem placed_InsertionSortOfStackOffsets : Placed Vm.InsertionSortOfStackOffsets.code Vm.InsertionSortOfStackOffsets.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.InsertionSortOfStackOffsets.code_at
-theorem placed_VerifyBusBalanceClosure0 : Placed Vm.VerifyBusBalanceClosure0.code Vm.VerifyBusBalanceClosure0.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyBusBalanceClosure0.code_at
-theorem placed_SpongeWAbsorbNonce : Placed Vm.SpongeWAbsorbNonce.code Vm.SpongeWAbsorbNonce.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SpongeWAbsorbNonce.code_at
-theorem placed_SpongeWDuplexInput : Placed Vm.SpongeWDuplexInput.code Vm.SpongeWDuplexInput.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SpongeWDuplexInput.code_at
-theorem placed_SpongeWAbsorb : Placed Vm.SpongeWAbsorb.code Vm.SpongeWAbsorb.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SpongeWAbsorb.code_at
-theorem placed_SpongeWDuplex : Placed Vm.SpongeWDuplex.code Vm.SpongeWDuplex.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SpongeWDuplex.code_at
-theorem placed_SpongeWSqueeze : Placed Vm.SpongeWSqueeze.code Vm.SpongeWSqueeze.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SpongeWSqueeze.code_at
-theorem placed_BufEW30Extend : Placed Vm.BufEW30Extend.code Vm.BufEW30Extend.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BufEW30Extend.code_at
-theorem placed_BufEW36Extend : Placed Vm.BufEW36Extend.code Vm.BufEW36Extend.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BufEW36Extend.code_at
-theorem placed_BufEW63Extend : Placed Vm.BufEW63Extend.code Vm.BufEW63Extend.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BufEW63Extend.code_at
-theorem placed_BufEW230Extend : Placed Vm.BufEW230Extend.code Vm.BufEW230Extend.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BufEW230Extend.code_at
-theorem placed_BufU64x230Extend : Placed Vm.BufU64x230Extend.code Vm.BufU64x230Extend.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BufU64x230Extend.code_at
-theorem placed_BasisWEval : Placed Vm.BasisWEval.code Vm.BasisWEval.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BasisWEval.code_at
-theorem placed_ReaderLe : Placed Vm.ReaderLe.code Vm.ReaderLe.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ReaderLe.code_at
-theorem placed_ReaderWords : Placed Vm.ReaderWords.code Vm.ReaderWords.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ReaderWords.code_at
-theorem placed_ReaderDigest : Placed Vm.ReaderDigest.code Vm.ReaderDigest.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ReaderDigest.code_at
-theorem placed_EWMul : Placed Vm.EWMul.code Vm.EWMul.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EWMul.code_at
-theorem placed_EWSqIter : Placed Vm.EWSqIter.code Vm.EWSqIter.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EWSqIter.code_at
-theorem placed_DecodedPhaseCount : Placed Vm.DecodedPhaseCount.code Vm.DecodedPhaseCount.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.DecodedPhaseCount.code_at
-theorem placed_DecodedStreamElement : Placed Vm.DecodedStreamElement.code Vm.DecodedStreamElement.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.DecodedStreamElement.code_at
-theorem placed_DecodedPhase : Placed Vm.DecodedPhase.code Vm.DecodedPhase.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.DecodedPhase.code_at
-theorem placed_TStateNextScalar : Placed Vm.TStateNextScalar.code Vm.TStateNextScalar.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateNextScalar.code_at
-theorem placed_TStateReadScalar : Placed Vm.TStateReadScalar.code Vm.TStateReadScalar.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateReadScalar.code_at
-theorem placed_TStateReadScalars : Placed Vm.TStateReadScalars.code Vm.TStateReadScalars.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateReadScalars.code_at
-theorem placed_TStateQueryOpenings : Placed Vm.TStateQueryOpenings.code Vm.TStateQueryOpenings.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateQueryOpenings.code_at
-theorem placed_TStateReadCommitment : Placed Vm.TStateReadCommitment.code Vm.TStateReadCommitment.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateReadCommitment.code_at
-theorem placed_TStateSampleChallenges : Placed Vm.TStateSampleChallenges.code Vm.TStateSampleChallenges.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateSampleChallenges.code_at
-theorem placed_TStateSumcheckRoundPoly : Placed Vm.TStateSumcheckRoundPoly.code Vm.TStateSumcheckRoundPoly.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateSumcheckRoundPoly.code_at
-theorem placed_TStateGrind : Placed Vm.TStateGrind.code Vm.TStateGrind.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TStateGrind.code_at
-theorem placed_FormBufAddScaled : Placed Vm.FormBufAddScaled.code Vm.FormBufAddScaled.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FormBufAddScaled.code_at
-theorem placed_FormBufAddTerm : Placed Vm.FormBufAddTerm.code Vm.FormBufAddTerm.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FormBufAddTerm.code_at
-theorem placed_LayoutWPlacement : Placed Vm.LayoutWPlacement.code Vm.LayoutWPlacement.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.LayoutWPlacement.code_at
-theorem placed_RowsRow : Placed Vm.RowsRow.code Vm.RowsRow.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RowsRow.code_at
-theorem placed_FirstClaim : Placed Vm.FirstClaim.code Vm.FirstClaim.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FirstClaim.code_at
-theorem placed_KeccakOpen : Placed Vm.KeccakOpen.code Vm.KeccakOpen.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.KeccakOpen.code_at
-theorem placed_KeccakPhase : Placed Vm.KeccakPhase.code Vm.KeccakPhase.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.KeccakPhase.code_at
-theorem placed_SlotWeights : Placed Vm.SlotWeights.code Vm.SlotWeights.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SlotWeights.code_at
-theorem placed_VerifyLayer : Placed Vm.VerifyLayer.code Vm.VerifyLayer.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyLayer.code_at
-theorem placed_VerifyKeccak : Placed Vm.VerifyKeccak.code Vm.VerifyKeccak.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyKeccak.code_at
-theorem placed_InstanceWeights : Placed Vm.InstanceWeights.code Vm.InstanceWeights.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.InstanceWeights.code_at
-theorem placed_LinearTranspose : Placed Vm.LinearTranspose.code Vm.LinearTranspose.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.LinearTranspose.code_at
-theorem placed_KeccakPi : Placed Vm.KeccakPi.code Vm.KeccakPi.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.KeccakPi.code_at
-theorem placed_OpenPhase : Placed Vm.OpenPhase.code Vm.OpenPhase.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.OpenPhase.code_at
-theorem placed_Climb : Placed Vm.Climb.code Vm.Climb.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Climb.code_at
-theorem placed_RingSwitch : Placed Vm.RingSwitch.code Vm.RingSwitch.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RingSwitch.code_at
-theorem placed_RingTarget : Placed Vm.RingTarget.code Vm.RingTarget.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RingTarget.code_at
-theorem placed_RingCoefficients : Placed Vm.RingCoefficients.code Vm.RingCoefficients.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RingCoefficients.code_at
-theorem placed_RingPsi : Placed Vm.RingPsi.code Vm.RingPsi.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RingPsi.code_at
-theorem placed_BlockForm : Placed Vm.BlockForm.code Vm.BlockForm.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BlockForm.code_at
-theorem placed_BusLayout : Placed Vm.BusLayout.code Vm.BusLayout.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BusLayout.code_at
-theorem placed_Fingerprints : Placed Vm.Fingerprints.code Vm.Fingerprints.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Fingerprints.code_at
-theorem placed_BytecodeShare : Placed Vm.BytecodeShare.code Vm.BytecodeShare.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BytecodeShare.code_at
-theorem placed_AccumulateSide : Placed Vm.AccumulateSide.code Vm.AccumulateSide.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.AccumulateSide.code_at
-theorem placed_VerifyBusBalance : Placed Vm.VerifyBusBalance.code Vm.VerifyBusBalance.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyBusBalance.code_at
-theorem placed_ComputedBytecodeValue : Placed Vm.ComputedBytecodeValue.code Vm.ComputedBytecodeValue.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ComputedBytecodeValue.code_at
-theorem placed_GkrLayers : Placed Vm.GkrLayers.code Vm.GkrLayers.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.GkrLayers.code_at
-theorem placed_VerifyGkrGrandProducts : Placed Vm.VerifyGkrGrandProducts.code Vm.VerifyGkrGrandProducts.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyGkrGrandProducts.code_at
-theorem placed_GkrStep : Placed Vm.GkrStep.code Vm.GkrStep.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.GkrStep.code_at
-theorem placed_FoldRound : Placed Vm.FoldRound.code Vm.FoldRound.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FoldRound.code_at
-theorem placed_GlueLevel : Placed Vm.GlueLevel.code Vm.GlueLevel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.GlueLevel.code_at
-theorem placed_GluedEval : Placed Vm.GluedEval.code Vm.GluedEval.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.GluedEval.code_at
-theorem placed_NextLevel : Placed Vm.NextLevel.code Vm.NextLevel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.NextLevel.code_at
-theorem placed_NovelEval : Placed Vm.NovelEval.code Vm.NovelEval.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.NovelEval.code_at
-theorem placed_QueryBits : Placed Vm.QueryBits.code Vm.QueryBits.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.QueryBits.code_at
-theorem placed_FinalLevel : Placed Vm.FinalLevel.code Vm.FinalLevel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FinalLevel.code_at
-theorem placed_FoldRounds : Placed Vm.FoldRounds.code Vm.FoldRounds.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FoldRounds.code_at
-theorem placed_WhirLevels : Placed Vm.WhirLevels.code Vm.WhirLevels.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.WhirLevels.code_at
-theorem placed_InducedWeight : Placed Vm.InducedWeight.code Vm.InducedWeight.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.InducedWeight.code_at
-theorem placed_SampleQueries : Placed Vm.SampleQueries.code Vm.SampleQueries.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SampleQueries.code_at
-theorem placed_SubspaceTable : Placed Vm.SubspaceTable.code Vm.SubspaceTable.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SubspaceTable.code_at
-theorem placed_SubspaceAtTable : Placed Vm.SubspaceAtTable.code Vm.SubspaceAtTable.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SubspaceAtTable.code_at
-theorem placed_VerifyStackedOpening : Placed Vm.VerifyStackedOpening.code Vm.VerifyStackedOpening.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyStackedOpening.code_at
-theorem placed_Ladder : Placed Vm.Ladder.code Vm.Ladder.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Ladder.code_at
-theorem placed_FoldRow : Placed Vm.FoldRow.code Vm.FoldRow.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FoldRow.code_at
-theorem placed_LanesOf : Placed Vm.LanesOf.code Vm.LanesOf.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.LanesOf.code_at
-theorem placed_ClimbLevel : Placed Vm.ClimbLevel.code Vm.ClimbLevel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ClimbLevel.code_at
-theorem placed_WriteOpenings : Placed Vm.WriteOpenings.code Vm.WriteOpenings.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.WriteOpenings.code_at
-theorem placed_Find : Placed Vm.Find.code Vm.Find.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Find.code_at
-theorem placed_InsD : Placed Vm.InsD.code Vm.InsD.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.InsD.code_at
-theorem placed_Decode : Placed Vm.Decode.code Vm.Decode.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Decode.code_at
-theorem placed_PhaseM : Placed Vm.PhaseM.code Vm.PhaseM.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.PhaseM.code_at
-theorem placed_RdRows : Placed Vm.RdRows.code Vm.RdRows.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RdRows.code_at
-theorem placed_BitLength : Placed Vm.BitLength.code Vm.BitLength.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BitLength.code_at
-theorem placed_IndexMleFrom : Placed Vm.IndexMleFrom.code Vm.IndexMleFrom.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.IndexMleFrom.code_at
-theorem placed_PaddingWeight : Placed Vm.PaddingWeight.code Vm.PaddingWeight.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.PaddingWeight.code_at
-theorem placed_SelectorPoint : Placed Vm.SelectorPoint.code Vm.SelectorPoint.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SelectorPoint.code_at
-theorem placed_Dot : Placed Vm.Dot.code Vm.Dot.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Dot.code_at
-theorem placed_Kinv : Placed Vm.Kinv.code Vm.Kinv.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Kinv.code_at
-theorem placed_Kmul : Placed Vm.Kmul.code Vm.Kmul.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Kmul.code_at
-theorem placed_Kpow : Placed Vm.Kpow.code Vm.Kpow.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Kpow.code_at
-theorem placed_SumE : Placed Vm.SumE.code Vm.SumE.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.SumE.code_at
-theorem placed_Powers : Placed Vm.Powers.code Vm.Powers.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Powers.code_at
-theorem placed_ProdE : Placed Vm.ProdE.code Vm.ProdE.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ProdE.code_at
-theorem placed_EqEval : Placed Vm.EqEval.code Vm.EqEval.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EqEval.code_at
-theorem placed_EqKernel : Placed Vm.EqKernel.code Vm.EqKernel.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.EqKernel.code_at
-theorem placed_PolyEval : Placed Vm.PolyEval.code Vm.PolyEval.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.PolyEval.code_at
-theorem placed_PushClaim : Placed Vm.PushClaim.code Vm.PushClaim.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.PushClaim.code_at
-theorem placed_RingWeight : Placed Vm.RingWeight.code Vm.RingWeight.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RingWeight.code_at
-theorem placed_CommitStack : Placed Vm.CommitStack.code Vm.CommitStack.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.CommitStack.code_at
-theorem placed_ColumnWeight : Placed Vm.ColumnWeight.code Vm.ColumnWeight.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ColumnWeight.code_at
-theorem placed_RingClaimWeight : Placed Vm.RingClaimWeight.code Vm.RingClaimWeight.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.RingClaimWeight.code_at
-theorem placed_ReadOod : Placed Vm.ReadOod.code Vm.ReadOod.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ReadOod.code_at
-theorem placed_KeccakF : Placed Vm.KeccakF.code Vm.KeccakF.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.KeccakF.code_at
-theorem placed_HashPair : Placed Vm.HashPair.code Vm.HashPair.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.HashPair.code_at
-theorem placed_FormTerms : Placed Vm.FormTerms.code Vm.FormTerms.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.FormTerms.code_at
-theorem placed_StackPoint : Placed Vm.StackPoint.code Vm.StackPoint.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.StackPoint.code_at
-theorem placed_BuildLayout : Placed Vm.BuildLayout.code Vm.BuildLayout.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.BuildLayout.code_at
-theorem placed_ColumnKappas : Placed Vm.ColumnKappas.code Vm.ColumnKappas.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ColumnKappas.code_at
-theorem placed_ConstraintsW : Placed Vm.ConstraintsW.code Vm.ConstraintsW.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ConstraintsW.code_at
-theorem placed_PlacementsOf : Placed Vm.PlacementsOf.code Vm.PlacementsOf.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.PlacementsOf.code_at
-theorem placed_StackOffsets : Placed Vm.StackOffsets.code Vm.StackOffsets.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.StackOffsets.code_at
-theorem placed_ReadAnnouncedSizes : Placed Vm.ReadAnnouncedSizes.code Vm.ReadAnnouncedSizes.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.ReadAnnouncedSizes.code_at
-theorem placed_Evaluate : Placed Vm.Evaluate.code Vm.Evaluate.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Evaluate.code_at
-theorem placed_TablePhase : Placed Vm.TablePhase.code Vm.TablePhase.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TablePhase.code_at
-theorem placed_TableTerms : Placed Vm.TableTerms.code Vm.TableTerms.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TableTerms.code_at
-theorem placed_TableWeights : Placed Vm.TableWeights.code Vm.TableWeights.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TableWeights.code_at
-theorem placed_TableSumcheck : Placed Vm.TableSumcheck.code Vm.TableSumcheck.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TableSumcheck.code_at
-theorem placed_PublicInputPhase : Placed Vm.PublicInputPhase.code Vm.PublicInputPhase.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.PublicInputPhase.code_at
-theorem placed_TableColumnClaims : Placed Vm.TableColumnClaims.code Vm.TableColumnClaims.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.TableColumnClaims.code_at
-theorem placed_VerifyExecution : Placed Vm.VerifyExecution.code Vm.VerifyExecution.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.VerifyExecution.code_at
-theorem placed_Seed : Placed Vm.Seed.code Vm.Seed.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Seed.code_at
-theorem placed_Verify : Placed Vm.Verify.code Vm.Verify.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Verify.code_at
-theorem placed_IvWord : Placed Vm.IvWord.code Vm.IvWord.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.IvWord.code_at
-theorem placed_KinvSq : Placed Vm.KinvSq.code Vm.KinvSq.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.KinvSq.code_at
-theorem placed_LeanvmVerify : Placed Vm.LeanvmVerify.code Vm.LeanvmVerify.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.LeanvmVerify.code_at
-theorem placed_Memcpy : Placed Vm.Memcpy.code Vm.Memcpy.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Memcpy.code_at
-theorem placed_Memset : Placed Vm.Memset.code Vm.Memset.programOffset :=
-  placed_of_nodup hP labels_nodup Vm.Memset.code_at
+theorem placed_SumcheckOfSumcheckPlain : Placed Vm.SumcheckOfSumcheckPlain.code (Classical.choose (hP 1 (by decide))) :=
+  Classical.choose_spec (hP 1 (by decide))
+theorem placed_SumcheckOfVerifyLayer : Placed Vm.SumcheckOfVerifyLayer.code (Classical.choose (hP 2 (by decide))) :=
+  Classical.choose_spec (hP 2 (by decide))
+theorem placed_SumcheckOfGkrStep : Placed Vm.SumcheckOfGkrStep.code (Classical.choose (hP 3 (by decide))) :=
+  Classical.choose_spec (hP 3 (by decide))
+theorem placed_EachRowOfNextLevel : Placed Vm.EachRowOfNextLevel.code (Classical.choose (hP 4 (by decide))) :=
+  Classical.choose_spec (hP 4 (by decide))
+theorem placed_EachRowOfFinalLevel : Placed Vm.EachRowOfFinalLevel.code (Classical.choose (hP 5 (by decide))) :=
+  Classical.choose_spec (hP 5 (by decide))
+theorem placed_EqEvalFnOfProgramEvaluate : Placed Vm.EqEvalFnOfProgramEvaluate.code (Classical.choose (hP 6 (by decide))) :=
+  Classical.choose_spec (hP 6 (by decide))
+theorem placed_MultilinearEvalByOfMultilinearEval : Placed Vm.MultilinearEvalByOfMultilinearEval.code (Classical.choose (hP 7 (by decide))) :=
+  Classical.choose_spec (hP 7 (by decide))
+theorem placed_Keccak256WordsOfHashWords : Placed Vm.Keccak256WordsOfHashWords.code (Classical.choose (hP 8 (by decide))) :=
+  Classical.choose_spec (hP 8 (by decide))
+theorem placed_Keccak256WordsOfQueryOpenings : Placed Vm.Keccak256WordsOfQueryOpenings.code (Classical.choose (hP 9 (by decide))) :=
+  Classical.choose_spec (hP 9 (by decide))
+theorem placed_InsertionSortOfStackOffsets : Placed Vm.InsertionSortOfStackOffsets.code (Classical.choose (hP 10 (by decide))) :=
+  Classical.choose_spec (hP 10 (by decide))
+theorem placed_VerifyBusBalanceClosure0 : Placed Vm.VerifyBusBalanceClosure0.code (Classical.choose (hP 11 (by decide))) :=
+  Classical.choose_spec (hP 11 (by decide))
+theorem placed_SpongeWAbsorbNonce : Placed Vm.SpongeWAbsorbNonce.code (Classical.choose (hP 12 (by decide))) :=
+  Classical.choose_spec (hP 12 (by decide))
+theorem placed_SpongeWDuplexInput : Placed Vm.SpongeWDuplexInput.code (Classical.choose (hP 13 (by decide))) :=
+  Classical.choose_spec (hP 13 (by decide))
+theorem placed_SpongeWAbsorb : Placed Vm.SpongeWAbsorb.code (Classical.choose (hP 14 (by decide))) :=
+  Classical.choose_spec (hP 14 (by decide))
+theorem placed_SpongeWDuplex : Placed Vm.SpongeWDuplex.code (Classical.choose (hP 15 (by decide))) :=
+  Classical.choose_spec (hP 15 (by decide))
+theorem placed_SpongeWSqueeze : Placed Vm.SpongeWSqueeze.code (Classical.choose (hP 16 (by decide))) :=
+  Classical.choose_spec (hP 16 (by decide))
+theorem placed_BufEW30Extend : Placed Vm.BufEW30Extend.code (Classical.choose (hP 17 (by decide))) :=
+  Classical.choose_spec (hP 17 (by decide))
+theorem placed_BufEW36Extend : Placed Vm.BufEW36Extend.code (Classical.choose (hP 18 (by decide))) :=
+  Classical.choose_spec (hP 18 (by decide))
+theorem placed_BufEW63Extend : Placed Vm.BufEW63Extend.code (Classical.choose (hP 19 (by decide))) :=
+  Classical.choose_spec (hP 19 (by decide))
+theorem placed_BufEW67Extend : Placed Vm.BufEW67Extend.code (Classical.choose (hP 20 (by decide))) :=
+  Classical.choose_spec (hP 20 (by decide))
+theorem placed_BufEW230Extend : Placed Vm.BufEW230Extend.code (Classical.choose (hP 21 (by decide))) :=
+  Classical.choose_spec (hP 21 (by decide))
+theorem placed_BufU64x230Extend : Placed Vm.BufU64x230Extend.code (Classical.choose (hP 22 (by decide))) :=
+  Classical.choose_spec (hP 22 (by decide))
+theorem placed_BasisWEval : Placed Vm.BasisWEval.code (Classical.choose (hP 23 (by decide))) :=
+  Classical.choose_spec (hP 23 (by decide))
+theorem placed_EWMul : Placed Vm.EWMul.code (Classical.choose (hP 24 (by decide))) :=
+  Classical.choose_spec (hP 24 (by decide))
+theorem placed_EWSquare : Placed Vm.EWSquare.code (Classical.choose (hP 25 (by decide))) :=
+  Classical.choose_spec (hP 25 (by decide))
+theorem placed_EWSqIter : Placed Vm.EWSqIter.code (Classical.choose (hP 26 (by decide))) :=
+  Classical.choose_spec (hP 26 (by decide))
+theorem placed_ProgramBlockValue : Placed Vm.ProgramBlockValue.code (Classical.choose (hP 27 (by decide))) :=
+  Classical.choose_spec (hP 27 (by decide))
+theorem placed_ProgramEvaluate : Placed Vm.ProgramEvaluate.code (Classical.choose (hP 28 (by decide))) :=
+  Classical.choose_spec (hP 28 (by decide))
+theorem placed_TStateBackDigest : Placed Vm.TStateBackDigest.code (Classical.choose (hP 29 (by decide))) :=
+  Classical.choose_spec (hP 29 (by decide))
+theorem placed_TStateClimbLevel : Placed Vm.TStateClimbLevel.code (Classical.choose (hP 30 (by decide))) :=
+  Classical.choose_spec (hP 30 (by decide))
+theorem placed_TStateNextScalar : Placed Vm.TStateNextScalar.code (Classical.choose (hP 31 (by decide))) :=
+  Classical.choose_spec (hP 31 (by decide))
+theorem placed_TStateReadScalar : Placed Vm.TStateReadScalar.code (Classical.choose (hP 32 (by decide))) :=
+  Classical.choose_spec (hP 32 (by decide))
+theorem placed_TStateReadScalars : Placed Vm.TStateReadScalars.code (Classical.choose (hP 33 (by decide))) :=
+  Classical.choose_spec (hP 33 (by decide))
+theorem placed_TStateQueryOpenings : Placed Vm.TStateQueryOpenings.code (Classical.choose (hP 34 (by decide))) :=
+  Classical.choose_spec (hP 34 (by decide))
+theorem placed_TStateReadCommitment : Placed Vm.TStateReadCommitment.code (Classical.choose (hP 35 (by decide))) :=
+  Classical.choose_spec (hP 35 (by decide))
+theorem placed_TStateSampleChallenges : Placed Vm.TStateSampleChallenges.code (Classical.choose (hP 36 (by decide))) :=
+  Classical.choose_spec (hP 36 (by decide))
+theorem placed_TStateSumcheckRoundPoly : Placed Vm.TStateSumcheckRoundPoly.code (Classical.choose (hP 37 (by decide))) :=
+  Classical.choose_spec (hP 37 (by decide))
+theorem placed_TStateGrind : Placed Vm.TStateGrind.code (Classical.choose (hP 38 (by decide))) :=
+  Classical.choose_spec (hP 38 (by decide))
+theorem placed_FormBufAddScaled : Placed Vm.FormBufAddScaled.code (Classical.choose (hP 39 (by decide))) :=
+  Classical.choose_spec (hP 39 (by decide))
+theorem placed_FormBufAddTerm : Placed Vm.FormBufAddTerm.code (Classical.choose (hP 40 (by decide))) :=
+  Classical.choose_spec (hP 40 (by decide))
+theorem placed_ScaledMul : Placed Vm.ScaledMul.code (Classical.choose (hP 41 (by decide))) :=
+  Classical.choose_spec (hP 41 (by decide))
+theorem placed_ScaledFill : Placed Vm.ScaledFill.code (Classical.choose (hP 42 (by decide))) :=
+  Classical.choose_spec (hP 42 (by decide))
+theorem placed_LayoutWPlacement : Placed Vm.LayoutWPlacement.code (Classical.choose (hP 43 (by decide))) :=
+  Classical.choose_spec (hP 43 (by decide))
+theorem placed_RowsLeaf : Placed Vm.RowsLeaf.code (Classical.choose (hP 44 (by decide))) :=
+  Classical.choose_spec (hP 44 (by decide))
+theorem placed_FirstClaim : Placed Vm.FirstClaim.code (Classical.choose (hP 45 (by decide))) :=
+  Classical.choose_spec (hP 45 (by decide))
+theorem placed_KeccakOpen : Placed Vm.KeccakOpen.code (Classical.choose (hP 46 (by decide))) :=
+  Classical.choose_spec (hP 46 (by decide))
+theorem placed_KeccakPhase : Placed Vm.KeccakPhase.code (Classical.choose (hP 47 (by decide))) :=
+  Classical.choose_spec (hP 47 (by decide))
+theorem placed_SlotWeights : Placed Vm.SlotWeights.code (Classical.choose (hP 48 (by decide))) :=
+  Classical.choose_spec (hP 48 (by decide))
+theorem placed_VerifyLayer : Placed Vm.VerifyLayer.code (Classical.choose (hP 49 (by decide))) :=
+  Classical.choose_spec (hP 49 (by decide))
+theorem placed_VerifyKeccak : Placed Vm.VerifyKeccak.code (Classical.choose (hP 50 (by decide))) :=
+  Classical.choose_spec (hP 50 (by decide))
+theorem placed_InstanceWeights : Placed Vm.InstanceWeights.code (Classical.choose (hP 51 (by decide))) :=
+  Classical.choose_spec (hP 51 (by decide))
+theorem placed_LinearTranspose : Placed Vm.LinearTranspose.code (Classical.choose (hP 52 (by decide))) :=
+  Classical.choose_spec (hP 52 (by decide))
+theorem placed_KeccakPi : Placed Vm.KeccakPi.code (Classical.choose (hP 53 (by decide))) :=
+  Classical.choose_spec (hP 53 (by decide))
+theorem placed_TranscriptInsD : Placed Vm.TranscriptInsD.code (Classical.choose (hP 54 (by decide))) :=
+  Classical.choose_spec (hP 54 (by decide))
+theorem placed_RingSwitch : Placed Vm.RingSwitch.code (Classical.choose (hP 55 (by decide))) :=
+  Classical.choose_spec (hP 55 (by decide))
+theorem placed_RingTarget : Placed Vm.RingTarget.code (Classical.choose (hP 56 (by decide))) :=
+  Classical.choose_spec (hP 56 (by decide))
+theorem placed_RingCoefficients : Placed Vm.RingCoefficients.code (Classical.choose (hP 57 (by decide))) :=
+  Classical.choose_spec (hP 57 (by decide))
+theorem placed_RingPsi : Placed Vm.RingPsi.code (Classical.choose (hP 58 (by decide))) :=
+  Classical.choose_spec (hP 58 (by decide))
+theorem placed_BlockForm : Placed Vm.BlockForm.code (Classical.choose (hP 59 (by decide))) :=
+  Classical.choose_spec (hP 59 (by decide))
+theorem placed_BusLayout : Placed Vm.BusLayout.code (Classical.choose (hP 60 (by decide))) :=
+  Classical.choose_spec (hP 60 (by decide))
+theorem placed_Fingerprints : Placed Vm.Fingerprints.code (Classical.choose (hP 61 (by decide))) :=
+  Classical.choose_spec (hP 61 (by decide))
+theorem placed_BytecodeShare : Placed Vm.BytecodeShare.code (Classical.choose (hP 62 (by decide))) :=
+  Classical.choose_spec (hP 62 (by decide))
+theorem placed_AccumulateSide : Placed Vm.AccumulateSide.code (Classical.choose (hP 63 (by decide))) :=
+  Classical.choose_spec (hP 63 (by decide))
+theorem placed_VerifyBusBalance : Placed Vm.VerifyBusBalance.code (Classical.choose (hP 64 (by decide))) :=
+  Classical.choose_spec (hP 64 (by decide))
+theorem placed_GkrLayers : Placed Vm.GkrLayers.code (Classical.choose (hP 65 (by decide))) :=
+  Classical.choose_spec (hP 65 (by decide))
+theorem placed_VerifyGkrGrandProducts : Placed Vm.VerifyGkrGrandProducts.code (Classical.choose (hP 66 (by decide))) :=
+  Classical.choose_spec (hP 66 (by decide))
+theorem placed_GkrStep : Placed Vm.GkrStep.code (Classical.choose (hP 67 (by decide))) :=
+  Classical.choose_spec (hP 67 (by decide))
+theorem placed_FoldRound : Placed Vm.FoldRound.code (Classical.choose (hP 68 (by decide))) :=
+  Classical.choose_spec (hP 68 (by decide))
+theorem placed_GlueLevel : Placed Vm.GlueLevel.code (Classical.choose (hP 69 (by decide))) :=
+  Classical.choose_spec (hP 69 (by decide))
+theorem placed_GluedEval : Placed Vm.GluedEval.code (Classical.choose (hP 70 (by decide))) :=
+  Classical.choose_spec (hP 70 (by decide))
+theorem placed_NextLevel : Placed Vm.NextLevel.code (Classical.choose (hP 71 (by decide))) :=
+  Classical.choose_spec (hP 71 (by decide))
+theorem placed_NovelEval : Placed Vm.NovelEval.code (Classical.choose (hP 72 (by decide))) :=
+  Classical.choose_spec (hP 72 (by decide))
+theorem placed_QueryBits : Placed Vm.QueryBits.code (Classical.choose (hP 73 (by decide))) :=
+  Classical.choose_spec (hP 73 (by decide))
+theorem placed_FinalLevel : Placed Vm.FinalLevel.code (Classical.choose (hP 74 (by decide))) :=
+  Classical.choose_spec (hP 74 (by decide))
+theorem placed_FoldRounds : Placed Vm.FoldRounds.code (Classical.choose (hP 75 (by decide))) :=
+  Classical.choose_spec (hP 75 (by decide))
+theorem placed_WhirLevels : Placed Vm.WhirLevels.code (Classical.choose (hP 76 (by decide))) :=
+  Classical.choose_spec (hP 76 (by decide))
+theorem placed_InducedWeight : Placed Vm.InducedWeight.code (Classical.choose (hP 77 (by decide))) :=
+  Classical.choose_spec (hP 77 (by decide))
+theorem placed_SampleQueries : Placed Vm.SampleQueries.code (Classical.choose (hP 78 (by decide))) :=
+  Classical.choose_spec (hP 78 (by decide))
+theorem placed_SubspaceTable : Placed Vm.SubspaceTable.code (Classical.choose (hP 79 (by decide))) :=
+  Classical.choose_spec (hP 79 (by decide))
+theorem placed_SubspaceAtTable : Placed Vm.SubspaceAtTable.code (Classical.choose (hP 80 (by decide))) :=
+  Classical.choose_spec (hP 80 (by decide))
+theorem placed_VerifyStackedOpening : Placed Vm.VerifyStackedOpening.code (Classical.choose (hP 81 (by decide))) :=
+  Classical.choose_spec (hP 81 (by decide))
+theorem placed_Ladder : Placed Vm.Ladder.code (Classical.choose (hP 82 (by decide))) :=
+  Classical.choose_spec (hP 82 (by decide))
+theorem placed_FoldRow : Placed Vm.FoldRow.code (Classical.choose (hP 83 (by decide))) :=
+  Classical.choose_spec (hP 83 (by decide))
+theorem placed_LanesOf : Placed Vm.LanesOf.code (Classical.choose (hP 84 (by decide))) :=
+  Classical.choose_spec (hP 84 (by decide))
+theorem placed_BitLength : Placed Vm.BitLength.code (Classical.choose (hP 85 (by decide))) :=
+  Classical.choose_spec (hP 85 (by decide))
+theorem placed_IndexMleFrom : Placed Vm.IndexMleFrom.code (Classical.choose (hP 86 (by decide))) :=
+  Classical.choose_spec (hP 86 (by decide))
+theorem placed_PaddingWeight : Placed Vm.PaddingWeight.code (Classical.choose (hP 87 (by decide))) :=
+  Classical.choose_spec (hP 87 (by decide))
+theorem placed_SelectorPoint : Placed Vm.SelectorPoint.code (Classical.choose (hP 88 (by decide))) :=
+  Classical.choose_spec (hP 88 (by decide))
+theorem placed_FieldEqKernelScaled : Placed Vm.FieldEqKernelScaled.code (Classical.choose (hP 89 (by decide))) :=
+  Classical.choose_spec (hP 89 (by decide))
+theorem placed_Dot : Placed Vm.Dot.code (Classical.choose (hP 90 (by decide))) :=
+  Classical.choose_spec (hP 90 (by decide))
+theorem placed_Kinv : Placed Vm.Kinv.code (Classical.choose (hP 91 (by decide))) :=
+  Classical.choose_spec (hP 91 (by decide))
+theorem placed_Kmul : Placed Vm.Kmul.code (Classical.choose (hP 92 (by decide))) :=
+  Classical.choose_spec (hP 92 (by decide))
+theorem placed_Kpow : Placed Vm.Kpow.code (Classical.choose (hP 93 (by decide))) :=
+  Classical.choose_spec (hP 93 (by decide))
+theorem placed_SumE : Placed Vm.SumE.code (Classical.choose (hP 94 (by decide))) :=
+  Classical.choose_spec (hP 94 (by decide))
+theorem placed_Powers : Placed Vm.Powers.code (Classical.choose (hP 95 (by decide))) :=
+  Classical.choose_spec (hP 95 (by decide))
+theorem placed_ProdE : Placed Vm.ProdE.code (Classical.choose (hP 96 (by decide))) :=
+  Classical.choose_spec (hP 96 (by decide))
+theorem placed_EqEval : Placed Vm.EqEval.code (Classical.choose (hP 97 (by decide))) :=
+  Classical.choose_spec (hP 97 (by decide))
+theorem placed_FieldKsquare : Placed Vm.FieldKsquare.code (Classical.choose (hP 98 (by decide))) :=
+  Classical.choose_spec (hP 98 (by decide))
+theorem placed_EqKernel : Placed Vm.EqKernel.code (Classical.choose (hP 99 (by decide))) :=
+  Classical.choose_spec (hP 99 (by decide))
+theorem placed_PolyEval : Placed Vm.PolyEval.code (Classical.choose (hP 100 (by decide))) :=
+  Classical.choose_spec (hP 100 (by decide))
+theorem placed_PushClaim : Placed Vm.PushClaim.code (Classical.choose (hP 101 (by decide))) :=
+  Classical.choose_spec (hP 101 (by decide))
+theorem placed_RingWeight : Placed Vm.RingWeight.code (Classical.choose (hP 102 (by decide))) :=
+  Classical.choose_spec (hP 102 (by decide))
+theorem placed_CommitStack : Placed Vm.CommitStack.code (Classical.choose (hP 103 (by decide))) :=
+  Classical.choose_spec (hP 103 (by decide))
+theorem placed_ColumnWeight : Placed Vm.ColumnWeight.code (Classical.choose (hP 104 (by decide))) :=
+  Classical.choose_spec (hP 104 (by decide))
+theorem placed_RingClaimWeight : Placed Vm.RingClaimWeight.code (Classical.choose (hP 105 (by decide))) :=
+  Classical.choose_spec (hP 105 (by decide))
+theorem placed_ReadOod : Placed Vm.ReadOod.code (Classical.choose (hP 106 (by decide))) :=
+  Classical.choose_spec (hP 106 (by decide))
+theorem placed_KeccakF : Placed Vm.KeccakF.code (Classical.choose (hP 107 (by decide))) :=
+  Classical.choose_spec (hP 107 (by decide))
+theorem placed_HashPair : Placed Vm.HashPair.code (Classical.choose (hP 108 (by decide))) :=
+  Classical.choose_spec (hP 108 (by decide))
+theorem placed_FormTerms : Placed Vm.FormTerms.code (Classical.choose (hP 109 (by decide))) :=
+  Classical.choose_spec (hP 109 (by decide))
+theorem placed_StackPoint : Placed Vm.StackPoint.code (Classical.choose (hP 110 (by decide))) :=
+  Classical.choose_spec (hP 110 (by decide))
+theorem placed_BuildLayout : Placed Vm.BuildLayout.code (Classical.choose (hP 111 (by decide))) :=
+  Classical.choose_spec (hP 111 (by decide))
+theorem placed_ColumnKappas : Placed Vm.ColumnKappas.code (Classical.choose (hP 112 (by decide))) :=
+  Classical.choose_spec (hP 112 (by decide))
+theorem placed_ConstraintsW : Placed Vm.ConstraintsW.code (Classical.choose (hP 113 (by decide))) :=
+  Classical.choose_spec (hP 113 (by decide))
+theorem placed_PlacementsOf : Placed Vm.PlacementsOf.code (Classical.choose (hP 114 (by decide))) :=
+  Classical.choose_spec (hP 114 (by decide))
+theorem placed_StackOffsets : Placed Vm.StackOffsets.code (Classical.choose (hP 115 (by decide))) :=
+  Classical.choose_spec (hP 115 (by decide))
+theorem placed_ReadAnnouncedSizes : Placed Vm.ReadAnnouncedSizes.code (Classical.choose (hP 116 (by decide))) :=
+  Classical.choose_spec (hP 116 (by decide))
+theorem placed_Evaluate : Placed Vm.Evaluate.code (Classical.choose (hP 117 (by decide))) :=
+  Classical.choose_spec (hP 117 (by decide))
+theorem placed_TablePhase : Placed Vm.TablePhase.code (Classical.choose (hP 118 (by decide))) :=
+  Classical.choose_spec (hP 118 (by decide))
+theorem placed_TableTerms : Placed Vm.TableTerms.code (Classical.choose (hP 119 (by decide))) :=
+  Classical.choose_spec (hP 119 (by decide))
+theorem placed_TableWeights : Placed Vm.TableWeights.code (Classical.choose (hP 120 (by decide))) :=
+  Classical.choose_spec (hP 120 (by decide))
+theorem placed_TableSumcheck : Placed Vm.TableSumcheck.code (Classical.choose (hP 121 (by decide))) :=
+  Classical.choose_spec (hP 121 (by decide))
+theorem placed_PublicInputPhase : Placed Vm.PublicInputPhase.code (Classical.choose (hP 122 (by decide))) :=
+  Classical.choose_spec (hP 122 (by decide))
+theorem placed_TableColumnClaims : Placed Vm.TableColumnClaims.code (Classical.choose (hP 123 (by decide))) :=
+  Classical.choose_spec (hP 123 (by decide))
+theorem placed_VerifyExecution : Placed Vm.VerifyExecution.code (Classical.choose (hP 124 (by decide))) :=
+  Classical.choose_spec (hP 124 (by decide))
+theorem placed_Seed : Placed Vm.Seed.code (Classical.choose (hP 125 (by decide))) :=
+  Classical.choose_spec (hP 125 (by decide))
+theorem placed_Verify : Placed Vm.Verify.code (Classical.choose (hP 126 (by decide))) :=
+  Classical.choose_spec (hP 126 (by decide))
+theorem placed_KinvSq : Placed Vm.KinvSq.code (Classical.choose (hP 127 (by decide))) :=
+  Classical.choose_spec (hP 127 (by decide))
+theorem placed_LeanvmVerify : Placed Vm.LeanvmVerify.code (Classical.choose (hP 0 (by decide))) :=
+  Classical.choose_spec (hP 0 (by decide))
+theorem placed_Memcpy : Placed Vm.Memcpy.code (Classical.choose (hP 128 (by decide))) :=
+  Classical.choose_spec (hP 128 (by decide))
+theorem placed_Memset : Placed Vm.Memset.code (Classical.choose (hP 129 (by decide))) :=
+  Classical.choose_spec (hP 129 (by decide))
 
 end
 

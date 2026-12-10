@@ -67,10 +67,10 @@ theorem o_mono {o q : BitVec 64} {n : Nat} (hn : n ≤ 24) (hq : InRange o n q) 
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- What `verify_gkr_grand_products` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ VerifyGkrPost a s0 m0 st.data
 
 /-- The entry's context. -/
@@ -93,7 +93,7 @@ theorem outs_not_frame (h : VerifyGkrPre a s0 m0) :
 
 /-- A byte of the output is neither the `TState`'s, its decoded area's nor the `GkrStateW`'s. -/
 theorem o_apart (h : VerifyGkrPre a s0 m0) {q : BitVec 64} (hq : InRange m0.regs.X0.toBitVec 24 q) :
-    (¬InRange m0.regs.X1.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q) ∧
+    (¬InRange m0.regs.X1.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q) ∧
       ¬InRange m0.regs.X3.toBitVec gkrStateBytes q := by
   have hoo := h.2.2.2.2.2.1
   have fp := h.2.2.1.footprint
@@ -104,7 +104,7 @@ theorem o_apart (h : VerifyGkrPre a s0 m0) {q : BitVec 64} (hq : InRange m0.regs
 /-- A byte of the `GkrStateW` is neither the `TState`'s nor its decoded area's. -/
 theorem p_apart (h : VerifyGkrPre a s0 m0) {q : BitVec 64}
     (hq : InRange m0.regs.X3.toBitVec gkrStateBytes q) :
-    ¬InRange m0.regs.X1.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange m0.regs.X1.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have hgo := h.2.2.2.2.2.2.1
   have fp := h.2.2.1.footprint
   exact ⟨NativeRustcVm.Apart.not_inRange hgo.2.2.1 hgo.2.1 fp.1.2 hq,

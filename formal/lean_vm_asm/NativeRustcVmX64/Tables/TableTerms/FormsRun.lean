@@ -79,7 +79,7 @@ theorem le_app {L : List (Nat × UInt64)} {o : Nat} {x : EW}
   · exact hL p hp
   · exact ewW_le h1 h2 p hp
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **The forms' dot product.** -/

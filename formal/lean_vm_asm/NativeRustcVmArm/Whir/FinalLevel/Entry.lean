@@ -1,5 +1,6 @@
 module
 
+public import NativeVm.Math.Whir.Roots
 public import NativeRustcVmArm.Code.Vm.TStateReadScalars.Names
 public import NativeRustcVmArm.Whir.FinalLevel.Frame
 public import NativeRustcVmArm.Whir.FinalLevel.Ok
@@ -31,14 +32,14 @@ section
 variable [Labels]
 
 /-- The entry's environment: the frame, the level. -/
-abbrev E0 (m0 : MachineData) : Env := Env.ofMachine m0 [(base m0 2672, 2672), (lvA m0, 24)]
+abbrev E0 (m0 : MachineData) : Env := Env.ofMachine m0 [(base m0 2688, 2688), (lvA m0, 24)]
 
 /-- `2 ^ μ`, as `b1` computes it. -/
 abbrev s19 : Sym := .bin .lslv .W64 (.lit 1) (.reg .X3)
 /-- `2 ^ μ` plus the level's fold, as `b1` computes it. -/
 abbrev s23 : Sym := .bin .add .W64 (.load 1 0 8) s19
 
-variable {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -55,7 +56,7 @@ theorem e0_wf : (E0 m0).WF :=
 theorem e0_match : Match (E0 m0) entryS m0 :=
   match_ofMachine ⟨rfl, fun _ ↦ c.aligned, rfl, fun h ↦ absurd h (by decide), trivial⟩
     (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
-        Option.getD_some]; rw [show BitVec.ofInt 64 2672 = BitVec.ofNat 64 2672 from rfl,
+        Option.getD_some]; rw [show BitVec.ofInt 64 2688 = BitVec.ofNat 64 2688 from rfl,
         base_add_eq])
     ⟨known_ptr (i := 1) rfl rfl, trivial⟩ trivial trivial trivial
 
@@ -89,7 +90,7 @@ end Ctx
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **The entry and the folded lane.** -/
@@ -101,7 +102,7 @@ theorem entry (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
       st.data.regs.X26 = m0.regs.X2 → st.data.regs.X23.toNat = 2 ^ mu m0 + level.fold →
       st.data.regs.X25.toNat = level.logInvRate → folded.size = 2 ^ mu m0 + level.fold →
       NativeRustcVm.EWsAt st.data.dmem (loc m0 40) folded.toList →
-      TStateAt st.data.dmem (tA m0) a s1 →
+      TStateAt st.data.dmem (tA m0) a s1 → s1.roots = s0.roots →
       runF s0 level b w rounds m0 =
         (C1 m0.regs.X1.toNat level (mu m0) m0.regs.X4.toNat b w rounds folded).run s1 →
       Eventually (step1 Host.exe) (Goal a s0 level b w rounds m0) st) :
@@ -155,8 +156,8 @@ theorem entry (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     have := (reg_val hm3 (r := .X2) (v := s23) rfl).trans c.ev23
     rw [← UInt64.toNat_toBitVec, show st3.data.regs.X2.toBitVec = _ from this, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
-  have hle : 2672 + readScalarsStack ≤ finalLevelStack := by decide
-  have hn : 40 + 16 * (2 ^ mu m0 + level.fold) ≤ 2576 := by omega
+  have hle : 2688 + readScalarsStack ≤ finalLevelStack := by decide
+  have hn : 40 + 16 * (2 ^ mu m0 + level.fold) ≤ 2592 := by omega
   refine c.call hf3 (lo := 40) (n := 16 * (2 ^ mu m0 + level.fold)) hle hn (hrsc a s0) hpc3
     ?_ (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.2.1 fun q h ↦ ?_, hq.2.2.2.2⟩)
     fun m2 hf2 hq hcs ↦ ?_
@@ -207,7 +208,8 @@ theorem entry (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     have v25 : (st3.data.regs.getXReg .X25).toBitVec = level.logInvRate.toUInt64.toBitVec :=
       (reg_val hm3 (r := .X25) (v := .load 1 8 8) rfl).trans c.e0_load.2
     refine cont st5 folded s1 hpc5 ⟨hf5, ?_, ?_, ?_, ?_, ?_⟩ ?_ ?_ ?_ ?_ ?_ ?_
-      (by rw [hd5]; exact hxs folded s1 hr) (by rw [hd5]; exact hnext folded s1 hr) ?_
+      (by rw [hd5]; exact hxs folded s1 hr) (by rw [hd5]; exact hnext folded s1 hr)
+      ((NativeVm.Math.KeepsRoots.readScalars _).keeps s0 _ s1 hr) ?_
     · rw [show st5.data.regs.X19 = _ from kc .X19 rfl, ← UInt64.toNat_toBitVec,
         show (st3.data.regs.getXReg .X19).toBitVec = _ from v19,
         BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]

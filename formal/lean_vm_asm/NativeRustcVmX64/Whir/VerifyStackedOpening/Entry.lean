@@ -20,7 +20,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -123,7 +123,7 @@ theorem entry_step (h : Parts a s layout target coefficients point slices cs z v
   have hn := h.n_le
   refine h.cbRun hp b1_in_code (List.cons_ne_nil _ _) hpc hc run_b1 (by decide +kernel) rfl
     (by decide +kernel) fun st1 hc1 _ hm1 hpc1 ↦ ?_
-  have hrax : reg st1.data .rax = off (layA m0) 120 := by
+  have hrax : reg st1.data .rax = off (layA m0) 128 := by
     rw [show reg st1.data .rax = _ from hm1.regs .rax _ rfl, eval_add64]
     show reg st.data .rbp + _ = _
     rw [hc.rbp]; rfl

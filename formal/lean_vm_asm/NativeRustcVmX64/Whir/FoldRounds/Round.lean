@@ -23,7 +23,7 @@ open NativeRustcVm (WordAt EWAt EWsAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- **One round**: from `fold_round`'s call, its tag tested (`T`), its `α`, `β` stored (`S`). -/
 theorem round (hp : Placed code k)

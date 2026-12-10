@@ -3,15 +3,16 @@ module
 public import NativeRustcVmX64.Arrays.IndexMleFrom.Exec
 public import NativeRustcVm.Arrays.Folds
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
+public import NativeRustcVmX64.Code.Vm.EWSquare.Names
 public import NativeRustcVmX64.Code.Vm.IndexMleFrom.Names
 
 /-!
 # `index_mle_from` on x86-64
 
 **`indexMleFrom_spec`**: rustc's `index_mle_from` (specialised to `GEN`), placed anywhere in the
-program, meets `IndexMleFromPre`/`IndexMleFromPost` given `EW::mul`'s contract. The prologue
-(`b0`) pushes RBP, R15-R12, RBX, RAX; at `|point| = 0` it returns `1` (`b7`, `b8`); else (`b1`) the
-loop (`b2`-`b5`, three calls of `EW::mul`) folds the coordinates at R14 into the accumulator
+program, meets `IndexMleFromPre`/`IndexMleFromPost` given the contracts of `EW::mul` and
+`EW::square`. The prologue (`b0`) pushes RBP, R15-R12, RBX, RAX; at `|point| = 0` it returns `1`
+(`b7`, `b8`); else (`b1`) the loop (`b2`-`b5`, two calls of `EW::mul` and one of `EW::square`) folds the coordinates at R14 into the accumulator
 (R15, R12) and the generator power (R13, RBP) (`Inv`), and the epilogue (`b6`, `b8`) returns the
 accumulator.
 -/
@@ -30,7 +31,7 @@ abbrev pts (m : MachineData) : List EW := ewsOf m.dmem (reg m .rdi) (reg m .rsi)
 abbrev len (m : MachineData) : Nat := (reg m .rsi).toNat
 
 /-- The model's step. -/
-def f (acc : EW × EW) (r : EW) : EW × EW := (acc.1 * (1 + r * (1 + acc.2)), acc.2 * acc.2)
+def f (acc : EW × EW) (r : EW) : EW × EW := (acc.1 * (1 + r * (1 + acc.2)), acc.2.square)
 
 /-- The model's fold after `i` coordinates. -/
 def st (m : MachineData) (i : Nat) : EW × EW := ((pts m).take i).foldl f (1, gen)
@@ -112,6 +113,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : IndexMleFromPre m
 /-- **A turn of the loop**: coordinate `i` folded in, back at the head or out of the loop and
 returned. -/
 theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {m0 : MachineData} (hpre : IndexMleFromPre m0) {i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.IndexMleFrom.b2Offset)) (hI : Inv m0 i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Post m0 s' ∨
@@ -179,21 +181,17 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     hS h64
   refine exec_at (hb4 hp) run_b4 hwf4 (fun _ _ ↦ rfl) hpc4 hb4'.mid_match fun s5 hm5 hpc5 ↦ ?_
   obtain ⟨hk5, hsp5, hw5⟩ := after_eq run_b4 ▸ b4_call
-  have hargs5 : EW.mul (ewArg (reg s5.data .rdi) (reg s5.data .rsi))
-      (ewArg (reg s5.data .rdx) (reg s5.data .rcx)) = (st m0 (i + 1)).2 := by
+  have hargs5 : EW.square (ewArg (reg s5.data .rdi) (reg s5.data .rsi)) = (st m0 (i + 1)).2 := by
     rw [show reg s5.data .rdi = _ from hm5.regs .rdi (.reg .r13) rfl,
-      show reg s5.data .rsi = _ from hm5.regs .rsi (.reg .rbp) rfl,
-      show reg s5.data .rdx = _ from hm5.regs .rdx (.reg .r13) rfl,
-      show reg s5.data .rcx = _ from hm5.regs .rcx (.reg .rbp) rfl, eval_reg, eval_reg]
-    show EW.mul (ewArg (reg s4.data .r13) (reg s4.data .rbp))
-      (ewArg (reg s4.data .r13) (reg s4.data .rbp)) = _
+      show reg s5.data .rsi = _ from hm5.regs .rsi (.reg .rbp) rfl, eval_reg, eval_reg]
+    show EW.square (ewArg (reg s4.data .r13) (reg s4.data .rbp)) = _
     rw [e4 .r13 (by simp), e4 .rbp (by simp), hI.pow, st_succ m0 hlt]
     rfl
   have hacc5 : ewArg (reg s5.data .r15) (reg s5.data .r12) = (st m0 (i + 1)).1 := by
     rw [show reg s5.data .r15 = _ from hm5.regs .r15 (.reg .rax) rfl,
       show reg s5.data .r12 = _ from hm5.regs .r12 (.reg .rdx) rfl, eval_reg, eval_reg]
     exact hprod3
-  refine Body.call_mul (rs := []) hmul hb4' hS (by decide) (by decide) slots_ok hwf4
+  refine Body.call_square (rs := []) hsq hb4' hS (by decide) (by decide) slots_ok hwf4
     hb4'.mid_match hm5 hpc5 hk5 hsp5 hw5 fun s6 hpc6 hb6' hprod5 hsv5 _ _ ↦ ?_
   rw [hargs5] at hprod5
   have e6 : ∀ r ∈ [Reg64.r14, .rbx], reg s6.data r = reg s.data r := by
@@ -247,7 +245,8 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
 
 /-- **`index_mle_from` meets its contract.** -/
 theorem indexMleFrom_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
     Spec (Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost := by
   intro m0 hpre
   rw [lbl_entry hp]
@@ -303,7 +302,7 @@ theorem indexMleFrom_spec (hp : Placed code k)
         rfl
     refine Sym.loop (fun n s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.IndexMleFrom.b2Offset) ∧ ∃ i, len m0 - i = n ∧
       Inv m0 i s.data) (fun n s ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨hpc2, 0, rfl, hI⟩
-    refine Eventually.mono (step hp hmul hpre hpc hI) fun s' h ↦ ?_
+    refine Eventually.mono (step hp hmul hsq hpre hpc hI) fun s' h ↦ ?_
     rcases h with h | ⟨hpc', hI'⟩
     · exact Or.inl h
     · exact Or.inr ⟨len m0 - (i + 1), by have := hI'.lt; omega, hpc', i + 1, rfl, hI'⟩

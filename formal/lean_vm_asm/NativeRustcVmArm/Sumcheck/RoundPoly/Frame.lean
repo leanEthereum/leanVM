@@ -51,7 +51,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData}
 
 omit [Host] in
 theorem roundPolyStack_eq : roundPolyStack = 720 := by decide
@@ -78,7 +78,7 @@ theorem not_rc (h : RoundPolyPre a s e m0) {p : BitVec 64} (hp : Chg m0 p) :
 theorem chg_apart (h : RoundPolyPre a s e m0) {p : BitVec 64}
     (hp : InRange (msgAt m0) (16 * maxCount) p ∨
       InRange (stackBelow m0 roundPolyStack) roundPolyStack p) :
-    ¬ InRange (tAt m0) tstateBytes p ∧ ¬ InRange a.words (8 * a.len) p := by
+    ¬ InRange (tAt m0) tstateBytes p ∧ ¬ InRange a.addr (a.size) p := by
   have c := ctx_of h
   have ho := msgOk h
   have hsw : NoWrap (stackBelow m0 roundPolyStack) roundPolyStack := by

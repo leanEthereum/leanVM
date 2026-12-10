@@ -31,14 +31,14 @@ theorem rodataApart_sub [Labels] {a : BitVec 64} {n o k : Nat}
     NativeRustcVm.RodataApart rodataAddr (a + BitVec.ofNat 64 o) k := fun t ↦
   apart_sub (h t) hnw hk
 
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨NativeRustcVm.Mapped.sub h.1 hk, NativeRustcVm.NoWrap.sub h.2.1 hk, apart_sub h.2.2.1 h.2.1 hk,
     apart_sub h.2.2.2.1 h.2.1 hk, apart_sub h.2.2.2.2.1 h.2.1 hk,
     apart_sub h.2.2.2.2.2 h.2.1 hk⟩
 
-theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : WhirOut m t a x n N) (hk : o + k ≤ n) :
     WhirOut m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨outOk_sub h.1 hk, rodataApart_sub h.2 h.1.2.1 hk⟩
@@ -49,7 +49,7 @@ theorem whirIn_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} (h : WhirIn
     apart_sub h.2 h.1.2 hk⟩
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
   {F : Nat} {sl : List (Nat × XReg)} {kp : List XReg} {st : MachineData} {N' : Nat}
 
@@ -128,7 +128,7 @@ end
 theorem roundsOff_le : roundsOff + (8 + roundBytes * roundCap) ≤ whirBytes := by decide
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 /-- **`fold_rounds`** at level `k`: the run rejected (`0`), or `Mid k` (`1`). -/
@@ -206,7 +206,7 @@ theorem fold_call
       have hx26' : X26Ok m0 levels.length k m2 := by
         unfold X26Ok at hx26 ⊢; rw [hcs .X26 rfl]; exact hx26
       refine .inr ⟨h0, s', w', rs, hf2, hh.regs.saved hcs, hx26', ?_, ⟨?_, ?_⟩, hk, ?_, ?_, ?_,
-        fun hk1 ↦ ?_, fun hk1 ↦ ?_⟩
+        ?_, fun hk1 ↦ ?_, fun hk1 ↦ ?_⟩
       · rw [← ht]; exact hts'
       · rw [← hp]; exact hws'
       · show BufRoundsAt m2.dmem (pA m0 + BitVec.ofNat 64 roundsOff) _
@@ -214,6 +214,7 @@ theorem fold_call
       · rw [ha', hh.alphas, alphasAt_succ]
       · rw [hg', hh.glued]
       · rw [hr']; exact hh.roots
+      · exact ⟨hr' ▸ hh.openOk.1, hh.openOk.2⟩
       · rw [List.drop_eq_nil_of_le (by omega)] at hrun
         exact hrun.trans (run_final (level := lvl (logN m0) rate k) hres)
       · rw [c.drop_eq hk1] at hrun ⊢

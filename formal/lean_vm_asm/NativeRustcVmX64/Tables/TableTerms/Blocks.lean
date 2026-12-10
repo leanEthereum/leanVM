@@ -59,7 +59,7 @@ theorem rin_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} {ws : List Nat
     fun w hw ↦ ap (hws w hw)⟩
 
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- A region apart from the stack is apart from the frame. -/

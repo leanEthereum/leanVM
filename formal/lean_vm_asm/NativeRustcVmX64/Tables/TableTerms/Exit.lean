@@ -20,7 +20,7 @@ open NativeRustcVm (wordOf ewsOf)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **The epilogue** (`b16`): the registers restored, `ret`; the memory the block's. -/

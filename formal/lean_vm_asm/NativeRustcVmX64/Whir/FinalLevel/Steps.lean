@@ -12,7 +12,7 @@ registers and memory as they were and goes to `l` when AL is `0`; `cond_spec` an
 writes or register changes ending in a branch. The exit at `NativeRustcVmX64.Vm.FinalLevel.label_6` (`exit_spec`: AL the
 low byte of RAX, the registers restored, `ret`), at `NativeRustcVmX64.Vm.FinalLevel.label_5` (`fail_spec`: AL `0`), the
 postcondition from them (`post37`, `none36`). `zero_loop`: `b1` zeroes the folded scalars' buffer
-(`1600` to `2624`), the registers but RAX kept.
+(`1616` to `2640`), the registers but RAX kept.
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.FL
@@ -58,11 +58,11 @@ theorem label_of_infix [Host] {F bl : List Directive} {k j : Nat} {l : Label} (h
 
 /-- The machine state of the body (RSP at `40`) is `retS`'s. -/
 theorem match_retS [Labels] {m0 d : MachineData} (hf : Fr m0 40 d) {ret : BitVec 64} :
-    Match (argEnv m0 d 2672 8 [] (fun _ ↦ 0) ret) retS d :=
+    Match (argEnv m0 d 2688 8 [] (fun _ ↦ 0) ret) retS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨Frame.rsp_evalA hf.frame, trivial⟩ trivial trivial trivial
 
 section
-variable [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -89,31 +89,31 @@ theorem got_bytes {d : MachineData} {o : Nat} (hf : Fr m0 o d) :
     · exact hq (.inl hs)
     · exact hq (.inr ⟨(pA m0, whirBytes), by simp,
         NativeRustcVm.InRange.of_sub hp c.pout.1.2.1
-          (show 61352 + queryBufBytes ≤ whirBytes by decide)⟩)
+          (show 61352 + outBytes ≤ whirBytes by decide)⟩)
     · exact hq (.inr ⟨(tA m0, tstateBytes), by simp, ht⟩)
 
 /-- Transport the loader slots to a callee's contained stack and protected areas. -/
-theorem got_call {d : MachineData} {o N : Nat} (hf : Fr m0 o d) (ho : o ≤ 2672)
-    (hle : 2672 - o + N ≤ finalLevelStack) {areas : List (BitVec 64 × Nat)}
+theorem got_call {d : MachineData} {o N : Nat} (hf : Fr m0 o d) (ho : o ≤ 2688)
+    (hle : 2688 - o + N ≤ finalLevelStack) {areas : List (BitVec 64 × Nat)}
     {symbols : List Label} (hlabels : symbols.Sublist ["memcpy", "memset"])
     (hcover : ∀ ar ∈ areas, ∃ b ∈ (stackBelow m0 finalLevelStack, finalLevelStack + 8) ::
-      ([(tA m0, tstateBytes), (a.words, 8 * a.len), (pA m0, whirBytes),
+      ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
         (lA m0, levelBytes), (rspOf m0 + 8#64, 8)] ++ rodataAreas),
       b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
     GotAt d N areas symbols := by
   have g := c.geo
-  have hsp : (rspOf d).toNat = (rspOf m0).toNat - 2672 + o := by
+  have hsp : (rspOf d).toNat = (rspOf m0).toNat - 2688 + o := by
     rw [hf.frame.sp]
     exact c.loc_toNat (by omega)
-  have hd : (stackBelow d N).toNat = (rspOf m0).toNat - 2672 + o - N := by
+  have hd : (stackBelow d N).toNat = (rspOf m0).toNat - 2688 + o - N := by
     rw [stackBelow_toNat (by rw [hsp]; rw [stack_eq] at hle; have := g.hN; omega), hsp]
   apply NativeRustcVmX64.GotAt.callee (c.got.symbols hlabels)
     (fun l hl i hi => c.got_bytes hf l (hlabels.subset hl) i hi) _ _ hcover <;>
     rw [hd, c.stk_toNat] <;> have := g.hN <;> rw [stack_eq] at * <;> omega
 
 /-- Local buffers are protected by the caller's stack separation. -/
-theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hj : j < 2688)
-    (hn : j + n ≤ 2680) :
+theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hj : j < 2704)
+    (hn : j + n ≤ 2696) :
     ∃ b ∈ (stackBelow m0 finalLevelStack, finalLevelStack + 8) :: areas,
       b.1.toNat ≤ (loc m0 j).toNat ∧ (loc m0 j).toNat + n ≤ b.1.toNat + b.2 := by
   have hN := c.geo.hN
@@ -130,7 +130,7 @@ omit c in
 /-- Round constants are among the caller's read-only inputs. -/
 theorem got_rc (_c : Ctx a s level ba b w rounds m0) :
     ∃ b ∈ (stackBelow m0 finalLevelStack, finalLevelStack + 8) ::
-      ([(tA m0, tstateBytes), (a.words, 8 * a.len), (pA m0, whirBytes),
+      ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
         (lA m0, levelBytes), (rspOf m0 + 8#64, 8)] ++ rodataAreas),
       b.1.toNat ≤ rcAddr.toNat ∧ rcAddr.toNat + 192 ≤ b.1.toNat + b.2 := by
   have hrc : (rcAddr, 192) ∈ rodataAreas := by
@@ -148,12 +148,12 @@ theorem changes_of (c : Ctx a s level ba b w rounds m0) {d : MachineData} (hs : 
     · exact Or.inr hq
     · exact Or.inl ⟨_, List.mem_cons_self,
         NativeRustcVm.InRange.of_sub hq c.pout.1.2.1
-          (show 61352 + queryBufBytes ≤ whirBytes by decide)⟩
+          (show 61352 + outBytes ≤ whirBytes by decide)⟩
     · exact Or.inl ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hq⟩
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **A `bool` tested**: AL `0` goes to `l`, else to the next block; nothing else changes. -/
@@ -171,7 +171,7 @@ theorem test_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
   refine exec_at (infix_of hb (by intro h; rw [h] at hlen; cases hlen) hp) hx hwf nofun hpc hm
     fun st' hm' hpc' ↦ .done _ ⟨regs_same hm hm' hok.2, hm'.dmem_eq hwf hok.1, ?_⟩
   simp only [PcOk, cAl_eval] at hpc'
-  have h' : ((argEnv m0 st.data 2672 8 []).regs .rax).toNat % 256 = (okWord x).toNat := hal
+  have h' : ((argEnv m0 st.data 2688 8 []).regs .rax).toNat % 256 = (okWord x).toNat := hal
   rw [hpc', hlen, h']
   cases x <;> rfl
 
@@ -183,7 +183,7 @@ theorem cond_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
     (hf : Fr m0 40 st.data) (hpc : st.pc = Host.addrOf (k + j)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
-      st'.pc = if cnd.eval (argEnv m0 st.data 2672 8 [] (fun _ ↦ 0) 0) then Labels.label l
+      st'.pc = if cnd.eval (argEnv m0 st.data 2688 8 [] (fun _ ↦ 0) 0) then Labels.label l
         else Host.addrOf (k + j + bl.length)) st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
   have hm := match_retS hf (ret := 0)
@@ -296,50 +296,50 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {d0 
     {i : Nat} (hi : i < 16) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b1Offset))
     (hf : Fr m0 40 st.data) (hrax : reg st.data .rax = BitVec.ofNat 64 (56 + 64 * i))
     (hr : ∀ r, r ≠ .rax → reg st.data r = reg d0 r)
-    (hd : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fa m0) 2672)) :
+    (hd : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fa m0) 2688)) :
     Eventually (step1 Host.exe) (fun st' ↦ Fr m0 40 st'.data ∧
       (∀ r, r ≠ .rax → reg st'.data r = reg d0 r) ∧
-      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2672) ∧
+      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2688) ∧
       ((i + 1 < 16 ∧ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b1Offset) ∧
           reg st'.data .rax = BitVec.ofNat 64 (56 + 64 * (i + 1))) ∨
         (i + 1 = 16 ∧ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b2Offset)))) st := by
   have g := c.geo
   set x := loc m0 (96 + 64 * i) with hxdef
-  have hxn : x.toNat = (rspOf m0).toNat - 2672 + (96 + 64 * i) := c.loc_toNat (by omega)
+  have hxn : x.toNat = (rspOf m0).toNat - 2688 + (96 + 64 * i) := c.loc_toNat (by omega)
   have hreg := c.region_ok hf.frame.kept
-  let env := Env.ofMachine st.data [(x, 1568)]
+  let env := Env.ofMachine st.data [(x, 1584)]
   have hwf : env.WF := Env.wf_of
     ⟨⟨fun j hj ↦ by
         have := hreg.1 (96 + 64 * i + j) (by omega)
         rwa [show fa m0 + BitVec.ofNat 64 (96 + 64 * i + j) = x + BitVec.ofNat 64 j by
           rw [hxdef, loc, off_add]] at this,
-      by show x.toNat + 1568 ≤ 2 ^ 64; rw [hxn]; have := g.hA; omega⟩, trivial⟩
+      by show x.toNat + 1584 ≤ 2 ^ 64; rw [hxn]; have := g.hA; omega⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hm : Match env zeroS st.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     show BinOp.apply .add .W64 (rspOf st.data) (reg st.data .rax) = x + BitVec.ofInt 64 0
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [hf.frame.sp, hrax, ofInt_zero64, BitVec.add_zero, hxdef]
-    show off (stackBelow m0 2672) 40 + BitVec.ofNat 64 (56 + 64 * i) =
-      off (stackBelow m0 2672) (96 + 64 * i)
+    show off (stackBelow m0 2688) 40 + BitVec.ofNat 64 (56 + 64 * i) =
+      off (stackBelow m0 2688) (96 + 64 * i)
     rw [off_add]
     congr 1
     omega
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hw, hrax', hkr⟩ := ok_b1
-  have hso : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange x 1568) :=
+  have hso : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange x 1584) :=
     sameOutside_region hwf hm' (r := 0) rfl hw
   have hkeep : ∀ r, r ≠ .rax → reg st'.data r = reg st.data r := fun r hr' ↦
     hm'.regs r _ (hkr r (List.mem_filter.mpr ⟨mem_allRegs r, by
       cases r <;> first | exact absurd rfl hr' | rfl⟩))
-  have hxj : ∀ j, j < 2688 → (j < 96 + 64 * i ∨ 96 + 64 * i + 1568 ≤ j) →
-      ¬ NativeRustcVm.InRange x 1568 (loc m0 j) := by
+  have hxj : ∀ j, j < 2704 → (j < 96 + 64 * i ∨ 96 + 64 * i + 1584 ≤ j) →
+      ¬ NativeRustcVm.InRange x 1584 (loc m0 j) := by
     intro j hj hjr hq
     rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [hxn]; have := g.hA; omega), hxn,
       c.loc_toNat hj] at hq
     omega
-  have hfr : Frame m0 2672 slots 40 st'.data := by
+  have hfr : Frame m0 2688 slots 40 st'.data := by
     refine ⟨?_, fun p hp' ↦ ?_, fun j hj ↦ ?_, kept_trans hf.frame.kept (hm'.kept hwf),
       fun r hr hs ↦ ?_⟩
     · show reg st'.data .rsp = _
@@ -349,7 +349,7 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {d0 
       rw [off_add]
       have := slots_ge p hp'; have := slots_le p hp'
       exact hso _ (hxj (p.1 + i') (by omega) (Or.inr (by omega)))
-    · rw [hso _ (hxj (2672 + j) (by omega) (Or.inr (by omega)))]
+    · rw [hso _ (hxj (2688 + j) (by omega) (Or.inr (by omega)))]
       exact hf.frame.ret j hj
     · rw [hkeep r (by rintro rfl; cases hr)]
       exact hf.frame.regs r hr hs
@@ -363,7 +363,7 @@ theorem zero_step (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {d0 
         exact c.loc_stk (by omega)⟩
   have hr' : ∀ r, r ≠ .rax → reg st'.data r = reg d0 r := fun r h ↦ (hkeep r h).trans (hr r h)
   have hd' : NativeRustcVm.SameOutside m0.dmem st'.data.dmem
-      (NativeRustcVm.InRange (fa m0) 2672) :=
+      (NativeRustcVm.InRange (fa m0) 2688) :=
     NativeRustcVm.SameOutside.mono (hd.trans hso) fun q hq ↦ by
       rcases hq with hq | hq
       · exact hq
@@ -389,18 +389,18 @@ RAX kept, the memory changed only in the frame. -/
 theorem zero_loop (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b1Offset)) (hf : Fr m0 40 st.data)
     (hrax : reg st.data .rax = BitVec.ofNat 64 56)
-    (hd : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fa m0) 2672)) :
+    (hd : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fa m0) 2688)) :
     Eventually (step1 Host.exe) (fun st' ↦ Fr m0 40 st'.data ∧
       (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
-      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2672) ∧
+      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2688) ∧
       st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b2Offset)) st :=
   loop (Q := fun st' ↦ Fr m0 40 st'.data ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
-      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2672) ∧
+      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2688) ∧
       st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b2Offset))
     (fun n st' ↦ ∃ i, n = 16 - i ∧ i < 16 ∧ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b1Offset) ∧ Fr m0 40 st'.data ∧
       reg st'.data .rax = BitVec.ofNat 64 (56 + 64 * i) ∧
       (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
-      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2672))
+      NativeRustcVm.SameOutside m0.dmem st'.data.dmem (NativeRustcVm.InRange (fa m0) 2688))
     (fun _ st' ⟨i, hn, hi, hpc', hf', hrax', hr', hd'⟩ ↦
       (zero_step hp c hi hpc' hf' hrax' hr' hd').mono fun st'' ⟨hf'', hr'', hd'', h⟩ ↦ by
         rcases h with ⟨hlt, hpc'', hrax''⟩ | ⟨-, hpc''⟩

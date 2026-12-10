@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVm.Whir.Model
+public import NativeRustcVmArm.Spec.Whir
 
 /-!
 # `finalLevelM` step by step
@@ -29,9 +30,10 @@ def C6 (folded : Array EW) (tc : Array EW × EW) : VM Unit :=
 def C5 (folded : Array EW) : VM Unit :=
   sumcheckPlain w.claim 3 mu >>= C6 mu lf b w folded
 
-/-- The rows checked. -/
-def C4 (folded : Array EW) (queries : Array UInt64) (words : Array (Array UInt64)) : VM Unit :=
-  require (finalOk index mu rounds folded queries words) >>= fun _ ↦ C5 mu lf b w folded
+/-- The leaves read, then checked. -/
+def C4 (folded : Array EW) (queries : Array UInt64) (rows : RowsW) : VM Unit :=
+  liftOpt (queries.mapM rows.leaf) >>= fun words ↦
+    require (finalOk index mu rounds folded queries words) >>= fun _ ↦ C5 mu lf b w folded
 
 /-- The openings. -/
 def C3 (folded : Array EW) (queries : Array UInt64) : VM Unit :=
@@ -70,6 +72,19 @@ theorem run_require (c : Bool) (s : TState) :
 theorem run_require_bind {β : Type} (c : Bool) (f : Unit → VM β) (s : TState) :
     (require c >>= f).run s = if c then (f ()).run s else none := by
   cases c <;> rfl
+
+/-- The leaves read then checked: the check of `each_row` (`eachRowFinal`), then the rest. -/
+theorem run_C4 (index mu lf : Nat) (b : BasisW) (w : WhirStateW) (rounds : Array FoldRoundW)
+    (folded : Array EW) (queries : Array UInt64) (rows : RowsW) (s : TState) :
+    (C4 index mu lf b w rounds folded queries rows).run s =
+      if NativeRustcVmArm.eachRowFinal index mu rounds folded queries rows then
+        (C5 mu lf b w folded).run s else none := by
+  unfold C4 NativeRustcVmArm.eachRowFinal
+  cases queries.mapM rows.leaf with
+  | none => rfl
+  | some words =>
+    show (require (finalOk index mu rounds folded queries words) >>= fun _ ↦ C5 mu lf b w folded).run s = _
+    rw [run_require_bind]
 
 theorem ew_beq (x y : EW) : (x == y) = (x.c0 == y.c0 && x.c1 == y.c1) := by
   cases x; cases y; rfl

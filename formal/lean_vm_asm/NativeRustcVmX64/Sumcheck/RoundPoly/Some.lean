@@ -36,7 +36,7 @@ structure SomeAt [Labels] (m0 : MachineData) (ev : EW) (d : MachineData) : Prop 
   w32 : NativeRustcVm.WordAt d.dmem (off (fa m0) 32) ev.c0
 
 /-- After `sum_e`: the sum in RAX, RDX, RBP zero, the tail and the `TState` `s1`. -/
-structure SumAt [Labels] (m0 : MachineData) (a : DecArea) (ev : EW) (tail : Array EW)
+structure SumAt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (ev : EW) (tail : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   rf : RF m0 8 d
   r12 : reg d .r12 = tAt m0
@@ -59,8 +59,8 @@ theorem eval_cAl [Labels] (env : Env) :
     cAl.eval env = decide ((env.regs .rax).toNat % 256 = 0) :=
   testAl_eq _
 
-theorem bitLength_le4 {n : Nat} (h : n ≤ 4) : LeanVM.Protocol.Verifier.bitLength n ≤ 64 := by
-  unfold LeanVM.Protocol.Verifier.bitLength
+theorem bitLength_le4 {n : Nat} (h : n ≤ 4) : LeanVM.bitLength n ≤ 64 := by
+  unfold LeanVM.bitLength
   split
   · omega
   · have := Nat.log2_le_self n
@@ -70,7 +70,7 @@ theorem okWord_toNat (b : Bool) : (okWord b).toNat = if b then 1 else 0 := by
   cases b <;> rfl
 
 section
-variable [Labels] {a : DecArea} {s : TState} {e : Option EW} {ev : EW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {ev : EW} {m0 : MachineData}
 
 /-- A body block writing only below the frame's offset `8`: the frame, its words, the `TState`
 and the message's tail kept. -/
@@ -87,7 +87,7 @@ theorem RF.block0 (h : RoundPolyPre a s e m0) {d d' : MachineData} {ret : BitVec
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {ev : EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {ev : EW} {m0 : MachineData} {k : Nat}
 
 /-- **After the tail's sum**, at `b4`: the grind's bits, the grind, the product, the result. -/
 theorem some_b4 (hp : Placed code k)
@@ -162,7 +162,7 @@ theorem some_b4 (hp : Placed code k)
   obtain ⟨ts7, tl7⟩ := keep_ts_tail h hs7 (hm7.kept hwf6) (o0 := 16)
     (fun q hq ↦ Or.inr (frame_in h hq)) htl' (by omega) ts6 tl6
   have hat7 := hf7.at h
-  have hb64 : LeanVM.Protocol.Verifier.bitLength (cnt m0 - 1) ≤ 64 := bitLength_le4 (by omega)
+  have hb64 : LeanVM.bitLength (cnt m0 - 1) ≤ 64 := bitLength_le4 (by omega)
   have hrbp6 : reg st6.data .rbp = 0 := (hsv6.1 .rbp rfl).trans rbp5
   have hbits7 : grindBits st7.data = grindingBits (cnt m0 - 1 + 1) := by
     unfold grindBits
@@ -175,7 +175,7 @@ theorem some_b4 (hp : Placed code k)
   case pre =>
     unfold GrindPre
     rw [hrdi7', hbits7, grindingBits_succ,
-      show bitLenNat (cnt m0 - 1) = LeanVM.Protocol.Verifier.bitLength (cnt m0 - 1) from rfl]
+      show bitLenNat (cnt m0 - 1) = LeanVM.bitLength (cnt m0 - 1) from rfl]
     refine ⟨c.stackOk hat7 (by decide), c.rcAt hat7 (by decide), ts7,
       c.tstateOk hat7 (by decide), by omega, ?_⟩
     apply hf7.gotAt h (by decide)

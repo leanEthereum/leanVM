@@ -20,7 +20,7 @@ open LeanVM.Parameters
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData} {ls : List Whir.Level}
 

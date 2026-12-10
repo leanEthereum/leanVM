@@ -19,12 +19,12 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVm (Region)
 open NativeRustcVm.Layout (Same)
-open NativeRustcVm.Transcript (tstateBytes DecArea)
+open NativeRustcVm.Transcript (tstateBytes)
 open NativeRustcVm.KeccakGkr (claimBytes)
 
 public section
 
-variable {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **A word of the frame**, as a block of the body loads it. -/
 theorem fw_load {env : Env} (hb : env.base 0 = base m0 2032) {o : Nat} {v : UInt64}
@@ -87,7 +87,7 @@ theorem s_not_frame (g : Geo m0) {j : Nat} (hj : j < 2032) {o n : Nat} (ho : o <
 
 /-- **The read-only regions** stay the same in the body. -/
 theorem same_rs [Labels] (hpre : VerifyLayerPre a s c m0) {m : MachineData} (hb : Body m0 m)
-    {r : Region} (hr : r ∈ [a.region, rcRegion, projectRegion, rhoRegion]) :
+    {r : Region} (hr : r ∈ [a, rcRegion, projectRegion, rhoRegion]) :
     Same m0.dmem m.dmem r.addr r.size := by
   have g := geo_of hpre
   obtain ⟨hS, -, -, -, -, -, -, -, -, hA⟩ := hpre
@@ -96,26 +96,30 @@ theorem same_rs [Labels] (hpre : VerifyLayerPre a s c m0) {m : MachineData} (hb 
   have h1 := hA.2.2 ⟨tA m0, tstateBytes⟩ (by simp) r hr
   have h2 := hA.2.2 ⟨cA m0, claimBytes⟩ (by simp) r hr
   have h3 := hA.2.2 ⟨sA m0, NativeRustcVm.KeccakGkr.scratchBytes⟩ (by simp) r hr
+  have h4 := hA.2.2 ⟨dA m0, NativeRustcVm.Field.scaledBytes⟩ (by simp) r hr
   have := g.hN; have := Geo.sp_lt m0; have hbn := g.bN; have := g.ht; have := g.hc; have := g.hs
+  have := g.hd
   have hspn : m0.regs.SP.toNat = m0.regs.SP.toBitVec.toNat := rfl
   have hsb : (stackBelow m0 3648).toNat = m0.regs.SP.toNat - 3648 :=
     NativeRustcVm.toNat_sub_ofNat (by omega)
   have hb3 : (base m0 3648).toNat = m0.regs.SP.toNat - 3648 :=
     NativeRustcVm.toNat_sub_ofNat (by omega)
   unfold NativeRustcVm.NoWrap at hnw
-  unfold Apart at h0 h1 h2 h3
+  unfold Apart at h0 h1 h2 h3 h4
   simp only [stackRegion, stack_eq, tstateBytes, claimBytes,
-    NativeRustcVm.KeccakGkr.scratchBytes] at h0 h1 h2 h3
+    NativeRustcVm.KeccakGkr.scratchBytes, show NativeRustcVm.Field.scaledBytes = 22528 from by
+      decide] at h0 h1 h2 h3 h4
   rw [hsb] at h0
   refine NativeRustcVm.Layout.Same.of_sameOutside hb.same fun j hj h ↦ ?_
   have hj' : r.addr.toNat + j < 2 ^ 64 := by omega
-  rcases h with h | h | h | h | h
+  rcases h with h | h | h | h | h | h
   · rw [stack_eq] at h
     exact notIn (by rw [hb3]; omega) hj' (by rw [hb3]; omega) h
   · exact notIn (by rw [hbn]; omega) hj' (by rw [hbn]; omega) h
   · exact notIn (by simp only [tstateBytes]; omega) hj' (by simp only [tstateBytes]; omega) h
   · exact notIn (by simp only [claimBytes]; omega) hj' (by simp only [claimBytes]; omega) h
   · exact notIn (by rw [g.sa (by omega)]; omega) hj' (by rw [g.sa (by omega)]; omega) h
+  · exact notIn (by omega) hj' (by omega) h
 
 /-- **Bytes copied**: what `memcpy` wrote at `t` holds the bytes the source held. -/
 theorem bytes_copy {d d' : DataMem} {src dst : BitVec 64} {n o : Nat} {bs : List UInt8}
@@ -145,13 +149,13 @@ theorem ew_add (x y : EW) : x + y = ⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1⟩ := rfl
 
 /-- The decoded area's addresses. -/
 theorem dec_geo [Labels] (hpre : VerifyLayerPre a s c m0) :
-    a.words.toNat + 8 * a.len ≤ 2 ^ 64 ∧
-      (a.words.toNat + 8 * a.len ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ a.words.toNat) ∧
-      (a.words.toNat + 8 * a.len ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ a.words.toNat) ∧
-      (a.words.toNat + 8 * a.len ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ a.words.toNat) := by
+    a.addr.toNat + a.size ≤ 2 ^ 64 ∧
+      (a.addr.toNat + a.size ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ a.addr.toNat) ∧
+      (a.addr.toNat + a.size ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ a.addr.toNat) ∧
+      (a.addr.toNat + a.size ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ a.addr.toNat) := by
   have g := geo_of hpre
   obtain ⟨hS, -, -, -, -, -, -, -, -, hA⟩ := hpre
-  have hm : a.region ∈ [a.region, rcRegion, projectRegion, rhoRegion] := List.mem_cons_self
+  have hm : a ∈ [a, rcRegion, projectRegion, rhoRegion] := List.mem_cons_self
   have hnw := (hA.1 _ (List.mem_append.mpr (.inr hm))).2
   have h0 := hA.2.2 _ List.mem_cons_self _ hm
   have h2 := hA.2.2 ⟨cA m0, claimBytes⟩ (by simp) _ hm
@@ -162,8 +166,7 @@ theorem dec_geo [Labels] (hpre : VerifyLayerPre a s c m0) :
     NativeRustcVm.toNat_sub_ofNat (by omega)
   unfold NativeRustcVm.NoWrap at hnw
   unfold Apart at h0 h2 h3
-  simp only [stackRegion, stack_eq, claimBytes, NativeRustcVm.KeccakGkr.scratchBytes,
-    NativeRustcVm.Transcript.DecArea.region] at h0 h2 h3 hnw
+  simp only [stackRegion, stack_eq, claimBytes, NativeRustcVm.KeccakGkr.scratchBytes] at h0 h2 h3
   rw [hsb] at h0
   refine ⟨hnw, by omega, by omega, by omega⟩
 
@@ -172,7 +175,7 @@ theorem tstate_keep [Labels] (hpre : VerifyLayerPre a s c m0) {m m' : MachineDat
     (hsp : m.regs.SP.toBitVec = base m0 2032) {n : Nat} (hn : n ≤ 1616) {W : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m n) n q ∨ W q)
     (hk : Kept m.dmem m'.dmem)
-    (hW : ∀ q, W q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q)
+    (hW : ∀ q, W q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q)
     {s' : TState} (h : NativeRustcVm.Transcript.TStateAt m.dmem (tA m0) a s') :
     NativeRustcVm.Transcript.TStateAt m'.dmem (tA m0) a s' := by
   have g := geo_of hpre
@@ -183,10 +186,10 @@ theorem tstate_keep [Labels] (hpre : VerifyLayerPre a s c m0) {m m' : MachineDat
     have := g.hN; have := g.ht; have := g.hts; have := Geo.sp_lt m0
     rw [Sym.inRange_iff (by rw [hst]; omega), hst] at hq
     refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-    · have h' : InRange (tA m0) 760 q := h
+    · have h' : InRange (tA m0) 688 q := h
       rw [Sym.inRange_iff (by omega)] at h'
       omega
-    · have h' : InRange a.words (8 * a.len) q := h
+    · have h' : InRange a.addr a.size q := h
       rw [Sym.inRange_iff hw] at h'
       omega
   · exact hW q hq

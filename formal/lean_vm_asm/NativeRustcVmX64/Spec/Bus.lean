@@ -10,7 +10,6 @@ public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmX64.Code.Vm.BlockForm.Names
 public import NativeRustcVmX64.Code.Vm.BusLayout.Names
 public import NativeRustcVmX64.Code.Vm.BytecodeShare.Names
-public import NativeRustcVmX64.Code.Vm.ComputedBytecodeValue.Names
 public import NativeRustcVmX64.Code.Vm.Fingerprints.Names
 public import NativeRustcVmX64.Code.Vm.GkrLayers.Names
 public import NativeRustcVmX64.Code.Vm.GkrStep.Names
@@ -45,8 +44,6 @@ or a tag word `0`), and on it a contract says nothing more than the frame.
   fingerprints at `out`.
 - `verify_bus_balance::{closure#0}(out, env, pc, memory_count, bytecode_count)` (RDI, RSI, RDX,
   RCX and R8, R9 and stack word `0`): the `fingerprints` of the slices its environment names.
-- `computed_bytecode_value(words, point, value)` (RDI, RSI; RDX, RCX; R8, R9): AL = `1` iff the
-  bytecode's multilinear extension at the point is the value.
 - `bytecode_share(out, t, weights, bytecode_low, point)` (RDI, RSI, RDX, RCX and R8, R9; `weights`
   its `16` elements, `|bytecode_low| ≤ 63`): `bytecodeShare` as the `Option<(EW, usize, EW)>` at
   `out`, the bytecode point at `point`.
@@ -62,9 +59,9 @@ or a tag word `0`), and on it a contract says nothing more than the frame.
   `side_beta`, the point's pointer and length, the tree's value): `accumulateSide` of the side's
   blocks (`blockW` at the layout's heights and rows), the forms at `forms` (`FormsAt`), the total
   as the `Option<EW>` at `out`; the forms fit their `FormBuf`s (`SideFits`).
-- `verify_bus_balance(t, layout, bytecode, bus, claims)` (RDI, RSI, RDX and RCX, R8, R9):
-  `verifyBusBalance` of the layout (`LayoutWAt`) and the bytecode, the result at `bus` (`BusWAt`),
-  its claims at `claims` (`ClaimsWAt`), AL the `Option<()>`. The blocks are the data's
+- `verify_bus_balance(t, layout, bus, claims)` (RDI, RSI, RDX, RCX): `verifyBusBalance` of the
+  layout (`LayoutWAt`), the result at `bus` (`BusWAt`, the bytecode's point and claimed value
+  included), its claims at `claims` (`ClaimsWAt`), AL the `Option<()>`. The blocks are the data's
   (`busBlocks_eq`).
 -/
 
@@ -98,9 +95,6 @@ def fingerprintsStack : Nat := 256 + maxOf [kpowStack, dotStack, indexMleFromSta
 /-- The stack `verify_bus_balance::{closure#0}` uses: 3 pushes, `fingerprints`'s 8 stack
 arguments, its return address and stack. -/
 def fpClosureStack : Nat := 96 + fingerprintsStack
-/-- The stack `computed_bytecode_value` uses: 3 pushes, `multilinear_eval_by`'s return address
-and stack. -/
-def computedBytecodeValueStack : Nat := 32 + mleStack
 /-- The stack `bytecode_share` uses: 6 pushes, its 376-byte frame (the sumcheck's stack argument
 within), a callee's return address and stack. -/
 def bytecodeShareStack : Nat :=
@@ -112,22 +106,22 @@ variable [Labels]
 /-! ## The GKR walk -/
 
 /-- The `GkrStateW` at `p` beside the `TState` at `t` for a function using `N` bytes of stack. -/
-def GkrOk (m : MachineData) (t : BitVec 64) (a : DecArea) (p : BitVec 64) (N : Nat) : Prop :=
+def GkrOk (m : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (p : BitVec 64) (N : Nat) : Prop :=
   OutOk m t a p gkrStateBytes N
 
 /-- `gkr_step`'s precondition: `step ∈ {1, 2}` (RSI), `last` (RDX) `0` or `1`, the point's
 `step` more coordinates within its capacity. -/
-def GkrStepPre (a : DecArea) (s : TState) (g : GkrStateW) (m : MachineData) : Prop :=
+def GkrStepPre (a : NativeRustcVm.Region) (s : TState) (g : GkrStateW) (m : MachineData) : Prop :=
   let t := reg m .rdi; let p := reg m .rcx
   StackOk m gkrStepStack ∧ RcAt m gkrStepStack ∧ TStateAt m.dmem t a s ∧
     TStateOk m t a gkrStepStack ∧ ((reg m .rsi).toNat = 1 ∨ (reg m .rsi).toNat = 2) ∧
     (reg m .rdx).toNat ≤ 1 ∧ g.point.size + (reg m .rsi).toNat ≤ busPointCap ∧
     GkrOk m t a p gkrStepStack ∧ GkrStateWAt m.dmem p g ∧
-    GotAt m gkrStepStack [(t, tstateBytes), (a.words, 8 * a.len), (p, gkrStateBytes),
+    GotAt m gkrStepStack [(t, tstateBytes), (a.addr, a.size), (p, gkrStateBytes),
       (rcAddr, 192)] ["memcpy"]
 
 /-- `gkr_step`'s postcondition: `gkrStep step last g`. -/
-def GkrStepPost (a : DecArea) (s : TState) (g : GkrStateW) (m m' : MachineData) : Prop :=
+def GkrStepPost (a : NativeRustcVm.Region) (s : TState) (g : GkrStateW) (m m' : MachineData) : Prop :=
   let t := reg m .rdi; let p := reg m .rcx
   let r := (gkrStep (reg m .rsi).toNat ((reg m .rdx).toNat = 1) g).run s
   OkAl m' r.isSome ∧
@@ -136,16 +130,16 @@ def GkrStepPost (a : DecArea) (s : TState) (g : GkrStateW) (m m' : MachineData) 
       InRange (stackBelow m gkrStepStack) gkrStepStack q) ∧ Saved m m'
 
 /-- `gkr_layers`'s precondition: `depth` (RSI) more coordinates within the point's capacity. -/
-def GkrLayersPre (a : DecArea) (s : TState) (g : GkrStateW) (m : MachineData) : Prop :=
+def GkrLayersPre (a : NativeRustcVm.Region) (s : TState) (g : GkrStateW) (m : MachineData) : Prop :=
   let t := reg m .rdi; let p := reg m .rdx
   StackOk m gkrLayersStack ∧ RcAt m gkrLayersStack ∧ TStateAt m.dmem t a s ∧
     TStateOk m t a gkrLayersStack ∧ g.point.size + (reg m .rsi).toNat ≤ busPointCap ∧
     GkrOk m t a p gkrLayersStack ∧ GkrStateWAt m.dmem p g ∧
-    GotAt m gkrLayersStack [(t, tstateBytes), (a.words, 8 * a.len), (p, gkrStateBytes),
+    GotAt m gkrLayersStack [(t, tstateBytes), (a.addr, a.size), (p, gkrStateBytes),
       (rcAddr, 192)] ["memcpy"]
 
 /-- `gkr_layers`'s postcondition: `gkrLayers depth g`. -/
-def GkrLayersPost (a : DecArea) (s : TState) (g : GkrStateW) (m m' : MachineData) : Prop :=
+def GkrLayersPost (a : NativeRustcVm.Region) (s : TState) (g : GkrStateW) (m m' : MachineData) : Prop :=
   let t := reg m .rdi; let p := reg m .rdx
   let r := (gkrLayers (reg m .rsi).toNat g).run s
   OkAl m' r.isSome ∧
@@ -155,17 +149,17 @@ def GkrLayersPost (a : DecArea) (s : TState) (g : GkrStateW) (m m' : MachineData
 
 /-- `verify_gkr_grand_products`'s precondition: `depth ≤ 63` (RDX); the `Option<EW>` at `out`
 (RDI) and the `GkrStateW` at `s` (RCX) outputs, apart. -/
-def VerifyGkrPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def VerifyGkrPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let o := reg m .rdi; let t := reg m .rsi; let p := reg m .rcx
   StackOk m verifyGkrStack ∧ RcAt m verifyGkrStack ∧ TStateAt m.dmem t a s ∧
     TStateOk m t a verifyGkrStack ∧ (reg m .rdx).toNat ≤ busPointCap ∧
     OutOk m t a o 24 verifyGkrStack ∧ GkrOk m t a p verifyGkrStack ∧ Apart o 24 p gkrStateBytes ∧
-    GotAt m verifyGkrStack [(t, tstateBytes), (a.words, 8 * a.len), (o, 24),
+    GotAt m verifyGkrStack [(t, tstateBytes), (a.addr, a.size), (o, 24),
       (p, gkrStateBytes), (rcAddr, 192)] ["memcpy"]
 
 /-- `verify_gkr_grand_products`'s postcondition: `verifyGkrGrandProducts depth`, the count root
 at `out`, the point and the values at `s`. -/
-def VerifyGkrPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def VerifyGkrPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let o := reg m .rdi; let t := reg m .rsi; let p := reg m .rcx
   let r := (verifyGkrGrandProducts (reg m .rdx).toNat).run s
   OptEWAt m'.dmem o (r.map (·.1.1)) ∧
@@ -237,23 +231,6 @@ def FpClosurePost (m m' : MachineData) : Prop :=
   EWsAt m'.dmem (reg m .rdi) (fingerprints w mem ml bl share pc mc bc).toList ∧
     Changes m m' fpClosureStack (reg m .rdi) 48 ∧ Saved m m'
 
-/-! ## The bytecode's value -/
-
-/-- `computed_bytecode_value`'s precondition: the `n` words (RDI, RSI; apart from the stack when
-`0 < n`, the empty slice's pointer dangling), the point (RDX, RCX). -/
-def ComputedBytecodeValuePre (m : MachineData) : Prop :=
-  StackOk m computedBytecodeValueStack ∧ Readable m (reg m .rdi) (8 * (reg m .rsi).toNat) ∧
-    (0 < (reg m .rsi).toNat →
-      OffStack m (reg m .rdi) (8 * (reg m .rsi).toNat) computedBytecodeValueStack) ∧
-    SliceOk m (reg m .rdx) (reg m .rcx) computedBytecodeValueStack
-
-/-- `computed_bytecode_value`'s postcondition: `computedBytecodeValue words point value`
-succeeds iff AL = `1`. -/
-def ComputedBytecodeValuePost (m m' : MachineData) : Prop :=
-  OkAl m' (multilinearEval (wordSliceE m (reg m .rdi) (reg m .rsi))
-      (slice m (reg m .rdx) (reg m .rcx)) == ewArg (reg m .r8) (reg m .r9)) ∧
-    Changes m m' computedBytecodeValueStack 0 0 ∧ Saved m m'
-
 /-! ## The bytecode share -/
 
 /-- The bytecode point's slots (`[EW; BUS_POINT_CAP + BUS_BITS]`). -/
@@ -271,7 +248,7 @@ variable [Labels]
 
 /-- `bytecode_share`'s precondition: `weights` (RDX) its 16 elements, `bytecode_low` (RCX, R8) at
 most 63, the output (RDI, 48 bytes) and the point's 67 slots (R9) outputs, apart. -/
-def BytecodeSharePre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def BytecodeSharePre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let o := reg m .rdi; let t := reg m .rsi; let p := reg m .r9
   let N := bytecodeShareStack
   StackOk m N ∧ RcAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
@@ -281,12 +258,12 @@ def BytecodeSharePre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
     Apart p (16 * sharePointSlots) (reg m .rcx) (16 * (reg m .r8).toNat) ∧
     Apart (reg m .rdx) (16 * 16) t tstateBytes ∧
     Apart (reg m .rcx) (16 * (reg m .r8).toNat) t tstateBytes ∧
-    GotAt m N [(t, tstateBytes), (a.words, 8 * a.len), (o, 48), (p, 16 * sharePointSlots),
+    GotAt m N [(t, tstateBytes), (a.addr, a.size), (o, 48), (p, 16 * sharePointSlots),
       (reg m .rdx, 16 * 16), (reg m .rcx, 16 * (reg m .r8).toNat), (rcAddr, 192)] ["memcpy"]
 
 /-- `bytecode_share`'s postcondition: `bytecodeShare weights bytecode_low`, the share, the
 point's length and the value at `out`, the bytecode point at `point`. -/
-def BytecodeSharePost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def BytecodeSharePost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let o := reg m .rdi; let t := reg m .rsi; let p := reg m .r9
   let N := bytecodeShareStack
   let r := (bytecodeShare (ewsOf m.dmem (reg m .rdx) 16).toArray
@@ -318,8 +295,7 @@ stack arguments and alignment word (96 bytes) above theirs. -/
 def verifyBusBalanceStack : Nat :=
   5424 + maxOf [busLayoutStack, bitLengthStack, grindStack, sampleChallengesStack, squeezeStack,
     verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, bytecodeShareStack,
-    computedBytecodeValueStack, kpowStack, 16 + fpClosureStack, 96 + accumulateSideStack,
-    bufEWExtendStack]
+    kpowStack, 16 + fpClosureStack, 96 + accumulateSideStack, bufEWExtendStack]
 
 /-- An `Option<BusLayoutW>`'s bytes. -/
 def optBusLayoutBytes : Nat := 8 + busLayoutBytes
@@ -404,7 +380,7 @@ def AccumulateSidePre (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.
     (∀ x ∈ bl, x.owner < nTables ∧ x.tuple < NativeRustcVm.Data.tuples.length) ∧
     NativeRustcVm.BytesAt m.dmem b (bl.flatMap NativeRustcVm.Data.Block.bytes) ∧ InOk m b nb N ∧
     LayoutWAt m.dmem lay L ∧ rows.size = nTables ∧
-    NativeRustcVm.WordsAt m.dmem (off lay 72) (rows.toList.map Nat.toUInt64) ∧
+    NativeRustcVm.WordsAt m.dmem (off lay 80) (rows.toList.map Nat.toUInt64) ∧
     InOk m lay layoutBytes N ∧
     BusLayoutWAt m.dmem sl SL ∧ SL.tables.size = bl.length ∧ InOk m sl busLayoutBytes N ∧
     (0 < n → InOk m fp (16 * n) N) ∧ SliceOk m (stackArg m 3) (stackArg m 4) N ∧
@@ -439,34 +415,29 @@ def AccumulateSidePost (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm
 /-! ## Phase 3 -/
 
 /-- `verify_bus_balance`'s precondition: the transcript (RDI) at `s`; the layout at RSI
-represents `L`, the `n` bytecode words (RDX, RCX) its bytecode; the bus's result (R8, 107768
-bytes) and the claims (R9) outputs apart from the inputs, the transcript, the data and the stack.
-A bytecode of no words may sit anywhere (rustc's dangling pointer): its bytes' conditions hold
-for `n > 0`. -/
-def VerifyBusBalancePre (a : DecArea) (s : TState) (L : LayoutW) (m : MachineData) : Prop :=
-  let t := reg m .rdi; let lay := reg m .rsi; let bc := reg m .rdx
-  let n := (reg m .rcx).toNat; let bus := reg m .r8; let cl := reg m .r9
+represents `L`; the bus's result (RDX, 108864 bytes) and the claims (RCX) outputs apart from the
+layout, the transcript, the data and the stack. -/
+def VerifyBusBalancePre (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (m : MachineData) :
+    Prop :=
+  let t := reg m .rdi; let lay := reg m .rsi; let bus := reg m .rdx; let cl := reg m .rcx
   let N := verifyBusBalanceStack
   StackOk m N ∧ RcAt m N ∧ RodataAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
     LayoutWAt m.dmem lay L ∧ InOk m lay layoutBytes N ∧ Apart lay layoutBytes t tstateBytes ∧
-    L.bytecode.size = n ∧ NativeRustcVm.WordsAt m.dmem bc L.bytecode.toList ∧
-    Readable m bc (8 * n) ∧ (0 < n → OffStack m bc (8 * n) N) ∧
     OutOk m t a bus busBytes N ∧ RodataApart bus busBytes ∧ Apart bus busBytes lay layoutBytes ∧
-    (0 < n → Apart bus busBytes bc (8 * n)) ∧
     OutOk m t a cl claimsBytes N ∧ RodataApart cl claimsBytes ∧
-    Apart cl claimsBytes lay layoutBytes ∧ (0 < n → Apart cl claimsBytes bc (8 * n)) ∧
-    Apart bus busBytes cl claimsBytes ∧ RodataApart t tstateBytes ∧
-    (0 < n → Apart bc (8 * n) t tstateBytes) ∧
-    GotAt m N ([(t, tstateBytes), (a.words, 8 * a.len), (lay, layoutBytes),
-      (bus, busBytes), (cl, claimsBytes), (rcAddr, 192)] ++ (if n = 0 then [] else [(bc, 8 * n)]) ++
+    Apart cl claimsBytes lay layoutBytes ∧ Apart bus busBytes cl claimsBytes ∧
+    RodataApart t tstateBytes ∧
+    GotAt m N ([(t, tstateBytes), (a.addr, a.size), (lay, layoutBytes),
+      (bus, busBytes), (cl, claimsBytes), (rcAddr, 192)] ++
       ([.tuples, .tables, .padding, .pushBlocks, .pullBlocks, .countBlocks, .one] :
         List NativeRustcVm.Data.Item).map (fun i => (rodataAddr i, i.bytes.length)))
       ["memcpy", "memset"]
 
 /-- `verify_bus_balance`'s postcondition: `verifyBusBalance L`; on `some`, the next transcript,
 the result at `bus`, its claims at `claims`; AL the `Option<()>`. -/
-def VerifyBusBalancePost (a : DecArea) (s : TState) (L : LayoutW) (m m' : MachineData) : Prop :=
-  let t := reg m .rdi; let bus := reg m .r8; let cl := reg m .r9
+def VerifyBusBalancePost (a : NativeRustcVm.Region) (s : TState) (L : LayoutW)
+    (m m' : MachineData) : Prop :=
+  let t := reg m .rdi; let bus := reg m .rdx; let cl := reg m .rcx
   let N := verifyBusBalanceStack
   let r := (verifyBusBalance L).run s
   OkAl m' r.isSome ∧

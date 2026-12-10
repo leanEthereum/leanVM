@@ -62,7 +62,7 @@ theorem Lb_le {m0 : MachineData} {i : Nat} {f sm : EW} {p : Nat × BitVec 64}
     or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **Table `i`'s three forms evaluated** (`b6`, `b7`, `b8`). -/

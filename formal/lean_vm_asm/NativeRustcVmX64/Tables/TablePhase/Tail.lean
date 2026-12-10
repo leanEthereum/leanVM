@@ -41,7 +41,7 @@ theorem ewsOf_take {d : DataMem} {x : BitVec 64} {xs : List EW} (h : NativeRustc
   rwa [List.length_take, Nat.min_eq_left hj] at this
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- **A local of the frame from offset `8`** as an input of a callee at the frame's base. -/
 theorem local_in (h : TablePhasePre a s L bus m0) {d : MachineData} (hat : At m0 160 d) {Nc : Nat}
@@ -65,7 +65,7 @@ theorem keep_hi {d d' : MachineData} {S : SState} {ret : BitVec 64}
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
   {k : Nat}
 
 /-- **The table sumcheck and the exit**, from `b6`. -/
@@ -96,15 +96,15 @@ theorem tail6 (hp : Placed code k)
     fun st1 fr1 hm1 hs1 hpc1 ↦ ?_
   have hwf := wfF h fr (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TablePhase.b6Offset + b6.length)).toBitVec)
-  have gr : ∀ r v, (r, v) ∈ ([(.rdi, .reg .r12), (.rsi, .bin .add .W64 (.lit 24) (.reg .r15)),
+  have gr : ∀ r v, (r, v) ∈ ([(.rdi, .reg .r12), (.rsi, .bin .add .W64 (.lit 32) (.reg .r15)),
       (.rdx, .reg .r14), (.rcx, .reg .rbp), (.r8, .reg .r13), (.r9, .reg .rax)] :
         List (Reg64 × Sym)) → reg st1.data r = v.eval (frameEnv m0 st.data 160 [] (fun _ ↦ 0)
           (Host.addrOf (k + NativeRustcVmX64.Vm.TablePhase.b6Offset + b6.length)).toBitVec) := fun r v hr ↦ hm1.regs r v (hregs _ hr)
   have e1di : reg st1.data .rdi = reg m0 .rdi := (gr .rdi (.reg .r12) (by simp)).trans r12
-  have e1si : reg st1.data .rsi = reg m0 .rsi + BitVec.ofNat 64 24 := by
-    rw [gr .rsi (.bin .add .W64 (.lit 24) (.reg .r15)) (by simp)]
+  have e1si : reg st1.data .rsi = reg m0 .rsi + BitVec.ofNat 64 32 := by
+    rw [gr .rsi (.bin .add .W64 (.lit 32) (.reg .r15)) (by simp)]
     simp only [Sym.eval, NativeRustcVmX64.Arrays.add_eval]
-    show BitVec.ofNat 64 24 + reg st.data .r15 = _
+    show BitVec.ofNat 64 32 + reg st.data .r15 = _
     rw [r15, BitVec.add_comm]
   have e1dx : reg st1.data .rdx = reg m0 .rdx := (gr .rdx (.reg .r14) (by simp)).trans r14
   have e1cx : reg st1.data .rcx = off (stackBelow m0 160) 32 := (gr .rcx (.reg .rbp) (by simp)).trans rbp
@@ -177,7 +177,7 @@ theorem tail6 (hp : Placed code k)
       exact readIn_call h fr1 (by omega) hle_s (ReadIn.sub p.2.2.2.2.2.2.2.2.1 (by decide) (by decide))
     · rw [e1si]
       have := hL1.heightsAt
-      rwa [show off (reg m0 .rsi) 24 = reg m0 .rsi + BitVec.ofNat 64 24 from rfl] at this
+      rwa [show off (reg m0 .rsi) 32 = reg m0 .rsi + BitVec.ofNat 64 32 from rfl] at this
     · rw [e1di, hsa1, e1dx]; exact readIn_call h fr1 (by omega) hle_s p.2.2.2.2.2.2.2.2.2.2.1
     · rw [e1dx]; exact hB1
     · rw [e1di, hsa1, e1cx]; exact local_in h hat (by decide) (by omega) (by omega)
@@ -188,22 +188,22 @@ theorem tail6 (hp : Placed code k)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact ((got h).1 l hl).2.2.2 (reg m0 .rdi, tstateBytes) (by simp)
-      · exact ((got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+      · exact ((got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
       · exact ((got h).1 l hl).2.2.2 (reg m0 .rcx, tableEvalsBytes) (by simp)
       · exact got_apart_frame (got h) hS hl (ob := 8) (len := 16) N_ge (by decide)
-      · change Apart (gotAddr l) 8 (reg m0 .rsi + BitVec.ofNat 64 24) 48
+      · change Apart (gotAddr l) 8 (reg m0 .rsi + BitVec.ofNat 64 32) 48
         have hn : (reg m0 .rsi).toNat + layoutBytes ≤ 2 ^ 64 :=
           p.2.2.2.2.2.2.2.2.1.1.2
-        have he : (reg m0 .rsi + BitVec.ofNat 64 24).toNat = (reg m0 .rsi).toNat + 24 :=
+        have he : (reg m0 .rsi + BitVec.ofNat 64 32).toNat = (reg m0 .rsi).toNat + 32 :=
           NativeRustcVm.toNat_add_ofNat (by
-            have hsize : 24 < layoutBytes := by decide
+            have hsize : 32 < layoutBytes := by decide
             omega)
         have hg : Apart (gotAddr l) 8 (reg m0 .rsi) layoutBytes :=
           ((got h).1 l hl).2.2.2 (reg m0 .rsi, layoutBytes) (by simp)
         refine Apart.sub hg ?_ ?_
         · rw [he]; omega
         · rw [he]
-          have hsize : 24 + 48 ≤ layoutBytes := by decide
+          have hsize : 32 + 48 ≤ layoutBytes := by decide
           omega
       · exact ((got h).1 l hl).2.2.2 (reg m0 .rdx, busBytes) (by simp)
       · exact got_apart_frame (got h) hS hl (ob := 32) (len := 32) N_ge (by decide)

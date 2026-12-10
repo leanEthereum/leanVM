@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Code.Vm.FirstClaim.Names
 /-!
 # `verify_keccak`: the first claim (x86-64)
 
-`b7` and `first_claim` (the `Option<KeccakClaimW>` at frame offset `992`, the claim from `1000`,
+`b7` and `first_claim` (the `Option<KeccakClaimW>` at frame offset `1024`, the claim from `1032`,
 its bit weights at the scratch's start; the committed value and the weights' address the stack
 arguments), `b8` (its tag: always `Some`).
 -/
@@ -16,9 +16,9 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea TStateAt)
-open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
+open NativeRustcVm.Transcript (TStateAt)
 open NativeRustcVm (Region)
+open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
 
 @[expose] public section
 
@@ -29,16 +29,16 @@ end
 
 public section
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 /-- **`first_claim`'s footprint.** -/
-theorem areas_fc (c : Ctx a inst m0) (h : LayZ m0 3344 3368 verifyKeccakStack (rsOf m0))
-    {mc : MachineData} (ca : CallAt m0 wrA 16 mc) :
-    Areas mc firstClaimStack [⟨off (fb m0) 992, 776⟩, ⟨off (ob m0 2) 0, 25600⟩]
-      [⟨reg m0 .rdx, 16 * inst.size⟩, ⟨off (fb m0) 152, 16⟩, ⟨off (fb m0) 328, 80⟩,
-        ⟨reg m0 .r8, 400⟩, ⟨off (fb m0) 24, 24⟩] := by
-  have hN : 3344 - 16 + firstClaimStack ≤ verifyKeccakStack := by rw [vk_eq]; decide
+theorem areas_fc (c : Ctx a inst m0) (h : LayZ m0 3376 3408 verifyKeccakStack (rsOf m0))
+    {mc : MachineData} (ca : CallAt m0 wrA 32 mc) :
+    Areas mc firstClaimStack [⟨off (fb m0) 1024, 776⟩, ⟨off (ob m0 2) 0, 25600⟩]
+      [⟨reg m0 .rdx, 16 * inst.size⟩, ⟨off (fb m0) 184, 16⟩, ⟨off (fb m0) 360, 80⟩,
+        ⟨reg m0 .r8, 400⟩, ⟨off (fb m0) 40, 24⟩] := by
+  have hN : 3376 - 32 + firstClaimStack ≤ verifyKeccakStack := by rw [vk_eq]; decide
   have hS := stk_callee c ca hN
   have hiM := NativeRustcVm.Transcript.Mapped.keeps c.iM ca.kept
   have hpM := NativeRustcVm.Transcript.Mapped.keeps c.pM ca.kept
@@ -97,52 +97,52 @@ omit [Host] in
 /-- An element's words loaded from the frame. -/
 theorem ld_ew {d : MachineData} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {ret : BitVec 64} {o : Nat} {x : EW} (h : NativeRustcVm.EWAt d.dmem (off (fb m0) o) x) :
-    (envZ m0 d 3344 3368 rs vals ret).load 0 o 8 = x.c0.toBitVec ∧
-      (envZ m0 d 3344 3368 rs vals ret).load 0 (o + 8) 8 = x.c1.toBitVec := by
+    (envZ m0 d 3376 3408 rs vals ret).load 0 o 8 = x.c0.toBitVec ∧
+      (envZ m0 d 3376 3408 rs vals ret).load 0 (o + 8) 8 = x.c1.toBitVec := by
   rw [NativeRustcVm.ewAt_iff] at h
   refine ⟨ld_frame h.1, ld_frame ?_⟩
   have e : off (fb m0) (o + 8) = off (fb m0) o + 8#64 := (NativeRustcVm.addr_add_add _ _ _).symm
   rw [e]
   exact h.2
 
-/-- **The first claim**: at `b9` (`t9`), the claim at frame offset `1000`, its bit weights at the
+/-- **The first claim**: at `b9` (`t9`), the claim at frame offset `1032`, its bit weights at the
 scratch's start. -/
 theorem firstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
     (hfc : ∀ inst segment lanePoint output, Spec (Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel)
       (FirstClaimPre inst segment lanePoint output) (FirstClaimPost inst segment lanePoint output))
     {st : MachineState} {s4 : TState} {seg lp : Array EW} {cm : EW}
     (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b7Offset wrA t2 (vv m0 {}) st) (hts : TStateAt st.data.dmem (reg m0 .rdi) a s4)
-    (hseg1 : seg.size = 1) (hseg : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 152) seg.toList)
-    (hlp5 : lp.size = 5) (hlp : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 328) lp.toList)
-    (hcm : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 1000) cm) {R : MachineState → Prop}
+    (hseg1 : seg.size = 1) (hseg : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 184) seg.toList)
+    (hlp5 : lp.size = 5) (hlp : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 360) lp.toList)
+    (hcm : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 1032) cm) {R : MachineState → Prop}
     (cont : ∀ st', At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b9Offset wrA t9 (vv m0 (V1 cm)) st' →
       TStateAt st'.data.dmem (reg m0 .rdi) a s4 →
-      ClaimAt st'.data.dmem (off (fb m0) 1000) (keccakFirstClaim inst seg lp output cm) →
+      ClaimAt st'.data.dmem (off (fb m0) 1032) (keccakFirstClaim inst seg lp output cm) →
       WeightsAt st'.data.dmem (off (reg m0 .r9) 0) (keccakFirstClaim inst seg lp output cm) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have c := ctx_of hpre
   have h := lay_of hpre
   obtain ⟨-, -, -, -, -, -, -, -, hisz, -, hi30, hinst, hosz, hout, -⟩ := hpre
-  have hl0 : ∀ ret, (envZ m0 st.data 3344 3368 (rsOf m0) (vv m0 {}) ret).load 0 1000 8 =
+  have hl0 : ∀ ret, (envZ m0 st.data 3376 3408 (rsOf m0) (vv m0 {}) ret).load 0 1032 8 =
       cm.c0.toBitVec := fun ret ↦ (ld_ew hcm).1
-  have hl1 : ∀ ret, (envZ m0 st.data 3344 3368 (rsOf m0) (vv m0 {}) ret).load 0 1008 8 =
+  have hl1 : ∀ ret, (envZ m0 st.data 3376 3408 (rsOf m0) (vv m0 {}) ret).load 0 1040 8 =
       cm.c1.toBitVec := fun ret ↦ (ld_ew hcm).2
   refine stepC (T' := t8) (vals' := vv m0 (V1 cm)) hp c h hat b7_in_code (by simp [b7]) run_b7
-    hat.2.mt (by decide) (oc := 16) (by decide) rfl
+    hat.2.mt (by decide) (oc := 32) (by decide) rfl
     (hfc inst seg lp output) (Sk := firstClaimStack) (by rw [vk_eq]; decide)
-    (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(992, 776)]) (Oc := [(2, 0, 25600)])
+    (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(1024, 776)]) (Oc := [(2, 0, 25600)])
     (fun mc m' hmc hq ↦ ?_) (by decide) (by decide) (by decide) (by decide) (by decide) rfl rfl rfl
     ?_ (fun i hi ↦ nomatch tregE (rfl : t8.reg .rax = some (.reg .rax)) hi)
     (fun i hi ↦ nomatch tregE (rfl : t8.reg .rdx = some (.reg .rdx)) hi) rfl rfl rfl
     (fun _ _ _ _ _ h ↦ by cases h) rfl fun st8 hpc8 hB8 ⟨mc, hmc, hrsp, hq, hch⟩ hc8 hk8 ↦ ?_
   · -- `first_claim`'s precondition.
-    have ca : CallAt m0 wrA 16 mc := ⟨hrsp, by decide, hk, hso⟩
-    have rdi : reg mc .rdi = off (fb m0) 992 := (hmc.regs .rdi _ rfl).trans (ev_frame 992)
+    have ca : CallAt m0 wrA 32 mc := ⟨hrsp, by decide, hk, hso⟩
+    have rdi : reg mc .rdi = off (fb m0) 1024 := (hmc.regs .rdi _ rfl).trans (ev_frame 1024)
     have rsi : reg mc .rsi = reg m0 .rdx := hmc.regs .rsi _ rfl
     have rdx : reg mc .rdx = reg m0 .rcx := hmc.regs .rdx _ rfl
-    have rcx : reg mc .rcx = off (fb m0) 152 := (hmc.regs .rcx _ rfl).trans (ev_frame 152)
-    have r8 : reg mc .r8 = off (fb m0) 328 := (hmc.regs .r8 _ rfl).trans (ev_frame 328)
+    have rcx : reg mc .rcx = off (fb m0) 184 := (hmc.regs .rcx _ rfl).trans (ev_frame 184)
+    have r8 : reg mc .r8 = off (fb m0) 360 := (hmc.regs .r8 _ rfl).trans (ev_frame 360)
     have r9 : reg mc .r9 = reg m0 .r8 := hmc.regs .r9 _ rfl
     have hw2 : firstWeights mc = off (ob m0 2) 0 :=
       (stackArg_of hmc rfl rfl (by decide) (i := 2) (by decide) (v := .var 11) (by decide)).trans
@@ -163,7 +163,7 @@ theorem firstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst outpu
         NativeRustcVm.KeccakGkr.weightsBytes, args_eq ca] using this
     · rw [args_eq ca]
       apply ca.got c (by rw [vk_eq]; decide)
-      simp only [NativeRustcVm.Transcript.DecArea.region, NativeRustcVm.KeccakGkr.claimBytes, NativeRustcVm.KeccakGkr.weightsBytes]
+      simp only [NativeRustcVm.KeccakGkr.claimBytes, NativeRustcVm.KeccakGkr.weightsBytes]
       intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -204,7 +204,7 @@ theorem firstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst outpu
           rw [vk_eq] at *
           omega
   · -- Its changes.
-    have rdi : reg mc .rdi = off (fb m0) 992 := (hmc.regs .rdi _ rfl).trans (ev_frame 992)
+    have rdi : reg mc .rdi = off (fb m0) 1024 := (hmc.regs .rdi _ rfl).trans (ev_frame 1024)
     obtain ⟨-, -, -, hso, hsv⟩ := hq
     refine chgQ hso (fun q ⟨r, hr, hq⟩ ↦ ?_) hsv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -219,14 +219,14 @@ theorem firstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst outpu
     simp only [List.cons_append, List.nil_append, List.forall_mem_cons, Sym.eval, hl0, hl1]
     and_intros <;> first | rfl | exact fun _ h ↦ nomatch h
   -- `b8`: the tag.
-  have rdi : reg mc .rdi = off (fb m0) 992 := (hmc.regs .rdi _ rfl).trans (ev_frame 992)
+  have rdi : reg mc .rdi = off (fb m0) 1024 := (hmc.regs .rdi _ rfl).trans (ev_frame 1024)
   have hw2 : firstWeights mc = off (ob m0 2) 0 :=
     (stackArg_of hmc rfl rfl (by decide) (i := 2) (by decide) (v := .var 11) (by decide)).trans
       (off0 _).symm
   have hcm' : firstCommitted mc = cm := by
     unfold firstCommitted ewArg
-    rw [stackArg_of hmc rfl rfl (by decide) (i := 0) (by decide) (v := .load 0 1000 8) (by decide),
-      stackArg_of hmc rfl rfl (by decide) (i := 1) (by decide) (v := .load 0 1008 8) (by decide)]
+    rw [stackArg_of hmc rfl rfl (by decide) (i := 0) (by decide) (v := .load 0 1032 8) (by decide),
+      stackArg_of hmc rfl rfl (by decide) (i := 1) (by decide) (v := .load 0 1040 8) (by decide)]
     simp only [Sym.eval]
     rw [hl0, hl1]
   obtain ⟨htag, hcl, hwt, -, -⟩ := hq
@@ -239,7 +239,7 @@ theorem firstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst outpu
     (by simp [b8]) run_b8 nofun (hB8.mt 0) (by decide) rfl rfl (by vtacJ) (by decide) rfl rfl rfl
     (fun _ _ _ _ _ h ↦ by cases h) rfl fun st9 hpc9 hB9 _ hc9 hk9 ↦ ?_
   simp only [PcOk] at hpc9
-  rw [tag8 (env := envZ m0 st8.data 3344 3368 (rsOf m0) (vv m0 (V1 cm)) 0) (Or.inr rfl) htag]
+  rw [tag8 (env := envZ m0 st8.data 3376 3408 (rsOf m0) (vv m0 (V1 cm)) 0) (Or.inr rfl) htag]
     at hpc9
   simp only [show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at hpc9
   have hc := hc8.trans hc9

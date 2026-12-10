@@ -101,7 +101,7 @@ theorem or8 (x : BitVec 64) (h : x.toNat < 2 ^ 59) :
   rw [BitVec.toNat_or, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     Nat.shiftLeft_eq, Nat.mod_eq_of_lt (show x.toNat * 2 ^ 4 < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show 16 * x.toNat + 8 < 2 ^ 64 by omega),
-    show 8 % 2 ^ 64 = 8 from rfl, Nat.lor_comm, Nat.mul_comm,
+    show 8 % 2 ^ 64 = 8 from rfl, Nat.or_comm, Nat.mul_comm,
     ← Nat.two_pow_add_eq_or_of_lt (by decide : 8 < 2 ^ 4)]
 
 variable [Host] {k : Nat}

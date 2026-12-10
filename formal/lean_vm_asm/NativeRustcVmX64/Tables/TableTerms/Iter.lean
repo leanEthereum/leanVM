@@ -25,7 +25,7 @@ theorem TableEvalAt.of_same' {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Ar
   ⟨BufEWAt.of_same hx.1 hs (by decide),
     BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 1480) (by decide)) (by decide)⟩
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- The frame below its return address is in the stack. -/

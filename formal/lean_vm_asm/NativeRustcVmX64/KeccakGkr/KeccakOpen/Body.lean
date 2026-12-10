@@ -15,7 +15,7 @@ namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Transcript (off off_zero off_add toNat_off inRange_iff' Mapped.keeps
-  bytesAt_congr DecArea tstateBytes TStateAt)
+  bytesAt_congr tstateBytes TStateAt)
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 d d' : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 d d' : MachineData}
 
 theorem context (h : PreOk a s c m0) :
     Sumcheck.Ctx m0 (tA m0) a keccakOpenStack 2208 := by
@@ -47,7 +47,7 @@ theorem slot_out (h : PreOk a s c m0) : OutOk m0 (tA m0) a (slA m0) 96 keccakOpe
   rw [NativeVm.Math.Keccak.qkeccakSlotBits_eq] at ho ha hst hrc
   refine ⟨ho.1, ho.2, ?_, ha, hst, hrc⟩
   have ht := (nums h).ts
-  change (slA m0).toNat + 96 ≤ (tA m0).toNat ∨ (tA m0).toNat + 760 ≤ (slA m0).toNat
+  change (slA m0).toNat + 96 ≤ (tA m0).toNat ∨ (tA m0).toNat + 688 ≤ (slA m0).toNat
   omega
 
 theorem read_kept (h : PreOk a s c m0)
@@ -70,11 +70,14 @@ theorem Body.at (h : PreOk a s c m0) (hb : Body m0 0 d) : Sumcheck.At m0 2208 d 
   change NativeRustcVm.InRange rcAddr 192 (rcAddr + BitVec.ofNat 64 i)
   exact NativeRustcVm.Transcript.inRange_off_self hi (by have := (nums h).c; omega)
 
-theorem body_match (h : PreOk a s c m0) (hb : Body m0 8 d) {ret : BitVec 64} :
-    Match (E m0 d (fun _ ↦ 0) ret) (pS []) d := by
+theorem body_match' {o : Nat} {S : SState} (h : PreOk a s c m0) (hb : Body m0 o d)
+    (hS : S = (init [2216, 96, 65536, 56, 8] [(.rsp, .ptr 0 o)] [] [] alsF).withKnownBytes
+      4 0 8 (.label "memcpy")) {ret : BitVec 64} :
+    Match (E m0 d (fun _ ↦ 0) ret) S d := by
+  subst hS
   apply Match.withKnownBytes
   · refine match_ofMachine ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial
-      ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5, ?_,
+      ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5, arg_alias 6, ?_,
         by simp [Sym.eval, RF, Env.base, gotAddr], trivial⟩
     show (E m0 d (fun _ ↦ 0) ret).load 3 32 8 = (E m0 d (fun _ ↦ 0) ret).base 1 + BitVec.ofInt 64 0
     rw [show (32 : Nat) = 8 * 4 from rfl, load_arg h hb.same (by decide), ofInt0, BitVec.add_zero]
@@ -84,6 +87,14 @@ theorem body_match (h : PreOk a s c m0) (hb : Body m0 8 d) {ret : BitVec 64} :
     change d.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) =
       some (byteOf (Labels.label "memcpy").toBitVec i)
     exact got_byte h hb.same hi
+
+theorem body_match (h : PreOk a s c m0) (hb : Body m0 24 d) {ret : BitVec 64} :
+    Match (E m0 d (fun _ ↦ 0) ret) (pS []) d :=
+  body_match' h hb rfl
+
+theorem body_match8 (h : PreOk a s c m0) (hb : Body m0 8 d) {ret : BitVec 64} :
+    Match (E m0 d (fun _ ↦ 0) ret) p8S d :=
+  body_match' h hb rfl
 
 theorem touch_frame_out (h : PreOk a s c m0) {q : BitVec 64} {W : Nat → Prop}
     (hW : ∀ j, W j → j < 2208) (hq : NativeRustcVm.Transcript.Touch (fbA m0) 2216 W q) :

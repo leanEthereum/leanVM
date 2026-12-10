@@ -28,7 +28,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Layout
 open NativeRustcVmArm.Arrays (calleeRegs inSlots keepsAll regs_eq_of mem_calleeRegs inSlots_false)
 open NativeRustcVm (wordOf wordsOf WordAt WordsAt)
 open NativeVm.Math.Layout (placeStep getD_set! stackOffsets_order)
-open LeanVM.Protocol.Verifier (log2Ceil)
+open LeanVM (log2Ceil)
 
 @[expose] public section
 

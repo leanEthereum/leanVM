@@ -16,127 +16,127 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.KeccakOpen NativeRust
 
 set_option Elab.async false
 
-sym_block e9 := exec b9 (stS .r14 .rbx 8)
-sym_block e16 := exec b16 (stS .rbx .rbp 8)
-sym_block e22 := exec b22 (stS .r13 .rbx 8)
-sym_block e27 := exec b27 (stS .r13 .rbx 8)
-sym_block e32 := exec b32 (stS .r13 .rbx 0)
-sym_block e37 := exec b37 (stS .r13 .rbx 0)
-sym_block e42 := exec b42 (stS .r13 .rbx 0)
-sym_block e47 := exec b47 (stS .r13 .rbx 8)
-sym_block e52 := exec b52 (stS .r13 .rbx 8)
-sym_block e57 := exec b57 (stS .r13 .rbx 0)
-sym_block e62 := exec b62 (stS .r13 .rbx 8)
-sym_block e67 := exec b67 (stS .r13 .rbx 8)
-sym_block e72 := exec b72 (stS .r13 .rbx 0)
-sym_block e77 := exec b77 (stS .r13 .rbx 0)
-sym_block e82 := exec b82 (stS .rbp .rbx 8)
-sym_block e87 := exec b87 (stS .rbp .rbx 8)
-sym_block e92 := exec b92 (st5S)
+sym_block e10 := exec b10 (stS .r15 .r13 8)
+sym_block e18 := exec b18 (stS .r15 .r13 8)
+sym_block e25 := exec b25 (stS .rbp .r15 8)
+sym_block e30 := exec b30 (stS .rbp .r15 8)
+sym_block e35 := exec b35 (stS .rbp .r15 0)
+sym_block e40 := exec b40 (stS .rbp .r15 0)
+sym_block e45 := exec b45 (stS .rbp .r15 0)
+sym_block e50 := exec b50 (stS .rbp .r15 8)
+sym_block e55 := exec b55 (stS .rbp .r15 8)
+sym_block e60 := exec b60 (stS .rbp .r15 0)
+sym_block e66 := exec b66 (stS .rbp .r15 8)
+sym_block e71 := exec b71 (stS .rbp .r15 8)
+sym_block e76 := exec b76 (stS .rbp .r15 0)
+sym_block e81 := exec b81 (stS .rbp .r15 0)
+sym_block e87 := exec b87 (stS .rbp .r15 8)
+sym_block e92 := exec b92 (stS .rbp .r15 8)
+sym_block e98 := exec b98 (stS .rbp .r15 0)
 
 public section
 
-theorem f9 : b9.length = 7 ∧ sOk .rbp .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .r13, .r14] (after b9 (stS .r14 .rbx 8)) = true := by
-  rw [after_eq e9]; decide +kernel
+theorem f10 : sOk .rbx .rbp .r13 (.bin .add .W64 (.lit 16) (.reg .r13)) [.r12, .r15, .r14] (after b10 (stS .r15 .r13 8)) = true := by
+  rw [after_eq e10]; decide +kernel
 
-theorem x9 : exec b9 (stS .r14 .rbx 8) = some ((after b9 (stS .r14 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_42) :=
-  e9.trans (by rw [after_eq e9]; rfl)
+theorem x10 : exec b10 (stS .r15 .r13 8) = some (after b10 (stS .r15 .r13 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r13)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_42) :=
+  e10.trans (by rw [after_eq e10]; rfl)
 
-theorem f16 : b16.length = 7 ∧ sOk .r14 .r15 .rbp (.bin .add .W64 (.lit 16) (.reg .rbp)) [.r12, .r13, .rbx] (after b16 (stS .rbx .rbp 8)) = true := by
-  rw [after_eq e16]; decide +kernel
+theorem f18 : sOk .rbp .rbx .r13 (.bin .add .W64 (.lit 16) (.reg .r13)) [.r12, .r15, .r14] (after b18 (stS .r15 .r13 8)) = true := by
+  rw [after_eq e18]; decide +kernel
 
-theorem x16 : exec b16 (stS .rbx .rbp 8) = some ((after b16 (stS .rbx .rbp 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbp)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_6) :=
-  e16.trans (by rw [after_eq e16]; rfl)
+theorem x18 : exec b18 (stS .r15 .r13 8) = some (after b18 (stS .r15 .r13 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r13)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_6) :=
+  e18.trans (by rw [after_eq e18]; rfl)
 
-theorem f22 : b22.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b22 (stS .r13 .rbx 8)) = true := by
-  rw [after_eq e22]; decide +kernel
+theorem f25 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b25 (stS .rbp .r15 8)) = true := by
+  rw [after_eq e25]; decide +kernel
 
-theorem x22 : exec b22 (stS .r13 .rbx 8) = some ((after b22 (stS .r13 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_9) :=
-  e22.trans (by rw [after_eq e22]; rfl)
+theorem x25 : exec b25 (stS .rbp .r15 8) = some (after b25 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_9) :=
+  e25.trans (by rw [after_eq e25]; rfl)
 
-theorem f27 : b27.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b27 (stS .r13 .rbx 8)) = true := by
-  rw [after_eq e27]; decide +kernel
+theorem f30 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b30 (stS .rbp .r15 8)) = true := by
+  rw [after_eq e30]; decide +kernel
 
-theorem x27 : exec b27 (stS .r13 .rbx 8) = some ((after b27 (stS .r13 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 2056) NativeRustcVmX64.Vm.KeccakOpen.label_11) :=
-  e27.trans (by rw [after_eq e27]; rfl)
+theorem x30 : exec b30 (stS .rbp .r15 8) = some (after b30 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 2056) NativeRustcVmX64.Vm.KeccakOpen.label_11) :=
+  e30.trans (by rw [after_eq e30]; rfl)
 
-theorem f32 : b32.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b32 (stS .r13 .rbx 0)) = true := by
-  rw [after_eq e32]; decide +kernel
+theorem f35 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b35 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e35]; decide +kernel
 
-theorem x32 : exec b32 (stS .r13 .rbx 0) = some ((after b32 (stS .r13 .rbx 0)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 3072) NativeRustcVmX64.Vm.KeccakOpen.label_13) :=
-  e32.trans (by rw [after_eq e32]; rfl)
+theorem x35 : exec b35 (stS .rbp .r15 0) = some (after b35 (stS .rbp .r15 0), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 3072) NativeRustcVmX64.Vm.KeccakOpen.label_13) :=
+  e35.trans (by rw [after_eq e35]; rfl)
 
-theorem f37 : b37.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b37 (stS .r13 .rbx 0)) = true := by
-  rw [after_eq e37]; decide +kernel
+theorem f40 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b40 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e40]; decide +kernel
 
-theorem x37 : exec b37 (stS .r13 .rbx 0) = some ((after b37 (stS .r13 .rbx 0)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 4096) NativeRustcVmX64.Vm.KeccakOpen.label_15) :=
-  e37.trans (by rw [after_eq e37]; rfl)
+theorem x40 : exec b40 (stS .rbp .r15 0) = some (after b40 (stS .rbp .r15 0), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 4096) NativeRustcVmX64.Vm.KeccakOpen.label_15) :=
+  e40.trans (by rw [after_eq e40]; rfl)
 
-theorem f42 : b42.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b42 (stS .r13 .rbx 0)) = true := by
-  rw [after_eq e42]; decide +kernel
+theorem f45 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b45 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e45]; decide +kernel
 
-theorem x42 : exec b42 (stS .r13 .rbx 0) = some ((after b42 (stS .r13 .rbx 0)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 5120) NativeRustcVmX64.Vm.KeccakOpen.label_17) :=
-  e42.trans (by rw [after_eq e42]; rfl)
+theorem x45 : exec b45 (stS .rbp .r15 0) = some (after b45 (stS .rbp .r15 0), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 5120) NativeRustcVmX64.Vm.KeccakOpen.label_17) :=
+  e45.trans (by rw [after_eq e45]; rfl)
 
-theorem f47 : b47.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b47 (stS .r13 .rbx 8)) = true := by
-  rw [after_eq e47]; decide +kernel
+theorem f50 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b50 (stS .rbp .r15 8)) = true := by
+  rw [after_eq e50]; decide +kernel
 
-theorem x47 : exec b47 (stS .r13 .rbx 8) = some ((after b47 (stS .r13 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 6152) NativeRustcVmX64.Vm.KeccakOpen.label_19) :=
-  e47.trans (by rw [after_eq e47]; rfl)
+theorem x50 : exec b50 (stS .rbp .r15 8) = some (after b50 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 6152) NativeRustcVmX64.Vm.KeccakOpen.label_19) :=
+  e50.trans (by rw [after_eq e50]; rfl)
 
-theorem f52 : b52.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b52 (stS .r13 .rbx 8)) = true := by
-  rw [after_eq e52]; decide +kernel
+theorem f55 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b55 (stS .rbp .r15 8)) = true := by
+  rw [after_eq e55]; decide +kernel
 
-theorem x52 : exec b52 (stS .r13 .rbx 8) = some ((after b52 (stS .r13 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 7176) NativeRustcVmX64.Vm.KeccakOpen.label_21) :=
-  e52.trans (by rw [after_eq e52]; rfl)
+theorem x55 : exec b55 (stS .rbp .r15 8) = some (after b55 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 7176) NativeRustcVmX64.Vm.KeccakOpen.label_21) :=
+  e55.trans (by rw [after_eq e55]; rfl)
 
-theorem f57 : b57.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.rbp, .r12, .r13] (after b57 (stS .r13 .rbx 0)) = true := by
-  rw [after_eq e57]; decide +kernel
+theorem f60 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b60 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e60]; decide +kernel
 
-theorem x57 : exec b57 (stS .r13 .rbx 0) = some ((after b57 (stS .r13 .rbx 0)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 8192) NativeRustcVmX64.Vm.KeccakOpen.label_23) :=
-  e57.trans (by rw [after_eq e57]; rfl)
+theorem x60 : exec b60 (stS .rbp .r15 0) = some (after b60 (stS .rbp .r15 0), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 8192) NativeRustcVmX64.Vm.KeccakOpen.label_23) :=
+  e60.trans (by rw [after_eq e60]; rfl)
 
-theorem f62 : b62.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .rbp, .r13] (after b62 (stS .r13 .rbx 8)) = true := by
-  rw [after_eq e62]; decide +kernel
+theorem f66 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b66 (stS .rbp .r15 8)) = true := by
+  rw [after_eq e66]; decide +kernel
 
-theorem x62 : exec b62 (stS .r13 .rbx 8) = some ((after b62 (stS .r13 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_25) :=
-  e62.trans (by rw [after_eq e62]; rfl)
+theorem x66 : exec b66 (stS .rbp .r15 8) = some (after b66 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_25) :=
+  e66.trans (by rw [after_eq e66]; rfl)
 
-theorem f67 : b67.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .rbp, .r13] (after b67 (stS .r13 .rbx 8)) = true := by
-  rw [after_eq e67]; decide +kernel
+theorem f71 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b71 (stS .rbp .r15 8)) = true := by
+  rw [after_eq e71]; decide +kernel
 
-theorem x67 : exec b67 (stS .r13 .rbx 8) = some ((after b67 (stS .r13 .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 2056) NativeRustcVmX64.Vm.KeccakOpen.label_27) :=
-  e67.trans (by rw [after_eq e67]; rfl)
+theorem x71 : exec b71 (stS .rbp .r15 8) = some (after b71 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 2056) NativeRustcVmX64.Vm.KeccakOpen.label_27) :=
+  e71.trans (by rw [after_eq e71]; rfl)
 
-theorem f72 : b72.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .rbp, .r13] (after b72 (stS .r13 .rbx 0)) = true := by
-  rw [after_eq e72]; decide +kernel
+theorem f76 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b76 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e76]; decide +kernel
 
-theorem x72 : exec b72 (stS .r13 .rbx 0) = some ((after b72 (stS .r13 .rbx 0)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 3072) NativeRustcVmX64.Vm.KeccakOpen.label_29) :=
-  e72.trans (by rw [after_eq e72]; rfl)
+theorem x76 : exec b76 (stS .rbp .r15 0) = some (after b76 (stS .rbp .r15 0), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 3072) NativeRustcVmX64.Vm.KeccakOpen.label_29) :=
+  e76.trans (by rw [after_eq e76]; rfl)
 
-theorem f77 : b77.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .rbp, .r13] (after b77 (stS .r13 .rbx 0)) = true := by
-  rw [after_eq e77]; decide +kernel
+theorem f81 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b81 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e81]; decide +kernel
 
-theorem x77 : exec b77 (stS .r13 .rbx 0) = some ((after b77 (stS .r13 .rbx 0)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 4096) NativeRustcVmX64.Vm.KeccakOpen.label_31) :=
-  e77.trans (by rw [after_eq e77]; rfl)
+theorem x81 : exec b81 (stS .rbp .r15 0) = some (after b81 (stS .rbp .r15 0), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 4096) NativeRustcVmX64.Vm.KeccakOpen.label_31) :=
+  e81.trans (by rw [after_eq e81]; rfl)
 
-theorem f82 : b82.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .r13, .rbp] (after b82 (stS .rbp .rbx 8)) = true := by
-  rw [after_eq e82]; decide +kernel
-
-theorem x82 : exec b82 (stS .rbp .rbx 8) = some ((after b82 (stS .rbp .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_33) :=
-  e82.trans (by rw [after_eq e82]; rfl)
-
-theorem f87 : b87.length = 7 ∧ sOk .r14 .r15 .rbx (.bin .add .W64 (.lit 16) (.reg .rbx)) [.r12, .r13, .rbp] (after b87 (stS .rbp .rbx 8)) = true := by
+theorem f87 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b87 (stS .rbp .r15 8)) = true := by
   rw [after_eq e87]; decide +kernel
 
-theorem x87 : exec b87 (stS .rbp .rbx 8) = some ((after b87 (stS .rbp .rbx 8)), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .rbx)) 2056) NativeRustcVmX64.Vm.KeccakOpen.label_35) :=
+theorem x87 : exec b87 (stS .rbp .r15 8) = some (after b87 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 1032) NativeRustcVmX64.Vm.KeccakOpen.label_33) :=
   e87.trans (by rw [after_eq e87]; rfl)
 
-theorem f92 : b92.length = 8 ∧ sOk .r13 .rbp .rbx (.reg .r12) [.r14, .r15] (after b92 (st5S)) = true := by
+theorem f92 : sOk .rbx .r12 .r15 (.bin .add .W64 (.lit 16) (.reg .r15)) [.rbp, .r14, .r13] (after b92 (stS .rbp .r15 8)) = true := by
   rw [after_eq e92]; decide +kernel
 
-theorem x92 : exec b92 (st5S) = some ((after b92 (st5S)), .cond (notEnd (.reg .r12) 1024) NativeRustcVmX64.Vm.KeccakOpen.label_37) :=
+theorem x92 : exec b92 (stS .rbp .r15 8) = some (after b92 (stS .rbp .r15 8), .cond (notEnd (.bin .add .W64 (.lit 16) (.reg .r15)) 2056) NativeRustcVmX64.Vm.KeccakOpen.label_35) :=
   e92.trans (by rw [after_eq e92]; rfl)
+
+theorem f98 : sOk .r12 .r13 .r15 (.reg .rbx) [.rbp, .r14] (after b98 (stS .rbp .r15 0)) = true := by
+  rw [after_eq e98]; decide +kernel
+
+theorem x98 : exec b98 (stS .rbp .r15 0) = some (after b98 (stS .rbp .r15 0), .cond (notEnd (.reg .rbx) 1024) NativeRustcVmX64.Vm.KeccakOpen.label_37) :=
+  e98.trans (by rw [after_eq e98]; rfl)
 
 end
 

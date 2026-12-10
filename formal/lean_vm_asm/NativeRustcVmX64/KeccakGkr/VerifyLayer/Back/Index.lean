@@ -45,18 +45,18 @@ def indexCheck (j : Nat) : Bool :=
   idx3 (BitVec.ofNat 64 (j / 64 % 5)) (BitVec.ofNat 64 (5 * (j / 320))) ==
     BitVec.ofNat 64 (64 * alongRow j 3)
 
-def laneS : Sym := .bin .shr .W64 (.reg .rbp) (.lit 6)
+def laneS : Sym := .bin .shr .W64 (.reg .r15) (.lit 6)
 def quotS : Sym := .bin .mulhi .W64 laneS (.lit 3689348814741910324)
 def fiveS : Sym := .bin .add .W64 quotS (.bin .mul .W64 quotS (.lit 4))
 def colS : Sym := .bin .sub .W64 laneS fiveS
 def div320S : Sym := .bin .shr .W64
-  (.bin .mulhi .W64 (.reg .rbp) (.lit 14757395258967641293)) (.lit 8)
+  (.bin .mulhi .W64 (.reg .r15) (.lit 14757395258967641293)) (.lit 8)
 def rowS : Sym := .bin .add .W64 div320S (.bin .mul .W64 div320S (.lit 4))
 def fourS : Sym := .bin .shl .W64
   (.bin .add .W64 rowS (.ite (.cmp .eq .W64 laneS fiveS) (.lit 4)
-    (.bin .add .W64 (.bin .add .W64 (.reg .r13) colS) (.lit 1)))) (.lit 6)
+    (.bin .add .W64 (.bin .add .W64 (.reg .r14) colS) (.lit 1)))) (.lit 6)
 def threeS : Sym := .bin .shl .W64
-  (.bin .add .W64 (.ite (.cmp .ult .W64 (.reg .rcx) (.lit 2)) (.lit 3) (.reg .r13))
+  (.bin .add .W64 (.ite (.cmp .ult .W64 (.reg .rcx) (.lit 2)) (.lit 3) (.reg .r14))
     (.bin .add .W64 (.reg .rcx) (.reg .rax))) (.lit 6)
 
 end
@@ -82,21 +82,21 @@ theorem index_values {j : Nat} (hj : j < 1600) :
   exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
 theorem colS_eval [Labels] (env : Env) :
-    colS.eval env = idxCol (env.regs .rbp) := by
+    colS.eval env = idxCol (env.regs .r15) := by
   simp only [colS, fiveS, quotS, laneS, idxCol, Sym.eval]
 
 theorem rowS_eval [Labels] (env : Env) :
-    rowS.eval env = idxRow (env.regs .rbp) := by
+    rowS.eval env = idxRow (env.regs .r15) := by
   simp only [rowS, div320S, idxRow, Sym.eval]
 
 theorem fourS_eval [Labels] (env : Env)
-    (h : env.regs .r13 = BitVec.ofNat 64 288230376151711742) :
-    fourS.eval env = idx4 (env.regs .rbp) := by
+    (h : env.regs .r14 = BitVec.ofNat 64 288230376151711742) :
+    fourS.eval env = idx4 (env.regs .r15) := by
   simp only [fourS, colS, fiveS, quotS, laneS, rowS, div320S, idx4, idxCol, idxRow,
     Sym.eval, SBool.eval, h]
 
 theorem threeS_eval [Labels] (env : Env)
-    (h : env.regs .r13 = BitVec.ofNat 64 288230376151711742) :
+    (h : env.regs .r14 = BitVec.ofNat 64 288230376151711742) :
     threeS.eval env = idx3 (env.regs .rcx) (env.regs .rax) := by
   simp only [threeS, idx3, Sym.eval, SBool.eval, h]
 

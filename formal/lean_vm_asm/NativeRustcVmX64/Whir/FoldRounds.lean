@@ -31,7 +31,7 @@ variable [Host] {k : Nat}
 /-- **`fold_rounds` meets its contract.** -/
 theorem foldRounds_spec (hp : Placed code k)
     (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmX64.Vm.FoldRound.entryLabel) (FoldRoundPre a s w) (FoldRoundPost a s w))
-    (a : DecArea) (s : TState) (w : WhirStateW) :
+    (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) :
     Spec (Labels.label NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) := by
   intro m0 h
   rw [show Labels.label NativeRustcVmX64.Vm.FoldRounds.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FoldRounds.b0Offset) from hp.label NativeRustcVmX64.Vm.FoldRounds.entry_at]

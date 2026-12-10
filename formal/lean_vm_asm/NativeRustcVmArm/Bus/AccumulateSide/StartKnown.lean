@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmArm.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Bus.AccumulateSide.StartKit
 
 /-!
@@ -136,8 +136,8 @@ theorem start0 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {R : MachineSta
 
 /-- **`b1`**: framework block `0`'s selector. -/
 theorem k1 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     (hc : 0 < cK SL m0) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) QA m)
     (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
     (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q2 m2 →
@@ -293,8 +293,8 @@ theorem k4 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h1 : cK SL m0 = 1)
 
 /-- **`b7`**: framework block `1`'s selector. -/
 theorem k7 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     (hc : 2 ≤ cK SL m0) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q4 m)
     (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
     (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q8 m2 →
@@ -453,8 +453,8 @@ theorem k10 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h2 : cK SL m0 = 2
 
 /-- **`b11`**: framework block `2`'s selector. -/
 theorem k11 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     (hc : 3 ≤ cK SL m0) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q10 m)
     (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
     (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q12 m2 →
@@ -588,8 +588,8 @@ theorem k14 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 
 /-- **The known part**: from `b1` to `b15`, `cK` blocks. -/
 theorem known (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hc : 0 < cK SL m0) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) QA m)
     (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}

@@ -15,12 +15,13 @@ public import NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
 
 public section
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 theorem tailStep (hp : Placed NativeRustcVmX64.Vm.VerifyKeccak.code k)
@@ -35,7 +36,7 @@ theorem tailStep (hp : Placed NativeRustcVmX64.Vm.VerifyKeccak.code k)
     {st : MachineState} {V : Vs} {s1 : TState} {cl : KeccakClaimW} {out : ColumnClaimW}
     (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b55Offset wrB t52 (vv m0 V) st)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s1)
-    (hcl : ClaimAt st.data.dmem (off (fb m0) 992) cl)
+    (hcl : ClaimAt st.data.dmem (off (fb m0) 1024) cl)
     (hcw : WeightsAt st.data.dmem (off (reg m0 .r9) 25600) cl)
     (hcls : NativeRustcVm.Layout.ClaimsWAt st.data.dmem (keccakClaims m0) (cs.push out))
     (hfit : SegmentsFit (reg m0 .rsi).toNat cl)

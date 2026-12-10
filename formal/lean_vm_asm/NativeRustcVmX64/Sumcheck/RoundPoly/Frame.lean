@@ -65,7 +65,7 @@ theorem slots_range : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by deci
 
 section
 
-variable [Labels] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData}
 
 /-- The context of `sumcheck_round_poly`. -/
 theorem ctx_of (h : RoundPolyPre a s e m0) : Ctx m0 (tAt m0) a roundPolyStack 112 :=
@@ -158,7 +158,7 @@ theorem RF.gotAt (h : RoundPolyPre a s e m0) {d : MachineData} (hf : RF m0 0 d)
 /-- GOT slots are apart from each entry area. -/
 theorem got_area (h : RoundPolyPre a s e m0) {l : Label} (hl : l ∈ (["memcpy"] : List Label))
     {x : BitVec 64 × Nat}
-    (hx : x ∈ [(tAt m0, tstateBytes), (a.words, 8 * a.len), (reg m0 .r8, 24),
+    (hx : x ∈ [(tAt m0, tstateBytes), (a.addr, a.size), (reg m0 .r8, 24),
       (msgAt m0, 80), (rcAddr, 192)]) : Apart (gotAddr l) 8 x.1 x.2 :=
   (h.2.2.2.2.2.2.2.2.2.2.1 l hl).2.2.2 x hx
 
@@ -468,7 +468,7 @@ theorem merge_one (x : BitVec 64) :
   rw [toNat_mod256, BinOp.apply, low8_merge]
   decide
 
-variable [Host] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData} {k : Nat}
 
 /-- **The exit** at `.L9`: AL RBP's low byte, the registers restored, `ret`. -/
 theorem exit_spec (hp : Placed code k) (h : RoundPolyPre a s e m0) {d : MachineData}

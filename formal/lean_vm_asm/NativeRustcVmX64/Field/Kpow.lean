@@ -6,13 +6,14 @@ public import NativeRustcVmX64.Field.W32
 public import NativeRustcVmX64.Field.LinSound
 public import NativeRustcVm.Field.Pow
 public import NativeRustcVmX64.Code.Vm.Kmul.Names
+public import NativeRustcVmX64.Code.Vm.FieldKsquare.Names
 public import NativeRustcVmX64.Code.Vm.Kpow.Names
 
 /-!
 # `kpow` on x86-64
 
 `kpow_spec`: rustc's `kpow(n)` (its base, `2`, constant-folded by rustc), placed anywhere in the
-program, given `kmul`'s contract, returns `gpowK n`. The loop runs `Field.kpowLoop`
+program, given the contracts of `kmul` and `ksquare`, returns `gpowK n`. The loop runs `Field.kpowLoop`
 (`NativeRustcVm.Field.Rust`): at its head `NativeRustcVmX64.Vm.Kpow.label_4` (`Head`) R15, R14, RBX hold base, accumulator
 and exponent with `kpowLoop base acc n` the result; at `NativeRustcVmX64.Vm.Kpow.label_6` (`Mid`) the accumulator has taken
 the exponent's low bit. `Field.kpow_eq` makes the result the model's.
@@ -41,7 +42,7 @@ public section
 theorem kpowLoop_ne {base acc n : BitVec 64} (h : n ≠ 0) :
     kpowLoop base acc n = kpowLoop (NativeRustcVm.Field.kmul base base)
       (if n &&& 1#64 = 1#64 then NativeRustcVm.Field.kmul acc base else acc) (n >>> 1) := by
-  rw [kpowLoop, dite_eq_right_iff.mpr (fun h' ↦ absurd h' h)]
+  rw [kpowLoop, dite_eq_right_iff.mpr (fun h' ↦ absurd h' h), NativeRustcVm.Field.ksquare_eq_kmul]
 
 theorem kpowLoop_zero (base acc : BitVec 64) : kpowLoop base acc 0 = acc := by
   rw [kpowLoop, dite_eq_left_iff.mpr (fun h' ↦ absurd rfl h')]
@@ -50,6 +51,11 @@ theorem kmul_bv {x y z : BitVec 64}
     (h : z = (NativeVm.Model.kmul (.ofBitVec x) (.ofBitVec y)).toBitVec) :
     z = NativeRustcVm.Field.kmul x y := by
   rw [h, ← NativeRustcVm.Field.kmul_toBitVec]
+
+theorem ksquare_bv {x z : BitVec 64}
+    (h : z = (NativeVm.Model.ksquare (.ofBitVec x)).toBitVec) :
+    z = NativeRustcVm.Field.kmul x x := by
+  rw [h, ← NativeRustcVm.Field.ksquare_eq, NativeRustcVm.Field.ksquare_eq_kmul]
 
 theorem bit8_zero (x : BitVec 64) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) =
@@ -154,7 +160,7 @@ theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
       exact heq
 
 /-- **From `NativeRustcVmX64.Vm.Kpow.label_6`**: the base squared, then back to the head with `n >>> 1` or returned. -/
-theorem mid_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+theorem mid_step (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KpowPre m0) (hsl : Slots m0 m1 32 slots) {n : BitVec 64}
     {st : MachineState} (hM : Mid m0 m1 k n st) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Head m0 m1 k (n >>> 1) st') st := by
@@ -166,12 +172,11 @@ theorem mid_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX
   refine block g hF (vars := fun _ ↦ 0) (hb hp b3_in_code (List.cons_ne_nil _ _)) run_b3 (o := 0)
     rfl (by decide) (by decide +kernel) fun st3 hm3 hpc3 hF3 ↦ ?_
   have h3di : reg st3.data .rdi = reg d .r15 := hm3.regs .rdi _ rfl
-  have h3si : reg st3.data .rsi = reg d .r15 := hm3.regs .rsi _ rfl
   have h3bx : reg st3.data .rbx = reg d .rbx := hm3.regs .rbx _ rfl
   have h314 : reg st3.data .r14 = reg d .r14 := hm3.regs .r14 _ rfl
-  refine call g hF3 hpc3 (S := kmulStack) (by decide) hkmul id (fun _ _ h ↦ h.2)
+  refine call g hF3 hpc3 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
     fun st' hpc' hq hF' ↦ ?_
-  have hbase := kmul_bv hq.1
+  have hbase := ksquare_bv hq.1
   have h'bx : reg st'.data .rbx = reg d .rbx := (hq.2.2.1 .rbx rfl).trans h3bx
   have h'14 : reg st'.data .r14 = reg d .r14 := (hq.2.2.1 .r14 rfl).trans h314
   obtain ⟨d', pc'⟩ := st'
@@ -187,7 +192,7 @@ theorem mid_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX
   have h414 : reg st4.data .r14 = reg d .r14 := (hm4.regs .r14 _ rfl).trans h'14
   have h415 : reg st4.data .r15 =
       NativeRustcVm.Field.kmul (reg d .r15) (reg d .r15) := by
-    rw [show reg st4.data .r15 = reg d' .rax from hm4.regs .r15 _ rfl, hbase, h3di, h3si]
+    rw [show reg st4.data .r15 = reg d' .rax from hm4.regs .r15 _ rfl, hbase, h3di]
   simp only [PcOk] at hpc4
   have hc : (SBool.cmp .eq .W64 (.bin .shr .W64 (.reg .rbx) (.lit 1)) (.lit 0)).eval
       (frameEnv m0 d' 32 (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.Kpow.b4Offset + b4.length)).toBitVec) =
@@ -223,7 +228,8 @@ theorem shr_lt {n : BitVec 64} (h : n ≠ 0) : (n >>> 1).toNat < n.toNat := by
   omega
 
 /-- **`kpow` computes `2^n`.** -/
-theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
     Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost := by
   intro m0 hpre
   have g := geo hpre
@@ -273,7 +279,7 @@ theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
         rfl
     exact Sym.loop (fun μ st ↦ ∃ n, μ = n.toNat ∧ Head m0 d1 k n st)
       (fun _ _ ⟨n, hμ, hH⟩ ↦ Eventually.bind (head_step hp hkmul hpre hH) fun _ hM ↦
-        Eventually.mono (mid_step hp hkmul hpre hsl hM) fun _ h ↦
+        Eventually.mono (mid_step hp hksq hpre hsl hM) fun _ h ↦
           h.imp_right fun h' ↦ ⟨(n >>> 1).toNat, hμ ▸ shr_lt hH.nz, n >>> 1, rfl, h'⟩)
       ⟨_, rfl, hH⟩
 

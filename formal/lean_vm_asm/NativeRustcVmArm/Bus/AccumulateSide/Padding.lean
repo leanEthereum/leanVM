@@ -85,13 +85,9 @@ theorem paddingWeight_mod64 (point : Array EW) (n : Nat) (hp : point.size < 64) 
       xs.foldl (fun pad (r, k) ↦
         let b := EW.ofNat ((n >>> k) % 2)
         (1 + b) * r + (1 + b + r) * pad) acc := by
-    induction xs generalizing acc with
-    | nil => rfl
-    | cons x xs ih =>
-      rcases x with ⟨r, k⟩
-      simp only [List.foldl_cons]
-      rw [lowBit_mod64 n k (hx (r, k) (List.mem_cons_self))]
-      exact ih (fun x hx' ↦ hx x (List.mem_cons_of_mem _ hx')) _
+    apply List.foldl_ext
+    rintro pad ⟨r, k⟩ hm
+    simp only [lowBit_mod64 n k (hx (r, k) hm)]
   unfold paddingWeight
   rw [lowBit_mod64 n point.size hp]
   congr 1

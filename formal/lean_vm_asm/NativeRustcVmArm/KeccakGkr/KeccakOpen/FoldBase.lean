@@ -1,15 +1,16 @@
 module
 
 public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Known
+public import NativeRustcVm.Field.Scaled
 public import NativeRustcVmArm.Code.Vm.KeccakOpen
 
 /-!
 # `keccak_open`'s fold: tools
 
 Elements kept or changed where memory changed in a range given as numbers (`ElemsAt.keepN`,
-`ElemsAt.setN`); `Mid` kept by a block that writes nothing (`Mid.of_dmem`); a callee's stack below
-the frame (`MulR`); the environment of an inner loop's loads (`bufR`, `wf_buf`); a counted loop
-(`loopN`); a fold's entry as the code computes it (`foldE_eq`).
+`ElemsAt.setN`); `Mid` kept by a block that writes nothing (`Mid.of_dmem`); the `Scaled` kept by
+a change apart from it (`sc_keep`); the environment of an inner loop's loads (`bufR`, `wf_buf`);
+a counted loop (`loopN`); a fold's entry as the code computes it (`foldE_eq`).
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.KeccakOpen
@@ -18,13 +19,9 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
 
 @[expose] public section
 
-/-- The two elements an inner loop loads: entry `j` of the buffers at the frame's `80`, `1104`. -/
+/-- The two elements an inner loop loads: entry `j` of the buffers at the frame's `64`, `1088`. -/
 def bufR (m0 : MachineData) (j : Nat) : List (BitVec 64 × Nat) :=
-  [(fbA m0 + BitVec.ofNat 64 (80 + 16 * j), 16), (fbA m0 + BitVec.ofNat 64 (1104 + 16 * j), 16)]
-
-/-- The bytes of `EW::mul`'s stack, below the frame. -/
-def MulR (m0 : MachineData) (q : BitVec 64) : Prop :=
-  spN m0 - 2816 ≤ q.toNat ∧ q.toNat < spN m0 - 2224
+  [(fbA m0 + BitVec.ofNat 64 (64 + 16 * j), 16), (fbA m0 + BitVec.ofNat 64 (1088 + 16 * j), 16)]
 
 end
 
@@ -65,20 +62,14 @@ theorem ElemsAt.setN {d d' : DataMem} {a : BitVec 64} {g : Nat → EW} {N m : Na
     rw [NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat (by omega)] at this
     omega
 
-theorem fbA_toNat (hn : Nums c.a m0) : (fbA m0).toNat = spN m0 - 2224 :=
+theorem fbA_toNat (hn : Nums c.a m0) : (fbA m0).toNat = spN m0 - 2208 :=
   fb_toNat (by have := hn.hN; omega)
 
-theorem fbA_add (hn : Nums c.a m0) {o : Nat} (ho : o ≤ 2224) :
-    (fbA m0 + BitVec.ofNat 64 o).toNat = spN m0 - 2224 + o :=
+theorem fbA_add (hn : Nums c.a m0) {o : Nat} (ho : o ≤ 2208) :
+    (fbA m0 + BitVec.ofNat 64 o).toNat = spN m0 - 2208 + o :=
   fb_add (by have := hn.hN; omega) ho
 
 theorem spN_lt (m0 : MachineData) : spN m0 < 2 ^ 64 := m0.regs.SP.toBitVec.isLt
-
-theorem mulR_safe (hn : Nums c.a m0) {q : BitVec 64} (h : MulR m0 q) : Safe m0 q := by
-  unfold MulR at h
-  unfold Safe
-  have := hn.hN
-  omega
 
 /-- The rows' region is one `keccak_open` writes. -/
 theorem rows_mem : (⟨rwA m0, NativeRustcVm.KeccakGkr.rowsBytes⟩ : NativeRustcVm.Region) ∈ wsOf m0 :=
@@ -90,33 +81,30 @@ variable [Labels]
 /-- **`Mid` kept** by a change of the registers alone. -/
 theorem Mid.of_dmem (hm : Mid c m0 st) (hb : Body m0 st') (hd : st'.dmem = st.dmem) :
     Mid c m0 st' := by
-  obtain ⟨-, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hm
-  rw [← hd] at h1 h2 h3 h4 h5 h7 h8
-  exact ⟨hb, h1, h2, h3, h4, h5, h6, h7, h8⟩
+  obtain ⟨-, h1, h2, h3, h4, h6, h7, h8⟩ := hm
+  rw [← hd] at h1 h2 h3 h4 h7 h8
+  exact ⟨hb, h1, h2, h3, h4, h6, h7, h8⟩
 
-/-- `EW::mul`'s stack is `MulR`. -/
-theorem mulR_of (hn : Nums c.a m0) (hb : Body m0 st) {q : BitVec 64}
-    (h : InRange (stackBelow st ewMulStack) ewMulStack q) : MulR m0 q := by
-  have hN := hn.hN
-  have h1 : st.regs.SP.toBitVec = fbA m0 := hb.sp
-  have e : (stackBelow st ewMulStack).toNat = spN m0 - 2816 := by
-    unfold stackBelow
-    rw [h1, show ewMulStack = 592 from rfl, toNat_sub_ofNat (by rw [fbA_toNat hn]; omega),
-      fbA_toNat hn]
-    omega
-  rw [inRange_nat (by rw [e]; have := spN_lt m0; rw [show ewMulStack = 592 from rfl]; omega),
-    e] at h
-  unfold MulR
-  rw [show ewMulStack = 592 from rfl] at h
+/-- **The `Scaled` kept** by a change apart from it. -/
+theorem sc_keep (ok : Ok c.a m0) {sv : Scaled} (h : NativeRustcVm.Field.ScaledAt st.dmem (scA m0) sv)
+    {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
+    (hR : ∀ q, R q → q.toNat < (scA m0).toNat ∨ (scA m0).toNat + 22528 ≤ q.toNat) :
+    NativeRustcVm.Field.ScaledAt st'.dmem (scA m0) sv := by
+  have hxW := ok.nums.xW
+  have ex : NativeRustcVm.Field.scaledBytes = 22528 := by decide
+  refine NativeRustcVm.Field.ScaledAt.keep h (by unfold NativeRustcVm.NoWrap; rw [ex]; exact hxW)
+    hs fun q hq hRq ↦ ?_
+  rw [ex, NativeRustcVm.Transcript.inRange_iff' hxW] at hq
+  have := hR q hRq
   omega
 
 /-- **The loads' environment** is well formed. -/
 theorem wf_buf (ok : Ok c.a m0) (hb : Body m0 st) {j : Nat} (hj : j < 64) :
     (Env.ofMachine st (bufR m0 j)).WF := by
-  obtain ⟨hfm, hfw, -⟩ := frame_ok ok.stack (show 2224 ≤ keccakOpenStack by decide)
-  have hok : NativeRustcVm.Region.Ok st.dmem ⟨fbA m0, 2224⟩ := ⟨Mapped.kept' hfm hb.kept, hfw⟩
-  obtain ⟨h1m, h1w⟩ := sub_ok hok (o := 80 + 16 * j) (n := 16) (by omega)
-  obtain ⟨h2m, h2w⟩ := sub_ok hok (o := 1104 + 16 * j) (n := 16) (by omega)
+  obtain ⟨hfm, hfw, -⟩ := frame_ok ok.stack (show 2208 ≤ keccakOpenStack by decide)
+  have hok : NativeRustcVm.Region.Ok st.dmem ⟨fbA m0, 2208⟩ := ⟨Mapped.kept' hfm hb.kept, hfw⟩
+  obtain ⟨h1m, h1w⟩ := sub_ok hok (o := 64 + 16 * j) (n := 16) (by omega)
+  obtain ⟨h2m, h2w⟩ := sub_ok hok (o := 1088 + 16 * j) (n := 16) (by omega)
   refine Env.wf_of ⟨⟨h1m, h1w⟩, ⟨h2m, h2w⟩, trivial⟩
     (List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_singleton _ _⟩)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at he

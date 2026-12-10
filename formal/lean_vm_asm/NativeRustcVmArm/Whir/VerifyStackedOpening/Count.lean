@@ -44,7 +44,7 @@ structure CntInv (layout : LayoutW) (cs : Array ColumnClaimW) (m0 : MachineData)
   base : Base cs m0 st
   hi : i < cs.size
   x8 : st.regs.getXReg .X8 = (placedOf layout cs i).toUInt64
-  x9 : (st.regs.getXReg .X9).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 120
+  x9 : (st.regs.getXReg .X9).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128
   x10 : (st.regs.getXReg .X10).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 608 * i)
   x11 : st.regs.getXReg .X11 = (cs.size - i).toUInt64
 
@@ -56,7 +56,7 @@ public section
 nonzero. -/
 theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : LayoutWAt d a layout)
     (c : ColumnClaimW) : (c.onStack layout).isSome =
-      (decide (c.column < 158) && NativeRustcVm.wordOf d (off a (120 + 24 * c.column)) != 0) := by
+      (decide (c.column < 158) && NativeRustcVm.wordOf d (off a (128 + 24 * c.column)) != 0) := by
   unfold ColumnClaimW.onStack
   by_cases hc : c.column < 158
   · have hc' : c.column < layout.placements.size := by rw [hl.placements_size]; exact hc
@@ -66,16 +66,16 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : Lay
     | none =>
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
-        (off a (120 + 24 * c.column)) 0 from hw)]
+        (off a (128 + 24 * c.column)) 0 from hw)]
     | some p =>
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
-        (off a (120 + 24 * c.column)) 1 from hw.1)]
+        (off a (128 + 24 * c.column)) 1 from hw.1)]
   · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 158 ≤ c.column; omega)]
     simp [hc]
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -109,12 +109,12 @@ theorem Parts.column_word {st : MachineData} (hf : VFr m0 st) {i : Nat} (hi : i 
 
 /-- A column's placement word, in a state of the frame. -/
 theorem Parts.place_word {st : MachineData} (hf : VFr m0 st) {c : Nat} (hc : c < 158) :
-    NativeRustcVm.wordOf st.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (120 + 24 * c)) =
-      NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (120 + 24 * c)) := by
+    NativeRustcVm.wordOf st.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (128 + 24 * c)) =
+      NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (128 + 24 * c)) := by
   have hs := h.same_in hf mem_lay
   refine NativeRustcVm.wordOf_congr fun j hj ↦ ?_
   rw [NativeRustcVm.addr_add_add]
-  exact hs _ (by show _ < 3912; omega)
+  exact hs _ (by show _ < 3920; omega)
 
 end
 

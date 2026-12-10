@@ -7,18 +7,18 @@ public import NativeRustcVmX64.KeccakGkr.KeccakOpen.FoldBase
 namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off Mapped.keeps DecArea)
+open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off Mapped.keeps)
 
 @[expose] public section
 
 abbrev loadEnv [Labels] (m0 d : MachineData) (j : Nat) (ret : BitVec 64) : Env :=
-  Env.ofMachine d [(fbA m0, 8), (off (fbA m0) (112 + 16 * j), 1040)] (fun _ ↦ 0) ret
+  Env.ofMachine d [(fbA m0, 24), (off (fbA m0) (112 + 16 * j), 1040)] (fun _ ↦ 0) ret
 
 end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 d : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 d : MachineData}
 
 theorem load_wf (h : PreOk a s c m0) (hk : Kept m0.dmem d.dmem) {j : Nat} (hj : j < 64)
     {ret : BitVec 64} : (loadEnv m0 d j ret).WF := by
@@ -28,37 +28,37 @@ theorem load_wf (h : PreOk a s c m0) (hk : Kept m0.dmem d.dmem) {j : Nat} (hj : 
   have hjn := fb_off h (j := 112 + 16 * j) (by omega)
   have hfm := Mapped.keeps (frame_mapped h.st (F := 2208) (by rw [stack_eq]; decide)) hk
   refine Env.wf_of ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
-  · change NativeRustcVm.Mapped d.dmem (fbA m0) 8
-    simpa only [off_zero] using (mapped_off (o := 0) (k := 8) hfm (by decide))
-  · change (fbA m0).toNat + 8 ≤ 2 ^ 64
+  · change NativeRustcVm.Mapped d.dmem (fbA m0) 24
+    simpa only [off_zero] using (mapped_off (o := 0) (k := 24) hfm (by decide))
+  · change (fbA m0).toNat + 24 ≤ 2 ^ 64
     omega
   · exact mapped_off (o := 112 + 16 * j) hfm (by omega)
   · change (off (fbA m0) (112 + 16 * j)).toNat + 1040 ≤ 2 ^ 64
     omega
-  · change (fbA m0).toNat + 8 ≤ (off (fbA m0) (112 + 16 * j)).toNat ∨
+  · change (fbA m0).toNat + 24 ≤ (off (fbA m0) (112 + 16 * j)).toNat ∨
       (off (fbA m0) (112 + 16 * j)).toNat + 1040 ≤ (fbA m0).toNat
     omega
 
 omit [Labels] in
 theorem load_alias (b : BitVec 64) (s0 j : Nat) :
-    (b + 8#64) + BitVec.ofNat 64 (s0 + 16 * j) =
-      off b (112 + 16 * j) + BitVec.ofInt 64 ((s0 : Int) - 104) := by
+    (b + 24#64) + BitVec.ofNat 64 (s0 + 16 * j) =
+      off b (112 + 16 * j) + BitVec.ofInt 64 ((s0 : Int) - 88) := by
   rw [BitVec.add_assoc]
-  change b + (BitVec.ofInt 64 8 + BitVec.ofInt 64 ((s0 + 16 * j : Nat) : Int)) =
-    b + BitVec.ofInt 64 ((112 + 16 * j : Nat) : Int) + BitVec.ofInt 64 ((s0 : Int) - 104)
+  change b + (BitVec.ofInt 64 24 + BitVec.ofInt 64 ((s0 + 16 * j : Nat) : Int)) =
+    b + BitVec.ofInt 64 ((112 + 16 * j : Nat) : Int) + BitVec.ofInt 64 ((s0 : Int) - 88)
   rw [BitVec.add_assoc, ← BitVec.ofInt_add, ← BitVec.ofInt_add]
   congr 2
   omega
 
-theorem load_match {cx : Cx} (hm : Mid cx m0 8 d) {ib : Reg64} {s0 j : Nat}
+theorem load_match {cx : Cx} (hm : Mid cx m0 24 d) {ib : Reg64} {s0 j : Nat}
     (hib : reg d ib = BitVec.ofNat 64 (s0 + 16 * j)) {ret : BitVec 64} :
     Match (loadEnv m0 d j ret) (loS ib s0) d := by
   refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
-  · change rspOf d = fbA m0 + BitVec.ofInt 64 8
+  · change rspOf d = fbA m0 + BitVec.ofInt 64 24
     exact hm.fr.sp
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    change (fbA m0 + 8#64) + reg d ib =
-      off (fbA m0) (112 + 16 * j) + BitVec.ofInt 64 ((s0 : Int) - 104)
+    change (fbA m0 + 24#64) + reg d ib =
+      off (fbA m0) (112 + 16 * j) + BitVec.ofInt 64 ((s0 : Int) - 88)
     rw [hib]
     exact load_alias _ _ _
 

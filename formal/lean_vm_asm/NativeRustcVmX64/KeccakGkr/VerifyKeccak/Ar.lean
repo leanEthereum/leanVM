@@ -16,7 +16,8 @@ its stack arguments) are apart from what the precondition's footprint keeps apar
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt)
 
 /-- A side goal on numbers and literals. -/
@@ -38,7 +39,7 @@ end
 public section
 
 section
-variable [Labels] {m0 mc : MachineData} {a : DecArea} {inst : Array EW} {wr : Nat → Bool}
+variable [Labels] {m0 mc : MachineData} {a : Region} {inst : Array EW} {wr : Nat → Bool}
   {oc : Nat}
 
 theorem sep_stk {A B : BitVec 64} {n k : Nat} (hA : InStk m0 A n)
@@ -51,7 +52,7 @@ theorem sep_stk' {A B : BitVec 64} {n k : Nat} (hA : InStk m0 A n)
     Sep B.toNat k A.toNat n := by
   unfold InStk at hA; unfold Sep at *; omega
 
-theorem stk_frame (c : Ctx a inst m0) {o n : Nat} (h : o + n ≤ 3352) : InStk m0 (off (fb m0) o) n := by
+theorem stk_frame (c : Ctx a inst m0) {o n : Nat} (h : o + n ≤ 3384) : InStk m0 (off (fb m0) o) n := by
   have e := off_fb c (o := o) (by omega)
   have hK := c.K
   have := c.sp
@@ -61,7 +62,7 @@ theorem stk_frame (c : Ctx a inst m0) {o n : Nat} (h : o + n ≤ 3352) : InStk m
   omega
 
 theorem stk_callee (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {N : Nat}
-    (hN : 3344 - oc + N ≤ verifyKeccakStack) : InStk m0 (stackBelow mc N) (N + 8) := by
+    (hN : 3376 - oc + N ≤ verifyKeccakStack) : InStk m0 (stackBelow mc N) (N + 8) := by
   have hb := ca.sb c hN
   have hK := c.K
   have := c.sp
@@ -71,7 +72,7 @@ theorem stk_callee (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {N : Nat}
   rw [hb]
   omega
 
-theorem stk_args (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {j : Nat} (h : oc + 8 + 8 * j ≤ 3352) :
+theorem stk_args (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {j : Nat} (h : oc + 8 + 8 * j ≤ 3384) :
     InStk m0 (rspOf mc + 8#64) (8 * j) := by
   have hr := ca.rsp c
   have hK := c.K
@@ -86,26 +87,26 @@ theorem stk_args (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {j : Nat} (h : oc
 
 /-- RSP at the frame's offset `oc`, from a block's result. -/
 theorem rsp_of {env : Env} {S : SState} (hm : Match env S mc)
-    (hb : env.regions[0]? = some (fb m0, 3368)) (hsp : S.reg .rsp = some (.ptr 0 (oc : Int)))
-    (hoc : oc ≤ 3344) : rspOf mc = stackBelow m0 (3344 - oc) := by
+    (hb : env.regions[0]? = some (fb m0, 3408)) (hsp : S.reg .rsp = some (.ptr 0 (oc : Int)))
+    (hoc : oc ≤ 3376) : rspOf mc = stackBelow m0 (3376 - oc) := by
   show mc.regs.get64 .rsp = _
   rw [hm.regs .rsp _ hsp, Sym.eval, Env.base_eq hb, BitVec.ofInt_natCast]
   exact NativeRustcVmX64.KeccakGkr.off_stackBelow hoc
 
 omit [Labels] in
 /-- The stack arguments' address as a frame offset. -/
-theorem args_eq' (hsp : rspOf mc = stackBelow m0 (3344 - oc)) (hoc : oc ≤ 3344) :
+theorem args_eq' (hsp : rspOf mc = stackBelow m0 (3376 - oc)) (hoc : oc ≤ 3376) :
     rspOf mc + 8#64 = off (fb m0) (oc + 8) := by
   rw [hsp]
-  rw [← NativeRustcVmX64.KeccakGkr.off_stackBelow (m0 := m0) (F := 3344) (o := oc) (by omega),
+  rw [← NativeRustcVmX64.KeccakGkr.off_stackBelow (m0 := m0) (F := 3376) (o := oc) (by omega),
     NativeRustcVm.Transcript.off_add]
 
 theorem args_eq (ca : CallAt m0 wr oc mc) : rspOf mc + 8#64 = off (fb m0) (oc + 8) :=
   args_eq' ca.sp (by have := ca.oc8; omega)
 
 /-- The stack arguments are mapped and in range. -/
-theorem argsOk (c : Ctx a inst m0) (h : LayZ m0 3344 3368 verifyKeccakStack (rsOf m0))
-    (ca : CallAt m0 wr oc mc) {j : Nat} (hj : oc + 8 + 8 * j ≤ 3368) : ArgsOk mc j := by
+theorem argsOk (c : Ctx a inst m0) (h : LayZ m0 3376 3408 verifyKeccakStack (rsOf m0))
+    (ca : CallAt m0 wr oc mc) {j : Nat} (hj : oc + 8 + 8 * j ≤ 3408) : ArgsOk mc j := by
   have hr := ca.rsp c
   have := c.sp
   have := c.top
@@ -116,9 +117,9 @@ theorem argsOk (c : Ctx a inst m0) (h : LayZ m0 3344 3368 verifyKeccakStack (rsO
 
 /-- **A stack argument** a block wrote at the frame's offset `oc + 8 + 8 i`. -/
 theorem stackArg_of {env : Env} {S : SState}
-    (hm : Match env S mc) (hb : env.regions[0]? = some (fb m0, 3368))
-    (hsp : S.reg .rsp = some (.ptr 0 (oc : Int))) (hoc : oc ≤ 3344) {i : Nat}
-    (hi : oc + 16 + 8 * i ≤ 3368) {v : Sym}
+    (hm : Match env S mc) (hb : env.regions[0]? = some (fb m0, 3408))
+    (hsp : S.reg .rsp = some (.ptr 0 (oc : Int))) (hoc : oc ≤ 3376) {i : Nat}
+    (hi : oc + 16 + 8 * i ≤ 3408) {v : Sym}
     (hw : ∀ t < 8, findWrite 0 (oc + 8 + 8 * i + t) S.mem = some (v, t)) :
     stackArg mc i = v.eval env := by
   have h := NativeRustcVmX64.Transcript.wordAt_write hm hb (by omega) hw
@@ -131,20 +132,20 @@ theorem stackArg_of {env : Env} {S : SState}
   rw [e, NativeRustcVm.wordOf_of_wordAt h]
 
 /-- Two frame ranges apart. -/
-theorem sepFF (c : Ctx a inst m0) {o1 n1 o2 n2 : Nat} (h1 : o1 + n1 ≤ 3368) (h2 : o2 + n2 ≤ 3368)
+theorem sepFF (c : Ctx a inst m0) {o1 n1 o2 n2 : Nat} (h1 : o1 + n1 ≤ 3408) (h2 : o2 + n2 ≤ 3408)
     (hp1 : 0 < n1) (hp2 : 0 < n2) (h : o1 + n1 ≤ o2 ∨ o2 + n2 ≤ o1) :
     Sep (off (fb m0) o1).toNat n1 (off (fb m0) o2).toNat n2 := by
   rw [off_fb c (by omega), off_fb c (by omega)]; unfold Sep; omega
 
 /-- A frame range and a range apart from the stack. -/
-theorem sepFX (c : Ctx a inst m0) {o n : Nat} (h : o + n ≤ 3352) {B : BitVec 64} {k : Nat}
+theorem sepFX (c : Ctx a inst m0) {o n : Nat} (h : o + n ≤ 3384) {B : BitVec 64} {k : Nat}
     (hB : Sep B.toNat k (stackBelow m0 verifyKeccakStack).toNat (verifyKeccakStack + 8)) :
     Sep (off (fb m0) o).toNat n B.toNat k :=
   sep_stk (stk_frame c h) hB
 
 /-- A callee's stack and a frame range above its RSP. -/
 theorem sepSF (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {N : Nat}
-    (hN : 3344 - oc + N ≤ verifyKeccakStack) {o n : Nat} (ho : oc + 8 ≤ o) (hn : o + n ≤ 3368)
+    (hN : 3376 - oc + N ≤ verifyKeccakStack) {o n : Nat} (ho : oc + 8 ≤ o) (hn : o + n ≤ 3408)
     (hn0 : 0 < n) :
     Sep (stackBelow mc N).toNat (N + 8) (off (fb m0) o).toNat n := by
   have hb := ca.sb c hN
@@ -155,24 +156,24 @@ theorem sepSF (c : Ctx a inst m0) (ca : CallAt m0 wr oc mc) {N : Nat}
   omega
 
 /-- The frame range at `o` is mapped at a call. -/
-theorem mapF (h : LayZ m0 3344 3368 verifyKeccakStack (rsOf m0)) (ca : CallAt m0 wr oc mc)
-    {o n : Nat} (hn : o + n ≤ 3368) : NativeRustcVm.Mapped mc.dmem (off (fb m0) o) n :=
+theorem mapF (h : LayZ m0 3376 3408 verifyKeccakStack (rsOf m0)) (ca : CallAt m0 wr oc mc)
+    {o n : Nat} (hn : o + n ≤ 3408) : NativeRustcVm.Mapped mc.dmem (off (fb m0) o) n :=
   NativeRustcVmX64.Transcript.mapped_off (NativeRustcVm.Transcript.Mapped.keeps h.map ca.kept) hn
 
 /-- Region `i`'s range at `o` is mapped at a call. -/
-theorem mapR (h : LayZ m0 3344 3368 verifyKeccakStack (rsOf m0)) (ca : CallAt m0 wr oc mc)
-    {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn : o + n ≤ rsz i) :
+theorem mapR (h : LayZ m0 3376 3408 verifyKeccakStack (rsOf m0)) (ca : CallAt m0 wr oc mc)
+    {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (hn : o + n ≤ rsz i) :
     NativeRustcVm.Mapped mc.dmem (off (ob m0 i) o) n :=
   NativeRustcVmX64.Transcript.mapped_off
     (NativeRustcVm.Transcript.Mapped.keeps (ob_mapped h h1 h4) ca.kept) hn
 
-theorem nwF (c : Ctx a inst m0) {o n : Nat} (hn : o + n ≤ 3368) :
+theorem nwF (c : Ctx a inst m0) {o n : Nat} (hn : o + n ≤ 3408) :
     (off (fb m0) o).toNat + n ≤ 2 ^ 64 := by
   by_cases h0 : n = 0
   · subst h0; exact Nat.le_of_lt (BitVec.isLt _)
   · rw [off_fb c (by omega)]; have := c.top; have := c.sp; have := vk_eq; omega
 
-theorem nwR (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn : o + n ≤ rsz i) :
+theorem nwR (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (hn : o + n ≤ rsz i) :
     (off (ob m0 i) o).toNat + n ≤ 2 ^ 64 := by
   by_cases h0 : n = 0
   · subst h0; exact Nat.le_of_lt (BitVec.isLt _)
@@ -181,28 +182,28 @@ theorem nwR (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn 
   omega
 
 /-- Region `i`'s range at `o` as a number. -/
-theorem offR (c : Ctx a inst m0) {i o : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (ho : o < rsz i) :
+theorem offR (c : Ctx a inst m0) {i o : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (ho : o < rsz i) :
     (off (ob m0 i) o).toNat = (ob m0 i).toNat + o := by
   have hw := ob_W c h1 h4
   exact toNat_add_ofNat _ _ (by omega)
 
 /-- Region `i`'s range and a range the region is apart from. -/
-theorem sepRX (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn : o + n ≤ rsz i)
+theorem sepRX (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (hn : o + n ≤ rsz i)
     (hn0 : 0 < n) {B : Nat} {k : Nat} (hB : Sep (ob m0 i).toNat (rsz i) B k) :
     Sep (off (ob m0 i) o).toNat n B k := by
   rw [offR c h1 h4 (by omega)]
   unfold Sep at *; omega
 
 /-- Two ranges of different regions. -/
-theorem sepRR (c : Ctx a inst m0) {i o n j p l : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn : o + n ≤ rsz i)
-    (hn0 : 0 < n) (h1' : 1 ≤ j) (h4' : j ≤ 4) (hl : p + l ≤ rsz j) (hl0 : 0 < l) (hij : i ≠ j) :
+theorem sepRR (c : Ctx a inst m0) {i o n j p l : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (hn : o + n ≤ rsz i)
+    (hn0 : 0 < n) (h1' : 1 ≤ j) (h4' : j ≤ 5) (hl : p + l ≤ rsz j) (hl0 : 0 < l) (hij : i ≠ j) :
     Sep (off (ob m0 i) o).toNat n (off (ob m0 j) p).toNat l := by
   have := ob_sep c h1 h4 h1' h4' hij
   rw [offR c h1 h4 (by omega), offR c h1' h4' (by omega)]
   unfold Sep at *; omega
 
 /-- Region `i`'s range and a range apart from the stack. -/
-theorem sepRF (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn : o + n ≤ rsz i)
+theorem sepRF (c : Ctx a inst m0) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (hn : o + n ≤ rsz i)
     (hn0 : 0 < n) {A : BitVec 64} {k : Nat} (hA : InStk m0 A k) :
     Sep (off (ob m0 i) o).toNat n A.toNat k := by
   have hS := ob_S c h1 h4

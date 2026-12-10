@@ -8,7 +8,7 @@ public meta import NativeRustcVmArm.Code.Vm.KinvSq
 /-!
 # `kinv::sq`'s blocks, run by the symbolic executor
 
-The prologue `b0` from `frameS 16`, the loop's blocks `b1` (ending in `bl kmul`) and `b2` from
+The prologue `b0` from `frameS 16`, the loop's blocks `b1` (ending in `bl ksquare`) and `b2` from
 `regS`, the epilogue `b3` from `epiS 16`.
 -/
 

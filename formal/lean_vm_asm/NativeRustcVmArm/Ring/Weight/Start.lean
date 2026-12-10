@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.RingWeight.Names
 public import NativeRustcVmArm.Ring.Weight.Zero
@@ -24,7 +25,8 @@ variable {m0 : MachineData} [Host] {k : Nat}
 
 /-- **From `r` copied to the epilogue** (`b11` to `b25`). -/
 theorem stepLoops (hp : Placed code k) (h : RingWeightPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {m : MachineData}
+    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) {m : MachineData}
     (hC : Copied m0 m) (hR : 0 < nR m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b26Offset) ∧ Done m0 st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b11Offset)⟩ := by
@@ -66,7 +68,7 @@ theorem stepLoops (hp : Placed code k) (h : RingWeightPre m0)
       · rw [k2 .X21 (by simp), k2 .X23 (by simp)]; exact htot
       · rw [hm2.dmem_eq (Env.wf_nil _) rfl]; exact hpow
     refine Sym.loop (I := fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b22Offset) ∧ ∃ j, n = 64 - j ∧
-        ZerI m0 j st.data) (fun _ _ ⟨hpc', _, hn', hI⟩ ↦ at_pc hpc' ((zerTurn hp h hmul hI hQ hR).mono
+        ZerI m0 j st.data) (fun _ _ ⟨hpc', _, hn', hI⟩ ↦ at_pc hpc' ((zerTurn hp h hsq hI hQ hR).mono
           fun _ h' ↦ h'.elim (fun ⟨hp', j', hI', hlt⟩ ↦ .inr ⟨_, hn' ▸ hlt, hp', j', rfl, hI'⟩) .inl))
       ⟨rfl, 0, rfl, hZ⟩
   · refine at_pc (hc.2 (fun e ↦ hQ (he.mp e))) ?_
@@ -100,7 +102,7 @@ theorem stepLoops (hp : Placed code k) (h : RingWeightPre m0)
       · rw [hm2.dmem_eq (Env.wf_nil _) rfl]; exact hpow
     refine Sym.loop (I := fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b13Offset) ∧ ∃ j, n = 64 - j ∧
         OutI m0 j st.data) (fun _ _ ⟨hpc', _, hn', hI⟩ ↦ at_pc hpc'
-          ((outTurn hp h hmul hI (by omega) hR).mono fun _ h' ↦
+          ((outTurn hp h hmul hsq hI (by omega) hR).mono fun _ h' ↦
             h'.elim (fun ⟨hp', j', hI', hlt⟩ ↦ .inr ⟨_, hn' ▸ hlt, hp', j', rfl, hI'⟩) .inl))
       ⟨rfl, 0, rfl, hO⟩
 

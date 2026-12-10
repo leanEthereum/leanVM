@@ -105,13 +105,13 @@ directory, a package's) for `schemes`, named by the table `names`, and `<ns>/Rod
 last scheme. -/
 public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (adapter command : String) (asm : String) (schemes : Array String)
-    (names : Option String) (args : List String) : IO UInt32 := do
+    (names : Option String) (args : List String) (emptyAligns : Option System.FilePath := none) : IO UInt32 := do
   let [out] := args | throw <| IO.userError "expected an output directory"
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := base.syntaxModule.toName }] {}
   let ns := base.ns
   let arch := { base with labels := labelsFor schemes }
-  let assembly ← IO.FS.readFile asm
+  let assembly ← readAssembly asm emptyAligns
   let names ← match names with
     | some file => readNames file
     | none => pure {}

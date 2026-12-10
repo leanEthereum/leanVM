@@ -9,7 +9,7 @@ public meta import NativeRustcVmX64.Code.Vm.KinvSq
 # `kinv::sq`'s blocks, run by the symbolic executor (x86-64)
 
 The prologue `b0` from `frameS 16` (its push and its call's slot), the loop's blocks `b1` (ending
-in `call kmul`) and `b2`, and the epilogue `b3` from `midS 16`.
+in `call ksquare`) and `b2`, and the epilogue `b3` from `midS 16`.
 -/
 
 namespace NativeRustcVmX64.Field.KinvSq

@@ -7,37 +7,48 @@ public import NativeRustcVm.Transcript.Loop
 /-!
 # `slot_weights`: the precondition's regions (x86-64)
 
-What `SlotWeightsPre` gives the proofs (`PreOk`): the rows, the point, the bit weights and the
-stack argument data memory, not wrapping, the rows apart from the stack and the read regions, the
-read regions apart from the stack. Then: the frame and the stack argument as a block's regions
-(`wf_body`, `match_callS`), the rows' address loaded from the stack argument (`load_rows`), the
-weights kept (`weights_keep`).
+What `SlotWeightsPre` gives the proofs (`PreOk`): the rows, the `Scaled`, the point, the bit
+weights and the stack arguments data memory, not wrapping, the rows and the `Scaled` apart from
+each other, from the stack and from the read regions, the read regions apart from the stack.
+Then: the frame and the stack arguments as a block's regions (`wf_body`, `match_callS`), the
+rows' and the `Scaled`'s addresses loaded from the stack arguments (`load_rows`, `load_scaled`),
+the weights kept (`weights_keep`).
 -/
 
 namespace NativeRustcVmX64.KeccakGkr.SlotWeights
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVm (Region)
+open NativeRustcVm.Field (scaledBytes)
 open NativeRustcVm.Transcript (off inRange_iff' not_inRange_of_apart Mapped.keeps toNat_off
   inRange_off_self)
-open NativeRustcVm.KeccakGkr (rowsFlat rowsBytes weightsBytes WeightsAt)
+open NativeRustcVm.KeccakGkr (rowsFlat weightsBytes WeightsAt)
 
 public section
 
 variable {c : KeccakClaimW} {m0 d : MachineData}
 
+/-- The rows' size. -/
+abbrev rowsN : Nat := NativeRustcVm.KeccakGkr.rowsBytes
+
 /-- **The precondition's regions.** -/
 structure PreOk (m0 : MachineData) (c : KeccakClaimW) : Prop where
   st : StackOk m0 slotWeightsStack
-  args : NativeRustcVm.Mapped m0.dmem (argA m0) 8 ∧ (rspOf m0).toNat + 8 + 8 ≤ 2 ^ 64
-  rows : Region.Ok m0.dmem ⟨rowsA m0, rowsBytes⟩
+  args : NativeRustcVm.Mapped m0.dmem (argA m0) 16 ∧ (rspOf m0).toNat + 8 + 16 ≤ 2 ^ 64
+  rows : Region.Ok m0.dmem ⟨rowsA m0, rowsN⟩
+  sc : Region.Ok m0.dmem ⟨scA m0, scaledBytes⟩
   pt : Region.Ok m0.dmem (ewsRegion (ptA m0) c.point.size)
   w : Region.Ok m0.dmem ⟨wA m0, weightsBytes⟩
-  rowsS : NativeRustcVm.Apart (rowsA m0) rowsBytes (stackBelow m0 slotWeightsStack)
+  rowsS : NativeRustcVm.Apart (rowsA m0) rowsN (stackBelow m0 slotWeightsStack)
     (slotWeightsStack + 8)
-  rowsPt : NativeRustcVm.Apart (rowsA m0) rowsBytes (ptA m0) (16 * c.point.size)
-  rowsW : NativeRustcVm.Apart (rowsA m0) rowsBytes (wA m0) weightsBytes
-  rowsArg : NativeRustcVm.Apart (rowsA m0) rowsBytes (argA m0) 8
+  scS : NativeRustcVm.Apart (scA m0) scaledBytes (stackBelow m0 slotWeightsStack)
+    (slotWeightsStack + 8)
+  rowsSc : NativeRustcVm.Apart (rowsA m0) rowsN (scA m0) scaledBytes
+  rowsPt : NativeRustcVm.Apart (rowsA m0) rowsN (ptA m0) (16 * c.point.size)
+  rowsW : NativeRustcVm.Apart (rowsA m0) rowsN (wA m0) weightsBytes
+  rowsArg : NativeRustcVm.Apart (rowsA m0) rowsN (argA m0) 16
+  scW : NativeRustcVm.Apart (scA m0) scaledBytes (wA m0) weightsBytes
+  scArg : NativeRustcVm.Apart (scA m0) scaledBytes (argA m0) 16
   ptS : NativeRustcVm.Apart (stackBelow m0 slotWeightsStack) (slotWeightsStack + 8) (ptA m0)
     (16 * c.point.size)
   wS : NativeRustcVm.Apart (stackBelow m0 slotWeightsStack) (slotWeightsStack + 8) (wA m0)
@@ -50,38 +61,49 @@ structure PreOk (m0 : MachineData) (c : KeccakClaimW) : Prop where
   cnt2 : (reg m0 .r8).toNat + (reg m0 .r9).toNat ≤ 2
 
 theorem preOk (h : SlotWeightsPre c m0) : PreOk m0 c := by
+  unfold SlotWeightsPre at h
   have hst := h.1
   have hargs := h.2.1
   have hA := h.2.2.2.2.2.2.2.2
-  have hw : (⟨rowsA m0, rowsBytes⟩ : Region) ∈ [⟨slotRows m0, rowsBytes⟩] := List.mem_singleton.mpr rfl
+  have hw : (⟨rowsA m0, rowsN⟩ : Region) ∈
+      [⟨slotRows m0, NativeRustcVm.KeccakGkr.rowsBytes⟩, ⟨slotScaled m0, scaledBytes⟩] :=
+    List.mem_cons_self
+  have hs : (⟨scA m0, scaledBytes⟩ : Region) ∈
+      [⟨slotRows m0, NativeRustcVm.KeccakGkr.rowsBytes⟩, ⟨slotScaled m0, scaledBytes⟩] :=
+    List.mem_cons_of_mem _ List.mem_cons_self
   have hp : ewsRegion (ptA m0) c.point.size ∈ [ewsRegion (reg m0 .rsi) c.point.size,
-      ⟨reg m0 .rcx, weightsBytes⟩, argsRegion m0 1] := List.mem_cons_self
+      ⟨reg m0 .rcx, weightsBytes⟩, argsRegion m0 2] := List.mem_cons_self
   have hq : (⟨wA m0, weightsBytes⟩ : Region) ∈ [ewsRegion (reg m0 .rsi) c.point.size,
-      ⟨reg m0 .rcx, weightsBytes⟩, argsRegion m0 1] := List.mem_cons_of_mem _ List.mem_cons_self
-  have ha : argsRegion m0 1 ∈ [ewsRegion (reg m0 .rsi) c.point.size,
-      ⟨reg m0 .rcx, weightsBytes⟩, argsRegion m0 1] :=
+      ⟨reg m0 .rcx, weightsBytes⟩, argsRegion m0 2] := List.mem_cons_of_mem _ List.mem_cons_self
+  have ha : argsRegion m0 2 ∈ [ewsRegion (reg m0 .rsi) c.point.size,
+      ⟨reg m0 .rcx, weightsBytes⟩, argsRegion m0 2] :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have f1 : NativeRustcVm.Mapped m0.dmem (argA m0) 8 := hargs.1
-  have f2 : (rspOf m0).toNat + 8 + 8 ≤ 2 ^ 64 := hargs.2
-  have f3 : Region.Ok m0.dmem ⟨rowsA m0, rowsBytes⟩ := Areas.ok hA (List.mem_append_left _ hw)
-  have f4 : Region.Ok m0.dmem (ewsRegion (ptA m0) c.point.size) :=
+  have hdis : NativeRustcVm.Disjoint
+      [⟨slotRows m0, NativeRustcVm.KeccakGkr.rowsBytes⟩, ⟨slotScaled m0, scaledBytes⟩] :=
+    List.Pairwise.of_cons hA.2.1
+  have hrs := (List.pairwise_pair
+    (R := fun r r' : Region ↦ NativeRustcVm.Apart r.addr r.size r'.addr r'.size)).mp hdis
+  beta_reduce at hrs
+  have f1 : Region.Ok m0.dmem ⟨rowsA m0, rowsN⟩ := Areas.ok hA (List.mem_append_left _ hw)
+  have f2 : Region.Ok m0.dmem ⟨scA m0, scaledBytes⟩ := Areas.ok hA (List.mem_append_left _ hs)
+  have f3 : Region.Ok m0.dmem (ewsRegion (ptA m0) c.point.size) :=
     Areas.ok hA (List.mem_append_right _ hp)
-  have f5 : Region.Ok m0.dmem ⟨wA m0, weightsBytes⟩ := Areas.ok hA (List.mem_append_right _ hq)
-  have f6 := Areas.apart_stack hA hw
+  have f4 : Region.Ok m0.dmem ⟨wA m0, weightsBytes⟩ := Areas.ok hA (List.mem_append_right _ hq)
+  have f5 := Areas.apart_stack hA hw
+  have f6 := Areas.apart_stack hA hs
   have f7 := Areas.apart_read hA hw hp
   have f8 := Areas.apart_read hA hw hq
   have f9 := Areas.apart_read hA hw ha
-  have f10 := Areas.stack_read hA hp
-  have f11 := Areas.stack_read hA hq
-  have g1 := h.2.2.1
-  have g2 := h.2.2.2.1
-  have g3 := h.2.2.2.2.1
-  have g4 := h.2.2.2.2.2.1
-  have g5 := h.2.2.2.2.2.2.1
-  have g6 := h.2.2.2.2.2.2.2.1
-  exact ⟨hst, ⟨f1, f2⟩, f3, f4, f5, f6, f7, f8, f9, f10, f11, g1, g2, g3, g4, g5, g6⟩
+  have f10 := Areas.apart_read hA hs hq
+  have f11 := Areas.apart_read hA hs ha
+  have f12 := Areas.stack_read hA hp
+  have f13 := Areas.stack_read hA hq
+  exact ⟨hst, hargs, f1, f2, f3, f4, f5, f6, hrs, f7, f8, f9, f10, f11, f12, f13, h.2.2.1,
+    h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
 
 theorem keccakSegments_eq : LeanVM.Protocol.Verifier.keccakSegments = 2 := rfl
+
+theorem stack_eq : slotWeightsStack = 400 := by decide
 
 theorem argA_toNat (h : PreOk m0 c) : (argA m0).toNat = (rspOf m0).toNat + 8 := by
   have := h.args.2
@@ -89,50 +111,62 @@ theorem argA_toNat (h : PreOk m0 c) : (argA m0).toNat = (rspOf m0).toNat + 8 := 
   omega
 
 /-- The frame's base as a number. -/
-theorem fbA_toNat (h : PreOk m0 c) : (fbA m0).toNat = (rspOf m0).toNat - 160 :=
-  stackBelow_toNat (by have := h.st.1; unfold slotWeightsStack eqKernelStack ewMulStack at this; omega)
+theorem fbA_toNat (h : PreOk m0 c) : (fbA m0).toNat = (rspOf m0).toNat - 144 :=
+  stackBelow_toNat (by have := h.st.1; rw [stack_eq] at this; omega)
 
-/-- The frame's region and the stack argument's are a block's regions. -/
+/-- The frame's region and the stack arguments' are a block's regions. -/
 theorem wf_body (h : PreOk m0 c) (hk : Kept m0.dmem d.dmem) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : (frameEnv m0 d 160 [(argA m0, 8)] vars ret).WF := by
+    {ret : BitVec 64} : (frameEnv m0 d 144 [(argA m0, 16)] vars ret).WF := by
   have h1 := argA_toNat h
   have h2 := fbA_toNat h
   have hs := h.st.1
-  unfold slotWeightsStack eqKernelStack ewMulStack at hs
-  refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by decide)) hk, frame_noWrap h.st (by decide)⟩
+  rw [stack_eq] at hs
+  refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; decide)) hk,
+      frame_noWrap h.st (by rw [stack_eq]; decide)⟩
     (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)
   · rw [List.mem_singleton] at hx
     subst hx
-    exact ⟨Mapped.keeps h.args.1 hk, by show (argA m0).toNat + 8 ≤ 2 ^ 64; have := h.args.2; omega⟩
-  · show (fbA m0).toNat + (160 + 8) ≤ (argA m0).toNat ∨ _
+    exact ⟨Mapped.keeps h.args.1 hk, by show (argA m0).toNat + 16 ≤ 2 ^ 64; have := h.args.2; omega⟩
+  · show (fbA m0).toNat + (144 + 8) ≤ (argA m0).toNat ∨ _
     omega
 
-/-- The stack argument's region: the frame's offset `168`. -/
-theorem arg_alias [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (Sym.ptr 0 168).eval (frameEnv m0 d 160 [(argA m0, 8)] vars ret) =
-      (frameEnv m0 d 160 [(argA m0, 8)] vars ret).base 1 + BitVec.ofInt 64 0 := by
-  rw [show (Sym.ptr 0 168) = Sym.ptr 0 ((168 : Nat) : Int) from rfl, eval_ptr0,
-    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  exact frame_add 160 8
+/-- The stack arguments' aliases: the frame's offsets `152` and `160`. -/
+theorem arg_alias [Labels] {more : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} :
+    AllOf (fun p : Sym × Nat × Int ↦
+      p.1.eval (frameEnv m0 d 144 ((argA m0, 16) :: more) vars ret) =
+        (frameEnv m0 d 144 ((argA m0, 16) :: more) vars ret).base p.2.1 + BitVec.ofInt 64 p.2.2)
+      argAliases := by
+  refine ⟨?_, ?_, trivial⟩
+  · show (Sym.ptr 0 ((152 : Nat) : Int)).eval _ = _
+    rw [eval_ptr0, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    exact frame_add 144 8
+  · show (Sym.ptr 0 ((160 : Nat) : Int)).eval _ = _
+    rw [eval_ptr0, show (160 : Nat) = 144 + 16 from rfl, frame_add 144 16]
+    show rspOf m0 + BitVec.ofNat 64 16 = (rspOf m0 + 8#64) + BitVec.ofInt 64 8
+    rw [BitVec.add_assoc]
+    rfl
 
 /-- The body's start in a frame. -/
-theorem match_callS [Labels] (hf : Frame m0 160 slots 8 d) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : Match (frameEnv m0 d 160 [(argA m0, 8)] vars ret) callS d :=
-  match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial ⟨arg_alias, trivial⟩
+theorem match_callS [Labels] (hf : Frame m0 144 slots 8 d) {vars : Nat → BitVec 64}
+    {ret : BitVec 64} : Match (frameEnv m0 d 144 [(argA m0, 16)] vars ret) callS d :=
+  match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial arg_alias
 
-/-- The stack argument's bytes are the entry's in a state changed only in `Out`. -/
+/-- The stack arguments' bytes are the entry's in a state changed only in `Out`. -/
 theorem arg_keep (h : PreOk m0 c) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) :
-    ∀ i < 8, d.dmem.get? (argA m0 + BitVec.ofNat 64 i) = m0.dmem.get? (argA m0 + BitVec.ofNat 64 i) := by
+    ∀ i < 16, d.dmem.get? (argA m0 + BitVec.ofNat 64 i) =
+      m0.dmem.get? (argA m0 + BitVec.ofNat 64 i) := by
   intro i hi
-  have hA : (argA m0).toNat + 8 ≤ 2 ^ 64 := by
+  have hA : (argA m0).toNat + 16 ≤ 2 ^ 64 := by
     have e := argA_toNat h
     have := h.args.2
     omega
-  have hq : NativeRustcVm.InRange (argA m0) 8 (off (argA m0) i) :=
+  have hq : NativeRustcVm.InRange (argA m0) 16 (off (argA m0) i) :=
     NativeRustcVm.Transcript.inRange_off_self hi (by omega)
   refine hs _ fun hO ↦ ?_
-  rcases hO with hO | hO
+  rcases hO with hO | hO | hO
   · exact not_inRange_of_apart h.rowsArg h.rows.2 hA hO hq
+  · exact not_inRange_of_apart h.scArg h.sc.2 hA hO hq
   · have hS := noWrap_stackBelow h.st
     have hsb := stackBelow_toNat (m := m0) (n := slotWeightsStack) h.st.1
     have e := argA_toNat h
@@ -148,31 +182,26 @@ theorem sb_toNat (h : PreOk m0 c) :
     (stackBelow m0 slotWeightsStack).toNat = (rspOf m0).toNat - slotWeightsStack :=
   stackBelow_toNat h.st.1
 
-/-- A byte of the frame or the return address is not in the rows. -/
-theorem rows_not_frame (h : PreOk m0 c) {o n j : Nat} (hn : 0 < n) (hon : o + n ≤ rowsBytes)
-    (hj : j < 168) :
-    ¬ NativeRustcVm.InRange (off (rowsA m0) o) n (off (fbA m0) j) := by
-  intro hq
-  have hS := h.rowsS
-  have hr := h.rows.2
-  have hsb := sb_toNat h
-  have hfb := fbA_toNat h
-  have hst := h.st.1
-  have h8 := h.st.2.1
-  unfold NativeRustcVm.Apart at hS
-  unfold NativeRustcVm.NoWrap at hr
-  simp only [rowsBytes, slotWeightsStack, eqKernelStack, ewMulStack] at hS hr hon hsb hst
-  have e1 : (off (rowsA m0) o).toNat = (rowsA m0).toNat + o := toNat_off (by omega)
-  have e2 : (off (fbA m0) j).toNat = (fbA m0).toNat + j := toNat_off (by omega)
-  rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), e1, e2] at hq
-  omega
-
 /-- The rows and the frame with the return address share no byte. -/
 theorem rows_frame_disj (h : PreOk m0 c) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (rowsA m0) rowsBytes q) :
-    ¬ NativeRustcVm.InRange (fbA m0) (160 + 8) q := fun hq' ↦
-  not_inRange_of_apart (apart_frame h.rowsS h.st.1 (by decide)) h.rows.2
-    (frame_noWrap h.st (by decide)) hq hq'
+    (hq : NativeRustcVm.InRange (rowsA m0) rowsN q) :
+    ¬ NativeRustcVm.InRange (fbA m0) (144 + 8) q := fun hq' ↦
+  not_inRange_of_apart (apart_frame h.rowsS h.st.1 (by rw [stack_eq]; decide)) h.rows.2
+    (frame_noWrap h.st (by rw [stack_eq]; decide)) hq hq'
+
+/-- The `Scaled` and the frame with the return address share no byte. -/
+theorem sc_frame_disj (h : PreOk m0 c) {q : BitVec 64}
+    (hq : NativeRustcVm.InRange (scA m0) scaledBytes q) :
+    ¬ NativeRustcVm.InRange (fbA m0) (144 + 8) q := fun hq' ↦
+  not_inRange_of_apart (apart_frame h.scS h.st.1 (by rw [stack_eq]; decide)) h.sc.2
+    (frame_noWrap h.st (by rw [stack_eq]; decide)) hq hq'
+
+/-- A byte of the frame or the return address is not in the rows. -/
+theorem rows_not_frame (h : PreOk m0 c) {o n j : Nat} (hon : o + n ≤ rowsN) (hj : j < 152) :
+    ¬ NativeRustcVm.InRange (off (rowsA m0) o) n (off (fbA m0) j) := by
+  have hfnw := frame_noWrap h.st (F := 144) (by rw [stack_eq]; decide)
+  unfold NativeRustcVm.NoWrap at hfnw
+  exact fun hq ↦ rows_frame_disj h (off_in h.rows.2 hon hq) (inRange_off_self hj (by omega))
 
 /-- **The bit weights kept** in a state changed only in `Out`. -/
 theorem weights_keep (h : PreOk m0 c) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) :
@@ -184,30 +213,45 @@ theorem weights_keep (h : PreOk m0 c) (hs : NativeRustcVm.SameOutside m0.dmem d.
   have hw : (wA m0).toNat + 25600 ≤ 2 ^ 64 := h.w.2
   have hq : NativeRustcVm.InRange (wA m0) weightsBytes (wA m0 + BitVec.ofNat 64 i) :=
     inRange_off_self (N := 25600) hi (by omega)
-  rintro (hO | hO)
+  rintro (hO | hO | hO)
   · exact not_inRange_of_apart (Apart.symm' h.rowsW) h.w.2 h.rows.2 hq hO
+  · exact not_inRange_of_apart (Apart.symm' h.scW) h.w.2 h.sc.2 hq hO
   · exact not_inRange_of_apart (Apart.symm' h.wS) h.w.2 (noWrap_stackBelow h.st) hq
       (inRange_mono hO (by omega))
 
-/-- **The rows' address**, loaded from the stack argument. -/
-theorem load_rows [Labels] (h : PreOk m0 c) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0))
+/-- A stack argument's word, loaded from region 1 at `8 i`. -/
+theorem load_arg [Labels] (h : PreOk m0 c)
+    (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat} (hi : i < 2)
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (frameEnv m0 d 160 [(argA m0, 8)] vars ret).load 1 0 8 = rowsA m0 := by
-  have hw : NativeRustcVm.WordAt m0.dmem (argA m0) (UInt64.ofBitVec (rowsA m0)) := by
-    have e : UInt64.ofBitVec (rowsA m0) = NativeRustcVm.wordOf m0.dmem (argA m0) :=
-      UInt64.ofBitVec_toBitVec _
-    rw [e]
-    exact NativeRustcVm.wordAt_of_mapped h.args.1
-  have hw' : NativeRustcVm.WordAt d.dmem (argA m0) (UInt64.ofBitVec (rowsA m0)) :=
-    NativeRustcVm.Transcript.bytesAt_congr hw fun i hi ↦ arg_keep h hs i
-      (by rw [NativeRustcVm.length_wordBytes] at hi; exact hi)
-  have := load_of_wordAt (env := frameEnv m0 d 160 [(argA m0, 8)] vars ret) (r := 1) (o := 0)
-    (w := UInt64.ofBitVec (rowsA m0))
-    (by
-      show NativeRustcVm.WordAt d.dmem (argA m0 + BitVec.ofNat 64 0) _
-      rw [NativeRustcVm.addr_add_zero]
-      exact hw')
-  rw [this]
+    (frameEnv m0 d 144 [(argA m0, 16)] vars ret).load 1 (8 * i) 8 = stackArg m0 i := by
+  have hA : (argA m0).toNat + 16 ≤ 2 ^ 64 := by have := argA_toNat h; have := h.args.2; omega
+  have e : off (argA m0) (8 * i) = rspOf m0 + BitVec.ofNat 64 (8 + 8 * i) := by
+    rw [off, argA, BitVec.add_assoc, BitVec.ofNat_add]
+  have hm : NativeRustcVm.Mapped m0.dmem (off (argA m0) (8 * i)) 8 := mapped_off h.args.1 (by omega)
+  have hw : NativeRustcVm.WordAt m0.dmem (off (argA m0) (8 * i))
+      (UInt64.ofBitVec (stackArg m0 i)) := by
+    rw [stackArg, UInt64.ofBitVec_toBitVec, ← e]
+    exact NativeRustcVm.wordAt_of_mapped hm
+  have hw' : NativeRustcVm.WordAt d.dmem (off (argA m0) (8 * i))
+      (UInt64.ofBitVec (stackArg m0 i)) :=
+    NativeRustcVm.Transcript.bytesAt_congr hw fun j hj ↦ by
+      rw [NativeRustcVm.length_wordBytes] at hj
+      rw [NativeRustcVm.Transcript.off_add]
+      exact arg_keep h hs _ (by omega)
+  rw [load_of_wordAt (env := frameEnv m0 d 144 [(argA m0, 16)] vars ret) (r := 1) (o := 8 * i)
+    hw']
+
+/-- **The rows' address**, loaded from the stack arguments. -/
+theorem load_rows [Labels] (h : PreOk m0 c)
+    (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {vars : Nat → BitVec 64}
+    {ret : BitVec 64} : (frameEnv m0 d 144 [(argA m0, 16)] vars ret).load 1 0 8 = rowsA m0 :=
+  load_arg h hs (i := 0) (by decide)
+
+/-- **The `Scaled`'s address**, loaded from the stack arguments. -/
+theorem load_scaled [Labels] (h : PreOk m0 c)
+    (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {vars : Nat → BitVec 64}
+    {ret : BitVec 64} : (frameEnv m0 d 144 [(argA m0, 16)] vars ret).load 1 8 8 = scA m0 :=
+  load_arg h hs (i := 1) (by decide)
 
 end
 

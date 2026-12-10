@@ -17,7 +17,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.FoldRound
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 /-- A block of the frame without writes, keeping SP and the registers but `rs`. -/
 theorem frame_block (h : FoldRoundPre a s0 w m0) {ds : List Directive} {j : Nat}

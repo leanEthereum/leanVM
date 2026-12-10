@@ -39,7 +39,7 @@ theorem prodTurn (hp : Placed code k) (h : RingWeightPre m0)
   have eQ : nQ m0 = (reg m0 .r8).toNat := rfl
   obtain ⟨hok, r_di, r_si, r_dx, r_cx, hmiss⟩ := f_b13 i (by omega)
   have hl := layQ h (n := 16 * i + 16) (by omega)
-  refine Eventually.bind (mstep hp hmul hl b13_in_code (by simp [b13]) (next := 165) rfl hok
+  refine Eventually.bind (mstep hp hmul hl b13_in_code (by simp [b13]) (next := b14Offset) b13_next hok
     (vals' := vv m0 (pp m0 n (i + 1)) n (Tot m0 n) 0) (I' := PowI m0 n) (fun _ _ _ _ ↦ by wv)
     rfl rfl (fun m hB hI mc ret hm ↦ ?_) rfl rfl rfl (fun _ _ ↦ oneAl rfl (al0 _)) rfl
     (fun m mc m' hB hI ⟨ret, hm⟩ hsp hq ↦ slots_callee h.1 hsp hq hn
@@ -57,7 +57,7 @@ theorem prodTurn (hp : Placed code k) (h : RingWeightPre m0)
     rw [hr, pp_succ hi]
     exact ⟨rfl, rfl⟩
   obtain ⟨hok14, hmiss14⟩ := f_b14 i (by omega)
-  refine Eventually.bind (jcond hp hl b14_in_code (by simp [b14]) (next := 168) rfl
+  refine Eventually.bind (jcond hp hl b14_in_code (by simp [b14]) (next := b15Offset) b14_next
     (by exact hp.label NativeRustcVmX64.Vm.RingWeight.label_18_at) hok14 (vals' := vv m0 (pp m0 n (i + 1)) n (Tot m0 n) 0)
     (I' := PowI m0 n) (fun _ _ _ ↦ cv_ne (x := 16 * mn m0) _ rfl (by omega) (by omega))
     (fun _ _ _ _ ↦ by wv) rfl rfl rfl (fun _ _ ↦ oneAl rfl (al0 _)) rfl

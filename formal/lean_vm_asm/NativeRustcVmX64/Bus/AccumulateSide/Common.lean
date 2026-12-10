@@ -84,7 +84,7 @@ structure Pre (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Blo
   blocksOk : InOk m0 (reg m0 .rcx) (16 * bl.length) N
   lay : LayoutWAt m0.dmem (reg m0 .r9) L
   rows_size : rows.size = nTables
-  rowsW : NativeRustcVm.WordsAt m0.dmem (off (reg m0 .r9) 72) (rows.toList.map Nat.toUInt64)
+  rowsW : NativeRustcVm.WordsAt m0.dmem (off (reg m0 .r9) 80) (rows.toList.map Nat.toUInt64)
   layOk : InOk m0 (reg m0 .r9) layoutBytes N
   sl : BusLayoutWAt m0.dmem (stackArg m0 0) SL
   sl_size : SL.tables.size = bl.length

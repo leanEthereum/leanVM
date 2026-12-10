@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
 /-!
 # `fold_round` on x86-64: the fourth read, the grind
 
-`read4` (`b6`, `b7`): the third scalar in the frame's words `72`, `80`. `grindStep` (`b8`, `b9`):
+`read4` (`b6`, `b7`): the third scalar in the frame's words `80`, `88`. `grindStep` (`b8`, `b9`):
 the fourth in the frame's words `120`, `112`, the grind; on `None` the `None` exit, else `b10`
 (`AtB10`). `reads`: from the entry to `b10`.
 -/
@@ -23,9 +23,9 @@ open NativeRustcVm (WordAt EWAt EWsAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
-/-- **The fourth read** (`b6`, `b7`): the third scalar in the frame's words `72`, `80`. -/
+/-- **The fourth read** (`b6`, `b7`): the third scalar in the frame's words `80`, `88`. -/
 theorem read4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
     (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {x1 x2 x3 : EW} {s1 s2 s3 : TState} {st : MachineState}
@@ -42,7 +42,7 @@ theorem read4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
       reg st'.data .r13 = tA m0 → reg st'.data .r12 = x1.c0.toBitVec →
       reg st'.data .rbp = x1.c1.toBitVec → reg st'.data .r15 = x2.c0.toBitVec →
       WordAt st'.data.dmem (off (fb m0) 64) x2.c1 →
-      WordAt st'.data.dmem (off (fb m0) 72) x3.c0 → WordAt st'.data.dmem (off (fb m0) 80) x3.c1 →
+      WordAt st'.data.dmem (off (fb m0) 80) x3.c0 → WordAt st'.data.dmem (off (fb m0) 88) x3.c1 →
       Eventually (step1 Host.exe) (Goal a s0 w m0) st') :
     Eventually (step1 Host.exe) (Goal a s0 w m0) st := by
   have cx := ctx h
@@ -53,13 +53,13 @@ theorem read4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
   obtain ⟨hmid, hw0, hw72, hw80, hmiss, hdi, hsi, hk⟩ := after_eq run_b6 ▸ ok_b6
   obtain ⟨hat, hs1⟩ := WFr.atCall cx hb.fr hb.ts hwf hm1 hmid slots_le (wr0_le hw0 (by omega))
   have kr : ∀ r ∈ cs, reg st1.data r = reg st.data r := fun r hr ↦ hm1.regs r _ (kept_spec hk hr)
-  have e72 : WordAt st1.data.dmem (off (fb m0) 72) x3.c0 := by
-    have := loc_write hm1 (o := 72) (by omega) hw72
+  have e72 : WordAt st1.data.dmem (off (fb m0) 80) x3.c0 := by
+    have := loc_write hm1 (o := 80) (by omega) hw72
     rwa [show (Sym.load 0 16 8).eval (frameEnv m0 st.data 176 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.FoldRound.b6Offset + b6.length)).toBitVec) = x3.c0.toBitVec from loc_load w16,
       UInt64.ofBitVec_toBitVec] at this
-  have e80 : WordAt st1.data.dmem (off (fb m0) 80) x3.c1 := by
-    have := loc_write hm1 (o := 80) (by omega) hw80
+  have e80 : WordAt st1.data.dmem (off (fb m0) 88) x3.c1 := by
+    have := loc_write hm1 (o := 88) (by omega) hw80
     rwa [show (Sym.load 0 24 8).eval (frameEnv m0 st.data 176 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.FoldRound.b6Offset + b6.length)).toBitVec) = x3.c1.toBitVec from loc_load w24,
       UInt64.ofBitVec_toBitVec] at this
@@ -75,8 +75,8 @@ theorem read4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
       ((hcs .r12 rfl).trans ((kr .r12 (by simp [cs])).trans h12))
       ((hcs .rbp rfl).trans ((kr .rbp (by simp [cs])).trans hbp))
       ((hcs .r15 rfl).trans ((kr .r15 (by simp [cs])).trans h15))
-      (hkeep 64 (by omega) (by omega) _ e64) (hkeep 72 (by omega) (by omega) _ e72)
-      (hkeep 80 (by omega) (by omega) _ e80)
+      (hkeep 64 (by omega) (by omega) _ e64) (hkeep 80 (by omega) (by omega) _ e72)
+      (hkeep 88 (by omega) (by omega) _ e80)
 
 /-- **The grind** (`b8`, `b9`): the fourth scalar in the frame's words `120`, `112`. -/
 theorem grindStep (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
@@ -89,8 +89,8 @@ theorem grindStep (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
     (w24 : WordAt st.data.dmem (off (fb m0) 24) x4.c1) (h13 : reg st.data .r13 = tA m0)
     (h12 : reg st.data .r12 = x1.c0.toBitVec) (hbp : reg st.data .rbp = x1.c1.toBitVec)
     (h15 : reg st.data .r15 = x2.c0.toBitVec) (w64 : WordAt st.data.dmem (off (fb m0) 64) x2.c1)
-    (w72 : WordAt st.data.dmem (off (fb m0) 72) x3.c0)
-    (w80 : WordAt st.data.dmem (off (fb m0) 80) x3.c1)
+    (w72 : WordAt st.data.dmem (off (fb m0) 80) x3.c0)
+    (w80 : WordAt st.data.dmem (off (fb m0) 88) x3.c1)
     (cont : ∀ (s5 : TState) (st' : MachineState), st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FoldRound.b10Offset) →
       AtB10 a s0 w m0 x1 x2 x3 x4 s5 st'.data → Eventually (step1 Host.exe) (Goal a s0 w m0) st') :
     Eventually (step1 Host.exe) (Goal a s0 w m0) st := by
@@ -114,9 +114,9 @@ theorem grindStep (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
       UInt64.ofBitVec_toBitVec] at this
   have e64 := loc_keep hwf hm1 (midOk_writesIn hmid) (o := 64) (by omega)
     (missL_spec hmiss (by simp)) w64
-  have e72 := loc_keep hwf hm1 (midOk_writesIn hmid) (o := 72) (by omega)
+  have e72 := loc_keep hwf hm1 (midOk_writesIn hmid) (o := 80) (by omega)
     (missL_spec hmiss (by simp)) w72
-  have e80 := loc_keep hwf hm1 (midOk_writesIn hmid) (o := 80) (by omega)
+  have e80 := loc_keep hwf hm1 (midOk_writesIn hmid) (o := 88) (by omega)
     (missL_spec hmiss (by simp)) w80
   have hmem1 := mem_trans hb.mem hs1 fun q hq ↦ .inl (cx.frame_stack hq)
   have hbits : grindBits st1.data = 7 := by

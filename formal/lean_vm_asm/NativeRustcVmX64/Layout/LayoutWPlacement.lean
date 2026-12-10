@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm.LayoutWPlacement.Names
 /-!
 # `LayoutW::placement` on x86-64
 
-One environment, region 0 the `144` bytes ending in the column's `PlacementAt`: `b0` reads
+One environment, region 0 the `152` bytes ending in the column's `PlacementAt`: `b0` reads
 `present`; `0` (`none`) goes to `b2`, which returns zeros (`Placement`'s default), else `b1`
 returns the variable count and the index. Neither writes memory; the `ret`s run from `retS`
 (`leaf_ret`).
@@ -40,15 +40,15 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hP := hL.placements _ hcs
   have hpl := placement_eq L hcs
   generalize L.placements[(reg m .rsi).toNat] = o at hP hpl
-  have hle : 24 * (reg m .rsi).toNat + 144 ≤ layoutBytes := by
+  have hle : 24 * (reg m .rsi).toNat + 152 ≤ layoutBytes := by
     simp only [layoutBytes, placementBytes, columnCountW]; omega
   set c := (reg m .rsi).toNat with hcdef
   set ea := reg m .rdi + BitVec.ofNat 64 (24 * c) with hea
-  have hpa : ∀ j, off (reg m .rdi) (120 + placementBytes * c + j) = ea + BitVec.ofNat 64 (120 + j) := by
+  have hpa : ∀ j, off (reg m .rdi) (128 + placementBytes * c + j) = ea + BitVec.ofNat 64 (128 + j) := by
     intro j
     rw [off, hea, BitVec.add_assoc, ← BitVec.ofNat_add,
-      show 120 + placementBytes * c + j = 24 * c + (120 + j) by simp only [placementBytes]; omega]
-  let env := Env.ofMachine m [(ea, 144)]
+      show 128 + placementBytes * c + j = 24 * c + (128 + j) by simp only [placementBytes]; omega]
+  let env := Env.ofMachine m [(ea, 152)]
   have hwf : env.WF := Env.wf_of
     ⟨⟨NativeRustcVm.Mapped.sub hmap hle, NativeRustcVm.NoWrap.sub hnw hle⟩, trivial⟩
     (List.pairwise_singleton _ _)
@@ -60,19 +60,19 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
     simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, hcdef, NativeRustcX64.reg,
       show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl, Nat.reducePow, Nat.reduceMod]
     omega
-  have halias2 : rcxS.eval env = env.base 0 + BitVec.ofInt 64 120 := by
+  have halias2 : rcxS.eval env = env.base 0 + BitVec.ofInt 64 128 := by
     have h := halias
     rw [Transcript.ofInt_zero64, BitVec.add_zero] at h
-    rw [show rcxS.eval env = BitVec.ofNat 64 120 + entryAddr.eval env by
+    rw [show rcxS.eval env = BitVec.ofNat 64 128 + entryAddr.eval env by
       simp [rcxS, Sym.eval, BinOp.apply], h, BitVec.add_comm]
     congr 1
   have hm : Match env entryS m :=
     match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨halias, halias2, trivial⟩
   have hload : ∀ {j : Nat} {v : UInt64}, NativeRustcVm.WordAt m.dmem
-      (off (reg m .rdi) (120 + placementBytes * c + j)) v → env.load 0 (120 + j) 8 = v.toBitVec :=
+      (off (reg m .rdi) (128 + placementBytes * c + j)) v → env.load 0 (128 + j) 8 = v.toBitVec :=
     fun h ↦ Arrays.load_word (by rw [hpa] at h; exact h)
   have hload0 : ∀ {v : UInt64}, NativeRustcVm.WordAt m.dmem
-      (off (reg m .rdi) (120 + placementBytes * c)) v → env.load 0 120 8 = v.toBitVec :=
+      (off (reg m .rdi) (128 + placementBytes * c)) v → env.load 0 128 8 = v.toBitVec :=
     fun h ↦ hload (j := 0) h
   rw [show Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.LayoutWPlacement.b0Offset) from hp.label NativeRustcVmX64.Vm.LayoutWPlacement.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm
@@ -87,8 +87,8 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc
   cases o with
   | none =>
-    have h0 : env.load 0 120 8 = 0#64 := hload0 hP
-    have hc : SBool.eval env (.cmp .eq .W64 (.load 0 120 8) (.lit 0)) = true := by
+    have h0 : env.load 0 128 8 = 0#64 := hload0 hP
+    have hc : SBool.eval env (.cmp .eq .W64 (.load 0 128 8) (.lit 0)) = true := by
       rw [Arrays.eval_cmp_eq, Arrays.eval_load, Arrays.eval_lit, h0]; rfl
     have hpc2 := hT hc
     rw [hp.label NativeRustcVmX64.Vm.LayoutWPlacement.label_1_at] at hpc2
@@ -103,8 +103,8 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
     · rw [hd, hpl]; rfl
   | some p =>
     obtain ⟨h1, hvc, hix, hwvc, hwix⟩ := hP
-    have h0 : env.load 0 120 8 = 1#64 := hload0 h1
-    have hc : ¬SBool.eval env (.cmp .eq .W64 (.load 0 120 8) (.lit 0)) = true := by
+    have h0 : env.load 0 128 8 = 1#64 := hload0 h1
+    have hc : ¬SBool.eval env (.cmp .eq .W64 (.load 0 128 8) (.lit 0)) = true := by
       rw [Arrays.eval_cmp_eq, Arrays.eval_load, Arrays.eval_lit, h0]; decide
     have hpc2 := hF hc
     rw [NativeRustcVmX64.Vm.LayoutWPlacement.b0_length] at hpc2

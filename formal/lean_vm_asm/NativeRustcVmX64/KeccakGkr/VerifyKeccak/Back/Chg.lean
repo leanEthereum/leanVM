@@ -12,7 +12,8 @@ A change within ranges `L`, `O` is one within ranges covering them (`Chg.mono`),
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 @[expose] public section
@@ -30,7 +31,7 @@ end
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {inst : Array EW}
+variable [Labels] {m0 : MachineData} {a : Region} {inst : Array EW}
 
 theorem ChgR.mono (c : Ctx a inst m0) {L L' : List (Nat × Nat)} {O O' : List (Nat × Nat × Nat)}
     (hL : okL L = true) (hO : okO O = true) (hL' : okL L' = true) (hO' : okO O' = true)

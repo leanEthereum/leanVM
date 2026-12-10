@@ -73,15 +73,15 @@ theorem le0 : 1408 - 0 + sumcheckGkrStack ≤ gkrStepStack := by
   unfold gkrStepStack; simp only [maxOf, List.foldr]; omega
 
 /-- `bitLength` of at most `3`: at most `2`. -/
-theorem bitLength_small {n : Nat} (h : n ≤ 3) : LeanVM.Protocol.Verifier.bitLength n ≤ 2 := by
-  unfold LeanVM.Protocol.Verifier.bitLength
+theorem bitLength_small {n : Nat} (h : n ≤ 3) : LeanVM.bitLength n ≤ 2 := by
+  unfold LeanVM.bitLength
   split
   · omega
   · have : Nat.log2 n < 2 := (Nat.log2_lt (by omega)).mpr (by omega)
     omega
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem pre_stack (h : GkrStepPre a s0 g0 m0) : StackOk m0 gkrStepStack := h.1
 theorem pre_rc (h : GkrStepPre a s0 g0 m0) : RcAt m0 gkrStepStack := h.2.1
@@ -98,7 +98,7 @@ theorem pre_gs (h : GkrStepPre a s0 g0 m0) : GkrStateWAt m0.dmem (reg m0 .rcx) g
   h.2.2.2.2.2.2.2.2.1
 
 theorem pre_got (h : GkrStepPre a s0 g0 m0) :
-    GotAt m0 gkrStepStack [(reg m0 .rdi, tstateBytes), (a.words, 8 * a.len),
+    GotAt m0 gkrStepStack [(reg m0 .rdi, tstateBytes), (a.addr, a.size),
       (reg m0 .rcx, gkrStateBytes), (rcAddr, 192)] ["memcpy"] :=
   h.2.2.2.2.2.2.2.2.2
 
@@ -331,7 +331,7 @@ end
 /-! ## Blocks -/
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 omit [Labels] in
 theorem keeps_reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64}
@@ -481,7 +481,7 @@ variable [Labels]
 
 /-- **After `poly_eval`** (`b5`, `k + NativeRustcVmX64.Vm.GkrStep.b5Offset`): the combiner `c`, the claim it gives (RAX, RDX), the
 `TState` after the challenge, `last` at `44`, `c₀` at `104`, `c₁` in RBP. -/
-structure AtPE (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (d : MachineData) :
+structure AtPE (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (d : MachineData) :
     Prop where
   fr : FR m0 40 d
   rbx : reg d .rbx = reg m0 .rsi
@@ -498,7 +498,7 @@ structure AtPE (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (
 
 /-- **At the children** (`b9`, `k + NativeRustcVmX64.Vm.GkrStep.b9Offset`): the sumcheck's challenges `xs` at `352`, its claim `cl`
 (the `Option<EW>` at `112`), `2^step` in R12, `|xs|` in R13. -/
-structure AtCh (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (c cl : EW)
+structure AtCh (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (c cl : EW)
     (xs : Array EW) (s2 : TState) (d : MachineData) : Prop where
   fr : FR m0 40 d
   rbx : reg d .rbx = reg m0 .rsi
@@ -519,7 +519,7 @@ structure AtCh (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (
 
 /-- **At the products** (`b15`, `k + NativeRustcVmX64.Vm.GkrStep.b15Offset`): the children `h0`, `h1`, `h2` at `112`, `176`, `240`,
 the claim's limbs at `88`, `80`. -/
-structure AtPr (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (c cl : EW)
+structure AtPr (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (c cl : EW)
     (xs h0 h1 h2 : Array EW) (s3 : TState) (d : MachineData) : Prop where
   fr : FR m0 40 d
   rbx : reg d .rbx = reg m0 .rsi
@@ -546,7 +546,7 @@ structure AtPr (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (
   run : run0 s0 g0 m0 = gkrFinish (reg m0 .rsi).toNat c cl xs h0 h1 h2 s3
 
 /-- **After the check** (`b21`, `k + NativeRustcVmX64.Vm.GkrStep.b21Offset`): the coordinates to sample. -/
-structure AtTl (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtTl (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs h0 h1 h2 : Array EW) (s3 : TState) (d : MachineData) : Prop where
   fr : FR m0 40 d
   rbx : reg d .rbx = reg m0 .rsi
@@ -575,10 +575,10 @@ end
 /-! ## The exits -/
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- What `gkr_step` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ GkrStepPost a s0 g0 m0 st.data
 

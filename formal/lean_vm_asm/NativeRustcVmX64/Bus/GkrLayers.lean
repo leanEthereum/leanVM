@@ -34,7 +34,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **At `NativeRustcVmX64.Vm.GkrLayers.label_4`**, `n` levels left: the frame, the `TState` (R15) and the `GkrStateW`
 (R14) where the walk is, BL = `1`. -/
-structure Mid [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
+structure Mid [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
     (d : MachineData) : Prop where
   fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d
   r12 : (reg d .r12).toNat = n
@@ -112,20 +112,20 @@ theorem reg_val [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {va
   hm.regs _ _ h
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem pre_gk (h : GkrLayersPre a s0 g0 m0) :
     OutOk m0 (reg m0 .rdi) a (reg m0 .rdx) gkrStateBytes gkrLayersStack := h.2.2.2.2.2.1
 
 theorem pre_got (h : GkrLayersPre a s0 g0 m0) :
-    GotAt m0 gkrLayersStack [(reg m0 .rdi, tstateBytes), (a.words, 8 * a.len),
+    GotAt m0 gkrLayersStack [(reg m0 .rdi, tstateBytes), (a.addr, a.size),
       (reg m0 .rdx, gkrStateBytes), (rcAddr, 192)] ["memcpy"] := h.2.2.2.2.2.2.2
 
 theorem got_pass (h : GkrLayersPre a s0 g0 m0) {d : MachineData} {F : Nat}
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem
       (fun q => NativeRustcVm.InRange (stackBelow m0 gkrLayersStack) gkrLayersStack q ∨ outs m0 q))
     (hsp : rspOf d = stackBelow m0 F) (hn : F + gkrStepStack ≤ gkrLayersStack) :
-    GotAt d gkrStepStack [(reg m0 .rdi, tstateBytes), (a.words, 8 * a.len),
+    GotAt d gkrStepStack [(reg m0 .rdi, tstateBytes), (a.addr, a.size),
       (reg m0 .rdx, gkrStateBytes), (rcAddr, 192)] ["memcpy"] := by
   refine got_callee (pre_got h) ?_ hsp h.1.1 hn (fun l hl => ((pre_got h).1 l hl).2.2.2)
   refine got_keep (pre_got h) h.1
@@ -209,10 +209,10 @@ theorem Mid.block (h : GkrLayersPre a s0 g0 m0) {n : Nat} {d d' : MachineData} {
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- What `gkr_layers` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ GkrLayersPost a s0 g0 m0 st.data
 
@@ -352,7 +352,7 @@ theorem step_call (h : GkrLayersPre a s0 g0 m0)
     exact cont m2 fr2 hal hok hcs
 
 /-- The walk's state after a step: `n'` levels left of the state the step reached. -/
-def After (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n' : Nat)
+def After (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n' : Nat)
     (d : MachineData) : Prop :=
   ∃ g s, (gkrLayers (reg m0 .rsi).toNat g0).run s0 = (gkrLayers n' g).run s ∧
     TStateAt d.dmem (reg m0 .rdi) a s ∧ GkrStateWAt d.dmem (reg m0 .rdx) g ∧

@@ -19,13 +19,13 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 public section
 
 /-- `Mid k` and `μ` in R9. -/
-structure MidMu [Labels] (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW)
+structure MidMu [Labels] (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW)
     (claim : EW) (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW)
     (rs : Array FoldRoundW) (d : MachineData) : Prop where
   mid : Mid a s0 levels b claim m0 rate k s w rs d
   r9 : (reg d .r9).toNat = logN m0 - w.alphas.size
 
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **`μ` and the last level's test.** -/
@@ -76,7 +76,7 @@ theorem mu_step (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) {
     show _ - (BitVec.ofNat 64 w.alphas.size).toNat = _
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine ⟨⟨⟨hloop, by rw [hd]; exact hm.ts, by rw [hd]; exact hm.wa, hk, hm.alphas, hm.glued,
-    hm.roots, hm.fin, hm.nxt⟩, hmu⟩, ?_⟩
+    hm.roots, hm.openOk, hm.fin, hm.nxt⟩, hmu⟩, ?_⟩
   -- the test
   have h13 : env.regs .r13 = BitVec.ofNat 64 k - 1#64 := hl.r13
   have h48 : env.load 0 48 8 = 1#64 - BitVec.ofNat 64 levels.length := by

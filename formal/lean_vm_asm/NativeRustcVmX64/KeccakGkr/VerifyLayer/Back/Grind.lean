@@ -8,8 +8,8 @@ public import NativeRustcVmX64.Code.Vm.TStateGrind.Names
 /-!
 # `verify_layer` on x86-64: the first grind and `s`
 
-From `AfterA` (`b44`, code index `370`): `bit_length(45)` (`b44`), `grind(t, 3)` (`b45`), its
-`None` to the exit (`b46`), `squeeze` (`b47`): at `b48` (`383`) with `s` in RAX, RDX (`C1`):
+From `AfterA` (`b44`): `bit_length(45)` (`b44`), `grind(t, 3)` (`b45`), its `None` to the exit
+(`b46`), `squeeze` (`b47`): at `b48` with `s` in RAX, RDX (`C1`):
 `grindSq`. Tools: a `squeeze` from the frame's `16` (`sqPre`, `sqPost`).
 -/
 
@@ -18,22 +18,23 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVmX64.Sumcheck (Ctx At testAl_eq)
-open NativeRustcVm.Transcript (tstateBytes spongeBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes spongeBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- **After `s`** (`b48`, code index `383`): `s` in RAX, RDX, the state `s2`. -/
-structure C1 (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW) (ch : EW)
+/-- **After `s`** (`b48`): `s` in RAX, RDX, the state `s2`, the `TState` in R13, the point in RBX. -/
+structure C1 (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW) (ch : EW)
     (s2 : TState) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   ts : TStateAt d.dmem (tA m0) a s2
   prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
   psize : p.size = 47
-  fw : FWs m0 d.dmem (backWords m0)
+  fw : FWs m0 d.dmem (backWords m0 c)
   rax : reg d .rax = ch.c0.toBitVec
   rdx : reg d .rdx = ch.c1.toBitVec
-  r14 : reg d .r14 = tA m0
+  r13 : reg d .r13 = tA m0
+  rbx : reg d .rbx = cA m0 + 288#64
 
 end
 
@@ -49,8 +50,8 @@ theorem FrSame.prod {d d' : DataMem} (h : FrSame m0 d d' 24 2000) {p : Array EW}
     (by rw [Array.length_toList, hs])
 
 /-- The back's words kept with the frame's bytes from `24`. -/
-theorem FrSame.bw {d d' : DataMem} (h : FrSame m0 d d' 24 2000)
-    (hw : FWs m0 d (backWords m0)) : FWs m0 d' (backWords m0) :=
+theorem FrSame.bw {d d' : DataMem} {c : KeccakClaimW} (h : FrSame m0 d d' 24 2000)
+    (hw : FWs m0 d (backWords m0 c)) : FWs m0 d' (backWords m0 c) :=
   hw.keepIn h fun q hq ↦ by have := backWords_in q hq; omega
 
 theorem okAl_test {d : MachineData} {b : Bool} (h : OkAl d b) :
@@ -71,7 +72,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- `squeeze`'s precondition from the frame's `16`, the `TState` `si` at RDI. -/
 theorem sqPre (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
@@ -85,23 +86,22 @@ theorem sqPre (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   have hfp := hts.footprint
   unfold SqueezePre
   rw [hrdi]
-  have h1 : (tA m0).toNat + 760 ≤ (stackBelow d squeezeStack).toNat ∨
+  have h1 : (tA m0).toNat + 688 ≤ (stackBelow d squeezeStack).toNat ∨
       (stackBelow d squeezeStack).toNat + (squeezeStack + 8) ≤ (tA m0).toNat := htok.1
-  have h2 : (tA m0).toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
-  have hnw : (tA m0).toNat + 760 ≤ 2 ^ 64 := hfp.1.2
+  have h2 : (tA m0).toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
+  have hnw : (tA m0).toNat + 688 ≤ 2 ^ 64 := hfp.1.2
   refine ⟨cx.stackOk hat hle, cx.rcAt hat hle,
-    ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_, ?_, ?_⟩,
+    ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_, ?_, ?_⟩,
     hts.sponge, ?_⟩
   · show (tA m0).toNat + 328 ≤ 2 ^ 64; omega
   · show (tA m0).toNat + 328 ≤ _ ∨ _ ≤ (tA m0).toNat; omega
   · show (tA m0).toNat + 328 ≤ _ ∨ _ ≤ (tA m0).toNat; omega
   · apply hb.got hpre hWo (by decide) (by decide)
-    simp only [NativeRustcVm.Transcript.DecArea.region]
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
     · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, by
-        change (tA m0).toNat + 328 ≤ (tA m0).toNat + 760
+        change (tA m0).toNat + 328 ≤ (tA m0).toNat + 688
         omega⟩
     · exact ⟨_, by simp, le_rfl, le_rfl⟩
 
@@ -143,7 +143,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
   {p : Array EW} {s1 : TState}
 
 /-- **The first grind and `s`**, from `b44` to `b48`. -/
@@ -199,19 +199,20 @@ theorem grindSq (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hrdi4 : reg st3.data .rdi = tA m0 := by
     rw [show reg st3.data .rdi = _ from hm4.regs .rdi _ rfl]
     simp only [Sym.eval]
-    rw [fload8 (bw40 (hfr2.bw (hfr1.bw h.fw)))]
+    rw [fload8 (bw72 (hfr2.bw (hfr1.bw h.fw)))]
   have hgb : grindBits st3.data = 3 := by
     unfold grindBits
     rw [show reg st3.data .rsi = _ from hm4.regs .rsi _ rfl]
     simp only [Sym.eval, SBool.eval, e3]
     exact grind3 _ h6
-  have hrbx4 : reg st3.data .rbx = 0#64 := hm4.regs .rbx _ rfl
+  have hrbx4 : reg st3.data .r12 = 0#64 := hm4.regs .r12 _ rfl
+  have hpt4 : reg st3.data .rbx = cA m0 + 288#64 :=
+    (hm4.regs .rbx _ rfl).trans ((hcs2 .rbx rfl).trans (hrbx1.trans h.rbx))
   have hat4 := hb4.at_ hpre hWo (by decide)
   have hgot4 : GotAt st3.data grindStack
-      [(reg st3.data .rdi, tstateBytes), (a.words, 8 * a.len), (rcAddr, 192)] ["memcpy"] := by
+      [(reg st3.data .rdi, tstateBytes), (a.addr, a.size), (rcAddr, 192)] ["memcpy"] := by
     rw [hrdi4]
     apply hb4.got hpre hWo (by decide) (by decide)
-    simp only [NativeRustcVm.Transcript.DecArea.region]
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl <;> exact ⟨_, by simp, le_rfl, le_rfl⟩
@@ -227,9 +228,10 @@ theorem grindSq (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hb5 : Body m0 (wFront m0) 24 st5.data :=
     Body.callX hpre hWo hb4 hsv hrsp5 (by decide) hso' fun q hq ↦ .inl (.inl hq)
   have hfr5 := frSame_ts hpre hb4 (by decide) hso'
-  have hrbx5 : reg st5.data .rbx = 0#64 := (hsv.1 .rbx rfl).trans hrbx4
+  have hrbx5 : reg st5.data .r12 = 0#64 := (hsv.1 .r12 rfl).trans hrbx4
+  have hpt5 : reg st5.data .rbx = cA m0 + 288#64 := (hsv.1 .rbx rfl).trans hpt4
   obtain ⟨d5, pc5⟩ := st5
-  simp only at hpc5 hb5 hfr5 hrbx5 hok hnext hsv
+  simp only at hpc5 hb5 hfr5 hrbx5 hpt5 hok hnext hsv
   subst hpc5
   -- `b46`: `None` exits.
   have hwf6 := wf0 hS hb5 (vars := fun _ ↦ 0) (ret := 0)
@@ -242,18 +244,17 @@ theorem grindSq (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   rw [show (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (envB m0 d5 [] (fun _ ↦ 0) 0) = !((grind 3).run s1).isSome from okAl_test hok] at hpc7
   have hd7 : st7.data.dmem = d5.dmem := hm7.dmem_eq hwf6 rfl
-  have hrbx7 : reg st7.data .rbx = 0#64 := (hm7.regs .rbx _ rfl).trans hrbx5
-  have hk7 : ∀ r ∈ [Reg64.r14], reg st7.data r = reg d5 r :=
-    keepR_regs hm7 (by decide +kernel) fun _ ↦ rfl
+  have hrbx7 : reg st7.data .r12 = 0#64 := (hm7.regs .r12 _ rfl).trans hrbx5
+  have hpt7 : reg st7.data .rbx = cA m0 + 288#64 := (hm7.regs .rbx _ rfl).trans hpt5
   obtain ⟨d7, pc7⟩ := st7
-  simp only at hpc7 hb7 hd7 hrbx7 hk7
+  simp only at hpc7 hb7 hd7 hrbx7 hpt7
   cases hr : (grind 3).run s1 with
   | none =>
     rw [hr] at hpc7
     simp only [Option.isSome_none, Bool.not_false, ↓reduceIte] at hpc7
     subst hpc7
     have hnone : runL s c m0 = none := by rw [hrun, hr]; rfl
-    rw [lbl hp b87_in_code rfl]
+    rw [lbl hp b88_in_code rfl]
     exact exit50 hp hpre hWo hb7 (by rw [hrbx7, hnone]; rfl)
       (fun c' s' he ↦ by rw [hnone] at he; cases he)
   | some q =>
@@ -268,7 +269,7 @@ theorem grindSq (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     have hm8 : Match (envB m0 d7 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b47Offset + b47.length)).toBitVec)
         (fr 24) d7 :=
       match_ofMachine ⟨rfl, trivial⟩ ⟨hb7.rsp, trivial⟩ trivial trivial trivial
-    have hfw7 : FWs m0 d7.dmem (backWords m0) := by rw [hd7]; exact hfr5.bw hfw4
+    have hfw7 : FWs m0 d7.dmem (backWords m0 c) := by rw [hd7]; exact hfr5.bw hfw4
     refine Body.blk (o' := 16) g hb7 hwf8 (blk hp b47_in_code (by simp [b47])) e47
       (fun _ _ ↦ rfl) hm8 (by decide +kernel) (hex0 (by decide +kernel))
       fun st9 hm9 hpc9 hb9 _ ↦ ?_
@@ -278,11 +279,12 @@ theorem grindSq (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     have hrdi9 : reg st9.data .rdi = tA m0 := by
       rw [show reg st9.data .rdi = _ from hm9.regs .rdi _ rfl]
       simp only [Sym.eval]
-      rw [fload8 (bw40 hfw7)]
-    have hr14 : reg st9.data .r14 = tA m0 := by
-      rw [show reg st9.data .r14 = _ from hm9.regs .r14 _ rfl]
+      rw [fload8 (bw72 hfw7)]
+    have hr14 : reg st9.data .r13 = tA m0 := by
+      rw [show reg st9.data .r13 = _ from hm9.regs .r13 _ rfl]
       simp only [Sym.eval]
-      rw [fload8 (bw40 hfw7)]
+      rw [fload8 (bw72 hfw7)]
+    have hpt9 : reg st9.data .rbx = cA m0 + 288#64 := (hm9.regs .rbx _ rfl).trans hpt7
     refine call_then hpc9 (hsq q.2.sponge) (sqPre hpre hWo hb9 hts9 hrdi9)
       fun st10 hpc10 hrsp10 hq10 ↦ ?_
     obtain ⟨hb10, hfr10, h0, h1, hts10, hcs10⟩ := sqPost hpre hb9 hts9 hrdi9 hq10 hrsp10
@@ -294,7 +296,8 @@ theorem grindSq (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       have hfrB : FrSame m0 d.dmem d7.dmem 24 2000 := by rw [hd7]; exact hfrA.trans hfr5
       exact ((hfrB.trans hfr9).trans hfr10).prod h.psize h.prod
     refine cont (sqS q.2).1 (sqS q.2).2 d10 ⟨hb10, hts10, hprod, h.psize,
-      (hfr9.trans hfr10).bw hfw7, h0, h1, (hcs10 .r14 rfl).trans hr14⟩ ?_
+      (hfr9.trans hfr10).bw hfw7, h0, h1, (hcs10 .r13 rfl).trans hr14,
+      (hcs10 .rbx rfl).trans hpt9⟩ ?_
     rw [hrun, hr]
     rfl
 

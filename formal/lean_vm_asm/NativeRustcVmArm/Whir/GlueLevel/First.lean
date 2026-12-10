@@ -25,7 +25,7 @@ open NativeRustcVm.Transcript (off off_off Agree)
 
 /-- The new claim. -/
 abbrev claim2 (s : WhirStateW) (m0 : MachineData) : EW :=
-  s.claim + lamOf m0 * oodOf m0 + lamOf m0 * lamOf m0 * batOf m0
+  s.claim + lamOf m0 * oodOf m0 + (lamOf m0).square * batOf m0
 
 /-- The out-of-domain glued claim. -/
 abbrev g1Of (s : WhirStateW) (m0 : MachineData) : GluedClaimW :=
@@ -36,7 +36,7 @@ structure AtB5 (s : WhirStateW) (m0 m : MachineData) : Prop where
   fr : FR m0 m
   x0 : m.regs.X0 = 1
   x19 : m.regs.getXReg .X19 = m0.regs.X0
-  l2 : (⟨m.regs.getXReg .X23, m.regs.getXReg .X24⟩ : EW) = lamOf m0 * lamOf m0
+  l2 : (⟨m.regs.getXReg .X23, m.regs.getXReg .X24⟩ : EW) = (lamOf m0).square
   x27 : m.regs.getXReg .X27 = s.alphas.size.toUInt64
   x28 : m.regs.getXReg .X28 = UInt64.ofBitVec (off (pOf m0) 512)
   base : Base s (pOf m0) m.dmem

@@ -27,20 +27,18 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus NativeRustcVm.Lay
 public section
 
 /-- **The state at `b9`.** -/
-structure AtGrind (a : DecArea) (s0 : TState) (L : LayoutW) (m0 : MachineData) (d : MachineData) :
+structure AtGrind (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData) (d : MachineData) :
     Prop where
   fr : St m0 104 d
-  w112 : NativeRustcVm.WordAt d.dmem (loc m0 112) (UInt64.ofBitVec (reg m0 .r8))
+  w112 : NativeRustcVm.WordAt d.dmem (loc m0 112) (UInt64.ofBitVec (reg m0 .rdx))
   push : BusLayoutWAt d.dmem (loc m0 2808) (pushL L)
   pull : BusLayoutWAt d.dmem (loc m0 3696) (pullL L)
   count : BusLayoutWAt d.dmem (loc m0 4584) (countL L)
-  w128 : NativeRustcVm.WordAt d.dmem (loc m0 128) (UInt64.ofBitVec (reg m0 .rdx))
-  w136 : NativeRustcVm.WordAt d.dmem (loc m0 136) (UInt64.ofBitVec (reg m0 .rcx))
-  xbx : reg d .rbx = reg m0 .rdi
-  x12 : reg d .r12 = (pushL L).depth.toUInt64.toBitVec
+  x15 : reg d .r15 = reg m0 .rdi
+  xbx : reg d .rbx = (pushL L).depth.toUInt64.toBitVec
   x13 : reg d .r13 = L.logBytecode.toUInt64.toBitVec
   x14 : reg d .r14 = reg m0 .rsi
-  x15 : reg d .r15 = reg m0 .r9
+  x12 : reg d .r12 = reg m0 .rcx
   xbp : reg d .rbp = L.logMemory.toUInt64.toBitVec
   ts : TStateAt d.dmem (reg m0 .rdi) a s0
 
@@ -85,10 +83,10 @@ theorem or_eq0 (c : EW) :
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 /-- The locals the GKR walk's head keeps. -/
-abbrev gIv : List (Nat × Nat) := [(112, 120), (128, 144), (176, 192), (368, 624), (2808, 5472)]
+abbrev gIv : List (Nat × Nat) := [(112, 120), (168, 184), (368, 624), (2808, 5472)]
 
 /-- A state of the point buffer's zeroing loop. -/
 theorem match_l1 {d : MachineData} (fr : St m0 104 d) {i : Nat}
@@ -166,9 +164,9 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
   -- `b9`: the push side's depth below `64`.
   have hc9 : SBool.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0) 0)
-      (.not (.cmp .ult .W64 (.reg .r12) (.lit 64))) = !decide ((pushL L).depth < 64) := by
-    show (!CmpOp.apply .ult .W64 (reg d .r12) (BitVec.ofNat 64 64)) = _
-    rw [A.x12]
+      (.not (.cmp .ult .W64 (.reg .rbx) (.lit 64))) = !decide ((pushL L).depth < 64) := by
+    show (!CmpOp.apply .ult .W64 (reg d .rbx) (BitVec.ofNat 64 64)) = _
+    rw [A.xbx]
     simp only [CmpOp.apply, low_W64, ult_toNat, ndep, BitVec.toNat_ofNat, Nat.reducePow,
       Nat.reduceMod]
   refine test_spec hp h (j := NativeRustcVmX64.Vm.VerifyBusBalance.b9Offset) (n := b9.length) (infix_of b9_in_code (by simp [b9]) hp) rfl exit_b9
@@ -181,8 +179,8 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hdep : (pushL L).depth < 64 := by simpa using hc
   simp only [hdep, ↓reduceIte, busGrindingBits_eq] at hrun
   have g1 : ∀ r ∈ clRegs, reg d1 r = reg d r := fun r hr' ↦ hk1 r (clRegs_cs r hr').2.2
-  have x12 : reg d1 .r12 = (pushL L).depth.toUInt64.toBitVec := (g1 .r12 (by simp)).trans A.x12
-  have hd12 : (reg d1 .r12).toNat < 64 := by rw [x12, ndep]; exact hdep
+  have x12 : reg d1 .rbx = (pushL L).depth.toUInt64.toBitVec := (g1 .rbx (by simp)).trans A.xbx
+  have hd12 : (reg d1 .rbx).toNat < 64 := by rw [x12, ndep]; exact hdep
   -- the frame's ranges apart from the kept intervals
   have notX : ∀ {o n : Nat}, o + n ≤ 5520 → ∀ {ivs : List (Nat × Nat)},
       ivs.all (fun p ↦ decide (p.2 ≤ 5472)) = true →
@@ -206,7 +204,7 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have fr2 : St m0 96 st2.data := St.blk fr1 hS hwf2 hm2 hmid2 fun q hq ↦ wr0 hS hw2 (by omega) hq
   have hs2 := blk_same hS hwf2 hm2 hw2 (by omega)
   have hsp2 : rspOf st2.data = loc m0 96 := fr2.frame.sp
-  have kA2 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 d1.dmem st2.data.dmem :=
+  have kA2 : KeepIv [(112, 120), (2808, 5472)] m0 d1.dmem st2.data.dmem :=
     keepIv_block' hwf2 hm2 (writesIn_of_mid hmid2) (by decide) (by decide +kernel)
   have ts2 := ts_keep h (hm2.kept hwf2) hs2 (fun q hq ↦ .inl (frame_stack hS hq))
     (show TStateAt d1.dmem (reg m0 .rdi) a s0 by rw [hd1]; exact A.ts)
@@ -226,7 +224,7 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     fun m3 fr3 hq3 hs3 hcs3 ↦ ?_
   have x3ax : (reg m3 .rax).toNat = (pushL L).depth := by
     rw [hq3.1, x2di, bitLength_mask]
-  have kA3 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 st2.data.dmem m3.dmem :=
+  have kA3 : KeepIv [(112, 120), (2808, 5472)] m0 st2.data.dmem m3.dmem :=
     keepIv_call hS hsp2 (by omega) hle2 hs3 (by decide) (by decide) fun _ _ h' ↦ h'
   have ts3 := ts_keep h hq3.2.2.2 hs3 (fun q hq ↦ hq.elim
     (fun h' ↦ .inl (callee_stack hS hsp2 (by omega) hle2 h')) False.elim) ts2
@@ -242,13 +240,13 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have fr4 : St m0 96 st4.data := St.blk fr3 hS hwf4 hm4 hmid4 fun q hq ↦ wr0 hS hw4 (by omega) hq
   have hs4 := blk_same hS hwf4 hm4 hw4 (by omega)
   have hsp4 : rspOf st4.data = loc m0 96 := fr4.frame.sp
-  have kA4 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 m3.dmem st4.data.dmem :=
+  have kA4 : KeepIv [(112, 120), (2808, 5472)] m0 m3.dmem st4.data.dmem :=
     keepIv_block' hwf4 hm4 (writesIn_of_mid hmid4) (by decide) (by decide +kernel)
   have ts4 := ts_keep h (hm4.kept hwf4) hs4 (fun q hq ↦ .inl (frame_stack hS hq)) ts3
   have r4 : ∀ r ∈ clRegs, reg st4.data r = reg d r := fun r hr' ↦
     (hk4.reg hm4 (clRegs_cs r hr').2.1).trans (r3 r hr')
   have x4di : reg st4.data .rdi = reg m0 .rdi :=
-    (hm4.regs .rdi _ hrdi4).trans ((r3 .rbx (by simp)).trans A.xbx)
+    (hm4.regs .rdi _ hrdi4).trans ((r3 .r15 (by simp)).trans A.x15)
   have g4 : grindBits st4.data = (pushL L).depth - 3 := by
     unfold grindBits
     rw [show reg st4.data .rsi = _ from hm4.regs .rsi _ hrsi4]
@@ -272,7 +270,7 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨hal5, hnx5, -, hsv5⟩ := hq5
   rw [g4] at hal5 hnx5
   rw [x4di] at hnx5
-  have kA5 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 st4.data.dmem m5.dmem :=
+  have kA5 : KeepIv [(112, 120), (2808, 5472)] m0 st4.data.dmem m5.dmem :=
     keepIv_call hS hsp4 (by omega) hle4 hs5 (by decide) (by decide) (notT (by decide))
   have r5 : ∀ r ∈ clRegs, reg m5 r = reg d r := fun r hr' ↦
     (hcs5 r (clRegs_cs r hr').1).trans (r4 r hr')
@@ -305,14 +303,14 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have fr7 : St m0 96 st7.data := St.blk fr6 hS hwf7 hm7 hmid7 fun q hq ↦ wr0 hS hw7 (by omega) hq
   have hs7 := blk_same hS hwf7 hm7 hw7 (by omega)
   have hsp7 : rspOf st7.data = loc m0 96 := fr7.frame.sp
-  have kA7 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 d6.dmem st7.data.dmem :=
+  have kA7 : KeepIv [(112, 120), (2808, 5472)] m0 d6.dmem st7.data.dmem :=
     keepIv_block' hwf7 hm7 (writesIn_of_mid hmid7) (by decide) (by decide +kernel)
   have ts7 := ts_keep h (hm7.kept hwf7) hs7 (fun q hq ↦ .inl (frame_stack hS hq))
     (show TStateAt d6.dmem (reg m0 .rdi) a s1 by rw [hd6]; exact ts5)
   have r7 : ∀ r ∈ clRegs, reg st7.data r = reg d r := fun r hr' ↦
     (hk7.reg hm7 (clRegs_cs r hr').2.1).trans (r6 r hr')
   have x7di : reg st7.data .rdi = reg m0 .rdi :=
-    (hm7.regs .rdi _ hrdi7).trans ((r6 .rbx (by simp)).trans A.xbx)
+    (hm7.regs .rdi _ hrdi7).trans ((r6 .r15 (by simp)).trans A.x15)
   have x7si : reg st7.data .rsi = loc m0 368 := (hm7.regs .rsi _ hrsi7).trans (eval_ptr0 368)
   have x7dx : (reg st7.data .rdx).toNat = 16 := by
     rw [show reg st7.data .rdx = _ from hm7.regs .rdx _ hrdx7]; rfl
@@ -351,7 +349,7 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     Option.bind_some] at hrun
   have hwsz : w.size = 16 := NativeRustcVm.Transcript.pushes_size
     (show (pushes sampleChallenge 16).run s1 = some (w, s2) from hr2)
-  have kA8 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 st7.data.dmem m8.dmem :=
+  have kA8 : KeepIv [(112, 120), (2808, 5472)] m0 st7.data.dmem m8.dmem :=
     keepIv_call hS hsp7 (by omega) hle7 hs8 (by decide) (by decide) fun j hj hq ↦
       hq.elim (notX (by omega) (by decide) (by decide) j hj) (notT (by decide) j hj)
   have r8 : ∀ r ∈ clRegs, reg m8 r = reg d r := fun r hr' ↦
@@ -366,7 +364,7 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have fr9 : St m0 96 st9.data := St.blk fr8 hS hwf9 hm9 hmid9 fun q hq ↦ wr0 hS hw9 (by omega) hq
   have hs9 := blk_same hS hwf9 hm9 hw9 (by omega)
   have hsp9 : rspOf st9.data = loc m0 96 := fr9.frame.sp
-  have kA9 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 m8.dmem st9.data.dmem :=
+  have kA9 : KeepIv [(112, 120), (2808, 5472)] m0 m8.dmem st9.data.dmem :=
     keepIv_block hwf9 hm9 (writesIn_of_mid hmid9) (W0.reg0 hw9) (by decide) (by decide)
   have kW9 : KeepIv [(368, 624)] m0 m8.dmem st9.data.dmem :=
     keepIv_block hwf9 hm9 (writesIn_of_mid hmid9) (W0.reg0 hw9) (by decide) (by decide)
@@ -374,21 +372,21 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have r9 : ∀ r ∈ clRegs, reg st9.data r = reg d r := fun r hr' ↦
     (hk9.reg hm9 (clRegs_cs r hr').2.1).trans (r8 r hr')
   have x9di : reg st9.data .rdi = reg m0 .rdi :=
-    (hm9.regs .rdi _ hrdi9).trans ((r8 .rbx (by simp)).trans A.xbx)
+    (hm9.regs .rdi _ hrdi9).trans ((r8 .r15 (by simp)).trans A.x15)
   have hle9 : 5520 - 96 + squeezeStack ≤ NN := le_sq
   have htok9 := cal_tok h fr9 (by omega) hle9
   have hfp := ts9.footprint
   have hpre9 : SqueezePre s2.sponge st9.data := by
     unfold SqueezePre
     rw [x9di]
-    have h1 : (reg m0 .rdi).toNat + 760 ≤ (stackBelow st9.data squeezeStack).toNat ∨
+    have h1 : (reg m0 .rdi).toNat + 688 ≤ (stackBelow st9.data squeezeStack).toNat ∨
         (stackBelow st9.data squeezeStack).toNat + (squeezeStack + 8) ≤ (reg m0 .rdi).toNat :=
       htok9.1
-    have h2 : (reg m0 .rdi).toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (reg m0 .rdi).toNat :=
+    have h2 : (reg m0 .rdi).toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (reg m0 .rdi).toNat :=
       htok9.2.2
-    have hnw : (reg m0 .rdi).toNat + 760 ≤ 2 ^ 64 := hfp.1.2
+    have hnw : (reg m0 .rdi).toNat + 688 ≤ 2 ^ 64 := hfp.1.2
     refine ⟨cal_stack h fr9 (by omega) hle9, cal_rc h fr9 (by omega) hle9,
-      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_, ?_, ?_⟩,
+      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_, ?_, ?_⟩,
       ts9.sponge, ?_⟩
     · show (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64; omega
     · show (reg m0 .rdi).toNat + 328 ≤ _ ∨ _ ≤ (reg m0 .rdi).toNat; omega
@@ -419,18 +417,18 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rintro (h' | h')
     · exact hq (.inr h')
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := spongeBytes) hfp.1.2
-        (by show 0 + 328 ≤ 760; omega) (by rwa [off_zero])
+        (by show 0 + 328 ≤ 688; omega) (by rwa [off_zero])
       exact hq (.inl ⟨j, hj, hw.2, hq'⟩)
   have notS : ∀ {ivs : List (Nat × Nat)}, ivs.all (fun p ↦ decide (p.2 ≤ 5472)) = true →
       ∀ j, InIv ivs j → ¬ NativeRustcVm.InRange (reg m0 .rdi) spongeBytes (loc m0 j) :=
     fun hlt j hj hq ↦ notT hlt j hj (hR _ hq)
-  have kA10 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 st9.data.dmem m10.dmem :=
+  have kA10 : KeepIv [(112, 120), (2808, 5472)] m0 st9.data.dmem m10.dmem :=
     keepIv_call hS hsp9 (by omega) hle9 hs10 (by decide) (by decide) (notS (by decide))
   have kW10 : KeepIv [(368, 624)] m0 st9.data.dmem m10.dmem :=
     keepIv_call hS hsp9 (by omega) hle9 hs10 (by decide) (by decide) (notS (by decide))
   have r10 : ∀ r ∈ clRegs, reg m10 r = reg d r := fun r hr' ↦
     (hcs10 r (clRegs_cs r hr').1).trans (r9 r hr')
-  -- `b15`: `β` at `176`, `184`.
+  -- `b15`: `β` at `168`, `176`.
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b14Offset + b14.length = k + NativeRustcVmX64.Vm.VerifyBusBalance.b15Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b14_next]]
   have hwf11 := wf0 h fr10.frame.kept (vars := fun _ ↦ 0) (ret := 0)
   refine exec_then (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf11 nofun
@@ -439,7 +437,7 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have fr11 : St m0 104 st11.data :=
     St.blk fr10 hS hwf11 hm11 hmid11 fun q hq ↦ wr0 hS hw11 (by omega) hq
   have hs11 := blk_same hS hwf11 hm11 hw11 (by omega)
-  have kA11 : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 m10.dmem st11.data.dmem :=
+  have kA11 : KeepIv [(112, 120), (2808, 5472)] m0 m10.dmem st11.data.dmem :=
     keepIv_block hwf11 hm11 (writesIn_of_mid hmid11) (W0.reg0 hw11) (by decide) (by decide)
   have kW11 : KeepIv [(368, 624)] m0 m10.dmem st11.data.dmem :=
     keepIv_block hwf11 hm11 (writesIn_of_mid hmid11) (W0.reg0 hw11) (by decide) (by decide)
@@ -451,12 +449,12 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       NativeRustcVm.WordAt st11.data.dmem (loc m0 o) (UInt64.ofBitVec (v.eval
         (frameEnv m0 m10 5520 [] (fun _ ↦ 0) 0))) :=
     fun ho hw ↦ wordAt_write hm11 (r := 0) (b := fb m0) (sz := 5520 + 8) rfl (by omega) hw
-  have w176 : NativeRustcVm.WordAt st11.data.dmem (loc m0 176) s2.sponge.squeeze.1.c1 := by
-    have := wW11 (o := 176) (by omega) (wr11.find (List.Mem.head _))
+  have w168 : NativeRustcVm.WordAt st11.data.dmem (loc m0 168) s2.sponge.squeeze.1.c1 := by
+    have := wW11 (o := 168) (by omega) (wr11.find (List.Mem.head _))
     rwa [show (Sym.reg .rdx).eval (frameEnv m0 m10 5520 [] (fun _ ↦ 0) 0) = _ from hdx10,
       UInt64.ofBitVec_toBitVec] at this
-  have w184 : NativeRustcVm.WordAt st11.data.dmem (loc m0 184) s2.sponge.squeeze.1.c0 := by
-    have := wW11 (o := 184) (by omega) (wr11.find (List.Mem.tail _ (List.Mem.head _)))
+  have w176 : NativeRustcVm.WordAt st11.data.dmem (loc m0 176) s2.sponge.squeeze.1.c0 := by
+    have := wW11 (o := 176) (by omega) (wr11.find (List.Mem.tail _ (List.Mem.head _)))
     rwa [show (Sym.reg .rax).eval (frameEnv m0 m10 5520 [] (fun _ ↦ 0) 0) = _ from hax10,
       UInt64.ofBitVec_toBitVec] at this
   have kG11 : KeepIv gIv m0 st11.data.dmem st11.data.dmem := KeepIv.rfl' rfl
@@ -530,11 +528,11 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hk15.reg hm15 (clRegs_cs r hr').2.1).trans (r14 r hr')
   have x15di : reg st15.data .rdi = loc m0 672 := (hm15.regs .rdi _ hrdi15).trans (eval_ptr0 672)
   have x15si : reg st15.data .rsi = reg m0 .rdi :=
-    (hm15.regs .rsi _ hrsi15).trans ((r14 .rbx (by simp)).trans A.xbx)
+    (hm15.regs .rsi _ hrsi15).trans ((r14 .r15 (by simp)).trans A.x15)
   have x15dx : (reg st15.data .rdx).toNat = (pushL L).depth := by
     rw [show reg st15.data .rdx = _ from hm15.regs .rdx _ hrdx15]
-    show (reg m14 .r12).toNat = _
-    rw [r14 .r12 (by simp), A.x12, ndep]
+    show (reg m14 .rbx).toNat = _
+    rw [r14 .rbx (by simp), A.xbx, ndep]
   have x15cx : reg st15.data .rcx = loc m0 1744 := (hm15.regs .rcx _ hrcx15).trans (eval_ptr0 1744)
   have hgb : gkrStateBytes = 1064 := rfl
   have hle15 : 5520 - 96 + verifyGkrStack ≤ NN := le_gkr
@@ -643,14 +641,14 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b20Offset + b20.length = k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b20_next]] at hpc18
   refine at_pc hpc18 (hsc' w pt tv s2.sponge.squeeze.1 s4 st18.data ?_)
   -- The state at `b21`.
-  have kAp : KeepIv [(112, 120), (128, 144), (2808, 5472)] m0 d.dmem st11.data.dmem :=
+  have kAp : KeepIv [(112, 120), (2808, 5472)] m0 d.dmem st11.data.dmem :=
     (KeepIv.rfl' hd1).trans (kA2.trans (kA3.trans (kA4.trans (kA5.trans ((KeepIv.rfl' hd6).trans
       (kA7.trans (kA8.trans (kA9.trans (kA10.trans kA11)))))))))
   have kGp : KeepIv gIv m0 st11.data.dmem st18.data.dmem :=
     kG12.trans (kG13.trans (kG14.trans (kG15.trans (kG16.trans ((KeepIv.rfl' hd17).trans
       (KeepIv.rfl' hd18))))))
   have kWp : KeepIv [(368, 624)] m0 m8.dmem st11.data.dmem := kW9.trans (kW10.trans kW11)
-  have sA : ∀ {lo hi o n : Nat}, (lo, hi) ∈ [(112, 120), (128, 144), (2808, 5472)] →
+  have sA : ∀ {lo hi o n : Nat}, (lo, hi) ∈ [(112, 120), (2808, 5472)] →
       (lo, hi) ∈ gIv → lo ≤ o → o + n ≤ hi → Same d.dmem st18.data.dmem (loc m0 o) n :=
     fun h1 h2 h3 h4 ↦ (kAp.sameIn h1 h3 h4).trans (kGp.sameIn h2 h3 h4)
   have hb : busLayoutBytes = 888 := busLayoutBytes_eq
@@ -685,16 +683,12 @@ theorem grind_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         ((kWp.sameIn (lo := 368) (hi := 624) (o := 368) (n := 256) (by simp) (by omega)
           (by omega)).trans (kGp.sameIn (lo := 368) (hi := 624) (by simp) (by omega) (by omega)))
         (by rw [Array.length_toList, hwsz]), hwsz, hgs.values, hgs.values_size, w1792, hpt, hpsz,
-      NativeRustcVm.Layout.WordAt.of_same w184 (kGp.sameIn (lo := 176) (hi := 192) (by simp)
+      NativeRustcVm.Layout.WordAt.of_same w176 (kGp.sameIn (lo := 168) (hi := 184) (by simp)
         (by omega) (by omega)) le_rfl,
-      NativeRustcVm.Layout.WordAt.of_same w176 (kGp.sameIn (lo := 176) (hi := 192) (by simp)
-        (by omega) (by omega)) le_rfl,
-      NativeRustcVm.Layout.WordAt.of_same A.w128 (sA (lo := 128) (hi := 144) (by simp) (by simp)
-        (by omega) (by omega)) le_rfl,
-      NativeRustcVm.Layout.WordAt.of_same A.w136 (sA (lo := 128) (hi := 144) (by simp) (by simp)
+      NativeRustcVm.Layout.WordAt.of_same w168 (kGp.sameIn (lo := 168) (hi := 184) (by simp)
         (by omega) (by omega)) le_rfl⟩,
-    (rf .rbx (by simp)).trans A.xbx, (rf .r13 (by simp)).trans A.x13,
-    (rf .r14 (by simp)).trans A.x14, (rf .r15 (by simp)).trans A.x15,
+    (rf .r15 (by simp)).trans A.x15, (rf .r13 (by simp)).trans A.x13,
+    (rf .r14 (by simp)).trans A.x14, (rf .r12 (by simp)).trans A.x12,
     (rf .rbp (by simp)).trans A.xbp, by rw [hd18, hd17]; exact ts16⟩
 
 end

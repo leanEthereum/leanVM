@@ -9,14 +9,14 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
 
 @[expose] def Vd (V : Vs) (v : EW) : Vs := { V with d0 := v.c0.toBitVec, d1 := v.c1.toBitVec }
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 theorem dotStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
@@ -27,13 +27,13 @@ theorem dotStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
     (hs : NativeRustcVm.EWsAt st.data.dmem (off (keccakOutArg m0) 584) sl.toList)
     (hw64 : ws.size = 64) (hs64 : sl.size = 64) {R : MachineState → Prop}
     (cont : ∀ st', At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b63Offset wrAll t62 (vv m0 (Vd V (dot ws sl))) st' →
-      Chg m0 st.data.dmem st'.data.dmem [(0, 88), (3296, 48)] [] →
+      Chg m0 st.data.dmem st'.data.dmem [(0, 112), (3328, 48)] [] →
       Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have c := ctx_of hpre
   have h := lay_of hpre
   refine stepC (T' := t62) (vals' := vv m0 (Vd V (dot ws sl))) hp c h hat
-    b62_in_code (by simp [b62]) run_b62 hat.2.mt (by decide) (oc := 48) (by decide) rfl
+    b62_in_code (by simp [b62]) run_b62 hat.2.mt (by decide) (oc := 64) (by decide) rfl
     (dotCall hdot ws sl) (Sk := dotStack) (by rw [vk_eq]; decide)
     (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := []) (Oc := [])
     (fun mc m' hmc hq ↦ chgQ (changes_zero hq.2.1) (fun _ h ↦ .inl h) hq.2.2)
@@ -46,7 +46,7 @@ theorem dotStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
       exact ewRet_hi hq.1)
     rfl rfl rfl (fun _ _ _ _ _ h ↦ by cases h) rfl
     fun st' hpc' hB' _ hc' hk' ↦ ?_
-  · have ca : CallAt m0 wrAll 48 mc := ⟨hrsp, by decide, hk, hso⟩
+  · have ca : CallAt m0 wrAll 64 mc := ⟨hrsp, by decide, hk, hso⟩
     have rdi : reg mc .rdi = off (reg m0 .r9) 140288 := (hmc.regs .rdi _ rfl).trans (add64 _ _)
     have rdx : reg mc .rdx = off (keccakOutArg m0) 584 := (hmc.regs .rdx _ rfl).trans (add64 _ _)
     have rsi : reg mc .rsi = 64#64 := hmc.regs .rsi _ rfl

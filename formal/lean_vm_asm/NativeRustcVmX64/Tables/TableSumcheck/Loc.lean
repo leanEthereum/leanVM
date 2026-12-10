@@ -56,7 +56,7 @@ theorem locs_get' {m0 : MachineData} {L : List (Nat × Nat)} {r : Nat} {p : Nat 
   rw [List.getElem?_map, h]
   rfl
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **The environment is well formed**: its regions in the frame, apart. -/

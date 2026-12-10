@@ -16,7 +16,8 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVm.Layout (Same)
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 
 @[expose] public section
@@ -26,13 +27,13 @@ def packW (m0 : MachineData) : UInt64 := UInt64.ofNat (m0.regs.X1.toNat - 4)
 
 /-- The frame's words `b0` and `b2` store: the step, the instance weights' entries, the scratch,
 the layer's weights, the claim's instance weights, the local kernel's second entry, the pack's
-bits, the `TState`, the claim. -/
+bits, the `TState`, the claim, the `Scaled`. -/
 def projWords (m0 : MachineData) : List (Nat × UInt64) :=
   [(128, m0.regs.X2), (144, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 24)), (120, m0.regs.X4),
-    (88, UInt64.ofBitVec (sA m0 + BitVec.ofNat 64 51200)),
-    (80, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 16)),
+    (80, UInt64.ofBitVec (sA m0 + BitVec.ofNat 64 51200)),
+    (72, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 16)),
     (96, UInt64.ofBitVec (sA m0 + BitVec.ofNat 64 107528)), (112, packW m0), (104, m0.regs.X0),
-    (136, m0.regs.X3)]
+    (136, m0.regs.X3), (88, m0.regs.X5)]
 
 end
 
@@ -41,7 +42,7 @@ public section
 theorem projWords_le (m0 : MachineData) : ∀ p ∈ projWords m0, p.1 + 8 ≤ 152 := by
   intro p hp
   simp only [projWords, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 theorem and_pow_eq_zero (n c : Nat) : n &&& 2 ^ c = 0 ↔ n.testBit c = false := by
   constructor
@@ -75,39 +76,42 @@ theorem tst_eq (w : UInt64) {c : Nat} (hc : c < 64) (x : BitVec 64) (hx : x.toNa
   · have : ¬(w.toNat &&& 2 ^ c = 0) := fun h ↦ by rw [(and_pow_eq_zero _ _).mp h] at hb; cases hb
     simp [this]
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- The claim keeps its bytes in the front. -/
 theorem claim_same (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) :
     Same m0.dmem m.dmem (cA m0) 768 := by
   have g := geo_of h
   have := g.hN; have := Geo.sp_lt m0; have := g.hc; have := g.hcs; have := g.htc
-  have := g.hcsc; have := g.ht; have := g.hs
+  have := g.hcsc; have := g.ht; have := g.hs; have := g.hd; have := g.hcd
   have hb3 : (base m0 3648).toNat = m0.regs.SP.toNat - 3648 := base_toNat (by omega)
   refine NativeRustcVm.Layout.Same.of_sameOutside hb.same fun j hj hq ↦ ?_
   have hj' : (cA m0).toNat + j < 2 ^ 64 := by omega
-  rcases hq with hq | hq | hq
+  rcases hq with hq | hq | hq | hq
   · rw [stack_eq] at hq
     exact notIn (by rw [hb3]; omega) hj' (by rw [hb3]; omega) hq
   · exact notIn (by simp only [tstateBytes]; omega) hj' (by simp only [tstateBytes]; omega) hq
   · exact notIn (by rw [g.sa (by omega)]; omega) hj' (by rw [g.sa (by omega)]; omega) hq
+  · exact notIn (by omega) hj' (by omega) hq
 
 /-- The claim's bit weights keep their bytes in the front. -/
 theorem weights_same (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) :
     Same m0.dmem m.dmem (sA m0 + BitVec.ofNat 64 25600) 25600 := by
   have g := geo_of h
   have := g.hN; have := Geo.sp_lt m0; have := g.hs; have := g.hss; have := g.htsc; have := g.ht
+  have := g.hd; have := g.hsd
   have hb3 : (base m0 3648).toNat = m0.regs.SP.toNat - 3648 := base_toNat (by omega)
   have e := g.sa (o := 25600) (by omega)
   refine NativeRustcVm.Layout.Same.of_sameOutside hb.same fun j hj hq ↦ ?_
   have hj' : (sA m0 + BitVec.ofNat 64 25600).toNat + j < 2 ^ 64 := by rw [e]; omega
-  rcases hq with hq | hq | hq
+  rcases hq with hq | hq | hq | hq
   · rw [stack_eq] at hq
     exact notIn (by rw [hb3]; omega) hj' (by rw [hb3, e]; omega) hq
   · exact notIn (by simp only [tstateBytes]; omega) hj' (by simp only [tstateBytes]; rw [e]; omega)
       hq
   · exact notIn (by rw [g.sa (by omega)]; omega) hj'
       (by rw [g.sa (o := 107520) (by omega)]; rw [e]; omega) hq
+  · exact notIn (by omega) hj' (by rw [e]; omega) hq
 
 /-- **The claim** in the front. -/
 theorem claimAt_fb (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) :

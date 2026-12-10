@@ -25,7 +25,7 @@ open NativeRustcVm (wordOf ewsOf)
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- **A local of the frame** as an output of a callee entered at the frame's offset `c`. -/
 theorem local_out (h : TablePhasePre a s L bus m0) {c : Nat} (hc : c ≤ 160) {d : MachineData}
@@ -57,7 +57,7 @@ theorem local_keep (h : TablePhasePre a s L bus m0) {c : Nat} (hc : c ≤ 160) {
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
   {k : Nat}
 
 /-- **`ξ`'s powers, the target**, from `b4`, then `tail6`. -/

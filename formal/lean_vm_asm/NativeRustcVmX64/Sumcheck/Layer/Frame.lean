@@ -38,11 +38,11 @@ abbrev slG (m0 : MachineData) : BitVec 64 := stackArg m0 0
 abbrev cntG (_m0 : MachineData) : Nat := 3
 
 /-- The precondition, the slots' count `n` named. -/
-def LPre [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData) : Prop :=
+def LPre [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData) : Prop :=
   SumcheckLayerPre a s pt m0 ∧ (stackArg m0 1).toNat = n
 
 /-- The postcondition. -/
-abbrev LPost [Labels] (a : DecArea) (s : TState) (pt : Array EW) (_n : Nat) (m0 m : MachineData) :
+abbrev LPost [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (_n : Nat) (m0 m : MachineData) :
     Prop :=
   SumcheckLayerPost a s pt m0 m
 
@@ -54,7 +54,7 @@ abbrev FrG [Labels] (m0 : MachineData) (n o : Nat) (m : MachineData) : Prop :=
   SF m0 (tG m0) (slG m0) n sumcheckLayerStack 192 slots o m
 
 /-- The model's run after `i` rounds. -/
-abbrev RoundsG (a : DecArea) (s : TState) (pt : Array EW) (m0 : MachineData) (d : Mem 64)
+abbrev RoundsG (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (m0 : MachineData) (d : Mem 64)
     (i : Nat) (c : EW) : Prop :=
   Rounds d (tG m0) a (slG m0) (claimArg m0) (cntG m0) (fun j ↦ pt[j]?) s i c
 
@@ -65,7 +65,7 @@ structure Words (m0 : MachineData) (d : Mem 64) : Prop where
   sz : NativeRustcVm.WordAt d (off (fG m0) 32) (UInt64.ofBitVec (reg m0 .r9))
 
 /-- **The loop's invariant** at `.L2`, `i < n` rounds done. -/
-structure Inv [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+structure Inv [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (i : Nat) (m : MachineData) : Prop where
   fr : FrG m0 n 8 m
   lt : i < n
@@ -78,7 +78,7 @@ structure Inv [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 
   run : RoundsG a s pt m0 m.dmem i (claimR m)
 
 /-- At `.L8`: every round done. -/
-structure Done [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (m : MachineData) : Prop where
   fr : FrG m0 n 8 m
   out : NativeRustcVm.WordAt m.dmem (off (fG m0) 16) (UInt64.ofBitVec (outG m0))
@@ -128,7 +128,7 @@ theorem frame_arg (m0 : MachineData) (j : Nat) :
     from rfl, this, BitVec.ofNat_add, BitVec.add_assoc]
 
 section
-variable [Labels] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
 
 theorem geo (h : LPre a s pt n m0) :
     Geo a s m0 (tG m0) (outG m0) (slG m0) (cntG m0) n sumcheckLayerStack 192 slots 144 :=
@@ -220,7 +220,7 @@ theorem match_outS {m : MachineData} (hf : FrG m0 n 8 m)
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
 
 /-- **The exits' common end**: after `b13`, the registers restored, the postcondition. -/
 theorem exit_post (hpre : LPre a s pt n m0) {m : MachineData} (hf : FrG m0 n 8 m)

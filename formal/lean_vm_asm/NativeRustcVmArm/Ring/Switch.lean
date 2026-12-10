@@ -22,7 +22,7 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.RingSwitch
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState}
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 /-- What changed since the entry: the `RingW`, the `TState`, the stack. -/
 theorem post_same [Labels] {m : MachineData} (hfr : SFr m0 m) :
@@ -44,7 +44,7 @@ theorem ringSwitch_spec (hp : Placed code k)
       (SampleChallengesPost a s))
     (hrc : Spec (Labels.label NativeRustcVmArm.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost)
     (hrt : Spec (Labels.label NativeRustcVmArm.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
-    (a : DecArea) (s : TState) (point : Array EW) :
+    (a : NativeRustcVm.Region) (s : TState) (point : Array EW) :
     Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s point) := by
   intro m0 h
   rw [show Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.RingSwitch.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.RingSwitch.entryOffset) NativeRustcVmArm.Vm.RingSwitch.entry_at]

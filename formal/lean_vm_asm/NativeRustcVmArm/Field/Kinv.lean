@@ -56,7 +56,7 @@ theorem sq_bv : ∀ (n : Nat) (v : UInt64),
     NativeRustcVm.Field.sq v.toBitVec n = (ksqIter n v).toBitVec
   | 0, _ => rfl
   | n + 1, v => by
-    rw [NativeRustcVm.Field.sq, NativeRustcVm.Field.ksquare, NativeRustcVm.Field.kmul_toBitVec,
+    rw [NativeRustcVm.Field.sq, NativeRustcVm.Field.ksquare_eq_kmul, NativeRustcVm.Field.kmul_toBitVec,
       sq_bv n]
     show (Nat.repeat (fun v ↦ kmul v v) n (kmul v v)).toBitVec = _
     rw [repeat_comm]

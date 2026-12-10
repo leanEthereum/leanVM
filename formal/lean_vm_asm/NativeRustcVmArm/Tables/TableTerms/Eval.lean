@@ -42,7 +42,7 @@ theorem mem_of_all {L : List (Nat × BitVec 64)} {os : List Nat}
   simpa using this
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **Form `j` of table `i`** at the entry. -/
@@ -64,7 +64,7 @@ theorem form_at (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **A call of `evaluate`** on form `j` of table `i` (`b6`, `b7`, `b8`): the block saves

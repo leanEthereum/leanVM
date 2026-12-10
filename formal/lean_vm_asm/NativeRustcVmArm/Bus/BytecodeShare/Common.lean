@@ -96,7 +96,7 @@ theorem bytecodeShare_run (w bl : Array EW) (s : TState) :
           simp [hc, StateT.pure, reject]
 
 /-- The precondition's parts. -/
-theorem pre_parts [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+theorem pre_parts [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
     (h : BytecodeSharePre a s0 m0) :
     StackOk m0 bytecodeShareStack ∧ RcAt m0 bytecodeShareStack ∧
       TStateAt m0.dmem m0.regs.X1.toBitVec a s0 ∧
@@ -150,10 +150,10 @@ theorem wf_frame3 {m0 m : MachineData} {F N : Nat} (hS : StackOk m0 N) (hF : F �
   · simp only [List.mem_singleton, forall_eq]
     exact h12
 
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- What `bytecode_share` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ BytecodeSharePost a s0 m0 st.data
 
 /-- The model's result. -/

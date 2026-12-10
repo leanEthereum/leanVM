@@ -31,7 +31,7 @@ def basisOf (s : TState) (layout : LayoutW) (target : EW) (point coefficients : 
   ⟨scalesOf s layout cs, stackClaims layout target point coefficients cs z value⟩
 
 /-- **At the call of `whir_levels`.** -/
-structure AtCall [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtCall [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   ok : Ok m0 st 0
@@ -57,7 +57,7 @@ theorem regions_baOf {layout : LayoutW} {cs : Array ColumnClaimW} {m0 : MachineD
     (baOf layout cs m0).regions = ⟨off (scA m0) 8, 16 * cntOf layout cs⟩ :: vsoInputs m0 := rfl
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -96,7 +96,7 @@ theorem Parts.win_stack_cover {lo n : Nat} (hlo : lo + n ≤ 520) :
     (stackBelow m0 verifyStackedOpeningStack).toNat ≤ (win m0 lo).toNat ∧
       (win m0 lo).toNat + n ≤
         (stackBelow m0 verifyStackedOpeningStack).toNat + (verifyStackedOpeningStack + 8) := by
-  have hr : 11936 ≤ (rspOf m0).toNat := h.rsp.1
+  have hr : 12464 ≤ (rspOf m0).toNat := h.rsp.1
   rw [h.sb, h.win_toNat (lo := lo) (by omega), stack_eq]
   omega
 
@@ -151,8 +151,8 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
       (∀ r ∈ (baOf layout cs m0).regions, NativeRustcVm.Apart r.addr r.size o n) →
       BasisIn st (win m0 104) (baOf layout cs m0) whirLevelsStack o n := fun o n ho hr ↦
     ⟨hok.win_in h (lo := 104) (n := 56) (by omega) (by omega) hN, ho, fun r hr' ↦ ⟨(hregs r hr').1, hr r hr'⟩⟩
-  refine ⟨?_, ?_, ?_, ?_, ⟨(reg m0 .rdx).toNat, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, h.openOk, ⟨(reg m0 .rdx).toNat, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_⟩
   · rw [hc.rdi]
     exact ⟨hok.stackOk h hN, hok.rcAt h hN, hok.rodataAt h hN,
       ⟨apart_callee htok.1 hsp h.wt.1.1 hN, apart_callee htok.2.1 hsp h.wt.1.1 hN, htok.2.2⟩,
@@ -161,7 +161,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     rw [hrsp8]
     exact mapped_off (hok.frame_ok h).1 (by omega)
   · rw [hc.rdi]; exact hc.out.ts
-  · show s.roots.size + ls.length ≤ 8
+  · show s.roots.size + ls.length ≤ 6 + 1
     have := h.roots; omega
   · rw [hc.rsi, u64n hlog]; exact hc.lad
   · rw [hc.r9]
@@ -211,7 +211,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at har
     rcases har with (rfl | rfl | rfl | rfl | rfl) | har
     · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+    · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
     · exact ⟨(pA m0, whirBytes), by simp, le_rfl, le_rfl⟩
     · have hbytes : 320 + levelBytes * ls.length ≤ 520 :=
         (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hlen) 320).trans (by decide)

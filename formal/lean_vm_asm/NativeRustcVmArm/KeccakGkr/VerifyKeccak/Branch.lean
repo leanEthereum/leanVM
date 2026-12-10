@@ -50,7 +50,7 @@ theorem condW0 {b : Bool} (hx : (env.regs .X0) = (okWord b).toBitVec) :
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
 /-- **A branch to the failure exit**, taken when `b` is false. -/

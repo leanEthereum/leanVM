@@ -81,7 +81,7 @@ def ws (v : Vals) (x : Array EW) (j : Nat) : Array EW :=
 def cA (ba : BasisAddrs) (i : Nat) : BitVec 64 := off ba.claims (8 + 608 * i)
 
 /-- The placement entry of column `c`. -/
-def pA (ba : BasisAddrs) (c : Nat) : BitVec 64 := off ba.layout (120 + 24 * c)
+def pA (ba : BasisAddrs) (c : Nat) : BitVec 64 := off ba.layout (128 + 24 * c)
 
 /-- Scale `j`'s address. -/
 def sA (ba : BasisAddrs) (j : Nat) : BitVec 64 := off ba.scales (16 * j)

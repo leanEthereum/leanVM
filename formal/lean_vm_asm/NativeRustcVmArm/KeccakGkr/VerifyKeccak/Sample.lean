@@ -9,7 +9,7 @@ public import NativeRustcVmArm.KeccakGkr.VerifyKeccak.Fin
 # `verify_keccak`: the grind's branch, the challenges, the committed outputs' value
 
 `b2`: on the grind's `None`, the epilogue with X0 `0`; `b3`, `b4`: the segment challenge into the
-frame at 96, the five lane challenges at 112; `b5`: `read_scalar` into the frame's `Option<EW>` at
+frame at 112, the five lane challenges at 128; `b5`: `read_scalar` into the frame's `Option<EW>` at
 960; `b6`: on `None`, the failure exit.
 -/
 
@@ -20,21 +20,21 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.VerifyKeccak
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
 /-- The block's writes are in the frame below the slots: as numbers. -/
 theorem block_same (hn : Nums a inst m0) {m st : MachineData} {S : SState}
     (hm : Match (envM m0 m) S st) (hwf : (envM m0 m).WF)
-    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3264)) = true) :
+    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3280)) = true) :
     SameOutside m.dmem st.dmem (fun q ↦
-      m0.regs.SP.toNat - 3360 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + 3264) :=
+      m0.regs.SP.toNat - 3376 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + 3280) :=
   written_nat hn hm hwf hw
 
 /-- The `TState` and the claims past a block writing the frame. -/
 theorem out_block (hn : Nums a inst m0) {m st : MachineData} {S : SState} {s' : TState}
     (hm : Match (envM m0 m) S st) (hwf : (envM m0 m).WF)
-    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3264)) = true)
+    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3280)) = true)
     (hts : TStateAt m.dmem (tA m0) a s')
     (hcl : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) cs) :
     TStateAt st.dmem (tA m0) a s' ∧ NativeRustcVm.Layout.ClaimsWAt st.dmem (clA m0) cs := by
@@ -86,16 +86,16 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.VerifyKeccak
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
 /-- What a transcript call with an output in the frame keeps: memory but the output, the `TState`
 and the stack below the frame. -/
 @[expose] def TKeep (m0 : MachineData) (o n : Nat) (d d' : Mem 64) : Prop :=
   SameOutside d d' (fun q ↦
-    (m0.regs.SP.toNat - 3360 + o ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + o + n) ∨
-      ((tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 760) ∨
-      (m0.regs.SP.toNat - 7008 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360))
+    (m0.regs.SP.toNat - 3376 + o ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + o + n) ∨
+      ((tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 688) ∨
+      (m0.regs.SP.toNat - 7024 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376))
 
 /-- **`sample_challenges(t, frame + o, n)`**, after a block writing only the output. -/
 theorem scStep (h : P0 a s cs inst output m0) (hn : Nums a inst m0)
@@ -112,8 +112,8 @@ theorem scStep (h : P0 a s cs inst output m0) (hn : Nums a inst m0)
       [(o, o + 16 * n)].any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true)
     (hrk : regsL.all (fun r ↦ (midS.reg r).isSome && S'.reg r == midS.reg r) = true)
     (hck : csL.all (fun r ↦ (midS.reg r).isSome && S'.reg r == midS.reg r) = true)
-    (hx0 : S'.reg .X0 = some (.reg .X20)) (hx1 : S'.reg .X1 = some (.ptr 0 (o : Int)))
-    (hx2 : S'.reg .X2 = some (.lit n)) (ho : 96 ≤ o) (hon : o + 16 * n ≤ 3264) (hn64 : n < 2 ^ 64)
+    (hx0 : S'.reg .X0 = some (.reg .X19)) (hx1 : S'.reg .X1 = some (.ptr 0 (o : Int)))
+    (hx2 : S'.reg .X2 = some (.lit n)) (ho : 112 ≤ o) (hon : o + 16 * n ≤ 3280) (hn64 : n < 2 ^ 64)
     (cont : ∀ m2 xs s2, (sampleChallenges n).run s1 = some (xs, s2) → Mid m0 m2 →
       TStateAt m2.dmem (tA m0) a s2 → NativeRustcVm.Layout.ClaimsWAt m2.dmem (clA m0) cs →
       NativeRustcVm.EWsAt m2.dmem (loc m0 o) xs.toList → TKeep m0 o (16 * n) m.dmem m2.dmem →
@@ -130,7 +130,7 @@ theorem scStep (h : P0 a s cs inst output m0) (hn : Nums a inst m0)
   all_goals
     have hb := written_in hn hm1 hwf hw
     have e0 : st.regs.X0 = m0.regs.X0 :=
-      (reg_of hm1 (r := .X0) (v := .reg .X20) hx0 rfl).trans hmid.regs.x20
+      (reg_of hm1 (r := .X0) (v := .reg .X19) hx0 rfl).trans hmid.regs.x19
     have e1 : st.regs.X1.toBitVec = loc m0 o := reg_loc hm1 hx1
     have e2 : st.regs.X2.toNat = n := by
       rw [← UInt64.toNat_toBitVec, show st.regs.X2 = st.regs.getXReg .X2 from rfl,
@@ -189,8 +189,8 @@ theorem rsStep (h : P0 a s cs inst output m0) (hn : Nums a inst m0)
     (hcl : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) cs')
     (hsp : S'.sp = .ptr 0 0) (hmem : S'.mem = [])
     (hrk : regsL.all (fun r ↦ (midS.reg r).isSome && S'.reg r == midS.reg r) = true)
-    (hx0 : S'.reg .X0 = some (.ptr 0 (o : Int))) (hx1 : S'.reg .X1 = some (.reg .X20))
-    (ho : 96 ≤ o) (hon : o + 24 ≤ 3264)
+    (hx0 : S'.reg .X0 = some (.ptr 0 (o : Int))) (hx1 : S'.reg .X1 = some (.reg .X19))
+    (ho : 112 ≤ o) (hon : o + 24 ≤ 3280)
     (cont : ∀ st m2 : MachineData, Match (envM m0 m) S' st →
       OptEWAt m2.dmem (loc m0 o) ((readScalar.run s1).map (·.1)) →
       NextAt m2.dmem (tA m0) a (readScalar.run s1) → Mid m0 m2 →
@@ -207,7 +207,7 @@ theorem rsStep (h : P0 a s cs inst output m0) (hn : Nums a inst m0)
   all_goals
     have hd : st.dmem = m.dmem := hm1.dmem_eq hwf hmem
     have e1 : st.regs.X1 = m0.regs.X0 :=
-      (reg_of hm1 (r := .X1) (v := .reg .X20) hx1 rfl).trans hmid.regs.x20
+      (reg_of hm1 (r := .X1) (v := .reg .X19) hx1 rfl).trans hmid.regs.x19
     have e0 : st.regs.X0.toBitVec = loc m0 o := reg_loc hm1 hx0
   · refine ⟨stackOk_of hn hfr1 (by decide), rcAt_of h hn hfr1 (by decide), ?_, ?_, ?_⟩
     · show TStateAt _ st.regs.X1.toBitVec a s1

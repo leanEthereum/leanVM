@@ -26,14 +26,14 @@ open NativeVm.Math.Layout (tailP readAnnouncedSizes_run lmA rowsA rateA rowsA_si
 public section
 
 /-- After the scalars, the run is `tailP`'s. -/
-theorem run_tail (bc : Array UInt64) {s s1 : TState} {xs : Array EW}
+theorem run_tail (bc : Nat) {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) :
     (readAnnouncedSizes bc).run s = (tailP bc xs).map (·, s1) := by
   rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]
   rfl
 
 /-- `tailP` with the high limbs zero: the rate's check, `build_layout`, the stack's check. -/
-theorem tailP_of (bc : Array UInt64) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0) = true) :
+theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0) = true) :
     tailP bc xs = if 1 ≤ rateA xs ∧ rateA xs ≤ 4 then
       (buildLayout bc (lmA xs) (rowsA xs)).bind fun L ↦
         if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then some (L, rateA xs) else none
@@ -60,7 +60,7 @@ theorem all_c1 {xs : Array EW} (h : ∀ i (hi : i < xs.size), xs[i].c1 = 0) :
   Array.all_eq_true.mpr fun i hi ↦ by simp [h i hi]
 
 /-- A nonzero high limb: `None`. -/
-theorem run_none_c1 {bc : Array UInt64} {s s1 : TState} {xs : Array EW}
+theorem run_none_c1 {bc : Nat} {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) {i : Nat} (hi : i < xs.size)
     (h : xs[i].c1 ≠ 0) : (readAnnouncedSizes bc).run s = none := by
   rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]

@@ -15,7 +15,7 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -24,7 +24,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 abbrev stepN (m0 : MachineData) : Nat := (reg m0 .rdx).toNat
 
 /-- **The first segment's loop head**, `2 i` bits summed. -/
-structure IA [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure IA [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (i : Nat) (d : MachineData) : Prop where
   k0 : K0 m0 a c p s1 (spillsI m0 c) d
   rcx : reg d .rcx = BitVec.ofNat 64 (2 * i)
@@ -32,33 +32,35 @@ structure IA [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : A
   r9 : reg d .r9 = (rcW (11 - stepN m0)).toBitVec
   acc : ewArg (reg d .rdx) (reg d .rax) = xs (bitSel c.weights (rcW (11 - stepN m0))) (2 * i)
   seg : ewArg (reg d .rdi) (reg d .rsi) = (segK m0 c).getD 0 0
-  r15 : reg d .r15 = sA m0
+  r12 : reg d .r12 = sA m0
   r8 : reg d .r8 = rcAddr
+  r13 : reg d .r13 = cA m0 + 288#64
   lt : i < 32
 
 /-- After the term `2 i`, in RBX, R11. -/
-structure IB [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure IB [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (i : Nat) (d : MachineData) : Prop where
   base : IA m0 a c p s1 i d
   t : ewArg (reg d .rbx) (reg d .r11) = bitSel c.weights (rcW (11 - stepN m0)) (2 * i)
 
 /-- **The first segment done**, at `NativeRustcVmX64.Vm.VerifyLayer.label_23`. -/
-structure IX [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure IX [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   k0 : K0 m0 a c p s1 (spillsI m0 c) d
   acc : ewArg (reg d .rdx) (reg d .rax) = bitsOf c.weights (rcW (11 - stepN m0))
   seg : ewArg (reg d .rdi) (reg d .rsi) = (segK m0 c).getD 0 0
-  r15 : reg d .r15 = sA m0
+  r12 : reg d .r12 = sA m0
   r8 : reg d .r8 = rcAddr
+  r13 : reg d .r13 = cA m0 + 288#64
 
 /-- The registers the loop keeps. -/
-def iaRegs : List Reg64 := [.rcx, .r10, .r9, .rdx, .rax, .rdi, .rsi, .r15, .r8, .r12, .r13]
+def iaRegs : List Reg64 := [.rcx, .r10, .r9, .rdx, .rax, .rdi, .rsi, .r12, .r8, .r14, .rbp, .r13]
 
 end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
   {p : Array EW} {s1 : TState} {i : Nat}
 
 theorem IA.keep {d d' : MachineData} (h : IA m0 a c p s1 i d)
@@ -68,8 +70,8 @@ theorem IA.keep {d d' : MachineData} (h : IA m0 a c p s1 i d)
     by rw [hr .r9 (by simp [iaRegs])]; exact h.r9,
     by rw [hr .rdx (by simp [iaRegs]), hr .rax (by simp [iaRegs])]; exact h.acc,
     by rw [hr .rdi (by simp [iaRegs]), hr .rsi (by simp [iaRegs])]; exact h.seg,
-    by rw [hr .r15 (by simp [iaRegs])]; exact h.r15, by rw [hr .r8 (by simp [iaRegs])]; exact h.r8,
-    h.lt⟩
+    by rw [hr .r12 (by simp [iaRegs])]; exact h.r12, by rw [hr .r8 (by simp [iaRegs])]; exact h.r8,
+    by rw [hr .r13 (by simp [iaRegs])]; exact h.r13, h.lt⟩
 
 /-- `b30`, then `b28` or `b31`: the term `2 i`. -/
 theorem iaStep (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : MachineData}
@@ -170,7 +172,7 @@ theorem iaStep2 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machi
     (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
   have hk1 := hk.blk hpre (spillsI_in c) hwf hm1 hb1 (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl)
-  have hkr : ∀ r ∈ [Reg64.r9, .rdi, .rsi, .r15, .r8], reg st.data r = reg d r :=
+  have hkr : ∀ r ∈ [Reg64.r9, .rdi, .rsi, .r12, .r8, .r13], reg st.data r = reg d r :=
     keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl
   have e : ∀ r, (envB m0 d [(sA m0 + BitVec.ofNat 64 (25600 + 32 * i), 32)] (fun _ ↦ 0) 0).regs r =
       reg d r := fun _ ↦ rfl
@@ -216,17 +218,18 @@ theorem iaStep2 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machi
   · simp only [he, decide_true, ↓reduceIte] at hpc1
     rw [lbl hp b32_in_code rfl] at hpc1
     subst hpc1
-    refine hout d1 ⟨hk1, ?_, ?_, ?_, ?_⟩
+    refine hout d1 ⟨hk1, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hacc, he, bits_xs]
     · rw [hkr .rdi (by simp), hkr .rsi (by simp)]; exact hia.seg
-    · rw [hkr .r15 (by simp)]; exact hia.r15
+    · rw [hkr .r12 (by simp)]; exact hia.r12
     · rw [hkr .r8 (by simp)]; exact hia.r8
+    · rw [hkr .r13 (by simp)]; exact hia.r13
   · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     subst hpc1
     exact hnext d1 ⟨hk1, hrcx, hr10, by rw [hkr .r9 (by simp)]; exact hia.r9, hacc,
       by rw [hkr .rdi (by simp), hkr .rsi (by simp)]; exact hia.seg,
-      by rw [hkr .r15 (by simp)]; exact hia.r15, by rw [hkr .r8 (by simp)]; exact hia.r8,
-      by omega⟩
+      by rw [hkr .r12 (by simp)]; exact hia.r12, by rw [hkr .r8 (by simp)]; exact hia.r8,
+      by rw [hkr .r13 (by simp)]; exact hia.r13, by omega⟩
 
 /-- **The first segment's loop.** -/
 theorem iotaLoop1 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : MachineData}

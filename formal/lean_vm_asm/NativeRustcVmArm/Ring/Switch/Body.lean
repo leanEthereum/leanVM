@@ -24,7 +24,7 @@ def gOf (xs : Array EW) : Array EW := xs.extract 8 xs.size
 
 /-- **After the coefficients**: `g`'s copy at frame byte `256`, the coefficients at the
 `RingW`'s byte `16`. -/
-structure G3 (a : DecArea) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop
+structure G3 (a : NativeRustcVm.Region) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop
     extends G2 a s2 xs m0 m where
   gc : NativeRustcVm.ewsOf m.dmem (fb m0 + BitVec.ofNat 64 256) 8 = xs.toList.drop 8
   coef : NativeRustcVm.EWsAt m.dmem (oA m0 + 16#64) (ringCoefficients (fOf xs) (gOf xs)).toList
@@ -42,7 +42,7 @@ end
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState}
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 theorem arrF {d : Mem 64} {b : BitVec 64} {xs : Array EW}
     (hch : NativeRustcVm.EWsAt d b xs.toList) (hsz : xs.size = 16) :

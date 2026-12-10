@@ -1,124 +1,201 @@
 module
 
 public import NativeRustcVmX64.Top.VerifyExecution.Basic
-public import NativeRustcVmX64.Code.Vm.VerifyExecution.Names
 
 /-!
 # `verify_execution`: the blocks between the calls (x86-64)
 
-The blocks' places and labels; between the calls the blocks run from `bodyS` (`At.env`). Bytes of
-the working area outside a call's changes stay the same (`Geo.same`). The failure path at
-`NativeRustcVmX64.Vm.VerifyExecution.label_10` (`fail`: `0`, the epilogue), the test after a call (`branch`: to `fail`
-when the callee returned `None`), and the return after `verify_stacked_opening` (`exitVso`).
+The blocks' places and labels; between the calls the blocks run from `bodyS` (`At.env`) or
+`workS` (`At.envW`, region 1 the working area). A block ending in a call (`callBlock`) reaches the
+callee with `AtCall`, its writes in the frame below its offset `hi`. The failure path at
+`label_12` (`fail`: `0`, the epilogue), the test after a call (`branch`: to `fail` when the callee
+returned `None`), the epilogue (`exit24`).
 -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
-open NativeRustcVm.Top (workAreaBytes)
+open NativeRustcVm (Region)
+
+/-- The environment of the blocks reading the working area. -/
+public abbrev wenv [Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
+  frameEnv m0 d 112 [(reg m0 .r8, 801568)] (fun _ ↦ 0) ret
 
 public section
 
 section
-variable [Labels] {a : DecArea} {m0 d : MachineData}
+variable [Labels] {a : Region} {m0 d : MachineData}
 
 /-- **The blocks' start** between the calls. -/
 theorem At.env (h : At m0 d) (g : Geo a m0) {ret : BitVec 64} :
-    (frameEnv m0 d 96 [] (fun _ ↦ 0) ret).WF ∧ Match (frameEnv m0 d 96 [] (fun _ ↦ 0) ret) bodyS d :=
+    (frameEnv m0 d 112 [] (fun _ ↦ 0) ret).WF ∧
+      Match (frameEnv m0 d 112 [] (fun _ ↦ 0) ret) bodyS d :=
   ⟨frame_wf ⟨Mapped.keeps g.fmapped h.frame.kept, g.fnw⟩ (by simp) (List.pairwise_singleton _ _),
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.frame.rsp_eval, trivial⟩ trivial trivial trivial⟩
 
-/-- A block between the calls without writes keeps `At`. -/
+/-- **The blocks' start** between the calls, region 1 the working area. -/
+theorem At.envW (h : At m0 d) (g : Geo a m0) {ret : BitVec 64} :
+    (wenv m0 d ret).WF ∧ Match (wenv m0 d ret) workS d := by
+  have hF := g.F
+  refine ⟨frame_wf ⟨Mapped.keeps g.fmapped h.frame.kept, g.fnw⟩
+    (fun x hx ↦ by
+      rw [List.mem_singleton] at hx; subst hx
+      exact ⟨Mapped.keeps g.mW h.frame.kept, by show (reg m0 .r8).toNat + 801568 ≤ 2 ^ 64; exact g.wN⟩)
+    (List.pairwise_pair.mpr (by
+      unfold NativeRustcVm.Apart; dsimp only; rw [hF]; have := g.wS; omega)), ?_⟩
+  exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, known_ptr rfl h.rbx, trivial⟩ trivial
+    trivial trivial
+
+omit [Labels] in
+theorem wptr [Labels] {d : MachineData} {ret : BitVec 64} (c : Nat) :
+    (Sym.ptr 1 (OfNat.ofNat c)).eval (wenv m0 d ret) = off (reg m0 .r8) c := by
+  show (wenv m0 d ret).base 1 + BitVec.ofInt 64 ((c : Nat) : Int) = _
+  rw [BitVec.ofInt_natCast]; rfl
+
+/-- A word of the working area loaded. -/
+theorem wload {d : MachineData} {ret : BitVec 64} {o : Nat} {v : UInt64}
+    (h : NativeRustcVm.WordAt d.dmem (off (reg m0 .r8) o) v) :
+    (wenv m0 d ret).load 1 o 8 = v.toBitVec :=
+  load_ofMachine (r := 1) (b := reg m0 .r8) (n := 801568) rfl h
+
+omit [Labels] in
+/-- A word of the frame loaded. -/
+theorem fload {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
+    {v : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) v) :
+    (frameEnv m0 d 112 rest (fun _ ↦ 0) ret).load 0 o 8 = v.toBitVec :=
+  load_ofMachine (r := 0) (b := fb m0) (n := 120) rfl h
+
+/-- The caller's frame contains the arguments just written by the call block. -/
+theorem AtCall.stackArg_written {d0 : MachineData} {ret : BitVec 64} {S : SState}
+    (h : AtCall m0 d) (hm : Match (wenv m0 d0 ret) S d) {i : Nat} {v : Sym}
+    (hi : 8 + 8 * i + 8 ≤ 120)
+    (hw : ∀ j < 8, findWrite 0 (8 + 8 * i + j) S.mem = some (v, j)) :
+    stackArg d i = v.eval (wenv m0 d0 ret) := by
+  have hv := wordAt_write (r := 0) (b := fb m0) (sz := 120) hm rfl hi hw
+  unfold stackArg
+  rw [h.sp, show fb m0 + BitVec.ofNat 64 (8 + 8 * i) = off (fb m0) (8 + 8 * i) from rfl,
+    NativeRustcVm.wordOf_of_wordAt hv]
+
+/-- Stack arguments fitting in the frame are readable and do not wrap. -/
+theorem AtCall.argsOk (h : AtCall m0 d) (g : Geo a m0) {i : Nat} (hi : 8 + 8 * i ≤ 120) :
+    ArgsOk d i := by
+  unfold ArgsOk
+  rw [h.sp, g.F]
+  exact ⟨mapped_off (Mapped.keeps g.fmapped h.frame.kept) (o := 8) hi, by have := g.e8; omega⟩
+
+/-- A test block keeps `At`, the memory and the callee-saved registers. -/
 theorem At.block (h : At m0 d) (g : Geo a m0) {d' : MachineData} {S : SState} {ret : BitVec 64}
-    (hm : Match (frameEnv m0 d 96 [] (fun _ ↦ 0) ret) S d') (hmid : MidOk 96 40 slots S = true)
-    (hmem : S.mem = [])
-    (hk : [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].all (fun r ↦ S.reg r == some (.reg r)) = true) :
+    (hm : Match (frameEnv m0 d 112 [] (fun _ ↦ 0) ret) S d') (hk : TestOk S = true) :
     At m0 d' ∧ d'.dmem = d.dmem ∧
       ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg d' r = reg d r := by
+  simp only [TestOk, Bool.and_eq_true, List.isEmpty_iff] at hk
+  obtain ⟨⟨hmid, hmem⟩, hkr⟩ := hk
   have hwf := (h.env g (ret := ret)).1
   have hd := hm.dmem_eq hwf hmem
   have kr : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg d' r = reg d r :=
-    fun r hr ↦ hm.regs r (.reg r) (by simpa using List.all_eq_true.mp hk r hr)
+    fun r hr ↦ hm.regs r (.reg r) (by simpa using List.all_eq_true.mp hkr r hr)
   exact ⟨⟨Frame.of_block h.frame hwf hm hmid slots_le, by rw [hd]; exact h.same,
-    (kr .rbx (by simp)).trans h.rbx, (kr .r14 (by simp)).trans h.r14⟩, hd, kr⟩
-
-/-- Bytes of the working area a change misses stay the same. -/
-theorem Geo.same (g : Geo a m0) {d d' : DataMem} {R : BitVec 64 → Prop}
-    (hs : NativeRustcVm.SameOutside d d' R) {o n : Nat} (ho : o < 495552) (hn : o + n ≤ 495552)
-    (hR : ∀ q, R q → q.toNat < (reg m0 .r8).toNat + o ∨ (reg m0 .r8).toNat + o + n ≤ q.toNat) :
-    NativeRustcVm.Layout.Same d d' (off (reg m0 .r8) o) n :=
-  NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ by
-    have := hR _ hq
-    rw [off_add, g.wo (by omega)] at this
-    omega
+    (kr .rbx (by simp)).trans h.rbx, (kr .r12 (by simp)).trans h.r12,
+    (kr .r15 (by simp)).trans h.r15⟩, hd, kr⟩
 
 end
 
 variable [Host] {k : Nat}
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b0Offset) :=
-  hp.label NativeRustcVmX64.Vm.VerifyExecution.entry_at
-theorem lbl_10 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.VerifyExecution.label_10 = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b20Offset) :=
-  hp.label NativeRustcVmX64.Vm.VerifyExecution.label_10_at
-theorem lbl_11 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.VerifyExecution.label_11 = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b21Offset) :=
-  hp.label NativeRustcVmX64.Vm.VerifyExecution.label_11_at
+theorem lbl_entry (hp : Placed code k) :
+    Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + b0Offset) :=
+  hp.label entry_at
+theorem lbl_12 (hp : Placed code k) : Labels.label label_12 = Host.addrOf (k + b23Offset) :=
+  hp.label label_12_at
+theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
+  hp.label label_13_at
 
-/-- **The epilogue** (`b21`), RSP at offset `48`, RAX kept. -/
-theorem exit21 (hp : Placed code k) {a : DecArea} {m0 : MachineData} (g : Geo a m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b21Offset)) (hf : Frame m0 96 slots 48 st.data) :
+/-- **A block ending in a call** (`CallOk`): the callee reached with `AtCall`, the block's writes
+in the frame below its offset `hi`. -/
+theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
+    {st : MachineState} (h : At m0 st.data) {b : List Directive} {j : Nat}
+    (hin : b.IsInfixAt code j) (hne : b ≠ []) {l : Label} {hi : Nat}
+    (hx : exec b workS = some (after b workS, .call l)) (hok : CallOk hi (after b workS) = true)
+    (hhi : hi ≤ 64) (hpc : st.pc = Host.addrOf (k + j)) {R : MachineState → Prop}
+    (cont : ∀ st1, Match (wenv m0 st.data (Host.addrOf (k + j + b.length)).toBitVec)
+        (after b workS) st1.data → AtCall m0 st1.data →
+      Keeps st.data.dmem st1.data.dmem →
+      NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (ChgS m0 hi 0 0) →
+      PcOk (wenv m0 st.data (Host.addrOf (k + j + b.length)).toBitVec) (.call l)
+        (Host.addrOf (k + j + b.length)) st1 →
+      Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨hwf, hm⟩ := h.envW g (ret := (Host.addrOf (k + j + b.length)).toBitVec)
+  refine exec_at (infix_of hin hne hp) hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 hm1 hpc1 ↦ ?_
+  simp only [CallOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨⟨hmid, hw⟩, hrbx⟩, hr12⟩, hr15⟩ := hok
+  have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
+      (NativeRustcVm.InRange (fb m0) hi) :=
+    sameOutside_low hwf hm1 (r := 0) rfl (by omega) fun w hw' ↦ by
+      have := hw w hw'
+      exact ⟨by simpa using this.1, this.2⟩
+  have hs1' : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (ChgS m0 hi 0 0) :=
+    hs1.mono fun q hq ↦ Or.inl (by have := g.inF0 (by omega) hq; omega)
+  refine cont st1 hm1 ⟨Frame.of_block h.frame hwf hm1 hmid slots_le, fun q hq ↦ ?_,
+    (hm1.regs .rbx _ hrbx).trans (eval_ptr rfl), (hm1.regs .r12 _ hr12).trans h.r12,
+    (hm1.regs .r15 _ hr15).trans h.r15⟩ (fun p hp ↦ hm1.kept hwf p hp) hs1' hpc1
+  rw [hs1' q fun h' ↦ hq (g.writable_of (L := hi) (by omega) (Nat.zero_le _) h'.chg)]
+  exact h.same q hq
+
+/-- **The epilogue** (`b24`), RSP at offset `8`, RAX kept. -/
+theorem exit24 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b24Offset))
+    (hf : Frame m0 112 slots 8 st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ reg st'.data .rax = reg st.data .rax ∧
       st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
-  have hwf := frame_wf (m0 := m0) (d := st.data) (F := 96) (rest := []) (vars := fun _ ↦ 0)
+  have hwf := frame_wf (m0 := m0) (d := st.data) (F := 112) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps g.fmapped hf.kept, g.fnw⟩ (by simp) (List.pairwise_singleton _ _)
-  refine exec_at (infix_of b21_in_code (by simp [b21]) hp) run_b21 hwf nofun hpc
+  refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial)
     fun st' hm hpc' ↦ ?_
-  obtain ⟨hepi, hmem, hrax⟩ := after_eq run_b21 ▸ ok_b21
+  obtain ⟨hepi, hmem, hrax⟩ := ok_b24
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm hepi
   simp only [PcOk] at hpc'
-  exact .done _ ⟨by rw [hpc']; exact hf.load_ret g.stackOk (by decide), hrsp, hm.regs .rax _ hrax,
-    hm.dmem_eq hwf hmem, hsv⟩
+  exact .done _ ⟨by rw [hpc']; exact hf.load_ret g.stackOk (by decide), hrsp,
+    hm.regs .rax _ hrax, hm.dmem_eq hwf hmem, hsv⟩
 
-/-- **The failure path** at `NativeRustcVmX64.Vm.VerifyExecution.label_10`: `0`, returned. -/
-theorem fail (hp : Placed code k) {a : DecArea} {m0 : MachineData} (g : Geo a m0)
-    {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b20Offset)) :
+/-- **The failure path** at `label_12`: `0`, returned. -/
+theorem fail (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
+    {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b23Offset)) :
     Eventually (step1 Host.exe) (Done a m0 none) st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
-  refine exec_at (infix_of b20_in_code (by simp [b20]) hp) run_b20 hwf nofun hpc hm
+  refine exec_at (infix_of b23_in_code (by simp [b23]) hp) exit_b23 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
-  obtain ⟨hmid, hmem, hrax⟩ := after_eq run_b20 ▸ ok_b20
-  have hf' : Frame m0 96 slots 48 st'.data := Frame.of_block h.frame hwf hm' hmid slots_le
+  obtain ⟨hmid, hmem, hrax⟩ := ok_b23
+  have hf' : Frame m0 112 slots 8 st'.data := Frame.of_block h.frame hwf hm' hmid slots_le
   have hd := hm'.dmem_eq hwf hmem
   simp only [PcOk] at hpc'
-  refine Eventually.mono (exit21 hp g (hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.VerifyExecution.b20_next)) hf')
+  refine Eventually.mono (exit24 hp g (hpc'.trans (by rw [Nat.add_assoc, b23_next])) hf')
     fun s ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, by
       unfold OkAl boolRet
       rw [h3, show reg st'.data .rax = BitVec.ofNat 64 0 from hm'.regs .rax _ hrax]
       rfl, fun _ _ h ↦ absurd h (by simp), by rw [h4, hd]; exact h.same, h5⟩
 
-/-- **The test after a call** (`test %al, %al; je .LVerifyExecution_10`): to `fail` when the call
+/-- **The test after a call** (`test %al, %al; je .LVerifyExecution_12`): to `fail` when the call
 returned `None`, else on, `At` kept, the memory and the callee-saved registers unchanged. -/
-theorem branch (hp : Placed code k) {a : DecArea} {m0 : MachineData} (g : Geo a m0)
+theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {b : List Directive} {j : Nat} (hin : b.IsInfixAt code j) (hne : b ≠ [])
-    (hx : exec b bodyS = some (after b bodyS, .cond (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax)
-      (.reg .rax)) (.lit 0)) NativeRustcVmX64.Vm.VerifyExecution.label_10))
-    (hk : MidOk 96 40 slots (after b bodyS) = true ∧ (after b bodyS).mem = [] ∧
-      [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].all
-        (fun r ↦ (after b bodyS).reg r == some (.reg r)) = true)
+    (hb : b ∈ [b3, b5, b7, b9, b11, b13, b15, b17, b19])
     {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {ok : Bool}
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
       st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
     Eventually (step1 Host.exe) (Done a m0 R) st := by
+  obtain ⟨hx, hk⟩ := exit_test b hb
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of hin hne hp) hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
-  obtain ⟨h', hd, hkr⟩ := h.block g hm' hk.1 hk.2.1 hk.2.2
-  simp only [PcOk] at hpc'
+  obtain ⟨h', hd, hkr⟩ := h.block g hm' hk
+  simp only [PcOk, testExit] at hpc'
   have hc : (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval
-      (frameEnv m0 st.data 96 [] (fun _ ↦ 0) 0) = !ok := by
+      (frameEnv m0 st.data 112 [] (fun _ ↦ 0) 0) = !ok := by
     simp only [SBool.eval, Sym.eval]
     exact testAl_okAl hok
   rw [hc] at hpc'
@@ -126,7 +203,7 @@ theorem branch (hp : Placed code k) {a : DecArea} {m0 : MachineData} (g : Geo a 
   | false =>
     simp only [Bool.not_false, ↓reduceIte] at hpc'
     rw [hnone rfl]
-    exact fail hp g h' (hpc'.trans (lbl_10 hp))
+    exact fail hp g h' (hpc'.trans (lbl_12 hp))
   | true =>
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc'
     exact cont st' rfl h' hd hkr hpc'

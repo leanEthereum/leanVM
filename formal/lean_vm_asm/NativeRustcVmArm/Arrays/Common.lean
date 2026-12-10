@@ -239,36 +239,46 @@ structure Body (m0 : MachineData) (F S : Nat) (slots : List (Nat × XReg)) (oa :
   same : Changes m0 st S oa on
   kept : Kept m0.dmem st.dmem
 
-/-- `EW::mul`'s precondition in a body. -/
-theorem Body.ewMulPre {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)} {oa : BitVec 64}
-    {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hF : F % 16 = 0)
-    (hle : F + ewMulStack ≤ S) : EWMulPre st := by
+/-- A callee's stack of `C` bytes below a body's frame, within the function's `S`. -/
+theorem Body.stackOk {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)} {oa : BitVec 64}
+    {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hF : F % 16 = 0) {C : Nat}
+    (hle : F + C ≤ S) : StackOk st C := by
   obtain ⟨hal, hSle, hmap⟩ := hS
   have hsp : st.regs.SP.toNat = m0.regs.SP.toNat - F := by
     rw [← UInt64.toNat_toBitVec, hb.sp, BitVec.toNat_sub, BitVec.toNat_ofNat, UInt64.toNat_toBitVec]
     have := m0.regs.SP.toNat_lt
     omega
   refine ⟨by omega, by omega, fun i hi ↦ ?_⟩
-  have hi' : S - F - ewMulStack + i < S := by omega
+  have hi' : S - F - C + i < S := by omega
   have := hb.kept _ (hmap _ hi')
   have hS' : S ≤ m0.regs.SP.toBitVec.toNat := hSle
-  have e : st.regs.SP.toBitVec - BitVec.ofNat 64 ewMulStack + BitVec.ofNat 64 i =
-      m0.regs.SP.toBitVec - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - F - ewMulStack + i) := by
+  have hlt := m0.regs.SP.toBitVec.isLt
+  have e : st.regs.SP.toBitVec - BitVec.ofNat 64 C + BitVec.ofNat 64 i =
+      m0.regs.SP.toBitVec - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - F - C + i) := by
     rw [hb.sp]
-    simp only [ewMulStack] at *
-    bv_omega
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    have hS64 : S < 2 ^ 64 := by omega
+    rw [Nat.mod_eq_of_lt (show F < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show C < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt hS64, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show S - F - C + i < 2 ^ 64 by omega)]
+    omega
   rw [e]
   exact this
 
-/-- **A call of `EW::mul`** keeps a body. -/
-theorem Body.call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
-    {oa : BitVec 64} {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S)
-    (hle : F + ewMulStack ≤ S) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F)
-    (hpost : EWMulPost st st') : Body m0 F S slots oa on st' := by
-  obtain ⟨-, -, hsame, hsaved⟩ := hpost
+/-- `EW::mul`'s precondition in a body. -/
+theorem Body.ewMulPre {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)} {oa : BitVec 64}
+    {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hF : F % 16 = 0)
+    (hle : F + ewMulStack ≤ S) : EWMulPre st := hb.stackOk hS hF hle
+
+/-- **A call** using `C` bytes of stack below a body's frame keeps the body. -/
+theorem Body.call_of {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+    {oa : BitVec 64} {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) {C : Nat}
+    (hle : F + C ≤ S) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F)
+    (hsame : SameOutside st.dmem st'.dmem (InRange (stackBelow st C) C)) (hsaved : Saved st st') :
+    Body m0 F S slots oa on st' := by
   have hS' := hS.2.1
-  have hcallee : ∀ p, InRange (stackBelow st ewMulStack) ewMulStack p →
-      InRange (stackBelow m0 S) S p := fun p h ↦ by
+  have hcallee : ∀ p, InRange (stackBelow st C) C p → InRange (stackBelow m0 S) S p := fun p h ↦ by
     unfold stackBelow at h
     rw [hb.sp] at h
     exact inRange_stack hle hS' h
@@ -281,10 +291,23 @@ theorem Body.call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XR
       rw [hb.sp, addr_add]
       have := hslots p hp
       have := m0.regs.SP.toNat_lt
-      have h592 : ewMulStack = 592 := rfl
       exact not_inRange_below (by omega)
   · rw [hsame p fun h ↦ hp (Or.inr (hcallee p h))]
     exact hb.same p hp
+
+/-- **A call of `EW::mul`** keeps a body. -/
+theorem Body.call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+    {oa : BitVec 64} {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S)
+    (hle : F + ewMulStack ≤ S) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F)
+    (hpost : EWMulPost st st') : Body m0 F S slots oa on st' :=
+  hb.call_of hS hle hslots hpost.2.2.1 hpost.2.2.2
+
+/-- **A call of `EW::square`** keeps a body. -/
+theorem Body.callSquare {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+    {oa : BitVec 64} {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S)
+    (hle : F + ewSquareStack ≤ S) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F)
+    (hpost : EWSquarePost st st') : Body m0 F S slots oa on st' :=
+  hb.call_of hS hle hslots hpost.2.2.1 hpost.2.2.2
 
 /-- `r` is one of the slots' registers. -/
 @[expose] def inSlots (slots : List (Nat × XReg)) (r : XReg) : Bool := slots.any (·.2 == r)

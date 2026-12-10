@@ -22,7 +22,7 @@ open NativeRustcVmX64.Tables.TableTerms (at_pc addr_eq)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {c : EW}
 
 omit [Host] in

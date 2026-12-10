@@ -30,7 +30,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {k : Nat}
 
 /-- **`gkr_step` meets its contract**, given its callees'. -/
 theorem gkrStep_spec (hp : Placed code k)

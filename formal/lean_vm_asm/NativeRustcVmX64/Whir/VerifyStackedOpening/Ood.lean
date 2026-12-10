@@ -26,7 +26,7 @@ def claimOf (s : TState) (layout : LayoutW) (target : EW) (cs : Array ColumnClai
 
 /-- **At `b42`**: the out-of-domain term in RAX, RDX, the others' sum in RBX and the frame's
 `72`, the layout in R14, the out-of-domain claim in R15. -/
-structure AtB42 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB42 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   out : Outs a s layout cs m0 st.dmem
@@ -79,7 +79,7 @@ theorem claimOf_eq (s : TState) (layout : LayoutW) (target : EW) (point coeffici
   rw [List.take_of_length_le (by rw [length_scalesOf]),
     List.take_of_length_le (by rw [length_valsOf])]
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

@@ -44,6 +44,10 @@ def x11S : Sym := .un (.ubfm 58 57) .W64 (.bin .add .W64 x8S Tsym)
 def x9b : Sym :=
   .un (.ubfm 58 57) .W64 (.bin .add .W64 (.bin .add .W64 (.reg .X10) (.reg .X9))
     (.ite (.cmp .ult .W64 (.reg .X9) (.lit 2)) (.lit 3) (.lit 288230376151711742)))
+/-- `64 (X10 + (X9 + 3) % 5)`, for `X9 < 5`, the constant `2^58 - 2` in X26. -/
+def x9c : Sym :=
+  .un (.ubfm 58 57) .W64 (.bin .add .W64 (.bin .add .W64 (.reg .X10) (.reg .X9))
+    (.ite (.cmp .ult .W64 (.reg .X9) (.lit 2)) (.lit 3) (.reg .X26)))
 
 /-- The position `keccakAlong j k` less `j % 64`, over `64`. -/
 def alongRow (j k : Nat) : Nat := ((j / 64) % 5 + k) % 5 + 5 * (j / 320)
@@ -255,6 +259,19 @@ theorem x9b_val {a b : Nat} (h9 : (env.regs .X9).toNat = a) (h10 : (env.regs .X1
     omega
   · simp only [decide_eq_false (show ¬a < 2 % 2 ^ 64 by omega), Bool.false_eq_true, ↓reduceIte]
     rw [ev_lit, BitVec.toNat_ofNat]
+    omega
+
+theorem x9c_val {a b : Nat} (h9 : (env.regs .X9).toNat = a) (h10 : (env.regs .X10).toNat = b)
+    (h26 : env.regs .X26 = BitVec.ofNat 64 288230376151711742) (ha : a < 5) (hb : b < 2 ^ 40) :
+    (x9c.eval env).toNat = 64 * ((a + 3) % 5 + b) := by
+  rw [x9c, ev_un, lsl6_toNat, ev_bin, add_toNat, ev_bin, add_toNat, ev_reg, ev_reg, h9, h10, ev_ite,
+    sb_cmp, ult_apply, ev_reg, h9, ev_lit, BitVec.toNat_ofNat]
+  by_cases hc : a < 2
+  · simp only [decide_eq_true (show a < 2 % 2 ^ 64 by omega), ↓reduceIte]
+    rw [ev_lit, BitVec.toNat_ofNat]
+    omega
+  · simp only [decide_eq_false (show ¬a < 2 % 2 ^ 64 by omega), Bool.false_eq_true, ↓reduceIte]
+    rw [ev_reg, h26, BitVec.toNat_ofNat]
     omega
 
 theorem x8_val (hj : (env.regs .X19).toNat = j) :

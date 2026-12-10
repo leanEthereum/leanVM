@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Spec.Sumcheck
 # Calls from a frame on the transcript (x86-64)
 
 A function entered in `m0` with `N` bytes of stack (its callees' included), holding the `TState`
-at `t` with its decoded area `a`, its frame the `F` bytes below the entry's RSP (`Ctx`). In a
+at `t` with its proof area `a`, its frame the `F` bytes below the entry's RSP (`Ctx`). In a
 state `d` at a call (`At`: RSP at the frame's base, the entry's bytes kept, the round constants'
 bytes the same), a callee with `Nc` bytes of stack, `F + Nc ≤ N`, gets its `StackOk`, `RcAt`,
 `TStateOk`, an `OutOk` output (`Ctx.stackOk`, …); a range of the frame from offset `8` is an
@@ -26,7 +26,7 @@ open NativeRustcVmX64.Transcript
 
 /-- The function's context: its stack, the round constants, the `TState` and its area apart from
 the stack and each other, a frame of `F ≤ N` bytes. -/
-structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : DecArea) (N F : Nat) : Prop where
+structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (N F : Nat) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
   tok : TStateOk m0 t a N
@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Labels] {m0 d : MachineData} {t : BitVec 64} {a : DecArea} {N F Nc : Nat}
+variable [Labels] {m0 d : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F Nc : Nat}
 
 namespace Ctx
 
@@ -149,7 +149,7 @@ theorem not_rc_tstate (c : Ctx m0 t a N F) {q : BitVec 64}
 /-- The `TState` and its area are apart from the stack. -/
 theorem stack_not_t (c : Ctx m0 t a N F) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow m0 N) N q) :
-    ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+    ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
   ⟨fun h ↦ not_inRange_of_apart c.tok.1 c.fp.1.2 c.noWrap_stack h (inRange_mono hq (by omega)),
     fun h ↦ not_inRange_of_apart c.tok.2.1 c.fp.2.1.2 c.noWrap_stack h
       (inRange_mono hq (by omega))⟩
@@ -157,7 +157,7 @@ theorem stack_not_t (c : Ctx m0 t a N F) {q : BitVec 64}
 /-- An output `o` is apart from the `TState`, its area. -/
 theorem out_not_t (c : Ctx m0 t a N F) {o : BitVec 64} {n : Nat} (ho : OutOk m0 t a o n N)
     {q : BitVec 64} (hq : NativeRustcVm.InRange o n q) :
-    ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+    ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
   ⟨not_inRange_of_apart ho.2.2.1 ho.2.1 c.fp.1.2 hq,
     not_inRange_of_apart ho.2.2.2.1 ho.2.1 c.fp.2.1.2 hq⟩
 

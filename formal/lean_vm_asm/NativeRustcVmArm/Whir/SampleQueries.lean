@@ -21,7 +21,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 theorem entry_match (h : SampleQueriesPre a s0 m0) : Match (entryEnv m0) entryS m0 := by
   have hN := pre_N h
@@ -46,12 +46,12 @@ theorem entry_written (h : SampleQueriesPre a s0 m0) {S : SState}
 
 theorem entry_out (h : SampleQueriesPre a s0 m0) {q : BitVec 64}
     (hq : InRange (base m0 112) 112 q ∨ InRange (oA m0) 8 q) :
-    (¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q) ∧
+    (¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q) ∧
       (InRange (stackBelow m0 sampleQueriesStack) sampleQueriesStack q ∨ outs m0 q) := by
   obtain ⟨⟨hmo, hno, hot, hod, hos, hor⟩, -⟩ := h.2.2.2
   have hfp := h.2.1.footprint
   have hnt : NativeRustcVm.NoWrap (tA m0) tstateBytes := hfp.1.2
-  have hnd : NativeRustcVm.NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NativeRustcVm.NoWrap a.addr a.size := hfp.2.1.2
   have hno' : NativeRustcVm.NoWrap (oA m0) queryBufBytes := hno
   rcases hq with hq | hq
   · exact ⟨frame_not_t h hq, Or.inl (in_stack h hq)⟩
@@ -64,7 +64,7 @@ theorem entry_out (h : SampleQueriesPre a s0 m0) {q : BitVec 64}
 /-- **`sample_queries`'s contract.** -/
 theorem sampleQueries_spec (hp : Placed code k)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqb : Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) (a : DecArea)
+    (hqb : Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) (a : NativeRustcVm.Region)
     (s0 : TState) :
     Spec (Labels.label NativeRustcVmArm.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s0) (SampleQueriesPost a s0) := by
   intro m0 h

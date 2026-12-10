@@ -19,7 +19,7 @@ open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -116,7 +116,7 @@ theorem entry_step (hp : Placed code k)
         exact (rv hm2 rfl).trans rfl
     · refine (hm2.regs .X9 _ rfl).trans ?_
       sym_simp
-      show (st1.data.regs.getXReg .X22).toBitVec + BitVec.ofNat 64 120 = _
+      show (st1.data.regs.getXReg .X22).toBitVec + BitVec.ofNat 64 128 = _
       rw [hb1.x22]
     · refine (hm2.regs .X10 _ rfl).trans ?_
       show (st1.data.regs.getXReg .X28).toBitVec = _

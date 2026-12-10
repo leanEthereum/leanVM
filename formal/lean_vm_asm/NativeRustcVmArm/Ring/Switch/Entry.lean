@@ -20,7 +20,7 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.RingSwitch
 
 /-- **Between the calls**: the frame, the `RingW` in X19, `s` in X20, the `TState` in X21
 representing `s1`. -/
-structure G1 (a : DecArea) (s1 : TState) (m0 m : MachineData) : Prop where
+structure G1 (a : NativeRustcVm.Region) (s1 : TState) (m0 m : MachineData) : Prop where
   fr : SFr m0 m
   x19 : m.regs.getXReg .X19 = m0.regs.X2
   x20 : m.regs.getXReg .X20 = m0.regs.X1
@@ -31,7 +31,7 @@ end
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState}
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 /-- A byte a block wrote: in region 0's first `F` bytes. -/
 theorem written_frame [Labels] {env : Env} {S : SState} {q b : BitVec 64} {F : Nat}

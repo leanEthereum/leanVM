@@ -144,7 +144,7 @@ theorem bl_words (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
 /-! ## The layout -/
 
 theorem ht_word (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < nTables) :
-    wordOf m0.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 (24 + 8 * o)) =
+    wordOf m0.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 (32 + 8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   have hs := h.lay.heights_size
   have hw := NativeRustcVm.WordsAt.getElem h.lay.heights
@@ -160,7 +160,7 @@ theorem ht_le (h : Pre L rows bl Fm SL m0) (o : Nat) : L.tableLogHeights.getD o 
   | some x => exact h.lay.heights_le x (Array.mem_of_getElem? hx)
 
 theorem rw_word (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < nTables) :
-    wordOf m0.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 (72 + 8 * o)) =
+    wordOf m0.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 (80 + 8 * o)) =
       (rows.getD o 0).toUInt64 := by
   have hs := h.rows_size
   have hw := NativeRustcVm.WordsAt.getElem h.rowsW (i := o) (by simp [hs]; exact ho)

@@ -17,7 +17,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 
 public section
 
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- The entry's environment: the frame, the output's count word. -/
 abbrev entryEnv (m0 : MachineData) : Env :=

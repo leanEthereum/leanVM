@@ -31,22 +31,23 @@ theorem inR_of_nat {x q : BitVec 64} {n : Nat} (hnw : x.toNat + n ≤ 2 ^ 64)
   (NativeRustcVm.inRange_iff hnw).mpr h
 
 section
-variable [Labels] {a : DecArea} {inst : Array EW}
+variable [Labels] {a : NativeRustcVm.Region} {inst : Array EW}
 
 /-- An output region's bytes are the outputs'. -/
-theorem ob_outs (hn : Nums a inst m0) {i : Nat} (hi : i < 4) {q : BitVec 64}
+theorem ob_outs (hn : Nums a inst m0) {i : Nat} (hi : i < 5) {q : BitVec 64}
     (h1 : (ob m0 i).toNat ≤ q.toNat) (h2 : q.toNat < (ob m0 i).toNat + osz i) : outs m0 q := by
-  have h4 : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
-  rcases h4 with rfl | rfl | rfl | rfl
+  have h5 : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
+  rcases h5 with rfl | rfl | rfl | rfl | rfl
   · exact .inl (inR_of_nat hn.tW ⟨h1, h2⟩)
   · exact .inr (.inl (inR_of_nat hn.sW ⟨h1, h2⟩))
   · exact .inr (.inr (.inl (inR_of_nat hn.cW ⟨h1, h2⟩)))
-  · exact .inr (.inr (.inr (inR_of_nat hn.oW ⟨h1, h2⟩)))
+  · exact .inr (.inr (.inr (.inl (inR_of_nat hn.oW ⟨h1, h2⟩))))
+  · exact .inr (.inr (.inr (.inr (inR_of_nat hn.dW ⟨h1, h2⟩))))
 
 /-- **`WS` within a call's footprint**: the stack below the frame, the frame from `lo`, the
 outputs. -/
 theorem ws_call (hn : Nums a inst m0) {st : MachineData} (hfr : VFr m0 st)
-    {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)} {lo n : Nat} (hlo : lo + n ≤ 3264)
+    {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)} {lo n : Nat} (hlo : lo + n ≤ 3280)
     (hL : L.all (fun p ↦ decide (lo ≤ p.1) && decide (p.2 ≤ lo + n)) = true)
     (hO : okO O = true) {q : BitVec 64} (h : WS m0 L O q) :
     InRange (stackBelow st 3648) 3648 q ∨ InRange (fb m0 + BitVec.ofNat 64 lo) n q ∨
@@ -67,14 +68,14 @@ theorem ws_call (hn : Nums a inst m0) {st : MachineData} (hfr : VFr m0 st)
 
 /-- A frame word a change misses. -/
 theorem Chg.word (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
-    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o : Nat} (ho : o + 8 ≤ 3360)
+    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o : Nat} (ho : o + 8 ≤ 3376)
     (hL : L.all (fun p ↦ decide (p.2 ≤ o) || decide (o + 8 ≤ p.1)) = true) {w : UInt64}
     (h : NativeRustcVm.WordAt d (loc m0 o) w) : NativeRustcVm.WordAt d' (loc m0 o) w :=
   NativeRustcVm.Layout.WordAt.of_same h (hc.frame hn hO ho hL) le_rfl
 
 /-- Frame bytes a change misses. -/
 theorem Chg.bytes (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
-    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o k : Nat} (ho : o + k ≤ 3360)
+    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o k : Nat} (ho : o + k ≤ 3376)
     (hL : L.all (fun p ↦ decide (p.2 ≤ o) || decide (o + k ≤ p.1)) = true) {bs : List UInt8}
     (hl : bs.length ≤ k) (h : NativeRustcVm.BytesAt d (loc m0 o) bs) :
     NativeRustcVm.BytesAt d' (loc m0 o) bs :=
@@ -82,7 +83,7 @@ theorem Chg.bytes (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat �
 
 /-- Frame elements a change misses. -/
 theorem Chg.ews (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
-    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o k : Nat} (ho : o + k ≤ 3360)
+    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o k : Nat} (ho : o + k ≤ 3376)
     (hL : L.all (fun p ↦ decide (p.2 ≤ o) || decide (o + k ≤ p.1)) = true) {xs : List EW}
     (hl : 16 * xs.length ≤ k) (h : NativeRustcVm.EWsAt d (loc m0 o) xs) :
     NativeRustcVm.EWsAt d' (loc m0 o) xs :=
@@ -90,7 +91,7 @@ theorem Chg.ews (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × 
 
 /-- A claim in the frame a change misses. -/
 theorem Chg.claim (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
-    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o : Nat} (ho : o + 768 ≤ 3360)
+    {d d' : Mem 64} (hc : Chg m0 L O d d') (hO : okO O = true) {o : Nat} (ho : o + 768 ≤ 3376)
     (hL : L.all (fun p ↦ decide (p.2 ≤ o) || decide (o + 768 ≤ p.1)) = true)
     {c : KeccakClaimW} (h : ClaimAt d (loc m0 o) c) : ClaimAt d' (loc m0 o) c :=
   ClaimAt.img h (Img.of_same (hc.frame hn hO ho hL))
@@ -98,7 +99,7 @@ theorem Chg.claim (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat �
 /-- Elements of an output a change misses. -/
 theorem Chg.ewsOut (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
     {d d' : Mem 64} (hc : Chg m0 L O d d') (hLok : okL L = true) (hO : okO O = true)
-    {i o k : Nat} (hi : i < 4) (hk0 : 0 < k) (hon : o + k ≤ osz i)
+    {i o k : Nat} (hi : i < 5) (hk0 : 0 < k) (hon : o + k ≤ osz i)
     (hOi : O.all (fun e ↦ decide (e.1 ≠ i) || decide (e.2.2 ≤ o) || decide (o + k ≤ e.2.1)) =
       true) {xs : List EW} (hl : 16 * xs.length ≤ k)
     (h : NativeRustcVm.EWsAt d (ob m0 i + BitVec.ofNat 64 o) xs) :
@@ -118,25 +119,25 @@ theorem Chg.wts (hn : Nums a inst m0) {L : List (Nat × Nat)} {O : List (Nat × 
 end
 
 /-- **A block writing the frame's ranges `Lb`, then a call** whose callee changes `WS m0 L O`. -/
-theorem callC [Host] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0)
+theorem callC [Host] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0)
     {ds : List Directive} {i : Nat} {rs : List (BitVec 64 × Nat)} {S0 S' : SState} {l : Label}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     {Lb L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)} {lo n : Nat}
     {R : MachineState → Prop} {m : MachineData}
     (hk : ds.IsInfixAt Host.prog i) (hrun : exec ds S0 = some (S', .call l))
-    (hfr : VFr m0 m) (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S0 m)
-    (hwf : (Env.ofMachine m ((fb m0, 3360) :: rs)).WF) (hsp : S'.sp = S0.sp)
+    (hfr : VFr m0 m) (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S0 m)
+    (hwf : (Env.ofMachine m ((fb m0, 3376) :: rs)).WF) (hsp : S'.sp = S0.sp)
     (hw : S'.mem.all (fun w ↦ w.r == 0 &&
       Lb.any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true)
-    (hLb : okL Lb = true) (hlo : lo + n ≤ 3264)
+    (hLb : okL Lb = true) (hlo : lo + n ≤ 3280)
     (hL : L.all (fun p ↦ decide (lo ≤ p.1) && decide (p.2 ≤ lo + n)) = true)
     (hO : okO O = true)
     (hspec : Spec (Labels.label l) P Q)
-    (hP : ∀ st : MachineData, Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S' st →
+    (hP : ∀ st : MachineData, Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S' st →
       VFr m0 st → P st)
-    (hQ : ∀ st m', Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S' st → VFr m0 st →
+    (hQ : ∀ st m', Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S' st → VFr m0 st →
       Q st m' → Chg m0 L O st.dmem m'.dmem ∧ Saved st m')
-    (cont : ∀ st m2 : MachineData, Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S' st →
+    (cont : ∀ st m2 : MachineData, Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S' st →
       VFr m0 st → Q st m2 → VFr m0 m2 →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.regs.getXReg r) →
       Chg m0 Lb [] m.dmem st.dmem → Chg m0 L O st.dmem m2.dmem → Kept m.dmem m2.dmem →
@@ -152,12 +153,12 @@ theorem callC [Host] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0)
     exact cont st m2 hm1 hfr1 hq hfr2 hcs (Chg.block hn hm1 hwf hw) hc
       (kept_tr (hm1.kept hwf) hsv.2.2)
 
-/-- **`Mid` after a change** missing the word at 88, the registers kept. -/
-theorem Mid.chg [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0)
+/-- **`Mid` after a change** missing the word at 104, the registers kept. -/
+theorem Mid.chg [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0)
     {m m' : MachineData} {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)} (h : Mid m0 m)
     (hfr : VFr m0 m') (hregs : ∀ r ∈ regsL, m'.regs.getXReg r = m.regs.getXReg r)
     (hc : Chg m0 L O m.dmem m'.dmem) (hO : okO O = true)
-    (hL : L.all (fun p ↦ decide (p.2 ≤ 88) || decide (96 ≤ p.1)) = true) : Mid m0 m' :=
+    (hL : L.all (fun p ↦ decide (p.2 ≤ 104) || decide (112 ≤ p.1)) = true) : Mid m0 m' :=
   ⟨hfr, h.regs.of_eq hregs, hc.word hn hO (by decide) hL h.pk⟩
 
 /-- The registers `Regs` names, kept by a block and a call. -/

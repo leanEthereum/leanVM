@@ -21,7 +21,7 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.RingSwitch
 def sOf (m0 : MachineData) : Array EW := arr m0 m0.regs.X1 coeffCount
 
 /-- **After the target**: it in X0, X1. -/
-structure G4 (a : DecArea) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop where
+structure G4 (a : NativeRustcVm.Region) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop where
   fr : SFr m0 m
   x19 : m.regs.getXReg .X19 = m0.regs.X2
   x22 : m.regs.getXReg .X22 = 1
@@ -30,7 +30,7 @@ structure G4 (a : DecArea) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : 
   tgt : (⟨m.regs.X0, m.regs.X1⟩ : EW) = ringTarget (sOf m0) (fOf xs) (gOf xs)
 
 /-- **After the store**: the `RingW` and the `TState` written, `Some(())` in X0. -/
-structure G5 (a : DecArea) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop where
+structure G5 (a : NativeRustcVm.Region) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop where
   fr : SFr m0 m
   x0 : m.regs.X0 = okWord true
   ts : TStateAt m.dmem (tA m0) a s2
@@ -41,7 +41,7 @@ end
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState}
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 theorem fOf_size {xs : Array EW} (h : xs.size = 16) : (fOf xs).size = 8 := by
   simp [fOf, h]

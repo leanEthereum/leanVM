@@ -18,7 +18,7 @@ public import NativeVm.Model.PublicInput
 Each function uses the stack below SP (`<fn>Stack` bytes, its callees' included; `StackOk` in its
 precondition) and returns with the callee-saved registers and SP kept (`Saved`), no byte changed
 outside its outputs and that stack. The transcript's functions take the `TState` at `t`
-representing the model's `s` with the decoded area `a` (`TStateAt`) and leave it representing the
+representing the model's `s` with the proof area `a` (`TStateAt`) and leave it representing the
 next state (`NextAt`); they read the round constants (`RcAt`). The inputs they only read are
 readable and apart from what they write (`ReadIn`). rustc fixed the lengths of the arrays of
 constant length (the six log-heights, the two constraint powers, the three form powers, the six
@@ -128,7 +128,7 @@ def tableRows (heights : Array Nat) (forms : Array (Array FormW)) (weights : Arr
 constraint powers (X2), the three form powers (X3), the point (X4, X5; at most `30`), the heights
 (X6), the forms (X7), the six weights at the word at SP, the evaluations' entries at the word at
 SP + 8. -/
-def TableTermsPre (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+def TableTermsPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m : MachineData) : Prop :=
   let N := tableTermsStack
   let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec
@@ -146,7 +146,7 @@ def TableTermsPre (a : DecArea) (s : TState) (heights : Array Nat) (forms : Arra
     ReadIn m w 96 N ws
 
 /-- `table_terms`'s postcondition. -/
-def TableTermsPost (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+def TableTermsPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m m' : MachineData) : Prop :=
   let N := tableTermsStack
   let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec; let e := stackWord m 8
@@ -162,7 +162,7 @@ def TableTermsPost (a : DecArea) (s : TState) (heights : Array Nat) (forms : Arr
 
 /-- `table_sumcheck`'s precondition: the transcript (X0), the heights (X1), the bus's result (X2),
 the two constraint powers (X3), the three form powers (X4), the evaluations' entries (X7). -/
-def TableSumcheckPre (a : DecArea) (s : TState) (heights : Array Nat) (bus : BusResultW)
+def TableSumcheckPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m : MachineData) : Prop :=
   let N := tableSumcheckStack
   let t := m.regs.X0.toBitVec; let e := m.regs.X7.toBitVec
@@ -174,7 +174,7 @@ def TableSumcheckPre (a : DecArea) (s : TState) (heights : Array Nat) (bus : Bus
     ReadIn m m.regs.X3.toBitVec 32 N ws ∧ ReadIn m m.regs.X4.toBitVec 48 N ws
 
 /-- `table_sumcheck`'s postcondition. -/
-def TableSumcheckPost (a : DecArea) (s : TState) (heights : Array Nat) (bus : BusResultW)
+def TableSumcheckPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m m' : MachineData) : Prop :=
   let N := tableSumcheckStack
   let t := m.regs.X0.toBitVec; let e := m.regs.X7.toBitVec
@@ -189,7 +189,7 @@ def TableSumcheckPost (a : DecArea) (s : TState) (heights : Array Nat) (bus : Bu
 
 /-- `table_phase`'s precondition: the transcript (X0), the layout (X1), the bus's result (X2), the
 evaluations' entries (X3). -/
-def TablePhasePre (a : DecArea) (s : TState) (layout : LayoutW) (bus : BusResultW)
+def TablePhasePre (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (bus : BusResultW)
     (m : MachineData) : Prop :=
   let N := tablePhaseStack
   let t := m.regs.X0.toBitVec; let e := m.regs.X3.toBitVec
@@ -200,7 +200,7 @@ def TablePhasePre (a : DecArea) (s : TState) (layout : LayoutW) (bus : BusResult
     ReadIn m m.regs.X2.toBitVec busBytes N ws ∧ BusWAt m.dmem m.regs.X2.toBitVec bus
 
 /-- `table_phase`'s postcondition. -/
-def TablePhasePost (a : DecArea) (s : TState) (layout : LayoutW) (bus : BusResultW)
+def TablePhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (bus : BusResultW)
     (m m' : MachineData) : Prop :=
   let N := tablePhaseStack
   let t := m.regs.X0.toBitVec; let e := m.regs.X3.toBitVec
@@ -233,7 +233,7 @@ def TableColumnClaimsPost (evals : Array (Array EW × Array EW)) (cs : Array Col
 
 /-- `public_input_phase`'s precondition: the transcript (X0), the layout (X1), its memory
 placement of at most `31` variables, the public input's four words (X2), the claims (X3). -/
-def PublicInputPhasePre (a : DecArea) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
+def PublicInputPhasePre (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
     (cs : Array ColumnClaimW) (m : MachineData) : Prop :=
   let N := publicInputPhaseStack
   let t := m.regs.X0.toBitVec; let c := m.regs.X3.toBitVec
@@ -245,7 +245,7 @@ def PublicInputPhasePre (a : DecArea) (s : TState) (layout : LayoutW) (pub : Vec
     ReadIn m m.regs.X2.toBitVec 32 N ws ∧ NativeRustcVm.WordsAt m.dmem m.regs.X2.toBitVec pub.toList
 
 /-- `public_input_phase`'s postcondition: the claims appended when they fit. -/
-def PublicInputPhasePost (a : DecArea) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
+def PublicInputPhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
     (cs : Array ColumnClaimW) (m m' : MachineData) : Prop :=
   let N := publicInputPhaseStack
   let t := m.regs.X0.toBitVec; let c := m.regs.X3.toBitVec

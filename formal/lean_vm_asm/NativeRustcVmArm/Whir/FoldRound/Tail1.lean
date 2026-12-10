@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Whir.FoldRound.Words
 # `fold_round`: the two squeezes
 
 `squeezes`: from `b10` (`AtB10`), `α` (`b10`), then `c0`'s low word and `c1` saved in the frame,
-`α` into X25, X22, and `β` (`b11`), to `b12` (`AtB12`).
+`α` into X22, X25, and `β` (`b11`), to `b12` (`AtB12`).
 -/
 
 namespace NativeRustcVmArm.Whir.FoldRound
@@ -20,30 +20,30 @@ public section
 section
 variable [Labels]
 
-/-- **At `b12`**: `α` in X25, X22, `β` in X0, X1, `c0`'s low word and `c1` in the frame. -/
-structure AtB12 (a : DecArea) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (s5 : TState)
+/-- **At `b12`**: `α` in X22, X25, `β` in X0, X1, `c0`'s low word and `c1` in the frame. -/
+structure AtB12 (a : NativeRustcVm.Region) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (s5 : TState)
     (u0 v c0 c1 : EW) (st : MachineData) : Prop where
   base : Base w m0 st
-  x29 : st.regs.X29 = u0.c0
+  x21 : st.regs.X21 = u0.c0
   x24 : st.regs.X24 = u0.c1
   x27 : st.regs.X27 = v.c0
   x28 : st.regs.X28 = v.c1
   x26 : st.regs.X26 = c0.c1
-  x25 : st.regs.X25 = (sq s5).1.c0
-  x22 : st.regs.X22 = (sq s5).1.c1
+  x22 : st.regs.X22 = (sq s5).1.c0
+  x25 : st.regs.X25 = (sq s5).1.c1
   x0 : st.regs.X0 = (sq (sq s5).2).1.c0
   x1 : st.regs.X1 = (sq (sq s5).2).1.c1
   ts : TStateAt st.dmem (tA m0) a (sq (sq s5).2).2
-  fw : FW st.dmem m0 [(48, c0.c0), (72, c1.c1), (80, c1.c0)]
+  fw : FW st.dmem m0 [(32, c0.c0), (56, c1.c1), (64, c1.c0)]
   model : (foldRound w).run s0 = some ((foldW w u0 v c0 c1 (sq s5).1 (sq (sq s5).2).1,
     ⟨(sq s5).1, (sq (sq s5).2).1⟩), (sq (sq s5).2).2)
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
-theorem sq_le : 208 + squeezeStack ≤ foldRoundStack := by decide
+theorem sq_le : 192 + squeezeStack ≤ foldRoundStack := by decide
 
 /-- After a squeeze: the base kept. -/
 theorem base_sq (h : FoldRoundPre a s0 w m0) {st m2 : MachineData} (hb : Base w m0 st)
@@ -93,14 +93,14 @@ theorem squeezes (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
   refine exec_at (st := ⟨m2, _⟩) (k := k + NativeRustcVmArm.Vm.FoldRound.b11Offset) (inf hp b11_in_code (by simp [b11])) run_b11 hwf3
     rfl hm3 fun st3 hm3' hpc3 ↦ ?_
   simp only [PcOk] at hpc3
-  have hmem3 : ∀ w ∈ (after b11 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 208 := by
+  have hmem3 : ∀ w ∈ (after b11 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 192 := by
     rw [after_eq run_b11]; decide
   rw [after_eq run_b11] at hmem3
-  have hs3 : SameOutside m2.dmem st3.data.dmem (InRange (base m0 208) 208) :=
+  have hs3 : SameOutside m2.dmem st3.data.dmem (InRange (base m0 192) 192) :=
     NativeRustcVm.SameOutside.mono (hm3'.sameOutside hwf3) fun q hq ↦ written_r0 hwf3 rfl hmem3 hq
   have hf3 : FFr m0 st3.data := Fr.ofBlockW hf2 hm3 hm3' hwf3 rfl rfl
     (fun _ h ↦ absurd h (by simp)) rfl (by decide) (pre_hN h) slots_le
-    (writeOk_of (F := 208) (slots := slots) (wr := []) hm3' (by decide) (fun _ h ↦ by cases h))
+    (writeOk_of (F := 192) (slots := slots) (wr := []) hm3' (by decide) (fun _ h ↦ by cases h))
   have hk3 : ∀ r, calleeSaved r = true → r ≠ .X22 → r ≠ .X25 →
       st3.data.regs.getXReg r = st.data.regs.getXReg r := fun r hr h22 h25 ↦
     (reg_of hm3' (v := .reg r) (by cases r <;> first | rfl | contradiction) rfl).trans
@@ -110,24 +110,24 @@ theorem squeezes (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
       (hk3 .X20 rfl (by decide) (by decide)).trans hb.base.x20,
       (hk3 .X23 rfl (by decide) (by decide)).trans hb.base.x23,
       ws_keep h hb2.ws hs3 fun q hq ↦ frame_away h hq⟩
-  have hfw3 : FW st3.data.dmem m0 [(48, c0.c0), (72, c1.c1), (80, c1.c0)] := by
+  have hfw3 : FW st3.data.dmem m0 [(32, c0.c0), (56, c1.c1), (64, c1.c0)] := by
     refine FW.cons ?_ (FW.cons ?_ (FW.cons ?_ (FW.nil _ _)))
-    · have := fw_write (m0 := m0) hm3' rfl (o := 48) (by decide) (v := .reg .X25) (by decide)
+    · have := fw_write (m0 := m0) hm3' rfl (o := 32) (by decide) (v := .reg .X25) (by decide)
       rwa [show UInt64.ofBitVec ((Sym.reg XReg.X25).eval (frameEnv m0 m2)) = c0.c0 from
         (hk2 .X25 rfl).trans hb.x25] at this
-    · have := fw_write (m0 := m0) hm3' rfl (o := 72) (by decide) (v := .reg .X22) (by decide)
-      rwa [show UInt64.ofBitVec ((Sym.reg XReg.X22).eval (frameEnv m0 m2)) = c1.c1 from
+    · have := fw_write (m0 := m0) hm3' rfl (o := 56) (by decide) (v := .reg .X29) (by decide)
+      rwa [show UInt64.ofBitVec ((Sym.reg XReg.X29).eval (frameEnv m0 m2)) = c1.c1 from
+        (hk2 .X29 rfl).trans hb.x29] at this
+    · have := fw_write (m0 := m0) hm3' rfl (o := 64) (by decide) (v := .reg .X22) (by decide)
+      rwa [show UInt64.ofBitVec ((Sym.reg XReg.X22).eval (frameEnv m0 m2)) = c1.c0 from
         (hk2 .X22 rfl).trans hb.x22] at this
-    · have := fw_write (m0 := m0) hm3' rfl (o := 80) (by decide) (v := .reg .X21) (by decide)
-      rwa [show UInt64.ofBitVec ((Sym.reg XReg.X21).eval (frameEnv m0 m2)) = c1.c0 from
-        (hk2 .X21 rfl).trans hb.x21] at this
   have hts3 : TStateAt st3.data.dmem (tA m0) a (sq s5).2 :=
     hts2.frame (hm3'.kept hwf3) (fun q hq ↦ frame_not_t h hq) hs3
   have hx0' : st3.data.regs.X0.toBitVec = tA m0 := by
     rw [show st3.data.regs.X0 = st.data.regs.X23 from
       (reg_of hm3' (r := .X0) (v := .reg .X23) rfl rfl).trans (hk2 .X23 rfl), hb.base.x23]
-  have h25 : st3.data.regs.X25 = (sq s5).1.c0 := (reg_of hm3' (r := .X25) (v := .reg .X0) rfl rfl).trans ha0
-  have h22 : st3.data.regs.X22 = (sq s5).1.c1 := (reg_of hm3' (r := .X22) (v := .reg .X1) rfl rfl).trans ha1
+  have h22 : st3.data.regs.X22 = (sq s5).1.c0 := (reg_of hm3' (r := .X22) (v := .reg .X0) rfl rfl).trans ha0
+  have h25 : st3.data.regs.X25 = (sq s5).1.c1 := (reg_of hm3' (r := .X25) (v := .reg .X1) rfl rfl).trans ha1
   refine tsqueeze c hsq hf3 sq_le (fun _ h ↦ by cases h) slots_le hpc3 hx0' hts3
     fun m4 hf4 hts4 hb0 hb1' hcs4 hs4 ↦ cont ⟨m4, _⟩ rfl ?_
   have hk4 : ∀ r, calleeSaved r = true → r ≠ .X22 → r ≠ .X25 →
@@ -135,13 +135,13 @@ theorem squeezes (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
     (hcs4 r hr).trans (hk3 r hr h1 h2)
   exact {
     base := base_sq h hb3 hf4 hcs4 hs4
-    x29 := (hk4 .X29 rfl (by decide) (by decide)).trans hb.x29
+    x21 := (hk4 .X21 rfl (by decide) (by decide)).trans hb.x21
     x24 := (hk4 .X24 rfl (by decide) (by decide)).trans hb.x24
     x27 := (hk4 .X27 rfl (by decide) (by decide)).trans hb.x27
     x28 := (hk4 .X28 rfl (by decide) (by decide)).trans hb.x28
     x26 := (hk4 .X26 rfl (by decide) (by decide)).trans hb.x26
-    x25 := (hcs4 .X25 rfl).trans h25
     x22 := (hcs4 .X22 rfl).trans h22
+    x25 := (hcs4 .X25 rfl).trans h25
     x0 := hb0
     x1 := hb1'
     ts := hts4

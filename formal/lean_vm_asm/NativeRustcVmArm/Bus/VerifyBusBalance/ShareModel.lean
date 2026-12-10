@@ -5,11 +5,10 @@ public import NativeRustcVmArm.Bus.BytecodeShare.Common
 public import NativeRustcVm.Sumcheck.Model
 
 /-!
-# The bytecode share's point, the bytecode's value: model facts
+# The bytecode share's point: model facts
 
 - `sumcheckFn_size`: `n` rounds give `n` challenges.
 - `bytecodeShare_size`: the bytecode point is `bytecode_low` and the four slot coordinates.
-- `cbv_run`: `computedBytecodeValue` accepts or rejects, the transcript as it was.
 -/
 
 namespace NativeRustcVmArm.Bus.VerifyBusBalance
@@ -71,13 +70,6 @@ theorem bytecodeShare_size {w bl : Array EW} {s s' : TState} {x : EW × Array EW
           rw [this]
           rfl
         · cases h
-
-/-- **`computedBytecodeValue`** accepts or rejects. -/
-theorem cbv_run (words : Array UInt64) (p : Array EW) (v : EW) (s : TState) :
-    (computedBytecodeValue words p v).run s =
-      if (multilinearEval (words.map EW.ofK) p == v) = true then some ((), s) else none := by
-  unfold computedBytecodeValue require
-  split <;> rfl
 
 end
 

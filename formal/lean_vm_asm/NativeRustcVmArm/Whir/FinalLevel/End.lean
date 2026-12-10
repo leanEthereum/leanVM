@@ -7,9 +7,9 @@ public import NativeRustcVmArm.Whir.FinalLevel.Keep
 /-!
 # `final_level`: the end check
 
-`finish`: from `.LFinalLevel_20` (`b33`), the folded scalars' first `2 ^ μ` evaluated at the
-sumcheck's tail (`multilinear_eval`), times the weight (`EW::mul`, `b34`), compared with the
-sumcheck's claim at the frame's byte `24` (`b35`), to the epilogue.
+`finish`: from `.LFinalLevel_20` (`b34`), the folded scalars' first `2 ^ μ` evaluated at the
+sumcheck's tail (`multilinear_eval`), times the weight (`EW::mul`, `b35`), compared with the
+sumcheck's claim at the frame's byte `24` (`b36`), to the epilogue.
 -/
 
 namespace NativeRustcVmArm.Whir.FinalLevel
@@ -42,7 +42,7 @@ theorem beq_toBitVec (x y : UInt64) : (x.toBitVec == y.toBitVec) = (x == y) := b
   · rw [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne]
     exact fun h' ↦ h (UInt64.toBitVec_inj.mp h')
 
-variable [Host] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **The end check.** -/
@@ -51,13 +51,13 @@ theorem finish (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
       MleOfMultilinearEvalPost)
     {st : MachineState} {folded tail : Array EW} {s5 : TState} {weight claim : EW}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FinalLevel.b33Offset)) (hf : FFr m0 st.data)
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FinalLevel.b34Offset)) (hf : FFr m0 st.data)
     (hx19 : st.data.regs.X19.toNat = 2 ^ mu m0) (hx20 : st.data.regs.X20 = m0.regs.X3)
     (hx21 : st.data.regs.X21 = weight.c0) (hx23 : st.data.regs.X23 = weight.c1)
     (hsize : folded.size = 2 ^ mu m0 + level.fold)
     (hfold : NativeRustcVm.EWsAt st.data.dmem (loc m0 40) folded.toList)
     (htsize : tail.size = mu m0)
-    (htail : NativeRustcVm.EWsAt st.data.dmem (loc m0 1096) tail.toList)
+    (htail : NativeRustcVm.EWsAt st.data.dmem (loc m0 1112) tail.toList)
     (hclaim : NativeRustcVm.EWAt st.data.dmem (loc m0 24) claim)
     (hts : TStateAt st.data.dmem (tA m0) a s5)
     (hrun : runF s0 level b w rounds m0 =
@@ -67,16 +67,16 @@ theorem finish (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
   have hmu : mu m0 < 64 := c.mu64
   have hfd : 2 ^ mu m0 ≤ 64 := by omega
   have hmu6 : m0.regs.X3.toNat ≤ 6 := mu_le hfo
-  -- `b33`: `multilinear_eval(folded[..2 ^ μ], tail)`.
-  refine c.fblock hp b33_in_code (by simp [b33]) run_b33 rfl rfl hpc hf
+  -- `b34`: `multilinear_eval(folded[..2 ^ μ], tail)`.
+  refine c.fblock hp b34_in_code (by simp [b34]) run_b34 rfl rfl hpc hf
     fun st1 hm1 hpc1 hf1 hd1 hk1 ↦ ?_
-  have hle : 2672 + mleStack ≤ finalLevelStack := by decide
+  have hle : 2688 + mleStack ≤ finalLevelStack := by decide
   have x0 : st1.data.regs.X0 = st.data.regs.X19 := reg_of hm1 (r := .X0) (v := .reg .X19) rfl rfl
   have x2 : st1.data.regs.X2 = st.data.regs.X19 := reg_of hm1 (r := .X2) (v := .reg .X19) rfl rfl
   have x1 : st1.data.regs.X1 = UInt64.ofBitVec (loc m0 40) :=
     reg_of hm1 (r := .X1) (v := .ptr 0 40) rfl rfl
-  have x3 : st1.data.regs.X3 = UInt64.ofBitVec (loc m0 1096) :=
-    reg_of hm1 (r := .X3) (v := .ptr 0 1096) rfl rfl
+  have x3 : st1.data.regs.X3 = UInt64.ofBitVec (loc m0 1112) :=
+    reg_of hm1 (r := .X3) (v := .ptr 0 1112) rfl rfl
   have x4 : st1.data.regs.X4 = m0.regs.X3 :=
     (reg_of hm1 (r := .X4) (v := .reg .X20) rfl rfl).trans hx20
   have hq : ∀ m' : MachineData, MleOfMultilinearEvalPost st1.data m' →
@@ -95,15 +95,15 @@ theorem finish (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     · rw [x4]; exact hmu
     · rw [x1, x2]; exact c.locSlice hf1 hle (by rw [hx19]; omega)
     · rw [x3, x4]; exact c.locSlice hf1 hle (by omega)
-  -- `b34`: `weight * mle`.
+  -- `b35`: `weight * mle`.
   have hs2 := hq m2 hq2
   obtain ⟨hv, -, hsv2⟩ := hq2
   rw [x1, x2, x3, x4, slice_take (by rw [hd1]; exact hfold) (by rw [hx19, hsize]; omega), hx19,
     slice_all (by rw [hd1]; exact htail) htsize.symm] at hv
   have hstk2 := c.call_stk hf1 hle (by decide) hs2
-  refine c.fblock hp b34_in_code (by simp [b34]) run_b34 rfl rfl rfl hf2
+  refine c.fblock hp b35_in_code (by simp [b35]) run_b35 rfl rfl rfl hf2
     fun st3 hm3 hpc3 hf3 hd3 hk3 ↦ ?_
-  have hle' : 2672 + ewMulStack ≤ finalLevelStack := by decide
+  have hle' : 2688 + ewMulStack ≤ finalLevelStack := by decide
   have hpre : EWMulPre st3.data := c.stackOk' hf3 hle'
   have r0 : st3.data.regs.X0 = st.data.regs.X21 :=
     ((reg_of hm3 (r := .X0) (v := .reg .X21) rfl rfl).trans (hcs2 .X21 rfl)).trans (hk1 .X21 rfl)
@@ -120,7 +120,7 @@ theorem finish (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
   refine c.call hf3 (lo := 0) (n := 0) hle' (by decide) hmul hpc3 hpre
     (fun m' h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.2.1 fun q h ↦ .inl h, h.2.2.2⟩)
     fun m4 hf4 hq4 hcs4 ↦ ?_
-  -- `b35`: the comparison.
+  -- `b36`: the comparison.
   obtain ⟨hy0, hy1, hs4, hsv4⟩ := hq4
   rw [e01, e23] at hy0 hy1
   have hstk4 : SameOutside st3.data.dmem m4.dmem (Ctx.Stk m0) :=
@@ -144,7 +144,7 @@ theorem finish (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
       (by rw [NativeRustcVm.length_ewBytes])
   obtain ⟨hc0, hc1⟩ := ewAt_iff.mp hcl
   rw [loc_off] at hc1
-  refine exec_at (inf hp b35_in_code (by simp [b35])) run_b35 (c.fwf hf4) rfl (c.fmatch hf4)
+  refine exec_at (inf hp b36_in_code (by simp [b36])) run_b36 (c.fwf hf4) rfl (c.fmatch hf4)
     fun st5 hm5 hpc5 ↦ ?_
   have hf5 : FFr m0 st5.data :=
     Fr.ofBlock hf4 (c.fmatch hf4) hm5 (c.fwf hf4) rfl rfl rfl (fun _ h ↦ by cases h)

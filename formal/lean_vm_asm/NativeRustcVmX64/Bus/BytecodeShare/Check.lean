@@ -30,7 +30,7 @@ theorem inRange_zero {q : BitVec 64} : ¬ NativeRustcVm.InRange 0 0 q := by
   unfold NativeRustcVm.InRange; omega
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **Bytes of the frame kept by a call** writing a local `[lo, lo + n)` of the frame. -/
 theorem keep_local_call (h : BytecodeSharePre a s0 m0) {d d' : MachineData} (hat : At m0 432 d)
@@ -56,7 +56,7 @@ theorem keep_stack_call (h : BytecodeSharePre a s0 m0) {d d' : MachineData} (hat
 
 end
 
-variable [Host] {a : DecArea} {s0 s3 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 s3 : TState} {m0 : MachineData} {k : Nat}
 
 /-- **From `b6` to the copy or the tag `0`.** -/
 theorem check (hp : Placed code k) (h : BytecodeSharePre a s0 m0)

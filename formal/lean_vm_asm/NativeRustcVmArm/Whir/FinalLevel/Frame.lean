@@ -70,7 +70,7 @@ theorem cbz_load {o : Nat} {v : UInt64} (h : env.load 0 o 8 = v.toBitVec) :
 end
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -79,12 +79,12 @@ variable (c : Ctx a s0 level ba b w rounds m0)
 include c
 
 /-- The frame's byte `o` as a number. -/
-theorem loc_nat {o : Nat} (ho : o ≤ 2672) : (loc m0 o).toNat = m0.regs.SP.toNat - 2672 + o :=
+theorem loc_nat {o : Nat} (ho : o ≤ 2688) : (loc m0 o).toNat = m0.regs.SP.toNat - 2688 + o :=
   loc_toNat (by have := c.hN'; omega) ho
 
 /-- An input apart from the entry's stack is apart from the frame's bytes. -/
 theorem apart_loc {x : BitVec 64} {n o len : Nat} (h : WhirIn m0 x n finalLevelStack)
-    (hol : o + len ≤ 2672) : Apart x n (loc m0 o) len := by
+    (hol : o + len ≤ 2688) : Apart x n (loc m0 o) len := by
   have h2 := h.2
   have hN := c.hN'
   unfold OffStack Apart at h2
@@ -94,35 +94,35 @@ theorem apart_loc {x : BitVec 64} {n o len : Nat} (h : WhirIn m0 x n finalLevelS
   omega
 
 /-- The frame's bytes `[o, o + n)` for a callee using `N'` bytes below the frame. -/
-theorem locIn {st : MachineData} (hf : FFr m0 st) {N' : Nat} (hle : 2672 + N' ≤ finalLevelStack)
-    {o n : Nat} (hon : o + n ≤ 2672) : WhirIn st (loc m0 o) n N' :=
+theorem locIn {st : MachineData} (hf : FFr m0 st) {N' : Nat} (hle : 2688 + N' ≤ finalLevelStack)
+    {o n : Nat} (hon : o + n ≤ 2688) : WhirIn st (loc m0 o) n N' :=
   have h := c.localOk' hf hle hon
   ⟨⟨h.1, h.2.1⟩, h.2.2.2.2.1⟩
 
 /-- A slice of the frame for a callee. -/
 theorem locSlice {st : MachineData} (hf : FFr m0 st) {N' : Nat}
-    (hle : 2672 + N' ≤ finalLevelStack) {o : Nat} {n : UInt64} (hon : o + 16 * n.toNat ≤ 2672) :
+    (hle : 2688 + N' ≤ finalLevelStack) {o : Nat} {n : UInt64} (hon : o + 16 * n.toNat ≤ 2688) :
     SliceOk st (UInt64.ofBitVec (loc m0 o)) n N' :=
   c.locIn hf hle hon
 
 /-- The frame's bytes `[o, o + len)` kept by a call writing `[lo, lo + n)` of it, its stack and
 the outputs. -/
 theorem same_call {st : MachineData} (hf : FFr m0 st) {N' : Nat}
-    (hle : 2672 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat}
+    (hle : 2688 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat}
     (hs : SameOutside st.dmem d' fun q ↦
       InRange (stackBelow st N') N' q ∨ InRange (loc m0 lo) n q ∨ outs m0 q)
-    {o len : Nat} (hol : o + len ≤ 2672) (hd : o + len ≤ lo ∨ lo + n ≤ o) (hln : lo + n ≤ 2672) :
+    {o len : Nat} (hol : o + len ≤ 2688) (hd : o + len ≤ lo ∨ lo + n ≤ o) (hln : lo + n ≤ 2688) :
     NativeRustcVm.Layout.Same st.dmem d' (loc m0 o) len := by
   have hN := c.hN'
   have hsp := m0.regs.SP.toNat_lt
   refine NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ ?_
-  have hq0 : (loc m0 o + BitVec.ofNat 64 j).toNat = m0.regs.SP.toNat - 2672 + o + j := by
+  have hq0 : (loc m0 o + BitVec.ofNat 64 j).toNat = m0.regs.SP.toNat - 2688 + o + j := by
     rw [NativeRustcVm.toNat_add_ofNat (by rw [c.loc_nat (o := o) (by omega)]; omega),
       c.loc_nat (o := o) (by omega)]
   have hN2 := c.hN
   rcases hq with hq | hq | hq
-  · have hb := base_toNat (m0 := m0) (F := 2672 + N') (by omega)
-    have hnw : NoWrap (base m0 (2672 + N')) N' := by unfold NoWrap; rw [hb]; omega
+  · have hb := base_toNat (m0 := m0) (F := 2688 + N') (by omega)
+    have hnw : NoWrap (base m0 (2688 + N')) N' := by unfold NoWrap; rw [hb]; omega
     rw [stackBelow_eq hf.sp (N' := N') (by omega)] at hq
     have := (Sym.inRange_iff hnw).mp hq
     rw [hb, hq0] at this
@@ -131,7 +131,7 @@ theorem same_call {st : MachineData} (hf : FFr m0 st) {N' : Nat}
     have := (Sym.inRange_iff hlo).mp hq
     rw [c.loc_nat (o := lo) (by omega), hq0] at this
     omega
-  · refine c.outs_not_frame (F := 2672) (by rw [stack_eq]; decide) hq ?_
+  · refine c.outs_not_frame (F := 2688) (by rw [stack_eq]; decide) hq ?_
     rw [Sym.inRange_iff (base_noWrap (by omega)), hq0, base_toNat (by omega)]
     omega
 
@@ -139,9 +139,9 @@ omit c in
 /-- The frame's bytes `[o, o + len)` kept by a block whose writes miss them. -/
 theorem same_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (fenv m0 st rs) S st') (hwf : (fenv m0 st rs).WF) {o len : Nat}
-    (hmiss : missFrame S o len = true) (hol : o + len ≤ 2672) :
+    (hmiss : missFrame S o len = true) (hol : o + len ≤ 2688) :
     NativeRustcVm.Layout.Same st.dmem st'.dmem (loc m0 o) len := by
-  have hnw := hwf.noWrap 0 (base m0 2672) 2672 rfl
+  have hnw := hwf.noWrap 0 (base m0 2688) 2688 rfl
   refine NativeRustcVm.Layout.Same.of_sameOutside (hm.sameOutside hwf)
     fun i hi ⟨w, hw, b', sz, hb', h1, h2⟩ ↦ ?_
   rw [NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat (by omega)]
@@ -159,7 +159,7 @@ theorem same_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SS
       obtain ⟨b'', hb'', -⟩ := hm.regions _ _ _ hreg
       rw [hb'] at hb''
       cases hb''
-      have := hwf.disjoint w.r 0 b' (base m0 2672) sz 2672 hr hb' rfl
+      have := hwf.disjoint w.r 0 b' (base m0 2688) sz 2688 hr hb' rfl
       simp only [decide_eq_true_eq] at hsz
       omega
     · cases hsz
@@ -167,7 +167,7 @@ theorem same_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SS
 /-- **The `TState` kept** by a block writing the frame alone. -/
 theorem ts_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {s : TState}
     (hm : Match (fenv m0 st rs) S st') (hwf : (fenv m0 st rs).WF)
-    (hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2672) (hts : TStateAt st.dmem (tA m0) a s) :
+    (hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2688) (hts : TStateAt st.dmem (tA m0) a s) :
     TStateAt st'.dmem (tA m0) a s := by
   have hN := c.hN
   have hfp := c.ts0.footprint
@@ -181,7 +181,7 @@ theorem ts_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SSta
 theorem fr_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S S' : SState}
     (hf : FFr m0 st) (hm : Match (fenv m0 st rs) S st) (hm' : Match (fenv m0 st rs) S' st')
     (hwf : (fenv m0 st rs).WF) (hsp : S'.sp = S.sp)
-    (hS : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ 2576) : FFr m0 st' :=
+    (hS : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ 2592) : FFr m0 st' :=
   Fr.ofBlockW hf hm hm' hwf rfl hsp (fun _ h ↦ by cases h) rfl (by rw [stack_eq]; decide) c.hN
     slots_le fun w hw ↦ .inl ⟨(hS w hw).1, by have := (hS w hw).2; omega, fun p hp ↦ .inl (by
       have := (hS w hw).2; have := slots_ge p hp; omega)⟩
@@ -191,14 +191,14 @@ end Ctx
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 /-- **A call** writing its stack, the frame's bytes `[lo, lo + n)` and the outputs. -/
 theorem Ctx.call (c : Ctx a s0 level ba b w rounds m0) {st : MachineState} (hf : FFr m0 st.data)
     {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {N' lo n : Nat} {next : Int64}
-    {R : MachineState → Prop} (hle : 2672 + N' ≤ finalLevelStack) (hlo : lo + n ≤ 2576)
+    {R : MachineState → Prop} (hle : 2688 + N' ≤ finalLevelStack) (hlo : lo + n ≤ 2592)
     (hspec : Spec (Labels.label l) P Q) (hpc : st.pc = Labels.label l ∧ retOf st.data = next)
     (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦

@@ -9,14 +9,15 @@ public import NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back.Model
 # `verify_keccak`'s back half: common facts (x86-64)
 
 A bounds check `x < c` the code makes before a slice (`eval_ite_ult`), ranges of one region apart
-(`sepR2`), the regions' bases as `off` (`ob1`, `ob2`), a claim's point in the frame
+(`sepR2`), the regions' bases as `off` (`ob1`, `ob2`, `ob5`), a claim's point in the frame
 (`ClaimAt.pointAt`).
 -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
 
 public section
@@ -55,14 +56,16 @@ theorem add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
 section
-variable [Labels] {m0 : MachineData} {a : DecArea} {inst : Array EW}
+variable [Labels] {m0 : MachineData} {a : Region} {inst : Array EW}
 
 theorem ob1 : off (ob m0 1) 0 = reg m0 .rdi := off0 _
 
 theorem ob2 (o : Nat) : off (ob m0 2) o = off (reg m0 .r9) o := rfl
 
+theorem ob5 : off (ob m0 5) 0 = keccakScaled m0 := off0 _
+
 /-- Two ranges of one region apart. -/
-theorem sepR2 (c : Ctx a inst m0) {i o n p l : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) (hn : o + n ≤ rsz i)
+theorem sepR2 (c : Ctx a inst m0) {i o n p l : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) (hn : o + n ≤ rsz i)
     (hl : p + l ≤ rsz i) (hn0 : 0 < n) (hl0 : 0 < l) (h : o + n ≤ p ∨ p + l ≤ o) :
     Sep (off (ob m0 i) o).toNat n (off (ob m0 i) p).toNat l := by
   rw [offR c h1 h4 (by omega), offR c h1 h4 (by omega)]

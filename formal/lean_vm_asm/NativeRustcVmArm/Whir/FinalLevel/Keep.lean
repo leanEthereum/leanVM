@@ -41,7 +41,7 @@ theorem whirIn_pre {m : MachineData} {x : BitVec 64} {N n S : Nat} (h : WhirIn m
   have := WhirIn.sub h (o := 0) (n := n) (by omega)
   rwa [show x + BitVec.ofNat 64 0 = x from BitVec.add_zero x] at this
 
-variable [Labels] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -51,7 +51,7 @@ include c
 
 /-- A callee's stack and the frame's bytes are in the entry's stack. -/
 theorem in_stack {st : MachineData} (hf : FFr m0 st) {N' : Nat}
-    (hle : 2672 + N' ≤ finalLevelStack) {lo n : Nat} (hln : lo + n ≤ 2672) {q : BitVec 64}
+    (hle : 2688 + N' ≤ finalLevelStack) {lo n : Nat} (hln : lo + n ≤ 2688) {q : BitVec 64}
     (h : InRange (stackBelow st N') N' q ∨ InRange (loc m0 lo) n q) :
     InRange (stackBelow m0 finalLevelStack) finalLevelStack q := by
   have hN := c.hN'
@@ -62,7 +62,7 @@ theorem in_stack {st : MachineData} (hf : FFr m0 st) {N' : Nat}
   refine (Sym.inRange_iff (x := stackBelow m0 finalLevelStack) (by rw [hS]; omega)).mpr ?_
   rw [hS]
   rcases h with h | h
-  · have hb := base_toNat (m0 := m0) (F := 2672 + N') (by omega)
+  · have hb := base_toNat (m0 := m0) (F := 2688 + N') (by omega)
     rw [stackBelow_eq hf.sp (N' := N') (by omega)] at h
     rw [Sym.inRange_iff (by rw [hb]; omega), hb] at h
     omega
@@ -72,7 +72,7 @@ theorem in_stack {st : MachineData} (hf : FFr m0 st) {N' : Nat}
 /-- **Bytes of the `WhirW` kept** by a call writing its stack, the frame's bytes `[lo, lo + n)`
 and the `TState`. -/
 theorem w_same {st : MachineData} (hf : FFr m0 st) {N' : Nat}
-    (hle : 2672 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat} (hln : lo + n ≤ 2672)
+    (hle : 2688 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat} (hln : lo + n ≤ 2688)
     (hs : SameOutside st.dmem d' fun q ↦
       InRange (stackBelow st N') N' q ∨ InRange (loc m0 lo) n q ∨ InRange (tA m0) tstateBytes q)
     {o len : Nat} (hol : o + len ≤ whirBytes) :
@@ -94,13 +94,13 @@ abbrev Stk (m0 : MachineData) : BitVec 64 → Prop :=
 /-- A block writing the frame alone writes the entry's stack. -/
 theorem blk_stk {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (fenv m0 st rs) S st') (hwf : (fenv m0 st rs).WF)
-    (hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2672) : SameOutside st.dmem st'.dmem (Stk m0) :=
+    (hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2688) : SameOutside st.dmem st'.dmem (Stk m0) :=
   NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun _ hq ↦
     frame_sub c.hN (by rw [stack_eq]; decide) (written_r0 hwf rfl hS hq)
 
 /-- A call writing its stack and the frame's bytes `[lo, lo + n)` writes the entry's stack. -/
 theorem call_stk {st : MachineData} (hf : FFr m0 st) {N' : Nat}
-    (hle : 2672 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat} (hln : lo + n ≤ 2672)
+    (hle : 2688 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat} (hln : lo + n ≤ 2688)
     (hs : SameOutside st.dmem d' fun q ↦
       InRange (stackBelow st N') N' q ∨ InRange (loc m0 lo) n q) :
     SameOutside st.dmem d' (Stk m0) :=
@@ -120,36 +120,10 @@ theorem ts_stk {d d' : Mem 64} (hk : Keeps d d') (hs : SameOutside d d' (Stk m0)
     c.ts0.footprint.2.1.2 (base_noWrap c.hN) hd hq⟩) hs
 
 /-- The decoded area as an input. -/
-theorem decIn : WhirIn m0 a.words (8 * a.len) finalLevelStack :=
+theorem decIn : WhirIn m0 a.addr (a.size) finalLevelStack :=
   ⟨⟨c.ts0.footprint.2.1.1, c.ts0.footprint.2.1.2⟩, c.tok.2.1⟩
 
 end Ctx
-
-section
-open NativeRustcVm.Sumcheck LeanVM.Protocol.Compile
-
-omit [Labels] in
-/-- **The rows moved**: their header copied to `r'`, their openings kept. -/
-theorem rowsAt_move {d d' : Mem 64} {r r' p : BitVec 64} {rows : Array (Array UInt64)}
-    (h : RowsAt d r p rows)
-    (hh : ∀ w0 w1 w2 w3 : UInt64, NativeRustcVm.WordsAt d r [w0, w1, w2, w3] →
-      NativeRustcVm.WordsAt d' r' [w0, w1, w2, w3])
-    (ho : NativeRustcVm.Layout.Same d d' p (8 * openingsWords)) : RowsAt d' r' p rows := by
-  obtain ⟨hp0, hsz, w, hw, hhdr, hrow⟩ := h
-  refine ⟨hp0, hsz, w, hw, hh _ _ _ _ hhdr,
-    fun j hj ↦ ⟨(hrow j hj).1, bytesAt_congr (hrow j hj).2 fun i hi ↦ ?_⟩⟩
-  rw [off, NativeRustcVm.addr_add_add]
-  refine ho _ ?_
-  rw [NativeRustcVm.length_wordsBytes, Array.length_toList, (hrow j hj).1] at hi
-  have : wireMaxQueries = 256 := rfl
-  have : wireMaxLeafWords = 64 := rfl
-  have : NativeVm.openingWords = 193 := rfl
-  have : openingsWords = 49408 := rfl
-  have hj' : j < 256 := by omega
-  show _ < 8 * 49408
-  nlinarith
-
-end
 
 end
 

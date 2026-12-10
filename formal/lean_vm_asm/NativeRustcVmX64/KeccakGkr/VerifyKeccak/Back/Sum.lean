@@ -14,12 +14,13 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea TStateAt tstateBytes)
+open NativeRustcVm.Transcript (TStateAt tstateBytes)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt)
 
 public section
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
@@ -27,16 +28,16 @@ theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
       (SumcheckPlainPost a s))
     {st : MachineState} {V : Vs} {s1 : TState} {cl : KeccakClaimW} {outs : Array ColumnClaimW}
     (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b55Offset wrB t52 (vv m0 V) st)
-    (hcl : ClaimAt st.data.dmem (off (fb m0) 992) cl)
+    (hcl : ClaimAt st.data.dmem (off (fb m0) 1024) cl)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s1)
     (hmod : (NativeVm.Model.verifyKeccak (reg m0 .rsi).toNat inst output).run s =
       (restSum (reg m0 .rsi).toNat cl outs).run s1)
     (cont : ∀ st' low v s2, At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b57Offset wrB t57 (vv m0 V) st' →
       (sumcheckPlain cl.value 3 4).run s1 = some ((low, v), s2) →
-      NativeRustcVm.EWAt st'.data.dmem (off (fb m0) 104) v →
-      NativeRustcVm.EWsAt st'.data.dmem (off (fb m0) 168) low.toList →
+      NativeRustcVm.EWAt st'.data.dmem (off (fb m0) 128) v →
+      NativeRustcVm.EWsAt st'.data.dmem (off (fb m0) 200) low.toList →
       TStateAt st'.data.dmem (reg m0 .rdi) a s2 →
-      Chg m0 st.data.dmem st'.data.dmem [(0, 232), (3296, 48)] [(1, 0, 760)] →
+      Chg m0 st.data.dmem st'.data.dmem [(0, 264), (3328, 48)] [(1, 0, 688)] →
       Kept st.data.dmem st'.data.dmem →
       Eventually (step1 Host.exe) (Goal a s cs inst output m0) st') :
     Eventually (step1 Host.exe) (Goal a s cs inst output m0) st := by
@@ -45,19 +46,19 @@ theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
   have hrc : RcAt m0 verifyKeccakStack := hpre.2.2.1
   have hl := fun ret ↦ ld_ew (rs := rsOf m0) (vals := vv m0 V) (ret := ret) hcl.1
   refine stepC (T' := t56) (vals' := vv m0 V) hp c h hat b55_in_code (by simp [b55])
-    run_b55 hat.2.mt (by decide) (oc := 32) (by decide) rfl (hsum s1)
+    run_b55 hat.2.mt (by decide) (oc := 48) (by decide) rfl (hsum s1)
     (Sk := sumcheckPlainStack) (by rw [vk_eq]; decide)
-    (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(96, 24), (168, 64)])
-    (Oc := [(1, 0, 760)]) (fun mc m' hmc hq ↦ ?_) (by decide) (by decide) (by decide)
+    (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(120, 24), (200, 64)])
+    (Oc := [(1, 0, 688)]) (fun mc m' hmc hq ↦ ?_) (by decide) (by decide) (by decide)
     (by decide) (by decide) rfl rfl rfl (by vtacC)
     (fun i hi ↦ nomatch tregE (rfl : t56.reg .rax = some (.reg .rax)) hi)
     (fun i hi ↦ nomatch tregE (rfl : t56.reg .rdx = some (.reg .rdx)) hi)
     rfl rfl rfl (fun _ _ _ _ _ h ↦ by cases h) rfl
     fun st1 hpc1 hB1 ⟨mc, hmc, hrsp, hq, hch⟩ hc1 hk1 ↦ ?_
-  · have ca : CallAt m0 wrB 32 mc := ⟨hrsp, by decide, hk, hso⟩
-    have rdi : reg mc .rdi = off (fb m0) 96 := (hmc.regs .rdi _ rfl).trans (ev_frame 96)
+  · have ca : CallAt m0 wrB 48 mc := ⟨hrsp, by decide, hk, hso⟩
+    have rdi : reg mc .rdi = off (fb m0) 120 := (hmc.regs .rdi _ rfl).trans (ev_frame 120)
     have rsi : reg mc .rsi = reg m0 .rdi := hmc.regs .rsi _ rfl
-    have r9 : reg mc .r9 = off (fb m0) 168 := (hmc.regs .r9 _ rfl).trans (ev_frame 168)
+    have r9 : reg mc .r9 = off (fb m0) 200 := (hmc.regs .r9 _ rfl).trans (ev_frame 200)
     have r8 : reg mc .r8 = 3#64 := hmc.regs .r8 _ rfl
     have arg : stackArg mc 0 = 4#64 :=
       stackArg_of hmc rfl rfl (by decide) (i := 0) (v := .lit 4) (by decide) (by decide)
@@ -70,12 +71,12 @@ theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
       ca.outF c h (by rw [vk_eq]; decide) (by decide) (by decide),
       sepF0 c (by decide) (by decide) (by decide), ?_⟩
     apply ca.got c (by rw [vk_eq]; decide)
-    simp only [NativeRustcVm.Transcript.DecArea.region, tstateBytes, show (4#64).toNat = 4 from rfl]
+    simp only [tstateBytes, show (4#64).toNat = 4 from rfl]
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl
-    · exact ⟨(reg m0 .rdi, 760), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+    · exact ⟨(reg m0 .rdi, 688), by simp, le_rfl, le_rfl⟩
+    · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
     · refine ⟨(stackBelow m0 verifyKeccakStack, verifyKeccakStack + 8), by simp, ?_, ?_⟩
       all_goals
         dsimp only [Prod.fst, Prod.snd]
@@ -91,9 +92,9 @@ theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
         rw [vk_eq] at *
         omega
     · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩
-  · have rdi : reg mc .rdi = off (fb m0) 96 := (hmc.regs .rdi _ rfl).trans (ev_frame 96)
+  · have rdi : reg mc .rdi = off (fb m0) 120 := (hmc.regs .rdi _ rfl).trans (ev_frame 120)
     have rsi : reg mc .rsi = off (ob m0 1) 0 := (hmc.regs .rsi _ rfl).trans (off0 _).symm
-    have r9 : reg mc .r9 = off (fb m0) 168 := (hmc.regs .r9 _ rfl).trans (ev_frame 168)
+    have r9 : reg mc .r9 = off (fb m0) 200 := (hmc.regs .r9 _ rfl).trans (ev_frame 200)
     have arg : stackArg mc 0 = 4#64 :=
       stackArg_of hmc rfl rfl (by decide) (i := 0) (v := .lit 4) (by decide) (by decide)
     obtain ⟨-, hso, hsv⟩ := hq
@@ -102,9 +103,9 @@ theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
       (fun h ↦ .inr (inR_frame rdi List.mem_cons_self h)) fun h ↦ h.elim
       (fun h ↦ .inr (inR_frame r9 (by decide) h)) fun h ↦ h.elim
       (fun h ↦ .inr (inR_reg rsi List.mem_cons_self h)) .inl) hsv
-  have rdi : reg mc .rdi = off (fb m0) 96 := (hmc.regs .rdi _ rfl).trans (ev_frame 96)
+  have rdi : reg mc .rdi = off (fb m0) 120 := (hmc.regs .rdi _ rfl).trans (ev_frame 120)
   have rsi : reg mc .rsi = reg m0 .rdi := hmc.regs .rsi _ rfl
-  have r9 : reg mc .r9 = off (fb m0) 168 := (hmc.regs .r9 _ rfl).trans (ev_frame 168)
+  have r9 : reg mc .r9 = off (fb m0) 200 := (hmc.regs .r9 _ rfl).trans (ev_frame 200)
   have r8 : reg mc .r8 = 3#64 := hmc.regs .r8 _ rfl
   have arg : stackArg mc 0 = 4#64 :=
     stackArg_of hmc rfl rfl (by decide) (i := 0) (v := .lit 4) (by decide) (by decide)
@@ -128,16 +129,16 @@ theorem sumStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
   simp only [PcOk] at hpc2
   cases res with
   | none =>
-    rw [tag32 (env := envZ m0 st1.data 3344 3368 (rsOf m0) (vv m0 V) 0)
+    rw [tag32 (env := envZ m0 st1.data 3376 3408 (rsOf m0) (vv m0 V) 0)
       (Or.inl rfl) hopt] at hpc2
     exact failG hp hpre hB2 hpc2 (by decide) (hmod.trans (restSum_none hr))
   | some p =>
     obtain ⟨⟨low, v⟩, s2⟩ := p
     obtain ⟨htag, hv⟩ := hopt
-    rw [tag32 (env := envZ m0 st1.data 3344 3368 (rsOf m0) (vv m0 V) 0)
+    rw [tag32 (env := envZ m0 st1.data 3376 3408 (rsOf m0) (vv m0 V) 0)
       (Or.inr rfl) htag] at hpc2
     simp only [show ((1 : UInt64) != 1) = false from rfl, Bool.false_eq_true, ↓reduceIte] at hpc2
-    rw [toff, show 96 + 8 = 104 from rfl] at hv
+    rw [toff, show 120 + 8 = 128 from rfl] at hv
     have hlow4 : low.size = 4 := by
       have hr' := hr
       rw [← NativeRustcVm.Sumcheck.sumcheckFn_none] at hr'

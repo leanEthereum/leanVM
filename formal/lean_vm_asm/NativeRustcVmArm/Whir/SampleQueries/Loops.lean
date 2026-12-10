@@ -19,7 +19,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {m1 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData} {k : Nat}
 
 /-- **The inner loop**, from its head after `i` positions, to `b8`. -/
 theorem inner_run (hp : Placed code k) (h : SampleQueriesPre a s0 m1)

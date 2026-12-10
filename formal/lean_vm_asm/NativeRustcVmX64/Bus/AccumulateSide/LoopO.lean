@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.LoopKB
 public import NativeRustcVmX64.Bus.AccumulateSide.FactsO
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 
 /-!
 # `accumulate_side`: the framework ones (x86-64)
@@ -26,7 +26,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- **A turn of the framework ones.** -/
 theorem turnO (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < SL.framework.size) {st : MachineData}
     (hst : St m0 Z (Vt SL m0 (lpO SL m0 j)) DO 8 st) :
     Eventually (step1 Host.exe) (fun st' ↦

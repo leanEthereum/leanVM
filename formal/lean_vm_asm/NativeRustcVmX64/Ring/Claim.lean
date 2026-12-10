@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Ring.Claim.Exec
 public import NativeRustcVmX64.Ring.Stack
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmX64.Code.Vm.RingClaimWeight.Names
 public import NativeRustcVmX64.Code.Vm.RingWeight.Names
 
@@ -128,8 +128,8 @@ variable [Host] {k : Nat}
 
 /-- **`ring_claim_weight` meets its contract.** -/
 theorem ringClaimWeight_spec (hp : Placed code k)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     (hrw : Spec (Labels.label NativeRustcVmX64.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
     Spec (Labels.label NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost := by
@@ -221,7 +221,7 @@ theorem ringClaimWeight_spec (hp : Placed code k)
     · rw [ite_eq_right hlt] at e1dx
       rw [← slice_keep hst hs1 hx]
       exact slice_above (by omega) e1dx (by rw [e1cx])
-  have hpre1 : EqEvalFnOfEqAbovePre st1.data := by
+  have hpre1 : EqEvalFnOfProgramEvaluatePre st1.data := by
     refine ⟨stackOk_callee hst hf1.kept hsp1 (by decide), by rw [e1di, e1cx]; omega, ?_⟩
     have hxs' : OffStack st1.data (stackArg m0 0) (16 * (stackArg m0 1).toNat) eqEvalFnStack :=
       apart_callee hx.2 hsp1 hst.1 (by decide)

@@ -4,7 +4,7 @@ public import NativeRustcVmX64.Bus.VerifyBusBalance.ClaimsB
 public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmX64.Code.Vm.BufEW63Extend.Names
 public import NativeRustcVmX64.Code.Vm.BytecodeShare.Names
-public import NativeRustcVmX64.Code.Vm.ComputedBytecodeValue.Names
+public import NativeRustcVmX64.Code.Vm.BufEW67Extend.Names
 public import NativeRustcVmX64.Code.Vm.Kpow.Names
 public import NativeRustcVmX64.Code.Vm.PushClaim.Names
 public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0.Names
@@ -24,7 +24,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus.
 open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 /-- A state of the zeroing loop's rounds. -/
 theorem match_l2 {d : MachineData} (fr : St m0 104 d) {i : Nat}
@@ -35,8 +35,8 @@ theorem match_l2 {d : MachineData} (fr : St m0 104 d) {i : Nat}
 /-- **The bytecode point's zeroing**, from round `i` (`NativeRustcVmX64.Vm.VerifyBusBalance.label_17`, `k + NativeRustcVmX64.Vm.VerifyBusBalance.b36Offset`). -/
 theorem loop_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hbs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s) (BytecodeSharePost a s))
-    (hcbv : Spec (Labels.label NativeRustcVmX64.Vm.ComputedBytecodeValue.entryLabel) ComputedBytecodeValuePre
-      ComputedBytecodeValuePost)
+    (hext67 : Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
+      (BufEWExtendPost 67))
     (hkp : Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
     (hfc : Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel) FpClosurePre FpClosurePost)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
@@ -45,8 +45,7 @@ theorem loop_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     {w pt tv mem : Array EW} {beta mf bf : EW} {s3 : TState}
     (hrun : (verifyBusBalance L).run s0 =
       ((bytecodeShare w (pt.extract 0 L.logBytecode)).run s3).bind fun y4 ↦
-        ((computedBytecodeValue L.bytecode y4.1.2.1 y4.1.2.2).run y4.2).bind fun y5 ↦
-          some (resultOf L w beta pt tv mem mf bf y4.1.1 y4.1.2.1, y5.2)) :
+        some (resultOf L w beta pt tv mem mf bf y4.1.1 y4.1.2.1 y4.1.2.2, y4.2)) :
     ∀ n i, i + n = 16 → ∀ d, ClSt a L m0 w pt tv mem beta mf bf s3 (claimsOf L pt mem mf bf) d →
       reg d .rax = BitVec.ofNat 64 (56 + 64 * i) →
       Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b36Offset)⟩ := by
@@ -68,8 +67,8 @@ theorem loop_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     have A1 := A.regs fr1 sm1 (fun r hr ↦ hk.reg hm1 (clRegs_cs r hr).2.1) hts1 hcl1
     simp only [PcOk, SBool.eval, show i = 16 by omega, decide_true, ↓reduceIte] at hpc1
     refine at_pc (hpc1.trans (hp.label (label_of_infix b38_in_code rfl)))
-      (share_spec hp h hbs hcbv hkp hfc hacc hext A1.fr hrun A1.sm A1.xbx A1.x13 A1.x14 A1.xbp
-        A1.x12 A1.ts A1.cl)
+      (share_spec hp h hbs hext67 hkp hfc hacc hext A1.fr hrun A1.sm A1.x15 A1.x13 A1.x14 A1.xbp
+        A1.xbx A1.ts A1.cl)
   | succ n ih =>
     intro i hi d A hrax
     obtain ⟨S, hx, hmid, hw, -, hk, hra⟩ := of_ok36 (ok36_all i (by omega))
@@ -110,8 +109,8 @@ theorem loop_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
 theorem claimsB_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hpc : ∀ cs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     (hbs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s) (BytecodeSharePost a s))
-    (hcbv : Spec (Labels.label NativeRustcVmX64.Vm.ComputedBytecodeValue.entryLabel) ComputedBytecodeValuePre
-      ComputedBytecodeValuePost)
+    (hext67 : Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
+      (BufEWExtendPost 67))
     (hkp : Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
     (hfc : Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel) FpClosurePre FpClosurePost)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
@@ -120,8 +119,7 @@ theorem claimsB_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     {w pt tv mem : Array EW} {beta mf bf : EW} {s3 : TState}
     (hrun : (verifyBusBalance L).run s0 =
       ((bytecodeShare w (pt.extract 0 L.logBytecode)).run s3).bind fun y4 ↦
-        ((computedBytecodeValue L.bytecode y4.1.2.1 y4.1.2.2).run y4.2).bind fun y5 ↦
-          some (resultOf L w beta pt tv mem mf bf y4.1.1 y4.1.2.1, y5.2))
+        some (resultOf L w beta pt tv mem mf bf y4.1.1 y4.1.2.1 y4.1.2.2, y4.2))
     {d : MachineData}
     (A : ClSt a L m0 w pt tv mem beta mf bf s3
       #[⟨LeanVM.Protocol.Verifier.memory0, pt.extract 0 L.logMemory, mem.getD 0 0⟩] d)
@@ -141,13 +139,13 @@ theorem claimsB_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     A2 hal2 fun d3 A3 ↦ ?_
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b30Offset + 2 = k + NativeRustcVmX64.Vm.VerifyBusBalance.b31Offset from by simpa only [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b30_length, NativeRustcVmX64.Vm.VerifyBusBalance.b30Length] using congrArg (k + ·) NativeRustcVmX64.Vm.VerifyBusBalance.b30_next]
   refine pushBlk h hpc (j := NativeRustcVmX64.Vm.VerifyBusBalance.b31Offset) (infix_of b31_in_code (by simp [b31]) hp) rfl exit_b31 ok_b31
-    A3 (by simp [claimCap]) lm A3.xbp A3.sm.w168 A3.sm.w160 (by decide) fun d4 A4 hal4 ↦ ?_
+    A3 (by simp [claimCap]) lm A3.xbp A3.sm.w160 A3.sm.w152 (by decide) fun d4 A4 hal4 ↦ ?_
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b31Offset + 7 = k + NativeRustcVmX64.Vm.VerifyBusBalance.b32Offset from by simpa only [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b31_length, NativeRustcVmX64.Vm.VerifyBusBalance.b31Length] using congrArg (k + ·) NativeRustcVmX64.Vm.VerifyBusBalance.b31_next]
   refine pushTest hp h (j := NativeRustcVmX64.Vm.VerifyBusBalance.b32Offset) (infix_of b32_in_code (by simp [b32]) hp) rfl exit_b32 ok_b32
     A4 hal4 fun d5 A5 ↦ ?_
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b32Offset + 2 = k + NativeRustcVmX64.Vm.VerifyBusBalance.b33Offset from by simpa only [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b32_length, NativeRustcVmX64.Vm.VerifyBusBalance.b32Length] using congrArg (k + ·) NativeRustcVmX64.Vm.VerifyBusBalance.b32_next]
   refine pushBlk h hpc (j := NativeRustcVmX64.Vm.VerifyBusBalance.b33Offset) (infix_of b33_in_code (by simp [b33]) hp) rfl exit_b33 ok_b33
-    A5 (by simp [claimCap]) lb A5.x12 A5.sm.w152 A5.sm.w144 (by decide) fun d6 A6 hal6 ↦ ?_
+    A5 (by simp [claimCap]) lb A5.xbx A5.sm.w144 A5.sm.w136 (by decide) fun d6 A6 hal6 ↦ ?_
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b33Offset + 7 = k + NativeRustcVmX64.Vm.VerifyBusBalance.b34Offset from by simpa only [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b33_length, NativeRustcVmX64.Vm.VerifyBusBalance.b33Length] using congrArg (k + ·) NativeRustcVmX64.Vm.VerifyBusBalance.b33_next]
   refine pushTest hp h (j := NativeRustcVmX64.Vm.VerifyBusBalance.b34Offset) (infix_of b34_in_code (by simp [b34]) hp) rfl exit_b34 ok_b34
     A6 hal6 fun d7 A7 ↦ ?_
@@ -163,7 +161,7 @@ theorem claimsB_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hd8 ▸ A7.cl)
   simp only [PcOk] at hpc8
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b35Offset + b35.length = k + NativeRustcVmX64.Vm.VerifyBusBalance.b36Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b35_next]] at hpc8
-  exact at_pc hpc8 (loop_spec hp h hbs hcbv hkp hfc hacc hext hrun 16 0 rfl st8.data A8
+  exact at_pc hpc8 (loop_spec hp h hbs hext67 hkp hfc hacc hext hrun 16 0 rfl st8.data A8
     (hm8.regs .rax _ hrax8))
 
 end

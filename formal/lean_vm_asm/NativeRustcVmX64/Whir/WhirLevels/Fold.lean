@@ -22,7 +22,7 @@ public section
 theorem roundsOff_le : roundsOff + (8 + roundBytes * roundCap) ≤ whirBytes := by decide
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 /-- What is apart from the stack is apart from the frame's region and the return address. -/
@@ -58,7 +58,7 @@ theorem Ctx.state_region (c : Ctx a s0 levels ba b claim m0 rate) {d : MachineDa
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **A level's fold rounds**: from `Head k`, `None` returned or `Mid k` at `b4`. -/
@@ -155,7 +155,7 @@ theorem fold_step (hp : Placed code k0)
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with (rfl | rfl | rfl | rfl) | har
       · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, le_rfl⟩
-      · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+      · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
       · exact ⟨(pA m0, whirBytes), by simp, le_rfl,
           Nat.add_le_add_left (by decide : stateBytes ≤ whirBytes) _⟩
       · have hnw : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := c.pout.1.2.1
@@ -249,7 +249,7 @@ theorem fold_step (hp : Placed code k0)
     rw [hsi] at hsome
     obtain ⟨hws', hrs', hts'⟩ := hsome w' rs s' hres
     obtain ⟨ha', hg', hr'⟩ := foldRounds_facts hres
-    refine .done _ (Or.inr ⟨hpc4, s', w', rs, hloop4, ?_, ⟨?_, ?_⟩, hk, ?_, ?_, ?_,
+    refine .done _ (Or.inr ⟨hpc4, s', w', rs, hloop4, ?_, ⟨?_, ?_⟩, hk, ?_, ?_, ?_, ?_,
       fun hk1 ↦ ?_, fun hk1 ↦ ?_⟩)
     · rw [hd4, ← hdi]; exact hts'
     · rw [hd4, ← hdx]; exact hws'
@@ -259,6 +259,7 @@ theorem fold_step (hp : Placed code k0)
     · rw [ha', hh.alphas, alphasAt_succ]
     · rw [hg', hh.glued]
     · rw [hr']; exact hh.roots
+    · exact ⟨hr' ▸ hh.openOk.1, hh.openOk.2⟩
     · rw [List.drop_eq_nil_of_le (by omega)] at hrun
       exact hrun.trans (run_final (level := lvl (logN m0) rate k) hres)
     · rw [c.drop_eq hk1] at hrun ⊢

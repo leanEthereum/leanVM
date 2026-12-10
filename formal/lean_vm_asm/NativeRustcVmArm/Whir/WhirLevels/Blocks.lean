@@ -25,7 +25,7 @@ theorem inf [Host] {k : Nat} (hp : Placed code k) {bl : List Directive} {j : Nat
 abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 96, 96)]
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 theorem frame_wf (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
@@ -59,7 +59,7 @@ theorem changes_of {st : MachineData} (hf : WFr m0 st) : ChangesIn m0 st whirLev
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k : Nat}
 
 /-- **A block reading the `n` bytes at register `r`**, from a state of the frame: the frame and

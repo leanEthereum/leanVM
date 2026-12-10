@@ -7,6 +7,9 @@ public import NativeRustcVmX64.Code.Vm.BufEW30Extend.Names
 public import NativeRustcVmX64.Code.Vm.Dot.Names
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
 public import NativeRustcVmX64.Code.Vm.EqKernel.Names
+public import NativeRustcVmX64.Code.Vm.FieldEqKernelScaled.Names
+public import NativeRustcVmX64.Code.Vm.ScaledFill.Names
+public import NativeRustcVmX64.Code.Vm.ScaledMul.Names
 public import NativeRustcVmX64.Code.Vm.InstanceWeights.Names
 public import NativeRustcVmX64.Code.Vm.LinearTranspose.Names
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
@@ -32,14 +35,13 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (DecArea)
 
 public section
 
 variable [Host] {k : Nat}
 
 /-- **`verify_layer` meets its contract**, given `bit_length`'s, `Buf<EW, 30>::extend`'s, `dot`'s,
-`EW::mul`'s, `eq_kernel`'s, `instance_weights`'s, `linear_transpose`'s, `memcpy`'s,
+`EW::mul`'s, `eq_kernel`'s, `eq_kernel_scaled`'s, `Scaled::fill`'s, `Scaled::mul`'s, `instance_weights`'s, `linear_transpose`'s, `memcpy`'s,
 `poly_eval`'s, `squeeze`'s, `sum_e`'s, the two sumchecks', `grind`'s and `read_scalars`'s. -/
 theorem verifyLayer_spec (hp : Placed code k)
     (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
@@ -47,6 +49,11 @@ theorem verifyLayer_spec (hp : Placed code k)
     (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heks : Spec (Labels.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel) EqKernelScaledPre
+      EqKernelScaledPost)
+    (hsf : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre
+      ScaledFillPost)
+    (hsm : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     (hiw : Spec (Labels.label NativeRustcVmX64.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
     (hlt : ∀ ws, Spec (Labels.label NativeRustcVmX64.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws)
       (LinearTransposePost ws))
@@ -67,7 +74,7 @@ theorem verifyLayer_spec (hp : Placed code k)
   have hl : Labels.label NativeRustcVmX64.Vm.VerifyLayer.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b0Offset) := hp.label NativeRustcVmX64.Vm.VerifyLayer.entry_at
   rw [hl]
   exact toAfterA hp (hrs a s) hmul hek hsum h fun p s1 d hA hrun ↦
-    back_run hp hbl hext hdot hmul hek hiw hlt hmemcpy hpe hsq hsum hspl hsl hgr hrs h hA hrun
+    back_run hp hbl hext hdot hmul heks hsf hsm hiw hlt hmemcpy hpe hsq hsum hspl hsl hgr hrs h hA hrun
 
 end
 

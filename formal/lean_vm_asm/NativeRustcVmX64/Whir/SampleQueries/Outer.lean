@@ -23,7 +23,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 
 /-- **At `b12`**: the `j`th challenge `(sq s).1` in RAX, RDX, `r` positions left in the frame's
 word `16`. -/
-structure AtB12 [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
+structure AtB12 [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -45,7 +45,7 @@ structure AtB12 [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : N
     (qs.toArray ++ (auxP (dep m0) (cnt m0 - j) r s).1, (auxP (dep m0) (cnt m0 - j) r s).2)
 
 /-- **At `b13`**: the challenge in the frame's words `64`, `56`, the chunk's size `n` in RCX. -/
-structure AtB13 [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
+structure AtB13 [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -112,7 +112,7 @@ theorem f40_eval [Labels] (env : Env) {n : Nat} (h : (env.regs .rcx).toNat = n) 
   omega
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- `PER_CHALLENGE` at its label in a context's state. -/
 theorem per_at (h : SampleQueriesPre a s0 m0) {st : MachineData} (hc : Ctx m0 st) :
@@ -133,7 +133,7 @@ theorem per_at (h : SampleQueriesPre a s0 m0) {st : MachineData} (hc : Ctx m0 st
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`b10`, `b11` and the squeeze**: no position left returns; else the challenge squeezed. -/
 theorem outer_step (hp : Placed code k) (h : SampleQueriesPre a s0 m0)

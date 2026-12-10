@@ -17,7 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcrip
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVmX64.Sumcheck (Ctx At testAl_eq)
 open NativeRustcVm.Sumcheck (readScalars_size)
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -40,7 +40,7 @@ theorem sub64 (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by
 theorem add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-theorem and30 : ∀ n < 17, BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n))
+theorem and30 : ∀ n < 17, BinOp.apply .and .W32 (BitVec.ofNat 64 n)
     (BitVec.ofNat 64 30) = BitVec.ofNat 64 (n % 32 / 2 * 2) := by decide +kernel
 
 theorem ite_len (x : BitVec 64) (h : x.toNat < 17) :
@@ -54,19 +54,20 @@ theorem ite_ptr (x y : BitVec 64) (h : x.toNat < 17) :
   rw [ult64]
   simp [h]
 
-variable {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- The front's outputs are outputs. -/
 theorem wFront_outs [Labels] (hpre : VerifyLayerPre a s c m0) : ∀ q, wFront m0 q → outs m0 q := by
   have g := geo_of hpre
   intro q hq
-  rcases hq with hq | hq
+  rcases hq with hq | hq | hq
   · exact .inl hq
-  · right; right
+  · right; right; left
     have := g.hs; have hl := g.lN
     rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at hq
     rw [Sym.inRange_iff (by omega), hl]
     omega
+  · exact .inr (.inr (.inr hq))
 
 /-- A range of the frame within a larger one. -/
 theorem fr_sub (g : Geo m0) {o n lo len : Nat} (h1 : lo ≤ o) (h2 : o + n ≤ lo + len)
@@ -75,6 +76,20 @@ theorem fr_sub (g : Geo m0) {o n lo len : Nat} (h1 : lo ≤ o) (h2 : o + n ≤ l
   have := g.top; have := g.hN
   rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at h
   rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)]
+  omega
+
+/-- Two apart ranges of the frame. -/
+theorem fr_disj (g : Geo m0) {o n o' n' : Nat} (hd : o + n ≤ o' ∨ o' + n' ≤ o)
+    (h2 : o + n ≤ 2024) (h3 : o' + n' ≤ 2024) {q : BitVec 64}
+    (h : InRange (off (stackBelow m0 2016) o) n q) :
+    ¬InRange (off (stackBelow m0 2016) o') n' q := by
+  have := g.top; have := g.hN
+  intro h'
+  by_cases hn : n = 0
+  · subst hn; unfold InRange at h; omega
+  by_cases hn' : n' = 0
+  · subst hn'; unfold InRange at h'; omega
+  rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at h h'
   omega
 
 /-- A range of the frame is in the frame. -/
@@ -156,7 +171,11 @@ theorem front (hp : Placed code k)
     rw [off_fr]
     exact (hm1.regs .rsi _ rfl).trans (eval_ptr0 472)
   have hrdx : reg st.data .rdx = 47#64 := hm1.regs .rdx _ rfl
-  have hrbx : reg st.data .rbx = 0#64 := hm1.regs .rbx _ rfl
+  have hr12 : reg st.data .r12 = 0#64 := hm1.regs .r12 _ rfl
+  have h40 : NativeRustcVm.WordAt st.data.dmem (off (stackBelow m0 2016) 40) (packV m0) :=
+    fwW hm1 rfl rfl (by decide) (by decide +kernel) (by
+      simp only [Sym.eval, SBool.eval, Env.ofMachine_regs]
+      exact packV_eq _)
   have hat : At m0 2000 st.data := hb1.at_ hpre hWo (by decide)
   have cx : Ctx m0 (tA m0) a 3232 2000 := ctx hpre (by decide)
   have hts : TStateAt st.data.dmem (tA m0) a s :=
@@ -168,7 +187,7 @@ theorem front (hp : Placed code k)
       OutOk st.data (reg st.data .rdi) a (reg st.data .rsi) (16 * (reg st.data .rdx).toNat)
         readScalarsStack ∧
       GotAt st.data readScalarsStack
-        [(reg st.data .rdi, tstateBytes), (a.words, 8 * a.len),
+        [(reg st.data .rdi, tstateBytes), (a.addr, a.size),
           (reg st.data .rsi, 16 * (reg st.data .rdx).toNat), (rcAddr, 192)] ["memcpy"]
     rw [hrdi, hrsi, hrdx]
     refine ⟨cx.stackOk hat (by decide), cx.rcAt hat (by decide), hts, cx.tstateOk hat (by decide),
@@ -178,7 +197,7 @@ theorem front (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl
     · exact ⟨_, by simp, le_rfl, le_rfl⟩
-    · exact ⟨_, by simp [NativeRustcVm.Transcript.DecArea.region], le_rfl, le_rfl⟩
+    · exact ⟨_, by simp, le_rfl, le_rfl⟩
     · refine ⟨(stackBelow m0 verifyLayerStack, verifyLayerStack + 8), by simp, ?_, ?_⟩
       all_goals
         have h47 : (47#64).toNat = 47 := rfl
@@ -192,27 +211,36 @@ theorem front (hp : Placed code k)
   obtain ⟨hok, hxs, hnext, hso, hsv⟩ := hq
   simp only [hrdi, hrsi, hrdx] at hok hxs hnext hso
   rw [show (47#64).toNat = productBits from rfl] at hok hxs hnext hso
+  have hso' : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (fun q ↦
+      InRange (stackBelow st.data readScalarsStack) readScalarsStack q ∨
+        (InRange (off (stackBelow m0 2000) 456) (16 * productBits) q ∨
+          InRange (tA m0) tstateBytes q)) :=
+    NativeRustcVm.SameOutside.mono hso fun q hq ↦ by
+      rcases hq with h | h | h
+      · exact .inr (.inl h)
+      · exact .inr (.inr h)
+      · exact .inl h
   have hb2 : Body m0 (wFront m0) 24 st2.data :=
-    Body.call g hWo hb1 (by decide) hsv hrsp2 (Sk := readScalarsStack) (by decide)
-      (Wc := fun q ↦ InRange (off (stackBelow m0 2000) 456) (16 * productBits) q ∨
-        InRange (tA m0) tstateBytes q)
-      (NativeRustcVm.SameOutside.mono hso fun q hq ↦ by
-        rcases hq with h | h | h
-        · exact .inr (.inl h)
-        · exact .inr (.inr h)
-        · exact .inl h)
+    Body.call g hWo hb1 (by decide) hsv hrsp2 (Sk := readScalarsStack) (by decide) hso'
       fun q hq ↦ by
         rcases hq with h | h
         · rw [off_fr] at h
           exact .inr (fr_sub g (by decide) (by decide) (by decide) h)
         · exact .inl (.inl h)
-  have hrbx2 : reg st2.data .rbx = 0#64 := (hsv.1 .rbx rfl).trans hrbx
+  have h40' : NativeRustcVm.WordAt st2.data.dmem (off (stackBelow m0 2016) 40) (packV m0) :=
+    (frSame_call g hb1 (by decide) hso' (o := 40) (n := 8) (by decide) (by decide)
+      fun q hq hin ↦ by
+        rcases hq with h | h
+        · rw [off_fr] at h
+          exact fr_disj g (by decide) (by decide) (by decide) h hin
+        · exact (frame_not_t hpre (fr_in g (by decide) hin)).1 h).word h40 le_rfl
+  have hr122 : reg st2.data .r12 = 0#64 := (hsv.1 .r12 rfl).trans hr12
   -- `b1`: `None` exits
   have hwf2 := wf0 hS hb2 (vars := fun _ ↦ 0) (ret := 0)
   have hm2 : Match (envB m0 st2.data [] (fun _ ↦ 0) 0) (fr 24) st2.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb2.rsp, trivial⟩ trivial trivial trivial
   obtain ⟨d2, pc2⟩ := st2
-  simp only at hpc2 hb2 hok hxs hnext hso hsv hrbx2 hm2 hwf2
+  simp only at hpc2 hb2 hok hxs hnext hso hsv hr122 hm2 hwf2 h40'
   subst hpc2
   refine Body.blk (o' := 24) g hb2 hwf2 (blk hp b1_in_code (by simp [b1])) e1 nofun hm2
     (by decide +kernel) (hex0 (by decide +kernel)) fun st3 hm3 hpc3 hb3 hs3 ↦ ?_
@@ -224,16 +252,16 @@ theorem front (hp : Placed code k)
     unfold OkAl at hok
     rw [show (d2.regs.get64 .rax).toNat % 256 = _ from hok]
     cases ((readScalars productBits).run s).isSome <;> rfl] at hpc3
-  have hrbx3 : reg st3.data .rbx = 0#64 := (hm3.regs .rbx _ rfl).trans hrbx2
+  have hr123 : reg st3.data .r12 = 0#64 := (hm3.regs .r12 _ rfl).trans hr122
   cases hr : (readScalars productBits).run s with
   | none =>
     rw [hr] at hpc3
     simp only [Option.isSome_none, Bool.not_false, ↓reduceIte] at hpc3
     obtain ⟨d3, pc3⟩ := st3
-    simp only at hpc3 hb3 hrbx3
+    simp only at hpc3 hb3 hr123
     subst hpc3
-    rw [lbl hp b87_in_code rfl]
-    exact exit50 hp hpre hWo hb3 (by rw [hrbx3, runL_none_rs hr]; rfl)
+    rw [lbl hp b88_in_code rfl]
+    exact exit50 hp hpre hWo hb3 (by rw [hr123, runL_none_rs hr]; rfl)
       (fun c' s' h ↦ by rw [runL_none_rs hr] at h; cases h)
   | some ps =>
     obtain ⟨p, s1⟩ := ps
@@ -250,23 +278,22 @@ theorem front (hp : Placed code k)
     have hcs : ∀ r, calleeSaved r = true → reg st3.data r = reg st.data r := fun r hr ↦
       (hm3.regs r (.reg r) (by cases r <;> first | rfl | exact absurd hr (by decide))).trans
         (hsv.1 r hr)
-    have hrbp : reg st3.data .rbp = (packV m0).toBitVec := by
-      rw [hcs .rbp rfl, show reg st.data .rbp = _ from hm1.regs .rbp _ rfl]
-      simp only [Sym.eval, SBool.eval, Env.ofMachine_regs]
-      exact packV_eq _
-    have hr12 : reg st3.data .r12 = tA m0 := by rw [hcs .r12 rfl]; exact hm1.regs .r12 _ rfl
-    have hr13 : reg st3.data .r13 = reg m0 .rdx := by rw [hcs .r13 rfl]; exact hm1.regs .r13 _ rfl
-    have hr14 : reg st3.data .r14 = cA m0 := by rw [hcs .r14 rfl]; exact hm1.regs .r14 _ rfl
-    have hr15 : reg st3.data .r15 = sA m0 := by rw [hcs .r15 rfl]; exact hm1.regs .r15 _ rfl
+    have h403 : NativeRustcVm.WordAt st3.data.dmem (off (stackBelow m0 2016) 40) (packV m0) := by
+      rw [hd3]; exact h40'
+    have hrbp : reg st3.data .rbp = reg m0 .rdx := by rw [hcs .rbp rfl]; exact hm1.regs .rbp _ rfl
+    have hr13 : reg st3.data .r13 = tA m0 := by rw [hcs .r13 rfl]; exact hm1.regs .r13 _ rfl
+    have hrbx : reg st3.data .rbx = cA m0 := by rw [hcs .rbx rfl]; exact hm1.regs .rbx _ rfl
+    have hr14 : reg st3.data .r14 = sA m0 := by rw [hcs .r14 rfl]; exact hm1.regs .r14 _ rfl
+    have hr15 : reg st3.data .r15 = dA m0 := by rw [hcs .r15 rfl]; exact hm1.regs .r15 _ rfl
     clear hm1 hm hwf hm3
     -- `b2`
     have hb3' : Body m0 (wFront m0) 24 st3.data := hb3
     have hwf3 := wfC hpre hb3' (vars := fun _ ↦ 0) (ret := 0)
     have hm3' : Match (envB m0 st3.data [(cA m0, 768)] (fun _ ↦ 0) 0)
-        (fr 24 [768] [] [] [(.reg .r14, 1, 0)]) st3.data :=
+        (fr 24 [768] [] [] [(.reg .rbx, 1, 0)]) st3.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb3'.rsp, trivial⟩ trivial trivial
-        ⟨by show reg st3.data .r14 = cA m0 + BitVec.ofInt 64 0
-            rw [hr14]; simp, trivial⟩
+        ⟨by show reg st3.data .rbx = cA m0 + BitVec.ofInt 64 0
+            rw [hrbx]; simp, trivial⟩
     obtain ⟨hlen, hlw, -⟩ := (hb3'.claim hpre fun _ h ↦ h).2.1
     have hlen' : c.mu.size < 17 := by
       have : c.mu.toList.length ≤ 16 := hlen
@@ -279,7 +306,7 @@ theorem front (hp : Placed code k)
     have hl16n : (BitVec.ofNat 64 c.mu.size).toNat < 17 := by
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hlen'
     obtain ⟨d3, pc3⟩ := st3
-    simp only at hpc3 hb3 hb3' hts3 hp3' hd3 hcs hrbp hr12 hr13 hr14 hr15 hm3' hwf3 hl16
+    simp only at hpc3 hb3 hb3' hts3 hp3' hd3 hcs hrbp hr13 hrbx hr14 hr15 hm3' hwf3 hl16 h403
     subst hpc3
     rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b1Offset + b1.length = k + NativeRustcVmX64.Vm.VerifyLayer.b2Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b1_next]]
     refine Body.blk (o' := 24) g hb3' hwf3 (blk hp b2_in_code (by simp [b2])) e2 nofun hm3'
@@ -289,7 +316,7 @@ theorem front (hp : Placed code k)
     obtain ⟨d4, pc4⟩ := st4
     simp only at hpc4 hm4 hb4 hs4
     subst hpc4
-    refine hcont p s1 d4 hr ⟨⟨hb4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    refine hcont p s1 d4 hr ⟨⟨hb4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
     · exact ts_blk0 hpre hwf3 hm4 (by decide +kernel) (by decide +kernel) hts3
     · exact (frSame_blk (o := 472) (n := 752) hwf3 hm4 (by decide +kernel) (by decide)
         (by decide +kernel)).ews hp3'
@@ -297,24 +324,27 @@ theorem front (hp : Placed code k)
     · have e3 : ∀ r, (envB m0 d3 [(cA m0, 768)] (fun _ ↦ 0) 0).regs r = reg d3 r := fun _ ↦ rfl
       intro q hq
       simp only [spills, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;>
-        refine fwW hm4 rfl rfl (by decide) (by decide +kernel) ?_ <;>
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only
+      case inr.inl =>
+        exact (frSame_blk (o := 40) (n := 8) hwf3 hm4 (by decide +kernel) (by decide)
+          (by decide +kernel)).word h403 le_rfl
+      all_goals
+        refine fwW hm4 rfl rfl (by decide) (by decide +kernel) ?_
         simp only [Sym.eval, SBool.eval, hl16, ite_len _ hl16n, ite_ptr _ _ hl16n, add64, e3, hrbp,
-          hr12, hr13, hr14, hr15]
-      · rfl
-      · rw [ult64, ite_eq_left_of_eq_true _ _ (by simpa using hl16n), BitVec.add_assoc]; rfl
+          hr13, hrbx, hr14, hr15]
+      all_goals first
+        | (rw [ult64, ite_eq_left_of_eq_true _ _ (by simpa using hl16n), BitVec.add_assoc]; rfl)
+        | rfl
     · exact (hm4.regs .rax _ rfl)
-    · exact (hm4.regs .r14 _ rfl)
-    · rw [show reg d4 .rbx = _ from hm4.regs .rbx _ rfl]
+    · exact (hm4.regs .r13 _ rfl)
+    · rw [show reg d4 .r12 = _ from hm4.regs .r12 _ rfl]
       simp only [Sym.eval, SBool.eval, hl16, ite_len _ hl16n]
       exact and30 _ hlen'
-    · exact (hm4.regs .r15 _ rfl)
-    · rw [show reg d4 .r12 = _ from hm4.regs .r12 _ rfl, show reg d4 .r13 = _ from hm4.regs .r13 _ rfl]
+    · exact (hm4.regs .rbx _ rfl)
+    · rw [show reg d4 .r14 = _ from hm4.regs .r14 _ rfl, show reg d4 .rbp = _ from hm4.regs .rbp _ rfl]
       rfl
     · decide
     · exact readScalars_size hr
-    · rw [show reg d4 .rsi = _ from hm4.regs .rsi _ rfl]
-      simp only [Sym.eval, SBool.eval, hl16, ite_len _ hl16n]
 
 end
 

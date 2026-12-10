@@ -111,7 +111,7 @@ theorem rodata_not_out {o : BitVec 64} {n : Nat} (h : NativeRustcVm.RodataApart 
   fun h' ↦ not_inRange_of_apart (h t) hn hr hq h'
 
 /-- A caller's output for a callee using `N'` bytes below an `F`-byte frame. -/
-theorem OutOk.callee {m0 d : MachineData} {t : BitVec 64} {a : DecArea} {o : BitVec 64}
+theorem OutOk.callee {m0 d : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {o : BitVec 64}
     {n N F N' : Nat} (h : OutOk m0 t a o n N) (hk : Kept m0.dmem d.dmem)
     (hsp : d.regs.SP.toBitVec = frameBase m0 F) (hn : N ≤ m0.regs.SP.toNat) (hF : F ≤ N)
     (hn' : N' ≤ N - F) : OutOk d t a o n N' :=

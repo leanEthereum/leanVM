@@ -20,7 +20,7 @@ open NativeRustcVm.Bus (busPointCap)
 
 public section
 
-variable [Host] {a : DecArea} {s0 s3 : TState} {m0 m : MachineData} {k : Nat} {v0 : BitVec 64}
+variable [Host] {a : NativeRustcVm.Region} {s0 s3 : TState} {m0 m : MachineData} {k : Nat} {v0 : BitVec 64}
 
 /-- **A turn of the pair loop.** -/
 theorem pair (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fin' a s0 m0 m v0 k)

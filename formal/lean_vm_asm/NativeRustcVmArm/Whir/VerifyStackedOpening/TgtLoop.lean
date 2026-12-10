@@ -20,7 +20,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedO
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -35,7 +35,7 @@ theorem tgt_tail (hp : Placed code k)
     {st : MachineData} (hc : Common a s layout cs m0 st)
     (x28 : (st.regs.getXReg .X28).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 608 * i))
     (x29 : st.regs.getXReg .X29 = (608 * (cs.size - i)).toUInt64)
-    (x20 : (st.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 120)
+    (x20 : (st.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128)
     (x19 : (st.regs.getXReg .X19).toBitVec =
       scA m0 + BitVec.ofNat 64 (8 + 16 * (1 + placedOf layout cs (i + 1))))
     (x21 : (st.regs.getXReg .X21).toBitVec = scA m0 + BitVec.ofNat 64 (8 + 16 * cntOf layout cs))
@@ -214,9 +214,9 @@ theorem tgt_step (hp : Placed code k)
   -- `b23`: the placement word
   have hlin := h.in_ok hc1.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3912 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
   rw [hlb] at hlin
-  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, 3912)]
+  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, 3920)]
   have hwf2 : env2.WF := Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hx8 : env2.regs .X8 = BitVec.ofNat 64 cs[i].column := by
     show (st1.data.regs.getXReg .X8).toBitVec = _
@@ -236,7 +236,7 @@ theorem tgt_step (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact (rv hm2' rfl).trans rfl
-  have e2x20 : (st2.data.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 120 :=
+  have e2x20 : (st2.data.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128 :=
     (hm2'.regs .X20 _ rfl).trans rfl
   have hc2 : Common a s layout cs m0 st2.data := hc1.blk hm2 hm2' hwf2 rfl rfl (by decide)
   have hidx : ((Sym.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (t3 .X8)).eval env2).toNat =
@@ -248,9 +248,9 @@ theorem tgt_step (hp : Placed code k)
     have := hidx
     simp only [Sym.eval, UnOp.apply, t3, BinOp.apply, Sym.low_W64, Sym.ext_W64, shiftW] at this
     exact this
-  have hw : env2.load 0 (120 + 24 * cs[i].column) 8 =
+  have hw : env2.load 0 (128 + 24 * cs[i].column) 8 =
       (NativeRustcVm.wordOf m0.dmem
-        (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column))).toBitVec := by
+        (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column))).toBitVec := by
     rw [Ring.load_eq_wordOf]
     exact congrArg UInt64.toBitVec (h.place_word hc1.fr (by omega))
   have hsome := onStack_isSome h.lay cs[i]
@@ -259,9 +259,9 @@ theorem tgt_step (hp : Placed code k)
   simp only [PcOk] at hpc2
   sym_simp at hpc2
   rw [hidx2, hw] at hpc2
-  by_cases hz : NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column)) = 0
+  by_cases hz : NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column)) = 0
   · have hc : ((NativeRustcVm.wordOf m0.dmem
-        (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column))).toBitVec == 0#64) = true := by
+        (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column))).toBitVec == 0#64) = true := by
       rw [hz]; rfl
     simp only [hc, ↓reduceIte] at hpc2
     rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_16 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b21Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b21Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_16_at]
@@ -280,7 +280,7 @@ theorem tgt_step (hp : Placed code k)
       · rw [k2 .X29 (by simp), k1 .X29 (by simp)]
     · rw [k2 .X28 (by simp)]; exact e1x28
   have hc : ((NativeRustcVm.wordOf m0.dmem
-      (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column))).toBitVec == 0#64) = false := by
+      (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column))).toBitVec == 0#64) = false := by
     apply beq_eq_false_iff_ne.mpr
     exact fun he ↦ hz (UInt64.toBitVec_inj.mp he)
   simp only [hc, Bool.false_eq_true, ↓reduceIte] at hpc2

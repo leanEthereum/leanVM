@@ -8,7 +8,7 @@ public import NativeRustcVmArm.Spec.Arrays
 /-!
 # `slot_weights`: the body's context
 
-The body (`Body`: the 176-byte frame, the rows written), the segment kernel (`segK`), what the
+The body (`Body`: the 160-byte frame, the rows and the `Scaled` written), the segment kernel (`segK`), what the
 loops leave in the rows (`prog`: the products of the segments' weights up to a flat index, zero
 elsewhere), and the rows at the end (`rows_final`: `keccakSlotWeights`, end to end).
 -/
@@ -19,6 +19,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
 open NativeRustcVmArm.Sumcheck
 open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (rowsFlat rowsBytes weightsBytes)
+open NativeRustcVm.Field (scaledBytes)
 
 @[expose] public section
 
@@ -26,17 +27,22 @@ open NativeRustcVm.KeccakGkr (rowsFlat rowsBytes weightsBytes)
 abbrev rowsA (m0 : MachineData) : BitVec 64 := m0.regs.X6.toBitVec
 /-- The bit weights. -/
 abbrev wA (m0 : MachineData) : BitVec 64 := m0.regs.X3.toBitVec
+/-- The `Scaled`. -/
+abbrev scA (m0 : MachineData) : BitVec 64 := m0.regs.X7.toBitVec
 /-- The frame's base. -/
-abbrev fbA (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 176
+abbrev fbA (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 160
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(168, .X19), (160, .X20), (152, .X21), (144, .X22), (136, .X23), (128, .X24), (120, .X25),
-    (112, .X26), (104, .X27), (96, .X28), (80, .X29), (88, .X30)]
+  [(152, .X19), (144, .X20), (136, .X21), (128, .X22), (120, .X23), (112, .X24), (104, .X25),
+    (96, .X26), (88, .X27), (80, .X28), (64, .X29), (72, .X30)]
 
-/-- The body: the 176-byte frame, the rows written. -/
+/-- The regions written: the rows, the `Scaled`. -/
+abbrev wsOf (m0 : MachineData) : List Region := [⟨rowsA m0, rowsBytes⟩, ⟨scA m0, scaledBytes⟩]
+
+/-- The body: the 160-byte frame, the rows and the `Scaled` written. -/
 abbrev Body (m0 st : MachineData) : Prop :=
-  Frame m0 176 slotWeightsStack slots [⟨rowsA m0, rowsBytes⟩] st
+  Frame m0 160 slotWeightsStack slots (wsOf m0) st
 
 /-- The segment kernel. -/
 def segK (logSteps : Nat) (c : KeccakClaimW) : Array EW :=
@@ -54,9 +60,9 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, 80 ≤ p.1 ∧ p.1 + 8 ≤ 176 := by decide
+theorem slots_le : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 160 := by decide
 
-theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 176 := fun p hp ↦ (slots_le p hp).2
+theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 160 := fun p hp ↦ (slots_le p hp).2
 
 theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r ∈ ([] : List XReg) := by
   intro r hr hn

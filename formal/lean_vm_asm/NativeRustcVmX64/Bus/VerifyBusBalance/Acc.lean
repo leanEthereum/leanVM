@@ -98,7 +98,7 @@ theorem formsBytes_le : formsBytes ≤ busBytes := by decide
 end
 
 public section
-variable [Labels] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- **The layout's bytes** as at the entry. -/
 theorem lay_same (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
@@ -119,7 +119,7 @@ theorem lay_at (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
 /-- The bus's first `n` bytes for a callee. -/
 theorem bus_inOk (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {c Nc n : Nat}
     (fr : St m0 c d) (hc : c ≤ 5472) (hle : 5520 - c + Nc ≤ NN) (hn : n ≤ busBytes) :
-    InOk d (reg m0 .r8) n Nc :=
+    InOk d (reg m0 .rdx) n Nc :=
   have hb := cal_out h fr hc hle (pre_bus h)
   ⟨⟨fun i hi ↦ hb.1 i (by omega), NativeRustcVm.NoWrap.mono hb.2.1 hn⟩,
     NativeRustcVm.Apart.mono hb.2.2.2.2.1 (Nat.le_refl _) (by omega) (Nat.le_refl _)
@@ -127,7 +127,7 @@ theorem bus_inOk (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {c Nc n :
 
 /-- The bus is apart from the frame's locals. -/
 theorem bus_loc (h : VerifyBusBalancePre a s0 L m0) {n j l : Nat} (hn : n ≤ busBytes)
-    (hjl : j + l ≤ 5520) : NativeRustcVm.Apart (reg m0 .r8) n (loc m0 j) l :=
+    (hjl : j + l ≤ 5520) : NativeRustcVm.Apart (reg m0 .rdx) n (loc m0 j) l :=
   NativeRustcVm.Apart.mono (apart_loc (pre_stack h) (pre_bus h).2.2.2.2.1 hjl) (Nat.le_refl _)
     (by omega) (Nat.le_refl _) (Nat.le_refl _)
 
@@ -139,7 +139,7 @@ theorem loc_ro (h : VerifyBusBalancePre a s0 L m0) {j l : Nat} (hjl : j + l ≤ 
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 open NativeRustcVmX64.Bus.FpClosure (stackArg_eq)
 
@@ -157,20 +157,20 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     {o ol : Nat} (ho8 : 96 ≤ o) (ho : o + 24 ≤ 5472) (hol8 : 96 ≤ ol) (hol : ol + 888 ≤ 5472)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
-    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .r8) F)
+    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rdx) F)
     (hfits : FitsUpTo F side)
-    (x0 : reg st.data .rdi = loc m0 o) (x1 : reg st.data .rsi = reg m0 .r8)
+    (x0 : reg st.data .rdi = loc m0 o) (x1 : reg st.data .rsi = reg m0 .rdx)
     (x2 : (reg st.data .rdx).toNat = side) (x3 : reg st.data .rcx = rodataAddr it)
     (x4 : (reg st.data .r8).toNat = (sideBlocks side).length) (x5 : reg st.data .r9 = reg m0 .rsi)
     (a0 : stackArg st.data 0 = loc m0 ol)
     (hfp : 0 < (stackArg st.data 2).toNat →
       InOk st.data (stackArg st.data 1) (16 * (stackArg st.data 2).toNat) accumulateSideStack ∧
-      NativeRustcVm.Apart (reg m0 .r8) formsBytes (stackArg st.data 1)
+      NativeRustcVm.Apart (reg m0 .rdx) formsBytes (stackArg st.data 1)
         (16 * (stackArg st.data 2).toNat) ∧
       NativeRustcVm.Apart (loc m0 ol) busLayoutBytes (stackArg st.data 1)
         (16 * (stackArg st.data 2).toNat))
     (hw : SliceOk st.data (stackArg st.data 3) (stackArg st.data 4) accumulateSideStack ∧
-      NativeRustcVm.Apart (reg m0 .r8) formsBytes (stackArg st.data 3)
+      NativeRustcVm.Apart (reg m0 .rdx) formsBytes (stackArg st.data 3)
         (16 * (stackArg st.data 4).toNat))
     (a7 : stackArg st.data 7 = loc m0 1800) (a8 : (stackArg st.data 8).toNat ≤ 63)
     {fps w pt : Array EW} {beta tree : EW}
@@ -187,12 +187,12 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     (cont : ∀ m2, St m0 8 m2 →
       OptEWAt m2.dmem (loc m0 o)
         (some (accumulateSide F side (sideOf L side) SL fps w beta pt tree).2) →
-      FormsAt m2.dmem (reg m0 .r8) (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 →
+      FormsAt m2.dmem (reg m0 .rdx) (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 →
       FitsUpTo (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 (side + 1) →
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨
           (NativeRustcVm.InRange (loc m0 o) 24 q ∨
-            NativeRustcVm.InRange (reg m0 .r8) formsBytes q)) →
+            NativeRustcVm.InRange (reg m0 .rdx) formsBytes q)) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
@@ -204,9 +204,9 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨rows, hrs, -, hrw, hbb⟩ := (pre_lay h).rows
   have hsl := lay_same h fr
   have hlay : LayoutWAt st.data.dmem (reg m0 .rsi) L := lay_at h fr
-  have hrw' : NativeRustcVm.WordsAt st.data.dmem (off (reg m0 .rsi) 72)
+  have hrw' : NativeRustcVm.WordsAt st.data.dmem (off (reg m0 .rsi) 80)
       (rows.toList.map Nat.toUInt64) :=
-    NativeRustcVm.Tables.WordsAt.of_same hrw (hsl.sub (o := 72) (k := 48) (by decide))
+    NativeRustcVm.Tables.WordsAt.of_same hrw (hsl.sub (o := 80) (k := 48) (by decide))
       (by simp [hrs, nTables])
   have hR := cal_ro h fr (by omega) hle'
   obtain ⟨hrb, hrnw, hrap⟩ := hR it
@@ -230,7 +230,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
   have hpt : 1800 + 16 * (stackArg st.data 8).toNat ≤ 5520 := by omega
   refine callF h (c := 0) (Nc := accumulateSideStack) (lo := o) (len := 24)
     (X := fun q ↦ NativeRustcVm.InRange (loc m0 o) 24 q ∨
-      NativeRustcVm.InRange (reg m0 .r8) formsBytes q)
+      NativeRustcVm.InRange (reg m0 .rdx) formsBytes q)
     (by omega) hle' ho (fun q hq ↦ hq.elim .inr fun h' ↦ .inl (.inr (.inl
       (inRange_mono h' hfb)))) (hacc L rows (sideBlocks side) F SL) fr hpc ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ ?_, hq.2.2.2⟩)
@@ -273,7 +273,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
         rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
         · exact got_apart_frame (pre_got h) hS hl N_ge (by omega)
         · exact NativeRustcVm.Apart.mono_right
-            (((pre_got h).1 l hl).2.2.2 (reg m0 .r8, busBytes) (by simp))
+            (((pre_got h).1 l hl).2.2.2 (reg m0 .rdx, busBytes) (by simp))
             (Nat.le_refl _) (by dsimp only; omega)
         · rw [← length_blocks, ← hit]
           apply ((pre_got h).1 l hl).2.2.2

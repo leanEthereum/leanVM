@@ -29,7 +29,7 @@ structure NoneRegs (m0 : MachineData) (m : MachineData) : Prop where
   x23 : (m.regs.getXReg .X23).toNat = cnt m0 - 2
 
 /-- The constant and the tail read, the state. -/
-structure NTailAt [Labels] (m0 : MachineData) (a : DecArea) (p0 : EW) (tail : Array EW)
+structure NTailAt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (p0 : EW) (tail : Array EW)
     (s1 : TState) (m : MachineData) : Prop where
   frame : RFrame m0 m
   head : NativeRustcVm.EWsAt m.dmem (msgAt m0 + BitVec.ofNat 64 0) [p0]
@@ -40,7 +40,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 theorem NoneRegs.of_saved {m m' : MachineData} (h : NoneRegs m0 m) (hsv : Saved m m') :

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Field.ClmulLow
 public import NativeVm.Model.Field
+public import Common.FieldBridgeK
 
 /-!
 # The product in `K`
@@ -9,13 +10,15 @@ public import NativeVm.Model.Field
 `clmul a b` is the carry-less product in two words: the low word by `coeff_clmulLow`, the high
 word the low word of the bit-reversed operands' product reversed back, the reversal being
 `Polynomial.reflect 63` (`toPoly_reverse`, `coeff_clmul_snd`), so that the pair is CompPoly's
-`carryLessMul` (`wordsToBitVec_clmul`). `reduce` is `BF64.reduceWords` (`reduce_eq`), so `kmul` is
-`BF64.mul`, the model's `kmul` (`kmul_eq`).
+`carryLessMul` (`wide_ofBitVec_clmul`). `reduce` is the statement's `K.reduce` (`reduce_eq`), so
+`kmul` is `BF64.mul`, which is the statement's product of the lanes (`K.toBF_mul`), the model's
+`kmul` (`kmul_eq`).
 -/
 
 namespace NativeRustcVm.Field
 
-open Polynomial BinaryField
+open Polynomial BinaryField LeanVM.Parameters
+open LeanVM.Fast.Field (wide getLsbD_wide)
 
 public section
 
@@ -66,34 +69,30 @@ theorem toPoly_clmul (a b : BitVec 64) :
     exact coeff_clmulLow a b hk
   · rw [ite_eq_left (by omega), coeff_clmul_snd, BitVec.getLsbD_of_ge _ k (by omega), zb_false,
       add_zero, show 64 + (k - 64) = k by omega]
-
 /-- The polynomial of a pair of words, `hi·x^64 + lo`. -/
-theorem toPoly_wordsToBitVec (hi lo : UInt64) :
-    toPoly (BF64.wordsToBitVec (hi, lo)) = toPoly hi.toBitVec * X ^ 64 + toPoly lo.toBitVec := by
-  have hh : BF64.highHalf (BF64.wordsToBitVec (hi, lo)) = hi.toBitVec := by
+theorem toPoly_wide (hi lo : UInt64) :
+    toPoly (wide hi lo) = toPoly hi.toBitVec * X ^ 64 + toPoly lo.toBitVec := by
+  have hh : BF64.highHalf (wide hi lo) = hi.toBitVec := by
     apply BitVec.eq_of_getLsbD_eq
     intro k hk
-    simp only [BF64.highHalf, BF64.wordsToBitVec, BitVec.getLsbD_setWidth,
-      BitVec.getLsbD_ushiftRight, hk, decide_true, Bool.true_and]
-    rw [BitVec.getLsbD_append, ite_eq_right (by omega), Nat.add_sub_cancel_left]
-  have hl : BF64.lowHalf (BF64.wordsToBitVec (hi, lo)) = lo.toBitVec := by
+    simp [BF64.highHalf, getLsbD_wide, hk]
+  have hl : BF64.lowHalf (wide hi lo) = lo.toBitVec := by
     apply BitVec.eq_of_getLsbD_eq
     intro k hk
-    simp only [BF64.lowHalf, BF64.wordsToBitVec, BitVec.getLsbD_setWidth, hk, decide_true,
-      Bool.true_and]
-    rw [BitVec.getLsbD_append, ite_eq_left hk]
+    simp [BF64.lowHalf, getLsbD_wide, hk]
   rw [BF64.toPoly_halves, hh, hl]
 
-theorem wordsToBitVec_clmul (a b : BitVec 64) :
-    BF64.wordsToBitVec (UInt64.ofBitVec (clmul a b).2, UInt64.ofBitVec (clmul a b).1) =
+/-- The pair `clmul` gives is CompPoly's `carryLessMul`. -/
+theorem wide_ofBitVec_clmul (a b : BitVec 64) :
+    wide (UInt64.ofBitVec (clmul a b).2) (UInt64.ofBitVec (clmul a b).1) =
       carryLessMul (w := 128) a b := by
   apply BF64.bitVec_toPoly_injective
-  rw [toPoly_carryLessMul _ _ (by norm_num), ← toPoly_clmul, toPoly_wordsToBitVec]
+  rw [toPoly_carryLessMul _ _ (by norm_num), ← toPoly_clmul, toPoly_wide]
 
-/-- **`reduce` is `BF64.reduceWords`.** -/
+/-- **`reduce` is the statement's `K.reduce`.** -/
 theorem reduce_eq (lo hi : BitVec 64) :
-    reduce lo hi = (BF64.reduceWords (UInt64.ofBitVec hi) (UInt64.ofBitVec lo)).toBitVec := by
-  simp only [reduce, BF64.reduceWords, BF64.tailLow, BF64.tailHigh, UInt64.toBitVec_xor,
+    reduce lo hi = (K.reduce (UInt64.ofBitVec hi) (UInt64.ofBitVec lo)).toBitVec := by
+  simp only [reduce, K.reduce, K.tailLow, K.tailHigh, UInt64.toBitVec_xor,
     UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight]
   simp [BitVec.shiftLeft_xor_distrib]
   ac_rfl
@@ -102,8 +101,8 @@ theorem reduce_eq (lo hi : BitVec 64) :
 theorem toQuot_reduce (lo hi : BitVec 64) :
     BF64.toQuot (BF64.ofBitVec (reduce lo hi)) =
       AdjoinRoot.mk BF64.basePoly (toPoly hi * X ^ 64 + toPoly lo) := by
-  rw [reduce_eq, BF64.toQuot, BF64.toPolyBF64, BF64.toBitVec_ofBitVec, BF64.reduceWords_eq,
-    BF64.toPoly_reduce, toPoly_wordsToBitVec, UInt64.toBitVec_ofBitVec, UInt64.toBitVec_ofBitVec,
+  rw [reduce_eq, BF64.reduce_wide, BF64.toQuot, BF64.toPolyBF64, BF64.toBitVec_ofBitVec,
+    BF64.toPoly_reduce, toPoly_wide, UInt64.toBitVec_ofBitVec, UInt64.toBitVec_ofBitVec,
     AdjoinRoot.mk_eq_mk]
   refine ⟨-((toPoly hi * X ^ 64 + toPoly lo) / BF64.basePoly), ?_⟩
   rw [EuclideanDomain.mod_eq_sub_mul_div]
@@ -118,13 +117,15 @@ theorem toQuot_kmul (a b : BitVec 64) :
 /-- `kmul` is `BF64.mul`. -/
 theorem kmul_eq_mul (a b : BitVec 64) :
     kmul a b = (BF64.mul (BF64.ofBitVec a) (BF64.ofBitVec b)).toBitVec := by
-  rw [kmul, reduce_eq, BF64.reduceWords_eq, wordsToBitVec_clmul]
+  rw [kmul, reduce_eq, BF64.reduce_wide, wide_ofBitVec_clmul]
   rfl
 
-/-- **`kmul` is the model's.** -/
+/-- **`kmul` is the model's**, the statement's product of the lanes (`K.toBF_mul`). -/
 theorem kmul_eq (a b : BitVec 64) :
     kmul a b = (NativeVm.Model.kmul (UInt64.ofBitVec a) (UInt64.ofBitVec b)).toBitVec := by
-  rw [kmul_eq_mul, BF64.mul_eq_mulShift]
+  rw [kmul_eq_mul]
+  show _ = (K.ofLane (UInt64.ofBitVec a) * K.ofLane (UInt64.ofBitVec b)).toBF.toBitVec
+  rw [K.toBF_mul]
   rfl
 
 /-- `kmul` on the model's lanes. -/

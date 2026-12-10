@@ -4,9 +4,9 @@ public import NativeRustcVmX64.Bus.VerifyBusBalance.Head
 public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmX64.Code.Vm.BitLength.Names
 public import NativeRustcVmX64.Code.Vm.BufEW63Extend.Names
+public import NativeRustcVmX64.Code.Vm.BufEW67Extend.Names
 public import NativeRustcVmX64.Code.Vm.BusLayout.Names
 public import NativeRustcVmX64.Code.Vm.BytecodeShare.Names
-public import NativeRustcVmX64.Code.Vm.ComputedBytecodeValue.Names
 public import NativeRustcVmX64.Code.Vm.Kpow.Names
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
 public import NativeRustcVmX64.Code.Vm.PushClaim.Names
@@ -23,8 +23,8 @@ public import NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
 # `verify_bus_balance` (x86-64)
 
 The three layouts (`head_spec`), the grind, the challenges and the GKR walk (`grind_spec`), the
-scalars and the claims (`scal_spec`, `claimsA_spec`, `claimsB_spec`), the bytecode share
-(`share_spec`), the three sides (`push_spec`, `pull_spec`, `count_spec`), the point and the totals
+scalars and the claims (`scal_spec`, `claimsA_spec`, `claimsB_spec`), the bytecode share and its
+point into the bus (`share_spec`), the three sides (`push_spec`, `pull_spec`, `count_spec`), the point and the totals
 (`tail_spec`): `verifyBusBalance_spec`.
 -/
 
@@ -54,8 +54,8 @@ theorem verifyBusBalance_spec (hp : Placed code k)
     (hpc : ∀ cs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     (hbs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s)
       (BytecodeSharePost a s))
-    (hcbv : Spec (Labels.label NativeRustcVmX64.Vm.ComputedBytecodeValue.entryLabel) ComputedBytecodeValuePre
-      ComputedBytecodeValuePost)
+    (hext67 : Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
+      (BufEWExtendPost 67))
     (hkp : Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
     (hfc : Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel) FpClosurePre FpClosurePost)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
@@ -66,7 +66,7 @@ theorem verifyBusBalance_spec (hp : Placed code k)
   intro a s0 L m0 h
   rw [show Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b0Offset) from hp.label NativeRustcVmX64.Vm.VerifyBusBalance.entry_at]
   exact head_spec hp h hbl hmc fun _ A ↦ grind_spec hp h hmc hbit (hgr a) (hsc a) hsq (hgkr a)
-    (fun _ _ _ _ _ _ A' ↦ scal_spec hp h (hrss a) (hrs a) hpc (hbs a) hcbv hkp hfc hacc hext A') A
+    (fun _ _ _ _ _ _ A' ↦ scal_spec hp h (hrss a) (hrs a) hpc (hbs a) hext67 hkp hfc hacc hext A') A
 
 end
 

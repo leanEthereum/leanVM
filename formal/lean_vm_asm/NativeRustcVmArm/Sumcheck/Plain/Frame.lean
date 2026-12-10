@@ -42,12 +42,12 @@ abbrev FrP [Labels] (m0 m : MachineData) : Prop :=
   Fr m0 160 sumcheckPlainStack slotsP keepP (outsOf (tP m0) (outP m0) (slP m0) (nP m0)) m
 
 /-- The model's run after `i` rounds. -/
-abbrev RoundsP (a : DecArea) (s : TState) (m0 : MachineData) (d : Mem 64) (i : Nat) (c : EW) :
+abbrev RoundsP (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (d : Mem 64) (i : Nat) (c : EW) :
     Prop :=
   Rounds d (tP m0) a (slP m0) (claimP m0) (cntP m0) (fun _ ↦ none) s i c
 
 /-- **The loop's invariant** at `.L2`, `i < n` rounds done. -/
-structure Inv [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (i : Nat) (m : MachineData) :
+structure Inv [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (i : Nat) (m : MachineData) :
     Prop where
   fr : FrP m0 m
   lt : i < nP m0
@@ -59,7 +59,7 @@ structure Inv [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (i : Nat) (
   run : RoundsP a s m0 m.dmem i ⟨m.regs.X2, m.regs.X3⟩
 
 /-- At `.L4`: every round done. -/
-structure Done [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (m : MachineData) : Prop where
+structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (m : MachineData) : Prop where
   fr : FrP m0 m
   x19 : m.regs.getXReg .X19 = m0.regs.X0
   run : RoundsP a s m0 m.dmem (nP m0) ⟨m.regs.X2, m.regs.X3⟩
@@ -68,7 +68,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 theorem geo (h : SumcheckPlainPre a s m0) :
     Geo a s m0 (tP m0) (outP m0) (slP m0) (cntP m0) (nP m0) sumcheckPlainStack 160 slotsP

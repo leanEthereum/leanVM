@@ -22,7 +22,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -116,7 +116,7 @@ theorem Ok.got_callee {st : MachineData} (hok : Ok m0 st 0) {N : Nat}
     (hlabels : symbols.Sublist ["memcpy", "memset"])
     (hcover : ∀ ar ∈ areas, ∃ b ∈
       (stackBelow m0 verifyStackedOpeningStack, verifyStackedOpeningStack + 8) ::
-        ([(tA m0, tstateBytes), (a.words, 8 * a.len), (scA m0, scalesBytes), (pA m0, whirBytes)] ++
+        ([(tA m0, tstateBytes), (a.addr, a.size), (scA m0, scalesBytes), (pA m0, whirBytes)] ++
           (vsoInputs m0).map (fun r => (r.addr, r.size)) ++ rodataAreas),
       b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
     GotAt st N areas symbols := by
@@ -196,7 +196,7 @@ end
 /-! ## Blocks -/
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

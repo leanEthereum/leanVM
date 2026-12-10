@@ -30,7 +30,7 @@ theorem squeezeStack_eq : squeezeStack = 432 := rfl
 theorem sp_of {m1 st : MachineData} (hf : SFr m1 st) :
     st.regs.SP.toBitVec = m1.regs.SP.toBitVec - BitVec.ofNat 64 112 := hf.sp
 
-variable {a : DecArea} {s0 : TState} {m1 : MachineData}
+variable {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData}
 
 
 variable [Labels] in
@@ -97,7 +97,7 @@ theorem spec_and [NativeRustcArm.Host] {e : Int64} {P : MachineData → Prop}
   exact Eventually.mono (h m hpc.1) fun _ hh ↦ ⟨hh.1, hh.2, hpc.2⟩
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m1 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData}
 
 /-- **`SpongeW::squeeze` on the `TState`'s sponge**: the challenge `(sq s).1` in X0, X1, the
 `TState` then `(sq s).2`, nothing else changed but the sponge and the callee's stack. -/

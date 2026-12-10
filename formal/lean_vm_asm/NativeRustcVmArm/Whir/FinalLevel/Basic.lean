@@ -10,7 +10,7 @@ public import NativeRustcVmArm.Whir.FoldRounds.Round
 # `final_level`: its frame, its context
 
 From the entry `m0` (the `TState` X0, the index X1, the level X2, `μ` X3, `laneFolds` X4, the
-basis X5, the `WhirW` X6): the 2672-byte frame (`FFr`, X19 to X30 saved at 2576 to 2671), the
+basis X5, the `WhirW` X6): the 2688-byte frame (`FFr`, X19 to X30 saved at 2592 to 2687), the
 outputs (`outs`: the queries' buffer of the `WhirW`, the `TState`), the entry's facts (`Ctx`), the
 call context (`Ctx.tctx`), the inputs kept in the frame's states (`Ctx.same`, `Ctx.level_at`,
 `Ctx.basis_at`, `Ctx.state_at`, `Ctx.rounds_at`), the frame's environments.
@@ -25,8 +25,8 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(2576, .X29), (2584, .X30), (2592, .X28), (2600, .X27), (2608, .X26), (2616, .X25),
-    (2624, .X24), (2632, .X23), (2640, .X22), (2648, .X21), (2656, .X20), (2664, .X19)]
+  [(2592, .X29), (2600, .X30), (2608, .X28), (2616, .X27), (2624, .X26), (2632, .X25),
+    (2640, .X24), (2648, .X23), (2656, .X22), (2664, .X21), (2672, .X20), (2680, .X19)]
 
 /-- The `TState`. -/
 abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
@@ -41,25 +41,28 @@ abbrev qA (m0 : MachineData) : BitVec 64 := off (pA m0) queriesOff
 /-- `μ`. -/
 abbrev mu (m0 : MachineData) : Nat := m0.regs.X3.toNat
 
-/-- The outputs: the queries' buffer, the `TState`. -/
+/-- The bytes of the `WhirW` the calls write: its queries' buffer and its `MerkleW`. -/
+abbrev outBytes : Nat := queryBufBytes + merkleBytes
+
+/-- The outputs: the queries' buffer and the `MerkleW`, the `TState`. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (qA m0) queryBufBytes q ∨ InRange (tA m0) tstateBytes q
+  InRange (qA m0) outBytes q ∨ InRange (tA m0) tstateBytes q
 
 /-- The frame. -/
-abbrev FFr (m0 st : MachineData) : Prop := Fr m0 2672 finalLevelStack slots [] (outs m0) st
+abbrev FFr (m0 st : MachineData) : Prop := Fr m0 2688 finalLevelStack slots [] (outs m0) st
 
 /-- The frame's byte `o`. -/
-abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 2672 + BitVec.ofNat 64 o
+abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 2688 + BitVec.ofNat 64 o
 
 /-- The frame's environment, the regions `rs` after it. -/
 abbrev fenv (m0 st : MachineData) (rs : List (BitVec 64 × Nat)) : Env :=
-  Env.ofMachine st ((base m0 2672, 2672) :: rs)
+  Env.ofMachine st ((base m0 2688, 2688) :: rs)
 
 section
 variable [Labels]
 
 /-- **The entry's facts**: `final_level`'s precondition, by name. -/
-structure Ctx (a : DecArea) (s0 : TState) (level : Whir.Level) (ba : BasisAddrs) (b : BasisW)
+structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (level : Whir.Level) (ba : BasisAddrs) (b : BasisW)
     (w : WhirStateW) (rounds : Array FoldRoundW) (m0 : MachineData) : Prop where
   stack : StackOk m0 finalLevelStack
   rc : RcAt m0 finalLevelStack
@@ -67,6 +70,7 @@ structure Ctx (a : DecArea) (s0 : TState) (level : Whir.Level) (ba : BasisAddrs)
   tok : TStateOk m0 (tA m0) a finalLevelStack
   tro : NativeRustcVm.RodataApart rodataAddr (tA m0) tstateBytes
   ts0 : TStateAt m0.dmem (tA m0) a s0
+  open0 : OpenOk a s0
   wa : WhirAt m0.dmem (pA m0) w rounds
   lv : LevelAt m0.dmem (lvA m0) level
   bw : BasisWAt m0.dmem (bA m0) ba b
@@ -84,7 +88,7 @@ structure Ctx (a : DecArea) (s0 : TState) (level : Whir.Level) (ba : BasisAddrs)
   bap : BasisApart (bA m0) ba
 
 /-- `final_level`'s postcondition, reached. -/
-abbrev Goal (a : DecArea) (s0 : TState) (level : Whir.Level) (b : BasisW) (w : WhirStateW)
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (level : Whir.Level) (b : BasisW) (w : WhirStateW)
     (rounds : Array FoldRoundW) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ FinalLevelPost a s0 level b w rounds m0 st.data
 
@@ -94,11 +98,11 @@ end
 
 public section
 
-theorem stack_eq : finalLevelStack = 5856 := by decide
+theorem stack_eq : finalLevelStack = 6368 := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2672 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2688 := by decide
 
-theorem slots_ge : ∀ p ∈ slots, 2576 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 2592 ≤ p.1 := by decide
 
 /-- The frame's bytes are in the entry's stack. -/
 theorem frame_sub {m0 : MachineData} {F N : Nat} (hN : N ≤ m0.regs.SP.toNat) (hF : F ≤ N)
@@ -109,21 +113,21 @@ theorem frame_sub {m0 : MachineData} {F N : Nat} (hN : N ≤ m0.regs.SP.toNat) (
     (by show (base m0 N).toNat ≤ _; omega) (by show _ ≤ (base m0 N).toNat + _; omega)
 
 /-- The frame's byte `o`, as a number. -/
-theorem loc_toNat {m0 : MachineData} (hN : 2672 ≤ m0.regs.SP.toNat) {o : Nat} (ho : o ≤ 2672) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 2672 + o := by
+theorem loc_toNat {m0 : MachineData} (hN : 2688 ≤ m0.regs.SP.toNat) {o : Nat} (ho : o ≤ 2688) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 2688 + o := by
   have := m0.regs.SP.toNat_lt
   rw [NativeRustcVm.toNat_add_ofNat (by rw [base_toNat hN]; omega), base_toNat hN]
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 theorem Ctx.of_pre (h : FinalLevelPre a s0 level ba b w rounds m0) :
     Ctx a s0 level ba b w rounds m0 := by
-  obtain ⟨⟨hS, hrc, hro, htok, htro⟩, hts, hwa, hlv, hbw, hmu, hfo, hal, hra, hq, hpo, hlin, hlp,
-    hlt, hbp, hbt, hbap⟩ := h
-  exact ⟨hS, hrc, hro, htok, htro, hts, hwa, hlv, hbw, hmu, hfo, hal, hra, hq, hpo, hlin, hlp, hlt,
-    hbp, hbt, hbap⟩
+  obtain ⟨⟨hS, hrc, hro, htok, htro⟩, hts, hop, hwa, hlv, hbw, hmu, hfo, hal, hra, hq, hpo, hlin,
+    hlp, hlt, hbp, hbt, hbap⟩ := h
+  exact ⟨hS, hrc, hro, htok, htro, hts, hop, hwa, hlv, hbw, hmu, hfo, hal, hra, hq, hpo, hlin, hlp,
+    hlt, hbp, hbt, hbap⟩
 
 namespace Ctx
 
@@ -132,11 +136,11 @@ include c
 
 theorem hN : finalLevelStack ≤ m0.regs.SP.toNat := c.stack.2.1
 
-theorem hN' : 5856 ≤ m0.regs.SP.toNat := by have := c.hN; rw [stack_eq] at this; exact this
+theorem hN' : 6368 ≤ m0.regs.SP.toNat := by have := c.hN; rw [stack_eq] at this; exact this
 
 theorem pnw : NoWrap (pA m0) whirBytes := c.pout.1.2.1
 
-theorem qnw : NoWrap (qA m0) queryBufBytes :=
+theorem qnw : NoWrap (qA m0) outBytes :=
   NativeRustcVm.NoWrap.sub c.pnw (by decide)
 
 theorem tnw : NoWrap (tA m0) tstateBytes := c.ts0.footprint.1.2
@@ -147,14 +151,29 @@ theorem qA_toNat : (qA m0).toNat = (pA m0).toNat + queriesOff := by
 
 /-- A range apart from the `WhirW` is apart from its queries' buffer. -/
 theorem apart_q {x : BitVec 64} {n : Nat} (h : Apart x n (pA m0) whirBytes) :
-    Apart x n (qA m0) queryBufBytes := by
+    Apart x n (qA m0) outBytes := by
   have := c.qA_toNat
-  unfold Apart at h ⊢; rw [this]; unfold whirBytes queriesOff queryBufBytes queryCap at *; omega
+  unfold Apart at h ⊢; rw [this]
+  unfold outBytes whirBytes queriesOff queryBufBytes merkleBytes nodeBytes queryCap at *; omega
 
 /-- The queries' buffer is in the `WhirW`. -/
-theorem q_sub {q : BitVec 64} (hq : InRange (qA m0) queryBufBytes q) :
+theorem q_sub {q : BitVec 64} (hq : InRange (qA m0) outBytes q) :
     InRange (pA m0) whirBytes q :=
   NativeRustcVm.InRange.of_sub hq c.pnw (by decide)
+
+/-- The queries' buffer is in the written bytes. -/
+theorem q_out {q : BitVec 64} (hq : InRange (qA m0) queryBufBytes q) : InRange (qA m0) outBytes q :=
+  NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono c.qnw (by decide)) c.qnw le_rfl
+    (by unfold outBytes; omega)
+
+/-- The `MerkleW` is in the written bytes. -/
+theorem merkle_out {q : BitVec 64} (hq : InRange (off (pA m0) merkleOff) merkleBytes q) :
+    InRange (qA m0) outBytes q := by
+  have hm : off (pA m0) merkleOff = qA m0 + BitVec.ofNat 64 queryBufBytes := by
+    show pA m0 + BitVec.ofNat 64 63200 = pA m0 + BitVec.ofNat 64 61352 + BitVec.ofNat 64 1848
+    rw [BitVec.add_assoc]; rfl
+  rw [hm] at hq
+  exact NativeRustcVm.InRange.of_sub hq c.qnw le_rfl
 
 theorem outs_not_frame {F : Nat} (hF : F ≤ finalLevelStack) {q : BitVec 64} (hq : outs m0 q) :
     ¬InRange (base m0 F) F q := fun hf ↦ by
@@ -165,11 +184,11 @@ theorem outs_not_frame {F : Nat} (hF : F ≤ finalLevelStack) {q : BitVec 64} (h
   · exact NativeRustcVm.Apart.not_inRange c.tok.1 c.tnw hnN hq hs
 
 /-- **The context of the calls.** -/
-theorem tctx : TCtx m0 2672 finalLevelStack (tA m0) a (outs m0) := by
+theorem tctx : TCtx m0 2688 finalLevelStack (tA m0) a (outs m0) := by
   have hfp := c.ts0.footprint
   have hrc := c.rc
   have hpo := c.pout.1
-  have hnd : NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NoWrap a.addr (a.size) := hfp.2.1.2
   refine ⟨c.stack, hrc, c.tok, hfp, by rw [stack_eq]; decide, rfl, fun q hq hr ↦ ?_,
     fun q hq hd ↦ ?_, fun q hq ↦ Or.inr hq,
     fun q hq ↦ c.outs_not_frame (by rw [stack_eq]; decide) hq⟩
@@ -184,7 +203,7 @@ theorem tctx : TCtx m0 2672 finalLevelStack (tA m0) a (outs m0) := by
 states. -/
 theorem same {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat} (hnw : NoWrap x n)
     (hs : Apart x n (stackBelow m0 finalLevelStack) finalLevelStack)
-    (hq : Apart x n (qA m0) queryBufBytes) (ht : Apart x n (tA m0) tstateBytes) :
+    (hq : Apart x n (qA m0) outBytes) (ht : Apart x n (tA m0) tstateBytes) :
     NativeRustcVm.Layout.Same m0.dmem st.dmem x n := by
   refine NativeRustcVm.Layout.Same.of_sameOutside hf.same fun j hj hr ↦ ?_
   rcases hr with hr | hr | hr
@@ -235,7 +254,7 @@ theorem rounds_at {st : MachineData} (hf : FFr m0 st) :
 /-! ## The frame's environments -/
 
 theorem frame_mapped' {st : MachineData} (hf : FFr m0 st) :
-    NativeRustcVm.Mapped st.dmem (base m0 2672) 2672 :=
+    NativeRustcVm.Mapped st.dmem (base m0 2688) 2688 :=
   fun i hi ↦ hf.kept _ (frame_mapped c.stack (by rw [stack_eq]; decide) i hi)
 
 theorem fwf {st : MachineData} (hf : FFr m0 st) : (fenv m0 st []).WF :=
@@ -251,7 +270,7 @@ theorem fwf1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat}
     (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (NativeRustcVmArm.Ring.apart_frame
       c.hN (by rw [stack_eq]; decide) hs)))
 
-theorem aligned : (base m0 2672).toNat % 16 = 0 :=
+theorem aligned : (base m0 2688).toNat % 16 = 0 :=
   frame_aligned c.stack (by rw [stack_eq]; decide) rfl
 
 theorem fmatch {st : MachineData} (hf : FFr m0 st) : Match (fenv m0 st []) fS st :=
@@ -261,7 +280,7 @@ theorem fmatch {st : MachineData} (hf : FFr m0 st) : Match (fenv m0 st []) fS st
 /-! ## What a callee gets -/
 
 section
-variable {st : MachineData} {N' : Nat} (hf : FFr m0 st) (hle : 2672 + N' ≤ finalLevelStack)
+variable {st : MachineData} {N' : Nat} (hf : FFr m0 st) (hle : 2688 + N' ≤ finalLevelStack)
 include hf hle
 
 theorem stackOk' : StackOk st N' := c.tctx.stackOk hf hle
@@ -284,7 +303,7 @@ theorem whirT : WhirT st (tA m0) a N' :=
   ⟨c.stackOk' hf hle, c.rcAt' hf hle, c.rodataAt' hf hle, c.tstateOk' hf hle, c.tro⟩
 
 /-- An output in the frame, `n` bytes at `o`. -/
-theorem localOk' {o n : Nat} (hon : o + n ≤ 2672) : OutOk st (tA m0) a (loc m0 o) n N' :=
+theorem localOk' {o n : Nat} (hon : o + n ≤ 2688) : OutOk st (tA m0) a (loc m0 o) n N' :=
   c.tctx.localOk hf hle hon
 
 /-- An input for a callee. -/

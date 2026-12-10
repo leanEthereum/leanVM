@@ -31,7 +31,7 @@ def basisWords (layout : LayoutW) (cs : Array ColumnClaimW) (m0 : MachineData) :
 /-- **At `b32`**: the ladder `ls` at the frame's byte 256 (its levels from 264, their count at
 408), its address in X19, the `BasisW`'s words, the stack's log-size in X21, the batched target's
 two parts in X28, X29 and X27, X26. -/
-structure AtB32 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB32 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   com : Common a s layout cs m0 st
@@ -50,7 +50,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

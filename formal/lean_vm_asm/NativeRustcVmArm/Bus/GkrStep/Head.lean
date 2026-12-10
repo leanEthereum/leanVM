@@ -27,7 +27,7 @@ open NativeRustcVm (ewsOf)
 open NativeRustcVm.Sumcheck (sumcheckFn)
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **The sumcheck** (`b5`, `b6`), from the combiner's evaluation of the values. -/
 theorem sc_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)

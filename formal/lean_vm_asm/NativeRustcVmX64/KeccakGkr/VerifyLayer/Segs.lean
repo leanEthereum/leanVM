@@ -7,7 +7,8 @@ public import NativeRustcVmX64.Code.Vm.EqKernel.Names
 /-!
 # `verify_layer` on x86-64: the segment kernel
 
-From `NativeRustcVmX64.Vm.VerifyLayer.label_17` (`PEnd`): `b24` spills the point's address and calls `eq_kernel` on the
+From `NativeRustcVmX64.Vm.VerifyLayer.label_17` (`PEnd`): `b24` spills the point's count, keeps its
+address in R13 and the claim's in RBX, and calls `eq_kernel` on the
 point's coordinates past the pack's into the frame's four elements at `232`; `b25` (never taken:
 the kernel exists, `SegmentsFit`) continues at `b26` (`SG`): `segs`.
 -/
@@ -17,17 +18,17 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The spills after `b24`: the point's address at `64`. -/
+/-- The spills after `b24`: the point's count at `96`. -/
 def spills2 (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
-  [(24, packV m0), (32, c.mu.size.toUInt64), (40, .ofBitVec (tA m0)),
-    (48, .ofBitVec (cA m0 + 24#64)), (56, .ofBitVec (reg m0 .rdx)),
-    (64, .ofBitVec (cA m0 + 288#64)), (80, .ofBitVec (sA m0)), (96, .ofBitVec (cA m0)),
+  [(32, c.mu.size.toUInt64), (40, packV m0), (48, .ofBitVec (cA m0 + 24#64)),
+    (72, .ofBitVec (tA m0)), (80, .ofBitVec (sA m0)), (88, .ofBitVec (reg m0 .rdx)),
+    (96, c.point.size.toUInt64), (104, .ofBitVec (dA m0)), (112, .ofBitVec (cA m0)),
     (224, .ofBitVec (cA m0 + 16#64))]
 
 /-- The segment kernel of the claim's point. -/
@@ -35,15 +36,16 @@ def segK (m0 : MachineData) (c : KeccakClaimW) : Array EW :=
   eqKernel (c.point.extract ((reg m0 .rsi).toNat - 4) c.point.size)
 
 /-- **The segment kernel computed**, at `b26`. -/
-structure SG [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure SG [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   ts : TStateAt d.dmem (tA m0) a s1
   prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
   sp : FWs m0 d.dmem (spills2 m0 c)
   seg : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 232) (segK m0 c).toList
-  r14 : reg d .r14 = cA m0
-  acc : ewArg (reg d .r12) (reg d .r13) = projectedOf c.mu p
+  r13 : reg d .r13 = cA m0 + 288#64
+  rbx : reg d .rbx = cA m0
+  acc : ewArg (reg d .r14) (reg d .rbp) = projectedOf c.mu p
   psize : p.size = 47
   ssize : 2 ≤ (segK m0 c).size
 
@@ -51,12 +53,12 @@ end
 
 public section
 
-variable {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem spills2_in (c : KeccakClaimW) : ∀ q ∈ spills2 m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
   intro q hq
   simp only [spills2, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 theorem segK_size :
     (segK m0 c).size = 2 ^ (c.point.size - ((reg m0 .rsi).toNat - 4)) := by
@@ -96,6 +98,10 @@ theorem ite_lt31' (x y : BitVec 64) (h : x.toNat < 31) :
     (if CmpOp.apply .ult .W64 x (BitVec.ofNat 64 31) = true then y else BitVec.ofNat 64 8) = y := by
   rw [ult64]; simp [h]
 
+theorem ite_lt31g (x y z : BitVec 64) (h : x.toNat < 31) :
+    (if (!CmpOp.apply .ult .W64 x (BitVec.ofNat 64 31)) = true then y else z) = z := by
+  rw [ult64]; simp [h]
+
 theorem ite_ge (x y u v : BitVec 64) (h : ¬x.toNat < y.toNat) :
     (if CmpOp.apply .ult .W64 x y = true then u else v) = v := by
   rw [ult64]; simp [h]
@@ -121,10 +127,10 @@ theorem segs (hp : Placed code k) (hek : Spec (Labels.label NativeRustcVmX64.Vm.
   have hwf : (envB m0 d [(cA m0, 768)] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec).WF :=
     wfC hpre h.body
   have hm : Match (envB m0 d [(cA m0, 768)] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec)
-      (claimS (.load 0 96 8)) d :=
+      (claimS (.load 0 112 8)) d :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial
-      ⟨by show Env.load _ 0 96 8 = cA m0 + BitVec.ofInt 64 0
-          rw [fload8 (sp96 h.sp)]; simp, trivial⟩
+      ⟨by show Env.load _ 0 112 8 = cA m0 + BitVec.ofInt 64 0
+          rw [fload8 (sp112 h.sp)]; simp, trivial⟩
   refine Body.blk (o' := 16) g h.body hwf (blk hp b24_in_code (by simp [b24])) e24 (fun _ _ ↦ rfl)
     hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 hs1 ↦ ?_
   have e1 : ∀ r, (envB m0 d [(cA m0, 768)] (fun _ ↦ 0)
@@ -133,11 +139,11 @@ theorem segs (hp : Placed code k) (hek : Spec (Labels.label NativeRustcVmX64.Vm.
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec).load 1 280 8 = BitVec.ofNat 64 c.point.size := by
     rw [cload (o := 280) hpw]; simp only [Array.length_toList, Nat.toUInt64]; rfl
   have hl24 : (envB m0 d [(cA m0, 768)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec).load 0 24 8 = (packV m0).toBitVec :=
-    fload8 (sp24 h.sp)
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec).load 0 40 8 = (packV m0).toBitVec :=
+    fload8 (sp40 h.sp)
   have hl96 : (envB m0 d [(cA m0, 768)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec).load 0 96 8 = cA m0 :=
-    fload8 (sp96 h.sp)
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset + b24.length)).toBitVec).load 0 112 8 = cA m0 :=
+    fload8 (sp112 h.sp)
   have hpkB : (packV m0).toBitVec = BitVec.ofNat 64 ((reg m0 .rsi).toNat - 4) := rfl
   rw [hpkB] at hl24
   generalize hP : (reg m0 .rsi).toNat - 4 = P at hl24 hpk
@@ -154,25 +160,30 @@ theorem segs (hp : Placed code k) (hek : Spec (Labels.label NativeRustcVmX64.Vm.
     rw [show reg st.data .rdi = _ from hm1.regs .rdi _ rfl]
     simp only [Sym.eval, SBool.eval, hl280, hl24, hl96]
     rw [ite_lt31 _ (by rw [BitVec.toNat_ofNat]; omega), ite_ge _ _ _ _ hlt,
-      ite_lt31' _ _ (by rw [BitVec.toNat_ofNat]; omega), add64, add64, shl4,
+      ite_lt31g _ _ _ (by rw [BitVec.toNat_ofNat]; omega), add64, add64, shl4,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     bv_omega
   have hrdx : reg st.data .rdx = off (stackBelow m0 2000) 216 := by
     rw [off_fr]; exact (hm1.regs .rdx _ rfl).trans (eval_ptr0 232)
   have hrcx : reg st.data .rcx = 4#64 := hm1.regs .rcx _ rfl
-  have hr14 : reg st.data .r14 = cA m0 := by
-    rw [show reg st.data .r14 = _ from hm1.regs .r14 _ rfl]; exact hl96
-  have hcs1 : ∀ r ∈ [Reg64.r12, .r13], reg st.data r = reg d r :=
+  have hr14 : reg st.data .rbx = cA m0 := by
+    rw [show reg st.data .rbx = _ from hm1.regs .rbx _ rfl]; exact hl96
+  have hr13 : reg st.data .r13 = cA m0 + 288#64 := by
+    rw [show reg st.data .r13 = _ from hm1.regs .r13 _ rfl]
+    simp only [Sym.eval, SBool.eval, hl280, hl96]
+    rw [ite_lt31g _ _ _ (by rw [BitVec.toNat_ofNat]; omega), add64]
+  have hcs1 : ∀ r ∈ [Reg64.r14, .rbp], reg st.data r = reg d r :=
     keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl
   have hts1 := ts_blk0 hpre hwf hm1 (by decide +kernel) (by decide +kernel) h.ts
   have hfrA := frSame_blk (o := 296) (n := 1720) hwf hm1 (by decide +kernel) (by decide)
     (by decide +kernel)
-  have hfrB := frSame_blk (o := 24) (n := 40) hwf hm1 (by decide +kernel) (by decide)
+  have hfrB := frSame_blk (o := 24) (n := 72) hwf hm1 (by decide +kernel) (by decide)
     (by decide +kernel)
-  have hfrC := frSame_blk (o := 72) (n := 160) hwf hm1 (by decide +kernel) (by decide)
+  have hfrC := frSame_blk (o := 104) (n := 128) hwf hm1 (by decide +kernel) (by decide)
     (by decide +kernel)
-  have hw64 := fwW (o := 64) hm1 rfl rfl (by decide) (by decide +kernel) (w := .ofBitVec (cA m0 + 288#64))
-    (by simp only [Sym.eval, hl96, add64])
+  have hw64 := fwW (o := 96) hm1 rfl rfl (by decide) (by decide +kernel) (w := c.point.size.toUInt64)
+    (by simp only [Sym.eval, SBool.eval, hl280]
+        rw [ite_lt31 _ (by rw [BitVec.toNat_ofNat]; omega)]; rfl)
   have hpts1 : NativeRustcVm.EWsAt st.data.dmem (cA m0 + 288#64) c.point.toList := by
     have e : NativeRustcVm.KeccakGkr.off (cA m0) NativeRustcVm.KeccakGkr.pointOff + 8#64 =
         cA m0 + 288#64 := by
@@ -250,9 +261,9 @@ theorem segs (hp : Placed code k) (hek : Spec (Labels.label NativeRustcVmX64.Vm.
       (fun hq ↦ (ctx hpre (F := 2000) (by decide)).stack_not_t
         ((ctx hpre (F := 2000) (by decide)).inRange_callee hat (by decide) hq).1)
       fun hq ↦ frame_not_t hpre (fr_in g (o := 232) (n := 64) (by decide) hq)) hso2
-  have hcs2 : ∀ r ∈ [Reg64.r12, .r13, .r14], reg st2.data r = reg st.data r := fun r hr ↦
+  have hcs2 : ∀ r ∈ [Reg64.r13, .rbx, .r14, .rbp], reg st2.data r = reg st.data r := fun r hr ↦
     hsv.1 r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-                rcases hr with rfl | rfl | rfl <;> rfl)
+                rcases hr with rfl | rfl | rfl | rfl <;> rfl)
   obtain ⟨d2, pc2⟩ := st2
   simp only at hpc2 hb2 hts2 hrax hker hcs2 hkeep
   subst hpc2
@@ -270,37 +281,39 @@ theorem segs (hp : Placed code k) (hek : Spec (Labels.label NativeRustcVmX64.Vm.
     exact test_al1] at hpc4
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc4
   have hd4 : st.data.dmem = d2.dmem := hm4.dmem_eq hwf3 rfl
-  have hk4 : ∀ r ∈ [Reg64.r12, .r13, .r14], reg st.data r = reg d2 r :=
+  have hk4 : ∀ r ∈ [Reg64.r13, .rbx, .r14, .rbp], reg st.data r = reg d2 r :=
     keepR_regs hm4 (by decide +kernel) fun _ ↦ rfl
   obtain ⟨d4, pc4⟩ := st
   simp only at hpc4 hb4 hd4 hk4
   subst hpc4
-  refine cont d4 ⟨hb4, by rw [hd4]; exact hts2, ?_, ?_, ?_, ?_, ?_, h.psize, ?_⟩
+  refine cont d4 ⟨hb4, by rw [hd4]; exact hts2, ?_, ?_, ?_, ?_, ?_, ?_, h.psize, ?_⟩
   · rw [hd4]
     exact ((hfrA.trans (hkeep 296 1720 (by decide) (by decide) (by decide))).sub
       (o' := 472) (n' := 752) (by decide) (by decide)).ews h.prod (by rw [Array.length_toList, h.psize])
   · rw [hd4]
-    have hB := hfrB.trans (hkeep 24 40 (by decide) (by decide) (by decide))
-    have hC := hfrC.trans (hkeep 72 160 (by decide) (by decide) (by decide))
-    have h64 := (hkeep 64 8 (by decide) (by decide) (by decide)).word hw64 (by decide)
+    have hB := hfrB.trans (hkeep 24 72 (by decide) (by decide) (by decide))
+    have hC := hfrC.trans (hkeep 104 128 (by decide) (by decide) (by decide))
+    have h64 := (hkeep 96 8 (by decide) (by decide) (by decide)).word hw64 (by decide)
     intro q hq
     simp only [spills2, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact (hB.sub (o' := 24) (n' := 8) (by decide) (by decide)).word (sp24 h.sp) (by decide)
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact (hB.sub (o' := 32) (n' := 8) (by decide) (by decide)).word (sp32 h.sp) (by decide)
     · exact (hB.sub (o' := 40) (n' := 8) (by decide) (by decide)).word (sp40 h.sp) (by decide)
     · exact (hB.sub (o' := 48) (n' := 8) (by decide) (by decide)).word (sp48 h.sp) (by decide)
-    · exact (hB.sub (o' := 56) (n' := 8) (by decide) (by decide)).word (sp56 h.sp) (by decide)
+    · exact (hB.sub (o' := 72) (n' := 8) (by decide) (by decide)).word (sp72 h.sp) (by decide)
+    · exact (hB.sub (o' := 80) (n' := 8) (by decide) (by decide)).word (sp80 h.sp) (by decide)
+    · exact (hB.sub (o' := 88) (n' := 8) (by decide) (by decide)).word (sp88 h.sp) (by decide)
     · exact h64
-    · exact (hC.sub (o' := 80) (n' := 8) (by decide) (by decide)).word (sp80 h.sp) (by decide)
-    · exact (hC.sub (o' := 96) (n' := 8) (by decide) (by decide)).word (sp96 h.sp) (by decide)
+    · exact (hC.sub (o' := 104) (n' := 8) (by decide) (by decide)).word (sp104 h.sp) (by decide)
+    · exact (hC.sub (o' := 112) (n' := 8) (by decide) (by decide)).word (sp112 h.sp) (by decide)
     · exact (hC.sub (o' := 224) (n' := 8) (by decide) (by decide)).word (sp224 h.sp) (by decide)
   · rw [hd4, segK, hP, show off (stackBelow m0 2016) 232 = off (stackBelow m0 2000) 216 by
       rw [off_fr]]
     exact hker
-  · rw [hk4 .r14 (by simp), hcs2 .r14 (by simp), hr14]
-  · rw [hk4 .r12 (by simp), hk4 .r13 (by simp), hcs2 .r12 (by simp), hcs2 .r13 (by simp),
-      hcs1 .r12 (by simp), hcs1 .r13 (by simp)]
+  · rw [hk4 .r13 (by simp), hcs2 .r13 (by simp), hr13]
+  · rw [hk4 .rbx (by simp), hcs2 .rbx (by simp), hr14]
+  · rw [hk4 .r14 (by simp), hk4 .rbp (by simp), hcs2 .r14 (by simp), hcs2 .rbp (by simp),
+      hcs1 .r14 (by simp), hcs1 .rbp (by simp)]
     exact h.acc
   · rw [segK_size, hP]
     calc 2 = 2 ^ 1 := rfl

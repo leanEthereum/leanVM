@@ -15,22 +15,23 @@ the frame or the scratch kept across a change (`Chg.ewsF`, `Chg.claimF`, `Chg.wt
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {inst : Array EW}
+variable [Labels] {m0 : MachineData} {a : Region} {inst : Array EW}
 
 theorem ev_frame {d : MachineData} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {ret : BitVec 64} (o : Nat) :
-    (Sym.ptr 0 (o : Int)).eval (envZ m0 d 3344 3368 rs vals ret) = off (fb m0) o :=
+    (Sym.ptr 0 (o : Int)).eval (envZ m0 d 3376 3408 rs vals ret) = off (fb m0) o :=
   Fn.eval_ptr0' o
 
 omit [Labels] in
 theorem ld_frame {d : MachineData} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {ret : BitVec 64} {o : Nat} {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
-    (envZ m0 d 3344 3368 rs vals ret).load 0 o 8 = w.toBitVec :=
+    (envZ m0 d 3376 3408 rs vals ret).load 0 o 8 = w.toBitVec :=
   NativeRustcVmX64.Transcript.load_ofMachine rfl h
 
 /-- **A callee's changes** as `ChgR`. -/
@@ -57,21 +58,21 @@ theorem inR_reg {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)} {x : BitV
 theorem Chg.ewsF (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Chg m0 d d' L O) (hL : okL L = true) (hO : okO O = true)
     {o : Nat} {xs : List EW} (hm : missL L o (16 * xs.length) = true)
-    (hon : o + 16 * xs.length ≤ 3368) (he : NativeRustcVm.EWsAt d (off (fb m0) o) xs) :
+    (hon : o + 16 * xs.length ≤ 3408) (he : NativeRustcVm.EWsAt d (off (fb m0) o) xs) :
     NativeRustcVm.EWsAt d' (off (fb m0) o) xs :=
   NativeRustcVm.Tables.EWsAt.of_same he (Chg.frame c h hL hO hm hon) le_rfl
 
 /-- **A word in the frame** kept across a change. -/
 theorem Chg.wordF (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Chg m0 d d' L O) (hL : okL L = true) (hO : okO O = true)
-    {o : Nat} {w : UInt64} (hm : missL L o 8 = true) (hon : o + 8 ≤ 3368)
+    {o : Nat} {w : UInt64} (hm : missL L o 8 = true) (hon : o + 8 ≤ 3408)
     (he : NativeRustcVm.WordAt d (off (fb m0) o) w) : NativeRustcVm.WordAt d' (off (fb m0) o) w :=
   NativeRustcVm.Layout.WordAt.of_same he (Chg.frame c h hL hO hm hon) le_rfl
 
 /-- **A claim in the frame** kept across a change. -/
 theorem Chg.claimF (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Chg m0 d d' L O) (hL : okL L = true) (hO : okO O = true)
-    {o : Nat} {x : KeccakClaimW} (hm : missL L o 768 = true) (hon : o + 768 ≤ 3368)
+    {o : Nat} {x : KeccakClaimW} (hm : missL L o 768 = true) (hon : o + 768 ≤ 3408)
     (he : ClaimAt d (off (fb m0) o) x) : ClaimAt d' (off (fb m0) o) x := by
   have hs := Chg.frame c h hL hO hm hon
   obtain ⟨h1, h2, h3⟩ := he
@@ -91,7 +92,7 @@ theorem Chg.wtsR (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
 /-- **Elements in region `i`** kept across a change. -/
 theorem Chg.ewsR (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Chg m0 d d' L O) (hL : okL L = true) (hO : okO O = true)
-    {i o : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) {xs : List EW} (hm : missO O i o (16 * xs.length) = true)
+    {i o : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) {xs : List EW} (hm : missO O i o (16 * xs.length) = true)
     (hon : o + 16 * xs.length ≤ rsz i) (he : NativeRustcVm.EWsAt d (off (ob m0 i) o) xs) :
     NativeRustcVm.EWsAt d' (off (ob m0 i) o) xs :=
   NativeRustcVm.Tables.EWsAt.of_same he (Chg.regS c h hL hO h1 h4 hm hon) le_rfl

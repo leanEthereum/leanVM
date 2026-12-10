@@ -28,31 +28,31 @@ structure PushMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
   count : BusLayoutWAt d (loc m0 4584) (countL L)
   hw : NativeRustcVm.EWsAt d (loc m0 368) w.toList
   wsz : w.size = 16
-  hmem : NativeRustcVm.EWsAt d (loc m0 216) mem.toList
+  hmem : NativeRustcVm.EWsAt d (loc m0 208) mem.toList
   msz : mem.size = 2
   htv : NativeRustcVm.EWsAt d (loc m0 1744) tv.toList
   tsz : tv.size = 3
-  w168 : NativeRustcVm.WordAt d (loc m0 168) mf.c0
-  w160 : NativeRustcVm.WordAt d (loc m0 160) mf.c1
-  w152 : NativeRustcVm.WordAt d (loc m0 152) bf.c0
-  w144 : NativeRustcVm.WordAt d (loc m0 144) bf.c1
-  w184 : NativeRustcVm.WordAt d (loc m0 184) beta.c0
-  w176 : NativeRustcVm.WordAt d (loc m0 176) beta.c1
+  w160 : NativeRustcVm.WordAt d (loc m0 160) mf.c0
+  w152 : NativeRustcVm.WordAt d (loc m0 152) mf.c1
+  w144 : NativeRustcVm.WordAt d (loc m0 144) bf.c0
+  w136 : NativeRustcVm.WordAt d (loc m0 136) bf.c1
+  w176 : NativeRustcVm.WordAt d (loc m0 176) beta.c0
+  w168 : NativeRustcVm.WordAt d (loc m0 168) beta.c1
   share : NativeRustcVm.EWAt d (loc m0 352) share
 
 /-- The locals' intervals at `b43`. -/
-abbrev pushIv : List (Nat × Nat) := [(104, 128), (144, 192), (216, 248), (352, 624), (1744, 5472)]
+abbrev pushIv : List (Nat × Nat) := [(104, 128), (136, 184), (208, 240), (352, 624), (1744, 5472)]
 
 theorem PushMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW}
     {beta mf bf share : EW} {d d' : Mem 64} (h : PushMem m0 L w pt tv mem beta mf bf share d)
     (hk : KeepIv pushIv m0 d d') : PushMem m0 L w pt tv mem beta mf bf share d' := by
   have psz := h.tail.psz
   have i1 : (104, 128) ∈ pushIv := by simp
-  have i2 : (144, 192) ∈ pushIv := by simp
-  have i3 : (216, 248) ∈ pushIv := by simp
+  have i2 : (136, 184) ∈ pushIv := by simp
+  have i3 : (208, 240) ∈ pushIv := by simp
   have i4 : (352, 624) ∈ pushIv := by simp
   have i5 : (1744, 5472) ∈ pushIv := by simp
-  have w2 : ∀ {o : Nat} {x : UInt64}, 144 ≤ o → o + 8 ≤ 192 →
+  have w2 : ∀ {o : Nat} {x : UInt64}, 136 ≤ o → o + 8 ≤ 184 →
       NativeRustcVm.WordAt d (loc m0 o) x → NativeRustcVm.WordAt d' (loc m0 o) x :=
     fun h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn i2 h1 h2) le_rfl
   have hk4 : KeepIv tailIv m0 d d' := fun j ⟨p, hp, h1, h2⟩ ↦ hk j (by
@@ -71,9 +71,9 @@ theorem PushMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW
       (by rw [Array.length_toList, h.msz]), h.msz,
     NativeRustcVm.Tables.EWsAt.of_same h.htv (hk.sameIn i5 (n := 48) (by omega) (by omega))
       (by rw [Array.length_toList, h.tsz]), h.tsz,
-    w2 (by omega) (by omega) h.w168, w2 (by omega) (by omega) h.w160,
-    w2 (by omega) (by omega) h.w152, w2 (by omega) (by omega) h.w144,
-    w2 (by omega) (by omega) h.w184, w2 (by omega) (by omega) h.w176,
+    w2 (by omega) (by omega) h.w160, w2 (by omega) (by omega) h.w152,
+    w2 (by omega) (by omega) h.w144, w2 (by omega) (by omega) h.w136,
+    w2 (by omega) (by omega) h.w176, w2 (by omega) (by omega) h.w168,
     NativeRustcVm.Layout.EWAt.of_same h.share (hk.sameIn i4 (n := 16) (by omega) (by omega))
       le_rfl⟩
 

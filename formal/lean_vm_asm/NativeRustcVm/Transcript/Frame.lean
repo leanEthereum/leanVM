@@ -7,11 +7,9 @@ public import NativeRustcVm.Transcript.Rep
 
 Bytes kept where a memory changes elsewhere (`bytesAt_keep`, `bytesAt_keep_ext`): the changes are
 at offsets `W` of an area (`Touch`) or in a set `R` outside it. Words and elements end to end
-(`wordsAt_iff`, `ewAt_iff`, `ewsAt_iff`). Then the representations after the transcript's
-functions change one part of them, the rest kept: the sponge's lanes, its queue, its ground
-challenge (`SpongeAt.with_state`, `with_pending`, `with_ground`), the `TState`'s sponge, cursor and
-roots (`TStateAt.with_sponge`, `with_cursor`, `with_root`), or nothing of them (`SpongeAt.frame`,
-`TStateAt.frame`).
+(`wordsAt_iff`, `ewAt_iff`, `ewsAt_iff`), and kept where only other bytes change (`wordAt_keep`,
+`ewAt_keep`, `wordsAt_keep`, `optEWAt_keep`). The representations after the transcript's
+functions change one part of the `TState` are `NativeRustcVm.Transcript.Update`'s.
 -/
 
 namespace NativeRustcVm.Transcript

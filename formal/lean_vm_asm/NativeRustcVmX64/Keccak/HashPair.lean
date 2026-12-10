@@ -11,7 +11,7 @@ public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfHashWords.Names
 
 `hashPair_spec`: `hash_pair(out, left, right)` loads `left`'s words (`partL`) and `right`'s
 (`partR`, as `left` and `right` may overlap), stores the 8 words in its frame (`partS`), calls
-`keccak256_words::<hash_words's closure>` on them (count 8, 64 bytes), and returns (`ret`) with
+`keccak256_words::<hash_words's closure>` on them (RSI), and returns (`ret`) with
 `hashWords` of them at `out`, which is `hashPair left right`.
 -/
 
@@ -39,7 +39,7 @@ theorem bv_sub_toNat {a : BitVec 64} {n : Nat} (h : n ≤ a.toNat) :
   rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn]; exact h), hn]
 
 /-- Word `i` of a digest, loaded from a region holding it. -/
-theorem load_digest [Labels] {env : Env} {r : Nat} {D : LeanVM.Protocol.Digest}
+theorem load_digest [Labels] {env : Env} {r : Nat} {D : LeanVM.Protocol.Digest256}
     (h : NativeRustcVm.WordsAt env.mem0 (env.base r) D.toList) {i : Nat} (hi : i < 4) :
     env.load r (8 * i) 8 = (D.toList.getD i 0).toBitVec := by
   apply load_wordAt
@@ -75,19 +75,19 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
   intro m0 hpre
   obtain ⟨hstk, hrc, hml, hnl, hmr, hnr, hmo, hno, hapl, hapr, hapo, hapor, hgot⟩ := hpre
   rw [show Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.HashPair.b0Offset) from hp.label NativeRustcVmX64.Vm.HashPair.entry_at]
-  have hK : hashPairStack = 848 := rfl
-  have hK' : keccak256WordsStack = 768 := rfl
+  have hK : hashPairStack = 784 := rfl
+  have hK' : keccak256WordsStack = 704 := rfl
   obtain ⟨hle, hsnw, hsm⟩ := hstk
   rw [hK] at hle hsm hapl hapr hapo
   obtain ⟨hrcw, hrcnw, hrcap⟩ := hrc
   rw [hK] at hrcap
   have hSlt := (rspOf m0).isLt
   have hF : (frame m0).toNat = (rspOf m0).toNat - 80 := bv_sub_toNat (by omega)
-  have hB : (stackBelow m0 848).toNat = (rspOf m0).toNat - 848 := bv_sub_toNat hle
+  have hB : (stackBelow m0 784).toNat = (rspOf m0).toNat - 784 := bv_sub_toNat hle
   have hFo : ∀ o, o < 88 → (frame m0 + BitVec.ofNat 64 o).toNat = (frame m0).toNat + o :=
     fun o ho => Hasher.toNat_add_ofNat' (by omega)
   have hfm : ∀ d : DataMem, Kept m0.dmem d → Mapped d (frame m0) 88 := fun d hk i hi => by
-    have e : frame m0 + BitVec.ofNat 64 i = stackBelow m0 848 + BitVec.ofNat 64 (768 + i) := by
+    have e : frame m0 + BitVec.ofNat 64 i = stackBelow m0 784 + BitVec.ofNat 64 (704 + i) := by
       apply BitVec.eq_of_toNat_eq
       rw [hFo i hi, Hasher.toNat_add_ofNat' (by rw [hB]; omega), hF, hB]
       omega
@@ -159,23 +159,20 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
   have hrdi : st3.data.regs.get64 .rdi = m0.regs.get64 .rdi :=
     (Match.reg_eq hmC hm3 (r := .rdi) rfl rfl).trans
       ((Match.reg_eq hmB hm2 (r := .rdi) rfl rfl).trans (Match.reg_eq hmA hm1 (r := .rdi) rfl rfl))
-  have hrcx : st3.data.regs.get64 .rcx = frame m0 + BitVec.ofNat 64 16 := by
-    rw [hm3.regs .rcx _ rfl]
+  have hrcx : st3.data.regs.get64 .rsi = frame m0 + BitVec.ofNat 64 16 := by
+    rw [hm3.regs .rsi _ rfl]
     simp only [Sym.eval, envC, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
       Option.getD_some]
     rfl
-  have hrsi : (st3.data.regs.get64 .rsi).toNat = 8 := by rw [hm3.regs .rsi _ rfl]; rfl
-  have hrdx : (st3.data.regs.get64 .rdx).toNat = 64 := by rw [hm3.regs .rdx _ rfl]; rfl
-  have hr8 : (st3.data.regs.get64 .r8).toNat = 8 := by rw [hm3.regs .r8 _ rfl]; rfl
   have hrsp3 : rspOf st3.data = frame m0 := by
     rw [rspOf, hm3.regs .rsp _ rfl]
     simp only [Sym.eval, envC, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
       Option.getD_some]
     exact BitVec.add_zero _
-  have hsb : stackBelow st3.data keccak256WordsStack = stackBelow m0 848 := by
+  have hsb : stackBelow st3.data keccak256WordsStack = stackBelow m0 784 := by
     apply BitVec.eq_of_toNat_eq
     rw [show stackBelow st3.data keccak256WordsStack =
-        rspOf st3.data - BitVec.ofNat 64 768 from rfl,
+        rspOf st3.data - BitVec.ofNat 64 704 from rfl,
       hrsp3, bv_sub_toNat (by rw [hF]; omega), hF, hB]
     omega
   have hk3 : Kept m0.dmem st3.data.dmem := hs3.2
@@ -187,28 +184,24 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
           Keccak.length_rcBytes
         omega)
   have hpre : Keccak256WordsHashPre st3.data := by
-    refine ⟨⟨?_, ?_, ?_⟩, ⟨hrc3, hrcnw, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · show 768 ≤ (rspOf st3.data).toNat
+    refine ⟨⟨?_, ?_, ?_⟩, ⟨hrc3, hrcnw, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · show 704 ≤ (rspOf st3.data).toNat
       rw [hrsp3, hF]; omega
     · rw [hrsp3, hF]; omega
     · intro i hi
-      rw [show rspOf st3.data - BitVec.ofNat 64 keccak256WordsStack = stackBelow m0 848 from hsb]
+      rw [show rspOf st3.data - BitVec.ofNat 64 keccak256WordsStack = stackBelow m0 784 from hsb]
       exact hk3 _ (hsm i (by rw [hK'] at hi; omega))
     · rw [hsb]
       unfold NativeRustcVm.Apart
       rw [hK', hB]
       omega
-    · show (st3.data.regs.get64 .rsi).toNat = (st3.data.regs.get64 .r8).toNat
-      rw [hrsi, hr8]
-    · show (st3.data.regs.get64 .rdx).toNat = 8 * (st3.data.regs.get64 .r8).toNat
-      rw [hrdx, hr8]
-    · show Mapped st3.data.dmem (st3.data.regs.get64 .rcx) (8 * (st3.data.regs.get64 .r8).toNat)
-      rw [hrcx, hr8]
+    · show Mapped st3.data.dmem (st3.data.regs.get64 .rsi) 64
+      rw [hrcx]
       intro i hi
       rw [addr_add]
       exact hfm _ hk3 _ (by omega)
-    · show NoWrap (st3.data.regs.get64 .rcx) (8 * (st3.data.regs.get64 .r8).toNat)
-      rw [hrcx, hr8]
+    · show NoWrap (st3.data.regs.get64 .rsi) 64
+      rw [hrcx]
       unfold NoWrap
       rw [hFo 16 (by omega)]
       omega
@@ -218,10 +211,9 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
     · show NoWrap (st3.data.regs.get64 .rdi) 32
       rw [hrdi]
       exact hno
-    · intro _
-      show Apart (st3.data.regs.get64 .rcx) (8 * (st3.data.regs.get64 .r8).toNat)
+    · show Apart (st3.data.regs.get64 .rsi) 64
         (stackBelow st3.data keccak256WordsStack) (keccak256WordsStack + 8)
-      rw [hrcx, hr8, hsb, hK']
+      rw [hrcx, hsb, hK']
       unfold Apart
       rw [hFo 16 (by omega), hB, hF]
       omega
@@ -238,7 +230,7 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
       · intro l hl i hi
         apply hsame3
         have hs := (hgot.1 l hl).2.2.1
-        change Apart (gotAddr l) 8 (stackBelow m0 848) 856 at hs
+        change Apart (gotAddr l) 8 (stackBelow m0 784) 792 at hs
         have hg : Apart (gotAddr l) 8 (frame m0) 80 := by
           unfold Apart at hs ⊢
           rw [hB] at hs
@@ -247,7 +239,7 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
           (by unfold NoWrap at hfnw ⊢; omega) hi
       · intro l hl
         have hs := (hgot.1 l hl).2.2.1
-        change Apart (gotAddr l) 8 (stackBelow m0 848) 856 at hs
+        change Apart (gotAddr l) 8 (stackBelow m0 784) 792 at hs
         change Apart (gotAddr l) 8 (stackBelow st3.data keccak256WordsStack)
           (keccak256WordsStack + 8)
         rw [hsb, hK']
@@ -258,9 +250,9 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
         exact (hgot.1 l hl).2.2.2 a ha
   refine call_then hpc3 hkw hpre fun st4 hpc4 hrsp4 hpost => ?_
   obtain ⟨hw4, hsame4, hsaved4⟩ := hpost
-  have hsb' : stackBelow st3.data 768 = stackBelow m0 848 := hsb
+  have hsb' : stackBelow st3.data 704 = stackBelow m0 784 := hsb
   have hsame4' : SameOutside st3.data.dmem st4.data.dmem (fun p =>
-      InRange (m0.regs.get64 .rdi) 32 p ∨ InRange (stackBelow m0 848) 768 p) := by
+      InRange (m0.regs.get64 .rdi) 32 p ∨ InRange (stackBelow m0 784) 704 p) := by
     have := hsame4
     simp only [NativeRustcX64.reg, hrdi, hK', hsb'] at this
     exact this
@@ -337,8 +329,8 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
       fun i hi => by
         simp only [List.getD_eq_getElem?_getD]
         rw [List.getElem?_append_right (by simp), Vector.length_toList, Nat.add_sub_cancel_left]
-    have hws : NativeRustcVm.WordsAt st3.data.dmem (reg st3.data .rcx) (L.toList ++ R.toList) := by
-      show NativeRustcVm.WordsAt st3.data.dmem (st3.data.regs.get64 .rcx) _
+    have hws : NativeRustcVm.WordsAt st3.data.dmem (reg st3.data .rsi) (L.toList ++ R.toList) := by
+      show NativeRustcVm.WordsAt st3.data.dmem (st3.data.regs.get64 .rsi) _
       rw [hrcx]
       refine bytesAt_words fun j hj => ?_
       simp only [List.length_append, Vector.length_toList] at hj
@@ -360,7 +352,7 @@ theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
         exact wordAt_of_eq (wordAt_write hm3 hb0C (by decide) rfl) w6
       · rw [show (L.toList ++ R.toList).getD 7 0 = R.toList.getD 3 0 from hr 3 (by decide)]
         exact wordAt_of_eq (wordAt_write hm3 hb0C (by decide) rfl) w7
-    have h4 := hw4 (L.toList ++ R.toList) (by rw [hr8]; simp) hws
+    have h4 := hw4 (L.toList ++ R.toList) (by simp) hws
     simp only [NativeRustcX64.reg, hrdi] at h4
     have e : (L.toList ++ R.toList).toArray = L.toArray ++ R.toArray := by simp; rfl
     rw [hd5, hashPair, ← e]

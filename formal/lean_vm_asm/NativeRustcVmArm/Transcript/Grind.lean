@@ -63,7 +63,7 @@ variable [Host] {k : Nat}
 theorem grind_spec (hp : Placed code k)
     (hns : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s) (NextScalarPost a s))
     (han : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp) (AbsorbNoncePost sp))
-    (a : DecArea) (s : TState) :
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, hbits⟩
   set t := m0.regs.X0.toBitVec with htdef
@@ -73,11 +73,11 @@ theorem grind_spec (hp : Placed code k)
   have hn : grindStack ≤ m0.regs.SP.toNat := hst.2.1
   have hfnw : fb.toNat + 64 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 64) (by omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 760 ≤ 2 ^ 64 := hTn
-  have hTF : NativeRustcVm.Apart t 760 fb 64 := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb 64 := apart_frame htok.2.1 hn (by decide)
+  have hTn' : t.toNat + 688 ≤ 2 ^ 64 := hTn
+  have hTF : NativeRustcVm.Apart t 688 fb 64 := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr (a.size) fb 64 := apart_frame htok.2.1 hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb 64 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
   have hslot : ∀ p ∈ slots, ∀ i < 8, NativeRustcVm.InRange fb 64 (off fb (p.1 + i)) :=
@@ -86,7 +86,7 @@ theorem grind_spec (hp : Placed code k)
     show _ + grindStack ≤ _
     rw [toNat_stackBelow hn]; have := m0.regs.SP.toNat_lt; omega
   have hRS : ∀ q, NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart htok.1 hTn hsnw h hq,
       fun h ↦ not_inRange_of_apart htok.2.1 hAn hsnw h hq⟩
   -- `b0`: `bits = 0`?
@@ -308,12 +308,12 @@ theorem grind_spec (hp : Placed code k)
   have hpre5 : AbsorbNoncePre s1.sponge st5.data := by
     unfold AbsorbNoncePre
     rw [hX0₅]
-    have h1 : t.toNat + 760 ≤ (stackBelow m0 grindStack).toNat ∨
+    have h1 : t.toNat + 688 ≤ (stackBelow m0 grindStack).toNat ∨
         (stackBelow m0 grindStack).toNat + grindStack ≤ t.toNat := htok.1
-    have h2 : t.toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     refine ⟨stackOk_callee hst hf5.kept hf5.sp (by decide) (by decide) (by decide),
       RcAt.callee hrc (rc_keep hso5 hrcOut) hn (by decide) h5sp (by decide),
-      ⟨fun j hj ↦ hts5.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_,
+      ⟨fun j hj ↦ hts5.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_,
         apart_callee (n := grindStack) (F := 64) ?_ hf5.sp hn (by decide) (by decide), ?_⟩,
       hts5.sponge⟩
     · show t.toNat + 328 ≤ 2 ^ 64; omega
@@ -326,7 +326,7 @@ theorem grind_spec (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q ∧
         ¬ NativeRustcVm.InRange fb 64 q :=
     fun q hq ↦ inRange_callee hf5.sp hn (by decide) (by decide) hq
-  have hT328 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 760 q :=
+  have hT328 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 688 q :=
     fun q h ↦ inRange_sub hTn (le_refl _) (by simp only [spongeBytes]; omega) h
   have hf6 : Frame m0 64 slots st6.data := by
     refine Frame.call hf5 hsv6 hs6 (fun q hq ↦ ?_) hfnw slots_le
@@ -338,7 +338,7 @@ theorem grind_spec (hp : Placed code k)
     refine hts5.with_sponge hsv6.2.2 (fun q hq ↦ hRS q (hcal6 q hq).1) (fun q hq ↦ hs6 q ?_) hsp6
     rintro (h | h)
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 328)
-        (hTn' : NativeRustcVm.NoWrap t 760) (by decide) (by rwa [off_zero])
+        (hTn' : NativeRustcVm.NoWrap t 688) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h)
   have hso6 : SameOutside m0.dmem st6.data.dmem (fun q ↦ NativeRustcVm.InRange t tstateBytes q ∨

@@ -35,7 +35,7 @@ structure Last (m0 m : MachineData) : Prop extends Mid m0 m where
 
 /-- What `b1` sets. -/
 def firstRegs : List (XReg × Sym) :=
-  [(.X0, .reg .X21), (.X1, .reg .X20), (.X2, .reg .X21), (.X3, .reg .X20), (.X19, .ptr 0 0),
+  [(.X0, .reg .X21), (.X1, .reg .X20), (.X19, .ptr 0 0),
     (.X22, .reg .X0), (.X23, .reg .X1)] ++ keepRegs
 
 /-- What `b14` sets. -/
@@ -119,8 +119,8 @@ theorem stepEntry (hpre : RingPsiPre m0)
       (fun r hr ↦ by
         simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
-  refine Fr.leaf hfr1 hN (le_refl _) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
-    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (le_refl _)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
+  refine Fr.leaf hfr1 hN (by decide) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
+    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
   have hx0 : st.data.regs.X0 = (gE m0 0).c0 := reg_of hm1 (r := .X0) (v := .load 1 0 8) rfl (by
     simp only [Sym.eval]; rw [load_eq_wordOf]; simp [gE_c0])
   have hx1 : st.data.regs.X1 = (gE m0 0).c1 := reg_of hm1 (r := .X1) (v := .load 1 8 8) rfl (by
@@ -141,9 +141,9 @@ theorem stepEntry (hpre : RingPsiPre m0)
 
 /-- **The first sum and square** (`b1`). -/
 theorem stepFirst (hpre : RingPsiPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i : Nat} {ds : List Directive}
+    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) {i : Nat} {ds : List Directive}
     {S' : SState} (hk : ds.IsInfixAt Host.prog i)
-    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWMul.entryLabel)) (hS : regsAre S' firstRegs = true)
+    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWSquare.entryLabel)) (hS : regsAre S' firstRegs = true)
     (hsp : S'.sp = .sp) (hmem : S'.mem = []) {m : MachineData} (hF : First m0 m)
     {R : MachineState → Prop}
     (cont : ∀ m2, Even m0 1 m2 → Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
@@ -156,16 +156,14 @@ theorem stepFirst (hpre : RingPsiPre m0)
   obtain ⟨hS, hK⟩ := hS
   simp only [regsAre, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
     decide_eq_true_eq] at hS
-  obtain ⟨h0, h1, h2, h3, h19, h22, h23⟩ := hS
+  obtain ⟨h0, h1, h19, h22, h23⟩ := hS
   have hfr1 : PFr m0 st.data := hF.fr.ofBlock hm hm1 hwf rfl hmem hsp (keepRegs_ok hK)
-  refine Fr.leaf hfr1 (stack_le hpre) (le_refl _) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
-    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (le_refl _)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
+  refine Fr.leaf hfr1 (stack_le hpre) (by decide) keep_cs slots_le (fun _ h ↦ h.elim) hsq sqQ
+    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
   have hx0 : st.data.regs.X0 = m0.regs.X0 := reg_of hm1 h0 (by simp [Sym.eval, hF.x21])
   have hx1 : st.data.regs.X1 = m0.regs.X1 := reg_of hm1 h1 (by simp [Sym.eval, hF.x20])
-  have hx2 : st.data.regs.X2 = m0.regs.X0 := reg_of hm1 h2 (by simp [Sym.eval, hF.x21])
-  have hx3 : st.data.regs.X3 = m0.regs.X1 := reg_of hm1 h3 (by simp [Sym.eval, hF.x20])
   obtain ⟨q0, q1, -⟩ := hq
-  rw [hx0, hx1, hx2, hx3] at q0 q1
+  rw [hx0, hx1] at q0 q1
   have hps : ps m0 1 = psiStep (0, vOf m0) (gE m0 0) := ps_succ (j := 0) (by decide)
   exact {
     fr := hfr2
@@ -204,8 +202,8 @@ theorem stepLast (hpre : RingPsiPre m0)
     decide_eq_true_eq] at hS
   obtain ⟨h0, h1, h2, h3, h19, h22, h23⟩ := hS
   have hfr1 : PFr m0 st.data := hE.fr.ofBlock hm hm1 hwf rfl hmem hsp (keepRegs_ok hK)
-  refine Fr.leaf hfr1 (stack_le hpre) (le_refl _) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
-    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (le_refl _)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
+  refine Fr.leaf hfr1 (stack_le hpre) (by decide) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
+    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
   have hx0 : st.data.regs.X0 = (gE m0 7).c0 := reg_of hm1 h0 (gload0 hpre hE.fr (by decide))
   have hx1 : st.data.regs.X1 = (gE m0 7).c1 := reg_of hm1 h1 (gload1 hpre hE.fr (by decide))
   have hx2 : st.data.regs.X2 = (ps m0 7).2.c0 := reg_of hm1 h2 (by simp [Sym.eval, hE.x0])

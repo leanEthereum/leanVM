@@ -23,7 +23,7 @@ variable {m0 : MachineData}
 
 /-- A register a block set to another plus a literal, the other a frame address. -/
 theorem reg_addL [Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    {x y : XReg} {c o : Nat} (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S st)
+    {x y : XReg} {c o : Nat} (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S st)
     (hx : S.reg x = some (.bin .add .W64 (.reg y) (.lit c)))
     (hy : (m.regs.getXReg y).toBitVec = loc m0 o) :
     (st.regs.getXReg x).toBitVec = loc m0 (o + c) := by
@@ -32,15 +32,15 @@ theorem reg_addL [Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S
   rw [NativeRustcVm.addr_add_add]
 
 /-- **An image pushed past a change** missing its destination. -/
-theorem Img.chg [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0)
+theorem Img.chg [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0)
     {d d1 d2 : Mem 64} {p : BitVec 64} {o n : Nat} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Img d p d1 (loc m0 o) n) (hc : Chg m0 L O d1 d2)
-    (hO : okO O = true) (ho : o + n ≤ 3360)
+    (hO : okO O = true) (ho : o + n ≤ 3376)
     (hL : L.all (fun p ↦ decide (p.2 ≤ o) || decide (o + n ≤ p.1)) = true) :
     Img d p d2 (loc m0 o) n :=
   h.trans (Img.of_same (hc.frame hn hO ho hL))
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW}
 
 /-- **`b15`**: the first claim's bit weights copied to the scratch's `weights`. -/
@@ -56,7 +56,7 @@ theorem scrCopy (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums a
   have hwf := envM_wf hn hmid.fr
   have hN := hn.hN
   have hsW := hn.sW
-  have e22 : (m.regs.getXReg .X22).toBitVec = scA m0 := congrArg UInt64.toBitVec hmid.regs.x22
+  have e22 : (m.regs.getXReg .X21).toBitVec = scA m0 := congrArg UInt64.toBitVec hmid.regs.x21
   refine callC hn (b15_in_code.trans hp.1 (by simp [b15])) run_b15 hmid.fr (matchM hn hmid.fr)
     hwf rfl (by decide) (Lb := []) (L := []) (O := [(1, 25600, 51200)]) (lo := 0) (n := 0)
     (by decide) (by decide) (by decide) (by decide) hmemcpy (fun st hm1 hfr1 ↦ ?_)

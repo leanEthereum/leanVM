@@ -7,7 +7,7 @@ public import NativeRustcVmArm.KeccakGkr.VerifyKeccak.Word
 # `verify_keccak`: extending the output point
 
 `extC`: a block writing the frame's ranges `Lb`, then `Buf<EW, 36>::extend` of the frame's buffer
-at 2592 by elements `xs` that fit: the buffer holds its elements then `xs`, X0 `1`. `inst`'s low
+at 2608 by elements `xs` that fit: the buffer holds its elements then `xs`, X0 `1`. `inst`'s low
 four coordinates and the rest (`inst_split`, `split_ews`).
 -/
 
@@ -41,10 +41,10 @@ theorem split_ews {d : Mem 64} {ip : BitVec 64} {xs : Array EW}
     rw [hl] at this
     exact this
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
-/-- **A block writing the frame's ranges `Lb`, then `extend` of the buffer at 2592.** -/
+/-- **A block writing the frame's ranges `Lb`, then `extend` of the buffer at 2608.** -/
 theorem extC (hn : Nums a inst m0)
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
     {ds : List Directive} {i : Nat} {S' : SState} {m : MachineData} {Lb : List (Nat × Nat)}
@@ -54,27 +54,27 @@ theorem extC (hn : Nums a inst m0)
     (hw : S'.mem.all (fun w ↦ w.r == 0 &&
       Lb.any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true)
     (hLb : okL Lb = true)
-    (hL88 : (Lb ++ [(2592, 3176)]).all (fun p ↦ decide (p.2 ≤ 88) || decide (96 ≤ p.1)) = true)
+    (hL88 : (Lb ++ [(2608, 3192)]).all (fun p ↦ decide (p.2 ≤ 104) || decide (112 ≤ p.1)) = true)
     (hrk : regsL.all (fun r ↦ (midS.reg r).isSome && S'.reg r == midS.reg r) = true)
-    (hx0 : S'.reg .X0 = some (.ptr 0 2592))
+    (hx0 : S'.reg .X0 = some (.ptr 0 2608))
     (hst : ∀ st, Match (envM m0 m) S' st → VFr m0 st →
       st.regs.X1.toBitVec = A ∧ st.regs.X2.toNat = xs.length ∧
-      NativeRustcVm.BufEWAt st.dmem (loc m0 2592) 36 L ∧ NativeRustcVm.EWsAt st.dmem A xs ∧
-      Readable st A (16 * xs.length) ∧ Apart (loc m0 2592) 584 A (16 * xs.length))
+      NativeRustcVm.BufEWAt st.dmem (loc m0 2608) 36 L ∧ NativeRustcVm.EWsAt st.dmem A xs ∧
+      Readable st A (16 * xs.length) ∧ Apart (loc m0 2608) 584 A (16 * xs.length))
     (hfit : L.length + xs.length ≤ 36)
     (cont : ∀ st m2 : MachineData, Match (envM m0 m) S' st → Mid m0 m2 →
-      NativeRustcVm.BufEWAt m2.dmem (loc m0 2592) 36 (L ++ xs) → m2.regs.X0 = 1 →
-      Chg m0 Lb [] m.dmem st.dmem → Chg m0 [(2592, 3176)] [] st.dmem m2.dmem →
+      NativeRustcVm.BufEWAt m2.dmem (loc m0 2608) 36 (L ++ xs) → m2.regs.X0 = 1 →
+      Chg m0 Lb [] m.dmem st.dmem → Chg m0 [(2608, 3192)] [] st.dmem m2.dmem →
       Kept m.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
   have hwf := envM_wf hn hmid.fr
-  refine callC hn hk hrun hmid.fr (matchM hn hmid.fr) hwf hsp hw hLb (L := [(2592, 3176)])
-    (O := []) (lo := 2592) (n := 584) (by decide) (by decide) rfl hext
+  refine callC hn hk hrun hmid.fr (matchM hn hmid.fr) hwf hsp hw hLb (L := [(2608, 3192)])
+    (O := []) (lo := 2608) (n := 584) (by decide) (by decide) rfl hext
     (fun st hm1 hfr1 ↦ ?_) (fun st m' hm1 hfr1 hq ↦ ?_)
     fun st m2 hm1 hfr1 hq hfr2 hcs hb hc hkt ↦ ?_
-  all_goals have e0 : st.regs.X0.toBitVec = loc m0 2592 := reg_loc hm1 hx0
+  all_goals have e0 : st.regs.X0.toBitVec = loc m0 2608 := reg_loc hm1 hx0
   · obtain ⟨e1, e2, hbuf, -, hrd, hap⟩ := hst st hm1 hfr1
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [e0, NativeRustcVm.wordOf_of_wordAt hbuf.2.1,
@@ -87,7 +87,7 @@ theorem extC (hn : Nums a inst m0)
     refine ⟨NativeRustcVm.SameOutside.mono hs fun q hq ↦ ?_, hsv⟩
     rw [e0] at hq
     rcases hq with hq | hq
-    · exact ws_loc hn (o := 2592) (n := 584) (List.mem_singleton_self _) (by decide) hq
+    · exact ws_loc hn (o := 2608) (n := 584) (List.mem_singleton_self _) (by decide) hq
     · exact ws_stk hn hfr1 (by decide) hq
   · obtain ⟨e1, e2, hbuf, hxs, -, -⟩ := hst st hm1 hfr1
     obtain ⟨hpost, -, -⟩ := hq

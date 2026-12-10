@@ -50,14 +50,16 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
 - `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 158]`; X1; X2; X3):
   `columnKappas`.
-- `placements_of(kappas, placements)` (X0, X1; every `kappa ≤ 36`, as `build_layout` gives):
-  `placementsOf`, always `Some`.
+- `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
+  every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
+  log-size and its committed lanes).
 - `build_layout(bytecode_len, log_memory, table_rows, layout)` (X0 to X3): `buildLayout`, the layout
   at X3.
 - `read_announced_sizes(t, bytecode_len, layout)` (X0, X1, X2): `readAnnouncedSizes`, the layout
   at X2, the rate exponent in X1.
 - `ladder(out, mu, log_inv_rate)` (X0 the result; X1, X2): `Whir.ladder`.
-- `commit_stack(t, log_n, log_inv_rate)` (X0, X1, X2; fewer than `8` roots read): `commitStack`.
+- `commit_stack(t, log_n, lanes, log_inv_rate)` (X0 to X3; fewer than `maxRoots` roots read):
+  `commitStack`.
 - `read_ood(t, stack_log, out)` (X0, X1, X2; `stack_log ≤ 30`): `readOod`, the claim at `out`.
 - `push_claim(claims, column, point, value)` (X0; X1; X2, X3; X4, X5): the claim appended, `None`
   at `claimCap` claims or past `pointCap` coordinates.
@@ -67,7 +69,7 @@ namespace NativeRustcVmArm
 
 open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
-open NativeRustcVm (wordsOf EWsAt WordsAt)
+open NativeRustcVm (wordsOf EWsAt WordsAt WordAt)
 
 @[expose] public section
 
@@ -98,12 +100,12 @@ def insertionSortStack : Nat := 0
 def stackOffsetsStack : Nat := 64 + 1264 + insertionSortStack + bitLengthStack
 /-- `column_kappas` uses no stack. -/
 def columnKappasStack : Nat := 0
-/-- The stack `placements_of` uses: 80 bytes of saved registers, its four 1264-byte arrays, and
+/-- The stack `placements_of` uses: 96 bytes of saved registers, its four 1264-byte arrays, and
 `stack_offsets`'s. -/
-def placementsOfStack : Nat := 80 + 4 * 1264 + stackOffsetsStack
-/-- The stack `build_layout` uses: 96 bytes of saved registers, the 1264-byte `kappas`, and
-`placements_of`'s. -/
-def buildLayoutStack : Nat := 96 + 1264 + placementsOfStack
+def placementsOfStack : Nat := 96 + 4 * 1264 + stackOffsetsStack
+/-- The stack `build_layout` uses: 96 bytes of saved registers, its 1296-byte frame (`kappas`,
+`placements_of`'s result), and `placements_of`'s. -/
+def buildLayoutStack : Nat := 96 + 1296 + placementsOfStack
 /-- The stack `read_announced_sizes` uses: its 208-byte frame and `read_scalars`' or
 `build_layout`'s. -/
 def readAnnouncedSizesStack : Nat := 208 + max readScalarsStack buildLayoutStack
@@ -288,54 +290,64 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
       (natsOf m m.regs.X3 nTables))) ∧
     Changes m m' columnKappasStack o kappasBytes ∧ Saved m m'
 
-/-- `placements_of`'s precondition: the `158` log-sizes at X0, each at most `36`, the placements
-at X1. -/
+/-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
+def placementsRetBytes : Nat := 24
+
+/-- `placements_of`'s precondition: the result at X0, the `158` log-sizes at X1, each at most `36`,
+the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
-  let k := m.regs.X0.toBitVec; let p := m.regs.X1.toBitVec; let s := placementsOfStack
+  let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec
+  let s := placementsOfStack; let rb := placementsRetBytes
   StackOk m s ∧ RodataAt m s ∧ Readable m k kappasBytes ∧ OffStack m k kappasBytes s ∧
     Readable m p placementsBytes ∧ OffStack m p placementsBytes s ∧ RodataApart p placementsBytes ∧
-    Apart k kappasBytes p placementsBytes ∧ ∀ κ ∈ natsOf m m.regs.X0 columnCountW, κ ≤ 36
+    Apart k kappasBytes p placementsBytes ∧ Readable m o rb ∧ OffStack m o rb s ∧
+    RodataApart o rb ∧ Apart o rb k kappasBytes ∧ Apart o rb p placementsBytes ∧
+    ∀ κ ∈ natsOf m m.regs.X1 columnCountW, κ ≤ 36
 
-/-- `placements_of`'s postcondition. -/
+/-- `placements_of`'s postcondition: `Some` (tag `1`), the stack's log-size and its committed
+lanes at X0, the placements at X2. -/
 def PlacementsOfPost (m m' : MachineData) : Prop :=
-  let r := placementsOf (natsOf m m.regs.X0 columnCountW)
-  let p := m.regs.X1.toBitVec
-  m'.regs.X0 = 1 ∧ m'.regs.X1.toNat = r.2 ∧ r.1.size = columnCountW ∧
+  let r := placementsOf (natsOf m m.regs.X1 columnCountW)
+  let o := m.regs.X0.toBitVec; let p := m.regs.X2.toBitVec
+  WordAt m'.dmem o 1 ∧ r.2.1 < 2 ^ 64 ∧ WordAt m'.dmem (off o 8) r.2.1.toUInt64 ∧
+    r.2.2 < 2 ^ 64 ∧ WordAt m'.dmem (off o 16) r.2.2.toUInt64 ∧ r.1.size = columnCountW ∧
     (∀ c (h : c < r.1.size), PlacementWAt m'.dmem (off p (placementBytes * c)) r.1[c]) ∧
-    Changes m m' placementsOfStack p placementsBytes ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange p placementsBytes q ∨
+      InRange o placementsRetBytes q ∨ InRange (stackBelow m placementsOfStack) placementsOfStack q) ∧
+    Saved m m'
 
 /-! ## Phase 1 -/
 
 /-- `build_layout`'s precondition: X0 the bytecode's length, the six row counts at X2, the layout
 at X3. -/
-def BuildLayoutPre (bytecode : Array UInt64) (m : MachineData) : Prop :=
+def BuildLayoutPre (bytecodeLen : Nat) (m : MachineData) : Prop :=
   let r := m.regs.X2.toBitVec; let l := m.regs.X3.toBitVec; let s := buildLayoutStack
-  StackOk m s ∧ RodataAt m s ∧ m.regs.X0.toNat = bytecode.size ∧ Readable m r (8 * nTables) ∧
+  StackOk m s ∧ RodataAt m s ∧ m.regs.X0.toNat = bytecodeLen ∧ Readable m r (8 * nTables) ∧
     OffStack m r (8 * nTables) s ∧ Readable m l layoutBytes ∧ OffStack m l layoutBytes s ∧
     RodataApart l layoutBytes ∧ Apart r (8 * nTables) l layoutBytes
 
 /-- `build_layout`'s postcondition. -/
-def BuildLayoutPost (bytecode : Array UInt64) (m m' : MachineData) : Prop :=
-  let r := buildLayout bytecode m.regs.X1.toNat (natsOf m m.regs.X2 nTables)
+def BuildLayoutPost (bytecodeLen : Nat) (m m' : MachineData) : Prop :=
+  let r := buildLayout bytecodeLen m.regs.X1.toNat (natsOf m m.regs.X2 nTables)
   let l := m.regs.X3.toBitVec
   m'.regs.X0 = okWord r.isSome ∧ (∀ L, r = some L → LayoutWAt m'.dmem l L) ∧
     Changes m m' buildLayoutStack l layoutBytes ∧ Saved m m'
 
 /-- `read_announced_sizes`' precondition: the `TState` at X0 represents `s`, X1 the bytecode's
 length, the layout at X2. -/
-def ReadAnnouncedSizesPre (bytecode : Array UInt64) (a : DecArea) (s : TState) (m : MachineData) :
+def ReadAnnouncedSizesPre (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : TState) (m : MachineData) :
     Prop :=
   let t := m.regs.X0.toBitVec; let l := m.regs.X2.toBitVec; let n := readAnnouncedSizesStack
   StackOk m n ∧ RcAt m n ∧ RodataAt m n ∧ TStateAt m.dmem t a s ∧ TStateOk m t a n ∧
-    RodataApart t tstateBytes ∧ m.regs.X1.toNat = bytecode.size ∧ Readable m l layoutBytes ∧
+    RodataApart t tstateBytes ∧ m.regs.X1.toNat = bytecodeLen ∧ Readable m l layoutBytes ∧
     OffStack m l layoutBytes n ∧ RodataApart l layoutBytes ∧ Apart l layoutBytes rcAddr 192 ∧
-    Apart l layoutBytes t tstateBytes ∧ Apart l layoutBytes a.words (8 * a.len)
+    Apart l layoutBytes t tstateBytes ∧ Apart l layoutBytes a.addr a.size
 
 /-- `read_announced_sizes`' postcondition. -/
-def ReadAnnouncedSizesPost (bytecode : Array UInt64) (a : DecArea) (s : TState)
+def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : TState)
     (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let l := m.regs.X2.toBitVec
-  let r := (readAnnouncedSizes bytecode).run s
+  let r := (readAnnouncedSizes bytecodeLen).run s
   m'.regs.X0 = okWord r.isSome ∧
     (∀ L rate s', r = some ((L, rate), s') →
       m'.regs.X1.toNat = rate ∧ LayoutWAt m'.dmem l L ∧ TStateAt m'.dmem t a s') ∧
@@ -357,28 +369,28 @@ def LadderPost (m m' : MachineData) : Prop :=
 
 /-- `commit_stack`'s precondition: the `TState` at X0 represents `s`, fewer than `maxRoots` roots
 read. -/
-def CommitStackPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def CommitStackPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let n := commitStackStack
   StackOk m n ∧ RcAt m n ∧ RodataAt m n ∧ TStateAt m.dmem t a s ∧ TStateOk m t a n ∧
     s.roots.size < maxRoots
 
 /-- `commit_stack`'s postcondition. -/
-def CommitStackPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def CommitStackPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec
-  let r := (commitStack m.regs.X1.toNat m.regs.X2.toNat).run s
+  let r := (commitStack m.regs.X1.toNat m.regs.X2.toNat m.regs.X3.toNat).run s
   m'.regs.X0 = okWord r.isSome ∧ NextAt m'.dmem t a r ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨
       InRange (stackBelow m commitStackStack) commitStackStack q) ∧ Saved m m'
 
 /-- `read_ood`'s precondition: the `TState` at X0 represents `s`, `stack_log ≤ 30`, the
 `EqClaimW` at X2. -/
-def ReadOodPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def ReadOodPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let n := readOodStack
   StackOk m n ∧ RcAt m n ∧ TStateAt m.dmem t a s ∧ TStateOk m t a n ∧
     m.regs.X1.toNat ≤ maxStackLog ∧ OutOk m t a m.regs.X2.toBitVec eqClaimBytes n
 
 /-- `read_ood`'s postcondition. -/
-def ReadOodPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def ReadOodPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let o := m.regs.X2.toBitVec
   let r := (readOod m.regs.X1.toNat).run s
   m'.regs.X0 = okWord r.isSome ∧

@@ -29,7 +29,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.GkrStep
 open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeRustcVm.Bus
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {k : Nat}
 
 /-- **`gkr_step`'s contract.** -/
 theorem gkrStep_spec (hp : Placed code k)

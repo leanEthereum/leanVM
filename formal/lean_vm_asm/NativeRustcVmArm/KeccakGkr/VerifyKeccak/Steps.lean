@@ -65,20 +65,20 @@ theorem ite_min (x : BitVec 64) (c : Nat) (hc : c < 2 ^ 64) :
 
 /-- A register a block set to a frame address. -/
 theorem reg_loc [Labels] {m0 m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S st) {r : XReg} {o : Nat}
+    (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S st) {r : XReg} {o : Nat}
     (h : S.reg r = some (.ptr 0 (o : Int))) : (st.regs.getXReg r).toBitVec = loc m0 o := by
   rw [hm.regs r _ h]
   simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
     Option.getD_some, BitVec.ofInt_natCast]
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 3360 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 3376 := by decide
 
-theorem slots_ge : ∀ p ∈ slots, 3264 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 3280 ≤ p.1 := by decide
 
 /-- The block's writes are in the frame below the slots. -/
 theorem writeOk_low {m0 : MachineData} {env : Env} {S : SState}
-    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3264)) = true) :
-    ∀ w ∈ S.mem, WriteOk env 3360 slots (outs m0) w := by
+    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3280)) = true) :
+    ∀ w ∈ S.mem, WriteOk env 3376 slots (outs m0) w := by
   simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw
   intro w hw'
   exact .inl ⟨(hw w hw').1, by have := (hw w hw').2; omega,
@@ -86,10 +86,10 @@ theorem writeOk_low {m0 : MachineData} {env : Env} {S : SState}
 
 /-- The block's writes are in the frame's ranges `L`, all below the slots. -/
 theorem writeOk_ranges {m0 : MachineData} {env : Env} {S : SState} {L : List (Nat × Nat)}
-    (hL : L.all (fun p ↦ decide (p.2 ≤ 3264)) = true)
+    (hL : L.all (fun p ↦ decide (p.2 ≤ 3280)) = true)
     (hw : S.mem.all (fun w ↦ w.r == 0 &&
       L.any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true) :
-    ∀ w ∈ S.mem, WriteOk env 3360 slots (outs m0) w := by
+    ∀ w ∈ S.mem, WriteOk env 3376 slots (outs m0) w := by
   simp only [List.all_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw hL
   intro w hw'
@@ -114,16 +114,16 @@ theorem cs_block [Labels] {env : Env} {S0 S : SState} {m m' : MachineData} (hm0 
 section
 variable {m0 : MachineData}
 
-theorem fb_toNat (hN : 7008 ≤ m0.regs.SP.toNat) : (fb m0).toNat = m0.regs.SP.toNat - 3360 :=
+theorem fb_toNat (hN : 7024 ≤ m0.regs.SP.toNat) : (fb m0).toNat = m0.regs.SP.toNat - 3376 :=
   base_toNat (by omega)
 
-theorem loc_toNat (hN : 7008 ≤ m0.regs.SP.toNat) {o : Nat} (ho : o ≤ 3360) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 3360 + o := by
+theorem loc_toNat (hN : 7024 ≤ m0.regs.SP.toNat) {o : Nat} (ho : o ≤ 3376) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 3376 + o := by
   have := m0.regs.SP.toNat_lt
   rw [NativeRustcVm.toNat_add_ofNat (by rw [fb_toNat hN]; omega), fb_toNat hN]
 
-theorem sb_toNat (hN : 7008 ≤ m0.regs.SP.toNat) {st : MachineData} (hfr : VFr m0 st) {n : Nat}
-    (hn : n ≤ 3648) : (stackBelow st n).toNat = m0.regs.SP.toNat - 3360 - n := by
+theorem sb_toNat (hN : 7024 ≤ m0.regs.SP.toNat) {st : MachineData} (hfr : VFr m0 st) {n : Nat}
+    (hn : n ≤ 3648) : (stackBelow st n).toNat = m0.regs.SP.toNat - 3376 - n := by
   rw [stackBelow_eq hfr.sp (by omega), base_toNat (by omega)]
   omega
 
@@ -144,27 +144,29 @@ theorem same_num {d d' : DataMem} {R : BitVec 64 → Prop} (hs : SameOutside d d
   omega
 
 /-- The outputs' bytes as numbers. -/
-theorem outs_nat [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {q : BitVec 64}
+theorem outs_nat [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0) {q : BitVec 64}
     (h : outs m0 q) :
-    ((tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 760) ∨
+    ((tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 688) ∨
       ((scA m0).toNat ≤ q.toNat ∧ q.toNat < (scA m0).toNat + 205824) ∨
       ((clA m0).toNat ≤ q.toNat ∧ q.toNat < (clA m0).toNat + 97288) ∨
-      ((oA m0).toNat ≤ q.toNat ∧ q.toNat < (oA m0).toNat + 1608) := by
-  rcases h with h | h | h | h
+      ((oA m0).toNat ≤ q.toNat ∧ q.toNat < (oA m0).toNat + 1608) ∨
+      ((sdA m0).toNat ≤ q.toNat ∧ q.toNat < (sdA m0).toNat + 22528) := by
+  rcases h with h | h | h | h | h
   · exact .inl (inR_nat hn.tW h)
   · exact .inr (.inl (inR_nat hn.sW h))
   · exact .inr (.inr (.inl (inR_nat hn.cW h)))
-  · exact .inr (.inr (.inr (inR_nat hn.oW h)))
+  · exact .inr (.inr (.inr (.inl (inR_nat hn.oW h))))
+  · exact .inr (.inr (.inr (.inr (inR_nat hn.dW h))))
 
 /-- The outputs are apart from the frame. -/
-theorem outs_frame [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) :
-    ∀ q, outs m0 q → ¬InRange (fb m0) 3360 q := by
+theorem outs_frame [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0) :
+    ∀ q, outs m0 q → ¬InRange (fb m0) 3376 q := by
   intro q hq hf
   have := m0.regs.SP.toNat_lt
   have h1 := inR_nat (by rw [fb_toNat hn.hN]; omega) hf
   rw [fb_toNat hn.hN] at h1
-  have := hn.tS; have := hn.sS; have := hn.cS; have := hn.oS; have := hn.hN
-  rcases outs_nat hn hq with _ | _ | _ | _ <;> omega
+  have := hn.tS; have := hn.sS; have := hn.cS; have := hn.oS; have := hn.dS; have := hn.hN
+  rcases outs_nat hn hq with _ | _ | _ | _ | _ <;> omega
 
 end
 
@@ -175,23 +177,23 @@ variable [Host] {m0 : MachineData}
 
 /-- **A block ending in a call**, then the callee's contract: the callee writes its stack, the
 frame's `n` bytes from `lo` and the outputs. -/
-theorem callStep {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {ds : List Directive}
+theorem callStep {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0) {ds : List Directive}
     {i : Nat} {rs : List (BitVec 64 × Nat)} {S0 S' : SState} {l : Label}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {N' lo n : Nat}
     {R : MachineState → Prop} {m : MachineData}
     (hk : ds.IsInfixAt Host.prog i) (hrun : exec ds S0 = some (S', .call l))
-    (hfr : VFr m0 m) (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S0 m)
-    (hwf : (Env.ofMachine m ((fb m0, 3360) :: rs)).WF) (hsp : S'.sp = S0.sp)
-    (hW : ∀ w ∈ S'.mem, WriteOk (Env.ofMachine m ((fb m0, 3360) :: rs)) 3360 slots (outs m0) w)
-    (hle : 3360 + N' ≤ 7008) (hlo : lo + n ≤ 3264)
+    (hfr : VFr m0 m) (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S0 m)
+    (hwf : (Env.ofMachine m ((fb m0, 3376) :: rs)).WF) (hsp : S'.sp = S0.sp)
+    (hW : ∀ w ∈ S'.mem, WriteOk (Env.ofMachine m ((fb m0, 3376) :: rs)) 3376 slots (outs m0) w)
+    (hle : 3376 + N' ≤ 7024) (hlo : lo + n ≤ 3280)
     (hspec : Spec (Labels.label l) P Q)
-    (hP : ∀ st : MachineData, Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S' st →
+    (hP : ∀ st : MachineData, Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S' st →
       VFr m0 st → P st)
-    (hQ : ∀ st m', Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S' st → VFr m0 st →
+    (hQ : ∀ st m', Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S' st → VFr m0 st →
       Q st m' → SameOutside st.dmem m'.dmem (fun q ↦
       InRange (stackBelow st N') N' q ∨ InRange (fb m0 + BitVec.ofNat 64 lo) n q ∨
         outs m0 q) ∧ Saved st m')
-    (cont : ∀ st m2 : MachineData, Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S' st →
+    (cont : ∀ st m2 : MachineData, Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S' st →
       VFr m0 st → Q st m2 → VFr m0 m2 →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
@@ -207,19 +209,19 @@ theorem callStep {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {ds : Lis
         fun m2 hfr2 hq hcs ↦ cont st.data m2 hm1 hfr1 hq hfr2 hcs
 
 omit [Host] in
-theorem envM_wf [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {m : MachineData}
+theorem envM_wf [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0) {m : MachineData}
     (hfr : VFr m0 m) : (envM m0 m).WF :=
   Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped hn.stk (by decide) i hi),
     base_noWrap (by have := hn.hN; omega)⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 omit [Host] in
-theorem matchM [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {m : MachineData}
+theorem matchM [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0) {m : MachineData}
     (hfr : VFr m0 m) : Match (envM m0 m) midS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hn.stk (by decide) (by decide), trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 /-- **A block that writes nothing**, from `midS`. -/
-theorem blockStep {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {ds : List Directive}
+theorem blockStep {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0) {ds : List Directive}
     {i : Nat} {S' : SState} {x : Exit} {R : MachineState → Prop} {m : MachineData}
     (hk : ds.IsInfixAt Host.prog i) (hrun : exec ds midS = some (S', x))
     (hfr : VFr m0 m) (hmem : S'.mem = []) (hsp : S'.sp = .ptr 0 0)
@@ -235,7 +237,7 @@ theorem blockStep {a : DecArea} {inst : Array EW} (hn : Nums a inst m0) {ds : Li
 
 /-- **The epilogue** (`b73`): the entry's return address, callee-saved registers and SP; X0 and
 memory as they were. -/
-theorem exitAt {a : DecArea} {inst : Array EW} {k : Nat} (hp : Placed code k)
+theorem exitAt {a : NativeRustcVm.Region} {inst : Array EW} {k : Nat} (hp : Placed code k)
     (hn : Nums a inst m0) {m : MachineData} (hfr : VFr m0 m) {Q : MachineData → Prop}
     (hQ : ∀ m', retOf m' = retOf m0 → Saved m0 m' → m'.regs.X0 = m.regs.X0 →
       m'.dmem = m.dmem → Q m') :
@@ -251,7 +253,7 @@ theorem exitAt {a : DecArea} {inst : Array EW} {k : Nat} (hp : Placed code k)
   rw [hpc, hret]
 
 /-- **The failure exit** (`.LVerifyKeccak_31`, `b72`): X0 `0`, then the epilogue. -/
-theorem exitFail {a : DecArea} {inst : Array EW} {k : Nat} (hp : Placed code k)
+theorem exitFail {a : NativeRustcVm.Region} {inst : Array EW} {k : Nat} (hp : Placed code k)
     (hn : Nums a inst m0) {m : MachineData} (hfr : VFr m0 m) {Q : MachineData → Prop}
     (hQ : ∀ m', retOf m' = retOf m0 → Saved m0 m' → m'.regs.X0 = 0 →
       m'.dmem = m.dmem → Q m') :

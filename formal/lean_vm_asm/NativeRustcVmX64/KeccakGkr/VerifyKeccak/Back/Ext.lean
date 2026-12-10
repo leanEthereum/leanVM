@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Code.Vm.VerifyKeccak.Names
 /-!
 # `verify_keccak`: extending the frame's output point (x86-64)
 
-`extStep`: a block ending in `Buf<EW, 36>::extend` of the frame's buffer at `408` (RSP at the
+`extStep`: a block ending in `Buf<EW, 36>::extend` of the frame's buffer at `440` (RSP at the
 frame's offset `48`) by `n` elements `ys` at `Sr` that fit, then `test %al; je .LVerifyKeccak_31`
 (never taken): the buffer holds its elements then `ys`.
 -/
@@ -16,7 +16,8 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
@@ -46,7 +47,7 @@ theorem slice_of {m : MachineData} {p : BitVec 64} {n : BitVec 64} {ys : List EW
   unfold slice
   rw [hn, NativeRustcVm.ewsOf_of_ewsAt h]
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 /-- **An extension of the frame's buffer** and its verdict. -/
@@ -56,10 +57,10 @@ theorem extStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
     {ds dt : List Directive} {p0 : Nat} (hds : ds.IsInfixAt code p0) (hne : ds ≠ [])
     (hrun : exec ds T = some (S', .call NativeRustcVmX64.Vm.BufEW36Extend.entryLabel)) (hw0 : frameW S' = true)
     (hokS : okL (wsL S') = true)
-    (hcov : coverL (wsL S') [(0, 152), (408, 584), (3296, 48)] = true)
-    (hsp : S'.reg .rsp = some (.ptr 0 48)) (hdi : S'.reg .rdi = some (.ptr 0 408))
-    (htm : tplMiss 48 [(408, 584)] T' = true) (hok : tplOk T' = true)
-    (hrspT : T'.reg .rsp = some (.ptr 0 ((48 + 8 : Nat) : Int)))
+    (hcov : coverL (wsL S') [(0, 184), (440, 584), (3328, 48)] = true)
+    (hsp : S'.reg .rsp = some (.ptr 0 64)) (hdi : S'.reg .rdi = some (.ptr 0 440))
+    (htm : tplMiss 64 [(440, 584)] T' = true) (hok : tplOk T' = true)
+    (hrspT : T'.reg .rsp = some (.ptr 0 ((64 + 8 : Nat) : Int)))
     (hax : T'.reg .rax = some (.reg .rax)) (hdx' : T'.reg .rdx = some (.reg .rdx))
     {L LW : List (Nat × Sym)} (hL : rlinksOf true S' T' noRsp = some L)
     (hLW : wlinks S' T'.mem = some LW) (hvl : varLinks (L ++ LW) = true)
@@ -69,43 +70,44 @@ theorem extStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
     (hrt : exec dt T' = some (S2, .cond (.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax))
       (.lit 0)) NativeRustcVmX64.Vm.VerifyKeccak.label_31))
     (hw2 : frameW S2 = true) (hok2 : okL (wsL S2) = true)
-    (hcov2 : coverL (wsL S2) [(0, 152), (408, 584), (3296, 48)] = true)
-    (hmiss2 : missL (wsL S2) 408 584 = true)
+    (hcov2 : coverL (wsL S2) [(0, 184), (440, 584), (3328, 48)] = true)
+    (hmiss2 : missL (wsL S2) 440 584 = true)
     {L2 LW2 : List (Nat × Sym)} (hL2 : rlinks false S2 T' = some L2)
     (hLW2 : wlinks S2 T'.mem = some LW2) (hvl2 : varLinks (L2 ++ LW2) = true)
     {st : MachineState} (hat : At m0 k p0 wr T vals st)
     {Sr : BitVec 64} {n : Nat} {xs ys : List EW}
-    (hsi : ∀ mc, Match (envZ m0 st.data 3344 3368 (rsOf m0) vals
+    (hsi : ∀ mc, Match (envZ m0 st.data 3376 3408 (rsOf m0) vals
       (Host.addrOf (k + (p0 + ds.length))).toBitVec) S' mc → reg mc .rsi = Sr)
-    (hdx : ∀ mc, Match (envZ m0 st.data 3344 3368 (rsOf m0) vals
+    (hdx : ∀ mc, Match (envZ m0 st.data 3376 3408 (rsOf m0) vals
       (Host.addrOf (k + (p0 + ds.length))).toBitVec) S' mc → (reg mc .rdx).toNat = n)
-    (hsrc : ∀ mc, Match (envZ m0 st.data 3344 3368 (rsOf m0) vals
+    (hsrc : ∀ mc, Match (envZ m0 st.data 3376 3408 (rsOf m0) vals
       (Host.addrOf (k + (p0 + ds.length))).toBitVec) S' mc →
       Chg m0 st.data.dmem mc.dmem (wsL S') [] →
-      NativeRustcVm.BufEWAt mc.dmem (off (fb m0) 408) 36 xs ∧
+      NativeRustcVm.BufEWAt mc.dmem (off (fb m0) 440) 36 xs ∧
         NativeRustcVm.EWsAt mc.dmem Sr ys ∧ ys.length = n)
-    (hsr : ∀ mc, Match (envZ m0 st.data 3344 3368 (rsOf m0) vals
-      (Host.addrOf (k + (p0 + ds.length))).toBitVec) S' mc → CallAt m0 wr 48 mc →
-      Readable mc Sr (16 * n) ∧ Apart (off (fb m0) 408) (8 + 16 * 36) Sr (16 * n) ∧
+    (hsr : ∀ mc, Match (envZ m0 st.data 3376 3408 (rsOf m0) vals
+      (Host.addrOf (k + (p0 + ds.length))).toBitVec) S' mc → CallAt m0 wr 64 mc →
+      Readable mc Sr (16 * n) ∧ Apart (off (fb m0) 440) (8 + 16 * 36) Sr (16 * n) ∧
         OffStack mc Sr (16 * n) bufEWExtendStack)
     (hfit : xs.length + n ≤ 36) {R : MachineState → Prop}
     (cont : ∀ st', At m0 k (p0 + ds.length + dt.length) wr T' vals st' →
-      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 408) 36 (xs ++ ys) →
-      Chg m0 st.data.dmem st'.data.dmem [(0, 152), (408, 584), (3296, 48)] [] →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') (hknown : T'.known = [] := by rfl) :
+      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 440) 36 (xs ++ ys) →
+      Chg m0 st.data.dmem st'.data.dmem [(0, 184), (440, 584), (3328, 48)] [] →
+      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
     Eventually (step1 Host.exe) R st := by
   have c := ctx_of hpre
   have h := lay_of hpre
-  refine stepC (hknown := hknown) (T' := T') (vals' := vals) hp c h hat hds hne hrun hat.2.mt hw0 (oc := 48)
+  refine stepC (hknown := hknown) (hro := hro) (T' := T') (vals' := vals) hp c h hat hds hne hrun hat.2.mt hw0 (oc := 64)
     (by decide) hsp hext (Sk := bufEWExtendStack) (by rw [vk_eq]; decide)
-    (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(408, 584)]) (Oc := [])
+    (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(440, 584)]) (Oc := [])
     (fun mc m' hmc hq ↦ ?_) (by decide) rfl rfl htm hok hrspT hL hLW
     (fun _ ↦ varLinks_eval hvl _) (fun i hi ↦ nomatch tregE hax hi)
     (fun i hi ↦ nomatch tregE hdx' hi) hsz hfl hlab
     (fun _ _ _ _ _ hx ↦ by simp [hal] at hx) hbd
     fun st1 hpc1 hB1 ⟨mc, hmc, hrsp, hq, hch⟩ hc1 hk1 ↦ ?_
-  · have ca : CallAt m0 wr 48 mc := ⟨hrsp, by decide, hk, hso⟩
-    have rdi : reg mc .rdi = off (fb m0) 408 := (hmc.regs .rdi _ hdi).trans (ev_frame 408)
+  · have ca : CallAt m0 wr 64 mc := ⟨hrsp, by decide, hk, hso⟩
+    have rdi : reg mc .rdi = off (fb m0) 440 := (hmc.regs .rdi _ hdi).trans (ev_frame 440)
     obtain ⟨hbuf, -, -⟩ := hsrc mc hmc hch
     obtain ⟨hrd, hap, hos⟩ := hsr mc hmc ca
     unfold BufEWExtendPre
@@ -114,11 +116,11 @@ theorem extStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
     · rw [NativeRustcVm.wordOf_of_wordAt hbuf.2.1, toUInt64_toNat_of (by have := hbuf.1; omega)]
       exact hbuf.1
     · exact (sepSF0 c ca (by rw [vk_eq]; decide) (by decide) (by decide)).symm
-  · have rdi : reg mc .rdi = off (fb m0) 408 := (hmc.regs .rdi _ hdi).trans (ev_frame 408)
+  · have rdi : reg mc .rdi = off (fb m0) 440 := (hmc.regs .rdi _ hdi).trans (ev_frame 440)
     obtain ⟨-, hso, hsv⟩ := hq
     exact chgQ hso (fun q h ↦ h.elim (fun h ↦ .inr (inR_frame rdi List.mem_cons_self h)) .inl)
       hsv
-  have rdi : reg mc .rdi = off (fb m0) 408 := (hmc.regs .rdi _ hdi).trans (ev_frame 408)
+  have rdi : reg mc .rdi = off (fb m0) 440 := (hmc.regs .rdi _ hdi).trans (ev_frame 440)
   obtain ⟨hbuf, hys, hlen⟩ := hsrc mc hmc hch
   obtain ⟨hres, -, -⟩ := hq
   rw [rdi, hsi mc hmc, NativeRustcVm.wordOf_of_wordAt hbuf.2.1,
@@ -127,13 +129,13 @@ theorem extStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output 
   simp only [hfit, ↓reduceIte] at hres
   obtain ⟨hal1, hbuf1⟩ := hres
   -- The verdict.
-  refine stepJ (hknown := hknown) (T' := T') (vals' := vals) (o := p0 + ds.length) hp c h ⟨hpc1, hB1⟩ hdt hnet hrt
+  refine stepJ (hknown := hknown) (hro := hro) (T' := T') (vals' := vals) (o := p0 + ds.length) hp c h ⟨hpc1, hB1⟩ hdt hnet hrt
     nofun (hB1.mt 0) hw2 hL2 hLW2 (varLinks_eval hvl2 _) hok hsz hfl hlab
     (fun _ _ _ _ _ hx ↦ by simp [hal] at hx) hbd fun st2 hpc2 hB2 _ hc2 hk2 ↦ ?_
   simp only [PcOk] at hpc2
   rw [alCond] at hpc2
   have h1 : (reg st1.data .rax).toNat % 256 = 1 := hal1
-  simp only [show (envZ m0 st1.data 3344 3368 (rsOf m0) vals 0).regs .rax = reg st1.data .rax
+  simp only [show (envZ m0 st1.data 3376 3408 (rsOf m0) vals 0).regs .rax = reg st1.data .rax
     from rfl, h1, show ¬(1 = 0) from by decide, decide_false, Bool.false_eq_true, ↓reduceIte]
     at hpc2
   refine cont st2 ⟨hpc2, hB2⟩

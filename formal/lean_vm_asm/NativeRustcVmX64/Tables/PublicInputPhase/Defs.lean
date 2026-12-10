@@ -79,7 +79,7 @@ theorem push_push (cs : Array ColumnClaimW) (x y : ColumnClaimW) :
   simp
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 theorem pre_parts (h : PublicInputPhasePre a s L pub cs m0) :
@@ -93,7 +93,7 @@ theorem pre_parts (h : PublicInputPhasePre a s L pub cs m0) :
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 theorem got (h : PublicInputPhasePre a s L pub cs m0) :
-    GotAt m0 N [(reg m0 .rdi, tstateBytes), (a.words, 8 * a.len),
+    GotAt m0 N [(reg m0 .rdi, tstateBytes), (a.addr, a.size),
       (reg m0 .rcx, claimsBytes), (reg m0 .rsi, layoutBytes), (reg m0 .rdx, 32),
       (rcAddr, 192)] ["memcpy"] :=
   h.2.2.2.2.2.2.2.2.2.2.2

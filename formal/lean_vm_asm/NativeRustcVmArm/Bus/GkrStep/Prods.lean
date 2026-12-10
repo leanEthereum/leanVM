@@ -53,7 +53,7 @@ theorem cmp_w64 (x y : UInt64) : CmpOp.eq.apply .W64 x.toBitVec y.toBitVec = (x 
   · simp [h]
   · simp [h, UInt64.toBitVec_inj]
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 /-- The frame's `2^step` elements at `o` as a slice. -/

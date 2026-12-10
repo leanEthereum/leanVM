@@ -35,11 +35,11 @@ def keyT : Sym := .bin .add .W64 (.reg .rax) (.bin .shl .W64 (.reg .r8) (.lit 4)
 def tS : SState := init [72] [] [] [] [(keyT, 0, 0)]
 
 def sB : SState := init [32] [(.rsi, .ptr 0 16)]
-def sH : SState := init [16, 72] [(.r12, .ptr 1 0), (.rdi, .var 0)] [] [(.var 0, 6)] [(keyP, 0, 0)]
-def sH7 : SState := init [72] [(.r12, .ptr 0 0), (.rdi, .var 0)] [] [(.var 0, 6)]
+def sH : SState := init [16, 80] [(.r12, .ptr 1 0), (.rdi, .var 0)] [] [(.var 0, 6)] [(keyP, 0, 0)]
+def sH7 : SState := init [80] [(.r12, .ptr 0 0), (.rdi, .var 0)] [] [(.var 0, 6)]
 def sT : SState := init [16] [] [] [] [(keyP, 0, 0)]
 def sO : SState := init [16] [] [] [] [(keyO, 0, 0)]
-def sH17 : SState := init [72] [(.r12, .ptr 0 0), (.rdx, .var 0)] [] [(.var 0, 6)]
+def sH17 : SState := init [80] [(.r12, .ptr 0 0), (.rdx, .var 0)] [] [(.var 0, 6)]
 
 def outS : SState := init [1816, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
 
@@ -116,7 +116,7 @@ public theorem ok_b5 : MidOk 1808 8 slots (after b5 midS) = true ∧ (after b5 m
   decide +kernel
 
 /-- The heights' load at the owner `var 0`, in region `r`. -/
-public abbrev hX (r : Nat) : Sym := .loadx r 24 (.bin .mul .W64 (.var 0) (.lit 8)) 8
+public abbrev hX (r : Nat) : Sym := .loadx r 32 (.bin .mul .W64 (.var 0) (.lit 8)) 8
 
 public theorem ok_b9 : (after b9 sB).mem = [] ∧ (after b9 sB).reg .rdi = some (.load 0 0 8) ∧
     (after b9 sB).reg .rsi = some (.ptr 0 16) ∧

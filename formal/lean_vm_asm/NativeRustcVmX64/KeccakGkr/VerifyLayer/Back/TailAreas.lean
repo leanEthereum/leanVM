@@ -7,12 +7,11 @@ public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.State
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea)
 open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem transpose_areas (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     {d : MachineData} (hb : Body m0 W 16 d) :
@@ -22,7 +21,7 @@ theorem transpose_areas (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop
       [⟨sA m0 + BitVec.ofNat 64 51200, 25600⟩, rhoRegion] := by
   have g := geo_of hpre
   have hA := pre_areas hpre
-  have hm : rhoRegion ∈ [a.region, rcRegion, projectRegion, rhoRegion] := by simp
+  have hm : rhoRegion ∈ [a, rcRegion, projectRegion, rhoRegion] := by simp
   have hrok := hA.1 _ (List.mem_append.mpr (.inr hm))
   have h0 := hA.2.2 _ List.mem_cons_self _ hm
   have h3 := hA.2.2 ⟨sA m0, NativeRustcVm.KeccakGkr.scratchBytes⟩

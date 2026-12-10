@@ -10,12 +10,12 @@ public meta import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Frame
 /-!
 # `each_row` with `final_level`'s closure: its blocks, run by the symbolic executor (x86-64)
 
-Region 0 is the 1936 bytes below the entry's RSP (the call slot, the 1880-byte frame, the six
-pushes), the return address and the 24 bytes of stack arguments (`stackBelow m0 1936`, 1968
+Region 0 is the 2416 bytes below the entry's RSP (the call slot, the 2360-byte frame, the six
+pushes), the return address and the 24 bytes of stack arguments (`stackBelow m0 2416`, 2448
 bytes); the body's RSP is its offset `8`. `entryS` at the entry; `frameS` the frame alone, RSP at
-`8`; `rowsS` at `b3`, the `Rows` (R14) region 1; `headS` at `b6`, query `j` (RBP) region 1 (in
-both region 0 without the arguments, which the inputs need not be apart from); `zS` an iteration
-of the lanes' clearing (`b7`): region 0 the 104 bytes at `RSP + RAX`.
+`8`; `queryS` at `b5`: the frame without the arguments, `memset`'s loader slot region 1, query
+`j` (R15) region 2; `zS` an iteration of the lanes' clearing (`b9`): region 0 the 72 bytes at
+`RSP + RAX`.
 -/
 
 namespace NativeRustcVmX64.Whir.EachRowOfFinalLevel
@@ -25,30 +25,28 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.EachRowOfFinalLevel
 @[expose] public section
 
 /-- The entry. -/
-def entryS : SState := init [1968] [(.rsp, .ptr 0 1936)]
+def entryS : SState := init [2448] [(.rsp, .ptr 0 2416)]
 /-- The frame alone, RSP at offset `8`. -/
-def frameS : SState := init [1968] [(.rsp, .ptr 0 8)]
-/-- At `b3`: the `Rows` (R14). -/
-def rowsS : SState := init [1944, 32] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
-/-- At `b6`: query `j` (RBP). -/
-def headS : SState := init [1944, 8] [(.rsp, .ptr 0 8), (.rbp, .ptr 1 0)]
-/-- The bytes `b7` clears: `RSP + RAX` and the 104 bytes from it (the 64 from `40`). -/
-def zS : SState := init [104] [] [] [] [(.bin .add .W64 (.reg .rsp) (.reg .rax), 0, 0)]
+def frameS : SState := init [2448] [(.rsp, .ptr 0 8)]
+/-- At `b5`: `memset`'s loader slot, query `j` (R15). -/
+def queryS : SState := EachRow.gotInS 2416 8 .r15 "memset"
+/-- The bytes `b9` clears: `RSP + RAX` and the 72 bytes from it (the 64 from `8`). -/
+def zS : SState := init [72] [] [] [] [(.bin .add .W64 (.reg .rsp) (.reg .rax), 0, 0)]
 
 end
 
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 (EachRow.gotFrameS 1936 24 "memcpy")
-sym_block run_b2 := exec b2 (after b1 (EachRow.gotFrameS 1936 24 "memcpy"))
-sym_block run_b3 := exec b3 rowsS
+sym_block run_b1 := exec b1 (EachRow.gotFrameS 2416 24 "memcpy")
+sym_block run_b2 := exec b2 (after b1 (EachRow.gotFrameS 2416 24 "memcpy"))
+sym_block run_b3 := exec b3 frameS
 sym_block run_b4 := exec b4 frameS
-sym_block run_b5 := exec b5 frameS
-sym_block run_b6 := exec b6 headS
-sym_block run_b7 := exec b7 zS
+sym_block run_b5 := exec b5 queryS
+sym_block run_b6 := exec b6 frameS
+sym_block run_b7 := exec b7 frameS
 sym_block run_b8 := exec b8 frameS
-sym_block run_b9 := exec b9 frameS
+sym_block run_b9 := exec b9 zS
 sym_block run_b10 := exec b10 frameS
 sym_block run_b11 := exec b11 frameS
 sym_block run_b12 := exec b12 frameS

@@ -1,8 +1,6 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.HashPair.Names
-public import NativeRustcVmArm.Code.Vm.IvWord.Names
-public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfFiatShamirIv.Names
 public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfHashWords.Names
 public import NativeRustcVmArm.Code.Vm.KeccakF.Names
 public import NativeRustcVmArm.Code.Vm.Names
@@ -11,23 +9,18 @@ public import NativeRustcVm.Mem
 public import NativeVm.Model.Verify
 
 /-!
-# The contracts of `keccak.rs`'s functions and `iv_word` on AArch64
+# The contracts of `keccak.rs`'s functions on AArch64
 
 Each function uses the stack below SP (`<fn>Stack` bytes, its callees' included; `StackOk` in its
-precondition; `iv_word` uses none) and returns with the callee-saved registers and SP kept, no byte
+precondition) and returns with the callee-saved registers and SP kept, no byte
 changed outside its output and that stack (`stackBelow`). Those that permute read the round
 constants, 192 bytes at `NativeRustcVmArm.Vm.Symbols.rodata1Label` (`RcAt`). A state, a digest and a slice of `u64` are their
 words end to end, little-endian (`NativeRustcVm.WordsAt`). Results are the model's
 (`NativeVm.Model`):
 
 - `keccak_f(a)` (X0): the 25 words at `a` become `keccakF1600` of them.
-- `keccak256_words::<hash_words's closure>(out, count, len, ws, n)` (X0, X1, X2, and the slice
-  `ws` the closure captures in X3, X4), called with `count = n`, `len = 8 n`: the 4 words at
-  `out` become `hashWords ws`.
-- `keccak256_words::<fiat_shamir_iv's closure>(out, count, len, bc, n)` (X0 to X4), called with
-  `count = n + 2`, `len = 9 + 8 n < 2 ^ 32` (rustc divides `len` by `136` in 32 bits): the 4
-  words at `out` become `fiatShamirIv bc`.
-- `iv_word(bc, n, k)` (X0, X1, X2): word `k` of `ivWords bc` in X0.
+- `keccak256_words::<hash_words's closure>(out, ws)` (X0, X1; rustc specialised it to its only
+  caller, `hash_pair`, so `ws` is 8 words): the 4 words at `out` become `hashWords ws`.
 - `hash_pair(out, left, right)` (X0, X1, X2): the 4 words at `out` become `hashPair left right`.
 -/
 
@@ -37,16 +30,13 @@ open NativeRustcArm NativeVm.Model LeanVM.Semantics LeanVM.Parameters
 
 @[expose] public section
 
-/-! ## Symbols -/
-
-
 /-! ## Stacks -/
 
 /-- The stack `keccak_f` uses: its 400-byte frame (`memcpy` uses none). -/
 def keccakFStack : Nat := 400
-/-- The stack `keccak256_words` uses (either closure): its 288-byte frame and `keccak_f`'s
-(`memset` and `iv_word` use none). -/
-def keccak256WordsStack : Nat := 288 + keccakFStack
+/-- The stack `keccak256_words::<hash_words's closure>` uses: its 224-byte frame and
+`keccak_f`'s. -/
+def keccak256WordsStack : Nat := 224 + keccakFStack
 /-- The stack `hash_pair` uses: its 80-byte frame and `keccak256_words`'s. -/
 def hashPairStack : Nat := 80 + keccak256WordsStack
 
@@ -79,53 +69,23 @@ def KeccakFPost (m m' : MachineData) : Prop :=
 
 /-! ## `keccak256_words` -/
 
-/-- `keccak256_words::<hash_words's closure>`'s precondition. -/
+/-- `keccak256_words::<hash_words's closure>`'s precondition: the 8 words at `ws`. -/
 def Keccak256WordsHashPre (m : MachineData) : Prop :=
-  let out := m.regs.X0.toBitVec; let ws := m.regs.X3.toBitVec; let n := m.regs.X4.toNat
+  let out := m.regs.X0.toBitVec; let ws := m.regs.X1.toBitVec
   StackOk m keccak256WordsStack ∧ RcAt m keccak256WordsStack ∧
-    m.regs.X1.toNat = n ∧ m.regs.X2.toNat = 8 * n ∧
-    Mapped m.dmem ws (8 * n) ∧ NoWrap ws (8 * n) ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
-    (0 < n → Apart ws (8 * n) (stackBelow m keccak256WordsStack) keccak256WordsStack) ∧
+    Mapped m.dmem ws 64 ∧ NoWrap ws 64 ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
+    Apart ws 64 (stackBelow m keccak256WordsStack) keccak256WordsStack ∧
     Apart out 32 (stackBelow m keccak256WordsStack) keccak256WordsStack ∧ Apart out 32 rcAddr 192
 
 /-- `keccak256_words::<hash_words's closure>`'s postcondition. -/
 def Keccak256WordsHashPost (m m' : MachineData) : Prop :=
-  let out := m.regs.X0.toBitVec; let ws := m.regs.X3.toBitVec; let n := m.regs.X4.toNat
-  (∀ w : List UInt64, w.length = n → NativeRustcVm.WordsAt m.dmem ws w →
+  let out := m.regs.X0.toBitVec; let ws := m.regs.X1.toBitVec
+  (∀ w : List UInt64, w.length = 8 → NativeRustcVm.WordsAt m.dmem ws w →
       NativeRustcVm.WordsAt m'.dmem out (hashWords w.toArray).toList) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange out 32 p ∨
       InRange (stackBelow m keccak256WordsStack) keccak256WordsStack p) ∧ Saved m m'
 
-/-- `keccak256_words::<fiat_shamir_iv's closure>`'s precondition. -/
-def Keccak256WordsIvPre (m : MachineData) : Prop :=
-  let out := m.regs.X0.toBitVec; let bc := m.regs.X3.toBitVec; let n := m.regs.X4.toNat
-  StackOk m keccak256WordsStack ∧ RcAt m keccak256WordsStack ∧
-    m.regs.X1.toNat = n + 2 ∧ m.regs.X2.toNat = 9 + 8 * n ∧ 9 + 8 * n < 2 ^ 32 ∧
-    Mapped m.dmem bc (8 * n) ∧ NoWrap bc (8 * n) ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
-    (0 < n → Apart bc (8 * n) (stackBelow m keccak256WordsStack) keccak256WordsStack) ∧
-    Apart out 32 (stackBelow m keccak256WordsStack) keccak256WordsStack ∧ Apart out 32 rcAddr 192
-
-/-- `keccak256_words::<fiat_shamir_iv's closure>`'s postcondition. -/
-def Keccak256WordsIvPost (m m' : MachineData) : Prop :=
-  let out := m.regs.X0.toBitVec; let bc := m.regs.X3.toBitVec; let n := m.regs.X4.toNat
-  (∀ w : List UInt64, w.length = n → NativeRustcVm.WordsAt m.dmem bc w →
-      NativeRustcVm.WordsAt m'.dmem out (fiatShamirIv w.toArray).toList) ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ InRange out 32 p ∨
-      InRange (stackBelow m keccak256WordsStack) keccak256WordsStack p) ∧ Saved m m'
-
-/-! ## `iv_word`, `hash_pair` -/
-
-/-- `iv_word`'s precondition. -/
-def IvWordPre (m : MachineData) : Prop :=
-  let bc := m.regs.X0.toBitVec; let n := m.regs.X1.toNat
-  Mapped m.dmem bc (8 * n) ∧ NoWrap bc (8 * n)
-
-/-- `iv_word`'s postcondition. -/
-def IvWordPost (m m' : MachineData) : Prop :=
-  let bc := m.regs.X0.toBitVec; let n := m.regs.X1.toNat
-  (∀ w : List UInt64, w.length = n → NativeRustcVm.WordsAt m.dmem bc w →
-      m'.regs.X0 = (ivWords w.toArray).getD m.regs.X2.toNat 0) ∧
-    m'.dmem = m.dmem ∧ Saved m m'
+/-! ## `hash_pair` -/
 
 /-- `hash_pair`'s precondition. -/
 def HashPairPre (m : MachineData) : Prop :=
@@ -140,7 +100,7 @@ def HashPairPre (m : MachineData) : Prop :=
 /-- `hash_pair`'s postcondition. -/
 def HashPairPost (m m' : MachineData) : Prop :=
   let out := m.regs.X0.toBitVec; let l := m.regs.X1.toBitVec; let r := m.regs.X2.toBitVec
-  (∀ L R : LeanVM.Protocol.Digest, NativeRustcVm.WordsAt m.dmem l L.toList →
+  (∀ L R : LeanVM.Protocol.Digest256, NativeRustcVm.WordsAt m.dmem l L.toList →
       NativeRustcVm.WordsAt m.dmem r R.toList →
       NativeRustcVm.WordsAt m'.dmem out (hashPair L R).toList) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange out 32 p ∨

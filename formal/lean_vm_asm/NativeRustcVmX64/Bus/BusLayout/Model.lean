@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Bus
 public import NativeVm.Math.Layout
+public import Mathlib.Algebra.Order.BigOperators.Group.List
 
 /-!
 # `bus_layout`'s model side (x86-64; the AArch64 proof's, arch-independent)

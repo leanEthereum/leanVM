@@ -17,9 +17,9 @@ open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {a : DecArea} {inst : Array EW} {m0 st : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {inst : Array EW} {m0 st : MachineData}
 
-theorem ok_loc (hn : Nums a inst m0) (hfr : VFr m0 st) {o n : Nat} (ho : o + n ≤ 3360) :
+theorem ok_loc (hn : Nums a inst m0) (hfr : VFr m0 st) {o n : Nat} (ho : o + n ≤ 3376) :
     Region.Ok st.dmem ⟨loc m0 o, n⟩ :=
   ⟨frame_mapped' hn hfr ho, loc_noWrap hn ho⟩
 
@@ -56,18 +56,19 @@ macro "apart_auto " hn:term:max hfr:term:max : tactic => `(tactic| (
   try unfold NativeRustcArm.Apart
   simp (disch := decide) only [NativeRustcVmArm.KeccakGkr.VerifyKeccak.sb_toNat ($hn).hN $hfr,
     NativeRustcVmArm.KeccakGkr.VerifyKeccak.loc_toNat ($hn).hN, NativeRustcVmArm.ewsRegion,
-    NativeRustcVmArm.stackRegion, NativeRustcVm.Transcript.DecArea.region,
+    NativeRustcVmArm.stackRegion,
         NativeRustcVmArm.rcRegion,
     NativeRustcVmArm.projectRegion, NativeRustcVmArm.rhoRegion,
     NativeRustcVm.Transcript.tstateBytes, NativeRustcVm.Layout.claimsBytes,
     NativeRustcVm.KeccakGkr.scratchBytes, NativeRustcVm.KeccakGkr.outBytes,
     NativeRustcVm.KeccakGkr.claimBytes, NativeRustcVm.KeccakGkr.weightsBytes,
-    NativeRustcVm.KeccakGkr.rowsBytes]
+    NativeRustcVm.KeccakGkr.rowsBytes, NativeRustcVm.Field.scaledBytes_val]
   have := ($hn).hN
   first
     | omega
     | (have := ($hn).tS; omega)
     | (have := ($hn).sS; omega)
+    | (have := ($hn).dS; omega)
     | (have := ($hn).cS; omega)
     | (have := ($hn).oS; omega)
     | (have := ($hn).wS; omega)
@@ -82,6 +83,14 @@ macro "apart_auto " hn:term:max hfr:term:max : tactic => `(tactic| (
     | (have := ($hn).sxc; omega)
     | (have := ($hn).sxo; omega)
     | (have := ($hn).cxo; omega)
+    | (have := ($hn).txd; omega)
+    | (have := ($hn).sxd; omega)
+    | (have := ($hn).dxc; omega)
+    | (have := ($hn).dxo; omega)
+    | (have := ($hn).d_w; omega)
+    | (have := ($hn).d_rc; omega)
+    | (have := ($hn).d_pj; omega)
+    | (have := ($hn).d_rh; omega)
     | (have := ($hn).t_w; omega)
     | (have := ($hn).t_i; omega)
     | (have := ($hn).t_p; omega)

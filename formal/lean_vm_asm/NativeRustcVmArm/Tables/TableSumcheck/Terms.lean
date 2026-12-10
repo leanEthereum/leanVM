@@ -31,7 +31,7 @@ theorem loadSym_b7 : loadSym (Bus.after b7 sF).mem 0 0 8 = .reg .X28 ∧
   rw [ok_b7.2.1]; decide
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {n : Nat} {xs : Array EW} {c : EW} {s1 : TState}
 
 /-- **The terms and the check** (`b7` to `b11`). -/

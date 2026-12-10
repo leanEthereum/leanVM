@@ -1,28 +1,31 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
+public import NativeRustcVmArm.Code.Vm.ScaledMul.Names
+public import NativeRustcVmArm.Spec.Scaled
 public import NativeRustcVmArm.KeccakGkr.KeccakOpen.FoldBase
 
 /-!
 # `keccak_open`'s fold: an entry's two blocks
 
-An inner loop's load block (`stepL`): entry `j` of the two buffers, the challenge times their sum
-by `EW::mul`. Its store block (`stepS`): the product plus the first buffer's entry into the rows.
+An inner loop's load block (`stepL`): entry `j` of the two buffers, their sum times the round's
+challenge by `Scaled::mul` on the `Scaled` (X20) holding the challenge's tables. Its store block
+(`stepS`): the product plus the first buffer's entry into the rows.
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.KeccakOpen
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
 open NativeRustcVmArm.Vm.KeccakOpen
+open NativeRustcVm.Field (scaledBytes ScaledAt)
 
 @[expose] public section
 
-/-- A load block's result: the challenge's limbs from `cx0`, `cx1` in X0, X1, the second buffer's
-entry plus the first's in X2, X3, the first's in `lo0`, `lo1`, SP kept, nothing written. -/
-def LSh (cx0 cx1 lo0 lo1 : XReg) (S0 SL : SState) : Bool :=
-  SL.reg .X0 == some (.reg cx0) && SL.reg .X1 == some (.reg cx1) &&
-    SL.reg .X2 == some (.bin .eor .W64 (.load 1 0 8) (.load 0 0 8)) &&
-    SL.reg .X3 == some (.bin .eor .W64 (.load 1 8 8) (.load 0 8 8)) &&
+/-- A load block's result: the `Scaled` (X20) in X0, the second buffer's entry plus the first's in
+X1, X2, the first's in `lo0`, `lo1`, SP kept, nothing written. -/
+def LSh (lo0 lo1 : XReg) (S0 SL : SState) : Bool :=
+  SL.reg .X0 == some (.reg .X20) &&
+    SL.reg .X1 == some (.bin .eor .W64 (.load 1 0 8) (.load 0 0 8)) &&
+    SL.reg .X2 == some (.bin .eor .W64 (.load 1 8 8) (.load 0 8 8)) &&
     SL.reg lo0 == some (.load 0 0 8) && SL.reg lo1 == some (.load 0 8 8) &&
     calleeSaved lo0 && calleeSaved lo1 && SL.sp == S0.sp && SL.mem.isEmpty
 
@@ -30,70 +33,77 @@ end
 
 public section
 
+/-- A change nowhere is no change. -/
+theorem dmem_eq_of_same {d d' : DataMem} (h : SameOutside d d' fun _ ↦ False) : d' = d :=
+  Std.ExtHashMap.ext_getElem? fun a ↦ by
+    rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
+    exact h a id
+
 variable [NativeRustcArm.Host] {k : Nat} {c : Cx} {m0 : MachineData}
 
-/-- **A load block and `EW::mul`.** -/
-theorem stepL (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+/-- **A load block and `Scaled::mul`.** -/
+theorem stepL (hp : Placed code k)
+    (hsmul : Spec (Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     (ok : Ok c.a m0) {bL : List Directive} {kL : Nat} (hin : bL.IsInfixAt code kL)
-    (hne : bL ≠ []) {S0 SL : SState} (hx : exec bL S0 = some (SL, .call NativeRustcVmArm.Vm.EWMul.entryLabel))
-    {cx0 cx1 lo0 lo1 : XReg} (hsh : LSh cx0 cx1 lo0 lo1 S0 SL = true)
-    {j : Nat} (hj : j < 64) {fa fb : Nat → EW} {s : MachineState}
+    (hne : bL ≠ []) {S0 SL : SState}
+    (hx : exec bL S0 = some (SL, .call NativeRustcVmArm.Vm.ScaledMul.entryLabel))
+    {lo0 lo1 : XReg} (hsh : LSh lo0 lo1 S0 SL = true)
+    {j : Nat} (hj : j < 64) {fa fb : Nat → EW} {cc : EW} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + kL)) (hmid : Mid c m0 s.data)
     (hm : Match (Env.ofMachine s.data (bufR m0 j)) S0 s.data)
-    (hA : ElemsAt s.data.dmem (fbA m0 + BitVec.ofNat 64 80) fa 64)
-    (hB : ElemsAt s.data.dmem (fbA m0 + BitVec.ofNat 64 1104) fb 64) :
+    (hA : ElemsAt s.data.dmem (fbA m0 + BitVec.ofNat 64 64) fa 64)
+    (hB : ElemsAt s.data.dmem (fbA m0 + BitVec.ofNat 64 1088) fb 64)
+    (h20 : (s.data.regs.getXReg .X20).toBitVec = scA m0)
+    (hsc : ScaledAt s.data.dmem (scA m0) (Scaled.fill cc)) :
     Eventually (step1 Host.exe) (fun s2 ↦ s2.pc = Host.addrOf (k + kL + bL.length) ∧
-      Mid c m0 s2.data ∧ SameOutside s.data.dmem s2.data.dmem (MulR m0) ∧
-      (⟨s2.data.regs.X0, s2.data.regs.X1⟩ : EW) =
-        ⟨s.data.regs.getXReg cx0, s.data.regs.getXReg cx1⟩ * (fb j + fa j) ∧
+      Mid c m0 s2.data ∧ s2.data.dmem = s.data.dmem ∧
+      (⟨s2.data.regs.X0, s2.data.regs.X1⟩ : EW) = cc * (fb j + fa j) ∧
       s2.data.regs.getXReg lo0 = (fa j).c0 ∧ s2.data.regs.getXReg lo1 = (fa j).c1 ∧
       ∀ r v, calleeSaved r = true → SL.reg r = some v →
         (s2.data.regs.getXReg r).toBitVec = v.eval (Env.ofMachine s.data (bufR m0 j))) s := by
   have hn := ok.nums
-  have hS := ok.stack
   have hwf := wf_buf ok hmid.body hj
   simp only [LSh, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hsh
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, hc0⟩, hc1⟩, h6⟩, h7⟩ := hsh
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h4⟩, h5⟩, hc0⟩, hc1⟩, h6⟩, h7⟩ := hsh
   refine exec_at (hin.trans hp.1 hne) hx hwf hpc hm fun s1 hm1 hpc1 ↦ ?_
   have hb1 : Body m0 s1.data :=
     hmid.body.of_block hm hm1 hwf rfl all_slots (by simp [keepsAll, h6, h7])
   have hd1 : s1.data.dmem = s.data.dmem := hm1.dmem_eq hwf h7
   have hmid1 := hmid.of_dmem hb1 hd1
   have ha : NativeRustcVm.EWAt s.data.dmem
-      (fbA m0 + BitVec.ofNat 64 (80 + 16 * j) + BitVec.ofNat 64 0) (fa j) := by
+      (fbA m0 + BitVec.ofNat 64 (64 + 16 * j) + BitVec.ofNat 64 0) (fa j) := by
     rw [NativeRustcVm.addr_add_zero, ← NativeRustcVm.addr_add_add]; exact hA j hj
   have hb : NativeRustcVm.EWAt s.data.dmem
-      (fbA m0 + BitVec.ofNat 64 (1104 + 16 * j) + BitVec.ofNat 64 0) (fb j) := by
+      (fbA m0 + BitVec.ofNat 64 (1088 + 16 * j) + BitVec.ofNat 64 0) (fb j) := by
     rw [NativeRustcVm.addr_add_zero, ← NativeRustcVm.addr_add_add]; exact hB j hj
   obtain ⟨la0, la1⟩ := load_ew (env := Env.ofMachine s.data (bufR m0 j)) (r := 0) (o := 0) ha
   obtain ⟨lb0, lb1⟩ := load_ew (env := Env.ofMachine s.data (bufR m0 j)) (r := 1) (o := 0) hb
   have la1' : (Env.ofMachine s.data (bufR m0 j)).load 0 8 8 = (fa j).c1.toBitVec := la1
   have lb1' : (Env.ofMachine s.data (bufR m0 j)).load 1 8 8 = (fb j).c1.toBitVec := lb1
-  have e0 : s1.data.regs.X0 = s.data.regs.getXReg cx0 :=
-    UInt64.toBitVec_inj.mp (hm1.regs .X0 _ h0)
-  have e1 : s1.data.regs.X1 = s.data.regs.getXReg cx1 :=
-    UInt64.toBitVec_inj.mp (hm1.regs .X1 _ h1)
-  have e2 : s1.data.regs.X2 = (fb j + fa j).c0 := by
+  have e0 : s1.data.regs.X0.toBitVec = scA m0 := (hm1.regs .X0 _ h0).trans h20
+  have e1 : s1.data.regs.X1 = (fb j + fa j).c0 := by
     apply UInt64.toBitVec_inj.mp
-    have := hm1.regs .X2 _ h2
+    have := hm1.regs .X1 _ h1
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, lb0, la0] at this
     exact this
-  have e3 : s1.data.regs.X3 = (fb j + fa j).c1 := by
+  have e2 : s1.data.regs.X2 = (fb j + fa j).c1 := by
     apply UInt64.toBitVec_inj.mp
-    have := hm1.regs .X3 _ h3
+    have := hm1.regs .X2 _ h2
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, lb1', la1'] at this
     exact this
-  refine call_then hpc1 hmul (hb1.stackOk hS (by decide) (by decide)) fun s2 hpc2 hpost ↦ ?_
-  obtain ⟨hp0, hp1, hsame, hsv⟩ := hpost
+  have hxok : Mapped s1.data.dmem (scA m0) scaledBytes ∧ NoWrap (scA m0) scaledBytes :=
+    ⟨Mapped.kept' ok.scM hb1.kept, by unfold NoWrap; exact hn.xW⟩
+  refine call_then hpc1 hsmul (by rw [ScaledMulPre, e0]; exact hxok) fun s2 hpc2 hpost ↦ ?_
+  obtain ⟨hpm, hsame, hsv⟩ := hpost
+  obtain ⟨hp0, hp1⟩ := hpm _ (by rw [e0, hd1]; exact hsc)
+  have hz : ∀ q, ¬InRange (stackBelow s1.data scaledMulStack) scaledMulStack q := fun q h ↦ by
+    unfold InRange scaledMulStack at h; omega
+  have hd2 : s2.data.dmem = s1.data.dmem :=
+    dmem_eq_of_same (NativeRustcVm.SameOutside.mono hsame fun q h ↦ hz q h)
   have hb2 : Body m0 s2.data :=
-    hb1.call hS (n := ewMulStack) (by decide) slots_le' ok.wsOff hsame (fun _ h ↦ Or.inl h) hsv
-  have hmid2 : Mid c m0 s2.data :=
-    hmid1.keep hn hb2 hsv.2.2 hsame fun q h ↦ mulR_safe hn (mulR_of hn hb1 h)
-  refine .done _ ⟨hpc2, hmid2, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [← hd1]
-    exact NativeRustcVm.SameOutside.mono hsame fun q h ↦ mulR_of hn hb1 h
-  · rw [hp0, hp1, e0, e1, e2, e3]
-    rfl
+    hb1.call ok.stack (n := scaledMulStack) (by decide) slots_le' ok.wsOff hsame (fun _ h ↦ Or.inl h) hsv
+  refine .done _ ⟨hpc2, hmid1.of_dmem hb2 hd2, hd2.trans hd1, ?_, ?_, ?_, ?_⟩
+  · rw [hp0, hp1, e1, e2, Scaled.mul_fill]
   · rw [hsv.1 lo0 hc0]
     exact UInt64.toBitVec_inj.mp ((hm1.regs lo0 _ h4).trans la0)
   · rw [hsv.1 lo1 hc1]

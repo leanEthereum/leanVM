@@ -7,15 +7,11 @@ public meta import NativeRustcVmArm.Code.Vm.VerifyExecution
 /-!
 # `verify_execution`'s blocks, run by the symbolic executor
 
-`verify_execution` (`sub sp, sp, #96`: a 96-byte frame, the prologue's slots at its bytes 16 to
-95, the stack argument of `verify_stacked_opening` at its byte 0): the states its proof starts
-blocks from and the executor's results (`run_*`):
-- `entryS`, at the entry (`b0`: the prologue, ending in `bl read_announced_sizes`): region 0 the
-  frame;
-- `callS`, at the blocks between the calls (`b1` to `b20`): region 0 the frame (SP), region 1 the
-  working area's first 72 bytes (X19), which `b2` (the stack's log-size) and `b14` (`KECCAK`'s
-  log-height) read;
-- `frameS`, at the epilogue (`b21`): region 0 the frame (SP).
+The 112-byte frame holds saved registers from byte 32 on, the stacked-opening argument at
+SP, and the program evaluation's result at SP + 8. `entryS` describes the frame and the program
+header read by the prologue. `callS` describes the frame (SP) and the working area's first 80
+bytes (X20), which supply the stack dimensions and Keccak log-height. `frameS` describes the
+frame at the epilogue.
 -/
 
 namespace NativeRustcVmArm.Top.VerifyExecution
@@ -24,27 +20,26 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 
 @[expose] public section
 
-/-- At the entry: the frame (region 0). -/
-def entryS : SState := init [(96, true)] (.ptr 0 96)
+/-- At the entry: the frame (region 0) and the program header (region 1, X1). -/
+def entryS : SState := init [(112, true), (40, false)] (.ptr 0 112) [(.X1, .ptr 1 0)]
 
-/-- Between the calls: the frame (region 0, SP) and the working area's first 72 bytes (region 1,
-X19). -/
-def callS : SState := init [(96, true), (72, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+/-- Between the calls: the frame (region 0, SP) and the work header (region 1, X20). -/
+def callS : SState := init [(112, true), (80, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
 /-- The frame (region 0, SP). -/
-def frameS : SState := init [(96, true)] (.ptr 0 0)
+def frameS : SState := init [(112, true)] (.ptr 0 0)
 
 /-- The prologue's slots in the frame. -/
 def slots : List (Nat × XReg) :=
-  [(16, .X30), (32, .X26), (40, .X25), (48, .X24), (56, .X23), (64, .X22), (72, .X21), (80, .X20),
-    (88, .X19)]
+  [(32, .X30), (40, .X27), (48, .X26), (56, .X25), (64, .X24), (72, .X23), (80, .X22),
+    (88, .X21), (96, .X20), (104, .X19)]
 
 /-- The callee-saved registers outside the slots. -/
-def nonslots : List XReg := [.X27, .X28, .X29]
+def nonslots : List XReg := [.X28, .X29]
 
-/-- The registers the blocks between the calls keep: the working area's (X19), the `TState`'s
-(X20), those outside the slots. -/
-def kept : List XReg := [.X19, .X20, .X27, .X28, .X29]
+/-- The registers kept between calls: the program pointer and length, the work pointer, and the
+callee-saved registers outside the slots. -/
+def kept : List XReg := [.X19, .X20, .X21, .X28, .X29]
 
 end
 
@@ -70,14 +65,14 @@ sym_block run_b16 := exec b16 callS
 sym_block run_b17 := exec b17 callS
 sym_block run_b18 := exec b18 callS
 sym_block run_b19 := exec b19 callS
-sym_block run_b20 := exec b20 callS
-sym_block run_b21 := exec b21 frameS
+sym_block run_b23 := exec b23 callS
+sym_block run_b24 := exec b24 frameS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
   decide +kernel
 
-public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 96 := by
+public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 112 := by
   decide +kernel
 
 public theorem b0_regs : ∀ r ∈ nonslots, (after b0 entryS).reg r = some (.reg r) := by
@@ -85,12 +80,12 @@ public theorem b0_regs : ∀ r ∈ nonslots, (after b0 entryS).reg r = some (.re
 
 /-- The blocks between the calls write nothing and keep SP and the registers outside the slots. -/
 public theorem call_keeps : ∀ ds ∈ [b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14,
-    b15, b16, b17, b19, b20], keepsRegs callS (after ds callS) kept = true ∧
+    b15, b16, b17, b19, b23], keepsRegs callS (after ds callS) kept = true ∧
       (after ds callS).mem = [] := by
   decide +kernel
 
 /-- The branches after the calls change no register and write nothing. -/
-public theorem branch_keeps : ∀ ds ∈ [b1, b3, b5, b7, b9, b11, b13, b15, b17],
+public theorem branch_keeps : ∀ ds ∈ [b1, b3, b5, b7, b9, b11, b13, b15, b17, b19],
     (after ds callS).regs = callS.regs ∧ (after ds callS).sp = callS.sp ∧
       (after ds callS).mem = [] := by
   decide +kernel
@@ -101,11 +96,11 @@ public theorem b18_keeps : keepsRegs callS (after b18 callS) kept = true ∧
   decide +kernel
 
 public theorem b18_arg : ∀ i < 8,
-    findWrite 0 i (after b18 callS).mem = some (.ptr 1 226528, i) := by
+    findWrite 0 i (after b18 callS).mem = some (.ptr 1 227632, i) := by
   decide +kernel
 
-public theorem b21_restores : restores slots 96 (after b21 frameS) = true ∧
-    (after b21 frameS).mem = [] := by
+public theorem b24_restores : restores slots 112 (after b24 frameS) = true ∧
+    (after b24 frameS).mem = [] := by
   decide +kernel
 
 end NativeRustcVmArm.Top.VerifyExecution

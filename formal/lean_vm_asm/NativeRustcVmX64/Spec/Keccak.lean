@@ -5,34 +5,28 @@ public import Elf.X64.Spec.Got
 public import NativeRustcVmX64.Rodata.Keccak
 public import NativeVm.Model.Verify
 public import NativeRustcVmX64.Code.Vm.HashPair.Names
-public import NativeRustcVmX64.Code.Vm.IvWord.Names
-public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfFiatShamirIv.Names
 public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfHashWords.Names
 public import NativeRustcVmX64.Code.Vm.KeccakF.Names
 public import NativeRustcVmX64.Code.Vm.Names
 
 /-!
-# The contracts of `keccak.rs`'s functions and `iv_word` on x86-64
+# The contracts of `keccak.rs`'s functions on x86-64
 
 The AArch64 contracts (`NativeRustcVmArm.Spec.Keccak`) with the System V registers: arguments in
 RDI, RSI, RDX, RCX, R8, the result in RAX. Each function uses the stack below RSP (`<fn>Stack`
 bytes: its pushes, its frame, its callees' return addresses and stacks; `StackOk` in its
-precondition also maps the return address at RSP, which `iv_word`, a leaf, only reads) and returns
+precondition also maps the return address at RSP) and returns
 with the callee-saved registers kept (and RSP 8 above, `Spec`), no byte changed outside its output
 and that stack (`stackBelow`). Those that permute read the round constants, 192 bytes at `NativeRustcVmX64.Vm.Symbols.rodata1Label`
 (`RcAt`, `NativeRustcVmX64/Rodata/Keccak.lean`). A state, a digest and a slice of `u64` are their
 words end to end, little-endian (`NativeRustcVm.WordsAt`). The raw indirect calls read ordinary
-loader-provided GOT slots (`GotAt`): `memcpy` for `keccak_f`, and `memcpy` and `memset` for its
-sponge callers. The slots are disjoint from the stack, output and read-only round constants;
-`iv_word` reads no GOT slot. Results are the model's (`NativeVm.Model`):
+loader-provided GOT slots (`GotAt`): `memcpy`, for `keccak_f` and its callers. The slots are
+disjoint from the stack, output and read-only round constants. Results are the model's
+(`NativeVm.Model`):
 
 - `keccak_f(a)` (RDI): the 25 words at `a` become `keccakF1600` of them.
-- `keccak256_words::<hash_words's closure>(out, count, len, ws, n)` (RDI, RSI, RDX, and the slice
-  `ws` the closure captures in RCX, R8), called with `count = n`, `len = 8 n`: the 4 words at
-  `out` become `hashWords ws`.
-- `keccak256_words::<fiat_shamir_iv's closure>(out, count, len, bc, n)` (RDI to R8), called with
-  `count = n + 2`, `len = 9 + 8 n < 2 ^ 32`: the 4 words at `out` become `fiatShamirIv bc`.
-- `iv_word(bc, n, k)` (RDI, RSI, RDX): word `k` of `ivWords bc` in RAX.
+- `keccak256_words::<hash_words's closure>(out, ws)` (RDI, RSI; rustc specialised it to its only
+  caller, `hash_pair`, so `ws` is 8 words): the 4 words at `out` become `hashWords ws`.
 - `hash_pair(out, left, right)` (RDI, RSI, RDX): the 4 words at `out` become
   `hashPair left right`.
 -/
@@ -47,10 +41,9 @@ open NativeRustcX64 NativeVm.Model LeanVM.Semantics LeanVM.Parameters
 
 /-- The stack `keccak_f` uses: 6 pushes, its 424-byte frame and `memcpy`'s return address. -/
 def keccakFStack : Nat := 48 + 424 + 8
-/-- The stack `keccak256_words` uses (either closure): 6 pushes, its 232-byte frame, then
-`keccak_f`'s return address and stack (`memset` and `iv_word` use only their return
-addresses). -/
-def keccak256WordsStack : Nat := 48 + 232 + 8 + keccakFStack
+/-- The stack `keccak256_words::<hash_words's closure>` uses: its push, its 208-byte frame, then
+`keccak_f`'s return address and stack. -/
+def keccak256WordsStack : Nat := 8 + 208 + 8 + keccakFStack
 /-- The stack `hash_pair` uses: its 72-byte frame, then `keccak256_words`'s return address and
 stack. -/
 def hashPairStack : Nat := 72 + 8 + keccak256WordsStack
@@ -77,57 +70,25 @@ def KeccakFPost (m m' : MachineData) : Prop :=
 
 /-! ## `keccak256_words` -/
 
-/-- `keccak256_words::<hash_words's closure>`'s precondition. -/
+/-- `keccak256_words::<hash_words's closure>`'s precondition: the 8 words at `ws`. -/
 def Keccak256WordsHashPre (m : MachineData) : Prop :=
-  let out := reg m .rdi; let ws := reg m .rcx; let n := (reg m .r8).toNat
+  let out := reg m .rdi; let ws := reg m .rsi
   StackOk m keccak256WordsStack ∧ RcAt m keccak256WordsStack ∧
-    (reg m .rsi).toNat = n ∧ (reg m .rdx).toNat = 8 * n ∧
-    Mapped m.dmem ws (8 * n) ∧ NoWrap ws (8 * n) ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
-    (0 < n → Apart ws (8 * n) (stackBelow m keccak256WordsStack) (keccak256WordsStack + 8)) ∧
+    Mapped m.dmem ws 64 ∧ NoWrap ws 64 ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
+    Apart ws 64 (stackBelow m keccak256WordsStack) (keccak256WordsStack + 8) ∧
     Apart out 32 (stackBelow m keccak256WordsStack) (keccak256WordsStack + 8) ∧
     Apart out 32 rcAddr 192 ∧
-    GotAt m keccak256WordsStack [(out, 32), (rcAddr, 192)] ["memcpy", "memset"]
+    GotAt m keccak256WordsStack [(out, 32), (rcAddr, 192)] ["memcpy"]
 
 /-- `keccak256_words::<hash_words's closure>`'s postcondition. -/
 def Keccak256WordsHashPost (m m' : MachineData) : Prop :=
-  let out := reg m .rdi; let ws := reg m .rcx; let n := (reg m .r8).toNat
-  (∀ w : List UInt64, w.length = n → NativeRustcVm.WordsAt m.dmem ws w →
+  let out := reg m .rdi; let ws := reg m .rsi
+  (∀ w : List UInt64, w.length = 8 → NativeRustcVm.WordsAt m.dmem ws w →
       NativeRustcVm.WordsAt m'.dmem out (hashWords w.toArray).toList) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange out 32 p ∨
       InRange (stackBelow m keccak256WordsStack) keccak256WordsStack p) ∧ Saved m m'
 
-/-- `keccak256_words::<fiat_shamir_iv's closure>`'s precondition. -/
-def Keccak256WordsIvPre (m : MachineData) : Prop :=
-  let out := reg m .rdi; let bc := reg m .rcx; let n := (reg m .r8).toNat
-  StackOk m keccak256WordsStack ∧ RcAt m keccak256WordsStack ∧
-    (reg m .rsi).toNat = n + 2 ∧ (reg m .rdx).toNat = 9 + 8 * n ∧ 9 + 8 * n < 2 ^ 32 ∧
-    Mapped m.dmem bc (8 * n) ∧ NoWrap bc (8 * n) ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
-    (0 < n → Apart bc (8 * n) (stackBelow m keccak256WordsStack) (keccak256WordsStack + 8)) ∧
-    Apart out 32 (stackBelow m keccak256WordsStack) (keccak256WordsStack + 8) ∧
-    Apart out 32 rcAddr 192 ∧
-    GotAt m keccak256WordsStack [(out, 32), (rcAddr, 192)] ["memcpy", "memset"]
-
-/-- `keccak256_words::<fiat_shamir_iv's closure>`'s postcondition. -/
-def Keccak256WordsIvPost (m m' : MachineData) : Prop :=
-  let out := reg m .rdi; let bc := reg m .rcx; let n := (reg m .r8).toNat
-  (∀ w : List UInt64, w.length = n → NativeRustcVm.WordsAt m.dmem bc w →
-      NativeRustcVm.WordsAt m'.dmem out (fiatShamirIv w.toArray).toList) ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ InRange out 32 p ∨
-      InRange (stackBelow m keccak256WordsStack) keccak256WordsStack p) ∧ Saved m m'
-
-/-! ## `iv_word`, `hash_pair` -/
-
-/-- `iv_word`'s precondition. -/
-def IvWordPre (m : MachineData) : Prop :=
-  let bc := reg m .rdi; let n := (reg m .rsi).toNat
-  StackOk m 0 ∧ Mapped m.dmem bc (8 * n) ∧ NoWrap bc (8 * n)
-
-/-- `iv_word`'s postcondition. -/
-def IvWordPost (m m' : MachineData) : Prop :=
-  let bc := reg m .rdi; let n := (reg m .rsi).toNat
-  (∀ w : List UInt64, w.length = n → NativeRustcVm.WordsAt m.dmem bc w →
-      reg m' .rax = ((ivWords w.toArray).getD (reg m .rdx).toNat 0).toBitVec) ∧
-    m'.dmem = m.dmem ∧ Saved m m'
+/-! ## `hash_pair` -/
 
 /-- `hash_pair`'s precondition. -/
 def HashPairPre (m : MachineData) : Prop :=
@@ -138,12 +99,12 @@ def HashPairPre (m : MachineData) : Prop :=
     Apart l 32 (stackBelow m hashPairStack) (hashPairStack + 8) ∧
     Apart r 32 (stackBelow m hashPairStack) (hashPairStack + 8) ∧
     Apart out 32 (stackBelow m hashPairStack) (hashPairStack + 8) ∧ Apart out 32 rcAddr 192 ∧
-    GotAt m hashPairStack [(out, 32), (rcAddr, 192)] ["memcpy", "memset"]
+    GotAt m hashPairStack [(out, 32), (rcAddr, 192)] ["memcpy"]
 
 /-- `hash_pair`'s postcondition. -/
 def HashPairPost (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let l := reg m .rsi; let r := reg m .rdx
-  (∀ L R : LeanVM.Protocol.Digest, NativeRustcVm.WordsAt m.dmem l L.toList →
+  (∀ L R : LeanVM.Protocol.Digest256, NativeRustcVm.WordsAt m.dmem l L.toList →
       NativeRustcVm.WordsAt m.dmem r R.toList →
       NativeRustcVm.WordsAt m'.dmem out (hashPair L R).toList) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange out 32 p ∨

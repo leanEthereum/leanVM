@@ -21,16 +21,17 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVm (Region)
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 open NativeRustcVmArm.Sumcheck (Ctx At)
 open NativeRustcVmArm.Bus.Gkr
 
 @[expose] public section
 
-/-- The front's outputs: the `TState`, the scratch's equality kernel. -/
+/-- The front's outputs: the `TState`, the scratch's equality kernel, the `Scaled`. -/
 def fouts (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (tA m0) tstateBytes q ∨ InRange (sA m0 + BitVec.ofNat 64 107520) 32768 q
+  InRange (tA m0) tstateBytes q ∨ InRange (sA m0 + BitVec.ofNat 64 107520) 32768 q ∨
+    InRange (dA m0) 22528 q
 
 /-- **The front's frame.** -/
 abbrev FB (m0 m : MachineData) : Prop := Fr m0 2032 verifyLayerStack slots [] (fouts m0) m
@@ -71,7 +72,7 @@ theorem slots_lo {o n : Nat} (h : o + n ≤ 1936) : ∀ p ∈ slots, o + n ≤ p
   fun p hp ↦ ⟨by have := (slots_bound p hp).1; omega, (slots_bound p hp).2⟩
 
 section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem pre_stack (h : VerifyLayerPre a s c m0) : StackOk m0 verifyLayerStack := h.1
 theorem pre_rc (h : VerifyLayerPre a s c m0) : RcAt m0 verifyLayerStack := h.2.1
@@ -85,14 +86,14 @@ theorem pre_seg (h : VerifyLayerPre a s c m0) : SegmentsFit m0.regs.X1.toNat c :
   h.2.2.2.2.2.2.2.2.1
 theorem pre_areas (h : VerifyLayerPre a s c m0) :
     Areas m0 verifyLayerStack [⟨tA m0, tstateBytes⟩, ⟨cA m0, claimBytes⟩,
-      ⟨sA m0, NativeRustcVm.KeccakGkr.scratchBytes⟩]
-      [a.region, rcRegion, projectRegion, rhoRegion] := h.2.2.2.2.2.2.2.2.2
+      ⟨sA m0, NativeRustcVm.KeccakGkr.scratchBytes⟩, ⟨dA m0, NativeRustcVm.Field.scaledBytes⟩]
+      [a, rcRegion, projectRegion, rhoRegion] := h.2.2.2.2.2.2.2.2.2
 
 /-- The `TState` apart from the stack and the round constants. -/
 theorem tok (h : VerifyLayerPre a s c m0) : TStateOk m0 (tA m0) a verifyLayerStack := by
   have hA := pre_areas h
   exact ⟨areas_stack hA (w := ⟨tA m0, tstateBytes⟩) (by simp),
-    NativeRustcVm.Apart.symm (hA.2.2 _ List.mem_cons_self a.region (by simp)),
+    NativeRustcVm.Apart.symm (hA.2.2 _ List.mem_cons_self a (by simp)),
     hA.2.2 ⟨tA m0, tstateBytes⟩ (by simp) rcRegion (by simp)⟩
 
 /-- **The entry's context.** -/
@@ -125,17 +126,43 @@ theorem scr_not_rc (h : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 205824)
   rw [Sym.inRange_iff hrc]
   omega
 
+omit [Labels] in
+/-- The `Scaled` is not the frame's. -/
+theorem d_not_frame (g : Geo m0) {q : BitVec 64} (hq : InRange (dA m0) 22528 q) :
+    ¬InRange (base m0 2032) 2032 q := by
+  have := g.hN; have := Geo.sp_lt m0; have hb := g.bN; have := g.hd; have := g.hds
+  rw [Sym.inRange_iff (by omega)] at hq
+  rw [Sym.inRange_iff (by rw [hb]; omega), hb]
+  omega
+
+/-- The `Scaled` is not the round constants'. -/
+theorem d_not_rc (h : VerifyLayerPre a s c m0) {q : BitVec 64} (hq : InRange (dA m0) 22528 q) :
+    ¬InRange rcAddr 192 q := by
+  have g := geo_of h
+  have hA := pre_areas h
+  have hap := hA.2.2 ⟨dA m0, NativeRustcVm.Field.scaledBytes⟩ (by simp) rcRegion (by simp)
+  have hrc := (hA.1 rcRegion (by simp)).2
+  unfold Apart at hap
+  unfold NativeRustcVm.NoWrap at hrc
+  simp only [rcRegion, show NativeRustcVm.Field.scaledBytes = 22528 from by decide] at hap hrc
+  have := g.hd
+  rw [Sym.inRange_iff (by omega)] at hq
+  rw [Sym.inRange_iff hrc]
+  omega
+
 theorem fouts_not_frame (h : VerifyLayerPre a s c m0) :
     ∀ q, fouts m0 q → ¬InRange (base m0 2032) 2032 q := fun _ hq ↦
-  hq.elim (fun hq ↦ tstate_not_frame (ctx h) hq)
-    (scr_not_frame (geo_of h) (by omega) (by omega))
+  hq.elim (fun hq ↦ tstate_not_frame (ctx h) hq) fun hq ↦
+    hq.elim (scr_not_frame (geo_of h) (by omega) (by omega)) (d_not_frame (geo_of h))
 
 theorem fouts_not_rc (h : VerifyLayerPre a s c m0) : ∀ q, fouts m0 q → ¬InRange rcAddr 192 q :=
-  fun _ hq ↦ hq.elim (fun hq ↦ (ctx h).not_rc_tstate hq) (scr_not_rc h (by omega) (by omega))
+  fun _ hq ↦ hq.elim (fun hq ↦ (ctx h).not_rc_tstate hq) fun hq ↦
+    hq.elim (scr_not_rc h (by omega) (by omega)) (d_not_rc h)
 
 theorem fouts_outs (h : VerifyLayerPre a s c m0) : ∀ q, fouts m0 q → outs m0 q := fun q hq ↦
-  hq.elim (fun hq ↦ .inr (.inl hq)) fun hq ↦
-    in_layer (geo_of h) (o := 107520) (n := 32768) (by omega) (by omega) hq
+  hq.elim (fun hq ↦ .inr (.inl hq)) fun hq ↦ hq.elim (fun hq ↦
+    in_layer (geo_of h) (o := 107520) (n := 32768) (by omega) (by omega) hq)
+    fun hq ↦ .inr (.inr (.inr (.inr hq)))
 
 /-- **The body** of a front's frame. -/
 theorem FB.body (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) : Body m0 m :=
@@ -152,7 +179,7 @@ theorem loc_in (o : Nat) (ho : o < 2032) : InRange (base m0 2032) 2032 (loc m0 o
 
 /-- The frame's byte `o` is neither the `TState`'s nor its decoded area's. -/
 theorem loc_not_ts (h : VerifyLayerPre a s c m0) {o : Nat} (ho : o < 2032) :
-    ¬InRange (tA m0) tstateBytes (loc m0 o) ∧ ¬InRange a.words (8 * a.len) (loc m0 o) :=
+    ¬InRange (tA m0) tstateBytes (loc m0 o) ∧ ¬InRange a.addr a.size (loc m0 o) :=
   frame_not_tstate (ctx h) (loc_in o ho)
 
 /-- The frame's byte `o` is not an output. -/
@@ -212,7 +239,7 @@ theorem changes_stk {m m' : MachineData} {N' : Nat} (hc : Changes m m' N' 0 0) :
     (fun h ↦ absurd h (Bus.not_inRange_zero _ _)) id
 
 public section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **The `TState` kept by a block** writing the frame (region 0) only. -/
 theorem ts_blk (h : VerifyLayerPre a s c m0) {m m' : MachineData} {S : SState}
@@ -229,14 +256,14 @@ theorem ts_call (h : VerifyLayerPre a s c m0) {m m' : MachineData}
     (hsp : m.regs.SP.toBitVec = base m0 2032) {N' : Nat} (hle : N' ≤ 1616) {X : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m N') N' q ∨ X q)
     (hk : Kept m.dmem m'.dmem)
-    (hX : ∀ q, X q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q)
+    (hX : ∀ q, X q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q)
     {s' : TState} (ht : TStateAt m.dmem (tA m0) a s') : TStateAt m'.dmem (tA m0) a s' :=
   tstate_keep h hsp hle hs hk hX ht
 
 /-- A frame byte apart from the `TState`: as `ts_call` wants it. -/
 theorem loc_ts (h : VerifyLayerPre a s c m0) {o n : Nat} (hon : o + n ≤ 2032) {q : BitVec 64}
     (hq : InRange (loc m0 o) n q) :
-    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have h' := loc_mono (geo_of h) (o := 0) (n := 2032) (Nat.zero_le _) (by omega) (Nat.le_refl _) hq
   simp only [loc, NativeRustcVm.addr_add_zero] at h'
   exact frame_not_tstate (ctx h) h'
@@ -270,7 +297,7 @@ theorem scr_not_ts (h : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 205824)
 end
 
 public section
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **A leaf call** from the frame: its contract changes its stack only. -/
 theorem leaf_call (h : VerifyLayerPre a s c m0) {l : Label} {P : MachineData → Prop}

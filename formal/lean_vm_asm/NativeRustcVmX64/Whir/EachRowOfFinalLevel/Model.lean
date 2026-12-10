@@ -2,15 +2,17 @@ module
 
 public import NativeRustcVm.Whir.Model
 public import NativeRustcVm.Arrays.ReadLemmas
+public import NativeRustcVmX64.Spec.Whir
 
 /-!
 # What `each_row`'s proofs need of the model (x86-64)
 
 The arch-neutral facts of `NativeRustcVmArm.Whir.EachRow`'s model files, restated here (no
 AArch64 import): the table's pairs read back (`pairsOf_of_pairsAt`); an opened row's lanes fit
-the row (`lanesOf_size_le`); `finalOk` row by row (`finalOk_of`, `finalOk_false`); `E`'s equality
-test limb by limb (`ew_beq`); `batchedOf` as the partial sums of the rows' terms (`nextTerm`,
-`nextPartial`, `batchedOf_eq`).
+the row (`lanesOf_size_le`); `finalOk` row by row (`finalOk_of`, `finalOk_false`); the final
+level's check query by query (`leafOk`, `eachRowFinal_eq`), a leaf's size (`leaf_size`); `E`'s
+equality test limb by limb (`ew_beq`); `batchedOf` as the partial sums of the rows' terms
+(`nextTerm`, `nextPartial`, `batchedOf_eq`).
 -/
 
 namespace NativeRustcVmX64.Whir.EachRow
@@ -102,6 +104,57 @@ theorem finalOk_false {index mu : Nat} {rounds : Array FoldRoundW} {folded : Arr
   · rw [finalOk_iff.mp hf j h1 h2] at h
     cases h
 
+
+@[expose] public section
+
+/-- The check of query `q`: its leaf, and that leaf's `rowOk`. -/
+def leafOk (index mu : Nat) (rounds : Array FoldRoundW) (folded : Array EW) (rows : RowsW)
+    (q : UInt64) : Bool :=
+  (rows.leaf q).elim false (rowOk index mu rounds folded q)
+
+end
+
+public section
+
+theorem list_mapM_all {α β : Type} (f : α → Option β) (g : α → β → Bool) (qs : List α) :
+    (qs.mapM f).elim false (fun ws ↦ (qs.zip ws).all fun p ↦ g p.1 p.2) =
+      qs.all fun q ↦ (f q).elim false (g q) := by
+  induction qs with
+  | nil => rfl
+  | cons q qs ih =>
+    rw [List.mapM_cons, List.all_cons]
+    cases hf : f q with
+    | none => rfl
+    | some w =>
+      simp only [Option.bind_eq_bind, Option.bind_some, Option.elim_some]
+      revert ih
+      cases qs.mapM f with
+      | none => intro ih; simp [← ih]
+      | some ws => intro ih; simp [← ih]
+
+/-- **The final level's check, query by query.** -/
+theorem eachRowFinal_eq (index mu : Nat) (rounds : Array FoldRoundW) (folded : Array EW)
+    (qs : Array UInt64) (rows : RowsW) :
+    NativeRustcVmX64.eachRowFinal index mu rounds folded qs rows =
+      qs.all (leafOk index mu rounds folded rows) := by
+  unfold NativeRustcVmX64.eachRowFinal finalOk
+  rw [Array.mapM_eq_mapM_toList, ← Array.all_toList]
+  refine Eq.trans ?_ (list_mapM_all rows.leaf (rowOk index mu rounds folded) qs.toList)
+  cases qs.toList.mapM rows.leaf with
+  | none => rfl
+  | some ws =>
+    show ((qs.zip ws.toArray).all _) = _
+    rw [← Array.all_toList, Array.toList_zip]
+    rfl
+
+/-- A leaf's words: the row's and the zeros before them. -/
+theorem leaf_size {rows : RowsW} {q : UInt64} {w : Array UInt64} (h : rows.leaf q = some w) :
+    w.size = rows.zeros + rows.row := by
+  unfold RowsW.leaf at h
+  obtain ⟨k, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  simp [RowsW.leafAt]
+
+end
 end
 
 /-! ## `batchedOf` row by row -/
@@ -128,10 +181,8 @@ variable {index mu : Nat} {rounds : Array FoldRoundW} {high : Array EW} {qs : Ar
   {words : Array (Array UInt64)} {qw : Array EW}
 
 theorem kmul_zero_left (b : UInt64) : kmul 0 b = 0 := by
-  unfold kmul
-  rw [BF64.mulShift]
-  simp only [↓reduceIte]
-  decide
+  rw [kmul, show LeanVM.Parameters.K.ofLane 0 = 0 from rfl, zero_mul]
+  rfl
 
 theorem ew_zero_mul (x : EW) : (0 : EW) * x = 0 := by
   show EW.mul ⟨0, 0⟩ x = ⟨0, 0⟩

@@ -3,9 +3,9 @@ module
 public import Elf.X64.Sym
 
 /-!
-# Arithmetic of the decoded area's offsets, as the x86-64 blocks compute them
+# Byte arithmetic of the transcript's x86-64 blocks
 
-`(l >> 3) | 1` is the stream's end `streamEnd l` (`streamEnd_eval`).
+A `bool` set in a low byte (`merge_one_mod`) and kept by a 32-bit move (`trunc32_mod`).
 -/
 
 namespace NativeRustcVmX64.Transcript
@@ -13,30 +13,6 @@ namespace NativeRustcVmX64.Transcript
 open NativeRustcX64 NativeRustcX64.Sym
 
 public section
-
-theorem or_one_eq (n : Nat) : n ||| 1 = 2 * (n / 2) + 1 := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  cases i with
-  | zero =>
-    rw [Nat.testBit_or, Nat.testBit_zero, Nat.testBit_zero, Nat.testBit_zero]
-    simp only [show (1 : Nat) % 2 = 1 from rfl, show (2 * (n / 2) + 1) % 2 = 1 by omega,
-      decide_true, Bool.or_true]
-  | succ j =>
-    rw [Nat.testBit_or, Nat.testBit_succ, Nat.testBit_succ, Nat.testBit_succ,
-      show (2 * (n / 2) + 1) / 2 = n / 2 by omega, show (1 : Nat) / 2 = 0 from rfl,
-      Nat.zero_testBit, Bool.or_false]
-
-/-- `(l >>> 3) | 1`, the stream's end. -/
-theorem streamEnd_eval (x : BitVec 64) :
-    (x.ushiftRight (shiftCount .W64 (BitVec.ofNat 64 3)) ||| BitVec.ofNat 64 1).toNat =
-      NativeVm.streamEnd x.toNat := by
-  rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 from rfl, BitVec.toNat_or]
-  change (x >>> 3).toNat ||| (BitVec.ofNat 64 1).toNat = _
-  rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
-    show 1 % 2 ^ 64 = 1 from rfl, or_one_eq]
-  simp only [NativeVm.streamEnd, NativeVm.maxStream]
-  omega
 
 theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
   apply BitVec.eq_of_getLsbD_eq

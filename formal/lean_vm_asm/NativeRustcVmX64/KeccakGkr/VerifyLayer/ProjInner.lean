@@ -7,7 +7,7 @@ public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Proj
 
 At `NativeRustcVmX64.Vm.VerifyLayer.label_10` (`b16`, `MIn j i`) the masked sum at bit `j` has its first `2 i` terms
 in RDI, RSI; RCX is `2 i`, R8 the pair of instance weights `2 i`, `2 i + 1` plus 24, RDX the mask
-`1 << j`. `b16`, `b17` take term `2 i` into R10, R9 (`MA`), `b18`, `b19` term `2 i + 1` into RBP,
+`1 << j`. `b16`, `b17` take term `2 i` into R10, R9 (`MA`), `b18`, `b19` term `2 i + 1` into R15,
 R11 (`MB`), `b15` adds both: back at `NativeRustcVmX64.Vm.VerifyLayer.label_10` with `i + 1`, or out at
 `NativeRustcVmX64.Vm.VerifyLayer.label_14` (`b21`) with the pairs done (`MX`): `inner`.
 -/
@@ -16,7 +16,7 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 def mRegs : List Reg64 := [.rcx, .r8, .rdx, .rdi, .rsi]
 
 /-- **The masked sum's loop head**, `2 i` terms summed. -/
-structure MIn [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure MIn [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j i : Nat) (d : MachineData) : Prop where
   core : PCore m0 a c p s1 j d
   rcx : reg d .rcx = BitVec.ofNat 64 (2 * i)
@@ -35,19 +35,19 @@ structure MIn [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : 
   lt : 2 * i + 2 ≤ c.mu.size
 
 /-- After `b16`, `b17`: term `2 i` in R10, R9. -/
-structure MA [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure MA [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j i : Nat) (d : MachineData) : Prop where
   base : MIn m0 a c p s1 j i d
   t0 : ewArg (reg d .r10) (reg d .r9) = muSel c.mu j (2 * i)
 
-/-- After `b18`, `b19`: term `2 i + 1` in RBP, R11. -/
-structure MB [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+/-- After `b18`, `b19`: term `2 i + 1` in R15, R11. -/
+structure MB [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j i : Nat) (d : MachineData) : Prop where
   base : MA m0 a c p s1 j i d
-  t1 : ewArg (reg d .rbp) (reg d .r11) = muSel c.mu j (2 * i + 1)
+  t1 : ewArg (reg d .r15) (reg d .r11) = muSel c.mu j (2 * i + 1)
 
 /-- **The pairs done**, at `NativeRustcVmX64.Vm.VerifyLayer.label_14`. -/
-structure MX [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure MX [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   core : PCore m0 a c p s1 j d
   rcx : reg d .rcx = BitVec.ofNat 64 (c.mu.size / 2 * 2)
@@ -77,7 +77,7 @@ theorem keepR_regs [Labels] {env : Env} {S : SState} {d d' : MachineData} (hm : 
 theorem muSel_def (mu : Array EW) (j i : Nat) :
     muSel mu j i = sel (testBitW (rmfeProjectW.getD i 0) j) (mu.getD i 0) := rfl
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
   {p : Array EW} {s1 : TState} {j i : Nat}
 
 theorem MIn.keep {d d' : MachineData} (h : MIn m0 a c p s1 j i d) (hc : PCore m0 a c p s1 j d')
@@ -103,8 +103,8 @@ theorem stepA (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machine
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.body.rsp, trivial⟩ trivial
       ⟨by show (reg d .rcx).toNat < 15
           rw [h.rcx, BitVec.toNat_ofNat]; have := h.lt; omega, trivial⟩
-      ⟨by show reg d .r15 = projectAddr + BitVec.ofInt 64 0
-          rw [hc.r15]; simp, trivial⟩
+      ⟨by show reg d .rbx = projectAddr + BitVec.ofInt 64 0
+          rw [hc.rbx]; simp, trivial⟩
   have e3 : ∀ r, (envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0).regs r = reg d r := fun _ ↦ rfl
   have hw : BinOp.apply .and .W64 ((envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0).load 1
       (0 + (BinOp.apply .mul .W64 (reg d .rcx) (BitVec.ofNat 64 8)).toNat) 8) (reg d .rdx) =
@@ -192,8 +192,8 @@ theorem stepB (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machine
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.body.rsp, trivial⟩ trivial
       ⟨by show (reg d .rcx).toNat < 15
           rw [hin.rcx, BitVec.toNat_ofNat]; have := hin.lt; omega, trivial⟩
-      ⟨by show reg d .r15 = projectAddr + BitVec.ofInt 64 0
-          rw [hc.r15]; simp, trivial⟩
+      ⟨by show reg d .rbx = projectAddr + BitVec.ofInt 64 0
+          rw [hc.rbx]; simp, trivial⟩
   have e3 : ∀ r, (envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0).regs r = reg d r := fun _ ↦ rfl
   have hw : BinOp.apply .and .W64 ((envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0).load 1
       (8 + (BinOp.apply .mul .W64 (reg d .rcx) (BitVec.ofNat 64 8)).toNat) 8) (reg d .rdx) =
@@ -224,8 +224,8 @@ theorem stepB (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machine
     have h11 : reg d1 .r11 = BinOp.apply .and .W64 (rmfeProjectW.getD (2 * i + 1) 0).toBitVec (bitJ j) := by
       rw [show reg d1 .r11 = _ from hm1.regs .r11 _ rfl]
       simp only [Sym.eval, e3]; exact hw
-    have hbp : reg d1 .rbp = BinOp.apply .and .W64 (rmfeProjectW.getD (2 * i + 1) 0).toBitVec (bitJ j) := by
-      rw [show reg d1 .rbp = _ from hm1.regs .rbp _ rfl]
+    have hbp : reg d1 .r15 = BinOp.apply .and .W64 (rmfeProjectW.getD (2 * i + 1) 0).toBitVec (bitJ j) := by
+      rw [show reg d1 .r15 = _ from hm1.regs .r15 _ rfl]
       simp only [Sym.eval, e3]; exact hw
     have hz := eq0 (hbit.trans (by rw [hb]; rfl))
     rw [h11, hbp, hz, muSel_def, hb]
@@ -254,7 +254,7 @@ theorem stepB (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machine
     have hk3 : ∀ r ∈ mRegs ++ [.r10, .r9], reg d3 r = reg d1 r :=
       keepR_regs hm3 (by decide +kernel) fun _ ↦ rfl
     refine cont d3 ⟨hma1.keep hc3 hk3, ?_⟩
-    rw [show reg d3 .rbp = _ from hm3.regs .rbp _ rfl, show reg d3 .r11 = _ from hm3.regs .r11 _ rfl]
+    rw [show reg d3 .r15 = _ from hm3.regs .r15 _ rfl, show reg d3 .r11 = _ from hm3.regs .r11 _ rfl]
     simp only [Sym.eval]
     rw [muSel_def, hb, sel_true]
     exact muLoad hpre (fun _ h ↦ h) hc1'.body (by have := hin.lt; omega) (oo := 16) (by bv_omega)
@@ -291,10 +291,10 @@ theorem step15 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
     rw [NativeRustcVmX64.Arrays.ewArg_xor, NativeRustcVmX64.Arrays.ewArg_xor, hin.acc, h.base.t0,
       h.t1, show 2 * (i + 1) = 2 * i + 1 + 1 by omega, xs_succ, xs_succ]
   simp only [PcOk] at hpc1
-  have hcond : (SBool.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.lit 2) (.reg .rcx))).eval
+  have hcond : (SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 2) (.reg .rcx))).eval
       (envB m0 d [] (fun _ ↦ 0) 0) = decide (2 * i + 2 = c.mu.size / 2 * 2) := by
     simp only [SBool.eval, Sym.eval, e3, add64, eq64]
-    rw [hc.rbx, hin.rcx]
+    rw [hc.r12, hin.rcx]
     have := hin.lt
     have hl : c.mu.size ≤ 16 := by
       have := (hc.body.claim hpre fun _ h ↦ h).2.1.1

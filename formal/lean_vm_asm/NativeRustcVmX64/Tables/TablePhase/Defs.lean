@@ -50,7 +50,7 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 160 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 theorem pre_parts (h : TablePhasePre a s L bus m0) :
     StackOk m0 N ∧ RcAt m0 N ∧ TablesAt m0 N ∧ TStateAt m0.dmem (reg m0 .rdi) a s ∧
@@ -62,7 +62,7 @@ theorem pre_parts (h : TablePhasePre a s L bus m0) :
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
 
 theorem got (h : TablePhasePre a s L bus m0) :
-    GotAt m0 N [(reg m0 .rdi, tstateBytes), (a.words, 8 * a.len),
+    GotAt m0 N [(reg m0 .rdi, tstateBytes), (a.addr, a.size),
       (reg m0 .rcx, tableEvalsBytes), (reg m0 .rsi, layoutBytes), (reg m0 .rdx, busBytes),
       (rcAddr, 192), (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"] :=
   h.2.2.2.2.2.2.2.2.2.2.2.2

@@ -22,7 +22,7 @@ open NativeRustcVm (ewOf)
 @[expose] public section
 
 /-- The frame after `j` swaps of the reverse. -/
-structure Rev [Labels] (m0 : MachineData) (a : DecArea) (n : Nat) (xs : List EW) (c : EW)
+structure Rev [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : List EW) (c : EW)
     (s1 : TState) (j : Nat) (m : MachineData) : Prop where
   fr : Fr m0 720 tableSumcheckStack slots keep (outs m0) m
   regs : Regs m0 m n
@@ -41,7 +41,7 @@ end
 public section
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {n : Nat} {xs : List EW} {c : EW} {s1 : TState}
 
 /-- A block without writes that keeps `mids`: the same `Rev`. -/

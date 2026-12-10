@@ -34,13 +34,13 @@ theorem ewAt_of {d : DataMem} {a : BitVec 64} {x : EW} (h0 : WordAt d (off a 0) 
 theorem glue_claim {mu : Nat} {pt : Array EW} :
     (glueLevel s (lamOf m0) mu pt (oodOf m0) (glueArgs m0).1 (glueArgs m0).2.1
       (glueArgs m0).2.2).claim = s.claim + mul1 m0 + cc2 m0 := by
-  simp only [glueLevel, glueArgs, mul1, cc2, l2, batOf]
+  simp only [glueLevel, glueArgs, mul1, cc2, l2, batOf, EW.square_eq]
 
 theorem glue_glued {mu : Nat} {pt : Array EW} :
     (glueLevel s (lamOf m0) mu pt (oodOf m0) (glueArgs m0).1 (glueArgs m0).2.1
       (glueArgs m0).2.2).glued = s.glued ++ #[⟨lamOf m0, s.alphas.size, .eq pt⟩,
         ⟨l2 m0, s.alphas.size, .induced mu (glueArgs m0).1 (glueArgs m0).2.1⟩] := by
-  simp only [glueLevel, l2]
+  simp only [glueLevel, l2, EW.square_eq]
 
 /-- A change in the stack and the state's regions is in the stack and the state. -/
 theorem outs_state (hpre : GlueLevelPre s m0) {wr : Nat → Bool} {q : BitVec 64}

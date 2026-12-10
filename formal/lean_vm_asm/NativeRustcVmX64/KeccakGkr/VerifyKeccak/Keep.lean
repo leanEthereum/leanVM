@@ -13,26 +13,28 @@ the read-only regions (`ChgR.ro`).
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {inst : Array EW}
+variable [Labels] {m0 : MachineData} {a : Region} {inst : Array EW}
 
-theorem ob_w (c : Ctx a inst m0) {i : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4) :
-    Sep (ob m0 i).toNat (rsz i) a.words.toNat (8 * a.len) := by
-  rcases (by omega : i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4) with rfl | rfl | rfl | rfl
+theorem ob_w (c : Ctx a inst m0) {i : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5) :
+    Sep (ob m0 i).toNat (rsz i) a.addr.toNat a.size := by
+  rcases (by omega : i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5) with rfl | rfl | rfl | rfl | rfl
   · exact c.tw
   · exact c.sw
   · exact c.cw
   · exact c.ow
+  · exact c.xw
 
 /-- **A read-only range** (apart from the stack and the written regions) misses a change. -/
 theorem ChgR.ro (c : Ctx a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
     (hL : okL L = true) (hO : okO O = true) {A : BitVec 64} {n : Nat}
     (hst : Sep A.toNat n (stackBelow m0 verifyKeccakStack).toNat (verifyKeccakStack + 8))
-    (hreg : ∀ i, 1 ≤ i → i ≤ 4 → Sep (ob m0 i).toNat (rsz i) A.toNat n) {q : BitVec 64}
+    (hreg : ∀ i, 1 ≤ i → i ≤ 5 → Sep (ob m0 i).toNat (rsz i) A.toNat n) {q : BitVec 64}
     (hq : ChgR m0 L O q) : q.toNat < A.toNat ∨ A.toNat + n ≤ q.toNat := by
   have hK := c.K
   have := c.sp
@@ -48,7 +50,7 @@ theorem ChgR.ro (c : Ctx a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Na
 
 /-- **A region's range a change misses**, as numbers. -/
 theorem ChgR.regN (c : Ctx a inst m0) {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)}
-    (hL : okL L = true) (hO : okO O = true) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 4)
+    (hL : okL L = true) (hO : okO O = true) {i o n : Nat} (h1 : 1 ≤ i) (h4 : i ≤ 5)
     (hm : missO O i o n = true) (hon : o + n ≤ rsz i) {q : BitVec 64} (hq : ChgR m0 L O q) :
     q.toNat < (ob m0 i).toNat + o ∨ (ob m0 i).toNat + o + n ≤ q.toNat := by
   have hS := ob_S c h1 h4
@@ -71,14 +73,14 @@ theorem ChgR.regN (c : Ctx a inst m0) {L : List (Nat × Nat)} {O : List (Nat × 
 /-- **The `TState`** stays where a change misses it. -/
 theorem Chg.ts (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Chg m0 d d' L O) (hL : okL L = true) (hO : okO O = true)
-    (hm : missO O 1 0 760 = true) (hk : Kept d d') {s' : TState}
+    (hm : missO O 1 0 688 = true) (hk : Kept d d') {s' : TState}
     (hts : TStateAt d (reg m0 .rdi) a s') : TStateAt d' (reg m0 .rdi) a s' := by
   refine hts.frame hk (fun q hq ↦ ⟨fun hin ↦ ?_, fun hin ↦ ?_⟩) h
   · have := ChgR.regN c hL hO (i := 1) (by omega) (by omega) hm (by decide) hq
     rw [tsz, NativeRustcVm.inRange_iff c.tW] at hin
     simp only [ob] at this
     omega
-  · have := ChgR.ro c hL hO (A := a.words) (n := 8 * a.len) c.wS
+  · have := ChgR.ro c hL hO (A := a.addr) (n := a.size) c.wS
       (fun i h1 h4 ↦ ob_w c h1 h4) hq
     rw [NativeRustcVm.inRange_iff c.wW] at hin
     omega

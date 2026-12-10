@@ -50,7 +50,7 @@ def Pre18 (m0 : MachineData) (q : BitVec 64) : Prop :=
 abbrev Fr (m0 d : MachineData) : Prop := WFr m0 176 foldRoundStack slots (outs m0) d
 
 /-- **A body state before `b18`**, the `TState` `s`. -/
-structure Bd (m0 : MachineData) (a : DecArea) (s : TState) (d : MachineData) : Prop where
+structure Bd (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (d : MachineData) : Prop where
   fr : Fr m0 d
   mem : SameOutside m0.dmem d.dmem (Pre18 m0)
   ts : TStateAt d.dmem (tA m0) a s
@@ -58,14 +58,14 @@ structure Bd (m0 : MachineData) (a : DecArea) (s : TState) (d : MachineData) : P
   r14 : reg d .r14 = pA m0
 
 /-- What the round leaves at the output, the state and the `TState`. -/
-def Res (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData) (d : Mem 64) : Prop :=
+def Res (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData) (d : Mem 64) : Prop :=
   match (foldRound w).run s with
   | none => WordAt d (oA m0) 0
   | some ((w', r), s') => WordAt d (oA m0) 1 ∧ EWsAt d (off (oA m0) 8) [r.alpha, r.beta] ∧
       WhirStateAt d (pA m0) w' ∧ TStateAt d (tA m0) a s'
 
 /-- `fold_round`'s postcondition, reached. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData)
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldRoundPost a s w m0 st.data
 
@@ -80,6 +80,7 @@ theorem rs_le : 176 + readScalarStack ≤ foldRoundStack := by rw [stack_eq]; om
 theorem gr_le : 176 + grindStack ≤ foldRoundStack := by rw [stack_eq]; omega
 theorem sq_le : 176 + squeezeStack ≤ foldRoundStack := by rw [stack_eq]; omega
 theorem mul_le : 176 + ewMulStack ≤ foldRoundStack := by rw [stack_eq]; omega
+theorem sq2_le : 176 + ewSquareStack ≤ foldRoundStack := by decide
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 theorem slots_32 : ∀ p ∈ slots, 8 + 24 ≤ p.1 := by decide
@@ -126,7 +127,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 theorem pre_o (h : FoldRoundPre a s w m0) : OutOk m0 (tA m0) a (oA m0) 40 foldRoundStack :=
   h.2.2.2.2.2.1.1
@@ -243,7 +244,7 @@ end
 /-! ## Frame words -/
 
 section
-variable [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
   {st st' : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
   {ret : BitVec 64} {S : SState}
 

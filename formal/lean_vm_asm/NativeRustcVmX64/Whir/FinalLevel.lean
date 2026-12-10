@@ -38,8 +38,8 @@ theorem finalLevel_spec (hp : Placed code k)
       (SampleQueriesPost a s))
     (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel) (QueryOpeningsPre a s Q)
       (QueryOpeningsPost a s Q))
-    (hrow : ∀ rows op, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel) (EachRowFinalPre rows op)
-      (EachRowFinalPost rows))
+    (hrow : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+      (EachRowFinalPre a q rows) (EachRowFinalPost rows))
     (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
       (SumcheckPlainPost a s))
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
@@ -53,20 +53,20 @@ theorem finalLevel_spec (hp : Placed code k)
   intro a s level ba b w rounds m0 hpre
   have c := Ctx.of_pre hpre
   rw [show Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b0Offset) from hp.label NativeRustcVmX64.Vm.FinalLevel.entry_at]
-  refine entry hp c hrs fun st1 folded s1 hpc1 hl1 hbx1 hbp1 hts1 hr1 ↦ ?_
-  refine queries hp c hgr hsq hpc1 hl1 hbx1 hbp1 hts1 hr1
-    fun st2 qs s3 hpc2 hl2 hbp2 hq2 hts2 hr2 ↦ ?_
-  refine openings hp c hqo hpc2 hl2 hbp2 hq2 hts2 hr2
-    fun st3 rows s4 hpc3 hl3 hbp3 hbx3 hq3 hrows3 hop3 hopBounds3 hts3 hr3 ↦ ?_
-  refine check hp c hrow hpc3 hl3 hbp3 hbx3 hq3 hrows3 hop3 hopBounds3 hts3 hr3
+  refine entry hp c hrs fun st1 folded s1 hpc1 hl1 hbx1 hbp1 hts1 hro1 hr1 ↦ ?_
+  refine queries hp c hgr hsq hpc1 hl1 hbx1 hbp1 hts1 hro1 hr1
+    fun st2 qs s3 hpc2 hl2 hq2 hts2 hro2 hr2 ↦ ?_
+  refine openings hp c hqo hpc2 hl2 hq2 hts2 hro2 hr2
+    fun st3 rows s4 hpc3 hl3 hbp3 hbx3 hq3 hrows3 hts3 hr3 ↦ ?_
+  refine check hp c hrow hpc3 hl3 hbp3 hbx3 hq3 hrows3 hts3 hr3
     fun st4 hpc4 hl4 hts4 hr4 ↦ ?_
   refine sum hp c hsc hpc4 hl4 hts4 hr4
-    fun st5 tail claim s5 hpc5 hc5 hbx5 h48 h56 htn htail5 hcl5 hts5 hr5 ↦ ?_
-  refine point hp c hext hpc5 hc5 hbx5 h48 h56 htn htail5 hcl5 hts5
-    fun st6 hpc6 hc6 hbx6 h12 h15 h13 h56 hpt hrot htail6 hts6 ↦ ?_
-  refine rotate hp c hbw hpc6 hc6 hbx6 h12 h15 h13 h56 hpt hrot htail6 htn hts6
-    fun st7 hpc7 hc7 hbx7 h12 h15 h48 hpt hb72 htail7 hts7 ↦ ?_
-  refine glued hp c hge hmul hpc7 hc7 hbx7 h12 h15 h48 hpt hb72 htail7 htn hts7
+    fun st5 tail claim s5 hpc5 hc5 h12 h56 h64 htn htail5 hcl5 hts5 hr5 ↦ ?_
+  refine point hp c hext hpc5 hc5 h12 h56 h64 htn htail5 hcl5 hts5
+    fun st6 hpc6 hc6 h13 h15 hbx hbp h12 h64 hpt hrot htail6 hts6 ↦ ?_
+  refine rotate hp c hbw hpc6 hc6 h13 h15 hbx hbp h12 h64 hpt hrot htail6 htn hts6
+    fun st7 hpc7 hc7 hbx7 h127 h104 h40 h56 hpt hb80 htail7 hts7 ↦ ?_
+  refine glued hp c hge hmul hpc7 hc7 hbx7 h127 h104 h40 h56 hpt hb80 htail7 htn hts7
     fun st8 hpc8 hgb ↦ ?_
   exact finish hp c hmul hmle hpc8 htn hgb hr5
 

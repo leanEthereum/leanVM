@@ -20,7 +20,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **`next_level`** at level `k`: `None` returned, or `Head (k + 1)` at the loop's head. -/
@@ -130,7 +130,8 @@ theorem next_step (hp : Placed code k0)
   have hle := next_le
   have hlv := level_le (show k < levels.length by omega)
   have hpre : NextLevelPre a s (lvl (logN m0) rate k) w rs st2.data := by
-    refine ⟨?_, hargs, ?_, by have := hm.roots; omega, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_, ?_,
+    refine ⟨?_, hargs, ?_, by have := hm.roots; omega, hm.openOk, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_,
+      ?_, ?_,
       ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [ht]; exact c.whirT hat hsm2 hle
     · rw [ht]; exact c.ts_frame (by omega) (hm2.kept hwf) hs2 hm.ts
@@ -141,7 +142,7 @@ theorem next_step (hp : Placed code k0)
       unfold foldAt roundCap; split_ifs <;> omega
     · show rate + 3 * k < 64
       omega
-    · rw [hcx]; unfold foldAt; split_ifs <;> omega
+    · rw [hcx, show foldAt (k + 1) = 4 by unfold foldAt; simp]; decide
     · rw [h8]; omega
     · rw [h9]; unfold stackCap; omega
     · rw [hm.glued]; unfold gluedCap; omega
@@ -157,7 +158,7 @@ theorem next_step (hp : Placed code k0)
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with (rfl | rfl | rfl | rfl | rfl) | har
       · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, le_rfl⟩
-      · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+      · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
       · exact ⟨(pA m0, whirBytes), by simp, le_rfl, le_rfl⟩
       · exact c.got_level (by omega)
       · exact c.got_loc (j := 8) (n := 8) (by omega)
@@ -220,7 +221,7 @@ theorem next_step (hp : Placed code k0)
     have e4 : ∀ {r : Reg64} {v : Sym}, (after b6 retS).reg r = some v →
         reg st4.data r = v.eval env3 := fun h ↦ hm4.regs _ _ h
     refine .done _ (Or.inr ⟨hpc4.trans (hp.label NativeRustcVmX64.Vm.WhirLevels.label_1_at), s', w',
-      ⟨hf4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, hk1, ?_, ?_, ?_, ?_⟩)
+      ⟨hf4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, hk1, ?_, ?_, ?_, ?_, ?_⟩)
     · rw [e4 krbx']
       show reg st3.data .r14 = _
       rw [hcs .r14 rfl, e kr14, Sym.eval, show env.base 1 = base from rfl]
@@ -260,6 +261,8 @@ theorem next_step (hp : Placed code k0)
     · rw [ha', hm.alphas]
     · rw [hg', hm.glued]; omega
     · have := hm.roots; omega
+    · exact ⟨(nextLevelM_narrow _ _ _ _ _ _ (foldAt_succ_narrow k)).narrow s _ s' hres
+        hm.openOk.1, hm.openOk.2⟩
     · exact hrun
 
 end

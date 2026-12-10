@@ -19,7 +19,7 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -37,33 +37,33 @@ def packV (m0 : MachineData) : UInt64 := ((reg m0 .rsi).toNat - 4).toUInt64
 
 /-- The front's spilled words. -/
 def spills (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
-  [(24, packV m0), (32, c.mu.size.toUInt64), (40, .ofBitVec (tA m0)),
-    (48, .ofBitVec (cA m0 + 24#64)), (56, .ofBitVec (reg m0 .rdx)),
-    (64, .ofBitVec (cA m0 + 48#64)), (80, .ofBitVec (sA m0)), (96, .ofBitVec (cA m0)),
+  [(32, c.mu.size.toUInt64), (40, packV m0), (48, .ofBitVec (cA m0 + 24#64)),
+    (72, .ofBitVec (tA m0)), (80, .ofBitVec (sA m0)), (88, .ofBitVec (reg m0 .rdx)),
+    (96, .ofBitVec (cA m0 + 48#64)), (104, .ofBitVec (dA m0)), (112, .ofBitVec (cA m0)),
     (224, .ofBitVec (cA m0 + 16#64))]
 
 /-- **The projection's state** with `j` terms summed: the body, the `TState`, the product, the
-spills, RAX `16 j`, R14 `j`, RBX the instance weights' count rounded to even, R15 `RMFE_PROJECT`,
-R12, R13 the sum. -/
-structure PCore [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+spills, RAX `16 j`, R13 `j`, R12 the instance weights' count rounded to even, RBX `RMFE_PROJECT`,
+R14, RBP the sum. -/
+structure PCore [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   ts : TStateAt d.dmem (tA m0) a s1
   prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
   sp : FWs m0 d.dmem (spills m0 c)
   rax : reg d .rax = BitVec.ofNat 64 (16 * j)
-  r14 : reg d .r14 = BitVec.ofNat 64 j
-  rbx : reg d .rbx = BitVec.ofNat 64 (c.mu.size % 32 / 2 * 2)
-  r15 : reg d .r15 = projectAddr
-  acc : ewArg (reg d .r12) (reg d .r13) = xs (projTerm c.mu p) j
+  r13 : reg d .r13 = BitVec.ofNat 64 j
+  r12 : reg d .r12 = BitVec.ofNat 64 (c.mu.size % 32 / 2 * 2)
+  rbx : reg d .rbx = projectAddr
+  acc : ewArg (reg d .r14) (reg d .rbp) = xs (projTerm c.mu p) j
   lt : j < 47
   psize : p.size = 47
 
-/-- **The projection's loop head** `NativeRustcVmX64.Vm.VerifyLayer.label_4`. -/
-structure PHead [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+/-- **The projection's loop head** `NativeRustcVmX64.Vm.VerifyLayer.label_4` (which loads the
+instance weights' count itself). -/
+structure PHead [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   core : PCore m0 a c p s1 j d
-  rsi : reg d .rsi = BitVec.ofNat 64 c.mu.size
 
 end
 
@@ -79,7 +79,7 @@ theorem FWs.keep {d d' : DataMem} {L : List (Nat × UInt64)} (h : FWs m0 d L)
 theorem spills_in (c : KeccakClaimW) : ∀ q ∈ spills m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
   intro q hq
   simp only [spills, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 theorem FWs.keepIn {d d' : DataMem} {L : List (Nat × UInt64)} (h : FWs m0 d L) {lo n : Nat}
     (hfr : FrSame m0 d d' lo n) (hL : ∀ q ∈ L, lo ≤ q.1 ∧ q.1 + 8 ≤ lo + n) : FWs m0 d' L :=
@@ -88,24 +88,26 @@ theorem FWs.keepIn {d d' : DataMem} {L : List (Nat × UInt64)} (h : FWs m0 d L) 
 section spill
 variable {d : DataMem} {c : KeccakClaimW} (h : FWs m0 d (spills m0 c))
 include h
-theorem sp24 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 24) (packV m0) :=
-  h (24, (packV m0)) (List.mem_cons_self)
 theorem sp32 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 32) c.mu.size.toUInt64 :=
-  h (32, c.mu.size.toUInt64) (List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem sp40 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 40) (.ofBitVec (tA m0)) :=
-  h (40, (.ofBitVec (tA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (32, c.mu.size.toUInt64) (List.mem_cons_self)
+theorem sp40 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 40) (packV m0) :=
+  h (40, (packV m0)) (List.mem_cons_of_mem _ <| List.mem_cons_self)
 theorem sp48 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 48) (.ofBitVec (cA m0 + 24#64)) :=
-  h (48, (.ofBitVec (cA m0 + 24#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem sp56 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 56) (.ofBitVec (reg m0 .rdx)) :=
-  h (56, (.ofBitVec (reg m0 .rdx))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem sp64 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 64) (.ofBitVec (cA m0 + 48#64)) :=
-  h (64, (.ofBitVec (cA m0 + 48#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (48, (.ofBitVec (cA m0 + 24#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem sp72 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 72) (.ofBitVec (tA m0)) :=
+  h (72, (.ofBitVec (tA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
 theorem sp80 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 80) (.ofBitVec (sA m0)) :=
-  h (80, (.ofBitVec (sA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem sp96 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 96) (.ofBitVec (cA m0)) :=
-  h (96, (.ofBitVec (cA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (80, (.ofBitVec (sA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem sp88 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 88) (.ofBitVec (reg m0 .rdx)) :=
+  h (88, (.ofBitVec (reg m0 .rdx))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem sp96 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 96) (.ofBitVec (cA m0 + 48#64)) :=
+  h (96, (.ofBitVec (cA m0 + 48#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem sp104 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 104) (.ofBitVec (dA m0)) :=
+  h (104, (.ofBitVec (dA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem sp112 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 112) (.ofBitVec (cA m0)) :=
+  h (112, (.ofBitVec (cA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
 theorem sp224 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 224) (.ofBitVec (cA m0 + 16#64)) :=
-  h (224, (.ofBitVec (cA m0 + 16#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (224, (.ofBitVec (cA m0 + 16#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
 end spill
 
 variable [Labels]
@@ -150,17 +152,17 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- The frame is apart from the `TState` and its decoded area. -/
 theorem frame_not_t (hpre : VerifyLayerPre a s c m0) {q : BitVec 64}
     (h : InRange (stackBelow m0 2016) 2024 q) :
-    ¬InRange (tA m0) 760 q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tA m0) 688 q ∧ ¬InRange a.addr (a.size) q := by
   have g := geo_of hpre
   have hfb := g.fbN; have := g.hN; have := g.top; have := g.ht; have := g.hts
-  have h0 := pre_apart hpre (w := stackRegion m0 3232) (by simp) (r := a.region) (by simp)
-  have hok := (pre_rok hpre (r := a.region) (by simp)).2
-  simp only [stackRegion, NativeRustcVm.Transcript.DecArea.region] at h0 hok
+  have h0 := pre_apart hpre (w := stackRegion m0 3232) (by simp) (r := a) (by simp)
+  have hok := (pre_rok hpre (r := a) (by simp)).2
+  simp only [stackRegion] at h0 hok
   unfold NativeRustcVm.NoWrap at hok
   rw [g.sbN] at h0
   rw [Sym.inRange_iff (by omega), hfb] at h
@@ -213,12 +215,13 @@ theorem keepC (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   have hq : (x + BitVec.ofNat 64 i).toNat = x.toNat + i :=
     NativeRustcVm.toNat_add_ofNat (by have := g.hc; omega)
   have hsb := g.sbN; have := g.hN; have := g.top; have := g.hc; have := g.ht; have := g.hs
-  have := g.hcs; have := g.htc; have := g.hcsc
+  have := g.hcs; have := g.htc; have := g.hcsc; have := g.hd; have := g.hcd
   rcases hc with hc | hc
   · rw [Sym.inRange_iff (by omega), hsb, hq] at hc; omega
-  · rcases hW _ hc with hc | hc
+  · rcases hW _ hc with hc | hc | hc
     · rw [Sym.inRange_iff (by omega), hq] at hc; omega
     · rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega), hq] at hc; omega
+    · rw [Sym.inRange_iff (by omega), hq] at hc; omega
 
 /-- The front keeps the bytes in the claim's bit weights. -/
 theorem keepW (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
@@ -232,12 +235,13 @@ theorem keepW (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   have hq : (x + BitVec.ofNat 64 i).toNat = x.toNat + i :=
     NativeRustcVm.toNat_add_ofNat (by have := g.hs; omega)
   have hsb := g.sbN; have := g.hN; have := g.top; have := g.hc; have := g.ht; have := g.hs
-  have := g.hss; have := g.htsc
+  have := g.hss; have := g.htsc; have := g.hd; have := g.hsd
   rcases hc with hc | hc
   · rw [Sym.inRange_iff (by omega), hsb, hq] at hc; omega
-  · rcases hW _ hc with hc | hc
+  · rcases hW _ hc with hc | hc | hc
     · rw [Sym.inRange_iff (by omega), hq] at hc; omega
     · rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega), hq] at hc; omega
+    · rw [Sym.inRange_iff (by omega), hq] at hc; omega
 
 /-- **The claim, kept by the front.** -/
 theorem Body.claim (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}

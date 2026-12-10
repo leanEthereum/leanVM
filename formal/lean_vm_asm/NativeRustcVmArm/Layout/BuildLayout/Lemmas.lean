@@ -18,6 +18,7 @@ public import NativeVm.Math.Layout
 
 namespace NativeRustcVmArm.Layout.BuildLayout
 
+open LeanVM (bitLength log2Ceil)
 open NativeRustcArm NativeRustcArm.Sym
 open NativeRustcVmArm.Arrays (Body)
 
@@ -264,12 +265,14 @@ theorem heights_le {rows : Array Nat} (hs : rows.size = 6) (hr : ∀ t < 6, rows
   split_ifs <;> omega
 
 open NativeVm.Math.Layout in
-theorem layoutF_placements (bc : Array UInt64) (lm lb : Nat) (rows : Array Nat) :
-    (layoutF bc lm lb rows).placements =
+theorem layoutF_placements (lm lb : Nat) (rows : Array Nat) :
+    (layoutF lm lb rows).placements =
       (NativeVm.Model.placementsOf (NativeVm.Model.columnKappas lm lb (heightsF rows))).1 ∧
-    (layoutF bc lm lb rows).stackLog =
-      (NativeVm.Model.placementsOf (NativeVm.Model.columnKappas lm lb (heightsF rows))).2 :=
-  ⟨rfl, rfl⟩
+    (layoutF lm lb rows).stackLog =
+      (NativeVm.Model.placementsOf (NativeVm.Model.columnKappas lm lb (heightsF rows))).2.1 ∧
+    (layoutF lm lb rows).stackLanes =
+      (NativeVm.Model.placementsOf (NativeVm.Model.columnKappas lm lb (heightsF rows))).2.2 :=
+  ⟨rfl, rfl, rfl⟩
 
 /-! ## Where calls write -/
 

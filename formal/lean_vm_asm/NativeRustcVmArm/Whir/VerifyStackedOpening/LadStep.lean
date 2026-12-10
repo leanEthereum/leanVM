@@ -22,7 +22,7 @@ open LeanVM.Parameters
 @[expose] public section
 
 /-- What the function's contract asks of its exit. -/
-abbrev Goal [Host] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m0 : MachineData) : MachineState → Prop :=
   fun st ↦ st.pc = retOf m0 ∧
@@ -32,7 +32,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -93,7 +93,7 @@ theorem ladder_b30 (hp : Placed code k)
   have hS := h.hS
   have hlin := h.in_ok hc.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3912 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
   rw [hlb] at hlin
   have hlay := NativeRustcVm.Tables.LayoutWAt.of_same h.lay (h.same_in hc.fr mem_lay)
   -- `b30`

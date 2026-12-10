@@ -32,7 +32,7 @@ theorem toBitVec_xor' (a b : UInt64) : (a ^^^ b).toBitVec = a.toBitVec ^^^ b.toB
 theorem ofNat_add' (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) :=
   (BitVec.ofNat_add a b).symm
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **Table `i`'s sum**, to the loop head before table `i + 1`. -/

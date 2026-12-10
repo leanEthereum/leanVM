@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcrip
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off inRange_iff' Mapped.keeps
-  bytesAt_congr inRange_off_self DecArea tstateBytes TStateAt Touch)
+  bytesAt_congr inRange_off_self tstateBytes TStateAt Touch)
 
 @[expose] public section
 
@@ -36,9 +36,10 @@ def Words [Labels] (m0 : MachineData) (vars : Nat → BitVec 64) (ws : List (Nat
   AllOf (fun p ↦ NativeRustcVm.WordAt st.dmem (off (fbA m0) p.1)
     (UInt64.ofBitVec (p.2.eval (envK m0 vars)))) ws
 
-/-- Round `t`'s challenge in variables `0`, `1`. -/
-def VarsOk (cx : Cx) (t : Nat) (vars : Nat → BitVec 64) : Prop :=
-  t < 6 ∧ vars 0 = (cx.sl.getD t 0).c0.toBitVec ∧ vars 1 = (cx.sl.getD t 0).c1.toBitVec
+/-- Round `t`'s challenge in variables `0`, `1`; the `Scaled`'s address in variable `4`. -/
+def VarsOk (m0 : MachineData) (cx : Cx) (t : Nat) (vars : Nat → BitVec 64) : Prop :=
+  t < 6 ∧ vars 0 = (cx.sl.getD t 0).c0.toBitVec ∧ vars 1 = (cx.sl.getD t 0).c1.toBitVec ∧
+    vars 4 = scA m0
 
 /-- Saved words with stable values. -/
 def wfW (ws : List (Nat × Sym)) : Bool := ws.all fun p ↦ stable p.2
@@ -112,7 +113,7 @@ theorem subst_eval {env : Env} {kl : List (Sym × Sym)}
         rw [subst_eval hkl a]; rfl
       | _ => rfl
 
-variable {a : DecArea} {s : TState} {c : KeccakClaimW} {cx : Cx} {m0 st st' : MachineData}
+variable {a : Region} {s : TState} {c : KeccakClaimW} {cx : Cx} {m0 st st' : MachineData}
   {vars : Nat → BitVec 64} {ks ks' : List (Reg64 × Sym)} {ws ws' : List (Nat × Sym)}
 
 theorem eval_K (st : MachineData) (vars : Nat → BitVec 64) (ret : BitVec 64) {v : Sym}
@@ -138,9 +139,9 @@ theorem KAt.call (hk : KAt m0 vars ks st) (hw : wfK ks = true) (hs : Saved st st
 
 /-- **Saved words kept** where memory changed off them. -/
 theorem Words.keep (h : PreOk a s c m0) (hw : Words m0 vars ws st)
-    (hws : ws.all (fun p ↦ decide (16 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true)
+    (hws : ws.all (fun p ↦ decide (24 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true)
     {R : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside st.dmem st'.dmem R)
-    (hR : ∀ q, R q → q.toNat < (rspOf m0).toNat - 2208 + 16 ∨
+    (hR : ∀ q, R q → q.toNat < (rspOf m0).toNat - 2208 + 24 ∨
       (rspOf m0).toNat - 2208 + 64 ≤ q.toNat) : Words m0 vars ws st' :=
   allOf_imp hw fun p hp hwd ↦ by
     have := List.all_eq_true.mp hws p hp
@@ -162,7 +163,7 @@ theorem got_byte (h : PreOk a s c m0)
   · exact h.got.byte (by simp) hi
   rintro ⟨r, hr, hq⟩
   simp only [wsOf, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
   · change NativeRustcVm.InRange (stackBelow m0 keccakOpenStack) keccakOpenStack _ at hq
     exact hg.2.2.1.not_inRange hg.2.1 (noWrap_stackBelow h.st) hi
       (inRange_mono hq (show keccakOpenStack ≤ keccakOpenStack + 8 by omega))
@@ -172,6 +173,9 @@ theorem got_byte (h : PreOk a s c m0)
     exact (hg.2.2.2 (slA m0, 96) (by simp)).not_inRange hg.2.1 hn.s hi hq
   · exact (hg.2.2.2 (rwA m0, 65536) (by simp [NativeRustcVm.KeccakGkr.rowsBytes])).not_inRange
       hg.2.1 hn.w hi hq
+  · have hsc := (Areas.ok h.areas (r := ⟨scA m0, NativeRustcVm.Field.scaledBytes⟩)
+      (List.mem_append_left _ (by simp [wsOf]))).2
+    exact (hg.2.2.2 (scA m0, NativeRustcVm.Field.scaledBytes) (by simp)).not_inRange hg.2.1 hsc hi hq
 
 /-- The fold's regions are data memory, do not wrap and are apart. -/
 theorem wf_fold (h : PreOk a s c m0) (hk : Kept m0.dmem st.dmem) {ret : BitVec 64} :
@@ -186,7 +190,7 @@ theorem wf_fold (h : PreOk a s c m0) (hk : Kept m0.dmem st.dmem) {ret : BitVec 6
     List.mem_append_left _ (.tail _ (.tail _ (.head _)))
   have mw : (⟨rwA m0, NativeRustcVm.KeccakGkr.rowsBytes⟩ : Region) ∈ wsOf m0 ++ rsOf a c m0 :=
     List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.head _))))
-  have mg : argsRegion m0 6 ∈ wsOf m0 ++ rsOf a c m0 :=
+  have mg : argsRegion m0 7 ∈ wsOf m0 ++ rsOf a c m0 :=
     List.mem_append_right _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
   have e6 : 16 * qkeccakSlotBits = 96 := by rw [NativeVm.Math.Keccak.qkeccakSlotBits_eq]
   refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; decide)) hk,
@@ -198,7 +202,7 @@ theorem wf_fold (h : PreOk a s c m0) (hk : Kept m0.dmem st.dmem) {ret : BitVec 6
       rw [e6] at this
       exact ⟨Mapped.keeps this hk, by show _ + 96 ≤ _; omega⟩
     · exact ⟨Mapped.keeps (Areas.ok hA mw).1 hk, by show _ + 65536 ≤ _; omega⟩
-    · exact ⟨Mapped.keeps (Areas.ok hA mg).1 hk, by show _ + 48 ≤ _; rw [ha]; omega⟩
+    · exact ⟨Mapped.keeps (Areas.ok hA mg).1 hk, by show _ + 56 ≤ _; rw [ha]; omega⟩
     · exact ⟨Mapped.keeps (h.got.mapped (by simp)) hk, (h.got.1 "memcpy" (by simp)).2.1⟩
   · have hg := h.got.1 "memcpy" (by simp)
     have hgf : NativeRustcVm.Apart (gotAddr "memcpy") 8 (fbA m0) 2216 :=
@@ -207,8 +211,8 @@ theorem wf_fold (h : PreOk a s c m0) (hk : Kept m0.dmem st.dmem) {ret : BitVec 6
       (apart_iff.mp (hg.2.2.2 (slA m0, 96) (by simp)))
     have hgw : NativeRustcVm.Apart (gotAddr "memcpy") 8 (rwA m0) 65536 :=
       (apart_iff.mp (hg.2.2.2 (rwA m0, 65536) (by simp [NativeRustcVm.KeccakGkr.rowsBytes])))
-    have hga : NativeRustcVm.Apart (gotAddr "memcpy") 8 (argA m0) 48 :=
-      (apart_iff.mp (hg.2.2.2 (argA m0, 48) (by simp)))
+    have hga : NativeRustcVm.Apart (gotAddr "memcpy") 8 (argA m0) 56 :=
+      (apart_iff.mp (hg.2.2.2 (argA m0, 56) (by simp)))
     simp only [RF]
     refine List.pairwise_cons.mpr ⟨fun y hy ↦ ?_, List.pairwise_cons.mpr ⟨fun y hy ↦ ?_,
       List.pairwise_cons.mpr ⟨fun y hy ↦ ?_, List.pairwise_pair.mpr (Apart.symm' hga)⟩⟩⟩
@@ -230,7 +234,7 @@ theorem wf_fold (h : PreOk a s c m0) (hk : Kept m0.dmem st.dmem) {ret : BitVec 6
 
 /-- The stack arguments are kept where memory changed only in `Out`. -/
 theorem arg_keep (h : PreOk a s c m0) (hs : NativeRustcVm.SameOutside m0.dmem st.dmem (Out m0)) :
-    ∀ i < 48, st.dmem.get? (argA m0 + BitVec.ofNat 64 i) = m0.dmem.get? (argA m0 + BitVec.ofNat 64 i) := by
+    ∀ i < 56, st.dmem.get? (argA m0 + BitVec.ofNat 64 i) = m0.dmem.get? (argA m0 + BitVec.ofNat 64 i) := by
   intro i hi
   have hn := nums h
   have := hn.r1; have := hn.r2; have := hn.oarg; have := hn.targ; have := hn.sarg
@@ -241,21 +245,29 @@ theorem arg_keep (h : PreOk a s c m0) (hs : NativeRustcVm.SameOutside m0.dmem st
   refine hs _ fun ⟨r, hr, hq⟩ ↦ ?_
   simp only [wsOf, List.mem_cons, List.not_mem_nil, or_false] at hr
   have eq6 : qkeccakSlotBits = 6 := NativeVm.Math.Keccak.qkeccakSlotBits_eq
-  rcases hr with rfl | rfl | rfl | rfl | rfl <;> unfold NativeRustcVm.Region.Holds at hq <;>
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> unfold NativeRustcVm.Region.Holds at hq <;>
     dsimp only [ewsRegion] at hq
   · have hsb : (stackBelow m0 3200).toNat = (rspOf m0).toNat - 3200 := stackBelow_toNat (by omega)
     rw [stack_eq, inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [hsb]; omega), hsb, e2] at hq
     omega
   · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), e2] at hq; omega
-  · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; show _ + 760 ≤ _; omega), e2] at hq
-    show False; have : tstateBytes = 760 := rfl; omega
+  · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; show _ + 688 ≤ _; omega), e2] at hq
+    show False; have : tstateBytes = 688 := rfl; omega
   · rw [eq6, inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), e2] at hq; omega
   · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; show _ + 65536 ≤ _; omega), e2] at hq
     show False; have : NativeRustcVm.KeccakGkr.rowsBytes = 65536 := rfl; omega
+  · have hap : NativeRustcVm.Apart (scA m0) NativeRustcVm.Field.scaledBytes (argA m0) (8 * 7) :=
+      Areas.apart_read h.areas (w := ⟨scA m0, NativeRustcVm.Field.scaledBytes⟩)
+        (r := argsRegion m0 7) (by simp [wsOf]) (by simp [rsOf])
+    have hsc := (Areas.ok h.areas (r := ⟨scA m0, NativeRustcVm.Field.scaledBytes⟩)
+      (List.mem_append_left _ (by simp [wsOf]))).2
+    exact NativeRustcVm.Transcript.not_inRange_of_apart hap hsc (by unfold NativeRustcVm.NoWrap; omega)
+      hq (show NativeRustcVm.InRange (argA m0) (8 * 7) (argA m0 + BitVec.ofNat 64 i) from
+        inRange_off_self (by omega) (by omega))
 
 /-- **A stack argument word**, in memory changed only in `Out`. -/
 theorem arg_word (h : PreOk a s c m0) (hs : NativeRustcVm.SameOutside m0.dmem st.dmem (Out m0))
-    {i : Nat} (hi : i < 6) :
+    {i : Nat} (hi : i < 7) :
     NativeRustcVm.WordAt st.dmem (off (argA m0) (8 * i)) (UInt64.ofBitVec (stackArg m0 i)) := by
   have hm : NativeRustcVm.Mapped m0.dmem (off (argA m0) (8 * i)) 8 :=
     mapped_off h.args.1 (by omega)
@@ -272,7 +284,7 @@ theorem arg_word (h : PreOk a s c m0) (hs : NativeRustcVm.SameOutside m0.dmem st
 
 /-- **A stack argument word** loaded in the fold's environment. -/
 theorem load_arg (h : PreOk a s c m0) (hs : NativeRustcVm.SameOutside m0.dmem st.dmem (Out m0))
-    {ret : BitVec 64} {i : Nat} (hi : i < 6) :
+    {ret : BitVec 64} {i : Nat} (hi : i < 7) :
     (E m0 st vars ret).load 3 (8 * i) 8 = stackArg m0 i := by
   have := load_of_wordAt (env := E m0 st vars ret) (r := 3) (o := 8 * i) (arg_word h hs hi)
   rw [this]
@@ -291,23 +303,25 @@ omit [Labels] in
 theorem ofInt0 : BitVec.ofInt 64 0 = 0#64 := rfl
 
 /-- **The known loads of round `t`** are their values. -/
-theorem kl_ok (h : PreOk a s c m0) {o : Nat} (hm : Mid cx m0 o st) {t : Nat} (hv : VarsOk cx t vars)
+theorem kl_ok (h : PreOk a s c m0) {o : Nat} (hm : Mid cx m0 o st) {t : Nat} (hv : VarsOk m0 cx t vars)
     (hw : Words m0 vars ws st) (hws : wfW ws = true) {ret : BitVec 64} :
     ∀ p ∈ klOf t ws, p.1.eval (E m0 st vars ret) = p.2.eval (E m0 st vars ret) := by
   intro p hp
   simp only [klOf, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hp
-  rcases hp with (rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩
+  rcases hp with (rfl | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩
   · show (E m0 st vars ret).load 3 (8 * 5) 8 = (E m0 st vars ret).base 2 + BitVec.ofInt 64 0
     rw [load_arg h hm.same (by decide), ofInt0, BitVec.add_zero]; rfl
   · show (E m0 st vars ret).load 3 (8 * 4) 8 = (E m0 st vars ret).base 1 + BitVec.ofInt 64 0
     rw [load_arg h hm.same (by decide), ofInt0, BitVec.add_zero]; rfl
+  · show (E m0 st vars ret).load 3 (8 * 6) 8 = vars 4
+    rw [load_arg h hm.same (by decide), hv.2.2.2]; rfl
   · have he := NativeRustcVm.ewAt_iff.mp (ewsAt_getD hm.slot (i := t) (by rw [hm.sl_size]; exact hv.1))
     show (E m0 st vars ret).load 1 (16 * t) 8 = vars 0
     rw [hv.2.1]
     exact load_of_wordAt (by exact he.1)
   · have he := NativeRustcVm.ewAt_iff.mp (ewsAt_getD hm.slot (i := t) (by rw [hm.sl_size]; exact hv.1))
     show (E m0 st vars ret).load 1 (16 * t + 8) 8 = vars 1
-    rw [hv.2.2]
+    rw [hv.2.2.1]
     refine load_of_wordAt ?_
     have := he.2
     rwa [off_add] at this
@@ -317,11 +331,12 @@ theorem kl_ok (h : PreOk a s c m0) {o : Nat} (hm : Mid cx m0 o st) {t : Nat} (hv
     exact load_of_wordAt (hw.word hq)
 
 /-- **The fold's symbolic state describes the machine.** -/
-theorem match_pS (h : PreOk a s c m0) (hm : Mid cx m0 8 st) (hk : KAt m0 vars ks st)
+theorem match_pS (h : PreOk a s c m0) (hm : Mid cx m0 24 st) (hk : KAt m0 vars ks st)
     (hwk : wfK ks = true) {ret : BitVec 64} : Match (E m0 st vars ret) (pS ks) st := by
   apply Match.withKnownBytes
   · refine match_ofMachine ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨hm.fr.rsp_eval, ?_⟩ trivial trivial
-      ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5, ?_,
+      ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5,
+        arg_alias 6, ?_,
         by simp [Sym.eval, RF, Env.base, gotAddr], trivial⟩
     · exact allOf_imp hk fun p hp hr ↦ by
         have := List.all_eq_true.mp hwk p hp

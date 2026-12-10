@@ -27,7 +27,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 theorem envA_wf (h : TableTermsPre a s heights forms m0) : (envA m0).WF := by
@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **The entry**: the loop head before table `0`. -/

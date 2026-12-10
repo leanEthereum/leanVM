@@ -28,7 +28,7 @@ def claimOf (s : TState) (layout : LayoutW) (target : EW) (cs : Array ColumnClai
 
 /-- **At `b30`**: the last term in X0, X1, the others' sum in X27, X26, the claims' and the
 out-of-domain claim's addresses in X20, X19. -/
-structure AtB30 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB30 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop where
   com : Common a s layout cs m0 st
   x19 : st.regs.getXReg .X19 = m0.regs.X6
@@ -40,7 +40,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

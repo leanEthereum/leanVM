@@ -33,7 +33,7 @@ def tw112 (i : Nat) : List (Nat × UInt64) := [(112, .ofBitVec (BitVec.ofNat 64 
 
 /-- **The middle of iteration `i`**: the body at offset `o`, the frame's words, the iteration's
 outputs, the model's fold so far, the evaluations read. -/
-structure Cm [Labels] (a : DecArea) (s : TState) (heights : Array Nat)
+structure Cm [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
     (forms : Array (Array FormW)) (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState)
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d

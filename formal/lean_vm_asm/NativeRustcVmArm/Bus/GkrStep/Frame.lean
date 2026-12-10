@@ -100,7 +100,7 @@ theorem orr_one (x : UInt64) (h : x.toNat = 1 ∨ x.toNat = 2) :
 end
 
 public section
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem pre_stack (h : GkrStepPre a s0 g0 m0) : StackOk m0 gkrStepStack := h.1
 theorem pre_ts (h : GkrStepPre a s0 g0 m0) : TStateAt m0.dmem m0.regs.X0.toBitVec a s0 := h.2.2.1
@@ -128,7 +128,7 @@ theorem outs_not_frame (h : GkrStepPre a s0 g0 m0) :
 /-- A byte of the `GkrStateW` is neither the `TState`'s nor its decoded area's. -/
 theorem p_apart (h : GkrStepPre a s0 g0 m0) {q : BitVec 64}
     (hq : InRange m0.regs.X3.toBitVec gkrStateBytes q) :
-    ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have hgo := pre_gk h
   have fp := (pre_ts h).footprint
   exact ⟨NativeRustcVm.Apart.not_inRange hgo.2.2.1 hgo.2.1 fp.1.2 hq,
@@ -149,7 +149,7 @@ theorem loc_in (o : Nat) (ho : o < 1392) : InRange (base m0 1392) 1392 (loc m0 o
 theorem callee_apart (h : GkrStepPre a s0 g0 m0) {m : MachineData}
     (hfr : Fr m0 1392 gkrStepStack slots keep (outs m0) m) {N' : Nat}
     (hle : 1392 + N' ≤ gkrStepStack) {q : BitVec 64} (hq : InRange (stackBelow m N') N' q) :
-    (¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q) ∧
+    (¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q) ∧
       ¬InRange m0.regs.X3.toBitVec gkrStateBytes q ∧ ¬InRange (base m0 1392) 1392 q := by
   have c := ctx h
   have hat := Fr.at_ c hfr (outs_not_rc h)
@@ -272,10 +272,10 @@ theorem loc_not_ts (h : GkrStepPre a s0 g0 m0) {o : Nat} (ho : o < 1392) :
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- What `gkr_step` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ GkrStepPost a s0 g0 m0 st.data
 
@@ -319,7 +319,7 @@ public section
 
 /-- **`SpongeW::squeeze` on the `TState`'s sponge** from the frame: the challenge in X0, X1, the
 `TState` then `sampleChallenge`'s. -/
-theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
     (c : Ctx m0 t a N F)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
@@ -380,10 +380,10 @@ theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N 
 end
 
 public section
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 /-- **At `b7`** (`k + NativeRustcVmArm.Vm.GkrStep.b7Offset`): the sumcheck's challenges `xs` at `16`, its claim `cl` at `1032`. -/
-structure AtChildren (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (c cl : EW)
+structure AtChildren (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (c cl : EW)
     (xs : Array EW) (s2 : TState) (m : MachineData) : Prop where
   fr : Fr m0 1392 gkrStepStack slots keep (outs m0) m
   x19 : m.regs.getXReg .X19 = m0.regs.X3
@@ -403,7 +403,7 @@ structure AtChildren (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineD
   run : run0 s0 g0 m0 = gkrChildren m0.regs.X1.toNat c cl xs s2
 
 /-- **At `b19`** (`k + NativeRustcVmArm.Vm.GkrStep.b19Offset`): the check passed; the children at `1024`, `1088`, `1152`. -/
-structure AtTail (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtTail (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs h0 h1 h2 : Array EW) (s3 : TState) (m : MachineData) : Prop where
   fr : Fr m0 1392 gkrStepStack slots keep (outs m0) m
   x19 : m.regs.getXReg .X19 = m0.regs.X3
@@ -428,7 +428,7 @@ structure AtTail (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
 
 /-- **At `.LGkrStep_11`** (`k + NativeRustcVmArm.Vm.GkrStep.b29Offset`): the values, the length and the coordinates `y` written;
 the challenges `xs` to copy. -/
-structure AtCopy (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtCopy (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs y vs : Array EW) (s' : TState) (m : MachineData) : Prop where
   fr : Fr m0 1392 gkrStepStack slots keep (outs m0) m
   x19 : m.regs.getXReg .X19 = m0.regs.X3

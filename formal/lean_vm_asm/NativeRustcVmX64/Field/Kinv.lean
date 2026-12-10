@@ -57,7 +57,7 @@ theorem sq_bv : ∀ (n : Nat) (v : UInt64),
     NativeRustcVm.Field.sq v.toBitVec n = (ksqIter n v).toBitVec
   | 0, _ => rfl
   | n + 1, v => by
-    rw [NativeRustcVm.Field.sq, NativeRustcVm.Field.ksquare, NativeRustcVm.Field.kmul_toBitVec,
+    rw [NativeRustcVm.Field.sq, NativeRustcVm.Field.ksquare_eq_kmul, NativeRustcVm.Field.kmul_toBitVec,
       sq_bv n]
     show (Nat.repeat (fun v ↦ kmul v v) n (kmul v v)).toBitVec = _
     rw [repeat_comm]
@@ -252,11 +252,11 @@ theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     rw [inRange_N g]
     have hs := g.sp
     have ht := g.top
-    simp only [kinvStack, kinvSqStack, kmulStack] at hs ⊢
+    simp only [kinvStack, kinvSqStack, ksquareStack, kmulStack] at hs ⊢
     have hb : (stackBelow m0 kinvSqStack).toNat = (rspOf m0).toNat - kinvSqStack :=
-      stackBelow_toNat' (by simp only [kinvSqStack, kmulStack]; omega)
-    rw [inRange_iff (by rw [hb]; simp only [kinvSqStack, kmulStack]; omega), hb] at h
-    simp only [kinvSqStack, kmulStack] at h
+      stackBelow_toNat' (by simp only [kinvSqStack, ksquareStack]; omega)
+    rw [inRange_iff (by rw [hb]; simp only [kinvSqStack, ksquareStack]; omega), hb] at h
+    simp only [kinvSqStack, ksquareStack] at h
     omega
 
 end

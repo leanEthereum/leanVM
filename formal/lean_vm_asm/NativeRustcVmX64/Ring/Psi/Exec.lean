@@ -51,12 +51,12 @@ def t6 : SState := tB [.rax, .rdx, .r13] [8, 16, 24]
 def t7 : SState := tB [.rax, .rdx, .rbp, .r12, .r13] [8, 16, 24]
 def t8 : SState := tB [.rax, .rdx] [8, 16, 24]
 def t9 : SState := tB [.rax, .rdx, .r12, .r13] [8, 16, 24]
-def t10 : SState := tB [.rax, .rdx, .r14, .r15] [8, 16, 24]
-def t11 : SState := tB [.rax, .rdx, .r12, .r13, .r14, .r15] [8, 16, 24]
-def t12 : SState := tB [.rax, .rdx, .rbp] [8, 16, 24]
-def t13 : SState := tB [.rax, .rdx, .rbp, .r14, .r15] [8, 16, 24]
-def t14 : SState := tB [.rax, .rdx, .r12, .r13] [8, 16, 24]
-def t15 : SState := tB [.rax, .rdx, .r12, .r13] [8, 16, 24]
+def t10 : SState := tB [.rax, .rdx, .r15] [8, 16, 24]
+def t11 : SState := tB [.rax, .rdx, .r12, .r13, .r15] [8, 16, 24]
+def t12 : SState := tB [.rax, .rdx, .rbp, .r14] [8, 16, 24]
+def t13 : SState := tB [.rax, .rdx, .rbp, .r13, .r14] [8, 16, 24]
+def t14 : SState := tB [.rax, .rdx, .r12, .r15] [8, 16, 24]
+def t15 : SState := tB [.rax, .rdx, .r12, .r15] [8, 16, 24]
 
 end
 

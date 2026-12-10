@@ -20,7 +20,7 @@ open LeanVM.Protocol.Verifier (memory0 memory1)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- **The second limb**, from `b6`. -/

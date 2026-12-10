@@ -7,11 +7,11 @@ public import NativeRustcVmArm.Bus.VerifyBusBalance.SharePre
 /-!
 # `verify_bus_balance`'s claims: what they start from
 
-- `ClaimsMem`: the frame's locals at `b18` (the layouts, the weights, the GKR state, `β`'s limb
-  `0`); `ClaimsMem.of_keep`.
-- `AtClaims`: the state at `b18` (`k + 271`).
+- `ClaimsMem`: the frame's locals at `b18` (the layouts, the weights, the GKR state);
+  `ClaimsMem.of_keep`.
+- `AtClaims`: the state at `b18`.
 - `ult_ofNat`, `ite_len`, `ite_min`, `bv_of_toNat`: `b18`'s values.
-- `rs_call`: `read_scalar` into the frame's `4176`.
+- `rs_call`: `read_scalar` into the frame's `4192`.
 - `pc_call`: `push_claim` of a prefix of the point.
 -/
 
@@ -24,35 +24,31 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 public section
 
 /-- **The frame's locals at `b18`.** -/
-structure ClaimsMem (m0 : MachineData) (L : LayoutW) (w pt tv : Array EW) (beta : EW)
-    (d : Mem 64) : Prop where
-  push : BusLayoutWAt d (loc m0 160) (pushL L)
-  pull : BusLayoutWAt d (loc m0 1048) (pullL L)
-  count : BusLayoutWAt d (loc m0 1936) (countL L)
-  hw : NativeRustcVm.EWsAt d (loc m0 2824) w.toList
+structure ClaimsMem (m0 : MachineData) (L : LayoutW) (w pt tv : Array EW) (d : Mem 64) : Prop where
+  push : BusLayoutWAt d (loc m0 176) (pushL L)
+  pull : BusLayoutWAt d (loc m0 1064) (pullL L)
+  count : BusLayoutWAt d (loc m0 1952) (countL L)
+  hw : NativeRustcVm.EWsAt d (loc m0 2840) w.toList
   wsz : w.size = 16
-  gkr : GkrStateWAt d (loc m0 3080) ⟨tv, pt⟩
-  w128 : NativeRustcVm.WordAt d (loc m0 128) beta.c0
+  gkr : GkrStateWAt d (loc m0 3096) ⟨tv, pt⟩
 
 /-- `ClaimsMem`'s intervals. -/
-abbrev claimsIv : List (Nat × Nat) := [(128, 136), (160, 4144)]
+abbrev claimsIv : List (Nat × Nat) := [(176, 4160)]
 
 /-- **`ClaimsMem` through what keeps it.** -/
-theorem ClaimsMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv : Array EW} {beta : EW}
-    {d d' : Mem 64} (h : ClaimsMem m0 L w pt tv beta d) (hk : KeepIv claimsIv m0 d d') :
-    ClaimsMem m0 L w pt tv beta d' := by
-  have i3 : ((160, 4144) : Nat × Nat) ∈ claimsIv := by simp
+theorem ClaimsMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv : Array EW}
+    {d d' : Mem 64} (h : ClaimsMem m0 L w pt tv d) (hk : KeepIv claimsIv m0 d d') :
+    ClaimsMem m0 L w pt tv d' := by
+  have i3 : ((176, 4160) : Nat × Nat) ∈ claimsIv := by simp
   have hb : busLayoutBytes = 888 := rfl
-  have hs := hk.sameIn i3 (o := 3080) (n := 1064) (by omega) (by omega)
+  have hs := hk.sameIn i3 (o := 3096) (n := 1064) (by omega) (by omega)
   refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn i3 (by omega) (by rw [hb]; omega)),
     BusLayoutWAt.of_same h.pull (hk.sameIn i3 (by omega) (by rw [hb]; omega)),
     BusLayoutWAt.of_same h.count (hk.sameIn i3 (by omega) (by rw [hb]; omega)),
-    NativeRustcVm.Tables.EWsAt.of_same h.hw (hk.sameIn i3 (o := 2824) (n := 256) (by omega)
+    NativeRustcVm.Tables.EWsAt.of_same h.hw (hk.sameIn i3 (o := 2840) (n := 256) (by omega)
       (by omega)) (by rw [Array.length_toList, h.wsz]), h.wsz,
     gkrStateWAt_keep h.gkr (R := fun q ↦ d'.get? q ≠ d.get? q)
-      (fun q hq ↦ not_not.mp hq) fun q hq h' ↦ ?_,
-    NativeRustcVm.Layout.WordAt.of_same h.w128 (hk.sameIn (lo := 128) (hi := 136) (by simp)
-      (by omega) (by omega)) le_rfl⟩
+      (fun q hq ↦ not_not.mp hq) fun q hq h' ↦ ?_⟩
   obtain ⟨j, hj, rfl⟩ := NativeRustcVm.InRange.exists h'
   exact hq (hs j (by rw [gkrStateBytes_eq] at hj; exact hj))
 
@@ -70,15 +66,15 @@ theorem ew_get {m0 : MachineData} {d : Mem 64} {o : Nat} {xs : Array EW}
 
 /-- **The GKR state's parts**: the tree values' words, the point's length and coordinates. -/
 theorem gkr_parts {m0 : MachineData} {d : Mem 64} {tv pt : Array EW}
-    (h : GkrStateWAt d (loc m0 3080) ⟨tv, pt⟩) :
-    tv.size = 3 ∧ NativeRustcVm.WordAt d (loc m0 3080) (tv.getD 0 0).c0 ∧
-      NativeRustcVm.WordAt d (loc m0 3088) (tv.getD 0 0).c1 ∧
-      NativeRustcVm.WordAt d (loc m0 3096) (tv.getD 1 0).c0 ∧
-      NativeRustcVm.WordAt d (loc m0 3104) (tv.getD 1 0).c1 ∧
-      NativeRustcVm.WordAt d (loc m0 3112) (tv.getD 2 0).c0 ∧
-      NativeRustcVm.WordAt d (loc m0 3120) (tv.getD 2 0).c1 ∧
-      NativeRustcVm.WordAt d (loc m0 3128) pt.size.toUInt64 ∧
-      NativeRustcVm.EWsAt d (loc m0 3136) pt.toList ∧ pt.size ≤ 63 := by
+    (h : GkrStateWAt d (loc m0 3096) ⟨tv, pt⟩) :
+    tv.size = 3 ∧ NativeRustcVm.WordAt d (loc m0 3096) (tv.getD 0 0).c0 ∧
+      NativeRustcVm.WordAt d (loc m0 3104) (tv.getD 0 0).c1 ∧
+      NativeRustcVm.WordAt d (loc m0 3112) (tv.getD 1 0).c0 ∧
+      NativeRustcVm.WordAt d (loc m0 3120) (tv.getD 1 0).c1 ∧
+      NativeRustcVm.WordAt d (loc m0 3128) (tv.getD 2 0).c0 ∧
+      NativeRustcVm.WordAt d (loc m0 3136) (tv.getD 2 0).c1 ∧
+      NativeRustcVm.WordAt d (loc m0 3144) pt.size.toUInt64 ∧
+      NativeRustcVm.EWsAt d (loc m0 3152) pt.toList ∧ pt.size ≤ 63 := by
   obtain ⟨hs, hv, hl, hw, he⟩ := h
   simp only at hs hv hl hw he
   have g0 := ew_get hv (i := 0) (by omega)
@@ -102,9 +98,9 @@ theorem bv_of_toNat {x : UInt64} {n : Nat} (h : x.toNat = n) : x.toBitVec = BitV
   rw [UInt64.toNat_toBitVec, h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- The point's length as `b18` reads it: below `64`, itself. -/
-abbrev lenS : Sym := .ite (.cmp .ult .W64 (.load 0 3128 8) (.lit 64)) (.load 0 3128 8) (.lit 0)
+abbrev lenS : Sym := .ite (.cmp .ult .W64 (.load 0 3144 8) (.lit 64)) (.load 0 3144 8) (.lit 0)
 
-theorem ite_len [Labels] {env : Env} {n : Nat} (hl : env.load 0 3128 8 = BitVec.ofNat 64 n)
+theorem ite_len [Labels] {env : Env} {n : Nat} (hl : env.load 0 3144 8 = BitVec.ofNat 64 n)
     (hn : n < 64) : lenS.eval env = BitVec.ofNat 64 n := by
   simp only [Sym.eval, SBool.eval, hl, ult_ofNat (a := n) (b := 64) (by omega) (by decide),
     decide_eq_true hn, ↓reduceIte]
@@ -118,26 +114,26 @@ theorem ite_min [Labels] {env : Env} {x : XReg} {L : Sym} {a n : Nat}
   · simp [h, Nat.min_eq_left (Nat.le_of_lt h)]
   · simp [h, Nat.min_eq_right (by omega : n ≤ a)]
 
-theorem ite_ptr [Labels] {env : Env} {n : Nat} (hl : env.load 0 3128 8 = BitVec.ofNat 64 n)
+theorem ite_ptr [Labels] {env : Env} {n : Nat} (hl : env.load 0 3144 8 = BitVec.ofNat 64 n)
     (hn : n < 64) :
-    (Sym.ite (.cmp .ult .W64 (.load 0 3128 8) (.lit 64)) (.bin .add .W64 (.reg .X21) (.lit 56))
-      (.lit 8)).eval env = env.regs .X21 + BitVec.ofNat 64 56 := by
+    (Sym.ite (.cmp .ult .W64 (.load 0 3144 8) (.lit 64)) (.bin .add .W64 (.reg .X25) (.lit 56))
+      (.lit 8)).eval env = env.regs .X25 + BitVec.ofNat 64 56 := by
   simp only [Sym.eval, SBool.eval, hl, ult_ofNat (a := n) (b := 64) (by omega) (by decide),
     decide_eq_true hn, ↓reduceIte, BinOp.apply, Sym.low_W64, Sym.ext_W64]
 
 end
 
 public section
-variable [Labels] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 omit [Labels] in
 /-- **A block's writes in the frame or the claims** are outputs' or the frame's below the
 slots. -/
 theorem writeOk_cl {m : MachineData} {S : SState}
-    (hall : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5392)) ||
+    (hall : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5408)) ||
       (w.r == 1 && decide (w.off + w.n ≤ 97288))) = true) :
-    ∀ w ∈ S.mem, WriteOk (Env.ofMachine m [(base m0 5488, 5488), (m0.regs.X5.toBitVec, 97288)])
-      5488 slots (outs m0) w := by
+    ∀ w ∈ S.mem, WriteOk (Env.ofMachine m [(base m0 5504, 5504), (m0.regs.X3.toBitVec, 97288)])
+      5504 slots (outs m0) w := by
   intro w hw
   have := List.all_eq_true.mp hall w hw
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
@@ -153,10 +149,10 @@ theorem writeOk_cl {m : MachineData} {S : SState}
 
 /-- **A byte a block wrote in the frame or the claims** is the frame's or the claims'. -/
 theorem written_fc (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {S : SState}
-    (hall : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5488)) ||
+    (hall : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 5504)) ||
       (w.r == 1 && decide (w.off + w.n ≤ 97288))) = true) {q : BitVec 64}
-    (hq : Written (Env.ofMachine m [(base m0 5488, 5488), (m0.regs.X5.toBitVec, 97288)]) S q) :
-    InRange (loc m0 0) 5488 q ∨ InRange m0.regs.X5.toBitVec claimsBytes q := by
+    (hq : Written (Env.ofMachine m [(base m0 5504, 5504), (m0.regs.X3.toBitVec, 97288)]) S q) :
+    InRange (loc m0 0) 5504 q ∨ InRange m0.regs.X3.toBitVec claimsBytes q := by
   have hS := pre_stack h
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hq
   have := List.all_eq_true.mp hall w hw
@@ -169,65 +165,64 @@ theorem written_fc (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {S : SS
     have hN := hS.2.1
     have := N_ge
     have hl := m0.regs.SP.toNat_lt
-    have hb0 := base_toNat (m0 := m0) (F := 5488) (by omega)
-    rw [show loc m0 0 = base m0 5488 from Bus.add_zero' _, Sym.inRange_iff (by omega)]
+    have hb0 := base_toNat (m0 := m0) (F := 5504) (by omega)
+    rw [show loc m0 0 = base m0 5504 from Bus.add_zero' _, Sym.inRange_iff (by omega)]
     omega
   · rw [hr] at hb
     simp only [Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     right
-    have hnw : m0.regs.X5.toBitVec.toNat + claimsBytes ≤ 2 ^ 64 := (pre_cl h).2.1
+    have hnw : m0.regs.X3.toBitVec.toNat + claimsBytes ≤ 2 ^ 64 := (pre_cl h).2.1
     rw [claimsBytes_eq] at hnw ⊢
     rw [Sym.inRange_iff (by omega)]
     omega
 
-/-- **At `b18`** (`k + 271`): the GKR walk done, its count root not zero. -/
-structure AtClaims (a : DecArea) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+/-- **At `b18`**: the GKR walk done, its count root not zero. -/
+structure AtClaims (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w pt tv : Array EW) (beta : EW) (s : TState) (m : MachineData) : Prop where
-  fr : Fr m0 5488 verifyBusBalanceStack slots keep (outs m0) m
+  fr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m
   run : (verifyBusBalance L).run s0 = tailRun L w beta pt tv s
-  mem' : ClaimsMem m0 L w pt tv beta m.dmem
-  x19 : m.regs.getXReg .X19 = m0.regs.X4
-  x20 : m.regs.getXReg .X20 = m0.regs.X1
-  x21 : (m.regs.getXReg .X21).toBitVec = loc m0 3080
+  mem' : ClaimsMem m0 L w pt tv m.dmem
+  x20 : m.regs.getXReg .X20 = m0.regs.X2
+  x19 : m.regs.getXReg .X19 = m0.regs.X1
+  x25 : (m.regs.getXReg .X25).toBitVec = loc m0 3096
+  x21 : m.regs.getXReg .X21 = beta.c0
   x22 : m.regs.getXReg .X22 = beta.c1
-  x23 : m.regs.getXReg .X23 = m0.regs.X3
-  x24 : m.regs.getXReg .X24 = m0.regs.X2
-  x25 : m.regs.getXReg .X25 = m0.regs.X0
+  x23 : m.regs.getXReg .X23 = m0.regs.X0
   x27 : (m.regs.getXReg .X27).toNat = L.logMemory
-  x28 : m.regs.getXReg .X28 = m0.regs.X5
-  x29 : (m.regs.getXReg .X29).toNat = L.logBytecode
+  x26 : m.regs.getXReg .X26 = m0.regs.X3
+  x28 : (m.regs.getXReg .X28).toNat = L.logBytecode
   ts : TStateAt m.dmem m0.regs.X0.toBitVec a s
 
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
-/-- **`read_scalar(out, t)`** from the frame, the output at `4176`. -/
+/-- **`read_scalar(out, t)`** from the frame, the output at `4192`. -/
 theorem rs_call (h : VerifyBusBalancePre a s0 L m0)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hfr : Fr m0 5488 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
-    (x0 : st.data.regs.X0.toBitVec = loc m0 4176) (x1 : st.data.regs.X1 = m0.regs.X0)
+    (x0 : st.data.regs.X0.toBitVec = loc m0 4192) (x1 : st.data.regs.X1 = m0.regs.X0)
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
-    (cont : ∀ m2, Fr m0 5488 verifyBusBalanceStack slots keep (outs m0) m2 →
-      OptEWAt m2.dmem (loc m0 4176) ((readScalar.run s).map (·.1)) →
+    (cont : ∀ m2, Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m2 →
+      OptEWAt m2.dmem (loc m0 4192) ((readScalar.run s).map (·.1)) →
       NextAt m2.dmem m0.regs.X0.toBitVec a (readScalar.run s) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       SameOutside st.data.dmem m2.dmem (fun q ↦
         InRange (stackBelow st.data readScalarStack) readScalarStack q ∨
-          InRange (loc m0 4176) 24 q ∨ InRange m0.regs.X0.toBitVec tstateBytes q) →
+          InRange (loc m0 4192) 24 q ∨ InRange m0.regs.X0.toBitVec tstateBytes q) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
   have c := ctx h
   have hat := Fr.at_ c hfr (outs_not_rc h)
-  refine Fr.callLocal (o := 4176) (n := 24)
-    (X := fun q ↦ InRange (loc m0 4176) 24 q ∨ InRange m0.regs.X0.toBitVec tstateBytes q)
+  refine Fr.callLocal (o := 4192) (n := 24)
+    (X := fun q ↦ InRange (loc m0 4192) 24 q ∨ InRange m0.regs.X0.toBitVec tstateBytes q)
     hfr hS.2.1 le_rs keep_callee (slots_lo (by omega)) (by omega) (outs_not_frame h)
     (fun q hq ↦ hq.elim .inr fun h' ↦ .inl (.inl h')) (hrs a s) hpc ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ by
@@ -245,26 +240,26 @@ theorem rs_call (h : VerifyBusBalancePre a s0 L m0)
     rw [x0, x1] at hq2
     exact cont m2 hfr2 hq2.1 hq2.2.1 hq2.2.2.2.2.2 hcs2 hs2
 
-/-- **`push_claim(claims, id, point[..j], value)`** from the frame, the point at `3136`. -/
+/-- **`push_claim(claims, id, point[..j], value)`** from the frame, the point at `3152`. -/
 theorem pc_call (h : VerifyBusBalancePre a s0 L m0)
     (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hfr : Fr m0 5488 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel ∧ retOf st.data = next)
-    {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem m0.regs.X5.toBitVec cs)
+    {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem m0.regs.X3.toBitVec cs)
     (hcs : cs.size < claimCap) {pt : Array EW}
-    (hpt : NativeRustcVm.EWsAt st.data.dmem (loc m0 3136) pt.toList) (hpsz : pt.size ≤ 63)
+    (hpt : NativeRustcVm.EWsAt st.data.dmem (loc m0 3152) pt.toList) (hpsz : pt.size ≤ 63)
     {j id : Nat} {v : EW} (hj : j ≤ 30)
-    (x0 : st.data.regs.X0 = m0.regs.X5) (x1 : st.data.regs.X1.toNat = id)
-    (x2 : st.data.regs.X2 = UInt64.ofBitVec (loc m0 3136))
+    (x0 : st.data.regs.X0 = m0.regs.X3) (x1 : st.data.regs.X1.toNat = id)
+    (x2 : st.data.regs.X2 = UInt64.ofBitVec (loc m0 3152))
     (x3 : st.data.regs.X3 = (min j pt.size).toUInt64)
     (x4 : st.data.regs.X4 = v.c0) (x5 : st.data.regs.X5 = v.c1)
-    (cont : ∀ m2, Fr m0 5488 verifyBusBalanceStack slots keep (outs m0) m2 → m2.regs.X0 = 1 →
-      ClaimsWAt m2.dmem m0.regs.X5.toBitVec (cs.push ⟨id, pt.extract 0 j, v⟩) →
+    (cont : ∀ m2, Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m2 → m2.regs.X0 = 1 →
+      ClaimsWAt m2.dmem m0.regs.X3.toBitVec (cs.push ⟨id, pt.extract 0 j, v⟩) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       SameOutside st.data.dmem m2.dmem (fun q ↦
-        InRange m0.regs.X5.toBitVec claimsBytes q ∨
+        InRange m0.regs.X3.toBitVec claimsBytes q ∨
           InRange (stackBelow st.data pushClaimStack) pushClaimStack q) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
@@ -289,7 +284,7 @@ theorem pc_call (h : VerifyBusBalancePre a s0 L m0)
       rw [x2, x3, n3, UInt64.toBitVec_ofBitVec]
       exact loc_inOk h hfr le_pc (by omega)
     · rw [x2, x3, n3, UInt64.toBitVec_ofBitVec]
-      exact (c.apart_of_stack (o := 3136) (k := 16 * min j pt.size) (by omega)
+      exact (c.apart_of_stack (o := 3152) (k := 16 * min j pt.size) (by omega)
         hcl'.2.2.2.2.1).symm
   · obtain ⟨h1, h2, h3⟩ := hq2
     have hc : cs.size < claimCap ∧ st.data.regs.X3.toNat ≤ pointCap := ⟨hcs, by

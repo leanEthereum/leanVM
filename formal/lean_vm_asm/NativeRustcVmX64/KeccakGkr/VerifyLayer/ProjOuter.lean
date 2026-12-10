@@ -14,19 +14,19 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- **At `NativeRustcVmX64.Vm.VerifyLayer.label_3`**: the masked sum at bit `j` in RDI, RSI. -/
-structure MQ [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure MQ [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   core : PCore m0 a c p s1 j d
   acc : ewArg (reg d .rdi) (reg d .rsi) = maskedOf c.mu j
 
 /-- **An odd count's last weight** to add, at `NativeRustcVmX64.Vm.VerifyLayer.label_15`. -/
-structure MT [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure MT [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   core : PCore m0 a c p s1 j d
   rcx : reg d .rcx = BitVec.ofNat 64 (c.mu.size / 2 * 2)
@@ -71,7 +71,7 @@ theorem masked_xs {mu : Array EW} {j : Nat} (h : mu.size ≤ 16) :
 theorem xor_zero (x : BitVec 64) : BinOp.apply .xor .W64 x (BitVec.ofNat 64 0) = x := by
   simp [BinOp.apply]
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
   {p : Array EW} {s1 : TState} {j : Nat}
 
 theorem muSize (hpre : VerifyLayerPre a s c m0) {d : MachineData} (hc : PCore m0 a c p s1 j d) :
@@ -168,8 +168,8 @@ theorem lastW (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machine
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.body.rsp, trivial⟩ trivial
       ⟨by show (reg d .rcx).toNat < 16
           rw [h.rcx, BitVec.toNat_ofNat]; omega, trivial⟩
-      ⟨by show reg d .r15 = projectAddr + BitVec.ofInt 64 0
-          rw [hc.r15]; simp, trivial⟩
+      ⟨by show reg d .rbx = projectAddr + BitVec.ofInt 64 0
+          rw [hc.rbx]; simp, trivial⟩
   have e3 : ∀ r, (envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0).regs r = reg d r := fun _ ↦ rfl
   have hw : BinOp.apply .and .W64 (reg d .rdx) ((envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0).load 1
       (0 + (BinOp.apply .mul .W64 (reg d .rcx) (BitVec.ofNat 64 8)).toNat) 8) =

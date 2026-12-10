@@ -17,7 +17,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 theorem inf (hp : Placed code k) {bl : List Directive} {j : Nat} (hb : bl.IsInfixAt code j)

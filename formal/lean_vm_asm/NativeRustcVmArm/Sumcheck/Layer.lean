@@ -28,7 +28,7 @@ theorem loop_spec (hp : Placed code k)
     (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
+    {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
     (hpre : LPre a s pt n m0) {i : Nat}
     {m : MachineData} (hi : Inv a s pt n m0 i m) :
     Eventually (step1 Host.exe) (Goal a s pt n m0 k) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.b2Offset)⟩ := by
@@ -55,7 +55,7 @@ theorem sumcheckLayer_spec (hp : Placed code k)
     (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (a : DecArea) (s : TState) (pt : Array EW) :
+    (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) :
     Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel) (SumcheckLayerPre a s pt) (SumcheckLayerPost a s pt) := by
   intro m0 hpre0
   have hpre : LPre a s pt m0.regs.X7.toNat m0 := ⟨hpre0, rfl⟩

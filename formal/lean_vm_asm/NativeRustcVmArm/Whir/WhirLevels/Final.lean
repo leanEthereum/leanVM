@@ -31,7 +31,7 @@ theorem lanes_fit {μ k : Nat} (h16 : 16 ≤ μ) (h30 : μ ≤ 30) (hk : k + 1 =
   omega
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **The tail call of `final_level`** at the last level `k`. -/
@@ -41,6 +41,7 @@ theorem final_tail (hp : Placed code k0)
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {rs : Array FoldRoundW} {st : MachineState} (hf : WFr m0 st.data)
     (hpc : st.pc = Host.addrOf (k0 + NativeRustcVmArm.Vm.WhirLevels.b4Offset)) (hts : TStateAt st.data.dmem (tA m0) a s)
+    (hopen : OpenOk a s)
     (hwa : WhirAt st.data.dmem (pA m0) w rs) (hk : k + 1 = levels.length)
     (ha : w.alphas.size = alphasAt (k + 1))
     (hrun : runAll s0 levels b claim m0 =
@@ -79,7 +80,7 @@ theorem final_tail (hp : Placed code k0)
       fun _ h ↦ absurd h List.not_mem_nil, by rw [hd]; exact hf.same, hsv.2.2⟩
   simp only [PcOk] at hpc1
   have hpre : FinalLevelPre a s (lvl (logN m0) rate k) ba b w rs st1.data := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, hopen, ?_, ?_, ?_, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [ht]; exact c.whirT hf0 (by omega) rfl hle
     · rw [ht, hd]; exact hts
     · rw [hpp, hd]; exact hwa

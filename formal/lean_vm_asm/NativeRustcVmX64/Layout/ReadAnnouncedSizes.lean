@@ -27,7 +27,7 @@ open NativeVm.Math.Layout (readAnnouncedSizes_run)
 public section
 
 section
-variable [Labels] {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+variable [Labels] {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 /-- What `read_scalars` changes misses the frame from offset `136` and the return address. -/
 theorem rs_out (h : ReadAnnouncedSizesPre bc a s m0) {d : MachineData} (hb : Bod m0 0 d) {j : Nat}
@@ -51,7 +51,7 @@ variable [Host] {k : Nat}
 theorem readAnnouncedSizes_spec (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
     (hbl : ∀ bc, Spec (Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
-    (bc : Array UInt64) (a : DecArea) (s : TState) :
+    (bc : Nat) (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
       (ReadAnnouncedSizesPost bc a s) := by
   intro m0 h

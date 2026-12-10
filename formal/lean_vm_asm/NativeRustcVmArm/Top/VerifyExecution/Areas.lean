@@ -5,8 +5,8 @@ public import NativeRustcVmArm.Top.VerifyExecution.Keep
 /-!
 # `verify_execution`: `keccak_phase`'s areas
 
-The regions `keccak_phase` writes (the `TState`, the scratch, the column claims, the Keccak output)
-and reads (the decoded area, the tables' evaluations, the round constants, `RMFE_PROJECT`,
+The regions `keccak_phase` writes (the `TState`, the two scratch areas, the column claims, the
+Keccak output) and reads (the proof area, the tables' evaluations, the round constants, `RMFE_PROJECT`,
 `KECCAK_RHO`) are data memory, the written ones and the stack pairwise apart and apart from the
 read ones (`At.keccakAreas`).
 -/
@@ -21,7 +21,7 @@ open NativeVm.Model (TState)
 
 public section
 
-variable [Labels] {a : DecArea} {m0 st : MachineData}
+variable [Labels] {a : Region} {m0 st : MachineData}
 
 theorem projectAddr_eq : projectAddr = rodataAddr .rmfeProject := rfl
 theorem rhoAddr_eq : rhoAddr = rodataAddr .keccakRho := rfl
@@ -67,105 +67,120 @@ theorem itemOk {m : MachineData} {N : Nat} (h : RodataAt m N) :
   rw [keccakRho_length] at n3 m3
   exact ⟨⟨m1, n1⟩, ⟨m2, n2⟩, ⟨m3, n3⟩⟩
 
-/-- A working-area range apart from the decoded area. -/
-theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < 495552) (hn : o + n ≤ 495552) :
-    Ap (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n a.words (8 * a.len) := by
+/-- A working-area range apart from the proof area. -/
+theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) :
+    Ap (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n a.addr a.size := by
   have := g.aw
   show _ ∨ _
   rw [g.wAddr ho]
   omega
 
-/-- **`keccak_phase`'s areas.** -/
+private abbrev keccakWritten (m : MachineData) : List Region :=
+  let w := m.regs.X4.toBitVec
+  [⟨m.regs.X0.toBitVec, 688⟩, ⟨off w 311072, 205824⟩, ⟨off w 779040, 22528⟩,
+    ⟨off w 125096, 97288⟩, ⟨off w 222384, 1608⟩]
+
+private abbrev keccakRead (a : Region) (m : MachineData) : List Region :=
+  [a, ⟨off m.regs.X4.toBitVec 113288, 11808⟩, rcRegion, projectRegion, rhoRegion]
+
+private theorem keccakMapped (h : At m0 st) (g : Geo a m0) {s : TState}
+    (hts : TStateAt st.dmem m0.regs.X0.toBitVec a s) {N : Nat} (hN : N ≤ 18304) :
+    ∀ r ∈ keccakWritten m0 ++ keccakRead a m0, Region.Ok st.dmem r := by
+  obtain ⟨o1, o2, o3⟩ := itemOk (h.rodataAt g hN)
+  intro r hr
+  simp only [keccakWritten, keccakRead, List.mem_append, List.mem_cons,
+    List.mem_nil_iff, or_false] at hr
+  rcases hr with (rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl)
+  · exact hts.footprint.1
+  · exact h.readable g (o := 311072) (n := 205824) (by omega) (by omega)
+  · exact h.readable g (o := 779040) (n := 22528) (by omega) (by omega)
+  · exact h.readable g (o := 125096) (n := 97288) (by omega) (by omega)
+  · exact h.readable g (o := 222384) (n := 1608) (by omega) (by omega)
+  · exact hts.footprint.2.1
+  · exact h.readable g (o := 113288) (n := 11808) (by omega) (by omega)
+  · exact o1
+  · exact o2
+  · exact o3
+
+private theorem keccakWriteApart (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) :
+    NativeRustcVm.Disjoint (stackRegion st N :: keccakWritten m0) := by
+  let w := m0.regs.X4.toBitVec
+  let t := m0.regs.X0.toBitVec
+  have wSt : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+      Ap (stackBelow st N) N (off w o) n := fun ho hn ↦ (h.offStack g ho hn hN).symm
+  have tW : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+      Ap t 688 (off w o) n := fun ho hn ↦ (g.apartWT ho hn).symm
+  apply NativeRustcVm.disjoint_cons_iff.mpr
+  refine ⟨?_, disjoint_five (tW (o := 311072) (n := 205824) (by omega) (by omega))
+    (tW (o := 779040) (n := 22528) (by omega) (by omega))
+    (tW (o := 125096) (n := 97288) (by omega) (by omega))
+    (tW (o := 222384) (n := 1608) (by omega) (by omega))
+    (g.apartW (o := 311072) (n := 205824) (o' := 779040) (n' := 22528) (by omega) (by omega) (by omega))
+    (g.apartW (o := 311072) (n := 205824) (o' := 125096) (n' := 97288) (by omega) (by omega) (by omega))
+    (g.apartW (o := 311072) (n := 205824) (o' := 222384) (n' := 1608) (by omega) (by omega) (by omega))
+    (g.apartW (o := 779040) (n := 22528) (o' := 125096) (n' := 97288) (by omega) (by omega) (by omega))
+    (g.apartW (o := 779040) (n := 22528) (o' := 222384) (n' := 1608) (by omega) (by omega) (by omega))
+    (g.apartW (o := 125096) (n := 97288) (o' := 222384) (n' := 1608) (by omega) (by omega) (by omega))⟩
+  intro r hr
+  simp only [keccakWritten, List.mem_cons, List.mem_nil_iff, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl
+  · exact (h.tstateOk g hN).1.symm
+  · exact wSt (o := 311072) (n := 205824) (by omega) (by omega)
+  · exact wSt (o := 779040) (n := 22528) (by omega) (by omega)
+  · exact wSt (o := 125096) (n := 97288) (by omega) (by omega)
+  · exact wSt (o := 222384) (n := 1608) (by omega) (by omega)
+
+private theorem apartKeccakReads {x : BitVec 64} {n : Nat}
+    (ha : Ap x n a.addr a.size) (he : Ap x n (off m0.regs.X4.toBitVec 113288) 11808)
+    (hc : Ap x n rcAddr 192) (hp : Ap x n projectAddr 128) (hr : Ap x n rhoAddr 100) :
+    ∀ r ∈ keccakRead a m0, Ap x n r.addr r.size := by
+  intro r hm
+  simp only [keccakRead, List.mem_cons, List.mem_nil_iff, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl
+  · exact ha
+  · exact he
+  · exact hc
+  · exact hp
+  · exact hr
+
+private theorem keccakWorkReadApart (g : Geo a m0) {o n : Nat}
+    (ho : o < 801568) (hn : o + n ≤ 801568) (he : o + n ≤ 113288 ∨ 125096 ≤ o) :
+    ∀ r ∈ keccakRead a m0, Ap (off m0.regs.X4.toBitVec o) n r.addr r.size := by
+  obtain ⟨hrc, hproject, hrho⟩ := itemApart (g.rodataApart ho hn)
+  exact apartKeccakReads (g.apartWA ho hn) (g.apartW ho (by omega) he) hrc hproject hrho
+
+private theorem keccakReadApart (h : At m0 st) (g : Geo a m0) {s : TState}
+    (hts : TStateAt st.dmem m0.regs.X0.toBitVec a s) {N : Nat} (hN : N ≤ 18304) :
+    ∀ x ∈ stackRegion st N :: keccakWritten m0, ∀ r ∈ keccakRead a m0,
+      Ap x.addr x.size r.addr r.size := by
+  intro x hx
+  simp only [keccakWritten, List.mem_cons, List.mem_nil_iff, or_false, stackRegion] at hx
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
+  · obtain ⟨s1, s2, s3⟩ := itemStack (h.rodataAt g hN)
+    exact apartKeccakReads (h.tstateOk g hN).2.1.symm
+      (h.offStack g (o := 113288) (n := 11808) (by omega) (by omega) hN).symm
+      s1.symm s2.symm s3.symm
+  · obtain ⟨t1, t2, t3⟩ := itemApart g.rt
+    exact apartKeccakReads hts.footprint.2.2
+      (g.apartWT (o := 113288) (n := 11808) (by omega) (by omega)).symm t1 t2 t3
+  · exact keccakWorkReadApart g (o := 311072) (n := 205824) (by omega) (by omega) (by omega)
+  · exact keccakWorkReadApart g (o := 779040) (n := 22528) (by omega) (by omega) (by omega)
+  · exact keccakWorkReadApart g (o := 125096) (n := 97288) (by omega) (by omega) (by omega)
+  · exact keccakWorkReadApart g (o := 222384) (n := 1608) (by omega) (by omega) (by omega)
+
+/-- The two scratch areas, claims and Keccak output are distinct outputs, separated from
+the proof, evaluations and constants. -/
 theorem At.keccakAreas (h : At m0 st) (g : Geo a m0) {s : TState}
-    (hts : TStateAt st.dmem m0.regs.X0.toBitVec a s) {N : Nat} (hN : N ≤ 18288) :
+    (hts : TStateAt st.dmem m0.regs.X0.toBitVec a s) {N : Nat} (hN : N ≤ 18304) :
     NativeRustcVmArm.Areas st N
       [⟨m0.regs.X0.toBitVec, tstateBytes⟩,
-        ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 289728, NativeRustcVm.KeccakGkr.scratchBytes⟩,
-        ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 123992, NativeRustcVm.Layout.claimsBytes⟩,
-        ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 221280, NativeRustcVm.KeccakGkr.outBytes⟩]
-      [a.region,
-        ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 112184, NativeRustcVm.Tables.tableEvalsBytes⟩,
-        NativeRustcVmArm.rcRegion, NativeRustcVmArm.projectRegion,
-        NativeRustcVmArm.rhoRegion] := by
-  have hR := h.rodataAt g hN
-  have hT := h.tstateOk g hN
-  obtain ⟨o1, o2, o3⟩ := itemOk hR
-  obtain ⟨s1, s2, s3⟩ := itemStack hR
-  obtain ⟨t1, t2, t3⟩ := itemApart g.rt
-  show NativeRustcVmArm.Areas st N
-    [⟨m0.regs.X0.toBitVec, 760⟩, ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 289728, 205824⟩,
-      ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 123992, 97288⟩,
-      ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 221280, 1608⟩]
-    [⟨a.words, 8 * a.len⟩, ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 112184, 11808⟩,
-      ⟨rcAddr, 192⟩, ⟨projectAddr, 128⟩, ⟨rhoAddr, 100⟩]
-  have wOk : ∀ {o n : Nat}, o < 495552 → o + n ≤ 495552 →
-      Region.Ok st.dmem ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 o, n⟩ := fun ho hn ↦
-    h.readable g ho hn
-  have wSt : ∀ {o n : Nat}, o < 495552 → o + n ≤ 495552 →
-      Ap (stackBelow st N) N (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := fun ho hn ↦
-    (h.offStack g ho hn hN).symm
-  have wIt : ∀ {o n : Nat}, o < 495552 → o + n ≤ 495552 →
-      Ap (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n rcAddr 192 ∧
-        Ap (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n projectAddr 128 ∧
-        Ap (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n rhoAddr 100 := fun ho hn ↦
-    itemApart (g.rodataApart ho hn)
-  refine ⟨fun r hr ↦ ?_, ?_, fun w hw r hr ↦ ?_⟩
-  · simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hr
-    rcases hr with (rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl)
-    · exact hts.footprint.1
-    · exact wOk (o := 289728) (n := 205824) (by omega) (by omega)
-    · exact wOk (o := 123992) (n := 97288) (by omega) (by omega)
-    · exact wOk (o := 221280) (n := 1608) (by omega) (by omega)
-    · exact hts.footprint.2.1
-    · exact wOk (o := 112184) (n := 11808) (by omega) (by omega)
-    · exact o1
-    · exact o2
-    · exact o3
-  · simp only [NativeRustcVm.disjoint_cons_iff, List.mem_cons, List.mem_nil_iff, or_false,
-      forall_eq_or_imp, forall_eq, NativeRustcVm.disjoint_nil, and_true,
-      NativeRustcVmArm.stackRegion]
-    refine ⟨⟨hT.1.symm, wSt (o := 289728) (n := 205824) (by omega) (by omega),
-      wSt (o := 123992) (n := 97288) (by omega) (by omega),
-      wSt (o := 221280) (n := 1608) (by omega) (by omega)⟩,
-      ⟨(g.apartWT (o := 289728) (n := 205824) (by omega)
-        (by omega)).symm, (g.apartWT (o := 123992) (n := 97288) (by omega) (by omega)).symm,
-      (g.apartWT (o := 221280) (n := 1608) (by omega) (by omega)).symm⟩,
-      ⟨g.apartW (o := 289728) (n := 205824) (o' := 123992) (n' := 97288) (by omega) (by omega)
-        (by omega), g.apartW (o := 289728) (n := 205824) (o' := 221280) (n' := 1608) (by omega)
-        (by omega) (by omega)⟩, ?_⟩
-    exact ⟨g.apartW (o := 123992) (n := 97288) (o' := 221280) (n' := 1608) (by omega)
-      (by omega) (by omega), fun _ h ↦ h.elim⟩
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false, NativeRustcVmArm.stackRegion]
-      at hw hr
-    rcases hw with rfl | rfl | rfl | rfl | rfl <;> rcases hr with rfl | rfl | rfl | rfl | rfl
-    · exact hT.2.1.symm
-    · exact wSt (o := 112184) (n := 11808) (by omega) (by omega)
-    · exact s1.symm
-    · exact s2.symm
-    · exact s3.symm
-    · exact hts.footprint.2.2
-    · exact (g.apartWT (o := 112184) (n := 11808) (by omega) (by omega)).symm
-    · exact t1
-    · exact t2
-    · exact t3
-    · exact g.apartWA (o := 289728) (n := 205824) (by omega) (by omega)
-    · exact g.apartW (o := 289728) (n := 205824) (o' := 112184) (n' := 11808) (by omega) (by omega)
-        (by omega)
-    · exact (wIt (o := 289728) (n := 205824) (by omega) (by omega)).1
-    · exact (wIt (o := 289728) (n := 205824) (by omega) (by omega)).2.1
-    · exact (wIt (o := 289728) (n := 205824) (by omega) (by omega)).2.2
-    · exact g.apartWA (o := 123992) (n := 97288) (by omega) (by omega)
-    · exact g.apartW (o := 123992) (n := 97288) (o' := 112184) (n' := 11808) (by omega) (by omega)
-        (by omega)
-    · exact (wIt (o := 123992) (n := 97288) (by omega) (by omega)).1
-    · exact (wIt (o := 123992) (n := 97288) (by omega) (by omega)).2.1
-    · exact (wIt (o := 123992) (n := 97288) (by omega) (by omega)).2.2
-    · exact g.apartWA (o := 221280) (n := 1608) (by omega) (by omega)
-    · exact g.apartW (o := 221280) (n := 1608) (o' := 112184) (n' := 11808) (by omega) (by omega)
-        (by omega)
-    · exact (wIt (o := 221280) (n := 1608) (by omega) (by omega)).1
-    · exact (wIt (o := 221280) (n := 1608) (by omega) (by omega)).2.1
-    · exact (wIt (o := 221280) (n := 1608) (by omega) (by omega)).2.2
+        ⟨off m0.regs.X4.toBitVec 311072, NativeRustcVm.KeccakGkr.scratchBytes⟩,
+        ⟨off m0.regs.X4.toBitVec 779040, NativeRustcVm.Field.scaledBytes⟩,
+        ⟨off m0.regs.X4.toBitVec 125096, NativeRustcVm.Layout.claimsBytes⟩,
+        ⟨off m0.regs.X4.toBitVec 222384, NativeRustcVm.KeccakGkr.outBytes⟩]
+      [a, ⟨off m0.regs.X4.toBitVec 113288, NativeRustcVm.Tables.tableEvalsBytes⟩,
+        rcRegion, projectRegion, rhoRegion] :=
+  ⟨keccakMapped h g hts hN, keccakWriteApart h g hN, keccakReadApart h g hts hN⟩
 
 end
 

@@ -69,7 +69,7 @@ end
 
 public section
 
-theorem stack_eq : verifyStackedOpeningStack = 11936 := by decide
+theorem stack_eq : verifyStackedOpeningStack = 12464 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 512 := by decide
 
@@ -82,18 +82,19 @@ theorem inR {a q : BitVec 64} {n : Nat} (h : NativeRustcVm.NoWrap a n) :
   inRange_iff' h
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
 /-- The precondition's parts. -/
-structure Parts (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure Parts (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point slices : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m0 : MachineData) : Prop where
   wt : WhirT m0 (tA m0) a verifyStackedOpeningStack
   args : ArgsOk m0 3
   ts : TStateAt m0.dmem (tA m0) a s
-  roots : s.roots.size ≤ 2
+  roots : s.roots.size ≤ 1
+  openOk : OpenOk a s
   lay : NativeRustcVm.Layout.LayoutWAt m0.dmem (reg m0 .rsi) layout
   ring : NativeRustcVm.Ring.RingWAt m0.dmem (reg m0 .rcx) target coefficients
   kec : NativeRustcVm.KeccakGkr.KeccakOutAt m0.dmem (reg m0 .r8) point slices
@@ -111,13 +112,13 @@ structure Parts (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
     NativeRustcVm.Apart r.addr r.size (scA m0) scalesBytes
   pw : (vsoInputs m0).Pairwise fun r r' ↦ NativeRustcVm.Apart r.addr r.size r'.addr r'.size
   got : GotAt m0 verifyStackedOpeningStack
-    ([(tA m0, tstateBytes), (a.words, 8 * a.len), (scA m0, scalesBytes), (pA m0, whirBytes)] ++
+    ([(tA m0, tstateBytes), (a.addr, a.size), (scA m0, scalesBytes), (pA m0, whirBytes)] ++
       (vsoInputs m0).map (fun r => (r.addr, r.size)) ++ rodataAreas) ["memcpy", "memset"]
 
 theorem parts (h : VerifyStackedOpeningPre a s layout target coefficients point slices cs z value
     m0) : Parts a s layout target coefficients point slices cs z value m0 := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hg⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hg⟩
+  obtain ⟨h1, h2, h3, h4, h0, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hg⟩ := h
+  exact ⟨h1, h2, h3, h4, h0, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hg⟩
 
 omit [Labels] in
 theorem mem_lay : (⟨reg m0 .rsi, NativeRustcVm.Layout.layoutBytes⟩ : NativeRustcVm.Region) ∈
@@ -139,13 +140,13 @@ variable (h : Parts a s layout target coefficients point slices cs z value m0)
 include h
 
 /-- The stack, the stack arguments, as numbers. -/
-theorem Parts.rsp : 11936 ≤ R0 m0 ∧ R0 m0 + 32 ≤ 2 ^ 64 := by
+theorem Parts.rsp : 12464 ≤ R0 m0 ∧ R0 m0 + 32 ≤ 2 ^ 64 := by
   have h1 := h.wt.1.1
   have h2 := h.args.2
   rw [stack_eq] at h1
   exact ⟨h1, by omega⟩
 
-theorem Parts.sb : (stackBelow m0 verifyStackedOpeningStack).toNat = R0 m0 - 11936 := by
+theorem Parts.sb : (stackBelow m0 verifyStackedOpeningStack).toNat = R0 m0 - 12464 := by
   rw [stackBelow_toNat (by rw [stack_eq]; exact h.rsp.1), stack_eq]
 
 theorem Parts.fbn : (fb m0).toNat = R0 m0 - 512 :=
@@ -154,7 +155,7 @@ theorem Parts.fbn : (fb m0).toNat = R0 m0 - 512 :=
 /-- A byte of the stack, as a number. -/
 theorem Parts.inStack {q : BitVec 64} :
     NativeRustcVm.InRange (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack q ↔
-      R0 m0 - 11936 ≤ q.toNat ∧ q.toNat < R0 m0 := by
+      R0 m0 - 12464 ≤ q.toNat ∧ q.toNat < R0 m0 := by
   have hs := h.sb
   have hr := h.rsp
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [hs, stack_eq]; omega), hs, stack_eq]
@@ -171,7 +172,7 @@ theorem Parts.inFrame {q : BitVec 64} {n : Nat} (hn : n ≤ 520) :
 address. -/
 theorem Parts.off_nat {x : BitVec 64} {n : Nat}
     (hx : NativeRustcVm.Apart x n (stackBelow m0 verifyStackedOpeningStack) (verifyStackedOpeningStack + 8)) :
-    x.toNat + n ≤ R0 m0 - 11936 ∨ R0 m0 + 8 ≤ x.toNat := by
+    x.toNat + n ≤ R0 m0 - 12464 ∨ R0 m0 + 8 ≤ x.toNat := by
   have := h.sb
   unfold NativeRustcVm.Apart at hx
   rw [this, stack_eq] at hx
@@ -180,11 +181,11 @@ theorem Parts.off_nat {x : BitVec 64} {n : Nat}
 
 /-- The `TState` as numbers: below the stack or above the stack arguments. -/
 theorem Parts.t_nat : (tA m0).toNat + tstateBytes ≤ 2 ^ 64 ∧
-    ((tA m0).toNat + tstateBytes ≤ R0 m0 - 11936 ∨ R0 m0 + 32 ≤ (tA m0).toNat) := by
+    ((tA m0).toNat + tstateBytes ≤ R0 m0 - 12464 ∨ R0 m0 + 32 ≤ (tA m0).toNat) := by
   have h1 := h.off_nat h.wt.2.2.2.1.1
   have h2 := h.argt
   have h3 := h.ts.footprint.1.2
-  have ht : tstateBytes = 760 := rfl
+  have ht : tstateBytes = 688 := rfl
   unfold NativeRustcVm.Apart at h2
   unfold NativeRustcVm.NoWrap at h3
   have : (rspOf m0 + 8#64).toNat = R0 m0 + 8 := by
@@ -193,14 +194,14 @@ theorem Parts.t_nat : (tA m0).toNat + tstateBytes ≤ 2 ^ 64 ∧
   refine ⟨h3, by omega⟩
 
 /-- The decoded area as numbers: below the stack or above the return address. -/
-theorem Parts.a_nat : a.words.toNat + 8 * a.len ≤ 2 ^ 64 ∧
-    (a.words.toNat + 8 * a.len ≤ R0 m0 - 11936 ∨ R0 m0 + 8 ≤ a.words.toNat) :=
+theorem Parts.a_nat : a.addr.toNat + a.size ≤ 2 ^ 64 ∧
+    (a.addr.toNat + a.size ≤ R0 m0 - 12464 ∨ R0 m0 + 8 ≤ a.addr.toNat) :=
   ⟨h.ts.footprint.2.1.2, h.off_nat h.wt.2.2.2.1.2.1⟩
 
 /-- An output as numbers: below the stack or above the stack arguments. -/
 theorem Parts.out_nat {x : BitVec 64} {n : Nat} (hn : 0 < n) (ho : WhirOut m0 (tA m0) a x n verifyStackedOpeningStack)
     (ha : NativeRustcVm.Apart (rspOf m0 + 8#64) 24 x n) :
-    x.toNat + n ≤ 2 ^ 64 ∧ (x.toNat + n ≤ R0 m0 - 11936 ∨ R0 m0 + 32 ≤ x.toNat) := by
+    x.toNat + n ≤ 2 ^ 64 ∧ (x.toNat + n ≤ R0 m0 - 12464 ∨ R0 m0 + 32 ≤ x.toNat) := by
   have h1 := h.off_nat ho.1.2.2.2.2.1
   have h3 := ho.1.2.1
   unfold NativeRustcVm.Apart at ha
@@ -210,17 +211,17 @@ theorem Parts.out_nat {x : BitVec 64} {n : Nat} (hn : 0 < n) (ho : WhirOut m0 (t
   exact ⟨h3, by omega⟩
 
 theorem Parts.p_nat : (pA m0).toNat + whirBytes ≤ 2 ^ 64 ∧
-    ((pA m0).toNat + whirBytes ≤ R0 m0 - 11936 ∨ R0 m0 + 32 ≤ (pA m0).toNat) :=
+    ((pA m0).toNat + whirBytes ≤ R0 m0 - 12464 ∨ R0 m0 + 32 ≤ (pA m0).toNat) :=
   h.out_nat (by decide) h.po h.argp
 
 theorem Parts.sc_nat : (scA m0).toNat + scalesBytes ≤ 2 ^ 64 ∧
-    ((scA m0).toNat + scalesBytes ≤ R0 m0 - 11936 ∨ R0 m0 + 32 ≤ (scA m0).toNat) :=
+    ((scA m0).toNat + scalesBytes ≤ R0 m0 - 12464 ∨ R0 m0 + 32 ≤ (scA m0).toNat) :=
   h.out_nat (by decide) h.so h.argsc
 
 /-- An input as numbers: below the stack or above the return address. -/
 theorem Parts.in_nat {r : NativeRustcVm.Region} (hr : r ∈ vsoInputs m0) :
     r.addr.toNat + r.size ≤ 2 ^ 64 ∧
-      (r.addr.toNat + r.size ≤ R0 m0 - 11936 ∨ R0 m0 + 8 ≤ r.addr.toNat) :=
+      (r.addr.toNat + r.size ≤ R0 m0 - 12464 ∨ R0 m0 + 8 ≤ r.addr.toNat) :=
   ⟨(h.ins r hr).1.1.2, h.off_nat (h.ins r hr).1.2⟩
 
 /-- **The frame's bytes** are none of the outputs'. -/
@@ -239,7 +240,7 @@ theorem Parts.frame_not_outs {q : BitVec 64} (hq : NativeRustcVm.InRange (fb m0)
 
 /-- The frame's bytes are none of the `TState`'s or its decoded area's. -/
 theorem Parts.frame_not_t {q : BitVec 64} (hq : NativeRustcVm.InRange (fb m0) 520 q) :
-    ¬ NativeRustcVm.InRange (tA m0) tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+    ¬ NativeRustcVm.InRange (tA m0) tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q := by
   have hf := h.fbn
   have hr := h.rsp
   rw [inR (by unfold NativeRustcVm.NoWrap; omega), hf] at hq

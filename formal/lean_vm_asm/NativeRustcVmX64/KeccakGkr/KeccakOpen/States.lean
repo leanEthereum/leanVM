@@ -6,18 +6,19 @@ public import NativeRustcVmX64.Transcript.Frame
 # `keccak_open`'s symbolic states and block checks (x86-64)
 
 The frame: RBP to RBX pushed at offsets `2200` to `2160` of the 2208 bytes below the entry's RSP
-(`slots`), RSP at offset `8` in the body; the call's argument word at `8`, the frame's saved words
-from `16` (a looped round's row, the addresses of rows), the result's address at `64`, the
+(`slots`), RSP at offset `24` in the body (2136-byte frame below the pushes; the 16 bytes below it
+hold the pushed stack arguments of `sumcheck` and `slot_weights`, and the body's calls push their
+return address at `16`); the saved addresses of rows from `32`, the result's address at `64`, the
 sumcheck's value at `72` (high) and `80` (low), the sumcheck's `Option<EW>` at `88`, the row
 buffers at `112` and `1136`.
 
 The blocks around the fold run from `pS ks`: region 0 the frame (and the return address), 1 the
-slot point (96 bytes), 2 the rows, 3 the six stack argument words (reached as the frame's offsets
+slot point (96 bytes), 2 the rows, 3 the seven stack argument words (reached as the frame's offsets
 `2216` on, aliases), the known registers `ks` (stable values over the regions and variables `0`
-to `3`). A block's result is checked by `blkOk`: its writes in the frame below `64`, the known
+to `4`). A block's result is checked by `blkOk`: its writes in the frame below `64`, the known
 registers `ks'` after it (`regsOk`, reading the known loads `klOf t ws` as their values: the rows'
 and slot point's addresses, round `t`'s challenge, the saved words `ws`), the saved words `ws'`
-after it (`wordsOk`). An inner loop's loads run from `loS`, its stores from `stS`/`st5S`.
+after it (`wordsOk`). An inner loop's loads run from `loS`, its stores from `stS`.
 -/
 
 namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
@@ -39,10 +40,10 @@ def V1 : Sym := .var 1
 /-- A looped round's row `i` (variable `2`) and its address `rows + 1024 i` (variable `3`). -/
 def P3 : Sym := .bin .add .W64 P (.var 3)
 
-/-- The six stack argument words as region `r`. -/
+/-- The seven stack argument words as region `r`. -/
 def argAliases (r : Nat) : List (Sym × Nat × Int) :=
   [(.ptr 0 2216, r, 0), (.ptr 0 2224, r, 8), (.ptr 0 2232, r, 16), (.ptr 0 2240, r, 24),
-    (.ptr 0 2248, r, 32), (.ptr 0 2256, r, 40)]
+    (.ptr 0 2248, r, 32), (.ptr 0 2256, r, 40), (.ptr 0 2264, r, 48)]
 
 /-- The fold's aliases: the arguments, the slot point's address (argument `4`). -/
 def alsF : List (Sym × Nat × Int) :=
@@ -50,34 +51,36 @@ def alsF : List (Sym × Nat × Int) :=
 
 /-- Around the fold, the registers `ks` known. -/
 def pS (ks : List (Reg64 × Sym)) : SState :=
-  (init [2216, 96, 65536, 48, 8] ((.rsp, .ptr 0 8) :: ks) [] [] alsF).withKnownBytes
+  (init [2216, 96, 65536, 56, 8] ((.rsp, .ptr 0 24) :: ks) [] [] alsF).withKnownBytes
+    4 0 8 (.label "memcpy")
+
+/-- Back from `sumcheck` or `slot_weights`: RSP at the frame's `8`, below their pushed stack
+arguments. -/
+def p8S : SState :=
+  (init [2216, 96, 65536, 56, 8] [(.rsp, .ptr 0 8)] [] [] alsF).withKnownBytes
     4 0 8 (.label "memcpy")
 
 /-- The entry. -/
 def e0S : SState :=
-  (init [2216, 96, 65536, 48, 8] [(.rsp, .ptr 0 2208)] [] [] alsF).withKnownBytes
+  (init [2216, 96, 65536, 56, 8] [(.rsp, .ptr 0 2208)] [] [] alsF).withKnownBytes
     4 0 8 (.label "memcpy")
 
-/-- An inner loop's loads: region 0 the call's return address slot, region 1 the buffers' bytes
-from the first buffer's entry (`1040` bytes), the counter `ib` from `s0`. -/
+/-- An inner loop's loads: region 0 the frame's first 24 bytes (the call's return address slot
+at `16`), region 1 the buffers' bytes from the first buffer's entry (`1040` bytes), the counter
+`ib` from `s0`. -/
 def loS (ib : Reg64) (s0 : Nat) : SState :=
-  init [8, 1040] [(.rsp, .ptr 0 8)] [] [] [(.bin .add .W64 (.ptr 0 8) (.reg ib), 1, (s0 : Int) - 104)]
+  init [24, 1040] [(.rsp, .ptr 0 24)] [] [] [(.bin .add .W64 (.ptr 0 24) (.reg ib), 1, (s0 : Int) - 88)]
 
 /-- An inner loop's stores through `dr + ib`: region 1 the row's entry (`so` below the address). -/
 def stS (dr ib : Reg64) (so : Nat) : SState :=
-  init [2216, 16, 48] [(.rsp, .ptr 0 8)] [] []
+  init [2216, 16, 56] [(.rsp, .ptr 0 24)] [] []
     (argAliases 2 ++ [(.bin .add .W64 (.reg dr) (.reg ib), 1, (so : Int))])
 
-/-- The last round's stores, through the rows' address (argument `5`) plus RBX. -/
-def st5S : SState :=
-  init [2216, 16, 48] [(.rsp, .ptr 0 8)] [] []
-    (argAliases 2 ++ [(.bin .add .W64 (.load 2 40 8) (.reg .rbx), 1, 0)])
-
 /-- The result's value: region 1 the result at the frame's word `64`. -/
-def outS : SState := init [2216, 24] [(.rsp, .ptr 0 8)] [] [] [(.load 0 64 8, 1, 0)]
+def outS : SState := init [2216, 24] [(.rsp, .ptr 0 24)] [] [] [(.load 0 64 8, 1, 0)]
 
 /-- The result's tag and the epilogue: region 1 the result at RBX. -/
-def resS : SState := init [2216, 24] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
+def resS : SState := init [2216, 24] [(.rsp, .ptr 0 24), (.rbx, .ptr 1 0)]
 
 /-! ## Checks -/
 
@@ -98,9 +101,12 @@ def subst (kl : List (Sym × Sym)) (e : Sym) : Sym :=
     | .un op w a => .un op w (subst kl a)
     | e => e
 
+/-- The `Scaled`'s address (variable `4`, stack argument `6`). -/
+def SC : Sym := .var 4
+
 /-- The known loads of round `t` with the saved words `ws`. -/
 def klOf (t : Nat) (ws : List (Nat × Sym)) : List (Sym × Sym) :=
-  [(.load 3 40 8, P), (.load 3 32 8, .ptr 1 0), (.load 1 (16 * t) 8, V0),
+  [(.load 3 40 8, P), (.load 3 32 8, .ptr 1 0), (.load 3 48 8, SC), (.load 1 (16 * t) 8, V0),
     (.load 1 (16 * t + 8) 8, V1)] ++ ws.map fun p ↦ (.load 0 p.1 8, p.2)
 
 /-- Known registers: callee-saved, with stable values. -/
@@ -112,7 +118,7 @@ def regsOk (kl : List (Sym × Sym)) (S : SState) (ks : List (Reg64 × Sym)) : Bo
 
 /-- A saved word after a block: written whole, or untouched and saved before. -/
 def wordOk (kl : List (Sym × Sym)) (S : SState) (ws : List (Nat × Sym)) (p : Nat × Sym) : Bool :=
-  stable p.2 && decide (16 ≤ p.1) && decide (p.1 + 8 ≤ 64) &&
+  stable p.2 && decide (24 ≤ p.1) && decide (p.1 + 8 ≤ 64) &&
     ((match findWrite 0 p.1 S.mem with
         | some (e, _) => subst kl e == p.2 &&
             (List.range 8).all fun j ↦ findWrite 0 (p.1 + j) S.mem == some (e, j)
@@ -136,23 +142,30 @@ def blkOk (o' t : Nat) (ws : List (Nat × Sym)) (S : SState) (ks' : List (Reg64 
 /-- **A block calling `memcpy`** from `src` into the frame's `dst`, 1024 bytes. -/
 def mOk (dst : Nat) (src : Sym) (t : Nat) (ws : List (Nat × Sym)) (S : SState)
     (ks' : List (Reg64 × Sym)) (ws' : List (Nat × Sym)) : Bool :=
-  blkOk 0 t ws S ks' ws' && S.reg .rdi == some (.ptr 0 dst) && S.reg .rdx == some (.lit 1024) &&
+  blkOk 16 t ws S ks' ws' && S.reg .rdi == some (.ptr 0 dst) && S.reg .rdx == some (.lit 1024) &&
     stable src && (S.reg .rsi).map (subst (klOf t ws)) == some src
 
-/-- **An inner loop's loads**: `EW::mul`'s arguments, the challenge (`cx0`, `cx1`) and the sum of
+/-- **A block calling `Scaled::fill`** on the `Scaled` with round `t`'s challenge. -/
+def fOk (t : Nat) (ws : List (Nat × Sym)) (S : SState) (ks' : List (Reg64 × Sym))
+    (ws' : List (Nat × Sym)) : Bool :=
+  blkOk 16 t ws S ks' ws' && (S.reg .rdi).map (subst (klOf t ws)) == some SC &&
+    (S.reg .rsi).map (subst (klOf t ws)) == some V0 &&
+    (S.reg .rdx).map (subst (klOf t ws)) == some V1
+
+/-- **An inner loop's loads**: `Scaled::mul`'s arguments, the `Scaled` (in `sc`) and the sum of
 the two buffers' entries; the first's in `lo0`, `lo1`; the registers `keep` kept. -/
-def lOk (cx0 cx1 lo0 lo1 : Reg64) (keep : List Reg64) (S : SState) : Bool :=
-  S.reg .rdi == some (.reg cx0) && S.reg .rsi == some (.reg cx1) &&
-    S.reg .rdx == some (.bin .xor .W64 (.load 1 1024 8) (.load 1 0 8)) &&
-    S.reg .rcx == some (.bin .xor .W64 (.load 1 1032 8) (.load 1 8 8)) &&
+def lOk (sc lo0 lo1 : Reg64) (keep : List Reg64) (S : SState) : Bool :=
+  S.reg .rdi == some (.reg sc) &&
+    S.reg .rsi == some (.bin .xor .W64 (.load 1 1024 8) (.load 1 0 8)) &&
+    S.reg .rdx == some (.bin .xor .W64 (.load 1 1032 8) (.load 1 8 8)) &&
     S.reg lo0 == some (.load 1 0 8) && S.reg lo1 == some (.load 1 8 8) &&
-    S.reg .rsp == some (.ptr 0 0) && S.mem == [⟨0, 0, 8, .retAddr⟩] && calleeSaved lo0 &&
+    S.reg .rsp == some (.ptr 0 16) && S.mem == [⟨0, 16, 8, .retAddr⟩] && calleeSaved lo0 &&
     calleeSaved lo1 && keep.all fun r ↦ S.reg r == some (.reg r)
 
 /-- **An inner loop's stores**: the product plus the first buffer's entry at the row's entry, the
 counter `ib` the value `nib`, the registers `keep` kept. -/
 def sOk (lo0 lo1 ib : Reg64) (nib : Sym) (keep : List Reg64) (S : SState) : Bool :=
-  MidOk 2208 8 slots S &&
+  MidOk 2208 24 slots S &&
     S.mem == [⟨1, 8, 8, .bin .xor .W64 (.reg .rdx) (.reg lo1)⟩,
       ⟨1, 0, 8, .bin .xor .W64 (.reg .rax) (.reg lo0)⟩] &&
     S.reg ib == some nib && keep.all fun r ↦ S.reg r == some (.reg r)
@@ -168,51 +181,44 @@ def atoms (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == s
 /-- `i << 11`, a looped round's row's offset in the rows. -/
 def sh2 : Sym := .bin .shl .W64 (.var 2) (.lit 11)
 /-- The rows' `2 i`th row. -/
-def srcA0 : Sym := .bin .add .W64 P sh2
-/-- The rows' `2 i + 1`th row. -/
-def srcB0 : Sym := .bin .add .W64 (.lit 1024) (.bin .add .W64 P sh2)
+def srcA0 : Sym := .bin .add .W64 sh2 P
+/-- The rows' `2 i + 1`th row, as round 0 computes it. -/
+def srcB0 : Sym := .bin .add .W64 (.lit 1024) (.bin .add .W64 sh2 P)
+/-- The rows' `2 i + 1`th row, as round 1 computes it. -/
+def srcB1 : Sym := .bin .add .W64 P (.bin .add .W64 sh2 (.lit 1024))
 
-/-- Round 0's head. -/
-def kR0 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.rbx, .var 2), (.r14, P3)]
-def k5 : List (Reg64 × Sym) :=
-  [(.r12, V0), (.r13, V1), (.rbx, sh2), (.r14, P3), (.r15, P), (.rbp, .label "memcpy")]
-def k7 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.r14, P3), (.rbx, .lit 8)]
-def kI0 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.r14, P3)]
-def k10 : List (Reg64 × Sym) :=
-  [(.r12, V0), (.r13, V1), (.rbx, .bin .add .W64 (.var 2) (.lit 1)),
-    (.r14, .bin .add .W64 (.lit 1024) P3)]
-/-- Round 1's start and head. -/
-def k11 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.rbp, .lit 0), (.rbx, P)]
-def kR1 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.rbp, .var 2), (.rbx, P3)]
-def k12 : List (Reg64 × Sym) :=
-  [(.r12, V0), (.r13, V1), (.rbp, sh2), (.rbx, P3), (.r14, P), (.r15, .label "memcpy")]
-def k14 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.rbx, P3), (.rbp, .lit 8)]
-def kI1 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.rbx, P3)]
-def k17 : List (Reg64 × Sym) :=
-  [(.r12, V0), (.r13, V1), (.rbp, .bin .add .W64 (.var 2) (.lit 1)),
-    (.rbx, .bin .add .W64 (.lit 1024) P3)]
-/-- Rounds 2 to 5. -/
-def k18 : List (Reg64 × Sym) := [(.rbp, V0), (.r12, V1), (.r13, P)]
-def k58 : List (Reg64 × Sym) := [(.r12, V0), (.rbp, V1), (.r13, P)]
-def k78 : List (Reg64 × Sym) := [(.r12, V0), (.r13, V1), (.rbp, P)]
-def k88 : List (Reg64 × Sym) := [(.r14, V0), (.r15, V1), (.rbp, P)]
+/-- Between the rounds: the rows in RBP, the `Scaled` in R14. -/
+def kS : List (Reg64 × Sym) := [(.rbp, P), (.r14, SC)]
+/-- A looped round's start: the row counter and the row's address zero. -/
+def kZ : List (Reg64 × Sym) := [(.r12, .lit 0), (.r15, P), (.rbp, P), (.r14, SC)]
+/-- A looped round's head at row `i` (variable `2`). -/
+def kR : List (Reg64 × Sym) := [(.r12, .var 2), (.r15, P3), (.rbp, P), (.r14, SC)]
+/-- Round 0's row copies. -/
+def kA : List (Reg64 × Sym) := kR ++ [(.rbx, sh2), (.r13, .label "memcpy")]
+/-- Round 1's row copies. -/
+def kB : List (Reg64 × Sym) := kR ++ [(.r13, sh2), (.rbx, .label "memcpy")]
+/-- A looped round's inner loop (RBP holds an entry). -/
+def kI : List (Reg64 × Sym) := [(.r12, .var 2), (.r15, P3), (.r14, SC)]
+/-- A looped round's next row. -/
+def kN : List (Reg64 × Sym) :=
+  [(.r12, .bin .add .W64 (.var 2) (.lit 1)), (.r15, .bin .add .W64 (.lit 1024) P3), (.rbp, P),
+    (.r14, SC)]
+/-- Rounds 2 to 5: the second row's address in R13. -/
+def K2 : List (Reg64 × Sym) := kS ++ [(.r13, .ptr 2 1024)]
 /-- A counter set. -/
-def kc (ks : List (Reg64 × Sym)) (s0 : Nat) : List (Reg64 × Sym) := ks ++ [(.rbx, .lit s0)]
+def kc (ks : List (Reg64 × Sym)) (ib : Reg64) (s0 : Nat) : List (Reg64 × Sym) :=
+  ks ++ [(ib, .lit s0)]
 
 /-- A paired row copy retains the loaded target in callee-saved RBX. -/
 def kCopy (ks : List (Reg64 × Sym)) : List (Reg64 × Sym) := ks ++ [(.rbx, .label "memcpy")]
 
 /-- A row's address in the rows. -/
 def p2 (o : Nat) : Sym := .ptr 2 (o : Int)
-/-- A looped round's saved row. -/
-def w5 : List (Nat × Sym) := [(16, .var 2)]
 /-- Round 2's saved addresses. -/
-def w19 : List (Nat × Sym) := [(16, p2 1024)]
-def w23 : List (Nat × Sym) := w19 ++ [(32, p2 2048)]
-def w24 : List (Nat × Sym) := w23 ++ [(24, p2 3072)]
-def w28 : List (Nat × Sym) := w24 ++ [(56, p2 4096)]
-def w29 : List (Nat × Sym) := w28 ++ [(48, p2 5120)]
-def W6 : List (Nat × Sym) := w29 ++ [(40, p2 6144)]
+def w26 : List (Nat × Sym) := [(40, p2 2048)]
+def w27 : List (Nat × Sym) := w26 ++ [(32, p2 3072)]
+def w31 : List (Nat × Sym) := w27 ++ [(56, p2 4096)]
+def W4 : List (Nat × Sym) := w31 ++ [(48, p2 5120)]
 
 end
 

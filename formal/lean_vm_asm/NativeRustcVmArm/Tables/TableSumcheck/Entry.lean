@@ -49,7 +49,7 @@ theorem hiS_eval [Labels] (env : Env) (x : Sym) {v : Nat} (hv : v < 2 ^ 64)
     simp [this]
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- The heights' maximum `b0` computes. -/

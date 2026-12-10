@@ -17,7 +17,7 @@ open NativeRustcArm NativeRustcVm.Transcript
 
 public section
 
-variable [Labels] {m0 d : MachineData} {n F n' : Nat} {t : BitVec 64} {a : DecArea}
+variable [Labels] {m0 d : MachineData} {n F n' : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
 
 theorem TStateOk.callee (h : TStateOk m0 t a n) (hsp : d.regs.SP.toBitVec = frameBase m0 F)
     (hn : n ≤ m0.regs.SP.toNat) (hF : F ≤ n) (hn' : n' ≤ n - F) : TStateOk d t a n' :=
@@ -40,8 +40,8 @@ theorem OutOk.frame (hst : StackOk m0 n) (hF : F ≤ n) (hn' : n' ≤ n - F)
     rw [toNat_off (by omega), hfb]
   have h1 : t.toNat + tstateBytes ≤ (stackBelow m0 n).toNat ∨
       (stackBelow m0 n).toNat + n ≤ t.toNat := h.1
-  have h2 : a.words.toNat + 8 * a.len ≤ (stackBelow m0 n).toNat ∨
-      (stackBelow m0 n).toNat + n ≤ a.words.toNat := h.2.1
+  have h2 : a.addr.toNat + a.size ≤ (stackBelow m0 n).toNat ∨
+      (stackBelow m0 n).toNat + n ≤ a.addr.toNat := h.2.1
   have h3 : rcAddr.toNat + 192 ≤ (stackBelow m0 n).toNat ∨
       (stackBelow m0 n).toNat + n ≤ rcAddr.toNat := hrc.2.2
   rw [hsb] at h1 h2 h3
@@ -50,7 +50,7 @@ theorem OutOk.frame (hst : StackOk m0 n) (hF : F ≤ n) (hn' : n' ≤ n - F)
     omega
   · show _ + l ≤ t.toNat ∨ t.toNat + tstateBytes ≤ _
     rw [ho]; omega
-  · show _ + l ≤ a.words.toNat ∨ a.words.toNat + 8 * a.len ≤ _
+  · show _ + l ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ _
     rw [ho]; omega
   · show _ + l ≤ (stackBelow d n').toNat ∨ (stackBelow d n').toNat + n' ≤ _
     rw [ho, hsb']; omega

@@ -34,7 +34,7 @@ variable [Host] {k : Nat}
 
 omit [Host] in
 /-- The rounds done: `1`. -/
-theorem goal_of_inv [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+theorem goal_of_inv [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
     {d d' : MachineData} (hI : Inv m0 a s w m0.regs.X1.toNat d) (hx0 : d'.regs.X0 = 1)
     (hd : d'.dmem = d.dmem) (hsv : Saved m0 d') : FoldRoundsPost a s w m0 d' := by
   obtain ⟨-, -, -, -, -, -, ⟨w1, rs, s1, hrun, -, -, hws, hbr, hts⟩, hsame⟩ := hI
@@ -47,7 +47,7 @@ theorem goal_of_inv [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : M
 /-- **A round after the first**: its call block (`C`), then `round`. -/
 theorem step (hp : Placed code k)
     (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmArm.Vm.FoldRound.entryLabel) (FoldRoundPre a s w) (FoldRoundPost a s w))
-    {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData} (hpre : FoldRoundsPre a s w m0)
+    {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData} (hpre : FoldRoundsPre a s w m0)
     {C T S : List Directive} {kc i : Nat} {SC ST SS : SState} {cT : SBool} {xS : Exit}
     (hC : C.IsInfixAt code kc) (hCne : C ≠ [])
     (hrunC : exec C callS = some (SC, .call NativeRustcVmArm.Vm.FoldRound.entryLabel))
@@ -129,7 +129,7 @@ theorem tag_eq1 {m0 d : MachineData} (h : NativeRustcVm.WordAt d.dmem (off (fram
   rw [load_of_wordAt h]; rfl
 
 /-- The last round done, at `b7`. -/
-theorem fin7 (hp : Placed code k) {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+theorem fin7 (hp : Placed code k) {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
     (hst : StackOk m0 foldRoundsStack) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRounds.b7Offset))
     (hI : Inv m0 a s w m0.regs.X1.toNat st.data) :
     Eventually (step1 Host.exe) (Goal a s w m0) st :=
@@ -139,7 +139,7 @@ theorem fin7 (hp : Placed code k) {a : DecArea} {s : TState} {w : WhirStateW} {m
 /-- **`fold_rounds` meets its contract.** -/
 theorem foldRounds_spec (hp : Placed code k)
     (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmArm.Vm.FoldRound.entryLabel) (FoldRoundPre a s w) (FoldRoundPost a s w))
-    (a : DecArea) (s : TState) (w : WhirStateW) :
+    (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) :
     Spec (Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) := by
   intro m0 hpre
   have hpre' := hpre
@@ -150,12 +150,12 @@ theorem foldRounds_spec (hp : Placed code k)
   set r := m0.regs.X3.toBitVec with hrdef
   set n := m0.regs.X1.toNat with hndef
   set fb := frameBase m0 160 with hfbdef
-  have hn : 960 ≤ m0.regs.SP.toNat := hst.2.1
+  have hn : 944 ≤ m0.regs.SP.toNat := hst.2.1
   have hlt := m0.regs.SP.toNat_lt
   have hfnw : fb.toNat + 160 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 160) (by omega)
-  have hfb : fb.toNat = m0.regs.SP.toNat - 160 := frameBase_toNat (n := 960) hn (by decide)
-  have hTn : t.toNat + 760 ≤ 2 ^ 64 := hts.footprint.1.2
-  have hAn : a.words.toNat + 8 * a.len ≤ 2 ^ 64 := hts.footprint.2.1.2
+  have hfb : fb.toNat = m0.regs.SP.toNat - 160 := frameBase_toNat (n := 944) hn (by decide)
+  have hTn : t.toNat + 688 ≤ 2 ^ 64 := hts.footprint.1.2
+  have hAn : a.addr.toNat + a.size ≤ 2 ^ 64 := hts.footprint.2.1.2
   have hpn : p.toNat + 61152 ≤ 2 ^ 64 := hpo.2.1
   have hrn : r.toNat + 200 ≤ 2 ^ 64 := hro.2.1
   have hr8 : r.toNat + 8 ≤ 2 ^ 64 := by omega
@@ -178,7 +178,7 @@ theorem foldRounds_spec (hp : Placed code k)
   have hbr1 : BufRoundsAt st1.data.dmem r ([] : List FoldRoundW) :=
     ⟨by simp [roundCap], hc1, NativeRustcVm.Transcript.ewsAt_nil _ _⟩
   have hR1 : ∀ q, NativeRustcVm.InRange r 8 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q := by
     intro q hq
     have := inR hr8 hq; have := g.aRT; have := g.aRA
     exact ⟨fun h ↦ by have := inR hTn h; omega, fun h ↦ by have := inR hAn h; omega⟩
@@ -247,7 +247,7 @@ theorem foldRounds_spec (hp : Placed code k)
   have hs2 : SameOutside st1.data.dmem st2.data.dmem (NativeRustcVm.InRange fb 160) :=
     sameOutside_region hwf1 hm2 rfl hws2
   have hR2 : ∀ q, NativeRustcVm.InRange fb 160 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q := by
     intro q hq
     have := inR hfnw hq; have := g.aTS; have := g.aAS
     exact ⟨fun h ↦ by have := inR hTn h; omega, fun h ↦ by have := inR hAn h; omega⟩

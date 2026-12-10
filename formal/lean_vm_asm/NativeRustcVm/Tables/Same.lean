@@ -37,17 +37,18 @@ theorem PlacementWAt.of_same {p : Option LeanVM.Protocol.Verifier.Placement}
 /-- **The layout** over bytes that stayed the same. -/
 theorem LayoutWAt.of_same {L : LayoutW} (h : LayoutWAt d a L) (hs : Same d d' a layoutBytes) :
     LayoutWAt d' a L := by
-  have hb : layoutBytes = 3912 := rfl
+  have hb : layoutBytes = 3920 := rfl
   have hp : placementBytes = 24 := rfl
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, ⟨rows, hr1, hr2, hr3, hr4⟩, h10, h11⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, hl1, hl2, h7, h8, h9, ⟨rows, hr1, hr2, hr3, hr4⟩, h10, h11⟩ := h
   refine ⟨h1, WordAt.of_same h2 hs (by omega), h3,
     WordAt.of_same h4 (hs.sub (o := 8) (k := 8) (by omega)) le_rfl, h5,
-    WordAt.of_same h6 (hs.sub (o := 16) (k := 8) (by omega)) le_rfl, h7, h8,
-    WordsAt.of_same h9 (hs.sub (o := 24) (k := 48) (by omega)) (by simp [h7, nTables]),
-    ⟨rows, hr1, hr2, WordsAt.of_same hr3 (hs.sub (o := 72) (k := 48) (by omega))
+    WordAt.of_same h6 (hs.sub (o := 16) (k := 8) (by omega)) le_rfl, hl1,
+    WordAt.of_same hl2 (hs.sub (o := 24) (k := 8) (by omega)) le_rfl, h7, h8,
+    WordsAt.of_same h9 (hs.sub (o := 32) (k := 48) (by omega)) (by simp [h7, nTables]),
+    ⟨rows, hr1, hr2, WordsAt.of_same hr3 (hs.sub (o := 80) (k := 48) (by omega))
       (by simp [hr1, nTables]), hr4⟩, h10, fun c hc ↦ ?_⟩
   have hc' : c < 158 := by rw [h10] at hc; exact hc
-  exact PlacementWAt.of_same (h11 c hc) (hs.sub (o := 120 + placementBytes * c) (k := 24)
+  exact PlacementWAt.of_same (h11 c hc) (hs.sub (o := 128 + placementBytes * c) (k := 24)
     (by rw [hp]; omega))
 
 /-- **The claims** over bytes that stayed the same. -/
@@ -92,9 +93,12 @@ theorem FormBufAt.of_same {f : FormW} (h : FormBufAt d a f) (hs : Same d d' a fo
 /-- **The bus's result** over bytes that stayed the same. -/
 theorem BusWAt.of_same {r : BusResultW} (h : NativeRustcVm.Bus.BusWAt d a r)
     (hs : Same d d' a NativeRustcVm.Bus.busBytes) : NativeRustcVm.Bus.BusWAt d' a r := by
-  have hb : NativeRustcVm.Bus.busBytes = 107768 := rfl
+  have hb : NativeRustcVm.Bus.busBytes = 108864 := rfl
   have hf : formBufBytes = 5928 := rfl
-  refine ⟨h.forms_size, h.row_size, fun t ht s hs' ↦ ?_, ?_, h.totals_size, ?_⟩
+  refine ⟨h.forms_size, h.row_size, fun t ht s hs' ↦ ?_, ?_, h.totals_size, ?_,
+    BufEWAt.of_same h.bytecode_point (hs.sub (o := 107768) (k := 1080) (by rw [hb]; omega))
+      (by decide),
+    EWAt.of_same h.bytecode_value (hs.sub (o := 108848) (k := 16) (by rw [hb])) le_rfl⟩
   · have h1 := h.row_size t ht
     have h2 := h.forms_size
     exact FormBufAt.of_same (h.forms t ht s hs') (hs.sub (by rw [hb, hf]; unfold nTables at h2; omega))
@@ -106,7 +110,7 @@ theorem BusWAt.of_same {r : BusResultW} (h : NativeRustcVm.Bus.BusWAt d a r)
       simp only [off] at this ⊢
       rwa [← addr_add_add] at this
   · have hl : r.totals.toList.length = 3 := by simp [h.totals_size]
-    exact EWsAt.of_same h.totals (hs.sub (o := 107720) (k := 48) (by rw [hb])) (by omega)
+    exact EWsAt.of_same h.totals (hs.sub (o := 107720) (k := 48) (by rw [hb]; omega)) (by omega)
 
 /-- **The tables' points and evaluations** over bytes that stayed the same. -/
 theorem TableEvalsAt.of_same {ev : Array (Array EW × Array EW)} (h : TableEvalsAt d a ev)

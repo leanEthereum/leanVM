@@ -34,7 +34,7 @@ theorem reg_load [Labels] {m m' : MachineData} {F : Nat} {b : BitVec 64} {S : SS
   UInt64.toBitVec_inj.mp ((hm.regs x _ h).trans (Transcript.load_ofMachine rfl hw))
 
 /-- **The `TState` kept** by changes in the stack. -/
-theorem ts_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+theorem ts_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     {d d' : DataMem} {s : TState} (c : Ctx m0 t a N F) (hts : TStateAt d t a s)
     (hk : Kept d d') (hs : SameOutside d d' (InRange (base m0 N) N)) : TStateAt d' t a s :=
   hts.frame hk (fun q hq ↦ by
@@ -86,7 +86,7 @@ theorem R6.block [Labels] {m0 m m' : MachineData} {sh cl : EW} {rs : List (BitVe
     (k .X27 (by simp)).trans h.x27, (k .X28 (by simp)).trans h.x28,
     (k .X29 (by simp)).trans h.x29⟩
 
-variable [Host] {a : DecArea} {s0 s3 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 s3 : TState} {m0 : MachineData} {k : Nat}
 
 /-- The weights as the model reads them. -/
 abbrev wts (m0 : MachineData) : Array EW := (NativeRustcVm.ewsOf m0.dmem m0.regs.X2.toBitVec 16).toArray

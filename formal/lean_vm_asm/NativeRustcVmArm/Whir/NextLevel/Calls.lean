@@ -36,7 +36,7 @@ theorem apart_sub {a b : BitVec 64} {n m o k : Nat} (h : Apart a n b m) (hnw : N
   unfold Apart at h ⊢
   omega
 
-theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : WhirOut m t a x n N) (hk : o + k ≤ n) :
     WhirOut m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨⟨NativeRustcVm.Mapped.sub h.1.1 hk, NativeRustcVm.NoWrap.sub h.1.2.1 hk,
@@ -61,16 +61,16 @@ theorem toNat_toUInt64' {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toBitVec.toNat =
   rw [UInt64.toNat_toBitVec]; exact toNat_toUInt64 h
 
 section
-variable [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData} {st : MachineData} {N' : Nat}
 
 /-- The read-only data for a callee. -/
 theorem rodataAt' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8192 + N' ≤ nextLevelStack) : RodataAt st N' := by
+    (hle : 8208 + N' ≤ nextLevelStack) : RodataAt st N' := by
   have g := geo h
   have hN : nextLevelStack ≤ m0.regs.SP.toNat := h.1.1.2.1
   have hro := h.1.2.2.1
-  have hqo := whirOut_sub (whirOut h) (o := queriesOff) (k := queryBufBytes) (by decide)
+  have hqo := whirOut_sub (whirOut h) (o := queriesOff) (k := qTail) (by decide)
   refine rodataAt_callee hro hf.same (fun q hq t ↦ ?_) hf.sp hN (by rw [stack_eq]; decide)
     (by omega)
   rcases hq with hq | hq | hq
@@ -80,19 +80,19 @@ theorem rodataAt' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
 
 /-- **The transcript's context** for a callee. -/
 theorem whirT' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8192 + N' ≤ nextLevelStack) : WhirT st (tA m0) a N' :=
+    (hle : 8208 + N' ≤ nextLevelStack) : WhirT st (tA m0) a N' :=
   ⟨(ctx h).stackOk hf hle, (ctx h).rcAt hf hle, rodataAt' h hf hle, (ctx h).tstateOk hf hle,
     h.1.2.2.2.2⟩
 
 /-- An output for a callee. -/
 theorem whirOut' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8192 + N' ≤ nextLevelStack) {o : BitVec 64} {n : Nat}
+    (hle : 8208 + N' ≤ nextLevelStack) {o : BitVec 64} {n : Nat}
     (ho : WhirOut m0 (tA m0) a o n nextLevelStack) : WhirOut st (tA m0) a o n N' :=
   ⟨(ctx h).outOk hf hle ho.1, ho.2⟩
 
 /-- An input for a callee. -/
 theorem whirIn' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8192 + N' ≤ nextLevelStack) {x : BitVec 64} {n : Nat}
+    (hle : 8208 + N' ≤ nextLevelStack) {x : BitVec 64} {n : Nat}
     (hx : WhirIn m0 x n nextLevelStack) : WhirIn st x n N' :=
   ⟨⟨fun i hi ↦ hf.kept _ (hx.1.1 i hi), hx.1.2⟩, hf.apart (ctx h).hN hx.2 hle⟩
 
@@ -103,12 +103,12 @@ theorem pIn (h : NextLevelPre a s level w rounds m0) :
 
 /-- The decoded area as an input. -/
 theorem decIn (h : NextLevelPre a s level w rounds m0) :
-    WhirIn m0 a.words (8 * a.len) nextLevelStack :=
+    WhirIn m0 a.addr (a.size) nextLevelStack :=
   ⟨h.2.1.footprint.2.1, h.1.2.2.2.1.2.1⟩
 
 /-- A frame range as an input for a callee. -/
 theorem locIn (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8192 + N' ≤ nextLevelStack) {o n : Nat} (hon : o + n ≤ 8192) :
+    (hle : 8208 + N' ≤ nextLevelStack) {o n : Nat} (hon : o + n ≤ 8208) :
     WhirIn st (loc m0 o) n N' :=
   ⟨⟨((ctx h).localOk hf hle hon).1, ((ctx h).localOk hf hle hon).2.1⟩,
     ((ctx h).localOk hf hle hon).2.2.2.2.1⟩

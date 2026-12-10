@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Ring.Seq
 public import NativeRustcVmX64.Basic
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
+public import NativeRustcVmX64.Code.Vm.EWSquare.Names
 
 /-!
 # Functions with stack arguments as sequences of blocks and calls (x86-64)
@@ -405,14 +406,15 @@ theorem jumpStepA (h : LayA m0 F A N rs) {T T' S' : SState} {vals vals' : Nat �
       BndA m0 F A N rs wr T' vals' st.data → Match (envA m0 m F A rs vals 0) S' st.data →
       SameOutside m.dmem st.data.dmem
         (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr' q) →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl) :
+      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   have hwr := writeOk_mono hsub hwr'
   have hwf := h.wf hB.kept (vals := vals) (ret := 0)
   refine exec_then hk hrun hwf (fun l hl ↦ absurd hl (hx l)) (hB.mt 0) fun st hm hpc ↦
     cont st hpc ⟨fun ret ↦ ?_, ?_, fun p hp ↦ hm.kept hwf p (hB.kept p hp)⟩ hm
       fun q hq ↦ hm.get?_mem0 hwf fun hW ↦ hq (h.written hwr' hW)
-  · refine match_tpl (hknown := hknown) rfl rfl (reg_link_jump hL hm (fun _ ↦ rfl) (fun _ ↦ rfl)
+  · refine match_tpl (hknown := hknown) (hro := hro) rfl rfl (reg_link_jump hL hm (fun _ ↦ rfl) (fun _ ↦ rfl)
       (fun p hp ↦ hvals 0 p (List.mem_append_left _ hp))) hfl (regions_envA hsz) hlab
       (hbd st.data ret) (hal st.data ret) ?_
     intro r b sz j v t hb hj hf
@@ -469,7 +471,8 @@ theorem callStepA (h : LayA m0 F A N rs) {T T' S' : SState} {vals vals' : Nat �
           (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr' q) ∧ Q mc st.data) →
       SameOutside m.dmem st.data.dmem
         (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr' q) →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl) :
+      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   have hwr := writeOk_mono hsub hwr'
   have hWo' : ∀ q, W q → outsOf rs wr q := fun q hq ↦ by
@@ -498,7 +501,7 @@ theorem callStepA (h : LayA m0 F A N rs) {T T' S' : SState} {vals vals' : Nat �
   · obtain ⟨hso, hsv⟩ := hQ _ _ hm hqc
     have hR : ∀ r v, S'.reg r = some v → reg st.data r = v.eval (envA m0 m F A rs vals ra) :=
       fun r v hv ↦ hm.regs r v hv
-    refine match_tpl (hknown := hknown) rfl rfl ?_ hfl (regions_envA hsz) hlab (hbd st'.data ret)
+    refine match_tpl (hknown := hknown) (hro := hro) rfl rfl ?_ hfl (regions_envA hsz) hlab (hbd st'.data ret)
       (hal st'.data ret) ?_
     · intro r v hv
       obtain ⟨a, ha, haL⟩ := rlinks_spec hL hv
@@ -607,9 +610,47 @@ theorem mulStepA (h : LayA m0 F A N rs)
     (cont : ∀ st, st.pc = Host.addrOf (k + ds.length) → BndA m0 F A N rs wr T' vals' st.data →
       SameOutside m.dmem st.data.dmem
         (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr' q) →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl) :
+      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
-  callStepA (hknown := hknown) h hB hk hrun wr' hsub hwr hsp hmul hS
+  callStepA (hknown := hknown) (hro := hro) h hB hk hrun wr' hsub hwr hsp hmul hS
+    (fun _ _ _ h ↦ h) (W := fun _ ↦ False)
+    (fun _ _ _ hq ↦ ⟨fun p hp ↦ hq.2.2.1 p fun h ↦ hp (.inl h), hq.2.2.2⟩) (fun _ h ↦ h.elim)
+    hL hLW hvals (fun i hi mc m' hR hq ↦ hq.1.trans (hrax i hi mc hR))
+    (fun i hi mc m' hR hq ↦ hq.2.1.trans (hrdx i hi mc hR))
+    (fun _ _ _ _ _ _ _ _ _ _ _ h ↦ h) hsz hfl hlab hal
+    (fun _ _ _ _ hx ↦ by rw [hbd] at hx; cases hx) fun st hpc hB' _ hso ↦ cont st hpc hB' hso
+
+
+/-- **A block ending in a call of `EW::square`**, to a template with no known bytes. -/
+theorem squareStepA (h : LayA m0 F A N rs)
+    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hS : F + ewSquareStack ≤ N) {T T' S' : SState} {vals vals' : Nat → BitVec 64}
+    {m : MachineData} (hB : BndA m0 F A N rs wr T vals m) {ds : List Directive} {k : Nat}
+    (hk : ds.IsInfixAt Host.prog k) (hrun : exec ds T = some (S', .call NativeRustcVmX64.Vm.EWSquare.entryLabel))
+    (wr' : Nat → Bool) (hsub : ∀ r, wr' r = true → wr r = true)
+    (hwr : S'.mem.all (writeOk F ((F + 8 + A) :: rs.map Prod.snd) wr') = true)
+    (hsp : S'.reg .rsp = some (.ptr 0 0))
+    {L LW : List (Nat × Sym)} (hL : rlinks true S' T' = some L)
+    (hLW : wlinks S' T'.mem = some LW)
+    (hvals : ∀ ret, ∀ p ∈ L ++ LW, p.2.eval (envA m0 m F A rs vals ret) = vals' p.1)
+    (hrax : ∀ i, T'.reg .rax = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
+      reg mc r = v.eval (envA m0 m F A rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
+      (squareRes mc).1 = vals' i)
+    (hrdx : ∀ i, T'.reg .rdx = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
+      reg mc r = v.eval (envA m0 m F A rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
+      (squareRes mc).2 = vals' i)
+    (hsz : T'.regions = (F + 8 + A) :: rs.map Prod.snd) (hfl : T'.flags = atomFlags)
+    (hlab : T'.labels = []) (hal : ∀ m' ret, AliasesOk T' (envA m0 m' F A rs vals' ret))
+    (hbd : T'.bounds = [])
+    {R : MachineState → Prop}
+    (cont : ∀ st, st.pc = Host.addrOf (k + ds.length) → BndA m0 F A N rs wr T' vals' st.data →
+      SameOutside m.dmem st.data.dmem
+        (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr' q) →
+      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
+    (hro : T'.roRegions = [] := by rfl) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
+  callStepA (hknown := hknown) (hro := hro) h hB hk hrun wr' hsub hwr hsp hsq hS
     (fun _ _ _ h ↦ h) (W := fun _ ↦ False)
     (fun _ _ _ hq ↦ ⟨fun p hp ↦ hq.2.2.1 p fun h ↦ hp (.inl h), hq.2.2.2⟩) (fun _ h ↦ h.elim)
     hL hLW hvals (fun i hi mc m' hR hq ↦ hq.1.trans (hrax i hi mc hR))

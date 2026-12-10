@@ -6,6 +6,7 @@ public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVm.Whir.Sample
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
+public import NativeRustcVmX64.Code.Vm.EWSquare.Names
 public import NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
 public import NativeRustcVmX64.Code.Vm.TStateGrind.Names
 public import NativeRustcVmX64.Got
@@ -34,7 +35,7 @@ open NativeRustcVmX64.Transcript (Frame frameEnv Slots MidOk)
 
 /-- **The context**: the entry's stack, round constants, the `TState`'s footprint; the outputs
 contain the `TState` and miss the round constants, the decoded area and the frame. -/
-structure TCtx [Labels] (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : DecArea)
+structure TCtx [Labels] (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : NativeRustcVm.Region)
     (outs : BitVec 64 → Prop) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
@@ -43,9 +44,9 @@ structure TCtx [Labels] (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : DecA
   hF : F ≤ N
   ot : ∀ q, InRange t tstateBytes q → outs q
   orc : ∀ q, outs q → ¬ InRange rcAddr 192 q
-  oa : ∀ q, outs q → ¬ InRange a.words (8 * a.len) q
+  oa : ∀ q, outs q → ¬ InRange a.addr a.size q
   ofr : ∀ q, outs q → ¬ InRange (stackBelow m0 F) (F + 8) q
-  got : GotAt m0 N [(t, tstateBytes), (a.words, 8 * a.len), (rcAddr, 192)] ["memcpy"]
+  got : GotAt m0 N [(t, tstateBytes), (a.addr, a.size), (rcAddr, 192)] ["memcpy"]
   got_keep : ∀ d : MachineData,
     SameOutside m0.dmem d.dmem (fun q => outs q ∨ InRange (stackBelow m0 N) N q) →
     ∀ i < 8, d.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) =
@@ -61,7 +62,7 @@ structure WFr (m0 : MachineData) (F N : Nat) (slots : Slots) (outs : BitVec 64 �
 /-- **Before a call**: the frame, RSP at its offset `0`; memory changed only in the outputs and
 the stack; the `TState` `s` at `t`. -/
 structure AtCall (m0 : MachineData) (F N : Nat) (slots : Slots) (outs : BitVec 64 → Prop)
-    (t : BitVec 64) (a : DecArea) (s : TState) (d : MachineData) : Prop where
+    (t : BitVec 64) (a : NativeRustcVm.Region) (s : TState) (d : MachineData) : Prop where
   fr : Frame m0 F slots 0 d
   same : SameOutside m0.dmem d.dmem (fun q ↦ outs q ∨ InRange (stackBelow m0 N) N q)
   ts : TStateAt d.dmem t a s
@@ -71,7 +72,7 @@ end
 public section
 
 section
-variable [Labels] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : DecArea}
+variable [Labels] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
   {outs : BitVec 64 → Prop} {slots : Slots}
 
 theorem TCtx.hN (c : TCtx m0 F N t a outs) : N ≤ (rspOf m0).toNat := c.stack.1
@@ -88,7 +89,7 @@ theorem TCtx.got_callee (c : TCtx m0 F N t a outs) {d : MachineData} {n : Nat}
     (hs : SameOutside m0.dmem d.dmem (fun q => outs q ∨ InRange (stackBelow m0 N) N q))
     (hsp : rspOf d = stackBelow m0 F) (hle : F + n ≤ N)
     (hcover : ∀ ar ∈ areas, ∃ b ∈ (stackBelow m0 N, N + 8) ::
-      [(t, tstateBytes), (a.words, 8 * a.len), (rcAddr, 192)],
+      [(t, tstateBytes), (a.addr, a.size), (rcAddr, 192)],
       b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
     GotAt d n areas ["memcpy"] := by
   have hfb := stackBelow_toNat (m := m0) (n := F) (by have := c.hN; have := c.hF; omega)
@@ -106,7 +107,7 @@ theorem TCtx.got_callee (c : TCtx m0 F N t a outs) {d : MachineData} {n : Nat}
 /-- Local transcript buffers lie in the caller's existing stack area. -/
 theorem TCtx.got_local (c : TCtx m0 F N t a outs) {ob n : Nat} (hob : ob + n ≤ F) :
     ∃ b ∈ (stackBelow m0 N, N + 8) ::
-      [(t, tstateBytes), (a.words, 8 * a.len), (rcAddr, 192)],
+      [(t, tstateBytes), (a.addr, a.size), (rcAddr, 192)],
       b.1.toNat ≤ (off (stackBelow m0 F) ob).toNat ∧
         (off (stackBelow m0 F) ob).toNat + n ≤ b.1.toNat + b.2 := by
   have hfb := stackBelow_toNat (m := m0) (n := F) (by have := c.hN; have := c.hF; omega)
@@ -199,7 +200,7 @@ theorem WFr.atCall (c : TCtx m0 F N t a outs) {d : MachineData} (hw : WFr m0 F N
 end
 
 section
-variable [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : DecArea}
+variable [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
   {outs : BitVec 64 → Prop} {slots : Slots}
 
 /-- **A call** from a state `st1` of the frame with RSP at its offset `0` (the return address
@@ -317,7 +318,7 @@ theorem AtCall.sp {s : TState} {d : MachineData} (h : AtCall m0 F N slots outs t
 /-- The stack holds no byte of the `TState` and the decoded area. -/
 theorem TCtx.stack_not_t (c : TCtx m0 F N t a outs) {q : BitVec 64}
     (hq : InRange (stackBelow m0 N) N q) :
-    ¬ InRange t tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q :=
+    ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q :=
   ⟨fun ht ↦ not_inRange_of_apart c.tok.1 c.fp.1.2 (noWrap_stackBelow c.stack) ht
       (Transcript.inRange_mono hq (by omega)),
     fun ha ↦ not_inRange_of_apart c.tok.2.1 c.fp.2.1.2 (noWrap_stackBelow c.stack) ha
@@ -374,7 +375,7 @@ theorem AtCall.readScalar (c : TCtx m0 F N t a outs)
         simp only [List.mem_cons, List.not_mem_nil, or_false] at har
         rcases har with rfl | rfl | rfl | rfl
         · exact ⟨(t, tstateBytes), by simp, le_rfl, le_rfl⟩
-        · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+        · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
         · exact c.got_local hob
         · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩⟩
   · obtain ⟨hopt, hnext, hso, hsv⟩ := hq
@@ -446,7 +447,7 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
   have hsp := h1.sp
   have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data squeezeStack)
     squeezeStack q) ↦ Transcript.inRange_callee hsp c.h8 c.hN hle hq
-  have hTn : t.toNat + 760 ≤ 2 ^ 64 := c.fp.1.2
+  have hTn : t.toNat + 688 ≤ 2 ^ 64 := c.fp.1.2
   have hT328 : ∀ q, InRange t spongeBytes q → InRange t tstateBytes q :=
     fun q hq ↦ Transcript.inRange_mono hq (by simp only [spongeBytes, tstateBytes]; omega)
   refine call0 c h1.fr h1.same hsl hle (hsq s.sponge) (Lf := fun _ ↦ False)
@@ -456,13 +457,13 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
     · exact .inr (.inr (c.ot q (hT328 q (by rwa [hrdi] at h))))
     · exact .inl h
   · have htok := c.tstateOk hsp hle
-    have h1' : t.toNat + 760 ≤ (stackBelow st1.data squeezeStack).toNat ∨
+    have h1' : t.toNat + 688 ≤ (stackBelow st1.data squeezeStack).toNat ∨
         (stackBelow st1.data squeezeStack).toNat + (squeezeStack + 8) ≤ t.toNat := htok.1
-    have h2 : t.toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     unfold SqueezePre
     rw [hrdi]
     refine ⟨c.stackOk h1.fr.kept hsp hle, c.rcAt h1.same hsp hle,
-      ⟨fun j hj ↦ h1.ts.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega),
+      ⟨fun j hj ↦ h1.ts.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega),
         ?_, ?_, ?_⟩, h1.ts.sponge, ?_⟩
     · show t.toNat + 328 ≤ 2 ^ 64; omega
     · show t.toNat + 328 ≤ _ ∨ _ ≤ t.toNat; omega
@@ -472,7 +473,7 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with rfl | rfl
       · exact ⟨(t, tstateBytes), by simp, le_rfl, by
-          change t.toNat + 328 ≤ t.toNat + 760; omega⟩
+          change t.toNat + 328 ≤ t.toNat + 688; omega⟩
       · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩
   · obtain ⟨hc0, hc1, hsp2, hs2, hsv2⟩ := hq
     rw [hrdi] at hsp2 hs2
@@ -481,7 +482,7 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
         (fun q hq ↦ hs2 q ?_) hsp2
       rintro (hq' | hq')
       · obtain ⟨j, hj, hw', rfl⟩ := touch_of_inRange (o := 0) (n := 328)
-          (hTn : NativeRustcVm.NoWrap t 760) (by decide) (by rwa [off_zero])
+          (hTn : NativeRustcVm.NoWrap t 688) (by decide) (by rwa [off_zero])
         exact hq (Or.inl ⟨j, hj, hw'.2, rfl⟩)
       · exact hq (Or.inr hq')
     refine cont st2 hpc2 hw2 hts2 hc0 hc1 hsv2.1 (SameOutside.mono hs2 fun q hq ↦ ?_)
@@ -512,6 +513,37 @@ theorem AtCall.ewMul (c : TCtx m0 F N t a outs)
   have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data ewMulStack)
     ewMulStack q) ↦ Transcript.inRange_callee hsp c.h8 c.hN hle hq
   refine call0 c h1.fr h1.same hsl hle hmul (Lf := fun _ ↦ False)
+    (fun m' hq ↦ ⟨hq.2.2.2, SameOutside.mono hq.2.2.1 fun q hq ↦ .inl hq⟩)
+    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) hpc (c.stackOk h1.fr.kept hsp hle)
+    fun st2 hpc2 hw2 hq _ ↦ ?_
+  obtain ⟨hc0, hc1, hso, hsv⟩ := hq
+  refine cont st2 hpc2 hw2 (h1.ts.frame hsv.2 (fun q hq ↦ c.stack_not_t (hcal hq).1) hso) hc0 hc1
+    hsv.1 (SameOutside.mono hso fun q hq ↦ hcal hq)
+
+
+/-- **`EW::square`**, from a state before the call: the square in RAX, RDX, the `TState` kept,
+the callee-saved registers kept, memory changed in the stack below the frame. -/
+theorem AtCall.ewSquare (c : TCtx m0 F N t a outs)
+    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    {s : TState} {st1 : MachineState} (h1 : AtCall m0 F N slots outs t a s st1.data)
+    (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hle : F + ewSquareStack ≤ N)
+    {next : Int64} {R : MachineState → Prop}
+    (hpc : st1.pc = Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel ∧ retOf st1.data = next)
+    (cont : ∀ st2 : MachineState, st2.pc = next → WFr m0 F N slots outs st2.data →
+      TStateAt st2.data.dmem t a s →
+      reg st2.data .rax =
+        (EW.square ⟨.ofBitVec (reg st1.data .rdi), .ofBitVec (reg st1.data .rsi)⟩).c0.toBitVec →
+      reg st2.data .rdx =
+        (EW.square ⟨.ofBitVec (reg st1.data .rdi), .ofBitVec (reg st1.data .rsi)⟩).c1.toBitVec →
+      (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
+      SameOutside st1.data.dmem st2.data.dmem (fun q ↦ InRange (stackBelow m0 N) N q ∧
+        ¬ InRange (stackBelow m0 F) (F + 8) q) →
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
+  have hsp := h1.sp
+  have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data ewSquareStack)
+    ewSquareStack q) ↦ Transcript.inRange_callee hsp c.h8 c.hN hle hq
+  refine call0 c h1.fr h1.same hsl hle hsq (Lf := fun _ ↦ False)
     (fun m' hq ↦ ⟨hq.2.2.2, SameOutside.mono hq.2.2.1 fun q hq ↦ .inl hq⟩)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) hpc (c.stackOk h1.fr.kept hsp hle)
     fun st2 hpc2 hw2 hq _ ↦ ?_

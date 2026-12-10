@@ -136,6 +136,16 @@ theorem decodeX64_rejects_f6_slash1 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF6, 0xC8, 0x01]) 0 0x1000).isOk = false := by
   decide +kernel
 
+example :
+    NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x6A, 0x80]⟩ 0 0x1000 =
+      .ok (.regular .W64 .W64 (.push (.imm (.int64 (-128)))), 2) := by
+  rfl
+
+example :
+    NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x68, 0, 0, 0, 0x80]⟩ 0 0x1000 =
+      .ok (.regular .W64 .W64 (.push (.imm (.int64 (-2147483648)))), 5) := by
+  rfl
+
 /-- Negative kernel regression (Attack B): two `PT_LOAD` segments sharing a 4 KiB virtual page
 (non-overlapping byte ranges `[0x10100, 0x10108)` and `[0x10200, 0x10208)` on page `0x10000`) are
 rejected by `loadSegmentsDisjoint`. -/

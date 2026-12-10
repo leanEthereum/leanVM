@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Spec.Bus
 public import NativeVm.Math.Layout
+public import Mathlib.Algebra.Order.BigOperators.Group.List
 
 /-!
 # `bus_layout`'s model side

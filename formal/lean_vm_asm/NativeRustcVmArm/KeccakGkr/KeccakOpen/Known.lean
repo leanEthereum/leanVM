@@ -15,7 +15,8 @@ known registers `ks'` the block's result gives (`regsOk`, `KAt.after`); a callee
 namespace NativeRustcVmArm.KeccakGkr.KeccakOpen
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
-open NativeRustcVm.Transcript (DecArea tstateBytes TStateAt)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 
 @[expose] public section
 
@@ -35,19 +36,15 @@ def KAt [Labels] (m0 : MachineData) (vars : Nat → BitVec 64) (ks : List (XReg 
   st.regs.SP.toBitVec = fbA m0 ∧
     AllOf (fun p ↦ (st.regs.getXReg p.1).toBitVec = p.2.eval (Env.ofMachine m0 (envR m0) vars)) ks
 
-/-- A register of `ks'` after a block: its value there, or a load the fold's memory gives (round
-`t`'s challenge, the slot point's or the rows' address). -/
-def ok1 (t : Nat) (S : SState) (p : XReg × Sym) : Bool :=
+/-- A register of `ks'` after a block: its value there, or the value's low limb the frame's word
+`8` gives (variable `0`). -/
+def ok1 (S : SState) (p : XReg × Sym) : Bool :=
   stable p.2 && calleeSaved p.1 &&
-    (S.reg p.1 == some p.2 ||
-      (p.2 == .var 0 && S.reg p.1 == some (.load 1 (16 * t) 8)) ||
-      (p.2 == .var 1 && S.reg p.1 == some (.load 1 (16 * t + 8) 8)) ||
-      (p.2 == .ptr 1 0 && S.reg p.1 == some (.load 0 40 8)) ||
-      (p.2 == .ptr 2 0 && S.reg p.1 == some (.load 0 48 8)))
+    (S.reg p.1 == some p.2 || (p.2 == .var 0 && S.reg p.1 == some (.load 0 8 8)))
 
 /-- The known registers `ks'` after a block, SP the frame's base. -/
-def regsOk (t : Nat) (S : SState) (ks : List (XReg × Sym)) : Bool :=
-  ks.all (ok1 t S) && S.sp == .ptr 0 0
+def regsOk (S : SState) (ks : List (XReg × Sym)) : Bool :=
+  ks.all (ok1 S) && S.sp == .ptr 0 0
 
 /-- `ks'` is part of `ks`. -/
 def subK (ks' ks : List (XReg × Sym)) : Bool :=
@@ -79,7 +76,7 @@ theorem eval_stable : ∀ (v : Sym), stable v = true → ∀ {e e' : Env}, e.reg
   | .loadx _ _ _ _, h, _, _, _, _ => nomatch h
   | .ite _ _ _, h, _, _, _, _ => nomatch h
 
-variable {a : DecArea} {c : Cx} {m0 st st' : MachineData} {vars : Nat → BitVec 64}
+variable {a : Region} {c : Cx} {m0 st st' : MachineData} {vars : Nat → BitVec 64}
   {ks ks' : List (XReg × Sym)}
 
 theorem eval_of (m m' : MachineData) {v : Sym} (h : stable v = true) :
@@ -120,26 +117,33 @@ theorem KAt.call (hk : KAt m0 vars ks st) (hw : wfK ks = true) (hs : Saved st st
 theorem wf_fold (ok : Ok a m0) (hb : Body m0 st) : (Env.ofMachine st (envR m0) vars).WF := by
   have hn := ok.nums
   have hN := hn.hN
-  obtain ⟨hfm, -, hfb⟩ := frame_ok ok.stack (show 2224 ≤ keccakOpenStack by decide)
-  have hfb' : (fbA m0).toNat = spN m0 - 2224 := hfb
+  obtain ⟨hfm, -, hfb⟩ := frame_ok ok.stack (show 2208 ≤ keccakOpenStack by decide)
+  have hfb' : (fbA m0).toNat = spN m0 - 2208 := hfb
   have := hn.sW; have := hn.sS; have := hn.rW; have := hn.rS; have := hn.s_r
+  have := hn.xW; have := hn.xS; have := hn.s_x; have := hn.r_x
   refine Env.wf_of ⟨⟨Mapped.kept' hfm hb.kept,
-      show (fbA m0).toNat + 2224 ≤ 2 ^ 64 by
+      show (fbA m0).toNat + 2208 ≤ 2 ^ 64 by
         rw [hfb']; have := m0.regs.SP.toBitVec.isLt; unfold spN; omega⟩,
     ⟨Mapped.kept' ok.slotM hb.kept, show NoWrap (slA m0) 96 by unfold NoWrap; omega⟩,
     ⟨Mapped.kept' ok.rowsM hb.kept, show NoWrap (rwA m0) 65536 by unfold NoWrap; omega⟩,
+    ⟨Mapped.kept' ok.scM hb.kept, show NoWrap (scA m0) 22528 by unfold NoWrap; omega⟩,
     trivial⟩ ?_
-  have hrn : (rwA m0).toNat + 65536 ≤ 2 ^ 64 := hn.rW
-  have p01 : Apart (fbA m0) 2224 (slA m0) 96 := by unfold Apart; omega
-  have p02 : Apart (fbA m0) 2224 (rwA m0) 65536 := by unfold Apart; omega
+  have p01 : Apart (fbA m0) 2208 (slA m0) 96 := by unfold Apart; omega
+  have p02 : Apart (fbA m0) 2208 (rwA m0) 65536 := by unfold Apart; omega
+  have p03 : Apart (fbA m0) 2208 (scA m0) 22528 := by unfold Apart; omega
   have p12 : Apart (slA m0) 96 (rwA m0) 65536 := by unfold Apart; omega
+  have p13 : Apart (slA m0) 96 (scA m0) 22528 := by unfold Apart; omega
+  have p23 : Apart (rwA m0) 65536 (scA m0) 22528 := by unfold Apart; omega
   refine List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_cons.mpr ⟨fun e he ↦ ?_,
-    List.pairwise_singleton _ _⟩⟩
+    List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_singleton _ _⟩⟩⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl | rfl
+    exacts [p01, p02, p03]
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
-    exacts [p01, p02]
+    exacts [p12, p13]
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    subst he; exact p12
+    subst he; exact p23
 
 omit [Labels] in
 theorem allOf_imp {α : Type} {P Q : α → Prop} :
@@ -155,29 +159,28 @@ theorem stable_of {p : XReg × Sym} (hw : wfK ks = true) (hp : p ∈ ks) : stabl
   exact this.2
 
 /-- **The fold's symbolic state describes the machine** where the registers `ks` are known and
-the frame's word `40` is the slot point's address. -/
+the frame's word `32` is the slot point's address. -/
 theorem match_pS (ok : Ok a m0) (hk : KAt m0 vars ks st) (hw : wfK ks = true)
-    (h40 : NativeRustcVm.WordAt st.dmem (fbA m0 + BitVec.ofNat 64 40)
+    (h40 : NativeRustcVm.WordAt st.dmem (fbA m0 + BitVec.ofNat 64 32)
       (UInt64.ofBitVec (slA m0))) :
     Match (Env.ofMachine st (envR m0) vars) (pS ks) st := by
   have hal : (fbA m0).toNat % 16 = 0 :=
-    frame_aligned ok.stack (show 2224 ≤ keccakOpenStack by decide) rfl
-  refine match_ofMachine ⟨rfl, fun _ ↦ hal, rfl, nofun, rfl, nofun, trivial⟩ ?_ ?_ trivial
-    trivial ⟨?_, trivial⟩
+    frame_aligned ok.stack (show 2208 ≤ keccakOpenStack by decide) rfl
+  refine match_ofMachine ⟨rfl, fun _ ↦ hal, rfl, nofun, rfl, nofun, rfl, nofun, trivial⟩ ?_ ?_
+    trivial trivial ⟨?_, trivial⟩
   · rw [hk.1]
     show _ = fbA m0 + BitVec.ofInt 64 0
     rw [show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl, NativeRustcVm.addr_add_zero]
   · exact allOf_imp hk.2 fun p hp h ↦ h.trans (eval_of m0 st (stable_of hw hp))
-  · show (Env.ofMachine st (envR m0) vars).load 0 40 8 = slA m0 + BitVec.ofInt 64 0
+  · show (Env.ofMachine st (envR m0) vars).load 0 32 8 = slA m0 + BitVec.ofInt 64 0
     rw [Sumcheck.load_word (env := Env.ofMachine st (envR m0) vars) (r := 0) h40,
       UInt64.toBitVec_ofBitVec, show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl,
       NativeRustcVm.addr_add_zero]
 
 /-- **The known registers after a block** from `pS ks`, by `regsOk`. -/
 theorem KAt.after {S' : SState} (hm' : Match (Env.ofMachine st (envR m0) vars) S' st')
-    {t : Nat} (ht : t < c.sl.size) (hv0 : vars 0 = (c.sl.getD t 0).c0.toBitVec)
-    (hv1 : vars 1 = (c.sl.getD t 0).c1.toBitVec) (hmid : Mid c m0 st)
-    (h : regsOk t S' ks' = true) : KAt m0 vars ks' st' := by
+    (hv0 : vars 0 = c.v.c0.toBitVec) (hmid : Mid c m0 st)
+    (h : regsOk S' ks' = true) : KAt m0 vars ks' st' := by
   simp only [regsOk, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨hall, hsp⟩ := h
   refine KAt.of_reg ?_ fun ⟨r, v⟩ hp ↦ ?_
@@ -187,30 +190,14 @@ theorem KAt.after {S' : SState} (hm' : Match (Env.ofMachine st (envR m0) vars) S
   have h1 := List.all_eq_true.mp hall _ hp
   simp only [ok1, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h1
   obtain ⟨⟨hs, -⟩, h1⟩ := h1
-  have hew := ewsAt_getD hmid.slot ht
-  obtain ⟨hl0, hl1⟩ := load_ew (env := Env.ofMachine st (envR m0) vars) (r := 1) (o := 16 * t)
-    hew
-  rcases h1 with (((h1 | ⟨rfl, h1⟩) | ⟨rfl, h1⟩) | ⟨rfl, h1⟩) | ⟨rfl, h1⟩
+  rcases h1 with h1 | ⟨rfl, h1⟩
   · rw [hm'.regs _ _ h1]; exact eval_of st m0 hs
   · rw [hm'.regs _ _ h1]
-    show (Env.ofMachine st (envR m0) vars).load 1 (16 * t) 8 = vars 0
-    rw [hl0, hv0]
-  · rw [hm'.regs _ _ h1]
-    show (Env.ofMachine st (envR m0) vars).load 1 (16 * t + 8) 8 = vars 1
-    rw [hl1, hv1]
-  · rw [hm'.regs _ _ h1]
-    show (Env.ofMachine st (envR m0) vars).load 0 40 8 = slA m0 + BitVec.ofInt 64 0
-    rw [Sumcheck.load_word (env := Env.ofMachine st (envR m0) vars) (r := 0) hmid.sw,
-      UInt64.toBitVec_ofBitVec, show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl,
-      NativeRustcVm.addr_add_zero]
-  · rw [hm'.regs _ _ h1]
-    show (Env.ofMachine st (envR m0) vars).load 0 48 8 = rwA m0 + BitVec.ofInt 64 0
-    rw [Sumcheck.load_word (env := Env.ofMachine st (envR m0) vars) (r := 0) hmid.rw,
-      UInt64.toBitVec_ofBitVec, show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl,
-      NativeRustcVm.addr_add_zero]
+    show (Env.ofMachine st (envR m0) vars).load 0 8 8 = vars 0
+    rw [Sumcheck.load_word (env := Env.ofMachine st (envR m0) vars) (r := 0) hmid.v0, hv0]
 
 omit [Labels] in
-theorem wfK_of_regsOk {t : Nat} {S : SState} (h : regsOk t S ks = true) : wfK ks = true := by
+theorem wfK_of_regsOk {S : SState} (h : regsOk S ks = true) : wfK ks = true := by
   simp only [regsOk, Bool.and_eq_true] at h
   refine List.all_eq_true.mpr fun p hp ↦ ?_
   have := List.all_eq_true.mp h.1 p hp

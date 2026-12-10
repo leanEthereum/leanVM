@@ -26,7 +26,7 @@ public section
 theorem no_written [Labels] {env : Env} {S : SState} (h : S.mem = []) {q : BitVec 64} :
     ¬ Written env S q := fun ⟨_, hw, _⟩ ↦ by rw [h] at hw; cases hw
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- **`b21`**: the tag `v` in RAX written to the output, the return. -/
 theorem exit21 (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {d : MachineData}

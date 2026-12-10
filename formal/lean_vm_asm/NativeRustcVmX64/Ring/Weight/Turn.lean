@@ -35,7 +35,7 @@ abbrev PowI (m0 : MachineData) (n : Nat) (d : MachineData) : Prop := SlotsAt m0 
 
 /-- Power `l` while squaring the powers of turn `n`, those below `j` done. -/
 abbrev SqF (m0 : MachineData) (n j l : Nat) : EW :=
-  if l < j then Pw m0 n l * Pw m0 n l else Pw m0 n l
+  if l < j then (Pw m0 n l).square else Pw m0 n l
 
 abbrev SqI (m0 : MachineData) (n j : Nat) (d : MachineData) : Prop :=
   SlotsAt m0 d (SqF m0 n j) (nR m0)
@@ -68,7 +68,7 @@ theorem Tot_succ {n : Nat} (hn : n < 64) :
   rfl
 
 theorem Pw_succ {n l : Nat} (hn : n < 64) (hl : l < nR m0) :
-    Pw m0 (n + 1) l = Pw m0 n l * Pw m0 n l := by
+    Pw m0 (n + 1) l = (Pw m0 n l).square := by
   unfold Pw
   rw [A_succ hn]
   exact getD_map_sq (by rw [size_A]; exact hl)
@@ -88,7 +88,7 @@ theorem sqF_succ {n j l : Nat} (hl : l ≠ j) : SqF m0 n (j + 1) l = SqF m0 n j 
   · rw [ite_eq_left h1, ite_eq_left (by omega)]
   · rw [ite_eq_right h1, ite_eq_right (by omega)]
 
-theorem sqF_new {n j : Nat} : SqF m0 n (j + 1) j = Pw m0 n j * Pw m0 n j := ite_eq_left (Nat.lt_succ_self j)
+theorem sqF_new {n j : Nat} : SqF m0 n (j + 1) j = (Pw m0 n j).square := ite_eq_left (Nat.lt_succ_self j)
 
 theorem sqF_done {n l : Nat} (hn : n < 64) (hl : l < nR m0) : SqF m0 n (nR m0) l = Pw m0 (n + 1) l := by
   rw [Pw_succ hn hl]

@@ -8,9 +8,9 @@ public import NativeRustcVmX64.Whir.MathFrame
 
 The row's words at the entry (`rowW`), the lanes the model asks for (`revL` at level `0`, `pairL`
 later; `lanes_rev`, `lanes_pair`), the lanes written so far (`Lanes`), what every state of the body
-keeps (`Body`: the frame with RBX in its slot, `Transcript.Frame`; memory changed only in the lanes
-and that slot), and the steps every path takes: a block from the entry's environment (`chain_fr`,
-`chain_same`), a block writing lanes (`same_lanes`), the return (`done`).
+keeps (`Body`: the return address at RSP, `Transcript.Frame` without slots; memory changed only in
+the lanes), and the steps every path takes: a block from the entry's environment (`chain_same`), a
+block writing lanes (`same_lanes`), a return (`chain_ret`, `done`).
 -/
 
 namespace NativeRustcVmX64.Whir.LanesOf
@@ -47,10 +47,10 @@ def outs (m0 : MachineData) : List Region := [⟨outOf m0, lanesBytes⟩]
 def Lanes (m0 : MachineData) (f : Nat → EW) (c : Nat) (st : MachineData) : Prop :=
   ∀ j < c, NativeRustcVm.EWAt st.dmem (outOf m0 + BitVec.ofNat 64 (16 * j)) (f j)
 
-/-- **A state of the body**: the frame, RBX in its slot and RSP there; memory changed only in the
-lanes and the slot; the lanes `f` below `c` written. -/
+/-- **A state of the body**: RSP at the return address; memory changed only in the lanes; the lanes
+`f` below `c` written. -/
 structure Body (m0 : MachineData) (f : Nat → EW) (c : Nat) (st : MachineData) : Prop where
-  fr : Transcript.Frame m0 8 slots 0 st
+  fr : Transcript.Frame m0 0 slots 0 st
   same : ChangesIn m0 st lanesOfStack (outs m0)
   lanes : Lanes m0 f c st
 
@@ -63,9 +63,7 @@ end
 public section
 
 theorem lanesBytes_eq : lanesBytes = 1024 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 8 := by decide
-
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 0 := by decide
 
 
 /-! ## The model -/
@@ -97,13 +95,14 @@ theorem lanes_pair {m0 : MachineData} (h0 : (reg m0 .rdi).toNat ≠ 0) :
 section
 variable {m0 st st' : MachineData}
 
-theorem pre_stack (hpre : LanesOfPre m0) : StackOk m0 8 := hpre.1
+theorem pre_stack (hpre : LanesOfPre m0) : StackOk m0 0 := hpre.1
+theorem pre_len (hpre : LanesOfPre m0) : lenOf m0 ≤ 64 := hpre.2.1
 
 /-- The row and the lanes: readable, apart from the stack and from each other. -/
-theorem pre_row (hpre : LanesOfPre m0) : WhirIn m0 (rowOf m0) (8 * lenOf m0) 8 := hpre.2.1
-theorem pre_out (hpre : LanesOfPre m0) : WhirIn m0 (outOf m0) 1024 8 := hpre.2.2.1
+theorem pre_row (hpre : LanesOfPre m0) : WhirIn m0 (rowOf m0) (8 * lenOf m0) 0 := hpre.2.2.1
+theorem pre_out (hpre : LanesOfPre m0) : WhirIn m0 (outOf m0) 1024 0 := hpre.2.2.2.1
 theorem pre_apart (hpre : LanesOfPre m0) : Apart (outOf m0) 1024 (rowOf m0) (8 * lenOf m0) :=
-  hpre.2.2.2
+  hpre.2.2.2.2
 
 /-- **The row's words** in a body: apart from the lanes and the stack. -/
 theorem row_word (hpre : LanesOfPre m0) (hc : ChangesIn m0 st lanesOfStack (outs m0)) {i : Nat}
@@ -117,8 +116,7 @@ theorem row_word (hpre : LanesOfPre m0) (hc : ChangesIn m0 st lanesOfStack (outs
     subst hr'
     exact Arrays.not_inRange_of_apart (Arrays.apart_symm (pre_apart hpre)) hr.1.2 ho.1.2
       (by omega) hp
-  · exact Arrays.not_inRange_of_apart (Arrays.apart_mono hr.2 (by decide : 8 ≤ 8 + 8)) hr.1.2
-      (NativeRustcVm.NoWrap.mono (stack_noWrap (pre_stack hpre)) (by omega)) (by omega) h
+  · exact absurd h (by simp [lanesOfStack, NativeRustcX64.InRange])
 
 theorem Lanes.of_dmem {f : Nat → EW} {c : Nat} (h : Lanes m0 f c st) (hd : st'.dmem = st.dmem) :
     Lanes m0 f c st' := by
@@ -169,10 +167,10 @@ theorem load_row (hpre : LanesOfPre m0) (hc : ChangesIn m0 st lanesOfStack (outs
 
 /-! ## Environments -/
 
-/-- The frame's region: mapped, not wrapping. -/
+/-- The return address's region: mapped, not wrapping. -/
 theorem frame_ok8 (hpre : LanesOfPre m0) (hk : Kept m0.dmem st.dmem) :
-    NativeRustcVm.Mapped st.dmem (stackBelow m0 8) (8 + 8) ∧
-      NativeRustcVm.NoWrap (stackBelow m0 8) (8 + 8) :=
+    NativeRustcVm.Mapped st.dmem (stackBelow m0 0) (0 + 8) ∧
+      NativeRustcVm.NoWrap (stackBelow m0 0) (0 + 8) :=
   ⟨fun i hi ↦ hk _ ((pre_stack hpre).2.2 i hi), Transcript.frame_noWrap (pre_stack hpre) le_rfl⟩
 
 /-- **A loop turn's environment**: the frame, `n` bytes of the row from byte `o`, `n'` bytes of
@@ -180,7 +178,7 @@ the lanes from byte `c`. -/
 theorem wf3 (hpre : LanesOfPre m0) (hk : Kept m0.dmem st.dmem) {o n c n' : Nat}
     (hrow : o + n ≤ 8 * lenOf m0) (hout : c + n' ≤ 1024) (hn : 0 < n) (hn' : 0 < n')
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (frameEnv m0 st 8 [(rowOf m0 + BitVec.ofNat 64 o, n), (outOf m0 + BitVec.ofNat 64 c, n')]
+    (frameEnv m0 st 0 [(rowOf m0 + BitVec.ofNat 64 o, n), (outOf m0 + BitVec.ofNat 64 c, n')]
       vars ret).WF := by
   have hr := pre_row hpre
   have ho := pre_out hpre
@@ -190,8 +188,8 @@ theorem wf3 (hpre : LanesOfPre m0) (hk : Kept m0.dmem st.dmem) {o n c n' : Nat}
   have ho' := Readable.keep (Readable.sub ho.1 hout) hk
   have h1 : (rowOf m0).toNat + 8 * lenOf m0 ≤ 2 ^ 64 := hr.1.2
   have h2 : (outOf m0).toNat + 1024 ≤ 2 ^ 64 := ho.1.2
-  have hrs : Apart (rowOf m0) (8 * lenOf m0) (stackBelow m0 8) (8 + 8) := hr.2
-  have hos : Apart (outOf m0) 1024 (stackBelow m0 8) (8 + 8) := ho.2
+  have hrs : Apart (rowOf m0) (8 * lenOf m0) (stackBelow m0 0) (0 + 8) := hr.2
+  have hos : Apart (outOf m0) 1024 (stackBelow m0 0) (0 + 8) := ho.2
   unfold Apart at hap hrs hos
   have e1 : (rowOf m0 + BitVec.ofNat 64 o).toNat = (rowOf m0).toNat + o :=
     toNat_add_ofNat _ _ (by omega)
@@ -199,40 +197,40 @@ theorem wf3 (hpre : LanesOfPre m0) (hk : Kept m0.dmem st.dmem) {o n c n' : Nat}
     toNat_add_ofNat _ _ (by omega)
   refine Transcript.frame_wf (frame_ok8 hpre hk) (Transcript.rest2_ok ⟨hr'.1, hr'.2⟩ ⟨ho'.1, ho'.2⟩
     fun _ h ↦ h) (Transcript.pairwise3 ?_ ?_ ?_)
-  · show NativeRustcVm.Apart (stackBelow m0 8) (8 + 8) (rowOf m0 + BitVec.ofNat 64 o) n
+  · show NativeRustcVm.Apart (stackBelow m0 0) (0 + 8) (rowOf m0 + BitVec.ofNat 64 o) n
     unfold NativeRustcVm.Apart; rw [e1]; omega
-  · show NativeRustcVm.Apart (stackBelow m0 8) (8 + 8) (outOf m0 + BitVec.ofNat 64 c) n'
+  · show NativeRustcVm.Apart (stackBelow m0 0) (0 + 8) (outOf m0 + BitVec.ofNat 64 c) n'
     unfold NativeRustcVm.Apart; rw [e2]; omega
   · show NativeRustcVm.Apart (rowOf m0 + BitVec.ofNat 64 o) n (outOf m0 + BitVec.ofNat 64 c) n'
     unfold NativeRustcVm.Apart; rw [e1, e2]; omega
 
 /-- The frame's environment alone. -/
 theorem wf1 (hpre : LanesOfPre m0) (hk : Kept m0.dmem st.dmem) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : (frameEnv m0 st 8 [] vars ret).WF :=
+    {ret : BitVec 64} : (frameEnv m0 st 0 [] vars ret).WF :=
   Transcript.frame_wf (frame_ok8 hpre hk) (fun _ h ↦ absurd h List.not_mem_nil)
     (List.pairwise_singleton _ _)
 
 /-! ## Changes -/
 
-/-- **A block writing only RBX's slot** (region 0 below `8`), from the entry. -/
+/-- **A chain of blocks writing nothing** (region 0 below `0`), from the entry. -/
 theorem chain_same [Labels] {S : SState} (hpre : LanesOfPre m0)
-    (hm : Match (frameEnv m0 m0 8 []) S st) (hw : writesBelow S 0 8 = true) :
+    (hm : Match (frameEnv m0 m0 0 []) S st) (hw : writesBelow S 0 0 = true) :
     ChangesIn m0 st lanesOfStack (outs m0) := by
   have hwf := wf1 (st := m0) (vars := fun _ ↦ 0) (ret := 0) hpre fun _ h ↦ h
-  have hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by
+  have hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 0 := by
     intro w hw'
     simp only [writesBelow, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
       decide_eq_true_eq] at hw
     exact hw w hw'
   have := Transcript.sameOutside_low hwf hm (r := 0) rfl (by omega) hS
-  exact fun p hp ↦ this p fun h ↦ hp (.inr h)
+  exact fun p _ ↦ this p fun h ↦ absurd h (by simp [NativeRustcVm.InRange])
 
 /-- **A block writing only lanes**: region `2` from byte `c` of the lanes, below `len`. -/
 theorem same_lanes [Labels] {S : SState} {rest0 : BitVec 64 × Nat} {c n' len : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hpre : LanesOfPre m0)
     (hc : ChangesIn m0 st lanesOfStack (outs m0))
-    (hwf : (frameEnv m0 st 8 [rest0, (outOf m0 + BitVec.ofNat 64 c, n')] vars ret).WF)
-    (hm : Match (frameEnv m0 st 8 [rest0, (outOf m0 + BitVec.ofNat 64 c, n')] vars ret) S st')
+    (hwf : (frameEnv m0 st 0 [rest0, (outOf m0 + BitVec.ofNat 64 c, n')] vars ret).WF)
+    (hm : Match (frameEnv m0 st 0 [rest0, (outOf m0 + BitVec.ofNat 64 c, n')] vars ret) S st')
     (hw : writesBelow S 2 len = true) (hlen : len ≤ n') (hcl : c + len ≤ 1024) :
     ChangesIn m0 st' lanesOfStack (outs m0) ∧
       SameOutside st.dmem st'.dmem (InRange (outOf m0 + BitVec.ofNat 64 c) len) := by
@@ -254,30 +252,17 @@ end
 section
 variable {m0 st : MachineData}
 
-/-- **The postcondition with lanes**: the model's `n ≤ 64` lanes written, RAX `1`, RDX `n`. -/
+/-- **The postcondition**: the model's `n` lanes written, their count in RAX. -/
 theorem post_some {f : Nat → EW} {n : Nat} (hc : ChangesIn m0 st lanesOfStack (outs m0))
     (hs : Saved m0 st) (hl : Lanes m0 f n st) (hsz : (lanesM m0).size = n)
-    (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j) (hn : n ≤ 64)
-    (hax : reg st .rax = 1#64) (hdx : (reg st .rdx).toNat = n) : LanesOfPost m0 st := by
-  refine ⟨?_, hc, hs⟩
-  have hc : (lanesM m0).size ≤ laneCap := by rw [hsz]; exact hn
-  show if (lanesM m0).size ≤ laneCap then _ else _
-  simp only [hc, ↓reduceIte]
-  refine ⟨hax, hdx.trans hsz.symm, ?_⟩
+    (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j)
+    (hax : (reg st .rax).toNat = n) : LanesOfPost m0 st := by
+  refine ⟨hax.trans hsz.symm, ?_, hc, hs⟩
   show NativeRustcVm.EWsAt st.dmem (outOf m0) (lanesM m0).toList
   refine NativeRustcVm.ewsAt_iff.mpr fun i hi ↦ ?_
   have hi' : i < (lanesM m0).size := by simpa using hi
   rw [Array.getElem_toList, hf i hi']
   exact hl i (by omega)
-
-/-- **The postcondition without**: more than 64 lanes, RAX `0`. -/
-theorem post_none (hc : ChangesIn m0 st lanesOfStack (outs m0)) (hs : Saved m0 st)
-    (hsz : 64 < (lanesM m0).size) (hax : reg st .rax = 0#64) : LanesOfPost m0 st := by
-  refine ⟨?_, hc, hs⟩
-  have hc : ¬(lanesM m0).size ≤ laneCap := by unfold laneCap; omega
-  show if (lanesM m0).size ≤ laneCap then _ else _
-  simp only [hc, ↓reduceIte]
-  exact hax
 
 end
 
@@ -364,12 +349,12 @@ theorem inf (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixA
     (hne : b ≠ []) : b.IsInfixAt Host.prog (k + j) :=
   hb.trans hp.1 hne
 
-/-- **A return from the entry's environment**: a chain of blocks writing only RBX's slot, ending
-in `EpiOk` without slots (RBX loaded from its write). -/
+/-- **A return from the entry's environment**: a chain of blocks writing nothing, ending in
+`EpiOk`. -/
 theorem chain_ret {m0 : MachineData} (hpre : LanesOfPre m0) {S : SState} {st : MachineState}
-    {nx : Int64} (hm : Match (frameEnv m0 m0 8 []) S st.data)
-    (hpc : PcOk (frameEnv m0 m0 8 []) (.ret (.load 0 8 8)) nx st)
-    (he : NativeRustcVmX64.Transcript.EpiOk 8 [] S = true) (hw : writesBelow S 0 8 = true) :
+    {nx : Int64} (hm : Match (frameEnv m0 m0 0 []) S st.data)
+    (hpc : PcOk (frameEnv m0 m0 0 []) (.ret (.load 0 0 8)) nx st)
+    (he : NativeRustcVmX64.Transcript.EpiOk 0 slots S = true) (hw : writesBelow S 0 0 = true) :
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ChangesIn m0 st.data lanesOfStack (outs m0) ∧ Saved m0 st.data := by
   have hwf := wf1 (st := m0) (vars := fun _ ↦ 0) (ret := 0) hpre fun _ h ↦ h
@@ -379,28 +364,29 @@ theorem chain_ret {m0 : MachineData} (hpre : LanesOfPre m0) {S : SState} {st : M
   rw [hpc]
   exact Transcript.Frame.load_ret Transcript.Frame.entry (pre_stack hpre) le_rfl
 
-/-- **The return from the frame** (`b10`): from a body with the `n` lanes the model asks for,
-RAX `1`, RDX `n`. -/
+/-- **A return from a body** (`b8` or `b13`, run from `midS0`, writing nothing): the `n` lanes the
+model asks for, RAX then `n`. -/
 theorem done (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {f : Nat → EW}
     {n : Nat} {st : MachineData} (hb : Body m0 f n st) (hsz : (lanesM m0).size = n)
-    (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j) (hn : n ≤ 64)
-    (hax : reg st .rax = 1#64) (hdx : (reg st .rdx).toNat = n) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.LanesOf.b10Offset)⟩ := by
+    (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j) {b : List Directive} {j : Nat}
+    (hbi : b.IsInfixAt code j) (hne : b ≠ []) {S : SState}
+    (hrun : exec b midS0 = some (S, .ret (.load 0 0 8)))
+    (he : NativeRustcVmX64.Transcript.EpiOk 0 slots S = true ∧ S.mem = [])
+    (hax : ∀ d : MachineData, Match (frameEnv m0 st 0 [] (fun _ ↦ 0) 0) S d →
+      (reg d .rax).toNat = n) :
+    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + j)⟩ := by
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept
-  have hm : Match (frameEnv m0 st 8 [] (fun _ ↦ 0) 0) midS0 st :=
+  have hm : Match (frameEnv m0 st 0 [] (fun _ ↦ 0) 0) midS0 st :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
-  refine exec_then (inf hp b10_in_code (by simp [b10])) run_b10 hwf (by intro l h; cases h) hm
+  refine exec_then (inf hp hbi hne) hrun hwf (by intro l h; cases h) hm
     fun st' hm' hpc ↦ .done _ ?_
-  obtain ⟨he, hmem⟩ := after_eq run_b10 ▸ epi_b10
-  obtain ⟨hs, hrsp⟩ := Transcript.Frame.epilogue hb.fr hwf hm' he
-  have hd : st'.data.dmem = st.dmem := hm'.dmem_eq hwf hmem
+  obtain ⟨hs, hrsp⟩ := Transcript.Frame.epilogue hb.fr hwf hm' he.1
+  have hd : st'.data.dmem = st.dmem := hm'.dmem_eq hwf he.2
   refine ⟨?_, hrsp, post_some (fun p hp ↦ by rw [hd]; exact hb.same p hp) hs
-    (hb.lanes.of_dmem hd) hsz hf hn ?_ ?_⟩
-  · simp only [PcOk] at hpc
-    rw [hpc]
-    exact Transcript.Frame.load_ret hb.fr (pre_stack hpre) le_rfl
-  · exact (hm'.regs .rax _ rfl).trans hax
-  · exact (congrArg BitVec.toNat (hm'.regs .rdx _ rfl)).trans hdx
+    (hb.lanes.of_dmem hd) hsz hf (hax _ hm')⟩
+  simp only [PcOk] at hpc
+  rw [hpc]
+  exact Transcript.Frame.load_ret hb.fr (pre_stack hpre) le_rfl
 
 end
 

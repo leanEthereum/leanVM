@@ -13,22 +13,22 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 theorem extHighStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
     {st : MachineState} {V : Vs} (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b49Offset wrA t45 (vv m0 V) st)
-    (hbuf : NativeRustcVm.BufEWAt st.data.dmem (off (fb m0) 408) 36 (inst.toList.take 4))
+    (hbuf : NativeRustcVm.BufEWAt st.data.dmem (off (fb m0) 440) 36 (inst.toList.take 4))
     {R : MachineState → Prop}
     (cont : ∀ st', At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b51Offset wrA t45 (vv m0 V) st' →
-      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 408) 36 inst.toList →
-      Chg m0 st.data.dmem st'.data.dmem [(0, 152), (408, 584), (3296, 48)] [] →
+      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 440) 36 inst.toList →
+      Chg m0 st.data.dmem st'.data.dmem [(0, 184), (440, 584), (3328, 48)] [] →
       Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have c := ctx_of hpre
@@ -61,12 +61,12 @@ theorem extSlotStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst out
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
     {st : MachineState} {V : Vs} {slot : Array EW}
     (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b51Offset wrA t45 (vv m0 V) st)
-    (hbuf : NativeRustcVm.BufEWAt st.data.dmem (off (fb m0) 408) 36 inst.toList)
-    (hslot : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 232) slot.toList)
+    (hbuf : NativeRustcVm.BufEWAt st.data.dmem (off (fb m0) 440) 36 inst.toList)
+    (hslot : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 264) slot.toList)
     (h6 : slot.size = 6) {R : MachineState → Prop}
     (cont : ∀ st', At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b53Offset wrA t52 (vv m0 V) st' →
-      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 408) 36 (inst.toList ++ slot.toList) →
-      Chg m0 st.data.dmem st'.data.dmem [(0, 152), (408, 584), (3296, 48)] [] →
+      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 440) 36 (inst.toList ++ slot.toList) →
+      Chg m0 st.data.dmem st'.data.dmem [(0, 184), (440, 584), (3328, 48)] [] →
       Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have c := ctx_of hpre
@@ -76,8 +76,8 @@ theorem extSlotStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst out
     (by decide) (by decide) (by decide) rfl rfl (by decide) (by decide) rfl rfl rfl
     rfl rfl (by decide) rfl rfl rfl rfl rfl b52_in_code (by simp [b52]) run_b52
     (by decide) (by decide) (by decide) (by decide) rfl rfl (by decide) hat
-    (Sr := off (fb m0) 232) (n := 6) (xs := inst.toList) (ys := slot.toList)
-    (fun mc hmc ↦ (hmc.regs .rsi _ rfl).trans (ev_frame 232))
+    (Sr := off (fb m0) 264) (n := 6) (xs := inst.toList) (ys := slot.toList)
+    (fun mc hmc ↦ (hmc.regs .rsi _ rfl).trans (ev_frame 264))
     (fun mc hmc ↦ congrArg BitVec.toNat (hmc.regs .rdx _ rfl))
     (fun mc hmc hch ↦ ?_) (fun mc hmc ca ↦ ?_) (by simp; omega) ?_
   · refine ⟨NativeRustcVm.Layout.BufEWAt.of_same hbuf

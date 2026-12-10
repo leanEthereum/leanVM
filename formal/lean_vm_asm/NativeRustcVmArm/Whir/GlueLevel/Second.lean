@@ -35,7 +35,7 @@ structure AtB8 (s : WhirStateW) (m0 m : MachineData) : Prop where
   claim : EWAt m.dmem (off (pOf m0) 0) (claim2 s m0)
   len : WordAt m.dmem (off (pOf m0) gluedOff) (s.glued.size + 1).toUInt64
   g1 : GluedAt m.dmem (off (pOf m0) (o1 s)) (g1Of s m0)
-  sc : EWAt m.dmem (off (pOf m0) (o2 s)) (lamOf m0 * lamOf m0)
+  sc : EWAt m.dmem (off (pOf m0) (o2 s)) ((lamOf m0).square)
   fs : WordAt m.dmem (off (off (pOf m0) (o2 s)) 16) s.alphas.size.toUInt64
   kind : WordAt m.dmem (off (off (pOf m0) (o2 s)) 24) 1
   mu : WordAt m.dmem (off (off (pOf m0) (o2 s)) 32) m0.regs.X3
@@ -167,7 +167,7 @@ theorem second_step (hp : Placed code k)
       exact count_succ s.glued.size
     rw [hv] at this
     exact this
-  have hsc7 : EWAt st7.data.dmem (off p (o2 s)) (lamOf m0 * lamOf m0) := by
+  have hsc7 : EWAt st7.data.dmem (off p (o2 s)) ((lamOf m0).square) := by
     rw [← h.l2, NativeRustcVm.ewAt_iff]
     refine ⟨?_, ?_⟩
     · have := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm7 hb3 (o := 0) (by decide)

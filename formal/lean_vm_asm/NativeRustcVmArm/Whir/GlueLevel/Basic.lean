@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Whir.GlueLevel.Exec
 public import NativeRustcVmArm.Whir.GlueLevel.Mem
 public import NativeRustcVmArm.Whir.Frame
@@ -185,6 +186,26 @@ theorem mul_call (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel
       simp only at hpc' hq
       rw [hpc', hpc.2]
       refine cont m (hfr.call (N' := ewMulStack) hpre.1.2.1 (by decide) (by simp) slots_le
+        (fun _ h ↦ h) (state_not_frame hpre) hq.2.2.2 fun q hq' ↦ hq.2.2.1 q fun h ↦ hq' (.inl h))
+        ?_ hq
+      intro q hq'
+      rw [hq.2.2.1 q fun h ↦ hq' (inRange_stack_sub h hfr.sp (by decide) hpre.1.2.1)]
+      exact hso q hq'
+
+/-- **A call of `EW::square`** keeps the frame and the memory outside the stack. -/
+theorem sq_call (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hpre : GlueLevelPre s m0) {st : MachineState} {next : Int64} (hfr : FR m0 st.data)
+    (hso : SO m0 st.data)
+    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel ∧ retOf st.data = next)
+    {R : MachineState → Prop}
+    (cont : ∀ m, FR m0 m → SO m0 m → EWSquarePost st.data m →
+      Eventually (step1 Host.exe) R ⟨m, next⟩) :
+    Eventually (step1 Host.exe) R st :=
+  Eventually.bind (Spec.apply hsq hpc.1 (hfr.stackOk hpre.1 (by decide) (by decide)))
+    fun ⟨m, pc⟩ ⟨hpc', hq⟩ ↦ by
+      simp only at hpc' hq
+      rw [hpc', hpc.2]
+      refine cont m (hfr.call (N' := ewSquareStack) hpre.1.2.1 (by decide) (by simp) slots_le
         (fun _ h ↦ h) (state_not_frame hpre) hq.2.2.2 fun q hq' ↦ hq.2.2.1 q fun h ↦ hq' (.inl h))
         ?_ hq
       intro q hq'

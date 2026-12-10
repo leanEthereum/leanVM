@@ -17,7 +17,8 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 open NativeRustcVmArm.Bus.Gkr (Fr.runBlock at_pc)
 
@@ -25,7 +26,7 @@ open NativeRustcVmArm.Bus.Gkr (Fr.runBlock at_pc)
 
 /-- **The front's memory** from the prologue to the first check: the frame's words
 (`projWords`), the product, the `TState`. -/
-structure FM [Labels] (m0 : MachineData) (a : DecArea) (s1 : TState) (p : Array EW)
+structure FM [Labels] (m0 : MachineData) (a : Region) (s1 : TState) (p : Array EW)
     (d : DataMem) : Prop where
   fw : Bus.FrameWords d (base m0 2032) (projWords m0)
   prod : NativeRustcVm.EWsAt d (loc m0 152) p.toList
@@ -36,7 +37,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **`FM` kept** by changes below the frame. -/
 theorem FM.bel (h : VerifyLayerPre a s c m0) {s1 : TState} {p : Array EW} {d d' : DataMem}
@@ -114,7 +115,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **The prologue**: the product read, the projection's head at coefficient `0`. -/
 theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
@@ -151,12 +152,12 @@ theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   -- `read_scalars(t, product, 47)`.
   refine rs_call h hrs (o := 152) (n := 47) (by omega) hfb1 hpc1 (kg k1 .X0) x1v x2v hts1
     fun m2 hfb2 hx2 hok2 hcs2 hs2 ↦ ?_
-  have k2 : Bus.KeepRegs [.X19, .X20, .X21, .X23, .X28] st1.data m2 :=
+  have k2 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X23, .X24] st1.data m2 :=
     Bus.KeepRegs.of_call hcs2 rfl
   -- `b1`: `None` if that failed.
   refine Fr.runBlock hS N_ge rfl hfb2 (blk hp b1_in_code (by simp [b1])) e1 rfl rfl
     (by decide) (by decide) fun st2 hfb3 hd3 hm3 hpc3 ↦ ?_
-  have k3 : Bus.KeepRegs [.X0, .X19, .X20, .X21, .X23, .X28] m2 st2.data :=
+  have k3 : Bus.KeepRegs [.X0, .X19, .X20, .X21, .X22, .X23, .X24] m2 st2.data :=
     Bus.KeepRegs.of_block hm3 rfl
   have hc3 : SBool.eval (Env.ofMachine m2 [(base m0 2032, 2032)])
       (.cmp .eq .W32 (.reg .X0) (.lit 0)) = !((readScalars 47).run s).isSome := by
@@ -202,44 +203,48 @@ theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
         (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) = true := by
       rw [sb_cmp, ult_apply, l16, litN 17, hmun]
       exact decide_eq_true (by omega)
-    have r25 : (st3.data.regs.getXReg .X25).toBitVec.toNat = c.mu.size := by
-      rw [hm4.regs .X25 _ rfl, iteT hcnd, l16, hmun]
-    have r23 : (st3.data.regs.getXReg .X23).toBitVec.toNat = 2 * (c.mu.size / 2) := by
-      rw [hm4.regs .X23 _ rfl, ev_bin, iteT hcnd, l16, ev_lit, and_apply, BitVec.toNat_and,
+    have r27 : (st3.data.regs.getXReg .X27).toBitVec.toNat = c.mu.size := by
+      rw [hm4.regs .X27 _ rfl, iteT hcnd, l16, hmun]
+    have r24 : (st3.data.regs.getXReg .X24).toBitVec.toNat = 2 * (c.mu.size / 2) := by
+      rw [hm4.regs .X24 _ rfl, ev_bin, iteT hcnd, l16, ev_lit, and_apply, BitVec.toNat_and,
         hmun, BitVec.toNat_ofNat, show 30 % 2 ^ 64 = 30 from rfl, and30 _ (by omega)]
     have r19 : (st3.data.regs.getXReg .X19).toBitVec = cA m0 + BitVec.ofNat 64 32 := by
       rw [hm4.regs .X19 _ rfl, iteT hcnd, ev_ptr]
       rfl
-    have r24 : (st3.data.regs.getXReg .X24).toBitVec = projectAddr := by
-      rw [hm4.regs .X24 _ rfl]
+    have r26 : (st3.data.regs.getXReg .X26).toBitVec = projectAddr := by
+      rw [hm4.regs .X26 _ rfl]
       rfl
-    have r26 : (st3.data.regs.getXReg .X26).toBitVec = projectAddr + BitVec.ofNat 64 8 := by
-      rw [hm4.regs .X26 _ rfl, ev_bin, ev_lit, add_apply]
+    have r28 : (st3.data.regs.getXReg .X28).toBitVec = projectAddr + BitVec.ofNat 64 8 := by
+      rw [hm4.regs .X28 _ rfl, ev_bin, ev_lit, add_apply]
       rfl
-    have r27 : (st3.data.regs.getXReg .X27).toBitVec.toNat = 1 := by
-      rw [hm4.regs .X27 _ rfl, litN 1]
-    have r20 : (st3.data.regs.getXReg .X20).toBitVec.toNat = 0 := by
-      rw [hm4.regs .X20 _ rfl, litN 0]
+    have r21 : (st3.data.regs.getXReg .X21).toBitVec.toNat = 1 := by
+      rw [hm4.regs .X21 _ rfl, litN 1]
     have r29 : (st3.data.regs.getXReg .X29).toBitVec.toNat = 0 := by
       rw [hm4.regs .X29 _ rfl, litN 0]
-    have r21 : st3.data.regs.getXReg .X21 = 0 := reg_val hm4 rfl (x := 0) (by rw [ev_lit]; rfl)
+    have r25 : (st3.data.regs.getXReg .X25).toBitVec.toNat = 0 := by
+      rw [hm4.regs .X25 _ rfl, litN 0]
+    have r20 : st3.data.regs.getXReg .X20 = 0 := reg_val hm4 rfl (x := 0) (by rw [ev_lit]; rfl)
     have r22 : st3.data.regs.getXReg .X22 = 0 := reg_val hm4 rfl (x := 0) (by rw [ev_lit]; rfl)
-    have r28 : (st3.data.regs.getXReg .X28).toBitVec = loc m0 152 := by
-      rw [Bus.keep_reg hm4 rfl, kg k3 .X28, kg k2 .X28, hm1.regs .X28 _ rfl, ev_ptr]
+    have r23 : (st3.data.regs.getXReg .X23).toBitVec = loc m0 152 := by
+      rw [Bus.keep_reg hm4 rfl, kg k3 .X23, kg k2 .X23, hm1.regs .X23 _ rfl, ev_ptr]
       rfl
     -- the words `b2` writes.
-    have q23 : (Sym.reg .X23).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
-        sA m0 := by
-      rw [ev_regU, kg k3 .X23, kg k2 .X23]
-      exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X4) rfl)
     have q21 : (Sym.reg .X21).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
+        sA m0 := by
+      rw [ev_regU, kg k3 .X21, kg k2 .X21]
+      exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X4) rfl)
+    have q24 : (Sym.reg .X24).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
         (packW m0).toBitVec := by
-      rw [ev_regU, kg k3 .X21, kg k2 .X21, hm1.regs .X21 _ rfl]
+      rw [ev_regU, kg k3 .X24, kg k2 .X24, hm1.regs .X24 _ rfl]
       exact packW_eq m0
-    have q20 : (Sym.reg .X20).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
+    have q22 : (Sym.reg .X22).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
         m0.regs.X0.toBitVec := by
-      rw [ev_regU, kg k3 .X20, kg k2 .X20]
+      rw [ev_regU, kg k3 .X22, kg k2 .X22]
       exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X0) rfl)
+    have q20 : (Sym.reg .X20).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
+        m0.regs.X5.toBitVec := by
+      rw [ev_regU, kg k3 .X20, kg k2 .X20]
+      exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X5) rfl)
     have hrsN : readScalarsStack ≤ 1616 := by have := le_rs; rw [stack_eq] at this; omega
     have w128a : NativeRustcVm.WordAt st1.data.dmem (loc m0 128) m0.regs.X2 := w128
     have w128b : NativeRustcVm.WordAt m2.dmem (loc m0 128) m0.regs.X2 :=
@@ -254,42 +259,45 @@ theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       keep_blk hm4 hwfc (o := 128) (L := 8) (by omega)
         (fun w hw ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-          rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
+          rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
         (le_of_eq (NativeRustcVm.length_wordBytes _)) (by rw [hd23]; exact w128b)
     have w144 := Bus.wordAt_write (r := 0) (o := 144) hm4 rfl (by omega)
       (v := .ite (.cmp .ult .W64 (.load 1 16 8) (.lit 17)) (.ptr 1 24) (.lit 8))
       (fun i hi ↦ by interval_cases i <;> rfl)
     rw [iteT hcnd, ev_ptr] at w144
-    have w120 := Bus.wordAt_write (r := 0) (o := 120) hm4 rfl (by omega) (v := .reg .X23)
+    have w120 := Bus.wordAt_write (r := 0) (o := 120) hm4 rfl (by omega) (v := .reg .X21)
       (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [q23] at w120
-    have w88 := Bus.wordAt_write (r := 0) (o := 88) hm4 rfl (by omega)
-      (v := .bin .add .W64 (.reg .X23) (.lit 51200)) (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [ev_bin, q23, ev_lit, add_apply] at w88
-    have w80 := Bus.wordAt_write (r := 0) (o := 80) hm4 rfl (by omega) (v := .ptr 1 16)
+    rw [q21] at w120
+    have w80 := Bus.wordAt_write (r := 0) (o := 80) hm4 rfl (by omega)
+      (v := .bin .add .W64 (.reg .X21) (.lit 51200)) (fun i hi ↦ by interval_cases i <;> rfl)
+    rw [ev_bin, q21, ev_lit, add_apply] at w80
+    have w72 := Bus.wordAt_write (r := 0) (o := 72) hm4 rfl (by omega) (v := .ptr 1 16)
       (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [ev_ptr] at w80
+    rw [ev_ptr] at w72
     have w96 := Bus.wordAt_write (r := 0) (o := 96) hm4 rfl (by omega)
-      (v := .bin .add .W64 (.reg .X23) (.lit 107528)) (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [ev_bin, q23, ev_lit, add_apply] at w96
-    have w112 := Bus.wordAt_write (r := 0) (o := 112) hm4 rfl (by omega) (v := .reg .X21)
+      (v := .bin .add .W64 (.reg .X21) (.lit 107528)) (fun i hi ↦ by interval_cases i <;> rfl)
+    rw [ev_bin, q21, ev_lit, add_apply] at w96
+    have w112 := Bus.wordAt_write (r := 0) (o := 112) hm4 rfl (by omega) (v := .reg .X24)
       (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [q21, UInt64.ofBitVec_toBitVec] at w112
-    have w104 := Bus.wordAt_write (r := 0) (o := 104) hm4 rfl (by omega) (v := .reg .X20)
+    rw [q24, UInt64.ofBitVec_toBitVec] at w112
+    have w104 := Bus.wordAt_write (r := 0) (o := 104) hm4 rfl (by omega) (v := .reg .X22)
       (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [q20, UInt64.ofBitVec_toBitVec] at w104
+    rw [q22, UInt64.ofBitVec_toBitVec] at w104
+    have w88 := Bus.wordAt_write (r := 0) (o := 88) hm4 rfl (by omega) (v := .reg .X20)
+      (fun i hi ↦ by interval_cases i <;> rfl)
+    rw [q20, UInt64.ofBitVec_toBitVec] at w88
     have w136 := Bus.wordAt_write (r := 0) (o := 136) hm4 rfl (by omega) (v := .ptr 1 0)
       (fun i hi ↦ by interval_cases i <;> rfl)
     rw [ev_ptr] at w136
     have hfw : Bus.FrameWords st3.data.dmem (base m0 2032) (projWords m0) := by
       intro q hq
       simp only [projWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact w128
       · exact w144
       · exact w120
-      · exact w88
       · exact w80
+      · exact w72
       · exact w96
       · exact w112
       · exact w104
@@ -299,22 +307,23 @@ theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
           rw [UInt64.toBitVec_ofBitVec]
           exact BitVec.add_zero _
         rw [← e]; exact w136
+      · exact w88
     have hprod : NativeRustcVm.EWsAt st3.data.dmem (loc m0 152) p.toList :=
       keep_blk hm4 hwfc (o := 152) (L := 752) (by omega)
         (fun w hw ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-          rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
+          rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
         (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hpsz])
         (by rw [hd23]; exact hprod2)
     have hts3 : TStateAt st3.data.dmem (tA m0) a s1 :=
       ts_frame h hm4 hwfc (fun w hw ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-        rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
+        rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
         (by rw [hd23]; exact hts2)
-    refine cont st3 p s1 hr hpc4' ⟨⟨hfb4, by omega, r25, r23, r20, r24, r26, r19, r27, w144⟩,
-      r28, r29, ?_, hprod, hpsz⟩ ⟨hfw, hprod, hpsz, hts3⟩
-    show (⟨st3.data.regs.getXReg .X21, st3.data.regs.getXReg .X22⟩ : EW) = 0
-    rw [r21, r22]
+    refine cont st3 p s1 hr hpc4' ⟨⟨hfb4, by omega, r27, r24, r29, r26, r28, r19, r21, w144⟩,
+      r23, r25, ?_, hprod, hpsz⟩ ⟨hfw, hprod, hpsz, hts3⟩
+    show (⟨st3.data.regs.getXReg .X20, st3.data.regs.getXReg .X22⟩ : EW) = 0
+    rw [r20, r22]
     rfl
 
 end

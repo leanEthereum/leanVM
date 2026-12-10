@@ -26,7 +26,7 @@ theorem add16_off (sl : BitVec 64) (i : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64, off]
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 /-- **A round's challenge and claim**: from `b4`, the next round's head or `.L5`. -/
 theorem tail_spec (hp : Placed code k)

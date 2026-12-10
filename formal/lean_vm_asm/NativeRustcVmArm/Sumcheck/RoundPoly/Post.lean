@@ -16,7 +16,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
 
 public section
 
-variable {a : DecArea} {s : TState} {e : Option EW} {m0 m : MachineData}
+variable {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 m : MachineData}
 
 /-- The model's run. -/
 abbrev runR (m0 : MachineData) (s : TState) (e : Option EW) : Option (Array EW × TState) :=

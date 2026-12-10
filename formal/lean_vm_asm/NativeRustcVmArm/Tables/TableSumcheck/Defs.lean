@@ -29,7 +29,7 @@ def res (s : TState) (heights : Array Nat) (bus : BusResultW) (m0 : MachineData)
     ⟨m0.regs.X5, m0.regs.X6⟩).run s
 
 /-- What `table_sumcheck` reaches. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (heights : Array Nat) (bus : BusResultW)
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ TableSumcheckPost a s heights bus m0 st.data
 
@@ -65,7 +65,7 @@ theorem Regs.of {m0 m m' : MachineData} {n : Nat} (h : Regs m0 m n)
   x25 := by rw [hk .X25 (by simp)]; exact h.x25
 
 /-- **The `TState`** across changes in the function's stack. -/
-theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     (c : Sumcheck.Ctx m0 t a N F) {R : BitVec 64 → Prop}
     (hR : ∀ q, R q → InRange (stackBelow m0 N) N q) {d d' : DataMem} {s : TState}
     (hts : TStateAt d t a s) (hk : Kept d d') (hs : SameOutside d d' R) : TStateAt d' t a s := by

@@ -46,7 +46,7 @@ theorem tablePhase_spec (hp : Placed code k)
     (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
     (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
-    {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} :
+    {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} :
     Spec (Labels.label NativeRustcVmX64.Vm.TablePhase.entryLabel) (TablePhasePre a s L bus) (TablePhasePost a s L bus) := by
   intro m0 h
   rw [show Labels.label NativeRustcVmX64.Vm.TablePhase.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TablePhase.b0Offset) from hp.label NativeRustcVmX64.Vm.TablePhase.entry_at]
@@ -216,14 +216,14 @@ theorem tablePhase_spec (hp : Placed code k)
       unfold SqueezePre
       rw [e6di]
       refine ⟨c144.stackOk hat6 hle_q, c144.rcAt hat6 hle_q,
-        ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega),
+        ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega),
           hTn.mono (by decide), by
-          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 760 (stackBelow st6.data squeezeStack)
+          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 688 (stackBelow st6.data squeezeStack)
             (squeezeStack + 8) := htok6.1
           unfold NativeRustcVm.Apart at h1
           show (reg m0 .rdi).toNat + 328 ≤ _ ∨ _ ≤ (reg m0 .rdi).toNat
           omega, by
-          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 760 rcAddr 192 := htok6.2.2
+          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 688 rcAddr 192 := htok6.2.2
           unfold NativeRustcVm.Apart at h1
           show (reg m0 .rdi).toNat + 328 ≤ _ ∨ _ ≤ (reg m0 .rdi).toNat
           omega⟩,
@@ -246,7 +246,7 @@ theorem tablePhase_spec (hp : Placed code k)
     rw [e6di] at hsp7
     have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st6.data squeezeStack) squeezeStack q →
         ¬NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∧
-          ¬NativeRustcVm.InRange a.words (8 * a.len) q := fun q hq ↦
+          ¬NativeRustcVm.InRange a.addr a.size q := fun q hq ↦
       (ctx h N_ge).stack_not_t (c144.inRange_callee hat6 hle_q hq).1
     have hts7 : TStateAt m7.dmem (reg m0 .rdi) a { s1 with sponge := s1.sponge.squeeze.2 } := by
       refine hts6.with_sponge hsv7.2 hcal (fun q hq ↦ hs7 q ?_) hsp7

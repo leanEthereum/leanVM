@@ -22,7 +22,8 @@ variable {m0 st st' : MachineData}
 theorem pre_parts (hpre : FoldRowPre m0) :
     StackOk m0 foldRowStack ∧ WhirIn m0 (vOf m0) 1024 foldRowStack ∧
       WhirIn m0 m0.regs.X3.toBitVec (32 * rnOf m0) foldRowStack ∧
-      NativeRustcVm.Apart (vOf m0) 1024 m0.regs.X3.toBitVec (32 * rnOf m0) ∧ rnOf m0 ≤ 6 :=
+      NativeRustcVm.Apart (vOf m0) 1024 m0.regs.X3.toBitVec (32 * rnOf m0) ∧ rnOf m0 ≤ 6 ∧
+      nOf m0 ≤ 64 :=
   hpre
 
 /-- **The rounds' words** in a body. -/
@@ -109,37 +110,6 @@ theorem lanes_frame (hpre : FoldRowPre m0) {f : Nat → EW}
   obtain ⟨-, hfnw, -⟩ := frame_ok hS hF
   exact h.of_same hs fun i hi ↦ not_inRange_of_apart (apart_frame hvin.2 hF hS.2.1) hvin.1.2
     hfnw hi
-
-/-- Round `r`'s turn `i` done (`r ≤ 5`), at the counting block. -/
-structure Turned (m0 : MachineData) (r i : Nat) (st : MachineData) : Prop where
-  fr : Fr m0 st
-  sp : Spills m0 st
-  x22 : st.regs.X22 = m0.regs.X3
-  fac : (⟨st.regs.X24 ^^^ st.regs.X27, st.regs.X25 ^^^ st.regs.X28⟩ : EW) =
-    foldFactor m0.regs.X2 (rdOf m0 (r - 1))
-  x26 : st.regs.X26.toNat = nOf m0 >>> r
-  x29 : st.regs.X29.toNat = i
-  hi : i < nOf m0 >>> r
-  x20 : st.regs.X20.toBitVec = vOf m0 + BitVec.ofNat 64 (16 * i + 8)
-  x23 : st.regs.X23.toBitVec = vOf m0 + BitVec.ofNat 64 (32 * i + 16)
-  lanes : LanesAt st.dmem (vOf m0)
-    (foldPart m0.regs.X2 (rdOf m0 (r - 1)) (i + 1) (memOf m0 (r - 1)))
-  hr : r ≤ rnOf m0
-
-/-- Round 6's turn `i` done. -/
-structure Turned6 (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
-  fr : Fr m0 st
-  sp : Spills m0 st
-  fac : (⟨st.regs.X22 ^^^ st.regs.X24, st.regs.X20 ^^^ st.regs.X25⟩ : EW) =
-    foldFactor m0.regs.X2 (rdOf m0 5)
-  x21 : st.regs.X21.toNat = nOf m0 >>> 6
-  x26 : st.regs.X26 = 1
-  x23 : st.regs.X23.toNat = i
-  hi : i < nOf m0 >>> 6
-  x27 : st.regs.X27.toBitVec = vOf m0 + BitVec.ofNat 64 (16 * i + 8)
-  x28 : st.regs.X28.toBitVec = vOf m0 + BitVec.ofNat 64 (32 * i + 16)
-  lanes : LanesAt st.dmem (vOf m0) (foldPart m0.regs.X2 (rdOf m0 5) (i + 1) (memOf m0 5))
-  hr : 6 ≤ rnOf m0
 
 end
 

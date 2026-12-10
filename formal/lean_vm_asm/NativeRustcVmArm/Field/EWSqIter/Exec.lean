@@ -8,7 +8,7 @@ public meta import NativeRustcVmArm.Code.Vm.EWSqIter
 /-!
 # `EW::sq_iter`'s blocks, run by the symbolic executor
 
-The prologue `b0` from `frameS 16`, the loop's blocks `b1` (ending in `bl EW::mul`) and `b2` from
+The prologue `b0` from `frameS 16`, the loop's blocks `b1` (ending in `bl EW::square`) and `b2` from
 `regS`, the epilogue `b3` from `epiS 16`.
 -/
 

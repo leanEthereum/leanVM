@@ -21,7 +21,7 @@ variable {m0 : MachineData}
 
 /-! ## The entry's facts -/
 
-theorem stack_eq : ringCoefficientsStack = 784 := rfl
+theorem stack_eq : ringCoefficientsStack = 768 := rfl
 
 /-- The entry's facts, unpacked. -/
 structure P (m0 : MachineData) : Prop where
@@ -47,7 +47,7 @@ theorem P.hN (h : P m0) : ringCoefficientsStack ≤ m0.regs.SP.toNat := h.st.2.1
 theorem P.fbN (h : P m0) : (fb m0).toNat = m0.regs.SP.toNat - 176 :=
   base_toNat (by have := h.hN; rw [stack_eq] at this; omega)
 
-theorem P.sN (h : P m0) : (stackBelow m0 ringCoefficientsStack).toNat = m0.regs.SP.toNat - 784 :=
+theorem P.sN (h : P m0) : (stackBelow m0 ringCoefficientsStack).toNat = m0.regs.SP.toNat - 768 :=
   base_toNat h.hN
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by decide

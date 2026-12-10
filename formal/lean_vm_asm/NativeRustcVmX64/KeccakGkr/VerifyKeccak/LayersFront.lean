@@ -14,20 +14,21 @@ public import NativeRustcVmX64.Code.Vm.VerifyLayer.Names
 # `verify_keccak` from its entry to the first opening (x86-64)
 
 `toB40`: `frontA`, `frontB`, `firstStep`, `copiesStep`, `layersStep` in a row, from the entry to
-`b40` (`tL`): the last layer's claim at frame offset `992` and its bit weights at the scratch's
-`weights`, the first claim at `1768` and its bit weights at the scratch's start, the model's run
+`b40` (`tL`): the last layer's claim at frame offset `1024` and its bit weights at the scratch's
+`weights`, the first claim at `1800` and its bit weights at the scratch's start, the model's run
 the opening's (`restOpen`).
 -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
 
 public section
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 /-- **From the entry to `b40`.** -/
@@ -45,9 +46,9 @@ theorem toB40 (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0
     (cont : ∀ (st : MachineState) (s' : TState) (first cl : KeccakClaimW) (cm : EW),
       At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b40Offset wrA tL (vv m0 (V2 cm first.point.size)) st →
       TStateAt st.data.dmem (reg m0 .rdi) a s' →
-      ClaimAt st.data.dmem (off (fb m0) 992) cl →
+      ClaimAt st.data.dmem (off (fb m0) 1024) cl →
       WeightsAt st.data.dmem (off (reg m0 .r9) 25600) cl →
-      ClaimAt st.data.dmem (off (fb m0) 1768) first →
+      ClaimAt st.data.dmem (off (fb m0) 1800) first →
       WeightsAt st.data.dmem (off (reg m0 .r9) 0) first →
       first.point.size = inst.size - 4 + 1 → cl.point.size = first.point.size →
       (NativeVm.Model.verifyKeccak (reg m0 .rsi).toNat inst output).run s =

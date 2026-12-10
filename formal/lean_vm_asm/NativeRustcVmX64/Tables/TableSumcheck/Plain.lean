@@ -23,7 +23,7 @@ open NativeRustcVm (wordOf ewsOf)
 
 /-- **After the sumcheck**: the body, the `TState` saved at `80`, the challenges at `112`, the
 claim at `600`, the registers. -/
-structure Sc [Labels] (a : DecArea) (s : TState) (heights : Array Nat) (m0 : MachineData)
+structure Sc [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (m0 : MachineData)
     (xs : Array EW) (c : EW) (s1 : TState) (d : MachineData) : Prop where
   bd : Bd m0 736 N slots (outs m0) 40 d
   run : (sumcheckPlain (tgt m0) 4 (nR heights)).run s = some ((xs, c), s1)
@@ -46,7 +46,7 @@ theorem off_736_16 (m0 : MachineData) (o : Nat) :
     off (fb m0) (16 + o) = off (stackBelow m0 720) o := by
   rw [← off_off, off_frame_eq (by omega)]
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **A frame word kept by the sumcheck**: from `24`, apart from its claim and challenges. -/
@@ -177,7 +177,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl | rfl
       · exact ((Pre.got h).1 l hl).2.2.2 (tA m0, tstateBytes) (by simp)
-      · exact ((Pre.got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+      · exact ((Pre.got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
       · exact got_apart_frame (Pre.got h) hS hl (ob := 592) (len := 24) (by omega) (by decide)
       · exact got_apart_frame (Pre.got h) hS hl (ob := 112) (len := 16 * nR heights)
           (by omega) (by omega)

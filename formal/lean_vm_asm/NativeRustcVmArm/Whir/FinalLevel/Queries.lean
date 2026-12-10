@@ -20,7 +20,7 @@ open NativeRustcVmArm.Transcript (known_ptr load_ofMachine eval_ptr)
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
@@ -46,7 +46,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     {st : MachineState} {folded : Array EW} {s1 : TState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FinalLevel.b6Offset))
     (hl : Live level m0 st.data folded) (hx26 : st.data.regs.X26 = m0.regs.X2)
     (hx25 : st.data.regs.X25.toNat = level.logInvRate)
-    (hts : TStateAt st.data.dmem (tA m0) a s1)
+    (hts : TStateAt st.data.dmem (tA m0) a s1) (hro : s1.roots = s0.roots)
     (hrun : runF s0 level b w rounds m0 =
       (C1 m0.regs.X1.toNat level (mu m0) m0.regs.X4.toNat b w rounds folded).run s1)
     (cont : ∀ (st' : MachineState) (qs : Array UInt64) (s3 : TState),
@@ -54,7 +54,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
       (st'.data.regs.X26).toBitVec = qA m0 →
       (st'.data.regs.X29).toBitVec = pA m0 + BitVec.ofNat 64 57344 →
       NativeRustcVm.BufWordsAt st'.data.dmem (qA m0) queryCap qs.toList →
-      TStateAt st'.data.dmem (tA m0) a s3 →
+      TStateAt st'.data.dmem (tA m0) a s3 → s3.roots = s0.roots →
       runF s0 level b w rounds m0 =
         (C3 m0.regs.X1.toNat (mu m0) m0.regs.X4.toNat b w rounds folded qs).run s3 →
       Eventually (step1 Host.exe) (Goal a s0 level b w rounds m0) st') :
@@ -72,7 +72,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
   have x1 : st6.data.regs.X1.toNat = 17 := by
     have := reg_val hm6 (r := .X1) (v := .lit 17) rfl
     rw [← UInt64.toNat_toBitVec, show st6.data.regs.X1.toBitVec = _ from this]; rfl
-  have hle : 2672 + grindStack ≤ finalLevelStack := by decide
+  have hle : 2688 + grindStack ≤ finalLevelStack := by decide
   have hl6 : Live level m0 st6.data folded :=
     hl.saved hf6 (fun r hr ↦ hk6 r (kept_of (by decide) r hr)) (fun j _ ↦ by rw [hd6]) hfo
   refine c.call hf6 (lo := 0) (n := 0) hle (by decide) (hgr a s1) hpc6 ?_
@@ -185,7 +185,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
       (ev_add _ _ _ _)
     rw [show st8.data.regs.X29.toBitVec = _ from this]
     rw [show st7.data.regs.getXReg .X27 = m0.regs.X6 from hl7.base.x27]
-  have hle8 : 2672 + sampleQueriesStack ≤ finalLevelStack := by decide
+  have hle8 : 2688 + sampleQueriesStack ≤ finalLevelStack := by decide
   have hwo := WhirLevels.whirOut_sub c.pout (o := queriesOff) (k := queryBufBytes) (by decide)
   have hso : ∀ m' : MachineData, SampleQueriesPost a s2 st8.data m' →
       SameOutside st8.data.dmem m'.dmem (fun q ↦ InRange (stackBelow st8.data sampleQueriesStack)
@@ -193,7 +193,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     NativeRustcVm.SameOutside.mono hq.2.2.1 fun q h ↦ by
       rcases h with h | h
       · rcases two_iff.mp h with h | h
-        · rw [x3] at h; exact .inr (.inr (.inl h))
+        · rw [x3] at h; exact .inr (.inr (.inl (c.q_out h)))
         · rw [x0] at h; exact .inr (.inr (.inr h))
       · exact .inl h
   refine c.call hf8 (lo := 0) (n := 0) hle8 (by decide) (hsq a s2) hpc8 ?_
@@ -227,7 +227,9 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w rounds m0)
     show k + NativeRustcVmArm.Vm.FinalLevel.b9Offset + b9.length = k + NativeRustcVmArm.Vm.FinalLevel.b10Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.FinalLevel.b9_next]] at hpc9
   have hl9 : Live level m0 st9.data folded :=
     hl2.saved hf9 (fun r hr ↦ hk9 r (kept_of (by decide) r hr)) (fun j _ ↦ by rw [hd9]) hfo
-  refine cont st9 qs s3 hpc9 hl9 ?_ ?_ (by rw [hd9]; exact hbuf) (by rw [hd9]; exact hts3) ?_
+  refine cont st9 qs s3 hpc9 hl9 ?_ ?_ (by rw [hd9]; exact hbuf) (by rw [hd9]; exact hts3)
+    (((NativeVm.Math.Whir.sampleQueries_keepsRoots _ _).keeps s2 _ s3 hq3).trans
+      (((NativeVm.Math.KeepsRoots.grind _).keeps s1 _ s2 hr).trans hro)) ?_
   · exact (congrArg UInt64.toBitVec ((hk9 .X26 rfl).trans (hcs2 .X26 rfl))).trans x26
   · exact (congrArg UInt64.toBitVec ((hk9 .X29 rfl).trans (hcs2 .X29 rfl))).trans x29
   · rw [hrun2, C2]; exact run_bind_some hq3

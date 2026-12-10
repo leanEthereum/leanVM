@@ -59,22 +59,23 @@ end
 
 public section
 
-theorem stack_eq : verifyStackedOpeningStack = 12032 := by decide
+theorem stack_eq : verifyStackedOpeningStack = 12560 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 512 := by decide
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
 /-- The precondition's parts. -/
-structure Parts (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure Parts (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point slices : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m0 : MachineData) : Prop where
   wt : WhirT m0 (tA m0) a verifyStackedOpeningStack
   ts : TStateAt m0.dmem (tA m0) a s
-  roots : s.roots.size ≤ 2
+  roots : s.roots.size ≤ 1
+  openOk : OpenOk a s
   lay : NativeRustcVm.Layout.LayoutWAt m0.dmem m0.regs.X1.toBitVec layout
   ring : NativeRustcVm.Ring.RingWAt m0.dmem m0.regs.X3.toBitVec target coefficients
   kec : NativeRustcVm.KeccakGkr.KeccakOutAt m0.dmem m0.regs.X4.toBitVec point slices
@@ -93,15 +94,15 @@ structure Parts (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
 
 theorem parts (h : VerifyStackedOpeningPre a s layout target coefficients point slices cs z value
     m0) : Parts a s layout target coefficients point slices cs z value m0 := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h9a, h9b, h10, h11, h12, h13, h14⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h9a, h9b, h10, h11, h12, h13, h14⟩
+  obtain ⟨h1, h2, h3, h0, h4, h5, h6, h7, h8, h9, h9a, h9b, h10, h11, h12, h13, h14⟩ := h
+  exact ⟨h1, h2, h3, h0, h4, h5, h6, h7, h8, h9, h9a, h9b, h10, h11, h12, h13, h14⟩
 
 variable (h : Parts a s layout target coefficients point slices cs z value m0)
 include h
 
 theorem Parts.hN : verifyStackedOpeningStack ≤ m0.regs.SP.toNat := h.wt.1.2.1
 
-theorem Parts.hS : 12032 ≤ m0.regs.SP.toNat := by have := h.hN; rw [stack_eq] at this; exact this
+theorem Parts.hS : 12560 ≤ m0.regs.SP.toNat := by have := h.hN; rw [stack_eq] at this; exact this
 
 /-- The frame's bytes are in the entry's stack. -/
 theorem Parts.frame_sub {q : BitVec 64} (hq : InRange (base m0 512) 512 q) :
@@ -111,7 +112,7 @@ theorem Parts.frame_sub {q : BitVec 64} (hq : InRange (base m0 512) 512 q) :
   have e2 := base_toNat (m0 := m0) (F := verifyStackedOpeningStack) hN
   rw [stack_eq] at e2 hN ⊢
   exact NativeRustcVm.InRange.mono hq (base_noWrap (by omega)) (base_noWrap hN)
-    (by show (base m0 12032).toNat ≤ _; omega) (by show _ ≤ (base m0 12032).toNat + _; omega)
+    (by show (base m0 12560).toNat ≤ _; omega) (by show _ ≤ (base m0 12560).toNat + _; omega)
 
 /-- **The context of the calls**, for outputs `O` among `outsF` holding the `TState`. -/
 theorem Parts.ctxOf {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
@@ -120,10 +121,11 @@ theorem Parts.ctxOf {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
   have hfs : ∀ q, InRange (base m0 512) 512 q →
       InRange (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack q :=
     fun q hq ↦ h.frame_sub hq
-  obtain ⟨⟨hS, hrc, -, htok, -⟩, hts, -, -, -, -, -, -, -, -, -, ⟨hpo, -⟩, ⟨hso, -⟩, -, -, -⟩ := h
+  obtain ⟨⟨hS, hrc, -, htok, -⟩, hts, -, -, -, -, -, -, -, -, -, -, ⟨hpo, -⟩, ⟨hso, -⟩, -, -, -⟩ :=
+    h
   have hfp := hts.footprint
   have hnt : NoWrap (tA m0) tstateBytes := hfp.1.2
-  have hnd : NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NoWrap a.addr (a.size) := hfp.2.1.2
   refine ⟨hS, hrc, htok, hfp, by rw [stack_eq]; decide, rfl, fun q hq hr ↦ ?_, fun q hq hd ↦ ?_,
     hOt, fun q hq hf ↦ ?_⟩
   · rcases hO q hq with hq | hq | hq
@@ -147,7 +149,7 @@ theorem Parts.ctx : TCtx m0 512 verifyStackedOpeningStack (tA m0) a (outs m0) :=
 
 /-- The frame is apart from the `TState` and its decoded area. -/
 theorem Parts.frame_not_t {q : BitVec 64} (hq : InRange (base m0 512) 512 q) :
-    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
   have hs := h.frame_sub hq
   have htok := h.wt.2.2.2.1
   have hfp := h.ts.footprint

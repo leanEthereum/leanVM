@@ -8,29 +8,30 @@ public import NativeRustcVm.Layout.RepLemmas
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea tstateBytes off)
+open NativeRustcVm.Transcript (tstateBytes off)
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {s s6 : TState} {c : KeccakClaimW}
+variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
   {ch b : EW} {pt lp t : Array EW}
 
 theorem claim_not_t (hpre : VerifyLayerPre a s c m0) {q : BitVec 64}
     (hq : InRange (cA m0) 768 q) :
-    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
   have g := geo_of hpre
   have hn := g.hc
   have ht := g.ht
   have ha := g.htc
-  have hd := pre_apart hpre (w := ⟨cA m0, 768⟩) (by simp) (r := a.region) (by simp)
-  have hdn := (pre_rok hpre (r := a.region) (by simp)).2
-  simp only [NativeRustcVm.Transcript.DecArea.region] at hd hdn
+  have hd := pre_apart hpre (w := ⟨cA m0, 768⟩) (by simp) (r := a) (by simp)
+  have hdn := (pre_rok hpre (r := a) (by simp)).2
+  dsimp only at hd
+  unfold NativeRustcVm.NoWrap at hdn
   rw [Sym.inRange_iff hn] at hq
   constructor
   · intro h'
-    change InRange (tA m0) 760 q at h'
+    change InRange (tA m0) 688 q at h'
     rw [Sym.inRange_iff ht] at h'
-    change (tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 760 at h'
+    change (tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 688 at h'
     omega
   · intro h'
     rw [Sym.inRange_iff hdn] at h'
@@ -59,7 +60,7 @@ theorem TailLive.claim (hpre : VerifyLayerPre a s c m0) {d d' : DataMem}
   refine ⟨h.ts.frame hk (fun q hq ↦ hq.elim
       (fun hq ↦ (ctx hpre (F := 2000) (by decide)).stack_not_t hq)
       (fun hq ↦ claim_not_t hpre hq)) hs,
-    FWs.keepR (os := [24, 40, 56, 64, 80, 88, 96, 120, 128, 224, 72, 104, 112, 184, 192, 200])
+    FWs.keepR (os := weightOS)
       rfl hf (by decide +kernel) h.fw,
     (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
     (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt

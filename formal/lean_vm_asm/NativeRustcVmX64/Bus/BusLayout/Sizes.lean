@@ -59,7 +59,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hnwF := frame_noWrap hst hN
   have hblk : (reg m0 .rcx).toNat + 16 * bl.length ≤ 2 ^ 64 := hBok.1.2
   have hlay : (reg m0 .r9).toNat + layoutBytes ≤ 2 ^ 64 := hLok.1.2
-  have hlay72 : 72 ≤ layoutBytes := by decide
+  have hlay80 : 80 ≤ layoutBytes := by decide
   have hbd := hE.bd
   have hrv : ∀ (st' st'' : MachineData), (∀ r, calleeSaved r = true →
       slots.any (·.2 == r) = false → reg st'' r = reg st' r) := fun _ _ r h h' ↦ regs_vac r h h'
@@ -152,17 +152,17 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   rw [decide_eq_false (by omega)] at hpc2
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc2
   -- `b17`: its height.
-  have layR : NativeRustcVm.Mapped st2.data.dmem (reg m0 .r9) 72 ∧
-      NativeRustcVm.NoWrap (reg m0 .r9) 72 :=
+  have layR : NativeRustcVm.Mapped st2.data.dmem (reg m0 .r9) 80 ∧
+      NativeRustcVm.NoWrap (reg m0 .r9) 80 :=
     ⟨fun t ht ↦ bd2.fr.kept _ (hLok.1.1 _ (by omega)), by unfold NativeRustcVm.NoWrap; omega⟩
-  have hwf3 : (Env.ofMachine st2.data [(reg m0 .r9, 72)] (fun _ ↦ reg st2.data .rdx) 0).WF :=
+  have hwf3 : (Env.ofMachine st2.data [(reg m0 .r9, 80)] (fun _ ↦ reg st2.data .rdx) 0).WF :=
     Env.wf_of ⟨layR, trivial⟩ (List.pairwise_singleton _ _)
   have h12_2 : reg st2.data .r12 = reg m0 .r9 :=
     (hk2.reg' hm2 (by simp)).trans ((K1 .r12 (by simp)).trans hE.rg.r12)
   have hb2 : (reg st2.data .rdx).toNat < 6 := by rw [ho2, htoN hwk]; exact hwk
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) run_b17 hwf3 nofun
     (hpc2.trans (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.BusLayout.b16_next)))
-    (match_ofMachine (sregions := [72]) ⟨rfl, trivial⟩
+    (match_ofMachine (sregions := [80]) ⟨rfl, trivial⟩
       ⟨h12_2.trans (eval_ptr rfl).symm, rfl, trivial⟩ trivial ⟨hb2, trivial⟩ trivial)
     fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hmem3, hdx3, h12_3, hk3⟩ := after_eq run_b17 ▸ ok_b17
@@ -170,7 +170,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have bd3 := Body.of_eq hst hN bd2 hd3 (hk3.reg' hm3 (by simp))
   have hh3 : reg st3.data .rdx = ((S L bl m0).getD (nf m0 + j) 0).toUInt64.toBitVec := by
     rw [show reg st3.data .rdx = _ from hm3.regs .rdx _ hdx3]
-    show (Env.ofMachine st2.data _ _ 0).load 0 (24 + (BinOp.mul.apply .W64 (reg st2.data .rdx)
+    show (Env.ofMachine st2.data _ _ 0).load 0 (32 + (BinOp.mul.apply .W64 (reg st2.data .rdx)
       (BitVec.ofNat 64 8)).toNat) 8 = _
     have hvar : (BinOp.mul.apply .W64 (reg st2.data .rdx) (BitVec.ofNat 64 8)).toNat =
         8 * bl[j].owner := by
@@ -179,7 +179,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       omega
     rw [hvar, NativeRustcVmX64.Arrays.load8_eq]
     show (NativeRustcVm.wordOf st2.data.dmem (reg m0 .r9 +
-      BitVec.ofNat 64 (24 + 8 * bl[j].owner))).toBitVec = _
+      BitVec.ofNat 64 (32 + 8 * bl[j].owner))).toBitVec = _
     rw [height_word hpre' bd2.same hwk, S_getD_bl hjl]
   simp only [PcOk] at hpc3
   -- `b19`: written.

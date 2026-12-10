@@ -1,114 +1,104 @@
 module
 
-public import NativeRustcVmArm.Transcript.FrameRun
+public import NativeRustcVmArm.Top.Frame
 public import NativeRustcVmArm.Code.Vm.TStateQueryOpenings
 public meta import NativeRustcVmArm.Code.Vm.TStateQueryOpenings
-public meta import NativeRustcVmArm.Transcript.FrameRun
+public meta import NativeRustcVmArm.Top.Frame
 
 /-!
-# `TState::query_openings`'s blocks, run by the symbolic executor
+# The AArch64 `TState::query_openings` blocks
 
-Region 0 the 96-byte frame (X30 at `32`, X24 to X19 at `48` to `88`; `open_phase`'s output at
-`0`). `entryS` at the entry (`b0`: the prologue, region 1 the `TState`: the roots' count against
-`8`); `cmpS` at `b1` (`i` against the count), `b3` (the phase's address against `0`) and `b5` (the
-output's first word against `0`); `phaseS` at `b2` (region 1 the `TState`: the phase index,
-`bl phase`); `openS` at `b4` (region 1 root `i`'s 48 bytes at `X24 · 48 + X20 + 368`, through an
-alias: `bl open_phase`); `okS` at `b6` (region 1 the output, region 2 the phase index at
-`X20 + 360`, through an alias: the rows copied, the index advanced, the epilogue); `failS` at `b7`
-(region 1 the output: `0`, the epilogue).
+The 208-byte frame saves the callee-saved registers and X30 and holds the root's hash,
+the result's `Rows` descriptor and the current leaf digest. Each symbolic block starts
+with regions for just the bytes it reads or writes.
 -/
 
 namespace NativeRustcVmArm.Sumcheck.QueryOpenings
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TStateQueryOpenings
-open NativeRustcVmArm.Transcript
 
 @[expose] public section
 
-/-- The frame's slots. -/
-def slots : Slots :=
-  [(32, .X30), (48, .X24), (56, .X23), (64, .X22), (72, .X21), (80, .X20), (88, .X19)]
+abbrev frameBytes : Nat := 208
 
-/-- Root `i`'s address minus `368`, as `b4` computes it. -/
-def rootSym : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X24) (.lit 48)) (.reg .X20)
+def regsS : SState := init [] .sp
 
-def entryS : SState := init [(96, true), (760, false)] (.ptr 0 96) [(.X1, .ptr 1 0)]
-def cmpS : SState := init [(96, true)] (.ptr 0 0)
-def phaseS : SState := init [(96, true), (760, false)] (.ptr 0 0) [(.X1, .ptr 1 0)]
-def openS : SState := init [(96, true), (48, false)] (.ptr 0 0)
-  (aliases := [(rootSym, (1, -368))])
-def okS : SState := init [(96, true), (32, false), (8, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
-  (aliases := [(.reg .X20, (2, -360))])
-def failS : SState := init [(96, true), (8, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def frameS : SState := init [(frameBytes, true)] (.ptr 0 0)
+
+/-- The prologue's saved slots, in increasing order. -/
+def slots : List (Nat × XReg) :=
+  [(112, .X29), (120, .X30), (128, .X28), (136, .X27), (144, .X26), (152, .X25),
+    (160, .X24), (168, .X23), (176, .X22), (184, .X21), (192, .X20), (200, .X19)]
+
+/-- The selected root's offset from the transcript is `56 * X2`. -/
+def rootSym : Sym := mkBin .add .W64 (mkBin .mul .W64 (.reg .X2) (.lit 56)) (.reg .X1)
+
+def checkRootS : SState := init [(688, false)] .sp [(.X1, .ptr 0 0)]
+
+def enterS : SState := init [(frameBytes, true), (400, false)] (.ptr 0 frameBytes)
+  (aliases := [(rootSym, (1, 0))])
+
+def readRootS : SState := init [(frameBytes, true), (400, false)] (.ptr 0 0) [(.X8, .ptr 1 0)]
+
+def sortS : SState := init [(8, false)] .sp [(.X22, .ptr 0 0)]
+
+def rejectS : SState := init [(8, false)] .sp [(.X0, .ptr 0 0)]
+
+def checkRowsS : SState := init [(688, false)] .sp [(.X29, .ptr 0 0)]
+
+def readRowsS : SState := init [(688, false)] .sp [(.X9, .ptr 0 0)]
+
+/-- The current position slot read by the leaf loop. -/
+def leafPos : Sym :=
+  mkBin .sub .W64 (mkBin .add .W64 (.reg .X23) (mkUn (.shift .LSL 3) .W64 (.reg .X4))) (.lit 1840)
+
+def leafReadS : SState := init [(frameBytes, true), (8, false)] (.ptr 0 0)
+  (aliases := [(leafPos, (1, 0))])
+
+def leafStoreS : SState := init [(frameBytes, true), (40, false)] (.ptr 0 0) [(.X24, .ptr 1 8)]
+
+def digestS : SState := init [(frameBytes, true), (32, false)] (.ptr 0 0) [(.X9, .ptr 1 24)]
 
 end
 
 set_option Elab.async false
 
-sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 cmpS
-sym_block run_b2 := exec b2 phaseS
-sym_block run_b3 := exec b3 cmpS
-sym_block run_b4 := exec b4 openS
-sym_block run_b5 := exec b5 cmpS
-sym_block run_b6 := exec b6 okS
-sym_block run_b7 := exec b7 failS
-
-public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 96) ∧
-    (after b0 entryS).reg .X8 = some (.load 1 752 8) ∧ (after b0 entryS).reg .X19 = some (.reg .X0) ∧
-    (after b0 entryS).reg .X1 = some (.ptr 1 0) ∧ (after b0 entryS).reg .X2 = some (.reg .X2) ∧
-    (after b0 entryS).reg .X3 = some (.reg .X3) ∧ (after b0 entryS).reg .X4 = some (.reg .X4) := by
-  decide +kernel
-public theorem ok_b1 : MidOk slots (after b1 cmpS) = true ∧ (after b1 cmpS).mem = [] ∧
-    (after b1 cmpS).reg .X24 = some (.reg .X2) ∧ (after b1 cmpS).reg .X1 = some (.reg .X1) ∧
-    (after b1 cmpS).reg .X3 = some (.reg .X3) ∧ (after b1 cmpS).reg .X4 = some (.reg .X4) ∧
-    (∀ r, calleeSaved r = true → r ≠ .X24 → (after b1 cmpS).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, ?_⟩
-  intro r hr h24
-  cases r <;> first | exact absurd hr (by decide) | exact absurd rfl h24 | decide +kernel
-public theorem ok_b2 : MidOk slots (after b2 phaseS) = true ∧ (after b2 phaseS).mem = [] ∧
-    (after b2 phaseS).reg .X0 = some (.ptr 1 328) ∧ (after b2 phaseS).reg .X1 = some (.load 1 360 8) ∧
-    (after b2 phaseS).reg .X20 = some (.ptr 1 0) ∧ (after b2 phaseS).reg .X21 = some (.load 1 360 8) ∧
-    (after b2 phaseS).reg .X22 = some (.reg .X4) ∧ (after b2 phaseS).reg .X23 = some (.reg .X3) ∧
-    (after b2 phaseS).reg .X19 = some (.reg .X19) ∧ (after b2 phaseS).reg .X24 = some (.reg .X24) := by
-  decide +kernel
-public theorem ok_b3 : MidOk slots (after b3 cmpS) = true ∧ (after b3 cmpS).mem = [] ∧
-    (after b3 cmpS).reg .X0 = some (.reg .X0) ∧
-    (∀ r, calleeSaved r = true → (after b3 cmpS).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, ?_⟩
-  intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide +kernel
-public theorem ok_b4 : MidOk slots (after b4 openS) = true ∧ (after b4 openS).mem = [] ∧
-    (after b4 openS).reg .X0 = some (.ptr 0 0) ∧
-    (after b4 openS).reg .X1 = some (.bin .add .W64 rootSym (.lit 368)) ∧
-    (after b4 openS).reg .X2 = some (.load 1 32 8) ∧ (after b4 openS).reg .X3 = some (.load 1 40 8) ∧
-    (after b4 openS).reg .X4 = some (.reg .X23) ∧ (after b4 openS).reg .X5 = some (.reg .X22) ∧
-    (after b4 openS).reg .X6 = some (.reg .X0) ∧
-    (∀ r, calleeSaved r = true → (after b4 openS).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, ?_⟩
-  intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide +kernel
-public theorem ok_b5 : MidOk slots (after b5 cmpS) = true ∧ (after b5 cmpS).mem = [] ∧
-    (∀ r, calleeSaved r = true → (after b5 cmpS).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, ?_⟩
-  intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide +kernel
-public theorem ok_b6 : EpiOk 96 slots (after b6 okS) = true ∧
-    (∀ t < 8, findWrite 1 (0 + t) (after b6 okS).mem = some (.load 0 0 8, t)) ∧
-    (∀ t < 8, findWrite 1 (8 + t) (after b6 okS).mem = some (.load 0 8 8, t)) ∧
-    (∀ t < 8, findWrite 1 (16 + t) (after b6 okS).mem = some (.load 0 16 8, t)) ∧
-    (∀ t < 8, findWrite 1 (24 + t) (after b6 okS).mem = some (.load 0 24 8, t)) ∧
-    (∀ t < 8, findWrite 2 (0 + t) (after b6 okS).mem =
-      some (.bin .add .W64 (.reg .X21) (.lit 1), t)) ∧
-    (∀ w ∈ (after b6 okS).mem, (w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 32) ∨
-      (w.r = 2 ∧ w.off + w.n ≤ 8)) := by
-  decide +kernel
-public theorem ok_b7 : EpiOk 96 slots (after b7 failS) = true ∧
-    (∀ t < 8, findWrite 1 (0 + t) (after b7 failS).mem = some (.lit 0, t)) ∧
-    (∀ w ∈ (after b7 failS).mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+sym_block run_b0 := exec b0 checkRootS
+sym_block run_b1 := exec b1 regsS
+sym_block run_b2 := exec b2 enterS
+sym_block run_b3 := exec b3 regsS
+sym_block run_b4 := exec b4 readRootS
+sym_block run_b5 := exec b5 regsS
+sym_block run_b6 := exec b6 sortS
+sym_block run_b7 := exec b7 regsS
+sym_block run_b8 := exec b8 regsS
+sym_block run_b9 := exec b9 regsS
+sym_block run_b10 := exec b10 rejectS
+sym_block run_b11 := exec b11 regsS
+sym_block run_b12 := exec b12 checkRowsS
+sym_block run_b13 := exec b13 readRowsS
+sym_block run_b14 := exec b14 frameS
+sym_block run_b15 := exec b15 regsS
+sym_block run_b16 := exec b16 leafReadS
+sym_block run_b17 := exec b17 leafStoreS
+sym_block run_b18 := exec b18 regsS
+sym_block run_b19 := exec b19 frameS
+sym_block run_b20 := exec b20 regsS
+sym_block run_b21 := exec b21 regsS
+sym_block run_b22 := exec b22 regsS
+sym_block run_b23 := exec b23 regsS
+sym_block run_b24 := exec b24 regsS
+sym_block run_b25 := exec b25 rejectS
+sym_block run_b26 := exec b26 frameS
+sym_block run_b27 := exec b27 frameS
+sym_block run_b28 := exec b28 regsS
+sym_block run_b29 := exec b29 regsS
+sym_block run_b30 := exec b30 digestS
+sym_block run_b31 := exec b31 digestS
+sym_block run_b32 := exec b32 digestS
+sym_block run_b33 := exec b33 digestS
+sym_block run_b34 := exec b34 regsS
+sym_block run_b35 := exec b35 frameS
+sym_block run_b36 := exec b36 regsS
 
 end NativeRustcVmArm.Sumcheck.QueryOpenings

@@ -30,7 +30,7 @@ abbrev scalesOf (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) : Arra
 /-- **From the scales to the ladder**: the frame, the `TState` after the squeeze, the frame's
 words, the scales' count and the scales, the layout and the ring switch's output in X22, X24, the
 scales in X23 (their count in X25). -/
-structure Common [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Common [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   fr : VFr m0 st
   ts : TStateAt st.dmem (tA m0) a (sq s).2
@@ -46,14 +46,14 @@ structure Common [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Ar
 /-- **The target's loop head**, before claim `i`: the claim in X28, the bytes left in X29, the
 layout's placements in X20, the next scale in X19, the scales' end in X21, the target's terms so
 far in X27, X26. -/
-structure Tgt [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
     Prop where
   com : Common a s layout cs m0 st
   hi : i < cs.size
   x28 : (st.regs.getXReg .X28).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 608 * i)
   x29 : st.regs.getXReg .X29 = (608 * (cs.size - i)).toUInt64
-  x20 : (st.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 120
+  x20 : (st.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128
   x19 : (st.regs.getXReg .X19).toBitVec =
     scA m0 + BitVec.ofNat 64 (8 + 16 * (1 + placedOf layout cs i))
   x21 : (st.regs.getXReg .X21).toBitVec = scA m0 + BitVec.ofNat 64 (8 + 16 * cntOf layout cs)
@@ -62,7 +62,7 @@ structure Tgt [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : E
       ((valsOf layout target cs value).take (1 + placedOf layout cs i))
 
 /-- **At `b26`**: every claim's term added. -/
-structure AtB26 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB26 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop where
   com : Common a s layout cs m0 st
   x19 : (st.regs.getXReg .X19).toBitVec =
@@ -90,7 +90,7 @@ theorem size_scalesOf (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) 
                  simp [ih]; omega
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

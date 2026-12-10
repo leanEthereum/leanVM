@@ -1,6 +1,7 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
+public import NativeRustcVmArm.Code.Vm.ScaledFill.Names
+public import NativeRustcVmArm.Code.Vm.ScaledMul.Names
 public import NativeRustcVmArm.Code.Vm.KeccakOpen.Names
 public import NativeRustcVmArm.Code.Vm.Memcpy.Names
 public import NativeRustcVmArm.Code.Vm.SlotWeights.Names
@@ -25,10 +26,11 @@ open NativeRustcVmArm.Vm.KeccakOpen
 
 public section
 
-/-- **`keccak_open` meets its contract**, given `EW::mul`'s, `memcpy`'s, `slot_weights`'s and
-the plain sumcheck's. -/
+/-- **`keccak_open` meets its contract**, given `Scaled::fill`'s, `Scaled::mul`'s, `memcpy`'s,
+`slot_weights`'s and the plain sumcheck's. -/
 theorem keccakOpen_spec [NativeRustcArm.Host] {k : Nat} (hp : Placed code k)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hfill : Spec (label NativeRustcVmArm.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hsm : Spec (label NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hsw : ∀ c, Spec (label NativeRustcVmArm.Vm.SlotWeights.entryLabel) (SlotWeightsPre c) (SlotWeightsPost c))
     (hsc : ∀ a s, Spec (label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
@@ -44,10 +46,9 @@ theorem keccakOpen_spec [NativeRustcArm.Host] {k : Nat} (hp : Placed code k)
     obtain ⟨hsz, hrow⟩ := NativeVm.Math.Keccak.slotWeights_size m0.regs.X2.toNat c
       m0.regs.X6.toNat m0.regs.X7.toNat
     exact (sw_run hp h hsw hpc hsc1 hr).bind fun st ⟨hpc, hs⟩ ↦
-      (fold_start hp h hpc hs).bind fun st ⟨hpc, hf⟩ ↦
-      (fold_run hp hmul hmemcpy (c := ⟨a, s1, sl, v⟩) (ok_of h) hsz hrow hpc hf.mid hf.x29
-        hf.x27 hf.x28 hf.x22 hf.x23 hf.x25 hf.x26 hf.rw).bind fun st ⟨hpc, hmid, hrw⟩ ↦
-      some_exit hp h hr hpc hmid hrw
+      (fold_start hp h hfill hpc hs).bind fun st ⟨hpc, hf⟩ ↦
+      (fold_run hp hsm hmemcpy hfill (c := ⟨a, s1, sl, v⟩) (ok_of h) hsz hrow hpc hf).bind
+        fun st ⟨hpc, hmid, hv0, hrw⟩ ↦ some_exit hp h hr hpc hmid hv0 hrw
 
 end
 

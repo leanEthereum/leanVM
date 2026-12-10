@@ -24,31 +24,31 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus NativeRustcVm.Lay
 public section
 
 /-- **Between the pushes.** -/
-structure ClSt (a : DecArea) (L : LayoutW) (m0 : MachineData) (w pt tv mem : Array EW)
+structure ClSt (a : NativeRustcVm.Region) (L : LayoutW) (m0 : MachineData) (w pt tv mem : Array EW)
     (beta mf bf : EW) (s3 : TState) (cs : Array ColumnClaimW) (d : MachineData) : Prop where
   fr : St m0 104 d
   sm : ShareMem m0 L w pt tv mem beta mf bf d.dmem
-  xbx : reg d .rbx = reg m0 .rdi
+  x15 : reg d .r15 = reg m0 .rdi
   x13 : reg d .r13 = L.logBytecode.toUInt64.toBitVec
   x14 : reg d .r14 = reg m0 .rsi
-  x15 : reg d .r15 = reg m0 .r9
+  x12 : reg d .r12 = reg m0 .rcx
   xbp : reg d .rbp = (min L.logMemory pt.size).toUInt64.toBitVec
-  x12 : reg d .r12 = (min L.logBytecode pt.size).toUInt64.toBitVec
+  xbx : reg d .rbx = (min L.logBytecode pt.size).toUInt64.toBitVec
   ts : TStateAt d.dmem (reg m0 .rdi) a s3
-  cl : ClaimsWAt d.dmem (reg m0 .r9) cs
+  cl : ClaimsWAt d.dmem (reg m0 .rcx) cs
 
 /-- The registers `ClSt` names. -/
 abbrev clRegs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
-theorem ClSt.regs {a : DecArea} {L : LayoutW} {m0 : MachineData} {w pt tv mem : Array EW}
+theorem ClSt.regs {a : NativeRustcVm.Region} {L : LayoutW} {m0 : MachineData} {w pt tv mem : Array EW}
     {beta mf bf : EW} {s3 : TState} {cs cs' : Array ColumnClaimW} {d d' : MachineData}
     (A : ClSt a L m0 w pt tv mem beta mf bf s3 cs d) (fr : St m0 104 d')
     (sm : ShareMem m0 L w pt tv mem beta mf bf d'.dmem) (hr : ∀ r ∈ clRegs, reg d' r = reg d r)
-    (hts : TStateAt d'.dmem (reg m0 .rdi) a s3) (hcl : ClaimsWAt d'.dmem (reg m0 .r9) cs') :
+    (hts : TStateAt d'.dmem (reg m0 .rdi) a s3) (hcl : ClaimsWAt d'.dmem (reg m0 .rcx) cs') :
     ClSt a L m0 w pt tv mem beta mf bf s3 cs' d' :=
-  ⟨fr, sm, (hr .rbx (by simp)).trans A.xbx, (hr .r13 (by simp)).trans A.x13,
-    (hr .r14 (by simp)).trans A.x14, (hr .r15 (by simp)).trans A.x15,
-    (hr .rbp (by simp)).trans A.xbp, (hr .r12 (by simp)).trans A.x12, hts, hcl⟩
+  ⟨fr, sm, (hr .r15 (by simp)).trans A.x15, (hr .r13 (by simp)).trans A.x13,
+    (hr .r14 (by simp)).trans A.x14, (hr .r12 (by simp)).trans A.x12,
+    (hr .rbp (by simp)).trans A.xbp, (hr .rbx (by simp)).trans A.xbx, hts, hcl⟩
 
 theorem clRegs_cs : ∀ r ∈ clRegs, calleeSaved r = true ∧ r ∈ cs ∧ r ∈ nsp := by
   intro r hr
@@ -58,7 +58,7 @@ theorem clRegs_cs : ∀ r ∈ clRegs, calleeSaved r = true ∧ r ∈ cs ∧ r �
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 /-- **`push_claim(claims, id, 1800, j, v)`** from the frame, RSP at `96`. -/
 theorem pcCall (h : VerifyBusBalancePre a s0 L m0)
@@ -68,14 +68,14 @@ theorem pcCall (h : VerifyBusBalancePre a s0 L m0)
     {w pt tv mem : Array EW} {beta mf bf : EW} {s3 : TState} {cs : Array ColumnClaimW}
     (sm : ShareMem m0 L w pt tv mem beta mf bf st.data.dmem)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s3)
-    (hcl : ClaimsWAt st.data.dmem (reg m0 .r9) cs) (hcs : cs.size < claimCap)
-    (xdi : reg st.data .rdi = reg m0 .r9) (xdx : reg st.data .rdx = loc m0 1800) {j : Nat}
+    (hcl : ClaimsWAt st.data.dmem (reg m0 .rcx) cs) (hcs : cs.size < claimCap)
+    (xdi : reg st.data .rdi = reg m0 .rcx) (xdx : reg st.data .rdx = loc m0 1800) {j : Nat}
     (hj : j ≤ 30) (xcx : reg st.data .rcx = (min j pt.size).toUInt64.toBitVec)
     {id : Nat} {v : EW} (xsi : (reg st.data .rsi).toNat = id)
     (xv : ewArg (reg st.data .r8) (reg st.data .r9) = v)
     (cont : ∀ m2, St m0 104 m2 → ShareMem m0 L w pt tv mem beta mf bf m2.dmem →
       TStateAt m2.dmem (reg m0 .rdi) a s3 → boolRet m2 = 1 →
-      ClaimsWAt m2.dmem (reg m0 .r9) (cs.push ⟨id, pt.extract 0 j, v⟩) →
+      ClaimsWAt m2.dmem (reg m0 .rcx) (cs.push ⟨id, pt.extract 0 j, v⟩) →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
@@ -88,7 +88,7 @@ theorem pcCall (h : VerifyBusBalancePre a s0 L m0)
     exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
   have hsp : rspOf st.data = loc m0 96 := fr.frame.sp
   refine callF h (c := 96) (Nc := pushClaimStack) (lo := 0) (len := 0)
-    (X := NativeRustcVm.InRange (reg m0 .r9) claimsBytes) (by omega) hle (by omega)
+    (X := NativeRustcVm.InRange (reg m0 .rcx) claimsBytes) (by omega) hle (by omega)
     (fun q hq ↦ .inl (.inr (.inr hq))) (hpc cs) fr hpc0 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq' ↦ ?_, hq.2.2⟩)
     fun m2 fr2 hq2 hs2 hcs2 ↦ ?_
@@ -108,9 +108,9 @@ theorem pcCall (h : VerifyBusBalancePre a s0 L m0)
     rw [xsi, xv, show slice st.data (loc m0 1800) (min j pt.size).toUInt64.toBitVec =
       pt.extract 0 j from slice_prefix sm.tail.hpt psz j] at hcl2
     have hX : ∀ q, NativeRustcVm.InRange (stackBelow st.data pushClaimStack) pushClaimStack q ∨
-        NativeRustcVm.InRange (reg m0 .r9) claimsBytes q →
+        NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q →
         NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
-          NativeRustcVm.InRange (reg m0 .r9) claimsBytes q := fun q hq ↦
+          NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q := fun q hq ↦
       hq.elim (fun h' ↦ .inl (callee_stack hS hsp (by omega) hle h')) .inr
     refine cont m2 fr2 (sm.of_keep (keepIv_call hS hsp (by omega) hle hs2 (by decide) (by decide)
       fun j' hj' hq ↦ ?_)) (ts_keep h hsv.2 hs2 (fun q hq ↦ (hX q hq).elim .inl
@@ -128,7 +128,7 @@ theorem pushBlk (h : VerifyBusBalancePre a s0 L m0)
     (hx : exec bX (fS 104) = some (after bX (fS 104),
       .call NativeRustcVmX64.Vm.PushClaim.entryLabel))
     (hok : Mid 96 (after bX (fS 104)) ∧ W0 96 104 (after bX (fS 104)) ∧
-      (after bX (fS 104)).reg .rdi = some (.reg .r15) ∧
+      (after bX (fS 104)).reg .rdi = some (.reg .r12) ∧
       (after bX (fS 104)).reg .rsi = some (.lit id) ∧
       (after bX (fS 104)).reg .rdx = some (.load 0 104 8) ∧
       (after bX (fS 104)).reg .rcx = some (.reg rc) ∧
@@ -157,7 +157,7 @@ theorem pushBlk (h : VerifyBusBalancePre a s0 L m0)
         x.toBitVec := fun hw ↦ load_loc hw
   simp only [PcOk] at hpc1
   rw [hlen] at hpc1
-  refine pcCall h hpc fr1 hpc1 sm1 hts1 hcl1 hcs ((hm1.regs .rdi _ hrdi).trans A.x15)
+  refine pcCall h hpc fr1 hpc1 sm1 hts1 hcl1 hcs ((hm1.regs .rdi _ hrdi).trans A.x12)
     ((hm1.regs .rdx _ hrdx).trans (ld A.sm.tail.w104)) hJ ((hm1.regs .rcx _ hrcx).trans hrc)
     (by
       rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ hrsi]
@@ -191,19 +191,19 @@ theorem pushTest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {bX : 
 omit [Host] in
 /-- An element of the memory's scalars by its words. -/
 theorem mem_words {d : Mem 64} {mem : Array EW}
-    (h : NativeRustcVm.EWsAt d (loc m0 216) mem.toList) (hs : mem.size = 2) {i : Nat} (hi : i < 2) :
-    NativeRustcVm.WordAt d (loc m0 (216 + 16 * i)) (mem.getD i 0).c0 ∧
-      NativeRustcVm.WordAt d (loc m0 (216 + 16 * i + 8)) (mem.getD i 0).c1 := by
+    (h : NativeRustcVm.EWsAt d (loc m0 208) mem.toList) (hs : mem.size = 2) {i : Nat} (hi : i < 2) :
+    NativeRustcVm.WordAt d (loc m0 (208 + 16 * i)) (mem.getD i 0).c0 ∧
+      NativeRustcVm.WordAt d (loc m0 (208 + 16 * i + 8)) (mem.getD i 0).c1 := by
   have := NativeRustcVm.ewsAt_getElem h (i := i) (by rw [Array.length_toList, hs]; exact hi)
   rw [NativeRustcVm.ewAt_iff] at this
   have e : mem.toList[i]'(by rw [Array.length_toList, hs]; exact hi) = mem.getD i 0 := by
     simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega : i < mem.size)]
   rw [e] at this
-  have e1 : loc m0 216 + BitVec.ofNat 64 (16 * i) = loc m0 (216 + 16 * i) := by
-    show off (off (fb m0) 216) (16 * i) = _
+  have e1 : loc m0 208 + BitVec.ofNat 64 (16 * i) = loc m0 (208 + 16 * i) := by
+    show off (off (fb m0) 208) (16 * i) = _
     rw [off_off]
-  have e2 : loc m0 (216 + 16 * i) + 8#64 = loc m0 (216 + 16 * i + 8) := by
-    show off (off (fb m0) (216 + 16 * i)) 8 = _
+  have e2 : loc m0 (208 + 16 * i) + 8#64 = loc m0 (208 + 16 * i + 8) := by
+    show off (off (fb m0) (208 + 16 * i)) 8 = _
     rw [off_off]
   rw [e1] at this
   rw [e2] at this

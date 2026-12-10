@@ -32,7 +32,7 @@ abbrev R (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) 
   (tableTerms (cpw m0) (fpw m0) (ptw m0) (tableRows heights forms (wts m0))).run s
 
 /-- What `table_terms` reaches. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ TableTermsPost a s heights forms m0 st.data
 

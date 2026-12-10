@@ -64,36 +64,36 @@ def g2W : List Write := [wd 6 0 18, wd 6 8 17, wd 6 16 22, wd 6 24 26, wd 6 32 1
 def t0 : SState := tpl sizes [(.rsp, .ptr 0 96), (.rdi, .ptr 1 0)] [] [] headA
 
 def t1 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .var 8), (.rbp, .var 9), (.r12, .var 10),
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r12, .var 8), (.rbp, .var 9), (.r15, .var 10),
     (.rax, .var 6), (.rdx, .var 7)] ([sp 16 11, sp 24 12, sp 32 13, sp 40 14] ++ pushW) [] headA
 
 def t2 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .var 8), (.rbp, .var 9), (.r13, .var 15),
-    (.r15, .var 16), (.rax, .var 6), (.rdx, .var 7)] ([sp 24 12, sp 32 13, sp 40 14] ++ pushW) []
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .var 8), (.rbp, .var 9), (.r13, .var 15),
+    (.r14, .var 16), (.rax, .var 6), (.rdx, .var 7)] ([sp 24 12, sp 32 13, sp 40 14] ++ pushW) []
     headA
 
 def t3 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .var 8), (.rbp, .var 9), (.r13, .var 15),
-    (.r15, .var 16), (.r12, .var 17), (.rax, .var 6), (.rdx, .var 7)]
-    ([sp 16 18, sp 24 12, sp 32 13, sp 40 14] ++ pushW) [] headA
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .var 8), (.rbp, .var 9), (.r13, .var 15),
+    (.r14, .var 16), (.r12, .var 18), (.rax, .var 6), (.rdx, .var 7)]
+    ([sp 16 17, sp 24 12, sp 32 13, sp 40 14] ++ pushW) [] headA
 
 def t4 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .var 8), (.rbp, .var 9), (.r12, .var 17),
-    (.rax, .var 19)] (claimW ++ [sp 16 18, sp 24 12, sp 32 13, sp 40 14] ++ pushW) []
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .var 8), (.rbp, .var 9), (.r12, .var 18),
+    (.rax, .var 19)] (claimW ++ [sp 16 17, sp 24 12, sp 32 13, sp 40 14] ++ pushW) []
     (headA ++ [(key1, 4, 0), (.bin .add .W64 key1 (.lit 40), 5, 0)])
 
 def t5 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r12, .var 17), (.r13, .ptr 1 512),
-    (.r15, .var 22)] (claimW ++ g1W ++ [sp 16 18, sp 24 12] ++ pushW) [] headA
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r12, .var 18), (.r13, .ptr 1 512),
+    (.r14, .var 22)] (claimW ++ g1W ++ [sp 16 17, sp 24 12] ++ pushW) [] headA
 
 def t7 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r12, .var 17), (.r13, .ptr 1 512),
-    (.r15, .var 22), (.rax, .var 24)]
-    (claimW ++ [wd 3 0 24] ++ g1W ++ [sp 16 18, sp 24 12] ++ pushW) []
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r12, .var 18), (.r13, .ptr 1 512),
+    (.r14, .var 22), (.rax, .var 24)]
+    (claimW ++ [wd 3 0 24] ++ g1W ++ [sp 16 17, sp 24 12] ++ pushW) []
     (headA ++ [(key2, 6, 0), (.bin .add .W64 key2 (.lit 528), 7, 0)])
 
 def t8 : SState :=
-  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r13, .ptr 1 512), (.r14, .var 25)]
+  tpl sizes [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r13, .ptr 1 512), (.r12, .var 25)]
     (claimW ++ [wd 3 0 24] ++ g1W ++ g2W ++ pushW) []
     (headA ++ [(.bin .add .W64 key3 (.lit 2376), 8, 0)])
 

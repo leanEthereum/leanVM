@@ -18,7 +18,7 @@ namespace NativeRustcVmX64.Layout.BuildLayout
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.BuildLayout NativeRustcVmX64.Transcript
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
+open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
 
 @[expose] public section
@@ -68,7 +68,7 @@ end
 
 public section
 
-variable {m0 : MachineData} {bc : Array UInt64}
+variable {m0 : MachineData} {bc : Nat}
 
 theorem lit_eval [Labels] (env : Env) {n : Nat} (h : n < 2 ^ 64) : ((Sym.lit n).eval env).toNat = n := by
   show (BitVec.ofNat 64 n).toNat = n
@@ -108,27 +108,27 @@ variable [Host] {k : Nat}
 theorem rowBlk (hF : Facts bc m0) {ds : List Directive} {kk t : Nat} {Sy1 : SState}
     (hk : ds.IsInfixAt Host.prog kk)
     (hx : exec ds rowS = some (Sy1, .cond (cRow (8 * t)) NativeRustcVmX64.Vm.BuildLayout.label_17))
-    (hok : MidOk 1360 8 slots Sy1 = true) (hmem : Sy1.mem = []) (ht : t < 6)
+    (hok : MidOk 1376 8 slots Sy1 = true) (hmem : Sy1.mem = []) (ht : t < 6)
     (hL : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset)) {st : MachineState}
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (h14 : reg st.data .r14 = rp m0)
     {Q : MachineState → Prop}
     (hfail : ∀ s : MachineState, s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) → B m0 8 s.data →
       ¬ (rowW m0 t).toNat ≤ 2 ^ 30 → Eventually (step1 Host.exe) Q s)
     (cont : ∀ st' : MachineState,
-      Match (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0) Sy1 st'.data →
+      Match (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0) Sy1 st'.data →
       st'.pc = Host.addrOf (kk + ds.length) → B m0 8 st'.data → st'.data.dmem = st.data.dmem →
-      (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 (8 * t) 8 = (rowW m0 t).toBitVec →
+      (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 (8 * t) 8 = (rowW m0 t).toBitVec →
       (rowW m0 t).toNat ≤ 2 ^ 30 → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have hpr : NativeRustcVm.Mapped m0.dmem (rp m0) 48 ∧ NativeRustcVm.NoWrap (rp m0) 48 := hF.rr
-  have hpf : NativeRustcVm.Apart (stackBelow m0 1360) (1360 + 8) (rp m0) 48 :=
+  have hpf : NativeRustcVm.Apart (stackBelow m0 1376) (1376 + 8) (rp m0) 48 :=
     Apart.symm' (apart_frame hF.ro hF.rsp.1 (by decide))
   have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by decide) hpr.1 hpr.2 hpf
-  have hm : Match (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0) rowS st.data :=
+  have hm : Match (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0) rowS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, by
       show reg st.data .r14 = rp m0 + BitVec.ofInt 64 0
       rw [ofInt_zero64, BitVec.add_zero, h14], trivial⟩ trivial trivial trivial
-  have hld : (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 (8 * t) 8 =
+  have hld : (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 (8 * t) 8 =
       (rowW m0 t).toBitVec := by
     rw [Arrays.load8_eq]
     show (wordOf st.data.dmem (rp m0 + BitVec.ofNat 64 (8 * t))).toBitVec = _
@@ -156,10 +156,10 @@ theorem entry1 (hp : Placed code k)
     Eventually (step1 Host.exe) (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b2Offset) ∧ St3 m0 s.data))
       ⟨m0, Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel⟩ := by
   rw [show Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b0Offset) from hp.label NativeRustcVmX64.Vm.BuildLayout.entry_at]
-  have hwf0 : (frameEnv m0 m0 1360 [] (fun _ ↦ 0) 0).WF :=
+  have hwf0 : (frameEnv m0 m0 1376 [] (fun _ ↦ 0) 0).WF :=
     frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩ (by simp)
       (List.pairwise_singleton _ _)
-  have hm0 : Match (frameEnv m0 m0 1360 [] (fun _ ↦ 0) 0) entryS m0 :=
+  have hm0 : Match (frameEnv m0 m0 1376 [] (fun _ ↦ 0) 0) entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
   have L17 : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 nofun hm0
@@ -201,12 +201,12 @@ theorem entry2 (hp : Placed code k) (hF : Facts bc m0) {st3 : MachineState}
   obtain ⟨hok2, hmem2, hax2, hK2⟩ := ok_b2
   refine step0 hF (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b2 nofun hpc3
     h3.b hok2 hmem2 fun st4 hm4 hpc4 hb4 _ ↦ ?_
-  have v1 : ((dec (.reg .rbx)).eval (frameEnv m0 st3.data 1360 [] (fun _ ↦ 0) 0)).toNat =
+  have v1 : ((dec (.reg .rbx)).eval (frameEnv m0 st3.data 1376 [] (fun _ ↦ 0) 0)).toNat =
       (lmN m0 + 18446744073709551615) % 18446744073709551616 := by
     rw [dec_eval]
     show ((reg st3.data .rbx).toNat + _) % _ = _
     rw [hbx3]
-  have v2 : (rM5.eval (frameEnv m0 st3.data 1360 [] (fun _ ↦ 0) 0)).toNat =
+  have v2 : (rM5.eval (frameEnv m0 st3.data 1376 [] (fun _ ↦ 0) 0)).toNat =
       (18446744073709551611 + bitLength (nN m0)) % 18446744073709551616 := by
     rw [rM5_eval]
     show (_ + (reg st3.data .rax).toNat) % _ = _
@@ -301,16 +301,16 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
   have L17 : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
   have hb := h8.s4.b
   have hpr : NativeRustcVm.Mapped m0.dmem (rp m0) 48 ∧ NativeRustcVm.NoWrap (rp m0) 48 := hF.rr
-  have hpf : NativeRustcVm.Apart (stackBelow m0 1360) (1360 + 8) (rp m0) 48 :=
+  have hpf : NativeRustcVm.Apart (stackBelow m0 1376) (1376 + 8) (rp m0) 48 :=
     Apart.symm' (apart_frame hF.ro hF.rsp.1 (by decide))
   have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by decide) hpr.1 hpr.2 hpf
-  have hm : Match (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0) rowS st.data :=
+  have hm : Match (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0) rowS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, by
       show reg st.data .r14 = rp m0 + BitVec.ofInt 64 0
       rw [ofInt_zero64, BitVec.add_zero, h8.s4.r14], trivial⟩ trivial trivial trivial
-  have hl5 : (Sym.load 1 40 8).eval (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0) =
+  have hl5 : (Sym.load 1 40 8).eval (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0) =
       (rowW m0 5).toBitVec := by
-    show (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 40 8 = _
+    show (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 40 8 = _
     rw [Arrays.load8_eq]
     show (wordOf st.data.dmem (rp m0 + BitVec.ofNat 64 (8 * 5))).toBitVec = _
     exact congrArg UInt64.toBitVec (row_same hF hb (by decide))
@@ -329,7 +329,7 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
       rw [ult_eval, hl5]
       simp only [CmpOp.apply, BitVec.ult, toNat_low, Width.bits, hax, BitVec.toNat_ofNat]
       have h31 : (31 : Nat) % 2 ^ 64 % 2 ^ 32 = 31 := by decide
-      have hr : ((Sym.lit 1073741825).eval (frameEnv m0 st.data 1360 [(rp m0, 48)] (fun _ ↦ 0)
+      have hr : ((Sym.lit 1073741825).eval (frameEnv m0 st.data 1376 [(rp m0, 48)] (fun _ ↦ 0)
         0)).toNat = 1073741825 := rfl
       rw [h31, hr, Nat.mod_eq_of_lt (show bitLength (nN m0) - 5 < 2 ^ 32 by omega),
         UInt64.toNat_toBitVec]

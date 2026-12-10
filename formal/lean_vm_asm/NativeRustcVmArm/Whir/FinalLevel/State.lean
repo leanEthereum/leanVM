@@ -79,7 +79,7 @@ theorem ev_add2 [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r r' 
   sym_simp; rfl
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -95,7 +95,7 @@ theorem wf1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat}
 /-- The frame's state with an input region `(x, n)` at register `r`. -/
 theorem match1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat} {r : XReg}
     (hr : (st.regs.getXReg r).toBitVec = x) :
-    Match (fenv m0 st [(x, n)]) (init [(2672, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st :=
+    Match (fenv m0 st [(x, n)]) (init [(2688, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st :=
   match_ofMachine ⟨rfl, fun _ ↦ c.aligned, rfl, fun h ↦ absurd h (by decide), trivial⟩
     (by rw [hf.sp]; simp [Sym.eval]) ⟨known_ptr (i := 1) rfl hr, trivial⟩ trivial trivial trivial
 
@@ -104,7 +104,7 @@ end Ctx
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **A block of the frame alone** writing nothing. -/

@@ -8,7 +8,7 @@ public import NativeRustcVmArm.Whir.LanesOf.RevRun
 # `lanes_of`
 
 No frame, no call. `b0` branches on `index`: a later level (`pairs`, from `b1`) copies the row's
-pairs, two lanes a turn then one (`Pairs`); level `0` (`rev`, from `b5`) writes the row's words
+pairs, two lanes a turn then one (`Pairs`); level `0` (`rev`, from `b4`) writes the row's words
 reversed, four lanes a turn then one (`Rev`). Each returns `None` past 64 lanes; the lanes are the
 model's (`lanes_pair`, `lanes_rev`).
 -/
@@ -38,7 +38,7 @@ theorem lanesOf_spec (hp : Placed code k) : Spec (label NativeRustcVmArm.Vm.Lane
     rfl
   by_cases h0 : m0.regs.X0.toNat = 0
   · have hpc' := pc_taken hpc (by rw [hc]; simp [h0])
-    rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b5Offset) NativeRustcVmArm.Vm.LanesOf.label_5_at] at hpc'
+    rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b4Offset) NativeRustcVmArm.Vm.LanesOf.label_4_at] at hpc'
     exact goto hpc' (rev hp hpre h0 ((hb0 _).of_regsS hm hk.1 hk.2 rfl rfl rfl) e2)
   · have hpc' := pc_fall hpc (by rw [hc]; simp [h0])
     exact goto hpc' (pairs hp hpre h0 ((hb0 _).of_regsS hm hk.1 hk.2 rfl rfl rfl) e2)

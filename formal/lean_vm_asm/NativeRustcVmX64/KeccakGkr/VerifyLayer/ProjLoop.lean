@@ -16,19 +16,19 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- **The projection done**, at `NativeRustcVmX64.Vm.VerifyLayer.label_17`. -/
-structure PEnd [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure PEnd [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   ts : TStateAt d.dmem (tA m0) a s1
   prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
   sp : FWs m0 d.dmem (spills m0 c)
-  acc : ewArg (reg d .r12) (reg d .r13) = projectedOf c.mu p
+  acc : ewArg (reg d .r14) (reg d .rbp) = projectedOf c.mu p
   psize : p.size = 47
 
 end
@@ -42,7 +42,7 @@ theorem and_self64 (x : BitVec 64) :
 theorem bitJ_eq (j : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 1)
     (UnOp.apply .trunc .W32 (BitVec.ofNat 64 j)) = bitJ j := rfl
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
   {p : Array EW} {s1 : TState} {j : Nat}
 
 theorem pstep (hpre : VerifyLayerPre a s c m0) {d : MachineData} (hc : PCore m0 a c p s1 j d) :
@@ -58,20 +58,23 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
   have hc := h.core
   have hlen := muSize hpre hc
   obtain ⟨hm, hwf⟩ := pstep hpre hc
-  have e3 : ∀ r, (envB m0 d [] (fun _ ↦ 0) 0).regs r = reg d r := fun _ ↦ rfl
+  have hl32 : (envB m0 d [] (fun _ ↦ 0) 0).load 0 32 8 = BitVec.ofNat 64 c.mu.size :=
+    (fload8 (sp32 hc.sp)).trans rfl
   refine hc.pure hpre hwf (blk hp b7_in_code (by simp [b7])) e7 nofun hm (by decide +kernel) rfl
     (by decide +kernel) fun st hm1 hpc1 _ hc1 ↦ ?_
   simp only [PcOk] at hpc1
-  have hk1 : ∀ r ∈ [Reg64.rsi], reg st.data r = reg d r :=
-    keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl
-  rw [show (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0)).eval
-      (envB m0 d [] (fun _ ↦ 0) 0) = decide (c.mu.size = 0) by
-    simp only [SBool.eval, Sym.eval, e3, and_self64, h.rsi]
+  have hk1 : ∀ r ∈ [Reg64.rsi], reg st.data r = BitVec.ofNat 64 c.mu.size := by
+    intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    subst hr
+    exact (hm1.regs .rsi _ rfl).trans hl32
+  have hz : (BitVec.ofNat 64 c.mu.size == 0#64) = decide (c.mu.size = 0) := by
     by_cases h0 : c.mu.size = 0
     · simp [h0]
     · simp only [h0, decide_false, beq_eq_false_iff_ne, ne_eq]
       intro he; have := congrArg BitVec.toNat he
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this; exact h0 this] at hpc1
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this; exact h0 this
+  simp only [SBool.eval, Sym.eval, hl32, and_self64, hz] at hpc1
   obtain ⟨d1, pc1⟩ := st
   simp only at hpc1 hm1 hc1 hk1
   by_cases h0 : c.mu.size = 0
@@ -101,13 +104,12 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
   have hrdx : reg st.data .rdx = bitJ j := by
     rw [show reg st.data .rdx = _ from hm3.regs .rdx _ rfl]
     simp only [Sym.eval]
-    rw [show (envB m0 d1 [] (fun _ ↦ 0) 0).regs .r14 = reg d1 .r14 from rfl, hc1.r14]
+    rw [show (envB m0 d1 [] (fun _ ↦ 0) 0).regs .r13 = reg d1 .r13 from rfl, hc1.r13]
     rfl
   rw [show (SBool.not (.cmp .eq .W64 (.reg .rsi) (.lit 1))).eval (envB m0 d1 [] (fun _ ↦ 0) 0) =
       !decide (c.mu.size = 1) by
     simp only [SBool.eval, Sym.eval, eq64]
-    rw [show (envB m0 d1 [] (fun _ ↦ 0) 0).regs .rsi = reg d1 .rsi from rfl, hk1 .rsi (by simp),
-      h.rsi]
+    rw [show (envB m0 d1 [] (fun _ ↦ 0) 0).regs .rsi = reg d1 .rsi from rfl, hk1 .rsi (by simp)]
     by_cases h1 : c.mu.size = 1
     · simp [h1]
     · simp only [h1, decide_false]
@@ -152,7 +154,7 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
     refine ⟨hc5, ?_, ?_, ?_, ?_, by omega⟩
     · rw [show reg d5 .rcx = _ from hm5.regs .rcx _ rfl]; rfl
     · rw [show reg d5 .r8 = _ from hm5.regs .r8 _ rfl]
-      exact fload8 (sp64 hc3.sp)
+      exact fload8 (sp96 hc3.sp)
     · rw [show reg d5 .rdx = _ from hm5.regs .rdx _ rfl]; exact hrdx
     · rw [show reg d5 .rdi = _ from hm5.regs .rdi _ rfl, show reg d5 .rsi = _ from hm5.regs .rsi _ rfl]
       rfl
@@ -224,15 +226,15 @@ theorem mulStep (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64
     rw [show reg st.data .rdi = _ from hm1.regs .rdi _ rfl,
       show reg st.data .rsi = _ from hm1.regs .rsi _ rfl]
     exact h.acc
-  have hcs : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15], reg st.data r = reg d r :=
+  have hcs : ∀ r ∈ [Reg64.rbx, .r12, .r14, .rbp], reg st.data r = reg d r :=
     keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl
-  have hbp : reg st.data .rbp = BitVec.ofNat 64 (16 * (j + 1)) := by
-    rw [show reg st.data .rbp = _ from hm1.regs .rbp _ rfl]
+  have hbp : reg st.data .r15 = BitVec.ofNat 64 (16 * (j + 1)) := by
+    rw [show reg st.data .r15 = _ from hm1.regs .r15 _ rfl]
     simp only [Sym.eval, e1, hc.rax, add64]
     exact add16 j
-  have h14 : reg st.data .r14 = BitVec.ofNat 64 (j + 1) := by
-    rw [show reg st.data .r14 = _ from hm1.regs .r14 _ rfl]
-    simp only [Sym.eval, e1, hc.r14, add64]
+  have h14 : reg st.data .r13 = BitVec.ofNat 64 (j + 1) := by
+    rw [show reg st.data .r13 = _ from hm1.regs .r13 _ rfl]
+    simp only [Sym.eval, e1, hc.r13, add64]
     bv_omega
   have hts1 := ts_blk0 hpre hwf hm1 (by decide +kernel) (by decide +kernel) hc.ts
   have hfr1 := frSame_blk (o := 24) (n := 2000) hwf hm1 (by decide +kernel) (by decide)
@@ -269,18 +271,18 @@ theorem mulStep (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64
     hc.sp.keepIn hfr fun q hq ↦ by have := spills_in c q hq; omega
   have hsp4 : FWs m0 st.data.dmem (spills m0 c) := by rw [hd4]; exact hsp2
   have hts4 : TStateAt st.data.dmem (tA m0) a s1 := by rw [hd4]; exact hts2 _ hts1
-  have hacc4 : ewArg (reg st.data .r12) (reg st.data .r13) = xs (projTerm c.mu p) (j + 1) := by
-    rw [show reg st.data .r12 = _ from hm4.regs .r12 _ rfl,
-      show reg st.data .r13 = _ from hm4.regs .r13 _ rfl]
+  have hacc4 : ewArg (reg st.data .r14) (reg st.data .rbp) = xs (projTerm c.mu p) (j + 1) := by
+    rw [show reg st.data .r14 = _ from hm4.regs .r14 _ rfl,
+      show reg st.data .rbp = _ from hm4.regs .rbp _ rfl]
     simp only [Sym.eval, e3, NativeRustcVmX64.Arrays.xor_eval]
-    rw [NativeRustcVmX64.Arrays.ewArg_xor, hcs2 .r12 (by simp), hcs2 .r13 (by simp),
-      hcs .r12 (by simp), hcs .r13 (by simp), hc.acc, hmul2, xs_succ]
+    rw [NativeRustcVmX64.Arrays.ewArg_xor, hcs2 .r14 (by simp), hcs2 .rbp (by simp),
+      hcs .r14 (by simp), hcs .rbp (by simp), hc.acc, hmul2, xs_succ]
     rfl
   simp only [PcOk] at hpc4
-  rw [show (SBool.cmp .eq .W64 (.reg .rbp) (.lit 752)).eval (envB m0 d2 [] (fun _ ↦ 0) 0) =
+  rw [show (SBool.cmp .eq .W64 (.reg .r15) (.lit 752)).eval (envB m0 d2 [] (fun _ ↦ 0) 0) =
       decide (j + 1 = 47) by
     simp only [SBool.eval, Sym.eval, e3, eq64]
-    rw [hcs2 .rbp (by simp), hbp]
+    rw [hcs2 .r15 (by simp), hbp]
     have := hc.lt
     by_cases he : j + 1 = 47
     · simp [he]
@@ -299,23 +301,19 @@ theorem mulStep (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64
   · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc4
     subst hpc4
     refine hnext d4 ⟨⟨hb4, hts4, hprod4, hsp4, ?_, ?_, ?_, ?_, hacc4, by have := hc.lt; omega,
-      hc.psize⟩, ?_⟩
+      hc.psize⟩⟩
     · rw [show reg d4 .rax = _ from hm4.regs .rax _ rfl]
       simp only [Sym.eval, e3]
-      rw [hcs2 .rbp (by simp), hbp]
-    · rw [show reg d4 .r14 = _ from hm4.regs .r14 _ rfl]
+      rw [hcs2 .r15 (by simp), hbp]
+    · rw [show reg d4 .r13 = _ from hm4.regs .r13 _ rfl]
       simp only [Sym.eval, e3]
-      rw [hcs2 .r14 (by simp), h14]
+      rw [hcs2 .r13 (by simp), h14]
+    · rw [show reg d4 .r12 = _ from hm4.regs .r12 _ rfl]
+      simp only [Sym.eval, e3]
+      rw [hcs2 .r12 (by simp), hcs .r12 (by simp), hc.r12]
     · rw [show reg d4 .rbx = _ from hm4.regs .rbx _ rfl]
       simp only [Sym.eval, e3]
       rw [hcs2 .rbx (by simp), hcs .rbx (by simp), hc.rbx]
-    · rw [show reg d4 .r15 = _ from hm4.regs .r15 _ rfl]
-      simp only [Sym.eval, e3]
-      rw [hcs2 .r15 (by simp), hcs .r15 (by simp), hc.r15]
-    · rw [show reg d4 .rsi = _ from hm4.regs .rsi _ rfl]
-      simp only [Sym.eval]
-      rw [fload8 (sp32 hsp2)]
-      rfl
 
 /-- **The product's projection**, from `NativeRustcVmX64.Vm.VerifyLayer.label_4` to `NativeRustcVmX64.Vm.VerifyLayer.label_17`. -/
 theorem proj (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)

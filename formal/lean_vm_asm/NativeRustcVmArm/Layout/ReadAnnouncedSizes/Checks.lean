@@ -62,7 +62,7 @@ theorem lbl_14 (hp : Placed code k) :
     Labels.label NativeRustcVmArm.Vm.ReadAnnouncedSizes.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b16Offset) := hp.label (j := NativeRustcVmArm.Vm.ReadAnnouncedSizes.b16Offset) NativeRustcVmArm.Vm.ReadAnnouncedSizes.label_14_at
 
 /-- The postcondition, reached. -/
-abbrev Post (bc : Array UInt64) (a : DecArea) (s : TState) (m0 : MachineData)
+abbrev Post (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ ReadAnnouncedSizesPost bc a s m0 st.data
 
@@ -95,7 +95,7 @@ theorem exit_block {ds : List Directive} {kk : Nat} {S1 : SState}
 
 omit [Host] in
 /-- **A failure's return** (`b14`-`b16` with X0 = `0`). -/
-theorem fail_post {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+theorem fail_post {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
     {st : MachineState} (hb : Fr m0 st.data) (hr : (readAnnouncedSizes bc).run s = none)
     (s' : MachineState) (hpc : s'.pc = retOf m0) (hsaved : Saved m0 s'.data)
     (hd : s'.data.dmem = st.data.dmem) (hx0 : s'.data.regs.X0 = 0) : Post bc a s m0 s' := by
@@ -111,7 +111,7 @@ theorem fail_post {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineDa
     · exact Or.inr (Or.inr h))
 
 /-- `b16` with X0 = `0`. -/
-theorem fail16 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s : TState}
+theorem fail16 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s : TState}
     {m0 : MachineData} (hpre : StackOk m0 N) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b16Offset)) (hb : Fr m0 st.data) (hx0 : st.data.regs.X0 = 0)
     (hr : (readAnnouncedSizes bc).run s = none) :
@@ -123,7 +123,7 @@ theorem fail16 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s : TStat
   exact UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
 
 /-- `b14` with X0 = `0`. -/
-theorem fail14 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s : TState}
+theorem fail14 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s : TState}
     {m0 : MachineData} (hpre : StackOk m0 N) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b14Offset)) (hb : Fr m0 st.data) (hx0 : st.data.regs.X0 = 0)
     (hr : (readAnnouncedSizes bc).run s = none) :
@@ -135,7 +135,7 @@ theorem fail14 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s : TStat
   exact UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
 
 /-- `b15`: X0 = `0`. -/
-theorem fail15 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s : TState}
+theorem fail15 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s : TState}
     {m0 : MachineData} (hpre : StackOk m0 N) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b15Offset)) (hb : Fr m0 st.data)
     (hr : (readAnnouncedSizes bc).run s = none) :
@@ -213,7 +213,7 @@ theorem c1_check {ds : List Directive} {kk o : Nat} {l : Label} {S1 : SState}
 
 omit [Host] in
 /-- A nonzero high limb: `None`. -/
-theorem run_none_c1 {bc : Array UInt64} {s s1 : TState} {xs : Array EW}
+theorem run_none_c1 {bc : Nat} {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) {i : Nat} (hi : i < xs.size)
     (h : xs[i].c1 ≠ 0) : (readAnnouncedSizes bc).run s = none := by
   rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]
@@ -226,7 +226,7 @@ theorem run_none_c1 {bc : Array UInt64} {s s1 : TState} {xs : Array EW}
     Option.map_none]
 
 /-- **The high limbs' checks** `b2`-`b9`: any nonzero, `None`; else on to `b10`. -/
-theorem checks (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s s1 : TState}
+theorem checks (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 : TState}
     {m0 : MachineData} (hpre : StackOk m0 N) {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) {D : Mem 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b2Offset)) (hM : Mid m0 xs D st.data)

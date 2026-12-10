@@ -5,8 +5,8 @@ public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Entry0
 /-!
 # `keccak_open`: the return
 
-`b95` stores the tag in X8 at the result and restores the entry's registers (`tail_run`). `None`
-from the plain sumcheck: `b1` branches there with tag `0` (`none_exit`). After the fold, `b93`
+`b101` stores the tag in X8 at the result and restores the entry's registers (`tail_run`). `None`
+from the plain sumcheck: `b1` branches there with tag `0` (`none_exit`). After the fold, `b99`
 writes the value into the result and jumps there with tag `1` (`some_exit`). The model's run of
 `keccakOpen` after the plain sumcheck (`open_none`, `open_some`).
 -/
@@ -17,12 +17,12 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
 open NativeRustcVmArm.Vm.KeccakOpen
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm (Region InAny)
-open NativeRustcVm.Transcript (DecArea tstateBytes TStateAt)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 
 @[expose] public section
 
 /-- **What `keccak_open` must reach**: the return address, its postcondition. -/
-def Goal [Host] (a : DecArea) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
+def Goal [Host] (a : Region) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ KeccakOpenPost a s c m0 st.data
 
@@ -47,7 +47,7 @@ theorem open_some {L f n : Nat} {c : KeccakClaimW} {v v' : EW} {s s' : TState} {
 
 /-! ## Blocks -/
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- A block's label is at its index. -/
 theorem label_at (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
@@ -71,10 +71,10 @@ theorem pc_false [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st
   simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte] at h
   exact h
 
-/-- **The return** from `b95` with the tag in X8 and the result's address in X19: the tag
+/-- **The return** from `b101` with the tag in X8 and the result's address in X19: the tag
 stored, the entry's registers restored. -/
 theorem tail_run (hp : Placed code k) (h : KeccakOpenPre a s c m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakOpen.b95Offset)) (hb : Body m0 st.data)
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakOpen.b101Offset)) (hb : Body m0 st.data)
     (h19 : st.data.regs.X19 = m0.regs.X0) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ Saved m0 st'.data ∧
       Writes m0 st'.data keccakOpenStack (wsOf m0) ∧
@@ -83,8 +83,8 @@ theorem tail_run (hp : Placed code k) (h : KeccakOpenPre a s c m0) {st : Machine
       Kept st.data.dmem st'.data.dmem) st := by
   have hS := h.1
   have hA := pre_areas h
-  have h2224 : 2224 ≤ keccakOpenStack := by rw [stack_eq]; decide
-  obtain ⟨hmap, hnw, -⟩ := frame_ok hS h2224
+  have h2208 : 2208 ≤ keccakOpenStack := by rw [stack_eq]; decide
+  obtain ⟨hmap, hnw, -⟩ := frame_ok hS h2208
   have hro := Areas.ok hA (.inl (mem_out (m0 := m0)))
   have hwfR : (Env.ofMachine st.data [(oA m0, 24)]).WF :=
     wf_one (m := st.data) (Mapped.kept' hro.1 hb.kept) hro.2
@@ -94,13 +94,13 @@ theorem tail_run (hp : Placed code k) (h : KeccakOpenPre a s c m0) {st : Machine
         show st.data.regs.X19.toBitVec = oA m0 + BitVec.ofInt 64 0
         rw [h19, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩
       trivial trivial trivial
-  have i95 := b95_in_code.trans hp.1 (by simp [b95])
-  refine exec_at (List.IsInfixAt.trans (⟨b95.drop 2, by
-    rw [List.drop_zero, List.take_append_drop]⟩ : (b95.take 2).IsInfixAt b95 0) i95
-    (by simp [b95])) run_b95a hwfR hpc hmR fun s1 hm1 hpc1 ↦ ?_
-  simp only [PcOk, show (b95.take 2).length = 2 from rfl] at hpc1
+  have i101 := b101_in_code.trans hp.1 (by simp [b101])
+  refine exec_at (List.IsInfixAt.trans (⟨b101.drop 2, by
+    rw [List.drop_zero, List.take_append_drop]⟩ : (b101.take 2).IsInfixAt b101 0) i101
+    (by simp [b101])) run_b101a hwfR hpc hmR fun s1 hm1 hpc1 ↦ ?_
+  simp only [PcOk, show (b101.take 2).length = 2 from rfl] at hpc1
   have hb1 : Body m0 s1.data :=
-    hb.write hS h2224 slots_le' (wsOff h) hmR hm1 hwfR rfl all_slots (by decide) fun p hw ↦
+    hb.write hS h2208 slots_le' (wsOff h) hmR hm1 hwfR rfl all_slots (by decide) fun p hw ↦
       ⟨_, mem_out, Sumcheck.Written.inRange (r := 0) (b := oA m0) (sz := 24) rfl hro.2
         (by decide +kernel) hw⟩
   have htag : NativeRustcVm.WordAt s1.data.dmem (oA m0) st.data.regs.X8 := by
@@ -113,14 +113,14 @@ theorem tail_run (hp : Placed code k) (h : KeccakOpenPre a s c m0) {st : Machine
       (b := oA m0) (sz := 24) rfl hro.2 (L := 8) (by decide) (by decide +kernel) hw)
   -- the epilogue
   have hwfE := wf_one (m := s1.data) (Mapped.kept' hmap hb1.kept) hnw
-  have hmE : Match (Env.ofMachine s1.data [(fbA m0, 2224)]) epiS s1.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS h2224 rfl, trivial⟩
+  have hmE : Match (Env.ofMachine s1.data [(fbA m0, 2208)]) epiS s1.data :=
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS h2208 rfl, trivial⟩
       (by rw [hb1.sp]; simp [Sym.eval]) trivial trivial trivial trivial
   refine exec_at (List.IsInfixAt.trans (⟨[], List.append_nil _⟩ :
-    (b95.drop 2).IsInfixAt b95 2) i95 (by simp [b95])) run_b95b hwfE hpc1 hmE
+    (b101.drop 2).IsInfixAt b101 2) i101 (by simp [b101])) run_b101b hwfE hpc1 hmE
     fun s2 hm2 hpc2 ↦ .done _ ?_
   obtain ⟨hsaved, hx30, hdm⟩ := hb1.saved hm2 hwfE
-    (List.mem_map.mpr ⟨(2136, .X30), by simp [slots], rfl⟩) (by decide +kernel) rfl
+    (List.mem_map.mpr ⟨(2120, .X30), by simp [slots], rfl⟩) (by decide +kernel) rfl
   simp only [PcOk] at hpc2
   refine ⟨by rw [hpc2]; simp only [retOf, hx30], hsaved,
     fun p hp ↦ by rw [hdm]; exact hb1.same p hp, by rw [hdm]; exact htag,
@@ -134,17 +134,17 @@ theorem none_exit (hp : Placed code k) (h : KeccakOpenPre a s c m0) {st : Machin
     Eventually (step1 Host.exe) (Goal a s c m0) st := by
   obtain ⟨hwf, hm⟩ := argS_match h hsc.body
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hwf hpc hm fun s1 hm1 hpc1 ↦ ?_
-  have htag : NativeRustcVm.WordAt st.data.dmem (fbA m0 + BitVec.ofNat 64 56) 0 := by
+  have htag : NativeRustcVm.WordAt st.data.dmem (fbA m0 + BitVec.ofNat 64 40) 0 := by
     have := hsc.out.1
     rw [hn] at this
     exact this
-  have hl := Sumcheck.load_word (env := Env.ofMachine st.data [(fbA m0, 2256)]) (r := 0)
-    (off := 56) htag
+  have hl := Sumcheck.load_word (env := Env.ofMachine st.data [(fbA m0, 2248)]) (r := 0)
+    (off := 40) htag
   have hpc1' := pc_true hpc1 (by
-    show CmpOp.apply .eq .W64 ((Env.ofMachine st.data [(fbA m0, 2256)]).load 0 56 8) _ = true
+    show CmpOp.apply .eq .W64 ((Env.ofMachine st.data [(fbA m0, 2248)]).load 0 40 8) _ = true
     rw [hl]
     rfl)
-  rw [label_at hp b95_in_code rfl] at hpc1'
+  rw [label_at hp b101_in_code rfl] at hpc1'
   have hb1 : Body m0 s1.data := hsc.body.of_block hm hm1 hwf rfl all_slots (by decide)
   have h8 : s1.data.regs.X8 = 0 := UInt64.toBitVec_inj.mp ((hm1.regs .X8 _ rfl).trans hl)
   have h19 : s1.data.regs.X19 = m0.regs.X0 :=

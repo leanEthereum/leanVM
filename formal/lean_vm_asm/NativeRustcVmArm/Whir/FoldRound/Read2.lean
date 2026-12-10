@@ -18,21 +18,21 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.FoldRound
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 /-- **A scalar into registers, `read_scalar` again.** -/
 theorem load_rs (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
     (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {lb : List Directive} {jl : Nat} (hkl : lb.IsInfixAt code jl) (hne : lb ≠ []) {Sl : SState}
     (hxl : exec lb midS = some (Sl, .call NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)) (hlm : Sl.mem = [])
-    (hlsp : Sl.sp = .ptr 0 0) {rA rB : XReg} (hA : Sl.reg rA = some (.load 0 96 8))
-    (hB : Sl.reg rB = some (.load 0 104 8)) (hcA : calleeSaved rA = true)
-    (hcB : calleeSaved rB = true) (h0 : Sl.reg .X0 = some (.ptr 0 88))
+    (hlsp : Sl.sp = .ptr 0 0) {rA rB : XReg} (hA : Sl.reg rA = some (.load 0 80 8))
+    (hB : Sl.reg rB = some (.load 0 88 8)) (hcA : calleeSaved rA = true)
+    (hcB : calleeSaved rB = true) (h0 : Sl.reg .X0 = some (.ptr 0 72))
     (h1 : Sl.reg .X1 = some (.reg .X23)) (h19 : Sl.reg .X19 = some (.reg .X19))
     (h20 : Sl.reg .X20 = some (.reg .X20)) (h23 : Sl.reg .X23 = some (.reg .X23))
     (hlk : ∀ r, calleeSaved r = true → r ≠ rA → r ≠ rB → Sl.reg r = some (.reg r))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + jl)) (hb : Base w m0 st.data) {x : EW}
-    {s : TState} (hopt : OptEWAt st.data.dmem (loc m0 88) (some x))
+    {s : TState} (hopt : OptEWAt st.data.dmem (loc m0 72) (some x))
     (hts : TStateAt st.data.dmem (tA m0) a s) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + jl + lb.length) → Base w m0 st'.data →
       AfterRs (a := a) s m0 st'.data → st'.data.regs.getXReg rA = x.c0 →
@@ -56,10 +56,10 @@ theorem load_rs (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
   simp only [Sym.eval] at this
   exact this
 
-/-- **A scalar's tag** (`ldr w8, [sp, #88]; tbz w8, #0, .LFoldRound_7`): `None` to the epilogue. -/
+/-- **A scalar's tag** (`ldr w8, [sp, #72]; tbz w8, #0, .LFoldRound_7`): `None` to the epilogue. -/
 theorem check4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {cb : List Directive}
     {jc : Nat} (hkc : cb.IsInfixAt code jc) (hne : cb ≠ []) {Sc : SState}
-    (hxc : exec cb midS = some (Sc, .cond (.not (.bit .W32 (.load 0 88 4) 0)) NativeRustcVmArm.Vm.FoldRound.label_7))
+    (hxc : exec cb midS = some (Sc, .cond (.not (.bit .W32 (.load 0 72 4) 0)) NativeRustcVmArm.Vm.FoldRound.label_7))
     (hcm : Sc.mem = []) (hcsp : Sc.sp = .ptr 0 0)
     (hck : ∀ r, r ≠ .X8 → Sc.reg r = some (.reg r))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + jc)) (hb : Base w m0 st.data)
@@ -67,7 +67,7 @@ theorem check4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {cb : List Dire
     (hnone : readScalar.run s = none → (foldRound w).run s0 = none)
     (cont : ∀ x s' st', readScalar.run s = some (x, s') →
       st'.pc = Host.addrOf (k + jc + cb.length) → Base w m0 st'.data →
-      OptEWAt st'.data.dmem (loc m0 88) (some x) → TStateAt st'.data.dmem (tA m0) a s' →
+      OptEWAt st'.data.dmem (loc m0 72) (some x) → TStateAt st'.data.dmem (tA m0) a s' →
       (∀ r, r ≠ .X8 → st'.data.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) (Goal a s0 w m0) st') :
     Eventually (step1 Host.exe) (Goal a s0 w m0) st := by
@@ -78,7 +78,7 @@ theorem check4 (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {cb : List Dire
   have hb1 : Base w m0 st1.data :=
     ⟨hf1, (hk1 .X19 (by decide)).trans hb.x19, (hk1 .X20 (by decide)).trans hb.x20,
       (hk1 .X23 (by decide)).trans hb.x23, by rw [hd1]; exact hb.ws⟩
-  have hcond : (SBool.not (.bit .W32 (.load 0 88 4) 0)).eval (frameEnv m0 st.data) =
+  have hcond : (SBool.not (.bit .W32 (.load 0 72 4) 0)).eval (frameEnv m0 st.data) =
       !(readScalar.run s).isSome := by
     sym_simp
     rw [tag4 (env := frameEnv m0 st.data) rfl (by simpa using haft.opt)]

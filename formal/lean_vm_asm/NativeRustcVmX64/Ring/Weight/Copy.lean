@@ -168,7 +168,7 @@ theorem copyAll (hp : Placed code k) (h : RingWeightPre m0) (h0 : nR m0 ≠ 0) {
   have hn : nR m0 ≤ 36 := h.2.1
   have e : nR m0 = (reg m0 .rdx).toNat := rfl
   obtain ⟨hok1, -⟩ := f_b1
-  refine Eventually.bind (jcond hp (lay0 h.1) b1_in_code (by simp [b1]) (next := 89) rfl
+  refine Eventually.bind (jcond hp (lay0 h.1) b1_in_code (by simp [b1]) (next := b2Offset) b1_next
     (by exact hp.label NativeRustcVmX64.Vm.RingWeight.label_14_at) hok1 (b := decide (nR m0 ≠ 1)) (I' := fun _ ↦ True) (vals' := V0 m0)
     (fun _ _ _ ↦ cv_ne (x := nR m0) _ (ofNat_toNat' _).symm (by omega) (by decide))
     (fun _ _ _ _ ↦ by wv; exact ev_shl4 _ rfl hn) rfl rfl rfl (fun _ _ ↦ noAl rfl) rfl
@@ -184,7 +184,7 @@ theorem copyAll (hp : Placed code k) (h : RingWeightPre m0) (h0 : nR m0 ≠ 0) {
     exact copyLast hp h (by omega) h3
   · rw [if_dt (by omega)] at h1
     obtain ⟨hok6, -⟩ := f_b6
-    refine Eventually.bind (jfall hp (lay0 h.1) b6_in_code (by simp [b6]) (next := 115) rfl hok6
+    refine Eventually.bind (jfall hp (lay0 h.1) b6_in_code (by simp [b6]) (next := b7Offset) b6_next hok6
       (I' := CopyI m0 (2 * 0)) (vals' := V0 m0) (fun _ _ _ _ ↦ by wv; exact ev_and25 _ rfl hn) rfl rfl rfl
       (fun _ _ ↦ noAl rfl) rfl (fun _ _ _ _ _ ↦ copyI_zero) h1) fun st h2 ↦ ?_
     have h3 := h2.sw sw_b6 (rs' := rsR m0 (32 * 0 + 32)) (wr' := noWr) rfl

@@ -7,11 +7,11 @@ namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.KeccakOpen
-open NativeRustcVm.Transcript (off off_zero off_off off_add DecArea)
+open NativeRustcVm.Transcript (off off_zero off_off off_add)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem store_run (hp : Placed code k) (h : PreOk a s c m0)
     {cx : Cx} (ha : cx.a = a) {n : Nat} (hn : n < 4096)
@@ -21,14 +21,14 @@ theorem store_run (hp : Placed code k) (h : PreOk a s c m0)
     {lo0 lo1 ib : Reg64} {nib : Sym} {keep : List Reg64}
     (hok : sOk lo0 lo1 ib nib keep S = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + kb))
-    (hm : Mid cx m0 8 st.data) (hmatch : Match (storeEnv m0 st.data n) S0 st.data)
+    (hm : Mid cx m0 24 st.data) (hmatch : Match (storeEnv m0 st.data n) S0 st.data)
     {prod lo : EW} (hp0 : reg st.data .rax = prod.c0.toBitVec)
     (hp1 : reg st.data .rdx = prod.c1.toBitVec)
     (hl0 : reg st.data lo0 = lo.c0.toBitVec) (hl1 : reg st.data lo1 = lo.c1.toBitVec)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState,
       PcOk (storeEnv m0 st.data n) x (Host.addrOf (k + kb + b.length)) st' →
-      Match (storeEnv m0 st.data n) S st'.data → Mid cx m0 8 st'.data →
+      Match (storeEnv m0 st.data n) S st'.data → Mid cx m0 24 st'.data →
       NativeRustcVm.EWAt st'.data.dmem (off (rwA m0) (16 * n)) (prod + lo) →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
         (NativeRustcVm.InRange (off (rwA m0) (16 * n)) 16) →

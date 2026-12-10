@@ -33,7 +33,7 @@ def fwA (m0 : MachineData) (layout : LayoutW) (cs : Array ColumnClaimW) : List (
 
 /-- **The target's terms** of the claims before `i` added: the sum in RBX and the frame's `72`,
 the next scale in R14, the scales' end in R12, the claims in R13. -/
-structure Acc [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure Acc [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
     Prop where
   ok : Ok m0 st 8
@@ -48,12 +48,12 @@ structure Acc [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : E
 
 /-- **The target's loop head** before claim `i` (`b34`): the claim's offset in RBP, the claims'
 end in R15, the placements' address at the frame's `96`. -/
-structure Tgt [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
     Prop where
   acc : Acc a s layout target cs value m0 i st
   w96 : NativeRustcVm.WordAt st.dmem (off (stackBelow m0 512) 96)
-    (UInt64.ofBitVec (off (layA m0) 120))
+    (UInt64.ofBitVec (off (layA m0) 128))
   hi : i < cs.size
   rbp : (reg st .rbp).toNat = 608 * i
   r15 : (reg st .r15).toNat = 608 * cs.size
@@ -126,7 +126,7 @@ theorem fwA_of {m0 : MachineData} {layout : LayoutW} {cs : Array ColumnClaimW} {
     FW d m0 (fwA m0 layout cs) :=
   hL.append (FW.cons h32 (FW.cons h80 (FW.one h88)))
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -350,8 +350,8 @@ theorem first_b25 (h : Parts a s layout target coefficients point slices cs z va
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_26_at] at hpc6
     have hrbp5 : reg st5.data .rbp = layA m0 := by rw [k5 .rbp (by simp), k4 .rbp (by simp)]; exact hA.rbp
     have w96 : NativeRustcVm.WordAt st6.data.dmem (off (stackBelow m0 512) 96)
-        (UInt64.ofBitVec (off (layA m0) 120)) := by
-      have := fw_write hm6 (o := 96) (by omega) (v := .bin .add .W64 (.reg .rbp) (.lit 120))
+        (UInt64.ofBitVec (off (layA m0) 128)) := by
+      have := fw_write hm6 (o := 96) (by omega) (v := .bin .add .W64 (.reg .rbp) (.lit 128))
         (by decide +kernel)
       rw [eval_add64] at this
       rw [← hrbp5]

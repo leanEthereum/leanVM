@@ -123,7 +123,7 @@ theorem sumPath (hp : Placed code k) (h : RingWeightPre m0) (h0 : nR m0 = 0)
     {I : MachineData → Prop} {st : MachineState}
     (hA : At m0 k NativeRustcVmX64.Vm.RingWeight.b3Offset [] noWr (tA sz0 []) (vv m0 0 0 0 0) I st) :
     Eventually (step1 Host.exe) (Goal m0) st := by
-  refine Eventually.bind (jfall hp (lay0 h.1) b3_in_code (by simp [b3]) (next := 96) rfl f_b3
+  refine Eventually.bind (jfall hp (lay0 h.1) b3_in_code (by simp [b3]) (next := b4Offset) b3_next f_b3
     (vals' := vv m0 0 0 (csum m0 (4 * 0)) 0) (I' := fun _ ↦ True) (fun _ _ _ _ ↦ by wv <;> rfl) rfl rfl rfl
     (fun _ _ ↦ noAl rfl) rfl (fun _ _ _ _ _ ↦ trivial) hA) fun st hA ↦ ?_
   have hA := hA.sw sw_sum.1 (rs' := rsC m0) (wr' := noWr) rfl (fun _ _ ↦ oneAl rfl (al0 _)) outs_noWr

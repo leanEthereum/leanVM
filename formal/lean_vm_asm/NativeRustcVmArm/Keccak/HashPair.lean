@@ -11,8 +11,8 @@ public import NativeRustcVm.MemLemmas
 
 `hashPair_spec`: `hash_pair(out, left, right)` stores `left`'s and `right`'s words in its 80-byte
 frame (`partL`, `partR`, the entry block in two parts as `left` and `right` may overlap), saves
-X30 there, calls `keccak256_words::<hash_words's closure>` on the 8 words (count 8, 64 bytes), and
-returns (`ret`) with `hashWords` of them at `out`, which is `hashPair left right`.
+X30 there, calls `keccak256_words::<hash_words's closure>` on the 8 words, and returns (`ret`)
+with `hashWords` of them at `out`, which is `hashPair left right`.
 -/
 
 namespace NativeRustcVmArm.HashPairRun
@@ -60,7 +60,7 @@ theorem regs_kept [Labels] {env : Env} {S0 S : SState} {m m' : MachineData}
   exact Match.reg_eq hm0 hm hv (hS.trans hv)
 
 /-- Word `i` of a digest, loaded from a region holding it. -/
-theorem load_digest {env : Env} {r : Nat} {D : LeanVM.Protocol.Digest}
+theorem load_digest {env : Env} {r : Nat} {D : LeanVM.Protocol.Digest256}
     (h : NativeRustcVm.WordsAt env.mem0 (env.base r) D.toList) {i : Nat} (hi : i < 4) :
     env.load r (8 * i) 8 = (D.toList.getD i 0).toBitVec := by
   apply load_wordAt
@@ -77,18 +77,18 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
   intro m0 hpre
   obtain ⟨hstk, hrc, hml, hnl, hmr, hnr, hmo, hno, hapl, hapr, hapo, hapor⟩ := hpre
   rw [show Labels.label NativeRustcVmArm.Vm.HashPair.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.HashPair.b0Offset) from hp.label NativeRustcVmArm.Vm.HashPair.entry_at]
-  have hK : hashPairStack = 768 := rfl
-  have hK' : keccak256WordsStack = 688 := rfl
+  have hK : hashPairStack = 704 := rfl
+  have hK' : keccak256WordsStack = 624 := rfl
   obtain ⟨hal, hle, hsm⟩ := hstk
   rw [hK] at hle hsm hapl hapr hapo
   obtain ⟨hrcw, hrcnw, hrcap⟩ := hrc
   rw [hK] at hrcap
   have hSlt := m0.regs.SP.toNat_lt
-  have hle' : 768 ≤ m0.regs.SP.toBitVec.toNat := hle
+  have hle' : 704 ≤ m0.regs.SP.toBitVec.toNat := hle
   have hF : (frame m0).toNat = m0.regs.SP.toNat - 80 := bv_sub_toNat (by omega)
-  have hB : (stackBelow m0 768).toNat = m0.regs.SP.toNat - 768 := bv_sub_toNat hle
+  have hB : (stackBelow m0 704).toNat = m0.regs.SP.toNat - 704 := bv_sub_toNat hle
   have hfm : ∀ d : DataMem, Kept m0.dmem d → Mapped d (frame m0) 80 := fun d hk i hi => by
-    rw [addr_eq (b := stackBelow m0 768) (j := 688 + i) (by rw [hF, hB]; omega)
+    rw [addr_eq (b := stackBelow m0 704) (j := 624 + i) (by rw [hF, hB]; omega)
       (by rw [hF]; omega)]
     exact hk _ (hsm _ (by omega))
   have hfnw : NoWrap (frame m0) 80 := by unfold NoWrap; omega
@@ -98,11 +98,11 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
   have hrf : Apart (frame m0) 80 m0.regs.X2.toBitVec 32 := by
     unfold Apart at hapr ⊢; rw [hB] at hapr; rw [hF]; omega
   -- a byte of the frame is a byte of the stack
-  have hfs : ∀ p, InRange (frame m0) 80 p → InRange (stackBelow m0 768) 768 p := fun p h => by
+  have hfs : ∀ p, InRange (frame m0) 80 p → InRange (stackBelow m0 704) 704 p := fun p h => by
     rw [inRange_iff hfnw, hF] at h
     rw [inRange_iff (by rw [hB]; omega), hB]
     omega
-  -- Interior cut: the first seven directives load the left input before the right-input window.
+  -- Interior cut: the first seven directives store the left input before the right-input window.
   have hb0 := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   rw [show b0 = partLCode ++ partRCode from (List.take_append_drop 7 b0).symm] at hb0
   obtain ⟨hbL, hbR⟩ := List.IsInfixAt.append hb0
@@ -149,54 +149,37 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
   -- the call's arguments
   have hx0 : st2.data.regs.X0 = m0.regs.X0 :=
     (Match.reg_eq hmB hm2 (r := .X0) rfl rfl).trans (Match.reg_eq hmA hm1 (r := .X0) rfl rfl)
-  have hx3 : st2.data.regs.X3.toBitVec = frame m0 :=
-    (hm2.regs .X3 _ rfl).trans ((hm1.regs .X3 _ rfl).trans (by simp [Sym.eval, envA]))
-  have hx4 : st2.data.regs.X4.toNat = 8 := by
-    show (st2.data.regs.getXReg .X4).toBitVec.toNat = 8
-    rw [hm2.regs .X4 _ rfl]
-    show (st1.data.regs.getXReg .X4).toBitVec.toNat = 8
-    rw [hm1.regs .X4 _ rfl]
-    rfl
-  have hx1 : st2.data.regs.X1.toNat = 8 := by
-    show (st2.data.regs.getXReg .X1).toBitVec.toNat = 8
-    rw [hm2.regs .X1 _ rfl]
-    rfl
-  have hx2' : st2.data.regs.X2.toNat = 64 := by
-    show (st2.data.regs.getXReg .X2).toBitVec.toNat = 64
-    rw [hm2.regs .X2 _ rfl]
-    rfl
-  have hsb : st2.data.regs.SP.toBitVec - BitVec.ofNat 64 688 = stackBelow m0 768 := by
+  have hx1 : st2.data.regs.X1.toBitVec = frame m0 :=
+    (hm2.regs .X1 _ rfl).trans ((hm1.regs .X1 _ rfl).trans (by simp [Sym.eval, envA]))
+  have hsb : st2.data.regs.SP.toBitVec - BitVec.ofNat 64 624 = stackBelow m0 704 := by
     apply BitVec.eq_of_toNat_eq
     rw [hsp2, bv_sub_toNat (by rw [hF]; omega), hF, hB]
     omega
   have hrcf : Apart rcAddr 192 (frame m0) 80 := by
     unfold Apart at hrcap ⊢; rw [hB] at hrcap; rw [hF]; omega
-  have hsb' : stackBelow st2.data keccak256WordsStack = stackBelow m0 768 := hK' ▸ hsb
+  have hsb' : stackBelow st2.data keccak256WordsStack = stackBelow m0 704 := hK' ▸ hsb
   have hpre : Keccak256WordsHashPre st2.data := by
-    refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, hrcnw, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hx0]; exact hapor⟩
+    refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, hrcnw, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hx0]; exact hapor⟩
     · show st2.data.regs.SP.toBitVec.toNat % 16 = 0
       rw [hsp2, hF]; omega
     · show keccak256WordsStack ≤ st2.data.regs.SP.toBitVec.toNat
       rw [hsp2, hF, hK']; omega
     · rw [hK']
       intro i hi
-      rw [show st2.data.regs.SP.toBitVec - BitVec.ofNat 64 688 = stackBelow m0 768 from hsb]
+      rw [show st2.data.regs.SP.toBitVec - BitVec.ofNat 64 624 = stackBelow m0 704 from hsb]
       exact hk12 _ (hsm i (by omega))
     · exact bytesAt_of_same hsame12 hrcw fun i hi => not_inRange_of_apart hrcnw hfnw hrcf (by
         have : (LeanVM.Parameters.keccakRC.flatMap NativeRustcVm.wordBytes).length = 192 :=
           Keccak.length_rcBytes
         omega)
     · rw [hsb', hK']; unfold Apart at hrcap ⊢; omega
-    · rw [hx1, hx4]
-    · rw [hx2', hx4]
-    · rw [hx4, hx3]
+    · rw [hx1]
       intro i hi
       exact hfm _ hk12 i (by omega)
-    · rw [hx4, hx3]; unfold NoWrap at hfnw ⊢; omega
+    · rw [hx1]; unfold NoWrap at hfnw ⊢; omega
     · rw [hx0]; exact fun i hi => hk12 _ (hmo i hi)
     · rw [hx0]; exact hno
-    · intro _
-      rw [hx4, hx3, hsb', hK']
+    · rw [hx1, hsb', hK']
       unfold Apart
       rw [hB, hF]
       omega
@@ -215,7 +198,7 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
     match_ofMachine ⟨rfl, fun _ => hfal, trivial⟩ (by rw [hsp3]; simp [Sym.eval]) trivial trivial
       trivial trivial
   have hpc3' : st3.pc = Host.addrOf (k + NativeRustcVmArm.Vm.HashPair.b1Offset) := by
-    rw [hpc3, show partRCode.length = 9 from rfl, ← b0_next]
+    rw [hpc3, show partRCode.length = 6 from rfl, ← b0_next]
     simp only [b0_length, b0Length, Nat.add_assoc]
   refine exec_at (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) ret hwfC hpc3' hmC
     fun st4 hm4 hpc4 => .done _ ⟨?_, ?_, ?_, ?_⟩
@@ -252,9 +235,9 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
       bytesAt_of_same hsame1 hR fun i hi => not_inRange_of_apart hnr hfnw
         (by unfold Apart at hrf ⊢; omega)
         (by rw [NativeRustcVm.length_wordsBytes] at hi; simpa using hi)
-    have hws : NativeRustcVm.WordsAt st2.data.dmem st2.data.regs.X3.toBitVec
+    have hws : NativeRustcVm.WordsAt st2.data.dmem st2.data.regs.X1.toBitVec
         (L.toList ++ R.toList) := by
-      rw [hx3]
+      rw [hx1]
       refine bytesAt_words fun j hj => ?_
       simp only [List.length_append, Vector.length_toList] at hj
       have hl : ∀ i < 4, (L.toList ++ R.toList).getD i 0 = L.toList.getD i 0 := fun i hi => by
@@ -276,11 +259,11 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
         exact wordAt_keep hm2 hb0B (by decide) rfl
           (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 1 (by decide)))
       · rw [hl 2 (by decide)]
-        exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl)
-          ((hm1.regs .X8 _ rfl).trans (wL 2 (by decide)))
+        exact wordAt_keep hm2 hb0B (by decide) rfl
+          (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 2 (by decide)))
       · rw [hl 3 (by decide)]
-        exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl)
-          ((hm1.regs .X10 _ rfl).trans (wL 3 (by decide)))
+        exact wordAt_keep hm2 hb0B (by decide) rfl
+          (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 3 (by decide)))
       · rw [show (L.toList ++ R.toList).getD 4 0 = R.toList.getD 0 0 from hr 0 (by decide)]
         exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 0 (by decide))
       · rw [show (L.toList ++ R.toList).getD 5 0 = R.toList.getD 1 0 from hr 1 (by decide)]
@@ -289,7 +272,7 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
         exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 2 (by decide))
       · rw [show (L.toList ++ R.toList).getD 7 0 = R.toList.getD 3 0 from hr 3 (by decide)]
         exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 3 (by decide))
-    have h3 := hw3 (L.toList ++ R.toList) (by rw [hx4]; simp) hws
+    have h3 := hw3 (L.toList ++ R.toList) (by simp) hws
     rw [hx0] at h3
     have e : (L.toList ++ R.toList).toArray = L.toArray ++ R.toArray := by simp; rfl
     rw [hashPair, ← e]
@@ -299,7 +282,7 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
     refine (hsame3 p fun h => hp ?_).trans (hsame12 p fun h => hp (.inr (hfs p h)))
     rcases h with h | h
     · exact .inl h
-    · refine .inr (show InRange (stackBelow m0 768) 768 p from ?_)
+    · refine .inr (show InRange (stackBelow m0 704) 704 p from ?_)
       rw [inRange_iff (by rw [hB]; omega), hB] at h ⊢
       omega
   · refine ⟨fun r hr => ?_, ?_, fun p h => hm4.kept hwfC p (hk3 p h)⟩

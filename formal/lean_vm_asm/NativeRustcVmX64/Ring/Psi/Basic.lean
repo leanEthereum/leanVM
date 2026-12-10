@@ -41,7 +41,7 @@ def vE (m0 : MachineData) : EW := ewArg (reg m0 .rdi) (reg m0 .rsi)
 /-- `v^(2^j)`. -/
 def W (m0 : MachineData) : Nat → EW
   | 0 => vE m0
-  | n + 1 => EW.mul (W m0 n) (W m0 n)
+  | n + 1 => (W m0 n).square
 
 /-- `g_j · v^(2^j)`. -/
 def P (m0 : MachineData) (j : Nat) : EW := EW.mul (gE m0 j) (W m0 j)
@@ -83,17 +83,18 @@ def v7 := vB m0 (c0 (P m0 3)) (c1 (P m0 3)) (c0 (W m0 3)) (c1 (W m0 3)) (s01c0 m
 def v8 := vB m0 (c0 (W m0 4)) (c1 (W m0 4)) 0 0 0 0 0 (c1 (P m0 2)) (s03c0 m0) (s03c1 m0)
 def v9 := vB m0 (c0 (P m0 4)) (c1 (P m0 4)) 0 (c0 (W m0 4)) (c1 (W m0 4)) 0 0 (c1 (P m0 2))
   (s03c0 m0) (s03c1 m0)
-def v10 := vB m0 (c0 (W m0 5)) (c1 (W m0 5)) 0 0 0 (c1 (P m0 4)) (c0 (P m0 4)) (c1 (P m0 2))
+def v10 := vB m0 (c0 (W m0 5)) (c1 (W m0 5)) 0 0 0 0 (c1 (P m0 4)) (c0 (P m0 4)) (s03c0 m0)
+  (s03c1 m0)
+def v11 := vB m0 (c0 (P m0 5)) (c1 (P m0 5)) 0 (c0 (W m0 5)) (c1 (W m0 5)) 0 (c1 (P m0 4))
+  (c0 (P m0 4)) (s03c0 m0) (s03c1 m0)
+def v12 := vB m0 (c0 (W m0 6)) (c1 (W m0 6)) (s45c0 m0) 0 0 (s45c1 m0) 0 (c0 (P m0 4))
   (s03c0 m0) (s03c1 m0)
-def v11 := vB m0 (c0 (P m0 5)) (c1 (P m0 5)) 0 (c0 (W m0 5)) (c1 (W m0 5)) (c1 (P m0 4))
-  (c0 (P m0 4)) (c1 (P m0 2)) (s03c0 m0) (s03c1 m0)
-def v12 := vB m0 (c0 (W m0 6)) (c1 (W m0 6)) (s45c0 m0) 0 0 0 0 (s45c1 m0) (s03c0 m0) (s03c1 m0)
-def v13 := vB m0 (c0 (P m0 6)) (c1 (P m0 6)) (s45c0 m0) 0 0 (c1 (W m0 6)) (c0 (W m0 6))
-  (s45c1 m0) (s03c0 m0) (s03c1 m0)
-def v14 := vB m0 (c0 (W m0 7)) (c1 (W m0 7)) 0 (s06c1 m0) (s06c0 m0) 0 0 (s45c1 m0) (s03c0 m0)
-  (s03c1 m0)
-def v15 := vB m0 (c0 (P m0 7)) (c1 (P m0 7)) 0 (s06c1 m0) (s06c0 m0) 0 0 (s45c1 m0) (s03c0 m0)
-  (s03c1 m0)
+def v13 := vB m0 (c0 (P m0 6)) (c1 (P m0 6)) (s45c0 m0) 0 (c1 (W m0 6)) (s45c1 m0) 0
+  (c0 (W m0 6)) (s03c0 m0) (s03c1 m0)
+def v14 := vB m0 (c0 (W m0 7)) (c1 (W m0 7)) 0 (s06c1 m0) 0 0 (s06c0 m0) (c0 (W m0 6))
+  (s03c0 m0) (s03c1 m0)
+def v15 := vB m0 (c0 (P m0 7)) (c1 (P m0 7)) 0 (s06c1 m0) 0 0 (s06c0 m0) (c0 (W m0 6))
+  (s03c0 m0) (s03c1 m0)
 
 end
 
@@ -102,6 +103,17 @@ end
 public section
 
 variable {m0 : MachineData}
+
+theorem W_succ (n : Nat) : W m0 (n + 1) = (W m0 n).square := rfl
+
+/-- The result of the call `EW::square` (`W m0 n`), as the next template's values name it: stated
+of `W m0 (n + 1)`, so that the kernel does not unfold the square's limbs. -/
+theorem squareRes_W [Labels] {env : Env} {S' : SState} {mc : MachineData}
+    (hR : ∀ r v, S'.reg r = some v → reg mc r = v.eval env) {a0 a1 : Sym}
+    (h0 : S'.reg .rdi = some a0) (h1 : S'.reg .rsi = some a1) {n : Nat}
+    (hx0 : a0.eval env = c0 (W m0 n)) (hx1 : a1.eval env = c1 (W m0 n)) :
+    squareRes mc = (c0 (W m0 (n + 1)), c1 (W m0 (n + 1))) := by
+  rw [squareRes_of hR h0 h1 hx0 hx1, W_succ]
 
 theorem lay (hpre : RingPsiPre m0) : Lay m0 80 ringPsiStack (rsOf m0) :=
   ⟨hpre.1, by decide, by decide, ⟨⟨hpre.2.1.1, hpre.2.1.2, hpre.2.2⟩, trivial⟩,

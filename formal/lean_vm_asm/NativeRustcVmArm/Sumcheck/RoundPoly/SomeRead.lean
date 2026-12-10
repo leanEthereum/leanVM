@@ -20,7 +20,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {ev : EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {ev : EW} {m0 : MachineData} {k : Nat}
 
 /-- **After `read_scalars`**, at `b2`: the tail's sum, or a rejection. -/
 theorem some_b2 (hp : Placed code k)

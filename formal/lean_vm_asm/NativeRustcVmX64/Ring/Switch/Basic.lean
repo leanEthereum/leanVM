@@ -36,7 +36,7 @@ variable {m0 : MachineData}
 theorem stack_eq : ringSwitchStack = 3008 := rfl
 
 /-- The entry's facts. -/
-structure P [Labels] (m0 : MachineData) (a : DecArea) (s : TState) : Prop where
+structure P [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) : Prop where
   st : StackOk m0 ringSwitchStack
   rc : RcAt m0 ringSwitchStack
   ts : TStateAt m0.dmem (reg m0 .rdi) a s
@@ -46,7 +46,7 @@ structure P [Labels] (m0 : MachineData) (a : DecArea) (s : TState) : Prop where
   slT : Apart (reg m0 .rsi) (16 * coeffCount) (reg m0 .rdi) tstateBytes
   slO : Apart (reg m0 .rsi) (16 * coeffCount) (reg m0 .rdx) ringWBytes
 
-theorem P.intro [Labels] {a : DecArea} {s : TState} (h : RingSwitchPre a s m0) : P m0 a s :=
+theorem P.intro [Labels] {a : NativeRustcVm.Region} {s : TState} (h : RingSwitchPre a s m0) : P m0 a s :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
 
 /-- A range apart from the stack (and the return address) has no byte of the frame. -/

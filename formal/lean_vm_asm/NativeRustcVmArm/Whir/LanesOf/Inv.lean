@@ -8,11 +8,11 @@ public import NativeRustcVmArm.Whir.LanesOf.Exec
 The row's words at the entry (`rowW`), the lanes the model asks for (`revL` at level `0`, `pairL`
 later; `lanes_rev`, `lanes_pair`), the lanes written so far (`Lanes`), what every state keeps
 (`Body`: no frame, `Fr`), and the loops' heads:
-- `index ≠ 0`, `n = len / 2` pairs: `CpLoop j` (`b17`, `2j` lanes copied two at a time),
-  `CpTail e` (`b20`, the scalar tail from lane `e`), `Cp1Loop i` (`b21`, `i` lanes copied);
-- `index = 0`: `RvLoop j` (`b9`, `4j` lanes reversed four at a time), `RvTail e` (`b11`, the scalar
-  tail from lane `e`), `Rv1Loop i` (`b12`, `i` lanes reversed);
-- `Done f n` (`b14`): the `n` lanes `f` written, X0 `1`, X2 `n`.
+- `index ≠ 0`, `n = len / 2` pairs: `CpLoop j` (`b14`, `2j` lanes copied two at a time),
+  `CpTail e` (`b16`, the scalar tail from lane `e`), `Cp1Loop i` (`b17`, `i` lanes copied);
+- `index = 0`: `RvLoop j` (`b7`, `4j` lanes reversed four at a time), `RvTail e` (`b9`, the scalar
+  tail from lane `e`), `Rv1Loop i` (`b10`, `i` lanes reversed);
+- `Done f n` (`b18`): the `n` lanes `f` written, X2 `n`.
 -/
 
 namespace NativeRustcVmArm.Whir.LanesOf
@@ -60,7 +60,7 @@ structure Body (m0 : MachineData) (f : Nat → EW) (c : Nat) (st : MachineData) 
   x3 : st.regs.X3 = m0.regs.X3
   x30 : st.regs.X30 = m0.regs.X30
 
-/-- `b17`'s head after `j` turns. -/
+/-- `b14`'s head after `j` turns. -/
 structure CpLoop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Body m0 (pairL m0) (2 * j) st
   x2 : st.regs.X2.toNat = nOf m0
@@ -69,28 +69,27 @@ structure CpLoop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   x9 : st.regs.X9.toBitVec = outOf m0 + BitVec.ofNat 64 (32 * j + 16)
   x10 : st.regs.X10.toBitVec = rowOf m0 + BitVec.ofNat 64 (32 * j + 16)
   hj : j < nOf m0 / 2
-  hn : lenOf m0 < 130
+  hn : lenOf m0 < 65
 
-/-- `b20`: the scalar tail from lane `e`. -/
+/-- `b16`: the scalar tail from lane `e`. -/
 structure CpTail (m0 : MachineData) (e : Nat) (st : MachineData) : Prop where
   body : Body m0 (pairL m0) e st
   x2 : st.regs.X2.toNat = nOf m0
   x8 : st.regs.X8.toNat = e
   he : e < nOf m0
-  hn : lenOf m0 < 130
+  hn : lenOf m0 < 65
 
-/-- `b21`'s head, `i` lanes copied. -/
+/-- `b17`'s head, `i` lanes copied. -/
 structure Cp1Loop (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   body : Body m0 (pairL m0) i st
-  x0 : st.regs.X0 = 1
   x2 : st.regs.X2.toNat = nOf m0
   x8 : st.regs.X8.toNat = nOf m0 - i
   x9 : st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (16 * i + 8)
   x10 : st.regs.X10.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * i + 8)
   hi : i < nOf m0
-  hn : lenOf m0 < 130
+  hn : lenOf m0 < 65
 
-/-- `b9`'s head after `j` turns. -/
+/-- `b7`'s head after `j` turns. -/
 structure RvLoop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Body m0 (revL m0) (4 * j) st
   x2 : st.regs.X2.toNat = lenOf m0
@@ -105,7 +104,7 @@ structure RvLoop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   hj : j < qOf m0
   hn : lenOf m0 < 65
 
-/-- `b11`: the scalar tail from lane `e`. -/
+/-- `b9`: the scalar tail from lane `e`. -/
 structure RvTail (m0 : MachineData) (e : Nat) (st : MachineData) : Prop where
   body : Body m0 (revL m0) e st
   x2 : st.regs.X2.toNat = lenOf m0
@@ -115,10 +114,9 @@ structure RvTail (m0 : MachineData) (e : Nat) (st : MachineData) : Prop where
   he : e < lenOf m0
   hn : lenOf m0 < 65
 
-/-- `b12`'s head, `i` lanes reversed. -/
+/-- `b10`'s head, `i` lanes reversed. -/
 structure Rv1Loop (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   body : Body m0 (revL m0) i st
-  x0 : st.regs.X0 = 1
   x2 : st.regs.X2.toNat = lenOf m0
   x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * i)
   x9 : st.regs.X9.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * lenOf m0)
@@ -127,10 +125,9 @@ structure Rv1Loop (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   hi : i < lenOf m0
   hn : lenOf m0 < 65
 
-/-- `b14`: the `n` lanes `f` written. -/
+/-- `b18`: the `n` lanes `f` written. -/
 structure Done (m0 : MachineData) (f : Nat → EW) (n : Nat) (st : MachineData) : Prop where
   body : Body m0 f n st
-  x0 : st.regs.X0 = 1
   x2 : st.regs.X2.toNat = n
 
 end
@@ -140,7 +137,10 @@ public section
 theorem pre_parts {m0 : MachineData} (hpre : LanesOfPre m0) :
     WhirIn m0 (rowOf m0) (8 * lenOf m0) 0 ∧ WhirIn m0 (outOf m0) lanesBytes 0 ∧
       NativeRustcVm.Apart (outOf m0) lanesBytes (rowOf m0) (8 * lenOf m0) :=
-  hpre
+  hpre.2
+
+theorem pre_len {m0 : MachineData} (hpre : LanesOfPre m0) : lenOf m0 < 65 := by
+  have := hpre.1; unfold laneCap at this; unfold lenOf; omega
 
 theorem lanesBytes_eq : lanesBytes = 1024 := rfl
 
@@ -309,30 +309,17 @@ end
 
 /-! ## The end -/
 
-/-- **The postcondition with lanes**: the model's `n ≤ 64` lanes written, X0 `1`, X1 `n`. -/
+/-- **The postcondition**: the model's lanes, `n` of them, written; X0 `n`. -/
 theorem post_some {m0 st : MachineData} {f : Nat → EW} {n : Nat} (hfr : Fr m0 st)
     (hl : Lanes m0 f n st) (hsz : (lanesM m0).size = n)
-    (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j) (hn : n ≤ 64)
-    (hx0 : st.regs.X0 = 1) (hx1 : st.regs.X1.toNat = n) : LanesOfPost m0 st := by
-  refine ⟨?_, hfr.same, hfr.saved⟩
-  have hc : (lanesM m0).size ≤ laneCap := by rw [hsz]; exact hn
-  show if (lanesM m0).size ≤ laneCap then _ else _
-  simp only [hc, ↓reduceIte]
-  refine ⟨hx0, hx1.trans hsz.symm, ?_⟩
+    (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j)
+    (hx0 : st.regs.X0.toNat = n) : LanesOfPost m0 st := by
+  refine ⟨hx0.trans hsz.symm, ?_, hfr.same, hfr.saved⟩
   show NativeRustcVm.EWsAt st.dmem (outOf m0) (lanesM m0).toList
   refine NativeRustcVm.ewsAt_iff.mpr fun i hi ↦ ?_
   have hi' : i < (lanesM m0).size := by simpa using hi
   rw [Array.getElem_toList, hf i hi']
   exact hl i (by omega)
-
-/-- **The postcondition without**: more than 64 lanes, X0 `0`. -/
-theorem post_none {m0 st : MachineData} (hfr : Fr m0 st) (hsz : 64 < (lanesM m0).size)
-    (hx0 : st.regs.X0 = 0) : LanesOfPost m0 st := by
-  refine ⟨?_, hfr.same, hfr.saved⟩
-  have hc : ¬(lanesM m0).size ≤ laneCap := by unfold laneCap; omega
-  show if (lanesM m0).size ≤ laneCap then _ else _
-  simp only [hc, ↓reduceIte]
-  exact hx0
 
 /-! ## Words -/
 
@@ -424,10 +411,10 @@ theorem and_mask4 (x : BitVec 64) (h : x.toNat < 65) :
     decide
   simpa using key x.toNat h
 
-/-- `and #0x7e` of a small count: its multiple of `2`. -/
-theorem and_mask2 (x : BitVec 64) (h : x.toNat < 65) :
-    (x &&& BitVec.ofNat 64 126).toNat = 2 * (x.toNat / 2) := by
-  have key : ∀ L < 65, (BitVec.ofNat 64 L &&& BitVec.ofNat 64 126).toNat = 2 * (L / 2) := by
+/-- `and #0x3e` of a small count: its multiple of `2`. -/
+theorem and_mask2 (x : BitVec 64) (h : x.toNat < 64) :
+    (x &&& BitVec.ofNat 64 62).toNat = 2 * (x.toNat / 2) := by
+  have key : ∀ L < 64, (BitVec.ofNat 64 L &&& BitVec.ofNat 64 62).toNat = 2 * (L / 2) := by
     decide
   simpa using key x.toNat h
 

@@ -8,13 +8,6 @@ public import NativeRustcVmX64.Ring.Column
 public import NativeRustcVmX64.Ring.Weight
 public import NativeRustcVmX64.Ring.Claim
 public import NativeRustcVmX64.Ring.Switch
-public import NativeRustcVmX64.Code.Vm.ColumnWeight.Names
-public import NativeRustcVmX64.Code.Vm.RingClaimWeight.Names
-public import NativeRustcVmX64.Code.Vm.RingCoefficients.Names
-public import NativeRustcVmX64.Code.Vm.RingPsi.Names
-public import NativeRustcVmX64.Code.Vm.RingSwitch.Names
-public import NativeRustcVmX64.Code.Vm.RingTarget.Names
-public import NativeRustcVmX64.Code.Vm.RingWeight.Names
 
 /-!
 # Ring switching, placed in `leanvm_verify`'s program
@@ -30,11 +23,11 @@ open NativeRustcX64 NativeRustcVmX64.Placement
 
 public section
 
-variable [Host] (hP : Host.prog = Vm.code)
+variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
 theorem ringPsi : Spec (label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost :=
-  Ring.Psi.ringPsi_spec (placed_RingPsi hP) (ewMul hP)
+  Ring.Psi.ringPsi_spec (placed_RingPsi hP) (ewMul hP) (ewSquare hP)
 
 theorem ringCoefficients :
     Spec (label NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost :=
@@ -53,7 +46,7 @@ theorem columnWeight : Spec (label NativeRustcVmX64.Vm.ColumnWeight.entryLabel) 
   Ring.Column.columnWeight_spec (placed_ColumnWeight hP) (stackPoint hP) (eqEval hP)
 
 theorem ringWeight : Spec (label NativeRustcVmX64.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost :=
-  Ring.Weight.ringWeight_spec (placed_RingWeight hP) (ewMul hP)
+  Ring.Weight.ringWeight_spec (placed_RingWeight hP) (ewMul hP) (ewSquare hP)
 
 theorem ringClaimWeight :
     Spec (label NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost :=

@@ -34,7 +34,7 @@ theorem roundPoly_spec (hp : Placed code k)
     (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (a : DecArea) (s : TState) (e : Option EW) :
+    (a : NativeRustcVm.Region) (s : TState) (e : Option EW) :
     Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e) := by
   intro m0 hpre
   rw [show Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.b0Offset) from hp.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entry_at]

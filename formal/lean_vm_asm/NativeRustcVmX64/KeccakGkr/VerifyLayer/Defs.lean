@@ -23,8 +23,9 @@ numbers (`Geo`, from the precondition). A block keeps it (`Body.blk`), a call to
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes scratchBytes)
+open NativeRustcVm.Field (scaledBytes)
 
 @[expose] public section
 
@@ -38,17 +39,21 @@ abbrev tA (m0 : MachineData) : BitVec 64 := reg m0 .rdi
 abbrev cA (m0 : MachineData) : BitVec 64 := reg m0 .rcx
 /-- The scratch. -/
 abbrev sA (m0 : MachineData) : BitVec 64 := reg m0 .r8
+/-- The `Scaled`. -/
+abbrev dA (m0 : MachineData) : BitVec 64 := reg m0 .r9
 /-- The scratch's part `verify_layer` writes (`layerRegion`). -/
 abbrev lA (m0 : MachineData) : BitVec 64 := sA m0 + BitVec.ofNat 64 25600
 
 /-- What the body writes but the stack. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (tA m0) 760 q ∨ InRange (cA m0) 768 q ∨ InRange (lA m0) 114688 q
+  InRange (tA m0) 688 q ∨ InRange (cA m0) 768 q ∨ InRange (lA m0) 114688 q ∨
+    InRange (dA m0) 22528 q
 
-/-- The front's outputs: the `TState`, the scratch's layer weights and local equality kernel (the
-claim and its bit weights untouched). -/
+/-- The front's outputs: the `TState`, the scratch's layer weights and local equality kernel, the
+`Scaled` (the claim and its bit weights untouched). -/
 def wFront (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (tA m0) 760 q ∨ InRange (sA m0 + BitVec.ofNat 64 51200) 89088 q
+  InRange (tA m0) 688 q ∨ InRange (sA m0 + BitVec.ofNat 64 51200) 89088 q ∨
+    InRange (dA m0) 22528 q
 
 /-- What memory may differ in from the entry's: the stack, the outputs `W`. -/
 def Chg (m0 : MachineData) (W : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
@@ -63,17 +68,24 @@ structure Body (m0 : MachineData) (W : BitVec 64 → Prop) (o : Nat) (d : Machin
 structure Geo (m0 : MachineData) : Prop where
   hN : 3232 ≤ (rspOf m0).toNat
   top : (rspOf m0).toNat + 8 ≤ 2 ^ 64
-  ht : (tA m0).toNat + 760 ≤ 2 ^ 64
+  ht : (tA m0).toNat + 688 ≤ 2 ^ 64
   hc : (cA m0).toNat + 768 ≤ 2 ^ 64
   hs : (sA m0).toNat + 205824 ≤ 2 ^ 64
-  hts : (tA m0).toNat + 760 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (tA m0).toNat
+  hts : (tA m0).toNat + 688 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (tA m0).toNat
   hcs : (cA m0).toNat + 768 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (cA m0).toNat
   hss : (sA m0).toNat + 205824 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (sA m0).toNat
-  htc : (tA m0).toNat + 760 ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ (tA m0).toNat
-  htsc : (tA m0).toNat + 760 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (tA m0).toNat
+  htc : (tA m0).toNat + 688 ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ (tA m0).toNat
+  htsc : (tA m0).toNat + 688 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (tA m0).toNat
   hcsc : (cA m0).toNat + 768 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (cA m0).toNat
+  hd : (dA m0).toNat + 22528 ≤ 2 ^ 64
+  hds : (dA m0).toNat + 22528 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (dA m0).toNat
+  htd : (tA m0).toNat + 688 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (tA m0).toNat
+  hcd : (cA m0).toNat + 768 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (cA m0).toNat
+  hsd : (sA m0).toNat + 205824 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (sA m0).toNat
 
 theorem stack_eq : verifyLayerStack = 3232 := by decide
+
+theorem scaled_eq : scaledBytes = 22528 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2016 := by decide
 
@@ -116,7 +128,7 @@ theorem Geo.ca (g : Geo m0) {o : Nat} (ho : o < 768) :
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
 
 /-- An address of the `TState` as a number. -/
-theorem Geo.ta (g : Geo m0) {o : Nat} (ho : o < 760) :
+theorem Geo.ta (g : Geo m0) {o : Nat} (ho : o < 688) :
     (tA m0 + BitVec.ofNat 64 o).toNat = (tA m0).toNat + o := by
   have := g.ht
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
@@ -133,11 +145,12 @@ theorem Geo.frame_not_outs (g : Geo m0) {j : Nat} (hj : j < 2024) :
     ¬outs m0 (stackBelow m0 2016 + BitVec.ofNat 64 j) := by
   have hf := g.fa (o := j) (by omega)
   have := g.hN; have := g.top; have := g.ht; have := g.hc; have := g.hs; have := g.hts
-  have := g.hcs; have := g.hss; have hl := g.lN
-  rintro (h | h | h)
+  have := g.hcs; have := g.hss; have hl := g.lN; have := g.hd; have := g.hds
+  rintro (h | h | h | h)
   · rw [Sym.inRange_iff (by omega), hf] at h; omega
   · rw [Sym.inRange_iff (by omega), hf] at h; omega
   · rw [Sym.inRange_iff (by omega), hf, hl] at h; omega
+  · rw [Sym.inRange_iff (by omega), hf] at h; omega
 
 /-- The entry's return address is not memory the body may change. -/
 theorem Geo.ret_not_chg (g : Geo m0) {W : BitVec 64 → Prop} (hW : ∀ q, W q → outs m0 q)
@@ -160,7 +173,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 omit [Labels] in
 theorem areas_ok {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Region}
@@ -202,18 +215,24 @@ theorem geo_of (h : VerifyLayerPre a s c m0) : Geo m0 := by
   have ht := (areas_ok hA (r := ⟨tA m0, tstateBytes⟩) (.inl (by simp))).2
   have hc := (areas_ok hA (r := ⟨cA m0, claimBytes⟩) (.inl (by simp))).2
   have hs := (areas_ok hA (r := ⟨sA m0, scratchBytes⟩) (.inl (by simp))).2
+  have hd := (areas_ok hA (r := ⟨dA m0, scaledBytes⟩) (.inl (by simp))).2
   have h1 := areas_stack hA (w := ⟨tA m0, tstateBytes⟩) (by simp)
   have h2 := areas_stack hA (w := ⟨cA m0, claimBytes⟩) (by simp)
   have h3 := areas_stack hA (w := ⟨sA m0, scratchBytes⟩) (by simp)
+  have h3d := areas_stack hA (w := ⟨dA m0, scaledBytes⟩) (by simp)
   have h4 := areas_ws hA (i := 0) (j := 1) (by simp) (by simp) (by omega)
   have h5 := areas_ws hA (i := 0) (j := 2) (by simp) (by simp) (by omega)
   have h6 := areas_ws hA (i := 1) (j := 2) (by simp) (by simp) (by omega)
-  simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h4 h5 h6
-  unfold NativeRustcVm.NoWrap at ht hc hs
-  unfold NativeRustcVm.Apart at h1 h2 h3 h4 h5 h6
-  rw [hsb] at h1 h2 h3
-  simp only [stack_eq, tstateBytes, claimBytes, scratchBytes] at *
-  exact ⟨hN, hS.2.1, ht, hc, hs, by omega, by omega, by omega, h4, h5, h6⟩
+  have h7 := areas_ws hA (i := 0) (j := 3) (by simp) (by simp) (by omega)
+  have h8 := areas_ws hA (i := 1) (j := 3) (by simp) (by simp) (by omega)
+  have h9 := areas_ws hA (i := 2) (j := 3) (by simp) (by simp) (by omega)
+  simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h4 h5 h6 h7 h8 h9
+  unfold NativeRustcVm.NoWrap at ht hc hs hd
+  unfold NativeRustcVm.Apart at h1 h2 h3 h3d h4 h5 h6 h7 h8 h9
+  rw [hsb] at h1 h2 h3 h3d
+  simp only [stack_eq, tstateBytes, claimBytes, scratchBytes, scaled_eq] at *
+  exact ⟨hN, hS.2.1, ht, hc, hs, by omega, by omega, by omega, h4, h5, h6, hd, by omega, h7, h8,
+    h9⟩
 
 end
 

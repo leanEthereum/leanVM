@@ -28,7 +28,7 @@ open NativeRustcVm.Bus (busPointCap)
 public section
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- A byte of the `TState` is no byte of the frame. -/
 theorem t_not_frame (h : BytecodeSharePre a s0 m0) {j : Nat} (hj : j < 440) :
@@ -39,7 +39,7 @@ theorem t_not_frame (h : BytecodeSharePre a s0 m0) {j : Nat} (hj : j < 440) :
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- **A `read_scalar` call** into the `Option<EW>` at offset `128`: its result there, the next
 `TState`, the frame's bytes outside `128` to `152` kept. -/

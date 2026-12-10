@@ -25,7 +25,7 @@ abbrev scalesOf (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) : Arra
 
 /-- **The outputs** from the scales on: the `TState` after the squeeze, the scales' count and the
 scales. -/
-structure Outs [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Outs [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 : MachineData) (d : Mem 64) : Prop where
   ts : TStateAt d (tA m0) a (sq s).2
   scw : NativeRustcVm.WordAt d (scA m0) (cntOf layout cs).toUInt64
@@ -36,7 +36,7 @@ def outW (i n : Nat) (S : SState) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 512)) || (w.r == i && decide (w.off + w.n ≤ n))
 
 /-- **The function's goal**: back at the return address, RSP above it, the postcondition. -/
-def Goal [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+def Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -84,7 +84,7 @@ theorem outW_spec {i n : Nat} {S : SState} (h : outW i n S = true) :
   exact this
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -211,7 +211,7 @@ end
 
 /-! ## The return -/
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

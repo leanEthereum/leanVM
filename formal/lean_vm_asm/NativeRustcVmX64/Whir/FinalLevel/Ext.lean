@@ -34,10 +34,10 @@ theorem slice_eq {m : MachineData} {u n : BitVec 64} {xs : List EW} (hn : n.toNa
 
 /-- Frame bytes from `40` kept but `[lo, lo + n)`: the form of a call's `hkeep` at RSP `32`. -/
 abbrev KeepF (m0 : MachineData) (d d' : Mem 64) (lo n : Nat) : Prop :=
-  ∀ j, 32 + 8 ≤ j → j < 2688 → (j < lo ∨ lo + n ≤ j) → d'.get? (loc m0 j) = d.get? (loc m0 j)
+  ∀ j, 32 + 8 ≤ j → j < 2704 → (j < lo ∨ lo + n ≤ j) → d'.get? (loc m0 j) = d.get? (loc m0 j)
 
 theorem KeepF.bytes {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {bs : List UInt8} (hj : 40 ≤ j) (hjn : j + bs.length ≤ 2688)
+    {j : Nat} {bs : List UInt8} (hj : 40 ≤ j) (hjn : j + bs.length ≤ 2704)
     (hmiss : j + bs.length ≤ lo ∨ lo + n ≤ j) (hb : NativeRustcVm.BytesAt d (loc m0 j) bs) :
     NativeRustcVm.BytesAt d' (loc m0 j) bs := by
   intro i hi
@@ -47,20 +47,20 @@ theorem KeepF.bytes {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m
   exact this
 
 theorem KeepF.word {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {u : UInt64} (hj : 40 ≤ j) (hjn : j + 8 ≤ 2688) (hmiss : j + 8 ≤ lo ∨ lo + n ≤ j)
+    {j : Nat} {u : UInt64} (hj : 40 ≤ j) (hjn : j + 8 ≤ 2704) (hmiss : j + 8 ≤ lo ∨ lo + n ≤ j)
     (hb : NativeRustcVm.WordAt d (loc m0 j) u) : NativeRustcVm.WordAt d' (loc m0 j) u :=
   h.bytes hj (by simp [NativeRustcVm.length_wordBytes]; omega)
     (by simp [NativeRustcVm.length_wordBytes]; omega) hb
 
 theorem KeepF.ews {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {xs : List EW} (hj : 40 ≤ j) (hjn : j + 16 * xs.length ≤ 2688)
+    {j : Nat} {xs : List EW} (hj : 40 ≤ j) (hjn : j + 16 * xs.length ≤ 2704)
     (hmiss : j + 16 * xs.length ≤ lo ∨ lo + n ≤ j) (hb : NativeRustcVm.EWsAt d (loc m0 j) xs) :
     NativeRustcVm.EWsAt d' (loc m0 j) xs :=
   h.bytes hj (by rw [NativeRustcVm.length_ewsBytes]; omega)
     (by rw [NativeRustcVm.length_ewsBytes]; omega) hb
 
 theorem KeepF.buf {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {xs : List EW} (hj : 40 ≤ j) (hjn : j + 488 ≤ 2688)
+    {j : Nat} {xs : List EW} (hj : 40 ≤ j) (hjn : j + 488 ≤ 2704)
     (hmiss : j + 488 ≤ lo ∨ lo + n ≤ j) (hb : NativeRustcVm.BufEWAt d (loc m0 j) 30 xs) :
     NativeRustcVm.BufEWAt d' (loc m0 j) 30 xs := by
   have hl : xs.length ≤ 30 := hb.1
@@ -71,7 +71,7 @@ theorem KeepF.buf {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 
   exact h.ews (by omega) (by omega) (by omega) this
 
 section
-variable [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -81,7 +81,7 @@ include c
 
 /-- An input of the entry apart from the frame's bytes. -/
 theorem apart_in {x : BitVec 64} {n : Nat} (h : WhirIn m0 x n finalLevelStack) {j len : Nat}
-    (hj : j + len ≤ 2680) : NativeRustcVm.Apart x n (loc m0 j) len := by
+    (hj : j + len ≤ 2696) : NativeRustcVm.Apart x n (loc m0 j) len := by
   have g := c.geo
   have h1 : NativeRustcVm.Apart x n (stackBelow m0 finalLevelStack) (finalLevelStack + 8) := h.2
   unfold NativeRustcVm.Apart at h1 ⊢
@@ -91,13 +91,13 @@ theorem apart_in {x : BitVec 64} {n : Nat} (h : WhirIn m0 x n finalLevelStack) {
   omega
 
 /-- The empty slice at `8` for a callee entered at RSP offset `o`. -/
-theorem in8 {o : Nat} (ho : o ≤ 2672) {d : MachineData} (hf : Fr m0 o d) {N' : Nat}
-    (hle : 2672 - o + N' + 8 ≤ finalLevelStack) : WhirIn d (BitVec.ofNat 64 8) 0 N' := by
+theorem in8 {o : Nat} (ho : o ≤ 2688) {d : MachineData} (hf : Fr m0 o d) {N' : Nat}
+    (hle : 2688 - o + N' + 8 ≤ finalLevelStack) : WhirIn d (BitVec.ofNat 64 8) 0 N' := by
   have g := c.geo
   have hat := c.at_call ho hf
   have h1 := g.hN
   rw [stack_eq] at hle
-  have hsb : (stackBelow d N').toNat = (rspOf m0).toNat - 2672 + o - N' := by
+  have hsb : (stackBelow d N').toNat = (rspOf m0).toNat - 2688 + o - N' := by
     rw [stackBelow_callee hat.sp (by omega), stackBelow_toNat (by omega)]
     omega
   refine ⟨⟨fun i hi ↦ absurd hi (by omega),
@@ -113,7 +113,7 @@ end Ctx
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **An `extend` call and its test.** -/
@@ -122,7 +122,7 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
     {st : MachineState} {jt : Nat} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
     (hret : retOf st.data = Host.addrOf (k + jt)) {bt : List Directive}
     (hbt : bt.IsInfixAt code jt) (hb5 : bt = b5)
-    (hf : Fr m0 32 st.data) {j : Nat} (hj : 40 ≤ j) (hjn : j + 488 ≤ 2624)
+    (hf : Fr m0 32 st.data) {j : Nat} (hj : 40 ≤ j) (hjn : j + 488 ≤ 2640)
     (hdi : reg st.data .rdi = loc m0 j) {xs ys : List EW}
     (hbuf : NativeRustcVm.BufEWAt st.data.dmem (loc m0 j) 30 xs) {src : BitVec 64}
     (hsi : reg st.data .rsi = src) (hdx : (reg st.data .rdx).toNat = ys.length)
@@ -139,7 +139,7 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hat := c.at_call (o := 32) (by omega) hf
-  have hle : 2672 - 32 + bufEWExtendStack ≤ finalLevelStack := by decide
+  have hle : 2688 - 32 + bufEWExtendStack ≤ finalLevelStack := by decide
   have hbin := c.inLoc (o := 32) (by omega) hf hle (j := j) (n := 488) (by omega) (by omega)
   have hlx : xs.length ≤ 30 := hbuf.1
   have hw : (NativeRustcVm.wordOf st.data.dmem (loc m0 j)).toNat = xs.length := by

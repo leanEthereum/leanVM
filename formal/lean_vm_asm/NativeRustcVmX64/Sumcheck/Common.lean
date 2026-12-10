@@ -94,7 +94,7 @@ theorem wordAt_written {env : Env} {S : SState} {d : MachineData} (hm : Match en
 /-- Four words written by a block (`WordsW`): the digest of their values. -/
 theorem wordsAt_written {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
-    (hle : o + 32 ≤ sz) {v : Nat → Sym} (hw : WordsW r o v S) {D : LeanVM.Protocol.Digest}
+    (hle : o + 32 ≤ sz) {v : Nat → Sym} (hw : WordsW r o v S) {D : LeanVM.Protocol.Digest256}
     (hv : ∀ i (hi : i < 4), (v i).eval env = (D.toList[i]'(by simpa using hi)).toBitVec) :
     NativeRustcVm.WordsAt d.dmem (off b o) D.toList := by
   rw [wordsAt_iff]

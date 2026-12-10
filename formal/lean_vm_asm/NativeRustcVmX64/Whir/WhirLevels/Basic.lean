@@ -69,12 +69,13 @@ section
 variable [Labels]
 
 /-- **The entry's facts**, the levels the ladder of `logN` at the rate exponent `rate`. -/
-structure Ctx (a : DecArea) (s0 : TState) (levels : List Whir.Level) (ba : BasisAddrs)
+structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (ba : BasisAddrs)
     (b : BasisW) (claim : EW) (m0 : MachineData) (rate : Nat) : Prop where
   wt : WhirT m0 (tA m0) a whirLevelsStack
   args : ArgsOk m0 1
   ts0 : TStateAt m0.dmem (tA m0) a s0
-  roots0 : s0.roots.size + levels.length ≤ maxRoots
+  roots0 : s0.roots.size + levels.length ≤ maxRoots + 1
+  open0 : OpenOk a s0
   adm : Whir.Admissible (logN m0) rate
   lad : levels = ladderW (logN m0) rate
   len : levels.length = (reg m0 .r9).toNat
@@ -91,7 +92,7 @@ structure Ctx (a : DecArea) (s0 : TState) (levels : List Whir.Level) (ba : Basis
   at' : NativeRustcVm.Apart (rspOf m0 + 8#64) 8 (tA m0) tstateBytes
   ap : NativeRustcVm.Apart (rspOf m0 + 8#64) 8 (pA m0) whirBytes
   got : GotAt m0 whirLevelsStack
-    ([(tA m0, tstateBytes), (a.words, 8 * a.len), (pA m0, whirBytes),
+    ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
       (lvA m0, levelBytes * levels.length), (rspOf m0 + 8#64, 8)] ++ rodataAreas)
     ["memcpy", "memset"]
 
@@ -113,9 +114,10 @@ structure Loop (levels : List Whir.Level) (m0 : MachineData) (k o : Nat) (d : Ma
   w56 : NativeRustcVm.WordAt d.dmem (off (fa m0) 56) (.ofBitVec (reg m0 .rsi))
 
 /-- **Before level `k`'s fold rounds** (at `NativeRustcVmX64.Vm.WhirLevels.label_1`): `Loop`, the `TState` `s` and the
-state `w` (`alphasAt k` `α`s, `2 k` glued claims), room for a root per level left, the run the
+state `w` (`alphasAt k` `α`s, `2 k` glued claims), room for a root per level left but the last,
+the roots narrow enough to open (`OpenOk`), the run the
 model's from level `k`. -/
-structure Head (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+structure Head (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (k : Nat) (s : TState) (w : WhirStateW) (d : MachineData) : Prop where
   loop : Loop levels m0 k 8 d
   ts : TStateAt d.dmem (tA m0) a s
@@ -123,14 +125,15 @@ structure Head (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : Basis
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt k
   glued : w.glued.size = 2 * k
-  roots : s.roots.size + (levels.length - k) ≤ maxRoots
+  roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
+  openOk : OpenOk a s
   run : runAll s0 levels b claim m0 =
     (whirLevels (logN m0) (lf m0) b k (levels.drop k) w).run s
 
 /-- **After level `k`'s fold rounds** (at `b4`): `Loop`, the `TState` `s`, the state `w` and the
 rounds `rs`, the run the model's `final_level` (the last level) or `next_level` then the levels
 after. -/
-structure Mid (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+structure Mid (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW) (rs : Array FoldRoundW)
     (d : MachineData) : Prop where
   loop : Loop levels m0 k 8 d
@@ -139,7 +142,8 @@ structure Mid (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt (k + 1)
   glued : w.glued.size = 2 * k
-  roots : s.roots.size + (levels.length - k) ≤ maxRoots
+  roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
+  openOk : OpenOk a s
   fin : k + 1 = levels.length → runAll s0 levels b claim m0 =
     (finalLevelM k (lvl (logN m0) rate k) (logN m0 - w.alphas.size) (lf m0) b w rs).run s
   nxt : k + 1 < levels.length → runAll s0 levels b claim m0 =
@@ -148,7 +152,7 @@ structure Mid (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW
         (whirLevels (logN m0) (lf m0) b (k + 1) (levels.drop (k + 1)) p.1).run p.2
 
 /-- The function's goal. -/
-abbrev Goal (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     WhirLevelsPost a s0 levels b claim m0 st.data
@@ -174,17 +178,17 @@ theorem final_le : finalLevelStack ≤ whirLevelsStack := by
 theorem frame_le : 112 ≤ whirLevelsStack := by unfold whirLevelsStack; omega
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {o : Nat}
 
 theorem Ctx.of_pre (h : WhirLevelsPre a s0 levels ba b claim m0) :
     ∃ rate, Ctx a s0 levels ba b claim m0 rate := by
-  obtain ⟨hwt, hargs, hts, hroots, ⟨rate, hlad⟩, hlen, hlvs, hbw, hws, hpo, hlin, hlp, hlt, hbp,
-    hbt, hbap, hat, hap, hgot⟩ := h
+  obtain ⟨hwt, hargs, hts, hroots, hopen, ⟨rate, hlad⟩, hlen, hlvs, hbw, hws, hpo, hlin, hlp, hlt,
+    hbp, hbt, hbap, hat, hap, hgot⟩ := h
   by_cases hadm : Whir.Admissible (reg m0 .rsi).toNat rate
   · rw [ladder_eq hadm, Option.some.injEq] at hlad
-    exact ⟨rate, hwt, hargs, hts, hroots, hadm, hlad.symm, hlen, hlvs, hbw, hws, hpo, hlin, hlp,
-      hlt, hbp, hbt, hbap, hat, hap, hgot⟩
+    exact ⟨rate, hwt, hargs, hts, hroots, hopen, hadm, hlad.symm, hlen, hlvs, hbw, hws, hpo, hlin,
+      hlp, hlt, hbp, hbt, hbap, hat, hap, hgot⟩
   · rw [ladder_none hadm] at hlad
     cases hlad
 
@@ -311,8 +315,8 @@ theorem stack_not_arg {q : BitVec 64}
 /-- The argument word stays in the frame's states. -/
 theorem arg_keep {d : MachineData} (hsm : Sm m0 d) :
     NativeRustcVm.WordAt d.dmem (rspOf m0 + 8#64) (UInt64.ofBitVec (pA m0)) := by
-  obtain ⟨v, hv⟩ := NativeRustcVm.Wire.exists_wordAt (a := rspOf m0 + 8#64) (d := m0.dmem)
-    fun i hi ↦ c.args.1 i (by omega)
+  obtain ⟨v, hv⟩ : ∃ v, NativeRustcVm.WordAt m0.dmem (rspOf m0 + 8#64) v :=
+    ⟨_, NativeRustcVm.wordAt_of_mapped fun i hi ↦ c.args.1 i (by omega)⟩
   have hpa : UInt64.ofBitVec (pA m0) = v := by
     show UInt64.ofBitVec
       (NativeRustcVm.wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 (8 + 8 * 0))).toBitVec = v

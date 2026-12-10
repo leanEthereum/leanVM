@@ -82,7 +82,7 @@ section
 variable [Labels]
 
 /-- **The entry's facts**, the levels the ladder of `logN` at the rate exponent `rate`. -/
-structure Ctx (a : DecArea) (s0 : TState) (levels : List Whir.Level) (ba : BasisAddrs)
+structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (ba : BasisAddrs)
     (b : BasisW) (claim : EW) (m0 : MachineData) (rate : Nat) : Prop where
   stack : StackOk m0 whirLevelsStack
   rc : RcAt m0 whirLevelsStack
@@ -90,7 +90,8 @@ structure Ctx (a : DecArea) (s0 : TState) (levels : List Whir.Level) (ba : Basis
   tok : TStateOk m0 (tA m0) a whirLevelsStack
   tro : NativeRustcVm.RodataApart rodataAddr (tA m0) tstateBytes
   ts0 : TStateAt m0.dmem (tA m0) a s0
-  roots0 : s0.roots.size + levels.length ≤ maxRoots
+  roots0 : s0.roots.size + levels.length ≤ maxRoots + 1
+  open0 : OpenOk a s0
   adm : Whir.Admissible (logN m0) rate
   lad : levels = ladderW (logN m0) rate
   len : levels.length = m0.regs.X5.toNat
@@ -106,9 +107,9 @@ structure Ctx (a : DecArea) (s0 : TState) (levels : List Whir.Level) (ba : Basis
   bap : BasisApart (bA m0) ba
 
 /-- **Before level `k`'s fold rounds**: the frame, the registers, the `TState` `s` and the state
-`w` (`alphasAt k` `α`s, `2 k` glued claims), room for a root per level left, the run the model's
-from level `k`. -/
-structure Head (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+`w` (`alphasAt k` `α`s, `2 k` glued claims), room for a root per level left but the last, the
+roots narrow enough to open (`OpenOk`), the run the model's from level `k`. -/
+structure Head (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (k : Nat) (s : TState) (w : WhirStateW) (st : MachineData) : Prop where
   fr : WFr m0 st
   regs : Regs m0 levels.length st
@@ -117,14 +118,15 @@ structure Head (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : Basis
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt k
   glued : w.glued.size = 2 * k
-  roots : s.roots.size + (levels.length - k) ≤ maxRoots
+  roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
+  openOk : OpenOk a s
   run : runAll s0 levels b claim m0 =
     (whirLevels (logN m0) (lf m0) b k (levels.drop k) w).run s
 
 /-- **After level `k`'s fold rounds**: the `TState` `s`, the state `w` and the rounds `rs`, the run
 the model's `final_level` or `next_level` then the levels after; X26 the level count, or after
 the sixth level's fold rounds the sixth level's address. -/
-structure Mid (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+structure Mid (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW) (rs : Array FoldRoundW)
     (st : MachineData) : Prop where
   fr : WFr m0 st
@@ -135,7 +137,8 @@ structure Mid (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt (k + 1)
   glued : w.glued.size = 2 * k
-  roots : s.roots.size + (levels.length - k) ≤ maxRoots
+  roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
+  openOk : OpenOk a s
   fin : k + 1 = levels.length → runAll s0 levels b claim m0 =
     (finalLevelM k (lvl (logN m0) rate k) (logN m0 - w.alphas.size) (lf m0) b w rs).run s
   nxt : k + 1 < levels.length → runAll s0 levels b claim m0 =
@@ -144,7 +147,7 @@ structure Mid (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW
         (whirLevels (logN m0) (lf m0) b (k + 1) (levels.drop (k + 1)) p.1).run p.2
 
 /-- The function's goal. -/
-abbrev Goal (a : DecArea) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ WhirLevelsPost a s0 levels b claim m0 st.data
 
@@ -154,8 +157,8 @@ end
 
 public section
 
-theorem stack_val : whirLevelsStack = 11520 ∧ foldRoundsStack = 960 ∧ nextLevelStack = 11424 ∧
-    finalLevelStack = 5856 := by
+theorem stack_val : whirLevelsStack = 12048 ∧ foldRoundsStack = 944 ∧ nextLevelStack = 11952 ∧
+    finalLevelStack = 6368 := by
   decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 96 := by decide
@@ -171,16 +174,17 @@ theorem frame_sub {m0 : MachineData} {F N : Nat} (hN : N ≤ m0.regs.SP.toNat) (
     (by show (base m0 N).toNat ≤ _; omega) (by show _ ≤ (base m0 N).toNat + _; omega)
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 theorem Ctx.of_pre (h : WhirLevelsPre a s0 levels ba b claim m0) :
     ∃ rate, Ctx a s0 levels ba b claim m0 rate := by
-  obtain ⟨⟨hS, hrc, hro, htok, htro⟩, hts, hroots, ⟨rate, hlad⟩, hlen, hlvs, hbw, hws, hpo, hlin,
-    hlp, hlt, hbp, hbt, hbap⟩ := h
+  obtain ⟨⟨hS, hrc, hro, htok, htro⟩, hts, hroots, hopen, ⟨rate, hlad⟩, hlen, hlvs, hbw, hws, hpo,
+    hlin, hlp, hlt, hbp, hbt, hbap⟩ := h
   by_cases hadm : Whir.Admissible (logN m0) rate
   · rw [ladder_eq hadm, Option.some.injEq] at hlad
-    exact ⟨rate, hS, hrc, hro, htok, htro, hts, hroots, hadm, hlad.symm, hlen, hlvs, hbw, hws, hpo,
+    exact ⟨rate, hS, hrc, hro, htok, htro, hts, hroots, hopen, hadm, hlad.symm, hlen, hlvs, hbw,
+      hws, hpo,
       hlin, hlp, hlt, hbp, hbt, hbap⟩
   · rw [ladder_none hadm] at hlad
     cases hlad
@@ -225,7 +229,7 @@ theorem tctx {F : Nat} (hF : F ≤ whirLevelsStack) (h16 : F % 16 = 0) :
   have hrc := c.rc
   have hpo := c.pout.1
   have hnt : NoWrap (tA m0) tstateBytes := hfp.1.2
-  have hnd : NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NoWrap a.addr (a.size) := hfp.2.1.2
   refine ⟨c.stack, hrc, c.tok, hfp, hF, h16, fun q hq hr ↦ ?_, fun q hq hd ↦ ?_,
     fun q hq ↦ Or.inr hq, fun q hq ↦ c.outs_not_frame hF hq⟩
   · rcases hq with hq | hq

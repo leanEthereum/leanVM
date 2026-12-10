@@ -40,7 +40,7 @@ structure SomeRegs (m0 : MachineData) (ev : EW) (m : MachineData) : Prop where
   x27 : (m.regs.getXReg .X27).toNat = cnt m0 - 1
 
 /-- The tail read, its state. -/
-structure TailAt [Labels] (m0 : MachineData) (a : DecArea) (tail : Array EW) (s1 : TState)
+structure TailAt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (tail : Array EW) (s1 : TState)
     (m : MachineData) : Prop where
   frame : RFrame m0 m
   tail : NativeRustcVm.EWsAt m.dmem (msgAt m0 + BitVec.ofNat 64 16) tail.toList
@@ -50,7 +50,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {ev : EW} {e : Option EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {ev : EW} {e : Option EW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 theorem SomeRegs.of_saved {m m' : MachineData} (h : SomeRegs m0 ev m) (hsv : Saved m m') :

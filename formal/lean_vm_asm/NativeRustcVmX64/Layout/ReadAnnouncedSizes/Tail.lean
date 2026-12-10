@@ -19,7 +19,7 @@ open NativeVm.Math.Layout (lmA rowsA rateA ite_true_of ite_false_of)
 
 public section
 
-variable [Host] {k : Nat} {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 /-- The layout's first 24 bytes, a region beside the frame. -/
 theorem wf_lay (h : ReadAnnouncedSizesPre bc a s m0) {d : MachineData} (hk : Kept m0.dmem d.dmem) :

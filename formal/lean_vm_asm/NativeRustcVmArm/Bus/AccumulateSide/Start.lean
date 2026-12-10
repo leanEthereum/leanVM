@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmArm.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Code.Vm.Memcpy.Names
 public import NativeRustcVmArm.Bus.AccumulateSide.StartOnes
 
@@ -417,11 +417,11 @@ theorem s26 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [tval_reg_of hm' rfl, ev_add, Holds.evc hH0 (s := .load 0 128 8) (i := 3) (by decide),
         TT_sv (by decide)]
       rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .bin .add .W64 (.load 0 120 8) (.lit 72))
+    · rw [tval_write hm' rfl rfl (by decide) (v := .bin .add .W64 (.load 0 120 8) (.lit 80))
         (by decide), ev_add, Holds.evc hH0 (s := .load 0 120 8) (i := 5) (by decide),
         TT_sv (by decide)]
       rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .bin .add .W64 (.load 0 120 8) (.lit 24))
+    · rw [tval_write hm' rfl rfl (by decide) (v := .bin .add .W64 (.load 0 120 8) (.lit 32))
         (by decide), ev_add, Holds.evc hH0 (s := .load 0 120 8) (i := 5) (by decide),
         TT_sv (by decide)]
       rfl
@@ -441,8 +441,8 @@ theorem s26 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 /-- **`accumulate_side` from its entry to the table loop's head** (`b27`, `k + NativeRustcVmArm.Vm.AccumulateSide.b27Offset`) before turn
 `0`: the description `DL` of turn `0`'s table, the forms at X1 still `Fm`. -/
 theorem start_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre
-      EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+      EqEvalFnOfProgramEvaluatePost)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {R : MachineState → Prop}
     (cont : ∀ m, St m0 (TT SL m0 L rows bl Fm 0) DL m →

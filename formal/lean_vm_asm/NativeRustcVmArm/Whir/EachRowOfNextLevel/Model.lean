@@ -8,7 +8,8 @@ public import NativeRustcVmArm.Whir.EachRowOfFinalLevel.Model
 `each_row::<next_level's closure>` adds row `i`'s term `qw[i] · (foldRow … + scale)` to the batched
 value for every opened row, the weight `0` past the query weights (`nextTerm`, its partial sums
 `nextPartial`). `batchedOf` is the partial sum over all rows (`batchedOf_eq`): the terms past the
-weights vanish (`EW.mul 0 x = 0`, `ew_zero_mul`).
+weights vanish (`EW.mul 0 x = 0`, `ew_zero_mul`). `mapM` of the queries' leaves: `some` of them all
+when each has one (`arrMapM_some`), `none` when one has none (`arrMapM_none`).
 -/
 
 namespace NativeRustcVmArm.Whir.EachRow
@@ -37,10 +38,8 @@ variable {index mu : Nat} {rounds : Array FoldRoundW} {high : Array EW} {qs : Ar
   {words : Array (Array UInt64)} {qw : Array EW}
 
 theorem kmul_zero_left (b : UInt64) : kmul 0 b = 0 := by
-  unfold kmul
-  rw [BF64.mulShift]
-  simp only [↓reduceIte]
-  decide
+  rw [kmul, show LeanVM.Parameters.K.ofLane 0 = 0 from rfl, zero_mul]
+  rfl
 
 theorem ew_zero_mul (x : EW) : (0 : EW) * x = 0 := by
   show EW.mul ⟨0, 0⟩ x = ⟨0, 0⟩
@@ -103,6 +102,43 @@ theorem batchedOf_eq : batchedOf index mu rounds high qs words qw =
   · rw [Nat.min_eq_right h]
     obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le h
     rw [hn, nextPartial_stay le_rfl]
+
+end
+
+public section
+
+theorem listMapM_some {α β : Type} {f : α → Option β} (d : β) :
+    ∀ {l : List α}, (∀ x ∈ l, (f x).isSome) → l.mapM f = some (l.map fun x ↦ (f x).getD d)
+  | [], _ => rfl
+  | x :: l, h => by
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (h x (by simp))
+    rw [List.mapM_cons, hy, listMapM_some d (fun z hz ↦ h z (by simp [hz]))]
+    simp [hy]
+
+theorem listMapM_none {α β : Type} {f : α → Option β} :
+    ∀ {l : List α} {x : α}, x ∈ l → f x = none → l.mapM f = none
+  | [], _, hx, _ => by simp at hx
+  | y :: l, x, hx, hn => by
+    rw [List.mapM_cons]
+    rcases List.mem_cons.mp hx with rfl | hx
+    · simp [hn]
+    · cases f y <;> simp [listMapM_none hx hn]
+
+/-- Every element with an image: `mapM` the images. -/
+theorem arrMapM_some {α β : Type} {f : α → Option β} (d : β) {a : Array α}
+    (h : ∀ i (hi : i < a.size), (f a[i]).isSome) :
+    a.mapM f = some (a.map fun x ↦ (f x).getD d) := by
+  rw [Array.mapM_eq_mapM_toList, listMapM_some d]
+  · rw [← Array.toList_map]; rfl
+  · intro x hx
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+    simpa using h i (by simpa using hi)
+
+/-- An element without an image: `mapM` fails. -/
+theorem arrMapM_none {α β : Type} {f : α → Option β} {a : Array α} {j : Nat} (hj : j < a.size)
+    (h : f a[j] = none) : a.mapM f = none := by
+  rw [Array.mapM_eq_mapM_toList, listMapM_none (x := a[j]) (by simp) h]
+  rfl
 
 end
 

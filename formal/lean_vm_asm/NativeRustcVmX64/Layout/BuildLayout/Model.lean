@@ -15,7 +15,7 @@ The power-of-two test (`pow2_iff`); the row counts (`rowW`, `rowsOf`); the words
 
 namespace NativeRustcVmX64.Layout.BuildLayout
 
-open NativeRustcX64 NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier
+open NativeRustcX64 NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier LeanVM
 open NativeVm.Math.Layout NativeRustcVm.Transcript
 open NativeRustcVm (WordAt WordsAt wordOf)
 
@@ -51,11 +51,11 @@ abbrev hgt (rows : Array Nat) (t : Nat) : UInt64 := (bitLength (rows.getD t 0 - 
 
 /-- The words `b9` to `b15` store. -/
 abbrev wsK (lm lb : Nat) (rows : Array Nat) : List (Nat × UInt64) :=
-  [(0, lm.toUInt64), (8, lb.toUInt64), (72, (rows.getD 0 0).toUInt64), (24, hgt rows 0),
-   (80, (rows.getD 1 0).toUInt64), (32, hgt rows 1), (88, (rows.getD 2 0).toUInt64),
-   (40, hgt rows 2), (96, (rows.getD 3 0).toUInt64), (48, hgt rows 3),
-   (104, (rows.getD 4 0).toUInt64), (56, hgt rows 4), (112, (rows.getD 5 0).toUInt64),
-   (64, (max (bitLength (rows.getD 5 0 - 1)) 9).toUInt64)]
+  [(0, lm.toUInt64), (8, lb.toUInt64), (80, (rows.getD 0 0).toUInt64), (32, hgt rows 0),
+   (88, (rows.getD 1 0).toUInt64), (40, hgt rows 1), (96, (rows.getD 2 0).toUInt64),
+   (48, hgt rows 2), (104, (rows.getD 3 0).toUInt64), (56, hgt rows 3),
+   (112, (rows.getD 4 0).toUInt64), (64, hgt rows 4), (120, (rows.getD 5 0).toUInt64),
+   (72, (max (bitLength (rows.getD 5 0 - 1)) 9).toUInt64)]
 
 end
 
@@ -144,16 +144,16 @@ theorem rows_all (m0 : MachineData) :
     rw [getElem_getD (by rw [rowsOf_size]; exact ht), rows_getD m0 ht]
     simpa using h t ht
 
-theorem model_some {bc : Array UInt64} {m0 : MachineData} (hsz : nN m0 = bc.size)
+theorem model_some {bc : Nat} {m0 : MachineData} (hsz : nN m0 = bc)
     (hp2 : Pow2 (nN m0)) (hc : Chk m0) :
     buildLayout bc (lmN m0) (rowsOf m0) =
-      some (layoutF bc (lmN m0) (bitLength (nN m0) - 5) (rowsOf m0)) := by
+      some (layoutF (lmN m0) (bitLength (nN m0) - 5) (rowsOf m0)) := by
   obtain ⟨c1, c2, c3, c4, c5⟩ := hc
   rw [buildLayout_eq, ite_true_of ⟨by rw [← hsz]; exact hp2, by rw [busBits_eq, ← hsz]; omega, c2,
     c3, (rows_all m0).mpr c4, by rw [busBits_eq, ← hsz]; omega, rowsOf_size m0⟩, ← hsz, busBits_eq,
     show bitLength (nN m0) - 1 - 4 = bitLength (nN m0) - 5 by omega]
 
-theorem model_none {bc : Array UInt64} {m0 : MachineData} (hsz : nN m0 = bc.size)
+theorem model_none {bc : Nat} {m0 : MachineData} (hsz : nN m0 = bc)
     (hc : ¬(Pow2 (nN m0) ∧ Chk m0)) : buildLayout bc (lmN m0) (rowsOf m0) = none := by
   rw [buildLayout_eq, ite_false_of]
   rintro ⟨c0, c1, c2, c3, c4, c5, -⟩
@@ -197,7 +197,7 @@ theorem wordsAt_natWords {d : Mem 64} {a : BitVec 64} {xs : Array Nat}
 /-- **The heights in memory**, from the stored words. -/
 theorem heights_words {d : Mem 64} {a : BitVec 64} {lm lb : Nat} {rows : Array Nat}
     (hrs : rows.size = 6) (hW : Ws d a (wsK lm lb rows)) :
-    WordsAt d (off a 24) (natWords (heightsF rows)) := by
+    WordsAt d (off a 32) (natWords (heightsF rows)) := by
   refine wordsAt_natWords fun t ht ↦ ?_
   rw [heightsF_size hrs] at ht
   rw [off_off, show (heightsF rows)[t] = (heightsF rows).getD t 0 by
@@ -242,17 +242,19 @@ theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm
   exact kapF_le hlm hlb (fun t ht ↦ heights_le hrs hr ht) i
 
 /-- **The layout** from the words `build_layout` stored. -/
-theorem layoutWAt_of {d : Mem 64} {a : BitVec 64} {bc : Array UInt64} {lm lb : Nat}
+theorem layoutWAt_of {d : Mem 64} {a : BitVec 64} {lm lb : Nat}
     {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm ≤ 30) (hlb : lb ≤ 30)
     (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30) (hK : Ws d a (wsK lm lb rows))
-    (hsl : (layoutF bc lm lb rows).stackLog < 2 ^ 64)
-    (hs : WordAt d (off a 16) (layoutF bc lm lb rows).stackLog.toUInt64)
-    (hpl : ∀ c (h : c < (layoutF bc lm lb rows).placements.size),
-      PlacementWAt d (off a (120 + placementBytes * c)) (layoutF bc lm lb rows).placements[c]) :
-    LayoutWAt d a (layoutF bc lm lb rows) := by
-  obtain ⟨f1, f2, -, f4, f5, f6, -, -⟩ := layoutF_facts bc lm lb rows
-  refine ⟨f1 ▸ hlm, ?_, f2 ▸ hlb, ?_, hsl, hs, by rw [f4]; exact heightsF_size hrs, ?_, ?_, ?_,
-    by rw [f6]; rfl, hpl⟩
+    (hsl : (layoutF lm lb rows).stackLog < 2 ^ 64)
+    (hs : WordAt d (off a 16) (layoutF lm lb rows).stackLog.toUInt64)
+    (hsn : (layoutF lm lb rows).stackLanes < 2 ^ 64)
+    (hsw : WordAt d (off a 24) (layoutF lm lb rows).stackLanes.toUInt64)
+    (hpl : ∀ c (h : c < (layoutF lm lb rows).placements.size),
+      PlacementWAt d (off a (128 + placementBytes * c)) (layoutF lm lb rows).placements[c]) :
+    LayoutWAt d a (layoutF lm lb rows) := by
+  obtain ⟨f1, f2, f4, f5, f6, -, -⟩ := layoutF_facts lm lb rows
+  refine ⟨f1 ▸ hlm, ?_, f2 ▸ hlb, ?_, hsl, hs, hsn, hsw, by rw [f4]; exact heightsF_size hrs, ?_,
+    ?_, ?_, by rw [f6]; rfl, hpl⟩
   · rw [f1, ← off_zero a]; exact hK.get (by simp)
   · rw [f2]; exact hK.get (by simp)
   · rw [f4]

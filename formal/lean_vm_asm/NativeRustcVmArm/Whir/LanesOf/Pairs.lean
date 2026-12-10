@@ -5,10 +5,10 @@ public import NativeRustcVmArm.Whir.LanesOf.Ret
 /-!
 # `lanes_of` at a later level: the row's pairs
 
-`index ≠ 0`, `n = len / 2` lanes. `b1`: `None` for `len ≥ 130`; `b2`: `Some(0)` for `n = 0`; `b3`,
-`b4`: one lane, the tail from lane `0`; `b16`: the turns' head. A turn (`cp_step`, `b17`) copies two
-lanes, `b18` ends with `Some(n)` for an even `n`, else the tail: `b20` (`cp_tail`), a turn
-(`cp1_step`, `b21`) copies one lane, `b22` to the end `b14`.
+`index ≠ 0`, `n = len / 2` lanes. `b1`: `n` returned for `n = 0`; `b2`, `b3`: one lane, the tail
+from lane `0`; `b13`: the turns' head. A turn (`cp_step`, `b14`) copies two lanes, `b15` returns
+`n` for an even `n`, else the tail: `b16` (`cp_tail`), a turn (`cp1_step`, `b17`) copies one lane,
+then the end `b18`.
 -/
 
 namespace NativeRustcVmArm.Whir.LanesOf
@@ -16,22 +16,22 @@ namespace NativeRustcVmArm.Whir.LanesOf
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Whir
 open NativeRustcVmArm.Vm.LanesOf
 
-/-- After `b17`'s turns. -/
+/-- After `b14`'s turns. -/
 @[expose] public def CpEnd (m0 st : MachineData) : Prop :=
   Body m0 (pairL m0) (2 * (nOf m0 / 2)) st ∧ st.regs.X2.toNat = nOf m0 ∧
-    st.regs.X8.toNat = 2 * (nOf m0 / 2) ∧ lenOf m0 < 130
+    st.regs.X8.toNat = 2 * (nOf m0 / 2) ∧ lenOf m0 < 65
 
 public section
 
 variable [Host] {k : Nat}
 
-/-- **A two-lane turn** (`b17`). -/
+/-- **A two-lane turn** (`b14`). -/
 theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {j : Nat}
     {st : MachineData} (hL : CpLoop m0 j st) :
     Eventually (step1 Host.exe)
-      (fun s ↦ (CpEnd m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b18Offset)) ∨
-        (CpLoop m0 (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b17Offset)))
-      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b17Offset)⟩ := by
+      (fun s ↦ (CpEnd m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b15Offset)) ∨
+        (CpLoop m0 (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b14Offset)))
+      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b14Offset)⟩ := by
   have hb := hL.body
   have hj := hL.hj
   have hn := hL.hn
@@ -51,8 +51,8 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
         show st.regs.X9.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * (2 * j)) + BitVec.ofNat 64 16
         rw [hL.x9, addr_add, show 16 * (2 * j) + 16 = 32 * j + 16 by omega], trivial⟩
       trivial trivial trivial
-  refine exec_then (inf hp b17_in_code (by simp [b17])) run_b17 hwf hm fun s hm' hpc ↦ ?_
-  have hk := after_eq run_b17 ▸ b17_keeps
+  refine exec_then (inf hp b14_in_code (by simp [b14])) run_b14 hwf hm fun s hm' hpc ↦ ?_
+  have hk := after_eq run_b14 ▸ b14_keeps
   have hfr := hb.fr.of_lanes hpre hm hm' hwf rfl hk.1 (c := 2 * j) rfl le_rfl hk.2 (by omega)
   have hsame := same_region hm' hwf (r := 1) rfl hk.2
   -- the two lanes
@@ -113,19 +113,19 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
       rw [Env.ofMachine_regs, bv_beq_toNat, h11, toNat_ofNat_lt (by decide)]
       simp
       omega)
-    rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b17Offset) NativeRustcVmArm.Vm.LanesOf.label_17_at] at hpc'
+    rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b14Offset) NativeRustcVmArm.Vm.LanesOf.label_13_at] at hpc'
     refine .done _ (.inr ⟨⟨by rw [show 2 * (j + 1) = 2 * j + 2 by omega]; exact hb',
       by rw [x2]; exact hL.x2, by rw [x8]; exact hL.x8, x11, x9, x10,
       by unfold nOf at hlast ⊢; omega, hn⟩,
       hpc'⟩)
 
-/-- **A one-lane turn** (`b21`), then `b22` to the end. -/
+/-- **A one-lane turn** (`b17`), then the end. -/
 theorem cp1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {i : Nat}
     {st : MachineData} (hL : Cp1Loop m0 i st) :
     Eventually (step1 Host.exe)
-      (fun s ↦ (Done m0 (pairL m0) (nOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b14Offset)) ∨
-        (Cp1Loop m0 (i + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b21Offset)))
-      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b21Offset)⟩ := by
+      (fun s ↦ (Done m0 (pairL m0) (nOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b18Offset)) ∨
+        (Cp1Loop m0 (i + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b17Offset)))
+      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b17Offset)⟩ := by
   have hb := hL.body
   have hi := hL.hi
   have hn := hL.hn
@@ -145,8 +145,8 @@ theorem cp1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) 
         show st.regs.X10.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 8
         rw [hL.x10, addr_add], trivial⟩
       trivial trivial trivial
-  refine exec_then (inf hp b21_in_code (by simp [b21])) run_b21 hwf hm fun s hm' hpc ↦ ?_
-  have hk := after_eq run_b21 ▸ b21_keeps
+  refine exec_then (inf hp b17_in_code (by simp [b17])) run_b17 hwf hm fun s hm' hpc ↦ ?_
+  have hk := after_eq run_b17 ▸ b17_keeps
   have hfr := hb.fr.of_lanes hpre hm hm' hwf rfl hk.1 (c := i) rfl le_rfl hk.2 (by unfold nOf at hi; omega)
   have hsame := same_region hm' hwf (r := 1) rfl hk.2
   have w0 := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by decide) (v0 := .load 0 0 8)
@@ -162,7 +162,6 @@ theorem cp1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) 
     ⟨hfr, hl, (reg_kept hm' (r := .X1) rfl).trans hb.x1, (reg_kept hm' (r := .X3) rfl).trans hb.x3,
       (reg_kept hm' (r := .X30) rfl).trans hb.x30⟩
   have h8 : (st.regs.getXReg .X8).toBitVec.toNat = nOf m0 - i := hL.x8
-  have x0 : s.data.regs.X0 = 1 := (reg_kept hm' (r := .X0) rfl).trans hL.x0
   have x2 : s.data.regs.X2 = st.regs.X2 := reg_kept hm' (r := .X2) rfl
   have hc : ((SBool.cmp .eq .W64 (.reg .X8) (.lit 1)).not.eval
       (Env.ofMachine st [(rowOf m0 + BitVec.ofNat 64 (8 * (2 * i)), 16),
@@ -172,19 +171,11 @@ theorem cp1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) 
     by_cases h : i + 1 = nOf m0 <;> simp [h] <;> omega
   by_cases hlast : i + 1 = nOf m0
   · have hpc' := pc_fall hpc (by rw [hc]; simp [hlast])
-    refine goto hpc' (exec_then (inf hp b22_in_code (by simp [b22])) run_b22 (Env.wf_nil _)
-      (match_nil _) fun s2 hm2 hpc2 ↦ .done _ (.inl ⟨⟨?_, ?_, ?_⟩, ?_⟩))
-    · have hk2 := after_eq run_b22 ▸ b22_keeps
-      rw [← hlast]
-      exact hb'.of_regsS hm2 hk2.1 hk2.2 rfl rfl rfl
-    · exact (reg_kept hm2 (r := .X0) rfl).trans x0
-    · rw [show s2.data.regs.X2 = s.data.regs.X2 from reg_kept hm2 (r := .X2) rfl, x2]
-      exact hL.x2
-    · simp only [PcOk] at hpc2
-      rw [hpc2, hp.label (j := NativeRustcVmArm.Vm.LanesOf.b14Offset) NativeRustcVmArm.Vm.LanesOf.label_14_at]
+    refine .done _ (.inl ⟨⟨by rw [← hlast]; exact hb', by rw [x2]; exact hL.x2⟩, ?_⟩)
+    rw [hpc', Nat.add_assoc, NativeRustcVmArm.Vm.LanesOf.b17_next]
   · have hpc' := pc_taken hpc (by rw [hc]; simp [hlast])
-    rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b21Offset) NativeRustcVmArm.Vm.LanesOf.label_21_at] at hpc'
-    refine .done _ (.inr ⟨⟨hb', x0, by rw [x2]; exact hL.x2, ?_, ?_, ?_, by omega, hn⟩, hpc'⟩)
+    rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b17Offset) NativeRustcVmArm.Vm.LanesOf.label_16_at] at hpc'
+    refine .done _ (.inr ⟨⟨hb', by rw [x2]; exact hL.x2, ?_, ?_, ?_, by omega, hn⟩, hpc'⟩)
     · have h := hm'.regs .X8 _ rfl
       sym_simp at h
       rw [Env.ofMachine_regs] at h
@@ -202,24 +193,24 @@ theorem cp1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) 
         show 16 * i + 24 = 16 * (i + 1) + 8 by omega] at h
       exact h
 
-/-- **The tail's head** (`b20`): from lane `e`. -/
+/-- **The tail's head** (`b16`): from lane `e`. -/
 theorem cp_tail (hp : Placed code k) {m0 : MachineData} {e : Nat} {st : MachineData}
     (hT : CpTail m0 e st) :
-    Eventually (step1 Host.exe) (fun s ↦ Cp1Loop m0 e s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b21Offset))
-      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b20Offset)⟩ := by
+    Eventually (step1 Host.exe) (fun s ↦ Cp1Loop m0 e s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b17Offset))
+      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b16Offset)⟩ := by
   have he := hT.he
   have hn := hT.hn
   have hn64 : nOf m0 < 65 := by unfold nOf; omega
-  refine exec_then (inf hp b20_in_code (by simp [b20])) run_b20 (Env.wf_nil _) (match_nil _)
+  refine exec_then (inf hp b16_in_code (by simp [b16])) run_b16 (Env.wf_nil _) (match_nil _)
     fun s hm hpc ↦ .done _ ⟨?_, hpc⟩
-  have hk := after_eq run_b20 ▸ b20_keeps
+  have hk := after_eq run_b16 ▸ b16_keeps
   have h8 : (st.regs.getXReg .X8).toBitVec.toNat = e := hT.x8
   have h2 : (st.regs.getXReg .X2).toBitVec.toNat = nOf m0 := hT.x2
   have ho : (BitVec.ofNat 64 8 ||| (st.regs.getXReg .X8).toBitVec <<< 4) =
       BitVec.ofNat 64 (16 * e + 8) := by
     apply BitVec.eq_of_toNat_eq
     rw [orr_lsl4 _ (by rw [h8]; omega), h8, toNat_ofNat_lt (by omega)]
-  refine ⟨hT.body.of_regsS hm hk.1 hk.2 rfl rfl rfl, UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl),
+  refine ⟨hT.body.of_regsS hm hk.1 hk.2 rfl rfl rfl,
     by rw [show s.data.regs.X2 = st.regs.X2 from reg_kept hm (r := .X2) rfl]; exact hT.x2,
     ?_, ?_, ?_, he, hn⟩
   · have h := hm.regs .X8 _ rfl

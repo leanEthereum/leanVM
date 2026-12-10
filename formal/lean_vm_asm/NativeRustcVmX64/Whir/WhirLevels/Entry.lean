@@ -53,7 +53,7 @@ theorem v12_eval {n : Nat} (h : (env.regs .r9).toNat = n) :
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **The entry**: the prologue, then `Head 0` at the loop's head. -/
@@ -87,7 +87,7 @@ theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
     c.ts_frame (by omega) (hm1.kept hwf0) hs c.ts0,
     WhirStateAt.of_same c.ws0 fun j hj ↦ c.same_frame (by omega) hs j
       (by unfold stateBytes at hj; unfold whirBytes; omega), by omega, rfl, rfl,
-    by have := c.roots0; omega, by rw [List.drop_zero]⟩
+    by have := c.roots0; omega, c.open0, by rw [List.drop_zero]⟩
   · rw [show reg st1.data .rbx = _ from hm1.regs .rbx _ hrbx]
     simp only [Nat.mul_zero, NativeRustcVm.addr_add_zero]
     rfl
@@ -97,8 +97,8 @@ theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
     rfl
   · exact hm1.regs .r15 _ hr15
   · rw [show reg st1.data .rbp = _ from hm1.regs .rbp _ hrbp]
-    obtain ⟨v, hv⟩ := NativeRustcVm.Wire.exists_wordAt (a := rspOf m0 + 8#64) (d := m0.dmem)
-      fun i hi ↦ c.args.1 i (by omega)
+    obtain ⟨v, hv⟩ : ∃ v, NativeRustcVm.WordAt m0.dmem (rspOf m0 + 8#64) v :=
+      ⟨_, NativeRustcVm.wordAt_of_mapped fun i hi ↦ c.args.1 i (by omega)⟩
     have hpv : pA m0 = v.toBitVec := by
       show (NativeRustcVm.wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 (8 + 8 * 0))).toBitVec = _
       rw [show rspOf m0 + BitVec.ofNat 64 (8 + 8 * 0) = rspOf m0 + 8#64 from rfl,

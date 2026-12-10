@@ -99,7 +99,7 @@ theorem srcAt {d : Mem 64} {b : BitVec 64} {xs : Array EW} (h : NativeRustcVm.EW
 /-! ## The copy's state -/
 
 /-- **The copy's state**: the first `c` of the challenges copied after the `step` coordinates. -/
-structure CpS [Labels] (a : DecArea) (m0 : MachineData) (xs : Array EW) (s' : TState)
+structure CpS [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (xs : Array EW) (s' : TState)
     (d0 : MachineData) (c : Nat) (d : MachineData) : Prop where
   fr : FR m0 40 d
   r13 : (reg d .r13).toNat = xs.size
@@ -110,7 +110,7 @@ structure CpS [Labels] (a : DecArea) (m0 : MachineData) (xs : Array EW) (s' : TS
     NativeRustcVm.EWAt d.dmem (off (reg m0 .rcx) (56 + 16 * (reg m0 .rsi).toNat + 16 * j)) xs[j]
 
 /-- **The pairs' loop's state** after `i` rounds. -/
-structure LInv [Labels] (a : DecArea) (m0 : MachineData) (xs : Array EW) (s' : TState)
+structure LInv [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (xs : Array EW) (s' : TState)
     (d0 : MachineData) (i : Nat) (d : MachineData) : Prop where
   cs : CpS a m0 xs s' d0 (2 * i) d
   rax : reg d .rax = BitVec.ofNat 64 (2 * i)
@@ -123,7 +123,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
   {xs : Array EW} {s' : TState} {d0 : MachineData}
 
 theorem CpS.eq {c : Nat} {d d' : MachineData} (cs : CpS a m0 xs s' d0 c d) (fr : FR m0 40 d')
@@ -192,7 +192,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
   {xs : Array EW} {s' : TState} {d0 : MachineData} {k : Nat}
 
 /-- **The exit with `Some`** (`b40`), all the challenges copied. -/

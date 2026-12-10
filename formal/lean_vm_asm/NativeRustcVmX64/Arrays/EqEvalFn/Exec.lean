@@ -1,8 +1,8 @@
 module
 
 public import NativeRustcVmX64.Arrays.Common
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove
-public meta import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate
+public meta import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate
 public meta import NativeRustcVmX64.Arrays.Common
 
 /-!
@@ -11,7 +11,7 @@ public meta import NativeRustcVmX64.Arrays.Common
 Region 0 is the frame (`Field.frameS 48`, `Field.midS 48`): the 40 bytes of pushes, the call's
 return-address slot below them, the return address above.
 - `entryS` at the entry (`b0`, then `b1` or `b5`);
-- the loop head `NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.label_3` (`b2`) in three parts: `p1` loads `right[i]`'s limb `1`
+- the loop head `NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.label_3` (`b2`) in three parts: `p1` loads `right[i]`'s limb `1`
   (`rS`: region 1 the element, RBX its address plus 8); `p2` executes raw `bt` without touching
   memory; `p3` reads the carry, limb `0` and calls `EW::mul` (`rS`);
 - `regsS` after the call (`b3`, `b4`): no region;
@@ -20,7 +20,7 @@ return-address slot below them, the return address above.
 
 namespace NativeRustcVmX64.Arrays.EqEvalFn
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.EqEvalFnOfEqAbove NativeRustcVmX64.Field
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate NativeRustcVmX64.Field
 
 @[expose] public section
 

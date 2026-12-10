@@ -36,7 +36,7 @@ theorem tableTerms_spec (hp : Placed code k)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)} :
+    {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)} :
     Spec (Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel) (TableTermsPre a s heights forms)
       (TableTermsPost a s heights forms) := by
   intro m0 h

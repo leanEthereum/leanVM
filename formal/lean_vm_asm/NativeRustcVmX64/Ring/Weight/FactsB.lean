@@ -18,7 +18,7 @@ open NativeRustcVmX64.Transcript (after)
 set_option Elab.async false
 
 public theorem f_b13 : ∀ i < 36,
-    COk b13 (tP (sz1 (16 * i + 16)) qAl i) (tP (sz1 (16 * i + 16)) qAl i) (sz1 (16 * i + 16))
+    COk NativeRustcVmX64.Vm.EWMul.entryLabel b13 (tP (sz1 (16 * i + 16)) qAl i) (tP (sz1 (16 * i + 16)) qAl i) (sz1 (16 * i + 16))
       qkL ockL = true ∧
     (after b13 (tP (sz1 (16 * i + 16)) qAl i)).reg .rdi = some (.var 6) ∧
     (after b13 (tP (sz1 (16 * i + 16)) qAl i)).reg .rsi = some (.var 7) ∧

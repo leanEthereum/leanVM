@@ -72,7 +72,7 @@ theorem nc_eval [Labels] {env : Env} {c n : Nat} (hcn : c + n ≤ 2)
   interval_cases c <;> interval_cases n <;> rfl
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **`It` across a call** using `N'` bytes of stack and writing `X`. -/

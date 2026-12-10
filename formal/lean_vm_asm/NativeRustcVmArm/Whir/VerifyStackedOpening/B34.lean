@@ -20,7 +20,7 @@ open LeanVM.Parameters
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData} {ls : List Whir.Level}
 
@@ -61,7 +61,7 @@ theorem b34_step (hp : Placed code k)
   have h34 : (b34a ++ b34b).IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b34Offset) := by
     rw [← b34_split]; exact b34_in_code.trans hp.1 (List.cons_ne_nil _ _)
   obtain ⟨hka, hkb⟩ := List.IsInfixAt.append h34
-  have hwB : whirBytes = 63200 := rfl
+  have hwB : whirBytes = 83440 := rfl
   -- `b34a`
   let envA := Env.ofMachine st [(base m0 512, 512), (m0.regs.SP.toBitVec, 8)]
   have hwfA : envA.WF :=

@@ -92,7 +92,7 @@ theorem eqAbove_pre {st : MachineData} {p : Placement} {pa pn : BitVec 64}
     (h0 : (reg st .rdi).toNat = pn.toNat - p.variableCount)
     (h2 : reg st .rdx = if pn.toNat < p.variableCount then 8#64
       else pa + BitVec.ofNat 64 (16 * p.variableCount))
-    (h3 : (reg st .rcx).toNat = pn.toNat - p.variableCount) : EqEvalFnOfEqAbovePre st := by
+    (h3 : (reg st .rcx).toNat = pn.toNat - p.variableCount) : EqEvalFnOfProgramEvaluatePre st := by
   refine ⟨hS, by rw [h0, h3]; omega, ?_⟩
   unfold SliceOk Readable OffStack
   by_cases hlt : pn.toNat < p.variableCount
@@ -125,7 +125,7 @@ theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : BitVec 64}
     (h2 : reg st .rdx = if pn.toNat < p.variableCount then 8#64
       else pa + BitVec.ofNat 64 (16 * p.variableCount))
     (h3 : (reg st .rcx).toNat = pn.toNat - p.variableCount)
-    (hq : EqEvalFnOfEqAbovePost st m') : ewRet m' = eqAbove p (slice st pa pn) := by
+    (hq : EqEvalFnOfProgramEvaluatePost st m') : ewRet m' = eqAbove p (slice st pa pn) := by
   have hsz : (slice st pa pn).size = pn.toNat := slice_size st pa pn
   have hext : slice st (reg st .rdx) (reg st .rcx) =
       (slice st pa pn).extract p.variableCount (slice st pa pn).size := by

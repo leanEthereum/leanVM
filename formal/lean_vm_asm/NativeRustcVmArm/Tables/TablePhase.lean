@@ -36,7 +36,7 @@ theorem tablePhase_spec (hp : Placed code k)
     (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
     (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
-    {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} :
+    {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} :
     Spec (Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s L bus) (TablePhasePost a s L bus) := by
   intro m0 hpre
   rw [show Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TablePhase.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.TablePhase.entryOffset) NativeRustcVmArm.Vm.TablePhase.entry_at]

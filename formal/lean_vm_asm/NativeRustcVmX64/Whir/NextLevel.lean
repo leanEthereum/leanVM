@@ -23,7 +23,7 @@ the glued state at the stack argument `w` (its rounds kept), given its callees' 
 prologue and `read_commitment` (`head1`), `read_scalars` (`head2`), `grind(t, 15)` (`head3`), the
 out-of-domain sample, `read_scalar` and `grind(t, 17)` (`mid`), `sample_queries` and `squeeze`
 (`qry`), the zeroing loop (`zero_loop`), `memcpy`, `powers` and `query_openings` (`ops`),
-`each_row` (`rows`), `glue_level` and the epilogue (`glue`). Each `None` returns `0`.
+`each_row` and its leaves (`rows`), `glue_level` and the epilogue (`glue`). Each `None` returns `0`.
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.NL
@@ -37,8 +37,8 @@ variable [Host] {k : Nat}
 
 /-- **`next_level`'s contract.** -/
 theorem nextLevel_spec (hp : Placed code k)
-    (her : ∀ rows op, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre rows op)
-      (EachRowNextPost rows))
+    (her : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel)
+      (EachRowNextPre a q rows) (EachRowNextPost rows))
     (hgl : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.GlueLevel.entryLabel) (GlueLevelPre s) (GlueLevelPost s))
     (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hpw : Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
@@ -77,12 +77,12 @@ theorem nextLevel_spec (hp : Placed code k)
   · exact .done _ hg
   refine Eventually.bind (zero_loop hp c hpc5 hrcx5 hH5) fun st6 ⟨hpc6, hH6⟩ ↦ ?_
   refine Eventually.bind (ops hp c hmc hpw hqo hpc6 hH6 hr5) fun st7 h7 ↦ ?_
-  rcases h7 with hg | ⟨hpc7, rws, op, s9, hr7, hH7⟩
+  rcases h7 with hg | ⟨hpc7, rws, s9, hr7, hH7⟩
   · exact .done _ hg
-  refine Eventually.bind (rows hp c her hpc7 hH7) fun st8 h8 ↦ ?_
-  rcases h8 with hg | ⟨hpc8, hH8⟩
+  refine Eventually.bind (rows hp c her hpc7 hH7 hr7) fun st8 h8 ↦ ?_
+  rcases h8 with hg | ⟨hpc8, bt, hr8, hH8⟩
   · exact .done _ hg
-  exact glue hp c hgl hpc8 hH8 hr7
+  exact glue hp c hgl hpc8 hH8 hr8
 
 end
 

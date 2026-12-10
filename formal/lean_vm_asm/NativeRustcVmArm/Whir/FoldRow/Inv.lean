@@ -10,9 +10,9 @@ The lanes in memory as a function (`LanesAt`), the spilled arguments (`Spills`: 
 rounds' count, `values` from SP), and per round `r` (from `1`):
 - `Head r` before round `r + 1`'s head: the lanes after `r` rounds (`memOf r`);
 - `Loop r i` at round `r`'s loop head after `i` turns (rounds `1` to `5`; `Loop6` round 6's,
-  its registers renamed);
-- `Chk r` after round `r`'s turns;
-- `Fin` at the end block: the lanes after every round, X26 zero iff no lane is left.
+  its registers renamed), the turns left in X26 (X21);
+- `Chk r` after round `r`'s turns, the lanes left `n >>> r` in X19;
+- `Fin` at the end block: the lanes after every round, X19 zero iff no lane is left.
 -/
 
 namespace NativeRustcVmArm.Whir.FoldRow
@@ -69,11 +69,11 @@ structure Loop (m0 : MachineData) (r i : Nat) (st : MachineData) : Prop where
   x22 : st.regs.X22 = m0.regs.X3
   fac : (⟨st.regs.X24 ^^^ st.regs.X27, st.regs.X25 ^^^ st.regs.X28⟩ : EW) =
     foldFactor m0.regs.X2 (rdOf m0 (r - 1))
-  x26 : st.regs.X26.toNat = nOf m0 >>> r
-  x29 : st.regs.X29.toNat = i
+  x19 : st.regs.X19.toNat = nOf m0 >>> r
+  x26 : st.regs.X26.toNat + i = nOf m0 >>> r
   hi : i < nOf m0 >>> r
-  x20 : st.regs.X20.toBitVec = vOf m0 + BitVec.ofNat 64 (16 * i + 8)
-  x23 : st.regs.X23.toBitVec = vOf m0 + BitVec.ofNat 64 (32 * i + 16)
+  x29 : st.regs.X29.toBitVec = vOf m0 + BitVec.ofNat 64 (16 * i + 8)
+  x20 : st.regs.X20.toBitVec = vOf m0 + BitVec.ofNat 64 (32 * i + 16)
   lanes : LanesAt st.dmem (vOf m0) (foldPart m0.regs.X2 (rdOf m0 (r - 1)) i (memOf m0 (r - 1)))
   hr : r ≤ rnOf m0
 
@@ -83,12 +83,11 @@ structure Loop6 (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   sp : Spills m0 st
   fac : (⟨st.regs.X22 ^^^ st.regs.X24, st.regs.X20 ^^^ st.regs.X25⟩ : EW) =
     foldFactor m0.regs.X2 (rdOf m0 5)
-  x21 : st.regs.X21.toNat = nOf m0 >>> 6
-  x26 : st.regs.X26 = 1
-  x23 : st.regs.X23.toNat = i
+  x21 : st.regs.X21.toNat + i = nOf m0 >>> 6
+  x19 : st.regs.X19 = 1
   hi : i < nOf m0 >>> 6
-  x27 : st.regs.X27.toBitVec = vOf m0 + BitVec.ofNat 64 (16 * i + 8)
-  x28 : st.regs.X28.toBitVec = vOf m0 + BitVec.ofNat 64 (32 * i + 16)
+  x23 : st.regs.X23.toBitVec = vOf m0 + BitVec.ofNat 64 (16 * i + 8)
+  x27 : st.regs.X27.toBitVec = vOf m0 + BitVec.ofNat 64 (32 * i + 16)
   lanes : LanesAt st.dmem (vOf m0) (foldPart m0.regs.X2 (rdOf m0 5) i (memOf m0 5))
   hr : 6 ≤ rnOf m0
 
@@ -97,7 +96,7 @@ structure Chk (m0 : MachineData) (r : Nat) (st : MachineData) : Prop where
   fr : Fr m0 st
   sp : Spills m0 st
   x22 : st.regs.X22 = m0.regs.X3
-  x26 : st.regs.X26.toNat = nOf m0 >>> r
+  x19 : st.regs.X19.toNat = nOf m0 >>> r
   lanes : LanesAt st.dmem (vOf m0) (memOf m0 r)
   hr : r ≤ rnOf m0
 
@@ -105,7 +104,7 @@ structure Chk (m0 : MachineData) (r : Nat) (st : MachineData) : Prop where
 structure Fin (m0 : MachineData) (st : MachineData) : Prop where
   fr : Fr m0 st
   v : NativeRustcVm.WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 24) m0.regs.X0
-  x26 : st.regs.X26 = 0 ↔ nOf m0 >>> rnOf m0 = 0
+  x19 : st.regs.X19 = 0 ↔ nOf m0 >>> rnOf m0 = 0
   lanes : LanesAt st.dmem (vOf m0) (memOf m0 (rnOf m0))
 
 end
@@ -115,6 +114,16 @@ public section
 theorem stack_eq : foldRowStack = 720 := rfl
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+
+/-- A round's turns: at most 32 of the 64 lanes' pairs. -/
+theorem shr_le {m0 : MachineData} (hn : nOf m0 ≤ 64) {r : Nat} (hr : 1 ≤ r) :
+    nOf m0 >>> r ≤ 32 := by
+  rw [Nat.shiftRight_eq_div_pow]
+  have h2 : 2 ≤ 2 ^ r :=
+    calc 2 = 2 ^ 1 := rfl
+      _ ≤ 2 ^ r := Nat.pow_le_pow_right (by decide) hr
+  calc nOf m0 / 2 ^ r ≤ nOf m0 / 2 := Nat.div_le_div_left h2 (by decide)
+    _ ≤ 32 := by omega
 
 theorem slots_ge : ∀ p ∈ slots, 32 ≤ p.1 := by decide
 

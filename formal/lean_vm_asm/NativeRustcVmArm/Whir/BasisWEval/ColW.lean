@@ -35,7 +35,7 @@ theorem b15_apart (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) {c : Nat} (h
   have hle := h.claims.len_le
   unfold claimCap at hle
   have a1 : Apart (cA ba i) 608 (pA ba c) 24 :=
-    (apart_sub (o := 120 + 24 * c) (n' := 24) (o' := 8 + 608 * i) (m' := 608) hLC hL.1.2 hC.1.2
+    (apart_sub (o := 128 + 24 * c) (n' := 24) (o' := 8 + 608 * i) (m' := 608) hLC hL.1.2 hC.1.2
       (by unfold layoutBytes placementBytes columnCountW; omega)
       (by unfold claimsBytes columnClaimBytes claimCap; omega)).symm
   have a2 : Apart (cA ba i) 608 ba.layout 24 := by
@@ -44,7 +44,7 @@ theorem b15_apart (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) {c : Nat} (h
     rw [NativeRustcVm.Transcript.off_zero] at this
     exact this
   have a3 : Apart (pA ba c) 24 ba.layout 24 := by
-    have := NativeRustcVm.apart_of_le (o := 120 + 24 * c) (n := 24) (o' := 0) (n' := 24) hL.1.2
+    have := NativeRustcVm.apart_of_le (o := 128 + 24 * c) (n := 24) (o' := 0) (n' := 24) hL.1.2
       (by unfold layoutBytes placementBytes columnCountW; omega)
       (by unfold layoutBytes; omega) (by omega)
     rwa [NativeRustcVm.addr_add_zero] at this

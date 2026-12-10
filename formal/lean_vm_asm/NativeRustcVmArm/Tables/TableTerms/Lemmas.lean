@@ -119,7 +119,7 @@ theorem FW.call {m m' : MachineData} {N' : Nat} {X : BitVec 64 → Prop}
     · exact hX p hp i hi hq
   exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_congr hb)
 
-variable {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
 
 /-- The entry's context. -/
 theorem ctx (h : TableTermsPre a s heights forms m0) : Ctx m0 m0.regs.X1.toBitVec a N 288 :=
@@ -177,7 +177,7 @@ theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i <
 /-- A change of the iteration is neither the `TState`'s nor its decoded area's. -/
 theorem ch_not_ts (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
     (hq : Ch m0 i q) :
-    ¬InRange m0.regs.X1.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange m0.regs.X1.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have c := ctx h
   rcases hq with hq | hq | hq
   · have hnw : NoWrap (stackBelow m0 N) N := Bus.stack_noWrap (Pre.stack h)

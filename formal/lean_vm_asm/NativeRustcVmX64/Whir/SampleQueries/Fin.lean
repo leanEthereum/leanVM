@@ -21,7 +21,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 @[expose] public section
 
 /-- **The end**: the model's positions `qs` in the buffer, its state `s'` in the `TState`. -/
-structure Done [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (qs : List UInt64)
+structure Done [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (qs : List UInt64)
     (s' : TState) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   ts : TStateAt st.dmem (tA m0) a s'
@@ -32,7 +32,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData} {qs : List UInt64}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {qs : List UInt64}
   {s' : TState}
 
 theorem inf (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)

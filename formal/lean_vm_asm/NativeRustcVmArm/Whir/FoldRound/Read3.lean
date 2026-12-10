@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Whir.FoldRound.Read2
 /-!
 # `fold_round`: the four scalars and the grind
 
-`reads`: from the entry, the four scalars (`u0`, `v`, `c0`, `c1` into X29/X24, X27/X28, X25/X26,
-X21/X22) and the grind, to `b10` (`AtB10`), or `None` returned.
+`reads`: from the entry, the four scalars (`u0`, `v`, `c0`, `c1` into X21/X24, X27/X28, X25/X26,
+X22/X29) and the grind, to `b10` (`AtB10`), or `None` returned.
 -/
 
 namespace NativeRustcVmArm.Whir.FoldRound
@@ -21,41 +21,41 @@ section
 variable [Labels]
 
 /-- **At `b10`**: the scalars in registers, the `TState` after the grind, the model's result. -/
-structure AtB10 (a : DecArea) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (s5 : TState)
+structure AtB10 (a : NativeRustcVm.Region) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (s5 : TState)
     (u0 v c0 c1 : EW) (st : MachineData) : Prop where
   base : Base w m0 st
-  x29 : st.regs.X29 = u0.c0
+  x21 : st.regs.X21 = u0.c0
   x24 : st.regs.X24 = u0.c1
   x27 : st.regs.X27 = v.c0
   x28 : st.regs.X28 = v.c1
   x25 : st.regs.X25 = c0.c0
   x26 : st.regs.X26 = c0.c1
-  x21 : st.regs.X21 = c1.c0
-  x22 : st.regs.X22 = c1.c1
+  x22 : st.regs.X22 = c1.c0
+  x29 : st.regs.X29 = c1.c1
   ts : TStateAt st.dmem (tA m0) a s5
   model : (foldRound w).run s0 = some ((foldW w u0 v c0 c1 (sq s5).1 (sq (sq s5).2).1,
     ⟨(sq s5).1, (sq (sq s5).2).1⟩), (sq (sq s5).2).2)
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
-/-- **The grind** (`b8`: `c1` into X21, X22, `grind(t, 7)`; `b9`: `None` to the epilogue). -/
+/-- **The grind** (`b8`: `c1` into X22, X29, `grind(t, 7)`; `b9`: `None` to the epilogue). -/
 theorem grind_step (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
     (hgr : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRound.b8Offset)) (hb : Base w m0 st.data) {x : EW}
-    {s : TState} (hopt : OptEWAt st.data.dmem (loc m0 88) (some x))
+    {s : TState} (hopt : OptEWAt st.data.dmem (loc m0 72) (some x))
     (hts : TStateAt st.data.dmem (tA m0) a s)
     (hnone : (grind 7).run s = none → (foldRound w).run s0 = none)
     (cont : ∀ s5 st', (grind 7).run s = some ((), s5) → st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRound.b10Offset) →
       Base w m0 st'.data → TStateAt st'.data.dmem (tA m0) a s5 →
-      st'.data.regs.X21 = x.c0 → st'.data.regs.X22 = x.c1 →
-      (∀ r, calleeSaved r = true → r ≠ .X21 → r ≠ .X22 →
+      st'.data.regs.X22 = x.c0 → st'.data.regs.X29 = x.c1 →
+      (∀ r, calleeSaved r = true → r ≠ .X22 → r ≠ .X29 →
         st'.data.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) (Goal a s0 w m0) st') :
     Eventually (step1 Host.exe) (Goal a s0 w m0) st := by
   have c := ctx h
-  have hle : 208 + grindStack ≤ foldRoundStack := by decide
+  have hle : 192 + grindStack ≤ foldRoundStack := by decide
   refine frame_block h b8_in_code (by simp [b8]) run_b8 rfl rfl hpc hp hb
     fun st1 hm1 hpc1 hf1 hd1 ↦ ?_
   simp only [PcOk] at hpc1
@@ -63,8 +63,8 @@ theorem grind_step (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
     ⟨hf1, (reg_of hm1 (r := .X19) (v := .reg .X19) rfl rfl).trans hb.x19,
       (reg_of hm1 (r := .X20) (v := .reg .X20) rfl rfl).trans hb.x20,
       (reg_of hm1 (r := .X23) (v := .reg .X23) rfl rfl).trans hb.x23, by rw [hd1]; exact hb.ws⟩
-  have h21 : st1.data.regs.X21 = x.c0 := reg_of hm1 (r := .X21) rfl (elem0 rfl hopt)
-  have h22 : st1.data.regs.X22 = x.c1 := reg_of hm1 (r := .X22) rfl (elem1 rfl hopt)
+  have h22 : st1.data.regs.X22 = x.c0 := reg_of hm1 (r := .X22) rfl (elem0 rfl hopt)
+  have h29 : st1.data.regs.X29 = x.c1 := reg_of hm1 (r := .X29) rfl (elem1 rfl hopt)
   have hx0 : st1.data.regs.X0.toBitVec = tA m0 := by
     rw [show st1.data.regs.X0 = st.data.regs.X23 from
       reg_of hm1 (r := .X0) (v := .reg .X23) rfl rfl, hb.x23]
@@ -119,7 +119,7 @@ theorem grind_step (hp : Placed code k) (h : FoldRoundPre a s0 w m0)
   | some p =>
     simp only [hr, Option.isSome_some, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc3
     refine cont p.2 st3 (by rw [hr]) hpc3 hb3 (by rw [hd3]; exact hnext _ _ hr)
-      ((hk3 .X21).trans ((hcs .X21 rfl).trans h21)) ((hk3 .X22).trans ((hcs .X22 rfl).trans h22))
+      ((hk3 .X22).trans ((hcs .X22 rfl).trans h22)) ((hk3 .X29).trans ((hcs .X29 rfl).trans h29))
       fun r hr' h1 h2 ↦ (hk3 r).trans ((hcs r hr').trans (reg_of hm1 (v := .reg r) (by
         cases r <;> first | rfl | contradiction) rfl))
 

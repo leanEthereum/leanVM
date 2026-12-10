@@ -15,7 +15,8 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVm.Layout (Same)
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 
 @[expose] public section
 
@@ -105,7 +106,7 @@ theorem slice_loc {m : MachineData} {o : Nat} {xs : List EW}
   exact NativeRustcVm.ewsOf_of_ewsAt h
 
 section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW}
 
 /-- A range of the frame is readable in the front. -/
 theorem readable_loc (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) {o n : Nat}
@@ -145,6 +146,39 @@ theorem offStack_scr (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0
   unfold OffStack Apart
   rw [hst, g.sa ho]
   omega
+
+/-- The `Scaled` is readable in the front. -/
+theorem readable_d (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) :
+    Readable m (dA m0) NativeRustcVm.Field.scaledBytes := by
+  have hok := areas_ok (pre_areas h) (r := ⟨dA m0, NativeRustcVm.Field.scaledBytes⟩) (by simp)
+  exact ⟨fun i hi ↦ hb.kept _ (hok.1 i hi), hok.2⟩
+
+/-- The `Scaled` is apart from a callee's stack. -/
+theorem offStack_d (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) {N' : Nat}
+    (hN : N' ≤ 1616) : OffStack m (dA m0) NativeRustcVm.Field.scaledBytes N' := by
+  have g := geo_of h
+  have := g.hN; have := Geo.sp_lt m0; have := g.hd; have := g.hds
+  have hst := g.stk hb.sp hN
+  unfold OffStack Apart
+  rw [hst, show NativeRustcVm.Field.scaledBytes = 22528 from by decide]
+  omega
+
+/-- The `Scaled` misses the `TState` and its area. -/
+theorem d_miss (h : VerifyLayerPre a s c m0) {q : BitVec 64} (hq : InRange (dA m0) 22528 q) :
+    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q := by
+  have g := geo_of h
+  have hA := pre_areas h
+  have hap := hA.2.2 ⟨dA m0, NativeRustcVm.Field.scaledBytes⟩ (by simp) a (by simp)
+  have hok := (hA.1 a (by simp)).2
+  unfold Apart at hap
+  unfold NativeRustcVm.NoWrap at hok
+  simp only [show NativeRustcVm.Field.scaledBytes = 22528 from by decide] at hap
+  have := g.hd; have := g.ht; have := g.htd
+  rw [Sym.inRange_iff (by omega)] at hq
+  refine ⟨fun h' ↦ ?_, fun h' ↦ ?_⟩
+  · have h'' : InRange (tA m0) 688 q := h'
+    rw [Sym.inRange_iff (by omega)] at h''; omega
+  · rw [Sym.inRange_iff hok] at h'; omega
 
 /-- A range of the claim is readable in the front. -/
 theorem readable_cl (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) {o n : Nat}

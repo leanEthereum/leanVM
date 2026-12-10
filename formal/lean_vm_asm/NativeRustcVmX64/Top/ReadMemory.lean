@@ -21,18 +21,18 @@ noncomputable def restrictedState [Labels] (m : MachineData) (a : NativeVm.Entry
   { m with dmem := NativeRustc.restrictMemory m.dmem (readRegions m a L n) }
 
 theorem restricted_pre [Labels]
-    {bytes : List UInt8} {bytecode : List UInt64} {pub : Vector UInt64 4} {a : NativeVm.Entry.Areas}
+    {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4} {a : NativeVm.Entry.Areas}
     {m : MachineData}
-    (hin : NativeVm.Entry.EntryPre m.dmem (ctxOf m) a bytes bytecode pub)
+    (hin : NativeVm.Entry.EntryPre m.dmem (ctxOf m) a bytes words pub)
     (hstack : StackOk m leanvmVerifyStack) (hrod : RodataAt m leanvmVerifyStack)
     (hgot : GotAt m leanvmVerifyStack
-      ((entryRegions (ctxOf m) a bytes.length bytecode.length).map (fun r ↦ (r.addr, r.size)) ++
+      ((entryRegions (ctxOf m) a bytes.length words.length).map (fun r ↦ (r.addr, r.size)) ++
         rodataAreas) ["memcpy", "memset"]) :
-    let confined := restrictedState m a bytes.length bytecode.length
-    NativeVm.Entry.EntryPre confined.dmem (ctxOf confined) a bytes bytecode pub ∧
+    let confined := restrictedState m a bytes.length words.length
+    NativeVm.Entry.EntryPre confined.dmem (ctxOf confined) a bytes words pub ∧
       StackOk confined leanvmVerifyStack ∧ RodataAt confined leanvmVerifyStack ∧
       GotAt confined leanvmVerifyStack
-        ((entryRegions (ctxOf confined) a bytes.length bytecode.length).map (fun r ↦ (r.addr, r.size)) ++
+        ((entryRegions (ctxOf confined) a bytes.length words.length).map (fun r ↦ (r.addr, r.size)) ++
           rodataAreas) ["memcpy", "memset"] := by
   dsimp only
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -40,7 +40,7 @@ theorem restricted_pre [Labels]
   · exact ⟨hstack.1, hstack.2.1,
       NativeRustcVm.Mapped.restrict hstack.2.2 (by simp [readRegions, stackBelow, restrictedState, rspOf])⟩
   · intro t
-    refine ⟨NativeRustcVm.BytesAt.restrict (hrod.bytesAt t) ?_, hrod.noWrap t, hrod.apart t⟩
+    refine ⟨NativeRustcVm.BytesAt.restrict (hrod t).1 ?_, (hrod t).2.1, (hrod t).2.2⟩
     apply List.mem_append_right
     apply List.mem_cons_of_mem
     apply List.mem_append_left
@@ -49,7 +49,7 @@ theorem restricted_pre [Labels]
     intro l hl
     obtain ⟨hb, hn, hs, ha⟩ := hgot.1 l hl
     refine ⟨NativeRustcVm.BytesAt.restrict hb ?_, hn, hs, ha⟩
-    have h : (gotAddr l, 8) ∈ readRegions m a bytes.length bytecode.length := by
+    have h : (gotAddr l, 8) ∈ readRegions m a bytes.length words.length := by
       apply List.mem_append_right
       apply List.mem_cons_of_mem
       apply List.mem_append_right

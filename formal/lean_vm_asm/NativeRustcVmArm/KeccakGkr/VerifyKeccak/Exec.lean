@@ -7,9 +7,10 @@ public meta import NativeRustcVmArm.Code.Vm.VerifyKeccak
 /-!
 # `verify_keccak`'s blocks, run by the symbolic executor
 
-Region 0 the 3360-byte frame: below SP at the entry (`entryS`, `b0`), from SP between the calls
-(`midS`). `rowS` (`b44`): region 1 the slot rows' first element less 1024 bytes, X28 its base.
-`outS` (`b66`): region 1 the `KeccakOutW`, its address the frame's word at 72.
+Region 0 the 3376-byte frame: below SP at the entry (`entryS`, `b0`), from SP between the calls
+(`midS`). `rowS` (`b44`): region 1 the slot rows' first element less 1024 bytes, X29 its base.
+`b59` first loads the output address from the stack argument, and `outS` (`b66`) maps X20 to
+that output for the final buffer reset.
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.VerifyKeccak
@@ -19,13 +20,15 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyKeccak
 @[expose] public section
 
 /-- At the entry: the frame below SP. -/
-def entryS : SState := init [(3360, true)] (.ptr 0 3360)
+def entryS : SState := init [(3376, true)] (.ptr 0 3376)
 /-- Between the calls: the frame from SP. -/
-def midS : SState := init [(3360, true)] (.ptr 0 0)
-/-- At the check of the committed outputs' opening: X28 region 1's base. -/
-def rowS : SState := init [(3360, true), (1040, false)] (.ptr 0 0) [(.X28, .ptr 1 0)]
-/-- At the output point's reset: the `KeccakOutW` region 1, its address at frame offset 72. -/
-def outS : SState := init [(3360, true), (1608, false)] (.ptr 0 0) [] [] [] [(.load 0 72 8, 1, 0)]
+def midS : SState := init [(3376, true)] (.ptr 0 0)
+/-- At the check of the committed outputs' opening: X29 is region 1's base. -/
+def rowS : SState := init [(3376, true), (1040, false)] (.ptr 0 0) [(.X29, .ptr 1 0)]
+/-- The frame and the eight-byte incoming stack argument. -/
+def argS : SState := init [(3384, true)] (.ptr 0 0)
+/-- At the output point's reset: X20 points to the `KeccakOutW`. -/
+def outS : SState := init [(3376, true), (1608, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
 end
 
@@ -90,7 +93,8 @@ sym_block run_b55 := exec b55 midS
 sym_block run_b56 := exec b56 midS
 sym_block run_b57 := exec b57 midS
 sym_block run_b58 := exec b58 midS
-sym_block run_b59 := exec b59 midS
+sym_block run_b59a := exec (b59.take 1) argS
+sym_block run_b59b := exec (b59.drop 1) midS
 sym_block run_b60 := exec b60 midS
 sym_block run_b61 := exec b61 midS
 sym_block run_b62 := exec b62 midS

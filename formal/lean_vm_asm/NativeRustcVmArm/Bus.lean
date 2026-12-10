@@ -1,6 +1,5 @@
 module
 
-public import NativeRustcVmArm.Bus.ComputedBytecodeValue
 public import NativeRustcVmArm.Bus.Fingerprints
 public import NativeRustcVmArm.Bus.FpClosure
 public import NativeRustcVmArm.Bus.BlockForm
@@ -17,10 +16,6 @@ Each `<fn>_spec` proves `Spec (label <fn>Label) <Fn>Pre <Fn>Post` (`NativeRustcV
 from its callees' contracts; the guards check they use Lean's three axioms only (`gkr.rs`'s:
 `NativeRustcVmArm/Bus/Gkr.lean`).
 -/
-
-/-- info: 'NativeRustcVmArm.Bus.ComputedBytecodeValue.computedBytecodeValue_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Bus.ComputedBytecodeValue.computedBytecodeValue_spec
 
 /-- info: 'NativeRustcVmArm.Bus.Fingerprints.fingerprints_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

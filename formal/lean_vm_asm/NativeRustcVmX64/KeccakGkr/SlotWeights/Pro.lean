@@ -8,8 +8,8 @@ public import NativeRustcVmX64.Code.Vm.EqKernel.Names
 /-!
 # `slot_weights`: the prologue (x86-64)
 
-`b0` pushes RBP to RBX, reserves 104 bytes, saves `first`, `count` and the weights' address in
-the frame, zeroes the segment kernel's four elements at `48` and calls `eq_kernel` on the point's
+`b0` pushes RBP to RBX, reserves 88 bytes, saves `first` and `count` in the frame and the weights'
+address in R15, zeroes the segment kernel's four elements at `32` and calls `eq_kernel` on the point's
 last `|point| - (logSteps - 4)` coordinates (`ptrS`, `lenS`: rustc's saturating `logSteps - 4`)
 into them; `b1` saves its result at `8` and checks it succeeded, `b2` starts the rows' zeroing loop
 (`prologue`, to `ZeroInv` at row `0`).
@@ -33,6 +33,7 @@ structure ZeroInv (m0 : MachineData) (c : KeccakClaimW) (r : Nat) (st : MachineD
   rax : reg st .rax = off (rowsA m0) (1024 * r + 56)
   rcx : reg st .rcx = BitVec.ofNat 64 (1024 * r)
   rows : ElemsAt st.dmem (rowsA m0) (fun _ ↦ 0) (64 * r)
+  r15 : reg st .r15 = wA m0
 
 end
 
@@ -40,17 +41,15 @@ public section
 
 variable {c : KeccakClaimW} {m0 : MachineData}
 
-theorem stack_eq : slotWeightsStack = 416 := by decide
-
 theorem extract_eq_drop (p : Array EW) (n : Nat) :
     p.extract n p.size = (p.toList.drop n).toArray := by
   apply Array.toList_inj.mp
   simp [Array.toList_extract, List.extract]
 
-/-- The frame's first `160` bytes are the top of the stack. -/
-theorem frame_out (h : PreOk m0 c) {q : BitVec 64} (hq : NativeRustcVm.InRange (fbA m0) 160 q) :
+/-- The frame's first `144` bytes are the top of the stack. -/
+theorem frame_out (h : PreOk m0 c) {q : BitVec 64} (hq : NativeRustcVm.InRange (fbA m0) 144 q) :
     Out m0 q :=
-  Or.inr (inRange_frame_stack h.st.2.1 h.st.1 (by rw [stack_eq]; decide) hq)
+  Or.inr (Or.inr (inRange_frame_stack h.st.2.1 h.st.1 (by rw [stack_eq]; decide) hq))
 
 /-- Bytes at an offset of an area kept where memory changed only off them. -/
 theorem keep_off {d d' : DataMem} {b : BitVec 64} {o : Nat} {bs : List UInt8}
@@ -74,9 +73,9 @@ theorem prologue (hp : Placed code k) (hpre : SlotWeightsPre c m0)
   set L := (reg m0 .rdi).toNat - 4 with hL
   set n := c.point.size with hn
   have hR8 := h.args.2
-  have hN : 416 ≤ (rspOf m0).toNat := by have := h.st.1; rw [stack_eq] at this; exact this
-  have hfb : (fbA m0).toNat = (rspOf m0).toNat - 160 := fbA_toNat h
-  have hsb : (stackBelow m0 slotWeightsStack).toNat = (rspOf m0).toNat - 416 := by
+  have hN : 400 ≤ (rspOf m0).toNat := by have := h.st.1; rw [stack_eq] at this; exact this
+  have hfb : (fbA m0).toNat = (rspOf m0).toNat - 144 := fbA_toNat h
+  have hsb : (stackBelow m0 slotWeightsStack).toNat = (rspOf m0).toNat - 400 := by
     rw [stackBelow_toNat (by rw [stack_eq]; exact hN), stack_eq]
   have hptS : (stackBelow m0 slotWeightsStack).toNat + (slotWeightsStack + 8) ≤ (ptA m0).toNat ∨
       (ptA m0).toNat + 16 * n ≤ (stackBelow m0 slotWeightsStack).toNat := h.ptS
@@ -85,37 +84,37 @@ theorem prologue (hp : Placed code k) (hpre : SlotWeightsPre c m0)
   -- `b0`: the prologue, `call eq_kernel`.
   have hwf0 := wf_body h (d := m0) (fun _ h ↦ h) (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b0Offset + b0.length)).toBitVec)
-  have hm0 : Match (frameEnv m0 m0 160 [(argA m0, 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 144 [(argA m0, 16)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b0Offset + b0.length)).toBitVec) entryS m0 :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial ⟨arg_alias, trivial⟩
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial arg_alias
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf0 (fun _ _ ↦ rfl) hm0
     fun st1 hm1 hpc1 => ?_
-  obtain ⟨hpro, hws1, hw16, hw24, hw40, hx7, hx6, hx2, hx1⟩ := ok_b0
-  have hf1 : Frame m0 160 slots 0 st1.data :=
+  obtain ⟨hpro, hws1, hw16, hw24, hr15₁, hx7, hx6, hx2, hx1⟩ := ok_b0
+  have hf1 : Frame m0 144 slots 0 st1.data :=
     Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
-  have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fbA m0) 160) :=
+  have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fbA m0) 144) :=
     sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hws1
   have hsp1 : rspOf st1.data = fbA m0 := by rw [hf1.sp, off_zero]
   have l16 := wordAt_write hm1 (r := 0) (o := 16) (v := .reg .r8) rfl (by decide) hw16
   have l24 := wordAt_write hm1 (r := 0) (o := 24) (v := .reg .r9) rfl (by decide) hw24
-  have l40 := wordAt_write hm1 (r := 0) (o := 40) (v := .reg .rcx) rfl (by decide) hw40
+  have hR15₁ : reg st1.data .r15 = wA m0 := hm1.regs .r15 _ hr15₁
   have hcL : L ≤ (reg m0 .rdx).toNat := by omega
   have hX7 : reg st1.data .rdi = off (ptA m0) (16 * L) :=
     (hm1.regs .rdi _ hx7).trans (ptrS_eval _ hcL)
   have hX6 : (reg st1.data .rsi).toNat = n - L := by
     rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ hx6, lenS_eval _ hcL]
     exact congrArg (· - L) hsz.symm
-  have hX2 : reg st1.data .rdx = off (fbA m0) 48 := (hm1.regs .rdx _ hx2).trans (eval_ptr0 48)
+  have hX2 : reg st1.data .rdx = off (fbA m0) 32 := (hm1.regs .rdx _ hx2).trans (eval_ptr0 32)
   have hX1 : (reg st1.data .rcx).toNat = 4 := by
     rw [show reg st1.data .rcx = _ from hm1.regs .rcx _ hx1]; rfl
   -- `eq_kernel` into the frame's four elements.
   have hek : eqKernelStack = 256 := by decide
-  have hsp1n : (stackBelow st1.data eqKernelStack).toNat = (rspOf m0).toNat - 416 := by
+  have hsp1n : (stackBelow st1.data eqKernelStack).toNat = (rspOf m0).toNat - 400 := by
     rw [stackBelow_callee hsp1 (by rw [hek]; omega), stackBelow_toNat (by rw [hek]; omega), hek]
   have hptr : (off (ptA m0) (16 * L)).toNat = (ptA m0).toNat + 16 * L := toNat_off (by omega)
-  have hf48 : (off (fbA m0) 48).toNat = (rspOf m0).toNat - 160 + 48 := by
+  have hf48 : (off (fbA m0) 32).toNat = (rspOf m0).toNat - 144 + 32 := by
     rw [toNat_off (by omega), hfb]
-  have hfmap := frame_mapped h.st (F := 160) (by rw [stack_eq]; decide)
+  have hfmap := frame_mapped h.st (F := 144) (by rw [stack_eq]; decide)
   -- the point's segment coordinates, kept by the prologue
   have hdrop : NativeRustcVm.EWsAt st1.data.dmem (off (ptA m0) (16 * L)) (c.point.toList.drop L) :=
     bytesAt_congr (NativeRustcVm.EWsAt.drop hpt L) fun i hi ↦ hs1 _ fun hq ↦ by
@@ -161,21 +160,21 @@ theorem prologue (hp : Placed code k) (hpre : SlotWeightsPre c m0)
   rw [hX2, hX1] at hch
   have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st1.data eqKernelStack) eqKernelStack q →
       NativeRustcVm.InRange (stackBelow m0 slotWeightsStack) slotWeightsStack q ∧
-        ¬ NativeRustcVm.InRange (stackBelow m0 160) (160 + 8) q :=
+        ¬ NativeRustcVm.InRange (stackBelow m0 144) (144 + 8) q :=
     fun q hq ↦ inRange_callee hsp1 h.st.2.1 h.st.1 (by rw [stack_eq, hek]) hq
-  have hfnw := frame_noWrap h.st (F := 160) (by rw [stack_eq]; decide)
-  have hlow : ∀ j, j < 48 → ¬ (NativeRustcVm.InRange (off (fbA m0) 48) (16 * 4) (off (fbA m0) j) ∨
+  have hfnw := frame_noWrap h.st (F := 144) (by rw [stack_eq]; decide)
+  have hlow : ∀ j, j < 32 → ¬ (NativeRustcVm.InRange (off (fbA m0) 32) (16 * 4) (off (fbA m0) j) ∨
       NativeRustcVm.InRange (stackBelow st1.data eqKernelStack) eqKernelStack (off (fbA m0) j)) := by
     rintro j hj (hq | hq)
     · rw [NativeRustcVm.Transcript.inRange_off_iff (by omega) (by omega)] at hq; omega
     · exact (hcal _ hq).2 (inRange_off_self (by omega) (by omega))
-  have hhigh : ∀ j, 112 ≤ j → j < 168 → ¬ (NativeRustcVm.InRange (off (fbA m0) 48) (16 * 4)
+  have hhigh : ∀ j, 96 ≤ j → j < 152 → ¬ (NativeRustcVm.InRange (off (fbA m0) 32) (16 * 4)
       (off (fbA m0) j) ∨
       NativeRustcVm.InRange (stackBelow st1.data eqKernelStack) eqKernelStack (off (fbA m0) j)) := by
     rintro j hj hj' (hq | hq)
     · rw [NativeRustcVm.Transcript.inRange_off_iff (by omega) (by omega)] at hq; omega
     · exact (hcal _ hq).2 (inRange_off_self (by omega) (by omega))
-  have hf2 : Frame m0 160 slots 8 st2.data :=
+  have hf2 : Frame m0 144 slots 8 st2.data :=
     Frame.call_at hf1 hsv2 hrsp2 hch
       (fun p hp i hi ↦ hhigh _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
       (fun j hj ↦ hhigh _ (by omega) (by omega))
@@ -183,9 +182,8 @@ theorem prologue (hp : Placed code k) (hpre : SlotWeightsPre c m0)
     rw [NativeRustcVm.length_wordBytes] at hi; omega)
   have m24 := keep_off l24 hch fun i hi ↦ hlow _ (by
     rw [NativeRustcVm.length_wordBytes] at hi; omega)
-  have m40 := keep_off l40 hch fun i hi ↦ hlow _ (by
-    rw [NativeRustcVm.length_wordBytes] at hi; omega)
-  have hseg : ∀ i < 2, NativeRustcVm.EWAt st2.data.dmem (off (fbA m0) (48 + 16 * i))
+  have hR15₂ : reg st2.data .r15 = wA m0 := (hsv2.1 .r15 rfl).trans hR15₁
+  have hseg : ∀ i < 2, NativeRustcVm.EWAt st2.data.dmem (off (fbA m0) (32 + 16 * i))
       ((segK (reg m0 .rdi).toNat c).getD i 0) := fun i hi ↦ by
     rw [← off_off]; exact ewsAt_getD hker (by omega)
   have hso2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (Out m0) := by
@@ -193,35 +191,35 @@ theorem prologue (hp : Placed code k) (hpre : SlotWeightsPre c m0)
     rw [hch q fun hc ↦ hq (by
       rcases hc with hc | hc
       · exact frame_out h (off_in (hfnw.mono (by omega)) (by decide) hc)
-      · exact Or.inr (hcal q hc).1)]
+      · exact Or.inr (Or.inr (hcal q hc).1))]
     exact hs1 q fun hc ↦ hq (frame_out h hc)
   -- `b1`: `eq_kernel`'s result saved and checked.
   have hwf2 := wf_body h hf2.kept (d := st2.data) (vars := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf2 nofun
     (hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.SlotWeights.b0_next)) (match_callS hf2) fun st3 hm3 hpc3 => ?_
-  obtain ⟨hmid3, hws3, hw8⟩ := ok_b1
-  have hf3 : Frame m0 160 slots 8 st3.data := Frame.of_block hf2 hwf2 hm3 hmid3 slots_le
+  obtain ⟨hmid3, hws3, hw8, hr15₃⟩ := ok_b1
+  have hf3 : Frame m0 144 slots 8 st3.data := Frame.of_block hf2 hwf2 hm3 hmid3 slots_le
   have hs3 : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem
       (NativeRustcVm.InRange (fbA m0) 16) :=
     sameOutside_low hwf2 hm3 (r := 0) rfl (by decide) fun w hw ↦ ⟨(hws3 w hw).1, (hws3 w hw).2.2⟩
   have l8 := wordAt_write hm3 (r := 0) (o := 8) (v := .reg .rax) rfl (by decide) hw8
-  rw [show UInt64.ofBitVec ((Sym.reg .rax).eval (frameEnv m0 st2.data 160 [(argA m0, 8)]
+  rw [show UInt64.ofBitVec ((Sym.reg .rax).eval (frameEnv m0 st2.data 144 [(argA m0, 16)]
     (fun _ ↦ 0) 0)) = 1 from by show UInt64.ofBitVec (reg st2.data .rax) = 1; rw [hr0]; rfl] at l8
   have hc3 : ((SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not).eval
-      (frameEnv m0 st2.data 160 [(argA m0, 8)] (fun _ ↦ 0) 0) = false := by
+      (frameEnv m0 st2.data 144 [(argA m0, 16)] (fun _ ↦ 0) 0) = false := by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64]
-    rw [show (frameEnv m0 st2.data 160 [(argA m0, 8)] (fun _ ↦ 0) 0).regs .rax = 1#64 from hr0]
+    rw [show (frameEnv m0 st2.data 144 [(argA m0, 16)] (fun _ ↦ 0) 0).regs .rax = 1#64 from hr0]
     rfl
   simp only [PcOk, hc3, Bool.false_eq_true, ite_false] at hpc3
-  have hfb16 : ∀ q, NativeRustcVm.InRange (fbA m0) 16 q → NativeRustcVm.InRange (fbA m0) 160 q :=
+  have hfb16 : ∀ q, NativeRustcVm.InRange (fbA m0) 16 q → NativeRustcVm.InRange (fbA m0) 144 q :=
     fun q hq ↦ inRange_mono hq (by decide)
   have hso3 : NativeRustcVm.SameOutside m0.dmem st3.data.dmem (Out m0) := fun q hq ↦ by
     rw [hs3 q fun hc ↦ hq (frame_out h (hfb16 q hc))]
     exact hso2 q hq
-  have hnot16 : ∀ j, 16 ≤ j → j < 168 → ¬ NativeRustcVm.InRange (fbA m0) 16 (off (fbA m0) j) := by
+  have hnot16 : ∀ j, 16 ≤ j → j < 152 → ¬ NativeRustcVm.InRange (fbA m0) 16 (off (fbA m0) j) := by
     intro j hj hj' hq
-    have hfb' : (stackBelow m0 160).toNat = (rspOf m0).toNat - 160 := hfb
-    have e : (off (stackBelow m0 160) j).toNat = (stackBelow m0 160).toNat + j :=
+    have hfb' : (stackBelow m0 144).toNat = (rspOf m0).toNat - 144 := hfb
+    have e : (off (stackBelow m0 144) j).toNat = (stackBelow m0 144).toNat + j :=
       toNat_off (by have := h.st.2.1; omega)
     rw [inRange_iff' (hfnw.mono (by omega)), e] at hq
     omega
@@ -230,20 +228,19 @@ theorem prologue (hp : Placed code k) (hpre : SlotWeightsPre c m0)
         rw [NativeRustcVm.length_wordBytes] at hi; omega),
       keep_off m24 hs3 fun i hi ↦ hnot16 _ (by omega) (by
         rw [NativeRustcVm.length_wordBytes] at hi; omega),
-      keep_off m40 hs3 fun i hi ↦ hnot16 _ (by omega) (by
-        rw [NativeRustcVm.length_wordBytes] at hi; omega),
       fun i hi ↦ keep_off (hseg i hi) hs3 fun t ht ↦ hnot16 _ (by omega) (by
         rw [NativeRustcVm.length_ewBytes] at ht; omega)⟩
   -- `b2`: the zeroing loop's start.
   have hwf3 := wf_body h hf3.kept (d := st3.data) (vars := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf3 nofun
     (hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.SlotWeights.b1_next)) (match_callS hf3) fun st4 hm4 hpc4 => ?_
-  obtain ⟨hmid4, hmem4, hx0₄, hx1₄⟩ := ok_b2
-  have hf4 : Frame m0 160 slots 8 st4.data := Frame.of_block hf3 hwf3 hm4 hmid4 slots_le
+  obtain ⟨hmid4, hmem4, hx0₄, hx1₄, hr15₄⟩ := ok_b2
+  have hf4 : Frame m0 144 slots 8 st4.data := Frame.of_block hf3 hwf3 hm4 hmid4 slots_le
   have hd4 : st4.data.dmem = st3.data.dmem := hm4.dmem_eq hwf3 hmem4
   simp only [PcOk] at hpc4
   refine .done _ ⟨hpc4.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.SlotWeights.b2_next), ⟨hf4, hd4 ▸ hso3, hd4 ▸ hloc3⟩, by decide,
-    ?_, ?_, fun i hi ↦ absurd hi (by omega)⟩
+    ?_, ?_, fun i hi ↦ absurd hi (by omega),
+    (hm4.regs .r15 _ hr15₄).trans ((hm3.regs .r15 _ hr15₃).trans hR15₂)⟩
   · rw [show reg st4.data .rax = _ from hm4.regs .rax _ hx0₄]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [load_rows h hso3, BitVec.add_comm]

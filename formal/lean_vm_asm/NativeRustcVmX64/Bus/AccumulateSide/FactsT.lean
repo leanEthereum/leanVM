@@ -4,7 +4,7 @@ public import NativeRustcVmX64.Bus.AccumulateSide.FactsZ
 public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmX64.Code.Vm.BlockForm.Names
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmX64.Code.Vm.Evaluate.Names
 public import NativeRustcVmX64.Code.Vm.FormBufAddScaled.Names
 public import NativeRustcVmX64.Code.Vm.Names
@@ -116,7 +116,7 @@ public theorem low_T : lowW' (after b17 pS) ∧ lowW' (after b18a bS) ∧ lowW' 
   decide +kernel
 
 public theorem exit_b17 : exec b17 pS = some (after b17 pS,
-    .call NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) :=
+    .call NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) :=
   run_b17.trans (by rw [after_eq run_b17])
 public theorem ok_b17 : MidOk F 0 slots (after b17 pS) = true ∧
     (after b17 pS).mem.all (fun w ↦ w.r == 0) = true ∧
@@ -181,13 +181,13 @@ public theorem exit_b23a : exec b23a hS = some (after b23a hS, .fall) :=
   run_b23a.trans (by rw [after_eq run_b23a])
 public theorem ok_b23a : MidOk F 8 slots (after b23a hS) = true ∧
     (after b23a hS).mem.all (fun w ↦ w.r == 0) = true ∧
-    trackOk [12040, 120] (after b23a hS) (D21c ++ E21) D23 = true ∧
+    trackOk [12040, 128] (after b23a hS) (D21c ++ E21) D23 = true ∧
     (after b23a hS).reg .r14 = some (.bin .xor .W64 (.reg .r14) (.reg .rbx)) ∧
     (after b23a hS).reg .r15 = some (.bin .xor .W64 (.reg .r15) (.load 0 16 8)) ∧
     (after b23a hS).reg .r12 = some r12P ∧
-    content [12040, 120] (after b23a hS) (Lw 24) = some lenP ∧
-    (after b23a hS).reg .rsi = some (.loadx 1 24 (.bin .mul .W64 (.load 0 48 8) (.lit 8)) 8) ∧
-    (after b23a hS).reg .rdx = some (.loadx 1 72 (.bin .mul .W64 (.load 0 48 8) (.lit 8)) 8) := by
+    content [12040, 128] (after b23a hS) (Lw 24) = some lenP ∧
+    (after b23a hS).reg .rsi = some (.loadx 1 32 (.bin .mul .W64 (.load 0 48 8) (.lit 8)) 8) ∧
+    (after b23a hS).reg .rdx = some (.loadx 1 80 (.bin .mul .W64 (.load 0 48 8) (.lit 8)) 8) := by
   rw [after_eq run_b23a]; decide +kernel
 
 public theorem exit_b23b : exec b23b aS = some (after b23b aS,

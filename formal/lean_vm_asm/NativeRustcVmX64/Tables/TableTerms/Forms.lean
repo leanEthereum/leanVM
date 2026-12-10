@@ -33,7 +33,7 @@ theorem inR00 {q : BitVec 64} (hq : NativeRustcVm.InRange 0 0 q) : False := by
   unfold NativeRustcVm.InRange at hq; omega
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **A call changing only its stack.** -/
@@ -68,7 +68,7 @@ theorem forms_row (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < f
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **`evaluate` of table `i`'s form `j`** on the evaluations `xs`. -/

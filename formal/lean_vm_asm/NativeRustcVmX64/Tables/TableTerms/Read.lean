@@ -27,7 +27,7 @@ def lw (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
 
 /-- **After table `i`'s evaluations** (`b4`): the body, the frame's words, the registers, the
 iteration's outputs, the model's fold so far and the evaluations read. -/
-structure Rd [Labels] (a : DecArea) (s : TState) (heights : Array Nat)
+structure Rd [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
     (forms : Array (Array FormW)) (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState)
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d
@@ -104,7 +104,7 @@ theorem cws_le {m0 : MachineData} :
   simp only [cws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 theorem T_eq : T = (Labels.label tablesL).toBitVec := rfl
@@ -272,7 +272,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl | rfl
     · exact ((Pre.got h).1 l hl).2.2.2 (tA m0, tstateBytes) (by simp)
-    · exact ((Pre.got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+    · exact ((Pre.got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
     · change Apart (gotAddr l) 8 (evi m0 i + BitVec.ofNat 64 496) (16 * (tb i).width)
       have he : (evi m0 i).toNat = (ev m0).toNat + 1968 * i := by
         unfold evi

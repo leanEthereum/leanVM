@@ -16,11 +16,11 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
 open NativeRustcVmArm.Vm.KeccakOpen
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm (Region InAny)
-open NativeRustcVm.Transcript (DecArea tstateBytes TStateAt)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 omit [Host] in
 /-- Row `0` of the folded rows, as the list the postcondition reads. -/
@@ -44,11 +44,12 @@ theorem row0_at {d : DataMem} {sl : Array EW} {rows : Array (Array EW)}
   rw [List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
   exact this
 
-/-- **After the fold**: `b93` and the return with tag `1`. -/
+/-- **After the fold**: `b99` and the return with tag `1`. -/
 theorem some_exit (hp : Placed code k) (h : KeccakOpenPre a s c m0) {s1 : TState}
     {sl : Array EW} {v : EW} (hrun : scRun s m0 = some ((sl, v), s1))
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakOpen.b93Offset))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakOpen.b99Offset))
     (hmid : Mid ⟨a, s1, sl, v⟩ m0 st.data)
+    (hv0 : st.data.regs.getXReg .X27 = v.c0)
     (hrw : ElemsAt st.data.dmem (rwA m0) (Fr sl (keccakSlotWeights m0.regs.X2.toNat c
       m0.regs.X6.toNat m0.regs.X7.toNat) 6) 4096) :
     Eventually (step1 Host.exe) (Goal a s c m0) st := by
@@ -58,36 +59,36 @@ theorem some_exit (hp : Placed code k) (h : KeccakOpenPre a s c m0) {s1 : TState
   have hA := pre_areas h
   have hN := hn.hN
   have hlt : spN m0 < 2 ^ 64 := m0.regs.SP.toBitVec.isLt
-  have h2224 : 2224 ≤ keccakOpenStack := by rw [stack_eq]; decide
-  obtain ⟨hmap, hnw, -⟩ := frame_ok hS h2224
+  have h2208 : 2208 ≤ keccakOpenStack := by rw [stack_eq]; decide
+  obtain ⟨hmap, hnw, -⟩ := frame_ok hS h2208
   have hb := hmid.body
   have hro := Areas.ok hA (.inl (mem_out (m0 := m0)))
   have := hn.oW; have := hn.oS; have := hn.o_s; have := hn.sW; have := hn.o_r; have := hn.rW
   have hfbN := fb_toNat (m0 := m0) (by omega)
-  have hwf : (Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]).WF := by
+  have hwf : (Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]).WF := by
     refine Env.wf_of ⟨⟨Mapped.kept' hmap hb.kept, hnw⟩, ⟨Mapped.kept' hro.1 hb.kept, hro.2⟩,
       trivial⟩ (List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_singleton _ _⟩)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     subst he
-    show Apart (fbA m0) 2224 (oA m0) 24
+    show Apart (fbA m0) 2208 (oA m0) 24
     unfold Apart
     rw [hfbN]
     omega
-  have hm : Match (Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]) outS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS h2224 rfl, rfl, nofun, trivial⟩
+  have hm : Match (Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]) outS st.data :=
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS h2208 rfl, rfl, nofun, trivial⟩
       (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial
       ⟨by
-        show (Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]).load 0 32 8 =
+        show (Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]).load 0 24 8 =
           oA m0 + BitVec.ofInt 64 0
-        rw [Sumcheck.load_word (env := Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)])
+        rw [Sumcheck.load_word (env := Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)])
           (r := 0) hmid.out, show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl,
           NativeRustcVm.addr_add_zero], trivial⟩
-  refine exec_at (b93_in_code.trans hp.1 (by simp [b93])) run_b93 hwf hpc hm
+  refine exec_at (b99_in_code.trans hp.1 (by simp [b99])) run_b99 hwf hpc hm
     fun s2 hm2 hpc2 ↦ ?_
   simp only [PcOk] at hpc2
-  rw [label_at hp b95_in_code rfl] at hpc2
+  rw [label_at hp b101_in_code rfl] at hpc2
   have hb2 : Body m0 s2.data :=
-    hb.write hS h2224 slots_le' (wsOff h) hm hm2 hwf rfl all_slots (by decide) fun p hw ↦
+    hb.write hS h2208 slots_le' (wsOff h) hm hm2 hwf rfl all_slots (by decide) fun p hw ↦
       ⟨_, mem_out, Sumcheck.Written.inRange (r := 1) (b := oA m0) (sz := 24) rfl hro.2
         (by decide +kernel) hw⟩
   have hso2 : SameOutside st.data.dmem s2.data.dmem (InRange (oA m0) 24) :=
@@ -95,17 +96,16 @@ theorem some_exit (hp : Placed code k) (h : KeccakOpenPre a s c m0) {s1 : TState
       (sz := 24) rfl hro.2 (by decide +kernel) hw)
   have hval : NativeRustcVm.EWAt s2.data.dmem (oA m0 + BitVec.ofNat 64 8) v := by
     have := KeccakGkr.Match.ewAt_write hm2 (r := 1) (o := 8) rfl (by decide)
-      (v0 := .load 0 16 8) (v1 := .load 0 24 8) (by decide +kernel) (by decide +kernel)
-    rw [show (Sym.load 0 16 8).eval (Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]) =
-        v.c0.toBitVec from Sumcheck.load_word
-          (env := Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]) (r := 0) hmid.v0,
-      show (Sym.load 0 24 8).eval (Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]) =
+      (v0 := .reg .X27) (v1 := .load 0 16 8) (by decide +kernel) (by decide +kernel)
+    rw [show (Sym.reg .X27).eval (Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]) =
+        v.c0.toBitVec from congrArg UInt64.toBitVec hv0,
+      show (Sym.load 0 16 8).eval (Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]) =
         v.c1.toBitVec from Sumcheck.load_word
-          (env := Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]) (r := 0) hmid.v1,
+          (env := Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]) (r := 0) hmid.v1,
       UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at this
     exact this
   have h19 : s2.data.regs.X19 = m0.regs.X0 := UInt64.toBitVec_inj.mp ((hm2.regs .X19 _ rfl).trans
-    (Sumcheck.load_word (env := Env.ofMachine st.data [(fbA m0, 2224), (oA m0, 24)]) (r := 0)
+    (Sumcheck.load_word (env := Env.ofMachine st.data [(fbA m0, 2208), (oA m0, 24)]) (r := 0)
       hmid.out))
   have h8 : s2.data.regs.X8 = 1 := UInt64.toBitVec_inj.mp (hm2.regs .X8 _ rfl)
   refine (tail_run hp h hpc2 hb2 h19).mono fun st' ⟨hpc', hsv, hwr, htag, hso3, hk3⟩ ↦ ?_

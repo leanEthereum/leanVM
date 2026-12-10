@@ -30,7 +30,7 @@ theorem stackArg_fb {m0 d : MachineData} (hsp : rspOf d = off (fb m0) 0) (i : Na
   unfold stackArg
   rw [hsp, off_add, Nat.zero_add, NativeRustcVm.wordOf_of_wordAt hw]
 
-variable [Labels] {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **The read-only data** for a callee at offset `o`. -/
@@ -105,7 +105,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {xs : Array EW} {c : EW}
 
 omit [Host] in
@@ -236,7 +236,7 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact got_apart_frame (Pre.got h) hS hl (ob := 88) (len := 24) (by omega) (by decide)
       · exact ((Pre.got h).1 l hl).2.2.2 (tA m0, tstateBytes) (by simp)
-      · exact ((Pre.got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+      · exact ((Pre.got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
       · exact ((Pre.got h).1 l hl).2.2.2 (ev m0, tableEvalsBytes) (by simp)
       · exact got_apart_frame (Pre.got h) hS hl (ob := 8) (len := 32) (by omega) (by decide)
       · exact ((Pre.got h).1 l hl).2.2.2 (cpA m0, 32) (by simp)

@@ -22,7 +22,7 @@ open NativeRustcVm.Sumcheck (readScalars_size)
 public section
 
 /-- **At `b13`** (`k + NativeRustcVmArm.Vm.GkrStep.b13Offset`): the three children read, the claim in X29, X28. -/
-structure AtProds [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtProds [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (c cl : EW) (xs h0 h1 h2 : Array EW) (s3 : TState) (m : MachineData) : Prop where
   fr : Fr m0 1392 gkrStepStack slots keep (outs m0) m
   regs : Regs m0 c xs.size m
@@ -39,7 +39,7 @@ structure AtProds [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : Ma
   ts : TStateAt m.dmem m0.regs.X0.toBitVec a s3
   run : run0 s0 g0 m0 = gkrFinish m0.regs.X1.toNat c cl xs h0 h1 h2 s3
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 theorem xs_le {xs : Array EW} (h : xs.size + m0.regs.X1.toNat ≤ busPointCap) :

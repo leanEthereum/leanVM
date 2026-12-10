@@ -29,9 +29,10 @@ def C6 (folded : Array EW) (tc : Array EW × EW) : VM Unit :=
 def C5 (folded : Array EW) : VM Unit :=
   sumcheckPlain w.claim 3 mu >>= C6 mu lf b w folded
 
-/-- The rows checked. -/
-def C4 (folded : Array EW) (queries : Array UInt64) (words : Array (Array UInt64)) : VM Unit :=
-  require (finalOk index mu rounds folded queries words) >>= fun _ ↦ C5 mu lf b w folded
+/-- The leaves read, then checked. -/
+def C4 (folded : Array EW) (queries : Array UInt64) (rows : RowsW) : VM Unit :=
+  liftOpt (queries.mapM rows.leaf) >>= fun words ↦
+    require (finalOk index mu rounds folded queries words) >>= fun _ ↦ C5 mu lf b w folded
 
 /-- The openings. -/
 def C3 (folded : Array EW) (queries : Array UInt64) : VM Unit :=

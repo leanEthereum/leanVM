@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Whir.NextLevel.Rows
 /-!
 # `next_level`: the level glued, the return
 
-From `b24` (`H24`): `glue_level(w, λ, μ, ood, v, queries, weights, batched)` (`b24`; the last
-three on the stack), `b .LNextLevel_14` (`b25`), the epilogue (`b27`): `glue`, the postcondition.
+From `b25` (`H25`): `glue_level(w, λ, μ, ood, v, queries, weights, batched)` (`b25`; the last
+three on the stack), `b .LNextLevel_14` (`b26`), the epilogue (`b28`): `glue`, the postcondition.
 From the call on the frame's outputs include the `WhirW` (`outsG`).
 -/
 
@@ -28,24 +28,24 @@ end
 public section
 
 theorem fr_g {m0 st : MachineData} (hf : NFr m0 st) :
-    Fr m0 8192 nextLevelStack slots [] (outsG m0) st :=
+    Fr m0 8208 nextLevelStack slots [] (outsG m0) st :=
   ⟨hf.sp, hf.keep, hf.slots,
     NativeRustcVm.SameOutside.mono hf.same fun _ hq ↦ hq.elim .inl fun h' ↦ .inr (.inl h'),
     hf.kept⟩
 
 /-- A stack argument the block stored. -/
-theorem arg_of {m0 m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 8192) {i : Nat}
+theorem arg_of {m0 m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 8208) {i : Nat}
     {u : UInt64} (hw : NativeRustcVm.WordAt m.dmem (loc m0 (8 * i)) u) : whirStackArg m i = u := by
   unfold whirStackArg
   rw [hsp]
   exact NativeRustcVm.wordOf_of_wordAt hw
 
 section
-variable [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData}
 
 theorem pA_not_frame (h : NextLevelPre a s level w rounds m0) {q : BitVec 64}
-    (hq : InRange (pA m0) whirBytes q) : ¬InRange (base m0 8192) 8192 q := fun hf ↦ by
+    (hq : InRange (pA m0) whirBytes q) : ¬InRange (base m0 8208) 8208 q := fun hf ↦ by
   have g := geo h
   have := p_nat h le_rfl hq
   have := frame_nat h hf
@@ -54,20 +54,18 @@ theorem pA_not_frame (h : NextLevelPre a s level w rounds m0) {q : BitVec 64}
   omega
 
 theorem pin (h : NextLevelPre a s level w rounds m0) {q : BitVec 64}
-    (hq : InRange (pA m0) stateBytes q) : InRange (pA m0) whirBytes q := by
-  have g := geo h
-  have := p_nat h (by decide) hq
-  show InRange (pA m0) 63200 q
-  rw [Sym.inRange_iff g.pW]
-  unfold stateBytes at this
-  omega
+    (hq : InRange (pA m0) stateBytes q) : InRange (pA m0) whirBytes q :=
+  NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono (geo h).pW (by decide)) (geo h).pW
+    le_rfl (Nat.add_le_add_left (by decide : stateBytes ≤ whirBytes) _)
 
 /-- The `WhirW`'s bytes apart from a frame range. -/
-theorem apart_pl (h : NextLevelPre a s level w rounds m0) {n o k : Nat} (hn : n ≤ 63200)
-    (hok : o + k ≤ 8192) : Apart (pA m0) n (loc m0 o) k := by
+theorem apart_pl (h : NextLevelPre a s level w rounds m0) {n o k : Nat} (hn : n ≤ whirBytes)
+    (hok : o + k ≤ 8208) : Apart (pA m0) n (loc m0 o) k := by
   have g := geo h
   unfold Apart
   rw [loc_toNat (hN8 h) (by omega)]
+  have hw : whirBytes = 83440 := rfl
+  rw [hw] at hn
   have := g.pS; have := g.hN
   omega
 
@@ -82,12 +80,12 @@ theorem apart_pq (h : NextLevelPre a s level w rounds m0) {n : Nat} :
 
 /-- What `glue_level` writes, as numbers. -/
 theorem glue_nat (h : NextLevelPre a s level w rounds m0) {st : MachineData} (hf : NFr m0 st)
-    (hle : 8192 + glueLevelStack ≤ nextLevelStack) (hx0 : st.regs.X0.toBitVec = pA m0)
+    (hle : 8208 + glueLevelStack ≤ nextLevelStack) (hx0 : st.regs.X0.toBitVec = pA m0)
     {q : BitVec 64}
     (hq : NativeRustcVm.InAny [⟨st.regs.X0.toBitVec, stateBytes⟩] q ∨
       InRange (stackBelow st glueLevelStack) glueLevelStack q) :
     ((pA m0).toNat ≤ q.toNat ∧ q.toNat < (pA m0).toNat + 61152) ∨
-      (m0.regs.SP.toNat - 11424 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 8192) := by
+      (m0.regs.SP.toNat - 11952 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 8208) := by
   rcases hq with ⟨r, hr, hq⟩ | hq
   · rw [List.mem_singleton] at hr
     subst hr
@@ -99,33 +97,33 @@ theorem glue_nat (h : NextLevelPre a s level w rounds m0) {st : MachineData} (hf
 end
 
 section
-variable [Host] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **The level glued**, to the return. -/
 theorem glue (hp : Placed code k) (h : NextLevelPre a s level w rounds m0)
     (hgl : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.GlueLevel.entryLabel) (GlueLevelPre s) (GlueLevelPost s))
     {st : MachineState} {xs ood : Array EW} {v lam bt : EW} {qs : Array UInt64} {s9 : TState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NextLevel.b24Offset)) (hI : H24 a level m0 xs ood v lam qs bt s9 st.data)
+    (hpc : st.pc = Host.addrOf (k + b25Offset)) (hI : H25 a level m0 xs ood v lam qs bt s9 st.data)
     (hrun : runN level w rounds m0 s = some (glueLevel w lam m0.regs.X5.toNat ood v qs
       (powers lam qs.size) bt, s9)) :
     Eventually (step1 Host.exe) (Goal a s level w rounds m0) st := by
   have c := ctx h
   have g := geo h
   have hf := hI.fr
-  have hmu30 : m0.regs.X5.toNat ≤ 30 := h.2.2.2.2.2.2.2.2.2.2.1
-  have hgl2 : w.glued.size + 2 ≤ gluedCap := h.2.2.2.2.2.2.2.2.2.2.2.1
+  have hmu30 : m0.regs.X5.toNat ≤ 30 := h.2.2.2.2.2.2.2.2.2.2.2.1
+  have hgl2 : w.glued.size + 2 ≤ gluedCap := h.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hqn : qs.size ≤ 230 := hI.qsz
   have eq : qs.size.toUInt64.toNat = qs.size := toNat_toUInt64 (by omega)
   have hW19 := within19 (m0 := m0) (xs := xs) (ood := ood) (v := v) (lam := lam) (n := qs.size)
-    (by rw [hI.size]; exact h.2.2.2.2.2.1) (by rw [hI.osize]; exact hmu30)
-  have f64 : NativeRustcVm.WordAt st.data.dmem (loc m0 64) lam.c1 :=
-    hI.facts.get (List.mem_cons_of_mem _ List.mem_cons_self)
-  have f72 : NativeRustcVm.WordAt st.data.dmem (loc m0 72) lam.c0 :=
-    hI.facts.get (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ List.mem_cons_self)
-  have f80 : NativeRustcVm.WordAt st.data.dmem (loc m0 80) v.c0 :=
+    (by rw [hI.size]; exact h.2.2.2.2.2.2.1) (by rw [hI.osize]; exact hmu30)
+  have f64 : NativeRustcVm.WordAt st.data.dmem (loc m0 64) v.c0 :=
     hI.facts.get (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <|
       List.mem_cons_of_mem _ List.mem_cons_self)
+  have f72 : NativeRustcVm.WordAt st.data.dmem (loc m0 72) lam.c1 :=
+    hI.facts.get (List.mem_cons_of_mem _ List.mem_cons_self)
+  have f80 : NativeRustcVm.WordAt st.data.dmem (loc m0 80) lam.c0 :=
+    hI.facts.get (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ List.mem_cons_self)
   have f88 : NativeRustcVm.WordAt st.data.dmem (loc m0 88) m0.regs.X5 :=
     hI.facts.get (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <|
       List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ List.mem_cons_self)
@@ -133,9 +131,9 @@ theorem glue (hp : Placed code k) (h : NextLevelPre a s level w rounds m0)
     hI.facts.get (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <|
       List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <|
       List.mem_cons_of_mem _ List.mem_cons_self)
-  have hb0 : NativeRustcVm.WordAt st.data.dmem (loc m0 8080) bt.c0 :=
+  have hb0 : NativeRustcVm.WordAt st.data.dmem (loc m0 8096) bt.c0 :=
     (NativeRustcVm.ewAt_iff.mp hI.bt).1
-  have hb1 : NativeRustcVm.WordAt st.data.dmem (loc m0 8088) bt.c1 := by
+  have hb1 : NativeRustcVm.WordAt st.data.dmem (loc m0 8104) bt.c1 := by
     have := (NativeRustcVm.ewAt_iff.mp hI.bt).2
     rwa [loc_add] at this
   have l192 : (envF m0 st.data).load 0 192 8 = m0.regs.X5.toBitVec :=
@@ -144,47 +142,47 @@ theorem glue (hp : Placed code k) (h : NextLevelPre a s level w rounds m0)
     show ((envF m0 st.data).load 0 192 8).toNat < 31
     rw [l192, UInt64.toNat_toBitVec]
     omega
-  -- `b24`: the arguments, `glue_level`.
-  refine blk hp h b24_in_code (by simp [b24]) run_b24 (wfF h hf) (mF h hf) (by decide) rfl hf hpc
+  -- The arguments to `glue_level`.
+  refine blk hp h b25_in_code (by simp [b25]) run_b25 (wfF h hf) (mF h hf) (by decide) rfl hf hpc
     fun st1 hm1 hpc1 hf1 hs1 ↦ ?_
   simp only [PcOk] at hpc1
-  rw [show k + NativeRustcVmArm.Vm.NextLevel.b24Offset + b24.length = k + NativeRustcVmArm.Vm.NextLevel.b25Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.NextLevel.b24_next]] at hpc1
+  rw [show k + b25Offset + b25.length = k + b26Offset from by rw [Nat.add_assoc, b25_next]] at hpc1
   have x0 : st1.data.regs.X0 = m0.regs.X6 :=
     (reg_of hm1 (r := .X0) (v := .reg .X19) rfl rfl).trans hI.x19
   have x0' : st1.data.regs.X0.toBitVec = pA m0 := congrArg UInt64.toBitVec x0
   have x1 : st1.data.regs.X1 = lam.c0 :=
-    reg_of hm1 (r := .X1) (v := .load 0 72 8) rfl (load_ofMachine (r := 0) (o := 72) rfl f72)
+    reg_of hm1 (r := .X1) (v := .load 0 80 8) rfl (load_ofMachine (r := 0) (o := 80) rfl f80)
   have x2 : st1.data.regs.X2 = lam.c1 :=
-    reg_of hm1 (r := .X2) (v := .load 0 64 8) rfl (load_ofMachine (r := 0) (o := 64) rfl f64)
+    reg_of hm1 (r := .X2) (v := .load 0 72 8) rfl (load_ofMachine (r := 0) (o := 72) rfl f72)
   have x3 : st1.data.regs.X3 = m0.regs.X5 :=
     reg_of hm1 (r := .X3) (v := .load 0 88 8) rfl (load_ofMachine (r := 0) (o := 88) rfl f88)
   have x4 : st1.data.regs.X4 = UInt64.ofBitVec (loc m0 200) :=
-    reg_of hm1 (r := .X4) rfl (by rw [ite_ult hlt31 (by decide)]; exact hI.x23)
+    reg_of hm1 (r := .X4) rfl (by rw [ite_ult hlt31 (by decide)]; exact hI.x24)
   have x5 : st1.data.regs.X5 = m0.regs.X5 :=
     reg_of hm1 (r := .X5) rfl (by rw [ite_ult hlt31 (by decide)]; exact l192)
   have x6 : st1.data.regs.X6 = v.c0 :=
-    reg_of hm1 (r := .X6) (v := .load 0 80 8) rfl (load_ofMachine (r := 0) (o := 80) rfl f80)
+    reg_of hm1 (r := .X6) (v := .load 0 64 8) rfl (load_ofMachine (r := 0) (o := 64) rfl f64)
   have x7 : st1.data.regs.X7 = v.c1 :=
-    (reg_of hm1 (r := .X7) (v := .reg .X25) rfl rfl).trans hI.x25
+    (reg_of hm1 (r := .X7) (v := .reg .X26) rfl rfl).trans hI.x26
   -- The stack arguments.
   have a0 : whirStackArg st1.data 0 = UInt64.ofBitVec (pA m0 + BitVec.ofNat 64 61360) :=
-    arg_of hf1.sp (word_of hm1 (r := 0) (o := 0) (sz := 8192) rfl (by decide) (s := .reg .X29)
+    arg_of hf1.sp (word_of hm1 (r := 0) (o := 0) (sz := 8208) rfl (by decide) (s := .reg .X29)
       hI.x29 (by decide))
   have a1 : whirStackArg st1.data 1 = qs.size.toUInt64 :=
-    arg_of hf1.sp (word_of hm1 (r := 0) (o := 8) (sz := 8192) rfl (by decide) (s := .reg .X27)
+    arg_of hf1.sp (word_of hm1 (r := 0) (o := 8) (sz := 8208) rfl (by decide) (s := .reg .X27)
       (congrArg UInt64.toBitVec hI.x27) (by decide))
   have a2 : whirStackArg st1.data 2 = UInt64.ofBitVec (loc m0 688) :=
-    arg_of hf1.sp (word_of hm1 (r := 0) (o := 16) (sz := 8192) rfl (by decide) (s := .reg .X22)
+    arg_of hf1.sp (word_of hm1 (r := 0) (o := 16) (sz := 8208) rfl (by decide) (s := .reg .X22)
       hI.x22 (by decide))
   have a3 : whirStackArg st1.data 3 = qs.size.toUInt64 :=
-    arg_of hf1.sp (word_of hm1 (r := 0) (o := 24) (sz := 8192) rfl (by decide) (s := .reg .X21)
-      (congrArg UInt64.toBitVec hI.x21) (by decide))
+    arg_of hf1.sp (word_of hm1 (r := 0) (o := 24) (sz := 8208) rfl (by decide) (s := .reg .X23)
+      (congrArg UInt64.toBitVec hI.x23) (by decide))
   have a4 : whirStackArg st1.data 4 = bt.c0 :=
-    arg_of hf1.sp (word_of hm1 (r := 0) (o := 32) (sz := 8192) rfl (by decide)
-      (s := .load 0 8080 8) (load_ofMachine (r := 0) (o := 8080) rfl hb0) (by decide))
+    arg_of hf1.sp (word_of hm1 (r := 0) (o := 32) (sz := 8208) rfl (by decide)
+      (s := .load 0 8096 8) (load_ofMachine (r := 0) (o := 8096) rfl hb0) (by decide))
   have a5 : whirStackArg st1.data 5 = bt.c1 :=
-    arg_of hf1.sp (word_of hm1 (r := 0) (o := 40) (sz := 8192) rfl (by decide)
-      (s := .load 0 8088 8) (load_ofMachine (r := 0) (o := 8088) rfl hb1) (by decide))
+    arg_of hf1.sp (word_of hm1 (r := 0) (o := 40) (sz := 8208) rfl (by decide)
+      (s := .load 0 8104 8) (load_ofMachine (r := 0) (o := 8104) rfl hb1) (by decide))
   -- What the block kept.
   have hF1 := Facts.block hm1 (wfF h hf) (by decide) (by decide) hW19 hI.facts
   have hp1 : NativeRustcVm.EWsAt st1.data.dmem (loc m0 688) (powers lam qs.size).toList :=
@@ -203,12 +201,12 @@ theorem glue (hp : Placed code k) (h : NextLevelPre a s level w rounds m0)
   have hood : NativeRustcVm.EWsAt st1.data.dmem (loc m0 200) ood.toList :=
     hF1.get (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <|
       List.mem_cons_of_mem _ List.mem_cons_self)
-  have hle : 8192 + glueLevelStack ≤ nextLevelStack := by decide
+  have hle : 8208 + glueLevelStack ≤ nextLevelStack := by decide
   have hqb : 61360 + 8 * qs.size ≤ whirBytes := by unfold whirBytes; omega
   have hpos := whirIn_sub (pIn h) (o := 61360) (k := 8 * qs.size) hqb
   have hst := whirIn_sub (pIn h) (o := 0) (k := stateBytes) (by decide)
   rw [show pA m0 + BitVec.ofNat 64 0 = pA m0 from BitVec.add_zero _] at hst
-  have e0 : loc m0 0 = base m0 8192 := BitVec.add_zero _
+  have e0 : loc m0 0 = base m0 8208 := BitVec.add_zero _
   have hpre : GlueLevelPre w st1.data := by
     simp only [GlueLevelPre, a0, a1, a2, a3, hf1.sp, x0', x3, x4, x5, tob, eq]
     refine ⟨c.stackOk hf1 hle, (whir_keep h hf1).1, hgl2, hmu30, hmu30, hqn, hqn, ?_,
@@ -273,22 +271,22 @@ theorem glue (hp : Placed code k) (h : NextLevelPre a s level w rounds m0)
         from rfl, e] at this
       have := g.pS; have := g.hN
       omega
-  -- `b25`: to `.LNextLevel_14`.
+  -- Jump to the epilogue.
   have hwf2 : (envF m0 m2).WF :=
     Env.wf_of ⟨⟨fun i hi ↦ hf2.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; decide) i hi),
       frNoWrap h⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm2 : Match (envF m0 m2) fS m2 :=
     match_ofMachine ⟨rfl, fun _ ↦ frAligned h, trivial⟩ (by rw [hf2.sp]; simp [Sym.eval]) trivial
       trivial trivial trivial
-  refine exec_at (st := ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.NextLevel.b25Offset)⟩) (inf hp b25_in_code (by simp [b25])) run_b25
+  refine exec_at (st := ⟨m2, Host.addrOf (k + b26Offset)⟩) (inf hp b26_in_code (by simp [b26])) run_b26
     hwf2 rfl hm2 fun st3 hm3 hpc3 ↦ ?_
   simp only [PcOk] at hpc3
   have hd3 : st3.data.dmem = m2.dmem := hm3.dmem_eq hwf2 rfl
-  have hf3 : Fr m0 8192 nextLevelStack slots [] (outsG m0) st3.data :=
+  have hf3 : Fr m0 8208 nextLevelStack slots [] (outsG m0) st3.data :=
     Fr.ofBlock hf2 hm2 hm3 hwf2 rfl rfl rfl (fun _ h ↦ by cases h)
   have y0 : st3.data.regs.X0 = 1 := (reg_of hm3 (r := .X0) (v := .reg .X0) rfl rfl).trans hx0
-  -- `b27`: the epilogue.
-  refine Eventually.mono (epi hp h hf3 (hpc3.trans (hp.label (j := NativeRustcVmArm.Vm.NextLevel.b27Offset) NativeRustcVmArm.Vm.NextLevel.label_14_at)))
+  -- `b28`: the epilogue.
+  refine Eventually.mono (epi hp h hf3 (hpc3.trans (hp.label (j := NativeRustcVmArm.Vm.NextLevel.b28Offset) NativeRustcVmArm.Vm.NextLevel.label_14_at)))
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, ?_, fun x s' he ↦ ?_, fun w' s' he ↦ ?_, fun q hq ↦ ?_, h4⟩
   · show st'.data.regs.X0 = okWord (runN level w rounds m0 s).isSome
     rw [hrun, h2, y0]

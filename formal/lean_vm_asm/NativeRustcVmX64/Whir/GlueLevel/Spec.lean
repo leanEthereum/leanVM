@@ -30,6 +30,7 @@ variable [Host] {k : Nat}
 /-- **`glue_level`'s contract.** -/
 theorem glueLevel_spec (hp : Placed code k)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     (hext30 : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hextU : Spec (Labels.label NativeRustcVmX64.Vm.BufU64x230Extend.entryLabel) (BufU64ExtendPre 230)
       (BufU64ExtendPost 230))
@@ -38,7 +39,7 @@ theorem glueLevel_spec (hp : Placed code k)
     (s : WhirStateW) : Spec (Labels.label NativeRustcVmX64.Vm.GlueLevel.entryLabel) (GlueLevelPre s) (GlueLevelPost s) := by
   intro m0 hpre
   rw [show Labels.label NativeRustcVmX64.Vm.GlueLevel.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.GlueLevel.b0Offset) from hp.label NativeRustcVmX64.Vm.GlueLevel.entry_at]
-  exact Eventually.bind (head_step hp hmul hpre) fun _ h3 ↦
+  exact Eventually.bind (head_step hp hmul hsq hpre) fun _ h3 ↦
     Eventually.bind (first_step hp hext30 hpre h3) fun _ h6 ↦
       Eventually.bind (second_step hp hextU hpre h6) fun _ h9 ↦
         Eventually.bind (third_step hp hext230 hpre h9) fun _ h13 ↦ exit_step hp hpre h13

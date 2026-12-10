@@ -2,11 +2,12 @@ module
 
 public import NativeRustcVmX64.Ring.Weight.Exec
 public import NativeRustcVmX64.Code.Vm.RingWeight.Names
+public import NativeRustcVmX64.Code.Vm.EWSquare.Names
 
 /-!
 # `ring_weight`'s squaring loops, checked by the kernel at each power (x86-64)
 
-With `r'` not empty: `b16` (power `j < 36` squared by `EW::mul`), `b17` (stored), `b18` (the
+With `r'` not empty: `b16` (power `j < 36` squared by `EW::square`), `b17` (stored), `b18` (the
 next coefficient). With `r'` empty: `b22`, `b23`, `b24`.
 -/
 
@@ -18,11 +19,9 @@ open NativeRustcVmX64.Transcript (after)
 set_option Elab.async false
 
 public theorem f_b16 : ∀ j < 36,
-    COk b16 (tS sz0 j) (tSA sz0 j) sz0 qkL sL = true ∧
+    COk NativeRustcVmX64.Vm.EWSquare.entryLabel b16 (tS sz0 j) (tSA sz0 j) sz0 qkL sL = true ∧
     (after b16 (tS sz0 j)).reg .rdi = some (.load 0 (48 + 16 * j) 8) ∧
     (after b16 (tS sz0 j)).reg .rsi = some (.load 0 (56 + 16 * j) 8) ∧
-    (after b16 (tS sz0 j)).reg .rdx = some (.load 0 (48 + 16 * j) 8) ∧
-    (after b16 (tS sz0 j)).reg .rcx = some (.load 0 (56 + 16 * j) 8) ∧
     missR 48 624 (after b16 (tS sz0 j)) = true := by
   decide +kernel
 
@@ -44,11 +43,9 @@ public theorem f_b18 : ∀ j < 37,
   decide +kernel
 
 public theorem f_b22 : ∀ j < 36,
-    COk b22 (tS2 sz0 j) (tSA2 sz0 j) sz0 q2L s2L = true ∧
+    COk NativeRustcVmX64.Vm.EWSquare.entryLabel b22 (tS2 sz0 j) (tSA2 sz0 j) sz0 q2L s2L = true ∧
     (after b22 (tS2 sz0 j)).reg .rdi = some (.load 0 (48 + 16 * j) 8) ∧
     (after b22 (tS2 sz0 j)).reg .rsi = some (.load 0 (56 + 16 * j) 8) ∧
-    (after b22 (tS2 sz0 j)).reg .rdx = some (.load 0 (48 + 16 * j) 8) ∧
-    (after b22 (tS2 sz0 j)).reg .rcx = some (.load 0 (56 + 16 * j) 8) ∧
     missR 48 624 (after b22 (tS2 sz0 j)) = true := by
   decide +kernel
 

@@ -28,7 +28,7 @@ open NativeRustcVm.Transcript NativeVm.Model
 /-- At the loop's head, `i` elements read and stored: the frame, the `TState` (R12), the output's
 end (R14) and cursor (R15), the frame's output slot (R13), BL = `1`, the first `i` elements and the
 state after them, nothing changed but the output, the `TState` and the stack. -/
-structure Inv (m0 : MachineData) (a : DecArea) (s : TState) (i : Nat) (d : MachineData) : Prop where
+structure Inv (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (i : Nat) (d : MachineData) : Prop where
   frame : Frame m0 80 slots 8 d
   r12 : reg d .r12 = reg m0 .rdi
   r14 : reg d .r14 = off (reg m0 .rsi) (16 * (reg m0 .rdx).toNat)
@@ -73,7 +73,7 @@ theorem finish (hp : Placed code k) {m0 d : MachineData} (hst : StackOk m0 readS
 or `0` on a rejection. -/
 theorem step (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    {a : DecArea} {s : TState} {m0 : MachineData} (hpre : ReadScalarsPre a s m0) {i : Nat}
+    {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : ReadScalarsPre a s m0) {i : Nat}
     (hi : i < (reg m0 .rdx).toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadScalars.b2Offset))
     (hI : Inv m0 a s i st.data) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -90,15 +90,15 @@ theorem step (hp : Placed code k)
   have hfnw : NativeRustcVm.NoWrap fb (80 + 8) := frame_noWrap hst (by decide)
   have hfnw80 : NativeRustcVm.NoWrap fb 80 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 760 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 688 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 16 * n ≤ 2 ^ 64 := hon
   have hsnw := noWrap_stackBelow hst
-  have hTF : NativeRustcVm.Apart t 760 fb (80 + 8) := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb (80 + 8) :=
+  have hTF : NativeRustcVm.Apart t 688 fb (80 + 8) := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr a.size fb (80 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o (16 * n) fb (80 + 8) := apart_frame hoS hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb (80 + 8) q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
   have hfS : ∀ q, NativeRustcVm.InRange fb 80 q →
@@ -161,7 +161,7 @@ theorem step (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl | rfl
     · exact (hgot.1 l hl).2.2.2 (t, tstateBytes) (by simp [t])
-    · exact (hgot.1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+    · exact (hgot.1 l hl).2.2.2 (a.addr, a.size) (by simp)
     · exact got_apart_frame hgot hst hl (ob := 16) (len := 24) (by decide) (by decide)
     · exact (hgot.1 l hl).2.2.2 (rcAddr, 192) (by simp)
   refine call_then hpc3 (hrs a s') hpre3 fun st4 hpc4 hrsp4 ⟨hout4, hnext4, hs4, hsv4⟩ => ?_
@@ -389,7 +389,7 @@ theorem step (hp : Placed code k)
 /-- **`TState::read_scalars` meets its contract.** -/
 theorem readScalars_spec (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (a : DecArea) (s : TState) :
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s) := by
   intro m0 hpre
   obtain ⟨hst, hrc, hts, htok, ⟨hom, hon, hoT, hoA, hoS, hoR⟩, -⟩ := id hpre
@@ -401,8 +401,8 @@ theorem readScalars_spec (hp : Placed code k)
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hfnw : NativeRustcVm.NoWrap fb (80 + 8) := frame_noWrap hst (by decide)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 760 fb (80 + 8) := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb (80 + 8) :=
+  have hTF : NativeRustcVm.Apart t 688 fb (80 + 8) := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr a.size fb (80 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   -- `b0`: the prologue, BL = `1`, `n = 0`?
   have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 80) (rest := []) (vars := fun _ ↦ 0)

@@ -57,7 +57,7 @@ theorem levelsAt_copy {d d' : Mem 64} {src dst : BitVec 64} {ls : List LeanVM.Pa
   omega
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -76,7 +76,7 @@ theorem Parts.win_apart {lo n : Nat} (hlo : lo + n ≤ 520) {x : BitVec 64} {l :
     (hx : NativeRustcVm.Apart x l (stackBelow m0 verifyStackedOpeningStack)
       (verifyStackedOpeningStack + 8)) : NativeRustcVm.Apart (win m0 lo) n x l := by
   have hw := h.win_toNat (lo := lo) (by omega)
-  have hs : (stackBelow m0 verifyStackedOpeningStack).toNat = (rspOf m0).toNat - 11936 := h.sb
+  have hs : (stackBelow m0 verifyStackedOpeningStack).toNat = (rspOf m0).toNat - 12464 := h.sb
   have hr := h.rsp
   unfold NativeRustcVm.Apart at hx ⊢
   rw [hs, stack_eq] at hx

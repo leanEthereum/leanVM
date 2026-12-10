@@ -1,8 +1,8 @@
 module
 
 public import NativeVm.Entry.Data
-public import NativeVm.Transcript.Mem
-public import NativeRustcVm.Mem
+public import NativeVm.Transcript.Layout
+public import NativeRustcVm.Mem.Basic
 
 /-!
 # The rustc verifier's caller-supplied memory
@@ -21,7 +21,7 @@ where they hold, the contract narrows to the words it may use (`CheckedEntryPre`
 
 namespace NativeVm.Entry
 
-open NativeRustcVm (wordView BytesAt NoWrap Apart)
+open NativeRustcVm (wordView BytesAt Apart)
 open NativeVm.Transcript (wd Fits Disj)
 
 /-- The caller's areas: the proof bytes', the prepared program's and the working area's
@@ -68,7 +68,9 @@ structure EntryPre (mem : Mem 64) (ctx : UInt64) (a : Areas) (bytes : List UInt8
   proofBytes : BytesAt mem a.proof.toBitVec bytes
   programWords : ∀ i (h : i < words.length), wordView mem (wd a.program i) = some words[i]
   workSome : ∀ k < a.workCount.toNat, (wordView mem (wd a.work k)).isSome
-  fitProof : NoWrap a.proof.toBitVec bytes.length
+  /-- The caller's obligation: the proof's bytes do not end at the top of the address space (a
+  slice's end address is never `0`, the niche of `Option<Rows>`). -/
+  fitProof : a.proof.toNat + bytes.length < 2 ^ 64
   fitProgram : Fits a.program words.length
   fitWork : Fits a.work a.workCount.toNat
   disjCtxProof : 0 < bytes.length → Apart ctx.toBitVec (8 * ctxWords) a.proof.toBitVec bytes.length
@@ -90,7 +92,9 @@ structure CheckedEntryPre (mem : Mem 64) (ctx : UInt64) (a : Areas) (bytes : Lis
   L32 : bytes.length < 2 ^ 32
   n32 : words.length < 2 ^ 32
   areas : AreasOk a bytes.length
-  fitProof : NoWrap a.proof.toBitVec bytes.length
+  /-- The caller's obligation: the proof's bytes do not end at the top of the address space (a
+  slice's end address is never `0`, the niche of `Option<Rows>`). -/
+  fitProof : a.proof.toNat + bytes.length < 2 ^ 64
   fitProgram : Fits a.program words.length
   fitWork : Fits a.work workWords
   disjCtxProof : 0 < bytes.length → Apart ctx.toBitVec (8 * ctxWords) a.proof.toBitVec bytes.length
@@ -99,25 +103,5 @@ structure CheckedEntryPre (mem : Mem 64) (ctx : UInt64) (a : Areas) (bytes : Lis
   disjProofWork : 0 < bytes.length →
     Apart a.proof.toBitVec bytes.length a.work.toBitVec (8 * workWords)
   disjProgramWork : 0 < words.length → Disj a.program words.length a.work workWords
-
-theorem EntryPre.checked {mem : Mem 64} {ctx : UInt64} {a : Areas} {bytes : List UInt8}
-    {words : List UInt64} {pub : Vector UInt64 4} (h : EntryPre mem ctx a bytes words pub)
-    (hc : CountsOk a bytes.length words.length) (ha : AreasOk a bytes.length) :
-    CheckedEntryPre mem ctx a bytes words pub := by
-  obtain ⟨hL, hn, hw⟩ := hc
-  have hwpos : 0 < a.workCount.toNat := by
-    have : 0 < workWords := by rw [workWords_val]; omega
-    omega
-  refine ⟨h.toContextAt, ⟨a.workCount, h.workCount, hw⟩, h.proofBytes, h.programWords,
-    (fun k hk ↦ h.workSome k (by omega)), hL, hn, ha, h.fitProof, h.fitProgram, ?_,
-    h.disjCtxProof, h.disjCtxProgram, ?_, ?_, ?_⟩
-  all_goals
-    try intro hpos
-    have hfw := h.fitWork
-    have hcw := h.disjCtxWork hwpos
-    have hpw := fun hp ↦ h.disjProofWork hp hwpos
-    have hgw := fun hp ↦ h.disjProgramWork hp hwpos
-    unfold Fits Disj Apart at *
-    omega
 
 end NativeVm.Entry

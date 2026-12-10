@@ -143,7 +143,7 @@ theorem fw_nats {m0 : MachineData} {m : MachineData} {L : LayoutW} {x1 x2 : BitV
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- **`bus_layout(672, fw, n, blocks, len, layout)`** from the frame: the side's layout, of the
 framework sizes `fw`. -/

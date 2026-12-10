@@ -33,7 +33,7 @@ theorem buildLayout_spec (hp : Placed code k)
     (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hck : Spec (Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
     (hpl : Spec (Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
-    {bc : Array UInt64} :
+    {bc : Nat} :
     Spec (Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre

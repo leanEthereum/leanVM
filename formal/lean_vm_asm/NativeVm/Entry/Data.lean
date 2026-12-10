@@ -1,7 +1,7 @@
 module
 
-public import NativeVm.Transcript.Layout
-public import NativeVm.Model.Verify
+public import NativeVm.Model.Program.Prepare
+public import NativeVm.Model.Field.ScaledParams
 
 /-!
 # The Rust entry's fixed memory sizes
@@ -34,8 +34,5 @@ def workRegionWords : List Nat :=
 
 /-- `WORK_WORDS` in `rustc/vm/src/lib.rs`: the working area's words. -/
 def workWords : Nat := workRegionWords.sum
-
-/-- `native_vm::WORK_WORDS`, as the Rust computes it (`size_of::<Work>().div_ceil(8)`). -/
-theorem workWords_val : workWords = 100196 := rfl
 
 end NativeVm.Entry

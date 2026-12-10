@@ -22,7 +22,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 @[expose] public section
 
 /-- **At `b16`**: position `i` of the chunk in RAX, the chunk's size in RBX. -/
-structure AtB16 [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
+structure AtB16 [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (i : Nat) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -65,7 +65,7 @@ theorem full_false {len i : Nat} (h : len + i < 230) :
   simp only [BitVec.toNat_zero] at this
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`b14`, `b15` and `query_bits`**: position `i` of the chunk. -/
 theorem inner_call (hp : Placed code k) (h : SampleQueriesPre a s0 m0)

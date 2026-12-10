@@ -68,7 +68,7 @@ theorem readOod_spec (hp : Placed code k)
     (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (a : DecArea) (s : TState) :
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, hlog, hout⟩
   set t := m0.regs.X0.toBitVec with htdef
@@ -88,15 +88,15 @@ theorem readOod_spec (hp : Placed code k)
   obtain ⟨hOm, hOn, hOT, hOA, hOS, hOR⟩ := hout
   rw [show eqClaimBytes = 504 from rfl] at hOm hOn hOT hOA hOS hOR
   have hON : o.toNat + 504 ≤ 2 ^ 64 := hOn
-  have hTF : NativeRustcVm.Apart t 760 fb 64 := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb 64 := apart_frame htok.2.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 688 fb 64 := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr a.size fb 64 := apart_frame htok.2.1 hn (by decide)
   have hOF : NativeRustcVm.Apart o 504 fb 64 := apart_frame hOS hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb 64 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
   have hRO : ∀ q, NativeRustcVm.InRange o 504 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hOT hOn hTn hq h,
       fun h ↦ not_inRange_of_apart hOA hOn hAn hq h⟩
   have hrcOut : ∀ q, Out m0 q → ¬ NativeRustcVm.InRange rcAddr 192 q := by

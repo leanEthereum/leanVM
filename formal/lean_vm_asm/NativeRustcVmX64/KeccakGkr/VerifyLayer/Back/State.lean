@@ -5,10 +5,10 @@ public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Segs
 /-!
 # `verify_layer` on x86-64: the state after the first check
 
-`AfterA`: at `b44` (code index `370`), after `checkA` passed: the body (memory changed in the
+`AfterA`: at `b44`, after `checkA` passed: the body (memory changed in the
 stack and the front's outputs `wFront`), the `TState` after the product's read, the product in
 the frame at `472`, the frame's words the rest reads (`backWords`; the assembly's `x(%rsp)` is the
-frame's `x + 24`).
+frame's `x + 24`), the point's address in RBX.
 
 Tools for the rest: the body's outputs weakened (`Body.mono`), a state at a pc (`at_pc`), a call
 from the frame's `16` writing its stack and `X` (`Body.callX`, `ts_callX`, `frSame_callX`), a
@@ -20,28 +20,29 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The frame's words the rest reads: the `TState`, the point's elements, the scratch, the claim,
-the claim's bit weights, the point's `Buf`, the instance weights' `Buf`. -/
-def backWords (m0 : MachineData) : List (Nat × UInt64) :=
-  [(40, .ofBitVec (tA m0)), (64, .ofBitVec (cA m0 + 288#64)), (80, .ofBitVec (sA m0)),
-    (96, .ofBitVec (cA m0)), (120, .ofBitVec (sA m0 + 25600#64)),
-    (128, .ofBitVec (cA m0 + 280#64)), (224, .ofBitVec (cA m0 + 16#64))]
+/-- The frame's words the rest reads: the `TState`, the scratch, the point's count, the `Scaled`,
+the claim, the claim's bit weights, the point's `Buf`, the instance weights' `Buf`. -/
+def backWords (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
+  [(72, .ofBitVec (tA m0)), (80, .ofBitVec (sA m0)), (96, c.point.size.toUInt64),
+    (104, .ofBitVec (dA m0)), (112, .ofBitVec (cA m0)), (120, .ofBitVec (sA m0 + 25600#64)),
+    (216, .ofBitVec (cA m0 + 280#64)), (224, .ofBitVec (cA m0 + 16#64))]
 
-/-- **After the first check** (`b44`, code index `370`): the body, the `TState` `s1` after the
-product's read, the product `p` at the frame's `472`, the frame's words `backWords`. -/
-structure AfterA (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW) (s1 : TState)
+/-- **After the first check** (`b44`): the body, the `TState` `s1` after the product's read, the
+product `p` at the frame's `472`, the frame's words `backWords`, the point's address in RBX. -/
+structure AfterA (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW) (s1 : TState)
     (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   ts : TStateAt d.dmem (tA m0) a s1
   prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
   psize : p.size = 47
-  fw : FWs m0 d.dmem (backWords m0)
+  fw : FWs m0 d.dmem (backWords m0 c)
+  rbx : reg d .rbx = cA m0 + 288#64
 
 end
 
@@ -49,28 +50,30 @@ public section
 
 variable {m0 : MachineData}
 
-theorem backWords_in : ∀ q ∈ backWords m0, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
+theorem backWords_in {c : KeccakClaimW} : ∀ q ∈ backWords m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
   intro q hq
   simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 section bw
-variable {d : DataMem} (h : FWs m0 d (backWords m0))
+variable {d : DataMem} {c : KeccakClaimW} (h : FWs m0 d (backWords m0 c))
 include h
-theorem bw40 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 40) (.ofBitVec (tA m0)) :=
-  h (40, (.ofBitVec (tA m0))) (List.mem_cons_self)
-theorem bw64 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 64) (.ofBitVec (cA m0 + 288#64)) :=
-  h (64, (.ofBitVec (cA m0 + 288#64))) (List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem bw72 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 72) (.ofBitVec (tA m0)) :=
+  h (72, (.ofBitVec (tA m0))) (List.mem_cons_self)
 theorem bw80 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 80) (.ofBitVec (sA m0)) :=
-  h (80, (.ofBitVec (sA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw96 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 96) (.ofBitVec (cA m0)) :=
-  h (96, (.ofBitVec (cA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (80, (.ofBitVec (sA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem bw96 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 96) c.point.size.toUInt64 :=
+  h (96, c.point.size.toUInt64) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem bw104 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 104) (.ofBitVec (dA m0)) :=
+  h (104, (.ofBitVec (dA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem bw112 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 112) (.ofBitVec (cA m0)) :=
+  h (112, (.ofBitVec (cA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
 theorem bw120 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 120) (.ofBitVec (sA m0 + 25600#64)) :=
-  h (120, (.ofBitVec (sA m0 + 25600#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw128 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 128) (.ofBitVec (cA m0 + 280#64)) :=
-  h (128, (.ofBitVec (cA m0 + 280#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (120, (.ofBitVec (sA m0 + 25600#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+theorem bw216 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 216) (.ofBitVec (cA m0 + 280#64)) :=
+  h (216, (.ofBitVec (cA m0 + 280#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
 theorem bw224 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 224) (.ofBitVec (cA m0 + 16#64)) :=
-  h (224, (.ofBitVec (cA m0 + 16#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
+  h (224, (.ofBitVec (cA m0 + 16#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
 end bw
 
 /-- The body with more outputs. -/
@@ -176,19 +179,12 @@ theorem FrSame.buf {d d' : DataMem} {o N : Nat} (h : FrSame m0 d d' o (8 + 16 * 
   rw [e] at h2 ⊢
   exact (h.sub (o' := o + 8) (n' := 16 * N) (by omega) (by omega)).ews h2 (by have := hb.1; omega)
 
-/-- The back's words kept with the frame's bytes `[40, 48)`, `[64, 232)`. -/
-theorem FWs.bw_of {d d' : DataMem} (h1 : FrSame m0 d d' 40 8) (h2 : FrSame m0 d d' 64 168)
-    (hw : FWs m0 d (backWords m0)) : FWs m0 d' (backWords m0) := by
-  intro q hq
-  simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact h1.word (bw40 hw) (by decide)
-  · exact (h2.sub (o' := 64) (n' := 8) (by decide) (by decide)).word (bw64 hw) (by decide)
-  · exact (h2.sub (o' := 80) (n' := 8) (by decide) (by decide)).word (bw80 hw) (by decide)
-  · exact (h2.sub (o' := 96) (n' := 8) (by decide) (by decide)).word (bw96 hw) (by decide)
-  · exact (h2.sub (o' := 120) (n' := 8) (by decide) (by decide)).word (bw120 hw) (by decide)
-  · exact (h2.sub (o' := 128) (n' := 8) (by decide) (by decide)).word (bw128 hw) (by decide)
-  · exact (h2.sub (o' := 224) (n' := 8) (by decide) (by decide)).word (bw224 hw) (by decide)
+/-- The back's words kept with the frame's bytes `[72, 232)`. -/
+theorem FWs.bw_of {d d' : DataMem} {c : KeccakClaimW} (h : FrSame m0 d d' 72 160)
+    (hw : FWs m0 d (backWords m0 c)) : FWs m0 d' (backWords m0 c) :=
+  hw.keepIn h fun q hq ↦ by
+    simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- The frame's words `L` kept with a range covering their offsets `os`. -/
 theorem FWs.keepR {L : List (Nat × UInt64)} {os : List Nat} (hos : L.map Prod.fst = os)
@@ -249,7 +245,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **A call** from the frame's `16` writing its `Sk` bytes of stack and `X`, `X` in the outputs
 or the frame from `24`: the body at `24`. -/
@@ -267,7 +263,7 @@ theorem ts_callX (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {mc : MachineData} {d' : DataMem} (hb : Body m0 W 16 mc)
     (hk : Kept mc.dmem d') {Sk : Nat} (hSk : 2000 + Sk ≤ 3232) {X : BitVec 64 → Prop}
     (hso : SameOutside mc.dmem d' (fun q ↦ InRange (stackBelow mc Sk) Sk q ∨ X q))
-    (hXt : ∀ q, X q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q)
+    (hXt : ∀ q, X q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q)
     {s' : TState} (h : TStateAt mc.dmem (tA m0) a s') : TStateAt d' (tA m0) a s' :=
   h.frame hk (fun q hq ↦ hq.elim (fun hq ↦ (ctx hpre (F := 2000) (by decide)).stack_not_t
     ((ctx hpre (F := 2000) (by decide)).inRange_callee (hb.at_ hpre hWo (by decide)) hSk hq).1)
@@ -340,12 +336,12 @@ theorem scr_not_fr (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h : o + n ≤ 2
 /-- A range of the scratch misses the `TState` and its decoded area. -/
 theorem scr_not_t (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h : o + n ≤ 205824)
     {q : BitVec 64} (hq : InRange (sA m0 + BitVec.ofNat 64 o) n q) :
-    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
   have g := geo_of hpre
   have := g.hs; have := g.ht; have := g.htsc
-  have h0 := pre_apart hpre (w := ⟨sA m0, 205824⟩) (by simp) (r := a.region) (by simp)
-  have hok := (pre_rok hpre (r := a.region) (by simp)).2
-  simp only [NativeRustcVm.Transcript.DecArea.region] at h0 hok
+  have h0 := pre_apart hpre (w := ⟨sA m0, 205824⟩) (by simp) (r := a) (by simp)
+  have hok := (pre_rok hpre (r := a) (by simp)).2
+  dsimp only at h0
   unfold NativeRustcVm.NoWrap at hok
   by_cases hn : n = 0
   · subst hn; unfold InRange at hq; omega
@@ -363,7 +359,7 @@ theorem scr_wFront (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h1 : 51200 ≤ 
   have := g.hs
   by_cases hn : n = 0
   · subst hn; unfold InRange at hq; omega
-  right
+  right; left
   rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at hq
   rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)]
   omega
@@ -437,11 +433,48 @@ theorem scrArea (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   rw [g.sa (by omega)]
   omega
 
+/-- **The `Scaled`** for a callee from the frame's `16` using `Sk` bytes of stack: mapped, not
+wrapping, apart from the callee's stack and return address. -/
+theorem scaledArea (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 16 d) {Sk : Nat}
+    (hSk : 2000 + Sk ≤ 3232) :
+    NativeRustcVm.Mapped d.dmem (dA m0) 22528 ∧ NativeRustcVm.NoWrap (dA m0) 22528 ∧
+      NativeRustcVm.Apart (dA m0) 22528 (stackBelow d Sk) (Sk + 8) := by
+  have hok := areas_ok (pre_areas hpre) (r := ⟨dA m0, 22528⟩) (.inl (by simp))
+  have hap := areas_stack (pre_areas hpre) (w := ⟨dA m0, 22528⟩) (by simp)
+  exact ⟨NativeRustcVm.Transcript.Mapped.keeps hok.1 hb.fr.kept, hok.2,
+    (ctx hpre (F := 2000) (by decide)).apart (hb.at_ hpre hWo (by decide)) hSk hap⟩
+
+/-- The `Scaled` misses the frame, the `TState`, its area and the scratch. -/
+theorem d_apart (hpre : VerifyLayerPre a s c m0) {q : BitVec 64} (hq : InRange (dA m0) 22528 q) :
+    (∀ j m, j + m ≤ 2024 → ¬InRange (off (stackBelow m0 2016) j) m q) ∧
+      ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q ∧
+      ∀ o n, o + n ≤ 205824 → ¬InRange (sA m0 + BitVec.ofNat 64 o) n q := by
+  have g := geo_of hpre
+  have := g.hd; have := g.hds; have := g.htd; have := g.hsd; have := g.hN; have := g.top
+  have := g.hs; have := g.ht
+  have h0 := pre_apart hpre (w := ⟨dA m0, 22528⟩) (by simp) (r := a) (by simp)
+  have hok := (pre_rok hpre (r := a) (by simp)).2
+  dsimp only at h0
+  unfold NativeRustcVm.NoWrap at hok
+  rw [Sym.inRange_iff (by omega)] at hq
+  refine ⟨fun j m hjm h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun o n hon h ↦ ?_⟩
+  · by_cases hm : m = 0
+    · subst hm; unfold InRange at h; omega
+    rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at h
+    omega
+  · rw [Sym.inRange_iff (by unfold tstateBytes; omega)] at h; unfold tstateBytes at h; omega
+  · rw [Sym.inRange_iff hok] at h; omega
+  · by_cases hn : n = 0
+    · subst hn; unfold InRange at h; omega
+    rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at h
+    omega
+
 end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **A leaf call** from the frame's `16` (its stack changed only): the body at `24`, the frame's
 bytes from `24` and the `TState` kept. -/

@@ -16,13 +16,14 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- A state of the front with the round constants as region `1`. -/
 theorem match_rc {m : MachineData} (h : VerifyLayerPre a s c m0) (hb : FB m0 m)
@@ -44,7 +45,7 @@ theorem match_rc {m : MachineData} (h : VerifyLayerPre a s c m0) (hb : FB m0 m)
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **The round constants' bit weights**, from `b17` to `b21`. -/
 theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array EW}
@@ -78,19 +79,22 @@ theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array E
     reg_val hmA' rfl (ev_loadx rfl i11 (by omega) (rc_word rcA (by omega)))
   have xA1 : stA.data.regs.getXReg .X1 = m0.regs.X2 := reg_val hmA' rfl l128
   have xA0 : (stA.data.regs.getXReg .X0).toBitVec = rcAddr := hmA'.regs .X0 _ rfl
-  have kA : Bus.KeepRegs [.X21, .X22, .X25] st.data stA.data := Bus.KeepRegs.of_block hmA' rfl
+  have kA : Bus.KeepRegs [.X20, .X22, .X27] st.data stA.data := Bus.KeepRegs.of_block hmA' rfl
   -- the frame after `b17`.
-  have w32 := Bus.wordAt_write (r := 0) (o := 32) hmA' rfl (by omega) (v := .reg .X19)
+  have w16 := Bus.wordAt_write (r := 0) (o := 16) hmA' rfl (by omega) (v := .reg .X21)
     (fun i hi ↦ by interval_cases i <;> rfl)
-  rw [ev_regU, show (st.data.regs.getXReg .X19).toBitVec = _ from hs.x19] at w32
+  rw [ev_regU, show (st.data.regs.getXReg .X21).toBitVec = _ from hs.x21] at w16
+  have w24 := Bus.wordAt_write (r := 0) (o := 24) hmA' rfl (by omega) (v := .reg .X19)
+    (fun i hi ↦ by interval_cases i <;> rfl)
+  rw [ev_regU, UInt64.ofBitVec_toBitVec, show st.data.regs.getXReg .X19 = _ from hs.x19] at w24
   have w112 := Bus.wordAt_write (r := 0) (o := 112) hmA' rfl (by omega) (v := .load 0 904 8)
     (fun i hi ↦ by interval_cases i <;> rfl)
   rw [ld0 hs.s0a, UInt64.ofBitVec_toBitVec] at w112
-  have w72 := Bus.wordAt_write (r := 0) (o := 72) hmA' rfl (by omega) (v := .load 0 912 8)
+  have w72 := Bus.wordAt_write (r := 0) (o := 64) hmA' rfl (by omega) (v := .load 0 912 8)
     (fun i hi ↦ by interval_cases i <;> rfl)
   rw [ld0 hs.s0b, UInt64.ofBitVec_toBitVec] at w72
-  have fwA : Bus.FrameWords stA.data.dmem (base m0 2032) (iWords m0) :=
-    fw_cons w32 (fw_blk hmA' hwfA pOffs (pWords_map m0) (by decide)
+  have fwA : Bus.FrameWords stA.data.dmem (base m0 2032) (iWords m0 c) :=
+    fw_cons w16 <| fw_cons w24 (fw_blk hmA' hwfA pOffs (pWords_map m0) (by decide)
       (fw_sub hfw (pWords_sub m0)))
   have s920 := same_word hs.s1a (same_blk hmA' hwfA (o' := 920) (n' := 8) (by omega) (by decide))
   have s928 := same_word hs.s1b (same_blk hmA' hwfA (o' := 928) (n' := 8) (by omega) (by decide))
@@ -130,7 +134,7 @@ theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array E
     rw [reg_val hmA' rfl (x := 0) (by rw [ev_lit]; rfl),
       reg_val hmA' rfl (x := 0) (by rw [ev_lit]; rfl)]
     rfl
-  · show (⟨stA.data.regs.getXReg .X16, stA.data.regs.getXReg .X11⟩ : EW) = 0
+  · show (⟨stA.data.regs.getXReg .X15, stA.data.regs.getXReg .X11⟩ : EW) = 0
     rw [reg_val hmA' rfl (x := 0) (by rw [ev_lit]; rfl),
       reg_val hmA' rfl (x := 0) (by rw [ev_lit]; rfl)]
     rfl
@@ -160,10 +164,10 @@ theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array E
     (FrameWords.get fwA (o := 120) (v := m0.regs.X4) (by simp [iWords, pWords]))
   have xC12 : stC.data.regs.getXReg .X12 = wB m0 :=
     reg_val hmC rfl (ev_loadx (r := 1) (b := rcAddr) rfl i23 (by omega) (rc_word rcB (by omega)))
-  have kC : Bus.KeepRegs [.X21, .X22, .X25] stB.data stC.data := Bus.KeepRegs.of_block hmC rfl
+  have kC : Bus.KeepRegs [.X20, .X22, .X27] stB.data stC.data := Bus.KeepRegs.of_block hmC rfl
   have x13 : stB.data.regs.getXReg .X13 = (bAcc c (wA m0) 1 16).c0 := congrArg EW.c0 ha1
   have x12 : stB.data.regs.getXReg .X12 = (bAcc c (wA m0) 0 16).c0 := congrArg EW.c0 ha0
-  have x16 : stB.data.regs.getXReg .X16 = (bAcc c (wA m0) 3 16).c0 := congrArg EW.c0 ha3
+  have x16 : stB.data.regs.getXReg .X15 = (bAcc c (wA m0) 3 16).c0 := congrArg EW.c0 ha3
   have x14 : stB.data.regs.getXReg .X14 = (bAcc c (wA m0) 2 16).c0 := congrArg EW.c0 ha2
   have x9 : stB.data.regs.getXReg .X9 = (bAcc c (wA m0) 1 16).c1 := congrArg EW.c1 ha1
   have x8 : stB.data.regs.getXReg .X8 = (bAcc c (wA m0) 0 16).c1 := congrArg EW.c1 ha0
@@ -175,21 +179,21 @@ theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array E
   have xC11 : stC.data.regs.getXReg .X11 =
       (bAcc c (wA m0) 3 16).c0 ^^^ (bAcc c (wA m0) 2 16).c0 := by
     rw [reg_val hmC rfl (eorSym (ev_regU _ _ _) (ev_regU _ _ _)), x16, x14]
-  have w40 := Bus.wordAt_write (r := 0) (o := 40) hmC rfl (by omega)
+  have w40 := Bus.wordAt_write (r := 0) (o := 32) hmC rfl (by omega)
     (v := .bin .eor .W64 (.reg .X11) (.reg .X10)) (fun i hi ↦ by interval_cases i <;> rfl)
   rw [eorSym (ev_regU _ _ _) (ev_regU _ _ _), UInt64.ofBitVec_toBitVec, x11, x10] at w40
-  have w48 := Bus.wordAt_write (r := 0) (o := 48) hmC rfl (by omega)
+  have w48 := Bus.wordAt_write (r := 0) (o := 40) hmC rfl (by omega)
     (v := .bin .eor .W64 (.reg .X9) (.reg .X8)) (fun i hi ↦ by interval_cases i <;> rfl)
   rw [eorSym (ev_regU _ _ _) (ev_regU _ _ _), UInt64.ofBitVec_toBitVec, x9, x8] at w48
-  have w64 := Bus.wordAt_write (r := 0) (o := 64) hmC rfl (by omega) (v := .load 0 920 8)
+  have w64 := Bus.wordAt_write (r := 0) (o := 56) hmC rfl (by omega) (v := .load 0 920 8)
     (fun i hi ↦ by interval_cases i <;> rfl)
   rw [ld0 s920, UInt64.ofBitVec_toBitVec] at w64
-  have w56 := Bus.wordAt_write (r := 0) (o := 56) hmC rfl (by omega) (v := .load 0 928 8)
+  have w56 := Bus.wordAt_write (r := 0) (o := 48) hmC rfl (by omega) (v := .load 0 928 8)
     (fun i hi ↦ by interval_cases i <;> rfl)
   rw [ld0 s928, UInt64.ofBitVec_toBitVec] at w56
-  have fwC := fw_blk hmC hwfB iOffs (iWords_map m0) (by decide) fwA
+  have fwC := fw_blk hmC hwfB iOffs (iWords_map m0 c) (by decide) fwA
   have w112C := same_word w112 (same_blk hmC hwfB (o' := 112) (n' := 8) (by omega) (by decide))
-  have w72C := same_word w72 (same_blk hmC hwfB (o' := 72) (n' := 8) (by omega) (by decide))
+  have w72C := same_word w72 (same_blk hmC hwfB (o' := 64) (n' := 8) (by omega) (by decide))
   have prodC := ewsAt_same prodA
     (same_blk hmC hwfB (o' := 152) (n' := 752) (by omega) (by decide))
     (by rw [Array.length_toList, hs.fm.psz])
@@ -211,8 +215,8 @@ theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array E
   · show (stC.data.regs.getXReg .X16).toBitVec.toNat = _
     rw [hmC.regs .X16 _ rfl, litN 4]
     rfl
-  · show (stC.data.regs.getXReg .X20).toBitVec.toNat = _
-    rw [hmC.regs .X20 _ rfl, litN 8]
+  · show (stC.data.regs.getXReg .X24).toBitVec.toNat = _
+    rw [hmC.regs .X24 _ rfl, litN 8]
     rfl
   · show (⟨stC.data.regs.getXReg .X5, stC.data.regs.getXReg .X17⟩ : EW) = 0
     rw [reg_val hmC rfl (x := 0) (by rw [ev_lit]; rfl),
@@ -234,11 +238,11 @@ theorem segB_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {p : Array E
   rw [← hdD] at fwC w112C w72C prodC tsC w40 w48 w64 w56
   refine cont stD hpcD ⟨hfbD, fwC, prodC, hs.fm.psz, tsC, ?_, ?_, w112C, w72C, w64, w56, ?_, ?_,
     w40, w48, hb0, hb1, hb2, hb3⟩
-  · show (stD.data.regs.getXReg .X25).toNat = _
-    rw [kg kD .X25, kg kC .X25, kg kB .X25, kg kA .X25]
-    exact hs.x25
-  · show (⟨stD.data.regs.getXReg .X21, stD.data.regs.getXReg .X22⟩ : EW) = _
-    rw [kg kD .X21, kg kD .X22, kg kC .X21, kg kC .X22, kg kB .X21, kg kB .X22, kg kA .X21,
+  · show (stD.data.regs.getXReg .X27).toNat = _
+    rw [kg kD .X27, kg kC .X27, kg kB .X27, kg kA .X27]
+    exact hs.x27
+  · show (⟨stD.data.regs.getXReg .X20, stD.data.regs.getXReg .X22⟩ : EW) = _
+    rw [kg kD .X20, kg kD .X22, kg kC .X20, kg kC .X22, kg kB .X20, kg kB .X22, kg kA .X20,
       kg kA .X22]
     exact hs.acc
   · show stD.data.regs.getXReg .X10 = _

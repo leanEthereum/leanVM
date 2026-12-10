@@ -49,7 +49,7 @@ def claimsS : SState :=
 def colS : SState := init [(608, false)] .sp [(.X20, .ptr 0 16)]
 /-- The placement entry's address `b11` computes. -/
 def placeSym : Sym :=
-  .bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 24)) (.bin .add .W64 (.reg .X23) (.lit 120))
+  .bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 24)) (.bin .add .W64 (.reg .X23) (.lit 128))
 /-- The placement entry. -/
 def placeS : SState := init [(24, false)] .sp [] [] [] [(placeSym, 0, 0)]
 /-- A column claim's call. -/

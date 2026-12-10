@@ -22,7 +22,7 @@ open LeanVM.Parameters
 
 /-- **At `b48`**: the levels at the frame's `320`, the `WhirW` in RAX, the batched target in R12,
 R13, the stack's log-size in R14, the levels' count in R9, the first fold in RDX. -/
-structure AtB48 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB48 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   ok : Ok m0 st 8
@@ -56,7 +56,7 @@ theorem xor_c0 {x y : EW} {lo hi : BitVec 64} (h : x + ewArg lo hi = y) :
   · show _ = (x.c1 ^^^ UInt64.ofBitVec hi).toBitVec
     rw [UInt64.toBitVec_xor, BitVec.xor_comm]
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData} {ls : List Whir.Level}
 

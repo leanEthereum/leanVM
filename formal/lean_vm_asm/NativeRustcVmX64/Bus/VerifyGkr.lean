@@ -46,7 +46,7 @@ theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 theorem slots_call : ∀ p ∈ slots, 0 ≤ p.1 ∧ 8 + 24 ≤ p.1 ∧ p.1 + 8 ≤ 80 := by decide
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 theorem pre_out (h : VerifyGkrPre a s0 m0) :
     OutOk m0 (reg m0 .rsi) a (reg m0 .rdi) 24 verifyGkrStack := h.2.2.2.2.2.1
@@ -54,7 +54,7 @@ theorem pre_gk (h : VerifyGkrPre a s0 m0) :
     OutOk m0 (reg m0 .rsi) a (reg m0 .rcx) gkrStateBytes verifyGkrStack := h.2.2.2.2.2.2.1
 
 theorem pre_got (h : VerifyGkrPre a s0 m0) :
-    GotAt m0 verifyGkrStack [(reg m0 .rsi, tstateBytes), (a.words, 8 * a.len),
+    GotAt m0 verifyGkrStack [(reg m0 .rsi, tstateBytes), (a.addr, a.size),
       (reg m0 .rdi, 24), (reg m0 .rcx, gkrStateBytes), (rcAddr, 192)] ["memcpy"] :=
   h.2.2.2.2.2.2.2.2
 
@@ -171,10 +171,10 @@ theorem Regs.block {d d' : MachineData} {env : Env} {S : SState} (hr : Regs m0 d
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- What `verify_gkr_grand_products` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ VerifyGkrPost a s0 m0 st.data
 
 /-- **A failure** (`NativeRustcVmX64.Vm.VerifyGkrGrandProducts.label_5`, `b7`, `b8`): the tag `0` at the output. -/
@@ -569,7 +569,7 @@ theorem verifyGkr_spec (hp : Placed code k)
     rcases hb with rfl | rfl | rfl | rfl
     · rw [ht]
       exact ((pre_got h).1 l hl).2.2.2 (reg m0 .rsi, tstateBytes) (by simp)
-    · exact ((pre_got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+    · exact ((pre_got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
     · exact ((pre_got h).1 l hl).2.2.2 (reg m0 .rcx, gkrStateBytes) (by simp)
     · exact ((pre_got h).1 l hl).2.2.2 (rcAddr, 192) (by simp)
   simp only [PcOk] at hpc7

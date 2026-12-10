@@ -23,7 +23,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
 @[expose] public section
 
 /-- After `read_scalar`. -/
-structure NoneAt [Labels] (m0 : MachineData) (a : DecArea) (s : TState) (d : MachineData) :
+structure NoneAt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (d : MachineData) :
     Prop where
   rf : RF m0 8 d
   r12 : reg d .r12 = tAt m0
@@ -34,7 +34,7 @@ structure NoneAt [Labels] (m0 : MachineData) (a : DecArea) (s : TState) (d : Mac
   next : NextAt d.dmem (tAt m0) a (readScalar.run s)
 
 /-- After `sum_e` in plain mode: the constant `x0`, the tail, their `TState` `s1`. -/
-structure NSumAt [Labels] (m0 : MachineData) (a : DecArea) (x0 : EW) (tail : Array EW)
+structure NSumAt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (x0 : EW) (tail : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   rf : RF m0 8 d
   r12 : reg d .r12 = tAt m0
@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData}
 
 /-- **The constant kept** where the memory changed only in the message from `16`, the `TState` and
 the stack. -/
@@ -75,7 +75,7 @@ theorem keep_head (h : RoundPolyPre a s e m0) {d d' : Mem 64} {R : BitVec 64 →
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 /-- **After the tail's sum** in plain mode, at `b14`: the grind's bits, the grind, the derived
 coefficient. -/
@@ -151,7 +151,7 @@ theorem none_b14 (hp : Placed code k)
     (fun q hq ↦ Or.inr (frame_in h hq)) htl' (by omega) ts6 tl6
   have hd7 := keep_head h hs7 hRf hd6
   have hat7 := hf7.at h
-  have hb64 : LeanVM.Protocol.Verifier.bitLength (cnt m0 - 2) ≤ 64 := bitLength_le4 (by omega)
+  have hb64 : LeanVM.bitLength (cnt m0 - 2) ≤ 64 := bitLength_le4 (by omega)
   have hrbp6 : reg st6.data .rbp = 0 := (hsv6.1 .rbp rfl).trans rbp5
   have hbits7 : grindBits st7.data = grindingBits (cnt m0 - 1) := by
     unfold grindBits
@@ -164,7 +164,7 @@ theorem none_b14 (hp : Placed code k)
   case pre =>
     unfold GrindPre
     rw [hrdi7', hbits7, show cnt m0 - 1 = cnt m0 - 2 + 1 by omega, grindingBits_succ,
-      show bitLenNat (cnt m0 - 2) = LeanVM.Protocol.Verifier.bitLength (cnt m0 - 2) from rfl]
+      show bitLenNat (cnt m0 - 2) = LeanVM.bitLength (cnt m0 - 2) from rfl]
     refine ⟨c.stackOk hat7 (by decide), c.rcAt hat7 (by decide), ts7,
       c.tstateOk hat7 (by decide), by omega, ?_⟩
     apply hf7.gotAt h (by decide)

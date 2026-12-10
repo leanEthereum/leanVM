@@ -153,7 +153,7 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
   have f56 : FW m0 m2 56 (reg m0 .rsi) :=
     (ha.w56.block hwf hm1 hmid (by omega) (hw 56 (by simp))).call hk2 (by omega) (by omega)
       (.inl (by omega))
-  have f104 : FW m0 m2 104 (off ba.layout 120) :=
+  have f104 : FW m0 m2 104 (off ba.layout 128) :=
     (ha.w104.block hwf hm1 hmid (by omega) (hw 104 (by simp))).call hk2 (by omega) (by omega)
       (.inr (by omega))
   have k2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m2 r = reg st.data r :=

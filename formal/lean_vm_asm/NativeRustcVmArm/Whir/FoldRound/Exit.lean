@@ -18,17 +18,17 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.FoldRound
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- The frame. -/
-abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 208, 208)]
+abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 192, 192)]
 
 /-- The frame and the output. -/
 abbrev outEnv (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(base m0 208, 208), (oA m0, 40)]
+  Env.ofMachine st [(base m0 192, 192), (oA m0, 40)]
 
 theorem frame_mapped' (h : FoldRoundPre a s w m0) {st : MachineData} (hf : FFr m0 st) :
-    NativeRustcVm.Mapped st.dmem (base m0 208) 208 :=
+    NativeRustcVm.Mapped st.dmem (base m0 192) 192 :=
   fun i hi ↦ hf.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; decide) i hi)
 
 theorem frame_wf (h : FoldRoundPre a s w m0) {st : MachineData} (hf : FFr m0 st) :
@@ -54,10 +54,10 @@ theorem out_wf (h : FoldRoundPre a s w m0) {st : MachineData} (hf : FFr m0 st) :
 end
 
 section
-variable [Host] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 /-- `fold_round`'s postcondition, reached. -/
-abbrev Goal (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData)
+abbrev Goal (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ FoldRoundPost a s w m0 st.data
 
@@ -69,14 +69,14 @@ theorem inf (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixA
 theorem none_post (h : FoldRoundPre a s w m0) (hnone : (foldRound w).run s = none)
     {st : MachineData} (hf : FFr m0 st) {S : SState} {st2 : MachineState}
     (hm : Match (outEnv m0 st) S st2.data) (hwf : (outEnv m0 st).WF)
-    (hok : exitOk S 208 slots [] = true) (hpc : st2.pc = retOf st2.data)
-    (hS : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ 208) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40))
+    (hok : exitOk S 192 slots [] = true) (hpc : st2.pc = retOf st2.data)
+    (hS : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ 192) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40))
     (h0 : NativeRustcVm.WordAt st2.data.dmem (oA m0) 0) : Goal a s w m0 st2 := by
   obtain ⟨hret, hsv⟩ := hf.exit hm hwf hok
   have hN := pre_hN h
   rw [stack_eq] at hN
   have hs : SameOutside st.dmem st2.data.dmem
-      (fun q ↦ InRange (base m0 208) 208 q ∨ InRange (oA m0) 40 q) :=
+      (fun q ↦ InRange (base m0 192) 192 q ∨ InRange (oA m0) 40 q) :=
     NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun q hq ↦ by
       obtain ⟨w', hw, b, sz, hb, hin⟩ := written_inRange hwf (fun w hw b sz hb ↦ by
         rcases hS w hw with ⟨hr, hle⟩ | ⟨hr, hle⟩ <;> rw [hr] at hb <;> simp at hb <;> omega) hq
@@ -114,7 +114,7 @@ theorem none_exit (hp : Placed code k) (h : FoldRoundPre a s w m0)
     fun st2 hm2 hpc2 ↦ ?_
   simp only [PcOk] at hpc2
   have hS : ∀ w ∈ (after b21 (after b20 noneS)).mem,
-      (w.r = 0 ∧ w.off + w.n ≤ 208) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40) := by
+      (w.r = 0 ∧ w.off + w.n ≤ 192) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40) := by
     rw [after_eq run_b21n]; decide
   rw [after_eq run_b21n] at hS
   refine .done _ (none_post h hnone hb.fr hm2 hwf (by decide) hpc2 hS ?_)
@@ -140,7 +140,7 @@ theorem none0_exit (hp : Placed code k) (h : FoldRoundPre a s w m0)
   refine exec_at (inf hp b21_in_code (by simp [b21])) run_b21z hwf hpc hm fun st2 hm2 hpc2 ↦ ?_
   simp only [PcOk] at hpc2
   have hS : ∀ w ∈ (after b21 none0S).mem,
-      (w.r = 0 ∧ w.off + w.n ≤ 208) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40) := by
+      (w.r = 0 ∧ w.off + w.n ≤ 192) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40) := by
     rw [after_eq run_b21z]; decide
   rw [after_eq run_b21z] at hS
   refine .done _ (none_post h hnone hb.fr hm2 hwf (by decide) hpc2 hS ?_)

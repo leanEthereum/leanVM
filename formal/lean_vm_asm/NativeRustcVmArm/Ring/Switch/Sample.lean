@@ -19,7 +19,7 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.RingSwitch
 
 /-- **After the challenges**: the frame, the `RingW` in X19, `s` in X20, the `TState` in X21
 representing `s2`, the grind's `1` in X22, the challenges `xs` at the frame's base. -/
-structure G2 (a : DecArea) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop where
+structure G2 (a : NativeRustcVm.Region) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop where
   fr : SFr m0 m
   x19 : m.regs.getXReg .X19 = m0.regs.X2
   x20 : m.regs.getXReg .X20 = m0.regs.X1
@@ -33,7 +33,7 @@ end
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState}
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 section
 variable [Labels]

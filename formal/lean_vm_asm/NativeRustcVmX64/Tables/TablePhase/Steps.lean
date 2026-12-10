@@ -19,7 +19,7 @@ open NativeRustcVmX64.Tables.ColumnClaims (RegsAre)
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- The frame's environment of a state of the frame is well formed. -/
 theorem wfF (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)
@@ -42,7 +42,7 @@ theorem frame_in (h : TablePhasePre a s L bus m0) {q : BitVec 64}
 end
 
 section
-variable [Host] {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- **A block** from a state of the frame at offset `o`. -/
 theorem blk (h : TablePhasePre a s L bus m0) {o o' : Nat} {st : MachineState} (fr : St m0 o st.data)

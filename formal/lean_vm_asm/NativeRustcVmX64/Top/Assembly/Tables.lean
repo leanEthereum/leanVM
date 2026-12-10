@@ -16,20 +16,6 @@ public import NativeRustcVmX64.KeccakGkr.FirstClaim
 public import NativeRustcVmX64.KeccakGkr.KeccakOpen
 public import NativeRustcVmX64.KeccakGkr.VerifyKeccak
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer
-public import NativeRustcVmX64.Code.Vm.FirstClaim.Names
-public import NativeRustcVmX64.Code.Vm.InstanceWeights.Names
-public import NativeRustcVmX64.Code.Vm.KeccakOpen.Names
-public import NativeRustcVmX64.Code.Vm.KeccakPi.Names
-public import NativeRustcVmX64.Code.Vm.LinearTranspose.Names
-public import NativeRustcVmX64.Code.Vm.PublicInputPhase.Names
-public import NativeRustcVmX64.Code.Vm.SlotWeights.Names
-public import NativeRustcVmX64.Code.Vm.TableColumnClaims.Names
-public import NativeRustcVmX64.Code.Vm.TablePhase.Names
-public import NativeRustcVmX64.Code.Vm.TableSumcheck.Names
-public import NativeRustcVmX64.Code.Vm.TableTerms.Names
-public import NativeRustcVmX64.Code.Vm.TableWeights.Names
-public import NativeRustcVmX64.Code.Vm.VerifyKeccak.Names
-public import NativeRustcVmX64.Code.Vm.VerifyLayer.Names
 
 /-!
 # Tables and Keccak helpers, placed in `leanvm_verify`'s program
@@ -43,7 +29,7 @@ open NativeRustcX64 NativeRustcVmX64.Placement
 
 public section
 
-variable [Host] (hP : Host.prog = Vm.code)
+variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
 theorem tableWeights : Spec (label NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost :=
@@ -88,7 +74,8 @@ theorem instanceWeights : Spec (label NativeRustcVmX64.Vm.InstanceWeights.entryL
   KeccakGkr.InstanceWeights.instanceWeights_spec (placed_InstanceWeights hP) (powers hP) (memcpy hP)
 
 theorem slotWeights : ∀ c, Spec (label NativeRustcVmX64.Vm.SlotWeights.entryLabel) (SlotWeightsPre c) (SlotWeightsPost c) :=
-  KeccakGkr.SlotWeights.slotWeights_spec (placed_SlotWeights hP) (eqKernel hP) (ewMul hP)
+  KeccakGkr.SlotWeights.slotWeights_spec (placed_SlotWeights hP) (eqKernel hP) (scaledFill hP)
+    (scaledMul hP)
 
 theorem firstClaim : ∀ inst segment lanePoint output, Spec (label NativeRustcVmX64.Vm.FirstClaim.entryLabel)
     (FirstClaimPre inst segment lanePoint output) (FirstClaimPost inst segment lanePoint output) :=
@@ -97,13 +84,14 @@ theorem firstClaim : ∀ inst segment lanePoint output, Spec (label NativeRustcV
 
 theorem keccakOpen : ∀ a s c, Spec (label NativeRustcVmX64.Vm.KeccakOpen.entryLabel) (KeccakOpenPre a s c)
     (KeccakOpenPost a s c) :=
-  KeccakGkr.KeccakOpen.keccakOpen_spec (placed_KeccakOpen hP) (ewMul hP) (memcpy hP)
-    (slotWeights hP) (sumcheckPlain hP)
+  KeccakGkr.KeccakOpen.keccakOpen_spec (placed_KeccakOpen hP) (scaledFill hP) (scaledMul hP)
+    (memcpy hP) (slotWeights hP) (sumcheckPlain hP)
 
 theorem verifyLayer : ∀ a s c, Spec (label NativeRustcVmX64.Vm.VerifyLayer.entryLabel) (VerifyLayerPre a s c)
     (VerifyLayerPost a s c) :=
   KeccakGkr.VerifyLayer.verifyLayer_spec (placed_VerifyLayer hP) (bitLength hP)
-    (bufEW30Extend hP) (dot hP) (ewMul hP) (eqKernel hP) (instanceWeights hP)
+    (bufEW30Extend hP) (dot hP) (ewMul hP) (eqKernel hP) (eqKernelScaled hP) (scaledFill hP)
+    (scaledMul hP) (instanceWeights hP)
     (linearTranspose hP) (memcpy hP) (polyEval hP) (squeeze hP) (sumE hP) (sumcheckPlain hP)
     (sumcheckLayer hP) (grind hP) (readScalars hP)
 

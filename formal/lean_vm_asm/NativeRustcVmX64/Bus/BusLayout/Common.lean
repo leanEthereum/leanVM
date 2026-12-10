@@ -203,13 +203,13 @@ theorem height_word (hpre : BusLayoutPre L bl m0) {d : MachineData}
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem
       (NativeRustcVm.InRange (stackBelow m0 busLayoutStack) busLayoutStack))
     {o : Nat} (ho : o < 6) :
-    NativeRustcVm.wordOf d.dmem (reg m0 .r9 + BitVec.ofNat 64 (24 + 8 * o)) =
+    NativeRustcVm.wordOf d.dmem (reg m0 .r9 + BitVec.ofNat 64 (32 + 8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   obtain ⟨hst, -, -, -, -, -, -, -, -, -, hL, hLok, -⟩ := hpre
   have hsz : L.tableLogHeights.size = 6 := hL.heights_size
   have hw := NativeRustcVm.WordsAt.getElem hL.heights (i := o) (by simp [hsz, ho])
   simp only [List.getElem_map, Array.getElem_toList] at hw
-  rw [show off (reg m0 .r9) 24 + BitVec.ofNat 64 (8 * o) = reg m0 .r9 + BitVec.ofNat 64 (24 + 8 * o)
+  rw [show off (reg m0 .r9) 32 + BitVec.ofNat 64 (8 * o) = reg m0 .r9 + BitVec.ofNat 64 (32 + 8 * o)
     from NativeRustcVm.addr_add_add _ _ _] at hw
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some,
     ← NativeRustcVm.wordOf_of_wordAt hw]

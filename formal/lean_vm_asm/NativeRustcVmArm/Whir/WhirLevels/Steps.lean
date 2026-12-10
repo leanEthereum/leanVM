@@ -136,7 +136,7 @@ theorem load_at [Labels] {m : MachineData} {x : BitVec 64} {n o : Nat} {v : UInt
   load_word h
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 /-- Level `k`'s three words, as the environment of the levels' first `n` bytes loads them. -/

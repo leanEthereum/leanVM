@@ -15,11 +15,12 @@ The crate's `#[repr(C)]` structs of `bus.rs` and `gkr.rs` represent the model's 
 | `Buf<Placement, N>` | `8 + 16 N` | `len` `0`, `items` `8` | `Array Placement` (`PlacementsAt`) |
 | `BusLayoutW` | `888` | `depth` `0`, `framework: Buf<Placement, 3>` `8`, `tables: Buf<Placement, 51>` `64` | `BusLayoutW` (`BusLayoutWAt`) |
 | `GkrStateW` | `1064` | `values[3]` `0`, `point: Buf<EW, 63>` `48` | `GkrStateW` (`GkrStateWAt`) |
-| `BusW` | `107768` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `106704`, `totals[3]` `107720` | `BusResultW` but its claims and bytecode point (`BusWAt`) |
+| `BusW` | `108864` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `106704`, `totals[3]` `107720`, `bytecode_point: Buf<EW, 67>` `107768`, `bytecode_value` `108848` | `BusResultW` but its claims (`BusWAt`) |
 
-`BusW` holds what phase 4 reads of the bus's result: each table's form per side (`forms[t][side]`
-at byte `5928 (3 t + side)`, a `FormBuf`), the GKR point and the three sides' totals. The four
-column claims go to the claims (`ClaimsWAt`), the bytecode point nowhere (no later phase reads it).
+`BusW` holds what the later phases read of the bus's result: each table's form per side
+(`forms[t][side]` at byte `5928 (3 t + side)`, a `FormBuf`), the GKR point, the three sides'
+totals, and the bytecode's point with the value the proof claims there, which the walk checks last
+(`Program::evaluate`). The four column claims go to the claims (`ClaimsWAt`).
 -/
 
 namespace NativeRustcVm.Bus
@@ -39,6 +40,8 @@ def maxBlocks : Nat := 51
 def placementBytes : Nat := 16
 /-- `Buf<EW, 63>`'s bytes. -/
 def pointBufBytes : Nat := 8 + 16 * busPointCap
+/-- `BUS_POINT_CAP + BUS_BITS`: the bytecode point's capacity. -/
+def bytecodePointCap : Nat := busPointCap + 4
 /-- `GkrStateW`'s bytes. -/
 def gkrStateBytes : Nat := 48 + pointBufBytes
 /-- `BusLayoutW`'s bytes. -/
@@ -49,14 +52,20 @@ def formsBytes : Nat := formBufBytes * (3 * nTables)
 def busPointOff : Nat := formsBytes
 /-- `BusW.totals`'s offset. -/
 def busTotalsOff : Nat := busPointOff + pointBufBytes
+/-- `BusW.bytecode_point`'s offset. -/
+def busBytecodePointOff : Nat := busTotalsOff + 48
+/-- `BusW.bytecode_value`'s offset. -/
+def busBytecodeValueOff : Nat := busBytecodePointOff + 8 + 16 * bytecodePointCap
 /-- `BusW`'s bytes. -/
-def busBytes : Nat := busTotalsOff + 48
+def busBytes : Nat := busBytecodeValueOff + 16
 
 theorem gkrStateBytes_eq : gkrStateBytes = 1064 := rfl
 theorem busLayoutBytes_eq : busLayoutBytes = 888 := rfl
 theorem busPointOff_eq : busPointOff = 106704 := rfl
 theorem busTotalsOff_eq : busTotalsOff = 107720 := rfl
-theorem busBytes_eq : busBytes = 107768 := rfl
+theorem busBytecodePointOff_eq : busBytecodePointOff = 107768 := rfl
+theorem busBytecodeValueOff_eq : busBytecodeValueOff = 108848 := rfl
+theorem busBytes_eq : busBytes = 108864 := rfl
 
 /-! ## Placements and a side's layout -/
 
@@ -103,9 +112,10 @@ structure FormsAt (d : Mem 64) (a : BitVec 64) (F : Array (Array FormW)) : Prop 
   forms : ∀ t (ht : t < F.size) s (hs : s < F[t].size),
     FormBufAt d (off a (formBufBytes * (3 * t + s))) F[t][s]
 
-/-- **The bus's result** at `a` (`BusW`, 107768 bytes) represents `r` but its claims and bytecode
-point: table `t`'s form of side `s` at byte `5928 (3 t + s)`, the GKR point (a `Buf<EW, 63>`) at
-byte `106704`, the three totals at byte `107720`. -/
+/-- **The bus's result** at `a` (`BusW`, 108864 bytes) represents `r` but its claims: table `t`'s
+form of side `s` at byte `5928 (3 t + s)`, the GKR point (a `Buf<EW, 63>`) at byte `106704`, the
+three totals at byte `107720`, the bytecode's point (a `Buf<EW, 67>`) at byte `107768` and its
+claimed value at byte `108848`. -/
 structure BusWAt (d : Mem 64) (a : BitVec 64) (r : BusResultW) : Prop where
   forms_size : r.forms.size = nTables
   row_size : ∀ t (h : t < r.forms.size), r.forms[t].size = 3
@@ -114,16 +124,20 @@ structure BusWAt (d : Mem 64) (a : BitVec 64) (r : BusResultW) : Prop where
   point : BufEWAt d (off a busPointOff) busPointCap r.point.toList
   totals_size : r.totals.size = 3
   totals : EWsAt d (off a busTotalsOff) r.totals.toList
+  bytecode_point : BufEWAt d (off a busBytecodePointOff) bytecodePointCap r.bytecodePoint.toList
+  bytecode_value : EWAt d (off a busBytecodeValueOff) r.bytecodeValue
 
 /-- A bus result's forms are the tables' forms at its address. -/
 theorem BusWAt.formsAt {d : Mem 64} {a : BitVec 64} {r : BusResultW} (h : BusWAt d a r) :
     FormsAt d a r.forms := ⟨h.forms_size, h.row_size, h.forms⟩
 
-/-- The bus result from its forms, point and totals. -/
+/-- The bus result from its forms, point, totals and bytecode claim. -/
 theorem BusWAt.of_formsAt {d : Mem 64} {a : BitVec 64} {r : BusResultW} (hf : FormsAt d a r.forms)
     (hp : BufEWAt d (off a busPointOff) busPointCap r.point.toList) (ht : r.totals.size = 3)
-    (htot : EWsAt d (off a busTotalsOff) r.totals.toList) : BusWAt d a r :=
-  ⟨hf.size, hf.row_size, hf.forms, hp, ht, htot⟩
+    (htot : EWsAt d (off a busTotalsOff) r.totals.toList)
+    (hbp : BufEWAt d (off a busBytecodePointOff) bytecodePointCap r.bytecodePoint.toList)
+    (hbv : EWAt d (off a busBytecodeValueOff) r.bytecodeValue) : BusWAt d a r :=
+  ⟨hf.size, hf.row_size, hf.forms, hp, ht, htot, hbp, hbv⟩
 
 end
 

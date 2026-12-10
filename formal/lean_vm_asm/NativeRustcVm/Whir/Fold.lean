@@ -16,7 +16,7 @@ open NativeVm.Model
 
 /-- The state after a fold round with scalars `u0 v c0 c1` and challenges `α β`. -/
 def foldW (w : WhirStateW) (u0 v c0 c1 α β : EW) : WhirStateW :=
-  { w with claim := u0 + α * (u0 + w.claim) + α * α * v + β * c0 + α * β * (c0 + c1),
+  { w with claim := u0 + α * (u0 + w.claim) + α.square * v + β * c0 + α * β * (c0 + c1),
            alphas := w.alphas.push α }
 
 theorem foldRound_run (w : WhirStateW) (s : TState) : (foldRound w).run s =

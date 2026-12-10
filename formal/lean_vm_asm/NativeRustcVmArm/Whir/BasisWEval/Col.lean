@@ -23,7 +23,7 @@ open LeanVM.Protocol.Verifier (qkeccak Placement)
 def cA (ba : BasisAddrs) (i : Nat) : BitVec 64 := ba.claims + BitVec.ofNat 64 (8 + 608 * i)
 
 /-- The placement entry of column `c`. -/
-def pA (ba : BasisAddrs) (c : Nat) : BitVec 64 := ba.layout + BitVec.ofNat 64 (120 + 24 * c)
+def pA (ba : BasisAddrs) (c : Nat) : BitVec 64 := ba.layout + BitVec.ofNat 64 (128 + 24 * c)
 
 /-- **At `b15`**: column claim `i` has the placement `pl`, the scale `j = |ws i|` in X26, X27. -/
 structure AtB15 (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) (i : Nat)

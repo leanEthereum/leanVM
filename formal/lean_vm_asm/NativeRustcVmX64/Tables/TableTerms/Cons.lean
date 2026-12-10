@@ -25,7 +25,7 @@ open NativeRustcVm (wordOf ewsOf)
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **The iteration's outputs across a block** writing only the frame. -/
@@ -73,7 +73,7 @@ theorem fr_callee (h : TableTermsPre a s heights forms m0) {d : MachineData}
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **The constraints' dot product.** -/

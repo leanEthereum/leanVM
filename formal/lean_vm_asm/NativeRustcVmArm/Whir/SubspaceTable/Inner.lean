@@ -1,13 +1,14 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.Kmul.Names
+public import NativeRustcVmArm.Code.Vm.FieldKsquare.Names
 public import NativeRustcVmArm.Code.Vm.SubspaceTable.Names
 public import NativeRustcVmArm.Whir.SubspaceTable.Inv
 
 /-!
 # `subspace_table`'s layer loop
 
-At the head (`b15`) of turn `t` at word `j` (`IInv t j`): `b15` loads the word `v` and calls `kmul`
+At the head (`b15`) of turn `t` at word `j` (`IInv t j`): `b15` loads the word `v` and calls `ksquare`
 (`v²`), `b16` calls `kmul` (`last·v`), `b17` stores `v² + last·v` over the word and counts; after
 the last word it falls through to `b18` (`Turned t`).
 -/
@@ -24,6 +25,7 @@ variable [Host] {k : Nat}
 
 /-- **A word of the layer's loop.** -/
 theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {t j : Nat} {st : MachineData}
     (hI : IInv m0 t j st) :
     Eventually (step1 Host.exe)
@@ -32,6 +34,7 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b15Offset)⟩ := by
   have hF : 864 ≤ subspaceTableStack := by decide
   have hkle : 864 + kmulStack ≤ subspaceTableStack := by decide
+  have hksle : 864 + ksquareStack ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hT := hI.turn
   have hfr := hT.fr
@@ -52,7 +55,7 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     have := hlay0.getElem (i := j) (by omega)
     rw [innerL_getElem hjL, addr_add] at this
     exact this
-  -- `b15`: load the word, call `kmul`
+  -- `b15`: load the word, call `ksquare`
   have hk15 : b15.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b15Offset) := b15_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hrd : Readable st a 8 := hfr.readable (Readable.sub ⟨hfmap, hfnw⟩ (by omega))
   let env1 := Env.ofMachine st [(a, 8)]
@@ -73,13 +76,12 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     load_word (show WordAt st.dmem (a + BitVec.ofNat 64 0) _ by
       rw [NativeRustcVm.addr_add_zero]; exact hv)
   have hx0 : s1.data.regs.X0 = L[j]'hjL := UInt64.toBitVec_inj.mp ((hm2.regs .X0 _ rfl).trans hld)
-  have hx1 : s1.data.regs.X1 = L[j]'hjL := UInt64.toBitVec_inj.mp ((hm2.regs .X1 _ rfl).trans hld)
   have hx22 : s1.data.regs.X22 = L[j]'hjL :=
     UInt64.toBitVec_inj.mp ((hm2.regs .X22 _ rfl).trans hld)
-  refine call_then hpc1 hkmul (hfr1.stackOk hS rfl hkle) fun s2 hpc2 ⟨hk2, hsame2, hsv2⟩ ↦ ?_
-  have hT2 := hT1.call hS hkle hsame2 hsv2
+  refine call_then hpc1 hksq (hfr1.stackOk hS rfl hksle) fun s2 hpc2 ⟨hk2, hsame2, hsv2⟩ ↦ ?_
+  have hT2 := hT1.call hS hksle hsame2 hsv2
   have hlay2 : WordsAt s2.data.dmem (fbOf m0 + BitVec.ofNat 64 16) (innerL L t j) :=
-    hfr1.bytes_call hS hkle hsame2 (o := 16) (by rw [hlb]; omega) (hd1 ▸ hlay0)
+    hfr1.bytes_call hS hksle hsame2 (o := 16) (by rw [hlb]; omega) (hd1 ▸ hlay0)
   -- `b16`: call `kmul` for `last·v`
   have hk16 : b16.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b16Offset) := b16_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc2' : s2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b16Offset) := hpc2
@@ -103,7 +105,7 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     show (s3.data.regs.getXReg .X23).toBitVec = _
     rw [hm3.regs .X23 _ rfl]
     show s2.data.regs.X0.toBitVec = _
-    rw [hk2, hx0, hx1]
+    rw [hk2, hx0, NativeVm.Model.ksquare_eq]
   refine call_then hpc3 hkmul (hfr3.stackOk hS rfl hkle) fun s4 hpc4 ⟨hk4, hsame4, hsv4⟩ ↦ ?_
   have hT4 := hT3.call hS hkle hsame4 hsv4
   have hlay4 : WordsAt s4.data.dmem (fbOf m0 + BitVec.ofNat 64 16) (innerL L t j) :=

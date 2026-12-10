@@ -8,9 +8,9 @@ public meta import NativeRustcVmArm.Whir.Common
 /-!
 # `fold_round`'s blocks, run by the symbolic executor
 
-Region 0 is the 208-byte frame below the entry's SP throughout.
+Region 0 is the 192-byte frame below the entry's SP throughout.
 - `entryS` (`b0`): SP at the frame's top; the prologue, then `read_scalar` into the frame's
-  `Option<EW>` at 88.
+  `Option<EW>` at 72.
 - `midS` (`b1` to `b11`, `b13` to `b17`): SP at the frame's base.
 - `stateS` (`b12`, `b18`): the state's first 24 bytes (the claim, the `α`s' count) region 1, at
   X20.
@@ -26,22 +26,22 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FoldRound
 @[expose] public section
 
 /-- At the entry. -/
-def entryS : SState := init [(208, true)] (.ptr 0 208)
+def entryS : SState := init [(192, true)] (.ptr 0 192)
 /-- Between the calls. -/
-def midS : SState := init [(208, true)] (.ptr 0 0)
+def midS : SState := init [(192, true)] (.ptr 0 0)
 /-- With the state's head. -/
-def stateS : SState := init [(208, true), (24, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def stateS : SState := init [(192, true), (24, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 /-- The address `b19` computes for the `α`s' slot, less its offset `24`. -/
 def slotSym : Sym := .bin .add .W64 (.ptr 1 0) (.un (.shift .LSL 4) .W64 (.reg .X8))
 /-- At the push. -/
 def pushS : SState :=
-  init [(208, true), (24, false), (16, false), (40, false)] (.ptr 0 0)
+  init [(192, true), (24, false), (16, false), (40, false)] (.ptr 0 0)
     [(.X20, .ptr 1 0), (.X19, .ptr 3 0)] [] [] [(slotSym, 2, -24)]
 /-- At `None`. -/
-def noneS : SState := init [(208, true), (40, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def noneS : SState := init [(192, true), (40, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 /-- At `None` from `b1`. -/
 def none0S : SState :=
-  init [(208, true), (40, false)] (.ptr 0 0) [(.X19, .ptr 1 0), (.X8, .lit 0)]
+  init [(192, true), (40, false)] (.ptr 0 0) [(.X19, .ptr 1 0), (.X8, .lit 0)]
 
 end
 

@@ -31,6 +31,7 @@ variable [Host] {k : Nat}
 
 /-- **Turn `t`**: from the turns' head, the next head, the copy or `None`. -/
 theorem turn (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b14Offset)) (hO : OInv m0 t st.data) :
@@ -43,7 +44,7 @@ theorem turn (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
     (fun n s ↦ ∃ j, n = muOf m0 - t - j ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset) ∧ IInv m0 t j s.data)
     (fun n s ⟨j, hn, hpc, hI⟩ ↦ by
       have := hI.ht
-      refine (inner hp hkmul hpre hpc hI).mono fun s' h ↦ ?_
+      refine (inner hp hkmul hksq hpre hpc hI).mono fun s' h ↦ ?_
       rcases h with ⟨hpc', hI'⟩ | h
       · exact .inr ⟨_, by omega, j + 1, rfl, hpc', hI'⟩
       · exact .inl h) (n := muOf m0 - t - 0) ⟨0, rfl, hpc1, hI1⟩
@@ -51,6 +52,7 @@ theorem turn (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
 
 /-- **The turns**, from `OInv 0`. -/
 theorem turns (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
@@ -62,7 +64,7 @@ theorem turns (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
     (fun n s ↦ ∃ t, n = muOf m0 - t ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b14Offset) ∧ OInv m0 t s.data)
     (fun n s ⟨t, hn, hpc, hO⟩ ↦ by
       have := hO.ht
-      refine (turn hp hkmul hkinv hpre hpc hO).mono fun s' h ↦ ?_
+      refine (turn hp hkmul hksq hkinv hpre hpc hO).mono fun s' h ↦ ?_
       rcases h with ⟨hpc', hO'⟩ | h
       · exact .inr ⟨_, by omega, t + 1, rfl, hpc', hO'⟩
       · exact .inl h) (n := muOf m0 - 0) ⟨0, rfl, hpc, hO⟩
@@ -74,6 +76,7 @@ theorem turns (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
 /-- **`subspace_table` meets its contract.** -/
 theorem subspaceTable_spec (hp : Placed code k)
     (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
@@ -85,7 +88,7 @@ theorem subspaceTable_spec (hp : Placed code k)
   · exact big hp hpre hpc hfr hw hbig
   refine (first hp hkinv hpre hpc hI).bind fun s h ↦ ?_
   rcases h with ⟨hpc', hO⟩ | ⟨hpc', hD⟩
-  · exact turns hp hkmul hkinv hmemcpy hpre hpc' hO
+  · exact turns hp hkmul hksq hkinv hmemcpy hpre hpc' hO
   · exact finish_done hp hmemcpy hpre hpc' hD
 
 end

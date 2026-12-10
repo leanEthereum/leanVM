@@ -36,7 +36,7 @@ theorem toNat_add_neg2 {x : BitVec 64} (h : 2 ≤ x.toNat) :
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 /-- **After `read_scalar`** in plain mode, at `b10`: a rejection, or the constant, the tail, its
 sum, then `none_b14`. -/

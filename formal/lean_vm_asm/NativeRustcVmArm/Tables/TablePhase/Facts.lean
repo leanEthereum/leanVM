@@ -84,7 +84,7 @@ theorem ok_b5 : (Bus.after b5 sF).sp = .ptr 0 0 ∧ (Bus.after b5 sF).mem = [] �
 theorem ok_b6 : (Bus.after b6 sF).sp = .ptr 0 0 ∧ (Bus.after b6 sF).mem = [] ∧
     mids.all (fun r ↦ (Bus.after b6 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b6 sF).reg .X0 = some (.reg .X21) ∧
-    (Bus.after b6 sF).reg .X1 = some (.bin .add .W64 (.reg .X22) (.lit 24)) ∧
+    (Bus.after b6 sF).reg .X1 = some (.bin .add .W64 (.reg .X22) (.lit 32)) ∧
     (Bus.after b6 sF).reg .X2 = some (.reg .X20) ∧ (Bus.after b6 sF).reg .X3 = some (.ptr 0 0) ∧
     (Bus.after b6 sF).reg .X4 = some (.bin .add .W64 (.reg .X23) (.lit 32)) ∧
     (Bus.after b6 sF).reg .X5 = some (.reg .X0) ∧ (Bus.after b6 sF).reg .X6 = some (.reg .X1) ∧

@@ -7,10 +7,10 @@ public import NativeRustcVmArm.Whir.FoldRow.Common
 /-!
 # `fold_row`'s entry and round 1's head
 
-`b0` saves the callee-saved registers, spills the rounds' count and `values`, and with no round
-goes to the end (`Fin`). Else `b1` loads round 1's words and calls `kmul` (`β₀·x`), `b2` spills
-`x` and calls `kmul` (`β₁·x`), `b3` spills `n` and computes the turns' count `n >>> 1`: none goes
-to round 1's end (`Chk 1`), else `b4` sets the pointers (`Loop 1 0`).
+`b0` saves the callee-saved registers, keeps `n` (X19), spills the rounds' count and `values`,
+and with no round goes to the end (`Fin`). Else `b1` loads round 1's words and calls `kmul`
+(`β₀·x`), `b2` spills `x` and calls `kmul` (`β₁·x`), `b3` spills `n` and computes the turns' count
+`n >>> 1`: none goes to round 1's end (`Chk 1`), else `b4` sets the pointers (`Loop 1 0`).
 -/
 
 namespace NativeRustcVmArm.Whir.FoldRow
@@ -52,11 +52,11 @@ variable [Host] {k : Nat}
 theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 : MachineData} (hpre : FoldRowPre m0) :
     Eventually (step1 Host.exe)
-      (fun s ↦ (Fin m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b55Offset)) ∨
-        (Chk m0 1 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b9Offset)) ∨
-        (Loop m0 1 0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b6Offset)))
+      (fun s ↦ (Fin m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b44Offset)) ∨
+        (Chk m0 1 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b7Offset)) ∨
+        (Loop m0 1 0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b5Offset)))
       ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b0Offset)⟩ := by
-  obtain ⟨hS, hvin, hrin, hap, hR6⟩ := pre_parts hpre
+  obtain ⟨hS, hvin, hrin, hap, hR6, -⟩ := pre_parts hpre
   have hF : 128 ≤ foldRowStack := by decide
   have hkle : 128 + kmulStack ≤ foldRowStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
@@ -78,7 +78,7 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
     Match.wordAt_write hm1 (r := 0) (o := 16) rfl (by decide) (v := .reg .X4) (by decide)
   have w24 : NativeRustcVm.WordAt s1.data.dmem (fb + BitVec.ofNat 64 24) m0.regs.X0 :=
     Match.wordAt_write hm1 (r := 0) (o := 24) rfl (by decide) (v := .reg .X0) (by decide)
-  have x26 : s1.data.regs.X26 = m0.regs.X1 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
+  have x19 : s1.data.regs.X19 = m0.regs.X1 := UInt64.toBitVec_inj.mp (hm1.regs .X19 _ rfl)
   have hc0 : (SBool.cmp .eq .W64 (.reg .X4) (.lit 0)).eval env0 = decide (rnOf m0 = 0) := by
     sym_simp
     rw [bv_beq_toNat, Env.ofMachine_regs]
@@ -88,9 +88,9 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
   by_cases hr0 : rnOf m0 = 0
   · -- no round
     simp only [hr0, decide_true, ↓reduceIte] at hpc1
-    rw [show Labels.label NativeRustcVmArm.Vm.FoldRow.label_37 = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b55Offset) from hp.label (j := NativeRustcVmArm.Vm.FoldRow.b55Offset) NativeRustcVmArm.Vm.FoldRow.label_37_at] at hpc1
+    rw [show Labels.label NativeRustcVmArm.Vm.FoldRow.label_25 = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b44Offset) from hp.label (j := NativeRustcVmArm.Vm.FoldRow.b44Offset) NativeRustcVmArm.Vm.FoldRow.label_25_at] at hpc1
     refine .done _ (.inl ⟨⟨hfr1, w24, ?_, by rw [hr0]; exact hl1⟩, hpc1⟩)
-    rw [x26, hr0, Nat.shiftRight_zero]
+    rw [x19, hr0, Nat.shiftRight_zero]
     exact ⟨fun h ↦ by rw [nOf, h]; rfl, fun h ↦ UInt64.toNat.inj h⟩
   simp only [hr0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   have hpc1' : s1.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b1Offset) := hpc1
@@ -112,7 +112,7 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
   have lr : ∀ o, env1.load 0 o 8 =
       (wordOf s1.data.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 o)).toBitVec :=
     fun o ↦ load8_eq env1 0 o
-  have e1 : ∀ r, r ∉ [XReg.X0, .X1, .X3, .X19, .X22, .X25, .X27, .X28, .X30] →
+  have e1 : ∀ r, r ∉ [XReg.X0, .X1, .X3, .X20, .X22, .X25, .X27, .X28, .X30] →
       s2.data.regs.getXReg r = s1.data.regs.getXReg r := by
     intro r hr
     cases r <;> simp at hr <;> exact Match.reg_eq hm2 hm3 rfl rfl
@@ -120,8 +120,8 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
     UInt64.toBitVec_inj.mp ((hm3.regs .X0 _ rfl).trans (hm1.regs .X2 _ rfl))
   have f1 : s2.data.regs.X1 = (rdOf m0 0).beta.c0 :=
     UInt64.toBitVec_inj.mp ((hm3.regs .X1 _ rfl).trans ((lr 16).trans (by rw [← wb0])))
-  have f19 : s2.data.regs.X19 = m0.regs.X2 :=
-    UInt64.toBitVec_inj.mp ((hm3.regs .X19 _ rfl).trans (hm1.regs .X2 _ rfl))
+  have f20 : s2.data.regs.X20 = m0.regs.X2 :=
+    UInt64.toBitVec_inj.mp ((hm3.regs .X20 _ rfl).trans (hm1.regs .X2 _ rfl))
   have f22 : s2.data.regs.X22 = m0.regs.X3 :=
     UInt64.toBitVec_inj.mp ((hm3.regs .X22 _ rfl).trans (by simp [Sym.eval, env1]))
   have f25 : s2.data.regs.X25 = (rdOf m0 0).beta.c1 :=
@@ -130,7 +130,7 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
     UInt64.toBitVec_inj.mp ((hm3.regs .X27 _ rfl).trans ((lr 0).trans (by rw [← wa0])))
   have f28 : s2.data.regs.X28 = (rdOf m0 0).alpha.c1 :=
     UInt64.toBitVec_inj.mp ((hm3.regs .X28 _ rfl).trans ((lr 8).trans (by rw [← wa1])))
-  have f26 : s2.data.regs.X26 = m0.regs.X1 := (e1 .X26 (by simp)).trans x26
+  have f19 : s2.data.regs.X19 = m0.regs.X1 := (e1 .X19 (by simp)).trans x19
   refine call_then hpc2 hkmul (hfr2.stackOk hS rfl hkle) fun s3 hpc3 ⟨hk0, hsame3, hsv3⟩ ↦ ?_
   have hfr3 := hfr2.call hS hkle slots_le hsame3 hsv3
   have hl3 := lanes_call hpre hfr2 hkle hsame3 (show LanesAt s2.data.dmem _ _ from hd2 ▸ hl1)
@@ -168,12 +168,12 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
     fun o h1 h2 ↦ Match.keep hm5 hwf3 (r := 0) rfl (o := o) (len := 8) h2 fun w hw ↦
       ⟨(hb2' w hw).1, .inl (by have := (hb2' w hw).2; omega)⟩
   have w0 : NativeRustcVm.WordAt s4.data.dmem (fb + BitVec.ofNat 64 0) m0.regs.X2 := by
-    have := Match.wordAt_write hm5 (r := 0) (o := 0) rfl (by decide) (v := .reg .X19) (by decide)
+    have := Match.wordAt_write hm5 (r := 0) (o := 0) rfl (by decide) (v := .reg .X20) (by decide)
     convert this using 1
-    show _ = s3.data.regs.X19
-    exact ((hsv3.1 .X19 rfl).trans f19).symm
+    show _ = s3.data.regs.X20
+    exact ((hsv3.1 .X20 rfl).trans f20).symm
   have g0 : s4.data.regs.X0 = m0.regs.X2 :=
-    (UInt64.toBitVec_inj.mp (hm5.regs .X0 _ rfl)).trans ((hsv3.1 .X19 rfl).trans f19)
+    (UInt64.toBitVec_inj.mp (hm5.regs .X0 _ rfl)).trans ((hsv3.1 .X20 rfl).trans f20)
   have g1 : s4.data.regs.X1 = (rdOf m0 0).beta.c1 :=
     (UInt64.toBitVec_inj.mp (hm5.regs .X1 _ rfl)).trans ((hsv3.1 .X25 rfl).trans f25)
   have g24 : s4.data.regs.X24 = kmul m0.regs.X2 (rdOf m0 0).beta.c0 :=
@@ -220,11 +220,11 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
     fun o h1 h2 ↦ Match.keep hm7 hwf5 (r := 0) rfl (o := o) (len := 8) h2 fun w hw ↦
       ⟨(hb3.2 w hw).1, by have := (hb3.2 w hw).2; omega⟩
   have v8 : NativeRustcVm.WordAt s6.data.dmem (fb + BitVec.ofNat 64 8) m0.regs.X1 := by
-    have := Match.wordAt_write hm7 (r := 0) (o := 8) rfl (by decide) (v := .reg .X26) (by decide)
+    have := Match.wordAt_write hm7 (r := 0) (o := 8) rfl (by decide) (v := .reg .X19) (by decide)
     convert this using 1
-    show _ = s5.data.regs.X26
-    exact ((hsv5.1 .X26 rfl).trans ((Match.reg_eq (r := .X26) hm4 hm5 rfl rfl).trans
-      ((hsv3.1 .X26 rfl).trans f26))).symm
+    show _ = s5.data.regs.X19
+    exact ((hsv5.1 .X19 rfl).trans ((Match.reg_eq (r := .X19) hm4 hm5 rfl rfl).trans
+      ((hsv3.1 .X19 rfl).trans f19))).symm
   have hsp6 : Spills m0 s6.data :=
     spills_of (wordAt_keep u0 (hkeep6 0 (by omega) (by omega))) v8
       (wordAt_keep u16 (hkeep6 16 (by omega) (by omega)))
@@ -235,34 +235,34 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
     intro r hr
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact Match.reg_eq hm6 hm7 rfl rfl
-  have r5 : ∀ r ∈ [XReg.X22, .X26, .X27, .X28], s5.data.regs.getXReg r =
+  have r5 : ∀ r ∈ [XReg.X19, .X22, .X27, .X28], s5.data.regs.getXReg r =
       s2.data.regs.getXReg r := by
     intro r hr
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl <;>
     exact (hsv5.1 _ rfl).trans ((Match.reg_eq hm4 hm5 rfl rfl).trans (hsv3.1 _ rfl))
   have y22 : s6.data.regs.X22 = m0.regs.X3 := ((r6 .X22 (by simp)).trans (r5 .X22 (by simp))).trans f22
-  have h26 : (s6.data.regs.getXReg .X26).toBitVec.toNat = nOf m0 >>> 1 := by
-    rw [hm7.regs .X26 _ rfl]
+  have h19 : (s6.data.regs.getXReg .X19).toBitVec.toNat = nOf m0 >>> 1 := by
+    rw [hm7.regs .X19 _ rfl]
     sym_simp
-    rw [lsr_toNat _ (by decide), Env.ofMachine_regs, r5 .X26 (by simp)]
-    show s2.data.regs.X26.toNat >>> 1 = _
-    rw [f26]
+    rw [lsr_toNat _ (by decide), Env.ofMachine_regs, r5 .X19 (by simp)]
+    show s2.data.regs.X19.toNat >>> 1 = _
+    rw [f19]
     rfl
-  have hc3 : (SBool.cmp .eq .W64 (.un (.ubfm 1 63) .W64 (.reg .X26)) (.lit 0)).eval env5 =
+  have hc3 : (SBool.cmp .eq .W64 (.un (.ubfm 1 63) .W64 (.reg .X19)) (.lit 0)).eval env5 =
       decide (nOf m0 >>> 1 = 0) := by
     sym_simp
-    rw [bv_beq_toNat, lsr_toNat _ (by decide), Env.ofMachine_regs, r5 .X26 (by simp)]
-    show decide (s2.data.regs.X26.toNat >>> 1 = _) = _
-    rw [f26]
+    rw [bv_beq_toNat, lsr_toNat _ (by decide), Env.ofMachine_regs, r5 .X19 (by simp)]
+    show decide (s2.data.regs.X19.toNat >>> 1 = _) = _
+    rw [f19]
     exact decide_eq_decide.mpr (by simp [nOf])
   simp only [PcOk] at hpc6
   rw [hc3] at hpc6
   have hr1 : 1 ≤ rnOf m0 := by omega
   by_cases hz : nOf m0 >>> 1 = 0
   · simp only [hz, decide_true, ↓reduceIte] at hpc6
-    rw [show Labels.label NativeRustcVmArm.Vm.FoldRow.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b9Offset) from hp.label (j := NativeRustcVmArm.Vm.FoldRow.b9Offset) NativeRustcVmArm.Vm.FoldRow.label_6_at] at hpc6
-    refine .done _ (.inr (.inl ⟨⟨hfr6, hsp6, y22, h26, ?_, hr1⟩, hpc6⟩))
+    rw [show Labels.label NativeRustcVmArm.Vm.FoldRow.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b7Offset) from hp.label (j := NativeRustcVmArm.Vm.FoldRow.b7Offset) NativeRustcVmArm.Vm.FoldRow.label_4_at] at hpc6
+    refine .done _ (.inr (.inl ⟨⟨hfr6, hsp6, y22, h19, ?_, hr1⟩, hpc6⟩))
     rw [memOf_succ, show nOf m0 >>> (0 + 1) = 0 from hz, foldPart_zero]
     exact hl6
   simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc6
@@ -281,15 +281,14 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
   have lv : env6.load 0 24 8 = m0.regs.X0.toBitVec :=
     load_word (show NativeRustcVm.WordAt s6.data.dmem (fb + BitVec.ofNat 64 24) m0.regs.X0 from
       spill_word hsp6 (i := 3) (by decide))
-  have r7 : ∀ r ∈ [XReg.X22, .X24, .X26, .X27, .X28], s7.data.regs.getXReg r =
+  have r7 : ∀ r ∈ [XReg.X19, .X22, .X24, .X27, .X28], s7.data.regs.getXReg r =
       s6.data.regs.getXReg r := by
     intro r hr
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact Match.reg_eq hm8 hm9 rfl rfl
-  have hpc7' : s7.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b6Offset) := by
+  have hpc7' : s7.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FoldRow.b5Offset) := by
     simp only [PcOk] at hpc7
-    rw [hpc7]
-    exact hp.label (j := NativeRustcVmArm.Vm.FoldRow.b6Offset) NativeRustcVmArm.Vm.FoldRow.label_4_at
+    exact hpc7
   refine .done _ (.inr (.inr ⟨⟨hfr7, hsp6.of_dmem hd7, (r7 .X22 (by simp)).trans y22, ?_, ?_, ?_,
     by omega, ?_, ?_, ?_, hr1⟩, hpc7'⟩))
   · -- the factor
@@ -303,17 +302,17 @@ theorem entry (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
       ((r7 .X28 (by simp)).trans ((r6 .X28 (by simp)).trans (r5 .X28 (by simp)))).trans f28
     rw [h27, h28]
     exact fac_eq h24 h25
-  · show (s7.data.regs.getXReg .X26).toBitVec.toNat = _
-    rw [r7 .X26 (by simp)]
-    exact h26
-  · show (s7.data.regs.getXReg .X29).toBitVec.toNat = _
-    rw [hm9.regs .X29 _ rfl]
-    rfl
-  · refine (hm9.regs .X20 _ rfl).trans ?_
+  · show (s7.data.regs.getXReg .X19).toBitVec.toNat = _
+    rw [r7 .X19 (by simp)]
+    exact h19
+  · show (s7.data.regs.getXReg .X26).toBitVec.toNat + 0 = _
+    rw [hm9.regs .X26 _ rfl]
+    exact h19
+  · refine (hm9.regs .X29 _ rfl).trans ?_
     sym_simp
     rw [lv]
     rfl
-  · refine (hm9.regs .X23 _ rfl).trans ?_
+  · refine (hm9.regs .X20 _ rfl).trans ?_
     sym_simp
     rw [lv]
     rfl

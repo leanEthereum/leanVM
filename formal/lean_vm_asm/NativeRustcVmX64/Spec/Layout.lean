@@ -58,14 +58,15 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
   `u64` (`OffsetsFit`).
 - `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 158]`; RSI; RDX;
   RCX): `columnKappas`.
-- `placements_of(kappas, placements)` (RDI, RSI; every `kappa ≤ 36`, as `build_layout` gives):
-  `placementsOf`, always `Some` (RAX = 1, the value RDX).
+- `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at RDI; RSI,
+  RDX; every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the
+  stack's log-size and its committed lanes).
 - `build_layout(bytecode_len, log_memory, table_rows, layout)` (RDI to RCX): `buildLayout`, the
   layout at RCX, AL the `bool`.
 - `read_announced_sizes(t, bytecode_len, layout)` (RDI, RSI, RDX): `readAnnouncedSizes`, the
   layout at RDX, the tag RAX, the rate exponent RDX.
 - `ladder(out, mu, log_inv_rate)` (RDI the result; RSI, RDX): `Whir.ladder`.
-- `commit_stack(t, log_n, log_inv_rate)` (RDI, RSI, RDX; fewer than `8` roots read):
+- `commit_stack(t, log_n, lanes, log_inv_rate)` (RDI to RCX; fewer than `maxRoots` roots read):
   `commitStack`, AL the `Option<()>`.
 - `read_ood(t, stack_log, out)` (RDI, RSI, RDX; `stack_log ≤ 30`): `readOod`, the claim at `out`,
   AL the `Option<()>`.
@@ -77,7 +78,7 @@ namespace NativeRustcVmX64
 
 open NativeRustcX64 NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
-open NativeRustcVm (wordsOf EWsAt WordsAt)
+open NativeRustcVm (wordsOf EWsAt WordsAt WordAt)
 
 @[expose] public section
 
@@ -104,18 +105,19 @@ address and stack of `insertion_sort` or `bit_length` (`memset` uses none). -/
 def stackOffsetsStack : Nat := 1328 + max insertionSortStack bitLengthStack
 /-- The stack `column_kappas` uses: 1 push. -/
 def columnKappasStack : Nat := 8
-/-- The stack `placements_of` uses: 6 pushes, its 5064-byte frame (its four 1264-byte arrays),
+/-- The stack `placements_of` uses: 6 pushes, its 5080-byte frame (its four 1264-byte arrays),
 `stack_offsets`' return address and stack (`memset` uses none). -/
-def placementsOfStack : Nat := 5120 + stackOffsetsStack
-/-- The stack `build_layout` uses: 6 pushes, its 1304-byte frame (`kappas`), the return address
-and stack of `placements_of` (above `bit_length`'s and `column_kappas`'). -/
-def buildLayoutStack : Nat := 1360 + max placementsOfStack (max bitLengthStack columnKappasStack)
+def placementsOfStack : Nat := 5136 + stackOffsetsStack
+/-- The stack `build_layout` uses: 6 pushes, its 1320-byte frame (`kappas`, `placements_of`'s
+result), the return address and stack of `placements_of` (above `bit_length`'s and
+`column_kappas`'). -/
+def buildLayoutStack : Nat := 1376 + max placementsOfStack (max bitLengthStack columnKappasStack)
 /-- The stack `read_announced_sizes` uses: 3 pushes, its 176-byte frame, the return address and
 stack of `read_scalars` or `build_layout`. -/
 def readAnnouncedSizesStack : Nat := 208 + max readScalarsStack buildLayoutStack
 /-- The stack `ladder` uses: 6 pushes, its 24-byte frame. -/
 def ladderStack : Nat := 72
-/-- The stack `commit_stack` uses: 2 pushes, its 168-byte frame, `ladder`'s return address and
+/-- The stack `commit_stack` uses: 3 pushes, its 160-byte frame, `ladder`'s return address and
 stack, or `read_commitment`'s, which it tail-calls from its own entry's RSP. -/
 def commitStackStack : Nat := max (192 + ladderStack) readCommitmentStack
 /-- The stack `read_ood` uses: 3 pushes, its 32-byte frame, the return address and stack of
@@ -280,59 +282,68 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
       (natsOf m (reg m .rcx) nTables))) ∧
     Changes m m' columnKappasStack o kappasBytes ∧ Saved m m'
 
-/-- `placements_of`'s precondition: the `158` log-sizes at RDI, each at most `36`, the
-placements at RSI. -/
+/-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
+def placementsRetBytes : Nat := 24
+
+/-- `placements_of`'s precondition: the result at RDI, the `158` log-sizes at RSI, each at most
+`36`, the placements at RDX. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
-  let k := reg m .rdi; let p := reg m .rsi; let s := placementsOfStack
+  let o := reg m .rdi; let k := reg m .rsi; let p := reg m .rdx; let s := placementsOfStack
+  let rb := placementsRetBytes
   StackOk m s ∧ RodataAt m s ∧ Readable m k kappasBytes ∧ OffStack m k kappasBytes s ∧
     Readable m p placementsBytes ∧ OffStack m p placementsBytes s ∧ RodataApart p placementsBytes ∧
-    Apart k kappasBytes p placementsBytes ∧
-    (∀ κ ∈ natsOf m (reg m .rdi) columnCountW, κ ≤ 36) ∧
-    GotAt m s [(k, kappasBytes), (p, placementsBytes)] ["memset"]
+    Apart k kappasBytes p placementsBytes ∧ Readable m o rb ∧ OffStack m o rb s ∧
+    RodataApart o rb ∧ Apart o rb k kappasBytes ∧ Apart o rb p placementsBytes ∧
+    (∀ κ ∈ natsOf m k columnCountW, κ ≤ 36) ∧
+    GotAt m s [(k, kappasBytes), (p, placementsBytes), (o, rb)] ["memset"]
 
-/-- `placements_of`'s postcondition. -/
+/-- `placements_of`'s postcondition: `Some` (tag `1`), the stack's log-size and its committed
+lanes at RDI, the placements at RDX. -/
 def PlacementsOfPost (m m' : MachineData) : Prop :=
-  let r := placementsOf (natsOf m (reg m .rdi) columnCountW)
-  let p := reg m .rsi
-  reg m' .rax = 1#64 ∧ (reg m' .rdx).toNat = r.2 ∧ r.1.size = columnCountW ∧
+  let r := placementsOf (natsOf m (reg m .rsi) columnCountW)
+  let o := reg m .rdi; let p := reg m .rdx
+  WordAt m'.dmem o 1 ∧ r.2.1 < 2 ^ 64 ∧ WordAt m'.dmem (off o 8) r.2.1.toUInt64 ∧
+    r.2.2 < 2 ^ 64 ∧ WordAt m'.dmem (off o 16) r.2.2.toUInt64 ∧ r.1.size = columnCountW ∧
     (∀ c (h : c < r.1.size), PlacementWAt m'.dmem (off p (placementBytes * c)) r.1[c]) ∧
-    Changes m m' placementsOfStack p placementsBytes ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange p placementsBytes q ∨
+      InRange o placementsRetBytes q ∨ InRange (stackBelow m placementsOfStack) placementsOfStack q) ∧
+    Saved m m'
 
 /-! ## Phase 1 -/
 
 /-- `build_layout`'s precondition: RDI the bytecode's length, the six row counts at RDX, the
 layout at RCX. -/
-def BuildLayoutPre (bytecode : Array UInt64) (m : MachineData) : Prop :=
+def BuildLayoutPre (bytecodeLen : Nat) (m : MachineData) : Prop :=
   let r := reg m .rdx; let l := reg m .rcx; let s := buildLayoutStack
-  StackOk m s ∧ RodataAt m s ∧ (reg m .rdi).toNat = bytecode.size ∧ Readable m r (8 * nTables) ∧
+  StackOk m s ∧ RodataAt m s ∧ (reg m .rdi).toNat = bytecodeLen ∧ Readable m r (8 * nTables) ∧
     OffStack m r (8 * nTables) s ∧ Readable m l layoutBytes ∧ OffStack m l layoutBytes s ∧
     RodataApart l layoutBytes ∧ Apart r (8 * nTables) l layoutBytes ∧
     GotAt m s [(r, 8 * nTables), (l, layoutBytes)] ["memset"]
 
 /-- `build_layout`'s postcondition: AL the `bool`. -/
-def BuildLayoutPost (bytecode : Array UInt64) (m m' : MachineData) : Prop :=
-  let r := buildLayout bytecode (reg m .rsi).toNat (natsOf m (reg m .rdx) nTables)
+def BuildLayoutPost (bytecodeLen : Nat) (m m' : MachineData) : Prop :=
+  let r := buildLayout bytecodeLen (reg m .rsi).toNat (natsOf m (reg m .rdx) nTables)
   let l := reg m .rcx
   OkAl m' r.isSome ∧ (∀ L, r = some L → LayoutWAt m'.dmem l L) ∧
     Changes m m' buildLayoutStack l layoutBytes ∧ Saved m m'
 
 /-- `read_announced_sizes`' precondition: the `TState` at RDI represents `s`, RSI the bytecode's
 length, the layout at RDX. -/
-def ReadAnnouncedSizesPre (bytecode : Array UInt64) (a : DecArea) (s : TState) (m : MachineData) :
-    Prop :=
+def ReadAnnouncedSizesPre (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : TState)
+    (m : MachineData) : Prop :=
   let t := reg m .rdi; let l := reg m .rdx; let n := readAnnouncedSizesStack
   StackOk m n ∧ RcAt m n ∧ RodataAt m n ∧ TStateAt m.dmem t a s ∧ TStateOk m t a n ∧
-    RodataApart t tstateBytes ∧ (reg m .rsi).toNat = bytecode.size ∧ Readable m l layoutBytes ∧
+    RodataApart t tstateBytes ∧ (reg m .rsi).toNat = bytecodeLen ∧ Readable m l layoutBytes ∧
     OffStack m l layoutBytes n ∧ RodataApart l layoutBytes ∧ Apart l layoutBytes rcAddr 192 ∧
-    Apart l layoutBytes t tstateBytes ∧ Apart l layoutBytes a.words (8 * a.len) ∧
-    GotAt m n [(t, tstateBytes), (a.words, 8 * a.len), (l, layoutBytes), (rcAddr, 192)]
+    Apart l layoutBytes t tstateBytes ∧ Apart l layoutBytes a.addr a.size ∧
+    GotAt m n [(t, tstateBytes), (a.addr, a.size), (l, layoutBytes), (rcAddr, 192)]
       ["memcpy", "memset"]
 
 /-- `read_announced_sizes`' postcondition: the tag RAX (the full word), the rate RDX. -/
-def ReadAnnouncedSizesPost (bytecode : Array UInt64) (a : DecArea) (s : TState)
+def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : TState)
     (m m' : MachineData) : Prop :=
   let t := reg m .rdi; let l := reg m .rdx
-  let r := (readAnnouncedSizes bytecode).run s
+  let r := (readAnnouncedSizes bytecodeLen).run s
   reg m' .rax = (okWord r.isSome).toBitVec ∧
     (∀ L rate s', r = some ((L, rate), s') →
       (reg m' .rdx).toNat = rate ∧ LayoutWAt m'.dmem l L ∧ TStateAt m'.dmem t a s') ∧
@@ -356,31 +367,31 @@ def LadderPost (m m' : MachineData) : Prop :=
 
 /-- `commit_stack`'s precondition: the `TState` at RDI represents `s`, fewer than `maxRoots` roots
 read. -/
-def CommitStackPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def CommitStackPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := reg m .rdi; let n := commitStackStack
   StackOk m n ∧ RcAt m n ∧ RodataAt m n ∧ TStateAt m.dmem t a s ∧ TStateOk m t a n ∧
     s.roots.size < maxRoots ∧
-    GotAt m n [(t, tstateBytes), (a.words, 8 * a.len), (rcAddr, 192)] ["memcpy"]
+    GotAt m n [(t, tstateBytes), (a.addr, a.size), (rcAddr, 192)] ["memcpy"]
 
 /-- `commit_stack`'s postcondition: AL the `Option<()>`. -/
-def CommitStackPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def CommitStackPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := reg m .rdi
-  let r := (commitStack (reg m .rsi).toNat (reg m .rdx).toNat).run s
+  let r := (commitStack (reg m .rsi).toNat (reg m .rdx).toNat (reg m .rcx).toNat).run s
   OkAl m' r.isSome ∧ NextAt m'.dmem t a r ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨
       InRange (stackBelow m commitStackStack) commitStackStack q) ∧ Saved m m'
 
 /-- `read_ood`'s precondition: the `TState` at RDI represents `s`, `stack_log ≤ 30`, the
 `EqClaimW` at RDX. -/
-def ReadOodPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def ReadOodPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := reg m .rdi; let n := readOodStack
   StackOk m n ∧ RcAt m n ∧ TStateAt m.dmem t a s ∧ TStateOk m t a n ∧
     (reg m .rsi).toNat ≤ maxStackLog ∧ OutOk m t a (reg m .rdx) eqClaimBytes n ∧
-    GotAt m n [(t, tstateBytes), (a.words, 8 * a.len), (reg m .rdx, eqClaimBytes), (rcAddr, 192)]
+    GotAt m n [(t, tstateBytes), (a.addr, a.size), (reg m .rdx, eqClaimBytes), (rcAddr, 192)]
       ["memcpy"]
 
 /-- `read_ood`'s postcondition: AL the `Option<()>`. -/
-def ReadOodPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def ReadOodPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := reg m .rdi; let o := reg m .rdx
   let r := (readOod (reg m .rsi).toNat).run s
   OkAl m' r.isSome ∧

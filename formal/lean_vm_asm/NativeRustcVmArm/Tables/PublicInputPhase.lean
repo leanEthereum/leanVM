@@ -35,7 +35,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
     (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
       MleOfMultilinearEvalPost)
     (hpush : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
-    {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4} {cs : Array ColumnClaimW} :
+    {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4} {cs : Array ColumnClaimW} :
     Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel) (PublicInputPhasePre a s L pub cs)
       (PublicInputPhasePost a s L pub cs) := by
   intro m0 hpre

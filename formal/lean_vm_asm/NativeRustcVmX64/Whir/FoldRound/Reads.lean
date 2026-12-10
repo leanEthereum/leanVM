@@ -25,7 +25,7 @@ open NativeRustcVm (WordAt EWAt EWsAt)
 
 /-- **At `b10`**: the scalars `x1` to `x4` in R12, RBP, R15 and the frame, the grind's state
 `s5`, the round's outcome. -/
-structure AtB10 (a : DecArea) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (x1 x2 x3 x4 : EW)
+structure AtB10 (a : NativeRustcVm.Region) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (x1 x2 x3 x4 : EW)
     (s5 : TState) (st : MachineData) : Prop where
   bd : Bd m0 a s5 st
   r13 : reg st .r13 = tA m0
@@ -33,8 +33,8 @@ structure AtB10 (a : DecArea) (s0 : TState) (w : WhirStateW) (m0 : MachineData) 
   rbp : reg st .rbp = x1.c1.toBitVec
   r15 : reg st .r15 = x2.c0.toBitVec
   w64 : WordAt st.dmem (off (fb m0) 64) x2.c1
-  w72 : WordAt st.dmem (off (fb m0) 72) x3.c0
-  w80 : WordAt st.dmem (off (fb m0) 80) x3.c1
+  w72 : WordAt st.dmem (off (fb m0) 80) x3.c0
+  w80 : WordAt st.dmem (off (fb m0) 88) x3.c1
   w120 : WordAt st.dmem (off (fb m0) 120) x4.c0
   w112 : WordAt st.dmem (off (fb m0) 112) x4.c1
   model : (foldRound w).run s0 = some ((foldW w x1 x2 x3 x4 (sq s5).1 (sq (sq s5).2).1,
@@ -53,7 +53,7 @@ theorem al_zero (x : BitVec 64) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- **The first read** (`b0`, `b1`). -/
 theorem read1 (hp : Placed code k) (h : FoldRoundPre a s0 w m0)

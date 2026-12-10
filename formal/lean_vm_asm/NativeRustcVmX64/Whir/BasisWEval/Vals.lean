@@ -30,12 +30,12 @@ structure Mid (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) (i j 
     (d : MachineData) : Prop where
   base : Base m0 ba 24 d
   w56 : FW m0 d 56 (reg m0 .rsi)
-  w104 : FW m0 d 104 (off ba.layout 120)
+  w104 : FW m0 d 104 (off ba.layout 128)
   acc : Acc m0 ba b (ws v (xpt m0) j) d
   ilt : i < v.cs.size
   rbx : (reg d .rbx).toNat = 608 * (v.cs.size - i)
   r12 : reg d .r12 = off ba.claims (24 + 608 * i)
-  rcx : reg d .rcx = off ba.layout 120
+  rcx : reg d .rcx = off ba.layout 128
 
 /-- **After the column claims** (`b21`). -/
 structure End (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) (d : MachineData) :
@@ -174,24 +174,24 @@ theorem col3_eval {c : Nat} (h : env.regs .rax = c.toUInt64.toBitVec) (hc : c < 
   omega
 
 omit [Labels] in
-/-- An entry of the placements: `L + 120` plus `8` times three times the column. -/
+/-- An entry of the placements: `L + 128` plus `8` times three times the column. -/
 theorem off_place {L x : BitVec 64} {c : Nat} (hx : x.toNat = 3 * c) :
-    off L 120 + x * BitVec.ofNat 64 8 = off L (120 + 24 * c) := by
+    off L 128 + x * BitVec.ofNat 64 8 = off L (128 + 24 * c) := by
   apply BitVec.eq_of_toNat_eq
   simp only [off, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, hx]
   omega
 
 /-- The placement entry `b12` reads. -/
-theorem placeSym_eval {c : Nat} {L : BitVec 64} (h1 : env.regs .rcx = off L 120)
+theorem placeSym_eval {c : Nat} {L : BitVec 64} (h1 : env.regs .rcx = off L 128)
     (h2 : env.regs .rax = c.toUInt64.toBitVec) (hc : c < 158) :
-    placeSym.eval env = off L (120 + 24 * c) := by
+    placeSym.eval env = off L (128 + 24 * c) := by
   simp only [placeSym, Sym.eval, BinOp.apply, low_W64, ext_W64, h1]
   exact off_place (col3_eval h2 hc)
 
 /-- The placement entry `b13` reads. -/
-theorem pentSym_eval {c : Nat} {L : BitVec 64} (h1 : env.regs .rcx = off L 120)
+theorem pentSym_eval {c : Nat} {L : BitVec 64} (h1 : env.regs .rcx = off L 128)
     (h2 : (env.regs .rax).toNat = 3 * c) :
-    pentSym.eval env = off L (120 + 24 * c) := by
+    pentSym.eval env = off L (128 + 24 * c) := by
   simp only [pentSym, Sym.eval, BinOp.apply, low_W64, ext_W64, h1]
   exact off_place h2
 

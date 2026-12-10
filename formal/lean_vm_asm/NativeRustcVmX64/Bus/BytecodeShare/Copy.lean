@@ -191,7 +191,7 @@ structure Cp (m0 m : MachineData) (v0 : BitVec 64) (j : Nat) (st : MachineData) 
   kept : Kept m.dmem st.dmem
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 m : MachineData} {v0 : BitVec 64}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData} {v0 : BitVec 64}
 
 theorem nB_le (h : BytecodeSharePre a s0 m0) : nB m0 ≤ 63 := (pre_parts h).2.2.2.2.2.1
 
@@ -248,7 +248,7 @@ theorem Cp.ofRun (h : BytecodeSharePre a s0 m0) {j : Nat} {st st' : MachineData}
 
 end
 
-variable [Host] {a : DecArea} {s0 s3 : TState} {m0 m : MachineData} {k : Nat} {v0 : BitVec 64}
+variable [Host] {a : NativeRustcVm.Region} {s0 s3 : TState} {m0 m : MachineData} {k : Nat} {v0 : BitVec 64}
 
 /-- **`b21` and the epilogue**: the slot point after the copied elements, the result. -/
 theorem finish (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {st : MachineData}
@@ -392,7 +392,7 @@ structure PH (m0 m : MachineData) (v0 : BitVec 64) (j : Nat) (st : MachineData) 
   rdi : reg st .rdi = BitVec.ofNat 64 (16 * j + 24)
 
 /-- What `b21` needs: every element copied. -/
-abbrev Fin' (a : DecArea) (s0 : TState) (m0 m : MachineData) (v0 : BitVec 64) (k : Nat) : Prop :=
+abbrev Fin' (a : NativeRustcVm.Region) (s0 : TState) (m0 m : MachineData) (v0 : BitVec 64) (k : Nat) : Prop :=
   ∀ st, Cp m0 m v0 (nB m0) st →
     Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.BytecodeShare.b21Offset)⟩
 

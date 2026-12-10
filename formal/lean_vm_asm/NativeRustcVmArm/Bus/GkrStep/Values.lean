@@ -17,7 +17,7 @@ open NativeRustcVmArm.Bus.Gkr
 open NativeRustcVmArm.Sumcheck (Ctx At)
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 theorem len16 (x : EW) : ([x].flatMap NativeRustcVm.ewBytes).length ≤ 16 := by

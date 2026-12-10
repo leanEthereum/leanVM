@@ -18,7 +18,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`b17`, `b8`**: on to `b9`. -/
 theorem exit_step (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {j r : Nat} {s : TState}

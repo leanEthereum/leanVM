@@ -30,7 +30,7 @@ theorem tableSumcheck_spec (hp : Placed code k)
     (hw : Spec (Labels.label NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
     (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
-    {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW} :
+    {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW} :
     Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel) (TableSumcheckPre a s heights bus)
       (TableSumcheckPost a s heights bus) := by
   intro m0 h

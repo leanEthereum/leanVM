@@ -16,7 +16,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.FoldRound
 
 public section
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 /-- A word an environment's block wrote at offset `o` of region `r`. -/
@@ -34,7 +34,7 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
     (hb : AtB18 a s0 w m0 s5 u0 v c0 c1 st.data) :
     Eventually (step1 Host.exe) (Goal a s0 w m0) st := by
   obtain ⟨g1, g2, g3, g4, g5, hN⟩ := push_geo h
-  have hNv : foldRoundStack = 800 := rfl
+  have hNv : foldRoundStack = 784 := rfl
   have hSv : stateBytes = 61152 := rfl
   have htb := hb.tb
   have hlt : w.alphas.size < stackCap := h.2.2.2.1
@@ -67,32 +67,32 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
   rw [after_eq run_b18] at hS1
   have hf1 : FFr m0 st1.data := Fr.ofBlockW htb.fr hm hm1 hwf rfl rfl
     (fun _ h ↦ absurd h (by simp)) rfl (by decide) (pre_hN h) slots_le
-    (writeOk_of (F := 208) (slots := slots) (wr := [1]) hm1 (by decide) fun r hr b sz hb i hi ↦ by
+    (writeOk_of (F := 192) (slots := slots) (wr := [1]) hm1 (by decide) fun r hr b sz hb i hi ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       subst hr
       simp at hb
       obtain ⟨rfl, rfl⟩ := hb
       exact Or.inr (Or.inl (NativeRustcVm.inRange_add (by omega) (by omega))))
   -- values read by `b18`
-  have hb0 : (stateEnv m0 st.data).base 0 = base m0 208 := rfl
-  have l56 := fw_load hb0 hb.fw (o := 56) (v := (p1 w s5 u0).c0) (by simp)
-  have l64 := fw_load hb0 hb.fw (o := 64) (v := (p1 w s5 u0).c1) (by simp)
-  have l32 := fw_load hb0 hb.fw (o := 32) (v := (p3 s5 v).c0) (by simp)
-  have l40 := fw_load hb0 hb.fw (o := 40) (v := (p3 s5 v).c1) (by simp)
-  have l24 := fw_load hb0 hb.fw (o := 24) (v := (p4 s5 c0).c1) (by simp)
+  have hb0 : (stateEnv m0 st.data).base 0 = base m0 192 := rfl
+  have l40 := fw_load hb0 hb.fw (o := 40) (v := (p1 w s5 u0).c0) (by simp)
+  have l48 := fw_load hb0 hb.fw (o := 48) (v := (p1 w s5 u0).c1) (by simp)
+  have l16 := fw_load hb0 hb.fw (o := 16) (v := (p3 s5 v).c0) (by simp)
+  have l24 := fw_load hb0 hb.fw (o := 24) (v := (p3 s5 v).c1) (by simp)
+  have l8 := fw_load hb0 hb.fw (o := 8) (v := (p4 s5 c0).c1) (by simp)
   have hcl := foldW_claim w s5 u0 v c0 c1
-  have v10 : ((Sym.bin .eor .W64 (.bin .eor .W64 (.load 0 56 8) (.bin .eor .W64 (.load 0 32 8)
-      (.reg .X28))) (.bin .eor .W64 (.reg .X0) (.reg .X29))).eval (stateEnv m0 st.data)) =
+  have v10 : ((Sym.bin .eor .W64 (.bin .eor .W64 (.load 0 40 8) (.bin .eor .W64 (.load 0 16 8)
+      (.reg .X28))) (.bin .eor .W64 (.reg .X0) (.reg .X21))).eval (stateEnv m0 st.data)) =
       (foldW w u0 v c0 c1 (alA s5) (beA s5)).claim.c0.toBitVec := by
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, l56, l32, Env.ofMachine_regs]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, l40, l16, Env.ofMachine_regs]
     rw [show st.data.regs.getXReg .X28 = _ from hb.x28, show st.data.regs.getXReg .X0 = _ from hb.x0,
-      show st.data.regs.getXReg .X29 = _ from hb.x29, hcl]
+      show st.data.regs.getXReg .X21 = _ from hb.x21, hcl]
     simp only [UInt64.toBitVec_xor]
     ac_rfl
-  have v9 : ((Sym.bin .eor .W64 (.bin .eor .W64 (.load 0 64 8) (.bin .eor .W64 (.load 0 40 8)
-      (.load 0 24 8))) (.bin .eor .W64 (.reg .X1) (.reg .X24))).eval (stateEnv m0 st.data)) =
+  have v9 : ((Sym.bin .eor .W64 (.bin .eor .W64 (.load 0 48 8) (.bin .eor .W64 (.load 0 24 8)
+      (.load 0 8 8))) (.bin .eor .W64 (.reg .X1) (.reg .X24))).eval (stateEnv m0 st.data)) =
       (foldW w u0 v c0 c1 (alA s5) (beA s5)).claim.c1.toBitVec := by
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, l64, l40, l24, Env.ofMachine_regs]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, l48, l24, l8, Env.ofMachine_regs]
     rw [show st.data.regs.getXReg .X1 = _ from hb.x1, show st.data.regs.getXReg .X24 = _ from hb.x24,
       hcl]
     simp only [UInt64.toBitVec_xor]
@@ -107,14 +107,14 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
     have := reg_val hm1 (r := .X20) rfl
     simp [Sym.eval] at this
     exact this
-  have h22 : st1.data.regs.X22 = (alA s5).c1 :=
-    (reg_of hm1 (r := .X22) (v := .reg .X22) rfl rfl).trans hb.x22
+  have h25 : st1.data.regs.X25 = (alA s5).c1 :=
+    (reg_of hm1 (r := .X25) (v := .reg .X25) rfl rfl).trans hb.x25
+  have h29 : st1.data.regs.X29 = (beA s5).c0 :=
+    (reg_of hm1 (r := .X29) (v := .reg .X29) rfl rfl).trans hb.x29
   have h23 : st1.data.regs.X23 = (beA s5).c1 :=
     (reg_of hm1 (r := .X23) (v := .reg .X23) rfl rfl).trans hb.x23
-  have w8 := bytes_block hm1 hwf rfl (o := 8) (n := 8) (by decide) (by decide)
-    (NativeRustcVm.length_wordBytes _) (hb.fw 8 (alA s5).c0 (by simp))
-  have w16 := bytes_block hm1 hwf rfl (o := 16) (n := 8) (by decide) (by decide)
-    (NativeRustcVm.length_wordBytes _) (hb.fw 16 (beA s5).c0 (by simp))
+  have w0 := bytes_block hm1 hwf rfl (o := 0) (n := 8) (by decide) (by decide)
+    (NativeRustcVm.length_wordBytes _) (hb.fw 0 (alA s5).c0 (by simp))
   -- `b19`, `b21`: the push, the round, the tag, the epilogue
   have hwf2 := push_wf h hf1 hc30
   have hm2 := push_match h hf1 h19 h20 h8
@@ -125,13 +125,13 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
   simp only [PcOk] at hpc3
   obtain ⟨hret, hsv⟩ := hf1.exit hm3 hwf2 (by decide)
   -- the values `b19` and `b21` write
-  have hb0' : (pushEnv m0 st1.data w.alphas.size).base 0 = base m0 208 := rfl
-  have la : (Sym.load 0 8 8).eval (pushEnv m0 st1.data w.alphas.size) = (alA s5).c0.toBitVec :=
-    load_word (by rw [hb0']; exact w8)
-  have lb : (Sym.load 0 16 8).eval (pushEnv m0 st1.data w.alphas.size) = (beA s5).c0.toBitVec :=
-    load_word (by rw [hb0']; exact w16)
-  have ra : (Sym.reg .X22).eval (pushEnv m0 st1.data w.alphas.size) = (alA s5).c1.toBitVec :=
-    congrArg UInt64.toBitVec h22
+  have hb0' : (pushEnv m0 st1.data w.alphas.size).base 0 = base m0 192 := rfl
+  have la : (Sym.load 0 0 8).eval (pushEnv m0 st1.data w.alphas.size) = (alA s5).c0.toBitVec :=
+    load_word (by rw [hb0']; exact w0)
+  have lb : (Sym.reg .X29).eval (pushEnv m0 st1.data w.alphas.size) = (beA s5).c0.toBitVec :=
+    congrArg UInt64.toBitVec h29
+  have ra : (Sym.reg .X25).eval (pushEnv m0 st1.data w.alphas.size) = (alA s5).c1.toBitVec :=
+    congrArg UInt64.toBitVec h25
   have rb : (Sym.reg .X23).eval (pushEnv m0 st1.data w.alphas.size) = (beA s5).c1.toBitVec :=
     congrArg UInt64.toBitVec h23
   have rc : (Sym.bin .add .W64 (.reg .X8) (.lit 1)).eval (pushEnv m0 st1.data w.alphas.size) =
@@ -217,7 +217,7 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
   have hoo : OutOk m0 (tA m0) a (oA m0) 40 foldRoundStack := h.2.2.2.2.2.1.1
   have hfp := htb.ts.footprint
   have hnt : NoWrap (tA m0) tstateBytes := hfp.1.2
-  have hnd : NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NoWrap a.addr a.size := hfp.2.1.2
   have hts : TStateAt st3.data.dmem (tA m0) a (sq (sq s5).2).2 := by
     refine htb.ts.frame hkeep (fun q hq ↦ ?_) hs
     rcases hq with hq | hq | hq

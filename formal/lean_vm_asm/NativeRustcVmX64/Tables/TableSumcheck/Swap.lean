@@ -26,7 +26,7 @@ def Ch (m0 : MachineData) (L : List EW) (j : Nat) (d : MachineData) : Prop :=
   ∀ i (_ : i < L.length), NativeRustcVm.EWAt d.dmem (off (fb m0) (112 + 16 * i)) (rv L j i)
 
 /-- **What the swaps keep.** -/
-structure Kp [Labels] (a : DecArea) (s1 : TState) (heights : Array Nat) (m0 : MachineData) (c : EW)
+structure Kp [Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (m0 : MachineData) (c : EW)
     (d : MachineData) : Prop where
   bd : Bd m0 736 N slots (outs m0) 40 d
   w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (cpA m0))
@@ -134,7 +134,7 @@ theorem rv_two {L : List EW} {j : Nat} (hj : 2 * j + 4 ≤ L.length) :
   · rw [b1, c0 _ (by omega) (by omega)]
   · rw [c1 i h3 (by omega), c0 i h1 h2]
 
-variable [Labels] {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {c : EW}
 
 omit [Labels] in
@@ -204,7 +204,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {c : EW}
 
 /-- **One iteration of the loop** (`b7`): the pairs `2t`, `n - 1 - 2t` and `2t + 1`,

@@ -23,14 +23,14 @@ open NativeVm.Math.Layout (tailP readAnnouncedSizes_run lmA rowsA rateA rowsA_si
 public section
 
 /-- After the scalars, the run is `tailP`'s. -/
-theorem run_tail (bc : Array UInt64) {s s1 : TState} {xs : Array EW}
+theorem run_tail (bc : Nat) {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) :
     (readAnnouncedSizes bc).run s = (tailP bc xs).map (·, s1) := by
   rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]
   rfl
 
 /-- `tailP` with the high limbs zero: the rate's check, `build_layout`, the stack's check. -/
-theorem tailP_of (bc : Array UInt64) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0) = true) :
+theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0) = true) :
     tailP bc xs = if 1 ≤ rateA xs ∧ rateA xs ≤ 4 then
       (buildLayout bc (lmA xs) (rowsA xs)).bind fun L ↦
         if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then some (L, rateA xs) else none
@@ -94,7 +94,7 @@ theorem stack_cond {n : Nat} (hn : n < 2 ^ 64) :
 variable [Labels]
 
 /-- Where a body writes is apart from the round constants. -/
-theorem rc_out {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+theorem rc_out {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
     (hpre : ReadAnnouncedSizesPre bc a s m0) (q : BitVec 64)
     (hq : Rout m0 q ∨ InRange (stackBelow m0 N) N q) : ¬InRange rcAddr 192 q := by
   obtain ⟨hst, hrc, -, hts, htok, -, -, hlr, -, -, hlrc, -, -⟩ := hpre
@@ -106,7 +106,7 @@ theorem rc_out {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
   · exact not_inRange_of_apart hrc.2.2 hrc.2.1 (stack_noWrap hst) h hq
 
 /-- Where a body writes is apart from the read-only data. -/
-theorem rodata_out {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+theorem rodata_out {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
     (hpre : ReadAnnouncedSizesPre bc a s m0) (q : BitVec 64)
     (hq : Rout m0 q ∨ InRange (stackBelow m0 N) N q) (t : NativeRustcVm.Data.Item) :
     ¬InRange (rodataAddr t) t.bytes.length q := by
@@ -119,9 +119,9 @@ theorem rodata_out {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineD
   · exact not_inRange_of_apart (hrod t).2.2 (hrod t).2.1 (stack_noWrap hst) h hq
 
 /-- The frame is apart from the `TState` and its decoded area. -/
-theorem frame_tstate {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+theorem frame_tstate {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
     (hpre : ReadAnnouncedSizesPre bc a s m0) (q : BitVec 64) (hq : InRange (fbase m0 208) 208 q) :
-    ¬InRange (tt m0) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tt m0) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   obtain ⟨hst, -, -, hts, htok, -⟩ := hpre
   have hF : 208 ≤ N := by have := le_rs; omega
   have hfn := (Arrays.frame_ok hst hF).2.1

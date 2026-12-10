@@ -18,19 +18,20 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 open NativeRustcVmArm.Bus.Gkr (Fr.runBlock at_pc)
 
 @[expose] public section
 
 /-- **After the projection** (`b15`). -/
-structure AtI [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure AtI [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (st : MachineData) : Prop where
   fb : FB m0 st
   fm : FM m0 a s1 p st.dmem
-  x25 : st.regs.X25.toNat = c.mu.size
-  acc : (⟨st.regs.X21, st.regs.X22⟩ : EW) = projectedOf c.mu p
+  x27 : st.regs.X27.toNat = c.mu.size
+  acc : (⟨st.regs.X20, st.regs.X22⟩ : EW) = projectedOf c.mu p
 
 /-- The segment kernel. -/
 abbrev segK (m0 : MachineData) (c : KeccakClaimW) : Array EW :=
@@ -43,14 +44,15 @@ abbrev wA (m0 : MachineData) : UInt64 := keccakRCW.getD (11 - m0.regs.X2.toNat) 
 abbrev wB (m0 : MachineData) : UInt64 := keccakRCW.getD (23 - m0.regs.X2.toNat) 0
 
 /-- **After the segment kernel** (`b17`, `k + NativeRustcVmArm.Vm.VerifyLayer.b17Offset`): its first two entries in the frame at
-`904`, the claim's point's address in X19. -/
-structure AtS [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+`904`, the claim's point's address in X21, its length in X19. -/
+structure AtS [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (st : MachineData) : Prop where
   fb : FB m0 st
   fm : FM m0 a s1 p st.dmem
-  x25 : st.regs.X25.toNat = c.mu.size
-  acc : (⟨st.regs.X21, st.regs.X22⟩ : EW) = projectedOf c.mu p
-  x19 : st.regs.X19.toBitVec = cA m0 + BitVec.ofNat 64 288
+  x27 : st.regs.X27.toNat = c.mu.size
+  acc : (⟨st.regs.X20, st.regs.X22⟩ : EW) = projectedOf c.mu p
+  x21 : st.regs.X21.toBitVec = cA m0 + BitVec.ofNat 64 288
+  x19 : st.regs.X19 = UInt64.ofNat c.point.size
   s0a : NativeRustcVm.WordAt st.dmem (loc m0 904) ((segK m0 c).getD 0 0).c0
   s0b : NativeRustcVm.WordAt st.dmem (loc m0 912) ((segK m0 c).getD 0 0).c1
   s1a : NativeRustcVm.WordAt st.dmem (loc m0 920) ((segK m0 c).getD 1 0).c0
@@ -59,41 +61,42 @@ structure AtS [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : 
 /-- The frame's words of `projWords` kept past the segment kernel. -/
 def pWords (m0 : MachineData) : List (Nat × UInt64) :=
   [(104, m0.regs.X0), (120, m0.regs.X4), (136, m0.regs.X3),
-    (80, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 16)),
-    (88, UInt64.ofBitVec (sA m0 + BitVec.ofNat 64 51200)),
+    (72, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 16)),
+    (80, UInt64.ofBitVec (sA m0 + BitVec.ofNat 64 51200)),
     (96, UInt64.ofBitVec (sA m0 + BitVec.ofNat 64 107528)),
-    (144, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 24)), (128, m0.regs.X2)]
+    (144, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 24)), (128, m0.regs.X2), (88, m0.regs.X5)]
 
 /-- The offsets of `pWords`. -/
-def pOffs : List Nat := [104, 120, 136, 80, 88, 96, 144, 128]
+def pOffs : List Nat := [104, 120, 136, 72, 80, 96, 144, 128, 88]
 
-/-- The frame's words from the segment kernel on: `pWords` and the claim's point. -/
-def iWords (m0 : MachineData) : List (Nat × UInt64) :=
-  (32, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 288)) :: pWords m0
+/-- The frame's words from the segment kernel on: `pWords`, the claim's point and its length. -/
+def iWords (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
+  (16, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 288)) :: (24, UInt64.ofNat c.point.size) ::
+    pWords m0
 
 /-- The offsets of `iWords`. -/
-def iOffs : List Nat := 32 :: pOffs
+def iOffs : List Nat := 16 :: 24 :: pOffs
 
 /-- **At the first check's sums** (`b21`, `k + NativeRustcVmArm.Vm.VerifyLayer.b21Offset`): the projection, the segment kernel's two
 entries, the two round constants' bit weights as four accumulators each. -/
-structure AtJ [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure AtJ [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (st : MachineData) : Prop where
   fb : FB m0 st
-  fw : Bus.FrameWords st.dmem (base m0 2032) (iWords m0)
+  fw : Bus.FrameWords st.dmem (base m0 2032) (iWords m0 c)
   prod : NativeRustcVm.EWsAt st.dmem (loc m0 152) p.toList
   psz : p.size = 47
   ts : TStateAt st.dmem (tA m0) a s1
-  x25 : st.regs.X25.toNat = c.mu.size
-  acc : (⟨st.regs.X21, st.regs.X22⟩ : EW) = projectedOf c.mu p
+  x27 : st.regs.X27.toNat = c.mu.size
+  acc : (⟨st.regs.X20, st.regs.X22⟩ : EW) = projectedOf c.mu p
   s0a : NativeRustcVm.WordAt st.dmem (loc m0 112) ((segK m0 c).getD 0 0).c0
-  s0b : NativeRustcVm.WordAt st.dmem (loc m0 72) ((segK m0 c).getD 0 0).c1
-  s1a : NativeRustcVm.WordAt st.dmem (loc m0 64) ((segK m0 c).getD 1 0).c0
-  s1b : NativeRustcVm.WordAt st.dmem (loc m0 56) ((segK m0 c).getD 1 0).c1
+  s0b : NativeRustcVm.WordAt st.dmem (loc m0 64) ((segK m0 c).getD 0 0).c1
+  s1a : NativeRustcVm.WordAt st.dmem (loc m0 56) ((segK m0 c).getD 1 0).c0
+  s1b : NativeRustcVm.WordAt st.dmem (loc m0 48) ((segK m0 c).getD 1 0).c1
   x10 : st.regs.X10 = (bAcc c (wA m0) 1 16).c0 ^^^ (bAcc c (wA m0) 0 16).c0
   x11 : st.regs.X11 = (bAcc c (wA m0) 3 16).c0 ^^^ (bAcc c (wA m0) 2 16).c0
-  w40 : NativeRustcVm.WordAt st.dmem (loc m0 40)
+  w40 : NativeRustcVm.WordAt st.dmem (loc m0 32)
     ((bAcc c (wA m0) 3 16).c1 ^^^ (bAcc c (wA m0) 2 16).c1)
-  w48 : NativeRustcVm.WordAt st.dmem (loc m0 48)
+  w48 : NativeRustcVm.WordAt st.dmem (loc m0 40)
     ((bAcc c (wA m0) 1 16).c1 ^^^ (bAcc c (wA m0) 0 16).c1)
   b0 : (⟨st.regs.X5, st.regs.X17⟩ : EW) = bAcc c (wB m0) 0 16
   b1 : (⟨st.regs.X6, st.regs.X18⟩ : EW) = bAcc c (wB m0) 1 16
@@ -104,14 +107,15 @@ end
 
 public section
 
-theorem iWords_map (m0 : MachineData) : (iWords m0).map Prod.fst = iOffs := rfl
+theorem iWords_map (m0 : MachineData) (c : KeccakClaimW) : (iWords m0 c).map Prod.fst = iOffs :=
+  rfl
 
 theorem pWords_map (m0 : MachineData) : (pWords m0).map Prod.fst = pOffs := rfl
 
 theorem pWords_sub (m0 : MachineData) : ∀ q ∈ pWords m0, q ∈ projWords m0 := by
   intro q hq
   simp only [pWords, projWords, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
-  rcases hq with h | h | h | h | h | h | h | h <;> simp [h]
+  rcases hq with h | h | h | h | h | h | h | h | h <;> simp [h]
 
 theorem fw_sub {d : DataMem} {b : BitVec 64} {ws ws' : List (Nat × UInt64)}
     (h : Bus.FrameWords d b ws) (hs : ∀ q ∈ ws', q ∈ ws) : Bus.FrameWords d b ws' :=
@@ -146,7 +150,7 @@ theorem ev_loadx [Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {r : 
   exact Ring.load_word (by rw [hb]; exact h)
 
 section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- The frame and the round constants as an environment's regions. -/
 theorem wf_rc (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) :
@@ -205,7 +209,7 @@ end
 theorem extract_toList (xs : Array EW) (P : Nat) :
     (xs.extract P xs.size).toList = xs.toList.drop P := by simp
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **The segment kernel**, from `b15` to `b17`. -/
 theorem segA_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
@@ -276,9 +280,12 @@ theorem segA_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have x3v : st1.data.regs.X3.toNat = 4 := by
     show (st1.data.regs.getXReg .X3).toBitVec.toNat = _
     rw [hm1'.regs .X3 _ rfl, litN 4]
-  have x19v : (st1.data.regs.getXReg .X19).toBitVec = cA m0 + BitVec.ofNat 64 288 := by
-    rw [hm1'.regs .X19 _ rfl, ev_bin, l136, ev_lit, add_apply]
-  have k1 : Bus.KeepRegs [.X20, .X21, .X22, .X25] st.data st1.data :=
+  have x21v : (st1.data.regs.getXReg .X21).toBitVec = cA m0 + BitVec.ofNat 64 288 := by
+    rw [hm1'.regs .X21 _ rfl, iteT hc1, ev_bin, l136, ev_lit, add_apply]
+  have x19v : st1.data.regs.getXReg .X19 = UInt64.ofNat c.point.size := by
+    apply UInt64.toBitVec_inj.mp
+    rw [hm1'.regs .X19 _ rfl, hI, hL0]
+  have k1 : Bus.KeepRegs [.X20, .X22, .X27] st.data st1.data :=
     Bus.KeepRegs.of_block hm1' rfl
   have hek2 : eqKernelStack ≤ 1616 := by have := le_ek; rw [stack_eq] at this; omega
   have := g.hc; have := g.hcs; have := g.hN; have := Geo.sp_lt m0
@@ -340,16 +347,20 @@ theorem segA_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     rfl
   have hpc3' := pc_false hpc3 hc16
   rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b16Offset + b16.length = k + NativeRustcVmArm.Vm.VerifyLayer.b17Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b16_next]] at hpc3'
-  have k3 : Bus.KeepRegs [.X19, .X21, .X22, .X25] m2 st3.data := Bus.KeepRegs.of_block hm3 rfl
-  refine cont st3 hpc3' ⟨hfb3, by rw [hd3]; exact hfm2, ?_, ?_, ?_, by rw [hd3]; exact w0.1,
+  have k3 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X27] m2 st3.data :=
+    Bus.KeepRegs.of_block hm3 rfl
+  refine cont st3 hpc3' ⟨hfb3, by rw [hd3]; exact hfm2, ?_, ?_, ?_, ?_, by rw [hd3]; exact w0.1,
     by rw [hd3]; exact w0.2, by rw [hd3]; exact w1.1, by rw [hd3]; exact w1.2⟩
-  · show (st3.data.regs.getXReg .X25).toNat = _
-    rw [kg k3 .X25, hcs2 .X25 rfl, kg k1 .X25]
-    exact hi.x25
-  · show (⟨st3.data.regs.getXReg .X21, st3.data.regs.getXReg .X22⟩ : EW) = _
-    rw [kg k3 .X21, kg k3 .X22, hcs2 .X21 rfl, hcs2 .X22 rfl, kg k1 .X21, kg k1 .X22]
+  · show (st3.data.regs.getXReg .X27).toNat = _
+    rw [kg k3 .X27, hcs2 .X27 rfl, kg k1 .X27]
+    exact hi.x27
+  · show (⟨st3.data.regs.getXReg .X20, st3.data.regs.getXReg .X22⟩ : EW) = _
+    rw [kg k3 .X20, kg k3 .X22, hcs2 .X20 rfl, hcs2 .X22 rfl, kg k1 .X20, kg k1 .X22]
     exact hi.acc
-  · show (st3.data.regs.getXReg .X19).toBitVec = _
+  · show (st3.data.regs.getXReg .X21).toBitVec = _
+    rw [kg k3 .X21, hcs2 .X21 rfl]
+    exact x21v
+  · show st3.data.regs.getXReg .X19 = _
     rw [kg k3 .X19, hcs2 .X19 rfl]
     exact x19v
 

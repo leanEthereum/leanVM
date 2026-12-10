@@ -37,7 +37,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData} {k : Nat}
 
 theorem wf_env0 (hpre : RoundPolyPre a s e m0) {n : Nat} (hn : n ≤ 24)
     (hmap : Mapped m0.dmem m0.regs.X4.toBitVec n) : (env0 m0 n).WF := by

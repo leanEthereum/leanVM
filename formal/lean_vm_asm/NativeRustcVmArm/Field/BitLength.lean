@@ -10,7 +10,7 @@ public import NativeRustcVm.Field.BitLength
 # `bit_length` on AArch64
 
 `bitLength_spec`: rustc's `bit_length(v)`, placed anywhere in the program, returns the bit length
-of `v` (`Verifier.bitLength`). rustc unrolls the halving loop into `csel`s and assembles the count
+of `v` (`LeanVM.bitLength`). rustc unrolls the halving loop into `csel`s and assembles the count
 by `orr`s of the shifts taken: its result is `blS` (`x0_eq`), worth `asmV v` (`eval_blS`), which is
 `Field.bitLength v` (`asmV_eq`), the bit length by `Field.bitLength_eq`.
 -/
@@ -143,7 +143,7 @@ theorem asmV_eq (x : BitVec 64) : asmV x = NativeRustcVm.Field.bitLength x := by
 
 /-- **`bit_length` is the bit length.** -/
 theorem asmV_toNat (x : BitVec 64) :
-    (asmV x).toNat = LeanVM.Protocol.Verifier.bitLength x.toNat := by
+    (asmV x).toNat = LeanVM.bitLength x.toNat := by
   rw [asmV_eq, NativeRustcVm.Field.bitLength_eq]
 
 /-- The block's X0 is `blS`. -/

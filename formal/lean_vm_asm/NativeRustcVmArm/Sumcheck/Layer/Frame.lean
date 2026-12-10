@@ -39,7 +39,7 @@ abbrev ptL (m0 : MachineData) : BitVec 64 := m0.regs.X4.toBitVec
 abbrev claimL (m0 : MachineData) : EW := ⟨m0.regs.X2, m0.regs.X3⟩
 
 /-- The precondition, `n` the slots' count. -/
-def LPre [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData) : Prop :=
+def LPre [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData) : Prop :=
   SumcheckLayerPre a s pt m0 ∧ n = m0.regs.X7.toNat
 
 /-- The outputs during the loop: the slots and the `TState`. -/
@@ -51,12 +51,12 @@ abbrev FrL [Labels] (m0 : MachineData) (n : Nat) (m : MachineData) : Prop :=
   Fr m0 176 sumcheckLayerStack slotsL keepL (outsL m0 n) m
 
 /-- The model's run after `i` rounds. -/
-abbrev RoundsL (a : DecArea) (s : TState) (pt : Array EW) (m0 : MachineData) (d : Mem 64)
+abbrev RoundsL (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (m0 : MachineData) (d : Mem 64)
     (i : Nat) (c : EW) : Prop :=
   Rounds d (tL m0) a (slL m0) (claimL m0) (3) (fun j ↦ pt[j]?) s i c
 
 /-- **The loop's invariant** at `.L2`, `i < n` rounds done. -/
-structure Inv [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+structure Inv [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (i : Nat) (m : MachineData) : Prop where
   fr : FrL m0 n m
   lt : i < n
@@ -71,7 +71,7 @@ structure Inv [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 
   run : RoundsL a s pt m0 m.dmem i ⟨m.regs.X2, m.regs.X3⟩
 
 /-- At `.L7`: every round done. -/
-structure Done [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (m : MachineData) : Prop where
   fr : FrL m0 n m
   x19 : m.regs.getXReg .X19 = m0.regs.X0
@@ -81,7 +81,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
 
 theorem geo (h : LPre a s pt n m0) :
     Geo a s m0 (tL m0) (outL m0) (slL m0) (3) n sumcheckLayerStack 176 slotsL (outsL m0 n) :=

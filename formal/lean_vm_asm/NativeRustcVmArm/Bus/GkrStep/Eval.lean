@@ -34,7 +34,7 @@ theorem eq_lit64 (x : BitVec 64) (v : Nat) (hv : v < 2 ^ 64) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt hv]
 
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem wf_p (h : GkrStepPre a s0 g0 m0) {m : MachineData}
     (hfr : Fr m0 1392 gkrStepStack slots keep (outs m0) m) : (envP m0 m).WF :=
@@ -137,7 +137,7 @@ theorem ews_words {d : DataMem} {b : BitVec 64} {o : Nat} {xs : List EW}
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- `multilinear_eval(2^step child at frame + o, y)`. -/
 theorem mle_call (h : GkrStepPre a s0 g0 m0)

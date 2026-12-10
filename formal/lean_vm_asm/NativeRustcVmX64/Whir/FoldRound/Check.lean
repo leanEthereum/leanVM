@@ -41,7 +41,7 @@ theorem c_b3 (e : Env) (v : UInt64) (hv : v = 0 ∨ v = 1)
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- **`read_scalar` and the tag's test.** -/
 theorem readCheck (hp : Placed code k) (h : FoldRoundPre a s0 w m0)

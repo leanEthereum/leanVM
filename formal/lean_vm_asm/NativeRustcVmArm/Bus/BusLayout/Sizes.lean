@@ -67,7 +67,7 @@ structure LInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x22 : (st.regs.getXReg .X22).toNat = bl.length - i
   x23 : (st.regs.getXReg .X23).toBitVec = m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * i)
   x8 : (st.regs.getXReg .X8).toNat = 8 * (nf m0 + i)
-  x9 : (st.regs.getXReg .X9).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 24
+  x9 : (st.regs.getXReg .X9).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 32
 
 theorem frame_wf {m0 st : MachineData} {N : Nat} (hS : StackOk m0 N) (hF : 1840 ≤ N)
     (hk : Kept m0.dmem st.dmem) : (Env.ofMachine st [(fb m0, 1840)]).WF :=
@@ -162,7 +162,7 @@ omit [Host] in
 /-- Height `o` of the layout, read in the frame. -/
 theorem height_word {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st : MachineData}
     (hpre : BusLayoutPre L bl m0) (hfr : Frm m0 st) {o : Nat} (ho : o < 6) :
-    wordOf st.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 24 + BitVec.ofNat 64 (8 * o)) =
+    wordOf st.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 32 + BitVec.ofNat 64 (8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   obtain ⟨hS, -, -, -, -, -, -, -, -, -, hL, hLok, hO, -, -, hOL⟩ := hpre
   have hsz : L.tableLogHeights.size = 6 := hL.heights_size

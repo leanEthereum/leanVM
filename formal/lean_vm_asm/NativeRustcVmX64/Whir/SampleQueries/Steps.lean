@@ -47,7 +47,7 @@ theorem beq_of_toNat {x y : BitVec 64} : (x == y) = decide (x.toNat = y.toNat) :
 theorem bufWords_nil {d : DataMem} {p : BitVec 64} (h : WordAt d p 0) : BufWordsAt d p queryCap [] :=
   ⟨by decide, h, NativeRustcVm.wordsAt_nil _ _⟩
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`b9`**: the challenge counted; the outer loop goes on, or returns after the last. -/
 theorem b9_step (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {j r n : Nat} {s : TState}

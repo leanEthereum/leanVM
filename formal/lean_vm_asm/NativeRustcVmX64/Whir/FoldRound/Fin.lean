@@ -85,7 +85,7 @@ theorem not_lo {b : BitVec 64} {N x n : Nat} (hN : b.toNat + N ≤ 2 ^ 64) (hx :
   omega
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- The state's bytes are not the output's. -/
 theorem p_not_o (h : FoldRoundPre a s0 w m0) {j : Nat} (hj : j < stateBytes) :
@@ -103,7 +103,7 @@ theorem fb_not (h : FoldRoundPre a s0 w m0) {x : Nat} (hx : x < 184) :
 /-- The state's and the output's bytes are not the `TState`'s nor the decoded area's. -/
 theorem po_not_t (h : FoldRoundPre a s0 w m0) {q : BitVec 64}
     (hq : InRange (pA m0) stateBytes q ∨ InRange (oA m0) 40 q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q := by
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
   have hfp := h.2.1.footprint
   rcases hq with hq | hq
   · exact ⟨not_inRange_of_apart (pre_p h).2.2.1 (pre_p h).2.1 hfp.1.2 hq,
@@ -113,7 +113,7 @@ theorem po_not_t (h : FoldRoundPre a s0 w m0) {q : BitVec 64}
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
   {x1 x2 x3 x4 : EW} {s5 : TState}
 
 /-- A body state after a block whose changes are in the outputs. -/

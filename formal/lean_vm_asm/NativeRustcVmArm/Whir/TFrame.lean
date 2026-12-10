@@ -92,7 +92,7 @@ section
 variable [Labels]
 
 /-- **A function's context** with a `TState` at `t`. -/
-structure TCtx (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : DecArea)
+structure TCtx (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : NativeRustcVm.Region)
     (outs : BitVec 64 → Prop) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
@@ -101,13 +101,13 @@ structure TCtx (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : DecArea)
   hF : F ≤ N
   h16 : F % 16 = 0
   rc_outs : ∀ q, outs q → ¬InRange rcAddr 192 q
-  dec_outs : ∀ q, outs q → ¬InRange a.words (8 * a.len) q
+  dec_outs : ∀ q, outs q → ¬InRange a.addr a.size q
   t_outs : ∀ q, InRange t tstateBytes q → outs q
   frame_outs : ∀ q, outs q → ¬InRange (base m0 F) F q
 
 namespace TCtx
 
-variable {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : DecArea} {outs : BitVec 64 → Prop}
+variable {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region} {outs : BitVec 64 → Prop}
   {slots : List (Nat × XReg)} {keep : List XReg} {st : MachineData}
 
 theorem hN (c : TCtx m0 F N t a outs) : N ≤ m0.regs.SP.toNat := c.stack.2.1
@@ -177,7 +177,7 @@ theorem sponge_le' : spongeBytes ≤ tstateBytes := by decide
 
 /-- **`SpongeW::squeeze` on the `TState`'s sponge**: the challenge `(sq s).1` in X0, X1, the
 `TState` then `(sq s).2`. -/
-theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : DecArea}
+theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
     {outs : BitVec 64 → Prop} {slots : List (Nat × XReg)} {keep : List XReg}
     (c : TCtx m0 F N t a outs)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))

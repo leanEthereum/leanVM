@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.TPre
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 
 /-!
 # `accumulate_side`: the table loop's turn, to `eq_above` (x86-64)
@@ -24,7 +24,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- **The table loop's turn `j`, to `eq_above`'s return.** -/
 theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < bl.length) {st : MachineData} (hth : TH L rows bl Fm SL m0 j st)
     {R : MachineState → Prop}
     (cont : ∀ m2, St m0 (outs m0) (VT L rows bl Fm SL m0 j) D17 8 m2 →

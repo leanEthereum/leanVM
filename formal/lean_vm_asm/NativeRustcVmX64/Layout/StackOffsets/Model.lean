@@ -23,7 +23,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeVm.Model NativeRustcVm.Layout
 open NativeRustcVm (wordOf wordsOf WordAt WordsAt)
 open NativeVm.Math.Layout (placeStep getD_set! stackOffsets_order)
-open LeanVM.Protocol.Verifier (log2Ceil)
+open LeanVM (log2Ceil)
 
 @[expose] public section
 

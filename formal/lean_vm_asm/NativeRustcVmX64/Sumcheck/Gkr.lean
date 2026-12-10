@@ -28,7 +28,7 @@ theorem loop_spec (hp : Placed code k)
     (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
+    {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
     (hpre : SumcheckGkrPre a s pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s pt n m0 i m) :
     Eventually (step1 Host.exe) (Goal a s pt n m0 k) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfGkrStep.b2Offset)⟩ := by
   refine Sym.loop (fun c st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfGkrStep.b2Offset) ∧
@@ -54,7 +54,7 @@ theorem sumcheckGkr_spec (hp : Placed code k)
     (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) :
+    (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) :
     Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.entryLabel) (SumcheckGkrPre a s pt n) (SumcheckGkrPost a s pt n) := by
   intro m0 hpre
   rw [show Labels.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfGkrStep.b0Offset) from hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.entry_at]

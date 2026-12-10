@@ -23,7 +23,7 @@ the glued state at X6 (its rounds kept), given its callees' contracts. The prolo
 `read_commitment` (`entry`); then `read_scalars` and `grind(t, 15)` (`head`), the out-of-domain
 sample (`mid1`), `read_scalar` and `grind(t, 17)` (`mid2`), `sample_queries` and `squeeze`
 (`qry`), the zeroing loop (`zero_loop`), `memcpy`, `powers` and `query_openings` (`ops`),
-`each_row` (`rows`), `glue_level` and the epilogue (`glue`). Each `None` returns `0`.
+the rows' copy and `each_row` (`rows`), `glue_level` and the epilogue (`glue`). Each `None` returns `0`.
 -/
 
 namespace NativeRustcVmArm.Whir.NextLevel
@@ -37,7 +37,7 @@ variable [Host] {k : Nat}
 
 /-- **`next_level`'s contract.** -/
 theorem nextLevel_spec (hp : Placed code k)
-    (her : ∀ rows op, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre rows op)
+    (her : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
       (EachRowNextPost rows))
     (hgl : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.GlueLevel.entryLabel) (GlueLevelPre s) (GlueLevelPost s))
     (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
@@ -62,11 +62,12 @@ theorem nextLevel_spec (hp : Placed code k)
   exact head hp h hrc hrss hgr fun _ _ _ hpc h7 hr3 ↦
     mid1 hp h hsc hpc h7 fun _ _ _ hf hR h21 h23 h26 hF hos hts hsc4 ↦
       mid2 hp h hrs hgr (hr3.trans (tail3_eq hsc4)) hf hR h21 h23 h26 hF h7.size hos hts
+        (OpenOk.keep (NativeVm.Math.KeepsRoots.sampleChallenges _) hsc4 h7.oo)
         fun _ _ _ hpc6 h13 hr6 ↦
         qry hp h hsq hsqz hpc6 h13 hr6 fun _ _ _ _ hpc8 h17 hr8 ↦
           Eventually.bind (zero_loop hp h (i := 0) (by decide) hpc8 h17) fun _ ⟨hpc9, h57⟩ ↦
-            ops hp h hmc hpw hqo hpc9 h57 hr8 fun _ _ _ _ hpc10 h22 hr9 ↦
-              rows hp h her hpc10 h22 fun _ hpc11 h24 ↦ glue hp h hgl hpc11 h24 hr9
+            ops hp h hmc hpw hqo hpc9 h57 hr8 fun _ _ _ hpc10 h22 hr9 ↦
+              rows hp h hmc her hpc10 h22 hr9 fun _ _ hpc11 h25 hr10 ↦ glue hp h hgl hpc11 h25 hr10
 
 end
 

@@ -140,7 +140,7 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64}
     (hl : NativeRustcVm.Layout.LayoutWAt d a layout)
     (c : ColumnClaimW) : (c.onStack layout).isSome =
       (decide (c.column < 158) &&
-        NativeRustcVm.wordOf d (NativeRustcVm.Transcript.off a (120 + 24 * c.column)) != 0) := by
+        NativeRustcVm.wordOf d (NativeRustcVm.Transcript.off a (128 + 24 * c.column)) != 0) := by
   unfold ColumnClaimW.onStack
   by_cases hc : c.column < 158
   · have hc' : c.column < layout.placements.size := by rw [hl.placements_size]; exact hc
@@ -150,11 +150,11 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64}
     | none =>
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
-        (NativeRustcVm.Transcript.off a (120 + 24 * c.column)) 0 from hw)]
+        (NativeRustcVm.Transcript.off a (128 + 24 * c.column)) 0 from hw)]
     | some p =>
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
-        (NativeRustcVm.Transcript.off a (120 + 24 * c.column)) 1 from hw.1)]
+        (NativeRustcVm.Transcript.off a (128 + 24 * c.column)) 1 from hw.1)]
   · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 158 ≤ c.column; omega)]
     simp [hc]
 

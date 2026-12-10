@@ -91,7 +91,7 @@ public theorem ok_b5 : MidOk 160 16 slots (after b5 mS) = true ∧ In0 (after b5
 
 public theorem ok_b6 : MidOk 160 0 slots (after b6 mS) = true ∧ In0 (after b6 mS) ∧
     (∀ w ∈ (after b6 mS).mem, w.off + w.n ≤ 24) ∧
-    RegsAre (after b6 mS) [(.rdi, .reg .r12), (.rsi, .bin .add .W64 (.lit 24) (.reg .r15)),
+    RegsAre (after b6 mS) [(.rdi, .reg .r12), (.rsi, .bin .add .W64 (.lit 32) (.reg .r15)),
       (.rdx, .reg .r14), (.rcx, .reg .rbp), (.r8, .reg .r13), (.r9, .reg .rax)] ∧
     (∀ t < 8, findWrite 0 (8 + t) (after b6 mS).mem = some (.reg .rdx, t)) ∧
     (∀ t < 8, findWrite 0 (16 + t) (after b6 mS).mem = some (.reg .rbx, t)) := by

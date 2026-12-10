@@ -22,7 +22,7 @@ variable [Labels]
 
 /-- The frame, the state's head, the `α`s' slot `c`, the output. -/
 abbrev pushEnv (m0 st : MachineData) (c : Nat) : Env :=
-  Env.ofMachine st [(base m0 208, 208), (pA m0, 24), (off (pA m0) (24 + 16 * c), 16), (oA m0, 40)]
+  Env.ofMachine st [(base m0 192, 192), (pA m0, 24), (off (pA m0) (24 + 16 * c), 16), (oA m0, 40)]
 
 end
 
@@ -50,11 +50,12 @@ theorem foldW_claim (w : WhirStateW) (s5 : TState) (u0 v c0 c1 : EW) :
   have e6 : alA s5 * beA s5 * (c0 + c1) = p6 s5 c0 c1 := by
     show EW.mul _ ⟨c0.c0 ^^^ c1.c0, c0.c1 ^^^ c1.c1⟩ = _
     rw [UInt64.xor_comm c0.c0, UInt64.xor_comm c0.c1]; rfl
+  have e3 : (alA s5).square * v = p3 s5 v := rfl
   simp only [foldW]
-  rw [e1, e6]
+  rw [e1, e3, e6]
   rfl
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- The geometry of the push's areas. -/
 theorem push_geo (h : FoldRoundPre a s0 w m0) :
@@ -84,8 +85,8 @@ theorem push_wf (h : FoldRoundPre a s0 w m0) {st : MachineData} (hf : FFr m0 st)
   have hpo : OutOk m0 (tA m0) a (pA m0) stateBytes foldRoundStack := h.2.2.2.2.1.1
   have hoo : OutOk m0 (tA m0) a (oA m0) 40 foldRoundStack := h.2.2.2.2.2.1.1
   have hS : stateBytes = 61152 := rfl
-  have hNv : foldRoundStack = 800 := rfl
-  have hbF := base_toNat (m0 := m0) (F := 208) (by omega)
+  have hNv : foldRoundStack = 784 := rfl
+  have hbF := base_toNat (m0 := m0) (F := 192) (by omega)
   have hsl : (off (pA m0) (24 + 16 * c)).toNat = (pA m0).toNat + (24 + 16 * c) :=
     NativeRustcVm.toNat_add_ofNat (by omega)
   refine Env.wf_of ⟨⟨frame_mapped' h hf, base_noWrap (by omega)⟩,
@@ -100,12 +101,12 @@ theorem push_wf (h : FoldRoundPre a s0 w m0) {st : MachineData} (hf : FFr m0 st)
       intro e he
       simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     · rcases he with rfl | rfl | rfl
-      · show (base m0 208).toNat + 208 ≤ (pA m0).toNat ∨ (pA m0).toNat + 24 ≤ (base m0 208).toNat
+      · show (base m0 192).toNat + 192 ≤ (pA m0).toNat ∨ (pA m0).toNat + 24 ≤ (base m0 192).toNat
         omega
-      · show (base m0 208).toNat + 208 ≤ (off (pA m0) (24 + 16 * c)).toNat ∨
-          (off (pA m0) (24 + 16 * c)).toNat + 16 ≤ (base m0 208).toNat
+      · show (base m0 192).toNat + 192 ≤ (off (pA m0) (24 + 16 * c)).toNat ∨
+          (off (pA m0) (24 + 16 * c)).toNat + 16 ≤ (base m0 192).toNat
         omega
-      · show (base m0 208).toNat + 208 ≤ (oA m0).toNat ∨ (oA m0).toNat + 40 ≤ (base m0 208).toNat
+      · show (base m0 192).toNat + 192 ≤ (oA m0).toNat ∨ (oA m0).toNat + 40 ≤ (base m0 192).toNat
         omega
     · rcases he with rfl | rfl
       · show (pA m0).toNat + 24 ≤ (off (pA m0) (24 + 16 * c)).toNat ∨ _

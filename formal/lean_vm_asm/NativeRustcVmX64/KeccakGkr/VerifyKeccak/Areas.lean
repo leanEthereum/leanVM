@@ -100,14 +100,14 @@ theorem inR_nat {x q : BitVec 64} {n : Nat} (hnw : x.toNat + n ≤ 2 ^ 64)
     (h : NativeRustcVm.InRange x n q) : x.toNat ≤ q.toNat ∧ q.toNat < x.toNat + n :=
   (NativeRustcVm.inRange_iff hnw).mp h
 
-/-- **The `TState`** stays where a change misses it and its decoded words. -/
-theorem ts_keep {d d' : Mem 64} {R : BitVec 64 → Prop} {t : BitVec 64} {a : DecArea} {s : TState}
+/-- **The `TState`** stays where a change misses it and the proof area. -/
+theorem ts_keep {d d' : Mem 64} {R : BitVec 64 → Prop} {t : BitVec 64} {a : Region} {s : TState}
     (hts : TStateAt d t a s) (hk : Keeps d d') (hs : NativeRustcVm.SameOutside d d' R)
-    (htW : t.toNat + 760 ≤ 2 ^ 64) (hwW : a.words.toNat + 8 * a.len ≤ 2 ^ 64)
-    (hR : ∀ q, R q → (q.toNat < t.toNat ∨ t.toNat + 760 ≤ q.toNat) ∧
-      (q.toNat < a.words.toNat ∨ a.words.toNat + 8 * a.len ≤ q.toNat)) :
+    (htW : t.toNat + 688 ≤ 2 ^ 64) (hwW : a.addr.toNat + a.size ≤ 2 ^ 64)
+    (hR : ∀ q, R q → (q.toNat < t.toNat ∨ t.toNat + 688 ≤ q.toNat) ∧
+      (q.toNat < a.addr.toNat ∨ a.addr.toNat + a.size ≤ q.toNat)) :
     TStateAt d' t a s :=
-  have e : tstateBytes = 760 := rfl
+  have e : tstateBytes = 688 := rfl
   hts.frame hk (fun q hq ↦ ⟨fun ht ↦ by
       have := inR_nat (n := tstateBytes) (by rw [e]; exact htW) ht; have := hR q hq; omega,
     fun ht ↦ by have := inR_nat hwW ht; have := hR q hq; omega⟩) hs

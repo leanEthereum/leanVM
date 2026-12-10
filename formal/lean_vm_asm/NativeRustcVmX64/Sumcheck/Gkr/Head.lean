@@ -22,7 +22,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
 @[expose] public section
 
 /-- At `b8`, round `i`'s polynomial `msg` read, the state `s1`, the first `i` challenges `xs`. -/
-structure Mid [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (i : Nat) (xs msg : Array EW) (s1 : TState) (m : MachineData) : Prop where
   fr : FrG m0 n 8 m
   lt : i < n
@@ -43,7 +43,7 @@ structure Mid [Labels] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 
   ts : TStateAt m.dmem (tG m0) a s1
 
 /-- What the loop ends in: the exit (a rejection), or `.L8` after the last round. -/
-abbrev Goal [Host] (a : DecArea) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
+abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
     (k : Nat) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SumcheckGkrPost a s pt n m0 st.data) ∨
     (st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfGkrStep.b11Offset) ∧ Done a s pt n m0 st.data)
@@ -75,7 +75,7 @@ theorem Words.block (hwf : (frameEnv m0 d 192 rest (fun _ ↦ 0) ret).WF)
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
 
 /-- **`b6`, `b7`**: the tag of `eq`, `sumcheck_round_poly`; a rejection's exit or `b8` with the
 polynomial. -/

@@ -127,7 +127,7 @@ end
 
 public section
 
-theorem stack_eq : subspaceTableStack = 1024 := by decide
+theorem stack_eq : subspaceTableStack = 1008 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 864 := by decide
 

@@ -117,7 +117,7 @@ structure Cp (m0 m : MachineData) (sh v : EW) (j : Nat) (st : MachineData) : Pro
   same : SameOutside m.dmem st.dmem (InRange m0.regs.X5.toBitVec (16 * j))
   kept : Kept m.dmem st.dmem
 
-variable {a : DecArea} {s0 s3 : TState} {m0 m : MachineData} {k : Nat} {sh v : EW}
+variable {a : NativeRustcVm.Region} {s0 s3 : TState} {m0 m : MachineData} {k : Nat} {sh v : EW}
   {sp : Array EW}
 
 /-- The precondition's address facts the copy uses. -/

@@ -408,6 +408,11 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let some r := decodeReg64 regIdx | err "invalid pop reg"
     return (.regular .W64 .W64 (.pop (.reg (.low r .W64))), pos1 - off)
 
+  -- PUSH sign-extended imm32 (0x68) / imm8 (0x6A)
+  if op == 0x68 || op == 0x6A then
+    let (imm, pos2) ← if op == 0x68 then readS32 bs pos1 else readS8 bs pos1
+    return (.regular .W64 .W64 (.push (.imm (.int64 imm))), pos2 - off)
+
   -- IMUL r, r/m, imm32 (0x69) / imm8 (0x6B)
   if op == 0x69 || op == 0x6B then
     let m ← decodeModRM opW rex bs pos1

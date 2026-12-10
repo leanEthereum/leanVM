@@ -233,7 +233,7 @@ theorem open_weights_size {logSteps : Nat} {c : KeccakClaimW} {first count : Nat
 /-- The phase's grind: `bitLength 5 - 3 = 0` bits. -/
 theorem gBits_eq : gBits = 0 := by decide
 
-theorem bitLength_five : bitLength 5 = 3 := by decide
+theorem bitLength_five : LeanVM.bitLength 5 = 3 := by decide
 
 end
 

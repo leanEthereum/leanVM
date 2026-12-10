@@ -5,7 +5,7 @@ public import NativeRustcVmX64.Layout.PlacementsOf.Store
 /-!
 # `placements_of` on x86-64: a turn of the third loop (`b20` to `b28`)
 
-At `.L16` (`I3 m0 c`) `b22` loads `kappas[c]` and the column's slot byte. A column with a slot
+At `.L12` (`I3 m0 c`) `b22` loads `kappas[c]` and the column's slot byte. A column with a slot
 (`b23`, `b24`): the `q_keccak` offset plus `slot << kappa`, at most `158 · 2^36 + 63 · 2^36`, no
 carry. Without a slot (`b27`): an output lane (`b28`) has no placement; a stacked column (`b20`)
 its offset from `offsets`. Each then `b21` stores the placement (`store`, `turn3`).
@@ -15,7 +15,7 @@ namespace NativeRustcVmX64.Layout.PlacementsOf
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRustcVmX64.Transcript
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
+open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
 
 public section
@@ -59,7 +59,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset)) (hI : I3 m0 c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b32Offset) ∧ I3 m0 158 s.data))
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 158 s.data))
       st := by
   have hκ := hF.κ_le hc
   have hsum := hF.sumF_le' (keyF (κ m0) 4)
@@ -77,9 +77,9 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
     refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     beta_reduce
     rw [idx_eval]
-    show reg st.data .r14 + BitVec.ofNat 64 (8 * (reg st.data .rax).toNat) =
+    show reg st.data .r12 + BitVec.ofNat 64 (8 * (reg st.data .rax).toNat) =
       kk m0 + BitVec.ofNat 64 (8 * c) + BitVec.ofInt 64 0
-    rw [hI.r14, hI.rax, ofInt_zero64, BitVec.add_zero]
+    rw [hI.r12, hI.rax, ofInt_zero64, BitVec.add_zero]
   have hk22a : b22a.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) :=
     ((infix_take b22 2).trans b22_in_code (by simp [b22])).trans hp.1 (by simp [b22])
   have hk22b : b22b.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset + b22a.length) :=
@@ -131,7 +131,7 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
     simp only [PcOk] at hpc3
     obtain ⟨-, hno3⟩ := pc_of (P := ¬ κ m0 c < 64) hpc3 (by
       rw [SBool.eval, ult_eval, decide_not]
-      have e : ((Sym.reg .rcx).eval (frameEnv m0 st2.data 5120 [] (fun _ ↦ 0) 0)).toNat =
+      have e : ((Sym.reg .rcx).eval (frameEnv m0 st2.data 5136 [] (fun _ ↦ 0) 0)).toNat =
         κ m0 c := hcx2
       rw [e]; rfl)
     have hK3' := fun r (hr : r ∈ Reg64.rax :: .rcx :: .rdx :: cs) ↦ kreg hm3 hK3 hr
@@ -141,22 +141,22 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
     have hpow : s * 2 ^ κ m0 c ≤ 63 * 2 ^ 36 :=
       Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by decide) hκ)
     have hshl : ((Sym.bin .shl .W64 (.reg .rdx) (.reg .rcx)).eval
-        (frameEnv m0 st3.data 5120 [] (fun _ ↦ 0) 0)).toNat = s * 2 ^ κ m0 c :=
+        (frameEnv m0 st3.data 5136 [] (fun _ ↦ 0) 0)).toNat = s * 2 ^ κ m0 c :=
       shl_eval _ _ (by
         show (reg st3.data .rdx).toNat = _
         rw [hK3' .rdx (by simp), hdx, hsb]) (by
         show (reg st3.data .rcx).toNat = _
         rw [hK3' .rcx (by simp), hcx2]) (by omega) (by omega)
-    have h15 : ((Sym.reg .r15).eval (frameEnv m0 st3.data 5120 [] (fun _ ↦ 0) 0)).toNat =
+    have h15 : ((Sym.reg .rbx).eval (frameEnv m0 st3.data 5136 [] (fun _ ↦ 0) 0)).toNat =
         sumF (κ m0) (keyF (κ m0) 4) := by
-      show (reg st3.data .r15).toNat = _
-      rw [hK3' .r15 (by simp [cs])]; exact hI2.r15
+      show (reg st3.data .rbx).toNat = _
+      rw [hK3' .rbx (by simp [cs])]; exact hI2.rbx
     simp only [PcOk] at hpc4
     obtain ⟨hy4, -⟩ := pc_of (P := ¬ 2 ^ 64 ≤ sumF (κ m0) (keyF (κ m0) 4) + s * 2 ^ κ m0 c) hpc4
       (by rw [SBool.eval, addC_eval, h15, hshl, decide_not])
     have hI4 : I3 m0 c st4.data := (hI2.of hb3 hd3 fun r hr ↦ hK3' r (m_axd r hr)).of hb4 hd4
       fun r hr ↦ kreg hm4 hK4 (m_ax r hr)
-    refine store hp hF ((hy4 (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_15_at)) ⟨hI4, hc, ?_, ?_, ?_⟩
+    refine store hp hF ((hy4 (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_27_at)) ⟨hI4, hc, ?_, ?_, ?_⟩
     · rw [plF_slot hs]
       show (st4.data.regs.get64 .rsi).toNat = _
       rw [hm4.regs .rsi _ hsx4]; rfl
@@ -175,11 +175,11 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
       omega
   | none =>
     -- `b27`: the output byte
-    obtain ⟨hwfo, hmo, hvo⟩ := tab_run hF hb2 .keccakOutput length_out hI2.r12 hc hI2.rax
+    obtain ⟨hwfo, hmo, hvo⟩ := tab_run hF hb2 .keccakOutput length_out hI2.r13 hc hI2.rax
     rw [out_get hc] at hvo
     obtain ⟨hok5, hmem5, hK5⟩ := ok_b27
     refine stepR (b27_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b27 nofun
-      ((hy2 (by rw [hs]; rfl)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_19_at)) hb2 hwfo hmo hok5 hmem5
+      ((hy2 (by rw [hs]; rfl)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_13_at)) hb2 hwfo hmo hok5 hmem5
       fun st3 hm3 hpc3 hb3 hd3 ↦ ?_
     have hK3' := fun r (hr : r ∈ Reg64.rax :: .rcx :: cs) ↦ kreg hm3 hK5 hr
     have hI3 : I3 m0 c st3.data := hI2.of hb3 hd3 fun r hr ↦ hK3' r (m_ax r hr)
@@ -191,7 +191,7 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
       obtain ⟨hok6, hmem6, hsx6, hcx6, hdx6, hK6⟩ := ok_b28
       refine step0 hF (b28_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b28 nofun
         (hno3 (by simp [ho])) hb3 hok6 hmem6 fun st4 hm4 hpc4 hb4 hd4 ↦
-          store hp hF (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_15_at))
+          store hp hF (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_27_at))
             ⟨hI3.of hb4 hd4 fun r hr ↦ kreg hm4 hK6 hr, hc, ?_, ?_, ?_⟩
       · rw [plF_out hs ho]
         show (st4.data.regs.get64 .rsi).toNat = _
@@ -201,24 +201,24 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
     · -- `b20`: a stacked column, its offset
       have ho' : outF c = false := by simpa using ho
       have hblk : c ∈ blockList := mem_blockList hc (by rw [hs]; rfl) ho'
-      have p0 := hF.part (o := 16 + 8 * c) (l := 8) hb3 (by omega)
-      have hwf0 := Env.wf_of (env := Env.ofMachine st3.data [(off (fb m0) (16 + 8 * c), 8)]
+      have p0 := hF.part (o := 1296 + 8 * c) (l := 8) hb3 (by omega)
+      have hwf0 := Env.wf_of (env := Env.ofMachine st3.data [(off (fb m0) (1296 + 8 * c), 8)]
         (fun _ ↦ 0) 0) ⟨⟨p0.1, p0.2⟩, trivial⟩ (List.pairwise_singleton _ _)
-      have hm0 : Match (Env.ofMachine st3.data [(off (fb m0) (16 + 8 * c), 8)] (fun _ ↦ 0) 0)
-          (rdS (-8)) st3.data := by
+      have hm0 : Match (Env.ofMachine st3.data [(off (fb m0) (1296 + 8 * c), 8)] (fun _ ↦ 0) 0)
+          (rdS (-1288)) st3.data := by
         refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
         beta_reduce
         rw [idx_eval]
         show reg st3.data .rsp + BitVec.ofNat 64 (8 * (reg st3.data .rax).toNat) =
-          off (fb m0) (16 + 8 * c) + BitVec.ofInt 64 (-8)
-        rw [show reg st3.data .rsp = _ from hb3.fr.sp, hI3.rax, add_m8, off_sub _ (by omega)
+          off (fb m0) (1296 + 8 * c) + BitVec.ofInt 64 (-1288)
+        rw [show reg st3.data .rsp = _ from hb3.fr.sp, hI3.rax, add_m1288, off_sub _ (by omega)
           (by rw [hF.fb_toNat]; have := hF.rsp; omega), off_add,
-          show 16 + 8 * c - 8 = 8 + 8 * c by omega]
+          show 1296 + 8 * c - 1288 = 8 + 8 * c by omega]
       obtain ⟨hok7, hmem7, hdx7, hsx7, hK7⟩ := ok_b20
       refine stepR (b20_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b20 nofun
-        ((hy3 (by simp [ho'])).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_14_at)) hb3 hwf0 hm0 hok7 hmem7
+        ((hy3 (by simp [ho'])).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_26_at)) hb3 hwf0 hm0 hok7 hmem7
         fun st4 hm4 hpc4 hb4 hd4 ↦ ?_
-      have hld : (Sym.load 0 0 8).eval (Env.ofMachine st3.data [(off (fb m0) (16 + 8 * c), 8)]
+      have hld : (Sym.load 0 0 8).eval (Env.ofMachine st3.data [(off (fb m0) (1296 + 8 * c), 8)]
           (fun _ ↦ 0) 0) = (sumF (κ m0) (keyF (κ m0) c)).toUInt64.toBitVec :=
         load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hI3.offs c hblk)
       have hsum' := hF.sumF_le' (keyF (κ m0) c)
@@ -237,10 +237,10 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
         show (st4.data.regs.get64 .rdx).toNat = _
         rw [hm4.regs .rdx _ hdx7, hld, UInt64.toNat_toBitVec, toNat_toUInt64 (by omega)]
 
-/-- **The third loop**, from `.L16` at column `c` to `.L24` with every placement written. -/
+/-- **The third loop**, from `.L12` at column `c` to `.L18` with every placement written. -/
 theorem loop3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset)) (hI : I3 m0 c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b32Offset) ∧ I3 m0 158 s.data) st :=
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 158 s.data) st :=
   Sym.loop (fun n s ↦ ∃ c, c < 158 ∧ 158 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧ I3 m0 c s.data)
     (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ Eventually.mono (turn3 hp hF hc hpc hI) fun s' h ↦ by
       rcases h with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hI'⟩

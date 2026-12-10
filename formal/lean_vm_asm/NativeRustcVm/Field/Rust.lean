@@ -7,13 +7,15 @@ The word arithmetic of `rustc/vm/src/field.rs` on `BitVec 64`, line by line, as 
 executor meets it (`&&&`, `*`, `^^^`, `|||`, shifts, `BitVec.reverse` for `rbit`): the carry-less
 product by integer multiplication of the four classes of bit positions mod 4 (`clmulLow`), its
 high word by bit reversal (`clmul`), the reduction by `x^64 = x^4 + x^3 + x + 1` (`reduce`), the
-product in `K` (`kmul`), in `E` by Karatsuba (`ewMul`), the power (`kpow`, `kpowLoop`), the
-Itoh-Tsujii inverse (`sq`, `kinv`), and `bit_length`'s halving loop as rustc unrolls it
-(`bitLengthStep`, `bitLength`), with its uses `log2_ceil`, `grinding_bits`, `log2_strict`.
+product in `K` (`kmul`), the square by spreading the bits to the even positions (`spread`,
+`ksquare`), the product by `x` (`timesX`), in `E` by Karatsuba (`ewMul`), the square in `E`
+(`ewSquare`), the power (`kpow`, `kpowLoop`), the Itoh-Tsujii inverse (`sq`, `kinv`), and
+`bit_length`'s halving loop as rustc unrolls it (`bitLengthStep`, `bitLength`), with its uses
+`log2_ceil`, `grinding_bits`, `log2_strict`.
 
-Each is the model's (`NativeVm.Model`): `kmul_eq` (`NativeRustcVm.Field.Clmul`), `ewMul_eq`
-(`…EW`), `kpow_eq`, `kinv_eq` (`…Pow`), `bitLength_eq`, `log2Ceil_eq`, `grindingBits_eq`,
-`log2Strict_eq` (`…BitLength`).
+Each is the model's (`NativeVm.Model`): `kmul_eq` (`NativeRustcVm.Field.Clmul`), `ksquare_eq`,
+`ewSquare_eq` (`…Square`), `ewMul_eq` (`…EW`), `kpow_eq`, `kinv_eq` (`…Pow`), `bitLength_eq`,
+`log2Ceil_eq`, `grindingBits_eq`, `log2Strict_eq` (`…BitLength`).
 -/
 
 namespace NativeRustcVm.Field
@@ -54,8 +56,27 @@ def kmul (a b : BitVec 64) : BitVec 64 :=
   let p := clmul a b
   reduce p.1 p.2
 
-/-- `ksquare`. -/
-def ksquare (a : BitVec 64) : BitVec 64 := kmul a a
+/-- One step of `spread`: `x = (x | x << s) & m`. -/
+def spreadStep (s : Nat) (m x : BitVec 64) : BitVec 64 := (x ||| x <<< s) &&& m
+
+/-- `spread`: the low 32 bits of `a` at the even positions of a word, the odd ones `0`. -/
+def spread (a : BitVec 64) : BitVec 64 :=
+  spreadStep 1 0x5555555555555555#64 <| spreadStep 2 0x3333333333333333#64 <|
+    spreadStep 4 0x0F0F0F0F0F0F0F0F#64 <| spreadStep 8 0x00FF00FF00FF00FF#64 <|
+    spreadStep 16 0x0000FFFF0000FFFF#64 <| a &&& 0x00000000FFFFFFFF#64
+
+/-- `ksquare`: the carry-less square, the low half spread from the low 32 bits and the high half
+from the high ones, reduced. -/
+def ksquare (a : BitVec 64) : BitVec 64 := reduce (spread a) (spread (a >>> 32))
+
+/-- `times_x`: `x·a` in `K`, a shift and the modulus's low terms where `x^63` spills. -/
+def timesX (a : BitVec 64) : BitVec 64 := a <<< 1 ^^^ ((0#64 - (a >>> 63)) &&& 0x1B#64)
+
+/-- `EW::square`: `(c0 + c1·y)² = (c0² + c1²) + x·c1²·y`; the result's limbs. -/
+def ewSquare (a0 a1 : BitVec 64) : BitVec 64 × BitVec 64 :=
+  let s0 := ksquare a0
+  let s1 := ksquare a1
+  (s0 ^^^ s1, timesX s1)
 
 /-- `EW::mul`: the product in `E` (`y² = x·y + 1`), Karatsuba over the carry-less products;
 `self = (a0, a1)`, `b = (b0, b1)`, the result's limbs `(c0, c1)`. -/
@@ -69,11 +90,11 @@ def ewMul (a0 a1 b0 b1 : BitVec 64) : BitVec 64 × BitVec 64 :=
   let sh := (p1.2 <<< 1) ||| (p1.1 >>> 63)
   (reduce (p0.1 ^^^ p1.1) (p0.2 ^^^ p1.2), reduce (ml ^^^ sl) (mh ^^^ sh))
 
-/-- `kpow`'s loop: `while n != 0 { if n & 1 == 1 { acc = kmul(acc, base) } base = kmul(base,
-base); n >>= 1 }`, then `acc`. -/
+/-- `kpow`'s loop: `while n != 0 { if n & 1 == 1 { acc = kmul(acc, base) } base =
+ksquare(base); n >>= 1 }`, then `acc`. -/
 def kpowLoop (base acc n : BitVec 64) : BitVec 64 :=
   if _h : n = 0 then acc
-  else kpowLoop (kmul base base) (if n &&& 1#64 = 1#64 then kmul acc base else acc) (n >>> 1)
+  else kpowLoop (ksquare base) (if n &&& 1#64 = 1#64 then kmul acc base else acc) (n >>> 1)
 termination_by n.toNat
 decreasing_by
   have : n.toNat ≠ 0 := fun h0 ↦ _h (BitVec.eq_of_toNat_eq (by simpa using h0))

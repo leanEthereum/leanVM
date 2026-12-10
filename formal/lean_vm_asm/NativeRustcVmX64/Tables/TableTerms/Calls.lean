@@ -21,7 +21,7 @@ open NativeRustcVm (wordOf ewsOf)
 public section
 
 /-- A part of an output. -/
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨NativeRustcVm.Mapped.sub h.1 hk, NativeRustcVm.NoWrap.sub h.2.1 hk, apart_sub h.2.1 h.2.2.1 hk,
@@ -42,7 +42,7 @@ theorem cAl_eval [Labels] {env : Env} {b : Bool}
 theorem frame_wd {L : List (Nat × UInt64)} {p : Nat × UInt64} (hp : p ∈ L)
     (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280) : 8 ≤ p.1 ∧ p.1 + 8 ≤ 280 := hL p hp
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **A block of the body**, its writes in the frame and the regions `outs` of outputs. -/

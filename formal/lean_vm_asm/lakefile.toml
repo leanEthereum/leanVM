@@ -59,6 +59,10 @@ path = "rustc/vm/asm/vm-x86_64.s"
 name = "rustcVmNames"
 path = "rustc/ingest/vm-names.txt"
 
+[[input_file]]
+name = "rustcVmEmptyAligns"
+path = "rustc/ingest/vm-x86_64-empty-aligns.txt"
+
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
 [[lean_lib]]
 name = "VmAsmStatement"
@@ -68,6 +72,7 @@ globs = ["VmAsm.Statement.+"]
 [[lean_lib]]
 name = "VmAsm"
 roots = ["VmAsm.X64", "VmAsm.Arm"]
+globs = ["VmAsm.X64", "VmAsm.X64.+", "VmAsm.Arm", "VmAsm.Arm.+"]
 
 # The model the Rust mirrors and its equivalence with the statement's verifier.
 [[lean_lib]]
@@ -103,7 +108,6 @@ globs = [
   "NativeRustcVmArm.Mem",
   "NativeRustcVmArm.Placed",
   "NativeRustcVmArm.Placed.+",
-  "NativeRustcVmArm.Program",
   "NativeRustcVmArm.Program.+",
   "NativeRustcVmArm.Ring",
   "NativeRustcVmArm.Ring.+",
@@ -114,7 +118,6 @@ globs = [
   "NativeRustcVmArm.Sumcheck.+",
   "NativeRustcVmArm.Tables",
   "NativeRustcVmArm.Tables.+",
-  "NativeRustcVmArm.Top",
   "NativeRustcVmArm.Top.+",
   "NativeRustcVmArm.Transcript",
   "NativeRustcVmArm.Transcript.+",
@@ -144,7 +147,6 @@ globs = [
   "NativeRustcVmX64.Mem",
   "NativeRustcVmX64.Placed",
   "NativeRustcVmX64.Placed.+",
-  "NativeRustcVmX64.Program",
   "NativeRustcVmX64.Program.+",
   "NativeRustcVmX64.Ring",
   "NativeRustcVmX64.Ring.+",
@@ -173,16 +175,26 @@ needs = ["@/rustcVmArmInputs", "@/rustcVmNames"]
 name = "NativeRustcVmX64Code"
 roots = ["NativeRustcVmX64.Code"]
 globs = ["NativeRustcVmX64.Code.*"]
-needs = ["@/rustcVmX64Inputs", "@/rustcVmNames"]
+needs = ["@/rustcVmX64Inputs", "@/rustcVmNames", "@/rustcVmEmptyAligns"]
 
 [[lean_exe]]
 name = "print-rustc-code-vm-arm"
-root = "PrintRustcCodeArm"
+root = "PrintRustcCodeVmArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-vm-x64"
+root = "CheckLinkedElfVmX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-vm-arm"
+root = "CheckLinkedElfVmArm"
 srcDir = "cli"
 
 [[lean_exe]]
 name = "print-rustc-code-vm-x64"
-root = "PrintRustcCodeX64"
+root = "PrintRustcCodeVmX64"
 srcDir = "cli"
 
 # Non-vacuity witnesses of the linked-ELF statements on layouts of real linked ELFs (not a default target).

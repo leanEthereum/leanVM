@@ -16,7 +16,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm
 public section
 
 theorem ok_e4 : slotsOk (after b4 (after b1 (after b0 entryS))) slots = true ∧
-    ∀ w ∈ (after b4 (after b1 (after b0 entryS))).mem, w.r = 0 ∧ w.off + w.n ≤ 2672 := by
+    ∀ w ∈ (after b4 (after b1 (after b0 entryS))).mem, w.r = 0 ∧ w.off + w.n ≤ 2688 := by
   rw [after_eq run_b4e]; decide +kernel
 
 end

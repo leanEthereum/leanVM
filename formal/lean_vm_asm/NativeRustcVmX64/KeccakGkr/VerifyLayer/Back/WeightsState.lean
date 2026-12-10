@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Beta
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Index
+public import NativeVm.Field.Scaled
 
 /-! # Memory and register invariants of the layer weights loop -/
 
@@ -9,7 +10,7 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -17,15 +18,21 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 def lwF (eq : Array EW) (b : EW) (j : Nat) : EW :=
   eq.getD j 0 + b * (eq.getD (keccakAlong j 4) 0 + b * eq.getD (keccakAlong j 3) 0)
 
+/-- The frame's words the weights loop and the tail read: `β`, the equality kernel's, the layer
+weights', the scratch's addresses, the point's count, the `Scaled`, the claim, the claim's bit
+weights, the point's and the instance weights' `Buf`s; the three values. -/
 def weightWords (m0 : MachineData) (c : KeccakClaimW) (t : Array EW) (b : EW) :
     List (Nat × UInt64) :=
-  [(24, b.c0), (40, b.c1), (56, .ofBitVec (sA m0 + BitVec.ofNat 64 107520)),
-    (64, .ofBitVec (BitVec.ofNat 64 c.point.size)), (80, .ofBitVec (sA m0)),
-    (88, .ofBitVec (sA m0 + BitVec.ofNat 64 51200)), (96, .ofBitVec (cA m0)),
+  [(72, b.c0), (64, b.c1), (48, .ofBitVec (sA m0 + BitVec.ofNat 64 107520)),
+    (56, .ofBitVec (sA m0 + BitVec.ofNat 64 51200)), (80, .ofBitVec (sA m0)),
+    (96, c.point.size.toUInt64), (104, .ofBitVec (dA m0)), (112, .ofBitVec (cA m0)),
     (120, .ofBitVec (sA m0 + BitVec.ofNat 64 25600)),
-    (128, .ofBitVec (cA m0 + 280#64)), (224, .ofBitVec (cA m0 + 16#64))] ++ twl t
+    (216, .ofBitVec (cA m0 + 280#64)), (224, .ofBitVec (cA m0 + 16#64))] ++ twl t
 
-structure WMem (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (ch b : EW)
+/-- The offsets of `weightWords`. -/
+abbrev weightOS : List Nat := [72, 64, 48, 56, 80, 96, 104, 112, 120, 216, 224, 40, 88, 176, 184, 192, 200]
+
+structure WMem (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch b : EW)
     (pt lp t : Array EW) (s6 : TState) (j : Nat) (d : DataMem) : Prop where
   ts : TStateAt d (tA m0) a s6
   fw : FWs m0 d (weightWords m0 c t b)
@@ -35,22 +42,25 @@ structure WMem (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (ch b : EW)
   eq : NativeRustcVm.EWsAt d (sA m0 + BitVec.ofNat 64 107520) (eqKernel lp).toList
   lw : ∀ i < j, NativeRustcVm.EWAt d (sA m0 + BitVec.ofNat 64 (51200 + 16 * i))
     (lwF (eqKernel lp) b i)
+  sc : NativeRustcVm.Field.ScaledAt d (dA m0) (Scaled.fill b)
 
-structure WHead (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (ch b : EW)
+/-- **The weights loop's head** (`b75`): `j` weights stored, the index in R15, `16 j` in R12, the
+scratch in R8, the constant `2^58 - 2` in R14. -/
+structure WHead (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch b : EW)
     (pt lp t : Array EW) (s6 : TState) (j : Nat) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   mem : WMem m0 a c ch b pt lp t s6 j d.dmem
   lt : j < 1600
-  rbp : reg d .rbp = BitVec.ofNat 64 j
-  rbx : reg d .rbx = BitVec.ofNat 64 (16 * j)
-  r15 : reg d .r15 = sA m0
-  r13 : reg d .r13 = BitVec.ofNat 64 288230376151711742
+  r15 : reg d .r15 = BitVec.ofNat 64 j
+  r12 : reg d .r12 = BitVec.ofNat 64 (16 * j)
+  r8 : reg d .r8 = sA m0
+  r14 : reg d .r14 = BitVec.ofNat 64 288230376151711742
 
 end
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {s s6 : TState} {c : KeccakClaimW}
+variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
   {ch b : EW} {pt lp t : Array EW} {j : Nat}
 
 theorem wfScratch (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
@@ -72,19 +82,22 @@ theorem WMem.blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
     (hm : Match (envB m0 d ex (fun _ ↦ 0) ret) S d')
     (h0 : S.mem.all (fun w ↦ w.r == 0) = true) (hbr : belowRet 2016 S = true)
     (hin : writesIn S = true) (hmiss : missB 1224 744 S = true)
-    (hwords : [24, 40, 56, 64, 80, 88, 96, 120, 128, 224, 72, 104, 112, 184, 192, 200].all
-      (fun o ↦ decide (o + 8 ≤ 2024) && missB o 8 S) = true) :
+    (hwords : weightOS.all (fun o ↦ decide (o + 8 ≤ 2024) && missB o 8 S) = true) :
     WMem m0 a c ch b pt lp t s6 j d'.dmem := by
   have hf := frSame_blk hwf hm hin (show 1224 + 744 ≤ 2024 by decide) hmiss
   refine ⟨ts_blk0 hpre hwf hm h0 hbr h.ts,
-    FWs.blkO rfl hwf hm hin hwords h.fw,
+    FWs.blkO (os := weightOS) rfl hwf hm hin hwords h.fw,
     (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
     (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt
       (by rw [Array.length_toList]; omega),
-    scr_blk0E hpre hwf hm h0 hbr (by decide) (by rw [eqK_len hlp]; decide) h.eq, ?_⟩
-  intro i hi
-  exact scr_blk0 hpre hwf hm h0 hbr (by omega) (by change 51200 + 16 * i + 16 ≤ 205824; omega)
-    (h.lw i hi)
+    scr_blk0E hpre hwf hm h0 hbr (by decide) (by rw [eqK_len hlp]; decide) h.eq, ?_, ?_⟩
+  · intro i hi
+    exact scr_blk0 hpre hwf hm h0 hbr (by omega) (by change 51200 + 16 * i + 16 ≤ 205824; omega)
+      (h.lw i hi)
+  · exact h.sc.keep (geo_of hpre).hd (hm.sameOutside hwf) fun q hq hw ↦
+      (d_apart hpre (q := q) hq).1 0 2016 (by decide)
+        (by rw [NativeRustcVm.Transcript.off_zero]
+            exact written0 (geo_of hpre) h0 hbr hw)
 
 theorem WMem.leaf (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
     (h : WMem m0 a c ch b pt lp t s6 j d.dmem) (hpt : pt.size ≤ 30) (hlp : lp.size = 11)
@@ -96,18 +109,26 @@ theorem WMem.leaf (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
   have hs : SameOutside d.dmem d'.dmem
       (fun q ↦ InRange (stackBelow d Sk) Sk q ∨ False) :=
     NativeRustcVm.SameOutside.mono hso fun _ hq ↦ Or.inl hq
-  refine ⟨ht, FWs.keepR
-      (os := [24, 40, 56, 64, 80, 88, 96, 120, 128, 224, 72, 104, 112, 184, 192, 200])
-      rfl hf (by decide +kernel) h.fw,
+  refine ⟨ht, FWs.keepR (os := weightOS) rfl hf (by decide +kernel) h.fw,
     (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
     (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt
       (by rw [Array.length_toList]; omega),
     scr_call hpre (wFront_outs hpre) hb hSk hs (by decide)
-      (by rw [eqK_len hlp]; decide) (fun _ hq ↦ hq.elim) h.eq, ?_⟩
-  intro i hi
-  exact scr_call hpre (wFront_outs hpre) hb hSk hs
-    (xs := [lwF (eqKernel lp) b i]) (by omega) (by simp only [List.length_singleton]; omega)
-    (fun _ hq ↦ hq.elim) (h.lw i hi)
+      (by rw [eqK_len hlp]; decide) (fun _ hq ↦ hq.elim) h.eq, ?_, ?_⟩
+  · intro i hi
+    exact scr_call hpre (wFront_outs hpre) hb hSk hs
+      (xs := [lwF (eqKernel lp) b i]) (by omega) (by simp only [List.length_singleton]; omega)
+      (fun _ hq ↦ hq.elim) (h.lw i hi)
+  · refine h.sc.keep (geo_of hpre).hd hso fun q hq hs' ↦ ?_
+    have g := geo_of hpre
+    have hcc := (ctx hpre (F := 2000) (by decide)).inRange_callee
+      (hb.at_ hpre (wFront_outs hpre) (by decide)) hSk hs'
+    have h1 : InRange (stackBelow m0 3232) 3232 q := hcc.1
+    have := g.hd; have := g.hds; have := g.hN; have := g.top; have hsb := g.sbN
+    rw [Sym.inRange_iff (by omega), hsb] at h1
+    change InRange (dA m0) 22528 q at hq
+    rw [Sym.inRange_iff (by omega)] at hq
+    omega
 
 omit [Labels] in
 theorem scratchLoads {d : MachineData} {xs : Array EW} {p i : Nat}

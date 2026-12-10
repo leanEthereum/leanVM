@@ -31,6 +31,7 @@ variable [Host] {k : Nat}
 
 /-- **The turns**, from `OInv 0`. -/
 theorem turns (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
     (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineData} (hO : OInv m0 0 st) :
@@ -44,7 +45,7 @@ theorem turns (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
       obtain ⟨d, pc⟩ := s
       simp only at hpc
       subst hpc
-      refine (outer_step hp hkmul hkinv hpre.1 hO).mono fun s' h ↦ ?_
+      refine (outer_step hp hkmul hksq hkinv hpre.1 hO).mono fun s' h ↦ ?_
       rcases h with ⟨hO', hpc', hlt⟩ | h
       · exact .inr ⟨muOf m0 - (t + 1), by omega, t + 1, rfl, hpc', hO'⟩
       · exact .inl h)
@@ -62,6 +63,7 @@ theorem turns (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul
 /-- **`subspace_table`'s contract.** -/
 theorem subspaceTable_spec (hp : Placed code k)
     (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
     (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
@@ -78,7 +80,7 @@ theorem subspaceTable_spec (hp : Placed code k)
     rcases h with ⟨hO, hpc'⟩ | ⟨hD, hpc'⟩
     · simp only at hpc'
       subst hpc'
-      exact turns hp hkmul hkinv hmemcpy hpre hO
+      exact turns hp hkmul hksq hkinv hmemcpy hpre hO
     · simp only at hpc'
       subst hpc'
       exact finish_done hp hmemcpy hpre hD

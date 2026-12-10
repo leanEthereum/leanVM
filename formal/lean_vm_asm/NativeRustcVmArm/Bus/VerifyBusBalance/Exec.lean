@@ -7,9 +7,10 @@ public meta import NativeRustcVmArm.Code.Vm.VerifyBusBalance
 /-!
 # `verify_bus_balance`'s blocks, run by the symbolic executor
 
-`entryS`: region 0 the 5488-byte frame below SP, region 1 the layout at X1 (`b0`). `frS`: in the
-frame, SP its base. `frC`: region 1 the claims at X28 (`b24`). `frB`: region 1 the bus at X19
-(`b38`, `b47`). `frT`: region 1 the bus, X19 at its point (`b49`).
+`entryS`: region 0 the 5504-byte frame below SP, region 1 the layout at X1 (`b0`). `frS`: in the
+frame, SP its base. `frC`: region 1 the claims at X26 (`b24`). `frB`: region 1 the bus at X20
+(`b35`). `frF`: as `frB`, the forms' offsets in registers (`b38`). `frA`: region 1 the bus, the
+frame's word at `112` its point's address (`b37`, `b47`, `b49`).
 -/
 
 namespace NativeRustcVmArm.Bus.VerifyBusBalance
@@ -19,24 +20,25 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 @[expose] public section
 
 /-- At the entry: the frame (region 0) below SP, the layout at X1. -/
-def entryS : SState := init [(5488, true), (3912, false)] (.ptr 0 5488) [(.X1, .ptr 1 0)]
+def entryS : SState := init [(5504, true), (3920, false)] (.ptr 0 5504) [(.X1, .ptr 1 0)]
 
 /-- In the frame: region 0 at SP. -/
-def frS : SState := init [(5488, true)] (.ptr 0 0)
+def frS : SState := init [(5504, true)] (.ptr 0 0)
 
-/-- In the frame, region 1 the claims at X28. -/
-def frC : SState := init [(5488, true), (97288, false)] (.ptr 0 0) [(.X28, .ptr 1 0)]
+/-- In the frame, region 1 the claims at X26. -/
+def frC : SState := init [(5504, true), (97288, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
 
-/-- In the frame, region 1 the bus at X19. -/
-def frB : SState := init [(5488, true), (107768, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+/-- In the frame, region 1 the bus at X20. -/
+def frB : SState := init [(5504, true), (108864, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
-/-- As `frB`, the forms' offsets `b37` set in X23, X29, X27, X24, X21. -/
-def frF : SState := init [(5488, true), (107768, false)] (.ptr 0 0)
-  [(.X19, .ptr 1 0), (.X23, .lit 35568), (.X29, .lit 41496), (.X27, .lit 47424),
-    (.X24, .lit 53352), (.X21, .lit 59280)]
+/-- As `frB`, the forms' offsets `b37` set in X28, X29, X27, X23, X26. -/
+def frF : SState := init [(5504, true), (108864, false)] (.ptr 0 0)
+  [(.X20, .ptr 1 0), (.X28, .lit 35568), (.X29, .lit 41496), (.X27, .lit 47424),
+    (.X23, .lit 53352), (.X26, .lit 59280)]
 
-/-- In the frame, region 1 the bus, X19 at its point. -/
-def frT : SState := init [(5488, true), (107768, false)] (.ptr 0 0) [(.X19, .ptr 1 106704)]
+/-- In the frame, region 1 the bus, the frame's word at `112` its point's address. -/
+def frA : SState := init [(5504, true), (108864, false)] (.ptr 0 0)
+  (aliases := [(.load 0 112 8, 1, 106704)])
 
 end
 
@@ -77,9 +79,9 @@ sym_block run_b31 := exec b31 frS
 sym_block run_b32 := exec b32 frS
 sym_block run_b33 := exec b33 frS
 sym_block run_b34 := exec b34 frS
-sym_block run_b35 := exec b35 frS
+sym_block run_b35 := exec b35 frB
 sym_block run_b36 := exec b36 frS
-sym_block run_b37 := exec b37 frS
+sym_block run_b37 := exec b37 frA
 sym_block run_b38 := exec b38 frF
 sym_block run_b39 := exec b39 frS
 sym_block run_b40 := exec b40 frS
@@ -89,9 +91,9 @@ sym_block run_b43 := exec b43 frS
 sym_block run_b44 := exec b44 frS
 sym_block run_b45 := exec b45 frS
 sym_block run_b46 := exec b46 frS
-sym_block run_b47 := exec b47 frB
+sym_block run_b47 := exec b47 frA
 sym_block run_b48 := exec b48 frS
-sym_block run_b49 := exec b49 frT
+sym_block run_b49 := exec b49 frA
 sym_block run_b50 := exec b50 frS
 sym_block run_b51 := exec b51 frS
 

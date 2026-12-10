@@ -46,7 +46,7 @@ theorem ews3' {d : Mem 64} {p : BitVec 64} {x y z : EW}
   · rw [off_off]; exact h4
   · rw [off_off, off_off]; exact h5
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **A leaf call** from the frame at offset `32` (its changes in its stack only): the frame bytes
 from `32`, the `TState` and the `GkrStateW` kept. -/

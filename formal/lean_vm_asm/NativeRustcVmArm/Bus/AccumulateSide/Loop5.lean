@@ -26,17 +26,63 @@ public section
 variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
+/-- An entry argument (index below `30`) is the same in every turn. -/
+private theorem TT_shift_low {j i : Nat} (hi : i < 30) :
+    TT SL m0 L rows bl Fm j (shiftI i) = TT SL m0 L rows bl Fm (j + 1) i := by
+  have h90 : ¬90 ≤ i := by omega
+  have h190 : ¬190 ≤ i := by omega
+  have e : shiftI i = i := by unfold shiftI; simp only [h90, ↓reduceIte]
+  rw [e]
+  unfold TT T T0
+  simp only [h190, hi, ↓reduceIte]
+
+private theorem Tx_80 (j : Nat) :
+    Tx SL m0 (BA L rows bl) Fm j 80 = (tk SL m0).c0 := rfl
+
+private theorem Tx_81 (j : Nat) :
+    Tx SL m0 (BA L rows bl) Fm j 81 = (tk SL m0).c1 := rfl
+
+/-- `tk`'s limbs (indices `80`, `81`) are the same in every turn. -/
+private theorem TT_shift_tk {j i : Nat} (hi : i = 80 ∨ i = 81) :
+    TT SL m0 L rows bl Fm j (shiftI i) = TT SL m0 L rows bl Fm (j + 1) i := by
+  rcases hi with rfl | rfl <;>
+    simp only [shiftI, TT, T, T0, show ¬(90 ≤ 80) by decide, show ¬(190 ≤ 80) by decide,
+      show ¬(80 < 30) by decide, show ¬(90 ≤ 81) by decide, show ¬(190 ≤ 81) by decide,
+      show ¬(81 < 30) by decide, ↓reduceIte]
+  all_goals first
+    | rw [Tx_80, Tx_80]
+    | rw [Tx_81, Tx_81]
+
+/-- A turn's own value (index from `90`) is the next turn's at the index less `100`. -/
+private theorem TT_shift_hi {j i : Nat} (h1 : 90 ≤ i) (h2 : i < 190) :
+    TT SL m0 L rows bl Fm j (shiftI i) = TT SL m0 L rows bl Fm (j + 1) i := by
+  have e : shiftI i = i + 100 := by unfold shiftI; simp only [h1, ↓reduceIte]
+  have h3 : 190 ≤ i + 100 := by omega
+  have h4 : ¬190 ≤ i := by omega
+  rw [e]
+  unfold TT T
+  simp only [h3, h4, ↓reduceIte, Nat.add_sub_cancel]
+
+/-- The loop head's values in the next turn. -/
+private theorem TT_shift {j i : Nat} (h : i < 30 ∨ i = 80 ∨ i = 81 ∨ (90 ≤ i ∧ i < 190)) :
+    TT SL m0 L rows bl Fm j (shiftI i) = TT SL m0 L rows bl Fm (j + 1) i := by
+  rcases h with h | h | h | ⟨h1, h2⟩
+  · exact TT_shift_low h
+  · exact TT_shift_tk (.inl h)
+  · exact TT_shift_tk (.inr h)
+  · exact TT_shift_hi h1 h2
+
 private theorem holds_next {rs : List (BitVec 64 × Nat)} {m : MachineData} {j : Nat}
     (h : Holds rs (TT SL m0 L rows bl Fm j) (shiftD DL) m) :
     Holds rs (TT SL m0 L rows bl Fm (j + 1)) DL m := by
   intro p hp
   have h' := h (p.1, shiftI p.2) (List.mem_map.mpr ⟨p, hp, rfl⟩)
-  refine h'.trans ?_
+  refine h'.trans (TT_shift ?_)
   simp only [DL, DLr, DLf, DLf0, List.mem_cons, List.mem_append, List.mem_nil_iff, or_false,
     or_assoc] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals rfl
+  all_goals decide
 
 /-- **`b37`**: finish one table block and choose the next PC. -/
 theorem turn37 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)

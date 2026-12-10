@@ -6,14 +6,14 @@ public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0.Names
 /-!
 # The sides' locals, the closure's call (x86-64)
 
-From `b45` to the count side the frame's locals at `[104, 192)`, `[216, 232)`, `[248, 624)`,
-`[1800, 5472)` stay (`SideMem`): the bus's and the point's addresses, the point's length, the
-`pc_final`, the counts, the β, the memory's scalars, the closure's environment, the share, the
-weights, the point, the pull and count sides' layouts, the trees' second and third values.
+From `b45` to the count side the frame's locals at `[104, 184)`, `[208, 624)`, `[1800, 5472)`
+stay (`SideMem`): the bus's and the point's addresses, the point's length, the counts, the β, the
+memory's scalars, the closure's environment, the trees' second and third values, the `pc_final`,
+the share, the weights, the point, the pull and count sides' layouts.
 
 - `SideMem.of_keep`: through `KeepIv sideIv`.
 - `slice_prefix`, `fingerprints_extract5`: the closure's arguments as the model's.
-- `fpCall`: `verify_bus_balance::{closure#0}(624, 248, pc, …)`, RSP at the frame's offset `80`.
+- `fpCall`: `verify_bus_balance::{closure#0}(624, 240, pc, …)`, RSP at the frame's offset `80`.
 -/
 
 namespace NativeRustcVmX64.Bus.VerifyBusBalance
@@ -32,43 +32,42 @@ structure SideMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
   count : BusLayoutWAt d (loc m0 4584) (countL L)
   hw : NativeRustcVm.EWsAt d (loc m0 368) w.toList
   wsz : w.size = 16
-  hmem : NativeRustcVm.EWsAt d (loc m0 216) mem.toList
+  hmem : NativeRustcVm.EWsAt d (loc m0 208) mem.toList
   msz : mem.size = 2
-  w128 : NativeRustcVm.WordAt d (loc m0 128) (gpowK (2 ^ L.logBytecode - 1))
-  w136 : NativeRustcVm.WordAt d (loc m0 136) (tv.getD 1 0).c0
-  w320 : NativeRustcVm.WordAt d (loc m0 320) (tv.getD 1 0).c1
-  w312 : NativeRustcVm.WordAt d (loc m0 312) (tv.getD 2 0).c0
-  w304 : NativeRustcVm.WordAt d (loc m0 304) (tv.getD 2 0).c1
-  w168 : NativeRustcVm.WordAt d (loc m0 168) mf.c0
-  w160 : NativeRustcVm.WordAt d (loc m0 160) mf.c1
-  w152 : NativeRustcVm.WordAt d (loc m0 152) bf.c0
-  w144 : NativeRustcVm.WordAt d (loc m0 144) bf.c1
-  w184 : NativeRustcVm.WordAt d (loc m0 184) beta.c0
-  w176 : NativeRustcVm.WordAt d (loc m0 176) beta.c1
+  w320 : NativeRustcVm.WordAt d (loc m0 320) (gpowK (2 ^ L.logBytecode - 1))
+  w128 : NativeRustcVm.WordAt d (loc m0 128) (tv.getD 1 0).c0
+  w312 : NativeRustcVm.WordAt d (loc m0 312) (tv.getD 1 0).c1
+  w304 : NativeRustcVm.WordAt d (loc m0 304) (tv.getD 2 0).c0
+  w296 : NativeRustcVm.WordAt d (loc m0 296) (tv.getD 2 0).c1
+  w160 : NativeRustcVm.WordAt d (loc m0 160) mf.c0
+  w152 : NativeRustcVm.WordAt d (loc m0 152) mf.c1
+  w144 : NativeRustcVm.WordAt d (loc m0 144) bf.c0
+  w136 : NativeRustcVm.WordAt d (loc m0 136) bf.c1
+  w176 : NativeRustcVm.WordAt d (loc m0 176) beta.c0
+  w168 : NativeRustcVm.WordAt d (loc m0 168) beta.c1
   share : NativeRustcVm.EWAt d (loc m0 352) share
-  e0 : NativeRustcVm.WordAt d (loc m0 248) (UInt64.ofBitVec (loc m0 368))
-  e1 : NativeRustcVm.WordAt d (loc m0 256) (UInt64.ofBitVec (loc m0 216))
-  e2 : NativeRustcVm.WordAt d (loc m0 264) (UInt64.ofBitVec (loc m0 1800))
-  e3 : NativeRustcVm.WordAt d (loc m0 272) (min L.logMemory pt.size).toUInt64
-  e4 : NativeRustcVm.WordAt d (loc m0 280) (UInt64.ofBitVec (loc m0 1800))
-  e5 : NativeRustcVm.WordAt d (loc m0 288) (min L.logBytecode pt.size).toUInt64
-  e6 : NativeRustcVm.WordAt d (loc m0 296) (UInt64.ofBitVec (loc m0 352))
+  e0 : NativeRustcVm.WordAt d (loc m0 240) (UInt64.ofBitVec (loc m0 368))
+  e1 : NativeRustcVm.WordAt d (loc m0 248) (UInt64.ofBitVec (loc m0 208))
+  e2 : NativeRustcVm.WordAt d (loc m0 256) (UInt64.ofBitVec (loc m0 1800))
+  e3 : NativeRustcVm.WordAt d (loc m0 264) (min L.logMemory pt.size).toUInt64
+  e4 : NativeRustcVm.WordAt d (loc m0 272) (UInt64.ofBitVec (loc m0 1800))
+  e5 : NativeRustcVm.WordAt d (loc m0 280) (min L.logBytecode pt.size).toUInt64
+  e6 : NativeRustcVm.WordAt d (loc m0 288) (UInt64.ofBitVec (loc m0 352))
 
 /-- The sides' locals' intervals. -/
-abbrev sideIv : List (Nat × Nat) := [(104, 192), (216, 624), (1800, 5472)]
+abbrev sideIv : List (Nat × Nat) := [(104, 184), (208, 624), (1800, 5472)]
 
 theorem SideMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW}
     {beta mf bf share : EW} {d d' : Mem 64} (h : SideMem m0 L w pt tv mem beta mf bf share d)
     (hk : KeepIv sideIv m0 d d') : SideMem m0 L w pt tv mem beta mf bf share d' := by
   have psz := h.tail.psz
-  have i1 : (104, 192) ∈ sideIv := by simp
-  have i2 : (216, 624) ∈ sideIv := by simp
-  have i3 : (216, 624) ∈ sideIv := by simp
+  have i1 : (104, 184) ∈ sideIv := by simp
+  have i3 : (208, 624) ∈ sideIv := by simp
   have i4 : (1800, 5472) ∈ sideIv := by simp
-  have w1 : ∀ {o : Nat} {x : UInt64}, 104 ≤ o → o + 8 ≤ 192 →
+  have w1 : ∀ {o : Nat} {x : UInt64}, 104 ≤ o → o + 8 ≤ 184 →
       NativeRustcVm.WordAt d (loc m0 o) x → NativeRustcVm.WordAt d' (loc m0 o) x :=
     fun h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn i1 h1 h2) le_rfl
-  have w3 : ∀ {o : Nat} {x : UInt64}, 216 ≤ o → o + 8 ≤ 624 →
+  have w3 : ∀ {o : Nat} {x : UInt64}, 208 ≤ o → o + 8 ≤ 624 →
       NativeRustcVm.WordAt d (loc m0 o) x → NativeRustcVm.WordAt d' (loc m0 o) x :=
     fun h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn i3 h1 h2) le_rfl
   have hk4 : KeepIv tailIv m0 d d' := fun j ⟨p, hp, h1, h2⟩ ↦ hk j (by
@@ -81,14 +80,14 @@ theorem SideMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW
     BusLayoutWAt.of_same h.count (hk.sameIn i4 (by omega) (by have := busLayoutBytes_eq; omega)),
     NativeRustcVm.Tables.EWsAt.of_same h.hw (hk.sameIn i3 (n := 256) (by omega) (by omega))
       (by rw [Array.length_toList, h.wsz]), h.wsz,
-    NativeRustcVm.Tables.EWsAt.of_same h.hmem (hk.sameIn i2 (n := 32) (by omega) (by omega))
+    NativeRustcVm.Tables.EWsAt.of_same h.hmem (hk.sameIn i3 (n := 32) (by omega) (by omega))
       (by rw [Array.length_toList, h.msz]), h.msz,
-    w1 (by omega) (by omega) h.w128, w1 (by omega) (by omega) h.w136,
-    w3 (by omega) (by omega) h.w320, w3 (by omega) (by omega) h.w312,
-    w3 (by omega) (by omega) h.w304, w1 (by omega) (by omega) h.w168,
-    w1 (by omega) (by omega) h.w160, w1 (by omega) (by omega) h.w152,
-    w1 (by omega) (by omega) h.w144, w1 (by omega) (by omega) h.w184,
-    w1 (by omega) (by omega) h.w176,
+    w3 (by omega) (by omega) h.w320, w1 (by omega) (by omega) h.w128,
+    w3 (by omega) (by omega) h.w312, w3 (by omega) (by omega) h.w304,
+    w3 (by omega) (by omega) h.w296, w1 (by omega) (by omega) h.w160,
+    w1 (by omega) (by omega) h.w152, w1 (by omega) (by omega) h.w144,
+    w1 (by omega) (by omega) h.w136, w1 (by omega) (by omega) h.w176,
+    w1 (by omega) (by omega) h.w168,
     NativeRustcVm.Layout.EWAt.of_same h.share (hk.sameIn i3 (n := 16) (by omega) (by omega)) le_rfl,
     w3 (by omega) (by omega) h.e0, w3 (by omega) (by omega) h.e1, w3 (by omega) (by omega) h.e2,
     w3 (by omega) (by omega) h.e3, w3 (by omega) (by omega) h.e4, w3 (by omega) (by omega) h.e5,
@@ -120,17 +119,17 @@ theorem fingerprints_extract5 (w mem ml bl : Array EW) (share pc mc bc : EW) :
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 omit [Host] in
 /-- An environment word the closure reads. -/
-theorem envWord_eq {m : MachineData} (x1 : reg m .rsi = loc m0 248) {i : Nat} {v : UInt64}
-    (hw : NativeRustcVm.WordAt m.dmem (loc m0 (248 + 8 * i)) v) : envWord m i = v.toBitVec := by
+theorem envWord_eq {m : MachineData} (x1 : reg m .rsi = loc m0 240) {i : Nat} {v : UInt64}
+    (hw : NativeRustcVm.WordAt m.dmem (loc m0 (240 + 8 * i)) v) : envWord m i = v.toBitVec := by
   unfold envWord
   rw [x1, off_add]
   exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt hw)
 
-/-- **`verify_bus_balance::{closure#0}(624, 248, pc, mc, bc)`** from the frame, RSP at `80`: the
+/-- **`verify_bus_balance::{closure#0}(624, 240, pc, mc, bc)`** from the frame, RSP at `80`: the
 three fingerprints in the model's terms at `624`. -/
 theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
     (hfc : Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel) FpClosurePre FpClosurePost)
@@ -138,7 +137,7 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel ∧ retOf st.data = next)
     {w pt tv mem : Array EW} {beta mf bf share : EW}
     (hl : SideMem m0 L w pt tv mem beta mf bf share st.data.dmem)
-    (x0 : reg st.data .rdi = loc m0 624) (x1 : reg st.data .rsi = loc m0 248)
+    (x0 : reg st.data .rdi = loc m0 624) (x1 : reg st.data .rsi = loc m0 240)
     (cont : ∀ m2, St m0 88 m2 →
       NativeRustcVm.EWsAt m2.dmem (loc m0 624) (fingerprints w mem (pt.extract 0 L.logMemory)
         (pt.extract 0 L.logBytecode) share (EW.ofK (.ofBitVec (reg st.data .rdx)))
@@ -157,7 +156,7 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
   have lm := (pre_lay h).log_memory_le
   have lb := (pre_lay h).log_bytecode_le
   have ew0 : envWord st.data 0 = loc m0 368 := envWord_eq x1 hl.e0
-  have ew1 : envWord st.data 1 = loc m0 216 := envWord_eq x1 hl.e1
+  have ew1 : envWord st.data 1 = loc m0 208 := envWord_eq x1 hl.e1
   have ew2 : envWord st.data 2 = loc m0 1800 := envWord_eq x1 hl.e2
   have ew3 : envWord st.data 3 = (min L.logMemory pt.size).toUInt64.toBitVec := envWord_eq x1 hl.e3
   have ew4 : envWord st.data 4 = loc m0 1800 := envWord_eq x1 hl.e4
@@ -178,10 +177,10 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
     fun m2 fr2 hq2 hs2 hcs2 ↦ ?_
   · unfold FpClosurePre
     rw [x0, x1, ew0, ew1, ew2, ew3, ew4, ew5, ew6]
-    refine ⟨cal_stack h fr (by omega) hle, ⟨?_, ?_⟩, (io (j := 248) (n := 56) (by omega)
-      (by omega)).1, (io (j := 248) (n := 56) (by omega) (by omega)).2,
+    refine ⟨cal_stack h fr (by omega) hle, ⟨?_, ?_⟩, (io (j := 240) (n := 56) (by omega)
+      (by omega)).1, (io (j := 240) (n := 56) (by omega) (by omega)).2,
       io (j := 368) (n := 16 * 5) (by omega) (by omega),
-      io (j := 216) (n := 16 * 2) (by omega) (by omega), ?_, ?_,
+      io (j := 208) (n := 16 * 2) (by omega) (by omega), ?_, ?_,
       io (j := 352) (n := 16 * 1) (by omega) (by omega),
       (io (j := 624) (n := 48) (by omega) (by omega)).1,
       (io (j := 624) (n := 48) (by omega) (by omega)).2⟩
@@ -197,7 +196,7 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
   · obtain ⟨h1, -, hsv⟩ := hq2
     rw [x0, ew0, ew1, ew2, ew3, ew4, ew5, ew6, slice_prefix hl.tail.hpt psz,
       slice_prefix hl.tail.hpt psz, NativeRustcVm.ewOf_of_ewAt hl.share] at h1
-    have e1 : (NativeRustcVm.ewsOf st.data.dmem (loc m0 216) 2).toArray = mem := by
+    have e1 : (NativeRustcVm.ewsOf st.data.dmem (loc m0 208) 2).toArray = mem := by
       have := NativeRustcVm.ewsOf_of_ewsAt hl.hmem
       rw [Array.length_toList, hl.msz] at this
       rw [this]

@@ -59,7 +59,7 @@ structure ZInv [Labels] (m0 d0 : MachineData) (i : Nat) (d : MachineData) : Prop
   kept : Kept d0.dmem d.dmem
   same : NativeRustcVm.SameOutside d0.dmem d.dmem (NativeRustcVm.InRange (off (fb m0) 352) 1008)
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **A round of the zeroing loop** (`b6`). -/
 theorem zero_step (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d0 : MachineData} {i : Nat}
@@ -335,7 +335,7 @@ theorem sc_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       rcases hb with rfl | rfl | rfl | rfl | rfl
       · rw [ht]
         exact ((pre_got h).1 l hl).2.2.2 (reg m0 .rdi, tstateBytes) (by simp)
-      · exact ((pre_got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+      · exact ((pre_got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
       · exact got_apart_frame (pre_got h) h.1 hl N_ge (by omega)
       · exact got_apart_frame (pre_got h) h.1 hl N_ge (by omega)
       · exact ((pre_got h).1 l hl).2.2.2 (rcAddr, 192) (by simp)

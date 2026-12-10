@@ -63,7 +63,7 @@ theorem preRun_next (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} (hi 
   rw [stp_run, hr]
   rfl
 
-variable [Host] {k : Nat} {a : DecArea}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region}
 
 /-- **The product** (`b12`, `EW::mul`). -/
 theorem mul_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)

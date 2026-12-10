@@ -8,10 +8,10 @@ public meta import NativeRustcVmArm.Whir.Common
 /-!
 # `each_row` with `final_level`'s closure: its blocks, run by the symbolic executor
 
-Region 0 is always the 1952-byte frame below SP. `entryS` at the entry; `tableS` after
-`subspace_table` (X19 its output, at 552 in the frame); `rowsS` after `memcpy`, with the `Rows`
-(X22); `argS` at `b4`, with the folded scalars' count (the word at the entry's SP); `frameS` the frame alone;
-`headS` at `b6`, with query `j` (`qAddr`, X23 plus 8 times X25).
+Region 0 is always the 2448-byte frame below the entry's SP. `entryS` at the entry; `tableS` after
+`subspace_table` (X28 its output, at 1048 in the frame); `argS` at `b4`, with the table's pairs'
+address in X25 and the folded scalars' count (the word at the entry's SP); `headS` at `b5`, with
+query `j` at X23; `frameS` the frame alone.
 -/
 
 namespace NativeRustcVmArm.Whir.EachRowOfFinalLevel
@@ -21,20 +21,16 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EachRowOfFinalLevel
 @[expose] public section
 
 /-- The entry. -/
-def entryS : SState := init [(1952, true)] (.ptr 0 1952)
+def entryS : SState := init [(2448, true)] (.ptr 0 2448)
 /-- After `subspace_table`. -/
-def tableS : SState := init [(1952, true)] (.ptr 0 0) [(.X19, .ptr 0 552)]
-/-- After `memcpy`. -/
-def rowsS : SState := init [(1952, true), (32, false)] (.ptr 0 0) [(.X22, .ptr 1 0)]
+def tableS : SState := init [(2448, true)] (.ptr 0 0) [(.X28, .ptr 0 1048)]
 /-- At `b4`, with the word at the entry's SP. -/
 def argS : SState :=
-  init [(1952, true), (8, false)] (.ptr 0 0) [(.X26, .ptr 0 56)] [] [] [(.ptr 0 1952, 1, 0)]
-/-- Query `j`'s address. -/
-def qAddr : Sym := .bin .add .W64 (.reg .X23) (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X25))
-/-- At `b6`. -/
-def headS : SState := init [(1952, true), (8, false)] (.ptr 0 0) [] [] [] [(qAddr, 1, 0)]
+  init [(2448, true), (8, false)] (.ptr 0 0) [(.X25, .ptr 0 40)] [] [] [(.ptr 0 2448, 1, 0)]
+/-- At `b5`, query `j` at X23. -/
+def headS : SState := init [(2448, true), (8, false)] (.ptr 0 0) [] [] [] [(.reg .X23, 1, 0)]
 /-- The frame alone. -/
-def frameS : SState := init [(1952, true)] (.ptr 0 0)
+def frameS : SState := init [(2448, true)] (.ptr 0 0)
 
 end
 
@@ -43,13 +39,13 @@ set_option Elab.async false
 sym_block run_b0 := exec b0 entryS
 sym_block run_b1 := exec b1 tableS
 sym_block run_b2 := exec b2 (after b1 tableS)
-sym_block run_b3 := exec b3 rowsS
+sym_block run_b3 := exec b3 frameS
 sym_block run_b4 := exec b4 argS
-sym_block run_b5 := exec b5 frameS
-sym_block run_b6 := exec b6 headS
+sym_block run_b5 := exec b5 headS
+sym_block run_b6 := exec b6 frameS
 sym_block run_b7 := exec b7 frameS
-sym_block run_b8 := exec b8 frameS
-sym_block run_b9 := exec b9 (after b8 frameS)
+sym_block run_b8 := exec b8 (after b7 frameS)
+sym_block run_b9 := exec b9 frameS
 sym_block run_b10 := exec b10 frameS
 sym_block run_b11 := exec b11 frameS
 sym_block run_b12 := exec b12 frameS

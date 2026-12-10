@@ -1,67 +1,77 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.LeanvmVerify.Names
-public import NativeRustcVmArm.Top.Correct
 public import NativeRustcVmArm.Top.Assembly.VerifyExecution
-public import NativeRustcVmArm.Top.Assembly.Bus
-public import NativeRustcVmArm.Top.Assembly.Whir
-public import NativeRustcVmArm.Top.Leanvm.Reject
+public import NativeRustcVmArm.Top.Seed
+public import NativeRustcVmArm.Top.Verify
+public import NativeRustcVmArm.Top.Leanvm
+public import NativeVm.Equiv.Verify
 
 /-!
 # The end-to-end AArch64 verifier theorem
 
-`verify_correct` proves the rustc-generated `leanvm_verify` against the verifier model under its Rust safety contract, ABI stack, and loader facts. The entry's checks guard the result, and every callee contract is discharged by its assembly proof.
+`verify_correct` proves rustc's raw `leanvm_verify` assembly against `verifyWith`, the statement's
+verifier, under its Rust safety contract (`EntryPre`, with the program area holding
+`NativeVm.Model.prepare bytecode`), its AAPCS64 stack and return address, and the loader's
+read-only data. The entry's checks (`Checks`) guard the result, which is otherwise `0`; every
+callee contract is discharged by its assembly proof; only the working area and the stack frame
+change. The model's verdict is `verifyWith`'s by `NativeVm.Equiv.verify_eq`.
 -/
+
+namespace NativeRustcVmArm.Assembly
+
+open NativeRustcArm NativeRustcVmArm.Placement
+
+public section
+
+variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
+include hP
+
+theorem seed : Spec (label NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost :=
+  Top.Seed.seed_spec (placed_Seed hP) (memset hP) (keccakF hP) (memcpy hP)
+
+theorem verify : ∀ a bytes, Spec (label NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    (VerifyPost bytes) :=
+  Top.Verify.verify_spec (placed_Verify hP) (seed hP) (verifyExecution hP)
+
+theorem leanvmVerify : ∀ a bytes words pub, Spec (label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel)
+    (LeanvmVerifyPre a bytes words pub) (LeanvmVerifyPost a bytes words pub) :=
+  Top.Leanvm.leanvmVerify_spec (placed_LeanvmVerify hP) (verify hP)
+
+end
+
+end NativeRustcVmArm.Assembly
 
 namespace NativeRustcVmArm.VmVerifier
 
-open NativeRustcArm NativeVm NativeRustcVm.Top NativeRustcVm.Transcript NativeVm.Model
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open NativeRustcArm NativeVm NativeRustcVm NativeRustcVm.Top
 
 public section
 
 variable [NativeRustcArm.Host]
 
-/-- The complete verifier returns the model's verdict and preserves the caller's saved state. -/
-theorem verify_correct (hP : NativeRustcArm.Host.prog = Vm.code)
-    {bytes : List UInt8} {bytecode : List UInt64} {pub : Vector UInt64 4} {a : NativeVm.Entry.Areas}
-    {m : MachineData}
-    (hin : NativeVm.Entry.EntryPre m.dmem m.regs.X0 a bytes bytecode pub)
+/-- **The complete verifier returns `verifyWith`'s verdict** in X0 (`0` when an entry check
+fails), returns to X30, preserves the caller's saved state, and changes no byte outside the
+working area and its stack frame. -/
+theorem verify_correct (hP : VmAsm.Statement.Arm.AllPlaced)
+    {bytes : List UInt8} {bytecode : List UInt64} {pub : Vector UInt64 4}
+    {a : NativeVm.Entry.Areas} {m : MachineData}
+    (hin : NativeVm.Entry.EntryPre m.dmem m.regs.X0 a bytes (Model.prepare bytecode) pub)
+    (hbc : bytecode.length < 2 ^ 64)
     (hstack : StackOk m leanvmVerifyStack) (hrod : RodataAt m leanvmVerifyStack)
-    (hapS : ApartFrom (entryRegions m.regs.X0 a bytes.length bytecode.length)
+    (hapS : ApartFrom (entryRegions m.regs.X0 a bytes.length (Model.prepare bytecode).length)
       (stackBelow m leanvmVerifyStack) leanvmVerifyStack)
-    (hapR : ∀ r ∈ entryRegions m.regs.X0 a bytes.length bytecode.length, 0 < r.size →
-      RodataApart r.addr r.size) :
+    (hapR : ∀ r ∈ entryRegions m.regs.X0 a bytes.length (Model.prepare bytecode).length,
+      0 < r.size → RodataApart r.addr r.size) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧
-      st.data.regs.X0 = (if Checks a bytes.length bytecode.length
+      st.data.regs.X0 = (if Checks a bytes.length (Model.prepare bytecode).length
         then verdictWord bytes bytecode pub else 0) ∧
-      NativeRustcVm.SameOutside m.dmem st.data.dmem (NativeRustcVm.InAny
-        [⟨a.decoded.toBitVec, 8 * NativeVm.decodedWords bytes.length⟩,
-          ⟨a.work.toBitVec, NativeRustcVm.Top.workAreaBytes⟩, NativeRustcVmArm.stackR m leanvmVerifyStack]) ∧
+      NativeRustcVm.SameOutside m.dmem st.data.dmem
+        (InAny [⟨a.work.toBitVec, workAreaBytes⟩, stackR m leanvmVerifyStack]) ∧
       Saved m st.data) ⟨m, label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩ := by
-  classical
-  by_cases hc : Checks a bytes.length bytecode.length
-  · have hR : ∀ r ∈ usedRegions m.regs.X0 a bytes.length bytecode.length, 0 < r.size →
-        RodataApart r.addr r.size := by
-      intro r hr hp t
-      obtain ⟨s, hs, ha, hn⟩ := usedRegions_cover hc.1 hr
-      have h := hapR s hs (by omega) t
-      unfold NativeRustcVm.Apart at h ⊢
-      rw [ha] at h
-      omega
-    simpa only [ite_eq_left hc, verdictWord] using verify_correct_of_specs hP (Assembly.decode hP)
-      (Assembly.verifyExecution hP (Assembly.verifyBusBalance hP) (Assembly.keccakPhase hP)
-        (Assembly.nextLevel hP) (Assembly.finalLevel hP))
-      (hin.checked hc.1) hc.2 hstack hrod (hapS.used hc.1) hR
-  · have hctx := hapS ⟨m.regs.X0.toBitVec, 96⟩
-      (by simp [entryRegions, NativeVm.Entry.ctxWords]) (by change 0 < 96; decide)
-    refine NativeRustcArm.Eventually.mono
-      (Top.Leanvm.reject (Placement.placed_LeanvmVerify hP) hin.toContextAt hstack hctx hc)
-      fun st ⟨hpc, hx, hm, hs⟩ ↦ ⟨hpc, ?_, ?_, hs⟩
-    · simpa only [ite_eq_right hc] using hx
-    · intro p hp
-      exact hm p fun h ↦ hp ⟨stackR m leanvmVerifyStack,
-        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), h⟩
+  refine Eventually.mono (Assembly.leanvmVerify hP a bytes (Model.prepare bytecode) pub m
+    ⟨hstack, hrod, hin, hapS, hapR⟩) fun st ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, ?_, h3, h4⟩
+  rw [h2, Equiv.verify_eq bytecode pub bytes hbc]
+  rfl
 
 end
 

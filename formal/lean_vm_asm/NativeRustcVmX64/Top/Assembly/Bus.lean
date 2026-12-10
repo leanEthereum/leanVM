@@ -2,7 +2,6 @@ module
 
 public import NativeRustcVmX64.Top.Assembly.Layout
 public import NativeRustcVmX64.Top.Assembly.Sumcheck
-public import NativeRustcVmX64.Bus.ComputedBytecodeValue
 public import NativeRustcVmX64.Bus.Fingerprints
 public import NativeRustcVmX64.Bus.VerifyBusBalanceClosure0
 public import NativeRustcVmX64.Bus.BlockForm
@@ -13,17 +12,6 @@ public import NativeRustcVmX64.Bus.VerifyGkr
 public import NativeRustcVmX64.Bus.BusLayout
 public import NativeRustcVmX64.Bus.VerifyBusBalance.Main
 public import NativeRustcVmX64.Bus.AccumulateSide
-public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
-public import NativeRustcVmX64.Code.Vm.BlockForm.Names
-public import NativeRustcVmX64.Code.Vm.BusLayout.Names
-public import NativeRustcVmX64.Code.Vm.BytecodeShare.Names
-public import NativeRustcVmX64.Code.Vm.ComputedBytecodeValue.Names
-public import NativeRustcVmX64.Code.Vm.Fingerprints.Names
-public import NativeRustcVmX64.Code.Vm.GkrLayers.Names
-public import NativeRustcVmX64.Code.Vm.GkrStep.Names
-public import NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
-public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0.Names
-public import NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
 
 /-!
 # The bus's functions, placed in `leanvm_verify`'s program
@@ -38,13 +26,8 @@ open NativeRustcX64 NativeRustcVmX64.Placement
 
 public section
 
-variable [Host] (hP : Host.prog = Vm.code)
+variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
-
-theorem computedBytecodeValue :
-    Spec (label NativeRustcVmX64.Vm.ComputedBytecodeValue.entryLabel) ComputedBytecodeValuePre ComputedBytecodeValuePost :=
-  Bus.ComputedBytecodeValue.computedBytecodeValue_spec (placed_ComputedBytecodeValue hP)
-    (mleOfComputedBytecodeValue hP)
 
 theorem fingerprints : Spec (label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost :=
   Bus.Fingerprints.fingerprints_spec (placed_Fingerprints hP) (kpow hP) (dot hP)
@@ -88,7 +71,7 @@ theorem verifyBusBalance : ∀ a s L, Spec (label NativeRustcVmX64.Vm.VerifyBusB
   Bus.VerifyBusBalance.verifyBusBalance_spec (placed_VerifyBusBalance hP) (busLayout hP)
     (memcpy hP) (bitLength hP) (grind hP) (sampleChallenges hP) (squeeze hP) (verifyGkr hP)
     (readScalars hP) (readScalar hP) (pushClaim hP) (bytecodeShare hP)
-    (computedBytecodeValue hP) (kpow hP) (fpClosure hP) (accumulateSide hP) (bufEW63Extend hP)
+    (bufEW67Extend hP) (kpow hP) (fpClosure hP) (accumulateSide hP) (bufEW63Extend hP)
 
 end
 

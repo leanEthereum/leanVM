@@ -23,7 +23,7 @@ public section
 /-- The `GkrStateW`'s byte `o`. -/
 abbrev pt (m0 : MachineData) (o : Nat) : BitVec 64 := m0.regs.X3.toBitVec + BitVec.ofNat 64 o
 
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 /-- An interval of the `GkrStateW` is in it. -/
 theorem iv_sub (h : GkrStepPre a s0 g0 m0) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ 1064)
@@ -113,7 +113,7 @@ theorem AtCopy.of_iv (h : GkrStepPre a s0 g0 m0) {xs y vs : Array EW} {s' : TSta
   run := cp.run
 
 /-- **In the pair loop** (`.LGkrStep_17`), `j` pairs copied. -/
-structure PairInv (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure PairInv (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs y vs : Array EW) (s' : TState) (j : Nat) (m : MachineData) : Prop where
   cp : AtCopy a s0 g0 m0 xs y vs s' m
   x8 : (m.regs.getXReg .X8).toNat = xs.size / 2 * 2
@@ -124,7 +124,7 @@ structure PairInv (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData
   pre : NativeRustcVm.EWsAt m.dmem (pt m0 (56 + 16 * m0.regs.X1.toNat)) (xs.toList.take (2 * j))
 
 /-- **All pairs copied** (`b36`): `E = 2 ⌊|xs|/2⌋` challenges at the point's `D`. -/
-structure PairsDone (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure PairsDone (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs y vs : Array EW) (s' : TState) (m : MachineData) : Prop where
   cp : AtCopy a s0 g0 m0 xs y vs s' m
   x8 : (m.regs.getXReg .X8).toNat = xs.size / 2 * 2
@@ -191,7 +191,7 @@ theorem pt_add (o i : Nat) : pt m0 o + BitVec.ofNat 64 i = pt m0 (o + i) :=
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **A pair copied** (`b35`). -/
 theorem pair_step (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {xs y vs : Array EW}

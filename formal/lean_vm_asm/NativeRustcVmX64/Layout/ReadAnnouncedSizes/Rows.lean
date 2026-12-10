@@ -20,7 +20,7 @@ open NativeVm.Math.Layout (lmA rowsA rateA ite_false_of)
 
 public section
 
-variable [Host] {k : Nat} {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 /-- **After the checks** (`b10`, `b11`, `build_layout`). -/
 theorem from10 (hp : Placed code k)

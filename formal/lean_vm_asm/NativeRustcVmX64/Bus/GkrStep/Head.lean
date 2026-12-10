@@ -47,7 +47,7 @@ theorem keepB [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} 
     NativeRustcVm.BytesAt d'.dmem (off (fb m0) o) bs :=
   keep_frame hwf hm (by rcases hmid with h | h | h <;> exact writesIn_of_mid h) (by omega) hmiss h
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **`gkr_step` up to the combiner's evaluation**: the prologue, the first grind (of `0` bits),
 the combiner, its evaluation of the values. -/
@@ -143,7 +143,7 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
         rcases hb with rfl | rfl | rfl
         · rw [ht]
           exact ((pre_got h).1 l hl).2.2.2 (reg m0 .rdi, tstateBytes) (by simp)
-        · exact ((pre_got h).1 l hl).2.2.2 (a.words, 8 * a.len) (by simp)
+        · exact ((pre_got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
         · exact ((pre_got h).1 l hl).2.2.2 (rcAddr, 192) (by simp)⟩
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq ↦ by
       rw [edi3] at hq; exact hq.elim .inr .inl, hq.2.2.2⟩)
@@ -207,12 +207,12 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have hpre6 : SqueezePre s0.sponge st6.data := by
     unfold SqueezePre
     rw [edi6]
-    have h1 : t.toNat + 760 ≤ (stackBelow st6.data squeezeStack).toNat ∨
+    have h1 : t.toNat + 688 ≤ (stackBelow st6.data squeezeStack).toNat ∨
         (stackBelow st6.data squeezeStack).toNat + (squeezeStack + 8) ≤ t.toNat := htok6.1
-    have h2 : t.toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok6.2.2
-    have hnw : t.toNat + 760 ≤ 2 ^ 64 := hfp.1.2
+    have h2 : t.toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok6.2.2
+    have hnw : t.toNat + 688 ≤ 2 ^ 64 := hfp.1.2
     refine ⟨c32.stackOk hat6 hle6, c32.rcAt hat6 hle6,
-      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_, ?_, ?_⟩,
+      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_, ?_, ?_⟩,
       hts6.sponge, ?_⟩
     · show t.toNat + 328 ≤ 2 ^ 64; omega
     · show t.toNat + 328 ≤ _ ∨ _ ≤ t.toNat; omega
@@ -247,7 +247,7 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       hsp7
     rintro (h' | h')
     · exact hq (.inr h')
-    · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := spongeBytes) hfp.1.2 (by show 0 + 328 ≤ 760; omega)
+    · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := spongeBytes) hfp.1.2 (by show 0 + 328 ≤ 688; omega)
         (by rwa [off_zero])
       exact hq (.inl ⟨j, hj, hw.2, hq'⟩)
   have hgs7 : GkrStateWAt m7.dmem p g0 :=

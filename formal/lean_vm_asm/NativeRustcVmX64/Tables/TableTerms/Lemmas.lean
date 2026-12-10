@@ -90,7 +90,7 @@ theorem FW.call {m0 d d' : MachineData} {R : BitVec 64 → Prop} (hb : Bd m0 272
     (hL p hp).2 (hRo p hp) (h p hp)
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- The entry's context. -/

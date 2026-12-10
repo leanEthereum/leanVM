@@ -111,7 +111,7 @@ end
 
 public section
 
-theorem stack_eq : inducedWeightStack = 2224 := by decide
+theorem stack_eq : inducedWeightStack = 2208 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1200 := by decide
 

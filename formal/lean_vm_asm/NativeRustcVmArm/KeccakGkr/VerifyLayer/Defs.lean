@@ -22,6 +22,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVm (Region)
 open NativeRustcVm.Transcript (tstateBytes)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
+open NativeRustcVm.Field (scaledBytes)
 
 @[expose] public section
 
@@ -31,6 +32,8 @@ abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 abbrev cA (m0 : MachineData) : BitVec 64 := m0.regs.X3.toBitVec
 /-- The scratch. -/
 abbrev sA (m0 : MachineData) : BitVec 64 := m0.regs.X4.toBitVec
+/-- The `Scaled`. -/
+abbrev dA (m0 : MachineData) : BitVec 64 := m0.regs.X5.toBitVec
 
 /-- The prologue's slots, at the frame's top. -/
 def slots : List (Nat × XReg) :=
@@ -41,7 +44,7 @@ def slots : List (Nat × XReg) :=
 scratch's `layerRegion`. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
   InRange (base m0 2032) 1936 q ∨ InRange (tA m0) tstateBytes q ∨ InRange (cA m0) claimBytes q ∨
-    InRange (sA m0 + BitVec.ofNat 64 25600) 114688 q
+    InRange (sA m0 + BitVec.ofNat 64 25600) 114688 q ∨ InRange (dA m0) 22528 q
 
 /-- **The body.** -/
 abbrev Body (m0 m : MachineData) : Prop := Fr m0 2032 verifyLayerStack slots [] (outs m0) m
@@ -52,7 +55,7 @@ abbrev runL (s : TState) (c : KeccakClaimW)
   (verifyKeccakLayer m0.regs.X1.toNat m0.regs.X2.toNat c).run s
 
 /-- **The goal**: back at the caller, the postcondition. -/
-def Goal [Labels] (a : NativeRustcVm.Transcript.DecArea) (s : TState) (c : KeccakClaimW)
+def Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (c : KeccakClaimW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ VerifyLayerPost a s c m0 st.data
 
@@ -62,15 +65,20 @@ theorem stack_eq : verifyLayerStack = 3648 := by decide
 structure Geo (m0 : MachineData) : Prop where
   hN : 3648 ≤ m0.regs.SP.toNat
   hal : m0.regs.SP.toNat % 16 = 0
-  ht : (tA m0).toNat + 760 ≤ 2 ^ 64
+  ht : (tA m0).toNat + 688 ≤ 2 ^ 64
   hc : (cA m0).toNat + 768 ≤ 2 ^ 64
   hs : (sA m0).toNat + 205824 ≤ 2 ^ 64
-  hts : (tA m0).toNat + 760 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (tA m0).toNat
+  hts : (tA m0).toNat + 688 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (tA m0).toNat
   hcs : (cA m0).toNat + 768 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (cA m0).toNat
   hss : (sA m0).toNat + 205824 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (sA m0).toNat
-  htc : (tA m0).toNat + 760 ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ (tA m0).toNat
-  htsc : (tA m0).toNat + 760 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (tA m0).toNat
+  htc : (tA m0).toNat + 688 ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ (tA m0).toNat
+  htsc : (tA m0).toNat + 688 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (tA m0).toNat
   hcsc : (cA m0).toNat + 768 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (cA m0).toNat
+  hd : (dA m0).toNat + 22528 ≤ 2 ^ 64
+  hds : (dA m0).toNat + 22528 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (dA m0).toNat
+  htd : (tA m0).toNat + 688 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (tA m0).toNat
+  hcd : (cA m0).toNat + 768 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (cA m0).toNat
+  hsd : (sA m0).toNat + 205824 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (sA m0).toNat
 
 theorem Geo.sp_lt (m0 : MachineData) : m0.regs.SP.toNat < 2 ^ 64 := m0.regs.SP.toBitVec.isLt
 
@@ -113,7 +121,7 @@ end
 
 public section
 
-variable {a : NativeRustcVm.Transcript.DecArea} {s : TState} {c : KeccakClaimW}
+variable {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
   {m0 : MachineData}
 
 theorem areas_ok {m : MachineData} {n : Nat} {ws rs : List Region} (h : Areas m n ws rs)
@@ -144,18 +152,25 @@ theorem geo_of [Labels] (h : VerifyLayerPre a s c m0) : Geo m0 := by
   have ht := (areas_ok hA (r := ⟨tA m0, tstateBytes⟩) (by simp)).2
   have hc := (areas_ok hA (r := ⟨cA m0, claimBytes⟩) (by simp)).2
   have hs := (areas_ok hA (r := ⟨sA m0, NativeRustcVm.KeccakGkr.scratchBytes⟩) (by simp)).2
+  have hd := (areas_ok hA (r := ⟨dA m0, scaledBytes⟩) (by simp)).2
   have h1 := areas_stack hA (w := ⟨tA m0, tstateBytes⟩) (by simp)
   have h2 := areas_stack hA (w := ⟨cA m0, claimBytes⟩) (by simp)
   have h3 := areas_stack hA (w := ⟨sA m0, NativeRustcVm.KeccakGkr.scratchBytes⟩) (by simp)
+  have h3' := areas_stack hA (w := ⟨dA m0, scaledBytes⟩) (by simp)
+  have h7 := areas_ws hA (i := 0) (j := 3) (by simp) (by simp) (by omega)
+  have h8 := areas_ws hA (i := 1) (j := 3) (by simp) (by simp) (by omega)
+  have h9 := areas_ws hA (i := 2) (j := 3) (by simp) (by simp) (by omega)
   have h4 := areas_ws hA (i := 0) (j := 1) (by simp) (by simp) (by omega)
   have h5 := areas_ws hA (i := 0) (j := 2) (by simp) (by simp) (by omega)
   have h6 := areas_ws hA (i := 1) (j := 2) (by simp) (by simp) (by omega)
-  simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h4 h5 h6
-  unfold NativeRustcVm.NoWrap at ht hc hs
-  unfold Apart at h1 h2 h3
-  unfold Apart at h4 h5 h6
-  simp only [stack_eq, tstateBytes, claimBytes, NativeRustcVm.KeccakGkr.scratchBytes] at *
-  exact ⟨hN, hS.1, ht, hc, hs, by omega, by omega, by omega, h4, h5, h6⟩
+  simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h4 h5 h6 h7 h8 h9
+  unfold NativeRustcVm.NoWrap at ht hc hs hd
+  unfold Apart at h1 h2 h3 h3'
+  unfold Apart at h4 h5 h6 h7 h8 h9
+  simp only [stack_eq, tstateBytes, claimBytes, NativeRustcVm.KeccakGkr.scratchBytes,
+    show scaledBytes = 22528 from by decide] at *
+  exact ⟨hN, hS.1, ht, hc, hs, by omega, by omega, by omega, h4, h5, h6, hd, by omega, h7, h8,
+    h9⟩
 
 /-- **A byte outside a range**, as numbers. -/
 theorem notIn {x b : BitVec 64} {n j : Nat} (hx : x.toNat + n ≤ 2 ^ 64)
@@ -170,11 +185,13 @@ theorem outs_slot (g : Geo m0) {j : Nat} (hj1 : 1936 ≤ j) (hj2 : j < 2032) :
   have := g.hN; have := Geo.sp_lt m0; have hb := g.bN
   have := g.ht; have := g.hc; have := g.hs; have := g.hts; have := g.hcs; have := g.hss
   have hbj : (base m0 2032).toNat + j < 2 ^ 64 := by omega
-  rintro (h | h | h | h)
+  have := g.hd; have := g.hds
+  rintro (h | h | h | h | h)
   · exact notIn (by rw [hb]; omega) hbj (by rw [hb]; omega) h
   · exact notIn (by simpa [tstateBytes] using g.ht) hbj (by simp only [tstateBytes]; omega) h
   · exact notIn (by simpa [claimBytes] using g.hc) hbj (by simp only [claimBytes]; omega) h
   · exact notIn (by rw [g.sa (by omega)]; omega) hbj (by rw [g.sa (by omega)]; omega) h
+  · exact notIn (by omega) hbj (by omega) h
 
 theorem slots_bound : ∀ p ∈ slots, 1936 ≤ p.1 ∧ p.1 + 8 ≤ 2032 := by decide
 

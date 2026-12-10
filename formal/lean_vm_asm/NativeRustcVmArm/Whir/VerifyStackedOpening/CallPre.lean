@@ -31,7 +31,7 @@ def basisOf (s : TState) (layout : LayoutW) (target : EW) (point coefficients : 
   ⟨scalesOf s layout cs, stackClaims layout target point coefficients cs z value⟩
 
 /-- **At the call of `whir_levels`.** -/
-structure AtCall [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtCall [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   fr : OFr m0 (outsF m0) st
@@ -54,7 +54,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -201,12 +201,13 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
       BasisIn st (loc m0 56) (baOf layout cs m0) whirLevelsStack o n := fun o n ho hr ↦
     ⟨⟨h.loc_readable hf (by decide), h.loc_off hf hle (by decide)⟩, h.loc_apart ho (by decide),
       fun r hr' ↦ ⟨(hregs r hr').1, hr r hr'⟩⟩
-  refine ⟨?_, ?_, ?_, ⟨m0.regs.X2.toNat, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, h.openOk, ⟨m0.regs.X2.toNat, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩
   · rw [e0]
     exact ⟨cF.stackOk hf hle, cF.rcAt hf hle, h.rodataAt hF hf hle, cF.tstateOk hf hle,
       h.wt.2.2.2.2⟩
   · rw [e0]; exact hc.ts
-  · show s.roots.size + ls.length ≤ 8
+  · show s.roots.size + ls.length ≤ 6 + 1
     have := h.roots; have := hc.len; omega
   · rw [e1]; exact hc.lad
   · rw [hc.x5]; exact (natCast_toUInt64_toNat (by have := hc.len; omega)).symm

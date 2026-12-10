@@ -18,16 +18,17 @@ namespace NativeRustcVmArm.Top.VerifyExecution
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm.Top (workAreaBytes)
+open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {a : DecArea} {m0 st : MachineData}
+variable [Labels] {a : Region} {m0 st : MachineData}
 
 theorem Geo.inT (g : Geo a m0) {p : BitVec 64} (hp : InRange m0.regs.X0.toBitVec tstateBytes p) :
-    m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 760 :=
+    m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 688 :=
   (inRange_nat g.tN).mp hp
 
-theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < 495552) (hn : o + n ≤ 495552) {p : BitVec 64}
+theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) {p : BitVec 64}
     (hp : InRange (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n p) :
     m0.regs.X4.toBitVec.toNat + o ≤ p.toNat ∧ p.toNat < m0.regs.X4.toBitVec.toNat + o + n := by
   have hw := g.wAddr ho
@@ -35,9 +36,9 @@ theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < 495552) (hn : o + n ≤ 495
   rw [inRange_nat (by rw [hw]; omega), hw] at hp
   exact hp
 
-theorem At.inStk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) {p : BitVec 64}
+theorem At.inStk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) {p : BitVec 64}
     (hp : InRange (stackBelow st N) N p) :
-    m0.regs.SP.toBitVec.toNat - 96 - N ≤ p.toNat ∧ p.toNat < m0.regs.SP.toBitVec.toNat - 96 := by
+    m0.regs.SP.toBitVec.toNat - 112 - N ≤ p.toNat ∧ p.toNat < m0.regs.SP.toBitVec.toNat - 112 := by
   have hsb := h.sb g hN
   have := g.s
   have hsl := m0.regs.SP.toBitVec.isLt
@@ -46,7 +47,7 @@ theorem At.inStk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) {p :
 
 /-- **The working area's bytes from `o`** stay the same across a change outside them. -/
 theorem Geo.sameW (g : Geo a m0) {d d' : DataMem} {W : BitVec 64 → Prop}
-    (hs : SameOutside d d' W) {o n : Nat} (ho : o < 495552) (hn : o + n ≤ 495552)
+    (hs : SameOutside d d' W) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568)
     (hW : ∀ p, W p → p.toNat < m0.regs.X4.toBitVec.toNat + o ∨
       m0.regs.X4.toBitVec.toNat + o + n ≤ p.toNat) :
     NativeRustcVm.Layout.Same d d' (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n :=
@@ -61,10 +62,10 @@ theorem Geo.sameW (g : Geo a m0) {d d' : DataMem} {W : BitVec 64 → Prop}
 theorem At.wordsAt' (h : At m0 st) (g : Geo a m0) {x : BitVec 64} {ws : List UInt64}
     (hw : NativeRustcVm.WordsAt m0.dmem x ws) (hN : x.toNat + 8 * ws.length ≤ 2 ^ 64)
     (ht : x.toNat + 8 * ws.length ≤ m0.regs.X0.toBitVec.toNat ∨
-      m0.regs.X0.toBitVec.toNat + 760 ≤ x.toNat)
+      m0.regs.X0.toBitVec.toNat + 688 ≤ x.toNat)
     (hww : x.toNat + 8 * ws.length ≤ m0.regs.X4.toBitVec.toNat ∨
-      m0.regs.X4.toBitVec.toNat + 495552 ≤ x.toNat)
-    (hs : x.toNat + 8 * ws.length ≤ m0.regs.SP.toBitVec.toNat - 18384 ∨
+      m0.regs.X4.toBitVec.toNat + 801568 ≤ x.toNat)
+    (hs : x.toNat + 8 * ws.length ≤ m0.regs.SP.toBitVec.toNat - 18416 ∨
       m0.regs.SP.toBitVec.toNat ≤ x.toNat) : NativeRustcVm.WordsAt st.dmem x ws :=
   wordsAt_keep hw h.body.same hN fun p hp ↦ by
     rcases g.writable hp with hp | hp | hp <;> omega
@@ -74,15 +75,8 @@ theorem At.bc (h : At m0 st) (g : Geo a m0) {bcw : List UInt64}
     (hl : bcw.length = m0.regs.X2.toNat)
     (hw : NativeRustcVm.WordsAt m0.dmem m0.regs.X1.toBitVec bcw) :
     NativeRustcVm.WordsAt st.dmem m0.regs.X1.toBitVec bcw := by
-  rcases Nat.eq_zero_or_pos m0.regs.X2.toNat with hn | hn
-  · rw [List.eq_nil_of_length_eq_zero (hl.trans hn)]
-    exact NativeRustcVm.wordsAt_nil _ _
-  · have := g.bN
-    have := g.bt hn
-    have := g.bw hn
-    have := g.bS hn
-    exact h.wordsAt' g hw (by rw [hl]; omega) (by rw [hl]; omega) (by rw [hl]; omega)
-      (by rw [hl]; omega)
+  exact h.wordsAt' g hw (by rw [hl]; exact g.bN) (by rw [hl]; exact g.bt)
+    (by rw [hl]; exact g.bw) (by rw [hl]; exact g.bS)
 
 /-- **The public input** stays. -/
 theorem At.pub (h : At m0 st) (g : Geo a m0) {P : Vector UInt64 4}
@@ -115,8 +109,8 @@ theorem At.readableSP (h : At m0 st) (g : Geo a m0) : Readable st st.regs.SP.toB
     show _ ≤ _ by rw [hF]; omega⟩
 
 /-- The frame's first word apart from a working-area range. -/
-theorem At.spApartW (h : At m0 st) (g : Geo a m0) {o n : Nat} (ho : o < 495552)
-    (hn : o + n ≤ 495552) :
+theorem At.spApartW (h : At m0 st) (g : Geo a m0) {o n : Nat} (ho : o < 801568)
+    (hn : o + n ≤ 801568) :
     NativeRustcVm.Apart st.regs.SP.toBitVec 8 (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := by
   have hF := frame_toNat g
   have := g.s
@@ -137,23 +131,23 @@ theorem At.spApartT (h : At m0 st) (g : Geo a m0) :
   omega
 
 /-- A working-area range a callee writes, as `WhirOut`. -/
-theorem At.whirOut (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 495552)
-    (hn : o + n ≤ 495552) (hN : N ≤ 18288) :
+theorem At.whirOut (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 801568)
+    (hn : o + n ≤ 801568) (hN : N ≤ 18304) :
     WhirOut st m0.regs.X0.toBitVec a (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n N :=
   ⟨h.outOk g ho hn hN, g.rodataApart ho hn⟩
 
 
 /-- A working-area range only read, apart from the regions `ws` written. -/
-theorem At.readIn (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 495552)
-    (hn : o + n ≤ 495552) (hN : N ≤ 18288) {ws : List NativeRustcVm.Region}
+theorem At.readIn (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 801568)
+    (hn : o + n ≤ 801568) (hN : N ≤ 18304) {ws : List NativeRustcVm.Region}
     (hws : ∀ w ∈ ws,
       NativeRustcVm.Apart (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n w.addr w.size) :
     NativeRustcVmArm.ReadIn st (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n N ws :=
   ⟨h.readable g ho hn, h.offStack g ho hn hN, hws⟩
 
 /-- The public input, only read, apart from the `TState` and a working-area range. -/
-theorem At.pubIn (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 495552)
-    (hn : o + n ≤ 495552) (hN : N ≤ 18288) :
+theorem At.pubIn (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 801568)
+    (hn : o + n ≤ 801568) (hN : N ≤ 18304) :
     NativeRustcVmArm.ReadIn st m0.regs.X3.toBitVec 32 N
       [⟨m0.regs.X0.toBitVec, tstateBytes⟩, ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 o, n⟩] := by
   have hsb := h.sb g hN
@@ -168,9 +162,9 @@ theorem At.pubIn (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 495552)
 
 
 /-- A working-area address is in neither the `TState` nor the decoded area. -/
-theorem Geo.notTA_w (g : Geo a m0) {o n : Nat} (ho : o < 495552) (hn : o + n ≤ 495552)
+theorem Geo.notTA_w (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568)
     {q : BitVec 64} (hq : InRange (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n q) :
-    ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have := g.inW ho hn hq
   have := g.tw
   have := g.aw
@@ -179,9 +173,9 @@ theorem Geo.notTA_w (g : Geo a m0) {o n : Nat} (ho : o < 495552) (hn : o + n ≤
   · have := (inRange_nat g.aN).mp hi; omega
 
 /-- A stack address is in neither the `TState` nor the decoded area. -/
-theorem At.notTA_stk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) {q : BitVec 64}
+theorem At.notTA_stk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) {q : BitVec 64}
     (hq : InRange (stackBelow st N) N q) :
-    ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have := h.inStk g hN hq
   have := g.tS
   have := g.aS

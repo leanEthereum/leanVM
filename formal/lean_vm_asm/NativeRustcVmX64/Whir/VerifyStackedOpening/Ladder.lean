@@ -27,7 +27,7 @@ abbrev accP (s : TState) (layout : LayoutW) (target : EW) (cs : Array ColumnClai
 
 /-- **After the ladder**, at `b44`: its levels `ls` at the frame's `160`, the out-of-domain term
 in R12, R13, the stack's log-size in R14. -/
-structure AtB44 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB44 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   ok : Ok m0 st 8
@@ -74,7 +74,7 @@ theorem size_claims_le {layout : LayoutW} {cs : Array ColumnClaimW} (hn : cs.siz
   have := placedOf_le_self (layout := layout) (cs := cs) cs.size
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -89,14 +89,14 @@ theorem ladder_b42 (h : Parts a s layout target coefficients point slices cs z v
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hA.ok
   have hl := (h.ins _ mem_lay).1
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3912 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
   simp only [hlb] at hl
   have hlay := hok.lay h
   -- `b42`
   have hwf1 : ∀ ret, (frameEnv m0 st.data 512 [(layA m0, 24)] (fun _ ↦ 0) ret).WF := fun _ ↦
     hok.wf1 h (fun i hi ↦ hl.1.1 i (by omega))
       (by
-        have hh : (reg m0 .rsi).toNat + 3912 ≤ 2 ^ 64 := hl.1.2
+        have hh : (reg m0 .rsi).toNat + 3920 ≤ 2 ^ 64 := hl.1.2
         unfold NativeRustcVm.NoWrap; omega)
       (apart_shrink hl.2 (by omega) le_rfl)
   have hm1 : ∀ ret, Match (frameEnv m0 st.data 512 [(layA m0, 24)] (fun _ ↦ 0) ret) layS st.data :=

@@ -34,7 +34,7 @@ theorem rateA_get {xs : Array EW} (hsz : xs.size = 8) :
     Option.getD_some]
 
 /-- **After `build_layout`** (`b12`-`b14`). -/
-theorem from12 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s s1 : TState}
+theorem from12 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 : TState}
     {m0 : MachineData} (hpre : ReadAnnouncedSizesPre bc a s m0) {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) (hsz : xs.size = 8)
     (hall : (xs.all fun x ↦ x.c1 == 0) = true) (hrate : 1 ≤ rateA xs ∧ rateA xs ≤ 4)
@@ -138,7 +138,7 @@ theorem from12 (hp : Placed code k) {bc : Array UInt64} {a : DecArea} {s s1 : TS
 /-- **After the checks** (`b10`, `b11`, the call of `build_layout`). -/
 theorem from10 (hp : Placed code k)
     (hbl : ∀ bc, Spec (Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
-    {bc : Array UInt64} {a : DecArea} {s s1 : TState} {m0 : MachineData}
+    {bc : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {m0 : MachineData}
     (hpre : ReadAnnouncedSizesPre bc a s m0) {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) {D : Mem 64} (hts : TStateAt D (tt m0) a s1)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b10Offset)) (hM : Mid m0 xs D st.data)
@@ -221,7 +221,7 @@ theorem from10 (hp : Placed code k)
     rw [h19]
   have hcs : StackOk st2.data buildLayoutStack := stackOk_callee hst hfr2 (by decide) le_bl
   have hpbl : BuildLayoutPre bc st2.data := by
-    show StackOk _ _ ∧ RodataAt _ _ ∧ st2.data.regs.X0.toNat = bc.size ∧
+    show StackOk _ _ ∧ RodataAt _ _ ∧ st2.data.regs.X0.toNat = bc ∧
       Readable _ st2.data.regs.X2.toBitVec _ ∧ OffStack _ st2.data.regs.X2.toBitVec _ _ ∧
       Readable _ st2.data.regs.X3.toBitVec _ ∧ OffStack _ st2.data.regs.X3.toBitVec _ _ ∧
       RodataApart st2.data.regs.X3.toBitVec _ ∧

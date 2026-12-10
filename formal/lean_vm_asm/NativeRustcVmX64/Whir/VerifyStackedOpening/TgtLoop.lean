@@ -46,7 +46,7 @@ theorem accOf_succ {s : TState} {layout : LayoutW} {target : EW} {cs : Array Col
   rw [he]
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -54,7 +54,7 @@ variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
 theorem Done.skip {i : Nat}
     {st : MachineData} (hc : Acc a s layout target cs value m0 i st)
     (hw96 : NativeRustcVm.WordAt st.dmem (off (stackBelow m0 512) 96)
-      (UInt64.ofBitVec (off (layA m0) 120)))
+      (UInt64.ofBitVec (off (layA m0) 128)))
     (hi : i < cs.size) (hbp : (reg st .rbp).toNat = 608 * i)
     (h15 : (reg st .r15).toNat = 608 * cs.size) (hb : bitAt layout cs i = 0) :
     Done a s layout target cs value m0 i st :=
@@ -62,7 +62,7 @@ theorem Done.skip {i : Nat}
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -72,7 +72,7 @@ theorem placed_b36 (h : Parts a s layout target coefficients point slices cs z v
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b36Offset))
     (hc : Acc a s layout target cs value m0 i st.data)
     (hw96 : NativeRustcVm.WordAt st.data.dmem (off (stackBelow m0 512) 96)
-      (UInt64.ofBitVec (off (layA m0) 120)))
+      (UInt64.ofBitVec (off (layA m0) 128)))
     (hi : i < cs.size) (hbp : (reg st.data .rbp).toNat = 608 * i)
     (h15 : (reg st.data .r15).toNat = 608 * cs.size) (hpl : (cs[i].onStack layout).isSome)
     {R : MachineState → Prop}
@@ -188,7 +188,7 @@ theorem placed_b36 (h : Parts a s layout target coefficients point slices cs z v
       exact (hcs4 _ rfl).trans (regKeep hm3 _ rfl)
   -- the frame's words and the outputs from `b36` on
   have hd2' : st2.data.dmem = st1.data.dmem := hd2
-  have hfw2 : FW st2.data.dmem m0 (fwA m0 layout cs ++ [(96, UInt64.ofBitVec (off (layA m0) 120))])
+  have hfw2 : FW st2.data.dmem m0 (fwA m0 layout cs ++ [(96, UInt64.ofBitVec (off (layA m0) 128))])
       := by rw [hd2']; exact hc1.fw.append (FW.one hw961)
   have hfw3 := FW.block_os (hok2.cl_wf h hi) hm3 rfl hfw2 [24, 40, 48, 56, 64, 32, 80, 88, 96]
     rfl (by decide +kernel)
@@ -271,11 +271,11 @@ theorem tgt_step (h : Parts a s layout target coefficients point slices cs z val
   · simp only [hgt, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     -- `b35`: the placement's `present` word
     have hl := (h.ins _ mem_lay).1
-    have hlb : NativeRustcVm.Layout.layoutBytes = 3912 := rfl
+    have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
     simp only [hlb] at hl
-    have hwf2 : ∀ ret, (frameEnv m0 st1.data 512 [(layA m0, 3912)] (fun _ ↦ 0) ret).WF :=
+    have hwf2 : ∀ ret, (frameEnv m0 st1.data 512 [(layA m0, 3920)] (fun _ ↦ 0) ret).WF :=
       fun _ ↦ hok1.wf1 h hl.1.1 hl.1.2 hl.2
-    have hm2 : ∀ ret, Match (frameEnv m0 st1.data 512 [(layA m0, 3912)] (fun _ ↦ 0) ret) place2S
+    have hm2 : ∀ ret, Match (frameEnv m0 st1.data 512 [(layA m0, 3920)] (fun _ ↦ 0) ret) place2S
         st1.data := fun _ ↦
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok1.fr.rsp_eval, trivial⟩ trivial
         ⟨by show ((t3 (.reg .rax)).eval _).toNat < 472
@@ -286,15 +286,15 @@ theorem tgt_step (h : Parts a s layout target coefficients point slices cs z val
             rw [load_ofMachine (r := 0) rfl hw961]
             rfl, trivial⟩
     have hcle : cs[i].column ≤ 157 := by omega
-    have hpl : ∀ ret, ((Sym.loadx 1 120 (.bin .mul .W64 (.bin .add .W64 (.reg .rax)
+    have hpl : ∀ ret, ((Sym.loadx 1 128 (.bin .mul .W64 (.bin .add .W64 (.reg .rax)
         (.bin .mul .W64 (.reg .rax) (.lit 2))) (.lit 8)) 8).eval
-        (frameEnv m0 st1.data 512 [(layA m0, 3912)] (fun _ ↦ 0) ret)) =
-          (NativeRustcVm.wordOf st1.data.dmem (off (layA m0) (120 + 24 * cs[i].column))).toBitVec
+        (frameEnv m0 st1.data 512 [(layA m0, 3920)] (fun _ ↦ 0) ret)) =
+          (NativeRustcVm.wordOf st1.data.dmem (off (layA m0) (128 + 24 * cs[i].column))).toBitVec
         := fun _ ↦ by
-      show ((Sym.loadx 1 120 (.bin .mul .W64 (t3 (.reg .rax)) (.lit 8)) 8).eval _) = _
-      show (frameEnv m0 st1.data 512 _ (fun _ ↦ 0) _).load 1 (120 + _) 8 = _
+      show ((Sym.loadx 1 128 (.bin .mul .W64 (t3 (.reg .rax)) (.lit 8)) 8).eval _) = _
+      show (frameEnv m0 st1.data 512 _ (fun _ ↦ 0) _).load 1 (128 + _) 8 = _
       rw [toNat_idx _ (by show (reg st1.data .rax).toNat < _; omega)]
-      show (frameEnv m0 st1.data 512 _ (fun _ ↦ 0) _).load 1 (120 + 24 * (reg st1.data .rax).toNat) 8
+      show (frameEnv m0 st1.data 512 _ (fun _ ↦ 0) _).load 1 (128 + 24 * (reg st1.data .rax).toNat) 8
         = _
       rw [hax1]
       exact load_ofMachine (r := 1) rfl (NativeRustcVm.wordAt_of_mapped
@@ -310,20 +310,20 @@ theorem tgt_step (h : Parts a s layout target coefficients point slices cs z val
       rw [regKeep hm2' .r15 rfl]; exact h151
     have hd2 : st2.data.dmem = st1.data.dmem := hm2'.dmem_eq (hwf2 _) rfl
     simp only [PcOk] at hpc2
-    rw [eval_eq64, hpl, show ((Sym.lit 0).eval (frameEnv m0 st1.data 512 [(layA m0, 3912)]
+    rw [eval_eq64, hpl, show ((Sym.lit 0).eval (frameEnv m0 st1.data 512 [(layA m0, 3920)]
       (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b35Offset + b35.length)).toBitVec)).toNat = 0 from rfl] at hpc2
     have hbit := hok1.bit_eq h hi (layout := layout)
     simp only [hcle, ↓reduceIte] at hbit
-    by_cases hw0 : NativeRustcVm.wordOf st1.data.dmem (off (layA m0) (120 + 24 * cs[i].column)) = 0
+    by_cases hw0 : NativeRustcVm.wordOf st1.data.dmem (off (layA m0) (128 + 24 * cs[i].column)) = 0
     · have hz : (NativeRustcVm.wordOf st1.data.dmem
-          (off (layA m0) (120 + 24 * cs[i].column))).toBitVec.toNat = 0 := by rw [hw0]; rfl
+          (off (layA m0) (128 + 24 * cs[i].column))).toBitVec.toNat = 0 := by rw [hw0]; rfl
       simp only [hz, decide_true, ↓reduceIte] at hpc2
       rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_25_at] at hpc2
       refine cont st2 hpc2 (Done.skip hc2 hw962 hi hbp2 h152 ?_)
       rw [hbit, hw0]
       rfl
     · have hz : ¬ (NativeRustcVm.wordOf st1.data.dmem
-          (off (layA m0) (120 + 24 * cs[i].column))).toBitVec.toNat = 0 := fun e ↦
+          (off (layA m0) (128 + 24 * cs[i].column))).toBitVec.toNat = 0 := fun e ↦
         hw0 (UInt64.toBitVec_inj.mp (BitVec.eq_of_toNat_eq (by rw [e]; rfl)))
       simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
       have hb1 : bitAt layout cs i = 1 := by rw [hbit]; simp [hw0]

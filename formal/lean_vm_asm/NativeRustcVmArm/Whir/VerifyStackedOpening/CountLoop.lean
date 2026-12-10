@@ -43,7 +43,7 @@ theorem t3_eval [Labels] {env : Env} {r : XReg} {c : Nat} (h : env.regs r = BitV
   simp [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -102,7 +102,7 @@ theorem cnt_step (hp : Placed code k)
   -- the common end: `x11 - 1`, `x10 + 608`, the count
   have tail : ∀ (st4 : MachineState), Base cs m0 st4.data →
       st4.data.regs.getXReg .X8 = (placedOf layout cs (i + 1)).toUInt64 →
-      (st4.data.regs.getXReg .X9).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 120 →
+      (st4.data.regs.getXReg .X9).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128 →
       (st4.data.regs.getXReg .X10).toBitVec =
         m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 608 * (i + 1)) →
       st4.data.regs.getXReg .X11 = (cs.size - (i + 1)).toUInt64 →
@@ -159,9 +159,9 @@ theorem cnt_step (hp : Placed code k)
       at hpc3
     have hlin := h.in_ok hf3 mem_lay
     simp only at hlin
-    have hlb : NativeRustcVm.Layout.layoutBytes = 3912 := rfl
+    have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
     rw [hlb] at hlin
-    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, 3912)]
+    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, 3920)]
     have hwf2 : env2.WF :=
       Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
     have hx12 : env2.regs .X12 = BitVec.ofNat 64 cs[i].column := by
@@ -191,9 +191,9 @@ theorem cnt_step (hp : Placed code k)
         24 * cs[i].column := by
       rw [idx_eval' (by rw [t3_eval hx12 (by omega)]; omega), t3_eval hx12 (by omega)]
       omega
-    have hw : env2.load 0 (120 + 24 * cs[i].column) 8 =
+    have hw : env2.load 0 (128 + 24 * cs[i].column) 8 =
         (NativeRustcVm.wordOf m0.dmem
-          (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column))).toBitVec := by
+          (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column))).toBitVec := by
       rw [Ring.load_eq_wordOf]
       exact congrArg UInt64.toBitVec (h.place_word hf3 (by omega))
     have hsome := onStack_isSome h.lay cs[i]
@@ -223,14 +223,14 @@ theorem cnt_step (hp : Placed code k)
       sym_simp
       rw [hidx2, hw, hx8, hc.x8, placedOf_succ hi, hsome]
       by_cases hz :
-        NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column)) = 0
+        NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column)) = 0
       · simp only [hz, ↓reduceIte, bne_self_eq_false, Bool.false_eq_true, Nat.add_zero]
         exact BitVec.zero_add _
       · have : (NativeRustcVm.wordOf m0.dmem
-            (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column))).toBitVec ≠ 0#64 := fun he ↦
+            (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column))).toBitVec ≠ 0#64 := fun he ↦
           hz (UInt64.toBitVec_inj.mp he)
         have hne : (NativeRustcVm.wordOf m0.dmem
-            (off m0.regs.X1.toBitVec (120 + 24 * cs[i].column)) != 0) = true := by
+            (off m0.regs.X1.toBitVec (128 + 24 * cs[i].column)) != 0) = true := by
           simpa using hz
         simp only [beq_eq_false_iff_ne.mpr this, Bool.false_eq_true, ↓reduceIte, hne]
         apply BitVec.eq_of_toNat_eq
@@ -243,7 +243,7 @@ theorem cnt_step (hp : Placed code k)
     sym_simp at hpc2
     rw [hx11, hlast] at hpc2
     refine tail st2 hb2 e8 ?_ ?_ ?_ ?_
-    · exact (hm2'.regs .X9 _ rfl).trans (by show m0.regs.X1.toBitVec + BitVec.ofInt 64 120 = _; rfl)
+    · exact (hm2'.regs .X9 _ rfl).trans (by show m0.regs.X1.toBitVec + BitVec.ofInt 64 128 = _; rfl)
     · refine (hm2'.regs .X10 _ rfl).trans ?_
       sym_simp
       rw [hx10, hadd]

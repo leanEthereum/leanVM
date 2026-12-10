@@ -51,6 +51,7 @@ variable [Host] {k : Nat}
 
 /-- **A turn.** -/
 theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {t : Nat} {st : MachineData}
     (hO : OInv m0 t st) :
@@ -110,7 +111,7 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       obtain ⟨d, pc⟩ := s
       simp only at hpc
       subst hpc
-      refine (inner_step hp hkmul hS hI).mono fun s' h ↦ ?_
+      refine (inner_step hp hkmul hksq hS hI).mono fun s' h ↦ ?_
       rcases h with ⟨hI', hpc'⟩ | h
       · exact .inr ⟨muOf m0 - (j + 1), by have := hI.hj; omega, j + 1, rfl, hpc', hI'⟩
       · exact .inl h)

@@ -40,12 +40,12 @@ abbrev FrP [Labels] (m0 : MachineData) (o : Nat) (m : MachineData) : Prop :=
   SF m0 (tP m0) (slP m0) (nP m0) sumcheckPlainStack 176 slots o m
 
 /-- The model's run after `i` rounds. -/
-abbrev RoundsP (a : DecArea) (s : TState) (m0 : MachineData) (d : Mem 64) (i : Nat) (c : EW) :
+abbrev RoundsP (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (d : Mem 64) (i : Nat) (c : EW) :
     Prop :=
   Rounds d (tP m0) a (slP m0) (claimArg m0) (cntP m0) (fun _ ↦ none) s i c
 
 /-- **The loop's invariant** at `.L2`, `i < n` rounds done. -/
-structure Inv [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (i : Nat) (m : MachineData) :
+structure Inv [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (i : Nat) (m : MachineData) :
     Prop where
   fr : FrP m0 8 m
   lt : i < nP m0
@@ -59,7 +59,7 @@ structure Inv [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (i : Nat) (
   run : RoundsP a s m0 m.dmem i (claimR m)
 
 /-- At `.L5`: every round done. -/
-structure Done [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (m : MachineData) : Prop where
+structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (m : MachineData) : Prop where
   fr : FrP m0 8 m
   out : NativeRustcVm.WordAt m.dmem (off (fP m0) 16) (UInt64.ofBitVec (outP m0))
   run : RoundsP a s m0 m.dmem (nP m0) (claimR m)
@@ -93,7 +93,7 @@ theorem shl4 (x : BitVec 64) :
   rw [Nat.mul_comm]
 
 section
-variable [Labels] {a : DecArea} {s : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem geo (h : SumcheckPlainPre a s m0) :
     Geo a s m0 (tP m0) (outP m0) (slP m0) (cntP m0) (nP m0) sumcheckPlainStack 176 slots 128 :=
@@ -128,7 +128,7 @@ theorem match_outS {m : MachineData} (hf : FrP m0 8 m)
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 /-- **The exits' common end**: after `b9`, the registers restored, the postcondition. -/
 theorem exit_post (hpre : SumcheckPlainPre a s m0) {m : MachineData} (hf : FrP m0 8 m)

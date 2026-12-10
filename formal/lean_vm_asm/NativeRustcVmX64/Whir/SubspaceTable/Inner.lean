@@ -67,6 +67,7 @@ theorem keepc [Labels] {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {
 
 /-- **A turn of the layer loop.** -/
 theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset)) (hI : IInv m0 t j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset) ∧ IInv m0 t (j + 1) s.data) ∨
@@ -125,20 +126,21 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   refine exec_at (hb15 hp).2 run_b15b hwf2 (fun _ _ ↦ rfl) hpc1' hfr1.mid_match fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b15b ▸ b15b_call
   have hrsp2 := rsp_call hm2 hsp2
-  refine Frame.call hkmul hfr1 hS hlek (L := 800) (by decide) hsl (out_one hout) hwf2
+  have hleq : 848 + ksquareStack ≤ subspaceTableStack := by decide
+  refine Frame.call hksq hfr1 hS hleq (L := 800) (by decide) hsl (out_one hout) hwf2
     hfr1.mid_match hm2 hpc2 hk2 hsp2 (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩)
-    (stackOk_callee hS (fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)) hrsp2 hlek)
+    (stackOk_callee hS (fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)) hrsp2 hleq)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
     fun st3 hpc3 hfr3 ⟨hax3, hso3, hsv3⟩ ↦ ?_
   have k3 : ∀ {o : Nat} {bs : List UInt8}, 8 ≤ o → o + bs.length ≤ 856 →
       NativeRustcVm.BytesAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
-    fun h8 hl h ↦ keepc hS hlek hm2 hwf2 rfl rfl hw2 hrsp2 hso3 h8 hl (hd1 ▸ h)
+    fun h8 hl h ↦ keepc hS hlek hm2 hwf2 rfl rfl hw2 hrsp2
+      (fun p _ ↦ hso3 p fun h' ↦ by unfold InRange ksquareStack at h'; omega) h8 hl (hd1 ▸ h)
   have hsq : reg st3.data .rax =
       (kmul ((layerAt (muOf m0) t)[t + j]'(by omega)) ((layerAt (muOf m0) t)[t + j]'(by omega))).toBitVec := by
-    rw [hax3, show reg st2.data .rdi = reg st1.data .r12 from hm2.regs .rdi _ rfl,
-      show reg st2.data .rsi = reg st1.data .r12 from hm2.regs .rsi _ rfl, hval,
-      UInt64.ofBitVec_toBitVec]
+    rw [hax3, show reg st2.data .rdi = reg st1.data .r12 from hm2.regs .rdi _ rfl, hval,
+      UInt64.ofBitVec_toBitVec, NativeVm.Model.ksquare_eq]
   have e3 : ∀ R ∈ [Reg64.rbx, .rbp, .r12, .r14, .r15], reg st3.data R = reg st1.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR

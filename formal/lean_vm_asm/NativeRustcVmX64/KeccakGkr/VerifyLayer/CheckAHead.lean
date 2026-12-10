@@ -12,7 +12,7 @@ public import NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
 
 The front (`front`: the product's read), its projection (`proj`), the segment kernel (`segs`),
 ι's two loops (`b26Run`, `iotaLoop1`, `b32Run`, `iotaLoop2`), its terms (`mulPair`, `iotaMu`) and
-the first check (`checkARun`): at `b44` (code index `370`) with `AfterA` and the rest of the
+the first check (`checkARun`): at `b44` with `AfterA` and the rest of the
 layer's run, or back at the caller on a rejected product or check (`toAfterA`).
 -/
 
@@ -20,19 +20,19 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
 
 /-- ι's spills hold the words the rest reads. -/
 theorem backWords_of {p : Array EW} {s1 : TState} {d : MachineData}
-    (h : K0 m0 a c p s1 (spillsJ m0 c) d) : FWs m0 d.dmem (backWords m0) := fun q hq ↦
+    (h : K0 m0 a c p s1 (spillsJ m0 c) d) : FWs m0 d.dmem (backWords m0 c) := fun q hq ↦
   h.sp q (by
     simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [spillsJ, spillsI, spills3])
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [spillsJ, spillsI, spills3])
 
 /-- **From the entry to the first check passed**, given `read_scalars`'s, `EW::mul`'s,
 `eq_kernel`'s and `sum_e`'s contracts. -/
@@ -67,8 +67,8 @@ theorem toAfterA (hp : Placed code k)
   simp only at hpc hjx
   subst hpc
   refine mulPair hp hmul hpre hjx fun d7 hcb ↦ iotaMu hp hmul hsum hpre hcb fun d8 hcc ↦ ?_
-  refine checkARun hp hpre hcc hrun1 fun d9 hk hc ↦ ?_
-  exact cont p s1 d9 ⟨hk.body, hk.ts, hk.prod, hk.psize, backWords_of hk⟩
+  refine checkARun hp hpre hcc hrun1 fun d9 hk hc hrbx ↦ ?_
+  exact cont p s1 d9 ⟨hk.body, hk.ts, hk.prod, hk.psize, backWords_of hk, hrbx⟩
     (hrun1.trans (rest1_true hc))
 
 end

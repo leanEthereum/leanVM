@@ -136,6 +136,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
 /-- **`subspace_at_table`'s contract.** -/
 theorem subspaceAtTable_spec (hp : Placed code k)
     (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
     Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
@@ -256,7 +257,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
         obtain ⟨d, pc⟩ := s
         simp only at hpc
         subst hpc
-        refine (step hp hkmul hpre hi hI).mono fun s' h ↦ ?_
+        refine (step hp hkmul hksq hpre hi hI).mono fun s' h ↦ ?_
         rcases h with h | ⟨hI', hpc', hlt⟩
         · exact .inl h
         · exact .inr ⟨nOf m0 - (i + 1), by omega, i + 1, rfl, hlt, hpc', hI'⟩)

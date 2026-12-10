@@ -14,6 +14,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.NextLevel NativeRustc
 
 set_option Elab.async false
 
-public theorem mid_b23 : MidOk 8176 72 slots (after b23 s56S) = true := by decide +kernel
+public theorem mid_b23 : MidOk 8192 72 slots (after b23 s56S) = true := by decide +kernel
 
 end NativeRustcVmX64.Whir.Levels.NL

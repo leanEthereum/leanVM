@@ -73,7 +73,7 @@ theorem ld2 [Labels] (m0 m : MachineData) (b c : BitVec 64) (n p o : Nat) :
   rfl
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- The frame and two regions at `x`, `y` (offsets `ox`, `oy`). -/
@@ -140,7 +140,7 @@ theorem pt_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) 
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **Table `i`'s point** (`b10`, `Buf::extend`, `b11`). -/

@@ -22,7 +22,7 @@ open NativeRustcVm (ewOf)
 public section
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **The sumcheck** (`b1`, `b2`): on `Some`, its challenges at `24` of the frame, its claim at

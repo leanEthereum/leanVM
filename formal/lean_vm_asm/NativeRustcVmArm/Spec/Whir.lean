@@ -41,16 +41,16 @@ it. `Option<()>` is X0 (`okWord`), `Option<EW>` at a pointer `OptEWAt`.
 - `query_bits(c, shift, depth)` (`c` X0, X1; X2, X3): `queryBits c shift depth` in X0.
 - `sample_queries(t, depth, count, out)` (X0 to X3; `count ≤ 230`): `sampleQueries depth count`,
   the positions in the `Buf<u64, 230>` at `out`. Reads `PER_CHALLENGE` (`RodataAt`).
-- `lanes_of(index, row, out)` (X0; X1, X2; X3): `Some(n)` (X0 = 1, X1 = `n`) with `lanesOf index
-  row`'s `n` lanes at `out` when they fit its 64, else `None` (X0 = 0).
+- `lanes_of(index, row, out)` (X0; X1, X2; X3; at most 64 row words, rustc's range of its caller's
+  leaf): `lanesOf index row`'s lanes at `out`, their count in X0.
 - `subspace_table(out, μ)` (X0, X1): `Some(subspaceTable μ)` (a `Buf<(u64, u64), 31>`) for
   `μ ≤ 30`, else `None`.
 - `subspace_at_table(out, table, x)` (X0; X1, X2 (`≤ 31` pairs, rustc's range of its callers);
   X3): `subspaceAtTable table x` in the `Buf<u64, 31>` at `out`.
 - `novel_eval(out, coefficients, what)` (X0; X1, X2; X3, X4): `Some(novelEval coefficients what)`
   for at most 64 coefficients, else `None`.
-- `fold_row(values, n, x, rounds)` (X0, X1, X2; X3, X4): `foldRow` of the first `min n 64` lanes
-  at `values` in X0, X1 (the lanes overwritten).
+- `fold_row(values, n, x, rounds)` (X0, X1, X2; X3, X4; `n ≤ 64`, rustc's range of `lanes_of`'s
+  count): `foldRow` of the first `n` lanes at `values` in X0, X1 (the lanes overwritten).
 - `induced_weight(out, μ, queries, weights, point)` (X0, X1; X2, X3; X4, X5; X6, X7):
   `Some(inducedWeight μ queries weights point)` for `μ ≤ 30`, else `None`.
 - `glued_eval(out, g, x)` (X0, X1; X2, X3): `Some(g.weight.eval x)`.
@@ -61,31 +61,33 @@ it. `Option<()>` is X0 (`okWord`), `Option<EW>` at a pointer `OptEWAt`.
   `Option<FoldRoundW>` at `out`.
 - `fold_rounds(t, n, s, rounds)` (X0 to X3; `n ≤ 6`, room for `n` more `α`s): `foldRounds n s`,
   the rounds in the `Buf<FoldRoundW, 6>` at `rounds`.
-- `each_row::<final_level's closure>(index, queries, rows, μ, rounds, folded)` (X0; X1, X2; X3;
-  X4; X5, X6; the closure's `folded` slice X7 and the word at SP; `μ ≤ 30`, at most 64 folded
-  scalars): `finalOk`.
+- `each_row::<final_level's closure>(index, queries, rows, μ, rounds, folded)` (X0; X1, X2; X3,
+  the `Rows` of `query_openings` (`RowsAt`); X4; X5, X6; the closure's `folded` slice X7 and the
+  word at SP; `μ ≤ 30`, at most 64 folded scalars): each query's leaf (`Rows::leaf`, into a zeroed
+  buffer), then `finalOk` of the leaves (`eachRowFinal`).
 - `each_row::<next_level's closure>(index, queries, rows, μ, rounds, &env)` (X0; X1, X2; X3; X4;
   X5, X6; X7 the closure: `&μ`, `high` (2 words), `&mut batched`, `queryWeights` (2 words);
-  `μ ≤ 30`, `batched` `0`): `batched` becomes `batchedOf`.
+  `μ ≤ 30`, `batched` `0`): every query's leaf, then `batched` becomes `batchedOf` of them.
 - `BasisW::eval(out, basis, point)` (X0, X1; X2, X3; at most 64 coordinates): `Some(b.eval
   point)`.
-- `final_level(t, index, level, μ, laneFolds, basis, w)` (X0 to X6): `finalLevelM`.
+- `final_level(t, index, level, μ, laneFolds, basis, w)` (X0 to X6; the roots read at most
+  `MAX_LEAF_WORDS` wide, the proof area ending below `2^64`, as `query_openings` needs):
+  `finalLevelM`.
 - `next_level(t, index, level, next.fold, next.logInvRate, μ, w)` (X0 to X6; rustc passes `next`
-  by its two used fields): `nextLevelM`, the glued state at `w`.
+  by its two used fields; as `final_level`): `nextLevelM`, the glued state at `w`.
 - `whir_levels(t, logN, laneFolds, basis, levels, w)` (X0 to X3; X4, X5; X6; `levels` a ladder,
-  the state at `w` fresh): `whirLevels logN laneFolds basis 0 levels`.
+  the state at `w` fresh; as `final_level`): `whirLevels logN laneFolds basis 0 levels`.
+- `verify_stacked_opening(t, layout, logInvRate, ring, keccak, claims, ood, scales, w)` (X0 to X7,
+  `w` the word at SP; as `final_level`): `verifyStackedOpening`.
 -/
 
 namespace NativeRustcVmArm
 
 open NativeRustcArm NativeVm NativeVm.Model LeanVM.Parameters NativeRustcVm.Transcript
 open NativeRustcVm.Whir NativeRustcVm.Sumcheck
-open NativeRustcVm (ewsOf wordsOf wordOf BufEWAt BufWordsAt EWAt)
+open NativeRustcVm (ewsOf wordsOf wordOf BufEWAt BufWordsAt EWAt Region)
 
 @[expose] public section
-
-/-! ## Symbols -/
-
 
 /-! ## Stacks -/
 
@@ -111,32 +113,33 @@ def inducedWeightStack : Nat :=
 def gluedEvalStack : Nat := max (16 + eqEvalStack) inducedWeightStack
 /-- The stack `glue_level` uses: its 112-byte frame and `EW::mul`'s (`extend` uses none). -/
 def glueLevelStack : Nat := 112 + ewMulStack
-/-- The stack `fold_round` uses: its 208-byte frame and the largest of its callees'. -/
+/-- The stack `fold_round` uses: its 192-byte frame and the largest of its callees'. -/
 def foldRoundStack : Nat :=
-  208 + max readScalarStack (max grindStack (max squeezeStack ewMulStack))
+  192 + max readScalarStack (max grindStack (max squeezeStack ewMulStack))
 /-- The stack `fold_rounds` uses: its 160-byte frame and `fold_round`'s. -/
 def foldRoundsStack : Nat := 160 + foldRoundStack
-/-- The stack `each_row` with `final_level`'s closure uses: its 1952-byte frame and the largest of
-its callees'. -/
+/-- The stack `each_row` with `final_level`'s closure uses: its 2448-byte frame and the largest of
+its callees' (`memcpy`'s and `memset`'s none). -/
 def eachRowFinalStack : Nat :=
-  1952 + max subspaceTableStack (max foldRowStack (max subspaceAtTableStack novelEvalStack))
-/-- The stack `each_row` with `next_level`'s closure uses: its 2000-byte frame and the largest of
-its callees'. -/
+  2448 + max subspaceTableStack (max foldRowStack (max subspaceAtTableStack
+    (max novelEvalStack (max lanesOfStack rowsLeafStack))))
+/-- The stack `each_row` with `next_level`'s closure uses: its 2512-byte frame and the largest of
+its callees' (`memcpy`'s and `memset`'s none). -/
 def eachRowNextStack : Nat :=
-  2000 + max subspaceTableStack (max foldRowStack (max subspaceAtTableStack
-    (max novelEvalStack ewMulStack)))
+  2512 + max subspaceTableStack (max foldRowStack (max subspaceAtTableStack
+    (max novelEvalStack (max lanesOfStack (max rowsLeafStack ewMulStack)))))
 /-- The stack `BasisW::eval` uses: its 144-byte frame and the largest of its callees'
 (`LayoutW::placement` uses none). -/
 def basisWEvalStack : Nat :=
   144 + max ewMulStack (max ringClaimWeightStack (max columnWeightStack eqEvalStack))
-/-- The stack `final_level` uses: its 2672-byte frame and the largest of its callees'. -/
+/-- The stack `final_level` uses: its 2688-byte frame and the largest of its callees'. -/
 def finalLevelStack : Nat :=
-  2672 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
+  2688 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
     (max eachRowFinalStack (max sumcheckPlainStack (max basisWEvalStack (max gluedEvalStack
       (max ewMulStack mleStack))))))))
-/-- The stack `next_level` uses: its 8192-byte frame and the largest of its callees'. -/
+/-- The stack `next_level` uses: its 8208-byte frame and the largest of its callees'. -/
 def nextLevelStack : Nat :=
-  8192 + max readCommitmentStack (max readScalarsStack (max grindStack
+  8208 + max readCommitmentStack (max readScalarsStack (max grindStack
     (max sampleChallengesStack (max readScalarStack (max sampleQueriesStack (max squeezeStack
       (max powersStack (max queryOpeningsStack (max eachRowNextStack glueLevelStack)))))))))
 /-- The stack `whir_levels` uses: its 96-byte frame and the largest of its callees'. -/
@@ -179,18 +182,16 @@ def QueryBitsPost (m m' : MachineData) : Prop :=
 
 /-! ## `lanes_of` -/
 
-/-- `lanes_of`'s precondition: the row (X1, X2 words) and the 64 lanes at X3, apart. -/
+/-- `lanes_of`'s precondition: the row (X1, X2 ≤ 64 words) and the 64 lanes at X3, apart. -/
 def LanesOfPre (m : MachineData) : Prop :=
-  WhirIn m m.regs.X1.toBitVec (8 * m.regs.X2.toNat) 0 ∧ WhirIn m m.regs.X3.toBitVec lanesBytes 0 ∧
+  m.regs.X2.toNat ≤ laneCap ∧ WhirIn m m.regs.X1.toBitVec (8 * m.regs.X2.toNat) 0 ∧
+    WhirIn m m.regs.X3.toBitVec lanesBytes 0 ∧
     Apart m.regs.X3.toBitVec lanesBytes m.regs.X1.toBitVec (8 * m.regs.X2.toNat)
 
 /-- `lanes_of`'s postcondition. -/
 def LanesOfPost (m m' : MachineData) : Prop :=
   let lanes := lanesOf m.regs.X0.toNat (wordSlice m m.regs.X1.toBitVec m.regs.X2.toNat)
-  (if lanes.size ≤ laneCap then
-      m'.regs.X0 = 1 ∧ m'.regs.X1.toNat = lanes.size ∧
-        NativeRustcVm.EWsAt m'.dmem m.regs.X3.toBitVec lanes.toList
-    else m'.regs.X0 = 0) ∧
+  m'.regs.X0.toNat = lanes.size ∧ NativeRustcVm.EWsAt m'.dmem m.regs.X3.toBitVec lanes.toList ∧
     ChangesIn m m' lanesOfStack [⟨m.regs.X3.toBitVec, lanesBytes⟩] ∧ Saved m m'
 
 /-! ## The subspace polynomials -/
@@ -241,17 +242,18 @@ def NovelEvalPost (m m' : MachineData) : Prop :=
 
 /-! ## Folding -/
 
-/-- `fold_row`'s precondition: the 64 lanes at X0, the rounds (X3, X4, at most 6: rustc unrolled
-the rounds' loop for its callers' `Buf<FoldRoundW, 6>`) apart from them. -/
+/-- `fold_row`'s precondition: the 64 lanes at X0, at most `64` of them used (X1), the rounds (X3,
+X4, at most 6: rustc unrolled the rounds' loop for its callers' `Buf<FoldRoundW, 6>`) apart from
+them. -/
 def FoldRowPre (m : MachineData) : Prop :=
   StackOk m foldRowStack ∧ WhirIn m m.regs.X0.toBitVec lanesBytes foldRowStack ∧
     WhirIn m m.regs.X3.toBitVec (roundBytes * m.regs.X4.toNat) foldRowStack ∧
     Apart m.regs.X0.toBitVec lanesBytes m.regs.X3.toBitVec (roundBytes * m.regs.X4.toNat) ∧
-    m.regs.X4.toNat ≤ roundCap
+    m.regs.X4.toNat ≤ roundCap ∧ m.regs.X1.toNat ≤ laneCap
 
 /-- `fold_row`'s postcondition. -/
 def FoldRowPost (m m' : MachineData) : Prop :=
-  ewRet m' = foldRow (ewSlice m m.regs.X0.toBitVec (min m.regs.X1.toNat laneCap)) m.regs.X2
+  ewRet m' = foldRow (ewSlice m m.regs.X0.toBitVec m.regs.X1.toNat) m.regs.X2
       (roundsOf m.dmem m.regs.X3.toBitVec m.regs.X4.toNat).toArray ∧
     ChangesIn m m' foldRowStack [⟨m.regs.X0.toBitVec, lanesBytes⟩] ∧ Saved m m'
 
@@ -325,26 +327,31 @@ variable [Labels]
 
 /-- An area of `n` bytes at `o` the function writes beside the `TState` at `t`: `OutOk`, and apart
 from the read-only data. -/
-def WhirOut (m : MachineData) (t : BitVec 64) (a : DecArea) (o : BitVec 64) (n N : Nat) : Prop :=
+def WhirOut (m : MachineData) (t : BitVec 64) (a : Region) (o : BitVec 64) (n N : Nat) : Prop :=
   OutOk m t a o n N ∧ NativeRustcVm.RodataApart rodataAddr o n
 
 /-- The `TState` at `t` reading the area `a`, for a function using `N` bytes of stack: `TStateOk`,
 the `TState` apart from the read-only data, the data at their labels. -/
-def WhirT (m : MachineData) (t : BitVec 64) (a : DecArea) (N : Nat) : Prop :=
+def WhirT (m : MachineData) (t : BitVec 64) (a : Region) (N : Nat) : Prop :=
   StackOk m N ∧ RcAt m N ∧ RodataAt m N ∧ TStateOk m t a N ∧
     NativeRustcVm.RodataApart rodataAddr t tstateBytes
+
+/-- What `query_openings` needs of the transcript beyond its state: the roots read at most
+`MAX_LEAF_WORDS` wide, the proof area ending below `2^64`. -/
+def OpenOk (a : Region) (s : TState) : Prop :=
+  (∀ r ∈ s.roots, r.width ≤ maxLeafWords) ∧ a.addr.toNat + a.size < 2 ^ 64
 
 /-! ## `sample_queries` -/
 
 /-- `sample_queries`'s precondition: the `TState` at X0, at most `230` queries (X2), the
 `Buf<u64, 230>` at X3. -/
-def SampleQueriesPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def SampleQueriesPre (a : Region) (s : TState) (m : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec
   WhirT m t a sampleQueriesStack ∧ TStateAt m.dmem t a s ∧ m.regs.X2.toNat ≤ queryCap ∧
     WhirOut m t a m.regs.X3.toBitVec queryBufBytes sampleQueriesStack
 
 /-- `sample_queries`'s postcondition. -/
-def SampleQueriesPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
+def SampleQueriesPost (a : Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let o := m.regs.X3.toBitVec
   m'.regs.X0 = 1 ∧
     (∃ qs s', (sampleQueries m.regs.X1.toNat m.regs.X2.toNat).run s = some (qs, s') ∧
@@ -355,14 +362,14 @@ def SampleQueriesPost (a : DecArea) (s : TState) (m m' : MachineData) : Prop :=
 
 /-- `fold_round`'s precondition: the `TState` at X1, the state `w` at X2 (fewer than 30 `α`s), the
 `Option<FoldRoundW>` (40 bytes) at X0, apart. -/
-def FoldRoundPre (a : DecArea) (s : TState) (w : WhirStateW) (m : MachineData) : Prop :=
+def FoldRoundPre (a : Region) (s : TState) (w : WhirStateW) (m : MachineData) : Prop :=
   let t := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec; let o := m.regs.X0.toBitVec
   WhirT m t a foldRoundStack ∧ TStateAt m.dmem t a s ∧ WhirStateAt m.dmem p w ∧
     w.alphas.size < stackCap ∧ WhirOut m t a p stateBytes foldRoundStack ∧
     WhirOut m t a o 40 foldRoundStack ∧ Apart o 40 p stateBytes
 
 /-- `fold_round`'s postcondition: tag word `0`, or `1`, `α` and `β`, the state `foldRound`'s. -/
-def FoldRoundPost (a : DecArea) (s : TState) (w : WhirStateW) (m m' : MachineData) : Prop :=
+def FoldRoundPost (a : Region) (s : TState) (w : WhirStateW) (m m' : MachineData) : Prop :=
   let t := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec; let o := m.regs.X0.toBitVec
   (match (foldRound w).run s with
     | none => NativeRustcVm.WordAt m'.dmem o 0
@@ -373,7 +380,7 @@ def FoldRoundPost (a : DecArea) (s : TState) (w : WhirStateW) (m m' : MachineDat
 
 /-- `fold_rounds`'s precondition: the `TState` at X0, `n ≤ 6` (X1), the state `w` at X2 with room
 for `n` more `α`s, the `Buf<FoldRoundW, 6>` at X3, apart. -/
-def FoldRoundsPre (a : DecArea) (s : TState) (w : WhirStateW) (m : MachineData) : Prop :=
+def FoldRoundsPre (a : Region) (s : TState) (w : WhirStateW) (m : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let p := m.regs.X2.toBitVec; let r := m.regs.X3.toBitVec
   WhirT m t a foldRoundsStack ∧ TStateAt m.dmem t a s ∧ WhirStateAt m.dmem p w ∧
     m.regs.X1.toNat ≤ roundCap ∧ w.alphas.size + m.regs.X1.toNat ≤ stackCap ∧
@@ -382,7 +389,7 @@ def FoldRoundsPre (a : DecArea) (s : TState) (w : WhirStateW) (m : MachineData) 
     Apart r (8 + roundBytes * roundCap) p stateBytes
 
 /-- `fold_rounds`'s postcondition. -/
-def FoldRoundsPost (a : DecArea) (s : TState) (w : WhirStateW) (m m' : MachineData) : Prop :=
+def FoldRoundsPost (a : Region) (s : TState) (w : WhirStateW) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let p := m.regs.X2.toBitVec; let r := m.regs.X3.toBitVec
   let res := (foldRounds m.regs.X1.toNat w).run s
   m'.regs.X0 = okWord res.isSome ∧
@@ -395,11 +402,13 @@ end
 
 /-! ## `each_row` -/
 
-/-- `each_row`'s common precondition (`N` bytes of stack): the queries (X1, X2 words), the rows
-at X3 (`RowsAt`, reading the openings at `op`), `μ ≤ 30` (X4), the rounds (X5, X6, at most 6). -/
-def EachRowIn (rows : Array (Array UInt64)) (op : BitVec 64) (N : Nat) (m : MachineData) : Prop :=
-  StackOk m N ∧ RowsAt m.dmem m.regs.X3.toBitVec op rows ∧ WhirIn m m.regs.X3.toBitVec 32 N ∧
-    WhirIn m op (8 * openingsWords) N ∧
+/-- `each_row`'s common precondition (`N` bytes of stack): the queries (X1, X2 words), the `Rows`
+`rows` at X3 (`RowsAt`: its bytes in the proof area `a`, its positions at `q`, among `QUERY_CAP`
+words), `μ ≤ 30` (X4), the rounds (X5, X6, at most 6). -/
+def EachRowIn (a : Region) (q : BitVec 64) (rows : RowsW) (N : Nat) (m : MachineData) : Prop :=
+  StackOk m N ∧ RowsAt m.dmem m.regs.X3.toBitVec a q rows ∧
+    WhirIn m m.regs.X3.toBitVec rowsBytes N ∧ WhirIn m a.addr a.size N ∧
+    WhirIn m q (8 * queryCap) N ∧
     WhirIn m m.regs.X1.toBitVec (8 * m.regs.X2.toNat) N ∧ m.regs.X4.toNat ≤ stackCap ∧
     m.regs.X6.toNat ≤ roundCap ∧ WhirIn m m.regs.X5.toBitVec (roundBytes * m.regs.X6.toNat) N
 
@@ -408,15 +417,23 @@ def eachRowArgs (m : MachineData) : Array UInt64 × Array FoldRoundW :=
   (wordSlice m m.regs.X1.toBitVec m.regs.X2.toNat,
     (roundsOf m.dmem m.regs.X5.toBitVec m.regs.X6.toNat).toArray)
 
+/-- The final level's check of the leaves of `rows` at `queries`: `finalOk` of them, `false` when a
+query has no leaf. -/
+def eachRowFinal (index mu : Nat) (rounds : Array FoldRoundW) (folded : Array EW)
+    (queries : Array UInt64) (rows : RowsW) : Bool :=
+  match queries.mapM rows.leaf with
+  | some words => finalOk index mu rounds folded queries words
+  | none => false
+
 /-- `each_row::<final_level's closure>`'s precondition: the folded scalars (X7, the word at SP),
 at most 64. -/
-def EachRowFinalPre (rows : Array (Array UInt64)) (op : BitVec 64) (m : MachineData) : Prop :=
-  EachRowIn rows op eachRowFinalStack m ∧ Readable m m.regs.SP.toBitVec 8 ∧
+def EachRowFinalPre (a : Region) (q : BitVec 64) (rows : RowsW) (m : MachineData) : Prop :=
+  EachRowIn a q rows eachRowFinalStack m ∧ Readable m m.regs.SP.toBitVec 8 ∧
     (whirStackArg m 0).toNat ≤ laneCap ∧ SliceOk m m.regs.X7 (whirStackArg m 0) eachRowFinalStack
 
-/-- `each_row::<final_level's closure>`'s postcondition: `finalOk`. -/
-def EachRowFinalPost (rows : Array (Array UInt64)) (m m' : MachineData) : Prop :=
-  m'.regs.X0 = okWord (finalOk m.regs.X0.toNat m.regs.X4.toNat (eachRowArgs m).2
+/-- `each_row::<final_level's closure>`'s postcondition: `eachRowFinal`. -/
+def EachRowFinalPost (rows : RowsW) (m m' : MachineData) : Prop :=
+  m'.regs.X0 = okWord (eachRowFinal m.regs.X0.toNat m.regs.X4.toNat (eachRowArgs m).2
       (slice m m.regs.X7 (whirStackArg m 0)) (eachRowArgs m).1 rows) ∧
     ChangesIn m m' eachRowFinalStack [] ∧ Saved m m'
 
@@ -428,26 +445,30 @@ def nextEnv (m : MachineData) (i : Nat) : UInt64 :=
 /-- `each_row::<next_level's closure>`'s precondition: the closure at X7, its `μ` the one in X4,
 `high` (at most 64), the query weights, the batched value `0` at `&mut batched`, apart from the
 inputs. -/
-def EachRowNextPre (rows : Array (Array UInt64)) (op : BitVec 64) (m : MachineData) : Prop :=
+def EachRowNextPre (a : Region) (q : BitVec 64) (rows : RowsW) (m : MachineData) : Prop :=
   let N := eachRowNextStack; let b := (nextEnv m 3).toBitVec
-  EachRowIn rows op N m ∧ WhirIn m m.regs.X7.toBitVec 48 N ∧
+  EachRowIn a q rows N m ∧ WhirIn m m.regs.X7.toBitVec 48 N ∧
     WhirIn m (nextEnv m 0).toBitVec 8 N ∧ wordOf m.dmem (nextEnv m 0).toBitVec = m.regs.X4 ∧
     (nextEnv m 2).toNat ≤ laneCap ∧ SliceOk m (nextEnv m 1) (nextEnv m 2) N ∧
     SliceOk m (nextEnv m 4) (nextEnv m 5) N ∧ WhirIn m b 16 N ∧ EWAt m.dmem b 0 ∧
     Apart b 16 m.regs.X7.toBitVec 48 ∧ Apart b 16 (nextEnv m 0).toBitVec 8 ∧
-    Apart b 16 m.regs.X3.toBitVec 32 ∧ Apart b 16 op (8 * openingsWords) ∧
+    Apart b 16 m.regs.X3.toBitVec rowsBytes ∧ Apart b 16 a.addr a.size ∧
+    Apart b 16 q (8 * queryCap) ∧
     Apart b 16 m.regs.X1.toBitVec (8 * m.regs.X2.toNat) ∧
     Apart b 16 m.regs.X5.toBitVec (roundBytes * m.regs.X6.toNat) ∧
     Apart b 16 (nextEnv m 1).toBitVec (16 * (nextEnv m 2).toNat) ∧
     Apart b 16 (nextEnv m 4).toBitVec (16 * (nextEnv m 5).toNat)
 
-/-- `each_row::<next_level's closure>`'s postcondition: `batched` becomes `batchedOf`. -/
-def EachRowNextPost (rows : Array (Array UInt64)) (m m' : MachineData) : Prop :=
+/-- `each_row::<next_level's closure>`'s postcondition: `Some` when every query has a leaf, and
+then `batched` becomes `batchedOf` of the leaves. -/
+def EachRowNextPost (rows : RowsW) (m m' : MachineData) : Prop :=
   let b := (nextEnv m 3).toBitVec
-  m'.regs.X0 = 1 ∧
-    EWAt m'.dmem b (batchedOf m.regs.X0.toNat m.regs.X4.toNat (eachRowArgs m).2
-      (slice m (nextEnv m 1) (nextEnv m 2)) (eachRowArgs m).1 rows
-      (slice m (nextEnv m 4) (nextEnv m 5))) ∧
+  let leaves := (eachRowArgs m).1.mapM rows.leaf
+  m'.regs.X0 = okWord leaves.isSome ∧
+    (∀ words, leaves = some words →
+      EWAt m'.dmem b (batchedOf m.regs.X0.toNat m.regs.X4.toNat (eachRowArgs m).2
+        (slice m (nextEnv m 1) (nextEnv m 2)) (eachRowArgs m).1 words
+        (slice m (nextEnv m 4) (nextEnv m 5)))) ∧
     ChangesIn m m' eachRowNextStack [⟨b, 16⟩] ∧ Saved m m'
 
 /-! ## `BasisW::eval` -/
@@ -483,14 +504,15 @@ variable [Labels]
 
 /-! ## The levels -/
 
-/-- `final_level`'s precondition: the `TState` at X0, the level at X2, `μ` (X3) with `2^μ` plus
-the level's fold at most 64 and room for `μ` more `α`s, at most `230` queries, the basis `b` at
-X5, the phase-7 state (`w`, the level's `rounds`) at X6; the inputs apart from the outputs. -/
-def FinalLevelPre (a : DecArea) (s : TState) (level : Whir.Level) (ba : BasisAddrs) (b : BasisW)
+/-- `final_level`'s precondition: the `TState` at X0 (`OpenOk`), the level at X2, `μ` (X3) with
+`2^μ` plus the level's fold at most 64 and room for `μ` more `α`s, at most `230` queries, the basis
+`b` at X5, the phase-7 state (`w`, the level's `rounds`) at X6; the inputs apart from the
+outputs. -/
+def FinalLevelPre (a : Region) (s : TState) (level : Whir.Level) (ba : BasisAddrs) (b : BasisW)
     (w : WhirStateW) (rounds : Array FoldRoundW) (m : MachineData) : Prop :=
   let N := finalLevelStack; let t := m.regs.X0.toBitVec; let p := m.regs.X6.toBitVec
   let mu := m.regs.X3.toNat
-  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ WhirAt m.dmem p w rounds ∧
+  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ OpenOk a s ∧ WhirAt m.dmem p w rounds ∧
     LevelAt m.dmem m.regs.X2.toBitVec level ∧ BasisWAt m.dmem m.regs.X5.toBitVec ba b ∧
     mu < 64 ∧ 2 ^ mu + level.fold ≤ laneCap ∧ w.alphas.size + mu ≤ stackCap ∧
     level.logInvRate < 64 ∧ level.queries ≤ queryCap ∧
@@ -501,23 +523,24 @@ def FinalLevelPre (a : DecArea) (s : TState) (level : Whir.Level) (ba : BasisAdd
     BasisApart m.regs.X5.toBitVec ba
 
 /-- `final_level`'s postcondition: `finalLevelM`. -/
-def FinalLevelPost (a : DecArea) (s : TState) (level : Whir.Level) (b : BasisW) (w : WhirStateW)
+def FinalLevelPost (a : Region) (s : TState) (level : Whir.Level) (b : BasisW) (w : WhirStateW)
     (rounds : Array FoldRoundW) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let p := m.regs.X6.toBitVec
   let r := (finalLevelM m.regs.X1.toNat level m.regs.X3.toNat m.regs.X4.toNat b w rounds).run s
   m'.regs.X0 = okWord r.isSome ∧ NextAt m'.dmem t a r ∧
     ChangesIn m m' finalLevelStack [⟨p, whirBytes⟩, ⟨t, tstateBytes⟩] ∧ Saved m m'
 
-/-- `next_level`'s precondition: the `TState` at X0 (fewer than 8 roots), the level at X2 (at most
-6 folds, at most `230` queries), the next level's fold (X3, below 63) and rate exponent (X4, below
+/-- `next_level`'s precondition: the `TState` at X0 (fewer than 8 roots, `OpenOk`), the level at
+X2 (at most 6 folds, at most `230` queries), the next level's fold (X3, below 63) and rate exponent (X4, below
 64), `μ ≤ 30` (X5), the phase-7 state (`w`, room for two glued claims; the level's `rounds`) at
 X6; the level apart from the outputs. -/
-def NextLevelPre (a : DecArea) (s : TState) (level : Whir.Level) (w : WhirStateW)
+def NextLevelPre (a : Region) (s : TState) (level : Whir.Level) (w : WhirStateW)
     (rounds : Array FoldRoundW) (m : MachineData) : Prop :=
   let N := nextLevelStack; let t := m.regs.X0.toBitVec; let p := m.regs.X6.toBitVec
-  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ s.roots.size < maxRoots ∧ WhirAt m.dmem p w rounds ∧
+  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ s.roots.size < maxRoots ∧ OpenOk a s ∧
+    WhirAt m.dmem p w rounds ∧
     LevelAt m.dmem m.regs.X2.toBitVec level ∧ level.fold ≤ roundCap ∧
-    level.logInvRate < 64 ∧ level.queries ≤ queryCap ∧ m.regs.X3.toNat < 63 ∧
+    level.logInvRate < 64 ∧ level.queries ≤ queryCap ∧ 2 * 2 ^ m.regs.X3.toNat ≤ maxLeafWords ∧
     m.regs.X4.toNat < 64 ∧ m.regs.X5.toNat ≤ stackCap ∧ w.glued.size + 2 ≤ gluedCap ∧
     WhirOut m t a p whirBytes N ∧ WhirIn m m.regs.X2.toBitVec levelBytes N ∧
     Apart m.regs.X2.toBitVec levelBytes p whirBytes ∧
@@ -525,7 +548,7 @@ def NextLevelPre (a : DecArea) (s : TState) (level : Whir.Level) (w : WhirStateW
 
 /-- `next_level`'s postcondition: `nextLevelM` (the next level's query count unused), the glued
 state at X6, the rounds kept. -/
-def NextLevelPost (a : DecArea) (s : TState) (level : Whir.Level) (w : WhirStateW)
+def NextLevelPost (a : Region) (s : TState) (level : Whir.Level) (w : WhirStateW)
     (rounds : Array FoldRoundW) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let p := m.regs.X6.toBitVec
   let r := (nextLevelM m.regs.X1.toNat level ⟨m.regs.X3.toNat, m.regs.X4.toNat, 0⟩
@@ -534,15 +557,16 @@ def NextLevelPost (a : DecArea) (s : TState) (level : Whir.Level) (w : WhirState
     (∀ w' s', r = some (w', s') → WhirAt m'.dmem p w' rounds) ∧
     ChangesIn m m' nextLevelStack [⟨p, whirBytes⟩, ⟨t, tstateBytes⟩] ∧ Saved m m'
 
-/-- `whir_levels`'s precondition: the `TState` at X0 (room for a root per level), `logN` (X1)
+/-- `whir_levels`'s precondition: the `TState` at X0 (room for a root per level but the last,
+`OpenOk`), `logN` (X1)
 with the levels (X4, X5) its ladder at some rate, the basis `b` at X3, a fresh state of claim
 `claim` at X6; the inputs apart from the outputs. -/
-def WhirLevelsPre (a : DecArea) (s : TState) (levels : List Whir.Level) (ba : BasisAddrs)
+def WhirLevelsPre (a : Region) (s : TState) (levels : List Whir.Level) (ba : BasisAddrs)
     (b : BasisW) (claim : EW) (m : MachineData) : Prop :=
   let N := whirLevelsStack; let t := m.regs.X0.toBitVec; let p := m.regs.X6.toBitVec
   let lv := m.regs.X4.toBitVec
-  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ s.roots.size + levels.length ≤ maxRoots ∧
-    (∃ rate, Whir.ladder m.regs.X1.toNat rate = some levels) ∧
+  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ s.roots.size + levels.length ≤ maxRoots + 1 ∧
+    OpenOk a s ∧ (∃ rate, Whir.ladder m.regs.X1.toNat rate = some levels) ∧
     levels.length = m.regs.X5.toNat ∧ LevelsAt m.dmem lv levels ∧
     BasisWAt m.dmem m.regs.X3.toBitVec ba b ∧
     WhirStateAt m.dmem p ⟨claim, #[], #[]⟩ ∧ WhirOut m t a p whirBytes N ∧
@@ -552,7 +576,7 @@ def WhirLevelsPre (a : DecArea) (s : TState) (levels : List Whir.Level) (ba : Ba
     BasisApart m.regs.X3.toBitVec ba
 
 /-- `whir_levels`'s postcondition: `whirLevels logN laneFolds b 0 levels`. -/
-def WhirLevelsPost (a : DecArea) (s : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
+def WhirLevelsPost (a : Region) (s : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let p := m.regs.X6.toBitVec
   let r := (whirLevels m.regs.X1.toNat m.regs.X2.toNat b 0 levels ⟨claim, #[], #[]⟩).run s
@@ -567,17 +591,18 @@ def vsoInputs (m : MachineData) : List NativeRustcVm.Region :=
   (BasisAddrs.regions ⟨0, 0, m.regs.X1.toBitVec, m.regs.X3.toBitVec, m.regs.X4.toBitVec,
     m.regs.X5.toBitVec, m.regs.X6.toBitVec⟩).tail
 
-/-- `verify_stacked_opening`'s precondition: the `TState` at X0 (at most two roots read), the
+/-- `verify_stacked_opening`'s precondition: the `TState` at X0 (at most one root read, the
+stack's; `OpenOk`), the
 layout at X1, the ring switch's output at X3, the Keccak output at X4, the column claims at X5, the
 out-of-domain claim `⟨.eq z, value⟩` at X6, the scales' `Buf<EW, 162>` at X7, the `WhirW` at the
 word at SP; the inputs apart from the outputs and from each other, the outputs apart, the word at
 SP apart from the `TState` and the scales. -/
-def VerifyStackedOpeningPre (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+def VerifyStackedOpeningPre (a : Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point slices : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m : MachineData) : Prop :=
   let N := verifyStackedOpeningStack; let t := m.regs.X0.toBitVec
   let sc := m.regs.X7.toBitVec; let p := (whirStackArg m 0).toBitVec
-  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ s.roots.size ≤ 2 ∧
+  WhirT m t a N ∧ TStateAt m.dmem t a s ∧ s.roots.size ≤ 1 ∧ OpenOk a s ∧
     NativeRustcVm.Layout.LayoutWAt m.dmem m.regs.X1.toBitVec layout ∧
     NativeRustcVm.Ring.RingWAt m.dmem m.regs.X3.toBitVec target coefficients ∧
     NativeRustcVm.KeccakGkr.KeccakOutAt m.dmem m.regs.X4.toBitVec point slices ∧
@@ -592,7 +617,7 @@ def VerifyStackedOpeningPre (a : DecArea) (s : TState) (layout : LayoutW) (targe
 
 /-- `verify_stacked_opening`'s postcondition: `verifyStackedOpening` of the stack's log-size, the
 rate exponent (X2) and the stack claims. -/
-def VerifyStackedOpeningPost (a : DecArea) (s : TState) (layout : LayoutW) (target : EW)
+def VerifyStackedOpeningPost (a : Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let sc := m.regs.X7.toBitVec; let p := (whirStackArg m 0).toBitVec

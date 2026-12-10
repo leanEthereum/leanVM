@@ -27,7 +27,7 @@ structure A16 (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) (i : 
     (pl : Placement) (d : MachineData) : Prop where
   base : Base m0 ba 24 d
   w56 : FW m0 d 56 (reg m0 .rsi)
-  w104 : FW m0 d 104 (off ba.layout 120)
+  w104 : FW m0 d 104 (off ba.layout 128)
   w24 : FW m0 d 24 (dot b.scales (ws v (xpt m0) i)).c0.toBitVec
   w64 : FW m0 d 64 (dot b.scales (ws v (xpt m0) i)).c1.toBitVec
   rbp : reg d .rbp = sA ba ba.count

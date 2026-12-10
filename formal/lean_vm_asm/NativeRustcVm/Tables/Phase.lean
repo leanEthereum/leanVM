@@ -29,7 +29,7 @@ theorem size_powers (b : EW) (n : Nat) : (powers b n).size = n := by
 
 theorem grindingBits_four : grindingBits 4 = 0 := by decide +kernel
 
-theorem bitLength_three : LeanVM.Protocol.Verifier.bitLength 3 = 2 := by decide +kernel
+theorem bitLength_three : LeanVM.bitLength 3 = 2 := by decide +kernel
 
 theorem nConstraints_eq : (tablesW.map (·.nConstraints)).sum = 2 := by decide +kernel
 

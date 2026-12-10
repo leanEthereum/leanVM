@@ -9,11 +9,10 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVm.Transcript (DecArea)
 
 public section
 
-variable [Host] {m0 : MachineData} {a : DecArea} {s s6 : TState} {c : KeccakClaimW}
+variable [Host] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
   {ch b : EW} {pt lp t : Array EW} {k : Nat}
 
 theorem claim_value (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
@@ -22,20 +21,20 @@ theorem claim_value (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     {R : MachineState → Prop}
     (cont : ∀ d', Body m0 (outs m0) 24 d' → TailLive m0 a c ch b pt lp t s6 d'.dmem →
       ewArg (reg d' .rax) (reg d' .rdx) = b * (t.getD 1 0 + b * t.getD 2 0) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b83Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset)⟩ := by
   have g := geo_of hpre
   have cx := ctx hpre (F := 2000) (by decide)
-  have hw24 := h.fw (24, b.c0) (by apply List.mem_append_left; fw_mem)
-  have hw40 := h.fw (40, b.c1) (by apply List.mem_append_left; fw_mem)
-  have hw104 := h.fw (104, (t.getD 2 0).c1) (by apply List.mem_append_right; fw_mem)
-  have hw112 := h.fw (112, (t.getD 2 0).c0) (by apply List.mem_append_right; fw_mem)
+  have hw24 := h.fw (72, b.c0) (by apply List.mem_append_left; fw_mem)
+  have hw40 := h.fw (64, b.c1) (by apply List.mem_append_left; fw_mem)
+  have hw104 := h.fw (88, (t.getD 2 0).c1) (by apply List.mem_append_right; fw_mem)
+  have hw112 := h.fw (40, (t.getD 2 0).c0) (by apply List.mem_append_right; fw_mem)
   have hwf := wf0 (pre_stack hpre) hb (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length)).toBitVec)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length)).toBitVec)
+  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length)).toBitVec)
       (fr 24) d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hb hwf (blk hp b80_in_code (by simp [b80])) e80
+  refine Body.blk (o' := 16) g hb hwf (blk hp b81_in_code (by simp [b81])) e81
     (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
   have h1 := h.blk hpre hpt hwf hm1 (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
@@ -60,15 +59,15 @@ theorem claim_value (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   rw [hA1, hB1] at hm2
   have hbx2 := (hc2 .rbx rfl).trans hbx1
   have h14_2 := (hc2 .r14 rfl).trans h14_1
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length = k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b80_next]]
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length = k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b81_next]]
   have hwf3 := wf0 (pre_stack hpre) hb2 (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length)).toBitVec)
-  have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset + b82.length)).toBitVec)
+  have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset + b82.length)).toBitVec)
       (fr 24) d2 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb2.rsp, trivial⟩ trivial trivial trivial
   have hw184 := h2.fw (184, (t.getD 1 0).c0) (by apply List.mem_append_right; fw_mem)
-  have hw72 := h2.fw (72, (t.getD 1 0).c1) (by apply List.mem_append_right; fw_mem)
-  refine Body.blk (o' := 16) g hb2 hwf3 (blk hp b81_in_code (by simp [b81])) e81
+  have hw72 := h2.fw (176, (t.getD 1 0).c1) (by apply List.mem_append_right; fw_mem)
+  refine Body.blk (o' := 16) g hb2 hwf3 (blk hp b82_in_code (by simp [b82])) e82
     (fun _ _ ↦ rfl) hm3 (by decide +kernel) (hex0 (by decide +kernel)) fun st3 hm4 hpc4 hb4 _ ↦ ?_
   have h4 := h2.blk hpre hpt hwf3 hm4 (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)

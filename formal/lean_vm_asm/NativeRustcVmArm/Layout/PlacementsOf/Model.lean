@@ -12,11 +12,13 @@ public import NativeRustcVm.Layout.Values
   slot (`slotF`), `1` for an output lane (`outF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
   bounds (`sumF_le`, `fit`).
+- The committed lanes, from the stacked columns' sizes (`placementsOf_lanes`).
 -/
 
 namespace NativeRustcVmArm.Layout.PlacementsOf
 
 open NativeVm.Model NativeVm.Math.Layout LeanVM.Protocol.Verifier NativeRustcVm.Layout
+open LeanVM (log2Ceil)
 
 public section
 
@@ -171,6 +173,36 @@ theorem fit (κ : Nat → Nat) (hk : ∀ c < 158, κ c ≤ 36) : OffsetsFit (siz
       congr 1
     rw [e, h]
     omega
+
+/-! ## The committed lanes -/
+
+/-- A sum of powers of two, by a fold. -/
+theorem foldl_pow_eq (w : Nat → Nat) (l : List Nat) (a : Nat) :
+    l.foldl (fun p k ↦ p + 2 ^ w k) a = a + (l.map fun c ↦ 2 ^ w c).sum := by
+  induction l generalizing a with
+  | nil => simp
+  | cons x l ih => rw [List.foldl_cons, ih]; simp; omega
+
+/-- The stacked columns' sizes. -/
+theorem placed_eq (κ : Nat → Nat) :
+    (blockList.map fun c ↦ 2 ^ κ c).sum = sumF κ 0 := by
+  rw [sumF_eq, ← blockList, List.filter_eq_self.mpr fun c hc ↦ by
+    have := lt_of_mem_blockList hc; simp [keyF]; omega]
+
+/-- **The committed lanes**: the stacked columns' sizes, rounded up to a lane of `2^(stackLog - 6)`
+words. -/
+theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 158) :
+    (NativeVm.Model.placementsOf kappas).2.2 =
+      (sumF (kappas.getD · 0) 0 + 2 ^ ((NativeVm.Model.placementsOf kappas).2.1 - 6) - 1) >>>
+        ((NativeVm.Model.placementsOf kappas).2.1 - 6) := by
+  have hb := blockCols_toList kappas.size hk
+  unfold NativeVm.Model.placementsOf
+  simp only []
+  generalize Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
+        !keccakOutputTable[c]?.getD false) (Array.range kappas.size) = bw at hb ⊢
+  rw [← Array.foldl_toList, Array.toList_map, hb, List.foldl_map, foldl_pow_eq, Nat.zero_add,
+    placed_eq]
+  rfl
 
 end
 

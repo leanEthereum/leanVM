@@ -38,7 +38,7 @@ def claim1 (s : TState) (L : LayoutW) (pub : Vector UInt64 4) : ColumnClaimW :=
 
 /-- **At a limb's start**: a state of the frame at offset `8`, the registers, the claims `cs'`,
 the point's words from `lo`, the `TState` after the challenge. -/
-structure LimbAt [Labels] (a : DecArea) (s : TState) (L : LayoutW) (cs' : Array ColumnClaimW)
+structure LimbAt [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (cs' : Array ColumnClaimW)
     (lo : Nat) (m0 m : MachineData) : Prop where
   fr : St m0 8 m
   rbx : reg m .rbx = reg m0 .rcx
@@ -54,7 +54,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 omit [Host] in

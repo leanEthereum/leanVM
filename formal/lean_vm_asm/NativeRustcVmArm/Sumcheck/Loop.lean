@@ -33,14 +33,14 @@ def outsOf (t out sl : BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
 
 /-- After `i` rounds of `sumcheckFn claim count E` from `s`: the claim `c`, the challenges in the
 first `i` slots at `sl`, the `TState` at `t` the state. -/
-def Rounds (d : Mem 64) (t : BitVec 64) (a : DecArea) (sl : BitVec 64) (claim : EW) (count : Nat)
+def Rounds (d : Mem 64) (t : BitVec 64) (a : NativeRustcVm.Region) (sl : BitVec 64) (claim : EW) (count : Nat)
     (E : Nat → Option EW) (s : TState) (i : Nat) (c : EW) : Prop :=
   ∃ xs si, (sumcheckFn claim count E i).run s = some ((xs, c), si) ∧ xs.size = i ∧
     NativeRustcVm.EWsAt d sl xs.toList ∧ TStateAt d t a si
 
 /-- A sumcheck's frame: `F` bytes, the callees' stacks below it, the message and `eq` below the
 saved registers' slots. -/
-structure Geo [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (t out sl : BitVec 64)
+structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (t out sl : BitVec 64)
     (count n N F : Nat) (slots : List (Nat × XReg)) (outs : BitVec 64 → Prop) : Prop where
   ok : SumcheckOk a s m0 t out sl count n N
   osub : ∀ q, outs q → outsOf t out sl n q
@@ -124,7 +124,7 @@ theorem frBlock [Labels] {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat 
       beq_iff_eq.mp (List.all_eq_true.mp hkeep r hr)⟩, hm'.dmem_eq hwf hmem⟩
 
 section
-variable [Labels] {a : DecArea} {s : TState} {m0 m m' : MachineData} {t out sl : BitVec 64}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m0 m m' : MachineData} {t out sl : BitVec 64}
   {count n N F : Nat} {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
 namespace Geo
@@ -190,7 +190,7 @@ theorem not_sl {q : BitVec 64}
 /-- The `TState` and its area are apart from the stack, the slots and the output. -/
 theorem not_t {q : BitVec 64}
     (hq : InRange (stackBelow m0 N) N q ∨ InRange sl (16 * n) q ∨ InRange out 24 q) :
-    ¬InRange t tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange t tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
   have c := g.ctx
   rcases hq with hq | hq | hq
   · exact ⟨NativeRustcVm.Apart.not_inRange c.tok.1.symm g.stack_noWrap c.fp.1.2 hq,
@@ -459,7 +459,7 @@ end
 
 /-! ## The model -/
 
-theorem rounds_zero {d : Mem 64} {t : BitVec 64} {a : DecArea} {sl : BitVec 64} {claim : EW}
+theorem rounds_zero {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {sl : BitVec 64} {claim : EW}
     {count : Nat} {E : Nat → Option EW} {s : TState} (h : TStateAt d t a s) :
     Rounds d t a sl claim count E s 0 claim :=
   ⟨#[], s, sumcheckFn_zero claim count E s, rfl, NativeRustcVm.ewsAt_nil d sl, h⟩
@@ -473,12 +473,12 @@ theorem ewsAt_push {d : Mem 64} {sl : BitVec 64} {xs : Array EW} {x : EW}
   exact ⟨h, by simpa using hx⟩
 
 /-- What a sumcheck leaves on a rejection. -/
-theorem sumcheckOut_none {d : Mem 64} {t : BitVec 64} {a : DecArea} {out sl : BitVec 64}
+theorem sumcheckOut_none {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {out sl : BitVec 64}
     (h : NativeRustcVm.WordAt d out 0) : SumcheckOut d t a out sl none :=
   ⟨h, ⟨fun _ _ _ h ↦ (nomatch h), fun _ _ h ↦ (nomatch h)⟩⟩
 
 /-- What a sumcheck leaves on a success. -/
-theorem sumcheckOut_some {d : Mem 64} {t : BitVec 64} {a : DecArea} {out sl : BitVec 64}
+theorem sumcheckOut_some {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {out sl : BitVec 64}
     {xs : Array EW} {c : EW} {s' : TState} (ho : OptEWAt d out (some c))
     (hxs : NativeRustcVm.EWsAt d sl xs.toList) (hts : TStateAt d t a s') :
     SumcheckOut d t a out sl (some ((xs, c), s')) :=

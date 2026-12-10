@@ -80,7 +80,7 @@ abbrev res (s0 : TState) (m0 : MachineData) : Option ((EW × Array EW × EW) × 
   (bytecodeShare (wts m0) (slice m0 (bAt m0) (reg m0 .r8))).run s0
 
 /-- What `bytecode_share` reaches. -/
-abbrev Goal [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ BytecodeSharePost a s0 m0 st.data
 
 end
@@ -125,7 +125,7 @@ theorem miss_of_writesF {S : SState} {lo hi : Nat} (h : WritesF S lo hi) {o l : 
   rcases (h w hw).2 with h1 | ⟨h1, h2⟩ <;> omega
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- The precondition's parts. -/
 theorem pre_parts (h : BytecodeSharePre a s0 m0) :
@@ -151,7 +151,7 @@ theorem pOk (h : BytecodeSharePre a s0 m0) :
     OutOk m0 (tAt m0) a (pAt m0) ptBytes bytecodeShareStack := (pre_parts h).2.2.2.2.2.2.2.2.1
 
 theorem pre_got (h : BytecodeSharePre a s0 m0) :
-    GotAt m0 bytecodeShareStack [(tAt m0, tstateBytes), (a.words, 8 * a.len),
+    GotAt m0 bytecodeShareStack [(tAt m0, tstateBytes), (a.addr, a.size),
       (oAt m0, 48), (pAt m0, ptBytes), (wAt m0, 16 * 16), (bAt m0, 16 * nB m0),
       (rcAddr, 192)] ["memcpy"] := h.2.2.2.2.2.2.2.2.2.2.2.2.2
 
@@ -361,7 +361,7 @@ theorem tstate_keep (h : BytecodeSharePre a s0 m0) {d d' : Mem 64} {R : BitVec 6
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- **The epilogue** `NativeRustcVmX64.Vm.BytecodeShare.label_15` (`b16`): the result as the memory has it. -/
 theorem exit16 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {d : MachineData}

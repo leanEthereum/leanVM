@@ -1,6 +1,5 @@
 module
 
-public import NativeRustcVmX64.Bus.ComputedBytecodeValue
 public import NativeRustcVmX64.Bus.Fingerprints
 public import NativeRustcVmX64.Bus.BlockForm
 public import NativeRustcVmX64.Bus.BusLayout
@@ -11,10 +10,6 @@ public import NativeRustcVmX64.Bus.BusLayout
 Each `<fn>_spec` proves `Spec (label <fn>Label) <Fn>Pre <Fn>Post` (`NativeRustcVmX64/Spec/Bus.lean`)
 from its callees' contracts; the guards check they use Lean's three axioms only.
 -/
-
-/-- info: 'NativeRustcVmX64.Bus.ComputedBytecodeValue.computedBytecodeValue_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmX64.Bus.ComputedBytecodeValue.computedBytecodeValue_spec
 
 /-- info: 'NativeRustcVmX64.Bus.Fingerprints.fingerprints_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -60,7 +60,7 @@ theorem inf [Host] {k : Nat} (hp : Placed code k) {b : List Directive} {j : Nat}
   hb.trans hp.1 hne
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m1 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData}
 
 /-- The output buffer does not wrap. -/
 theorem out_noWrap (h : SampleQueriesPre a s0 m1) : NativeRustcVm.NoWrap (oA m1) (8 + 8 * queryCap) :=
@@ -89,10 +89,10 @@ end
 /-! ## The loop's states -/
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m1 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData}
 
 /-- The outer loop's head with measure `n`: `j` challenges done, `n = count - j`. -/
-@[expose] def OuterAt (a : DecArea) (s0 : TState) (m1 : MachineData) (k n : Nat)
+@[expose] def OuterAt (a : NativeRustcVm.Region) (s0 : TState) (m1 : MachineData) (k n : Nat)
     (st : MachineState) : Prop :=
   ∃ j r s qs, n = cnt m1 - j ∧ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SampleQueries.b9Offset) ∧ Outer a s0 m1 j r s qs st.data
 
@@ -103,7 +103,7 @@ variable [Labels]
 
 /-- **At `b8`**, after the `j`th challenge's `nn` positions: the positions `qs`, `r` left before
 them, the transcript's state `s`. -/
-structure AtB8 (a : DecArea) (s0 : TState) (m1 : MachineData) (j r nn : Nat) (s : TState)
+structure AtB8 (a : NativeRustcVm.Region) (s0 : TState) (m1 : MachineData) (j r nn : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   fr : SFr m1 st
   x8 : st.regs.X8.toNat = nn
@@ -129,7 +129,7 @@ structure AtB8 (a : DecArea) (s0 : TState) (m1 : MachineData) (j r nn : Nat) (s 
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m1 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData} {k : Nat}
 
 theorem cnt_le (h : SampleQueriesPre a s0 m1) : cnt m1 ≤ 230 := h.2.2.1
 

@@ -2,225 +2,141 @@ module
 
 public import NativeRustcVmX64.Top.VerifyExecution.Vso
 public import NativeRustcVmX64.Code.Vm.RingSwitch.Names
-public import NativeRustcVmX64.Code.Vm.VerifyStackedOpening.Names
 
-/-!
-# `verify_execution`: ring switching (x86-64)
-
-`b16` calls `ring_switch` on the Keccak output's slices into the working area's bytes from
-`222888`; `b17` returns `0` when it failed, else the stacked opening (`callRing`).
--/
+/-! `verify_execution`'s ring switch, followed on success by the stacked opening. -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
-open NativeRustcVm.Top (workAreaBytes walkRing run_bind_eq ringSwitch_point)
-open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt EqClaimAt)
-open NativeRustcVm.Ring (RingWAt)
-open NativeRustcVm.KeccakGkr (KeccakOutAt)
+open NativeRustcVm (Region WordAt)
+open NativeRustcVm.Top (walkRing run_bind_eq ringSwitch_point ringSwitch_roots)
+open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt)
+open NativeRustcVm.Ring (coeffCount ringWBytes)
+open NativeRustcVm.KeccakGkr (KeccakOutAt slicesOff)
 
 public section
 
-section
-variable [Labels] {a : DecArea} {m0 : MachineData}
-
-/-- A working-area address `rbx + c` a block computed. -/
-theorem eval_addW {d : MachineData} {ret : BitVec 64} (hrbx : reg d .rbx = reg m0 .r8) (c : Nat) :
-    (Sym.bin .add .W64 (.reg .rbx) (.lit c)).eval (frameEnv m0 d 96 [] (fun _ ↦ 0) ret) =
-      off (reg m0 .r8) c := by
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-  rw [show d.regs.get64 .rbx = reg m0 .r8 from hrbx]
-
-/-- A change below the callee's stack top or in the given working-area range: the bytes from `o`
-of the working area outside it stay the same. -/
-theorem Geo.sameCall (g : Geo a m0) {d d' : DataMem} {R : BitVec 64 → Prop}
-    (hs : NativeRustcVm.SameOutside d d' R) {o n lo hi : Nat} (ho : o < 495552)
-    (hn : o + n ≤ 495552) (hlh : o + n ≤ lo ∨ hi ≤ o)
-    (hR : ∀ q, R q → (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17824) ∨
-      ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 760) ∨
-      ((reg m0 .r8).toNat + lo ≤ q.toNat ∧ q.toNat < (reg m0 .r8).toNat + hi)) :
-    NativeRustcVm.Layout.Same d d' (off (reg m0 .r8) o) n :=
-  g.same hs ho hn fun q hq ↦ by
-    have := g.wS
-    have := g.tw
-    rcases hR q hq with h | h | h <;> omega
-
-end
-
 variable [Host] {k : Nat}
 
-/-- **Ring switching**, from `b16`: the function returns the walk's rest. -/
+/-- The placed ring switch returns the model's target and coefficients to the stacked opening. -/
 theorem callRing (hp : Placed code k)
-    (hrs : ∀ a s point, Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
-      (RingSwitchPost a s point))
+    (hrs : ∀ a s pt, Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
+      (RingSwitchPost a s pt))
     (hvso : ∀ a s layout target coefficients point slices cs z value,
       Spec (Labels.label NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    {a : DecArea} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b16Offset)) {rate : Nat} (h15 : (reg st.data .r15).toNat = rate)
-    (h13 : reg st.data .r13 = off (reg m0 .r8) 123992)
-    (hbp : reg st.data .rbp = off (reg m0 .r8) 3912)
-    (h40 : NativeRustcVm.WordAt st.data.dmem (off (stackBelow m0 96) 40)
-      (UInt64.ofBitVec (off (reg m0 .r8) 221280)))
-    {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 2)
-    {L : LayoutW} (hL : LayoutWAt st.data.dmem (reg m0 .r8) L) {kp ks : Array EW}
-    (hko : KeccakOutAt st.data.dmem (off (reg m0 .r8) 221280) kp ks) {cs : Array ColumnClaimW}
-    (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) 123992) cs) {ood : StackClaimW}
-    (hood : OodAt st.data.dmem (off (reg m0 .r8) 3912) ood) :
-    Eventually (step1 Host.exe) (Done a m0 ((walkRing L rate ood cs kp ks).run s)) st := by
-  have hR := g.R
-  have h8 := g.e8
-  have hF := g.F
-  have hwN := g.wN
-  have hN : ringSwitchStack = 3008 := rfl
-  obtain ⟨hwf, hm⟩ := h.env g (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyExecution.b16Offset + b16.length)).toBitVec)
-  refine exec_at (infix_of b16_in_code (by simp [b16]) hp) run_b16 hwf (fun _ _ ↦ rfl) hpc hm
-    fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid, hw1, hrdi, hrsi, hrdx, hr12, hk⟩ := after_eq run_b16 ▸ ok_b16
-  have hC : AtCall m0 st1.data := h.toCall g hwf hm1 hmid (by decide) hw1
-  have kr : ∀ r ∈ [Reg64.rbx, .r13, .r14, .r15, .rbp], reg st1.data r = reg st.data r :=
-    fun r hr ↦ hm1.regs r (.reg r) (by simpa using List.all_eq_true.mp hk r hr)
-  have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
-      (NativeRustcVm.InRange (stackBelow m0 96) 40) :=
-    sameOutside_low hwf hm1 (r := 0) rfl (by decide) hw1
-  have hs1' : ∀ q, NativeRustcVm.InRange (stackBelow m0 96) 40 q →
-      vsb m0 + 17792 ≤ q.toNat ∧ q.toNat < vsb m0 + 17832 := fun q hq ↦ by
-    rw [inR (by unfold NativeRustcVm.NoWrap; omega), hF] at hq
-    omega
-  have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r14
-  have eRsi : reg st1.data .rsi = off (reg m0 .r8) 221864 :=
-    (hm1.regs .rsi _ hrsi).trans (eval_addW h.rbx 221864)
-  have eRdx : reg st1.data .rdx = off (reg m0 .r8) 222888 :=
-    (hm1.regs .rdx _ hrdx).trans (eval_addW h.rbx 222888)
-  have eR12 : reg st1.data .r12 = off (reg m0 .r8) 222888 :=
-    (hm1.regs .r12 _ hr12).trans (eval_addW h.rbx 222888)
-  -- the memory the block keeps
-  have hsW : ∀ {o n : Nat}, o < 495552 → o + n ≤ 495552 →
-      NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n := fun ho hn ↦
-    g.same hs1 ho hn fun q hq ↦ by have := hs1' q hq; have := g.wS; omega
-  have hts1 : TStateAt st1.data.dmem (reg m0 .rdi) a s :=
-    hts.frame (fun p hp ↦ hm1.kept hwf p hp) (fun q hq ↦ by
-      have := hs1' q hq
-      have := g.aS
-      have := g.tS
-      refine ⟨fun hi ↦ ?_, fun hi ↦ ?_⟩
-      · have := (inR g.tN).mp hi; omega
-      · have := (inR g.aN).mp hi; omega) hs1
-  have hko1 := NativeRustcVm.Top.KeccakOutAt.of_same hko (hsW (by omega) (by decide))
-  obtain ⟨hkp, hks, hksE⟩ := hko1
-  have hslE : NativeRustcVm.EWsAt st1.data.dmem (off (reg m0 .r8) 221864) ks.toList := by
-    have e : off (off (reg m0 .r8) 221280) NativeRustcVm.KeccakGkr.slicesOff =
-        off (reg m0 .r8) 221864 := off_off _ _ _
-    rw [← e]; exact hksE
-  have harr : arr st1.data (reg st1.data .rsi) NativeRustcVm.Ring.coeffCount = ks := by
+    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+      ProgramEvaluatePost)
+    {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
+    (hpc : st.pc = Host.addrOf (k + b16Offset)) {s : TState}
+    (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
+    {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
+    (hrbp : reg st.data .rbp = off (reg m0 .r8) 222384)
+    (hn : WordAt st.data.dmem (off (fb m0) 32) (UInt64.ofBitVec (reg m0 .rdx)))
+    {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus)
+    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L)
+    {kp ks : Array EW} (hko : KeccakOutAt st.data.dmem (off (reg m0 .r8) 222384) kp ks)
+    {cs : Array ColumnClaimW} (hcs : ClaimsWAt st.data.dmem (off (reg m0 .r8) 125096) cs)
+    {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) 3920) ood) :
+    Eventually (step1 Host.exe) (Done a m0
+      ((walkRing (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs kp ks).run s)) st := by
+  have hN : ringSwitchStack ≤ 17824 := by decide
+  refine callBlock hp g h b16_in_code (by simp [b16]) exit_b16 ok_b16.1 (by decide) hpc
+    fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
+  obtain ⟨-, hrdi, hrsi, hrdx, hr14, hkeep⟩ := ok_b16
+  have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
+  have eRsi : reg st1.data .rsi = off (reg m0 .r8) 222968 := (hm1.regs .rsi _ hrsi).trans (wptr 222968)
+  have eRdx : reg st1.data .rdx = off (reg m0 .r8) 223992 := (hm1.regs .rdx _ hrdx).trans (wptr 223992)
+  have eR14 : reg st1.data .r14 = off (reg m0 .r8) 223992 := (hm1.regs .r14 _ hr14).trans (wptr 223992)
+  have hkept : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r := by
+    simp only [List.all_eq_true, beq_iff_eq] at hkeep
+    exact fun r hr ↦ hm1.regs r _ (hkeep r hr)
+  have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
+  have hko1 := NativeRustcVm.Top.KeccakOutAt.of_same hko
+    (g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) (by decide) (Or.inr (Nat.zero_le _)))
+  obtain ⟨-, hks, hksE⟩ := hko1
+  have hslice : NativeRustcVm.KeccakGkr.off (off (reg m0 .r8) 222384) slicesOff =
+      off (reg m0 .r8) 222968 := off_off _ _ _
+  rw [hslice] at hksE
+  have harr : arr st1.data (reg st1.data .rsi) coeffCount = ks := by
     unfold arr
-    rw [eRsi, show NativeRustcVm.Ring.coeffCount = ks.toList.length by simp [hks]; rfl,
-      NativeRustcVm.ewsOf_of_ewsAt hslE]
-  -- the precondition
-  have hc : (32 : Nat) ≤ 96 := by decide
-  have hN' : 3008 ≤ 17792 + 32 := by decide
+    rw [eRsi, show coeffCount = ks.toList.length by rw [Array.length_toList, hks]; rfl,
+      NativeRustcVm.ewsOf_of_ewsAt hksE, Array.toArray_toList]
   have hpre : RingSwitchPre a s st1.data := by
-    unfold RingSwitchPre ArrOk
-    simp only [eRdi, eRsi, eRdx, hN, show NativeRustcVm.Ring.ringWBytes = 1040 from rfl,
-      show NativeRustcVm.Ring.coeffCount = 64 from rfl]
-    refine ⟨hC.stackOk g hc hN', hC.rcAt g hc hN', hts1, hC.tstateOk g hc hN',
-      hC.outOk g hc (o := 222888) (n := 1040) (by omega) (by omega) hN',
-      ⟨hC.readable g (o := 221864) (n := 1024) (by omega) (by omega),
-        hC.offStack g hc (o := 221864) (n := 1024) (by omega) (by omega) hN'⟩,
-      g.apartWT (o := 221864) (n := 1024) (by omega) (by omega),
-      g.apartW (o := 221864) (n := 1024) (o' := 222888) (n' := 1040) (by omega) (by omega)
-        (by omega), ?_⟩
-    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by decide)
-    apply hC.got g hc hN'
-    intro l hl
-    simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
-    exact ⟨g.gotT hl, g.gotA hl, g.gotW hl (by omega) (by decide),
-      g.gotW hl (by omega) (by decide), g.gotRc hl⟩
+    unfold RingSwitchPre
+    refine ⟨hC.stackOk g hN, hC.rcAt g hN, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [eRdi]; exact hts1
+    · rw [eRdi]; exact hC.tstateOk g hN
+    · rw [eRdi, eRdx]; exact hC.outOk g (by decide) (by decide) hN
+    · rw [eRsi]; exact ⟨hC.readable g (by decide) (by decide), hC.offStack g (by decide) (by decide) hN⟩
+    · rw [eRsi, eRdi]; exact g.apartWT (by decide) (by decide)
+    · rw [eRsi, eRdx]; exact g.apartW (by decide) (by decide) (Or.inl (by decide))
+    · rw [eRdi, eRdx, eRsi]
+      apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by decide)
+      apply hC.got g hN
+      intro r hr
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl | rfl
+      · exact covT
+      · exact covA
+      · exact g.covW (by decide) (by decide)
+      · exact g.covW (by decide) (by decide)
+      · exact covRc
   refine call_then hpc1 (hrs a s kp) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hok, hres, hch, hsv⟩ := hpost
-  rw [harr] at hok hres
-  simp only [eRdi, eRdx, hN, show NativeRustcVm.Ring.ringWBytes = 1040 from rfl] at hres hch
-  have hR2 : ∀ q, (NativeRustcVm.InRange (off (reg m0 .r8) 222888) 1040 q ∨
+  simp only [eRdi, eRdx, harr] at hok hres hch
+  have hR : ∀ q, (NativeRustcVm.InRange (off (reg m0 .r8) 223992) ringWBytes q ∨
       NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∨
-      NativeRustcVm.InRange (stackBelow st1.data 3008) 3008 q) →
-      (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17824) ∨
-      ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 760) ∨
-      ((reg m0 .r8).toNat + 222888 ≤ q.toNat ∧ q.toNat < (reg m0 .r8).toNat + 223928) := by
+      NativeRustcVm.InRange (stackBelow st1.data ringSwitchStack) ringSwitchStack q) →
+      Chg m0 8 223992 225032 q := by
     rintro q (hq | hq | hq)
-    · have := g.inW (o := 222888) (n := 1040) (by omega) (by omega) hq; omega
-    · exact Or.inr (Or.inl (g.inT hq))
-    · have := hC.inS g hc hN' hq; left; omega
-  have h2 : At m0 st2.data := hC.ret g ((kr .rbx (by simp)).trans h.rbx)
-    ((kr .r14 (by simp)).trans h.r14) hsv hrsp2 hch fun q hq ↦ by
-      rcases hR2 q hq with hq | hq | hq
-      · exact Or.inl hq
-      · exact Or.inr (Or.inl hq)
-      · exact Or.inr (Or.inr ⟨by omega, by omega⟩)
-  -- what the block and the call keep
-  have hsA := NativeRustcVm.Transcript.SameOutside.trans hs1 hch
-  have hRA : ∀ q, (NativeRustcVm.InRange (stackBelow m0 96) 40 q ∨
-      (NativeRustcVm.InRange (off (reg m0 .r8) 222888) 1040 q ∨
-        NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∨
-        NativeRustcVm.InRange (stackBelow st1.data 3008) 3008 q)) →
-      (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17832) ∨
-      ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 760) ∨
-      ((reg m0 .r8).toNat + 222888 ≤ q.toNat ∧ q.toNat < (reg m0 .r8).toNat + 223928) := by
-    rintro q (hq | hq)
-    · have := hs1' q hq; left; omega
-    · rcases hR2 q hq with h' | h' | h'
-      · left; omega
-      · exact Or.inr (Or.inl h')
-      · exact Or.inr (Or.inr h')
-  have hsC : ∀ {o n : Nat}, o < 495552 → o + n ≤ 495552 → (o + n ≤ 222888 ∨ 223928 ≤ o) →
-      NativeRustcVm.Layout.Same st.data.dmem st2.data.dmem (off (reg m0 .r8) o) n :=
-    fun ho hn hlh ↦ g.same hsA ho hn fun q hq ↦ by
-      have := g.wS
-      have := g.tw
-      rcases hRA q hq with h' | h' | h' <;> omega
-  have h40' : NativeRustcVm.WordAt st2.data.dmem (off (stackBelow m0 96) 40)
-      (UInt64.ofBitVec (off (reg m0 .r8) 221280)) :=
-    keep_off h40 hsA fun j h1 h2 hq ↦ by
-      rw [NativeRustcVm.length_wordBytes] at h2
-      have hq' : (off (stackBelow m0 96) j).toNat = vsb m0 + 17792 + j := by
-        rw [toNat_off (by omega), hF]
-      have := g.wS
-      have := g.tS
-      rcases hRA _ hq with h' | h' | h' <;> omega
-  -- `b17`: the test
+    · have hq' := g.inW (by decide) (by decide) hq
+      rw [show ringWBytes = 1040 from rfl] at hq'
+      exact Or.inl (Or.inr (by omega))
+    · exact Or.inr (g.inT hq)
+    · exact hC.chgS g hN hq 8 223992 225032
+  have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
+  have h2 := hC.ret g hsv hrsp2 hch' (by decide) (by decide) hR
+  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 8 223992 225032) :=
+    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
+  have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
+  have hb2 := hbus.of_same (g.keep hs2 (by decide) (by decide) (by decide))
+  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
+  have hko2 := NativeRustcVm.Top.KeccakOutAt.of_same hko (g.keep hs2 (by decide) (by decide) (by decide))
+  have hcs2 := NativeRustcVm.Tables.ClaimsWAt.of_same hcs (g.keep hs2 (by decide) (by decide) (by decide))
+  have hood2 := NativeRustcVm.Top.OodAt.of_same hood (g.keep hs2 (by decide) (by decide) (by decide))
   rw [walkRing, run_bind_eq]
-  generalize hr : (ringSwitch kp ks).run s = r at hok hres
-  refine branch hp g b17_in_code (by simp [b17]) (by rw [after_eq run_b17]; exact run_b17)
-    (ok_test b17 (by simp)) h2 (hpc2.trans (by rw [show k + NativeRustcVmX64.Vm.VerifyExecution.b16Offset + b16.length = k + NativeRustcVmX64.Vm.VerifyExecution.b17Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyExecution.b16_next]]))
-    hok (fun hb ↦ by cases r with | none => rfl | some _ => cases hb)
-    fun st3 hb h3 hd3 hk3 hpc3 ↦ ?_
-  obtain ⟨⟨⟨target, rp, coeffs⟩, s'⟩, rfl⟩ := Option.isSome_iff_exists.mp hb
-  obtain ⟨hring, hts'⟩ := hres _ _ rfl
-  have hrp : rp = kp := (ringSwitch_point kp ks).gives _ _ _ hr
-  have hroots' : s'.roots = s.roots := (NativeRustcVm.Top.ringSwitch_roots kp ks).keeps _ _ _ hr
-  subst rp
-  have k12 : reg st3.data .r12 = reg st1.data .r12 := (hk3 .r12 (by simp)).trans (hsv.1 .r12 rfl)
-  have k13 : reg st3.data .r13 = reg st1.data .r13 := (hk3 .r13 (by simp)).trans (hsv.1 .r13 rfl)
-  have k15 : reg st3.data .r15 = reg st1.data .r15 := (hk3 .r15 (by simp)).trans (hsv.1 .r15 rfl)
-  have kbp : reg st3.data .rbp = reg st1.data .rbp := (hk3 .rbp (by simp)).trans (hsv.1 .rbp rfl)
-  have hL3 : LayoutWAt st3.data.dmem (off (reg m0 .r8) 0) L := by
-    rw [hd3]
-    exact NativeRustcVm.Tables.LayoutWAt.of_same (by rw [off_zero]; exact hL)
-      (hsC (o := 0) (n := 3912) (by omega) (by omega) (by omega))
-  rw [off_zero] at hL3
-  have hko3 : KeccakOutAt st3.data.dmem (off (reg m0 .r8) 221280) kp ks := by
-    rw [hd3]; exact NativeRustcVm.Top.KeccakOutAt.of_same hko (hsC (n := 1608) (by omega) (by omega) (by omega))
-  have hcl3 : ClaimsWAt st3.data.dmem (off (reg m0 .r8) 123992) cs := by
-    rw [hd3]; exact NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsC (n := 97288) (by omega) (by omega) (by omega))
-  have hood3 : OodAt st3.data.dmem (off (reg m0 .r8) 3912) ood := by
-    rw [hd3]; exact NativeRustcVm.Top.OodAt.of_same hood (hsC (n := 504) (by omega) (by omega) (by omega))
-  exact callVso hp hvso g h3 (hpc3.trans (by rw [show k + NativeRustcVmX64.Vm.VerifyExecution.b17Offset + b17.length = k + NativeRustcVmX64.Vm.VerifyExecution.b18Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyExecution.b17_next]]))
-    (by rw [k15, kr _ (by simp)]; exact h15) (by rw [k12]; exact eR12)
-    (by rw [k13, kr _ (by simp)]; exact h13) (by rw [kbp, kr _ (by simp)]; exact hbp)
-    (by rw [hd3]; exact h40') (by rw [hd3]; exact hts') (by rw [hroots']; exact hroots) hL3
-    (by rw [hd3]; exact hring) hko3 hcl3 hood3
+  generalize he : (ringSwitch kp ks).run s = r at hok hres ⊢
+  refine branch hp g b17_in_code (by simp [b17]) (by simp) h2
+    (hpc2.trans (by rw [Nat.add_assoc, b16_next])) hok
+    (fun hb ↦ by cases r with | none => rfl | some _ => cases hb) ?_
+  intro st3 hb h3 hd hk3 hpc3
+  obtain ⟨⟨⟨target, pt, coeffs⟩, s'⟩, hr⟩ := Option.isSome_iff_exists.mp hb
+  obtain ⟨hring, hts'⟩ := hres _ _ hr
+  have hpt : pt = kp := (ringSwitch_point kp ks).gives _ _ _ (he.trans hr)
+  have hroot : s'.roots = s.roots := (ringSwitch_roots kp ks).keeps _ _ _ (he.trans hr)
+  subst pt
+  rw [hr, Option.bind_some]
+  obtain ⟨z, hz, ho⟩ := hood2
+  have hrew : ood = ⟨.eq z, ood.value⟩ := by cases ood; cases hz; rfl
+  have hc : NativeRustcVm.Whir.stackClaims L target kp coeffs cs z ood.value =
+      #[ringSwitchClaim L target kp coeffs] ++ cs.filterMap (·.onStack L) ++ #[ood] := by
+    unfold NativeRustcVm.Whir.stackClaims
+    exact congrArg (fun c ↦ #[ringSwitchClaim L target kp coeffs] ++ cs.filterMap (·.onStack L) ++ #[c]) hrew.symm
+  have k13 := (hk3 .r13 (by simp)).trans ((hsv.1 .r13 rfl).trans (hkept .r13 (by simp)))
+  have kbp := (hk3 .rbp (by simp)).trans ((hsv.1 .rbp rfl).trans (hkept .rbp (by simp)))
+  have k14 := (hk3 .r14 (by simp)).trans ((hsv.1 .r14 rfl).trans eR14)
+  have hfinish := callVso hp hvso hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b17_next]))
+    (s := s') (by rw [hd]; exact hts') (by rw [hroot]; exact hroots) ⟨by rw [hroot]; exact hop.1, hop.2⟩
+    (rate := rate) (by rw [k13]; exact hrate) k14 (kbp.trans hrbp)
+    (by rw [hd]; exact hn2) (bus := bus) (by rw [hd]; exact hb2) (L := L) (by rw [hd]; exact hL2)
+    (target := target) (coeffs := coeffs) (kp := kp) (ks := ks)
+    (by rw [hd]; exact hring) (by rw [hd]; exact hko2) (cs := cs) (by rw [hd]; exact hcs2)
+    (z := z) (v := ood.value) (by rw [hd]; exact ho)
+  rw [hc] at hfinish
+  exact hfinish
 
 end
-
 end NativeRustcVmX64.Top.VerifyExecution

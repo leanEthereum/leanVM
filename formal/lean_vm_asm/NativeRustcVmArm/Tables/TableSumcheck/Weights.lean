@@ -23,7 +23,7 @@ open NativeRustcVm (ewOf ewsOf wordOf)
 
 /-- The frame after `table_weights`: the reversed challenges at `24`, the weights at `504`, the
 claim in X26, X27. -/
-structure Wt [Labels] (m0 : MachineData) (a : DecArea) (n : Nat) (xs : Array EW) (c : EW)
+structure Wt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : Array EW) (c : EW)
     (s1 : TState) (heights : Array Nat) (bus : BusResultW) (m : MachineData) : Prop where
   fr : Fr m0 720 tableSumcheckStack slots keep (outs m0) m
   regs : Regs m0 m n
@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- An input of the entry is none of the outputs. -/
@@ -90,7 +90,7 @@ theorem ewsOf_rev {n : Nat} {xs : List EW} {c : EW} {s1 : TState} {m : MachineDa
 end
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {n : Nat} {xs : Array EW} {c : EW} {s1 : TState}
 
 /-- **The weights** (`b6`): `table_weights` on the heights, the bus's point and the reversed
@@ -119,12 +119,12 @@ theorem weights (hp : Placed code k)
   -- `b6`.
   have e19 : (m.regs.getXReg .X19).toBitVec = m0.regs.X2.toBitVec := by rw [hR.regs.x19]
   have hwf : (Env.ofMachine m [(base m0 720, 720), ((m.regs.getXReg .X19).toBitVec,
-      107768)]).WF := by
+      108864)]).WF := by
     rw [e19]; exact Bus.wf_frame2 hS N_ge hR.fr.kept hBin.1 hBin.2.1
-  have hm := Bus.match_frame2 hS N_ge rfl hR.fr.sp (r := .X19) (n := 107768)
+  have hm := Bus.match_frame2 hS N_ge rfl hR.fr.sp (r := .X19) (n := 108864)
   refine exec_then (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hwf hm fun st hm6 hpc ↦ ?_
   have hm6' : Match (Env.ofMachine m [(base m0 720, 720), ((m.regs.getXReg .X19).toBitVec,
-      107768)]) (Bus.after b6 busS) st.data := by
+      108864)]) (Bus.after b6 busS) st.data := by
     rw [Bus.after_eq run_b6]; exact hm6
   obtain ⟨hsp6, hmem6, hk6, g19, g0, g1, g2, g3, g4, g5, g26, g27, g28⟩ := ok_b6
   have hd6 : st.data.dmem = m.dmem := hm6'.dmem_eq hwf hmem6
@@ -148,7 +148,7 @@ theorem weights (hp : Placed code k)
   have hlw : wordOf m.dmem (m0.regs.X2.toBitVec + BitVec.ofNat 64 106704) =
       bus.point.toList.length.toUInt64 := NativeRustcVm.wordOf_of_wordAt hpb.2.1
   have hld : (Env.ofMachine m [(base m0 720, 720), ((m.regs.getXReg .X19).toBitVec,
-      107768)]).load 1 106704 8 = BitVec.ofNat 64 bus.point.size := by
+      108864)]).load 1 106704 8 = BitVec.ofNat 64 bus.point.size := by
     rw [load8]
     simp only [Env.base_ofMachine_eq, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Option.map_some, Option.getD_some, Env.ofMachine_mem0, e19]
@@ -214,10 +214,9 @@ theorem weights (hp : Placed code k)
   have hout := Bus.local_ok (o := 504) (n := 96) hS hle (by omega) hfr6.kept hfr6.sp
   have hptk := Bus.local_ok (o := 24) (n := 16 * n) hS hle (by omega) hfr6.kept hfr6.sp
   have hbp := ReadIn.fr hfr6 hS hle (ReadIn.sub hBin (o := 106712) (k := 16 * bus.point.size)
-    (by unfold busBytes NativeRustcVm.Bus.busTotalsOff NativeRustcVm.Bus.busPointOff
-          NativeRustcVm.Bus.pointBufBytes NativeRustcVm.Bus.formsBytes; decide)
+    (by rw [show busBytes = 108864 from rfl]; decide)
     (by simp only [Array.length_toList] at hpl
-        rw [show busBytes = 107768 from rfl]
+        rw [show busBytes = 108864 from rfl]
         omega))
   have hht := ReadIn.fr hfr6 hS hle hHin
   have hpre6 : TableWeightsPre st.data := by

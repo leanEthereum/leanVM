@@ -7,9 +7,9 @@ public import NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
 /-!
 # `verify_keccak`: the committed word and its check (x86-64)
 
-`b42`: the opening's value into R15, R14, `read_scalar` into the frame's `Option<EW>` at `408`;
+`b42`: the opening's value into R15, R14, `read_scalar` into the frame's `Option<EW>` at `440`;
 `b43`: its tag; `b44` (the scratch region `2` by an alias): `EW::mul(rows[0][0], word)`, the
-word's limbs spilled at `56`, `88`; `b45`, `b46`: the product against the opening's value, limb by
+word's limbs spilled at `80`, `112`; `b45`, `b46`: the product against the opening's value, limb by
 limb. On a failure the return with AL `0`; at `b47` (`t45`) the model's `restSum`.
 -/
 
@@ -17,7 +17,8 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea TStateAt OptEWAt tstateBytes)
+open NativeRustcVm.Transcript (TStateAt OptEWAt tstateBytes)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off ClaimAt WeightsAt)
 
 @[expose] public section
@@ -38,7 +39,7 @@ variable [Labels] {m0 : MachineData}
 
 /-- `t44`'s alias: variable `11` (the scratch) is region `2`'s base. -/
 theorem al44 {vals : Nat → BitVec 64} (h11 : vals 11 = reg m0 .r9) (m' : MachineData)
-    (ret : BitVec 64) : AliasesOk t44 (envZ m0 m' 3344 3368 (rsOf m0) vals ret) := by
+    (ret : BitVec 64) : AliasesOk t44 (envZ m0 m' 3376 3408 (rsOf m0) vals ret) := by
   intro x r o hx
   rw [show t44.aliases = [(.var 11, 2, 0)] from rfl] at hx
   simp only [List.lookup] at hx
@@ -56,8 +57,8 @@ omit [Labels] in
 /-- An element's words loaded from the scratch. -/
 theorem ld_ewR {d : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64} {o : Nat} {x : EW}
     (h : NativeRustcVm.EWAt d.dmem (off (reg m0 .r9) o) x) :
-    (envZ m0 d 3344 3368 (rsOf m0) vals ret).load 2 o 8 = x.c0.toBitVec ∧
-      (envZ m0 d 3344 3368 (rsOf m0) vals ret).load 2 (o + 8) 8 = x.c1.toBitVec := by
+    (envZ m0 d 3376 3408 (rsOf m0) vals ret).load 2 o 8 = x.c0.toBitVec ∧
+      (envZ m0 d 3376 3408 (rsOf m0) vals ret).load 2 (o + 8) 8 = x.c1.toBitVec := by
   rw [NativeRustcVm.ewAt_iff] at h
   refine ⟨NativeRustcVmX64.Transcript.load_ofMachine (r := 2) rfl h.1,
     NativeRustcVmX64.Transcript.load_ofMachine (r := 2) rfl ?_⟩
@@ -78,7 +79,7 @@ theorem ew_mk (x : EW) : (⟨.ofBitVec x.c0.toBitVec, .ofBitVec x.c1.toBitVec⟩
 theorem beq_toBitVec (x y : UInt64) : (x.toBitVec == y.toBitVec) = (x == y) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, UInt64.toBitVec_inj]
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 /-- **The committed word and its check** (`b42` to `b46`): at `b47` (`t45`). -/
@@ -87,7 +88,7 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {V : Vs} {s1 : TState} {cl : KeccakClaimW} {sl ws : Array EW} {v : EW}
     (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b42Offset wrA t42 (vv m0 V) st)
-    (hv : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 416) v)
+    (hv : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 448) v)
     (hws64 : ws.size = 64)
     (hws : NativeRustcVm.EWsAt st.data.dmem (off (reg m0 .r9) 140288) ws.toList)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s1)
@@ -97,28 +98,28 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
       TStateAt st2.data.dmem (reg m0 .rdi) a s2 →
       (NativeVm.Model.verifyKeccak (reg m0 .rsi).toNat inst output).run s =
         (restSum (reg m0 .rsi).toNat cl #[outClaim inst sl w]).run s2 →
-      Chg m0 st.data.dmem st2.data.dmem [(0, 152), (408, 24), (3296, 48)] [(1, 0, 760)] →
+      Chg m0 st.data.dmem st2.data.dmem [(0, 184), (440, 24), (3328, 48)] [(1, 0, 688)] →
       Kept st.data.dmem st2.data.dmem →
       Eventually (step1 Host.exe) (Goal a s cs inst output m0) st2) :
     Eventually (step1 Host.exe) (Goal a s cs inst output m0) st := by
   have c := ctx_of hpre
   have h := lay_of hpre
   have hrc : RcAt m0 verifyKeccakStack := hpre.2.2.1
-  have hl : ∀ ret, (envZ m0 st.data 3344 3368 (rsOf m0) (vv m0 V) ret).load 0 416 8 =
-      v.c0.toBitVec ∧ (envZ m0 st.data 3344 3368 (rsOf m0) (vv m0 V) ret).load 0 424 8 =
+  have hl : ∀ ret, (envZ m0 st.data 3376 3408 (rsOf m0) (vv m0 V) ret).load 0 448 8 =
+      v.c0.toBitVec ∧ (envZ m0 st.data 3376 3408 (rsOf m0) (vv m0 V) ret).load 0 456 8 =
       v.c1.toBitVec := fun ret ↦ ld_ew hv
   -- `b42`: `read_scalar`.
   refine stepC (T' := t43) (vals' := vv m0 (Vo V v)) hp c h hat b42_in_code (by simp [b42])
-    run_b42 hat.2.mt (by decide) (oc := 48) (by decide) rfl (hrs s1) (Sk := readScalarStack)
-    (by rw [vk_eq]; decide) (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(408, 24)])
-    (Oc := [(1, 0, 760)]) (fun mc m' hmc hq ↦ ?_) (by decide) (by decide) (by decide)
+    run_b42 hat.2.mt (by decide) (oc := 64) (by decide) rfl (hrs s1) (Sk := readScalarStack)
+    (by rw [vk_eq]; decide) (fun mc hmc hk hsk hso hrsp hch hkk ↦ ?_) (Lc := [(440, 24)])
+    (Oc := [(1, 0, 688)]) (fun mc m' hmc hq ↦ ?_) (by decide) (by decide) (by decide)
     (by decide) (by decide) rfl rfl rfl ?_
     (fun i hi ↦ nomatch tregE (rfl : t43.reg .rax = some (.reg .rax)) hi)
     (fun i hi ↦ nomatch tregE (rfl : t43.reg .rdx = some (.reg .rdx)) hi) rfl rfl rfl
     (fun _ _ _ _ _ h ↦ by cases h) rfl fun st3 hpc3 hB3 ⟨mc, hmc, hrsp, hq, _⟩ hc3 hk3 ↦ ?_
-  · have ca : CallAt m0 wrA 48 mc := ⟨hrsp, by decide, hk, hso⟩
+  · have ca : CallAt m0 wrA 64 mc := ⟨hrsp, by decide, hk, hso⟩
     have rsi : reg mc .rsi = reg m0 .rdi := hmc.regs .rsi _ rfl
-    have rdi : reg mc .rdi = off (fb m0) 408 := (hmc.regs .rdi _ rfl).trans (ev_frame 408)
+    have rdi : reg mc .rdi = off (fb m0) 440 := (hmc.regs .rdi _ rfl).trans (ev_frame 440)
     unfold ReadScalarPre
     dsimp only
     rw [rdi, rsi]
@@ -126,7 +127,7 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
       Chg.ts c hch (by decide) (by decide) (by decide) hkk hts, ca.tok c (by rw [vk_eq]; decide),
       ca.outF c h (by rw [vk_eq]; decide) (by decide) (by decide), ?_⟩
     apply ca.got c (by rw [vk_eq]; decide)
-    simp only [NativeRustcVm.Transcript.DecArea.region, tstateBytes]
+    simp only [tstateBytes]
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl
@@ -135,7 +136,7 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
       | (refine ⟨(stackBelow m0 verifyKeccakStack, verifyKeccakStack + 8), by simp, ?_, ?_⟩ <;>
           rw [c.K, h.addr (by decide)] <;> have := c.sp <;> rw [vk_eq] at * <;> omega)
   · have rsi : reg mc .rsi = off (ob m0 1) 0 := (hmc.regs .rsi _ rfl).trans (off0 _).symm
-    have rdi : reg mc .rdi = off (fb m0) 408 := (hmc.regs .rdi _ rfl).trans (ev_frame 408)
+    have rdi : reg mc .rdi = off (fb m0) 440 := (hmc.regs .rdi _ rfl).trans (ev_frame 440)
     obtain ⟨-, -, hso, hsv⟩ := hq
     exact chgQ hso (fun q h ↦ h.elim (fun h ↦ .inr (inR_frame rdi List.mem_cons_self h))
       fun h ↦ h.elim (fun h ↦ .inr (inR_reg rsi List.mem_cons_self h)) .inl) hsv
@@ -144,7 +145,7 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
       (hl ret).2]
     and_intros <;> first | rfl | exact fun _ h ↦ nomatch h
   have rsi : reg mc .rsi = reg m0 .rdi := hmc.regs .rsi _ rfl
-  have rdi : reg mc .rdi = off (fb m0) 408 := (hmc.regs .rdi _ rfl).trans (ev_frame 408)
+  have rdi : reg mc .rdi = off (fb m0) 440 := (hmc.regs .rdi _ rfl).trans (ev_frame 440)
   obtain ⟨hopt, hnext, -, -⟩ := hq
   rw [rdi] at hopt
   rw [rsi] at hnext
@@ -157,22 +158,22 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
   cases hr : readScalar.run s1 with
   | none =>
     rw [hr] at hopt
-    have hw : NativeRustcVm.WordAt st3.data.dmem (off (fb m0) 408) 0 := hopt
-    rw [tag8 (env := envZ m0 st3.data 3344 3368 (rsOf m0) (vv m0 (Vo V v)) 0) (Or.inl rfl) hw]
+    have hw : NativeRustcVm.WordAt st3.data.dmem (off (fb m0) 440) 0 := hopt
+    rw [tag8 (env := envZ m0 st3.data 3376 3408 (rsOf m0) (vv m0 (Vo V v)) 0) (Or.inl rfl) hw]
       at hpc4
     exact failG hp hpre hB4 hpc4 (by decide) (by rw [hrun]; exact restWord_none hr)
   | some p =>
     obtain ⟨w, s2⟩ := p
     rw [hr] at hopt hnext
     obtain ⟨htag, hw⟩ := hopt
-    rw [tag8 (env := envZ m0 st3.data 3344 3368 (rsOf m0) (vv m0 (Vo V v)) 0) (Or.inr rfl) htag]
+    rw [tag8 (env := envZ m0 st3.data 3376 3408 (rsOf m0) (vv m0 (Vo V v)) 0) (Or.inr rfl) htag]
       at hpc4
     simp only [show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at hpc4
-    rw [toff, show 408 + 8 = 416 from rfl] at hw
+    rw [toff, show 440 + 8 = 448 from rfl] at hw
     have hc34 := hc3.trans hc4
-    have hw4 : NativeRustcVm.EWAt st4.data.dmem (off (fb m0) 416) w :=
+    have hw4 : NativeRustcVm.EWAt st4.data.dmem (off (fb m0) 448) w :=
       NativeRustcVm.Layout.EWAt.of_same hw (Chg.frame c hc4 (by decide) (by decide)
-        (o := 416) (n := 16) (by decide) (by decide)) le_rfl
+        (o := 448) (n := 16) (by decide) (by decide)) le_rfl
     have hws4 : NativeRustcVm.EWsAt st4.data.dmem (off (reg m0 .r9) 140288) ws.toList :=
       Chg.ewsR c hc34 (by decide) (by decide) (i := 2) (o := 140288) (by decide) (by decide)
         (by rw [Array.length_toList, hws64]; decide) (by rw [Array.length_toList, hws64]; decide)
@@ -188,7 +189,7 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
     -- `b44`: `EW::mul`.
     refine stepC (hwfS := fun _ ↦ h.wf hB4.kept)
       (T' := t45) (vals' := vv m0 (Vw V v w)) hp c h ⟨hpc4, hB4⟩ b44_in_code
-      (by simp [b44]) run_b44 hB4.mt (by decide) (oc := 48) (by decide) rfl hmul
+      (by simp [b44]) run_b44 hB4.mt (by decide) (oc := 64) (by decide) rfl hmul
       (Sk := ewMulStack) (by rw [vk_eq]; decide) (fun mc hmc hk hsk hso hrsp hch hkk ↦ hsk)
       (Lc := []) (Oc := []) (fun mc m' hmc hq ↦ ?_) (by decide) (by decide) (by decide)
       (by decide) (by decide) rfl rfl rfl ?_
@@ -223,9 +224,9 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
     have hdx5 : reg st5.data .rdx = (ws.getD 0 0 * w).c1.toBitVec := by
       have := congrArg (fun e : EW ↦ e.c1.toBitVec) hprod
       exact this
-    rw [eval_ne64, show (Sym.reg .rax).eval (envZ m0 st5.data 3344 3368 (rsOf m0)
+    rw [eval_ne64, show (Sym.reg .rax).eval (envZ m0 st5.data 3376 3408 (rsOf m0)
         (vv m0 (Vw V v w)) 0) = (ws.getD 0 0 * w).c0.toBitVec from hax5,
-      show (Sym.var 21).eval (envZ m0 st5.data 3344 3368 (rsOf m0)
+      show (Sym.var 21).eval (envZ m0 st5.data 3376 3408 (rsOf m0)
         (vv m0 (Vw V v w)) 0) = v.c0.toBitVec from rfl, beq_toBitVec] at hpc6
     have hk46 := NativeRustcVmX64.Transcript.kept_trans hk5 hk6
     by_cases hc0 : (ws.getD 0 0 * w).c0 = v.c0
@@ -239,9 +240,9 @@ theorem wordStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output
         (by decide) rfl rfl rfl (fun _ _ _ _ _ h ↦ by cases h) rfl
         fun st7 hpc7 hB7 _ hc7 hk7 ↦ ?_
       simp only [PcOk] at hpc7
-      rw [eval_ne64, show (Sym.reg .rdx).eval (envZ m0 st6.data 3344 3368 (rsOf m0)
+      rw [eval_ne64, show (Sym.reg .rdx).eval (envZ m0 st6.data 3376 3408 (rsOf m0)
           (vv m0 (Vw V v w)) 0) = (ws.getD 0 0 * w).c1.toBitVec from hdx6,
-        show (Sym.var 22).eval (envZ m0 st6.data 3344 3368 (rsOf m0)
+        show (Sym.var 22).eval (envZ m0 st6.data 3376 3408 (rsOf m0)
           (vv m0 (Vw V v w)) 0) = v.c1.toBitVec from rfl, beq_toBitVec] at hpc7
       by_cases hc1 : (ws.getD 0 0 * w).c1 = v.c1
       · simp only [hc1, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc7

@@ -27,7 +27,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
 
 /-- **A round's challenge and claim**: from `b4`, the next round's head or `.L4`. -/
 theorem tail_spec (hp : Placed code k)

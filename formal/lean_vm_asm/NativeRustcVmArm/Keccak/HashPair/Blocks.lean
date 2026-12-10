@@ -9,10 +9,9 @@ public meta import Elf.Arm.Sym
 # `hash_pair`'s blocks, run by the symbolic executor
 
 Region 0 is the 80-byte frame. The entry block `b0` runs in two parts, as `left` and `right` may
-overlap: `partL` (its first 7 directives: the frame, `left`'s words 0 to 3 loaded, 0 and 1
-stored; region 1 `left`, at X1) and `partR` (the rest: `left`'s words 2 and 3 and `right`'s
-stored, X30 saved, the call of `keccak256_words`; region 1 `right`, at X2). `ret` (`b1`) restores
-X30 and returns.
+overlap: `partL` (its first 7 directives: the frame, `left`'s words stored, the frame's address
+in X1; region 1 `left`, at X1) and `partR` (the rest: `right`'s words stored, X30 saved, the call
+of `keccak256_words`; region 1 `right`, at X2). `ret` (`b1`) restores X30 and returns.
 -/
 
 namespace NativeRustcVmArm.HashPairRun

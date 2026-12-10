@@ -17,7 +17,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -38,18 +38,18 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
   have hsp := hok.sp
   have htok := h.wt.2.2.2.1
   have hfp := hts.footprint
-  have hTn : (tA m0).toNat + 760 ≤ 2 ^ 64 := hfp.1.2
+  have hTn : (tA m0).toNat + 688 ≤ 2 ^ 64 := hfp.1.2
   have hpre : SqueezePre s'.sponge st.data := by
     unfold SqueezePre
     rw [hdi]
     have h1 := apart_callee htok.1 hsp h.wt.1.1 hN
-    have h2 : (tA m0).toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
+    have h2 : (tA m0).toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
     refine ⟨hok.stackOk h hN, hok.rcAt h hN,
-      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_, ?_, ?_⟩,
+      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_, ?_, ?_⟩,
       hts.sponge, ?_⟩
     · show (tA m0).toNat + 328 ≤ 2 ^ 64; omega
     · unfold NativeRustcVm.Apart at h1
-      have : tstateBytes = 760 := rfl
+      have : tstateBytes = 688 := rfl
       show (tA m0).toNat + 328 ≤ _ ∨ _ ≤ (tA m0).toNat
       omega
     · show (tA m0).toNat + 328 ≤ _ ∨ _ ≤ (tA m0).toNat; omega
@@ -68,13 +68,13 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
   rw [hdi] at hsp2 hs2
   have hT328 : ∀ q, NativeRustcVm.InRange (tA m0) spongeBytes q →
       NativeRustcVm.InRange (tA m0) tstateBytes q :=
-    fun q hq ↦ inRange_mono hq (by simp only [spongeBytes]; show 328 ≤ 760; omega)
+    fun q hq ↦ inRange_mono hq (by simp only [spongeBytes]; show 328 ≤ 688; omega)
   obtain ⟨hok2, hfs⟩ := hok.call h hsv2 hrsp2 (N' := squeezeStack) hN
     (Rw := NativeRustcVm.InRange (tA m0) spongeBytes)
     (fun q hq ↦ .inr (.inr (hT328 q hq))) hs2
   have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st.data squeezeStack) squeezeStack q →
       ¬ NativeRustcVm.InRange (tA m0) tstateBytes q ∧
-        ¬ NativeRustcVm.InRange a.words (8 * a.len) q := fun q hq ↦ by
+        ¬ NativeRustcVm.InRange a.addr a.size q := fun q hq ↦ by
     have hs := (h.callee_stack hsp hN hq).1
     have hsnw := noWrap_stackBelow h.wt.1
     exact ⟨fun ht ↦ not_inRange_of_apart htok.1 hTn hsnw ht (inRange_mono hs (by omega)),
@@ -83,7 +83,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
     refine hts.with_sponge hsv2.2 hcal (fun q hq ↦ hs2 q ?_) hsp2
     rintro (h' | h')
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 328)
-        (hTn : NativeRustcVm.NoWrap (tA m0) 760) (by decide) (by rwa [off_zero])
+        (hTn : NativeRustcVm.NoWrap (tA m0) 688) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h')
   exact cont st2 hpc2 hok2 hfs hts2 hc0 hc1 hsv2.1

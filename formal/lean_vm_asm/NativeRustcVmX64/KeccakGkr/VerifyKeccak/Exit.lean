@@ -7,8 +7,8 @@ public import NativeRustcVmX64.Code.Vm.VerifyKeccak.Names
 /-!
 # `verify_keccak`'s returns (x86-64)
 
-`failG`: from `NativeRustcVmX64.Vm.VerifyKeccak.label_31` (`b72`, R13 zeroed) through the epilogue (`b73`): AL `0`, the
-model's `none`. `okG`: from `b71` (R13 the last `extend`'s AL) through the epilogue: AL `1`, the
+`failG`: from `NativeRustcVmX64.Vm.VerifyKeccak.label_31` (`b72`, RBP zeroed) through the epilogue (`b73`): AL `0`, the
+model's `none`. `okG`: from `b71` (RBP the last `extend`'s AL) through the epilogue: AL `1`, the
 results in memory. A template with the pushes is `tM` (`toM_bnd`).
 -/
 
@@ -16,17 +16,18 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea TStateAt)
+open NativeRustcVm.Transcript (TStateAt)
+open NativeRustcVm (Region)
 
 public section
 
-variable {m0 : MachineData} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable {m0 : MachineData} {a : Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW}
 
 /-- **Any template with the pushes is `tM`.** -/
 theorem toM_bnd [Labels] {wr : Nat → Bool} {T : SState} {vals : Nat → BitVec 64} {d : MachineData}
-    (hB : BndZ m0 3344 3368 verifyKeccakStack (rsOf m0) wr T vals d) (h : toM T = true) :
-    BndZ m0 3344 3368 verifyKeccakStack (rsOf m0) wr tM vals d := by
+    (hB : BndZ m0 3376 3408 verifyKeccakStack (rsOf m0) wr T vals d) (h : toM T = true) :
+    BndZ m0 3376 3408 verifyKeccakStack (rsOf m0) wr tM vals d := by
   unfold toM at h
   split at h
   · rename_i L LW hL hLW
@@ -46,7 +47,7 @@ theorem label32 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.VerifyKe
 /-- **A failed check**: AL `0`, the model's `none`. -/
 theorem failG (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
     {wr : Nat → Bool} {T : SState} {V : Vs} {st : MachineState}
-    (hB : BndZ m0 3344 3368 verifyKeccakStack (rsOf m0) wr T (vv m0 V) st.data)
+    (hB : BndZ m0 3376 3408 verifyKeccakStack (rsOf m0) wr T (vv m0 V) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.VerifyKeccak.label_31) (hT : toM T = true)
     (hnone : (NativeVm.Model.verifyKeccak (reg m0 .rsi).toNat inst output).run s = none) :
     Eventually (step1 Host.exe) (Goal a s cs inst output m0) st := by
@@ -69,15 +70,15 @@ theorem failG (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0
   rw [hnone]
   refine ⟨?_, (fun _ _ _ _ h ↦ nomatch h), writes_of hso, hsv⟩
   have hax : reg st.data .rax = (Sym.lit 0).eval
-      (envZ m0 d 3344 3368 (rsOf m0) (vv m0 V) 0) := hm.regs .rax _ rfl
+      (envZ m0 d 3376 3408 (rsOf m0) (vv m0 V) 0) := hm.regs .rax _ rfl
   unfold OkAl boolRet
   rw [hax]
   rfl
 
-/-- **A failed grind** (at `NativeRustcVmX64.Vm.VerifyKeccak.label_32`, R13 zero): AL `0`, the model's `none`. -/
+/-- **A failed grind** (at `NativeRustcVmX64.Vm.VerifyKeccak.label_32`, RBP zero): AL `0`, the model's `none`. -/
 theorem fail32 (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
     {wr : Nat → Bool} {V : Vs} {st : MachineState}
-    (hB : BndZ m0 3344 3368 verifyKeccakStack (rsOf m0) wr t2 (vv m0 V) st.data)
+    (hB : BndZ m0 3376 3408 verifyKeccakStack (rsOf m0) wr t2 (vv m0 V) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.VerifyKeccak.label_32)
     (hnone : (NativeVm.Model.verifyKeccak (reg m0 .rsi).toNat inst output).run s = none) :
     Eventually (step1 Host.exe) (Goal a s cs inst output m0) st := by
@@ -95,7 +96,7 @@ theorem fail32 (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m
   rw [hnone]
   refine ⟨?_, (fun _ _ _ _ h ↦ nomatch h), writes_of hso, hsv⟩
   have hax : reg st.data .rax = (Sym.lit 0).eval
-      (envZ m0 d 3344 3368 (rsOf m0) (vv m0 V) 0) := hm.regs .rax _ rfl
+      (envZ m0 d 3376 3408 (rsOf m0) (vv m0 V) 0) := hm.regs .rax _ rfl
   unfold OkAl boolRet
   rw [hax]
   rfl
@@ -135,7 +136,7 @@ theorem okG (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0) 
   dsimp only
   refine ⟨?_, fun outs pt sl s' hr ↦ ?_, writes_of hso, hsv⟩
   · have hax : reg st''.data .rax = (Sym.un .trunc .W32 (.var 35)).eval
-        (envZ m0 d 3344 3368 (rsOf m0) (vv m0 V') 0) := hm.regs .rax _ rfl
+        (envZ m0 d 3376 3408 (rsOf m0) (vv m0 V') 0) := hm.regs .rax _ rfl
     unfold OkAl boolRet
     rw [hax, hsome]
     show (UnOp.apply .trunc .W32 (UnOp.apply .trunc .W32 (reg st.data .rax))).toNat % 256 = 1

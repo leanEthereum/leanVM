@@ -32,7 +32,7 @@ theorem sub230_succ (a : Nat) :
     ← BitVec.add_assoc, BitVec.ofNat_add]
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m1 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData}
 
 /-- The push's regions: the frame, the count word, the slot of entry `c`. -/
 abbrev pushEnv (m1 st : MachineData) (c : Nat) : Env :=
@@ -80,7 +80,7 @@ theorem push_wf (h : SampleQueriesPre a s0 m1) {st : MachineData} (hf : SFr m1 s
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m1 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData} {k : Nat}
 
 /-- **The inner loop's turn.** -/
 theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m1)
@@ -186,12 +186,12 @@ theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m1)
   obtain ⟨⟨hmo, hno, hot, hod, hos, hor⟩, -⟩ := h.2.2.2
   have hfp := h.2.1.footprint
   have hnt : NativeRustcVm.NoWrap (tA m1) tstateBytes := hfp.1.2
-  have hnd : NativeRustcVm.NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NativeRustcVm.NoWrap a.addr a.size := hfp.2.1.2
   have hno' : NativeRustcVm.NoWrap (oA m1) queryBufBytes := hno
   have hqb' : queryBufBytes = 8 + 8 * queryCap := rfl
   have hqc : queryCap = 230 := rfl
   have out_not : ∀ q, InRange (oA m1) queryBufBytes q →
-      ¬InRange (tA m1) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := fun q hq ↦
+      ¬InRange (tA m1) tstateBytes q ∧ ¬InRange a.addr a.size q := fun q hq ↦
     ⟨fun ht ↦ NativeRustcVm.Apart.not_inRange hot hno' hnt hq ht,
       fun hd ↦ NativeRustcVm.Apart.not_inRange hod hno' hnd hq hd⟩
   have sub_out : ∀ q, (InRange (oA m1) 8 q ∨ InRange (bufSlot (oA m1) (qs.length + i)) 8 q) →

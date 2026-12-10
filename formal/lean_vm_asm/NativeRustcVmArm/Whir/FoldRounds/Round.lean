@@ -29,7 +29,7 @@ def outs (m0 : MachineData) : List NativeRustcVm.Region :=
     ⟨m0.regs.X0.toBitVec, tstateBytes⟩]
 
 /-- **After `i` rounds.** -/
-structure Inv (m0 : MachineData) (a : DecArea) (s : TState) (w : WhirStateW) (i : Nat)
+structure Inv (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (i : Nat)
     (d : MachineData) : Prop where
   frame : Frame m0 160 slots d
   x19 : d.regs.X19.toBitVec = m0.regs.X2.toBitVec
@@ -43,7 +43,7 @@ structure Inv (m0 : MachineData) (a : DecArea) (s : TState) (w : WhirStateW) (i 
   same : ChangesIn m0 d foldRoundsStack (outs m0)
 
 /-- What the proof of `fold_rounds` ends in. -/
-abbrev Goal (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData) (st : MachineState) :
+abbrev Goal (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ FoldRoundsPost a s w m0 st.data
 
@@ -53,7 +53,7 @@ public section
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 160 := by decide
 
-theorem stack_eq : foldRoundsStack = 960 := rfl
+theorem stack_eq : foldRoundsStack = 944 := rfl
 
 theorem length_roundEWs (rs : List FoldRoundW) : (roundEWs rs).length = 2 * rs.length := by
   induction rs with
@@ -179,23 +179,23 @@ theorem outs_iff {m0 : MachineData} {q : BitVec 64} :
 /-- The areas' positions as numbers: the `TState`, the area, the state and the buffer apart from the
 stack and from each other. -/
 structure Geo (t p r : BitVec 64) (sp aw al : Nat) : Prop where
-  aTS : t.toNat + 760 ≤ sp - 960 ∨ sp ≤ t.toNat
-  aAS : aw + al ≤ sp - 960 ∨ sp ≤ aw
-  aPS : p.toNat + 61152 ≤ sp - 960 ∨ sp ≤ p.toNat
-  aRS : r.toNat + 200 ≤ sp - 960 ∨ sp ≤ r.toNat
+  aTS : t.toNat + 688 ≤ sp - 944 ∨ sp ≤ t.toNat
+  aAS : aw + al ≤ sp - 944 ∨ sp ≤ aw
+  aPS : p.toNat + 61152 ≤ sp - 944 ∨ sp ≤ p.toNat
+  aRS : r.toNat + 200 ≤ sp - 944 ∨ sp ≤ r.toNat
   aRP : r.toNat + 200 ≤ p.toNat ∨ p.toNat + 61152 ≤ r.toNat
-  aRT : r.toNat + 200 ≤ t.toNat ∨ t.toNat + 760 ≤ r.toNat
+  aRT : r.toNat + 200 ≤ t.toNat ∨ t.toNat + 688 ≤ r.toNat
   aRA : r.toNat + 200 ≤ aw ∨ aw + al ≤ r.toNat
-  aPT : p.toNat + 61152 ≤ t.toNat ∨ t.toNat + 760 ≤ p.toNat
+  aPT : p.toNat + 61152 ≤ t.toNat ∨ t.toNat + 688 ≤ p.toNat
 
 omit [Host] in
-theorem geo [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+theorem geo [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
     (hpre : FoldRoundsPre a s w m0) :
-    Geo m0.regs.X0.toBitVec m0.regs.X2.toBitVec m0.regs.X3.toBitVec m0.regs.SP.toNat a.words.toNat
-      (8 * a.len) := by
+    Geo m0.regs.X0.toBitVec m0.regs.X2.toBitVec m0.regs.X3.toBitVec m0.regs.SP.toNat a.addr.toNat
+      a.size := by
   obtain ⟨⟨hst, -, -, htok, -⟩, -, -, -, -, ⟨hpo, -⟩, ⟨hro, -⟩, hrp⟩ := hpre
-  have hn : 960 ≤ m0.regs.SP.toNat := hst.2.1
-  have hsb : (stackBelow m0 960).toNat = m0.regs.SP.toNat - 960 := toNat_stackBelow hn
+  have hn : 944 ≤ m0.regs.SP.toNat := hst.2.1
+  have hsb : (stackBelow m0 944).toNat = m0.regs.SP.toNat - 944 := toNat_stackBelow hn
   have h1 := apart_nat htok.1
   have h2 := apart_nat htok.2.1
   have h3 := apart_nat hpo.2.2.2.2.1
@@ -211,7 +211,7 @@ theorem geo [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineDa
 /-- **One round**: from `fold_round`'s call, its tag tested (`T`), its `α`, `β` stored (`S`). -/
 theorem round (hp : Placed code k)
     (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmArm.Vm.FoldRound.entryLabel) (FoldRoundPre a s w) (FoldRoundPost a s w))
-    {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData} (hpre : FoldRoundsPre a s w m0)
+    {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData} (hpre : FoldRoundsPre a s w m0)
     {T S : List Directive} {kt i : Nat} {ST SS : SState} {cT : SBool} {xS : Exit}
     (hT : T.IsInfixAt code kt) (hTne : T ≠ [])
     (hrunT : exec T tagS = some (ST, .cond cT NativeRustcVmArm.Vm.FoldRounds.label_17)) (hokT : TagOk ST)
@@ -242,15 +242,15 @@ theorem round (hp : Placed code k)
   obtain ⟨hf, h19, h20, h21, h22, h23, ⟨w1, rs, s1, hrun, hrs, hal1, hws1, hbr1, hts1⟩, hsame⟩ :=
     hI
   -- Geometry.
-  have hn : 960 ≤ m0.regs.SP.toNat := hst.2.1
+  have hn : 944 ≤ m0.regs.SP.toNat := hst.2.1
   have hlt := m0.regs.SP.toNat_lt
   have hfnw : fb.toNat + 160 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 160) (by omega)
-  have hfb : fb.toNat = m0.regs.SP.toNat - 160 := frameBase_toNat (n := 960) hn (by decide)
-  have hsb : (stackBelow m0 960).toNat = m0.regs.SP.toNat - 960 := toNat_stackBelow hn
-  have hsnw : NativeRustcVm.NoWrap (stackBelow m0 960) 960 := by
-    show _ + 960 ≤ _; omega
-  have hTn : t.toNat + 760 ≤ 2 ^ 64 := hts.footprint.1.2
-  have hAn : a.words.toNat + 8 * a.len ≤ 2 ^ 64 := hts.footprint.2.1.2
+  have hfb : fb.toNat = m0.regs.SP.toNat - 160 := frameBase_toNat (n := 944) hn (by decide)
+  have hsb : (stackBelow m0 944).toNat = m0.regs.SP.toNat - 944 := toNat_stackBelow hn
+  have hsnw : NativeRustcVm.NoWrap (stackBelow m0 944) 944 := by
+    show _ + 944 ≤ _; omega
+  have hTn : t.toNat + 688 ≤ 2 ^ 64 := hts.footprint.1.2
+  have hAn : a.addr.toNat + a.size ≤ 2 ^ 64 := hts.footprint.2.1.2
   have hpn : p.toNat + 61152 ≤ 2 ^ 64 := hpo.2.1
   have hrn : r.toNat + 200 ≤ 2 ^ 64 := hro.2.1
   have hrcOut : ∀ q, (NativeRustcVm.InAny (outs m0) q ∨
@@ -314,7 +314,7 @@ theorem round (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow st.data foldRoundStack) foldRoundStack q) →
       NativeRustcVm.InRange (off fb 40) 40 q ∨ NativeRustcVm.InRange p stateBytes q ∨
         NativeRustcVm.InRange t tstateBytes q ∨
-        (NativeRustcVm.InRange (stackBelow m0 960) 960 q ∧ ¬ NativeRustcVm.InRange fb 160 q) := by
+        (NativeRustcVm.InRange (stackBelow m0 944) 944 q ∧ ¬ NativeRustcVm.InRange fb 160 q) := by
     intro q h
     rw [three_iff] at h
     rcases h with (h | h | h) | h
@@ -335,13 +335,13 @@ theorem round (hp : Placed code k)
   have hnot : ∀ q, ¬ (NativeRustcVm.InAny (outs m0) q ∨
       NativeRustcVm.InRange (stackBelow m0 foldRoundsStack) foldRoundsStack q) →
       ¬ NativeRustcVm.InRange r 200 q ∧ ¬ NativeRustcVm.InRange p stateBytes q ∧
-        ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange (stackBelow m0 960) 960 q := by
+        ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange (stackBelow m0 944) 944 q := by
     intro q hq
     rw [outs_iff, stack_eq] at hq
     simp only [not_or] at hq
     exact ⟨hq.1.1, hq.1.2.1, hq.1.2.2, hq.2⟩
-  have hstk : ∀ q, NativeRustcVm.InRange fb 160 q → NativeRustcVm.InRange (stackBelow m0 960) 960 q :=
-    fun q h ↦ inRange_frame_stack (n := 960) hn (by decide) h
+  have hstk : ∀ q, NativeRustcVm.InRange fb 160 q → NativeRustcVm.InRange (stackBelow m0 944) 944 q :=
+    fun q h ↦ inRange_frame_stack (n := 944) hn (by decide) h
   have hsame2 : ChangesIn m0 st2.data foldRoundsStack (outs m0) := by
     intro q hq
     obtain ⟨h1, h2, h3, h4⟩ := hnot q hq

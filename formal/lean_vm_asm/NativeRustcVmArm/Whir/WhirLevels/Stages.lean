@@ -46,7 +46,7 @@ theorem ofNat_61152 {x : UInt64} (h : x.toNat = 61152) :
   rfl
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- The levels' first `n` bytes, in a state of the frame. -/
@@ -104,7 +104,7 @@ theorem fold_stage (hp : Placed code k0)
       rw [reg_val hm1 h26]
       exact eval_ptr0 120
   refine fold_call hfr c ⟨hf1, hr1, by rw [hd1]; exact hh.ts, by rw [hd1]; exact hh.ws, hk,
-    hh.alphas, hh.glued, hh.roots, hh.run⟩ hpc1 e0 e1 e2 e3 e26 fun m2 hf2 hr2 hres ↦ ?_
+    hh.alphas, hh.glued, hh.roots, hh.openOk, hh.run⟩ hpc1 e0 e1 e2 e3 e26 fun m2 hf2 hr2 hres ↦ ?_
   have hx01 : m2.regs.X0 = 0 ∨ m2.regs.X0 = 1 := by
     rcases hres with ⟨h, -⟩ | ⟨h, -⟩
     · exact .inl h
@@ -118,8 +118,8 @@ theorem fold_stage (hp : Placed code k0)
   · rcases hres with ⟨h, -⟩ | ⟨-, s', w', rs, hmid⟩
     · rw [h1] at h; cases h
     · refine cont st' hpc' s' w' rs ⟨hf', hmid.regs.congr he', ?_, by rw [hd']; exact hmid.ts,
-        by rw [hd']; exact hmid.wa, hmid.lt, hmid.alphas, hmid.glued, hmid.roots, hmid.fin,
-        hmid.nxt⟩
+        by rw [hd']; exact hmid.wa, hmid.lt, hmid.alphas, hmid.glued, hmid.roots, hmid.openOk,
+        hmid.fin, hmid.nxt⟩
       have := hmid.x26
       unfold X26Ok at this ⊢
       rw [he' .X26]
@@ -133,7 +133,7 @@ theorem Mid.congr {k : Nat} {s : TState} {w : WhirStateW} {rs : Array FoldRoundW
     (h26 : st'.regs.getXReg .X26 = st.regs.getXReg .X26) :
     Mid a s0 levels b claim m0 rate k s w rs st' := by
   refine ⟨hf, hr, ?_, by rw [hd]; exact hm.ts, by rw [hd]; exact hm.wa, hm.lt, hm.alphas,
-    hm.glued, hm.roots, hm.fin, hm.nxt⟩
+    hm.glued, hm.roots, hm.openOk, hm.fin, hm.nxt⟩
   have := hm.x26
   unfold X26Ok at this ⊢
   rw [h26]
@@ -145,7 +145,7 @@ theorem Head.congr {k : Nat} {s : TState} {w : WhirStateW} {st st' : MachineData
     (hh : Head a s0 levels b claim m0 k s w st) (hf : WFr m0 st') (hd : st'.dmem = st.dmem)
     (hr : Regs m0 levels.length st') : Head a s0 levels b claim m0 k s w st' :=
   ⟨hf, hr, by rw [hd]; exact hh.ts, by rw [hd]; exact hh.ws, hh.lt, hh.alphas, hh.glued,
-    hh.roots, hh.run⟩
+    hh.roots, hh.openOk, hh.run⟩
 
 /-- **The `μ` stage** of level `k`: X5 becomes `logN` minus the `α` count. -/
 theorem w_stage (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) {k j : Nat}
@@ -343,7 +343,7 @@ theorem final_stage (hp : Placed code k0)
   simp only [PcOk] at hpc1
   rw [hp.label (j := NativeRustcVmArm.Vm.WhirLevels.b4Offset) NativeRustcVmArm.Vm.WhirLevels.label_3_at] at hpc1
   have hr := hm.regs
-  refine final_tail hp hfl c hf1 hpc1 (by rw [hd1]; exact hm.ts) (by rw [hd1]; exact hm.wa) hk
+  refine final_tail hp hfl c hf1 hpc1 (by rw [hd1]; exact hm.ts) hm.openOk (by rw [hd1]; exact hm.wa) hk
     hm.alphas ((hm.fin hk).trans (by rfl)) ((hk' .X19 (by simp)).trans hr.x19)
     ((hk' .X20 (by simp)).trans hr.x20) ((hk' .X21 (by simp)).trans hr.x21)
     ((hk' .X22 (by simp)).trans hr.x22) ((reg_val hm1 h23).trans hv) ?_ ?_

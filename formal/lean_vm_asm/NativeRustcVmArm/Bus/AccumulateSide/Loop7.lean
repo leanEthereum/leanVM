@@ -44,33 +44,33 @@ theorem turn33 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       FormBufAt m2.dmem (base m0 F + BitVec.ofNat 64 152) g → KeepF m0 m m2 →
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b34Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b33Offset)⟩ := by
-  have hh := St.lift (D := L32) hst (by decide) 0 [(m0.regs.X5.toBitVec, 120)]
+  have hh := St.lift (D := L32) hst (by decide) 0 [(m0.regs.X5.toBitVec, 128)]
   have hwf := wf1 h hst.fr.kept (layout_ok h)
   have hol : (blk (BA L rows bl) j).owner < 6 := by
     rw [blk_eq hj]
     exact (h.bown bl[j] (List.getElem_mem hj)).1
-  have height : (Sym.loadx 1 24 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8).eval
-      (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 120)]) =
+  have height : (Sym.loadx 1 32 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8).eval
+      (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 128)]) =
       (blk (BA L rows bl) j).logRows.toUInt64.toBitVec := by
     rw [layout_load h hj hst (by omega), ht_word h hol, blk_eq hj]
     rfl
-  have rowCount : (Sym.loadx 1 72 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8).eval
-      (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 120)]) =
+  have rowCount : (Sym.loadx 1 80 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8).eval
+      (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 128)]) =
       (blk (BA L rows bl) j).rows.toUInt64.toBitVec := by
     rw [layout_load h hj hst (by omega), rw_word h hol, blk_eq hj]
     rfl
   have hheight : (blk (BA L rows bl) j).logRows ≤ 30 := by
     rw [blk_eq hj]
     exact ht_le h _
-  have h21 : (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 120)]).regs .X21 =
+  have h21 : (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 128)]).regs .X21 =
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk (BA L rows bl) j).owner + 4) 0).toBitVec :=
     Holds.evc hh (s := .reg .X21) (i := 102) (by decide)
-  have h22 : (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 120)]).regs .X22 =
+  have h22 : (Env.ofMachine m [(base m0 F, F + 0), (m0.regs.X5.toBitVec, 128)]).regs .X22 =
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk (BA L rows bl) j).owner + 3) 0).toBitVec :=
     Holds.evc hh (s := .reg .X22) (i := 103) (by decide)
   have hguard := padding_guard hol h21 h22
   have haddr := padding_addr hol h22
-  refine St.runCallK h (.inl rfl) (sz := [12096, 120]) rfl
+  refine St.runCallK h (.inl rfl) (sz := [12096, 128]) rfl
     (b33_in_code.trans hp.1 (by simp [b33])) run_b33 hst.fr hh hwf (matchQ h hj hst)
     rfl (by decide) (D' := Qkept) (E := Qnew) (by decide) (by decide)
     (fun st hm' p hp' ↦ ?_) (N' := paddingWeightStack) le_pw (by decide) hpw
@@ -116,7 +116,7 @@ theorem turn33 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   all_goals
     have e0 : st.regs.X0 = stackArg m0 40 := by
       change st.regs.getXReg .X0 = _
-      exact argv (sz := [12096, 120]) rfl hh hm' (r := .X0) (a := 12) (by decide)
+      exact argv (sz := [12096, 128]) rfl hh hm' (r := .X0) (a := 12) (by decide)
     have e1 : st.regs.X1.toNat = min (blk (BA L rows bl) j).logRows (stackArg m0 48).toNat := by
       change (st.regs.getXReg .X1).toBitVec.toNat = _
       rw [hm'.regs .X1 _ rfl, eval_min, height,

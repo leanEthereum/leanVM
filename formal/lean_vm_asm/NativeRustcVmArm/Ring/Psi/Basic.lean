@@ -80,10 +80,10 @@ def evenRegs (j : Nat) : List (XReg × Sym) :=
     (.X19, .ptr 0 0), (.X20, .reg .X0), (.X21, .reg .X1), (.X22, .reg .X22), (.X23, .reg .X23)] ++
     keepRegs
 
-/-- What block `2j + 1` sets: the sum plus the product in X22, X23, the power squared's arguments
-in X0 to X3. -/
+/-- What block `2j + 1` sets: the sum plus the product in X22, X23, the power squared's argument
+in X0, X1. -/
 def oddRegs : List (XReg × Sym) :=
-  [(.X0, .reg .X20), (.X1, .reg .X21), (.X2, .reg .X20), (.X3, .reg .X21), (.X19, .ptr 0 0),
+  [(.X0, .reg .X20), (.X1, .reg .X21), (.X19, .ptr 0 0),
     (.X22, .bin .eor .W64 (.reg .X0) (.reg .X22)), (.X23, .bin .eor .W64 (.reg .X1) (.reg .X23))] ++
     keepRegs
 

@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.RingWeight.Names
 public import NativeRustcVmArm.Ring.Weight.Start
@@ -25,7 +26,8 @@ variable [Host] {k : Nat}
 
 /-- **`ring_weight`'s contract.** -/
 theorem ringWeight_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
     Spec (Labels.label NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost := by
   intro m0 h
   rw [show Labels.label NativeRustcVmArm.Vm.RingWeight.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.RingWeight.entryOffset) NativeRustcVmArm.Vm.RingWeight.entry_at]
@@ -35,7 +37,7 @@ theorem ringWeight_spec (hp : Placed code k)
   have loops : ∀ m, Copied m0 m → 0 < nR m0 →
       Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingWeightPost m0 st.data)
         ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b11Offset)⟩ :=
-    fun m hC hR ↦ (stepLoops hp h hmul hC hR).bind toExit
+    fun m hC hR ↦ (stepLoops hp h hmul hsq hC hR).bind toExit
   refine stepEntry hp h fun st hB hpc ↦ ?_
   by_cases h1 : nR m0 = 1
   · rw [ite_eq_left h1] at hpc

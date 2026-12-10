@@ -2,33 +2,35 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.KeccakOpen.FoldMemory
 public import NativeRustcVmX64.KeccakGkr.KeccakOpen.FoldControl
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
+public import NativeRustcVmX64.Code.Vm.ScaledMul.Names
 
 namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.KeccakOpen
-open NativeRustcVm.Transcript (off DecArea)
+open NativeRustcVm.Transcript (off)
+open NativeRustcVm.Field (ScaledAt)
 
 @[expose] public section
 
 structure Inner [Labels] (cx : Cx) (m0 : MachineData) (rows : Array (Array EW))
     (t i j : Nat) (ib : Reg64) (s0 : Nat) (vars : Nat → BitVec 64)
     (ks : List (Reg64 × Sym)) (ws : List (Nat × Sym)) (d : MachineData) : Prop where
-  mid : Mid cx m0 8 d
+  mid : Mid cx m0 24 d
   known : KAt m0 vars ks d
   words : Words m0 vars ws d
   counter : reg d ib = BitVec.ofNat 64 (s0 + 16 * j)
   bufA : ElemsAt d.dmem (off (fbA m0) 112) (W cx.sl rows t (2 * i)) 64
   bufB : ElemsAt d.dmem (off (fbA m0) 1136) (W cx.sl rows t (2 * i + 1)) 64
   rows : ElemsAt d.dmem (rwA m0) (F cx.sl rows t i j) 4096
+  sc : ScaledAt d.dmem (scA m0) (Scaled.fill (cx.sl.getD t 0))
 
 end
 
 public section
 
-theorem lOk_atoms {a b c d : Reg64} {rs : List Reg64} {S : SState}
-    (h : lOk a b c d rs S = true) : atoms S rs = true := by
+theorem lOk_atoms {a b c : Reg64} {rs : List Reg64} {S : SState}
+    (h : lOk a b c rs S = true) : atoms S rs = true := by
   simp only [lOk, Bool.and_eq_true] at h
   exact h.2
 
@@ -42,29 +44,29 @@ theorem sOk_counter {a b c : Reg64} {nib : Sym} {rs : List Reg64} {S : SState}
   simp only [sOk, Bool.and_eq_true, beq_iff_eq] at h
   exact h.1.2
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem inner_step (hp : Placed code k) (h : PreOk a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {cx : Cx} (hA : cx.a = a) {rows : Array (Array EW)}
     (hrsz : rows.size = 64) (hrow : ∀ r < 64, (rows.getD r #[]).size = 64)
     {t i j : Nat} (ht : t < 6) (hi : i < half t) (hj : j < 64)
-    {ib cx0 cx1 lo0 lo1 dr : Reg64} {s0 so dst : Nat}
+    {ib sc lo0 lo1 dr : Reg64} {s0 so dst : Nat}
     (hib : calleeSaved ib = true) (hs0 : s0 + 1024 < 2 ^ 64)
     (haddr : dst + s0 = 1024 * i + so)
     {vars : Nat → BitVec 64} {ks : List (Reg64 × Sym)} {ws : List (Nat × Sym)}
-    (hvars : VarsOk cx t vars) (hwk : wfK ks = true)
-    (hws : ws.all (fun p ↦ decide (16 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true)
-    (hc0 : (cx0, V0) ∈ ks) (hc1 : (cx1, V1) ∈ ks)
+    (hvars : VarsOk m0 cx t vars) (hwk : wfK ks = true)
+    (hws : ws.all (fun p ↦ decide (24 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true)
+    (hsc : (sc, SC) ∈ ks)
     (hdr : ∀ d, KAt m0 vars ks d → reg d dr = off (rwA m0) dst)
     {bl bs : List Directive} {kl kb : Nat} {Sl Ss : SState} {label : Label}
     (hinl : bl.IsInfixAt code kl) (hins : bs.IsInfixAt code kb) (hnl : bl ≠ []) (hns : bs ≠ [])
     (hseq : kl + bl.length = kb)
     (hlabel : Labels.label label = Host.addrOf (k + kl))
-    (hxl : exec bl (loS ib s0) = some (Sl, .call NativeRustcVmX64.Vm.EWMul.entryLabel))
+    (hxl : exec bl (loS ib s0) = some (Sl, .call NativeRustcVmX64.Vm.ScaledMul.entryLabel))
     (hxs : exec bs (stS dr ib so) = some (Ss,
       .cond (notEnd (.bin .add .W64 (.lit 16) (.reg ib)) (s0 + 1024)) label))
-    (hol : lOk cx0 cx1 lo0 lo1 (ib :: ks.map Prod.fst) Sl = true)
+    (hol : lOk sc lo0 lo1 (ib :: ks.map Prod.fst) Sl = true)
     (hos : sOk lo0 lo1 ib (.bin .add .W64 (.lit 16) (.reg ib)) (ks.map Prod.fst) Ss = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + kl))
     (hh : Inner cx m0 rows t i j ib s0 vars ks ws st.data) :
@@ -73,11 +75,8 @@ theorem inner_step (hp : Placed code k) (h : PreOk a s c m0)
       Inner cx m0 rows t i (j + 1) ib s0 vars ks ws st'.data) st := by
   have hi64 : i < 64 := by have := Nat.div_le_self 32 (2 ^ t); unfold half at hi; omega
   have hn : 64 * i + j < 4096 := by omega
-  have hct0 : reg st.data cx0 = (cx.sl.getD t 0).c0.toBitVec :=
-    (hh.known.get hc0).trans hvars.2.1
-  have hct1 : reg st.data cx1 = (cx.sl.getD t 0).c1.toBitVec :=
-    (hh.known.get hc1).trans hvars.2.2
-  refine (load_mul hp hmul h hA hj hinl hnl hxl hol hpc hh.mid hh.counter hct0 hct1
+  have hsc' : reg st.data sc = scA m0 := (hh.known.get hsc).trans hvars.2.2.2
+  refine (load_mul hp hmul h hA hj hinl hnl hxl hol hpc hh.mid hh.counter hsc' hh.sc
     hh.bufA hh.bufB).bind fun st1 ⟨hpc1, hm1, hprod0, hprod1, hlo0, hlo1, hreg1, hlow⟩ ↦ ?_
   have hk1 : KAt m0 vars ks st1.data := hh.known.regs_keep fun r hr ↦ by
     obtain ⟨p, hp', rfl⟩ := List.mem_map.mp hr
@@ -116,7 +115,8 @@ theorem inner_step (hp : Placed code k) (h : PreOk a s c m0)
   refine .done _ ⟨hpc2', hmid2, hk2, keep_words h hn hh.words hws hso, hcnt2,
     keep_buffer h hn (by decide) (by decide) hh.bufA hso,
     keep_buffer h hn (by decide) (by decide) hh.bufB hso,
-    rows_step h hi64 hj (rows_low h hh.rows hlow) hvalue' hstore⟩
+    rows_step h hi64 hj (rows_low h hh.rows hlow) hvalue' hstore,
+    sc_keep h hh.sc hso fun q hq ↦ foldTouch_safe h hn hq⟩
 
 end
 

@@ -39,13 +39,13 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
 abbrev Bod (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 208 NS slots (outs m0) o d
 
 /-- The contract's postcondition, reached. -/
-abbrev Goal [Labels] (bc : Array UInt64) (a : DecArea) (s : TState) (m0 : MachineData)
+abbrev Goal [Labels] (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ReadAnnouncedSizesPost bc a s m0 st.data
 
 /-- **After the scalars**: the body, RAX `0`, the layout in RBX, the bytecode's length in R14,
 the scalars in `announced` (the frame's bytes from `8`), the `TState` after them. -/
-structure Mid (a : DecArea) (m0 : MachineData) (xs : Array EW) (s1 : TState)
+structure Mid (a : NativeRustcVm.Region) (m0 : MachineData) (xs : Array EW) (s1 : TState)
     (d : MachineData) : Prop where
   bd : Bod m0 8 d
   rax : reg d .rax = 0
@@ -74,15 +74,15 @@ theorem pc_false {pc x y : Int64} {b : Bool} (h : pc = if b = true then x else y
     (hb : b = false) : pc = y := by subst hb; simpa using h
 
 section
-variable [Labels] {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+variable [Labels] {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem pre_parts (h : ReadAnnouncedSizesPre bc a s m0) :
     StackOk m0 NS ∧ RcAt m0 NS ∧ RodataAt m0 NS ∧ TStateAt m0.dmem (tA m0) a s ∧
-      TStateOk m0 (tA m0) a NS ∧ RodataApart (tA m0) tstateBytes ∧ (reg m0 .rsi).toNat = bc.size ∧
+      TStateOk m0 (tA m0) a NS ∧ RodataApart (tA m0) tstateBytes ∧ (reg m0 .rsi).toNat = bc ∧
       Readable m0 (lA m0) layoutBytes ∧ OffStack m0 (lA m0) layoutBytes NS ∧
       RodataApart (lA m0) layoutBytes ∧ Apart (lA m0) layoutBytes rcAddr 192 ∧
       Apart (lA m0) layoutBytes (tA m0) tstateBytes ∧
-      Apart (lA m0) layoutBytes a.words (8 * a.len) := by
+      Apart (lA m0) layoutBytes a.addr a.size := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
 
@@ -92,7 +92,7 @@ theorem ctx (h : ReadAnnouncedSizesPre bc a s m0) : Ctx m0 (tA m0) a NS 208 :=
 
 /-- The precise loader slots used by the transcript and layout callees. -/
 theorem pre_got (h : ReadAnnouncedSizesPre bc a s m0) :
-    GotAt m0 NS [(tA m0, tstateBytes), (a.words, 8 * a.len), (lA m0, layoutBytes), (rcAddr, 192)]
+    GotAt m0 NS [(tA m0, tstateBytes), (a.addr, a.size), (lA m0, layoutBytes), (rcAddr, 192)]
       ["memcpy", "memset"] := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hg⟩ := h
   exact hg
@@ -236,7 +236,7 @@ theorem Mid.word {s1 : TState} {xs : Array EW} {d : MachineData} (hM : Mid a m0 
 
 end
 
-variable [Host] {k : Nat} {bc : Array UInt64} {a : DecArea} {s : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem lbl_entry (hp : Placed code k) :
     Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b0Offset) := hp.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entry_at

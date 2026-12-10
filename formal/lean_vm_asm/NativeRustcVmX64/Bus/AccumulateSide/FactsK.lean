@@ -4,7 +4,7 @@ public import NativeRustcVmX64.Bus.AccumulateSide.Exec
 public import NativeRustcVmX64.Bus.AccumulateSide.Vals
 public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public meta import NativeRustcVmX64.Bus.AccumulateSide.Exec
 
 /-!
@@ -84,7 +84,7 @@ public theorem ok_b2a : MidOk F 8 slots (after b2a kAS) = true ∧
   rw [after_eq run_b2a]; decide +kernel
 
 public theorem exit_b2b : exec b2b kBS = some (after b2b kBS,
-    .call NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) :=
+    .call NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) :=
   run_b2b.trans (by rw [after_eq run_b2b])
 public theorem ok_b2b : MidOk F 0 slots (after b2b kBS) = true ∧
     (after b2b kBS).mem.all (fun w ↦ w.r == 0) = true ∧

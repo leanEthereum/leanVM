@@ -1,15 +1,15 @@
 module
 
 public import NativeRustcVmArm.Arrays.Common
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove
-public meta import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
+public meta import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
 public meta import NativeRustcVmArm.Arrays.Common
 
 /-!
-# `eq_eval_fn` (`eq_above`'s closure)'s blocks, run by the symbolic executor
+# `eq_eval_fn` (`Program::evaluate`'s closure)'s blocks, run by the symbolic executor
 
 - `entryS`, at the entry (`b0`, then `b1` or `b5`): region 0 the 48-byte frame below SP;
-- `ldS .X21 8`, at the loop head `.LEqEvalFnOfEqAbove_2` (`b2`: loads `right[k]`, forms
+- `ldS .X21 8`, at the loop head `.LEqEvalFnOfProgramEvaluate_2` (`b2`: loads `right[k]`, forms
   `1 + bit_e(selector, k) + right[k]`, calls `EW::mul`): region 0 the element;
 - `regsS`, after the call (`b3`): no region;
 - `exitS`, at the epilogue (`b4`): region 0 the frame.
@@ -17,7 +17,7 @@ public meta import NativeRustcVmArm.Arrays.Common
 
 namespace NativeRustcVmArm.Arrays.EqEvalFn
 
-open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EqEvalFnOfEqAbove
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate
 
 @[expose] public section
 

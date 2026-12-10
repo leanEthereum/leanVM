@@ -24,7 +24,7 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 
 @[expose] public section
 
@@ -169,7 +169,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem pre_stack (h : VerifyLayerPre a s c m0) : StackOk m0 3232 := stack_eq ▸ h.1
 theorem pre_rc (h : VerifyLayerPre a s c m0) : RcAt m0 3232 := stack_eq ▸ h.2.1
@@ -184,15 +184,15 @@ theorem pre_step (h : VerifyLayerPre a s c m0) : (reg m0 .rdx).toNat < 12 := h.2
 theorem pre_seg (h : VerifyLayerPre a s c m0) : SegmentsFit (reg m0 .rsi).toNat c :=
   h.2.2.2.2.2.2.2.2.1
 theorem pre_areas (h : VerifyLayerPre a s c m0) :
-    Areas m0 3232 [⟨tA m0, tstateBytes⟩, ⟨cA m0, 768⟩, ⟨sA m0, 205824⟩]
-      [a.region, rcRegion, projectRegion, rhoRegion] := stack_eq ▸ h.2.2.2.2.2.2.2.2.2.1
+    Areas m0 3232 [⟨tA m0, tstateBytes⟩, ⟨cA m0, 768⟩, ⟨sA m0, 205824⟩, ⟨dA m0, 22528⟩]
+      [a, rcRegion, projectRegion, rhoRegion] := stack_eq ▸ scaled_eq ▸ h.2.2.2.2.2.2.2.2.2.1
 
 /-- Exactly the loader slot reached by this function and its callees. -/
 theorem pre_got (h : VerifyLayerPre a s c m0) :
     GotAt m0 verifyLayerStack
-      [(tA m0, tstateBytes), (cA m0, 768), (sA m0, 205824),
-        (a.region.addr, a.region.size), (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100)]
-      ["memcpy"] := h.2.2.2.2.2.2.2.2.2.2
+      [(tA m0, tstateBytes), (cA m0, 768), (sA m0, 205824), (dA m0, 22528),
+        (a.addr, a.size), (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100)]
+      ["memcpy"] := scaled_eq ▸ h.2.2.2.2.2.2.2.2.2.2
 
 /-- Every body write misses the ordinary-memory loader slot. -/
 theorem Body.got_bytes (hpre : VerifyLayerPre a s c m0)
@@ -211,12 +211,13 @@ theorem Body.got_bytes (hpre : VerifyLayerPre a s c m0)
   apply hb.same
   rintro (h | h)
   · exact hgs.not_inRange hg.2.1 hst hi (inRange_mono h (by omega))
-  rcases hW _ h with ht | hc | hs
+  rcases hW _ h with ht | hc | hs | hd
   · exact (hg.2.2.2 (tA m0, tstateBytes) (by simp)).not_inRange hg.2.1 g.ht hi ht
   · exact (hg.2.2.2 (cA m0, 768) (by simp)).not_inRange hg.2.1 g.hc hi hc
   · have hsc : InRange (sA m0) 205824 (gotAddr l + BitVec.ofNat 64 i) := by
       exact inRange_of_off g.hs (show 25600 + 114688 ≤ 205824 by decide) hs
     exact (hg.2.2.2 (sA m0, 205824) (by simp)).not_inRange hg.2.1 g.hs hi hsc
+  · exact (hg.2.2.2 (dA m0, 22528) (by simp)).not_inRange hg.2.1 g.hd hi hd
 
 /-- A callee's protected subregions inherit the body's preserved loader slot. -/
 theorem Body.got (hpre : VerifyLayerPre a s c m0)
@@ -226,8 +227,8 @@ theorem Body.got (hpre : VerifyLayerPre a s c m0)
     {areas : List (BitVec 64 × Nat)}
     (hcover : ∀ p ∈ areas,
       ∃ b ∈ (stackBelow m0 verifyLayerStack, verifyLayerStack + 8) ::
-        [(tA m0, tstateBytes), (cA m0, 768), (sA m0, 205824),
-          (a.region.addr, a.region.size), (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100)],
+        [(tA m0, tstateBytes), (cA m0, 768), (sA m0, 205824), (dA m0, 22528),
+          (a.addr, a.size), (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100)],
         b.1.toNat ≤ p.1.toNat ∧ p.1.toNat + p.2 ≤ b.1.toNat + b.2) :
     GotAt d n areas ["memcpy"] := by
   have g := geo_of hpre
@@ -244,19 +245,20 @@ theorem Body.got (hpre : VerifyLayerPre a s c m0)
 
 /-- A written region and a read one of the precondition apart, as numbers. -/
 theorem pre_apart (h : VerifyLayerPre a s c m0) {w r : NativeRustcVm.Region}
-    (hw : w ∈ stackRegion m0 3232 :: [⟨tA m0, tstateBytes⟩, ⟨cA m0, 768⟩, ⟨sA m0, 205824⟩])
-    (hr : r ∈ [a.region, rcRegion, projectRegion, rhoRegion]) :
+    (hw : w ∈ stackRegion m0 3232 ::
+      [⟨tA m0, tstateBytes⟩, ⟨cA m0, 768⟩, ⟨sA m0, 205824⟩, ⟨dA m0, 22528⟩])
+    (hr : r ∈ [a, rcRegion, projectRegion, rhoRegion]) :
     w.addr.toNat + w.size ≤ r.addr.toNat ∨ r.addr.toNat + r.size ≤ w.addr.toNat :=
   areas_rs (pre_areas h) hw hr
 
 theorem pre_rok (h : VerifyLayerPre a s c m0) {r : NativeRustcVm.Region}
-    (hr : r ∈ [a.region, rcRegion, projectRegion, rhoRegion]) :
+    (hr : r ∈ [a, rcRegion, projectRegion, rhoRegion]) :
     NativeRustcVm.Region.Ok m0.dmem r :=
   areas_ok (pre_areas h) (.inr hr)
 
 /-- **A read-only region** is apart from every change. -/
 theorem chg_not_ro (h : VerifyLayerPre a s c m0) {r : NativeRustcVm.Region}
-    (hr : r ∈ [a.region, rcRegion, projectRegion, rhoRegion]) {q : BitVec 64}
+    (hr : r ∈ [a, rcRegion, projectRegion, rhoRegion]) {q : BitVec 64}
     (hq : Chg m0 (outs m0) q) : ¬InRange r.addr r.size q := by
   have g := geo_of h
   have hnw := (pre_rok h hr).2
@@ -265,20 +267,22 @@ theorem chg_not_ro (h : VerifyLayerPre a s c m0) {r : NativeRustcVm.Region}
   have h1 := pre_apart h (w := ⟨tA m0, tstateBytes⟩) (by simp) hr
   have h2 := pre_apart h (w := ⟨cA m0, 768⟩) (by simp) hr
   have h3 := pre_apart h (w := ⟨sA m0, 205824⟩) (by simp) hr
-  simp only [stackRegion, tstateBytes] at h0 h1 h2 h3
+  have h4 := pre_apart h (w := ⟨dA m0, 22528⟩) (by simp) hr
+  simp only [stackRegion, tstateBytes] at h0 h1 h2 h3 h4
   have hsb := g.sbN; have := g.hN; have := g.top; have := g.ht; have := g.hc; have := g.hs
-  have hl := g.lN
+  have := g.hd; have hl := g.lN
   rw [Sym.inRange_iff hnw]
-  rcases hq with hq | hq | hq | hq
+  rcases hq with hq | hq | hq | hq | hq
   · rw [Sym.inRange_iff (by omega), hsb] at hq; rw [hsb] at h0; omega
   · rw [Sym.inRange_iff (by omega)] at hq; omega
   · rw [Sym.inRange_iff (by omega)] at hq; omega
   · rw [Sym.inRange_iff (by omega), hl] at hq; omega
+  · rw [Sym.inRange_iff (by omega)] at hq; omega
 
 /-- **Bytes the precondition places in a read-only region** are kept. -/
 theorem Body.keep_ro (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d)
-    {r : NativeRustcVm.Region} (hr : r ∈ [a.region, rcRegion, projectRegion, rhoRegion])
+    {r : NativeRustcVm.Region} (hr : r ∈ [a, rcRegion, projectRegion, rhoRegion])
     {bs : List UInt8} (hbs : NativeRustcVm.BytesAt m0.dmem r.addr bs) (hl : bs.length ≤ r.size) :
     NativeRustcVm.BytesAt d.dmem r.addr bs := fun i hi ↦ by
   rw [hb.same _ fun hq ↦ chg_not_ro h hr (hq.elim .inl fun hq ↦ .inr (hWo _ hq))
@@ -291,9 +295,9 @@ theorem ctx (h : VerifyLayerPre a s c m0) {F : Nat} (hF : F ≤ 3232) : Ctx m0 (
   refine ⟨pre_stack h, pre_rc h, ⟨?_, ?_, ?_⟩, (pre_ts h).footprint, hF⟩
   · have := areas_stack hA (w := ⟨tA m0, tstateBytes⟩) (by simp)
     exact this
-  · have := pre_apart h (w := stackRegion m0 3232) (by simp) (r := a.region) (by simp)
+  · have := pre_apart h (w := stackRegion m0 3232) (by simp) (r := a) (by simp)
     unfold NativeRustcX64.Apart
-    simp only [stackRegion, NativeRustcVm.Transcript.DecArea.region] at this
+    simp only [stackRegion] at this
     omega
   · have := pre_apart h (w := ⟨tA m0, tstateBytes⟩) (by simp) (r := rcRegion) (by simp)
     unfold NativeRustcX64.Apart

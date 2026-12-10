@@ -21,7 +21,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 @[expose] public section
 
 /-- **At `b17`**: the chunk's `n` positions pushed after `qs`. -/
-structure AtB17 [Labels] (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
+structure AtB17 [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -74,7 +74,7 @@ theorem cond16 {i n : Nat} (h1 : i + 1 ≤ n) (hn : 8 * n < 2 ^ 64) :
   · subst hh; simp; omega
   · simp only [hh, decide_false, decide_eq_false_iff_not]; omega
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`b16`**: the position pushed; the inner loop goes on or ends. -/
 theorem b16_step (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {j r : Nat} {s : TState}

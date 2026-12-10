@@ -17,7 +17,7 @@ open NativeVm.Model
 @[expose] public section
 
 /-- A turn of `ringPsi`'s loop: the term `g_b · v^(2^b)` added, the power squared. -/
-def psiStep (acc : EW × EW) (gB : EW) : EW × EW := (acc.1 + gB * acc.2, acc.2 * acc.2)
+def psiStep (acc : EW × EW) (gB : EW) : EW × EW := (acc.1 + gB * acc.2, acc.2.square)
 
 /-- A turn of `ringCoefficients`' loop: the row `f_p · G`, then `G`'s Frobenius images. -/
 def coeffStep (acc : Array EW × Array EW) (fP : EW) : Array EW × Array EW :=

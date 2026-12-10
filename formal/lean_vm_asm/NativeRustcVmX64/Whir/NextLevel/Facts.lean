@@ -6,11 +6,11 @@ public import NativeRustcVmX64.Whir.NextLevel.Mid
 # `next_level`: the frame's facts, calls from any offset (x86-64)
 
 The values the body keeps in its frame from `b13` on: the out-of-domain value, the high part and
-the out-of-domain point (`FV`, in `ZoneV`: `[128, 144)` and `[176, 760)`), with `λ` (`FF`, in
-`Zone`: also `[88, 104)`). A block whose writes are in `Gap` ranges (`keepZ_blk`) or a call
+the out-of-domain point (`FV`, in `ZoneV`: `[128, 240)` and `[288, 776)`), with `λ` (`FF`, in
+`Zone`: also `[80, 96)`). A block whose writes are in `Gap` ranges (`keepZ_blk`) or a call
 changing a `Gap` range of the frame (`keepZ_call`) keeps them. A call from RSP offset `o` keeps `K`
 (`Ctx.K_callO`) and the bytes apart from its changes (`Ctx.same_call`); a block changing frame
-bytes from `760` and RCX only keeps `K` (`Ctx.K_low`).
+bytes from `776` and RCX only keeps `K` (`Ctx.K_low`).
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.NL
@@ -22,19 +22,19 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.NextLevel
 @[expose] public section
 
 /-- The frame's bytes holding the out-of-domain value, the high part and point. -/
-def ZoneV (j : Nat) : Prop := (128 ≤ j ∧ j < 144) ∨ (176 ≤ j ∧ j < 760)
+def ZoneV (j : Nat) : Prop := (128 ≤ j ∧ j < 240) ∨ (288 ≤ j ∧ j < 776)
 
 /-- The frame's bytes holding the facts: also `λ`. -/
-def Zone (j : Nat) : Prop := (88 ≤ j ∧ j < 104) ∨ ZoneV j
+def Zone (j : Nat) : Prop := (80 ≤ j ∧ j < 96) ∨ ZoneV j
 
 /-- A write range `[p.1, p.2)` of the frame missing `Zone`. -/
 def Gap (p : Nat × Nat) : Prop :=
-  p.2 ≤ 88 ∨ (104 ≤ p.1 ∧ p.2 ≤ 128) ∨ (144 ≤ p.1 ∧ p.2 ≤ 176) ∨ 760 ≤ p.1
+  p.2 ≤ 80 ∨ (96 ≤ p.1 ∧ p.2 ≤ 128) ∨ (240 ≤ p.1 ∧ p.2 ≤ 288) ∨ 776 ≤ p.1
 
 instance (p : Nat × Nat) : Decidable (Gap p) := by unfold Gap; infer_instance
 
 /-- A write range `[p.1, p.2)` of the frame missing `ZoneV`. -/
-def GapV (p : Nat × Nat) : Prop := p.2 ≤ 128 ∨ (144 ≤ p.1 ∧ p.2 ≤ 176) ∨ 760 ≤ p.1
+def GapV (p : Nat × Nat) : Prop := p.2 ≤ 128 ∨ (240 ≤ p.1 ∧ p.2 ≤ 288) ∨ 776 ≤ p.1
 
 instance (p : Nat × Nat) : Decidable (GapV p) := by unfold GapV; infer_instance
 
@@ -46,20 +46,20 @@ def KeepV (m0 : MachineData) (d d' : Mem 64) : Prop :=
 def KeepZ (m0 : MachineData) (d d' : Mem 64) : Prop :=
   ∀ j, Zone j → d'.get? (loc m0 j) = d.get? (loc m0 j)
 
-/-- The out-of-domain value (`136`, `128`), the high part (`176`), `μ` and the out-of-domain
-point (`272`, `280`). -/
+/-- The out-of-domain value (`136`, `128`), the high part (`144`), `μ` and the out-of-domain
+point (`288`, `296`). -/
 structure FV (m0 : MachineData) (xs ood : Array EW) (v : EW) (d : Mem 64) : Prop where
   v1 : NativeRustcVm.WordAt d (loc m0 128) v.c1
   v0 : NativeRustcVm.WordAt d (loc m0 136) v.c0
-  high : NativeRustcVm.EWsAt d (loc m0 176) xs.toList
-  oodN : NativeRustcVm.WordAt d (loc m0 272) (.ofBitVec (reg m0 .r9))
-  oodp : NativeRustcVm.EWsAt d (loc m0 280) ood.toList
+  high : NativeRustcVm.EWsAt d (loc m0 144) xs.toList
+  oodN : NativeRustcVm.WordAt d (loc m0 288) (.ofBitVec (reg m0 .r9))
+  oodp : NativeRustcVm.EWsAt d (loc m0 296) ood.toList
 
-/-- `FV` and `λ` (`96`, `88`). -/
+/-- `FV` and `λ` (`88`, `80`). -/
 structure FF (m0 : MachineData) (xs ood : Array EW) (v lam : EW) (d : Mem 64) : Prop where
   fv : FV m0 xs ood v d
-  l1 : NativeRustcVm.WordAt d (loc m0 88) lam.c1
-  l0 : NativeRustcVm.WordAt d (loc m0 96) lam.c0
+  l1 : NativeRustcVm.WordAt d (loc m0 80) lam.c1
+  l0 : NativeRustcVm.WordAt d (loc m0 88) lam.c0
 
 end
 
@@ -118,8 +118,8 @@ variable [Labels] {m0 : MachineData}
 
 /-- **A block in `argEnv`** whose writes are in `Gap` ranges keeps `Zone`. -/
 theorem keepZ_blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
-    {ret : BitVec 64} (hwf : (argEnv m0 d 8176 8 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (argEnv m0 d 8176 8 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
+    {ret : BitVec 64} (hwf : (argEnv m0 d 8192 8 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (argEnv m0 d 8192 8 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     {rs : List (Nat × Nat)} (hW : Wr rs S) (hg : ∀ p ∈ rs, Gap p) : KeepZ m0 d.dmem d'.dmem :=
   fun j hj ↦ hm.get?_mem0 hwf (not_written0A hwf hm hin (by unfold Zone ZoneV at hj; omega)
     fun w hw _ ↦ by
@@ -131,8 +131,8 @@ theorem keepZ_blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SSt
 
 /-- **A block in `argEnv`** whose writes are in `GapV` ranges keeps `ZoneV`. -/
 theorem keepV_blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
-    {ret : BitVec 64} (hwf : (argEnv m0 d 8176 8 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (argEnv m0 d 8176 8 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
+    {ret : BitVec 64} (hwf : (argEnv m0 d 8192 8 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (argEnv m0 d 8192 8 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     {rs : List (Nat × Nat)} (hW : Wr rs S) (hg : ∀ p ∈ rs, GapV p) : KeepV m0 d.dmem d'.dmem :=
   fun j hj ↦ hm.get?_mem0 hwf (not_written0A hwf hm hin (by unfold ZoneV at hj; omega)
     fun w hw _ ↦ by
@@ -144,8 +144,8 @@ theorem keepV_blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SSt
 
 /-- **A block in `frameEnv`** whose writes are in `Gap` ranges keeps `Zone`. -/
 theorem keepZ_blkF {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
-    {ret : BitVec 64} (hwf : (frameEnv m0 d 8176 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 8176 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
+    {ret : BitVec 64} (hwf : (frameEnv m0 d 8192 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 8192 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     {rs : List (Nat × Nat)} (hW : Wr rs S) (hg : ∀ p ∈ rs, Gap p) : KeepZ m0 d.dmem d'.dmem :=
   fun j hj ↦ hm.get?_mem0 hwf (not_written0 hwf hm hin (by unfold Zone ZoneV at hj; omega)
     fun w hw _ ↦ by
@@ -160,9 +160,9 @@ end
 /-- **A call** from RSP offset `o` changing the frame's `n` bytes from `lo` (a `Gap` range)
 keeps `Zone`. -/
 theorem keepZ_call {m0 d d' : MachineData} {o lo n : Nat}
-    (hk : ∀ j, o + 8 ≤ j → j < 8192 → (j < lo ∨ lo + n ≤ j) →
+    (hk : ∀ j, o + 8 ≤ j → j < 8208 → (j < lo ∨ lo + n ≤ j) →
       d'.dmem.get? (loc m0 j) = d.dmem.get? (loc m0 j))
-    (ho : o + 8 ≤ 88) (hg : Gap (lo, lo + n)) : KeepZ m0 d.dmem d'.dmem := fun j hj ↦ by
+    (ho : o + 8 ≤ 80) (hg : Gap (lo, lo + n)) : KeepZ m0 d.dmem d'.dmem := fun j hj ↦ by
   unfold Zone ZoneV at hj
   unfold Gap at hg
   exact hk j (by omega) (by omega) (by dsimp only at hg; omega)
@@ -179,7 +179,7 @@ theorem one_iff {x q : BitVec 64} {n : Nat} :
     NativeRustcVm.Region.Holds]
 
 section
-variable [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -188,18 +188,18 @@ variable (c : Ctx a s level w rounds m0)
 include c
 
 /-- **Bytes apart from a call's changes** (its stack and `R`) stay. -/
-theorem same_call {o : Nat} (ho : o ≤ 8176) {d d' : MachineData} (hf : Fr m0 o d) {N' : Nat}
-    (hle : 8176 - o + N' ≤ nextLevelStack) {R : BitVec 64 → Prop}
+theorem same_call {o : Nat} (ho : o ≤ 8192) {d d' : MachineData} (hf : Fr m0 o d) {N' : Nat}
+    (hle : 8192 - o + N' ≤ nextLevelStack) {R : BitVec 64 → Prop}
     (hch : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ R q ∨ NativeRustcVm.InRange (stackBelow d N') N' q))
     {x : BitVec 64} {mm : Nat} (hxw : x.toNat + mm ≤ 2 ^ 64)
     (hR : ∀ q, R q → ¬NativeRustcVm.InRange x mm q)
-    (hs : x.toNat + mm ≤ (rspOf m0).toNat - 11312 ∨ (rspOf m0).toNat + 8 ≤ x.toNat) :
+    (hs : x.toNat + mm ≤ (rspOf m0).toNat - 11840 ∨ (rspOf m0).toNat + 8 ≤ x.toNat) :
     NativeRustcVm.Layout.Same d.dmem d'.dmem x mm := by
   have g := c.geo
   have hat := c.at_call ho hf
-  have hle' : 8176 - o + N' ≤ 11312 := by rw [stack_eq] at hle; exact hle
-  have hsb : (stackBelow d N').toNat = (rspOf m0).toNat - 8176 + o - N' := by
+  have hle' : 8192 - o + N' ≤ 11840 := by rw [stack_eq] at hle; exact hle
+  have hsb : (stackBelow d N').toNat = (rspOf m0).toNat - 8192 + o - N' := by
     rw [stackBelow_callee hat.sp (by have := g.hN; omega),
       stackBelow_toNat (by have := g.hN; omega)]
     have := g.hN
@@ -214,16 +214,16 @@ theorem same_call {o : Nat} (ho : o ≤ 8176) {d d' : MachineData} (hf : Fr m0 o
     omega
 
 /-- **A call** from RSP offset `o ≤ 72` changing its stack, the `TState`, the frame's `n` bytes
-from `lo ≥ 88` and the query buffer: `K` and the frame's other bytes from `o + 8` kept. -/
+from `lo ≥ 104` and the query buffer: `K` and the frame's other bytes from `o + 8` kept. -/
 theorem K_callO {o : Nat} (ho : o + 8 ≤ 80) {d d' : MachineData}
-    (hK : K level w rounds m0 o d) {N' : Nat} (hle : 8176 - o + N' ≤ nextLevelStack)
+    (hK : K level w rounds m0 o d) {N' : Nat} (hle : 8192 - o + N' ≤ nextLevelStack)
     (hsv : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64)
-    {R : BitVec 64 → Prop} {lo n : Nat} (hlo : 88 ≤ lo) (hn : lo + n ≤ 8128)
+    {R : BitVec 64 → Prop} {lo n : Nat} (hlo : 104 ≤ lo) (hn : lo + n ≤ 8144)
     (hR : ∀ q, R q → NativeRustcVm.InRange (tA m0) tstateBytes q ∨
       NativeRustcVm.InRange (loc m0 lo) n q ∨ NativeRustcVm.InRange (qA m0) 1848 q)
     (hch : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ R q ∨ NativeRustcVm.InRange (stackBelow d N') N' q)) :
-    K level w rounds m0 (o + 8) d' ∧ ∀ j, o + 8 ≤ j → j < 8192 → (j < lo ∨ lo + n ≤ j) →
+    K level w rounds m0 (o + 8) d' ∧ ∀ j, o + 8 ≤ j → j < 8208 → (j < lo ∨ lo + n ≤ j) →
       d'.dmem.get? (loc m0 j) = d.dmem.get? (loc m0 j) := by
   have g := c.geo
   have hqa : (qA m0).toNat = (pA m0).toNat + 61352 :=
@@ -239,8 +239,8 @@ theorem K_callO {o : Nat} (ho : o + 8 ≤ 80) {d d' : MachineData}
           at hq
         omega) hch
   have hsame : ∀ {x : BitVec 64} {mm : Nat}, x.toNat + mm ≤ 2 ^ 64 →
-      (x.toNat + mm ≤ (tA m0).toNat ∨ (tA m0).toNat + 760 ≤ x.toNat) →
-      (x.toNat + mm ≤ (rspOf m0).toNat - 11312 ∨ (rspOf m0).toNat + 8 ≤ x.toNat) →
+      (x.toNat + mm ≤ (tA m0).toNat ∨ (tA m0).toNat + 688 ≤ x.toNat) →
+      (x.toNat + mm ≤ (rspOf m0).toNat - 11840 ∨ (rspOf m0).toNat + 8 ≤ x.toNat) →
       (x.toNat + mm ≤ (qA m0).toNat ∨ (qA m0).toNat + 1848 ≤ x.toNat) →
       NativeRustcVm.Layout.Same d.dmem d'.dmem x mm := by
     intro x mm hxw ht hs hq
@@ -255,8 +255,8 @@ theorem K_callO {o : Nat} (ho : o + 8 ≤ 80) {d d' : MachineData}
   have hqa' := hqa
   have hlb : levelBytes = 24 := rfl
   refine ⟨⟨hf', ?_, ?_, ?_⟩, hkeep⟩
-  · exact bytes_call hkeep (j := 80) (by omega) (by simp [NativeRustcVm.length_wordBytes])
-      (by simp [NativeRustcVm.length_wordBytes]; omega) hK.w80
+  · exact bytes_call hkeep (j := 96) (by omega) (by simp [NativeRustcVm.length_wordBytes])
+      (by simp [NativeRustcVm.length_wordBytes]; omega) hK.wmu
   · refine LevelAt.of_same hK.lv (hsame g.lW ?_ ?_ ?_)
     · have := g.lT; omega
     · have := g.lS; omega
@@ -267,7 +267,7 @@ theorem K_callO {o : Nat} (ho : o + 8 ≤ 80) {d d' : MachineData}
     · rw [hqa']; omega
 
 /-- A frame range `[j, j + n)` in the frame's first `j + n` bytes. -/
-theorem loc_fa {j n : Nat} (hjn : j + n ≤ 8192) {q : BitVec 64}
+theorem loc_fa {j n : Nat} (hjn : j + n ≤ 8208) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (loc m0 j) n q) : NativeRustcVm.InRange (fa m0) (j + n) q := by
   have := c.geo.hN; have := c.geo.hA
   rcases Nat.eq_zero_or_pos n with rfl | hn0
@@ -276,22 +276,22 @@ theorem loc_fa {j n : Nat} (hjn : j + n ≤ 8192) {q : BitVec 64}
   rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [c.fa_toNat]; omega), c.fa_toNat]
   omega
 
-/-- **A block changing only RCX and the frame's bytes from `lo ≥ 760`** keeps `K` and `Zone`. -/
+/-- **A block changing only RCX and the frame's bytes from `lo ≥ 776`** keeps `K` and `Zone`. -/
 theorem K_low {o : Nat} {d d' : MachineData} (hK : K level w rounds m0 o d)
     (hr : ∀ r, r ≠ .rcx → reg d' r = reg d r) (hkd : Kept d.dmem d'.dmem) {lo n : Nat}
-    (hlo : 760 ≤ lo) (hn : lo + n ≤ 8128)
+    (hlo : 776 ≤ lo) (hn : lo + n ≤ 8144)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (loc m0 lo) n)) :
     K level w rounds m0 o d' ∧ KeepZ m0 d.dmem d'.dmem := by
   have g := c.geo
   have hf := hK.fr.frame
-  have hnot : ∀ j, j < 8192 → (j < lo ∨ lo + n ≤ j) → ¬NativeRustcVm.InRange (loc m0 lo) n (loc m0 j) :=
+  have hnot : ∀ j, j < 8208 → (j < lo ∨ lo + n ≤ j) → ¬NativeRustcVm.InRange (loc m0 lo) n (loc m0 j) :=
     fun j hj hj' hq ↦ by
       have := g.hN
       rcases Nat.eq_zero_or_pos n with rfl | hn0
       · exact absurd hq (by unfold NativeRustcVm.InRange; omega)
       rw [c.inLc (by omega) (by omega), c.loc_toNat hj] at hq
       omega
-  have hkeep : ∀ j, j < 8192 → (j < lo ∨ lo + n ≤ j) →
+  have hkeep : ∀ j, j < 8208 → (j < lo ∨ lo + n ≤ j) →
       d'.dmem.get? (loc m0 j) = d.dmem.get? (loc m0 j) := fun j hj hj' ↦ hs _ (hnot j hj hj')
   have hfa : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fa m0) (lo + n)) :=
     NativeRustcVm.SameOutside.mono hs fun q hq ↦ c.loc_fa (by omega) hq
@@ -304,11 +304,11 @@ theorem K_low {o : Nat} {d d' : MachineData} (hK : K level w rounds m0 o d)
     rw [hr .rsp (by decide)]
     exact hf.sp
   · have := slots_ge p hp; have := slots_le p hp
-    exact bytes_keep (Z := fun j ↦ j < 8192 ∧ (j < lo ∨ lo + n ≤ j))
+    exact bytes_keep (Z := fun j ↦ j < 8208 ∧ (j < lo ∨ lo + n ≤ j))
       (fun j hj ↦ hkeep j hj.1 hj.2) (fun i hi ↦ by
         simp only [NativeRustcVm.length_wordBytes] at hi; exact ⟨by omega, by omega⟩)
       (hf.slot p hp)
-  · exact (hkeep (8176 + j) (by omega) (by omega)).trans (hf.ret j hj)
+  · exact (hkeep (8192 + j) (by omega) (by omega)).trans (hf.ret j hj)
   · rw [hr r (by rintro rfl; rw [hrcx] at hr'; cases hr')]
     exact hf.regs r hr' hsl
   · rcases hq with hq | hq
@@ -317,9 +317,9 @@ theorem K_low {o : Nat} {d d' : MachineData} (hK : K level w rounds m0 o d)
       obtain ⟨j, hj, rfl⟩ := NativeRustcVm.InRange.exists hq
       rw [off_add]
       exact c.loc_stk (by omega)
-  · exact bytes_keep (Z := fun j ↦ j < 8192 ∧ (j < lo ∨ lo + n ≤ j))
+  · exact bytes_keep (Z := fun j ↦ j < 8208 ∧ (j < lo ∨ lo + n ≤ j))
       (fun j hj ↦ hkeep j hj.1 hj.2) (fun i hi ↦ by
-        simp only [NativeRustcVm.length_wordBytes] at hi; exact ⟨by omega, by omega⟩) hK.w80
+        simp only [NativeRustcVm.length_wordBytes] at hi; exact ⟨by omega, by omega⟩) hK.wmu
   · unfold Zone ZoneV at hj
     exact hkeep j (by omega) (by omega)
 

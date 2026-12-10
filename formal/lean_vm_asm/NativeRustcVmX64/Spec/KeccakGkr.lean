@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Sumcheck
 public import NativeRustcVmX64.Spec.Layout
+public import NativeRustcVmX64.Spec.Scaled
 public import Elf.X64.Spec.Got
 public import NativeRustcVm.KeccakGkr.Rep
 public import NativeRustcVm.Layout.Rep
@@ -39,33 +40,37 @@ the column claims `ClaimsWAt` (`NativeRustcVm.Layout`), the tables' evaluations 
 (`NativeRustcVm.Tables`). Results are the model's (`NativeVm/Model/KeccakGkr.lean`); a `VM`
 step's `none` is the Rust's `None` and on it the contract says nothing more than the frame. The
 read-only data read: `RMFE_PROJECT` (`ProjectAt`), `KECCAK_RHO` (`RhoAt`), `KECCAK_RC` (`RcAt`).
+A `Scaled` (`scaledBytes`) argument is working space: the function writes it and its contract says
+nothing of what it holds after.
 
 - `keccak_pi(i)` (RDI, `i < 25`): `keccakPi i` in RAX.
 - `linear_transpose(w, g, columns, out)` (RDI to RCX): `out` holds `keccakLinearTranspose` of the
   1600 elements at `w`; `g` and `columns` scratch.
 - `instance_weights(out, s)` (RDI; `s` in RSI, RDX; the `Buf<EW, 16>` result at RDI): the `Buf`
   holds `keccakInstanceWeights s`.
-- `slot_weights(logSteps, point, weights, first, count, rows)` (RDI to R9, `rows` the stack
-  argument; rustc specialised the segment loop to its callers' `count ∈ {1, 2}`,
+- `slot_weights(logSteps, point, weights, first, count, rows, scaled)` (RDI to R9, `rows` and
+  `scaled` the stack arguments; rustc specialised the segment loop to its callers' `count ∈ {1, 2}`,
   `first + count ≤ 2`): `Some` (AL = 1) and the 64 rows at `rows` hold
   `keccakSlotWeights logSteps c first count` of the claim `c` whose point and bit weights are at
   `point` and `weights`. The segment kernel exists: `|point| - (logSteps - 4) ≤ 2`.
-- `keccak_open(out, t, logSteps, point, weights, first, count, value, slot, rows)` (RDI to R9 up to
-  `weights`, then the stack arguments `first`, `count`, `value` (two words), `slot`, `rows`):
+- `keccak_open(out, t, logSteps, point, weights, first, count, value, slot, rows, scaled)` (RDI to
+  R9 up to `weights`, then the stack arguments `first`, `count`, `value` (two words), `slot`,
+  `rows`, `scaled`):
   `keccakOpen logSteps c first count value`, the value left the `Option<EW>` at `out`, the slot
   point at `slot`, the weights on the slices in row `0` of `rows`.
 - `first_claim(out, inst, segment, lanePoint, output, committed, weights)` (RDI to R9 up to
   `output`, then the stack arguments `committed` (two words) and `weights`; `|inst| ≤ 30`): `Some`
   of `keccakFirstClaim`, the `Option<KeccakClaimW>` at `out` (tag word `1`, the claim from byte
   `8`), its bit weights at `weights`.
-- `verify_layer(t, logSteps, step, claim, scratch)` (RDI to R8; `step < 12`, the segment kernel
+- `verify_layer(t, logSteps, step, claim, scratch, scaled)` (RDI to R9; `step < 12`, the segment kernel
   exists): `verifyKeccakLayer logSteps step c`, AL its `Option<()>`, the claim at `claim`, its bit
   weights at `scratch.weights`; the first claim's bit weights and the slot weights kept.
-- `verify_keccak(t, logSteps, inst, output, scratch, claims, out)` (RDI to R9 up to `scratch`, then
-  the stack arguments `claims`, `out`; `|inst| = logSteps ≤ 30`, room for one more column claim):
+- `verify_keccak(t, logSteps, inst, output, scratch, scaled, claims, out)` (RDI to R9 up to
+  `scratch`, then the stack arguments `scaled`, `claims`, `out`; `|inst| = logSteps ≤ 30`, room for one more column claim):
   `verifyKeccak logSteps inst output`, AL its `Option<()>`, its column claims appended to `claims`,
   the point and slices at `out`.
-- `keccak_phase(t, logSteps, evals, scratch, claims, out)` (RDI to R9; rustc passed
+- `keccak_phase(t, logSteps, evals, scratch, scaled, claims, out)` (RDI to R9 up to `claims`,
+  then the stack argument `out`; rustc passed
   `layout.table_log_heights[OP_KECCAK]` by value and fixed the evaluations' slice to its 6
   entries; `KECCAK`'s point has `logSteps` coordinates, as `tablePhase` gives it): `keccakPhase
   layout evals`, AL its `Option<()>`.
@@ -76,8 +81,9 @@ namespace NativeRustcVmX64
 open NativeRustcX64 NativeVm.Model LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm.Transcript
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt KeccakOutAt rowsFlat claimBytes scratchBytes
-  weightsBytes weightsOff rowsOff rowsBytes outBytes)
+  weightsBytes weightsOff rowsOff outBytes)
 open NativeRustcVm (Region Disjoint InAny)
+open NativeRustcVm.Field (scaledBytes)
 
 @[expose] public section
 
@@ -90,14 +96,15 @@ def linearTransposeStack : Nat := 56 + 8 + keccakPiStack
 /-- The stack `instance_weights` uses: 6 pushes, its 984-byte frame, `powers`' return address
 and stack (above `memcpy`'s). -/
 def instanceWeightsStack : Nat := 48 + 984 + 8 + powersStack
-/-- The stack `slot_weights` uses: 6 pushes, its 104-byte frame, the return address and the larger
-stack of `eq_kernel`'s and `EW::mul`'s. -/
-def slotWeightsStack : Nat := 48 + 104 + 8 + max eqKernelStack ewMulStack
-/-- The stack `keccak_open` uses: 6 pushes, its 2152-byte frame (`sumcheck`'s and
-`slot_weights`' stack argument within), the return address and the largest stack of its
-callees' (`memcpy` uses none). -/
+/-- The stack `slot_weights` uses: 6 pushes, its 88-byte frame, the return address and the
+largest stack of `eq_kernel`'s, `Scaled::fill`'s and `Scaled::mul`'s. -/
+def slotWeightsStack : Nat := 48 + 88 + 8 + max eqKernelStack (max scaledFillStack scaledMulStack)
+/-- The stack `keccak_open` uses: 6 pushes, its 2136-byte frame, then the 16 bytes of stack
+arguments (and padding) it pushes for `sumcheck` and for `slot_weights`, or none for the other
+callees, the return address and the callee's stack (`memcpy` uses none). -/
 def keccakOpenStack : Nat :=
-  48 + 2152 + 8 + max sumcheckPlainStack (max slotWeightsStack ewMulStack)
+  48 + 2136 + 8 + max (16 + max sumcheckPlainStack slotWeightsStack)
+    (max scaledFillStack scaledMulStack)
 /-- The stack `first_claim` uses: 6 pushes, its 1320-byte frame, the return address and the
 largest stack of its callees' (`memcpy` uses none). -/
 def firstClaimStack : Nat :=
@@ -106,22 +113,23 @@ def firstClaimStack : Nat :=
 arguments (and padding) it pushes for the two `sumcheck`s, or none for the other callees, a
 return address and the callee's stack (`memcpy` uses none). -/
 def verifyLayerStack : Nat :=
-  48 + 1944 + 8 + max (16 + max sumcheckPlainStack sumcheckLayerStack)
+  48 + 1944 + 8 + max (max (16 + max sumcheckPlainStack sumcheckLayerStack)
     (max (max (max readScalarsStack grindStack) (max squeezeStack instanceWeightsStack))
       (max (max (max polyEvalStack eqKernelStack) (max dotStack linearTransposeStack))
-        (max (max sumEStack bitLengthStack) (max ewMulStack bufEWExtendStack))))
-/-- The stack `verify_keccak` uses: 6 pushes, its 3240-byte frame, then the stack arguments (and
-padding) it pushes for a call (32 bytes for `first_claim`, 48 for `keccak_open`, 16 for
+        (max (max sumEStack bitLengthStack) (max ewMulStack bufEWExtendStack)))))
+      (max eqKernelScaledStack (max scaledFillStack scaledMulStack))
+/-- The stack `verify_keccak` uses: 6 pushes, its 3256-byte frame, then the stack arguments (and
+padding) it pushes for a call (32 bytes for `first_claim`, 64 for `keccak_open`, 16 for
 `sumcheck`, none for the others), a return address and the callee's stack (`memcpy` uses none). -/
 def verifyKeccakStack : Nat :=
-  48 + 3240 + 8 + max (max (32 + firstClaimStack) (48 + keccakOpenStack))
+  48 + 3256 + 8 + max (max (32 + firstClaimStack) (64 + keccakOpenStack))
     (max (max (16 + sumcheckPlainStack) verifyLayerStack)
       (max (max (max grindStack sampleChallengesStack) (max readScalarStack readScalarsStack))
         (max (max (max mleStack dotStack) pushClaimStack)
           (max (max bitLengthStack bufEWExtendStack) ewMulStack))))
-/-- The stack `keccak_phase` uses: 6 pushes, its 408-byte frame, the 16 bytes of stack arguments
-it pushes for `verify_keccak`, its return address and stack (above `memcpy`'s). -/
-def keccakPhaseStack : Nat := 48 + 408 + 16 + 8 + verifyKeccakStack
+/-- The stack `keccak_phase` uses: 6 pushes, its 408-byte frame, the 32 bytes of stack arguments
+(and padding) it pushes for `verify_keccak`, its return address and stack (above `memcpy`'s). -/
+def keccakPhaseStack : Nat := 48 + 408 + 32 + 8 + verifyKeccakStack
 
 section
 variable [Labels]
@@ -220,20 +228,23 @@ def InstanceWeightsPost (m m' : MachineData) : Prop :=
 
 /-! ## `slot_weights` -/
 
-/-- `slot_weights`'s rows: the stack argument. -/
+/-- `slot_weights`'s rows: stack argument `0`. -/
 def slotRows (m : MachineData) : BitVec 64 := stackArg m 0
+/-- `slot_weights`'s `Scaled`: stack argument `1`. -/
+def slotScaled (m : MachineData) : BitVec 64 := stackArg m 1
 
 /-- `slot_weights`'s precondition: the claim `c`'s point at RSI (RDX elements) and bit weights at
 RCX; `first` (R8) and `count` (R9) with `1 ≤ count`, `first + count ≤ 2`; the rows at the stack
-argument written. -/
+argument `0` and the `Scaled` at stack argument `1` written. -/
 def SlotWeightsPre (c : KeccakClaimW) (m : MachineData) : Prop :=
   let pt := reg m .rsi; let w := reg m .rcx; let rows := slotRows m
-  StackOk m slotWeightsStack ∧ ArgsOk m 1 ∧ c.point.size = (reg m .rdx).toNat ∧
+  StackOk m slotWeightsStack ∧ ArgsOk m 2 ∧ c.point.size = (reg m .rdx).toNat ∧
     NativeRustcVm.EWsAt m.dmem pt c.point.toList ∧ WeightsAt m.dmem w c ∧
     SegmentsFit (reg m .rdi).toNat c ∧ 1 ≤ (reg m .r9).toNat ∧
     (reg m .r8).toNat + (reg m .r9).toNat ≤ keccakSegments ∧
-    Areas m slotWeightsStack [⟨rows, rowsBytes⟩]
-      [ewsRegion pt c.point.size, ⟨w, weightsBytes⟩, argsRegion m 1]
+    Areas m slotWeightsStack [⟨rows, NativeRustcVm.KeccakGkr.rowsBytes⟩,
+      ⟨slotScaled m, scaledBytes⟩]
+      [ewsRegion pt c.point.size, ⟨w, weightsBytes⟩, argsRegion m 2]
 
 /-- `slot_weights`'s postcondition. -/
 def SlotWeightsPost (c : KeccakClaimW) (m m' : MachineData) : Prop :=
@@ -241,7 +252,9 @@ def SlotWeightsPost (c : KeccakClaimW) (m m' : MachineData) : Prop :=
   OkAl m' true ∧
     NativeRustcVm.EWsAt m'.dmem rows
       (rowsFlat (keccakSlotWeights (reg m .rdi).toNat c (reg m .r8).toNat (reg m .r9).toNat)) ∧
-    Writes m m' slotWeightsStack [⟨rows, rowsBytes⟩] ∧ Saved m m'
+    Writes m m' slotWeightsStack
+      [⟨rows, NativeRustcVm.KeccakGkr.rowsBytes⟩, ⟨slotScaled m, scaledBytes⟩] ∧
+      Saved m m'
 
 /-! ## `keccak_open` -/
 
@@ -255,26 +268,31 @@ def openValue (m : MachineData) : EW := ewArg (stackArg m 2) (stackArg m 3)
 def openSlot (m : MachineData) : BitVec 64 := stackArg m 4
 /-- The rows' address: stack argument `5`. -/
 def openRows (m : MachineData) : BitVec 64 := stackArg m 5
+/-- The `Scaled`'s address: stack argument `6`. -/
+def openScaled (m : MachineData) : BitVec 64 := stackArg m 6
 
 /-- `keccak_open`'s precondition: the `TState` at RSI, the claim `c`'s point (RCX, R8) and bit
 weights (R9), `first` and `count` as `slot_weights` takes them; the output (RDI), the slot point
-(6 elements) and the rows written. -/
-def KeccakOpenPre (a : DecArea) (s : TState) (c : KeccakClaimW) (m : MachineData) : Prop :=
+(6 elements), the rows and the `Scaled` written. -/
+def KeccakOpenPre (a : Region) (s : TState) (c : KeccakClaimW) (m : MachineData) : Prop :=
   let out := reg m .rdi; let t := reg m .rsi; let pt := reg m .rcx; let w := reg m .r9
-  StackOk m keccakOpenStack ∧ ArgsOk m 6 ∧ RcAt m keccakOpenStack ∧ TStateAt m.dmem t a s ∧
+  StackOk m keccakOpenStack ∧ ArgsOk m 7 ∧ RcAt m keccakOpenStack ∧ TStateAt m.dmem t a s ∧
     c.point.size = (reg m .r8).toNat ∧ NativeRustcVm.EWsAt m.dmem pt c.point.toList ∧
     WeightsAt m.dmem w c ∧ SegmentsFit (reg m .rdx).toNat c ∧ 1 ≤ (openCount m).toNat ∧
     (openFirst m).toNat + (openCount m).toNat ≤ keccakSegments ∧
     Areas m keccakOpenStack
-      [⟨out, 24⟩, ⟨t, tstateBytes⟩, ewsRegion (openSlot m) qkeccakSlotBits, ⟨openRows m, rowsBytes⟩]
-      [a.region, ewsRegion pt c.point.size, ⟨w, weightsBytes⟩, rcRegion, argsRegion m 6] ∧
+      [⟨out, 24⟩, ⟨t, tstateBytes⟩, ewsRegion (openSlot m) qkeccakSlotBits,
+        ⟨openRows m, NativeRustcVm.KeccakGkr.rowsBytes⟩,
+        ⟨openScaled m, scaledBytes⟩]
+      [a, ewsRegion pt c.point.size, ⟨w, weightsBytes⟩, rcRegion, argsRegion m 7] ∧
     GotAt m keccakOpenStack
-      [(out, 24), (t, tstateBytes), (openSlot m, 16 * qkeccakSlotBits), (openRows m, rowsBytes),
-        (a.region.addr, a.region.size), (pt, 16 * c.point.size), (w, weightsBytes),
-        (rcAddr, 192), (rspOf m + 8#64, 48)] ["memcpy"]
+      [(out, 24), (t, tstateBytes), (openSlot m, 16 * qkeccakSlotBits),
+        (openRows m, NativeRustcVm.KeccakGkr.rowsBytes),
+        (openScaled m, scaledBytes), (a.addr, a.size), (pt, 16 * c.point.size), (w, weightsBytes),
+        (rcAddr, 192), (rspOf m + 8#64, 56)] ["memcpy"]
 
 /-- `keccak_open`'s postcondition. -/
-def KeccakOpenPost (a : DecArea) (s : TState) (c : KeccakClaimW) (m m' : MachineData) : Prop :=
+def KeccakOpenPost (a : Region) (s : TState) (c : KeccakClaimW) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let t := reg m .rsi
   let r := (keccakOpen (reg m .rdx).toNat c (openFirst m).toNat (openCount m).toNat
     (openValue m)).run s
@@ -283,7 +301,9 @@ def KeccakOpenPost (a : DecArea) (s : TState) (c : KeccakClaimW) (m m' : Machine
       NativeRustcVm.EWsAt m'.dmem (openSlot m) sl.toList ∧
         NativeRustcVm.EWsAt m'.dmem (openRows m) ws.toList ∧ TStateAt m'.dmem t a s') ∧
     Writes m m' keccakOpenStack
-      [⟨out, 24⟩, ⟨t, tstateBytes⟩, ewsRegion (openSlot m) qkeccakSlotBits, ⟨openRows m, rowsBytes⟩] ∧
+      [⟨out, 24⟩, ⟨t, tstateBytes⟩, ewsRegion (openSlot m) qkeccakSlotBits,
+        ⟨openRows m, NativeRustcVm.KeccakGkr.rowsBytes⟩,
+        ⟨openScaled m, scaledBytes⟩] ∧
     Saved m m'
 
 /-! ## `first_claim` -/
@@ -326,78 +346,92 @@ weights, `g`, the columns, the local equality kernel. -/
 def layerRegion (scratch : BitVec 64) : Region := ⟨off scratch weightsOff, rowsOff - weightsOff⟩
 
 /-- `verify_layer`'s precondition: the `TState` at RDI, `logSteps` (RSI), `step < 12` (RDX), the
-claim `c` at RCX, its bit weights at the scratch's (R8) `weights`. -/
-def VerifyLayerPre (a : DecArea) (s : TState) (c : KeccakClaimW) (m : MachineData) : Prop :=
-  let t := reg m .rdi; let cp := reg m .rcx; let sc := reg m .r8
+claim `c` at RCX, its bit weights at the scratch's (R8) `weights`; the `Scaled` (R9) written. -/
+def VerifyLayerPre (a : Region) (s : TState) (c : KeccakClaimW) (m : MachineData) : Prop :=
+  let t := reg m .rdi; let cp := reg m .rcx; let sc := reg m .r8; let sd := reg m .r9
   StackOk m verifyLayerStack ∧ RcAt m verifyLayerStack ∧ ProjectAt m ∧ RhoAt m ∧
     TStateAt m.dmem t a s ∧ ClaimAt m.dmem cp c ∧ WeightsAt m.dmem (off sc weightsOff) c ∧
     (reg m .rdx).toNat < keccakDepth ∧ SegmentsFit (reg m .rsi).toNat c ∧
-    Areas m verifyLayerStack [⟨t, tstateBytes⟩, ⟨cp, claimBytes⟩, ⟨sc, scratchBytes⟩]
-      [a.region, rcRegion, projectRegion, rhoRegion] ∧
+    Areas m verifyLayerStack
+      [⟨t, tstateBytes⟩, ⟨cp, claimBytes⟩, ⟨sc, scratchBytes⟩, ⟨sd, scaledBytes⟩]
+      [a, rcRegion, projectRegion, rhoRegion] ∧
     GotAt m verifyLayerStack
-      [(t, tstateBytes), (cp, claimBytes), (sc, scratchBytes), (a.region.addr, a.region.size),
+      [(t, tstateBytes), (cp, claimBytes), (sc, scratchBytes), (sd, scaledBytes), (a.addr, a.size),
         (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100)] ["memcpy"]
 
 /-- `verify_layer`'s postcondition. -/
-def VerifyLayerPost (a : DecArea) (s : TState) (c : KeccakClaimW) (m m' : MachineData) : Prop :=
-  let t := reg m .rdi; let cp := reg m .rcx; let sc := reg m .r8
+def VerifyLayerPost (a : Region) (s : TState) (c : KeccakClaimW) (m m' : MachineData) : Prop :=
+  let t := reg m .rdi; let cp := reg m .rcx; let sc := reg m .r8; let sd := reg m .r9
   let r := (verifyKeccakLayer (reg m .rsi).toNat (reg m .rdx).toNat c).run s
   OkAl m' r.isSome ∧
     (∀ c' s', r = some (c', s') → TStateAt m'.dmem t a s' ∧ ClaimAt m'.dmem cp c' ∧
       WeightsAt m'.dmem (off sc weightsOff) c') ∧
-    Writes m m' verifyLayerStack [⟨t, tstateBytes⟩, ⟨cp, claimBytes⟩, layerRegion sc] ∧ Saved m m'
+    Writes m m' verifyLayerStack
+      [⟨t, tstateBytes⟩, ⟨cp, claimBytes⟩, layerRegion sc, ⟨sd, scaledBytes⟩] ∧ Saved m m'
 
 /-! ## `verify_keccak` -/
 
-/-- `verify_keccak`'s column claims: stack argument `0`. -/
-def keccakClaims (m : MachineData) : BitVec 64 := stackArg m 0
-/-- `verify_keccak`'s `KeccakOutW`: stack argument `1`. -/
-def keccakOutArg (m : MachineData) : BitVec 64 := stackArg m 1
+/-- `verify_keccak`'s `Scaled`: stack argument `0`. -/
+def keccakScaled (m : MachineData) : BitVec 64 := stackArg m 0
+/-- `verify_keccak`'s column claims: stack argument `1`. -/
+def keccakClaims (m : MachineData) : BitVec 64 := stackArg m 1
+/-- `verify_keccak`'s `KeccakOutW`: stack argument `2`. -/
+def keccakOutArg (m : MachineData) : BitVec 64 := stackArg m 2
 
 /-- `verify_keccak`'s precondition: the `TState` at RDI, `logSteps` (RSI) at most 30, `inst` at RDX
-(RCX = `logSteps` elements), the 25 output lanes at R8; the scratch (R9), the column claims `cs`
-(stack argument `0`, one short of full at most) and `KeccakOutW` (stack argument `1`) written. -/
-def VerifyKeccakPre (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+(RCX = `logSteps` elements), the 25 output lanes at R8; the scratch (R9), the `Scaled` (stack
+argument `0`), the column claims `cs` (stack argument `1`, one short of full at most) and
+`KeccakOutW` (stack argument `2`) written. -/
+def VerifyKeccakPre (a : Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m : MachineData) : Prop :=
   let t := reg m .rdi; let ip := reg m .rdx; let op := reg m .r8
-  let sc := reg m .r9; let cl := keccakClaims m; let out := keccakOutArg m
-  StackOk m verifyKeccakStack ∧ ArgsOk m 2 ∧ RcAt m verifyKeccakStack ∧ ProjectAt m ∧ RhoAt m ∧
+  let sc := reg m .r9; let sd := keccakScaled m; let cl := keccakClaims m
+  let out := keccakOutArg m
+  StackOk m verifyKeccakStack ∧ ArgsOk m 3 ∧ RcAt m verifyKeccakStack ∧ ProjectAt m ∧ RhoAt m ∧
     TStateAt m.dmem t a s ∧ NativeRustcVm.Layout.ClaimsWAt m.dmem cl cs ∧
     cs.size < NativeRustcVm.Layout.claimCap ∧
     inst.size = (reg m .rcx).toNat ∧ inst.size = (reg m .rsi).toNat ∧ inst.size ≤ 30 ∧
     NativeRustcVm.EWsAt m.dmem ip inst.toList ∧
     output.size = 25 ∧ NativeRustcVm.EWsAt m.dmem op output.toList ∧
     Areas m verifyKeccakStack
-      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩]
-      [a.region, ewsRegion ip inst.size, ewsRegion op 25, rcRegion, projectRegion, rhoRegion,
-        argsRegion m 2] ∧
+      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨sd, scaledBytes⟩,
+        ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩]
+      [a, ewsRegion ip inst.size, ewsRegion op 25, rcRegion, projectRegion, rhoRegion,
+        argsRegion m 3] ∧
     GotAt m verifyKeccakStack
-      [(t, tstateBytes), (sc, scratchBytes), (cl, NativeRustcVm.Layout.claimsBytes), (out, outBytes),
-        (a.region.addr, a.region.size), (ip, 16 * inst.size), (op, 400),
-        (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100), (rspOf m + 8#64, 16)] ["memcpy"]
+      [(t, tstateBytes), (sc, scratchBytes), (sd, scaledBytes),
+        (cl, NativeRustcVm.Layout.claimsBytes), (out, outBytes),
+        (a.addr, a.size), (ip, 16 * inst.size), (op, 400),
+        (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100), (rspOf m + 8#64, 24)] ["memcpy"]
 
 /-- `verify_keccak`'s postcondition. -/
-def VerifyKeccakPost (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+def VerifyKeccakPost (a : Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m m' : MachineData) : Prop :=
-  let t := reg m .rdi; let sc := reg m .r9; let cl := keccakClaims m; let out := keccakOutArg m
+  let t := reg m .rdi; let sc := reg m .r9; let sd := keccakScaled m; let cl := keccakClaims m
+  let out := keccakOutArg m
   let r := (verifyKeccak (reg m .rsi).toNat inst output).run s
   OkAl m' r.isSome ∧
     (∀ outs pt sl s', r = some ((outs, pt, sl), s') → TStateAt m'.dmem t a s' ∧
       NativeRustcVm.Layout.ClaimsWAt m'.dmem cl (cs ++ outs) ∧ KeccakOutAt m'.dmem out pt sl) ∧
     Writes m m' verifyKeccakStack
-      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩] ∧
+      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨sd, scaledBytes⟩,
+        ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩] ∧
     Saved m m'
 
 /-! ## `keccak_phase` -/
 
+/-- `keccak_phase`'s `KeccakOutW`: the stack argument. -/
+def phaseOut (m : MachineData) : BitVec 64 := stackArg m 0
+
 /-- `keccak_phase`'s precondition: the `TState` at RDI, `logSteps` (RSI) `layout`'s log-height of
 `KECCAK`, the tables' evaluations `evals` at RDX, `KECCAK`'s point of `logSteps` coordinates; the
-scratch (RCX), the column claims `cs` (R8) and `KeccakOutW` (R9) written. -/
-def KeccakPhasePre (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (layout : LayoutW)
+scratch (RCX), the `Scaled` (R8), the column claims `cs` (R9) and `KeccakOutW` (the stack
+argument) written. -/
+def KeccakPhasePre (a : Region) (s : TState) (cs : Array ColumnClaimW) (layout : LayoutW)
     (evals : Array (Array EW × Array EW)) (m : MachineData) : Prop :=
-  let t := reg m .rdi; let ev := reg m .rdx; let sc := reg m .rcx
-  let cl := reg m .r8; let out := reg m .r9
-  StackOk m keccakPhaseStack ∧ RcAt m keccakPhaseStack ∧ ProjectAt m ∧ RhoAt m ∧
+  let t := reg m .rdi; let ev := reg m .rdx; let sc := reg m .rcx; let sd := reg m .r8
+  let cl := reg m .r9; let out := phaseOut m
+  StackOk m keccakPhaseStack ∧ ArgsOk m 1 ∧ RcAt m keccakPhaseStack ∧ ProjectAt m ∧ RhoAt m ∧
     TStateAt m.dmem t a s ∧ NativeRustcVm.Layout.ClaimsWAt m.dmem cl cs ∧
     cs.size < NativeRustcVm.Layout.claimCap ∧
     NativeRustcVm.Tables.TableEvalsAt m.dmem ev evals ∧
@@ -405,23 +439,28 @@ def KeccakPhasePre (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (layout 
     (evals.getD opKeccak (#[], #[])).1.size = (reg m .rsi).toNat ∧
     keccakOut ≤ (evals.getD opKeccak (#[], #[])).2.size ∧
     Areas m keccakPhaseStack
-      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩]
-      [a.region, ⟨ev, NativeRustcVm.Tables.tableEvalsBytes⟩, rcRegion, projectRegion, rhoRegion] ∧
+      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨sd, scaledBytes⟩,
+        ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩]
+      [a, ⟨ev, NativeRustcVm.Tables.tableEvalsBytes⟩, rcRegion, projectRegion, rhoRegion,
+        argsRegion m 1] ∧
     GotAt m keccakPhaseStack
-      [(t, tstateBytes), (sc, scratchBytes), (cl, NativeRustcVm.Layout.claimsBytes), (out, outBytes),
-        (a.region.addr, a.region.size), (ev, NativeRustcVm.Tables.tableEvalsBytes),
-        (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100)] ["memcpy"]
+      [(t, tstateBytes), (sc, scratchBytes), (sd, scaledBytes),
+        (cl, NativeRustcVm.Layout.claimsBytes), (out, outBytes),
+        (a.addr, a.size), (ev, NativeRustcVm.Tables.tableEvalsBytes),
+        (rcAddr, 192), (projectAddr, 128), (rhoAddr, 100), (rspOf m + 8#64, 8)] ["memcpy"]
 
 /-- `keccak_phase`'s postcondition. -/
-def KeccakPhasePost (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (layout : LayoutW)
+def KeccakPhasePost (a : Region) (s : TState) (cs : Array ColumnClaimW) (layout : LayoutW)
     (evals : Array (Array EW × Array EW)) (m m' : MachineData) : Prop :=
-  let t := reg m .rdi; let sc := reg m .rcx; let cl := reg m .r8; let out := reg m .r9
+  let t := reg m .rdi; let sc := reg m .rcx; let sd := reg m .r8; let cl := reg m .r9
+  let out := phaseOut m
   let r := (keccakPhase layout evals).run s
   OkAl m' r.isSome ∧
     (∀ outs pt sl s', r = some ((outs, pt, sl), s') → TStateAt m'.dmem t a s' ∧
       NativeRustcVm.Layout.ClaimsWAt m'.dmem cl (cs ++ outs) ∧ KeccakOutAt m'.dmem out pt sl) ∧
     Writes m m' keccakPhaseStack
-      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩] ∧
+      [⟨t, tstateBytes⟩, ⟨sc, scratchBytes⟩, ⟨sd, scaledBytes⟩,
+        ⟨cl, NativeRustcVm.Layout.claimsBytes⟩, ⟨out, outBytes⟩] ∧
     Saved m m'
 
 end

@@ -174,7 +174,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have hnwF := frame_noWrap hst hN
   have hblk : (reg m0 .rcx).toNat + 16 * bl.length ≤ 2 ^ 64 := hBok.1.2
   have hlay : (reg m0 .r9).toNat + layoutBytes ≤ 2 ^ 64 := hLok.1.2
-  have hlay72 : 72 ≤ layoutBytes := by decide
+  have hlay80 : 80 ≤ layoutBytes := by decide
   -- The regions.
   have blkR : ∀ (j : Nat), j + 2 ≤ bl.length → ∀ d : MachineData, Kept m0.dmem d.dmem →
       NativeRustcVm.Mapped d.dmem (reg m0 .rcx + BitVec.ofNat 64 (16 * j)) 32 ∧
@@ -183,7 +183,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
       rw [NativeRustcVm.addr_add_add]; exact hk _ (hBok.1.1 _ (by omega)),
      by unfold NativeRustcVm.NoWrap; rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega⟩
   have layR : ∀ d : MachineData, Kept m0.dmem d.dmem →
-      NativeRustcVm.Mapped d.dmem (reg m0 .r9) 72 ∧ NativeRustcVm.NoWrap (reg m0 .r9) 72 :=
+      NativeRustcVm.Mapped d.dmem (reg m0 .r9) 80 ∧ NativeRustcVm.NoWrap (reg m0 .r9) 80 :=
     fun d hk ↦ ⟨fun t ht ↦ hk _ (hLok.1.1 _ (by omega)), by unfold NativeRustcVm.NoWrap; omega⟩
   have hoff : ∀ o, o ≤ 1808 → (off (fb m0) o).toNat = (fb m0).toNat + o := fun o ho ↦
     toNat_off (by omega)
@@ -193,7 +193,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
       rw [off_add]; exact hk _ (frame_mapped hst hN (o + t) (by omega)),
      by unfold NativeRustcVm.NoWrap; rw [hoff o (by omega)]; omega⟩
   have frLay : ∀ (o : Nat), o + 16 ≤ 1760 →
-      NativeRustcVm.Apart (off (fb m0) o) 16 (reg m0 .r9) 72 := fun o ho ↦ by
+      NativeRustcVm.Apart (off (fb m0) o) 16 (reg m0 .r9) 80 := fun o ho ↦ by
     have h' : NativeRustcVm.Apart (reg m0 .r9) layoutBytes (stackBelow m0 busLayoutStack)
       (busLayoutStack + 8) := hLok.2
     have hs := stackBelow_toNat (m := m0) (n := busLayoutStack) hrsp
@@ -247,7 +247,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   rw [decide_eq_false (by have := hwk i (by omega); omega)] at hpc1
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc1
   -- `b10`, first part: block `i`'s height written.
-  have hwf2 : (Env.ofMachine st1.data [(off (fb m0) (896 + 8 * i0), 16), (reg m0 .r9, 72)]
+  have hwf2 : (Env.ofMachine st1.data [(off (fb m0) (896 + 8 * i0), 16), (reg m0 .r9, 80)]
       (fun _ ↦ reg st1.data .rdi) 0).WF :=
     Env.wf_of ⟨frR _ (by omega) st1.data bd1.fr.kept, layR st1.data bd1.fr.kept, trivial⟩
       (List.pairwise_pair.mpr (frLay _ (by omega)))
@@ -270,7 +270,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have h12_1 : reg st1.data .r12 = reg m0 .r9 := (hk1.reg' hm1 (by simp)).trans hI.rg.r12
   refine exec_at (infix_of ((infix_take b10 2).trans b10_in_code (by simp [b10])) (by simp [b10])
     hp) run_b10a hwf2 nofun (hpc1.trans (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.BusLayout.b9_next)))
-    (match_ofMachine (sregions := [16, 72]) ⟨rfl, rfl, trivial⟩
+    (match_ofMachine (sregions := [16, 80]) ⟨rfl, rfl, trivial⟩
       ⟨h12_1.trans (eval_ptr rfl).symm, rfl, trivial⟩ trivial ⟨hb1, trivial⟩
       ⟨hkey _ _ _ hrax1 hrcx1 rfl, trivial⟩)
     fun st2 hm2 hpc2 ↦ ?_
@@ -280,13 +280,13 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   rw [off_zero, Nat.sub_zero] at hs2
   have bd2 := Body.of_sub hst hN bd1 (a := 896 + 8 * i0) (n := 16) (by omega) (hsl1 _ _ (by omega))
     slots_le hs2 ((hk2.reg' hm2 (by simp))) (hm2.kept hwf2) (hrv _ _)
-  have hh1 : (hX 1).eval (Env.ofMachine st1.data [(off (fb m0) (896 + 8 * i0), 16), (reg m0 .r9, 72)]
+  have hh1 : (hX 1).eval (Env.ofMachine st1.data [(off (fb m0) (896 + 8 * i0), 16), (reg m0 .r9, 80)]
       (fun _ ↦ reg st1.data .rdi) 0) = ((S L bl m0).getD i0 0).toUInt64.toBitVec := by
-    show (Env.ofMachine st1.data _ _ 0).load 1 (24 + (BinOp.mul.apply .W64 (reg st1.data .rdi)
+    show (Env.ofMachine st1.data _ _ 0).load 1 (32 + (BinOp.mul.apply .W64 (reg st1.data .rdi)
       (BitVec.ofNat 64 8)).toNat) 8 = _
     rw [ho1, hvarN (hwk i (by omega)), NativeRustcVmX64.Arrays.load8_eq]
     show (NativeRustcVm.wordOf st1.data.dmem (reg m0 .r9 +
-      BitVec.ofNat 64 (24 + 8 * bl[i].owner))).toBitVec = _
+      BitVec.ofNat 64 (32 + 8 * bl[i].owner))).toBitVec = _
     rw [height_word hpre' bd1.same (hwk i (by omega)), hi0, S_getD_bl (by omega)]
   have hW2 : NativeRustcVm.WordAt st2.data.dmem (off (fb m0) (896 + 8 * i0))
       ((S L bl m0).getD i0 0).toUInt64 := by
@@ -328,7 +328,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   rw [decide_eq_true (by have := hwk (i + 1) (by omega); omega)] at hpc3
   simp only [↓reduceIte] at hpc3
   -- `b7`: its height.
-  have hwf4 : (Env.ofMachine st3.data [(reg m0 .r9, 72)] (fun _ ↦ reg st3.data .rdi) 0).WF :=
+  have hwf4 : (Env.ofMachine st3.data [(reg m0 .r9, 80)] (fun _ ↦ reg st3.data .rdi) 0).WF :=
     Env.wf_of ⟨layR st3.data bd3.fr.kept, trivial⟩ (List.pairwise_singleton _ _)
   have h12_3 : reg st3.data .r12 = reg m0 .r9 :=
     (hk3.reg' hm3 (by simp)).trans ((hm2.regs .r12 _ h12_2).trans (eval_ptr rfl))
@@ -336,7 +336,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     rw [ho3, htoN (hwk (i + 1) (by omega))]; exact hwk (i + 1) (by omega)
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 hwf4 nofun
     (hpc3.trans (hp.label NativeRustcVmX64.Vm.BusLayout.label_5_at))
-    (match_ofMachine (sregions := [72]) ⟨rfl, trivial⟩ ⟨h12_3.trans (eval_ptr rfl).symm, rfl, trivial⟩
+    (match_ofMachine (sregions := [80]) ⟨rfl, trivial⟩ ⟨h12_3.trans (eval_ptr rfl).symm, rfl, trivial⟩
       trivial ⟨hb3, trivial⟩ trivial)
     fun st4 hm4 hpc4 ↦ ?_
   obtain ⟨hmem4, hdi4, h12_4, hk4⟩ := after_eq run_b7 ▸ ok_b7
@@ -344,11 +344,11 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have bd4 := Body.of_eq hst hN bd3 hd4 (hk4.reg' hm4 (by simp))
   have hh4 : reg st4.data .rdi = ((S L bl m0).getD (i0 + 1) 0).toUInt64.toBitVec := by
     rw [show reg st4.data .rdi = _ from hm4.regs .rdi _ hdi4]
-    show (Env.ofMachine st3.data _ _ 0).load 0 (24 + (BinOp.mul.apply .W64 (reg st3.data .rdi)
+    show (Env.ofMachine st3.data _ _ 0).load 0 (32 + (BinOp.mul.apply .W64 (reg st3.data .rdi)
       (BitVec.ofNat 64 8)).toNat) 8 = _
     rw [ho3, hvarN (hwk (i + 1) (by omega)), NativeRustcVmX64.Arrays.load8_eq]
     show (NativeRustcVm.wordOf st3.data.dmem (reg m0 .r9 +
-      BitVec.ofNat 64 (24 + 8 * bl[i + 1].owner))).toBitVec = _
+      BitVec.ofNat 64 (32 + 8 * bl[i + 1].owner))).toBitVec = _
     rw [height_word hpre' bd3.same (hwk (i + 1) (by omega)), hi0,
       show nf m0 + i + 1 = nf m0 + (i + 1) by omega, S_getD_bl (by omega)]
   -- `b8`: its height written; the next pair or out.

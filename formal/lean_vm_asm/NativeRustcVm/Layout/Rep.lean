@@ -15,14 +15,13 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 | `TermW` | `40` | `degree` `0`, `cols[2]` `8`, `coeff` `24` | `TermW` (`TermWAt`): the monomial's columns, at most two |
 | `FormBuf` | `5928` | `len` `0`, `terms[148]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
 | `PlacementAt` | `24` | `present` `0`, `variable_count` `8`, `index` `16` | `Option Placement` (`PlacementWAt`) |
-| `LayoutW` | `3912` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `table_log_heights[6]` `24`, `rows[6]` `72`, `placements[158]` `120` | `LayoutW` (`LayoutWAt`) |
+| `LayoutW` | `3920` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[158]` `128` | `LayoutW` (`LayoutWAt`) |
 | `ColumnClaimW` | `608` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `592` | `ColumnClaimW` (`ColumnClaimAt`) |
 | `ClaimsW = Buf<ColumnClaimW, 160>` | `97288` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
 | `EqClaimW` | `504` | `z: Buf<EW, 30>` `0`, `value` `488` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
 
 The Rust's `LayoutW` keeps the tables' row counts in place of the model's bus blocks, which are
-`busBlocks` of the heights and those rows (`LayoutWAt.rows`); it does not hold the bytecode, which
-`LayoutWAt` says nothing of (the caller's input area holds it). A term's unused `cols` words, a
+`busBlocks` of the heights and those rows (`LayoutWAt.rows`). A term's unused `cols` words, a
 `none` placement's coordinates and the entries past a buffer's count are unconstrained.
 -/
 
@@ -46,7 +45,7 @@ def placementBytes : Nat := 24
 /-- `COLUMN_COUNT`. -/
 def columnCountW : Nat := 158
 /-- `LayoutW`'s bytes. -/
-def layoutBytes : Nat := 120 + placementBytes * columnCountW
+def layoutBytes : Nat := 128 + placementBytes * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
 def pointCap : Nat := 36
 /-- `CLAIM_CAP`: the most column claims. -/
@@ -61,7 +60,7 @@ def stackCap : Nat := 30
 def eqClaimBytes : Nat := 504
 
 theorem formBufBytes_eq : formBufBytes = 5928 := rfl
-theorem layoutBytes_eq : layoutBytes = 3912 := rfl
+theorem layoutBytes_eq : layoutBytes = 3920 := rfl
 theorem claimsBytes_eq : claimsBytes = 97288 := rfl
 
 /-- The model's `columnCount` is `COLUMN_COUNT`. -/
@@ -98,10 +97,10 @@ def PlacementWAt (d : Mem 64) (a : BitVec 64) : Option Placement → Prop
   | some p => WordAt d a 1 ∧ p.variableCount < 2 ^ 64 ∧ p.index < 2 ^ 64 ∧
       WordAt d (off a 8) p.variableCount.toUInt64 ∧ WordAt d (off a 16) p.index.toUInt64
 
-/-- **The layout** at `a` (`LayoutW`, 3912 bytes) represents `L` (but its bytecode): the log-sizes
-(at most `30`, as `buildLayout` checks), the stack's log-size, the six tables' log-heights (at most
-`30`) and the row counts (at most `2 ^ 30`) the bus blocks are built from, and the `158` global
-columns' placements. -/
+/-- **The layout** at `a` (`LayoutW`, 3920 bytes) represents `L`: the log-sizes (at most `30`, as
+`buildLayout` checks), the stack's log-size and committed lanes, the six tables' log-heights (at
+most `30`) and the row counts (at most `2 ^ 30`) the bus blocks are built from, and the `158`
+global columns' placements. -/
 structure LayoutWAt (d : Mem 64) (a : BitVec 64) (L : LayoutW) : Prop where
   log_memory_le : L.logMemory ≤ 30
   log_memory : WordAt d a L.logMemory.toUInt64
@@ -109,15 +108,17 @@ structure LayoutWAt (d : Mem 64) (a : BitVec 64) (L : LayoutW) : Prop where
   log_bytecode : WordAt d (off a 8) L.logBytecode.toUInt64
   stack_log_lt : L.stackLog < 2 ^ 64
   stack_log : WordAt d (off a 16) L.stackLog.toUInt64
+  stack_lanes_lt : L.stackLanes < 2 ^ 64
+  stack_lanes : WordAt d (off a 24) L.stackLanes.toUInt64
   heights_size : L.tableLogHeights.size = nTables
   heights_le : ∀ h ∈ L.tableLogHeights, h ≤ 30
-  heights : WordsAt d (off a 24) (L.tableLogHeights.toList.map Nat.toUInt64)
+  heights : WordsAt d (off a 32) (L.tableLogHeights.toList.map Nat.toUInt64)
   rows : ∃ rows : Array Nat, rows.size = nTables ∧ (∀ r ∈ rows, r ≤ 2 ^ 30) ∧
-    WordsAt d (off a 72) (rows.toList.map Nat.toUInt64) ∧
+    WordsAt d (off a 80) (rows.toList.map Nat.toUInt64) ∧
     busBlocks L.tableLogHeights rows = (L.push, L.pull, L.count)
   placements_size : L.placements.size = columnCountW
   placements : ∀ c (h : c < L.placements.size),
-    PlacementWAt d (off a (120 + placementBytes * c)) L.placements[c]
+    PlacementWAt d (off a (128 + placementBytes * c)) L.placements[c]
 
 /-! ## The claims -/
 

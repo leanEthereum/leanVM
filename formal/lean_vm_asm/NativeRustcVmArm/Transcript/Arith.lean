@@ -7,8 +7,7 @@ public import NativeRustcVmArm.Transcript.Glue
 
 What the executor's operations compute on the values the transcript's functions handle:
 `ubfm x, k, 63` is `x >>> k` (`evalUBFM_lsr`), `ubfm x, 63, 62` is `x <<< 1` (`evalUBFM_lsl1`); an
-index register scaled by `8` in an address (`memExtend3_toNat`); `(l >>> 3) | 1` is `streamEnd l`
-(`streamEnd_eval`).
+index register scaled by `8` in an address (`memExtend3_toNat`).
 -/
 
 namespace NativeRustcVmArm.Transcript
@@ -53,28 +52,6 @@ theorem memExtend3_toNat (x : BitVec 64) :
   simp only [BitVec.apply_mem_extend, BitVec.unsigned]
   rw [Int.shiftLeft_eq, BitVec.toNat_ofInt]
   push_cast
-  omega
-
-theorem or_one_eq (n : Nat) : n ||| 1 = 2 * (n / 2) + 1 := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  cases i with
-  | zero =>
-    rw [Nat.testBit_or, Nat.testBit_zero, Nat.testBit_zero, Nat.testBit_zero]
-    simp only [show (1 : Nat) % 2 = 1 from rfl, show (2 * (n / 2) + 1) % 2 = 1 by omega,
-      decide_true, Bool.or_true]
-  | succ j =>
-    rw [Nat.testBit_or, Nat.testBit_succ, Nat.testBit_succ, Nat.testBit_succ,
-      show (2 * (n / 2) + 1) / 2 = n / 2 by omega, show (1 : Nat) / 2 = 0 from rfl,
-      Nat.zero_testBit, Bool.or_false]
-
-/-- `(l >>> 3) | 1`, the stream's end. -/
-theorem streamEnd_eval (x : BitVec 64) :
-    (evalUBFM (w := .W64) x 3 63 ||| BitVec.ofNat 64 1 : BitVec 64).toNat =
-      NativeVm.streamEnd x.toNat := by
-  rw [evalUBFM_lsr x (by decide), BitVec.toNat_or, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat,
-    Nat.shiftRight_eq_div_pow, show 1 % 2 ^ 64 = 1 from rfl, or_one_eq]
-  simp only [NativeVm.streamEnd, NativeVm.maxStream]
   omega
 
 end

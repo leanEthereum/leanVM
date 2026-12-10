@@ -86,11 +86,12 @@ theorem novelPre_pow (what : Array UInt64) (count : Nat) :
 /-- A power of `2` below `64` is at most `32`. -/
 theorem size_le_32 {n e : Nat} (h : n = 2 ^ e) (hn : n < 64) : n ≤ 32 := by
   subst h
-  rcases Nat.lt_or_ge e 6 with he | he
-  · interval_cases e <;> simp
-  · have := Nat.pow_le_pow_right (show 0 < 2 by decide) he
-    simp at this
+  have he : e ≤ 5 := by
+    by_contra hc
+    have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show 6 ≤ e by omega)
+    have h64 : (2 : Nat) ^ 6 = 64 := rfl
     omega
+  exact (Nat.pow_le_pow_right (show 0 < 2 by decide) he).trans (by decide)
 
 theorem novelPre_size_pos (what : Array UInt64) (count j : Nat) :
     0 < (novelPre what count j).size := by

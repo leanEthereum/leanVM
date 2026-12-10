@@ -69,7 +69,7 @@ theorem ewAt_same {d d' : Mem 64} {x : BitVec 64} {e : EW} {n : Nat}
   NativeRustcVm.Layout.BytesAt.of_same h hs (by rw [NativeRustcVm.length_ewBytes]; exact hn)
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
 
 namespace Ctx
@@ -78,7 +78,7 @@ variable (c : Ctx a s0 level ba b w rounds m0)
 include c
 
 /-- Frame ranges one below the other are apart. -/
-theorem apart_locs {o n o' n' : Nat} (h : o + n ≤ o') (h' : o' + n' ≤ 2672) :
+theorem apart_locs {o n o' n' : Nat} (h : o + n ≤ o') (h' : o' + n' ≤ 2688) :
     Apart (loc m0 o) n (loc m0 o') n' := by
   unfold Apart
   rw [c.loc_nat (by omega), c.loc_nat (by omega)]
@@ -86,11 +86,11 @@ theorem apart_locs {o n o' n' : Nat} (h : o + n ≤ o') (h' : o' + n' ≤ 2672) 
 
 /-- A frame's bytes `[o, o + len)` across a call writing its stack and `[lo, lo + n)`. -/
 theorem keep_call {st : MachineData} (hf : FFr m0 st) {N' : Nat}
-    (hle : 2672 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat}
+    (hle : 2688 + N' ≤ finalLevelStack) {d' : Mem 64} {lo n : Nat}
     (hs : SameOutside st.dmem d' fun q ↦
       InRange (stackBelow st N') N' q ∨ InRange (loc m0 lo) n q ∨ outs m0 q)
-    {o len : Nat} (hol : o + len ≤ lo ∨ lo + n ≤ o) (hln : lo + n ≤ 2672)
-    (ho : o + len ≤ 2672) : NativeRustcVm.Layout.Same st.dmem d' (loc m0 o) len :=
+    {o len : Nat} (hol : o + len ≤ lo ∨ lo + n ≤ o) (hln : lo + n ≤ 2688)
+    (ho : o + len ≤ 2688) : NativeRustcVm.Layout.Same st.dmem d' (loc m0 o) len :=
   c.same_call hf hle hs ho hol hln
 
 end Ctx

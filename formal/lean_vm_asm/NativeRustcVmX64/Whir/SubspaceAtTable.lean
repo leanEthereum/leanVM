@@ -170,6 +170,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
 /-- **`subspace_at_table` meets its contract.** -/
 theorem subspaceAtTable_spec (hp : Placed code k)
     (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
     Spec (Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
@@ -321,7 +322,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
       (fun n s ↦ ∃ i, n = nOf m0 - i ∧ i < nOf m0 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset) ∧
         Inv m0 i s.data)
       (fun n s ⟨i, hn', hi, hpc, hI⟩ ↦
-        (step hp hkmul hpre hi hpc hI).mono fun s' h ↦ by
+        (step hp hkmul hksq hpre hi hpc hI).mono fun s' h ↦ by
           rcases h with h | ⟨hpc', hI', hlt⟩
           · exact .inl h
           · exact .inr ⟨nOf m0 - (i + 1), by omega, i + 1, rfl, hlt, hpc', hI'⟩)

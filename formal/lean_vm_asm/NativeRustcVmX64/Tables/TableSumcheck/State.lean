@@ -58,7 +58,7 @@ def res (s : TState) (heights : Array Nat) (bus : BusResultW) (m0 : MachineData)
     (tgt m0)).run s
 
 /-- What `table_sumcheck` reaches. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (heights : Array Nat) (bus : BusResultW)
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     TableSumcheckPost a s heights bus m0 st.data
@@ -79,7 +79,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} (h : TableSumcheckPre a s heights bus m0)
 include h
 
@@ -101,7 +101,7 @@ theorem bw : BusWAt m0.dmem (bA m0) bus := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem cp : ReadIn m0 (cpA m0) 32 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem fp : ReadIn m0 (fpA m0) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem got : GotAt m0 N [(tA m0, tstateBytes), (a.words, 8 * a.len), (ev m0, tableEvalsBytes),
+theorem got : GotAt m0 N [(tA m0, tstateBytes), (a.addr, a.size), (ev m0, tableEvalsBytes),
     (argA m0, 16), (hA m0, 48), (bA m0, busBytes), (cpA m0, 32), (fpA m0, 48),
     (rcAddr, 192), (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"] :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
@@ -131,7 +131,7 @@ theorem keepW_call' {m0 d d' : MachineData} {R : BitVec 64 → Prop} {o : Nat}
     (hL p hp).2 (hRo p hp) (h p hp)
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 theorem ctxF (h : TableSumcheckPre a s heights bus m0) {F : Nat} (hF : F ≤ N) :

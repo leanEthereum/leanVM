@@ -31,7 +31,7 @@ open NativeRustcVmX64.Arrays (eval_reg)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 omit [Host] in
@@ -216,14 +216,14 @@ theorem publicInputPhase_spec (hp : Placed code k)
     unfold SqueezePre
     rw [e1di]
     refine ⟨c.stackOk hat1 hle_q, c.rcAt hat1 hle_q,
-      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega),
+      ⟨fun j hj ↦ hfp.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega),
         hTn.mono (by decide), by
-          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 760 (stackBelow st1.data squeezeStack)
+          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 688 (stackBelow st1.data squeezeStack)
             (squeezeStack + 8) := htok1.1
           unfold NativeRustcVm.Apart at h1
           show (reg m0 .rdi).toNat + 328 ≤ _ ∨ _ ≤ (reg m0 .rdi).toNat
           omega, by
-          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 760 rcAddr 192 := htok1.2.2
+          have h1 : NativeRustcVm.Apart (reg m0 .rdi) 688 rcAddr 192 := htok1.2.2
           unfold NativeRustcVm.Apart at h1
           show (reg m0 .rdi).toNat + 328 ≤ _ ∨ _ ≤ (reg m0 .rdi).toNat
           omega⟩, hts1.sponge, got_call h fr1 hle_q ?_⟩
@@ -244,7 +244,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
   rw [e1di] at hsp2
   have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st1.data squeezeStack) squeezeStack q →
       ¬NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∧
-        ¬NativeRustcVm.InRange a.words (8 * a.len) q := fun q hq ↦
+        ¬NativeRustcVm.InRange a.addr a.size q := fun q hq ↦
     c.stack_not_t (callee_in h hat1 hle_q hq)
   have hts2 : TStateAt m2.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 } := by
     refine hts1.with_sponge hsv2.2 hcal (fun q hq ↦ hs2 q ?_) hsp2

@@ -4,13 +4,13 @@ public import NativeRustcVmArm.Code.Vm.BufEW230Extend.Names
 public import NativeRustcVmArm.Code.Vm.BufEW30Extend.Names
 public import NativeRustcVmArm.Code.Vm.BufEW36Extend.Names
 public import NativeRustcVmArm.Code.Vm.BufEW63Extend.Names
+public import NativeRustcVmArm.Code.Vm.BufEW67Extend.Names
 public import NativeRustcVmArm.Code.Vm.BufU64x230Extend.Names
 public import NativeRustcVmArm.Code.Vm.Dot.Names
 public import NativeRustcVmArm.Code.Vm.EqEval.Names
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Code.Vm.EqKernel.Names
 public import NativeRustcVmArm.Code.Vm.IndexMleFrom.Names
-public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfComputedBytecodeValue.Names
 public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfMultilinearEval.Names
 public import NativeRustcVmArm.Code.Vm.PaddingWeight.Names
 public import NativeRustcVmArm.Code.Vm.PolyEval.Names
@@ -50,15 +50,12 @@ outside its outputs and that stack. The results are the model's (`NativeVm.Model
 - `padding_weight(point, n)` (X0, X1; X2): `paddingWeight point n` in X0, X1. The shifts are
   `lsr` (modulo 64): `|point| < 64`.
 - `selector_point(selector, out)` (X0; X1, X2): `out` holds `selectorPoint selector |out|`.
-- `eq_eval_fn(n, |k| bit_e(selector, k), right)` (X0, X1, X2, X3; `eq_above`'s closure): `eqEval
+- `eq_eval_fn(n, |k| bit_e(selector, k), right)` (X0, X1, X2, X3; `Program::evaluate`'s closure): `eqEval
   (selectorPoint selector n) right` in X0, X1. The shifts are `lsr`: `min n |right| ≤ 64`.
 - `multilinear_eval_by(n, |i| mle[i], point)` (X0; `mle` X1, X2; `point` X3, X4; `n = |mle|`,
   as `multilinear_eval` calls it): `multilinearEval mle point` in X0, X1. rustc dropped the
   `|point| ≥ 64` test (the levels index a 64-entry array): `|point| < 64`.
-- `multilinear_eval_by(n, |i| EW::of_k(words[i]), point)` (`computed_bytecode_value`'s closure;
-  X0; `words` X1, X2; `point` X3, X4; `n = |words|`): `multilinearEval (words.map EW.ofK) point`
-  in X0, X1.
-- `Buf<EW, N>::extend(self, xs)` (X0; X1, X2; `N ∈ {30, 36, 63, 230}`) and
+- `Buf<EW, N>::extend(self, xs)` (X0; X1, X2; `N ∈ {30, 36, 63, 67, 230}`) and
   `Buf<u64, 230>::extend`: W0 = 1 (`Some`) and the buffer holds its entries then `xs` when they
   fit, else W0 = 0 (`None`, the buffer's bytes changed, as Rust's partial pushes leave them).
 -/
@@ -232,13 +229,13 @@ def SelectorPointPost (m m' : MachineData) : Prop :=
   EWsAt m'.dmem m.regs.X1.toBitVec (selectorPoint m.regs.X0.toNat m.regs.X2.toNat).toList ∧
     Changes m m' selectorPointStack m.regs.X1.toBitVec (16 * m.regs.X2.toNat) ∧ Saved m m'
 
-/-- `eq_eval_fn` (`eq_above`'s closure)'s precondition: `min n |right| ≤ 64`. -/
-def EqEvalFnOfEqAbovePre (m : MachineData) : Prop :=
+/-- `eq_eval_fn` (`Program::evaluate`'s closure)'s precondition: `min n |right| ≤ 64`. -/
+def EqEvalFnOfProgramEvaluatePre (m : MachineData) : Prop :=
   StackOk m eqEvalFnStack ∧ min m.regs.X0.toNat m.regs.X3.toNat ≤ 64 ∧
     SliceOk m m.regs.X2 m.regs.X3 eqEvalFnStack
 
-/-- `eq_eval_fn` (`eq_above`'s closure)'s postcondition. -/
-def EqEvalFnOfEqAbovePost (m m' : MachineData) : Prop :=
+/-- `eq_eval_fn` (`Program::evaluate`'s closure)'s postcondition. -/
+def EqEvalFnOfProgramEvaluatePost (m m' : MachineData) : Prop :=
   ewRet m' = eqEval (selectorPoint m.regs.X1.toNat m.regs.X0.toNat) (slice m m.regs.X2 m.regs.X3) ∧
     Changes m m' eqEvalFnStack 0 0 ∧ Saved m m'
 
@@ -251,23 +248,6 @@ def MleOfMultilinearEvalPre (m : MachineData) : Prop :=
 /-- `multilinear_eval_by` (`multilinear_eval`'s closure)'s postcondition. -/
 def MleOfMultilinearEvalPost (m m' : MachineData) : Prop :=
   ewRet m' = multilinearEval (slice m m.regs.X1 m.regs.X2) (slice m m.regs.X3 m.regs.X4) ∧
-    Changes m m' mleStack 0 0 ∧ Saved m m'
-
-/-- The words of the slice (`a`, `n`), each an `E` element in limb `0`. -/
-def wordSliceE (m : MachineData) (a n : UInt64) : Array EW :=
-  ((wordsOf m.dmem a.toBitVec n.toNat).map EW.ofK).toArray
-
-/-- `multilinear_eval_by` (`computed_bytecode_value`'s closure)'s precondition: `n = |words|`; the
-words apart from the stack when there are any (an empty slice's pointer may dangle). -/
-def MleOfComputedBytecodeValuePre (m : MachineData) : Prop :=
-  StackOk m mleStack ∧ m.regs.X0 = m.regs.X2 ∧
-    Readable m m.regs.X1.toBitVec (8 * m.regs.X2.toNat) ∧
-    (0 < m.regs.X2.toNat → OffStack m m.regs.X1.toBitVec (8 * m.regs.X2.toNat) mleStack) ∧
-    SliceOk m m.regs.X3 m.regs.X4 mleStack
-
-/-- `multilinear_eval_by` (`computed_bytecode_value`'s closure)'s postcondition. -/
-def MleOfComputedBytecodeValuePost (m m' : MachineData) : Prop :=
-  ewRet m' = multilinearEval (wordSliceE m m.regs.X1 m.regs.X2) (slice m m.regs.X3 m.regs.X4) ∧
     Changes m m' mleStack 0 0 ∧ Saved m m'
 
 /-- `Buf<EW, N>::extend`'s precondition: a valid buffer (count at most `N`) at X0, the slice

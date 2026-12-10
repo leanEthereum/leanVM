@@ -84,7 +84,7 @@ def bS : SState :=
 def five : Sym := .bin .add .W64 (.reg .rsi) (.bin .mul .W64 (.reg .rsi) (.lit 4))
 def tS : SState := init [12040, 240] [(.rsp, .ptr 0 8)] [(NativeRustcVmX64.Vm.Symbols.rodata4Label, 1)] [(five, 26)]
 def hS : SState :=
-  init [12040, 120] [(.rsp, .ptr 0 8)] [] [(.load 0 48 8, 6)] [(.load 0 104 8, 1, 0)]
+  init [12040, 128] [(.rsp, .ptr 0 8)] [] [(.load 0 48 8, 6)] [(.load 0 104 8, 1, 0)]
 def outS : SState := init [12040, 24] [(.rsp, .ptr 0 8)] [] [] [(.load 0 80 8, 1, 0)]
 
 end

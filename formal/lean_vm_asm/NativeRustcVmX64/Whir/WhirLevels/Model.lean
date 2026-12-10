@@ -4,6 +4,7 @@ public import NativeRustcVm.Whir.Model
 public import NativeRustcVm.Whir.Fold
 public import NativeRustcVm.Rodata
 public import NativeVm.Math.Whir.Roots
+public import NativeRustcVm.Transcript.Merkle
 
 /-!
 # `whir_levels`' model, level by level (arch-independent)
@@ -172,17 +173,35 @@ theorem foldRounds_facts {n : Nat} {w w' : WhirStateW} {rs : Array FoldRoundW} {
 
 /-! ## The next level -/
 
+/-- `next_level` after its commitment keeps the roots. -/
+theorem nextLevel_tail_keeps (index : Nat) (level : Whir.Level) (mu : Nat) (w : WhirStateW)
+    (rounds : Array FoldRoundW) (depth : Nat) :
+    KeepsRoots (do
+      let high ← readScalars level.fold
+      grind Whir.oodGrindingBits
+      let oodPoint ← sampleChallenges mu
+      let oodValue ← readScalar
+      grind Whir.queryGrindingBits
+      let queries ← sampleQueries depth level.queries
+      let lam ← sampleChallenge
+      let queryWeights := powers lam queries.size
+      let rows ← queryOpenings index queries
+      let words ← liftOpt (queries.mapM rows.leaf)
+      pure (glueLevel w lam mu oodPoint oodValue queries queryWeights
+        (batchedOf index mu rounds high queries words queryWeights)) : VM WhirStateW) :=
+  (KeepsRoots.readScalars _).bind fun _ ↦ (KeepsRoots.grind _).bind fun _ ↦
+    (KeepsRoots.sampleChallenges _).bind fun _ ↦ KeepsRoots.readScalar.bind fun _ ↦
+    (KeepsRoots.grind _).bind fun _ ↦ (NativeVm.Math.Whir.sampleQueries_keepsRoots _ _).bind fun _ ↦
+    KeepsRoots.sampleChallenge.bind fun _ ↦ (NativeVm.Math.Whir.queryOpenings_keeps _ _).bind fun _ ↦
+    (KeepsRoots.liftOpt _).bind fun _ ↦ KeepsRoots.pure _
+
 theorem nextLevelM_roots (index : Nat) (level next : Whir.Level) (mu : Nat) (w : WhirStateW)
     (rounds : Array FoldRoundW) : GrowsRoots 1 (nextLevelM index level next mu w rounds) := by
   unfold nextLevelM
   dsimp only [levelShape]
-  refine (GrowsRoots.bind (b := 0) (readCommitment_roots _ _) fun _ ↦ KeepsRoots.grows ?_).mono
+  refine (GrowsRoots.bind (b := 0) (readCommitment_roots _ _ _) fun _ ↦ KeepsRoots.grows ?_).mono
     (by omega)
-  exact (KeepsRoots.readScalars _).bind fun _ ↦ (KeepsRoots.grind _).bind fun _ ↦
-    (KeepsRoots.sampleChallenges _).bind fun _ ↦ KeepsRoots.readScalar.bind fun _ ↦
-    (KeepsRoots.grind _).bind fun _ ↦ (NativeVm.Math.Whir.sampleQueries_keepsRoots _ _).bind fun _ ↦
-    KeepsRoots.sampleChallenge.bind fun _ ↦ (NativeVm.Math.Whir.queryOpenings_keeps _ _).bind fun _ ↦
-    KeepsRoots.pure _
+  exact nextLevel_tail_keeps _ _ _ _ _ _
 
 theorem nextLevelM_yields (index : Nat) (level next : Whir.Level) (mu : Nat) (w : WhirStateW)
     (rounds : Array FoldRoundW) :
@@ -192,7 +211,7 @@ theorem nextLevelM_yields (index : Nat) (level next : Whir.Level) (mu : Nat) (w 
   dsimp only [levelShape]
   exact Yields.bind fun _ ↦ Yields.bind fun _ ↦ Yields.bind fun _ ↦ Yields.bind fun _ ↦
     Yields.bind fun _ ↦ Yields.bind fun _ ↦ Yields.bind fun _ ↦ Yields.bind fun _ ↦
-    Yields.bind fun _ ↦ Yields.pure ⟨rfl, by simp [glueLevel]⟩
+    Yields.bind fun _ ↦ Yields.bind fun _ ↦ Yields.pure ⟨rfl, by simp [glueLevel]⟩
 
 /-- **The next level**: the `α`s kept, two glued claims more, at most one root more. -/
 theorem nextLevelM_facts {index : Nat} {level next : Whir.Level} {mu : Nat} {w w' : WhirStateW}
@@ -209,6 +228,52 @@ theorem nextLevelM_next (index : Nat) (level next : Whir.Level) (mu : Nat) (w : 
     (rounds : Array FoldRoundW) :
     nextLevelM index level ⟨next.fold, next.logInvRate, 0⟩ mu w rounds =
       nextLevelM index level next mu w rounds := rfl
+
+/-! ## The roots' widths -/
+
+/-- A step after which every root is at most `n` words wide when every root before it was. -/
+structure KeepsNarrow {α : Type} (n : Nat) (m : VM α) : Prop where
+  narrow : ∀ t x t', m.run t = some (x, t') → (∀ r ∈ t.roots, r.width ≤ n) →
+    ∀ r ∈ t'.roots, r.width ≤ n
+
+theorem narrow_of_keeps {α : Type} {m : VM α} (h : KeepsRoots m) (n : Nat) : KeepsNarrow n m :=
+  ⟨fun t x t' hr hn ↦ by rw [h.keeps t x t' hr]; exact hn⟩
+
+theorem KeepsNarrow.bind {α β : Type} {n : Nat} {m : VM α} {f : α → VM β} (hm : KeepsNarrow n m)
+    (hf : ∀ x, KeepsNarrow n (f x)) : KeepsNarrow n (m >>= f) := by
+  refine ⟨fun t x t' h hn ↦ ?_⟩
+  simp only [StateT.run_bind, Option.bind_eq_bind] at h
+  cases hr : m.run t with
+  | none => rw [hr] at h; cases h
+  | some p =>
+    rw [hr, Option.bind_some] at h
+    exact (hf p.1).narrow _ _ _ h (hm.narrow t p.1 p.2 hr hn)
+
+/-- A commitment at most `n` words wide. -/
+theorem readCommitment_narrow {height width row n : Nat} (hw : width ≤ n) :
+    KeepsNarrow n (readCommitment height width row) := by
+  unfold readCommitment
+  refine (narrow_of_keeps KeepsRoots.readScalar n).bind fun _ ↦ (narrow_of_keeps KeepsRoots.readScalar n).bind
+    fun _ ↦ ⟨fun t x t' h hn ↦ ?_⟩
+  simp at h
+  obtain ⟨-, rfl⟩ := h
+  intro r hr
+  simp only [Array.mem_push] at hr
+  rcases hr with hr | rfl
+  · exact hn r hr
+  · exact hw
+
+/-- **`next_level`'s commitment**: `2 · 2^fold` words wide for the next level's fold. -/
+theorem nextLevelM_narrow (index : Nat) (level next : Whir.Level) (mu : Nat) (w : WhirStateW)
+    (rounds : Array FoldRoundW) {n : Nat} (hn : 2 * 2 ^ next.fold ≤ n) :
+    KeepsNarrow n (nextLevelM index level next mu w rounds) := by
+  unfold nextLevelM
+  dsimp only [levelShape]
+  exact (readCommitment_narrow hn).bind fun _ ↦ narrow_of_keeps (nextLevel_tail_keeps _ _ _ _ _ _) n
+
+/-- A non-first level's fold: `4`, its commitment `32` words wide. -/
+theorem foldAt_succ_narrow (k : Nat) : 2 * 2 ^ foldAt (k + 1) ≤ NativeRustcVm.Transcript.maxLeafWords := by
+  simp [foldAt, NativeRustcVm.Transcript.maxLeafWords]
 
 /-! ## The levels from `k` -/
 

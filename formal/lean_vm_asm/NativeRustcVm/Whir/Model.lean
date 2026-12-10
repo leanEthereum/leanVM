@@ -51,7 +51,7 @@ def nextLevelM (index : Nat) (level next : Whir.Level) (mu : Nat) (s : WhirState
     (rounds : Array FoldRoundW) : VM WhirStateW := do
   let depth := mu + level.logInvRate
   let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-  readCommitment height width
+  readCommitment height width width
   let high ← readScalars level.fold
   grind Whir.oodGrindingBits
   let oodPoint ← sampleChallenges mu
@@ -60,7 +60,8 @@ def nextLevelM (index : Nat) (level next : Whir.Level) (mu : Nat) (s : WhirState
   let queries ← sampleQueries depth level.queries
   let lam ← sampleChallenge
   let queryWeights := powers lam queries.size
-  let words ← queryOpenings index queries
+  let rows ← queryOpenings index queries
+  let words ← liftOpt (queries.mapM rows.leaf)
   pure (glueLevel s lam mu oodPoint oodValue queries queryWeights
     (batchedOf index mu rounds high queries words queryWeights))
 
@@ -72,7 +73,8 @@ def finalLevelM (index : Nat) (level : Whir.Level) (mu laneFolds : Nat) (basis :
   let folded ← readScalars (2 ^ mu + level.fold)
   grind Whir.queryGrindingBits
   let queries ← sampleQueries depth level.queries
-  let words ← queryOpenings index queries
+  let rows ← queryOpenings index queries
+  let words ← liftOpt (queries.mapM rows.leaf)
   require (finalOk index mu rounds folded queries words)
   let (tail, claim) ← sumcheckPlain s.claim 3 mu
   require (finalWeight laneFolds basis s tail * multilinearEval (folded.extract 0 (2 ^ mu)) tail

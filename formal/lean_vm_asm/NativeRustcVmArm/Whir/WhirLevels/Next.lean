@@ -19,7 +19,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 public section
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 /-- Level `k` in a state of the frame. -/
@@ -39,7 +39,7 @@ theorem level_le {len k : Nat} (hk : k < len) :
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 /-- **`next_level`** at level `k`: the run rejected (`0`), or `Head (k + 1)` (`1`). -/
@@ -71,8 +71,8 @@ theorem next_call
   have hp : st.data.regs.X6.toBitVec = pA m0 := by rw [hx6]
   have hlv := level_le (show k < levels.length by omega)
   have hpre : NextLevelPre a s (lvl (logN m0) rate k) w rs st.data := by
-    refine ⟨?_, ?_, by have := hm.roots; omega, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, by have := hm.roots; omega, hm.openOk, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_,
+      ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [ht]; exact c.whirT hf (by omega) rfl hle
     · rw [ht]; exact hm.ts
     · rw [hp]; exact hm.wa
@@ -81,7 +81,7 @@ theorem next_call
       unfold foldAt roundCap; split_ifs <;> omega
     · show rate + 3 * k < 64
       omega
-    · rw [hx3]; unfold foldAt; split_ifs <;> omega
+    · rw [hx3, show foldAt (k + 1) = 4 by unfold foldAt; simp]; decide
     · rw [hx4]; omega
     · rw [hx5]; unfold stackCap; omega
     · rw [hm.glued]; unfold gluedCap; omega
@@ -112,12 +112,14 @@ theorem next_call
       exact .inl ⟨h0, hrun⟩
     · rw [hres] at h0 hrun
       obtain ⟨ha', hg', hr'⟩ := nextLevelM_facts hres
-      refine .inr ⟨h0, s', w', hf2, hm.regs.saved hcs, ?_, ?_, hk1, ?_, ?_, ?_, hrun⟩
+      refine .inr ⟨h0, s', w', hf2, hm.regs.saved hcs, ?_, ?_, hk1, ?_, ?_, ?_, ?_, hrun⟩
       · rw [← ht]; exact hnext w' s' hres
       · rw [← hp]; exact (hwa w' s' hres).1
       · rw [ha', hm.alphas]
       · rw [hg', hm.glued]; omega
       · have := hm.roots; omega
+      · exact ⟨(nextLevelM_narrow _ _ _ _ _ _ (foldAt_succ_narrow k)).narrow s _ s' hres
+          hm.openOk.1, hm.openOk.2⟩
 
 end
 

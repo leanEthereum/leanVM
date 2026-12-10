@@ -69,6 +69,12 @@ def gotFrameS (F A : Nat) (l : Label) : SState :=
   (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
+/-- The frame without the arguments, a read-only loader slot (region 1) and an input of `n`
+bytes (region 2) at `rx`. -/
+def gotInS (F n : Nat) (rx : Reg64) (l : Label) : SState :=
+  (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+    1 0 8 (.label l)
+
 end
 
 public section
@@ -281,6 +287,50 @@ theorem Fr.got_env [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → 
   have hm : Match (envE m0 m F A [(gotAddr l, 8)] (fun _ => 0) ret)
       (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]) m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.match_rsp, trivial⟩ trivial trivial
+      ⟨(BitVec.add_zero _).symm, trivial⟩
+  apply hm.withKnownBytes
+  intro i hi
+  simpa [Env.base, Sym.eval] using
+    (h.got_bytes hl hg hnw hout l hlmem i hi).trans (hg.byte hlmem hi)
+
+/-- An indirect call reads its loader slot while a block reads an input `x` (`n` bytes, apart from
+the stack and the loader slot) through `rx`. -/
+theorem Fr.got_in [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
+    {m : MachineData} {areas : List (BitVec 64 × Nat)} {symbols : List Label} {l : Label}
+    {rx : Reg64} {x : BitVec 64} {n : Nat}
+    (h : Fr m0 F N slots outs 8 m) (hl : Lay m0 F A N)
+    (hg : GotAt m0 N areas symbols) (hnw : ∀ a ∈ areas, NoWrap a.1 a.2)
+    (hout : ∀ q, outs q → ∃ a ∈ areas, InRange a.1 a.2 q) (hlmem : l ∈ symbols)
+    (hxm : Mapped m.dmem x n) (hxw : NoWrap x n) (hx0 : Apart (stackBelow m0 F) (F + 8) x n)
+    (hxg : Apart (gotAddr l) 8 x n) (hrxv : reg m rx = x) (ret : BitVec 64) :
+    (envE m0 m F 0 [(gotAddr l, 8), (x, n)] (fun _ => 0) ret).WF ∧
+    Match (envE m0 m F 0 [(gotAddr l, 8), (x, n)] (fun _ => 0) ret) (gotInS F n rx l) m := by
+  have hg0 := hg.1 l hlmem
+  have hs : Apart (gotAddr l) 8 (stackBelow m0 N) (N + 8) := hg0.2.2.1
+  have hap : Apart (stackBelow m0 F) (F + 8 + 0) (gotAddr l) 8 := by
+    unfold Apart at hs ⊢
+    rw [hl.baseN] at hs
+    rw [hl.base]
+    have := hl.sp
+    have := hl.le
+    omega
+  refine ⟨envE_wf hl (Nat.zero_le _) h.kept (fun a ha => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl
+      · exact ⟨fun i hi => h.kept _ (hg.mapped hlmem i hi), hg0.2.1⟩
+      · exact ⟨hxm, hxw⟩)
+      (List.pairwise_cons.mpr ⟨fun a ha => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+        rcases ha with rfl | rfl
+        · exact hap
+        · exact hx0, List.pairwise_pair.mpr hxg⟩), ?_⟩
+  have hm : Match (envE m0 m F 0 [(gotAddr l, 8), (x, n)] (fun _ => 0) ret)
+      (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.gotSlot l, 1, 0)]) m :=
+    match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
+      ⟨h.match_rsp, by
+        show m.regs.get64 rx = x + BitVec.ofInt 64 0
+        rw [show m.regs.get64 rx = reg m rx from rfl, hrxv]
+        simp, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes
   intro i hi

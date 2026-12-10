@@ -32,7 +32,7 @@ theorem copy_sub {d d' : DataMem} {dst src : BitVec 64} {n o : Nat} {bs : List U
 theorem loc_add (m0 : MachineData) (o i : Nat) : loc m0 o + BitVec.ofNat 64 i = loc m0 (o + i) :=
   NativeRustcVm.addr_add_add _ _ _
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
 /-- **A block, then `memcpy` within the frame.** -/
@@ -44,23 +44,23 @@ theorem cpStep (hn : Nums a inst m0)
     (hmid : Mid m0 m) (hsp : S'.sp = .ptr 0 0)
     (hw : S'.mem.all (fun w ↦ w.r == 0 &&
       L.any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true)
-    (hL : L.all (fun p ↦ decide (p.2 ≤ 3264) && (decide (p.2 ≤ 88) || decide (96 ≤ p.1)) &&
+    (hL : L.all (fun p ↦ decide (p.2 ≤ 3280) && (decide (p.2 ≤ 104) || decide (112 ≤ p.1)) &&
       (decide (p.2 ≤ src) || decide (src + n ≤ p.1))) = true)
     (hrk : regsL.all (fun r ↦ (midS.reg r).isSome && S'.reg r == midS.reg r) = true)
     (hx0 : ∀ st, Match (envM m0 m) S' st → st.regs.X0.toBitVec = loc m0 dst)
     (hx1 : ∀ st, Match (envM m0 m) S' st → st.regs.X1.toBitVec = loc m0 src)
     (hx2 : S'.reg .X2 = some (.lit n))
-    (hdst : dst + n ≤ 3264) (hsrc : src + n ≤ 3264) (h88 : dst + n ≤ 88 ∨ 96 ≤ dst)
+    (hdst : dst + n ≤ 3280) (hsrc : src + n ≤ 3280) (h88 : dst + n ≤ 104 ∨ 112 ≤ dst)
     (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (cont : ∀ st m2 : MachineData, Match (envM m0 m) S' st → Mid m0 m2 →
       (∀ o bs, NativeRustcVm.BytesAt m.dmem (loc m0 (src + o)) bs → o + bs.length ≤ n →
         NativeRustcVm.BytesAt m2.dmem (loc m0 (dst + o)) bs) →
-      SameOutside st.dmem m2.dmem (fun q ↦ m0.regs.SP.toNat - 3360 + dst ≤ q.toNat ∧
-        q.toNat < m0.regs.SP.toNat - 3360 + dst + n) →
+      SameOutside st.dmem m2.dmem (fun q ↦ m0.regs.SP.toNat - 3376 + dst ≤ q.toNat ∧
+        q.toNat < m0.regs.SP.toNat - 3376 + dst + n) →
       SameOutside m.dmem st.dmem (fun q ↦ ∃ p ∈ L,
-        m0.regs.SP.toNat - 3360 + p.1 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + p.2) →
-      SameOutside m.dmem m2.dmem (fun q ↦ m0.regs.SP.toNat - 3360 ≤ q.toNat ∧
-        q.toNat < m0.regs.SP.toNat - 3360 + 3264) →
+        m0.regs.SP.toNat - 3376 + p.1 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + p.2) →
+      SameOutside m.dmem m2.dmem (fun q ↦ m0.regs.SP.toNat - 3376 ≤ q.toNat ∧
+        q.toNat < m0.regs.SP.toNat - 3376 + 3280) →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
@@ -94,8 +94,8 @@ theorem cpStep (hn : Nums a inst m0)
     rw [e0, e1, e2] at hcp
     rw [e0, e2] at hs
     have hb := written_in hn hm1 hwf hw
-    have hs' : SameOutside st.dmem m2.dmem (fun q ↦ m0.regs.SP.toNat - 3360 + dst ≤ q.toNat ∧
-        q.toNat < m0.regs.SP.toNat - 3360 + dst + n) :=
+    have hs' : SameOutside st.dmem m2.dmem (fun q ↦ m0.regs.SP.toNat - 3376 + dst ≤ q.toNat ∧
+        q.toNat < m0.regs.SP.toNat - 3376 + dst + n) :=
       NativeRustcVm.SameOutside.mono hs fun q hq ↦ loc_nat hn (by omega) hq
     have hsrc_st : ∀ o bs, NativeRustcVm.BytesAt m.dmem (loc m0 (src + o)) bs →
         o + bs.length ≤ n → NativeRustcVm.BytesAt st.dmem (loc m0 (src + o)) bs := by

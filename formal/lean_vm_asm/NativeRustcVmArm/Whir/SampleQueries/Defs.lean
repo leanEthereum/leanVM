@@ -51,7 +51,7 @@ variable [Labels]
 
 /-- **The outer loop's head**, after `j` challenges, `r` positions left, the transcript's state
 `s`, the positions `qs`. -/
-structure Outer (a : DecArea) (s0 : TState) (m1 : MachineData) (j r : Nat) (s : TState)
+structure Outer (a : NativeRustcVm.Region) (s0 : TState) (m1 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   fr : SFr m1 st
   x19 : st.regs.X19 = m1.regs.X2
@@ -73,7 +73,7 @@ structure Outer (a : DecArea) (s0 : TState) (m1 : MachineData) (j r : Nat) (s : 
 
 /-- **The inner loop's head**: the `j`th challenge `(sq s).1` squeezed from `s`, `i` of its `n`
 positions pushed after `qs`. -/
-structure Inner (a : DecArea) (s0 : TState) (m1 : MachineData) (j r : Nat) (s : TState)
+structure Inner (a : NativeRustcVm.Region) (s0 : TState) (m1 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (n i : Nat) (st : MachineData) : Prop where
   fr : SFr m1 st
   x19 : st.regs.X19 = m1.regs.X2
@@ -101,7 +101,7 @@ structure Inner (a : DecArea) (s0 : TState) (m1 : MachineData) (j r : Nat) (s : 
     (qs.toArray ++ (auxP (dep m1) (cnt m1 - j) r s).1, (auxP (dep m1) (cnt m1 - j) r s).2)
 
 /-- **The squeezes' loop head** (depth above `128`), `j` challenges squeezed. -/
-structure Big (a : DecArea) (s0 : TState) (m1 : MachineData) (j : Nat) (s : TState)
+structure Big (a : NativeRustcVm.Region) (s0 : TState) (m1 : MachineData) (j : Nat) (s : TState)
     (st : MachineData) : Prop where
   fr : SFr m1 st
   x19 : st.regs.X19.toNat = cnt m1 - j

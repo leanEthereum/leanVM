@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.Kmul.Names
+public import NativeRustcVmArm.Code.Vm.FieldKsquare.Names
 public import NativeRustcVmArm.Code.Vm.SubspaceAtTable.Names
 public import NativeRustcVmArm.Whir.SubspaceAtTable.Exec
 public import NativeRustcVm.Whir.MathSubspace
@@ -79,6 +80,7 @@ variable [Host] {k : Nat}
 
 /-- **A turn of the loop.** -/
 theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {i : Nat} (hi : i < nOf m0)
     {st : MachineData} (hI : Inv m0 i st) :
     Eventually (step1 Host.exe)
@@ -91,6 +93,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
   have hnn : nOf m0 = m0.regs.X2.toNat := rfl
   have hF : 336 ≤ subspaceAtTableStack := by decide
   have hkle : 336 + kmulStack ≤ subspaceAtTableStack := by decide
+  have hksle : 336 + ksquareStack ≤ subspaceAtTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfr := hI.fr
   have hsize := tbOf_size m0
@@ -143,7 +146,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
   have hwhat2 : NativeRustcVm.WordsAt s2.data.dmem (fbOf m0 + BitVec.ofNat 64 8)
       (atAfter (tbOf m0) m0.regs.X3 i).1.toList :=
     hfr1.bytes_call hS hkle hsame2 (by rw [hwlen]; omega) (hd1 ▸ hI.what)
-  -- `b4`: store `What_i`, call `kmul`
+  -- `b4`: store `What_i`, call `ksquare`
   have hk4 : b4.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceAtTable.b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc2' : s2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b4Offset) := hpc2
   have hslot : Readable s2.data (fbOf m0 + BitVec.ofNat 64 (8 * i + 8)) 8 :=
@@ -188,11 +191,11 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
     · rw [hwlen]
       exact NativeRustcVm.NoWrap.sub hfnw (by omega)
   have hpc3' := hpc3
-  refine call_then hpc3 hkmul (hfr3.stackOk hS rfl hkle) fun s4 hpc4 ⟨hx0', hsame4, hsv4⟩ ↦ ?_
-  have hfr4 := hfr3.call hS hkle slots_le hsame4 hsv4
+  refine call_then hpc3 hksq (hfr3.stackOk hS rfl hksle) fun s4 hpc4 ⟨hx0', hsame4, hsv4⟩ ↦ ?_
+  have hfr4 := hfr3.call hS hksle slots_le hsame4 hsv4
   have hwhat4 : NativeRustcVm.WordsAt s4.data.dmem (fbOf m0 + BitVec.ofNat 64 8)
       (atAfter (tbOf m0) m0.regs.X3 (i + 1)).1.toList := by
-    refine hfr3.bytes_call hS hkle hsame4 ?_ hwhat3
+    refine hfr3.bytes_call hS hksle hsame4 ?_ hwhat3
     rw [NativeRustcVm.length_wordsBytes, Array.length_toList, atAfter_size _ _ _ (by omega)]
     omega
   have hlen' : ((atAfter (tbOf m0) m0.regs.X3 (i + 1)).1.toList.flatMap
@@ -261,10 +264,9 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
     have h24 : s6.data.regs.X24 = s5.data.regs.X24 := hsv6.1 .X24 rfl
     have h24' : s5.data.regs.X24 = s4.data.regs.X0 := UInt64.toBitVec_inj.mp (hm6.regs .X24 _ rfl)
     have h0 : s3.data.regs.X0 = s2.data.regs.X22 := UInt64.toBitVec_inj.mp (hm5.regs .X0 _ rfl)
-    have h1 : s3.data.regs.X1 = s2.data.regs.X22 := UInt64.toBitVec_inj.mp (hm5.regs .X1 _ rfl)
     have h22 : s2.data.regs.X22 = s4.data.regs.X22 :=
       ((hsv4.1 .X22 rfl).trans (Match.reg_eq hm4 hm5 rfl rfl)).symm
-    rw [h24, h24', hx0', h0, h1, h22, e22]
+    rw [h24, h24', hx0', h0, h22, e22, NativeVm.Model.ksquare_eq]
   have e22' : s7.data.regs.X22 = (atAfter (tbOf m0) m0.regs.X3 (i + 1)).2 := by
     apply UInt64.toBitVec_inj.mp
     rw [atAfter_succ _ _ hi', atStep]

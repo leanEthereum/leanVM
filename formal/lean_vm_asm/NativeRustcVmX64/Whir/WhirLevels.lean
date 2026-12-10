@@ -38,7 +38,7 @@ theorem whirLevels_spec (hp : Placed code k0)
       (NextLevelPre a s level w rounds) (NextLevelPost a s level w rounds))
     (hfl : ∀ a s level ba b w rounds, Spec (Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
       (FinalLevelPre a s level ba b w rounds) (FinalLevelPost a s level b w rounds))
-    (a : DecArea) (s : TState) (levels : List Whir.Level) (ba : BasisAddrs) (b : BasisW)
+    (a : NativeRustcVm.Region) (s : TState) (levels : List Whir.Level) (ba : BasisAddrs) (b : BasisW)
     (claim : EW) :
     Spec (Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel) (WhirLevelsPre a s levels ba b claim)
       (WhirLevelsPost a s levels b claim) := by

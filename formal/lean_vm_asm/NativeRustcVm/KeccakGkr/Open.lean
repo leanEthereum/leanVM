@@ -68,9 +68,12 @@ theorem openRows_succ_getD (slot : Array EW) (rows : Array (Array EW)) {t i : Na
 
 /-- `keccakOpen`'s rows are the fold. -/
 theorem keccakOpen_rows (slot : Array EW) (rows : Array (Array EW)) :
-    slot.foldl (fun rows challenge ↦ (Array.range (rows.size / 2)).map fun i ↦
-      Array.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) #[])
-        (rows.getD (2 * i + 1) #[])) rows = openRows slot rows slot.size := by
+    slot.foldl (fun rows challenge ↦
+      let scaled := Scaled.fill challenge
+      (Array.range (rows.size / 2)).map fun i ↦
+        Array.zipWith (fun lo hi ↦ lo + scaled.mul (lo + hi)) (rows.getD (2 * i) #[])
+          (rows.getD (2 * i + 1) #[])) rows = openRows slot rows slot.size := by
+  simp only [Scaled.mul_fill]
   rw [openRows, List.take_of_length_le (by simp), Array.foldl_toList]
   rfl
 

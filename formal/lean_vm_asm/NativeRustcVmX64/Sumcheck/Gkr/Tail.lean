@@ -32,7 +32,7 @@ theorem add_ofNat_one (i : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [← BitVec.ofNat_add]
 
-variable [Host] {a : DecArea} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
 
 /-- **A round's challenge and claim**: from `b8`, the next round's head or `.L8`. -/
 theorem tail_spec (hp : Placed code k)

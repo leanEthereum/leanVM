@@ -296,9 +296,9 @@ theorem ok_b7 : MidOk 160 24 slots (after b7 claimsS) = true ∧
 
 theorem ok_b8 : MidOk 160 24 slots (after b8 (bodyS 24)) = true ∧
     (∀ w ∈ (after b8 (bodyS 24)).mem, w.r = 0) ∧
-    wrote (after b8 (bodyS 24)) 0 104 (.bin .add .W64 (.load 0 72 8) (.lit 120)) = true ∧
+    wrote (after b8 (bodyS 24)) 0 104 (.bin .add .W64 (.load 0 72 8) (.lit 128)) = true ∧
     missWs [24, 32, 40, 48, 56, 64, 72] (after b8 (bodyS 24)) = true ∧
-    (after b8 (bodyS 24)).reg .rcx = some (.bin .add .W64 (.load 0 72 8) (.lit 120)) ∧
+    (after b8 (bodyS 24)).reg .rcx = some (.bin .add .W64 (.load 0 72 8) (.lit 128)) ∧
     (after b8 (bodyS 24)).reg .r12 = some (.bin .add .W64 (.lit 16) (.reg .r12)) ∧
     Keeps (after b8 (bodyS 24)) [.rbx, .rbp, .r13] = true := by
   decide +kernel

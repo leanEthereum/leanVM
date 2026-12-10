@@ -86,8 +86,8 @@ reads (`min` of the two counts); `20`, `21` the layout's heights and rows, `22` 
       (NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)).toNat
       then stackArg m0 0
       else NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)
-  | 20 => m0.regs.X5 + 24
-  | 21 => m0.regs.X5 + 72
+  | 20 => m0.regs.X5 + 32
+  | 21 => m0.regs.X5 + 80
   | 22 => m0.regs.X2 * 5928 + m0.regs.X1
   | 23 => UInt64.ofBitVec (base m0 F + BitVec.ofNat 64 160)
   | _ => 0
@@ -225,7 +225,7 @@ theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : UInt64}
     (h2 : st.regs.X2.toBitVec = if pn.toNat < p.variableCount then 8#64
       else pa.toBitVec + BitVec.ofNat 64 (16 * p.variableCount))
     (h3 : st.regs.X3.toNat = pn.toNat - p.variableCount)
-    (hq : EqEvalFnOfEqAbovePost st m') : ewRet m' = eqAbove p (slice st pa pn) := by
+    (hq : EqEvalFnOfProgramEvaluatePost st m') : ewRet m' = eqAbove p (slice st pa pn) := by
   have hsz : (slice st pa pn).size = pn.toNat := by simp [slice]
   have hext : slice st st.regs.X2 st.regs.X3 =
       (slice st pa pn).extract p.variableCount (slice st pa pn).size := by
@@ -244,7 +244,7 @@ theorem eqAbove_pre {st : MachineData} {p : Placement} {pa pn : UInt64}
     (h0 : st.regs.X0.toNat = pn.toNat - p.variableCount)
     (h2 : st.regs.X2.toBitVec = if pn.toNat < p.variableCount then 8#64
       else pa.toBitVec + BitVec.ofNat 64 (16 * p.variableCount))
-    (h3 : st.regs.X3.toNat = pn.toNat - p.variableCount) : EqEvalFnOfEqAbovePre st := by
+    (h3 : st.regs.X3.toNat = pn.toNat - p.variableCount) : EqEvalFnOfProgramEvaluatePre st := by
   refine ⟨hS, by rw [h0, h3]; omega, ?_⟩
   unfold SliceOk
   by_cases hlt : pn.toNat < p.variableCount

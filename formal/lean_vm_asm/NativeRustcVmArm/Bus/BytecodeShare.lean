@@ -53,7 +53,7 @@ theorem R0.block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)}
     (k .X23 (by simp)).trans h.x23, (k .X24 (by simp)).trans h.x24,
     (k .X25 (by simp)).trans h.x25, (k .X27 (by simp)).trans h.x27⟩
 
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- **A call to `read_scalar`** into the `Option<EW>` at SP + 80. -/
 theorem rs_call (h : BytecodeSharePre a s0 m0)

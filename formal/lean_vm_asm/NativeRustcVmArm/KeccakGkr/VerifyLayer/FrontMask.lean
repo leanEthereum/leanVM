@@ -17,27 +17,28 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 open NativeRustcVmArm.Bus.Gkr (Fr.runBlock at_pc)
 
 @[expose] public section
 
 /-- The registers the projection's loops keep. -/
-abbrev regsL : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
+abbrev regsL : List XReg := [.X19, .X29, .X20, .X22, .X24, .X26, .X27, .X28, .X21, .X23, .X25]
 
 /-- **At the masked sum of bit `j`** (`b6`). -/
 structure MaskIn [Labels] (m0 : MachineData) (c : KeccakClaimW) (j : Nat) (st : MachineData) :
     Prop where
   fb : FB m0 st
   lt : j < 47
-  x25 : st.regs.X25.toNat = c.mu.size
-  x23 : st.regs.X23.toNat = 2 * (c.mu.size / 2)
-  x20 : st.regs.X20.toNat = j
-  x24 : st.regs.X24.toBitVec = projectAddr
-  x26 : st.regs.X26.toBitVec = projectAddr + BitVec.ofNat 64 8
+  x27 : st.regs.X27.toNat = c.mu.size
+  x24 : st.regs.X24.toNat = 2 * (c.mu.size / 2)
+  x29 : st.regs.X29.toNat = j
+  x26 : st.regs.X26.toBitVec = projectAddr
+  x28 : st.regs.X28.toBitVec = projectAddr + BitVec.ofNat 64 8
   x19 : st.regs.X19.toBitVec = cA m0 + BitVec.ofNat 64 32
-  x27 : st.regs.X27.toNat = 1
+  x21 : st.regs.X21.toNat = 1
   f144 : NativeRustcVm.WordAt st.dmem (loc m0 144) (UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 24))
 
 /-- **The pair loop's head** (`b10`), `i` pairs summed. -/
@@ -91,7 +92,7 @@ theorem wf_two [Labels] {m0 : MachineData} {m : MachineData} (pg : PGeo m0) (g :
   rw [e1, e2]
   omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem label2 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyLayer.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyLayer.b3Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.VerifyLayer.b3Offset) NativeRustcVmArm.Vm.VerifyLayer.label_2_at
@@ -113,8 +114,8 @@ summed to `.LVerifyLayer_3` with all `n`. -/
 theorem one_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat} (hj : j < 47)
     {st0 : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyLayer.b12Offset))
     (hb : FB m0 st.data) (hdm : st.data.dmem = st0.dmem) (hk : Bus.KeepRegs regsL st0 st.data)
-    (hn : 1 ≤ c.mu.size) (h25 : st0.regs.X25.toNat = c.mu.size)
-    (h24 : st0.regs.X24.toBitVec = projectAddr)
+    (hn : 1 ≤ c.mu.size) (h25 : st0.regs.X27.toNat = c.mu.size)
+    (h24 : st0.regs.X26.toBitVec = projectAddr)
     (h19 : st0.regs.X19.toBitVec = cA m0 + BitVec.ofNat 64 32)
     (h11 : st.data.regs.X11.toNat = c.mu.size - 1) (h8 : st.data.regs.X8.toNat = 2 ^ j)
     (h01 : (⟨st.data.regs.X0, st.data.regs.X1⟩ : EW) = xs (muSel c.mu j) (c.mu.size - 1))
@@ -135,14 +136,14 @@ theorem one_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat} (hj
   rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b12Offset + b12.length = k + NativeRustcVmArm.Vm.VerifyLayer.b13Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b12_next]] at hpc1
   have k1 : Bus.KeepRegs (regsL ++ [.X0, .X1, .X8]) st.data st1.data :=
     Bus.KeepRegs.of_block hm1 rfl
-  have r24 : (st.data.regs.getXReg .X24).toBitVec = projectAddr := by
-    rw [kg hk .X24]; exact h24
+  have r26 : (st.data.regs.getXReg .X26).toBitVec = projectAddr := by
+    rw [kg hk .X26]; exact h24
   have r19 : (st.data.regs.getXReg .X19).toBitVec = cA m0 + BitVec.ofNat 64 32 := by
     rw [kg hk .X19]; exact h19
-  have r25 : (st.data.regs.getXReg .X25).toNat = c.mu.size := by rw [kg hk .X25]; exact h25
+  have r27 : (st.data.regs.getXReg .X27).toNat = c.mu.size := by rw [kg hk .X27]; exact h25
   have e9 : (st1.data.regs.getXReg .X9).toBitVec =
       projectAddr + BitVec.ofNat 64 (8 * (c.mu.size - 1)) := by
-    rw [hm1.regs .X9 _ rfl, addShl (regB .X24 r24) (regN .X11 h11)]
+    rw [hm1.regs .X9 _ rfl, addShl (regB .X26 r26) (regN .X11 h11)]
     exact addr_eq (by norm_num)
   have e10 : (st1.data.regs.getXReg .X10).toBitVec =
       cA m0 + BitVec.ofNat 64 (24 + 16 * (c.mu.size - 1)) + BitVec.ofInt 64 8 := by
@@ -152,7 +153,7 @@ theorem one_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat} (hj
     exact addr_eq (by norm_num; omega)
   have e11 : (st1.data.regs.getXReg .X11).toNat = 1 := by
     show (st1.data.regs.getXReg .X11).toBitVec.toNat = 1
-    rw [hm1.regs .X11 _ rfl, subSym (regN .X25 r25) (regN .X11 h11) (by omega)]
+    rw [hm1.regs .X11 _ rfl, subSym (regN .X27 r27) (regN .X11 h11) (by omega)]
     omega
   -- `b13`: the last entry, if its mask has bit `j`.
   have hwf := wf_two pg g hb1.kept (o := 8 * (c.mu.size - 1)) (n := 8)
@@ -363,9 +364,9 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     (by decide) (by decide) fun st1 hb1 hd1 hm1 hpc1 ↦ ?_)
   have k1 : Bus.KeepRegs (regsL ++ [.X0, .X1]) st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
   have hk1 : Bus.KeepRegs regsL st.data st1.data := fun r hr ↦ k1 r (List.mem_append_left _ hr)
-  have hc6 : (SBool.cmp .eq .W64 (.reg .X25) (.lit 0)).eval
+  have hc6 : (SBool.cmp .eq .W64 (.reg .X27) (.lit 0)).eval
       (Env.ofMachine st.data [(base m0 2032, 2032)]) = decide (c.mu.size = 0) := by
-    rw [sb_cmp, eq_apply, regN .X25 hi.x25, litN 0]
+    rw [sb_cmp, eq_apply, regN .X27 hi.x27, litN 0]
   by_cases hn0 : c.mu.size = 0
   · -- `b3`: the sum is `0`.
     have hpc1' := (pc_true hpc1 (by rw [hc6, decide_eq_true hn0])).trans (label2 hp)
@@ -386,21 +387,21 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     (by decide) (by decide) fun st2 hb2 hd2 hm2 hpc2 ↦ ?_)
   have k2 : Bus.KeepRegs regsL st1.data st2.data := Bus.KeepRegs.of_block hm2 rfl
   have hk2 := hk1.trans k2
-  have r27n : (st1.data.regs.getXReg .X27).toNat = 1 :=
+  have r21n : (st1.data.regs.getXReg .X21).toNat = 1 :=
+    (congrArg UInt64.toNat (kg hk1 .X21)).trans hi.x21
+  have r21 : (st1.data.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 1 := bv_of_toNat r21n
+  have r29 : (st1.data.regs.getXReg .X29).toNat = j :=
+    (congrArg UInt64.toNat (kg hk1 .X29)).trans hi.x29
+  have r27 : (st1.data.regs.getXReg .X27).toNat = c.mu.size :=
     (congrArg UInt64.toNat (kg hk1 .X27)).trans hi.x27
-  have r27 : (st1.data.regs.getXReg .X27).toBitVec = BitVec.ofNat 64 1 := bv_of_toNat r27n
-  have r20 : (st1.data.regs.getXReg .X20).toNat = j :=
-    (congrArg UInt64.toNat (kg hk1 .X20)).trans hi.x20
-  have r25 : (st1.data.regs.getXReg .X25).toNat = c.mu.size :=
-    (congrArg UInt64.toNat (kg hk1 .X25)).trans hi.x25
-  have r20' : ((Sym.reg .X20).eval (Env.ofMachine st1.data [(base m0 2032, 2032)])).toNat = j :=
-    regN .X20 r20
+  have r29' : ((Sym.reg .X29).eval (Env.ofMachine st1.data [(base m0 2032, 2032)])).toNat = j :=
+    regN .X29 r29
   have x8v : st2.data.regs.X8.toNat = 2 ^ j := by
     show (st2.data.regs.getXReg .X8).toBitVec.toNat = _
-    rw [hm2.regs .X8 _ rfl, ev_bin, regB .X27 r27, lslv_one (by rw [r20']; omega), r20']
-  have hc7 : (SBool.not (SBool.cmp .eq .W64 (.reg .X25) (.lit 1))).eval
+    rw [hm2.regs .X8 _ rfl, ev_bin, regB .X21 r21, lslv_one (by rw [r29']; omega), r29']
+  have hc7 : (SBool.not (SBool.cmp .eq .W64 (.reg .X27) (.lit 1))).eval
       (Env.ofMachine st1.data [(base m0 2032, 2032)]) = !decide (c.mu.size = 1) := by
-    rw [sb_not, sb_cmp, eq_apply, regN .X25 r25, litN 1]
+    rw [sb_not, sb_cmp, eq_apply, regN .X27 r27, litN 1]
   by_cases hn1 : c.mu.size = 1
   · -- `b8`: nothing summed yet, then the one entry.
     have hpc2' := pc_false hpc2 (by rw [hc7, decide_eq_true hn1]; rfl)
@@ -410,7 +411,7 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     simp only [PcOk] at hpc3
     have k3 : Bus.KeepRegs (regsL ++ [.X8]) st2.data st3.data := Bus.KeepRegs.of_block hm3 rfl
     refine one_run hp h hj (hpc3.trans (label10 hp)) hb3 (hd3.trans (hd2.trans hd1))
-      (hk2.trans fun r hr ↦ k3 r (List.mem_append_left _ hr)) (by omega) hi.x25 hi.x24 hi.x19
+      (hk2.trans fun r hr ↦ k3 r (List.mem_append_left _ hr)) (by omega) hi.x27 hi.x26 hi.x19
       ?_ ?_ ?_ cont
     · show (st3.data.regs.getXReg .X11).toBitVec.toNat = _
       rw [NativeRustcVmArm.Bus.Gkr.reg_lit hm3 rfl, hn1]; rfl
@@ -431,8 +432,8 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     hk2.trans fun r hr ↦ k3 r (List.mem_append_left _ hr)
   have h144 : NativeRustcVm.WordAt st2.data.dmem (base m0 2032 + BitVec.ofNat 64 144)
       (UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 24)) := by rw [hd2, hd1]; exact hi.f144
-  have r25 : (st2.data.regs.getXReg .X25).toNat = c.mu.size := by
-    rw [kg hk2 .X25]; exact hi.x25
+  have r27 : (st2.data.regs.getXReg .X27).toNat = c.mu.size := by
+    rw [kg hk2 .X27]; exact hi.x27
   have hpair : PairI m0 c j 0 st.data st3.data := by
     refine ⟨hb3, hd3.trans (hd2.trans hd1), hk3, ?_, ?_, ?_, ?_, ?_, ?_, by omega⟩
     · show (st3.data.regs.getXReg .X8).toNat = _
@@ -440,11 +441,11 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     · show (st3.data.regs.getXReg .X15).toBitVec.toNat = _
       rw [hm3.regs .X15 _ rfl, ev_bin, ev_regU, ev_lit, and_apply, BitVec.toNat_and,
         BitVec.toNat_ofNat]
-      show (st2.data.regs.getXReg .X25).toNat &&& 30 % 2 ^ 64 = _
-      rw [r25, and30 _ (by omega)]
+      show (st2.data.regs.getXReg .X27).toNat &&& 30 % 2 ^ 64 = _
+      rw [r27, and30 _ (by omega)]
       rfl
     · show (st3.data.regs.getXReg .X14).toBitVec = _
-      rw [hm3.regs .X14 _ rfl, ev_regU, kg hk2 .X26]; exact hi.x26
+      rw [hm3.regs .X14 _ rfl, ev_regU, kg hk2 .X28]; exact hi.x28
     · show (st3.data.regs.getXReg .X13).toBitVec = _
       rw [hm3.regs .X13 _ rfl, ev_bin, ev_load, fw_load rfl h144, ev_lit, add_apply,
         UInt64.toBitVec_ofBitVec, NativeRustcVm.addr_add_add]
@@ -470,13 +471,13 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     show (⟨st4.data.regs.X10 ^^^ st4.data.regs.X9, st4.data.regs.X12 ^^^ st4.data.regs.X11⟩ :
       EW) = ⟨st4.data.regs.X9 ^^^ st4.data.regs.X10, st4.data.regs.X11 ^^^ st4.data.regs.X12⟩
     rw [UInt64.xor_comm st4.data.regs.X10, UInt64.xor_comm st4.data.regs.X12]
-  have r25' : (st4.data.regs.getXReg .X25).toNat = c.mu.size := by
-    rw [kg hk4 .X25]; exact hi.x25
-  have r23' : (st4.data.regs.getXReg .X23).toNat = 2 * (c.mu.size / 2) := by
-    rw [kg hk4 .X23]; exact hi.x23
-  have hc11 : (SBool.cmp .eq .W64 (.reg .X25) (.reg .X23)).eval
+  have r27' : (st4.data.regs.getXReg .X27).toNat = c.mu.size := by
+    rw [kg hk4 .X27]; exact hi.x27
+  have r24' : (st4.data.regs.getXReg .X24).toNat = 2 * (c.mu.size / 2) := by
+    rw [kg hk4 .X24]; exact hi.x24
+  have hc11 : (SBool.cmp .eq .W64 (.reg .X27) (.reg .X24)).eval
       (Env.ofMachine st4.data [(base m0 2032, 2032)]) = decide (c.mu.size % 2 = 0) := by
-    rw [sb_cmp, eq_apply, regN .X25 r25', regN .X23 r23']
+    rw [sb_cmp, eq_apply, regN .X27 r27', regN .X24 r24']
     by_cases he : c.mu.size % 2 = 0
     · rw [decide_eq_true he, decide_eq_true (by omega)]
     · rw [decide_eq_false he, decide_eq_false (by omega)]
@@ -486,13 +487,13 @@ theorem masked_run (hp : Placed code k) (h : VerifyLayerPre a s c m0) {j : Nat}
     rw [h01, show 2 * (c.mu.size / 2) = c.mu.size by omega]
   · have hpc5' := pc_false hpc5 (by rw [hc11, decide_eq_false he])
     rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b11Offset + b11.length = k + NativeRustcVmArm.Vm.VerifyLayer.b12Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b11_next]] at hpc5'
-    refine one_run hp h hj hpc5' hb5 (hd5.trans hd4) hk5 (by omega) hi.x25 hi.x24 hi.x19 ?_ ?_ ?_
+    refine one_run hp h hj hpc5' hb5 (hd5.trans hd4) hk5 (by omega) hi.x27 hi.x26 hi.x19 ?_ ?_ ?_
       cont
     · show (st5.data.regs.getXReg .X11).toBitVec.toNat = _
       rw [hm5.regs .X11 _ rfl, ev_bin, ev_regU, ev_lit, and_apply, BitVec.toNat_and,
         BitVec.toNat_ofNat]
-      show (st4.data.regs.getXReg .X25).toNat &&& 30 % 2 ^ 64 = _
-      rw [r25', and30 _ (by omega)]
+      show (st4.data.regs.getXReg .X27).toNat &&& 30 % 2 ^ 64 = _
+      rw [r27', and30 _ (by omega)]
       show 2 * (c.mu.size / 2) = _
       omega
     · show (st5.data.regs.getXReg .X8).toNat = _

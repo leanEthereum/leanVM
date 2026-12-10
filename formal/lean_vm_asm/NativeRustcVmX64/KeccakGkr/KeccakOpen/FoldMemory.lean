@@ -6,24 +6,30 @@ public import NativeRustcVmX64.KeccakGkr.KeccakOpen.FoldStore
 namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off inRange_iff' bytesAt_congr DecArea)
+open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off inRange_iff' bytesAt_congr)
 
 public section
 
 @[expose] def FoldTouch (m0 : MachineData) (n : Nat) (q : BitVec 64) : Prop :=
   MulRange m0 q ∨ NativeRustcVm.InRange (off (rwA m0) (16 * n)) 16 q
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 d d' : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 d d' : MachineData}
 
 theorem fold_touch_frame (h : PreOk a s c m0) {n : Nat} (hn : n < 4096) {q : BitVec 64}
     (hq : FoldTouch m0 n q) :
-    q.toNat < (rspOf m0).toNat - 2208 + 16 ∨ (rspOf m0).toNat - 2208 + 2160 ≤ q.toNat := by
+    q.toNat < (rspOf m0).toNat - 2208 + 24 ∨ (rspOf m0).toNat - 2208 + 2160 ≤ q.toNat := by
   rcases hq with hq | hq
   · exact .inl (by have := hq.2; omega)
   · have := (nums h).sw; have := (nums h).r1; have := (nums h).r2; have := (nums h).w
     have hr := row_off h hn
     rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), hr] at hq
     omega
+
+theorem foldTouch_safe (h : PreOk a s c m0) {n : Nat} (hn : n < 4096) {q : BitVec 64}
+    (hq : FoldTouch m0 n q) : Safe m0 q := by
+  rcases hq with hq | hq
+  · exact mulRange_safe hq
+  · exact store_safe h hn hq
 
 theorem keep_buffer (h : PreOk a s c m0) {n start : Nat} (hn : n < 4096)
     (hstart : 112 ≤ start) (hend : start + 1024 ≤ 2160) {f : Nat → EW}
@@ -40,7 +46,7 @@ theorem keep_buffer (h : PreOk a s c m0) {n start : Nat} (hn : n < 4096)
 theorem keep_words (h : PreOk a s c m0) {n : Nat} (hn : n < 4096)
     {vars : Nat → BitVec 64} {ws : List (Nat × Sym)}
     (hw : Words m0 vars ws d)
-    (hws : ws.all (fun p ↦ decide (16 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true)
+    (hws : ws.all (fun p ↦ decide (24 ≤ p.1) && decide (p.1 + 8 ≤ 64)) = true)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (FoldTouch m0 n)) : Words m0 vars ws d' :=
   hw.keep h hws hs fun _ hq ↦ by
     have hx := fold_touch_frame h hn hq

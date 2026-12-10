@@ -21,7 +21,7 @@ open NativeRustcVm (WordAt EWAt EWsAt)
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData}
   {x1 x2 x3 x4 : EW} {s5 : TState}
 
 /-- Continue from a state at `pc`. -/
@@ -37,9 +37,9 @@ theorem at_pc {R : MachineState → Prop} {pc : Int64} {d : MachineData}
 theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FoldRound.b18Offset))
     (hP : Pt a s0 w m0 x1 x2 x3 x4 s5 (sq (sq s5).2).2
-      [(88, (p3 s5 x2).c0), (64, (p3 s5 x2).c1), (96, (p1 w s5 x1).c0),
+      [(32, (p3 s5 x2).c0), (64, (p3 s5 x2).c1), (96, (p1 w s5 x1).c0),
         (104, (p1 w s5 x1).c1), (48, (beA s5).c0), (40, (beA s5).c1), (56, (alA s5).c0),
-        (32, (alA s5).c1)] st.data)
+        (72, (alA s5).c1)] st.data)
     (h15 : reg st.data .r15 = (p4 s5 x3).c0.toBitVec)
     (h13 : reg st.data .r13 = (p4 s5 x3).c1.toBitVec)
     (hax : reg st.data .rax = (p6 s5 x3 x4).c0.toBitVec)
@@ -68,17 +68,17 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
   have hw1 : Fr m0 st1.data := fr_of_low hP.bd.fr hwf hm1 hmid hs1
     fun q hq ↦ .inr (.inl (Transcript.inRange_mono hq (by omega)))
   have er : ∀ r, (Sym.reg r).eval (stEnv m0 st.data (fun _ ↦ 0) 0) = reg st.data r := fun _ ↦ rfl
-  have el : ∀ {o : Nat} {v : UInt64}, (o, v) ∈ [(88, (p3 s5 x2).c0), (64, (p3 s5 x2).c1),
+  have el : ∀ {o : Nat} {v : UInt64}, (o, v) ∈ [(32, (p3 s5 x2).c0), (64, (p3 s5 x2).c1),
       (96, (p1 w s5 x1).c0), (104, (p1 w s5 x1).c1)] →
       (Sym.load 0 o 8).eval (stEnv m0 st.data (fun _ ↦ 0) 0) = v.toBitVec :=
-    fun hp' ↦ loc_load ((hP.fw.sub (L' := [(88, (p3 s5 x2).c0), (64, (p3 s5 x2).c1),
+    fun hp' ↦ loc_load ((hP.fw.sub (L' := [(32, (p3 s5 x2).c0), (64, (p3 s5 x2).c1),
       (96, (p1 w s5 x1).c0), (104, (p1 w s5 x1).c1)]) (by simp)).get hp')
   have ec0 : WordAt st1.data.dmem (off (pA m0) 0)
       (foldW w x1 x2 x3 x4 (alA s5) (beA s5)).claim.c0 := by
     have := Transcript.wordAt_write hm1 (r := 1) (o := 0) rfl (by omega) (wrote_spec hc0)
     rw [claim0S, NativeRustcVmX64.Arrays.eval_xor, NativeRustcVmX64.Arrays.eval_xor,
       NativeRustcVmX64.Arrays.eval_xor, NativeRustcVmX64.Arrays.eval_xor, er, er, er, hax, hP.r12,
-      h15, el (o := 88) (v := (p3 s5 x2).c0) (by simp),
+      h15, el (o := 32) (v := (p3 s5 x2).c0) (by simp),
       el (o := 96) (v := (p1 w s5 x1).c0) (by simp)] at this
     rw [foldW_claim]
     show WordAt _ _ (x1.c0 ^^^ (p1 w s5 x1).c0 ^^^ (p3 s5 x2).c0 ^^^ (p4 s5 x3).c0 ^^^
@@ -98,7 +98,7 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
     rw [← xor5]
     exact this
   have hfw1 : FW st1.data.dmem m0 [(48, (beA s5).c0), (40, (beA s5).c1), (56, (alA s5).c0),
-      (32, (alA s5).c1)] :=
+      (72, (alA s5).c1)] :=
     FW.call (fun ho hv ↦ wkeep hs1 (fun i hi hq ↦ (fb_not h (x := _ + i) (by omega)).1
       (Transcript.inRange_mono hq (by omega))) hv) (by simp) (hP.fw.sub (by simp))
   /- `b19`: the push, the output. -/
@@ -139,7 +139,7 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
   have hbx2 : reg st2.data .rbx = oA m0 :=
     (hm2.regs .rbx _ ((keptI_spec hk2 (by simp [cs])).trans rfl)).trans (Transcript.eval_ptr rfl)
   have ld : ∀ {o : Nat} {v : UInt64}, (o, v) ∈ [(48, (beA s5).c0), (40, (beA s5).c1),
-      (56, (alA s5).c0), (32, (alA s5).c1)] →
+      (56, (alA s5).c0), (72, (alA s5).c1)] →
       (Sym.load 0 o 8).eval (pushEnv m0 st1.data w.alphas.size) = v.toBitVec :=
     fun hp' ↦ loc_load (hfw1.get hp')
   have wr2 : ∀ {r o : Nat} {b : BitVec 64} {sz : Nat} {v : Sym} {u : UInt64},
@@ -151,10 +151,10 @@ theorem tail (hp : Placed code k) (h : FoldRoundPre a s0 w m0) {st : MachineStat
       have := Transcript.wordAt_write hm2 hb hle (wrote_spec hw)
       rwa [hv, UInt64.ofBitVec_toBitVec] at this
   have wa0 := wr2 (r := 2) (o := 0) rfl (by omega) hwa0 (ld (o := 56) (v := (alA s5).c0) (by simp))
-  have wa1 := wr2 (r := 2) (o := 8) rfl (by omega) hwa1 (ld (o := 32) (v := (alA s5).c1) (by simp))
+  have wa1 := wr2 (r := 2) (o := 8) rfl (by omega) hwa1 (ld (o := 72) (v := (alA s5).c1) (by simp))
   have wo8 := wr2 (r := 3) (o := 8) rfl (by omega) hwo8 (ld (o := 56) (v := (alA s5).c0) (by simp))
   have wo16 := wr2 (r := 3) (o := 16) rfl (by omega) hwo16
-    (ld (o := 32) (v := (alA s5).c1) (by simp))
+    (ld (o := 72) (v := (alA s5).c1) (by simp))
   have wo24 := wr2 (r := 3) (o := 24) rfl (by omega) hwo24
     (ld (o := 48) (v := (beA s5).c0) (by simp))
   have wo32 := wr2 (r := 3) (o := 32) rfl (by omega) hwo32

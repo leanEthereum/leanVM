@@ -33,7 +33,7 @@ theorem lanes_fit {μ k : Nat} (h16 : 16 ≤ μ) (h30 : μ ≤ 30) (hk : k + 1 =
 theorem stackBelow_zero (m : MachineData) : stackBelow m 0 = rspOf m := by
   simp [stackBelow]
 
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **The tail call of `final_level`** at the last level `k`. -/
@@ -88,8 +88,8 @@ theorem final_tail (hp : Placed code k0)
   have hargs : ArgsOk st1.data 1 :=
     ⟨by rw [hrsp]; exact Mapped.keeps c.args.1 hsv.2, by rw [hrsp]; exact c.args.2⟩
   have hpre : FinalLevelPre a s (lvl (logN m0) rate k) ba b w rs st1.data := by
-    refine ⟨?_, hargs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_⟩
+    refine ⟨?_, hargs, ?_, hm.openOk, ?_, ?_, ?_, ?_, ?_, ?_, ?_, qAt_le _ _ _, ?_, ?_, ?_, ?_,
+      ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [ht]; exact c.whirT hat hsm1 hle
     · rw [ht, hd]; exact hm.ts
     · rw [hpa, hd]; exact hm.wa
@@ -117,7 +117,7 @@ theorem final_tail (hp : Placed code k0)
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with (rfl | rfl | rfl | rfl | rfl) | har
       · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, le_rfl⟩
-      · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+      · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
       · exact ⟨(pA m0, whirBytes), by simp, le_rfl, le_rfl⟩
       · exact c.got_level (by omega)
       · exact ⟨(rspOf m0 + 8#64, 8), by simp, le_rfl, le_rfl⟩

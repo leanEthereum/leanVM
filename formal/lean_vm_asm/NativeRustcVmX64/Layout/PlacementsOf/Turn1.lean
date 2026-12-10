@@ -8,14 +8,14 @@ public import NativeRustcVmX64.Arrays.Common
 
 From the head `.L2` (`I1 m0 c c`): `b5` tests the column's slot byte, `b6` its output byte (a
 column with a slot or an output lane is skipped, `I1.skip`), `b7` room, `b8` appends the column
-and its log-size (`append`); `.L1` (`b4`) moves on (`l1`). `loop1` runs the loop to `.L6`.
+and its log-size (`append`); `.L3` (`b4`) moves on (`l1`). `loop1` runs the loop to `.L4`.
 -/
 
 namespace NativeRustcVmX64.Layout.PlacementsOf
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRustcVmX64.Transcript
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
+open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
 
 public section
@@ -66,43 +66,43 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158)
   have hrsp := hF.rsp
   set j := (below c).length with hj
   have hj94 : j ≤ 94 := below_length_le hI.le
-  have hpt := hF.part (o := 1280 + 8 * j) (l := 1272) hb (by omega)
+  have hpt := hF.part (o := 32 + 8 * j) (l := 2536) hb (by omega)
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
     mapped_off (N := 1264) hF.kr.1 (by omega)
   have hkn : (kk m0).toNat + 1264 ≤ 2 ^ 64 := hF.kr.2
   have hknw : NativeRustcVm.NoWrap (kk m0 + BitVec.ofNat 64 (8 * c)) 8 := by
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
-  have hko : NativeRustcVm.Apart (off (fb m0) (1280 + 8 * j)) 1272
+  have hko : NativeRustcVm.Apart (off (fb m0) (32 + 8 * j)) 2536
       (kk m0 + BitVec.ofNat 64 (8 * c)) 8 := by
-    have := hF.part_apart_off (o := 1280 + 8 * j) (l := 1272) (by omega) hF.ko
+    have := hF.part_apart_off (o := 32 + 8 * j) (l := 2536) (by omega) hF.ko
     unfold NativeRustcVm.Apart at this ⊢
     rw [kappasBytes_eq, hF.off_toNat (by omega)] at this
     rw [hF.off_toNat (by omega), toNat_off (by omega)]
     omega
-  let env := Env.ofMachine st.data [(off (fb m0) (1280 + 8 * j), 1272),
+  let env := Env.ofMachine st.data [(off (fb m0) (32 + 8 * j), 2536),
     (kk m0 + BitVec.ofNat 64 (8 * c), 8)] (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of ⟨⟨hpt.1, hpt.2⟩, ⟨Mapped.keeps hkr hb.fr.kept, hknw⟩, trivial⟩
     (List.pairwise_pair.mpr hko)
   have hm : Match env colS st.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial ⟨?_, ?_, trivial⟩
-    · show (idx .rsp .r13).eval env = _
+    · show (idx .rsp .r14).eval env = _
       rw [idx_eval]
-      show reg st.data .rsp + BitVec.ofNat 64 (8 * (reg st.data .r13).toNat) =
-        off (fb m0) (1280 + 8 * j) + BitVec.ofInt 64 (-1272)
-      rw [show reg st.data .rsp = _ from hb.fr.sp, hI.r13, add_m1272, off_sub _ (by omega)
-        (by rw [hF.fb_toNat]; omega), off_add, show 1280 + 8 * j - 1272 = 8 + 8 * j by omega]
-    · show (idx .r14 .rax).eval env = _
+      show reg st.data .rsp + BitVec.ofNat 64 (8 * (reg st.data .r14).toNat) =
+        off (fb m0) (32 + 8 * j) + BitVec.ofInt 64 (-24)
+      rw [show reg st.data .rsp = _ from hb.fr.sp, hI.r14, add_m24, off_sub _ (by omega)
+        (by rw [hF.fb_toNat]; omega), off_add, show 32 + 8 * j - 24 = 8 + 8 * j by omega]
+    · show (idx .r12 .rax).eval env = _
       rw [idx_eval]
-      show reg st.data .r14 + BitVec.ofNat 64 (8 * (reg st.data .rax).toNat) =
+      show reg st.data .r12 + BitVec.ofNat 64 (8 * (reg st.data .rax).toNat) =
         kk m0 + BitVec.ofNat 64 (8 * c) + BitVec.ofInt 64 0
-      rw [hI.r14, hI.rax, ofInt_zero64, BitVec.add_zero]
+      rw [hI.r12, hI.rax, ofInt_zero64, BitVec.add_zero]
   refine exec_at (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b8 hwf nofun hpc hm
     fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hok, hw0, hwa, hwb, h13, hK⟩ := ok_b8
+  obtain ⟨hok, hw0, hwa, hwb, h14, hK⟩ := ok_b8
   have hok' := hok
   simp only [AOk, Bool.and_eq_true] at hok'
   have hw1 : ∀ q, Written env (after b8 colS) q →
-      ∃ x, (x < 8 ∨ 1264 ≤ x ∧ x < 1272) ∧ q = off (off (fb m0) (1280 + 8 * j)) x :=
+      ∃ x, (x < 8 ∨ 2528 ≤ x ∧ x < 2536) ∧ q = off (off (fb m0) (32 + 8 * j)) x :=
     fun q h ↦ by
       obtain ⟨w, hw, b, sz, hb', x, hx1, hx2, rfl⟩ := written_off hwf h
       obtain ⟨hr0, hwo⟩ := hw0 w hw
@@ -111,21 +111,22 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158)
         Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact ⟨x, by omega, rfl⟩
-  have hb1 : B m0 8 st1.data := hb.of_written hF.stack (by decide) hwf hm1 hok (L := 5072)
+  have hb1 : B m0 8 st1.data := hb.of_written hF.stack (by decide) hwf hm1 hok (L := 5088)
     (by decide) slots_ge slots_le fun q h ↦ by
       obtain ⟨x, hx, rfl⟩ := hw1 q h
-      have hx' : x < 1272 := by omega
+      have hx' : x < 2536 := by omega
       rw [off_off]
-      exact Or.inr (hF.part_low (o := 1280 + 8 * j + x) (l := 1) (by omega)
-        (inRange_off_self (b := off (fb m0) (1280 + 8 * j + x)) (N := 1) (j := 0) (by omega)
+      exact Or.inr (hF.part_low (o := 32 + 8 * j + x) (l := 1) (by omega)
+        (inRange_off_self (b := off (fb m0) (32 + 8 * j + x)) (N := 1) (j := 0) (by omega)
           (by omega) |> fun h ↦ by rwa [off_zero] at h))
   -- the new words
-  have new1 : WordAt st1.data.dmem (off (fb m0) (1280 + 8 * j)) c.toUInt64 := by
-    have := wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) (fun t ht ↦ by simpa using hwa t ht)
-    rwa [off_zero, u64_of (show ((Sym.reg .rax).eval env).toNat = c from hI.rax)] at this
-  have new2 : WordAt st1.data.dmem (off (fb m0) (2544 + 8 * j)) (κ m0 c).toUInt64 := by
-    have := wordAt_write hm1 (r := 0) (o := 1264) rfl (by omega) hwb
-    rw [off_off, show 1280 + 8 * j + 1264 = 2544 + 8 * j by omega] at this
+  have new1 : WordAt st1.data.dmem (off (fb m0) (2560 + 8 * j)) c.toUInt64 := by
+    have := wordAt_write hm1 (r := 0) (o := 2528) rfl (by omega) hwa
+    rwa [off_off, show 32 + 8 * j + 2528 = 2560 + 8 * j by omega,
+      u64_of (show ((Sym.reg .rax).eval env).toNat = c from hI.rax)] at this
+  have new2 : WordAt st1.data.dmem (off (fb m0) (32 + 8 * j)) (κ m0 c).toUInt64 := by
+    have := wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) (fun t ht ↦ by simpa using hwb t ht)
+    rw [off_zero] at this
     convert this using 1
     show (κ m0 c).toUInt64 = UInt64.ofBitVec (env.load 1 0 8)
     rw [Arrays.load8_eq]
@@ -134,8 +135,8 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158)
     rw [NativeRustcVm.addr_add_zero, UInt64.ofBitVec_toBitVec, kap_same hF hb hc, κ_eq m0 hc,
       toUInt64_toNat']
   -- the old words, kept
-  have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 1280 + 8 * j ∨
-      (2544 ≤ o ∧ o + 8 ≤ 2544 + 8 * j)) → o < 5072 →
+  have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 32 + 8 * j ∨
+      (40 + 8 * j ≤ o ∧ o + 8 ≤ 2560 + 8 * j)) → o < 5088 →
       WordAt st.data.dmem (off (fb m0) o) v → WordAt st1.data.dmem (off (fb m0) o) v := by
     intro o v ho ho' h
     refine bytesAt_congr h fun i hi ↦ ?_
@@ -144,27 +145,27 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158)
     refine hm1.get?_mem0 hwf fun hw ↦ ?_
     obtain ⟨x, hx, he⟩ := hw1 _ hw
     rw [off_off] at he
-    have := off_inj (b := fb m0) (N := 5128) hF.fnw (by omega) (by omega) he
+    have := off_inj (b := fb m0) (N := 5144) hF.fnw (by omega) (by omega) he
     omega
   have hbl : below (c + 1) = below c ++ [c] := by rw [below_succ, hblk]; rfl
-  have hK' := fun r (hr : r ∈ [Reg64.rax, .rbx, .rbp, .r12, .r14, .r15]) ↦ kreg hm1 hK hr
+  have hK' := fun r (hr : r ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r15]) ↦ kreg hm1 hK hr
   simp only [PcOk] at hpc1
-  refine .done _ ⟨hpc1.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_1_at), hb1, by omega, by omega,
-    by rw [hK' .rax (by simp)]; exact hI.rax, by rw [hK' .r15 (by simp)]; exact hI.r15, ?_,
-    (hK' .rbp (by simp)).trans hI.rbp, (hK' .r12 (by simp)).trans hI.r12,
-    (hK' .r14 (by simp)).trans hI.r14, (hK' .rbx (by simp)).trans hI.rbx,
-    fun q hq ↦ ?_, fun q hq ↦ ?_⟩
-  · show (st1.data.regs.get64 .r13).toNat = _
-    rw [hm1.regs .r13 _ h13, hbl, List.length_append, ← hj]
-    show (BinOp.apply .add .W64 (reg st.data .r13) (BitVec.ofNat 64 1)).toNat = _
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, hI.r13, BitVec.toNat_ofNat]
+  refine .done _ ⟨hpc1.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_3_at), hb1, by omega, by omega,
+    by rw [hK' .rax (by simp)]; exact hI.rax, by rw [hK' .rbx (by simp)]; exact hI.rbx, ?_,
+    (hK' .rbp (by simp)).trans hI.rbp, (hK' .r13 (by simp)).trans hI.r13,
+    (hK' .r12 (by simp)).trans hI.r12, (hK' .r15 (by simp)).trans hI.r15,
+    keep (.inl (by omega)) (by omega) hI.out, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+  · show (st1.data.regs.get64 .r14).toNat = _
+    rw [hm1.regs .r14 _ h14, hbl, List.length_append, ← hj]
+    show (BinOp.apply .add .W64 (reg st.data .r14) (BitVec.ofNat 64 1)).toNat = _
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, hI.r14, BitVec.toNat_ofNat]
     simp only [List.length_singleton]
     omega
   · simp only [hbl, List.length_append, List.length_singleton] at hq
     rcases Nat.lt_or_ge q j with hq' | hq'
     · rw [show (below (c + 1))[q] = (below c)[q] by
         simp only [hbl]; exact List.getElem_append_left hq']
-      exact keep (.inl (by omega)) (by omega) (hI.cols q hq')
+      exact keep (.inr ⟨by omega, by omega⟩) (by omega) (hI.cols q hq')
     · obtain rfl : q = j := by omega
       rw [show (below (c + 1))[j] = c by
         simp only [hbl, hj]; exact List.getElem_concat_length rfl _]
@@ -173,7 +174,7 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158)
     rcases Nat.lt_or_ge q j with hq' | hq'
     · rw [show (below (c + 1))[q] = (below c)[q] by
         simp only [hbl]; exact List.getElem_append_left hq']
-      exact keep (.inr ⟨by omega, by omega⟩) (by omega) (hI.sizes q hq')
+      exact keep (.inl (by omega)) (by omega) (hI.sizes q hq')
     · obtain rfl : q = j := by omega
       rw [show (below (c + 1))[j] = c by
         simp only [hbl, hj]; exact List.getElem_concat_length rfl _]
@@ -196,11 +197,11 @@ theorem turn1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
     rw [SBool.eval, eq8s _ hv5 (UInt8.toNat_lt _), decide_not])
   by_cases hs : slotF c = none
   swap
-  · refine .done _ ⟨(hy (by rw [slotByte_255]; exact hs)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_1_at),
+  · refine .done _ ⟨(hy (by rw [slotByte_255]; exact hs)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_3_at),
       hI1.skip hc ?_⟩
     rw [isBlockF_eq c hc]; simp [hs]
   -- `b6`: the output byte
-  obtain ⟨hwf6, hm6, hv6⟩ := tab_run hF hb1 .keccakOutput length_out hI1.r12 hc hI1.rax
+  obtain ⟨hwf6, hm6, hv6⟩ := tab_run hF hb1 .keccakOutput length_out hI1.r13 hc hI1.rax
   obtain ⟨hok6, hmem6, hK6⟩ := ok_b6
   refine stepR (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b6 nofun
     (hno (by rw [slotByte_255]; exact not_not.mpr hs)) hb1 hwf6 hm6 hok6 hmem6
@@ -212,7 +213,7 @@ theorem turn1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
   obtain ⟨hy2, hno2⟩ := pc_of (P := (if outF c then (1 : UInt8) else 0).toNat = 1) hpc2
     (eq8s _ hv6 hvo)
   by_cases ho : outF c = true
-  · refine .done _ ⟨(hy2 (by simp [ho])).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_1_at), hI2.skip hc ?_⟩
+  · refine .done _ ⟨(hy2 (by simp [ho])).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_3_at), hI2.skip hc ?_⟩
     rw [isBlockF_eq c hc]; simp [ho]
   have hblk : isBlockF c = true := by rw [isBlockF_eq c hc]; simp [hs, ho]
   -- `b7`: room
@@ -224,8 +225,8 @@ theorem turn1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st 
   simp only [PcOk] at hpc3
   obtain ⟨-, hno3⟩ := pc_of (P := ¬ (below c).length < 158) hpc3 (by
     rw [SBool.eval, ult_eval, decide_not]
-    have e : ((Sym.reg .r13).eval (frameEnv m0 st2.data 5120 [] (fun _ ↦ 0) 0)).toNat =
-      (below c).length := hI2.r13
+    have e : ((Sym.reg .r14).eval (frameEnv m0 st2.data 5136 [] (fun _ ↦ 0) 0)).toNat =
+      (below c).length := hI2.r14
     rw [e]; rfl)
   exact append hp hF hc hblk (hno3 (by omega)) hI3
 
@@ -244,14 +245,14 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st : M
     Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
       I1 m0 (c + 1) (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset) ∧
       I1 m0 158 158 s.data)) st := by
-  obtain ⟨hok, hmem, hax, h15, hK⟩ := ok_b4
+  obtain ⟨hok, hmem, hax, h3, hK⟩ := ok_b4
   refine step0 hF (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b4 nofun hpc hI.b hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
-  have hK' := fun r (hr : r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14]) ↦ kreg hm1 hK hr
-  have v15 : ((Sym.bin .add .W64 (.lit 18446744073709551608) (.reg .r15)).eval
-      (frameEnv m0 st.data 5120 [] (fun _ ↦ 0) 0)).toNat = 1264 - 8 * (c + 1) := by
-    show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608) (reg st.data .r15)).toNat = _
-    rw [addM8_eval (by rw [hI.r15]; omega), hI.r15]; omega
+  have hK' := fun r (hr : r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15]) ↦ kreg hm1 hK hr
+  have v15 : ((Sym.bin .add .W64 (.lit 18446744073709551608) (.reg .rbx)).eval
+      (frameEnv m0 st.data 5136 [] (fun _ ↦ 0) 0)).toNat = 1264 - 8 * (c + 1) := by
+    show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608) (reg st.data .rbx)).toNat = _
+    rw [addM8_eval (by rw [hI.rbx]; omega), hI.rbx]; omega
   have hI1 : I1 m0 (c + 1) (c + 1) st1.data :=
     ⟨hb1, hI.le, le_rfl, by
       show (st1.data.regs.get64 .rax).toNat = _
@@ -259,16 +260,17 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 158) {st : M
       show (BinOp.apply .add .W64 (reg st.data .rax) (BitVec.ofNat 64 1)).toNat = _
       simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, hI.rax, BitVec.toNat_ofNat]
       omega, by
-      show (st1.data.regs.get64 .r15).toNat = _
-      rw [hm1.regs .r15 _ h15]; exact v15,
-      by rw [hK' .r13 (by simp)]; exact hI.r13, (hK' .rbp (by simp)).trans hI.rbp,
-      (hK' .r12 (by simp)).trans hI.r12, (hK' .r14 (by simp)).trans hI.r14,
-      (hK' .rbx (by simp)).trans hI.rbx, by rw [hd1]; exact hI.cols, by rw [hd1]; exact hI.sizes⟩
+      show (st1.data.regs.get64 .rbx).toNat = _
+      rw [hm1.regs .rbx _ h3]; exact v15,
+      by rw [hK' .r14 (by simp)]; exact hI.r14, (hK' .rbp (by simp)).trans hI.rbp,
+      (hK' .r13 (by simp)).trans hI.r13, (hK' .r12 (by simp)).trans hI.r12,
+      (hK' .r15 (by simp)).trans hI.r15, by rw [hd1]; exact hI.out, by rw [hd1]; exact hI.cols,
+      by rw [hd1]; exact hI.sizes⟩
   simp only [PcOk] at hpc1
   obtain ⟨hy, hno⟩ := pc_of (P := 1264 - 8 * (c + 1) = 0) hpc1 (by
     rw [eq_eval, v15]; rfl)
   by_cases hl : c + 1 = 158
-  · refine .done _ (.inr ⟨hl, (hy (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_6_at), ?_⟩)
+  · refine .done _ (.inr ⟨hl, (hy (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_4_at), ?_⟩)
     rw [← hl]; exact hI1
   · exact .done _ (.inl ⟨by omega, hno (by omega), hI1⟩)
 

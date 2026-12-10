@@ -32,8 +32,6 @@ public section
 
 variable {m0 : MachineData}
 
-theorem nc_eq : NC = 336 := rfl
-
 /-- The entry's facts, unpacked. -/
 structure P (m0 : MachineData) : Prop where
   st : StackOk m0 NC

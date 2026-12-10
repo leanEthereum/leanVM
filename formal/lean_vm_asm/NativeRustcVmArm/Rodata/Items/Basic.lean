@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Rodata
-public import NativeRustcVmArm.Placed.Basic
+public import Elf.ElfWitness
 public import NativeRustcVmArm.Code.Vm
 public import Elf.Arm.Data
 
@@ -19,7 +19,7 @@ open NativeRustcVm.Data
 set_option Elab.async false
 
 /-- The read-only data's labels are the items', in order. -/
-public theorem labels_rodata : Placement.labels Vm.rodata = Item.all.map itemLabel := by
+public theorem labels_rodata : NativeRustc.ElfWitness.progLabels Vm.rodata = Item.all.map itemLabel := by
   decide +kernel
 
 end NativeRustcVmArm.Rodata

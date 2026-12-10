@@ -14,6 +14,7 @@ public import NativeRustcVmX64.Arrays.SelectorPoint
 public import NativeRustcVmX64.Arrays.BufEW30Extend
 public import NativeRustcVmX64.Arrays.BufEW36Extend
 public import NativeRustcVmX64.Arrays.BufEW63Extend
+public import NativeRustcVmX64.Arrays.BufEW67Extend
 public import NativeRustcVmX64.Arrays.BufEW230Extend
 public import NativeRustcVmX64.Arrays.BufU64x230Extend
 
@@ -22,11 +23,11 @@ public import NativeRustcVmX64.Arrays.BufU64x230Extend
 
 The contracts (`NativeRustcVmX64.Spec.Arrays`) of rustc's array functions, met given `EW::mul`'s:
 `Arrays.Dot.dot_spec`, `Arrays.EqEval.eqEval_spec`, `Arrays.Powers.powers_spec`,
-`Arrays.PolyEval.polyEval_spec`, `Arrays.IndexMleFrom.indexMleFrom_spec`,
+`Arrays.PolyEval.polyEval_spec`, `Arrays.IndexMleFrom.indexMleFrom_spec` (and `EW::square`'s),
 `Arrays.PaddingWeight.paddingWeight_spec`, `Arrays.EqEvalFn.eqEvalFn_spec`,
 `Arrays.ProdE.prodE_spec`, `Arrays.EqKernel.eqKernel_spec`; without callees
 `Arrays.SumE.sumE_spec`, `Arrays.SelectorPoint.selectorPoint_spec`, the `Buf::extend`s
-`Arrays.BufEW{30,36,63,230}Extend.bufEW{30,36,63,230}Extend_spec`,
+`Arrays.BufEW{30,36,63,67,230}Extend.bufEW{30,36,63,67,230}Extend_spec`,
 `Arrays.BufU64x230Extend.bufU64x230Extend_spec`. The build fails if an axiom footprint grows
 beyond Lean's three standard axioms.
 -/
@@ -78,6 +79,10 @@ beyond Lean's three standard axioms.
 /-- info: 'NativeRustcVmX64.Arrays.BufEW63Extend.bufEW63Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmX64.Arrays.BufEW63Extend.bufEW63Extend_spec
+
+/-- info: 'NativeRustcVmX64.Arrays.BufEW67Extend.bufEW67Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmX64.Arrays.BufEW67Extend.bufEW67Extend_spec
 
 /-- info: 'NativeRustcVmX64.Arrays.BufEW230Extend.bufEW230Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

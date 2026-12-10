@@ -1,19 +1,19 @@
 module
 
-public import NativeRustcVmArm.Transcript.FrameRun
+public import NativeRustcVmArm.Transcript.LeWord
 public import NativeRustcVmArm.Code.Vm.TStateNextScalar
 public meta import NativeRustcVmArm.Code.Vm.TStateNextScalar
-public meta import NativeRustcVmArm.Transcript.FrameRun
+public meta import NativeRustcVmArm.Transcript.LeWord
 
 /-!
-# `TState::next_scalar`'s blocks, run by the symbolic executor
+# `TState::next_scalar`'s blocks, run by the symbolic executor (AArch64)
 
-Region 0 the 64-byte frame (X30, X21, X20, X19 at `32` to `64`; `stream_element`'s output at `8`).
-`entryS` at the entry (`b0`: the prologue, the ground tag tested; region 1 the `TState`); `zeroS` at
-`b1` (`None`'s tag); `storeS` at `b2` (the tag X8 stored at the output, region 1, the epilogue);
-`callS` at `b3` (the area, its length and the cursor loaded, `bl stream_element`); `tagS` at `b4`
-(`stream_element`'s tag tested); `someS` at `b5` (the cursor advanced in the `TState`, region 1, the
-element copied to the output, region 2, the epilogue).
+A leaf with no frame. `tsS` at `b0` (the ground challenge's tag word) and `b1` (the bytes' count
+less `16`, into X8): region 0 the `TState` (X1). `bodyS` at `b2`: region 0 the `TState`, region 1
+the output (X0), region 2 the scalar's 16 bytes at the front cursor (the address the `TState` holds
+at `328`); the cursor advanced, the count X8 stored, the tag `1` and the scalar's words, read byte
+by byte (`le8`), stored; then the `ret`. `noneS` at `b3`: region 0 the output, the tag `0` stored,
+the `ret`.
 -/
 
 namespace NativeRustcVmArm.Transcript.NextScalar
@@ -22,57 +22,67 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TStateNextScalar
 
 @[expose] public section
 
-/-- The frame's slots. -/
-def slots : Slots := [(32, .X30), (40, .X21), (48, .X20), (56, .X19)]
+/-- At `b0`, `b1`: the `TState` (region 0, X1). -/
+def tsS : SState := init [(688, false)] .sp [(.X1, .ptr 0 0)]
 
-def entryS : SState := init [(64, true), (760, false)] (.ptr 0 64) [(.X1, .ptr 1 0)]
-def zeroS : SState := init [(64, true)] (.ptr 0 0)
-def storeS : SState := init [(64, true), (24, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
-def callS : SState := init [(64, true), (760, false)] (.ptr 0 0) [(.X1, .ptr 1 0)]
-def tagS : SState := init [(64, true)] (.ptr 0 0)
-def someS : SState :=
-  init [(64, true), (760, false), (24, false)] (.ptr 0 0) [(.X21, .ptr 1 0), (.X19, .ptr 2 0)]
+/-- At `b2`: the `TState` (region 0, X1), the output (region 1, X0), the scalar's bytes (region 2,
+at the address the `TState` holds at `328`). -/
+def bodyS : SState := init [(688, false), (24, false), (16, false)] .sp
+  [(.X1, .ptr 0 0), (.X0, .ptr 1 0)] (aliases := [(.load 0 328 8, (2, 0))])
+
+/-- At `b3`: the output (region 0, X0). -/
+def noneS : SState := init [(24, false)] .sp [(.X0, .ptr 0 0)]
+
+/-- What `b2` leaves: the cursor advanced, the count X8, the tag `1`, the scalar's words. -/
+def BodyOk (S : SState) : Prop :=
+  (∀ t < 8, findWrite 0 (328 + t) S.mem =
+      some (.bin .add .W64 (.load 0 328 8) (.lit 16), t)) ∧
+    (∀ t < 8, findWrite 0 (336 + t) S.mem = some (.reg .X8, t)) ∧
+    (∀ t < 8, findWrite 1 t S.mem = some (.lit 1, t)) ∧
+    (∀ t < 8, findWrite 1 (8 + t) S.mem = some (Transcript.le8 2 0, t)) ∧
+    (∀ t < 8, findWrite 1 (16 + t) S.mem = some (Transcript.le8 2 8, t)) ∧
+    (∀ w ∈ S.mem, (w.r = 0 ∧ 328 ≤ w.off ∧ w.off + w.n ≤ 344) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
+    keeps bodyS S = true ∧ S.reg .X30 = some (.reg .X30)
+
+instance (S : SState) : Decidable (BodyOk S) := by unfold BodyOk; infer_instance
+
+/-- What `b3` leaves: the tag `0`. -/
+def NoneOk (S : SState) : Prop :=
+  (∀ t < 8, findWrite 0 t S.mem = some (.lit 0, t)) ∧
+    (∀ w ∈ S.mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 24) ∧ keeps noneS S = true ∧
+    S.reg .X30 = some (.reg .X30)
+
+instance (S : SState) : Decidable (NoneOk S) := by unfold NoneOk; infer_instance
 
 end
 
 set_option Elab.async false
 
-sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 zeroS
-sym_block run_b2 := exec b2 storeS
-sym_block run_b3 := exec b3 callS
-sym_block run_b4 := exec b4 tagS
-sym_block run_b5 := exec b5 someS
+sym_block run_b0 := exec b0 tsS
+sym_block run_b1 := exec b1 tsS
+sym_block run_b2 := exec b2 bodyS
+sym_block run_b3 := exec b3 noneS
 
-public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 64) ∧
-    (after b0 entryS).reg .X19 = some (.reg .X0) ∧ (after b0 entryS).reg .X1 = some (.ptr 1 0) := by
+public theorem exit_b0 : exec b0 tsS = some (after b0 tsS,
+    .cond (SBool.cmp .eq .W64 (.load 0 304 8) (.lit 0)).not
+      NativeRustcVmArm.Vm.TStateNextScalar.label_3) :=
+  run_b0.trans (by rw [after_eq run_b0])
+public theorem exit_b1 : exec b1 tsS = some (after b1 tsS,
+    .cond (SBool.cmp .ult .W64 (.load 0 336 8) (.lit 16))
+      NativeRustcVmArm.Vm.TStateNextScalar.label_3) :=
+  run_b1.trans (by rw [after_eq run_b1])
+public theorem exit_b2 : exec b2 bodyS = some (after b2 bodyS, .ret) :=
+  run_b2.trans (by rw [after_eq run_b2])
+public theorem exit_b3 : exec b3 noneS = some (after b3 noneS, .ret) :=
+  run_b3.trans (by rw [after_eq run_b3])
+public theorem ok_b0 : keeps tsS (after b0 tsS) = true ∧ (after b0 tsS).mem = [] ∧
+    (∀ r ∈ allXRegs, r ≠ .X8 → (after b0 tsS).reg r = tsS.reg r) := by
   decide +kernel
-public theorem ok_b1 : MidOk slots (after b1 zeroS) = true ∧ (after b1 zeroS).mem = [] ∧
-    (after b1 zeroS).reg .X8 = some (.lit 0) ∧ (after b1 zeroS).reg .X19 = some (.reg .X19) := by
+public theorem ok_b1 : keeps tsS (after b1 tsS) = true ∧ (after b1 tsS).mem = [] ∧
+    (after b1 tsS).reg .X8 = some (.bin .sub .W64 (.load 0 336 8) (.lit 16)) ∧
+    (∀ r ∈ allXRegs, r ≠ .X8 → (after b1 tsS).reg r = tsS.reg r) := by
   decide +kernel
-public theorem ok_b2 : EpiOk 64 slots (after b2 storeS) = true ∧
-    (∀ t < 8, findWrite 1 (0 + t) (after b2 storeS).mem = some (.reg .X8, t)) ∧
-    (∀ w ∈ (after b2 storeS).mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 24) := by
-  decide +kernel
-public theorem ok_b3 : MidOk slots (after b3 callS) = true ∧ (after b3 callS).mem = [] ∧
-    (after b3 callS).reg .X0 = some (.ptr 0 8) ∧ (after b3 callS).reg .X1 = some (.load 1 328 8) ∧
-    (after b3 callS).reg .X2 = some (.load 1 336 8) ∧ (after b3 callS).reg .X3 = some (.load 1 352 8) ∧
-    (after b3 callS).reg .X19 = some (.reg .X19) ∧ (after b3 callS).reg .X20 = some (.load 1 352 8) ∧
-    (after b3 callS).reg .X21 = some (.ptr 1 0) := by
-  decide +kernel
-public theorem ok_b4 : MidOk slots (after b4 tagS) = true ∧ (after b4 tagS).mem = [] ∧
-    (after b4 tagS).reg .X8 = some (.load 0 8 8) ∧ (after b4 tagS).reg .X19 = some (.reg .X19) ∧
-    (after b4 tagS).reg .X20 = some (.reg .X20) ∧ (after b4 tagS).reg .X21 = some (.reg .X21) := by
-  decide +kernel
-public theorem ok_b5 : EpiOk 64 slots (after b5 someS) = true ∧
-    (∀ t < 8, findWrite 1 (352 + t) (after b5 someS).mem =
-      some (.bin .add .W64 (.reg .X20) (.lit 1), t)) ∧
-    (∀ t < 8, findWrite 2 (0 + t) (after b5 someS).mem = some (.lit 1, t)) ∧
-    (∀ t < 8, findWrite 2 (8 + t) (after b5 someS).mem = some (.load 0 16 8, t)) ∧
-    (∀ t < 8, findWrite 2 (16 + t) (after b5 someS).mem = some (.load 0 24 8, t)) ∧
-    (∀ w ∈ (after b5 someS).mem, (w.r = 1 ∧ 352 ≤ w.off ∧ w.off + w.n ≤ 360) ∨
-      (w.r = 2 ∧ w.off + w.n ≤ 24)) := by
-  decide +kernel
+public theorem body_b2 : BodyOk (after b2 bodyS) := by decide +kernel
+public theorem none_b3 : NoneOk (after b3 noneS) := by decide +kernel
 
 end NativeRustcVmArm.Transcript.NextScalar

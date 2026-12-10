@@ -44,7 +44,7 @@ theorem nS_eval [Labels] {env : Env} {r p : Nat} (hr : (env.load 0 16 8).toNat =
   · simp only [BitVec.ult, decide_eq_true_eq, hr, hz] at hc
     rw [hz]; omega
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`b12`**: the chunk's size; a depth `0` on to `b9`, else to `b13`. -/
 theorem b12_step (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {j r : Nat} {s : TState}

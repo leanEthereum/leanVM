@@ -59,11 +59,11 @@ open LeanVM.Protocol.Verifier (Placement)
 /-! ## Stacks -/
 
 /-- The stack `ring_psi` uses: 6 pushes, its 24-byte frame, `EW::mul`'s return address and
-stack. -/
+stack (above `EW::square`'s). -/
 def ringPsiStack : Nat := 80 + ewMulStack
 /-- The stack `ring_coefficients` uses: 6 pushes, its 120-byte frame, the return address and stack
-of `EW::sq_iter` (the larger of its callees', above `EW::mul`'s). -/
-def ringCoefficientsStack : Nat := 176 + ewSqIterStack
+of `EW::mul` or `EW::sq_iter`, the larger. -/
+def ringCoefficientsStack : Nat := 176 + max ewMulStack ewSqIterStack
 /-- The stack `ring_target` uses: 6 pushes, its 2296-byte frame (the images twice, the
 products), the return address and stack of `ring_psi` (the largest of its callees': `poly_eval`,
 `memcpy`, `EW::sq_iter`, `EW::mul`). -/
@@ -73,7 +73,7 @@ address and stack of `ring_target` (the largest of its callees': `grind`, `sampl
 `ring_coefficients`). -/
 def ringSwitchStack : Nat := 432 + ringTargetStack
 /-- The stack `ring_weight` uses: 6 pushes, its 616-byte frame (the powers), `EW::mul`'s return
-address and stack. -/
+address and stack (above `EW::square`'s). -/
 def ringWeightStack : Nat := 672 + ewMulStack
 /-- The stack `ring_claim_weight` uses: 6 pushes, its 40-byte frame (`ring_weight`'s output), the
 return address and stack of `ring_weight` (above `eq_eval_fn`'s and `EW::mul`'s). -/
@@ -153,17 +153,17 @@ variable [Labels]
 
 /-- `ring_switch`'s precondition: the `TState` at RDI represents `s`; `s`'s 64 slices at RSI,
 apart from the `TState` and from the `RingW` at RDX (`OutOk`). -/
-def RingSwitchPre (a : DecArea) (s : TState) (m : MachineData) : Prop :=
+def RingSwitchPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := reg m .rdi; let sl := reg m .rsi; let o := reg m .rdx
   StackOk m ringSwitchStack ∧ RcAt m ringSwitchStack ∧ TStateAt m.dmem t a s ∧
     TStateOk m t a ringSwitchStack ∧ OutOk m t a o ringWBytes ringSwitchStack ∧
     ArrOk m sl coeffCount ringSwitchStack ∧ Apart sl (16 * coeffCount) t tstateBytes ∧
     Apart sl (16 * coeffCount) o ringWBytes ∧
-    GotAt m ringSwitchStack [(t, tstateBytes), (a.words, 8 * a.len), (o, ringWBytes),
+    GotAt m ringSwitchStack [(t, tstateBytes), (a.addr, a.size), (o, ringWBytes),
       (sl, 16 * coeffCount), (rcAddr, 192)] ["memcpy"]
 
 /-- `ring_switch`'s postcondition, for any point the model passes through. -/
-def RingSwitchPost (a : DecArea) (s : TState) (point : Array EW) (m m' : MachineData) : Prop :=
+def RingSwitchPost (a : NativeRustcVm.Region) (s : TState) (point : Array EW) (m m' : MachineData) : Prop :=
   let t := reg m .rdi; let o := reg m .rdx
   let r := (ringSwitch point (arr m (reg m .rsi) coeffCount)).run s
   OkAl m' r.isSome ∧

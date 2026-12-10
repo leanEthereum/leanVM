@@ -20,7 +20,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedO
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -219,7 +219,7 @@ theorem first_b15 (hp : Placed code k)
       omega
     · refine (hm4.regs .X20 _ rfl).trans ?_
       sym_simp
-      show (st3.data.regs.getXReg .X22).toBitVec + BitVec.ofNat 64 120 = _
+      show (st3.data.regs.getXReg .X22).toBitVec + BitVec.ofNat 64 128 = _
       rw [hcom3.x22]
     · rw [k4 .X19 (by simp), hx19, hP0]
     · rw [k4 .X21 (by simp), hx21]

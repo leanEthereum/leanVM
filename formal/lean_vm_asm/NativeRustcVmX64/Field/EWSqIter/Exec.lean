@@ -9,7 +9,7 @@ public meta import NativeRustcVmX64.Code.Vm.EWSqIter
 # `EW::sq_iter`'s blocks, run by the symbolic executor (x86-64)
 
 `b0` (the test of the count), `b1` (the push), and `b5` (the return) from `frameS 16` (its push
-and its call's slot); the loop's blocks `b2` (ending in `call EW::mul`) and `b3`, and the pop
+and its call's slot); the loop's blocks `b2` (ending in `call EW::square`) and `b3`, and the pop
 `b4`, from `midS 16`.
 -/
 

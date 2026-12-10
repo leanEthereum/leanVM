@@ -11,9 +11,9 @@ public meta import NativeRustcVmArm.Code.Vm.VerifyLayer
 Region 0 is the 2032-byte frame below the entry's SP (`frS`, SP its base), but in the blocks
 that touch only other memory and write nothing (`b4`, `b10`, `b13`, `b18`, `b20`): there the
 regions are the elements they load. The other regions: the claim (768 bytes, `b2`, `b15`, `b25`,
-`b33`, `b65`, `b66`, through X19, X20 or the frame's word `136`), `KECCAK_RC` (192 bytes, `b17`,
+`b66`, `b67`, through X19 or the frame's word `136`), `KECCAK_RC` (192 bytes, `b17`,
 `b19`, the index `11 - step` or `23 - step` bounded), an element of the local equality kernel
-(`b53`, `b54`, `b58`, by aliases), the layer's weight written (`b56`).
+(`b54`, `b55`, `b59`, by aliases), the layer's weight written (`b57`).
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
@@ -36,14 +36,12 @@ def frS : SState := init [(2032, true)] (.ptr 0 0)
 def regsS : SState := init [] .sp
 /-- The frame and the claim at X19. -/
 def claim19S : SState := init [(2032, true), (768, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
-/-- The frame and the claim at X20. -/
-def claim20S : SState := init [(2032, true), (768, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 /-- The frame and the claim at the frame's word `136`. -/
 def claimFS : SState :=
   init [(2032, true), (768, false)] (.ptr 0 0) [] [] [] [(.load 0 136 8, (1, 0))]
-/-- The product's element at X28 + X29. -/
+/-- The product's element at X23 + X25. -/
 def prodS : SState :=
-  init [(16, false)] .sp [] [] [] [(.bin .add .W64 (.reg .X28) (.reg .X29), (0, 0))]
+  init [(16, false)] .sp [] [] [] [(.bin .add .W64 (.reg .X23) (.reg .X25), (0, 0))]
 /-- Two masks at X14 - 8, two weights at X13 - 16. -/
 def pairS : SState := init [(16, false), (32, false)] .sp [(.X14, .ptr 0 8), (.X13, .ptr 1 16)]
 /-- A mask at X9, a weight at X10 - 8. -/
@@ -60,22 +58,22 @@ def rc2S : SState :=
 def bits2S : SState := init [(64, false)] .sp [(.X2, .ptr 0 56)]
 /-- Four bit weights at X13 - 56. -/
 def bits13S : SState := init [(64, false)] .sp [(.X13, .ptr 0 56)]
-/-- The claim's value at X20. -/
-def valueS : SState := init [(16, false)] .sp [(.X20, .ptr 0 0)]
-/-- The frame and the kernel's element at the frame's word `144` plus `16 (X9 + X8)`. -/
+/-- The claim's value at X10. -/
+def valueS : SState := init [(16, false)] .sp [(.X10, .ptr 0 0)]
+/-- The kernel's element at X28 plus `16 (X9 + X8)`. -/
 def at3S : SState :=
   init [(2032, true), (16, false)] (.ptr 0 0) [] [] []
-    [(.bin .add .W64 (.bin .add .W64 (.load 0 144 8) (shl4 (.reg .X9))) (shl4 (.reg .X8)), (1, 0))]
-/-- The frame and the kernel's element at the frame's word `144` plus `16 (X11 + X8)`. -/
+    [(.bin .add .W64 (.bin .add .W64 (.reg .X28) (shl4 (.reg .X9))) (shl4 (.reg .X8)), (1, 0))]
+/-- The kernel's element at X28 plus `16 (X11 + X8)`. -/
 def at4S : SState :=
   init [(2032, true), (16, false)] (.ptr 0 0) [] [] []
-    [(.bin .add .W64 (.bin .add .W64 (.load 0 144 8) (shl4 (.reg .X11))) (shl4 (.reg .X8)), (1, 0))]
+    [(.bin .add .W64 (.bin .add .W64 (.reg .X28) (shl4 (.reg .X11))) (shl4 (.reg .X8)), (1, 0))]
 /-- The frame and the kernel's element at the frame's word `96` less 8. -/
 def atjS : SState :=
   init [(2032, true), (16, false)] (.ptr 0 0) [] [] [] [(.load 0 96 8, (1, 8))]
-/-- The frame and the layer's weight at X29 (its low word) and X20 (its high word). -/
+/-- The frame and the layer's weight at X20 (its low word) and X21 (its high word). -/
 def storeS : SState :=
-  init [(2032, true), (16, false)] (.ptr 0 0) [(.X29, .ptr 1 0), (.X20, .ptr 1 8)]
+  init [(2032, true), (16, false)] (.ptr 0 0) [(.X20, .ptr 1 0), (.X21, .ptr 1 8)]
 
 end
 
@@ -114,7 +112,7 @@ sym_block e29 := exec b29 frS
 sym_block e30 := exec b30 frS
 sym_block e31 := exec b31 frS
 sym_block e32 := exec b32 frS
-sym_block e33 := exec b33 claim20S
+sym_block e33 := exec b33 frS
 sym_block e34 := exec b34 frS
 sym_block e35 := exec b35 frS
 sym_block e36 := exec b36 frS
@@ -134,23 +132,24 @@ sym_block e49 := exec b49 frS
 sym_block e50 := exec b50 frS
 sym_block e51 := exec b51 frS
 sym_block e52 := exec b52 frS
-sym_block e53 := exec b53 at3S
-sym_block e54 := exec b54 atjS
-sym_block e55 := exec b55 frS
-sym_block e56 := exec b56 storeS
-sym_block e57 := exec b57 frS
-sym_block e58 := exec b58 at4S
-sym_block e59 := exec b59 frS
+sym_block e53 := exec b53 frS
+sym_block e54 := exec b54 at3S
+sym_block e55 := exec b55 atjS
+sym_block e56 := exec b56 frS
+sym_block e57 := exec b57 storeS
+sym_block e58 := exec b58 frS
+sym_block e59 := exec b59 at4S
 sym_block e60 := exec b60 frS
 sym_block e61 := exec b61 frS
 sym_block e62 := exec b62 frS
 sym_block e63 := exec b63 frS
 sym_block e64 := exec b64 frS
-sym_block e65 := exec b65 claimFS
-sym_block e66 := exec b66 claim19S
-sym_block e67 := exec b67 frS
+sym_block e65 := exec b65 frS
+sym_block e66 := exec b66 claimFS
+sym_block e67 := exec b67 claim19S
 sym_block e68 := exec b68 frS
 sym_block e69 := exec b69 frS
 sym_block e70 := exec b70 frS
+sym_block e71 := exec b71 frS
 
 end NativeRustcVmArm.KeccakGkr.VerifyLayer

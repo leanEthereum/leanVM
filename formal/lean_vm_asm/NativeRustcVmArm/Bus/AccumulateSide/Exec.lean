@@ -53,8 +53,8 @@ def sT : SState :=
 /-- The layout's heights and rows, through the frame words at 48 and 40; the owner X20 below
 `6`. -/
 def sQ : SState :=
-  init [(12096, true), (120, false)] (.ptr 0 0) [] [] [(.reg .X20, 6)]
-    [(.load 0 48 8, 1, 24), (.load 0 40 8, 1, 72)]
+  init [(12096, true), (128, false)] (.ptr 0 0) [] [] [(.reg .X20, 6)]
+    [(.load 0 48 8, 1, 32), (.load 0 40 8, 1, 80)]
 /-- The output through the frame word at 16. -/
 def sO : SState := init [(12096, true), (24, false)] (.ptr 0 0) [] [] [] [(.load 0 16 8, 1, 0)]
 /-- The output at X10. -/

@@ -19,7 +19,7 @@ open NativeRustcVm.KeccakGkr (scratchBytes outBytes KeccakOutAt)
 
 public section
 
-variable {a : DecArea} {s : TState} {cs : Array ColumnClaimW} {inst output : Array EW}
+variable {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW} {inst output : Array EW}
   {m0 : MachineData}
 
 /-- The model's run. -/
@@ -40,11 +40,12 @@ theorem post_of [Labels] {m m' : MachineData} (hfr : VFr m0 m) (hd : m'.dmem = m
     refine hfr.same q fun h ↦ hq ?_
     rcases h with h | h
     · exact ⟨stackRegion m0 verifyKeccakStack, List.mem_cons_self, h⟩
-    · rcases h with h | h | h | h
+    · rcases h with h | h | h | h | h
       · exact ⟨⟨tA m0, tstateBytes⟩, .tail _ (.head _), h⟩
       · exact ⟨⟨scA m0, scratchBytes⟩, .tail _ (.tail _ (.head _)), h⟩
-      · exact ⟨⟨clA m0, NativeRustcVm.Layout.claimsBytes⟩, .tail _ (.tail _ (.tail _ (.head _))), h⟩
-      · exact ⟨⟨oA m0, outBytes⟩, .tail _ (.tail _ (.tail _ (.tail _ (.head _)))), h⟩
+      · exact ⟨⟨clA m0, NativeRustcVm.Layout.claimsBytes⟩, .tail _ (.tail _ (.tail _ (.tail _ (.head _)))), h⟩
+      · exact ⟨⟨oA m0, outBytes⟩, .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))), h⟩
+      · exact ⟨⟨sdA m0, NativeRustcVm.Field.scaledBytes⟩, .tail _ (.tail _ (.tail _ (.head _))), h⟩
 
 variable [Host] {k : Nat}
 

@@ -5,9 +5,9 @@ public import NativeRustcVmArm.Whir.FoldRound.MulStep
 /-!
 # `fold_round`: the six products
 
-From `b12` (`AtB12`): `P1 = α·(claim + u0)` (`b12`, reading the claim from the state), `P2 = α·α`
-(`b13`), `P3 = P2·v` (`b14`), `P4 = β·c0` (`b15`), `P5 = α·β` (`b16`), `P6 = P5·(c1 + c0)` (`b17`),
-to `b18` (`AtB18`), the partial products saved in the frame.
+From `b12` (`AtB12`): `P1 = α·(claim + u0)` (`b12`, reading the claim from the state), `P2 = α²`
+(`b13`, `EW::square`), `P3 = P2·v` (`b14`), `P4 = β·c0` (`b15`), `P5 = α·β` (`b16`),
+`P6 = P5·(c1 + c0)` (`b17`), to `b18` (`AtB18`), the partial products saved in the frame.
 -/
 
 namespace NativeRustcVmArm.Whir.FoldRound
@@ -24,7 +24,7 @@ abbrev beA (s5 : TState) : EW := (sq (sq s5).2).1
 /-- The products. -/
 def p1 (w : WhirStateW) (s5 : TState) (u0 : EW) : EW :=
   EW.mul (alA s5) ⟨w.claim.c0 ^^^ u0.c0, w.claim.c1 ^^^ u0.c1⟩
-def p3 (s5 : TState) (v : EW) : EW := EW.mul (EW.mul (alA s5) (alA s5)) v
+def p3 (s5 : TState) (v : EW) : EW := EW.mul (alA s5).square v
 def p4 (s5 : TState) (c0 : EW) : EW := EW.mul (beA s5) c0
 def p6 (s5 : TState) (c0 c1 : EW) : EW :=
   EW.mul (EW.mul (alA s5) (beA s5)) ⟨c1.c0 ^^^ c0.c0, c1.c1 ^^^ c0.c1⟩
@@ -37,18 +37,19 @@ section
 variable [Labels]
 
 /-- **At `b18`.** -/
-structure AtB18 (a : DecArea) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (s5 : TState)
+structure AtB18 (a : NativeRustcVm.Region) (s0 : TState) (w : WhirStateW) (m0 : MachineData) (s5 : TState)
     (u0 v c0 c1 : EW) (st : MachineData) : Prop where
   tb : Tb a w m0 (sq (sq s5).2).2 st
   x0 : st.regs.X0 = (p6 s5 c0 c1).c0
   x1 : st.regs.X1 = (p6 s5 c0 c1).c1
   x28 : st.regs.X28 = (p4 s5 c0).c0
-  x29 : st.regs.X29 = u0.c0
+  x21 : st.regs.X21 = u0.c0
   x24 : st.regs.X24 = u0.c1
-  x22 : st.regs.X22 = (alA s5).c1
+  x25 : st.regs.X25 = (alA s5).c1
+  x29 : st.regs.X29 = (beA s5).c0
   x23 : st.regs.X23 = (beA s5).c1
-  fw : FW st.dmem m0 [(56, (p1 w s5 u0).c0), (64, (p1 w s5 u0).c1), (32, (p3 s5 v).c0),
-    (40, (p3 s5 v).c1), (24, (p4 s5 c0).c1), (16, (beA s5).c0), (8, (alA s5).c0)]
+  fw : FW st.dmem m0 [(40, (p1 w s5 u0).c0), (48, (p1 w s5 u0).c1), (16, (p3 s5 v).c0),
+    (24, (p3 s5 v).c1), (8, (p4 s5 c0).c1), (0, (alA s5).c0)]
   model : (foldRound w).run s0 = some ((foldW w u0 v c0 c1 (alA s5) (beA s5),
     ⟨alA s5, beA s5⟩), (sq (sq s5).2).2)
 
@@ -61,11 +62,11 @@ theorem FW.append {d : Mem 64} {m0 : MachineData} {L L' : List (Nat × UInt64)} 
 
 /-- The frame and the state's head. -/
 abbrev stateEnv (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(base m0 208, 208), (pA m0, 24)]
+  Env.ofMachine st [(base m0 192, 192), (pA m0, 24)]
 
 end
 
-variable [Host] {a : DecArea} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 theorem state_wf (h : FoldRoundPre a s0 w m0) {st : MachineData} (hf : FFr m0 st) :
     (stateEnv m0 st).WF := by

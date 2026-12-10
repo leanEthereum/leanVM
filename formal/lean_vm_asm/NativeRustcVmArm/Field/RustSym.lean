@@ -5,9 +5,10 @@ public import NativeRustcVmArm.Field.Norm
 /-!
 # `field.rs`'s products as symbolic values
 
-`Field.clmulLow`, `clmul`, `reduce` and `ewMul` (`NativeRustcVm.Field.Rust`) built as symbolic
-values of their arguments (`clmulLowS`, …), each evaluating to the transcription of the
-arguments' values (`eval_clmulLowS`, …), for `Lin.check` to compare with rustc's.
+`Field.clmulLow`, `clmul`, `reduce`, `ewMul` and `spread` (`NativeRustcVm.Field.Rust`) built as
+symbolic values of their arguments (`clmulLowS`, …, `spreadS`), each evaluating to the
+transcription of the arguments' values (`eval_clmulLowS`, …, `eval_spreadS`), for `Lin.check` to
+compare with rustc's.
 -/
 
 namespace NativeRustcVmArm.Field
@@ -61,6 +62,15 @@ def ewMulS (a0 a1 b0 b1 : Sym) : Sym × Sym :=
   let sh := orS (shlS p1.2 1) (shrS p1.1 63)
   (reduceS (xorS p0.1 p1.1) (xorS p0.2 p1.2), reduceS (xorS ml sl) (xorS mh sh))
 
+/-- A step of `spread`. -/
+def spreadStepS (s m : Nat) (x : Sym) : Sym := andS (orS x (shlS x s)) m
+
+/-- `spread`. -/
+def spreadS (a : Sym) : Sym :=
+  spreadStepS 1 0x5555555555555555 <| spreadStepS 2 0x3333333333333333 <|
+    spreadStepS 4 0x0F0F0F0F0F0F0F0F <| spreadStepS 8 0x00FF00FF00FF00FF <|
+    spreadStepS 16 0x0000FFFF0000FFFF <| andS a 0x00000000FFFFFFFF
+
 variable [Labels] (env : Env)
 
 theorem eval_clmulLowS (a b : Sym) :
@@ -87,6 +97,16 @@ theorem eval_ewMulS (a0 a1 b0 b1 : Sym) :
       NativeRustcVm.Field.ewMul (a0.eval env) (a1.eval env) (b0.eval env) (b1.eval env) := by
   simp only [ewMulS, NativeRustcVm.Field.ewMul, eval_reduceS, xorS, orS, shlS, shrS, Sym.eval,
     eor_apply, orr_apply, lsl_apply, lsr_apply, eval_clmulS_fst, eval_clmulS_snd]
+
+theorem eval_spreadStepS (s m : Nat) (x : Sym) :
+    (spreadStepS s m x).eval env =
+      NativeRustcVm.Field.spreadStep s (BitVec.ofNat 64 m) (x.eval env) := by
+  simp only [spreadStepS, andS, orS, shlS, Sym.eval, and_apply, orr_apply, lsl_apply,
+    NativeRustcVm.Field.spreadStep]
+
+theorem eval_spreadS (a : Sym) :
+    (spreadS a).eval env = NativeRustcVm.Field.spread (a.eval env) := by
+  simp only [spreadS, eval_spreadStepS, andS, Sym.eval, and_apply, NativeRustcVm.Field.spread]
 
 end
 

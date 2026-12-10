@@ -26,7 +26,7 @@ open NativeRustcVm.Transcript NativeVm.Model NativeRustcArm
 /-- At the loop's head, `i` elements read and stored: the frame, the `TState` (X20), the output's
 end (X21) and cursor (X19), the first `i` elements and the state after them, nothing changed but
 the output, the `TState` and the stack. -/
-structure Inv (m0 : MachineData) (a : DecArea) (s : TState) (i : Nat) (d : MachineData) : Prop where
+structure Inv (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (i : Nat) (d : MachineData) : Prop where
   frame : Frame m0 64 slots d
   x20 : d.regs.X20.toBitVec = m0.regs.X0.toBitVec
   x21 : d.regs.X21.toBitVec = off m0.regs.X1.toBitVec (16 * m0.regs.X2.toNat)
@@ -82,7 +82,7 @@ theorem finish {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j) (hne : b
 or `0` on a rejection. -/
 theorem step (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    {a : DecArea} {s : TState} {m0 : MachineData} (hpre : ReadScalarsPre a s m0) {i : Nat}
+    {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : ReadScalarsPre a s m0) {i : Nat}
     (hi : i < m0.regs.X2.toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateReadScalars.b2Offset))
     (hI : Inv m0 a s i st.data) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -98,12 +98,12 @@ theorem step (hp : Placed code k)
   have hn : readScalarsStack ≤ m0.regs.SP.toNat := hst.2.1
   have hfnw : fb.toNat + 64 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 64) (by omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 760 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 688 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 16 * n ≤ 2 ^ 64 := hon
   have hsnw : NativeRustcVm.NoWrap (stackBelow m0 readScalarsStack) readScalarsStack := by
     show _ + readScalarsStack ≤ _
     rw [toNat_stackBelow hn]; have := m0.regs.SP.toNat_lt; omega
-  have hTF : NativeRustcVm.Apart t 760 fb 64 := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 688 fb 64 := apart_frame htok.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o (16 * n) fb 64 := apart_frame hoS hn (by decide)
   have hslot : ∀ p ∈ slots, ∀ j < 8, NativeRustcVm.InRange fb 64 (off fb (p.1 + j)) :=
     fun p hp j hj ↦ inRange_off_self (by have := slots_le p hp; omega) (by omega)
@@ -277,7 +277,7 @@ theorem step (hp : Placed code k)
       omega
     · rw [hxs]; exact hel6
   have hR6 : ∀ q, NativeRustcVm.InRange w 16 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q := by
     intro q hq
     have hq' : NativeRustcVm.InRange o (16 * n) q := inRange_sub hon (by omega) (by omega) hq
     exact ⟨fun h ↦ not_inRange_of_apart hoT hon hTn hq' h,
@@ -351,7 +351,7 @@ theorem step (hp : Placed code k)
 /-- **`TState::read_scalars` meets its contract.** -/
 theorem readScalars_spec (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (a : DecArea) (s : TState) :
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s) := by
   intro m0 hpre
   obtain ⟨hst, hrc, hts, htok, ⟨hom, hon, hoT, hoA, hoS, hoR⟩⟩ := id hpre
@@ -363,8 +363,8 @@ theorem readScalars_spec (hp : Placed code k)
   have hfnw : fb.toNat + 64 ≤ 2 ^ 64 :=
     frame_noWrap (m := m0) (F := 64) (by have : readScalarsStack = 608 := rfl; omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 760 fb 64 := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb 64 := apart_frame htok.2.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 688 fb 64 := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr (a.size) fb 64 := apart_frame htok.2.1 hn (by decide)
   -- `b0`: `n = 0`?
   unfold NativeRustcVmArm.Vm.TStateReadScalars.entryLabel
   rw [hp.label (j := NativeRustcVmArm.Vm.TStateReadScalars.entryOffset) NativeRustcVmArm.Vm.TStateReadScalars.entry_at]

@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.KinvSq.Names
-public import NativeRustcVmArm.Code.Vm.Kmul.Names
+public import NativeRustcVmArm.Code.Vm.FieldKsquare.Names
 public import NativeRustcVmArm.Field.KinvSq.Exec
 public import NativeRustcVmArm.Field.Prologue
 public import NativeRustcVmArm.Field.W32
@@ -9,7 +9,7 @@ public import NativeRustcVmArm.Field.W32
 /-!
 # `kinv::sq` on AArch64
 
-`kinvSq_spec`: rustc's `kinv::sq(v, n)`, placed anywhere in the program, given `kmul`'s contract,
+`kinvSq_spec`: rustc's `kinv::sq(v, n)`, placed anywhere in the program, given `ksquare`'s contract,
 returns `v` squared `n` times for a nonzero `n` (W1). The prologue saves X30 and X19 and keeps the
 count in W19; the loop's head (`Inv`) holds `v` squared `i` times in X0 and `n - i` in X19.
 -/
@@ -66,7 +66,7 @@ theorem ksqIter_succ (i : Nat) (v : UInt64) :
 
 /-- **One squaring**: from the loop's head, back to it or returned. -/
 theorem step (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KinvSqPre m0) (hsl : Slots m0 m1 16 slots) {i : Nat}
     {st : MachineState} (hI : Inv m0 m1 k i st) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Inv m0 m1 k (i + 1) st') st := by
@@ -78,12 +78,11 @@ theorem step (hp : Placed code k)
   subst hpc
   refine block hF (hb1 hp) run_b1 rfl rfl (by decide +kernel) fun st1 hm1 hpc1 hF1 ↦ ?_
   have h10 : st1.data.regs.X0 = d.regs.X0 := Match.reg_eq (r := .X0) (match_nil d) hm1 rfl rfl
-  have h11 : st1.data.regs.X1 = d.regs.X0 := UInt64.toBitVec_inj.mp (hm1.regs .X1 _ rfl)
   have h119 : st1.data.regs.X19 = d.regs.X19 := Match.reg_eq (r := .X19) (match_nil d) hm1 rfl rfl
-  refine call g hF1 hpc1 (S := kmulStack) (by decide) hkmul id (fun _ _ h ↦ h.2)
+  refine call g hF1 hpc1 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
     fun st2 hpc2 hq hF2 ↦ ?_
   have h20 : st2.data.regs.X0 = ksqIter (i + 1) m0.regs.X0 := by
-    rw [hq.1, h10, h11, hx0]; rfl
+    rw [hq.1, h10, hx0]; rfl
   have h219 : st2.data.regs.X19 = d.regs.X19 := (hq.2.2.1 .X19 rfl).trans h119
   obtain ⟨d2, pc2⟩ := st2
   simp only [show k + NativeRustcVmArm.Vm.KinvSq.b1Offset + b1.length = k + NativeRustcVmArm.Vm.KinvSq.b2Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.KinvSq.b1_next]] at hpc2
@@ -123,7 +122,7 @@ theorem step (hp : Placed code k)
       h319⟩)
 
 /-- **`kinv::sq` squares `n` times.** -/
-theorem kinvSq_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+theorem kinvSq_spec (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
     Spec (Labels.label NativeRustcVmArm.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost := by
   intro m0 hpre
   have g := geo hpre
@@ -138,7 +137,7 @@ theorem kinvSq_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustc
       rw [hm1.regs .X19 _ rfl]
       exact trunc32_toNat _
   exact Sym.loop (fun μ st ↦ ∃ i, μ = kinvSqCount m0 - i ∧ Inv m0 st1.data k i st)
-    (fun _ _ ⟨i, hμ, hI⟩ ↦ Eventually.mono (step hp hkmul hpre hsl hI) fun st' h ↦
+    (fun _ _ ⟨i, hμ, hI⟩ ↦ Eventually.mono (step hp hksq hpre hsl hI) fun st' h ↦
       h.imp_right fun h' ↦ ⟨kinvSqCount m0 - (i + 1), by have := hI.lt; omega, i + 1, rfl, h'⟩)
     ⟨0, rfl, hI⟩
 

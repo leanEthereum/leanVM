@@ -30,12 +30,12 @@ theorem reg_of [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match e
 
 theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 480 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 496 := by decide
 
 /-- A frame with no outputs is one with any. -/
 theorem Fr.weaken {m0 m : MachineData} {outs' : BitVec 64 → Prop}
-    (h : Fr m0 480 keccakPhaseStack slots keep (fun _ ↦ False) m) :
-    Fr m0 480 keccakPhaseStack slots keep outs' m where
+    (h : Fr m0 496 keccakPhaseStack slots keep (fun _ ↦ False) m) :
+    Fr m0 496 keccakPhaseStack slots keep outs' m where
   sp := h.sp
   keep := h.keep
   slots := h.slots
@@ -43,39 +43,39 @@ theorem Fr.weaken {m0 m : MachineData} {outs' : BitVec 64 → Prop}
   kept := h.kept
 
 section
-variable [Labels] {a : DecArea} {m0 m : MachineData} {outs' : BitVec 64 → Prop}
+variable [Labels] {a : Region} {m0 m : MachineData} {outs' : BitVec 64 → Prop}
 
-theorem fb_toNat (hn : Nums a m0) : (fb m0).toNat = m0.regs.SP.toNat - 480 :=
+theorem fb_toNat (hn : Nums a m0) : (fb m0).toNat = m0.regs.SP.toNat - 496 :=
   base_toNat (by have := hn.hN; omega)
 
 theorem frame_ok (hn : Nums a m0) (hS : StackOk m0 keccakPhaseStack) :
-    Mapped m0.dmem (fb m0) 480 ∧ NoWrap (fb m0) 480 :=
+    Mapped m0.dmem (fb m0) 496 ∧ NoWrap (fb m0) 496 :=
   ⟨frame_mapped hS (by rw [stack_eq]; decide), base_noWrap (by have := hn.hN; omega)⟩
 
 /-- The environment of the frame. -/
 theorem wfF (hn : Nums a m0) (hS : StackOk m0 keccakPhaseStack)
-    (hfr : Fr m0 480 keccakPhaseStack slots keep outs' m) :
-    (Env.ofMachine m [(fb m0, 480)]).WF :=
+    (hfr : Fr m0 496 keccakPhaseStack slots keep outs' m) :
+    (Env.ofMachine m [(fb m0, 496)]).WF :=
   Env.wf_of ⟨⟨Mapped.kept' (frame_ok hn hS).1 hfr.kept, (frame_ok hn hS).2⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
 /-- The frame from SP. -/
 theorem matchF (_hn : Nums a m0) (hS : StackOk m0 keccakPhaseStack)
-    (hfr : Fr m0 480 keccakPhaseStack slots keep outs' m) :
-    Match (Env.ofMachine m [(fb m0, 480)]) midS m :=
+    (hfr : Fr m0 496 keccakPhaseStack slots keep outs' m) :
+    Match (Env.ofMachine m [(fb m0, 496)]) midS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (by rw [stack_eq]; decide) (by decide), trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 /-- **A range apart from the stack** is as at the entry while the frame has no outputs. -/
-theorem same_m0 (hn : Nums a m0) (hfr : Fr m0 480 keccakPhaseStack slots keep (fun _ ↦ False) m)
+theorem same_m0 (hn : Nums a m0) (hfr : Fr m0 496 keccakPhaseStack slots keep (fun _ ↦ False) m)
     {A : BitVec 64} {n : Nat} (hW : A.toNat + n ≤ 2 ^ 64)
-    (hA : A.toNat + n ≤ m0.regs.SP.toNat - 7488 ∨ m0.regs.SP.toNat ≤ A.toNat) :
+    (hA : A.toNat + n ≤ m0.regs.SP.toNat - 7520 ∨ m0.regs.SP.toNat ≤ A.toNat) :
     Same m0.dmem m.dmem A n := by
   refine NativeRustcVm.Layout.Same.of_sameOutside hfr.same fun j hj hq ↦ ?_
   rcases hq with hq | hq
   · have hN := hn.hN
     have hSP := m0.regs.SP.toNat_lt
-    have hbN : (base m0 keccakPhaseStack).toNat = m0.regs.SP.toNat - 7488 := by
+    have hbN : (base m0 keccakPhaseStack).toNat = m0.regs.SP.toNat - 7520 := by
       rw [stack_eq]; exact base_toNat hN
     rw [Sym.inRange_iff (by rw [hbN, stack_eq]; omega), hbN, stack_eq,
       NativeRustcVm.toNat_add_ofNat (by omega)] at hq
@@ -86,14 +86,15 @@ end
 
 /-! ## The output lanes -/
 
-/-- **The zeros the prologue stores**: words `0` to `49` of region 0. -/
+/-- **The zeros the prologue stores**: words `0` to `49` from `16` of region 0. -/
 theorem zeros [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 480))
-    (hz : ∀ i < 50, ∀ j < 8, findWrite 0 (8 * i + j) S.mem = some (.lit 0, j)) :
-    ∀ i < 50, NativeRustcVm.WordAt m.dmem (b + BitVec.ofNat 64 (8 * i)) 0 := by
+    {b : BitVec 64} (hb : env.regions[0]? = some (b, 496))
+    (hz : ∀ i < 50, ∀ j < 8, findWrite 0 (16 + 8 * i + j) S.mem = some (.lit 0, j)) :
+    ∀ i < 50, NativeRustcVm.WordAt m.dmem (b + BitVec.ofNat 64 16 + BitVec.ofNat 64 (8 * i)) 0 := by
   intro i hi
-  have := Sumcheck.Match.wordAt_write hm hb (r := 0) (o := 8 * i) (v := .lit 0) (by omega)
+  have := Sumcheck.Match.wordAt_write hm hb (r := 0) (o := 16 + 8 * i) (v := .lit 0) (by omega)
     fun j hj ↦ hz i hi j hj
+  rw [NativeRustcVm.addr_add_add]
   have e : UInt64.ofBitVec ((Sym.lit 0).eval env) = 0 := by
     simp only [Sym.eval]; rfl
   rw [e] at this

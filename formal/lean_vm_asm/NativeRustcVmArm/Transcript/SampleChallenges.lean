@@ -27,7 +27,7 @@ open NativeRustcVm.Transcript NativeVm.Model NativeRustcArm
 /-- At the loop's head, `i` challenges stored: the frame, the `TState` (X20), the output's end
 (X21) and cursor (X19), the first `i` challenges and the state after them, nothing changed but the
 output, the `TState` and the stack. -/
-structure Inv (m0 : MachineData) (a : DecArea) (s : TState) (i : Nat) (d : MachineData) : Prop where
+structure Inv (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (i : Nat) (d : MachineData) : Prop where
   frame : Frame m0 32 slots d
   x20 : d.regs.X20.toBitVec = m0.regs.X0.toBitVec
   x21 : d.regs.X21.toBitVec = off m0.regs.X1.toBitVec (16 * m0.regs.X2.toNat)
@@ -77,7 +77,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 sampleC
 /-- **One round of the loop**: a challenge squeezed and stored; the loop goes on or returns. -/
 theorem step (hp : Placed code k)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    {a : DecArea} {s : TState} {m0 : MachineData} (hpre : SampleChallengesPre a s m0) {i : Nat}
+    {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : SampleChallengesPre a s m0) {i : Nat}
     (hi : i < m0.regs.X2.toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateSampleChallenges.b2Offset))
     (hI : Inv m0 a s i st.data) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -93,12 +93,12 @@ theorem step (hp : Placed code k)
   have hn : sampleChallengesStack ≤ m0.regs.SP.toNat := hst.2.1
   have hfnw : fb.toNat + 32 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 32) (by omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 760 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 688 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 16 * n ≤ 2 ^ 64 := hon
   have hsnw : NativeRustcVm.NoWrap (stackBelow m0 sampleChallengesStack) sampleChallengesStack := by
     show _ + sampleChallengesStack ≤ _
     rw [toNat_stackBelow hn]; have := m0.regs.SP.toNat_lt; omega
-  have hTF : NativeRustcVm.Apart t 760 fb 32 := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 688 fb 32 := apart_frame htok.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o (16 * n) fb 32 := apart_frame hoS hn (by decide)
   obtain ⟨hf, hx20, hx21, hx19, ⟨xs, s', hrun, hews, hts'⟩, hsame⟩ := hI
   have hxs : xs.size = i := pushes_size hrun
@@ -137,12 +137,12 @@ theorem step (hp : Placed code k)
   have hpre3 : SqueezePre s'.sponge st3.data := by
     unfold SqueezePre
     rw [hX0₃]
-    have h1 : t.toNat + 760 ≤ (stackBelow m0 sampleChallengesStack).toNat ∨
+    have h1 : t.toNat + 688 ≤ (stackBelow m0 sampleChallengesStack).toNat ∨
         (stackBelow m0 sampleChallengesStack).toNat + sampleChallengesStack ≤ t.toNat := htok.1
-    have h2 : t.toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     refine ⟨stackOk_callee hst hf3.kept hf3.sp (by decide) (by decide) (by decide),
       RcAt.callee hrc (rc_keep hso3 hrcOut) hn (by decide) h3sp (by decide),
-      ⟨fun j hj ↦ hts3.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_,
+      ⟨fun j hj ↦ hts3.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_,
         apart_callee (n := sampleChallengesStack) (F := 32) ?_ hf3.sp hn (by decide) (by decide),
         ?_⟩, hts3.sponge⟩
     · show t.toNat + 328 ≤ 2 ^ 64; omega
@@ -154,7 +154,7 @@ theorem step (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow m0 sampleChallengesStack) sampleChallengesStack q ∧
         ¬ NativeRustcVm.InRange fb 32 q :=
     fun q hq ↦ inRange_callee hf3.sp hn (by decide) (by decide) hq
-  have hT328 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 760 q :=
+  have hT328 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 688 q :=
     fun q h ↦ inRange_sub hTn (le_refl _) (by simp only [spongeBytes]; omega) h
   have hf4 : Frame m0 32 slots st4.data := by
     refine Frame.call hf3 hsv4 hs4 (fun q hq ↦ ?_) hfnw slots_le
@@ -167,7 +167,7 @@ theorem step (hp : Placed code k)
       (fun q hq ↦ hs4 q ?_) hsp4
     rintro (h | h)
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 328)
-        (hTn' : NativeRustcVm.NoWrap t 760) (by decide) (by rwa [off_zero])
+        (hTn' : NativeRustcVm.NoWrap t 688) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h)
   have hlen : 16 * xs.toList.length ≤ 16 * n := by
@@ -237,7 +237,7 @@ theorem step (hp : Placed code k)
       omega
     · rw [hxs]; exact hel
   have hR5 : ∀ q, NativeRustcVm.InRange w 16 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q := by
     intro q hq
     have hq' : NativeRustcVm.InRange o (16 * n) q := by
       refine inRange_sub hon (by omega) (by omega) hq
@@ -292,7 +292,7 @@ theorem step (hp : Placed code k)
 /-- **`TState::sample_challenges` meets its contract.** -/
 theorem sampleChallenges_spec (hp : Placed code k)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (a : DecArea) (s : TState) :
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s) := by
   intro m0 hpre
@@ -305,8 +305,8 @@ theorem sampleChallenges_spec (hp : Placed code k)
   have hfnw : fb.toNat + 32 ≤ 2 ^ 64 :=
     frame_noWrap (m := m0) (F := 32) (by have : sampleChallengesStack = 464 := rfl; omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 760 fb 32 := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb 32 := apart_frame htok.2.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 688 fb 32 := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr (a.size) fb 32 := apart_frame htok.2.1 hn (by decide)
   -- `b0`: `n = 0`?
   unfold NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel
   rw [hp.label (j := NativeRustcVmArm.Vm.TStateSampleChallenges.entryOffset) NativeRustcVmArm.Vm.TStateSampleChallenges.entry_at]

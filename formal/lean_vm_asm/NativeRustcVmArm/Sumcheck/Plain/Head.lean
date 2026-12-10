@@ -19,7 +19,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model NativeRustcVm
 @[expose] public section
 
 /-- At `b4`, round `i`'s polynomial `msg` read, the state `s1`, the first `i` challenges `xs`. -/
-structure Mid [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (i : Nat) (xs msg : Array EW)
+structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (i : Nat) (xs msg : Array EW)
     (s1 : TState) (m : MachineData) : Prop where
   fr : FrP m0 m
   lt : i < nP m0
@@ -38,7 +38,7 @@ structure Mid [Labels] (a : DecArea) (s : TState) (m0 : MachineData) (i : Nat) (
   ts : TStateAt m.dmem (tP m0) a s1
 
 /-- What the loop ends in: the exit (a rejection), or `.L4` after the last round. -/
-abbrev Goal [Host] (a : DecArea) (s : TState) (m0 : MachineData) (k : Nat) (st : MachineState) :
+abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (k : Nat) (st : MachineState) :
     Prop :=
   (st.pc = retOf m0 ∧ SumcheckPlainPost a s m0 st.data) ∨
     (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.b7Offset) ∧ Done a s m0 st.data)
@@ -47,7 +47,7 @@ end
 
 public section
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 /-- **A round's polynomial**: from the head, a rejection's exit or `b4` with the polynomial. -/
 theorem head_spec (hp : Placed code k)

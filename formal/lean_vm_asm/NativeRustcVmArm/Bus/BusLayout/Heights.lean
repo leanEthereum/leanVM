@@ -36,7 +36,7 @@ theorem b6_mem : ((Bus.after b6 sL).mem.all fun w ↦
 
 /-- `b6`'s environment: the frame, the layout's heights; `var 0` the size's index `j`. -/
 abbrev envL (st m0 : MachineData) (j : Nat) : Env :=
-  Env.ofMachine st [(fb m0, 1840), (m0.regs.X5.toBitVec + BitVec.ofNat 64 24, 48)]
+  Env.ofMachine st [(fb m0, 1840), (m0.regs.X5.toBitVec + BitVec.ofNat 64 32, 48)]
     fun _ ↦ BitVec.ofNat 64 j
 
 variable [Host] {k : Nat}
@@ -99,10 +99,10 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     omega)
   rw [lbl_5 hp] at hpc1'
   -- `b6`: the height, stored as size `nf + i`.
-  have hLb : (m0.regs.X5.toBitVec + BitVec.ofNat 64 24).toNat = m0.regs.X5.toNat + 24 :=
+  have hLb : (m0.regs.X5.toBitVec + BitVec.ofNat 64 32).toNat = m0.regs.X5.toNat + 32 :=
     NativeRustcVm.toNat_add_ofNat (by
       have := hLok.1.2; unfold NoWrap layoutBytes at this
-      show m0.regs.X5.toBitVec.toNat + 24 < 2 ^ 64; omega)
+      show m0.regs.X5.toBitVec.toNat + 32 < 2 ^ 64; omega)
   have hwf2 : (envL st1.data m0 (nf m0 + i)).WF :=
     Bus.wf_two (fun t ht ↦ hfr1.kept _ ((Bus.frame_mapped hS hF).1 t ht))
       (Bus.frame_mapped hS hF).2
@@ -111,7 +111,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
         exact hfr1.kept _ (hLok.1.1 _ (by unfold layoutBytes; omega)))
       (by
         have := hLok.1.2; unfold NoWrap layoutBytes at this
-        unfold NoWrap; rw [hLb]; show m0.regs.X5.toBitVec.toNat + 24 + 48 ≤ 2 ^ 64; omega)
+        unfold NoWrap; rw [hLb]; show m0.regs.X5.toBitVec.toNat + 32 + 48 ≤ 2 ^ 64; omega)
       (by
         have hA := apart_frame hN hF hLok.2
         unfold Apart at hA ⊢
@@ -190,7 +190,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
       rw [load_eq_wordOf, memExt3, Env.ofMachine_regs, UInt64.toNat_toBitVec, hx10]
       rw [← hh]
       show _ = UInt64.ofBitVec (wordOf st1.data.dmem
-        (m0.regs.X5.toBitVec + BitVec.ofNat 64 24 + BitVec.ofNat 64 (0 + _))).toBitVec
+        (m0.regs.X5.toBitVec + BitVec.ofNat 64 32 + BitVec.ofNat 64 (0 + _))).toBitVec
       rw [show 0 + bl[i].owner * 8 % 2 ^ 64 = 8 * bl[i].owner by omega]
     · rw [ite_eq_right_of_eq_false _ _ (eq_false (by
         intro he

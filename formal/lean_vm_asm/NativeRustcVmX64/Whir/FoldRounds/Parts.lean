@@ -114,7 +114,7 @@ theorem test0 {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : Bit
 end
 
 section
-variable [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- The frame holds no byte of the buffer. -/
 theorem r_not_frame (h : FoldRoundsPre a s w m0) {q : BitVec 64} (hq : InRange (fb m0) 168 q) :
@@ -123,7 +123,7 @@ theorem r_not_frame (h : FoldRoundsPre a s w m0) {q : BitVec 64} (hq : InRange (
 
 /-- The buffer holds no byte of the `TState` and the decoded area. -/
 theorem t_not_r (h : FoldRoundsPre a s w m0) {q : BitVec 64} (hq : InRange (rA m0) 200 q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q := by
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
   have c := ctx h
   have hr := pre_r h
   exact ⟨not_inRange_of_apart hr.2.2.1 hr.2.1 c.fp.1.2 hq,
@@ -131,7 +131,7 @@ theorem t_not_r (h : FoldRoundsPre a s w m0) {q : BitVec 64} (hq : InRange (rA m
 
 /-- The frame holds no byte of the `TState` and the decoded area. -/
 theorem t_not_frame (h : FoldRoundsPre a s w m0) {q : BitVec 64} (hq : InRange (fb m0) 168 q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q := by
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
   have c := ctx h
   exact ⟨fun ht ↦ c.ofr _ (.inr (.inr ht)) hq, fun ha ↦ not_inRange_of_apart
     (Transcript.apart_frame c.tok.2.1 c.hN c.hF) c.fp.2.1.2 c.fnw ha hq⟩
@@ -171,7 +171,7 @@ theorem storeR_sm (h : FoldRoundsPre a s w m0) {i : Nat} {q : BitVec 64} (hq : s
 
 /-- A store misses the `TState` and the decoded area. -/
 theorem t_not_store (h : FoldRoundsPre a s w m0) {i : Nat} {q : BitVec 64} (hq : storeR m0 i q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q :=
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q :=
   hq.elim (fun hq ↦ t_not_r h (Transcript.inRange_of_touch (pre_r h).2.1 hq))
     fun hq ↦ t_not_frame h (Transcript.inRange_mono hq (by omega))
 

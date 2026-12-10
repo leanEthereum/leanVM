@@ -18,23 +18,6 @@ public import NativeRustcVmX64.Layout.ReadAnnouncedSizes
 public import NativeRustcVmX64.Layout.StackOffsets
 public import NativeRustcVmX64.Layout.PlacementsOf
 public import NativeRustcVmX64.Layout.BuildLayout
-public import NativeRustcVmX64.Code.Vm.BuildLayout.Names
-public import NativeRustcVmX64.Code.Vm.ColumnKappas.Names
-public import NativeRustcVmX64.Code.Vm.CommitStack.Names
-public import NativeRustcVmX64.Code.Vm.ConstraintsW.Names
-public import NativeRustcVmX64.Code.Vm.Evaluate.Names
-public import NativeRustcVmX64.Code.Vm.FormBufAddScaled.Names
-public import NativeRustcVmX64.Code.Vm.FormBufAddTerm.Names
-public import NativeRustcVmX64.Code.Vm.FormTerms.Names
-public import NativeRustcVmX64.Code.Vm.InsertionSortOfStackOffsets.Names
-public import NativeRustcVmX64.Code.Vm.Ladder.Names
-public import NativeRustcVmX64.Code.Vm.LayoutWPlacement.Names
-public import NativeRustcVmX64.Code.Vm.PlacementsOf.Names
-public import NativeRustcVmX64.Code.Vm.PushClaim.Names
-public import NativeRustcVmX64.Code.Vm.ReadAnnouncedSizes.Names
-public import NativeRustcVmX64.Code.Vm.ReadOod.Names
-public import NativeRustcVmX64.Code.Vm.StackOffsets.Names
-public import NativeRustcVmX64.Code.Vm.StackPoint.Names
 
 /-!
 # The layout's functions, placed in `leanvm_verify`'s program
@@ -49,7 +32,7 @@ open NativeRustcX64 NativeRustcVmX64.Placement
 
 public section
 
-variable [Host] (hP : Host.prog = Vm.code)
+variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
 theorem formTerms : Spec (label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost :=

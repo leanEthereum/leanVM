@@ -105,14 +105,14 @@ variable [Labels]
 def T : BitVec 64 := rodataAddr .tables
 
 /-- What `table_terms` reaches. -/
-abbrev Goal (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+abbrev Goal (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     TableTermsPost a s heights forms m0 st.data
 
 /-- **The iteration's outputs** after table `i`'s evaluations `xs` were read, the `TState` at `s'`,
 the entries before it `o`. -/
-structure It (a : DecArea) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
+structure It (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   ts : TStateAt d.dmem (tA m0) a s'
   vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 488) 92 xs.toList
@@ -123,7 +123,7 @@ structure It (a : DecArea) (m0 : MachineData) (i : Nat) (o : Array (Array EW × 
 registers walking the tables, the forms, the heights, the running sum (RDX, RCX) and the cursor
 (R15); the model's fold over the first `i` rows at `acc`, `si`; the `TState` at `si`; the first
 `i` entries hold their tables' points and evaluations. -/
-structure Head (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d
   fw : FW m0 d (cws m0)
@@ -151,7 +151,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData} (h : TableTermsPre a s heights forms m0)
 include h
 
@@ -183,7 +183,7 @@ theorem fs : ReadIn m0 (fA m0) formsBytes N (wsL m0) :=
 theorem fms : FormsAt m0.dmem (fA m0) forms := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem ws : ReadIn m0 (wA m0) 96 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem got : GotAt m0 N [(oA m0, 24), (tA m0, tstateBytes), (a.words, 8 * a.len),
+theorem got : GotAt m0 N [(oA m0, 24), (tA m0, tstateBytes), (a.addr, a.size),
     (ev m0, tableEvalsBytes), (argA m0, 32), (reg m0 .rdx, 32), (reg m0 .rcx, 48),
     (reg m0 .r8, 16 * (reg m0 .r9).toNat), (hA m0, 48), (fA m0, formsBytes),
     (wA m0, 96), (rcAddr, 192),

@@ -5,7 +5,7 @@ public import NativeRustcVmArm.Code.Vm.BitLength.Names
 public import NativeRustcVmArm.Code.Vm.BufEW63Extend.Names
 public import NativeRustcVmArm.Code.Vm.BusLayout.Names
 public import NativeRustcVmArm.Code.Vm.BytecodeShare.Names
-public import NativeRustcVmArm.Code.Vm.ComputedBytecodeValue.Names
+public import NativeRustcVmArm.Code.Vm.BufEW67Extend.Names
 public import NativeRustcVmArm.Code.Vm.Kpow.Names
 public import NativeRustcVmArm.Code.Vm.Memcpy.Names
 public import NativeRustcVmArm.Code.Vm.PushClaim.Names
@@ -23,7 +23,7 @@ public import NativeRustcVmArm.Bus.VerifyBusBalance.Grind
 # `verify_bus_balance`
 
 The three layouts (`head_spec`), the grind, the challenges and the GKR walk (`grind_spec`), the
-scalars and the claims (`claims_spec`), the bytecode share (`share_spec`), the three sides
+scalars and the claims (`claims_spec`), the bytecode share and its point stored (`share_spec`), the three sides
 (`push_spec`, `pull_spec`, `count_spec`), the point and the totals (`tail_spec`):
 `verifyBusBalance_spec`.
 -/
@@ -53,8 +53,8 @@ theorem verifyBusBalance_spec (hp : Placed code k)
     (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s)
       (BytecodeSharePost a s))
-    (hcbv : Spec (Labels.label NativeRustcVmArm.Vm.ComputedBytecodeValue.entryLabel) ComputedBytecodeValuePre
-      ComputedBytecodeValuePost)
+    (hext67 : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
+      (BufEWExtendPost 67))
     (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
@@ -65,7 +65,7 @@ theorem verifyBusBalance_spec (hp : Placed code k)
   intro a s0 L m0 h
   rw [show Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyBusBalance.entryOffset) NativeRustcVmArm.Vm.VerifyBusBalance.entry_at]
   exact head_spec hp h hbl hmc fun _ A ↦ grind_spec hp h hbit hgr hsc hsq hgkr
-    (fun _ _ _ _ _ _ A' ↦ claims_spec hp h hrss hrs hpcl hbs hcbv hkp hacc hext hfc A') A
+    (fun _ _ _ _ _ _ A' ↦ claims_spec hp h hrss hrs hpcl hbs hext67 hkp hacc hext hfc A') A
 
 end
 

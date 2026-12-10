@@ -11,11 +11,12 @@ public meta import NativeRustcVmX64.Transcript.Frame
 /-!
 # `commit_stack`'s blocks, run by the symbolic executor (x86-64)
 
-Region 0 the 192-byte frame and the return address (R14, RBX pushed at `184`, `176`; `ladder`'s
-result at `16` to `176`; the call's return address at `0`). `entryS` at the entry (`b0`: the
-prologue, RBX the `TState`, R14 `μ`, `call ladder` on the frame); `retS` from the return (`b1`: the
-tag; `b2`: the count in `1..6`; `b3`: AL = `0`, the epilogue; `b4`: level `0`'s shape into RSI,
-RDX, the registers restored, the tail call of `read_commitment`).
+Region 0 the 192-byte frame and the return address (R15, R14, RBX pushed at `184`, `176`, `168`;
+`ladder`'s result at `8` to `168`; the call's return address at `0`). `entryS` at the entry (`b0`:
+the prologue, R14 the `TState`, R15 `μ`, RBX the lanes, `call ladder` on the frame); `retS` from
+the return (`b1`: the tag; `b2`: the count in `1..6`; `b3`: AL = `0`, the epilogue; `b4`: level
+`0`'s shape into RSI, RDX, the lanes into RCX, the registers restored, the tail call of
+`read_commitment`).
 -/
 
 namespace NativeRustcVmX64.Layout.CommitStack
@@ -25,7 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.CommitStack NativeRus
 @[expose] public section
 
 /-- The frame's slots. -/
-def slots : Slots := [(184, .r14), (176, .rbx)]
+def slots : Slots := [(184, .r15), (176, .r14), (168, .rbx)]
 
 def entryS : SState := init [200] [(.rsp, .ptr 0 192)]
 def retS : SState := init [200] [(.rsp, .ptr 0 8)]
@@ -34,9 +35,9 @@ def S2 : SState := after b2 S1
 
 /-- `b4`'s height: `μ - fold`, saturating, plus the rate. -/
 def heightSym : Sym :=
-  .bin .add .W64 (.load 0 32 8)
-    (.ite (SBool.cmp .ult .W64 (.reg .r14) (.load 0 24 8)).not
-      (.bin .sub .W64 (.reg .r14) (.load 0 24 8)) (.lit 0))
+  .bin .add .W64 (.load 0 24 8)
+    (.ite (SBool.cmp .ult .W64 (.reg .r15) (.load 0 16 8)).not
+      (.bin .sub .W64 (.reg .r15) (.load 0 16 8)) (.lit 0))
 
 end
 
@@ -53,16 +54,16 @@ public theorem exit_b0 : exec b0 entryS = some (after b0 entryS,
   run_b0.trans (by rw [after_eq run_b0])
 public theorem ok_b0 : ProOk 192 0 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 192) ∧
-    (after b0 entryS).reg .rdi = some (.ptr 0 16) ∧ (after b0 entryS).reg .rsi = some (.reg .rsi) ∧
-    (after b0 entryS).reg .rdx = some (.reg .rdx) ∧ (after b0 entryS).reg .rbx = some (.reg .rdi) ∧
-    (after b0 entryS).reg .r14 = some (.reg .rsi) := by
+    (after b0 entryS).reg .rdi = some (.ptr 0 8) ∧ (after b0 entryS).reg .rsi = some (.reg .rsi) ∧
+    (after b0 entryS).reg .rdx = some (.reg .rcx) ∧ (after b0 entryS).reg .r14 = some (.reg .rdi) ∧
+    (after b0 entryS).reg .r15 = some (.reg .rsi) ∧ (after b0 entryS).reg .rbx = some (.reg .rdx) := by
   decide +kernel
 public theorem exit_b1 : exec b1 retS = some (S1,
-    .cond (SBool.cmp .eq .W32 (.load 0 16 4) (.lit 1)).not NativeRustcVmX64.Vm.CommitStack.label_2) :=
+    .cond (SBool.cmp .eq .W32 (.load 0 8 4) (.lit 1)).not NativeRustcVmX64.Vm.CommitStack.label_2) :=
   run_b1.trans (by rw [show S1 = _ from after_eq run_b1])
 public theorem ok_b1 : MidOk 192 8 slots S1 = true ∧ S1.mem = [] := by decide +kernel
 public theorem exit_b2 : exec b2 S1 = some (S2,
-    .cond (SBool.cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551609) (.load 0 168 8))
+    .cond (SBool.cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551609) (.load 0 160 8))
       (.lit 18446744073709551610)).not NativeRustcVmX64.Vm.CommitStack.label_3) :=
   run_b2.trans (by rw [show S2 = _ from after_eq run_b2])
 public theorem ok_b2 : MidOk 192 8 slots S2 = true ∧ S2.mem = [] := by decide +kernel
@@ -76,9 +77,10 @@ public theorem exit_b4 : exec b4 S2 = some (after b4 S2,
   run_b4.trans (by rw [after_eq run_b4])
 public theorem end_b4 : slotsLoaded slots (after b4 S2) = true ∧
     keepsOthers slots (after b4 S2) = true ∧ (after b4 S2).reg .rsp = some (.ptr 0 192) ∧
-    (after b4 S2).mem = [] ∧ (after b4 S2).reg .rdi = some (.reg .rbx) ∧
+    (after b4 S2).mem = [] ∧ (after b4 S2).reg .rdi = some (.reg .r14) ∧
     (after b4 S2).reg .rsi = some heightSym ∧
-    (after b4 S2).reg .rdx = some (.bin .shl .W64 (.lit 1) (.load 0 24 8)) := by
+    (after b4 S2).reg .rdx = some (.bin .shl .W64 (.lit 1) (.load 0 16 8)) ∧
+    (after b4 S2).reg .rcx = some (.reg .rbx) := by
   decide +kernel
 
 end NativeRustcVmX64.Layout.CommitStack

@@ -151,7 +151,7 @@ theorem ivBytes (bytecode : Array UInt64) :
 theorem fiatShamirIv_eq (bytecode : Array UInt64) :
     Model.fiatShamirIv bytecode =
       Id.run (fiatShamirIvWith (m := Id) keccakF1600 (bytecode.toList.map K.ofLane)) := by
-  rw [Model.fiatShamirIv, ivBytes]
+  rw [Model.fiatShamirIv, ← Native.Keccak.wordsBytes, ivBytes]
   rfl
 
 /-- The prepared program's first four words are the IV. -/

@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Ring.Psi.Basic
 
 /-!
@@ -105,6 +106,10 @@ theorem mulQ : ∀ m m', EWMulPost m m' → SameOutside m.dmem m'.dmem
     (fun q ↦ InRange (stackBelow m ewMulStack) ewMulStack q ∨ False) ∧ Saved m m' :=
   fun _ _ h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.2.1 fun _ hq ↦ .inl hq, h.2.2.2⟩
 
+theorem sqQ : ∀ m m', EWSquarePost m m' → SameOutside m.dmem m'.dmem
+    (fun q ↦ InRange (stackBelow m ewSquareStack) ewSquareStack q ∨ False) ∧ Saved m m' :=
+  fun _ _ h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.2.1 fun _ hq ↦ .inl hq, h.2.2.2⟩
+
 theorem keepRegs_ok {S : SState} (h : regsAre S keepRegs = true) :
     ∀ r ∈ keep, ∃ v, midS.reg r = some v ∧ S.reg r = some v := by
   simp only [regsAre, keepRegs, keep, List.map_cons, List.map_nil, List.all_cons, List.all_nil,
@@ -145,8 +150,8 @@ theorem stepEven (hpre : RingPsiPre m0) (hmul : Spec (Labels.label NativeRustcVm
     decide_eq_true_eq] at hS
   obtain ⟨h0, h1, h2, h3, h19, h20, h21, h22, h23⟩ := hS
   have hfr1 : PFr m0 st.data := hE.fr.ofBlock hm hm1 hwf rfl hmem hsp (keepRegs_ok hK)
-  refine Fr.leaf hfr1 (stack_le hpre) (le_refl _) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
-    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (le_refl _)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
+  refine Fr.leaf hfr1 (stack_le hpre) (by decide) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
+    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
   have e0 := reg_of hm1 h0 (gload0 hpre hE.fr hj)
   have e1 := reg_of hm1 h1 (gload1 hpre hE.fr hj)
   have e2 := reg_of hm1 h2 (w := (ps m0 j).2.c0) (by simp [Sym.eval, hE.x0])
@@ -167,10 +172,10 @@ theorem stepEven (hpre : RingPsiPre m0) (hmul : Spec (Labels.label NativeRustcVm
     x22 := by rw [hcs .X22 rfl]; exact reg_of hm1 h22 (by simp [Sym.eval, hE.x22])
     x23 := by rw [hcs .X23 rfl]; exact reg_of hm1 h23 (by simp [Sym.eval, hE.x23]) }
 
-/-- **Block `2j + 1`**: the sum, and the power squared. -/
-theorem stepOdd (hpre : RingPsiPre m0) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+/-- **Block `2j + 1`**: the sum, and the power squared (`EW::square`). -/
+theorem stepOdd (hpre : RingPsiPre m0) (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {i j : Nat} {ds : List Directive} {S' : SState} (hk : ds.IsInfixAt Host.prog i)
-    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWMul.entryLabel)) (hS : regsAre S' oddRegs = true)
+    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWSquare.entryLabel)) (hS : regsAre S' oddRegs = true)
     (hsp : S'.sp = .sp) (hmem : S'.mem = []) (hj : j < 8) {m : MachineData} (hO : Odd m0 j m)
     {R : MachineState → Prop}
     (cont : ∀ m2, Even m0 (j + 1) m2 →
@@ -184,16 +189,14 @@ theorem stepOdd (hpre : RingPsiPre m0) (hmul : Spec (Labels.label NativeRustcVmA
   obtain ⟨hS, hK⟩ := hS
   simp only [regsAre, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
     decide_eq_true_eq] at hS
-  obtain ⟨h0, h1, h2, h3, h19, h22, h23⟩ := hS
+  obtain ⟨h0, h1, h19, h22, h23⟩ := hS
   have hfr1 : PFr m0 st.data := hO.fr.ofBlock hm hm1 hwf rfl hmem hsp (keepRegs_ok hK)
-  refine Fr.leaf hfr1 (stack_le hpre) (le_refl _) keep_cs slots_le (fun _ h ↦ h.elim) hmul mulQ
-    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (le_refl _)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
+  refine Fr.leaf hfr1 (stack_le hpre) (by decide) keep_cs slots_le (fun _ h ↦ h.elim) hsq sqQ
+    hpc (hfr1.stackOk (stackOk_of hpre) (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
   have hx0 : st.data.regs.X0 = (ps m0 j).2.c0 := reg_of hm1 h0 (by simp [Sym.eval, hO.x20])
   have hx1 : st.data.regs.X1 = (ps m0 j).2.c1 := reg_of hm1 h1 (by simp [Sym.eval, hO.x21])
-  have hx2 : st.data.regs.X2 = (ps m0 j).2.c0 := reg_of hm1 h2 (by simp [Sym.eval, hO.x20])
-  have hx3 : st.data.regs.X3 = (ps m0 j).2.c1 := reg_of hm1 h3 (by simp [Sym.eval, hO.x21])
   obtain ⟨q0, q1, -⟩ := hq
-  rw [hx0, hx1, hx2, hx3] at q0 q1
+  rw [hx0, hx1] at q0 q1
   have hps := ps_succ (m0 := m0) hj
   exact {
     fr := hfr2

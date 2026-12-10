@@ -12,8 +12,8 @@ public import Elf.X64.Got
 # `verify_bus_balance`'s frame, its exits (x86-64)
 
 The 5520-byte frame below the entry's RSP (`fb m0`, its byte `j` at `loc m0 j`), the slots from
-`5472`; RSP at `104` in the body. The outputs (`outs`): the `TState` (RDI), the bus (R8), the
-claims (R9). A state of the body is `St m0 o d` (`Gkr.Fr`: the frame, memory changed only in the
+`5472`; RSP at `104` in the body. The outputs (`outs`): the `TState` (RDI), the bus (RDX), the
+claims (RCX). A state of the body is `St m0 o d` (`Gkr.Fr`: the frame, memory changed only in the
 stack and the outputs).
 
 - `St.blk`, `keepB`, `keepC`: a block keeps `St`; a block's or a call's changes keep the frame's
@@ -33,10 +33,11 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus NativeRustcVm.Lay
 /-- The stack `verify_bus_balance` uses. -/
 abbrev NN : Nat := verifyBusBalanceStack
 
-/-- The outputs: the `TState` (RDI), the bus (R8), the claims (R9). -/
+/-- The outputs: the `TState` (RDI), the bus (RDX), the claims (RCX). -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∨ NativeRustcVm.InRange (reg m0 .r8) busBytes q ∨
-    NativeRustcVm.InRange (reg m0 .r9) claimsBytes q
+  NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∨
+    NativeRustcVm.InRange (reg m0 .rdx) busBytes q ∨
+    NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q
 
 /-- The frame's base. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 5520
@@ -63,7 +64,6 @@ theorem le_rss : 5424 + readScalarsStack ≤ NN := by decide
 theorem le_rs : 5424 + readScalarStack ≤ NN := by decide
 theorem le_pc : 5424 + pushClaimStack ≤ NN := by decide
 theorem le_share : 5424 + bytecodeShareStack ≤ NN := by decide
-theorem le_cbv : 5424 + computedBytecodeValueStack ≤ NN := by decide
 theorem le_kpow : 5424 + kpowStack ≤ NN := by decide
 theorem le_fp : 5440 + fpClosureStack ≤ NN := by decide
 theorem le_acc : 5520 + accumulateSideStack ≤ NN := by decide
@@ -94,7 +94,7 @@ end
 /-! ## The precondition's parts -/
 
 public section
-variable [Labels] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 section
 variable (h : VerifyBusBalancePre a s0 L m0)
@@ -107,47 +107,26 @@ theorem pre_ts : TStateAt m0.dmem (reg m0 .rdi) a s0 := h.2.2.2.1
 theorem pre_tok : TStateOk m0 (reg m0 .rdi) a NN := h.2.2.2.2.1
 theorem pre_lay : LayoutWAt m0.dmem (reg m0 .rsi) L := h.2.2.2.2.2.1
 theorem pre_layOk : InOk m0 (reg m0 .rsi) layoutBytes NN := h.2.2.2.2.2.2.1
-theorem pre_layT : Apart (reg m0 .rsi) layoutBytes (reg m0 .rdi) tstateBytes :=
-  h.2.2.2.2.2.2.2.1
-theorem pre_n : L.bytecode.size = (reg m0 .rcx).toNat := h.2.2.2.2.2.2.2.2.1
-theorem pre_bc : NativeRustcVm.WordsAt m0.dmem (reg m0 .rdx) L.bytecode.toList :=
-  h.2.2.2.2.2.2.2.2.2.1
-theorem pre_bcR : Readable m0 (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) := h.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_bcS : 0 < (reg m0 .rcx).toNat →
-    OffStack m0 (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) NN := h.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_bus : OutOk m0 (reg m0 .rdi) a (reg m0 .r8) busBytes NN :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_busR : RodataApart (reg m0 .r8) busBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_busL : Apart (reg m0 .r8) busBytes (reg m0 .rsi) layoutBytes :=
+theorem pre_layT : Apart (reg m0 .rsi) layoutBytes (reg m0 .rdi) tstateBytes := h.2.2.2.2.2.2.2.1
+theorem pre_bus : OutOk m0 (reg m0 .rdi) a (reg m0 .rdx) busBytes NN := h.2.2.2.2.2.2.2.2.1
+theorem pre_busR : RodataApart (reg m0 .rdx) busBytes := h.2.2.2.2.2.2.2.2.2.1
+theorem pre_busL : Apart (reg m0 .rdx) busBytes (reg m0 .rsi) layoutBytes := h.2.2.2.2.2.2.2.2.2.2.1
+theorem pre_cl : OutOk m0 (reg m0 .rdi) a (reg m0 .rcx) claimsBytes NN := h.2.2.2.2.2.2.2.2.2.2.2.1
+theorem pre_clR : RodataApart (reg m0 .rcx) claimsBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem pre_clL : Apart (reg m0 .rcx) claimsBytes (reg m0 .rsi) layoutBytes :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem pre_busCl : Apart (reg m0 .rdx) busBytes (reg m0 .rcx) claimsBytes :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_busB : 0 < (reg m0 .rcx).toNat →
-    Apart (reg m0 .r8) busBytes (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_cl : OutOk m0 (reg m0 .rdi) a (reg m0 .r9) claimsBytes NN :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_clR : RodataApart (reg m0 .r9) claimsBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_clL : Apart (reg m0 .r9) claimsBytes (reg m0 .rsi) layoutBytes :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_clB : 0 < (reg m0 .rcx).toNat →
-    Apart (reg m0 .r9) claimsBytes (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_busCl : Apart (reg m0 .r8) busBytes (reg m0 .r9) claimsBytes :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_tR : RodataApart (reg m0 .rdi) tstateBytes :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pre_bcT : 0 < (reg m0 .rcx).toNat →
-    Apart (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) (reg m0 .rdi) tstateBytes :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem pre_tR : RodataApart (reg m0 .rdi) tstateBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_got :
-    GotAt m0 NN ([(reg m0 .rdi, tstateBytes), (a.words, 8 * a.len),
-      (reg m0 .rsi, layoutBytes), (reg m0 .r8, busBytes), (reg m0 .r9, claimsBytes),
+    GotAt m0 NN ([(reg m0 .rdi, tstateBytes), (a.addr, a.size),
+      (reg m0 .rsi, layoutBytes), (reg m0 .rdx, busBytes), (reg m0 .rcx, claimsBytes),
       (rcAddr, 192)] ++
-      (if (reg m0 .rcx).toNat = 0 then [] else [(reg m0 .rdx, 8 * (reg m0 .rcx).toNat)]) ++
       ([.tuples, .tables, .padding, .pushBlocks, .pullBlocks, .countBlocks, .one] :
         List NativeRustcVm.Data.Item).map (fun i => (rodataAddr i, i.bytes.length)))
       ["memcpy", "memset"] :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The outputs and stack cannot overwrite loader slots. -/
 theorem got_same {d : MachineData} {o : Nat} (fr : St m0 o d) :
@@ -155,7 +134,7 @@ theorem got_same {d : MachineData} {o : Nat} (fr : St m0 o d) :
       d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
         m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) := by
   refine got_keep (pre_got h) (pre_stack h)
-    (writes := [(reg m0 .rdi, tstateBytes), (reg m0 .r8, busBytes), (reg m0 .r9, claimsBytes)])
+    (writes := [(reg m0 .rdi, tstateBytes), (reg m0 .rdx, busBytes), (reg m0 .rcx, claimsBytes)])
     (by intro b hb; simp only [List.mem_cons, List.not_mem_nil, or_false] at hb; rcases hb with rfl | rfl | rfl <;> simp)
     (by
       intro b hb
@@ -169,8 +148,8 @@ theorem got_same {d : MachineData} {o : Nat} (fr : St m0 o d) :
   rcases hq with hq | hq | hq | hq
   · exact .inr hq
   · exact .inl ⟨(reg m0 .rdi, tstateBytes), by simp, hq⟩
-  · exact .inl ⟨(reg m0 .r8, busBytes), by simp, hq⟩
-  · exact .inl ⟨(reg m0 .r9, claimsBytes), by simp, hq⟩
+  · exact .inl ⟨(reg m0 .rdx, busBytes), by simp, hq⟩
+  · exact .inl ⟨(reg m0 .rcx, claimsBytes), by simp, hq⟩
 
 /-- A raw copy call's frame and read-only loader slot. -/
 theorem wf_copy {d : MachineData} (hk : Kept m0.dmem d.dmem)
@@ -231,7 +210,7 @@ theorem outs_not_stack : ∀ q, outs m0 q →
 theorem ts_keep {d d' : Mem 64} {R : BitVec 64 → Prop} (hk : Kept d d')
     (hs : NativeRustcVm.SameOutside d d' R)
     (hR : ∀ q, R q → NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
-      NativeRustcVm.InRange (reg m0 .r8) busBytes q ∨ NativeRustcVm.InRange (reg m0 .r9) claimsBytes q)
+      NativeRustcVm.InRange (reg m0 .rdx) busBytes q ∨ NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q)
     {s : TState} (ht : TStateAt d (reg m0 .rdi) a s) : TStateAt d' (reg m0 .rdi) a s := by
   have c := ctx h
   refine ht.frame hk (fun q hq ↦ ?_) hs
@@ -247,7 +226,7 @@ theorem wf0 {d : MachineData} (hk : Kept m0.dmem d.dmem) {vars : Nat → BitVec 
 
 /-- The frame's environment with the bus as region 1. -/
 theorem wfBus {d : MachineData} (hk : Kept m0.dmem d.dmem) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : (frameEnv m0 d 5520 [(reg m0 .r8, busBytes)] vars ret).WF :=
+    {ret : BitVec 64} : (frameEnv m0 d 5520 [(reg m0 .rdx, busBytes)] vars ret).WF :=
   Bus.wf1 (pre_stack h) N_ge hk ⟨(pre_bus h).1, (pre_bus h).2.1⟩ (pre_bus h).2.2.2.2.1
 
 end
@@ -343,10 +322,10 @@ end
 /-! ## The exits -/
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 /-- What `verify_bus_balance` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (L : LayoutW) (m0 : MachineData) (st : MachineState) :
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ VerifyBusBalancePost a s0 L m0 st.data
 
@@ -371,8 +350,8 @@ theorem match_fS {d : MachineData} {o : Nat} (fr : St m0 o d) {rest : List (BitV
 theorem exit_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {d : MachineData}
     (fr : St m0 104 d) (hal : OkAl d ((verifyBusBalance L).run s0).isSome)
     (hok : ∀ res s', (verifyBusBalance L).run s0 = some (res, s') →
-      TStateAt d.dmem (reg m0 .rdi) a s' ∧ BusWAt d.dmem (reg m0 .r8) res ∧
-        ClaimsWAt d.dmem (reg m0 .r9) res.claims) :
+      TStateAt d.dmem (reg m0 .rdi) a s' ∧ BusWAt d.dmem (reg m0 .rdx) res ∧
+        ClaimsWAt d.dmem (reg m0 .rcx) res.claims) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b57Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
   obtain ⟨hepi, hmem, hk⟩ := ok_b57

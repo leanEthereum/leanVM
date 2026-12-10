@@ -135,105 +135,105 @@ end
 
 variable [Labels]
 
-/-- **After the committed outputs' word** (`b44`): the first opening's slot point at 2496, its
-rows at the scratch's `rows`, its value in X29, X19; the word's `Option<EW>` at 2592. -/
-structure AtR (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+/-- **After the committed outputs' word** (`b44`): the first opening's slot point at 2512, its
+rows at the scratch's `rows`, its value in X28 and at 96; the word's `Option<EW>` at 2608. -/
+structure AtR (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m0 m : MachineData) (s' : TState) (cj : KeccakClaimW) (sl ws : Array EW) (v w : EW) :
     Prop where
   mid : Mid m0 m
-  x28 : (m.regs.getXReg .X28).toBitVec = scA m0 + BitVec.ofNat 64 139264
-  x29 : m.regs.getXReg .X29 = v.c0
-  x19 : m.regs.getXReg .X19 = v.c1
-  w40 : NativeRustcVm.WordAt m.dmem (loc m0 40) (UInt64.ofBitVec (loc m0 1248))
-  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
+  x29 : (m.regs.getXReg .X29).toBitVec = scA m0 + BitVec.ofNat 64 139264
+  x28 : m.regs.getXReg .X28 = v.c0
+  w96 : NativeRustcVm.WordAt m.dmem (loc m0 96) v.c1
+  w56 : NativeRustcVm.WordAt m.dmem (loc m0 56) (UInt64.ofBitVec (loc m0 1264))
+  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
+  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) m0.regs.X7
   ts : TStateAt m.dmem (tA m0) a s'
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) cs
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   wts : WeightsAt m.dmem (scA m0 + BitVec.ofNat 64 25600) cj
   psz : cj.point.size = inst.size - 4 + 1
   slsz : sl.size = 6
-  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2496) sl.toList
+  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2512) sl.toList
   wsz : ws.size = 64
   rows : NativeRustcVm.EWsAt m.dmem (scA m0 + BitVec.ofNat 64 140288) ws.toList
-  word : OptEWAt m.dmem (loc m0 2592) (some w)
+  word : OptEWAt m.dmem (loc m0 2608) (some w)
   run : run0 s inst output m0 = (afterWord m0.regs.X1.toNat inst cj sl ws v w).run s'
 
-/-- **After the word's check** (`b47`): the word in X28 and at 80. -/
-structure AtW (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+/-- **After the word's check** (`b47`): the word in X23 and X29. -/
+structure AtW (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m0 m : MachineData) (s' : TState) (cj : KeccakClaimW) (sl : Array EW) (w : EW) : Prop where
   mid : Mid m0 m
-  x28 : m.regs.getXReg .X28 = w.c0
-  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) w.c1
-  w40 : NativeRustcVm.WordAt m.dmem (loc m0 40) (UInt64.ofBitVec (loc m0 1248))
-  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
+  x23 : m.regs.getXReg .X23 = w.c0
+  x29 : m.regs.getXReg .X29 = w.c1
+  w56 : NativeRustcVm.WordAt m.dmem (loc m0 56) (UInt64.ofBitVec (loc m0 1264))
+  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
+  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) m0.regs.X7
   ts : TStateAt m.dmem (tA m0) a s'
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) cs
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   wts : WeightsAt m.dmem (scA m0 + BitVec.ofNat 64 25600) cj
   psz : cj.point.size = inst.size - 4 + 1
   slsz : sl.size = 6
-  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2496) sl.toList
+  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2512) sl.toList
   run : run0 s inst output m0 = (restSum m0.regs.X1.toNat cj (outsOf inst sl w)).run s'
 
 /-- **After the column claim** (`b55`). -/
-structure AtS (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+structure AtS (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m0 m : MachineData) (s' : TState) (cj : KeccakClaimW) (outs : Array ColumnClaimW) :
     Prop where
   mid : Mid m0 m
-  w40 : NativeRustcVm.WordAt m.dmem (loc m0 40) (UInt64.ofBitVec (loc m0 1248))
-  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
+  w56 : NativeRustcVm.WordAt m.dmem (loc m0 56) (UInt64.ofBitVec (loc m0 1264))
+  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
+  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) m0.regs.X7
   ts : TStateAt m.dmem (tA m0) a s'
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) (cs ++ outs)
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   wts : WeightsAt m.dmem (scA m0 + BitVec.ofNat 64 25600) cj
   psz : cj.point.size = inst.size - 4 + 1
   run : run0 s inst output m0 = (restSum m0.regs.X1.toNat cj outs).run s'
 
-/-- **After the second opening** (`b59`): the low point at 3176, the slot point at 2496, the rows
-at the scratch's `rows`, the value's `Option<EW>` at 3240; X23, X24 the claim's point. -/
-structure AtV (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+/-- **After the second opening** (`b59`): the low point at 3192, the slot point at 2512, the rows
+at the scratch's `rows`, the value's `Option<EW>` at 3256; X23, X24 the claim's point. -/
+structure AtV (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m0 m : MachineData) (s' : TState) (cj : KeccakClaimW) (outs : Array ColumnClaimW)
     (low sl ws : Array EW) (v : EW) : Prop where
   fr : VFr m0 m
-  x20 : m.regs.getXReg .X20 = m0.regs.X0
-  x23 : (m.regs.getXReg .X23).toBitVec = loc m0 1248
+  x19 : m.regs.getXReg .X19 = m0.regs.X0
+  x23 : (m.regs.getXReg .X23).toBitVec = loc m0 1264
   x24 : (m.regs.getXReg .X24).toNat = cj.point.size
-  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
-  pk : NativeRustcVm.WordAt m.dmem (loc m0 88) (packW m0)
+  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) (UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 140288))
+  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) m0.regs.X7
+  pk : NativeRustcVm.WordAt m.dmem (loc m0 104) (packW m0)
   ts : TStateAt m.dmem (tA m0) a s'
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) (cs ++ outs)
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   psz : cj.point.size = inst.size - 4 + 1
   lowsz : low.size = 4
-  lowv : NativeRustcVm.EWsAt m.dmem (loc m0 3176) low.toList
+  lowv : NativeRustcVm.EWsAt m.dmem (loc m0 3192) low.toList
   slsz : sl.size = 6
-  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2496) sl.toList
+  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2512) sl.toList
   wsz : ws.size = 64
   rows : NativeRustcVm.EWsAt m.dmem (scA m0 + BitVec.ofNat 64 140288) ws.toList
-  val : OptEWAt m.dmem (loc m0 3240) (some v)
+  val : OptEWAt m.dmem (loc m0 3256) (some v)
   run : run0 s inst output m0 = (afterOpen2 m0.regs.X1.toNat cj outs low sl ws v).run s'
 
 /-- **After the final check** (`b66`): the slices at the `KeccakOutW`'s. -/
-structure AtX (a : DecArea) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
+structure AtX (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (inst output : Array EW)
     (m0 m : MachineData) (s' : TState) (cj : KeccakClaimW) (outs : Array ColumnClaimW)
     (low sl xs : Array EW) : Prop where
   fr : VFr m0 m
-  x23 : (m.regs.getXReg .X23).toBitVec = loc m0 1248
+  x23 : (m.regs.getXReg .X23).toBitVec = loc m0 1264
   x24 : (m.regs.getXReg .X24).toNat = cj.point.size
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
-  pk : NativeRustcVm.WordAt m.dmem (loc m0 88) (packW m0)
+  x20 : (m.regs.getXReg .X20).toBitVec = oA m0
+  pk : NativeRustcVm.WordAt m.dmem (loc m0 104) (packW m0)
   ts : TStateAt m.dmem (tA m0) a s'
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) (cs ++ outs)
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   psz : cj.point.size = inst.size - 4 + 1
   lowsz : low.size = 4
-  lowv : NativeRustcVm.EWsAt m.dmem (loc m0 3176) low.toList
+  lowv : NativeRustcVm.EWsAt m.dmem (loc m0 3192) low.toList
   slsz : sl.size = 6
-  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2496) sl.toList
+  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2512) sl.toList
   xsz : xs.size = 64
   slices : NativeRustcVm.EWsAt m.dmem (oA m0 + BitVec.ofNat 64 584) xs.toList
   run : run0 s inst output m0 =

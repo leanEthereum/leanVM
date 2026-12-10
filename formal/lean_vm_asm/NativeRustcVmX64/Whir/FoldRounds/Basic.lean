@@ -142,14 +142,14 @@ abbrev Sm (m0 d : MachineData) : Prop :=
     foldRoundsStack q)
 
 /-- What `i` rounds leave: `foldRounds i`'s state, rounds and transcript. -/
-abbrev Run (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData) (i : Nat)
+abbrev Run (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData) (i : Nat)
     (d : Mem 64) : Prop :=
   ∃ w' rs s', (foldRounds i w).run s = some ((w', rs), s') ∧ rs.size = i ∧
     w'.alphas.size = w.alphas.size + i ∧ WhirStateAt d (pA m0) w' ∧
     BufRoundsAt d (rA m0) rs.toList ∧ TStateAt d (tA m0) a s'
 
 /-- **After `i` rounds**, RSP at the frame's offset `o`. -/
-structure Inv (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData) (i o : Nat)
+structure Inv (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData) (i o : Nat)
     (d : MachineData) : Prop where
   fr : Frame m0 160 slots o d
   same : Sm m0 d
@@ -162,7 +162,7 @@ structure Inv (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData) (i 
   run : Run a s w m0 i d.dmem
 
 /-- `fold_rounds`' postcondition, reached. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (w : WhirStateW) (m0 : MachineData)
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldRoundsPost a s w m0 st.data
 
@@ -191,7 +191,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 theorem pre_S (h : FoldRoundsPre a s w m0) : StackOk m0 foldRoundsStack := h.1.1
 theorem pre_rc (h : FoldRoundsPre a s w m0) : RcAt m0 foldRoundsStack := h.1.2.1
@@ -311,7 +311,7 @@ theorem rodataAt_call (h : FoldRoundsPre a s w m0) {d : MachineData} (hs : Sm m0
 end
 
 section
-variable [Host] {a : DecArea} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
 
 /-- **`fold_round`'s precondition** at a call: the frame with RSP at its base, the `i`-th round's
 state and transcript, RDI the output in the frame, RSI the `TState`, RDX the state. -/
@@ -359,7 +359,7 @@ theorem callPre (h : FoldRoundsPre a s w m0) {d : MachineData} {i : Nat} {s1 : T
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with rfl | rfl | rfl | rfl
       · exact ⟨(tA m0, tstateBytes), by simp [tA], le_rfl, le_rfl⟩
-      · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+      · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
       · exact ⟨(pA m0, stateBytes), by simp [pA], le_rfl, le_rfl⟩
       · refine ⟨(stackBelow m0 foldRoundsStack, foldRoundsStack + 8), by simp, ?_, ?_⟩ <;>
           rw [hsb, toNat_off (by rw [hfb]; omega), hfb] <;> omega

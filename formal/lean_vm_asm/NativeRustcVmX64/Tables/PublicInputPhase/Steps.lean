@@ -20,7 +20,7 @@ open NativeRustcVm.Layout (ClaimsWAt claimsBytes claimCap)
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- The public input region's environment is well formed. -/
@@ -40,7 +40,7 @@ theorem wfPub (h : PublicInputPhasePre a s L pub cs m0) {o : Nat} {d : MachineDa
 end
 
 section
-variable [Host] {a : DecArea} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- **A block** from a state of the frame at offset `o`. -/

@@ -3,18 +3,18 @@ module
 public import NativeRustcVmX64.Field.EWSqIter.Exec
 public import NativeRustcVmX64.Field.Call
 public import NativeRustcVmX64.Field.W32
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
+public import NativeRustcVmX64.Code.Vm.EWSquare.Names
 public import NativeRustcVmX64.Code.Vm.EWSqIter.Names
 
 /-!
 # `EW::sq_iter` on x86-64
 
-`ewSqIter_spec`: rustc's `EW::sq_iter(k, x)`, placed anywhere in the program, given `EW::mul`'s
-contract, returns `EW.sqIter k x` (`x^(2^k)`). Its first block (`b0`) moves `x` to RAX, RCX and
-returns at once for `k = 0` (through `b5`); else, from the state it leaves (`m0`, the entry's but
-for RAX and RCX), the push of RBX keeps the count in RBX, the loop's head (`Inv`) holds the
-element squared `i` times in RAX, RCX and `k - i` in RBX, and the pop (`b4`) and `b5` return it
-in RAX, RDX (`Post`).
+`ewSqIter_spec`: rustc's `EW::sq_iter(k, x)`, placed anywhere in the program, given `EW::square`'s
+contract, returns `EW.sqIter k x` (`x^(2^k)`). Its first block (`b0`) moves limb `0` of `x` to RAX
+(limb `1` stays in RDX) and returns at once for `k = 0` (through `b5`); else, from the state it
+leaves (`m0`, the entry's but for RAX), the push of RBX keeps the count in RBX, the loop's head
+(`Inv`) holds the element squared `i` times in RAX, RDX and `k - i` in RBX, and the pop (`b4`) and
+`b5` return it (`Post`).
 -/
 
 namespace NativeRustcVmX64.Field.EWSqIter
@@ -30,8 +30,8 @@ def slots : List (Reg64 × Nat) := [(.rbx, 8)]
 /-- The callee-saved registers it uses. -/
 def used : List Reg64 := [.rbx]
 
-/-- The element in RAX, RCX. -/
-def elt (m : MachineData) : EW := ⟨.ofBitVec (reg m .rax), .ofBitVec (reg m .rcx)⟩
+/-- The element in RAX, RDX. -/
+def elt (m : MachineData) : EW := ⟨.ofBitVec (reg m .rax), .ofBitVec (reg m .rdx)⟩
 
 /-- The result, from the state after `b0`. -/
 def target (m0 : MachineData) : EW := EW.sqIter (reg m0 .rdi).toNat (elt m0)
@@ -61,7 +61,7 @@ abbrev Post (m0 : MachineData) (st : MachineState) : Prop :=
     SameOutside m0.dmem st.data.dmem (InRange (stackBelow m0 ewSqIterStack) ewSqIterStack) ∧
     Saved m0 st.data
 
-/-- From the pop, with the result in RAX, RCX. -/
+/-- From the pop, with the result in RAX, RDX. -/
 theorem finish (hp : Placed code k) {m0 m1 d : MachineData} (g : Geo m0 16 ewSqIterStack)
     (hsl : Slots m0 m1 16 slots) (hF : Fr m0 m1 16 ewSqIterStack 8 used d)
     (hv : elt d = target m0) :
@@ -81,8 +81,8 @@ theorem finish (hp : Placed code k) {m0 m1 d : MachineData} (g : Geo m0 16 ewSqI
   · rw [show reg st.data .rax = reg d4 .rax from hm5.regs .rax _ rfl,
       show reg d4 .rax = reg d .rax from hm.regs .rax _ rfl, ← hv]
     rfl
-  · rw [show reg st.data .rdx = reg d4 .rcx from hm5.regs .rdx _ rfl,
-      show reg d4 .rcx = reg d .rcx from hm.regs .rcx _ rfl, ← hv]
+  · rw [show reg st.data .rdx = reg d4 .rdx from hm5.regs .rdx _ rfl,
+      show reg d4 .rdx = reg d .rdx from hm.regs .rdx _ rfl, ← hv]
     rfl
   · intro p hp'
     rw [hd5]
@@ -90,7 +90,7 @@ theorem finish (hp : Placed code k) {m0 m1 d : MachineData} (g : Geo m0 16 ewSqI
 
 /-- **One squaring**: from the loop's head, back to it or returned. -/
 theorem step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsquare : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {m0 m1 : MachineData} (g : Geo m0 16 ewSqIterStack) (hsl : Slots m0 m1 16 slots) {j : Nat}
     {st : MachineState} (hI : Inv m0 m1 k j st) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Inv m0 m1 k (j - 1) st') st := by
@@ -101,16 +101,13 @@ theorem step (hp : Placed code k)
   refine block g hF (vars := fun _ ↦ 0) (hb hp b2_in_code (List.cons_ne_nil _ _)) run_b2 (o := 0)
     rfl (by decide) (by decide +kernel) fun st1 hm1 hpc1 hF1 ↦ ?_
   have h1di : reg st1.data .rdi = reg d .rax := hm1.regs .rdi _ rfl
-  have h1si : reg st1.data .rsi = reg d .rcx := hm1.regs .rsi _ rfl
-  have h1dx : reg st1.data .rdx = reg d .rax := hm1.regs .rdx _ rfl
-  have h1cx : reg st1.data .rcx = reg d .rcx := hm1.regs .rcx _ rfl
+  have h1si : reg st1.data .rsi = reg d .rdx := hm1.regs .rsi _ rfl
   have h1bx : reg st1.data .rbx = reg d .rbx := hm1.regs .rbx _ rfl
-  refine call g hF1 hpc1 (S := ewMulStack) (by decide) hmul id (fun _ _ h ↦ h.2.2)
+  refine call g hF1 hpc1 (S := ewSquareStack) (by decide) hsquare id (fun _ _ h ↦ h.2.2)
     fun st2 hpc2 hq hF2 ↦ ?_
   have hsq : (⟨.ofBitVec (reg st2.data .rax), .ofBitVec (reg st2.data .rdx)⟩ : EW) =
-      elt d * elt d := by
-    rw [hq.1, hq.2.1, h1di, h1si, h1dx, h1cx, UInt64.ofBitVec_toBitVec,
-      UInt64.ofBitVec_toBitVec]
+      (elt d).square := by
+    rw [hq.1, hq.2.1, h1di, h1si, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec]
     rfl
   have h2bx : reg st2.data .rbx = reg d .rbx := (hq.2.2.2.1 .rbx rfl).trans h1bx
   obtain ⟨d2, pc2⟩ := st2
@@ -125,9 +122,9 @@ theorem step (hp : Placed code k)
     show (BinOp.apply .sub .W64 (reg d2 .rbx) (BitVec.ofNat 64 1)).toNat = _
     rw [sub64_toNat (by omega), hb2]
   have hv' : EW.sqIter (j - 1) (elt st3.data) = target m0 := by
-    rw [show elt st3.data = elt d * elt d by
+    rw [show elt st3.data = (elt d).square by
       rw [← hsq, elt, show reg st3.data .rax = reg d2 .rax from hm3.regs .rax _ rfl,
-        show reg st3.data .rcx = reg d2 .rdx from hm3.regs .rcx _ rfl], ← hv]
+        show reg st3.data .rdx = reg d2 .rdx from hm3.regs .rdx _ rfl], ← hv]
     obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
     rfl
   simp only [PcOk] at hpc3
@@ -156,7 +153,7 @@ theorem step (hp : Placed code k)
 
 /-- **`EW::sq_iter` squares `k` times.** -/
 theorem ewSqIter_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    (hsquare : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
     Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost := by
   intro m0 hpre
   rw [show Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.EWSqIter.b0Offset) from hp.label NativeRustcVmX64.Vm.EWSqIter.entry_at]
@@ -168,11 +165,11 @@ theorem ewSqIter_spec (hp : Placed code k)
   have hrsp0 : rspOf st0.data = rspOf m0 := (hm0.regs .rsp _ rfl).trans frame_top
   have hsv0 : Saved m0 st0.data := Match.saved match_frame hm0 hwf rfl (by decide +kernel)
   have h0ax : reg st0.data .rax = reg m0 .rsi := hm0.regs .rax _ rfl
-  have h0cx : reg st0.data .rcx = reg m0 .rdx := hm0.regs .rcx _ rfl
+  have h0dx : reg st0.data .rdx = reg m0 .rdx := hm0.regs .rdx _ rfl
   have h0di : reg st0.data .rdi = reg m0 .rdi := hm0.regs .rdi _ rfl
   have htarget : target st0.data =
       EW.sqIter (reg m0 .rdi).toNat ⟨.ofBitVec (reg m0 .rsi), .ofBitVec (reg m0 .rdx)⟩ := by
-    rw [target, elt, h0ax, h0cx, h0di]
+    rw [target, elt, h0ax, h0dx, h0di]
   have hsb : stackBelow st0.data ewSqIterStack = stackBelow m0 ewSqIterStack := by
     simp only [stackBelow, hrsp0]
   have hret0 : retOf st0.data = retOf m0 := retOf_eq hrsp0 fun _ _ ↦ by rw [hd0]
@@ -193,13 +190,13 @@ theorem ewSqIter_spec (hp : Placed code k)
     simp only at hpc0
     rw [hp.label NativeRustcVmX64.Vm.EWSqIter.label_4_at] at hpc0
     subst hpc0
-    simp only at hd0 hrsp0 hsv0 h0ax h0cx hk0 conv
+    simp only at hd0 hrsp0 hsv0 h0ax h0dx hk0 conv
     refine Eventually.mono (ret_blk h16 hrsp0 hk0 (fun _ _ ↦ by rw [hd0]) (vars := fun _ ↦ 0)
       (hb hp b5_in_code (List.cons_ne_nil _ _)) run_b5 rfl (by decide +kernel) rfl)
       fun st ⟨hm5, hret, hrsp5, hd5, hsv5⟩ ↦ ⟨hret, hrsp5, ?_, ?_, ?_, hsv0.trans hsv5⟩
     · rw [show reg st.data .rax = reg d0 .rax from hm5.regs .rax _ rfl, h0ax, hz]
       rfl
-    · rw [show reg st.data .rdx = reg d0 .rcx from hm5.regs .rdx _ rfl, h0cx, hz]
+    · rw [show reg st.data .rdx = reg d0 .rdx from hm5.regs .rdx _ rfl, h0dx, hz]
       rfl
     · intro p _
       rw [hd5, hd0]
@@ -219,10 +216,10 @@ theorem ewSqIter_spec (hp : Placed code k)
       refine ⟨hpc1, Nat.pos_of_ne_zero (by rw [h0di]; exact hz), hF1, ?_, ?_⟩
       · rw [show reg st1.data .rbx = reg d0 .rdi from hm1.regs .rbx _ rfl]
       · rw [elt, show reg st1.data .rax = reg d0 .rax from hm1.regs .rax _ rfl,
-          show reg st1.data .rcx = reg d0 .rcx from hm1.regs .rcx _ rfl]
+          show reg st1.data .rdx = reg d0 .rdx from hm1.regs .rdx _ rfl]
         rfl
     exact Sym.loop (fun μ st ↦ ∃ j, μ = j ∧ Inv d0 st1.data k j st)
-      (fun _ _ ⟨j, hμ, hI⟩ ↦ Eventually.mono (step hp hmul g hsl hI) fun st' h ↦
+      (fun _ _ ⟨j, hμ, hI⟩ ↦ Eventually.mono (step hp hsquare g hsl hI) fun st' h ↦
         h.imp_right fun h' ↦ ⟨j - 1, by have := hI.pos; omega, j - 1, rfl, h'⟩)
       ⟨_, rfl, hI⟩
 

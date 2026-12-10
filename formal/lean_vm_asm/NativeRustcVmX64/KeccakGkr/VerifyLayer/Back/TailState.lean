@@ -10,11 +10,11 @@ public import NativeRustcVm.KeccakGkr.Transpose
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea TStateAt off)
+open NativeRustcVm.Transcript (TStateAt off)
 
 @[expose] public section
 
-structure TailLive (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (ch b : EW)
+structure TailLive (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch b : EW)
     (pt lp t : Array EW) (s6 : TState) (d : DataMem) : Prop where
   ts : TStateAt d (tA m0) a s6
   fw : FWs m0 d (weightWords m0 c t b)
@@ -28,7 +28,7 @@ end
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {s s6 : TState} {c : KeccakClaimW}
+variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
   {ch b : EW} {pt lp t : Array EW}
 
 theorem TailLive.blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
@@ -41,7 +41,7 @@ theorem TailLive.blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
     TailLive m0 a c ch b pt lp t s6 d'.dmem := by
   have hf := frSame_blk hwf hm hin (show 24 + 1944 ≤ 2024 by decide) hmiss
   refine ⟨ts_blk0 hpre hwf hm h0 hbr h.ts,
-    FWs.keepR (os := [24, 40, 56, 64, 80, 88, 96, 120, 128, 224, 72, 104, 112, 184, 192, 200])
+    FWs.keepR (os := weightOS)
       rfl hf (by decide +kernel) h.fw,
     (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
     (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt
@@ -57,7 +57,7 @@ theorem TailLive.leaf (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
     (hso : SameOutside d.dmem d'.dmem (InRange (stackBelow d Sk) Sk)) :
     TailLive m0 a c ch b pt lp t s6 d'.dmem := by
   refine ⟨ht,
-    FWs.keepR (os := [24, 40, 56, 64, 80, 88, 96, 120, 128, 224, 72, 104, 112, 184, 192, 200])
+    FWs.keepR (os := weightOS)
       rfl hf (by decide +kernel) h.fw,
     (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
     (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt

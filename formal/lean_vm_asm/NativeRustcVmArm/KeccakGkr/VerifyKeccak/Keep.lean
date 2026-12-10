@@ -25,12 +25,12 @@ public section
 variable {m0 : MachineData}
 
 section
-variable [Labels] {a : DecArea} {inst : Array EW}
+variable [Labels] {a : NativeRustcVm.Region} {inst : Array EW}
 
 /-- A callee's stack as numbers. -/
 theorem stk_nat (hn : Nums a inst m0) {st : MachineData} (hfr : VFr m0 st) {N' : Nat}
     (hN' : N' ≤ 3648) {q : BitVec 64} (h : InRange (stackBelow st N') N' q) :
-    m0.regs.SP.toNat - 3360 - N' ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 := by
+    m0.regs.SP.toNat - 3376 - N' ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 := by
   have := hn.hN
   have := m0.regs.SP.toNat_lt
   have h1 := inR_nat (by rw [sb_toNat hn.hN hfr hN']; omega) h
@@ -38,9 +38,9 @@ theorem stk_nat (hn : Nums a inst m0) {st : MachineData} (hfr : VFr m0 st) {N' :
   omega
 
 /-- Frame bytes as numbers. -/
-theorem loc_nat (hn : Nums a inst m0) {o n : Nat} (ho : o + n ≤ 3360) {q : BitVec 64}
+theorem loc_nat (hn : Nums a inst m0) {o n : Nat} (ho : o + n ≤ 3376) {q : BitVec 64}
     (h : InRange (loc m0 o) n q) :
-    m0.regs.SP.toNat - 3360 + o ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + o + n := by
+    m0.regs.SP.toNat - 3376 + o ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + o + n := by
   have := hn.hN
   have := m0.regs.SP.toNat_lt
   have h1 := inR_nat (by rw [loc_toNat hn.hN (by omega)]; omega) h
@@ -49,11 +49,11 @@ theorem loc_nat (hn : Nums a inst m0) {o n : Nat} (ho : o + n ≤ 3360) {q : Bit
 
 /-- **A block's writes**, all below the slots of the frame (region 0), as numbers. -/
 theorem written_nat (hn : Nums a inst m0) {rs : List (BitVec 64 × Nat)} {m st : MachineData}
-    {S : SState} (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S st)
-    (hwf : (Env.ofMachine m ((fb m0, 3360) :: rs)).WF)
+    {S : SState} (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S st)
+    (hwf : (Env.ofMachine m ((fb m0, 3376) :: rs)).WF)
     {L : Nat} (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ L)) = true) :
     SameOutside m.dmem st.dmem (fun q ↦
-      m0.regs.SP.toNat - 3360 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + L) := by
+      m0.regs.SP.toNat - 3376 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + L) := by
   have hs := hm.sameOutside hwf
   refine NativeRustcVm.SameOutside.mono hs fun q ⟨w, hw', b, sz, hb, h1, h2⟩ ↦ ?_
   simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw
@@ -68,12 +68,12 @@ theorem written_nat (hn : Nums a inst m0) {rs : List (BitVec 64 × Nat)} {m st :
 
 /-- **A transcript callee's change** as numbers: a frame output, the `TState`, its stack. -/
 theorem tR_nat (hn : Nums a inst m0) {st : MachineData} (hfr : VFr m0 st) {o n N' : Nat}
-    (ho : o + n ≤ 3360) (hN' : N' ≤ 3648) {q : BitVec 64}
+    (ho : o + n ≤ 3376) (hN' : N' ≤ 3648) {q : BitVec 64}
     (h : InRange (loc m0 o) n q ∨ InRange (tA m0) tstateBytes q ∨
       InRange (stackBelow st N') N' q) :
-    (m0.regs.SP.toNat - 3360 + o ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + o + n) ∨
-      ((tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 760) ∨
-      (m0.regs.SP.toNat - 3360 - N' ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360) := by
+    (m0.regs.SP.toNat - 3376 + o ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + o + n) ∨
+      ((tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 688) ∨
+      (m0.regs.SP.toNat - 3376 - N' ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376) := by
   rcases h with h | h | h
   · exact .inl (loc_nat hn ho h)
   · exact .inr (.inl (inR_nat (n := tstateBytes) hn.tW h))
@@ -81,12 +81,12 @@ theorem tR_nat (hn : Nums a inst m0) {st : MachineData} (hfr : VFr m0 st) {o n N
 
 /-- **A block's writes** in the frame's ranges `rs` (offsets), as numbers. -/
 theorem written_in (hn : Nums a inst m0) {rs : List (BitVec 64 × Nat)} {m st : MachineData}
-    {S : SState} (hm : Match (Env.ofMachine m ((fb m0, 3360) :: rs)) S st)
-    (hwf : (Env.ofMachine m ((fb m0, 3360) :: rs)).WF) {L : List (Nat × Nat)}
+    {S : SState} (hm : Match (Env.ofMachine m ((fb m0, 3376) :: rs)) S st)
+    (hwf : (Env.ofMachine m ((fb m0, 3376) :: rs)).WF) {L : List (Nat × Nat)}
     (hw : S.mem.all (fun w ↦ w.r == 0 &&
       L.any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true) :
     SameOutside m.dmem st.dmem (fun q ↦ ∃ p ∈ L,
-      m0.regs.SP.toNat - 3360 + p.1 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3360 + p.2) := by
+      m0.regs.SP.toNat - 3376 + p.1 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 3376 + p.2) := by
   have hs := hm.sameOutside hwf
   refine NativeRustcVm.SameOutside.mono hs fun q ⟨w, hw', b, sz, hb, h1, h2⟩ ↦ ?_
   simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, List.any_eq_true,
@@ -102,10 +102,10 @@ theorem written_in (hn : Nums a inst m0) {rs : List (BitVec 64 × Nat)} {m st : 
 /-- **The `TState`** stays where a change misses it and its decoded words. -/
 theorem ts_keep (hn : Nums a inst m0) {d d' : Mem 64} {R : BitVec 64 → Prop} {s' : TState}
     (hts : TStateAt d (tA m0) a s') (hk : Kept d d') (hs : SameOutside d d' R)
-    (hR : ∀ q, R q → (q.toNat < (tA m0).toNat ∨ (tA m0).toNat + 760 ≤ q.toNat) ∧
-      (q.toNat < a.words.toNat ∨ a.words.toNat + 8 * a.len ≤ q.toNat)) :
+    (hR : ∀ q, R q → (q.toNat < (tA m0).toNat ∨ (tA m0).toNat + 688 ≤ q.toNat) ∧
+      (q.toNat < a.addr.toNat ∨ a.addr.toNat + a.size ≤ q.toNat)) :
     TStateAt d' (tA m0) a s' :=
-  have e : tstateBytes = 760 := rfl
+  have e : tstateBytes = 688 := rfl
   hts.frame hk (fun q hq ↦ ⟨fun ht ↦ by
       have := inR_nat (n := tstateBytes) hn.tW ht; have := hR q hq; omega,
     fun ht ↦ by have := inR_nat hn.wW ht; have := hR q hq; omega⟩) hs
@@ -138,13 +138,13 @@ theorem word_keep {d d' : Mem 64} {R : BitVec 64 → Prop} {A : BitVec 64} {w : 
 /-! ## The entry's read-only data in the frame's states -/
 
 section
-variable [Labels] {a : DecArea} {inst : Array EW}
+variable [Labels] {a : NativeRustcVm.Region} {inst : Array EW}
 
 /-- Bytes the function only reads stay as at the entry. -/
 theorem bytes_m0 (hn : Nums a inst m0) {m : MachineData} (hfr : VFr m0 m) {A : BitVec 64}
     {bs : List UInt8} (hb : NativeRustcVm.BytesAt m0.dmem A bs)
     (hA : A.toNat + bs.length ≤ 2 ^ 64)
-    (hS : A.toNat + bs.length ≤ m0.regs.SP.toNat - 7008 ∨ m0.regs.SP.toNat ≤ A.toNat)
+    (hS : A.toNat + bs.length ≤ m0.regs.SP.toNat - 7024 ∨ m0.regs.SP.toNat ≤ A.toNat)
     (hO : ∀ q, outs m0 q → q.toNat < A.toNat ∨ A.toNat + bs.length ≤ q.toNat) :
     NativeRustcVm.BytesAt m.dmem A bs :=
   NativeRustcVm.Layout.BytesAt.of_same hb (same_num hfr.same hA fun q hq ↦ by

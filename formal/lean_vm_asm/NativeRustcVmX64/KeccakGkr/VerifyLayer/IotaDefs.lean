@@ -6,7 +6,7 @@ public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Segs
 # `verify_layer` on x86-64: ι's tools
 
 The state kept from the segment kernel to the first check (`K0`: the body, the `TState`, the
-product, the spills but the pack's, the segment kernel, R12 and R13 the projection), kept by a
+product, the spills but the pack's, the segment kernel, R14 and RBP the projection), kept by a
 block writing the frame below `24` only (`K0.blk`) and by a leaf call
 (`K0.leaf`). A round constant's bit tested by raw `bt` (`rcBit`) and its next bit as a
 mask (`rcMask`), by `decide` over the 24 constants; the bit weights loaded (`wLoad`).
@@ -17,32 +17,32 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes DecArea TStateAt off)
+open NativeRustcVm.Transcript (tstateBytes TStateAt off)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The spills kept through ι: `spills2` but the pack's word (at `24`, overwritten). -/
+/-- The spills kept through ι: `spills2` but the pack's word (at `40`, overwritten). -/
 def spills3 (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
-  [(32, c.mu.size.toUInt64), (40, .ofBitVec (tA m0)),
-    (48, .ofBitVec (cA m0 + 24#64)), (56, .ofBitVec (reg m0 .rdx)),
-    (64, .ofBitVec (cA m0 + 288#64)), (80, .ofBitVec (sA m0)), (96, .ofBitVec (cA m0)),
+  [(32, c.mu.size.toUInt64), (48, .ofBitVec (cA m0 + 24#64)),
+    (72, .ofBitVec (tA m0)), (80, .ofBitVec (sA m0)), (88, .ofBitVec (reg m0 .rdx)),
+    (96, c.point.size.toUInt64), (104, .ofBitVec (dA m0)), (112, .ofBitVec (cA m0)),
     (224, .ofBitVec (cA m0 + 16#64))]
 
 /-- The spills of ι's loops: `spills3`, the bit weights' and the point's addresses. -/
 def spillsI (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
-  spills3 m0 c ++ [(120, .ofBitVec (sA m0 + 25600#64)), (128, .ofBitVec (cA m0 + 280#64))]
+  spills3 m0 c ++ [(120, .ofBitVec (sA m0 + 25600#64)), (216, .ofBitVec (cA m0 + 280#64))]
 
 /-- **What ι keeps**, the spills `L`. -/
-structure K0 [Labels] (m0 : MachineData) (a : DecArea) (c : KeccakClaimW) (p : Array EW)
+structure K0 [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (L : List (Nat × UInt64)) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   ts : TStateAt d.dmem (tA m0) a s1
   prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
   sp : FWs m0 d.dmem L
   seg : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 232) (segK m0 c).toList
-  acc : ewArg (reg d .r12) (reg d .r13) = projectedOf c.mu p
+  acc : ewArg (reg d .r14) (reg d .rbp) = projectedOf c.mu p
   psize : p.size = 47
   ssize : 2 ≤ (segK m0 c).size
 
@@ -60,7 +60,7 @@ theorem spills3_in (c : KeccakClaimW) {m0 : MachineData} :
     ∀ q ∈ spills3 m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
   intro q hq
   simp only [spills3, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 theorem spillsI_in (c : KeccakClaimW) {m0 : MachineData} :
     ∀ q ∈ spillsI m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
@@ -72,8 +72,8 @@ theorem spillsI_in (c : KeccakClaimW) {m0 : MachineData} :
 
 theorem spills3_sub {m0 : MachineData} {c : KeccakClaimW} {d : DataMem}
     (h : FWs m0 d (spills2 m0 c)) : FWs m0 d (spills3 m0 c) := fun q hq ↦ h q (by
-  unfold spills2
-  exact List.mem_cons_of_mem _ hq)
+  simp only [spills3, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [spills2])
 
 /-- **The raw `bt`**: bit `j` of a round constant. -/
 theorem rcBit : ∀ r < 24, ∀ j < 64,
@@ -164,7 +164,7 @@ theorem idx8 (b st : Nat) (h : st ≤ b) (hb : b < 2 ^ 28) :
     show (3 % 2 ^ 64 % 2 ^ 8 &&& 31) = 3 from rfl]
   omega
 
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
   {p : Array EW} {s1 : TState}
 
 /-- A region of the scratch beside the frame. -/
@@ -233,7 +233,7 @@ theorem K0.blk (hpre : VerifyLayerPre a s c m0) {L : List (Nat × UInt64)}
     (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
     (hb' : Body m0 (wFront m0) 24 d') (h0 : S.mem.all (fun w ↦ w.r == 0) = true)
     (hbr : belowRet 2016 S = true) (hin : writesIn S = true) (hmiss : missB 24 1992 S = true)
-    (hr : ∀ r ∈ [Reg64.r12, .r13], reg d' r = reg d r) : K0 m0 a c p s1 L d' := by
+    (hr : ∀ r ∈ [Reg64.r14, .rbp], reg d' r = reg d r) : K0 m0 a c p s1 L d' := by
   have hfr := frSame_blk (o := 24) (n := 1992) hwf hm hin (by decide) hmiss
   exact ⟨hb', ts_blk0 hpre hwf hm h0 hbr h.ts,
     (hfr.sub (o' := 472) (n' := 752) (by decide) (by decide)).ews h.prod
@@ -241,7 +241,7 @@ theorem K0.blk (hpre : VerifyLayerPre a s c m0) {L : List (Nat × UInt64)}
     h.sp.keepIn hfr fun q hq ↦ by have := hL q hq; omega,
     (hfr.sub (o' := 232) (n' := 64) (by decide) (by decide)).ews h.seg
       (by rw [Array.length_toList]; have := segK_le4 (pre_seg hpre); omega),
-    by rw [hr .r12 (by simp), hr .r13 (by simp)]; exact h.acc, h.psize, h.ssize⟩
+    by rw [hr .r14 (by simp), hr .rbp (by simp)]; exact h.acc, h.psize, h.ssize⟩
 
 end
 

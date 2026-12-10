@@ -64,7 +64,7 @@ variable [Labels]
 
 /-- **The outer loop's head** `NativeRustcVmX64.Vm.SampleQueries.label_3`, after `j` challenges, `r` positions left, the
 `TState` `s`, the positions `qs`. -/
-structure Outer (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
+structure Outer (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -84,7 +84,7 @@ structure Outer (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : 
 
 /-- **At `b9`**: the `j`th challenge's `n` positions pushed, `r` positions left before them, the
 `TState` `s` after the challenge, the positions `qs` with them. -/
-structure AtB9 (a : DecArea) (s0 : TState) (m0 : MachineData) (j r n : Nat) (s : TState)
+structure AtB9 (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r n : Nat) (s : TState)
     (qs : List UInt64) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -107,7 +107,7 @@ structure AtB9 (a : DecArea) (s0 : TState) (m0 : MachineData) (j r n : Nat) (s :
 
 /-- **The inner loop's head** `NativeRustcVmX64.Vm.SampleQueries.label_6`: the `j`th challenge `(sq s).1`, `i` of its
 `n` positions pushed after `qs`. -/
-structure Inner (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
+structure Inner (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : TState)
     (qs : List UInt64) (i : Nat) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   tw : WordAt st.dmem (off (fb m0) 24) (UInt64.ofBitVec (tA m0))
@@ -135,7 +135,7 @@ structure Inner (a : DecArea) (s0 : TState) (m0 : MachineData) (j r : Nat) (s : 
     (qs.toArray ++ (auxP (dep m0) (cnt m0 - j) r s).1, (auxP (dep m0) (cnt m0 - j) r s).2)
 
 /-- **The squeezes' loop head** `NativeRustcVmX64.Vm.SampleQueries.label_11` (a depth above `128`), `j` squeezes done. -/
-structure Big (a : DecArea) (s0 : TState) (m0 : MachineData) (j : Nat) (s : TState)
+structure Big (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (j : Nat) (s : TState)
     (st : MachineData) : Prop where
   ctx : Ctx m0 st
   rbx : reg st .rbx = tA m0
@@ -147,7 +147,7 @@ structure Big (a : DecArea) (s0 : TState) (m0 : MachineData) (j : Nat) (s : TSta
   model : auxP (dep m0) (cnt m0) (cnt m0) s0 = auxP (dep m0) (cnt m0 - j) (cnt m0) s
 
 /-- `sample_queries`' postcondition, reached. -/
-abbrev Post (a : DecArea) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Post (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SampleQueriesPost a s0 m0 st.data
 
 end
@@ -229,7 +229,7 @@ theorem al_one (x : BitVec 64) : (BinOp.apply .merge .W8 x (BitVec.ofNat 64 1)).
 /-! ## The entry's ranges -/
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 theorem pre_S (h : SampleQueriesPre a s0 m0) : StackOk m0 sampleQueriesStack := h.1.1
 theorem pre_rc (h : SampleQueriesPre a s0 m0) : RcAt m0 sampleQueriesStack := h.1.2.1
@@ -262,7 +262,7 @@ theorem frame_outs (h : SampleQueriesPre a s0 m0) {L : Nat} (hL : L ≤ 128) {q 
 
 /-- The `TState` and the decoded area hold no byte of the frame. -/
 theorem frame_not_t (h : SampleQueriesPre a s0 m0) {q : BitVec 64} (hq : InRange (fb m0) (128 + 8) q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q := by
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
   have hfp := (pre_ts h).footprint
   have h1 := Transcript.apart_frame (pre_tok h).1 (pre_hn h) N_ge
   have h2 := Transcript.apart_frame (pre_tok h).2.1 (pre_hn h) N_ge
@@ -277,7 +277,7 @@ theorem frame_not_o (h : SampleQueriesPre a s0 m0) {q : BitVec 64} (hq : InRange
 /-- The stack holds no byte of the `TState` and the decoded area. -/
 theorem stack_not_t (h : SampleQueriesPre a s0 m0) {q : BitVec 64}
     (hq : InRange (stackBelow m0 sampleQueriesStack) sampleQueriesStack q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q := by
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
   have hfp := (pre_ts h).footprint
   have hs := noWrap_stackBelow (pre_S h)
   exact ⟨fun ht ↦ not_inRange_of_apart (pre_tok h).1 hfp.1.2 hs ht (Transcript.inRange_mono hq (by omega)),
@@ -290,7 +290,7 @@ theorem stack_not_o (h : SampleQueriesPre a s0 m0) {q : BitVec 64}
     (Transcript.inRange_mono hq (by omega))
 
 theorem o_not_t (h : SampleQueriesPre a s0 m0) {q : BitVec 64} (hq : InRange (oA m0) queryBufBytes q) :
-    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q :=
+    ¬ InRange (tA m0) tstateBytes q ∧ ¬ InRange a.addr a.size q :=
   ⟨not_inRange_of_apart (pre_out h).2.2.1 (pre_out h).2.1 (pre_ts h).footprint.1.2 hq,
     not_inRange_of_apart (pre_out h).2.2.2.1 (pre_out h).2.1 (pre_ts h).footprint.2.1.2 hq⟩
 
@@ -366,7 +366,7 @@ theorem mid_match {o : Nat} (hf : Frame m0 128 slots o st) :
     Match (frameEnv m0 st 128 [] vars ret) (init [136] [(.rsp, .ptr 0 (o : Int))]) st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
 
-theorem mid_wf {a : DecArea} {s0 : TState} (h : SampleQueriesPre a s0 m0) (hk : Kept m0.dmem st.dmem) :
+theorem mid_wf {a : NativeRustcVm.Region} {s0 : TState} (h : SampleQueriesPre a s0 m0) (hk : Kept m0.dmem st.dmem) :
     (frameEnv m0 st 128 [] vars ret).WF :=
   Transcript.frame_wf ⟨Mapped.keeps (Transcript.frame_mapped (pre_S h) (by decide)) hk, fb_noWrap h⟩
     (by simp) (List.pairwise_singleton _ _)
@@ -378,7 +378,7 @@ theorem block_same (hwf : (frameEnv m0 st 128 [] vars ret).WF)
   Transcript.sameOutside_low hwf hm (r := 0) rfl hL (wr0_spec hw)
 
 /-- **A block** keeps the context, its writes in the frame below `L ≤ 72`. -/
-theorem Ctx.blockW {a : DecArea} {s0 : TState} (h : SampleQueriesPre a s0 m0) (hc : Ctx m0 st)
+theorem Ctx.blockW {a : NativeRustcVm.Region} {s0 : TState} (h : SampleQueriesPre a s0 m0) (hc : Ctx m0 st)
     (hwf : (frameEnv m0 st 128 rest vars ret).WF)
     (hm : Match (frameEnv m0 st 128 rest vars ret) S st') {L : Nat} (hL : L ≤ 72)
     (hmid : MidOk 128 8 slots S = true) (hw : wr0 S L = true) (h13 : S.reg .r13 = some (.reg .r13)) :
@@ -396,13 +396,13 @@ theorem Ctx.blockW {a : DecArea} {s0 : TState} (h : SampleQueriesPre a s0 m0) (h
   omega
 
 /-- **A block** keeps the context, its writes in the frame below `L ≤ 72`. -/
-theorem Ctx.block {a : DecArea} {s0 : TState} (h : SampleQueriesPre a s0 m0) (hc : Ctx m0 st)
+theorem Ctx.block {a : NativeRustcVm.Region} {s0 : TState} (h : SampleQueriesPre a s0 m0) (hc : Ctx m0 st)
     (hm : Match (frameEnv m0 st 128 [] vars ret) S st') {L : Nat} (hL : L ≤ 72)
     (hmid : MidOk 128 8 slots S = true) (hw : wr0 S L = true) (h13 : S.reg .r13 = some (.reg .r13)) :
     Ctx m0 st' :=
   hc.blockW h (mid_wf h hc.fr.kept) hm hL hmid hw h13
 
-theorem TStateAt.block {a : DecArea} {s0 s : TState} (h : SampleQueriesPre a s0 m0)
+theorem TStateAt.block {a : NativeRustcVm.Region} {s0 s : TState} (h : SampleQueriesPre a s0 m0)
     (hk : Kept st.dmem st'.dmem) {L : Nat} (hL : L ≤ 136)
     (hs : SameOutside st.dmem st'.dmem (InRange (fb m0) L)) (ht : TStateAt st.dmem (tA m0) a s) :
     TStateAt st'.dmem (tA m0) a s :=
@@ -413,7 +413,7 @@ end
 /-! ## The calls -/
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **`SpongeW::squeeze` on the `TState`'s sponge**, from a block of a context's state `st` ending
 in the call with RSP at the frame's offset `0`, RDI the `TState`, writing the frame below `24`:
@@ -446,7 +446,7 @@ theorem squeeze_call (h : SampleQueriesPre a s0 m0)
   have hs1 := block_same hwf hm (by omega) hw
   have hsp1 : rspOf st1.data = fb m0 := by rw [hf1.sp, off_zero]
   have hfp := hts.footprint
-  have hTn : (tA m0).toNat + 760 ≤ 2 ^ 64 := hfp.1.2
+  have hTn : (tA m0).toNat + 688 ≤ 2 ^ 64 := hfp.1.2
   have htok := pre_tok h
   have hts1 : TStateAt st1.data.dmem (tA m0) a s :=
     TStateAt.block h (hm.kept hwf) (by omega) hs1 hts
@@ -463,13 +463,13 @@ theorem squeeze_call (h : SampleQueriesPre a s0 m0)
   have hpre : SqueezePre s.sponge st1.data := by
     unfold SqueezePre
     rw [hrdi]
-    have h1 : (tA m0).toNat + 760 ≤ (stackBelow m0 sampleQueriesStack).toNat ∨
+    have h1 : (tA m0).toNat + 688 ≤ (stackBelow m0 sampleQueriesStack).toNat ∨
         (stackBelow m0 sampleQueriesStack).toNat + (sampleQueriesStack + 8) ≤ (tA m0).toNat :=
       htok.1
-    have h2 : (tA m0).toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
+    have h2 : (tA m0).toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
     refine ⟨Transcript.stackOk_callee hS hf1.kept hsp1 (by rw [N_eq]),
       Transcript.RcAt.callee hrc (Transcript.rc_keep hso1 hrcOut) hsp1 hn (by rw [N_eq]),
-      ⟨fun j hj ↦ hts1.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 760; omega), ?_,
+      ⟨fun j hj ↦ hts1.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 688; omega), ?_,
         Transcript.apart_callee (n := sampleQueriesStack) (F := 128) ?_ hsp1 hn (by rw [N_eq]), ?_⟩,
       hts1.sponge, ?_⟩
     · show (tA m0).toNat + 328 ≤ 2 ^ 64; omega
@@ -504,7 +504,7 @@ theorem squeeze_call (h : SampleQueriesPre a s0 m0)
         simp only [List.mem_cons, List.not_mem_nil, or_false] at har
         rcases har with rfl | rfl
         · exact ⟨(tA m0, tstateBytes), by simp [tA], le_rfl, by
-            change (tA m0).toNat + 328 ≤ (tA m0).toNat + 760; omega⟩
+            change (tA m0).toNat + 328 ≤ (tA m0).toNat + 688; omega⟩
         · have hrcmem : (rcAddr, 192) ∈ rodataAreas := by
             change (rodataAddr .keccakRC, NativeRustcVm.Data.Item.bytes .keccakRC |>.length) ∈ rodataAreas
             exact List.mem_map.mpr ⟨.keccakRC, by decide, rfl⟩
@@ -515,7 +515,7 @@ theorem squeeze_call (h : SampleQueriesPre a s0 m0)
       InRange (stackBelow m0 sampleQueriesStack) sampleQueriesStack q ∧
         ¬ InRange (fb m0) (128 + 8) q :=
     fun q hq ↦ Transcript.inRange_callee hsp1 h8 hn (by rw [N_eq]) hq
-  have hT328 : ∀ q, InRange (tA m0) spongeBytes q → InRange (tA m0) 760 q :=
+  have hT328 : ∀ q, InRange (tA m0) spongeBytes q → InRange (tA m0) 688 q :=
     fun q hq ↦ Transcript.inRange_mono hq (by simp only [spongeBytes]; omega)
   have hRf : ∀ q, (InRange (tA m0) spongeBytes q ∨
       InRange (stackBelow st1.data squeezeStack) squeezeStack q) → ¬ InRange (fb m0) (128 + 8) q := by
@@ -536,7 +536,7 @@ theorem squeeze_call (h : SampleQueriesPre a s0 m0)
       (fun q hq ↦ hs2 q ?_) hsp2
     rintro (hq' | hq')
     · obtain ⟨j, hj, hw', rfl⟩ := touch_of_inRange (o := 0) (n := 328)
-        (hTn : NativeRustcVm.NoWrap (tA m0) 760) (by decide) (by rwa [off_zero])
+        (hTn : NativeRustcVm.NoWrap (tA m0) 688) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw'.2, rfl⟩)
     · exact hq (Or.inr hq')
   refine cont st2 hpc2 ⟨hf2, ?_, ?_, ?_⟩ hts2 hc0 hc1 (fun r hr ↦ hsv2.1 r hr) hkeep

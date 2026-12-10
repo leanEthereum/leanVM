@@ -1,21 +1,19 @@
 module
 
-public import NativeRustcVmX64.Sumcheck.OpenPhase
-public import NativeRustcVmX64.Sumcheck.QueryOpenings
+public import NativeRustcVmX64.Sumcheck.InsD
+public import NativeRustcVmX64.Sumcheck.ClimbLevel
 
 /-!
-# `open_phase` and `TState::query_openings` on x86-64
+# `transcript.rs`'s opening functions on x86-64
 
-The contracts (`NativeRustcVmX64.Spec.Sumcheck`) met: `Sumcheck.OpenPhase.openPhase_spec`
-(given `keccak256_words`' and `climb`'s), `Sumcheck.QueryOpenings.queryOpenings_spec` (given
-`Decoded::phase`'s and `open_phase`'s). The build fails if an axiom footprint grows beyond Lean's
-three standard axioms.
+The contracts of `NativeRustcVmX64.Spec.Sumcheck` for the Merkle openings met, each given its
+callees' contracts; their axioms checked below.
 -/
 
-/-- info: 'NativeRustcVmX64.Sumcheck.OpenPhase.openPhase_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NativeRustcVmX64.Sumcheck.InsD.insD_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmX64.Sumcheck.OpenPhase.openPhase_spec
+#print axioms NativeRustcVmX64.Sumcheck.InsD.insD_spec
 
-/-- info: 'NativeRustcVmX64.Sumcheck.QueryOpenings.queryOpenings_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NativeRustcVmX64.Sumcheck.ClimbLevel.climbLevel_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmX64.Sumcheck.QueryOpenings.queryOpenings_spec
+#print axioms NativeRustcVmX64.Sumcheck.ClimbLevel.climbLevel_spec

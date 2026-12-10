@@ -63,7 +63,7 @@ theorem turn_rows (hp : Placed code k)
   refine Eventually.bind (mstep hp hmul h hM hpl b1_in_code (by simp [b1]) rfl (T' := (tR 0))
     (vals' := bvG m0 p F g G' 1) run_b1 rfl rfl rfl rfl (fun m' hM' ↦ by
       vtacR
-      exacts [(fload h hM' hpl _).1.trans (by rw [hF]; rfl), (fload h hM' hpl _).2.trans (by rw [hF]; rfl)])
+      exacts [(fload h hM' hpl _).1.trans (by rw [hF]), (fload h hM' hpl _).2.trans (by rw [hF])])
     (fun m' hM' ret mc hR ↦ (mulRes_of (x := F) (y := g 0) hR rfl rfl rfl rfl
       ((fload h hM' hpl ret).1.trans (by rw [hF])) ((fload h hM' hpl ret).2.trans (by rw [hF])) rfl rfl).trans rfl)
     rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_

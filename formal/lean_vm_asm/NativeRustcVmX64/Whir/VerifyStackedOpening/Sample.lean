@@ -33,14 +33,14 @@ def fwL (m0 : MachineData) : List (Nat × UInt64) :=
     (64, UInt64.ofBitVec (reg m0 .rcx))]
 
 /-- **Every placed claim counted**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_16`. -/
-structure AtB20 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB20 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   cb : CB a s cs m0 st
   rbx : (reg st .rbx).toNat = placedOf layout cs cs.size
 
 /-- **After the squeeze**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_19`: the `TState` after it, the challenge
 in RAX, RDX, the count in RBX. -/
-structure AtB24 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB24 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   ts : TStateAt st.dmem (tA m0) a (sq s).2
@@ -60,7 +60,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

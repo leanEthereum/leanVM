@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.EachRowOfFinalLevel.Names
 public import NativeRustcVmArm.Code.Vm.FinalLevel.Names
 public import NativeRustcVmArm.Code.Vm.GluedEval.Names
+public import NativeRustcVmArm.Code.Vm.Memcpy.Names
 public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfMultilinearEval.Names
 public import NativeRustcVmArm.Code.Vm.SampleQueries.Names
 public import NativeRustcVmArm.Code.Vm.SumcheckOfSumcheckPlain.Names
@@ -44,8 +45,9 @@ theorem finalLevel_spec (hp : Placed code k)
       (SampleQueriesPost a s))
     (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel) (QueryOpeningsPre a s Q)
       (QueryOpeningsPost a s Q))
-    (hrow : ∀ rows op, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel) (EachRowFinalPre rows op)
-      (EachRowFinalPost rows))
+    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hrow : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel)
+      (EachRowFinalPre a q rows) (EachRowFinalPost rows))
     (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
       (SumcheckPlainPost a s))
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
@@ -59,10 +61,10 @@ theorem finalLevel_spec (hp : Placed code k)
   intro a s level ba b w rounds m0 h
   have c := Ctx.of_pre h
   rw [show Labels.label NativeRustcVmArm.Vm.FinalLevel.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FinalLevel.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.FinalLevel.entryOffset) NativeRustcVmArm.Vm.FinalLevel.entry_at]
-  exact entry hp c hrsc fun _ _ _ hpc hb h22 h24 h26 h23 h25 hsz hfd hts hrun ↦
-    queries hp c hgr hsq hpc ⟨hb, h22, h24, h23, hsz, hfd⟩ h26 h25 hts hrun
-      fun _ _ _ hpc hl h26 h29 hq hts hrun ↦
-    rows hp c hqo hrow hpc hl h26 h29 hq hts hrun fun _ _ hpc hl hts hrun ↦
+  exact entry hp c hrsc fun _ _ _ hpc hb h22 h24 h26 h23 h25 hsz hfd hts hro hrun ↦
+    queries hp c hgr hsq hpc ⟨hb, h22, h24, h23, hsz, hfd⟩ h26 h25 hts hro hrun
+      fun _ _ _ hpc hl h26 h29 hq hts hro hrun ↦
+    rows hp c hqo hmemcpy hrow hpc hl h26 h29 hq hts hro hrun fun _ _ hpc hl hts hrun ↦
     sum hp c hsc hpc hl hts hrun fun _ _ _ _ hpc hc htn htl hcl hts hrun ↦
     point hp c hext hpc hc htn htl hcl hts fun _ hpc hc h22 h23 h24 htl hbuf hts ↦
     rotate hp c hext hbw hpc hc h22 h23 h24 htl hbuf hts

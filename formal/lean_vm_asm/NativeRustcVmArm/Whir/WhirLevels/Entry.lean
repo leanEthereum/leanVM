@@ -35,7 +35,7 @@ theorem eval_dec [Labels] (env : Env) (r : XReg) :
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, h1]; omega), h1]
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **The entry**: the prologue, level `0`'s fold rounds, then `level0`. -/
@@ -125,7 +125,7 @@ theorem entry (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cla
       rfl
   have hh0 : Head a s0 levels b claim m0 0 s0 ⟨claim, #[], #[]⟩ st2.data :=
     ⟨hf2, hr2, by rw [hd2]; exact hts1, by rw [hd2]; exact hws1, by omega, rfl, rfl,
-      by have := c.roots0; omega, by rw [List.drop_zero]⟩
+      by have := c.roots0; omega, c.open0, by rw [List.drop_zero]⟩
   have e0 : st2.data.regs.X0 = m0.regs.X0 :=
     (reg_of hm2 (r := .X0) (v := .reg .X0) rfl rfl).trans (k1 .X0 (by decide) (by decide))
   have e1 : st2.data.regs.X1.toNat = foldAt 0 := by

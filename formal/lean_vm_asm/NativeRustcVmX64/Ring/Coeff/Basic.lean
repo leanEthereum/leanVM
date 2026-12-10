@@ -48,6 +48,11 @@ abbrev c1 (x : EW) : BitVec 64 := x.c1.toBitVec
 def upd (f : Nat → BitVec 64) (l : List (Nat × BitVec 64)) : Nat → BitVec 64 :=
   fun i ↦ (l.lookup i).getD (f i)
 
+/-- An entry of `upd`'s list is its value (`rfl` computes the lookup on the literal keys). -/
+theorem upd_of_lookup {f : Nat → BitVec 64} {l : List (Nat × BitVec 64)} {i : Nat} {v : BitVec 64}
+    (h : l.lookup i = some v) : upd f l i = v := by
+  simp only [upd, h, Option.getD_some]
+
 /-- The head's values at turn `p`, `g` the elements of `G`. -/
 def hvG (m0 : MachineData) (p : Nat) (g : Nat → EW) : Nat → BitVec 64 :=
   upd (fun _ ↦ 0)

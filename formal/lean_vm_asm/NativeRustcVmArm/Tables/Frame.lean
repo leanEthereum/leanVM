@@ -27,7 +27,7 @@ public section
 theorem sponge_le : spongeBytes ≤ tstateBytes := by decide
 
 section
-variable [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+variable [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
   {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
 /-- **A callee's stack** below a state at the frame: within the function's, apart from the
@@ -78,7 +78,7 @@ theorem same_in {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {k
 
 /-- **`SpongeW::squeeze` on the `TState`'s sponge**: the challenge in X0, X1, the `TState` then
 `sampleChallenge`'s, nothing else changed but the sponge and the callee's stack. -/
-theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
     (c : Ctx m0 t a N F)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
@@ -157,7 +157,7 @@ theorem StackOk.rebase {m0 : MachineData} {N : Nat} {d : DataMem} (h : StackOk m
   ⟨h.1, h.2.1, fun i hi ↦ hk _ (h.2.2 i hi)⟩
 
 /-- **The context** from a later state's memory, the entry's bytes and round constants kept. -/
-theorem Ctx.rebase [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+theorem Ctx.rebase [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     (c : Ctx m0 t a N F) {d : DataMem} (hk : Kept m0.dmem d)
     (hrc : ∀ p, InRange rcAddr 192 p → d.get? p = m0.dmem.get? p) : Ctx (reb m0 d) t a N F where
   stack := StackOk.rebase c.stack hk
@@ -176,8 +176,8 @@ theorem same_fr {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {k
 /-- **The `TState`** in a frame whose outputs are apart from it and its decoded area. -/
 theorem tstate_fr [Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} (h : Fr m0 F N slots keep outs m)
-    (hS : StackOk m0 N) {t : BitVec 64} {a : DecArea} {s : TState} (htok : TStateOk m0 t a N)
-    (ho : ∀ q, outs q → ¬InRange t tstateBytes q ∧ ¬InRange a.words (8 * a.len) q)
+    (hS : StackOk m0 N) {t : BitVec 64} {a : NativeRustcVm.Region} {s : TState} (htok : TStateOk m0 t a N)
+    (ho : ∀ q, outs q → ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q)
     (hts : TStateAt m0.dmem t a s) : TStateAt m.dmem t a s := by
   have hnw : NoWrap (base m0 N) N := base_noWrap hS.2.1
   refine hts.frame h.kept (R := fun q ↦ InRange (base m0 N) N q ∨ outs q) (fun q hq ↦ ?_) h.same
@@ -187,9 +187,9 @@ theorem tstate_fr [Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat �
   · exact ho q hq
 
 /-- An output apart from the `TState` and its decoded area misses both. -/
-theorem out_not_ts [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {o : BitVec 64}
+theorem out_not_ts [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {o : BitVec 64}
     {n N : Nat} {s : TState} {d : DataMem} (hts : TStateAt d t a s) (h : OutOk m0 t a o n N) :
-    ∀ q, InRange o n q → ¬InRange t tstateBytes q ∧ ¬InRange a.words (8 * a.len) q :=
+    ∀ q, InRange o n q → ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q :=
   fun _ hq ↦ ⟨NativeRustcVm.Apart.not_inRange h.2.2.1 h.2.1 hts.footprint.1.2 hq,
     NativeRustcVm.Apart.not_inRange h.2.2.2.1 h.2.1 hts.footprint.2.1.2 hq⟩
 

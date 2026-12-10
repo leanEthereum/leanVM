@@ -26,7 +26,7 @@ variable [Labels]
 
 /-- **At the point's tail** (`NativeRustcVmX64.Vm.GkrStep.label_13`, `k + NativeRustcVmX64.Vm.GkrStep.b31Offset`): the new values, the point's length and
 `y` written; the sumcheck's challenges `xs` (`|xs|` in R13) still to copy after `y`. -/
-structure AtCp (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (xs y vs : Array EW)
+structure AtCp (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (xs y vs : Array EW)
     (s' : TState) (d : MachineData) : Prop where
   fr : FR m0 40 d
   rbx : reg d .rbx = reg m0 .rsi
@@ -44,7 +44,7 @@ structure AtCp (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (
   run : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s')
 
 /-- **After `sample_challenges`** (`k + NativeRustcVmX64.Vm.GkrStep.b25Offset`): the coordinates `y` at `48` of the frame. -/
-structure AtY (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtY (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs h0 h1 h2 y : Array EW) (s' : TState) (d : MachineData) : Prop where
   fr : FR m0 40 d
   rbx : reg d .rbx = reg m0 .rsi
@@ -71,7 +71,7 @@ end
 
 public section
 
-variable [Labels] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 /-- **Bytes of the `GkrStateW`** kept where the memory changed in the stack, the frame or `n`
 bytes of it at `lo` apart from them. -/
@@ -248,7 +248,7 @@ theorem fb_sub (h : GkrStepPre a s0 g0 m0) {o n o' n' : Nat} (h1 : o ≤ o') (h2
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **The second grind and the coordinates** (`b21` to `b24`), from `AtTl`. -/
 theorem ya_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)

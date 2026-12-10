@@ -104,7 +104,7 @@ def T : BitVec 64 := rodataAddr .tables
 registers walking the tables, the evaluations, the forms, the running sum (X22, X23) and the
 cursor (X26); the model's fold over the first `i` rows at `acc`, `si`; the `TState` at `si`; the
 first `i` entries hold their tables' points and evaluations. -/
-structure Head (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState) (m : MachineData) : Prop where
   fr : Fr m0 288 N slots [] (outs m0) m
   fw : FW m0 m (cws m0 ++ lws m0 i)
@@ -132,7 +132,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData} (h : TableTermsPre a s heights forms m0)
 include h
 

@@ -32,7 +32,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 theorem entry_wf (h : SampleQueriesPre a s0 m0) : (entryEnv m0).WF := by
   have hon : (oA m0).toNat + 1848 ≤ 2 ^ 64 := (pre_out h).2.1
@@ -92,7 +92,7 @@ theorem count0 {d : MachineData} {S : SState} (hm : Match (entryEnv m0) S d)
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- **The empty count**: `b19` from the entry's chain. -/
 theorem ret0 (h : SampleQueriesPre a s0 m0) (h0 : cnt m0 = 0) {st : MachineState} {nx : Int64}

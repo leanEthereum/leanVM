@@ -14,12 +14,12 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.KeccakGkr.SeqZ
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (DecArea)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
 
-variable [Host] {k : Nat} {m0 : MachineData} {a : DecArea} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : Region} {s : TState}
   {cs : Array ColumnClaimW} {inst output : Array EW}
 
 theorem extFirstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst output m0)
@@ -27,8 +27,8 @@ theorem extFirstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst ou
     {st : MachineState} {V : Vs} (hat : At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b47Offset wrA t45 (vv m0 V) st)
     {R : MachineState → Prop}
     (cont : ∀ st', At m0 k NativeRustcVmX64.Vm.VerifyKeccak.b49Offset wrA t45 (vv m0 V) st' →
-      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 408) 36 (inst.toList.take 4) →
-      Chg m0 st.data.dmem st'.data.dmem [(0, 152), (408, 584), (3296, 48)] [] →
+      NativeRustcVm.BufEWAt st'.data.dmem (off (fb m0) 440) 36 (inst.toList.take 4) →
+      Chg m0 st.data.dmem st'.data.dmem [(0, 184), (440, 584), (3328, 48)] [] →
       Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have c := ctx_of hpre
@@ -48,7 +48,7 @@ theorem extFirstStep (hp : Placed code k) (hpre : VerifyKeccakPre a s cs inst ou
     change (min4S.eval (Env.ofMachine m0 [])).toNat = _
     rw [min4_value hsize, ofNat_toNat (by omega)]
   · refine ⟨⟨by decide, ?_, ?_⟩, (Chg.instAt c hch (by decide) rfl hi0).take 4, ?_⟩
-    · exact wordAt_write hmc (r := 0) (o := 408) (b := fb m0) (sz := 3368)
+    · exact wordAt_write hmc (r := 0) (o := 440) (b := fb m0) (sz := 3408)
         rfl (by decide) (v := .lit 0) (by decide)
     · simp [NativeRustcVm.EWsAt, NativeRustcVm.BytesAt]
     · simp [List.length_take, Nat.min_comm]

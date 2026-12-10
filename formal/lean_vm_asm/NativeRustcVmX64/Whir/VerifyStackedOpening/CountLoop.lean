@@ -21,10 +21,10 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 @[expose] public section
 
 /-- **After the pairs**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_11`. -/
-structure AtB15 [Labels] (a : DecArea) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB15 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   cb : CB a s cs m0 st
-  rax : reg st .rax = off (layA m0) 120
+  rax : reg st .rax = off (layA m0) 128
   rcx : (reg st .rcx).toNat = 2 * (cs.size / 2)
   rbx : (reg st .rbx).toNat = placedOf layout cs (2 * (cs.size / 2))
 
@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {cs : Array ColumnClaimW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {cs : Array ColumnClaimW}
   {m0 : MachineData}
 
 /-- The loop's blocks from their literal state. -/
@@ -62,7 +62,7 @@ theorem Ok.m_reg {st : MachineData} (hok : Ok m0 st 8) {vars : Nat → BitVec 64
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

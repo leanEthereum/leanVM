@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVm.Arrays.Read
-public import NativeRustcVm.Transcript.Rep
+public import NativeRustcVm.Transcript.Merkle
 public import NativeVm.Model.Whir
 
 /-!
@@ -17,7 +17,7 @@ The crate's `#[repr(C)]` structs of `whir.rs` (offsets: `offset_of!`) represent 
 | `Buf<FoldRoundW, 6>` | `200` | `len` `0`, `items` `8` | the level's rounds (`BufRoundsAt`) |
 | `GluedClaimW` | `6064` | `scalar` `0`, `fold_start` `16`, `kind` `24`, `mu` `32`, `p: Buf<EW, 30>` `40`, `queries: Buf<u64, 230>` `528`, `weights: Buf<EW, 230>` `2376` | `GluedClaimW` (`GluedAt`) |
 | `WhirStateW` | `61152` | `claim` `0`, `alphas: Buf<EW, 30>` `16`, `glued: Buf<GluedClaimW, 10>` `504` | `WhirStateW` (`WhirStateAt`) |
-| `WhirW` | `63200` | `state` `0`, `rounds` `61152`, `queries: Buf<u64, 230>` `61352` | the state and the level's rounds (`WhirAt`) |
+| `WhirW` | `83440` | `state` `0`, `rounds` `61152`, `queries: Buf<u64, 230>` `61352`, `merkle: MerkleW` `63200` | the state and the level's rounds (`WhirAt`) |
 | `Buf<(u64, u64), 31>` | `504` | `len` `0`, `items` `8` | `subspaceTable μ` (`PairsAt`) |
 | `ScalesW = Buf<EW, 162>` | `2600` | `len` `0`, `items` `8` | the batching scales |
 
@@ -39,8 +39,8 @@ open NativeRustcVm.Transcript (off)
 
 /-- `STACK_CAP`: the most fold rounds over the stack, a point on it. -/
 def stackCap : Nat := 30
-/-- `QUERY_CAP`: a level's query positions. -/
-def queryCap : Nat := 230
+-- `QUERY_CAP`: a level's query positions, the openings' (`NativeRustcVm.Transcript.queryCap`).
+export NativeRustcVm.Transcript (queryCap)
 /-- `GLUED_CAP`: two glued claims per non-final level. -/
 def gluedCap : Nat := 10
 /-- `ROUND_CAP`: a level's fold rounds. -/
@@ -61,7 +61,7 @@ def gluedBytes : Nat := 6064
 /-- `WhirStateW`'s bytes. -/
 def stateBytes : Nat := 61152
 /-- `WhirW`'s bytes. -/
-def whirBytes : Nat := 63200
+def whirBytes : Nat := 83440
 /-- `Buf<u64, 230>`'s bytes. -/
 def queryBufBytes : Nat := 8 + 8 * queryCap
 /-- `Buf<(u64, u64), 31>`'s bytes. -/
@@ -77,13 +77,16 @@ def lanesBytes : Nat := 16 * laneCap
 def roundsOff : Nat := 61152
 /-- Offset of `WhirW.queries`. -/
 def queriesOff : Nat := 61352
+/-- Offset of `WhirW.merkle` (a `MerkleW`, `NativeRustcVm.Transcript.MerkleAt`). -/
+def merkleOff : Nat := 63200
 /-- Offset of `WhirStateW.alphas`. -/
 def alphasOff : Nat := 16
 /-- Offset of `WhirStateW.glued`. -/
 def gluedOff : Nat := 504
 
 theorem stateBytes_eq : stateBytes = gluedOff + 8 + gluedBytes * gluedCap := rfl
-theorem whirBytes_eq : whirBytes = queriesOff + queryBufBytes := rfl
+theorem merkleOff_eq : merkleOff = queriesOff + queryBufBytes := rfl
+theorem whirBytes_eq : whirBytes = merkleOff + NativeRustcVm.Transcript.merkleBytes := rfl
 theorem roundsOff_eq : roundsOff + 8 + roundBytes * roundCap = queriesOff := rfl
 
 /-! ## Values -/
@@ -157,8 +160,8 @@ structure WhirStateAt (d : Mem 64) (p : BitVec 64) (s : WhirStateW) : Prop where
   glued_len : WordAt d (off p gluedOff) s.glued.size.toUInt64
   glued : ∀ i (h : i < s.glued.size), GluedAt d (off p (gluedOff + 8 + gluedBytes * i)) s.glued[i]
 
-/-- **The phase-7 state** at `w` (`WhirW`, 63200 bytes): WHIR's state and the current level's
-fold rounds (its query buffer scratch). -/
+/-- **The phase-7 state** at `w` (`WhirW`, 83440 bytes): WHIR's state and the current level's
+fold rounds (its query buffer and its opening's `MerkleW` scratch). -/
 def WhirAt (d : Mem 64) (w : BitVec 64) (s : WhirStateW) (rounds : Array FoldRoundW) : Prop :=
   WhirStateAt d w s ∧ BufRoundsAt d (off w roundsOff) rounds.toList
 

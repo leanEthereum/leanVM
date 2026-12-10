@@ -18,7 +18,7 @@ open NativeRustcVmArm.Bus.Gkr
 open NativeRustcVmArm.Sumcheck (Ctx At)
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **Every challenge copied** (`b39`): X0 = `1`, the new state. -/
 theorem full_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {xs y vs : Array EW}

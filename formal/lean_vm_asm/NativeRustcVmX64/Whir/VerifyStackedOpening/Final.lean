@@ -20,7 +20,7 @@ open LeanVM.Parameters
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -70,7 +70,7 @@ theorem levels_keep [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 �
       left
       omega
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {layout : LayoutW} {target : EW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData} {ls : List Whir.Level}
 
@@ -85,11 +85,11 @@ theorem whir_b48 (h : Parts a s layout target coefficients point slices cs z val
   have hok := hA.ok
   have hpo := h.po
   have hwf : ∀ ret, (frameEnv m0 st.data 512 [(pA m0, 512)] (fun _ ↦ 0) ret).WF := fun _ ↦
-    hok.wf1 h (fun i hi ↦ hpo.1.1 i (by show i < 63200; omega))
+    hok.wf1 h (fun i hi ↦ hpo.1.1 i (by show i < 83440; omega))
       (by
-        have hh : (pA m0).toNat + 63200 ≤ 2 ^ 64 := hpo.1.2.1
+        have hh : (pA m0).toNat + 83440 ≤ 2 ^ 64 := hpo.1.2.1
         unfold NativeRustcVm.NoWrap; omega)
-      (apart_shrink hpo.1.2.2.2.2.1 (by show 512 ≤ 63200; omega) le_rfl)
+      (apart_shrink hpo.1.2.2.2.2.1 (by show 512 ≤ 83440; omega) le_rfl)
   have hm : ∀ ret, Match (frameEnv m0 st.data 512 [(pA m0, 512)] (fun _ ↦ 0) ret) whirS st.data :=
     fun _ ↦ match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok.fr.rsp_eval, trivial⟩ trivial trivial
       ⟨by show reg st.data .rax = _

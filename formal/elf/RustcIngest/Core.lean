@@ -144,6 +144,25 @@ def functions (ls : Array String) : Except String (Array AsmFn) := do
     | _, _ => i := i + 1
   return fns
 
+/-- Read assembly, omitting only `.p2align 4` sites recorded as empty by the assembler pass.
+Use one-based line numbers so each omission points to its directive in the pinned input. -/
+def readAssembly (asm : System.FilePath) (emptyAligns : Option System.FilePath) : IO String := do
+  let text ← IO.FS.readFile asm
+  let some file := emptyAligns | return text
+  let mut lines := (text.splitOn "\n").toArray
+  let mut prev := 0
+  for row in (← IO.FS.readFile file).splitOn "\n" do
+    if row.isEmpty then continue
+    let some n := row.toNat? | throw <| IO.userError s!"{file}: invalid line number {row}"
+    unless prev < n && n ≤ lines.size do
+      throw <| IO.userError s!"{file}: duplicate or out-of-range line number {n}"
+    let words := ((trimStr lines[n - 1]!).replace "\t" " ").splitOn " " |>.filter (!·.isEmpty)
+    unless words == [".p2align", "4"] do
+      throw <| IO.userError s!"{asm}:{n}: expected an empty .p2align 4"
+    lines := lines.set! (n - 1) ""
+    prev := n
+  return "\n".intercalate lines.toList
+
 /-- The data items of the assembly: each label of a data section, with its line and the directives
 after it up to its `.size`. -/
 def dataItems (ls : Array String) : Std.HashMap String (Nat × Array String) := Id.run do

@@ -1,42 +1,41 @@
 module
 
 public import NativeRustcVmArm.Whir.NextLevel.Ops
+public import NativeRustcVmArm.Whir.RowsMove
 public import NativeRustcVm.Arrays.ReadLemmas
 public import NativeRustcVm.Layout.RepLemmas
 
 /-!
 # `next_level`: what the rows' batching needs
 
-`H24`: the state at `b24`, the batched value at the frame's `8080`. Frame offsets (`loc_off`,
+`H25`: the state at `b25`, the batched value at the frame's `8096`. Frame offsets (`loc_off`,
 `loc_add`); frame ranges apart from each other (`apart_ll`), from the inputs apart from the stack
 (`apart_lx`, `apart_xf`) and from the `WhirW` (`apart_lp`); a frame slice for a callee
-(`locSlice`); the closure's words (`nextEnv_of`); the rows moved (`rowsAt_move`); the rounds read
-back (`roundsOf_of_roundsAt`).
+(`locSlice`); the closure's words (`nextEnv_of`); the rounds read back (`roundsOf_of_roundsAt`).
 -/
 
 namespace NativeRustcVmArm.Whir.NextLevel
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm.Vm.NextLevel
-open NativeRustcVm.Sumcheck (RowsAt openingsWords)
 
 @[expose] public section
 
-/-- At `b24`: the batched value `bt` at `8080`, the query weights' address (X22) and count
-(X21). -/
-structure H24 [Labels] (a : DecArea) (level : Whir.Level) (m0 : MachineData) (xs ood : Array EW)
+/-- At `b25`: the batched value `bt` at `8096`, the query weights' address (X22) and count
+(X23). -/
+structure H25 [Labels] (a : NativeRustcVm.Region) (level : Whir.Level) (m0 : MachineData) (xs ood : Array EW)
     (v lam : EW) (qs : Array UInt64) (bt : EW) (s9 : TState) (st : MachineData) : Prop where
   fr : NFr m0 st
   x19 : st.regs.X19 = m0.regs.X6
-  x21 : st.regs.X21 = qs.size.toUInt64
+  x23 : st.regs.X23 = qs.size.toUInt64
   x22 : st.regs.X22.toBitVec = loc m0 688
-  x23 : st.regs.X23.toBitVec = loc m0 200
-  x25 : st.regs.X25 = v.c1
+  x24 : st.regs.X24.toBitVec = loc m0 200
+  x26 : st.regs.X26 = v.c1
   x27 : st.regs.X27 = qs.size.toUInt64
   x29 : st.regs.X29.toBitVec = pA m0 + BitVec.ofNat 64 61360
   facts : Facts m0 st.dmem (F19 m0 xs ood v lam qs.size)
   pw : NativeRustcVm.EWsAt st.dmem (loc m0 688) (powers lam qs.size).toList
-  bt : NativeRustcVm.EWAt st.dmem (loc m0 8080) bt
+  bt : NativeRustcVm.EWAt st.dmem (loc m0 8096) bt
   size : xs.size = level.fold
   osize : ood.size = m0.regs.X5.toNat
   qsz : qs.size ≤ queryCap
@@ -90,48 +89,24 @@ theorem roundsOf_of_roundsAt {d : Mem 64} {p : BitVec 64} {rs : List FoldRoundW}
       show p + BitVec.ofNat 64 32 = off p (16 + 16) from rfl, ih hr]
 
 section
-open LeanVM.Protocol.Compile
-
-/-- **The rows moved**: their header copied to `r'`, their openings kept. -/
-theorem rowsAt_move {d d' : Mem 64} {r r' p : BitVec 64} {rows : Array (Array UInt64)}
-    (h : RowsAt d r p rows)
-    (hh : ∀ w0 w1 w2 w3 : UInt64, NativeRustcVm.WordsAt d r [w0, w1, w2, w3] →
-      NativeRustcVm.WordsAt d' r' [w0, w1, w2, w3])
-    (ho : NativeRustcVm.Layout.Same d d' p (8 * openingsWords)) : RowsAt d' r' p rows := by
-  obtain ⟨hp0, hsz, w, hw, hhdr, hrow⟩ := h
-  refine ⟨hp0, hsz, w, hw, hh _ _ _ _ hhdr,
-    fun j hj ↦ ⟨(hrow j hj).1, bytesAt_congr (hrow j hj).2 fun i hi ↦ ?_⟩⟩
-  rw [off, NativeRustcVm.addr_add_add]
-  refine ho _ ?_
-  rw [NativeRustcVm.length_wordsBytes, Array.length_toList, (hrow j hj).1] at hi
-  have e1 : wireMaxQueries = 256 := rfl
-  have e2 : wireMaxLeafWords = 64 := rfl
-  have e3 : NativeVm.openingWords = 193 := rfl
-  have e4 : openingsWords = 49408 := rfl
-  simp only [e1, e2, e3, e4] at hsz hw hj hi ⊢
-  omega
-
-end
-
-section
-variable [Labels] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData}
 
 /-- Frame ranges apart. -/
 theorem apart_ll (h : NextLevelPre a s level w rounds m0) {o n o' n' : Nat}
-    (h1 : o + n ≤ 8192) (h2 : o' + n' ≤ 8192) (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
+    (h1 : o + n ≤ 8208) (h2 : o' + n' ≤ 8208) (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
     Apart (loc m0 o) n (loc m0 o') n' := by
   unfold Apart
   rw [loc_toNat (hN8 h) (by omega), loc_toNat (hN8 h) (by omega)]
   omega
 
 theorem stk_nat (h : NextLevelPre a s level w rounds m0) :
-    (stackBelow m0 nextLevelStack).toNat = m0.regs.SP.toNat - 11424 :=
+    (stackBelow m0 nextLevelStack).toNat = m0.regs.SP.toNat - 11952 :=
   base_nat (by rw [stack_eq]; exact (geo h).hN)
 
 /-- A frame range apart from what is apart from the entry's stack. -/
 theorem apart_lx (h : NextLevelPre a s level w rounds m0) {x : BitVec 64} {n o k : Nat}
-    (hx : Apart x n (stackBelow m0 nextLevelStack) nextLevelStack) (hok : o + k ≤ 8192) :
+    (hx : Apart x n (stackBelow m0 nextLevelStack) nextLevelStack) (hok : o + k ≤ 8208) :
     Apart (loc m0 o) k x n := by
   have g := geo h
   unfold Apart at hx ⊢
@@ -143,14 +118,24 @@ theorem apart_lx (h : NextLevelPre a s level w rounds m0) {x : BitVec 64} {n o k
 /-- What is apart from the entry's stack is apart from the frame. -/
 theorem apart_xf (h : NextLevelPre a s level w rounds m0) {x : BitVec 64} {n : Nat}
     (hx : Apart x n (stackBelow m0 nextLevelStack) nextLevelStack) :
-    Apart x n (base m0 8192) 8192 := by
-  have := NativeRustcVm.Apart.symm (apart_lx h hx (o := 0) (k := 8192) le_rfl)
-  rwa [show loc m0 0 = base m0 8192 from BitVec.add_zero _] at this
+    Apart x n (base m0 8208) 8208 := by
+  have := NativeRustcVm.Apart.symm (apart_lx h hx (o := 0) (k := 8208) le_rfl)
+  rwa [show loc m0 0 = base m0 8208 from BitVec.add_zero _] at this
+
+/-- Writes within the frame preserve the contents of an input outside the stack. -/
+theorem sameAwayFrame (h : NextLevelPre a s level w rounds m0) {d d' : Mem 64} {x : BitVec 64}
+    {n : Nat} (hs : SameOutside d d' (InRange (base m0 8208) 8208))
+    (hx : WhirIn m0 x n nextLevelStack) : NativeRustcVm.Layout.Same d d' x n :=
+  NativeRustcVm.Layout.Same.of_sameOutside hs fun _ hj hq ↦
+    NativeRustcVm.Apart.not_inRange_add (apart_xf h hx.2) hx.1.2 (frNoWrap h) hj hq
 
 /-- A frame range apart from bytes of the `WhirW`. -/
-theorem apart_lp (h : NextLevelPre a s level w rounds m0) {o k j n : Nat} (hok : o + k ≤ 8192)
-    (hj : j + n ≤ 63200) (hj' : j < 63200) : Apart (loc m0 o) k (pA m0 + BitVec.ofNat 64 j) n := by
+theorem apart_lp (h : NextLevelPre a s level w rounds m0) {o k j n : Nat} (hok : o + k ≤ 8208)
+    (hj : j + n ≤ whirBytes) (hj' : j < whirBytes) :
+    Apart (loc m0 o) k (pA m0 + BitVec.ofNat 64 j) n := by
   have g := geo h
+  have hw : whirBytes = 83440 := rfl
+  rw [hw] at hj hj'
   unfold Apart
   rw [loc_toNat (hN8 h) (by omega), toNat_off' (by have := g.pW; omega)]
   have := g.pS; have := g.hN
@@ -158,8 +143,8 @@ theorem apart_lp (h : NextLevelPre a s level w rounds m0) {o k j n : Nat} (hok :
 
 /-- A frame slice for a callee. -/
 theorem locSlice (h : NextLevelPre a s level w rounds m0) {st : MachineData} (hf : NFr m0 st)
-    {N' : Nat} (hle : 8192 + N' ≤ nextLevelStack) {o : Nat} {n : UInt64}
-    (hon : o + 16 * n.toNat ≤ 8192) : SliceOk st (UInt64.ofBitVec (loc m0 o)) n N' :=
+    {N' : Nat} (hle : 8208 + N' ≤ nextLevelStack) {o : Nat} {n : UInt64}
+    (hon : o + 16 * n.toNat ≤ 8208) : SliceOk st (UInt64.ofBitVec (loc m0 o)) n N' :=
   locIn h hf hle hon
 
 end

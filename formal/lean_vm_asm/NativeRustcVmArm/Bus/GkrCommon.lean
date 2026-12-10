@@ -28,7 +28,7 @@ open NativeRustcVmArm.Sumcheck (Ctx At)
 public section
 
 section
-variable [Labels] {m0 m : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+variable [Labels] {m0 m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
   {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
 /-- The entry's context. -/
@@ -62,7 +62,7 @@ theorem tstate_not_frame (c : Ctx m0 t a N F) {q : BitVec 64} (hq : InRange t ts
 
 /-- A byte of the frame is neither the `TState`'s nor its decoded area's. -/
 theorem frame_not_tstate (c : Ctx m0 t a N F) {q : BitVec 64} (hq : InRange (base m0 F) F q) :
-    ¬InRange t tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have hs : InRange (stackBelow m0 N) N q := c.inRange_frame hq
   have hnw : NativeRustcVm.NoWrap (stackBelow m0 N) N := by
     unfold NativeRustcVm.NoWrap; rw [c.stk]; have := c.spN; have := Sumcheck.Ctx.sp_lt m0; omega

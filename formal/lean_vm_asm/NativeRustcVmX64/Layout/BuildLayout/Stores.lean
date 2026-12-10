@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm.BitLength.Names
 /-!
 # `build_layout` on x86-64: the sizes, rows and heights (`b9` to `b14`)
 
-Region 1 is the layout's first `120` bytes (R13). `b9` stores the log-sizes and keeps row counts
+Region 1 is the layout's first `128` bytes (R13). `b9` stores the log-sizes and keeps row counts
 `3` to `5` and the bytecode's log-size in the frame (`frW`); `b9` to `b14` each call `bit_length`
 on a row count less one (saturating) for a height, and `b10` to `b14` store the previous row count
 and height. `SL m0 d n`: the first `n` words of `wsK` stored.
@@ -16,7 +16,7 @@ namespace NativeRustcVmX64.Layout.BuildLayout
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.BuildLayout NativeRustcVmX64.Transcript
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
+open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
 
 @[expose] public section
@@ -27,11 +27,11 @@ abbrev wsK0 (m0 : MachineData) : List (Nat × UInt64) :=
 
 /-- The frame's words `b9` stores. -/
 abbrev frW (m0 : MachineData) : List (Nat × UInt64) :=
-  [(16, rowW m0 3), (24, rowW m0 4), (32, rowW m0 5), (40, (bitLength (nN m0) - 5).toUInt64)]
+  [(8, rowW m0 3), (16, rowW m0 4), (24, rowW m0 5), (32, (bitLength (nN m0) - 5).toUInt64)]
 
-/-- A block's environment: the frame, the layout's first `120` bytes. -/
+/-- A block's environment: the frame, the layout's first `128` bytes. -/
 abbrev envL (m0 d : MachineData) (ret : BitVec 64) : Env :=
-  frameEnv m0 d 1360 [(ll m0, 120)] (fun _ ↦ 0) ret
+  frameEnv m0 d 1376 [(ll m0, 128)] (fun _ ↦ 0) ret
 
 section
 variable [Labels]
@@ -52,13 +52,13 @@ end
 
 public section
 
-variable {m0 : MachineData} {bc : Array UInt64}
+variable {m0 : MachineData} {bc : Nat}
 
-theorem wsK_le {lm lb : Nat} {rows : Array Nat} : ∀ p ∈ wsK lm lb rows, p.1 + 8 ≤ 120 := by
+theorem wsK_le {lm lb : Nat} {rows : Array Nat} : ∀ p ∈ wsK lm lb rows, p.1 + 8 ≤ 128 := by
   simp
 
-theorem frW_le : ∀ p ∈ frW m0, p.1 + 8 ≤ 1368 := by simp
-theorem frW_ge : ∀ p ∈ frW m0, 16 ≤ p.1 := by simp
+theorem frW_le : ∀ p ∈ frW m0, p.1 + 8 ≤ 1384 := by simp
+theorem frW_ge : ∀ p ∈ frW m0, 8 ≤ p.1 := by simp
 
 theorem Ws.nil {d : Mem 64} {b : BitVec 64} : Ws d b [] := nofun
 
@@ -88,7 +88,7 @@ section
 variable [Labels]
 
 theorem Facts.lay0 (hF : Facts bc m0) :
-    NativeRustcVm.Mapped m0.dmem (ll m0) 120 ∧ NativeRustcVm.NoWrap (ll m0) 120 :=
+    NativeRustcVm.Mapped m0.dmem (ll m0) 128 ∧ NativeRustcVm.NoWrap (ll m0) 128 :=
   ⟨fun i hi ↦ hF.lr.1 i (by rw [layoutBytes_eq]; omega),
     by have := hF.lnw; unfold NativeRustcVm.NoWrap; omega⟩
 
@@ -103,15 +103,15 @@ theorem matchL {d : MachineData} {ret : BitVec 64} (hb : B m0 8 d) (h13 : reg d 
     rw [ofInt_zero64, BitVec.add_zero, h13], trivial⟩ trivial trivial trivial
 
 omit [Labels] in
-theorem restL : ∀ x ∈ [(ll m0, 120)], ∀ q, NativeRustcVm.InRange x.1 x.2 q →
-    R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 7824) 7824 q := by
+theorem restL : ∀ x ∈ [(ll m0, 128)], ∀ q, NativeRustcVm.InRange x.1 x.2 q →
+    R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 7856) 7856 q := by
   intro x hx q hq
   rw [List.mem_singleton] at hx
   subst hx
-  exact .inl (inRange_mono' hq (show 120 ≤ layoutBytes by decide))
+  exact .inl (inRange_mono' hq (show 128 ≤ layoutBytes by decide))
 
 omit [Labels] in
-theorem writesIn_of {Sy : SState} {o : Nat} (h : MidOk 1360 o slots Sy = true) : writesIn Sy = true := by
+theorem writesIn_of {Sy : SState} {o : Nat} (h : MidOk 1376 o slots Sy = true) : writesIn Sy = true := by
   simp only [MidOk, Bool.and_eq_true] at h
   exact h.1.1.2
 
@@ -135,7 +135,7 @@ variable [Host] {k : Nat}
 theorem stepL (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {ds : List Directive} {kk n o1 o2 : Nat} {Sy1 : SState} {v1 : Sym} {u1 u2 : UInt64}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds layS = some (Sy1, .call NativeRustcVmX64.Vm.BitLength.entryLabel))
-    (hok : MidOk 1360 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
+    (hok : MidOk 1376 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
     (hmiss : Misses 1 (((wsK0 m0).take n).map (·.1)) Sy1 = true)
     (hw1 : W1 Sy1 o1 v1) (hw2 : W1 Sy1 o2 (.reg .rax)) (h13 : Sy1.reg .r13 = some (.ptr 1 0))
     (hbx : Sy1.reg .rbx = some (.reg .rbx))
@@ -155,8 +155,8 @@ theorem stepL (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc (matchL hb hs.r13) fun st1 hm1 hpc1 ↦ ?_
   have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by decide) hwf hm1 hok slots_le restL
   have hin := writesIn_of hok
-  have hl1 : o1 + 8 ≤ 120 := wsK_le _ (List.mem_of_getElem? hn1)
-  have hl2 : o2 + 8 ≤ 120 := wsK_le _ (List.mem_of_getElem? hn2)
+  have hl1 : o1 + 8 ≤ 128 := wsK_le _ (List.mem_of_getElem? hn1)
+  have hl2 : o2 + 8 ≤ 128 := wsK_le _ (List.mem_of_getElem? hn2)
   have hws1 : Ws st1.data.dmem (ll m0) ((wsK0 m0).take (n + 2)) :=
     Ws.take2 (Ws.keep hwf hm1 hin (r := 1) rfl
       (fun p hp ↦ wsK_le p (List.mem_of_mem_take hp)) (misses_of hmiss rfl) hs.ws) hn1 hn2
@@ -264,7 +264,7 @@ theorem s11 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
 theorem sF (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {ds : List Directive} {kk n o1 o2 fo t : Nat} {Sy1 : SState} {u1 u2 : UInt64}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds layS = some (Sy1, .call NativeRustcVmX64.Vm.BitLength.entryLabel))
-    (hok : MidOk 1360 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
+    (hok : MidOk 1376 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
     (hmiss : Misses 1 (((wsK0 m0).take n).map (·.1)) Sy1 = true)
     (hw1 : W1 Sy1 o1 (.reg .r15)) (hw2 : W1 Sy1 o2 (.reg .rax))
     (hdi : Sy1.reg .rdi = some (sat (.load 0 fo 8) (.reg .r12)))

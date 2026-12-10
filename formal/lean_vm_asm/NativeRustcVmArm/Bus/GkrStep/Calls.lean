@@ -19,7 +19,7 @@ open NativeRustcVmArm.Bus.Gkr
 open NativeRustcVmArm.Sumcheck (Ctx At)
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 omit [Host] in
 /-- `cmp w, #0` of `okWord b`'s low half: `b` false. -/

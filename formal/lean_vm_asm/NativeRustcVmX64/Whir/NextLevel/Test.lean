@@ -36,10 +36,10 @@ theorem Frame.congr' {m0 d d' : MachineData} {F o : Nat} {sl : Slots} (hf : Fram
 theorem K.congr [Labels] {level : Whir.Level} {w : WhirStateW} {rounds : Array FoldRoundW}
     {m0 d d' : MachineData} {o : Nat} (hK : K level w rounds m0 o d) (hr : ∀ r, reg d' r = reg d r)
     (hd : d'.dmem = d.dmem) : K level w rounds m0 o d' :=
-  ⟨⟨Frame.congr' hK.fr.frame hr hd, by rw [Sm, hd]; exact hK.fr.same⟩, by rw [hd]; exact hK.w80,
+  ⟨⟨Frame.congr' hK.fr.frame hr hd, by rw [Sm, hd]; exact hK.fr.same⟩, by rw [hd]; exact hK.wmu,
     by rw [hd]; exact hK.lv, by rw [hd]; exact hK.wa⟩
 
-variable [Host] {a : DecArea} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
 
 /-- **A `bool` tested**: AL `0` goes to `l`, else to the next block; nothing else changes. -/
@@ -53,12 +53,12 @@ theorem test_spec (hp : Placed code k) (c : Ctx a s level w rounds m0) {b : List
       st'.data.dmem = st.data.dmem ∧
       st'.pc = if x then Host.addrOf (k + j + 2) else Labels.label l) st := by
   have hwf := c.wf0 hK.fr.frame.kept (ret := 0)
-  have hm : Match (argEnv m0 st.data 8176 8 []) retS st.data :=
+  have hm : Match (argEnv m0 st.data 8192 8 []) retS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨Frame.rsp_evalA hK.fr.frame, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of hb (by intro h; rw [h] at hlen; cases hlen) hp) hx hwf nofun hpc hm
     fun st' hm' hpc' ↦ .done _ ⟨regs_same hm hm' hok.2, hm'.dmem_eq hwf hok.1, ?_⟩
   simp only [PcOk, cAl_eval] at hpc'
-  have h' : ((argEnv m0 st.data 8176 8 []).regs .rax).toNat % 256 = (okWord x).toNat := hal
+  have h' : ((argEnv m0 st.data 8192 8 []).regs .rax).toNat % 256 = (okWord x).toNat := hal
   rw [hpc', hlen, h']
   cases x <;> rfl
 
@@ -70,10 +70,10 @@ theorem cond_spec (hp : Placed code k) (c : Ctx a s level w rounds m0) {b : List
     (hK : K level w rounds m0 72 st.data) (hpc : st.pc = Host.addrOf (k + j)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
-      st'.pc = if cnd.eval (argEnv m0 st.data 8176 8 [] (fun _ ↦ 0) 0) then Labels.label l
+      st'.pc = if cnd.eval (argEnv m0 st.data 8192 8 [] (fun _ ↦ 0) 0) then Labels.label l
         else Host.addrOf (k + j + b.length)) st := by
   have hwf := c.wf0 hK.fr.frame.kept (ret := 0)
-  have hm : Match (argEnv m0 st.data 8176 8 []) retS st.data :=
+  have hm : Match (argEnv m0 st.data 8192 8 []) retS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨Frame.rsp_evalA hK.fr.frame, trivial⟩ trivial trivial trivial
   exact exec_at (infix_of hb hne hp) hx hwf nofun hpc hm
     fun st' hm' hpc' ↦ .done _ ⟨regs_same hm hm' hok.2, hm'.dmem_eq hwf hok.1, hpc'⟩

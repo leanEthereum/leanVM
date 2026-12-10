@@ -38,7 +38,7 @@ variable [Host] {k : Nat}
 theorem readScalar_spec (hp : Placed code k)
     (hns : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s) (NextScalarPost a s))
     (habs : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp) (AbsorbPost sp))
-    (a : DecArea) (s : TState) :
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, ⟨hom, hon, hoT, hoA, hoS, -⟩⟩
   set t := m0.regs.X1.toBitVec with htdef
@@ -48,20 +48,20 @@ theorem readScalar_spec (hp : Placed code k)
   have hn : readScalarStack ≤ m0.regs.SP.toNat := hst.2.1
   have hfnw : fb.toNat + 80 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 80) (by omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 760 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 688 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 24 ≤ 2 ^ 64 := hon
-  have hTF : NativeRustcVm.Apart t 760 fb 80 := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.words (8 * a.len) fb 80 := apart_frame htok.2.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 688 fb 80 := apart_frame htok.1 hn (by decide)
+  have hAF : NativeRustcVm.Apart a.addr (a.size) fb 80 := apart_frame htok.2.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o 24 fb 80 := apart_frame hoS hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb 80 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
   have hslot : ∀ p ∈ slots, ∀ i < 8, NativeRustcVm.InRange fb 80 (off fb (p.1 + i)) :=
     fun p hp i hi ↦ inRange_off_self (by have := slots_le p hp; omega) (by omega)
   -- The stack apart from the `TState` and the area.
   have hRS : ∀ q, NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q := by
     have hsnw : NativeRustcVm.NoWrap (stackBelow m0 readScalarStack) readScalarStack := by
       show _ + readScalarStack ≤ _
       rw [toNat_stackBelow hn]; have := m0.regs.SP.toNat_lt; omega
@@ -111,7 +111,7 @@ theorem readScalar_spec (hp : Placed code k)
     · exact not_slot_out hfnw (by decide) slots_le (by decide) p hp i hi h
     · exact not_inRange_of_apart hTF hTn hfnw h (hslot p hp i hi)
     · exact (hcal2 _ h).2 (hslot p hp i hi)
-  have hso2 : SameOutside m0.dmem st2.data.dmem (fun q ↦ NativeRustcVm.InRange t 760 q ∨
+  have hso2 : SameOutside m0.dmem st2.data.dmem (fun q ↦ NativeRustcVm.InRange t 688 q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) := fun q hq ↦ by
     simp only [not_or] at hq
     have hqf : ¬ NativeRustcVm.InRange fb 80 q :=
@@ -221,7 +221,7 @@ theorem readScalar_spec (hp : Placed code k)
   -- `absorb`.
   have h4sp : st4.data.regs.SP.toNat = m0.regs.SP.toNat - 80 := by
     rw [← UInt64.toNat_toBitVec, hf4.sp, frameBase_toNat hn (by decide)]
-  have hrcOut : ∀ q, (NativeRustcVm.InRange t 760 q ∨
+  have hrcOut : ∀ q, (NativeRustcVm.InRange t 688 q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) →
       ¬ NativeRustcVm.InRange rcAddr 192 q := by
     have hsnw : NativeRustcVm.NoWrap (stackBelow m0 readScalarStack) readScalarStack := by
@@ -230,19 +230,19 @@ theorem readScalar_spec (hp : Placed code k)
     rintro q (hq | hq) h
     · exact not_inRange_of_apart (Apart.symm' htok.2.2) hrc.2.1 hTn h hq
     · exact not_inRange_of_apart hrc.2.2 hrc.2.1 hsnw h hq
-  have hso4 : SameOutside m0.dmem st4.data.dmem (fun q ↦ NativeRustcVm.InRange t 760 q ∨
+  have hso4 : SameOutside m0.dmem st4.data.dmem (fun q ↦ NativeRustcVm.InRange t 688 q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) := by
     rw [hd4, hd3]; exact hso2
   have hts4 : TStateAt st4.data.dmem t a s1 := by rw [hd4, hd3]; exact hts2
   have hpre4 : AbsorbPre s1.sponge st4.data := by
     unfold AbsorbPre
     rw [hX0₄]
-    have h1 : t.toNat + 760 ≤ (stackBelow m0 readScalarStack).toNat ∨
+    have h1 : t.toNat + 688 ≤ (stackBelow m0 readScalarStack).toNat ∨
         (stackBelow m0 readScalarStack).toNat + readScalarStack ≤ t.toNat := htok.1
-    have h2 : t.toNat + 760 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     refine ⟨stackOk_callee hst hf4.kept hf4.sp (by decide) (by decide) (by decide),
       RcAt.callee hrc (rc_keep hso4 hrcOut) hn (by decide) h4sp (by decide),
-      ⟨fun i hi ↦ hts4.footprint.1.1 i (by simp only [spongeBytes] at hi; show i < 760; omega), ?_,
+      ⟨fun i hi ↦ hts4.footprint.1.1 i (by simp only [spongeBytes] at hi; show i < 688; omega), ?_,
         apart_callee (n := readScalarStack) (F := 80) ?_ hf4.sp hn (by decide) (by decide), ?_⟩,
       hts4.sponge⟩
     · show t.toNat + 328 ≤ 2 ^ 64; omega
@@ -265,10 +265,10 @@ theorem readScalar_spec (hp : Placed code k)
     refine hts4.with_sponge hsv5.2.2 (fun q hq ↦ hRS q (hcal5 q hq).1) (fun q hq ↦ hs5 q ?_) hsp5
     rintro (h | h)
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 328)
-        (hTn' : NativeRustcVm.NoWrap t 760) (by decide) (by rwa [off_zero])
+        (hTn' : NativeRustcVm.NoWrap t 688) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h)
-  have hso5 : SameOutside m0.dmem st5.data.dmem (fun q ↦ NativeRustcVm.InRange t 760 q ∨
+  have hso5 : SameOutside m0.dmem st5.data.dmem (fun q ↦ NativeRustcVm.InRange t 688 q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) := fun q hq ↦ by
     simp only [not_or] at hq
     rw [hs5 q (by

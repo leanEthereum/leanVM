@@ -40,7 +40,7 @@ theorem changes {m0 d : MachineData} {o : Nat} (hf : Fr m0 o d) :
     · exact Or.inr hq
     · exact Or.inl (outs_inAny hq)
 
-variable [Host] {a : DecArea} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
 /-- **`None` returned** at `NativeRustcVmX64.Vm.WhirLevels.label_5`. -/

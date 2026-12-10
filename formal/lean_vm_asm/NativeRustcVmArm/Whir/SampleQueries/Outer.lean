@@ -45,7 +45,7 @@ theorem per_load [Labels] {m : MachineData} {vs : Nat → BitVec 64}
     ofInt_byte _ (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide))]
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m1 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData}
 
 /-- `PER_CHALLENGE` in a state of the frame. -/
 theorem per_at (h : SampleQueriesPre a s0 m1) {st : MachineData} (hf : SFr m1 st) :
@@ -77,7 +77,7 @@ end
 /-! ## The turn -/
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m1 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m1 : MachineData} {k : Nat}
 
 /-- The frame is in the entry's stack. -/
 theorem in_stack (h : SampleQueriesPre a s0 m1) {q : BitVec 64}
@@ -94,12 +94,12 @@ theorem in_stack (h : SampleQueriesPre a s0 m1) {q : BitVec 64}
 /-- The frame is apart from the `TState` and its decoded area. -/
 theorem frame_not_t (h : SampleQueriesPre a s0 m1) {q : BitVec 64}
     (hq : InRange (base m1 112) 112 q) :
-    ¬InRange (tA m1) tstateBytes q ∧ ¬InRange a.words (8 * a.len) q := by
+    ¬InRange (tA m1) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have hN := pre_N h
   obtain ⟨hto, hda, -⟩ := h.1.2.2.2.1
   have hfp := h.2.1.footprint
   have hnt : NativeRustcVm.NoWrap (tA m1) tstateBytes := hfp.1.2
-  have hnd : NativeRustcVm.NoWrap a.words (8 * a.len) := hfp.2.1.2
+  have hnd : NativeRustcVm.NoWrap a.addr a.size := hfp.2.1.2
   exact ⟨fun ht ↦ NativeRustcVm.Apart.not_inRange hto hnt (base_noWrap hN) ht (in_stack h hq),
     fun hd ↦ NativeRustcVm.Apart.not_inRange hda hnd (base_noWrap hN) hd (in_stack h hq)⟩
 

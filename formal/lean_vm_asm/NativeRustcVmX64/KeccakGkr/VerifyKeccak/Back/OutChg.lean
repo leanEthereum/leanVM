@@ -8,19 +8,19 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
 open NativeRustcVmX64.Ring
-open NativeRustcVm.Transcript (DecArea)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
 
 @[expose] def headerW (S : SState) : Bool := S.mem.all fun w ↦
-  (w.r == 0 && decide (w.off + w.n ≤ 3344)) || (w.r == 4 && w.off == 0 && w.n == 8)
+  (w.r == 0 && decide (w.off + w.n ≤ 3376)) || (w.r == 4 && w.off == 0 && w.n == 8)
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {inst : Array EW}
+variable [Labels] {m0 : MachineData} {a : Region} {inst : Array EW}
 
 omit [Labels] in
 theorem headerW_ok {S : SState} (h : headerW S = true) :
-    S.mem.all (writeOk 3344 (3368 :: (rsOf m0).map Prod.snd) wrAll) = true := by
+    S.mem.all (writeOk 3376 (3408 :: (rsOf m0).map Prod.snd) wrAll) = true := by
   apply List.all_eq_true.mpr
   intro w hw
   have he := List.all_eq_true.mp h w hw
@@ -31,8 +31,8 @@ theorem headerW_ok {S : SState} (h : headerW S = true) :
 
 theorem chg_header (c : Ctx a inst m0) {m m' : MachineData} {vals : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState}
-    (hm : Match (envZ m0 m 3344 3368 (rsOf m0) vals ret) S m')
-    (hwf : (envZ m0 m 3344 3368 (rsOf m0) vals ret).WF) (hw : headerW S = true) :
+    (hm : Match (envZ m0 m 3376 3408 (rsOf m0) vals ret) S m')
+    (hwf : (envZ m0 m 3376 3408 (rsOf m0) vals ret).WF) (hw : headerW S = true) :
     Chg m0 m.dmem m'.dmem (wsL S) [(4, 0, 8)] := by
   intro q hq
   refine hm.get?_mem0 hwf fun hW ↦ hq ?_

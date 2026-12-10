@@ -38,7 +38,7 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 section
-variable [Labels] {a : DecArea} {s : TState} {e : Option EW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {e : Option EW} {m0 : MachineData}
 
 theorem wf_env0 (h : RoundPolyPre a s e m0) {n : Nat} (hn : n ≤ 24)
     (hmap : NativeRustcVm.Mapped m0.dmem (reg m0 .r8) n) (ret : BitVec 64) :
@@ -74,7 +74,7 @@ theorem rf_entry (h : RoundPolyPre a s e m0) {n : Nat} {ret : BitVec 64}
 
 end
 
-variable [Host] {a : DecArea} {s : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} {k : Nat}
 
 /-- **Equality mode**: `b0`, `b1` saves the claim and the factor and calls `read_scalars` for
 `msg[1..count]`, then `some_tail`. -/

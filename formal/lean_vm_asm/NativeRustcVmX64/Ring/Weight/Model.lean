@@ -26,9 +26,9 @@ def prodOf (P r' : Array EW) (c : EW) : EW := (P.zip r').foldl fac c
 /-- The product's first `i` factors. -/
 def prodPart (P r' : Array EW) (c : EW) (i : Nat) : EW := ((P.zip r').toList.take i).foldl fac c
 
-/-- A turn: the product added to the total, the powers squared. -/
+/-- A turn: the product added to the total, the powers squared (`EW.square`). -/
 def wStep (r' : Array EW) (acc : EW × Array EW) (c : EW) : EW × Array EW :=
-  (acc.1 + prodOf acc.2 r' c, acc.2.map fun v ↦ v * v)
+  (acc.1 + prodOf acc.2 r' c, acc.2.map fun v ↦ v.square)
 
 /-- The total and the powers after the first `k` coefficients. -/
 def accW (r r' c : Array EW) (k : Nat) : EW × Array EW := (c.toList.take k).foldl (wStep r') (0, r)

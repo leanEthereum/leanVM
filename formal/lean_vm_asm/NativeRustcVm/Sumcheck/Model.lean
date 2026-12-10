@@ -3,7 +3,7 @@ module
 public import NativeVm.Model.Transcript
 
 /-!
-# The sumcheck loop and `climb` as `transcript.rs` runs them
+# The sumcheck loop as `transcript.rs` runs it
 
 `TState::sumcheck(claim, count, equality, out)` runs one round per slot of `out`, round `i`'s
 equality factor `equality(i)`; the model's `sumcheck claim count equalities` folds over
@@ -11,10 +11,6 @@ equality factor `equality(i)`; the model's `sumcheck claim count equalities` fol
 (`sumcheckFn`), a round more is a `push` (`sumcheckFn_succ`); the plain mode's closure is
 `fun _ ↦ None` (`sumcheckFn_none`), `gkr_step`'s and `verify_layer`'s `point.get(i)`
 (`sumcheckFn_getElem?`, the whole point when `out` is as long).
-
-`climb(node, q, path, height)` walks the levels in order; after `l` of them its accumulator and
-position are the model's fold over the first `l` digests (`climbTo`, `climbTo_succ`), after all of
-them `climb`'s result (`climbTo_size`).
 -/
 
 namespace NativeRustcVm.Sumcheck
@@ -123,34 +119,6 @@ theorem sumcheckFn_getElem? (claim : EW) (count : Nat) (point : Array EW) :
   ext i h₁ h₂
   · simp
   · simp
-
-/-! ## `climb` -/
-
-/-- One level: the low bit of the position chooses the side, the position halves. -/
-def climbStep (acc : Digest × UInt64) (s : Digest) : Digest × UInt64 :=
-  (if acc.2 % 2 = 0 then hashPair acc.1 s else hashPair s acc.1, acc.2 / 2)
-
-/-- The accumulator and the position after the first `l` levels. -/
-def climbTo (node : Digest) (q : UInt64) (path : Array Digest) (l : Nat) : Digest × UInt64 :=
-  (path.toList.take l).foldl climbStep (node, q)
-
-theorem climbTo_zero (node : Digest) (q : UInt64) (path : Array Digest) :
-    climbTo node q path 0 = (node, q) := rfl
-
-/-- A level more. -/
-theorem climbTo_succ (node : Digest) (q : UInt64) (path : Array Digest) {l : Nat}
-    (hl : l < path.size) :
-    climbTo node q path (l + 1) = climbStep (climbTo node q path l) path[l] := by
-  simp only [climbTo]
-  rw [List.take_add_one, List.getElem?_eq_getElem (by simpa using hl), Option.toList_some,
-    List.foldl_append]
-  simp
-
-/-- After every level: `climb`. -/
-theorem climbTo_size (node : Digest) (q : UInt64) (path : Array Digest) :
-    (climbTo node q path path.size).1 = climb node q path := by
-  rw [climbTo, ← Array.length_toList, List.take_length, climb, ← Array.foldl_toList]
-  rfl
 
 end
 

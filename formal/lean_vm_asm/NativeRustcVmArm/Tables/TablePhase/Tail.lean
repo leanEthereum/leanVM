@@ -32,7 +32,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
   InRange m0.regs.X0.toBitVec tstateBytes q ∨ InRange m0.regs.X3.toBitVec tableEvalsBytes q
 
 /-- What `table_phase` reaches. -/
-abbrev Goal [Labels] (a : DecArea) (s : TState) (L : LayoutW) (bus : BusResultW) (m0 : MachineData)
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (bus : BusResultW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ TablePhasePost a s L bus m0 st.data
 
@@ -43,7 +43,7 @@ public section
 theorem N_ge [Labels] : 128 ≤ tablePhaseStack := by unfold tablePhaseStack; omega
 
 /-- **The `TState`** across changes in the function's stack. -/
-theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N F : Nat}
+theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     (c : Ctx m0 t a N F) {R : BitVec 64 → Prop} (hR : ∀ q, R q → InRange (stackBelow m0 N) N q)
     {d d' : DataMem} {s : TState} (hts : TStateAt d t a s) (hk : Kept d d')
     (hs : SameOutside d d' R) : TStateAt d' t a s := by
@@ -53,7 +53,7 @@ theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : DecArea} {N
     NativeRustcVm.Apart.not_inRange c.tok.2.1.symm hnw c.fp.2.1.2 (hR q hq)⟩) hs
 
 section
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {L : LayoutW} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **The exit** (`b7`): the registers restored, X0 kept, `ret`. -/
@@ -194,10 +194,8 @@ theorem tail (hp : Placed code k)
   have hat6 := Bus.Gkr.Fr.at_ c hfr6 hor
   have hl48 := Bus.local_ok (o := 32) (n := 48) hS hle_d (by omega) hfr6.kept hfr6.sp
   have hbt := ReadIn.fr hfr6 hS hle_d (ReadIn.sub hBin (o := 107720) (k := 48)
-    (by unfold busBytes NativeRustcVm.Bus.busTotalsOff NativeRustcVm.Bus.busPointOff
-          NativeRustcVm.Bus.pointBufBytes NativeRustcVm.Bus.formsBytes; decide)
-    (by unfold busBytes NativeRustcVm.Bus.busTotalsOff NativeRustcVm.Bus.busPointOff
-          NativeRustcVm.Bus.pointBufBytes NativeRustcVm.Bus.formsBytes; decide))
+    (by rw [show busBytes = 108864 from rfl]; decide)
+    (by rw [show busBytes = 108864 from rfl]; decide))
   have hpc6' : st6.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st6.data = Host.addrOf (k + NativeRustcVmArm.Vm.TablePhase.b6Offset) := hpc6
   refine Fr.leaf hfr6 hN hle_d keep_callee slots_le hof hdot
     (fun m m' hq ↦ ⟨Bus.changes_zero hq.2.1, hq.2.2⟩) hpc6'
@@ -256,7 +254,7 @@ theorem tail (hp : Placed code k)
   have e82 : st8.data.regs.X2 = m0.regs.X2 := by
     rw [show st8.data.regs.X2 = st8.data.regs.getXReg .X2 from rfl, Bus.Gkr.reg_of hm8' h2,
       tr .X20 (by simp) rfl, Bus.Gkr.reg_of hm4' (reg_keep hk4 (by simp)), x20]
-  have e81 : st8.data.regs.X1.toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 24 := by
+  have e81 : st8.data.regs.X1.toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 32 := by
     show (st8.data.regs.getXReg .X1).toBitVec = _
     rw [hm8'.regs .X1 _ h1]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]

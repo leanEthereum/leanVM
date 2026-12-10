@@ -126,7 +126,7 @@ end
 
 public section
 
-theorem stack_eq : inducedWeightStack = 2112 := by decide
+theorem stack_eq : inducedWeightStack = 2096 := by decide
 
 theorem stack_le : 1168 ≤ inducedWeightStack ∧ 1168 + subspaceTableStack ≤ inducedWeightStack ∧
     1168 + subspaceAtTableStack ≤ inducedWeightStack ∧ 1168 + kmulStack ≤ inducedWeightStack ∧

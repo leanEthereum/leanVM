@@ -67,7 +67,7 @@ structure PairHead (m0 m : MachineData) (sh v : EW) (j : Nat) (st : MachineData)
   x11 : (st.regs.getXReg .X11).toBitVec = m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j + 16)
   x12 : (st.regs.getXReg .X12).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (16 * j + 16)
 
-variable {a : DecArea} {s0 : TState} {m0 m : MachineData} {k : Nat} {sh v : EW}
+variable {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData} {k : Nat} {sh v : EW}
 
 /-- `Cp` through a block that wrote nothing and kept the registers. -/
 theorem Cp.ofRun [Labels] {j : Nat} {st st' : MachineData} {S : SState} (hc : Cp m0 m sh v j st)
@@ -89,7 +89,7 @@ theorem Cp.ofRun [Labels] {j : Nat} {st st' : MachineData} {S : SState} (hc : Cp
 variable [Host]
 
 /-- The continuations: `b22` with every element copied, the odd tail with one left. -/
-structure Fin (a : DecArea) (s0 : TState) (m0 m : MachineData) (sh v : EW) (k : Nat) : Prop where
+structure Fin (a : NativeRustcVm.Region) (s0 : TState) (m0 m : MachineData) (sh v : EW) (k : Nat) : Prop where
   fin : ∀ st, Cp m0 m sh v m0.regs.X4.toNat st →
     Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b22Offset)⟩
 

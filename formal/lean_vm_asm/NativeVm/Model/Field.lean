@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Parameters.Field
+public import NativeVm.Model.Field.ScaledParams
 
 /-!
 # The model's field arithmetic
@@ -156,12 +157,6 @@ def eqKernel (point : Array EW) : Array EW :=
   point.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) #[1]
 
 /-! ## The product by one scalar (`Scaled`) -/
-
-/-- `WINDOW`: the bits of the other operand one lookup consumes. -/
-def scaledWindow : Nat := 6
-
-/-- `WINDOWS`: the windows of a limb. -/
-def scaledWindows : Nat := 11
 
 /-- `SCALED_LOG`: the log of the products by one scalar from which a table pays. -/
 def scaledLog : Nat := 8

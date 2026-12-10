@@ -23,7 +23,7 @@ bytes: its pushes, its frame, the argument words it pushes for a callee, its cal
 addresses and stacks; `StackOk` also maps its return address at RSP) and returns with the
 callee-saved registers kept (and RSP 8 above, `Spec`), no byte changed outside its outputs and that
 stack. The transcript's functions take the `TState` at `t` representing the model's `s` with the
-decoded area `a` (`TStateAt`) and leave it representing the next state (`NextAt`); they read the
+proof area `a` (`TStateAt`) and leave it representing the next state (`NextAt`); they read the
 round constants (`RcAt`) and, through the transcript permutation, the `memcpy` GOT slot (`GotAt`).
 The inputs they only read are readable and apart from what they write (`ReadIn`). rustc fixed the lengths of the arrays of constant length (the six log-heights, the two
 constraint powers, the three form powers, the six weights) and passes only their pointers. The
@@ -141,7 +141,7 @@ constraint powers (RDX), the three form powers (RCX), the point (R8, R9; at most
 (the stack argument `0`), the forms (`1`), the six weights (`2`), the evaluations' entries (`3`);
 the outputs and the inputs apart from the four argument words (it reads the heights' and the
 weights' addresses from them in the blocks that read the heights and the weights). -/
-def TableTermsPre (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+def TableTermsPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m : MachineData) : Prop :=
   let N := tableTermsStack
   let o := reg m .rdi; let t := reg m .rsi
@@ -160,14 +160,14 @@ def TableTermsPre (a : DecArea) (s : TState) (heights : Array Nat) (forms : Arra
     ReadIn m (stackArg m 0) 48 N ws ∧ HeightsAt m.dmem (stackArg m 0) heights ∧
     ReadIn m (stackArg m 1) formsBytes N ws ∧ FormsAt m.dmem (stackArg m 1) forms ∧
     ReadIn m w 96 N ws ∧
-    GotAt m N [(o, 24), (t, tstateBytes), (a.words, 8 * a.len), (e, tableEvalsBytes),
+    GotAt m N [(o, 24), (t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
       (rspOf m + 8#64, 32), (reg m .rdx, 32), (reg m .rcx, 48),
       (reg m .r8, 16 * (reg m .r9).toNat), (stackArg m 0, 48),
       (stackArg m 1, formsBytes), (w, 96), (rcAddr, 192),
       (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"]
 
 /-- `table_terms`'s postcondition. -/
-def TableTermsPost (a : DecArea) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+def TableTermsPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m m' : MachineData) : Prop :=
   let N := tableTermsStack
   let o := reg m .rdi; let t := reg m .rsi; let e := stackArg m 3
@@ -184,7 +184,7 @@ def TableTermsPost (a : DecArea) (s : TState) (heights : Array Nat) (forms : Arr
 /-- `table_sumcheck`'s precondition: the transcript (RDI), the heights (RSI), the bus's result
 (RDX), the two constraint powers (RCX), the three form powers (R8), the evaluations' entries (the
 stack argument `1`); the outputs apart from the two argument words. -/
-def TableSumcheckPre (a : DecArea) (s : TState) (heights : Array Nat) (bus : BusResultW)
+def TableSumcheckPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m : MachineData) : Prop :=
   let N := tableSumcheckStack
   let t := reg m .rdi; let e := stackArg m 1
@@ -196,13 +196,13 @@ def TableSumcheckPre (a : DecArea) (s : TState) (heights : Array Nat) (bus : Bus
     ReadIn m (reg m .rsi) 48 N ws ∧ HeightsAt m.dmem (reg m .rsi) heights ∧
     ReadIn m (reg m .rdx) busBytes N ws ∧ BusWAt m.dmem (reg m .rdx) bus ∧
     ReadIn m (reg m .rcx) 32 N ws ∧ ReadIn m (reg m .r8) 48 N ws ∧
-    GotAt m N [(t, tstateBytes), (a.words, 8 * a.len), (e, tableEvalsBytes),
+    GotAt m N [(t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
       (rspOf m + 8#64, 16), (reg m .rsi, 48), (reg m .rdx, busBytes),
       (reg m .rcx, 32), (reg m .r8, 48), (rcAddr, 192),
       (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"]
 
 /-- `table_sumcheck`'s postcondition. -/
-def TableSumcheckPost (a : DecArea) (s : TState) (heights : Array Nat) (bus : BusResultW)
+def TableSumcheckPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m m' : MachineData) : Prop :=
   let N := tableSumcheckStack
   let t := reg m .rdi; let e := stackArg m 1
@@ -217,7 +217,7 @@ def TableSumcheckPost (a : DecArea) (s : TState) (heights : Array Nat) (bus : Bu
 
 /-- `table_phase`'s precondition: the transcript (RDI), the layout (RSI), the bus's result (RDX),
 the evaluations' entries (RCX). -/
-def TablePhasePre (a : DecArea) (s : TState) (layout : LayoutW) (bus : BusResultW)
+def TablePhasePre (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (bus : BusResultW)
     (m : MachineData) : Prop :=
   let N := tablePhaseStack
   let t := reg m .rdi; let e := reg m .rcx
@@ -226,12 +226,12 @@ def TablePhasePre (a : DecArea) (s : TState) (layout : LayoutW) (bus : BusResult
     OutOk m t a e tableEvalsBytes N ∧ RodataApart t tstateBytes ∧ RodataApart e tableEvalsBytes ∧
     ReadIn m (reg m .rsi) layoutBytes N ws ∧ LayoutWAt m.dmem (reg m .rsi) layout ∧
     ReadIn m (reg m .rdx) busBytes N ws ∧ BusWAt m.dmem (reg m .rdx) bus ∧
-    GotAt m N [(t, tstateBytes), (a.words, 8 * a.len), (e, tableEvalsBytes),
+    GotAt m N [(t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
       (reg m .rsi, layoutBytes), (reg m .rdx, busBytes), (rcAddr, 192),
       (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"]
 
 /-- `table_phase`'s postcondition. -/
-def TablePhasePost (a : DecArea) (s : TState) (layout : LayoutW) (bus : BusResultW)
+def TablePhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (bus : BusResultW)
     (m m' : MachineData) : Prop :=
   let N := tablePhaseStack
   let t := reg m .rdi; let e := reg m .rcx
@@ -264,7 +264,7 @@ def TableColumnClaimsPost (evals : Array (Array EW × Array EW)) (cs : Array Col
 
 /-- `public_input_phase`'s precondition: the transcript (RDI), the layout (RSI), its memory
 placement of at most `31` variables, the public input's four words (RDX), the claims (RCX). -/
-def PublicInputPhasePre (a : DecArea) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
+def PublicInputPhasePre (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
     (cs : Array ColumnClaimW) (m : MachineData) : Prop :=
   let N := publicInputPhaseStack
   let t := reg m .rdi; let c := reg m .rcx
@@ -274,11 +274,11 @@ def PublicInputPhasePre (a : DecArea) (s : TState) (layout : LayoutW) (pub : Vec
     ReadIn m (reg m .rsi) layoutBytes N ws ∧ LayoutWAt m.dmem (reg m .rsi) layout ∧
     (layout.placement memory0).variableCount ≤ 31 ∧
     ReadIn m (reg m .rdx) 32 N ws ∧ NativeRustcVm.WordsAt m.dmem (reg m .rdx) pub.toList ∧
-    GotAt m N [(t, tstateBytes), (a.words, 8 * a.len), (c, claimsBytes),
+    GotAt m N [(t, tstateBytes), (a.addr, a.size), (c, claimsBytes),
       (reg m .rsi, layoutBytes), (reg m .rdx, 32), (rcAddr, 192)] ["memcpy"]
 
 /-- `public_input_phase`'s postcondition: the claims appended when they fit. -/
-def PublicInputPhasePost (a : DecArea) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
+def PublicInputPhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
     (cs : Array ColumnClaimW) (m m' : MachineData) : Prop :=
   let N := publicInputPhaseStack
   let t := reg m .rdi; let c := reg m .rcx

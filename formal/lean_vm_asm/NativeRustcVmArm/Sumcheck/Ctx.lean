@@ -22,7 +22,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVm.Transcript NativeVm.Model
 
 /-- The function's context: its stack, the round constants, the `TState` and its area apart from
 the stack and each other, a frame of `F ≤ N` bytes (a multiple of `16`). -/
-structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : DecArea) (N F : Nat) : Prop where
+structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (N F : Nat) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
   tok : TStateOk m0 t a N
@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Labels] {m0 m : MachineData} {t : BitVec 64} {a : DecArea} {N F Nc : Nat}
+variable [Labels] {m0 m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F Nc : Nat}
 
 namespace Ctx
 
@@ -151,7 +151,7 @@ theorem outOk (c : Ctx m0 t a N F) (h : At m0 F m) (hle : F + Nc ≤ N) {o n : N
 theorem spongeOk (c : Ctx m0 t a N F) (h : At m0 F m) (hle : F + Nc ≤ N) :
     SpongeOk m t Nc := by
   have ht := c.fp.1
-  have hsz : (⟨t, tstateBytes⟩ : NativeRustcVm.Region).size = 760 := rfl
+  have hsz : (⟨t, tstateBytes⟩ : NativeRustcVm.Region).size = 688 := rfl
   refine ⟨fun i hi ↦ h.kept _ (ht.1 i (by unfold spongeBytes at hi; omega)),
     NativeRustcVm.NoWrap.mono ht.2 (by unfold spongeBytes; omega),
     c.apart h hle (NativeRustcVm.Apart.mono c.tok.1 (Nat.le_refl _)

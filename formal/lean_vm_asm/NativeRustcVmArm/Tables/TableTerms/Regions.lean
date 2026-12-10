@@ -38,7 +38,7 @@ theorem rin_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} {ws : List Nat
   ⟨⟨NativeRustcVm.Mapped.sub h.1.1 hk, NativeRustcVm.NoWrap.sub h.1.2 hk⟩, apart_sub h.2.1 h.1.2 hk,
     fun w hw ↦ apart_sub (h.2.2 w hw) h.1.2 hk⟩
 
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : BitVec 64}
+theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨NativeRustcVm.Mapped.sub h.1 hk, NativeRustcVm.NoWrap.sub h.2.1 hk, apart_sub h.2.2.1 h.2.1 hk,
@@ -46,7 +46,7 @@ theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : DecArea} {x : 
     apart_sub h.2.2.2.2.2 h.2.1 hk⟩
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- `TABLES`, read only. -/

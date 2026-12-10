@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.LoopO
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 
 /-!
 # `accumulate_side`: the framework ones, the whole loop (x86-64)
@@ -22,7 +22,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- **The ones' loop** from turn `j`. -/
 theorem onesLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < SL.framework.size) {st : MachineData}
     (hst : St m0 Z (Vt SL m0 (lpO SL m0 j)) DO 8 st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b10Offset) ∧
@@ -47,7 +47,7 @@ theorem onesLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 
 /-- **The ones** (`b6` to `b12`): from the ones' head, the ones over the framework. -/
 theorem ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {lp : Nat → UInt64} {st : MachineData} (hst : St m0 Z (Vt SL m0 lp) D6 8 st)
     (lp' : Nat → UInt64) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b12Offset) ∧

@@ -6,12 +6,12 @@ public import NativeRustcVm.Transcript.Frame
 # The transcript's state after a change of one of its parts
 
 A memory that agrees with another on an area but at offsets `W` (`Agree`, from `SameOutside` by
-`agree_of_sameOutside`) keeps the bytes there (`bytesAt_agree`), the decoded proof
-(`DecodedAt.agree`, `PhaseAt.agree`) and the parts of a sponge or a `TState` that `W` avoids. The
-representations after a change: the sponge's lanes (`SpongeAt.with_state`), its queue
-(`with_pending`), its ground challenge (`with_ground`); the `TState`'s sponge
-(`TStateAt.with_sponge`), cursor (`with_cursor`), a root pushed (`with_root`); nothing
-(`SpongeAt.frame`, `TStateAt.frame`).
+`agree_of_sameOutside`) keeps the bytes there (`bytesAt_agree`), the proof's bytes in an area
+nothing writes (`bytesAt_agree_area`, `SliceAt.agree`) and the parts of a sponge or a `TState`
+that `W` avoids. The representations after a change: the sponge's lanes (`SpongeAt.with_state`),
+its queue (`with_pending`), its ground challenge (`with_ground`); the `TState`'s sponge
+(`TStateAt.with_sponge`), the proof's bytes between the cursors (`with_proof`), a root pushed
+(`with_root`); nothing (`SpongeAt.frame`, `TStateAt.frame`).
 -/
 
 namespace NativeRustcVm.Transcript
@@ -97,75 +97,36 @@ theorem optEWAt_agree {o : Nat} {g : Option EW} (hle : o + 24 ≤ N)
 
 end agree
 
-/-! ## The decoded proof -/
+/-! ## The proof's bytes -/
 
-theorem phaseWords_eq : phaseWords = 49411 := rfl
-theorem openingWords_eq : openingWords = 193 := rfl
-
-theorem phaseBase_add_le {L k : Nat} (hk : k < wireMaxPhases) :
-    phaseBase L k + phaseWords ≤ decodedWords L := by
-  simp only [decodedWords, phaseBase, phaseWords_eq, wireMaxPhases] at hk ⊢
-  have : k * 49411 + 49411 ≤ 8 * 49411 := by
-    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hk
-  omega
-
-theorem streamEnd_lt (L : Nat) : streamEnd L < decodedWords L := by
-  simp only [decodedWords, phaseBase, phaseWords_eq, wireMaxPhases]
-  omega
-
-theorem openingAt_agree {o h width : Nat} {op : OpeningW} {a : BitVec 64} {n : Nat}
-    (hA : Agree d d' a n (fun _ ↦ False)) (hh : h ≤ wireMaxHeight)
-    (hw : width ≤ wireMaxLeafWords) (hle : o + 8 * openingWords ≤ n)
-    (ho : OpeningAt d (off a o) h width op) : OpeningAt d' (off a o) h width op := by
-  obtain ⟨hl, hp, hi, h0, hleaf, hpath⟩ := ho
-  simp only [openingWords_eq, wireMaxHeight, wireMaxLeafWords] at hle hh hw
-  refine ⟨hl, hp, hi, wordAt_agree hA (by omega) (fun _ _ ↦ id) h0, ?_, ?_⟩
-  · rw [off_off] at hleaf ⊢
-    exact wordsAt_agree hA (by simp [hl]; omega) (fun _ _ ↦ id) hleaf
-  · rw [off_off] at hpath ⊢
-    refine wordsAt_agree hA ?_ (fun _ _ ↦ id) hpath
-    have : (op.path.toList.flatMap (·.toList)).length = 4 * op.path.size := by
-      rw [← Array.length_toList]
-      generalize op.path.toList = l
-      induction l with
-      | nil => rfl
-      | cons x l ih => simp only [List.flatMap_cons, List.length_append, ih, Vector.length_toList,
-          List.length_cons]; omega
-    rw [this, hp]
-    simp only [wireMaxLeafWords]
+/-- Bytes in the area `a`, which agrees everywhere, are kept. -/
+theorem bytesAt_agree_area {a : Region} (hA : Agree d d' a.addr a.size (fun _ ↦ False))
+    {q : BitVec 64} {bs : List UInt8} (hin : InArea a q bs.length) (hb : BytesAt d q bs) :
+    BytesAt d' q bs := by
+  rcases Nat.eq_zero_or_pos bs.length with h0 | hpos
+  · intro i hi
     omega
+  · obtain ⟨h1, h2⟩ := hin hpos
+    have hq : q = off a.addr (q.toNat - a.addr.toNat) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [off, BitVec.toNat_add, BitVec.toNat_ofNat]
+      have := q.isLt
+      omega
+    rw [hq] at hb ⊢
+    exact bytesAt_agree hA (by omega) (fun _ _ ↦ id) hb
 
-theorem phaseAt_agree {o : Nat} {ph : Array OpeningW} {a : BitVec 64} {n : Nat}
-    (hA : Agree d d' a n (fun _ ↦ False)) (hle : o + 8 * phaseWords ≤ n)
-    (hp : PhaseAt d (off a o) ph) : PhaseAt d' (off a o) ph := by
-  obtain ⟨h, width, hh, hw, hq, h0, h1, h2, hs⟩ := hp
-  simp only [phaseWords_eq] at hle
-  refine ⟨h, width, hh, hw, hq, wordAt_agree hA (by omega) (fun _ _ ↦ id) h0, ?_, ?_,
-    fun j hj ↦ ?_⟩
-  · rw [off_off] at h1 ⊢; exact wordAt_agree hA (by omega) (fun _ _ ↦ id) h1
-  · rw [off_off] at h2 ⊢; exact wordAt_agree hA (by omega) (fun _ _ ↦ id) h2
-  · have := hs j hj
-    rw [off_off] at this ⊢
-    refine openingAt_agree hA hh hw ?_ this
-    have hj' : j < 256 := by simp only [wireMaxQueries] at hq; omega
-    simp only [openingWords_eq]
-    have : j * 193 + 193 ≤ 256 * 193 := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hj'
-    omega
-
-theorem DecodedAt.agree {a : DecArea} {stream : Array EW} {openings : Array (Array OpeningW)}
-    (h : DecodedAt d a stream openings) (hA : Agree d d' a.words (8 * a.len) (fun _ ↦ False)) :
-    DecodedAt d' a stream openings := by
-  have hlen := h.len
-  have hse := streamEnd_lt a.l
-  have hsl := h.stream_le
-  refine ⟨h.l_lt, hlen, hsl, wordAt_agree hA (by omega) (fun _ _ ↦ id) h.stream_count,
-    fun i hi ↦ ewAt_agree hA ?_ (fun _ _ ↦ id) (h.stream i hi), h.phases_le,
-    wordAt_agree hA (by omega) (fun _ _ ↦ id) h.phase_count,
-    fun k hk ↦ phaseAt_agree hA ?_ (h.phases k hk)⟩
-  · simp only [streamEnd, maxStream] at hse hsl
-    omega
-  · have := phaseBase_add_le (L := a.l) (Nat.lt_of_lt_of_le hk h.phases_le)
-    omega
+/-- The slice at offset `o` of the `N` bytes from `b` is kept where the memory agrees there but
+at `W`, and everywhere on the proof area. -/
+theorem SliceAt.agree {b : BitVec 64} {N : Nat} {W : Nat → Prop} {a : Region} {o : Nat}
+    {bs : List UInt8} (hB : Agree d d' b N W) (hA : Agree d d' a.addr a.size (fun _ ↦ False))
+    (hle : o + 16 ≤ N) (hW : ∀ i < 16, ¬ W (o + i)) (h : SliceAt d (off b o) a bs) :
+    SliceAt d' (off b o) a bs := by
+  obtain ⟨q, hq0, hp, hl, hb, hin⟩ := h
+  refine ⟨q, hq0, wordAt_agree hB (by omega) (fun i hi ↦ hW i (by omega)) hp, ?_,
+    bytesAt_agree_area hA hin hb, hin⟩
+  rw [off_off] at hl ⊢
+  exact wordAt_agree hB (by omega) (fun i hi ↦ by
+    have := hW (8 + i) (by omega); rwa [← Nat.add_assoc] at this) hl
 
 /-! ## The sponge -/
 
@@ -267,108 +228,100 @@ end sponge
 /-! ## The `TState` -/
 
 section tstate
-variable {t : BitVec 64} {a : DecArea} {s : TState}
+variable {t : BitVec 64} {a : Region} {s : TState}
 
 theorem rootAt_agree {N : Nat} {W : Nat → Prop} (hA : Agree d d' t N W) {o : Nat} {r : RootW}
-    (hle : o + 48 ≤ N) (hW : ∀ i < 48, ¬ W (o + i)) (h : RootAt d (off t o) r) :
+    (hle : o + 56 ≤ N) (hW : ∀ i < 56, ¬ W (o + i)) (h : RootAt d (off t o) r) :
     RootAt d' (off t o) r := by
-  obtain ⟨hh, hw, hd, h1, h2⟩ := h
-  refine ⟨hh, hw, wordsAt_agree hA (by simp; omega) (fun i hi ↦ hW i (by simp at hi; omega)) hd,
-    ?_, ?_⟩
+  obtain ⟨hh, hw, hr, hd, h1, h2, h3⟩ := h
+  refine ⟨hh, hw, hr,
+    wordsAt_agree hA (by simp; omega) (fun i hi ↦ hW i (by simp at hi; omega)) hd, ?_, ?_, ?_⟩
   · rw [off_off] at h1 ⊢
     exact wordAt_agree hA (by omega) (fun i hi ↦ by
       have := hW (32 + i) (by omega); rwa [← Nat.add_assoc] at this) h1
   · rw [off_off] at h2 ⊢
     exact wordAt_agree hA (by omega) (fun i hi ↦ by
       have := hW (40 + i) (by omega); rwa [← Nat.add_assoc] at this) h2
+  · rw [off_off] at h3 ⊢
+    exact wordAt_agree hA (by omega) (fun i hi ↦ by
+      have := hW (48 + i) (by omega); rwa [← Nat.add_assoc] at this) h3
 
-/-- The `TState` with its parts at offsets `W` given anew and the rest kept. -/
-theorem TStateAt.agree {W : Nat → Prop} (h : TStateAt d t a s)
-    (hk : Keeps d d') (hA : Agree d d' t tstateBytes W)
-    (hD : Agree d d' a.words (8 * a.len) (fun _ ↦ False)) {s' : TState}
-    (hsp : SpongeAt d' t s'.sponge) (hst : s'.stream = s.stream) (hop : s'.openings = s.openings)
-    (hcl : s'.cursor ≤ s'.stream.size) (hc : WordAt d' (off t 352) s'.cursor.toUInt64)
-    (hpl : s'.phase ≤ s'.openings.size) (hph : WordAt d' (off t 360) s'.phase.toUInt64)
-    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 752) s'.roots.size.toUInt64)
-    (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (368 + 48 * i)) s'.roots[i])
-    (hW : ∀ j, W j → 328 ≤ j → j < 352 → False) : TStateAt d' t a s' := by
+/-- The `TState` with its parts given anew, the footprint kept. -/
+theorem TStateAt.agree (h : TStateAt d t a s) (hk : Keeps d d') {s' : TState}
+    (hsp : SpongeAt d' t s'.sponge) (hp : SliceAt d' (off t 328) a s'.proof)
+    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 680) s'.roots.size.toUInt64)
+    (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (344 + 56 * i)) s'.roots[i]) :
+    TStateAt d' t a s' :=
   have hf := h.footprint
-  unfold tstateBytes at hA
-  refine ⟨⟨Region.Ok.keeps hf.1 hk, Region.Ok.keeps hf.2.1 hk, hf.2.2⟩, hsp, ?_, hst ▸ hop ▸ h.decoded.agree hD,
-    hcl, hc, hpl, hph, hrl, hnr, hr⟩
-  obtain ⟨h0, h1, h2⟩ := h.dec
-  refine ⟨wordAt_agree hA (by omega) (fun i hi hw ↦ hW _ hw (by omega) (by omega)) h0, ?_, ?_⟩
-  · rw [off_off] at h1 ⊢
-    exact wordAt_agree hA (by omega) (fun i hi hw ↦ hW _ hw (by omega) (by omega)) h1
-  · rw [off_off] at h2 ⊢
-    exact wordAt_agree hA (by omega) (fun i hi hw ↦ hW _ hw (by omega) (by omega)) h2
+  ⟨⟨Region.Ok.keeps hf.1 hk, Region.Ok.keeps hf.2.1 hk, hf.2.2⟩, h.proof_end, hsp, hp, hrl, hnr,
+    hr⟩
 
 /-- The `TState`'s footprint: the memory agrees outside it. -/
 theorem TStateAt.agrees {W : Nat → Prop} {R : BitVec 64 → Prop} (h : TStateAt d t a s)
-    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q)
+    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes W q ∨ R q)) :
-    Agree d d' t tstateBytes W ∧ Agree d d' a.words (8 * a.len) (fun _ ↦ False) :=
+    Agree d d' t tstateBytes W ∧ Agree d d' a.addr a.size (fun _ ↦ False) :=
   ⟨agree_of_sameOutside h.footprint.1.2 (fun q hq ↦ (hR q hq).1) hs,
     agree_of_apart h.footprint.1.2 h.footprint.2.1.2 h.footprint.2.2 (fun q hq ↦ (hR q hq).2) hs⟩
 
+/-- The roots kept where the memory agrees on the `TState` but at offsets `W` before them. -/
+theorem TStateAt.roots_agree {W : Nat → Prop} (h : TStateAt d t a s)
+    (hA : Agree d d' t tstateBytes W) (hW : ∀ j, W j → j < 344) :
+    ∀ i (hi : i < s.roots.size), RootAt d' (off t (344 + 56 * i)) s.roots[i] := fun i hi ↦ by
+  have := h.roots_le
+  unfold maxRoots at this
+  unfold tstateBytes at hA
+  exact rootAt_agree hA (by omega) (fun j _ hw ↦ by have := hW _ hw; omega) (h.roots i hi)
+
 /-- **The sponge changed.** -/
 theorem TStateAt.with_sponge {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
-    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q)
+    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (· < spongeBytes) q ∨ R q))
     {sp : SpongeW} (hsp : SpongeAt d' t sp) : TStateAt d' t a { s with sponge := sp } := by
   obtain ⟨hA, hD⟩ := h.agrees hR hs
-  unfold tstateBytes spongeBytes at hA
-  exact h.agree hk hA hD hsp rfl rfl h.cursor_le
-    (wordAt_agree hA (by omega) (fun i hi ↦ by omega) h.cursor) h.phase_le
-    (wordAt_agree hA (by omega) (fun i hi ↦ by omega) h.phase) h.roots_le
-    (wordAt_agree hA (by omega) (fun i hi ↦ by omega) h.n_roots)
-    (fun i hi ↦ by
-      have hi' : i < s.roots.size := hi
-      exact rootAt_agree hA (by have := h.roots_le; unfold maxRoots at this; omega)
-        (fun j hj ↦ by omega) (h.roots i hi))
-    (fun j (hj : j < 328) h1 _ ↦ by omega)
+  unfold spongeBytes at hA
+  have hA' := hA
+  unfold tstateBytes at hA'
+  exact h.agree hk hsp (h.proof.agree hA' hD (by omega) (fun i hi ↦ by omega)) h.roots_le
+    (wordAt_agree hA' (by omega) (fun i hi ↦ by omega) h.n_roots)
+    (h.roots_agree hA fun j hj ↦ by omega)
 
-/-- **The cursor changed.** -/
-theorem TStateAt.with_cursor {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
-    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q)
-    (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦ 352 ≤ j ∧ j < 360) q ∨ R q))
-    {c : Nat} (hcl : c ≤ s.stream.size) (hc : WordAt d' (off t 352) c.toUInt64) :
-    TStateAt d' t a { s with cursor := c } := by
-  obtain ⟨hA, hD⟩ := h.agrees hR hs
-  unfold tstateBytes at hA
-  exact h.agree hk hA hD (h.sponge.agree hA (by unfold spongeBytes; omega)
-      (fun j hj ⟨h1, _⟩ ↦ by unfold spongeBytes at hj; omega)) rfl rfl hcl hc h.phase_le
-    (wordAt_agree hA (by omega) (fun i hi ↦ by omega) h.phase) h.roots_le
-    (wordAt_agree hA (by omega) (fun i hi ↦ by omega) h.n_roots)
-    (fun i hi ↦ by
-      have hi' : i < s.roots.size := hi
-      exact rootAt_agree hA (by have := h.roots_le; unfold maxRoots at this; omega)
-        (fun j hj ↦ by omega) (h.roots i hi))
-    (fun j hj h1 h2 ↦ by omega)
+/-- **The proof's bytes between the cursors changed** (`next_scalar`, `back`). -/
+theorem TStateAt.with_proof {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
+    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
+    (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦ 328 ≤ j ∧ j < 344) q ∨ R q))
+    {bs : List UInt8} (hp : SliceAt d' (off t 328) a bs) :
+    TStateAt d' t a { s with proof := bs } := by
+  obtain ⟨hA, -⟩ := h.agrees hR hs
+  have hA' := hA
+  unfold tstateBytes at hA'
+  exact h.agree hk (h.sponge.agree hA' (by unfold spongeBytes; omega)
+      (fun j hj ⟨h1, _⟩ ↦ by unfold spongeBytes at hj; omega)) hp h.roots_le
+    (wordAt_agree hA' (by omega) (fun i hi ↦ by omega) h.n_roots)
+    (h.roots_agree hA fun j hj ↦ hj.2)
 
 /-- **A root pushed.** -/
 theorem TStateAt.with_root {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
-    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q)
+    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦
-      (368 + 48 * s.roots.size ≤ j ∧ j < 416 + 48 * s.roots.size) ∨ 752 ≤ j) q ∨ R q))
+      (344 + 56 * s.roots.size ≤ j ∧ j < 400 + 56 * s.roots.size) ∨ 680 ≤ j) q ∨ R q))
     (hlt : s.roots.size < maxRoots) {r : RootW}
-    (hr : RootAt d' (off t (368 + 48 * s.roots.size)) r)
-    (hn : WordAt d' (off t 752) (s.roots.size + 1).toUInt64) :
+    (hr : RootAt d' (off t (344 + 56 * s.roots.size)) r)
+    (hn : WordAt d' (off t 680) (s.roots.size + 1).toUInt64) :
     TStateAt d' t a { s with roots := s.roots.push r } := by
   obtain ⟨hA, hD⟩ := h.agrees hR hs
   unfold tstateBytes at hA
   unfold maxRoots at hlt
-  refine h.agree hk hA hD (h.sponge.agree hA (by unfold spongeBytes; omega)
-      (fun j hj hw ↦ by unfold spongeBytes at hj; omega)) rfl rfl h.cursor_le
-    (wordAt_agree hA (by omega) (fun i hi hw ↦ by omega) h.cursor) h.phase_le
-    (wordAt_agree hA (by omega) (fun i hi hw ↦ by omega) h.phase)
+  refine h.agree hk (h.sponge.agree hA (by unfold spongeBytes; omega)
+      (fun j hj hw ↦ by unfold spongeBytes at hj; omega))
+    (h.proof.agree hA hD (by omega) (fun i hi hw ↦ by omega))
     (by simp only [Array.size_push]; unfold maxRoots; omega)
-    (by simpa only [Array.size_push] using hn) (fun i hi ↦ ?_) (fun j hj h1 h2 ↦ by omega)
+    (by simpa only [Array.size_push] using hn) (fun i hi ↦ ?_)
   simp only [Array.size_push] at hi
   by_cases hlt' : i < s.roots.size
   · rw [Array.getElem_push_lt hlt']
     exact rootAt_agree hA (by omega) (fun j hj hw ↦ by
-      have : 48 * i + 48 ≤ 48 * s.roots.size := by omega
+      have : 56 * i + 56 ≤ 56 * s.roots.size := by omega
       omega) (h.roots i hlt')
   · have hi' : i = s.roots.size := by omega
     subst hi'
@@ -377,16 +330,14 @@ theorem TStateAt.with_root {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk :
 
 /-- **Nothing changed** of the `TState`. -/
 theorem TStateAt.frame {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
-    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.words (8 * a.len) q)
+    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' R) : TStateAt d' t a s := by
   obtain ⟨hA, hD⟩ := h.agrees (W := fun _ ↦ False) hR (SameOutside.mono hs fun _ hq ↦ Or.inr hq)
-  unfold tstateBytes at hA
-  exact h.agree hk hA hD (h.sponge.agree hA (by unfold spongeBytes; omega) (fun _ _ ↦ id)) rfl
-    rfl h.cursor_le (wordAt_agree hA (by omega) (fun _ _ ↦ id) h.cursor) h.phase_le
-    (wordAt_agree hA (by omega) (fun _ _ ↦ id) h.phase) h.roots_le
-    (wordAt_agree hA (by omega) (fun _ _ ↦ id) h.n_roots)
-    (fun i hi ↦ rootAt_agree hA (by have := h.roots_le; unfold maxRoots at this; omega)
-      (fun _ _ ↦ id) (h.roots i hi)) (fun _ h _ _ ↦ h)
+  have hA' := hA
+  unfold tstateBytes at hA'
+  exact h.agree hk (h.sponge.agree hA' (by unfold spongeBytes; omega) (fun _ _ ↦ id))
+    (h.proof.agree hA' hD (by omega) (fun _ _ ↦ id)) h.roots_le
+    (wordAt_agree hA' (by omega) (fun _ _ ↦ id) h.n_roots) (h.roots_agree hA fun _ h ↦ h.elim)
 
 end tstate
 

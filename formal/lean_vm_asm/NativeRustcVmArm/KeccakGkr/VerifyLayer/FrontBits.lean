@@ -14,7 +14,8 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.VerifyLayer
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 
 @[expose] public section
@@ -28,7 +29,7 @@ structure BitsA [Labels] (m0 : MachineData) (c : KeccakClaimW) (k : UInt64) (i :
     (st0 st : MachineData) : Prop where
   fb : FB m0 st
   dm : st.dmem = st0.dmem
-  keep : Bus.KeepRegs [.X0, .X1, .X21, .X22, .X25] st0 st
+  keep : Bus.KeepRegs [.X0, .X1, .X20, .X22, .X27] st0 st
   lt : i < 16
   x17 : st.regs.X17.toNat = 4 * i
   x2 : st.regs.X2.toBitVec = sA m0 + BitVec.ofNat 64 (25656 + 64 * i)
@@ -40,14 +41,14 @@ structure BitsA [Labels] (m0 : MachineData) (c : KeccakClaimW) (k : UInt64) (i :
   a0 : (⟨st.regs.X12, st.regs.X8⟩ : EW) = bAcc c k 0 i
   a1 : (⟨st.regs.X13, st.regs.X9⟩ : EW) = bAcc c k 1 i
   a2 : (⟨st.regs.X14, st.regs.X10⟩ : EW) = bAcc c k 2 i
-  a3 : (⟨st.regs.X16, st.regs.X11⟩ : EW) = bAcc c k 3 i
+  a3 : (⟨st.regs.X15, st.regs.X11⟩ : EW) = bAcc c k 3 i
 
 /-- **The second loop's head** (`b20`), `i` turns done. -/
 structure BitsB [Labels] (m0 : MachineData) (c : KeccakClaimW) (k : UInt64) (i : Nat)
     (st0 st : MachineData) : Prop where
   fb : FB m0 st
   dm : st.dmem = st0.dmem
-  keep : Bus.KeepRegs [.X10, .X11, .X21, .X22, .X25] st0 st
+  keep : Bus.KeepRegs [.X10, .X11, .X20, .X22, .X27] st0 st
   lt : i < 16
   x4 : st.regs.X4.toNat = 4 * i
   x13 : st.regs.X13.toBitVec = sA m0 + BitVec.ofNat 64 (25656 + 64 * i)
@@ -55,7 +56,7 @@ structure BitsB [Labels] (m0 : MachineData) (c : KeccakClaimW) (k : UInt64) (i :
   x14 : st.regs.X14.toNat = 2 ^ 0
   x15 : st.regs.X15.toNat = 2 ^ 1
   x16 : st.regs.X16.toNat = 2 ^ 2
-  x20 : st.regs.X20.toNat = 2 ^ 3
+  x24 : st.regs.X24.toNat = 2 ^ 3
   a0 : (⟨st.regs.X5, st.regs.X17⟩ : EW) = bAcc c k 0 i
   a1 : (⟨st.regs.X6, st.regs.X18⟩ : EW) = bAcc c k 1 i
   a2 : (⟨st.regs.X7, st.regs.X2⟩ : EW) = bAcc c k 2 i
@@ -93,7 +94,7 @@ theorem bits_four (c : KeccakClaimW) (k : UInt64) :
   rfl
 
 section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- The bit weights `4 i` to `4 i + 3` as a region. -/
 theorem wf_bits (h : VerifyLayerPre a s c m0) {m : MachineData} (hk : Kept m0.dmem m.dmem)
@@ -123,7 +124,7 @@ theorem bits_word (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m)
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem label14 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyLayer.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyLayer.b18Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.VerifyLayer.b18Offset) NativeRustcVmArm.Vm.VerifyLayer.label_14_at
@@ -135,11 +136,11 @@ theorem label16 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyLa
 theorem bitsA_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt64}
     {st0 : MachineData} {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyLayer.b19Offset) → FB m0 st'.data →
-      st'.data.dmem = st0.dmem → Bus.KeepRegs [.X0, .X1, .X21, .X22, .X25] st0 st'.data →
+      st'.data.dmem = st0.dmem → Bus.KeepRegs [.X0, .X1, .X20, .X22, .X27] st0 st'.data →
       (⟨st'.data.regs.X12, st'.data.regs.X8⟩ : EW) = bAcc c w 0 16 →
       (⟨st'.data.regs.X13, st'.data.regs.X9⟩ : EW) = bAcc c w 1 16 →
       (⟨st'.data.regs.X14, st'.data.regs.X10⟩ : EW) = bAcc c w 2 16 →
-      (⟨st'.data.regs.X16, st'.data.regs.X11⟩ : EW) = bAcc c w 3 16 →
+      (⟨st'.data.regs.X15, st'.data.regs.X11⟩ : EW) = bAcc c w 3 16 →
       Eventually (step1 Host.exe) R st') :
     ∀ r i (st : MachineState), 16 - i = r → st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyLayer.b18Offset) →
       BitsA m0 c w i st0 st.data → Eventually (step1 Host.exe) R st := by
@@ -185,11 +186,11 @@ theorem bitsA_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
       (selSym' (by omega) (hA .X5 2 hi.x5 (by decide)) hB (ldF (wq 2 (by decide)).1)))
     have v10 := reg_val (r := .X10) hm1 rfl (eorSym (ev_regU _ _ _)
       (selSym' (by omega) (hA .X5 2 hi.x5 (by decide)) hB (ldF (wq 2 (by decide)).2)))
-    have v16 := reg_val (r := .X16) hm1 rfl (eorSym (ev_regU _ _ _)
+    have v15 := reg_val (r := .X15) hm1 rfl (eorSym (ev_regU _ _ _)
       (selSym' (by omega) (hA .X6 3 hi.x6 (by decide)) hB (ldF (wq 3 (by decide)).1)))
     have v11 := reg_val (r := .X11) hm1 rfl (eorSym (ev_regU _ _ _)
       (selSym' (by omega) (hA .X6 3 hi.x6 (by decide)) hB (ldF (wq 3 (by decide)).2)))
-    have k1 : Bus.KeepRegs [.X0, .X1, .X3, .X4, .X5, .X6, .X18, .X21, .X22, .X25]
+    have k1 : Bus.KeepRegs [.X0, .X1, .X3, .X4, .X5, .X6, .X18, .X20, .X22, .X27]
         st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
     have hacc : ∀ e (u v : UInt64) (x0 x1 : UInt64), (⟨x0, x1⟩ : EW) = bAcc c w e i →
         u = x0 ^^^ (if testBitW w (4 * i + e) then (c.weights.getD (4 * i + e) 0).c0 else 0) →
@@ -201,7 +202,7 @@ theorem bitsA_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
         [(sA m0 + BitVec.ofNat 64 (25600 + 64 * i), 64)])).toNat = 4 * (i + 1) := by
       rw [ev_bin, add_toNat, regN .X17 r17, litN 4]
       omega
-    have keep' : Bus.KeepRegs [.X0, .X1, .X21, .X22, .X25] st0 st1.data :=
+    have keep' : Bus.KeepRegs [.X0, .X1, .X20, .X22, .X27] st0 st1.data :=
       hi.keep.trans fun r hr ↦ k1 r (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp)
@@ -211,8 +212,8 @@ theorem bitsA_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
       hacc 1 _ _ _ _ hi.a1 v13 v9
     have a2 : (⟨st1.data.regs.X14, st1.data.regs.X10⟩ : EW) = bAcc c w 2 (i + 1) :=
       hacc 2 _ _ _ _ hi.a2 v14 v10
-    have a3 : (⟨st1.data.regs.X16, st1.data.regs.X11⟩ : EW) = bAcc c w 3 (i + 1) :=
-      hacc 3 _ _ _ _ hi.a3 v16 v11
+    have a3 : (⟨st1.data.regs.X15, st1.data.regs.X11⟩ : EW) = bAcc c w 3 (i + 1) :=
+      hacc 3 _ _ _ _ hi.a3 v15 v11
     have hc : (SBool.not (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .X17) (.lit 4)) (.lit 64))).eval
         (Env.ofMachine st.data [(sA m0 + BitVec.ofNat 64 (25600 + 64 * i), 64)]) =
           !decide (i + 1 = 16) := by
@@ -245,7 +246,7 @@ theorem bitsA_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
 theorem bitsB_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt64}
     {st0 : MachineData} {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyLayer.b21Offset) → FB m0 st'.data →
-      st'.data.dmem = st0.dmem → Bus.KeepRegs [.X10, .X11, .X21, .X22, .X25] st0 st'.data →
+      st'.data.dmem = st0.dmem → Bus.KeepRegs [.X10, .X11, .X20, .X22, .X27] st0 st'.data →
       (⟨st'.data.regs.X5, st'.data.regs.X17⟩ : EW) = bAcc c w 0 16 →
       (⟨st'.data.regs.X6, st'.data.regs.X18⟩ : EW) = bAcc c w 1 16 →
       (⟨st'.data.regs.X7, st'.data.regs.X2⟩ : EW) = bAcc c w 2 16 →
@@ -296,10 +297,10 @@ theorem bitsB_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
     have v2 := reg_val (r := .X2) hm1 rfl (eorSym (ev_regU _ _ _)
       (selSym' (by omega) (hA .X16 2 hi.x16 (by decide)) hB (ldF (wq 2 (by decide)).2)))
     have v19 := reg_val (r := .X19) hm1 rfl (eorSym (ev_regU _ _ _)
-      (selSym' (by omega) (hA .X20 3 hi.x20 (by decide)) hB (ldF (wq 3 (by decide)).1)))
+      (selSym' (by omega) (hA .X24 3 hi.x24 (by decide)) hB (ldF (wq 3 (by decide)).1)))
     have v3 := reg_val (r := .X3) hm1 rfl (eorSym (ev_regU _ _ _)
-      (selSym' (by omega) (hA .X20 3 hi.x20 (by decide)) hB (ldF (wq 3 (by decide)).2)))
-    have k1 : Bus.KeepRegs [.X10, .X11, .X12, .X14, .X15, .X16, .X20, .X21, .X22, .X25]
+      (selSym' (by omega) (hA .X24 3 hi.x24 (by decide)) hB (ldF (wq 3 (by decide)).2)))
+    have k1 : Bus.KeepRegs [.X10, .X11, .X12, .X14, .X15, .X16, .X24, .X20, .X22, .X27]
         st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
     have hacc : ∀ e (u v : UInt64) (x0 x1 : UInt64), (⟨x0, x1⟩ : EW) = bAcc c w e i →
         u = x0 ^^^ (if testBitW w (4 * i + e) then (c.weights.getD (4 * i + e) 0).c0 else 0) →
@@ -311,7 +312,7 @@ theorem bitsB_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
         [(sA m0 + BitVec.ofNat 64 (25600 + 64 * i), 64)])).toNat = 4 * (i + 1) := by
       rw [ev_bin, add_toNat, regN .X4 r4, litN 4]
       omega
-    have keep' : Bus.KeepRegs [.X10, .X11, .X21, .X22, .X25] st0 st1.data :=
+    have keep' : Bus.KeepRegs [.X10, .X11, .X20, .X22, .X27] st0 st1.data :=
       hi.keep.trans fun r hr ↦ k1 r (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp)
@@ -349,7 +350,7 @@ theorem bitsB_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0) {w : UInt6
       · exact (congrArg UInt64.toNat (kg k1 .X14)).trans hi.x14
       · exact (congrArg UInt64.toNat (kg k1 .X15)).trans hi.x15
       · exact (congrArg UInt64.toNat (kg k1 .X16)).trans hi.x16
-      · exact (congrArg UInt64.toNat (kg k1 .X20)).trans hi.x20
+      · exact (congrArg UInt64.toNat (kg k1 .X24)).trans hi.x24
 
 end
 

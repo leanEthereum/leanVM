@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Ring.Weight.Prod
 public import NativeRustcVmArm.Ring.Weight.Odd
@@ -51,7 +52,7 @@ theorem A_succ {k : Nat} (hk : k < 64) : A m0 (k + 1) = wStep (qL m0) (A m0 k) (
   rw [accW_succ (by rw [size_cL]; exact hk), getElem_getD (by rw [size_cL]; exact hk)]
 
 theorem getD_map_sq {P : Array EW} {l : Nat} (hl : l < P.size) :
-    (P.map fun v ↦ v * v).getD l 0 = P.getD l 0 * P.getD l 0 := by
+    (P.map fun v ↦ v.square).getD l 0 = (P.getD l 0).square := by
   simp [Array.getD, hl]
 
 theorem tot_step (t p : EW) : (⟨p.c0 ^^^ t.c0, p.c1 ^^^ t.c1⟩ : EW) = t + p := by
@@ -93,7 +94,8 @@ variable [Host] {k : Nat}
 
 /-- **A turn of the coefficients' loop** (`b13` to `b20`). -/
 theorem outTurn (hp : Placed code k) (h : RingWeightPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {j : Nat} {m : MachineData}
+    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) {j : Nat} {m : MachineData}
     (hI : OutI m0 j m) (hQ : 0 < nQ m0) (hR : 0 < nR m0) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b13Offset) ∧ ∃ j',
         OutI m0 j' st.data ∧ 64 - j' < 64 - j) ∨
@@ -137,7 +139,7 @@ theorem outTurn (hp : Placed code k) (h : RingWeightPre m0)
       show st2.data.regs.SP.toBitVec + _ = _
       rw [hD.fr.sp]
     · rw [hd3]; exact hD.pow l hl
-  refine (sqLoop h hmul rfl h22 (by decide) (hb b17_in_code (by simp [b17]) hp) run_b17
+  refine (sqLoop h hsq rfl h22 (by decide) (hb b17_in_code (by simp [b17]) hp) run_b17
     (by decide) (show k + NativeRustcVmArm.Vm.RingWeight.b17Offset + b17.length = k + NativeRustcVmArm.Vm.RingWeight.b18Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b17_next]) (hb b18_in_code (by simp [b18]) hp) run_b18 (by decide)
     (hp.label (j := NativeRustcVmArm.Vm.RingWeight.b17Offset) NativeRustcVmArm.Vm.RingWeight.label_16_at) hsI).bind fun st4 ⟨hpc4, hS⟩ ↦ at_pc hpc4 ?_
   rw [show k + NativeRustcVmArm.Vm.RingWeight.b18Offset + b18.length = k + NativeRustcVmArm.Vm.RingWeight.b19Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b18_next]]
@@ -182,9 +184,7 @@ theorem outTurn (hp : Placed code k) (h : RingWeightPre m0)
     rw [hA, x21, x23, e1, e2, e3, e4, tot_step]
     rfl
   have hpow' : PowP m0 st5.data.dmem (A m0 (j + 1)).2 := fun l hl ↦ by
-    rw [hd5, hA]
-    show NativeRustcVm.EWAt _ _ (((A m0 j).2.map fun v ↦ v * v).getD l 0)
-    rw [getD_map_sq (by rw [size_A]; exact hl)]
+    rw [hd5, hA, wStep_snd, getD_map_sq (by rw [size_A]; exact hl)]
     exact hS.sq l hl
   have h25 : (st5.data.regs.getXReg .X25).toBitVec = BitVec.ofNat 64 (16 * (j + 1)) := by
     refine reg_bv hm5 rfl ?_

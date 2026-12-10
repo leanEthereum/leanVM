@@ -9,7 +9,7 @@ public import NativeRustcVmArm.KeccakGkr.VerifyKeccak.Call
 `cpC`: a block writing the frame's ranges `L`, then `memcpy` within the frame: an image of the
 source at the destination (`Img`) and the change as numbers (`Chg`). `SL`: what the code keeps from
 the copies to the first opening (the first claim's point at 480, its bit weights at the scratch,
-the frame's words); `AtL j`: before layer `j` (`b16 + 2j`), the running claim at 960,
+the frame's words); `AtL j`: before layer `j` (`b16 + 2j`), the running claim at 976,
     its bit weights
 at the scratch's `weights`, the model's run the layers from `j` on.
 -/
@@ -27,24 +27,24 @@ open NativeRustcVm.Layout (Same)
 structure SL [Labels] (cs : Array ColumnClaimW) (m0 m : MachineData) (first : KeccakClaimW)
     (c : EW) : Prop where
   mid : Mid m0 m
-  x19 : (m.regs.getXReg .X19).toBitVec = loc m0 1248
+  x28 : (m.regs.getXReg .X28).toBitVec = loc m0 1264
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) cs
   fsz : first.point.size ≤ 30
-  fpt : NativeRustcVm.EWsAt m.dmem (loc m0 480) first.point.toList
+  fpt : NativeRustcVm.EWsAt m.dmem (loc m0 496) first.point.toList
   fw : WeightsAt m.dmem (scA m0 + BitVec.ofNat 64 0) first
-  w48 : NativeRustcVm.WordAt m.dmem (loc m0 48) (UInt64.ofBitVec (loc m0 480))
-  w56 : NativeRustcVm.WordAt m.dmem (loc m0 56) c.c1
-  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) first.point.size.toUInt64
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
-  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) c.c0
+  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) (UInt64.ofBitVec (loc m0 496))
+  w64 : NativeRustcVm.WordAt m.dmem (loc m0 64) m0.regs.X7
+  w80 : NativeRustcVm.WordAt m.dmem (loc m0 80) first.point.size.toUInt64
+  w88 : NativeRustcVm.WordAt m.dmem (loc m0 88) c.c1
+  w96 : NativeRustcVm.WordAt m.dmem (loc m0 96) c.c0
 
 /-- **Before layer `j`.** -/
-structure AtL [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW)
+structure AtL [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW)
     (inst output : Array EW) (m0 m : MachineData) (j : Nat) (sj : TState)
     (cj first : KeccakClaimW) (c : EW) : Prop where
   sl : SL cs m0 m first c
   ts : TStateAt m.dmem (tA m0) a sj
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   wts : WeightsAt m.dmem (scA m0 + BitVec.ofNat 64 25600) cj
   psz : cj.point.size = first.point.size
   hfirst : first.point.size = inst.size - 4 + 1
@@ -53,8 +53,8 @@ structure AtL [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW)
 
 /-- The frame ranges `SL` reads are apart from `L`. -/
 def slL (L : List (Nat × Nat)) : Bool :=
-  L.all fun p ↦ (decide (p.2 ≤ 48) || decide (96 ≤ p.1)) &&
-    (decide (p.2 ≤ 480) || decide (960 ≤ p.1))
+  L.all fun p ↦ (decide (p.2 ≤ 64) || decide (112 ≤ p.1)) &&
+    (decide (p.2 ≤ 496) || decide (976 ≤ p.1))
 
 /-- The outputs' ranges `SL` reads (the column claims, the first bit weights) are apart from
 `O`. -/
@@ -73,32 +73,32 @@ theorem all_imp {α : Type} {L : List α} {f g : α → Bool} (h : L.all f = tru
   exact fun x hx ↦ hfg x (h x hx)
 
 /-- **`SL` after a change** apart from what it reads. -/
-theorem SL.chg [Labels] {a : DecArea} {inst : Array EW} (hn : Nums a inst m0)
+theorem SL.chg [Labels] {a : NativeRustcVm.Region} {inst : Array EW} (hn : Nums a inst m0)
     {cs : Array ColumnClaimW} {m m' : MachineData} {first : KeccakClaimW} {c : EW}
     {L : List (Nat × Nat)} {O : List (Nat × Nat × Nat)} (h : SL cs m0 m first c)
     (hfr : VFr m0 m') (hregs : ∀ r ∈ regsL, m'.regs.getXReg r = m.regs.getXReg r)
-    (h19 : m'.regs.getXReg .X19 = m.regs.getXReg .X19)
+    (h28 : m'.regs.getXReg .X28 = m.regs.getXReg .X28)
     (hc : Chg m0 L O m.dmem m'.dmem) (hLok : okL L = true) (hO : okO O = true)
     (hL : slL L = true) (hO1 : slO O = true) : SL cs m0 m' first c := by
-  have hw : ∀ o, 48 ≤ o → o + 8 ≤ 96 →
+  have hw : ∀ o, 64 ≤ o → o + 8 ≤ 112 →
       L.all (fun p ↦ decide (p.2 ≤ o) || decide (o + 8 ≤ p.1)) = true := fun o h1 h2 ↦
     all_imp hL fun p hp ↦ by
       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hp ⊢; omega
-  refine ⟨Mid.chg hn h.mid hfr hregs hc hO (hw 88 (by omega) (by omega)), by rw [h19]; exact h.x19,
+  refine ⟨Mid.chg hn h.mid hfr hregs hc hO (hw 104 (by omega) (by omega)), by rw [h28]; exact h.x28,
     hc.cls hn hLok hO (all_imp hO1 fun e he ↦ by
       simp only [Bool.and_eq_true, decide_eq_true_eq] at he ⊢; exact he.1) h.cls, h.fsz,
-    hc.ews hn hO (o := 480) (k := 480) (by omega) (all_imp hL fun p hp ↦ by
+    hc.ews hn hO (o := 496) (k := 480) (by omega) (all_imp hL fun p hp ↦ by
       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hp ⊢; omega)
       (by rw [Array.length_toList]; have := h.fsz; omega) h.fpt,
     hc.wts hn hLok hO (o := 0) (by omega) (all_imp hO1 fun e he ↦ by
       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at he ⊢; omega) h.fw,
-    hc.word hn hO (by omega) (hw 48 (by omega) (by omega)) h.w48,
-    hc.word hn hO (by omega) (hw 56 (by omega) (by omega)) h.w56,
-    hc.word hn hO (by omega) (hw 64 (by omega) (by omega)) h.w64,
     hc.word hn hO (by omega) (hw 72 (by omega) (by omega)) h.w72,
-    hc.word hn hO (by omega) (hw 80 (by omega) (by omega)) h.w80⟩
+    hc.word hn hO (by omega) (hw 64 (by omega) (by omega)) h.w64,
+    hc.word hn hO (by omega) (hw 80 (by omega) (by omega)) h.w80,
+    hc.word hn hO (by omega) (hw 88 (by omega) (by omega)) h.w88,
+    hc.word hn hO (by omega) (hw 96 (by omega) (by omega)) h.w96⟩
 
-variable [Host] {a : DecArea} {inst : Array EW}
+variable [Host] {a : NativeRustcVm.Region} {inst : Array EW}
 
 /-- **A block writing the frame's ranges `L`, then `memcpy` within the frame.** -/
 theorem cpC (hn : Nums a inst m0)
@@ -111,12 +111,12 @@ theorem cpC (hn : Nums a inst m0)
       L.any (fun p ↦ decide (p.1 ≤ w.off) && decide (w.off + w.n ≤ p.2))) = true)
     (hLok : okL L = true)
     (hLs : L.all (fun p ↦ decide (p.2 ≤ src) || decide (src + n ≤ p.1)) = true)
-    (hL88 : L.all (fun p ↦ decide (p.2 ≤ 88) || decide (96 ≤ p.1)) = true)
+    (hL88 : L.all (fun p ↦ decide (p.2 ≤ 104) || decide (112 ≤ p.1)) = true)
     (hrk : regsL.all (fun r ↦ (midS.reg r).isSome && S'.reg r == midS.reg r) = true)
     (hx0 : ∀ st, Match (envM m0 m) S' st → st.regs.X0.toBitVec = loc m0 dst)
     (hx1 : ∀ st, Match (envM m0 m) S' st → st.regs.X1.toBitVec = loc m0 src)
     (hx2 : S'.reg .X2 = some (.lit n))
-    (hdst : dst + n ≤ 3264) (hsrc : src + n ≤ 3264) (h88 : dst + n ≤ 88 ∨ 96 ≤ dst)
+    (hdst : dst + n ≤ 3280) (hsrc : src + n ≤ 3280) (h88 : dst + n ≤ 104 ∨ 112 ≤ dst)
     (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (cont : ∀ st m2 : MachineData, Match (envM m0 m) S' st → Mid m0 m2 →
       Img m.dmem (loc m0 src) m2.dmem (loc m0 dst) n →
@@ -153,7 +153,7 @@ theorem cpC (hn : Nums a inst m0)
     rw [e0, e1, e2] at hcp
     have hsame : Same m.dmem st.dmem (loc m0 src) n := hb.frame hn rfl (by omega) hLs
     have h88' : (L ++ [(dst, dst + n)]).all
-        (fun p ↦ decide (p.2 ≤ 88) || decide (96 ≤ p.1)) = true := by
+        (fun p ↦ decide (p.2 ≤ 104) || decide (112 ≤ p.1)) = true := by
       rw [List.all_append, hL88]
       simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.true_and, Bool.or_eq_true,
         decide_eq_true_eq]

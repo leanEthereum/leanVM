@@ -19,7 +19,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus
 open NativeRustcVm.Sumcheck (readScalars_size)
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
 theorem cs_mem {r : Reg64} (h : calleeSaved r = true) : r ∈ cs6 := by

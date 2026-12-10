@@ -22,7 +22,7 @@ open NativeRustcVm.Transcript (off off_off Agree)
 
 /-- The query batch's glued claim. -/
 abbrev g2Of (s : WhirStateW) (m0 : MachineData) : GluedClaimW :=
-  ⟨lamOf m0 * lamOf m0, s.alphas.size, .induced m0.regs.X3.toNat (glueArgs m0).1 (glueArgs m0).2.1⟩
+  ⟨(lamOf m0).square, s.alphas.size, .induced m0.regs.X3.toNat (glueArgs m0).1 (glueArgs m0).2.1⟩
 
 /-- **At `b10`**, both glued claims in place. -/
 structure AtB10 (s : WhirStateW) (m0 m : MachineData) : Prop where

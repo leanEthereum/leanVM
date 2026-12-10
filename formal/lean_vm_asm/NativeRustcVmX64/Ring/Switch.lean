@@ -44,7 +44,7 @@ theorem ringSwitch_spec (hp : Placed code k)
       (SampleChallengesPost a s))
     (hrc : Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost)
     (hrt : Spec (Labels.label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
-    (a : DecArea) (s : TState) (point : Array EW) :
+    (a : NativeRustcVm.Region) (s : TState) (point : Array EW) :
     Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s point) := by
   intro m0 hpre
   have h := P.intro hpre
@@ -88,7 +88,7 @@ theorem ringSwitch_spec (hp : Placed code k)
         (inRange_le hq (by omega)) hr
   have hOS_T : ∀ q, (NativeRustcVm.InRange o 1040 q ∨
       NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q := by
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q := by
     rintro q (hq | hq)
     · exact ⟨NativeRustcVm.Apart.not_inRange hoT hon hTn hq,
         NativeRustcVm.Apart.not_inRange hoA hon hAn hq⟩
@@ -96,7 +96,7 @@ theorem ringSwitch_spec (hp : Placed code k)
       exact ⟨fun h' ↦ NativeRustcVm.Apart.not_inRange hTS hTn (noWrap_stackBelow hst) h' hq',
         fun h' ↦ NativeRustcVm.Apart.not_inRange hAS hAn (noWrap_stackBelow hst) h' hq'⟩
   have hFT : ∀ q, NativeRustcVm.InRange fb 432 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.words (8 * a.len) q :=
+      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ hOS_T q (.inr (frame_in hst (by decide) hq))
   have hsl := h.sl
   have hgot := hpre.2.2.2.2.2.2.2.2
@@ -104,7 +104,7 @@ theorem ringSwitch_spec (hp : Placed code k)
       (hsame : SameOutside m0.dmem d.dmem (Ch m0)) (hsp : rspOf d = fb)
       (hle : 432 + n' ≤ ringSwitchStack)
       (hcover : ∀ ar ∈ areas', ∃ b ∈ (stackBelow m0 ringSwitchStack, ringSwitchStack + 8) ::
-        [(t, tstateBytes), (a.words, 8 * a.len), (o, ringWBytes), (sA, 16 * coeffCount), (rcAddr, 192)],
+        [(t, tstateBytes), (a.addr, a.size), (o, ringWBytes), (sA, 16 * coeffCount), (rcAddr, 192)],
         b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
       GotAt d n' areas' ["memcpy"] := by
     have hb := hgot.unchanged hst
@@ -196,7 +196,7 @@ theorem ringSwitch_spec (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at har
     rcases har with rfl | rfl | rfl
     · exact ⟨(t, tstateBytes), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+    · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
     · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩
   refine call_then hpc1 (hgr a s) hpre1 fun st2 hpc2 hrsp2 hQ2 ↦ ?_
   obtain ⟨hok2, hnext2, hs2, hsv2⟩ := hQ2
@@ -292,7 +292,7 @@ theorem ringSwitch_spec (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at har
     rcases har with rfl | rfl | rfl | rfl
     · exact ⟨(t, tstateBytes), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(a.words, 8 * a.len), by simp, le_rfl, le_rfl⟩
+    · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
     · refine ⟨(stackBelow m0 ringSwitchStack, ringSwitchStack + 8), by simp, ?_, ?_⟩ <;>
         dsimp only [Prod.fst, Prod.snd] <;>
         rw [hSN, toNat_off (by unfold NativeRustcVm.NoWrap at hfnw; omega), hfbN]

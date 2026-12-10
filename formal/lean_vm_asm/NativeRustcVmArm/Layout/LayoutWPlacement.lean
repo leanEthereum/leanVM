@@ -37,13 +37,13 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hP := hL.placements _ hcs
   have hpl := placement_eq L hcs
   generalize L.placements[m.regs.X1.toNat] = o at hP hpl
-  have hle : 24 * m.regs.X1.toNat + 144 ≤ layoutBytes := by
+  have hle : 24 * m.regs.X1.toNat + 152 ≤ layoutBytes := by
     simp only [layoutBytes, placementBytes, columnCountW]; omega
-  have hpa : off m.regs.X0.toBitVec (120 + placementBytes * m.regs.X1.toNat) =
-      m.regs.X0.toBitVec + BitVec.ofNat 64 (24 * m.regs.X1.toNat) + BitVec.ofNat 64 120 := by
+  have hpa : off m.regs.X0.toBitVec (128 + placementBytes * m.regs.X1.toNat) =
+      m.regs.X0.toBitVec + BitVec.ofNat 64 (24 * m.regs.X1.toNat) + BitVec.ofNat 64 128 := by
     rw [off, NativeRustcVm.addr_add_add, placementBytes, Nat.add_comm]
   rw [hpa] at hP
-  let env := Env.ofMachine m [(m.regs.X0.toBitVec + BitVec.ofNat 64 (24 * m.regs.X1.toNat), 144)]
+  let env := Env.ofMachine m [(m.regs.X0.toBitVec + BitVec.ofNat 64 (24 * m.regs.X1.toNat), 152)]
   have hwf : env.WF := Env.wf_of
     ⟨⟨NativeRustcVm.Mapped.sub hmap hle, NativeRustcVm.NoWrap.sub hnw hle⟩, trivial⟩
     (List.pairwise_singleton _ _)
@@ -69,7 +69,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hx30 : env.regs .X30 = m.regs.X30.toBitVec := rfl
   cases o with
   | none =>
-    have h0 : env.load 0 120 8 = 0#64 := hload hP
+    have h0 : env.load 0 128 8 = 0#64 := hload hP
     simp only [h0, show (0#64 == BitVec.ofNat 64 0) = true from rfl, ↓reduceIte] at hpc
     rw [hp.label (j := NativeRustcVmArm.Vm.LayoutWPlacement.b2Offset) NativeRustcVmArm.Vm.LayoutWPlacement.label_2_at] at hpc
     refine exec_at (infix_of b2_in_code (by simp [b2]) hp) (exec_after run_b0 run_b2) hwf hpc
@@ -88,7 +88,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
     · exact Match.saved hm hm2 hwf rfl (by decide)
   | some p =>
     obtain ⟨h1, hvc, hix, hwvc, hwix⟩ := hP
-    have h0 : env.load 0 120 8 = 1#64 := hload h1
+    have h0 : env.load 0 128 8 = 1#64 := hload h1
     rw [off, NativeRustcVm.addr_add_add] at hwvc hwix
     simp only [h0, show (1#64 == BitVec.ofNat 64 0) = false from rfl, Bool.false_eq_true,
       ↓reduceIte] at hpc

@@ -19,21 +19,21 @@ open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
 @[expose] public section
 
 /-- **`out.point` holds `low`** (`b68`). -/
-structure AtZ [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW)
+structure AtZ [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW)
     (inst output : Array EW) (m0 m : MachineData) (s' : TState) (cj : KeccakClaimW)
     (outs : Array ColumnClaimW) (low sl xs : Array EW) : Prop where
   fr : VFr m0 m
-  x23 : (m.regs.getXReg .X23).toBitVec = loc m0 1248
+  x23 : (m.regs.getXReg .X23).toBitVec = loc m0 1264
   x24 : (m.regs.getXReg .X24).toNat = cj.point.size
-  w72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7
-  pk : NativeRustcVm.WordAt m.dmem (loc m0 88) (packW m0)
+  x20 : (m.regs.getXReg .X20).toBitVec = oA m0
+  pk : NativeRustcVm.WordAt m.dmem (loc m0 104) (packW m0)
   ts : TStateAt m.dmem (tA m0) a s'
   cls : NativeRustcVm.Layout.ClaimsWAt m.dmem (clA m0) (cs ++ outs)
-  claim : ClaimAt m.dmem (loc m0 960) cj
+  claim : ClaimAt m.dmem (loc m0 976) cj
   psz : cj.point.size = inst.size - 4 + 1
   lowsz : low.size = 4
   slsz : sl.size = 6
-  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2496) sl.toList
+  slot : NativeRustcVm.EWsAt m.dmem (loc m0 2512) sl.toList
   xsz : xs.size = 64
   slices : NativeRustcVm.EWsAt m.dmem (oA m0 + BitVec.ofNat 64 584) xs.toList
   obuf : NativeRustcVm.BufEWAt m.dmem (oA m0) 36 low.toList
@@ -41,24 +41,24 @@ structure AtZ [Labels] (a : DecArea) (s : TState) (cs : Array ColumnClaimW)
     some ((outs, low ++ cj.point.extract 0 (m0.regs.X1.toNat - 4) ++ sl, xs), s')
 
 /-- The environment of `b66`: the frame and the `KeccakOutW`. -/
-abbrev envO (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 3360), (oA m0, 1608)]
+abbrev envO (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 3376), (oA m0, 1608)]
 
 /-- The registers `b67` keeps. -/
-def o3L : List XReg := [.X23, .X24]
+def o3L : List XReg := [.X20, .X23, .X24]
 
 end
 
 public section
 
 section
-variable [Labels] {a : DecArea} {s : TState} {cs : Array ColumnClaimW} {inst output : Array EW}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW} {inst output : Array EW}
   {m0 : MachineData}
 
 theorem envO_wf (h : P0 a s cs inst output m0) (hn : Nums a inst m0) {m : MachineData}
     (hfr : VFr m0 m) : (envO m0 m).WF := by
   have hN := hn.hN
   have hSP := m0.regs.SP.toNat_lt
-  have hfm : Mapped m.dmem (fb m0) 3360 :=
+  have hfm : Mapped m.dmem (fb m0) 3376 :=
     fun i hi ↦ hfr.kept _ (frame_mapped hn.stk (by decide) i hi)
   refine Env.wf_of ⟨⟨hfm, base_noWrap (by omega)⟩, ⟨Mapped.kept' (ok_out h) hfr.kept, hn.oW⟩,
     trivial⟩ (List.Pairwise.cons (fun e he ↦ by
@@ -67,14 +67,14 @@ theorem envO_wf (h : P0 a s cs inst output m0) (hn : Nums a inst m0) {m : Machin
       obtain h1 | h1 := hn.oS <;> omega) (List.pairwise_singleton _ _))
 
 theorem matchO {m : MachineData} (hfr : VFr m0 m) (hn : Nums a inst m0)
-    (h72 : NativeRustcVm.WordAt m.dmem (loc m0 72) m0.regs.X7) : Match (envO m0 m) outS m :=
+    (hx : (m.regs.getXReg .X20).toBitVec = oA m0) : Match (envO m0 m) outS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hn.stk (by decide) (by decide),
       ⟨rfl, ⟨fun h ↦ absurd h (by decide), trivial⟩⟩⟩
-    (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial
+    (by rw [hfr.sp]; simp [Sym.eval])
     ⟨by
-      show (envO m0 m).load 0 72 8 = oA m0 + BitVec.ofInt 64 0
+      show (m.regs.getXReg .X20).toBitVec = oA m0 + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-      exact Sumcheck.load_word h72, trivial⟩
+      exact hx, trivial⟩ trivial trivial trivial
 
 /-- A block's writes at the `KeccakOutW`'s first `n` bytes. -/
 theorem chg_out {m st : MachineData} {S : SState} (hm : Match (envO m0 m) S st)
@@ -95,7 +95,7 @@ theorem chg_out {m st : MachineData} {S : SState} (hm : Match (envO m0 m) S st)
 /-- A block's writes at the `KeccakOutW` are to the outputs. -/
 theorem wOk_out (hn : Nums a inst m0) {m : MachineData} {S : SState}
     (hw : S.mem.all (fun w ↦ w.r == 1 && decide (w.off + w.n ≤ 1608)) = true) :
-    ∀ w ∈ S.mem, WriteOk (envO m0 m) 3360 slots (outs m0) w := by
+    ∀ w ∈ S.mem, WriteOk (envO m0 m) 3376 slots (outs m0) w := by
   simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw
   intro w hw'
   obtain ⟨hr, hle⟩ := hw w hw'
@@ -109,7 +109,7 @@ theorem wOk_out (hn : Nums a inst m0) {m : MachineData} {S : SState}
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {cs : Array ColumnClaimW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {cs : Array ColumnClaimW}
   {inst output : Array EW} {m0 : MachineData}
 
 /-- **`out.point`, `low`** (`b66`, `b67`). -/
@@ -122,8 +122,8 @@ theorem stepOut1 (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums 
     Eventually (step1 Host.exe) (Goal a s cs inst output m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyKeccak.b66Offset)⟩ := by
   have hN := hn.hN
   have hwf := envO_wf h hn hx.fr
-  have hm0 := matchO hx.fr hn hx.w72
-  have l72 : (Sym.load 0 72 8).eval (envO m0 m) = oA m0 := Sumcheck.load_word hx.w72
+  have hm0 := matchO hx.fr hn hx.x20
+
   refine callStep hn (b66_in_code.trans hp.1 (by simp [b66])) run_b66 hx.fr hm0 hwf rfl
     (wOk_out hn (by decide)) (N' := bufExtendStack) (lo := 0) (n := 0) (by decide) (by decide)
     hext (fun st hm1 hfr1 ↦ ?_) (fun st m' hm1 hfr1 hq ↦ ?_)
@@ -131,8 +131,10 @@ theorem stepOut1 (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums 
   all_goals
     have hb0 : Chg m0 [] [(3, 0, 8)] m.dmem st.dmem := chg_out hm1 hwf (by decide)
     have e0 : st.regs.X0.toBitVec = oA m0 := by
-      rw [show st.regs.X0 = st.regs.getXReg .X0 from rfl, hm1.regs .X0 _ rfl]; exact l72
-    have e1 : st.regs.X1.toBitVec = loc m0 3176 := reg_loc hm1 (r := .X1) (o := 3176) rfl
+      rw [show st.regs.X0 = st.regs.getXReg .X0 from rfl, hm1.regs .X0 (.ptr 1 0) rfl]
+      change oA m0 + BitVec.ofInt 64 0 = oA m0
+      rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    have e1 : st.regs.X1.toBitVec = loc m0 3192 := reg_loc hm1 (r := .X1) (o := 3192) rfl
     have e2 : st.regs.X2.toNat = low.toList.length := by
       rw [show st.regs.X2 = (4 : UInt64) from reg_of hm1 (r := .X2) (v := .lit 4) rfl rfl]
       simp [hx.lowsz]
@@ -140,8 +142,8 @@ theorem stepOut1 (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums 
       have := Sumcheck.Match.wordAt_write hm1 (r := 1) (o := 0) (v := .lit 0) rfl (by decide)
         (by decide)
       rwa [NativeRustcVm.addr_add_zero] at this
-    have hlow : NativeRustcVm.EWsAt st.dmem (loc m0 3176) low.toList :=
-      hb0.ews hn (by decide) (o := 3176) (k := 64) (by decide) (by decide)
+    have hlow : NativeRustcVm.EWsAt st.dmem (loc m0 3192) low.toList :=
+      hb0.ews hn (by decide) (o := 3192) (k := 64) (by decide) (by decide)
         (by simp [hx.lowsz]) hx.lowv
   · refine ⟨?_, ?_, ?_, ?_⟩ <;> (try rw [e0]) <;> (try rw [e1]) <;> (try rw [e2])
     · rw [NativeRustcVm.wordOf_of_wordAt hw0]; decide
@@ -184,19 +186,20 @@ theorem stepOut1 (hp : Placed code k) (h : P0 a s cs inst output m0) (hn : Nums 
       fun _ m3 hfr3 hd3 hk3 ↦ ?_
     have g : ∀ r ∈ o3L, m3.regs.getXReg r = m2.regs.getXReg r := hk3
     simp only [o3L, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at g
-    obtain ⟨g23, g24⟩ := g
+    obtain ⟨g20, g23, g24⟩ := g
     rw [show k + NativeRustcVmArm.Vm.VerifyKeccak.b67Offset + b67.length = k + NativeRustcVmArm.Vm.VerifyKeccak.b68Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyKeccak.b67_next]]
     refine cont m3 ⟨hfr3, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hx.psz, hx.lowsz, hx.slsz, ?_, hx.xsz, ?_,
         ?_, hx.run⟩
     · rw [g23, hcs .X23 rfl, Match.reg_eq hm0 hm1 (r := .X23) rfl rfl]; exact hx.x23
     · rw [g24, hcs .X24 rfl, Match.reg_eq hm0 hm1 (r := .X24) rfl rfl]; exact hx.x24
+    · rw [g20, hcs .X20 rfl, Match.reg_eq hm0 hm1 (r := .X20) rfl rfl]; exact hx.x20
     all_goals rw [hd3]
-    · exact T.word hn (by decide) (by decide) (by decide) hx.w72
+
     · exact T.word hn (by decide) (by decide) (by decide) hx.pk
     · exact T.ts hn hk (by decide) (by decide) (by decide) hx.ts
     · exact T.cls hn (by decide) (by decide) (by decide) hx.cls
     · exact T.claim hn (by decide) (by decide) (by decide) hx.claim
-    · exact T.ews hn (by decide) (o := 2496) (k := 96) (by decide) (by decide)
+    · exact T.ews hn (by decide) (o := 2512) (k := 96) (by decide) (by decide)
         (by simp [Array.length_toList, hx.slsz]) hx.slot
     · exact T.ewsOut hn (by decide) (by decide) (i := 3) (o := 584) (k := 1024)
         (by decide) (by decide) (by decide) (by decide) (by simp [Array.length_toList, hx.xsz])

@@ -66,7 +66,7 @@ public section
 
 /-- The layout's log-heights. -/
 theorem _root_.NativeRustcVm.Layout.LayoutWAt.heightsAt {d : Mem 64} {a : BitVec 64}
-    {L : LayoutW} (h : LayoutWAt d a L) : HeightsAt d (off a 24) L.tableLogHeights :=
+    {L : LayoutW} (h : LayoutWAt d a L) : HeightsAt d (off a 32) L.tableLogHeights :=
   ⟨h.heights_size, h.heights_le, h.heights⟩
 end
 

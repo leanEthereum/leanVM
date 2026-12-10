@@ -4,12 +4,12 @@ public import NativeRustcVmX64.Field.KinvSq.Exec
 public import NativeRustcVmX64.Field.Call
 public import NativeRustcVmX64.Field.W32
 public import NativeRustcVmX64.Code.Vm.KinvSq.Names
-public import NativeRustcVmX64.Code.Vm.Kmul.Names
+public import NativeRustcVmX64.Code.Vm.FieldKsquare.Names
 
 /-!
 # `kinv::sq` on x86-64
 
-`kinvSq_spec`: rustc's `kinv::sq(v, n)`, placed anywhere in the program, given `kmul`'s contract,
+`kinvSq_spec`: rustc's `kinv::sq(v, n)`, placed anywhere in the program, given `ksquare`'s contract,
 returns `v` squared `n` times for a nonzero `n` (ESI). The prologue pushes RBX and keeps the count
 in EBX; the loop's head (`Inv`) holds `v` squared `i` times in RAX and `n - i` in RBX.
 -/
@@ -62,7 +62,7 @@ theorem count_lt (m0 : MachineData) : kinvSqCount m0 < 2 ^ 32 := Nat.mod_lt _ (b
 
 /-- **One squaring**: from the loop's head, back to it or returned. -/
 theorem step (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KinvSqPre m0) (hsl : Slots m0 m1 16 slots) {i : Nat}
     {st : MachineState} (hI : Inv m0 m1 k i st) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Inv m0 m1 k (i + 1) st') st := by
@@ -75,12 +75,11 @@ theorem step (hp : Placed code k)
   refine block g hF (vars := fun _ ↦ 0) (hb1 hp) run_b1 (o := 0) rfl (by decide)
     (by decide +kernel) fun st1 hm1 hpc1 hF1 ↦ ?_
   have h1di : reg st1.data .rdi = reg d .rax := hm1.regs .rdi _ rfl
-  have h1si : reg st1.data .rsi = reg d .rax := hm1.regs .rsi _ rfl
   have h1bx : reg st1.data .rbx = reg d .rbx := hm1.regs .rbx _ rfl
-  refine call g hF1 hpc1 (S := kmulStack) (by decide) hkmul id (fun _ _ h ↦ h.2)
+  refine call g hF1 hpc1 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
     fun st2 hpc2 hq hF2 ↦ ?_
   have h2ax : reg st2.data .rax = (ksqIter (i + 1) (.ofBitVec (reg m0 .rdi))).toBitVec := by
-    rw [hq.1, h1di, h1si, hax, UInt64.ofBitVec_toBitVec]
+    rw [hq.1, h1di, hax, UInt64.ofBitVec_toBitVec]
     rfl
   have h2bx : reg st2.data .rbx = reg d .rbx := (hq.2.2.1 .rbx rfl).trans h1bx
   obtain ⟨d2, pc2⟩ := st2
@@ -125,7 +124,7 @@ theorem step (hp : Placed code k)
       h3bx⟩)
 
 /-- **`kinv::sq` squares `n` times.** -/
-theorem kinvSq_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+theorem kinvSq_spec (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
     Spec (Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost := by
   intro m0 hpre
   have g := geo hpre
@@ -138,7 +137,7 @@ theorem kinvSq_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustc
     rw [show reg st1.data .rbx = _ from hm1.regs .rbx _ rfl]
     exact trunc32_toNat _
   exact Sym.loop (fun μ st ↦ ∃ i, μ = kinvSqCount m0 - i ∧ Inv m0 st1.data k i st)
-    (fun _ _ ⟨i, hμ, hI⟩ ↦ Eventually.mono (step hp hkmul hpre hsl hI) fun st' h ↦
+    (fun _ _ ⟨i, hμ, hI⟩ ↦ Eventually.mono (step hp hksq hpre hsl hI) fun st' h ↦
       h.imp_right fun h' ↦ ⟨kinvSqCount m0 - (i + 1), by have := hI.lt; omega, i + 1, rfl, h'⟩)
     ⟨0, rfl, hI⟩
 

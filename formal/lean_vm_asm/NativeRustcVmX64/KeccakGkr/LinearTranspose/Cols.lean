@@ -28,6 +28,14 @@ def colB : Nat → List Directive
 def zB : Nat → List Directive
   | 0 => b5 | 1 => b7 | 2 => b9 | 3 => b11 | _ => b13
 
+/-- The offset of column `x`'s loop. -/
+def colOff : Nat → Nat
+  | 0 => b6Offset | 1 => b8Offset | 2 => b10Offset | 3 => b12Offset | _ => b14Offset
+
+/-- The zeroing block's offset, or the end of the columns when `x = 5`. -/
+def zeroOff : Nat → Nat
+  | 0 => b5Offset | 1 => b7Offset | 2 => b9Offset | 3 => b11Offset | 4 => b13Offset | _ => b15Offset
+
 /-- Column `x`'s loop's label. -/
 def colL : Nat → Label
   | 0 => NativeRustcVmX64.Vm.LinearTranspose.label_5 | 1 => NativeRustcVmX64.Vm.LinearTranspose.label_7 | 2 => NativeRustcVmX64.Vm.LinearTranspose.label_9
@@ -58,7 +66,7 @@ public section
 
 variable {ws : Array EW} {m0 : MachineData}
 
-theorem colB_in_code {x : Nat} (hx : x < 5) : (colB x).IsInfixAt code (49 + 18 * x) := by
+theorem colB_in_code {x : Nat} (hx : x < 5) : (colB x).IsInfixAt code (colOff x) := by
   rcases (show x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 by omega) with rfl | rfl | rfl | rfl | rfl
   · exact b6_in_code
   · exact b8_in_code
@@ -66,7 +74,7 @@ theorem colB_in_code {x : Nat} (hx : x < 5) : (colB x).IsInfixAt code (49 + 18 *
   · exact b12_in_code
   · exact b14_in_code
 
-theorem zB_in_code {x : Nat} (hx : x < 5) : (zB x).IsInfixAt code (47 + 18 * x) := by
+theorem zB_in_code {x : Nat} (hx : x < 5) : (zB x).IsInfixAt code (zeroOff x) := by
   rcases (show x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 by omega) with rfl | rfl | rfl | rfl | rfl
   · exact b5_in_code
   · exact b7_in_code
@@ -85,13 +93,13 @@ theorem zB_ne {x : Nat} (hx : x < 5) : zB x ≠ [] := by
   rcases (show x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 by omega) with rfl | rfl | rfl | rfl | rfl <;>
     simp [zB, b5, b7, b9, b11, b13]
 
-theorem colB_length {x : Nat} (hx : x < 5) : (colB x).length = 16 := by
+private theorem col_next {x : Nat} (hx : x < 5) : colOff x + (colB x).length = zeroOff (x + 1) := by
   rcases (show x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 by omega) with rfl | rfl | rfl | rfl | rfl
-  exacts [NativeRustcVmX64.Vm.LinearTranspose.b6_length, NativeRustcVmX64.Vm.LinearTranspose.b8_length, NativeRustcVmX64.Vm.LinearTranspose.b10_length, NativeRustcVmX64.Vm.LinearTranspose.b12_length, NativeRustcVmX64.Vm.LinearTranspose.b14_length]
+  exacts [b6_next, b8_next, b10_next, b12_next, b14_next]
 
-theorem zB_length {x : Nat} (hx : x < 5) : (zB x).length = 2 := by
+private theorem zero_next {x : Nat} (hx : x < 5) : zeroOff x + (zB x).length = colOff x := by
   rcases (show x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 by omega) with rfl | rfl | rfl | rfl | rfl
-  exacts [NativeRustcVmX64.Vm.LinearTranspose.b5_length, NativeRustcVmX64.Vm.LinearTranspose.b7_length, NativeRustcVmX64.Vm.LinearTranspose.b9_length, NativeRustcVmX64.Vm.LinearTranspose.b11_length, NativeRustcVmX64.Vm.LinearTranspose.b13_length]
+  exacts [b5_next, b7_next, b9_next, b11_next, b13_next]
 
 /-- Column `x`'s loop run from its state. -/
 theorem col_exec {x : Nat} (hx : x < 5) : ∃ S, exec (colB x) (colS x) = some (S,
@@ -138,11 +146,11 @@ variable [Host] {k : Nat}
 
 /-- **The zeroing block** before column `x`. -/
 theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + (47 + 18 * x))) (hc : Ctx m0 st.data)
+    (hpc : st.pc = Host.addrOf (k + zeroOff x)) (hc : Ctx m0 st.data)
     (hr15 : reg st.data .r15 = gA m0) (hrbx : reg st.data .rbx = oA m0)
     (hg : ElemsAt st.data.dmem (gA m0) (gF ws) 1600)
     (hcol : ElemsAt st.data.dmem (cA m0) (cF ws) (64 * x)) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + (49 + 18 * x)) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + colOff x) ∧
       ColHead m0 ws x 0 s'.data) st := by
   obtain ⟨S, hS, hok⟩ := z_exec hx
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
@@ -151,16 +159,16 @@ theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {
     (match_nil _) fun st' hm' hpc' ↦ ?_
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq (Env.wf_nil _) (regOk_mem hreg)
   simp only [PcOk] at hpc'
-  exact .done _ ⟨hpc'.trans (by rw [zB_length hx]; congr 1; omega),
+  exact .done _ ⟨hpc'.trans (by rw [Nat.add_assoc, zero_next hx]),
     hc.of_regs h hm' hreg (atoms_eq hm' hat (by simp)) (atoms_eq hm' hat (by simp)), hx, by decide,
     (atoms_eq hm' hat (by simp)).trans hr15, (atoms_eq hm' hat (by simp)).trans hrbx,
     hm'.regs .rax _ hrax, hd ▸ hg, by rw [hd]; exact hcol⟩
 
 /-- **A turn of column `x`'s loop**. -/
 theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + (49 + 18 * x))) (hI : ColHead m0 ws x z st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + (49 + 18 * x)) ∧
-      ColHead m0 ws x (z + 1) s'.data) ∨ (z + 1 = 64 ∧ s'.pc = Host.addrOf (k + (65 + 18 * x)) ∧
+    (hpc : st.pc = Host.addrOf (k + colOff x)) (hI : ColHead m0 ws x z st.data) :
+    Eventually (step1 Host.exe) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + colOff x) ∧
+      ColHead m0 ws x (z + 1) s'.data) ∨ (z + 1 = 64 ∧ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
       Ctx m0 s'.data ∧ reg s'.data .r15 = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
       ElemsAt s'.data.dmem (gA m0) (gF ws) 1600 ∧
       ElemsAt s'.data.dmem (cA m0) (cF ws) (64 * x + 64))) st := by
@@ -275,7 +283,7 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
   by_cases hlast : z + 1 = 64
   · rw [decide_eq_true (show 16 + 16 * z = 1024 by omega)] at hpc'
     simp only [Bool.not_true, Bool.false_eq_true, ite_false] at hpc'
-    refine .done _ (Or.inr ⟨hlast, hpc'.trans (by rw [colB_length hx]; congr 1; omega),
+    refine .done _ (Or.inr ⟨hlast, hpc'.trans (by rw [Nat.add_assoc, col_next hx]),
       hctx, (hreg .r15 (by simp)).trans hI.r15, (hreg .rbx (by simp)).trans hI.rbx, hg', ?_⟩)
     rw [show 64 * x + 64 = 64 * x + (z + 1) by omega]; exact hc'
   · rw [decide_eq_false (show ¬16 + 16 * z = 1024 by omega)] at hpc'
@@ -286,12 +294,12 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
 
 /-- **Column `x`'s loop**. -/
 theorem col_loop (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + (49 + 18 * x))) (hI : ColHead m0 ws x 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + (65 + 18 * x)) ∧
+    (hpc : st.pc = Host.addrOf (k + colOff x)) (hI : ColHead m0 ws x 0 st.data) :
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
       Ctx m0 s'.data ∧ reg s'.data .r15 = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
       ElemsAt s'.data.dmem (gA m0) (gF ws) 1600 ∧
       ElemsAt s'.data.dmem (cA m0) (cF ws) (64 * x + 64)) st :=
-  loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + (49 + 18 * x)) ∧
+  loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + colOff x) ∧
       ColHead m0 ws x z st.data)
     (fun _ st ⟨z, hn, hz, hpc, hI⟩ ↦ (col_step hp h hpc hI).mono fun s' h' ↦ by
       rcases h' with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hE⟩
@@ -304,7 +312,7 @@ theorem columns (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset)) (hI : GDone m0 ws st.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data) st :=
   loop (Q := fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data)
-    (fun n st ↦ ∃ x, n = 5 - x ∧ x < 5 ∧ st.pc = Host.addrOf (k + (47 + 18 * x)) ∧
+    (fun n st ↦ ∃ x, n = 5 - x ∧ x < 5 ∧ st.pc = Host.addrOf (k + zeroOff x) ∧
       Ctx m0 st.data ∧ reg st.data .r15 = gA m0 ∧ reg st.data .rbx = oA m0 ∧
       ElemsAt st.data.dmem (gA m0) (gF ws) 1600 ∧ ElemsAt st.data.dmem (cA m0) (cF ws) (64 * x))
     (fun _ st ⟨x, hn, hx, hpc, hc, h15, h3, hg, hcol⟩ ↦
@@ -314,7 +322,7 @@ theorem columns (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
           · subst hlast
             exact Or.inl ⟨hpc', hc', h15', h3', hg', hcol'⟩
           · exact Or.inr ⟨5 - (x + 1), by omega, x + 1, rfl, by omega,
-              hpc'.trans (by congr 1; omega), hc', h15', h3', hg',
+              hpc', hc', h15', h3', hg',
               by rw [show 64 * (x + 1) = 64 * x + 64 by omega]; exact hcol'⟩)
     ⟨0, rfl, by decide, hpc, hI.ctx, hI.r15, hI.rbx, hI.g, fun i hi ↦ absurd hi (by omega)⟩
 

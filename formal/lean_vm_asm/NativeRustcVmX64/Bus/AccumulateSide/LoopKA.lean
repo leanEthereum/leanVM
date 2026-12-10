@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.Calls
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove.Names
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 
 /-!
 # `accumulate_side`: the known part's turn, to `eq_above` (x86-64)
@@ -25,7 +25,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- **The known part's turn `i`, to `eq_above`'s return.** -/
 theorem turnKA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfEqAbove.entryLabel) EqEvalFnOfEqAbovePre EqEvalFnOfEqAbovePost)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {i : Nat} (hi : i < cA SL m0) {st : MachineData}
     (hst : St m0 Z (Vt SL m0 (lpK SL m0 i)) DK 8 st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b3Offset) ∧

@@ -55,7 +55,7 @@ def cs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
 /-- `b18`'s claim, low limb. -/
 def claim0S : Sym := .bin .xor .W64 (.bin .xor .W64 (.reg .rax) (.reg .r12))
-  (.bin .xor .W64 (.bin .xor .W64 (.reg .r15) (.load 0 88 8)) (.load 0 96 8))
+  (.bin .xor .W64 (.bin .xor .W64 (.reg .r15) (.load 0 32 8)) (.load 0 96 8))
 /-- `b18`'s claim, high limb. -/
 def claim1S : Sym := .bin .xor .W64 (.bin .xor .W64 (.reg .rdx) (.reg .rbp))
   (.bin .xor .W64 (.bin .xor .W64 (.reg .r13) (.load 0 64 8)) (.load 0 104 8))
@@ -107,8 +107,8 @@ public theorem ok_b4 : MidOk 176 0 slots (after b4 midS) = true ∧ wr0 (after b
     kept (after b4 midS) [.rbx, .rbp, .r12, .r13, .r14] = true := by decide +kernel
 public theorem ok_b5 : MidOk 176 8 slots (after b5 midS) = true ∧ (after b5 midS).mem = [] ∧
     kept (after b5 midS) cs = true := by decide +kernel
-public theorem ok_b6 : MidOk 176 0 slots (after b6 midS) = true ∧ wr0 (after b6 midS) 88 = true ∧
-    wrote (after b6 midS) 0 72 (.load 0 16 8) = true ∧ wrote (after b6 midS) 0 80 (.load 0 24 8) = true ∧
+public theorem ok_b6 : MidOk 176 0 slots (after b6 midS) = true ∧ wr0 (after b6 midS) 96 = true ∧
+    wrote (after b6 midS) 0 80 (.load 0 16 8) = true ∧ wrote (after b6 midS) 0 88 (.load 0 24 8) = true ∧
     missL (after b6 midS) [64] = true ∧
     (after b6 midS).reg .rdi = some (.ptr 0 8) ∧ (after b6 midS).reg .rsi = some (.reg .r13) ∧
     kept (after b6 midS) cs = true := by decide +kernel
@@ -116,7 +116,7 @@ public theorem ok_b7 : MidOk 176 8 slots (after b7 midS) = true ∧ (after b7 mi
     kept (after b7 midS) cs = true := by decide +kernel
 public theorem ok_b8 : MidOk 176 0 slots (after b8 midS) = true ∧ wr0 (after b8 midS) 128 = true ∧
     wrote (after b8 midS) 0 120 (.load 0 16 8) = true ∧ wrote (after b8 midS) 0 112 (.load 0 24 8) = true ∧
-    missL (after b8 midS) [64, 72, 80] = true ∧
+    missL (after b8 midS) [64, 80, 88] = true ∧
     (after b8 midS).reg .rdi = some (.reg .r13) ∧ (after b8 midS).reg .rsi = some (.lit 7) ∧
     kept (after b8 midS) cs = true := by decide +kernel
 public theorem ok_b9 : MidOk 176 8 slots (after b9 midS) = true ∧ (after b9 midS).mem = [] ∧
@@ -127,42 +127,43 @@ public theorem ok_b9 : MidOk 176 8 slots (after b9 midS) = true ∧ (after b9 mi
 public theorem ok_b10 : MidOk 176 0 slots (after b10 midS) = true ∧ wr0 (after b10 midS) 8 = true ∧
     (after b10 midS).reg .rdi = some (.reg .r13) ∧ kept (after b10 midS) cs = true := by decide +kernel
 public theorem ok_b11 : MidOk 176 0 slots (after b11 midS) = true ∧ wr0 (after b11 midS) 64 = true ∧
-    wrote (after b11 midS) 0 56 (.reg .rax) = true ∧ wrote (after b11 midS) 0 32 (.reg .rdx) = true ∧
-    missL (after b11 midS) [64, 72, 80, 120, 112] = true ∧
-    (after b11 midS).reg .rdi = some (.reg .r13) ∧ kept (after b11 midS) cs = true := by decide +kernel
-public theorem ok_b12 : MidOk 176 0 slots (after b12 stS) = true ∧ wr0 (after b12 stS) 56 = true ∧
+    wrote (after b11 midS) 0 56 (.reg .rax) = true ∧ wrote (after b11 midS) 0 32 (.reg .r15) = true ∧
+    missL (after b11 midS) [64, 80, 88, 120, 112] = true ∧
+    (after b11 midS).reg .rdi = some (.reg .r13) ∧ (after b11 midS).reg .r15 = some (.reg .rdx) ∧
+    kept (after b11 midS) [.rbx, .rbp, .r12, .r13, .r14] = true := by decide +kernel
+public theorem ok_b12 : MidOk 176 0 slots (after b12 stS) = true ∧ wr0 (after b12 stS) 80 = true ∧
     wrote (after b12 stS) 0 48 (.reg .rax) = true ∧ wrote (after b12 stS) 0 40 (.reg .rdx) = true ∧
-    missL (after b12 stS) [64, 72, 80, 120, 112, 56, 32] = true ∧
-    (after b12 stS).reg .rdi = some (.load 0 56 8) ∧ (after b12 stS).reg .rsi = some (.load 0 32 8) ∧
+    wrote (after b12 stS) 0 72 (.reg .r15) = true ∧
+    missL (after b12 stS) [64, 80, 88, 120, 112, 56, 32] = true ∧
+    (after b12 stS).reg .rdi = some (.load 0 56 8) ∧ (after b12 stS).reg .rsi = some (.reg .r15) ∧
     (after b12 stS).reg .rdx = some (.bin .xor .W64 (.load 1 0 8) (.reg .r12)) ∧
     (after b12 stS).reg .rcx = some (.bin .xor .W64 (.load 1 8 8) (.reg .rbp)) ∧
     (after b12 stS).reg .r13 = some (.load 0 56 8) ∧
     keptI stS (after b12 stS) [.rbx, .rbp, .r12, .r14, .r15] = true := by decide +kernel
 public theorem ok_b13 : MidOk 176 0 slots (after b13 midS) = true ∧ wr0 (after b13 midS) 112 = true ∧
     wrote (after b13 midS) 0 96 (.reg .rax) = true ∧ wrote (after b13 midS) 0 104 (.reg .rdx) = true ∧
-    missL (after b13 midS) [64, 72, 80, 120, 112, 56, 32, 48, 40] = true ∧
-    (after b13 midS).reg .rdi = some (.reg .r13) ∧ (after b13 midS).reg .rsi = some (.load 0 32 8) ∧
-    (after b13 midS).reg .rdx = some (.reg .r13) ∧ (after b13 midS).reg .rcx = some (.load 0 32 8) ∧
+    missL (after b13 midS) [64, 72, 80, 88, 120, 112, 56, 32, 48, 40] = true ∧
+    (after b13 midS).reg .rdi = some (.reg .r13) ∧ (after b13 midS).reg .rsi = some (.reg .r15) ∧
     kept (after b13 midS) cs = true := by decide +kernel
 public theorem ok_b14 : MidOk 176 0 slots (after b14 midS) = true ∧ wr0 (after b14 midS) 8 = true ∧
     (after b14 midS).reg .rdi = some (.reg .rax) ∧ (after b14 midS).reg .rsi = some (.reg .rdx) ∧
-    (after b14 midS).reg .rdx = some (.reg .r15) ∧ (after b14 midS).reg .rcx = some (.load 0 64 8) ∧
+    (after b14 midS).reg .rdx = some (.load 0 32 8) ∧ (after b14 midS).reg .rcx = some (.load 0 64 8) ∧
     kept (after b14 midS) cs = true := by decide +kernel
-public theorem ok_b15 : MidOk 176 0 slots (after b15 midS) = true ∧ wr0 (after b15 midS) 96 = true ∧
-    wrote (after b15 midS) 0 88 (.reg .rax) = true ∧ wrote (after b15 midS) 0 64 (.reg .rdx) = true ∧
-    missL (after b15 midS) [72, 80, 120, 112, 56, 32, 48, 40, 96, 104] = true ∧
+public theorem ok_b15 : MidOk 176 0 slots (after b15 midS) = true ∧ wr0 (after b15 midS) 72 = true ∧
+    wrote (after b15 midS) 0 32 (.reg .rax) = true ∧ wrote (after b15 midS) 0 64 (.reg .rdx) = true ∧
+    missL (after b15 midS) [72, 80, 88, 120, 112, 56, 48, 40, 96, 104] = true ∧
     (after b15 midS).reg .rdi = some (.load 0 48 8) ∧ (after b15 midS).reg .rsi = some (.load 0 40 8) ∧
-    (after b15 midS).reg .rdx = some (.load 0 72 8) ∧ (after b15 midS).reg .rcx = some (.load 0 80 8) ∧
+    (after b15 midS).reg .rdx = some (.load 0 80 8) ∧ (after b15 midS).reg .rcx = some (.load 0 88 8) ∧
     kept (after b15 midS) cs = true := by decide +kernel
 public theorem ok_b16 : MidOk 176 0 slots (after b16 midS) = true ∧ wr0 (after b16 midS) 8 = true ∧
     (after b16 midS).reg .r15 = some (.reg .rax) ∧ (after b16 midS).reg .r13 = some (.reg .rdx) ∧
-    (after b16 midS).reg .rdi = some (.load 0 56 8) ∧ (after b16 midS).reg .rsi = some (.load 0 32 8) ∧
+    (after b16 midS).reg .rdi = some (.load 0 56 8) ∧ (after b16 midS).reg .rsi = some (.load 0 72 8) ∧
     (after b16 midS).reg .rdx = some (.load 0 48 8) ∧ (after b16 midS).reg .rcx = some (.load 0 40 8) ∧
     kept (after b16 midS) [.rbx, .rbp, .r12, .r14] = true := by decide +kernel
 public theorem ok_b17 : MidOk 176 0 slots (after b17 midS) = true ∧ wr0 (after b17 midS) 8 = true ∧
     (after b17 midS).reg .rdi = some (.reg .rax) ∧ (after b17 midS).reg .rsi = some (.reg .rdx) ∧
-    (after b17 midS).reg .rdx = some (.bin .xor .W64 (.load 0 120 8) (.load 0 72 8)) ∧
-    (after b17 midS).reg .rcx = some (.bin .xor .W64 (.load 0 112 8) (.load 0 80 8)) ∧
+    (after b17 midS).reg .rdx = some (.bin .xor .W64 (.load 0 120 8) (.load 0 80 8)) ∧
+    (after b17 midS).reg .rcx = some (.bin .xor .W64 (.load 0 112 8) (.load 0 88 8)) ∧
     kept (after b17 midS) cs = true := by decide +kernel
 
 /-! ## The claim, the push, the output -/
@@ -173,9 +174,9 @@ public theorem ok_b18 : MidOk 176 8 slots (after b18 stS) = true ∧ wrR (after 
     keptI stS (after b18 stS) [.rbx, .rbp, .r12, .r14] = true := by
   decide +kernel
 public theorem ok_b19 : MidOk 176 8 slots (after b19 pushS) = true ∧
-    wrote (after b19 pushS) 2 0 (.load 0 56 8) = true ∧ wrote (after b19 pushS) 2 8 (.load 0 32 8) = true ∧
+    wrote (after b19 pushS) 2 0 (.load 0 56 8) = true ∧ wrote (after b19 pushS) 2 8 (.load 0 72 8) = true ∧
     wrote (after b19 pushS) 1 16 (.bin .add .W64 (.reg .rax) (.lit 1)) = true ∧
-    wrote (after b19 pushS) 3 8 (.load 0 56 8) = true ∧ wrote (after b19 pushS) 3 16 (.load 0 32 8) = true ∧
+    wrote (after b19 pushS) 3 8 (.load 0 56 8) = true ∧ wrote (after b19 pushS) 3 16 (.load 0 72 8) = true ∧
     wrote (after b19 pushS) 3 24 (.load 0 48 8) = true ∧ wrote (after b19 pushS) 3 32 (.load 0 40 8) = true ∧
     (∀ w ∈ (after b19 pushS).mem, (w.r = 1 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 24) ∨
       (w.r = 2 ∧ w.off + w.n ≤ 16) ∨ (w.r = 3 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 40)) ∧

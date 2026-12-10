@@ -42,7 +42,7 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by decide
 
 /-- **In the loop**, `n` levels left: the frame, the `TState` and the `GkrStateW` where the
 walk is. -/
-structure Mid [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
+structure Mid [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
     (m : MachineData) : Prop where
   fr : Fr m0 48 gkrLayersStack slots keep (outs m0) m
   x19 : m.regs.getXReg .X19 = m0.regs.X2
@@ -53,7 +53,7 @@ structure Mid [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : Machin
     g.point.size + n ≤ busPointCap
 
 /-- **At `.LGkrLayers_3`**: not one level left, `n - 1` in X22. -/
-structure Head [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
+structure Head [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
     (m : MachineData) : Prop extends Mid a s0 g0 m0 n m where
   ne1 : n ≠ 1
   x22 : 1 ≤ n → (m.regs.getXReg .X22).toNat = n - 1
@@ -82,10 +82,10 @@ theorem N_ge [Labels] : 48 ≤ gkrLayersStack := by rw [N_eq]; omega
 end
 
 public section
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- What `gkr_layers` reaches. -/
-abbrev Goal (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ GkrLayersPost a s0 g0 m0 st.data
 

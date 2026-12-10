@@ -16,7 +16,8 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVm.Layout (Same)
-open NativeRustcVm.Transcript (tstateBytes TStateAt DecArea)
+open NativeRustcVm (Region)
+open NativeRustcVm.Transcript (tstateBytes TStateAt)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes)
 
 public section
@@ -202,13 +203,13 @@ structure PGeo [Labels] (m0 : MachineData) : Prop where
   sm : NativeRustcVm.Mapped m0.dmem (sA m0) 205824
 
 section
-variable [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem pgeo_of (h : VerifyLayerPre a s c m0) : PGeo m0 := by
   have g := geo_of h
   have hA := pre_areas h
-  have hpr : projectRegion ∈ [a.region, rcRegion, projectRegion, rhoRegion] := by simp
-  have hrr : rcRegion ∈ [a.region, rcRegion, projectRegion, rhoRegion] := by simp
+  have hpr : projectRegion ∈ [a, rcRegion, projectRegion, rhoRegion] := by simp
+  have hrr : rcRegion ∈ [a, rcRegion, projectRegion, rhoRegion] := by simp
   have hp := hA.1 _ (List.mem_append.mpr (.inr hpr))
   have hr := hA.1 _ (List.mem_append.mpr (.inr hrr))
   have hc := hA.1 ⟨cA m0, claimBytes⟩ (by simp)
@@ -340,7 +341,7 @@ theorem claim_bel (g : Geo m0) {d d' : DataMem} (hs : SameOutside d d' (Bel m0))
   exact same_bel g hs (by omega) (by omega)
 
 /-- **The `TState`** kept by changes below the frame. -/
-theorem ts_bel [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW}
+theorem ts_bel [Labels] {a : Region} {s : TState} {c : KeccakClaimW}
     (h : VerifyLayerPre a s c m0) {d d' : DataMem} (hk : Kept d d')
     (hs : SameOutside d d' (Bel m0)) {s' : TState} (ht : TStateAt d (tA m0) a s') :
     TStateAt d' (tA m0) a s' := by
@@ -352,10 +353,10 @@ theorem ts_bel [Labels] {a : DecArea} {s : TState} {c : KeccakClaimW}
   unfold Bel at hq
   rw [Sym.inRange_iff (by rw [hb]; omega), hb] at hq
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · have h' : InRange (tA m0) 760 q := h
+  · have h' : InRange (tA m0) 688 q := h
     rw [Sym.inRange_iff (by omega)] at h'
     omega
-  · have h' : InRange a.words (8 * a.len) q := h
+  · have h' : InRange a.addr a.size q := h
     rw [Sym.inRange_iff hw] at h'
     omega
 

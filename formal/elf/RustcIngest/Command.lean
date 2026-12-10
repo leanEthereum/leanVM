@@ -67,13 +67,13 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
       return dir / rel
   throwError "no Lake package above {file}"
 
-/-- The assembly `asm` and the table of names `names`, package-relative, are Lake-tracked inputs of every
-reader module. Each of `schemes` is ingested from `asm`. -/
+/-- The assembly `asm` and optional `names` and `emptyAligns` files are package-relative,
+Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String) :
-    CommandElabM Unit := do
+    (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String)
+    (emptyAligns : Option String := none) : CommandElabM Unit := do
   let arch := { base with ns, labels := labelsFor schemes }
-  let assembly ← IO.FS.readFile (← packageFile asm)
+  let assembly ← readAssembly (← packageFile asm) (← emptyAligns.mapM fun file => packageFile file)
   let inputs := schemes.map fun scheme => (scheme, assembly)
   let names ← match names with
     | some file => readNames (← packageFile file)

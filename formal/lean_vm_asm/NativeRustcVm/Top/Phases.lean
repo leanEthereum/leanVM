@@ -23,7 +23,8 @@ its point's first `heights[t]` coordinates (`tablePhase_shape`), so `153` column
 namespace NativeRustcVm.Top
 
 open NativeVm.Model NativeVm.Math LeanVM.Parameters
-open LeanVM.Protocol.Verifier (memory0 opKeccak keccakOut bitLength)
+open LeanVM (bitLength)
+open LeanVM.Protocol.Verifier (memory0 opKeccak keccakOut)
 
 public section
 
@@ -81,13 +82,13 @@ theorem readScalars_gives (n : Nat) : Gives (readScalars n) (·.size = n) :=
 
 /-! ## Phases 1, 2 and 7: the layout and the roots -/
 
-/-- **Phase 1's layout**: the bytecode, the stack's log-size and memory column `0`'s variable
-count at most `30`, no root read. -/
-theorem readAnnouncedSizes_some {bc : Array UInt64} {s s' : TState} {L : LayoutW} {rate : Nat}
-    (h : (readAnnouncedSizes bc).run s = some ((L, rate), s')) :
-    L.bytecode = bc ∧ L.stackLog ≤ 30 ∧ (L.placement memory0).variableCount ≤ 30 ∧
+/-- **Phase 1's layout**: the bytecode's log-size, the stack's log-size and memory column `0`'s
+variable count at most `30`, no root read. -/
+theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
+    (h : (readAnnouncedSizes n).run s = some ((L, rate), s')) :
+    L.logBytecode = bitLength n - 5 ∧ L.stackLog ≤ 30 ∧ (L.placement memory0).variableCount ≤ 30 ∧
       s'.roots = s.roots := by
-  have hroots := (readAnnouncedSizes_roots bc).keeps _ _ _ h
+  have hroots := (readAnnouncedSizes_roots n).keeps _ _ _ h
   rw [NativeVm.Math.Layout.readAnnouncedSizes_run] at h
   cases hr : (readScalars (2 + nTables)).run s with
   | none => rw [hr] at h; cases h
@@ -95,31 +96,31 @@ theorem readAnnouncedSizes_some {bc : Array UInt64} {s s' : TState} {L : LayoutW
     obtain ⟨a, t1⟩ := p
     rw [hr, Option.bind_some] at h
     have ha : a.size = 8 := NativeRustcVm.Sumcheck.readScalars_size hr
-    rw [NativeVm.Math.Layout.tailP_eq bc a ha] at h
+    rw [NativeVm.Math.Layout.tailP_eq n a ha] at h
     split_ifs at h with hok
     swap
     · cases h
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨⟨rfl, -⟩, -⟩ := h
     obtain ⟨-, -, -, -, ⟨-, hlm⟩, -, hsl⟩ := hok
-    obtain ⟨-, -, f3, -, -, -, f7, -⟩ :=
-      NativeVm.Math.Layout.layoutF_facts bc (NativeVm.Math.Layout.lmA a) (bitLength bc.size - 5) (NativeVm.Math.Layout.rowsA a)
-    refine ⟨f3, hsl, ?_, hroots⟩
+    obtain ⟨-, f2, -, -, -, f7, -⟩ :=
+      NativeVm.Math.Layout.layoutF_facts (NativeVm.Math.Layout.lmA a) (bitLength n - 5) (NativeVm.Math.Layout.rowsA a)
+    refine ⟨f2, hsl, ?_, hroots⟩
     have hp := f7 0 (by omega)
     rw [Array.getD_eq_getD_getElem?] at hp
-    show ((((NativeVm.Math.Layout.layoutA bc a).placements[0]?).getD none).getD default).variableCount ≤ 30
-    rw [show NativeVm.Math.Layout.layoutA bc a = NativeVm.Math.Layout.layoutF bc (NativeVm.Math.Layout.lmA a) (bitLength bc.size - 5)
+    show ((((NativeVm.Math.Layout.layoutA n a).placements[0]?).getD none).getD default).variableCount ≤ 30
+    rw [show NativeVm.Math.Layout.layoutA n a = NativeVm.Math.Layout.layoutF (NativeVm.Math.Layout.lmA a) (bitLength n - 5)
       (NativeVm.Math.Layout.rowsA a) from rfl, hp]
     simp only [NativeVm.Math.Layout.plF, NativeVm.Math.Layout.slotF, NativeVm.Math.Layout.outF, NativeVm.Math.Layout.kapF]
     simpa using hlm
 
 /-- **Phase 2's commitment** reads one root. -/
-theorem commitStack_roots (logN rate : Nat) : GrowsRoots 1 (commitStack logN rate) := by
+theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack logN lanes rate) := by
   unfold commitStack
   refine (GrowsRoots.bind (b := 1) (KeepsRoots.liftOpt _).grows fun config ↦ ?_).mono (by omega)
   split
   · exact KeepsRoots.reject.grows.mono (by omega)
-  · exact readCommitment_roots _ _
+  · exact readCommitment_roots _ _ _
 
 /-- **Ring switching** reads no root. -/
 theorem ringSwitch_roots (point s : Array EW) : KeepsRoots (ringSwitch point s) := by

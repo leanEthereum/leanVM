@@ -16,27 +16,28 @@ namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.KeccakOpen
 open NativeRustcVm.Transcript (off off_zero off_off off_add toNat_off inRange_iff' Mapped.keeps
-  bytesAt_congr DecArea tstateBytes TStateAt Touch)
+  bytesAt_congr tstateBytes TStateAt Touch)
+open NativeRustcVm (Region)
 
 @[expose] public section
 
 def scRun (s : TState) (m0 : MachineData) : Option ((Array EW × EW) × TState) :=
   (sumcheckPlain (openValue m0) 3 LeanVM.Protocol.Verifier.qkeccakSlotBits).run s
 
-structure Sc [Labels] (a : DecArea) (s : TState) (m0 d : MachineData) : Prop where
+structure Sc [Labels] (a : Region) (s : TState) (m0 d : MachineData) : Prop where
   body : Body m0 8 d
   bx : reg d .rbx = oA m0
-  bp : reg d .rbp = reg m0 .rdx
-  r12 : reg d .r12 = reg m0 .r8
-  r13 : reg d .r13 = reg m0 .rcx
-  r14 : reg d .r14 = reg m0 .r9
+  bp : reg d .rbp = reg m0 .r8
+  r12 : reg d .r12 = reg m0 .rdx
+  r13 : reg d .r13 = reg m0 .r9
+  r15 : reg d .r15 = reg m0 .rcx
   out : SumcheckOut d.dmem (tA m0) a (off (fbA m0) 88) (slA m0) (scRun s m0)
 
 end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 theorem sc_run (hp : Placed code k) (h : PreOk a s c m0)
     (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
@@ -53,7 +54,7 @@ theorem sc_run (hp : Placed code k) (h : PreOk a s c m0)
   have hmatch : Match (E m0 m0 (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.KeccakOpen.b0Offset + b0.length)).toBitVec) e0S m0 := by
     apply Match.withKnownBytes
     · refine match_ofMachine ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5, ?_,
+        ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5, arg_alias 6, ?_,
           by simp [Sym.eval, RF, Env.base, gotAddr], trivial⟩
       show (E m0 m0 (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.KeccakOpen.b0Offset + b0.length)).toBitVec).load 3 32 8 =
         slA m0 + BitVec.ofInt 64 0
@@ -67,7 +68,7 @@ theorem sc_run (hp : Placed code k) (h : PreOk a s c m0)
       exact h.got.byte (l := "memcpy") (by simp) hi
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) x0 hwf (fun _ _ ↦ rfl) rfl hmatch
     fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨_, hf, hws, hw8, hdi, hsi, hdx, hcx, hr8, hr9, hbx, hbp, h12, h13, h14⟩ := f0
+  obtain ⟨hf, hws, hw8, hdi, hsi, hdx, hcx, hr8, hr9, hbx, hbp, h12, h13, h15⟩ := f0
   have hf1 : Frame m0 2208 slots 0 st1.data :=
     Frame.of_prologue Frame.entry hwf hm1 hf slots_le' (by decide)
   have hs1 := sameOutside_touch hwf hm1 (r := 0) (b := fbA m0) (N := 2216)
@@ -122,7 +123,7 @@ theorem sc_run (hp : Placed code k) (h : PreOk a s c m0)
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl | rfl | rfl | rfl
         · exact hg _ (by simp)
-        · exact hg (a.region.addr, a.region.size) (by simp)
+        · exact hg (a.addr, a.size) (by simp)
         · have hs : Apart (gotAddr l) 8 (stackBelow m0 keccakOpenStack)
               (keccakOpenStack + 8) := (h.got.1 l hl).2.2.1
           have hb := stackBelow_toNat h.st.1
@@ -159,7 +160,7 @@ theorem sc_run (hp : Placed code k) (h : PreOk a s c m0)
       rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), h2160]
       omega
     · refine ⟨⟨_, .tail _ (.tail _ (.head _)), hq⟩, ?_⟩
-      rw [show tstateBytes = 760 from rfl, inRange_iff' (by unfold NativeRustcVm.NoWrap; omega)] at hq
+      rw [show tstateBytes = 688 from rfl, inRange_iff' (by unfold NativeRustcVm.NoWrap; omega)] at hq
       rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), h2160]
       omega
     · obtain ⟨hstack, hmiss⟩ := hctx.inRange_callee hat hle hq
@@ -182,7 +183,7 @@ theorem sc_run (hp : Placed code k) (h : PreOk a s c m0)
     (hsv.1 .rbp rfl).trans (hm1.regs .rbp _ hbp),
     (hsv.1 .r12 rfl).trans (hm1.regs .r12 _ h12),
     (hsv.1 .r13 rfl).trans (hm1.regs .r13 _ h13),
-    (hsv.1 .r14 rfl).trans (hm1.regs .r14 _ h14), hout⟩
+    (hsv.1 .r15 rfl).trans (hm1.regs .r15 _ h15), hout⟩
 
 end
 

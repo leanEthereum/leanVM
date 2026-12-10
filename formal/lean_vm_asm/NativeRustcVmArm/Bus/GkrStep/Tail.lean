@@ -63,8 +63,8 @@ theorem lsl_sub_le (x y : UInt64) (hx : x.toNat = 1 ∨ x.toNat = 2) (hy : y.toN
   rcases hx' with rfl | rfl <;> rcases hy' with rfl | rfl <;> decide
 
 /-- A bit length of at most `3`: below `3`. -/
-theorem bitLength_lt (n : Nat) (h : n ≤ 3) : LeanVM.Protocol.Verifier.bitLength n < 3 := by
-  unfold LeanVM.Protocol.Verifier.bitLength
+theorem bitLength_lt (n : Nat) (h : n ≤ 3) : LeanVM.bitLength n < 3 := by
+  unfold LeanVM.bitLength
   rcases (show n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 by omega) with rfl | rfl | rfl | rfl <;> decide
 
 /-- `x < 3` unsigned, of a word below `3`. -/
@@ -78,7 +78,7 @@ theorem ult3 (x : UInt64) (h : x.toNat < 3) :
   rcases this with rfl | rfl | rfl <;> rfl
 
 /-- **At `b23`** (`k + NativeRustcVmArm.Vm.GkrStep.b23Offset`): the coordinates `y` sampled into the frame at `1264`. -/
-structure AtEval [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtEval [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs h0 h1 h2 y : Array EW) (s' : TState) (m : MachineData) : Prop where
   fr : Fr m0 1392 gkrStepStack slots keep (outs m0) m
   regs : TRegs m0 xs.size m
@@ -96,7 +96,7 @@ structure AtEval [Labels] (a : DecArea) (s0 : TState) (g0 : GkrStateW) (m0 : Mac
   run : run0 s0 g0 m0 =
     some (⟨#[multilinearEval h0 y, multilinearEval h1 y, multilinearEval h2 y], y ++ xs⟩, s')
 
-variable [Host] {a : DecArea} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 /-- **The second grind and the coordinates** (`b19` to `b22`). -/
 theorem coords_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)

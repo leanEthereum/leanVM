@@ -11,12 +11,11 @@ public import NativeRustcVmX64.Code.Vm.Memcpy.Names
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model
-open NativeRustcVm.Transcript (DecArea)
 open NativeRustcVmX64.Vm.VerifyLayer
 
 public section
 
-variable [Host] {m0 : MachineData} {a : DecArea} {s s6 : TState} {c : KeccakClaimW}
+variable [Host] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
   {ch b : EW} {pt lp t : Array EW} {k : Nat}
 
 theorem tail (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
@@ -27,10 +26,10 @@ theorem tail (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hpt : pt.size ≤ 30) (hpsz : pt.size = c.point.size) (hlp : lp.size = 11)
     {d : MachineData} (hb : Body m0 (wFront m0) 24 d)
-    (h : WMem m0 a c ch b pt lp t s6 1600 d.dmem) (h15 : reg d .r15 = sA m0)
+    (h : WMem m0 a c ch b pt lp t s6 1600 d.dmem) (h8 : reg d .r8 = sA m0)
     (hrun : runL s c m0 = some (newClaim ch pt lp t b, s6)) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset)⟩ := by
-  refine transpose hp hpre hlt hpt hlp hb h h15 fun d1 hb1 h1 ↦ ?_
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩ := by
+  refine transpose hp hpre hlt hpt hlp hb h h8 fun d1 hb1 h1 ↦ ?_
   refine claim_value hp hpre hmul hpt hb1 h1 fun d2 hb2 h2 hv2 ↦ ?_
   refine claim_copy hp hpre hmemcpy hpt hb2 h2 hv2 fun d3 hb3 h3 hbx3 hv3 hmu3 ↦ ?_
   refine claim_extend hp hpre hext hpt hpsz hb3 h3 hbx3 hv3 hmu3 fun d4 hb4 h4 hal4 hc4 ↦ ?_

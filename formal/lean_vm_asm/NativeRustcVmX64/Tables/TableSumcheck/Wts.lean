@@ -23,7 +23,7 @@ open NativeRustcVmX64.Tables.TableTerms (at_pc addr_eq rin_sub)
 
 /-- **After `table_weights`**: the body, the claim (`c0` at `48`, `c1` in R14), the words saved
 at `56` to `88`, the reversed challenges at `112`, the weights at `592`, the registers. -/
-structure Wt [Labels] (a : DecArea) (s1 : TState) (heights : Array Nat) (bus : BusResultW)
+structure Wt [Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (bus : BusResultW)
     (m0 : MachineData) (xs : Array EW) (c : EW) (d : MachineData) : Prop where
   bd : Bd m0 736 N slots (outs m0) 40 d
   w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) c.c0
@@ -48,7 +48,7 @@ theorem off_fb (m0 : MachineData) {j : Nat} (hj : j ≤ 736) (o : Nat) :
     off (fb m0) (j + o) = off (stackBelow m0 (736 - j)) o := by
   rw [← off_off, off_frame_eq hj]
 
-variable [Labels] {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **Bytes of the frame kept by a call** at offset `o` changing a part of the frame and its
@@ -83,7 +83,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {a : DecArea} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} {xs : Array EW} {c : EW}
 
 /-- **The weights** (`b10`). -/

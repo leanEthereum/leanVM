@@ -13,9 +13,17 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 native=$(cd "$here/../.." && pwd)
 generated=$(mktemp -d)
 trap 'rm -rf "$generated"' EXIT
+aligns=vm-x86_64-empty-aligns.txt
+python3 -B "$here/empty-aligns.py" find "$native/rustc/vm/asm/vm-x86_64.s" >"$generated/$aligns"
+if [ "${1:-}" = --check ]; then
+  diff "$here/$aligns" "$generated/$aligns"
+else
+  cp "$generated/$aligns" "$here/$aligns"
+fi
+
+python3 -I "$native/../lake-build.py" --jobs 4 "$native" RustcIngest.Arm RustcIngest.X64 RustcIngest.Generate
 (
   cd "$native"
-  lake build -q RustcIngest.Arm RustcIngest.X64 RustcIngest.Generate
   lake env lean --run cli/GenerateRustcWrappersArm.lean "$generated"
   lake env lean --run cli/GenerateRustcWrappersX64.lean "$generated"
 )

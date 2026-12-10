@@ -61,6 +61,15 @@ macro "vtac0" : tactic => `(tactic|
     NativeRustcVmX64.Field.Lin.mul_apply, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
     and_true]) <;> and_intros <;> (try rfl))
 
+/-- `vtac0` with each value goal closed by unfolding `V` and reading its list, not by `rfl`: the
+kernel would compare two templates' `V`s argument by argument, unfolding the products. -/
+macro "vtacV" : tactic => `(tactic|
+  (simp only [List.cons_append, List.nil_append, List.forall_mem_cons, Sym.eval,
+    NativeRustcVmX64.Field.Lin.xor_apply, NativeRustcVmX64.Field.Lin.add_apply,
+    NativeRustcVmX64.Field.Lin.mul_apply, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
+    and_true]) <;> and_intros <;> (dsimp only [envA, Env.ofMachine, v1, v2, v3, vA]) <;>
+    (try simp only [V, List.getD_cons_succ, List.getD_cons_zero]))
+
 public section
 
 variable {s : WhirStateW} {m0 : MachineData}

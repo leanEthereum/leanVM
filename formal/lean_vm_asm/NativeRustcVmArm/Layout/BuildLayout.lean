@@ -21,6 +21,7 @@ placed anywhere in the program, meets `BuildLayoutPre`/`BuildLayoutPost` given t
 
 namespace NativeRustcVmArm.Layout.BuildLayout
 
+open LeanVM (bitLength log2Ceil)
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BuildLayout
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt addr_add_add addr_add_zero toNat_add_ofNat)
@@ -55,16 +56,16 @@ abbrev Pow2 (n : Nat) : Prop := 0 < n ∧ n &&& (n - 1) = 0
 
 theorem busBits_eq : busBits = 4 := rfl
 
-theorem model_some {bc : Array UInt64} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc.size)
+theorem model_some {bc : Nat} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc)
     (hp2 : Pow2 m0.regs.X0.toNat) (hc : Chk m0) :
     buildLayout bc m0.regs.X1.toNat (rowsOf m0) =
-      some (layoutF bc m0.regs.X1.toNat (bitLength m0.regs.X0.toNat - 5) (rowsOf m0)) := by
+      some (layoutF m0.regs.X1.toNat (bitLength m0.regs.X0.toNat - 5) (rowsOf m0)) := by
   obtain ⟨c1, c2, c3, c4, c5⟩ := hc
   rw [buildLayout_eq, ite_true_of ⟨by rw [← hsz]; exact hp2, by rw [busBits_eq, ← hsz]; omega, c2, c3,
     (rows_all m0).mpr c4, by rw [busBits_eq, ← hsz]; omega, rowsOf_size m0⟩, ← hsz, busBits_eq,
     show bitLength m0.regs.X0.toNat - 1 - 4 = bitLength m0.regs.X0.toNat - 5 by omega]
 
-theorem model_none {bc : Array UInt64} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc.size)
+theorem model_none {bc : Nat} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc)
     (hc : ¬(Pow2 m0.regs.X0.toNat ∧ Chk m0)) :
     buildLayout bc m0.regs.X1.toNat (rowsOf m0) = none := by
   rw [buildLayout_eq, ite_false_of]
@@ -79,8 +80,8 @@ theorem ws_conv {d : Mem 64} {a : BitVec 64} {x19 x20 x24 x25 x26 x27 x28 : UInt
     (e24 : x24.toNat = rows.getD 4 0) (e25 : x25.toNat = rows.getD 3 0)
     (e26 : x26.toNat = rows.getD 2 0) (e27 : x27.toNat = rows.getD 1 0)
     (e28 : x28.toNat = rows.getD 0 0)
-    (h : Ws d a [(56, hw x24), (104, x24), (48, hw x25), (96, x25), (40, hw x26), (88, x26),
-      (32, hw x27), (80, x27), (24, hw x28), (72, x28), (0, x19), (8, x20)]) :
+    (h : Ws d a [(64, hw x24), (112, x24), (56, hw x25), (104, x25), (48, hw x26), (96, x26),
+      (40, hw x27), (88, x27), (32, hw x28), (80, x28), (0, x19), (8, x20)]) :
     Ws d a (wsL lm lb rows) := by
   have q4 : hw x24 = hgt rows 4 := by simp only [hw, hgt, e24]
   have q3 : hw x25 = hgt rows 3 := by simp only [hw, hgt, e25]
@@ -101,19 +102,19 @@ theorem buildLayout_spec (hp : Placed code k)
     (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hck : Spec (Labels.label NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
     (hpl : Spec (Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
-    {bc : Array UInt64} :
+    {bc : Nat} :
     Spec (Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hS := hF.stack
   have hsz := hF.size
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1360) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1392) (by decide) (by decide)
   rw [show Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BuildLayout.entryOffset) NativeRustcVmArm.Vm.BuildLayout.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk] at hpc0
   sym_simp at hpc0
   obtain ⟨f0, t0⟩ := Arrays.pc_cond hpc0
-  have c0 := pow2_test ((Arrays.frameEnv m0 m0 1360).regs .X0)
+  have c0 := pow2_test ((Arrays.frameEnv m0 m0 1392).regs .X0)
   by_cases hpow : Pow2 m0.regs.X0.toNat
   swap
   · -- not a power of two: `b19` returns `0`

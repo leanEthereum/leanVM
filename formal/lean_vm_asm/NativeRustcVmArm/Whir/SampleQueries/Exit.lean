@@ -18,7 +18,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 public section
 
 section
-variable [Labels] {a : DecArea} {s0 : TState} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- The frame's environment. -/
 abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 112, 112)]
@@ -59,10 +59,10 @@ theorem changes_of {st : MachineData} (hf : SFr m0 st) : ChangesIn m0 st sampleQ
 end
 
 section
-variable [Host] {a : DecArea} {s0 : TState} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k : Nat}
 
 /-- `sample_queries`'s postcondition, reached. -/
-abbrev Goal (a : DecArea) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ SampleQueriesPost a s0 m0 st.data
 
 /-- **The epilogue** (`b18`, `.LSampleQueries_14`): with `1` in X0, the positions and the

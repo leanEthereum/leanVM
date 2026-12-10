@@ -72,7 +72,7 @@ theorem ewW_wrote [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Na
   · exact wroteW hm (by omega) h1 e1
 
 section
-variable [Labels] {a : DecArea} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- The forms' region of table `i` in a block's environment: the alias of R13. -/
@@ -140,7 +140,7 @@ theorem ld_wt (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineDat
 
 end
 
-variable [Host] {k : Nat} {a : DecArea} {s : TState} {heights : Array Nat}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- **A form block** (`b6`, `b7`, `b8`): from the body, the forms' region in its environment,

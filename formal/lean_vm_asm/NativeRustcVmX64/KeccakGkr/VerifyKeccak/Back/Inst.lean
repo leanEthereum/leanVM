@@ -11,12 +11,12 @@ The two source slices partition `inst` at its fourth coordinate, including the s
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.KeccakGkr.SeqZ NativeVm.Model
-open NativeRustcVm.Transcript (DecArea)
+open NativeRustcVm (Region)
 open NativeRustcVm.KeccakGkr (off)
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : DecArea} {inst : Array EW}
+variable [Labels] {m0 : MachineData} {a : Region} {inst : Array EW}
 
 theorem Chg.instAt (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
     {O : List (Nat × Nat × Nat)} (h : Chg m0 d d' L O) (hL : okL L = true)
@@ -27,20 +27,21 @@ theorem Chg.instAt (c : Ctx a inst m0) {d d' : DataMem} {L : List (Nat × Nat)}
   intro q hq
   apply ChgR.ro c hL hO c.iS _ hq
   intro i h1 h4
-  rcases (by omega : i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4) with rfl | rfl | rfl | rfl
+  rcases (by omega : i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5) with rfl | rfl | rfl | rfl | rfl
   · exact c.ti
   · exact c.si
   · exact c.ci
   · exact c.oi
+  · exact c.xi
 
 theorem instAt_bound (c : Ctx a inst m0) {wr : Nat → Bool} {T : SState}
     {vals : Nat → BitVec 64} {d : MachineData}
-    (h : BndZ m0 3344 3368 verifyKeccakStack (rsOf m0) wr T vals d)
+    (h : BndZ m0 3376 3408 verifyKeccakStack (rsOf m0) wr T vals d)
     (hi : NativeRustcVm.EWsAt m0.dmem (reg m0 .rdx) inst.toList) :
     NativeRustcVm.EWsAt d.dmem (reg m0 .rdx) inst.toList := by
   apply NativeRustcVm.Tables.EWsAt.of_same (n := 16 * inst.size) hi _ (by simp)
   exact same_ro c h.same c.iW c.iS (fun _ ↦ c.ti.symm) (fun _ ↦ c.si.symm)
-    (fun _ ↦ c.ci.symm) (fun _ ↦ c.oi.symm)
+    (fun _ ↦ c.ci.symm) (fun _ ↦ c.oi.symm) (fun _ ↦ c.xi.symm)
 
 theorem min4_value (hsize : inst.size = (reg m0 .rcx).toNat) :
     min4S.eval (Env.ofMachine m0 []) = BitVec.ofNat 64 (min inst.size 4) := by
@@ -83,16 +84,16 @@ theorem high_value (hsize : inst.size = (reg m0 .rcx).toNat) :
   by_cases h : inst.size < 4 <;> simp [h, off]
 
 theorem inst_slice_footprint (c : Ctx a inst m0) {wr : Nat → Bool} {mc : MachineData}
-    (ca : CallAt m0 wr 48 mc) {j n : Nat} (hjn : j + n ≤ inst.size)
+    (ca : CallAt m0 wr 64 mc) {j n : Nat} (hjn : j + n ≤ inst.size)
     (hj : (reg m0 .rdx).toNat + 16 * j < 2 ^ 64) :
     Readable mc (off (reg m0 .rdx) (16 * j)) (16 * n) ∧
-      Apart (off (fb m0) 408) 584 (off (reg m0 .rdx) (16 * j)) (16 * n) ∧
+      Apart (off (fb m0) 440) 584 (off (reg m0 .rdx) (16 * j)) (16 * n) ∧
       OffStack mc (off (reg m0 .rdx) (16 * j)) (16 * n) bufEWExtendStack := by
   have hbase := c.iW
   have hsep := c.iS
   have hK := c.K
   have hsp := c.sp
-  have hfb := off_fb c (o := 408) (by decide)
+  have hfb := off_fb c (o := 440) (by decide)
   have hsb := ca.sb c (N := bufEWExtendStack) (by rw [vk_eq]; decide)
   have he : (off (reg m0 .rdx) (16 * j)).toNat = (reg m0 .rdx).toNat + 16 * j :=
     toNat_add_ofNat _ _ hj
@@ -115,10 +116,10 @@ theorem inst_slice_footprint (c : Ctx a inst m0) {wr : Nat → Bool} {mc : Machi
     omega
 
 theorem low_empty_footprint (c : Ctx a inst m0) {wr : Nat → Bool} {mc : MachineData}
-    (ca : CallAt m0 wr 48 mc) {p : BitVec 64} (hp : p.toNat ≤ 8) :
-    Readable mc p 0 ∧ Apart (off (fb m0) 408) 584 p 0 ∧
+    (ca : CallAt m0 wr 64 mc) {p : BitVec 64} (hp : p.toNat ≤ 8) :
+    Readable mc p 0 ∧ Apart (off (fb m0) 440) 584 p 0 ∧
       OffStack mc p 0 bufEWExtendStack := by
-  have hfb := off_fb c (o := 408) (by decide)
+  have hfb := off_fb c (o := 440) (by decide)
   have hsb := ca.sb c (N := bufEWExtendStack) (by rw [vk_eq]; decide)
   have hsp := c.sp
   rw [vk_eq] at hsp
@@ -130,7 +131,7 @@ theorem low_empty_footprint (c : Ctx a inst m0) {wr : Nat → Bool} {mc : Machin
   · rw [hfb]
     omega
   · rw [hsb]
-    change p.toNat + 0 ≤ (rspOf m0).toNat - 3344 + 48 - 8
+    change p.toNat + 0 ≤ (rspOf m0).toNat - 3376 + 64 - 8
     omega
 
 theorem high_ews {d : DataMem} (hsize : inst.size = (reg m0 .rcx).toNat)
@@ -144,9 +145,9 @@ theorem high_ews {d : DataMem} (hsize : inst.size = (reg m0 .rcx).toNat)
   · exact hi.drop 4
 
 theorem high_footprint (c : Ctx a inst m0) {wr : Nat → Bool} {mc : MachineData}
-    (ca : CallAt m0 wr 48 mc) (hsize : inst.size = (reg m0 .rcx).toNat) :
+    (ca : CallAt m0 wr 64 mc) (hsize : inst.size = (reg m0 .rcx).toNat) :
     Readable mc (rHighS.eval (Env.ofMachine m0 [])) (16 * (inst.size - 4)) ∧
-      Apart (off (fb m0) 408) 584 (rHighS.eval (Env.ofMachine m0 []))
+      Apart (off (fb m0) 440) 584 (rHighS.eval (Env.ofMachine m0 []))
         (16 * (inst.size - 4)) ∧
       OffStack mc (rHighS.eval (Env.ofMachine m0 [])) (16 * (inst.size - 4))
         bufEWExtendStack := by
