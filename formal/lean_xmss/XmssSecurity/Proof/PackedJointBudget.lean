@@ -2,6 +2,7 @@ module
 
 public import XmssSecurity.Proof.PackedProbeMean
 import all XmssSecurity.Proof.PackedProbeMean
+import XmssSecurity.Proof.PackedVerifierCost
 import all XmssSecurity.Proof.PackedQueryPrice
 import all XmssSecurity.Proof.PackedTranscriptRisk
 import all XmssSecurity.Proof.PackedAllocation
@@ -23,7 +24,7 @@ open scoped ENNReal BigOperators
 set_option backward.isDefEq.respectTransparency false
 
 def jointCalls : TranscriptCalls.Domain → Nat
-  | .inl (.inr _) => 2
+  | .inl (.inr x) => LeanXmss.Verification.packedQueryWeight x
   | _ => 0
 
 private theorem probe_map {α β : Type} (u : Position → Digest) (x : OracleComp DisclosureSpec α)
@@ -72,10 +73,10 @@ private theorem joint_spent {α : Type} (p : PublicParameter) (u : Position → 
           simpa only [chainFee,dec,Option.isSome_none,Bool.false_eq_true,ite_false] using
             backingHash_zero (LeanXmss.Verification.oracleHashWithHash y)
       let price := rawPrice p ctx.root honest (entries st) y
-      let left := n-2
+      let left := n - LeanXmss.Verification.packedQueryWeight y
       have cap : price + chainFee p y + left ≤ n := by
-        have all := raw_hidden_le p ctx.root honest (entries st) y
-        change 2 ≤ n at room
+        have all := raw_hidden_le_weight p ctx.root honest (entries st) y
+        change LeanXmss.Verification.packedQueryWeight y ≤ n at room
         dsimp [price,left]; omega
       have budgets (v : HashOutput) := ih v left (tail v) st
       let next := fun v d ↦ remaining p u ends high ctx (k v) st d

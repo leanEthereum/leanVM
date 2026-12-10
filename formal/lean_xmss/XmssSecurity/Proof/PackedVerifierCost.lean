@@ -2,6 +2,7 @@ module
 
 public import XmssSecurity.Proof.DisclosureGame
 import all XmssSecurity.Proof.DisclosureGame
+import Common.XmssCost
 import Common.SequenceFin
 
 /-!
@@ -77,60 +78,97 @@ private theorem tweak_cost (p : PublicParameter) (d : HashDomain) (payload : Has
   | leaf k => exact (free (by decide : (1 : BitVec 8) ≠ 0)).le
   | node n j => exact (free (by decide : (2 : BitVec 8) ≠ 0)).le
 
-private theorem chain_cost (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
-    (start n : Nat) (v : Digest) :
-    QueryCostAtMost (spec := HashSpec) (chainWalkWithHash p k i start n v) (chainFee p) n := by
-  induction n with
-  | zero => trivial
-  | succ n ih =>
-    unfold chainWalkWithHash at ih ⊢
-    rw [walkChain]
-    apply ih.bind
-    intro _
-    split
-    · exact tweak_cost p (.chain k i _) _
-    · trivial
+attribute [local irreducible] chainWalkWithHash treeFoldWithHash otsLeafWithHash leafHashWithHash
 
-attribute [local irreducible] chainWalkWithHash leafHashWithHash
-
-private theorem ots_cost (p root : PublicParameter) (k : LeafIndex) (m : Message) (r : Randomizer)
-    (vs : ChainIndex → Digest) :
-    QueryCostAtMost (spec := HashSpec) (otsLeafWithHash p root k m r vs) (chainFee p) 69 := by
-  unfold otsLeafWithHash
-  apply (message_cost p root k m r).bind (b := 69)
-  intro d
-  cases hd : Codeword.decode d with
-  | none => trivial
-  | some w =>
-    apply QueryCostAtMost.bind (a := 69) (b := 0)
-    · rw [← verificationChainSteps d w hd]
-      exact sequenceCost _ _ _ fun i => chain_cost p k i (w i).val (3-(w i).val) (vs i)
-    · intro ends
-      unfold leafHashWithHash
-      exact (tweak_cost p (.leaf k) _).bind (b := 0) fun _ => isWeightBound_pure _ _ 0
-
-private theorem path_cost (p : PublicParameter) (k : LeafIndex) (path : Fin logLifetime → Digest)
-    (h : Nat) (leaf : Digest) :
-    QueryCostAtMost (spec := HashSpec) (treeFoldWithHash p k path h leaf) (chainFee p) 0 := by
-  induction h with
-  | zero => trivial
-  | succ h ih =>
-    unfold treeFoldWithHash at ih ⊢
-    rw [foldPath]
-    exact ih.bind (b := 0) fun _ => tweak_cost p (.node _ _) _
-
-attribute [local irreducible] treeFoldWithHash otsLeafWithHash
-
-/-- Every verifier path issues at most 69 physical chain probes. Both rejecting
-and accepting paths are included. -/
-theorem verify_chain_cost (pk : PublicKeyFields) (m : Message) (s : SignatureFields) :
-    QueryCostAtMost (spec := HashSpec) (verifyWithHash pk m s) (chainFee pk.parameter) 69 := by
+/-- Verification weights one message, 69 chain steps, one leaf and 32 internal nodes. -/
+private theorem verify_by_role (pk : PublicKeyFields) (m : Message) (sig : SignatureFields)
+    (weight : HashInput → Nat) (msg chain leaf node : Nat)
+    (hm : QueryCostAtMost (messageDigestWithHash (m := OracleComp HashSpec) pk.parameter pk.root
+      sig.leafIndex m sig.randomizer) weight msg)
+    (hc : ∀ i s (v : Digest), QueryCostAtMost (spec := HashSpec)
+      (tweakableHashWithHash pk.parameter (.chain sig.leafIndex i s) (littleEndianBytes 18 v)) weight chain)
+    (hl : ∀ ends, QueryCostAtMost (spec := HashSpec)
+      (leafHashWithHash pk.parameter sig.leafIndex ends) weight leaf)
+    (hn : ∀ l j left right, QueryCostAtMost (spec := HashSpec)
+      (tweakableHashWithHash pk.parameter (.node l j) (nodePayload left right)) weight node) :
+    QueryCostAtMost (spec := HashSpec) (verifyWithHash pk m sig) weight
+      ((msg + (69 * chain + leaf)) + 32 * node) := by
+  have walk i start n v : QueryCostAtMost (spec := HashSpec)
+      (chainWalkWithHash pk.parameter sig.leafIndex i start n v) weight (n * chain) := by
+    induction n with
+    | zero => unfold chainWalkWithHash; trivial
+    | succ n ih =>
+      unfold chainWalkWithHash at ih ⊢
+      rw [walkChain, Nat.succ_mul]
+      apply ih.bind
+      intro _
+      split
+      · exact hc ..
+      · trivial
+  have ots : QueryCostAtMost (spec := HashSpec)
+      (otsLeafWithHash pk.parameter pk.root sig.leafIndex m sig.randomizer sig.chainValues)
+      weight (msg + (69 * chain + leaf)) := by
+    unfold otsLeafWithHash
+    apply hm.bind
+    intro d
+    cases hd : Codeword.decode d with
+    | none => trivial
+    | some w =>
+      apply QueryCostAtMost.bind (a := 69 * chain) (b := leaf)
+      · rw [← verificationChainSteps d w hd, Finset.sum_mul]
+        exact sequenceCost _ _ _ fun i => walk i (w i).val (3 - (w i).val) _
+      · intro ends
+        exact (hl ends).bind (b := 0) fun _ => isWeightBound_pure _ _ 0
+  have path h v : QueryCostAtMost (spec := HashSpec)
+      (treeFoldWithHash pk.parameter sig.leafIndex sig.authenticationPath h v) weight (h * node) := by
+    induction h with
+    | zero => unfold treeFoldWithHash; trivial
+    | succ h ih =>
+      unfold treeFoldWithHash at ih ⊢
+      rw [foldPath, Nat.succ_mul]
+      apply ih.bind
+      intro _
+      split <;> exact hn ..
   unfold verifyWithHash
-  apply (ots_cost pk.parameter pk.root s.leafIndex m s.randomizer s.chainValues).bind (b := 0)
+  apply ots.bind
   rintro (_ | v)
   · trivial
-  · exact (path_cost pk.parameter s.leafIndex s.authenticationPath logLifetime v).bind (b := 0)
-      fun _ => isWeightBound_pure _ _ 0
+  · exact (path logLifetime v).bind (b := 0) fun _ => isWeightBound_pure _ _ 0
+
+/-- Every verifier path issues at most 69 physical chain probes. -/
+theorem verify_chain_cost (pk : PublicKeyFields) (m : Message) (s : SignatureFields) :
+    QueryCostAtMost (spec := HashSpec) (verifyWithHash pk m s) (chainFee pk.parameter) 69 :=
+  verify_by_role pk m s _ 0 1 0 0 (message_cost ..) (fun _ _ _ => tweak_cost ..)
+    (fun _ => by unfold leafHashWithHash; exact tweak_cost ..) (fun _ _ _ _ => tweak_cost ..)
+
+/-- The packed chain and message formats can cost two risk units. All other widths cost one. -/
+def packedQueryWeight (x : HashInput) : Nat :=
+  if x.length = 58 ∨ x.length = 122 then 2 else 1
+
+theorem packedQueryWeight_le (x : HashInput) : packedQueryWeight x ≤ 2 := by
+  unfold packedQueryWeight
+  split <;> decide
+
+/-- A verification spends at most 173 risk units, including the message digest on a rejection. -/
+theorem verify_packed_weight (pk : PublicKeyFields) (m : Message) (s : SignatureFields) :
+    QueryCostAtMost (spec := HashSpec) (verifyWithHash pk m s) packedQueryWeight 173 := by
+  have tweak d payload (n : Nat) (h : packedQueryWeight (thInput pk.parameter (hashDomainFields d) payload) ≤ n) :
+      QueryCostAtMost (spec := HashSpec) (tweakableHashWithHash pk.parameter d payload) packedQueryWeight n :=
+    ((isWeightBound_query (spec := HashSpec) packedQueryWeight _).bind (b := 0)
+        fun _ => isWeightBound_pure _ _ 0).mono h
+  apply verify_by_role pk m s _ 2 2 1 1
+  · exact ((isWeightBound_query (spec := HashSpec) packedQueryWeight _).bind (b := 0)
+      fun _ => isWeightBound_pure _ _ 0).mono (packedQueryWeight_le _)
+  · exact fun _ _ _ => tweak _ _ 2 (packedQueryWeight_le _)
+  · intro ends
+    unfold leafHashWithHash
+    apply tweak
+    unfold packedQueryWeight
+    rw [Common.XmssCost.thInput_length, digestsPayload_length]
+    decide
+  · intro l j left right
+    apply tweak
+    simp [packedQueryWeight, Common.XmssCost.thInput_length, nodePayload, littleEndianBytes]
 
 end LeanXmss.Verification
 end

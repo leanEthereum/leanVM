@@ -9,6 +9,7 @@ import all XmssSecurity.Proof.PackedTranscriptRisk
 import all XmssSecurity.Proof.PackedAllocation
 import all XmssSecurity.Proof.PackedFirstMatch
 import all XmssSecurity.Proof.PackedContactBound
+import XmssSecurity.Proof.PackedVerifierCost
 import all XmssSecurity.Proof.PackedClient
 import all XmssSecurity.Proof.PackedReplay
 import all XmssSecurity.Proof.ForgeryCases
@@ -33,13 +34,24 @@ private theorem client_calls (a : Adversary1) (pk : PublicKey) (q : Nat) (bound 
     exact total_verify ..
   · exact fun _ => isWeightBound_pure _ _ 0
 
-private theorem twice {α : Type} (x : OracleComp TranscriptCalls α) (m : Nat)
-    (h : QueryCostAtMost x fee m) : QueryCostAtMost x jointCalls (2*m) := by
-  apply (h.mul_weight 2).mono_weight
-  rintro ((coin | input) | request) <;> exact le_rfl
+private theorem client_weighted_cost (a : Adversary1) (pk : PublicKey) (q : Nat) (bound : OwnBound1 a q) :
+    QueryCostAtMost (checkedClient (toModelAdversary a) pk) jointCalls (2*q+173) := by
+  unfold checkedClient
+  have direct := ((direct_cost a pk q bound).mul_weight 2).mono_weight (w := jointCalls) (by
+    rintro ((coin | input) | request)
+    · exact le_rfl
+    · exact LeanXmss.Verification.packedQueryWeight_le input
+    · exact le_rfl)
+  apply direct.bind
+  intro f
+  apply QueryCostAtMost.bind (a := 173) (b := 0)
+  · apply world_cost
+    rw [← verify_eq]
+    exact LeanXmss.Verification.verify_packed_weight (toRealPk pk) f.message (toRealSig f.leafIndex f.signature)
+  · exact fun _ => isWeightBound_pure _ _ 0
 
 /-- At fixed hidden chain values and supported setup, averaging the stopped forgery
-and the blind-probe charge over the randomizer table spends two units per call.
+and the blind-probe charge over the randomizer table spends at most two units per direct call and 173 in verification.
 Both charges refer to the same adaptive client and verifier. -/
 theorem sum_masked_probe_le (a : Adversary1) (pk : PublicKey) (q : Nat) (bound : OwnBound1 a q)
     (small : q+103 ≤ 2^143) (u : Position → Digest) (ends : Ends) (high : Position → BitVec 112)
@@ -49,7 +61,7 @@ theorem sum_masked_probe_le (a : Adversary1) (pk : PublicKey) (q : Nat) (bound :
     let ctx := fun t => signingContext pk.parameter pk.root ends t c
     (∑ t : RandomizerOutputs, (Pr{let w ← maskedRunAt a pk ends high t c u}[w = true] +
       remaining pk.parameter u ends high (ctx t) x ⟨initialDepths,[]⟩ c)) ≤
-      ∑ _ : RandomizerOutputs, ((2*(q+103) : Nat) : ℝ≥0∞)/2^144 := by
+      ∑ _ : RandomizerOutputs, ((2*q+173 : Nat) : ℝ≥0∞)/2^144 := by
   intro x ctx
   classical
   let p := pk.parameter
@@ -83,7 +95,7 @@ theorem sum_masked_probe_le (a : Adversary1) (pk : PublicKey) (q : Nat) (bound :
       rw [← Finset.mul_sum]
       change (spent t (recordedPrice p pk.root honest) + w * ∑ k, spent t (beforePrice p pk.root k)) + _ ≤ _
       rw [← direct_combine p pk.root u ends high (ctx t) honest x st c]
-      exact joint_spent p u ends high (ctx t) honest x _ (twice x _ cost) st c
+      exact joint_spent p u ends high (ctx t) honest x _ (client_weighted_cost a pk q bound) st c
 
 end XmssSecurity.Bridge.PackedAccounting
 end

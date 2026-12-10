@@ -11,8 +11,8 @@ public import LeanXmss.Vcv
 
 /-! # Packed leanXMSS unforgeability in the random-permutation game
 
-The independent-table hash game charges two digest units per direct or verifier
-hash call. The separate seed and signing-key hybrids use their own query budgets.
+The independent-table hash game charges at most two digest units per direct call.
+Verification costs at most 173 units on the range needed for the sharp bound. The separate seed and signing-key hybrids use their own query budgets.
 -/
 
 @[expose] public section
@@ -88,13 +88,15 @@ theorem final_arithmetic (q Q : Nat) (hq : q < 2 ^ 143) (hQ : Q ≤ 2 ^ 143 + 2 
 abbrev Adversary2 := LeanXmss.PublicKeyFields → OracleComp (Common.TwoHash.World HashSig.HashOutput
   LeanXmss.ShakeOutput + LeanXmss.SigningOracleSpecFields) LeanXmss.ForgeryFields
 
-/-- The two seed-guess losses at the caller's actual budget, before rounding. -/
-theorem leanXmss_security_terms (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
+/-- Transfer a digest-unit budget through both seed hybrids. -/
+theorem leanXmss_security_of_clean (q units : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
     (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
-    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime)
+    (clean : OwnBound1 (ShakeBridge.adv1 main) q → Pr{let w ← cleanGame (ShakeBridge.adv1 main)}[w = true] ≤
+      (units : ℝ≥0∞) / 2 ^ 144) :
     Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
         LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
-      ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
+      (units : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
         ((realGameCalls q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
         (q : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   have hQ := realGameCalls_le q hq
@@ -106,7 +108,6 @@ theorem leanXmss_security_terms (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
   have hshake : ∀ pk, IsQueryBoundP (main pk) (ShakeBridge.OnW ShakeBridge.AdvShake) q :=
     fun pk => (hadv pk).of_imp fun t ht => by
       rcases t with (_ | _ | _) | _ <;> simp_all [ShakeBridge.OnW, ShakeBridge.AdvShake]
-  have clean := PackedAccounting.cleanGame_short_bound (ShakeBridge.adv1 main) q hown
   have hguess : (q : ℝ≥0∞) * ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹ =
       ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := (div_eq_mul_inv _ _).symm
   calc _ ≤ _ := ShakeBridge.real_le_game1 main q hshake
@@ -118,9 +119,21 @@ theorem leanXmss_security_terms (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
     _ ≤ _ := by
       apply add_le_add _ le_rfl
       apply add_le_add _ le_rfl
-      rw [ownModelSlack_eq]
-      simpa only [Nat.mul_add, Nat.reduceMul, Nat.cast_pow, Nat.cast_ofNat] using clean
+      simpa only [Nat.cast_pow, Nat.cast_ofNat] using clean hown
 
+/-- The two seed-guess losses at the caller's actual budget, before rounding. -/
+theorem leanXmss_security_terms (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
+    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
+    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
+        LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
+      ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
+        ((realGameCalls q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
+        (q : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
+  apply leanXmss_security_of_clean q _ hq main hadv hsign
+  intro budget
+  simpa only [ownModelSlack_eq, Nat.mul_add, Nat.reduceMul] using
+    PackedAccounting.cleanGame_short_bound _ q budget
 
 theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
     (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)

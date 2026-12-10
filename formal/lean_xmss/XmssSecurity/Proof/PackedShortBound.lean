@@ -73,7 +73,7 @@ private theorem after_setup (a : Adversary1) (pk : PublicKey) (q : Nat) (bound :
     (small : q+103 ≤ 2^143) (ends : Ends) (high : Position → BitVec 112)
     (c : QueryCache HashSpec) (setup : (pk.root,c) ∈ support
       ((simulateQ randomOracle (endpointNode pk.parameter ends treeHeight Concrete.rootNode)).run ∅)) :
-    Pr{let w ← sampleRandomizerOutputs >>= fun t => ($ᵗ (Position → Digest)) >>= winAt a pk ends high t c}[w = true] ≤ ((2*(q+103) : Nat) : ℝ≥0∞)/2^144 := by
+    Pr{let w ← sampleRandomizerOutputs >>= fun t => ($ᵗ (Position → Digest)) >>= winAt a pk ends high t c}[w = true] ≤ ((2*q+173 : Nat) : ℝ≥0∞)/2^144 := by
   let x := checkedClient (toModelAdversary a) pk
   let ctx t := signingContext pk.parameter pk.root ends t c
   let cost t u := Pr{let w ← maskedRunAt a pk ends high t c u}[w = true] +
@@ -91,36 +91,42 @@ private theorem bind_cap {A : Type} (draw : ProbComp A) (run : A → ProbComp Bo
   rw [OracleComp.prEvent_bind_eq_tsum]
   exact (mean_mono_support draw (g := fun _ => limit) h).trans (mean_le_const _ _ _ (fun _ => le_rfl))
 
-/-- Direct hash queries and verification in the packed independent-table game.
-Each of the verifier's at most 103 calls shares the same two-unit budget as a
-direct hash query. Key generation and signing use the concrete packed scheme. -/
+/-- The packed verifier contributes 173 digest units on the range where cached
+randomizer selection is charged at two units per direct hash call. -/
+theorem cleanGame_weighted_bound (a : Adversary1) (q : Nat) (bound : OwnBound1 a q)
+    (small : q+103 ≤ 2^143) :
+    Pr{let w ← cleanGame a}[w = true] ≤ ((2*q+173 : Nat) : ℝ≥0∞)/2^144 := by
+  let after p (r : Chain → ChainRest) := do
+    let (root,c) ← (simulateQ randomOracle (endpointNode p (chainEndpoints r) treeHeight Concrete.rootNode)).run ∅
+    let t ← sampleRandomizerOutputs
+    let u ← $ᵗ (Position → Digest)
+    winAt a ⟨root,p⟩ (chainEndpoints r) (chainHigh r) t c u
+  have eq : cleanGame a =ᵈ (Concrete.samplePublicParameter >>= fun p => ($ᵗ (Chain → ChainRest)) >>= after p) := by
+    apply (setup_first a).trans
+    unfold setup
+    simp only [bind_assoc,pure_bind]
+    apply EvalDistEq.bind_right
+    intro p
+    refine (EvalDistEq.bind_bind_swap _ _ _).trans ?_
+    apply EvalDistEq.bind_right
+    intro r
+    exact EvalDistEq.bind_bind_swap _ _ _
+  rw [eq.prEvent_eq]
+  apply bind_cap
+  intro p _
+  apply bind_cap
+  intro r _
+  unfold after
+  apply bind_cap
+  rintro ⟨root,c⟩ setup
+  exact after_setup a ⟨root,p⟩ q bound small (chainEndpoints r) (chainHigh r) c setup
+
+/-- A uniform two-unit allowance for all direct and verifier hash calls. -/
 theorem cleanGame_short_bound (a : Adversary1) (q : Nat) (bound : OwnBound1 a q) :
     Pr{let w ← cleanGame a}[w = true] ≤ ((2*(q+103) : Nat) : ℝ≥0∞)/2^144 := by
   by_cases small : q+103 ≤ 2^143
-  · let after p (r : Chain → ChainRest) := do
-      let (root,c) ← (simulateQ randomOracle (endpointNode p (chainEndpoints r) treeHeight Concrete.rootNode)).run ∅
-      let t ← sampleRandomizerOutputs
-      let u ← $ᵗ (Position → Digest)
-      winAt a ⟨root,p⟩ (chainEndpoints r) (chainHigh r) t c u
-    have eq : cleanGame a =ᵈ (Concrete.samplePublicParameter >>= fun p => ($ᵗ (Chain → ChainRest)) >>= after p) := by
-      apply (setup_first a).trans
-      unfold setup
-      simp only [bind_assoc,pure_bind]
-      apply EvalDistEq.bind_right
-      intro p
-      refine (EvalDistEq.bind_bind_swap _ _ _).trans ?_
-      apply EvalDistEq.bind_right
-      intro r
-      exact EvalDistEq.bind_bind_swap _ _ _
-    rw [eq.prEvent_eq]
-    apply bind_cap
-    intro p _
-    apply bind_cap
-    intro r _
-    unfold after
-    apply bind_cap
-    rintro ⟨root,c⟩ setup
-    exact after_setup a ⟨root,p⟩ q bound small (chainEndpoints r) (chainHigh r) c setup
+  · exact (cleanGame_weighted_bound a q bound small).trans
+      (ENNReal.div_le_div (Nat.cast_le.mpr (by omega)) le_rfl)
   · apply (prEvent_le_one _).trans
     apply (ENNReal.le_div_iff_mul_le (by norm_num) (by norm_num)).mpr
     rw [one_mul]

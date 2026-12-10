@@ -25,9 +25,9 @@ private abbrev Adv := Rpm.SufCma.Adversary LeanXmss.PublicKey SigningRequest
 private def totalCalls (q : Nat) := Common.XmssCost.KeyGenerationAndSigning.keygenCost + (q + Common.XmssCost.KeyGenerationAndSigning.signCost * LeanXmss.lifetime) + Common.XmssCost.Verification.verifyCost
 
 private noncomputable def boundTerms (q : Nat) : ℝ≥0∞ :=
-  ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / 2 ^ 144 + ((Bridge.realGameCalls q - Bridge.keygenQueries : Nat) : ℝ≥0∞) / 2 ^ 256 + (q : ℝ≥0∞) / 2 ^ 256 + (totalCalls q : ℝ≥0∞) ^ 2 / 2 ^ 509
+  ((2 * q + 173 : Nat) : ℝ≥0∞) / 2 ^ 144 + ((Bridge.realGameCalls q - Bridge.keygenQueries : Nat) : ℝ≥0∞) / 2 ^ 256 + (q : ℝ≥0∞) / 2 ^ 256 + (totalCalls q : ℝ≥0∞) ^ 2 / 2 ^ 509
 
-private theorem field_bound (q : Nat) (small : q < 2 ^ 143)
+private theorem field_bound (q : Nat) (small : q + 103 ≤ 2 ^ 143)
     (a : PublicKeyFields → OracleComp (RandomPermutationOracles + SigningOracleSpecFields) ForgeryFields)
     (hd : ∀ pk, QueryCostAtMost (a pk) adversaryPermutationCost q)
     (hr : ∀ pk, QueryCostAtMost (a pk) signingRequestCost LeanXmss.lifetime) :
@@ -51,17 +51,18 @@ private theorem field_bound (q : Nat) (small : q < 2 ^ 143)
   apply transfer.trans
   apply add_le_add _ le_rfl
   simpa only [Nat.cast_pow, Nat.cast_ofNat] using
-    Bridge.leanXmss_security_terms q small (romAdvOf digestBytesEquivBitVec xofReading a)
+    Bridge.leanXmss_security_of_clean q (2*q+173) (by omega) (romAdvOf digestBytesEquivBitVec xofReading a)
       (fun pk ↦ isQueryBoundP_of_costAtMost _ Common.TwoHash.advHashCalls
         (by rintro ((_ | _ | _) | _) <;> rfl) (romAdvOf_advHashCalls _ _ a q pk (hd pk)))
       (fun pk ↦ isQueryBoundP_of_costAtMost _ Common.TwoHash.requestCalls
         (by rintro (_ | _) <;> rfl) (romAdvOf_requestCalls _ _ a LeanXmss.lifetime pk (hr pk)))
+      (fun budget => Bridge.PackedAccounting.cleanGame_weighted_bound _ q budget small)
 
-private theorem capped_terms (q : Nat) (small : q < 2 ^ 143) (a : Adv)
+private theorem capped_terms (q : Nat) (small : q + 103 ≤ 2 ^ 143) (a : Adv)
     (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
     (hr : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost LeanXmss.lifetime) :
     Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
-      ((2 * q + ownModelSlack : Nat) : Rat) / 2 ^ 144 + ((Bridge.realGameCalls q - Bridge.keygenQueries : Nat) : Rat) / 2 ^ 256 + (q : Rat) / 2 ^ 256 + (totalCalls q : Rat) ^ 2 / 2 ^ 509 := by
+      ((2 * q + 173 : Nat) : Rat) / 2 ^ 144 + ((Bridge.realGameCalls q - Bridge.keygenQueries : Nat) : Rat) / 2 ^ 256 + (q : Rat) / 2 ^ 256 + (totalCalls q : Rat) ^ 2 / 2 ^ 509 := by
   rw [Rpm.Pr_run_le_iff _ _ (by positivity),
     (Rpm.SufCma.run_forgeryGame_evalDistEq sufCmaScheme sufCmaSchemeVcv
       toProbComp_sampleSecretKey toOracleComp_generateKeys toOracleComp_sign toOracleComp_verify
@@ -87,16 +88,16 @@ private theorem bound_one {α : Type} (c : Rpm.Coins α) (event : α → Prop) :
 
 /-- Classical strong unforgeability for the packed byte interface. Only the adversary's
 own forward and inverse queries count towards `q`. Failed requests consume their leaf. -/
-theorem packed_direct_bound_103 (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
+theorem packed_direct_weighted_bound (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
     SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
     (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
     Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
-      ((q : Rat) + 103) / 2 ^ 143 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 175 := by
-  by_cases small : q < 2 ^ 143
+      (2 * (q : Rat) + 173) / 2 ^ 144 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 179 := by
+  by_cases small : q + 103 ≤ 2 ^ 143
   · obtain ⟨b, bd, br, wins⟩ := LeanXmss.RequestLimit.exists_capped a q hd
     apply wins.trans ((capped_terms q small b bd br).trans ?_)
-    have fixed : LeanXmss.lifetime * Bridge.realSignCalls + Bridge.realVerifyCalls ≤ 2 ^ 80 := by decide
-    have seed : Bridge.realGameCalls q - Bridge.keygenQueries ≤ q + 2 ^ 80 := by
+    have fixed : LeanXmss.lifetime * Bridge.realSignCalls + Bridge.realVerifyCalls ≤ 6978 * 2 ^ 64 := by decide
+    have seed : Bridge.realGameCalls q - Bridge.keygenQueries ≤ q + 6978 * 2 ^ 64 := by
       simp only [Bridge.realGameCalls]; omega
     have paid := Common.XmssCost.total_le
     have full : totalCalls q ≤ 2 ^ 144 := by
@@ -108,24 +109,42 @@ theorem packed_direct_bound_103 (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.Pub
       calc
         _ ≤ ((2 : Rat) ^ 144) ^ 2 := pow_le_pow_left₀ (by positivity) t 2
         _ = _ := by rw [← pow_mul]
-    have s : ((Bridge.realGameCalls q - Bridge.keygenQueries : Nat) : Rat) ≤ (q : Rat) + 2 ^ 80 := by exact_mod_cast seed
-    rw [ownModelSlack_eq]
+    have s : ((Bridge.realGameCalls q - Bridge.keygenQueries : Nat) : Rat) ≤ (q : Rat) + 6978 * 2 ^ 64 := by exact_mod_cast seed
     push_cast
     rw [show 288 = 144 + 144 by decide, pow_add] at squared
     rw [show 509 = 254 + 255 by decide, pow_add (2 : Rat)]
     linarith only [squared, s]
   · apply (bound_one ..).trans
-    have h : (2 : Rat) ^ 143 ≤ q := by exact_mod_cast Nat.le_of_not_gt small
+    have h : (2 : Rat) ^ 143 ≤ (q : Rat) + 103 := by exact_mod_cast Nat.le_of_not_ge small
     have z : 0 ≤ (q : Rat) := by positivity
     linarith
 
-/-- The packed direct-query estimate with the 139-unit verifier allowance. -/
+/-- Classical strong unforgeability for the packed byte interface. Only the adversary's
+own forward and inverse queries count towards `q`. Failed requests consume their leaf. -/
+theorem packed_direct_bound_103 (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
+    SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
+    (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
+      ((q : Rat) + 103) / 2 ^ 143 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 175 := by
+  apply (packed_direct_weighted_bound q a hd).trans
+  linarith
+
+/-- The packed direct-query estimate with a 139-unit additive allowance. -/
 theorem packed_direct_bound (q : Nat) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
     SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
     (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
     Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
       ((q : Rat) + 139) / 2 ^ 143 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 175 := by
   exact (packed_direct_bound_103 q a hd).trans (by linarith)
+
+/-- Direct-query security for budgets of at least two, with unrestricted signing requests. -/
+theorem packed_direct_bits_137_of_two_le (q : Nat) (hq : 2 ≤ q) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
+    SigningRequest (Option LeanXmss.Signature) LeanXmss.Forgery)
+    (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤ (q : Rat) / 2 ^ 137 := by
+  apply (packed_direct_weighted_bound q a hd).trans
+  have two : (2 : Rat) ≤ q := by exact_mod_cast hq
+  linarith only [two]
 
 /-- Every positive direct-query budget certifies 136 bits in direct-query counting. -/
 theorem packed_direct_bits_136 (q : Nat) (hq : 1 ≤ q) (a : Rpm.SufCma.Adversary LeanXmss.PublicKey
@@ -166,6 +185,10 @@ theorem packed_setup_bound (q setup : Nat) (a : Rpm.SufCma.Adversary LeanXmss.Pu
 /-- info: 'XmssSecurity.packed_direct_bits_136' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms packed_direct_bits_136
+
+/-- info: 'XmssSecurity.packed_direct_weighted_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms packed_direct_weighted_bound
 
 /-- info: 'XmssSecurity.packed_direct_bound_103' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
