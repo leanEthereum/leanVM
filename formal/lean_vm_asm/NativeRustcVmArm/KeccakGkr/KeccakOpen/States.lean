@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 
 /-!
 # `keccak_open`'s symbolic states

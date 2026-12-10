@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcVmX64.Spec.Arrays
 public import NativeRustcVmX64.Field.Leaf
 public import NativeRustcVm.Arrays.ReadLemmas

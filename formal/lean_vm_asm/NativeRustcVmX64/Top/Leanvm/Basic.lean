@@ -4,8 +4,6 @@ public import NativeRustcVmX64.Top.Leanvm.Exec
 public import NativeRustcVmX64.Top.Basic
 public import NativeRustcVm.WordView
 public import NativeVm.Equiv.Execution
-public import NativeVm.Wire.ModelSpec
-public import NativeRustcVm.Wire.ModelFacts
 
 /-!
 # `leanvm_verify`: where things are (x86-64)

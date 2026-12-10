@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVm.Whir.Rep
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVm.MemLemmas

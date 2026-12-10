@@ -2,7 +2,6 @@ module
 
 public import NativeRustcVmX64.Top.Correct
 public import NativeRustcVmX64.Top.Assembly.VerifyExecution
-public import NativeRustcVmX64.Top.Assembly.Wire
 public import NativeRustcVmX64.Code.Vm.LeanvmVerify.Names
 public import NativeRustcVmX64.Top.Leanvm.Reject
 

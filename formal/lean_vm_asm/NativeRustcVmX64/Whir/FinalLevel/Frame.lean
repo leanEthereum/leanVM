@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmX64.Whir.FinalLevel.Basic
-public import NativeRustcVm.Wire.WordsFacts
 public import NativeRustcVmX64.Whir.WhirLevels.Steps
 
 /-!

@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcVmX64.Code.Vm.VerifyLayer
 public import NativeRustcVmX64.Code.Vm.Names
 public meta import NativeRustcVmX64.Code.Vm.VerifyLayer

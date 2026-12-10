@@ -72,7 +72,7 @@ reader module. Each of `schemes` is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String) :
     CommandElabM Unit := do
-  let arch := { base with ns, labels := true }
+  let arch := { base with ns, labels := labelsFor schemes }
   let assembly ← IO.FS.readFile (← packageFile asm)
   let inputs := schemes.map fun scheme => (scheme, assembly)
   let names ← match names with

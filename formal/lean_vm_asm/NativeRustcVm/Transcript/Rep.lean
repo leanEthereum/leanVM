@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVm.Mem
-public import NativeVm.Input
 public import NativeVm.Model.Transcript
 
 /-!

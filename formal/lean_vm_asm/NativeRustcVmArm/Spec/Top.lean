@@ -4,7 +4,6 @@ public import NativeRustcVmArm.Code.Vm.LeanvmVerify.Names
 public import NativeRustcVmArm.Code.Vm.Seed.Names
 public import NativeRustcVmArm.Code.Vm.Verify.Names
 public import NativeRustcVmArm.Code.Vm.VerifyExecution.Names
-public import NativeRustcVmArm.Spec.Wire
 public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Rodata
 public import NativeRustcVm.Top.Entry

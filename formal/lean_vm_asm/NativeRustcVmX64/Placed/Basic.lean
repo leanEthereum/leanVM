@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Basic
+public import Elf.X64.Basic
 
 /-!
 # Placement from distinct labels

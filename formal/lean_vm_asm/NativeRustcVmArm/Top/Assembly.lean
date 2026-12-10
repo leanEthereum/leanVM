@@ -4,7 +4,6 @@ public import NativeRustcVmArm.Code.Vm.LeanvmVerify.Names
 public import NativeRustcVmArm.Top.Correct
 public import NativeRustcVmArm.Top.Assembly.VerifyExecution
 public import NativeRustcVmArm.Top.Assembly.Bus
-public import NativeRustcVmArm.Top.Assembly.Wire
 public import NativeRustcVmArm.Top.Assembly.Whir
 public import NativeRustcVmArm.Top.Leanvm.Reject
 

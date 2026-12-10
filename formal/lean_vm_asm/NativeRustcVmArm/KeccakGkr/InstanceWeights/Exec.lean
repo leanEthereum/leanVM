@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.InstanceWeights.Names
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.InstanceWeights
 public import NativeRustcVmArm.KeccakGkr.InstanceWeights.Mask
 public meta import NativeRustcVmArm.Code.Vm.InstanceWeights

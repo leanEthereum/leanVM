@@ -372,6 +372,10 @@ def capitalize (s : String) : String :=
 def dirOf (scheme : String) : String :=
   if scheme == "leanvm" then "Vm" else capitalize scheme
 
+/-- Whether to emit `Labels` for `schemes`: not for `leanvm`, whose program is too long for a kernel
+search of it per label; its proofs place labels by their distinct-label lemmas. -/
+def labelsFor (schemes : Array String) : Bool := !schemes.contains "leanvm"
+
 variable {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 
 /-! ## Functions -/

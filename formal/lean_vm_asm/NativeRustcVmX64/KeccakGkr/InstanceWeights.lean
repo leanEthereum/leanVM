@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.KeccakGkr.Common
 public import NativeRustcVmX64.KeccakGkr.InstanceWeights.Exec
 public import NativeRustcVmX64.KeccakGkr.InstanceWeights.Items
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 public import NativeRustcVmX64.Code.Vm.InstanceWeights.Names
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
 public import NativeRustcVmX64.Code.Vm.Powers.Names

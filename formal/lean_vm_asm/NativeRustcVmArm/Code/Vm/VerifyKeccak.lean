@@ -2,7 +2,14 @@ module
 
 public import NativeRustcVmArm.Code.Vm.VerifyKeccak.Names
 public import Kraken.AArch64.Syntax
-public import NativeRustcArm.Code.Infix
+public import Elf.Infix
 public meta import RustcIngest.Arm
 
-ingest_arm "NativeRustcVmArm" "NativeRustcVmArm/Code/Vm/VerifyKeccak.lean"
+/-!
+# Ingested rustc code: `NativeRustcVmArm/Code/Vm/VerifyKeccak.lean`
+
+Written by `rustc/ingest/wrappers.sh`. `ingest_arm_vm` elaborates this module's declarations from
+committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
+-/
+
+ingest_arm_vm "NativeRustcVmArm" "NativeRustcVmArm/Code/Vm/VerifyKeccak.lean"

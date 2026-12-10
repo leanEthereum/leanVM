@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Code.Vm.LinearTranspose.Names
 public import NativeRustcVmArm.Code.Vm.Memcpy.Names
 public import NativeRustcVmArm.KeccakGkr.VerifyLayer.Exit
 public import NativeRustcVmArm.KeccakGkr.VerifyLayer.Lemmas
-public import NativeRustcArm.Spec.Mem
+public import Elf.Arm.Spec.Mem
 import Mathlib.Tactic.IntervalCases
 public import NativeRustcVm.KeccakGkr.Transpose
 

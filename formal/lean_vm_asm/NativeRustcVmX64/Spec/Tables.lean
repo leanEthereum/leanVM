@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Sumcheck
 public import NativeRustcVmX64.Spec.Layout
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustcVmX64.Rodata
 public import NativeRustcVm.Tables.Rep
 public import NativeVm.Model.PublicInput

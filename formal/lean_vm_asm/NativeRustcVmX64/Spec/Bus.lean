@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Sumcheck
 public import NativeRustcVmX64.Spec.Layout
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustcVm.Bus.Rep
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel

@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcX64.Spec.Keccak
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustcVmX64.Rodata.Keccak
 public import NativeVm.Model.Verify
 public import NativeRustcVmX64.Code.Vm.HashPair.Names

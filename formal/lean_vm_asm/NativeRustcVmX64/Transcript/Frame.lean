@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Transcript.Glue
 public import NativeRustcVmX64.Spec.Transcript
 public import NativeRustcVmX64.Basic
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # A function's frame, through its blocks and calls (x86-64)

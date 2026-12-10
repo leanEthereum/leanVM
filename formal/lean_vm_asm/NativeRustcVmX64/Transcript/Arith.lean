@@ -1,7 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
-public import NativeVm.Input
+public import Elf.X64.Sym
 
 /-!
 # Arithmetic of the decoded area's offsets, as the x86-64 blocks compute them

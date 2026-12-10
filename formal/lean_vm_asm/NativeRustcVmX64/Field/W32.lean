@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 
 /-!
 # Counters and tests (x86-64)

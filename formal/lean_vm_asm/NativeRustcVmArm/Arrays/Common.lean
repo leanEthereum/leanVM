@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Spec.Arrays
 public import NativeRustcVm.Arrays.ReadLemmas
 

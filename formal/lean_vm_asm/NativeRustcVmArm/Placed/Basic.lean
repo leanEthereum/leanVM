@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.Basic
+public import Elf.Arm.Basic
 
 /-!
 # Placement from distinct labels

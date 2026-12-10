@@ -5,11 +5,10 @@ public import NativeRustcVmArm.Code.Vm.SumcheckOfVerifyLayer
 public import NativeRustcVmArm.Code.Vm.SumcheckOfGkrStep
 public import NativeRustcVmArm.Code.Vm.EachRowOfNextLevel
 public import NativeRustcVmArm.Code.Vm.EachRowOfFinalLevel
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfEqAbove
+public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
 public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfMultilinearEval
-public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfComputedBytecodeValue
 public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfHashWords
-public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfFiatShamirIv
+public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings
 public import NativeRustcVmArm.Code.Vm.InsertionSortOfStackOffsets
 public import NativeRustcVmArm.Code.Vm.VerifyBusBalanceClosure0
 public import NativeRustcVmArm.Code.Vm.SpongeWAbsorbNonce
@@ -20,17 +19,17 @@ public import NativeRustcVmArm.Code.Vm.SpongeWSqueeze
 public import NativeRustcVmArm.Code.Vm.BufEW30Extend
 public import NativeRustcVmArm.Code.Vm.BufEW36Extend
 public import NativeRustcVmArm.Code.Vm.BufEW63Extend
+public import NativeRustcVmArm.Code.Vm.BufEW67Extend
 public import NativeRustcVmArm.Code.Vm.BufEW230Extend
 public import NativeRustcVmArm.Code.Vm.BufU64x230Extend
 public import NativeRustcVmArm.Code.Vm.BasisWEval
-public import NativeRustcVmArm.Code.Vm.ReaderLe
-public import NativeRustcVmArm.Code.Vm.ReaderWords
-public import NativeRustcVmArm.Code.Vm.ReaderDigest
 public import NativeRustcVmArm.Code.Vm.EWMul
+public import NativeRustcVmArm.Code.Vm.EWSquare
 public import NativeRustcVmArm.Code.Vm.EWSqIter
-public import NativeRustcVmArm.Code.Vm.DecodedPhaseCount
-public import NativeRustcVmArm.Code.Vm.DecodedStreamElement
-public import NativeRustcVmArm.Code.Vm.DecodedPhase
+public import NativeRustcVmArm.Code.Vm.ProgramBlockValue
+public import NativeRustcVmArm.Code.Vm.ProgramEvaluate
+public import NativeRustcVmArm.Code.Vm.TStateBackDigest
+public import NativeRustcVmArm.Code.Vm.TStateClimbLevel
 public import NativeRustcVmArm.Code.Vm.TStateNextScalar
 public import NativeRustcVmArm.Code.Vm.TStateReadScalar
 public import NativeRustcVmArm.Code.Vm.TStateReadScalars
@@ -41,8 +40,10 @@ public import NativeRustcVmArm.Code.Vm.TStateSumcheckRoundPoly
 public import NativeRustcVmArm.Code.Vm.TStateGrind
 public import NativeRustcVmArm.Code.Vm.FormBufAddScaled
 public import NativeRustcVmArm.Code.Vm.FormBufAddTerm
+public import NativeRustcVmArm.Code.Vm.ScaledMul
+public import NativeRustcVmArm.Code.Vm.ScaledFill
 public import NativeRustcVmArm.Code.Vm.LayoutWPlacement
-public import NativeRustcVmArm.Code.Vm.RowsRow
+public import NativeRustcVmArm.Code.Vm.RowsLeaf
 public import NativeRustcVmArm.Code.Vm.FirstClaim
 public import NativeRustcVmArm.Code.Vm.KeccakOpen
 public import NativeRustcVmArm.Code.Vm.KeccakPhase
@@ -52,8 +53,7 @@ public import NativeRustcVmArm.Code.Vm.VerifyKeccak
 public import NativeRustcVmArm.Code.Vm.InstanceWeights
 public import NativeRustcVmArm.Code.Vm.LinearTranspose
 public import NativeRustcVmArm.Code.Vm.KeccakPi
-public import NativeRustcVmArm.Code.Vm.OpenPhase
-public import NativeRustcVmArm.Code.Vm.Climb
+public import NativeRustcVmArm.Code.Vm.TranscriptInsD
 public import NativeRustcVmArm.Code.Vm.RingSwitch
 public import NativeRustcVmArm.Code.Vm.RingTarget
 public import NativeRustcVmArm.Code.Vm.RingCoefficients
@@ -64,7 +64,6 @@ public import NativeRustcVmArm.Code.Vm.Fingerprints
 public import NativeRustcVmArm.Code.Vm.BytecodeShare
 public import NativeRustcVmArm.Code.Vm.AccumulateSide
 public import NativeRustcVmArm.Code.Vm.VerifyBusBalance
-public import NativeRustcVmArm.Code.Vm.ComputedBytecodeValue
 public import NativeRustcVmArm.Code.Vm.GkrLayers
 public import NativeRustcVmArm.Code.Vm.VerifyGkrGrandProducts
 public import NativeRustcVmArm.Code.Vm.GkrStep
@@ -85,17 +84,11 @@ public import NativeRustcVmArm.Code.Vm.VerifyStackedOpening
 public import NativeRustcVmArm.Code.Vm.Ladder
 public import NativeRustcVmArm.Code.Vm.FoldRow
 public import NativeRustcVmArm.Code.Vm.LanesOf
-public import NativeRustcVmArm.Code.Vm.ClimbLevel
-public import NativeRustcVmArm.Code.Vm.WriteOpenings
-public import NativeRustcVmArm.Code.Vm.Find
-public import NativeRustcVmArm.Code.Vm.InsD
-public import NativeRustcVmArm.Code.Vm.Decode
-public import NativeRustcVmArm.Code.Vm.PhaseM
-public import NativeRustcVmArm.Code.Vm.RdRows
 public import NativeRustcVmArm.Code.Vm.BitLength
 public import NativeRustcVmArm.Code.Vm.IndexMleFrom
 public import NativeRustcVmArm.Code.Vm.PaddingWeight
 public import NativeRustcVmArm.Code.Vm.SelectorPoint
+public import NativeRustcVmArm.Code.Vm.FieldEqKernelScaled
 public import NativeRustcVmArm.Code.Vm.Dot
 public import NativeRustcVmArm.Code.Vm.Kinv
 public import NativeRustcVmArm.Code.Vm.Kmul
@@ -104,6 +97,7 @@ public import NativeRustcVmArm.Code.Vm.SumE
 public import NativeRustcVmArm.Code.Vm.Powers
 public import NativeRustcVmArm.Code.Vm.ProdE
 public import NativeRustcVmArm.Code.Vm.EqEval
+public import NativeRustcVmArm.Code.Vm.FieldKsquare
 public import NativeRustcVmArm.Code.Vm.EqKernel
 public import NativeRustcVmArm.Code.Vm.PolyEval
 public import NativeRustcVmArm.Code.Vm.PushClaim
@@ -132,11 +126,17 @@ public import NativeRustcVmArm.Code.Vm.TableColumnClaims
 public import NativeRustcVmArm.Code.Vm.VerifyExecution
 public import NativeRustcVmArm.Code.Vm.Seed
 public import NativeRustcVmArm.Code.Vm.Verify
-public import NativeRustcVmArm.Code.Vm.IvWord
 public import NativeRustcVmArm.Code.Vm.KinvSq
 public import NativeRustcVmArm.Code.Vm.LeanvmVerify
 public import NativeRustcVmArm.Code.Vm.Memcpy
 public import NativeRustcVmArm.Code.Vm.Memset
 public meta import RustcIngest.Arm
 
-ingest_arm "NativeRustcVmArm" "NativeRustcVmArm/Code/Vm.lean"
+/-!
+# Ingested rustc code: `NativeRustcVmArm/Code/Vm.lean`
+
+Written by `rustc/ingest/wrappers.sh`. `ingest_arm_vm` elaborates this module's declarations from
+committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
+-/
+
+ingest_arm_vm "NativeRustcVmArm" "NativeRustcVmArm/Code/Vm.lean"

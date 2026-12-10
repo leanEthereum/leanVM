@@ -1,9 +1,9 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfFiatShamirIv
 public meta import NativeRustcVmX64.Code.Vm.Keccak256WordsOfFiatShamirIv
-public meta import NativeRustcX64.Sym
+public meta import Elf.X64.Sym
 
 /-!
 # `keccak256_words::<fiat_shamir_iv's closure>`'s blocks, run by the symbolic executor (x86-64)

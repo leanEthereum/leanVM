@@ -1,6 +1,6 @@
 # Machine-code proofs of the leanVM verifier
 
-`formal/lean_vm_asm` holds the leanVM part of [#837](https://github.com/leanEthereum/leanVM/pull/837) (at `df4acb9ce9`), without its leanXMSS and leanSPHINCS parts, which `formal/lean_sig_asm` and `formal/elf` replace. It is not a Lake package yet and no gate builds it.
+`formal/lean_vm_asm` holds the leanVM part of [#837](https://github.com/leanEthereum/leanVM/pull/837) (at `df4acb9ce9`), without its leanXMSS and leanSPHINCS parts, which `formal/lean_sig_asm` and `formal/elf` replace. It is a Lake package (`lakefile.toml`); its code libraries `NativeRustcVm{X64,Arm}Code` build, the proofs do not yet, and no gate builds it.
 
 ## What is here
 

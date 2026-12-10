@@ -1,9 +1,9 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfHashWords
 public meta import NativeRustcVmX64.Code.Vm.Keccak256WordsOfHashWords
-public meta import NativeRustcX64.Sym
+public meta import Elf.X64.Sym
 
 /-!
 # `keccak256_words::<hash_words's closure>`'s blocks, run by the symbolic executor (x86-64)

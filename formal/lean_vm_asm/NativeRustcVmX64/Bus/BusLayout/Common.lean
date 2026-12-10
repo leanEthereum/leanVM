@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Bus.BusLayout.Exec
 public import NativeRustcVmX64.Bus.BusLayout.Model
 public import NativeRustcVmX64.Bus.Common
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `bus_layout`'s proof: what its parts share (x86-64)

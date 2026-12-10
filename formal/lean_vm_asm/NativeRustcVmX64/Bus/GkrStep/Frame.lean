@@ -4,7 +4,7 @@ public import NativeRustcVmX64.Bus.GkrStep.Exec
 public import NativeRustcVmX64.Bus.GkrCommon
 public import NativeRustcVmX64.Bus.GkrModel
 public import NativeRustcVm.Arrays.ReadLemmas
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `gkr_step`'s frame, its calls, its exits (x86-64)

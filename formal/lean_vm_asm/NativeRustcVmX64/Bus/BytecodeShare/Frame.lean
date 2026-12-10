@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Bus.BytecodeShare.Exec
 public import NativeRustcVmX64.Bus.BytecodeShare.Model
 public import NativeRustcVmX64.Sumcheck.Ctx
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 public import NativeRustcVmX64.Spec.Bus
 
 /-!

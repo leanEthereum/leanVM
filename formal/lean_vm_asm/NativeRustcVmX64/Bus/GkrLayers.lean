@@ -5,7 +5,7 @@ public import NativeRustcVmX64.Bus.GkrCommon
 public import NativeRustcVmX64.Bus.GkrModel
 public import NativeRustcVmX64.Code.Vm.GkrLayers.Names
 public import NativeRustcVmX64.Code.Vm.GkrStep.Names
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `gkr_layers` on x86-64

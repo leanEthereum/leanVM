@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Transcript
 public import NativeRustcVmX64.Spec.Arrays
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustcVm.Ring.Rep
 public import NativeVm.Model.Claims
 public import NativeRustcVmX64.Code.Vm.ColumnWeight.Names

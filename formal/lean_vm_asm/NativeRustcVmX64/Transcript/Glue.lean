@@ -1,8 +1,8 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcX64.Hasher.Bytes
-public import NativeRustcArm.Code.Infix
+public import Elf.Infix
 public import NativeRustcVm.Transcript.Update
 
 /-!

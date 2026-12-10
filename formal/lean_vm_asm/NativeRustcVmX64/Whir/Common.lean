@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 
 /-!
 # What the x86-64 proofs of `whir.rs`'s functions share

@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Field.LinSound
 public meta import Lean.Elab.Command
-public meta import NativeRustcX64.Sym.Exec
+public meta import Elf.X64.Sym.Exec
 
 /-!
 # Blocks in parts

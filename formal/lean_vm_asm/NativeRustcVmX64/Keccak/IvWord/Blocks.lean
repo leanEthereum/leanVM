@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcX64.Mem.Common
 public import NativeRustcVmX64.Code.Vm.IvWord
 public meta import NativeRustcVmX64.Code.Vm.IvWord

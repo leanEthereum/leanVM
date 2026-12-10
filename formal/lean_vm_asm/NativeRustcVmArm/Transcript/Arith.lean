@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmArm.Transcript.Glue
-public import NativeVm.Input
 
 /-!
 # The arithmetic of the transcript's blocks

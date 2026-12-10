@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.GluedEval
 public meta import NativeRustcVmArm.Code.Vm.GluedEval
 public import NativeRustcVmArm.Whir.MathFrame

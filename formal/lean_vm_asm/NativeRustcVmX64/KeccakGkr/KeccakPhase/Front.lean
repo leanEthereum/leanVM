@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.KeccakPhase.Nums
-public import NativeRustcX64.Spec.Mem
+public import Elf.X64.Spec.Mem
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
 public import NativeRustcVmX64.Got
 

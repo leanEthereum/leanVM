@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Transcript
 public import NativeRustcVmX64.Spec.Arrays
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustcVm.Sumcheck.Rows
 public import NativeRustcVm.Sumcheck.Model
 public import NativeRustcVmX64.Code.Vm.Climb.Names

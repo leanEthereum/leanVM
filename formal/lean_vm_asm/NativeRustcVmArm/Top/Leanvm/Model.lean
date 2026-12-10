@@ -2,8 +2,6 @@ module
 
 public import NativeRustcVmArm.Spec.Top
 public import NativeVm.Equiv.Execution
-public import NativeVm.Wire.ModelSpec
-public import NativeRustcVm.Wire.ModelFacts
 
 /-!
 # `leanvm_verify`'s verdict in the model's terms

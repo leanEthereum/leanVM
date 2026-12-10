@@ -1,7 +1,7 @@
 module
 
-public import NativeRustcArm.Sym
-public import NativeRustcArm.Code.Infix
+public import Elf.Arm.Sym
+public import Elf.Infix
 public import NativeRustcArm.Hasher.Bytes
 public import NativeRustcVm.MemLemmas
 public import NativeRustcVmArm.Spec.Layout

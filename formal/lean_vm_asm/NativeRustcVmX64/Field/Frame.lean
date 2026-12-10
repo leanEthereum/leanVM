@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 
 /-!
 # A function's frame as a symbolic region (x86-64)

@@ -1,6 +1,5 @@
 module
 
-public import NativeVm.Input
 public import Native.Keccak.Words
 
 /-!

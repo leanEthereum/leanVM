@@ -1,6 +1,5 @@
 module
 
-public import NativeRustcVmX64.Spec.Wire
 public import NativeRustcVmX64.Spec.Transcript
 public import NativeRustcVmX64.Rodata
 public import NativeRustcVmX64.Got

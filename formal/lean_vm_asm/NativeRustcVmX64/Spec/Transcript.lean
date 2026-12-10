@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Spec.Keccak
 public import NativeRustcVmX64.Basic
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustcVm.Transcript.Rep
 public import NativeRustcVmX64.Code.Vm.DecodedPhase.Names
 public import NativeRustcVmX64.Code.Vm.DecodedPhaseCount.Names

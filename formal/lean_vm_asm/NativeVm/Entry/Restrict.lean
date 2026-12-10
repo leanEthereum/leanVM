@@ -1,7 +1,7 @@
 module
 
 public import NativeVm.Entry
-public import NativeRustc.ReadRegions
+public import Elf.ReadRegions
 public import NativeRustcVm.WordView
 
 namespace NativeRustcVm

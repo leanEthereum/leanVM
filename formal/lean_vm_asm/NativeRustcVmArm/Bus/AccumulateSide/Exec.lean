@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.Names
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.AccumulateSide
 public meta import NativeRustcVmArm.Code.Vm.AccumulateSide
 

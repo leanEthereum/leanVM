@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcVmX64.Code.Vm.KeccakF
 public import NativeRustcVmX64.Spec.Keccak
 public meta import NativeRustcVmX64.Code.Vm.KeccakF

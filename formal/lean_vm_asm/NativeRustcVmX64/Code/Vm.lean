@@ -5,11 +5,10 @@ public import NativeRustcVmX64.Code.Vm.SumcheckOfVerifyLayer
 public import NativeRustcVmX64.Code.Vm.SumcheckOfGkrStep
 public import NativeRustcVmX64.Code.Vm.EachRowOfNextLevel
 public import NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfEqAbove
+public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate
 public import NativeRustcVmX64.Code.Vm.MultilinearEvalByOfMultilinearEval
-public import NativeRustcVmX64.Code.Vm.MultilinearEvalByOfComputedBytecodeValue
 public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfHashWords
-public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfFiatShamirIv
+public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfQueryOpenings
 public import NativeRustcVmX64.Code.Vm.InsertionSortOfStackOffsets
 public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0
 public import NativeRustcVmX64.Code.Vm.SpongeWAbsorbNonce
@@ -20,17 +19,17 @@ public import NativeRustcVmX64.Code.Vm.SpongeWSqueeze
 public import NativeRustcVmX64.Code.Vm.BufEW30Extend
 public import NativeRustcVmX64.Code.Vm.BufEW36Extend
 public import NativeRustcVmX64.Code.Vm.BufEW63Extend
+public import NativeRustcVmX64.Code.Vm.BufEW67Extend
 public import NativeRustcVmX64.Code.Vm.BufEW230Extend
 public import NativeRustcVmX64.Code.Vm.BufU64x230Extend
 public import NativeRustcVmX64.Code.Vm.BasisWEval
-public import NativeRustcVmX64.Code.Vm.ReaderLe
-public import NativeRustcVmX64.Code.Vm.ReaderWords
-public import NativeRustcVmX64.Code.Vm.ReaderDigest
 public import NativeRustcVmX64.Code.Vm.EWMul
+public import NativeRustcVmX64.Code.Vm.EWSquare
 public import NativeRustcVmX64.Code.Vm.EWSqIter
-public import NativeRustcVmX64.Code.Vm.DecodedPhaseCount
-public import NativeRustcVmX64.Code.Vm.DecodedStreamElement
-public import NativeRustcVmX64.Code.Vm.DecodedPhase
+public import NativeRustcVmX64.Code.Vm.ProgramBlockValue
+public import NativeRustcVmX64.Code.Vm.ProgramEvaluate
+public import NativeRustcVmX64.Code.Vm.TStateBackDigest
+public import NativeRustcVmX64.Code.Vm.TStateClimbLevel
 public import NativeRustcVmX64.Code.Vm.TStateNextScalar
 public import NativeRustcVmX64.Code.Vm.TStateReadScalar
 public import NativeRustcVmX64.Code.Vm.TStateReadScalars
@@ -41,8 +40,10 @@ public import NativeRustcVmX64.Code.Vm.TStateSumcheckRoundPoly
 public import NativeRustcVmX64.Code.Vm.TStateGrind
 public import NativeRustcVmX64.Code.Vm.FormBufAddScaled
 public import NativeRustcVmX64.Code.Vm.FormBufAddTerm
+public import NativeRustcVmX64.Code.Vm.ScaledMul
+public import NativeRustcVmX64.Code.Vm.ScaledFill
 public import NativeRustcVmX64.Code.Vm.LayoutWPlacement
-public import NativeRustcVmX64.Code.Vm.RowsRow
+public import NativeRustcVmX64.Code.Vm.RowsLeaf
 public import NativeRustcVmX64.Code.Vm.FirstClaim
 public import NativeRustcVmX64.Code.Vm.KeccakOpen
 public import NativeRustcVmX64.Code.Vm.KeccakPhase
@@ -52,8 +53,7 @@ public import NativeRustcVmX64.Code.Vm.VerifyKeccak
 public import NativeRustcVmX64.Code.Vm.InstanceWeights
 public import NativeRustcVmX64.Code.Vm.LinearTranspose
 public import NativeRustcVmX64.Code.Vm.KeccakPi
-public import NativeRustcVmX64.Code.Vm.OpenPhase
-public import NativeRustcVmX64.Code.Vm.Climb
+public import NativeRustcVmX64.Code.Vm.TranscriptInsD
 public import NativeRustcVmX64.Code.Vm.RingSwitch
 public import NativeRustcVmX64.Code.Vm.RingTarget
 public import NativeRustcVmX64.Code.Vm.RingCoefficients
@@ -64,7 +64,6 @@ public import NativeRustcVmX64.Code.Vm.Fingerprints
 public import NativeRustcVmX64.Code.Vm.BytecodeShare
 public import NativeRustcVmX64.Code.Vm.AccumulateSide
 public import NativeRustcVmX64.Code.Vm.VerifyBusBalance
-public import NativeRustcVmX64.Code.Vm.ComputedBytecodeValue
 public import NativeRustcVmX64.Code.Vm.GkrLayers
 public import NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts
 public import NativeRustcVmX64.Code.Vm.GkrStep
@@ -85,17 +84,11 @@ public import NativeRustcVmX64.Code.Vm.VerifyStackedOpening
 public import NativeRustcVmX64.Code.Vm.Ladder
 public import NativeRustcVmX64.Code.Vm.FoldRow
 public import NativeRustcVmX64.Code.Vm.LanesOf
-public import NativeRustcVmX64.Code.Vm.ClimbLevel
-public import NativeRustcVmX64.Code.Vm.WriteOpenings
-public import NativeRustcVmX64.Code.Vm.Find
-public import NativeRustcVmX64.Code.Vm.InsD
-public import NativeRustcVmX64.Code.Vm.Decode
-public import NativeRustcVmX64.Code.Vm.PhaseM
-public import NativeRustcVmX64.Code.Vm.RdRows
 public import NativeRustcVmX64.Code.Vm.BitLength
 public import NativeRustcVmX64.Code.Vm.IndexMleFrom
 public import NativeRustcVmX64.Code.Vm.PaddingWeight
 public import NativeRustcVmX64.Code.Vm.SelectorPoint
+public import NativeRustcVmX64.Code.Vm.FieldEqKernelScaled
 public import NativeRustcVmX64.Code.Vm.Dot
 public import NativeRustcVmX64.Code.Vm.Kinv
 public import NativeRustcVmX64.Code.Vm.Kmul
@@ -104,6 +97,7 @@ public import NativeRustcVmX64.Code.Vm.SumE
 public import NativeRustcVmX64.Code.Vm.Powers
 public import NativeRustcVmX64.Code.Vm.ProdE
 public import NativeRustcVmX64.Code.Vm.EqEval
+public import NativeRustcVmX64.Code.Vm.FieldKsquare
 public import NativeRustcVmX64.Code.Vm.EqKernel
 public import NativeRustcVmX64.Code.Vm.PolyEval
 public import NativeRustcVmX64.Code.Vm.PushClaim
@@ -132,11 +126,17 @@ public import NativeRustcVmX64.Code.Vm.TableColumnClaims
 public import NativeRustcVmX64.Code.Vm.VerifyExecution
 public import NativeRustcVmX64.Code.Vm.Seed
 public import NativeRustcVmX64.Code.Vm.Verify
-public import NativeRustcVmX64.Code.Vm.IvWord
 public import NativeRustcVmX64.Code.Vm.KinvSq
 public import NativeRustcVmX64.Code.Vm.LeanvmVerify
 public import NativeRustcVmX64.Code.Vm.Memcpy
 public import NativeRustcVmX64.Code.Vm.Memset
 public meta import RustcIngest.X64
 
-ingest_x64 "NativeRustcVmX64" "NativeRustcVmX64/Code/Vm.lean"
+/-!
+# Ingested rustc code: `NativeRustcVmX64/Code/Vm.lean`
+
+Written by `rustc/ingest/wrappers.sh`. `ingest_x64_vm` elaborates this module's declarations from
+committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
+-/
+
+ingest_x64_vm "NativeRustcVmX64" "NativeRustcVmX64/Code/Vm.lean"

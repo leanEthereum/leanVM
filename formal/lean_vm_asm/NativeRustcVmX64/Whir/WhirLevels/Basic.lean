@@ -6,7 +6,6 @@ public import NativeRustcVmX64.Whir.WhirLevels.Model
 public import NativeRustcVmX64.Whir.WhirLevels.Same
 public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVmX64.Sumcheck.Ctx
-public import NativeRustcVm.Wire.WordsFacts
 public import NativeRustcVm.Arrays.ReadLemmas
 
 /-!

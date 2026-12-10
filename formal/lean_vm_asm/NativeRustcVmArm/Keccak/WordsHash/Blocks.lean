@@ -1,9 +1,9 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfHashWords
 public meta import NativeRustcVmArm.Code.Vm.Keccak256WordsOfHashWords
-public meta import NativeRustcArm.Sym
+public meta import Elf.Arm.Sym
 
 /-!
 # `keccak256_words::<hash_words's closure>`'s blocks, run by the symbolic executor

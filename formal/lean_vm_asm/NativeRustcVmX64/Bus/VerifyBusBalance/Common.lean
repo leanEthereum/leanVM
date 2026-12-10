@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Bus.GkrCommon
 public import NativeRustcVmX64.Bus.Common
 public import NativeRustcVm.Tables.Same
 public import NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `verify_bus_balance`'s frame, its exits (x86-64)

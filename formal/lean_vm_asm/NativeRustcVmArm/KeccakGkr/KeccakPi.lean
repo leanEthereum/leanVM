@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.KeccakPi.Names
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.KeccakPi
 public import NativeRustcVmArm.Spec.KeccakGkr
 meta import NativeRustcVmArm.Code.Vm.KeccakPi

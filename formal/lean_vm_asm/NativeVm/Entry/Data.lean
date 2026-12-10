@@ -2,7 +2,6 @@ module
 
 public import NativeVm.Transcript.Layout
 public import NativeVm.Model.Verify
-public import NativeVm.Wire.Layout
 
 /-!
 # The Rust entry's fixed memory sizes

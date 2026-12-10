@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 
 /-!
 # What the proofs of `whir.rs`'s functions share

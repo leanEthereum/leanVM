@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 
 /-!
 # `keccak256_words` (x86-64): the arithmetic of its counts and padding

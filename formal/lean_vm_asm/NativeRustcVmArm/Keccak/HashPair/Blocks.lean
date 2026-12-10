@@ -1,9 +1,9 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.HashPair
 public meta import NativeRustcVmArm.Code.Vm.HashPair
-public meta import NativeRustcArm.Sym
+public meta import Elf.Arm.Sym
 
 /-!
 # `hash_pair`'s blocks, run by the symbolic executor

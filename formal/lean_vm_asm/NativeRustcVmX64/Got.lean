@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Basic
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # GOT regions in VM symbolic environments

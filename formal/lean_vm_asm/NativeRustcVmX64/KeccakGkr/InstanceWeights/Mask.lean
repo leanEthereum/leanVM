@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeVm.Equiv.KeccakRmfe
 public import NativeRustcVm.MemLemmas
 

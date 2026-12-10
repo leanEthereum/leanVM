@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.TableTerms
 public meta import NativeRustcVmArm.Code.Vm.TableTerms
 

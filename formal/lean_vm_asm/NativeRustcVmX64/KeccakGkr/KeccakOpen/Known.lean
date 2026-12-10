@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Defs
 public import NativeRustcX64.Hasher.Bytes
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `keccak_open`: the registers and saved words known around the fold (x86-64)

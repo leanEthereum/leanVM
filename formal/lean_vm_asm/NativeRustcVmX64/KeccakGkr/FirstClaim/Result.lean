@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.FirstClaim.Tail
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `first_claim`: the result (x86-64)

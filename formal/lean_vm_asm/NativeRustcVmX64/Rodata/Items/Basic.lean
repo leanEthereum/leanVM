@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Rodata
 public import NativeRustcVmX64.Placed.Basic
 public import NativeRustcVmX64.Code.Vm
-public import NativeRustcX64.Data
+public import Elf.X64.Data
 
 /-!
 # The data labels of the program

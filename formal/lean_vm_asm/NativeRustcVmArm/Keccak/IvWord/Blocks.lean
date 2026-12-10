@@ -1,9 +1,9 @@
 module
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.IvWord
 public meta import NativeRustcVmArm.Code.Vm.IvWord
-public meta import NativeRustcArm.Sym
+public meta import Elf.Arm.Sym
 
 /-!
 # `iv_word`'s blocks, run by the symbolic executor

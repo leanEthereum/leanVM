@@ -110,7 +110,7 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := base.syntaxModule.toName }] {}
   let ns := base.ns
-  let arch := { base with labels := true }
+  let arch := { base with labels := labelsFor schemes }
   let assembly ← IO.FS.readFile asm
   let names ← match names with
     | some file => readNames file

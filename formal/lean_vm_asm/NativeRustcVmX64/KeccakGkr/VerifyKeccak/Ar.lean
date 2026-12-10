@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyKeccak.Step
 public import NativeRustcVmX64.KeccakGkr.VerifyKeccak.Fx
-public import NativeRustcX64.Spec.Mem
+public import Elf.X64.Spec.Mem
 
 /-!
 # `verify_keccak`: callees' footprints (x86-64)

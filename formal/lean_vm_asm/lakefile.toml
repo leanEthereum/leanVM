@@ -1,0 +1,191 @@
+name = "lean-vm-asm"
+version = "0.1.0"
+defaultTargets = [
+  "VmAsmStatement",
+  "VmAsm",
+  "NativeVm",
+  "NativeRustcVm",
+  "NativeRustcVmArm",
+  "NativeRustcVmX64",
+  "NativeRustcVmArmCode",
+  "NativeRustcVmX64Code",
+]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+
+[[require]]
+name = "elf"
+path = "../elf"
+
+[[require]]
+name = "statement"
+path = "../Statement"
+
+# The callee proofs the leanVM verifier shares with the signature verifiers (`memcpy`, `memset`, Keccak-f).
+[[require]]
+name = "lean-sig-asm"
+path = "../lean_sig_asm"
+
+# The fields' laws (`LeanVM.Parameters.Field`) and CompPoly.
+[[require]]
+name = "lean-vm"
+path = "../lean_vm"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/kevaundray/kraken"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[input_file]]
+name = "rustcVmArmInputs"
+path = "rustc/vm/asm/vm-aarch64.s"
+
+[[input_file]]
+name = "rustcVmX64Inputs"
+path = "rustc/vm/asm/vm-x86_64.s"
+
+[[input_file]]
+name = "rustcVmNames"
+path = "rustc/ingest/vm-names.txt"
+
+# Statement-only definitions and end-theorem records (importing no proofs or Sym).
+[[lean_lib]]
+name = "VmAsmStatement"
+globs = ["VmAsm.Statement.+"]
+
+# Root theorem witnesses pinning `VmAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+[[lean_lib]]
+name = "VmAsm"
+roots = ["VmAsm.X64", "VmAsm.Arm"]
+
+# The model the Rust mirrors and its equivalence with the statement's verifier.
+[[lean_lib]]
+name = "NativeVm"
+globs = ["NativeVm.+"]
+
+# What the two architectures' proofs share.
+[[lean_lib]]
+name = "NativeRustcVm"
+globs = ["NativeRustcVm.+"]
+
+# The proofs about rustc's assembly. No roots: a root would claim every module below it, the `Code`
+# modules too, which belong to the `*Code` libraries (their `needs` make the assembly an input of each
+# `Code` module's trace).
+[[lean_lib]]
+name = "NativeRustcVmArm"
+roots = []
+globs = [
+  "NativeRustcVmArm",
+  "NativeRustcVmArm.Arrays",
+  "NativeRustcVmArm.Arrays.+",
+  "NativeRustcVmArm.Basic",
+  "NativeRustcVmArm.Bus",
+  "NativeRustcVmArm.Bus.+",
+  "NativeRustcVmArm.Field",
+  "NativeRustcVmArm.Field.+",
+  "NativeRustcVmArm.Keccak",
+  "NativeRustcVmArm.Keccak.+",
+  "NativeRustcVmArm.KeccakGkr",
+  "NativeRustcVmArm.KeccakGkr.+",
+  "NativeRustcVmArm.Layout",
+  "NativeRustcVmArm.Layout.+",
+  "NativeRustcVmArm.Mem",
+  "NativeRustcVmArm.Placed",
+  "NativeRustcVmArm.Placed.+",
+  "NativeRustcVmArm.Program",
+  "NativeRustcVmArm.Program.+",
+  "NativeRustcVmArm.Ring",
+  "NativeRustcVmArm.Ring.+",
+  "NativeRustcVmArm.Rodata",
+  "NativeRustcVmArm.Rodata.+",
+  "NativeRustcVmArm.Spec.+",
+  "NativeRustcVmArm.Sumcheck",
+  "NativeRustcVmArm.Sumcheck.+",
+  "NativeRustcVmArm.Tables",
+  "NativeRustcVmArm.Tables.+",
+  "NativeRustcVmArm.Top",
+  "NativeRustcVmArm.Top.+",
+  "NativeRustcVmArm.Transcript",
+  "NativeRustcVmArm.Transcript.+",
+  "NativeRustcVmArm.Whir",
+  "NativeRustcVmArm.Whir.+",
+]
+
+[[lean_lib]]
+name = "NativeRustcVmX64"
+roots = []
+globs = [
+  "NativeRustcVmX64",
+  "NativeRustcVmX64.Arrays",
+  "NativeRustcVmX64.Arrays.+",
+  "NativeRustcVmX64.Basic",
+  "NativeRustcVmX64.Bus",
+  "NativeRustcVmX64.Bus.+",
+  "NativeRustcVmX64.Field",
+  "NativeRustcVmX64.Field.+",
+  "NativeRustcVmX64.Got",
+  "NativeRustcVmX64.Keccak",
+  "NativeRustcVmX64.Keccak.+",
+  "NativeRustcVmX64.KeccakGkr",
+  "NativeRustcVmX64.KeccakGkr.+",
+  "NativeRustcVmX64.Layout",
+  "NativeRustcVmX64.Layout.+",
+  "NativeRustcVmX64.Mem",
+  "NativeRustcVmX64.Placed",
+  "NativeRustcVmX64.Placed.+",
+  "NativeRustcVmX64.Program",
+  "NativeRustcVmX64.Program.+",
+  "NativeRustcVmX64.Ring",
+  "NativeRustcVmX64.Ring.+",
+  "NativeRustcVmX64.Rodata",
+  "NativeRustcVmX64.Rodata.+",
+  "NativeRustcVmX64.Spec.+",
+  "NativeRustcVmX64.Sumcheck",
+  "NativeRustcVmX64.Sumcheck.+",
+  "NativeRustcVmX64.Tables",
+  "NativeRustcVmX64.Tables.+",
+  "NativeRustcVmX64.Top",
+  "NativeRustcVmX64.Top.+",
+  "NativeRustcVmX64.Transcript",
+  "NativeRustcVmX64.Transcript.+",
+  "NativeRustcVmX64.Whir",
+  "NativeRustcVmX64.Whir.+",
+]
+
+[[lean_lib]]
+name = "NativeRustcVmArmCode"
+roots = ["NativeRustcVmArm.Code"]
+globs = ["NativeRustcVmArm.Code.*"]
+needs = ["@/rustcVmArmInputs", "@/rustcVmNames"]
+
+[[lean_lib]]
+name = "NativeRustcVmX64Code"
+roots = ["NativeRustcVmX64.Code"]
+globs = ["NativeRustcVmX64.Code.*"]
+needs = ["@/rustcVmX64Inputs", "@/rustcVmNames"]
+
+[[lean_exe]]
+name = "print-rustc-code-vm-arm"
+root = "PrintRustcCodeArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "print-rustc-code-vm-x64"
+root = "PrintRustcCodeX64"
+srcDir = "cli"
+
+# Non-vacuity witnesses of the linked-ELF statements on layouts of real linked ELFs (not a default target).
+[[lean_lib]]
+name = "VmAsmWitness"
+globs = ["VmAsm.Witness.+"]

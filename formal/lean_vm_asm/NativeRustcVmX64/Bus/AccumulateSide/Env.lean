@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.Vals
 public import NativeRustcVmX64.Ring.Stack
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `accumulate_side`: the blocks' environments (x86-64)

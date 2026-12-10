@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Layout.StackOffsets.Body
-public import NativeRustcX64.Spec.Mem
+public import Elf.X64.Spec.Mem
 public import NativeRustcVmX64.Code.Vm.Memset.Names
 public import NativeRustcVmX64.Code.Vm.StackOffsets.Names
 
