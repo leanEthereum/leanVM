@@ -81,7 +81,7 @@ private theorem tweak_cost (p : PublicParameter) (d : HashDomain) (payload : Has
 attribute [local irreducible] chainWalkWithHash treeFoldWithHash otsLeafWithHash leafHashWithHash
 
 /-- Verification weights one message, 69 chain steps, one leaf and 32 internal nodes. -/
-private theorem verify_by_role (pk : PublicKeyFields) (m : Message) (sig : SignatureFields)
+theorem verify_by_role (pk : PublicKeyFields) (m : Message) (sig : SignatureFields)
     (weight : HashInput → Nat) (msg chain leaf node : Nat)
     (hm : QueryCostAtMost (messageDigestWithHash (m := OracleComp HashSpec) pk.parameter pk.root
       sig.leafIndex m sig.randomizer) weight msg)

@@ -67,6 +67,22 @@ private theorem raw_hidden_le (p root : PublicParameter) (honest : StructuralSit
     change recordedFee p root honest log (.inr x) + 2 * (∑ k ∈ s, _) + _ ≤ 2
     omega
 
+/-- Outside the packed message width a call can pay only the recorded collision fee. -/
+private theorem raw_le_one_of_length (p root : PublicParameter) (honest : StructuralSite → HashInput)
+    (log : PackedLog) (x : HashInput) (width : x.length ≠ 122) :
+    rawPrice p root honest log x ≤ 1 := by
+  classical
+  have outside : ¬ ∃ v, pack v = x := by
+    rintro ⟨⟨⟨p',root',k⟩,m,r⟩,rfl⟩
+    exact width (Common.XmssCost.Verification.digestInput_length r p' root' m k)
+  have ordinary : header x = none := by simp [header, Function.partialInv, outside]
+  have zero : (∑ k ∈ Finset.univ.filter (fun k ↦ k ∉ log.map (fun z ↦ z.1.leafIndex)),
+      headerCost (leafHeader p root k) (.inr x)) = 0 :=
+    Finset.sum_eq_zero fun k _ => ite_eq_right (by simp [ordinary, leafHeader])
+  simp only [rawPrice, zero, Nat.mul_zero, Nat.add_zero]
+  rw [recordedFee]
+  split <;> decide
+
 private theorem raw_hidden_le_weight (p root : PublicParameter) (honest : StructuralSite → HashInput)
     (log : PackedLog) (x : HashInput) :
     rawPrice p root honest log x + chainFee p x ≤ LeanXmss.Verification.packedQueryWeight x := by
@@ -75,22 +91,14 @@ private theorem raw_hidden_le_weight (p root : PublicParameter) (honest : Struct
   split
   · exact raw_hidden_le ..
   · rename_i width
-    have outside : ¬ ∃ v, pack v = x := by
-      rintro ⟨⟨⟨p',root',k⟩,m,r⟩,rfl⟩
-      exact width (Or.inr (Common.XmssCost.Verification.digestInput_length r p' root' m k))
-    have ordinary : header x = none := by simp [header, Function.partialInv, outside]
     have noProbe : chainFee p x = 0 := by
       apply LeanXmss.Verification.ordinary
       rintro a v rfl
       apply width
       left
       simp [chainInput, Common.XmssCost.thInput_length, HashSig.littleEndianBytes]
-    have zero : (∑ k ∈ Finset.univ.filter (fun k ↦ k ∉ log.map (fun z ↦ z.1.leafIndex)),
-        headerCost (leafHeader p root k) (.inr x)) = 0 :=
-      Finset.sum_eq_zero fun k _ => ite_eq_right (by simp [ordinary, leafHeader])
-    simp only [rawPrice, zero, Nat.mul_zero, Nat.add_zero, noProbe]
-    rw [recordedFee]
-    split <;> decide
+    rw [noProbe, Nat.add_zero]
+    exact raw_le_one_of_length p root honest log x (fun h => width (Or.inr h))
 
 private theorem raw_eq (p root : PublicParameter) (honest : StructuralSite → HashInput) (log : PackedLog) (x : HashInput) :
     (rawPrice p root honest log x : ℝ≥0∞)/2^144 = recordedPrice p root honest log x + (2/2^144) * ∑ k, beforePrice p root k log x := by

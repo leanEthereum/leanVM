@@ -1,6 +1,9 @@
 module
 
 public import XmssSecurity.Proof.PackedJointBudget
+import all XmssSecurity.Proof.PackedRecordedBudget
+import all XmssSecurity.Proof.PackedClientExpectation
+import XmssSecurity.Proof.PackedDisclosedCache
 public import XmssSecurity.Proof.PackedSelectionSpent
 public import XmssSecurity.Proof.PackedMaskedRisk
 import all XmssSecurity.Proof.PackedJointBudget
@@ -51,8 +54,8 @@ private theorem client_weighted_cost (a : Adversary1) (pk : PublicKey) (q : Nat)
   · exact fun _ => isWeightBound_pure _ _ 0
 
 /-- At fixed hidden chain values and supported setup, averaging the stopped forgery
-and the blind-probe charge over the randomizer table spends at most two units per direct call and 173 in verification.
-Both charges refer to the same adaptive client and verifier. -/
+and blind-probe losses gives both the per-hash bound and the bound using disclosed
+chain depths. Both apply to the same adaptive client and final verifier. -/
 theorem sum_masked_probe_le (a : Adversary1) (pk : PublicKey) (q : Nat) (bound : OwnBound1 a q)
     (small : q+103 ≤ 2^143) (u : Position → Digest) (ends : Ends) (high : Position → BitVec 112)
     (c : QueryCache HashSpec) (setup : (pk.root,c) ∈ support
@@ -61,7 +64,7 @@ theorem sum_masked_probe_le (a : Adversary1) (pk : PublicKey) (q : Nat) (bound :
     let ctx := fun t => signingContext pk.parameter pk.root ends t c
     (∑ t : RandomizerOutputs, (Pr{let w ← maskedRunAt a pk ends high t c u}[w = true] +
       remaining pk.parameter u ends high (ctx t) x ⟨initialDepths,[]⟩ c)) ≤
-      ∑ _ : RandomizerOutputs, ((2*q+173 : Nat) : ℝ≥0∞)/2^144 := by
+      ∑ _ : RandomizerOutputs, ((2*q + min 173 (2*q+105) : Nat) : ℝ≥0∞)/2^144 := by
   intro x ctx
   classical
   let p := pk.parameter
@@ -95,7 +98,16 @@ theorem sum_masked_probe_le (a : Adversary1) (pk : PublicKey) (q : Nat) (bound :
       rw [← Finset.mul_sum]
       change (spent t (recordedPrice p pk.root honest) + w * ∑ k, spent t (beforePrice p pk.root k)) + _ ≤ _
       rw [← direct_combine p pk.root u ends high (ctx t) honest x st c]
-      exact joint_spent p u ends high (ctx t) honest x _ (client_weighted_cost a pk q bound) st c
+      have joint := joint_spent p u ends high (ctx t) honest x _ (client_weighted_cost a pk q bound) st c
+      have recorded := recorded_spent p u ends high (ctx t) honest x _ (recorded_client a pk q bound) st c
+      have probeBound := remaining_client a pk q bound u ends high (ctx t) rfl c st (covered_setup pk ends c setup)
+      by_cases h : 173 ≤ 2*q+105
+      · rw [min_eq_left h]
+        exact joint
+      · rw [min_eq_right (Nat.le_of_not_ge h)]
+        refine (add_le_add recorded probeBound).trans ?_
+        rw [← ENNReal.add_div, ← Nat.cast_add]
+        exact ENNReal.div_le_div (Nat.cast_le.mpr (by omega)) le_rfl
 
 end XmssSecurity.Bridge.PackedAccounting
 end

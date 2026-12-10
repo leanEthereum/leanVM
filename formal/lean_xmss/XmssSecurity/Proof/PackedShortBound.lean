@@ -73,7 +73,7 @@ private theorem after_setup (a : Adversary1) (pk : PublicKey) (q : Nat) (bound :
     (small : q+103 ≤ 2^143) (ends : Ends) (high : Position → BitVec 112)
     (c : QueryCache HashSpec) (setup : (pk.root,c) ∈ support
       ((simulateQ randomOracle (endpointNode pk.parameter ends treeHeight Concrete.rootNode)).run ∅)) :
-    Pr{let w ← sampleRandomizerOutputs >>= fun t => ($ᵗ (Position → Digest)) >>= winAt a pk ends high t c}[w = true] ≤ ((2*q+173 : Nat) : ℝ≥0∞)/2^144 := by
+    Pr{let w ← sampleRandomizerOutputs >>= fun t => ($ᵗ (Position → Digest)) >>= winAt a pk ends high t c}[w = true] ≤ ((2*q + min 173 (2*q+105) : Nat) : ℝ≥0∞)/2^144 := by
   let x := checkedClient (toModelAdversary a) pk
   let ctx t := signingContext pk.parameter pk.root ends t c
   let cost t u := Pr{let w ← maskedRunAt a pk ends high t c u}[w = true] +
@@ -91,11 +91,11 @@ private theorem bind_cap {A : Type} (draw : ProbComp A) (run : A → ProbComp Bo
   rw [OracleComp.prEvent_bind_eq_tsum]
   exact (mean_mono_support draw (g := fun _ => limit) h).trans (mean_le_const _ _ _ (fun _ => le_rfl))
 
-/-- The packed verifier contributes 173 digest units on the range where cached
-randomizer selection is charged at two units per direct hash call. -/
+/-- The smaller of the weighted verifier allowance and the expected cost of blind probes
+bounds the packed game whenever cached selections cost at most two units per query. -/
 theorem cleanGame_weighted_bound (a : Adversary1) (q : Nat) (bound : OwnBound1 a q)
     (small : q+103 ≤ 2^143) :
-    Pr{let w ← cleanGame a}[w = true] ≤ ((2*q+173 : Nat) : ℝ≥0∞)/2^144 := by
+    Pr{let w ← cleanGame a}[w = true] ≤ ((2*q + min 173 (2*q+105) : Nat) : ℝ≥0∞)/2^144 := by
   let after p (r : Chain → ChainRest) := do
     let (root,c) ← (simulateQ randomOracle (endpointNode p (chainEndpoints r) treeHeight Concrete.rootNode)).run ∅
     let t ← sampleRandomizerOutputs
