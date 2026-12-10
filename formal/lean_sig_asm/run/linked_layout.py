@@ -8,9 +8,17 @@ framed context)
 come from the reference object assembled from `rustc/asm/signatures-<arch>.s`. On
 x86-64, the instruction sizes come from `llvm-objdump` on the linked ELF, with the `nop`s of one
 alignment directive merged into one site, as Kraken's `.nopalign` is one directive.
+
+As a script, writes the checked layout of an ELF as the JSON that `run-elf-arm` and `run-elf-x64`
+read with `--layout` (`layout_json`):
+  linked_layout.py [--scheme sphincs|xmss] --arch aarch64|x86_64 --elf ELF --emit-layout-json PATH
+                   [--checker-arg ARG]...
 """
 
+import argparse
 import importlib.util
+import json
+import os
 import pathlib
 import re
 import struct
@@ -181,6 +189,22 @@ def inspect_elf(arch, elf_path, clang, objdump, checker_args=(), asm_path=None, 
     return funcs, rodata, got_slots, fn_sizes, wrappers, tables
 
 
+def layout_json(arch, funcs, rodata, got_slots, fn_sizes, load_bias=0):
+    """The layout that `run-elf-arm` and `run-elf-x64` read with `--layout`, from the values of
+    `inspect_elf`, each address shifted by `load_bias`: `funcs` (name to `vaddr`, `size` and, on
+    x86-64, `instr_sizes`), `rodata` (table key to address) and `got_slots` (name to address)."""
+    return {
+        "arch": arch,
+        "load_bias": load_bias,
+        "funcs": {
+            name: {"vaddr": vaddr + load_bias, "size": size, "instr_sizes": fn_sizes.get(name, [])}
+            for name, (vaddr, size) in funcs.items()
+        },
+        "rodata": {k: v + load_bias for k, v in rodata.items()},
+        "got_slots": {k: v + load_bias for k, v in got_slots.items()},
+    }
+
+
 def elf_type(elf_path):
     """`(e_type, e_machine, first PT_LOAD vaddr - offset)` of a little-endian ELF64 file."""
     data = pathlib.Path(elf_path).read_bytes()
@@ -235,3 +259,25 @@ def check_sites(path, all_sites, executed, update=False):
 def site_key(name):
     sym, off = name.rsplit("+", 1)
     return sym, int(off, 16)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Write the checked layout of a linked ELF as JSON")
+    parser.add_argument("--scheme", choices=sorted(SCHEMES), default="sphincs")
+    parser.add_argument("--arch", choices=sorted(ARCH_SUFFIX), required=True)
+    parser.add_argument("--elf", required=True, help="Linked ELF with the scheme's proved verifier")
+    parser.add_argument("--emit-layout-json", required=True, help="Where to write the layout JSON")
+    parser.add_argument("--checker-arg", action="append", default=[], help="Argument for the scheme's checker")
+    parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
+    parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
+    args = parser.parse_args()
+    funcs, rodata, got_slots, fn_sizes, _, _ = inspect_elf(
+        args.arch, args.elf, args.clang, args.objdump, args.checker_arg, scheme=args.scheme
+    )
+    out = pathlib.Path(args.emit_layout_json)
+    out.write_text(json.dumps(layout_json(args.arch, funcs, rodata, got_slots, fn_sizes), indent=2))
+    print(f"Wrote {args.arch} layout JSON to {out}")
+
+
+if __name__ == "__main__":
+    main()
