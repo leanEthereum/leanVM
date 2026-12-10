@@ -278,6 +278,7 @@ def keccak_row(
     be: int = 0,
     place: Optional[int] = None,
     split: Optional[int] = None,
+    imm: Optional[int] = None,
 ) -> None:
     """One `KECCAK` with every operand named and no padding added: `cells` the
     nine message cells (a list; a literal 0 the shared zero cell, the 7th and
@@ -291,6 +292,8 @@ def keccak_row(
       is read with its bytes below `p` zero, and `lo` holds them in its low
       limb, its other bytes zero.
     - `be` (with `odd`): cell 2's two limbs are lanes 3 and 4 byte-reversed.
+    - `imm=`: a compile-time element of K below 2^40, added to cell 2's high
+      limb (after which `be` reverses it).
     - `out` is a stack run of the cells written: the output state's first cell,
       its first two under `out_two`, all thirteen under `out_all`, in the
       layout `out_odd` names.

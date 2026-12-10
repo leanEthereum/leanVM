@@ -41,7 +41,7 @@ pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
 }
 
 /// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `out_two`, 3 `out_all`, 4 `be`, 5 to 12 `place = 2c`, 13
-/// and 14 `split = 58, 76`.
+/// and 14 `split = 58, 76`, and the immediate from bit 24 on.
 #[derive(Clone, Copy, Debug)]
 pub struct Flags {
     pub odd: bool,
@@ -53,6 +53,7 @@ pub struct Flags {
     pub place: Option<usize>,
     /// The split point.
     pub split: Option<usize>,
+    pub imm: u64,
 }
 
 impl Flags {
@@ -70,6 +71,7 @@ impl Flags {
                 .enumerate()
                 .find(|&(k, _)| f(13 + k))
                 .map(|(_, p)| p),
+            imm: word >> 24,
         }
     }
 
@@ -78,7 +80,7 @@ impl Flags {
         let x = Self::of(word);
         let places = (word >> 5 & 0xff).count_ones();
         let splits = (word >> 13 & 0b11).count_ones();
-        word >> 15 == 0
+        word >> 15 & 0x1ff == 0
             && !(x.out_two && x.out_all)
             && places <= 1
             && (places == 0 || (x.out_two && !x.out_odd))
@@ -105,7 +107,8 @@ pub fn message_limb(fl: Flags, a: &[u64; 25], c: usize, lane: Option<usize>, hig
     let Some(l) = lane else {
         return fill;
     };
-    match (c, high) {
+    let imm = if c == 2 && high { fl.imm } else { 0 };
+    imm ^ match (c, high) {
         (2, _) if fl.be => a[l].swap_bytes(),
         (c, false) => match fl.split_cell() {
             Some((cell, bytes)) if cell == c => a[l] ^ low(a[l], bytes),

@@ -4,7 +4,7 @@ use crate::bytecode::Bytecode;
 use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
 use crate::keccak::{
-    INPUT_WORDS, IW_BSW_3, IW_BSW_4, IW_FILL_LO, IW_LO16_7, IW_LO32_9, KeccakShape, OUTPUT_WORDS, output_words,
+    INPUT_WORDS, IW_BSW_3, IW_BSW_4, IW_FILL_LO, IW_IMM, IW_LO16_7, IW_LO32_9, KeccakShape, OUTPUT_WORDS, output_words,
     window_word,
 };
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
@@ -377,7 +377,8 @@ pub const KECCAK_SPLITS: [(usize, usize, usize); 2] = [(58, 4, IW_LO16_7), (76, 
 
 /// What limb `high` of message cell `cell` adds to the lane its layout puts there, as terms `(flag, column, e)` over
 /// local columns, each `g^e·flag·column`, or `g^e·column` with no flag: under a split the cell's bytes below the
-/// split point are the low part's (their lane bits cancel), and under `be` the address cell's lanes read byte-reversed.
+/// split point are the low part's (their lane bits cancel), under `be` the address cell's lanes read byte-reversed, and
+/// the immediate is added to cell 2's high limb.
 pub fn keccak_limb_terms(cell: usize, high: bool) -> Vec<(Option<usize>, Option<usize>, u64)> {
     let iw = |v: usize| Some(KECCAK_INW + v);
     let input = |lane: usize| Some(KECCAK_IN + lane);
@@ -390,7 +391,7 @@ pub fn keccak_limb_terms(cell: usize, high: bool) -> Vec<(Option<usize>, Option<
         .collect();
     match (cell, high) {
         (2, false) => terms.extend([(be, input(3), 0), (be, iw(IW_BSW_3), 0)]),
-        (2, true) => terms.extend([(be, input(4), 0), (be, iw(IW_BSW_4), 0)]),
+        (2, true) => terms.extend([(be, input(4), 0), (be, iw(IW_BSW_4), 0), (None, iw(IW_IMM), 0)]),
         _ => {}
     }
     terms
@@ -593,6 +594,8 @@ pub const KECCAK_FLAG_PLACE: usize = 5;
 /// The two splits, `KECCAK_SPLITS[k]` at `KECCAK_FLAG_SPLIT + k`.
 pub const KECCAK_FLAG_SPLIT: usize = 13;
 pub const KECCAK_FLAGS: usize = 15;
+/// The immediate, an integer below `2^40`: the flag word's bits from this one on, added to cell 2's high limb.
+pub const KECCAK_IMM_SHIFT: usize = 24;
 /// The columns of the flag word and of `fill1`.
 pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "F");
 pub const KECCAK_FILL1_COL: usize = col_index(KECCAK_HEAD, "fill1");
@@ -905,18 +908,22 @@ mod tests {
             .collect()
     }
 
-    /// `keccak_flags_are_valid` is the description's rule on every word below `2^15` and on words above.
+    /// `keccak_flags_are_valid` is the description's rule on every word below `2^24`, and an immediate above changes
+    /// nothing.
     #[test]
     fn keccak_flag_validity_is_the_models() {
-        for word in 0..1u64 << KECCAK_FLAGS {
+        for word in 0..1u64 << KECCAK_IMM_SHIFT {
             assert_eq!(
                 crate::keccak_flags_are_valid(word),
                 Flags::valid(word),
                 "word {word:#x}"
             );
         }
-        for word in [1u64 << 15, 1 << 31, 1 << 40, 1 << 63] {
-            assert!(!crate::keccak_flags_are_valid(word));
+        for imm in [1u64, 1 << 20, (1 << 40) - 1] {
+            for word in [0, 1 << KECCAK_FLAG_BE | 1, 1 << KECCAK_FLAG_BE] {
+                let with = word | imm << KECCAK_IMM_SHIFT;
+                assert_eq!(crate::keccak_flags_are_valid(with), crate::keccak_flags_are_valid(word));
+            }
         }
     }
 
@@ -1029,6 +1036,7 @@ mod tests {
         let key = |x: &(E, [E; 2])| (x.0.c0, x.0.c1);
         for word in valid_words() {
             for _ in 0..4 {
+                let word = word | rng.next() >> KECCAK_IMM_SHIFT << KECCAK_IMM_SHIFT;
                 let mut row = row(&mut rng, word, &t.columns);
                 let mut got = accesses(t, &row.cols);
                 got.sort_by_key(key);

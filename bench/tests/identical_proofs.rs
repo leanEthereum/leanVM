@@ -221,8 +221,13 @@ struct Case {
     out: [Option<(u64, u64)>; 13],
 }
 
-/// A random row of `fl`, from the row model. A placed write's cells hold random bytes around the value.
+/// A random row of `fl` with a random immediate, from the row model. A placed write's cells hold random bytes around
+/// the value.
 fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
+    let fl = KeccakFlags {
+        imm: rng.next() >> verifier::layout::KECCAK_IMM_SHIFT,
+        ..fl
+    };
     let model = Flags::of(fl.word().expect("a valid flag word"));
     let a: [u64; 25] = std::array::from_fn(|_| rng.next());
     let fill = rng.next();
@@ -263,6 +268,7 @@ fn valid_flags() -> Vec<KeccakFlags> {
                 be: f.be,
                 place: f.place.map(|o| o as u8),
                 split: f.split.map(|p| p as u8),
+                imm: f.imm,
             };
             assert_eq!(flags.word(), Some(word), "{f:?}");
             flags

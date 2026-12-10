@@ -4194,12 +4194,11 @@ def wots_chain(c, k, his0, stream, i: Const, d: Const, steps: Const):
         run = StackBuf(2)
         hint_witness(run, "wots_chain")
         for j in unroll(d, steps):
-            adrs = his0 + Y_TOWER * const(i * 2 ** 32 + j)
             if const(j + 1 == steps):
-                keccak_row([c[0], c[1], adrs, run[0], k[2], k[0], k[0], k[1], k[3]], stream[m:m + 2], lo=run[1], odd=1, be=1, split=58, out_two=1, place=2 * (i % 8))
+                keccak_row([c[0], c[1], his0, run[0], k[2], k[0], k[0], k[1], k[3]], stream[m:m + 2], lo=run[1], odd=1, be=1, split=58, out_two=1, place=2 * (i % 8), imm=const(i * 2 ** 32 + j))
             else:
                 nxt = StackBuf(2)
-                keccak_row([c[0], c[1], adrs, run[0], k[2], k[0], k[0], k[1], k[3]], nxt, lo=run[1], odd=1, be=1, split=58, out_two=1, place=0)
+                keccak_row([c[0], c[1], his0, run[0], k[2], k[0], k[0], k[1], k[3]], nxt, lo=run[1], odd=1, be=1, split=58, out_two=1, place=0, imm=const(i * 2 ** 32 + j))
                 run = nxt
     return
 
@@ -4216,14 +4215,14 @@ def lx_group(c, k, his0, stream, powers, product, encoded, g: Const, v: Const):
 
 
 @inline
-def lx_node(c, k, adrs, runs, z: Const, bit: Const):
+def lx_node(c, k, adrs, runs, z: Const, low: Const, bit: Const):
     # Node z, the parent of the run runs[3 (z - 1)..3 z] (its two children, then zeros), written into its own parent's
     # run as its left child (bit 0) or its right one, at byte 18; the root into the claim's digest input, at byte 4 of
-    # c[3], where the claim holds it.
+    # c[3], where the claim holds it. Its address is the cell `adrs` plus z and the index's bits `low` in the immediate.
     if const(z == LX_HEIGHT):
-        keccak_row([c[0], c[1], adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], c[3:5], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=4)
+        keccak_row([c[0], c[1], adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], c[3:5], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=4, imm=const(z * 2 ** 32 + low))
     else:
-        keccak_row([c[0], c[1], adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], runs[3 * z + bit:3 * z + bit + 2], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=2 * bit)
+        keccak_row([c[0], c[1], adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], runs[3 * z + bit:3 * z + bit + 2], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=2 * bit, imm=const(z * 2 ** 32 + low))
     return
 
 
@@ -4231,7 +4230,7 @@ def lx_node(c, k, adrs, runs, z: Const, bit: Const):
 def lx_window(c, k, shifted, runs, his, xs, states, w: Const, b: Const):
     # Window w of the path, whose index bits are b's: node z = LX_WINDOW w + r, placed by bit r of b. Its address is
     # (TREE, 0, z, leaf >> z): shifted[r] holds the type and his[w + 1] x^(LX_WINDOW - r), the bits above the window,
-    # and the arm adds z and b >> r. Window 0's node 0 is the leaf, the one-time key's last block: its cells, XORed into
+    # and the immediate z and b >> r. Window 0's node 0 is the leaf, the one-time key's last block: its cells, XORed into
     # the state before, at the end of `xs`, its capacity cells the last of `states`. Returns
     # his[w] as his[w + 1] and b spell it, which the dispatch writes where the hinted his[w] already is: so the index
     # the addresses use is the one the path takes.
@@ -4243,7 +4242,7 @@ def lx_window(c, k, shifted, runs, his, xs, states, w: Const, b: Const):
             at = KECCAK_STATE * (WOTS_BLOCKS - 2)
             keccak_row([xs[o], xs[o + 1], xs[o + 2], xs[o + 3], xs[o + 4], xs[o + 5], xs[o + 6], xs[o + 7], xs[o + 8]], runs[bit:bit + 2], cap=states[at + 9:at + KECCAK_STATE], odd=1 - (WOTS_BLOCKS - 1) % 2, out_two=1, place=2 * bit)
         else:
-            lx_node(c, k, shifted[r] + Y_TOWER * const(z * 2 ** 32 + b // 2 ** r), runs, z, bit)
+            lx_node(c, k, shifted[r], runs, z, b // 2 ** r, bit)
     return his[w + 1] * GEN ** LX_WINDOW + b
 
 
@@ -4252,7 +4251,7 @@ def lx_top_window(c, k, runs, w: Const, b: Const):
     # The top window, nothing above it: his[w] is b alone.
     for r in unroll(0, LX_WINDOW):
         z = const(LX_WINDOW * w + r)
-        lx_node(c, k, LX_NODE_TYPE + Y_TOWER * const(z * 2 ** 32 + b // 2 ** r), runs, z, b // 2 ** r % 2)
+        lx_node(c, k, k[5], runs, z, b // 2 ** r, b // 2 ** r % 2)
     return const(b)
 
 
@@ -4275,13 +4274,14 @@ def verify_lean_xmss(signer, byte_bits):
     claim[1] = signer[GEN]
     keccak_cells(c, claim)
     # The constant message cells every row reads: two zeros (a run), then the padding past a chain step's value, lane
-    # 16's closing byte and the padding past a node's children.
-    k = StackBuf(5)
+    # 16's closing byte and the padding past a node's children; then the top window's address cell, (TREE, 0).
+    k = StackBuf(6)
     k[0] = 0
     k[1] = 0
     k[2] = PAD_CHAIN
     k[3] = PAD_LAST
     k[4] = PAD_NODE
+    k[5] = LX_NODE_TYPE
 
     # The leaf index rides the signature: his[w] is `leaf_index >> (LX_WINDOW * w)`, a field's value, and each window
     # of LX_WINDOW bits is hinted again in the exponent, range checked and dispatched on by the path (`lx_window`).
@@ -4364,7 +4364,7 @@ def verify_lean_xmss(signer, byte_bits):
                     shifted[r] = LX_NODE_TYPE + Y_TOWER * GEN ** (LX_WINDOW - r) * his[w + 1]
             his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda b: lx_window(c, k, shifted, runs, his, xs, states, w, b))
     # The root, node LX_HEIGHT, its address (TREE, 0, LX_HEIGHT, 0).
-    lx_node(c, k, LX_NODE_TYPE + Y_TOWER * const(LX_HEIGHT * 2 ** 32), runs, LX_HEIGHT, 0)
+    lx_node(c, k, k[5], runs, LX_HEIGHT, 0, 0)
     return
 
 
@@ -4399,13 +4399,13 @@ def sp_md_bits(acc, ch: Const, w: Const, k: Const, q: Const):
 
 
 @inline
-def sp_node(c, c1, k, adrs, runs, out, z: Const, bit: Const, top: Const, at: Const, place: Const):
+def sp_node(c, c1, k, adrs, runs, out, z: Const, imm: Const, bit: Const, top: Const, at: Const, place: Const):
     # Node z of a tree, the parent of the run runs[3 (z - 1)..3 z], written into its parent's run by `bit`, or, when
-    # `top`, into out[at:at + 2] at byte `place`.
+    # `top`, into out[at:at + 2] at byte `place`; its address the cell `adrs` plus the immediate.
     if const(top == 1):
-        keccak_row([c[0], c1, adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], out[at:at + 2], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=place)
+        keccak_row([c[0], c1, adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], out[at:at + 2], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=place, imm=imm)
     else:
-        keccak_row([c[0], c1, adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], runs[3 * z + bit:3 * z + bit + 2], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=2 * bit)
+        keccak_row([c[0], c1, adrs, runs[3 * z - 3], runs[3 * z - 2], k[4], k[0], k[1], k[3]], runs[3 * z + bit:3 * z + bit + 2], lo=runs[3 * z - 1], odd=1, be=1, split=76, out_two=1, place=2 * bit, imm=imm)
     return
 
 
@@ -4413,14 +4413,14 @@ def sp_node(c, c1, k, adrs, runs, out, z: Const, bit: Const, top: Const, at: Con
 def sp_fors_low(c, k, shifted, sec, runs, ch: Const, b: Const):
     # A FORS tree's leaf, over its hinted secret, and the nodes up to SP_FORS_HALF - 1, each placed by its bit of b, the
     # leaf index's low half. Node z's index is (ch, high half, b) >> z: shifted[z] holds the type and the high half at
-    # x^(SP_FORS_HALF - z), and the arm adds z and the rest.
+    # x^(SP_FORS_HALF - z), and the immediate z and the rest.
     for z in unroll(0, SP_FORS_HALF):
         bit = b // 2 ** z % 2
-        adrs = shifted[z] + Y_TOWER * const(z * 2 ** 32 + ch * 2 ** (SP_FORS_HEIGHT - z) + b // 2 ** z)
+        imm = const(z * 2 ** 32 + ch * 2 ** (SP_FORS_HEIGHT - z) + b // 2 ** z)
         if const(z == 0):
-            keccak_row([c[0], c[1], adrs, sec[0], k[2], k[0], k[0], k[1], k[3]], runs[bit:bit + 2], lo=sec[1], odd=1, be=1, split=58, out_two=1, place=2 * bit)
+            keccak_row([c[0], c[1], shifted[z], sec[0], k[2], k[0], k[0], k[1], k[3]], runs[bit:bit + 2], lo=sec[1], odd=1, be=1, split=58, out_two=1, place=2 * bit, imm=imm)
         else:
-            sp_node(c, c[1], k, adrs, runs, runs, z, bit, 0, 0, 0)
+            sp_node(c, c[1], k, shifted[z], runs, runs, z, imm, bit, 0, 0, 0)
     return
 
 
@@ -4444,12 +4444,12 @@ def sp_fors_high(c, k, base, runs, roots, acc, ch: Const, h: Const, q: Const):
     # arm knows whole. The top node writes the root where the FORS key's stream holds it, byte 40 + 18 ch. Returns h,
     # which pins the low half's cells, and acc with its bits.
     for z in unroll(SP_FORS_HALF, SP_FORS_HEIGHT + 1):
-        adrs = base + Y_TOWER * const(z * 2 ** 32 + ch * 2 ** (SP_FORS_HEIGHT - z) + h // 2 ** (z - SP_FORS_HALF))
+        imm = const(z * 2 ** 32 + ch * 2 ** (SP_FORS_HEIGHT - z) + h // 2 ** (z - SP_FORS_HALF))
         if const(z == SP_FORS_HEIGHT):
             m = (48 + 18 * ch) // 16 - 3
-            sp_node(c, c[1], k, adrs, runs, roots, z, 0, 1, m, 2 * (ch % 8))
+            sp_node(c, c[1], k, base, runs, roots, z, imm, 0, 1, m, 2 * (ch % 8))
         else:
-            sp_node(c, c[1], k, adrs, runs, runs, z, h // 2 ** (z - SP_FORS_HALF) % 2, 0, 0, 0)
+            sp_node(c, c[1], k, base, runs, runs, z, imm, h // 2 ** (z - SP_FORS_HALF) % 2, 0, 0, 0)
     return const(h), sp_md_bits(acc, ch, 1, h, q)
 
 
@@ -4555,7 +4555,7 @@ def sp_layer(c0, c1, kc, m0, m1, byte_bits):
 def sp_window(c, c1, k, base, shifted, last, runs, out, above: Const, lo: Const, n: Const, top: Const, b: Const):
     # Levels lo to lo + n - 1 of a layer's tree, the window whose index bits are b's: node z placed by bit z - lo of b,
     # its address the type in `base`, the index above the window at x^(lo + n - z) when `above` (shifted[z - lo]
-    # holds both), then z and b >> (z - lo). Node 0 is the leaf, the key's last block (`last`). The tree's top node,
+    # holds both), then z and b >> (z - lo) in the immediate. Node 0 is the leaf, the key's last block (`last`). The tree's top node,
     # when `top`, writes its root into `out` at byte 0, the next layer's encoding run.
     for r in unroll(0, n):
         z = const(lo + r)
@@ -4564,11 +4564,11 @@ def sp_window(c, c1, k, base, shifted, last, runs, out, above: Const, lo: Const,
             keccak_row([last[0], last[1], last[2], last[3], last[4], last[5], last[6], last[7], last[8]], runs[bit:bit + 2], cap=last[9:KECCAK_STATE], odd=0, out_two=1, place=2 * bit)
         else:
             if const(above == 1):
-                sp_node(c, c1, k, shifted[r] + Y_TOWER * const(z * 2 ** 32 + b // 2 ** r), runs, runs, z, bit, 0, 0, 0)
+                sp_node(c, c1, k, shifted[r], runs, runs, z, const(z * 2 ** 32 + b // 2 ** r), bit, 0, 0, 0)
             else:
-                sp_node(c, c1, k, base + Y_TOWER * const(z * 2 ** 32 + b // 2 ** r), runs, runs, z, bit, 0, 0, 0)
+                sp_node(c, c1, k, base, runs, runs, z, const(z * 2 ** 32 + b // 2 ** r), bit, 0, 0, 0)
     if const(top == 1):
-        sp_node(c, c1, k, base + Y_TOWER * const((lo + n) * 2 ** 32), runs, out, lo + n, 0, 1, 0, 0)
+        sp_node(c, c1, k, base, runs, out, lo + n, const((lo + n) * 2 ** 32), 0, 1, 0, 0)
     return
 
 
@@ -4586,7 +4586,7 @@ def sp_top_window(c, c2, k, shifted, last, runs, h, acc, above: Const, lo: Const
     # Window lo of the top layer's path (`sp_window`), its n index bits b's low ones, b at bit `at` of acc's limb, the
     # top window's highest bit unused. Returns the index from bit lo up as h and b spell it, which the dispatch writes
     # where the hinted one already is, and acc with b.
-    sp_window(c, c2, k, SP_TREE_TYPE, shifted, last, runs, runs, above, lo, n, 0, const(b % 2 ** n))
+    sp_window(c, c2, k, k[6], shifted, last, runs, runs, above, lo, n, 0, const(b % 2 ** n))
     return h * GEN ** n + const(b % 2 ** n), acc + const(b * 2 ** at)
 
 
@@ -4601,13 +4601,14 @@ def verify_lean_sphincs(signer, byte_bits):
     claim[0] = signer[GEN ** 0]
     claim[1] = signer[GEN]
     keccak_cells(c, claim)
-    k = StackBuf(6)
+    k = StackBuf(7)
     k[0] = 0
     k[1] = 0
     k[2] = PAD_CHAIN
     k[3] = PAD_LAST
     k[4] = PAD_NODE
     k[5] = 1
+    k[6] = SP_TREE_TYPE
 
     # The index's pieces (SP_L0 ...), and its windows in the exponent, each a byte or less of the digest: digest byte 23
     # (the bottom leaf and 3 unused bits), the middle leaf, then the top leaf's bits 0 to 2, 3 to 10 and 11 to 17 with
@@ -4699,7 +4700,7 @@ def verify_lean_sphincs(signer, byte_bits):
     hx[SP_H3], acc1 = match(log(wins[3]), range(0, 256), lambda b: sp_top_window(c, c2, k, s8, last2, runs2, hx[SP_H11], acc1, 1, 3, 8, 40, b))
     hx[SP_H11], acc1 = match(log(wins[4]), range(0, 256), lambda b: sp_top_window(c, c2, k, s8, last2, runs2, 0, acc1, 0, 11, 7, 32, b))
     # The root, node 18, into the claim's digest input at byte 4 of c[3], where the claim holds PK.root.
-    sp_node(c, c2, k, SP_TREE_TYPE + Y_TOWER * const(18 * 2 ** 32), runs2, c, 18, 0, 1, 3, 4)
+    sp_node(c, c2, k, k[6], runs2, c, 18, const(18 * 2 ** 32), 0, 1, 3, 4)
 
     # The digest: what the windows spell, and its last lane, unused, hinted in K.
     junk = hint_witness("sp_junk")

@@ -694,6 +694,8 @@ pub fn execute(
                 } else {
                     input[isa::RATE_CELLS - 1].c1
                 };
+                // The immediate is added to the address cell's high limb.
+                input[2].c1 ^= fl.imm;
                 let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
                 // The address cell holds its lanes byte-reversed.
                 if fl.be {

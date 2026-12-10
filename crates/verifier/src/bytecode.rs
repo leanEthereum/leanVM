@@ -119,7 +119,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): not both the two-cell write and the whole state; at most
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`), its immediate from bit `KECCAK_IMM_SHIFT` on: not both the two-cell write and the whole state; at most
 /// one placed write, a mode of the two-cell write in the even output layout; at most one split; a split and the
 /// big-endian address cell on an odd row.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
@@ -127,7 +127,7 @@ pub fn keccak_flags_are_valid(word: u64) -> bool {
     let odd = flag(KECCAK_FLAG_IN_ODD);
     let places = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones();
     let splits = (word >> KECCAK_FLAG_SPLIT & 0b11).count_ones();
-    word >> KECCAK_FLAGS == 0
+    word & ((1 << KECCAK_IMM_SHIFT) - (1 << KECCAK_FLAGS)) == 0
         && !(flag(KECCAK_FLAG_OUT_TWO) && flag(KECCAK_FLAG_OUT_ALL))
         && places <= 1
         && (places == 0 || (flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ODD)))

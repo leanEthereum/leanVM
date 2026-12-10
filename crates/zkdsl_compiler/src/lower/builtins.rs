@@ -71,11 +71,12 @@ impl FnLower<'_> {
     /// the stack run the flags write (`KeccakFlags::written`: 13, 2 or 1 cells); `cap` the four capacity cells, a run
     /// (the shared zero run by default); `lo` the split cell's low part, one cell (the shared zero cell by default).
     /// The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `out_two`, `out_all`, `be` (0 or
-    /// 1), `place=o` (an even byte offset below 16) and `split=p` (58 or 76), and they must form a bytecode word the
-    /// verifier accepts.
+    /// 1), `place=o` (an even byte offset below 16) and `split=p` (58 or 76), and `imm=`, a compile-time element of K
+    /// below `2^40` in the field's arithmetic, added to cell 2's high limb; they must form a bytecode word the verifier
+    /// accepts.
     fn lower_keccak_row(&mut self, args: &[Expr]) {
         const BITS: [&str; 5] = ["odd", "out_odd", "out_two", "out_all", "be"];
-        let allowed: Vec<&str> = ["cap", "lo", "place", "split"].into_iter().chain(BITS).collect();
+        let allowed: Vec<&str> = ["cap", "lo", "place", "split", "imm"].into_iter().chain(BITS).collect();
         let kwargs = self.keccak_kwargs(args, "keccak_row", &["cells", "out"], &allowed);
         let bit = |key: &str| self.keccak_int(&kwargs, key, 1) == Some(1);
         let byte = |key: &str| self.keccak_int(&kwargs, key, u128::from(u8::MAX)).map(|v| v as u8);
@@ -87,6 +88,11 @@ impl FnLower<'_> {
             be: bit("be"),
             place: byte("place"),
             split: byte("split"),
+            // A compile-time element of K, in the field's arithmetic (`+` XOR, `*` the product).
+            imm: kwargs.get("imm").map_or(0, |e| match self.try_field_const(e) {
+                Some(v) if v.c1 == 0 => v.c0,
+                _ => self.fail(format!("keccak_row imm= is a compile-time element of K, got `{e:?}`")),
+            }),
         };
         if flags.word().is_none() {
             self.fail(format!(

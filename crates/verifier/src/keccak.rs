@@ -11,7 +11,7 @@ use std::ops::{Add, AddAssign};
 
 use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
-use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS};
+use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, KECCAK_IMM_SHIFT, QKECCAK_SLOTS};
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{VerifierError, require};
@@ -160,16 +160,17 @@ pub fn value_window(value: &[u64; 3], s: isize) -> u64 {
 /// slots carry the table's head columns in order.
 pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
 pub const FILL_SLOT: usize = QKECCAK_SLOTS + KECCAK_FILL1_COL;
-/// The input words: the flags, then `lo16(in_7)` and `lo32(in_9)` (a split cell's low bytes), `bswap(in_3)` and
-/// `bswap(in_4)` (the address lanes read big endian), and `lo16`, `lo32`, `lo48` of `fill1` (a placed write's partial
-/// fill).
-pub const INPUT_WORDS: usize = KECCAK_FLAGS + 7;
-pub const IW_LO16_7: usize = KECCAK_FLAGS;
-pub const IW_LO32_9: usize = KECCAK_FLAGS + 1;
-pub const IW_BSW_3: usize = KECCAK_FLAGS + 2;
-pub const IW_BSW_4: usize = KECCAK_FLAGS + 3;
+/// The input words: the flags, then the immediate (`F`'s bits from `KECCAK_IMM_SHIFT` on), `lo16(in_7)` and
+/// `lo32(in_9)` (a split cell's low bytes), `bswap(in_3)` and `bswap(in_4)` (the address lanes read big endian), and
+/// `lo16`, `lo32`, `lo48` of `fill1` (a placed write's partial fill).
+pub const INPUT_WORDS: usize = KECCAK_FLAGS + 8;
+pub const IW_IMM: usize = KECCAK_FLAGS;
+pub const IW_LO16_7: usize = KECCAK_FLAGS + 1;
+pub const IW_LO32_9: usize = KECCAK_FLAGS + 2;
+pub const IW_BSW_3: usize = KECCAK_FLAGS + 3;
+pub const IW_BSW_4: usize = KECCAK_FLAGS + 4;
 /// `lo_(2b)(fill1)` for `b = 1, 2, 3`.
-pub const IW_FILL_LO: usize = KECCAK_FLAGS + 4;
+pub const IW_FILL_LO: usize = KECCAK_FLAGS + 5;
 
 static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
     let mut t = WordWindows::new();
@@ -177,6 +178,7 @@ static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
     while v < INPUT_WORDS {
         match v {
             _ if v < KECCAK_FLAGS => t.push(v, window(FLAG_SLOT, v, 1, 0)),
+            IW_IMM => t.push(v, window(FLAG_SLOT, KECCAK_IMM_SHIFT, K_BITS - KECCAK_IMM_SHIFT, 0)),
             IW_LO16_7 => t.push(v, window(7, 0, 16, 0)),
             IW_LO32_9 => t.push(v, window(9, 0, 32, 0)),
             // The lane read big endian: its bytes reversed.

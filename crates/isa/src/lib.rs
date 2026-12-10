@@ -103,7 +103,7 @@ pub enum Op {
     /// two consecutive cells from `run`, and the cell `b8`; and whose capacity lanes 17..25 the four cells from `cap`
     /// give. Under `split = p` the message cell holding byte `p` is two cells, its bytes from `p` the regular one's
     /// and its bytes below `p` the cell `lo`'s, each zero elsewhere; with no split `lo` is a zero cell. Under `be`
-    /// the address cell, message cell 2, holds its lanes byte-reversed.
+    /// the address cell, message cell 2, holds its lanes byte-reversed; the immediate `imm` is added to its high limb.
     ///
     /// The output: the state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`, in
     /// the layout `out_odd` names; under `place = o` the two cells hold the output's first 18 bytes at their byte `o`,
@@ -135,13 +135,19 @@ pub struct KeccakFlags {
     pub place: Option<u8>,
     /// A split at byte `p` of the input, 58 or 76 (`verifier::layout::KECCAK_SPLITS`).
     pub split: Option<u8>,
+    /// The immediate, below `2^40`, added to the address cell's (message cell 2's) high limb: the flag word's bits from
+    /// `verifier::layout::KECCAK_IMM_SHIFT` on.
+    pub imm: u64,
 }
 
 impl KeccakFlags {
-    /// The bytecode word, or `None` if `place` or `split` names no flag or the flags combine as no word may
-    /// ([`verifier::keccak_flags_are_valid`]).
+    /// The bytecode word, or `None` if `place` or `split` names no flag, the immediate is `2^40` or more, or the flags
+    /// combine as no word may ([`verifier::keccak_flags_are_valid`]).
     pub fn word(&self) -> Option<u64> {
         use verifier::layout::*;
+        if self.imm >> (64 - KECCAK_IMM_SHIFT) != 0 {
+            return None;
+        }
         let place = match self.place {
             None => 0,
             Some(o) if o % 2 == 0 && o < 16 => 1 << (KECCAK_FLAG_PLACE + o as usize / 2),
@@ -161,7 +167,11 @@ impl KeccakFlags {
             (self.out_all, KECCAK_FLAG_OUT_ALL),
             (self.be, KECCAK_FLAG_BE),
         ];
-        let word = bits.iter().fold(place | split, |w, &(f, k)| w | u64::from(f) << k);
+        let word = bits
+            .iter()
+            .fold(place | split | self.imm << KECCAK_IMM_SHIFT, |w, &(f, k)| {
+                w | u64::from(f) << k
+            });
         verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
