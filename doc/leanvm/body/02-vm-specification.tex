@@ -92,19 +92,54 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits held in thirteen cells, two lanes per cell, one per limb. Write $a$ for its input and $h$ for its output. A state's bytes are its lanes' in little-endian order, and a cell's are its low limb's then its high limb's. The instruction reads the cells $\loc{o_{m_0}},\dots,\loc{o_{m_3}}$, $\loc{\gen^k\cdot o_{\mathit{tail}}}$ ($k<4$), $\loc{o_{\mathit{b8}}}$ and $\loc{\gen^k\cdot o_{\mathit{cap}}}$ ($k<4$) in the layout $\kflag{odd}$, and writes the output's cell $k$ to $\loc{\gen^k\cdot o_{\mathit{out}}}$ in the layout $\kflag{odd}_{\mathrm{out}}$: $k=0$ always, $k=1$ under $\kflag{out}_{\mathrm{two}}$, and every $k<13$ under $\kflag{out}_{\mathrm{all}}$. The layouts:
-\begin{itemize}
-\item even ($0$): cell $c<8$ holds lanes $(2c,2c+1)$, cell $8$ holds $(16,\cdot)$;
-\item odd ($1$): cell $0$ holds $(\cdot,0)$, cell $1\le c\le8$ holds $(2c-1,2c)$;
-\item both: cell $9\le c<13$ holds $(2c-1,2c)$.
-\end{itemize}
-The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and writes the output state, or its first one or two cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell holds two lanes, one per limb. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
 
-Two flags handle the $18$-byte values of the hash-based signatures, which never fill whole cells:
-\begin{itemize}
-\item \emph{Value read}, $\kflag{val}$ (even layout only). A \emph{value slot} is two cells holding an $18$-byte value at their bytes $0$ to $17$ and zero after. The input's bytes $40$ to $57$ and $58$ to $75$ are read from the slots at $o_{x_0}$ and $o_{x_1}$, and the message cells must hold zero there. Without $\kflag{val}$ both slots must be zero.
-\item \emph{Placed write}, $\kflag{place}_o$ ($o\in\{0,2,\dots,14\}$, with $\kflag{out}_{\mathrm{two}}$ in the even layout). The two written cells receive the output's first $18$ bytes at their bytes $o$ to $o+17$, and keep their other $14$ bytes. This puts a value where a packed hash input holds it (\S\ref{sec:prog-hashing}).
-\end{itemize}
-So every input bit comes from exactly one cell read. For later sections, the window $\kwin{s}$ is the word whose byte $b<8$ is the output's byte $s+b$ when $0\le s+b<18$, and zero otherwise; $\kiwin{s}$ is the word whose byte $b$ is the input's byte $s+b$.
+Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The odd layout shifts the message by half a cell, so that a message in consecutive cells is hashed one block at a time (\S\ref{sec:prog-hashing}). The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\hline
+cell $k$ & read at & lanes, even layout & lanes, odd layout\\
+\hline
+$0$ & $\loc{o_{m_0}}$ & $(0,1)$ & $(\cdot,0)$\\
+$1\le k\le3$ & $\loc{o_{m_k}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
+$4\le k\le7$ & $\loc{\gen^{k-4}\cdot o_{\mathit{tail}}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
+$8$ & $\loc{o_{\mathit{b8}}}$ & $(16,\cdot)$ & $(15,16)$\\
+$9\le k\le12$ & $\loc{\gen^{k-9}\cdot o_{\mathit{cap}}}$ & $(2k-1,2k)$ & $(2k-1,2k)$\\
+\hline
+\end{tabular}
+\end{center}
+Cells $0$ to $8$ are the \emph{message cells}, cells $9$ to $12$ the capacity. The flags, the bits of $F$, choose the rest:
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\hline
+flag & bit & effect\\
+\hline
+$\kflag{odd}$ & $0$ & read the message cells in the odd layout (else even)\\
+$\kflag{odd}_{\mathrm{out}}$ & $1$ & write the output in the odd layout (else even)\\
+$\kflag{out}_{\mathrm{two}}$ & $2$ & write cells $0$ and $1$ (else cell $0$ only)\\
+$\kflag{out}_{\mathrm{all}}$ & $3$ & write all thirteen cells\\
+$\kflag{val}$ & $4$ & read input bytes $40$ to $75$ from two value slots (value read, below)\\
+$\kflag{place}_{2c}$ & $5+c$, $c<8$ & write the output's first $18$ bytes at byte $2c$ of cells $0$ and $1$ (placed write, below)\\
+\hline
+\end{tabularx}
+\end{center}
+A valid program (\S\ref{sec:e2e-bc}) sets no bit from $13$ on, not both $\kflag{out}_{\mathrm{two}}$ and $\kflag{out}_{\mathrm{all}}$, at most one $\kflag{place}_o$ and only with $\kflag{out}_{\mathrm{two}}$ and $\kflag{odd}_{\mathrm{out}}=0$, and $\kflag{val}$ only with $\kflag{odd}=0$.
 
-The flags are the bits of $F$: $\kflag{odd}$, $\kflag{odd}_{\mathrm{out}}$, $\kflag{out}_{\mathrm{two}}$, $\kflag{out}_{\mathrm{all}}$ and $\kflag{val}$ at bits $0$ to $4$, and $\kflag{place}_{2c}$ at bit $5+c$ ($c<8$). A valid program (\S\ref{sec:e2e-bc}) sets no bit from $13$ on, not both $\kflag{out}_{\mathrm{two}}$ and $\kflag{out}_{\mathrm{all}}$, at most one $\kflag{place}_o$ and only with $\kflag{out}_{\mathrm{two}}$ and $\kflag{odd}_{\mathrm{out}}=0$, and $\kflag{val}$ only with $\kflag{odd}=0$.
+The last two flags serve the hash-based signatures, whose values are $18$ bytes and so never fill whole cells.
+
+\emph{Value read.} A chain step hashes $P\,\|\,\mathrm{ADRS}\,\|\,x$, of $18$, $22$ and $18$ bytes, so $x$ is the input's bytes $40$ to $57$: $8$ bytes in cell $2$ and $10$ in cell $3$. Under $\kflag{val}$ the instruction reads $x$ from a value slot instead of from these cells. A \emph{value slot} is two consecutive cells holding an $18$-byte value at their bytes $0$ to $17$ and zero at bytes $18$ to $31$. The input's bytes $40$ to $75$ then come from the slots at $o_{x_0}$ and $o_{x_1}$, and the message cells must hold zero there:
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\hline
+input bytes & $32$ to $39$ & $40$ to $57$ & $58$ to $75$ & $76$ to $79$\\
+\hline
+held by & cell $2$ & cells $2$ and $3$ & cells $3$ and $4$ & cell $4$\\
+under $\kflag{val}$, read from & cell $2$ & slot $o_{x_0}$, bytes $0$ to $17$ & slot $o_{x_1}$, bytes $0$ to $17$ & cell $4$\\
+\hline
+\end{tabular}
+\end{center}
+Without $\kflag{val}$ both slots must be zero. So every input bit comes from exactly one read.
+
+\emph{Placed write.} Under $\kflag{place}_o$ ($o=2c$) the two written cells receive the output's first $18$ bytes at their bytes $o$ to $o+17$; their other $14$ bytes keep what memory holds there, the instruction asserting nothing about them. A one-time key hashes its chains' ends packed after $P$ and $\mathrm{ADRS}$, end $i$ at the input's byte $40+18i$. End $1$ is at byte $58$, byte $10$ of cell $3$, so the last step of chain $1$ writes it into cells $3$ and $4$ of the key's input under $\kflag{place}_{10}$. $\kflag{place}_0$ writes into a value slot.
+
+For later sections, the window $\kwin{s}$ is the word whose byte $b<8$ is the output's byte $s+b$ when $0\le s+b<18$, and zero otherwise; $\kiwin{s}$ is the word whose byte $b$ is the input's byte $s+b$.
