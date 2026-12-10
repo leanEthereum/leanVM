@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Parameters.Field
 public import Mathlib.Data.UInt
+public import Mathlib.Tactic.IntervalCases
+public import Mathlib.Tactic.Ring
 
 /-!
 # Field elements as words and memory
@@ -30,11 +32,21 @@ theorem ofLane_injective : Function.Injective K.ofLane := fun _ _ h ↦ congrArg
 def mulXW (t : UInt64) : UInt64 :=
   (t <<< 1) ^^^ (UInt64.ofBitVec (t.toBitVec.sshiftRight 63) &&& 0x1B)
 
-/-- `mulXW` is CompPoly's word loop for the product by `2`, which runs two rounds. -/
-theorem mulXW_eq_mulShift (t : UInt64) : mulXW t = BF64.mulShift 2 0 t 0 0 := by
-  rw [BF64.mulShift, ite_eq_right (by decide), BF64.mulShift, ite_eq_right (by decide),
-    BF64.mulShift, ite_eq_left (by decide)]
-  simp only [BF64.reduceWords, BF64.tailLow, BF64.tailHigh, mulXW]
+/-- The carry-less product by `0` adds nothing. -/
+theorem clmul_zero (n : Nat) (bhi blo hi lo : UInt64) : K.clmul n 0 bhi blo hi lo = (hi, lo) := by
+  induction n generalizing bhi blo hi lo with
+  | zero => rfl
+  | succ n ih => simp [K.clmul, ih]
+
+/-- The carry-less product by `x`: the lane moved up a bit. -/
+theorem clmul_two (t : UInt64) : K.clmul 64 2 0 t 0 0 = (t >>> 63, t <<< 1) := by
+  rw [show (64 : Nat) = 62 + 1 + 1 from rfl, K.clmul, K.clmul]
+  simp [clmul_zero]
+
+/-- `mulXW` is the statement's product by `2`. -/
+theorem mulXW_eq_mul (t : UInt64) : mulXW t = (K.ofLane 2 * K.ofLane t).lane := by
+  show _ = K.reduce (K.clmul 64 2 0 t 0 0).1 (K.clmul 64 2 0 t 0 0).2
+  simp only [clmul_two, K.reduce, K.tailLow, K.tailHigh, mulXW]
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
@@ -43,9 +55,7 @@ theorem mulXW_eq_mulShift (t : UInt64) : mulXW t = BF64.mulShift 2 0 t 0 0 := by
 
 /-- **`mulXW` is the product by `g = x`.** -/
 theorem ofLane_mulXW (t : UInt64) : K.ofLane (mulXW t) = g * K.ofLane t := by
-  rw [mulXW_eq_mulShift]
-  show _ = BF64.mul _ _
-  rw [BF64.mul_eq_mulShift]
+  rw [mulXW_eq_mul]
   rfl
 
 /-- A word is its low bit plus `x` times the rest. -/
@@ -78,7 +88,7 @@ theorem ofLane_bit (a : UInt64) :
 /-- The word `b` masked by the low bit of `a`, as `kmul` adds it, is `bit · b` in `K`. -/
 theorem ofLane_mask (a b : UInt64) :
     K.ofLane ((0 - (a &&& 1)) &&& b) = K.ofLane (a &&& 1) * K.ofLane b := by
-  rw [UInt64.and_comm, BF64.and_mask, ofLane_and_one]
+  rw [UInt64.and_comm, LeanVM.Fast.Field.and_mask, ofLane_and_one]
   split <;> simp [ofLane_zero]
 
 /-! ## `E` in two words -/

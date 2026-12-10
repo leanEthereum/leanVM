@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Model.Field
+public import NativeVm.Transcript.Sort
 public import Native.Keccak.Words
 public import Statement.Verifier.Transcript
 public import Statement.LeanVmVerifier
@@ -10,23 +11,27 @@ public import Statement.LeanVmVerifier
 
 The compiled reading of the verifier language (`LeanVM.Protocol.Compile.run`,
 `Statement/Verifier/Transcript.lean`) as a state threaded through the verifier: the duplex sponge
-(`SpongeW`: the 25 lanes, the waiting scalars with their tags, the ground challenge), the stream and
-its cursor, the openings and the cursor of the next phase, and the roots read so far (`TState`).
-A step that rejects is `none` (`VM`). Each operation models the language's constructor of the same
-role:
+(`SpongeW`: the 25 lanes, the waiting scalars with their tags, the ground challenge), the proof's
+bytes between its two cursors, and the roots read so far (`TState`). A step that rejects is `none`
+(`VM`). Each operation models the language's constructor of the same role:
 
 | model | language | spec of the step |
 |---|---|---|
-| `readScalar` | `read` | `absorb` with `dsObserve` |
+| `readScalar` | `read` | `takeScalar`, `absorb` with `dsObserve` |
 | `sampleChallenge` | `sample` | `squeeze` |
-| `grind` | `grindProofOfWork` | `absorbNonce`, `powOk` |
-| `readCommitment` | `commit` | two absorbs, `digestFromHalves` |
-| `queryOpenings` | `query` | `openPhase` |
+| `grind` | `grindProofOfWork` | `takeScalar`, `absorbNonce`, `powOk` |
+| `readCommitment` | `commit` | two reads, `digestFromHalves` |
+| `queryOpenings` | `query` | `openWith` |
 | `require` | `require` | |
 
-Keccak-256 is `keccak256` of the bytes of words in memory (`Native.Keccak.wordsBytes`), as
-`Native.Keccak.hash` computes it: a leaf's words, or two digests' eight words. The sumcheck
-rounds (`sumcheckRoundPoly`, `sumcheck`) are here too, as every phase runs them.
+The front cursor takes every scalar, 16 bytes (`nextScalar`); the back cursor takes the openings,
+the last bytes left (`back`): an opening's rows, then level by level each sibling no node of the
+level gives (`climbLevel`, `backDigest`). The rows are read in place (`RowsW`): the row of the
+`k`-th distinct position, ascending (`NativeVm.Transcript.sortD`), is the `k`-th from the end.
+
+Keccak-256 is `keccak256` of the bytes of words in memory (`Native.Keccak.wordsBytes`): a leaf's
+words, or two digests' eight words. The sumcheck rounds (`sumcheckRoundPoly`, `sumcheck`) are here
+too, as every phase runs them.
 -/
 
 @[expose] public section
@@ -35,20 +40,15 @@ namespace NativeVm.Model
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile
+open NativeVm.Transcript (sortD)
 
-/-- One Merkle opening as the decoded proof holds it (`NativeVm.Decoded`): the leaf index, the
-leaf's words, the siblings from the leaf up. -/
-structure OpeningW where
-  leafIndex : UInt64
-  leaf : Array UInt64
-  path : Array Digest
-  deriving Inhabited
-
-/-- A root read, with the shape of its tree: `2^height` leaves of `width` words. -/
+/-- `RootW`: a root read, with its tree's shape: `2^height` leaves of `width` words, each
+`width - row` zeros then the `row` words the proof carries. -/
 structure RootW where
-  digest : Digest
+  digest : Digest256
   height : Nat
   width : Nat
+  row : Nat
   deriving Inhabited
 
 /-- The duplex sponge (`Sponge`): the Keccak state, the waiting scalars with their tags (at most
@@ -59,14 +59,11 @@ structure SpongeW where
   ground : Option EW
   deriving Inhabited
 
-/-- The transcript's state (`VerifierProgramState`): the sponge, the whole stream and the cursor
-of the next scalar, the whole openings and the cursor of the next phase, the roots read. -/
+/-- The transcript's state (`VerifierProgramState`): the sponge, the proof's bytes between the
+cursors, the roots read. -/
 structure TState where
   sponge : SpongeW
-  stream : Array EW
-  cursor : Nat
-  openings : Array (Array OpeningW)
-  phase : Nat
+  proof : List UInt8
   roots : Array RootW
   deriving Inhabited
 
@@ -116,29 +113,58 @@ def absorbNonce (sp : SpongeW) (nonce : EW) : UInt64 × SpongeW :=
 
 end SpongeW
 
-/-! ## Merkle paths -/
+/-! ## Bytes and Merkle nodes -/
 
-/-- Keccak-256 of the bytes of words. -/
-def hashWords (ws : Array UInt64) : Digest := keccak256 (Native.Keccak.wordsBytes ws.toList)
+/-- `word_at`: the little-endian word of the eight bytes of `bytes` from byte `start`. -/
+def wordAt (bytes : List UInt8) (start : Nat) : UInt64 := littleEndianLane (bytes.drop start) 0
+
+/-- Keccak-256 of the bytes of words (`keccak256_words`). -/
+def hashWords (ws : Array UInt64) : Digest256 := keccak256 (Native.Keccak.wordsBytes ws.toList)
 
 /-- `hash_pair`: Keccak-256 of two digests' eight words. -/
-def hashPair (left right : Digest) : Digest := hashWords (left.toArray ++ right.toArray)
+def hashPair (left right : Digest256) : Digest256 := hashWords (left.toArray ++ right.toArray)
 
-/-- `climb`: from `node` at position `q`, each level's low bit choosing the side. -/
-def climb (node : Digest) (q : UInt64) (path : Array Digest) : Digest :=
-  (path.foldl (fun (acc : Digest × UInt64) s ↦
-    (if acc.2 % 2 = 0 then hashPair acc.1 s else hashPair s acc.1, acc.2 / 2)) (node, q)).1
+/-- `Node`: a node of a level, its position and its digest. -/
+structure NodeW where
+  key : UInt64
+  digest : Digest256
+  deriving Inhabited
 
-/-- `openPhase`: every opening of `width` leaf words and `height` siblings, the positions the
-queried ones in order, and each path climbing from its hashed leaf to `root`; the leaves. -/
-def openPhase (root : Digest) (height width : Nat) (positions : Array UInt64)
-    (phase : Array OpeningW) : Option (Array (Array UInt64)) :=
-  if phase.all (fun o ↦ o.leaf.size == width && o.path.size == height) &&
-      phase.map (·.leafIndex) == positions then
-    if phase.all fun o ↦ climb (hashWords o.leaf) o.leafIndex o.path == root then
-      some (phase.map (·.leaf))
-    else none
-  else none
+/-- The parent of `node`, `sibling` beside it, the position's low bit choosing the side. -/
+def NodeW.parent (node : NodeW) (sibling : Digest256) : NodeW :=
+  ⟨node.key >>> 1,
+    if node.key % 2 = 0 then hashPair node.digest sibling else hashPair sibling node.digest⟩
+
+/-- `Rows`: the rows an opening read, in place in the proof's bytes, the row of the `k`-th
+distinct position the `k`-th from the end; the distinct positions, ascending; a row's words, and
+the zero words before them in its leaf. -/
+structure RowsW where
+  bytes : List UInt8
+  positions : Array UInt64
+  row : Nat
+  zeros : Nat
+  deriving Inhabited
+
+namespace RowsW
+
+/-- `row_bytes`: the bytes of the `k`-th distinct position's row. -/
+def rowBytes (r : RowsW) (k : Nat) : List UInt8 :=
+  let stop := r.bytes.length - k * (8 * r.row)
+  (r.bytes.take stop).drop (stop - 8 * r.row)
+
+/-- `leaf_word`: word `i` of the `k`-th distinct position's leaf. -/
+def leafWord (r : RowsW) (k i : Nat) : UInt64 :=
+  if i < r.zeros then 0 else wordAt (r.rowBytes k) (8 * (i - r.zeros))
+
+/-- The `k`-th distinct position's leaf, its `zeros + row` words. -/
+def leafAt (r : RowsW) (k : Nat) : Array UInt64 :=
+  (Array.range (r.zeros + r.row)).map (r.leafWord k)
+
+/-- `Rows::leaf`: the leaf at `position`, `none` unless it is a queried one. -/
+def leaf (r : RowsW) (position : UInt64) : Option (Array UInt64) :=
+  (r.positions.findIdx? (· == position)).map r.leafAt
+
+end RowsW
 
 /-! ## The operations -/
 
@@ -153,16 +179,28 @@ def liftOpt {α : Type} : Option α → VM α
   | some a => pure a
   | none => reject
 
-/-- The next stream element, unobserved, rejecting at the stream's end or while a grind's
-challenge waits. -/
+/-- `nextScalar`: the front cursor's next scalar, its two words, unobserved, rejecting where the
+cursors meet or while a grind's challenge waits. -/
 def nextScalar : VM EW := do
   let s ← get
   if s.sponge.ground.isSome then reject
-  else match s.stream[s.cursor]? with
-    | some x => do
-      set { s with cursor := s.cursor + 1 }
-      pure x
-    | none => reject
+  else if 16 ≤ s.proof.length then do
+    set { s with proof := s.proof.drop 16 }
+    pure ⟨wordAt s.proof 0, wordAt s.proof 8⟩
+  else reject
+
+/-- `back n`: the back cursor's next token, the last `n` bytes left. -/
+def back (n : Nat) : VM (List UInt8) := do
+  let s ← get
+  if n ≤ s.proof.length then do
+    set { s with proof := s.proof.take (s.proof.length - n) }
+    pure (s.proof.drop (s.proof.length - n))
+  else reject
+
+/-- `back_digest`: the back cursor's next sibling, four words. -/
+def backDigest : VM Digest256 := do
+  let token ← back 32
+  pure #v[wordAt token 0, wordAt token 8, wordAt token 16, wordAt token 24]
 
 /-- `read`: the next scalar, absorbed with `dsObserve`. -/
 def readScalar : VM EW := do
@@ -200,24 +238,51 @@ def grind (bits : Nat) : VM Unit := do
     set { s with sponge := sp }
     require (powOkW bits pow)
 
-/-- `readCommitment height width`: a root as two absorbed scalars (`digestFromHalves`). -/
-def readCommitment (height width : Nat) : VM Unit := do
+/-- `readCommitment height width row`: a root as two absorbed scalars (`digestFromHalves`). -/
+def readCommitment (height width row : Nat) : VM Unit := do
   let x0 ← readScalar
   let x1 ← readScalar
   modify fun s ↦
-    { s with roots := s.roots.push ⟨#v[x0.c0, x0.c1, x1.c0, x1.c1], height, width⟩ }
+    { s with roots := s.roots.push ⟨#v[x0.c0, x0.c1, x1.c0, x1.c1], height, width, row⟩ }
 
-/-- `queryOpenings i positions`: the next phase opened against root `i`; the leaves. -/
-def queryOpenings (i : Nat) (positions : Array UInt64) : VM (Array (Array UInt64)) := do
-  let s ← get
-  match s.roots[i]?, s.openings[s.phase]? with
-  | some r, some phase =>
-    match openPhase r.digest r.height r.width positions phase with
-    | some rows => do
-      set { s with phase := s.phase + 1 }
-      pure rows
-    | none => reject
-  | _, _ => reject
+/-- `climb_level`: each of a level's nodes, ascending, hashed with its sibling, the next node when
+that is its position's other child, else the back cursor's next digest; the parents. -/
+def climbLevel : List NodeW → VM (List NodeW)
+  | [] => pure []
+  | [node] => do
+    let sibling ← backDigest
+    pure [node.parent sibling]
+  | node :: other :: rest =>
+    if other.key == node.key ^^^ 1 then do
+      let up ← climbLevel rest
+      pure (node.parent other.digest :: up)
+    else do
+      let sibling ← backDigest
+      let up ← climbLevel (other :: rest)
+      pure (node.parent sibling :: up)
+termination_by nodes => nodes.length
+
+/-- `height` levels of `climbLevel`. -/
+def climbLevels : Nat → List NodeW → VM (List NodeW)
+  | 0, nodes => pure nodes
+  | height + 1, nodes => do climbLevels height (← climbLevel nodes)
+
+/-- `queryOpenings i queries` (`query_openings`): the opening of root `i` at `queries`, read from
+the back: the rows at the distinct positions, ascending, as one token, then level by level each
+sibling no node gives; every node reached at the top is the root. The rows. -/
+def queryOpenings (i : Nat) (queries : Array UInt64) : VM RowsW := do
+  match (← get).roots[i]? with
+  | none => reject
+  | some root =>
+    require (root.row ≤ root.width)
+    let positions := (sortD queries.toList).toArray
+    let bytes ← back (8 * root.row * positions.size)
+    let rows : RowsW := ⟨bytes, positions, root.row, root.width - root.row⟩
+    let leaves := positions.toList.zipIdx.map fun (key, k) ↦
+      (⟨key, hashWords (rows.leafAt k)⟩ : NodeW)
+    let top ← climbLevels root.height leaves
+    require (top.all (·.digest == root.digest))
+    pure rows
 
 /-! ## Sumcheck rounds (`transcript.rs`) -/
 

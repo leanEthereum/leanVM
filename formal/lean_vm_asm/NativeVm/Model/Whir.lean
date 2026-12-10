@@ -27,7 +27,7 @@ The statement's functions become data:
 
 A query position is a word (`< 2^64`); `subspaceAt μ` takes its roots and their inverses from a
 table computed per call (`subspaceTable`), the statement's `(subspaceRoots μ).map fun r ↦ (r,
-r⁻¹)`.
+r⁻¹)`. A query's row is its leaf in the opening's rows (`RowsW.leaf`), read in place.
 -/
 
 @[expose] public section
@@ -73,7 +73,7 @@ def subspaceRoots (logN : Nat) : Array UInt64 :=
   let layer0 := (Array.range logN).map fun i ↦ (2 ^ (i + 1) : Nat).toUInt64
   let (roots, _, _) := (List.range logN).foldl (fun (acc : Array UInt64 × UInt64 × Array UInt64) _ ↦
     let (roots, last, layer) := acc
-    match (layer.map fun v ↦ kmul v v ^^^ kmul last v).toList with
+    match (layer.map fun v ↦ ksquare v ^^^ kmul last v).toList with
     | [] => (roots, last, #[])
     | root :: rest => (roots.push root, root, rest.toArray)) (#[1], 1, layer0)
   roots
@@ -85,7 +85,7 @@ def subspaceTable (mu : Nat) : Array (UInt64 × UInt64) :=
 /-- `Subspace::at(x)` from a table: `What_i(x)`, then `W_(i+1) = W_i² + W_i(β_i)·W_i`. -/
 def subspaceAtTable (table : Array (UInt64 × UInt64)) (x : UInt64) : Array UInt64 :=
   (table.foldl (fun (acc : Array UInt64 × UInt64) (root, inverse) ↦
-    (acc.1.push (kmul acc.2 inverse), kmul acc.2 acc.2 ^^^ kmul root acc.2)) (#[], x)).1
+    (acc.1.push (kmul acc.2 inverse), ksquare acc.2 ^^^ kmul root acc.2)) (#[], x)).1
 
 /-- `Subspace::new(mu).at(x)`. -/
 def subspaceAt (mu : Nat) (x : UInt64) : Array UInt64 := subspaceAtTable (subspaceTable mu) x
@@ -176,7 +176,7 @@ def foldRound (s : WhirStateW) : VM (WhirStateW × FoldRoundW) := do
   grind Whir.foldGrindingBits
   let alpha ← sampleChallenge
   let beta ← sampleChallenge
-  let claim := u0 + alpha * (u0 + s.claim) + alpha * alpha * w + beta * c0 +
+  let claim := u0 + alpha * (u0 + s.claim) + alpha.square * w + beta * c0 +
     alpha * beta * (c0 + c1)
   pure ({ s with claim := claim, alphas := s.alphas.push alpha }, ⟨alpha, beta⟩)
 
@@ -189,9 +189,9 @@ def foldRounds (n : Nat) (s : WhirStateW) : VM (WhirStateW × Array FoldRoundW) 
 /-- `glueLevel`. -/
 def glueLevel (s : WhirStateW) (lam : EW) (mu : Nat) (oodPoint : Array EW) (oodValue : EW)
     (queries : Array UInt64) (queryWeights : Array EW) (batched : EW) : WhirStateW :=
-  { s with claim := s.claim + lam * oodValue + lam * lam * batched,
+  { s with claim := s.claim + lam * oodValue + lam.square * batched,
            glued := s.glued ++ #[⟨lam, s.alphas.size, .eq oodPoint⟩,
-             ⟨lam * lam, s.alphas.size, .induced mu queries queryWeights⟩] }
+             ⟨lam.square, s.alphas.size, .induced mu queries queryWeights⟩] }
 
 /-- `whirLevels`: level `index` and every level after it. -/
 def whirLevels (logN laneFolds : Nat) (basis : BasisW) :
@@ -208,7 +208,8 @@ def whirLevels (logN laneFolds : Nat) (basis : BasisW) :
       let folded ← readScalars (2 ^ mu + level.fold)
       grind Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
-      let words ← queryOpenings index queries
+      let rows ← queryOpenings index queries
+      let words ← liftOpt (queries.mapM rows.leaf)
       let table := subspaceTable mu
       require ((queries.zip words).all fun (query, row) ↦
         foldRow (lanesOf row) query rounds == novelEval folded (subspaceAtTable table query))
@@ -221,7 +222,7 @@ def whirLevels (logN laneFolds : Nat) (basis : BasisW) :
       require (weight * multilinearEval (folded.extract 0 (2 ^ mu)) tail == claim)
     | next :: _ => do
       let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-      readCommitment height width
+      readCommitment height width width
       let high ← readScalars level.fold
       grind Whir.oodGrindingBits
       let oodPoint ← sampleChallenges mu
@@ -230,7 +231,8 @@ def whirLevels (logN laneFolds : Nat) (basis : BasisW) :
       let queries ← sampleQueries depth level.queries
       let lam ← sampleChallenge
       let queryWeights := powers lam queries.size
-      let words ← queryOpenings index queries
+      let rows ← queryOpenings index queries
+      let words ← liftOpt (queries.mapM rows.leaf)
       let table := subspaceTable mu
       let batched := sumE (Array.zipWith (fun (query, row) queryWeight ↦
         let what := subspaceAtTable table query

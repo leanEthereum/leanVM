@@ -317,7 +317,7 @@ theorem BytesAt.set {d d' : Mem 64} {a : BitVec 64} {bs : List UInt8} {i : Nat} 
     (h : BytesAt d a bs) (hb : d'.get? (a + BitVec.ofNat 64 i) = some b)
     (hs : SameOutside d d' (InRange (a + BitVec.ofNat 64 i) 1)) (hi : i < bs.length)
     (ha : NoWrap a bs.length) : BytesAt d' a (bs.set i b) := by
-  have := h.write (cs := [b]) (bytesAt_singleton_iff.mpr hb) hs (by simpa using hi) ha
+  have := h.write (cs := [b]) (bytesAt_singleton_iff.mpr hb) hs (by simp; omega) ha
   refine this.congr ?_
   simp [List.set_eq_take_append_cons_drop, hi]
 

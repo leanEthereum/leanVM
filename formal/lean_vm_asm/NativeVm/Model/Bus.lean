@@ -5,18 +5,16 @@ public import NativeVm.Model.Gkr
 /-!
 # Phase 3: the bus
 
-Models `verifyBusBalance computedBytecodeValue` (`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `bus.rs`), with
-`busLayout`, `fingerprints`, `blockForm`, `accumulateSide`, `bytecodeShare` and
-`computedBytecodeValue`.
+Models `verifyBusBalance` (`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `bus.rs`),
+with `busLayout`, `fingerprints`, `blockForm`, `accumulateSide` and `bytecodeShare`.
 
 **Takes** the layout. **Reads** a grind, the slot weights and `β`, the GKR walk
 (`verifyGkrGrandProducts`, at the push side's depth), the memory's two limbs and final counters,
-the bytecode's final counter, the bytecode share's sumcheck over the tuple slot and its value, which
-is checked against the bytecode's multilinear extension (`computedBytecodeValue`).
-**Returns** `BusResultW`: the four framework column claims, the bytecode point, the GKR point, each
-table's form per side (`forms[table][side]`, each `FormW`), and the three sides' totals.
+the bytecode's final counter, the bytecode share's sumcheck over the tuple slot and its value.
+**Returns** `BusResultW`: the four framework column claims, the bytecode point and the value the
+proof claims there (checked last, `Model.verifyExecution`), the GKR point, each table's form per
+side (`forms[table][side]`, each `FormW`), and the three sides' totals.
 -/
-
 @[expose] public section
 
 namespace NativeVm.Model
@@ -43,6 +41,7 @@ def busLayout (frameworkLogRows : Array Nat) (blocks : Array BusBlockW) : BusLay
 structure BusResultW where
   claims : Array ColumnClaimW
   bytecodePoint : Array EW
+  bytecodeValue : EW
   point : Array EW
   forms : Array (Array FormW)
   totals : Array EW
@@ -93,11 +92,7 @@ def bytecodeShare (weights bytecodeLow : Array EW) : VM (EW × Array EW × EW) :
   require (claim == dot (eqKernel slotPoint) weights * value)
   pure (share, bytecodeLow ++ slotPoint, value)
 
-/-- `computedBytecodeValue`: the bytecode's multilinear extension at the point is the value. -/
-def computedBytecodeValue (words : Array UInt64) (point : Array EW) (value : EW) : VM Unit :=
-  require (multilinearEval (words.map EW.ofK) point == value)
-
-/-- **Phase 3** (`verifyBusBalance computedBytecodeValue`). -/
+/-- **Phase 3** (`verifyBusBalance`). -/
 def verifyBusBalance (layout : LayoutW) : VM BusResultW := do
   let frameworkLogRows := #[0, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
@@ -119,7 +114,6 @@ def verifyBusBalance (layout : LayoutW) : VM BusResultW := do
       ⟨memoryFinalCounters, memoryLow, memoryFinal⟩,
       ⟨bytecodeFinalCounters, bytecodeLow, bytecodeFinal⟩]
   let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow
-  computedBytecodeValue layout.bytecode bytecodePoint value
   let fp := fingerprints weights memory memoryLow bytecodeLow share
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : Array (Array FormW) := tablesW.map fun _ ↦ #[#[], #[], #[]]
@@ -129,6 +123,6 @@ def verifyBusBalance (layout : LayoutW) : VM BusResultW := do
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout #[] #[1] 0 point
     (treeValues.getD 2 0)
-  pure ⟨claims, bytecodePoint, point, forms3, #[total0, total1, total2]⟩
+  pure ⟨claims, bytecodePoint, value, point, forms3, #[total0, total1, total2]⟩
 
 end NativeVm.Model

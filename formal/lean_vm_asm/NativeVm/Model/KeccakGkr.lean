@@ -6,9 +6,12 @@ public import Statement.Verifier.Keccak
 /-!
 # Phase 6: `KECCAK`'s validity, by GKR over its rounds
 
-Models `keccakPhase` and `verifyKeccak` (`Statement/Verifier/Lib.lean`, `Statement/Verifier/Keccak.lean`, `keccak.rs`), with
-`verifyKeccakLayer`, `keccakLayers`, `keccakSlotWeights`, `keccakOpen`, `keccakFirstClaim`,
-`keccakLinearTranspose` and `keccakInstanceWeights`.
+Models `keccakPhase` and `verifyKeccak` (`Statement/Verifier/Lib.lean`,
+`Statement/Verifier/Keccak.lean`, `keccak_gkr.rs`), with `verifyKeccakLayer`, `keccakLayers`,
+`keccakSlotWeights`, `keccakOpen`, `keccakFirstClaim`, `keccakLinearTranspose` and
+`keccakInstanceWeights`. As `keccak_gkr.rs` does, a layer's bit weights take their equality
+weights by `eqKernelScaled` and their products by `β` from `Scaled.fill β`, and the slot weights and
+each fold of the slot's sumcheck their products by one scalar from its `Scaled` tables.
 
 **Takes** the layout and the tables' evaluations; `KECCAK`'s point (`inst`) and its 25 output
 lanes' evaluations. **Reads** a grind, the segment and lane challenges, the committed outputs'
@@ -91,15 +94,17 @@ def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaimW) : VM KeccakCl
   let (point, value) ← sumcheck (polyEval product s) 3 (claim.point.map some)
   let (localPoint, value) ← sumcheckPlain value 4 keccakLocalBits
   let t ← readScalars 3
-  let eq := eqKernel localPoint
+  let eq := eqKernelScaled localPoint
   let t0 := t.getD 0 0
   let t1 := t.getD 1 0
   let t2 := t.getD 2 0
   require (dot (eq.extract 0 keccakBits) claim.weights * (kappa * t0 + (kappa + t1) * t2) == value)
   grind (grindingBits 2)
   let beta ← sampleChallenge
+  let scaled := Scaled.fill beta
   let weights := (Array.range keccakBits).map fun j ↦
-    eq.getD j 0 + beta * (eq.getD (keccakAlong j 4) 0 + beta * eq.getD (keccakAlong j 3) 0)
+    eq.getD j 0 +
+      scaled.mul (eq.getD (keccakAlong j 4) 0 + scaled.mul (eq.getD (keccakAlong j 3) 0))
   pure ⟨t0 + beta * (t1 + beta * t2), mu, point, keccakLinearTranspose weights⟩
 
 /-- The layers, `step` from `0` to `KECCAK_DEPTH - 1`. -/
@@ -111,9 +116,10 @@ def keccakSlotWeights (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat
     Array (Array EW) :=
   let segments := eqKernel (claim.point.extract (logSteps - 4) claim.point.size)
   (List.range count).foldl (fun rows segment ↦
+    let scaled := Scaled.fill (segments.getD segment 0)
     (List.range keccakBits).foldl (fun rows j ↦
       rows.modify (25 * (first + segment) + j / 64) fun row ↦
-        row.setIfInBounds (j % 64) (segments.getD segment 0 * claim.weights.getD j 0)) rows)
+        row.setIfInBounds (j % 64) (scaled.mul (claim.weights.getD j 0))) rows)
     (Array.replicate (2 ^ qkeccakSlotBits) (Array.replicate 64 0))
 
 /-- `open(transcript, shape, claim, first, count, value)`: a sumcheck over the slot; the slot
@@ -122,8 +128,9 @@ def keccakOpen (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat) (valu
     VM (Array EW × Array EW × EW) := do
   let (slot, value) ← sumcheckPlain value 3 qkeccakSlotBits
   let rows := slot.foldl (fun rows challenge ↦
+    let scaled := Scaled.fill challenge
     (Array.range (rows.size / 2)).map fun i ↦
-      Array.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) #[])
+      Array.zipWith (fun lo hi ↦ lo + scaled.mul (lo + hi)) (rows.getD (2 * i) #[])
         (rows.getD (2 * i + 1) #[])) (keccakSlotWeights logSteps claim first count)
   pure (slot, rows.getD 0 #[], value)
 

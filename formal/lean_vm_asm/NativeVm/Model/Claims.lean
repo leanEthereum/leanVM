@@ -33,7 +33,7 @@ def ringWeight (r rPrime coefficients : Array EW) : EW :=
   (coefficients.foldl (fun (acc : EW × Array EW) c ↦
     let product := (acc.2.zip rPrime).foldl
       (fun product (value, challenge) ↦ product * (1 + value + challenge)) c
-    (acc.1 + product, acc.2.map fun value ↦ value * value)) (0, r)).1
+    (acc.1 + product, acc.2.map fun value ↦ value.square)) (0, r)).1
 
 /-- A stack claim's weight function, as data. -/
 inductive StackWeight where

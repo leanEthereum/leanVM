@@ -10,8 +10,6 @@ public import NativeVm.Transcript.Layout
 
 namespace NativeVm.Transcript
 
-open Native.Keccak
-
 theorem toNat_toUInt64 {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by
   simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat']
   omega
@@ -68,19 +66,5 @@ theorem wd_ne_of_disj {b c : UInt64} {n m i j : Nat} (hb : Fits b n) (hc : Fits 
   omega
 
 theorem Disj.symm {b c : UInt64} {n m : Nat} (h : Disj b n c m) : Disj c m b n := Or.symm h
-
-theorem scratchW_val : scratchW = 32 := (rfl)
-theorem laneW_val : laneW = 116 := (rfl)
-theorem rateW_val : rateW = 141 := (rfl)
-theorem countW_val : countW = 157 := (rfl)
-theorem groundW_val : groundW = 158 := (rfl)
-theorem climbW_val : climbW = 161 := (rfl)
-theorem qRootW_val : qRootW = 169 := (rfl)
-theorem ctxEnd_val : ctxEnd = 175 := (rfl)
-theorem scratchWords_val : scratchWords = 84 := (rfl)
-theorem workWords_val : workWords = 69 := (rfl)
-theorem workRoots_val : workRoots = 5 := (rfl)
-theorem rootStride_val : rootStride = 8 := (rfl)
-theorem maxRoots_val : maxRoots = 8 := (rfl)
 
 end NativeVm.Transcript

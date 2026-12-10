@@ -1,20 +1,24 @@
 module
 
-public import Statement.Field
+public import LeanVM.Parameters.Field
 
 /-!
 # The model's field arithmetic
 
 `K` and `E` on machine words, as the native code computes them: a `K` element is its lane
-(`K.ofLane`, `K.lane`), an `E` element its two limb lanes (`EW`, `EW.toE`). `kmul` is CompPoly's
-word-level loop (`BF64.mulShift`, which `BF64.mul_eq_mulShift` proves to be the product), `mulX`
-the product by `g = x`, `kpow` square-and-multiply, `kinv` the power `2^64 - 2` (`0 ↦ 0`, as `K`'s
-inverse). `E`'s sum is the limbs' `xor`, its product folds `y² = x·y + 1`.
+(`K.ofLane`, `K.lane`), an `E` element its two limb lanes (`EW`, `EW.toE`). `kmul` is the
+statement's product of the lanes (`K.mul`), which `field.rs` computes by integer multiplication;
+`ksquare` is `kmul a a`, which `field.rs` computes by spreading the bits. `mulX` is the product by
+`g = x`, `kpow` square-and-multiply, `kinv` the power `2^64 - 2` (`0 ↦ 0`, as `K`'s inverse).
+`E`'s sum is the limbs' `xor`, its product folds `y² = x·y + 1`, its square (`EW.square`) is
+`(c0² + c1²) + x·c1²·y`.
+
+`Scaled` is `field.rs`'s product by one fixed `r`: tables of `r·x^(6j)·y^t·n` for every window
+value `n`, so that a product is the sum of one entry per six bits of the other operand's limbs
+(`Scaled.mul_fill`, `NativeVm.Field.Scaled`). `eqKernelScaled` is `eqKernel` with the products of
+its long levels by such tables.
 
 `EW`'s boolean equality is lawful at the model boundary, independently of field equivalence.
-
-The next wave proves each operation is its field operation through `EW.toE`
-(`(a * b).toE = a.toE * b.toE`, `K.ofLane (kmul a b) = K.ofLane a * K.ofLane b`).
 -/
 
 @[expose] public section
@@ -25,18 +29,27 @@ open LeanVM.Parameters
 
 /-! ## `K` on lanes -/
 
-/-- `t · x` in `K`: shift left, and fold the bit shifted out by `x^64 = x^4 + x^3 + x + 1`. -/
+/-- `t · x` in `K`: shift left, and fold the bit shifted out by `x^64 = x^4 + x^3 + x + 1`
+(`times_x`). -/
 def mulX (t : UInt64) : UInt64 := (t <<< 1) ^^^ (((0 : UInt64) - (t >>> 63)) &&& 0x1B)
 
-/-- The product in `K`, CompPoly's loop over the bits of `a` (`BF64.mulShift`). -/
-def kmul (a b : UInt64) : UInt64 := BF64.mulShift a 0 b 0 0
+/-- The product in `K` (`kmul`): the statement's product of the lanes. -/
+def kmul (a b : UInt64) : UInt64 := (K.ofLane a * K.ofLane b).lane
+
+/-- `ksquare`: `kmul a a`. -/
+def ksquare (a : UInt64) : UInt64 := kmul a a
+
+theorem ksquare_eq (a : UInt64) : ksquare a = kmul a a := rfl
+
+theorem kmul_comm (a b : UInt64) : kmul a b = kmul b a := by
+  rw [kmul, kmul, mul_comm]
 
 /-- The loop of `kpow`: `acc · base^n`, `fuel` bounding the bits of `n`. -/
 def kpowAux : (fuel : Nat) → (base acc : UInt64) → (n : Nat) → UInt64
   | 0, _, acc, _ => acc
   | fuel + 1, base, acc, n =>
     if n = 0 then acc
-    else kpowAux fuel (kmul base base) (if n % 2 = 1 then kmul acc base else acc) (n / 2)
+    else kpowAux fuel (ksquare base) (if n % 2 = 1 then kmul acc base else acc) (n / 2)
 
 /-- `a^n` in `K`, by square-and-multiply from the low bit. -/
 def kpow (a : UInt64) (n : Nat) : UInt64 := kpowAux (n.log2 + 1) a 1 n
@@ -95,10 +108,24 @@ instance : Mul EW := ⟨mul⟩
 /-- The product by a `K` lane, limb by limb. -/
 def scale (k : UInt64) (x : EW) : EW := ⟨kmul k x.c0, kmul k x.c1⟩
 
+/-- `EW::square`: `(c0 + c1·y)² = (c0² + c1²) + x·c1²·y`, as `y² = x·y + 1`. -/
+def square (x : EW) : EW := ⟨ksquare x.c0 ^^^ ksquare x.c1, mulX (ksquare x.c1)⟩
+
+/-- **The square is the product by itself.** -/
+theorem square_eq (x : EW) : x.square = x * x := by
+  show (⟨_, _⟩ : EW) = ⟨_, _⟩
+  rw [ksquare_eq, ksquare_eq, kmul_comm x.c1 x.c0, UInt64.xor_self, UInt64.zero_xor]
+
 /-- `x^(2^k)`: `k` squarings. -/
 def sqIter : Nat → EW → EW
   | 0, x => x
-  | k + 1, x => sqIter k (x * x)
+  | k + 1, x => sqIter k x.square
+
+/-- `times_x` on both limbs: the product by `x`. -/
+def timesX (p : EW) : EW := ⟨mulX p.c0, mulX p.c1⟩
+
+/-- The product by `y`: `(c0 + c1·y)·y = c1 + (c0 + x·c1)·y`. -/
+def timesY (p : EW) : EW := ⟨p.c1, p.c0 ^^^ mulX p.c1⟩
 
 end EW
 
@@ -128,6 +155,59 @@ def powers (base : EW) (count : Nat) : Array EW :=
 def eqKernel (point : Array EW) : Array EW :=
   point.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) #[1]
 
+/-! ## The product by one scalar (`Scaled`) -/
+
+/-- `WINDOW`: the bits of the other operand one lookup consumes. -/
+def scaledWindow : Nat := 6
+
+/-- `WINDOWS`: the windows of a limb. -/
+def scaledWindows : Nat := 11
+
+/-- `SCALED_LOG`: the log of the products by one scalar from which a table pays. -/
+def scaledLog : Nat := 8
+
+/-- `Scaled`: the tables of the products by one `r`, the limb-`0` windows' first, then the
+limb-`1` windows'. -/
+structure Scaled where
+  tables : Array (Array EW)
+  deriving Inhabited
+
+namespace Scaled
+
+/-- One window's table from `power` (`r·y^t·x^(6j)`): entry `n` the sum of `power·x^b` over the set
+bits `b` of `n`, each bit doubling the table; and `power·x^6`, the next window's. -/
+def window (power : EW) : Array EW × EW :=
+  (List.range scaledWindow).foldl
+    (fun (acc : Array EW × EW) _ ↦ (acc.1 ++ acc.1.map (· + acc.2), acc.2.timesX)) (#[0], power)
+
+/-- A limb's tables, its windows ascending, from `power`. -/
+def limb (power : EW) : Array (Array EW) :=
+  ((List.range scaledWindows).foldl (fun (acc : Array (Array EW) × EW) _ ↦
+    let (table, power) := window acc.2
+    (acc.1.push table, power)) (#[], power)).1
+
+/-- `Scaled::fill`: the tables of `r`. -/
+def fill (r : EW) : Scaled := ⟨limb r ++ limb r.timesY⟩
+
+/-- The window of `a`'s limb `c` that table `j` of its limb reads. -/
+def windowOf (c : UInt64) (j : Nat) : Nat := ((c >>> (scaledWindow * j).toUInt64) % 64).toNat
+
+/-- `Scaled::mul`: one entry per window of `a`'s limbs. -/
+def mul (s : Scaled) (a : EW) : EW :=
+  (List.range scaledWindows).foldl (fun product j ↦
+    product + (s.tables.getD j #[]).getD (windowOf a.c0 j) 0 +
+      (s.tables.getD (scaledWindows + j) #[]).getD (windowOf a.c1 j) 0) 0
+
+end Scaled
+
+/-- `eqKernelScaled`: `eqKernel`, the levels past the first `scaledLog` computing their products by
+`Scaled.fill` of their coordinate. -/
+def eqKernelScaled (point : Array EW) : Array EW :=
+  let plain := min point.size scaledLog
+  (point.extract plain point.size).foldl (fun out r ↦
+    let s := Scaled.fill r
+    out.map (fun lo ↦ lo + s.mul lo) ++ out.map s.mul) (eqKernel (point.extract 0 plain))
+
 /-- `foldPairs`: adjacent pairs `(a, b)` become `a·(1 + r) + b·r`. -/
 def foldPairs (r : EW) (cur : Array EW) : Array EW :=
   (Array.range (cur.size / 2)).map fun i ↦ cur[2 * i]! * (1 + r) + cur[2 * i + 1]! * r
@@ -153,7 +233,7 @@ def paddingWeight (point : Array EW) (n : Nat) : EW :=
 
 /-- The loop of `indexMle`. -/
 def indexMleFrom (generatorPower : EW) (point : Array EW) : EW :=
-  (point.foldl (fun (acc : EW × EW) r ↦ (acc.1 * (1 + r * (1 + acc.2)), acc.2 * acc.2))
+  (point.foldl (fun (acc : EW × EW) r ↦ (acc.1 * (1 + r * (1 + acc.2)), acc.2.square))
     (1, generatorPower)).1
 
 /-- `indexMle`: `Π (1 + r_i·(1 + g^(2^i)))`. -/

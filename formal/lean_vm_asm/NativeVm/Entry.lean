@@ -6,6 +6,15 @@ public import NativeRustcVm.Mem
 
 /-!
 # The rustc verifier's caller-supplied memory
+
+`leanvm_verify(ctx)` (`lib.rs`) reads ten context words (`ContextAt`): the proof's address and
+byte count, the prepared program's address and word count, the public input's four words, the
+working area's address and word count. The caller's contract (`EntryPre`) is the context and the
+areas readable, each area apart from the context, the working area apart from the proof and the
+program, and none wrapping around the address space. The verifier itself checks the counts
+(`CountsOk`) and the areas' addresses (`AreasOk`), and returns `0` unless they hold; on the path
+where they hold, the contract narrows to the words it may use (`CheckedEntryPre`,
+`EntryPre.checked`).
 -/
 
 @[expose] public section
@@ -15,111 +24,99 @@ namespace NativeVm.Entry
 open NativeRustcVm (wordView BytesAt NoWrap Apart)
 open NativeVm.Transcript (wd Fits Disj)
 
-/-- The caller's areas: the wire bytes', the bytecode's, the decoded proof's and the working
-area's addresses. -/
+/-- The caller's areas: the proof bytes', the prepared program's and the working area's
+addresses, and the working area's word count. -/
 structure Areas where
-  wire : UInt64
-  bytecode : UInt64
-  decoded : UInt64
+  proof : UInt64
+  program : UInt64
   work : UInt64
-  decCount : UInt64
   workCount : UInt64
 
-/-- The twelve context words, including the declared capacities. -/
+/-- The ten context words. -/
 structure ContextAt (mem : Mem 64) (ctx : UInt64) (a : Areas) (bytes : List UInt8)
-    (bytecode : List UInt64) (pub : Vector UInt64 4) : Prop where
+    (words : List UInt64) (pub : Vector UInt64 4) : Prop where
   ctxSome : ∀ k < ctxWords, (wordView mem (wd ctx k)).isSome
-  wirePtr : wordView mem (wd ctx 0) = some a.wire
-  wireLen : wordView mem (wd ctx 1) = some bytes.length.toUInt64
-  bcPtr : wordView mem (wd ctx 2) = some a.bytecode
-  bcLen : wordView mem (wd ctx 3) = some bytecode.length.toUInt64
+  proofPtr : wordView mem (wd ctx 0) = some a.proof
+  proofLen : wordView mem (wd ctx 1) = some bytes.length.toUInt64
+  programPtr : wordView mem (wd ctx 2) = some a.program
+  programLen : wordView mem (wd ctx 3) = some words.length.toUInt64
   pubWords : ∀ i (h : i < 4), wordView mem (wd ctx (4 + i)) = some pub[i]
-  decPtr : wordView mem (wd ctx 8) = some a.decoded
-  decCount : wordView mem (wd ctx 9) = some a.decCount
-  workPtr : wordView mem (wd ctx 10) = some a.work
-  workCount : wordView mem (wd ctx 11) = some a.workCount
+  workPtr : wordView mem (wd ctx 8) = some a.work
+  workCount : wordView mem (wd ctx 9) = some a.workCount
   L64 : bytes.length < 2 ^ 64
-  bc64 : bytecode.length < 2 ^ 64
+  n64 : words.length < 2 ^ 64
   fitCtx : Fits ctx ctxWords
   ctxAligned : ctx.toNat % 8 = 0
   ctxNonzero : ctx ≠ 0
 
-/-- The size checks performed by `leanvm_verify`, not caller obligations. -/
+/-- The size checks `leanvm_verify` performs, not caller obligations: the proof's bytes and the
+program's words below `2^32`, the working area at least `workWords`. -/
 def CountsOk (a : Areas) (L n : Nat) : Prop :=
-  L < 2 ^ 32 ∧ 8 * n + 9 < 2 ^ 32 ∧
-    decodedWords L ≤ a.decCount.toNat ∧ workWords ≤ a.workCount.toNat
+  L < 2 ^ 32 ∧ n < 2 ^ 32 ∧ workWords ≤ a.workCount.toNat
 
-/-- The Rust safety contract: exact input bytes and declared scratch capacities. -/
+/-- The address checks `leanvm_verify` performs, not caller obligations: the working area and the
+program nonzero and 8-byte aligned, the proof nonzero unless empty. -/
+def AreasOk (a : Areas) (L : Nat) : Prop :=
+  a.work ≠ 0 ∧ a.work.toNat % 8 = 0 ∧ a.program ≠ 0 ∧ a.program.toNat % 8 = 0 ∧
+    (0 < L → a.proof ≠ 0)
+
+/-- The Rust safety contract: the proof's bytes, the program's words, the working area readable
+over its count, apart from the context and from the inputs. -/
 structure EntryPre (mem : Mem 64) (ctx : UInt64) (a : Areas) (bytes : List UInt8)
-    (bytecode : List UInt64) (pub : Vector UInt64 4) : Prop extends ContextAt mem ctx a bytes bytecode pub where
-  wire : BytesAt mem a.wire.toBitVec bytes
-  bcWords : ∀ i (h : i < bytecode.length), wordView mem (wd a.bytecode i) = some bytecode[i]
-  decSome : ∀ k < a.decCount.toNat, (wordView mem (wd a.decoded k)).isSome
+    (words : List UInt64) (pub : Vector UInt64 4) : Prop
+    extends ContextAt mem ctx a bytes words pub where
+  proofBytes : BytesAt mem a.proof.toBitVec bytes
+  programWords : ∀ i (h : i < words.length), wordView mem (wd a.program i) = some words[i]
   workSome : ∀ k < a.workCount.toNat, (wordView mem (wd a.work k)).isSome
-  fitWire : NoWrap a.wire.toBitVec bytes.length
-  fitBc : Fits a.bytecode bytecode.length
-  fitDec : Fits a.decoded a.decCount.toNat
+  fitProof : NoWrap a.proof.toBitVec bytes.length
+  fitProgram : Fits a.program words.length
   fitWork : Fits a.work a.workCount.toNat
-  disjCtxWire : 0 < bytes.length → Apart ctx.toBitVec (8 * ctxWords) a.wire.toBitVec bytes.length
-  disjCtxBc : 0 < bytecode.length → Disj ctx ctxWords a.bytecode bytecode.length
-  disjCtxDec : 0 < a.decCount.toNat → Disj ctx ctxWords a.decoded a.decCount.toNat
+  disjCtxProof : 0 < bytes.length → Apart ctx.toBitVec (8 * ctxWords) a.proof.toBitVec bytes.length
+  disjCtxProgram : 0 < words.length → Disj ctx ctxWords a.program words.length
   disjCtxWork : 0 < a.workCount.toNat → Disj ctx ctxWords a.work a.workCount.toNat
-  disjWireDec : 0 < bytes.length → 0 < a.decCount.toNat → Apart a.wire.toBitVec bytes.length a.decoded.toBitVec (8 * a.decCount.toNat)
-  disjWireWork : 0 < bytes.length → 0 < a.workCount.toNat → Apart a.wire.toBitVec bytes.length a.work.toBitVec (8 * a.workCount.toNat)
-  disjBcDec : 0 < bytecode.length → 0 < a.decCount.toNat → Disj a.bytecode bytecode.length a.decoded a.decCount.toNat
-  disjBcWork : 0 < bytecode.length → 0 < a.workCount.toNat → Disj a.bytecode bytecode.length a.work a.workCount.toNat
-  disjDecWork : 0 < a.decCount.toNat → 0 < a.workCount.toNat → Disj a.decoded a.decCount.toNat a.work a.workCount.toNat
+  disjProofWork : 0 < bytes.length → 0 < a.workCount.toNat →
+    Apart a.proof.toBitVec bytes.length a.work.toBitVec (8 * a.workCount.toNat)
+  disjProgramWork : 0 < words.length → 0 < a.workCount.toNat →
+    Disj a.program words.length a.work a.workCount.toNat
 
 /-- The successful-check path's memory, narrowed to the words it may use. -/
 structure CheckedEntryPre (mem : Mem 64) (ctx : UInt64) (a : Areas) (bytes : List UInt8)
-    (bytecode : List UInt64) (pub : Vector UInt64 4) : Prop extends ContextAt mem ctx a bytes bytecode pub where
-  decLen : ∃ v, wordView mem (wd ctx 9) = some v ∧ decodedWords bytes.length ≤ v.toNat
-  workLen : ∃ v, wordView mem (wd ctx 11) = some v ∧ workWords ≤ v.toNat
-  wire : BytesAt mem a.wire.toBitVec bytes
-  bcWords : ∀ i (h : i < bytecode.length), wordView mem (wd a.bytecode i) = some bytecode[i]
-  decSome : ∀ k < decodedWords bytes.length, (wordView mem (wd a.decoded k)).isSome
+    (words : List UInt64) (pub : Vector UInt64 4) : Prop
+    extends ContextAt mem ctx a bytes words pub where
+  workLen : ∃ v, wordView mem (wd ctx 9) = some v ∧ workWords ≤ v.toNat
+  proofBytes : BytesAt mem a.proof.toBitVec bytes
+  programWords : ∀ i (h : i < words.length), wordView mem (wd a.program i) = some words[i]
   workSome : ∀ k < workWords, (wordView mem (wd a.work k)).isSome
   L32 : bytes.length < 2 ^ 32
-  bcSmall : 8 * bytecode.length + 9 < 2 ^ 32
-  fitWire : NoWrap a.wire.toBitVec bytes.length
-  fitBc : Fits a.bytecode bytecode.length
-  fitDec : Fits a.decoded (decodedWords bytes.length)
+  n32 : words.length < 2 ^ 32
+  areas : AreasOk a bytes.length
+  fitProof : NoWrap a.proof.toBitVec bytes.length
+  fitProgram : Fits a.program words.length
   fitWork : Fits a.work workWords
-  disjCtxWire : 0 < bytes.length → Apart ctx.toBitVec (8 * ctxWords) a.wire.toBitVec bytes.length
-  disjCtxBc : 0 < bytecode.length → Disj ctx ctxWords a.bytecode bytecode.length
-  disjCtxDec : Disj ctx ctxWords a.decoded (decodedWords bytes.length)
+  disjCtxProof : 0 < bytes.length → Apart ctx.toBitVec (8 * ctxWords) a.proof.toBitVec bytes.length
+  disjCtxProgram : 0 < words.length → Disj ctx ctxWords a.program words.length
   disjCtxWork : Disj ctx ctxWords a.work workWords
-  disjWireDec : 0 < bytes.length → Apart a.wire.toBitVec bytes.length a.decoded.toBitVec (8 * decodedWords bytes.length)
-  disjWireWork : 0 < bytes.length → Apart a.wire.toBitVec bytes.length a.work.toBitVec (8 * workWords)
-  disjBcDec : 0 < bytecode.length → Disj a.bytecode bytecode.length a.decoded (decodedWords bytes.length)
-  disjBcWork : 0 < bytecode.length → Disj a.bytecode bytecode.length a.work workWords
-  disjDecWork : Disj a.decoded (decodedWords bytes.length) a.work workWords
+  disjProofWork : 0 < bytes.length →
+    Apart a.proof.toBitVec bytes.length a.work.toBitVec (8 * workWords)
+  disjProgramWork : 0 < words.length → Disj a.program words.length a.work workWords
 
 theorem EntryPre.checked {mem : Mem 64} {ctx : UInt64} {a : Areas} {bytes : List UInt8}
-    {bytecode : List UInt64} {pub : Vector UInt64 4} (h : EntryPre mem ctx a bytes bytecode pub)
-    (hc : CountsOk a bytes.length bytecode.length) : CheckedEntryPre mem ctx a bytes bytecode pub := by
-  obtain ⟨hL, hn, hd, hw⟩ := hc
-  have hdpos : 0 < a.decCount.toNat := by
-    have : 0 < decodedWords bytes.length := by unfold decodedWords phaseBase; omega
-    omega
+    {words : List UInt64} {pub : Vector UInt64 4} (h : EntryPre mem ctx a bytes words pub)
+    (hc : CountsOk a bytes.length words.length) (ha : AreasOk a bytes.length) :
+    CheckedEntryPre mem ctx a bytes words pub := by
+  obtain ⟨hL, hn, hw⟩ := hc
   have hwpos : 0 < a.workCount.toNat := by
-    change 61944 ≤ a.workCount.toNat at hw
+    have : 0 < workWords := by rw [workWords_val]; omega
     omega
-  refine ⟨h.toContextAt, ⟨a.decCount, h.decCount, hd⟩, ⟨a.workCount, h.workCount, hw⟩,
-    h.wire, h.bcWords, (fun k hk ↦ h.decSome k (by omega)),
-    (fun k hk ↦ h.workSome k (by omega)), hL, hn, h.fitWire, h.fitBc, ?_, ?_,
-    h.disjCtxWire, h.disjCtxBc, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨h.toContextAt, ⟨a.workCount, h.workCount, hw⟩, h.proofBytes, h.programWords,
+    (fun k hk ↦ h.workSome k (by omega)), hL, hn, ha, h.fitProof, h.fitProgram, ?_,
+    h.disjCtxProof, h.disjCtxProgram, ?_, ?_, ?_⟩
   all_goals
     try intro hpos
-    have hfd := h.fitDec
     have hfw := h.fitWork
-    have hcd := h.disjCtxDec hdpos
     have hcw := h.disjCtxWork hwpos
-    have hwd := fun hp ↦ h.disjWireDec hp hdpos
-    have hww := fun hp ↦ h.disjWireWork hp hwpos
-    have hbd := fun hp ↦ h.disjBcDec hp hdpos
-    have hbw := fun hp ↦ h.disjBcWork hp hwpos
-    have hdw := h.disjDecWork hdpos hwpos
+    have hpw := fun hp ↦ h.disjProofWork hp hwpos
+    have hgw := fun hp ↦ h.disjProgramWork hp hwpos
     unfold Fits Disj Apart at *
     omega
 

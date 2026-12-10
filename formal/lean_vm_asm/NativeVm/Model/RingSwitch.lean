@@ -27,7 +27,7 @@ def frobenius8 (value : EW) (p : Nat) : EW := EW.sqIter (ringMapWidth * p) value
 
 /-- `ring_psi(value, g)`: `Σ_b g_b v^(2^b)`. -/
 def ringPsi (value : EW) (g : Array EW) : EW :=
-  (g.foldl (fun (acc : EW × EW) gB ↦ (acc.1 + gB * acc.2, acc.2 * acc.2)) (0, value)).1
+  (g.foldl (fun (acc : EW × EW) gB ↦ (acc.1 + gB * acc.2, acc.2.square)) (0, value)).1
 
 /-- `ring_target(s, f, g)`: `Σ_p f_p (Σ_i z_p^i Ψ(s_i))^(2^(8p))`, `p` from `7` down. -/
 def ringTarget (s f g : Array EW) : EW :=

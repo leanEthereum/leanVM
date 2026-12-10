@@ -51,29 +51,25 @@ theorem restrictSome {mem : Mem 64} {base : UInt64} {k n : Nat}
   exact Option.isSome_iff_exists.mpr ⟨v, restrictWord hv ha hk⟩
 
 theorem EntryPre.restrict {mem : Mem 64} {ctx : UInt64} {a : Areas} {bytes : List UInt8}
-    {bytecode : List UInt64} {pub : Vector UInt64 4} {regions : List (BitVec 64 × Nat)}
-    (h : EntryPre mem ctx a bytes bytecode pub)
+    {words : List UInt64} {pub : Vector UInt64 4} {regions : List (BitVec 64 × Nat)}
+    (h : EntryPre mem ctx a bytes words pub)
     (hctx : (ctx.toBitVec, 8 * ctxWords) ∈ regions)
-    (hwire : (a.wire.toBitVec, bytes.length) ∈ regions)
-    (hbc : (a.bytecode.toBitVec, 8 * bytecode.length) ∈ regions)
-    (hdec : (a.decoded.toBitVec, 8 * a.decCount.toNat) ∈ regions)
+    (hproof : (a.proof.toBitVec, bytes.length) ∈ regions)
+    (hprogram : (a.program.toBitVec, 8 * words.length) ∈ regions)
     (hwork : (a.work.toBitVec, 8 * a.workCount.toNat) ∈ regions) :
-    EntryPre (restrictMemory mem regions) ctx a bytes bytecode pub := by
+    EntryPre (restrictMemory mem regions) ctx a bytes words pub := by
   refine { h with
     toContextAt := { h.toContextAt with
       ctxSome := fun k hk ↦ restrictSome (h.ctxSome k hk) hctx hk
-      wirePtr := restrictWord h.wirePtr hctx (by decide)
-      wireLen := restrictWord h.wireLen hctx (by decide)
-      bcPtr := restrictWord h.bcPtr hctx (by decide)
-      bcLen := restrictWord h.bcLen hctx (by decide)
+      proofPtr := restrictWord h.proofPtr hctx (by decide)
+      proofLen := restrictWord h.proofLen hctx (by decide)
+      programPtr := restrictWord h.programPtr hctx (by decide)
+      programLen := restrictWord h.programLen hctx (by decide)
       pubWords := fun i hi ↦ restrictWord (h.pubWords i hi) hctx (by unfold ctxWords; omega)
-      decPtr := restrictWord h.decPtr hctx (by decide)
-      decCount := restrictWord h.decCount hctx (by decide)
       workPtr := restrictWord h.workPtr hctx (by decide)
       workCount := restrictWord h.workCount hctx (by decide) }
-    wire := h.wire.restrict hwire
-    bcWords := fun i hi ↦ restrictWord (h.bcWords i hi) hbc hi
-    decSome := fun k hk ↦ restrictSome (h.decSome k hk) hdec hk
+    proofBytes := h.proofBytes.restrict hproof
+    programWords := fun i hi ↦ restrictWord (h.programWords i hi) hprogram hi
     workSome := fun k hk ↦ restrictSome (h.workSome k hk) hwork hk }
 
 end

@@ -1,17 +1,19 @@
 module
 
-public import Native.Keccak.Words
+public import Mathlib.Data.UInt
 
 /-!
-# The caller's transcript memory layout
+# The caller's memory: words, areas and the context
+
+Word addresses (`wd`), an area that does not wrap (`Fits`), two areas apart (`Disj`), and the
+words of the context `leanvm_verify` reads (`lib.rs`): the proof's address and byte count, the
+prepared program's address and word count, the public input, the working area's address and word
+count.
 -/
 
 @[expose] public section
 
 namespace NativeVm.Transcript
-
-open Native LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
-open LeanVM.Semantics
 
 /-! ## Words -/
 
@@ -27,54 +29,19 @@ def Disj (a : UInt64) (n : Nat) (b : UInt64) (m : Nat) : Prop :=
 
 /-! ## The context's words -/
 
-/-- The wire bytes' count `L`. -/
-def ctxWireLen : Nat := 1
-/-- The bytecode's address. -/
-def ctxBytecode : Nat := 2
-/-- The bytecode's word count. -/
-def ctxBytecodeLen : Nat := 3
+/-- The proof's address. -/
+def ctxProof : Nat := 0
+/-- The proof's byte count `L`. -/
+def ctxProofLen : Nat := 1
+/-- The prepared program's address. -/
+def ctxProgram : Nat := 2
+/-- The prepared program's word count. -/
+def ctxProgramLen : Nat := 3
 /-- The public input's digest, four words. -/
 def ctxPublic : Nat := 4
-/-- The decoded proof's address. -/
-def ctxDecoded : Nat := 8
 /-- The working area's address. -/
-def ctxWork : Nat := 10
-/-- `Keccak.hash`'s scratch area. -/
-def scratchW : Nat := 32
-/-- The sponge's 25 lanes. -/
-def laneW : Nat := scratchW + Keccak.scratchWords
-/-- The rate lanes of the waiting scalars. -/
-def rateW : Nat := laneW + 25
-/-- The number of waiting scalars. -/
-def countW : Nat := rateW + 16
-/-- The ground challenge: a flag, then its two limbs. -/
-def groundW : Nat := countW + 1
-/-- A Merkle climb's input, two digests. -/
-def climbW : Nat := groundW + 3
-/-- The root a query opens: digest, height, width. -/
-def qRootW : Nat := climbW + 8
-/-- The context's words the transcript needs. -/
-def ctxEnd : Nat := qRootW + 6
-
-/-! ## The working area's words -/
-
-/-- The next stream element's index. -/
-def workCursor : Nat := 0
-/-- The next phase's index. -/
-def workPhase : Nat := 1
-/-- The next phase's address. -/
-def workPhasePtr : Nat := 2
-/-- The number of phases. -/
-def workPhaseCount : Nat := 3
-/-- The number of roots read. -/
-def workRootCount : Nat := 4
-/-- The roots. -/
-def workRoots : Nat := 5
-/-- The words of a root's entry: digest, height, width, two unused. -/
-def rootStride : Nat := 8
-/-- The most roots the table holds: one per phase the decoder accepts. -/
-def maxRoots : Nat := wireMaxPhases
-/-- The working area's words the transcript needs. -/
-def workWords : Nat := workRoots + rootStride * maxRoots
+def ctxWork : Nat := 8
+/-- The working area's word count. -/
+def ctxWorkLen : Nat := 9
 
 end NativeVm.Transcript

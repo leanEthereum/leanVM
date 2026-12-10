@@ -51,12 +51,11 @@ theorem KeepsRoots.nextScalar : KeepsRoots Model.nextScalar := by
   refine ⟨fun t x t' h ↦ ?_⟩
   by_cases hg : t.sponge.ground.isSome = true
   · simp [Model.nextScalar, hg, run_reject] at h
-  · cases hs : t.stream[t.cursor]? with
-    | none => simp [Model.nextScalar, hg, hs, run_reject] at h
-    | some y =>
-      simp [Model.nextScalar, hg, hs] at h
+  · by_cases hl : 16 ≤ t.proof.length
+    · simp [Model.nextScalar, hg, hl] at h
       obtain ⟨-, rfl⟩ := h
       rfl
+    · simp [Model.nextScalar, hg, hl, run_reject] at h
 
 theorem KeepsRoots.readScalar : KeepsRoots Model.readScalar := by
   refine KeepsRoots.bind KeepsRoots.nextScalar fun x ↦ ⟨fun t y t' h ↦ ?_⟩
@@ -142,7 +141,7 @@ macro "keeps" : tactic => `(tactic| repeat' (first
   | split
   | (dsimp only)))
 
-theorem readAnnouncedSizes_roots (bc : Array UInt64) : KeepsRoots (readAnnouncedSizes bc) := by
+theorem readAnnouncedSizes_roots (n : Nat) : KeepsRoots (readAnnouncedSizes n) := by
   unfold readAnnouncedSizes; keeps
 
 theorem publicInputPhase_roots (layout : LayoutW) (pub : Vector UInt64 4) :
@@ -164,7 +163,7 @@ theorem gkrLayers_roots : ∀ n st, KeepsRoots (gkrLayers n st)
     · exact KeepsRoots.bind (gkrStep_roots _ _ _) fun _ ↦ gkrLayers_roots n _
 
 theorem verifyBusBalance_roots (layout : LayoutW) : KeepsRoots (verifyBusBalance layout) := by
-  unfold verifyBusBalance verifyGkrGrandProducts bytecodeShare computedBytecodeValue
+  unfold verifyBusBalance verifyGkrGrandProducts bytecodeShare
   keeps
   exact gkrLayers_roots _ _
 
@@ -200,7 +199,8 @@ theorem GrowsRoots.bind {α β : Type} {m : VM α} {f : α → VM β} {a b : Nat
     have h2 := hm.grows t p.1 p.2 hr
     omega
 
-theorem readCommitment_roots (height width : Nat) : GrowsRoots 1 (readCommitment height width) := by
+theorem readCommitment_roots (height width row : Nat) :
+    GrowsRoots 1 (readCommitment height width row) := by
   unfold readCommitment
   refine (GrowsRoots.bind KeepsRoots.readScalar.grows fun _ ↦ GrowsRoots.bind (b := 1)
     KeepsRoots.readScalar.grows fun _ ↦ ⟨fun t x t' h ↦ ?_⟩).mono (by omega)

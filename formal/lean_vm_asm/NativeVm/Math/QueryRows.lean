@@ -3,34 +3,24 @@ module
 public import NativeVm.Model.Transcript
 
 /-!
-# An opened phase's rows
+# An opening's rows
 -/
 
 @[expose] public section
 
 namespace NativeVm.Math
 
-open NativeVm.Model LeanVM.Parameters LeanVM.Protocol
+open NativeVm.Model
 
-/-- An opened phase's rows: its leaves, one per position, each `width` words. -/
-theorem openPhase_some {root : Digest} {height width : Nat} {ps : Array UInt64}
-    {ph : Array OpeningW} {rows : Array (Array UInt64)}
-    (h : Model.openPhase root height width ps ph = some rows) :
-    rows = ph.map (·.leaf) ∧ rows.size = ps.size ∧ ∀ j (hj : j < rows.size), rows[j].size = width := by
-  unfold Model.openPhase at h
-  split at h
-  · rename_i hshape
-    split at h
-    · obtain rfl := Option.some.inj h
-      rw [Bool.and_eq_true] at hshape
-      obtain ⟨hall, hmap⟩ := hshape
-      refine ⟨rfl, ?_, fun j hj ↦ ?_⟩
-      · have := congrArg Array.size (beq_iff_eq.mp hmap)
-        simpa using this
-      · have := Array.all_eq_true.mp hall j (by simpa using hj)
-        simp only [Bool.and_eq_true, beq_iff_eq] at this
-        simpa using this.1
-    · cases h
-  · cases h
+/-- A leaf of an opening's rows is its `zeros + row` words. -/
+theorem size_leafAt (r : RowsW) (k : Nat) : (r.leafAt k).size = r.zeros + r.row := by
+  simp [RowsW.leafAt]
+
+/-- A queried position's leaf is the leaf of its index among the distinct positions. -/
+theorem leaf_some {r : RowsW} {position : UInt64} {row : Array UInt64}
+    (h : r.leaf position = some row) : row.size = r.zeros + r.row := by
+  unfold RowsW.leaf at h
+  obtain ⟨k, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact size_leafAt r k
 
 end NativeVm.Math

@@ -1,18 +1,15 @@
 module
 
 public import NativeVm.Model.Whir
+public import NativeVm.Model.Program
 
 /-!
-# The verifier, after decoding
+# The verifier
 
 Models `verifyWith (m := Id) keccakF1600 bytecode publicInput proof`
-(`Statement/Verifier/Lib.lean`): the seed (`spongeSeedWith`), the walk (`verifyExecution
-computedBytecodeValue`), and the end check (`runProof`: the stream and the openings consumed).
-
-**The seed.** The IV is Keccak-256 of the tag `leanvm-v1` then the bytecode's words, as one run of
-words in memory (`ivWords`: the tag's first eight bytes, then each word shifted up a byte past the
-tag's ninth), `9 + 8n` bytes of it; the sponge starts at Keccak-f of the IV's four words, the public
-input's four, then zeros.
+(`Statement/Verifier/Lib.lean`) on the prepared program (`Program`, `prepare`): the seed
+(`spongeSeedWith`, the IV the program's first four words), the walk (`verifyExecution
+computedBytecodeValue`), and the end check (`runProof`: the proof's bytes all read).
 
 **The walk**, phase by phase, each a module:
 
@@ -20,11 +17,12 @@ input's four, then zeros.
 |---|---|---|
 | 1 | `readAnnouncedSizes` (`Layout`) | `readAnnouncedSizes`, `buildLayout` |
 | 2 | `commitStack`, `readOod` (`Stack`) | `commitStack`, `readOod` |
-| 3 | `verifyBusBalance` (`Gkr`, `Bus`) | `verifyBusBalance computedBytecodeValue` |
+| 3 | `verifyBusBalance` (`Gkr`, `Bus`) | `verifyBusBalance` |
 | 4 | `tablePhase`, `tableColumnClaims` (`Tables`) | `tablePhase`, `tableColumnClaims` |
 | 5 | `publicInputPhase` (`PublicInput`) | `publicInputPhase` |
 | 6 | `keccakPhase` (`KeccakGkr`) | `keccakPhase`, `verifyKeccak` |
 | 7 | `ringSwitch`, `verifyStackedOpening` (`RingSwitch`, `Whir`) | `ringSwitch`, `verifyStackedOpening` |
+| 8 | `Program.evaluate` (`Program`) | `computedBytecodeValue` |
 -/
 
 @[expose] public section
@@ -34,35 +32,17 @@ namespace NativeVm.Model
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash
 
-/-- The first eight bytes of `leanvm-v1`, little-endian. -/
-def tagLow : UInt64 := 0x762d6d766e61656c
-
-/-- The tag's ninth byte, `1`. -/
-def tagLast : UInt64 := 0x31
-
-/-- The words holding `leanvm-v1` then the bytecode's words: `tagLow`, then word `k + 1` the top
-byte of the previous word (the tag's ninth for `k = 0`) and the low seven of word `k`. -/
-def ivWords (bytecode : Array UInt64) : Array UInt64 :=
-  let ext := #[tagLast <<< 56] ++ bytecode ++ #[0]
-  #[tagLow] ++ (Array.range (bytecode.size + 1)).map fun k ↦
-    (ext.getD k 0 >>> 56) ||| (ext.getD (k + 1) 0 <<< 8)
-
-/-- `fiatShamirIv`: Keccak-256 of the tag and the bytecode. -/
-def fiatShamirIv (bytecode : Array UInt64) : Digest :=
-  keccak256 ((Native.Keccak.wordsBytes (ivWords bytecode).toList).take (9 + 8 * bytecode.size))
-
-/-- `spongeSeedWith`: Keccak-f of the IV, the public input, zeros. -/
-def seed (bytecode : Array UInt64) (publicInput : Vector UInt64 4) : KeccakState :=
-  let iv := fiatShamirIv bytecode
+/-- `seed` (`spongeSeedWith`): Keccak-f of the IV, the public input, zeros. -/
+def seed (iv publicInput : Vector UInt64 4) : KeccakState :=
   keccakF1600 (Vector.ofFn fun i ↦
     if h : i.val < 4 then iv[i.val] else if h' : i.val < 8 then publicInput[i.val - 4] else 0)
 
 /-- **The walk** (`verifyExecution computedBytecodeValue`). -/
-def verifyExecution (bytecode : Array UInt64) (publicInput : Vector UInt64 4) : VM Unit := do
+def verifyExecution (program : Program) (publicInput : Vector UInt64 4) : VM Unit := do
   -- 1] memory log-size, table row counts, and the WHIR rate
-  let (layout, logInverseRate) ← readAnnouncedSizes bytecode
+  let (layout, logInverseRate) ← readAnnouncedSizes program.len.toNat
   -- 2] the stack's commitment, and its out-of-domain sample
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog layout.stackLanes logInverseRate
   let ood ← readOod layout.stackLog
   -- 3] the bus
   let bus ← verifyBusBalance layout
@@ -80,14 +60,22 @@ def verifyExecution (bytecode : Array UInt64) (publicInput : Vector UInt64 4) : 
   verifyStackedOpening layout.stackLog logInverseRate
     (#[ringSwitchClaim layout target ringPoint coefficients] ++
       claims.filterMap (·.onStack layout) ++ #[ood])
+  -- 8] the bus's bytecode claim, last: a pass over the program
+  let value ← liftOpt (program.evaluate bus.bytecodePoint)
+  require (value == bus.bytecodeValue)
 
-/-- **The verifier after decoding**: the walk from the seed, accepting when it ends with the
-stream and the openings consumed. -/
-def verify (bytecode : Array UInt64) (publicInput : Vector UInt64 4) (stream : Array EW)
-    (openings : Array (Array OpeningW)) : Bool :=
-  let start : TState := ⟨⟨seed bytecode publicInput, #[], none⟩, stream, 0, openings, 0, #[]⟩
-  match verifyExecution bytecode publicInput start with
-  | some ((), s) => s.cursor == s.stream.size && s.phase == s.openings.size
+/-- `verify`: the walk from the seed, accepting when it ends with the proof's bytes all read. -/
+def verifyProgram (program : Program) (publicInput : Vector UInt64 4) (proof : List UInt8) : Bool :=
+  let start : TState := ⟨⟨seed program.iv publicInput, #[], none⟩, proof, #[]⟩
+  match verifyExecution program publicInput start with
+  | some ((), s) => s.proof.isEmpty
+  | none => false
+
+/-- **The verifier** (`leanvm_verify`): the prepared program's words, which must hold its header,
+the public input and the proof's bytes; `true` when the proof verifies. -/
+def verify (words : List UInt64) (publicInput : Vector UInt64 4) (proof : List UInt8) : Bool :=
+  match Program.new words.toArray with
+  | some program => verifyProgram program publicInput proof
   | none => false
 
 end NativeVm.Model

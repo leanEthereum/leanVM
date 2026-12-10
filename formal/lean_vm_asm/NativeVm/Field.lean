@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Field.Basic
+public import NativeVm.Field.Scaled
 
 /-!
 # Field elements as words and memory
