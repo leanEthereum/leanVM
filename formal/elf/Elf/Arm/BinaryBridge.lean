@@ -505,6 +505,16 @@ def mkArmHost (spec : ArmElfSpec) (lay : ArmElfLayout) (hst : lay.structuralOk s
       exact flatSecsOk_addr_determines_offset (lay.flatLayout spec) (.int64 0)
         (lay.sortedSections spec) hne rfl hst'.1.2
 
+/-- The program of the host `mkArmHost` builds: the flattened program of the layout. -/
+theorem mkArmHost_prog (spec : ArmElfSpec) (lay : ArmElfLayout)
+    (hst : lay.structuralOk spec = true) :
+    (mkArmHost spec lay hst).prog = lay.flatProg spec := by rfl
+
+/-- The layout of the host `mkArmHost` builds: four bytes an instruction, from the first section. -/
+theorem mkArmHost_layout (spec : ArmElfSpec) (lay : ArmElfLayout)
+    (hst : lay.structuralOk spec = true) :
+    (mkArmHost spec lay hst).layout = lay.flatLayout spec := by rfl
+
 private theorem mkArmHost_nodup (spec : ArmElfSpec) (lay : ArmElfLayout)
     (hst : lay.structuralOk spec = true) :
     (progLabels (lay.flatProg spec)).Nodup := by

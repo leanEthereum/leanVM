@@ -387,6 +387,49 @@ private theorem count_label (l : Label) (ds : Program) :
     countArmInstrs (.label l :: ds) = countArmInstrs ds := by
   simp only [count_eq, List.foldl_cons, cnt]
 
+private theorem count_append (a : Program) (d : Directive) :
+    countArmInstrs (a ++ [d]) = countArmInstrs a + cnt 0 d := by
+  simp only [count_eq, List.foldl_append, List.foldl_cons, List.foldl_nil]
+  cases d <;> simp only [cnt] <;> omega
+
+/-- An instruction is four bytes of code. -/
+public theorem codeOffset_succ_instr {prog : Program} {j : Nat} {e : Instr}
+    (h : prog[j]? = some (.instr e)) : codeOffset prog (j + 1) = codeOffset prog j + 4 := by
+  obtain ⟨hj, hd⟩ := List.getElem?_eq_some_iff.mp h
+  simp only [codeOffset, List.take_succ_eq_append_getElem hj, count_append, hd, cnt]
+  omega
+
+/-- A label is no code. -/
+public theorem codeOffset_succ_label {prog : Program} {j : Nat} {l : Label}
+    (h : prog[j]? = some (.label l)) : codeOffset prog (j + 1) = codeOffset prog j := by
+  obtain ⟨hj, hd⟩ := List.getElem?_eq_some_iff.mp h
+  simp only [codeOffset, List.take_succ_eq_append_getElem hj, count_append, hd, cnt]
+  omega
+
+public theorem codeOffset_zero (prog : Program) : codeOffset prog 0 = 0 := rfl
+
+public theorem codeOffset_cons_label (l : Label) (ds : Program) (j : Nat) :
+    codeOffset (.label l :: ds) (j + 1) = codeOffset ds j := by
+  simp only [codeOffset, List.take_succ_cons, count_label]
+
+public theorem codeOffset_cons_instr (e : Instr) (ds : Program) (j : Nat) :
+    codeOffset (.instr e :: ds) (j + 1) = codeOffset ds j + 4 := by
+  simp only [codeOffset, List.take_succ_cons, count_instr]
+  omega
+
+/-- The code before a directive is part of the program's code. -/
+public theorem codeOffset_le {prog : Program} (j : Nat) :
+    codeOffset prog j ≤ countArmInstrs prog * 4 := by
+  have h : ∀ (a b : Program), countArmInstrs a ≤ countArmInstrs (a ++ b) := by
+    intro a b
+    simp only [count_eq, List.foldl_append]
+    rw [foldl_cnt b]
+    omega
+  have := h (prog.take j) (prog.drop j)
+  rw [List.take_append_drop] at this
+  simp only [codeOffset]
+  omega
+
 set_option hygiene false in
 /-- Closes `go_instr` once the loop is unfolded at an instruction: the word is read, decoded and
 matched, or the loop has failed. -/

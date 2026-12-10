@@ -118,6 +118,18 @@ def Run (post : @Post State) (s : State) : Prop := Eventually step1 post s
 def Holds (code : CodeMem) (vaddr : Nat) (bytes : ByteArray) : Prop :=
   ∀ i (h : i < bytes.size), code (vaddr + i) = some (bytes.get i h)
 
+/-- The address a label table gives a label: that of the table's first entry for it. This is the
+lookup `verifyArmElfBytes` hands to `matchArmProgram`. -/
+def tableLookup (table : List (Label × Nat)) (l : Label) : Option Nat :=
+  (table.find? (fun p => p.1 == l)).map (·.2)
+
+/-- The code memory holds, at the address of each function of `fns`, bytes that `matchArmProgram`
+accepts for that function under `lookup`, with no label left unresolved and no relaxed `ADRP`
+pair. -/
+def Loaded (code : CodeMem) (lookup : Label → Option Nat) (fns : List (Nat × Program)) : Prop :=
+  ∀ f ∈ fns, ∃ bytes, Holds code f.1 bytes ∧
+    matchArmProgram bytes f.1 f.2 lookup (fun _ => false) false = .ok ()
+
 end
 
 end NativeRustcArm.ByteMachine
