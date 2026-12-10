@@ -73,8 +73,8 @@ RULES = [
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
     # The code that `target_os = "macos"` selects, the allocator, which jemalloc's build script compiles for macOS,
     # and the dependencies: what only the macOS build of `Clippy (apple-m1)` can break.
-    (r"crates/(experimental_prover/(parallel/src/topology|pcs/src/ntt/plan|primitives/src/lib)\.rs"
-     r"|bench_harness/src/lib\.rs|allocator/.*)|Cargo\.(toml|lock)|\.cargo/config\.toml",
+    (r"crates/(experimental_prover/(parallel/(Cargo\.toml|src/topology\.rs)|pcs/src/ntt/plan\.rs"
+     r"|primitives/src/lib\.rs)|bench_harness/src/lib\.rs|allocator/.*)|Cargo\.(toml|lock)|\.cargo/config\.toml",
      RUST_READERS | {"macos"}, None),
     (r"(crates|guests)/.*", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),

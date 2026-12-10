@@ -37,10 +37,6 @@ REPO = "leanEthereum/leanVM"
 # Each cached job, and the step that its cache shortens.
 CACHED = {
     "statement": "Build",
-    "common": "Run leanprover/lean-action@v1",
-    "lean-xmss-formalization": "Run leanprover/lean-action@v1",
-    "lean-sphincs-formalization": "Build",
-    "lean-da-formalization": "Run leanprover/lean-action@v1",
     "lean-sig-asm-formalization / proofs": "Build the ELF package and the signature assembly proofs",
     "Build Lean ELF verifiers": "Build pure Lean linked-ELF verifiers",
     "Build Lean ELF verifiers for AArch64 hosts / build": "Build pure Lean linked-ELF verifiers",

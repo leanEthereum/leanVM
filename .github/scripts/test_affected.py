@@ -87,6 +87,13 @@ class RustTests(unittest.TestCase):
             self.assertEqual(select(path), READERS | {"macos"}, path)
         self.assertNotIn("macos", select("crates/experimental_prover/parallel/src/lib.rs"))
 
+    def test_every_file_that_names_macos_selects_the_macos_check(self):
+        named = subprocess.run(["git", "grep", "-l", 'target_os = "macos"', "--", "crates"], cwd=ROOT,
+                               stdout=subprocess.PIPE, text=True, check=True).stdout.split()
+        self.assertTrue(named)
+        for path in named:
+            self.assertIn("macos", select(path), path)
+
 
 
 class WorkflowTests(unittest.TestCase):

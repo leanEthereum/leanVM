@@ -253,14 +253,18 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: |
+          # Every CPU, a failed one included: the step fails at the end and names those that failed.
+          failed=()
           for spec in ${{ matrix.cpus }}; do
             cpu=${spec%%:*}
             features=${spec#"$cpu"}
             echo "::group::Clippy ($cpu)"
             RUSTFLAGS="-C target-cpu=$cpu${features:+ -C target-feature=${features#:}}" CARGO_TARGET_DIR="target/$cpu" \
-              cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+              cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings \
+              || failed+=("$cpu")
             echo "::endgroup::"
           done
+          if ((${#failed[@]})); then echo "::error::Clippy failed for: ${failed[*]}"; exit 1; fi
 
   # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner. A pull request runs it
   # only when it changes that code, the allocator or the dependencies (`affected.py`'s `macos`); main and the nightly
