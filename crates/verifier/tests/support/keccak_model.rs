@@ -40,20 +40,16 @@ pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
     }
 }
 
-/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `out_two`, 3 `out_all`, 4 `be`, 5 to 12 `place = 2c`, 13
-/// and 14 `split = 58, 76`, and the immediate from bit 24 on.
+/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `out_two`, 3 `out_all`, 4 `val`, 5 to 12 `place = 2c`.
 #[derive(Clone, Copy, Debug)]
 pub struct Flags {
     pub odd: bool,
     pub out_odd: bool,
     pub out_two: bool,
     pub out_all: bool,
-    pub be: bool,
+    pub val: bool,
     /// The byte offset of a placed write.
     pub place: Option<usize>,
-    /// The split point.
-    pub split: Option<usize>,
-    pub imm: u64,
 }
 
 impl Flags {
@@ -64,14 +60,8 @@ impl Flags {
             out_odd: f(1),
             out_two: f(2),
             out_all: f(3),
-            be: f(4),
+            val: f(4),
             place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
-            split: [58, 76]
-                .into_iter()
-                .enumerate()
-                .find(|&(k, _)| f(13 + k))
-                .map(|(_, p)| p),
-            imm: word >> 24,
         }
     }
 
@@ -79,52 +69,51 @@ impl Flags {
     pub fn valid(word: u64) -> bool {
         let x = Self::of(word);
         let places = (word >> 5 & 0xff).count_ones();
-        let splits = (word >> 13 & 0b11).count_ones();
-        word >> 15 & 0x1ff == 0
+        word >> 13 == 0
             && !(x.out_two && x.out_all)
             && places <= 1
             && (places == 0 || (x.out_two && !x.out_odd))
-            && splits <= 1
-            && (splits == 0 || x.odd)
-            && (!x.be || x.odd)
-            && (x.imm == 0 || x.be)
-    }
-
-    /// The split cell and the bytes of its low limb below the split point, if any: odd cell `c` holds bytes `16c - 8`
-    /// to `16c + 8`.
-    pub fn split_cell(self) -> Option<(usize, usize)> {
-        self.split.map(|p| ((p + 8) / 16, (p + 8) % 16))
+            && !(x.val && x.odd)
     }
 }
 
-/// The low `bytes` bytes of `x`.
-pub fn low(x: u64, bytes: usize) -> u64 {
-    if bytes >= 8 { x } else { x & ((1 << (8 * bytes)) - 1) }
+/// The input's bytes, lanes little endian.
+pub fn input_bytes(a: &[u64; 25]) -> [u8; 200] {
+    let mut bytes = [0u8; 200];
+    for (l, lane) in a.iter().enumerate() {
+        bytes[8 * l..8 * l + 8].copy_from_slice(&lane.to_le_bytes());
+    }
+    bytes
 }
 
-/// The limb of message cell `c` on `lane`, its high one if `high`, that a row of `fl` with input `a` reads. A limb
-/// with no lane is the fill limb `fill`.
-pub fn message_limb(fl: Flags, a: &[u64; 25], c: usize, lane: Option<usize>, high: bool, fill: u64) -> u64 {
+/// The limb on `lane` of a message cell that a row of `fl` with input `a` reads. A limb with no lane is the fill limb
+/// `fill`. Under `val` the input's bytes 40 to 76 are the slots', zero in the message cells.
+pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) -> u64 {
     let Some(l) = lane else {
         return fill;
     };
-    let imm = if c == 2 && high { fl.imm } else { 0 };
-    imm ^ match (c, high) {
-        (2, _) if fl.be => a[l].swap_bytes(),
-        (c, false) => match fl.split_cell() {
-            Some((cell, bytes)) if cell == c => a[l] ^ low(a[l], bytes),
-            _ => a[l],
-        },
-        _ => a[l],
+    let mut bytes = a[l].to_le_bytes();
+    for (k, byte) in bytes.iter_mut().enumerate() {
+        if fl.val && (40..76).contains(&(8 * l + k)) {
+            *byte = 0;
+        }
     }
+    u64::from_le_bytes(bytes)
 }
 
-/// The cell the low part `o_lo` reads: the split cell's low limb's bytes below the split point, else zero.
-pub fn lo_cell(fl: Flags, a: &[u64; 25]) -> [u64; 2] {
-    match fl.split_cell() {
-        Some((cell, bytes)) => [low(a[2 * cell - 1], bytes), 0],
-        None => [0, 0],
+/// The four cells the value slots `o_x0` and `o_x1` read: under `val` input bytes 40 to 58 and 58 to 76, each at a
+/// slot's bytes 0 to 18, zero at its bytes 18 to 32; zero without.
+pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 2]; 4] {
+    if !fl.val {
+        return [[0; 2]; 4];
     }
+    let bytes = input_bytes(a);
+    let slot = |at: usize| {
+        let v = &bytes[at..at + 18];
+        [[le(&v[..8]), le(&v[8..16])], [le(&v[16..]), 0]]
+    };
+    let ([c0, c1], [c2, c3]) = (slot(40), slot(58));
+    [c0, c1, c2, c3]
 }
 
 /// The cells a row of `fl` writes from `out` on, `(offset, value)`, the output `h`, a placed write's cells' prior
