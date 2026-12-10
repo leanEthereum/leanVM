@@ -109,11 +109,6 @@ theorem wDerefL_app (o : List EInstr) (t : List (ℕ × Imm)) : ∀ (cs : List �
     show wDerefL cs (wDeref c (st.app o t)) = (wDerefL cs (wDeref c st)).app o t
     rw [wDeref_app, wDerefL_app o t cs]
 
-theorem kTok_app (o : List EInstr) (t : List (ℕ × Imm)) (f : LeanVM.Semantics.KeccakFlags) (c : ℕ) (st : St) :
-    kTok f c (st.app o t) = (kTok f c st).app o t := by
-  unfold kTok
-  cases f.linked <;> simp only [Bool.cond_true, Bool.cond_false, rdC_app]
-
 theorem eff_app (o : List EInstr) (t : List (ℕ × Imm)) (i : EInstr) (st : St) : eff i (st.app o t) = (eff i st).app o t := by
   cases i with
   | xor a b c => exact wArith_app o t st a b c
@@ -122,7 +117,7 @@ theorem eff_app (o : List EInstr) (t : List (ℕ × Imm)) (i : EInstr) (st : St)
   | deref o1 o2 o3 m => cases m <;> simp only [eff, rdC_app, wDeref_app]
   | slot x f d => simp only [eff, rdC_app, freshW_app]
   | jump a b c => simp only [eff, rdC_app]
-  | keccak => simp only [eff, rdL_app, kTok_app, wDerefL_app]
+  | keccak => simp only [eff, rdL_app, wDerefL_app]
   | fail => rfl
 
 theorem fileLoad_app (o : List EInstr) (t : List (ℕ × Imm)) (i : EInstr) (st : St) : fileLoad i (st.app o t) = (fileLoad i st).app o t := by
@@ -171,9 +166,9 @@ theorem plumbs_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) : ∀ (ps
 theorem pop_app (o : List EInstr) (t : List (ℕ × Imm)) (st : St) : pop (st.app o t) = ((pop st).1, (pop st).2.app o t) := by
   unfold pop; simp only [St.app_sites]; split <;> rfl
 
-theorem emitKeccak_app (o : List EInstr) (t : List (ℕ × Imm)) (msgs : List ℕ) (tok : ℕ)
-    (outs : List ℕ) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) :
-    emitKeccak msgs tok outs imm f (st.app o t) = (emitKeccak msgs tok outs imm f st).app o t := by
+theorem emitKeccak_app (o : List EInstr) (t : List (ℕ × Imm)) (ins outs : List ℕ) (imm : ℕ)
+    (f : LeanVM.Semantics.KeccakFlags) (st : St) :
+    emitKeccak ins outs imm f (st.app o t) = (emitKeccak ins outs imm f st).app o t := by
   unfold emitKeccak
   split
   · simp only [put_app, push_app, cond_app]
@@ -242,7 +237,7 @@ theorem emitAtom_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (loc : 
   | assertNe x i p => simp only [emitAtom, put_app, push_app, cond_app, setAvail_app]
   | rangeCheck x y t1 t2 k => simp only [emitAtom, put_app, setAvail_app, fileRange_app]
   | assertInK a b => simp only [emitAtom, St.app_sc, need_app, put_app]
-  | keccak msgs tok outs imm f => exact emitKeccak_app o t _ _ _ imm f st
+  | keccak ins outs imm f => exact emitKeccak_app o t _ _ imm f st
   | frameAddr p run =>
     simp only [emitAtom, St.app_sc]
     split

@@ -59,7 +59,7 @@ noncomputable def atomAllR (p : V → Bool) (a : Core.Atom) : Bool :=
     (fun d _ ↦ p d) (fun d x y ↦ p d && (p x && p y)) (fun d x y ↦ p d && (p x && p y))
     (fun d s ↦ p d && p s) (fun d x _ ↦ p d && p x) (fun x y ↦ p x && p y)
     (fun x i y ↦ p x && (p i && p y)) (fun x y _ _ k ↦ p x && (p y && p k)) (fun x y ↦ p x && p y)
-    (fun msgs tok outs _ _ ↦ ListK.allK msgs p && (p tok && ListK.allK outs p))
+    (fun ins outs _ _ ↦ ListK.allK ins p && ListK.allK outs p)
     (fun x run ↦ p x && ListK.allK run p)
     (fun h ↦ ListK.allK (hintUses h) p) (fun _ x ↦ p x)
 

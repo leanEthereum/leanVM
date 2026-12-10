@@ -109,7 +109,7 @@ def isKf : Prover.Exec.Hint → Bool
 
 /-- A `KECCAK` atom taking a hinted value. -/
 def freeKAtom : Atom → Bool
-  | .keccak _ _ _ _ flags => flags.free
+  | .keccak _ _ _ flags => flags.free
   | _ => false
 
 /-- **Each hinted value's hint is pinned to its `KECCAK`**: at an offset with a position whose instruction is a

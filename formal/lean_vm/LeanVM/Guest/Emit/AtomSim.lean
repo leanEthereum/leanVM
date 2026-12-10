@@ -18,8 +18,7 @@ import Mathlib.Algebra.CharP.Two
 
 * **What an emitted instruction says** (`instrOk_esem`): the code's instruction agreeing with it
   (`instrOk`, operands of `XOR` up to permutation and of `MUL` up to order, a `SET`'s symbolic
-  immediate resolved by the powers, `immOk_spec`, an unlinked `KECCAK`'s token cell, which it does
-  not read, any) and holding where the run passed it, the emitted one's relation holds on its own
+  immediate resolved by the powers, `immOk_spec`) and holding where the run passed it, the emitted one's relation holds on its own
   cells (`ESem`).
 * **One instruction** (`step_put`): the run at a state whose next emitted instruction is not a
   `JUMP` passes it, which then says its `ESem`, and goes on at the next offset with a step fewer.
@@ -93,7 +92,7 @@ theorem flagsEq_eq {f f' : KeccakFlags} (h : flagsEq f f' = true) : f = f' := be
 /-- **An emitted instruction says its relation** where the run passed the code's instruction that
 agrees with it. -/
 theorem instrOk_esem {E : Env} (hp : E.X.pows.Ok) {pc : ℕ} {ins : OffsetInstruction} {e : EInstr}
-    (h : instrOk E.X ins e = true) (hh : InsHolds E.L E.rd E.fp pc ins) : ESem E pc e := by
+    (h : instrOk E.X ins e = true) (hh : InsHolds E.L E.free E.fp pc ins) : ESem E pc e := by
   cases ins with
   | xor a b c =>
     cases e with
@@ -145,17 +144,13 @@ theorem instrOk_esem {E : Env} (hp : E.X.pows.Ok) {pc : ℕ} {ins : OffsetInstru
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       exact hh
     | _ => simp [instrOk] at h
-  | keccak m0 m1 m2 m3 m4 m5 r b8 t o i f =>
+  | keccak m0 m1 m2 m3 m4 m5 r b8 c o i f =>
     cases e with
-    | keccak n0 n1 n2 n3 n4 n5 r' b8' t' o' i' f' =>
-      simp only [instrOk, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Nat.beq_eq] at h
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
-      subst h0 h1 h2 h3 h4 h5 h6 h7 h9 h10
+    | keccak n0 n1 n2 n3 n4 n5 r' b8' c' o' i' f' =>
+      simp only [instrOk, Bool.and_eq_true, Nat.beq_eq] at h
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, h11⟩ := h
       obtain rfl := flagsEq_eq h11
-      obtain ⟨p, hp, v, cells, hc, hO, hl, hw⟩ := hh
-      refine ⟨p, hp, v, cells, hc, hO, fun hk ↦ ?_, hw⟩
-      rw [← h8.resolve_left (by simp [hk])]
-      exact hl hk
+      exact hh
     | _ => simp [instrOk] at h
 
 /-! ## One instruction -/
@@ -184,11 +179,11 @@ theorem isJump_of_plain {X : Emit.Ctx} {ins : OffsetInstruction} {i : EInstr} (h
 offset with a step fewer. -/
 theorem step_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st st' : Emit.St} {k : ℕ}
     (hag : Agrees E st') (hg : Grows (put i st) st') (hpc : st.pc = st.out.length)
-    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
+    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
     ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧
-      SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + (put i st).pc), E.fp⟩ := by
+      SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + (put i st).pc), E.fp⟩ := by
   obtain ⟨ins, hw, hok⟩ := agrees_put hag hg hpc
-  obtain ⟨k', rfl, hoff, hs'⟩ := step_plainG hE.tbl hE.fetch hw (isJump_of_plain hi hok) hs
+  obtain ⟨k', rfl, hoff, hs'⟩ := step_plain hE.fetch hw (isJump_of_plain hi hok) hs
   refine ⟨k', rfl, instrOk_esem hE.pows hok (hoff ins hw), ?_⟩
   rw [put_pc, ← Nat.add_assoc]
   exact hs'
@@ -223,12 +218,6 @@ theorem keeps_sc_wDerefL : ∀ (cs : List ℕ) (st : Emit.St), (wDerefL cs st).s
   | [], _ => rfl
   | c :: cs, st => (keeps_sc_wDerefL cs (wDeref c st)).trans (keeps_sc_wDeref c st)
 
-theorem keeps_sc_kTok (f : KeccakFlags) (t : ℕ) (st : Emit.St) : (kTok f t st).sc = st.sc := by
-  unfold kTok
-  cases f.linked
-  · rfl
-  · exact keeps_sc_rdC _ _
-
 theorem eff_sc (i : EInstr) (st : Emit.St) : (eff i st).sc = st.sc := by
   cases i with
   | xor => exact keeps_sc_wArith _ _ _ _
@@ -241,7 +230,7 @@ theorem eff_sc (i : EInstr) (st : Emit.St) : (eff i st).sc = st.sc := by
     · exact keeps_sc_rdC _ _
   | slot => exact (keeps_sc_freshW _ _).trans (keeps_sc_rdC _ _)
   | jump => exact ((keeps_sc_rdC _ _).trans (keeps_sc_rdC _ _)).trans (keeps_sc_rdC _ _)
-  | keccak => exact ((keeps_sc_wDerefL _ _).trans (keeps_sc_kTok _ _ _)).trans (keeps_sc_rdL _ _)
+  | keccak => exact (keeps_sc_wDerefL _ _).trans (keeps_sc_rdL _ _)
   | fail => rfl
 
 theorem getF_setF_cases {α : Type} {t : Trie α} {a b : α} {d n m : ℕ} (h : getF (setF a d t n) m = some b) :
@@ -628,26 +617,21 @@ theorem holds_rangeCheck {x y t1 t2 k : Core.V} {pc' pc'' u v : ℕ}
 
 theorem holds_assertInK {a b : Core.V} {oc : ℕ} (h : ESem E pc (.jump oc (cellOf E.loc a) (cellOf E.loc b))) :
     (Core.Atom.assertInK a b).Holds E.rd E.σ :=
-  (inK_jump (L := E.L) (rd := E.rd) h).2
+  (inK_jump (L := E.L) h).2
 
-theorem holds_keccak {msgs outs : List Core.V} {tok : Core.V} {imm : ℕ} {f : KeccakFlags}
-    {m0 m1 m2 m3 m4 m5 r b8 o : ℕ}
-    (hm : cellsOf E.loc msgs = keccakMsgs m0 m1 m2 m3 m4 m5 r b8)
-    (ho : cellsOf E.loc outs = (List.range outs.length).map (o + ·))
-    (hfit : keccakFits outs.length f = true)
-    (h : ESem E pc (.keccak m0 m1 m2 m3 m4 m5 r b8 (cellOf E.loc tok) o imm f)) :
-    (Core.Atom.keccak msgs tok outs imm f).Holds E.rd E.σ := by
-  have ho' : cellsOf E.loc outs = (List.range (cellsOf E.loc outs).length).map (o + ·) := by
-    rw [cellsOf, List.length_map]; exact ho
-  obtain ⟨p, hp, hk⟩ := keccak_at (L := E.L) (tokc := cellOf E.loc tok) h ho'
-    (by rwa [cellsOf, List.length_map]) fun _ ↦ rfl
-  refine ⟨?_, ?_, Or.inr ⟨p, hp, ?_⟩⟩
+theorem holds_keccak {ins outs : List Core.V} {imm : ℕ} {f : KeccakFlags} {m0 m1 m2 m3 m4 m5 r b8 c o : ℕ}
+    (hm : cellsOf E.loc ins = keccakIns m0 m1 m2 m3 m4 m5 r b8 c)
+    (ho : cellsOf E.loc outs = keccakOuts o (Core.keccakOutCount f)) (hsw : (f.sw.isNone || f.w1) = true)
+    (h : ESem E pc (.keccak m0 m1 m2 m3 m4 m5 r b8 c o imm f)) :
+    (Core.Atom.keccak ins outs imm f).Holds E.rd E.σ := by
+  have hk := keccak_holds h hsw
+  rw [← hm, ← ho] at hk
+  simp only [cellsOf, List.map_map] at hk
+  refine ⟨?_, ?_, _, hk⟩
   · have := congrArg List.length hm
-    rwa [cellsOf, List.length_map, keccakMsgs, List.length_map, List.length_range] at this
-  · exact (keccakFits_spec hfit).1
-  · rw [← hm] at hk
-    simp only [cellsOf, List.map_map] at hk
-    exact hk
+    rwa [cellsOf, List.length_map, keccakIns, List.length_map, List.length_range] at this
+  · have := congrArg List.length ho
+    rwa [cellsOf, List.length_map, keccakOuts, List.length_map, List.length_range] at this
 
 end Atoms
 
@@ -695,23 +679,23 @@ theorem Env.σ_eq_valG {E : Env} {C : Cert} (hloc : E.loc = locTrieFrom C.locs 0
 /-- The run at a state whose next emitted instruction is plain passes it. -/
 theorem step_at {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st t fin : Emit.St} {k : ℕ}
     (hag : Agrees E fin) (hg : Grows t fin) (ho : t.out = i :: st.out) (hpc : st.pc = st.out.length)
-    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
+    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
     ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧
-      SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩ := by
+      SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩ := by
   obtain ⟨ins, hw, hok⟩ : ∃ ins, E.code[st.pc]? = some ins ∧ instrOk E.X ins i = true := by
     apply (hag.of_grows hg).1 st.pc i
     rw [ho, List.reverse_cons, hpc, List.getElem?_append_right (by simp)]
     simp
-  obtain ⟨k', rfl, hoff, hs'⟩ := step_plainG hE.tbl hE.fetch hw (isJump_of_plain hi hok) hs
+  obtain ⟨k', rfl, hoff, hs'⟩ := step_plain hE.fetch hw (isJump_of_plain hi hok) hs
   exact ⟨k', rfl, instrOk_esem hE.pows hok (hoff ins hw), hs'⟩
 
 /-- The run at a state whose next emitted instruction is a `JUMP` on a zero cell falls through. -/
 theorem step_jump0 {E : Env} (hE : EnvOk E) {oc od of : ℕ} {st t fin : Emit.St} {k : ℕ}
     (hag : Agrees E fin) (hg : Grows t fin) (ho : t.out = .jump oc od of :: st.out) (hpc : st.pc = st.out.length)
     (h0 : CellIs E.L E.fp oc .zero)
-    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
+    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
     ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) (.jump oc od of) ∧
-      SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩ := by
+      SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩ := by
   obtain ⟨ins, hw, hok⟩ : ∃ ins, E.code[st.pc]? = some ins ∧ instrOk E.X ins (.jump oc od of) = true := by
     apply (hag.of_grows hg).1 st.pc _
     rw [ho, List.reverse_cons, hpc, List.getElem?_append_right (by simp)]
@@ -728,7 +712,7 @@ theorem step_jump0 {E : Env} (hE : EnvOk E) {oc od of : ℕ} {st t fin : Emit.St
 theorem sim_next {E : Env} {st t : Emit.St} {k' : ℕ} (hk : k' ≤ E.Kb) (hc : t.chain = [])
     (hpc : t.pc = st.pc + 1) (ho : t.out.length = st.out.length + 1) (hspc : st.pc = st.out.length)
     (hsc : ScopeHolds E t.sc)
-    (hs : SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩) : Sim E t k' :=
+    (hs : SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩) : Sim E t k' :=
   ⟨hk, RunAt.of_safe hc (by rw [hpc, ← Nat.add_assoc]; exact hs), hsc, by rw [hpc, ho, hspc]⟩
 
 /-- **One plain emitted instruction pushed**: it held, and the run is at the state after it. -/
@@ -823,13 +807,6 @@ theorem AtomStep.copyBnd {E : Env} {a : Core.Atom} {st : Emit.St} {k : ℕ} (h :
   · exact h
 
 theorem perm3_refl (a b c : ℕ) : perm3 a b c a b c = true := by simp [perm3]
-
-theorem keccakFits_of_emit {n : ℕ} {f : KeccakFlags} (hn : n ≤ 2)
-    (hw : writesFit (Nat.succ n) f = true) : keccakFits (Nat.succ n) f = true := by
-  unfold writesFit at hw
-  unfold keccakFits
-  rw [show Nat.ble (Nat.succ n) 3 = true from Nat.ble_eq.mpr (by omega), Bool.true_and]
-  exact hw
 
 /-- **An atom's instructions**, its plumbing done, no chain pending: the atom holds and the run
 passes them, its relation guarded as `atomQ E.Q`. A folded load reads its frame address's word from
@@ -1011,25 +988,23 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     rw [hb] at hg ⊢
     obtain ⟨k', rfl, he, hs'⟩ := sim_put_jump0 hE hag hg hs hc (hs.scope.zero hb)
     exact AtomStep.of_put rfl (holds_assertInK he) hs' hc
-  | keccak msgs tok outs imm f =>
+  | keccak ins outs imm f =>
     simp only [emitAtom] at hg ⊢
     unfold emitKeccak at hg ⊢
-    generalize hI : cellsOf E.loc msgs = I at hg ⊢
+    generalize hI : cellsOf E.loc ins = I at hg ⊢
     generalize hO : cellsOf E.loc outs = O at hg ⊢
     split at hg
-    · rename_i m0 m1 m2 m3 m4 m5 r x7 b8 o os
+    · rename_i m0 m1 m2 m3 m4 m5 r x7 b8 c x10 x11 x12 o os
       have hb := cond_of_agrees hag hg
       rw [hb] at hg ⊢
       simp only [Bool.cond_true] at hg ⊢
-      simp only [Bool.and_eq_true, beqN_eq, beq_iff_eq, kMsgs_eq, kOuts_eq, Nat.ble_eq] at hb
+      simp only [Bool.and_eq_true, beqN_eq, beq_iff_eq, kIns_eq, kOuts_eq] at hb
       obtain ⟨⟨⟨hm, ho⟩, hn⟩, hw⟩ := hb
       obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
-      have hlen : outs.length = Nat.succ os.length := by
-        have := congrArg List.length hO
-        rwa [cellsOf, List.length_map, List.length_cons] at this
-      refine AtomStep.of_put rfl (holds_keccak (hI.trans hm) ?_ ?_ he) hs' hc
-      · rw [hO, ho, hlen]
-      · rw [hlen]; exact keccakFits_of_emit hn hw
+      have hn' : Nat.succ os.length = Core.keccakOutCount f := by
+        rw [← keccakCount_eq]; exact Nat.eq_of_beq_eq_true hn
+      refine AtomStep.of_put rfl (holds_keccak (hI.trans hm) ?_ hw he) hs' hc
+      rw [hO, ho, hn']
     · exact absurd (by obtain ⟨new, ho, -⟩ := hg; rw [ho]; simp [push]) (hag.no_fail 20)
   | frameAddr p run =>
     simp only [emitAtom] at hg ⊢

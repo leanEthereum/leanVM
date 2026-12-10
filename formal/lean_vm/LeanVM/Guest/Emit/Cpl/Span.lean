@@ -102,12 +102,6 @@ theorem keeps_wDerefL : ∀ (cs : List ℕ) (st : St), Keeps st (wDerefL cs st)
   | [], _ => Keeps.refl _
   | c :: cs, st => (keeps_wDeref c st).trans (keeps_wDerefL cs _)
 
-theorem keeps_kTok (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : St) : Keeps st (kTok f t st) := by
-  unfold kTok
-  cases f.linked
-  · exact Keeps.refl _
-  · exact keeps_rdC _ _
-
 theorem keeps_eff (i : EInstr) (st : St) : Keeps st (eff i st) := by
   cases i with
   | xor a b c | mul a b c =>
@@ -123,7 +117,7 @@ theorem keeps_eff (i : EInstr) (st : St) : Keeps st (eff i st) := by
   | slot x f d => exact (keeps_rdC _ _).trans (keeps_freshW _ _)
   | jump oc od of => exact ((keeps_rdC _ _).trans (keeps_rdC _ _)).trans (keeps_rdC _ _)
   | keccak m0 m1 m2 m3 m4 m5 r b8 t out imm f =>
-      exact ((keeps_rdL _ _).trans (keeps_kTok _ _ _)).trans (keeps_wDerefL _ _)
+      exact (keeps_rdL _ _).trans (keeps_wDerefL _ _)
   | fail _ => exact Keeps.refl _
 
 theorem keeps_fileLoad (i : EInstr) (st : St) : Keeps st (fileLoad i st) := by

@@ -130,12 +130,6 @@ theorem keepFa_wDerefL : ∀ (cs : List ℕ) (st : Emit.St), KeepFa st (wDerefL 
   | [], _ => ⟨rfl, rfl⟩
   | c :: cs, st => (keepFa_wDeref c st).trans (keepFa_wDerefL cs (wDeref c st))
 
-theorem keepFa_kTok (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : Emit.St) : KeepFa st (kTok f t st) := by
-  unfold kTok
-  cases f.linked
-  · exact ⟨rfl, rfl⟩
-  · exact keepFa_rdC _ _
-
 theorem keepFa_eff (i : EInstr) (st : Emit.St) : KeepFa st (eff i st) := by
   cases i with
   | xor => exact keepFa_wArith _ _ _ _
@@ -148,7 +142,7 @@ theorem keepFa_eff (i : EInstr) (st : Emit.St) : KeepFa st (eff i st) := by
     · exact keepFa_rdC _ _
   | slot => exact (keepFa_rdC _ _).trans (keepFa_freshW _ _)
   | jump => exact ((keepFa_rdC _ _).trans (keepFa_rdC _ _)).trans (keepFa_rdC _ _)
-  | keccak => exact ((keepFa_rdL _ _).trans (keepFa_kTok _ _ _)).trans (keepFa_wDerefL _ _)
+  | keccak => exact (keepFa_rdL _ _).trans (keepFa_wDerefL _ _)
   | fail => exact ⟨rfl, rfl⟩
 
 theorem keepFa_fileLoad (i : EInstr) (st : Emit.St) : KeepFa st (fileLoad i st) := by
@@ -240,9 +234,8 @@ theorem keepFa_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : KeepFa st
 theorem keepFa_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : KeepFa st (hintW loc h st) := by
   cases h <;> first | exact keepFa_destW _ _ _ | exact keepFa_freshL _ _ | exact keepFa_freshW _ _ | exact ⟨rfl, rfl⟩
 
-theorem keepFa_emitKeccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ)
-    (f : LeanVM.Semantics.KeccakFlags) (st : Emit.St) :
-    KeepFa st (emitKeccak msgs tok outs imm f st) := by
+theorem keepFa_emitKeccak (ins outs : List ℕ) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : Emit.St) :
+    KeepFa st (emitKeccak ins outs imm f st) := by
   unfold emitKeccak
   split
   · exact keepFa_cond (keepFa_put _ _) (keepFa_push _ _)
@@ -308,7 +301,7 @@ theorem faInv_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | rangeCheck => exact (((((keepFa_put _ _).trans (keepFa_put _ _)).trans (keepFa_put _ _)).trans
       (keepFa_setAvail _ _ _)).trans (keepFa_fileRange _ _ _ _)).inv hi
   | assertInK => exact ((keepFa_need _ _ _).trans (keepFa_put _ _)).inv hi
-  | keccak => exact (keepFa_emitKeccak _ _ _ _ _ _).inv hi
+  | keccak => exact (keepFa_emitKeccak _ _ _ _ _).inv hi
   | frameAddr p run =>
     simp only [emitAtom]
     split
@@ -530,7 +523,7 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
 /-- The first pass's environment: no frame address's word claimed. -/
 def Env.pass1 (E : Env) : Env := { E with Q := False }
 
-theorem EnvOk.pass1 {E : Env} (h : EnvOk E) : EnvOk E.pass1 := ⟨h.pows, h.main, h.fetch, h.le, h.tbl⟩
+theorem EnvOk.pass1 {E : Env} (h : EnvOk E) : EnvOk E.pass1 := ⟨h.pows, h.main, h.fetch, h.le⟩
 
 theorem Sim.pass1 {E : Env} {st : Emit.St} {k : ℕ} (h : Sim E st k) : Sim E.pass1 st k :=
   ⟨h.le, h.run, ⟨h.scope.fp, h.scope.avail, h.scope.loads, fun p b e w hf ↦

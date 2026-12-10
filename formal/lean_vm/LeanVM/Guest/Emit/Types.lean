@@ -62,7 +62,7 @@ inductive EInstr where
   (`LOp::Slot`). -/
   | slot (x first dst : ℕ)
   | jump (oc od of : ℕ)
-  | keccak (m0 m1 m2 m3 m4 m5 run b8 tok out imm : ℕ) (flags : LeanVM.Semantics.KeccakFlags)
+  | keccak (m0 m1 m2 m3 m4 m5 run b8 cap out imm : ℕ) (flags : LeanVM.Semantics.KeccakFlags)
   /-- Matches no instruction: an inconsistent choice, the test numbered `why` (`Emit.lean`). -/
   | fail (why : ℕ)
 
