@@ -164,13 +164,14 @@ def sqSample (w0 : E) (S : KeccakState) (j : ℕ) : E :=
 
 /-- What a level's squeezes leave (`level_positions`' dispatch, `osPositions_sound` in
 `Whir/LpSound.lean`): sample `j` of the `squeezes` decoded into the records from `posOff + j·P` of
-`queries`; the token naming the sponge's state after the `squeezes - 1` squeezes from `S`. -/
+`queries`; the pointer naming the sponge's state after the `squeezes - 1` squeezes from `S`. -/
 structure SqOut (rd : Reader) (σ : Val) (c : OsCfg) (lv : OsLv) (st st' : OsSt) (w0 : E)
     (S : KeccakState) : Prop where
   dec : ∀ j < lv.squeezes, MeaningDecodeQueryWindows lv.depth lv.capDepth rd
     [sqSample w0 S j, σ (.n (osQpos c)) * gen ^ (lv.posOff + j * (128 / lv.depth)),
       σ (.n osTabs)] []
-  tok : rd.TokenOf (σ (.n st'.tok)) ((⟨S, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2.state
+  sp : PtrOf rd (σ (.n st'.sp)) ((⟨S, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2.state
+  pad : st'.pad = st.pad
   mats : st'.mats = st.mats
   cur : st'.cur σ = st.cur σ
   co : st'.co = st.co

@@ -15,7 +15,7 @@ public import Mathlib.Algebra.Group.Pi.Basic
 /-!
 # Counted runs
 
-`RunC prog L s t c`: some run goes from `s` to `t` executing `c op` instructions of each opcode
+`RunC prog L free s t c`: some run goes from `s` to `t` executing `c op` instructions of each opcode
 `op` (`opcodeCountInRun`). Counted runs compose (`RunC.trans`, the counts adding), are built one
 instruction at a time as `Reach` is (`runC_step`, `runC_fallThrough`, `runC_jump`), and a counted
 run from the initial to the final registers counts the trace that halts there
@@ -34,17 +34,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec
 
 /-- **A counted run**: some run goes from `s` to `t`, executing `c op` instructions of each
 opcode `op`. -/
-def RunC {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) (s t : Registers K) (c : Opcode → ℕ) :
+def RunC {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (s t : Registers K) (c : Opcode → ℕ) :
     Prop :=
-  ∃ n, run prog L n s = some t ∧ ∀ op, opcodeCountInRun prog L op n s = c op
+  ∃ n, run prog L free n s = some t ∧ ∀ op, opcodeCountInRun prog L free op n s = c op
 
 section
 
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18}
 
 /-- Along a run that reaches `t`, the counts of a longer run add. -/
-theorem runCount_add_of_run {op : Opcode} : ∀ {n : ℕ} {s t : Registers K}, run prog L n s = some t →
-    ∀ m, opcodeCountInRun prog L op (n + m) s = opcodeCountInRun prog L op n s + opcodeCountInRun prog L op m t
+theorem runCount_add_of_run {op : Opcode} : ∀ {n : ℕ} {s t : Registers K}, run prog L free n s = some t →
+    ∀ m, opcodeCountInRun prog L free op (n + m) s = opcodeCountInRun prog L free op n s + opcodeCountInRun prog L free op m t
   | 0, s, t, h, m => by
     simp only [run_zero, Option.some.injEq] at h
     subst h
@@ -61,16 +61,16 @@ theorem runCount_add_of_run {op : Opcode} : ∀ {n : ℕ} {s t : Registers K}, r
     simp only [opcodeCountInRun, hins, hs', runCount_add_of_run h' m]
     omega
 
-theorem RunC.refl (s : Registers K) : RunC prog L s s 0 := ⟨0, rfl, fun _ ↦ rfl⟩
+theorem RunC.refl (s : Registers K) : RunC prog L free s s 0 := ⟨0, rfl, fun _ ↦ rfl⟩
 
-theorem RunC.trans {s t u : Registers K} {c₁ c₂ : Opcode → ℕ} (h₁ : RunC prog L s t c₁)
-    (h₂ : RunC prog L t u c₂) : RunC prog L s u (c₁ + c₂) := by
+theorem RunC.trans {s t u : Registers K} {c₁ c₂ : Opcode → ℕ} (h₁ : RunC prog L free s t c₁)
+    (h₂ : RunC prog L free t u c₂) : RunC prog L free s u (c₁ + c₂) := by
   obtain ⟨m, hm, hcm⟩ := h₁
   obtain ⟨n, hn, hcn⟩ := h₂
   refine ⟨m + n, by rw [run_add, hm]; exact hn, fun op ↦ ?_⟩
   rw [runCount_add_of_run hm, hcm, hcn, Pi.add_apply]
 
-theorem RunC.reach {s t : Registers K} {c : Opcode → ℕ} (h : RunC prog L s t c) : Reach prog L s t :=
+theorem RunC.reach {s t : Registers K} {c : Opcode → ℕ} (h : RunC prog L free s t c) : Reach prog L free s t :=
   let ⟨n, hn, _⟩ := h
   ⟨n, hn⟩
 
@@ -80,12 +80,12 @@ theorem RunC.reach {s t : Registers K} {c : Opcode → ℕ} (h : RunC prog L s t
 theorem runC_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers K}
     (hf : prog.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction) (hpc : pc < 2 ^
         prog.logSize - 1)
-    (h : execute L ⟨addressOfIndex pc, fp⟩ ins.toLeanIsaInstruction = some r) :
-    RunC prog L ⟨addressOfIndex pc, fp⟩ r (fun op ↦ if op = ins.toLeanIsaInstruction.opcode
+    (h : execute L free ⟨addressOfIndex pc, fp⟩ ins.toLeanIsaInstruction = some r) :
+    RunC prog L free ⟨addressOfIndex pc, fp⟩ r (fun op ↦ if op = ins.toLeanIsaInstruction.opcode
         then 1 else 0) := by
   have hf' : prog.fetch (⟨addressOfIndex pc, fp⟩ : Registers K).pc = some
       ins.toLeanIsaInstruction := hf
-  have hs : step prog L ⟨addressOfIndex pc, fp⟩ = some r := by rw [step_of_fetch_eq_some hf', h]
+  have hs : step prog L free ⟨addressOfIndex pc, fp⟩ = some r := by rw [step_of_fetch_eq_some hf', h]
   refine ⟨1, ?_, fun op ↦ ?_⟩
   · rw [run_succ_of_ne (gpow_ne_pcFinal hpc), hs]
     rfl
@@ -98,8 +98,8 @@ theorem runC_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers K
 theorem runC_fallThrough {pc : ℕ} {fp : K} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction) (hpc : pc < 2 ^
         prog.logSize - 1)
-    (hj : ins.isJump = false) (h : Holds L pc fp ins) :
-    RunC prog L ⟨addressOfIndex pc, fp⟩ ⟨addressOfIndex (pc + 1), fp⟩ (fun op ↦ if op = ins.toLeanIsaInstruction.opcode then 1 else 0) :=
+    (hj : ins.isJump = false) (h : Holds L free pc fp ins) :
+    RunC prog L free ⟨addressOfIndex pc, fp⟩ ⟨addressOfIndex (pc + 1), fp⟩ (fun op ↦ if op = ins.toLeanIsaInstruction.opcode then 1 else 0) :=
   runC_step hf hpc ((execute_iff_holds hj).mpr ⟨h, rfl⟩)
 
 /-- A `JUMP` goes where it `JumpsTo`, counting one `JUMP`. -/
@@ -107,20 +107,20 @@ theorem runC_jump {pc : ℕ} {fp : K} {oc od of : ℕ} {r : Registers K}
     (hf : prog.fetch (addressOfIndex pc) = some (OffsetInstruction.jump oc od
         of).toLeanIsaInstruction)
     (hpc : pc < 2 ^ prog.logSize - 1) (h : JumpsTo L pc fp oc od of r) :
-    RunC prog L ⟨addressOfIndex pc, fp⟩ r (fun op ↦ if op = .jump then 1 else 0) :=
+    RunC prog L free ⟨addressOfIndex pc, fp⟩ r (fun op ↦ if op = .jump then 1 else 0) :=
   runC_step hf hpc (execute_jump_iff.mpr h)
 
 /-! ## The final registers -/
 
 /-- A run reaches the final registers after one number of steps only: it halts there. -/
-theorem run_final_unique {n m : ℕ} {s : Registers K} (hn : run prog L n s = some (Registers.final prog))
-    (hm : run prog L m s = some (Registers.final prog)) : n = m := by
-  have key : ∀ {a b : ℕ}, a < b → run prog L a s = some (Registers.final prog) →
-      run prog L b s ≠ some (Registers.final prog) := by
+theorem run_final_unique {n m : ℕ} {s : Registers K} (hn : run prog L free n s = some (Registers.final prog))
+    (hm : run prog L free m s = some (Registers.final prog)) : n = m := by
+  have key : ∀ {a b : ℕ}, a < b → run prog L free a s = some (Registers.final prog) →
+      run prog L free b s ≠ some (Registers.final prog) := by
     intro a b hab ha hb
     obtain ⟨k, rfl⟩ : ∃ k, b = a + (k + 1) := ⟨b - a - 1, by omega⟩
     rw [run_add, ha] at hb
-    change run prog L (k + 1) (Registers.final prog) = _ at hb
+    change run prog L free (k + 1) (Registers.final prog) = _ at hb
     rw [run_succ_of_eq rfl] at hb
     cases hb
   rcases Nat.lt_trichotomy n m with h | h | h
@@ -130,8 +130,9 @@ theorem run_final_unique {n m : ℕ} {s : Registers K} (hn : run prog L n s = so
 
 /-- **A counted run to the final registers counts the trace that halts there.** -/
 theorem count_eq_of_runC {n : ℕ} {c : Opcode → ℕ} {rows : List (Registers K × Vector UInt8 18)}
-    (hc : RunC prog L Registers.initial (Registers.final prog) c)
-    (hn : run prog L n Registers.initial = some (Registers.final prog)) (op : Opcode) :
+    (hc : RunC prog L (⟨κ, L, n, rows⟩ : Execution prog).keccakFreeAt Registers.initial (Registers.final prog) c)
+    (hn : run prog L (⟨κ, L, n, rows⟩ : Execution prog).keccakFreeAt n Registers.initial =
+      some (Registers.final prog)) (op : Opcode) :
     (⟨κ, L, n, rows⟩ : Execution prog).opcodeCount op = c op := by
   obtain ⟨m, hm, hcm⟩ := hc
   obtain rfl := run_final_unique hn hm
@@ -154,9 +155,9 @@ def itemOp : Item → Opcode → ℕ
 def itemOps (its : List Item) (op : Opcode) : ℕ := (its.map (itemOp · op)).sum
 
 /-- A counted run from `s` to `t` within the instructions of `its`. -/
-def ReachC {κ : ℕ} (L : MemoryImage κ) (prog : LeanIsaProgram) (s t : Registers K) (its : List Item) :
+def ReachC {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (prog : LeanIsaProgram) (s t : Registers K) (its : List Item) :
     Prop :=
-  ∃ c, RunC prog L s t c ∧ ∀ op, c op ≤ itemOps its op
+  ∃ c, RunC prog L free s t c ∧ ∀ op, c op ≤ itemOps its op
 
 end
 end LeanVM.Guest.B2C

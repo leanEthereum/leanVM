@@ -105,7 +105,7 @@ theorem vtH_ptsP (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
 
 /-- The sent claims' points. -/
 theorem sent_points (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23) :
-    (sentClaims H.claims).map (·.point) = sentIdx.map H.ptsP :=
+    H.claims.map (·.point) = sentIdx.map H.ptsP :=
   filter_points (q := (· != keccakIdxColumn)) (vtH_columns h hr) (vtH_ptsP h hr hbc)
 
 theorem take_self_len (l : List E) (k : ℕ) : l.take k = l.take (l.take k).length := by
@@ -158,13 +158,13 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
     (hlmμ : H.lm ≤ H.point.length) (h19 : 19 ≤ H.point.length)
     (hτμ : ∀ t < 6, vtHt H.rows t ≤ H.point.length) {rd : Reader} {zeta chi : E}
     (hz : ReadsAt rd zeta H.point) (hc : ReadsAt rd chi H.chiW) :
-    TCtx rd H.L H.bus (sentClaims H.claims) [zeta, chi, H.rm, gen ^ H.point.length, gen ^ H.n] := by
+    TCtx rd H.L H.bus H.claims [zeta, chi, H.rm, gen ^ H.point.length, gen ^ H.n] := by
   have hbus : H.bus = H.busH := (vt_spec h).2.2.2.1
-  have hcol : (sentClaims H.claims).map (·.column) = claimColumns := by
+  have hcol : H.claims.map (·.column) = claimColumns := by
     have e := congrArg (List.filter (· != keccakIdxColumn)) (vtH_columns h hr)
     rw [List.filter_map, vtAllColumns_sent] at e
     exact e
-  have hl : (sentClaims H.claims).length = nClaims := by
+  have hl : H.claims.length = nClaims := by
     rw [← List.length_map (f := (·.column)), hcol]; decide +kernel
   obtain ⟨t, ht, htn⟩ := vtH_n_ex hr
   refine ⟨H.chiW, by rw [hbus]; exact hz, by rw [hbus]; rfl, hc, by rw [chiW_length],
@@ -225,7 +225,7 @@ theorem nT_le (hbl : bytecode.length = 2 ^ 23) : S.nT ≤ 30 := by
 and `chi`'s words. -/
 theorem H_tctx (hbl : bytecode.length = 2 ^ 23) {rd : Reader} {zeta chi : E}
     (hz : LeanVM.Guest.B1.ReadsAt rd zeta S.rG.2.1) (hc : LeanVM.Guest.B1.ReadsAt rd chi S.H.chiW) :
-    Tables.TCtx rd S.layout S.bus (Tables.sentClaims S.claims) [zeta, chi, S.H.rm, gen ^ S.d, gen ^ S.nT] := by
+    Tables.TCtx rd S.layout S.bus S.claims [zeta, chi, S.H.rm, gen ^ S.d, gen ^ S.nT] := by
   obtain ⟨h, -, -, -⟩ := S.H_run hbl
   obtain ⟨-, -, hpl, -⟩ := S.gkr_inv hbl
   have hp : S.H.point.length = S.d := hpl

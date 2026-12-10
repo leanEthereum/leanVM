@@ -13,10 +13,9 @@ public import LeanVM.Guest.B1.Common.Run
 /-!
 # A layer of two levels
 
-A layer slot (`GkSlot`, `LAYER_SLOTS = 6` words a slot, in `layers`) holds the token of the
+A layer slot (`GkSlot`, `LAYER_SLOTS = 6` words a slot, in `layers`) holds a pointer to the
 sponge's state (nothing waiting), the cursor, the three trees' values and the round position; the
-slot of point length `L` is at `layers·g^(6 L)`. `LyB`: on a table's reader, at the depth's parity
-`sh`, the radix-four layer `j` runs `gkrStep 2` from the slot of `L = 2j + 2 - sh`, its point in
+slot of point length `L` is at `layers·g^(6 L)`. `LyB`: at the depth's parity `sh`, the radix-four layer `j` runs `gkrStep 2` from the slot of `L = 2j + 2 - sh`, its point in
 row `j + 1` of the point triangle (`gkr_pts·g^(40(j + 1))`), to the slot of `L + 2`, its point in
 row `j + 2`.
 -/
@@ -28,12 +27,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- **The slot of point length `L`** in `layers` (`LAYER_SLOTS = 6`): a token naming the state
+/-- **The slot of point length `L`** in `layers` (`LAYER_SLOTS = 6`): a pointer naming the state
 `S`, the cursor, the three trees' values and the round position; the point (of length `L`) is at
 `row`. -/
 def GkSlot (rd : Reader) (layers : E) (L : ℕ) (S : KeccakState) (cur : E) (st : GkrState)
     (row pos : E) : Prop :=
-  (∃ t, LoadHolds rd layers (6 * L) t ∧ rd.TokenOf t S) ∧ LoadHolds rd layers (6 * L + 1) cur ∧
+  (∃ t, LoadHolds rd layers (6 * L) t ∧ PtrOf rd t S) ∧ LoadHolds rd layers (6 * L + 1) cur ∧
     st.values.length = 3 ∧ (∀ i < 3, LoadHolds rd layers (6 * L + 2 + i) (st.values.getD i 0)) ∧
     st.point.length = L ∧ ReadsAt rd row st.point ∧ LoadHolds rd layers (6 * L + 5) pos
 

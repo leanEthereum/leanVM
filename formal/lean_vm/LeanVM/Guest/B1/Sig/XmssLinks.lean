@@ -47,10 +47,10 @@ def xSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
   return (f.body.drop a).take (b - a)
 
 /-- The statements' cuts (`xCuts`). -/
-def xCutsM : List Nat := 97 :: List.replicate 15 1 ++ [2, 1, 16, 8, 8, 8]
+def xCutsM : List Nat := 99 :: List.replicate 15 1 ++ [2, 1, 97, 8, 8, 8]
 
 /-- The values the segment's names start from (`xPre`). -/
-def xPreM : List V := [.n 13, .n 30, .n 31, .n 32, .n 33]
+def xPreM : List V := [.n 13, .n 35, .n 36, .n 37, .n 38]
 
 /-- The function of the segment: the pointer and the hints its definitions read first its
 parameters. -/
@@ -71,7 +71,7 @@ def elabXmssMap : TermElab := fun stx _ => do
 syntax (name := xmssRefPiecesStx) "xmss_ref_pieces%" : term
 
 /-- The commands' cuts (`xRefCuts`). -/
-def xRefCutsM : List Nat := 23 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
+def xRefCutsM : List Nat := 25 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
 
 open Lean Elab Term in
 def elabXmssRefPieces : TermElab := fun _ _ => do
@@ -117,20 +117,20 @@ noncomputable def xSeg : List Stmt := ((Fn.«main_loop2».core).body.drop xPP).t
 def xSigner : V := .n (val% «main_loop2» "s3#1")
 
 /-- The positions the elaborators below read the statements at. -/
-theorem xPP_eq : xPP = 8 ∧ xEndPos = 167 := ⟨rfl, rfl⟩
+theorem xPP_eq : xPP = 8 ∧ xEndPos = 250 := ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/
-noncomputable def xMap : Map XName := xmss_map% 8 167
+noncomputable def xMap : Map XName := xmss_map% 8 250
 
 /-- The statements' pieces: the prologue with the first group, each other group (the seventeenth
 with the constant before it), the digest's checks with the leaf, each window. -/
-def xCuts : List ℕ := 97 :: List.replicate 15 1 ++ [2, 1, 16, 8, 8, 8]
+def xCuts : List ℕ := 99 :: List.replicate 15 1 ++ [2, 1, 97, 8, 8, 8]
 
 /-- The commands' pieces, likewise. -/
-def xRefCuts : List ℕ := 23 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
+def xRefCuts : List ℕ := 25 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
 
 /-- The values every piece after the first reads known: the first's, computed at elaboration. -/
-def xKc : ℕ := xmss_kc% 8 167
+def xKc : ℕ := xmss_kc% 8 250
 
 /-- The values the check starts from: the pointer, and the index's hints, which the digest's cell
 `7` reads before any command names them. -/

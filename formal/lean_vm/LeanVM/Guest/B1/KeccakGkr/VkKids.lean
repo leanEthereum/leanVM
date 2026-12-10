@@ -269,6 +269,60 @@ theorem openW_load {rd : Reader} {OB curE j i : ℕ} (hr : ReadsAt rd (ptr OB) (
     List.getD_eq_getElem _ _ hl]
   exact hr _ hl
 
+/-! ## The opening's rounds -/
+
+/-- **The opening's coordinate `n`** is the challenge of round `n`: the sponge after the first `n` rounds, its two
+words absorbed, squeezed. -/
+theorem point_getD_squeeze (h : D.Ok) {n : ℕ} (hn : n < D.τ + 6) :
+    D.point.getD n 0 = (((plainRun (D.ms.take n) D.v0 D.g.2).2.2.absorb (D.ms.getD n (0, 0)).1 dsObserve).absorb
+      (D.ms.getD n (0, 0)).2 dsObserve).squeeze.1 := by
+  have hml := ms_length h
+  have e1 : D.ms.take (n + 1) = D.ms.take n ++ [D.ms.getD n (0, 0)] := by
+    rw [List.take_add_one, List.getElem?_eq_getElem (by omega), List.getD_eq_getElem _ _ (by omega)]
+    rfl
+  have hs := (run_succ h hn).1
+  rw [e1, plainRun_append] at hs
+  generalize D.ms.getD n (0, 0) = m at hs ⊢
+  obtain ⟨c0, c2⟩ := m
+  simp only [plainRun, List.append_cancel_left_eq, List.cons.injEq, and_true] at hs
+  exact hs.symm
+
+/-- **The Spec's sponge state iteration `j` of the opening's loop permutes**: after the opening's first `4 + j`
+rounds. -/
+noncomputable def openState (j : ℕ) : KeccakState := (plainRun (D.ms.take (4 + j)) D.v0 D.g.2).2.2.state
+
+/-- **The words iteration `j` reads**: its cursor in the record, the round's two stream words there, the
+coordinate `4 + j` at `z_pack·g^j`. -/
+theorem open_words_at (h : D.Ok) {rd : Reader} {OB curE rhoE zvE LB j : ℕ}
+    (hm : MemL rd [(OB, D.openW curE), (curE, D.xs), (zvE, D.point), (rhoE, D.inst ++ D.q.1),
+      (LB, (D.layer 11).chs (firstOf 11))]) (hj : j < D.τ - 4) :
+    LoadHolds rd (ptr OB * (gen ^ j) ^ 5) 1 (ptr (curE + D.lcur 12 + 8 + 2 * j)) ∧
+      LoadHolds rd (ptr (curE + D.lcur 12 + 8 + 2 * j)) 0 (D.ms.getD (4 + j) (0, 0)).1 ∧
+      LoadHolds rd (ptr (curE + D.lcur 12 + 8 + 2 * j)) 1 (D.ms.getD (4 + j) (0, 0)).2 ∧
+      LoadHolds rd (ptr zvE * gen ^ 4 * gen ^ j) 0 (D.point.getD (4 + j) 0) := by
+  have hτ := h.1
+  have hml := ms_length h
+  have hR := memL_entry hm (b := OB) (ws := D.openW curE) (by simp)
+  have hX := memL_entry hm (b := curE) (ws := D.xs) (by simp)
+  have hZ := memL_entry hm (b := zvE) (ws := D.point) (by simp)
+  have hpl := point_length h
+  have hpairs := (pairs_split (k := 4 + j) (by omega) (xs_ms h hX).1).2
+  rw [List.drop_eq_getElem_cons (by omega), List.flatMap_cons, readsAt_append] at hpairs
+  have hm4 : D.ms[4 + j]'(by omega) = D.ms.getD (4 + j) (0, 0) :=
+    (List.getD_eq_getElem _ _ (by omega)).symm
+  rw [hm4] at hpairs
+  have hcur : ptr (curE + D.lcur 12) * gen ^ (2 * (4 + j)) = ptr (curE + D.lcur 12 + 8 + 2 * j) := by
+    rw [ptr_gen_pow]; congr 1; omega
+  rw [hcur] at hpairs
+  have lc0 := hpairs.1 0 (by simp)
+  have lc2 := hpairs.1 1 (by simp)
+  simp only [List.getElem_cons_zero, List.getElem_cons_succ] at lc0 lc2
+  refine ⟨?_, lc0, lc2, ?_⟩
+  · rw [← pow_mul, mul_comm j 5]
+    exact openW_load hR (by omega) (by norm_num)
+  · rw [mul_assoc, ← pow_add]
+    exact readsAt_load hZ (by omega)
+
 end VkData
 
 /-! ## The callees -/

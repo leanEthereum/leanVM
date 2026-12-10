@@ -61,7 +61,7 @@ theorem osLevels_cons_snd (c : OsCfg) (lvl : ℕ) (lv : OsLv) (rest : List OsLv)
     (osLevels c lvl (lv :: rest) s).2 = (osLevels c (lvl + 1) rest (osLevel c lvl lv s).2).2 := rfl
 
 /-- **The levels from `lvl` and the closing rounds, soundly.** -/
-theorem osLevels_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : FrameMap}
+theorem osLevels_sound {V : FrameMap}
     (hU : UnfoldsV rd C V)
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN : ℕ} (lane : ℕ) :
@@ -69,7 +69,7 @@ theorem osLevels_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V :
       (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ)
       (S : KeccakState),
       LevelsOk rd C σ c logN lvl (lv :: lvs) cfg → LvIn rd σ c lvl lv st ws recs R root row →
-      rd.TokenOf (σ (.n st.tok)) S →
+      PtrOf rd (σ (.n st.sp)) S →
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
       ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ × ℕ))
@@ -84,7 +84,7 @@ theorem osLevels_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V :
             σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.claim) +
               T.prod * recsDeficit (recs ++ recs') (ws.alphas ++ gs)⟩
           ⟨S', []⟩ R' ∧
-        rd.TokenOf (σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.tok)) S' ∧
+        PtrOf rd (σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.sp)) S' ∧
         (∀ phase ∈ osLevelsW rd V σ c lvl (lv :: lvs) st, PhaseAgrees keccak256 phase) ∧
         recs'.length = lvs.length ∧
         (∀ i (hi : i < recs'.length), RecStored rd σ c (lvl + i) ((lv :: lvs).getD i default) recs'[i]) ∧
@@ -100,7 +100,7 @@ theorem osLevels_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V :
     obtain ⟨hF, hcal⟩ := hok
     simp only [osLevels, List.append_nil] at hA hT
     have ⟨xs, gs, fold, T, S', hxl, hrd, hgl, hfl, hTl, hrun, htT, hfm, hTr, lg, hmT, hag, e, hre,
-      hrt⟩ := osLevelLast_sound hfr hrows hU hwt hst hF hcal hin ht hA hT lane
+      hrt⟩ := osLevelLast_sound hU hwt hst hF hcal hin ht hA hT lane
     refine ⟨xs, [], gs, fold, T, R, S', by simp [hxl, lvsWords], hrd, ?_,
       by simpa [osLevels] using htT, ?_, rfl,
       fun i hi ↦ absurd hi (by simp), hin.recF, by simp [hgl, lvsFolds], ?_, hfm, hfl, hTr, hTl,
@@ -130,10 +130,10 @@ theorem osLevels_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V :
     rw [osLevels_cons_snd] at hT ⊢
     rw [allOk_append] at hA
     have ⟨xs1, ws1, r, root', S1, hxl1, hrd1, hrun1, ht1, hin1, hrec, hcur1, ⟨gs1, hgs1, hgl1⟩,
-      hag1, e1, hre1, hrt1⟩ := osLevelMid_sound hfr hrows hU hwt hst hF hcal hin ht hA.1
+      hag1, e1, hre1, hrt1⟩ := osLevelMid_sound hU hwt hst hF hcal hin ht hA.1
     have ⟨xs2, recs', gs2, fold, T, R', S', hxl2, hrd2, hrun2, htT, hag2, hrl, hrecs, _, hgl2, hfch,
       hfm, hfl, hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
-      osLevels_sound hfr hrows hU hwt hst lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2
+      osLevels_sound hU hwt hst lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2
         ws1 (recs ++ [r]) _ root' _ S1 hrest hin1 ht1 hA.2 hT
     have eG : ws1.alphas ++ gs2 = ws.alphas ++ (gs1 ++ gs2) := by rw [hgs1, List.append_assoc]
     rw [eG] at hrun2 hfch

@@ -234,30 +234,28 @@ def OsFixedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : Li
   ∀ q ∈ K.spec, ∃ ws : List E, ws.length = q.2 ∧ ∀ rd', ReadsAt rd' cur xs → WinTabs rd' tabs →
     OsMemA rd' c b own → ReadsAt rd' (a.getD q.1 0) ws
 
-/-- **The callee relation and memory the body holds on**: a free reader (its `KECCAK` atoms hold of
-any words). -/
+/-- **The callee relation and memory the body holds on.** -/
 def OsHA (C : CallRel) (rd : Reader) (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E)
     (xs : List E) : Prop :=
-  rd = Reader.freeOf rd.read ∧ ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own ∧
+  ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own ∧
     (∀ f K, osKindOf f = some K → ∀ a r, K.Pre rd a r → OsFixedA c b own cur tabs xs K a → C f a r) ∧
     ∀ f a r, osKindOf f = none → C f a r
 
-/-- The per-level data the helpers' dispatches carry: the first query word, the sponge's state its
-squeezes start from, `λ`, `μ`. -/
+/-- The per-level data the helpers' dispatches carry. -/
 structure OsLvData where
   w0 : E
-  S : KeccakState
+  capL : List E
   lam : E
   mu : E
 
 /-- **The helpers' dispatches at their honest values** under `σ'`, the buffers at `b`, level 0's
-`z` zero lanes; `level_positions` given a token, any word, and returning it. -/
+`z` zero lanes. -/
 def OsHelperVals (c : OsCfg) (b : ℕ) (tabs : E) (own : List (List E)) (D : ℕ → OsLvData) (z : ℕ)
     (σ' : Val) : Prop :=
   ∀ l < c.levels.length,
-    (∃ t, (osLpCallOf c l).1.map σ' = [(D l).w0, t,
-      osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff, tabs, gen ^ (osLvA c l).squeezes] ∧
-      (osLpCallOf c l).2.map σ' = [t]) ∧
+    (osLpCallOf c l).1.map σ' = (D l).w0 :: (D l).capL ++
+      [osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff, tabs, gen ^ (osLvA c l).squeezes] ∧
+    (osLpCallOf c l).2.map σ' = ((⟨(D l).capL, []⟩ : Fs).squeezeN ((osLvA c l).squeezes - 1)).2.cap ∧
     (osLqCallOf c l).1.map σ' =
       [if l = c.yrLevel then 0 else (D l).lam,
         osPtrA c b osIxCoefsA * gen ^ (2 * (osLvA c l).foldsOff), osHsPtrA c b l,

@@ -98,14 +98,6 @@ theorem HM.ex {C : CallRel} {rd : Reader} (h : HM M H C rd) : ∃ C0 rd0, H C0 r
 theorem HM.indep {Q : Prop} (h : ∀ C rd, H C rd → Q) : ∀ C rd, HM M H C rd → Q :=
   fun _ _ hh ↦ let ⟨C0, rd0, h0⟩ := hh.ex; h C0 rd0 h0
 
-/-- **The readers `HM M H` holds on are free readers** (`Reader.freeOf`, the completeness side's):
-a `KECCAK` holds there of any words. -/
-def FreeHM (M : Reader → Prop) (H : CallRel → Reader → Prop) : Prop :=
-  ∀ C rd, HM M H C rd → rd = Reader.freeOf rd.read
-
-theorem FreeHM.free (h : FreeHM M H) {C : CallRel} {rd : Reader} (hH : HM M H C rd) : rd.free = true := by
-  rw [h C rd hH]; rfl
-
 /-- **A block without range checks**: holding on `HM M H`, its loads hold on `M`; without window hints. -/
 theorem BlkA.ofHM {σ : Val} {k k' : ℕ} {ss : List Stmt} {Out : Val → Prop} (f : ℕ → E)
     (h : ∀ C rd, HM M H C rd → BlkF C rd σ k k' f ss Out) (hw : ss.all Stmt.noWin = true := by kernel_rfl) :

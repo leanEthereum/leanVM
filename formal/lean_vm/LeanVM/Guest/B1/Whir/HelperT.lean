@@ -50,8 +50,8 @@ def osLoopCallR (name : FnId) (e0 nv : ℕ) (args : List ℕ) (k : ℕ) : List S
     .callIf (.n (k + 1)) name (.n (k + 2) :: .n nv :: args.map V.n)]
 
 /-- `level_positions` at `word0, fs0, queries, tabs, squeezes_g` (values `0 .. 4`), `squeezes_g = g^S`
-runtime: the squeeze run `sqz` (`HeapBuf(squeezes_g·g)` at `7`), the sponge's token stored in its
-row `1`, the first word decoded, the loop over the other squeezes, the last row's token loaded and
+runtime: the squeeze run `sqz` (`HeapBuf(squeezes_g·g)` at `7`), the sponge's pointer stored in its
+row `1`, the first word decoded, the loop over the other squeezes, the last row's pointer loaded and
 returned. -/
 def lpBody (d cd : ℕ) (loop : FnId) : List Stmt :=
   [osCst 5 (gw 1), osMul 6 4 5, .atom (.hint (.allocDyn (.n 7) (.n 6))), osLd 1 7 1,
@@ -64,7 +64,7 @@ def lpLv (d cd : ℕ) : OsLv := { (default : OsLv) with depth := d, capDepth := 
 
 /-- `level_positions`' loop, at `xs, bound, sqz, queries, tabs` (values `0 .. 4`), for a level of
 tree depth `d` and cap depth `cd`: the squeeze loop's template (`sqLoopBody`): the row `sqz·xs`,
-its token loaded, one squeeze, the next token stored, the positions and windows decoded
+its pointer loaded, one squeeze, the next pointer stored, the positions and windows decoded
 into the records at `queries·xs^(128/d)`, then the loop's tail. -/
 def lpLoopBody (d cd : ℕ) (name : FnId) : List Stmt := sqLoopBody (lpLv d cd) name
 

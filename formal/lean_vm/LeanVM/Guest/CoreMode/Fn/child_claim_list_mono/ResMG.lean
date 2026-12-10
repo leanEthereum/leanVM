@@ -286,7 +286,7 @@ theorem mgFam_inst (hO : MonoOk) {r : Ref} (hr : r.Ok) {I : Inst}
     obtain ⟨fn', hf', -, es, vs, hwk, -, hes, -⟩ := hv
     obtain rfl := Option.some.inj (hf.symm.trans hf')
     have hns : walk σ (fn% «child_claim_list_mono»).body ≠ .stuck := by rw [hwk]; simp
-    have hall : ∀ a ∈ Res.pathAtoms (fn% «child_claim_list_mono»).body q, a.Holds r.rd0 σ := fun a ha ↦ by
+    have hall : ∀ a ∈ Res.pathAtoms (fn% «child_claim_list_mono»).body q, a.Holds r.img.read σ := fun a ha ↦ by
       have := Res.pathAtoms_evs _ _ hns (CoreMode.condPath_taken hq hcw) a ha
       rw [hwk] at this
       exact hes _ this
@@ -309,7 +309,7 @@ theorem mgFam_inst (hO : MonoOk) {r : Ref} (hr : r.Ok) {I : Inst}
     have hG : w.2.1 < 2 ^ 20 := by
       simp only [mgWalks, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl <;> decide
-    have := mgFrame_lt (rd := r.rd0) (ref_memOk hr) hall hcG hfb hG hOL hL hR hreg0 hlim (mgOff a) hoff
+    have := mgFrame_lt (rd := r.img.read) (ref_memOk hr) hall hcG hfb hG hOL hL hR hreg0 hlim (mgOff a) hoff
     rw [← ha] at this
     exact this
   | .under _ (.lt _ (.num _)), h | .under _ (.lt _ (.mono _)), h | .under _ (.nz _), h | .under _ (.sub _ _), h

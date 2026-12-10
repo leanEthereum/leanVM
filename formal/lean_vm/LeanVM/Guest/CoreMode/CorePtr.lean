@@ -200,7 +200,7 @@ theorem read_refMem {img : MemoryImage κ} (hκ : κ ≤ 28) {x : ℕ} (hx : x <
 agreeing with the reference. -/
 theorem pw_slotX {img : MemoryImage κ} (hκ : κ ≤ 28) {s : St} (ha : Agree s.mem (refMem img)) {ws : List E}
     {r : Mode.Rng} {os : List ℕ} {q : CRun} (hr : rngX r = some q) (hc : SlotEq s ws (rngM r).bs)
-    (h : PW s r os) : ∀ x, (∃ a, q.Set (slotW ws) a ∧ PtrSet (rdOf img) a os x) → WrK s.mem x := by
+    (h : PW s r os) : ∀ x, (∃ a, q.Set (slotW ws) a ∧ PtrSet img.read a os x) → WrK s.mem x := by
   obtain ⟨lo, hi, c, hlo, hhi, hmc, rfl⟩ := rngX_spec hr
   obtain ⟨hc1, hc3⟩ := slotEq_app hc
   obtain ⟨hcq, hc2⟩ := slotEq_app hc1
@@ -226,7 +226,7 @@ theorem slot_pwX {img : MemoryImage κ} (hκ : κ ≤ 28) {s : St} (ha : Agree s
     (hu : s.mem.used ≤ 2 ^ κ) {ws : List E} {r : Mode.Rng} {os : List ℕ} {q : CRun} (hr : rngX r = some q)
     (hc : SlotGet s ws (rngM r).bs) (hlo : IdxEx (slotW ws) q.lo) (hhi : IdxEx (slotW ws) q.hi)
     (hcells : ∀ x, q.Set (slotW ws) x → WrK s.mem x)
-    (h : ∀ x, (∃ a, q.Set (slotW ws) a ∧ PtrSet (rdOf img) a os x) → WrK s.mem x) : PW s r os := by
+    (h : ∀ x, (∃ a, q.Set (slotW ws) a ∧ PtrSet img.read a os x) → WrK s.mem x) : PW s r os := by
   obtain ⟨lo, hi, c, hlo', hhi', hmc, rfl⟩ := rngX_spec hr
   obtain ⟨hc1, hc3⟩ := slotGet_app hc
   obtain ⟨hcq, hc2⟩ := slotGet_app hc1

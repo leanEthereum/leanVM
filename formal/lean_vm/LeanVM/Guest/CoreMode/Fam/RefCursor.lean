@@ -184,12 +184,12 @@ theorem fix_of_strictMono {F : ℕ → Prop} {B : ℕ} (hF : ∀ j, F j → j < 
 
 /-- **A state of the tree track against the reference run, flagged**, its pc kept. -/
 @[expose] def QF (r : Ref) (pc fp : ℕ) (x : ℕ × (List Pop × List Ent)) : Prop :=
-  x.1 = pc ∧ RefTrack alignA r pc fp x.2 ∧ ∃ doneF, TrackF coreProgram r.rd0 r.T x.2.1 doneF x.2.2
+  x.1 = pc ∧ RefTrack alignA r pc fp x.2 ∧ ∃ doneF, TrackF coreProgram r.img.read r.T x.2.1 doneF x.2.2
 
 /-- **A step of the track**: moves, the entries done grown by those the hints at the pc pop, stream by stream and
 in all. -/
 @[expose] def RF (r : Ref) (C : Ctx) (x y : ℕ × (List Pop × List Ent)) : Prop :=
-  Relation.ReflTransGen (Move coreProgram r.rd0 (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)) x.2 y.2 ∧
+  Relation.ReflTransGen (Move coreProgram r.img.read (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)) x.2 y.2 ∧
     (∀ S, (y.2.1.filter (·.1 == S)).length =
       (x.2.1.filter (·.1 == S)).length + ((pcHints C x.1).filter (popsOn S)).length) ∧
     y.2.1.length = x.2.1.length + ((pcHints C x.1).filter popsAny).length
@@ -272,7 +272,7 @@ theorem refTraceF {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r
     rw [hnode] at hv ⊢
     obtain ⟨fn, hf, -⟩ := hv
     exact ⟨fn, hf⟩
-  have htr0 := trackOk_init (rd := r.rd0) hI hf hv
+  have htr0 := trackOk_init (rd := r.img.read) hI hf hv
   rw [hIt] at htr0
   have hname : I.t.name = fn_idx% «main» := by rw [hIt]; exact hr.name
   have hal0 : alOf alignA fn_idx% «main» 0 = some fn.body := by
@@ -281,7 +281,7 @@ theorem refTraceF {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r
   have h0 := refOk_init (M := memOf r.img) (ent := entOf alignA) (al := alOf alignA) htr0 hfp
     (by rw [hname]; exact hal0)
   rw [hname, alignA_main] at h0
-  have hF0 : TrackF coreProgram r.rd0 r.T [] [] [Ent.enter coreProgram I fn] := by
+  have hF0 : TrackF coreProgram r.img.read r.T [] [] [Ent.enter coreProgram I fn] := by
     rw [← hIt]; exact trackF_init ⟨f, σ, bufs, kids, hnode⟩
   obtain ⟨tr, htr0', htr, hstep⟩ := refTraceR (stepRule_QF hr hC) hmain
     (s0 := (mainEntry, ([], [Ent.enter coreProgram I fn]))) ⟨rfl, h0, [], hF0⟩
@@ -380,7 +380,7 @@ theorem pinned_at {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {
     {ins : Array ℕ} {tok out : ℕ} {imm : K} {fl : KeccakFlags}
     (hop : C.ops[(tr k).1]? = some (.keccak ins tok out imm fl)) (hfr : fl.free = true) :
     ∃ S M1 M2, (pcHints C (tr k).1).getLast? = some (.keccakFree S) ∧
-      r.T.marks coreProgram r.rd0 = M1 ++ .pop (S, []) true :: .kec true :: M2 ∧
+      r.T.marks coreProgram r.img.read = M1 ++ .pop (S, []) true :: .kec true :: M2 ∧
       (M1.filterMap Mark.popF).length + 1 =
         (tr k).2.2.2.1.length + ((pcHints C (tr k).1).filter popsAny).length ∧
       ∀ S', (((M1.filterMap Mark.popF).map Prod.fst).filter (·.1 == S')).length + (if S == S' then 1 else 0) =
@@ -388,7 +388,7 @@ theorem pinned_at {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {
   obtain ⟨-, -, htr0, doneF, hF0⟩ := hT.state k hk
   obtain ⟨e, st, hst, hE, -, hat⟩ := htr0.top
   have htr : RefTrack alignA r (tr k).1 (tr k).2.1 ((tr k).2.2.2.1, e :: st) := by rw [← hst]; exact htr0
-  have hF : TrackF coreProgram r.rd0 r.T (tr k).2.2.2.1 doneF (e :: st) := by rw [← hst]; exact hF0
+  have hF : TrackF coreProgram r.img.read r.T (tr k).2.2.2.1 doneF (e :: st) := by rw [← hst]; exact hF0
   clear htr0 hF0 hst
   generalize (tr k).2.2.2.1 = done at htr hF ⊢
   generalize (tr k).1 = pc at hop htr hat ⊢
@@ -445,7 +445,7 @@ theorem pinned_at {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {
   simp only [Atom.pops, Core.Hint.pops, nextFree, hflk, List.map_cons, List.map_nil] at hF2
   obtain ⟨hd2, hr2⟩ := hF2
   -- the flagged entry among the tree's
-  have hget : (r.T.fpops coreProgram r.rd0)[doneF1.length]? = some ((S, []), true) := by
+  have hget : (r.T.fpops coreProgram r.img.read)[doneF1.length]? = some ((S, []), true) := by
     rw [← hr2]; simp
   rw [← marks_popF] at hget
   obtain ⟨M1, M2', hM, hM1⟩ := split_popF hget
@@ -456,23 +456,23 @@ theorem pinned_at {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {
     simp only [List.filterMap_cons, Mark.popF] at h1
     rw [List.append_assoc] at h1
     exact (List.append_inj h1 (by rw [hM1])).1.symm
-  have hd1 : doneF1.map Prod.fst = done ++ (bs ++ asP).flatMap (·.pops r.rd0 e.σ) := hF1.1
-  have hbs0 : bs.flatMap (·.pops r.rd0 e.σ) = [] := List.flatMap_eq_nil_iff.mpr fun b hb ↦ hbs b hb _ _
+  have hd1 : doneF1.map Prod.fst = done ++ (bs ++ asP).flatMap (·.pops r.img.read e.σ) := hF1.1
+  have hbs0 : bs.flatMap (·.pops r.img.read e.σ) = [] := List.flatMap_eq_nil_iff.mpr fun b hb ↦ hbs b hb _ _
   have hpairs' := hpairs0
   refine ⟨S, M1, M2, hlast', hM, ?_, fun S' ↦ ?_⟩
   · rw [hM1, ← List.length_map (f := Prod.fst), hd1, List.length_append, List.flatMap_append, hbs0,
       List.nil_append]
-    have hc := count_pairs_len r.rd0 e.σ hpairs'
+    have hc := count_pairs_len r.img.read e.σ hpairs'
     rw [← flatMap_flow, ← filter_flow_any] at hc
-    have hkf : ((asP ++ [Atom.hint (.keccakFree S)]).flatMap (·.pops r.rd0 e.σ)).length =
-        (asP.flatMap (·.pops r.rd0 e.σ)).length + 1 := by
+    have hkf : ((asP ++ [Atom.hint (.keccakFree S)]).flatMap (·.pops r.img.read e.σ)).length =
+        (asP.flatMap (·.pops r.img.read e.σ)).length + 1 := by
       simp [Atom.pops, Core.Hint.pops]
     omega
   · rw [hpre, hd1, List.flatMap_append, hbs0, List.nil_append, List.filter_append, List.length_append]
-    have hc := count_pairs r.rd0 e.σ S' hpairs'
+    have hc := count_pairs r.img.read e.σ S' hpairs'
     rw [← flatMap_flow, ← filter_flow] at hc
-    have hkf : (((asP ++ [Atom.hint (.keccakFree S)]).flatMap (·.pops r.rd0 e.σ)).filter (·.1 == S')).length =
-        ((asP.flatMap (·.pops r.rd0 e.σ)).filter (·.1 == S')).length + (if S == S' then 1 else 0) := by
+    have hkf : (((asP ++ [Atom.hint (.keccakFree S)]).flatMap (·.pops r.img.read e.σ)).filter (·.1 == S')).length =
+        ((asP.flatMap (·.pops r.img.read e.σ)).filter (·.1 == S')).length + (if S == S' then 1 else 0) := by
       cases hSS : S == S' <;> simp [List.filter_append, Atom.pops, Core.Hint.pops, hSS]
     omega
 
@@ -564,7 +564,7 @@ one. -/
 theorem hcur_ref {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C)
     (hrun : run guestProgram r.img r.n Registers.initial = some (Registers.final guestProgram))
     {ents : List (Option (List E))}
-    (hent : ∀ j e, ents[j]? = some (some e) → ∃ S i, KfAt r.T r.rd0 j S i ∧ e = streamEntry C S i) :
+    (hent : ∀ j e, ents[j]? = some (some e) → ∃ S i, KfAt r.T r.img.read j S i ∧ e = streamEntry C S i) :
     ∀ k < r.n, ∀ pc fp ins tok out imm flags S,
       run guestProgram r.img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ →
       C.ops[pc]? = some (.keccak ins tok out imm flags) → flags.free = true →
@@ -573,16 +573,16 @@ theorem hcur_ref {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r.
       e = streamEntry C S ((freeRun C FreeM.init (refPcs guestProgram r.img (k + 1))).1 S - 1) := by
   intro t0 hK pc fp ins tok out imm flags S hrunK hop hfr hlast e he
   obtain ⟨m0, N, tr, hT⟩ := refTraceF hr hC hrun
-  have hkec := marks_kecF (rd := r.rd0) (0, r.T.block B2C.fs coreProgram.loop) r.T
-  obtain ⟨ks, hks⟩ : ∃ ks, (r.T.marks coreProgram r.rd0).filterMap Mark.kecF = ks := ⟨_, rfl⟩
+  have hkec := marks_kecF (rd := r.img.read) (0, r.T.block B2C.fs coreProgram.loop) r.T
+  obtain ⟨ks, hks⟩ : ∃ ks, (r.T.marks coreProgram r.img.read).filterMap Mark.kecF = ks := ⟨_, rfl⟩
   rw [hks] at hkec
   have hOcc := (r.trace hr hrun).2
   -- the entry pinned at a step of the trace at a `KECCAK` taking a hinted value
   let x : ℕ → ℕ := fun k ↦ (tr k).2.2.2.1.length + ((pcHints C (tr k).1).filter popsAny).length - 1
-  let φ : ℕ → ℕ := fun k ↦ kecBeforePop (r.T.marks coreProgram r.rd0) (x k)
+  let φ : ℕ → ℕ := fun k ↦ kecBeforePop (r.T.marks coreProgram r.img.read) (x k)
   have hpin : ∀ k < N, ∀ {ins tok out imm fl}, C.ops[(tr k).1]? = some (.keccak ins tok out imm fl) → fl.free = true →
       ∃ S0 M1 M2, (pcHints C (tr k).1).getLast? = some (.keccakFree S0) ∧
-        (r.T.marks coreProgram r.rd0) = M1 ++ .pop (S0, []) true :: .kec true :: M2 ∧
+        (r.T.marks coreProgram r.img.read) = M1 ++ .pop (S0, []) true :: .kec true :: M2 ∧
         (M1.filterMap Mark.popF).length = x k ∧
         φ k = (M1.filterMap Mark.kecF).length ∧
         ∀ S', (((M1.filterMap Mark.popF).map Prod.fst).filter (·.1 == S')).length + (if S0 == S' then 1 else 0) =
@@ -591,7 +591,7 @@ theorem hcur_ref {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r.
     obtain ⟨S0, M1, M2, hl, hM, hlen, hcnt⟩ := pinned_at hC hT hk hop hf
     have hx : (M1.filterMap Mark.popF).length = x k := by simp only [x]; omega
     refine ⟨S0, M1, M2, hl, hM, hx, ?_, hcnt⟩
-    show kecBeforePop (r.T.marks coreProgram r.rd0) (x k) = _
+    show kecBeforePop (r.T.marks coreProgram r.img.read) (x k) = _
     rw [← hx, hM]
     exact kecBeforePop_eq M1
   -- the entries done grow along the trace
@@ -776,7 +776,7 @@ theorem hcur_ref {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r.
 theorem vTrace_of_kfAt {r : Ref} (hr : r.OkPre) {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C)
     (hrun : run guestProgram r.img r.n Registers.initial = some (Registers.final guestProgram))
     {ents : List (Option (List E))}
-    (hent : ∀ j e, ents[j]? = some (some e) → ∃ S i, KfAt r.T r.rd0 j S i ∧ e = streamEntry C S i)
+    (hent : ∀ j e, ents[j]? = some (some e) → ∃ S i, KfAt r.T r.img.read j S i ∧ e = streamEntry C S i)
     {j : ℕ} {e : List E} {o : B2C.KOcc} (he : ents[j]? = some (some e))
     (ho : (B2C.treeOccs (0, r.T.block B2C.fs coreProgram.loop) r.T)[j]? = some o) (hf : o.flags.free = true)
     {v : Vector UInt8 18} (hv : entryValue (.keccak o.msgs o.tok o.outs o.imm o.flags) e = some v) :

@@ -96,23 +96,22 @@ theorem oqWalkT_flat (s : Oq) (query link prev tie tabs cap flags : V) (ld : Boo
     refine Or.inr ⟨_, _, rfl, fun arm ha ↦ ?_⟩
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp ha
     exact oqArmT_atoms _ _ _ _ _ _ _ _
-  · rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl ⟨_, rfl⟩
-    · rw [List.mem_singleton.mp h]
-      refine Or.inr ⟨_, _, rfl, fun arm ha ↦ ?_⟩
-      obtain ⟨c, -, rfl⟩ := List.mem_map.mp ha
-      exact oqTieT_atoms _ _ _ _ _ _ _ _ _ _
+  · rw [List.mem_singleton.mp h]
+    refine Or.inr ⟨_, _, rfl, fun arm ha ↦ ?_⟩
+    obtain ⟨c, -, rfl⟩ := List.mem_map.mp ha
+    exact oqTieT_atoms _ _ _ _ _ _ _ _ _ _
 
 /-- **A deeper iteration is atoms and matches of atoms.** -/
 theorem oqLoop0A_flat (s : Oq) : Flat (oqLoop0A s) := by
   intro x hx
   unfold oqLoop0A at hx
   simp only [List.mem_append] at hx
-  rcases hx with (((((((h | h) | h) | h) | h) | h) | h) | h) | h
+  rcases hx with ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h
   · exact Or.inl (allAtoms_atoms [_] x h)
   · exact Or.inl (oqSlotT_atoms _ _ _ x h)
   · exact Or.inl (oqRowT_atoms _ _ x h)
-  · exact Or.inl (oqLeafT_atoms _ _ _ x h)
+  · exact Or.inl (oqPadT_atoms _ x h)
+  · exact Or.inl (oqLeafT_atoms _ _ _ _ x h)
   · exact Or.inl (allAtoms_atoms [_] x h)
   · exact Or.inl (oqFoldT_atoms _ _ _ _ _ x h)
   · exact Or.inl (allAtoms_atoms [_] x h)

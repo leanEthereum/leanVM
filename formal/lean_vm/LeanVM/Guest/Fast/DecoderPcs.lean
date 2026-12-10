@@ -33,23 +33,17 @@ theorem xPcIdx_chain (i k : ℕ) : xPcIdx (.chain i) k = Data.xmssChainBase + Da
 
 /-! ## `spPcIdx` is the generated layout -/
 
-theorem spPcIdx_forsSecret (ch k : ℕ) : spPcIdx (.forsSecret ch) k = Data.spForsArms * ch + k := rfl
+theorem spPcIdx_rand (k : ℕ) : spPcIdx .rand k = 0 := rfl
+
+theorem spPcIdx_forsSecret (ch k : ℕ) : spPcIdx (.forsSecret ch) k = 1 + Data.spForsArms * ch + k := rfl
 
 theorem spPcIdx_forsSib (ch z k : ℕ) :
     spPcIdx (.forsSib ch z) k =
-      Data.spForsArms * (Data.spForsTrees + Data.spForsHeight * ch + z) + k := rfl
+      1 + Data.spForsArms * (Data.spForsTrees + Data.spForsHeight * ch + z) + k := rfl
 
-theorem spPcIdx_top (l z k : ℕ) : spPcIdx (.sib l (8 + z)) k = Data.spBase + Data.spTopArms * z + k := by
-  have h : ¬ 8 + z < 8 := by omega
-  simp only [spPcIdx, h, ↓reduceIte, Nat.add_sub_cancel_left]
-  rfl
+theorem spPcIdx_sib (l z k : ℕ) : spPcIdx (.sib l z) k = Data.spSibBase + Data.spSibArms * (5 * l + z) + k := rfl
 
 theorem spPcIdx_ctr (l k : ℕ) : spPcIdx (.ctr l) k = Data.spCtrIdx := rfl
-
-theorem spPcIdx_sib {z : ℕ} (l k : ℕ) (h : z < 8) :
-    spPcIdx (.sib l z) k = Data.spNodeBase + Data.spNodeArms * z + k := by
-  simp only [spPcIdx, h, ↓reduceIte]
-  rfl
 
 theorem spPcIdx_chain (l i k : ℕ) : spPcIdx (.chain l i) k = Data.spChainBase + Data.spChainArms * i + k := rfl
 

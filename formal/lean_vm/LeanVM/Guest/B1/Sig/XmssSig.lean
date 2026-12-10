@@ -20,9 +20,9 @@ The check reads its claim's eight hinted cells (`xCs`). A canonical claim's cell
 
 A signature's values that the guest takes as `KeccakFree` hints are in no cell: each is the hinted
 value of one `KECCAK` row (`XSlot`: the randomizer, the start of each chain not at its top digit,
-each sibling of the path). Soundness holds for every value that fits its row (`CmdFits`: some row
-of the table where the command holds with that value), so a decoder may take each value from the
-row its instruction ran at. A chain at digit `3` takes the stream's window, which the one-time key
+each sibling of the path). Soundness holds for every value that fits its row (`CmdFits`: the row's
+command holds with that value), so a decoder may take each value from the step its instruction ran
+at (`Execution.keccakFreeAt`). A chain at digit `3` takes the stream's window, which the one-time key
 hashes.
 -/
 
@@ -85,36 +85,26 @@ abbrev xRandCmd : Cmd XName := xDigCmd
 
 /-- Chain `i`'s first row in its group's arm: the `start` row taking its value. -/
 noncomputable def xChainCmd (ρ : XName → E) (i : ℕ) : Cmd XName :=
-  let k := xArm ρ (i / 4)
-  (lxChain (i / 4) k (tokStart k (i % 4)) i (byteDigit k (i % 4))).headD (.eq (kc 0) (kc 0))
+  (xChain i (xArm ρ (i / 4)) (xDigit ρ i)).headD (.eq (kc 0) (kc 0))
 
 /-- The path's node `z`, at level `z mod 8` of window `z / 8` in its arm: the row taking the
 sibling. -/
 noncomputable def xNodeCmd (ρ : XName → E) (z : ℕ) : Cmd XName := xNode (z / 8) (xWin ρ (z / 8)) (z % 8)
 
-/-- **The value `v` fits the row of the command `c`**: some row of the table where the command's
-`KECCAK` holds with the hinted value `v`. -/
-def CmdFits (rd : Reader) (ρ : XName → E) (c : Cmd XName) (v : List UInt8) : Prop :=
-  match c with
-  | .keccak msgs tok outs imm flags =>
-    ∃ p, p < rd.rows ∧ KeccakAt rd p (msgs.map (Tm.eval ρ)) (tok.eval ρ) (outs.map (Tm.eval ρ)) imm flags ∧
-      ∃ input, keccakInput flags (cellsOf flags (msgs.map (Tm.eval ρ))) (K.ofBits imm) (rd.prev p) v =
-        some input ∧ rd.out p = keccakF1600 input
-  | _ => False
-
-/-- **The values fit their rows**: the randomizer, each chain below its top digit, each sibling. -/
-def XFits (rd : Reader) (ρ : XName → E) (vals : XSlot → List UInt8) : Prop :=
-  (∀ s, (vals s).length = 18) ∧ CmdFits rd ρ xRandCmd (vals .rand) ∧
-    (∀ i < LeanXmss.chainCount, xDigit ρ i ≠ 3 → CmdFits rd ρ (xChainCmd ρ i) (vals (.chain i))) ∧
-    ∀ z < LeanXmss.logLifetime, CmdFits rd ρ (xNodeCmd ρ z) (vals (.sib z))
+/-- **The values fit their rows** (`CmdFits`): the randomizer, each chain below its top digit, each
+sibling. -/
+def XFits (ρ : XName → E) (vals : XSlot → Vector UInt8 18) : Prop :=
+  CmdFits ρ xRandCmd (vals .rand) ∧
+    (∀ i < LeanXmss.chainCount, xDigit ρ i ≠ 3 → CmdFits ρ (xChainCmd ρ i) (vals (.chain i))) ∧
+    ∀ z < LeanXmss.logLifetime, CmdFits ρ (xNodeCmd ρ z) (vals (.sib z))
 
 /-- **The signature the check reads**, from the names and the hinted values. -/
-noncomputable def xSigOf (ρ : XName → E) (vals : XSlot → List UInt8) : LeanXmss.SignatureFields :=
+noncomputable def xSigOf (ρ : XName → E) (vals : XSlot → Vector UInt8 18) : LeanXmss.SignatureFields :=
   ⟨⟨xIdx ρ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-    HashSig.ofLittleEndianBytes 18 (vals .rand),
+    HashSig.ofLittleEndianBytes 18 (vals .rand).toList,
     fun i => HashSig.ofLittleEndianBytes 18
-      (if xDigit ρ i.val = 3 then xEnd ρ i.val else vals (.chain i.val)),
-    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib z.val))⟩
+      (if xDigit ρ i.val = 3 then xEnd ρ i.val else (vals (.chain i.val)).toList),
+    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib z.val)).toList⟩
 
 /-! ## What the check establishes -/
 
@@ -122,16 +112,15 @@ noncomputable def xSigOf (ρ : XName → E) (vals : XSlot → List UInt8) : Lean
 def XClaimAt (rd : K → Option E) (p : E) (c : Node.Claim) : Prop :=
   LoadHolds rd p 0 ((digestCells c).getD 0 0) ∧ LoadHolds rd p 1 ((digestCells c).getD 1 0)
 
-/-- **`verify_lean_xmss(signer)` is sound, inline in its loop as the statements `seg`**: at a table
-reader, whenever `seg` holds of `σ` before `rest`, `rest` holds, the claim at the pointer `σ signer` is
+/-- **`verify_lean_xmss(signer)` is sound, inline in its loop as the statements `seg`**: whenever `seg` holds of `σ` before `rest`, `rest` holds, the claim at the pointer `σ signer` is
 the Keccak-256 of the eight cells `csOf σ`, and when those cells are a key's and a message's
 (`Node.LeanXmssClaim.cells`), every signature the check's rows fit (`Fits`) verifies the message under the
 key. -/
 def verify_lean_xmss_sound_Spec (seg : List Stmt) (signer : V) (csOf : Val → List E)
-    (Fits : Reader → Val → (XSlot → List UInt8) → Prop)
-    (sigOf : Val → (XSlot → List UInt8) → LeanXmss.SignatureFields) : Prop :=
-  ∀ (C : CallRel) (rd : Reader), rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ (σ : Val) (rest : List Stmt)
-    (next : Prop) (kret : List E → Prop), Stmt.HoldsList C rd σ (seg ++ rest) next kret →
+    (Fits : Reader → Val → (XSlot → Vector UInt8 18) → Prop)
+    (sigOf : Val → (XSlot → Vector UInt8 18) → LeanXmss.SignatureFields) : Prop :=
+  ∀ (C : CallRel) (rd : Reader) (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
+    Stmt.HoldsList C rd σ (seg ++ rest) next kret →
       Stmt.HoldsList C rd σ rest next kret ∧
         XClaimAt rd (σ signer) (keccak256 ((csOf σ).flatMap E.toBytes)) ∧
         ∀ (pk : LeanXmss.PublicKey) (m : HashSig.Message), csOf σ = Node.LeanXmssClaim.cells (pk, m) →

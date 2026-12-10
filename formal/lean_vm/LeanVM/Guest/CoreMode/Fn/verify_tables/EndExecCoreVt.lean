@@ -675,14 +675,14 @@ theorem vtExp_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIn
   have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
   subst hf'
   obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps_of hP hr hI ht
-  obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := hr.instValidT hI ht
+  obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := hr.instValid hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf'')
   obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
-  have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.rdT σ :=
+  have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.img.read σ :=
     fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   -- the family's atoms hold at `σ'`: they name no ghost
   have hng' := CoreMode.ngB_spec hng
-  have hall' : ∀ a ∈ CoreMode.vtAtoms, a.Holds r.rdT σ' := fun a ha ↦ by
+  have hall' : ∀ a ∈ CoreMode.vtAtoms, a.Holds r.img.read σ' := fun a ha ↦ by
     have ha' := vtAtoms_top a ha
     exact (Memory.atom_holds_congr a fun v hv ↦ hag v (hng'.1.2 v (topAtoms_uses ha' v hv))).mpr (hall a ha')
   -- ghost `GB + j` is `dims_g[j]`'s word

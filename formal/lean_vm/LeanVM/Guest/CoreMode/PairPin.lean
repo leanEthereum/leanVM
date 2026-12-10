@@ -153,17 +153,17 @@ theorem RunP.appHs (P : PairCtx) (rest : List (ℕ × List Prover.Exec.Hint)) :
 
 /-! ## Windows -/
 
-theorem winPinHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
+theorem winPinHS_run {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} {a b ha hb : PCut}
-    {Ka Kb : KSt} (h : winPinHS X H O S OT ST body C A a b ha hb Ka Kb = true) :
+    {Ka Kb : KSt} (h : winPinHS X H O S body C A a b ha hb Ka Kb = true) :
     sliceOk C a b = true ∧ sliceOk A ha hb = true ∧ ∃ st acc,
-      pairGo (PairCtx.ofH X H O S OT ST) (slice C a b) (stOfK body (slice A ha hb) Ka) [] = some (st, acc) ∧
+      pairGo (PairCtx.ofH X H O S) (slice C a b) (stOfK body (slice A ha hb) Ka) [] = some (st, acc) ∧
         st.hs = [] ∧ keyOfSt st = Kb ∧
-        RunP (PairCtx.ofH X H O S OT ST) (slice C a b) (stOfK body (slice A ha hb) Ka) := by
+        RunP (PairCtx.ofH X H O S) (slice C a b) (stOfK body (slice A ha hb) Ka) := by
   simp only [winPinHS, Bool.and_eq_true, PairCtx.seq_eq, sliceOkK_eq, sliceK_eq] at h
   obtain ⟨⟨hc, hs⟩, h⟩ := h
   refine ⟨hc, hs, ?_⟩
-  cases hr : pairGoP (PairCtx.ofH X H O S OT ST) (slice C a b) (stOfK body (slice A ha hb) Ka) [] with
+  cases hr : pairGoP (PairCtx.ofH X H O S) (slice C a b) (stOfK body (slice A ha hb) Ka) [] with
   | none => rw [hr] at h; cases h
   | some r =>
     rw [hr] at h
@@ -172,10 +172,10 @@ theorem winPinHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : 
     exact ⟨r.1, r.2, h1, h.1, h.2, h2⟩
 
 /-- A window of the pinned pass is one of the pass. -/
-theorem winOkHS_of_pin {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
+theorem winOkHS_of_pin {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} {a b ha hb : PCut}
-    {Ka Kb : KSt} (h : winPinHS X H O S OT ST body C A a b ha hb Ka Kb = true) :
-    winOkHS X H O S OT ST body C A a b ha hb Ka Kb = true := by
+    {Ka Kb : KSt} (h : winPinHS X H O S body C A a b ha hb Ka Kb = true) :
+    winOkHS X H O S body C A a b ha hb Ka Kb = true := by
   obtain ⟨hc, hh, st, acc, hrun, hnil, hK, -⟩ := winPinHS_run h
   simp only [winOkHS, Bool.and_eq_true, PairCtx.seq_eq, sliceOkK_eq, sliceK_eq, pairGoK_eq]
   refine ⟨⟨hc, hh⟩, ?_⟩
@@ -183,19 +183,19 @@ theorem winOkHS_of_pin {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body 
   simp [hnil, hK, kstEqK_iff]
 
 /-- A chain of windows of the pinned pass is one of the pass. -/
-theorem chainHS_of_P {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
+theorem chainHS_of_P {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} :
-    ∀ {s : PCut × PCut × KSt} {ks : List (PCut × PCut × KSt)}, ChainPHS X H O S OT ST body C A s ks →
-      ChainHS X H O S OT ST body C A s ks
+    ∀ {s : PCut × PCut × KSt} {ks : List (PCut × PCut × KSt)}, ChainPHS X H O S body C A s ks →
+      ChainHS X H O S body C A s ks
   | (_, _, _), [], h => h
   | (_, _, _), (_, _, _) :: _, ⟨hw, h⟩ => ⟨winOkHS_of_pin hw, chainHS_of_P h⟩
 
 /-- **A chain of windows of the pinned pass is pinned through.** -/
-theorem chainPHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
+theorem chainPHS_run {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} :
-    ∀ (ks : List (PCut × PCut × KSt)) (c h : PCut) (K : KSt), ChainPHS X H O S OT ST body C A (c, h, K) ks →
+    ∀ (ks : List (PCut × PCut × KSt)) (c h : PCut) (K : KSt), ChainPHS X H O S body C A (c, h, K) ks →
       StOk body (restL A h) (stOfK body (restL A h) K) →
-      RunP (PairCtx.ofH X H O S OT ST) (restL C c) (stOfK body (restL A h) K)
+      RunP (PairCtx.ofH X H O S) (restL C c) (stOfK body (restL A h) K)
   | [], c, h, K, hc, _ => by
     simp only [ChainPHS, chainEndS, Bool.and_eq_true, Nat.beq_eq, Option.isNone_iff_eq_none,
       List.isEmpty_iff, lenTR_eq, Nat.add_zero] at hc
@@ -214,7 +214,7 @@ theorem chainPHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : 
     obtain ⟨hst1, hi⟩ := pairGo_ok _ _ hst0 h1
     have happ : stOfK body (restL A h) K = appHs (restL A h') (stOfK body (slice A h h') K) := by
       simp only [stOfK, appHs, ← slice_rest hhs]
-    have hb : ∀ p ∈ restL A h', (PairCtx.ofH X H O S OT ST).X.entry + (stOfK body (slice A h h') K).i +
+    have hb : ∀ p ∈ restL A h', (PairCtx.ofH X H O S).X.entry + (stOfK body (slice A h h') K).i +
         (slice C c c').length ≤ p.1 := fun p hp ↦ by
       have := hrest p hp
       rw [← hK] at this
@@ -222,7 +222,7 @@ theorem chainPHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : 
       change _ = K.i + _ at hi
       change X.entry + K.i + _ ≤ p.1
       omega
-    have hrun := pairGo_appHs (PairCtx.ofH X H O S OT ST) (restL A h') (slice C c c')
+    have hrun := pairGo_appHs (PairCtx.ofH X H O S) (restL A h') (slice C c c')
       (stOfK body (slice A h h') K) [] hb
     rw [h1] at hrun
     have hend : appHs (restL A h') st1 = stOfK body (restL A h') K' := by
@@ -243,11 +243,11 @@ theorem chainPHS_run {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : 
     · exact hst1.tabs
 
 /-- **A chain of windows of the pinned pass passes the pairing.** -/
-theorem pairOk_of_chainP {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
+theorem pairOk_of_chainP {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hpre : alignPre X d = true)
     {A : List (List (ℕ × List Prover.Exec.Hint))} (hA : A.flatten = d.2.2) {ks : List (PCut × PCut × KSt)}
-    (hc : ChainPHS X H O S OT ST body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
-    pairOk X H O S OT ST body C.flatten d = true :=
+    (hc : ChainPHS X H O S body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
+    pairOk X H O S body C.flatten d = true :=
   pairOk_of_chainS hpre hA (chainHS_of_P hc)
 
 /-! ## The positions pin -/
@@ -293,11 +293,11 @@ private theorem lookup_mem {α : Type} : ∀ {l : List (ℕ × α)} {i : ℕ} {c
 
 /-- **A chain of windows of the pinned pass pins each hinted value's hint to its `KECCAK`**, at the pairing's
 positions. -/
-theorem pinOk_of_chainP {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body : List Stmt}
+theorem pinOk_of_chainP {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hpre : alignPre X d = true)
     {A : List (List (ℕ × List Prover.Exec.Hint))} (hA : A.flatten = d.2.2) {ks : List (PCut × PCut × KSt)}
-    (hc : ChainPHS X H O S OT ST body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
-    PinOk X C.flatten d (pairAt (PairCtx.ofH X H O S OT ST) body C.flatten d) := by
+    (hc : ChainPHS X H O S body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
+    PinOk X C.flatten d (pairAt (PairCtx.ofH X H O S) body C.flatten d) := by
   intro i pos ins hat hins hk hlk
   have hok := pairOk_of_chainP hpre hA hc
   have h0 : stOfK body (restL A (0, 0)) ⟨0, some ([], 0), [], []⟩ = ⟨0, d.2.2, some (Zip.init body), [], []⟩ := by
@@ -307,10 +307,10 @@ theorem pinOk_of_chainP {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body
     exact ⟨⟨0, by simp [restL, hA]⟩, by simpa using zOk_init body, by simp, by simp⟩
   have hR := chainPHS_run ks _ _ _ hc hst
   rw [h0, show restL C (0, 0) = C.flatten by simp [restL]] at hR
-  have hpre' : alignPre (PairCtx.ofH X H O S OT ST).X d = true := hpre
+  have hpre' : alignPre (PairCtx.ofH X H O S).X d = true := hpre
   simp only [alignPre, Bool.and_eq_true, Nat.beq_eq, List.all_eq_true, Nat.ble_eq] at hpre'
   obtain ⟨⟨⟨-, -⟩, hup⟩, hge⟩ := hpre'
-  have hI0 : PInvH (PairCtx.ofH X H O S OT ST) body d.2.2 ⟨0, d.2.2, some (Zip.init body), [], []⟩ :=
+  have hI0 : PInvH (PairCtx.ofH X H O S) body d.2.2 ⟨0, d.2.2, some (Zip.init body), [], []⟩ :=
     ⟨⟨⟨0, rfl⟩, by simpa using zOk_init body, by simp, by simp⟩, by simp [TabInvH],
       ⟨[], rfl, by simp, fun q hq ↦ by simpa using hge q hq, hup⟩⟩
   have hat' := hat
@@ -337,7 +337,7 @@ theorem pinOk_of_chainP {X : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {body
   obtain rfl := Option.some.inj hins'
   simp only [pinStep, hk, Bool.not_true, Bool.false_or, hp2] at hpin
   rw [hsInv_lookup hI.hs] at hpin
-  have hlk' : lastKf ((d.2.2.lookup ((PairCtx.ofH X H O S OT ST).X.entry + sti.i)).getD []) = true := hlk
+  have hlk' : lastKf ((d.2.2.lookup ((PairCtx.ofH X H O S).X.entry + sti.i)).getD []) = true := hlk
   simp only [hlk', Bool.not_true, Bool.false_or] at hpin
   obtain ⟨as, a, κ, q, hpos, ha, hκ, hn⟩ := pinPos_spec hpin
   obtain ⟨-, z, as', -, -, hpos', -, hpairs, -⟩ := pairAt_step hok hat

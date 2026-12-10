@@ -36,55 +36,55 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 @[expose] public section
 
 /-- Every contract of `glob`, for runs shorter than `n`. -/
-abbrev GlobLt {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (n : ℕ) : Prop :=
-  ∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L R j)
-    (Check.Post coreProgram glob L R certOf (Check.EnteredAt glob L R) j)
+abbrev GlobLt {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (n : ℕ) : Prop :=
+  ∀ j, FunSpecLtReached guestProgram L free n (glob.sig j).entry (Check.Pre glob L j)
+    (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L free) j)
 
 /-- **B2, as checker K states it** (`b2_step`, `b2_mainL` of `Sound.lean`). -/
 structure B2SoundL : Prop where
   /-- Every function's contract for runs shorter than `n + 1`, given all of them for runs shorter
   than `n`. -/
-  step : ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), KeccakTable guestProgram L R → minLogMem ≤ κ →
-    κ ≤ maxLogMem → ∀ n, GlobLt L R n →
-    ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L R i)
-      (Check.Post coreProgram glob L R certOf (Check.EnteredAt glob L R) i)
+  step : ∀ {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18), minLogMem ≤ κ →
+    κ ≤ maxLogMem → ∀ n, GlobLt L free n →
+    ∀ i, FunSpecLtReached guestProgram L free (n + 1) (glob.sig i).entry (Check.Pre glob L i)
+      (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L free) i)
   /-- From `main`'s entry at `fp = 1`, the jump table written and the contracts holding for runs
   shorter than `k`, a halting run gives `main`'s body at its frame, its calls located. -/
-  mainL : ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), KeccakTable guestProgram L R → minLogMem ≤ κ →
-    κ ≤ maxLogMem → JumpTables L → ∀ k,
-    GlobLt L R k → SafeReached guestProgram L k ⟨addressOfIndex mainEntry, 1⟩ →
-      Stmt.HoldsList (RL coreProgram L R certOf (Check.EnteredAt glob L R)) (rdG L R) (valG L 1 (certOf 1)) (coreOf 1).body
-        False (fun rs ↦ rs = [])
+  mainL : ∀ {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18), minLogMem ≤ κ →
+    κ ≤ maxLogMem → JumpTables L → ∀ k, GlobLt L free k →
+    SafeReached guestProgram L free k ⟨addressOfIndex mainEntry, 1⟩ →
+      Stmt.HoldsList (RL coreProgram L certOf (Check.EnteredAt glob L free)) L.read
+        (valG L 1 (certOf 1)) (coreOf 1).body False (fun rs ↦ rs = [])
 
 /-- **Every contract of `glob`**, on the run from `(g^0, 1)`, for runs of any length
 (`funSpecReached_induction` over B2's step). -/
-theorem globSpec (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} (hT : KeccakTable guestProgram L R)
+theorem globSpec (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18}
     (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem) (j : ℕ) :
-    FunSpecReached guestProgram L (glob.sig j).entry (Check.Pre glob L R j)
-      (Check.Post coreProgram glob L R certOf (Check.EnteredAt glob L R) j) :=
-  funSpecReached_induction (P := fun j ↦ Check.Pre glob L R j)
-    (Q := fun j ↦ Check.Post coreProgram glob L R certOf (Check.EnteredAt glob L R) j)
-    (hb2.step L R hT h16 h32) j
+    FunSpecReached guestProgram L free (glob.sig j).entry (Check.Pre glob L j)
+      (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L free) j) :=
+  funSpecReached_induction (P := fun j ↦ Check.Pre glob L j)
+    (Q := fun j ↦ Check.Post coreProgram glob L certOf (Check.EnteredAt glob L free) j)
+    (hb2.step L free h16 h32) j
 
 /-- **B2 at `main`, located, for a halting run from `(g^0, 1)`**. -/
-theorem mainBodyL_of_safe (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows}
-    (hT : KeccakTable guestProgram L R) (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem) {k : ℕ} (hs : Safe guestProgram L k ⟨addressOfIndex
-        0, 1⟩) :
-    Stmt.HoldsList (Located.RLg L R) (rdG L R) (valG L 1 (certOf 1)) Data.core0.body False
+theorem mainBodyL_of_safe (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem) {k : ℕ}
+    (hs : Safe guestProgram L free k ⟨addressOfIndex 0, 1⟩) :
+    Stmt.HoldsList (Located.RLg L free) L.read (valG L 1 (certOf 1)) Data.core0.body False
       (fun rs ↦ rs = []) := by
   obtain ⟨hjt, k', hk'⟩ := safe_jumpTables hs
-  exact hb2.mainL L R hT h16 h32 hjt k' (fun j ↦ (globSpec hb2 hT h16 h32 j).lt k')
+  exact hb2.mainL L free h16 h32 hjt k' (fun j ↦ (globSpec hb2 h16 h32 j).lt k')
     ⟨hk', reach_jumpTables hjt⟩
 
 /-- **B2 at `main`, located, for a valid execution**: `main`'s body under its frame's valuation,
 its calls located, and the public input's cells at `g^0`, `g^1`. -/
 theorem mainBodyL_of (hb2 : B2SoundL) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    Stmt.HoldsList (Located.RLg t.memory t.keccakRows) (rdG t.memory t.keccakRows) (valG t.memory 1 (certOf 1)) Data.core0.body
-      False (fun rs ↦ rs = []) ∧
+    Stmt.HoldsList (Located.RLg t.memory t.keccakFreeAt) t.memory.read (valG t.memory 1 (certOf 1))
+      Data.core0.body False (fun rs ↦ rs = []) ∧
     LoadHolds t.memory.read 1 0 (digestHalves (publicInputDigest input)).1 ∧
     LoadHolds t.memory.read 1 1 (digestHalves (publicInputDigest input)).2 :=
-  ⟨mainBodyL_of_safe hb2 (KeccakTable.ofValid hv) hv.1.1 hv.1.2.1 (safe_of_validExecution hv), pub_loads hv⟩
+  ⟨mainBodyL_of_safe hb2 hv.1.1 hv.1.2.1 (safe_of_validExecution hv), pub_loads hv⟩
 
 end
 end LeanVM.Guest.End

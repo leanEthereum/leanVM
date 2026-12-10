@@ -15,7 +15,6 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.VerifySub.BoundsB
 public import LeanVM.Guest.B1.VerifySub.H.Slots
-public import LeanVM.Guest.B1.Tables.VtLoopKeccakT
 public import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.VerifySub.H.TermCtx
@@ -154,24 +153,6 @@ theorem vt_kidBWPE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 14 ≤ κ)
     fun rd t _ hlow hlin hv ⟨hw, σ, ks, e, hq⟩ ↦ by
       subst e
       exact ⟨⟨hw, vt_honest_vsPvt rfl rfl rfl hq hv⟩, Tree.every_node.mpr
-        ⟨hE _ _ _ _ _ _ _ _ (S.H_run hbl).1 (S.H_shape hbl) hq (hlow.mono hκ) hlin hv,
-          everyKids_of_callees_ok find_vt vt_callees_ok hv⟩⟩
-
-/-- **`vt_kidBWPE` with `verify_tables`' and its table sumcheck's `KECCAK`s exact given their tokens**
-(`VtHonest.VtTok`, `VtHonest.LTok`). -/
-theorem vt_kidBWPEK (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 14 ≤ κ) (W : VsWordsOs fs) (hE : VtOwnExact)
-    (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (pv : List (List E × Main.Layout)) :
-    CompleteAtDTBR fs cert κ fn_idx% «verify_tables» ((S.honQ bs sqE tk).vt pv).Lin
-      ((S.honQ bs sqE tk).vt pv).args ((S.honQ bs sqE tk).vt pv).Out
-      (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧
-        vsPvt S.logMem S.rowsN S.H.n rd t ∧ KeccakTokFn S.H.VtTok t fn_idx% «verify_tables» ∧
-        KeccakTokFn S.H.LTok t fn_idx% «verify_tables_loop0») ∧
-        t.Every (ExactAt coreProgram rd)) (Tables.vtMax fs W.vt) :=
-  CompleteAtDTBR.monoVM (Tables.verify_tables_completeAtWWRK hκ (S.H_run hbl).1 (S.H_shape hbl) (S.H_dims hbl).1
-    (S.H_dims hbl).2 (S.vtB bs sqE pv) W.vt W.vtW) le_rfl
-    fun rd t _ hlow hlin hv ⟨⟨hw, σ, ks, e, hq⟩, hK, hL⟩ ↦ by
-      subst e
-      exact ⟨⟨hw, vt_honest_vsPvt rfl rfl rfl hq hv, hK, hL⟩, Tree.every_node.mpr
         ⟨hE _ _ _ _ _ _ _ _ (S.H_run hbl).1 (S.H_shape hbl) hq (hlow.mono hκ) hlin hv,
           everyKids_of_callees_ok find_vt vt_callees_ok hv⟩⟩
 

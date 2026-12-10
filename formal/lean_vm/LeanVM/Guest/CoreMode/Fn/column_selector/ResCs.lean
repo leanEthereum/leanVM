@@ -51,7 +51,7 @@ def CsH (rd : Reader) (κ : ℕ) : List E → Prop
 /-- **`column_selector`'s arguments at its instances.** -/
 def CsQ (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ κ < 31, f = lName B1.columnSelectorS κ → ∀ fn,
-    coreProgram.find? f = some fn → CsH r.rdT κ (fn.params.map σ)
+    coreProgram.find? f = some fn → CsH r.img.read κ (fn.params.map σ)
 
 end
 

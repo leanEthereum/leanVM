@@ -328,7 +328,7 @@ theorem osHA_of_lk {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} {c
   obtain ⟨ws, hw, hr⟩ := hx q hq
   refine ⟨ws, hw, fun rd' hl' hm' ↦ ?_⟩
   obtain ⟨g1, g2⟩ := hLin rd' hl' (memL_lin_of_lkA hm')
-  exact hr rd'.read g1 g2 (osMemA_of_lk hl hm')
+  exact hr rd' g1 g2 (osMemA_of_lk hl hm')
 
 /-- A buffer's word, loaded. -/
 theorem osMemA_load {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} (hM : OsMemA rd c b own)

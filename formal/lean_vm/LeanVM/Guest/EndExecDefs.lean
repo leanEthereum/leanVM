@@ -107,7 +107,7 @@ structure ModeCerts (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) : Pro
     K.code.all offSmall = true
   spec : ∃ (tab : List CoreMode.HcEnt) (T : List CoreMode.CFun), (∀ Cf ∈ T, CoreMode.CfOk Cf) ∧
     (∀ K ∈ Ks, FnSpec tab E0 T K) ∧ CoreMode.hcNone tab Km.F.entry = true ∧
-    ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true
+    ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none
   ne : ∀ K ∈ Ks, 0 < K.code.length
   uniq : ∀ K ∈ Ks, ∀ K' ∈ Ks, K.F.entry = K'.F.entry → K = K'
   sigs : ∀ K ∈ Ks, ∀ t G, K.E.sigs.get t = some G →
@@ -156,7 +156,7 @@ def isWitnessHint : Prover.Exec.Hint → Bool
 /-- **A step's premises on the reference**: at a state of the node's run on its reference with `X`,
 fine against the reference memory, the executor's tables `C` for the guest's advice. -/
 abbrev OnRun (X : Ref → St → Prop) (r : Ref) (s : St) : Prop :=
-  X r s ∧ Fine (refMem r.img) s ∧ OnRef guestProgram r.img r.n s
+  X r s ∧ Fine (refMem r.img) s ∧ OnRef guestProgram r.img r.free r.n s
 
 /-- **The termination facts on the reference**: at each function's entry on the reference run, each
 termination fact holds of the reference memory at the frame. -/
@@ -190,12 +190,6 @@ deployed guest at a function's entry, at each state of its run on a reference ru
 def CoreHonAll (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
   ∀ r, r.Ok → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf → Cf.frame.entry = K.F.entry →
     CoreMode.CoreHon r.img (OnRun X r) K Cf
-
-/-- **The tokens' part of each instruction of each function on the core route** (`CoreMode.TokAt`), at each
-state of its run on the executor's tables. -/
-def TokAll (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
-  ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf →
-    Cf.frame.entry = K.F.entry → CoreMode.TokAt C r.img (OnRun X r) K Cf
 
 end
 

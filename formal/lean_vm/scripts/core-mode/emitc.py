@@ -1800,74 +1800,19 @@ class Solver:
 
 # ---- one function
 
-# the values holding a token (`HCert.tv`) and the heap entries holding one (`HSig.tk`), by function (`infer.heap_kinds`)
-TV = {}
-TOK = {}
-# a kinded solve's misses by pass (word, token), by function: the last solve's (`infer.heap_kinds`' repair)
-MISS = {}
-
-
-def marks(name, G):
-    """`HSig.tk` of signature `G` (`name`'s own or a caller's copy of it): its entries `TOK[name]` marks, a cell
-    `('cell', c)` among `pre` and `post`, a run `('run', r, _)` among `preR` and `postR`."""
-    tk = set()
-    for m in TOK.get(name, ()):
-        if m[0] == 'cell':
-            tk |= {(f, i) for f, l in ((0, G.pre), (3, G.post)) for i, c in enumerate(l) if c == m[1]}
-        elif m[0] == 'run':
-            tk |= {(f, i) for f, l in ((1, G.preR), (4, G.postR)) for i, r in enumerate(l) if r == m[1]}
-    return sorted(tk)
-
-
-def kinded(k, sigs):
-    """Whether `k`'s certificate has a token pass to solve: a token value, or a token entry in its own or a callee's
-    signature (`HSig.tk`)."""
-    return bool(TV.get(k)) or any(getattr(G, 'tk', None) for G in sigs.values())
-
-
 def solve(k, P, sigs, sigOf, fa_extra=()):
     """`k`'s certificate at the signatures, its frame runs' cells those of its body and `fa_extra`; at its arm
-    (`infer.ARM`), the pass over the body at the arm, the frame runs' cells the body's. With tokens in sight
-    (`kinded`), the word pass at the signatures' word views, then the token pass at their token views
-    (`HCert.atK`), the reads, residuals and loaded words shared."""
+    (`infer.ARM`), the pass over the body at the arm, the frame runs' cells the body's."""
     params, body = I.CORE[k][0], I.arm_body(k)
-    if TOK:
-        for g, G in sigs.items():
-            G.tk = marks(g, G)
     H = C.HCert(sigs[k])
     H.fas = C.fa_pairs(I.CORE[k][1]) + list(fa_extra)
     H.dups = sorted(getattr(P, 'dups', ()))
-    if not kinded(k, sigs):
-        S = Solver(k, P, H, sigs)
-        S.miss = []
-        X_ = C.X(dict(I.POWS), H, sigOf, params, S)
-        S.X = X_
-        # `heapc.heapOkC` builds its own `X`: run the pass on ours
-        pas = run_pass(X_, params, body)
-        compact(H)
-        return H, S, pas
-    H.tv = sorted(TV.get(k, ()))
-    S = Solver(k, P, None, sigs)
+    S = Solver(k, P, H, sigs)
     S.miss = []
-    pas = None
-    MISS[k] = {}
-    for kappa in (False, True):
-        nm = len(S.miss)
-        Hk = C.atK(H, kappa)
-        if kappa:
-            # the token pass's witnesses into `H.callsT`, `H.retsT`
-            Hk.calls, Hk.rets = H.callsT, H.retsT
-        S.H = Hk
-        S.__dict__.pop('_on', None)
-        X_ = C.X(dict(I.POWS), Hk, C.sigK(kappa, sigOf), params, S)
-        S.X = X_
-        p = run_pass(X_, params, body)
-        MISS[k][kappa] = S.miss[nm:]
-        if pas is None:
-            pas = p
-        else:
-            pas.fails += [('tok',) + f for f in p.fails]
-    S.H = H
+    X_ = C.X(dict(I.POWS), H, sigOf, params, S)
+    S.X = X_
+    # `heapc.heapOkC` builds its own `X`: run the pass on ours
+    pas = run_pass(X_, params, body)
     compact(H)
     return H, S, pas
 
@@ -1907,13 +1852,13 @@ def compact(H):
     def see(i):
         used.add(i)
         return i
-    for w in list(H.reads.values()) + [w for ws in H.calls + H.rets + H.callsT + H.retsT for w in ws]:
+    for w in list(H.reads.values()) + [w for ws in H.calls + H.rets for w in ws]:
         wit_res(w, see)
     new = {i: n for n, i in enumerate(sorted(used))}
     H.res = [H.res[i] for i in sorted(used)]
     H.reads = {k: wit_res(w, new.__getitem__) for k, w in H.reads.items()}
-    for f in ('calls', 'rets', 'callsT', 'retsT'):
-        setattr(H, f, [[wit_res(w, new.__getitem__) for w in ws] for ws in getattr(H, f)])
+    H.calls = [[wit_res(w, new.__getitem__) for w in ws] for ws in H.calls]
+    H.rets = [[wit_res(w, new.__getitem__) for w in ws] for ws in H.rets]
 
 
 def run_pass(X_, params, body):
@@ -1960,18 +1905,12 @@ def run_pass(X_, params, body):
 
 
 def check(k, H, sigOf):
-    """`heapOkC` of the certificate; with tokens in sight, of its word and token passes (`HCert.atK`)."""
     params, body = I.CORE[k][0], I.arm_body(k)
-    kinds = (False, True) if (H.tv or H.callsT or H.retsT or H.sig.tk) else (None,)
-    for kappa in kinds:
-        try:
-            if kappa is None:
-                C.heapOkC(dict(I.POWS), sigOf, k, params, body, H)
-            else:
-                C.heapOkC(dict(I.POWS), C.sigK(kappa, sigOf), k, params, body, C.atK(H, kappa))
-        except C.Fail as e:
-            return e.args[0] if kappa is None else ('tok' if kappa else 'word',) + tuple(e.args[0])
-    return None
+    try:
+        C.heapOkC(dict(I.POWS), sigOf, k, params, body, H)
+        return None
+    except C.Fail as e:
+        return e.args[0]
 
 
 # ---- Lean text
@@ -2143,8 +2082,6 @@ def lsig(G, ax):
         fs.append('postN := ' + ax.lst('sig_postN', 'CoreMode.CCell', map(lcell, G.postN), '        '))
     if getattr(G, 'postRN', None):
         fs.append('postRN := ' + ax.lst('sig_postRN', 'CoreMode.CRun', map(lrun, G.postRN), '        '))
-    if getattr(G, 'tk', None):
-        fs.append('tk := [' + ', '.join(f'({f}, {i})' for f, i in sorted(G.tk)) + ']')
     if not fs:
         return '{}'
     return '\n    { ' + ',\n      '.join(fs) + ' }'
@@ -2229,13 +2166,6 @@ def larm(ax, H, pre):
         out += '  dups := [' + ', '.join(map(str, H.dups)) + ']\n'
     if H.hvs:
         out += '  hvs := ' + ax.lst(pre + 'hvs', 'ℕ', map(str, sorted(H.hvs))) + '\n'
-    # the token pass's witnesses (`HCert.atK true`)
-    if getattr(H, 'callsT', None):
-        out += '  callsT := ' + ax.lst(pre + 'callsT', '(List CoreMode.Wit)',
-                                       [lwits(ax, f'{pre}callT{i}_', ws) for i, ws in enumerate(H.callsT)]) + '\n'
-    if getattr(H, 'retsT', None):
-        out += '  retsT := ' + ax.lst(pre + 'retsT', '(List CoreMode.Wit)',
-                                      [lwits(ax, f'{pre}retT{i}_', ws) for i, ws in enumerate(H.retsT)]) + '\n'
     return out
 
 
@@ -2260,8 +2190,6 @@ def lcert(H, sig_only=False, data=False):
         out += '  fas := [' + wrap(f'({a}, {b})' for a, b in H.fas) + ']\n'
     if H.ders:
         out += '  ders := [' + wrap(map(lcell, H.ders)) + ']\n'
-    if getattr(H, 'tv', None):
-        out += f'  tv := {lnums(sorted(H.tv))}\n'
     if H.gargs:
         # each callee by its index (`FnId`)
         out += '  gargs := [' + wrap((f'({BD.fn_id(g)}, {lnums(a)}, [{", ".join(map(lcell, ms))}])' for g, a, ms in H.gargs)) + ']\n'

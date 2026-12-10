@@ -60,23 +60,23 @@ def vtFwSelT (w b kv : ℕ) (prev : Option ℕ) : List Stmt :=
     .atom (.assertEq (.n (w + 11)) (.n (vtBoffV b)))] ⧺
   vtFwTail w prev
 
-theorem vtFw0_check : stmtsEqb (vtFwSelT 752 0 18 none)
-    ((vtAt 708).take (vtFwSelT 752 0 18 none).length) = true := by
+theorem vtFw0_check : stmtsEqb (vtFwSelT 780 0 18 none)
+    ((vtAt 736).take (vtFwSelT 780 0 18 none).length) = true := by
   decide +kernel
 
-theorem vtFw1_check : stmtsEqb (vtFwSelT 768 1 19 (some 762))
-    ((vtAt 723).take (vtFwSelT 768 1 19 (some 762)).length) = true := by
+theorem vtFw1_check : stmtsEqb (vtFwSelT 796 1 19 (some 790))
+    ((vtAt 751).take (vtFwSelT 796 1 19 (some 790)).length) = true := by
   decide +kernel
 
-theorem vtFw2_check : stmtsEqb (vtFwSelT 796 2 795 (some 780))
-    ((vtAt 753).take (vtFwSelT 796 2 795 (some 780)).length) = true := by
+theorem vtFw2_check : stmtsEqb (vtFwSelT 824 2 823 (some 808))
+    ((vtAt 781).take (vtFwSelT 824 2 823 (some 808)).length) = true := by
   decide +kernel
 
 /-- Block `2`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
 theorem vt_fw2_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
     σ (.n (val% «verify_tables» "kappa_g@2")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 19 := by
-  have c := h.atomAt 751 (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
-  have m := h.atomAt 752 (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
+  have c := h.atomAt 779 (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
+  have m := h.atomAt 780 (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
   simp only [Atom.Holds] at c m
   rw [m, c, show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num)]
 
@@ -100,7 +100,7 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 /-- **A framework block's selector.** -/
-theorem vt_fwblock {rd : Reader} (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ)
+theorem vt_fwblock {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     {w b kv pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
       true) {point : List E} (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)

@@ -17,8 +17,7 @@ public import LeanVM.Guest.Emit.Emit
   compared by `instrOk`: an `XOR` up to any permutation of its three cells (characteristic two), a
   `MUL` up to its two operands, a `SET` immediate against its symbolic form (`immOk`: a power of
   `g` through the context's `PowTree`, a function offset from the entry, a callee's entry by
-  name), a slot read against the jump tables' base, a `KECCAK`'s token cell only when it is
-  linked (an unlinked one reads none, `keccakRow?`). An `EInstr.fail` matches nothing, so a choice
+  name), a slot read against the jump tables' base. An `EInstr.fail` matches nothing, so a choice
   the emitter rejects fails the check.
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
@@ -78,7 +77,7 @@ noncomputable def instrOk (X : Ctx) : OffsetInstruction → EInstr → Bool
   | .jump a b c, .jump x y z => Nat.beq a x && Nat.beq b y && Nat.beq c z
   | .keccak m0 m1 m2 m3 m4 m5 r b8 t o i f, .keccak n0 n1 n2 n3 n4 n5 r' b8' t' o' i' f' =>
       Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq m4 n4 &&
-        Nat.beq m5 n5 && Nat.beq r r' && Nat.beq b8 b8' && (!f.linked || Nat.beq t t') &&
+        Nat.beq m5 n5 && Nat.beq r r' && Nat.beq b8 b8' && Nat.beq t t' &&
         Nat.beq o o' && Nat.beq i i' && flagsEq f f'
   | _, _ => false
 

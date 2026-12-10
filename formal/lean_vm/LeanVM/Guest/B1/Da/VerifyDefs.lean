@@ -85,22 +85,20 @@ def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots")
 noncomputable def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
   (pairSpec a b c d atoms).check atoms && decide ((pairSpec a b c d atoms).lastOuts = [o0, o1])
 
-/-- **`keccak([a, b], [c, d])`, its digest's two cells**, on a table's reader. -/
-theorem pairHashV_sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {σ : Val}
-    {atoms : List Atom} {a b c d o0 o1 : V}
+/-- **`keccak([a, b], [c, d])`, its digest's two cells.** -/
+theorem pairHashV_sound {rd : Reader} {σ : Val} {atoms : List Atom} {a b c d o0 o1 : V}
     (h : pairHashVOk atoms a b c d o0 o1 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ) :
     (σ o0, σ o1) = digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d])) := by
   simp only [pairHashVOk, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hc, he⟩ := h
   have hs := (ChainSpec.check_parts hc).1
   simp only [ChainSpec.shapeOk, pairSpec, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at hs
-  have hH : HashR rd [σ a, σ b, σ c, σ d] ((pairSpec a b c d atoms).lastOuts.map σ) := by
+  have hH : HashR [σ a, σ b, σ c, σ d] ((pairSpec a b c d atoms).lastOuts.map σ) := by
     have := ChainSpec.chainR hc hat
-    simp only [ChainSpec.words, ChainSpec.vals, pairSpec, ↓reduceIte, List.map_cons, List.map_nil, srcVal,
-      Option.map_none] at this
-    rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.1.1.1]
+    simp only [ChainSpec.words, ChainSpec.vals, pairSpec, ↓reduceIte, List.map_cons, List.map_nil, srcVal] at this
+    rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.2.1.1.1]
     exact this
-  have hd := HashR.sound hf hrows hH (.inr (by rw [List.length_map, he]; rfl))
+  have hd := HashR.sound hH (.inr (by rw [List.length_map, he]; rfl))
   rw [he] at hd
   simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, digestCells, List.take_succ_cons,
     List.take_zero, List.cons.injEq, and_true] at hd

@@ -7,7 +7,7 @@
 
 module
 
-import LeanVM.Guest.B1.Common.Run
+public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
@@ -16,7 +16,8 @@ public import LeanVM.Guest.B1.Common.Sponge
 `runT p st`: `Compile.run` (Keccak-256, Keccak-f) with the sponge replaced by the `Fs` the guest
 carries and the ground challenge a grind leaves (`TCar`). It splits at a `bind` (`runT_bind`),
 keeps any stream and openings past what it reads (`runT_frame`), and is the deployed run on every
-sponge the state carries (`runT_of_runId`, `runId_of_runT`).
+sponge the state carries (`runT_of_runId`, `runId_of_runT`), up to `Fs.Sim`: a carried state
+names the sponge's capacity and queue, not its whole state.
 
 `RunsTo.unbindX`: an accepting run of `p >>= f` from a state some sponge carries is a run of `p`
 on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
@@ -40,9 +41,10 @@ structure TSt where
   openings : List (List Opening)
   roots : List (Digest256 × ℕ × ℕ × ℕ)
 
-/-- The Spec's sponge `sp` is the one the guest carries as `s`, with the ground challenge `g`. -/
+/-- The Spec's sponge `sp` is the one the guest carries as `s`, with the ground challenge `g`: one
+capacity, one queue. -/
 def TCar (s : Fs) (g : Option E) (sp : Sponge) : Prop :=
-  sp.state = s.state ∧ sp.pending = s.pend ∧ sp.ground = g
+  capOf sp.state = capOf s.state ∧ sp.pending = s.pend ∧ sp.ground = g
 
 theorem tcar_none {s : Fs} {sp : Sponge} : TCar s none sp ↔ s.Carries sp := Iff.rfl
 
@@ -205,12 +207,15 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
 /-- The `Fs` a sponge's carrier is. -/
 def fsOfT (sp : Sponge) : Fs := ⟨sp.state, sp.pending⟩
 
-theorem eq_fsOfT {s : Fs} {g : Option E} {sp : Sponge} (h : TCar s g sp) :
-    s = fsOfT sp ∧ g = sp.ground := by
-  obtain ⟨h1, h2, h3⟩ := h
-  cases s
-  simp only [fsOfT, Fs.mk.injEq]
-  exact ⟨⟨h1.symm, h2.symm⟩, h3.symm⟩
+theorem sim_fsOfT {s : Fs} {g : Option E} {sp : Sponge} (h : TCar s g sp) :
+    s.Sim (fsOfT sp) ∧ g = sp.ground :=
+  ⟨⟨h.1.symm, h.2.1.symm⟩, h.2.2.symm⟩
+
+/-- Two states carrying one sponge carry the same ones. -/
+theorem TCar.trans {s t : Fs} {g g' : Option E} {sp sp' : Sponge} (h1 : TCar s g sp')
+    (h2 : TCar s g sp) (h3 : TCar t g' sp) : TCar t g' sp' :=
+  ⟨h1.1.trans (h2.1.symm.trans h3.1), h1.2.1.trans (h2.2.1.symm.trans h3.2.1),
+    h1.2.2.trans (h2.2.2.symm.trans h3.2.2)⟩
 
 /-- **The carried run is the deployed run** on every sponge the state carries. -/
 theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
@@ -313,22 +318,22 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
           simp only [runId, runTyped, bind, hR, hop]
           exact c2
 
-/-- **The deployed run is the carried run.** -/
+/-- **The deployed run is the carried run**, to a state carrying the deployed run's sponge. -/
 theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
     TCar st.sponge st.ground sp →
     ∀ (a : α) (t : TypedState), runId p ⟨sp, st.stream, st.openings, st.roots⟩ = some
         (a, t) →
-      runT p st = some (a, ⟨fsOfT t.sponge, t.sponge.ground, t.stream, t.openings, t.roots⟩) := by
+      ∃ s', runT p st = some (a, ⟨s', t.sponge.ground, t.stream, t.openings, t.roots⟩) ∧
+        TCar s' t.sponge.ground t.sponge := by
   induction p with
   | ret a =>
     intro st sp hs a' t h
     simp only [runId, runTyped, pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    obtain ⟨e1, e2⟩ := eq_fsOfT hs
     obtain ⟨s, g, stream, os, R⟩ := st
-    simp only at e1 e2
-    subst e1 e2
-    rfl
+    have e : sp.ground = g := hs.2.2
+    subst e
+    exact ⟨s, rfl, hs⟩
   | fail =>
     intro st sp hs a t h
     simp [runId, runTyped, pure] at h
@@ -376,8 +381,10 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       rw [run_grind_carried b k hs' n xs os roots] at h
       by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
       · simp only [hp, ↓reduceIte] at h
-        have e := ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os,
-          roots⟩ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩ a t h
+        obtain ⟨s', e, e'⟩ := ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)),
+          xs, os, roots⟩ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
+          a t h
+        refine ⟨s', ?_, e'⟩
         show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then
           runT k ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os,
             roots⟩ else none) = _
@@ -594,7 +601,7 @@ theorem RunsG.unbind {α β : Type} {p : VerifierProgram α} {f : α → Verifie
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp'', hc'', he⟩ := h sp hsp [] [] []
   simp only [List.append_nil] at he
-  have hT := runT_of_runId (p >>= f) ⟨s, g, xs, [], []⟩ sp hsp b _ he
+  obtain ⟨s2, hT, hc2⟩ := runT_of_runId (p >>= f) ⟨s, g, xs, [], []⟩ sp hsp b _ he
   rw [prog_bind_eq, runT_bind] at hT
   obtain ⟨⟨a, st1⟩, h1, h2⟩ := Option.bind_eq_some_iff.mp hT
   obtain ⟨C1, hC1⟩ := runT_roots _ _ a st1 h1
@@ -619,21 +626,18 @@ theorem RunsG.unbind {α β : Type} {p : VerifierProgram α} {f : α → Verifie
     have e := hf2 rest os
     rw [ho2', List.nil_append, ← hs2] at e
     have e' : runT (f a) ⟨st1.sponge, st1.ground, st1.stream ++ rest, os, []⟩ =
-        some (b, ⟨fsOfT sp'', sp''.ground, rest, os, []⟩) := by
+        some (b, ⟨s2, sp''.ground, rest, os, []⟩) := by
       simp only [hr1] at e; exact e
     have e2 := runT_noRoots (f a) _ b _ rfl rfl e' R
     obtain ⟨sp1, c1, c2⟩ := runId_of_runT (f a) ⟨st1.sponge, st1.ground, st1.stream ++ rest, os, R⟩
-      sp0 hs0 b ⟨fsOfT sp'', sp''.ground, rest, os, R⟩ e2
-    refine ⟨sp1, ?_, c2⟩
-    obtain ⟨e3, e4⟩ := eq_fsOfT hc''
-    rw [e3, e4]
-    exact c1
+      sp0 hs0 b ⟨s2, sp''.ground, rest, os, R⟩ e2
+    exact ⟨sp1, TCar.trans c1 hc2 hc'', c2⟩
 
 /-- **Runs of one program from one sponge on one stream agree.** -/
 theorem RunsG.det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {g g1 g2 : Option E}
     {xs1 xs2 r1 r2 : List E} {a b : α}
     (h1 : RunsG p s g xs1 a t1 g1) (h2 : RunsG p s g xs2 b t2 g2) (hc : ∃ sp, TCar s g sp)
-    (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1 = t2 ∧ g1 = g2 ∧ r1 = r2 := by
+    (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1.Sim t2 ∧ g1 = g2 ∧ r1 = r2 := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp1, c1, e1⟩ := h1 sp hsp r1 [] []
   obtain ⟨sp2, c2, e2⟩ := h2 sp hsp r2 [] []
@@ -642,10 +646,7 @@ theorem RunsG.det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {g g1 g2 :
   obtain ⟨rfl, rfl, rfl, -⟩ := e1
   obtain ⟨c1a, c1b, c1c⟩ := c1
   obtain ⟨c2a, c2b, c2c⟩ := c2
-  refine ⟨rfl, ?_, c1c.symm.trans c2c, rfl⟩
-  cases t1; cases t2
-  simp only [Fs.mk.injEq]
-  exact ⟨c1a.symm.trans c2a, c1b.symm.trans c2b⟩
+  exact ⟨rfl, ⟨c1a.symm.trans c2a, c1b.symm.trans c2b⟩, c1c.symm.trans c2c, rfl⟩
 
 /-- An accepting run of a requirement checked it. -/
 theorem RunsG.require_inv {c : Prop} [Decidable c] {s t : Fs} {g g' : Option E} {xs : List E}
@@ -660,7 +661,7 @@ theorem RunsG.require_inv {c : Prop} [Decidable c] {s t : Fs} {g g' : Option E} 
 /-- A run of a return returns its word, reading nothing, the sponge kept. -/
 theorem RunsG.ret_inv {α : Type} {x a : α} {s t : Fs} {g g' : Option E} {xs : List E}
     (h : RunsG (VerifierProgram.ret x) s g xs a t g') (hc : ∃ sp, TCar s g sp) :
-    a = x ∧ t = s ∧ g' = g ∧ xs = [] := by
+    a = x ∧ t.Sim s ∧ g' = g ∧ xs = [] := by
   have hr : RunsG (VerifierProgram.ret x) s g [] x s g := fun sp hs rest os R ↦ ⟨sp, hs, rfl⟩
   obtain ⟨e1, e2, e3, e4⟩ := RunsG.det h hr hc (r1 := []) (r2 := xs) (by simp)
   exact ⟨e1, e2, e3, by simpa using e4.symm⟩
@@ -679,7 +680,7 @@ challenge `g`: it is the second's, so `g = none`. -/
 theorem runsToX_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {g : Option E}
     {xs1 xs2 r1 r2 : List E} {a b : α}
     (h1 : RunsToX p s xs1 a t1 g) (h2 : RunsTo p s xs2 b t2) (hc : ∃ sp, s.Carries sp)
-    (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1 = t2 ∧ g = none ∧ r1 = r2 :=
+    (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1.Sim t2 ∧ g = none ∧ r1 = r2 :=
   RunsG.det h1 (RunsTo.toG h2) hc he
 
 /-- **An accepting run of a sequence splits** where a run of its first part is known. -/
@@ -690,8 +691,8 @@ theorem RunsTo.unbind_at {α β : Type} {p : VerifierProgram α} {f : α → Ver
   obtain ⟨a1, xs1, xs2, s1, g, he, r1, k1⟩ := RunsTo.unbindX h hc
   obtain ⟨r, hr⟩ := hpre
   obtain ⟨ea, es, eg, er⟩ := runsToX_det r1 hp hc (r1 := xs2) (r2 := r) (by rw [← he, hr])
-  subst ea es eg er
-  exact ⟨xs2, hr, k1⟩
+  subst ea eg er
+  exact ⟨xs2, hr, RunsTo.sim k1 es.symm (Fs.Sim.refl _)⟩
 
 end
 end LeanVM.Guest.B1.Tables

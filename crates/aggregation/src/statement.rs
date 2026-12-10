@@ -35,8 +35,8 @@ pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; CLAIM_CE
     cell_hash(claims.into_iter().flatten())
 }
 
-/// A claim's cells, either scheme's: `P` as `QP0 = (0, P[0..8])` and `QP1 = (P[8..16], P[16..18])`, the lanes a hash
-/// input's odd layout reads it in, then six cells of the message digest's padded block, `R` zero: cell `k` lanes
+/// A claim's cells, either scheme's: `P` as `EP0 = (P[0..8], P[8..16])` and `EP1 = (P[16..18], 0)`, the lanes a hash
+/// input's even layout reads it in, then six cells of the message digest's padded block, `R` zero: cell `k` lanes
 /// `first[k]` and `first[k] + 1`, the second zero past lane 16. The guest hints `R` and reads the block's other lanes,
 /// the same for every claim of a scheme, as constants.
 fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; CLAIM_INPUT] {
@@ -49,8 +49,8 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; C
     let cell = |a: usize| F128::new(lanes[a], lanes[a + 1]);
     let [d1, d2, d3, m0, m1, m2] = first.map(cell);
     [
-        F128::new(0, lane(&p[..8])),
-        F128::new(lane(&p[8..16]), lane(&p[16..])),
+        F128::new(lane(&p[..8]), lane(&p[8..16])),
+        F128::new(lane(&p[16..]), 0),
         d1,
         d2,
         d3,

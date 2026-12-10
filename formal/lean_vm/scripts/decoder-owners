@@ -32,8 +32,8 @@ SCHEMES = [
          about="The values of `main_loop3` owning the names leanSPHINCS's reader reads, in its link's map (`sphMap`),\n"
                "and of `sp_layer` in its own (`slMap`): `SphincsTablesCheck.lean` proves `SphincsOwn sphMap slMap\n"
                "spTabs` in the kernel.",
-         tables=[("sp_words", "spWords", "`main_loop3`'s words' owners, the names `spWordName` gives."),
-                 ("sp_layer_words", "spLayerWords", "`sp_layer`'s words' owners, the names `slWordName` gives.")],
+         tables=[("sp_words", "spWords", "`main_loop3`'s words' owners, the names `spWordNames` lists."),
+                 ("sp_layer_words", "spLayerWords", "`sp_layer`'s words' owners, the names `slWordNames` lists.")],
          tabs="def spTabs : SpTabs := ⟨gLanes, spWords, spLayerWords⟩"),
 ]
 

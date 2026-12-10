@@ -58,7 +58,7 @@ include hμ hμw
 
 /-- **`verify_tables` is sound**, on a table's reader of a memory image, for a bytecode of `2^23`
 words. -/
-theorem verify_tables_holds {rd : Reader} (hrd : rd.read = Lm.read) (bc : List K)
+theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     (hbc : bc.length = 2 ^ 23) : verify_tables_Spec bc rd := by
   intro pi lm weights point values args rets hpre hrel
   obtain ⟨σ, hargs, h, hrets⟩ := vt_unfold hrel
@@ -140,9 +140,9 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd.read = Lm.read) (bc : List K
   obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, h223, h224⟩ := vt_pi hf hrows h hSN
   -- the GKR leaves
   have hv3 : values = [σ (.n (val% «verify_tables» "s47.u0.s5#0")), σ (.n (val% «verify_tables» "s47.u1.s5#0")), σ (.n (val% «verify_tables» "s47.u2.s5#0"))] := by
-    have l0 := h.atomAt 1733 (.load (.n (val% «verify_tables» "s47.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
-    have l1 := h.atomAt 1779 (.load (.n (val% «verify_tables» "s47.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
-    have l2 := h.atomAt 1821 (.load (.n (val% «verify_tables» "s47.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
+    have l0 := h.atomAt 2113 (.load (.n (val% «verify_tables» "s47.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
+    have l1 := h.atomAt 2159 (.load (.n (val% «verify_tables» "s47.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
+    have l2 := h.atomAt 2214 (.load (.n (val% «verify_tables» "s47.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
     simp only [Atom.Holds] at l0 l1 l2
     refine tbReadsAt_unique hvals (fun k hk ↦ ?_) (by simp [hvl, nTrees])
     simp only [List.length_cons, List.length_nil] at hk

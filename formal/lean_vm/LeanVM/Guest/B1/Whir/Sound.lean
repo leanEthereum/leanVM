@@ -56,10 +56,10 @@ theorem osCfgR_levels_getD {m ri l : ℕ} (h : l < osNLevels m) :
     (osCfgR m ri).levels.getD l default = osLvR m ri l := by
   simp [osCfgR, osLevelsR, List.getD_eq_getElem?_getD, h]
 
-/-- The deployed callees' meanings under a call relation below `coreProgram.Rel`, on a table's
-reader of a memory image of `2^κ` words. -/
+/-- The deployed callees' meanings under a call relation below `coreProgram.Rel`, on the reader of
+a memory image of `2^κ` words. -/
 theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
+    (hrd : rd = L.read) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} : Callees rd C σ := by
   refine ⟨gcOk_of fun b hb σ o w tabs ht h ↦
       (gcInline_sound hκ (by have : winTabBits = 11 := rfl; omega) L hrd hb ht h).1,
@@ -68,10 +68,10 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
     fun p hp a r ha hc ↦ by
       have := decode_query_windows_all_holds p hp hκ L rd hrd a r (by rw [← hrd]; exact ha) hc
       rwa [← hrd] at this,
-    fun p hp a r hc ↦ ((verify_merkle_cap_holds p hp rd a r).mp (hle _ _ _ hc)).sound hf,
+    fun p hp a r hc ↦ (verify_merkle_cap_holds p hp rd a r).mp (hle _ _ _ hc),
     fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst ↦ by
       obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
-      exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd hf hrows C V hU hle fm _ args []
+      exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd C V hU hle fm _ args []
         hfind hpar hhold h7 hrec hst,
     fun n h1 hn a r hc ↦ lrp_sound hκ L hrd lrp_fn.1 lrp_fn.2 h1
       (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
@@ -96,7 +96,7 @@ theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
 
 /-- **`open_stacked` is sound with its witness named**, at every size and rate. -/
 theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
-  intro κ hκ hwb L rd hrd hf hrows C V hU hle μ r placed h1 h2 h3 h4 hpl root fs0 S target root0
+  intro κ hκ hwb L rd hrd C V hU hle μ r placed h1 h2 h3 h4 hpl root fs0 S target root0
     root1 cur tabs sq rets fn σ hfs hroot hwt hst hexp hfind hp hh
   set m := μ - minOpenLog with hmdef
   set ri := r - 1 with hridef
@@ -124,7 +124,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   have h0 : σ (.n osRate) = ofK (addressOfIndex ri) := by
     have := congrArg (·.getD 0 0) hp'
     simpa [osParams, rateSel] using this
-  have hcal := callees_of hκ hwb L hrd hf hrows hle (σ := σ)
+  have hcal := callees_of hκ hwb L hrd hle (σ := σ)
   have hsem := semOk_of hm hC
   have hFS := finStatic_of hcal hsem hle hC (lsIn_all m hm ri hri)
   have hrate : ∀ i < (osCfgR m ri).levels.length,
@@ -132,7 +132,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
     ⟨ri, hri, h0, osCfgR_lvAt_length m ri i, osCfgR_lvAt_getD i hri⟩
   obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv, hw0, hll⟩ := hC
   have hLOk := levelsOk_of (logN := μ) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv
-  exact open_generic hf hrows hU hdc hmu hshape hoff0 hlane hw0 hLOk hFS
+  exact open_generic hU hdc hmu hshape hoff0 hlane hw0 hLOk hFS
     (osLanes_pin hκ (le_trans (by decide) hwb) L hrd hle hll h2 hpl hgt (by rw [hsq, ← hrd]; exact hexp))
     hps hbody hfs hroot hwt hst hp hh
 

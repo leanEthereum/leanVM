@@ -1,21 +1,21 @@
 """`child_claim_list_mono_last`'s rules: the ghost family `ml`."""
 import re
 from fnrules import I, lean_def, guest_const
-from sigseed import cell, num, run, sig
+from sigseed import cell, num, run, sig  # noqa: F401
 
 # a claim's cells in the table, the reads' stride (`CoreMode.claimStride`)
 _CC = guest_const('CLAIM_CELLS')
 
-_TOK, _GROUP = guest_const('FS_TOKEN'), guest_const('CLAIM_GROUP')
+_ST, _GROUP = guest_const('KECCAK_STATE'), guest_const('CLAIM_GROUP')
 # the caller's table (its cell `2`), read below its `limit` (its cell `5`)
 _TABLE = [run('⟨0, 0, [((.hp 1 2), 1)]⟩', num(0), '(.ex (.hp 1 5) 0)', _CC, d) for d in range(_CC)]
 
 
 def _last(k, f):
-    """`child_claim_list_mono_last__L{k}_L{f}(rec, cov, ent, region, mark, limit)`: the record's token unless fresh,
+    """`child_claim_list_mono_last__L{k}_L{f}(rec, cov, ent, region, mark, limit)`: the record's state unless fresh,
     the caller's table read for `k` claims."""
-    return sig(range(8), None, [8, 9], pre=[] if f else [cell(_TOK, [(2, 1)])], preR=_TABLE if k else [],
-               postR=[] if f else [run(cell(0, [(2, 1)]), num(0), num(1), 1, _TOK)])
+    st = [] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
+    return sig(range(8), None, [8, 9], preR=st + (_TABLE if k else []), postR=st)
 
 
 CONTRACTS = {'child_claim_list_mono_last__L%d_L%d' % (k, f): _last(k, f) for k in range(_GROUP) for f in range(2)}

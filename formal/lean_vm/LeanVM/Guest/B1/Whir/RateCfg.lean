@@ -74,11 +74,10 @@ def osRateArm (k r : ℕ) (lv : OsLv) : List Stmt :=
     [osCst a (gw e), osCp (k + 2 * i + 1) a]).flatten
 
 theorem osRates_eq (c : OsCfg) (lvl : ℕ) (st : OsSt) : osRates c lvl st =
-    (osCst st.k (word (2 ^ 63) 0) ::
-      .match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm (st.k + 1) r lv) ::
-      [osMul (st.k + 1 + 8 + 4 * (ligNRates - 1)) (osQpos c) (st.k + 1 + 1)],
-     { st with k := st.k + 1 + 8 + 4 * (ligNRates - 1) + 1, lp := st.k + 1 + 8 + 4 * (ligNRates - 1),
-               rts := st.rts ++ [[st.k + 1 + 1, st.k + 1 + 3, st.k + 1 + 5, st.k + 1 + 7]] }) := rfl
+    (.match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm st.k r lv) ::
+      [osMul (st.k + 8 + 4 * (ligNRates - 1)) (osQpos c) (st.k + 1)],
+     { st with k := st.k + 8 + 4 * (ligNRates - 1) + 1, lp := st.k + 8 + 4 * (ligNRates - 1),
+               rts := st.rts ++ [[st.k + 1, st.k + 3, st.k + 5, st.k + 7]] }) := rfl
 
 theorem osRateArm_val {rd : Reader} {σ : Val} {k r : ℕ} {lv : OsLv} (h : AtomsOk rd σ (osRateArm k r lv))
     (i : ℕ) (hi : i < 4) : σ (.n (k + 2 * i + 1)) = gw ((osRateVals lv).getD i 0) := by
@@ -105,18 +104,18 @@ theorem osRateArm_val {rd : Reader} {σ : Val} {k r : ℕ} {lv : OsLv} (h : Atom
 `queries·g^posOff`. -/
 theorem osRates_sound {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv}
     {st : OsSt} (hr : LvRate σ c lvl lv) (hok : AllOk C rd σ (osRates c lvl st).1) :
-    (∀ i < 4, σ (.n (st.k + 1 + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) ∧
+    (∀ i < 4, σ (.n (st.k + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) ∧
       σ (.n (osRates c lvl st).2.lp) = σ (.n (osQpos c)) * gw lv.posOff := by
   obtain ⟨ri, hri, hx, hlen, hlv⟩ := hr
   rw [osRates_eq] at hok ⊢
   simp only [allOk_cons, allOk_nil, and_true, StmtOk, holds_mul, osMul] at hok
-  obtain ⟨-, ⟨j, hj, hjx, hA⟩, m0⟩ := hok
+  obtain ⟨⟨j, hj, hjx, hA⟩, m0⟩ := hok
   have hjl : j < 4 := by simpa [hlen] using hj
   have hji : j = ri := gen_pow_inj (by omega) (by omega)
     (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← hjx, hx])
   subst hji
-  have harm : ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm (st.k + 1) r lv)[j] =
-      osRateArm (st.k + 1) j lv := by
+  have harm : ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm st.k r lv)[j] =
+      osRateArm st.k j lv := by
     rw [List.getElem_map, List.getElem_zipIdx]
     simp only [Nat.zero_add]
     rw [← hlv, List.getD_eq_getElem _ _ (by omega)]

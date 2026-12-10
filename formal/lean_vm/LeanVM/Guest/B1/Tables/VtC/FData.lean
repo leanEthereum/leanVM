@@ -68,7 +68,7 @@ end LeanVM.Guest.B1.Tables
 `kappa_base` word `kb[2 + t]`), `cprod` read at `zc_cprod·x`, `peq` read at
 `zc_peq·g^τ` (`vtAirT`). `vtEvRest k`: evaluation `k`'s read at the cursor.
 `vtF_cover`: the window's statements not settled by evaluation (`autoB`) nor reads of `fp_w`
-(`rdFpw`) are, in order, those of `vtFTags` (evaluations, permutations, weight blocks; generated
+(`rdFpw`) are, in order, those of `vtFTags` (evaluations, permutations, the pointer's reads, weight blocks; generated
 by `scripts/b1c-vt/genfdata.py`). `noStoreB p`: no store goes through the pointer `.n p`.
 -/
 
@@ -106,21 +106,20 @@ def rdFpw : Stmt → Bool
   | .atom (.load _ (.n p) _) => p == val% «verify_tables» "fp_w"
   | _ => false
 
-/-- A kind of statement to settle: an evaluation's (`0`), a permutation (`1`), a weight
-block's (`3`), table `t`'s row index MLE at `chi`, `KECCAK`'s `idx` the verifier evaluates (`4`). -/
+/-- A kind of statement to settle: an evaluation's (`0`), a permutation (`1`), the reads of the
+table sumcheck's sponge pointer (`2`), a weight block's (`3`). -/
 def vtFTagT : ℕ × ℕ → List Stmt
   | (0, k) => vtEvRest k
   | (1, j) => [vtPermT j]
-  | (4, t) => [.dispatch (.n (vtTauV t)) vtImNames [.n (val% «verify_tables» "chi")]
-      [.n (val% «verify_tables» "col_evals[105]")]]
+  | (2, _) => vtCapT
   | (_, t) => (vtAirT t).filter fun s ↦ !autoB s
 
 theorem vtF_cover : stmtsEqb (((vtPre.drop vtFLo).take (vtFHi - vtFLo)).filter
     (fun s ↦ !(autoB s || rdFpw s))) (vtFTags.flatMap vtFTagT) = true := by
   simp only [vtPre_drop]; decide +kernel
 
-theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < 219) ∨ (q.1 = 1 ∧ q.2 < 54) ∨
-    (q.1 = 3 ∧ q.2 < 6) ∨ q = (4, 5) := by
+theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < vtNEv) ∨ (q.1 = 1 ∧ q.2 < vtNPerm) ∨
+    q = (2, 0) ∨ (q.1 = 3 ∧ q.2 < 6) := by
   decide +kernel
 
 /-- No store goes through the pointer `.n p`. -/
@@ -140,7 +139,7 @@ theorem vtF_noStore : noStoreB (val% «verify_tables» "fp_w") = true ∧
   decide +kernel
 
 theorem vtF_loadsBelow :
-    loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@5", 219)] = true := by
+    loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@5", vtNEv)] = true := by
   decide +kernel
 
 end

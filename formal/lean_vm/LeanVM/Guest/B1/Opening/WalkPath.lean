@@ -45,7 +45,7 @@ variable {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val}
 /-! ## Readable addresses -/
 
 /-- A pointer something is loaded through is not `0`: address `0` reads nothing. -/
-theorem load_ne_zero (hrd : rd.read = L.read) {p v : E} {off : ℕ} (h : LoadHolds rd p off v) :
+theorem load_ne_zero (hrd : rd = L.read) {p v : E} {off : ℕ} (h : LoadHolds rd p off v) :
     p ≠ 0 := by
   rw [hrd] at h
   intro h0
@@ -55,7 +55,7 @@ theorem load_ne_zero (hrd : rd.read = L.read) {p v : E} {off : ℕ} (h : LoadHol
 
 /-- **A range check against `k` with `k·g = g^c`** puts its value below `g^c`, on a memory of at
 most `2^32` words. -/
-theorem rangeCheck_lt (hκ : κ ≤ 32) (hrd : rd.read = L.read) {x y t1 t2 k : E} {c : ℕ}
+theorem rangeCheck_lt (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E} {c : ℕ}
     (hc : c < 2 ^ 63) (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2)
     (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
   rw [hrd] at h
@@ -146,17 +146,17 @@ theorem testBit_window (q i r : ℕ) (hr : r < 6) :
 
 /-- **The walk's cells**: with the padding run, the record's windows' pointer naming the windows
 of `q` and the leaf's digest in its cells. -/
-theorem walkCells_of (hf : rd.free = false) {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
+theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 2, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
     (hwins : FrameRun rd (σ (.n (oqWp s A))) (qwN (s.pd + cd) cd)
       fun i ↦ gen ^ qwVal (s.pd + cd) cd q i)
     {leaf : Digest256} (hleaf : NodeAt σ d0 leaf) : WalkCells s cd σ A d0 q leaf := by
   have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
   have hwin : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j := fun j hj ↦
     hwins.2 j (by rw [qwN, hnp]; omega) _ (hW.atom (oqWalkT_mem_window hj)).2
-  refine ⟨hwin, oqPath_nodes hf hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
+  refine ⟨hwin, oqPath_nodes hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
   refine ⟨qwVal (s.pd + cd) cd q i, ?_, hwin i hi.le, fun r hr ↦ ?_⟩
   · rw [qwVal_path (by rw [hnp]; exact hi)]
     exact Nat.mod_lt _ (by norm_num)
@@ -193,7 +193,7 @@ theorem oqRun_length (s : Oq) (A d0 : ℕ) : (oqRun s A d0).length = 4 * s.pd + 
   simp [oqRun]
 
 /-- **The walk's run**, as the next path reads it. -/
-theorem runHolds_of (hrd : rd.read = L.read) {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V}
+theorem runHolds_of (hrd : rd = L.read) {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V}
     {ld : Bool} {lo d0 pr A : ℕ}
     {pad : Bool} (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
     {q : ℕ} {row : List K} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row)) :

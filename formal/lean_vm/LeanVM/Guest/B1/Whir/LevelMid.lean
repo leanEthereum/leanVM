@@ -56,25 +56,25 @@ theorem rounds_eq {coefs : E} {n : ℕ} {rs rs' : List FoldRound} (hl : rs.lengt
 
 /-- The rates' values the level appends to `rts`. -/
 theorem osRates_rts (c : OsCfg) (lvl : ℕ) (st : OsSt) :
-    (osRates c lvl st).2.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-      st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] := rfl
+    (osRates c lvl st).2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
+      st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := rfl
 
 theorem rtOk_of {σ : Val} {k : ℕ} {lv : OsLv}
-    (h : ∀ i < 4, σ (.n (k + 1 + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) :
-    RtOk σ [k + 1 + 2 * 0 + 1, k + 1 + 2 * 1 + 1, k + 1 + 2 * 2 + 1, k + 1 + 2 * 3 + 1] lv := by
+    (h : ∀ i < 4, σ (.n (k + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) :
+    RtOk σ [k + 2 * 0 + 1, k + 2 * 1 + 1, k + 2 * 2 + 1, k + 2 * 3 + 1] lv := by
   intro j hj
   interval_cases j
   exacts [h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide)]
 
-/-- **A non-final level, soundly**, from the Spec's sponge `S` the carried token names. -/
-theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : FrameMap}
+/-- **A non-final level, soundly**, from the Spec's sponge `S` the carried pointer names. -/
+theorem osLevelMid_sound {V : FrameMap}
     (hU : UnfoldsV rd C V)
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir.Level}
     (hF : MidFacts c logN lvl lv level next lv') (hcal : MidCalls rd C σ c lvl lv)
     {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
-    (ht : rd.TokenOf (σ (.n st.tok)) S)
+    (ht : PtrOf rd (σ (.n st.sp)) S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1) :
     ∃ (xs : List E) (ws' : WhirState) (r : OsRec) (root' : Digest256) (S' : KeccakState),
       xs.length = lvWords c lvl lv ∧ ReadsAt rd (st.cur σ) xs ∧
@@ -84,7 +84,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
           ((osQCallOf c lvl lv (osPreQ c lvl lv st)).2.map σ)]
         R ws' ⟨S', []⟩
         (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv', lvWidth (lvl + 1) lv')]) ∧
-      rd.TokenOf (σ (.n (osLevel c lvl lv st).2.tok)) S' ∧
+      PtrOf rd (σ (.n (osLevel c lvl lv st).2.sp)) S' ∧
       LvIn rd σ c (lvl + 1) lv' (osLevel c lvl lv st).2 ws' (recs ++ [r])
         (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv', lvWidth (lvl + 1) lv')]) root'
         (lvWidth (lvl + 1) lv') ∧
@@ -99,7 +99,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   obtain ⟨-, -, -, -, -, -, hcd8, -⟩ := id hsh
   have hnf := hF.nf
   -- the blocks
-  have hpre : osPreQ c lvl lv st = (osHsMid c lvl lv (osLam c (osPositions c lvl (osQGrind
+  have hpre : osPreQ c lvl lv st = (osHsMid c lvl lv (osLam (osPositions c lvl (osQGrind
       (osCommit c lvl lv (osRounds c lv.foldsOff lv.folds (osRates c lvl st).2).2).2).2).2).2).2 := by
     simp only [osPreQ, hnf, ↓reduceIte]
   have hlev : osLevel c lvl lv st =
@@ -108,7 +108,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
       let m := osCommit c lvl lv f.2
       let gr := osQGrind m.2
       let sq := osPositions c lvl gr.2
-      let la := osLam c sq.2
+      let la := osLam sq.2
       let h := osHsMid c lvl lv la.2
       let q := osQueries c lvl lv h.2
       let g := osGlue c lvl q.2
@@ -122,7 +122,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   set m := osCommit c lvl lv f.2 with hm
   set gr := osQGrind m.2 with hgr
   set sq := osPositions c lvl gr.2 with hsq
-  set la := osLam c sq.2 with hla
+  set la := osLam sq.2 with hla
   set h := osHsMid c lvl lv la.2 with hh
   set q := osQueries c lvl lv h.2 with hq
   set g := osGlue c lvl q.2 with hg
@@ -132,13 +132,14 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   -- the rates
   obtain ⟨hrv, hlpv⟩ := osRates_sound hcal.rate hoR
   have hpo : lv.posOff < u128Bound := hF.posOff
-  obtain ⟨_, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
+  obtain ⟨_, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
   have hflp : f.2.lp = rt.2.lp := by rw [hfe]
   have hfrts : f.2.rts = rt.2.rts := by rw [hfe]
-  have hrtt : rt.2.tok = st.tok := rfl
+  have hrtt : rt.2.sp = st.sp := rfl
+  have hrtp : rt.2.pad = st.pad := rfl
   -- the folds
-  obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, hcur0, hm0, hco0, -, lg, lc⟩ :=
-    osRounds_sound hfr hrows hcal.gc hwt hin.padz lv.folds lv.foldsOff rt.2 ws D S
+  obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, hz0, hcur0, hm0, hco0, -, lg, lc⟩ :=
+    osRounds_sound hcal.gc hwt lv.folds lv.foldsOff rt.2 ws D S (by rw [hrtp]; exact hin.pad)
       (by rw [hrtt]; exact ht) hin.claim hoF
   replace hcur0 : f.2.cur σ = st.cur σ * gen ^ (5 * lv.folds) := hcur0
   replace hrd0 : ReadsAt rd (st.cur σ) xs0 := hrd0
@@ -150,7 +151,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
     omega
   -- the message
   obtain ⟨x0, x1, high, n1, y0, nn, hC⟩ :=
-    osCommit_sound hfr hrows hin.padz ht0 hcal.msg hcal.gc hwt hcal.spf hmF hcoF hF.ood hoM
+    osCommit_sound hz0 ht0 hF.cols2 hcal.msg hcal.gc hwt hcal.spf hmF hcoF hF.ood hoM
   set F0 : Fs := ⟨S0, []⟩ with hF0
   set S' := oodQ F0 (x0 :: x1 :: high) n1 lv.logCols y0 nn with hS'
   set G := (oodPt F0 (x0 :: x1 :: high) n1 lv.logCols).2.absorbAll [y0] dsObserve with hG
@@ -163,28 +164,29 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   -- the positions
   have hsq5 := hF.sq5
   have hsqv : σ (.n ((gr.2.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes := by
-    have e : gr.2.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-        st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
+    have e : gr.2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
+        st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
     have := hrv 1 (by decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
     rw [this]
     exact gw_eq (by simp [osRateVals]; unfold u128Bound at *; omega)
-  have hSq := osPositions_sound hfr hrows hcal.lp hcal.rate hwt
+  have hSq := osPositions_sound hcal.lp hcal.rate hwt
     (st := gr.2) (by rw [show gr.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hsqv
-    (S := S') (show rd.TokenOf (σ (.n m.2.tok)) S' from hC.tok) (w0 := challengeOf S')
+    (S := S') (show PtrOf rd (σ (.n m.2.sp)) S' from hC.sp) (w0 := challengeOf S')
     (show σ (.n m.2.word0) = challengeOf S' from hC.word0) hoS
   -- λ
   set P := 128 / lv.depth with hP
   set F3 : Fs := ((⟨S', []⟩ : Fs).squeezeN (sqCount P lv.queries - 1)).2 with hF3
   have hF3p : F3.pend = [] := squeezeN_pend rfl _
-  have hsqt : rd.TokenOf (σ (.n sq.2.tok)) F3.state := by
-    have := hSq.tok; rw [hF.sq] at this; exact this
-  have hL := osLam_sound hfr hrows hin.padz hsqt hcal.iz hoL
+  have hsqt : PtrOf rd (σ (.n sq.2.sp)) F3.state := by
+    have := hSq.sp; rw [hF.sq] at this; exact this
+  have hsqp : PadOk σ sq.2.pad := by rw [hSq.pad]; exact hC.pad
+  have hL := osLam_sound hsqp hsqt hcal.iz hoL
   have e3 : (⟨F3.state, []⟩ : Fs) = F3 := (fs_of_pend hF3p).symm
   have hlamL : σ (.n la.2.lam) = F3.squeeze.1 := by rw [hL.lam, e3]
-  have htokL : rd.TokenOf (σ (.n la.2.tok)) F3.squeeze.2.state := by
-    have := hL.tok; rw [e3] at this; exact this
+  have htokL : PtrOf rd (σ (.n la.2.sp)) F3.squeeze.2.state := by
+    have := hL.sp; rw [e3] at this; exact this
   -- the high part
   obtain ⟨hhs, hhse⟩ := osHsMid_sound hoH
   -- the queries
@@ -199,13 +201,15 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   obtain ⟨hcl, lsc0, lbeta, lmu, hge⟩ := osGlue_sound hoGl
   -- the states' fields
   have eq_q : q.2.lam = la.2.lam ∧ q.2.lamInv = la.2.lamInv ∧ q.2.ys = m.2.ys ∧
-      q.2.claim = f.2.claim ∧ q.2.tok = la.2.tok ∧ q.2.cb = la.2.cb ∧ q.2.co = la.2.co := by
+      q.2.claim = f.2.claim ∧ q.2.sp = la.2.sp ∧ q.2.cb = la.2.cb ∧ q.2.co = la.2.co ∧
+      q.2.pad = la.2.pad := by
     rw [hqe, hhse]
-    exact ⟨rfl, rfl, rfl, by rw [hL.claim, hSq.claim]; rfl, rfl, rfl, rfl⟩
-  obtain ⟨eql, eqli, eqys, eqcl, eqtok, eqcb, eqco⟩ := eq_q
-  have eq_g : g.2.tok = la.2.tok ∧ g.2.mats = q.2.mats ∧ g.2.cb = la.2.cb ∧ g.2.co = la.2.co := by
-    rw [hge]; exact ⟨eqtok, rfl, eqcb, eqco⟩
-  obtain ⟨egtok, egmats, egcb, egco⟩ := eq_g
+    exact ⟨rfl, rfl, rfl, by rw [hL.claim, hSq.claim]; rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨eql, eqli, eqys, eqcl, eqtok, eqcb, eqco, eqpad⟩ := eq_q
+  have eq_g : g.2.sp = la.2.sp ∧ g.2.mats = q.2.mats ∧ g.2.cb = la.2.cb ∧ g.2.co = la.2.co ∧
+      g.2.pad = la.2.pad := by
+    rw [hge]; exact ⟨eqtok, rfl, eqcb, eqco, eqpad⟩
+  obtain ⟨egtok, egmats, egcb, egco, egpad⟩ := eq_g
   have hgcur : g.2.cur σ = la.2.cur σ := by simp only [OsSt.cur, egcb, egco]
   have hgrts : g.2.rts = f.2.rts := by rw [hge, hqe, hhse]; rfl
   -- the root
@@ -251,7 +255,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   set lam := F3.squeeze.1 with hlamd
   have hwlen : (os.map (·.leaf)).length = qs.length := by rw [List.length_map, hosl, hqsl]
   have hrun1 := levelNext_run logN lvl level next ws1 rounds' F0 R hin.R x0 x1 high
-    (by rw [hC.high_len, hF.fold]) n1 y0 nn (by rw [hmu]; exact hF.cols1)
+    (by rw [hC.high_len, hF.fold]) n1 y0 nn (by rw [hmu]; have := hF.cols2; omega)
     (by rw [hmu, ← hF.depth]; exact hF.P1) (by rw [hF.queries]; exact hF.q0) hC.oodOk
     (by rw [hmu]; exact hpow1) qs (by rw [hmu, ← hF.depth, hF.queries])
     F3 (by rw [hmu, ← hF.depth, hF.queries]) os (by rw [hosl, hqsl]) hin.rowLe hlead
@@ -298,9 +302,9 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
   -- the reads
   have hxs1 : ReadsAt rd (st.cur σ) (xs0 ++ (x0 :: x1 :: high ++ [n1, y0, nn])) :=
     readsAt_append hrd0 (by rw [hx0, ← hcur0]; exact hC.reads)
-  have hrts' : g.2.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-      st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] := (hgrts.trans hfrts).trans (osRates_rts c lvl st)
-  have hsqp : F3.squeeze.2.pend = [] := rfl
+  have hrts' : g.2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
+      st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := (hgrts.trans hfrts).trans (osRates_rts c lvl st)
+  have hsqe : F3.squeeze.2.pend = [] := rfl
   refine ⟨xs0 ++ (x0 :: x1 :: high ++ [n1, y0, nn]), ws', r, root', F3.squeeze.2.state, ?_, hxs1,
     ?_, by rw [egtok]; exact htokL, ?_, ?_, ?_,
     ⟨gs, by simp [ws', glueLevel, ws1], hgl⟩, by rw [hW]; exact hag, _, hrts', rtOk_of hrv⟩
@@ -309,11 +313,11 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
     have h0 := RunsTo.withRoots hrun0 R
     rw [hF.fold]
     refine RunsWith.of_eq (RunsWith.bind' h0 hrun1) rfl rfl (by rw [hW]; rfl) rfl rfl
-      (fs_of_pend hsqp) ?_
+      (fs_of_pend hsqe) ?_
     obtain ⟨hs1, hs2⟩ := Prod.mk.inj hF.shape
     rw [hs1, hs2]
   · -- the next level's start
-    refine ⟨?_, hin.padz, ?_, hclaim, ?_, ?_, ?_, ?_, le_rfl,
+    refine ⟨?_, by rw [egpad]; exact hL.pad, ?_, hclaim, ?_, ?_, ?_, ?_, le_rfl,
       fun h0 ↦ absurd h0 (Nat.succ_ne_zero lvl), fun _ ↦ rfl, ?_, ?_, ?_, ?_, ?_⟩
     · rw [egco, hL.co, hSq.co, show gr.2.co = m.2.co from rfl, hC.co]
     · rw [egmats]; exact hmq
@@ -348,7 +352,7 @@ theorem osLevelMid_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V
     · show Z0.length = lv.logCols
       rw [hZ0, oodPt_eq]
       simp only [List.length_cons, squeezeN_length]
-      have := hF.cols1; omega
+      have := hF.cols2; omega
     · rw [← e1, ← epow']; exact lbeta
     · refine ⟨σ (.n q.2.lamInv), lmu, ?_⟩
       rw [← e1, eql, eqli]; exact hL.inv

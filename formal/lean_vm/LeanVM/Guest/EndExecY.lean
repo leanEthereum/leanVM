@@ -256,8 +256,8 @@ theorem runOp_cursor {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s')
       simp only [pure_ok] at e
       subst e
       exact (cur_logOr h3).trans ((cur_logOr h2).trans (cur_withMem h1))
-  | keccak ins tok out imm flags =>
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := keccak_ok e
+  | keccak ins out imm flags =>
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, rfl⟩ := keccak_ok e
     rfl
 
 /-! ## The guest's streams -/

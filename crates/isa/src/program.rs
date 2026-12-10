@@ -1,17 +1,18 @@
 //! A compiled program with its stacked bytecode, shared by both provers.
 
-use crate::{CompiledProgram, Op};
+use crate::{CompiledProgram, KeccakOp, Op};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
 use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
 
 /// Operand slots of a bytecode tuple, after the opcode.
-const BYTECODE_OPERANDS: usize = 12;
+const BYTECODE_OPERANDS: usize = 11;
 
 /// The bus tuple coordinate of the opcode: a bytecode tuple leads with its tag, pc and read count.
 const OPCODE_SLOT: usize = 3;
 const _: () = assert!(OPCODE_SLOT + 1 + BYTECODE_OPERANDS <= 1 << BUS_BITS);
+const _: () = assert!(OPCODE_SLOT + BYTECODE_OPERANDS == verifier::KECCAK_BYTECODE_FLAG_SLOT);
 
 /// A compiled program and its stacked bytecode.
 #[derive(Debug)]
@@ -88,19 +89,7 @@ fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
         Op::Set { o, k } => put(OP_SET, &[o], &[k.c0, k.c1]),
         Op::Deref { o1, o2, o3, mode } => put(OP_DEREF, &[o1, o2, o3], &[flag(mode.f_pc()), flag(mode.f_fp())]),
         Op::Jump { oc, od, of } => put(OP_JUMP, &[oc, od, of], &[]),
-        Op::Keccak {
-            m: [m0, m1, m2, m3, m4, m5],
-            run,
-            b8,
-            cap,
-            out,
-            lo,
-            flags,
-        } => put(
-            OP_KECCAK,
-            &[m0, m1, m2, m3, m4, m5, run, b8, cap, out, lo],
-            &[flags.word()?],
-        ),
+        Op::Keccak { flags, .. } => put(OP_KECCAK, &KeccakOp::of(op).offsets, &[flags.word()?]),
     }
     Some(tuple)
 }
@@ -139,35 +128,27 @@ mod tests {
         }
     }
 
-    /// A placed write that is no flag, a placed write without the two-cell write, a split at no split point, and `be`
-    /// on an even row encode no word.
+    /// A placed write that is no flag, a placed write without the two-cell write or with the odd output layout, and
+    /// the value slots on an odd row encode no word.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::KeccakFlags;
-        let odd = KeccakFlags {
-            in_odd: true,
+        let val = KeccakFlags {
+            val: true,
             ..KeccakFlags::default()
         };
-        let be = KeccakFlags { be: true, ..odd };
-        assert_eq!(be.word(), Some(0x11));
-        assert_eq!(KeccakFlags { in_odd: false, ..be }.word(), None);
-        let two = KeccakFlags { out_two: true, ..odd };
+        assert_eq!(val.word(), Some(0x10));
+        assert_eq!(KeccakFlags { in_odd: true, ..val }.word(), None);
+        let two = KeccakFlags { out_two: true, ..val };
         assert!(KeccakFlags { place: Some(14), ..two }.word().is_some());
         assert_eq!(KeccakFlags { place: Some(16), ..two }.word(), None);
         assert_eq!(KeccakFlags { place: Some(3), ..two }.word(), None);
-        assert_eq!(KeccakFlags { place: Some(0), ..odd }.word(), None);
-        assert!(KeccakFlags { split: Some(76), ..odd }.word().is_some());
-        assert_eq!(KeccakFlags { split: Some(62), ..odd }.word(), None);
-        assert_eq!(KeccakFlags { imm: 3, ..be }.word(), Some(0x11 | 3 << 24));
-        assert_eq!(KeccakFlags { imm: 1 << 40, ..be }.word(), None);
-        assert_eq!(KeccakFlags { imm: 3, ..odd }.word(), None);
-        assert_eq!(
-            KeccakFlags {
-                split: Some(58),
-                ..KeccakFlags::default()
-            }
-            .word(),
-            None
-        );
+        assert_eq!(KeccakFlags { place: Some(0), ..val }.word(), None);
+        let odd_out = KeccakFlags {
+            out_odd: true,
+            place: Some(0),
+            ..two
+        };
+        assert_eq!(odd_out.word(), None);
     }
 }

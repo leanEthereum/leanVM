@@ -302,8 +302,8 @@ noncomputable def atAssertInK (X : Ctx) (cl : Core.V → ℕ) (s : Site) (a : Co
       put (.jump (cell0 s) (cl a) (cl b)) (need (holds st.sc (cell0 s) 0) 15 st)
 
 /-- `emitAtom` at `.keccak`. -/
-noncomputable def atKeccak (X : Ctx) (cl : Core.V → ℕ) (s : Site) (msgs : List Core.V) (tok : Core.V) (outs : List Core.V) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
-      emitKeccak (cellsOfK cl msgs) (cl tok) (cellsOfK cl outs) imm f st
+noncomputable def atKeccak (X : Ctx) (cl : Core.V → ℕ) (s : Site) (ins : List Core.V) (outs : List Core.V) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
+  emitKeccak (cellsOfK cl ins) (cellsOfK cl outs) imm f st
 
 /-- `emitAtom` at `.frameAddr`. -/
 noncomputable def atFrameAddr (X : Ctx) (cl : Core.V → ℕ) (s : Site) (p : Core.V) (run : List Core.V) (st : St) : St :=
@@ -333,7 +333,7 @@ noncomputable def emitAtomK (X : Ctx) (cl : Core.V → ℕ) (s : Site) (a : Core
     (fun x0 x1 x2 ↦ atAssertNe X cl s x0 x1 x2 st)
     (fun x0 x1 x2 x3 x4 ↦ atRangeCheck X cl s x0 x1 x2 x3 x4 st)
     (fun x0 x1 ↦ atAssertInK X cl s x0 x1 st)
-    (fun x0 x1 x2 x3 x4 ↦ atKeccak X cl s x0 x1 x2 x3 x4 st)
+    (fun x0 x1 x2 x3 ↦ atKeccak X cl s x0 x1 x2 x3 st)
     (fun x0 x1 ↦ atFrameAddr X cl s x0 x1 st)
     (fun x0 ↦ atHint X cl s x0 st)
     (fun x0 x1 ↦ atTouch X cl s x0 x1 st)
@@ -571,7 +571,7 @@ def okJump (a b c : ℕ) : EInstr → Bool
 def okKeccak (m0 m1 m2 m3 m4 m5 r b8 t o i : ℕ) (f : LeanVM.Semantics.KeccakFlags) : EInstr → Bool
   | .keccak n0 n1 n2 n3 n4 n5 r' b8' t' o' i' f' =>
       Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq m4 n4 &&
-        Nat.beq m5 n5 && Nat.beq r r' && Nat.beq b8 b8' && (!f.linked || Nat.beq t t') &&
+        Nat.beq m5 n5 && Nat.beq r r' && Nat.beq b8 b8' && Nat.beq t t' &&
         Nat.beq o o' && Nat.beq i i' && flagsEq f f'
   | _ => false
 

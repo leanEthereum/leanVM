@@ -60,16 +60,9 @@ HEAPC = {
 }
 
 
-
 def in_heapc(k):
-    """Whether `k`'s heap check is `heapOkC`'s: one of `HEAPC`, or a certificate with a token pass (`callc.affected`),
-    which the items do not check."""
-    if k in HEAPC:
-        return True
-    import callc
-    import infer as I_
-    TV, TOK = I_.heap_kinds()
-    return callc.affected(k, TV, TOK)
+    """Whether `k`'s heap check is `heapOkC`'s (`HEAPC`)."""
+    return k in HEAPC
 
 
 import fnrules  # noqa: E402

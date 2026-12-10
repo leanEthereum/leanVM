@@ -83,7 +83,32 @@ def signatures(fresh=()):
                     lst = lambda xs: '[' + ', '.join(str(x) for x in xs) + ']'
                     out[n] = ', '.join([lst(e), 'none' if sf is None else '(some %d)' % sf, '[]', '[]', '[]', lst(r)]
                                        + ['[]'] * (nf - 6))
+    for n, f in D['fns'].items():
+        sp = SPONGE.get(f['ns'])
+        if sp is not None:
+            out[n] = with_sponge(out[n], sp, D['fsig'][f['entry']][2])
     return out, kept
+
+
+# the sponge's cells a permutation keeps (`fs_ptr`: the cells from `8` on of a `KECCAK_STATE`-cell state)
+SPONGE_CELLS = range(8, fnrules.guest_const('KECCAK_STATE'))
+# each function carrying the sponge: the parameter holding a pointer to the sponge at entry and the return giving one,
+# each `None` where it has none (its rule file's `SPONGE`)
+SPONGE = fnrules.table('SPONGE') or {}
+
+
+def with_sponge(fields, sp, rets):
+    """The signature's fields with the sponge's cells (`SPONGE_CELLS`) past the pointer parameter `sp[0]` among its
+    entry cells (`pre`) and past the pointer return `sp[1]` among its guarantees (`post`), each once."""
+    parts = C.split_top(fields)
+    for i, cell in ((2, sp[0] is not None and 2 + sp[0]), (6, sp[1] is not None and rets[sp[1]])):
+        if cell is False:
+            continue
+        new = ['⟨0, %d, [((.fr %d), 1)]⟩' % (k, cell) for k in SPONGE_CELLS]
+        new = [c for c in new if c not in parts[i]]
+        if new:
+            parts[i] = '(%s ++ [%s])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else '[%s]' % ', '.join(new)
+    return ', '.join(parts)
 
 
 def glue_files():

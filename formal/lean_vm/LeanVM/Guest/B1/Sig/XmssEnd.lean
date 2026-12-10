@@ -29,11 +29,11 @@ public section
 /-- **`verify_lean_xmss` is sound.** -/
 theorem verify_lean_xmss_sound :
     verify_lean_xmss_sound_Spec xSeg xSigner (fun σ => xCs (xMap.rho σ))
-      (fun rd σ vals => XFits rd (xMap.rho σ) vals) (fun σ vals => xSigOf (xMap.rho σ) vals) := by
-  intro C rd hfree hrows σ rest next kret hb
+      (fun _ σ vals => XFits (xMap.rho σ) vals) (fun σ vals => xSigOf (xMap.rho σ) vals) := by
+  intro C rd σ rest next kret hb
   obtain ⟨hr, hs, hp⟩ := xmss_fwd hb
   have he : xMap.rho σ .signer = σ xSigner := hp (xSigner.idx, .signer) (List.mem_cons_self ..)
-  obtain ⟨hc, hv⟩ := xmss_out hfree hrows hs
+  obtain ⟨hc, hv⟩ := xmss_out hs
   refine ⟨hr, ?_, hv⟩
   rw [← he]
   exact hc

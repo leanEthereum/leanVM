@@ -43,10 +43,9 @@ private theorem check_fwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f
 /-- The symbols `da_verify_cell` hints, read off its valuation. -/
 def cellSymsOf (σ : Val) : List E := (List.range 128).map fun j => σ (.n (j + 1))
 
-/-- **`da_verify_cell`'s body, at a valuation**, on a table's reader: under any call relation (it
-calls nothing), the meaning holds with the symbols `cellSymsOf σ` and the weights read at its argument. -/
-theorem da_verify_cell_val {C : CallRel} {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {σ : Val} {args rets : List E}
+/-- **`da_verify_cell`'s body, at a valuation**: under any call relation (it calls nothing), the
+meaning holds with the symbols `cellSymsOf σ` and the weights read at its argument. -/
+theorem da_verify_cell_val {C : CallRel} {rd : Reader} {σ : Val} {args rets : List E}
     (hpar : (fn% «da_verify_cell»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify_cell») False (fun rs => rs = rets)) :
     ∃ lv, args = [lv] ∧ (cellSymsOf σ).length = LeanDa.cellSymbols ∧
@@ -55,7 +54,7 @@ theorem da_verify_cell_val {C : CallRel} {rd : Reader} (hf : rd.free = false) (h
         [((List.range LeanDa.cellSymbols).map fun e ↦
           (memRun rd lv 128).getD e 0 * (cellSymsOf σ).getD e 0).sum] := by
   obtain ⟨ep, hpos, hsat, hret⟩ := check_fwd_at cell_linked cell_owners hb
-  obtain ⟨hr, hd⟩ := cellRef_digest hf hrows hsat
+  obtain ⟨hr, hd⟩ := cellRef_sat hsat
   have hlv : σ (.n 0) = cellMap.rho σ .lvals := List.head_eq_of_cons_eq ep
   have hsyms : cellSymsOf σ = symsOf (cellMap.rho σ) :=
     List.map_congr_left fun j hj => (hpos (j + 1, .sym j) (List.mem_map_of_mem hj)).symm

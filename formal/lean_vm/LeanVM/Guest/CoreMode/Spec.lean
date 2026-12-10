@@ -15,7 +15,8 @@ signature's entry facts for a mode contract), the memory agreeing with `M` (`ent
 offset where it holds, at a state satisfying `Y` (the stack's instance: the other tracks' invariant
 and the reference run, from which the core route reads the honest frame), the
 step's obligations hold (`StepOk`: `OpModed`, each hint's needs), given the hints' agreement in order
-(`HintsAt`), the residuals (`ResAt`) and the reference's part of the instruction's modedness, and what
+(`HintsAt`), the residuals (`ResAt`) and the reference's part of the instruction's modedness after its hints, its
+stream-write cells written (`SwW`), and what
 the step does is an outcome (`Out`): it stays in the frame at an offset where `Q` holds (a
 fall-through, a branch or a table jump), returns with its contract's guarantees (`PostAt`), halts
 (`main`), or, given each callee's termination facts at its entry (`TermEntry`), makes a loop's tail
@@ -33,11 +34,11 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- Each hint at `s.pc` meets its needs once its inputs are written and the cells it writes hold no
-token, at the state its predecessors reach. -/
+/-- Each hint at `s.pc` meets its needs once its inputs are written, at the state its predecessors
+reach. -/
 def HintsAt (C : Ctx) (M : ℕ → E) (s : St) : Prop :=
   ∀ pre h post, (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-    Moves M s s1 → HintIn s1 h → HintTok s1 h → HintOk C M s1 h
+    Moves M s s1 → HintIn s1 h → HintOk C M s1 h
 
 /-- The residuals of `K`'s certificate at offset `i` hold once their cells are written. -/
 def ResAt (M : ℕ → E) (K : Cert) (i : ℕ) (s : St) : Prop :=
@@ -86,7 +87,9 @@ structure FrameSpec (C : Ctx) (M : ℕ → E) (Y : St → Prop) (Ct : Cts) (K : 
     C.ops.size ≤ 2 ^ 30 → K.E.halt < 2 ^ 30 → EnvOk s K.E → EnvSmall K.E →
     (∀ s', s.mem ≤ s'.mem → RW s' (jtRng K.E)) → TermAt s.mem s.fp K.F.sig →
     (K.F.main = true → s.fp = 0) → (∀ G, K.E.sigs.get K.F.entry = some G → G = K.F.sig) →
-    HintsAt C M s → ResAt M K i s → RefOk M s (opOfOff K.code[i]) →
+    HintsAt C M s → ResAt M K i s →
+    (∀ s1, ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 → Moves M s s1 →
+      SwW s1 (opOfOff K.code[i]) → RefOk M s1 (opOfOff K.code[i])) →
     ∀ {Inv : St → Prop}, (∀ s1 s', ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
       Moves M s s1 → OpModed M s1 (opOfOff K.code[i]) → runOp C s1 (opOfOff K.code[i]) = .ok s' →
       Fine M s' → s1.mem ≤ s'.mem → Out Ct K Q i s1 s' → Inv { s' with steps := s'.steps + 1 }) →

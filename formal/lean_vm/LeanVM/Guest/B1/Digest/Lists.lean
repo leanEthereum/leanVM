@@ -54,11 +54,11 @@ theorem splitBody_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
   | .call .. :: _, _, _, h | .callIf .. :: _, _, _, h | .dispatch .. :: _, _, _, h => by
     simp [splitBody] at h
 
-/-- The blocks of the `KECCAK` atoms of a list, in order: message, token and written values. -/
-noncomputable def keccakBlocks (atoms : List Atom) : List (List V × V × List V) :=
-  List.rec (motive := fun _ => List (List V × V × List V)) []
+/-- The blocks of the `KECCAK` atoms of a list, in order: read and written values. -/
+noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
+  List.rec (motive := fun _ => List (List V × List V)) []
     (fun a _ r => match a with
-      | .keccak i t o _ _ => (i, t, o) :: r
+      | .keccak i o _ _ => (i, o) :: r
       | _ => r) atoms
 
 /-! ## Loads -/

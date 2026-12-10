@@ -28,14 +28,11 @@ def inputs(D, n, nzr):
     return F, entry, ln, D['fsig'][entry], tgt, nzr
 
 
-def own_nz(D, n, O, S=frozenset(), sigT=None, **tk):
+def own_nz(D, n, O, S=frozenset()):
     """The residual divisors the walk needs (`FFun.nzr`), by offset: each `MUL` it back-solves through a divisor it
-    cannot show nonzero, by its own inference (`tk`: its tokens, `frame.Walk`'s `tsig`, `tsigs`, `OT`; `sigT` the
-    frame signatures less their token cells, `frame.sigT`)."""
+    cannot show nonzero, by its own inference."""
     f = D['fns'][n]
     F, entry, ln, sig, tgt, _ = inputs(D, n, {})
-    fsig = D['fsig'] if sigT is None else sigT
-    sig = fsig[entry]
     nz = collections.defaultdict(set)
 
     def need(*why):
@@ -43,5 +40,5 @@ def own_nz(D, n, O, S=frozenset(), sigT=None, **tk):
             nz[why[1]].add(why[2])
             return True
         return False
-    FR.Walk(F, entry, ln, sig, fsig, f['hints'], {}, tgt, set(O), D['halt'], need=need, S=set(S), **tk).run(f['ops'])
+    FR.Walk(F, entry, ln, sig, D['fsig'], f['hints'], {}, tgt, set(O), D['halt'], need=need, S=set(S)).run(f['ops'])
     return {i: sorted(xs) for i, xs in sorted(nz.items())}

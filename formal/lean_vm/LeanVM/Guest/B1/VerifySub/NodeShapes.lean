@@ -112,7 +112,7 @@ def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub»
 /-- `verify_sub`'s call of `verify_tables`. -/
 def vsVtS : Stmt :=
   .call fn_idx% «verify_tables» ([341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344, 345, 343, 382, 380, 13].map .n)
-    ((List.range 6).map fun k => .n (383 + k))
+    ((List.range 6).map fun k => .n (631 + k))
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=

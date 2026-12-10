@@ -54,23 +54,23 @@ theorem vs_word_gen1 : word 2 0 = gen := by
 `g^(logMem - 1)`, `kb[0] = 1`, `kb[1] = g^logMem`, and the tables' log-heights read from `dims_g`. -/
 theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (hm : 1 ≤ logMem)
     (h42 : w 42 = gen ^ rate) (h50 : w 50 = gen ^ logMem) :
-    ς (.n 43) = gen ∧ ς (.n 44) = gen ^ (rate - 1) ∧ ς (.n 45) = gen ^ 3 ∧ ς (.n 50) = gen ^ logMem ∧
-      ς (.n 51) = gen ^ 30 ∧ ς (.n 55) = gen ^ 32 ∧ ς (.n 56) = gen ∧ ς (.n 57) = gen ^ (logMem - 1) ∧
-      ς (.n 62) = 1 ∧ ς (.n 63) = gen ^ logMem ∧ ∀ t < 6, ς (.n (64 + t)) = rdAt rd (w 49) (1 + t) := by
+    ς (.n 65) = gen ∧ ς (.n 66) = gen ^ (rate - 1) ∧ ς (.n 67) = gen ^ 3 ∧ ς (.n 72) = gen ^ logMem ∧
+      ς (.n 73) = gen ^ 30 ∧ ς (.n 77) = gen ^ 32 ∧ ς (.n 78) = gen ∧ ς (.n 79) = gen ^ (logMem - 1) ∧
+      ς (.n 84) = 1 ∧ ς (.n 85) = gen ^ logMem ∧ ∀ t < 6, ς (.n (86 + t)) = rdAt rd (w 49) (1 + t) := by
   have hG := vsSizesT_good (rd := rd) (w := w) hl
-  have hS6 : ∀ t < 6, Atom.load (.n (64 + t)) (.n 49) (1 + t) ∉ vsSL := by decide +kernel
-  have h43 : ς (.n 43) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h44 : ς (.n 44) = ς (.n 42) * (ς (.n 43))⁻¹ := vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
-  have h45 : ς (.n 45) = word 8 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h51 : ς (.n 51) = word 1073741824 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h55 : ς (.n 55) = word 4294967296 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h56 : ς (.n 56) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h57 : ς (.n 57) = ς (.n 50) * (ς (.n 56))⁻¹ := vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
-  have h62 : ς (.n 62) = word 1 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h63 : ς (.n 63) = ς (.n 50) := vsg_copy (hG _ (by simp [vsSizesT, vsCopy]))
-  have e50 : ς (.n 50) = gen ^ logMem := by rw [vs_w hl (by decide), h50]
-  have e43 : ς (.n 43) = gen := by rw [h43, vs_word_gen1]
-  have e56 : ς (.n 56) = gen := by rw [h56, vs_word_gen1]
+  have hS6 : ∀ t < 6, Atom.load (.n (86 + t)) (.n 71) (1 + t) ∉ vsSL := by decide +kernel
+  have h43 : ς (.n 65) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h44 : ς (.n 66) = ς (.n 64) * (ς (.n 65))⁻¹ := vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
+  have h45 : ς (.n 67) = word 8 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h51 : ς (.n 73) = word 1073741824 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h55 : ς (.n 77) = word 4294967296 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h56 : ς (.n 78) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h57 : ς (.n 79) = ς (.n 72) * (ς (.n 78))⁻¹ := vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
+  have h62 : ς (.n 84) = word 1 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h63 : ς (.n 85) = ς (.n 72) := vsg_copy (hG _ (by simp [vsSizesT, vsCopy]))
+  have e50 : ς (.n 72) = gen ^ logMem := by rw [vs_w hl (by decide), h50]
+  have e43 : ς (.n 65) = gen := by rw [h43, vs_word_gen1]
+  have e56 : ς (.n 78) = gen := by rw [h56, vs_word_gen1]
   refine ⟨e43, ?_, by rw [h45, show (8 : ℕ) = 2 ^ 3 from rfl, word_two_pow (by norm_num)], e50,
     by rw [h51, show (1073741824 : ℕ) = 2 ^ 30 from rfl, word_two_pow (by norm_num)],
     by rw [h55, show (4294967296 : ℕ) = 2 ^ 32 from rfl, word_two_pow (by norm_num)], e56, ?_,
@@ -88,12 +88,12 @@ theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (
 
 /-- **The stack's log's selector**: `g^(m - 20)` and its bound `g^10`. -/
 theorem vs_placeV (hl : args.length = 6) {m : ℕ} (hm : 20 ≤ m) (h205 : w 205 = gen ^ m) :
-    ς (.n 207) = gen ^ (m - 20) ∧ ς (.n 208) = gen ^ 10 := by
+    ς (.n 278) = gen ^ (m - 20) ∧ ς (.n 279) = gen ^ 10 := by
   have hG := vsPlaceT_good (rd := rd) (w := w) hl
-  have h206 : ς (.n 206) = vsGinv20 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
-  have h207 : ς (.n 207) = ς (.n 205) * ς (.n 206) :=
+  have h206 : ς (.n 277) = vsGinv20 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
+  have h207 : ς (.n 278) = ς (.n 276) * ς (.n 277) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsPlaceT, vsMul]))
-  have h208 : ς (.n 208) = word 1024 0 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
+  have h208 : ς (.n 279) = word 1024 0 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
   refine ⟨?_, by rw [h208, show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by norm_num)]⟩
   rw [h207, h206, vs_w hl (by decide), h205, show m = (m - 20) + 20 by omega, pow_add,
     Nat.add_sub_cancel, mul_assoc, mul_comm (gen ^ 20), vsGinv20_mul, mul_one]
@@ -116,7 +116,7 @@ theorem vsPushStep_ld (b : ℕ) :
 
 /-- **The push blocks' pointers**: `g_squares · kb[src]`. -/
 theorem vs_pushP (hl : args.length = 6) {b : ℕ} (hb : b < nPush) :
-    ς (.n (vsPushP b)) = ς (.n 4) * ς (.n (62 + Tables.blockKappaSrc.getD b 0)) := by
+    ς (.n (vsPushP b)) = ς (.n 4) * ς (.n (84 + Tables.blockKappaSrc.getD b 0)) := by
   have hb' : b < 41 := by rwa [nPush_eq] at hb
   have hm : vsMul (vsPushP b) 4 (62 + Tables.blockKappaSrc.getD b 0) ∈ vsPushT := by
     rw [vsPushT]
@@ -132,7 +132,7 @@ def vsChW (i : ℕ) : ℕ := if i = 0 then 409 else 467 + 4 * (i - 1)
 
 /-- The ring map's grind, inlined, on the honest valuation: its statements' equations. -/
 theorem vsMapGrind_good (hl : args.length = 6) :
-    ∀ s ∈ gcInlineOT 13 412 winTabAt (.n 410) (.n 4), GoodS rd vsSL w ς s := fun s hs ↦
+    ∀ s ∈ gcInlineOT 13 412 winTabAt (.n 663) (.n 4), GoodS rd vsSL w ς s := fun s hs ↦
   vsMapsT_good hl s (by
     rw [vsMapsT]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -141,17 +141,17 @@ theorem vsMapGrind_good (hl : args.length = 6) :
 /-- **The ring map**: its nonce read at `verify_keccak`'s cursor `w 405`, the grind's permutation's
 outputs, and the sixteen challenges' values, the oracle's. -/
 theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 405) 0 n) :
-    ς (.n 406) = n ∧ (∀ j < 3, ς (.n (409 + j)) = w (409 + j)) ∧
+    ς (.n 654) = n ∧ (∀ j < 3, ς (.n (662 + j)) = w (409 + j)) ∧
       ∀ i < 16, ς (.n (vsCh i)) = w (vsChW i) := by
   have hG := vsMapsT_good (rd := rd) (w := w) hl
-  have hn' : LoadHolds rd (ς (.n 405)) 0 n := by rw [vs_w hl (by decide)]; exact hn
-  have e406 : ς (.n 406) = n :=
+  have hn' : LoadHolds rd (ς (.n 653)) 0 n := by rw [vs_w hl (by decide)]; exact hn
+  have e406 : ς (.n 654) = n :=
     vsg_read (hG _ (by simp [vsMapsT, fsNonceT])) (by decide +kernel) hn'
-  have hk := hG _ (show permA (permIns 1 [.n 407, .n 408] 8) (.n 404) (vsRun 409 3) ∈ vsMapsT by
+  have hk := hG _ (show permA (permIns 1 [.n 655, .n 656] 8) (.n 652) (vsRun 409 3) ∈ vsMapsT by
     rw [vsMapsT]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))))
-  have o409 : ∀ j < 3, ς (.n (409 + j)) = w (409 + j) := fun j hj ↦ vsg_keccakOut hk (by simp [vsRun]; omega)
+  have o409 : ∀ j < 3, ς (.n (662 + j)) = w (409 + j) := fun j hj ↦ vsg_keccakOut hk (by simp [vsRun]; omega)
   refine ⟨e406, o409, fun i hi ↦ ?_⟩
   by_cases h0 : i = 0
   · subst h0
@@ -238,11 +238,11 @@ theorem vsLamStep_mem {i : ℕ} (hi : i < vsBatched) {s : Stmt} (hs : s ∈ vsLa
 /-- **`λ` and the batched target**: `λ` the oracle's, each batched claim's value read where it
 sits, the target and the power updated, and the out-of-domain value added. -/
 theorem vs_lamV (hl : args.length = 6) :
-    ς (.n 1042) = w 1042 ∧
-      (∀ i < vsBatched, ς (.n (1046 + 4 * i)) = ς (.n (vsPw i)) * ς (.n (1045 + 4 * i)) ∧
-        ς (.n (1047 + 4 * i)) = ς (.n (vsTg i)) + ς (.n (1046 + 4 * i)) ∧
-        ς (.n (1048 + 4 * i)) = ς (.n (vsPw i)) * ς (.n 1042)) ∧
-      ς (.n 1534) = ς (.n 1532) * ς (.n 1533) ∧ ς (.n 1535) = ς (.n 1531) + ς (.n 1534) := by
+    ς (.n 1455) = w 1042 ∧
+      (∀ i < vsBatched, ς (.n (1469 + 4 * i)) = ς (.n (vsPw i)) * ς (.n (1468 + 4 * i)) ∧
+        ς (.n (1470 + 4 * i)) = ς (.n (vsTg i)) + ς (.n (1469 + 4 * i)) ∧
+        ς (.n (1471 + 4 * i)) = ς (.n (vsPw i)) * ς (.n 1455)) ∧
+      ς (.n 2009) = ς (.n 2007) * ς (.n 2008) ∧ ς (.n 2010) = ς (.n 2006) + ς (.n 2009) := by
   have hG := vsLamT_good (rd := rd) (w := w) hl
   refine ⟨vsg_keccakOut (hG _ (by rw [vsLamT]; exact List.mem_append_left _ List.mem_cons_self))
     (by simp [vsRun]), fun i hi ↦ ?_, ?_, ?_⟩
@@ -265,11 +265,11 @@ theorem vs_lamV (hl : args.length = 6) :
 
 /-- **The tail's values**: the stream's pointer past `verify_keccak`'s cursor, `tabs`. -/
 theorem vs_tailV (hl : args.length = 6) :
-    ς (.n 1537) = w 405 * gen ∧ ς (.n 1539) = ς (.n 4) * gen ^ winTabAt := by
+    ς (.n 2013) = w 405 * gen ∧ ς (.n 2015) = ς (.n 4) * gen ^ winTabAt := by
   have hG : ∀ s ∈ [vsConst 1536 (word 2 0), vsMul 1537 405 1536] ⧺ vsTabsT 1538 1539,
       GoodS rd vsSL w ς s := vs_goodL hl (n := 1554) (by decide +kernel)
-  have c : ς (.n 1536) = word 2 0 := vsg_const (hG _ (by simp [vsConst]))
-  have m : ς (.n 1537) = ς (.n 405) * ς (.n 1536) :=
+  have c : ς (.n 2012) = word 2 0 := vsg_const (hG _ (by simp [vsConst]))
+  have m : ς (.n 2013) = ς (.n 653) * ς (.n 2012) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsMul]))
   refine ⟨by rw [m, c, vs_word_gen1, vs_w hl (by decide)], vsg_tabs (by decide) fun s hs ↦ hG s
     (List.mem_append_right _ hs)⟩

@@ -28,11 +28,6 @@ impl Execution {
     pub fn rows(&self) -> [usize; crate::tables::N_TABLES] {
         self.trace.row_counts()
     }
-
-    /// The `KECCAK` rows' `(pc, fp)` in run order, the table's.
-    pub fn keccak_rows(&self) -> Vec<(u32, u32)> {
-        self.trace.keccak.iter().map(|row| (row.pc, row.fp)).collect()
-    }
 }
 
 /// A cell's write state. A cell not `Written` holds zero; a `DEREF` between two
@@ -145,11 +140,13 @@ pub enum Fault {
     KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes, the longest a stack can commit: every step is a row
-/// of at least `MIN_COMMITTED_COLUMNS` committed columns.
-const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
-// A row touches at most a `KECCAK` row's cells, so every access count fits the `u32` exponent.
-const _: () = assert!(crate::keccak::ROW_CELLS * MAX_STEPS < u32::MAX as usize);
+/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
+const MAX_STEPS: usize = {
+    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
+    if commit < counts { commit } else { counts }
+};
 
 impl ExecError {
     #[cold]
@@ -671,98 +668,37 @@ pub fn execute(
                 }
             }
             Op::Keccak { .. } => {
-                use verifier::keccak::{output_words, window_word};
-                use verifier::layout::{KECCAK_SPLITS, keccak_cell_lanes};
-                let k = crate::tables::KeccakOp::of(&op);
+                let k = isa::KeccakOp::of(&op);
                 let fl = k.flags;
-                let bad = |cell| fail(Fault::KeccakInput { cell });
-                // The message cells, then the capacity cells, then the low part.
-                let mut cells = [0; isa::STATE_CELLS + 1];
-                let mut input = [F128::ZERO; isa::STATE_CELLS + 1];
-                for c in 0..isa::STATE_CELLS {
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut cells = [0; verifier::layout::KECCAK_READ_CELLS];
+                for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
-                    cells[c] = at(at(fp, offset)?, step)?;
+                    *cell = at(at(fp, offset)?, step)?;
                 }
-                cells[isa::STATE_CELLS] = at(fp, k.lo())?;
-                for (word, &cell) in input.iter_mut().zip(&cells) {
-                    *word = m.read(cell);
-                }
-                // `fill`, the limb that holds no lane, then a placed write's `fill0` and `fill1`.
-                let mut fill = [0u64; 3];
-                fill[0] = if fl.in_odd {
-                    input[0].c0
-                } else {
-                    input[isa::RATE_CELLS - 1].c1
-                };
-                // The immediate is added to the address cell's high limb.
-                input[2].c1 ^= fl.imm;
-                let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
-                // The address cell holds its lanes byte-reversed.
-                if fl.be {
-                    lanes[3] = input[2].c0.swap_bytes();
-                    lanes[4] = input[2].c1.swap_bytes();
-                }
-                // Under a split the cell's bytes below the split point are the low part's, and the cell's are zero; with
-                // none the low part is a zero cell.
-                let lo_cell = input[isa::STATE_CELLS];
-                let split = KECCAK_SPLITS.iter().find(|&&(p, _, _)| fl.split == Some(p as u8));
-                match split {
-                    Some(&(p, c, _)) => {
-                        let low = (1u64 << (8 * (p + 8 - 16 * c))) - 1;
-                        let lane = 2 * c - 1;
-                        if lanes[lane] & low != 0 {
-                            return Err(bad(cells[c]));
-                        }
-                        if lo_cell.c0 & !low != 0 || lo_cell.c1 != 0 {
-                            return Err(bad(cells[isa::STATE_CELLS]));
-                        }
-                        lanes[lane] |= lo_cell.c0;
-                    }
-                    None if !lo_cell.is_zero() => return Err(bad(cells[isa::STATE_CELLS])),
-                    None => {}
-                }
+                let reads = cells.map(|cell| m.read(cell).to_limbs());
+                let (mut lanes, fill) =
+                    isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_inputs.push(lanes);
                 // The Keccak reduction proves the output; the run computes it for the later reads.
                 primitives::hash::keccak_f(&mut lanes);
                 let base = at(fp, k.out())?;
                 let mut written = [None; isa::STATE_CELLS];
-                if let Some(o) = fl.place {
-                    // The output's 18 bytes at byte `o` of the two cells, the other bytes the cells' own.
-                    let out = output_words(&lanes);
-                    let (a, b) = (base, at(base, 1)?);
-                    let (ca, cb) = (m.get(a), m.get(b));
-                    let mut limbs = [ca.c0, ca.c1, cb.c0, cb.c1];
-                    let (first, o) = (usize::from(o >= 8), usize::from(o % 8));
-                    let mask = |lo: usize, hi: usize| -> u64 {
-                        let bits = |b: usize| if b >= 8 { u64::MAX } else { (1u64 << (8 * b)) - 1 };
-                        bits(hi) & !bits(lo)
-                    };
-                    let own = [
-                        (out[window_word(-(o as isize))], mask(o, 8)),
-                        (out[window_word(8 - o as isize)], u64::MAX),
-                        (out[window_word(16 - o as isize)], mask(0, o + 2)),
-                    ];
-                    let fill_lo = limbs[first] & mask(0, o);
-                    let fill_hi = limbs[first + 2] & mask(o + 2, 8);
-                    fill[1] = limbs[if first == 1 { 0 } else { 3 }];
-                    fill[2] = fill_lo | fill_hi;
-                    for (j, (word, own)) in own.into_iter().enumerate() {
-                        let limb = &mut limbs[first + j];
-                        *limb = (*limb & !own) | (word & own);
+                // A placed write's `fill0` and `fill1`.
+                let mut placed = [0; 2];
+                let words = match fl.place {
+                    Some(o) => {
+                        let prior = [m.get(base).to_limbs(), m.get(at(base, 1)?).to_limbs()];
+                        let (words, fills) = isa::place_value(prior, &lanes, usize::from(o));
+                        placed = fills;
+                        words.to_vec()
                     }
-                    m.put(a, F128::new(limbs[0], limbs[1])).map_err(fail)?;
-                    m.put(b, F128::new(limbs[2], limbs[3])).map_err(fail)?;
-                    written[0] = Some(a);
-                    written[1] = Some(b);
-                } else {
-                    // The first cells of the state in the layout `out_odd` names, a limb with no lane zero.
-                    let limb = |lane: Option<usize>| lane.map_or(0, |l| lanes[l]);
-                    let layout = keccak_cell_lanes(fl.out_odd);
-                    for (c, (slot, (lo, hi))) in written.iter_mut().zip(layout).take(fl.written()).enumerate() {
-                        let cell = at(base, c as u32)?;
-                        m.put(cell, F128::new(limb(lo), limb(hi))).map_err(fail)?;
-                        *slot = Some(cell);
-                    }
+                    None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
+                };
+                for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
+                    let cell = at(base, c as u32)?;
+                    m.put(cell, F128::from_limbs(word)).map_err(fail)?;
+                    *slot = Some(cell);
                 }
                 // In flush order, so a cell two operands alias pairs each access with its own count. A cell not
                 // written keeps count 0.
@@ -780,7 +716,7 @@ pub fn execute(
                     fp,
                     r,
                     bytecode_read,
-                    fill,
+                    fill: [fill, placed[0], placed[1]],
                 });
                 pc += 1;
             }

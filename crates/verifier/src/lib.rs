@@ -21,7 +21,7 @@ mod ring_switch;
 mod transcript;
 mod whir;
 
-pub use bytecode::{Bytecode, keccak_flags_are_valid};
+pub use bytecode::{Bytecode, KECCAK_BYTECODE_FLAG_SLOT, keccak_flags_are_valid};
 pub use field::{E, K};
 pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,
@@ -261,24 +261,23 @@ pub fn verify_keccak_batch(
 pub const KECCAK_WORD_BITS: usize = 7;
 pub const KECCAK_INPUT_BASE: usize = 48;
 const _: () = assert!(OUTPUT_WORDS <= KECCAK_INPUT_BASE && KECCAK_INPUT_BASE + INPUT_WORDS <= 1 << KECCAK_WORD_BITS);
+// The public input, word and segment challenges are one verifier message: its error stays at most 8/|E|, no grind.
+const _: () = assert!(
+    transcript::grinding_bits(
+        (KECCAK_WORD_BITS + (ROUNDS / layout::KECCAK_DEPTH).next_power_of_two().ilog2() as usize) as u128
+    ) == 0
+);
 
 /// The KECCAK table's claims at its point on the output words, `out`, and the input words, `input`, as one claim on the
 /// output's bits and one on the input words, batched by an `eq` table over [`KECCAK_WORD_BITS`] challenges (degree 7
-/// in them): what the Keccak reduction takes.
-fn keccak_claims(transcript: &mut Transcript, out: &[E], input: &[E]) -> Result<KeccakClaims, VerifierError> {
+/// in them): what the Keccak reduction takes. Each is its weights, per bit and per word, and its value.
+fn keccak_claims(transcript: &mut Transcript, out: &[E], input: &[E]) -> [(Vec<E>, E); 2] {
     let weights = eq_kernel(&transcript.samples(KECCAK_WORD_BITS));
     let (w_out, w_in) = (&weights[..OUTPUT_WORDS], &weights[KECCAK_INPUT_BASE..][..INPUT_WORDS]);
-    Ok(KeccakClaims {
-        output: (output_weights(w_out), dot(w_out, out)),
-        inputs: (w_in.to_vec(), dot(w_in, input)),
-    })
-}
-
-/// The KECCAK table's two claims: the output's, a weight per bit and its value, and the input words', a weight per word
-/// and its value.
-struct KeccakClaims {
-    output: (Vec<E>, E),
-    inputs: (Vec<E>, E),
+    [
+        (output_weights(w_out), dot(w_out, out)),
+        (w_in.to_vec(), dot(w_in, input)),
+    ]
 }
 
 fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: bool) -> Result<Summary, VerifierError> {
@@ -362,12 +361,11 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
     let keccak_start = transcript.scalars_read();
-    let words = keccak_claims(
+    let [output, inputs] = keccak_claims(
         &mut transcript,
         &values[KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS],
         &values[KECCAK_INW..KECCAK_INW + INPUT_WORDS],
-    )?;
-    let (output, inputs) = (&words.output, &words.inputs);
+    );
     let (opening, slices) = verify_keccak(
         &mut transcript,
         layout.keccak,

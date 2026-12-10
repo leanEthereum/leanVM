@@ -1,8 +1,8 @@
-//! The one-time signature, WOTS+C: `v` hash chains of `2^w - 1` steps, and a
+//! The one-time signature, WOTS+C: `v` hash chains of `w - 1` steps, and a
 //! target-sum code in place of the Winternitz checksum.
 //!
 //! The message digest of key `e` is `H(R | P | root | FRAME | M | BE32(e))`, its first `n` bytes read as `v` digits of
-//! `w` bits, most significant first within a byte. It is a codeword when they sum to `T`. The signer grinds the
+//! `log2 w` bits, most significant first within a byte. It is a codeword when they sum to `T`. The signer grinds the
 //! randomizer `R` until it is, one permutation a trial.
 
 use keccak256::{OUT_LEN, RATE};
@@ -224,39 +224,16 @@ pub(crate) fn wots_public_leaves(pp: &PublicParam, seed: &SecretKey, first: Leaf
     th_many(pp, ends.map(|(k, &ends)| (wots_pk_adrs(first + k as u32), ends)))
 }
 
-/// [`wots_secrets`] of the `n` keys from `first`, squeezed in lockstep: one state per key, the keys' chains in order.
+/// [`wots_secrets`] of the `n` keys from `first`, the keys' chains in order.
 #[cfg(feature = "std")]
 fn wots_secrets_many(pp: &PublicParam, seed: &SecretKey, first: LeafIndex, n: usize) -> Vec<Digest> {
-    const LEN: usize = V * N;
-    let mut states: Vec<_> = (0..n as u32)
-        .map(|k| absorbed(&[&pp[..], &adrs(ADRS_WOTS_PRF, first + k, 0, 0), seed].concat()))
+    const LEN: usize = PREFIX_LEN + SECRET_KEY_LEN;
+    let inputs: Vec<u8> = (0..n as u32)
+        .flat_map(|k| [&pp[..], &adrs(ADRS_WOTS_PRF, first + k, 0, 0), seed].concat())
         .collect();
     let mut out = vec![[0; N]; n * V];
-    for at in (0..LEN).step_by(RATE) {
-        keccak256::keccak_f_many(&mut states);
-        for (state, out) in states.iter().zip(out.as_flattened_mut().as_chunks_mut::<LEN>().0) {
-            let rate = state.iter().flat_map(|lane| lane.to_le_bytes());
-            for (byte, from) in out[at..(at + RATE).min(LEN)].iter_mut().zip(rate) {
-                *byte = from;
-            }
-        }
-    }
+    keccak256::shake256_many(&inputs, LEN, out.as_flattened_mut(), V * N);
     out
-}
-
-/// The state before SHAKE256's first permutation of `input`, shorter than a block: the input and its padding, the
-/// byte after it `0x1F`, SHAKE256's domain bits `1111` and the padding's first bit.
-#[cfg(feature = "std")]
-fn absorbed(input: &[u8]) -> [u64; keccak256::STATE_LANES] {
-    let mut block = [0; RATE];
-    block[..input.len()].copy_from_slice(input);
-    block[input.len()] ^= 0x1F;
-    block[RATE - 1] ^= keccak256::PAD_LAST;
-    let mut state = [0; keccak256::STATE_LANES];
-    for (lane, bytes) in state.iter_mut().zip(block.as_chunks::<8>().0) {
-        *lane = u64::from_le_bytes(*bytes);
-    }
-    state
 }
 
 #[cfg(all(test, feature = "std"))]

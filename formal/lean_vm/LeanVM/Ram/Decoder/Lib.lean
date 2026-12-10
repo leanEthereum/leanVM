@@ -46,7 +46,6 @@ ram_enc LeanVM.Guest.B1.Sig.XName
 ram_enc LeanVM.Guest.B1.Sig.SphName
 ram_enc LeanVM.Protocol.Compile.Read
 ram_enc LeanXmss.PublicKeyFields
-ram_enc Sphincs.PublicKeyFields
 
 /-! ## The tables, literals of the program
 
@@ -88,9 +87,14 @@ ram_literal xmssPcs_enc sphincsPcs_enc
 
 theorem xmssWordsList_length : Fast.xmssWordsList.length = 111 := rfl
 
-theorem spWordsList_length : Fast.spWordsList.length = 83 := rfl
+theorem spWordsList_length : Fast.spWordsList.length = 62 := rfl
 
-theorem spLayerWordsList_length : Fast.spLayerWordsList.length = 100 := rfl
+theorem spLayerWordsList_length : Fast.spLayerWordsList.length = 59 := rfl
+
+/-- A leanSPHINCS signature's bytes, a number. -/
+theorem signatureByteCount_eq : Sphincs.signatureByteCount = 5646 := rfl
+
+ram_rewrite signatureByteCount_eq
 
 ram_rewrite xmssWordsList_length
 ram_rewrite spWordsList_length
@@ -180,11 +184,6 @@ ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
 ram_measure digestsBytesFrom := fun n _ i _ ↦ n - i
-ram_measure spDigestsBytesFrom := fun n _ i _ ↦ n - i
-ram_measure forsBytesFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
-ram_measure layersBytesFrom := fun _ i _ ↦ Sphincs.layerCount - i
-
-ram_rewrite LeanVM.Ram.Lang.Flat.layers_eq_layerAt
 
 /-! ## A cell's bits, as their number -/
 
@@ -270,7 +269,7 @@ theorem streamWindow_eq (c : Fin 8) (a b : E) :
 
 ram_rewrite streamWindow_eq
 ram_rewrite xmssToSignature_eq
-ram_rewrite sphincsToSignature_eq
+ram_rewrite sphincsOfBytes_eq
 
 /-! ## Claims from their cells (`Guest/B1/Main/ClaimParse.lean`), the bytes read once -/
 

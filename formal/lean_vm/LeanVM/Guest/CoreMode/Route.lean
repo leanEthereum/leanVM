@@ -89,7 +89,7 @@ noncomputable def cellPRK (c : V → ℕ) (D : FnV) (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
       (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun vs ↦ vs.all (valCellK c D))
@@ -458,16 +458,14 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
   unfold selGo cellB
   rw [h]
 
-/-- **A function's part in the semantic contracts**, its callees `en`: `main` has none, nor tokens; and it is one whose
+/-- **A function's part in the semantic contracts**, its callees `en`: `main` has none; and it is one whose
 obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
-the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, its certificate a word's
-pass with no token value if those proofs ask it (`FnReg.semWo`), the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
+the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
 noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
-  (!Cf.X.main || ((FnReg.semOf Cf.fn.id).isNone && Cf.frame.tsig.none)) &&
+  (!Cf.X.main || (FnReg.semOf Cf.fn.id).isNone) &&
     match FnReg.semFns.lookup Cf.fn.id with
     | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
-        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK) &&
-        (!FnReg.semWo.contains Cf.fn.id || Cf.H.wordOnly)
+        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK)
     | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
         en.all fun p ↦ (FnReg.semOf p.1).isNone
 
@@ -504,9 +502,8 @@ kernel_lit semFnsBits : ℕ := keyBits (FnReg.semFns.map (·.1))
 /-- `semB` reading the registries' keys from their bits: a function off the hand-proved list without a search of the
 lists (`semBK_eq`). -/
 noncomputable def semBK (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
-  Bool.rec ((!Cf.X.main || (!semsBits.testBit Cf.fn.id && Cf.frame.tsig.none)) &&
-      (Cf.xpre.isEmpty && Cf.xpost.isEmpty &&
-        !semsBits.testBit Cf.fn.id && en.all fun p ↦ !semsBits.testBit p.1))
+  Bool.rec ((!Cf.X.main || !semsBits.testBit Cf.fn.id) && (Cf.xpre.isEmpty && Cf.xpost.isEmpty &&
+      !semsBits.testBit Cf.fn.id && en.all fun p ↦ !semsBits.testBit p.1))
     (semB en Cf) (semFnsBits.testBit Cf.fn.id)
 
 theorem semOf_isNone (f : FnId) : (FnReg.semOf f).isNone = !semsBits.testBit f := by
@@ -572,26 +569,20 @@ theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.i
   exact h4 _ (ctxOf_callee hg).1
 
 /-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, but in a loop
-frame run cells its semantic contract may name are guaranteed at return (`faNeed`), the runs its proofs take as
-written at entry are its heap signature's, and its certificate is a word's pass with no token value if its proofs ask
-it. -/
+frame run cells its semantic contract may name are guaranteed at return (`faNeed`), and the runs its proofs take as
+written at entry are its heap signature's. -/
 theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bool)}
     (hx : FnReg.semFns.lookup Cf.fn.id = some x) :
     (∀ q ∈ Cf.xpre, x.1 q = true) ∧ (∀ q ∈ Cf.xpost, x.2 q = true) ∧
-      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) ∧
-      (Cf.fn.id ∈ FnReg.semWo → Cf.H.wordOnly = true) := by
+      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) := by
   obtain ⟨j, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
-  refine ⟨hsb.2.1.1.1.1, hsb.2.1.1.1.2, hsb.2.1.1.2, fun q hq ↦ ?_, fun hw ↦ ?_⟩
-  swap
-  · have h2 := hsb.2.2
-    rwa [List.contains_iff_mem.mpr hw, Bool.not_true, Bool.false_or] at h2
-  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.1.2 q hq)
+  refine ⟨hsb.2.1.1.1, hsb.2.1.1.2, hsb.2.1.2, fun q hq ↦ ?_⟩
+  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.2 q hq)
   rwa [CRun.eqK_iff.mp he]
 
-/-- `main` has no semantic contract and no tokens. -/
-theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) :
-    Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true := by
+/-- `main` has no semantic contract. -/
+theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) : Cf.sm Cf.fn.id = none := by
   obtain ⟨j, -, -, -, -, -, hsm, hsb⟩ := h
   simp only [semB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at hsb
   rw [hsm]

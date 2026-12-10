@@ -305,13 +305,13 @@ theorem refRetok_same (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (t 
 /-- **The reference's free occurrences take the entries their hints pop**, from the tree's free entries on the
 reader of the memory it is built on. -/
 theorem kfEnts_ref {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {t : Tree} {κ : ℕ} {M : MemoryImage κ}
-    {d : KDec} (h : FreeEnts iv s w t (Reader.freeOf M.read) d) {C : Ctx}
+    {d : KDec} (h : FreeEnts iv s w t M.read d) {C : Ctx}
     (hC : Prover.Exec.Ctx.of guestProgram (refRetok (refOf iv s w t M)).adv = .ok C) :
     ∀ j e, ((refRetok (refOf iv s w t M)).T.kEnts coreProgram d)[j]? = some (some e) →
       ∃ S i, KfAt (refRetok (refOf iv s w t M)).T (refRetok (refOf iv s w t M)).rd0 j S i ∧
         e = streamEntry C S i := by
   intro j e hj
-  obtain ⟨hK, hM⟩ := refRetok_same iv s w t M (Reader.freeOf M.read) (refRetok (refOf iv s w t M)).rd0
+  obtain ⟨hK, hM⟩ := refRetok_same iv s w t M M.read (refRetok (refOf iv s w t M)).rd0
   rw [hK] at hj
   obtain ⟨S, i, hk, hH⟩ := h j e hj
   refine ⟨S, i, hk.of_erase hM, ?_⟩

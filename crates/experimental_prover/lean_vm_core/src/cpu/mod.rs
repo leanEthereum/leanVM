@@ -181,29 +181,17 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims
         &weights[verifier::KECCAK_INPUT_BASE..][..INPUT_WORDS],
     );
     let out_evals = &claims.evals[tables::keccakt::V_OUT..][..OUTPUT_WORDS];
+    // A verifier helper's weights of the word weights `words`, in the prover's field.
+    let scalars = |words: &[F128], weights: fn(&[verifier::E]) -> Vec<verifier::E>| -> Vec<F128> {
+        let words: Vec<_> = words.iter().map(to_scalar).collect();
+        weights(&words).into_iter().map(from_scalar).collect()
+    };
     keccak_gkr::OutputClaim {
         instance: claims.chi.clone(),
-        weights: verifier::keccak::output_weights(&out.iter().map(to_scalar).collect::<Vec<_>>())
-            .into_iter()
-            .map(from_scalar)
-            .collect(),
+        weights: scalars(out, verifier::keccak::output_weights),
         value: out.iter().zip(out_evals).map(|(&w, &v)| w * v).sum(),
-        block_weights: block_weights(input),
+        block_weights: scalars(input, verifier::keccak::input_weights),
     }
-}
-
-/// The committed block's weights, per slot and bit, of a claim combining the input words by `input_weights`: bit `z`
-/// of a word weighs `x^z`.
-fn block_weights(input_weights: &[F128]) -> Vec<F128> {
-    let mut weights = vec![F128::ZERO; 64 << crate::keccak::SLOT_LOG];
-    for (v, &weight) in input_weights.iter().enumerate() {
-        for win in verifier::keccak::input_word_windows(v) {
-            for z in 0..win.len {
-                weights[64 * win.slot + win.from + z] += weight * F128::new(1 << (win.to + z), 0);
-            }
-        }
-    }
-    weights
 }
 
 /// Prove the program on the given public input and witness ([`execute`]): run it (witness generation),

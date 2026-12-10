@@ -38,7 +38,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E →
 
 /-- A range check against `g^a` (`a ≤ 32`): the value is `g^e`, `e ≤ a`, on any memory (the two
 reads put both factors among the memory's `g`-powers, so their exponents add up to `a`). -/
-theorem rc_pow {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {x y t1 t2 k : V}
+theorem rc_pow {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read) {x y t1 t2 k : V}
     {a : ℕ} (ha : a ≤ 32) (hk : σ k = gen ^ a) (h : (Atom.rangeCheck x y t1 t2 k).Holds rd σ) :
     ∃ e ≤ a, σ x = gen ^ e := by
   obtain ⟨⟨hx, h1⟩, m, ⟨hy, h2⟩⟩ := h
@@ -64,14 +64,14 @@ theorem gen_pow_eq_iff {a b : ℕ} (ha : a < 2 ^ 40) (hb : b < 2 ^ 40) (h : gen 
 
 /-- **The sizes**: the rate exponent (word `39`, `rate_sel = 44`) and the memory's log-size (word
 `15`, `g^logMem = 50`), `dims_g` (`49`), `kb` in the frame (`62 .. 69`) and `kappa_base` (`61`). -/
-theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read)
+theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd))
     (h : Stmt.HoldsList C rd σ vsSizesT next kret) :
-    ∃ lir logMem : ℕ, 1 ≤ lir ∧ lir ≤ 4 ∧ σ (.n 39) = eOfNat lir ∧ σ (.n 44) = gen ^ (lir - 1) ∧
-      1 ≤ logMem ∧ logMem ≤ 30 ∧ σ (.n 15) = eOfNat logMem ∧ σ (.n 50) = gen ^ logMem ∧
-      ∃ ds : List E, ds.length = Tables.nTables ∧ ReadsAt rd (σ (.n 49)) (gen ^ logMem :: ds) ∧
-        ReadsAt rd (σ (.n 61)) (1 :: gen ^ logMem :: ds) ∧
-        (∀ s < Tables.nTables + 2, σ (.n (62 + s)) = (1 :: gen ^ logMem :: ds).getD s 0) ∧ next := by
+    ∃ lir logMem : ℕ, 1 ≤ lir ∧ lir ≤ 4 ∧ σ (.n 61) = eOfNat lir ∧ σ (.n 66) = gen ^ (lir - 1) ∧
+      1 ≤ logMem ∧ logMem ≤ 30 ∧ σ (.n 27) = eOfNat logMem ∧ σ (.n 72) = gen ^ logMem ∧
+      ∃ ds : List E, ds.length = Tables.nTables ∧ ReadsAt rd (σ (.n 71)) (gen ^ logMem :: ds) ∧
+        ReadsAt rd (σ (.n 83)) (1 :: gen ^ logMem :: ds) ∧
+        (∀ s < Tables.nTables + 2, σ (.n (84 + s)) = (1 :: gen ^ logMem :: ds).getD s 0) ∧ next := by
   rw [vsSizesT, show (List.range Tables.nTables) = [0, 1, 2, 3, 4, 5] from rfl,
     show (List.range (Tables.nTables + 2)) = [0, 1, 2, 3, 4, 5, 6, 7] from rfl] at h
   simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, Stmt.HoldsList,
@@ -98,10 +98,10 @@ theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : 
     rw [hr50, h57, e56, show (2 : ℕ) = 2 ^ 1 from rfl, word_two_pow (by norm_num),
       ← pow_add] at m50
     exact gen_pow_eq_iff (by omega) (by omega) m50
-  have h62 : σ (.n 62) = 1 := by rw [e62, word_one]
-  have h63 : σ (.n 63) = gen ^ m := by rw [cp63, hr50]
+  have h62 : σ (.n 84) = 1 := by rw [e62, word_one]
+  have h63 : σ (.n 85) = gen ^ m := by rw [cp63, hr50]
   refine ⟨n, m, by omega, by omega, h39, by rw [h44, hne]; rfl, by omega, by omega, h15, hr50,
-    [σ (.n 64), σ (.n 65), σ (.n 66), σ (.n 67), σ (.n 68), σ (.n 69)], rfl, ?_, ?_,
+    [σ (.n 86), σ (.n 87), σ (.n 88), σ (.n 89), σ (.n 90), σ (.n 91)], rfl, ?_, ?_,
     fun s hs ↦ ?_, hn⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
@@ -132,7 +132,7 @@ theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : 
 
 /-! ## The push total -/
 
-theorem blockKappaSrc_lt : ∀ b < 41, Tables.blockKappaSrc.getD b 0 < 8 := by
+theorem blockKappaSrc_lt : ∀ b < 54, Tables.blockKappaSrc.getD b 0 < 8 := by
   decide +kernel
 
 theorem kbase_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32) (s : ℕ) :
@@ -148,14 +148,14 @@ theorem kbase_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm 
     · exact hm
     · have := hh x hmem; omega
 
-theorem push_adj : ∀ b < 41, Tables.blockKappaAdj b ≠ 0 → Tables.blockKappaSrc.getD b 0 = 0 := by
+theorem push_adj : ∀ b < 54, Tables.blockKappaAdj b ≠ 0 → Tables.blockKappaSrc.getD b 0 = 0 := by
   decide +kernel
 
-theorem push_adj_le : ∀ b < 41, Tables.blockKappaAdj b ≤ 19 := by
+theorem push_adj_le : ∀ b < 54, Tables.blockKappaAdj b ≤ 19 := by
   decide +kernel
 
 theorem pushKappa_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    {b : ℕ} (hb : b < 41) : pushKappa logMem hs b < 34 := by
+    {b : ℕ} (hb : b < 54) : pushKappa logMem hs b < 34 := by
   unfold pushKappa
   by_cases h0 : Tables.blockKappaAdj b = 0
   · have := kbase_le hh hm (Tables.blockKappaSrc.getD b 0); omega
@@ -174,17 +174,17 @@ theorem push_read (hexp : ExpTables rd (σ (.n 4))) {kb q a : V} {k adj : ℕ} (
 
 theorem push_block (hexp : ExpTables rd (σ (.n 4))) {logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkbv : ∀ s < 8, σ (.n (62 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
-    {b : ℕ} (hb : b < 41) {q a : V}
-    (ha : σ a = σ (.n 4) * σ (.n (62 + Tables.blockKappaSrc.getD b 0)))
+    (hkbv : ∀ s < 8, σ (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
+    {b : ℕ} (hb : b < 54) {q a : V}
+    (ha : σ a = σ (.n 4) * σ (.n (84 + Tables.blockKappaSrc.getD b 0)))
     (hq : LoadHolds rd (σ a) (Tables.blockKappaAdj b) (σ q)) :
     σ q = gen ^ 2 ^ pushKappa logMem hs b :=
   push_read hexp (pushKappa_lt hh hm hb) (hkbv _ (blockKappaSrc_lt b hb)) ha hq
 
 theorem push_loop (hexp : ExpTables rd (σ (.n 4))) {logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkbv : ∀ s < 8, σ (.n (62 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0)) :
-    ∀ n < 41, ∀ {nx : Prop},
+    (hkbv : ∀ s < 8, σ (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0)) :
+    ∀ n < 54, ∀ {nx : Prop},
       Stmt.HoldsList C rd σ ((List.range (n + 1)).flatMap vsPushStep) nx kret →
       σ (.n (vsPV n)) = gen ^ ((List.range (n + 1)).map fun b ↦ 2 ^ pushKappa logMem hs b).sum ∧ nx := by
   intro n
@@ -217,7 +217,7 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
     pushTotal logMem hs < 2 ^ 40 := by
   unfold pushTotal
   rw [nPush_eq]
-  have hle := List.sum_le_length_nsmul ((List.range 41).map fun b ↦ 2 ^ pushKappa logMem hs b)
+  have hle := List.sum_le_length_nsmul ((List.range 54).map fun b ↦ 2 ^ pushKappa logMem hs b)
     (2 ^ 33) (by
       intro x hx
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hx
@@ -228,12 +228,12 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
 
 /-- **The push total**: the bus depth (`192`) is `g^(log2Ceil Σ)` over the push blocks'
 `Σ 2^κ_b`. -/
-theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd.read = L.read)
+theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hexp : ExpTables rd (σ (.n 4)))
     {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkbv : ∀ s < 8, σ (.n (62 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
+    (hkbv : ∀ s < 8, σ (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     (h : Stmt.HoldsList C rd σ vsPushT next kret) :
-    σ (.n 192) = gen ^ log2Ceil (pushTotal logMem hs) ∧ log2Ceil (pushTotal logMem hs) < 34 ∧
+    σ (.n 253) = gen ^ log2Ceil (pushTotal logMem hs) ∧ log2Ceil (pushTotal logMem hs) < 34 ∧
       next := by
   unfold vsPushT at h
   rw [holdsList_append, nPush_eq] at h
@@ -241,7 +241,7 @@ theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memory
   simp only [Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc, List.map_cons, List.map_nil, Atom.Holds,
     true_and] at h
   obtain ⟨hc, hn⟩ := h
-  replace hp : σ (.n 191) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
+  replace hp : σ (.n 213) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
   have hr := (log2_holds.1 hκ hκ6 L _ _ (hrd ▸ hexp) rd hrd _).1 (hC _ _ _ hc)
   rw [hp, meaningLog2CeilExp_pow (by norm_num) (by have := push_sum_lt hh hm; omega)] at hr
   simp only [List.cons.injEq, and_true, Nat.zero_max] at hr

@@ -11,6 +11,8 @@ public import Statement.LeanXmss
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Facts.Lanes
+import LeanVM.Guest.Value.KeccakEval
+import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -18,14 +20,13 @@ import Mathlib.Tactic.IntervalCases
 # Rows as blocks
 
 A row's input state is compared with a block XORed into the zero state's rate
-(`xorRate zeroState`) lane by lane, each lane byte by byte (`eq_of_bytes`): `messageState_odd`
-and `messageState_even` give a message state's lanes by cell, `byteOf_lane` a block's lane's bytes,
-`padBlock_getD` a padded block's bytes.
+(`xorRate zeroState`): whole, for a fresh block's cells (`stateOfCells_fresh`), or lane by lane,
+each lane byte by byte (`eq_of_bytes`): `stateOfCells_even` gives the even layout's lanes by cell,
+`byteOf_lane` a block's lane's bytes, `padBlock_getD` a padded block's bytes.
 
 Keccak-256 of a message shorter than a block is the first four lanes of one permutation
-(`keccak256_one`), of exactly a block of two (`keccak256_two`, the second block the padding alone);
-the scheme's hash truncated to 18 bytes is the output's value (`le18_keccakHash`,
-`outputValue_eq_take`).
+(`keccak256_one`); the scheme's hash truncated to 18 bytes is the output's value
+(`le18_keccakHash`, `outputValue_eq_take`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -35,29 +36,30 @@ open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-! ## Message states by lane -/
+/-! ## A fresh block and the even layout by lane -/
 
-/-- Lane `l` of the odd layout: cell `0`'s high limb, then the cells' limbs in order. -/
-def oddLane (cells : Fin 9 → E) (l : Nat) : UInt64 :=
-  if l = 0 then ((cells 0).limb 1).lane
-  else if h : l ≤ 16 then ((cells ⟨(l + 1) / 2, by omega⟩).limb (if l % 2 = 1 then 0 else 1)).lane
+/-- **A fresh block**: cells that are a block's nine, the capacity cells zero, hold the block XORed
+into the zero state. -/
+theorem stateOfCells_fresh {odd : Bool} {blk : List E} {I : Fin 13 → E}
+    (hI : ∀ c : Fin 13, I c = blk.getD c.val 0) (hb : blk.length ≤ 9) :
+    stateOfCells I odd = xorRate zeroState (blockBytes odd blk) := by
+  refine stateOfCells_xor fun c ↦ ?_
+  rw [hI, cellsOfState_zero, zero_add]
+  split
+  · rfl
+  · exact List.getD_eq_default _ _ (by omega)
+
+/-- Lane `l` of the even layout: the limb of the cell that holds it, `0` past the state. -/
+def evenLane (cells : Fin 13 → E) (l : Nat) : UInt64 :=
+  if h : l < 25 then ((cells ⟨laneCellIdx false l, laneCellIdx_lt false h⟩).limb (laneLimb false l)).lane
   else 0
 
-/-- Lane `l` of the even layout: the cells' limbs in order, cell `8`'s low limb last. -/
-def evenLane (cells : Fin 9 → E) (l : Nat) : UInt64 :=
-  if h : l ≤ 16 then ((cells ⟨l / 2, by omega⟩).limb (if l % 2 = 0 then 0 else 1)).lane else 0
-
-theorem messageState_odd (cells : Fin 9 → E) :
-    messageState cells true = Vector.ofFn fun l => oddLane cells l.val := by
-  ext l hl
-  simp only [messageState, cellLanes, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl]
-  interval_cases l <;> simp [oddLane]
-
-theorem messageState_even (cells : Fin 9 → E) :
-    messageState cells false = Vector.ofFn fun l => evenLane cells l.val := by
-  ext l hl
-  simp only [messageState, cellLanes, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl]
-  interval_cases l <;> simp [evenLane]
+theorem stateOfCells_even (cells : Fin 13 → E) :
+    stateOfCells cells false = Vector.ofFn fun l => evenLane cells l.val := by
+  apply Vector.ext
+  intro l hl
+  rw [Vector.getElem_ofFn, evenLane, dite_eq_left hl]
+  exact (Value.KeccakEval.lane_fin _ ⟨l, hl⟩).symm.trans (lane_stateOfCells cells false ⟨l, hl⟩)
 
 /-! ## Bytes -/
 
@@ -127,18 +129,6 @@ theorem keccak256_one (data : List UInt8) (h : data.length < 136) :
   simp only [h0, padBytes, Nat.mul_zero, List.take_zero, List.drop_zero, List.nil_append,
     absorbChunks, absorbBlock_take]
 
-/-- **Keccak-256 of a message of exactly a block**: its permutation, then the padding's block. -/
-theorem keccak256_two (data : List UInt8) (h : data.length = 136) :
-    keccak256 data = digestOf (keccakF1600 (addStates (xorRate zeroState (padBlock []))
-      (keccakF1600 (xorRate zeroState data)))) := by
-  rw [keccak256_eq_absorbChunks, addStates_xorRate_zero, ← absorbBlock_eq, ← absorbBlock_eq]
-  have h1 : data.length / rate = 1 := by rw [h]; rfl
-  have ht : data.take rate = data := List.take_of_length_le (by rw [h]; rfl)
-  have hd : data.drop rate = [] := List.drop_of_length_le (by rw [h]; rfl)
-  simp only [h1, padBytes, Nat.mul_one, ht, hd, absorbChunks]
-  have h' : data.length = rate := h
-  rw [List.take_left' h', List.drop_left' h', absorbBlock_take]
-
 /-! ## The scheme's truncated hash -/
 
 /-- Byte `i` of a little-endian number. -/
@@ -199,14 +189,6 @@ theorem le18_keccakHash_one (data : List UInt8) (h : data.length < 136) :
         (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 data))) =
       outputValue (keccakF1600 (xorRate zeroState (padBlock data))) := by
   rw [le18_keccakHash, keccak256_one _ h, outputValue_eq_take]
-
-/-- **A two-block hash's truncation is the second row's output value.** -/
-theorem le18_keccakHash_two (data : List UInt8) (h : data.length = 136) :
-    HashSig.littleEndianBytes 18 (HashSig.truncateHash
-        (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 data))) =
-      outputValue (keccakF1600 (addStates (xorRate zeroState (padBlock []))
-        (keccakF1600 (xorRate zeroState data)))) := by
-  rw [le18_keccakHash, keccak256_two _ h, outputValue_eq_take]
 
 /-- **`Th` over Keccak-f[1600], its 18 bytes**: the output value of its input's padded block. -/
 theorem le18_th (P : HashSig.PublicParameter) (A : LeanXmss.AddressFields) (payload : List UInt8)

@@ -70,9 +70,9 @@ permutation's (`squeeze_point_from`'s argument), `1` the slot weights' last sque
 (`verify_bus_gkr`'s), `5` the batching challenge's squeeze's (`open_stacked`'s). `2`, `3`, `4` are
 tokens its callees return (`verify_bus_gkr`, `verify_shift`, `verify_keccak`), any value. -/
 noncomputable def tkH (i : ℕ) : E :=
-  if i = 0 then S.kw (val% «verify_sub» "nxt[2]@3")
-  else if i = 1 then S.kw (val% «verify_sub» "nxt[2]@19")
-  else if i = 5 then S.kw (val% «verify_sub» "nxt[2]@36") else 0
+  if i = 0 then S.kw (val% «verify_sub» "s40.i0:fs_ptr.s0#0")
+  else if i = 1 then S.kw (val% «verify_sub» "s53.i3:fs_ptr.s0#0")
+  else if i = 5 then S.kw (val% «verify_sub» "s82.i0:fs_ptr.s0#0") else 0
 
 /-- **`verify_tables`' slot returns what `verify_sub` reads**: the cursor past the tables, the
 bytecode value, `col_eval_words`. -/
@@ -440,9 +440,9 @@ def vsCallSkL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
     (none, .inl fn_idx% «log2_ceil_in_the_exponent__L0_L34», vsNs [191, 4], vsNs [192]),
     (none, .inl fn_idx% «certify_placement», vsNs [61, 4], vsNs [203, 204]),
     (none, .inl fn_idx% «log2_ceil_in_the_exponent__L16_L34», vsNs [203, 4], vsNs [205]),
-    (none, .inr (.n 207, vsSqpNames), vsNs [217, 215, 272], vsNs [273]),
+    (none, .inr (.n 278, vsSqpNames), vsNs [217, 215, 272], vsNs [273]),
     (none, .inl fn_idx% «opening_message__L1_L1», vsNs [273, 276, 274], vsNs [277, 278, 279, 280]),
-    (none, .inr (.n 282, vsBgNames), vsNs [278, 288], vsNs [289]),
+    (none, .inr (.n 364, vsBgNames), vsNs [278, 288], vsNs [289]),
     (none, .inl fn_idx% «verify_bus_gkr», vsNs [338, 280, 192, 193, 340, 13], vsNs [341, 342, 343]),
     (none, .inl fn_idx% «verify_tables», vsNs [341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344,
       345, 343, 382, 380, 13], vsNs [383, 384, 385, 386, 387, 388]),
@@ -451,7 +451,7 @@ def vsCallSkL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
     (none, .inl fn_idx% «verify_keccak», vsNs [398, 399, 389, 392, 393, 400, 401, 390, 391, 403, 13],
       vsNs [404, 405]),
     (none, .inl fn_idx% «ring_switch_target», vsNs [391, 527], vsNs [1041]),
-    (none, .inr (.n 207, vsOpenNames), vsNs [44, 1044, 1535, 197, 200, 203, 1537, 1539, 4],
+    (none, .inr (.n 278, vsOpenNames), vsNs [44, 1044, 1535, 197, 200, 203, 1537, 1539, 4],
       vsNs [1540, 1541, 1542, 1543, 1544]),
     (none, .inl fn_idx% «check_opening_terminal», vsNs [4, 193, 344, 387, 192, 385, 50, 389, 61, 1042,
       204, 390, 528, 1541, 1542, 1543, 1544, 1540, 272, 205], [])]
@@ -510,7 +510,7 @@ theorem vsPushStep_memT {b : ℕ} (hb : b < 41) {s : Stmt} (hs : s ∈ vsPushSte
 /-- **A push block's square**: `g^(2^κ_b)` read from `g_squares`. -/
 theorem vs_pushVal (hl : args.length = 6) {sqE logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkb : ∀ s < 8, ς (.n (62 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
+    (hkb : ∀ s < 8, ς (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     (hp4 : ς (.n 4) = ptr sqE) (hsq : ReadsAt rd (ptr sqE) expTabAllWords) {b : ℕ} (hb : b < 41) :
     ς (.n (vsPushD b)) = gen ^ 2 ^ pushKappa logMem hs b := by
   have hsrc : Tables.blockKappaSrc.getD b 0 < 8 := blockKappaSrc_lt b hb
@@ -524,7 +524,7 @@ theorem vs_pushVal (hl : args.length = 6) {sqE logMem : ℕ} {hs : List ℕ}
 /-- **The push blocks' total** `g^(Σ_b 2^κ_b)`, block by block. -/
 theorem vs_pushProd (hl : args.length = 6) {sqE logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkb : ∀ s < 8, ς (.n (62 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
+    (hkb : ∀ s < 8, ς (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     (hp4 : ς (.n 4) = ptr sqE) (hsq : ReadsAt rd (ptr sqE) expTabAllWords) :
     ∀ n < 41, ς (.n (vsPV n)) =
       gen ^ ((List.range (n + 1)).map fun b ↦ 2 ^ pushKappa logMem hs b).sum := by
@@ -547,9 +547,9 @@ theorem vs_pushProd (hl : args.length = 6) {sqE logMem : ℕ} {hs : List ℕ}
 
 /-- **The batching's targets and powers**, claim by claim. -/
 theorem vs_lamChain (hl : args.length = 6) {lam : E} {W : ℕ → E}
-    (hW : ∀ i < vsBatched, ς (.n (1045 + 4 * i)) = W i) (hlam0 : ς (.n 1042) = lam) :
+    (hW : ∀ i < vsBatched, ς (.n (1468 + 4 * i)) = W i) (hlam0 : ς (.n 1455) = lam) :
     ∀ j ≤ vsBatched, ς (.n (vsTg j)) =
-      ς (.n 1041) + ((List.range j).map fun i ↦ lam ^ (i + 1) * W i).sum ∧
+      ς (.n 1454) + ((List.range j).map fun i ↦ lam ^ (i + 1) * W i).sum ∧
       ς (.n (vsPw j)) = lam ^ (j + 1) := by
   intro j
   induction j with
@@ -589,21 +589,21 @@ structure VsHonVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
   push : σ (.n (val% «verify_sub» "push_total@41")) = gen ^ S.pushT
   sizeSel : σ (.n (val% «verify_sub» "size_sel")) = gen ^ (S.μs - 20)
   oodCh : σ (.n (val% «verify_sub» "nxt[0]@3")) = challengeOf S.oodSt
-  tk0 : σ (.n (val% «verify_sub» "nxt[2]@3")) = S.tkH 0
+  tk0 : σ (.n (val% «verify_sub» "s40.i0:fs_ptr.s0#0")) = S.tkH 0
   oodPt : σ (.n (val% «verify_sub» "word0~5")) = ptr (vb bs 1) * gen ^ 11
   busSel : σ (.n (val% «verify_sub» "bus_grind")) = gen ^ (S.d - 20)
   beta : σ (.n (val% «verify_sub» "nxt[0]@19")) = S.wb.2
-  tk1 : σ (.n (val% «verify_sub» "nxt[2]@19")) = S.tkH 1
+  tk1 : σ (.n (val% «verify_sub» "s53.i3:fs_ptr.s0#0")) = S.tkH 1
   tau : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ S.τ
-  shWords : σ (.n (val% «verify_sub» "fs0@5~5")) = ptr (S.cL bs)
+  shWords : σ (.n (val% «verify_sub» "fs0@5~4")) = ptr (S.cL bs)
   rateSel : σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel S.rate
   lam : σ (.n (val% «verify_sub» "nxt[0]@36")) = S.lam
-  tk5 : σ (.n (val% «verify_sub» "nxt[2]@36")) = S.tkH 5
-  target : σ (.n (val% «verify_sub» "target@124")) = S.target
+  tk5 : σ (.n (val% «verify_sub» "s82.i0:fs_ptr.s0#0")) = S.tkH 5
+  target : σ (.n (val% «verify_sub» "target@137")) = S.target
   x0 : σ (.n (val% «verify_sub» "x@9")) = S.x0
   x1 : σ (.n (val% «verify_sub» "x@10")) = S.x1
   cW : σ (.n (val% «verify_sub» "sumcheck_target~2")) = ptr (S.cW bs)
-  tabs : ∀ d ∈ [val% «verify_sub» "done~2", val% «verify_sub» "fs0@3~4",
+  tabs : ∀ d ∈ [val% «verify_sub» "done~2", val% «verify_sub» "fs0@3~5",
     val% «verify_sub» "fs0@4~7", val% «verify_sub» "fs0@5~7", val% «verify_sub» "fs0@6~3",
     val% «verify_sub» "sumcheck_target~4"], σ (.n d) = ptr sqE * gen ^ winTabAt
 
@@ -654,7 +654,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
     vs_sizesV (rd := rd) (w := w) (args := args) hl S.hr1 S.hlm1 h42 h50
   have hdims : ReadsAt rd (w 49) (vsDimsW S.logMem S.hs) := by
     rw [wa (i := 3) (a := 49) (by norm_num) rfl]; exact own 3 (by norm_num)
-  have hkb : ∀ s < 8, vsσ rd w args (.n (62 + s)) = gen ^ (([0, S.logMem] ++ S.hs).getD s 0) := by
+  have hkb : ∀ s < 8, vsσ rd w args (.n (84 + s)) = gen ^ (([0, S.logMem] ++ S.hs).getD s 0) := by
     intro s hs
     rw [← S.kb_pow hbl hs]
     rcases s with _ | _ | t
@@ -671,9 +671,9 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
   obtain ⟨t1537, t1539⟩ := vs_tailV (rd := rd) (w := w) (args := args) hl
   obtain ⟨h282, -, c288⟩ := vs_busGrind (rd := rd) (w := w) (args := args) hl hd.1 h192
   -- the batching
-  have hlamW : vsσ rd w args (.n 1042) = S.lam := by
+  have hlamW : vsσ rd w args (.n 1455) = S.lam := by
     rw [(vs_lamV (rd := rd) (w := w) hl).1, wk (by decide), ChildSegs.kw]; simp
-  set sc := Tables.sentClaims S.claims with hsc
+  set sc := S.claims with hsc
   have hsv : sc.map (·.value) = S.H.xs4 ++ S.ysT ++ S.H.pcW := S.sent_values hbl
   have hx4 : S.H.xs4.length = 4 := (S.H_run hbl).1.hx4
   have hyl := S.ysT_length hbl
@@ -691,7 +691,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
     have h2 := (Main.readsAt_append'.1 (Main.readsAt_append'.1 hpoolW).2).2
     rw [hx4, List.length_replicate, mul_assoc, ← pow_add] at h2
     exact h2
-  have hcew : ReadsAt rd (vsσ rd w args (.n 388)) (((sc.drop 4).take 219).map (·.value)) := by
+  have hcew : ReadsAt rd (vsσ rd w args (.n 636)) (((sc.drop 4).take 219).map (·.value)) := by
     rw [List.map_take, List.map_drop, hsv, List.append_assoc, List.drop_left' hx4,
       List.take_left' hyl, vs_w hl (by decide), h388]
     have hxl := (S.H_run hbl).2.2.2
@@ -700,7 +700,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
     rwa [show S.cT bs + (15 + 3 * S.nT) = S.cE bs by
       unfold ChildSegs.cE; rw [hxl, show Tables.nColEvals = 219 from rfl]; omega] at h
   set Wv : ℕ → E := fun i ↦ (sc.map (·.value)).getD (vsKept i) 0 with hWv
-  have hW : ∀ i < vsBatched, vsσ rd w args (.n (1045 + 4 * i)) = Wv i := fun i hi ↦
+  have hW : ∀ i < vsBatched, vsσ rd w args (.n (1468 + 4 * i)) = Wv i := fun i hi ↦
     vsg_read (vsLamT_good (rd := rd) (w := w) hl _ (vsLamStep_mem hi List.mem_cons_self))
       (vs_notS.2.2.2.2.2.2.1 i hi)
       (claim_load hcl hpool hcew hpi (vsKept i) (by rw [vsKept_eq]; rw [vsBatched_eq] at hi; split <;> omega))
@@ -708,12 +708,12 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
   rw [vsBatched_eq, show vsTg 122 = 1531 from rfl] at e1531
   rw [vsBatched_eq, show vsPw 122 = 1532 from rfl] at e1532
   obtain ⟨m1534, a1535⟩ := (vs_lamV (rd := rd) (w := w) hl).2.2
-  have h1533 : vsσ rd w args (.n 1533) = S.oodV := by
+  have h1533 : vsσ rd w args (.n 2008) = S.oodV := by
     refine vsg_read (vsLamT_good (rd := rd) (w := w) hl _ (by
       rw [vsLamT]; exact List.mem_append_right _ List.mem_cons_self)) vs_notS.2.2.2.2.2.1 ?_
     rw [vs_w hl (by decide), wa (i := 7) (a := 274) (by norm_num) rfl]
     exact vs_rdg (xs := [S.oodV]) (own 7 (by norm_num)) (by simp)
-  have h1041 : vsσ rd w args (.n 1041) = S.rs.1 := by
+  have h1041 : vsσ rd w args (.n 1454) = S.rs.1 := by
     rw [vs_w hl (by decide), wr (j := 12) (k := 0) (a := 1041) (by norm_num) (by decide) rfl, o12]; rfl
   have hcol : sc.map (·.column) = Tables.claimColumns := by
     have e := congrArg (List.filter (· != Tables.keccakIdxColumn)) (S.claims_columns hbl)
@@ -745,10 +745,10 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
   · rw [o215 0 (by norm_num), wk (by decide), ChildSegs.kw]; simp
   · rw [o215 2 (by norm_num), wk (by decide)]; simp [ChildSegs.tkH]
   · rw [(vs_fpw (rd := rd) (w := w) (args := args) hl).2, wk (by decide), ChildSegs.kw]; simp
-  · have hk : vsσ rd w args (.n 338) = w 338 :=
+  · have hk : vsσ rd w args (.n 586) = w 338 :=
       vsg_keccakOut (vsFpwT_good (rd := rd) (w := w) hl _ (show permA vsZeroMsgs (.n 335)
         (vsRun 336 3) ∈ vsFpwT by rw [vsFpwT]; exact List.mem_append_right _ List.mem_cons_self))
-        (v := .n 338) (List.mem_map.2 ⟨2, List.mem_range.2 (by norm_num), rfl⟩)
+        (v := .n 586) (List.mem_map.2 ⟨2, List.mem_range.2 (by norm_num), rfl⟩)
     rw [hk, wk (by decide)]; simp [ChildSegs.tkH]
   · rw [c389, vs_rdAt_of_load (vs_rdg hdims (k := 6) (by simp [vsDimsW, S.hs_length])), S.τ_eq]
     simp only [vsDimsW, List.getD_cons_succ]
@@ -757,10 +757,10 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
   · rw [c395, h388, ← vs_ptr_add]
     unfold ChildSegs.cL
     rw [show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = 102 from rfl]
-  · have hk : vsσ rd w args (.n 1044) = w 1044 :=
+  · have hk : vsσ rd w args (.n 2011) = w 1044 :=
       vsg_keccakOut (vsLamT_good (rd := rd) (w := w) hl _ (show permA vsZeroMsgs (.n 525)
         (vsRun 1042 3) ∈ vsLamT by rw [vsLamT]; exact List.mem_append_left _ List.mem_cons_self))
-        (v := .n 1044) (List.mem_map.2 ⟨2, List.mem_range.2 (by norm_num), rfl⟩)
+        (v := .n 2011) (List.mem_map.2 ⟨2, List.mem_range.2 (by norm_num), rfl⟩)
     rw [hk, wk (by decide)]; simp [ChildSegs.tkH]
   · -- the target
     rw [a1535, m1534, e1531, e1532, h1533, h1041, S.target_eq hbl, notLanes_eq hcol, ← hsc, hV,
@@ -879,7 +879,7 @@ theorem vs_frame5 (C : VsCtx S bs sqE outs σ) : VsFrameOk σ KS outs 5 := by
     rw [C.V.sizeSel, LeanVM.Guest.Memory.logG_gen_pow (by
       have := S.hmu30; show S.layout.stackLog - 20 < _; omega)]
     rfl
-  · show [σ (.n (val% «verify_sub» "nxt[2]@3")), σ (.n (val% «verify_sub» "nxt[0]@3")),
+  · show [σ (.n (val% «verify_sub» "s40.i0:fs_ptr.s0#0")), σ (.n (val% «verify_sub» "nxt[0]@3")),
       σ (.n (val% «verify_sub» "ood_z"))] = [S.tkH 0, challengeOf S.oodSt, ptr (vb bs 6)]
     rw [C.V.tk0, C.V.oodCh, C.pa (i := 6) (a := 272) (by norm_num) rfl]; rfl
 
@@ -911,9 +911,9 @@ theorem vs_frame8 (C : VsCtx S bs sqE outs σ) : VsFrameOk σ KS outs 8 := by
   obtain ⟨b9, hr8, -⟩ := C.o8
   unfold VsFrameOk; rw [vs_kidsAt_getD]
   refine ⟨rfl, rfl, fun _ ↦ ⟨?_, C.rets (j := 8) (by norm_num) rfl (by simp only [hr8, List.length_cons, List.length_nil])⟩⟩
-  show [σ (.n (val% «verify_sub» "nxt[2]@19")), σ (.n (val% «verify_sub» "cursor@1")),
+  show [σ (.n (val% «verify_sub» "s53.i3:fs_ptr.s0#0")), σ (.n (val% «verify_sub» "cursor@1")),
     σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "zeta")),
-    σ (.n (val% «verify_sub» "fs0@3~4")), σ (.n (val% «verify_sub» "stream"))] =
+    σ (.n (val% «verify_sub» "fs0@3~5")), σ (.n (val% «verify_sub» "stream"))] =
     [S.tkH 1, ptr (ChildSegs.cG bs), gen ^ S.d, ptr (vb bs 5), ptr sqE * gen ^ winTabAt,
       ptr (vb bs 1)]
   rw [C.V.tk1, C.pr (j := 6) (k := 3) (a := 280) (by norm_num) (by decide) rfl, C.o6.2.2.2, C.gmu,
@@ -971,8 +971,8 @@ theorem vs_frame10 (C : VsCtx S bs sqE outs σ) : VsFrameOk σ KS outs 10 := by
   refine ⟨rfl, rfl, fun _ ↦ ⟨?_, C.rets (j := 10) (by norm_num) rfl (by simp only [C.o10, List.length_cons, List.length_nil])⟩⟩
   show [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "cursor@3")),
     σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")),
-    σ (.n (val% «verify_sub» "fs0@5~5")), σ (.n (val% «verify_sub» "rho")),
-    σ (.n (val% «verify_sub» "shift_weights")), σ (.n (val% «verify_sub» "fs0@5~7"))] =
+    σ (.n (val% «verify_sub» "fs0@5~4")), σ (.n (val% «verify_sub» "rho")),
+    σ (.n (val% «verify_sub» "word_weights")), σ (.n (val% «verify_sub» "fs0@5~7"))] =
     [(ChildSegs.vtRes (outs.take 10)).getD 0 0, ptr (S.cSh bs), gen ^ S.τ, ptr (vb bs 9),
       ptr (S.cL bs), ptr (vb bs 14), ptr (vb bs 15), ptr sqE * gen ^ winTabAt]
   rw [C.pr (j := 9) (k := 0) (a := 383) (by norm_num) (by decide) rfl, ChildSegs.vtRes,
@@ -985,9 +985,9 @@ theorem vs_frame10 (C : VsCtx S bs sqE outs σ) : VsFrameOk σ KS outs 10 := by
 theorem vs_frame11 (C : VsCtx S bs sqE outs σ) : VsFrameOk σ KS outs 11 := by
   unfold VsFrameOk; rw [vs_kidsAt_getD]
   refine ⟨rfl, rfl, fun _ ↦ ⟨?_, C.rets (j := 11) (by norm_num) rfl (by simp only [C.o11, List.length_cons, List.length_nil])⟩⟩
-  show [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "cursor@4")),
+  show [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "cursor@3")),
     σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "rho")),
-    σ (.n (val% «verify_sub» "shift_weights")), σ (.n (val% «verify_sub» "in_value")),
+    σ (.n (val% «verify_sub» "word_weights")), σ (.n (val% «verify_sub» "in_value")),
     σ (.n (val% «verify_sub» "out_value")), σ (.n (val% «verify_sub» "z_vals")),
     σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@6~3")),
     σ (.n (val% «verify_sub» "stream"))] =
@@ -1026,8 +1026,8 @@ theorem vs_frame13 (C : VsCtx S bs sqE outs σ) : VsFrameOk σ KS outs 13 := by
       List.getD_eq_getElem _ _ (by rw [hlen]; show S.layout.stackLog - 20 < 11; omega)]
     show _ = openStackedName (S.μs - Whir.minOpenLog)
     simp only [vsOpenNames_eq, Whir.openNames, List.getElem_map, List.getElem_range]
-  · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[2]@36")),
-      σ (.n (val% «verify_sub» "target@124")), σ (.n (val% «verify_sub» "x@9")),
+  · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "s82.i0:fs_ptr.s0#0")),
+      σ (.n (val% «verify_sub» "target@137")), σ (.n (val% «verify_sub» "x@9")),
       σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")),
       σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4")),
       σ (.n (val% «verify_sub» "g_squares"))] =

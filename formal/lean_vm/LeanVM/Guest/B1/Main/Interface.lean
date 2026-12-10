@@ -138,13 +138,13 @@ def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) 
       ReadsAt rd out (BytecodeClaim.toWords fresh) ∧ verifyDeferred bytecode iv pi fresh π = true
 
 /-- **`verify_sub`'s statement, its proof named by `piOf`**: on a memory image of at most `2^32`
-words read through a table reader (`rd.free = false`) of at most `2^30` rows, under a call relation
+words, under a call relation
 that unfolds at `V` and lies below `coreProgram.Rel`, a run of its body whose arguments hold the
 exponent tables returns nothing, and its proof `piOf rd σ V` is accepted for the public input and
 the IV of its arguments. -/
 def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader),
-    rd.read = L.read → rd.free = false → rd.rows ≤ 2 ^ 30 →
+    rd = L.read →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) →
       ∀ (σ : Val) (rets : List E),
         Stmt.HoldsList C rd σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets) →
@@ -253,7 +253,7 @@ def l2Args (σ : Val) : List E :=
 `n_raw_x`, `lean_sphincs_table`, `byte_bits`. -/
 def l3Args (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")),
-    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "byte_bits"))]
+    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table"))]
 
 /-! ## The functions, found -/
 

@@ -126,7 +126,7 @@ theorem lq_last_mem (q base folds leaf d cd mu nhs hbits fin : ℕ) :
 queries' records decoded and its tables the split tables: `level_repeats`' bound's word is `g^R`, `R` at most the
 entry's queries `q`, its last query's `g^(q - 1)`, and the level has its marks at the records. -/
 theorem lq_marks {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
+    (hrd : rd = L.read) (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
     (he : e ∈ lqTable) {fn : Fn} (hf : coreProgram.find? e.1 = some fn) {σ : Val} {rets : List E}
     (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets))

@@ -165,7 +165,7 @@ theorem vsg_keccakOut {S : List Atom} {σ : Val} {msgs : List V} {tok : V} {outs
 `197`, `200`. -/
 def vsWv (k : ℕ) : ℕ := if k < 8 then vsRB k else if k = 8 then 197 else 200
 
-theorem fsNextT_sub_reads : ∀ k < 8, ∀ s ∈ fsNextT (.n 13) k (vsWv k), s ∈ vsReadsT := by
+theorem fsNextT_sub_reads : ∀ k < 8, ∀ s ∈ fsNextT (.n 25) k (vsWv k), s ∈ vsReadsT := by
   intro k hk s hs
   simp only [vsWv, hk, ↓reduceIte] at hs
   have hr : s ∈ vsRead k := List.mem_append_left _ hs
@@ -174,23 +174,23 @@ theorem fsNextT_sub_reads : ∀ k < 8, ∀ s ∈ fsNextT (.n 13) k (vsWv k), s �
   · exact Or.inl (Or.inl ⟨k, h4, hr⟩)
   · exact Or.inr ⟨k - 4, by omega, by rwa [show 4 + (k - 4) = k by omega]⟩
 
-theorem fsNextT_sub_roots : ∀ k, 8 ≤ k → k < 10 → ∀ s ∈ fsNextT (.n 13) k (vsWv k), s ∈ vsRootsT := by
+theorem fsNextT_sub_roots : ∀ k, 8 ≤ k → k < 10 → ∀ s ∈ fsNextT (.n 25) k (vsWv k), s ∈ vsRootsT := by
   intro k hk1 hk2 s hs
   obtain rfl | rfl : k = 8 ∨ k = 9 := by omega
   · exact List.mem_cons_of_mem _ (List.mem_append_left _ hs)
   · exact List.mem_cons_of_mem _ (List.mem_append_right _ hs)
 
-theorem vs_notS_word : ∀ k < 10, Atom.load (.n (vsWv k)) (.n 13) k ∉ vsSL := by decide +kernel
+theorem vs_notS_word : ∀ k < 10, Atom.load (.n (vsWv k)) (.n 25) k ∉ vsSL := by decide +kernel
 
 /-- **A stream word, read and packed** (`fs_next`), offsets `0 .. 9`, from the stream `w 13`. -/
 theorem vs_word (hl : args.length = 6) {k : ℕ} (hk : k < 10) {v : E}
     (hv : LoadHolds rd (w 13) k v) : ς (.n (vsWv k)) = v ∧ WordAt rd ς k (vsWv k) := by
-  have hg : ∀ s ∈ fsNextT (.n 13) k (vsWv k), GoodS rd vsSL w ς s := by
+  have hg : ∀ s ∈ fsNextT (.n 25) k (vsWv k), GoodS rd vsSL w ς s := by
     intro s hs
     by_cases h8 : k < 8
     · exact vsReadsT_good hl s (fsNextT_sub_reads k h8 s hs)
     · exact vsRootsT_good hl s (fsNextT_sub_roots k (by omega) hk s hs)
-  have hv' : LoadHolds rd (ς (.n 13)) k v := by rw [vs_w hl (by decide)]; exact hv
+  have hv' : LoadHolds rd (ς (.n 25)) k v := by rw [vs_w hl (by decide)]; exact hv
   have e := vsg_read (hg _ List.mem_cons_self) (vs_notS_word k hk) hv'
   refine ⟨e, by rw [e]; exact hv', vsg_fsPack fun s hs ↦ hg s (List.mem_cons_of_mem _ hs)⟩
 
@@ -198,22 +198,22 @@ theorem vs_word (hl : args.length = 6) {k : ℕ} (hk : k < 10) {v : E}
 
 /-- The out-of-domain grind, inlined, on the honest valuation: its statements' equations. -/
 theorem vsOodGrind_good (hl : args.length = 6) :
-    ∀ s ∈ gcInlineOT 15 218 winTabAt (.n 216) (.n 4), GoodS rd vsSL w ς s := fun s hs ↦
+    ∀ s ∈ gcInlineOT 15 218 winTabAt (.n 287) (.n 4), GoodS rd vsSL w ς s := fun s hs ↦
   vsOodT_good hl s (by
     rw [vsOodT]; exact List.mem_append_left _ (List.mem_append_right _ hs))
 
 /-- **The out-of-domain sample**: the nonce at stream offset `10`, the permutation's three
 outputs the oracle's (the grind reads the second), and the value's pointer `stream·g^11`. -/
 theorem vs_ood (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 13) 10 n) :
-    ς (.n 212) = n ∧ (∀ j < 3, ς (.n (215 + j)) = w (215 + j)) ∧ ς (.n 276) = w 13 * gen ^ 11 := by
+    ς (.n 283) = n ∧ (∀ j < 3, ς (.n (286 + j)) = w (215 + j)) ∧ ς (.n 358) = w 13 * gen ^ 11 := by
   have hG := vsOodT_good (rd := rd) (w := w) hl
-  have hn' : LoadHolds rd (ς (.n 13)) 10 n := by rw [vs_w hl (by decide)]; exact hn
-  have e212 : ς (.n 212) = n :=
+  have hn' : LoadHolds rd (ς (.n 25)) 10 n := by rw [vs_w hl (by decide)]; exact hn
+  have e212 : ς (.n 283) = n :=
     vsg_read (hG _ (by simp [vsOodT, fsNonceT])) (by decide +kernel) hn'
-  have hk := hG _ (show permA (permIns 3 [.n 198, .n 199, .n 201, .n 202, .n 213, .n 214] 8)
+  have hk := hG _ (show permA (permIns 3 [.n 269, .n 270, .n 272, .n 273, .n 284, .n 285] 8)
     (.n 196) (vsRun 215 3) ∈ vsOodT by simp [vsOodT])
-  have h275 : ς (.n 275) = word 2048 0 := vsg_const (hG _ (by simp [vsOodT, vsConst]))
-  have h276 : ς (.n 276) = ς (.n 13) * ς (.n 275) :=
+  have h275 : ς (.n 357) = word 2048 0 := vsg_const (hG _ (by simp [vsOodT, vsConst]))
+  have h276 : ς (.n 358) = ς (.n 25) * ς (.n 357) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsOodT, vsMul]))
   refine ⟨e212, fun j hj ↦ vsg_keccakOut hk (by simp [vsRun]; omega), ?_⟩
   rw [h276, h275, word_g11, vs_w hl (by decide)]
@@ -228,13 +228,13 @@ theorem vsg_tabs {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {c d :
 
 /-- **The bus grind's index**: `g^(d - 20)`, its bound `g^13`, and `tabs`. -/
 theorem vs_busGrind (hl : args.length = 6) {d : ℕ} (hd : 20 ≤ d) (h192 : w 192 = gen ^ d) :
-    ς (.n 282) = gen ^ (d - 20) ∧ ς (.n 283) = gen ^ 13 ∧ ς (.n 288) = ς (.n 4) * gen ^ winTabAt := by
+    ς (.n 364) = gen ^ (d - 20) ∧ ς (.n 365) = gen ^ 13 ∧ ς (.n 370) = ς (.n 4) * gen ^ winTabAt := by
   have hG := vsBusGrindT_good (rd := rd) (w := w) hl
-  have h281 : ς (.n 281) = vsGinvBus := vsg_const (hG _ (by simp [vsBusGrindT, vsConst]))
-  have h282 : ς (.n 282) = ς (.n 192) * ς (.n 281) :=
+  have h281 : ς (.n 363) = vsGinvBus := vsg_const (hG _ (by simp [vsBusGrindT, vsConst]))
+  have h282 : ς (.n 364) = ς (.n 253) * ς (.n 363) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsBusGrindT, vsMul]))
-  have h283 : ς (.n 283) = word 8192 0 := vsg_const (hG _ (by simp [vsBusGrindT, vsConst]))
-  have h288 : ς (.n 288) = ς (.n 4) * gen ^ winTabAt := vsg_tabs (c := 287) (by decide) fun s hs ↦ hG s (by
+  have h283 : ς (.n 365) = word 8192 0 := vsg_const (hG _ (by simp [vsBusGrindT, vsConst]))
+  have h288 : ς (.n 370) = ς (.n 4) * gen ^ winTabAt := vsg_tabs (c := 287) (by decide) fun s hs ↦ hG s (by
     rw [vsBusGrindT]; exact List.mem_append_left _ (List.mem_append_right _ hs))
   refine ⟨?_, by rw [h283, word_g13], h288⟩
   rw [h282, h281, vs_w hl (by decide), h192, show d = (d - 20) + 20 by omega, pow_add,
@@ -249,7 +249,7 @@ def vsFpwV (i : ℕ) : ℕ := if i = 0 then 277 else 291 + 3 * (i - 1)
 (`opening_message`'s first, then the fifteen squeezes' outputs), and `β` is the last squeeze's
 output. -/
 theorem vs_fpw (hl : args.length = 6) :
-    (∀ i < 16, ς (.n (vsFpwV i)) = w (vsFpwV i)) ∧ ς (.n 336) = w 336 := by
+    (∀ i < 16, ς (.n (vsFpwV i)) = w (vsFpwV i)) ∧ ς (.n 573) = w 336 := by
   have hG := vsFpwT_good (rd := rd) (w := w) hl
   refine ⟨fun i hi ↦ ?_, ?_⟩
   · by_cases h0 : i = 0
@@ -269,14 +269,14 @@ theorem vs_fpw (hl : args.length = 6) :
 /-- **The calls' arguments**: `tabs` four times, `τ` read from `dims_g[6]`, the virtual columns'
 claims at `col_eval_words·g^102`. -/
 theorem vs_callsV (hl : args.length = 6) :
-    ς (.n 340) = ς (.n 4) * gen ^ winTabAt ∧ ς (.n 382) = ς (.n 4) * gen ^ winTabAt ∧
-      ς (.n 397) = ς (.n 4) * gen ^ winTabAt ∧ ς (.n 403) = ς (.n 4) * gen ^ winTabAt ∧
-      ς (.n 389) = rdAt rd (w 49) 6 ∧ ς (.n 395) = w 388 * gen ^ 102 := by
+    ς (.n 588) = ς (.n 4) * gen ^ winTabAt ∧ ς (.n 630) = ς (.n 4) * gen ^ winTabAt ∧
+      ς (.n 397) = ς (.n 4) * gen ^ winTabAt ∧ ς (.n 651) = ς (.n 4) * gen ^ winTabAt ∧
+      ς (.n 637) = rdAt rd (w 49) 6 ∧ ς (.n 646) = w 388 * gen ^ 102 := by
   have hG := vsCallsT_good (rd := rd) (w := w) hl
-  have h394 : ς (.n 394) = vsOutWord := vsg_const (hG _ (by simp [vsCallsT, vsConst]))
-  have h395 : ς (.n 395) = ς (.n 388) * ς (.n 394) :=
+  have h394 : ς (.n 645) = vsOutWord := vsg_const (hG _ (by simp [vsCallsT, vsConst]))
+  have h395 : ς (.n 646) = ς (.n 636) * ς (.n 645) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsCallsT, vsMul]))
-  have h389 : ς (.n 389) = rdAt rd (ς (.n 49)) 6 :=
+  have h389 : ς (.n 637) = rdAt rd (ς (.n 71)) 6 :=
     vsg_rdAt (hG _ (by simp [vsCallsT, vsLd])) (by decide +kernel)
   have tab : ∀ c d, (vsTabsT c d).all vsNoSideB = true → (∀ s ∈ vsTabsT c d, s ∈ vsCallsT) →
       ς (.n d) = ς (.n 4) * gen ^ winTabAt :=
@@ -294,7 +294,7 @@ theorem vs_callsV (hl : args.length = 6) :
 
 /-- **`idx_tab`'s words**: the index MLE's factors, the values its stores write. -/
 theorem vs_idxTab (hl : args.length = 6) :
-    ∀ t < 34, ς (.n (346 + t)) = word (vsIdxWords.getD t 0) 0 := by
+    ∀ t < 34, ς (.n (594 + t)) = word (vsIdxWords.getD t 0) 0 := by
   have hG := vsCallsT_good (rd := rd) (w := w) hl
   intro t ht
   refine vsg_const (hG _ ?_)

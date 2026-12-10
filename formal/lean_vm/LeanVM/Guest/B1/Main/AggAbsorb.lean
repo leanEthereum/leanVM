@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Main.AggFs
+public import LeanVM.Guest.B1.Fs.Steps
+public import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Vc
@@ -19,16 +21,19 @@ import Mathlib.Tactic.Ring
 # `aggregate_claims_loop0`: the children's words
 
 `aggregate_claims` (`guests/lean_ethereum.py`) keeps the batching's sponge in rows of nine words
-(`absorb`, `RowR`: the token naming its state, then four waiting scalars' rate cells). Iteration
-`x = g^c` (`aggregate_claims_loop0`) writes the child's pointers `child_fresh·x^24`,
-`child_carried·x^24` into the tables `lf`, `lc`, permutes row `c`'s four waiting scalars, absorbs
+(`absorb`, `RowR`: a pointer naming its state, then four waiting scalars' rate cells). Iteration
+`x = g^c` (`aggregate_claims_loop0`) permutes row `c`'s four waiting scalars over the five words
+loaded through its pointer, writes the child's pointers `child_fresh·x^24`,
+`child_carried·x^24` into the tables `lf`, `lc`, absorbs
 the child's `52` words (its public input's two cells at `child_pi·x^2`, its fresh claim's `24` cells,
 its carried claim's `24`, then two zeros) in twelve more permutations, and writes row `c + 1`, the
-last four words waiting (`l25_step`, `L25Step`).
+last four words waiting and a pointer to the last state's run (`fs_store`) first (`l25_step`,
+`L25Step`).
 
-`vc` computes its body's condition: the row's nine words read, its permutation, the pointers
-stored, twelve blocks of four words read and permuted (`L25Blocks`), the last block and the next
-row (`L25Tail`), the loop's next call. `L25V` is that condition, which the kernel compares with
+`vc` computes its body's condition: the row's nine words read, its permutation from the five
+words loaded through its pointer (`PermFrom`), the pointers stored, twelve blocks of four words read
+and permuted (`L25Blocks`), the last block and the next row (`L25Tail`, the last run's address
+`RetRun`), the loop's next call. `L25V` is that condition, which the kernel compares with
 the computed one (`l25_iff`).
 -/
 
@@ -60,41 +65,43 @@ theorem p24_eq (x : E) : p24 x = x ^ 24 := by unfold p24; ring
 def l25Src (cpi cf cc x : E) (w : ℕ) : E × ℕ :=
   if w < 2 then (cpi * (x * x), w) else if w < 26 then (cf * p24 x, w - 2) else (cc * p24 x, w - 26)
 
-/-- `n` blocks of four words from block `k`, each read at `src` and permuted continuing the token
-`t`, then `K` of the last token, as `vc` computes them. -/
-def L25Blocks (rd : Reader) (src : ℕ → E × ℕ) (K : E → Prop) : ℕ → ℕ → E → Prop
-  | _, 0, t => K t
-  | k, n + 1, t =>
-    ∃ a, LoadHolds rd.read (src (4 * k)).1 (src (4 * k)).2 a ∧
-    ∃ b, LoadHolds rd.read (src (4 * k + 1)).1 (src (4 * k + 1)).2 b ∧
-    ∃ c, LoadHolds rd.read (src (4 * k + 2)).1 (src (4 * k + 2)).2 c ∧
-    ∃ e, LoadHolds rd.read (src (4 * k + 3)).1 (src (4 * k + 3)).2 e ∧ 3 ≤ 3 ∧
-    ∃ c0 c1 t1, PermV rd [a, word 0 1, b, word 0 1, c, word 0 1, e, word 0 1, 0] t c0 c1 t1 ∧
-      L25Blocks rd src K (k + 1) n t1
+/-- `n` blocks of four words from block `k`, each read at `src` and permuted over the cells
+`8..12` of the state `S` before it, then `K` of the last state, as `vc` computes them. -/
+def L25Blocks (rd : Reader) (src : ℕ → E × ℕ) (K : KeccakState → Prop) : ℕ → ℕ → KeccakState → Prop
+  | _, 0, S => K S
+  | k, n + 1, S =>
+    ∃ a, LoadHolds rd (src (4 * k)).1 (src (4 * k)).2 a ∧
+    ∃ b, LoadHolds rd (src (4 * k + 1)).1 (src (4 * k + 1)).2 b ∧
+    ∃ c, LoadHolds rd (src (4 * k + 2)).1 (src (4 * k + 2)).2 c ∧
+    ∃ e, LoadHolds rd (src (4 * k + 3)).1 (src (4 * k + 3)).2 e ∧
+      L25Blocks rd src K (k + 1) n (keccakF1600 (stateOfCells (cells13
+        (tagRate [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)] ++ capOf S)) false))
 
-/-- The last block's two words read, the next row written (the token `t`, then the four waiting
-scalars' cells), the loop's next call. -/
-def L25Tail (rd : Reader) (d : ℕ) (x N absorb cf lf cc lc cpi : E) (t : E) : Prop :=
-  ∃ a, LoadHolds rd.read (cc * p24 x) 22 a ∧ ∃ b, LoadHolds rd.read (cc * p24 x) 23 b ∧
-    LoadHolds rd.read (absorb * p9 x) 9 t ∧ LoadHolds rd.read (absorb * p9 x) 10 a ∧
-    LoadHolds rd.read (absorb * p9 x) 11 (word 0 1) ∧ LoadHolds rd.read (absorb * p9 x) 12 b ∧
-    LoadHolds rd.read (absorb * p9 x) 13 (word 0 1) ∧ LoadHolds rd.read (absorb * p9 x) 14 0 ∧
-    LoadHolds rd.read (absorb * p9 x) 15 (word 0 1) ∧ LoadHolds rd.read (absorb * p9 x) 16 0 ∧
-    LoadHolds rd.read (absorb * p9 x) 17 (word 0 1) ∧ IsInK (x * gen + N) ∧
+/-- The last block's two words read, the next row written (the address of the last state's run,
+then the four waiting scalars' cells), the loop's next call. -/
+def L25Tail (rd : Reader) (d : ℕ) (x N absorb cf lf cc lc cpi : E) (S : KeccakState) : Prop :=
+  ∃ a, LoadHolds rd (cc * p24 x) 22 a ∧ ∃ b, LoadHolds rd (cc * p24 x) 23 b ∧
+    RetRun rd S fun q ↦
+    LoadHolds rd (absorb * p9 x) 9 q ∧ LoadHolds rd (absorb * p9 x) 10 a ∧
+    LoadHolds rd (absorb * p9 x) 11 (word 0 1) ∧ LoadHolds rd (absorb * p9 x) 12 b ∧
+    LoadHolds rd (absorb * p9 x) 13 (word 0 1) ∧ LoadHolds rd (absorb * p9 x) 14 0 ∧
+    LoadHolds rd (absorb * p9 x) 15 (word 0 1) ∧ LoadHolds rd (absorb * p9 x) 16 0 ∧
+    LoadHolds rd (absorb * p9 x) 17 (word 0 1) ∧ IsInK (x * gen + N) ∧
     (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «aggregate_claims_loop0»
       [x * gen, N, absorb, cf, lf, cc, lc, cpi] []) ∧ True
 
 /-- **An iteration of `aggregate_claims_loop0` at depth `d + 1`**, as `vc` computes it: row `c`'s
-token and rate cells read and permuted, the pointers stored, twelve blocks, the tail. -/
+pointer and rate cells read, its permutation from the five words loaded through the pointer, the
+pointers stored, twelve blocks, the tail. -/
 def L25V (rd : Reader) (d : ℕ) (x N absorb cf lf cc lc cpi : E) : Prop :=
-  ∃ t, LoadHolds rd.read (absorb * p9 x) 0 t ∧
-  ∃ r0, LoadHolds rd.read (absorb * p9 x) 1 r0 ∧ ∃ r1, LoadHolds rd.read (absorb * p9 x) 2 r1 ∧
-  ∃ r2, LoadHolds rd.read (absorb * p9 x) 3 r2 ∧ ∃ r3, LoadHolds rd.read (absorb * p9 x) 4 r3 ∧
-  ∃ r4, LoadHolds rd.read (absorb * p9 x) 5 r4 ∧ ∃ r5, LoadHolds rd.read (absorb * p9 x) 6 r5 ∧
-  ∃ r6, LoadHolds rd.read (absorb * p9 x) 7 r6 ∧ ∃ r7, LoadHolds rd.read (absorb * p9 x) 8 r7 ∧
-  3 ≤ 3 ∧ ∃ c0 c1 t1, PermV rd [r0, r1, r2, r3, r4, r5, r6, r7, 0] t c0 c1 t1 ∧
-    LoadHolds rd.read (lf * x) 0 (cf * p24 x) ∧ LoadHolds rd.read (lc * x) 0 (cc * p24 x) ∧
-    L25Blocks rd (l25Src cpi cf cc x) (L25Tail rd d x N absorb cf lf cc lc cpi) 0 12 t1
+  ∃ q, LoadHolds rd (absorb * p9 x) 0 q ∧
+  ∃ r0, LoadHolds rd (absorb * p9 x) 1 r0 ∧ ∃ r1, LoadHolds rd (absorb * p9 x) 2 r1 ∧
+  ∃ r2, LoadHolds rd (absorb * p9 x) 3 r2 ∧ ∃ r3, LoadHolds rd (absorb * p9 x) 4 r3 ∧
+  ∃ r4, LoadHolds rd (absorb * p9 x) 5 r4 ∧ ∃ r5, LoadHolds rd (absorb * p9 x) 6 r5 ∧
+  ∃ r6, LoadHolds rd (absorb * p9 x) 7 r6 ∧ ∃ r7, LoadHolds rd (absorb * p9 x) 8 r7 ∧
+  PermFrom rd q [r0, r1, r2, r3, r4, r5, r6, r7] none fun S ↦
+    LoadHolds rd (lf * x) 0 (cf * p24 x) ∧ LoadHolds rd (lc * x) 0 (cc * p24 x) ∧
+    L25Blocks rd (l25Src cpi cf cc x) (L25Tail rd d x N absorb cf lf cc lc cpi) 0 12 S
 
 /-- **An iteration of `aggregate_claims_loop0` is its condition.** -/
 theorem l25_iff (rd : Reader) (d : ℕ) (x N absorb cf lf cc lc cpi : E) :
@@ -125,36 +132,40 @@ theorem l25Words_eq (rd : Reader) (cpi cf cc x : E) :
 
 variable {rd : Reader}
 
-/-- **Blocks of words read and permuted**: from block `k`, the chain of the blocks' permutations on
-the words at their sources, and `K` of its last token. -/
-theorem l25Blocks_sound {cpi cf cc x : E} {K : E → Prop} :
-    ∀ {n k : ℕ} {t : E}, 4 * (k + n) ≤ 50 →
-      L25Blocks rd (l25Src cpi cf cc x) K k n t →
-      ∃ t', PermsR rd t (((List.range' k n).map (l25Blk rd cpi cf cc x)).map
-        (obsMsgs · dsObserve)) t' ∧ K t'
-  | 0, _, t, _, h => ⟨t, rfl, h⟩
-  | n + 1, k, t, hn, ⟨a, ha, b, hb, c, hc, e, he, _, c0, c1, t1, hP, h⟩ => by
-    obtain ⟨t', hr, hK⟩ := l25Blocks_sound (k := k + 1) (by omega) h
-    have hw : ∀ i < 4, l25Word rd cpi cf cc x (4 * k + i) =
-        memAt rd (l25Src cpi cf cc x (4 * k + i)).1 (l25Src cpi cf cc x (4 * k + i)).2 :=
-      fun i hi ↦ ite_pos' (by omega)
-    have hblk : l25Blk rd cpi cf cc x k = [a, b, c, e] := by
-      simp only [l25Blk, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
-        List.nil_append, List.cons_append]
-      rw [hw 0 (by omega), hw 1 (by omega), hw 2 (by omega), hw 3 (by omega), Nat.add_zero,
-        memAt_of_load ha, memAt_of_load hb, memAt_of_load hc, memAt_of_load he]
-    refine ⟨t', ⟨c0, c1, t1, ?_, hr⟩, hK⟩
-    show PermR rd t (obsMsgs (l25Blk rd cpi cf cc x k) dsObserve) c0 c1 t1
-    rw [hblk]
-    exact (permV_iff rfl _ _ _ _).1 hP
+/-- A block's words, read at their sources, are the child's block. -/
+theorem l25Blk_eq {cpi cf cc x : E} {k : ℕ} (hk : 4 * k + 3 < 50) {a b c e : E}
+    (ha : LoadHolds rd (l25Src cpi cf cc x (4 * k)).1 (l25Src cpi cf cc x (4 * k)).2 a)
+    (hb : LoadHolds rd (l25Src cpi cf cc x (4 * k + 1)).1 (l25Src cpi cf cc x (4 * k + 1)).2 b)
+    (hc : LoadHolds rd (l25Src cpi cf cc x (4 * k + 2)).1 (l25Src cpi cf cc x (4 * k + 2)).2 c)
+    (he : LoadHolds rd (l25Src cpi cf cc x (4 * k + 3)).1 (l25Src cpi cf cc x (4 * k + 3)).2 e) :
+    l25Blk rd cpi cf cc x k = [a, b, c, e] := by
+  have hw : ∀ i < 4, l25Word rd cpi cf cc x (4 * k + i) =
+      memAt rd (l25Src cpi cf cc x (4 * k + i)).1 (l25Src cpi cf cc x (4 * k + i)).2 :=
+    fun i hi ↦ ite_pos' (by omega)
+  simp only [l25Blk, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
+    List.nil_append, List.cons_append]
+  rw [hw 0 (by omega), hw 1 (by omega), hw 2 (by omega), hw 3 (by omega), Nat.add_zero,
+    memAt_of_load ha, memAt_of_load hb, memAt_of_load hc, memAt_of_load he]
 
-/-- **Child `x`'s absorption**: its pointers in the tables `lf`, `lc`; on a table's reader, from a
-row at `absorb·x^9` carrying a sponge with four waiting scalars, the row after it carries the
-sponge after the child's words. -/
+/-- **Blocks of words read and permuted**: from block `k`, `K` of the chain of the blocks'
+permutations on the words at their sources. -/
+theorem l25Blocks_sound {cpi cf cc x : E} {K : KeccakState → Prop} :
+    ∀ {n k : ℕ} {S : KeccakState}, 4 * (k + n) ≤ 50 →
+      L25Blocks rd (l25Src cpi cf cc x) K k n S →
+      K (blkChain dsObserve ((List.range' k n).map (l25Blk rd cpi cf cc x)) S)
+  | 0, _, _, _, h => h
+  | n + 1, k, S, hn, ⟨a, ha, b, hb, c, hc, e, he, h⟩ => by
+    have h' := l25Blocks_sound (k := k + 1) (by omega) h
+    rw [perm_block, ← l25Blk_eq (by omega) ha hb hc he] at h'
+    simpa only [List.range'_succ, List.map_cons, blkChain, List.foldl_cons] using h'
+
+/-- **Child `x`'s absorption**: its pointers in the tables `lf`, `lc`; from a row at
+`absorb·x^9` carrying a sponge with four waiting scalars, the row after it carries the sponge after
+the child's words. -/
 def L25Step (rd : Reader) (absorb cf lf cc lc cpi x : E) : Prop :=
   LoadHolds rd (lf * x) 0 (cf * x ^ 24) ∧ LoadHolds rd (lc * x) 0 (cc * x ^ 24) ∧
-  (rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ st : Fs, RowR rd (absorb * x ^ 9) st →
-    RowR rd (absorb * x ^ 9 * gen ^ 9) (st.absorbAll (l25Words rd cpi cf cc x) dsObserve))
+  ∀ st : Fs, RowR rd (absorb * x ^ 9) st →
+    RowR rd (absorb * x ^ 9 * gen ^ 9) (st.absorbAll (l25Words rd cpi cf cc x) dsObserve)
 
 theorem reads8 {p r0 r1 r2 r3 r4 r5 r6 r7 : E}
     (h1 : LoadHolds rd p 1 r0) (h2 : LoadHolds rd p 2 r1) (h3 : LoadHolds rd p 3 r2)
@@ -167,6 +178,26 @@ theorem reads8 {p r0 r1 r2 r3 r4 r5 r6 r7 : E}
   interval_cases i
   exacts [h1, h2, h3, h4, h5, h6, h7, h8]
 
+/-- The eight words after `p`, one at a time. -/
+theorem loads8 {p r0 r1 r2 r3 r4 r5 r6 r7 : E} (h : ReadsAt rd (p * gen) [r0, r1, r2, r3, r4, r5, r6, r7]) :
+    LoadHolds rd p 1 r0 ∧ LoadHolds rd p 2 r1 ∧ LoadHolds rd p 3 r2 ∧ LoadHolds rd p 4 r3 ∧
+      LoadHolds rd p 5 r4 ∧ LoadHolds rd p 6 r5 ∧ LoadHolds rd p 7 r6 ∧ LoadHolds rd p 8 r7 := by
+  have H : ∀ k (hk : k < 8), LoadHolds rd p (1 + k) ([r0, r1, r2, r3, r4, r5, r6, r7][k]'(by simpa using hk)) :=
+    fun k hk => (loadHolds_mul_gen_pow rd p 1 k _).mp (by rw [pow_one]; exact h k (by simpa using hk))
+  exact ⟨H 0 (by omega), H 1 (by omega), H 2 (by omega), H 3 (by omega), H 4 (by omega), H 5 (by omega),
+    H 6 (by omega), H 7 (by omega)⟩
+
+/-- **A row's permutation**: from a row at `p` carrying `st`, its rate cells `r` and the five words
+loaded through its pointer permute to `st.perm`. -/
+theorem row_perm {p q : E} {st : Fs} (hrow : RowR rd p st) (hq : LoadHolds rd p 0 q)
+    {r0 r1 r2 r3 r4 r5 r6 r7 : E} (hr : ReadsAt rd (p * gen) [r0, r1, r2, r3, r4, r5, r6, r7])
+    {ws : List E} (hw : CapAt rd q ws) :
+    keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ ws)) false) = st.perm := by
+  obtain ⟨-, ⟨q', hq', hptr⟩, hreads⟩ := hrow
+  obtain rfl : q = q' := loadHolds_unique hq hq'
+  rw [← readsAt_unique hreads hr (by simp [rateOf]), hw.eq_capOf hptr]
+  exact permOf_carried st.state st.pend
+
 /-- **An iteration of `aggregate_claims_loop0`**: child `x`'s absorption, and the next iteration
 unless the loop ends. -/
 theorem l25_step {d : ℕ} {x N absorb cf lf cc lc cpi : E}
@@ -174,35 +205,29 @@ theorem l25_step {d : ℕ} {x N absorb cf lf cc lc cpi : E}
     L25Step rd absorb cf lf cc lc cpi x ∧ (x * gen + N ≠ 0 →
       coreProgram.relN rd d fn_idx% «aggregate_claims_loop0» [x * gen, N, absorb, cf, lf, cc, lc, cpi] []) := by
   rw [l25_iff] at h
-  obtain ⟨t, ht, r0, h1, r1, h2, r2, h3, r3, h4, r4, h5, r5, h6, r6, h7, r7, h8, -, c0, c1, t1, hP0,
-    hlf, hlc, hB⟩ := h
-  obtain ⟨t', hr, a, ha, b, hb, s9, s10, s11, s12, s13, s14, s15, s16, s17, -, hnext, -⟩ :=
+  obtain ⟨q, hq, r0, h1, r1, h2, r2, h3, r3, h4, r4, h5, r5, h6, r6, h7, r7, h8, w0, g0, w1, g1, w2, g2,
+    w3, g3, w4, g4, hlf, hlc, hB⟩ := h
+  have hws : CapAt rd q [w0, w1, w2, w3, w4] := capAt_iff.mpr ⟨_, _, _, _, _, rfl, g0, g1, g2, g3, g4⟩
+  obtain ⟨a, ha, b, hb, q', hq'K, hst, s9, s10, s11, s12, s13, s14, s15, s16, s17, -, hnext, -⟩ :=
     l25Blocks_sound (k := 0) (by omega) hB
   rw [p24_eq] at hlf hlc
-  refine ⟨⟨hlf, hlc, fun hf hrows st hrow ↦ ?_⟩, hnext⟩
-  obtain ⟨hp4, ⟨t0, ht0, htok⟩, hreads⟩ := hrow
-  rw [← p9_eq] at ht0 hreads
-  obtain rfl : t = t0 := loadHolds_unique ht ht0
-  have hrate : rateOf st.pend = [r0, r1, r2, r3, r4, r5, r6, r7] :=
-    readsAt_unique hreads (reads8 h1 h2 h3 h4 h5 h6 h7 h8) (by simp [rateOf])
-  have hP0' : PermR rd t (permMsgs st.pend) c0 c1 t1 := by
-    rw [permMsgs, hrate]
-    exact (permV_iff rfl _ _ _ _).1 hP0
+  refine ⟨⟨hlf, hlc, fun st hrow ↦ ?_⟩, hnext⟩
+  have hp4 := hrow.1
+  rw [← p9_eq] at hrow ⊢
+  have hperm := row_perm hrow hq (reads8 h1 h2 h3 h4 h5 h6 h7 h8) hws
   have hlast : [l25Word rd cpi cf cc x 48, l25Word rd cpi cf cc x 49, 0, 0] = [a, b, 0, 0] := by
     rw [show l25Word rd cpi cf cc x 48 = memAt rd (cc * p24 x) 22 from rfl,
       show l25Word rd cpi cf cc x 49 = memAt rd (cc * p24 x) 23 from rfl, memAt_of_load ha,
       memAt_of_load hb]
-  obtain ⟨htk, hpend⟩ := permsR_absorb hf hrows (last := [a, b, 0, 0]) rfl
-    (bs := (List.range' 0 12).map (l25Blk rd cpi cf cc x)) hp4
-    (fun bl hbl ↦ by
-      obtain ⟨i, -, rfl⟩ := List.mem_map.mp hbl
-      simp [l25Blk])
-    ⟨c0, c1, t1, hP0', hr⟩ htok
-  rw [l25Words_eq, hlast]
-  refine ⟨by rw [hpend]; rfl, ⟨t', ?_, htk⟩, ?_⟩
-  · rw [loadHolds_mul_gen_pow, ← p9_eq]
+  rw [l25Words_eq, hlast, absorb_blocks rfl dsObserve hp4 (fun bl hbl ↦ by
+    obtain ⟨i, -, rfl⟩ := List.mem_map.mp hbl
+    simp [l25Blk])]
+  refine ⟨rfl, ⟨q', ?_, ?_⟩, ?_⟩
+  · rw [loadHolds_mul_gen_pow]
     exact s9
-  · rw [hpend, rateOf_four _ _ rfl, ← p9_eq]
+  · rw [← hperm]
+    exact (stateAt_iff.mpr ⟨hq'K, hst⟩).ptrOf
+  · rw [rateOf_four _ _ rfl]
     intro i hi
     rw [mul_assoc, ← pow_succ, loadHolds_mul_gen_pow]
     have hi' : i < 8 := by simpa using hi

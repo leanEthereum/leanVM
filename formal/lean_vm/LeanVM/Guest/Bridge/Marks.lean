@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 /-- Whether events begin with a `KECCAK` atom taking a hinted value. -/
 def nextFree : List Ev → Bool
-  | .atom (.keccak _ _ _ _ flags) :: _ => flags.free
+  | .atom (.keccak _ _ _ flags) :: _ => flags.free
   | _ => false
 
 /-- **The flagged entries one event pops**: an atom's, flagged when the events `es` after it begin with a `KECCAK`
@@ -66,7 +66,7 @@ inductive Mark where
 
 /-- A `KECCAK` atom's mark. -/
 def kecM : Atom → List Mark
-  | .keccak _ _ _ _ flags => [.kec flags.free]
+  | .keccak _ _ _ flags => [.kec flags.free]
   | _ => []
 
 /-- **The marks of one event**: an atom's entries flagged as `evF` flags them, then its `KECCAK` mark; an entered
@@ -219,9 +219,9 @@ theorem evML_flagOk {σ : Val} {Dk : ℕ → List Mark} (h : ∀ i, FlagOk (Dk i
         · cases a <;> simp [kecM] at hp
       | true =>
         match es, hf with
-        | .atom (.keccak msgs tok outs imm flags) :: es', hf =>
+        | .atom (.keccak ins outs imm flags) :: es', hf =>
           simp only [nextFree] at hf
-          have hk : evML rd σ Dk (n + (calls [Ev.atom a]).length) (.atom (.keccak msgs tok outs imm flags) :: es') =
+          have hk : evML rd σ Dk (n + (calls [Ev.atom a]).length) (.atom (.keccak ins outs imm flags) :: es') =
               .kec true :: evML rd σ Dk (n + (calls [Ev.atom a]).length) es' := by
             simp [evML, evM, Atom.pops, kecM, hf, calls, Ev.call?, List.filterMap_cons]
           rw [hk] at ih ⊢

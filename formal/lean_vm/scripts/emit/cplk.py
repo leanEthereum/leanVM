@@ -117,7 +117,7 @@ def _atom_uses(a):
     if k == 'rangeCheck':
         return [a[1], a[2], a[5]]
     if k == 'keccak':
-        return list(a[1]) + [a[2]] + list(a[3])
+        return list(a[1]) + list(a[2])
     if k == 'frameAddr':
         return [a[1]] + list(a[2])
     if k == 'hint':
@@ -226,7 +226,7 @@ class Chk(E.Emitter):
         if k == 'rangeCheck':
             return self.vsok([a[1], a[2], a[5]]) and self.inF(self.c(a[3])) and self.inF(self.c(a[4]))
         if k == 'keccak':
-            return self.vsok(a[1]) and self.vok(a[2]) and self.vsok(a[3])
+            return self.vsok(a[1]) and self.vsok(a[2])
         if k == 'frameAddr':
             return self.vok(a[1])
         if k == 'hint':

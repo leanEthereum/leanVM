@@ -92,7 +92,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
       tvt.name = fn_idx% «verify_tables» ∧
       tvt.Valid coreProgram rd
         (([341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344, 345, 343, 382, 380, 13].map V.n).map σ)
-        (((List.range 6).map fun k => V.n (383 + k)).map σ) ∧
+        (((List.range 6).map fun k => V.n (631 + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
       tos.Valid coreProgram rd (([44, 1044, 1535, 197, 200, 203, 1537, 1539, 4].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧

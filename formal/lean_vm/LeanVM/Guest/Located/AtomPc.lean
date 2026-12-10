@@ -440,19 +440,19 @@ theorem keccakPos_append_lt : ∀ (A B : List OffsetInstruction) (s : ℕ), s < 
 theorem headD_drop (ks : List ℕ) (n : ℕ) : (ks.drop n).headD 0 = ks.getD n 0 := by
   rw [List.headD_eq_head?_getD, List.head?_drop, List.getD_eq_getElem?_getD]
 
-theorem recB_get : ∀ (arm : List Stmt) (ks : List ℕ) (i : ℕ) (msgs : List V) (tok : V) (outs : List V) (imm : ℕ)
-    (flags : KeccakFlags), arm[i]? = some (.atom (.keccak msgs tok outs imm flags)) →
+theorem recB_get : ∀ (arm : List Stmt) (ks : List ℕ) (i : ℕ) (ins : List V) (outs : List V) (imm : ℕ)
+    (flags : KeccakFlags), arm[i]? = some (.atom (.keccak ins outs imm flags)) →
     nthK (recB arm ks) i = some (ks.getD (nKL (arm.take i)) 0)
-  | [], _, _, _, _, _, _, _, h => by simp at h
-  | b :: arm, ks, 0, _, _, _, _, _, h => by
+  | [], _, _, _, _, _, _, h => by simp at h
+  | b :: arm, ks, 0, _, _, _, _, h => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
     subst h
     simp only [recB, nthK_eq, List.getElem?_cons_zero, kAt, List.take_zero, nKL, List.headD_eq_head?_getD,
       List.getD_eq_getElem?_getD, List.head?_eq_getElem?]
-  | b :: arm, ks, i + 1, msgs, tok, outs, imm, flags, h => by
+  | b :: arm, ks, i + 1, ins, outs, imm, flags, h => by
     simp only [List.getElem?_cons_succ] at h
     show nthK (recB arm (ks.drop (nKS b))) i = _
-    rw [recB_get arm _ i msgs tok outs imm flags h, List.take_succ_cons, nKL, List.getD_eq_getElem?_getD,
+    rw [recB_get arm _ i ins outs imm flags h, List.take_succ_cons, nKL, List.getD_eq_getElem?_getD,
       List.getD_eq_getElem?_getD, List.getElem?_drop]
 
 theorem recA_get : ∀ (arms : List (List Stmt)) (ks : List ℕ) (a : ℕ) (arm : List Stmt), arms[a]? = some arm →
@@ -520,18 +520,18 @@ theorem nKA_take_le_of : ∀ (arms : List (List Stmt)) (a : ℕ) (arm : List Stm
     omega
 
 theorem isKeccakAt_some {body : List Stmt} {p : AtomPath} (h : isKeccakAt body p = true) :
-    ∃ msgs tok outs imm flags, atomAtL body p = some (.keccak msgs tok outs imm flags) := by
+    ∃ ins outs imm flags, atomAtL body p = some (.keccak ins outs imm flags) := by
   unfold isKeccakAt at h
   rw [atomAtK_eq] at h
   split at h
-  · rename_i msgs tok outs imm flags hx
-    exact ⟨msgs, tok, outs, imm, flags, hx⟩
+  · rename_i ins outs imm flags hx
+    exact ⟨ins, outs, imm, flags, hx⟩
   · cases h
 
 /-- **The dealt-out offset of a `KECCAK` atom is the code's `keccakSerial`-th**, below the code's count. -/
 theorem recAt_eq {body : List Stmt} {ks : List ℕ} (hl : nKL body ≤ ks.length) {p : AtomPath}
-    {msgs : List V} {tok : V} {outs : List V} {imm : ℕ} {flags : KeccakFlags}
-    (hx : atomAtL body p = some (.keccak msgs tok outs imm flags)) :
+    {ins : List V} {outs : List V} {imm : ℕ} {flags : KeccakFlags}
+    (hx : atomAtL body p = some (.keccak ins outs imm flags)) :
     recAt (recL body ks) p = ks.getD (keccakSerial body p) 0 ∧ keccakSerial body p < ks.length := by
   unfold atomAtL at hx
   unfold recAt keccakSerial
@@ -716,7 +716,7 @@ theorem hdrOk_next {F : FnW} {h h' : WinH} {R : List (List (List ℕ))} (hw : wi
 /-- **An entry of a passing window is its path's `pcAt`.** -/
 theorem entry_pcAt {F : FnW} {h h' : WinH} {R : List (List (List ℕ))} (hw : winHead F h h' R = true)
     (hh : HdrOk F h) (hl : FnLink F) {pc f t a j : ℕ} (he : entryChk F h h' R pc (some (f, t, a, j)) = true) :
-    f = F.f ∧ (∃ msgs tok outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak msgs tok outs imm flags)) ∧
+    f = F.f ∧ (∃ ins outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak ins outs imm flags)) ∧
       pc = pcAt f ⟨t, a, j⟩ := by
   obtain ⟨hs, htt, hlen, hnk, hnl, hR⟩ := winHead_spec hw
   obtain ⟨hm, hr, hk, ho⟩ := hh
@@ -724,15 +724,15 @@ theorem entry_pcAt {F : FnW} {h h' : WinH} {R : List (List (List ℕ))} (hw : wi
   simp only [entryChk, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq] at he
   obtain ⟨⟨⟨⟨hf, ht0⟩, ht1⟩, hkk⟩, hpc⟩ := he
   subst hf
-  obtain ⟨msgs, tok, outs, imm, flags, hx⟩ := isKeccakAt_some hkk
-  refine ⟨rfl, ⟨msgs, tok, outs, imm, flags, by rw [atomAt, hcore]; exact hx⟩, ?_⟩
+  obtain ⟨ins, outs, imm, flags, hx⟩ := isKeccakAt_some hkk
+  refine ⟨rfl, ⟨ins, outs, imm, flags, by rw [atomAt, hcore]; exact hx⟩, ?_⟩
   generalize hss : (F.body.drop h.t).take (h'.t - h.t) = ss at hnl hR
   generalize hsl : slice F.chunks h.c h'.c = sl at hlen hnk hR
   have hsr := slice_rest hs
   rw [hr, hsl] at hsr
   have hget : F.body[t]? = ss[t - h.t]? := by
     rw [← hss, List.getElem?_take_of_lt (by omega), List.getElem?_drop, show h.t + (t - h.t) = t by omega]
-  have hx' : atomAtL ss ⟨t - h.t, a, j⟩ = some (.keccak msgs tok outs imm flags) := by
+  have hx' : atomAtL ss ⟨t - h.t, a, j⟩ = some (.keccak ins outs imm flags) := by
     rw [← atomAtL_congr (p := ⟨t, a, j⟩) (p' := ⟨t - h.t, a, j⟩) hget rfl rfl]; exact hx
   have hks : (kposFrom sl h.o).length = nKI sl := length_kposFrom _ _
   obtain ⟨hra, hlt⟩ := recAt_eq (ks := kposFrom sl h.o) (by omega) hx'
@@ -797,7 +797,7 @@ theorem table_at {fs : List FnW} {ws : List Win} {runs : List (ℕ × ℕ)} {C :
     {Lq : List (List (Option Path4))} (hw : ∀ w < ws.length, winAt fs ws runs C Lp Lq w = true)
     (hc : coverOk fs ws runs C Lp Lq = true) (hfs : ∀ F ∈ fs, FnLink F) {i f t a j : ℕ}
     (hi : Lq.flatten[i]? = some (some (f, t, a, j))) :
-    (∃ F ∈ fs, F.f = f) ∧ (∃ msgs tok outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak msgs tok outs imm flags)) ∧
+    (∃ F ∈ fs, F.f = f) ∧ (∃ ins outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak ins outs imm flags)) ∧
       Lp.flatten.getD i 0 = pcAt f ⟨t, a, j⟩ := by
   simp only [coverOk, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq, Nat.ble_eq, lenK_eq, flatR_eq,
     Nat.add_zero] at hc

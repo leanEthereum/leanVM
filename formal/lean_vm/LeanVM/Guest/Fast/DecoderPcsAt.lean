@@ -74,7 +74,7 @@ theorem getD_toArray (l : List ℕ) (i : ℕ) : l.toArray.getD i 0 = l.getD i 0 
 /-- **Each leanXMSS position is its path's `pcAt`**, a `KECCAK` atom of `main_loop2`. -/
 theorem xmssPcs_at {i f t a j : ℕ} (hi : Data.xmssPaths[i]? = some (some (f, t, a, j))) :
     f = fn_idx% «main_loop2» ∧
-      (∃ msgs tok outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak msgs tok outs imm flags)) ∧
+      (∃ ins outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak ins outs imm flags)) ∧
       xmssPcs.getD i 0 = pcAt f ⟨t, a, j⟩ := by
   rw [xmssPaths_parts] at hi
   obtain ⟨⟨F, hF, hf⟩, hat, hpc⟩ :=
@@ -88,7 +88,7 @@ theorem xmssPcs_at {i f t a j : ℕ} (hi : Data.xmssPaths[i]? = some (some (f, t
 /-- **Each leanSPHINCS position is its path's `pcAt`**, a `KECCAK` atom of `main_loop3` or `sp_layer`. -/
 theorem sphincsPcs_at {i f t a j : ℕ} (hi : Data.sphincsPaths[i]? = some (some (f, t, a, j))) :
     (f = fn_idx% «main_loop3» ∨ f = fn_idx% «sp_layer») ∧
-      (∃ msgs tok outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak msgs tok outs imm flags)) ∧
+      (∃ ins outs imm flags, atomAt f ⟨t, a, j⟩ = some (.keccak ins outs imm flags)) ∧
       sphincsPcs.getD i 0 = pcAt f ⟨t, a, j⟩ := by
   rw [sphincsPaths_parts] at hi
   obtain ⟨⟨F, hF, hf⟩, hat, hpc⟩ :=

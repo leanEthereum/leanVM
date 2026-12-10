@@ -71,7 +71,7 @@ def RunAt (rd : Reader) (p : E) (pd cd : ℕ) (w : QW) : Prop :=
 
 /-- The padding run's cells, when a walk emits it. -/
 def padN : Bool → ℕ
-  | true => 3
+  | true => 5
   | false => 0
 
 /-- **An honest walk** of the path `w` after the path `pw`, tied by the class `tie`: the run's
@@ -117,8 +117,8 @@ def mid : ℕ := 4 * W.s.pd + oqNpw W.s + 2
 /-- The hoisted constant before the windows' dispatches. -/
 def hoAt (pad : Bool) : ℕ := W.mid + 6 + padN pad
 
-/-- The tie's dispatch. -/
-def tieAt (pad : Bool) : ℕ := W.hoAt pad + 1 + 385 * oqNpw W.s
+/-- The windows' dispatches' last value, before the tie's dispatch. -/
+def tieAt (pad : Bool) : ℕ := W.hoAt pad + 385 * oqNpw W.s
 
 /-- The walk's cells. -/
 def len (pad : Bool) : ℕ := W.tieAt pad + 17 + 4 * W.s.pd
@@ -129,21 +129,21 @@ def valRun (o : ℕ) : E := if o = 0 then W.ra else runV W.s.pd W.cd W.w (o + 1)
 /-- The pointers, the tie's bound and range check, the padding run. -/
 def valMid (k : ℕ) : E :=
   [W.bp, W.prev, word (2 ^ (W.s.pd + 1)) 0, gen ^ (W.s.pd + 1 - W.tie), W.t1, W.t2, word 1 0,
-    word 0 0, word 0 0].getD k 0
+    word 0 0, word 0 0, word 0 0, word 0 0].getD k 0
 
 /-- The windows' dispatches: every constant `0x80`, a window's result the node it reaches. -/
 def valWin (k : ℕ) : E :=
   if k % 385 = 7 then halfOf (qwNode W.w (6 * (k / 385 + 1))) 0 else word (2 ^ 63) 0
 
-/-- The tie's dispatch: the hoisted constant, the first path's `0`, a cap leaf's four values, the
+/-- The tie's dispatch, from `1`: the first path's `0`, a cap leaf's four values, the
 index window, the comparison of two cap leaves, a cap leaf's values again, then four values a
 parting level. -/
 def valTie (k : ℕ) : E :=
   if k < 17 then
-    [word (2 ^ 63) 0, word 0 0, W.flags * W.idx, word 1 0, W.cap * W.idx, W.cap * W.idx * W.idx,
+    [word 0 0, W.flags * W.idx, word 1 0, W.cap * W.idx, W.cap * W.idx * W.idx,
       W.idx, oqGInv, W.idx * oqGInv, gen ^ (W.pw.1 / 2 ^ W.s.pd),
       gen ^ (W.P - 1 - W.pw.1 / 2 ^ W.s.pd), W.u1, W.u2, W.flags * W.idx, word 1 0,
-      W.cap * W.idx, W.cap * W.idx * W.idx].getD k 0
+      W.cap * W.idx, W.cap * W.idx * W.idx].getD (k - 1) 0
   else
     [gen ^ W.pwin ((k - 17) / 4 / 6), W.tabs * gen ^ W.pwin ((k - 17) / 4 / 6),
       W.tabs * gen ^ W.win ((k - 17) / 4 / 6),
@@ -153,7 +153,7 @@ def valTie (k : ℕ) : E :=
 def val (pad : Bool) (o : ℕ) : E :=
   if o < W.mid then W.valRun o
   else if o < W.hoAt pad then W.valMid (o - W.mid)
-  else if o < W.tieAt pad then W.valWin (o - W.hoAt pad)
+  else if o ≤ W.tieAt pad then W.valWin (o - W.hoAt pad)
   else W.valTie (o - W.tieAt pad)
 
 /-- **The valuation holds an honest walk**, its run's address at `A`: its values up to the
@@ -167,7 +167,7 @@ structure At (W : WV) (σ : Val) (pad : Bool) (A Ta d0 pr : ℕ) (prevV : V) : P
   leaf0 : σ (.n d0) = halfOf (qwNode W.w 0) 0
   leaf1 : σ (.n (d0 + 1)) = halfOf (qwNode W.w 0) 1
   pad1 : σ (.n pr) = word 1 0
-  zeros : ∀ i < 2, σ (.n (pr + 1 + i)) = word 0 0
+  zeros : ∀ i < 4, σ (.n (pr + 1 + i)) = word 0 0
 
 /-! ## The cells -/
 
@@ -188,7 +188,7 @@ theorem oqWk_eq (A : ℕ) (pad : Bool) (i : ℕ) :
   rw [oqWk, oqHo_eq, oqWinLen]
 
 theorem oqTi_eq (A : ℕ) (pad : Bool) : oqTi W.s A pad = A + W.tieAt pad := by
-  rw [oqTi, oqWk_eq, tieAt]; omega
+  rw [oqTi, oqHo_eq, tieAt, oqWinLen]; omega
 
 theorem oqEnd_eq (A : ℕ) (pad : Bool) : oqEnd W.s A pad = A + W.len pad := by
   rw [oqEnd, oqTi_eq, len]; omega
@@ -199,7 +199,7 @@ variable {W} {σ : Val} {pad : Bool} {A At d0 pr : ℕ} {prevV : V}
 cell. -/
 theorem At.of_vals (hv : ∀ o < W.len pad, σ (.n (A + o)) = W.val pad o)
     (h0 : σ (.n d0) = halfOf (qwNode W.w 0) 0) (h1 : σ (.n (d0 + 1)) = halfOf (qwNode W.w 0) 1)
-    (hp : σ (.n pr) = word 1 0) (hz : ∀ i < 2, σ (.n (pr + 1 + i)) = word 0 0) :
+    (hp : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = word 0 0) :
     W.At σ pad A A d0 pr (oqPv W.s A) where
   front := fun o ho ↦ hv o (by simp only [len, tieAt, hoAt]; omega)
   tail := fun o _ ho ↦ hv o ho
@@ -272,7 +272,7 @@ theorem At.winv (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : k < 1 + 385
     ite_neg' (by simp only [hoAt]; omega), ite_neg' (by omega),
     ite_pos' (by simp only [tieAt]; omega), Nat.add_sub_cancel_left]
 
-theorem At.tiev (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : k < 17 + 4 * W.s.pd) :
+theorem At.tiev (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : 1 ≤ k ∧ k < 17 + 4 * W.s.pd) :
     σ (.n (oqTi W.s At pad + k)) = W.valTie k := by
   rw [show oqTi W.s At pad + k = At + (W.tieAt pad + k) by rw [oqTi_eq]; omega,
     hat.tail _ (by simp only [tieAt, hoAt]; omega) (by simp only [len]; omega), val,

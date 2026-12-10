@@ -158,11 +158,10 @@ theorem runAt_load {p : E} {n : ℕ} {f : ℕ → E} (hr : RunAt rd p n f) {k : 
     (h : LoadHolds rd p k v) : v = f k :=
   hr.2 k hk v h.2
 
-/-- **A blob's run** on weights that are the dual codeword of `z`, on a table's reader, under a
-call relation that unfolds at `Vm` and lies below `coreProgram.Rel`: its cells' symbols (`blobSyms`) are `128` long
+/-- **A blob's run** on weights that are the dual codeword of `z`, under a call relation that
+unfolds at `Vm` and lies below `coreProgram.Rel`: its cells' symbols (`blobSyms`) are `128` long
 and orthogonal to the dual codeword, and the returned cells are the root of their digests' tree. -/
-theorem blob_stepW (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hVm : UnfoldsV rd C Vm)
-    (hle : CallRel.Le C (coreProgram.Rel rd)) {z w c0 c1 : E}
+theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd)) {z w c0 c1 : E}
     (hw : WeightsAt rd z w) (hrel : C fn_idx% «da_verify_blob» [w] [c0, c1]) :
     (∀ h < 128, (blobSyms Vm w c0 c1 h).length = 128) ∧
       ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
@@ -203,7 +202,7 @@ theorem blob_stepW (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hVm : U
     have e4 := loadHolds_unique hwl hlv0
     rw [e4] at hc
     obtain ⟨hpc, hbc⟩ := body_ofV hVm find_da_verify_cell hc
-    obtain ⟨lv', hlv', hsl, hrd, hlen, hrets⟩ := da_verify_cell_val hfr hrows hpc hbc
+    obtain ⟨lv', hlv', hsl, hrd, hlen, hrets⟩ := da_verify_cell_val hpc hbc
     simp only [List.cons.injEq, and_true] at hlv'
     subst hlv'
     have hsy : blobSyms Vm w c0 c1 h = cellSymsOf (Vm fn_idx% «da_verify_cell» [lv]
@@ -251,7 +250,7 @@ theorem blob_stepW (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (hVm : U
           (digestHalves (keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))).2 := fun i hi => by
       obtain ⟨-, -, -, -, k0, k1⟩ := cell i (by norm_num at hi; omega)
       exact ⟨k0, k1⟩
-    exact levels_root_of hfr hrows (k := 7) (L := 7) (g := fun i => keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))
+    exact levels_root_of (k := 7) (L := 7) (g := fun i => keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))
       (Or.inr rfl) (by norm_num) hk7 hl7 hf
 
 end

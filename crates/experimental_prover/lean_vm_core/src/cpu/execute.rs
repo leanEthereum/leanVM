@@ -187,11 +187,13 @@ pub enum Fault {
     KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes, the longest a stack can commit: every step is a row
-/// of at least `MIN_COMMITTED_COLUMNS` committed columns.
-pub(super) const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
-// A row touches at most a `KECCAK` row's cells, so every access count fits the `u32` exponent.
-const _: () = assert!(crate::keccak::ROW_CELLS * MAX_STEPS < u32::MAX as usize);
+/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
+pub(super) const MAX_STEPS: usize = {
+    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
+    if commit < counts { commit } else { counts }
+};
 
 impl ExecError {
     #[cold]
@@ -1394,95 +1396,39 @@ pub(super) fn walk<M: Machine>(
             }
             Op::Keccak { .. } => {
                 use crate::keccak::ROW_CELLS;
-                use isa::{RATE_CELLS, STATE_CELLS};
-                let k = crate::tables::KeccakOp::of(&op);
+                use verifier::layout::KECCAK_READ_CELLS;
+                let k = isa::KeccakOp::of(&op);
                 let fl = k.flags;
-                let bad = |cell| fail(Fault::KeccakInput { cell });
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A cell not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                // The message cells, then the capacity cells, then the split cell's low part.
-                let mut input = [F128::ZERO; STATE_CELLS];
-                let mut cells = [0u32; STATE_CELLS];
-                for (c, input) in input.iter_mut().enumerate() {
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut reads = [[0; 2]; KECCAK_READ_CELLS];
+                let mut cells = [0u32; KECCAK_READ_CELLS];
+                for (c, read) in reads.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
                     cells[c] = at(at(fp, offset)?, step)?;
-                    (*input, r[c]) = m.read(cells[c]);
+                    let (word, count) = m.read(cells[c]);
+                    (*read, r[c]) = (word.to_limbs(), count);
                 }
-                let lo_cell = at(fp, k.lo())?;
-                let (lo, count) = m.read(lo_cell);
-                r[STATE_CELLS] = count;
-                // The read limb with no lane.
-                let fill = if fl.in_odd {
-                    input[0].c0
-                } else {
-                    input[RATE_CELLS - 1].c1
-                };
-                // The immediate is added to the address cell's high limb.
-                input[2].c1 ^= fl.imm;
-                let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
-                // The address cell holds its lanes byte-reversed.
-                if fl.be {
-                    lanes[3] = input[2].c0.swap_bytes();
-                    lanes[4] = input[2].c1.swap_bytes();
-                }
-                // Under a split at byte `p` the low limb of odd cell `cell`, which starts at byte `16 cell - 8`, has its
-                // bytes below `p` in the low part, and zeros there.
-                let split = fl.split.map(|p| {
-                    let &(p, cell, _) = (verifier::layout::KECCAK_SPLITS.iter())
-                        .find(|&&(q, _, _)| q == usize::from(p))
-                        .expect("a valid split point");
-                    (cell, p + 8 - 16 * cell)
-                });
-                match split {
-                    Some((cell, bytes)) => {
-                        let mask = (1u64 << (8 * bytes)) - 1;
-                        if input[cell].c0 & mask != 0 {
-                            return Err(bad(cells[cell]));
-                        }
-                        if lo.c0 & !mask != 0 || lo.c1 != 0 {
-                            return Err(bad(lo_cell));
-                        }
-                        lanes[2 * cell - 1] |= lo.c0;
-                    }
-                    None if lo != F128::ZERO => return Err(bad(lo_cell)),
-                    None => {}
-                }
+                let (mut lanes, fill) =
+                    isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
                 // The written cells' counts follow the reads'.
-                let writes = STATE_CELLS + 1;
+                let writes = KECCAK_READ_CELLS;
                 let base = at(fp, k.out())?;
                 let mut placed = [0u64; 2];
                 if let Some(o) = fl.place {
-                    // The output's 18 bytes at byte `o` of the two cells, the others the cells' own.
-                    let out = verifier::keccak::output_words(&lanes);
                     let (a, b) = (base, at(base, 1)?);
-                    let (ca, cb) = (m.get(a), m.get(b));
-                    let mut limbs = [ca.c0, ca.c1, cb.c0, cb.c1];
-                    let (first, o) = (usize::from(o / 8), usize::from(o % 8));
-                    let mask = |lo: usize, hi: usize| -> u64 {
-                        let bits = |b: usize| if b >= 8 { u64::MAX } else { (1u64 << (8 * b)) - 1 };
-                        bits(hi) & !bits(lo)
-                    };
-                    let own = [
-                        (out[verifier::keccak::window_word(-(o as isize))], mask(o, 8)),
-                        (out[verifier::keccak::window_word(8 - o as isize)], u64::MAX),
-                        (out[verifier::keccak::window_word(16 - o as isize)], mask(0, o + 2)),
-                    ];
-                    let fill_lo = limbs[first] & mask(0, o);
-                    let fill_hi = limbs[first + 2] & mask(o + 2, 8);
-                    placed = [limbs[if first == 1 { 0 } else { 3 }], fill_lo | fill_hi];
-                    for (j, (word, m_own)) in own.into_iter().enumerate() {
-                        let l = &mut limbs[first + j];
-                        *l = (*l & !m_own) | (word & m_own);
-                    }
-                    r[writes] = m.put_counted(a, F128::new(limbs[0], limbs[1]))?;
-                    r[writes + 1] = m.put_counted(b, F128::new(limbs[2], limbs[3]))?;
+                    let (words, fills) = isa::place_value([m.get(a).to_limbs(), m.get(b).to_limbs()], &lanes, o.into());
+                    placed = fills;
+                    r[writes] = m.put_counted(a, F128::from_limbs(words[0]))?;
+                    r[writes + 1] = m.put_counted(b, F128::from_limbs(words[1]))?;
                 } else {
-                    let state = crate::keccak::cells_of_state(fl.out_odd, &lanes);
+                    let state = isa::cells_of_state(fl.out_odd, &lanes);
                     for (j, word) in state.into_iter().take(fl.written()).enumerate() {
-                        r[writes + j] = m.put_counted(at(base, j as u32)?, word)?;
+                        r[writes + j] = m.put_counted(at(base, j as u32)?, F128::from_limbs(word))?;
                     }
                 }
                 m.row(Table::Keccak, keccak.len());

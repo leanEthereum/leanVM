@@ -293,7 +293,7 @@ theorem Move.kind {D D' : List Pop} {e : Ent} {st st' : List Ent} (hE : EntOk P 
 
 /-! ## The step rule -/
 
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : FnId → FnAl} {T : Tree}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {free : Registers K → Vector UInt8 18} {A : FnId → FnAl} {T : Tree}
 
 /-- The track moved inside the top frame, at a new pc of the frame, its entries done kept. -/
 private theorem withinK {pc fp pc' : ℕ} {done done' : List Pop} {e e' : Ent} {st : List Ent} {I : Inst} {nc : ℕ}
@@ -313,7 +313,7 @@ theorem stepRule_at (hP : ProgAl prog P A)
     (hIs : ∀ I ∈ Is, ∀ (i : ℕ) (k : Tree), I.t.kids[i]? = some k → ∃ J ∈ Is, J.t = k ∧ I.kidFps[i]? = some J.fp)
     {pc fp : ℕ} {done : List Pop} {e : Ent} {st : List Ent} {r' : Registers K}
     (h : RefOk P rd Is T (memOf img) (entOf A) (alOf A) pc fp (done, e :: st)) (hc : JumpCells img A e pc)
-    (hstep : step prog img (regs pc fp) = some r') (hne' : r' ≠ Registers.final prog) :
+    (hstep : step prog img free (regs pc fp) = some r') (hne' : r' ≠ Registers.final prog) :
     ∃ as : List Atom, List.Forall₂ (Pairs (A e.I.t.name).X) (as.filter flowAtom)
         ((((A e.I.t.name).d.2.2.lookup pc).getD []).filter isaFlowHint) ∧
       ∃ pc' fp' s', r' = regs pc' fp' ∧ Relation.ReflTransGen (Move P rd Is) (done, e :: st) s' ∧
@@ -541,7 +541,7 @@ theorem stepRule_of (hP : ProgAl prog P A)
     (hIs : ∀ I ∈ Is, ∀ (i : ℕ) (k : Tree), I.t.kids[i]? = some k → ∃ J ∈ Is, J.t = k ∧ I.kidFps[i]? = some J.fp)
     (hC : ∀ pc fp done e st, RefOk P rd Is T (memOf img) (entOf A) (alOf A) pc fp (done, e :: st) →
       JumpCells img A e pc) :
-    StepRule prog img (Move P rd Is) (RefOk P rd Is T (memOf img) (entOf A) (alOf A)) := by
+    StepRule prog img free (Move P rd Is) (RefOk P rd Is T (memOf img) (entOf A) (alOf A)) := by
   rintro pc fp ⟨done, st⟩ r' h - hstep hne'
   obtain ⟨e, st, rfl, -, -, -⟩ := h.top
   obtain ⟨-, -, pc', fp', s', hr, hm, hs', -⟩ := stepRule_at hP hIs h (hC _ _ _ _ _ h) hstep hne'

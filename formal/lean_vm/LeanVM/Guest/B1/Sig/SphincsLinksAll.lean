@@ -89,8 +89,7 @@ theorem segsC_bwd {ρ : X → E} {Kc : ℕ} {rest : List Stmt} {next : Prop} {kr
 
 private theorem sph_piece {i : ℕ} (hi : i < sphN) : sphPiece i = true := by
   interval_cases i
-  exacts [sph_piece_0, sph_piece_1, sph_piece_2, sph_piece_3, sph_piece_4, sph_piece_5, sph_piece_6,
-    sph_piece_7, sph_piece_8, sph_piece_9, sph_piece_10]
+  exacts [sph_piece_0, sph_piece_1, sph_piece_2, sph_piece_3, sph_piece_4, sph_piece_5, sph_piece_6]
 
 /-- The pieces, together. -/
 theorem sph_segs : SegsOkC sphMap sphKc sphK0 (cutAt sphCuts sphSeg) (cutAt sphRefCuts sphincsRef) :=
@@ -147,14 +146,22 @@ theorem sphincs_callsOk (hC : ∀ args rets, C fn_idx% «sp_layer» args rets �
     Cmd.CallsOk C rd sphincsRef := by
   have h1 : Cmd.noCalls (spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey) = true := by
     decide +kernel
-  have h2 : Cmd.noCalls (spTop ++ spDigest) = true := by decide +kernel
+  have h2 : Cmd.noCalls (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
+      ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest) = true := by
+    decide +kernel
+  have a0 : Cmd.noCallsArms ((List.range 256).map (spLowArm 0)) = true := by decide +kernel
+  have a1 : Cmd.noCallsArms ((List.range 32).map (spLowArm 1)) = true := by decide +kernel
   have he : sphincsRef = (spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey) ++
-      (spLayers ++ (spTop ++ spDigest)) := by simp only [sphincsRef, List.append_assoc]
+      ([spLayerCall 0, .match_ (sv (.win 0)) ((List.range 256).map (spLowArm 0)), spLayerCall 1,
+        .match_ (sv (.win 1)) ((List.range 32).map (spLowArm 1)), spLayerCall 2] ++
+      (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
+        ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest)) := by
+    simp only [sphincsRef, spLayers, List.append_assoc]
   rw [he]
   refine (Cmd.callsOk_append _ _).mpr ⟨Cmd.callsOk_of_noCalls _ h1,
     (Cmd.callsOk_append _ _).mpr ⟨?_, Cmd.callsOk_of_noCalls _ h2⟩⟩
-  simp only [spLayers, Cmd.CallsOk, Cmd.CallOk, true_and, and_true]
-  exact ⟨hC, hC, hC⟩
+  simp only [Cmd.CallsOk, Cmd.CallOk, spLayerCall, and_true]
+  exact ⟨hC, Cmd.callsOkArms_of_noCallsArms _ a0, hC, Cmd.callsOkArms_of_noCallsArms _ a1, hC⟩
 
 /-- **`sphincs_fwd`, `sp_layer` read as its reference function**. -/
 theorem sphincs_fwd_layer (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)

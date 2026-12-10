@@ -72,7 +72,7 @@ def atomUses : Atom → List V
   | .assertNe x inv p => [x, inv, p]
   | .rangeCheck x y _ _ k => [x, y, k]
   | .assertInK a b => [a, b]
-  | .keccak msgs tok outs _ _ => msgs ++ tok :: outs
+  | .keccak ins outs _ _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint h => hintUses h
   | .touch _ p => [p]

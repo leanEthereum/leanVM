@@ -115,18 +115,17 @@ theorem Covers.read_eqn (h : Honest P fs H C hdr T rd args rets) {κ : ℕ} {L :
     (hL : Covers P fs H C hdr T L) {q : Write} (hq : q ∈ T.eqns P) : L.read q.1 = some q.2 :=
   hL q (List.mem_append_right _ hq) (h.addr q hq)
 
-/-- **The evaluation is valid on a covering memory**, read with the honest reader's `KECCAK`
-table. -/
+/-- **The evaluation is valid on a covering memory.** -/
 theorem Covers.valid (h : Honest P fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
-    (hL : Covers P fs H C hdr T L) : T.Valid P { rd with read := L.read } args rets :=
-  Tree.Valid.transfer (rd := rd) (rd' := { rd with read := L.read }) ⟨rfl, rfl, rfl⟩ T h.valid
-    fun _ hq => hL.read_eqn h hq
+    (hL : Covers P fs H C hdr T L) : T.Valid P L.read args rets :=
+  h.valid.transfer T fun _ hq => hL.read_eqn h hq
 
 /-- **The public boundary of the extension**: `main`'s header in words `0`, `1`. -/
 theorem HonestX.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
+    {vs : List (Registers K × Vector UInt8 18)}
     (h : HonestX P fs H C (input.word0, input.word1) T rd args rets X) :
     HoldsPublicInput input
-      (⟨logMem (T.total fs), honestX P fs H C (input.word0, input.word1) T X, 0, []⟩ :
+      (⟨logMem (T.total fs), honestX P fs H C (input.word0, input.word1) T X, 0, vs⟩ :
         Execution prog) := by
   obtain ⟨I, hI, -, hfp, hh⟩ := root_inst (P := P) (fs := fs) (H := H)
     (hdr := (input.word0, input.word1)) (T := T)
@@ -137,9 +136,9 @@ theorem HonestX.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaPr
 /-! ## Writes read off a reader -/
 
 /-- The words of a reader at the addresses `A`. -/
-def readerWrites (rd : K → Option E) (A : List K) : List Write := A.map fun a => (a, (rd a).getD 0)
+def readerWrites (rd : Reader) (A : List K) : List Write := A.map fun a => (a, (rd a).getD 0)
 
-theorem readerWrites_consistent (rd : K → Option E) (A : List K) : Consistent (readerWrites rd A) := by
+theorem readerWrites_consistent (rd : Reader) (A : List K) : Consistent (readerWrites rd A) := by
   intro a ha b hb hab
   obtain ⟨c, -, rfl⟩ := List.mem_map.mp ha
   obtain ⟨d, -, rfl⟩ := List.mem_map.mp hb

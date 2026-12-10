@@ -2307,13 +2307,13 @@ sphincs_verify:
 	mov	w0, #1
 	b	.LBB4_48
 .LBB4_45:
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
 	mov	x0, x22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB4_46:
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
 	mov	x0, xzr
 	mov	x1, x22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
@@ -3262,8 +3262,8 @@ xmss_verify:
 	b.ne	.LBB5_11
 	b	.LBB5_8
 .LBB5_27:
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
 	mov	x0, x22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB5_28:
@@ -3544,8 +3544,8 @@ xmss_verify:
 	ret
 .LBB5_51:
 	.cfi_restore_state
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
 	mov	x0, xzr
 	mov	x1, x22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
@@ -3762,8 +3762,8 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	ror	x21, x15, #25
 	ldr	x15, [sp, #32]
 	eor	x7, x5, x4
-	adrp	x5, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.5
-	add	x5, x5, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.5
+	adrp	x5, .Lanon.1e24427c903c6312a2929f47e2815145.6
+	add	x5, x5, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.6
 	ror	x11, x11, #61
 	eor	x3, x15, x30
 	ldr	x15, [sp, #104]
@@ -4097,8 +4097,8 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
 	ret
 .LBB10_7:
 	.cfi_restore_state
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .Lfunc_end10:
 	.size	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update, .Lfunc_end10-_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
@@ -4219,16 +4219,16 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize:
 	ret
 .LBB11_3:
 	.cfi_restore_state
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
 	mov	x0, xzr
 	mov	x1, x20
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB11_4:
-	adrp	x0, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.11
-	add	x0, x0, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.11
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.12
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.12
+	adrp	x0, .Lanon.1e24427c903c6312a2929f47e2815145.12
+	add	x0, x0, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.12
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.13
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.13
 	mov	w1, #99
 	bl	_RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt
 .Lfunc_end11:
@@ -4838,8 +4838,8 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf:
 	ret
 .LBB12_23:
 	.cfi_restore_state
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
 	mov	x0, x24
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB12_24:
@@ -4904,8 +4904,8 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf:
 	stur	x10, [x11, #33]
 	b	.LBB12_22
 .LBB12_25:
-	adrp	x2, .Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
-	add	x2, x2, :lo12:.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16
+	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
+	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
 	mov	x0, xzr
 	mov	x1, x24
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
@@ -5060,48 +5060,48 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold:
 	.asciz	"\022range start index \300\" out of range for slice of length \300"
 	.size	.Lanon.46a40f786ce4ddedc5d90764d599cb89.205, 57
 
-	.type	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.5,@object
-	.section	.rodata..Lanon.2190dccf4214dd3e3ff43c087598e7f1.5,"a",@progbits
+	.type	.Lanon.1e24427c903c6312a2929f47e2815145.6,@object
+	.section	.rodata..Lanon.1e24427c903c6312a2929f47e2815145.6,"a",@progbits
 	.p2align	3, 0x0
-.Lanon.2190dccf4214dd3e3ff43c087598e7f1.5:
+.Lanon.1e24427c903c6312a2929f47e2815145.6:
 	.ascii	"\001\000\000\000\000\000\000\000\202\200\000\000\000\000\000\000\212\200\000\000\000\000\000\200\000\200\000\200\000\000\000\200\213\200\000\000\000\000\000\000\001\000\000\200\000\000\000\000\201\200\000\200\000\000\000\200\t\200\000\000\000\000\000\200\212\000\000\000\000\000\000\000\210\000\000\000\000\000\000\000\t\200\000\200\000\000\000\000\n\000\000\200\000\000\000\000\213\200\000\200\000\000\000\000\213\000\000\000\000\000\000\200\211\200\000\000\000\000\000\200\003\200\000\000\000\000\000\200\002\200\000\000\000\000\000\200\200\000\000\000\000\000\000\200\n\200\000\000\000\000\000\000\n\000\000\200\000\000\000\200\201\200\000\200\000\000\000\200\200\200\000\000\000\000\000\200\001\000\000\200\000\000\000\000\b\200\000\200\000\000\000\200"
-	.size	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.5, 192
+	.size	.Lanon.1e24427c903c6312a2929f47e2815145.6, 192
 
-	.type	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.8,@object
+	.type	.Lanon.1e24427c903c6312a2929f47e2815145.9,@object
 	.section	.rodata.str1.1,"aMS",@progbits,1
-.Lanon.2190dccf4214dd3e3ff43c087598e7f1.8:
+.Lanon.1e24427c903c6312a2929f47e2815145.9:
 	.asciz	"crates/keccak256/src/lib.rs"
-	.size	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.8, 28
+	.size	.Lanon.1e24427c903c6312a2929f47e2815145.9, 28
 
-	.type	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.11,@object
-	.section	.rodata..Lanon.2190dccf4214dd3e3ff43c087598e7f1.11,"a",@progbits
-.Lanon.2190dccf4214dd3e3ff43c087598e7f1.11:
+	.type	.Lanon.1e24427c903c6312a2929f47e2815145.12,@object
+	.section	.rodata..Lanon.1e24427c903c6312a2929f47e2815145.12,"a",@progbits
+.Lanon.1e24427c903c6312a2929f47e2815145.12:
 	.ascii	"a final block holds fewer than RATE message bytes"
-	.size	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.11, 49
+	.size	.Lanon.1e24427c903c6312a2929f47e2815145.12, 49
 
-	.type	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.12,@object
-	.section	.data.rel.ro..Lanon.2190dccf4214dd3e3ff43c087598e7f1.12,"aw",@progbits
+	.type	.Lanon.1e24427c903c6312a2929f47e2815145.13,@object
+	.section	.data.rel.ro..Lanon.1e24427c903c6312a2929f47e2815145.13,"aw",@progbits
 	.p2align	3, 0x0
-.Lanon.2190dccf4214dd3e3ff43c087598e7f1.12:
-	.xword	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.8
-	.asciz	"\033\000\000\000\000\000\000\000\207\000\000\000\005\000\000"
-	.size	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.12, 24
+.Lanon.1e24427c903c6312a2929f47e2815145.13:
+	.xword	.Lanon.1e24427c903c6312a2929f47e2815145.9
+	.asciz	"\033\000\000\000\000\000\000\000\211\000\000\000\005\000\000"
+	.size	.Lanon.1e24427c903c6312a2929f47e2815145.13, 24
 
-	.type	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15,@object
-	.section	.data.rel.ro..Lanon.2190dccf4214dd3e3ff43c087598e7f1.15,"aw",@progbits
+	.type	.Lanon.1e24427c903c6312a2929f47e2815145.23,@object
+	.section	.data.rel.ro..Lanon.1e24427c903c6312a2929f47e2815145.23,"aw",@progbits
 	.p2align	3, 0x0
-.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15:
-	.xword	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.8
-	.asciz	"\033\000\000\000\000\000\000\000\256\000\000\000\025\000\000"
-	.size	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.15, 24
+.Lanon.1e24427c903c6312a2929f47e2815145.23:
+	.xword	.Lanon.1e24427c903c6312a2929f47e2815145.9
+	.asciz	"\033\000\000\000\000\000\000\000\260\000\000\000\025\000\000"
+	.size	.Lanon.1e24427c903c6312a2929f47e2815145.23, 24
 
-	.type	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16,@object
-	.section	.data.rel.ro..Lanon.2190dccf4214dd3e3ff43c087598e7f1.16,"aw",@progbits
+	.type	.Lanon.1e24427c903c6312a2929f47e2815145.24,@object
+	.section	.data.rel.ro..Lanon.1e24427c903c6312a2929f47e2815145.24,"aw",@progbits
 	.p2align	3, 0x0
-.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16:
-	.xword	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.8
-	.asciz	"\033\000\000\000\000\000\000\000\273\000\000\0002\000\000"
-	.size	.Lanon.2190dccf4214dd3e3ff43c087598e7f1.16, 24
+.Lanon.1e24427c903c6312a2929f47e2815145.24:
+	.xword	.Lanon.1e24427c903c6312a2929f47e2815145.9
+	.asciz	"\033\000\000\000\000\000\000\000\275\000\000\0002\000\000"
+	.size	.Lanon.1e24427c903c6312a2929f47e2815145.24, 24
 
 	.type	.Lanon.cb197ab33080babb539ef87787977ec7.5,@object
 	.section	.rodata..Lanon.cb197ab33080babb539ef87787977ec7.5,"a",@progbits

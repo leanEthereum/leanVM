@@ -581,7 +581,7 @@ def emit(k, H, sts, cs, po, gen):
     cx += thm(groups[0]) if len(groups) == 1 else ''
     cx += (f'\n/-- The context, its tries stated. -/\n'
            f'noncomputable def cxL : CX := ⟨Fn.«{k}».pows, cxR, cxP, cxC, cxT, '
-           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders, hcert.tok, hcert.tv⟩\n')
+           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders⟩\n')
     lit = 'cxOf_lit hcxR hcxP hcxC hcxT hcxRS hcxDV hcxHV hcxEQ'
     cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :=\n  {lit}\n'
     # the states, in modules of at most `SPART` characters (the first in `Cx`, then `S<j>`, each importing the last),

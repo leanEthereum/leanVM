@@ -52,16 +52,18 @@ structure RefOk (P : Core.Program) (rd : Reader) (Is : List Inst) (T : Tree) (M 
 
 /-- **A step rule for an invariant along a run, by a relation**: from a state of `Q` at `(pc, fp)`, a step to
 registers short of the final ones lands at registers of a state of `Q` related to it by `Rel`. -/
-def StepRuleR {α : Type} (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (Rel : α → α → Prop)
+def StepRuleR {α : Type} (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ)
+    (free : Registers K → Vector UInt8 18) (Rel : α → α → Prop)
     (Q : ℕ → ℕ → α → Prop) : Prop :=
-  ∀ pc fp s r', Q pc fp s → regs pc fp ≠ Registers.final prog → step prog img (regs pc fp) = some r' →
+  ∀ pc fp s r', Q pc fp s → regs pc fp ≠ Registers.final prog → step prog img free (regs pc fp) = some r' →
     r' ≠ Registers.final prog → ∃ pc' fp' s', r' = regs pc' fp' ∧ Rel s s' ∧ Q pc' fp' s'
 
 /-- **A step rule for an invariant along a run**: from a state of `Q` at `(pc, fp)`, a step to
 registers short of the final ones lands at registers of `Q`'s, by moves. -/
-def StepRule {α : Type} (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (R : α → α → Prop)
+def StepRule {α : Type} (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ)
+    (free : Registers K → Vector UInt8 18) (R : α → α → Prop)
     (Q : ℕ → ℕ → α → Prop) : Prop :=
-  ∀ pc fp s r', Q pc fp s → regs pc fp ≠ Registers.final prog → step prog img (regs pc fp) = some r' →
+  ∀ pc fp s r', Q pc fp s → regs pc fp ≠ Registers.final prog → step prog img free (regs pc fp) = some r' →
     r' ≠ Registers.final prog → ∃ pc' fp' s', r' = regs pc' fp' ∧ Relation.ReflTransGen R s s' ∧ Q pc' fp' s'
 
 end
@@ -72,42 +74,42 @@ public section
 
 section Run
 
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {free : Registers K → Vector UInt8 18}
 
 theorem run_one (r : Registers K) :
-    run prog img 1 r = if r = Registers.final prog then none else step prog img r := by
+    run prog img free 1 r = if r = Registers.final prog then none else step prog img free r := by
   rw [run_succ]
   split_ifs
   · rfl
-  · cases step prog img r <;> rfl
+  · cases step prog img free r <;> rfl
 
 /-- The `k + 1`-th registers of a run are a step from the `k`-th. -/
-theorem step_of_run {k : ℕ} {r0 r r' : Registers K} (h : run prog img k r0 = some r)
-    (h' : run prog img (k + 1) r0 = some r') : r ≠ Registers.final prog ∧ step prog img r = some r' := by
+theorem step_of_run {k : ℕ} {r0 r r' : Registers K} (h : run prog img free k r0 = some r)
+    (h' : run prog img free (k + 1) r0 = some r') : r ≠ Registers.final prog ∧ step prog img free r = some r' := by
   rw [run_add, h] at h'
-  change run prog img 1 r = some r' at h'
+  change run prog img free 1 r = some r' at h'
   rw [run_one] at h'
   split_ifs at h' with hf
   exact ⟨hf, h'⟩
 
-theorem run_of_step {k : ℕ} {r0 r r' : Registers K} (h : run prog img k r0 = some r)
-    (hf : r ≠ Registers.final prog) (hs : step prog img r = some r') : run prog img (k + 1) r0 = some r' := by
+theorem run_of_step {k : ℕ} {r0 r r' : Registers K} (h : run prog img free k r0 = some r)
+    (hf : r ≠ Registers.final prog) (hs : step prog img free r = some r') : run prog img free (k + 1) r0 = some r' := by
   rw [run_add, h]
-  change run prog img 1 r = some r'
+  change run prog img free 1 r = some r'
   rw [run_one, ite_eq_right hf, hs]
 
 /-- **The trace of an invariant along a run, by a relation**: from a state of `Q` at the run's first registers,
 one state per step before the last, at the run's registers, each related to the one before by `Rel`. -/
-theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRuleR prog img Rel Q)
-    {n pc0 fp0 : ℕ} {s0 : α} (hrun : run prog img n (regs pc0 fp0) = some (Registers.final prog))
+theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRuleR prog img free Rel Q)
+    {n pc0 fp0 : ℕ} {s0 : α} (hrun : run prog img free n (regs pc0 fp0) = some (Registers.final prog))
     (h0 : Q pc0 fp0 s0) :
     ∃ tr : ℕ → ℕ × ℕ × α, tr 0 = (pc0, fp0, s0) ∧
-      (∀ k < n, run prog img k (regs pc0 fp0) = some (regs (tr k).1 (tr k).2.1) ∧
+      (∀ k < n, run prog img free k (regs pc0 fp0) = some (regs (tr k).1 (tr k).2.1) ∧
         Q (tr k).1 (tr k).2.1 (tr k).2.2) ∧
       ∀ k, k + 1 < n → Rel (tr k).2.2 (tr (k + 1)).2.2 := by
   classical
   let Rl : ℕ × ℕ × α → ℕ × ℕ × α → Prop := fun x y ↦
-    step prog img (regs x.1 x.2.1) = some (regs y.1 y.2.1) ∧ Rel x.2.2 y.2.2 ∧
+    step prog img free (regs x.1 x.2.1) = some (regs y.1 y.2.1) ∧ Rel x.2.2 y.2.2 ∧
       Q y.1 y.2.1 y.2.2
   let adv : ℕ × ℕ × α → ℕ × ℕ × α := fun x ↦ if hx : ∃ y, Rl x y then hx.choose else x
   have hadv : ∀ x, (∃ y, Rl x y) → Rl x (adv x) := fun x hx ↦ by
@@ -117,10 +119,10 @@ theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α
       exact hx'.choose_spec
     · contradiction
   let x0 : ℕ × ℕ × α := (pc0, fp0, s0)
-  have key : ∀ k < n, run prog img k (regs pc0 fp0) = some (regs (adv^[k] x0).1 (adv^[k] x0).2.1) ∧
+  have key : ∀ k < n, run prog img free k (regs pc0 fp0) = some (regs (adv^[k] x0).1 (adv^[k] x0).2.1) ∧
       Q (adv^[k] x0).1 (adv^[k] x0).2.1 (adv^[k] x0).2.2 ∧
       (k + 1 < n → Rl (adv^[k] x0) (adv^[k + 1] x0)) := by
-    have hnext : ∀ k, k + 1 < n → run prog img k (regs pc0 fp0) = some (regs (adv^[k] x0).1 (adv^[k] x0).2.1) →
+    have hnext : ∀ k, k + 1 < n → run prog img free k (regs pc0 fp0) = some (regs (adv^[k] x0).1 (adv^[k] x0).2.1) →
         Q (adv^[k] x0).1 (adv^[k] x0).2.1 (adv^[k] x0).2.2 → Rl (adv^[k] x0) (adv^[k + 1] x0) := by
       intro k hk hr hq
       obtain ⟨r1, hr1, hne1⟩ := run_intermediate hrun (m := k + 1) hk
@@ -137,7 +139,7 @@ theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α
       intro hk
       obtain ⟨hr, -, hR⟩ := ih (by omega)
       obtain ⟨hs, -, hq⟩ := hR hk
-      have hr' : run prog img (k + 1) (regs pc0 fp0) =
+      have hr' : run prog img free (k + 1) (regs pc0 fp0) =
           some (regs (adv^[k + 1] x0).1 (adv^[k + 1] x0).2.1) := by
         obtain ⟨r1, hr1, -⟩ := run_intermediate hrun (m := k + 1) hk
         obtain ⟨hne, hs1⟩ := step_of_run hr hr1
@@ -149,11 +151,11 @@ theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α
 /-- **The trace of an invariant along a run**: from a state of `Q` at the run's first registers,
 one state per step before the last, at the run's registers, each reached by moves from the one
 before. -/
-theorem refTrace {α : Type} {R : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRule prog img R Q)
-    {n pc0 fp0 : ℕ} {s0 : α} (hrun : run prog img n (regs pc0 fp0) = some (Registers.final prog))
+theorem refTrace {α : Type} {R : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRule prog img free R Q)
+    {n pc0 fp0 : ℕ} {s0 : α} (hrun : run prog img free n (regs pc0 fp0) = some (Registers.final prog))
     (h0 : Q pc0 fp0 s0) :
     ∃ tr : ℕ → ℕ × ℕ × α, tr 0 = (pc0, fp0, s0) ∧
-      (∀ k < n, run prog img k (regs pc0 fp0) = some (regs (tr k).1 (tr k).2.1) ∧
+      (∀ k < n, run prog img free k (regs pc0 fp0) = some (regs (tr k).1 (tr k).2.1) ∧
         Q (tr k).1 (tr k).2.1 (tr k).2.2) ∧
       ∀ k, k + 1 < n → Relation.ReflTransGen R (tr k).2.2 (tr (k + 1)).2.2 :=
   refTraceR (Rel := Relation.ReflTransGen R) h hrun h0

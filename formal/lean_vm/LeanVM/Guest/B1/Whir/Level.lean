@@ -30,8 +30,8 @@ import Mathlib.Algebra.BigOperators.Ring.List
 /-!
 # A non-final level
 
-`LvIn` is the guest's state at a level's start against the Spec's (the sponge, a token the
-level's theorems relate to the Spec's state, apart): the zero run's cells, the claim the guest's plus the deficit `recsDeficit` of the levels so far (each level's high-part
+`LvIn` is the guest's state at a level's start against the Spec's (the sponge, a pointer the
+level's theorems relate to the Spec's state, apart): the padding run once set, the claim the guest's plus the deficit `recsDeficit` of the levels so far (each level's high-part
 share of its queries, `λ² Σ_k λ^k novelEval(high, Ŵ(x_k))·Ŵ_μ(x_k)`, scaled by the `α`s drawn
 after it), the `α`s stored in `fold_challenges`, the commitments so far and the level's root in
 `level_roots`, the glued claims those of the records (`recGlued`).
@@ -259,7 +259,7 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
     (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ) : Prop where
   co : st.co ≤ 2
-  padz : PadZ σ c
+  pad : PadOk σ st.pad
   mats : MatsOk σ st.mats
   claim : ws.claim = σ (.n st.claim) + recsDeficit recs ws.alphas
   glen : ws.alphas.length = lv.foldsOff
@@ -333,7 +333,7 @@ structure MidFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.L
   nf : lvl ≠ c.yrLevel
   fold : level.fold = lv.folds
   cols : logN - (lv.foldsOff + lv.folds) = lv.logCols
-  cols1 : 1 ≤ lv.logCols
+  cols2 : 2 ≤ lv.logCols
   depth : lv.depth = lv.logCols + level.logInvRate
   queries : level.queries = lv.queries
   q0 : 0 < lv.queries

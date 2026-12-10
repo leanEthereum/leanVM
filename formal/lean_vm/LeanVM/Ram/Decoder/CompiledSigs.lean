@@ -10,7 +10,7 @@ import LeanVM.Ram.Decoder.CompiledReplay
 # The fast decoder compiled: the signatures, the DA matrix, the hints
 
 `Guest/DecodeR/Main.lean`, `Sphincs.lean`, `Da.lean`: a raw leanXMSS and leanSPHINCS check off
-their frames and the rows index (`xmssCheckR`, `sphincsCheckR`), the direct DA check's matrix
+their frames and the hinted values' index (`xmssCheckR`, `sphincsCheckR`), the direct DA check's matrix
 (`dvWitR`), the batching's hints (`aggHintsR`).
 -/
 
@@ -25,12 +25,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 ram_measure LeanVM.Guest.DecodeR.logGTList := fun _ _ xs ↦ xs.length
 ram_measure LeanVM.Guest.DecodeR.xChainsR := fun _ _ _ _ n _ ↦ n
 ram_measure LeanVM.Guest.DecodeR.xSibsR := fun _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.forsSecretsR := fun _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.forsSibsR := fun _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.forsPathsR := fun _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.spChainsR := fun _ _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.spSibsR := fun _ _ _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.layersR := fun _ _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.forsBytesR := fun _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.forsSibBytesR := fun _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.spChainBytesR := fun _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.spPathBytesR := fun _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.layersBytesR := fun _ _ _ _ _ _ _ n _ ↦ n
 ram_measure dvRowR := fun _ _ _ _ _ _ _ _ n ↦ n
 ram_measure dvRowsR := fun _ _ _ _ _ _ _ n ↦ n
 

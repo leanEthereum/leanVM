@@ -103,7 +103,7 @@ def MeaningBusGrindCheck (d : ℕ) : List E → List E → Prop
 `11 ≤ κ ≤ 32`, whose `tabs` holds the bit windows, at any reader of it. -/
 def bus_grind_check_Spec (d : ℕ) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → winTabBits ≤ κ → ∀ (L : MemoryImage κ) (w tabs : E), WinTabs L.read tabs →
-    ∀ (rd : Reader), rd.read = L.read →
+    ∀ (rd : Reader), rd = L.read →
       ∀ rets : List E, coreProgram.Rel rd (busGrindName d) [w, tabs] rets ↔
         MeaningBusGrindCheck d [w, tabs] rets
 

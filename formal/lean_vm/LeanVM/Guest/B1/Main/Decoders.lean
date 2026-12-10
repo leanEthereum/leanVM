@@ -54,12 +54,11 @@ def Loop2Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : LeanXmss.Sign
     Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#1"))) cs sig
 
 /-- **An iteration of `main_loop3` at `args`, its leanSPHINCS check read as its meaning**: as
-`Loop2Out` (`l3Fn`), when its byte table holds. -/
-def Loop3Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : Sphincs.SignatureFields) : Prop :=
+`Loop2Out` (`l3Fn`). -/
+def Loop3Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : Sphincs.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop3»).params.map σ = args ∧
-    (Sig.ByteBits rd (σ (.n (val% «main_loop3» "byte_bits"))) →
-      Stmt.HoldsList C rd σ l3Fn.body False (fun rs => rs = []) ∧
-        Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#1"))) cs sig)
+    Stmt.HoldsList C rd σ l3Fn.body False (fun rs => rs = []) ∧
+      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#1"))) cs sig
 
 /-! ## The witness -/
 
@@ -71,8 +70,8 @@ def rawXmss (σ : Val) (wX : List E → List E × LeanXmss.SignatureFields) (j :
 
 /-- The cells and the signature of the raw leanSPHINCS check of mark `n_raw_x + j`: `wS` of
 `main_loop3`'s iteration `j`'s words. -/
-def rawSphincs (σ : Val) (wS : List E → List E × Sphincs.SignatureFields) (j : ℕ) :
-    List E × Sphincs.SignatureFields :=
+def rawSphincs (σ : Val) (wS : List E → List E × Sphincs.Signature) (j : ℕ) :
+    List E × Sphincs.Signature :=
   wS (gen ^ j :: l3Args σ)
 
 /-- **The raw leanXMSS checks split**: those whose cells are the cells of the claim read from them,
@@ -84,10 +83,10 @@ def splitXmss (raws : List (List E × LeanXmss.SignatureFields)) :
     raws.filterMap fun r ↦ if (LeanXmssClaim.ofCells r.1).cells = r.1 then none else some r.1)
 
 /-- **The raw leanSPHINCS checks split**, as `splitXmss`. -/
-def splitSphincs (raws : List (List E × Sphincs.SignatureFields)) :
+def splitSphincs (raws : List (List E × Sphincs.Signature)) :
     List (LeanSphincsClaim × Sphincs.Signature) × List (List E) :=
   (raws.filterMap fun r ↦ if (LeanSphincsClaim.ofCells r.1).cells = r.1 then
-      some (LeanSphincsClaim.ofCells r.1, r.2.toSignature) else none,
+      some (LeanSphincsClaim.ofCells r.1, r.2) else none,
     raws.filterMap fun r ↦ if (LeanSphincsClaim.ofCells r.1).cells = r.1 then none else some r.1)
 
 /-! ## The split -/
@@ -108,7 +107,7 @@ theorem splitXmss_perm (raws : List (List E × LeanXmss.SignatureFields)) :
       exact List.perm_middle.trans (ih.cons _)
 
 /-- Likewise for leanSPHINCS. -/
-theorem splitSphincs_perm (raws : List (List E × Sphincs.SignatureFields)) :
+theorem splitSphincs_perm (raws : List (List E × Sphincs.Signature)) :
     ((splitSphincs raws).1.map (·.1.toClaim) ++ (splitSphincs raws).2.map cellsDigest).Perm
       (raws.map (cellsDigest ·.1)) := by
   induction raws with
@@ -132,9 +131,9 @@ theorem mem_splitXmss_sigs {raws : List (List E × LeanXmss.SignatureFields)}
     exact ⟨r, hr, hx.symm, by rw [← hx]; exact h⟩
   · simp [h] at hx
 
-theorem mem_splitSphincs_sigs {raws : List (List E × Sphincs.SignatureFields)}
+theorem mem_splitSphincs_sigs {raws : List (List E × Sphincs.Signature)}
     {x : LeanSphincsClaim × Sphincs.Signature} (hx : x ∈ (splitSphincs raws).1) :
-    ∃ r ∈ raws, x = (LeanSphincsClaim.ofCells r.1, r.2.toSignature) ∧ x.1.cells = r.1 := by
+    ∃ r ∈ raws, x = (LeanSphincsClaim.ofCells r.1, r.2) ∧ x.1.cells = r.1 := by
   obtain ⟨r, hr, hx⟩ := List.mem_filterMap.mp hx
   by_cases h : (LeanSphincsClaim.ofCells r.1).cells = r.1
   · simp only [h, ite_true, Option.some.injEq] at hx
@@ -151,7 +150,7 @@ theorem noneHas_splitXmss {raws : List (List E × LeanXmss.SignatureFields)} :
   · simp only [h, ite_false, Option.some.injEq] at hx
     exact hx ▸ LeanXmssClaim.noneHas_of_ne h
 
-theorem noneHas_splitSphincs {raws : List (List E × Sphincs.SignatureFields)} :
+theorem noneHas_splitSphincs {raws : List (List E × Sphincs.Signature)} :
     ∀ cs ∈ (splitSphincs raws).2, LeanSphincsClaim.NoneHas cs := by
   intro cs hcs
   obtain ⟨r, -, hx⟩ := List.mem_filterMap.mp hcs
@@ -165,7 +164,7 @@ cells (`splitXmss`, `splitSphincs`), the matrix `da_verify` checks with the clai
 batching's hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader)
     (wX : List E → List E × LeanXmss.SignatureFields)
-    (wS : List E → List E × Sphincs.SignatureFields) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+    (wS : List E → List E × Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   let xs := splitXmss ((List.range (nRawX σ)).map (rawXmss σ wX))
   let ss := splitSphincs ((List.range (nRawS σ)).map (rawSphincs σ wS))

@@ -4,7 +4,7 @@ reading its entries table are linked to it (`anylink.py`, `Res.anyLink`)."""
 from sigseed import cell, num, ex, run, sig
 from fnrules import guest_const
 
-_CC, _ST, _TOK = guest_const('CLAIM_CELLS'), guest_const('KECCAK_STATE'), guest_const('FS_TOKEN')
+_CC, _ST = guest_const('CLAIM_CELLS'), guest_const('KECCAK_STATE')
 _GROUP = guest_const('CLAIM_GROUP')
 # the caller's table (its cell `2`), read below its `limit` (its cell `5`), `CLAIM_CELLS` cells a claim
 _HT, _HL = '⟨0, 0, [((.hp 1 2), 1)]⟩', '(.ex (.hp 1 5) 0)'
@@ -17,17 +17,18 @@ def _own(o, hi):
 
 
 def _loop():
-    """A frame loop `(x, n, chain, entries, region, base, last)`: record `x`'s token at entry, the caller's table
-    read, the next record's token written."""
-    return sig(range(9), 9, [], pre=[cell(_TOK, [(2, _ST), (4, 1)])], preR=_TABLE, term=['(%s, %s)' % (ex(2), ex(3))],
-               postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _ST, _ST + _TOK)])
+    """A frame loop `(x, n, chain, entries, region, base, last)`: record `x`'s state at entry, the caller's table
+    read, the next record's state written."""
+    return sig(range(9), 9, [], pre=[cell(d, [(2, _ST), (4, 1)]) for d in range(_ST)], preR=_TABLE,
+               term=['(%s, %s)' % (ex(2), ex(3))], postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _ST, _ST + d)
+                                                         for d in range(_ST)])
 
 
 def _last(k, f):
-    """`child_claim_list_last__L{k}_L{f}(state, entries, region, marks, last)`: the record's token unless fresh, the
+    """`child_claim_list_last__L{k}_L{f}(state, entries, region, marks, last)`: the record's state unless fresh, the
     caller's table read for `k` claims."""
-    return sig(range(7), None, [7, 8], pre=[] if f else [cell(_TOK, [(2, 1)])], preR=_TABLE if k else [],
-               postR=[] if f else [run(cell(0, [(2, 1)]), num(0), num(1), 1, _TOK)])
+    return sig(range(7), None, [7, 8], preR=([] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)])
+               + (_TABLE if k else []), postR=[] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)])
 
 
 # its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)

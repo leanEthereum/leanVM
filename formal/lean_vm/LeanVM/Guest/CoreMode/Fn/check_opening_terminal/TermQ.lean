@@ -85,7 +85,7 @@ variable {r : Ref}
 
 /-- **`TermFront` passes down a call.** -/
 theorem termQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (TermQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (TermQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt hf fn hfn
   have hct : c.taken = true := by
@@ -122,7 +122,7 @@ theorem termQ_step (hr : r.Ok) :
   rw [hcf, hf] at hs
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   -- its front
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
@@ -131,17 +131,17 @@ theorem termQ_step (hr : r.Ok) :
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin, -⟩ := hQ
   have hκw := VerifySub.winTab_kappa (κ := r.κ) (by omega) r.img hwin
-  obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front r.rdT_free r.rdT_rows (by omega) r.img rfl
+  obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img rfl
     (fun _ _ _ h ↦ Res.KidRel.rel h) (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate
-    (Tables.certify_placement_holds (by omega) r.img r.rdT rfl)
-    (Tables.verify_bus_gkr_holds (by omega) r.img r.rdT rfl)
+    (Tables.certify_placement_holds (by omega) r.img r.img.read rfl)
+    (Tables.verify_bus_gkr_holds (by omega) r.img r.img.read rfl)
     (Tables.verify_tables_holds (by omega) hκw r.img rfl _ List.length_replicate) hexp hwin hb
   rw [hpar, hs]
   exact termFront_of_vs (by omega) r.img rfl List.length_replicate hexp F
 
 /-- **`TermFront` at every honest instance of the terminal.** -/
 theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TermQ r J := by
-  refine hr.instsAllT (termQ_step hr) fun J hm ↦ ?_
+  refine insts_all hr (termQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt hf
   have hn := hm _ _ _ _ hJt
   subst hn

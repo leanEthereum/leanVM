@@ -6,7 +6,7 @@
 //! `PK.root`.
 //!
 //! A key keeps the first `2^b` leaves of the top tree, `b` = [`KEPT_HEIGHT`]. The top tree's nodes above that subtree
-//! are replaced by surrogates: the sibling of the subtree's ancestor at height `b + j + 1` is surrogate `j`, a secret of
+//! are replaced by surrogates: surrogate `j` is the sibling of the subtree's ancestor at height `b + j`, a secret of
 //! the key. The signer only signs at indices whose top leaf is kept, and searches the randomizer for one.
 
 use crate::*;
@@ -234,7 +234,7 @@ pub fn tree_levels(sk: &ExpandedKey, key: &OtsKey) -> Vec<Vec<Digest>> {
 pub struct TopTree {
     /// The kept subtree's levels, its `2^b` leaves first.
     kept: Vec<Vec<Digest>>,
-    /// The surrogates from height `b + 1` up.
+    /// The surrogates from height `b` up.
     surrogates: [Digest; LAYER_HEIGHTS[LAYERS - 1] - KEPT_HEIGHT],
     root: Digest,
 }

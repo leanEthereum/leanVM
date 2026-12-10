@@ -39,17 +39,17 @@ variable {input : PublicInput} {t : Execution guestProgram} {P : End.DecoderPcs}
 /-- **The counts on a valid execution**: the claims of both schemes and both regions' slots
 below the memory's size, each scheme's raw signatures too, at most `16` children. -/
 theorem counts_valid (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) :
-    gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 0)) + gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 3)) <
+    gLog (End.mainValWith t.memory.read (.n 0)) + gLog (End.mainValWith t.memory.read (.n 3)) <
         2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 22)) +
-        gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 23)) < 2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 2)) < 2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 5)) < 2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 6)) ≤ 16 := by
+      gLog (End.mainValWith t.memory.read (.n 22)) +
+        gLog (End.mainValWith t.memory.read (.n 23)) < 2 ^ t.logMemorySize ∧
+      gLog (End.mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
+      gLog (End.mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
+      gLog (End.mainValWith t.memory.read (.n 6)) ≤ 16 := by
   have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hT := total_lt hκ (L := t.memory) rfl MF
-  generalize End.mainValWith (rdG t.memory t.keccakRows) = σ at MF hT ⊢
+  generalize End.mainValWith t.memory.read = σ at MF hT ⊢
   have hpow : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hc := fun v hv ↦ MF.counts v hv
   have hlt : ∀ v ∈ [0, 1, 2, 3, 4, 5], lg σ v < 2 ^ t.logMemorySize := by
@@ -87,15 +87,15 @@ theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m
 /-- **Each raw signature owns a slot of its region** (`raw_slots`: the slot holds its mark, so
 distinct signatures own distinct slots): each scheme's raw signatures are at most its slots. -/
 theorem raws_le_slots (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) :
-    gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 2)) ≤ gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 22)) ∧
-      gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 5)) ≤
-        gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 23)) := by
+    gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n 22)) ∧
+      gLog (End.mainValWith t.memory.read (.n 5)) ≤
+        gLog (End.mainValWith t.memory.read (.n 23)) := by
   have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hpow : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hT := total_lt hκ (L := t.memory) rfl MF
   obtain ⟨-, h22, h2, h5, -⟩ := counts_valid hD hv
-  generalize End.mainValWith (rdG t.memory t.keccakRows) = σ at MF hT h22 h2 h5 ⊢
+  generalize End.mainValWith t.memory.read = σ at MF hT h22 h2 h5 ⊢
   unfold LXS LSS at hT
   obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
   have hx : gLog (σ (.n 22)) = LXS σ := by
@@ -117,18 +117,17 @@ theorem raws_le_slots (hD : End.DecoderObligations P) (hv : ValidExecution guest
 /-- **`main`'s running counts rise**: on a valid execution, the claims before child `c + 1`
 (`written[c + 1]`'s exponent) are at least those before child `c` (`written_eq`). -/
 theorem written_mono (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) {c : ℕ}
-    (hc : c < gLog (End.mainValWith (rdG t.memory t.keccakRows) (.n 6))) :
-    gLog (memAt (rdG t.memory t.keccakRows) (End.mainValWith (rdG t.memory t.keccakRows) (.n (val% «main» "written"))) c) ≤
-      gLog (memAt (rdG t.memory t.keccakRows)
-        (End.mainValWith (rdG t.memory t.keccakRows) (.n (val% «main» "written"))) (c + 1)) := by
+    (hc : c < gLog (End.mainValWith t.memory.read (.n 6))) :
+    gLog (memAt t.memory.read (End.mainValWith t.memory.read (.n (val% «main» "written"))) c) ≤
+      gLog (memAt t.memory.read
+        (End.mainValWith t.memory.read (.n (val% «main» "written"))) (c + 1)) := by
   have hm : MemOk t.memory.read := ⟨t.logMemorySize, hv.1.1,
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
   have MF := mainFacts_valid hD hv
-  generalize End.mainValWith (rdG t.memory t.keccakRows) = σ at MF hc ⊢
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory t.keccakRows)
-      (rdG t.memory t.keccakRows) σ c (Kr c) := by
-    choose! Kr hK using kid_rec hm (KeccakTable.tableReader_free _ _ _)
-      (KeccakTable.tableReader_rows _ _ _) hD.childClaimList MF
+  generalize End.mainValWith t.memory.read = σ at MF hc ⊢
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory t.keccakFreeAt)
+      t.memory.read σ c (Kr c) := by
+    choose! Kr hK using kid_rec hm hD.childClaimList MF
     exact ⟨Kr, hK⟩
   rw [← lg_eq_gLog] at hc
   have a1 := a_lt MF hK (c := c) (by omega)
@@ -142,18 +141,18 @@ theorem written_mono (hD : End.DecoderObligations P) (hv : ValidExecution guestP
 table, is the memory's. -/
 theorem gLogR_cell {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {κ : ℕ}
     (hκ : 2 ^ κ ≤ N) {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (L : MemoryImage κ)
-    (R : KeccakRows) (k c : ℕ) :
+    (k c : ℕ) :
     gLogR d dl₀ (wordR d L ((mw cellTabs d L k).limb 0 * addressOfIndex c)) =
-      gLog (memAt (End.rowsReader L.read R) (End.mainValWith (End.rowsReader L.read R) (.n k)) c) := by
-  rw [mw_eq d L R, gLogR_eq (dlR_spec hd hN hdl), wordR, rdR_eq hd hN hκ]
+      gLog (memAt L.read (End.mainValWith L.read (.n k)) c) := by
+  rw [mw_eq d L, gLogR_eq (dlR_spec hd hN hdl), wordR, rdR_eq hd hN hκ]
   rfl
 
 /-- **`main`'s word `k`'s count off a dictionary holding the lane table** is `main`'s. -/
 theorem gLogR_mw {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {κ : ℕ}
     (hκ : 2 ^ κ ≤ N) {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (L : MemoryImage κ)
-    (R : KeccakRows) (k : ℕ) :
-    gLogR d dl₀ (mw cellTabs d L k) = gLog (End.mainValWith (End.rowsReader L.read R) (.n k)) := by
-  rw [mw_eq d L R, gLogR_eq (dlR_spec hd hN hdl), rdR_eq hd hN hκ]
+    (k : ℕ) :
+    gLogR d dl₀ (mw cellTabs d L k) = gLog (End.mainValWith L.read (.n k)) := by
+  rw [mw_eq d L, gLogR_eq (dlR_spec hd hN hdl), rdR_eq hd hN hκ]
 
 end
 

@@ -55,7 +55,7 @@
 \newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the value window W_16 at 25, value windows above), a virtual column
 \newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
 \newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of an 18-byte value [window_word]
-\newcommand{\bswap}{\mathsf{bswap}}           % a 64-bit word's bytes reversed: an address lane read big endian [IW_BSW_3, IW_BSW_4]
+\newcommand{\kiwin}[1]{\mathsf{I}_{#1}}       % an input window: bytes #1 to #1 + 7 of a KECCAK input [value_word]
 \newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
 \newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
 \newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)

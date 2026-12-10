@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.KRow
 public import LeanVM.Guest.B1.Sig.KBlock
+public import LeanVM.Guest.Value.KeccakChain
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -19,10 +20,13 @@ Both schemes hash a list of 18-byte values after a 40-byte prefix `P ‖ ADRSc` 
 chain ends, the FORS roots). The guest holds the values packed in a run of cells `S`, value `i` at
 byte `18 i` (`streamWindow_cellsBytes`): the row that computes it writes it there (`sw`), in cells
 `18 i / 16` and the next. The message `pre ‖ cellsBytes S` is absorbed one row a block: the first a
-fresh odd row over the prefix's three cells and `S`'s first six (`keccakInput_streamHead`), block
-`b ≥ 1` a continued row over the nine cells from `(17 b + 1) / 2 - 3`, in the odd layout for even
-`b` (`streamBlock_bytes`). A chain of such rows absorbs the message (`stream_chain`), whose digest
-is Keccak-256 of the padded data (`stream_keccak`).
+fresh odd row over the prefix's three cells and `S`'s first six, its capacity cells zero
+(`keccakInput_streamHead`); block `b ≥ 1` a plain row whose cells are the state the row before
+wrote (`st`) plus the nine stream cells from `(17 b + 1) / 2 - 3`, in the odd layout for even `b`
+(`KeccakHolds.out_stream`, `streamBlock_bytes`). The padding is cells after the values, in the
+stream or in the last row (`take_padded`, `stream_padCells`, `stream_padLane`, `stream_padCells5`).
+A chain of such rows absorbs the message (`stream_chain`), whose digest is Keccak-256 of the padded
+data (`stream_keccak`, `stream_digest`, `stream_value`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -70,12 +74,24 @@ theorem take_eq_flatMap_values (bs : List UInt8) (n : ℕ) :
 
 /-! ## The rows -/
 
-/-- **A stream's first row**: a fresh odd row, its address lanes under `kp`, no shift and no value,
-its prefix `pre` and its cells `3` to `8` the stream's first six, absorbs `pre ‖ cellsBytes S`
-into the zero state. -/
+/-- A fresh odd row's lanes from `5` on are its cells' (the address lanes are `3` and `4`). -/
+theorem lane_prefixState_cells {f : KeccakFlags} (hodd : f.odd = true) (hsh : f.shift = none)
+    (cells : Fin 13 → E) (imm : K) {l : ℕ} (hl : 5 ≤ l) (hl' : l < 25) :
+    Keccak.lane (prefixState f cells imm) l =
+      ((cells ⟨(l + 1) / 2, by omega⟩).limb ⟨(l + 1) % 2, by omega⟩).lane := by
+  have e : Keccak.lane (prefixState f cells imm) l =
+      Keccak.lane (stateOfCells (withImmediate cells imm) true) l := by
+    unfold prefixState
+    rcases f.kp with _ | _ <;> simp [lane_vset, hodd, hsh, show l ≠ 3 ∧ l ≠ 4 by omega]
+  rw [e, lane_stateOfCells_odd _ hl', withImmediate, ite_eq_right (by simp; omega)]
+
+/-- **A stream's first row**: a fresh odd row, no shift and no value, its prefix `pre`, its cells
+`3` to `8` the stream's first six and its capacity cells zero, absorbs `pre ‖ cellsBytes S` into the
+zero state. -/
 theorem prefixState_streamHead {f : KeccakFlags} (hodd : f.odd = true) (hsh : f.shift = none)
-    {cells : Fin 9 → E} {imm : K} {pre : List UInt8} (hp : RowPrefix f cells imm pre) {S : List E}
-    (hS : ∀ c : Fin 9, 3 ≤ c.val → cells c = S.getD (c.val - 3) 0) :
+    {cells : Fin 13 → E} {imm : K} {pre : List UInt8} (hp : RowPrefix f cells imm pre) {S : List E}
+    (hS : ∀ c : Fin 13, 3 ≤ c.val → c.val < 9 → cells c = S.getD (c.val - 3) 0)
+    (hcap : ∀ c : Fin 13, 9 ≤ c.val → cells c = 0) :
     prefixState f cells imm = xorRate zeroState (pre ++ cellsBytes S) := by
   apply eq_xorRate_zeroState
   · intro l hl17
@@ -85,38 +101,28 @@ theorem prefixState_streamHead {f : KeccakFlags} (hodd : f.odd = true) (hsh : f.
       intro k hk
       rw [byteOf_lane _ _ hk, byteOf_lane _ _ hk, List.getD_append _ _ _ _
         (by simp [hp.length]; omega)]
-    · have e : Keccak.lane (prefixState f cells imm) l =
-          Keccak.lane (messageState (withImmediate cells imm) true) l := by
-        unfold prefixState
-        rcases f.kp with _ | _ <;> simp [lane_vset, hodd, hsh, show l ≠ 3 ∧ l ≠ 4 by omega]
-      rw [e, lane_messageState_odd, dite_eq_left_of_eq_true (eq_true hl17), leLane_eq_drop,
+    · rw [lane_prefixState_cells hodd hsh _ _ (by omega) (by omega), leLane_eq_drop,
         List.drop_append, List.drop_eq_nil_of_le (by rw [hp.length]; omega),
         List.nil_append, hp.length, show 8 * l - 40 = 8 * (l - 5) by omega, ← leLane_eq_drop,
-        leLane_cellsBytes]
-      have h3 : cells 3 = S.getD 0 0 := hS 3 (by decide)
-      have h4 : cells 4 = S.getD 1 0 := hS 4 (by decide)
-      have h5 : cells 5 = S.getD 2 0 := hS 5 (by decide)
-      have h6 : cells 6 = S.getD 3 0 := hS 6 (by decide)
-      have h7 : cells 7 = S.getD 4 0 := hS 7 (by decide)
-      have h8 : cells 8 = S.getD 5 0 := hS 8 (by decide)
-      interval_cases l <;> simp [withImmediate, h3, h4, h5, h6, h7, h8]
+        leLane_cellsBytes, hS _ (by simp; omega) (by simp; omega)]
+      interval_cases l <;> rfl
   · intro l hl hl'
-    unfold prefixState
-    rcases f.kp with _ | _ <;>
-      simp [lane_vset, hodd, hsh, show l ≠ 3 ∧ l ≠ 4 by omega, lane_messageState_odd,
-        show ¬ l < 17 by omega]
+    rw [lane_prefixState_cells hodd hsh _ _ (by omega) hl', hcap _ (by simp; omega), limb_zero_E]
+    rfl
 
-theorem keccakInput_streamHead {f : KeccakFlags} (hodd : f.odd = true) (hc : f.cont = false)
-    (hsh : f.shift = none) (hst : f.start = false) (hch : f.chain = false) (hl : f.nodeL = false)
-    (hr : f.nodeR = false) (hd : f.dig = false) {cells : Fin 9 → E} {imm : K} {pre : List UInt8}
+/-- **A stream's first row's input**: with neither a value nor a stream write, the row's input is
+`pre ‖ cellsBytes S` XORed into the zero state. -/
+theorem keccakInput_streamHead {f : KeccakFlags} (hodd : f.odd = true) (hsh : f.shift = none)
+    (hst : f.start = false) (hch : f.chain = false) (hl : f.nodeL = false) (hr : f.nodeR = false)
+    (hd : f.dig = false) (he : f.enc = false) {cells : Fin 13 → E} {imm : K} {pre : List UInt8}
     (hp : RowPrefix f cells imm pre) {S : List E}
-    (hS : ∀ c : Fin 9, 3 ≤ c.val → cells c = S.getD (c.val - 3) 0) (prev : KeccakState)
-    (v : List UInt8) :
-    keccakInput f cells imm prev v = some (xorRate zeroState (pre ++ cellsBytes S)) := by
-  rw [keccakInput_stages, prefixState_streamHead hodd hsh hp hS]
+    (hS : ∀ c : Fin 13, 3 ≤ c.val → c.val < 9 → cells c = S.getD (c.val - 3) 0)
+    (hcap : ∀ c : Fin 13, 9 ≤ c.val → cells c = 0) (v : List UInt8) :
+    keccakInput f cells imm v = some (xorRate zeroState (pre ++ cellsBytes S)) := by
+  rw [keccakInput_stages _ _ _ _ hp.low0, prefixState_streamHead hodd hsh hp hS hcap]
   generalize xorRate zeroState (pre ++ cellsBytes S) = s0
   unfold valueStage
-  simp only [hc, hch, hl, hst, hr, hd, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
+  simp only [hch, hl, hst, hr, hd, he, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
   rfl
 
 /-- **Block `b ≥ 1` of a stream**: the nine cells from `(17 b + 1) / 2 - 3` in the odd layout for
@@ -133,6 +139,19 @@ theorem streamBlock_bytes {pre : List UInt8} (hpre : pre.length = 40) (S : List 
   · simp only [blockBytes, show (2 * t + 1) % 2 = 1 by omega, beq_iff_eq, one_ne_zero, ↓reduceIte,
       cellsBytes_drop]
     congr 1; simp only [rate]; omega
+
+/-- **Block `b ≥ 1` of a stream continues the state `O`**: a plain row whose cells are those of
+`O` in block `b`'s layout plus the stream's nine cells from `(17 b + 1) / 2 - 3` (the capacity cells
+`O`'s) writes `absorbBlock O` of the message's bytes from `136 b`. -/
+theorem _root_.LeanVM.Guest.Core.KeccakHolds.out_stream {flags : KeccakFlags} {ins outs : List E}
+    {imm : ℕ} {v : Vector UInt8 18} (h : Core.KeccakHolds flags ins outs imm v)
+    (hf : plainFlags flags = true) {b : ℕ} (hb : 1 ≤ b) (hodd : flags.odd = (b % 2 == 0))
+    {pre : List UInt8} (hpre : pre.length = 40) {S : List E} {O : KeccakState}
+    (hI : ∀ c : Fin 13, withImmediate (Core.cells13 ins) (K.ofBits imm) c =
+      cellsOfState O flags.odd c + if c.val < 9 then (S.drop ((17 * b + 1) / 2 - 3)).getD c 0 else 0) :
+    Core.KeccakWrites flags (absorbBlock O ((pre ++ cellsBytes S).drop (rate * b))) outs := by
+  have := h.out_block hf hI
+  rwa [hodd, streamBlock_bytes hpre S hb] at this
 
 /-! ## The chain -/
 
@@ -168,6 +187,24 @@ theorem stream_value {M data : List UInt8} {B : ℕ} {O : ℕ → KeccakState} {
   have hc := stream_chain hX hO B le_rfl
   rw [chainPrev, ite_eq_right (show ¬ B = 0 by rw [hB]; exact Nat.succ_ne_zero _)] at hc
   rw [le18_keccakHash, outputValue_eq_take, stream_keccak hB hM hc]
+
+/-- **A stream's rows compute Keccak-256**: a first row over `pre ‖ cellsBytes S` from the zero
+state (`keccakInput_streamHead`) and rows `1 ≤ b < B` continuing the row before with the message's
+bytes from `136 b` (`KeccakHolds.out_stream`), the message's first `B` blocks the padded data: the
+last row's value is the digest's first `18` bytes. -/
+theorem stream_digest {pre data : List UInt8} {S : List E} {B : ℕ} {O : ℕ → KeccakState}
+    (h0 : O 0 = keccakF1600 (xorRate zeroState (pre ++ cellsBytes S)))
+    (hO : ∀ b, 1 ≤ b → b < B → O b = absorbBlock (O (b - 1)) ((pre ++ cellsBytes S).drop (rate * b)))
+    (hB : B = data.length / rate + 1) (hM : (pre ++ cellsBytes S).take (rate * B) = padBytes data) :
+    outputValue (O (B - 1)) = (digestBytes (keccak256 data)).take 18 := by
+  have hO' : ∀ b < B, O b = absorbBlock (chainPrev zeroState O b) ((pre ++ cellsBytes S).drop (rate * b)) := by
+    intro b hb
+    rcases Nat.eq_zero_or_pos b with rfl | hb1
+    · rw [h0, chainPrev, ite_eq_left rfl, Nat.mul_zero, List.drop_zero, absorbBlock_eq]
+    · rw [chainPrev, ite_eq_right (by omega), hO b hb1 hb]
+  have hc := stream_chain (X := fun b ↦ (pre ++ cellsBytes S).drop (rate * b)) (fun _ _ ↦ rfl) hO' B le_rfl
+  rw [chainPrev, ite_eq_right (by rw [hB]; exact Nat.succ_ne_zero _)] at hc
+  rw [outputValue_eq_take, stream_keccak hB hM hc]
 
 /-- A padded block of fewer than `135` bytes: the bytes, `0x01`, zeros, `0x80`. -/
 theorem padBlock_eq (r : List UInt8) (h : r.length < 135) :
@@ -214,6 +251,20 @@ theorem block_of_take {L L' : List UInt8} {n : ℕ} (h : L.take n = L'.take n) {
     rw [List.drop_take, List.take_take, min_eq_left (by simp only [rate] at *; omega)]
   rw [e L, e L', h]
 
+/-- **Bytes closed by the padding**: `d` followed by `0x01`, `z` zeros and `0x80` that end a block
+are the padded `d`. -/
+theorem take_padded (d rest : List UInt8) {z B : ℕ} (hz : z ≤ 134) (hB : d.length + z + 2 = rate * B) :
+    (d ++ ([1] ++ List.replicate z 0 ++ [0x80] ++ rest)).take (rate * B) = padBytes d := by
+  have hq : d.length / rate = B - 1 := by simp only [rate] at hB ⊢; omega
+  have hr : (d.drop (rate * (B - 1))).length = 134 - z := by
+    simp only [List.length_drop, rate] at hB ⊢; omega
+  rw [padBytes, hq, padBlock_eq _ (by omega), hr, show 134 - (134 - z) = z by omega]
+  simp only [List.append_assoc]
+  rw [← List.append_assoc (List.take _ _), List.take_append_drop]
+  have e : d ++ ([1] ++ (List.replicate z 0 ++ ([0x80] ++ rest))) =
+      (d ++ ([1] ++ (List.replicate z 0 ++ [0x80]))) ++ rest := by simp
+  rw [e, List.take_left' (by simp; omega)]
+
 /-- **A stream closed by two padding cells**: the cells `1` and `2^63` after `T` close the padded
 message `pre ‖ cellsBytes T` when they end a block. -/
 theorem stream_padCells {pre : List UInt8} (hpre : pre.length = 40) (T : List E) (B : ℕ)
@@ -222,20 +273,32 @@ theorem stream_padCells {pre : List UInt8} (hpre : pre.length = 40) (T : List E)
       padBytes (pre ++ cellsBytes T) := by
   have hcl : cellsBytes [LeanVM.Guest.word 1 0, LeanVM.Guest.word (2 ^ 63) 0] =
       [1] ++ List.replicate 22 0 ++ [0x80] ++ List.replicate 8 0 := by decide
-  have hlen : (pre ++ cellsBytes T).length = 40 + 16 * T.length := by simp [hpre]
-  have hq : (pre ++ cellsBytes T).length / rate = B - 1 := by
-    rw [hlen]; simp only [rate] at hB ⊢; omega
-  rw [cellsBytes_append, hcl, padBytes, hq, ← List.append_assoc]
-  rw [show [1] ++ List.replicate 22 (0 : UInt8) ++ [0x80] ++ List.replicate 8 0 =
-    ([1] ++ List.replicate 22 0 ++ [0x80]) ++ List.replicate 8 0 by simp,
-    ← List.append_assoc, List.take_left' (by simp; simp only [rate] at hB ⊢; omega)]
-  rw [padBlock_eq _ (by simp only [List.length_drop, hlen, rate] at hB ⊢; omega)]
-  have e : 134 - (List.drop (rate * (B - 1)) (pre ++ cellsBytes T)).length = 22 := by
-    simp only [List.length_drop, hlen, rate] at hB ⊢; omega
-  rw [e]
-  simp only [List.append_assoc]
-  rw [← List.append_assoc (List.take _ _), List.take_append_drop]
-  simp only [List.append_assoc]
+  rw [cellsBytes_append, hcl, ← List.append_assoc]
+  exact take_padded _ _ (by norm_num) (by simp [hpre]; omega)
+
+/-- **A stream whose last cell's high limb opens the padding**: the cell `(l, 1)` after `T`, then
+seven zero cells and `2^63`, close the padded message `pre ‖ cellsBytes T ‖ l` when they end a
+block. -/
+theorem stream_padLane {pre : List UInt8} (hpre : pre.length = 40) (T : List E) (l : K) (B : ℕ)
+    (hB : 40 + 16 * T.length + 136 = rate * B) :
+    (pre ++ cellsBytes (T ++ E.ofLimbs l (K.ofBits 1) :: [0, 0, 0, 0, 0, 0, 0,
+      LeanVM.Guest.word (2 ^ 63) 0])).take (rate * B) = padBytes (pre ++ cellsBytes T ++ K.toBytes l) := by
+  have hcl : K.toBytes (K.ofBits 1) ++ cellsBytes [0, 0, 0, 0, 0, 0, 0, LeanVM.Guest.word (2 ^ 63) 0] =
+      [1] ++ List.replicate 126 0 ++ [0x80] ++ List.replicate 8 0 := by decide
+  have e : cellBytes (E.ofLimbs l (K.ofBits 1)) = K.toBytes l ++ K.toBytes (K.ofBits 1) := rfl
+  rw [cellsBytes_append, cellsBytes_cons, e, List.append_assoc, hcl, ← List.append_assoc, ← List.append_assoc]
+  exact take_padded _ _ (by norm_num) (by simp [hpre, K.toBytes]; omega)
+
+/-- **A stream closed by its padding cells**: the cells `1`, three zeros and `y · 2^63` after `T`
+close the padded message `pre ‖ cellsBytes T` when they end a block. -/
+theorem stream_padCells5 {pre : List UInt8} (hpre : pre.length = 40) (T : List E) (B : ℕ)
+    (hB : 40 + 16 * T.length + 80 = rate * B) :
+    (pre ++ cellsBytes (T ++ [LeanVM.Guest.word 1 0, 0, 0, 0, LeanVM.Guest.word 0 (2 ^ 63)])).take
+        (rate * B) = padBytes (pre ++ cellsBytes T) := by
+  have hcl : cellsBytes [LeanVM.Guest.word 1 0, 0, 0, 0, LeanVM.Guest.word 0 (2 ^ 63)] =
+      [1] ++ List.replicate 78 0 ++ [0x80] ++ [] := by decide
+  rw [cellsBytes_append, hcl, ← List.append_assoc]
+  exact take_padded _ _ (by norm_num) (by simp [hpre]; omega)
 
 /-- The padding block alone in the odd layout: `y` in cell `0` (byte `0`'s `0x01`) and `2^127` in
 cell `8` (the last byte's `0x80`). -/

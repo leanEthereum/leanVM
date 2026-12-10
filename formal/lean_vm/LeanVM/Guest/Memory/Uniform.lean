@@ -39,8 +39,7 @@ words, loading from its own data or from `Lin`, its data containing `Lout`. Both
   arguments, the words it reads, what it returns), each `CompleteAt` and placed at the running
   offsets from `b`, give `KidsFromIn` on every memory holding their layouts;
 * `completeAt_of_rel_pureD`, `completeAt_of_rel_pureB`, `completeAt_of_rel_pureBat`: a function of a pure set whose relation holds on
-  every memory holding `Lin` is `CompleteAt` with fixed returns and no buffers; `completeAt_of_rel_pureBatF` needs the
-  relation only on the memories that read the `KECCAK` table freely;
+  every memory holding `Lin` is `CompleteAt` with fixed returns and no buffers;
 * `CompleteAtD`: on pairwise disjoint layouts (`DisjL`); `CompleteAtB`: by a tree of at most `B`
   words.
 
@@ -475,24 +474,23 @@ theorem kidsFromIn_of_kidsD (κ : ℕ) : ∀ (ks : List Kid),
 with fixed returns and no buffer. -/
 theorem completeAt_of_rel_pureD {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
-    (h : ∀ rd : Reader, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) :
+    (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) :
     CompleteAtD fs cert k g Lin args (Returns rets) := by
   intro fp
   classical
-  by_cases hex : ∃ rd1, LowDef k rd1 ∧ MemL rd1 Lin
+  by_cases hex : ∃ rd1, MemL rd1 Lin
   swap
   · exact ⟨0, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
-  obtain ⟨rd1, hl1, h1⟩ := hex
+      fun rd _ hL => absurd ⟨rd, by simpa using hL⟩ hex⟩
+  obtain ⟨rd1, h1⟩ := hex
   set rd0 := Main.restrict rd1 (RegionL Lin)
   have h0 : MemL rd0 Lin := Main.memL_restrict h1 fun i hi => hi
   have hsupp := Main.restrict_supp' rd1 (RegionL Lin)
   obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
     (Main.relIn_of_rel_supp coreProgram_wf hsupp (h rd0 h0))
-  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd hl hL => ?_⟩
+  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd _ hL => ?_⟩
   have hL' : MemL rd Lin := by simpa using hL
-  refine relAtIn_dmono (hn fp rd (LowDef.table_eq hl hl1 :) (fun i hi => ?_) (fun A hA => ?_))
-    (fun i hi => ?_)
+  refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
   · rw [Main.memL_agree hL' h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi⟩ := hsupp _ _ hv
@@ -607,33 +605,31 @@ theorem kidsFromIn_of_kidsB (κ : ℕ) (bd : Kid → ℕ) : ∀ (ks : List Kid),
             exact this
 
 /-- `completeAt_of_rel_pureD` by a bounded tree: the bound on the valid trees of `g` at the call's
-arguments; the callee's relation needed only on the memories that hold the caller's words and read
-the `KECCAK` table freely (`LowDef`'s), as a completeness proof at the free reader gives it. -/
-theorem completeAt_of_rel_pureBatF {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
+arguments. -/
+theorem completeAt_of_rel_pureBat {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
-    (h : ∀ rd : Reader, rd.free = true → MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : ℕ}
+    (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : ℕ}
     (hB : ∀ rd (t : Tree), t.name = g → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.total fs ≤ B) :
     CompleteAtB fs cert k g Lin args (Returns rets) B := by
   intro fp
   classical
-  by_cases hex : ∃ rd1, LowDef k rd1 ∧ MemL rd1 Lin
+  by_cases hex : ∃ rd1, MemL rd1 Lin
   swap
   · exact ⟨0, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, Nat.zero_le _,
-      fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
-  obtain ⟨rd1, hl1, h1⟩ := hex
+      fun rd _ hL => absurd ⟨rd, by simpa using hL⟩ hex⟩
+  obtain ⟨rd1, h1⟩ := hex
   set rd0 := Main.restrict rd1 (RegionL Lin)
   have h0 : MemL rd0 Lin := Main.memL_restrict h1 fun i hi => hi
   have hsupp := Main.restrict_supp' rd1 (RegionL Lin)
   obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
-    (Main.relIn_of_rel_supp coreProgram_wf hsupp (h rd0 hl1.free_eq h0))
+    (Main.relIn_of_rel_supp coreProgram_wf hsupp (h rd0 h0))
   have hnB : n ≤ B := by
-    obtain ⟨t, hname, hv, hbo, -, ht, -⟩ := hn fp rd0 ⟨rfl, rfl, rfl⟩ (fun _ _ => rfl) (fun _ h => h)
+    obtain ⟨t, hname, hv, hbo, -, ht, -⟩ := hn fp rd0 (fun _ _ => rfl) (fun _ h => h)
     rw [← ht]; exact hB rd0 t hname hv hbo
-  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, hnB, fun rd hl hL => ?_⟩
+  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, hnB, fun rd _ hL => ?_⟩
   have hL' : MemL rd Lin := by simpa using hL
-  refine relAtIn_dmono (hn fp rd (LowDef.table_eq hl hl1 :) (fun i hi => ?_) (fun A hA => ?_))
-    (fun i hi => ?_)
+  refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
   · rw [Main.memL_agree hL' h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi⟩ := hsupp _ _ hv
@@ -641,20 +637,10 @@ theorem completeAt_of_rel_pureBatF {S : List FnId} (hS : coreProgram.PureIn S) {
     rfl
   · obtain ⟨q, hq, _⟩ := hi; simp at hq
 
-/-- `completeAt_of_rel_pureBatF` from the callee's relation on every memory holding the caller's
-words. -/
-theorem completeAt_of_rel_pureBat {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
-    (hg : g ∈ S) {Lin : Layout} {args rets : List E}
-    (h : ∀ rd : Reader, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : ℕ}
-    (hB : ∀ rd (t : Tree), t.name = g → t.Valid coreProgram rd args rets →
-      t.BufsOk coreProgram → t.total fs ≤ B) :
-    CompleteAtB fs cert k g Lin args (Returns rets) B :=
-  completeAt_of_rel_pureBatF hS hg (fun rd _ hm => h rd hm) k hB
-
 /-- `completeAt_of_rel_pureBat`, the bound on every valid tree of `g`. -/
 theorem completeAt_of_rel_pureB {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
-    (h : ∀ rd : Reader, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : List E → ℕ}
+    (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : List E → ℕ}
     (hB : ∀ rd (t : Tree) args rets, t.name = g → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.total fs ≤ B args) :
     CompleteAtB fs cert k g Lin args (Returns rets) (B args) :=

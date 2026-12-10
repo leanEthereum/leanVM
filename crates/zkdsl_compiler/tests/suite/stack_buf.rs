@@ -249,49 +249,96 @@ def main():
     proves(src, want);
 }
 
-/// An odd `keccak_row` with a split at byte 58 (`lo` the cell's low two bytes), the address cell read big endian, and
-/// the output's 18 bytes placed at byte 2 of two cells, the second written before: its placed bytes checked, its last
-/// bytes kept.
+/// Two `val` rows: a chain step reading its value from a slot and the padding run `[1, 0]`, its digest's 18 bytes
+/// placed into a fresh slot, then a node reading that slot beside a sibling's, its digest placed at byte 4 of two cells,
+/// the second written before: its placed bytes checked, its last bytes kept.
 #[test]
-fn keccak_row_split_be_place() {
-    let mut cells: [F128; 9] =
-        std::array::from_fn(|c| F128::new(0x0101_0101 * (2 * c as u64 + 1), 0x0303 * (c as u64 + 1)));
-    // Cell 4's low limb has its two low bytes zero: `lo` holds them.
-    cells[4] = F128::new(0x5555_0000, 0x77);
-    let x = 0x1234u64;
-    // The odd layout: cell 0's high limb is lane 0, cell `c >= 1` holds lanes `2c - 1` and `2c`.
-    let mut h = [0u64; 25];
-    h[0] = cells[0].c1;
-    for c in 1..9 {
-        h[2 * c - 1] = cells[c].c0;
-        h[2 * c] = cells[c].c1;
-    }
-    h[3] = h[3].swap_bytes();
-    h[4] = h[4].swap_bytes();
-    h[7] |= x;
-    primitives::hash::keccak_f(&mut h);
-    let mut bytes = [0u8; 32];
-    bytes[24..].copy_from_slice(&0xabcd_u64.to_le_bytes());
-    let value: Vec<u8> = h[..3].iter().flat_map(|l| l.to_le_bytes()).collect();
-    bytes[2..20].copy_from_slice(&value[..18]);
-    let limb = |k: usize| u64::from_le_bytes(bytes[8 * k..8 * k + 8].try_into().unwrap());
-    let want = [F128::new(limb(0), limb(1)), F128::new(limb(2), limb(3))];
+fn keccak_row_value_slots_and_place() {
+    let bytes_of = |cells: &[F128]| -> Vec<u8> {
+        (cells.iter())
+            .flat_map(|c| c.c0.to_le_bytes().into_iter().chain(c.c1.to_le_bytes()))
+            .collect()
+    };
+    let cells_of = |b: &[u8]| -> [F128; 2] {
+        let limb = |k: usize| u64::from_le_bytes(b[8 * k..8 * k + 8].try_into().unwrap());
+        [F128::new(limb(0), limb(1)), F128::new(limb(2), limb(3))]
+    };
+    // An even row under `val`: the message cells' bytes, input bytes 40..58 and 58..76 the slots' first 18.
+    let row = |cells: &[F128; 9], x0: &[u8], x1: &[u8]| -> Vec<u8> {
+        let mut input = bytes_of(cells);
+        input.resize(200, 0);
+        input[136..144].fill(0);
+        input[40..58].copy_from_slice(&x0[..18]);
+        input[58..76].copy_from_slice(&x1[..18]);
+        let mut h: [u64; 25] = std::array::from_fn(|l| u64::from_le_bytes(input[8 * l..8 * l + 8].try_into().unwrap()));
+        primitives::hash::keccak_f(&mut h);
+        h.iter().flat_map(|l| l.to_le_bytes()).collect()
+    };
+    let close = F128::new(1 << 63, 0);
+    let mut step = [F128::ZERO; 9];
+    step[0] = F128::new(0x1111_2222_3333_4444, 0x5555_6666_7777_8888);
+    step[1] = F128::new(0x0102_0304_0506_0708, 0x090a_0b0c_0d0e_0f10);
+    step[2] = F128::new((7 << 24) | (9 << 56), 0);
+    step[8] = close;
+    let mut node = step;
+    node[2] = F128::new(3 << 24, 0);
+    node[4] = F128::new(0, 1 << 32);
+    let start = [
+        F128::new(0xaaaa_bbbb_cccc_dddd, 0xeeee_ffff_1234_5678),
+        F128::new(0x9abc, 0),
+    ];
+    let sib = [
+        F128::new(0x0f0e_0d0c_0b0a_0908, 0x0706_0504_0302_0100),
+        F128::new(0x4321, 0),
+    ];
+    let pad = [F128::new(1, 0), F128::ZERO];
+    let mut slot = [0u8; 32];
+    slot[..18].copy_from_slice(&row(&step, &bytes_of(&start), &bytes_of(&pad))[..18]);
+    let digest = row(&node, &slot, &bytes_of(&sib));
+    let mut out = [0u8; 32];
+    out[24..].copy_from_slice(&0xabcd_u64.to_le_bytes());
+    out[4..22].copy_from_slice(&digest[..18]);
+    let want = cells_of(&out);
+    let list = |cells: &[F128; 9]| {
+        (cells.iter())
+            .map(|&c| {
+                if c == F128::ZERO {
+                    "0".to_string()
+                } else {
+                    f128_literal(c)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let src = format!(
         "\
 def main():
-    lo = StackBuf(1)
-    lo[0] = {x}
+    s = StackBuf(2)
+    s[0] = {}
+    s[1] = {}
+    nxt = StackBuf(2)
+    keccak_row([{}], nxt, x0=s, x1=[1, 0], val=1, out_two=1, place=0)
+    sib = StackBuf(2)
+    sib[0] = {}
+    sib[1] = {}
     out = StackBuf(2)
     out[1] = {}
-    keccak_row([{}], out, lo=lo[0], odd=1, be=1, split=58, out_two=1, place=2)
+    keccak_row([{}], out, x0=nxt, x1=sib, val=1, out_two=1, place=4)
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
     return
 ",
+        f128_literal(start[0]),
+        f128_literal(start[1]),
+        list(&step),
+        f128_literal(sib[0]),
+        f128_literal(sib[1]),
         f128_literal(want[1]),
-        cells.map(f128_literal).join(", "),
+        list(&node),
     );
+    assert_eq!(mix(&src, want)[5], 2);
     proves(&src, want);
 }
 
@@ -383,12 +430,24 @@ fn keccak_short_state_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// The state written with the two-cell write, which no bytecode word allows.
+/// Flags no bytecode word allows: the state with the two-cell write, the value slots on an odd row, a placed write
+/// without the two-cell write.
 #[test]
-#[should_panic(expected = "line 5: keccak_row's flags")]
-fn keccak_row_state_with_two_cells_is_rejected() {
-    let src = "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, out_all=1)\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, cap=t[9:13], out_all=1, out_two=1)\n    return\n";
-    let _ = compile(&parse(src).expect("parse"));
+fn keccak_row_invalid_flags_are_rejected() {
+    for flags in [
+        "out_all=1, out_two=1",
+        "odd=1, val=1, out_two=1",
+        "place=0",
+        "out_all=1, place=0",
+    ] {
+        let source = format!(
+            "def main():\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, {flags})\n    return\n"
+        );
+        let ast = parse(&source).unwrap();
+        let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
+        let error = error.downcast_ref::<String>().unwrap();
+        assert!(error.contains("line 3: keccak_row's flags"), "{flags}: {error}");
+    }
 }
 
 #[test]
@@ -399,14 +458,14 @@ fn keccak_row_out_longer_than_written_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// A `KECCAK` whose out overlaps what it reads, a duplex step's state or a row's `cap` or `lo`, is a compile error rather than
-/// a write-once conflict at run time.
+/// A `KECCAK` whose out overlaps what it reads, a duplex step's state or a row's `cap` or value slot, is a compile error
+/// rather than a write-once conflict at run time.
 #[test]
 fn keccak_out_over_its_reads_is_rejected() {
     for source in [
         "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    keccak([0, 0], [0, 0], s, state=s)\n    return\n",
         "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], out_all=1)\n    return\n",
-        "def main():\n    t = StackBuf(1)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, lo=t[0])\n    return\n",
+        "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t[0:2], x1=t[1:3], val=1, out_two=1)\n    return\n",
     ] {
         let ast = parse(source).unwrap();
         let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();

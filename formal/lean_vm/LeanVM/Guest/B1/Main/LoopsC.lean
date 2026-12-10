@@ -58,45 +58,43 @@ theorem find_loop3 : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_
 /-- **`main_loop2`'s run gives `Loop2Out`**, from the check's statement (`seg` its statements,
 `l2Seg`): its body is the prelude, the check, the epilogue; the prelude's atoms hold first, the check
 hands the epilogue on, with its cells `csOf σ` and its signature at hinted values that fit. -/
-theorem loop2Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E} {Fits : Reader → Val → (Sig.XSlot → List UInt8) → Prop}
-    {sigOf : Val → (Sig.XSlot → List UInt8) → LeanXmss.SignatureFields}
+theorem loop2Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
+    {Fits : Reader → Val → (Sig.XSlot → Vector UInt8 18) → Prop}
+    {sigOf : Val → (Sig.XSlot → Vector UInt8 18) → LeanXmss.SignatureFields}
     (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) csOf Fits sigOf)
-    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
     {σ : Val} {args : List E} (hp : (fn% «main_loop2»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = []))
-    {vals : Sig.XSlot → List UInt8} (hv : Fits rd σ vals) :
+    {vals : Sig.XSlot → Vector UInt8 18} (hv : Fits rd σ vals) :
     Loop2Out C rd args (csOf σ) (sigOf σ vals) := by
   have hpre : Stmt.noRetList l2Pre = true := by
     unfold l2Pre; decide +kernel
   rw [loop2_split, holdsList_append, holdsList_noRet _ hpre] at hb
-  obtain ⟨h1, h2, h3⟩ := hx C rd hf hrows σ l2Post False _ hb.2
+  obtain ⟨h1, h2, h3⟩ := hx C rd σ l2Post False _ hb.2
   refine ⟨σ, hp, ?_, h2, fun pk m h => h3 pk m h vals hv⟩
   rw [l2Fn, holdsList_append, holdsList_noRet _ hpre]
   exact ⟨hb.1, h1⟩
 
 -- `l3Post` drops 539 statements, over the default depth 512.
 set_option maxRecDepth 2000 in
-/-- **`main_loop3`'s run gives `Loop3Out`**, from the check's statement (`l3Seg`), on a signature
-check's reader with `sp_layer`'s calls in its relation: when the byte table holds, the check hands the
-epilogue on, with its cells `csOf σ` and its signature at hinted values that fit. -/
+/-- **`main_loop3`'s run gives `Loop3Out`**, from the check's statement (`l3Seg`), with
+`sp_layer`'s calls in its relation: the check hands the epilogue on, with its cells `csOf σ` and its
+signature at hinted values that fit. -/
 theorem loop3Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
-    {Fits : Reader → Val → (Sig.SpSlot → List UInt8) → Prop}
-    {sigOf : Val → (Sig.SpSlot → List UInt8) → Sphincs.SignatureFields}
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1"))
-      (.n (val% «main_loop3» "byte_bits")) csOf Fits sigOf)
-    (hsr : Sig.SigReader rd) (hlay : ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets)
+    {Fits : Reader → Val → (Sig.SpSlot → Vector UInt8 18) → Prop}
+    {sigOf : (Sig.SpSlot → Vector UInt8 18) → Sphincs.Signature}
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1")) csOf Fits sigOf)
+    (hlay : ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets)
     {σ : Val} {args : List E} (hp : (fn% «main_loop3»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop3»).body False (fun rs => rs = []))
-    {vals : Sig.SpSlot → List UInt8} (hv : Fits rd σ vals) :
-    Loop3Out C rd args (csOf σ) (sigOf σ vals) := by
+    {vals : Sig.SpSlot → Vector UInt8 18} (hv : Fits rd σ vals) :
+    Loop3Out C rd args (csOf σ) (sigOf vals) := by
   obtain ⟨h0, hs'⟩ := l3_holds_split hb
-  refine ⟨σ, hp, fun hbb => ?_⟩
-  obtain ⟨h1, h2, h3⟩ := hs C rd hsr hlay σ l3Post False _ hbb hs'
-  exact ⟨l3Fn_holds h0 h1, h2, fun pk m h => h3 pk m h vals hv⟩
+  obtain ⟨h1, h2, h3⟩ := hs C rd hlay σ l3Post False _ hs'
+  exact ⟨σ, hp, l3Fn_holds h0 h1, h2, fun pk m h => h3 pk m h vals hv⟩
 
 /-- **The callees' contracts with witness functions**, on the calls of `C`. -/
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
-    (wX : List E → List E × LeanXmss.SignatureFields) (wS : List E → List E × Sphincs.SignatureFields)
+    (wX : List E → List E × LeanXmss.SignatureFields) (wS : List E → List E × Sphincs.Signature)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop2`, the leanXMSS check inline): its body around the
@@ -181,44 +179,34 @@ theorem l3_stepC {rd : Reader} {C : CallRel}
 holding the mark `n_raw_x · x` (at `cover · lx_slots · g^s`), and the check of the claim at slot `s`
 hashed the cells `cs`, `sig` verifying their claim. -/
 def RawSStepC (rd : Reader) (lss cover lxs nrx lst x : E) (cs : List E)
-    (sig : Sphincs.SignatureFields) : Prop :=
+    (sig : Sphincs.Signature) : Prop :=
   ∃ s, BelowLog lss s ∧ LoadHolds rd (cover * (lxs * gen ^ s)) 0 (nrx * x) ∧
     Sig.SphincsOut rd (lst * gen ^ (claimCells * s)) cs sig
 
-theorem l3Fn_params : l3Fn.params = (List.range 7).map V.n := by
+theorem l3Fn_params : l3Fn.params = (List.range 6).map V.n := by
   have hs := l4_ok
   simp only [l4Ok, Bool.and_eq_true, decide_eq_true_eq] at hs
   obtain ⟨⟨⟨⟨⟨⟨hsh, hlen⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hs
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hsh
   rw [hsh.1.2, hlen]
 
-/-- The byte table's parameter of `main_loop3`'s run on `x :: [N, lss, spc, nrx, lst, bb]`. -/
-theorem l3_bb {σ : Val} {x N lss spc nrx lst bb : E}
-    (hp : (fn% «main_loop3»).params.map σ = x :: [N, lss, spc, nrx, lst, bb]) :
-    σ (.n (val% «main_loop3» "byte_bits")) = bb := by
-  have e : (fn% «main_loop3»).params = l3Fn.params := rfl
-  rw [e, l3Fn_params] at hp
-  simp only [List.range_succ_eq_map, List.map_cons, List.map_map, List.cons.injEq] at hp
-  exact hp.2.2.2.2.2.2.1
-
 /-- **A run of `main_loop3` read as its meaning gives the raw leanSPHINCS signature's facts**, its
-region `sp_cover = cover · lx_slots`, when its byte table holds. -/
+region `sp_cover = cover · lx_slots`. -/
 theorem rawS_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {cs : List E}
-    {sig : Sphincs.SignatureFields} {N lss cover lxs nrx lst bb : E} (hbb : Sig.ByteBits rd bb)
-    (hout : Loop3Out C rd (x :: [N, lss, cover * lxs, nrx, lst, bb]) cs sig) :
+    {sig : Sphincs.Signature} {N lss cover lxs nrx lst : E}
+    (hout : Loop3Out C rd (x :: [N, lss, cover * lxs, nrx, lst]) cs sig) :
     RawSStepC rd lss cover lxs nrx lst x cs sig := by
   have hok := l4_ok
   simp only [l4Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨hshape, -⟩, hrc⟩, hm13⟩, hm14⟩, hl⟩, hm17⟩ := hok
-  obtain ⟨σ, hp, hout⟩ := hout
-  obtain ⟨hb, hout⟩ := hout (by rw [l3_bb hp]; exact hbb)
+  obtain ⟨σ, hp, hb, hout⟩ := hout
   obtain ⟨hx, hps, hall, -⟩ := loop_of_body (fn := l3Fn) hshape hp hb
   have hat := atoms_of_flat hall
   have hps' := hps
   rw [l3Fn_params] at hps'
   simp only [List.range_succ_eq_map, List.map_cons, List.map_map, List.tail_cons,
     List.cons.injEq] at hps'
-  obtain ⟨-, hlss, hspc, hnrx, hlst, -, -⟩ := hps'
+  obtain ⟨-, hlss, hspc, hnrx, hlst, -⟩ := hps'
   obtain ⟨s, hs, hbl⟩ := rcBound_sound hm hrc hat
   refine ⟨s, by rwa [← hlss], ?_, ?_⟩
   · have := load_sound hl hat
@@ -229,18 +217,15 @@ theorem rawS_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {cs : Li
     rw [← h65]
     exact hout
 
-/-- `main_loop3`'s iteration at `x`, its byte table holding: its run and, while `x·g ≠ N`, the run
-at `x·g`. -/
+/-- `main_loop3`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem l4_stepC {rd : Reader} {C : CallRel}
     (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cs sig, Loop3Out C rd args cs sig) {x : E}
-    {N lss spc nrx lst bb : E} (hbb : Sig.ByteBits rd bb)
-    (h : C fn_idx% «main_loop3» (x :: [N, lss, spc, nrx, lst, bb]) []) :
-    C fn_idx% «main_loop3» (x :: [N, lss, spc, nrx, lst, bb]) [] ∧
-      (x * gen + N ≠ 0 → C fn_idx% «main_loop3» (x * gen :: [N, lss, spc, nrx, lst, bb]) []) := by
+    {N lss spc nrx lst : E} (h : C fn_idx% «main_loop3» (x :: [N, lss, spc, nrx, lst]) []) :
+    C fn_idx% «main_loop3» (x :: [N, lss, spc, nrx, lst]) [] ∧
+      (x * gen + N ≠ 0 → C fn_idx% «main_loop3» (x * gen :: [N, lss, spc, nrx, lst]) []) := by
   have hok := l4_ok
   simp only [l4Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨cs, sig, σ, hp, hout⟩ := hS _ h
-  obtain ⟨hb, -⟩ := hout (by rw [l3_bb hp]; exact hbb)
+  obtain ⟨cs, sig, σ, hp, hb, -⟩ := hS _ h
   exact ⟨h, (loop_of_body (fn := l3Fn) hok.1.1.1.1.1.1 hp hb).2.2.2⟩
 
 /-- **Child `x`'s facts**: its base `written[x]`, its counts `g^ex`, `g^es`, its two rebuilt claim

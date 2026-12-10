@@ -43,7 +43,7 @@ variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent
 /-- **An honest frame's path, its events holding on the reference memory.** -/
 theorem TopAt.events (t : TopAt A r K i e j) (hr : r.Ok) : ∃ vs, walk e.σ (coreOf j).body = .ret (e.pre ++ e.es) vs ∧
     FrameHolds r.img j e.I.fp e.σ (e.pre ++ e.es) vs e.I.kidFps e.I.hdr ∧
-    ∀ ev ∈ e.pre ++ e.es, ev.Holds r.rd0 e.σ := by
+    ∀ ev ∈ e.pre ++ e.es, ev.Holds r.img.read e.σ := by
   obtain ⟨vs, hw, hF⟩ := t.path
   rw [← t.fn] at hw
   refine ⟨vs, hw, hF, ?_⟩

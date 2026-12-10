@@ -10,7 +10,7 @@ The run of a trace through the address indices (`powIndex`, `gLogIn`: a word's i
 hash map), recording each state stepped from, its bytecode slot and the instruction fetched there
 (`runSteps`); then the six opcode tables' rows in one pass over the steps, each read carrying its
 cell's count so far, the counters stepping by `g` in place (`rowsOf`), the `KECCAK` rows then
-completed in run order, each with its hinted value (`keccakTable`). The address indices and the
+completed in run order (`keccakTable`). The address indices and the
 public boundary are the knowledge extractor's too (`lean_vm`,
 `LeanVM/Protocol/Extraction/Fast/Address.lean`, `candidateExecutionTable_eq`).
 -/
@@ -74,11 +74,10 @@ def readIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (
   (gLogIn memIdx κ a).map img
 
 /-- `n` steps from `r` (`run`, computed through the indices, the instruction of slot `i` read
-from `code`, `prog.code` tabulated, the hinted values `free`), the steps taken pushed on `acc`: the
-steps and the state reached; `none` if a step fails or the machine halts first. -/
+from `code`, `prog.code` tabulated), the steps taken pushed on `acc`: the steps and the state
+reached; `none` if a step fails or the machine halts first. -/
 def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
-    (code : Vector LeanIsaInstruction (2 ^ prog.logSize)) {κ : Nat} (img : MemoryImage κ)
-    (free : Registers K → Vector UInt8 18) :
+    (code : Vector LeanIsaInstruction (2 ^ prog.logSize)) {κ : Nat} (img : MemoryImage κ) :
     Nat → Registers K → Array Step → Option (Array Step × Registers K)
   | 0, r, acc => some (acc, r)
   | n + 1, r, acc =>
@@ -87,19 +86,18 @@ def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
       match gLogIn codeIdx prog.logSize r.pc with
       | none => none
       | some i =>
-        match executeWith (readIn memIdx img) free r code[i] with
+        match executeWith (readIn memIdx img) r code[i] with
         | none => none
         | some r' =>
-          stepsFrom memIdx codeIdx prog code img free n r'
+          stepsFrom memIdx codeIdx prog code img n r'
             (acc.push ⟨r.pc, r.fp, i.val, code[i]⟩)
 
 /-- **The run of a trace**: its `t.steps` steps from the initial state, when they end in the
 final state; `none` otherwise. The program's instructions are tabulated once. -/
 def runSteps (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
     (t : Execution prog) : Option (Array Step) :=
-  match stepsFrom memIdx codeIdx prog (Vector.ofFn prog.instructions) t.memory t.keccakFreeAt
-      t.stepCount Registers.initial
-    #[] with
+  match stepsFrom memIdx codeIdx prog (Vector.ofFn prog.instructions) t.memory t.stepCount
+      Registers.initial #[] with
   | some (acc, r) => if r = Registers.final prog then some acc else none
   | none => none
 
@@ -114,7 +112,7 @@ def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
   let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
   3 * 2 ^ κ + 2 ^ logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
-    14 * height .jump + 29 * keccakHeight + 2 ^ 6 * keccakHeight
+    14 * height .jump + 33 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- The greatest committed size the verifier admits, `2^30`. -/
 def maxCommitted : Nat := 2 ^ 30
@@ -129,10 +127,8 @@ def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | none => #v[0, 0]
 
 /-- The cells an instruction reads, in the order its row's reads carry them (`readAddrs`,
-computed), `none` for a read the row does not make, whose count stays `1`: a `KECCAK`'s nine
-message cells (but those its flags leave unread) and four capacity cells, then the thirteen cells
-from `[o_out]`, those it writes: all under `st`, else the first under `w0` and the second under
-`w1`. -/
+computed), `none` for a read the row does not make, whose count stays `1`: a `KECCAK`'s seventeen
+cells read, then the thirteen cells from `[o_out]`, the first `written` of them those it writes. -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List (Option K)
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC =>
@@ -140,12 +136,10 @@ def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | .setConstant o _ => [some (fp * o)]
   | .deref o1 o2 o3 _ =>
     [some (fp * o1), some ((limbsIn memIdx img (fp * o1))[0] * o2), some (fp * o3)]
-  | .keccak om orun ob8 ocap oout _ flags =>
-      (List.finRange 13).map (fun c ↦
-        if flags.unread c then none else some (fp * keccakCellOffset om orun ob8 ocap c)) ++
+  | .keccak om otail ob8 ocap oout ox flags =>
+      (List.finRange 17).map (fun c ↦ some (fp * keccakCellOffset om otail ob8 ocap ox c)) ++
         (List.range keccakStateCells).map fun c ↦
-          if flags.st || (c == 0 && flags.w0) || (c == 1 && flags.w1) then some (fp * (g ^ c * oout))
-          else none
+          if c < flags.written then some (fp * (g ^ c * oout)) else none
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
 `g`, in place; a read not made gets `1`; the counts are pushed on `cs`. -/
@@ -232,49 +226,49 @@ def outputWordsK (S : KeccakState) : Array K := (outputWords S).toArray.map K.of
 def lowBytes (b : Nat) : UInt64 :=
   if 8 ≤ b then 0xFFFFFFFFFFFFFFFF else ((1 : UInt64) <<< (8 * b).toUInt64) - 1
 
-/-- A `KECCAK` row's fill limbs `(fill0, fill1)`, from its message cells `cells` and the cells `a`,
-`b` at `[o_out]` and `[g · o_out]`: under a stream write at byte `2c`, the written cells' limb the
-window leaves whole (`b`'s high limb for `c < 4`, `a`'s low one otherwise), and the bytes of the
-two limbs the window shares with the cells, outside the window; otherwise the message's limb that
-holds no lane (cell `0`'s low limb in the odd layout, cell `8`'s high one in the even), and
-zero. -/
-def keccakFills (f : KeccakFlags) (cells : Fin 13 → E) (a b : E) : K × K :=
-  match f.sw with
+/-- A `KECCAK` row's fill limbs `(fill, fill0, fill1)`, from its read cells `cells` and the cells
+`a`, `b` at `[o_out]` and `[g · o_out]`: the read limb that holds no lane (cell `0`'s low limb in
+the odd layout, cell `8`'s high one in the even); under a placed write at byte `2c`, the written
+cells' limb the output's bytes leave whole (`b`'s high limb for `c < 4`, `a`'s low one otherwise)
+and the bytes of the two limbs the output's bytes share with the cells, outside them; otherwise
+zero and zero. -/
+def keccakFills (f : KeccakFlags) (cells : Fin 17 → E) (a b : E) : K × K × K :=
+  let fill := if f.odd then (cells 0).limb 0 else (cells 8).limb 1
+  match f.place with
   | some c =>
     let limbs := [(a.limb 0).lane, (a.limb 1).lane, (b.limb 0).lane, (b.limb 1).lane]
     let o := 2 * (c.val % 4)
     let first := if 4 ≤ c.val then 1 else 0
-    (K.ofLane (limbs.getD (if 4 ≤ c.val then 0 else 3) 0),
+    (fill, K.ofLane (limbs.getD (if 4 ≤ c.val then 0 else 3) 0),
       K.ofLane (limbs.getD first 0 &&& lowBytes o ||| limbs.getD (first + 2) 0 &&& ~~~lowBytes (o + 2)))
-  | none => (if f.odd then (cells 0).limb 0 else (cells 8).limb 1, 0)
+  | none => (fill, 0, 0)
 
-/-- The `KECCAK` row of the step `(ins, row)` of the run at `(pc, fp)` (its counts from `rowIn`),
-with the hinted value `v`: its input state (`keccakInput`, its cells read through the index), with
-the row completed: its head (the state, the flag word, the fill limbs, the offsets, the immediate),
-the input lanes, the output words, the input words, its counts and `rbc`. `none` if the
-instruction is no `KECCAK` or its read or its input fails; its outputs are the run's to check
-(`executeWith`). -/
+/-- The `KECCAK` row of the step `(ins, row)` of the run at `(pc, fp)` (its counts from `rowIn`):
+its input state (`keccakInput`, its cells read through the index), with the row completed: its
+head (the state, the flag word, `fill1`, the offsets, `fill`, `fill0`), the input lanes, the
+output words, the input words, its counts and `rbc`. `none` if the instruction is no `KECCAK` or
+its read or its input fails; its outputs are the run's to check (`executeWith`). -/
 def keccakRowAt (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
-    (v : Vector UInt8 18) (ins : LeanIsaInstruction) (row : Array K) : Option (Array K) :=
+    (ins : LeanIsaInstruction) (row : Array K) : Option (Array K) :=
   match ins with
-  | .keccak om orun ob8 ocap oout imm f => do
-    let cells ← readCells (readIn memIdx img) fp (keccakCellOffset om orun ob8 ocap) f.unread
-    let input ← keccakInput f cells imm v.toList
+  | .keccak om otail ob8 ocap oout ox f => do
+    let cells ← readCells (readIn memIdx img) fp (keccakCellOffset om otail ob8 ocap ox)
+    let input ← keccakInput f cells
     let cell := fun (a : K) ↦ let l := limbsIn memIdx img a; E.ofLimbs l[0] l[1]
-    let (fill0, fill1) := keccakFills f cells (cell (fp * oout)) (cell (fp * (g * oout)))
+    let (fill, fill0, fill1) := keccakFills f cells (cell (fp * oout)) (cell (fp * (g * oout)))
     let word := keccakFlagWord f
-    pure (#[pc, fp, word, fill1, om[0], om[1], om[2], om[3], om[4], om[5], orun, ob8, ocap, oout,
-        imm, fill0] ++ Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
+    pure (#[pc, fp, word, fill1, om[0], om[1], om[2], om[3], otail, ob8, ocap, oout, ox[0], ox[1],
+        fill, fill0] ++ Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
       outputWordsK (keccakF1600 input) ++
       ((inputWords input word.lane fill1.lane).map K.ofLane).toArray ++ row)
   | _ => none
 
-/-- **The `KECCAK` table** of the rows of a run: each `KECCAK` step's row completed in run order,
-with the hinted value `free` gives its registers (`keccakRowAt`); `none` if a row fails. -/
-def keccakTable (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (free : Registers K → Vector UInt8 18) (acc : Rows) : Option Rows :=
+/-- **The `KECCAK` table** of the rows of a run: each `KECCAK` step's row completed in run order
+(`keccakRowAt`); `none` if a row fails. -/
+def keccakTable (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (acc : Rows) :
+    Option Rows :=
   (acc.keccak.mapM fun (step : Registers K × LeanIsaInstruction × Array K) ↦
-    keccakRowAt memIdx img step.1.pc step.1.fp (free step.1) step.2.1 step.2.2).map
+    keccakRowAt memIdx img step.1.pc step.1.fp step.2.1 step.2.2).map
     fun rows ↦ { acc with tabs := acc.tabs.set! 5 rows }
 
 end LeanVM.Prover

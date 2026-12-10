@@ -267,7 +267,7 @@ def MeaningDecodeQueryWindows (d cd : ℕ) (rd : K → Option E) : List E → Li
 /-- `P`'s relation at `decode_query_windows__L{d}_L{cd}` establishes its meaning, on a memory
 image of at most `2^32` words holding the window table at `tabs`. -/
 def decode_query_windows_SpecP (P : Program) (name : FnId) (d cd : ℕ) : Prop :=
-  ∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (rd : Reader), rd.read = L.read → ∀ (args rets : List E),
+  ∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (rd : Reader), rd = L.read → ∀ (args rets : List E),
     WinTabs L.read (args.getD 2 0) → P.Rel rd name args rets → MeaningDecodeQueryWindows d cd L.read args rets
 
 /-- Every deployed specialization. -/
@@ -328,7 +328,7 @@ theorem qw_rc {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {x y t1 t2 : E} 
 
 section reads
 
-variable {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read) {σ : Val} (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs"))))
+variable {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {σ : Val} (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs"))))
 include hκ hrd hT
 
 theorem qwRead_sound {c : V} {start w k : ℕ} (hw : w ≤ 11)
@@ -378,7 +378,7 @@ def qwHiT (off w cut n : ℕ) : E :=
   else if off < cut then eOfNat (n / 2 ^ (cut - off)) else eOfNat n * cbWord (off - cut)
 
 theorem qwWindow_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val}
+    (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd base cut at0 i k : ℕ} {lo hi : Option V}
     (hw : (qwWin d cd i).2 ≤ 11)
     (h : qwAH rd σ (qwWindow d cd base cut at0 i k lo hi).1) :
@@ -429,7 +429,7 @@ theorem qwWindow_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : R
       · rw [qwAcc_val ha, qwScale_val hs, hv, qwHiT, ite_neg' h1, ite_neg' h2]
 
 theorem qwWindows_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val}
+    (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd base cut at0 : ℕ} :
     ∀ (i m k : ℕ) (lo hi : Option V),
       (∀ t < m, 1 ≤ (qwWin d cd (i + t)).2 ∧ (qwWin d cd (i + t)).2 ≤ 11) →
@@ -707,7 +707,7 @@ theorem qwOpt_getD {σ : Val} {o : Option V} (h : o.isSome = true) (v : V) :
 /-! ## A position -/
 
 theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val}
+    (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) (h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s4#0"))) lit% qwCap fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + i)))
     {d cd : ℕ} (hs : QwShape d cd) {j k : ℕ}
     {recon : Option V} (hj : j < 128 / d) (hrec : recon = none → j = 0)
@@ -772,7 +772,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
 /-! ## The positions, the rest, the word -/
 
 theorem qwPositions_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val}
+    (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) (h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s4#0"))) lit% qwCap fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + i)))
     {d cd : ℕ} (hs : QwShape d cd) : ∀ (j m k : ℕ) (recon : Option V), j + m ≤ 128 / d →
       (recon = none → j = 0) → qwAH rd σ (qwPositions d cd j m k recon).1 →
@@ -804,7 +804,7 @@ theorem qwPositions_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd 
       exact Finset.sum_congr rfl fun t _ ↦ by rw [show j + 1 + t = j + (t + 1) by omega]
 
 theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {σ : Val}
+    (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd : ℕ} (hs : QwShape d cd) :
     ∀ (i m k : ℕ) (recon : Option V), i + m ≤ qwRestN d → qwAH rd σ (qwRest d i m k recon).1 →
       ∃ rs : ℕ → ℕ, (∀ t < m, rs t < 2 ^ (qwRestWin d (i + t)).2) ∧

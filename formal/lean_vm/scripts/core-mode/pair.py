@@ -69,9 +69,8 @@ class Fail(Exception):
     pass
 
 
-def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), used=None):
-    """The pass: the reads' and stores' `DEREF` offsets and the pass's state at each offset of `cuts`, or `Fail`;
-    `used`, a dict given, gets each such offset's consumed `load` `(d, p, off)`."""
+def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
+    """The pass: the reads' and stores' `DEREF` offsets and the pass's state at each offset of `cuts`, or `Fail`."""
     entry, code, stat = F['entry'], F['code'], F['stat']
     main = F['name'] == 'main'
     ex = dict(extra)
@@ -168,7 +167,6 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), used=None):
             if s is None or s[0] != 'load':
                 return z, None
             if (loc(s[2]), s[3], loc(s[1])) == (o1, o2, o3):
-                last[0] = (s[1], s[2], s[3])
                 return nL(AL.nxt(zz)), is_read(s)
             if not is_read(s):
                 return z, None
@@ -180,7 +178,7 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), used=None):
     hints = dict(A['hints'])
     flow = AL.data_flow()
     cut_set, states = set(cuts), {}
-    O, S, last = [], [], [None]
+    O, S = [], []
     cur, pend, nd, tabs = ((), 0, body, 0), [], 0, []
     for i, (op, a) in enumerate(code):
         if i in cut_set:
@@ -216,8 +214,6 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), used=None):
                 tabs.insert(0, (F['arms'][a[1]][1], zs, min(min(o for o, _ in tg), 1 << 64)))
         elif op == '.deref' and len(a) == 4 and a[3] == ('id', '.cell'):
             cur, r = deref(a[0], a[1], a[2], z)
-            if r is not None and used is not None:
-                used[i] = last[0]
             tg = []
             if r is True:
                 O.append(i)
@@ -267,12 +263,12 @@ def _collect():
     reads = {k: set(res[k].wit) for k in ok}
     # bodies with calls, by the check with calls (`callc.py`)
     import callc
-    CR, _ = callc.results_w()
+    CR, _ = callc.results()
     for k, r in CR.items():
         reads[k] = set(r['cert'].reads)
     # loop helpers, by the check's loop rules at their callees' signatures (`loopcc.py`)
     import loopcc
-    LCR, _ = loopcc.results_w()
+    LCR, _ = loopcc.results()
     for k, r in LCR.items():
         reads[k] = set(r['cert'].reads)
     ok = sorted(set(ok) | set(CR) | set(LCR))
@@ -301,11 +297,10 @@ def _collect():
         cuts = list(range(0, n, win)) + [n] if n > win else []
         try:
             extra, _ = AL.align(F, AL.body_of(texts[k]), A, B['locs'], B['plumb'], pows, jt, ents)
-            used = {}
-            O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts, used)
+            O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts)
         except (Fail, AL.Fail) as e:
             return None, str(e)
-        return dict(key=k, entry=F['entry'], O=O, S=S, used=used, states=[states[c] for c in cuts], n=n, j=A['j'],
+        return dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'],
                     jt0=jt0_of(F),
                     parts=A['parts'],
                     bpack=B['pack'], loads=count_loads(body), reads=len(reads[k]), locs=B['locs'], extra=dict(extra),
@@ -331,12 +326,8 @@ def nums(l):
 def offs_defs(k, f):
     return (f'/-- `{k}`: the offsets of its reads\' `DEREF`s, the oracle. -/\n'
             f'noncomputable def pairO : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["O"])}\n\n'
-            f'/-- `{k}`: the offsets of its word stores\' `DEREF`s. -/\n'
-            f'noncomputable def pairS : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["S"])}\n\n'
-            f'/-- `{k}`: the offsets of its reads of a token, among the oracle\'s. -/\n'
-            f'noncomputable def pairOT : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["OT"])}\n\n'
-            f'/-- `{k}`: the offsets of its token stores\' `DEREF`s. -/\n'
-            f'noncomputable def pairST : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["ST"])}\n')
+            f'/-- `{k}`: the offsets of its stores\' `DEREF`s. -/\n'
+            f'noncomputable def pairS : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["S"])}\n')
 
 
 _ADVICE = []
@@ -351,37 +342,11 @@ def pinned(k):
 
 
 def args(k, f, ctx='alignCtx'):
-    return f'{ctx} hcert pairO pairS pairOT pairST Fn.«{k}».core.body Fn.«{k}».code.code Fn.«{k}».advice'
+    return f'{ctx} hcert pairO pairS Fn.«{k}».core.body Fn.«{k}».code.code Fn.«{k}».advice'
 
 
 def argsS(k, ctx):
-    return f'{ctx} hcert pairO pairS pairOT pairST Fn.«{k}».core.body Fn.«{k}».code.chunks pairHints'
-
-
-def tokens_of(out):
-    """Each function's token reads `OT` and stores `ST` (`tokens.py`), its stores `S` less `ST`; checked against its
-    certificate's token values (`HCert.tv`, `infer.heap_kinds`): a `DEREF` of `OT` or `ST` consumes a `load` of a
-    token's value, any other a word's."""
-    import tokens, infer
-    import frame_data as FD
-    D = FD.load()
-    names, _ = infer.route_names()
-    T = tokens.infer()
-    TV, _ = infer.heap_kinds()
-    for n in names:
-        k = D['fns'][n]['ns']
-        f = out.get(k)
-        if f is None:
-            continue
-        OT, ST = sorted(T['ot'].get(n, ())), sorted(T['st'].get(n, ()))
-        tv = set(TV.get(k, ()))
-        for i, (d, _, _) in f['used'].items():
-            if (d in tv) != (i in OT or i in ST):
-                raise Fail(f'{k}: the load consumed at {i} is {"" if d in tv else "not "}a token value')
-        f.update(OT=OT, ST=ST, S=sorted(set(f['S']) - set(ST)))
-    for f in out.values():
-        f.setdefault('OT', [])
-        f.setdefault('ST', [])
+    return f'{ctx} hcert pairO pairS Fn.«{k}».core.body Fn.«{k}».code.chunks pairHints'
 
 
 def packed_ctx(k):
@@ -417,15 +382,13 @@ def render_pack(pack, fs):
     mod = f'LeanVM.Guest.CoreMode.GenPair.«{pack}»'
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n'
-                   f'noncomputable def Fn.«{f["key"]}».pairOT : Exec.Trie Unit := CoreMode.offsT {nums(f["OT"])}\n'
-                   f'noncomputable def Fn.«{f["key"]}».pairST : Exec.Trie Unit := CoreMode.offsT {nums(f["ST"])}\n'
                    for f in fs)
     # a context with its tables written out (`alignLit`, `Bridge/Align/`) is read as that one
     lit = lambda f: '  rw [alignLit_eq]\n' if has_alit(f) else ''
     # the advice's walk for a hinted value's hint decided with the pairing (`CoreMode.pairOkN_of_BC`)
-    ok = 'CoreMode.pairOk alignCtx hcert pairO pairS pairOT pairST core.body code.code advice = true'
+    ok = 'CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code advice = true'
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_okN : {ok} ∧ Bridge.noKf advice = true := by\n{lit(f)}'
-                   '  exact CoreMode.pairOkN_of_BC rfl rfl rfl rfl\n'
+                   '  exact CoreMode.pairOkN_of_BC rfl rfl\n'
                    '    (by unfold CoreMode.pairOkB CoreMode.pairRunK; rw [← CoreMode.pairGoK.kc_eq]; decide +kernel)\n'
                    f'theorem Fn.«{f["key"]}».pair_ok : {ok} :=\n  Fn.«{f["key"]}».pair_okN.1\n'
                    f'theorem Fn.«{f["key"]}».no_kf : Bridge.noKf advice = true :=\n'
@@ -433,8 +396,7 @@ def render_pack(pack, fs):
                    for f in fs)
     return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
-                      "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), `pairS`, of its word stores', "
-                      "`pairOT` and `pairST`, of its token reads' and stores', "
+                      "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
         imports(['LeanVM.Guest.CoreMode.PairNoFree', 'LeanVM.Guest.CoreMode.FrameFast', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
                 + [ctx_mod(f) for f in fs]),
@@ -521,7 +483,7 @@ def lit_mod(base, k, mod, kind, imps, lits, ctx, eq):
 
 def pin_thms(k, f, wctx, packed, clens, ks, hcut, chain):
     """`k`'s pairing positions pin each hinted value's hint to its `KECCAK` (`CoreMode.pinOk_of_chainP`)."""
-    pos = lambda ctx: f'(CoreMode.pairAt (CoreMode.PairCtx.ofH {ctx} hcert pairO pairS pairOT pairST) ' \
+    pos = lambda ctx: f'(CoreMode.pairAt (CoreMode.PairCtx.ofH {ctx} hcert pairO pairS) ' \
         f'Fn.«{k}».core.body Fn.«{k}».code.code Fn.«{k}».advice)'
     stmt = lambda ctx: f'Bridge.PinOk {ctx} Fn.«{k}».code.code Fn.«{k}».advice\n    {pos(ctx)}'
     out = f'''
@@ -581,11 +543,10 @@ end
         files[os.path.join(GEN, pack, k, 'Lit.lean')] = lit_mod(
             base, k, 'Lit', 'pairing', [f'{base}.Ctx', f'{base}.ALit'],
             [('litReads', 'Exec.Trie (List (ℕ × ℕ × CoreMode.Wit))', 'hcert.readT'), ('litO', 'ℕ', 'CoreMode.bitsT pairO 0 1'),
-             ('litS', 'ℕ', 'CoreMode.bitsT pairS 0 1'), ('litOT', 'ℕ', 'CoreMode.bitsT pairOT 0 1'),
-             ('litST', 'ℕ', 'CoreMode.bitsT pairST 0 1')],
-            'pairL : CoreMode.PairCtx := ⟨alignL, litReads, litO, litS, litOT, litST, hcert.tv⟩',
-            f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS pairOT pairST = pairL :=\n'
-            '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq litOT_eq litST_eq rfl')
+             ('litS', 'ℕ', 'CoreMode.bitsT pairS 0 1')],
+            'pairL : CoreMode.PairCtx := ⟨alignL, litReads, litO, litS⟩',
+            f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS = pairL :=\n'
+            '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq')
     pin = pinned(k)
     win = 'winPinHS' if pin else 'winOkHS'
     rw = '  rw [CoreMode.%s, %s← CoreMode.%s.kc_eq]\n' % (win, 'pairL_eq, ' if lit else '',
@@ -683,8 +644,7 @@ def emit(out, check):
     # the pairings by groups of packs (`genfiles.pack_module`), as the heap data they read
     files = genfiles.group_packs(files, os.path.join(GUEST, 'CoreMode', 'GenPair'), 'CoreMode.GenPair', HEADER,
                                  "The kernel's pairing checks of the functions of the group's packs: each function's "
-                                 "`pairO`, `pairS`, `pairOT` and `pairST`, its `load`s paired with its `DEREF`s in "
-                                 "order.")
+                                 "`pairO` and `pairS`, its `load`s paired with its `DEREF`s in order.")
     # by groups of the bridge's packs, as its contexts (`genfiles.pack_module`), a context of its own apart
     files = genfiles.group_packs(files, os.path.join(GUEST, 'CoreMode', 'AlignOk'), 'CoreMode.AlignOk', HEADER,
                                  'The functions of the packs align with their bodies (what the hint bridge reads), '
@@ -708,7 +668,6 @@ def main():
     for k, r in sorted(fails.items())[:20]:
         print('   ', k, r)
     if '--emit' in sys.argv:
-        tokens_of(out)
         emit(out, '--check' in sys.argv)
     return out
 

@@ -66,12 +66,12 @@ theorem refTrack_main {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram 
 /-- **An instruction along the reference, with what it leaves**: from a state on the reference run,
 moded, the executor's instruction goes to the reference step's registers, a state fine against the
 reference with its pc in the program. -/
-theorem step_done {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
-    (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
-    (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
-    (e : runOp C s op = .ok s') :
-    ∃ r1 k, n - s.steps = k + 1 ∧ step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some r1 ∧
-      run prog img k r1 = some (Registers.final prog) ∧ OpDone C (refMem img) s s' r1 := by
+theorem step_done {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {C : Ctx} (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St}
+    {op : Op} (hs : Fine (refMem img) s) (hon : OnRef prog img free n s) (hop : C.ops[s.pc]? = some op)
+    (hmo : OpModed (refMem img) s op) (e : runOp C s op = .ok s') :
+    ∃ r1 k, n - s.steps = k + 1 ∧ step prog img free ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some r1 ∧
+      run prog img free k r1 = some (Registers.final prog) ∧ OpDone C (refMem img) s s' r1 := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   obtain ⟨hpc, hop'⟩ := Array.getElem?_eq_some_iff.mp hop

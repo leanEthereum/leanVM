@@ -52,10 +52,9 @@ pub(crate) struct Jrow {
     pub(crate) bytecode_read: u32,
 }
 
-/// `KECCAK` row: the per-cell memory access counts, in the order the table flushes
-/// them (`verifier::layout`'s KECCAK flushes): the nine message cells, the four capacity cells, the split cell's low
-/// part, then the thirteen written cells, zero for one the row does not access. The input lanes are the committed states', the output lanes
-/// their permutation.
+/// `KECCAK` row: the per-cell memory access counts, in the order the table flushes them (`verifier::layout`'s KECCAK
+/// flushes): the nine message cells, the four capacity cells, the value slots' four, then the thirteen written cells,
+/// zero for one the row does not access. The input lanes are the committed states', the output lanes their permutation.
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Krow {

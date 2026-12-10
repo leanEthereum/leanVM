@@ -137,7 +137,7 @@ variable {r : Ref}
 
 /-- **The rate and the tables pass down from `verify_sub`.** -/
 theorem osQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OsQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     m hm σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -166,7 +166,7 @@ theorem osQ_step (hr : r.Ok) :
     simp only [hps, Whir.osParams, List.getElem?_map, hv, Option.map_some, List.getElem?_range hk] at this
     exact Option.some.inj this
   -- its body: the rate by the sizes, the tabs
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -188,23 +188,23 @@ theorem osQ_step (hr : r.Ok) :
   refine ⟨⟨lir - 1, by omega, ?_⟩, ?_, ?_⟩
   · rw [hget 0 _ hs.1 (by norm_num), h50, Value.gen_pow_eq_ofK]
   · rw [ht]; exact winTabs_of_expWinTab hwin
-  · rw [ht]; exact splitTabs_of_expSplitTab (rd := r.rdT) hsplit
+  · rw [ht]; exact splitTabs_of_expSplitTab (rd := r.img.read) hsplit
 
 /-- **The rate and the tables at every honest instance of an arm.** -/
 theorem osQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OsQ r J := by
-  refine hr.instsAllT (osQ_step hr) fun J hroot m hm σ bufs kids hJt ↦ ?_
+  refine insts_all hr (osQ_step hr) fun J hroot m hm σ bufs kids hJt ↦ ?_
   exact absurd (hroot _ _ _ _ hJt) (os_ne_main m hm)
 
 /-! ## Down from the arms -/
 
 /-- **`LqQ` and `LqW` pass down from an arm of `open_stacked`.** -/
 theorem lq_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
       (fun J ↦ LqQ r J ∧ LqW r J) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
   suffices H : ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ e ∈ Whir.lqTable, e.1 = f →
-      (QueryRecsOk r.rdT (σ (.n 3)) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧ SplitTabs r.img.read (σ (.n 5))) ∧
-        QWins r.rdT (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) (σ (.n 3)) (gen ^ (e.2.1 - 1)) from
+      (QueryRecsOk r.img.read (σ (.n 3)) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧ SplitTabs r.img.read (σ (.n 5))) ∧
+        QWins r.img.read (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) (σ (.n 3)) (gen ^ (e.2.1 - 1)) from
     ⟨fun f σ bufs kids hJt e he hef ↦ (H f σ bufs kids hJt e he hef).1,
       fun f σ bufs kids hJt e he hef ↦ (H f σ bufs kids hJt e he hef).2⟩
   intro f σ bufs kids hJt e he hef
@@ -220,10 +220,10 @@ theorem lq_step (hr : r.Ok) :
   obtain ⟨m, hm, rfl⟩ := mem_arms h
   -- its rate, its tables, its body
   obtain ⟨⟨ri, hri, hR⟩, hwt, hst⟩ := osQ_all hr I hI m hm σI bufsI kidsI hIt
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨hrec, hwin, h5⟩ := Arm.arm_lq_recs (by omega) r.img rfl r.rdT_free r.rdT_rows
+  obtain ⟨hrec, hwin, h5⟩ := Arm.arm_lq_recs (by omega) r.img rfl
     (fun _ _ _ h ↦ Res.KidRel.rel h) hm hri hfI hR hwt hb
     hw hc he hcf
   -- the callee's parameters are the call's argument words
@@ -238,7 +238,7 @@ theorem lq_step (hr : r.Ok) :
 
 theorem lq_all (hr : r.Ok) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LqQ r J ∧ LqW r J := by
-  refine hr.instsAllT (lq_step hr) fun J hroot ↦ ⟨fun f σ bufs kids hJt e he hef ↦ ?_,
+  refine insts_all hr (lq_step hr) fun J hroot ↦ ⟨fun f σ bufs kids hJt e he hef ↦ ?_,
     fun f σ bufs kids hJt e he hef ↦ ?_⟩ <;>
   exact absurd (hef.trans (hroot _ _ _ _ hJt)) (lq_ne_main e he)
 

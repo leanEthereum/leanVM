@@ -213,10 +213,10 @@ noncomputable def dvWit (σ : Val) (Vm : FrameMap) : LeanVM.Da.MatrixWitness :=
 variable {C : CallRel} {Vm : FrameMap}
 
 /-- **`da_verify`, soundly, its witness named**: under a call relation that unfolds at `Vm` and
-lies below `coreProgram.Rel`, on a table's reader of a memory image holding the count table at its argument, the
+lies below `coreProgram.Rel`, on a memory image holding the count table at its argument, the
 returned words are the cells of a root and a challenge `z` that `dvWit σ Vm` opens. -/
 theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd))
-    (hm : MemOk rd) (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "byte_bits"))))
+    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "byte_bits"))))
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify») False (fun rs => rs = rets)) :
     ∃ (root : Digest256) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
   have hok := dv_ok
@@ -255,16 +255,16 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
         obtain ⟨k1, k2⟩ := b_stepW hVm hy
         exact ⟨k1 _ _ _ rfl, k2⟩)
       (fun hne => by simpa using guardK_soundC hg1 hallC hne)
-  have hdr : dvRows σ = r := by
+  have hrows : dvRows σ = r := by
     rw [dvRows, h1, gLog_gen_pow (by omega)]; omega
   let symsP : ℕ → ℕ → List E := dvSymsP σ Vm
   have hsP : ∀ i h, i < r → h < 128 → symsP i h = dvSyms σ Vm i h := fun i h hi hh => by
-    simp only [symsP, dvSymsP, hdr, hi, hh, and_self, ite_true]
-  have blob := fun i (hi : i < r) => blob_stepW hfr hrows hVm hle hW (L1 i hi).1
+    simp only [symsP, dvSymsP, hrows, hi, hh, and_self, ite_true]
+  have blob := fun i (hi : i < r) => blob_stepW hVm hle hW (L1 i hi).1
   have hsL : ∀ i h, (symsP i h).length = 128 := fun i h => by
     by_cases hc : i < r ∧ h < 128
     · rw [hsP i h hc.1 hc.2]; exact (blob i hc.1).1 h hc.2
-    · simp only [symsP, dvSymsP, hdr, hc, ite_false, List.length_replicate]
+    · simp only [symsP, dvSymsP, hrows, hc, ite_false, List.length_replicate]
   have hdot : ∀ i < r, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (symsP i h).getD e 0 = 0 := by
     intro i hi
@@ -297,7 +297,7 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
   have hrt : (σ (.n (val% «da_verify» "r0")), σ (.n (val% «da_verify» "r1"))) = digestHalves (daTree r (guest_const% DA_LOG_MAX_ROWS) symsP) := by
     have hrel := call_of_flat hall hdl
     simp only [List.map_cons, List.map_nil] at hrel
-    refine levels_root_of hfr hrows (Or.inl rfl) (by norm_num) (gen_pow_eq_ofK _).symm hrel fun i hi => ?_
+    refine levels_root_of (Or.inl rfl) (by norm_num) (gen_pow_eq_ofK _).symm hrel fun i hi => ?_
     by_cases hir : i < r
     · exact hblob i hir
     · obtain ⟨g0, g1⟩ := L20 (i - r) (by norm_num at hi ⊢; omega)
@@ -312,10 +312,10 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
   -- the root: the tree's, hashed with the count's word
   have hroot : (σ (.n (val% «da_verify» "commitment[0]")), σ (.n (val% «da_verify» "commitment[1]"))) = digestHalves (daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP) := by
     simp only [Prod.ext_iff] at hrt
-    rw [pairHashV_sound hfr hrows hph hat, hcnt, const_sound hc19 hat, word_zero, hrt.1, hrt.2,
+    rw [pairHashV_sound hph hat, hcnt, const_sound hc19 hat, word_zero, hrt.1, hrt.2,
       daRoot_cells (by rw [maxRows_eq]; exact hr)]
   refine ⟨daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP, z, ?_, ?_⟩
-  · rw [dvWit, hdr]
+  · rw [dvWit, hrows]
     exact opens_of hr1 (by rw [maxRows_eq]; exact hr) (by rw [maxRows_eq]; norm_num) hsL hdot
   rw [← hret, copy_sound hcp26 hat, copy_sound hcp27 hat, copy_sound hcp28 hat]
   simp only [Prod.ext_iff] at hroot

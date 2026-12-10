@@ -341,7 +341,7 @@ theorem vkL_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   have e9 : σ (.n (val% «verify_keccak» "tabs")) = σ (.n (val% «verify_keccak» "slices")) * σ (.n (val% «verify_keccak» "fs0@1")) := stmtOk_at hA 2 (.atom (.mul (.n (val% «verify_keccak» "tabs")) (.n (val% «verify_keccak» "slices")) (.n (val% «verify_keccak» "fs0@1")))) (by decide +kernel)
   have e10 : σ (.n (val% «verify_keccak» "stream")) = σ (.n (val% «verify_keccak» "tau_g")) * σ (.n (val% «verify_keccak» "tabs")) :=
     stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak» "stream")) (.n (val% «verify_keccak» "tau_g")) (.n (val% «verify_keccak» "tabs")))) (by decide +kernel)
-  have l12 : LoadHolds r.rd0 (σ (.n (val% «verify_keccak» "stream"))) 1 (σ (.n (val% «verify_keccak» "pack_g"))) :=
+  have l12 : LoadHolds r.img.read (σ (.n (val% «verify_keccak» "stream"))) 1 (σ (.n (val% «verify_keccak» "pack_g"))) :=
     stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak» "pack_g")) (.n (val% «verify_keccak» "stream")) 1)) (by decide +kernel)
   rw [show σ (.n (val% «verify_keccak» "stream")) = σ (.n (val% «verify_keccak» "tau_g")) * σ (.n (val% «verify_keccak» "fs0@1")) ^ 5 by rw [e10, e9, e8, e7]; ring] at l12
   exact ⟨a, q, hhd, haD, loadHolds_unique l12 hld, by omega⟩

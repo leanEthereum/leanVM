@@ -7,7 +7,7 @@ import LeanVM.Ram.Price.Decoder.LinkTotal
 /-!
 # The decoder's facts
 
-`decoderFacts : DecoderFacts decoderProgram (decode decoderPcs ·.memory ·.keccakRows)`: the
+`decoderFacts : DecoderFacts decoderProgram (decode decoderPcs ·.memory ·.keccakFree)`: the
 compilation covers it, its
 size and layout (`Ram/End/DecoderSize.lean`), on a valid execution of the guest its function `0`
 runs from the input array to the decoding's encoding (`decoderProgram_spec`, by
@@ -28,7 +28,7 @@ theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
     RunsBodyS decoderProgram 0 Dict.empty
       [encodeValue (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
-      (encodeValue (CostMachine.encode (decode decoderPcs t.memory t.keccakRows)))
+      (encodeValue (CostMachine.encode (decode decoderPcs t.memory t.keccakFree)))
       (decoderFlatD Dict.empty (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray).1
       (decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray) := by
   rw [← decoderFlatD_encode hv]
@@ -40,8 +40,8 @@ theorem decoder_price_le (hD : DecoderObligations decoderPcs) (input : PublicInp
     (t : Execution guestProgram) (hv : ValidExecution guestProgram input t) :
     decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
-        Dec.core t.stepCount t.keccakRows.length t.logMemorySize +
-        Dec.flat * (CostMachine.encode (decode decoderPcs t.memory t.keccakRows)).length := by
+        Dec.core t.stepCount t.keccakFree.length t.logMemorySize +
+        Dec.flat * (CostMachine.encode (decode decoderPcs t.memory t.keccakFree)).length := by
   have h := Price.Dec.decoderPrice_le hD hv
   unfold Price.Dec.decConst Price.Dec.readersConst Price.Dec.readersWord Price.Dec.dlB
     Price.Dec.rowsPrice at h
@@ -51,7 +51,7 @@ theorem decoder_price_le (hD : DecoderObligations decoderPcs) (input : PublicInp
 
 /-- **The decoder's facts**, its obligations holding. -/
 noncomputable def decoderFacts (hD : DecoderObligations decoderPcs) :
-    DecoderFacts decoderProgram fun t ↦ decode decoderPcs t.memory t.keccakRows where
+    DecoderFacts decoderProgram fun t ↦ decode decoderPcs t.memory t.keccakFree where
   supported := decoderProgram_supported
   size_le := by
     rw [decoderProgram_size]

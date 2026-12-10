@@ -116,42 +116,43 @@ theorem beqN_eq : ∀ (a b : List ℕ), beqN a b = (a == b)
     rw [beqN_eq a b, List.cons_beq_cons]
     rfl
 
-/-- The nine message cells a `KECCAK` reads (`keccakMsgs`), listed: six addressed cells, the run's
-two, `b8`. -/
-def kMsgs (m0 m1 m2 m3 m4 m5 r b8 : ℕ) : List ℕ := [m0, m1, m2, m3, m4, m5, r, Nat.succ r, b8]
+/-- The thirteen cells a `KECCAK` reads (`keccakIns`), listed: six addressed cells, the run's two,
+`b8`, the capacity's run of four. -/
+def kIns (m0 m1 m2 m3 m4 m5 r b8 c : ℕ) : List ℕ :=
+  [m0, m1, m2, m3, m4, m5, r, Nat.succ r, b8, c, Nat.succ c, Nat.add c 2, Nat.add c 3]
 
-theorem kMsgs_eq (m0 m1 m2 m3 m4 m5 r b8 : ℕ) :
-    kMsgs m0 m1 m2 m3 m4 m5 r b8 = keccakMsgs m0 m1 m2 m3 m4 m5 r b8 := by
-  simp [kMsgs, keccakMsgs, keccakMsgOff, List.range_succ]
+theorem kIns_eq (m0 m1 m2 m3 m4 m5 r b8 c : ℕ) :
+    kIns m0 m1 m2 m3 m4 m5 r b8 c = keccakIns m0 m1 m2 m3 m4 m5 r b8 c := by
+  simp [kIns, keccakIns, keccakInOff, List.range_succ]
 
 /-- The `n` consecutive cells from `out`, listed. -/
 def kOuts (out n : ℕ) : List ℕ :=
   Nat.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ []) (fun _ r o ↦ o :: r (Nat.succ o)) n out
 
-theorem kOuts_eq (out n : ℕ) : kOuts out n = (List.range n).map (out + ·) := by
+theorem kOuts_eq (out n : ℕ) : kOuts out n = keccakOuts out n := by
   induction n generalizing out with
-  | zero => simp [kOuts]
+  | zero => simp [kOuts, keccakOuts]
   | succ n ih =>
     show out :: kOuts (Nat.succ out) n = _
-    rw [ih, List.range_succ_eq_map, List.map_cons, List.map_map]
+    rw [ih, keccakOuts, keccakOuts, List.range_succ_eq_map, List.map_cons, List.map_map]
     refine congrArg₂ _ (by omega) (List.map_congr_left fun k _ ↦ ?_)
     simp only [Function.comp_apply]
     omega
 
-/-- Message cell `c`, `m`, listed unless the flags `f` skip it. -/
-def kRead (f : LeanVM.Semantics.KeccakFlags) (c : Fin 9) (m : ℕ) : List ℕ := bif f.skips c then [] else [m]
+/-- Read cell `c`, `m`, listed unless the flags `f` leave it unread. -/
+def kRead (f : LeanVM.Semantics.KeccakFlags) (c : Fin 13) (m : ℕ) : List ℕ := bif f.unread c then [] else [m]
 
-/-- The message cells a `KECCAK` with the flags `f` reads (`kMsgs` but those `f` skips). -/
-def kReads (m0 m1 m2 m3 m4 m5 r b8 : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
+/-- The cells a `KECCAK` with the flags `f` reads (`kIns` but those `f` leaves unread). -/
+def kReads (m0 m1 m2 m3 m4 m5 r b8 c : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
   kRead f 0 m0 ++ kRead f 1 m1 ++ kRead f 2 m2 ++ kRead f 3 m3 ++ kRead f 4 m4 ++ kRead f 5 m5 ++
-    kRead f 6 r ++ kRead f 7 (Nat.succ r) ++ kRead f 8 b8
+    kRead f 6 r ++ kRead f 7 (Nat.succ r) ++ kRead f 8 b8 ++ kRead f 9 c ++ kRead f 10 (Nat.succ c) ++
+    kRead f 11 (Nat.add c 2) ++ kRead f 12 (Nat.add c 3)
 
-/-- The cells a `KECCAK` with the flags `f` writes from `out`: `out` and `out + 1` under a stream
-write, else `out` under `w0` and `out + 1` under `w1`; `out + 2` under `more`. -/
+/-- The cells a `KECCAK` with the flags `f` writes from `out`: thirteen under `st`; else `out` and
+`out + 1` under a stream write, otherwise `out` under `w0` and `out + 1` under `w1`. -/
 def kWrites (out : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
-  (bif f.sw.isSome || f.w0 then [out] else []) ++
-    (bif f.sw.isSome || f.w1 then [Nat.succ out] else []) ++
-    (bif f.more then [Nat.add out 2] else [])
+  bif f.st then kOuts out 13
+  else (bif f.sw.isSome || f.w0 then [out] else []) ++ (bif f.sw.isSome || f.w1 then [Nat.succ out] else [])
 
 /-- Equality of immediates. -/
 def Imm.beq : Imm → Imm → Bool
@@ -516,9 +517,6 @@ def wDeref (o3 : ℕ) (st : St) : St :=
 the inputs, so a written output cell is a check. -/
 def wDerefL : List ℕ → St → St := List.rec (fun st ↦ st) (fun c _ r st ↦ r (wDeref c st))
 
-/-- A `KECCAK`'s token cell `t`, read when the flags `f` link it. -/
-def kTok (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : St) : St := bif f.linked then rdC t st else st
-
 /-- What an instruction does to the freshness bookkeeping. -/
 noncomputable def eff : EInstr → St → St
   | .xor a b c, st => wArith a b c st
@@ -529,8 +527,8 @@ noncomputable def eff : EInstr → St → St
   | .deref o1 _ _ .pc, st => rdC o1 st
   | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
-  | .keccak m0 m1 m2 m3 m4 m5 r b8 t out _ f, st =>
-      wDerefL (kWrites out f) (kTok f t (rdL (kReads m0 m1 m2 m3 m4 m5 r b8 f) st))
+  | .keccak m0 m1 m2 m3 m4 m5 r b8 c out _ f, st =>
+      wDerefL (kWrites out f) (rdL (kReads m0 m1 m2 m3 m4 m5 r b8 c f) st)
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
@@ -595,20 +593,14 @@ def cell0 (s : Site) : ℕ := s.cells.headD 0
 
 /-! ## Atoms -/
 
-/-- The cells written fit in the `n` output cells (`kWrites`). -/
-def writesFit (n : ℕ) (f : LeanVM.Semantics.KeccakFlags) : Bool :=
-  (!(f.sw.isSome || f.w0) || Nat.ble 1 n) && (!(f.sw.isSome || f.w1) || Nat.ble 2 n) &&
-    (!f.more || Nat.ble 3 n)
-
-/-- `KECCAK` over the cells of its nine message values, its token value and its outputs: the run's
-two cells and the outputs consecutive, at most three, the cells written among them. -/
-noncomputable def emitKeccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ)
-    (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
-  match msgs, outs with
-  | [m0, m1, m2, m3, m4, m5, r, _, b8], o :: os =>
-      bif beqN msgs (kMsgs m0 m1 m2 m3 m4 m5 r b8) && beqN outs (kOuts o (Nat.succ os.length)) &&
-          Nat.ble os.length 2 && writesFit (Nat.succ os.length) f then
-        put (.keccak m0 m1 m2 m3 m4 m5 r b8 tok o imm f) st
+/-- `KECCAK` over the cells of its thirteen read values and its output run: the runs consecutive,
+the output run as long as the flags `f` say (`keccakCount`), two cells under a stream write. -/
+noncomputable def emitKeccak (ins outs : List ℕ) (imm : ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
+  match ins, outs with
+  | [m0, m1, m2, m3, m4, m5, r, _, b8, c, _, _, _], o :: os =>
+      bif beqN ins (kIns m0 m1 m2 m3 m4 m5 r b8 c) && beqN outs (kOuts o (Nat.succ os.length)) &&
+          Nat.beq (Nat.succ os.length) (keccakCount f) && (f.sw.isNone || f.w1) then
+        put (.keccak m0 m1 m2 m3 m4 m5 r b8 c o imm f) st
       else push (.fail 20) st
   | _, _ => push (.fail 20) st
 
@@ -694,8 +686,7 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
               (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st))))
   | .assertInK a b, st =>
       put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
-  | .keccak msgs tok outs imm f, st =>
-      emitKeccak (cellsOf loc msgs) (cellOf loc tok) (cellsOf loc outs) imm f st
+  | .keccak ins outs imm f, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) imm f st
   | .frameAddr p run, st =>
       match cellsOf loc run with
       | r0 :: rs =>

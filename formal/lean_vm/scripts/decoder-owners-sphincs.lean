@@ -16,15 +16,19 @@ meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.SphincsLinks
 meta import LeanVM.Guest.B1.Sig.SpLayerLinks
+meta import LeanVM.Guest.Fast.Sphincs
 
 open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 run_meta do
   let line (n : String) (xs : List ℕ) : MetaM Unit := IO.println s!"{n}: {xs}"
-  -- `main_loop3`'s segment's map, as `sphincs_map%` builds it
+  -- `main_loop3`'s segment's map, as `sphincs_map% 9 353` builds it (`sphMap`, `SphincsLinks.lean`'s
+  -- `sphFnOf`, `sphFuncM`)
   let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop3».core
-  let ss := (f.body.drop sphPP).take (sphEndPos - sphPP)
-  let m : Map SphName := inferA ⟨44, sphPre, ss ++ [.ret []]⟩ ⟨spPreNames, sphincsRef, []⟩
+  let ss := (f.body.drop 9).take (353 - 9)
+  let pre : List V :=
+    [.n 15] ++ (List.range 5).map (fun j => .n (38 + j)) ++ (List.range 16).map fun c => .n (241 + c)
+  let m : Map SphName := inferA ⟨44, pre, ss ++ [.ret []]⟩ ⟨spPreNames, sphincsRef, []⟩
   let mut h : Std.HashMap (ℕ × ℕ × ℕ) ℕ := {}
   let mut k := 0
   for e in m.ent do
@@ -34,20 +38,16 @@ run_meta do
     match h.get? x.toKey with
     | some k => return k
     | none => IO.println s!"missing: {repr x.toKey}"; return 0
-  let words : List SphName := (List.range 8).map SphName.c ++ [.r0, .rt 0, .rt 1] ++
-    (List.range 4).map SphName.win ++ (List.range 56).map SphName.fw ++ (List.range 5).map SphName.hx ++
-    (List.range 3).map SphName.t ++ (List.range 3).map SphName.b ++ [.fk 6]
-  line "sp_words" (← words.mapM own)
+  line "sp_words" (← Fast.spWordNames.mapM own)
   -- `sp_layer`'s map, as `sp_layer_map%` builds it
-  let ml : Map XName := inferA (← Ref.Elab.decFn ``LeanVM.Guest.Fn.«sp_layer».core) spLayerRef
+  let ml : Map LName := inferA (← Ref.Elab.decFn ``LeanVM.Guest.Fn.«sp_layer».core) spLayerRef
   let mut hl : Std.HashMap (ℕ × ℕ × ℕ × ℕ) ℕ := {}
   let mut kl := 0
   for e in ml.ent do
     if let (.v x, true) := e then hl := hl.insert x.toKey kl
     kl := kl + 1
-  let ownl (x : XName) : MetaM ℕ := do
+  let ownl (x : LName) : MetaM ℕ := do
     match hl.get? x.toKey with
     | some k => return k
     | none => IO.println s!"missing: {repr x.toKey}"; return 0
-  line "sp_layer_words" (← ([XName.win 0] ++ (List.range 18).map XName.grp ++
-    (List.range 81).map XName.st).mapM ownl)
+  line "sp_layer_words" (← Fast.slWordNames.mapM ownl)

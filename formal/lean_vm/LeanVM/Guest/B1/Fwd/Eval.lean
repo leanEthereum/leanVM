@@ -69,9 +69,9 @@ def chkA (c : Nat) : Atom → Option Nat
       if oldB c x && isN c y && isN (c + 1) t1 && isN (c + 2) t2 && oldB c k then some (c + 3)
       else if oldB c x && oldB c y && isN c t1 && isN (c + 1) t2 && isN (c + 2) k then some (c + 3)
       else none
-  | .keccak msgs tok outs _ _ =>
-      if msgs.length == 9 && decide (outs.length ≤ 3) && (tok :: msgs).all (oldB c) &&
-          runB c outs then some (c + outs.length)
+  | .keccak ins outs _ _ =>
+      if ins.length == 13 && decide (outs.length ≤ 13) && ins.all (oldB c) && runB c outs then
+        some (c + outs.length)
       else none
   | .frameAddr p run => if isN c p && run.all (oldB (c + 1)) then some (c + 1) else none
   | .touch t p => if oldB c p && isN c t then some (c + 1) else none
@@ -150,7 +150,7 @@ noncomputable def newA (rd : Reader) (w : Nat → E) (l : List E) (a : Atom) : L
   | .rangeCheck x y _ _ k =>
       if isN c y then [σ k * (σ x)⁻¹, rdAt rd (σ x) 0, rdAt rd (σ k * (σ x)⁻¹) 0]
       else [rdAt rd (σ x) 0, rdAt rd (σ y) 0, σ x * σ y]
-  | .keccak _ _ outs _ _ => orc w c outs.length
+  | .keccak _ outs _ _ => orc w c outs.length
   | .frameAddr _ _ => [w c]
   | .touch _ p => [rdAt rd (σ p) 0]
   | .hint (.limbs v ds) => (List.range ds.length).map (limbAt (σ v))
@@ -189,7 +189,7 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .assertNe x i p => σ i = (σ x)⁻¹ ∧ σ p = σ x * σ i
   | .rangeCheck x y t1 t2 k => σ t1 = rdAt rd (σ x) 0 ∧ σ t2 = rdAt rd (σ y) 0 ∧
       (if k.idx < y.idx then σ y = σ k * (σ x)⁻¹ else σ k = σ x * σ y)
-  | .keccak msgs _ outs _ _ => msgs.length = 9 ∧ outs.length ≤ 3 ∧ ∀ v ∈ outs, σ v = w v.idx
+  | .keccak ins outs _ _ => ins.length = 13 ∧ outs.length ≤ 13 ∧ ∀ v ∈ outs, σ v = w v.idx
   | .frameAddr p _ => σ p = w p.idx
   | .touch t p => σ t = rdAt rd (σ p) 0
   | .hint (.limbs v ds) => ∀ j (h : j < ds.length), σ ds[j] = limbAt (σ v) j
@@ -215,8 +215,7 @@ def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
         (rd ((σ y).limb 0 * addressOfIndex 0)).isSome ∧ (if k.idx < y.idx then σ x ≠ 0 else True)
   | .frameAddr p run => Atom.Holds rd σ (.frameAddr p run)
   | .touch _ p => IsInK (σ p) ∧ (rd ((σ p).limb 0 * addressOfIndex 0)).isSome
-  | .keccak msgs tok outs imm flags =>
-      rd.free = true ∨ ∃ p, p < rd.rows ∧ KeccakAt rd p (msgs.map σ) (σ tok) (outs.map σ) imm flags
+  | .keccak ins outs imm flags => Atom.Holds rd σ (.keccak ins outs imm flags)
   | _ => True
 
 theorem load_of_rdAt {rd : Reader} {p d : E} {off : Nat} (hd : d = rdAt rd p off) (hp : IsInK p)
@@ -267,7 +266,7 @@ theorem holds_of_good {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {
       rw [h3, mul_comm (σ k), ← mul_assoc, mul_inv_cancel₀ h0, one_mul]
     · exact h3
   | assertInK x y => exact hs
-  | keccak msgs tok outs imm flags => exact ⟨hg.1, hg.2.1, hs⟩
+  | keccak ins outs imm flags => exact hs
   | frameAddr p run => exact hs
   | hint h => trivial
   | touch t p => exact load_of_rdAt hg hs.1 hs.2
@@ -386,7 +385,7 @@ theorem good_congr {rd : Reader} {S : List Atom} {w : Nat → E} {σ σ' : Val} 
     simp only [Good, Atom.vals, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at h he ⊢
     rwa [← he.1, ← he.2.1, ← he.2.2.1, ← he.2.2.2.1, ← he.2.2.2.2]
-  | keccak msgs tok outs imm flags =>
+  | keccak ins outs imm flags =>
     simp only [Good] at h ⊢
     refine ⟨h.1, h.2.1, fun v hv => ?_⟩
     rw [← he v (by simp [Atom.vals, hv])]
@@ -683,7 +682,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
             old_eq l hy]
           exact ⟨rfl, rfl, rfl⟩
       · exact absurd h (by simp)
-  | keccak msgs tok outs imm flags =>
+  | keccak ins outs imm flags =>
     simp only [chkA] at h
     split at h
     · rename_i hc
@@ -691,10 +690,9 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
       simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
       obtain ⟨⟨⟨hl, ho⟩, hin⟩, hout⟩ := hc
       refine ⟨by simp [newA, orc], fun v hv => ?_, ?_⟩
-      · simp only [Atom.vals, List.mem_append, List.mem_cons] at hv
-        rcases hv with hv | hv | hv
-        · have := (oldB_spec (all_old hin v (List.mem_cons_of_mem _ hv))).2; omega
-        · subst hv; have := (oldB_spec (all_old hin _ List.mem_cons_self)).2; omega
+      · simp only [Atom.vals, List.mem_append] at hv
+        rcases hv with hv | hv
+        · have := (oldB_spec (all_old hin v hv)).2; omega
         · have := (runB_mem hout hv).2.2; omega
       · refine ⟨hl, ho, fun u hu => ?_⟩
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu

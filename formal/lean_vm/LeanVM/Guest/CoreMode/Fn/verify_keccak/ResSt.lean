@@ -109,8 +109,8 @@ theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify
   refine ⟨rfl, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **Its loop's record's cursor passes down from `verify_keccak`, and from one round to the next.** -/
-theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VkLQ r) := by
+theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VkLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI σ bufs kids hJt
   have hct : c.taken = true := by
     cases h : c.taken
@@ -225,7 +225,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
       exact hstep
 
 /-- **Its loop's record's cursor at every honest instance**, given `VkQAll` and `keccak_layer`'s returned cursors. -/
-theorem vkLQ_all (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
+theorem vkLQ_all (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VkLQ r J := by
   refine insts_all hr (vkLQ_step hr hQ hL) fun J hm ↦ ?_
   intro σ bufs kids hJt

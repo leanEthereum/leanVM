@@ -200,11 +200,11 @@ theorem pick_cells (MF : MainFacts C rd σ) :
   exact ⟨h0, h1⟩
 
 /-- **The decoded statement's digest** is the one `statement_digest` computes. -/
-theorem own_digest (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (MF : MainFacts C rd σ) :
+theorem own_digest (MF : MainFacts C rd σ) :
     [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] = digestCells (statementDigest (decIv σ) (decStmt σ rd)) := by
-  obtain ⟨cells, hlen, hreads, hrets⟩ := MeaningStatementDigest.sound hf hrows (statement_digest_sound rd _ _ MF.stmt)
-  obtain ⟨cx, hlx, hrx, hdx⟩ := ClaimListOut.sound hf hrows MF.xlist
-  obtain ⟨cs, hls, hrs, hds⟩ := ClaimListOut.sound hf hrows MF.slist
+  obtain ⟨cells, hlen, hreads, hrets⟩ := (statement_digest_sound rd _ _ MF.stmt)
+  obtain ⟨cx, hlx, hrx, hdx⟩ := MF.xlist
+  obtain ⟨cs, hls, hrs, hds⟩ := MF.slist
   have hx := claim_digest_id (slotsHold_of_readsAt hrx hlx)
   have hs := claim_digest_id (slotsHold_of_readsAt hrs hls)
   obtain ⟨p0, p1⟩ := pick_cells MF
@@ -425,7 +425,7 @@ theorem sphincs_raw_claim (hm : MemOk rd)
   have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
   generalize wS (gen ^ j :: l3Args σ) = r at hc e
   rw [l3Args, MF.spcov] at hc
-  obtain ⟨s, hbl, hl, hout⟩ := rawS_of_out hm MF.bytes hc
+  obtain ⟨s, hbl, hl, hout⟩ := rawS_of_out hm hc
   have hsLSS := belowLog_lt (by omega) MF.lss hbl
   rw [MF.lxs, (MF.counts 2 (by simp)).1, ← pow_add, ← pow_add, loadHolds_mul_gen_pow,
     Nat.add_zero] at hl
@@ -463,7 +463,7 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
   generalize wS (gen ^ j :: l3Args σ) = r at hc e
   rw [l3Args, MF.spcov] at hc
-  obtain ⟨s, -, -, hout⟩ := rawS_of_out hm MF.bytes hc
+  obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
   rw [e] at hcs ⊢
   exact hout.2 _ _ hcs.symm
 

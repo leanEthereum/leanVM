@@ -201,7 +201,7 @@ def BlockSelTabOut (n : ℕ) (rd : Reader) : List E → List E → Prop
 
 /-- **`block_selector_tab`** (its digits' range checks `assert_digit`) is sound, on a memory of at most `2^32` words (the range checks). -/
 def block_selector_tab_SpecP (P : Program) : Prop :=
-  ∀ n < 34, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd.read = Lm.read → ∀ args rets,
+  ∀ n < 34, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd = Lm.read → ∀ args rets,
     P.Rel rd (lName blockSelectorTabS n) args rets →
       BlockSelTabOut n rd args rets
 
@@ -290,7 +290,7 @@ def ColSelOut (κ : ℕ) (rd : K → Option E) : List E → List E → Prop
 /-- **`column_selector`** is sound, `κ ≤ 32`, on a memory of at most
 `2^32` words (its digits' range checks). -/
 def column_selector_SpecP (P : Program) : Prop :=
-  ∀ κ < 31, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd.read = Lm.read → ∀ args rets,
+  ∀ κ < 31, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd = Lm.read → ∀ args rets,
     P.Rel rd (lName columnSelectorS κ) args rets → ColSelOut κ rd args rets
 
 end

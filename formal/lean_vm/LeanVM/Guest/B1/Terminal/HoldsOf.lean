@@ -194,7 +194,7 @@ theorem stackOffsets_length (sizes : List ℕ) : (stackOffsets sizes).1.length =
 /-- **Committed column `c`'s selector**, its `g^κ` at `kb[src]·g^adj`, its offset `g^o` with `o` a
 multiple of `2^κ` (`stackOffsets` lays the blocks out largest first). -/
 theorem sel_value (hcs : Tables.column_selector_Spec) (hst : Tables.selector_tables_Spec)
-    {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd.read = Lm.read)
+    {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd = Lm.read)
     {σ : Val} {c κ o L : ℕ} {x : List E} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ (selBlockT c) True kret)
     (hstc : coreProgram.Rel rd fn_idx% «selector_tables» [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] [σ (.n (val% «check_opening_terminal» "sel_eq"))])
@@ -361,7 +361,7 @@ memory image of at most `2^32` words. -/
 theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     (hrsw : ring_switch_weight_Spec) (hcs : Tables.column_selector_Spec)
     (hst : Tables.selector_tables_Spec) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) (rd : Reader)
-    (hrd : rd.read = Lm.read) : check_opening_terminal_Spec rd := by
+    (hrd : rd = Lm.read) : check_opening_terminal_Spec rd := by
   intro args rets h
   obtain ⟨fn, hf, hpar0, hbody⟩ := termFound
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem hf args rets).mp h

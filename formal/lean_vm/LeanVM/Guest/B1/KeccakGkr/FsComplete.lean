@@ -17,7 +17,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 * `fsNext_complete`: `fs_next`'s word read from memory (not a store), so the word is the
   memory's, its packed cells the scalar's rate cells (`Keccak.scalarCells`), and the template
   holds.
-* `keccakA_complete`: a `KECCAK` atom holds under a free reader.
+* `permA_complete`: `fs_perm`'s `KECCAK` atom holds once the oracle gives its thirteen outputs the
+  cells of `permOf` of the thirteen words it reads, the honest permutation's.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -60,11 +61,13 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
   · rw [← eb]; exact fsPackT_cells hok
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- **A `KECCAK` atom on an evaluated valuation** holds under a free reader. -/
-theorem keccakA_complete {msgs : List V} {tok : V} {outs : List V} {imm : ℕ} {flags : KeccakFlags}
-    (hf : rd.free = true) (hg : Good rd S w σ (.keccak msgs tok outs imm flags)) :
-    (Atom.keccak msgs tok outs imm flags).Holds rd σ :=
-  holds_of_good hg (Or.inl hf)
+/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the oracle gives its thirteen
+outputs the cells of `permOf` of the words it reads. -/
+theorem permA_complete {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+    (hg : Good rd S w σ (.keccak ins outs 0 fsFlags))
+    (hw : ∀ c : Fin 13, w (outs[c.val]'(by omega)).idx = cellsOfState (permOf (ins.map σ)) false c) :
+    (Atom.keccak ins outs 0 fsFlags).Holds rd σ :=
+  (holds_keccak_fs hi ho).mpr fun c ↦ (hg.2.2 _ (List.getElem_mem _)).trans (hw c)
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -379,8 +379,8 @@ theorem lrp_semAt {r : Ref} {I : Inst} (hLm : LmQ r I) {σ : Val} {bufs : List �
     (hsml : Cf.sm (fn_idx% «level_repeats_loop0») = some lrpLoopSem)
     (hxpre : ∀ q ∈ Cf.xpre, false = true) (hxpost : ∀ q ∈ Cf.xpost, (q == lrpXpost) = true) {σ' : Val}
     (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
-    (hholds : ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds r.rd0 σ') :
-    SemF Cf r.rd0 σ' := by
+    (hholds : ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds r.img.read σ') :
+    SemF Cf r.img.read σ' := by
   obtain ⟨fn, hf, hps, hb⟩ := lrp_fn.1
   obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)
   have hid : Cf.fn.id = fn_idx% «level_repeats» := Program.id_of_find? hfind
@@ -403,8 +403,8 @@ theorem lrpLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hLm : LmQ r I) {σ : Val
     (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hholds : ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds r.rd0 σ') :
-    SemF Cf r.rd0 σ' := by
+    (hholds : ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds r.img.read σ') :
+    SemF Cf r.img.read σ' := by
   obtain ⟨fn, hf, hps, hb⟩ := lrp_fn.2
   obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)
   have hid : Cf.fn.id = fn_idx% «level_repeats_loop0» := Program.id_of_find? hfind

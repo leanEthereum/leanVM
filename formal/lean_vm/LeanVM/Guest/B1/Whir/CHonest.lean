@@ -55,17 +55,12 @@ theorem osLoadsIn_of {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} 
     (h : LoadsIn (OsM c b own cur tabs xs) (osBodyA c) σ) : OsLoadsIn c b own cur tabs xs σ := by
   intro q hq
   obtain ⟨s, hs, he⟩ := List.mem_filterMap.mp hq
-  cases s with
-  | atom a =>
-    cases a with
-    | load d p off =>
-      simp only [B1.Stmt.loadS, Option.some.injEq] at he
-      subst he
-      exact ⟨σ d, fun rd' h1 h2 h3 ↦ h (Reader.freeOf rd')
-        ⟨rfl, h1, h2, h3, fun _ _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ ↦ trivial⟩
-        (d, p, off) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)⟩
-    | _ => simp only [B1.Stmt.loadS, reduceCtorEq] at he
-  | _ => simp only [B1.Stmt.loadS, reduceCtorEq] at he
+  match s, he with
+  | .atom (.load d p off), he =>
+    simp only [B1.Stmt.loadS, Option.some.injEq] at he
+    subst he
+    exact ⟨σ d, fun rd' h1 h2 h3 ↦ h rd' ⟨h1, h2, h3, fun _ _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ ↦ trivial⟩
+      (d, p, off) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)⟩
 
 namespace HonRun
 

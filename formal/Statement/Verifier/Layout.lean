@@ -205,57 +205,46 @@ def outputWords (output : KeccakState) : List UInt64 :=
 /-- The index of a column by name (every name the tables use is in its list). -/
 def columnIndexByName (columns : List String) (name : String) : Nat := columns.idxOf name
 
-/-- The `KECCAK` table's head: the state, the flag word `F`, the fill limb `fill1`, the offsets
-(`o_m0` to `o_m5`, `o_run`, `o_b8`, `o_cap`, `o_out`), the immediate and the fill limb `fill0`. Its
-first `qkeccakSpare` (`14`) columns, `pc` through `o_out`, ride `q_keccak`'s spare slots `50…63`,
-`F` slot `flagSlot` and `fill1` slot `fillSlot` (`keccakSlotOf`). -/
+/-- The `KECCAK` table's head: the state, the flag word `F`, the placed write's fill `fill1`, the
+offsets (`o_m0` to `o_m3`, `o_tail`, `o_b8`, `o_cap`, `o_out`, `o_x0`, `o_x1`), the fill `fill` of a
+read limb that holds no lane and the fill `fill0` of a placed write's untouched limb. Its first
+`qkeccakSpare` (`14`) columns, `pc` through `o_x1`, ride `q_keccak`'s spare slots `50…63`, `F` slot
+`flagSlot` and `fill1` slot `fillSlot` (`keccakSlotOf`). -/
 def keccakHead : List String :=
-  ["pc", "fp", "F", "fill1", "o_m0", "o_m1", "o_m2", "o_m3", "o_m4", "o_m5", "o_run", "o_b8",
-    "o_cap", "o_out", "imm", "fill0"]
+  ["pc", "fp", "F", "fill1", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out",
+    "o_x0", "o_x1", "fill", "fill0"]
 
-/-- `q_keccak`'s slot holding the `KECCAK` flag word `F`, and the one holding the fill limb
-`fill1`: the spare slots carry the head's columns in order. -/
+/-- `q_keccak`'s slot holding the `KECCAK` flag word `F`, and the one holding the placed write's
+fill `fill1`: the spare slots carry the head's columns in order. -/
 def flagSlot : Nat := qkeccakSlots + columnIndexByName keccakHead "F"
 def fillSlot : Nat := qkeccakSlots + columnIndexByName keccakHead "fill1"
 
 /-- The flags, each a bit of `F`. -/
-def keccakFlagCount : Nat := 29
+def keccakFlagCount : Nat := 13
 
-/-- The input words: the flags, then `lo16(in_2)`, `lo16(in_7)`, `lo32(in_9)`, `Usw(in_3)`,
-`Vsw(in_4)`, `lo16`, `lo32` and `lo48` of `fill1`, bits `16…47` of `in_7`, then the `18` bytes
-from byte `58` as a value's two cells (`R0`, `R1`, `R2`). `Usw` and `Vsw` are the lane read big
-endian (its bytes reversed). -/
-def keccakInputWords : Nat := keccakFlagCount + 12
-def iwLo16In2 : Nat := keccakFlagCount
-def iwLo16In7 : Nat := keccakFlagCount + 1
-def iwLo32In9 : Nat := keccakFlagCount + 2
-def iwUswIn3 : Nat := keccakFlagCount + 3
-def iwVswIn4 : Nat := keccakFlagCount + 4
+/-- The input words: the flags, then `lo16(in_7)` (value `x0`'s last two bytes), `lo32(in_9)` (the
+value bytes of message lane `9`), `W58`, `W66`, `W74` (value `x1`'s bytes `0…7`, `8…15` and `16…17`:
+the input's bytes from `58` on), and `lo16`, `lo32`, `lo48` of `fill1` (a placed write's partial
+fill). -/
+def keccakInputWords : Nat := keccakFlagCount + 8
+def iwLo16In7 : Nat := keccakFlagCount
+def iwLo32In9 : Nat := keccakFlagCount + 1
+def iwW58 : Nat := keccakFlagCount + 2
+def iwW66 : Nat := keccakFlagCount + 3
+def iwW74 : Nat := keccakFlagCount + 4
 /-- `lo_(2b)(fill1)` for `b = 1, 2, 3`, from here. -/
 def iwFillLo : Nat := keccakFlagCount + 5
-/-- Bits `16…47` of `in_7`, in place: an encoding's counter. -/
-def iwMidIn7 : Nat := keccakFlagCount + 8
-/-- A value at byte `58` (a right node's current child) as the two cells of a truncated output hold
-it, from here: `R0` its bytes `0…7` (bits `16…63` of `in_7`, then bits `0…15` of `in_8`), `R1` its
-bytes `8…15`, `R2` its bytes `16` and `17`. -/
-def iwR58 : Nat := keccakFlagCount + 9
 
-/-- The byte-reversing windows of a slot. -/
-def swapWindows (slot : Nat) : List Window :=
-  (List.range 8).map fun k ↦ ⟨slot, 8 * k, 8, 8 * (7 - k)⟩
-
-/-- Input word `v`'s windows over `q_keccak`'s slots. -/
+/-- Input word `v`'s windows over `q_keccak`'s slots. `W58` and `W66` are eight input bytes from
+byte `58` or `66`: a lane's top six, then the next lane's bottom two. -/
 def inputWordWindows (v : Nat) : List Window :=
   if v < keccakFlagCount then [⟨flagSlot, v, 1, 0⟩]
-  else if v = iwLo16In2 then [⟨2, 0, 16, 0⟩]
   else if v = iwLo16In7 then [⟨7, 0, 16, 0⟩]
   else if v = iwLo32In9 then [⟨9, 0, 32, 0⟩]
-  else if v = iwUswIn3 then swapWindows 3
-  else if v = iwVswIn4 then swapWindows 4
-  else if v = iwMidIn7 then [⟨7, 16, 32, 16⟩]
-  else if iwR58 ≤ v ∧ v < iwR58 + 2 then
-    [⟨7 + (v - iwR58), 16, 48, 0⟩, ⟨8 + (v - iwR58), 0, 16, 48⟩]
-  else if v = iwR58 + 2 then [⟨9, 16, 16, 0⟩]
+  else if v = iwW58 ∨ v = iwW66 then
+    let lane := if v = iwW58 then 7 else 8
+    [⟨lane, 16, 48, 0⟩, ⟨lane + 1, 0, 16, 48⟩]
+  else if v = iwW74 then [⟨9, 16, 16, 0⟩]
   else [⟨fillSlot, 0, 16 * (v - iwFillLo + 1), 0⟩]
 
 /-- A row's input words, from its input lanes, its flag word and `fill1`. -/
@@ -263,37 +252,32 @@ def inputWords (lanes : KeccakState) (flags fill1 : UInt64) : List UInt64 :=
   let slot := fun s ↦ if s = flagSlot then flags else if s = fillSlot then fill1 else Keccak.lane lanes s
   (List.range keccakInputWords).map fun v ↦ wordOf (inputWordWindows v) slot
 
-/-- `KECCAK`'s flags, bit `k` of its flag word `F` (`keccakFlagWord`, `LeanIsa.lean`). -/
+/-- `KECCAK`'s flags, bit `k` of its flag word `F` (`keccakFlagWord`, `LeanIsa.lean`): the message
+cells' layout, the written state's, its cells `0` and `1` written, all thirteen written. -/
 def keccakFlagOdd : Nat := 0
-def keccakFlagW0 : Nat := 1
-def keccakFlagW1 : Nat := 2
-def keccakFlagTrunc : Nat := 3
-/-- The output state's thirteen cells are written, its rate in the layout `keccakFlagOutOdd`
-names. -/
-def keccakFlagSt : Nat := 4
-def keccakFlagOutOdd : Nat := 5
-def keccakFlagKp : Nat := 6
-def keccakFlagStart : Nat := 7
-def keccakFlagChain : Nat := 8
-def keccakFlagNodeL : Nat := 9
-def keccakFlagNodeR : Nat := 10
-/-- The eight node-address shifts, `sh_s` at `keccakFlagSh + s`. -/
-def keccakFlagSh : Nat := 11
-def keccakFlagDig : Nat := 19
-/-- The eight stream writes, `sw_c` at `keccakFlagSw + c`. -/
-def keccakFlagSw : Nat := 20
-/-- An encoding: bits `16…47` of lane `7` are the hinted counter. -/
-def keccakFlagEnc : Nat := 28
+def keccakFlagOutOdd : Nat := 1
+def keccakFlagOutTwo : Nat := 2
+def keccakFlagOutAll : Nat := 3
+/-- The input's bytes `40…57` and `58…75` are the values in the slots `o_x0` and `o_x1`. -/
+def keccakFlagVal : Nat := 4
+/-- The eight placed writes, `place = 2c` at `keccakFlagPlace + c`. -/
+def keccakFlagPlace : Nat := 5
 
 /-- The message cells a `KECCAK` reads, a block's nine; the capacity cells it reads, lanes
-`17…24` two to a cell; the cells a state takes in memory, which it writes under `st`: its rate in a
-layout, then its capacity. -/
+`17…24` two to a cell; the cells a state takes in memory, which it writes under `outAll`: its rate
+in a layout, then its capacity. -/
 def keccakReads : Nat := 9
 def keccakCapCells : Nat := 4
 def keccakStateCells : Nat := keccakReads + keccakCapCells
 
-/-- The read counts: the message cells, the capacity cells, the state's cells written. -/
-def keccakCounts : Nat := keccakReads + keccakCapCells + keccakStateCells
+/-- The cells of a `KECCAK`'s two value slots, two each; the cells it reads, a state's then the
+value slots'. -/
+def keccakSlotCells : Nat := 4
+def keccakReadCells : Nat := keccakStateCells + keccakSlotCells
+
+/-- The read counts: the cells read (the message cells, the capacity cells, the value slots'),
+then a state's cells written. -/
+def keccakCounts : Nat := keccakReadCells + keccakStateCells
 
 /-! ### Flushes -/
 
@@ -339,15 +323,6 @@ def memoryIfAny (f : Flushes) (flags : List Nat) (address : Form) (count : Nat)
     (Form.sum (Form.col count :: flags.flatMap fun flag ↦
       [Form.prod flag count 1, Form.prod flag count])) count values
 
-/-- `memory` unless one of the columns `gates`, at most one of which is `1`, is. The push's counter
-is `count·(g + Σ gate·(g + 1))`: `count` at `1`, the pull's, so the pair cancels and touches no
-cell. -/
-def memoryUnless (f : Flushes) (gates : List Nat) (address : Form) (count : Nat)
-    (values : List Form) : Flushes :=
-  f.counted [Form.const sepMem, address]
-    (Form.sum (Form.col count 1 :: gates.flatMap fun gate ↦
-      [Form.prod gate count 1, Form.prod gate count])) count values
-
 /-- `memory` holding the columns, a missing high limb zero. -/
 def memoryCols (f : Flushes) (address : Form) (count : Nat) (columns : List Nat) : Flushes :=
   f.memory address count
@@ -385,8 +360,8 @@ def laneNames (namePrefix : String) : List String :=
 /-- The `KECCAK` table's columns: the head (`keccakHead`), the input lanes (`in_l`, one of
 `q_keccak`'s slots each), the output words (`out_w`, `outputWords`), the input words (`inw_v`,
 `inputWords`: the flags, bits of `F`, then words of the input lanes and `fill1`), then a read count
-for each cell read (the nine message cells, then the four capacity cells) and each written
-(`keccakCounts`), and `cnt_bc`. Only the head and the counts are committed: an input lane is a slot
+for each cell read (the nine message cells, the four capacity cells, the two value slots' four) and
+each written (`keccakCounts`), and `cnt_bc`. Only the head and the counts are committed: an input lane is a slot
 of `q_keccak`, and the output and input words' claims go to the Keccak reduction
 (`keccakClaims`). -/
 def keccakColumns : List String :=
@@ -526,123 +501,107 @@ def layoutLimb (even odd : Option Nat) (flag : Nat) (missing : Option Nat) : For
       | some b => [Form.prod flag b]
       | none => []))
 
-/-- The `KECCAK` table's flushes: the state step; the bytecode read (the ten offsets, the flag word
-`F`, the immediate); the nine message cells read (six addressed ones, the run's two, `b8`), each
+/-- What limb `high` of message cell `cell` adds to the lane its layout puts there, as terms
+`(flag, column)` over local columns, each `flag·column`: under `val` the values' bytes, the input's
+bytes `40…75` in even cells `2` to `4`, cancel (`val` is only on even blocks), so memory holds zero
+there. -/
+def keccakLimbTerms (cell : Nat) (high : Bool) : List (Nat × Nat) :=
+  let val := keccakInw + keccakFlagVal
+  let input := fun (lane : Nat) ↦ keccakIn + lane
+  match cell, high with
+  | 2, true => [(val, input 5)]
+  | 3, false => [(val, input 6)]
+  | 3, true => [(val, input 7)]
+  | 4, false => [(val, input 8)]
+  | 4, true => [(val, keccakInw + iwLo32In9)]
+  | _, _ => []
+
+/-- The columns cell `k` of the two value slots holds under `val`, `(low, high)` limbs, a missing
+high limb zero: slot `x0` (cells `0`, `1`) the input's bytes `40…57`, slot `x1` (cells `2`, `3`) its
+bytes `58…75`, each at the slot's bytes `0…17` and zero at its bytes `18…31`. -/
+def keccakSlotLimbs (k : Nat) : Nat × Option Nat :=
+  match k with
+  | 0 => (keccakIn + 5, some (keccakIn + 6))
+  | 1 => (keccakInw + iwLo16In7, none)
+  | 2 => (keccakInw + iwW58, some (keccakInw + iwW66))
+  | _ => (keccakInw + iwW74, none)
+
+/-- Under the placed write `place = 2c`, the local columns whose sum is limb `k` of the two cells
+written: the output's windows (`windowWord`), `fill0`, and `fill1` and the input words holding its
+low bytes (`lo_b(fill1)`, bytes `0…b − 1` of `fill1`, and `hi_b = fill1 + lo_b`, bytes `b…7`). -/
+def keccakPlaceLimb (c k : Nat) : List Nat :=
+  let lo := fun (b : Nat) ↦ if b = 0 then [] else [keccakInw + iwFillLo + b / 2 - 1]
+  let hi := fun (b : Nat) ↦ if b = 8 then [] else columnIndexByName keccakHead "fill1" :: lo b
+  let w := fun (s : Int) ↦ keccakOut + windowWord s
+  let fill0 := columnIndexByName keccakHead "fill0"
+  let o := 2 * (c % 4)
+  let limbs := [w (-(o : Int)) :: lo o, [w (8 - (o : Int))], w (16 - (o : Int)) :: hi (o + 2),
+    [fill0]]
+  if c < 4 then limbs.getD k []
+  else if k = 0 then [fill0]
+  else limbs.getD (k - 1) []
+
+/-- The `KECCAK` table's flushes: the state step; the bytecode read (the ten offsets and the flag
+word `F`); the thirteen cells read (four addressed ones, the tail run, `b8`, the cap run), each
 holding its lanes in the layout `odd` names (`cellLanes`, `LeanIsa.lean`), a limb that holds no lane
-`fill0`, then the flags' changes of single limbs, a term with no column a constant: `fill0` again on
-cell `0`'s low limb under a stream write (so `0` there); `lo16(in_2)` on cell `1`'s low limb under
-`dig`; `in_3 + Usw(in_3)` on cell `2`'s low limb under `kp`; `imm` and, under `sh_s`,
-`in_4 + x^(8 − s)·Vsw(in_4)` on cell `2`'s high limb; `in_5 + R0` and `in_6 + R1` on cell `3`
-under `nodeR`; on cell `4`'s low limb `lo16(in_7)` under `start`, `g^16` under `chain`, `mid(in_7)`
-and `g^48` under `enc`, `in_7 + lo16(in_7)` under `nodeL`, `in_7 + R2` under `nodeR`; `in_8` on its
-high limb under `nodeL` and `nodeR`; `lo32(in_9)` on cell `5`'s low limb under `nodeL` and `nodeR`.
-The value at byte `40` is lanes `5` and `6` and bits `0…15` of lane `7`: cell `3`, then cell `4`'s
-low limb's first two bytes. Under `chain` and `enc` the cells hold a truncated output (its `16`
-bytes, then its last two and zeros) and the padding byte after the message is a constant; under
-`nodeL` cell `4` holds the value's last two bytes alone, the sibling after them free; under `nodeR`
-the sibling is free at byte `40` and cells `3` and `4` hold the value at byte `58` (`iwR58`). Cell
-`0` is not read under `dig`, cell `3` under `start` (`memoryUnless`). Then the four capacity cells
-from `o_cap`, lanes `17…24` two to a cell, and the writes (`memoryIfAny`) of the thirteen cells from
-`o_out`: under `st` the output state, its rate in the layout `outOdd` names (a limb with no lane
-zero) and then its capacity; else the first output cell under `w0`, the second under `w1` (under
-`trunc` the piece, then zero), each limb replaced under a stream write `sw_c` by the window's
-(`streamLimbs`). -/
+`fill`, plus `keccakLimbTerms`; the two value slots' four cells (`keccakSlotLimbs`, each times
+`val`); then the thirteen cells written from `o_out`, in the layout `outOdd` names, a limb with no
+lane zero: cell `0` always, cell `1` under `outTwo` or `outAll`, the rest under `outAll`
+(`memoryIfAny`). A placed write `place = 2c`, a two-cell write in the even layout, writes the
+output's `18` bytes at byte `2c` and the cells' other bytes, `fill0`'s and `fill1`'s: limb `k`
+leaves its default, output lane `k`, for `keccakPlaceLimb`'s. -/
 def flushesKeccak : Flushes :=
   let c := columnIndexByName keccakColumns
-  let oM := ["o_m0", "o_m1", "o_m2", "o_m3", "o_m4", "o_m5"].map c
+  let oM := ["o_m0", "o_m1", "o_m2", "o_m3"].map c
+  let oX := ["o_x0", "o_x1"].map c
   let fp := c "fp"
-  let fill0 := c "fill0"
-  let fill1 := c "fill1"
   let flag := fun (k : Nat) ↦ keccakInw + k
-  let iw := fun (v : Nat) ↦ keccakInw + v
+  let val := flag keccakFlagVal
+  let place := (List.range 8).map fun j ↦ flag (keccakFlagPlace + j)
   let input := fun (lane : Nat) ↦ keccakIn + lane
   let out := fun (w : Nat) ↦ keccakOut + w
-  let sw := (List.range 8).map fun c ↦ flag (keccakFlagSw + c)
   let f : Flushes := {}
   let f := f.stateStep (c "pc") fp
   let f := f.bytecode (c "pc") (c "cnt_bc") opKeccak
-    ((oM ++ ["o_run", "o_b8", "o_cap", "o_out"].map c).map (Form.col ·) ++
-      [Form.col (c "F"), Form.col (c "imm")])
+    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out"].map c ++ oX).map (Form.col ·) ++
+      [Form.col (c "F")])
   let address := fun (cell : Nat) ↦
-    if cell < 6 then Form.prod fp (oM.getD cell 0)
-    else if cell < 8 then Form.prod fp (c "o_run") (cell - 6)
-    else Form.prod fp (c "o_b8")
-  let lane := fun (l : Option Nat) ↦ l.map input
-  let nodeL := flag keccakFlagNodeL
-  let nodeR := flag keccakFlagNodeR
-  let f := (List.range keccakReads).foldl (fun f cell ↦
-    let values := ([0, 1] : List Nat).map (fun h ↦
-      let pick := fun (p : Option Nat × Option Nat) ↦ if h = 0 then p.1 else p.2
-      let base := layoutLimb (lane (pick (cellLanes false cell))) (lane (pick (cellLanes true cell)))
-        (flag keccakFlagOdd) (some fill0)
-      let terms : List Form :=
-        if cell = 0 ∧ h = 0 then sw.map fun s ↦ Form.prod s fill0
-        else if cell = 1 ∧ h = 0 then [Form.prod (flag keccakFlagDig) (iw iwLo16In2)]
-        else if cell = 2 ∧ h = 0 then
-          [Form.prod (flag keccakFlagKp) (input 3), Form.prod (flag keccakFlagKp) (iw iwUswIn3)]
-        else if cell = 2 ∧ h = 1 then
-          Form.col (c "imm") :: (List.range 8).flatMap fun s ↦
-            [Form.prod (flag (keccakFlagSh + s)) (input 4),
-              Form.prod (flag (keccakFlagSh + s)) (iw iwVswIn4) (8 - s)]
-        else if cell = 3 ∧ h = 0 then [Form.prod nodeR (input 5), Form.prod nodeR (iw iwR58)]
-        else if cell = 3 ∧ h = 1 then
-          [Form.prod nodeR (input 6), Form.prod nodeR (iw (iwR58 + 1))]
-        else if cell = 4 ∧ h = 0 then
-          [Form.prod (flag keccakFlagStart) (iw iwLo16In7),
-            Form.col (flag keccakFlagChain) 16,
-            Form.prod (flag keccakFlagEnc) (iw iwMidIn7),
-            Form.col (flag keccakFlagEnc) 48,
-            Form.prod nodeL (input 7), Form.prod nodeL (iw iwLo16In7),
-            Form.prod nodeR (input 7), Form.prod nodeR (iw (iwR58 + 2))]
-        else if cell = 4 ∧ h = 1 then [Form.prod nodeL (input 8), Form.prod nodeR (input 8)]
-        else if cell = 5 ∧ h = 0 then
-          [Form.prod nodeL (iw iwLo32In9), Form.prod nodeR (iw iwLo32In9)]
-        else []
-      Form.sum (base :: terms))
-    let gates : List Nat :=
-      if cell = 0 then [flag keccakFlagDig]
-      else if cell = 3 then [flag keccakFlagStart]
-      else []
-    f.memoryUnless gates (address cell) (keccakCnt + cell) values) f
-  -- The capacity, lanes `17…24` two to a cell.
-  let f := (List.range keccakCapCells).foldl (fun f cell ↦
-    f.memoryCols (Form.prod fp (c "o_cap") cell) (keccakCnt + keccakReads + cell)
-      [input (17 + 2 * cell), input (18 + 2 * cell)]) f
-  -- `lo_b(fill1)`, bytes `0…b − 1` of `fill1`, and `hi_b = fill1 + lo_b`, bytes `b…7`.
-  let lo := fun (b : Nat) ↦ if b = 0 then ({} : Form) else Form.col (iw (iwFillLo + b / 2 - 1))
-  let hi := fun (b : Nat) ↦ if b = 8 then ({} : Form) else (Form.col fill1).add (lo b)
-  let w := fun (s : Int) ↦ Form.col (out (windowWord s))
-  -- The limbs a stream write `sw_c` writes at `o_out` and `g·o_out`: the output's `18` bytes at
-  -- byte `2c`, the other bytes `fill0`'s and `fill1`'s.
-  let streamLimbs := fun (sc : Nat) ↦
-    let o : Int := 2 * (sc % 4)
-    let limbs := [(w (-o)).add (lo (2 * (sc % 4))), w (8 - o), (w (16 - o)).add (hi (2 * (sc % 4) + 2)),
-      Form.col fill0]
-    if sc < 4 then limbs else Form.col fill0 :: limbs.take 3
-  -- Under a stream write, limb `k` leaves its default, output lane `k`, for the window's.
-  let gated := fun (base : Form) (k : Nat) ↦
-    Form.sum (base :: (List.range 8).map fun sc ↦
-      ((streamLimbs sc).getD k {} |>.add (Form.col (out k))).times (sw.getD sc 0))
-  let trunc := flag keccakFlagTrunc
-  let outOdd := flag keccakFlagOutOdd
-  let st := flag keccakFlagSt
-  let outLane := fun (l : Option Nat) ↦ l.map out
-  let base := keccakCnt + keccakReads + keccakCapCells
+    if cell < 4 then Form.prod fp (oM.getD cell 0)
+    else if cell < 8 then Form.prod fp (c "o_tail") (cell - 4)
+    else if cell = 8 then Form.prod fp (c "o_b8")
+    else Form.prod fp (c "o_cap") (cell - keccakReads)
+  let pick := fun (h : Nat) (p : Option Nat × Option Nat) ↦ if h = 0 then p.1 else p.2
+  let f := (List.range keccakStateCells).foldl (fun f cell ↦
+    let lane := fun (l : Option Nat) ↦ l.map input
+    let values := ([0, 1] : List Nat).map fun h ↦
+      Form.sum (layoutLimb (lane (pick h (cellLanes false cell)))
+          (lane (pick h (cellLanes true cell))) (flag keccakFlagOdd) (some (c "fill")) ::
+        (keccakLimbTerms cell (h = 1)).map fun (fl, col) ↦ Form.prod fl col)
+    f.memory (address cell) (keccakCnt + cell) values) f
+  let f := (List.range keccakSlotCells).foldl (fun f k ↦
+    let (lo, hi) := keccakSlotLimbs k
+    let values := [Form.prod val lo, match hi with
+      | some hi => Form.prod val hi
+      | none => Form.const 0]
+    f.memory (Form.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
+      values) f
+  let placed := fun (base : Form) (k : Nat) ↦
+    place.zipIdx.foldl (fun form (fl, j) ↦
+      (form.add (Form.prod fl (out k))).add
+        (Form.sum ((keccakPlaceLimb j k).map fun col ↦ Form.prod fl col))) base
+  let base := keccakCnt + keccakReadCells
   (List.range keccakStateCells).foldl (fun f cell ↦
-    let limbs : Form × Form :=
-      if cell < keccakReads then
-        (layoutLimb (outLane (cellLanes false cell).1) (outLane (cellLanes true cell).1) outOdd none,
-          layoutLimb (outLane (cellLanes false cell).2) (outLane (cellLanes true cell).2) outOdd none)
-      else
-        (Form.col (out (17 + 2 * (cell - keccakReads))),
-          Form.col (out (18 + 2 * (cell - keccakReads))))
-    let written : List Form × List Nat :=
-      if cell = 0 then ([gated limbs.1 0, gated limbs.2 1], [flag keccakFlagW0, st])
-      else if cell = 1 then
-        ([gated (Form.sum [limbs.1, Form.prod trunc (out 2), Form.prod trunc (out 25)]) 2,
-          gated (limbs.2.add (Form.prod trunc (out 3))) 3], [flag keccakFlagW1, st])
-      else ([limbs.1, limbs.2], [st])
-    f.memoryIfAny written.2 (Form.prod fp (c "o_out") cell) (base + cell) written.1) f
+    let lane := fun (l : Option Nat) ↦ l.map out
+    let lo := layoutLimb (lane (cellLanes false cell).1) (lane (cellLanes true cell).1)
+      (flag keccakFlagOutOdd) none
+    let hi := layoutLimb (lane (cellLanes false cell).2) (lane (cellLanes true cell).2)
+      (flag keccakFlagOutOdd) none
+    let address := Form.prod fp (c "o_out") cell
+    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1]
+    else if cell = 1 then
+      f.memoryIfAny [flag keccakFlagOutTwo, flag keccakFlagOutAll] address (base + cell)
+        [placed lo 2, placed hi 3]
+    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi]) f
 
 /-- One instruction's table: its columns, its bus flushes, its constraints. -/
 structure Table where

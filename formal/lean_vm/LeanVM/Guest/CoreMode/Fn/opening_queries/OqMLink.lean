@@ -105,7 +105,7 @@ theorem rec_at {pd cd sl : ℕ} {R x bp : E} (hrecs : QueryRecsOk rd Q n (pd + c
 variable {κ : ℕ} {L : MemoryImage κ} {σ : Val}
 
 /-- **A deeper iteration's record** (cell `16`) holds its position, its windows' pointer read. -/
-theorem iter0_rec (hκ : κ ≤ 32) (hrd : rd.read = L.read) {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
+theorem iter0_rec (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
     (hn : n < 2 ^ 32)
     (hA : BlockOk rd σ (oqLoop0A s)) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
     (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (pd + cd) cd) :
@@ -120,8 +120,8 @@ theorem iter0_rec (hκ : κ ≤ 32) (hrd : rd.read = L.read) {s : Oq} {pd cd : �
   exact ⟨sl, hsl, h1, h2⟩
 
 /-- **A level-0 iteration's second record** (cell `24`) holds its position, its windows' pointer read. -/
-theorem iter1_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd.read = L.read) (hf : rd.free = false)
-    (hrows : rd.rows ≤ 2 ^ 30) {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
+theorem iter1_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd = L.read)
+    {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
     (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {row rows : List FnId}
     (hL0 : L0All P row rows) (hA : BlockOkC C rd σ (oqLoop1A s rows)) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
     (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (pd + cd) cd) :
@@ -133,7 +133,7 @@ theorem iter1_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd.read = L.read) (hf :
     (rets := [.n 26, .n 27, .n 28, .n 29]) (by unfold oqLoop1A; simp)
   obtain ⟨hz32, -, hcall⟩ := l0_dispatch hL0.rows_len hd'
   obtain ⟨-, -, x1, -, -, -, hx1, -, -, -⟩ :=
-    l0Rows_call hU (lt_of_lt_of_le hz32 (by decide)) hf hrows (hL0.fns _ hz32) hcall
+    l0Rows_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
   have hWb : BlockOk rd σ (oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap)
       (.n oqFlags) false 1 28 (oqBd s oqAa + 4) (oqAb s) false) :=
     (hA.mono fun a ha ↦ by unfold oqLoop1A; simp only [List.mem_append]; tauto).blockOk
@@ -142,8 +142,8 @@ theorem iter1_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd.read = L.read) (hf :
   exact ⟨sl, hsl, h1, h2⟩
 
 /-- **`opening_first`'s record** (cell `13` of its frame) holds its position, its windows' pointer read. -/
-theorem first_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd.read = L.read) (hf : rd.free = false)
-    (hrows : rd.rows ≤ 2 ^ 30) {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
+theorem first_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd = L.read)
+    {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
     (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {row rows : List FnId}
     (hL0 : L0All P row rows) {first : FnId} {ff : Fn} (hff : P.find? first = some ff)
     (hpf : ff.params = oqFirstParams) (hbf : ff.body = oqFirstT s row)
@@ -169,7 +169,7 @@ theorem first_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd.read = L.read) (hf :
     (rets := [.n 15, .n 16]) (by unfold oqFirstA; simp)
   obtain ⟨hz32, -, hcall⟩ := l0_dispatch hL0.row_len hdi
   obtain ⟨x, -, hx, -, -⟩ :=
-    l0Row_call hU (lt_of_lt_of_le hz32 (by decide)) hf hrows (hL0.fns _ hz32) hcall
+    l0Row_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
   have hW : BlockOk rd τ (oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs)
       (.n oqFCap) (.n oqFFlags) true 0 15 (oqBd s oqAf + 4) oqAf true) :=
     (hA.mono fun a ha ↦ by unfold oqFirstA; simp only [List.mem_append]; tauto).blockOk
@@ -283,7 +283,7 @@ public section
 entry of `lqTable` holds at `σ`, over decoded records and the split tables, `n_iters_g = g^N`, at level 0
 `odd_g = g^odd`, and the level of `q` queries has at most `oqCount odd base N ≤ q` marked, no two at one position. -/
 theorem lq_marksAt {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {C : CallRel}
+    (hrd : rd = L.read) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd))
     {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
     (he : e ∈ lqTable) {fn : Fn} (hfn : coreProgram.find? e.1 = some fn) {σ : Val} {rets : List E}
@@ -313,7 +313,7 @@ theorem lq_marksAt {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
   rw [← ha 3 (by decide)] at hrepC
   rw [← ha 1 (by decide), ← ha 3 (by decide), ← ha 5 (by decide), ← ha 4 (by decide)] at hoq
   -- the callees' meanings
-  have hcal := callees_of hκ hw L hrd hf hrows (fun _ _ _ h ↦ h) (C := coreProgram.Rel rd) (σ := σ)
+  have hcal := callees_of hκ hw L hrd (fun _ _ _ h ↦ h) (C := coreProgram.Rel rd) (σ := σ)
   have hshape : oqShapeOf (oqName base folds leaf (d - cd)) = oqShapeK (oqKey base folds leaf (d - cd)) :=
     oqShapeOf_oqName ..
   obtain ⟨N, odd, hm⟩ := hcal.oq _ (oq_mem_of_entry hent) V hU cd q hcd2 hcd8 hq1

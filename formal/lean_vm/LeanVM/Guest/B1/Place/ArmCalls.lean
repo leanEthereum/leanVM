@@ -115,9 +115,9 @@ theorem osHeap_atoms (e k : ℕ) : Atoms (osHeap e k) := rfl
 
 /-- `osLam`'s frame: `is_zero` of `λ`. -/
 def lamIz (c : OsCfg) (s : OsSt) : Option V × FnId × List V × List V :=
-  (none, fn_idx% «is_zero», [.n (osLam c s).2.lam], [.n ((osLam c s).2.lam + 4)])
+  (none, fn_idx% «is_zero», [.n (osLam s).2.lam], [.n ((osLam s).2.lam + 4)])
 
-theorem osLam_callSF (σ : Val) (c : OsCfg) (s : OsSt) : (osLam c s).1.filterMap (Stmt.callSF σ) = [lamIz c s] :=
+theorem osLam_callSF (σ : Val) (c : OsCfg) (s : OsSt) : (osLam s).1.filterMap (Stmt.callSF σ) = [lamIz c s] :=
   rfl
 
 theorem osHsCoefs_atoms (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
@@ -259,7 +259,7 @@ def lvPre (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt :=
 /-- A level after its positions. -/
 def lvPost (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt :=
   let sq := osPositions c lvl (lvPosSt c lvl lv s)
-  let la := if lvl = c.yrLevel then (([] : List Stmt), sq.2) else osLam c sq.2
+  let la := if lvl = c.yrLevel then (([] : List Stmt), sq.2) else osLam sq.2
   let h := if lvl = c.yrLevel then osHsFinal c lv la.2 else osHsMid c lvl lv la.2
   let q := osQueries c lvl lv h.2
   let g := if lvl = c.yrLevel then (([] : List Stmt), q.2) else osGlue c lvl q.2
@@ -319,7 +319,7 @@ theorem lvPost_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) 
   dsimp only
   rw [List.filterMap_append, List.filterMap_append, List.filterMap_append]
   have ha : ((if lvl = c.yrLevel then (([] : List Stmt), (osPositions c lvl (lvPosSt c lvl lv s)).2)
-      else osLam c (osPositions c lvl (lvPosSt c lvl lv s)).2).1).filterMap (Stmt.callSF σ) =
+      else osLam (osPositions c lvl (lvPosSt c lvl lv s)).2).1).filterMap (Stmt.callSF σ) =
       lvIzF c lvl lv s := by
     unfold lvIzF
     split_ifs

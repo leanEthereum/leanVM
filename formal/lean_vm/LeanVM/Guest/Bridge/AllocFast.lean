@@ -189,7 +189,7 @@ noncomputable def topHintK (h : Core.Hint) : List Core.Hint → List Core.Hint :
 noncomputable def topAtomK (a : Atom) : List Core.Hint → List Core.Hint :=
   Atom.rec (motive := fun _ ↦ List Core.Hint → List Core.Hint) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r)
     (fun _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r)
-    (fun _ _ _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ _ _ r ↦ r) (fun _ _ r ↦ r)
+    (fun _ _ _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ _ r ↦ r) (fun _ _ r ↦ r)
     topHintK (fun _ _ r ↦ r) a
 
 /-- `topAllocs`' step at a statement. -/
@@ -267,7 +267,7 @@ noncomputable def allocHintK (h : Core.Hint) : Bool :=
 noncomputable def allocAtomK (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ ↦ false)
     (fun _ _ _ ↦ false) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false)
-    (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false) allocHintK (fun _ _ ↦ false) a
+    (fun _ _ _ _ ↦ false) (fun _ _ ↦ false) allocHintK (fun _ _ ↦ false) a
 
 /-- `Stmt.noAlloc`, by the recursor. -/
 noncomputable def noAllocS : Stmt → Bool :=

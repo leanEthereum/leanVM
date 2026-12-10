@@ -38,11 +38,11 @@ def wordsFromR (d : Dict) (L : MemoryImage κ) : K → ℕ → List E
   | _, 0 => []
   | a, n + 1 => wordR d L a :: wordsFromR d L (a * Parameters.g) n
 
-/-- They are `wordsFrom` of the reader of the dictionary's memory and any rows. -/
-theorem wordsFromR_eq (d : Dict) (L : MemoryImage κ) (R : KeccakRows) :
-    ∀ a n, wordsFromR d L a n = wordsFrom (End.rowsReader (rdR d L) R) a n
+/-- They are `wordsFrom` of the reader of the dictionary's memory. -/
+theorem wordsFromR_eq (d : Dict) (L : MemoryImage κ) :
+    ∀ a n, wordsFromR d L a n = wordsFrom (rdR d L) a n
   | _, 0 => rfl
-  | _, n + 1 => congrArg (_ :: ·) (wordsFromR_eq d L R _ n)
+  | _, n + 1 => congrArg (_ :: ·) (wordsFromR_eq d L _ n)
 
 /-! ## Frames -/
 

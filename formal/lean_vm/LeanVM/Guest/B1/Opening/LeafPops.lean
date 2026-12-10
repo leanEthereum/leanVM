@@ -75,14 +75,19 @@ theorem SplicePops.congr_ks {ss : List Stmt} {ks ks' : List (List Pop)} {p : Lis
 
 /-! ## The leaf hash and the fold -/
 
-theorem oqBlockT_noWit (pk : ℕ → ℕ) (kL k : ℕ) : noWit (oqBlockT pk kL k) = true := rfl
+theorem oqXorT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) :
+    noWit (oqXorT s pk pr kL k c) = true := by
+  unfold oqXorT; dsimp only; split_ifs <;> rfl
 
-theorem oqLastT_noWit (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : noWit (oqLastT s pk kL) = true := by
-  unfold oqLastT; dsimp only; split_ifs <;> rfl
+theorem oqBlockT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) :
+    noWit (oqBlockT s pk pr kL k) = true := by
+  unfold oqBlockT
+  split_ifs
+  · rfl
+  · rw [noWit_append, noWit_flatten_map fun c _ => oqXorT_noWit s pk pr kL k c]; rfl
 
-theorem oqLeafT_noWit (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : noWit (oqLeafT s pk kL) = true := by
-  unfold oqLeafT
-  rw [noWit_append, noWit_flatten_map fun _ _ => oqBlockT_noWit _ _ _, oqLastT_noWit]; rfl
+theorem oqLeafT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : noWit (oqLeafT s pk pr kL) = true :=
+  noWit_flatten_map fun _ _ => oqBlockT_noWit _ _ _ _ _
 
 theorem oqRoundT_noWit (s : Oq) (coefs x : V) (b F j : ℕ) : noWit (oqRoundT s coefs x b F j) = true := by
   unfold oqRoundT; dsimp only

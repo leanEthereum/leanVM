@@ -41,7 +41,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## What a call establishes, at given words and openings -/
 
 /-- **What a call establishes, at the words `xs` and the openings `os`**, from the state `S` its
-token names. -/
+pointer names. -/
 def OpenOutW (rd : Reader) (μ r lanes : ℕ) (root : Digest256) (S : KeccakState) (target cur : E)
     (rets : List E) (xs : List E) (os : List (List Opening)) : Prop :=
   ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)),
@@ -55,10 +55,10 @@ def OpenOutW (rd : Reader) (μ r lanes : ℕ) (root : Digest256) (S : KeccakStat
 
 /-! ## The statement -/
 
-/-- **`open_stacked` is sound with its witness `osW`**, in the program `P`: on a table's reader
+/-- **`open_stacked` is sound with its witness `osW`**, in the program `P`: on a reader
 `rd` of a memory image of `2^κ` words, `11 ≤ κ ≤ 32` (the query windows' range checks), under a
 call relation `C ≤ Rel` unfolding at the frame map `V`, a valuation `σ` holding the body of the
-size of `μ` on the rate's selector, the token `fs0` naming the state `S`, the claim `target`, the
+size of `μ` on the rate's selector, the pointer `fs0` naming the state `S`, the claim `target`, the
 root's two cells, `g^placed` for the `placed ≤ 2^μ` words stacked, the cursor, the window and split
 tables `tabs` and the exponent table at `sq`, returning `rets`, gives `OpenOutW` at the words and
 openings `osW rd (μ - minOpenLog) r σ V`, the stack's root committed with the lanes the placed
@@ -66,13 +66,13 @@ words fill (`committedLanes placed μ`, which the body pins). -/
 def open_stacked_sound_w_SpecP (P : Program)
     (osW : Reader → ℕ → ℕ → Val → FrameMap → List E × List (List Opening)) :
     Prop :=
-  ∀ {κ : ℕ}, κ ≤ 32 → winTabBits ≤ κ → ∀ (L : MemoryImage κ) (rd : Reader), rd.read = L.read →
-    rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ (C : CallRel) (V : FrameMap),
+  ∀ {κ : ℕ}, κ ≤ 32 → winTabBits ≤ κ → ∀ (L : MemoryImage κ) (rd : Reader), rd = L.read →
+    ∀ (C : CallRel) (V : FrameMap),
     UnfoldsVP P rd C V →
     CallRel.Le C (P.Rel rd) →
     ∀ (μ r placed : ℕ), minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 → placed ≤ 2 ^ μ →
       ∀ (root : Digest256) (fs0 : E) (S : KeccakState) (target root0 root1 cur tabs sq : E)
-        (rets : List E) (fn : Fn) (σ : Val), rd.TokenOf fs0 S → (root0, root1) = digestHalves root →
+        (rets : List E) (fn : Fn) (σ : Val), PtrOf rd fs0 S → (root0, root1) = digestHalves root →
         WinTabs rd tabs → SplitTabs rd tabs → ExpTables rd sq →
         P.find? (openName μ) = some fn →
         fn.params.map σ = [rateSel r, fs0, target, root0, root1, gen ^ placed, cur, tabs, sq] →

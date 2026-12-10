@@ -382,6 +382,9 @@ def count_parts(g, OPS):
         OPS, 'kcVtW', '`verify_tables`\' instructions (`B1.VerifySub.vtWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('verify_tables')))])]
 
+# a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)
+SPONGE = {k: (0, 0) for k in fnrules.names('verify_tables')}
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [

@@ -122,7 +122,7 @@ theorem valExpB_sound {body : List Stmt} {v : V} {lo hi : ℕ} {es : List Ev} {v
 /-- **A value a spine range checks against a constant** (`rcExpS`) is `g^e`, `e < hi`, on a memory of at most `2^32`
 words. -/
 theorem rcExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {lo hi : ℕ} {sp : List Ev}
-    (hh : ∀ e ∈ sp, e.Holds (Reader.freeOf Lm.read) σ) (h : CoreMode.rcExpS v lo hi sp = true) :
+    (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (h : CoreMode.rcExpS v lo hi sp = true) :
     ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
   unfold CoreMode.rcExpS at h
   rw [Bool.and_eq_true] at h
@@ -166,7 +166,7 @@ theorem rcExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} 
 /-- **A value a body pins** (`valExpRB`) is `g^e`, `lo ≤ e < hi`, on a returning path whose events hold on a memory
 of at most `2^32` words. -/
 theorem valExpRB_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {body : List Stmt} {v : V} {lo hi : ℕ}
-    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ)
+    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ)
     (h : CoreMode.valExpRB body v lo hi = true) : ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
   unfold CoreMode.valExpRB at h
   rcases Bool.or_eq_true_iff.mp h with h | h
@@ -191,7 +191,7 @@ variable {r : Ref}
 returning path (`valExpRB_sound`) or a parameter of the caller's, bounded by the caller's `ExpCQ`, the callee's parameter
 that argument's word. -/
 theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ExpCQ L) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
     cc hcc σ bufs kids hJt fn hf v hv
   have hct : c.taken = true := by

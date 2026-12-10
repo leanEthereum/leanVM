@@ -326,8 +326,8 @@ def atomEqb : Atom → Atom → Bool
   | .mul d a b, .mul d' a' b' => vEqb d d' && vEqb a a' && vEqb b b'
   | .copy d a, .copy d' a' => vEqb d d' && vEqb a a'
   | .load d p o, .load d' p' o' => vEqb d d' && vEqb p p' && o == o'
-  | .keccak m t o i f, .keccak m' t' o' i' f' =>
-      vsEqb m m' && vEqb t t' && vsEqb o o' && i == i' && decide (f = f')
+  | .keccak m o i f, .keccak m' o' i' f' => vsEqb m m' && vsEqb o o' && i == i' && decide (f = f')
+  | .frameAddr p r, .frameAddr p' r' => vEqb p p' && vsEqb r r'
   | a, b => decide (a = b)
 
 theorem atomEqb_sound {a b : Atom} (h : atomEqb a b = true) : a = b := by
@@ -335,7 +335,7 @@ theorem atomEqb_sound {a b : Atom} (h : atomEqb a b = true) : a = b := by
     vsEqb_iff, beq_iff_eq, Bool.false_eq_true] at h <;>
     first | exact h | (rw [h.1, eEqb_sound h.2]) | (obtain ⟨⟨h1, h2⟩, h3⟩ := h; subst h1 h2 h3; rfl) |
       (obtain ⟨h1, h2⟩ := h; subst h1 h2; rfl) |
-      (obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h; subst h1 h2 h3 h4 h5; rfl)
+      (obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h; subst h1 h2 h3 h4; rfl)
 
 mutual
 /-- Statements compared structurally. -/

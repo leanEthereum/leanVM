@@ -350,7 +350,7 @@ theorem splitXmssOne_le : ∀ raws : List (List E × LeanXmss.SignatureFields),
     split_ifs <;> link_norm <;> rw [Nat.succ_mul] <;> omega
 
 /-- **The raw leanSPHINCS checks split**, each of eight cells. -/
-theorem splitSphincsOne_le : ∀ raws : List (List E × Sphincs.SignatureFields),
+theorem splitSphincsOne_le : ∀ raws : List (List E × Sphincs.Signature),
     (∀ r ∈ raws, r.1.length = 8) →
       Auto.LeanVM.Ram.Decoder.splitSphincsOne.c0.price raws ≤ raws.length * 2850000 + 100
   | [], _ => by
@@ -362,11 +362,9 @@ theorem splitSphincsOne_le : ∀ raws : List (List E × Sphincs.SignatureFields)
     have := sphincsOfCells_le (h r List.mem_cons_self)
     have := sphincsCells_le (Node.LeanSphincsClaim.ofCells r.1)
     have := beq_le (Node.LeanSphincsClaim.ofCells r.1).cells r.1
-    have := sphincsSigBytes_le r.2 []
-    have hn : Sphincs.signatureByteCount = 9930 := rfl
     rw [Auto.LeanVM.Ram.Decoder.splitSphincsOne.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, length_sphincsSigBytes, hn,
-      Node.LeanSphincsClaim.cells, length_packedClaimCells] at *
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Node.LeanSphincsClaim.cells,
+      length_packedClaimCells] at *
     split_ifs <;> link_norm <;> rw [Nat.succ_mul] <;> omega
 
 end

@@ -40,7 +40,7 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 /-- **A table block's selector.** -/
-theorem vt_selblock {rd : Reader} (hrd : rd.read = Lm.read) {σ : Val} (h : VtH rd σ)
+theorem vt_selblock {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     {w b t pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtSelT w b t prev)
       ((vtAt pos).take (vtSelT w b t prev).length) = true)

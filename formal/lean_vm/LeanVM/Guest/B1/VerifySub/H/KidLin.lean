@@ -201,7 +201,7 @@ theorem claims_values (hbl : bytecode.length = 2 ^ 23) :
 
 /-- **The sent claims**: all but claim `170`, `KECCAK`'s index column's. -/
 theorem sent_eq (hbl : bytecode.length = 2 ^ 23) :
-    Tables.sentClaims S.claims = S.claims.take 170 ++ S.claims.drop 171 := by
+    S.claims = S.claims.take 170 ++ S.claims.drop 171 := by
   have hc := S.claims_columns hbl
   obtain ⟨a1, a2, a3⟩ := vtAll_idx
   refine filter_skip _ _ 170 (fun x hx ↦ ?_) (fun x hx ↦ ?_) (fun x hx ↦ ?_)
@@ -212,7 +212,7 @@ theorem sent_eq (hbl : bytecode.length = 2 ^ 23) :
 /-- **The sent claims' values**: the bus's four, the tables' `219` words, the public input's
 two. -/
 theorem sent_values (hbl : bytecode.length = 2 ^ 23) :
-    (Tables.sentClaims S.claims).map (·.value) = S.H.xs4 ++ S.ysT ++ S.H.pcW := by
+    S.claims.map (·.value) = S.H.xs4 ++ S.ysT ++ S.H.pcW := by
   have h4 : S.H.xs4.length = 4 := (S.H_run hbl).1.hx4
   have hy := S.ysT_length hbl
   rw [S.sent_eq hbl, List.map_append, List.map_take, List.map_drop, S.claims_values hbl]

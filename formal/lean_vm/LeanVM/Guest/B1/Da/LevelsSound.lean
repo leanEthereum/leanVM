@@ -60,12 +60,12 @@ theorem off_lt {k lvl : ℕ} (hk : k ≤ 10) : off k lvl < 2 ^ 64 := by
 
 /-- **A checked specialization computes its meaning.** -/
 theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
-    ∀ (rd : Reader), rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ (args rets : List E),
+    ∀ (rd : Reader) (args rets : List E),
       coreProgram.Rel rd (daLevelsName k) args rets → MeaningDaLevels k rd args rets := by
   unfold dlEntryOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
   obtain ⟨⟨⟨⟨⟨-, hname⟩, hidx⟩, hlen⟩, hdl⟩, hloops⟩ := hok
-  intro rd hfr hrows args rets hrel
+  intro rd args rets hrel
   rw [← hname, hidx] at hrel
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem (find_of_idx hlen) _ _).mp hrel
   unfold dlOk at hdl
@@ -94,7 +94,7 @@ theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
       exact loop_sound (ps := [gen ^ 2 ^ (k - lvl - 1), σ (.n (valf% «da_levels» "tree"))])
         (N := gen ^ 2 ^ (k - lvl - 1)) (m := 2 ^ (k - lvl - 1)) (by unfold ordG; omega) rfl
         (fun y hy => by
-          obtain ⟨h1, h2⟩ := lvl_step hfr hrows hj hjl hlok (off_lt hk) (off_lt hk) hy
+          obtain ⟨h1, h2⟩ := lvl_step hj hjl hlok (off_lt hk) (off_lt hk) hy
           exact ⟨h1 _ _ rfl, h2⟩)
         (fun hne => by simpa using guardPow_sound (hguards lvl hl) hall (by omega) hne)
     -- the nodes

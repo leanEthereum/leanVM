@@ -11,7 +11,7 @@ the bits of one state per segment, the weight of bit `j` of instance `i` of pack
 consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
 a claim on the states after a round into one on the states before it. The claim on the output
 weighs its bits; the VM's weighs its words (`outputWords`, `Layout.lean`): the `25` lanes, the
-piece of its bytes `16` and `17` that `KECCAK`'s truncated output writes, then the value windows.
+piece of its bytes `16` and `17`, then the value windows a placed write writes.
 -/
 
 @[expose] public section

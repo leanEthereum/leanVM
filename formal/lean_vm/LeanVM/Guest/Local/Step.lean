@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Exec
-public import LeanVM.Guest.LogicKeccak
 import LeanVM.Parameters.Field
 
 /-!
@@ -18,8 +17,8 @@ The emitter's soundness proofs follow the run of the machine through a compiled 
 offsets, not by the executor's segments. At offset `w`, with `SafeReached k`
 at `(g^(entry + w), fp)`:
 
-* a plain instruction (not a `JUMP`) holds (`InsHolds`, a `KECCAK` at its row of the table `T`) and
-  the run goes on at `w + 1` with `k - 1` steps left (`step_plain`);
+* a plain instruction (not a `JUMP`) holds (`InsHolds`) and the run goes on at `w + 1` with
+  `k - 1` steps left (`step_plain`);
 * a `JUMP` reads three words of `K` and the run goes on at `w + 1` if the condition is `0`, at
   the registers it reads otherwise (`step_jump`); so a `JUMP` whose condition is known to be `0`
   falls through (`step_zero`), and one whose condition is known nonzero goes where its target
@@ -28,8 +27,8 @@ at `(g^(entry + w), fp)`:
   callee's return registers stored by the `DEREF`s before the jump, `call_extra`), or, in the
   executor's vocabulary, any `Kind` (`step_kind`).
 
-`OffHolds w` is what the run passing `w` establishes about the final memory and the `KECCAK`
-table `T`: since memory is write-once, it holds forever after.
+`OffHolds w` is what the run passing `w` establishes about the final memory: since memory is
+write-once, it holds forever after.
 -/
 
 namespace LeanVM.Guest.Local
@@ -40,18 +39,22 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 section Defs
 
-variable {κ : ℕ} (L : MemoryImage κ) (rd : Core.Reader) (fp : K)
+variable {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (fp : K)
 
 /-- What an instruction at pc `pc` checks when the run passes it: a `JUMP`'s cells are words of
-`K` (`Atom.jump`), any other instruction holds of the memory and the `KECCAK` table `rd` reads
-(`InstrHolds`). -/
+`K` (`Atom.jump`), any other instruction `Holds` with the hinted values `free`. -/
 def InsHolds (pc : ℕ) : OffsetInstruction → Prop
-  | .jump oc od of => (Exec.Atom.jump oc od of).Holds L rd fp
-  | ins => InstrHolds L rd pc fp ins
+  | .jump oc od of => (Exec.Atom.jump oc od of).Holds L free fp
+  | .xor a b c => Guest.Holds L free pc fp (.xor a b c)
+  | .mul a b c => Guest.Holds L free pc fp (.mul a b c)
+  | .set o k0 k1 => Guest.Holds L free pc fp (.set o k0 k1)
+  | .deref o1 o2 o3 m => Guest.Holds L free pc fp (.deref o1 o2 o3 m)
+  | .keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm flags =>
+    Guest.Holds L free pc fp (.keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm flags)
 
 /-- What offset `w` of a function at `entry` with code `code` checks when the run passes it. -/
 def OffHolds (entry : ℕ) (code : List OffsetInstruction) (w : ℕ) : Prop :=
-  ∀ ins, code[w]? = some ins → InsHolds L rd fp (entry + w) ins
+  ∀ ins, code[w]? = some ins → InsHolds L free fp (entry + w) ins
 
 end Defs
 
@@ -66,7 +69,13 @@ end Cells
 
 section Lemmas
 
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {fp : K}
+
+theorem insHolds_of_nonJump {pc : ℕ} {ins : OffsetInstruction} (hj : ins.isJump = false)
+    (h : Guest.Holds L free pc fp ins) : InsHolds L free fp pc ins := by
+  cases ins with
+  | jump => simp [OffsetInstruction.isJump] at hj
+  | _ => exact h
 
 /-- A one-entry environment of a known cell holds. -/
 theorem envHolds_single {o : ℕ} {s : Sym} (h : CellIs L fp o s) :
@@ -88,45 +97,31 @@ end Lemmas
 
 section Step
 
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {entry : ℕ}
-  {code : List OffsetInstruction}
+variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {fp : K}
+  {entry : ℕ} {code : List OffsetInstruction}
 
 /-- **A plain offset**: it holds, and the run goes on at the next one with a step fewer. -/
-theorem step_plain (T : KeccakTable prog L R) (hf : Fetches prog entry code) {w k : ℕ}
-    {ins : OffsetInstruction} (hw : code[w]? = some ins) (hj : ins.isJump = false)
-    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L T.reader fp entry code w ∧
-      SafeReached prog L k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
+theorem step_plain (hf : Fetches prog entry code) {w k : ℕ} {ins : OffsetInstruction}
+    (hw : code[w]? = some ins) (hj : ins.isJump = false)
+    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k', k = k' + 1 ∧ OffHolds L free fp entry code w ∧
+      SafeReached prog L free k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
   obtain ⟨hfe, hpc⟩ := hf w ins hw
-  have key : ∃ k', k = k' + 1 ∧ InsHolds L T.reader fp (entry + w) ins ∧
-      SafeReached prog L k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
-    obtain ⟨k', rfl, hh, hs⟩ := SafeReached.plain T hfe hpc hj h
-    cases ins with
-    | jump => simp [OffsetInstruction.isJump] at hj
-    | _ => exact ⟨k', rfl, hh, hs⟩
-  obtain ⟨k', rfl, hh, hs⟩ := key
+  obtain ⟨k', rfl, hh, hs⟩ := h.fallThrough hfe hpc hj
   refine ⟨k', rfl, fun ins' hw' ↦ ?_, hs⟩
   obtain rfl := Option.some.inj (hw.symm.trans hw')
-  exact hh
-
-/-- **A plain offset**, a `KECCAK` read through the reader of the table `R` (`tableReader`): it
-holds, and the run goes on at the next one with a step fewer. -/
-theorem step_plainG (hT : KeccakTable prog L R) (hf : Fetches prog entry code) {w k : ℕ}
-    {ins : OffsetInstruction} (hw : code[w]? = some ins) (hj : ins.isJump = false)
-    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L (KeccakTable.tableReader prog L R) fp entry code w ∧
-      SafeReached prog L k' ⟨addressOfIndex (entry + w + 1), fp⟩ :=
-  step_plain hT hf hw hj h
+  exact insHolds_of_nonJump hj hh
 
 /-- **A `JUMP` offset**: it holds, and the run goes on at the next offset if its condition is
 `0`, at the registers it reads otherwise. -/
-theorem step_jump {rd : Core.Reader} (hf : Fetches prog entry code) {w k oc od of : ℕ}
+theorem step_jump (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of))
-    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' c d f, k = k' + 1 ∧ OffHolds L rd fp entry code w ∧
+    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k' c d f, k = k' + 1 ∧ OffHolds L free fp entry code w ∧
       L.read (fp * addressOfIndex oc) = some c ∧ L.read (fp * addressOfIndex od) = some d ∧
       L.read (fp * addressOfIndex of) = some f ∧ IsInK c ∧ IsInK d ∧ IsInK f ∧
-      SafeReached prog L k' (if c = 0 then ⟨addressOfIndex (entry + w + 1), fp⟩ else ⟨d.limb 0, f.limb 0⟩) := by
+      SafeReached prog L free k'
+        (if c = 0 then ⟨addressOfIndex (entry + w + 1), fp⟩ else ⟨d.limb 0, f.limb 0⟩) := by
   obtain ⟨hfe, hpc⟩ := hf w _ hw
   obtain ⟨k', r, rfl, ⟨c, d, f, hc, hd, hf', hcK, hdK, hfK, rfl⟩, hs⟩ := h.jump hfe hpc
   refine ⟨k', c, d, f, rfl, fun ins' hw' ↦ ?_, hc, hd, hf', hcK, hdK, hfK, hs⟩
@@ -134,35 +129,36 @@ theorem step_jump {rd : Core.Reader} (hf : Fetches prog entry code) {w k oc od o
   exact ⟨c, d, f, hc, hd, hf', hcK, hdK, hfK⟩
 
 /-- **A `JUMP` on a zero condition falls through.** -/
-theorem step_zero {rd : Core.Reader} (hf : Fetches prog entry code) {w k oc od of : ℕ}
+theorem step_zero (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of)) (h0 : L.read (fp * addressOfIndex oc) = some 0)
-    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L rd fp entry code w ∧
-      SafeReached prog L k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
+    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k', k = k' + 1 ∧ OffHolds L free fp entry code w ∧
+      SafeReached prog L free k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
   obtain ⟨k', c, d, f, rfl, hh, hc, -, -, -, -, -, hs⟩ := step_jump hf hw h
   obtain rfl : c = 0 := Option.some.inj (hc.symm.trans h0)
   exact ⟨k', rfl, hh, by simpa using hs⟩
 
 /-- **A `JUMP` on a nonzero condition goes to the registers it reads.** -/
-theorem step_taken {rd : Core.Reader} (hf : Fetches prog entry code) {w k oc od of : ℕ}
+theorem step_taken (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of)) {c : E} (hc : L.read (fp * addressOfIndex oc) = some c)
-    (hc0 : c ≠ 0) (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' d f, k = k' + 1 ∧ OffHolds L rd fp entry code w ∧
+    (hc0 : c ≠ 0) (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k' d f, k = k' + 1 ∧ OffHolds L free fp entry code w ∧
       L.read (fp * addressOfIndex od) = some d ∧ L.read (fp * addressOfIndex of) = some f ∧
-      IsInK d ∧ IsInK f ∧ SafeReached prog L k' ⟨d.limb 0, f.limb 0⟩ := by
+      IsInK d ∧ IsInK f ∧ SafeReached prog L free k' ⟨d.limb 0, f.limb 0⟩ := by
   obtain ⟨k', c', d, f, rfl, hh, hc', hd, hf', -, hdK, hfK, hs⟩ := step_jump hf hw h
   obtain rfl := Option.some.inj (hc'.symm.trans hc)
   exact ⟨k', d, f, rfl, hh, hd, hf', hdK, hfK, by simpa [hc0] using hs⟩
 
 /-- **A taken `JUMP` leaves by any exit kind its target registers satisfy** (`jumpKind_holds`'
 argument, the kind read off the facts of the cells instead of the executor's environment). -/
-theorem step_kind {rd : Core.Reader} (hf : Fetches prog entry code) {w k oc od of : ℕ}
+theorem step_kind (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of)) {c : E} (hc : L.read (fp * addressOfIndex oc) = some c)
     (hc0 : c ≠ 0) (x : Kind)
     (hx : ∀ d f, L.read (fp * addressOfIndex od) = some d → L.read (fp * addressOfIndex of) = some f →
       IsInK d → IsInK f → x.Regs L fp entry ⟨d.limb 0, f.limb 0⟩)
-    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' r, k = k' + 1 ∧ OffHolds L rd fp entry code w ∧ x.Regs L fp entry r ∧ SafeReached prog L k' r := by
+    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k' r, k = k' + 1 ∧ OffHolds L free fp entry code w ∧ x.Regs L fp entry r ∧
+      SafeReached prog L free k' r := by
   obtain ⟨k', d, f, rfl, hh, hd, hf', hdK, hfK, hs⟩ := step_taken hf hw hc hc0 h
   exact ⟨k', _, rfl, hh, hx d f hd hf' hdK hfK, hs⟩
 
@@ -192,8 +188,8 @@ theorem regs_call {od q e r : ℕ} (hd : CellIs L fp od (.gp e)) {d f : E}
 
 /-- **A call's return registers**: `DEREF fp[q]·g^0 ← pc` at pc `pc` and `DEREF fp[q]·g^1 ← fp`
 store `(g^(pc + 2), fp)` in the callee's frame, which returns there. -/
-theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0 h0 .pc))
-    (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) :
+theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L free pc fp (.deref q 0 h0 .pc))
+    (hfp : Guest.Holds L free pc' fp (.deref q 1 h1 .fp)) :
     ∃ p, L.read (fp * addressOfIndex q) = some p ∧ IsInK p ∧
       retRegs L (p.limb 0) = some ⟨addressOfIndex (pc + 2), fp⟩ := by
   obtain ⟨p, v3, hp, hpK, h3, hs⟩ := hpc

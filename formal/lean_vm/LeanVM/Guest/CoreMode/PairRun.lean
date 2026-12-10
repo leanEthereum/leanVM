@@ -86,11 +86,11 @@ theorem hintsStepH_ok {body : List Stmt} (P : PairCtx) :
       · cases h
     · exact hintsStepH_ok P hs hz h
 
-theorem scan_ok {body : List Stmt} (P : PairCtx) (o1 o2 o3 : ℕ) (t : Bool) :
-    ∀ (f : ℕ) {z : Zip} {r : Zip × Bool}, ZOk body z → scan P o1 o2 o3 t f z = some r → ZOk body r.1
+theorem scan_ok {body : List Stmt} (P : PairCtx) (o1 o2 o3 : ℕ) :
+    ∀ (f : ℕ) {z : Zip} {r : Zip × Bool}, ZOk body z → scan P o1 o2 o3 f z = some r → ZOk body r.1
   | 0, _, _, _, h => by simp [scan] at h
   | f + 1, z, r, hz, h => by
-    change scanStep P o1 o2 o3 t (scan P o1 o2 o3 t f) z = some r at h
+    change scanStep P o1 o2 o3 (scan P o1 o2 o3 f) z = some r at h
     simp only [scanStep, Bool.cond_eq_ite] at h
     split at h
     · rename_i d p off ss heq
@@ -99,7 +99,7 @@ theorem scan_ok {body : List Stmt} (P : PairCtx) (o1 o2 o3 : ℕ) (t : Bool) :
         exact P.nL_ok (hz.next heq) h1
       · split at h
         · obtain ⟨z', h1, h2⟩ := Option.bind_eq_some_iff.mp h
-          exact scan_ok P o1 o2 o3 t f (P.nL_ok (hz.next heq) h1) h2
+          exact scan_ok P o1 o2 o3 f (P.nL_ok (hz.next heq) h1) h2
         · cases h
     · cases h
 
@@ -111,7 +111,7 @@ theorem plainStep_ok {body : List Stmt} (P : PairCtx) (i : ℕ) (ins : OffsetIns
     · rename_i z1 b hs
       simp only [Bool.cond_eq_ite] at h
       split at h
-      · cases h; exact scan_ok P _ _ _ _ _ hz hs
+      · cases h; exact scan_ok P _ _ _ _ hz hs
       · cases h
     · simp only [Bool.cond_eq_ite] at h
       split at h
@@ -498,20 +498,14 @@ theorem hasB_bitsT (t : Exec.Trie Unit) (i : ℕ) : hasB (bitsT t 0 1) i = hasP 
   · exact fun h ↦ ⟨i, h, by ring⟩
 
 /-- The context's oracle and stores, by the tries it was built from. -/
-theorem hasB_ofH_O (X : AlignCtx) (H : HCert) (O S OT ST : Exec.Trie Unit) (i : ℕ) :
-    hasB (PairCtx.ofH X H O S OT ST).O i = hasP O i := hasB_bitsT O i
+theorem hasB_ofH_O (X : AlignCtx) (H : HCert) (O S : Exec.Trie Unit) (i : ℕ) :
+    hasB (PairCtx.ofH X H O S).O i = hasP O i := hasB_bitsT O i
 
-theorem hasB_ofH_S (X : AlignCtx) (H : HCert) (O S OT ST : Exec.Trie Unit) (i : ℕ) :
-    hasB (PairCtx.ofH X H O S OT ST).S i = hasP S i := hasB_bitsT S i
-
-theorem hasB_ofH_OT (X : AlignCtx) (H : HCert) (O S OT ST : Exec.Trie Unit) (i : ℕ) :
-    hasB (PairCtx.ofH X H O S OT ST).OT i = hasP OT i := hasB_bitsT OT i
-
-theorem hasB_ofH_ST (X : AlignCtx) (H : HCert) (O S OT ST : Exec.Trie Unit) (i : ℕ) :
-    hasB (PairCtx.ofH X H O S OT ST).ST i = hasP ST i := hasB_bitsT ST i
+theorem hasB_ofH_S (X : AlignCtx) (H : HCert) (O S : Exec.Trie Unit) (i : ℕ) :
+    hasB (PairCtx.ofH X H O S).S i = hasP S i := hasB_bitsT S i
 
 theorem PairCtx.seq_eq {β : Type} (P : PairCtx) (k : PairCtx → β) : P.seq k = k P := by
-  obtain ⟨X, R, O, S, OT, ST, tv⟩ := P
+  obtain ⟨X, R, O, S⟩ := P
   simp only [PairCtx.seq, AlignCtx.seq_eq, Exec.Trie.seq_eq, natSeq_eq]
 
 end

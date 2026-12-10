@@ -106,9 +106,9 @@ at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_t
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = Tables.nTables ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 31) ∧
     hs.getD 5 0 ≤ 24 ∧
-    ∃ off, σ (.n 203) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
-      σ (.n 204) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
-      σ (.n 205) = gen ^ max 16 (log2Ceil
+    ∃ off, σ (.n 274) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
+      σ (.n 275) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
+      σ (.n 276) = gen ^ max 16 (log2Ceil
         (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ∧
       max 16 (log2Ceil (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ≤ 30
 
@@ -124,11 +124,11 @@ theorem colKappa_probe :
 
 /-- **The placement and the stack's log**: the base's table entries are powers
 `g^τ_t`, and the stack at most `2^30` puts every committed column's log below `31`. -/
-theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd.read = L.read)
+theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hcp : Tables.certify_placement_Spec rd)
     (hexp : ExpTables rd (σ (.n 4)))
     {logMem : ℕ} {ds : List E} (hm : logMem ≤ 32) (hl : ds.length = Tables.nTables)
-    (hkb : ReadsAt rd (σ (.n 61)) (1 :: gen ^ logMem :: ds))
+    (hkb : ReadsAt rd (σ (.n 83)) (1 :: gen ^ logMem :: ds))
     (h : Stmt.HoldsList C rd σ vsPlaceT next kret) :
     PlaceKnown rd σ logMem ds ∧ next := by
   simp only [vsPlaceT, Stmt.HoldsList, Stmt.Holds, vsCall, vsConst, vsMul, vsRange,
@@ -231,11 +231,11 @@ theorem vsT_pre : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT 
 /-- **`VsKnown`** from `certify_placement`'s specification, on a reader of the memory:
 `kappa_base`'s entries below `kbBound`, from the body's first `vsKbAt` statements. -/
 theorem vsKnown_of {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
-    (hrd : rd.read = L.read) (hcp : Tables.certify_placement_Spec rd)
+    (hrd : rd = L.read) (hcp : Tables.certify_placement_Spec rd)
     (σ : Val) (hexp : ExpTables rd (σ (.n 4)))
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
-    ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n 61)) i (ofK (addressOfIndex e)) := by
+    ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n 83)) i (ofK (addressOfIndex e)) := by
   have hκ : κ ≤ 32 := h32.trans (by decide)
   have hκ6 : 6 ≤ κ := by
     have hm := mem_size hκ L (n := 34) (by norm_num) fun j hj ↦ ⟨_, hrd ▸ hexp.1 j hj⟩

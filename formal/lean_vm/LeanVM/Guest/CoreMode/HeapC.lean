@@ -23,13 +23,11 @@ import Mathlib.Algebra.Order.Group.Nat
 
 **Slots.** A signature (`HSig`) speaks of slots: slot `b` below the parameter count is parameter `b`, the next ones the returned words. Its cells (`pre`, `post`) are monomials over slots; its runs (`preR`, `postR`, `CRun`) are the cells `base · g^(stride · j)` for `j` from the exponent of `lo` to below that of `hi` (`CIdx`: a constant, or a slot's word read as `g^y`, `y < 2^62`, `rep`). A run also says that both exponents exist. At a site, slots are words (`slotW`): a call's arguments then its returned words, the function's own parameters then, at a `ret`, the words it returns.
 
-**Events.** A path's events (`walk`) write (`EvW`): an atom of the certificate's kind its `Writes`, an entered call its callee's `post` cells and `postR` runs at its words. `WrittenC` is what the own preconditions and the events so far write. A path is sound (`ReadsOkC`): each atom's reads, and each entered call's callee preconditions at its argument words (with the runs' exponents), are written before; and it returns sound (`PostOkC`): the own guarantees at the words it returns are written by its events.
+**Events.** A path's events (`walk`) write (`EvW`): an atom its `Writes`, an entered call its callee's `post` cells and `postR` runs at its words. `WrittenC` is what the own preconditions and the events so far write. A path is sound (`ReadsOkC`): each atom's reads, and each entered call's callee preconditions at its argument words (with the runs' exponents), are written before; and it returns sound (`PostOkC`): the own guarantees at the words it returns are written by its events.
 
 **The pass** (`chkC`). `heapOk`'s state (`HSt`), plus a run scope (pass-level runs, `PRun`, bounds as monomials, by run serial: first the own `preR`, then each call's callee `postR`), and serials for calls and returns, which key the certificate's witnesses (`HCert.calls`, `HCert.rets`). A witness of a cell (`ptOk`): a write event, a precondition, or a run in scope holding it (`ptRun`: at its lower bound, the bounds a fact; or at a constant index, the bounds constants or a fact); of a run (`rnOk`): a run in scope containing it (`runRun`, the lower bound equal, a smaller constant, or one less with the bounds a fact; the upper equal, a larger constant, or past a fact's constant). A run in scope may also be rebased onto the needed run's base, `t` strides back (`shiftR`, `runRunS`: its constant lower bound plus `t` at most the needed one's), its cells from there being its own. Facts (`facts`): the own `term` and the residuals a witness lists, as exponents in order (`LtF`, both existing). A call checks its callee's `pre` and `preR` at its arguments and pushes its `post` cells and `postR` runs at its words; a `dispatch` checks every arm's and pushes what every arm guarantees; a `callIf c g args` checks and pushes only the runs whose bounds are the two operands of `c`'s sum (`c = lo + hi`: not entered, `lo = hi` and the run is empty); a `ret` checks the own `post`, `postR` at the parameters and its words. A run in scope asserts only that its cells are written for the exponents its bounds have (`RunF`); the exponents a coverage needs come from the facts and from constants below `2^62`. The parameters are their own bases from the start (`paramEnv`).
 
 **Values.** A call names its returned words by its callee's `retM` (monomials over the arguments; a `dispatch`, those every arm gives), which a `ret` checks of the words it returns (`retMC`, `RetMOk`); a read whose witness is a load event of its very cell takes the word stored there (`hvDef`: memory is written once, `SvOk`); a `mul d q b` listing `q` (`HCert.divs`) with `b` a constant `g^k` names `q = d / g^k` (`divOf`). A function may name the word stored at a `post` cell (`postV`, `RetVOk`: by the load event its witness is, `retVC`); a call stores it at that cell's point serial (`postVE`), so a read of the cell takes it as from a load event.
-
-**Kinds.** A certificate's pass tracks one kind of fact (`HCert.tok`): written words, or cells holding a `KECCAK` token. Its `load`s of a value of the other kind (`HCert.tv`) and, in the token pass, its hints are not its events (`CX.own`, `HCert.kindOk`): no read checked, no write event, the loaded value named as a read would (`atomO`). The two passes of a function are this check at `HCert.atK κ` and the callees' views `sigK κ` (`HeapTok.lean`).
 
 **Joins.** After an `ite` or a `match`, the scope is the one before it with, in addition, the cells, runs, pointer facts and pointer runs that every block able to fall through (not ending in a top-level `ret`, `endsRet`) added, at the first such block's serials (`joinSt`): whichever falls through wrote them. An `ite`'s zero branch keeps the equation `a = b` of its guard's sum `c = a + b` (`zeroEq`: characteristic 2), so a run whose bounds are one word by the kept equations has no cell (`emptyE`). The certificate may list `ite`s (`HCert.dups`, by guard) whose continuation the pass checks in each branch (`dupB`): the `ret` after an `ite` that only one branch's writes reach.
 
@@ -197,9 +195,6 @@ structure CX where
   fas : List (ℕ × ℕ)
   /-- The cells whose words are the values `DB + k` (`HCert.ders`). -/
   ders : List CCell
-  /-- The pass's kind and the token values (`HCert.tok`, `HCert.tv`). -/
-  tok : Bool
-  tv : List ℕ
 
 /-- `heapOk`'s part. -/
 def CX.toH (X : CX) : HX := ⟨X.pows, X.R, X.pre⟩
@@ -207,7 +202,7 @@ def CX.toH (X : CX) : HX := ⟨X.pows, X.R, X.pre⟩
 /-- The site under the further branch conditions `l`. -/
 def CX.ext (X : CX) (l : List CCond) : CX :=
   ⟨X.pows, X.R, X.pre, X.C, X.T, X.res, X.dv, X.hv, X.ga, X.sigOf, X.sig, X.params, l ++ X.path, X.eqk, X.fas,
-    X.ders, X.tok, X.tv⟩
+    X.ders⟩
 
 /-- Two branch conditions are equal. -/
 def CCond.beq : CCond → CCond → Bool
@@ -1241,25 +1236,11 @@ noncomputable def longRun (st : CSt) : Atom → Option PRun
     | none => none
   | _ => none
 
-/-- An atom of the pass's kind (`HCert.kindOk`). -/
-noncomputable def CX.own (X : CX) (a : Atom) : Bool := kindB X.tok X.tv a
-
-/-- **An atom of the other kind**: a `load` names its value as a read would (`hvDef`, `gwDef`, its cell its source),
-no read checked, no write event; a hint nothing. -/
-noncomputable def atomO (X : CX) (st : CSt) : Atom → Option CSt
-  | .load d p off => match monoOf st.env p with
-    | some m => (m.shift off).seq fun c ↦ some (((match readWitT X.R d p off with
-        | some w => hvDef X st c d w
-        | none => st).seq fun st1 ↦ gwDef X.sig st1 c d).seq fun st2 ↦ st2.srcPut d c)
-    | none => some st
-  | _ => some st
-
-/-- **An atom**: its equation kept (`eqAt`), then, of the pass's kind (`CX.own`), a long hint's run (`longRun`) or
-`atomC0`, else `atomO`. -/
+/-- **An atom**: its equation kept (`eqAt`), then a long hint's run (`longRun`) or `atomC0`. -/
 noncomputable def atomC (X : CX) (st : CSt) (a : Atom) : Option CSt :=
-  (eqAt X st a).seq fun st ↦ bif X.own a then (match longRun st a with
+  (eqAt X st a).seq fun st ↦ match longRun st a with
     | some r => some (st.pushR r)
-    | none => atomC0 X st a) else atomO X st a
+    | none => atomC0 X st a
 
 /-! ## Joins -/
 
@@ -1597,12 +1578,12 @@ noncomputable def heapOkC1 (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H 
     faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas &&
     H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
       (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦ (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
-        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩ with
+        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ with
         | some st0 => match H.sig.term with
-          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩
+          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩
               (bodyC H.dups f.body) st0).isSome
           | [(.val 0, ei)] => H.sig.retM.isEmpty && H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty &&
-            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.tok, H.tv⟩ f ei st0
+            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ f ei st0
           | _ => false
         | none => false
 

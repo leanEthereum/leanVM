@@ -32,9 +32,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- The layout's words at its addresses, `0` elsewhere. -/
-noncomputable def freshRd (L : Layout) : Reader := Reader.freeOf fun a ↦ some ((Tables.layRd L a).getD 0)
+noncomputable def freshRd (L : Layout) : Reader := fun a ↦ some ((Tables.layRd L a).getD 0)
 
-theorem lowDef_freshRd (κ : ℕ) (L : Layout) : LowDef κ (freshRd L) := ⟨rfl, fun _ _ ↦ rfl⟩
+theorem lowDef_freshRd (κ : ℕ) (L : Layout) : LowDef κ (freshRd L) := fun _ _ ↦ rfl
 
 theorem memL_freshRd {L : Layout} (hd : DisjL L) (hl : ∀ q ∈ L, q.1 + q.2.length < 2 ^ 64 - 1) :
     MemL (freshRd L) L := by

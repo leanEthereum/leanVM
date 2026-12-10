@@ -270,55 +270,6 @@ pub fn tables() -> [&'static dyn Table; N_TABLES] {
 /// Each table's least log height: 0, but the Keccak reduction's block of steps for `KECCAK`.
 pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, crate::keccak::MIN_STEPS.ilog2() as usize];
 
-/// Per cell a `KECCAK` reads, the nine message cells then the four capacity cells, its operand (an index into
-/// [`KeccakOp`]'s offsets) and the step past it.
-#[rustfmt::skip]
-const KECCAK_CELLS: [(usize, u32); isa::STATE_CELLS] =
-    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0), (8, 0), (8, 1), (8, 2), (8, 3)];
-/// The offset operands of the output run and of the split cell's low part.
-const OPERAND_OUT: usize = 9;
-const OPERAND_LO: usize = 10;
-
-/// A `KECCAK`'s operands: its eleven offsets (the six `m`, `run`, `b8`, `cap`, `out`, `lo`) and its flags.
-#[derive(Clone, Copy)]
-pub(crate) struct KeccakOp {
-    pub(crate) offsets: [u32; 11],
-    pub(crate) flags: isa::KeccakFlags,
-}
-
-impl KeccakOp {
-    pub(crate) fn of(op: &Op) -> Self {
-        match *op {
-            Op::Keccak {
-                m,
-                run,
-                b8,
-                cap,
-                out,
-                lo,
-                flags,
-            } => Self {
-                offsets: [m[0], m[1], m[2], m[3], m[4], m[5], run, b8, cap, out, lo],
-                flags,
-            },
-            op => unreachable!("not a KECCAK: {op:?}"),
-        }
-    }
-
-    pub(crate) fn cell_parts(&self, c: usize) -> (u32, u32) {
-        let (operand, step) = KECCAK_CELLS[c];
-        (self.offsets[operand], step)
-    }
-
-    pub(crate) fn out(&self) -> u32 {
-        self.offsets[OPERAND_OUT]
-    }
-
-    pub(crate) fn lo(&self) -> u32 {
-        self.offsets[OPERAND_LO]
-    }
-}
-
 // ---- XOR / MUL ---------------------------------------------------------------
 
 /// `XOR` and `MUL_NATIVE` share their column layout, flushes, and fill; they
@@ -582,10 +533,11 @@ impl Table for JumpTable {
 
 // ---- KECCAK ---------------------------------------------------------------------
 
-/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the six `m` cells
-/// and `b8` addressed independently, the `run` cells consecutive, in the layout the flag `in_odd` names, and whose
-/// capacity lanes the four cells from `cap` give. The input lanes are `q_keccak`'s slots, and the output and input
-/// words' claims go to the Keccak reduction ([`crate::cpu::keccak_value`]). The table has no identity.
+/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the four `m` cells
+/// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
+/// whose capacity lanes the four cells from `cap` give; under `val` input bytes 40..76 are the two value slots' `x`.
+/// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
+/// ([`crate::cpu::keccak_value`]). The table has no identity.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -596,8 +548,8 @@ pub(crate) mod keccakt {
     pub const FP: usize = 1;
     pub const FLAG_WORD: usize = 2; // the flags, one word
     pub const FILL1: usize = 3; // a placed write's partial limbs' other bytes
-    pub const O_M0: usize = 4; // the g-powers of the eleven offset operands, as `KeccakOp` orders them
-    pub const FILL: usize = O_M0 + 11; // the read limb that holds no lane
+    pub const O_M0: usize = 4; // the g-powers of the ten offset operands, as `isa::KeccakOp` orders them
+    pub const FILL: usize = O_M0 + 10; // the read limb that holds no lane
     pub const FILL0: usize = FILL + 1; // a placed write's untouched limb
     pub const V_IN: usize = FILL0 + 1; // the 25 input lanes, in lane order …
     pub const V_OUT: usize = V_IN + STATE_LANES; // … the output words
@@ -639,12 +591,17 @@ impl Table for KeccakTable {
         let rows = &ctx.trace.keccak;
         let height = ctx.height;
         ctx.runs(out, rows.len(), |start, len, buf: &mut [[F64; RUN]; N]| {
+            let mut inputs = [[0; STATE_LANES]; RUN];
+            for (j, lanes) in inputs[..len].iter_mut().enumerate() {
+                *lanes = std::array::from_fn(|l| ctx.keccak_inputs[l * height + start + j].0);
+            }
+            // The run's permutations together, the batched one.
+            let mut outputs = inputs;
+            primitives::hash::keccak_f_many(&mut outputs[..len]);
             for j in 0..len {
-                let row = start + j;
-                let r = ctx.trace.keccak.get(row);
-                let k = KeccakOp::of(&ctx.prog[r.pc as usize]);
+                let r = ctx.trace.keccak.get(start + j);
+                let k = isa::KeccakOp::of(&ctx.prog[r.pc as usize]);
                 let word = k.flags.word().expect("a program's flags encode");
-                let mut lanes: [u64; STATE_LANES] = std::array::from_fn(|l| ctx.keccak_inputs[l * height + row].0);
                 let mut v = [F64::ZERO; N];
                 v[PC] = ctx.g_at(r.pc);
                 v[FP] = ctx.g_at(r.fp);
@@ -652,9 +609,8 @@ impl Table for KeccakTable {
                 v[FLAG_WORD] = F64(word);
                 let [fill, fill0, fill1] = r.fill;
                 (v[FILL], v[FILL0], v[FILL1]) = (F64(fill), F64(fill0), F64(fill1));
-                v[V_INW..R0].copy_from_slice(&verifier::keccak::input_words(&lanes, word, fill1).map(F64));
-                primitives::hash::keccak_f(&mut lanes);
-                v[V_OUT..V_INW].copy_from_slice(&verifier::keccak::output_words(&lanes).map(F64));
+                v[V_INW..R0].copy_from_slice(&verifier::keccak::input_words(&inputs[j], word, fill1).map(F64));
+                v[V_OUT..V_INW].copy_from_slice(&verifier::keccak::output_words(&outputs[j]).map(F64));
                 v[R0..RBC].copy_from_slice(&r.r.map(|c| ctx.g_at(c)));
                 v[RBC] = ctx.g_at(r.bytecode_read);
                 for (column, value) in buf.iter_mut().zip(v) {

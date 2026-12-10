@@ -241,7 +241,7 @@ theorem allocs_qgrind (s : OsSt) : (osQGrind s).1.filterMap Stmt.allocSz = [] :=
 theorem allocs_positions (c : OsCfg) (lvl : ℕ) (s : OsSt) :
     (osPositions c lvl s).1.filterMap Stmt.allocSz = [] := rfl
 
-theorem allocs_lam (c : OsCfg) (s : OsSt) : (osLam c s).1.filterMap Stmt.allocSz = [] := rfl
+theorem allocs_lam (c : OsCfg) (s : OsSt) : (osLam s).1.filterMap Stmt.allocSz = [] := rfl
 
 theorem allocs_hsMid (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osHsMid c lvl lv s).1.filterMap Stmt.allocSz = [] :=

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesComplete1
 
-  The completeness of a deeper position's fold, at the honest values.
+  The completeness of a deeper position's row: its padding run and its fold, at the honest
+  values.
 -/
 
 module
@@ -17,6 +18,7 @@ import Mathlib.Data.List.GetD
 
 With the valuation `σ` the honest values `d.val` on the row's range (`d.Hv σ`):
 
+* `oqPad_complete`, `oqPad_block`: the padding run, when emitted;
 * `oqFold_block`: the fold, the rounds in memory at `coefs` (`RoundsAt`), the point `x`, its
   loads where `Q` says.
 -/
@@ -51,6 +53,36 @@ theorem v_lt_e : d.v < d.e := Nat.lt_succ_self _
 /-- The query's index `i` before the fold's value. -/
 theorem hv_of {σ : Val} (hv : d.Hv σ) {i : ℕ} (h1 : d.b ≤ i) (h2 : i ≤ d.v) : σ (.n i) = d.val i :=
   hv i h1 (by have := d.v_lt_e; omega)
+
+/-! ## The padding run -/
+
+theorem oqPad_complete (he : d.emit = true) (hv : d.Hv σ) :
+    ∀ a, Stmt.atom a ∈ oqPadT (oqK1 d.s d.b) → a.Holds rd σ := by
+  have hk1 := d.k1_eq
+  have hkL := d.kL_eq
+  have hc := d.ch_eq
+  have hcv := d.ch_le_v
+  have hpl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
+  have v : ∀ i < 5, σ (.n (d.k1 + i)) =
+      [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD i 0 := fun i hi => by
+    rw [d.hv_of hv (by omega) (by omega), val_pad d he hi]
+  intro a ha
+  simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  rcases ha with rfl | rfl | rfl | rfl | rfl
+  · show σ (.n d.k1) = _
+    simpa using v 0 (by omega)
+  · show σ (.n (d.k1 + 1)) = _
+    simpa using v 1 (by omega)
+  · show σ (.n (d.k1 + 2)) = _
+    simpa using v 2 (by omega)
+  · show σ (.n (d.k1 + 3)) = _
+    simpa using v 3 (by omega)
+  · show σ (.n (d.k1 + 4)) = _
+    simpa using v 4 (by omega)
+
+theorem oqPad_block {Q : E → ℕ → Prop} (he : d.emit = true) (hv : d.Hv σ) :
+    BlockOkQ rd σ Q (oqPadT (oqK1 d.s d.b)) :=
+  blockOkQ_of_quiet rfl (d.oqPad_complete he hv)
 
 /-! ## The fold -/
 
