@@ -21,7 +21,7 @@ mod ring_switch;
 mod transcript;
 mod whir;
 
-pub use bytecode::{Bytecode, KECCAK_FLAG_SLOT, keccak_flags_are_valid};
+pub use bytecode::{Bytecode, KECCAK_BYTECODE_FLAG_SLOT, keccak_flags_are_valid};
 pub use field::{E, K};
 pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,

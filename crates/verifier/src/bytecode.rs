@@ -108,7 +108,9 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         (0..3).all(|s| slot(s) == 0)
             && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
-                Some(OP_KECCAK) => keccak_flags_are_valid(slot(KECCAK_FLAG_SLOT)) && zero_from(KECCAK_FLAG_SLOT + 1),
+                Some(OP_KECCAK) => {
+                    keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
+                }
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -120,7 +122,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
 }
 
 /// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
-pub const KECCAK_FLAG_SLOT: usize = 14;
+pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
 
 /// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; not both the two-cell write
 /// and the whole state; at most one placed write, a mode of the two-cell write in the even output layout; the value

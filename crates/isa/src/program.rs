@@ -12,7 +12,7 @@ const BYTECODE_OPERANDS: usize = 11;
 /// The bus tuple coordinate of the opcode: a bytecode tuple leads with its tag, pc and read count.
 const OPCODE_SLOT: usize = 3;
 const _: () = assert!(OPCODE_SLOT + 1 + BYTECODE_OPERANDS <= 1 << BUS_BITS);
-const _: () = assert!(OPCODE_SLOT + BYTECODE_OPERANDS == verifier::KECCAK_FLAG_SLOT);
+const _: () = assert!(OPCODE_SLOT + BYTECODE_OPERANDS == verifier::KECCAK_BYTECODE_FLAG_SLOT);
 
 /// A compiled program and its stacked bytecode.
 #[derive(Debug)]
