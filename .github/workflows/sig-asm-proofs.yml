@@ -26,6 +26,12 @@ on:
         description: Replay every module through the kernel
         type: boolean
         default: false
+      # A release checks its proofs and builds its checkers on GitHub's runners, from nothing (`cold`): it trusts
+      # neither EF's self-hosted runners nor a Lake build that they saved.
+      hosted:
+        description: Run on GitHub's runners, never the self-hosted ones
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,8 +46,9 @@ jobs:
   proofs:
     if: inputs.run
     # On EF DevOps' self-hosted runners (`self-hosted-ghr`: one ephemeral machine per job), in their largest size, whose
-    # cores the build and the empirical suite's concurrent checks use. A pull request from a fork stays on GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
+    # cores the build and the empirical suite's concurrent checks use. A pull request from a fork and a release
+    # (`hosted`) stay on GitHub's.
+    runs-on: ${{ (!inputs.hosted && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4

@@ -87,14 +87,12 @@ def fetch_runs(since, until):
     runs = {}
     day = since.date()
     while day <= until.date():
-        page = 1
-        while True:
+        for page in range(1, 11):
             d = gh(f"repos/{REPO}/actions/runs?per_page=100&page={page}&created={day}..{day}")
             runs.update((r["id"], r) for r in d["workflow_runs"] if since <= ts(r["created_at"]) < until)
             if len(d["workflow_runs"]) < 100:
                 break
-            page += 1
-        if page > 10:
+        else:
             print(f"warning: GitHub returned only 1,000 of the runs of {day}", file=sys.stderr)
         day += dt.timedelta(days=1)
     return list(runs.values())
@@ -249,7 +247,7 @@ def main():
     usage = defaultdict(lambda: [0, 0])
     for e in entries:
         ref = "main" if e["ref"] == "refs/heads/main" else "pull request"
-        prefix = re.match(r"[A-Za-z0-9]+(?:-[A-Za-z]+(?=-|$))*", e["key"]).group(0)
+        prefix = re.match(r"[^-]*(?:-[A-Za-z]+(?=-|$))*", e["key"]).group(0)
         usage[(ref, prefix)][0] += 1
         usage[(ref, prefix)][1] += e["size_in_bytes"]
     print("## Cache entries now\n")

@@ -292,12 +292,19 @@ in_background diff-valid-seedmax python3 "$here/diff_kraken_cpu.py" --undef-seed
 in_background diff-tamper-sig0 python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 \
   --unexecuted "$here/sites/x64-tamper-sig0.txt"
 in_background lockstep-arm bash "$here/lockstep-arm.sh"
-# `run-elf-arm` runs its vectors one after another, the longest run of the block: eight processes share them.
-for shard in 0 1 2 3 4 5 6 7; do
+# `run-elf-arm` runs its vectors one after another, the longest run of the block: `shards` processes share them.
+shards=8
+for ((shard = 0; shard < shards; shard++)); do
   in_background "run-elf-arm-$shard" "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" \
-    --crates "$crates" --shard "$shard/8"
+    --crates "$crates" --shard "$shard/$shards"
 done
 wait_background
+# Each shard lists the opcodes its vectors do not execute: those that no vector executes are in every list.
+python3 - "$tmp"/run-elf-arm-*.log <<'EOF'
+import re, sys
+lists = [set(re.search(r"unexecuted=\[(.*)\]", open(p).read()).group(1).split(", ")) - {""} for p in sys.argv[1:]]
+print(f"run-elf-arm, all {len(lists)} shards: unexecuted={sorted(set.intersection(*lists))}")
+EOF
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
 python3 "$here/diff_callees_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-callees.txt"

@@ -53,6 +53,9 @@ jobs:
     name: leanSPHINCS proofs and ELF verifiers
     needs: proved-assembly
     uses: ./.github/workflows/sig-asm-proofs.yml
+    with:
+      hosted: true
+      cold: true
 
   elf-verifier-aarch64:
     name: ELF verifiers for AArch64 hosts
