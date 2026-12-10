@@ -156,7 +156,11 @@ def decodeLogicalImm (w : RegWidth) (immN : Bool) (immr imms : Nat) : Option Int
   some (Int64.ofNat masked)
 
 /-- Decode a single 32-bit AArch64 scalar instruction word at virtual address `pc`.
-Rejects all FP, NEON/ASIMD, SVE, system, and unknown encodings. -/
+Rejects all FP, NEON/ASIMD, SVE, system, and unknown encodings.
+
+This function is trusted as the decode specification: the byte-level machine of
+`Elf.Arm.ByteMachine` runs whatever instruction it returns, and nothing proves it against the Arm
+architecture reference. The decoded branch and `ADR`/`ADRP` targets are absolute addresses. -/
 def decodeArmWord (pc : Nat) (word : UInt32) : Except String Instr := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"AArch64 decode error at {hexNat pc} (word {hexNat word.toNat}): {msg}"

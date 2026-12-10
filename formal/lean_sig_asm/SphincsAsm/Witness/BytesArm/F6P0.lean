@@ -1,0 +1,28 @@
+module
+
+public import SphincsAsm.Witness.BytesArm.F6Bytes
+
+/-!
+# Chunks of `Common.Hash.code` against its bytes
+
+Written by `run/bytes_arm_witness.py`.
+-/
+
+@[expose] public section
+
+namespace SphincsAsm.Witness.BytesArm
+
+open NativeRustc NativeRustcArm NativeRustcArm.BinaryBridge NativeRustcArm.ByteMachine
+open NativeRustc.Binary.Arm SphincsAsm.Statement.BytesArm
+
+set_option maxRecDepth 100000 in
+theorem hash_chunk0 : matchArmChunk hashBytes hashAddr Common.Hash.code lk 32 0 = true := by
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem hash_chunk1 : matchArmChunk hashBytes hashAddr Common.Hash.code lk 32 1 = true := by
+  decide +kernel
+
+end SphincsAsm.Witness.BytesArm
+
+end

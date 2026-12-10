@@ -35,3 +35,11 @@ open NativeRustcArm.ByteMachine
 /-- info: 'NativeRustcArm.ByteMachine.run_of_loaded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms run_of_loaded
+
+/-- info: 'NativeRustcArm.ByteMachine.matchArmStrict_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcArm.ByteMachine.matchArmStrict_iff
+
+/-- info: 'NativeRustcArm.ByteMachine.matchArmStrict_of_chunks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcArm.ByteMachine.matchArmStrict_of_chunks
