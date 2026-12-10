@@ -87,6 +87,13 @@ concurrency:
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
 # request, and evicts main's. `setup-zig` restores only if it also saves, so a pull request runs without the Zig cache.
 jobs:
+  package-checks:
+    name: Test package notice checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 bindings/scripts/test_check_package_licenses.py
+
   elf-verifier:
     name: Build Lean ELF verifiers
     runs-on: ubuntu-latest
