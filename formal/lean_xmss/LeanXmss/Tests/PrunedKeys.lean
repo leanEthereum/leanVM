@@ -1,0 +1,31 @@
+import LeanXmss.Pruned
+
+/-! # Known public keys for packed, range-restricted leanXMSS
+
+The four inclusive ranges exercise one leaf, the first leaf, a subtree boundary and the last leaf.
+The 36-byte public keys are shared with the Rust test `pruned_public_keys_are_pinned`.
+-/
+
+open LeanXmss LeanXmss.Pruned
+
+namespace LeanXmss.Tests.PrunedKeys
+
+def hex (bytes : List UInt8) : String :=
+  String.join (bytes.map fun b ↦
+    (if b.toNat < 16 then "0" else "") ++ String.ofList (Nat.toDigits 16 b.toNat))
+
+/-- The public key, in hex, of the key of the seed `[k; 32]` over `[first, last]`. -/
+def publicKeyHex (k : UInt8) (first last : LeafIndex) : String :=
+  hex (Id.run (prunedKeygen (m := Id) LeanVM.Semantics.keccakF1600 ⟨Vector.replicate 32 k⟩ first
+    last)).bytes.toList
+
+#guard publicKeyHex 0 ⟨7, by decide⟩ ⟨7, by decide⟩ =
+  "38fb406952fa2455d940d0727ddde3bcbef3b6f5d60a127d710276b6893d9e81bd8e0bc3"
+#guard publicKeyHex 1 ⟨0, by decide⟩ ⟨2, by decide⟩ =
+  "f5ce96923fef829eb70517bcc4d115311f25e33c16a3d89397e8260294f609ce1fac7562"
+#guard publicKeyHex 2 ⟨1020, by decide⟩ ⟨1030, by decide⟩ =
+  "9dc856154ef3b9e617facb0cdf6f3417fdb24ff89e2f937f77e207861a3bb513f2e0a8ae"
+#guard publicKeyHex 3 ⟨lifetime - 3, by decide⟩ ⟨lifetime - 1, by decide⟩ =
+  "f116a42a6db9608d4eca851e31cd1fcc3a42b808797a84d801f326557a535698bbd5476a"
+
+end LeanXmss.Tests.PrunedKeys

@@ -42,24 +42,47 @@ private theorem recover_opened (π : KeccakState → KeccakState) (p : PublicPar
   unfold recoverChain chainWalk
   rw [walk_join, Nat.add_sub_of_le (by have := digit.isLt; omega)]
 
+/-- Folding the node `n 0 index` with its siblings in `n` climbs `n`, for any node function whose
+nodes above `index` are the hashes of their children: after `l` levels, the node above `index` at
+level `l`. -/
+theorem foldPath_nodes {node : Nat → Nat → HashInput → Id Digest} (n : Nat → Nat → Digest)
+    (index : Nat) (sibling : Nat → Digest) (levels : Nat)
+    (hnode : ∀ l < levels, n (l + 1) (index / 2 ^ (l + 1)) =
+      Id.run (node l (index / 2 ^ (l + 1)) (nodePayload (n l (2 * (index / 2 ^ (l + 1))))
+        (n l (2 * (index / 2 ^ (l + 1)) + 1)))))
+    (hsibling : ∀ l < levels, sibling l = n l (index / 2 ^ l ^^^ 1)) :
+    ∀ l ≤ levels, Id.run (foldPath node index sibling l (n 0 index)) = n l (index / 2 ^ l) := by
+  intro l
+  induction l with
+  | zero => intro _; simp [foldPath]
+  | succ l ih =>
+    intro hl
+    have hq : index / 2 ^ (l + 1) = index / 2 ^ l / 2 := by
+      rw [pow_succ, Nat.div_div_eq_div_mul]
+    have hbit : (index / 2 ^ l).testBit 0 = index.testBit l := by
+      simpa only [Nat.zero_add] using (Nat.testBit_add index 0 l).symm
+    rw [foldPath, Id.run_bind, ih (by omega), hsibling l (by omega), hnode l (by omega), hq, ← hbit]
+    generalize index / 2 ^ l = q
+    -- The node at level `l` is the left child exactly when `q` is even.
+    rcases Nat.even_or_odd q with heven | hodd
+    · have hbit0 : q.testBit 0 = false :=
+        Nat.mod_two_eq_zero_iff_testBit_zero.mp (Nat.even_iff.mp heven)
+      have hleft : 2 * (q / 2) = q := by have := Nat.even_iff.mp heven; omega
+      rw [Nat.xor_one_of_even heven, hbit0, hleft]
+      rfl
+    · have hbit1 : q.testBit 0 = true :=
+        Nat.mod_two_eq_one_iff_testBit_zero.mp (Nat.odd_iff.mp hodd)
+      have hleft : 2 * (q / 2) = q - 1 := by have := Nat.odd_iff.mp hodd; omega
+      have hright : q - 1 + 1 = q := by have := Nat.odd_iff.mp hodd; omega
+      rw [Nat.xor_one_of_odd hodd, hbit1, hleft, hright]
+      rfl
+
 /-- Folding a leaf with siblings from the same tree returns its ancestor at the given height. -/
 theorem path_root {h k : Nat} (leaf : Nat → Id Digest)
     (node : Nat → Nat → HashInput → Id Digest) (path : Nat → Digest)
     (hp : ∀ l < h, path l = buildTree leaf node l ((k / 2^l) ^^^ 1)) :
     foldPath node k path h (leaf k) = buildTree leaf node h (k / 2^h) := by
-  induction h with
-  | zero => simp [foldPath, buildTree, pure_id]
-  | succ l ih =>
-    simp only [foldPath, buildTree, bind_id]
-    rw [ih (fun j hj => hp j (by omega)), hp l (by omega), Nat.testBit_eq_decide_div_mod_eq,
-      pow_succ, ← Nat.div_div_eq_div_mul]
-    generalize k / 2 ^ l = z
-    by_cases odd : z % 2 = 1
-    · simp only [odd, decide_true, ite_true, Nat.xor_one_of_odd (Nat.odd_iff.mpr odd)]
-      rw [show z - 1 = 2 * (z / 2) by omega, show 2 * (z / 2) + 1 = z by omega]
-    · simp only [odd, decide_false, Bool.false_eq_true, ite_false,
-        Nat.xor_one_of_even (n := z) (Nat.even_iff.mpr (by omega))]
-      rw [show 2 * (z / 2) = z by omega]
+  exact foldPath_nodes (buildTree leaf node) k path h (fun _ _ ↦ rfl) hp h le_rfl
 
 private theorem tree_root (π : KeccakState → KeccakState) (p : PublicParameter) (seed : SecretKey)
     (key : LeafIndex) :
@@ -114,6 +137,15 @@ private theorem scan_leaf (π : KeccakState → KeccakState) (p : PublicParamete
       simp only [otsLeaf, bind_id, pure_id, he, sequence_id, opens, oneTimePublicKey, recover_opened]
       rfl
 
+/-- A successful one-time signature reconstructs the honest leaf under the same root and key. -/
+theorem otsLeaf_of_otsSign (π : KeccakState → KeccakState) (p : PublicParameter) (prf : List UInt8)
+    (root : Digest) (key : LeafIndex) (sk : SecretKey) (msg : Message) (r : Randomizer)
+    (values : ChainIndex → Digest) (hs : otsSign (m := Id) π p prf root key sk msg = some (r, values)) :
+    otsLeaf (m := Id) π p root key msg r values =
+      some (leafHash (m := Id) π p key (oneTimePublicKey (m := Id) π p key sk)) :=
+  scan_leaf π p root key sk msg _ randomizerAttemptLimit 0 r values
+    (by simpa only [otsSign, bind_id] using hs)
+
 /-- **Every signature the signer returns verifies** for its message under the public key of the
 same secret key. -/
 theorem verify_of_sign : LeanXmssCorrect := by
@@ -132,8 +164,7 @@ theorem verify_of_sign : LeanXmssCorrect := by
     obtain ⟨r, values⟩ := pair
     have heq := Option.some.inj hs
     subst sig
-    have hl := scan_leaf π p root key secretKey msg _ randomizerAttemptLimit 0 r values
-      (by simpa only [otsSign, bind_id] using ht)
+    have hl := otsLeaf_of_otsSign π p keys.2 root key secretKey msg r values ht
     change verify (m := Id) π
       (PublicKeyFields.toPublicKey ⟨root, p⟩) msg _ = true
     rw [Verification.verify_toPublicKey, SignatureFields.toSignature_fields]
