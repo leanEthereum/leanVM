@@ -2,8 +2,8 @@
 """Full-instruction differential check: Kraken x86-64 `step1` vs physical x86-64 CPU.
 
 Usage:
-  diff_kraken_cpu.py --unexecuted FILE [--update-sites] [--elf PATH] [--kat-hex PATH] [--tamper-offset N]
-                     [--undef-seed N]
+  diff_kraken_cpu.py [--scheme sphincs|xmss] --unexecuted FILE [--update-sites] [--elf PATH] [--kat-hex PATH]
+                     [--tamper-offset N] [--undef-seed N]
 
 Runs the real linked Linux x86-64 ELF (`liblean_pq_native.so` by default) loaded via `dlopen` with
 live ASLR inside a guarded `mmap` stack and `PROT_READ` input buffers flanked by `PROT_NONE` guard
@@ -15,8 +15,12 @@ defined status-flag agreement at every step, and the stack bytes at exit (not pe
 snapshots). The read-only inputs, tables and GOT slots are compared, on each side, with their
 entry image.
 
-The instruction sites of the nine proved functions that the run does not execute must be exactly
-the committed list `--unexecuted` (`symbol+0xoffset` per line); `--update-sites` rewrites it.
+With `--scheme xmss` the run is of `xmss_verify`, reached through `lpq_xmss_verify`, on leanXMSS's
+known answer, with `xmssStackSize` bytes of stack and the round constants as the only table.
+
+The instruction sites of the scheme's proved functions (nine, or seven for leanXMSS) that the run
+does not execute must be exactly the committed list `--unexecuted` (`symbol+0xoffset` per line);
+`--update-sites` rewrites it.
 """
 
 import argparse
@@ -47,7 +51,11 @@ PTRACE_TRACER_C = r"""
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define SPHINCS_STACK_SIZE @STACK@
+#define VERIFY_STACK_SIZE @STACK@
+// Bytes of stack above the proved frame, for the frames of the exported function and the wrapper.
+#define STACK_SLACK @SLACK@
+// Whether the scheme reads the one-byte constant from `.rodata` (leanSPHINCS does).
+#define HAS_ONE @HAS_ONE@
 #define PK_SIZE @PK@
 #define MSG_SIZE @MSG@
 #define SIG_SIZE @SIG@
@@ -215,7 +223,7 @@ int main(int argc, char **argv) {
         if (ptrace(PTRACE_TRACEME, 0, NULL, NULL) != 0) { perror("PTRACE_TRACEME"); _exit(10); }
         void *h = dlopen(elf_real, RTLD_NOW);
         if (!h) { fprintf(stderr, "dlopen: %s\n", dlerror()); _exit(11); }
-        verify_fn vfn = (verify_fn)dlsym(h, "lpq_sphincs_verify");
+        verify_fn vfn = (verify_fn)dlsym(h, "@EXPORT@");
         if (!vfn) { fprintf(stderr, "dlsym failed\n"); _exit(12); }
 
         FILE *kf = fopen(kat_hex, "r");
@@ -232,7 +240,7 @@ int main(int argc, char **argv) {
         uint8_t *sig_ro = alloc_guarded_ro(sig_tmp, SIG_SIZE);
 
         // STACK_PAGES writable pages between PROT_NONE guards: the tightest 4 KiB page-aligned
-        // envelope covering SPHINCS_STACK_SIZE plus lpq_sphincs_verify's wrapper frame (1 KiB slack).
+        // envelope covering VERIFY_STACK_SIZE plus the exported function's wrapper frame (STACK_SLACK).
         size_t stk_pages = STACK_PAGES;
         uint8_t *stk_base = mmap(NULL, stk_pages * GUARD_PAGE_SIZE, PROT_READ | PROT_WRITE,
                                  MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -241,7 +249,7 @@ int main(int argc, char **argv) {
         if (mprotect(stk_base + (stk_pages - 1) * GUARD_PAGE_SIZE, GUARD_PAGE_SIZE, PROT_NONE) != 0) {
             perror("mprotect stk hi"); _exit(15);
         }
-        uint8_t *stk_top = stk_base + GUARD_PAGE_SIZE + SPHINCS_STACK_SIZE + 1024;
+        uint8_t *stk_top = stk_base + GUARD_PAGE_SIZE + VERIFY_STACK_SIZE + STACK_SLACK;
 
         raise(SIGSTOP);
         int32_t rc = call_on_stack(vfn, pk_ro, msg_ro, sig_ro, stk_top);
@@ -257,7 +265,7 @@ int main(int argc, char **argv) {
     uint64_t load_bias = find_load_bias(pid, elf_real, first_load_diff);
     uint64_t live_entry = load_bias + entry_vaddr;
 
-    // Set int3 software breakpoint at live sphincs_verify entry.
+    // Set int3 software breakpoint at live @ENTRY@ entry.
     errno = 0;
     long orig_word = ptrace(PTRACE_PEEKTEXT, pid, (void*)live_entry, NULL);
     if (errno != 0) { perror("PTRACE_PEEKTEXT"); return 4; }
@@ -266,7 +274,7 @@ int main(int argc, char **argv) {
     if (ptrace(PTRACE_CONT, pid, NULL, NULL) != 0) { perror("PTRACE_CONT"); return 4; }
 
     if (waitpid(pid, &status, 0) < 0 || !WIFSTOPPED(status) || WSTOPSIG(status) != SIGTRAP) {
-        fprintf(stderr, "child did not hit sphincs_verify breakpoint (status=0x%x)\n", status);
+        fprintf(stderr, "child did not hit @ENTRY@ breakpoint (status=0x%x)\n", status);
         return 5;
     }
 
@@ -282,14 +290,14 @@ int main(int argc, char **argv) {
 
     uint64_t ret_addr = 0;
     read_child_mem(pid, regs_entry.rsp, (uint8_t*)&ret_addr, 8);
-    uint8_t pk[PK_SIZE], msg[MSG_SIZE], sig[SIG_SIZE], rc_init[192], one_init[1], stk_init[SPHINCS_STACK_SIZE];
+    uint8_t pk[PK_SIZE], msg[MSG_SIZE], sig[SIG_SIZE], rc_init[192], one_init[1] = {0}, stk_init[VERIFY_STACK_SIZE];
     read_child_mem(pid, regs_entry.rdi, pk, PK_SIZE);
     read_child_mem(pid, regs_entry.rsi, msg, MSG_SIZE);
     read_child_mem(pid, regs_entry.rdx, sig, SIG_SIZE);
     read_child_mem(pid, load_bias + rc_vaddr, rc_init, 192);
-    read_child_mem(pid, load_bias + one_vaddr, one_init, 1);
-    read_child_mem(pid, regs_entry.rsp - SPHINCS_STACK_SIZE, stk_init, SPHINCS_STACK_SIZE);
-    write_bin_file(stack_init_path, stk_init, SPHINCS_STACK_SIZE);
+    if (HAS_ONE) read_child_mem(pid, load_bias + one_vaddr, one_init, 1);
+    read_child_mem(pid, regs_entry.rsp - VERIFY_STACK_SIZE, stk_init, VERIFY_STACK_SIZE);
+    write_bin_file(stack_init_path, stk_init, VERIFY_STACK_SIZE);
 
     uint64_t got_memcpy_val = 0, got_memset_val = 0;
     read_child_mem(pid, load_bias + got_memcpy_vaddr, (uint8_t*)&got_memcpy_val, 8);
@@ -322,19 +330,19 @@ int main(int argc, char **argv) {
     }
     fclose(tf);
 
-    uint8_t stk_exit[SPHINCS_STACK_SIZE];
+    uint8_t stk_exit[VERIFY_STACK_SIZE];
     uint64_t ret_addr_exit = 0, got_memcpy_exit = 0, got_memset_exit = 0;
-    uint8_t pk_exit[PK_SIZE], msg_exit[MSG_SIZE], sig_exit[SIG_SIZE], rc_exit[192], one_exit[1];
-    read_child_mem(pid, regs_entry.rsp - SPHINCS_STACK_SIZE, stk_exit, SPHINCS_STACK_SIZE);
+    uint8_t pk_exit[PK_SIZE], msg_exit[MSG_SIZE], sig_exit[SIG_SIZE], rc_exit[192], one_exit[1] = {0};
+    read_child_mem(pid, regs_entry.rsp - VERIFY_STACK_SIZE, stk_exit, VERIFY_STACK_SIZE);
     read_child_mem(pid, regs_entry.rsp, (uint8_t*)&ret_addr_exit, 8);
     read_child_mem(pid, regs_entry.rdi, pk_exit, PK_SIZE);
     read_child_mem(pid, regs_entry.rsi, msg_exit, MSG_SIZE);
     read_child_mem(pid, regs_entry.rdx, sig_exit, SIG_SIZE);
     read_child_mem(pid, load_bias + rc_vaddr, rc_exit, 192);
-    read_child_mem(pid, load_bias + one_vaddr, one_exit, 1);
+    if (HAS_ONE) read_child_mem(pid, load_bias + one_vaddr, one_exit, 1);
     read_child_mem(pid, load_bias + got_memcpy_vaddr, (uint8_t*)&got_memcpy_exit, 8);
     read_child_mem(pid, load_bias + got_memset_vaddr, (uint8_t*)&got_memset_exit, 8);
-    write_bin_file(stack_exit_path, stk_exit, SPHINCS_STACK_SIZE);
+    write_bin_file(stack_exit_path, stk_exit, VERIFY_STACK_SIZE);
 
     if (ret_addr_exit != ret_addr ||
         memcmp(pk_exit, pk, PK_SIZE) != 0 ||
@@ -344,7 +352,7 @@ int main(int argc, char **argv) {
         memcmp(one_exit, one_init, 1) != 0 ||
         got_memcpy_exit != got_memcpy_val ||
         got_memset_exit != got_memset_val) {
-        fprintf(stderr, "hardware read-only region modified during sphincs_verify!\n");
+        fprintf(stderr, "hardware read-only region modified during @ENTRY@!\n");
         return 8;
     }
 
@@ -361,8 +369,12 @@ int main(int argc, char **argv) {
     fprintf(sf, "  \"ret_addr\": %llu,\n", (unsigned long long)ret_addr);
     fprintf(sf, "  \"rax_exit\": %llu,\n", (unsigned long long)cur.rax);
     fprintf(sf, "  \"hw_steps\": %llu,\n", (unsigned long long)hw_steps);
-    fprintf(sf, "  \"live_rodata\": {\"rc\": %llu, \"one\": %llu},\n",
-            (unsigned long long)(load_bias + rc_vaddr), (unsigned long long)(load_bias + one_vaddr));
+    if (HAS_ONE) {
+        fprintf(sf, "  \"live_rodata\": {\"rc\": %llu, \"one\": %llu},\n",
+                (unsigned long long)(load_bias + rc_vaddr), (unsigned long long)(load_bias + one_vaddr));
+    } else {
+        fprintf(sf, "  \"live_rodata\": {\"rc\": %llu},\n", (unsigned long long)(load_bias + rc_vaddr));
+    }
     fprintf(sf, "  \"live_got_addrs\": {\"memcpy\": %llu, \"memset\": %llu},\n",
             (unsigned long long)(load_bias + got_memcpy_vaddr), (unsigned long long)(load_bias + got_memset_vaddr));
     fprintf(sf, "  \"live_got_vals\": {\"memcpy\": %llu, \"memset\": %llu},\n",
@@ -396,8 +408,34 @@ int main(int argc, char **argv) {
 """
 
 
+# What differs between the schemes in the tracer: the exported function that reaches the proved
+# entry, and the stack above the proved frame that its frames get. leanXMSS's 4 KiB are an
+# allowance, not a measured bound.
+TRACER = {
+    "sphincs": {"export": "lpq_sphincs_verify", "slack": 1024},
+    "xmss": {"export": "lpq_xmss_verify", "slack": 4096},
+}
+
+
+def tracer_source(scheme, sizes):
+    """The tracer's C source for `scheme`, with the sizes of its statement (`statement_sizes`)."""
+    cfg = linked_layout.SCHEMES[scheme]
+    slack = TRACER[scheme]["slack"]
+    pages = -(-(sizes["stack"] + slack) // 4096) + 2
+    subst = {
+        "@STACK@": sizes["stack"], "@PK@": sizes["pk"], "@MSG@": sizes["msg"], "@SIG@": sizes["sig"],
+        "@PAGES@": pages, "@SLACK@": slack, "@HAS_ONE@": int("one" in cfg["tables"]["x86_64"]),
+        "@EXPORT@": TRACER[scheme]["export"], "@ENTRY@": cfg["entry"],
+    }
+    src = PTRACE_TRACER_C
+    for key, value in subst.items():
+        src = src.replace(key, str(value))
+    return src
+
+
 def main():
     parser = argparse.ArgumentParser(description="Full-instruction differential check: Kraken x86-64 vs physical CPU")
+    parser.add_argument("--scheme", choices=sorted(linked_layout.SCHEMES), default="sphincs")
     parser.add_argument("--elf", help="Path to linked x86-64 .so (default: bindings/target/release/liblean_pq_native.so)")
     parser.add_argument("--kat-hex", help="Path to known_answer.hex")
     parser.add_argument("--tamper-offset", type=int, default=-1, help="Flip bit 0 of sig[offset] (-1 for valid)")
@@ -412,10 +450,11 @@ def main():
     native_dir = run_dir.parent
     repo_root = native_dir.parents[1]
     elf_path = pathlib.Path(args.elf) if args.elf else repo_root / "bindings/target/release/liblean_pq_native.so"
-    kat_path = pathlib.Path(args.kat_hex) if args.kat_hex else repo_root / "crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"
+    crate = f"lean_{args.scheme}"
+    kat_path = pathlib.Path(args.kat_hex) if args.kat_hex else repo_root / f"crates/{crate}/tests/{crate}/known_answer.hex"
 
     funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf(
-        "x86_64", elf_path, args.clang, args.objdump
+        "x86_64", elf_path, args.clang, args.objdump, scheme=args.scheme
     )
     _, _, first_diff = linked_layout.elf_type(elf_path)
 
@@ -427,12 +466,7 @@ def main():
         tmp_p = pathlib.Path(tmp)
         tracer_c = tmp_p / "ptrace_tracer.c"
         tracer_bin = tmp_p / "ptrace_tracer"
-        sizes = linked_layout.statement_sizes("x86_64")
-        pages = -(-(sizes["stack"] + 1024) // 4096) + 2
-        tracer_c.write_text(
-            PTRACE_TRACER_C.replace("@STACK@", str(sizes["stack"])).replace("@PK@", str(sizes["pk"]))
-            .replace("@MSG@", str(sizes["msg"])).replace("@SIG@", str(sizes["sig"])).replace("@PAGES@", str(pages))
-        )
+        tracer_c.write_text(tracer_source(args.scheme, linked_layout.statement_sizes("x86_64", args.scheme)))
         subprocess.run([args.clang, "-O2", str(tracer_c), "-ldl", "-o", str(tracer_bin)], check=True)
 
         snap_json = tmp_p / "snap.json"
@@ -448,11 +482,11 @@ def main():
                 str(kat_path.resolve()),
                 str(args.tamper_offset),
                 hex(first_diff),
-                hex(funcs["sphincs_verify"][0]),
+                hex(funcs[linked_layout.SCHEMES[args.scheme]["entry"]][0]),
                 hex(funcs["memcpy"][0]),
                 hex(funcs["memset"][0]),
                 hex(rodata["rc"]),
-                hex(rodata["one"]),
+                hex(rodata.get("one", 0)),
                 hex(got_slots["memcpy"]),
                 hex(got_slots["memset"]),
                 str(snap_json),
@@ -468,21 +502,33 @@ def main():
         if snap["rax_exit"] != expected_rax:
             raise SystemExit(f"physical CPU returned rax={snap['rax_exit']}, expected {expected_rax}")
 
-        subprocess.run(
-            [
-                sys.executable,
-                str(run_dir / "elf_witness.py"),
-                "--arch", "x86_64",
-                "--elf", str(elf_path),
-                "--snapshot", str(snap_json),
-                "--emit-layout-json", str(layout_json),
-            ],
-            check=True,
-        )
+        if args.scheme == "sphincs":
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(run_dir / "elf_witness.py"),
+                    "--arch", "x86_64",
+                    "--elf", str(elf_path),
+                    "--snapshot", str(snap_json),
+                    "--emit-layout-json", str(layout_json),
+                ],
+                check=True,
+            )
+        else:
+            # `xmss_witness.py` writes no layout for x86-64 `xmss_verify` (it stops at the alignment
+            # directives that pad zero bytes), so the layout is the checked one at the live load bias.
+            layout = linked_layout.layout_json("x86_64", funcs, rodata, got_slots, fn_sizes, snap["load_bias"])
+            if snap["live_rodata"] != layout["rodata"] or snap["live_got_addrs"] != layout["got_slots"]:
+                raise SystemExit("snapshot live rodata or GOT addresses disagree with the shifted ELF layout")
+            for sym in ("memcpy", "memset"):
+                if snap["live_got_vals"][sym] != layout["funcs"][sym]["vaddr"]:
+                    raise SystemExit(f"snapshot live GOT target for {sym} disagrees with the shifted ELF layout")
+            layout_json.write_text(json.dumps(layout))
 
         subprocess.run(
             [
                 str(run_elf_bin),
+                "--scheme", args.scheme,
                 "--layout", str(layout_json),
                 "--snapshot", str(snap_json),
                 "--trace-bin", str(trace_bin),

@@ -1,0 +1,3 @@
+# Instruction sites of the seven proved x86-64 functions of `xmss_verify` that `diff_kraken_cpu.py --scheme xmss`
+# does not execute on the valid known answer (`known_answer.hex`). The run fails if its sites differ;
+# `--update-sites` rewrites this list.

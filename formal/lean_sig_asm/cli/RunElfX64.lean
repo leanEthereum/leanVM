@@ -17,21 +17,82 @@ import NativeRustcX64.Code.Sphincs.TreeFold
 import NativeRustcX64.Spec.WotsLeaf
 import NativeRustcX64.Spec.TreeFold
 import SphincsAsm.Statement.X64
+import NativeRustcX64.Code.Xmss.XmssVerify
+import XmssAsm.Statement.X64
 
 /-!
 # Concrete x86-64 Kraken `Host` Executor & Hardware Trace Verifier
 
-Executes the nine proved functions (`SphincsAsm.Statement.X64.verifyCodes`) using Kraken's exact `Directives.interp` on the address-sorted
+Executes the proved functions of one scheme (`--scheme sphincs`, the default: the nine of
+`SphincsAsm.Statement.X64.verifyCodes`; `--scheme xmss`: the seven of `xmss_verify`) using Kraken's exact `Directives.interp` on the address-sorted
 `Host` layout exported from a real linked Linux x86-64 ELF binary, checks dynamic memory
 confinement on every read/write access, and optionally checks `rip`, all 16 GPRs and every status
 flag that Kraken defines at every executed instruction against a raw `ptrace(PTRACE_SINGLESTEP)`
 hardware trace (`--trace-bin`). `--callee-batch` runs the same check from the entry of each proved
 callee, case by case.
+
+The layout JSON gives each function's instruction sizes in address order, one for each
+instruction directive of the proved program. The ingested programs leave out the alignment
+directives that pad zero bytes (`rustc/asm/signatures-x86_64.aligns`), which have no site in the
+linked file, so the two lists pair one to one; `loadLayout` fails if their lengths differ.
 -/
 
 namespace RunElfX64
 
-open Lean NativeRustc.ElfWitness NativeRustcX64 SphincsAsm.Statement SphincsAsm.Statement.X64
+open Lean NativeRustc.ElfWitness NativeRustcX64
+
+/-- What the executor runs for one scheme: the proved programs in the order of the layout's
+sections, the `.rodata` tables as (key in the layout JSON, label, bytes), the entry, the proved
+frame and the input sizes. -/
+structure Scheme where
+  fns : List (String × Program)
+  tables : List (String × String × List UInt8)
+  entry : String
+  stackSize : Nat
+  pkSize : Nat
+  msgSize : Nat
+  sigSize : Nat
+
+def sphincs : Scheme where
+  fns := [
+    (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code),
+    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
+    (Common.KeccakF.entryLabel, Common.KeccakF.code),
+    (Common.Update.entryLabel, Common.Update.code),
+    (Common.Finalize.entryLabel, Common.Finalize.code),
+    (Common.Hash.entryLabel, Common.Hash.code),
+    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
+    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
+  tables := [
+    ("rc", roundConstantsLabel, SphincsAsm.Statement.X64.roundConstsBytes),
+    ("one", oneByteLabel, SphincsAsm.Statement.X64.oneByteBytes)]
+  entry := Sphincs.SphincsVerify.entryLabel
+  stackSize := SphincsAsm.Statement.X64.sphincsStackSize
+  pkSize := SphincsAsm.Statement.pkSize
+  msgSize := SphincsAsm.Statement.msgSize
+  sigSize := SphincsAsm.Statement.sigSize
+
+def xmss : Scheme where
+  fns := [
+    (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code),
+    (Xmss.XmssVerify.entryLabel, Xmss.XmssVerify.code),
+    (Common.KeccakF.entryLabel, Common.KeccakF.code),
+    (Common.Update.entryLabel, Common.Update.code),
+    (Common.Finalize.entryLabel, Common.Finalize.code),
+    (Common.Hash.entryLabel, Common.Hash.code)]
+  tables := [("rc", roundConstantsLabel, XmssAsm.Statement.X64.roundConstsBytes)]
+  entry := Xmss.XmssVerify.entryLabel
+  stackSize := XmssAsm.Statement.X64.xmssStackSize
+  pkSize := XmssAsm.Statement.pkSize
+  msgSize := XmssAsm.Statement.msgSize
+  sigSize := XmssAsm.Statement.sigSize
+
+def countInstrs : Program → Nat
+  | [] => 0
+  | .instr _ :: ds => 1 + countInstrs ds
+  | _ :: ds => countInstrs ds
 
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
@@ -343,7 +404,8 @@ def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (cur next : Machin
   compareHwRecord ba idx nextPc next.data defMask label
   return (idx, checks + popcountFlags defMask)
 
-/-- The nine proved programs placed at the addresses of a layout JSON, with their labels. -/
+/-- A scheme's proved programs placed at the addresses of a layout JSON, with their labels and
+its `.rodata` tables as (address, bytes). -/
 structure Loaded where
   exe : Executable
   pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive))
@@ -351,49 +413,36 @@ structure Loaded where
   staticOps : Std.HashSet String
   labels : Labels
   fnAddrs : Std.HashMap String UInt64
-  rcVaddr : UInt64
-  oneVaddr : UInt64
+  tables : List (UInt64 × List UInt8)
   gotMemcpy : UInt64
   gotMemset : UInt64
 
-def loadLayout (layoutPath : String) : IO Loaded := do
+def loadLayout (scheme : Scheme) (layoutPath : String) : IO Loaded := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
   let gotJson ← IO.ofExcept (layoutJson.getObjVal? "got_slots")
 
-  let fnSpecs : List (String × Program) := [
-    (Common.Memcpy.entryLabel, Common.Memcpy.code),
-    (Common.Memset.entryLabel, Common.Memset.code),
-    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
-    (Common.KeccakF.entryLabel, Common.KeccakF.code),
-    (Common.Update.entryLabel, Common.Update.code),
-    (Common.Finalize.entryLabel, Common.Finalize.code),
-    (Common.Hash.entryLabel, Common.Hash.code),
-    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
-    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)
-  ]
-
   let mut rawSecs : List (FlatSec Instr ConstExpr) := []
   let mut fnAddrs : Std.HashMap String UInt64 := {}
-  for (sym, prog) in fnSpecs do
+  for (sym, prog) in scheme.fns do
     let fobj ← IO.ofExcept (funcsJson.getObjVal? sym)
     let vaddr ← IO.ofExcept (parseU64Field fobj "vaddr")
     let sizes ← IO.ofExcept (fobj.getObjValAs? (Array Nat) "instr_sizes")
+    if sizes.size != countInstrs prog then
+      throw (IO.userError s!"{sym}: the layout has {sizes.size} instruction sizes, the proved program {countInstrs prog} instruction directives")
     fnAddrs := fnAddrs.insert sym vaddr
     let dirSzs := (instrSizeArray prog sizes).toList
     let byteLen := sizes.foldl (· + ·) 0
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := dirSzs, byteLen := byteLen }]
 
-  let rcVaddr ← IO.ofExcept (parseU64Field rodataJson "rc")
-  let oneVaddr ← IO.ofExcept (parseU64Field rodataJson "one")
+  let mut tables : List (UInt64 × List UInt8) := []
+  for (key, lbl, bytes) in scheme.tables do
+    let vaddr ← IO.ofExcept (parseU64Field rodataJson key)
+    rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := [.label lbl, .byteArray ⟨bytes.toArray⟩], dirSizes := [1, 1], byteLen := bytes.length }]
+    tables := tables ++ [(vaddr, bytes)]
   let gotMemcpy ← IO.ofExcept (parseU64Field gotJson "memcpy")
   let gotMemset ← IO.ofExcept (parseU64Field gotJson "memset")
-
-  rawSecs := rawSecs ++ [
-    { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [1, 1], byteLen := roundConstsBytes.length },
-    { vaddr := oneVaddr.toNat, prog := [.label oneByteLabel, .byteArray ⟨oneByteBytes.toArray⟩], dirSizes := [1, 1], byteLen := oneByteBytes.length }
-  ]
 
   let sorted := sortByVaddr rawSecs
   let flatProg := flattenProg (.int64 0) sorted
@@ -414,17 +463,16 @@ def loadLayout (layoutPath : String) : IO Loaded := do
 
   -- The fast label map must agree with `Executable.labels` on the entries and the rodata.
   let slowLabels := Executable.labels exe gotSlotFn
-  for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
-      roundConstantsLabel, oneByteLabel] do
+  for l in [scheme.entry, Common.Memcpy.entryLabel, Common.Memset.entryLabel] ++ scheme.tables.map (·.2.1) do
     if labels.label l != slowLabels.label l then
       throw (IO.userError s!"label mismatch for {l}")
-  return { exe, pcMap, flagKind, staticOps, labels, fnAddrs, rcVaddr, oneVaddr, gotMemcpy, gotMemset }
+  return { exe, pcMap, flagKind, staticOps, labels, fnAddrs, tables, gotMemcpy, gotMemset }
 
 /-- The rodata tables and the GOT slots of `memcpy` and `memset`, in memory. -/
 def baseMem (h : Loaded) : DataMem := Id.run do
   let mut dmem : DataMem := ∅
-  dmem := storeArr dmem h.rcVaddr.toBitVec roundConstsBytes.toArray
-  dmem := storeArr dmem h.oneVaddr.toBitVec oneByteBytes.toArray
+  for (v, bytes) in h.tables do
+    dmem := storeArr dmem v.toBitVec bytes.toArray
   dmem := storeU64LE dmem h.gotMemcpy.toBitVec h.fnAddrs[Common.Memcpy.entryLabel]!
   dmem := storeU64LE dmem h.gotMemset.toBitVec h.fnAddrs[Common.Memset.entryLabel]!
   return dmem
@@ -452,9 +500,9 @@ def parseRegs (regsJson : Json) : Except String Reg64s := do
 def calleeSavedEq (a b : Reg64s) : Bool :=
   a.rbx == b.rbx && a.rbp == b.rbp && a.r12 == b.r12 && a.r13 == b.r13 && a.r14 == b.r14 && a.r15 == b.r15
 
-def run (layoutPath snapPath : String) (tracePath? : Option String)
+def run (scheme : Scheme) (layoutPath snapPath : String) (tracePath? : Option String)
     (stackInitPath? stackExitPath? : Option String) (undefSeed : UInt64) : IO UInt32 := do
-  let h ← loadLayout layoutPath
+  let h ← loadLayout scheme layoutPath
   let labels := h.labels
   let snapJson ← IO.ofExcept (Json.parse (← IO.FS.readFile snapPath))
   let regsJson ← IO.ofExcept (snapJson.getObjVal? "regs_entry")
@@ -466,36 +514,35 @@ def run (layoutPath snapPath : String) (tracePath? : Option String)
   let msgBytes ← IO.ofExcept (hexBytes (← IO.ofExcept (snapJson.getObjValAs? String "msg_hex")))
   let sigBytes ← IO.ofExcept (hexBytes (← IO.ofExcept (snapJson.getObjValAs? String "sig_hex")))
 
-  let stkLowU64 : UInt64 := entryRegs.rsp - UInt64.ofNat sphincsStackSize
+  let stkLowU64 : UInt64 := entryRegs.rsp - UInt64.ofNat scheme.stackSize
   let mut dmem : DataMem := baseMem h
   match stackInitPath? with
   | some p =>
     let stkInit ← IO.FS.readBinFile p
-    if stkInit.size != sphincsStackSize then
-      IO.eprintln s!"stack-init-bin size {stkInit.size} != {sphincsStackSize}"
+    if stkInit.size != scheme.stackSize then
+      IO.eprintln s!"stack-init-bin size {stkInit.size} != {scheme.stackSize}"
       return 1
     dmem := storeArr dmem stkLowU64.toBitVec stkInit.data
   | none =>
-    dmem := storeZeroRange dmem stkLowU64.toBitVec sphincsStackSize
+    dmem := storeZeroRange dmem stkLowU64.toBitVec scheme.stackSize
   dmem := storeU64LE dmem entryRegs.rsp.toBitVec retAddrU64
   dmem := storeArr dmem entryRegs.rdi.toBitVec pkBytes
   dmem := storeArr dmem entryRegs.rsi.toBitVec msgBytes
   dmem := storeArr dmem entryRegs.rdx.toBitVec sigBytes
 
   let allowedRead : List (UInt64 × Nat) := [
-    (stkLowU64, sphincsStackSize + 8),
-    (entryRegs.rdi, pkSize),
-    (entryRegs.rsi, msgSize),
-    (entryRegs.rdx, sigSize),
-    (h.rcVaddr, roundConstsSize),
-    (h.oneVaddr, oneByteSize),
+    (stkLowU64, scheme.stackSize + 8),
+    (entryRegs.rdi, scheme.pkSize),
+    (entryRegs.rsi, scheme.msgSize),
+    (entryRegs.rdx, scheme.sigSize)
+  ] ++ h.tables.map (fun (v, bytes) => (v, bytes.length)) ++ [
     (h.gotMemcpy, 8),
     (h.gotMemset, 8)
   ]
-  let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, sphincsStackSize)]
+  let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, scheme.stackSize)]
 
   let initDmem := dmem
-  let entryPc := labels.label Sphincs.SphincsVerify.entryLabel
+  let entryPc := labels.label scheme.entry
   let mut state : MachineState := ⟨{
     regs := entryRegs
     status := statusOfU64 entryFlagsU64
@@ -578,24 +625,24 @@ def run (layoutPath snapPath : String) (tracePath? : Option String)
   let mut stackBytesDiffed : Nat := 0
   if let some p := stackExitPath? then
     let hwStk ← IO.FS.readBinFile p
-    if hwStk.size != sphincsStackSize then
-      IO.eprintln s!"stack-exit-bin size {hwStk.size} != {sphincsStackSize}"
+    if hwStk.size != scheme.stackSize then
+      IO.eprintln s!"stack-exit-bin size {hwStk.size} != {scheme.stackSize}"
       return 1
-    for i in [0 : sphincsStackSize] do
+    for i in [0 : scheme.stackSize] do
       let addr := stkLowU64.toBitVec + BitVec.ofNat 64 i
       let krByte := (state.data.dmem.get? addr).getD 0
       let hwByte := hwStk.get! i
       if krByte != hwByte then
         IO.eprintln s!"final stack byte mismatch at offset +{i} ({fmtHex (UInt64.ofBitVec addr)}): kraken={krByte} hw={hwByte}"
         return 1
-    stackBytesDiffed := sphincsStackSize
+    stackBytesDiffed := scheme.stackSize
 
   let missing := (h.staticOps.toList.filter (!seenOps.contains ·)).mergeSort (· < ·)
   IO.println s!"OK x86_64 Kraken step1: steps={steps} hw_steps={if traceBa?.isSome then hwIdx + 1 else 0} merged_nops={nopMerged} unique_pcs={verifiedPcs.size} rax={state.data.regs.rax} opcodes={seenOps.size}/{h.staticOps.size} flag_checks={flagChecks} stack_bytes_diffed={stackBytesDiffed} unexecuted={missing}"
   return 0
 
-def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UInt32 := do
-  let h ← loadLayout layoutPath
+def runCalleeBatch (scheme : Scheme) (layoutPath batchPath : String) (undefSeed : UInt64) : IO UInt32 := do
+  let h ← loadLayout scheme layoutPath
   let labels := h.labels
   let batchJson ← IO.ofExcept (Json.parse (← IO.FS.readFile batchPath))
   let casesArr ← IO.ofExcept (batchJson.getArr?)
@@ -628,15 +675,11 @@ def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UIn
       dmem := storeZeroRange dmem stkLowU64.toBitVec stackSize
     dmem := storeU64LE dmem entryRegs.rsp.toBitVec retAddrU64
 
-    let mut allowedRead : List (UInt64 × Nat) := [
-      (stkLowU64, stackSize + 8),
-      (h.rcVaddr, roundConstsSize),
-      (h.oneVaddr, oneByteSize),
-      (h.gotMemcpy, 8),
-      (h.gotMemset, 8)
-    ]
+    let tableRegions : List (UInt64 × Nat) := h.tables.map fun (v, bytes) => (v, bytes.length)
+    let mut allowedRead : List (UInt64 × Nat) :=
+      [(stkLowU64, stackSize + 8)] ++ tableRegions ++ [(h.gotMemcpy, 8), (h.gotMemset, 8)]
     let mut allowedWrite : List (UInt64 × Nat) := if stackSize > 0 then [(stkLowU64, stackSize)] else []
-    let mut roCheck : List (UInt64 × Nat) := [(h.rcVaddr, roundConstsSize), (h.oneVaddr, oneByteSize), (h.gotMemcpy, 8), (h.gotMemset, 8)]
+    let mut roCheck : List (UInt64 × Nat) := tableRegions ++ [(h.gotMemcpy, 8), (h.gotMemset, 8)]
 
     let memInit ← IO.ofExcept ((← IO.ofExcept (c.getObjVal? "mem_init")).getArr?)
     for mobj in memInit do
@@ -725,7 +768,7 @@ end RunElfX64
 
 open RunElfX64 in
 public def main (args : List String) : IO UInt32 := do
-  let usage := "usage: run-elf-x64 --layout FILE (--snapshot FILE [--trace-bin FILE] [--stack-init-bin FILE] [--stack-exit-bin FILE] | --callee-batch FILE) [--undef-seed N]"
+  let usage := "usage: run-elf-x64 [--scheme sphincs|xmss] --layout FILE (--snapshot FILE [--trace-bin FILE] [--stack-init-bin FILE] [--stack-exit-bin FILE] | --callee-batch FILE) [--undef-seed N]"
   let mut layoutPath : Option String := none
   let mut snapPath : Option String := none
   let mut batchPath : Option String := none
@@ -733,10 +776,17 @@ public def main (args : List String) : IO UInt32 := do
   let mut stackInitPath : Option String := none
   let mut stackExitPath : Option String := none
   let mut undefSeed : UInt64 := 0
+  let mut scheme : Scheme := sphincs
   let mut i := 0
   let arr := args.toArray
   while i < arr.size do
     match arr[i]! with
+    | "--scheme" =>
+      match arr[i + 1]? with
+      | some "sphincs" => scheme := sphincs
+      | some "xmss" => scheme := xmss
+      | _ => IO.eprintln s!"--scheme takes sphincs or xmss\n{usage}"; return 2
+      i := i + 2
     | "--layout" => layoutPath := arr[i + 1]?; i := i + 2
     | "--snapshot" => snapPath := arr[i + 1]?; i := i + 2
     | "--callee-batch" => batchPath := arr[i + 1]?; i := i + 2
@@ -753,6 +803,6 @@ public def main (args : List String) : IO UInt32 := do
       return 2
   let some lp := layoutPath | do IO.eprintln usage; return 2
   if let some bp := batchPath then
-    return ← runCalleeBatch lp bp undefSeed
+    return ← runCalleeBatch scheme lp bp undefSeed
   let some sp := snapPath | do IO.eprintln usage; return 2
-  run lp sp tracePath stackInitPath stackExitPath undefSeed
+  run scheme lp sp tracePath stackInitPath stackExitPath undefSeed
