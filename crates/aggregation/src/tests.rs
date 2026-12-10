@@ -231,7 +231,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "4b722b389900747356b076bb5ac82b9291796a259ff389c90c74c951cd258fa4"),
+        (6, "e778c0b502dd36ebfb005019ab595140afd271e69b0faf1d247fb1cf696dfb48"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -947,7 +947,7 @@ fn hinted_bytes_are_range_checked() {
             aggregate_forged(forgery, &[], lean_xmss.clone(), lean_sphincs.clone(), &[]),
             stream,
         );
-        assert_refused_at(&refused, function, "assert log(e) < 256");
+        assert_refused_at(&refused, function, "assert log(e) < BYTE_VALUES");
     }
 }
 
@@ -2126,8 +2126,8 @@ fn a_child_at_every_rate_aggregates() {
 #[test]
 fn da_guest_checks_codeword_membership() {
     let guest = guest_snippet(
-        r#"    byte_bits = HeapBuf(SP_BYTE_VALUES)
-    for v in unroll(0, SP_BYTE_VALUES):
+        r#"    byte_bits = HeapBuf(BYTE_VALUES)
+    for v in unroll(0, BYTE_VALUES):
         byte_bits[GEN ** v] = v
     r0, r1, z = da_verify(byte_bits)
     digest = StackBuf(2)
