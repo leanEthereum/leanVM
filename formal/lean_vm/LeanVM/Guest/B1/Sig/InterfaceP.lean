@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 /-!
 # The signature verifiers' interface
 
-`verify_lean_xmss(signer)` and `verify_lean_sphincs(signer, byte_bits)` (`lean_ethereum.py`) are
+`verify_lean_xmss(signer)` and `verify_lean_sphincs(signer)` (`lean_ethereum.py`) are
 inline in `main`'s raw-signature loops (`main_loop2`, `main_loop3`): each is a segment of its
 loop's statements. Each hashes eight hinted claim cells `cs` into the two cells at `signer`
 (`keccak_cells`) and checks one signature of the claim those cells hold.
@@ -47,26 +47,21 @@ def XmssOut (rd : K → Option E) (p : E) (cs : List E) (sig : LeanXmss.Signatur
   ClaimAt rd p (Node.cellsDigest cs) ∧ ∀ pk m, cs = Node.LeanXmssClaim.cells (pk, m) →
     LeanXmss.verifyWithKeccak pk m sig.toSignature = true
 
-/-- **What `verify_lean_sphincs(p, _)` establishes for the cells `cs` and the signature `sig`**:
-as `XmssOut`. -/
-def SphincsOut (rd : K → Option E) (p : E) (cs : List E) (sig : Sphincs.SignatureFields) : Prop :=
+/-- **What `verify_lean_sphincs(p)` establishes for the cells `cs` and the signature `sig`**: as
+`XmssOut`. -/
+def SphincsOut (rd : K → Option E) (p : E) (cs : List E) (sig : Sphincs.Signature) : Prop :=
   ClaimAt rd p (Node.cellsDigest cs) ∧ ∀ pk m, cs = Node.LeanSphincsClaim.cells (pk, m) →
-    Sphincs.verifyWithKeccak pk m sig.toSignature = true
+    Sphincs.verifyWithKeccak pk m sig = true
 
 /-! ## Preconditions -/
 
-/-- **The byte table** `main` writes (`lean_ethereum.py`): `byte_bits[g^v] = v` for every
-byte `v`, the word whose bits spell `v`. -/
+/-- **The byte table** `main` writes for `da_verify` (`lean_ethereum.py`): `byte_bits[g^v] = v`
+for every byte `v`, the word whose bits spell `v`. -/
 def ByteBits (rd : K → Option E) (bb : E) : Prop := ∀ v < 256, LoadHolds rd bb v (word v 0)
 
 /-- The memory holds a word at each of the first `n` addresses `g^i`: a range check below `n` has
 its witnesses. -/
 def MemOK (rd : K → Option E) (n : ℕ) : Prop := ∀ i < n, (rd (addressOfIndex i)).isSome
-
-/-- **A table reader of a small memory**: the `KECCAK` table's (`free = false`) with at most `2^30`
-rows, over a memory image of at most `2^32` words. -/
-def SigReader (rd : Reader) : Prop :=
-  rd.free = false ∧ rd.rows ≤ 2 ^ 30 ∧ ∃ κ, κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd.read = L.read
 
 end
 end LeanVM.Guest.B1.Sig

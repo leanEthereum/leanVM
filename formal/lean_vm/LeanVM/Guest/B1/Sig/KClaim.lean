@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.KBlock
 public import Statement.LeanVmGuest
+public import LeanVM.Guest.Core
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -52,12 +53,11 @@ theorem padBlock_128 (X : List UInt8) (h : X.length = 128) :
   · rw [List.getElem?_eq_none (by simp [padBlock, rate, h]; omega),
       List.getElem?_eq_none (by simp [h]; omega)]
 
-/-- **The claim row's input**: a plain even block of the eight cells and `claimPad` is the
-cells' 128 bytes, padded, XORed into the zero state. -/
+/-- **The claim row's input**: a plain even block of the eight cells and `claimPad`, its capacity
+cells zero, is the cells' 128 bytes, padded, XORed into the zero state. -/
 theorem keccakInput_claim {f : KeccakFlags} (hf : plainFlags f = true) (hodd : f.odd = false)
-    (hc : f.cont = false) (cs : List E) (hcs : cs.length = 8) (prev : KeccakState)
-    (v : List UInt8) :
-    keccakInput f (blockMsg (cs ++ [claimPad])) (K.ofBits 0) prev v =
+    (cs : List E) (hcs : cs.length = 8) (v : List UInt8) :
+    keccakInput f (Core.cells13 (cs ++ [claimPad, 0, 0, 0, 0])) (K.ofBits 0) v =
       some (xorRate zeroState (padBlock (cs.flatMap E.toBytes))) := by
   have hb : cs.flatMap E.toBytes = cellsBytes cs := rfl
   have hl : (cellsBytes cs).length = 128 := by simp [hcs]
@@ -65,8 +65,12 @@ theorem keccakInput_claim {f : KeccakFlags} (hf : plainFlags f = true) (hodd : f
     rw [hb, padBlock_128 _ hl, blockBytes, ite_eq_right (by decide), cellsBytes_append, List.take_append,
       List.take_of_length_le (by rw [hl]; simp [rate]), hl]
     rfl
-  rw [keccakInput_plain hf, withImmediate_zero, hc, hodd, ite_eq_right (by decide),
-    messageState_blockMsg, ← xorRate_take zeroState (blockBytes false (cs ++ [claimPad])), key]
+  have hI : ∀ c : Fin 13, Core.cells13 (cs ++ [claimPad, 0, 0, 0, 0]) c = (cs ++ [claimPad]).getD c.val 0 := by
+    rintro ⟨n, hn⟩
+    match cs, hcs with
+    | [_, _, _, _, _, _, _, _], _ => interval_cases n <;> rfl
+  rw [keccakInput_plain hf, withImmediate_zero, hodd, stateOfCells_fresh hI (by simp [hcs]),
+    ← xorRate_take zeroState (blockBytes false (cs ++ [claimPad])), key]
 
 /-- **The claim row's written cells**: the two cells of the eight cells' Keccak-256. -/
 theorem claim_outputs (cs : List E) (hcs : cs.length = 8) :

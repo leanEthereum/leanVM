@@ -1,222 +1,173 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsVerify
 
-  leanSPHINCS verification with Keccak-256 (`Sphincs.verifyWithKeccak`) as conditions on its
-  digests: each layer's encoding digest is a codeword, and the top layer's root is the key's.
+  leanSPHINCS verification (`Sphincs.verifyBytes`) of the signature the check reads, as conditions
+  on its parts: the digest, the FORS key, each layer's key and path, the top root.
 -/
 
 module
 
-public import Statement.LeanSphincs
-import Sphincs.Codec
+public import LeanVM.Guest.B1.Sig.SphincsSig
+import Mathlib.Tactic.Ring
 
 /-!
-# leanSPHINCS verification, unfolded
+# leanSPHINCS verification, by parts
 
-Over Keccak-f[1600] in `Id` every routine of the verifier is a function. From the message digest
-(`spMsgDigest`) come the index (`spIndex`) and the FORS public key (`spForsPk`); layer `l`'s key
-signs what the layer below gives, the FORS key at the bottom: its encoding digest (`spEnc`) must
-be a codeword (`spSigns`), and the leaf of the chains recovered at its digits, folded up the
-layer's path, is the layer's root (`spUp`). `verifyWithKeccak` of the fields' key and signature
-holds exactly when the three layers sign and the top root is `PK.root` (`sphincs_verify_iff`).
+Over a permutation `π` in `Id`, `verifyBytes` of a key, a message and a signature `R ‖ FORS ‖ L₀ ‖
+L₁ ‖ L₂` of the right lengths is `true` when the digest gives the index and the FORS leaves, the
+FORS signature reaches a FORS key `M₀`, layer `l` reaches `M_{l+1}` from `M_l` (`verifyLayer`), and
+`M₃` is the key's root (`verifyBytes_of`). A layer reaches its root when its WOTS+C signature, a
+4-byte counter and its chains, reaches a leaf and its path climbs from that leaf to the root
+(`verifyLayer_of`).
+
+The signature the check reads (`spSigBytes`) is such a concatenation (`spSigBytes_eq`), and
+`spSigOf` keeps its bytes (`spSigOf_bytes`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Semantics HashSig.OverPermutation Sphincs Sphincs.Verification
+open LeanVM.Semantics Sphincs
 
 @[expose] public section
 
-/-- Collecting results in `Id` is the function itself. -/
-theorem sp_sequenceFin_id {α : Type} : ∀ {n : Nat} (f : Fin n → Id α), sequenceFin f = f
-  | 0, f => funext fun i => i.elim0
-  | n + 1, f => by
-      have ih := sp_sequenceFin_id (fun i : Fin n => f i.succ)
-      show (do
-        let head ← f 0
-        let tail ← sequenceFin fun index : Fin n => f index.succ
-        return fun i => if h : i.val = 0 then head else tail ⟨i.val - 1, by omega⟩ : Id _) = f
-      rw [ih]
-      funext i
-      refine Fin.cases rfl (fun j => ?_) i
-      show (if h : (Fin.succ j).val = 0 then f 0 else
-        f (Fin.succ ⟨(Fin.succ j).val - 1, by omega⟩)) = f j.succ
-      simp only [Fin.val_succ, Nat.add_one_ne_zero, ↓reduceDIte]
-      rfl
+variable (π : KeccakState → KeccakState)
 
-/-- `H_msg`'s digest of a message under the key's fields and the signature's randomizer. -/
-def spMsgDigest (pk : PublicKeyFields) (σ : SignatureFields) (msg : HashSig.Message) :
-    MessageDigest :=
-  Id.run (messageDigest (m := Id) keccakF1600 pk σ.randomizer msg)
+/-- **A layer reaches its root**: its WOTS+C signature, the counter and the chains, reaches the leaf
+`pk`, and the path climbs from it to `root`. -/
+theorem verifyLayer_of {P : Bytes} {index l : Nat} {M ctr chains path pk root : Bytes}
+    (hctr : ctr.length = 4) (hch : chains.length = chainCount * valueBytes)
+    (hw : Id.run (wotsPublicKeyFromSignature (m := Id) π P l (position index l).1 (position index l).2 M
+      (ctr ++ chains)) = some pk)
+    (hc : Id.run (climb (m := Id) (treeNode (m := Id) π P l (position index l).1) pk (position index l).2
+      (chunks path valueBytes)) = root) :
+    Id.run (verifyLayer (m := Id) π P index l M (ctr ++ chains ++ path)) = some root := by
+  have hlen : (ctr ++ chains).length = 4 + chainCount * valueBytes := by simp [hctr, hch]
+  simp only [verifyLayer, List.take_left' hlen, List.drop_left' hlen]
+  simp only [Id.run_bind, hw]
+  exact congrArg some hc
 
-/-- The index the digest selects. -/
-def spIndex (pk : PublicKeyFields) (σ : SignatureFields) (msg : HashSig.Message) : Index :=
-  digestIndex (spMsgDigest pk σ msg)
+/-- **Verification by parts**: the digest, the FORS key, the three layers, the top root. -/
+theorem verifyBytes_of {pk msg R fors L0 L1 L2 : Bytes} (hpk : pk.length = 36) (hm : msg.length = 36)
+    (hR : R.length = valueBytes) (hf : fors.length = forsTreeCount * (forsTreeHeight + 1) * valueBytes)
+    (h0 : L0.length = 4 + chainCount * valueBytes + 5 * valueBytes)
+    (h1 : L1.length = 4 + chainCount * valueBytes + 5 * valueBytes)
+    (h2 : L2.length = 4 + chainCount * valueBytes + 18 * valueBytes)
+    {index : Nat} {indices : List Nat} {M0 M1 M2 : Bytes}
+    (hd : Id.run (messageDigest (m := Id) π R (pk.take valueBytes) (pk.drop valueBytes) msg) =
+      (index, indices))
+    (hF : Id.run (forsPublicKeyFromSignature (m := Id) π (pk.take valueBytes) (position index 0).1
+      (position index 0).2 indices fors) = M0)
+    (hl0 : Id.run (verifyLayer (m := Id) π (pk.take valueBytes) index 0 M0 L0) = some M1)
+    (hl1 : Id.run (verifyLayer (m := Id) π (pk.take valueBytes) index 1 M1 L1) = some M2)
+    (hl2 : Id.run (verifyLayer (m := Id) π (pk.take valueBytes) index 2 M2 L2) =
+      some (pk.drop valueBytes)) :
+    Id.run (verifyBytes (m := Id) π pk msg (R ++ fors ++ L0 ++ L1 ++ L2)) = true := by
+  have hs : (R ++ fors ++ L0 ++ L1 ++ L2).length = signatureByteCount := by
+    simp [hR, hf, h0, h1, h2, signatureByteCount, layerHeights, valueBytes, forsTreeCount,
+      forsTreeHeight, chainCount]
+  simp only [List.append_assoc] at hs ⊢
+  have t0 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).take valueBytes = R := List.take_left' hR
+  have d0 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).drop valueBytes = fors ++ (L0 ++ (L1 ++ L2)) :=
+    List.drop_left' hR
+  have d1 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).drop
+      (valueBytes + forsTreeCount * (forsTreeHeight + 1) * valueBytes) = L0 ++ (L1 ++ L2) := by
+    rw [← List.drop_drop, d0, List.drop_left' hf]
+  unfold verifyBytes
+  rw [ite_eq_right (by rw [hpk, hm, hs]; decide)]
+  simp only [d1, List.drop_left' h0, List.take_left' h0, List.drop_left' h1, List.take_left' h1, t0, d0,
+    List.take_left' hf, Id.run_bind, hd, hF, hl0, hl1, hl2]
+  simp
 
-/-- The FORS public key the opening reaches at the digest's leaves. -/
-def spForsPk (pk : PublicKeyFields) (σ : SignatureFields) (msg : HashSig.Message) : Digest :=
-  Id.run (forsRecover (m := Id) keccakF1600 pk.publicSeed (spIndex pk σ msg)
-    (digestForsLeaves (spMsgDigest pk σ msg)) σ.forsOpening)
+/-! ## The signature the check reads -/
 
-/-- Layer `l`'s encoding digest of `message` under its counter, at the index's key. -/
-def spEnc (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer)
-    (message : Digest) : Digest :=
-  Id.run (tweakableHash (m := Id) keccakF1600 P
-    (.encoding l (treeOfIndex l idx) (leafOfIndex l idx))
-    (HashSig.littleEndianBytes 18 message ++ HashSig.bigEndianBytes 4 (σ.layers l).counter))
+/-- The bytes of `n` values, in order. -/
+def valsBytes (n : Nat) (f : Nat → Vector UInt8 18) : Bytes := (List.range n).flatMap fun i => (f i).toList
 
-/-- Layer `l`'s key signs `message`: the encoding digest's digits are a codeword. -/
-def spSigns (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer)
-    (message : Digest) : Prop :=
-  TargetSum.Valid (TargetSum.base2bDigits (spEnc P idx σ l message))
+theorem length_valsBytes (n : Nat) (f : Nat → Vector UInt8 18) : (valsBytes n f).length = 18 * n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [valsBytes, List.range_succ, List.flatMap_append, List.length_append, ← valsBytes, ih]
+    simp [Nat.mul_succ]
 
-instance (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer) (message : Digest) :
-    Decidable (spSigns P idx σ l message) :=
-  inferInstanceAs (Decidable (TargetSum.Valid _))
 
-/-- Chain `i`'s end of layer `l`'s key, recovered from the signature's value at `D`'s digit. -/
-def spTip (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer) (D : Digest)
-    (i : ChainIndex) : Digest :=
-  Id.run (recoverChain (m := Id) keccakF1600 P l (treeOfIndex l idx) (leafOfIndex l idx) i
-    (TargetSum.base2bDigits D i) ((σ.layers l).chainValues i))
+/-- Value `i`'s bytes in `n` values' bytes. -/
+theorem drop_take_valsBytes (f : Nat → Vector UInt8 18) : ∀ n i, i < n →
+    ((valsBytes n f).drop (18 * i)).take 18 = (f i).toList
+  | 0, _, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, i, h => by
+    have hA := length_valsBytes n f
+    rw [valsBytes, List.range_succ, List.flatMap_append, ← valsBytes]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    by_cases hi : i < n
+    · rw [List.drop_append_of_le_length (by rw [hA]; omega), List.take_append_of_le_length
+        (by simp [hA]; omega), drop_take_valsBytes f n i hi]
+    · have e : i = n := by omega
+      subst e
+      rw [List.drop_left' (by rw [hA]), List.take_of_length_le (by simp)]
 
-/-- Layer `l`'s one-time leaf, the hash of the chain ends. -/
-def spLeaf (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer) (D : Digest) :
-    Digest :=
-  Id.run (leafHash (m := Id) keccakF1600 P l (treeOfIndex l idx) (leafOfIndex l idx)
-    (spTip P idx σ l D))
+/-- **`n` values' bytes cut in chunks of 18** are the values. -/
+theorem chunks_valsBytes (n : Nat) (f : Nat → Vector UInt8 18) :
+    chunks (valsBytes n f) valueBytes = (List.range n).map fun i => (f i).toList := by
+  unfold chunks
+  rw [length_valsBytes, show (18 * n + valueBytes - 1) / valueBytes = n by simp [valueBytes]; omega]
+  exact List.map_congr_left fun i hi => drop_take_valsBytes f n i (List.mem_range.mp hi)
 
-/-- Layer `l`'s root, the leaf folded up the layer's path. -/
-def spRoot (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer) (D : Digest) :
-    Digest :=
-  Id.run (treeFold (m := Id) keccakF1600 P l (treeOfIndex l idx) (leafOfIndex l idx)
-    (layerPath σ l) (layerHeight l) (spLeaf P idx σ l D))
+/-- The FORS signature: per tree its secret and its path. -/
+def spForsBytes (vals : SpSlot → Vector UInt8 18) : Bytes :=
+  (List.range spTrees).flatMap fun ch =>
+    (vals (.forsSecret ch)).toList ++ valsBytes spHeight fun z => vals (.forsSib ch z)
 
-/-- Layer `l`'s root above `message`: its key's leaf at the encoding of `message`, folded up. -/
-def spUp (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer)
-    (message : Digest) : Digest :=
-  spRoot P idx σ l (spEnc P idx σ l message)
+/-- Layer `l`'s WOTS+C chains. -/
+def spChainBytes (vals : SpSlot → Vector UInt8 18) (l : Nat) : Bytes :=
+  valsBytes chainCount fun i => vals (.chain l i)
 
-/-- A layer's one-time leaf: some leaf exactly when the key signs. -/
-theorem otsLeaf_eq (P : PublicParameter) (idx : Index) (σ : SignatureFields) (l : Layer)
-    (message : Digest) :
-    Id.run (otsLeaf (m := Id) keccakF1600 P l (treeOfIndex l idx) (leafOfIndex l idx) message
-        (σ.layers l).counter (σ.layers l).chainValues) =
-      if spSigns P idx σ l message then some (spLeaf P idx σ l (spEnc P idx σ l message))
-      else none := by
-  unfold spSigns
-  by_cases hv : TargetSum.Valid (TargetSum.base2bDigits (spEnc P idx σ l message))
-  · have hd : TargetSum.decodeDigest (spEnc P idx σ l message) =
-        some (TargetSum.base2bDigits (spEnc P idx σ l message)) := by
-      simp [TargetSum.decodeDigest, hv]
-    simp only [spEnc] at hd
-    simp only [otsLeaf, encode, Id.run_bind, Id.run_pure, hd, sp_sequenceFin_id]
-    simp only [eq_true hv, ite_true]
+/-- Layer `l`'s path. -/
+def spPathBytes (vals : SpSlot → Vector UInt8 18) (l : Nat) : Bytes :=
+  valsBytes (layerHeights.getD l 0) fun z => vals (.sib l z)
+
+/-- Layer `l`'s signature: its counter, its chains, its path. -/
+def spLayerBytes (vals : SpSlot → Vector UInt8 18) (l : Nat) : Bytes :=
+  (vals (.ctr l)).toList.take 4 ++ spChainBytes vals l ++ spPathBytes vals l
+
+theorem spSigBytes_eq (vals : SpSlot → Vector UInt8 18) :
+    spSigBytes vals = (vals .rand).toList ++ spForsBytes vals ++ spLayerBytes vals 0 ++
+      spLayerBytes vals 1 ++ spLayerBytes vals 2 := by
+  unfold spSigBytes
+  rw [show List.range 3 = [0, 1, 2] from rfl]
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc, spForsBytes,
+    spLayerBytes, spChainBytes, spPathBytes, valsBytes]
+
+theorem length_spForsBytes (vals : SpSlot → Vector UInt8 18) :
+    (spForsBytes vals).length = forsTreeCount * (forsTreeHeight + 1) * valueBytes := by
+  have : ∀ n, ((List.range n).flatMap fun ch =>
+      (vals (.forsSecret ch)).toList ++ valsBytes spHeight fun z => vals (.forsSib ch z)).length =
+      n * (spHeight + 1) * 18 := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [List.range_succ, List.flatMap_append, List.length_append, ih]
+      simp [length_valsBytes]
+      ring
+  rw [spForsBytes, this]
+  rfl
+
+theorem length_spLayerBytes (vals : SpSlot → Vector UInt8 18) (l : Nat) :
+    (spLayerBytes vals l).length = 4 + chainCount * valueBytes + layerHeights.getD l 0 * valueBytes := by
+  simp only [spLayerBytes, spChainBytes, spPathBytes, List.length_append, length_valsBytes,
+    List.length_take, Vector.length_toList]
+  simp [chainCount, valueBytes, Nat.mul_comm]
+
+/-- **`spSigOf` keeps its bytes**: `spSigBytes` has `signatureByteCount` of them. -/
+theorem spSigOf_bytes (vals : SpSlot → Vector UInt8 18) : (spSigOf vals).bytes.toList = spSigBytes vals := by
+  have hl : (spSigBytes vals).length = signatureByteCount := by
+    rw [spSigBytes_eq]
+    simp only [List.length_append, Vector.length_toList, length_spForsBytes, length_spLayerBytes]
     rfl
-  · have hd : TargetSum.decodeDigest (spEnc P idx σ l message) = none := by
-      simp [TargetSum.decodeDigest, hv]
-    simp only [spEnc] at hd
-    simp only [otsLeaf, encode, Id.run_bind, Id.run_pure, hd, eq_false hv, ite_false]
-
-/-- One layer of the walk up the hypertree, layer `l` the `n + 1`-th from the top. -/
-theorem verifyLayers_succ (P : PublicParameter) (idx : Index) (σ : SignatureFields) {n : Nat}
-    (l : Layer) (hn : n < layerCount) (hl : layerCount - 1 - n = l.val) (message : Digest) :
-    Id.run (verifyLayers (m := Id) keccakF1600 P idx σ (n + 1) message) =
-      if spSigns P idx σ l message then
-        (if n = 0 then some (spUp P idx σ l message)
-        else Id.run (verifyLayers (m := Id) keccakF1600 P idx σ n (spUp P idx σ l message)))
-      else none := by
-  obtain ⟨l, hl'⟩ := l
-  subst hl
-  rw [verifyLayers, dite_eq_left_of_eq_true (eq_true hn)]
-  simp only [Id.run_bind]
-  rw [otsLeaf_eq]
-  by_cases h : spSigns P idx σ ⟨layerCount - 1 - n, hl'⟩ message
-  · simp only [eq_true h, ite_true]
-    rfl
-  · simp only [eq_false h, ite_false]
-    rfl
-
-theorem spDigest_fold (pk : PublicKeyFields) (σ : SignatureFields) (msg : HashSig.Message) :
-    Id.run (messageDigest (m := Id) keccakF1600 pk σ.randomizer msg) = spMsgDigest pk σ msg := rfl
-
-theorem spIndex_fold (pk : PublicKeyFields) (σ : SignatureFields) (msg : HashSig.Message) :
-    digestIndex (spMsgDigest pk σ msg) = spIndex pk σ msg := rfl
-
-theorem spForsPk_fold (pk : PublicKeyFields) (σ : SignatureFields) (msg : HashSig.Message) :
-    Id.run (forsRecover (m := Id) keccakF1600 pk.publicSeed (spIndex pk σ msg)
-      (digestForsLeaves (spMsgDigest pk σ msg)) σ.forsOpening) = spForsPk pk σ msg := rfl
-
-/-- The verifier of fields over any permutation accepts exactly when the walk up the hypertree
-reaches `PK.root`. -/
-theorem verifyFields_run_eq_true (π : KeccakState → Id KeccakState) (pk : PublicKeyFields)
-    (msg : HashSig.Message) (σ : SignatureFields) :
-    Id.run (verifyFields (m := Id) π pk msg σ) = true ↔
-      Id.run (verifyLayers (m := Id) π pk.publicSeed
-          (digestIndex (Id.run (messageDigest (m := Id) π pk σ.randomizer msg))) σ layerCount
-          (Id.run (forsRecover (m := Id) π pk.publicSeed
-            (digestIndex (Id.run (messageDigest (m := Id) π pk σ.randomizer msg)))
-            (digestForsLeaves (Id.run (messageDigest (m := Id) π pk σ.randomizer msg)))
-            σ.forsOpening))) = some pk.root := by
-  simp only [verifyFields, Id.run_bind]
-  split
-  · rename_i h; simp [h]
-  · rename_i h
-    simp only [Id.run_pure, Bool.false_eq_true, false_iff]
-    exact fun e => h _ e
-
-/-- The verifier of fields accepts exactly when the walk up the hypertree reaches `PK.root`. -/
-theorem verifyFields_eq_true (pk : PublicKeyFields) (msg : HashSig.Message)
-    (σ : SignatureFields) :
-    Id.run (verifyFields (m := Id) keccakF1600 pk msg σ) = true ↔
-      Id.run (verifyLayers (m := Id) keccakF1600 pk.publicSeed (spIndex pk σ msg) σ layerCount
-        (spForsPk pk σ msg)) = some pk.root := by
-  have h := verifyFields_run_eq_true keccakF1600 pk msg σ
-  rw [spDigest_fold, spIndex_fold, spForsPk_fold] at h
-  exact h
-
-/-- **leanSPHINCS verification of fields**: the three layers sign, and the top root is the
-key's. -/
-theorem sphincs_verifyFields_iff (pk : PublicKeyFields) (msg : HashSig.Message)
-    (σ : SignatureFields) :
-    Id.run (verifyFields (m := Id) keccakF1600 pk msg σ) = true ↔
-      spSigns pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg) ∧
-      spSigns pk.publicSeed (spIndex pk σ msg) σ 1
-        (spUp pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg)) ∧
-      spSigns pk.publicSeed (spIndex pk σ msg) σ 2
-        (spUp pk.publicSeed (spIndex pk σ msg) σ 1
-          (spUp pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg))) ∧
-      spUp pk.publicSeed (spIndex pk σ msg) σ 2
-        (spUp pk.publicSeed (spIndex pk σ msg) σ 1
-          (spUp pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg))) = pk.root := by
-  rw [verifyFields_eq_true]
-  generalize spForsPk pk σ msg = F
-  generalize spIndex pk σ msg = I
-  generalize pk.publicSeed = P
-  have s2 := verifyLayers_succ P I σ (n := 2) 0 (by decide) rfl F
-  have s1 := verifyLayers_succ P I σ (n := 1) 1 (by decide) rfl (spUp P I σ 0 F)
-  have s0 := verifyLayers_succ P I σ (n := 0) 2 (by decide) rfl
-    (spUp P I σ 1 (spUp P I σ 0 F))
-  simp only [Nat.reduceAdd] at s2 s1 s0
-  change Id.run (verifyLayers (m := Id) keccakF1600 P I σ 3 F) = some pk.root ↔ _
-  rw [s2, s1, s0]
-  by_cases h0 : spSigns P I σ 0 F <;> by_cases h1 : spSigns P I σ 1 (spUp P I σ 0 F) <;>
-    by_cases h2 : spSigns P I σ 2 (spUp P I σ 1 (spUp P I σ 0 F)) <;> simp [h0, h1, h2]
-
-/-- **leanSPHINCS verification with Keccak-256**, of the fields' key and signature. -/
-theorem sphincs_verify_iff (pk : PublicKeyFields) (msg : HashSig.Message) (σ : SignatureFields) :
-    verifyWithKeccak pk.toPublicKey msg σ.toSignature = true ↔
-      spSigns pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg) ∧
-      spSigns pk.publicSeed (spIndex pk σ msg) σ 1
-        (spUp pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg)) ∧
-      spSigns pk.publicSeed (spIndex pk σ msg) σ 2
-        (spUp pk.publicSeed (spIndex pk σ msg) σ 1
-          (spUp pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg))) ∧
-      spUp pk.publicSeed (spIndex pk σ msg) σ 2
-        (spUp pk.publicSeed (spIndex pk σ msg) σ 1
-          (spUp pk.publicSeed (spIndex pk σ msg) σ 0 (spForsPk pk σ msg))) = pk.root := by
-  rw [verifyWithKeccak, verify_toPublicKey, SignatureFields.toSignature_fields]
-  exact sphincs_verifyFields_iff pk msg σ
+  apply List.ext_getElem (by simp [hl])
+  intro i h1 h2
+  simp [spSigOf, Signature.ofBytes, List.getD_eq_getElem?_getD, h2]
 
 end
 end LeanVM.Guest.B1.Sig

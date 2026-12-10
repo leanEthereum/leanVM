@@ -19,13 +19,13 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The prefix of a leanSPHINCS hash row
 
-Every addressed hash of leanSPHINCS hashes `PK.seed ‖ ADRSc ‖ payload`
-(`Sphincs.addressedHashInput`), a 40-byte prefix (`spPrefix`). A row reads it as five lanes
-(`RowPrefix`): `PK.seed`'s 18 bytes from the claim's cells `QP0 = (·, P[0…8))` and
-`QP1 = (P[8…16), P[16…18) + x^16 l)`, the layer `l` at lane `2`'s byte `2`; lane `3`, bytes
-`5…7` of the tree, the type and the key pair, read big endian from the number
-`x^32 (x^8 τ + type) + e` (`kp`); lane `4`, the two words read big endian from
-`x^32 w_2 + w_3` (`rowPrefix_sp`, for a tree below `2^24`).
+Every addressed hash of leanSPHINCS hashes `PK.seed ‖ ADRS ‖ payload`, a 40-byte prefix
+(`Sphincs.address`, 22 bytes). A row reads it as five lanes (`RowPrefix`): `PK.seed`'s 18 bytes
+from the claim's cells `QP0 = (·, P[0…8))` and `QP1 = (P[8…16), P[16…18) + x^16 l)`, the layer `l`
+at lane `2`'s byte `2`; lane `3`, bytes `5…7` of the tree, the type and the key pair, read big
+endian from the number `x^32 (x^8 τ + type) + e` (`kp`, `lane3_kp`); lane `4`, the two words read
+big endian from `x^32 w_2 + w_3` (`rowPrefix_sp`, for a tree below `2^24`), from a shifted window
+cell (`lane4_shift`) or the immediate alone (`lane4_plain`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -35,58 +35,36 @@ open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-- `PK.seed ‖ ADRSc`, the 40 bytes before a leanSPHINCS hash's payload. -/
-def spPrefix (P : Sphincs.PublicParameter) (a : Sphincs.Address) : List UInt8 :=
-  HashSig.littleEndianBytes 18 P ++ a.toBytes
-
-@[simp] theorem length_spPrefix (P : Sphincs.PublicParameter) (a : Sphincs.Address) :
-    (spPrefix P a).length = 40 := by
-  simp [spPrefix, Sphincs.Address.toBytes, HashSig.littleEndianBytes, HashSig.bigEndianBytes]
-
-theorem addressedHashInput_eq (P : Sphincs.PublicParameter) (a : Sphincs.Address)
-    (payload : List UInt8) :
-    Sphincs.addressedHashInput P a payload = spPrefix P a ++ payload := by
-  simp [Sphincs.addressedHashInput, spPrefix]
-
-theorem addressType_word_lt (t : Sphincs.AddressType) : t.word < 256 := by
-  cases t <;> decide
-
 theorem byteOf_ofNat_byte2 {L : ℕ} (hL : L < 256) {k : ℕ} (hk : k < 8) :
     byteOf (UInt64.ofNat (2 ^ 16 * L)) k = if k = 2 then UInt8.ofNat L else 0 := by
   apply UInt8.toNat_inj.mp
   rw [byteOf_toNat _ _ hk]
   interval_cases k <;> simp [UInt8.toNat_ofNat] <;> omega
 
-/-- **A leanSPHINCS row's prefix**: `PK.seed` in cells `0` and `1`, the layer `l` added at lane `2`'s
+/-- **A leanSPHINCS row's prefix**: `PK.seed` in cells `0` and `1`, the layer added at lane `2`'s
 byte `2`, and the address's number fields read big endian at lanes `3` and `4`, a tree below
 `2^24`. -/
-theorem rowPrefix_sp {f : KeccakFlags} {cells : Fin 9 → E} {imm : K} {P : Sphincs.PublicParameter}
-    {a : Sphincs.Address}
-    (h0 : ((cells 0).limb 1).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 0)
-    (h1 : ((cells 1).limb 0).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 1)
-    (h2 : ((cells 1).limb 1).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 2 ^^^
-      UInt64.ofNat (2 ^ 16 * a.layer.toNat))
-    (ht : a.tree.toNat < 2 ^ 24)
-    (h3 : lane3 f cells =
-      byteSwap (UInt64.ofNat (2 ^ 40 * a.tree.toNat + 2 ^ 32 * a.addressType.word + a.keyPair.toNat)))
-    (h4 : lane4 f cells imm = byteSwap (UInt64.ofNat (2 ^ 32 * a.word2.toNat + a.word3.toNat))) :
-    RowPrefix f cells imm (spPrefix P a) := by
-  have hty := addressType_word_lt a.addressType
-  have hkp := a.keyPair.isLt
-  have hw2 := a.word2.isLt
-  have hw3 := a.word3.isLt
-  have hl := a.layer.isLt
-  refine ⟨length_spPrefix P a, ?_, ?_, ?_, ?_, ?_⟩ <;>
+theorem rowPrefix_sp {f : KeccakFlags} {cells : Fin 13 → E} {imm : K} {P : List UInt8}
+    {layer tree type keyPair w2 w3 : ℕ} (hP : P.length = 18) (h00 : (cells 0).limb 0 = 0)
+    (h0 : ((cells 0).limb 1).lane = littleEndianLane P 0)
+    (h1 : ((cells 1).limb 0).lane = littleEndianLane P 1)
+    (h2 : ((cells 1).limb 1).lane = littleEndianLane P 2 ^^^ UInt64.ofNat (2 ^ 16 * layer))
+    (hl : layer < 256) (ht : tree < 2 ^ 24) (hty : type < 256) (hkp : keyPair < 2 ^ 32)
+    (hw2 : w2 < 2 ^ 32) (hw3 : w3 < 2 ^ 32)
+    (h3 : lane3 f cells = byteSwap (UInt64.ofNat (2 ^ 40 * tree + 2 ^ 32 * type + keyPair)))
+    (h4 : lane4 f cells imm = byteSwap (UInt64.ofNat (2 ^ 32 * w2 + w3))) :
+    RowPrefix f cells imm (P ++ Sphincs.address layer tree type keyPair w2 w3) := by
+  have hlen : (P ++ Sphincs.address layer tree type keyPair w2 w3).length = 40 := by
+    simp [hP, Sphincs.address, Sphincs.bigEndian]
+  refine ⟨hlen, h00, ?_, ?_, ?_, ?_, ?_⟩ <;>
     [rw [h0]; rw [h1]; rw [h2]; rw [h3]; rw [h4]] <;>
     apply eq_of_bytes <;> intro k hk <;>
-    simp only [byteOf_byteSwap _ hk, byteOf_leLane _ _ hk, byteOf_xor,
-      byteOf_ofNat_byte2 hl hk] <;>
+    simp only [byteOf_byteSwap _ hk, byteOf_leLane _ _ hk, byteOf_xor, byteOf_ofNat_byte2 hl hk] <;>
     interval_cases k <;>
-    simp [spPrefix, Sphincs.Address.toBytes, HashSig.littleEndianBytes, HashSig.bigEndianBytes,
-      ]
+    simp [hP, Sphincs.address, Sphincs.bigEndian]
   all_goals
     apply UInt8.toNat_inj.mp
-    simp [byteOf_toNat, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, UInt8.toNat_ofNat]
+    simp [byteOf_toNat, UInt8.toNat_ofNat]
     omega
 
 /-- **A node address read under a shift**: a window cell's high limb `x^a · w` plus the immediate
@@ -109,13 +87,13 @@ theorem shift_word {a b w y : ℕ} (hab : b ≤ a) (hb : b < 64) (hy : y < 2 ^ (
     inv_mul_cancel₀ (pow_ne_zero _ g_ne_zero), one_mul]
 
 /-- Lane `3` under `kp` of a cell whose low limb is the number `N`. -/
-theorem lane3_kp {f : KeccakFlags} (hk : f.kp = true) {cells : Fin 9 → E} {N : ℕ}
+theorem lane3_kp {f : KeccakFlags} (hk : f.kp = true) {cells : Fin 13 → E} {N : ℕ}
     (hc : (cells 2).limb 0 = K.ofBits N) : lane3 f cells = byteSwap (UInt64.ofNat N) := by
   simp [lane3, hk, hc, K.ofBits]
 
 /-- Lane `4` under a shift `s`: the window cell's high limb `x^8 w` and the immediate
 `x^(8 - s) y`, `y` below `2^s`, give the word `2^s w + y`. -/
-theorem lane4_shift {f : KeccakFlags} {s : Fin 8} (hsh : f.shift = some s) {cells : Fin 9 → E}
+theorem lane4_shift {f : KeccakFlags} {s : Fin 8} (hsh : f.shift = some s) {cells : Fin 13 → E}
     {imm : K} {w y : ℕ} (hc : (cells 2).limb 1 = K.ofBits (2 ^ 8 * w))
     (himm : imm = K.ofBits (2 ^ (8 - s.val) * y)) (hy : y < 2 ^ s.val)
     (hs : 2 ^ (8 - s.val) * (2 ^ s.val * w + y) < 2 ^ 64) :
@@ -127,6 +105,41 @@ theorem lane4_shift {f : KeccakFlags} {s : Fin 8} (hsh : f.shift = some s) {cell
   rw [show 8 - (8 - s.val) = s.val by omega] at e
   simp only [lane4, hsh, hc, himm, e]
   rfl
+
+/-- Byte `k` of `x^24 w_2 + x^56 w_3` is byte `7 - k` of `x^32 w_2 + w_3`, two bytes. -/
+private theorem byte_words {w2 w3 k : ℕ} (hw2 : w2 < 256) (hw3 : w3 < 256) (hk : k < 8) :
+    (2 ^ 32 * w2 + w3) / 2 ^ (8 * (7 - k)) % 256 = (w2 * 2 ^ 24 + w3 * 2 ^ 56) / 2 ^ (8 * k) % 256 := by
+  interval_cases k <;> simp only [Nat.reduceMul, Nat.reduceSub, Nat.reducePow, Nat.pow_zero, Nat.div_one]
+  · rw [Nat.div_eq_of_lt (by omega)]; omega
+  · rw [Nat.div_eq_of_lt (by omega),
+      Nat.div_eq_of_lt_le (k := w2 * 65536 + w3 * 281474976710656) (by omega) (by omega)]; omega
+  · rw [Nat.div_eq_of_lt (by omega),
+      Nat.div_eq_of_lt_le (k := w2 * 256 + w3 * 1099511627776) (by omega) (by omega)]; omega
+  · rw [Nat.div_eq_of_lt_le (k := w2) (by omega) (by omega),
+      Nat.div_eq_of_lt_le (k := w2 + w3 * 4294967296) (by omega) (by omega)]; omega
+  · rw [Nat.div_eq_of_lt_le (k := w2 * 256) (by omega) (by omega),
+      Nat.div_eq_of_lt_le (k := w3 * 16777216) (by omega) (by omega)]; omega
+  · rw [Nat.div_eq_of_lt_le (k := w2 * 65536) (by omega) (by omega),
+      Nat.div_eq_of_lt_le (k := w3 * 65536) (by omega) (by omega)]; omega
+  · rw [Nat.div_eq_of_lt_le (k := w2 * 16777216) (by omega) (by omega),
+      Nat.div_eq_of_lt_le (k := w3 * 256) (by omega) (by omega)]; omega
+  · rw [Nat.div_eq_of_lt_le (k := w3) (by omega) (by omega)]; omega
+
+/-- Lane `4` without a shift, the cell's high limb zero: the immediate `2^24 w_2 + 2^56 w_3` of a
+chain step is the two words `w_2`, `w_3` read big endian. -/
+theorem lane4_plain {f : KeccakFlags} (hsh : f.shift = none) {cells : Fin 13 → E} {w2 w3 : ℕ}
+    (hc : (cells 2).limb 1 = 0) (hw2 : w2 < 256) (hw3 : w3 < 256) :
+    lane4 f cells (K.ofBits (w2 * 2 ^ 24 + w3 * 2 ^ 56)) =
+      byteSwap (UInt64.ofNat (2 ^ 32 * w2 + w3)) := by
+  simp only [lane4, hsh, hc, zero_add]
+  apply eq_of_bytes; intro k hk
+  rw [byteOf_byteSwap _ hk, show (K.ofBits (w2 * 2 ^ 24 + w3 * 2 ^ 56)).lane =
+    UInt64.ofNat (w2 * 2 ^ 24 + w3 * 2 ^ 56) from rfl]
+  apply UInt8.toNat_inj.mp
+  rw [byteOf_toNat _ _ hk, byteOf_toNat _ _ (by omega)]
+  simp only [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show 2 ^ 32 * w2 + w3 < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show w2 * 2 ^ 24 + w3 * 2 ^ 56 < 2 ^ 64 by omega)]
+  exact (byte_words hw2 hw3 hk).symm
 
 end
 end LeanVM.Guest.B1.Sig

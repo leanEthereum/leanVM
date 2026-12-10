@@ -2,17 +2,17 @@
   LeanVM.Guest.B1.Sig.XmssPath
 
   `verify_lean_xmss`'s leaf index, one-time key's leaf and authentication path, read off its
-  commands at the table reader.
+  commands.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSig
-public import LeanVM.Guest.B1.Sig.KRow
+public import LeanVM.Guest.B1.Sig.WotsChain
 public import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.B1.Sig.KNode
 public import LeanVM.Guest.B1.Sig.KStream
-public import LeanVM.Guest.CoreKeccak
+public import LeanVM.Guest.Value.KeccakChain
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.Tower
@@ -29,12 +29,14 @@ import Mathlib.Tactic.Ring
 * `xIndex_sound`: the windows' dispatches take their arms below `256`, and the arms pin `his[w]`
   to the leaf index they spell, shifted by `8 w`, an index below `2^32`.
 * `xLeaf_sound`: the one-time key's ten rows (`xLeaf`) over the stream absorb `P`, the leaf's
-  address and the 72 chain ends (the stream's windows, `xEnd`), padded: the last row's value is the
-  leaf `LeanXmss.Verification.leafHash`, named by the token at `tk 11`.
-* `xPath_sound`: from that token, the 32 node rows (`xNode`), each with a hinted sibling that fits
-  its row (`CmdFits`), fold the leaf into the root the top node writes into the claim's cells `3`
-  and `4` (`xRootBytes`): `LeanXmss.Verification.treeFold` of the path. A node's address is lane
-  `3`'s type and lane `4`'s level and index under the shift (`node_prefix`).
+  address and the 72 chain ends (the stream's windows, `xEnd`), padded, each block but the first
+  XORed into the state the block before wrote (`KeccakHolds.out_stream`): the last row writes the
+  leaf `LeanXmss.Verification.leafHash` into the slot `slot 0`, `slot 1`.
+* `xPath_sound`: from that slot, the 32 node rows (`xNode`), each with a hinted sibling that fits
+  its row (`CmdFits`) and the slot the row below wrote, fold the leaf into the root the top node
+  writes into the claim's cells `3` and `4` (`xRootBytes`): `LeanXmss.Verification.treeFold` of the
+  path. A node's address is lane `3`'s type and lane `4`'s level and index under the shift
+  (`node_prefix`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -122,19 +124,16 @@ theorem xIndex_sound (h : Cmd.SatList rd ρ (unroll 0 4 xWindow)) :
 private theorem getD_take_lt (l : List UInt8) {n j : ℕ} (hj : j < n) : (l.take n).getD j 0 = l.getD j 0 := by
   simp [List.getD_eq_getElem?_getD, hj]
 
-private theorem length_toBytes (c : E) : c.toBytes.length = 16 := by
-  simp [E.toBytes, K.toBytes]
-
-/-- The stream's cells as the leaf's rows read them: the hinted cells, then the padding's two. -/
-def xStreamCells (ρ : XName → E) : List E := (List.range 83).map fun m => (stCell m).eval ρ
+/-- The stream's cells, `stream[m]` for `m < 83`. -/
+def xStreamCells (ρ : XName → E) : List E := (List.range 83).map fun m => ρ (.st m)
 
 theorem length_xStreamCells (ρ : XName → E) : (xStreamCells ρ).length = 83 := by
   simp [xStreamCells]
 
-theorem getD_xStreamCells (ρ : XName → E) {m : ℕ} (hm : m < 81) :
+theorem getD_xStreamCells (ρ : XName → E) {m : ℕ} (hm : m < 83) :
     (xStreamCells ρ).getD m 0 = ρ (.st m) := by
-  rw [xStreamCells, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
-  simp [stCell, show m ≠ 81 ∧ m ≠ 82 by omega, Tm.eval]
+  rw [xStreamCells, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hm]
+  rfl
 
 /-- **The ends tile the stream**: its first `1296` bytes are the 72 ends. -/
 theorem xEnds_tile (ρ : XName → E) :
@@ -157,8 +156,11 @@ theorem length_thPrefix (P : HashSig.PublicParameter) (A : LeanXmss.AddressField
     (HashSig.littleEndianBytes 18 P ++ LeanXmss.addressBytes A).length = 40 := by
   simp [HashSig.littleEndianBytes, LeanXmss.addressBytes, HashSig.bigEndianBytes]
 
+/-- The stream's padding cells, which the prologue pins: `0x01` at lane `167`, `0x80` at lane `169`. -/
+def StreamPad (ρ : XName → E) : Prop := ρ (.st 81) = word 1 0 ∧ ρ (.st 82) = word (2 ^ 63) 0
+
 /-- **The stream's cells hold the padded key input from byte `40`**, after a 40-byte prefix. -/
-theorem xStream_padBytes {pre : List UInt8} (hpre : pre.length = 40) (ρ : XName → E) :
+theorem xStream_padBytes {pre : List UInt8} (hpre : pre.length = 40) {ρ : XName → E} (hpad : StreamPad ρ) :
     (padBytes (pre ++ xEnds ρ)).drop 40 = (cellsBytes (xStreamCells ρ)).take 1320 := by
   have hl : (pre ++ xEnds ρ).length = 1336 := by rw [List.length_append, hpre, length_xEnds]
   apply ext_getD
@@ -178,10 +180,9 @@ theorem xStream_padBytes {pre : List UInt8} (hpre : pre.length = 40) (ρ : XName
       UInt8.xor_zero, UInt8.xor_zero, xEnds,
       ← xEnds_tile, getD_take_lt _ h]
   · rw [getD_of_length_le (by rw [length_xEnds]; omega), getD_cellsBytes]
-    have e81 : (xStreamCells ρ).getD 81 0 = word 1 0 := by
-      simp [xStreamCells, stCell, Tm.eval, List.getD_eq_getElem?_getD]
+    have e81 : (xStreamCells ρ).getD 81 0 = word 1 0 := by rw [getD_xStreamCells ρ (by omega), hpad.1]
     have e82 : (xStreamCells ρ).getD 82 0 = word (2 ^ 63) 0 := by
-      simp [xStreamCells, stCell, Tm.eval, List.getD_eq_getElem?_getD]
+      rw [getD_xStreamCells ρ (by omega), hpad.2]
     interval_cases j <;> simp only [Nat.reduceDiv, Nat.reduceMod, e81, e82] <;> decide
 
 /-- An address's first nine bytes, its layer and tree, are zero. -/
@@ -254,7 +255,7 @@ def leafMsg (pre : List UInt8) (ρ : XName → E) : List UInt8 :=
   pre ++ cellsBytes (xStreamCells ρ)
 
 /-- **The rows' message holds the padded key input.** -/
-theorem leafMsg_take {pre : List UInt8} (hp : pre.length = 40) (ρ : XName → E) :
+theorem leafMsg_take {pre : List UInt8} (hp : pre.length = 40) {ρ : XName → E} (hpad : StreamPad ρ) :
     (leafMsg pre ρ).take 1360 = padBytes (pre ++ xEnds ρ) := by
   have hl : (pre ++ xEnds ρ).length = 1336 := by rw [List.length_append, hp, length_xEnds]
   have e1 : (padBytes (pre ++ xEnds ρ)).take 40 = pre := by
@@ -266,37 +267,34 @@ theorem leafMsg_take {pre : List UInt8} (hp : pre.length = 40) (ρ : XName → E
       ite_eq_right (show ¬ j = 1336 by omega),
       ite_eq_right (show ¬ j = rate * (1336 / rate + 1) - 1 by simp only [rate]; omega),
       UInt8.xor_zero, UInt8.xor_zero, getD_append_left' (by rw [hp]; exact hj40)]
-  rw [← List.take_append_drop 40 (padBytes (pre ++ xEnds ρ)), e1, xStream_padBytes hp, leafMsg,
+  rw [← List.take_append_drop 40 (padBytes (pre ++ xEnds ρ)), e1, xStream_padBytes hp hpad, leafMsg,
     show (1360 : ℕ) = 40 + 1320 from rfl, List.take_add, List.take_left' hp, List.drop_left' hp]
 
-/-- The leaf's first block's message words. -/
-def leafMsgs0 : List (Tm XName) :=
-  [.v (.c 0), .v (.c 1), .add (.v (.his 0)) (kc (2 ^ 32)), .v (.st 0), .v (.st 1), .v (.st 2),
-    .v (.st 3), .v (.st 4), .v (.st 5)]
-
-/-- The leaf's first block's flags. -/
-abbrev leafFlags0 : KeccakFlags := .ofBits { odd := true, more := true, kp := true }
-
-/-- The P cells: `(z, P[0..8))` and `(P[8..16), P[16..18))`. -/
+/-- The P cells: `(0, P[0..8))` and `(P[8..16), P[16..18))`. -/
 structure PCells (ρ : XName → E) (P : HashSig.PublicParameter) : Prop where
+  low : (ρ (.c 0)).limb 0 = 0
   c0 : ((ρ (.c 0)).limb 1).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 0
   c1 : ((ρ (.c 1)).limb 0).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 1
   c2 : ((ρ (.c 1)).limb 1).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 2
 
-theorem cells9_leaf0 (ρ : XName → E) :
-    cellsOf leafFlags0 (leafMsgs0.map (Tm.eval ρ)) = cells9 (leafMsgs0.map (Tm.eval ρ)) := by
-  funext c; simp only [cellsOf, show leafFlags0.skips c = false by revert c; decide]; rfl
+/-- The key's first block's read words. -/
+def leafIns0 : List (Tm XName) :=
+  [.v (.c 0), .v (.c 1), .add (.v (.his 0)) (kc (2 ^ 32)), .v (.st 0), .v (.st 1), .v (.st 2),
+    .v (.st 3), .v (.st 4), .v (.st 5)] ++ capZero
 
-/-- **The leaf's first block's prefix** is `P` and the leaf's address. -/
-theorem leaf0_prefix {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (hidx : idx < 2 ^ 32)
-    (hhis : ρ (.his 0) = eOfNat idx) :
-    RowPrefix leafFlags0 (cells9 (leafMsgs0.map (Tm.eval ρ))) (K.ofBits 0) (leafPre P idx) := by
-  have hc2 : cells9 (leafMsgs0.map (Tm.eval ρ)) 2 = eOfNat (1 * 2 ^ 32 + idx) := by
+/-- The key's first block's flags. -/
+abbrev leafFlags0 : KeccakFlags := .ofBits { odd := true, kp := true, st := true }
+
+/-- **The key's first block's prefix** is `P` and the leaf's address. -/
+theorem leaf0_prefix {ρ : XName → E} {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ}
+    (hidx : idx < 2 ^ 32) (hhis : ρ (.his 0) = eOfNat idx) :
+    RowPrefix leafFlags0 (cells13 (leafIns0.map (Tm.eval ρ))) (K.ofBits 0) (leafPre P idx) := by
+  have hc2 : cells13 (leafIns0.map (Tm.eval ρ)) 2 = eOfNat (1 * 2 ^ 32 + idx) := by
     show ρ (.his 0) + word (2 ^ 32) 0 = _
     rw [hhis, word_eOfNat, add_comm, show (2 ^ 32 : ℕ) = 2 ^ 32 * 1 from rfl,
       eOfNat_add_of_lt hidx]
     congr 1
-  refine ⟨length_thPrefix _ _, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨length_thPrefix _ _, hP.low, ?_, ?_, ?_, ?_, ?_⟩
   · rw [leafPre, leLane_thPrefix_P _ _ (by decide)]; exact hP.c0
   · rw [leafPre, leLane_thPrefix_P _ _ (by decide)]; exact hP.c1
   · rw [leafPre, leLane_thPrefix_P _ _ (by decide)]; exact hP.c2
@@ -306,38 +304,56 @@ theorem leaf0_prefix {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ
     show ((0 : K) + K.ofBits 0).lane = byteSwap (UInt64.ofNat (0 * 2 ^ 32 + 0))
     decide
 
-
 /-! ## The path's nodes -/
+
+/-- A row that leaves no cell unread reads its thirteen words as they are. -/
+theorem cellsOf_eq_cells13 {f : KeccakFlags} (hd : f.dig = false) (hs : f.start = false) (ws : List E) :
+    cellsOf f ws = cells13 ws := by
+  funext c
+  simp [cellsOf, KeccakFlagBits.unread, hd, hs]
 
 /-- Node `r` of window `w` in arm `b`: its flags. -/
 def nodeBits (w b r : ℕ) : KeccakFlagBits :=
   let sh : Option (Fin 8) := some ⟨7 - r, by omega⟩
   let l : Bool := b / 2 ^ r % 2 == 0
   if w = 3 ∧ r = 7 then { odd := true, w0 := true, w1 := true, nodeL := l, nodeR := !l, shift := sh, sw := some 2 }
-  else { odd := true, more := true, nodeL := l, nodeR := !l, shift := sh }
+  else { odd := true, w0 := true, w1 := true, trunc := true, nodeL := l, nodeR := !l, shift := sh }
 
-/-- A node's message words. -/
-def nodeMsgs (w : ℕ) : List (Tm XName) :=
-  [.v (.c 0), .v (.c 1), winCell w, kc 0, kc 0, kc (2 ^ 32), kc 0, kc 0, kLast]
+/-- Node `z`'s read words: the slot node `z - 1` wrote, in window `w`'s cell. -/
+def nodeIns (w z : ℕ) : List (Tm XName) :=
+  [.v (.c 0), .v (.c 1), winCell w, .v (.slot (2 * z - 2)), .v (.slot (2 * z - 1)), kc (2 ^ 32), kc 0,
+    kc 0, kTop] ++ capZero
 
-/-- A node's written words: the next token's run, the top node's the root's cells. -/
+/-- A node's written words: its slot, the top node's the root's cells. -/
 def nodeOuts (w r : ℕ) : List (Tm XName) :=
   if w = 3 ∧ r = 7 then [.v (.c 3), .v (.c 4)]
-  else [.v (.tk (10 + 8 * w + r)), .v (.tk (10 + 8 * w + r + 1)), .v (.tk (10 + 8 * w + r + 2))]
+  else [.v (.slot (2 * (8 * w + r + 1))), .v (.slot (2 * (8 * w + r + 1) + 1))]
 
 theorem xNode_eq (w b r : ℕ) :
-    xNode w b r = .keccak (nodeMsgs w) (.v (.tk (10 + 8 * w + r + 1))) (nodeOuts w r) (nodeImm w b r)
+    xNode w b r = .keccak (nodeIns w (8 * w + r + 1)) (nodeOuts w r) (nodeImm w b r)
       (.ofBits (nodeBits w b r)) := by
-  unfold xNode nodeBits nodeOuts nodeMsgs
+  unfold xNode nodeBits nodeOuts nodeIns
   split <;> rfl
 
 theorem nodeBits_valid (w b r : ℕ) : (nodeBits w b r).valid = true := by
   unfold nodeBits
   cases (b / 2 ^ r % 2 == 0) <;> split <;> rfl
 
-theorem nodeFlags_bits (w b r : ℕ) :
-    (KeccakFlags.ofBits (nodeBits w b r)).toKeccakFlagBits = nodeBits w b r := by
-  rw [KeccakFlags.ofBits, dite_eq_left (nodeBits_valid w b r)]
+/-- A node's flags, read. -/
+theorem nodeFlags {w b r : ℕ} (hr : r < 8) :
+    (KeccakFlags.ofBits (nodeBits w b r)).odd = true ∧ (KeccakFlags.ofBits (nodeBits w b r)).kp = false ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).dig = false ∧ (KeccakFlags.ofBits (nodeBits w b r)).st = false ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).start = false ∧ (KeccakFlags.ofBits (nodeBits w b r)).w0 = true ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).w1 = true ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).shift = some ⟨7 - r, by omega⟩ ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).nodeL = (b / 2 ^ r % 2 == 0) ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).nodeR = !(b / 2 ^ r % 2 == 0) ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).sw = (if w = 3 ∧ r = 7 then some 2 else none) ∧
+      (KeccakFlags.ofBits (nodeBits w b r)).trunc = !(decide (w = 3 ∧ r = 7)) := by
+  simp only [ofBits_bits (nodeBits_valid w b r)]
+  unfold nodeBits
+  split <;> simp_all
+  omega
 
 /-- The window cell over `his[w + 1] = n`. -/
 theorem nodeCell_limb0 (n : ℕ) : ((nodeCell (word n 0)).limb 0).lane = 33554432 := by
@@ -366,96 +382,38 @@ theorem node_addrWord {w b r n idx : ℕ} (hw : w < 4) (hr : r < 8) (hidx : idx 
   subst hn hb
   interval_cases w <;> interval_cases r <;> omega
 
-theorem nodeFlags_field {w b r : ℕ} {α : Type} (get : KeccakFlagBits → α) :
-    get (KeccakFlags.ofBits (nodeBits w b r)).toKeccakFlagBits = get (nodeBits w b r) := by
-  rw [nodeFlags_bits]
-
-theorem node_kp (w b r : ℕ) : (KeccakFlags.ofBits (nodeBits w b r)).kp = false := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).kp = (nodeBits w b r).kp from
-    nodeFlags_field (·.kp)]
-  unfold nodeBits; split <;> rfl
-
-theorem node_dig (w b r : ℕ) : (KeccakFlags.ofBits (nodeBits w b r)).dig = false := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).dig = (nodeBits w b r).dig from
-    nodeFlags_field (·.dig)]
-  unfold nodeBits; split <;> rfl
-
-theorem node_shift {w b r : ℕ} (hr : r < 8) :
-    (KeccakFlags.ofBits (nodeBits w b r)).shift = some ⟨7 - r, by omega⟩ := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).shift = (nodeBits w b r).shift from
-    nodeFlags_field (·.shift)]
-  unfold nodeBits; split <;> rfl
-
 /-- A node's prefix: `P` and the node's address. -/
 def nodePre (P : HashSig.PublicParameter) (lvl ni : ℕ) : List UInt8 :=
   HashSig.littleEndianBytes 18 P ++ LeanXmss.addressBytes (LeanXmss.addressFields 2 0 lvl ni)
 
 /-- **A node's prefix** is `P` and its address: level `8 w + r + 1`, index `idx / 2^(8 w + r + 1)`. -/
-theorem node_prefix {P : HashSig.PublicParameter} (hP : PCells ρ P) {w b r idx : ℕ} (hw : w < 4)
-    (hr : r < 8) (hidx : idx < 2 ^ 32) (hb : b = idx / 2 ^ (8 * w) % 256)
+theorem node_prefix {ρ : XName → E} {P : HashSig.PublicParameter} (hP : PCells ρ P) {w b r idx : ℕ}
+    (hw : w < 4) (hr : r < 8) (hidx : idx < 2 ^ 32) (hb : b = idx / 2 ^ (8 * w) % 256)
     (hcell : (winCell w).eval ρ = nodeCell (word (idx / 2 ^ (8 * w + 8)) 0)) :
-    RowPrefix (.ofBits (nodeBits w b r))
-      (cellsOf (.ofBits (nodeBits w b r)) ((nodeMsgs w).map (Tm.eval ρ))) (K.ofBits (nodeImm w b r))
-      (nodePre P (8 * w + r + 1) (idx / 2 ^ (8 * w + r + 1))) := by
-  have hc : ∀ c : Fin 9, c.val < 3 → cellsOf (.ofBits (nodeBits w b r)) ((nodeMsgs w).map (Tm.eval ρ)) c =
-      cells9 ((nodeMsgs w).map (Tm.eval ρ)) c := by
-    intro c hc
-    simp only [cellsOf, KeccakFlagBits.skips, node_dig]
-    rw [ite_eq_right]; fin_cases c <;> simp_all
-  refine ⟨length_thPrefix _ _, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [nodePre, leLane_thPrefix_P _ _ (by decide), hc 0 (by decide)]; exact hP.c0
-  · rw [nodePre, leLane_thPrefix_P _ _ (by decide), hc 1 (by decide)]; exact hP.c1
-  · rw [nodePre, leLane_thPrefix_P _ _ (by decide), hc 1 (by decide)]; exact hP.c2
-  · rw [nodePre, leLane_thPrefix_3 _ (by decide) (by decide), lane3, node_kp, hc 2 (by decide)]
+    RowPrefix (.ofBits (nodeBits w b r)) (cells13 ((nodeIns w (8 * w + r + 1)).map (Tm.eval ρ)))
+      (K.ofBits (nodeImm w b r)) (nodePre P (8 * w + r + 1) (idx / 2 ^ (8 * w + r + 1))) := by
+  obtain ⟨-, hkp, -, -, -, -, -, hsh, -⟩ := nodeFlags (w := w) (b := b) hr
+  refine ⟨length_thPrefix _ _, hP.low, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [nodePre, leLane_thPrefix_P _ _ (by decide)]; exact hP.c0
+  · rw [nodePre, leLane_thPrefix_P _ _ (by decide)]; exact hP.c1
+  · rw [nodePre, leLane_thPrefix_P _ _ (by decide)]; exact hP.c2
+  · rw [nodePre, leLane_thPrefix_3 _ (by decide) (by decide), lane3, hkp]
     show (((winCell w).eval ρ).limb 0).lane = _
     rw [hcell, nodeCell_limb0]
     decide
   · rw [nodePre, leLane_thPrefix_4 _ (by omega) (by
         calc idx / 2 ^ (8 * w + r + 1) ≤ idx := Nat.div_le_self _ _
-          _ < 2 ^ 32 := hidx), lane4, node_shift hr, hc 2 (by decide)]
+          _ < 2 ^ 32 := hidx), lane4, hsh]
     show byteSwap ((((winCell w).eval ρ).limb 1 + _) * _).lane = _
     rw [hcell, show 8 - (7 - r) = r + 1 by omega, node_addrWord hw hr hidx rfl hb]
     rfl
 
-
-theorem node_nodeL (w b r : ℕ) :
-    (KeccakFlags.ofBits (nodeBits w b r)).nodeL = (b / 2 ^ r % 2 == 0) := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).nodeL = (nodeBits w b r).nodeL from
-    nodeFlags_field (·.nodeL)]
-  unfold nodeBits; split <;> rfl
-
-theorem node_nodeR (w b r : ℕ) :
-    (KeccakFlags.ofBits (nodeBits w b r)).nodeR = !(b / 2 ^ r % 2 == 0) := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).nodeR = (nodeBits w b r).nodeR from
-    nodeFlags_field (·.nodeR)]
-  unfold nodeBits; split <;> rfl
-
-theorem node_more {w b r : ℕ} (h : ¬ (w = 3 ∧ r = 7)) : (KeccakFlags.ofBits (nodeBits w b r)).more = true := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).more = (nodeBits w b r).more from
-    nodeFlags_field (·.more)]
-  unfold nodeBits; rw [ite_eq_right h]
-
-theorem node_sw (b : ℕ) : (KeccakFlags.ofBits (nodeBits 3 b 7)).sw = some 2 := by
-  rw [show (KeccakFlags.ofBits (nodeBits 3 b 7)).sw = (nodeBits 3 b 7).sw from
-    nodeFlags_field (·.sw)]
-  rfl
-
-theorem node_linked (w b r : ℕ) : (KeccakFlags.ofBits (nodeBits w b r)).linked = true := by
-  rw [show (KeccakFlags.ofBits (nodeBits w b r)).linked = (nodeBits w b r).linked from
-    nodeFlags_field KeccakFlagBits.linked]
-  unfold nodeBits; cases (b / 2 ^ r % 2 == 0) <;> split <;> rfl
-
-/-- **A node's tail cells**: zeros, the `0x01` at byte `76` and the closing `0x80`. -/
-theorem node_oddTail (w b r : ℕ) :
-    OddTail (cellsOf (.ofBits (nodeBits w b r)) ((nodeMsgs w).map (Tm.eval ρ))) 0 (2 ^ 32) := by
-  have hs : ∀ c : Fin 9, (KeccakFlags.ofBits (nodeBits w b r)).skips c = (nodeBits w b r).skips c :=
-    fun c => nodeFlags_field (·.skips c)
-  unfold cellsOf
-  simp only [hs]
-  unfold nodeBits
-  cases (b / 2 ^ r % 2 == 0) <;> split <;>
-    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-
+/-- **A node's tail cells**: the slot, the `0x01` at byte `76`, zeros, the closing `0x80`, the zero
+capacity. -/
+theorem node_oddTail (ρ : XName → E) (w z : ℕ) :
+    OddTail (cells13 ((nodeIns w z).map (Tm.eval ρ))) (ρ (.slot (2 * z - 2))) (ρ (.slot (2 * z - 1)))
+      (2 ^ 32) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun c hc => by fin_cases c <;> first | rfl | (simp at hc)⟩
 
 /-- An 18-byte value as a digest. -/
 def digestOfBytes (v : List UInt8) : HashSig.Digest := HashSig.ofLittleEndianBytes 18 v
@@ -484,34 +442,34 @@ theorem le18_nodeHash (P : HashSig.PublicParameter) (idx z : ℕ) (payload : Lis
     simp [LeanXmss.thInput, HashSig.hasherInput, hp, HashSig.littleEndianBytes, LeanXmss.addressBytes,
       HashSig.bigEndianBytes])
 
-/-- **One node of the path**: from the token naming the state whose value is the current node,
-the node row with a fitting sibling `v` computes the parent, and names it by its token (the top
-node writes the root into the claim's cells `3` and `4`). -/
-theorem path_step {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (hidx : idx < 2 ^ 32)
-    (hwin : ∀ w < 4, xWin ρ w = idx / 2 ^ (8 * w) % 256)
+/-- **One node of the path**: from the slot holding the current node, the node row with a
+fitting sibling `v` writes the parent into its slot (the top node the root into the claim's cells
+`3` and `4`). -/
+theorem path_step {ρ : XName → E} {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ}
+    (hidx : idx < 2 ^ 32) (hwin : ∀ w < 4, xWin ρ w = idx / 2 ^ (8 * w) % 256)
     (hcell : ∀ w < 4, (winCell w).eval ρ = nodeCell (word (idx / 2 ^ (8 * w + 8)) 0))
-    (hrows : rd.rows ≤ 2 ^ 30) {z : ℕ} (hz : z < 32) {S : KeccakState} {cur : HashSig.Digest}
-    (htok : rd.TokenOf (ρ (.tk (z + 11))) S) (hS : outputValue S = HashSig.littleEndianBytes 18 cur)
-    {v : List UInt8} (hv : v.length = 18) (hfit : CmdFits rd ρ (xNodeCmd ρ z) v) :
-    ∃ p < rd.rows, outputValue (rd.out p) = HashSig.littleEndianBytes 18 (nodeHash P idx z
-        (if idx.testBit z then HashSig.OverPermutation.nodePayload (digestOfBytes v) cur
-          else HashSig.OverPermutation.nodePayload cur (digestOfBytes v))) ∧
-      (z < 31 → rd.TokenOf (ρ (.tk (z + 12))) (rd.out p)) ∧
-      (z = 31 → xRootBytes ρ = outputValue (rd.out p)) := by
+    {z : ℕ} (hz : z < 32) {cur : HashSig.Digest}
+    (hS : SlotOf (ρ (.slot (2 * (z + 1) - 2))) (ρ (.slot (2 * (z + 1) - 1)))
+      (HashSig.littleEndianBytes 18 cur))
+    {v : Vector UInt8 18} (hfit : CmdFits ρ (xNodeCmd ρ z) v) :
+    (z < 31 → SlotOf (ρ (.slot (2 * (z + 1)))) (ρ (.slot (2 * (z + 1) + 1)))
+      (HashSig.littleEndianBytes 18 (nodeHash P idx z
+        (if idx.testBit z then HashSig.OverPermutation.nodePayload (digestOfBytes v.toList) cur
+          else HashSig.OverPermutation.nodePayload cur (digestOfBytes v.toList))))) ∧
+    (z = 31 → xRootBytes ρ = HashSig.littleEndianBytes 18 (nodeHash P idx z
+        (if idx.testBit z then HashSig.OverPermutation.nodePayload (digestOfBytes v.toList) cur
+          else HashSig.OverPermutation.nodePayload cur (digestOfBytes v.toList)))) := by
   have hw : z / 8 < 4 := by omega
   have hr : z % 8 < 8 := Nat.mod_lt _ (by decide)
   have hz8 : 8 * (z / 8) + z % 8 = z := Nat.div_add_mod z 8
+  obtain ⟨-, -, hdig, hst, hstart, hw0, hw1, -, hL, hR, hsw, htr⟩ :=
+    nodeFlags (w := z / 8) (b := xWin ρ (z / 8)) hr
   unfold xNodeCmd at hfit
   rw [xNode_eq] at hfit
-  simp only [CmdFits] at hfit
-  obtain ⟨p, hp, hK, input, hin, hout⟩ := hfit
-  have ht : (Tm.v (XName.tk (10 + 8 * (z / 8) + z % 8 + 1))).eval ρ = ρ (.tk (z + 11)) := by
-    show ρ _ = _; congr 2; omega
-  rw [ht] at hK
-  have hprev := hK.prev_of_tokenOf hrows hp (node_linked _ _ _) htok
-  rw [hprev] at hin
+  obtain ⟨input, hin, hwr⟩ := hfit
+  rw [cellsOf_eq_cells13 hdig hstart] at hin
   have hpre := node_prefix hP hw hr hidx (hwin _ hw) (hcell _ hw) (ρ := ρ)
-  rw [hz8] at hpre
+  rw [hz8] at hpre hin
   have hbit : (xWin ρ (z / 8) / 2 ^ (z % 8) % 2 == 0) = !idx.testBit z := by
     rw [hwin _ hw, Nat.testBit_eq_decide_div_mod_eq]
     have : idx / 2 ^ (8 * (z / 8)) % 256 / 2 ^ (z % 8) % 2 = idx / 2 ^ z % 2 := by
@@ -521,60 +479,71 @@ theorem path_step {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (
       interval_cases (z % 8) <;> omega
     rw [this]
     cases h : idx / 2 ^ z % 2 == 1 <;> simp_all
-  have hrt := le18_digestOfBytes hv
-  refine ⟨p, hp, ?_, ?_, ?_⟩
-  · rw [hout, le18_nodeHash _ _ _ _ (by split <;> simp only [nodePayload_bytes, List.length_append, length_le18_digest])]
+  have hrt := le18_digestOfBytes (v := v.toList) (by simp)
+  have hO : outputValue (keccakF1600 input) = HashSig.littleEndianBytes 18 (nodeHash P idx z
+      (if idx.testBit z then HashSig.OverPermutation.nodePayload (digestOfBytes v.toList) cur
+        else HashSig.OverPermutation.nodePayload cur (digestOfBytes v.toList))) := by
+    rw [le18_nodeHash _ _ _ _ (by split <;> simp only [nodePayload_bytes, List.length_append, length_le18_digest])]
     by_cases hb : idx.testBit z
-    · have hR : (KeccakFlags.ofBits (nodeBits (z / 8) (xWin ρ (z / 8)) (z % 8))).nodeR = true := by
-        rw [node_nodeR, hbit, hb]; rfl
-      rw [keccakInput_nodeR hR hpre (node_oddTail _ _ _) S hv] at hin
-      rw [← Option.some.inj hin, ite_eq_left hb, nodePayload_bytes, hrt, ← hS]
-    · have hL : (KeccakFlags.ofBits (nodeBits (z / 8) (xWin ρ (z / 8)) (z % 8))).nodeL = true := by
-        rw [node_nodeL, hbit]; simp [hb]
-      rw [keccakInput_nodeL hL hpre (node_oddTail _ _ _) S hv] at hin
-      rw [← Option.some.inj hin, ite_eq_right hb, nodePayload_bytes, hrt, ← hS]
-  · intro hz31
-    have hmore := node_more (b := xWin ρ (z / 8)) (show ¬ (z / 8 = 3 ∧ z % 8 = 7) by omega)
-    have := KeccakAt.tokenOf_more hp hK hmore
-    simp only [nodeOuts, ite_eq_right (show ¬ (z / 8 = 3 ∧ z % 8 = 7) by omega), List.map, Tm.eval,
-      List.getD_cons_succ, List.getD_cons_zero] at this
-    rwa [show 10 + 8 * (z / 8) + z % 8 + 2 = z + 12 by omega] at this
-  · intro hz31
-    subst hz31
-    have hsw := hK.2.2.1
-    rw [show (31 : ℕ) / 8 = 3 from rfl, show (31 : ℕ) % 8 = 7 from rfl, node_sw] at hsw
-    exact hsw.2
-
+    · have hR' : (KeccakFlags.ofBits (nodeBits (z / 8) (xWin ρ (z / 8)) (z % 8))).nodeR = true := by
+        rw [hR, hbit, hb]; rfl
+      rw [keccakInput_nodeR hR' hpre hS (node_oddTail ρ _ _) (by simp)] at hin
+      rw [← Option.some.inj hin, ite_eq_left hb, nodePayload_bytes, hrt]
+    · have hL' : (KeccakFlags.ofBits (nodeBits (z / 8) (xWin ρ (z / 8)) (z % 8))).nodeL = true := by
+        rw [hL, hbit]; simp [hb]
+      rw [keccakInput_nodeL hL' hpre hS (node_oddTail ρ _ _) (by simp)] at hin
+      rw [← Option.some.inj hin, ite_eq_right hb, nodePayload_bytes, hrt]
+  unfold KeccakWrites at hwr
+  rw [ite_eq_right (by simp [hst])] at hwr
+  refine ⟨fun hz31 => ?_, fun hz31 => ?_⟩
+  · have hnt : ¬ (z / 8 = 3 ∧ z % 8 = 7) := by omega
+    have ho : nodeOuts (z / 8) (z % 8) = [.v (.slot (2 * (z + 1))), .v (.slot (2 * (z + 1) + 1))] := by
+      rw [nodeOuts, ite_eq_right hnt, hz8]
+    rw [hsw, ite_eq_right hnt, ho] at hwr
+    have htr' : (KeccakFlags.ofBits (nodeBits (z / 8) (xWin ρ (z / 8)) (z % 8))).trunc = true := by
+      rw [htr, decide_eq_false hnt]; rfl
+    obtain ⟨e0, e1⟩ := hwr
+    have a0 := e0 hw0
+    have a1 := e1 hw1
+    rw [htr'] at a1
+    simp only [List.map_cons, List.map_nil, Tm.eval, List.getD_cons_zero, List.getD_cons_succ] at a0 a1
+    rw [a0, a1, ← hO]
+    exact slotOf_output _
+  · subst hz31
+    have ho : nodeOuts (31 / 8) (31 % 8) = [.v (.c 3), .v (.c 4)] := rfl
+    rw [hsw, ite_eq_left (show 31 / 8 = 3 ∧ 31 % 8 = 7 by decide), ho] at hwr
+    show streamWindow 2 (ρ (.c 3)) (ρ (.c 4)) = _
+    rw [← hO]
+    exact hwr
 
 /-- The path folded `z` levels up from the leaf. -/
-noncomputable abbrev xFold (P : HashSig.PublicParameter) (ρ : XName → E) (vals : XSlot → List UInt8)
+noncomputable abbrev xFold (P : HashSig.PublicParameter) (ρ : XName → E) (vals : XSlot → Vector UInt8 18)
     (z : ℕ) (leaf : HashSig.Digest) : HashSig.Digest :=
   Id.run (LeanXmss.Verification.treeFold (m := Id) keccakF1600 P
     ⟨xIdx ρ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩
-    (fun z => digestOfBytes (vals (.sib z.val))) z leaf)
+    (fun z => digestOfBytes (vals (.sib z.val)).toList) z leaf)
 
-theorem xFold_succ (P : HashSig.PublicParameter) (ρ : XName → E) (vals : XSlot → List UInt8)
+theorem xFold_succ (P : HashSig.PublicParameter) (ρ : XName → E) (vals : XSlot → Vector UInt8 18)
     {z : ℕ} (hz : z < 32) (leaf : HashSig.Digest) :
     xFold P ρ vals (z + 1) leaf = nodeHash P (xIdx ρ % LeanXmss.lifetime) z
       (if (xIdx ρ % LeanXmss.lifetime).testBit z then
-        HashSig.OverPermutation.nodePayload (digestOfBytes (vals (.sib z))) (xFold P ρ vals z leaf)
-      else HashSig.OverPermutation.nodePayload (xFold P ρ vals z leaf) (digestOfBytes (vals (.sib z)))) := by
+        HashSig.OverPermutation.nodePayload (digestOfBytes (vals (.sib z)).toList) (xFold P ρ vals z leaf)
+      else HashSig.OverPermutation.nodePayload (xFold P ρ vals z leaf) (digestOfBytes (vals (.sib z)).toList)) := by
   unfold xFold
   unfold LeanXmss.Verification.treeFold
   rw [HashSig.OverPermutation.foldPath, dite_eq_left (show z < LeanXmss.logLifetime from hz)]
   rfl
 
-/-- **The path**: from the leaf's token, the 32 node rows with fitting siblings reach the root the
+/-- **The path**: from the leaf's slot, the 32 node rows with fitting siblings reach the root the
 top node writes into the claim's cells `3` and `4`. -/
-theorem xPath_sound {P : HashSig.PublicParameter} (hP : PCells ρ P) (hrows : rd.rows ≤ 2 ^ 30)
+theorem xPath_sound {ρ : XName → E} {P : HashSig.PublicParameter} (hP : PCells ρ P)
     (hidx : xIdx ρ < 2 ^ 32) (hwin : ∀ w < 4, xWin ρ w < 256)
     (hhis : ∀ w < 4, ρ (.his w) = eOfNat (xIdx ρ / 2 ^ (8 * w)))
-    {Sleaf : KeccakState} {leaf : HashSig.Digest} (htok : rd.TokenOf (ρ (.tk 11)) Sleaf)
-    (hleaf : outputValue Sleaf = HashSig.littleEndianBytes 18 leaf) {vals : XSlot → List UInt8}
-    (hlen : ∀ z < 32, (vals (.sib z)).length = 18)
-    (hfit : ∀ z < 32, CmdFits rd ρ (xNodeCmd ρ z) (vals (.sib z))) :
+    {leaf : HashSig.Digest} (hleaf : SlotOf (ρ (.slot 0)) (ρ (.slot 1)) (HashSig.littleEndianBytes 18 leaf))
+    {vals : XSlot → Vector UInt8 18} (hfit : ∀ z < 32, CmdFits ρ (xNodeCmd ρ z) (vals (.sib z))) :
     xRootBytes ρ = HashSig.littleEndianBytes 18 (xFold P ρ vals 32 leaf) := by
-  have hmod : xIdx ρ % LeanXmss.lifetime = xIdx ρ := Nat.mod_eq_of_lt (by unfold LeanXmss.lifetime; exact hidx)
+  have hmod : xIdx ρ % LeanXmss.lifetime = xIdx ρ :=
+    Nat.mod_eq_of_lt (by unfold LeanXmss.lifetime; exact hidx)
   have hwin' : ∀ w < 4, xWin ρ w = xIdx ρ / 2 ^ (8 * w) % 256 := by
     intro w hw
     have := hwin 0 (by omega); have := hwin 1 (by omega); have := hwin 2 (by omega)
@@ -589,198 +558,181 @@ theorem xPath_sound {P : HashSig.PublicParameter} (hP : PCells ρ P) (hrows : rd
     · rw [winCell, ite_eq_right h3]
       simp only [Tm.eval, nodeCell]
       rw [hhis (w + 1) (by omega), ← word_eOfNat, show 8 * (w + 1) = 8 * w + 8 by ring]
-  have step := fun z hz S cur htok hS => path_step hP hidx hwin' hcell hrows (z := z) hz (S := S)
-    (cur := cur) htok hS (hlen z hz) (hfit z hz)
-  have inv : ∀ z ≤ 31, ∃ S, rd.TokenOf (ρ (.tk (z + 11))) S ∧
-      outputValue S = HashSig.littleEndianBytes 18 (xFold P ρ vals z leaf) := by
+  have inv : ∀ z ≤ 31, SlotOf (ρ (.slot (2 * (z + 1) - 2))) (ρ (.slot (2 * (z + 1) - 1)))
+      (HashSig.littleEndianBytes 18 (xFold P ρ vals z leaf)) := by
     intro z
     induction z with
-    | zero => intro _; exact ⟨Sleaf, htok, hleaf⟩
+    | zero => intro _; exact hleaf
     | succ z ih =>
       intro hz
-      obtain ⟨S, hS1, hS2⟩ := ih (by omega)
-      obtain ⟨p, -, hv, ht, -⟩ := step z (by omega) S _ hS1 hS2
-      refine ⟨rd.out p, ht (by omega), ?_⟩
-      rw [hv, xFold_succ P ρ vals (z := z) (by omega) leaf, hmod]
-  obtain ⟨S, hS1, hS2⟩ := inv 31 le_rfl
-  obtain ⟨p, -, hv, -, hroot⟩ := step 31 (by omega) S _ hS1 hS2
-  rw [hroot rfl, hv, show (32 : ℕ) = 31 + 1 from rfl, xFold_succ P ρ vals (z := 31) (by omega) leaf, hmod]
+      have h := (path_step hP hidx hwin' hcell (z := z) (by omega) (ih (by omega)) (hfit z (by omega))).1
+        (by omega)
+      rw [show 2 * (z + 1 + 1) - 2 = 2 * (z + 1) by omega, show 2 * (z + 1 + 1) - 1 = 2 * (z + 1) + 1 by omega,
+        xFold_succ P ρ vals (z := z) (by omega) leaf, hmod]
+      exact h
+  have h := (path_step hP hidx hwin' hcell (z := 31) (by omega) (inv 31 le_rfl) (hfit 31 (by omega))).2 rfl
+  rw [h, show (32 : ℕ) = 31 + 1 from rfl, xFold_succ P ρ vals (z := 31) (by omega) leaf, hmod]
 
+/-! ## The one-time key's blocks -/
 
-/-- Block `b ≥ 1`'s flags: a continued plain block in the layout of its parity. -/
-abbrev leafFlagsB (b : ℕ) : KeccakFlags := .ofBits { odd := b % 2 == 0, more := true, cont := true }
+/-- The states the key's blocks compute over the message `M`: the first absorbs it into the zero
+state, block `b + 1` the message's bytes from `136 (b + 1)` into block `b`'s. -/
+def keyO (M : List UInt8) : ℕ → KeccakState
+  | 0 => keccakF1600 (xorRate zeroState M)
+  | b + 1 => absorbBlock (keyO M b) (M.drop (rate * (b + 1)))
 
-theorem leafFlagsB_bits (b : ℕ) :
-    (leafFlagsB b).toKeccakFlagBits = { odd := b % 2 == 0, more := true, cont := true } := by
-  unfold leafFlagsB KeccakFlags.ofBits
-  cases (b % 2 == 0) <;> rfl
+/-- A middle block's flags: its parity's layout, its state written in the next block's. -/
+abbrev midBits (b : ℕ) : KeccakFlagBits := { odd := b % 2 == 0, st := true, outOdd := b % 2 == 1 }
 
-theorem leafFlagsB_field {α : Type} (b : ℕ) (get : KeccakFlagBits → α) :
-    get (leafFlagsB b).toKeccakFlagBits = get { odd := b % 2 == 0, more := true, cont := true } := by
-  rw [leafFlagsB_bits]
+theorem midBits_valid (b : ℕ) : (midBits b).valid = true := by
+  unfold midBits
+  cases (b % 2 == 0) <;> cases (b % 2 == 1) <;> rfl
 
-/-- The block's message words: nine stream cells from `m`. -/
-def leafMsgsB (b : ℕ) : List (Tm XName) := (List.range 9).map fun j => stCell ((17 * b + 1) / 2 - 3 + j)
+/-- The last block's flags: the even layout, the leaf's slot. -/
+abbrev lastBits : KeccakFlagBits := { w0 := true, w1 := true, trunc := true }
 
-theorem xLeaf_eq : xLeaf = .keccak leafMsgs0 (.v (.st 5)) [.v (.tk 0), .v (.tk 1), .v (.tk 2)] 0 leafFlags0 ::
-    (List.range' 1 9).map fun b => .keccak (leafMsgsB b) (.v (.tk (b + 1)))
-      [.v (.tk b), .v (.tk (b + 1)), .v (.tk (b + 2))] 0 (leafFlagsB b) := rfl
+theorem xLeaf_eq : xLeaf = .keccak leafIns0 (xStateRun 0) 0 leafFlags0 ::
+    (List.range' 1 8).map (fun b => .keccak (xBlockIns b) (xStateRun b) 0 (.ofBits (midBits b))) ++
+    [.keccak (xBlockIns 9) [.v (.slot 0), .v (.slot 1)] 0 (.ofBits lastBits)] := rfl
 
-private theorem satList_map {α : Type} {f : α → Cmd XName} :
-    ∀ {l : List α}, Cmd.SatList rd ρ (l.map f) → ∀ a ∈ l, Cmd.Sat rd ρ (f a)
-  | [], _, _, h => absurd h List.not_mem_nil
-  | a :: l, hs, x, hx => by
-    rw [List.map_cons, Cmd.satList_cons] at hs
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact hs.1
-    · exact satList_map hs.2 x hx
+theorem xStateRun_getD (ρ : XName → E) (b : ℕ) (c : Fin 13) :
+    ((xStateRun b).map (Tm.eval ρ)).getD c.val 0 = ρ (.state (13 * b + c.val)) := by
+  obtain ⟨k, hk⟩ := c
+  simp [xStateRun, List.getD_eq_getElem?_getD, hk, Tm.eval]
 
-/-- A `KECCAK` command at the table reader holds at a row. -/
-private theorem keccak_at (hfree : rd.free = false) {msgs : List (Tm XName)} {tok : Tm XName}
-    {outs : List (Tm XName)} {imm : ℕ} {flags : KeccakFlags}
-    (h : Cmd.Sat rd ρ (.keccak msgs tok outs imm flags)) :
-    ∃ p, p < rd.rows ∧ KeccakAt rd p (msgs.map (Tm.eval ρ)) (tok.eval ρ) (outs.map (Tm.eval ρ)) imm flags := by
-  obtain ⟨-, -, h | h⟩ := h
-  · rw [hfree] at h; cases h
-  · exact h
+theorem parity_succ (b : ℕ) : (b % 2 == 1) = ((b + 1) % 2 == 0) :=
+  Bool.eq_iff_iff.mpr (by simp only [beq_iff_eq]; omega)
 
-theorem leafMsgsB_eval (b : ℕ) (hb : b < 10) (hb1 : 1 ≤ b) :
-    (leafMsgsB b).map (Tm.eval ρ) = ((xStreamCells ρ).drop ((17 * b + 1) / 2 - 3)).take 9 := by
-  apply List.ext_getElem
-  · simp [leafMsgsB, length_xStreamCells]; omega
-  · intro i h1 h2
-    simp [leafMsgsB, xStreamCells]
+/-- **A continued block of the key**: its cells the stream's nine from `(17 b + 1) / 2 - 3` XORed
+into the cells of the state block `b - 1` computed, in block `b`'s layout, it writes block `b`'s
+state. -/
+theorem key_block {ρ : XName → E} {pre : List UInt8} (hpre : pre.length = 40) {b : ℕ} (hb : 1 ≤ b)
+    (hb9 : b ≤ 9) {flags : KeccakFlags} (hf : plainFlags flags = true) (hodd : flags.odd = (b % 2 == 0))
+    (hprev : ∀ c : Fin 13, ρ (.state (13 * (b - 1) + c.val)) =
+      cellsOfState (keyO (leafMsg pre ρ) (b - 1)) flags.odd c)
+    {outs : List E} {v : Vector UInt8 18} (h : KeccakHolds flags ((xBlockIns b).map (Tm.eval ρ)) outs 0 v) :
+    KeccakWrites flags (keyO (leafMsg pre ρ) b) outs := by
+  have hI : ∀ c : Fin 13, cells13 ((xBlockIns b).map (Tm.eval ρ)) c =
+      if c.val < 9 then ρ (.st ((17 * b + 1) / 2 - 3 + c.val)) + ρ (.state (13 * (b - 1) + c.val))
+      else ρ (.state (13 * (b - 1) + c.val)) := by
+    intro c
+    fin_cases c <;> rfl
+  obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩
+  simp only [Nat.add_sub_cancel] at hprev hI
+  refine h.out_stream hf hb hodd hpre (S := xStreamCells ρ) (O := keyO (leafMsg pre ρ) b') fun c => ?_
+  rw [withImmediate_zero, hI c, ← hprev c]
+  by_cases h9 : c.val < 9
+  · rw [ite_eq_left h9, ite_eq_left h9, List.getD_drop, getD_xStreamCells _ (by omega), add_comm]
+  · rw [ite_eq_right h9, ite_eq_right h9, add_zero]
 
-private theorem blockBytes_take9 (odd : Bool) (L : List E) (hL : 9 ≤ L.length) :
-    (blockBytes odd (L.take 9)).take rate = (blockBytes odd L).take rate := by
-  have hl : (cellsBytes (L.take 9)).length = 144 := by simp; omega
-  have e : cellsBytes L = cellsBytes (L.take 9) ++ cellsBytes (L.drop 9) := by
-    rw [← cellsBytes_append, List.take_append_drop]
-  unfold blockBytes
-  rw [e]
-  split
-  · rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp [rate]; omega)]
-  · rw [List.take_append_of_le_length (by simp [rate]; omega)]
-
-/-- **A one-time key's ten rows over the stream**, the first reading the 40-byte prefix `pre`: the
-last row's value is the truncated Keccak-256 of `pre` and the 72 ends, and its token names it. -/
-theorem xLeaf_soundG (hfree : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (h : Cmd.SatList rd ρ xLeaf)
-    {pre : List UInt8} (hpre : pre.length = 40)
-    (hp0 : RowPrefix leafFlags0 (cells9 (leafMsgs0.map (Tm.eval ρ))) (K.ofBits 0) pre) :
-    ∃ q < rd.rows, rd.TokenOf (ρ (.tk 11)) (rd.out q) ∧
-      outputValue (rd.out q) = HashSig.littleEndianBytes 18 (HashSig.truncateHash
-        (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 (pre ++ xEnds ρ)))) := by
-  rw [xLeaf_eq, Cmd.satList_cons] at h
-  obtain ⟨h0, hB⟩ := h
-  have hrow : ∀ b, ∃ q, 1 ≤ b → b < 10 → q < rd.rows ∧ KeccakAt rd q ((leafMsgsB b).map (Tm.eval ρ))
-      (ρ (.tk (b + 1))) [ρ (.tk b), ρ (.tk (b + 1)), ρ (.tk (b + 2))] 0 (leafFlagsB b) := by
-    intro b
-    by_cases hb : 1 ≤ b ∧ b < 10
-    · obtain ⟨q, hq, hK⟩ := keccak_at hfree
-        (satList_map hB b (List.mem_range'_1.mpr ⟨hb.1, by omega⟩))
-      exact ⟨q, fun _ _ => ⟨hq, hK⟩⟩
-    · exact ⟨0, fun h1 h2 => absurd ⟨h1, h2⟩ hb⟩
-  choose qB hqB using hrow
-  obtain ⟨q0, hq0, hK0⟩ := keccak_at hfree h0
-  let q : ℕ → ℕ := fun b => if b = 0 then q0 else qB b
-  have hq : ∀ b < 10, q b < rd.rows := by
-    intro b hb
+/-- **The key's last state's value is the truncated Keccak-256** of the prefix and the 72 ends. -/
+theorem keyO_value {ρ : XName → E} {pre : List UInt8} (hpre : pre.length = 40) (hpad : StreamPad ρ) :
+    outputValue (keyO (leafMsg pre ρ) 9) = HashSig.littleEndianBytes 18 (HashSig.truncateHash
+      (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 (pre ++ xEnds ρ)))) := by
+  have hX : ∀ b < 10, ((fun b => if b = 0 then leafMsg pre ρ else (leafMsg pre ρ).drop (rate * b)) b).take rate =
+      ((leafMsg pre ρ).drop (rate * b)).take rate := by
+    intro b _
     by_cases h0 : b = 0
-    · simp only [q, h0, ↓reduceIte]; exact hq0
-    · simp only [q, h0, ↓reduceIte]; exact (hqB b (by omega) hb).1
-  have hKB : ∀ b, 1 ≤ b → b < 10 → KeccakAt rd (q b) ((leafMsgsB b).map (Tm.eval ρ))
-      (ρ (.tk (b + 1))) [ρ (.tk b), ρ (.tk (b + 1)), ρ (.tk (b + 2))] 0 (leafFlagsB b) := by
-    intro b h1 hb
-    simp only [q, show b ≠ 0 by omega, ↓reduceIte]
-    exact (hqB b h1 hb).2
-  -- each block names its output by the token at `tk (b + 2)`
-  have htok : ∀ b < 10, rd.TokenOf (ρ (.tk (b + 2))) (rd.out (q b)) := by
-    intro b hb
-    by_cases h0 : b = 0
-    · subst h0
-      exact KeccakAt.tokenOf_more hq0 hK0 rfl
-    · have hmore : (leafFlagsB b).more = true := leafFlagsB_field b (·.more)
-      exact KeccakAt.tokenOf_more (hq b hb) (hKB b (by omega) hb) hmore
-  let S := xStreamCells ρ
-  let O : ℕ → KeccakState := fun b => rd.out (q b)
-  let X : ℕ → List UInt8 := fun b =>
-    if b = 0 then leafMsg pre ρ else blockBytes (b % 2 == 0) ((leafMsgsB b).map (Tm.eval ρ))
-  have hX : ∀ b < 10, (X b).take rate = ((leafMsg pre ρ).drop (rate * b)).take rate := by
-    intro b hb
-    by_cases h0 : b = 0
-    · subst h0; simp [X]
-    · simp only [X, h0, ↓reduceIte]
-      rw [leafMsgsB_eval b hb (by omega), blockBytes_take9 _ _ (by simp [length_xStreamCells]; omega),
-        streamBlock_bytes hpre _ (by omega)]
-      rfl
-  have hO : ∀ b < 10, O b = absorbBlock (chainPrev zeroState O b) (X b) := by
-    intro b hb
-    by_cases h0 : b = 0
-    · subst h0
-      obtain ⟨v, input, hin, hout⟩ := hK0.1
-      have hp := hp0
-      rw [← cells9_leaf0] at hp
-      have hS : ∀ c : Fin 9, 3 ≤ c.val → cellsOf leafFlags0 (leafMsgs0.map (Tm.eval ρ)) c =
-          (xStreamCells ρ).getD (c.val - 3) 0 := by
-        intro c hc
-        rw [cells9_leaf0]
-        fin_cases c
-        all_goals first
-          | (exfalso; simp at hc; done)
-          | (simp only [cells9, leafMsgs0, List.map, Tm.eval, List.getD_cons_succ, List.getD_cons_zero]
-             rw [getD_xStreamCells ρ (by norm_num)])
-      rw [keccakInput_streamHead rfl rfl rfl rfl rfl rfl rfl rfl hp hS] at hin
-      simp only [O, q, X, chainPrev, ↓reduceIte, absorbBlock_eq]
-      rw [hout, ← Option.some.inj hin]
-      rfl
-    · obtain ⟨v, input, hin, hout⟩ := (hKB b (by omega) hb).1
-      have hprev : rd.prev (q b) = O (b - 1) := by
-        have ht := htok (b - 1) (by omega)
-        rw [show b - 1 + 2 = b + 1 by omega] at ht
-        exact (hKB b (by omega) hb).prev_of_tokenOf hrows (hq b hb)
-          (leafFlagsB_field b KeccakFlagBits.linked) ht
-      have hplain : plainFlags (leafFlagsB b) = true := by
-        unfold leafFlagsB KeccakFlags.ofBits; cases (b % 2 == 0) <;> rfl
-      have hcont : (leafFlagsB b).cont = true := leafFlagsB_field b (·.cont)
-      have hodd : (leafFlagsB b).odd = (b % 2 == 0) := leafFlagsB_field b (·.odd)
-      have hcells : cellsOf (leafFlagsB b) ((leafMsgsB b).map (Tm.eval ρ)) =
-          blockMsg ((leafMsgsB b).map (Tm.eval ρ)) := by
-        funext c
-        have : (leafFlagsB b).skips c = false := by
-          rw [show (leafFlagsB b).skips c = KeccakFlagBits.skips { odd := b % 2 == 0, more := true, cont := true } c
-            from leafFlagsB_field b (·.skips c)]
-          revert c; cases (b % 2 == 0) <;> decide
-        simp only [cellsOf, this]; rfl
-      rw [keccakInput_plain hplain, hcont, ite_eq_left rfl, withImmediate_zero, hcells, hodd, hprev] at hin
-      simp only [O, X, chainPrev, h0, ↓reduceIte]
-      rw [hout, ← Option.some.inj hin, keccak_cont]
-  have hB : (10 : ℕ) = (pre ++ xEnds ρ).length / rate + 1 := by
+    · subst h0; simp
+    · simp [h0]
+  have hO : ∀ b < 10, keyO (leafMsg pre ρ) b = absorbBlock (chainPrev zeroState (keyO (leafMsg pre ρ)) b)
+      ((fun b => if b = 0 then leafMsg pre ρ else (leafMsg pre ρ).drop (rate * b)) b) := by
+    intro b _
+    cases b with
+    | zero => exact (absorbBlock_eq _ _).symm
+    | succ b => simp [chainPrev, keyO]
+  have hB10 : (10 : ℕ) = (pre ++ xEnds ρ).length / rate + 1 := by
     rw [List.length_append, hpre, length_xEnds]; rfl
-  have hval := stream_value hX hO hB (leafMsg_take hpre ρ)
-  refine ⟨q 9, hq 9 (by omega), htok 9 (by omega), ?_⟩
-  rw [show q 9 = q (10 - 1) from rfl]
+  have hval := stream_value hX hO hB10 (by rw [show rate * 10 = 1360 from rfl]; exact leafMsg_take hpre hpad)
+  rw [show (10 : ℕ) - 1 = 9 from rfl] at hval
   exact hval
 
-/-- **The one-time key's leaf**: the ten rows over the stream compute the leaf's hash, and the last
-names it by its token. -/
-theorem xLeaf_sound (hfree : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (h : Cmd.SatList rd ρ xLeaf)
+/-- **A one-time key's ten rows over the stream**, the first reading the 40-byte prefix `pre`: the
+last row writes into the leaf's slot the truncated Keccak-256 of `pre` and the 72 ends. -/
+theorem xLeaf_soundG {rd : Reader} {ρ : XName → E} (h : Cmd.SatList rd ρ xLeaf) {pre : List UInt8}
+    (hpre : pre.length = 40) (hpad : StreamPad ρ)
+    (hp0 : RowPrefix leafFlags0 (cells13 (leafIns0.map (Tm.eval ρ))) (K.ofBits 0) pre) :
+    SlotOf (ρ (.slot 0)) (ρ (.slot 1)) (HashSig.littleEndianBytes 18 (HashSig.truncateHash
+      (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 (pre ++ xEnds ρ))))) := by
+  rw [xLeaf_eq, Cmd.satList_append, Cmd.satList_cons] at h
+  obtain ⟨⟨h0, hB⟩, h9, -⟩ := h
+  -- the first block
+  have hs0 : ∀ c : Fin 13, ρ (.state c.val) = cellsOfState (keyO (leafMsg pre ρ) 0) false c := by
+    obtain ⟨-, -, v, input, hin, hwr⟩ := h0
+    rw [cellsOf_eq_cells13 (by decide) (by decide)] at hin
+    have hS : ∀ c : Fin 13, 3 ≤ c.val → c.val < 9 →
+        cells13 (leafIns0.map (Tm.eval ρ)) c = (xStreamCells ρ).getD (c.val - 3) 0 := by
+      intro c h3 h9
+      obtain ⟨k, hk⟩ := c
+      simp only at h3 h9
+      interval_cases k <;> (rw [getD_xStreamCells _ (by norm_num)]; rfl)
+    have hcap : ∀ c : Fin 13, 9 ≤ c.val → cells13 (leafIns0.map (Tm.eval ρ)) c = 0 := by
+      intro c h9
+      obtain ⟨k, hk⟩ := c
+      simp only at h9
+      interval_cases k <;> rfl
+    rw [keccakInput_streamHead (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+      (by decide) (by decide) hp0 hS hcap] at hin
+    intro c
+    have e := hwr.cell (by decide) c
+    rw [← Option.some.inj hin, xStateRun_getD, show leafFlags0.outOdd = false by decide, Nat.mul_zero, Nat.zero_add] at e
+    exact e
+  -- the middle blocks
+  have hmid : ∀ b ≤ 8, ∀ c : Fin 13, ρ (.state (13 * b + c.val)) =
+      cellsOfState (keyO (leafMsg pre ρ) b) (b % 2 == 1) c := by
+    intro b
+    induction b with
+    | zero => intro _ c; simpa using hs0 c
+    | succ b ih =>
+      intro hb c
+      obtain ⟨-, -, v, hv⟩ := (satList_map.mp hB) (b + 1) (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
+      have e := ofBits_bits (midBits_valid (b + 1))
+      have hw := key_block (flags := .ofBits (midBits (b + 1))) hpre (b := b + 1) (by omega) (by omega)
+        (by simp [plainFlags, e]) (by simp [e]) (fun c => by
+          rw [Nat.add_sub_cancel, ih (by omega) c]; simp [e, parity_succ]) hv
+      have e2 := hw.cell (by simp [e]) c
+      rw [xStateRun_getD] at e2
+      rw [e2]
+      simp [e]
+  -- the last block
+  have hlast : SlotOf (ρ (.slot 0)) (ρ (.slot 1)) (outputValue (keyO (leafMsg pre ρ) 9)) := by
+    obtain ⟨-, -, v, hv⟩ := h9
+    have hw := key_block (flags := .ofBits lastBits) hpre (b := 9) (by omega) le_rfl (by decide) (by decide)
+      (fun c => by rw [show 9 - 1 = 8 from rfl, hmid 8 le_rfl c]; rfl) hv
+    unfold KeccakWrites at hw
+    rw [ite_eq_right (by decide)] at hw
+    obtain ⟨e0, e1⟩ := hw
+    have a0 := e0 (by decide)
+    have a1 := e1 (by decide)
+    simp only [List.map_cons, List.map_nil, Tm.eval, List.getD_cons_zero, List.getD_cons_succ] at a0 a1
+    rw [a0, a1]
+    exact slotOf_output _
+  rw [← keyO_value hpre hpad]
+  exact hlast
+
+/-- **The one-time key's leaf**: the ten rows over the stream write the leaf's hash into the leaf's
+slot. -/
+theorem xLeaf_sound {rd : Reader} {ρ : XName → E} (h : Cmd.SatList rd ρ xLeaf) (hpad : StreamPad ρ)
     {P : HashSig.PublicParameter} (hP : PCells ρ P) {idx : ℕ} (hidx : idx < 2 ^ 32)
     (hhis : ρ (.his 0) = eOfNat idx) :
-    ∃ q < rd.rows, rd.TokenOf (ρ (.tk 11)) (rd.out q) ∧
-      outputValue (rd.out q) = HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.leafHash
+    SlotOf (ρ (.slot 0)) (ρ (.slot 1)) (HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.leafHash
         (m := Id) keccakF1600 P ⟨idx % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩
-        (fun i => digestOfBytes (xEnd ρ i.val)))) := by
-  obtain ⟨q, hq, htok, hval⟩ := xLeaf_soundG hfree hrows h (length_thPrefix _ _) (leaf0_prefix hP hidx hhis)
-  refine ⟨q, hq, htok, hval.trans ?_⟩
+        (fun i => digestOfBytes (xEnd ρ i.val))))) := by
   have hpay : HashSig.digestsPayload (fun i : Fin LeanXmss.chainCount => digestOfBytes (xEnd ρ i.val)) =
       xEnds ρ := by
     unfold HashSig.digestsPayload xEnds
     exact (flatMap_range_ofFn (xEnd ρ) _ fun i => (le18_digestOfBytes (length_xEnd ρ i.val)).symm).symm
   have hmod : idx % LeanXmss.lifetime = idx := Nat.mod_eq_of_lt (by unfold LeanXmss.lifetime; exact hidx)
-  simp only [LeanXmss.Verification.leafHash, LeanXmss.Verification.tweakableHash, LeanXmss.th,
-    LeanXmss.hashDomainFields, hpay, hmod]
-  rfl
-
+  have e : HashSig.truncateHash (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600
+      (leafPre P idx ++ xEnds ρ))) = Id.run (LeanXmss.Verification.leafHash (m := Id) keccakF1600 P
+        ⟨idx % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩ (fun i => digestOfBytes (xEnd ρ i.val))) := by
+    simp only [LeanXmss.Verification.leafHash, LeanXmss.Verification.tweakableHash, LeanXmss.th,
+      LeanXmss.hashDomainFields, hpay, hmod]
+    rfl
+  have h' := xLeaf_soundG h (length_thPrefix _ _) hpad (leaf0_prefix hP hidx hhis)
+  unfold leafPre at e
+  rw [e] at h'
+  exact h'
 
 end
 end LeanVM.Guest.B1.Sig

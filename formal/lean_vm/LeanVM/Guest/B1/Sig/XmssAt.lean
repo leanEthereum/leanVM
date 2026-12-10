@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.LinkAt
 public import LeanVM.Guest.B1.Sig.XmssLinks
 public import LeanVM.Guest.Fast.Xmss
+import LeanVM.Guest.B1.Sig.WotsChain
 import LeanVM.Guest.B1.Sig.XmssLinks0
 import LeanVM.Guest.B1.Sig.XmssLinks1
 import LeanVM.Guest.B1.Sig.XmssLinks2
@@ -40,34 +41,22 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 /-! ## The commands' key commands -/
 
 /-- A chain's rows: one per step from its digit to `3`. -/
-theorem lxChain_length (g v t i d : ℕ) (hd : d < 4) : (lxChain g v t i d).length = 3 - d := by
-  unfold lxChain
-  split_ifs with h3 h2
-  · simp [h3]
-  · simp [h2]
-  · simp only [List.length_cons, List.length_map, List.length_range']
-    omega
+theorem xChain_length (i v d : ℕ) : (xChain i v d).length = 3 - d := by
+  rw [xChain, wotsChain_eq, List.length_map, List.length_range']
 
-theorem lxChain_key (g v t i d : ℕ) : (lxChain g v t i d).filter cmdKey = lxChain g v t i d := by
+theorem xChain_key (i v d : ℕ) : (xChain i v d).filter cmdKey = xChain i v d := by
   apply List.filter_eq_self.mpr
   intro c hc
-  unfold lxChain at hc
-  split_ifs at hc
-  · simp at hc
-  · simp only [List.mem_singleton] at hc
-    subst hc
-    rfl
-  · simp only [List.mem_cons, List.mem_map, List.mem_range'] at hc
-    rcases hc with rfl | ⟨j, -, rfl⟩
-    · rfl
-    · split_ifs <;> rfl
+  rw [xChain, wotsChain_eq, List.mem_map] at hc
+  obtain ⟨j, -, rfl⟩ := hc
+  rfl
 
 /-- The key commands before chain `j`'s first row in arm `v`. -/
 def xChainN (v j : ℕ) : ℕ := ((List.range j).map fun j' => 3 - byteDigit v j').sum
 
 theorem lxGroup_key (g v : ℕ) : (lxGroup g v).filter cmdKey =
-    (List.range 4).flatMap fun j => lxChain g v (tokStart v j) (4 * g + j) (byteDigit v j) := by
-  simp only [lxGroup, unroll_def, List.filter_append, List.filter_flatMap, lxChain_key]
+    (List.range 4).flatMap fun j => xChain (4 * g + j) v (byteDigit v j) := by
+  simp only [lxGroup, unroll_def, List.filter_append, List.filter_flatMap, xChain_key]
   simp [cmdKey, List.range_eq_range']
 
 theorem sum_range_le (f : ℕ → ℕ) : ∀ n j, j < n → ((List.range j).map f).sum + f j ≤ ((List.range n).map f).sum
@@ -98,19 +87,19 @@ theorem flatMap_range_getElem? {α : Type} (F : ℕ → List α) : ∀ n j k, j 
 /-- **Chain `j`'s first row** is the arm's key command `xChainN v j`. -/
 theorem lxGroup_key_chain (g v j : ℕ) (hj : j < 4) (h3 : byteDigit v j ≠ 3) :
     ((lxGroup g v).filter cmdKey)[xChainN v j]? =
-      (lxChain g v (tokStart v j) (4 * g + j) (byteDigit v j)).head? := by
-  have hne : lxChain g v (tokStart v j) (4 * g + j) (byteDigit v j) ≠ [] := by
-    rw [← List.length_pos_iff, lxChain_length _ _ _ _ _ (byteDigit_lt _ _)]
+      (xChain (4 * g + j) v (byteDigit v j)).head? := by
+  have hne : xChain (4 * g + j) v (byteDigit v j) ≠ [] := by
+    rw [← List.length_pos_iff, xChain_length]
     have := byteDigit_lt v j
     omega
   rw [lxGroup_key, List.head?_eq_getElem?, ← Nat.add_zero (xChainN v j),
-    ← flatMap_range_getElem? (fun j => lxChain g v (tokStart v j) (4 * g + j) (byteDigit v j)) 4 j 0 hj
+    ← flatMap_range_getElem? (fun j => xChain (4 * g + j) v (byteDigit v j)) 4 j 0 hj
       (List.length_pos_iff.mpr hne)]
   congr 3
   unfold xChainN
   congr 1
   exact List.map_congr_left fun j' _ =>
-    (lxChain_length g v (tokStart v j') (4 * g + j') (byteDigit v j') (byteDigit_lt v j')).symm
+    (xChain_length (4 * g + j') v (byteDigit v j')).symm
 
 theorem xWindowArm_key (w b : ℕ) : (xWindowArm w b).filter cmdKey = (List.range 8).map (xNode w b) := by
   simp only [xWindowArm, unroll_def, List.filter_append, List.filter_flatMap]
@@ -133,8 +122,9 @@ theorem xmssRef_key : xmssRef.filter cmdKey =
   have hL : xLeaf.filter cmdKey = xLeaf := by
     apply List.filter_eq_self.mpr
     intro c hc
-    simp only [xLeaf, List.mem_cons, List.mem_map, List.mem_range'] at hc
-    rcases hc with rfl | ⟨b, -, rfl⟩ <;> rfl
+    simp only [xLeaf, List.mem_append, List.mem_cons, List.mem_map, List.mem_range',
+      List.not_mem_nil, or_false] at hc
+    rcases hc with (rfl | ⟨b, -, rfl⟩) | rfl <;> rfl
   have hG : ∀ l : List ℕ, (l.map fun g => Cmd.match_ (.v (XName.grp g))
       ((List.range 256).map (lxGroup g))).filter cmdKey = l.map fun g => .match_ (.v (.grp g))
       ((List.range 256).map (lxGroup g)) := fun l => List.filter_eq_self.mpr (by simp [cmdKey])
@@ -209,14 +199,14 @@ section
 variable {X : Type} [DecidableEq X] {m : Map X} {C : CallRel} {rd : Reader} {σ : Val}
   {kret : List E → Prop}
 
-theorem keyLink_keccak {s : Stmt} {tmsgs : List (Tm X)} {ttok : Tm X} {touts : List (Tm X)} {imm : ℕ}
-    {flags : KeccakFlags} (h : KeyLink m C rd σ kret s (.keccak tmsgs ttok touts imm flags)) :
-    ∃ msgs tok outs, s = .atom (.keccak msgs tok outs imm flags) ∧
-      KeyLink m C rd σ kret (.atom (.keccak msgs tok outs imm flags)) (.keccak tmsgs ttok touts imm flags) := by
-  rcases s with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨msgs, tok, outs, imm', flags'⟩ | _ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;>
+theorem keyLink_keccak {s : Stmt} {tins touts : List (Tm X)} {imm : ℕ}
+    {flags : KeccakFlags} (h : KeyLink m C rd σ kret s (.keccak tins touts imm flags)) :
+    ∃ ins outs, s = .atom (.keccak ins outs imm flags) ∧
+      KeyLink m C rd σ kret (.atom (.keccak ins outs imm flags)) (.keccak tins touts imm flags) := by
+  rcases s with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨ins, outs, imm', flags'⟩ | _ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;>
     try exact h.elim
   obtain ⟨rfl, rfl, hh⟩ := h
-  exact ⟨msgs, tok, outs, rfl, rfl, rfl, hh⟩
+  exact ⟨ins, outs, rfl, rfl, rfl, hh⟩
 
 theorem keyLink_match {s : Stmt} {tc : Tm X} {rarms : List (List (Cmd X))}
     (h : KeyLink m C rd σ kret s (.match_ tc rarms)) (hm : isMatchS (some s) = true) :
@@ -311,8 +301,8 @@ theorem x_slot_atom {C : CallRel} {rd : Reader} {σ : Val} {rest : List Stmt} {n
     have hd : byteDigit j (i % 4) ≠ 3 := by rw [← harm]; exact h3
     have hc := lxGroup_key_chain (i / 4) j (i % 4) (Nat.mod_lt _ (by decide)) hd
     rw [show 4 * (i / 4) + i % 4 = i by omega] at hc
-    have hne : (lxChain (i / 4) j (tokStart j (i % 4)) i (byteDigit j (i % 4))) ≠ [] := by
-      rw [← List.length_pos_iff, lxChain_length _ _ _ _ _ (byteDigit_lt _ _)]
+    have hne : (xChain i j (byteDigit j (i % 4))) ≠ [] := by
+      rw [← List.length_pos_iff, xChain_length]
       have := byteDigit_lt j (i % 4); omega
     obtain ⟨c0, cs, hcs⟩ := List.exists_cons_of_ne_nil hne
     rw [hcs, List.head?_cons] at hc
@@ -322,7 +312,7 @@ theorem x_slot_atom {C : CallRel} {rd : Reader} {σ : Val} {rest : List Stmt} {n
     obtain ⟨st, hst, hk1⟩ := H _ _ hc
     refine ⟨st, ?_, ?_⟩
     · simpa only [xPathS, Fast.xSlotArm, harm] using hst
-    · simp only [Fast.xSlotCmd, xChainCmd, harm, hcs, List.headD_cons]
+    · simp only [Fast.xSlotCmd, xChainCmd, xDigit, harm, hcs, List.headD_cons]
       exact hk1
   | sib z =>
     have hz : z < 32 := hs

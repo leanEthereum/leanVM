@@ -29,9 +29,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 /-- **`sp_layer`'s located calls are in its relation** on every valid execution. -/
 theorem layer_obligation_proved : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
-    B1.Main.LayerAt (Located.RLg t.memory t.keccakRows) (Check.rdG t.memory t.keccakRows) := by
+    B1.Main.LayerAt (Located.RLg t.memory t.keccakFreeAt) t.memory.read := by
   intro input t _ args rets h
-  obtain ⟨n, hn⟩ := Located.rlg_le_rel t.memory t.keccakRows _ _ _ h
+  obtain ⟨n, hn⟩ := Located.rlg_le_rel t.memory t.keccakFreeAt _ _ _ h
   cases n with
   | zero => exact hn.elim
   | succ n =>

@@ -16,16 +16,17 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.SphincsRef
+meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 
 /-!
 # `verify_lean_sphincs`, linked in pieces
 
-`verify_lean_sphincs(signer, byte_bits)` is inline in `main_loop3`: its statements `sphSeg`, from
-the claim's hint to the loop counter's step, read values defined before them, the claim's pointer
-and the byte table's, and the index's and the FORS trees' hinted pieces (`sphPre`), which
-definitions read before any command names them. The link check (`LeanVM.Guest.Ref.Link`) of
+`verify_lean_sphincs(signer)` is inline in `main_loop3`: its statements `sphSeg`, from the claim's
+hint to the loop counter's step, read a value defined before them, the claim's pointer, and the
+index's pieces and the FORS trees' high halves, hinted values that definitions read before any
+command names them (`sphPre`, named `spPreNames`). The link check (`LeanVM.Guest.Ref.Link`) of
 `sphSeg` against `sphincsRef` is checked in pieces (`Map.segOk`): the prologue with the first FORS
-tree, three trees a piece, and the FORS key with the layers, the top window and the digest; the
+tree, three trees a piece, and the FORS key with the layers, the top windows and the digest; the
 commands likewise (`sphRefCuts`), all against one map, `sphMap`, computed when this module is
 elaborated (`sphincs_map%`: the inference `inferA` run on the statements read off `main_loop3`'s
 definition), unverified: a wrong entry can only make a piece's check fail. Each piece but the first
@@ -41,8 +42,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 meta section
 
-deriving instance Lean.ToExpr for SphName
-
 /-- The statements of `main_loop3` from `a` to `b`. -/
 def sphSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
   let f ← Ref.Elab.decFn ``Fn.«main_loop3».core
@@ -50,7 +49,7 @@ def sphSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
 
 /-- The values the segment's names start from (`sphPre`). -/
 def sphPreM : List V :=
-  [.n 16, .n 6] ++ (List.range 5).map (fun j => .n (33 + j)) ++ (List.range 28).map fun c => .n (366 + c)
+  [.n 15] ++ (List.range 5).map (fun j => .n (38 + j)) ++ (List.range 16).map fun c => .n (241 + c)
 
 /-- The function of the segment: the values it starts from its parameters. -/
 def sphFnOf (ss : List Stmt) : Fn := ⟨44, sphPreM, ss ++ [.ret []]⟩
@@ -77,10 +76,10 @@ def elabSphincsMap : TermElab := fun stx _ => do
   return Ref.Elab.mapE (inferA (sphFnOf (← sphSegOfM a b)) sphFuncM)
 
 /-- The commands' cuts (`sphRefCuts`). -/
-def sphRefCutsM : List Nat := 72 :: List.replicate 9 6
+def sphRefCutsM : List Nat := 43 :: List.replicate 5 6
 
 /-- The statements' cuts (`sphCuts`). -/
-def sphCutsM : List Nat := 169 :: List.replicate 9 33
+def sphCutsM : List Nat := 117 :: List.replicate 5 33
 
 /-- `sphincs_ref_pieces%`: `sphincsRef`'s commands cut at `sphRefCutsM`, as a literal. -/
 syntax (name := sphincsRefPiecesStx) "sphincs_ref_pieces%" : term
@@ -128,34 +127,30 @@ noncomputable def sphSeg : List Stmt := ((Fn.«main_loop3».core).body.drop sphP
 /-- The claim's pointer, an entry of the coverage table. -/
 def sphSigner : V := .n (val% «main_loop3» "s3#1")
 
-/-- The byte table's pointer. -/
-def sphBb : V := .n (val% «main_loop3» "byte_bits")
-
 /-- The positions the elaborators below read the statements at. -/
-theorem sphPP_eq : sphPP = 9 ∧ sphEndPos = 539 := ⟨rfl, rfl⟩
+theorem sphPP_eq : sphPP = 9 ∧ sphEndPos = 353 := ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sphincs_map% 9 539
+noncomputable def sphMap : Map SphName := sphincs_map% 9 353
 
 /-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
-with the layers, the top window and the digest. -/
-def sphCuts : List ℕ := 169 :: List.replicate 9 33
+with the layers, the top windows and the digest. -/
+def sphCuts : List ℕ := 117 :: List.replicate 5 33
 
 /-- The commands' pieces, likewise. -/
-def sphRefCuts : List ℕ := 72 :: List.replicate 9 6
+def sphRefCuts : List ℕ := 43 :: List.replicate 5 6
 
 /-- The number of pieces. -/
-abbrev sphN : ℕ := 11
+abbrev sphN : ℕ := 7
 
 /-- The values every piece after the first reads known: the first's, computed at elaboration. -/
-def sphKc : ℕ := sphincs_kc% 9 539
+def sphKc : ℕ := sphincs_kc% 9 353
 
-/-- The values the check starts from: the pointers, the index's pieces and the FORS trees' high
-halves. -/
+/-- The values the check starts from: the claim's pointer, the index's pieces and the FORS trees'
+high halves. -/
 def sphPre : List V :=
-  [sphSigner, sphBb] ++
-    (List.range 5).map (fun j => .n (val% «main_loop3» "s3.i2:verify_lean_sphincs.s12#0" + j)) ++
-    (List.range 28).map fun c => .n (val% «main_loop3» "s3.i2:verify_lean_sphincs.s30#0" + c)
+  [sphSigner] ++ (List.range 5).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
+    (List.range 16).map fun c => .n (val% «main_loop3» "fh[0]" + c)
 
 /-- The known values from those. -/
 noncomputable def sphK0 : ℕ := (sphMap.uses 0 sphPre).getD 0

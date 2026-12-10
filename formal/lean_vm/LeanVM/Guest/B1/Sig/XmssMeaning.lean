@@ -10,10 +10,8 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSig
 public import LeanVM.Guest.B1.Sig.KClaim
 public import LeanVM.Guest.B1.Sig.KDigest
-public import LeanVM.Guest.CoreKeccak
 public import LeanVM.Guest.B1.Sig.XmssWots
 public import LeanVM.Guest.B1.Sig.XmssPath
-public import LeanVM.Guest.B1.Sig.XmssHonest
 public import LeanVM.Guest.B1.Sig.XmssVerify
 import LeanXmss.Codec
 import Common.Lanes
@@ -34,56 +32,37 @@ open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-- A `KECCAK` command at a table reader holds at some row. -/
-theorem keccakWords_row {rd : Reader} (hfree : rd.free = false) {msgs : List E} {tok : E}
-    {outs : List E} {imm : ℕ} {flags : KeccakFlags} (h : KeccakWords rd msgs tok outs imm flags) :
-    ∃ p, p < rd.rows ∧ KeccakAt rd p msgs tok outs imm flags := by
-  rcases h.2.2 with h | h
-  · simp [hfree] at h
-  · exact h
-
-/-- The claim row's message words: the eight cells, then the padding cell. -/
-theorem claim_msgs (ρ : XName → E) :
-    ((List.range 8).map (fun i => (Tm.v (XName.c i) : Tm XName)) ++ [kc (2 ^ 63 + 1)]).map (Tm.eval ρ) =
-      xCs ρ ++ [claimPad] := by
-  simp [xCs, Tm.eval, claimPad, List.range_succ]
+/-- The claim row's read words: the eight cells, the padding cell, the zero capacity. -/
+theorem claim_ins (ρ : XName → E) :
+    ((List.range 8).map (fun i => (Tm.v (XName.c i) : Tm XName)) ++ [kc (2 ^ 63 + 1)] ++ capZero).map
+      (Tm.eval ρ) = xCs ρ ++ [claimPad, 0, 0, 0, 0] := by
+  simp [xCs, Tm.eval, claimPad, capZero, List.range_succ]
+  rfl
 
 /-- The claim row's flags. -/
 abbrev xClaimFlags : KeccakFlags := .ofBits { w0 := true, w1 := true }
 
-theorem xClaimFlags_facts : plainFlags xClaimFlags = true ∧ xClaimFlags.odd = false ∧
-    xClaimFlags.cont = false ∧ xClaimFlags.sw = none ∧ xClaimFlags.w0 = true ∧
-    xClaimFlags.w1 = true ∧ xClaimFlags.trunc = false ∧ ∀ c, xClaimFlags.skips c = false := by
-  decide
-
 /-- **The claim at the pointer is the digest of the hinted cells.** -/
-theorem xClaim_sound {rd : Reader} {ρ : XName → E} (hfree : rd.free = false)
-    (hs : Cmd.SatList rd ρ xPrologue) :
-    XClaimAt rd.read (ρ .signer) (keccak256 ((xCs ρ).flatMap E.toBytes)) := by
-  obtain ⟨hpl, hod, hco, hsw, hw0', hw1', htr, hsk⟩ := xClaimFlags_facts
+theorem xClaim_sound {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xPrologue) :
+    XClaimAt rd (ρ .signer) (keccak256 ((xCs ρ).flatMap E.toBytes)) := by
   rw [xPrologue, Cmd.satList_append] at hs
   obtain ⟨hl0, hl1, hk, -⟩ := hs.1
   change LoadHolds rd (ρ .signer) 0 (ρ (.sk 0)) at hl0
   change LoadHolds rd (ρ .signer) 1 (ρ (.sk 1)) at hl1
-  change KeccakWords rd (((List.range 8).map (fun i => (Tm.v (XName.c i) : Tm XName)) ++
-    [kc (2 ^ 63 + 1)]).map (Tm.eval ρ)) ((kc (2 ^ 63 + 1)).eval ρ) [ρ (.sk 0), ρ (.sk 1)] 0
-    xClaimFlags at hk
-  rw [claim_msgs] at hk
-  obtain ⟨p, -, hat⟩ := keccakWords_row hfree hk
-  obtain ⟨⟨v, input, hin, hout⟩, -, hw, -⟩ := hat
+  change KeccakWords (((List.range 8).map (fun i => (Tm.v (XName.c i) : Tm XName)) ++ [kc (2 ^ 63 + 1)] ++
+    capZero).map (Tm.eval ρ)) [ρ (.sk 0), ρ (.sk 1)] 0 xClaimFlags at hk
+  rw [claim_ins] at hk
+  obtain ⟨-, -, v, input, hin, hwr⟩ := hk
   have hcs : (xCs ρ).length = 8 := by simp [xCs]
-  have hcells : cellsOf xClaimFlags (xCs ρ ++ [claimPad]) = blockMsg (xCs ρ ++ [claimPad]) := by
-    funext c
-    simp only [cellsOf, hsk, Bool.false_eq_true, ite_false, cells9, blockMsg]
-  rw [hcells, keccakInput_claim hpl hod hco _ hcs] at hin
-  rw [← Option.some.inj hin] at hout
+  rw [cellsOf_plain (by decide), keccakInput_claim (by decide) (by decide) _ hcs] at hin
+  rw [← Option.some.inj hin] at hwr
   obtain ⟨h0, h1⟩ := claim_outputs _ hcs
-  rw [hsw] at hw
-  obtain ⟨hw0, hw1⟩ := hw
-  have e0 := hw0 hw0'
-  have e1 := hw1 hw1'
-  rw [hout, h0] at e0
-  rw [hout, htr, h1] at e1
+  unfold KeccakWrites at hwr
+  rw [ite_eq_right (by decide)] at hwr
+  have e0 := hwr.1 (by decide)
+  have e1 := hwr.2 (by decide)
+  rw [h0] at e0
+  rw [show xClaimFlags.trunc = false by decide, h1] at e1
   simp only [List.getD_cons_zero, List.getD_cons_succ] at e0 e1
   refine ⟨?_, ?_⟩
   · simpa [digestCells, e0] using hl0
@@ -93,10 +72,9 @@ theorem xClaim_sound {rd : Reader} {ρ : XName → E} (hfree : rd.free = false)
 abbrev xDigFlags : KeccakFlags := .ofBits { dig := true, w0 := true, w1 := true, trunc := true }
 
 theorem xDigFlags_facts : xDigFlags.odd = false ∧ xDigFlags.kp = false ∧ xDigFlags.shift = none ∧
-    xDigFlags.cont = false ∧ xDigFlags.chain = false ∧ xDigFlags.nodeL = false ∧
+    xDigFlags.chain = false ∧ xDigFlags.nodeL = false ∧
     xDigFlags.start = false ∧ xDigFlags.nodeR = false ∧ xDigFlags.dig = true ∧ xDigFlags.sw = none ∧
-    xDigFlags.w0 = true ∧ xDigFlags.w1 = true ∧ xDigFlags.trunc = true ∧
-    (∀ c : Fin 9, xDigFlags.skips c = decide (c.val = 0)) := by
+    xDigFlags.w0 = true ∧ xDigFlags.w1 = true ∧ xDigFlags.trunc = true ∧ xDigFlags.st = false := by
   decide
 
 /-- `LX_FRAME` is the claim's block's lanes `8` and `9`. -/
@@ -117,46 +95,56 @@ theorem xFrame_pair (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) : xFra
 
 theorem yTowerW_eq : yTowerW = word 0 1 := rfl
 
+/-- The digest row's read cells, the claim's cells a key's and a message's. -/
+theorem xDig_cellsOf {ρ : XName → E} (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
+    (hc : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xClaimCell pk M i) :
+    cellsOf xDigFlags (([kc 0, .v (.c 2), .v (.c 3), .v (.c 4), .const xFrame, .v (.c 5),
+      .v (.c 6), digCell, kc (2 ^ 63)] ++ capZero).map (Tm.eval ρ)) =
+      cellsOf xDigFlags ([0, xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8, xPair pk M 10,
+        xPair pk M 12, digCell7 (xPair pk M 14) (ρ (.his 0)) (ρ (.his 1)) (ρ (.his 2)) (ρ (.his 3)),
+        word (2 ^ 63) 0] ++ [0, 0, 0, 0]) := by
+  have hpair : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xPair pk M (if i < 5 then 2 * i - 2 else 2 * i) :=
+    fun i h1 h2 => (hc i h1 h2).trans (xClaimCell_pair pk M h1 h2)
+  have hz : (word 0 0 : E) = 0 := rfl
+  funext c
+  unfold cellsOf
+  split
+  · rfl
+  · fin_cases c <;>
+      simp [cells13, capZero, Tm.eval, digCell, leafBytes, digCell7, xFrame_pair pk M, yTowerW_eq, hz,
+        hpair 2 (by omega) (by omega), hpair 3 (by omega) (by omega), hpair 4 (by omega) (by omega),
+        hpair 5 (by omega) (by omega), hpair 6 (by omega) (by omega), hpair 7 (by omega) (by omega)]
+
 /-- **The digest cells are the message digest's bytes**: with the claim's cells a key's and a
 message's, `his` pinned by the windows' bytes, and the randomizer `v` fitting the row, the
 digest's two written cells hold the 18 bytes of `messageDigest`. -/
-theorem xDigest_sound {rd : Reader} {ρ : XName → E}
+theorem xDigest_sound {ρ : XName → E}
     (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
     (hc : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xClaimCell pk M i) {b0 b1 b2 b3 : ℕ}
     (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256) (hb3 : b3 < 256)
     (e3 : ρ (.his 3) = word b3 0) (e2 : ρ (.his 2) = ρ (.his 3) * word 256 0 + word b2 0)
     (e1 : ρ (.his 1) = ρ (.his 2) * word 256 0 + word b1 0)
     (e0 : ρ (.his 0) = ρ (.his 1) * word 256 0 + word b0 0)
-    {v : List UInt8} (hv : v.length = 18) (hfit : CmdFits rd ρ xRandCmd v) :
+    {v : Vector UInt8 18} (hfit : CmdFits ρ xRandCmd v) :
     (ρ (.dig 0)).toBytes ++ ((ρ (.dig 1)).toBytes.take 2) =
       HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600
-        pk.parameter pk.root ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ M (rOf v))) := by
-  obtain ⟨hod, hkp, hsh, hco, hch, hl, hst, hr, hd, hsw, hw0, hw1, htr, hsk⟩ := xDigFlags_facts
-  obtain ⟨p, -, hat, input, hin, hout⟩ := hfit
+        pk.parameter pk.root ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ M (rOf v.toList))) := by
+  obtain ⟨hod, hkp, hsh, hch, hl, hst, hr, hd, hsw, hw0, hw1, htr, hst'⟩ := xDigFlags_facts
+  obtain ⟨input, hin, hwr⟩ := hfit
   have hpair : ∀ i, 2 ≤ i → i < 8 → ρ (.c i) = xPair pk M (if i < 5 then 2 * i - 2 else 2 * i) :=
     fun i h1 h2 => (hc i h1 h2).trans (xClaimCell_pair pk M h1 h2)
-  have hmsgs : cellsOf xDigFlags ([kc 0, .v (.c 2), .v (.c 3), .v (.c 4), .const xFrame, .v (.c 5),
-      .v (.c 6), digCell, kc (2 ^ 63)].map (Tm.eval ρ)) =
-      blockMsg [0, xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8, xPair pk M 10,
-        xPair pk M 12, digCell7 (xPair pk M 14) (ρ (.his 0)) (ρ (.his 1)) (ρ (.his 2)) (ρ (.his 3)),
-        word (2 ^ 63) 0] := by
-    funext c
-    rw [cellsOf, hsk]
-    fin_cases c <;>
-      simp [cells9, blockMsg, Tm.eval, digCell, leafBytes, digCell7, xFrame_pair pk M, yTowerW_eq,
-        hpair 2 (by omega) (by omega), hpair 3 (by omega) (by omega), hpair 4 (by omega) (by omega),
-        hpair 5 (by omega) (by omega), hpair 6 (by omega) (by omega), hpair 7 (by omega) (by omega)]
-  rw [hmsgs, keccakInput_digest hod hkp hsh hco hch hl hst hr hd pk M 0 _ _ _ _
-    hb0 hb1 hb2 hb3 e3 e2 e1 e0 v hv] at hin
-  rw [← Option.some.inj hin] at hout
-  obtain ⟨-, -, hw, -⟩ := hat
-  rw [hsw] at hw
-  have d0 := hw.1 hw0
-  have d1 := hw.2 hw1
+  have hcells := xDig_cellsOf pk M hc (ρ := ρ)
+  rw [hcells, keccakInput_digest hd pk M 0 _ _ _ _
+    hb0 hb1 hb2 hb3 e3 e2 e1 e0 v.toList (by simp)] at hin
+  rw [← Option.some.inj hin] at hwr
+  unfold KeccakWrites at hwr
+  rw [ite_eq_right (by simp [hst']), hsw] at hwr
+  have d0 := hwr.1 hw0
+  have d1 := hwr.2 hw1
   rw [htr] at d1
   simp only [List.map_cons, List.map_nil, Tm.eval, List.getD_cons_zero, List.getD_cons_succ] at d0 d1
   rw [d0, d1]
-  exact digest_cells _ _ _ _ _ hout
+  exact digest_cells _ _ _ _ _ rfl
 
 /-! ## The claim's cells, canonical -/
 
@@ -264,18 +252,18 @@ theorem arm_his_word {rd : Reader} {ρ : XName → E} {w b : ℕ} (hw : w < 3)
 theorem idxOf_xIdx (ρ : XName → E) : idxOf (xWin ρ 0) (xWin ρ 1) (xWin ρ 2) (xWin ρ 3) = xIdx ρ := by
   unfold idxOf xIdx; omega
 
-/-- **`verify_lean_xmss`'s commands, sound**: at a table reader, the claim at the pointer is the
+/-- **`verify_lean_xmss`'s commands, sound**: the claim at the pointer is the
 digest of the hinted cells, and when those are a key's and a message's, every signature the rows
 fit verifies the message under the key. -/
-theorem xmss_out {rd : Reader} {ρ : XName → E} (hfree : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    (hs : Cmd.SatList rd ρ xmssRef) :
-    XClaimAt rd.read (ρ .signer) (keccak256 ((xCs ρ).flatMap E.toBytes)) ∧
+theorem xmss_out {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :
+    XClaimAt rd (ρ .signer) (keccak256 ((xCs ρ).flatMap E.toBytes)) ∧
       ∀ (pk : LeanXmss.PublicKey) (m : HashSig.Message), xCs ρ = Node.LeanXmssClaim.cells (pk, m) →
-        ∀ vals, XFits rd ρ vals → LeanXmss.verifyWithKeccak pk m (xSigOf ρ vals).toSignature = true := by
+        ∀ vals, XFits ρ vals → LeanXmss.verifyWithKeccak pk m (xSigOf ρ vals).toSignature = true := by
   rw [xmssRef, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append] at hs
   obtain ⟨⟨⟨hpro, hgrp⟩, hleaf⟩, hwin⟩ := hs
-  refine ⟨xClaim_sound hfree hpro, fun pk m hcan vals hfits => ?_⟩
-  obtain ⟨hlen, hrand, hchain, hsib⟩ := hfits
+  refine ⟨xClaim_sound hpro, fun pk m hcan vals hfits => ?_⟩
+  obtain ⟨hrand, hchain, hsib⟩ := hfits
+  have hpad : StreamPad ρ := ⟨hpro.2.2.2.1, hpro.2.2.2.2.1⟩
   -- the index
   obtain ⟨hw, hidx, hhis⟩ := xIndex_sound hwin
   have hlt : ∀ w < 4, xWin ρ w < 256 := fun w h => (hw w h).1
@@ -286,17 +274,19 @@ theorem xmss_out {rd : Reader} {ρ : XName → E} (hfree : rd.free = false) (hro
   have hc1 := (xCells_eq hcan (i := 1) (by omega)).trans (xClaimCell_one _ _)
   have hh0 : ρ (.his 0) = ofK (K.ofBits (xIdx ρ)) := by
     simpa [LeanVM.Protocol.Verifier.eOfNat] using hhis 0 (by omega)
-  have hC : ChainCells ρ 0 pk.fields.parameter (xIdx ρ) := ⟨hc0, hc1, hh0, hidx⟩
-  have hP : PCells ρ pk.fields.parameter := ⟨by rw [hc0]; rfl, by rw [hc1]; rfl, by rw [hc1]; rfl⟩
+  have hh0' : ρ (.his 0) = LeanVM.Protocol.Verifier.eOfNat (xIdx ρ) := by simpa using hhis 0 (by omega)
+  have hC : ChainCells ρ pk.fields.parameter (xIdx ρ) := ⟨hc0, hc1, hh0, hidx⟩
+  have hP : PCells ρ pk.fields.parameter :=
+    ⟨by rw [hc0]; rfl, by rw [hc0]; rfl, by rw [hc1]; rfl, by rw [hc1]; rfl⟩
   -- the digest
   have e3 : ρ (.his 3) = word (xWin ρ 3) 0 := by
     rw [arm_his (hw 3 (by omega)).2.2]; rfl
   have hD := xDigest_sound pk.fields m (fun i h1 h2 => xCells_eq hcan h2)
     (hlt 0 (by omega)) (hlt 1 (by omega)) (hlt 2 (by omega)) (hlt 3 (by omega)) e3
     (arm_his_word (by omega) (hw 2 (by omega)).2.2) (arm_his_word (by omega) (hw 1 (by omega)).2.2)
-    (arm_his_word (by omega) (hw 0 (by omega)).2.2) (hlen .rand) hrand
+    (arm_his_word (by omega) (hw 0 (by omega)).2.2) hrand
   -- the codeword and the chains
-  obtain ⟨harm, hbytes, hsum, hends⟩ := xGroups_sound hfree hrows hC hgrp hlen hchain
+  obtain ⟨harm, hbytes, hsum, hends⟩ := xGroups_sound hC hgrp hchain
   set sig := xSigOf ρ vals
   have hkey : sig.leafIndex = ⟨idxOf (xWin ρ 0) (xWin ρ 1) (xWin ρ 2) (xWin ρ 3),
       idxOf_lt (hlt 0 (by omega)) (hlt 1 (by omega)) (hlt 2 (by omega)) (hlt 3 (by omega))⟩ := by
@@ -304,7 +294,7 @@ theorem xmss_out {rd : Reader} {ρ : XName → E} (hfree : rd.free = false) (hro
   have hDsig : xmssDigest pk.fields.parameter pk.fields.root sig m = Id.run (LeanXmss.Verification.messageDigest (m := Id)
       keccakF1600 pk.fields.parameter pk.fields.root ⟨idxOf (xWin ρ 0) (xWin ρ 1) (xWin ρ 2) (xWin ρ 3),
         idxOf_lt (hlt 0 (by omega)) (hlt 1 (by omega)) (hlt 2 (by omega)) (hlt 3 (by omega))⟩ m
-      (rOf (vals .rand))) := by
+      (rOf (vals .rand).toList)) := by
     rw [xmssDigest, hkey]; rfl
   set D := xmssDigest pk.fields.parameter pk.fields.root sig m
   have hDb : HashSig.littleEndianBytes 18 D = (List.range 18).map (fun g => UInt8.ofNat (xArm ρ g)) := by
@@ -322,7 +312,7 @@ theorem xmss_out {rd : Reader} {ρ : XName → E} (hfree : rd.free = false) (hro
     rw [LeanXmss.Codeword.Valid, digitSum_bytes, show LeanXmss.targetSum = 147 from rfl, ← hsum]
     exact Finset.sum_congr rfl fun g hg => by rw [hbyte g (Finset.mem_range.mp hg)]
   -- the leaf
-  obtain ⟨q, -, htok, hout⟩ := xLeaf_sound hfree hrows hleaf hP hidx hh0
+  have hout := xLeaf_sound hleaf hpad hP hidx hh0'
   have htip : xmssTip pk.fields.parameter sig D = fun i => digestOfBytes (xEnd ρ i.val) := by
     funext i
     obtain ⟨i, hi⟩ := i
@@ -335,10 +325,10 @@ theorem xmss_out {rd : Reader} {ρ : XName → E} (hfree : rd.free = false) (hro
       ⟨xIdx ρ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩ (fun i => digestOfBytes (xEnd ρ i.val))) := by
     rw [xmssLeaf, htip]; rfl
   -- the path
-  have hout' : outputValue (rd.out q) = HashSig.littleEndianBytes 18 (xmssLeaf pk.fields.parameter sig D) := by
+  have hout' : SlotOf (ρ (.slot 0)) (ρ (.slot 1))
+      (HashSig.littleEndianBytes 18 (xmssLeaf pk.fields.parameter sig D)) := by
     rw [hleafEq]; exact hout
-  have hroot := xPath_sound hP hrows hidx hlt hhis htok hout' (fun z _ => hlen (.sib z))
-    (fun z hz => hsib z hz)
+  have hroot := xPath_sound hP hidx hlt hhis hout' (fun z hz => hsib z hz)
   have hrb : xRootBytes ρ = HashSig.littleEndianBytes 18 pk.fields.root := by
     rw [xRootBytes, xCells_eq hcan (i := 3) (by omega), xCells_eq hcan (i := 4) (by omega), xRoot_canon]
   have hR : xmssRoot pk.fields.parameter sig D = pk.fields.root := by

@@ -58,9 +58,9 @@ def cmdKey : Cmd X → Bool
 `m.rho σ`. -/
 def KeyLink (m : Map X) (C : CallRel) (rd : Reader) (σ : Val) (kret : List E → Prop) :
     Stmt → Cmd X → Prop
-  | .atom (.keccak msgs tok outs imm flags), .keccak tmsgs ttok touts imm' flags' =>
-    imm = imm' ∧ flags = flags' ∧ msgs.map σ = tmsgs.map (Tm.eval (m.rho σ)) ∧
-      σ tok = ttok.eval (m.rho σ) ∧ outs.map σ = touts.map (Tm.eval (m.rho σ))
+  | .atom (.keccak ins outs imm flags), .keccak tins touts imm' flags' =>
+    imm = imm' ∧ flags = flags' ∧ ins.map σ = tins.map (Tm.eval (m.rho σ)) ∧
+      outs.map σ = touts.map (Tm.eval (m.rho σ))
   | .atom (.keccak ..), .hash2 .. => True
   | .match_ x arms, .match_ tc rarms =>
     σ x = tc.eval (m.rho σ) ∧ ∃ K next, m.Known σ K ∧ m.arms K arms rarms = true ∧
@@ -160,8 +160,7 @@ theorem atom_used {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop
       obtain ⟨-, rfl, e⟩ := answer_link h hK
       rw [List.map_append, List.map_append] at e
       obtain ⟨e1, e2⟩ := List.append_inj e (by simp [hl])
-      simp only [List.map_cons, List.cons.injEq] at e2
-      exact stmtUsed_one rfl rfl ⟨rfl, rfl, e1, e2.1, e2.2⟩
+      exact stmtUsed_one rfl rfl ⟨rfl, rfl, e1, e2⟩
     · cases h
   · obtain ⟨-, rfl, -⟩ := answer_link h hK
     exact stmtUsed_none rfl [_] rfl rfl

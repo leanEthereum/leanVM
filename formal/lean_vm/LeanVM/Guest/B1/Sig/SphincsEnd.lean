@@ -9,389 +9,301 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.SphincsLinksAll
-public import LeanVM.Guest.B1.Sig.SphincsDigest
-public import LeanVM.Guest.B1.Sig.SphincsFors
 public import LeanVM.Guest.B1.Sig.SpLayerMeaning
 public import LeanVM.Guest.B1.Sig.SpTop
 public import LeanVM.Guest.B1.Sig.SpIndex
 public import LeanVM.Guest.B1.Sig.SphincsVerify
-import LeanVM.Guest.B1.Sig.XmssHonest
-import LeanVM.Guest.B1.Opening.WalkPath
-import Common.Codec
-import Sphincs.Codec
+public import LeanVM.Guest.B1.Sig.KClaim
+public import LeanVM.Guest.B1.Sig.SphincsDigest
+public import LeanVM.Guest.B1.Sig.SphincsFors
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.Tower
 import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.Ring
 
 /-!
 # `verify_lean_sphincs`, sound
 
-The link (`sphincs_fwd_le`) gives the reference commands at the map's names. Their parts
-(`sp_parts`) mean: the claim at the pointer (`spClaim_sound`); the message digest's FORS leaves and
-index (`spDigest_sound`), the range checks bounded on a small memory (`spRangeOK_of`); each FORS
-tree's root and the FORS key (`spForsTree_sound`, `spForsKey_sound`); each layer's call, at the
-valuation the values fit (`SpFits`), its key signing what the layer below gives and its tree's
-first eight levels (`spLayer_sound_low`, `spLayer_sound`), its cells the index's pieces
-(`spHx_words`); the top layer's last two levels writing the root into the claim's cells
-(`spTop_node9`, `spTop_node10`). With the claim's cells a key's and a message's, these are
-leanSPHINCS verification (`sphincs_verify_iff`).
+The link (`sphincs_fwd_le`) gives the reference commands at the map's names, and the claim's row
+hashes the hinted cells (`spClaim_sound`). With the claim's cells a key's and a message's, the
+check's rows verify the signature by parts (`verifyBytes_of`): the digest gives the windows' index
+and the FORS leaves, and the FORS trees and key reach the FORS key in `fkey` (`sp_lower_sound`), and
+the hypertree (`sp_hypertree`) signs it layer by layer: each layer's call
+reads `P` and its key's tree and leaf (`spLayerCells_of`, the index's pieces `sp_hx_pins`), so its
+key slot holds the key its WOTS+C signature reaches (`sp_layer_sound`), and its path's windows climb
+from it (`sp_low_path`, `sp_top_path`), the top one to the root in the claim's cells `3`, `4`, the
+key's (`spRoot_canon`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
 variable {rd : Reader} {ρ : SphName → E}
 
-/-- The reference commands' parts. -/
-theorem sp_parts (hs : Cmd.SatList rd ρ sphincsRef) :
-    Cmd.SatList rd ρ spPrologue ∧ (∀ ch < spTrees, Cmd.SatList rd ρ (spForsTree ch)) ∧
-      Cmd.SatList rd ρ spForsKey ∧ Cmd.SatList rd ρ spLayers ∧ Cmd.SatList rd ρ spTop ∧
-      Cmd.SatList rd ρ spDigest := by
-  simp only [sphincsRef, Cmd.satList_append, Cmd.satList_unroll] at hs
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hs
-  exact ⟨h1, fun ch hch => h2 ch (Nat.zero_le _) hch, h3, h4, h5, h6⟩
+/-! ## Words -/
 
-/-- **A range check against `xBound`** on a small memory: the word is `g^a`, `a < 256`. -/
-theorem range_xBound {κ : ℕ} (hκ : κ ≤ 32) {L : MemoryImage κ} (hrd : rd.read = L.read) {x y t1 t2 : E}
-    (hr : LoadHolds rd x 0 t1 ∧ xBound = x * y ∧ LoadHolds rd y 0 t2) : ∃ a < 256, x = gen ^ a := by
-  have hk : xBound * gen = gen ^ 256 := by rw [xBound_eq, ← pow_succ]
-  exact rangeCheck_lt hκ hrd (by norm_num) hr hk
+/-- `y x^8` times a number below `2^56`. -/
+theorem sp_y_mul {h : ℕ} (hh : 2 ^ 8 * h < 2 ^ 64) : word 0 256 * word h 0 = word 0 (2 ^ 8 * h) := by
+  rw [show word h 0 = ofK (K.ofBits h) from rfl, show word 0 256 = E.ofLimbs (K.ofBits 0) (K.ofBits (2 ^ 8)) from rfl,
+    LeanVM.Guest.Value.ofLimbs_mul_ofK, K.ofBits_zero, zero_mul, LeanVM.Guest.Value.ofBits_two_pow_mul hh]
+  rfl
 
-/-- **The range checks of `R`'s tail and `H_msg`'s unused byte**, on a small memory. -/
-theorem spRangeOK_of {κ : ℕ} (hκ : κ ≤ 32) {L : MemoryImage κ} (hrd : rd.read = L.read)
-    (hpro : Cmd.SatList rd ρ spPrologue) (hdig : Cmd.SatList rd ρ spDigest) : SpRangeOK ρ := by
-  simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll] at hpro
-  refine ⟨fun j hj => ?_, ?_⟩
-  · have h := hpro.1.1.2 j (Nat.zero_le _) hj
-    simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true] at h
-    obtain ⟨a, ha, e⟩ := range_xBound hκ hrd h
-    have hr : spRt ρ j = a := by rw [spRt, e, logG_gen_pow_256 ha]
-    exact ⟨hr ▸ ha, hr ▸ e⟩
-  · have h := (Cmd.satList_cons.mp hdig).1
-    simp only [Cmd.Sat, Tm.eval] at h
-    exact range_xBound hκ hrd h
+/-- The index's numbers in the three layers: its trees and leaves. -/
+theorem position_eq {i : ℕ} (hi : i < 2 ^ 28) :
+    Sphincs.position i 0 = (i / 32, i % 32) ∧ Sphincs.position i 1 = (i / 2 ^ 10, i / 32 % 32) ∧
+      Sphincs.position i 2 = (0, i / 2 ^ 10) := by
+  refine ⟨?_, ?_, ?_⟩ <;> refine Prod.ext ?_ ?_ <;> simp [Sphincs.position, Sphincs.layerHeights] <;> omega
 
 /-! ## A layer's call -/
 
-/-- **A layer's call's words**: its valuation's parameters are the call's arguments, its returns
-the call's, and it satisfies `sp_layer`'s body. -/
-theorem spLayerAt_words {l : ℕ} {ρ' : XName → E} (h : SpLayerAt rd ρ l ρ') :
-    ρ' (.c 0) = ((spLayerArgs l).map (Tm.eval ρ)).getD 0 0 ∧
-      ρ' (.c 1) = ((spLayerArgs l).map (Tm.eval ρ)).getD 1 0 ∧
-      ρ' (.his 0) = ((spLayerArgs l).map (Tm.eval ρ)).getD 2 0 ∧
-      ρ' (.his 1) = ((spLayerArgs l).map (Tm.eval ρ)).getD 3 0 ∧
-      ρ' (.dt 2) = ((spLayerArgs l).map (Tm.eval ρ)).getD 4 0 ∧
-      ρ' (.tk 19) = ρ (.t l) ∧ ρ' (.his 2) = ρ (.b l) ∧ Cmd.SatList rd ρ' spLayerRef.body := by
+/-- **A layer's call's words**: its valuation's parameters are the call's arguments, its key the
+call's returned slot, and it satisfies `sp_layer`'s body. -/
+theorem spLayerAt_words {l : ℕ} (hl : l < 3) {ρ' : LName → E} (h : SpLayerAt rd ρ l ρ') :
+    ρ' (.c 0) = ρ (.c 0) ∧ ρ' (.c 1) = (spCl l).eval ρ ∧ ρ' .kc = ((spLayerArgs l).getD 2 (kn 0)).eval ρ ∧
+      ρ' (.m 0) = ((spLayerArgs l).getD 3 (kn 0)).eval ρ ∧ ρ' (.m 1) = ((spLayerArgs l).getD 4 (kn 0)).eval ρ ∧
+      ρ' (.key 0) = ρ (.t l 0) ∧ ρ' (.key 1) = ρ (.t l 1) ∧ Cmd.SatList rd ρ' spLayerRef.body := by
   obtain ⟨hp, hb, hr⟩ := h
-  have g := fun i => congrArg (fun L : List E => L.getD i 0) hp
-  simp only [spLayerRef, spLayerParams, List.map_cons, List.map_nil] at g hr
-  refine ⟨(g 0).symm ▸ rfl, (g 1).symm ▸ rfl, (g 2).symm ▸ rfl, (g 3).symm ▸ rfl, (g 4).symm ▸ rfl, ?_, ?_, hb⟩
-  · simpa [Tm.eval] using congrArg (fun L : List E => L.getD 0 0) hr
-  · simpa [Tm.eval] using congrArg (fun L : List E => L.getD 1 0) hr
+  simp only [spLayerRef, spLayerParams, List.map_cons, List.map_nil, Tm.eval, List.cons.injEq, and_true] at hp hr
+  interval_cases l <;> simp only [spLayerArgs, List.map_cons, List.map_nil, List.cons.injEq, and_true,
+    ↓reduceIte, List.getD_cons_zero, List.getD_cons_succ, one_ne_zero, OfNat.ofNat_ne_zero,
+    OfNat.ofNat_ne_one] at hp ⊢ <;>
+    exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2, hr.1, hr.2, hb⟩
 
-/-- **A layer's window byte**: below `256`, the call's returned byte. -/
-theorem spLayer_byte {l : ℕ} {ρ' : XName → E} (h : SpLayerAt rd ρ l ρ') :
-    xWin ρ' 0 < 256 ∧ ρ (.b l) = word (xWin ρ' 0) 0 := by
-  obtain ⟨-, -, -, -, -, -, hb, hs⟩ := spLayerAt_words h
-  rw [spLayerRef_body, Cmd.satList_cons, Cmd.satList_append, Cmd.satList_append,
-    Cmd.satList_append] at hs
-  obtain ⟨hw, -, h2, -⟩ := sp_win_arm hs.2.2
-  exact ⟨hw, hb ▸ h2⟩
+/-- **A layer's call reads `P` and its key's tree and leaf**: its QP cells the claim's with the
+layer, its chain cell `x^40 τ + e`. -/
+theorem spLayerCells_of {P : Sphincs.Bytes} (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P) {l : ℕ} (hl : l < 3)
+    {ρ' : LName → E} (h : SpLayerAt rd ρ l ρ') {tree leaf : ℕ} (ht : tree < 2 ^ 24) (hlf : leaf < 2 ^ 32)
+    (hkc : ((spLayerArgs l).getD 2 (kn 0)).eval ρ = word (2 ^ 40 * tree + leaf) 0) :
+    SpLayerCells ρ' P l tree leaf := by
+  obtain ⟨e0, e1, ek, -⟩ := spLayerAt_words hl h
+  obtain ⟨c1a, c1b⟩ := spCl_lanes (ρ := ρ) hl
+  exact ⟨hq.length, by rw [e0]; exact hq.low0, by rw [e0]; exact hq.lane0, by rw [e1, c1a]; exact hq.lane1,
+    by rw [e1, c1b, hq.lane2], by omega, ht, hlf, by rw [ek, hkc]⟩
 
-/-! ## The index's pieces -/
+/-! ## The index's cells -/
 
-/-- **The index's pieces are the numbers the windows spell**: the layers' bytes `B l` and the top
-window's byte. -/
-theorem sp_hx (hL : Cmd.SatList rd ρ spLayers) (htop : Cmd.SatList rd ρ spTop) {B : ℕ → ℕ}
-    (hB : ∀ l < 3, B l < 256) (hb : ∀ l < 3, ρ (.b l) = word (B l) 0) :
-    ρ (.hx spH3) = word (spTopH ρ % 4) 0 ∧
-      ρ (.hx spT1) = word (2 ^ 8 * (spTopH ρ % 4) + B 2) 0 ∧
-      ρ (.hx spT0) = word (2 ^ 16 * (spTopH ρ % 4) + 2 ^ 8 * B 2 + B 1) 0 ∧
-      ρ (.hx spK1) = word (2 ^ 40 * (2 ^ 8 * (spTopH ρ % 4) + B 2) + B 1) 0 ∧
-      ρ (.hx spK0) = word (2 ^ 40 * (2 ^ 16 * (spTopH ρ % 4) + 2 ^ 8 * B 2 + B 1) + B 0) 0 := by
-  obtain ⟨-, -, harm⟩ := spTop_arm htop
-  have eH3 : ρ (.hx spH3) = word (spTopH ρ % 4) 0 := by
-    have := harm.2.2.1
-    simpa [Cmd.Sat, Tm.eval, nc] using this
-  simp only [spLayers, Cmd.SatList, Cmd.Sat, Tm.eval, nc, and_true] at hL
-  obtain ⟨-, eK0, -, eK1, eT0, -, eT1⟩ := hL
-  obtain ⟨t1, t0, k1, k0⟩ := spHx_words (hB 0 (by norm_num)) (hB 1 (by norm_num)) (hB 2 (by norm_num))
-    (hb 0 (by norm_num)) (hb 1 (by norm_num)) (hb 2 (by norm_num)) eH3 eT1 eT0 eK1 eK0
-  exact ⟨eH3, t1, t0, k1, k0⟩
+/-- **The cells the index's pieces build**: the layers' chain cells and window cells. -/
+theorem sp_index_cells (hs : Cmd.SatList rd ρ spLayers) :
+    let i := spIndexOf ρ
+    spK0.eval ρ = word (2 ^ 40 * (i / 32) + i % 32) 0 ∧ spK1.eval ρ = word (2 ^ 40 * (i / 2 ^ 10) + i / 32 % 32) 0 ∧
+      ρ (.hx 2) = word (2 ^ 40 * 0 + i / 2 ^ 10) 0 ∧
+      (spLowCell 0).eval ρ = word (2 ^ 40 * (i / 32) + 2 ^ 32 * 2) (2 ^ 8 * 0) ∧
+      (spLowCell 1).eval ρ = word (2 ^ 40 * (i / 2 ^ 10) + 2 ^ 32 * 2) (2 ^ 8 * 0) ∧
+      ∀ w < 3, (spTopCell w).eval ρ =
+        word (2 ^ 40 * 0 + 2 ^ 32 * 2) (2 ^ 8 * (i / 2 ^ 10 / 2 ^ (spTopLo w + spTopN w))) := by
+  intro i
+  obtain ⟨p0, p1, p2, p3, p4, hi⟩ := sp_hx_pins hs
+  have t0 : (Tm.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))).eval ρ = word (i / 32) 0 := by
+    have e32 : word 32 0 = word (2 ^ 5) 0 := by norm_num
+    show ρ (.hx 1) + ρ (.hx 2) * word 32 0 = _
+    rw [e32, p1, p2, word_mul_two_pow (by omega), add_comm, word_add_low (by omega)]
+    congr 1
+    omega
+  have k0 : ∀ c, c < 2 ^ 40 → (Tm.add (.mul (.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))) (kn (2 ^ 40))) (kn c)).eval ρ =
+      word (2 ^ 40 * (i / 32) + c) 0 := fun c hc => by
+    show (Tm.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))).eval ρ * word (2 ^ 40) 0 + word c 0 = _
+    rw [t0, word_mul_two_pow (by omega), word_add_low hc]
+  have k1 : ∀ c, c < 2 ^ 40 → (Tm.add (.mul (sv (.hx 2)) (kn (2 ^ 40))) (kn c)).eval ρ =
+      word (2 ^ 40 * (i / 2 ^ 10) + c) 0 := fun c hc => by
+    show ρ (.hx 2) * word (2 ^ 40) 0 + word c 0 = _
+    rw [p2, word_mul_two_pow (by omega), word_add_low hc]
+  refine ⟨?_, ?_, by rw [p2, Nat.mul_zero, Nat.zero_add], ?_, ?_, fun w hw => ?_⟩
+  · show (Tm.add (.mul (.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))) (kn (2 ^ 40))) (sv (.hx 0))).eval ρ = _
+    rw [show (Tm.add (.mul (.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))) (kn (2 ^ 40))) (sv (.hx 0))).eval ρ =
+      (Tm.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))).eval ρ * word (2 ^ 40) 0 + ρ (.hx 0) from rfl,
+      t0, p0, word_mul_two_pow (by omega), word_add_low (by omega)]
+  · show (Tm.add (.mul (sv (.hx 2)) (kn (2 ^ 40))) (sv (.hx 1))).eval ρ = _
+    rw [show (Tm.add (.mul (sv (.hx 2)) (kn (2 ^ 40))) (sv (.hx 1))).eval ρ = ρ (.hx 2) * word (2 ^ 40) 0 +
+      ρ (.hx 1) from rfl, p2, p1, word_mul_two_pow (by omega), word_add_low (by omega)]
+  · rw [Nat.mul_zero, show (spLowCell 0) = .add (.mul (.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32)))
+      (kn (2 ^ 40))) (kn spTreeType) from rfl, k0 _ (by decide)]
+    rfl
+  · rw [Nat.mul_zero, show (spLowCell 1) = .add (.mul (sv (.hx 2)) (kn (2 ^ 40))) (kn spTreeType) from rfl,
+      k1 _ (by decide)]
+    rfl
+  · have hd : ∀ k, i / 2 ^ 10 / 2 ^ k = i / 2 ^ (10 + k) := fun k => by
+      rw [Nat.div_div_eq_div_mul, ← Nat.pow_add]
+    interval_cases w
+    · show word (2 ^ 33) 0 + word 0 256 * ρ (.hx 3) = _
+      rw [p3, sp_y_mul (by omega), word_add_word, hd]
+      congr 1
+      simp [spTopLo, spTopN]
+      rfl
+    · show word (2 ^ 33) 0 + word 0 256 * ρ (.hx 4) = _
+      rw [p4, sp_y_mul (by omega), word_add_word, hd]
+      congr 1
+      simp [spTopLo, spTopN]
+      rfl
+    · show word (2 ^ 33) 0 = _
+      rw [hd, show 10 + (spTopLo 2 + spTopN 2) = 28 from rfl, Nat.div_eq_of_lt hi]
+      norm_num
 
-/-! ## A layer's cells -/
+/-! ## The hypertree -/
 
-/-- **The QP cells of layer `l`**: layer `0`'s, the layer `y x^16 l` added to the second. -/
-theorem spQP_layer {c0 c1 : E} {P : Sphincs.PublicParameter} (h : SpQP c0 c1 P 0) (l : ℕ) : SpQP c0 (c1 + word 0 (2 ^ 16 * l)) P l where
-  lane0 := h.lane0
-  lane1 := by
-    rw [← h.lane1]; show (c1.limb 0 + K.ofBits 0).lane = _; rw [K.ofBits_zero, add_zero]
-  lane2 := by
-    show (c1.limb 1 + K.ofBits (2 ^ 16 * l)).lane = _
-    rw [LeanVM.Guest.Value.Keccak.lane_add, h.lane2]
-    simp [K.ofBits]
+/-- **The hypertree verifies**: with `P` in the QP cells and the FORS key `M0` in `fkey`, each layer
+reaches the next layer's signed value from its own, the top one the root the claim's cells `3`, `4`
+hold. -/
+theorem sp_hypertree {P : Sphincs.Bytes} (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P) (hs : Cmd.SatList rd ρ spLayers)
+    {vals : SpSlot → Vector UInt8 18} (hfit : SpFits rd ρ vals) {M0 : List UInt8}
+    (hM0 : SlotOf (ρ (.fkey 0)) (ρ (.fkey 1)) M0) :
+    ∃ M1 M2, Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 P (spIndexOf ρ) 0 M0 (spLayerBytes vals 0)) = some M1 ∧
+      Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 P (spIndexOf ρ) 1 M1 (spLayerBytes vals 1)) = some M2 ∧
+      Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 P (spIndexOf ρ) 2 M2 (spLayerBytes vals 2)) =
+        some (streamWindow 2 (ρ (.c 3)) (ρ (.c 4))) := by
+  obtain ⟨-, -, hlay, hpath⟩ := hfit
+  obtain ⟨hl, ht⟩ := sp_layers_arms hs
+  obtain ⟨-, -, -, -, -, hi⟩ := sp_hx_pins hs
+  obtain ⟨ek0, ek1, ek2, ec0, ec1, ect⟩ := sp_index_cells hs
+  set i := spIndexOf ρ with hi_def
+  obtain ⟨pos0, pos1, pos2⟩ := position_eq hi
+  have a0 := (hl 0 (by omega)).1
+  have a1 := (hl 1 (by omega)).1
+  have a2 := (ht 0 (by omega)).1
+  have a3 := (ht 1 (by omega)).1
+  have a4 := (ht 2 (by omega)).1
+  simp only [spWinArms] at a0 a1 a2 a3 a4
+  norm_num at a0 a1 a2 a3 a4
+  have hP := hq.length
+  -- layer 0
+  obtain ⟨ρ0, hA0, hF0⟩ := hlay 0 (by omega)
+  obtain ⟨-, -, -, m00, m01, k00, k01, hb0⟩ := spLayerAt_words (by omega) hA0
+  obtain ⟨K0, hw0, hK0⟩ := sp_layer_sound (spLayerCells_of hq (by omega) hA0 (tree := i / 32) (leaf := i % 32)
+    (by omega) (by omega) ek0) hb0 (M := M0) (by rw [m00, m01]; exact hM0) hF0
+  rw [k00, k01] at hK0
+  have leaf0 : spWinArm ρ 0 % 32 = i % 32 := by rw [hi_def]; unfold spIndexOf; omega
+  have hp0 := sp_low_path hP (l := 0) (by omega) hq.low0 hq.lane0 hq.lane1 hq.lane2 (tree := i / 32)
+    (leaf := i % 32) (by omega) (by omega) ec0 (vals := vals) (fun z hz => by
+      have := hpath 0 (by omega) z (show z < 5 from hz)
+      simpa [spPathCmd, leaf0] using this) hK0
+  -- layer 1
+  obtain ⟨ρ1, hA1, hF1⟩ := hlay 1 (by omega)
+  obtain ⟨-, -, -, m10, m11, k10, k11, hb1⟩ := spLayerAt_words (by omega) hA1
+  obtain ⟨K1, hw1, hK1⟩ := sp_layer_sound (spLayerCells_of hq (by omega) hA1 (tree := i / 2 ^ 10)
+    (leaf := i / 32 % 32) (by omega) (by omega) ek1) hb1 (by rw [m10, m11]; exact hp0) hF1
+  rw [k10, k11] at hK1
+  have leaf1 : spWinArm ρ 1 % 32 = i / 32 % 32 := by rw [hi_def]; unfold spIndexOf; omega
+  have hp1 := sp_low_path hP (l := 1) (by omega) hq.low0 hq.lane0 hq.lane1 hq.lane2 (tree := i / 2 ^ 10)
+    (leaf := i / 32 % 32) (by omega) (by omega) ec1 (vals := vals) (fun z hz => by
+      have := hpath 1 (by omega) z (show z < 5 from hz)
+      simpa [spPathCmd, leaf1] using this) hK1
+  -- layer 2
+  obtain ⟨ρ2, hA2, hF2⟩ := hlay 2 (by omega)
+  obtain ⟨-, -, -, m20, m21, k20, k21, hb2⟩ := spLayerAt_words (by omega) hA2
+  obtain ⟨K2, hw2, hK2⟩ := sp_layer_sound (spLayerCells_of hq (by omega) hA2 (tree := 0) (leaf := i / 2 ^ 10)
+    (by omega) (by omega) ek2) hb2 (by rw [m20, m21]; exact hp1) hF2
+  rw [k20, k21] at hK2
+  have hp2 := sp_top_path hP hq.low0 hq.lane0 hq.lane1 hq.lane2 (leaf := i / 2 ^ 10) (by omega) ect
+    (vals := vals) (fun w hw r hr => by
+      have hz : spTopLo w + r < 18 := by interval_cases w <;> simp [spTopLo, spTopN] at hr ⊢ <;> omega
+      have := hpath 2 (by omega) (spTopLo w + r) (show spTopLo w + r < 18 from hz)
+      have hwin : spTopWin (spTopLo w + r) = w := by
+        interval_cases w <;> simp [spTopLo, spTopN, spTopWin] at hr ⊢ <;> omega
+      have harm : spWinArm ρ (w + 2) % 2 ^ spTopN w = i / 2 ^ 10 / 2 ^ spTopLo w % 2 ^ spTopN w := by
+        rw [hi_def]; unfold spIndexOf
+        interval_cases w <;> simp only [spTopLo, spTopN] <;> norm_num <;> omega
+      simpa [spPathCmd, hwin, harm] using this) hK2
+  -- the layers
+  have hlen : ∀ l, ((vals (.ctr l)).toList.take 4).length = 4 := fun l => by simp
+  have hch : ∀ l, (spChainBytes vals l).length = Sphincs.chainCount * Sphincs.valueBytes := fun l => by
+    simp [spChainBytes, length_valsBytes, Sphincs.chainCount, Sphincs.valueBytes, Nat.mul_comm]
+  refine ⟨_, _, verifyLayer_of _ (hlen 0) (hch 0) (by rw [pos0]; exact hw0) (by rw [pos0]),
+    verifyLayer_of _ (hlen 1) (hch 1) (by rw [pos1]; exact hw1) (by rw [pos1]),
+    verifyLayer_of _ (hlen 2) (hch 2) (by rw [pos2]; exact hw2) (by rw [pos2]; exact hp2.symm)⟩
 
-theorem word_limb0 (a b : ℕ) : (word a b).limb 0 = K.ofBits a := rfl
-theorem word_limb1 (a b : ℕ) : (word a b).limb 1 = K.ofBits b := rfl
+/-! ## The claim -/
 
-/-- **A layer's cells** from its call's words: the QP cells of its layer, the chain cell
-`x^40 τ + e`, the window cell `x^40 τ + TREE` and `x^8 w` at `y`. -/
-theorem spCells_of {ρ' : XName → E} {P : Sphincs.PublicParameter} {L : Sphincs.Layer}
-    {T : Sphincs.TreeIndex} {lf : Sphincs.TreeLeafIndex} {w : ℕ} (hq : SpQP (ρ' (.c 0)) (ρ' (.c 1)) P L.val)
-    (hT : T.val < 2 ^ 24) (hk : ρ' (.his 0) = word (2 ^ 40 * T.val + lf.val) 0)
-    (hw : ρ' (.his 1) = word (2 ^ 40 * T.val + 2 ^ 32 * Sphincs.AddressType.tree.word) (2 ^ 8 * w)) :
-    SpCells ρ' P L T lf w where
-  qp := hq
-  tree := hT
-  key0 := by rw [hk]; rfl
-  key1 := by rw [hk]; exact K.ofBits_zero
-  win0 := by rw [hw]; rfl
-  win1 := by rw [hw]; rfl
-
-/-- The layers' window cells: `hx[j] x^40 + TREE` with `hx[j] = τ`. -/
-theorem eval_spLayerCell {j τ : ℕ} (hτ : τ < 2 ^ 24) (h : ρ (.hx j) = word τ 0) :
-    (spLayerCell j).eval ρ = word (2 ^ 40 * τ + 2 ^ 32 * Sphincs.AddressType.tree.word) (2 ^ 8 * 0) := by
-  simp only [spLayerCell, Tm.eval, nc, h]
-  rw [word_mul_two_pow (by omega), spTreeType_eq, word_add_word, Nat.mul_zero]
-  congr 1
-  rw [LeanVM.Guest.Value.two_pow_mul_xor (by simp [Sphincs.AddressType.word])]
-
-/-! ## The root -/
-
-/-- **A canonical claim's root**: its cells `3` and `4` hold `PK.root` at byte `4`. -/
-theorem spRoot_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    (hcan : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) :
-    streamWindow 2 (ρ (.c 3)) (ρ (.c 4)) = HashSig.littleEndianBytes 18 pk.fields.root := by
-  have hX := length_spX 0 pk.fields m
-  have hB : (padBlock (spX 0 pk.fields m)).length = 136 := length_padBlock132 (by omega)
-  rw [spCells_eq hcan (by norm_num), spCells_eq hcan (by norm_num),
-    spClaimCell_lanes _ _ (by norm_num) (by norm_num), spClaimCell_lanes _ _ (by norm_num) (by norm_num)]
-  unfold streamWindow
-  simp only [show (3 : ℕ) < 5 from by norm_num, show (4 : ℕ) < 5 from by norm_num, ite_true]
-  rw [← cellBytes_eq_toBytes, ← cellBytes_eq_toBytes, cellBytes_ofLanes (by omega),
-    cellBytes_ofLanes (by omega)]
-  rw [show 8 * (2 * 4 - 2) = 48 from rfl, show 8 * (2 * 3 - 2) = 32 from rfl,
-    show (48 : ℕ) = 32 + 16 from rfl, ← List.drop_drop, ← List.take_add, List.drop_take, List.take_take]
-  simp only [show (2 : Fin 8).val = 2 from rfl]
-  rw [List.drop_drop, show 32 + 2 * 2 = 36 from rfl, show min 18 (16 + 16 - 2 * 2) = 18 from rfl,
-    padBlock_eq _ (by simp only [length_spX]; norm_num), List.append_assoc, List.append_assoc,
-    List.drop_append_of_le_length (by simp only [length_spX]; norm_num),
-    List.take_append_of_le_length (by simp only [List.length_drop, length_spX]; norm_num)]
-  simp only [spX, Sphincs.Verification.messageDigestInput, List.append_assoc]
-  rw [show (36 : ℕ) = 18 + 18 from rfl, ← List.drop_drop, List.drop_left' (by simp [HashSig.littleEndianBytes]),
-    List.drop_left' (by simp [HashSig.littleEndianBytes]), List.take_left' (by simp [HashSig.littleEndianBytes])]
-
-/-- **The top layer's root above its node at height `8`**: its leaf `256 (h mod 4) + b`, its tree
-`0`, the nodes at heights `9` and `10` in the order of `h`'s bits `0` and `1`. -/
-theorem spUp_top (P : Sphincs.PublicParameter) (idx : Sphincs.Index) (σ : Sphincs.SignatureFields)
-    (D : Sphincs.Digest) {h b : ℕ} (hb : b < 256)
-    (hlf : (Sphincs.leafOfIndex 2 idx).val = 256 * (h % 4) + b) (hτ : (Sphincs.treeOfIndex 2 idx).val = 0) :
-    HashSig.littleEndianBytes 18 (spUp P idx σ 2 D) =
-      spTopNode P 10 0 (spOrder (h / 2 % 2 == 0)
-        (spTopNode P 9 (h / 2 % 2) (spOrder (h % 2 == 0)
-          (HashSig.littleEndianBytes 18 (spUp8 P idx σ 2 D))
-          (HashSig.littleEndianBytes 18 (Sphincs.Verification.layerPath σ 2 8))))
-        (HashSig.littleEndianBytes 18 (Sphincs.Verification.layerPath σ 2 9))) := by
-  have hh := Nat.mod_lt h (show 4 > 0 by norm_num)
-  have h10 : Sphincs.layerHeight 2 = 10 := rfl
-  have b8 : (Sphincs.leafOfIndex 2 idx).val.testBit 8 = !(h % 2 == 0) := by
-    rw [Nat.testBit_eq_decide_div_mod_eq, hlf]
-    rcases Nat.mod_two_eq_zero_or_one h with e | e <;> simp [e] <;> omega
-  have b9 : (Sphincs.leafOfIndex 2 idx).val.testBit 9 = !(h / 2 % 2 == 0) := by
-    rw [Nat.testBit_eq_decide_div_mod_eq, hlf]
-    rcases Nat.mod_two_eq_zero_or_one (h / 2) with e | e <;> simp [e] <;> omega
-  have d9 : (Sphincs.leafOfIndex 2 idx).val / 2 ^ (8 + 1) = h / 2 % 2 := by rw [hlf]; omega
-  have d10 : (Sphincs.leafOfIndex 2 idx).val / 2 ^ (8 + 1 + 1) = 0 := by rw [hlf]; omega
-  unfold spUp spRoot spUp8
-  rw [h10]
-  simp only [Sphincs.Verification.treeFold]
-  rw [show (10 : ℕ) = 8 + 1 + 1 from rfl, Sphincs.foldPath.eq_2 (l := 8 + 1), Sphincs.foldPath.eq_2 (l := 8)]
-  simp only [Id.run_bind]
-  generalize Id.run (Sphincs.foldPath _ _ _ 8 _) = c8
-  rw [b8, b9, d9, d10]
-  simp only [Sphincs.Verification.tweakableHash, Sphincs.hashDomainFields, spTopNode, spTopAddr, spOrder,
-    Sphincs.nodePayload, hτ]
-  cases h % 2 == 0 <;> cases h / 2 % 2 == 0 <;> rfl
-
-
-/-- **The FORS key the verifier recovers** is `T_k` of the trees' roots at the digest's leaves. -/
-theorem spForsPk_eq (pk : Sphincs.PublicKeyFields) (σ : Sphincs.SignatureFields) (msg : HashSig.Message) :
-    spForsPk pk σ msg = Id.run (Sphincs.Verification.forsPublicKey (m := Id) keccakF1600 pk.publicSeed
-      (spIndex pk σ msg) fun ch => Id.run (Sphincs.Verification.forsTreeRecover (m := Id) keccakF1600
-        pk.publicSeed (spIndex pk σ msg) ch (Sphincs.digestForsLeaves (spMsgDigest pk σ msg) ch)
-        (σ.forsOpening ch))) := by
-  simp only [spForsPk, Sphincs.Verification.forsRecover, Id.run_bind, sp_sequenceFin_id]
+/-- The claim row's read words: the eight cells, the padding cell, the zero capacity. -/
+theorem spClaim_ins (ρ : SphName → E) :
+    ((List.range 8).map (fun i => sv (SphName.c i)) ++ [kn (2 ^ 63 + 1)] ++ capZero).map (Tm.eval ρ) =
+      spCs ρ ++ [claimPad, 0, 0, 0, 0] := by
+  simp [spCs, Tm.eval, claimPad, capZero, List.range_succ]
   rfl
 
-/-- A digest's little-endian bytes determine it. -/
-theorem le18_inj {a b : Sphincs.Digest}
-    (h : HashSig.littleEndianBytes 18 a = HashSig.littleEndianBytes 18 b) : a = b := by
-  have := congrArg (HashSig.ofLittleEndianBytes 18) h
-  exact (HashSig.ofLittleEndianBytes_littleEndianBytes_digest a).symm.trans
-    (this.trans (HashSig.ofLittleEndianBytes_littleEndianBytes_digest b))
+/-- **The claim at the pointer is the digest of the hinted cells.** -/
+theorem spClaim_sound (hs : Cmd.SatList rd ρ spPrologue) :
+    ClaimAt rd (ρ .signer) (Node.cellsDigest (spCs ρ)) := by
+  simp only [spPrologue, Cmd.satList_append] at hs
+  obtain ⟨hl0, hl1, hk, -⟩ := hs.1.1.1
+  change LoadHolds rd (ρ .signer) 0 (ρ (.sk 0)) at hl0
+  change LoadHolds rd (ρ .signer) 1 (ρ (.sk 1)) at hl1
+  change KeccakWords (((List.range 8).map (fun i => sv (SphName.c i)) ++ [kn (2 ^ 63 + 1)] ++ capZero).map
+    (Tm.eval ρ)) [ρ (.sk 0), ρ (.sk 1)] 0 (.ofBits { w0 := true, w1 := true }) at hk
+  rw [spClaim_ins] at hk
+  obtain ⟨-, -, v, input, hin, hwr⟩ := hk
+  have hcs : (spCs ρ).length = 8 := by simp [spCs]
+  rw [cellsOf_plain (by decide), keccakInput_claim (by decide) (by decide) _ hcs] at hin
+  rw [← Option.some.inj hin] at hwr
+  obtain ⟨h0, h1⟩ := claim_outputs _ hcs
+  unfold KeccakWrites at hwr
+  rw [ite_eq_right (by decide)] at hwr
+  have e0 := hwr.1 (by decide)
+  have e1 := hwr.2 (by decide)
+  rw [h0] at e0
+  rw [show (KeccakFlags.ofBits { w0 := true, w1 := true }).trunc = false by decide, h1] at e1
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at e0 e1
+  refine ⟨?_, ?_⟩
+  · simpa [digestCells, Node.cellsDigest, e0] using hl0
+  · simpa [digestCells, Node.cellsDigest, e1] using hl1
+
+/-- **A canonical claim's root**: its cells `3` and `4` hold the key's root at byte `4`. -/
+theorem spRoot_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
+    (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) :
+    streamWindow 2 (ρ (.c 3)) (ρ (.c 4)) = spRoot pk := by
+  obtain ⟨-, -, -, h3, h4, -⟩ := spCell_canon hc
+  let X := Sphincs.messageDigestInput (List.replicate 18 0) (spP pk) (spRoot pk) m.bytes.toList
+  have hX : X.length = 132 := length_mdi (by simp) (length_spP pk) (length_spRoot pk) (by simp)
+  have hB : (padBlock X).length = 136 := by rw [length_padBlock _ (by rw [hX]; decide)]; rfl
+  have h3' : ρ (.c 3) = cellL (padBlock X) 4 := h3
+  have h4' : ρ (.c 4) = cellL (padBlock X) 6 := h4
+  rw [h3', h4']
+  show ((cellBytes (cellL (padBlock X) 4) ++ cellBytes (cellL (padBlock X) 6)).drop 4).take 18 = _
+  rw [cellBytes_ofLanes (by rw [hB]; decide), cellBytes_ofLanes (by rw [hB]; decide),
+    show 8 * 6 = 8 * 4 + 16 from rfl, ← List.drop_drop, ← List.take_add, List.drop_take, List.take_take,
+    List.drop_drop, show min 18 (16 + 16 - 4) = 18 from rfl, show 4 + 8 * 4 = 36 from rfl,
+    padBlock_eq _ (by rw [hX]; decide), List.append_assoc, List.append_assoc,
+    List.drop_append_of_le_length (by rw [hX]; decide),
+    List.take_append_of_le_length (by rw [List.length_drop, hX]; decide)]
+  simp only [X, Sphincs.messageDigestInput, List.append_assoc]
+  simp only [List.drop_append, List.length_replicate, length_spP, List.drop_eq_nil_of_le
+    (show (List.replicate 18 (0 : UInt8)).length ≤ 36 by simp), List.nil_append, List.drop_eq_nil_of_le
+    (show (spP pk).length ≤ 36 - 18 by simp), show 36 - 18 - 18 = 0 from rfl, List.drop_zero]
+  exact List.take_left' (length_spRoot pk)
 
 /-! ## Verification -/
 
-theorem spLayerArgs_eval0 :
-    (spLayerArgs 0).map (Tm.eval ρ) = [ρ (.c 0), ρ (.c 1), ρ (.hx spK0), (spLayerCell spT0).eval ρ,
-      ρ (.fk 6), ρ (.win 0)] := rfl
-
-theorem spLayerArgs_eval1 :
-    (spLayerArgs 1).map (Tm.eval ρ) = [ρ (.c 0), spC1.eval ρ, ρ (.hx spK1), (spLayerCell spT1).eval ρ,
-      ρ (.t 0), ρ (.win 1)] := rfl
-
-theorem spLayerArgs_eval2 :
-    (spLayerArgs 2).map (Tm.eval ρ) = [ρ (.c 0), spC2.eval ρ, ρ (.hx spT1),
-      (Tm.add (nc spTreeType) (.mul (yShl 8) (.v (.hx spH3)))).eval ρ, ρ (.t 1), ρ (.win 2)] := rfl
-
-theorem eval_spC (k : ℕ) (hk : k = 16 ∨ k = 17) :
-    (Tm.add (.v (SphName.c 1)) (yShl k)).eval ρ = ρ (.c 1) + word 0 (2 ^ 16 * (k - 15)) := by
-  simp only [Tm.eval, eval_yShl]
-  rcases hk with rfl | rfl <;> rfl
-
-/-- The top layer's window cell `TREE + y x^8 hx[H3]`. -/
-theorem spTopCell_eval {w : ℕ} (hw : w < 4) (eH3 : ρ (.hx spH3) = word w 0) :
-    (Tm.add (nc spTreeType) (.mul (yShl 8) (.v (SphName.hx spH3)))).eval ρ =
-      word (2 ^ 40 * 0 + 2 ^ 32 * Sphincs.AddressType.tree.word) (2 ^ 8 * w) := by
-  simp only [Tm.eval, eval_yShl, eH3]
-  rw [word_y_mul (by norm_num) (by omega), word_add_word, spTreeType_eq, Nat.xor_zero, Nat.zero_xor,
-    Nat.mul_zero, Nat.zero_add, Nat.mul_comm w]
-
 /-- **`verify_lean_sphincs`'s commands verify the signature the values spell**, the claim's cells a
 key's and a message's. -/
-theorem sp_verify (hfree : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {κ : ℕ} (hκ : κ ≤ 32)
-    {L : MemoryImage κ} (hrd : rd.read = L.read) (hbb : ByteBits rd.read (ρ .bb))
-    (hs : Cmd.SatList rd ρ sphincsRef) {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    (hcan : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) {vals : SpSlot → List UInt8}
-    (hfits : SpFits rd ρ vals) :
-    Sphincs.verifyWithKeccak pk m (spSigOf ρ vals).toSignature = true := by
-  obtain ⟨hpro, htrees, hfk, hlay, htop, hdig⟩ := sp_parts hs
-  obtain ⟨hlen, hforsfit, hlayfit, htopfit⟩ := hfits
-  obtain ⟨ρ0, hA0, hF0⟩ := hlayfit 0 (by decide)
-  obtain ⟨ρ1, hA1, hF1⟩ := hlayfit 1 (by decide)
-  obtain ⟨ρ2, hA2, hF2⟩ := hlayfit 2 (by decide)
-  obtain ⟨hB0, eb0⟩ := spLayer_byte hA0
-  obtain ⟨hB1, eb1⟩ := spLayer_byte hA1
-  obtain ⟨hB2, eb2⟩ := spLayer_byte hA2
-  set B0 := xWin ρ0 0
-  set B1 := xWin ρ1 0
-  set B2 := xWin ρ2 0
-  set h := spTopH ρ with hh_def
-  have hR := spRangeOK_of hκ hrd hpro hdig
-  have hbw : ∀ l < 3, ∃ B < 256, ρ (.b l) = word B 0 := fun l hl => by
-    interval_cases l
-    exacts [⟨B0, hB0, eb0⟩, ⟨B1, hB1, eb1⟩, ⟨B2, hB2, eb2⟩]
-  obtain ⟨hleaves, hidx⟩ := spDigest_sound hfree hbb hpro htrees htop hdig hR hbw hcan
-  set pkf := pk.fields
-  set σ' := spSigOf ρ vals
-  set P := pkf.publicSeed
-  have hDm : Id.run (Sphincs.Verification.messageDigest (m := Id) keccakF1600 pkf (spR ρ) m) =
-      spMsgDigest pkf σ' m := rfl
-  rw [hDm] at hleaves hidx
-  rw [eb0, eb1, eb2, spCellNat_word (by omega) (by norm_num), spCellNat_word (by omega) (by norm_num),
-    spCellNat_word (by omega) (by norm_num)] at hidx
-  have hI : spIndex pkf σ' m = spIndexOf B0 B1 B2 h hB0 hB1 hB2 := by
-    apply Fin.ext
-    rw [spIndex, hidx]
-    simp only [spIndexOf, spIdxOf, hh_def]
-    ring
-  set idx := spIndex pkf σ' m with hidx_def
-  -- the index's pieces
-  have hBf : ∀ l < 3, ([B0, B1, B2].getD l 0) < 256 := fun l hl => by interval_cases l <;> simpa
-  have hbf : ∀ l < 3, ρ (.b l) = word ([B0, B1, B2].getD l 0) 0 := fun l hl => by
-    interval_cases l <;> simpa
-  obtain ⟨eH3, eT1, eT0, eK1, eK0⟩ := sp_hx hlay htop hBf hbf
-  simp only [List.getD_cons_zero, List.getD_cons_succ] at eT1 eT0 eK1 eK0
-  rw [← hh_def] at eH3 eT1 eT0 eK1 eK0
-  have hhm := Nat.mod_lt h (show 4 > 0 by norm_num)
-  have tr0 := spTree0 (h := h) hB0 hB1 hB2
-  have lf0 := spLeaf0 (h := h) hB0 hB1 hB2
-  have tr1 := spTree1 (h := h) hB0 hB1 hB2
-  have lf1 := spLeaf1 (h := h) hB0 hB1 hB2
-  have tr2 := spTree2 (h := h) hB0 hB1 hB2
-  have lf2 := spLeaf2 (h := h) hB0 hB1 hB2
-  rw [← hI] at tr0 lf0 tr1 lf1 tr2 lf2
-  have hK0 : ρ (.hx spK0) = word (2 ^ 40 * (idx.val / 2 ^ 8) + idx.val % 2 ^ 8) 0 := by
-    rw [eK0, hI]; simp only [spIndexOf, spIdxOf]; congr 1; omega
-  -- FORS
-  have hq0 := spQP_of_canon hcan
-  set roots : Sphincs.ForsTreeIndex → Sphincs.Digest := fun ch =>
-    Id.run (Sphincs.Verification.forsTreeRecover (m := Id) keccakF1600 P idx ch
-      (Sphincs.forsLeafOfNat (spForsLeaf ρ ch)) (σ'.forsOpening ch)) with hroots_def
-  have hroots : ∀ ch : Sphincs.ForsTreeIndex, spRootWindow ρ ch = HashSig.littleEndianBytes 18 (roots ch) :=
-    fun ch => spForsTree_sound hrows ch.isLt (htrees ch ch.isLt) hq0 hK0 hlen
-      (hforsfit ch ch.isLt).1 (hforsfit ch ch.isLt).2
-  obtain ⟨q, hq, hTF, hvF⟩ := spForsKey_sound hfree hrows hfk hq0 hK0 roots hroots
-  have hF : spForsPk pkf σ' m = Id.run (Sphincs.Verification.forsPublicKey (m := Id) keccakF1600 P idx roots) := by
-    rw [spForsPk_eq]
-    simp only [roots, hleaves]
-    rfl
-  have hvF' : outputValue (rd.out q) = HashSig.littleEndianBytes 18 (spForsPk pkf σ' m) := by
-    rw [hF]; exact hvF
-  -- layer 0
-  obtain ⟨w0c0, w0c1, w0k, w0w, w0t, w0tk, -, hs0⟩ := spLayerAt_words hA0
-  simp only [spLayerArgs_eval0, List.getD_cons_zero, List.getD_cons_succ] at w0c0 w0c1 w0k w0w w0t
-  have hc0 : SpCells ρ0 P 0 (Sphincs.treeOfIndex 0 idx) (Sphincs.leafOfIndex 0 idx) 0 :=
-    spCells_of (by rw [w0c0, w0c1]; exact hq0) (treeOfIndex_lt 0 idx)
-      (by rw [w0k, eK0, tr0, lf0])
-      (by rw [w0w, eval_spLayerCell (treeOfIndex_lt 0 idx) (by rw [eT0, tr0])])
-  obtain ⟨sg0, S1, hT1, hv1⟩ := spLayer_sound_low (L := 0) hfree hrows hs0 (idx := idx) (by decide) hc0
-    (by rw [lf0]; simp [B0]) hlen hF0 (σ := σ') rfl (fun _ => rfl) (fun _ _ => rfl) (by rw [w0t]; exact hTF) hvF'
-  -- layer 1
-  obtain ⟨w1c0, w1c1, w1k, w1w, w1t, w1tk, -, hs1⟩ := spLayerAt_words hA1
-  simp only [spLayerArgs_eval1, List.getD_cons_zero, List.getD_cons_succ] at w1c0 w1c1 w1k w1w w1t
-  rw [spC1, eval_spC 16 (Or.inl rfl)] at w1c1
-  have hc1 : SpCells ρ1 P 1 (Sphincs.treeOfIndex 1 idx) (Sphincs.leafOfIndex 1 idx) 0 :=
-    spCells_of (by rw [w1c0, w1c1]; exact spQP_layer hq0 1) (treeOfIndex_lt 1 idx)
-      (by rw [w1k, eK1, tr1, lf1])
-      (by rw [w1w, eval_spLayerCell (treeOfIndex_lt 1 idx) (by rw [eT1, tr1])])
-  obtain ⟨sg1, S2, hT2, hv2⟩ := spLayer_sound_low (L := 1) hfree hrows hs1 (idx := idx) (by decide) hc1
-    (by rw [lf1]; simp [B1]) hlen hF1 (σ := σ') rfl (fun _ => rfl) (fun _ _ => rfl)
-    (by rw [w1t, ← w0tk]; exact hT1) hv1
-  -- layer 2
-  obtain ⟨w2c0, w2c1, w2k, w2w, w2t, w2tk, -, hs2⟩ := spLayerAt_words hA2
-  simp only [spLayerArgs_eval2, List.getD_cons_zero, List.getD_cons_succ] at w2c0 w2c1 w2k w2w w2t
-  have hC2 : spC2.eval ρ = ρ (.c 1) + word 0 (2 ^ 16 * 2) := by rw [spC2, eval_spC 17 (Or.inr rfl)]
-  have hq2 : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2 := by rw [hC2]; exact spQP_layer hq0 2
-  have hc2 : SpCells ρ2 P 2 (Sphincs.treeOfIndex 2 idx) (Sphincs.leafOfIndex 2 idx) (h % 4) :=
-    spCells_of (by rw [w2c0, w2c1]; exact hq2) (treeOfIndex_lt 2 idx)
-      (by rw [w2k, eT1, tr2, lf2]; simp)
-      (by rw [w2w, tr2]; exact spTopCell_eval hhm eH3)
-  obtain ⟨sg2, S3, hT3, hv3⟩ := spLayer_sound (L := 2) hfree hrows hs2 (idx := idx) hc2
-    (by rw [lf2]; simp [B2]) hlen hF2 (σ := σ') rfl (fun _ => rfl) (fun _ _ => rfl)
-    (by rw [w2t, ← w1tk]; exact hT2) hv2
-  -- the top
-  obtain ⟨p, hp, hTp, hvp⟩ := spTop_node9 (h := h) hrows hq2 (by rw [← w2tk]; exact hT3) (hlen _)
-    (htopfit 0 (by decide))
-  have hroot := spTop_node10 (h := h) hrows hq2 hTp (hlen _) (htopfit 1 (by decide))
-  rw [spRoot_canon hcan, hvp, hv3] at hroot
-  have hup := spUp_top P idx σ' (spUp P idx σ' 1 (spUp P idx σ' 0 (spForsPk pkf σ' m))) hB2
-    (by rw [lf2]; ring) tr2
-  have hp8 : HashSig.littleEndianBytes 18 (Sphincs.Verification.layerPath σ' 2 8) = vals (.sib 2 8) :=
-    le18_le18 (hlen _)
-  have hp9 : HashSig.littleEndianBytes 18 (Sphincs.Verification.layerPath σ' 2 9) = vals (.sib 2 9) :=
-    le18_le18 (hlen _)
-  rw [hp8, hp9, ← hroot] at hup
-  rw [← Sphincs.PublicKey.fields_toPublicKey pk, sphincs_verify_iff]
-  exact ⟨sg0, sg1, sg2, le18_inj hup⟩
+theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {pk : Sphincs.PublicKey} {m : HashSig.Message}
+    (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) {vals : SpSlot → Vector UInt8 18}
+    (hfit : SpFits rd ρ vals) : Sphincs.verifyWithKeccak pk m (spSigOf vals) = true := by
+  obtain ⟨hd, hF⟩ := sp_lower_sound hs hc hfit
+  have hL : Cmd.SatList rd ρ spLayers := by
+    simp only [sphincsRef, Cmd.satList_append] at hs
+    exact hs.1.2
+  obtain ⟨M1, M2, h0, h1, h2⟩ := sp_hypertree (spQP_canon hc) hL hfit hF
+  rw [spRoot_canon hc] at h2
+  show Id.run (Sphincs.verifyBytes (m := Id) keccakF1600 pk.bytes.toList m.bytes.toList (spSigOf vals).bytes.toList) = true
+  rw [spSigOf_bytes, spSigBytes_eq]
+  exact verifyBytes_of keccakF1600 (by simp) (by simp) (by simp [Sphincs.valueBytes]) (length_spForsBytes vals)
+    (by rw [length_spLayerBytes]; rfl) (by rw [length_spLayerBytes]; rfl) (by rw [length_spLayerBytes]; rfl)
+    hd rfl h0 h1 h2
 
-/-- **`verify_lean_sphincs(signer, byte_bits)` is sound**, inline in `main_loop3` as `sphSeg`: the
-claim at the pointer is the Keccak-256 of the hinted cells, and when those are a key's and a
-message's, every signature the rows fit verifies the message under the key. -/
+/-- **`verify_lean_sphincs(signer)` is sound**, inline in `main_loop3` as `sphSeg`: the claim at the
+pointer is the Keccak-256 of the hinted cells, and when those are a key's and a message's, every
+signature whose values fit the check's rows verifies the message under the key. -/
 theorem verify_lean_sphincs_sound :
-    verify_lean_sphincs_sound_Spec sphSeg sphSigner sphBb (fun σ => spCs (sphMap.rho σ))
-      (fun rd σ vals => SpFits rd (sphMap.rho σ) vals) (fun σ vals => spSigOf (sphMap.rho σ) vals) := by
-  intro C rd hSR hC σ rest next kret hbb hb
-  obtain ⟨hfree, hrows, κ, hκ, L, hrd⟩ := hSR
+    verify_lean_sphincs_sound_Spec sphSeg sphSigner (fun σ => spCs (sphMap.rho σ))
+      (fun rd σ vals => SpFits rd (sphMap.rho σ) vals) spSigOf := by
+  intro C rd hC σ rest next kret hb
   obtain ⟨hr, hs, hp⟩ := sphincs_fwd_le hC hb
   have hsig : sphMap.rho σ .signer = σ sphSigner := hp (sphSigner.idx, .signer) (List.mem_cons_self ..)
-  have hbbe : sphMap.rho σ .bb = σ sphBb :=
-    hp (sphBb.idx, .bb) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-  refine ⟨hr, hsig ▸ spClaim_sound hfree (sp_parts hs).1, fun pk m hcan vals hfits => ?_⟩
-  exact sp_verify hfree hrows hκ hrd (hbbe ▸ hbb) hs hcan hfits
+  refine ⟨hr, ?_, fun pk m hcan vals hfits => sp_verify hs hcan hfits⟩
+  rw [← hsig]
+  simp only [sphincsRef, Cmd.satList_append] at hs
+  exact spClaim_sound hs.1.1.1.1
 
 end
 end LeanVM.Guest.B1.Sig

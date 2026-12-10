@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.KBlock
+public import LeanVM.Guest.Core
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.Word
 import LeanVM.Parameters.MulN
@@ -24,8 +25,10 @@ import Mathlib.Tactic.IntervalCases
 a 122-byte input, in one even row (`dig`, `w0`, `w1`, `trunc`) over the claim's cells `2` to `6`
 (the claim's padded block `xBlock`, two lanes a cell, `xPair`), the frame's constant cell (the
 block's lanes `8` and `9`), cell `7` plus the leaf index's bytes (`digCell7`) and lane `16`'s
-closing byte, taking `R` as its hinted value: its input is the digest input's padded block
-(`keccakInput_digest`), and its two written cells hold `D`'s 18 bytes (`digest_cells`).
+closing byte, the capacity cells zero, taking `R` as its hinted value: its input is the digest
+input's padded block (`keccakInput_digest`), and its two written cells hold `D`'s 18 bytes
+(`digest_cells`). Any digest row, leanSPHINCS's `H_msg` too, reads the block its hinted value and
+its cells spell (`keccakInput_dig`).
 
 A product by `x^k` of a word of degree below `64 - k` is the shifted word (`ofBits_mul_two_pow`).
 -/
@@ -359,36 +362,79 @@ theorem outputValue_cells (S : KeccakState) :
 
 /-! ## The row -/
 
-theorem evenLane_14 (x0 x1 x2 x3 x4 x5 x6 x8 : E) (a b : K) :
-    evenLane (blockMsg [x0, x1, x2, x3, x4, x5, x6, E.ofLimbs a b, x8]) 14 = a.lane := rfl
+theorem flags_of_dig {f : KeccakFlags} (h : f.dig = true) :
+    f.odd = false ∧ f.kp = false ∧ f.shift = none ∧ f.sw = none ∧ f.start = false ∧
+      f.chain = false ∧ f.nodeL = false ∧ f.nodeR = false ∧ f.enc = false := by
+  have hv := f.valid
+  simp only [KeccakFlagBits.valid, h, List.count_cons, List.count_nil] at hv
+  cases ho : f.odd <;> cases hk : f.kp <;> cases hs : f.start <;> cases hc : f.chain <;>
+    cases hl : f.nodeL <;> cases hr : f.nodeR <;> cases he : f.enc <;>
+    simp_all [Option.isNone_iff_eq_none]
 
-theorem evenLane_15 (x0 x1 x2 x3 x4 x5 x6 x8 : E) (a b : K) :
-    evenLane (blockMsg [x0, x1, x2, x3, x4, x5, x6, E.ofLimbs a b, x8]) 15 = b.lane := rfl
-
-theorem evenLane_16 (x0 x1 x2 x3 x4 x5 x6 x7 : E) (n : ℕ) :
-    evenLane (blockMsg [x0, x1, x2, x3, x4, x5, x6, x7, LeanVM.Guest.word n 0]) 16 = UInt64.ofNat n :=
-  rfl
+/-- **A digest row**: `dig`, with no immediate, reads the block `D` whose first 18 bytes are its
+hinted value, whose lane `2` past them is cell `1`'s low limb, whose lanes `3` to `16` are the
+cells' in the even layout, the capacity cells zero. -/
+theorem keccakInput_dig {f : KeccakFlags} (hd : f.dig = true) {cells : Fin 13 → E} {D v : List UInt8}
+    (hR : ∀ i < 18, v.getD i 0 = D.getD i 0)
+    (h2 : ∀ k < 8, byteOf ((cells 1).limb 0).lane k = if k < 2 then 0 else D.getD (16 + k) 0)
+    (hmid : ∀ l, 3 ≤ l → l < 17 → evenLane cells l = littleEndianLane D l)
+    (hcap : ∀ c : Fin 13, 9 ≤ c.val → cells c = 0) :
+    keccakInput f cells (K.ofBits 0) v = some (xorRate zeroState D) := by
+  obtain ⟨hodd, hkp, hsh, hsw, hs, hch, hl, hr, he⟩ := flags_of_dig hd
+  have hl2 : Keccak.lane (Vector.ofFn fun l => evenLane cells l.val) 2 = ((cells 1).limb 0).lane := by
+    simp [Keccak.lane, evenLane, laneCellIdx, laneLimb, laneLimbIdx]
+  have hz : ((cells 1).limb 0).lane &&& 65535 = 0 := by
+    apply eq_of_bytes; intro k hk
+    rw [byteOf_and, h2 k hk]
+    interval_cases k <;> simp
+  simp only [keccakInput, hodd, hkp, hsh, hsw, hch, hl, hs, hr, he, hd, withImmediate_zero,
+    stateOfCells_even, Bool.false_eq_true, Bool.or_false, Option.isSome_none, ↓reduceIte, hl2, hz]
+  simp only [guard, ite_true, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq]
+  apply Vector.ext; intro l hl
+  simp only [Vector.getElem_set, Vector.getElem_ofFn, lane_xorRate_zero _ _ hl]
+  by_cases h3 : 3 ≤ l
+  · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+    by_cases h17 : l < 17
+    · rw [ite_eq_left h17, hmid l h3 h17]
+    · rw [ite_eq_right h17, evenLane, dite_eq_left hl,
+        hcap _ (nine_le_laneCellIdx false (by omega)), limb_zero]
+      rfl
+  have hR' : ∀ i < 18, v[i]?.getD 0 = D[i]?.getD 0 := by
+    simpa [List.getD_eq_getElem?_getD] using hR
+  interval_cases l <;> simp only [↓reduceIte, Nat.reduceEqDiff, Nat.reduceLT] <;>
+    apply eq_of_bytes <;> intro t ht
+  · rw [byteOf_valueWin _ _ ht, byteOf_lane _ _ ht]
+    interval_cases t <;> simp [hR']
+  · rw [byteOf_valueWin _ _ ht, byteOf_lane _ _ ht]
+    interval_cases t <;> simp [hR']
+  · rw [byteOf_or, byteOf_valueWin _ _ ht, byteOf_lane _ _ ht, h2 t ht]
+    interval_cases t <;> simp [hR']
 
 /-- **The digest's row**: `dig` in the even layout over the claim's cells `2` to `6`, the frame's
 cell (the claim's block's lanes `8` and `9`), cell `7` with the windows' pins and lane `16`'s
-closing byte, takes the randomizer `R` (its hinted value) and reads the padded block of
-`R ‖ P ‖ root ‖ M' ‖ BE_32(e)` for the index `e` the windows spell. -/
-theorem keccakInput_digest {f : KeccakFlags} (hodd : f.odd = false) (hkp : f.kp = false)
-    (hsh : f.shift = none) (hc : f.cont = false) (hch : f.chain = false) (hl : f.nodeL = false)
-    (hs : f.start = false) (hr : f.nodeR = false) (hd : f.dig = true)
+closing byte, the capacity cells zero, takes the randomizer `R` (its hinted value) and reads the
+padded block of `R ‖ P ‖ root ‖ M' ‖ BE_32(e)` for the index `e` the windows spell. -/
+theorem keccakInput_digest {f : KeccakFlags} (hd : f.dig = true)
     (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (c0 h0 h1 h2 h3 : E) {b0 b1 b2 b3 : ℕ}
     (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256) (hb3 : b3 < 256)
     (e3 : h3 = LeanVM.Guest.word b3 0)
     (e2 : h2 = h3 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b2 0)
     (e1 : h1 = h2 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b1 0)
     (e0 : h0 = h1 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b0 0)
-    (v : List UInt8) (hv : v.length = 18) (prev : KeccakState) :
-    keccakInput f (blockMsg [c0, xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8,
+    (v : List UInt8) (hv : v.length = 18) :
+    keccakInput f (Core.cellsOf f ([c0, xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8,
         xPair pk M 10, xPair pk M 12, digCell7 (xPair pk M 14) h0 h1 h2 h3,
-        LeanVM.Guest.word (2 ^ 63) 0]) (K.ofBits 0) prev v =
+        LeanVM.Guest.word (2 ^ 63) 0] ++ [0, 0, 0, 0])) (K.ofBits 0) v =
       some (xorRate zeroState (padBlock (LeanXmss.digestInput (rOf v) pk.parameter
         pk.root M ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩))) := by
-  rw [digCell7_eq hb0 hb2 hb3 e3 e2 e1 e0, show ∀ A B : K, xPair pk M 14 + E.ofLimbs A B =
+  obtain ⟨hodd, hkp, hsh, hsw, hs, hch, hl, hr, he⟩ := flags_of_dig hd
+  have hcells : ∀ L : List E, Core.cellsOf f (c0 :: L) = Core.cells13 (0 :: L) := by
+    intro L; funext ⟨n, hn⟩
+    rcases n with _ | n
+    · simp [Core.cellsOf, KeccakFlagBits.unread, hd, Core.cells13]
+    · simp [Core.cellsOf, KeccakFlagBits.unread, hs, Core.cells13]
+  rw [List.cons_append, hcells, digCell7_eq hb0 hb2 hb3 e3 e2 e1 e0,
+    show ∀ A B : K, xPair pk M 14 + E.ofLimbs A B =
       E.ofLimbs (K.ofLane (littleEndianLane (xBlock pk M) 14) + A)
         (K.ofLane (littleEndianLane (xBlock pk M) 15) + B) from fun _ _ => rfl]
   generalize hL14 : littleEndianLane (xBlock pk M) 14 = L14
@@ -405,15 +451,24 @@ theorem keccakInput_digest {f : KeccakFlags} (hodd : f.odd = false) (hkp : f.kp 
     rw [byteOf_and, byteOf_lane _ _ ht, xBlock, LeanXmss.claimDigestInput,
       getD_padDigest _ _ _ _ _ (by omega)]
     interval_cases t <;> simp <;> decide
-  simp only [keccakInput, hodd, hkp, hsh, hc, hch, hl, hs, hr, hd, withImmediate_zero,
-    messageState_even, Bool.false_eq_true, Bool.or_false, ↓reduceIte]
-  have hg2 : Keccak.lane (Vector.ofFn fun l => evenLane (blockMsg [c0, xPair pk M 2, xPair pk M 4,
-      xPair pk M 6, xPair pk M 8, xPair pk M 10, xPair pk M 12, E.ofLimbs
+  obtain ⟨W, hW⟩ : ∃ W, Core.cells13 (0 :: ([xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8,
+      xPair pk M 10, xPair pk M 12, E.ofLimbs
         (K.ofLane L14 + (K.ofBits (b3 * 2 ^ 48) + K.ofBits (b2 * 2 ^ 56)))
         (K.ofLane L15 + (K.ofBits b1 + K.ofBits (b0 * 2 ^ 8))),
-      LeanVM.Guest.word (2 ^ 63) 0]) l.val) 2 = littleEndianLane (xBlock pk M) 2 := by
-    simp [Keccak.lane, evenLane, blockMsg, xPair, E.limb]
-  rw [hg2, hz]
+      LeanVM.Guest.word (2 ^ 63) 0] ++ [0, 0, 0, 0])) = W := ⟨_, rfl⟩
+  have h14 : evenLane W 14 = K.lane (K.ofLane L14 + (K.ofBits (b3 * 2 ^ 48) + K.ofBits (b2 * 2 ^ 56))) := by
+    rw [← hW]; rfl
+  have h15 : evenLane W 15 = K.lane (K.ofLane L15 + (K.ofBits b1 + K.ofBits (b0 * 2 ^ 8))) := by
+    rw [← hW]; rfl
+  have h16 : evenLane W 16 = UInt64.ofNat (2 ^ 63) := by rw [← hW]; rfl
+  have hg2 : evenLane W 2 = littleEndianLane (xBlock pk M) 2 := by
+    rw [← hW]; rfl
+  rw [hW]
+  simp only [keccakInput, hodd, hkp, hsh, hsw, hch, hl, hs, hr, he, hd, withImmediate_zero,
+    stateOfCells_even, Bool.false_eq_true, Bool.or_false, Option.isSome_none, ↓reduceIte]
+  have hg2' : Keccak.lane (Vector.ofFn fun l => evenLane W l.val) 2 = littleEndianLane (xBlock pk M) 2 := by
+    simp [Keccak.lane, hg2]
+  rw [hg2', hz]
   simp only [guard, ite_true, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq]
   apply Vector.ext; intro l hl
   simp only [Vector.getElem_set, Vector.getElem_ofFn, lane_xorRate_zero _ _ hl]
@@ -441,7 +496,7 @@ theorem keccakInput_digest {f : KeccakFlags} (hodd : f.odd = false) (hkp : f.kp 
       simp
     all_goals (rw [hX _ (by omega) (by omega) (by omega)]; simp)
   case «14» =>
-    rw [evenLane_14, lane_add, lane_add, lane_ofLane, lane_ofBits, lane_ofBits,
+    rw [h14, lane_add, lane_add, lane_ofLane, lane_ofBits, lane_ofBits,
       show b3 * 2 ^ 48 = b3 * 2 ^ (8 * 6) by norm_num, show b2 * 2 ^ 56 = b2 * 2 ^ (8 * 7) by norm_num]
     apply eq_of_bytes; intro t ht
     rw [byteOf_xor, byteOf_xor, ← hL14, byteOf_lane _ _ ht, byteOf_lane _ _ ht,
@@ -455,7 +510,7 @@ theorem keccakInput_digest {f : KeccakFlags} (hodd : f.odd = false) (hkp : f.kp 
          simp only [UInt8.toNat_ofNat', idxOf]
          omega)
   case «15» =>
-    rw [evenLane_15, lane_add, lane_add, lane_ofLane, lane_ofBits, lane_ofBits,
+    rw [h15, lane_add, lane_add, lane_ofLane, lane_ofBits, lane_ofBits,
       show b1 = b1 * 2 ^ (8 * 0) by norm_num, show b0 * 2 ^ 8 = b0 * 2 ^ (8 * 1) by norm_num]
     apply eq_of_bytes; intro t ht
     rw [byteOf_xor, byteOf_xor, ← hL15, byteOf_lane _ _ ht, byteOf_lane _ _ ht,
@@ -469,13 +524,16 @@ theorem keccakInput_digest {f : KeccakFlags} (hodd : f.odd = false) (hkp : f.kp 
          simp only [UInt8.toNat_ofNat', idxOf]
          omega)
   case «16» =>
-    rw [evenLane_16]
+    rw [h16]
     apply eq_of_bytes; intro t ht
     rw [byteOf_lane _ _ ht, hB _ (by omega), byteOf_ofNat' _ ht]
     interval_cases t <;> simp
   all_goals first
-    | (simp [evenLane]; done)
-    | (simp only [evenLane, blockMsg, xPair, E.limb]; simp; exact hsame _ (by omega) (by omega))
+    | (rw [← hW]; simp [evenLane]; done)
+    | (rw [← hW]; simp only [evenLane, Core.cells13, xPair, E.limb, laneLimb, laneLimbIdx, laneCellIdx]
+       simp; done)
+    | (rw [← hW]; simp only [evenLane, Core.cells13, xPair, E.limb, laneLimb, laneLimbIdx, laneCellIdx]
+       simp; exact hsame _ (by omega) (by omega))
 
 /-- **The digest's written cells hold the message digest's 18 bytes.** -/
 theorem digest_cells (P : HashSig.PublicParameter) (root : HashSig.Digest) (key : LeanXmss.LeafIndex)
