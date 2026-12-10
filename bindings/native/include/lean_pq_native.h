@@ -64,7 +64,17 @@ int32_t lpq_xmss_secret_key_leaf_indices(lpq_xmss_secret_key *key, uint32_t *fir
 /* Fails for a leaf index outside the range. */
 int32_t lpq_xmss_secret_key_sign(lpq_xmss_secret_key *key, const uint8_t *message, size_t message_len, uint32_t leaf_index, lpq_buffer *out);
 void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
-/* Returns 0 when the signature verifies and 1, with lpq_last_error set, when it does not. */
+/*
+ * Returns 0 when the signature verifies; 1, with lpq_last_error set, when it does not or when an
+ * input is null or of the wrong length; and 2 when Rust caught a panic.
+ *
+ * On Linux x86-64 and AArch64 the call runs the proved leanXMSS verifier, under the three premises
+ * on the input buffers that lpq_sphincs_verify states below. There the proved wrapper uses
+ * wrapperStackSize bytes of stack below its entry stack pointer: 5888 on x86-64 and 5792 on AArch64
+ * (formal/lean_sig_asm/XmssAsm/Statement/{X64,Arm}.lean). A caller on a custom stack reserves that,
+ * plus on x86-64 the 8-byte return address slot, plus headroom for its own frames and this
+ * library's Rust frames between the call and the wrapper.
+ */
 int32_t lpq_xmss_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 int32_t lpq_sphincs_secret_key_generate(lpq_sphincs_secret_key **out);

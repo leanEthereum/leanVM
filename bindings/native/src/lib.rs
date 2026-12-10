@@ -322,15 +322,50 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        let public_key =
-            xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
-                .map_err(|e| e.to_string())?;
-        let message = array(message, message_len, "message")?;
-        let signature = xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-            .map_err(|e| e.to_string())?;
-        public_key
-            .verify(&message, &signature)
-            .map_err(|e| e.to_string())
+        match proved_sphincs::xmss::verify_raw(
+            public_key,
+            public_key_len,
+            message,
+            message_len,
+            signature,
+            signature_len,
+        ) {
+            proved_sphincs::RawVerifyResult::Valid => Ok(()),
+            proved_sphincs::RawVerifyResult::InvalidSignature => {
+                // The lengths were checked, so the signature decodes: its leaf index names the failure.
+                let signature =
+                    xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
+                        .map_err(|e| e.to_string())?;
+                Err(lean_pq::Error::XmssVerify {
+                    leaf_index: signature.leaf_index(),
+                }
+                .to_string())
+            }
+            proved_sphincs::RawVerifyResult::PkNull => {
+                Err("public key must not be null when its length is non-zero".to_owned())
+            }
+            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
+                encoding: lean_pq::Encoding::XmssPublicKey,
+                expected: PUBLIC_KEY_LEN,
+                actual: public_key_len,
+            }
+            .to_string()),
+            proved_sphincs::RawVerifyResult::MsgNull => {
+                Err("message must not be null when its length is non-zero".to_owned())
+            }
+            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
+                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
+            )),
+            proved_sphincs::RawVerifyResult::SigNull => {
+                Err("signature must not be null when its length is non-zero".to_owned())
+            }
+            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
+                encoding: lean_pq::Encoding::XmssSignature,
+                expected: xmss::SIGNATURE_LEN,
+                actual: signature_len,
+            }
+            .to_string()),
+        }
     })
 }
 
