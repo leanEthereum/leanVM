@@ -58,7 +58,7 @@ theorem length_flatMap_encode {n : ℕ} (mem : Fin n → E) :
   simp [List.length_flatMap, CostMachine.encode, Function.comp_def, List.ofFn_const,
     List.sum_replicate, Nat.mul_comm]
 
-/-- A `KECCAK` row's encoding: its `pc`, its `fp`, its hinted value's `18` bytes. -/
+/-- A hinted value's entry's encoding: its step's `pc` and `fp`, its `18` bytes. -/
 theorem encode_keccakRow (r : Registers K × Vector UInt8 18) :
     CostMachine.encode r = r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: r.2.toList.map (·.toNat) := by
   show [r.1.pc.lane.toNat, r.1.fp.lane.toNat] ++ CostMachine.encode r.2 = _
@@ -75,14 +75,14 @@ theorem length_encode_keccakRow (r : Registers K × Vector UInt8 18) :
   rw [encode_keccakRow]
   simp
 
-/-- The rows' encodings: twenty numbers each. -/
+/-- The entries' encodings: twenty numbers each. -/
 theorem length_flatMap_encode_rows (l : List (Registers K × Vector UInt8 18)) :
     (l.flatMap CostMachine.encode).length = 20 * l.length := by
   rw [List.length_flatMap]
   simp only [length_encode_keccakRow, List.map_const', List.sum_replicate, smul_eq_mul]
   ring
 
-/-- Number `c` of row `j`'s encoding, in the rows' encodings. -/
+/-- Number `c` of entry `j`'s encoding, in the entries' encodings. -/
 theorem getD_flatMap_encode_rows (l : List (Registers K × Vector UInt8 18)) (j c : ℕ)
     (hj : j < l.length) (hc : c < 20) :
     (l.flatMap CostMachine.encode).getD (20 * j + c) 0 = (CostMachine.encode l[j]).getD c 0 := by
@@ -99,12 +99,12 @@ theorem getD_flatMap_encode_rows (l : List (Registers K × Vector UInt8 18)) (j 
         length_encode_keccakRow, show 20 * (j + 1) + c - 20 = 20 * j + c by omega]
       exact this
 
-/-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps, the `KECCAK` table's
-length and its rows' twenty numbers. -/
+/-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps, the number of hinted
+values and their entries' twenty numbers. -/
 theorem length_encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
-    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 3 + 20 * t.keccakRows.length := by
+    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 3 + 20 * t.keccakFree.length := by
   change ((t.logMemorySize :: (List.ofFn t.memory).flatMap CostMachine.encode) ++
-    [t.stepCount] ++ (t.keccakRows.length :: t.keccakRows.flatMap CostMachine.encode)).length = _
+    [t.stepCount] ++ (t.keccakFree.length :: t.keccakFree.flatMap CostMachine.encode)).length = _
   simp only [List.length_append, List.length_cons, List.length_nil,
     length_flatMap_encode, length_flatMap_encode_rows]
   omega
@@ -179,7 +179,7 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
 
 /-- **The stack's facts** (the layout: the program, the memory and the stack's columns): where
 the verifier accepts, the announced stack is from `2^16` to `2^30`, the program and an extracted
-execution's memory and `KECCAK` table fit in it. -/
+execution's memory and hinted values fit in it. -/
 structure StackFacts : Prop where
   stackLog_le : ∀ prog input π, Accepts prog input π →
     CostMachine.announcedStackLog prog π ≤ Whir.maxLogStack
@@ -190,9 +190,9 @@ structure StackFacts : Prop where
   logMemory_le : ∀ prog input T π t, Accepts prog input π →
     transcriptExtractor prog input T π = some t →
     t.logMemorySize ≤ CostMachine.announcedStackLog prog π
-  keccakRows_le : ∀ prog input T π t, Accepts prog input π →
+  keccakFree_le : ∀ prog input T π t, Accepts prog input π →
     transcriptExtractor prog input T π = some t →
-    t.keccakRows.length ≤ 2 ^ CostMachine.announcedStackLog prog π
+    t.keccakFree.length ≤ 2 ^ CostMachine.announcedStackLog prog π
 
 /-- **What the compiled extractor `P` must provide**: the compilation covers it, its size within
 `maxProgramSize`, its static cells and frames below `2^24`; its function `0` runs from the input
@@ -240,7 +240,7 @@ theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIs
     | some t =>
       have := Nat.pow_le_pow_right (show 0 < 2 by norm_num)
         (hS.logMemory_le prog input T π t hacc ht)
-      have := hS.keccakRows_le prog input T π t hacc ht
+      have := hS.keccakFree_le prog input T π t hacc ht
       rw [extractorOutput, length_encode_execution]
       omega
   have hc := extractor_total_le (P := P) (by have := F.layout; omega)

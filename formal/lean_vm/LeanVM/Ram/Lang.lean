@@ -277,7 +277,7 @@ instance : MachineEncoding DerefMode where
   encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
 
 instance : MachineEncoding KeccakFlagBits := ⟨fun f ↦ .constructor 0 [encodeValue f.odd,
-  encodeValue f.w0, encodeValue f.w1, encodeValue f.trunc, encodeValue f.more, encodeValue f.cont,
+  encodeValue f.w0, encodeValue f.w1, encodeValue f.trunc, encodeValue f.st, encodeValue f.outOdd,
   encodeValue f.kp, encodeValue f.start, encodeValue f.chain, encodeValue f.nodeL,
   encodeValue f.nodeR, encodeValue f.shift, encodeValue f.dig, encodeValue f.sw,
   encodeValue f.enc]⟩
@@ -308,7 +308,7 @@ instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o
 instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
   ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
     encodeFiniteFunction execution.memory, encodeValue execution.stepCount,
-    encodeValue execution.keccakRows]⟩
+    encodeValue execution.keccakFree]⟩
 
 end
 
@@ -335,19 +335,6 @@ instance : MachineEncoding LeanXmss.SignatureFields :=
     encodeValue σ.chainValues, encodeValue σ.authenticationPath]⟩
 
 instance : MachineEncoding LeanXmss.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
-
-instance : MachineEncoding Sphincs.ForsTreeOpening :=
-  ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
-
-instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.counter, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
-
-/-- A signature; its layers, a dependent function of the layer, as the array of their values,
-bottom first. -/
-instance : MachineEncoding Sphincs.SignatureFields :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
-    .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
 
 instance : MachineEncoding Sphincs.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 

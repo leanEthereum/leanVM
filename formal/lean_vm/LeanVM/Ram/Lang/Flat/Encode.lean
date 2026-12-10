@@ -15,7 +15,7 @@ from index `i` on, by recursion on `n - i`; a vector of bytes (a key, a message,
 list's; no type class.
 
 * `flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
-  limbs, the steps, the `KECCAK` table's rows;
+  limbs, the steps, the `KECCAK` steps' hinted values;
 * `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the
   witness.
 -/
@@ -113,7 +113,7 @@ theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
   rw [encode_vector]
   exact (List.cons.inj (flatBytes_eq v.toList tail)).2
 
-/-- `KECCAK` rows, each its `pc` and `fp` lanes then its hinted value's bytes, then `tail`. -/
+/-- Hinted values, each its step's `pc` and `fp` lanes then its bytes, then `tail`. -/
 def flatKeccakRows : List (Registers K × Vector UInt8 18) → List ℕ → List ℕ
   | [], tail => tail
   | r :: rs, tail =>
@@ -125,16 +125,16 @@ theorem flatKeccakRows_eq (l : List (Registers K × Vector UInt8 18)) (tail : Li
     (fun r t ↦ r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: flatBytes r.2.toList t)
     (fun r t ↦ by rw [flatBytes_vector]; rfl) (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps, its
-`KECCAK` table's length and rows. -/
+/-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps, the
+number of its hinted values and the values. -/
 def flatExecution {prog : LeanIsaProgram} (t : Execution prog) : List ℕ :=
   t.logMemorySize :: flatMemoryFrom t.memory 0
-    (t.stepCount :: t.keccakRows.length :: flatKeccakRows t.keccakRows [])
+    (t.stepCount :: t.keccakFree.length :: flatKeccakRows t.keccakFree [])
 
 theorem flatExecution_eq {prog : LeanIsaProgram} (t : Execution prog) :
     flatExecution t = encode t := by
   rw [flatExecution, flatKeccakRows_eq, List.append_nil, flatMemory_eq]
-  show _ = [t.logMemorySize] ++ encode t.memory ++ [t.stepCount] ++ encode t.keccakRows
+  show _ = [t.logMemorySize] ++ encode t.memory ++ [t.stepCount] ++ encode t.keccakFree
   simp only [List.append_assoc, List.cons_append, List.nil_append]
 
 /-! ## Lists -/

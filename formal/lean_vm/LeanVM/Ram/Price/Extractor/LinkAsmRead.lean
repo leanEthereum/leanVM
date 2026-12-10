@@ -305,13 +305,8 @@ theorem ite_le_add {c : Prop} [Decidable c] (a b : ℕ) : (if c then a else b) �
 theorem op_shl_fin {c : ℕ} (hc : c ≤ 2 ^ 22) (s : Fin 8) : op .shiftLeft c s.val ≤ word :=
   op_shl_le_word (by omega) (by omega) (shl_lt (a := 23) (by omega) (by omega))
 
-theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c0.price a ≤ 100 := by
-  rw [Fin.ofNat.c0.price_eq]
-  bound_ops
-  kit_omega [flag_atoms]
-
-theorem finOfNat2_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c2.price a ≤ 100 := by
-  rw [Fin.ofNat.c2.price_eq]
+theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c3.price a ≤ 100 := by
+  rw [Fin.ofNat.c3.price_eq]
   bound_ops
   kit_omega [flag_atoms]
 
@@ -323,10 +318,6 @@ theorem oneOfC_price_le (n k : ℕ) (hn : n < 2 ^ 64) (hk : k < 64) :
   have := finOfNat_price_le 2 (by norm_num); have := finOfNat_price_le 3 (by norm_num)
   have := finOfNat_price_le 4 (by norm_num); have := finOfNat_price_le 5 (by norm_num)
   have := finOfNat_price_le 6 (by norm_num); have := finOfNat_price_le 7 (by norm_num)
-  have := finOfNat2_price_le 0 (by norm_num); have := finOfNat2_price_le 1 (by norm_num)
-  have := finOfNat2_price_le 2 (by norm_num); have := finOfNat2_price_le 3 (by norm_num)
-  have := finOfNat2_price_le 4 (by norm_num); have := finOfNat2_price_le 5 (by norm_num)
-  have := finOfNat2_price_le 6 (by norm_num); have := finOfNat2_price_le 7 (by norm_num)
   rw [LeanVM.Ram.Extractor.oneOfC.c0.price_eq]
   bound_ops
   repeat' split
@@ -348,7 +339,7 @@ theorem validC_price_le (f : KeccakFlagBits) :
 /-- `flagBitsNat_price_le` without either shift. -/
 theorem flagBitsNat_price_none (f : KeccakFlagBits) (hs : f.shift = none) (hw : f.sw = none) :
     LeanVM.Ram.Extractor.flagBitsNat.c0.price f ≤ 4000 := by
-  obtain ⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
+  obtain ⟨odd, w0, w1, trunc, st, outOdd, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
   dsimp only at hs hw
   subst hs hw
   rw [LeanVM.Ram.Extractor.flagBitsNat.c0.price_eq]
@@ -360,14 +351,14 @@ theorem flagBitsNat_price_none (f : KeccakFlagBits) (hs : f.shift = none) (hw : 
 /-- `flagBitsNat_price_le` with the second shift `s'` alone. -/
 theorem flagBitsNat_price_sw (f : KeccakFlagBits) (s' : Fin 8) (hs : f.shift = none)
     (hw : f.sw = some s') : LeanVM.Ram.Extractor.flagBitsNat.c0.price f ≤ 4000 := by
-  obtain ⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
+  obtain ⟨odd, w0, w1, trunc, st, outOdd, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
   dsimp only at hs hw
   subst hs hw
   rw [LeanVM.Ram.Extractor.flagBitsNat.c0.price_eq]
-  have := op_shl_fin (c := 2097152) (by norm_num) s'
-  have := shl_lt (k := 2097152) (a := 22) (s := s'.val) (b := 30) (by norm_num) (by omega)
+  have := op_shl_fin (c := 1048576) (by norm_num) s'
+  have := shl_lt (k := 1048576) (a := 21) (s := s'.val) (b := 29) (by norm_num) (by omega)
   dsimp only
-  generalize op .shiftLeft 2097152 s'.val = _z at *
+  generalize op .shiftLeft 1048576 s'.val = _z at *
   bound_by [@ite_le_add]
   bound_ops
   kit_omega [flag_atoms]
@@ -375,18 +366,18 @@ theorem flagBitsNat_price_sw (f : KeccakFlagBits) (s' : Fin 8) (hs : f.shift = n
 /-- `flagBitsNat_price_le` with the first shift `s`. -/
 theorem flagBitsNat_price_some (f : KeccakFlagBits) (s : Fin 8) (hs : f.shift = some s) :
     LeanVM.Ram.Extractor.flagBitsNat.c0.price f ≤ 4000 := by
-  obtain ⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
+  obtain ⟨odd, w0, w1, trunc, st, outOdd, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
   dsimp only at hs
   subst hs
   rw [LeanVM.Ram.Extractor.flagBitsNat.c0.price_eq]
-  have := op_shl_fin (c := 4096) (by norm_num) s
-  have := shl_lt (k := 4096) (a := 13) (s := s.val) (b := 21) (by norm_num) (by omega)
+  have := op_shl_fin (c := 2048) (by norm_num) s
+  have := shl_lt (k := 2048) (a := 12) (s := s.val) (b := 20) (by norm_num) (by omega)
   dsimp only
-  generalize op .shiftLeft 4096 s.val = _y at *
+  generalize op .shiftLeft 2048 s.val = _y at *
   rcases sw with _ | s' <;> dsimp only <;>
-    (try (have := op_shl_fin (c := 2097152) (by norm_num) s'
-          have := shl_lt (k := 2097152) (a := 22) (s := s'.val) (b := 30) (by norm_num) (by omega)
-          generalize op .shiftLeft 2097152 s'.val = _z at *)) <;>
+    (try (have := op_shl_fin (c := 1048576) (by norm_num) s'
+          have := shl_lt (k := 1048576) (a := 21) (s := s'.val) (b := 29) (by norm_num) (by omega)
+          generalize op .shiftLeft 1048576 s'.val = _z at *)) <;>
     bound_by [@ite_le_add] <;> bound_ops <;> kit_omega [flag_atoms]
 
 theorem flagBitsNat_price_le (f : KeccakFlagBits) :
@@ -399,8 +390,8 @@ theorem flagBitsNat_price_le (f : KeccakFlagBits) :
 
 theorem flagBitsOfC_price_le (n : ℕ) (hn : n < 2 ^ 64) :
     LeanVM.Ram.Extractor.flagBitsOfC.c0.price n ≤ 12000 := by
-  have := oneOfC_price_le n 12 hn (by omega)
-  have := oneOfC_price_le n 21 hn (by omega)
+  have := oneOfC_price_le n 11 hn (by omega)
+  have := oneOfC_price_le n 20 hn (by omega)
   have : ctor 15 = 193 := rfl
   rw [LeanVM.Ram.Extractor.flagBitsOfC.c0.price_eq]
   cases_opts <;> bound_by [@ite_le_add, natBitC_price_le] <;> kit_omega [flag_atoms]

@@ -13,12 +13,12 @@ program's whole RAM price (that run and `Price.io`) fits its budget (the stateme
 for the decoder), and its heap stays below `heapCap`.
 
 * extractor: function `0` within `extractorPriceBound μ N` (the descent and the stack
-  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5300000·2^μ`, `196608`
+  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5451724·2^μ`, `196608`
   a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
   most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
-  an output of at most `22·2^μ + 3` (the memory and the `KECCAK` table's rows within the stack);
+  an output of at most `22·2^μ + 3` (the memory and the hinted values, one a `KECCAK` table row, within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreRow·R + coreWord·2^κ +
-  coreConst`, `flat·o`), on an input of at most `6815748 + 2·2^κ + 20·R` numbers (`R` the `KECCAK` rows,
+  coreConst`, `flat·o`), on an input of at most `6815748 + 2·2^κ + 20·R` numbers (`R` the hinted values,
   `20` numbers each) and an output of at most
   `outBound` (`11726491 + 12040·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
@@ -33,14 +33,14 @@ open LeanVM.Semantics
 
 /-! ## The budgets -/
 
-/-- **The guest decoder's budget** at `steps` steps, `rows` `KECCAK` rows and a memory of `2^κ`
-words. -/
+/-- **The guest decoder's budget** at `steps` steps, `rows` hinted values of `KECCAK` steps and a
+memory of `2^κ` words. -/
 def decoderBudget (steps rows κ : ℕ) : ℕ := 2 ^ 18 * (steps + rows) + 2 ^ 24 * 2 ^ κ + 2 ^ 36
 
 /-- **The compiled extractor's price bound**: its function `0`, at a stack of `2^μ` and `N`
 permutation queries. -/
 def extractorPriceBound (μ N : ℕ) : ℕ :=
-  2 ^ 34 + 2 ^ 33 + 1742500 * (μ * 2 ^ μ) + 5300000 * 2 ^ μ + 196608 * N
+  2 ^ 34 + 2 ^ 33 + 1742500 * (μ * 2 ^ μ) + 5451724 * 2 ^ μ + 196608 * N
 
 /-! ## The decoder's parts -/
 
@@ -50,7 +50,7 @@ namespace Dec
 abbrev parse : ℕ := 1100
 /-- The core, per step: a state filed and stepped. -/
 abbrev coreStep : ℕ := 2 ^ 18
-/-- The core, per `KECCAK` row: its value filed in the rows index. -/
+/-- The core, per hinted value: filed in the values' index. -/
 abbrev coreRow : ℕ := 30000
 /-- The core, per memory word: the lane table and the readers at counts `2^κ`. -/
 abbrev coreWord : ℕ := 7150000
@@ -152,7 +152,7 @@ theorem decoder_heap_le {P : MachineProgram} {steps rows κ n c : ℕ}
 
 /-- **The budget is the statement's.** -/
 theorem decoderBudget_le_statement {prog : Semantics.LeanIsaProgram} (t : Execution prog) :
-    decoderBudget t.stepCount t.keccakRows.length t.logMemorySize ≤
+    decoderBudget t.stepCount t.keccakFree.length t.logMemorySize ≤
       Node.guestWitnessDecoderBudget t :=
   le_rfl
 
