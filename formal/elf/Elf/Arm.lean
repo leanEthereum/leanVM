@@ -13,6 +13,8 @@ public import Elf.Arm.Restrict
 public import Elf.Arm.Spec.Mem
 public import Elf.Arm.BinaryBridge
 public import Elf.Arm.BinaryTest
+public import Elf.Arm.ByteMachine
+public import Elf.Arm.ByteMachine.Match
 public import Elf.Arm.Sym
 public import RustcIngest.Arm
 
