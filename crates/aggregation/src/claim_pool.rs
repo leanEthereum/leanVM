@@ -12,7 +12,7 @@ use verifier::layout::{MEMORY_0, MEMORY_1};
 pub(super) enum ClaimSite {
     /// A committed column read by a framework bus block of kappa source `source`.
     Framework { column: usize, source: (usize, usize) },
-    /// A table column, whose evaluation the prover sends, a KECCAK value lane's ([`keccak_value`]) included.
+    /// A table column's evaluation, which the prover sends, a KECCAK value lane's ([`keccak_value`]) included.
     TableColumn { column: usize, table: usize },
     /// One of the two PI memory limbs (MEMORY_0, MEMORY_1).
     MemoryLimb { column: usize },

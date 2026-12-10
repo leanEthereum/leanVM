@@ -101,9 +101,8 @@ struct ClaimDescriptor {
 }
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
-// sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for an
-// output lane's, which the Keccak reduction takes as its claim on the permutation's output and
-// the opening never sees.
+// sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for a
+// KECCAK output or input word's, which the Keccak reduction takes and the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
 const POINT_BUF_PI: usize = 2;
