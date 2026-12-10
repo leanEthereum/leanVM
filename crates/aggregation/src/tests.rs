@@ -5,7 +5,8 @@ use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, WOTS_STREAM, chain_starts, digit_hints,
-    lean_sphincs_hints, lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_runs, randomizer_hint, wots_stream,
+    lean_sphincs_hints, lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_runs, path_runs, randomizer_hint,
+    value_cells, wots_stream,
 };
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
@@ -824,6 +825,20 @@ impl SphincsKey {
         sums: [usize; 3],
         skip: [usize; 3],
     ) -> LeanSphincsSignature {
+        self.sign_opened(r, idx, leaves, sums, skip, |_, _| {}).0
+    }
+
+    /// [`Self::sign_at`], layer `l`'s one-time key opened at the digits `open(l, x)` makes of its codeword's `x`; and
+    /// the digits each layer opens.
+    fn sign_opened(
+        &self,
+        r: &lean_sphincs::internals::Digest,
+        idx: u64,
+        leaves: &[usize; lean_sphincs::internals::FORS_TREES],
+        sums: [usize; 3],
+        skip: [usize; 3],
+        open: impl Fn(usize, &mut [u8; lean_sphincs::internals::V]),
+    ) -> (LeanSphincsSignature, Vec<[u8; lean_sphincs::internals::V]>) {
         use lean_sphincs::internals::*;
         let sk = &self.sk;
         let (mut signed, fors) = fors_open(sk, &OtsKey::of_index(0, idx), leaves);
@@ -832,21 +847,36 @@ impl SphincsKey {
             bytes.extend(tree.secret());
             bytes.extend(tree.path().as_flattened());
         }
+        let mut opened = Vec::new();
         for layer in 0..LAYERS {
             let key = OtsKey::of_index(layer, idx);
-            let (counter, x) = (0u32..)
+            let (counter, mut x) = (0u32..)
                 .map(|c| (c, digits(&encoding(&self.p, &key, &signed, c))))
                 .filter(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sums[layer])
                 .nth(skip[layer])
                 .unwrap();
+            open(layer, &mut x);
+            opened.push(x);
             bytes.extend(counter.to_be_bytes());
             bytes.extend(wots_open(sk, &key, &x).as_flattened());
             let (path, root) = self.path(&key);
             bytes.extend(path.as_flattened());
             signed = root;
         }
-        LeanSphincsSignature::from_bytes(bytes.as_slice().try_into().unwrap())
+        (
+            LeanSphincsSignature::from_bytes(bytes.as_slice().try_into().unwrap()),
+            opened,
+        )
     }
+}
+
+/// Moves one digit of `x` among `at` up and another down, keeping their sum, the walked chains' ends and the digit
+/// bounds `0..top`.
+fn move_two_digits(x: &mut [u8], at: std::ops::Range<usize>, top: u8) {
+    let up = at.clone().find(|&i| x[i] + 1 < top).expect("a digit to raise");
+    let down = at.clone().find(|&i| i != up && x[i] > 0).expect("a digit to lower");
+    x[up] += 1;
+    x[down] -= 1;
 }
 
 /// Whether the guest refused a leanSPHINCS signature at one of the checks of its digest's bytes.
@@ -980,6 +1010,109 @@ fn forged_lean_sphincs_claims_are_rejected() {
         "another message",
     );
     assert!(refused_at_the_digest(&refused), "{refused}");
+}
+
+/// A hinted byte, the randomizer's last two or a counter's, is range checked: one at 256 fails at the check, before the
+/// byte table's read.
+#[test]
+fn hinted_bytes_are_range_checked() {
+    let (lean_xmss, lean_sphincs) = (
+        get_signers::<StableProver>(1),
+        get_lean_sphincs_signers::<StableProver>(1),
+    );
+    let cases = [
+        ("lx_rand", 0, 1, "main"),
+        ("lx_rand", 0, 2, "main"),
+        ("sp_rand", 0, 1, "main"),
+        ("sp_ctr", 1, 2, "sp_layer"),
+    ];
+    for (stream, entry, byte, function) in cases {
+        let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[byte] = count(256));
+        let refused = refusal(
+            aggregate_forged(forgery, &[], lean_xmss.clone(), lean_sphincs.clone(), &[]),
+            stream,
+        );
+        assert_refused_at(&refused, function, "assert log(e) < 256");
+    }
+}
+
+/// The codeword's last two bytes are the digest's: a leanXMSS opening and a leanSPHINCS layer's, each consistent but for
+/// two digits of those bytes moved apart, their sum kept, fail where the guest compares the bytes.
+#[test]
+fn a_codewords_last_bytes_are_bound() {
+    use lean_sphincs::internals as sp;
+    use lean_xmss::internals as lx;
+    let message = message();
+    let e = 0xB2D0_5EFF;
+    let key = CraftedKey::new(e, e);
+    let (randomizer, x) = key.randomizer(e, lx::TARGET_SUM);
+    let signed = key.signature(&randomizer, &x);
+    let mut moved = x;
+    move_two_digits(&mut moved, 4 * 16..lx::V, lx::CHAIN_LEN as u8);
+    let forged = key.signature(&randomizer, &moved);
+    assert!(!lean_xmss::verify(&key.pk, &message, &forged));
+    FORGE.with(|forge| *forge.borrow_mut() = Some(forge_opening(&key, &forged, moved)));
+    let node = aggregate(&[], vec![(key.pk, message, signed)], vec![], None, OutputClaims::All);
+    assert_refused_at(&refusal(node, "leanXMSS"), "main", "digest[1] = encoded_hi");
+
+    let key = SphincsKey::new([0x5a; lean_sphincs::SECRET_KEY_LEN]);
+    let r = key.randomizer(sp::pk_root(&key.pk), &message);
+    let (idx, leaves) = sp::digest_fields(&sp::message_digest(&r, &key.p, sp::pk_root(&key.pk), &message));
+    let (honest, _) = key.sign_opened(&r, idx, &leaves, [sp::TARGET_SUM; 3], [0; 3], |_, _| {});
+    let signer = vec![(key.pk, message, honest.clone())];
+    let (host, _) = lean_sphincs_hints_at(&key.pk, &honest, &message, Some((idx, leaves)));
+    let top = sp::CHAIN_LEN as u8;
+    let (forged, opened) = key.sign_opened(&r, idx, &leaves, [sp::TARGET_SUM; 3], [0; 3], |layer, x| {
+        if layer == 1 {
+            move_two_digits(x, 2 * 16..sp::V, top);
+        }
+    });
+    assert!(!lean_sphincs::verify(&key.pk, &message, &forged));
+    // The moved digits' chains end where the honest ones do: only the digits and the chain starts change.
+    let mut witness: SubHints = (host.into_iter())
+        .filter(|(name, _)| !["sp_digits", "wots_chain"].contains(name))
+        .collect();
+    for (x, layer) in opened.iter().zip(sp::sig_layers(&forged)) {
+        witness.push(("sp_digits", digit_hints(x, 2, sp::CHAIN_LEN)));
+        witness.extend(chain_starts(x, layer.wots(), top - 1).map(|start| ("wots_chain", start)));
+    }
+    let refused = refusal(
+        aggregate_forged(replace_streams(witness), &[], vec![], signer, &[]),
+        "leanSPHINCS",
+    );
+    assert_refused_at(&refused, "sp_layer", "enc[1] = encoded_hi");
+}
+
+/// A FORS tree's root is the one its opening reaches: a tree opened at another secret, every node above it consistent,
+/// fails where its top node writes the root into the FORS key's stream.
+#[test]
+fn a_fors_root_is_its_trees() {
+    use lean_sphincs::internals::*;
+    let signers = get_lean_sphincs_signers::<StableProver>(1);
+    let (pk, message, sig) = &signers[0];
+    let seed = pk_seed(pk);
+    let (idx, leaves) = digest_fields(&message_digest(sig_randomizer(sig), seed, pk_root(pk), message));
+    let key = OtsKey::of_index(0, idx);
+    let c = 5;
+    let tree = &sig_fors(sig)[c];
+    let mut secret = *tree.secret();
+    secret[0] ^= 1;
+    let leaf = fors_leaf(seed, &key, c, leaves[c] as u32, &secret);
+    let runs = path_runs(leaf, leaves[c], tree.path(), |z, i, pair| {
+        fors_node(seed, &key, c, z, i as u32, pair)
+    });
+    let forgery: Forgery = Box::new(move |hints: &mut Hints| {
+        *hints.entry_mut("sp_fors", c) = value_cells(&secret);
+        *hints.entry_mut("sp_fors_runs", c) = runs;
+    });
+    let refused = refusal(
+        aggregate_forged(forgery, &[], vec![], signers.clone(), &[]),
+        "another FORS secret",
+    );
+    let root_write = (GUEST_SOURCE.lines())
+        .find(|line| line.contains("out[at:at + 2], lo=runs[3 * z - 1]"))
+        .expect("the top node's row");
+    assert_refused_at(&refused, "main", root_write.trim());
 }
 
 /// Signatures at the first and the last leaf index, and on both sides of the top path window's first boundary,

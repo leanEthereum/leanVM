@@ -109,7 +109,7 @@ pub(super) fn randomizer_hint(r: &[u8; lx::N]) -> Vec<F128> {
 
 /// The runs a Merkle path's nodes read, from the leaf's parent up, each three cells: its two children, then zeros.
 /// `node(z, i, children)` is node `i` at height `z`.
-fn path_runs(
+pub(super) fn path_runs(
     leaf: [u8; lx::N],
     e: usize,
     path: &[[u8; lx::N]],
