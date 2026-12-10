@@ -122,12 +122,12 @@ pub(super) fn sibling_cells(path: &[[u8; lx::N]]) -> Vec<F128> {
 
 /// `BE32(v)` at lane bit 32, where an address's `w3` sits in its lane 4: the part of a node's address word that `v`'s
 /// bits of its index give.
-pub(super) fn index_word(v: u64) -> F128 {
+fn index_word(v: u64) -> F128 {
     F128::new(u64::from((v as u32).swap_bytes()) << 32, 0)
 }
 
 /// `BE24(v)` in the low lane, where lane 3 holds a tree number.
-pub(super) fn tree_word(v: u64) -> F128 {
+fn tree_word(v: u64) -> F128 {
     F128::new((v & 255) << 16 | (v >> 8 & 255) << 8 | (v >> 16 & 255), 0)
 }
 
@@ -158,23 +158,21 @@ pub(super) fn key_grid(values: &[u8]) -> (Vec<F128>, Vec<F128>) {
 pub(super) const WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + LX_ENDS);
 pub(super) const WOTS_STREAM: usize = grid_cells(LX_ENDS) + 1;
 const LX_ENDS: usize = lx::V * lx::N;
-// The ends stop halfway through grid cell 81, whose high limb's first byte is the padding's; grid cell 82 is the
+// The ends stop halfway through a grid cell, whose high limb's first byte is the padding's; the next grid cell is the
 // input's last cell.
 const _: () = assert!((8 + LX_ENDS) % 16 == 8 && WOTS_STREAM + 2 == WOTS_BLOCKS * keccak256::RATE / 16);
-const _: () = assert!(WOTS_STREAM == 83 && WOTS_BLOCKS == 10);
 
 /// Blocks of leanSPHINCS's one-time public key's input, and the grid cells that hold its ends, which end at a cell's
 /// end.
 pub(super) const SP_WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + SP_ENDS);
 pub(super) const SP_WOTS_STREAM: usize = grid_cells(SP_ENDS);
 const SP_ENDS: usize = lean_sphincs::internals::V * lean_sphincs::internals::N;
-const _: () = assert!((8 + SP_ENDS).is_multiple_of(16) && SP_WOTS_BLOCKS == 6 && SP_WOTS_STREAM == 41);
+const _: () = assert!((8 + SP_ENDS).is_multiple_of(16));
 
 /// The grid cells of the FORS key's input that hold the roots, which end halfway through the last.
 pub(super) const SP_ROOTS: usize = grid_cells(SP_FORS_ROOTS);
 const SP_FORS_ROOTS: usize = lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::N;
-const _: () = assert!((8 + SP_FORS_ROOTS) % 16 == 8 && SP_ROOTS == 19);
-const _: () = assert!(keccak256::permutations(PREFIX_LEN + SP_FORS_ROOTS) == 3);
+const _: () = assert!((8 + SP_FORS_ROOTS) % 16 == 8);
 
 /// Each leanXMSS path window `m` above the first's part of the address word of node `s` of the first window, `s` from
 /// 1 to `LX_WINDOW`: window `w`'s node `s` gets `x^(LX_WINDOW w)` times it from each window above `w`.
@@ -222,7 +220,7 @@ pub(super) fn lean_xmss_hints(
 }
 
 /// The top layer's leaf windows, bits 0 to 2, 3 to 10 and 11 to 17.
-pub(super) const SP_TOP_WINDOWS: [u64; 3] = [7, 255 << 3, 127 << 11];
+const SP_TOP_WINDOWS: [u64; 3] = [7, 255 << 3, 127 << 11];
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 18);
 
 /// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the windows that spell it in
@@ -236,23 +234,24 @@ pub(super) fn lean_sphincs_hints(
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
-    let (hints, valid) = lean_sphincs_hints_at(pk, sig, message, None);
+    use lean_sphincs::internals::*;
+    let digest = message_digest(sig_randomizer(sig), pk_seed(pk), pk_root(pk), message);
+    let (hints, valid) = lean_sphincs_hints_at(pk, sig, message, digest_fields(&digest));
     valid.then_some(hints).ok_or(AggregateError::InvalidSignature)
 }
 
-/// [`lean_sphincs_hints`] at the index and FORS leaves `at`, the digest's if `None`: the witness a prover holding `sig`
-/// hints to have the guest dispatch on them. Also whether the signature verifies there: every layer's encoding a
-/// codeword, and the top layer reaching `PK.root`.
+/// [`lean_sphincs_hints`] at the index and FORS leaves `(idx, leaves)`: the witness a prover holding `sig` hints to have
+/// the guest dispatch on them. Also whether the signature verifies there: every layer's encoding a codeword, and the
+/// top layer reaching `PK.root`.
 pub(super) fn lean_sphincs_hints_at(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
-    at: Option<(u64, [usize; lean_sphincs::internals::FORS_TREES])>,
+    (idx, leaves): (u64, [usize; lean_sphincs::internals::FORS_TREES]),
 ) -> (SubHints, bool) {
     use lean_sphincs::internals::*;
     let (seed, r) = (pk_seed(pk), sig_randomizer(sig));
     let digest = message_digest(r, seed, pk_root(pk), message);
-    let (idx, leaves) = at.unwrap_or_else(|| digest_fields(&digest));
     // The leaves of the three layers, the top one above its first window and above its second; the windows: digest
     // byte 23 (the bottom leaf, then unused bits), the middle leaf, then the top leaf's bits 0 to 2, 3 to 10, and 11 to
     // 17 below digest byte 20's unused bit. The unused bits are the digest's.
