@@ -1,0 +1,27 @@
+name: Nightly status
+
+# Pull requests run Bindings CI only when they change the bindings (`bindings-ci.yml`); its nightly run builds and
+# tests every binding on main. While that run's latest result is not a success, this check fails on every push to
+# main, so main stays red until a nightly run passes.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: read
+
+jobs:
+  bindings:
+    name: Bindings CI nightly
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the latest nightly run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh run list --workflow bindings-ci.yml --event schedule --branch main --status completed \
+            --limit 1 --json conclusion,url --jq '.[0] // empty | "\(.conclusion) \(.url)"')
+          if [ -z "$latest" ]; then echo "No nightly run yet."; exit 0; fi
+          echo "Latest nightly run: $latest"
+          [ "${latest%% *}" = success ]

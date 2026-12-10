@@ -1,16 +1,15 @@
 name: Bindings CI
 
-# Changes to the bindings, or to the crates, guest and build settings they build from, run it, and
-# so does every update of the release pull request.
+# A pull request or a push to main runs it only when it changes the bindings, their build settings, the proved
+# assembly they link or the checkers of it, or this workflow. The rest that they build from (the crates, the guest)
+# reaches them in the nightly run, which runs every job; while its latest run failed, `nightly-status.yml` fails on
+# every push to main. Every update of the release pull request runs it too.
 on:
   push:
     branches: [main]
     paths:
       - bindings/**
-      - crates/**
-      - guests/**
       - Cargo.toml
-      - Cargo.lock
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
@@ -28,18 +27,13 @@ on:
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
       - formal/lean_sig_asm/run/linked_layout.py
-      - formal/Statement/**
-      - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
   pull_request:
     paths:
       - bindings/**
-      - crates/**
-      - guests/**
       - Cargo.toml
-      - Cargo.lock
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
@@ -57,11 +51,11 @@ on:
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
       - formal/lean_sig_asm/run/linked_layout.py
-      - formal/Statement/**
-      - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
+  schedule:
+    - cron: "0 3 * * *"
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
   workflow_dispatch:
 
@@ -81,7 +75,7 @@ env:
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
@@ -603,6 +597,9 @@ jobs:
   zig:
     name: Zig / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
+    # Each platform downloads only its own native archive: a platform whose `native` failed or never got a runner
+    # (macOS) fails at the download, and the others still run.
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && needs.elf-verifier-aarch64.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -676,6 +673,7 @@ jobs:
   nim:
     name: Nim / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && needs.elf-verifier-aarch64.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -768,6 +766,7 @@ jobs:
   go:
     name: Go cgo / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && needs.elf-verifier-aarch64.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -852,3 +851,23 @@ jobs:
         env:
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
+
+  nightly-failure:
+    needs: [ elf-verifier, elf-verifier-aarch64, rust, test, java, java-windows, dotnet, dotnet-windows, node, native,
+             zig, nim, go ]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Report the failure
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly CI failed: $GITHUB_WORKFLOW"
+          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
+          else gh issue create --title "$title" --body "$GITHUB_WORKFLOW: $RUN"; fi
