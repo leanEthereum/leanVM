@@ -133,6 +133,7 @@ jobs:
           - name: sapphirerapids
             rustflags: -C target-cpu=sapphirerapids
             chip: -spr
+            pull_request: true
         # A pull request tests the AVX-512 lane; main and the nightly test the two AVX2 lanes too.
         exclude:
           - event: pull_request

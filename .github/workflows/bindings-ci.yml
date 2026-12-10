@@ -545,6 +545,7 @@ jobs:
             rust_targets: x86_64-unknown-linux-gnu
             target: x86_64-unknown-linux-gnu
             bundle_dir: x86_64-linux-gnu
+            pull_request: true
           - runner: ubuntu-latest
             rust_targets: aarch64-unknown-linux-gnu
             target: aarch64-unknown-linux-gnu
@@ -627,6 +628,7 @@ jobs:
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
             checker: x64
+            pull_request: true
           - name: Linux aarch64
             runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
@@ -706,6 +708,7 @@ jobs:
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
             checker: x64
+            pull_request: true
           - name: Linux aarch64
             runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
@@ -807,6 +810,7 @@ jobs:
             checker: x64
             test_binary: /tmp/leanpq-amd64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
+            pull_request: true
           # go.mod's version is the oldest supported; the newest Go checks cgo linker inputs further.
           - name: Linux amd64 / latest Go
             runner: ubuntu-latest
