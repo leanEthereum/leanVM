@@ -961,9 +961,8 @@ mod tests {
         check("bus count", bus_block_sizes(&[], &count));
     }
 
-    // The KECCAK table's flushes and constraints on rows built from `doc/leanvm/body/02-vm-specification.tex` read
-    // independently of `flushes_keccak` and `keccak_constraints`: the expected accesses, and the input bits a row
-    // leaves free.
+    // The KECCAK table's flushes on rows built from the row model (`keccak_model`) independently of `flushes_keccak`:
+    // the expected accesses, and the input bits a row leaves free.
     use super::keccak_model::{Flags, Rng, cell_lanes, input, le, message_limb, unread, value};
 
     impl Flags {
