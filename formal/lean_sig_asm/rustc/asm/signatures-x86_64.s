@@ -3411,7 +3411,7 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	movq	%r12, 80(%rsp)
 	xorq	%r9, %r15
 	movq	%r15, (%rsp)
-	leaq	.Lanon.3b04250b660391f6affdcf56a074616f.5(%rip), %r15
+	leaq	.Lanon.a5d96f9c7067e19495079134f233c07d.6(%rip), %r15
 	movq	48(%rsp), %rsi
 	xorq	-8(%rsi,%r15), %rdi
 	xorq	%r13, %rdi
@@ -3656,7 +3656,7 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	xorq	%rdi, %rsi
 	movq	%rsi, 32(%rsp)
 	movq	48(%rsp), %rcx
-	leaq	.Lanon.3b04250b660391f6affdcf56a074616f.5(%rip), %rsi
+	leaq	.Lanon.a5d96f9c7067e19495079134f233c07d.6(%rip), %rsi
 	xorq	(%rcx,%rsi), %r15
 	xorq	%r10, %r15
 	movq	%r15, 24(%rsp)
@@ -5092,12 +5092,12 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold:
 	.size	_RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold, .Lfunc_end13-_RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold
 	.cfi_endproc
 
-	.type	.Lanon.3b04250b660391f6affdcf56a074616f.5,@object
-	.section	.rodata..Lanon.3b04250b660391f6affdcf56a074616f.5,"a",@progbits
+	.type	.Lanon.a5d96f9c7067e19495079134f233c07d.6,@object
+	.section	.rodata..Lanon.a5d96f9c7067e19495079134f233c07d.6,"a",@progbits
 	.p2align	3, 0x0
-.Lanon.3b04250b660391f6affdcf56a074616f.5:
+.Lanon.a5d96f9c7067e19495079134f233c07d.6:
 	.ascii	"\001\000\000\000\000\000\000\000\202\200\000\000\000\000\000\000\212\200\000\000\000\000\000\200\000\200\000\200\000\000\000\200\213\200\000\000\000\000\000\000\001\000\000\200\000\000\000\000\201\200\000\200\000\000\000\200\t\200\000\000\000\000\000\200\212\000\000\000\000\000\000\000\210\000\000\000\000\000\000\000\t\200\000\200\000\000\000\000\n\000\000\200\000\000\000\000\213\200\000\200\000\000\000\000\213\000\000\000\000\000\000\200\211\200\000\000\000\000\000\200\003\200\000\000\000\000\000\200\002\200\000\000\000\000\000\200\200\000\000\000\000\000\000\200\n\200\000\000\000\000\000\000\n\000\000\200\000\000\000\200\201\200\000\200\000\000\000\200\200\200\000\000\000\000\000\200\001\000\000\200\000\000\000\000\b\200\000\200\000\000\000\200"
-	.size	.Lanon.3b04250b660391f6affdcf56a074616f.5, 192
+	.size	.Lanon.a5d96f9c7067e19495079134f233c07d.6, 192
 
 	.type	.Lanon.cb197ab33080babb539ef87787977ec7.5,@object
 	.section	.rodata..Lanon.cb197ab33080babb539ef87787977ec7.5,"a",@progbits
