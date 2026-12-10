@@ -75,26 +75,24 @@ private theorem reserve_le_real (p κ n V q : ℝ) (hp : 0 < p) (hp1 : p < 1) (h
   have hX : 2 * n * δ ≤ κ * n ^ 2 + δ ^ 2 / κ := by
     have h0 : 0 ≤ (κ * n - δ) ^ 2 / κ := by positivity
     have e : (κ * n - δ) ^ 2 / κ = κ * n ^ 2 - 2 * n * δ + δ ^ 2 / κ := by field_simp; ring
-    linarith
+    linarith only [h0, e]
   have hK : 0 ≤ κ * n ^ 2 + δ ^ 2 / κ := by positivity
   have h3 : (3 - 2 * p) * n * δ ≤ 3 / 2 * (κ * n ^ 2 + δ ^ 2 / κ) := by
     have e : (3 - 2 * p) * n * δ = (3 / 2 - p) * (2 * n * δ) := by ring
     rw [e]
-    have h1 := mul_le_mul_of_nonneg_left hX (by linarith : (0 : ℝ) ≤ 3 / 2 - p)
-    have h2 : (3 / 2 - p) * (κ * n ^ 2 + δ ^ 2 / κ) ≤ 3 / 2 * (κ * n ^ 2 + δ ^ 2 / κ) := by
-      nlinarith
-    linarith
+    exact (mul_le_mul_of_nonneg_left hX (by linarith only [hp1])).trans
+      (mul_le_mul_of_nonneg_right (sub_le_self _ hp.le) hK)
   have hq : (2 - p + 3 / 2 * κ) * n ^ 2 ≤ (2 - p + 3 / 2 * κ) * q * n := by
-    have h1 : n ^ 2 ≤ q * n := by nlinarith
-    have hc : 0 ≤ 2 - p + 3 / 2 * κ := by linarith
-    have := mul_le_mul_of_nonneg_left h1 hc
-    linarith
-  have hδ2 : (1 - p) * δ ^ 2 ≤ δ ^ 2 := by nlinarith [sq_nonneg δ]
+    rw [pow_two, mul_assoc]
+    exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hnq hn)
+      (by linarith only [hp1, hk])
+  have hδ2 : (1 - p) * δ ^ 2 ≤ δ ^ 2 := by
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right (sub_le_self 1 hp.le) (sq_nonneg δ)
   rw [hL]
   calc (2 - p) * n ^ 2 + (3 - 2 * p) * n * δ + (1 - p) * δ ^ 2
-      ≤ (2 - p) * n ^ 2 + 3 / 2 * (κ * n ^ 2 + δ ^ 2 / κ) + δ ^ 2 := by linarith
+      ≤ (2 - p) * n ^ 2 + 3 / 2 * (κ * n ^ 2 + δ ^ 2 / κ) + δ ^ 2 := add_le_add (add_le_add le_rfl h3) hδ2
     _ = (2 - p + 3 / 2 * κ) * n ^ 2 + (1 + 3 / (2 * κ)) * δ ^ 2 := by field_simp; ring
-    _ ≤ _ := by linarith
+    _ ≤ _ := add_le_add hq le_rfl
 
 /-- Fresh acceptance probability of a 144-bit codeword digest over the reals. -/
 noncomputable def codewordFraction : ℝ := 171599407929672932648141304823101934536 / 2^144
