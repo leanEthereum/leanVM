@@ -229,6 +229,11 @@ root = "RunElfArm"
 srcDir = "cli"
 
 [[lean_exe]]
+name = "run-bytes-arm"
+root = "RunBytesArm"
+srcDir = "cli"
+
+[[lean_exe]]
 name = "fuzz-kraken-x64"
 root = "FuzzKrakenX64"
 srcDir = "cli"
