@@ -6,10 +6,18 @@
 #      `XmssVerifier.verify_correct` / `verify_confined` on it with the valid known answer and the
 #      adversarial edge layouts (`elf_witness.py`), and check that witness with Lean, requiring every
 #      `#print axioms` line to be `[propext, Classical.choice, Quot.sound]`.
-#      A function with a `.p2align` that pads zero bytes cannot be placed by Kraken's layout, which
-#      gives every directive a positive size: `elf_witness.py` then exits 3 and names the
-#      directives, and this script skips that architecture's witness with that reason. In the
-#      current pin, x86-64 `xmss_verify` has two such pads.
+#      A function with a `.p2align` that pads zero bytes cannot be placed by the layout that
+#      `elf_witness.py` builds: it then exits 3 and names the directives, and this script skips
+#      that architecture's generated witness with that reason. In the current pin, x86-64
+#      `xmss_verify` has two such pads.
+#   3. The compiled checker of `XmssAsm.Statement.Binary{X64,Arm}.LinkedElfVerifyConfined`
+#      (`check-linked-elf-xmss-{x64,arm}`) must accept a linked file: its decoded bytes are the
+#      proved programs at a layout that `verify{X64,Arm}Elf` accepts, and a caller reaches
+#      `xmss_verify`. On AArch64 the file is the static ELF of step 2. On x86-64 it is a shared
+#      library linked with `-z relro -z now`: the checker rejects a GOT slot in a writable segment
+#      of a file that runs without a loader, which the static ELF is. The ingested programs leave
+#      out the alignment directives that pad zero bytes (`rustc/asm/*.aligns`), so the checker
+#      places x86-64 `xmss_verify`.
 #
 # Usage: formal/lean_sig_asm/run/xmss-check.sh
 # `LAKE_BUILD` overrides the build command (default `lake build`), run from `formal/lean_sig_asm`.
@@ -32,14 +40,15 @@ rust_lld="$rust_llvm_bin/rust-lld"
 echo "=== 1. check-xmss-bytes-kat ==="
 (cd "$native" && "${lake_build[@]}" check-xmss-bytes-kat)
 "$native/.lake/build/bin/check-xmss-bytes-kat" "$crates" | tee "$tmp/kat.log"
-expected="summary: 12 fixed-size vectors checked (1 valid, 11 invalid), 0 mismatches"
+expected="summary: 23 fixed-size vectors checked (1 valid, 22 invalid), 0 mismatches"
 if [[ "$(tail -n 1 "$tmp/kat.log")" != "$expected" ]]; then
   echo "ERROR: check-xmss-bytes-kat's last line is not: $expected" >&2
   exit 1
 fi
 
 echo "=== 2. Build the end theorems ==="
-(cd "$native" && "${lake_build[@]}" NativeRustcX64.Xmss NativeRustcArm.Xmss)
+(cd "$native" && "${lake_build[@]}" NativeRustcX64.Xmss NativeRustcArm.Xmss \
+  check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
 
 # `xmss_verify` kept global (hidden) and called from a stub `_start`.
 link_xmss_elf() {
@@ -77,7 +86,7 @@ for arch in aarch64 x86_64; do
   python3 "$here/elf_witness.py" --scheme xmss --arch "$arch" --elf "$tmp/xmss_$arch" \
     --kat-hex "$kat" --edge-layouts --out "$tmp/w_xmss_$arch.lean" || status=$?
   if [[ $status -eq 3 ]]; then
-    echo "SKIPPED: $arch Lean witness: a placed function has .p2align pads of zero bytes (named above), which Kraken's layout cannot place"
+    echo "SKIPPED: $arch generated Lean witness: a placed function has .p2align pads of zero bytes (named above), which Kraken's layout cannot place"
     skipped+=("$arch")
     continue
   elif [[ $status -ne 0 ]]; then
@@ -86,8 +95,17 @@ for arch in aarch64 x86_64; do
   check_witness_axioms "$tmp/w_xmss_$arch.lean" "$tmp/w_xmss_$arch.log"
 done
 
+echo "=== 4. check-linked-elf-xmss-{arm,x64} ==="
+"$native/.lake/build/bin/check-linked-elf-xmss-arm" "$tmp/xmss_aarch64"
+# x86-64: a shared library with a read-only GOT, called from `entry`.
+printf 'int xmss_verify(void*,void*,void*); int entry(void*a,void*b,void*c){return xmss_verify(a,b,c);}\n' |
+  clang --target=x86_64-unknown-linux-musl -fPIC -x c -c - -o "$tmp/entry_xmss_x86_64.o"
+"$rust_lld" -flavor gnu --no-relax -shared -z relro -z now -o "$tmp/libxmss_x86_64.so" \
+  "$tmp/entry_xmss_x86_64.o" "$tmp/sig_xmss_x86_64.o"
+"$native/.lake/build/bin/check-linked-elf-xmss-x64" "$tmp/libxmss_x86_64.so"
+
 if [[ ${#skipped[@]} -gt 0 ]]; then
-  echo "=== leanXMSS linked-ELF checks passed; Lean witness skipped on: ${skipped[*]} ==="
+  echo "=== leanXMSS linked-ELF checks passed; generated Lean witness skipped on: ${skipped[*]} ==="
 else
   echo "=== leanXMSS linked-ELF checks passed ==="
 fi

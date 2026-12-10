@@ -337,9 +337,11 @@ lean_sig_asm() {
   assembly
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
-  build lean_sig_asm '(SphincsAsm|Native)'
+  build lean_sig_asm '(SphincsAsm|XmssAsm|Native)'
   step "lean_sig_asm: the linked-ELF witnesses"
   python3 -I lake-build.py lean_sig_asm SphincsAsmWitness
+  step "lean_sig_asm: leanXMSS's linked-ELF statement is not vacuous on a linked ELF's layout (XmssAsmWitness)"
+  (cd lean_sig_asm && lake build XmssAsmWitness) >&2 || fail "lean_sig_asm: leanXMSS's non-vacuity witness"
   step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
   (cd lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../crates) ||
     fail "lean_sig_asm: leanXMSS's known answers"
@@ -349,6 +351,10 @@ lean_sig_asm() {
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
+  step "lean_sig_asm: the leanXMSS gates fail on a real change (test-gates-mutation-xmss.sh)"
+  lean_sig_asm/run/test-gates-mutation-xmss.sh >&2 || fail "lean_sig_asm: a leanXMSS gate accepts a mutant"
+  step "lean_sig_asm: leanXMSS on a linked ELF of the pinned assembly (xmss-check.sh)"
+  lean_sig_asm/run/xmss-check.sh >&2 || fail "lean_sig_asm: leanXMSS's linked-ELF checks"
   if wants elf; then elf_checks; fi
   axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
@@ -377,6 +383,9 @@ lean_sig_asm() {
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
+  axioms lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
+  axioms lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
+  axioms lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 

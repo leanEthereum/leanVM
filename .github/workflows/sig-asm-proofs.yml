@@ -96,6 +96,7 @@ jobs:
           (cd formal/lean_sig_asm && lake build)
           (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
           (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
+          (cd formal/lean_sig_asm && lake build XmssAsmWitness)
       - name: Check leanXMSS's byte model and statement on its known answers
         run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
       # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
@@ -132,6 +133,9 @@ jobs:
               NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
               NativeRustcArm.Hasher.Hash.hash_spec \
               NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
+            footprint lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
+            footprint lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
+            footprint lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
           } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
@@ -157,6 +161,18 @@ jobs:
               grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
             done
           done
+      # The gates fail on a real change: a flipped verdict in `xmss.rs` against the pin, a changed instruction,
+      # relocation or table byte against the ingestion, and a changed statement against its proof.
+      - name: Run the leanXMSS gate mutation tests
+        working-directory: formal/lean_sig_asm
+        run: ./run/test-gates-mutation-xmss.sh
+      # Links `xmss_verify` from the pinned assembly for each architecture and checks the files: the bytes against
+      # the proved programs, kernel-checked witnesses of the two theorems on the AArch64 layout, and the compiled
+      # checkers of `LinkedElfVerifyConfined` on both architectures. The generated x86-64 witness is skipped while
+      # `xmss_verify` has alignment directives that pad zero bytes (the script says so).
+      - name: Check leanXMSS on a linked ELF
+        working-directory: formal/lean_sig_asm
+        run: ./run/xmss-check.sh
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
       # for it. After every build above, so that the replay covers the witnesses and the executables' modules.
