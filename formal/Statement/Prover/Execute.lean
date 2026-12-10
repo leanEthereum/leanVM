@@ -14,12 +14,10 @@ write to either reaching both. The hints a `pc` carries (`Hint`) run before its 
 allocate (`St.nextFree`, a bump pointer from the end of `main`'s frame), pop witness streams, and
 compute advice the instructions go on to check.
 
-A `KECCAK` reads its cells, those its flags leave unread (`KeccakFlagBits.unread`) not accessed,
-takes, if its flags ask for one (`KeccakFlagBits.free`), the value the last `keccakFree` hint popped
-(`St.free`), once, refused if it sets a bit past the value (`hintedValue`), and records it with the
-step's registers (`Execution.keccakFree`); it forms its input (`keccakInput`) and writes its
-output's cells its flags name. A stream write puts the output's value at its byte of the two
-output cells, the cells' other bytes as they were (zero if unwritten), and writes both once.
+A `KECCAK` reads its seventeen cells, forms its input (`keccakInput`; a refused input faults at
+the cell `keccakInputFault` names) and writes its output: the first `written` cells in the layout
+`outOdd`, or, under a placed write, the output's value at its byte of the two output cells, the
+cells' other bytes as they were (zero if unwritten), both written once.
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
 program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
@@ -40,8 +38,8 @@ one difference: an instruction reading an unwritten cell fails here, where the d
 reads zero and records the read, an execution its prover refuses. The compiler's programs and the
 guest are such programs, and the differential tests compare the two on them
 (`lake exe leanvm-execute`, `lake exe guest-run --rust`). Elsewhere they differ:
-* an instruction that does not decode (`decode`: an operand no `g^o` with `o < 2^28`) fails here
-  before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
+* an instruction that does not decode (`decode`: an operand, or a `KECCAK` cell's offset
+  `g^k · o`, no `g^o` with `o < 2^28`) fails here before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
   whose offset `o2` (a 32-bit word) is `2^28` or more: when the pointer has no logarithm in range,
   it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
   in range, and runs on; on such a program the two differ even where the instruction is reached;
@@ -197,9 +195,6 @@ inductive Hint where
   | fieldLimbs (value base len : Nat)
   /-- Write `[fp + value]⁻¹`, or `0`, to `fp + dst`. -/
   | inverse (value dst : Nat)
-  /-- Pop `stream`'s next entry, of two words, as the next hinted `KECCAK` value
-  (`hintedValue`). -/
-  | keccakFree (stream : String)
 
 /-- What a run needs besides the program and its public input: `main`'s frame size (where
 allocation starts), the hints by `pc`, and the witness streams by name, each its entries in the
@@ -321,15 +316,16 @@ def Mem.link (m : Mem) (a b : Nat) : Mem :=
 
 /-! ## The run -/
 
-/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s thirteen cells and its
-first output cell, from `fp`. -/
+/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s seventeen read cells
+(`keccakCellOffset`) and its first output cell, from `fp`. -/
 inductive Op where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
   | set (o : Nat) (k : E)
   | deref (o1 o2 o3 : Nat) (mode : DerefMode)
   | jump (c d f : Nat)
-  | keccak (ins : Array Nat) (out : Nat) (imm : K) (flags : KeccakFlags)
+  | keccak (ins : Array Nat) (out : Nat) (flags : KeccakFlags)
+  deriving Inhabited
 
 /-- An operand's offset. -/
 def offOf (o : K) : Option Nat := boundedDlog o 28
@@ -341,9 +337,9 @@ def decode : LeanIsaInstruction → Option Op
   | .setConstant o k => return .set (← offOf o) k
   | .deref o1 o2 o3 mode => return .deref (← offOf o1) (← offOf o2) (← offOf o3) mode
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
-  | .keccak om orun ob8 ocap oout imm flags => do
-    let ins ← (List.finRange 13).mapM fun c ↦ offOf (keccakCellOffset om orun ob8 ocap c)
-    return .keccak ins.toArray (← offOf oout) imm flags
+  | .keccak om otail ob8 ocap oout ox flags => do
+    let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakCellOffset om otail ob8 ocap ox c)
+    return .keccak ins.toArray (← offOf oout) flags
 
 /-- The program and advice, tabulated. -/
 structure Ctx where
@@ -351,9 +347,7 @@ structure Ctx where
   hints : Array (List Hint)
   streams : Std.HashMap String (Array (List E))
 
-/-- The state of a run: besides the memory and the registers, the hinted values the `KECCAK` steps
-so far took, in run order, each with its step's `pc` and `fp`, and the hinted entry the next
-`KECCAK` that takes one takes. -/
+/-- The state of a run. -/
 structure St where
   mem : Mem
   dl : Dlog
@@ -362,8 +356,6 @@ structure St where
   nextFree : Nat
   cursor : Std.HashMap String Nat
   steps : Nat
-  keccakFree : Array (Nat × Nat × Vector UInt8 18)
-  free : Option (E × E)
 
 /-- Cell `base + off`, if below `maxCells`. -/
 def cellAt (base off : Nat) : Except Fault Nat :=
@@ -534,17 +526,21 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
     let v := s.mem.peek (← cellAt s.fp value)
     let d ← cellAt s.fp dst
     s.withMem (·.put d (if v = 0 then 0 else v⁻¹))
-  | .keccakFree name => do
-    let (v, s) ← pop C s name 2
-    pure { s with free := some (v.getD 0 0, v.getD 1 0) }
 
-/-- A `KeccakFree` entry `(a, b)` as a hinted value of `bytes` bytes (`18`, an encoding's counter
-`4`): the first `18` of its `32` bytes, `a`'s first; none if a byte past the first `bytes` is not
-zero. -/
-def hintedValue (a b : E) (bytes : Nat) : Option (Vector UInt8 18) :=
-  let all := a.toBytes ++ b.toBytes
-  if (all.drop bytes).all (· == 0) then some (Vector.ofFn fun i : Fin 18 ↦ all.getD i.val 0)
-  else none
+/-- The cell of the seventeen `keccakInput` refuses at first, as the deployed executor checks
+them: under `val`, the message cell holding a set bit of the values' lanes `5` to `8` and lane
+`9`'s low `32` bits (cell `l / 2` for lane `l`, the even layout), else slot cell `14` or `16` with
+a bit set past its value's `18` bytes; without `val`, the first slot cell not zero. -/
+def keccakInputFault (f : KeccakFlags) (cells : Fin 17 → E) : Nat :=
+  let slot (k : Nat) : E := cells ⟨(13 + k) % 17, Nat.mod_lt _ (by decide)⟩
+  if f.val then
+    let lane := Keccak.lane (stateOfCells (fun c ↦ cells (c.castLE (by decide))) f.odd)
+    let mask (l : Nat) : UInt64 := if l = 9 then 0xFFFFFFFF else 0xFFFFFFFFFFFFFFFF
+    match (List.range' 5 5).find? fun l ↦ lane l &&& mask l != 0 with
+    | some l => l / 2
+    | none =>
+      if ((slot 1).limb 0).lane >>> 16 != 0 || ((slot 1).limb 1).lane != 0 then 14 else 16
+  else 13 + ((List.range 4).find? (slot · != 0)).getD 0
 
 /-- Execute an instruction: fill the cells its relation determines, then check it. -/
 def runOp (C : Ctx) (s : St) : Op → Except Fault St
@@ -597,49 +593,28 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let (pc, s) ← s.logOr vd C.ops.size (.notAGPower "JUMP target" vd)
     let (fp, s) ← s.logOr vf maxCells (.notAGPower "JUMP fp" vf)
     pure { s with pc, fp }
-  | .keccak ins out imm f => do
-    -- The cells the flags access, each one's address then its word; an unread one `0`.
-    let input ← (List.finRange 13).mapM fun c ↦ do
-      if f.unread c then pure (0, 0) else
-        let cell ← cellAt s.fp (ins.getD c.val 0)
-        pure (cell, ← s.mem.read cell)
-    let cellNo (c : Nat) : Nat := (input.getD c (0, 0)).1
-    let read := (List.finRange 13).filter fun c ↦ !f.unread c
-    let cellOf (c : Fin 13) : E := (input.getD c.val (0, 0)).2
-    let (v, s) ← if f.free then
-        match s.free with
-        | some (a, b) =>
-          let bytes := if f.enc then 4 else 18
-          match hintedValue a b bytes with
-          | some v => pure (v, { s with free := none })
-          | none => throw (.witness s!"a KECCAK's hinted value sets a bit past its {bytes} bytes")
-        | none => throw (.witness "a KECCAK with no hinted value")
-      else pure (Vector.replicate 18 0, s)
-    -- The cell named: a stream write's cell `0`, `dig`'s cell `1`, the other flags' cell `4`.
-    let some input := keccakInput f cellOf imm v.toList
-      | throw (.keccakInput (cellNo (if f.sw.isSome then 0 else if f.dig then 1 else 4)))
+  | .keccak ins out f => do
+    let cells ← ins.toList.mapM (cellAt s.fp)
+    let words ← cells.mapM s.mem.read
+    let cellOf (c : Fin 17) : E := words.getD c.val 0
+    let some input := keccakInput f cellOf
+      | throw (.keccakInput (cells.getD (keccakInputFault f cellOf) 0))
     let output := keccakF1600 input
     let base ← cellAt s.fp out
-    let writes ← if f.st then
-        (List.finRange 13).mapM fun c ↦ do
-          pure (← cellAt s.fp (out + c.val), cellsOfState output f.outOdd c)
-      else match f.sw with
-      | some c => do
-        let next ← cellAt s.fp (out + 1)
-        let bytes := (s.mem.peek base).toBytes ++ (s.mem.peek next).toBytes
-        let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
-        let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-        pure [(base, E.ofLimbs (word 0) (word 1)), (next, E.ofLimbs (word 2) (word 3))]
-      | none => do
-        let w0 := if f.w0 then [(base, firstOutputCell output)] else []
-        let w1 ← if f.w1 then do pure [(← cellAt s.fp (out + 1), secondOutputCell f.trunc output)]
-          else pure []
-        pure (w0 ++ w1)
     let s ← s.withMem fun m ↦ do
-      let m ← writes.foldlM (fun m (c, v) ↦ m.put c v) m
-      return (read.map (cellNo ·.val) ++ writes.map (·.1)).foldl Mem.ensure m
-    let keccakFree := if f.free then s.keccakFree.push (s.pc, s.fp, v) else s.keccakFree
-    pure { s with pc := s.pc + 1, keccakFree }
+      let m ← match f.place with
+        | some c => do
+          -- The output's value at byte `2c` of the two cells, their other bytes their own.
+          let next ← cellAt s.fp (out + 1)
+          let bytes := (m.peek base).toBytes ++ (m.peek next).toBytes
+          let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
+          let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
+          (← m.put base (E.ofLimbs (word 0) (word 1))).put next (E.ofLimbs (word 2) (word 3))
+        | none => (List.range f.written).foldlM (fun m k ↦ do
+            m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
+              Nat.mod_lt _ (by decide)⟩)) m
+      return cells.foldl Mem.ensure m
+    pure { s with pc := s.pc + 1 }
 
 /-- One step: the hints at `pc`, then its instruction. The fetch cannot fail, since `loop` steps
 only at a `pc` within the program. -/
@@ -682,9 +657,9 @@ def executeIn (C : Ctx) (prog : LeanIsaProgram) (input : PublicInput) (adv : Adv
   let mem : Mem := ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩
   let mem ← ((mem.put 0 input.word0).bind (·.put 1 input.word1)).mapError (0, ·)
   let s ← loop C maxSteps ⟨mem, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0,
-    adv.mainFrame, ∅, 0, #[], none⟩
+    adv.mainFrame, ∅, 0⟩
   let ⟨κ, img⟩ := s.mem.image
-  pure ⟨κ, img, s.steps, s.keccakFree.toList.map fun (pc, fp, v) ↦ (⟨g ^ pc, g ^ fp⟩, v)⟩
+  pure ⟨κ, img, s.steps⟩
 
 /-- **The executor**: run `prog` on `input` with `adv` (`executeIn` on the tabulated program);
 the execution, or the `pc` and fault it failed at. -/
