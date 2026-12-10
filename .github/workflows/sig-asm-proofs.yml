@@ -99,10 +99,11 @@ jobs:
       - name: Build the ELF package and the signature assembly proofs
         run: |
           (cd formal/elf && lake build)
-          (cd formal/lean_sig_asm && lake build)
-          (cd formal/lean_sig_asm && lake build NativeRustcArm.SphincsVerify.Axioms)
-          (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
-          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
+          # One Lake run for every target, so that their modules share the cores: the package's default targets
+          # (`@lean-sig-asm`), the AArch64 axioms, the witnesses and the executables.
+          (cd formal/lean_sig_asm && lake build @lean-sig-asm +NativeRustcArm.SphincsVerify.Axioms SphincsAsmWitness \
+            check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm \
+            fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
       # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
       # `NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem that the shared base states, depends on Lean's three
       # standard axioms at most, as `check-all.sh` checks it. The modules of `SphincsAsm` are outside these trees: a

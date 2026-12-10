@@ -292,7 +292,11 @@ in_background diff-valid-seedmax python3 "$here/diff_kraken_cpu.py" --undef-seed
 in_background diff-tamper-sig0 python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 \
   --unexecuted "$here/sites/x64-tamper-sig0.txt"
 in_background lockstep-arm bash "$here/lockstep-arm.sh"
-in_background run-elf-arm "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"
+# `run-elf-arm` runs its vectors one after another, the longest run of the block: eight processes share them.
+for shard in 0 1 2 3 4 5 6 7; do
+  in_background "run-elf-arm-$shard" "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" \
+    --crates "$crates" --shard "$shard/8"
+done
 wait_background
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
