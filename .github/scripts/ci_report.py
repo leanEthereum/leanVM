@@ -47,7 +47,7 @@ CACHED = {
     "Test": "Test",
     "Test (neoverse-n2)": "Test",
     "Clippy": "Clippy",
-    "Clippy (znver4)": "Clippy",
+    "Clippy (x86-64 CPUs)": "Clippy",
     "Rust": "Test Rust bindings",
 }
 

@@ -126,8 +126,11 @@ jobs:
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
           if-no-files-found: error
 
+  # A pull request runs the Linux x86-64 platform of each binding; main, the nightly and the release pull request run
+  # every platform (each matrix's `pull_request: false` entries, and the Windows jobs).
   elf-verifier-aarch64:
     name: Build Lean ELF verifiers for AArch64 hosts
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/linked-elf-checkers-aarch64.yml
 
   rust:
@@ -226,16 +229,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        event: ["${{ github.event_name }}"]
+        os: [ubuntu-latest, macos-15, windows-latest, windows-11-arm]
         python: ["3.11", "3.12", "3.13", "3.14"]
-        # One row per Windows architecture keeps CI affordable; the release workflow tests every Windows wheel.
-        include:
-          - os: windows-latest
-            python: "3.14"
-            python_arch: x64
-          - os: windows-11-arm
-            python: "3.14"
-            python_arch: arm64
+        exclude:
+          # One row per Windows architecture keeps CI affordable; the release workflow tests every Windows wheel.
+          - { os: windows-latest, python: "3.11" }
+          - { os: windows-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.13" }
+          - { os: windows-11-arm, python: "3.11" }
+          - { os: windows-11-arm, python: "3.12" }
+          - { os: windows-11-arm, python: "3.13" }
+          # A pull request: Linux, the oldest and the newest Python.
+          - { event: pull_request, os: macos-15 }
+          - { event: pull_request, os: windows-latest }
+          - { event: pull_request, os: windows-11-arm }
+          - { event: pull_request, python: "3.12" }
+          - { event: pull_request, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -247,7 +257,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-          architecture: ${{ matrix.python_arch }}
+          architecture: ${{ matrix.os == 'windows-11-arm' && 'arm64' || matrix.os == 'windows-latest' && 'x64' || '' }}
 
       - uses: astral-sh/setup-uv@v7
 
@@ -340,6 +350,7 @@ jobs:
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
   java-windows:
     name: Java 25 / Windows
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
       run:
@@ -417,6 +428,7 @@ jobs:
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
   dotnet-windows:
     name: .NET 10 / Windows
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
       run:
@@ -527,6 +539,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - runner: ubuntu-latest
             rust_targets: x86_64-unknown-linux-gnu
@@ -536,14 +549,19 @@ jobs:
             rust_targets: aarch64-unknown-linux-gnu
             target: aarch64-unknown-linux-gnu
             bundle_dir: aarch64-linux-gnu
+            pull_request: false
           - runner: macos-15
             rust_targets: x86_64-apple-darwin aarch64-apple-darwin
             target: universal2-apple-darwin
             bundle_dir: universal-macos
+            pull_request: false
           - runner: ubuntu-latest
             rust_targets: x86_64-pc-windows-gnu
             target: x86_64-pc-windows-gnu
             bundle_dir: x86_64-windows-gnu
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -598,11 +616,12 @@ jobs:
     name: Zig / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
     # Each platform downloads only its own native archive: a platform whose `native` failed or never got a runner
-    # (macOS) fails at the download, and the others still run.
-    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && needs.elf-verifier-aarch64.result == 'success' }}
+    # (macOS) fails at the download, and the others still run. A pull request skips the AArch64 checkers.
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.elf-verifier-aarch64.result) }}
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - name: Linux x86_64
             runner: ubuntu-latest
@@ -612,9 +631,13 @@ jobs:
             runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
             checker: arm
+            pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -673,10 +696,11 @@ jobs:
   nim:
     name: Nim / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
-    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && needs.elf-verifier-aarch64.result == 'success' }}
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.elf-verifier-aarch64.result) }}
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - name: Linux x86_64
             runner: ubuntu-latest
@@ -686,9 +710,13 @@ jobs:
             runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
             checker: arm
+            pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     env:
       NIM_VERSION: "2.2.12"
@@ -766,10 +794,11 @@ jobs:
   go:
     name: Go cgo / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
-    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && needs.elf-verifier-aarch64.result == 'success' }}
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.elf-verifier-aarch64.result) }}
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - name: Linux amd64
             runner: ubuntu-latest
@@ -787,6 +816,7 @@ jobs:
             checker: x64
             test_binary: /tmp/leanpq-amd64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
+            pull_request: false
           # cgo links with the runner's gcc.
           - name: Linux arm64
             runner: ubuntu-24.04-arm
@@ -795,17 +825,22 @@ jobs:
             checker: arm
             test_binary: /tmp/leanpq-arm64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64.test . && /tmp/leanpq-arm64.test
+            pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
             go_dir: darwin_universal
             go_test_command: go test ./...
+            pull_request: false
           # cgo links with the runner's MinGW-w64 gcc.
           - name: Windows amd64
             runner: windows-latest
             bundle_dir: x86_64-windows-gnu
             go_dir: windows_amd64
             go_test_command: go test ./...
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     defaults:
       run:

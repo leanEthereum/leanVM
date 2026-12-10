@@ -110,35 +110,43 @@ jobs:
   # extension of the chip that the code uses (`sde-host.py`), SDE runs far slower: there, a pull request skips the two
   # end-to-end suites, which every other run runs.
   test-x86-lanes:
-    name: Test (stable lanes, ${{ matrix.name }})
+    name: Test (stable lanes, ${{ matrix.lane.name }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
+        event: ["${{ github.event_name }}"]
+        lane:
           # AVX2 and VPCLMULQDQ without GFNI: the nibble-table byte maps.
           - name: alderlake-no-gfni
             rustflags: -C target-cpu=alderlake -C target-feature=-gfni
             chip: -adl
+            pull_request: false
           # AVX2, VPCLMULQDQ and GFNI.
           - name: alderlake
             rustflags: -C target-cpu=alderlake
             chip: -adl
+            pull_request: false
           # AVX-512 with VPCLMULQDQ and GFNI.
           - name: sapphirerapids
             rustflags: -C target-cpu=sapphirerapids
             chip: -spr
+        # A pull request tests the AVX-512 lane; main and the nightly test the two AVX2 lanes too.
+        exclude:
+          - event: pull_request
+            lane:
+              pull_request: false
     env:
-      RUSTFLAGS: ${{ matrix.rustflags }}
+      RUSTFLAGS: ${{ matrix.lane.rustflags }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
-          key: lanes-${{ matrix.name }}
+          key: lanes-${{ matrix.lane.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sets SDE_PATH.
       - uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
@@ -150,7 +158,7 @@ jobs:
         env:
           MISSING: ${{ steps.host.outputs.missing }}
         run: |
-          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 ${{ matrix.chip }} --"
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 ${{ matrix.lane.chip }} --"
           args=(--release --target x86_64-unknown-linux-gnu
                 -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core)
           skip=()
@@ -205,10 +213,10 @@ jobs:
           EOF
           cargo build --target riscv32im-unknown-none-elf
 
-  # Clippy type-checks every arm the ISA selects, so it also does `cargo check`'s work.
-  # Nothing runs: GitHub's x86-64 runners do not reliably have AVX-512.
+  # Clippy type-checks every arm the ISA selects, so it also does `cargo check`'s work, for each CPU in turn on one
+  # runner, each in its own target directory. Nothing runs: GitHub's x86-64 runners do not reliably have AVX-512.
   # With an explicit `--target`, RUSTFLAGS reach only the target's code, so build scripts still run on the runner.
-  # The arm64 entries build on arm64 runners, as jemalloc's build script wants a C compiler for the target.
+  # The arm64 CPUs build on an arm64 runner, as jemalloc's build script wants a C compiler for the target.
   isa:
     name: Clippy (${{ matrix.name }})
     needs: changes
@@ -218,65 +226,63 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: x86-64
+          # `CPU[:features]`. x86-64: the baseline. alderlake: AVX2, VPCLMULQDQ and GFNI, no AVX-512. znver3: AVX2 and
+          # VPCLMULQDQ without GFNI, the stable lanes' nibble-table byte maps. x86-64-v4: AVX-512 without VPCLMULQDQ or
+          # GFNI. znver4: AVX-512 with VPCLMULQDQ, GFNI and VBMI, the production arms.
+          - name: x86-64 CPUs
             target: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
-            rustflags: -C target-cpu=x86-64
-          # AVX2, VPCLMULQDQ and GFNI, no AVX-512.
-          - name: alderlake
-            target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            rustflags: -C target-cpu=alderlake
-          # AVX2 and VPCLMULQDQ without GFNI: the stable lanes' nibble-table byte maps.
-          - name: znver3
-            target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            rustflags: -C target-cpu=znver3
-          # AVX-512 without VPCLMULQDQ or GFNI.
-          - name: x86-64-v4
-            target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            rustflags: -C target-cpu=x86-64-v4
-          # AVX-512 with VPCLMULQDQ, GFNI and VBMI, the production arms.
-          - name: znver4
-            target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            rustflags: -C target-cpu=znver4
-          # Without AES (so without PMULL): experimental's NEON fallbacks, stable's portable lanes.
-          - name: aarch64
+            cpus: x86-64 alderlake znver3 x86-64-v4 znver4
+          # generic: without AES (so without PMULL), experimental's NEON fallbacks and stable's portable lanes.
+          # neoverse-n1: PMULL without EOR3 (Graviton2), stable's NEON lanes without SHA3. neoverse-n2: the NEON
+          # kernels, as bench.yml's arm64 testbed builds them.
+          - name: aarch64 CPUs
             target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
-            rustflags: -C target-cpu=generic
-          # PMULL without EOR3 (Graviton2): stable's NEON lanes without SHA3.
-          - name: neoverse-n1
-            target: aarch64-unknown-linux-gnu
-            runner: ubuntu-24.04-arm
-            rustflags: -C target-cpu=neoverse-n1 -C target-feature=+aes
-          # The NEON kernels, as bench.yml's arm64 testbed builds them.
-          - name: neoverse-n2
-            target: aarch64-unknown-linux-gnu
-            runner: ubuntu-24.04-arm
-            rustflags: -C target-cpu=neoverse-n2 -C target-feature=+aes,+sha3
-          # The Apple silicon arms.
-          - name: apple-m1
-            target: aarch64-apple-darwin
-            runner: macos-latest
-            rustflags: -C target-cpu=apple-m1
-    env:
-      RUSTFLAGS: ${{ matrix.rustflags }}
+            cpus: generic neoverse-n1:+aes neoverse-n2:+aes,+sha3
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      # One cache per ISA; RUSTFLAGS is part of its key.
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
           key: ${{ matrix.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
-        run: cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+        run: |
+          for spec in ${{ matrix.cpus }}; do
+            cpu=${spec%%:*}
+            features=${spec#"$cpu"}
+            echo "::group::Clippy ($cpu)"
+            RUSTFLAGS="-C target-cpu=$cpu${features:+ -C target-feature=${features#:}}" CARGO_TARGET_DIR="target/$cpu" \
+              cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+            echo "::endgroup::"
+          done
+
+  # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner. A pull request runs it
+  # only when it changes that code, the allocator or the dependencies (`affected.py`'s `macos`); main and the nightly
+  # always do.
+  isa-macos:
+    name: Clippy (apple-m1)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.macos != 'false' }}
+    runs-on: macos-latest
+    env:
+      RUSTFLAGS: -C target-cpu=apple-m1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        if: env.COLD != 'true'
+        with:
+          key: apple-m1
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Clippy
+        run: cargo clippy --release --workspace --all-targets --target aarch64-apple-darwin -- -D warnings
 
   doc:
     name: Rustdoc
@@ -323,7 +329,7 @@ jobs:
 
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:
-    needs: [ changes, test, test-arm64, test-x86-lanes, clippy, isa, doc, fmt, machete ]
+    needs: [ changes, test, test-arm64, test-x86-lanes, clippy, isa, isa-macos, doc, fmt, machete ]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
