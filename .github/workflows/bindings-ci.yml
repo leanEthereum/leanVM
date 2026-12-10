@@ -97,6 +97,9 @@ jobs:
           python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+      # The Lake build that `sig-asm-proofs.yml` saves from main, which builds these checkers among the rest. A restore
+      # finds an entry only if its paths and its key (or a `restore-keys` prefix) match the save's, so both are copied
+      # from there. This job saves none.
       - name: Restore the Lake build
         uses: actions/cache/restore@v4
         with:
@@ -105,9 +108,8 @@ jobs:
             formal/lean_sig_asm/.lake
             !formal/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sig_asm
@@ -685,6 +687,8 @@ jobs:
             runner: macos-15
             bundle_dir: universal-macos
     runs-on: ${{ matrix.platform.runner }}
+    env:
+      NIM_VERSION: "2.2.12"
     steps:
       - uses: actions/checkout@v4
 
@@ -698,9 +702,21 @@ jobs:
         with:
           components: llvm-tools
 
-      - uses: jiro4989/setup-nim-action@v2
+      # `setup-nim-action` downloads Nim's release build only on x86-64 Linux and Windows, and builds the compiler from
+      # source elsewhere. AArch64 Linux has a release build: this step installs it, checked against its SHA-256.
+      - name: Install Nim's release build
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nim.tar.xz" "https://nim-lang.org/download/nim-$NIM_VERSION-linux_arm64.tar.xz"
+          echo "3dc04191af72a8310cf1c8ffb6f772cc3716fc5f264bc7c453ab4aecb4085221  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/nim.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nim-$NIM_VERSION/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+
+      - if: runner.os != 'Linux' || runner.arch != 'ARM64'
+        uses: jiro4989/setup-nim-action@v2
         with:
-          nim-version: 2.2.12
+          nim-version: ${{ env.NIM_VERSION }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Builds and runs the tests under --mm:refc and --mm:orc, with the warning and hint checks in
