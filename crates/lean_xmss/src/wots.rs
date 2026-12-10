@@ -1,8 +1,8 @@
-//! The one-time signature, WOTS+C: `v` hash chains of `2^w - 1` steps, and a
+//! The one-time signature, WOTS+C: `v` hash chains of `w - 1` steps, and a
 //! target-sum code in place of the Winternitz checksum.
 //!
 //! The message digest of key `e` is `H(R | P | root | FRAME | M | BE32(e))`, its first `n` bytes read as `v` digits of
-//! `w` bits, most significant first within a byte. It is a codeword when they sum to `T`. The signer grinds the
+//! `log2 w` bits, most significant first within a byte. It is a codeword when they sum to `T`. The signer grinds the
 //! randomizer `R` until it is, one permutation a trial.
 
 use keccak256::{OUT_LEN, RATE};
