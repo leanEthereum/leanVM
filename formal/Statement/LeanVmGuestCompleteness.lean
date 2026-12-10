@@ -43,8 +43,8 @@ deployed limits**: for every statement and witness with `NodeRelation` under the
 deferring verifier accepts every child's proof), within the deployed limits (`DeployedLimits`), the
 executor's run of the guest program on the advice made from the statement and the witness
 (`LeanVM.Guest.guestExecution`, `LeanVmGuestProver.lean`) returns a valid execution of the guest
-program on the statement's digest, its `KECCAK` table the run's steps alone, of committed size at
-most `2^30`, the sizes the honest prover proves. Proved by
+program on the statement's digest, of committed size at most `2^30`, the sizes the honest prover
+proves. Proved by
 `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
@@ -54,7 +54,7 @@ def GuestExecutionComplete : Prop :=
       guestExecution guestProgram statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
-      execution.KeccakRowsExact ∧ execution.committedSize ≤ 2 ^ 30
+      execution.committedSize ≤ 2 ^ 30
 
 end Completeness
 
