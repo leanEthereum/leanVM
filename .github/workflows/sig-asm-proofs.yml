@@ -190,6 +190,10 @@ jobs:
       - name: Build native Rust bindings and run empirical validation suite
         run: |
           (cd bindings && cargo build --release -p lean-pq-native)
+          # The toolchain's LLVM tools (`llvm-tools` above): the `llvm-objcopy` of EF's runners lacks
+          # `--set-symbol-visibility`.
+          llvm_bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin"
+          export LLVM_OBJCOPY=$llvm_bin/llvm-objcopy LLVM_STRIP=$llvm_bin/llvm-strip OBJDUMP=$llvm_bin/llvm-objdump
           formal/lean_sig_asm/run/empirical-check.sh --callers native,go
       - name: Report the trusted surface
         if: always()
