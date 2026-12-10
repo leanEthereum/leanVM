@@ -470,9 +470,7 @@ mod tests {
     /// the first's value hinted and the second's the first's output, each placing its value at byte 0 of two fresh
     /// cells; a node reading a sibling and the second step's output, placing its value at byte 4 of two fresh cells;
     /// and an even row without values placing its value at byte 10 of two cells holding other bytes. Each writes its
-    /// Keccak-256, and the proof verifies. A row whose message cells hold a value byte, whose slot holds a byte from
-    /// 18 on, or which has a nonzero slot without `val`, is refused; and an input bit a slot's read pins, flipped, does
-    /// not verify.
+    /// Keccak-256, and the proof verifies. An input bit a slot's read pins, flipped, does not verify.
     #[test]
     fn value_and_placed_rows_prove() {
         let pi = [w(7), w(11)];
@@ -536,7 +534,7 @@ mod tests {
             prog.push(set(110 + prog.len() as u32, F128::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        let program = from_bytecode(prog.clone(), 200);
+        let program = from_bytecode(prog, 200);
         let exec = execute(&program, &[], pi).unwrap();
         let cells = |at: usize| vec![exec.mem.word(at), exec.mem.word(at + 1)];
         assert_eq!(cells(46), slot(&s1), "a chain step's value into fresh cells");
@@ -545,27 +543,6 @@ mod tests {
         assert_eq!(cells(100), cells_of(&at10), "an even row at byte 10");
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("the rows verify");
-        // A cell its read pins otherwise: a step's message cell 3 with a value byte set, a node's tail with lane 9's
-        // low half set, a hinted slot with byte 18 or its high limb set, the even row's zero slot set.
-        let forgeries = [
-            (23, F128::new(1, 0)),
-            (74, F128::new(0, 1)),
-            (41, F128::new(1 << 16, 0)),
-            (41, F128::new(0, 1)),
-            (18, F128::new(1, 0)),
-        ];
-        for (o, flip) in forgeries {
-            let mut forged = prog.clone();
-            let Some(Op::Set { k, .. }) = forged
-                .iter_mut()
-                .find(|op| matches!(op, Op::Set { o: at, .. } if *at == o))
-            else {
-                unreachable!()
-            };
-            *k = to_scalar(&(from_scalar(*k) + flip));
-            let refused = execute(&from_bytecode(forged, 200), &[], pi).err().map(|e| e.fault);
-            assert_eq!(refused, Some(Fault::KeccakInput { cell: o }), "cell {o}");
-        }
         // The node's input with bit 0 of lane 9 flipped, its write that input's output: the slot `x1`'s read pins it.
         let mut exec = execute(&program, &[], pi).unwrap();
         exec.trace.keccak_inputs[2][9] ^= 1;

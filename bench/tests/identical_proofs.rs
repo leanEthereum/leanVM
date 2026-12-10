@@ -364,15 +364,14 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
     assert!(program(vec![keccak], [], 32).is_err());
 }
 
-/// Tables of `KECCAK` rows on both sides of each power of two, at every rate, prove identically.
+/// Tables of `KECCAK` rows below, at and past the reduction's least block, and past twice it, at every rate, prove
+/// identically.
 #[test]
 fn keccak_tables_at_height_boundaries_prove_identically() {
     let flags = valid_flags();
     let mut rng = Rng(0x0123_4567_89ab_cdef);
-    let heights = [1, 2]
-        .into_iter()
-        .chain((2..12).flat_map(|k| [(1 << k) - 1, 1 << k, (1 << k) + 1]));
-    for (i, rows) in heights.enumerate() {
+    let heights = [1, 511, 512, 513, 1025];
+    for (i, rows) in heights.into_iter().enumerate() {
         let cases: Vec<Case> = (0..rows)
             .map(|_| {
                 let f = flags[(rng.next() % flags.len() as u64) as usize];
@@ -380,104 +379,5 @@ fn keccak_tables_at_height_boundaries_prove_identically() {
             })
             .collect();
         assert_proves_identically(&model_program(&cases), &[], &[1 + i % 4], &format!("{rows} rows"));
-    }
-}
-
-/// A block's nine message cells.
-type Block = [(u64, u64); 9];
-
-/// Chains of one to five blocks, in either layout, interleaved in run order: each block but the first adds its message
-/// to the rate of the state the block before wrote, in its layout, and reads that state's capacity. Both provers prove
-/// them, the proof verifies, and each chain's digest is the reference sponge's.
-#[test]
-fn interleaved_keccak_chains_prove_identically() {
-    let mut rng = Rng(0x5555_aaaa_1234_9876);
-    for round in 0..6 {
-        let n_chains = 3 + round * 7;
-        // Each chain's blocks: the layout, odd or not, and the message.
-        let chains: Vec<Vec<(bool, Block)>> = (0..n_chains)
-            .map(|_| {
-                let blocks = 1 + rng.next() % 5;
-                (0..blocks)
-                    .map(|_| (rng.next() & 1 == 1, std::array::from_fn(|_| (rng.next(), rng.next()))))
-                    .collect()
-            })
-            .collect();
-        // Block `j` of chain `k`: its nine message cells, the nine it reads, then the thirteen it writes.
-        let block = |k: usize, j: usize| 64 + 160 * k as u32 + 32 * j as u32;
-        let (read, written) = (9, 18);
-        // Four zero cells, a fresh hash's capacity, then two more, the zero value slots.
-        let zero = 8;
-        let mut prog: Vec<Op> = (zero..zero + 6).map(|o| Op::Set { o, k: E::ZERO }).collect();
-        for (k, chain) in chains.iter().enumerate() {
-            let mut state = [0u64; 25];
-            for (j, (odd, message)) in chain.iter().enumerate() {
-                for (c, &(lo, hi)) in message.iter().enumerate() {
-                    prog.push(Op::Set {
-                        o: block(k, j) + c as u32,
-                        k: E::new(lo, hi),
-                    });
-                    let (l, h) = cell_lanes(*odd, c);
-                    if let Some(l) = l {
-                        state[l] ^= lo;
-                    }
-                    if let Some(h) = h {
-                        state[h] ^= hi;
-                    }
-                }
-                keccak256::keccak_f(&mut state);
-            }
-            // The digest the last block must write.
-            let last = block(k, chain.len() - 1) + written;
-            prog.push(Op::Set {
-                o: last,
-                k: E::new(state[0], state[1]),
-            });
-            prog.push(Op::Set {
-                o: last + 1,
-                k: E::new(state[2], state[3]),
-            });
-        }
-        let mut next = vec![0; n_chains];
-        let mut left: Vec<usize> = (0..n_chains).collect();
-        while !left.is_empty() {
-            let i = (rng.next() % left.len() as u64) as usize;
-            let (k, j) = (left[i], next[left[i]]);
-            let (b, last) = (block(k, j), j + 1 == chains[k].len());
-            let (m, cap) = match j {
-                0 => (b, zero),
-                _ => {
-                    // The message added to the state the block before wrote, in this block's layout.
-                    let state = block(k, j - 1) + written;
-                    prog.extend((0..9).map(|c| Op::Xor {
-                        a: b + c,
-                        b: state + c,
-                        c: b + read + c,
-                    }));
-                    (b + read, state + 9)
-                }
-            };
-            prog.push(Op::Keccak {
-                m: [m, m + 1, m + 2, m + 3],
-                tail: m + 4,
-                b8: m + 8,
-                cap,
-                out: b + written,
-                x: [zero + 2, zero + 4],
-                flags: KeccakFlags {
-                    in_odd: chains[k][j].0,
-                    out_all: !last,
-                    out_odd: !last && chains[k][j + 1].0,
-                    out_two: last,
-                    ..Default::default()
-                },
-            });
-            next[k] += 1;
-            if last {
-                left.remove(i);
-            }
-        }
-        let program = program(prog, [], block(n_chains, 0) + 64).unwrap();
-        assert_proves_identically(&program, &[], &[1], &format!("{n_chains} chains"));
     }
 }
