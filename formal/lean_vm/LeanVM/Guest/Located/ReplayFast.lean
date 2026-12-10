@@ -71,26 +71,27 @@ theorem readTable_powTable {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
 /-- **The states of the run from `r`, through the address tables** (`statesIn`): each step the
 extractor's `stepTable` (its compiled `stepVec` on the memory's vector). -/
 def statesTable (memT codeT : Array (ℕ × ℕ)) (prog : Semantics.LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) : ℕ → Registers K → List (Registers K)
+    (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) : ℕ → Registers K → List (Registers K)
   | 0, r => [r]
   | n + 1, r => r :: if r = Registers.final prog then [] else
-      match stepTable memT codeT prog L r with
-      | some r' => statesTable memT codeT prog L n r'
+      match stepTable memT codeT prog L free r with
+      | some r' => statesTable memT codeT prog L free n r'
       | none => []
 
 /-- Through the tables, on at most `2^63` words, the replay is `statesIn`'s. -/
-theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    ∀ fuel r, statesTable (powTable κ) (powTable prog.logSize) prog L fuel r =
-      statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel r
+theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
+    (free : Registers K → Vector UInt8 18) :
+    ∀ fuel r, statesTable (powTable κ) (powTable prog.logSize) prog L free fuel r =
+      statesIn (powIndex κ) (powIndex prog.logSize) prog L free fuel r
   | 0, r => rfl
   | fuel + 1, r => by
     rw [statesTable, statesIn, stepTable_eq hκ]
     congr 1
     split
     · rfl
-    · cases stepIn (powIndex κ) (powIndex prog.logSize) prog L r with
+    · cases stepIn (powIndex κ) (powIndex prog.logSize) prog L free r with
       | none => rfl
-      | some r' => exact statesTable_eq hκ L fuel r'
+      | some r' => exact statesTable_eq hκ L free fuel r'
 
 end Tables
 

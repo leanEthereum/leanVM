@@ -24,13 +24,15 @@ open LeanVM.Prover.Exec
 
 /-! ## The reference -/
 
-theorem onRef_moves {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {M : ℕ → E} {s s1 : St}
-    (hm : Moves M s s1) (h : OnRef prog img n s) : OnRef prog img n s1 :=
+theorem onRef_moves {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {M : ℕ → E} {s s1 : St}
+    (hm : Moves M s s1) (h : OnRef prog img free n s) : OnRef prog img free n s1 :=
   ⟨by rw [hm.steps]; exact h.lt, by rw [hm.steps, hm.pc, hm.fp]; exact h.toFinal,
     by rw [hm.steps, hm.pc, hm.fp]; exact h.fromInitial⟩
 
-theorem onRef_not_halted {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {s : St}
-    (h : OnRef prog img n s) : ¬Halted prog s := by
+theorem onRef_not_halted {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {s : St}
+    (h : OnRef prog img free n s) : ¬Halted prog s := by
   intro hH
   obtain ⟨hlt, hrun⟩ := h
   obtain ⟨k, hk⟩ : ∃ k, n - s.steps = k + 1 := ⟨n - s.steps - 1, by omega⟩
@@ -45,11 +47,12 @@ theorem halted_of {prog : LeanIsaProgram} {s : St} (hpc : s.pc = 2 ^ prog.logSiz
 
 /-- **The next state is on the reference**, or final: an instruction the executor runs, moded,
 from a state on the reference. -/
-theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
+theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
+    {free : Registers K → Vector UInt8 18} {C : Ctx}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
-    (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
+    (hon : OnRef prog img free n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
     (e : runOp C s op = .ok s') :
-    OnRef prog img n { s' with steps := s'.steps + 1 } ∨ Halted prog s' := by
+    OnRef prog img free n { s' with steps := s'.steps + 1 } ∨ Halted prog s' := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   obtain ⟨hlt, hrun, hpre⟩ := hon
@@ -82,15 +85,6 @@ theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Me
     · dsimp only
       rw [d2.steps, d2.regs]
       exact run_succ_of_step hpre hne hstepR
-
-/-- The reference's part of an instruction's modedness reads only the frame. -/
-theorem RefOk.congr {M : ℕ → E} {s s1 : St} (hfp : s1.fp = s.fp) {op : Op} (h : RefOk M s op) :
-    RefOk M s1 op := by
-  cases op with
-  | mul a b c => simpa only [RefOk, hfp] using h
-  | deref a o c mode => simpa only [RefOk, hfp] using h
-  | jump c d f => simpa only [RefOk, hfp] using h
-  | _ => trivial
 
 /-! ## A predicate the step preserves -/
 

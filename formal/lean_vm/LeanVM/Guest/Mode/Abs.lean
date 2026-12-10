@@ -601,8 +601,8 @@ def opOfOff : OffsetInstruction → Op
   | .set o k0 k1 => .set o (OffsetInstruction.immediateWord k0 k1)
   | .deref a o c mode => .deref a o c mode
   | .jump c d f => .jump c d f
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out imm flags =>
-    .keccak (keccakMsgs m0 m1 m2 m3 m4 m5 run b8).toArray tok out (K.ofBits imm) flags
+  | .keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm flags =>
+    .keccak (keccakIns m0 m1 m2 m3 m4 m5 run b8 cap).toArray out (K.ofBits imm) flags
 
 /-- The jump table's cells, written before `main` starts. -/
 def jtRng (E : Env) : Rng := ⟨.one, .num E.jtLo, .num E.jtHi, 1, 0⟩

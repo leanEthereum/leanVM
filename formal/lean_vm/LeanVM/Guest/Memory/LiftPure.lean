@@ -47,11 +47,9 @@ noncomputable def lowLin (rd1 : Reader) (κ : ℕ) (Lin : Layout) : Reader :=
   B1.Main.restrict rd1 fun i => RegionL Lin i ∨ i < 2 ^ κ
 
 theorem lowLin_low {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hl : LowDef κ rd1) :
-    LowDef κ (lowLin rd1 κ Lin) := by
-  refine ⟨?_, fun i hi => ?_⟩
-  · rw [lowLin, B1.Main.restrict, hl.free]; rfl
-  · rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inr hi⟩]
-    exact hl i hi
+    LowDef κ (lowLin rd1 κ Lin) := fun i hi => by
+  rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inr hi⟩]
+  exact hl i hi
 
 theorem lowLin_memL {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hL : MemL rd1 Lin) :
     MemL (lowLin rd1 κ Lin) Lin :=
@@ -76,8 +74,7 @@ theorem completeAtD_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : Fn
     (h _ (lowLin_low (Lin := Lin) hl1) (lowLin_memL hL1))
   refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd hl hL => ?_⟩
   have hL' : MemL rd Lin := by simpa using hL
-  refine relAtIn_dmono (hn fp rd (LowDef.table_eq hl (lowLin_low hl1) :) (fun i hi => ?_) (fun A hA => ?_))
-    (fun i hi => ?_)
+  refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
   · rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, B1.Main.memL_agree hL' hL1 i hi]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi | hi⟩ := B1.Main.restrict_supp' rd1 _ _ _ hv

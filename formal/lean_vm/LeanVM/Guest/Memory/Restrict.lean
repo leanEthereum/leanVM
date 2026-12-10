@@ -29,20 +29,19 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 open Classical in
 /-- `rd` at the addresses `g^i` with `S i`, nothing elsewhere. -/
-noncomputable def restrict (rd : Reader) (S : ℕ → Prop) : Reader :=
-  { rd with read := fun A => if ∃ i, A = addressOfIndex i ∧ S i then rd A else none }
+noncomputable def restrict (rd : Reader) (S : ℕ → Prop) : Reader := fun A =>
+  if ∃ i, A = addressOfIndex i ∧ S i then rd A else none
 
 theorem restrict_supp {rd : Reader} {S : ℕ → Prop} {A : K} {v : E} (h : restrict rd S A = some v) :
     ∃ i, A = addressOfIndex i ∧ S i := by
   unfold restrict at h
-  dsimp only at h
   split at h
   · assumption
   · exact absurd h (by simp)
 
 theorem restrict_of {rd : Reader} {S : ℕ → Prop} {A : K} (h : ∃ i, A = addressOfIndex i ∧ S i) :
     restrict rd S A = rd A := by
-  unfold restrict; dsimp only; simp only [h, ↓reduceIte]
+  unfold restrict; simp only [h, ↓reduceIte]
 
 theorem loadHolds_restrict {rd : Reader} {S : ℕ → Prop} {p : E} {k : ℕ} {v : E}
     (h : LoadHolds rd p k v) (hS : ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ S i) :
@@ -160,17 +159,16 @@ theorem eqnsKids_read_pure (hS : P.PureIn S) : ∀ (ks : List Tree) (σ : Val) (
 end
 
 /-- **A pure function's relation on a reader reading nothing outside `R`, uniformly**: one size,
-placed anywhere, on every memory extending that reader with the same `KECCAK` table. -/
+placed anywhere, on every memory extending that reader. -/
 theorem relAtIn_uniform_of_supp (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hP : P.Wf)
     (hS : P.PureIn S) {g : FnId} (hg : g ∈ S) {R : ℕ → Prop}
     (hR : ∀ A v, rd0 A = some v → ∃ i, A = addressOfIndex i ∧ R i) {args rets : List E}
     (h : P.Rel rd0 g args rets) :
-    ∃ n, ∀ fp (rd : Reader), rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free →
-      (∀ A v, rd0 A = some v → rd A = some v) →
+    ∃ n, ∀ fp (rd : Reader), (∀ A v, rd0 A = some v → rd A = some v) →
       RelAtIn P fs cert rd R (fun _ => False) fp n g args rets := by
   obtain ⟨t, hn, hv, hb⟩ := Program.Rel.tree hP h
-  refine ⟨t.total fs, fun fp rd hT hext => ?_⟩
-  have hv' := Tree.Valid.transfer hT t hv fun q hq => hext _ _ (eqns_read_pure hS t hv (hn ▸ hg) q hq)
+  refine ⟨t.total fs, fun fp rd hext => ?_⟩
+  have hv' := hv.transfer t fun q hq => hext _ _ (eqns_read_pure hS t hv (hn ▸ hg) q hq)
   exact ⟨t, hn, hv', hb, placed_of_pure hS t hv hb (hn ▸ hg) _, rfl,
     loadsIn_of_loadsR t R _ (loadsR_of_supp hR t hv), fun _ h => h.elim⟩
 

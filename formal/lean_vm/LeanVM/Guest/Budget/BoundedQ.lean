@@ -2,7 +2,7 @@
   LeanVM.Guest.Budget.BoundedQ
 
   A pure function complete within a bound by a tree satisfying a node predicate at every node,
-  from its `Program.RelQ` at the free reader.
+  from its `Program.RelQ`.
 -/
 
 module
@@ -17,13 +17,13 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # Bounded completeness with a node predicate
 
-`completeAt_of_rel_pureBatF` builds a callee's tree from `Program.Rel` on a restricted reader, then
+`completeAt_of_rel_pureBat` builds a callee's tree from `Program.Rel` on a restricted reader, then
 moves it to every memory by re-choosing its temporaries (`transfer`). From `Program.RelQ` the tree
 satisfies `Tree.Every Q` (`Program.RelQ.tree`), and re-choosing keeps it when `Q` does not read the
 temporaries (`QOffTemps`, B1/Main/RelInQ's `every_retemp`).
 
 * `relAtInT_transfer_every`: `relAtIn_transfer` by a tree satisfying `Tree.Every Q`;
-* `completeAt_of_relQ_pureBatF`: `completeAt_of_rel_pureBatF` with `Tree.Every Q` of its trees.
+* `completeAt_of_relQ_pureBat`: `completeAt_of_rel_pureBat` with `Tree.Every Q` of its trees.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -48,12 +48,11 @@ theorem relAtInT_transfer_every (hF : P.Fresh) (hQ : QOffTemps P Q) {t : Tree} {
     (hp : t.Placed P fs cert (fp, fp + t.block fs P.loop))
     (hl : t.LoadsIn P fs cert R (fp, fp + t.block fs P.loop))
     (hD : ∀ i, D i → t.Data P fs cert (fp, fp + t.block fs P.loop) i) (hE : t.Every Q) (rd : Reader)
-    (hT : rd.rows = rd0.rows ∧ rd.out = rd0.out ∧ rd.free = rd0.free)
     (hag : ∀ i, R i ∨ t.Data P fs cert (fp, fp + t.block fs P.loop) i →
       rd (addressOfIndex i) = rd0 (addressOfIndex i))
     (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) :
     RelAtInT P fs cert rd R D fp (t.total fs) f args rets fun t => t.Every Q := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := transfer (rd := rd) hF hT hdef hv hp hl hag
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := transfer (rd := rd) hF hdef hv hp hl hag
   refine ⟨_, ⟨h1.trans hn, h2, h3 hb, ?_, h5, ?_, fun i hi => ?_⟩, every_retemp hQ t _ hE⟩ <;>
     rw [block_retemp]
   · exact h4
@@ -72,33 +71,32 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **`completeAt_of_rel_pureBatF` by a tree satisfying `Q` at every node**: the callee's
-`Program.RelQ` on the memories that hold the caller's words and read the `KECCAK` table freely, `Q`
-off the temporaries. -/
-theorem completeAt_of_relQ_pureBatF {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
+/-- **`completeAt_of_rel_pureBat` by a tree satisfying `Q` at every node**: the callee's
+`Program.RelQ` on the memories that hold the caller's words, `Q` off the temporaries. -/
+theorem completeAt_of_relQ_pureBat {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Q : FnId → Val → Prop} (hQ : QOffTemps coreProgram Q) {Lin : Layout} {args rets : List E}
-    (h : ∀ rd : Reader, rd.free = true → MemL rd Lin → coreProgram.RelQ rd Q g args rets) (k : ℕ) {B : ℕ}
+    (h : ∀ rd : Reader, MemL rd Lin → coreProgram.RelQ rd Q g args rets) (k : ℕ) {B : ℕ}
     (hB : ∀ rd (t : Tree), t.name = g → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.total fs ≤ B) :
     CompleteAtDTB fs cert k g Lin args (Returns rets) (fun t => t.Every Q) B := by
   intro fp
   classical
-  by_cases hex : ∃ rd1, LowDef k rd1 ∧ MemL rd1 Lin
+  by_cases hex : ∃ rd1, MemL rd1 Lin
   swap
   · exact ⟨0, [], rets, [], Nat.zero_le _, ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
-  obtain ⟨rd1, hl1, h1⟩ := hex
+      fun rd _ hL => absurd ⟨rd, by simpa using hL⟩ hex⟩
+  obtain ⟨rd1, h1⟩ := hex
   set rd0 := Main.restrict rd1 (RegionL Lin)
   have h0 : MemL rd0 Lin := Main.memL_restrict h1 fun i hi => hi
   have hsupp := Main.restrict_supp' rd1 (RegionL Lin)
-  obtain ⟨t, hn, hv, hb, hE⟩ := (h rd0 hl1.free_eq h0).tree coreProgram_wf
+  obtain ⟨t, hn, hv, hb, hE⟩ := (h rd0 h0).tree coreProgram_wf
   have hlr := Main.loadsR_of_supp hsupp t hv
   refine ⟨t.total fs, [], rets, [], hB rd0 t hn hv hb, ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-    fun rd hl hL => ?_⟩
+    fun rd _ hL => ?_⟩
   have hL' : MemL rd Lin := by simpa using hL
   refine relAtInT_transfer_every (fs := fs) (cert := cert) (fp := fp) coreProgram_fresh hQ hn hv hb
     (placed_of_pure hS t hv hb (hn ▸ hg) _) (loadsIn_of_loadsR t _ _ hlr)
-    (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq) hE rd (LowDef.table_eq hl hl1 :)
+    (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq) hE rd
     (fun i hi => hi.elim (fun hi => ?_) fun hd => (not_data_of_pure hS t hv hb (hn ▸ hg) _ i hd).elim)
     (fun A hA => ?_)
   · rw [Main.memL_agree hL' h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]

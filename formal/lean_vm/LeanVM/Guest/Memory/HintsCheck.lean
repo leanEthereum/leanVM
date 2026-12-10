@@ -141,7 +141,7 @@ noncomputable def hintNoHeap (h : Hint) : Bool :=
 noncomputable def atomNoHeap (a : Atom) : Bool :=
   Atom.rec (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
-    (fun _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true)
+    (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true)
     (fun h => hintNoHeap h) (fun _ _ => true) a
 
 /-- A hint reading no heap word: no `log2Ceil` of heap bits, by the recursor. -/
@@ -154,7 +154,7 @@ noncomputable def hintNoRead (h : Hint) : Bool :=
 noncomputable def atomNoRead (a : Atom) : Bool :=
   Atom.rec (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
-    (fun _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true)
+    (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true)
     (fun h => hintNoRead h) (fun _ _ => true) a
 
 /-- **A statement without heap hints whose callees pass `p`**, by the recursors. -/
@@ -213,7 +213,7 @@ def vEqK (a b : V) : Bool := Nat.beq a.idx b.idx && decide (a = b)
 noncomputable def atomKeepK (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => false) (fun _ _ _ => false) (fun _ _ => false)
     (fun _ _ _ => true) (fun _ _ => false) (fun _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false)
-    (fun _ _ _ _ _ => false) (fun _ _ => false)
+    (fun _ _ _ _ => false) (fun _ _ => false)
     (fun h => Hint.rec (motive := fun _ => Bool) (fun _ _ => false) (fun _ _ _ _ => false) (fun _ _ _ => false)
       (fun _ _ _ _ _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false) (fun _ _ _ _ => false)
       (fun _ _ => false) (fun _ _ => true) (fun _ _ => true) (fun _ => false) h)

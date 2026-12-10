@@ -56,7 +56,7 @@ def freeHintsAt (C : Ctx) (pc : ℕ) (m : FreeM) : FreeM := (pcHints C pc).foldl
 /-- **A pc on the machine**: its hints, then a `KECCAK` taking a hinted value takes the pending entry. -/
 def freeStep (C : Ctx) (m : FreeM) (pc : ℕ) : FreeM :=
   match C.ops[pc]? with
-  | some (.keccak _ _ _ _ f) => if f.free then ((freeHintsAt C pc m).1, none) else freeHintsAt C pc m
+  | some (.keccak _ _ _ f) => if f.free then ((freeHintsAt C pc m).1, none) else freeHintsAt C pc m
   | _ => freeHintsAt C pc m
 
 /-- The machine after the pcs `pcs`. -/
@@ -65,7 +65,7 @@ def freeRun (C : Ctx) (m : FreeM) (pcs : List ℕ) : FreeM := pcs.foldl (freeSte
 /-- The value the `KECCAK` at a pc takes (`kFree`), none for another instruction. -/
 def freeValAt (C : Ctx) (m : FreeM) (pc : ℕ) : List (Vector UInt8 18) :=
   match C.ops[pc]? with
-  | some (.keccak _ _ _ _ f) => [kFree f (freeHintsAt C pc m).2]
+  | some (.keccak _ _ _ f) => [kFree f (freeHintsAt C pc m).2]
   | _ => []
 
 /-- **The values the `KECCAK`s at the pcs `pcs` take**, in order. -/
@@ -79,7 +79,7 @@ def vTrace (C : Ctx) (pcs : List ℕ) (j : ℕ) : Vector UInt8 18 :=
 
 /-- **Each `KECCAK` taking a hinted value finds an entry pending that gives one**, on a run on the pcs `pcs`. -/
 def FreeHinted (C : Ctx) (pcs : List ℕ) : Prop :=
-  ∀ k pc ins tok out imm f, pcs[k]? = some pc → C.ops[pc]? = some (.keccak ins tok out imm f) → f.free = true →
+  ∀ k pc ins out imm f, pcs[k]? = some pc → C.ops[pc]? = some (.keccak ins out imm f) → f.free = true →
     (kHint f (freeHintsAt C pc (freeRun C FreeM.init (pcs.take k))).2).isSome = true
 
 theorem freeVals_append (C : Ctx) : ∀ (m : FreeM) (a b : List ℕ),
@@ -91,8 +91,8 @@ theorem freeVals_append (C : Ctx) : ∀ (m : FreeM) (a b : List ℕ),
 
 /-- **The value of the `KECCAK` at index `k` of the pcs**, its index among their `KECCAK`s the number before it:
 `kFree` of the entry pending after its pc's hints. -/
-theorem vTrace_at {C : Ctx} {pcs : List ℕ} {k pc : ℕ} {ins : Array ℕ} {tok out : ℕ} {imm : K} {f : KeccakFlags}
-    (hget : pcs[k]? = some pc) (hop : C.ops[pc]? = some (.keccak ins tok out imm f)) :
+theorem vTrace_at {C : Ctx} {pcs : List ℕ} {k pc : ℕ} {ins : Array ℕ} {out : ℕ} {imm : K} {f : KeccakFlags}
+    (hget : pcs[k]? = some pc) (hop : C.ops[pc]? = some (.keccak ins out imm f)) :
     vTrace C pcs (freeVals C FreeM.init (pcs.take k)).length =
       kFree f (freeHintsAt C pc (freeRun C FreeM.init (pcs.take k))).2 := by
   obtain ⟨hk, hpc⟩ := List.getElem?_eq_some_iff.mp hget
@@ -116,12 +116,13 @@ theorem pcIdx_gpow {p : ℕ} (hp : p < 2 ^ 63) : pcIdx (g ^ p) = p := by
   rw [e]
   exact gpow_inj h.choose_spec.1 hp h.choose_spec.2
 
-/-- **The pcs of the reference run's first `n` steps.** -/
-noncomputable def refPcs {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (n : ℕ) : List ℕ :=
-  (List.range n).map fun k ↦ ((run prog img k Registers.initial).map fun r ↦ pcIdx r.pc).getD 0
+/-- **The pcs of the reference run's first `n` steps**, with the hinted values `free`. -/
+noncomputable def refPcs {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (free : Registers K → Vector UInt8 18)
+    (n : ℕ) : List ℕ :=
+  (List.range n).map fun k ↦ ((run prog img free k Registers.initial).map fun r ↦ pcIdx r.pc).getD 0
 
-theorem refPcs_take {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) {k n : ℕ} (h : k ≤ n) :
-    (refPcs prog img n).take k = refPcs prog img k := by
+theorem refPcs_take {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (free : Registers K → Vector UInt8 18)
+    {k n : ℕ} (h : k ≤ n) : (refPcs prog img free n).take k = refPcs prog img free k := by
   simp only [refPcs, ← List.map_take, List.take_range, Nat.min_eq_left h]
 
 end
