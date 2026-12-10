@@ -50,7 +50,7 @@ leanSPHINCS is SLH-DSA~\cite{fips205} on Keccak-256, with WOTS$^+$C~\cite{sphinc
 \begin{tabular}{@{}ll@{}}
 \toprule
 Hash value $n$ & \hashBytes{} bytes\\
-Security & target of \securityBits{} bits SUF-CMA in the classical random-permutation model (Section~\ref{sec:security})\\
+Security & \securityBits{} bits SUF-CMA in the classical random-permutation model, proved in Lean (Section~\ref{sec:security})\\
 Public key & \publicKeyBytes{} bytes, $P\cat\rt$\\
 Secret key & 32 bytes, $S$\\
 Signatures & at most $340\,000$ a key, from the first $2^{10}$ leaves of the top tree\\
@@ -203,7 +203,9 @@ about $6.42\cdot10^5$, with $1/p\approx1719$ encoding attempts per layer (Sectio
 
 \section{Security}
 \label{sec:security}
-Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it, so the signer's searches (steps~3 and~7) cost the adversary nothing. The target is a winning probability of at most $(q+q_0)/2^{143}$ for $q_s=340\,000$, with $q_0$ independent of the adversary. This document proves no such bound: it states the target and computes the FORS term below. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
+Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it, so the signer's searches (steps~3 and~7) cost the adversary nothing.
+
+\paragraph{The bound.} For every $q$ and every adversary with budget $q$ and at most $q_s=340\,000$ signing requests, the adversary wins with probability at most $(q+815)/2^{143}$. Lean~4 proves it in the end statement \texttt{Sphincs.LeanSphincsStronglyUnforgeable} of \texttt{formal/Statement/LeanSphincs.lean} (proof \texttt{Sphincs.leanSphincsStronglyUnforgeable}), for this document's scheme and its bytes, in the random-permutation model above, with the secret key uniform. The constant $815$ is below the $829$ calls of the permutation one verification makes. A key past its $340\,000$ signatures, which the signer does not count, is outside the bound: keeping within it is the key holder's duty. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
 
 \paragraph{The FORS term.} A digest selects an index, uniform among the $2^{28}$, and a leaf in each of the 16 trees of its FORS instance. Each of the $q_s$ signatures selects an index uniform among the $2^{20}$ whose top leaf is kept (step~3), selects its leaves the same way, and reveals one secret per tree. A query's index is kept with probability $2^{-8}$, and an instance that no signature selected has no revealed secret, so a query selects only revealed leaves with probability at most
 \[
