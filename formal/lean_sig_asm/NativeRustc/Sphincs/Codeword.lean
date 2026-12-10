@@ -7,7 +7,7 @@ public import NativeRustc.Sphincs.Address
 
 A byte of the statement's big-endian number `toNat` of a byte string is the byte
 (`toNat_div_mod`); the statement's `v` digits of a 32-byte hash are `digits`' nibbles
-(`digits_eq`), so the codeword test is the statement's (`codeword_eq`).
+(`digits_eq_hash`), so the codeword test is the statement's (`codeword_eq`).
 -/
 
 @[expose] public section
@@ -95,7 +95,7 @@ theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 36) :
   · rw [h2]; simp
 
 /-- **The statement's digits** of a 32-byte hash are `digits`' nibbles. -/
-theorem digits_eq (h : List UInt8) (hh : h.length = 32) :
+theorem digits_eq_hash (h : List UInt8) (hh : h.length = 32) :
     (List.range 36).map (fun i ↦ _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16) =
       (digits h).map UInt8.toNat := by
   apply List.ext_getElem (by simp [digits])
@@ -109,7 +109,7 @@ theorem codeword_eq (h : List UInt8) (hh : h.length = 32) :
     codeword h = if ((List.range 36).map fun i ↦
         _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16).sum = _root_.Sphincs.targetSum
       then some (digits h) else none := by
-  rw [digits_eq h hh, codeword]
+  rw [digits_eq_hash h hh, codeword]
   rfl
 
 end NativeRustc.Sphincs

@@ -82,7 +82,7 @@ theorem wotsLeaf_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
     rw [encoding, encodeInput, hc, key_adrs hk]
     rfl
   have hlen : (encoding P key M (be32Of (sig.take 4))).length = 32 := length_hashBytes _
-  have hx := digits_eq _ hlen
+  have hx := digits_eq_hash _ hlen
   unfold _root_.Sphincs.wotsPublicKeyFromSignature
   simp only [Id.run_bind, run_digits, ← hh, hx]
   unfold wotsLeaf encode
