@@ -67,6 +67,8 @@ const CTX_WORDS: usize = 10;
 /// `is_valid_encoding_of_a_leanisa_program`; callers on untrusted bytecode must validate it
 /// externally to match `crates/verifier::Bytecode::new`.
 #[cfg_attr(target_os = "none", unsafe(no_mangle))]
+// Let Rust callers emit the hosted entry without retaining a second verifier in the bindings' archive.
+#[cfg_attr(not(target_os = "none"), inline)]
 pub unsafe extern "C" fn leanvm_verify(ctx: *mut u64) -> u64 {
     // SAFETY: the caller's contract, the context's first words readable.
     let c: [u64; CTX_WORDS] = unsafe { core::ptr::read(ctx as *const [u64; CTX_WORDS]) };
