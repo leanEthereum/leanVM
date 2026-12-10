@@ -161,8 +161,8 @@ def HeapBuf(n) -> _Elt:
 
 def StackBuf(n: int) -> _Elt:
     """Allocate `n` consecutive frame (stack) cells. A size-2 StackBuf holds a
-    256-bit value and is a valid `keccak` operand; a size-3 one holds a digest
-    and a sponge state's token."""
+    256-bit value and is a valid `keccak` operand; a size-13 one holds a sponge
+    state."""
     _ = n
     return _Elt()
 
@@ -237,10 +237,10 @@ def keccak(
     cell keeps bytes 16 and 17 and is zero above them. `imm=`, a compile-time
     64-bit word, is added to the high limb of message cell 2.
 
-    `state=` makes it the Fiat-Shamir duplex step, with no padding: the eight
-    message cells are added to lanes 0..16 of the state whose token `state`
-    holds (a 3-cell run a keccak wrote, or its token cell), its other lanes
-    kept. `out` is then a 3-cell run: the digest, then the new state's token.
+    `state=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
+    padding: the eight message cells are lanes 0..16, lanes 16..25 are those of
+    `state` (a 13-cell run, or a pointer to one), and `out` is a 13-cell run,
+    the new state.
 
     Message and output operands are StackBufs or slices `buf[lo:hi]` of the right
     size, or lists of words (a literal `0` is known to be zero); heap runs are
@@ -261,14 +261,13 @@ def keccak_cells(
     """The leanVM hash of the message `cells` holds (a StackBuf, a slice with
     compile-time bounds, a list of words, or a comprehension over `unroll`), its
     first `len` bytes (all of them by default, and past `len` as for `keccak`),
-    136 bytes a `KECCAK` instruction, each block continuing the one before it
-    through a token. `out`, `trunc` and `imm` are as for `keccak`.
+    136 bytes a `KECCAK` instruction, each block XORed into the state the one
+    before it wrote. `out`, `trunc` and `imm` are as for `keccak`.
 
-    `state` continues the hash whose token it holds (a 3-cell run a keccak wrote,
-    or its token cell), whose message so far is a whole number of 17-cell block
-    pairs. `final=0` absorbs the cells zero-extended to whole blocks, with no
-    padding, and writes the state's token into the last cell of a 3-cell `out`.
-    A token is continued once."""
+    `state` continues a hash at a block boundary from its 13-cell state (a run,
+    or a pointer to one), its rate in the even layout. `final=0` absorbs the
+    cells zero-extended to whole blocks, with no padding, and writes the state
+    into a 13-cell `out`, its rate in the even layout."""
     _ = cells, out, state, len, final, trunc, imm
 
 
@@ -277,12 +276,13 @@ def free_skip(*, free: str) -> None:
     pops per iteration constant."""
 
 
-def keccak_row(cells, out, *, tok=None, imm: Optional[int] = None, free: Optional[str] = None, **flags) -> None:
+def keccak_row(cells, out, *, cap=None, imm: Optional[int] = None, free: Optional[str] = None, **flags) -> None:
     """One `KECCAK` with every operand named and no padding added: `cells` the
     nine message cells (a list; a literal 0 the shared zero cell, the 7th and
-    8th read as a run), `out` the stack run the flags write (`out`, `out + 1`,
-    the token at `out + 2`), `tok` a linked row's token, `free` the hint stream
-    of the hinted value. `flags` are `isa::KeccakFlags`'s: `odd`, `w0`, `w1`,
-    `trunc`, `more`, `cont`, `kp`, `start`, `chain`, `node_l`, `node_r`, `dig`,
-    `enc` (0 or 1), `shift` and `sw` (0 to 7)."""
-    _ = cells, out, tok, imm, free, flags
+    8th read as a run), `out` the stack run the flags write (13 cells under
+    `st`, 2 under `w1`, else 1), `cap` the four capacity cells (a run, zero by
+    default), `free` the hint stream of the hinted value. `flags` are
+    `isa::KeccakFlags`'s: `odd`, `w0`, `w1`, `trunc`, `st`, `out_odd`, `kp`,
+    `start`, `chain`, `node_l`, `node_r`, `dig`, `enc` (0 or 1), `shift` and
+    `sw` (0 to 7)."""
+    _ = cells, out, cap, imm, free, flags
