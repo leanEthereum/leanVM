@@ -15,12 +15,14 @@ import NativeRustcArm.Code.Sphincs.SphincsVerify
 import NativeRustcArm.Code.Sphincs.WotsLeaf
 import NativeRustcArm.Code.Sphincs.TreeFold
 import SphincsAsm.Statement.Arm
+import NativeRustcArm.Code.Xmss.XmssVerify
+import XmssAsm.Statement.Arm
 
 /-!
 # AArch64 Kraken `step1` trace for the emulator lockstep (`lockstep-arm`)
 
-Runs the nine proved functions (`SphincsAsm.Statement.Arm.verifyCodes`) from `sphincs_verify`'s
-entry with Kraken's `Directives.interp` (the step of `step1`) on the proved programs placed at the addresses of a layout JSON, and writes
+Runs the proved functions of one scheme (`--scheme sphincs`: the nine of `sphincs_verify`;
+`--scheme xmss`: the seven of `xmss_verify`) from the verifier's entry with Kraken's `Directives.interp` (the step of `step1`) on the proved programs placed at the addresses of a layout JSON, and writes
 the state after each step to standard output, for `run/lockstep_arm.py` to compare with an
 emulator that runs the linked ELF's bytes.
 
@@ -33,11 +35,11 @@ starts from the same one.
 
 namespace LockstepArm
 
-open Lean NativeRustc.ElfWitness NativeRustcArm SphincsAsm.Statement SphincsAsm.Statement.Arm
+open Lean NativeRustc.ElfWitness NativeRustcArm
 
 def stackTop : UInt64 := 0x70000000
 /-- Bytes below `stackTop` that hold `0xa5` at entry: more than the proved frame
-(`sphincsStackSize`), so that a write below the frame would show in the final comparison. -/
+(`Scheme.stackSize`), so that a write below the frame would show in the final comparison. -/
 def stackRegion : Nat := 0x10000
 def pkAddr : UInt64 := 0x10000000
 def msgAddr : UInt64 := 0x10001000
@@ -45,6 +47,57 @@ def sigAddr : UInt64 := 0x10002000
 def retAddr : UInt64 := 0x12345000
 /-- The entry value of `X19 + k`, for the callee-saved `X19` to `X29`. -/
 def calleeSaved (k : Nat) : UInt64 := 0x1919191919191919 + UInt64.ofNat k
+
+/-- What the lockstep runs for one scheme: the proved programs in the order of the layout's
+sections, the `.rodata` tables as (key in the layout JSON, label, bytes), the entry, the proved
+frame and the input sizes. -/
+structure Scheme where
+  fns : List (String × Program)
+  tables : List (String × String × List UInt8)
+  entry : String
+  stackSize : Nat
+  pkSize : Nat
+  msgSize : Nat
+  sigSize : Nat
+
+def sphincs : Scheme where
+  fns := [
+    (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code),
+    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
+    (Common.KeccakF.entryLabel, Common.KeccakF.code),
+    (Common.Update.entryLabel, Common.Update.code),
+    (Common.Finalize.entryLabel, Common.Finalize.code),
+    (Common.Hash.entryLabel, Common.Hash.code),
+    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
+    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
+  tables := [
+    ("rc", roundConstantsLabel, SphincsAsm.Statement.Arm.roundConstsBytes),
+    ("one", oneByteLabel, SphincsAsm.Statement.Arm.oneByteBytes),
+    ("frame", frameLabel, SphincsAsm.Statement.Arm.frameBytes)]
+  entry := Sphincs.SphincsVerify.entryLabel
+  stackSize := SphincsAsm.Statement.Arm.sphincsStackSize
+  pkSize := SphincsAsm.Statement.pkSize
+  msgSize := SphincsAsm.Statement.msgSize
+  sigSize := SphincsAsm.Statement.sigSize
+
+def xmss : Scheme where
+  fns := [
+    (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code),
+    (Xmss.XmssVerify.entryLabel, Xmss.XmssVerify.code),
+    (Common.KeccakF.entryLabel, Common.KeccakF.code),
+    (Common.Update.entryLabel, Common.Update.code),
+    (Common.Finalize.entryLabel, Common.Finalize.code),
+    (Common.Hash.entryLabel, Common.Hash.code)]
+  tables := [
+    ("rc", roundConstantsLabel, XmssAsm.Statement.Arm.roundConstsBytes),
+    ("frame", XmssAsm.Statement.Arm.framedContextLabel, XmssAsm.Statement.Arm.framedContextBytes)]
+  entry := Xmss.XmssVerify.entryLabel
+  stackSize := XmssAsm.Statement.Arm.xmssStackSize
+  pkSize := XmssAsm.Statement.pkSize
+  msgSize := XmssAsm.Statement.msgSize
+  sigSize := XmssAsm.Statement.sigSize
 
 def storeArr (d : DataMem) (base : UInt64) (bs : ByteArray) : DataMem := Id.run do
   let mut m := d
@@ -99,32 +152,19 @@ def record (st : MachineState) : ByteArray := Id.run do
     r.X23, r.X24, r.X25, r.X26, r.X27, r.X28, r.X29, r.X30, r.SP, nzcv]
   return vals.foldl pushU64 (ByteArray.emptyWithCapacity 272)
 
-def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UInt32 := do
+def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UInt32 := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
-  let fnSpecs : List (String × Program) := [
-    (Common.Memcpy.entryLabel, Common.Memcpy.code),
-    (Common.Memset.entryLabel, Common.Memset.code),
-    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
-    (Common.KeccakF.entryLabel, Common.KeccakF.code),
-    (Common.Update.entryLabel, Common.Update.code),
-    (Common.Finalize.entryLabel, Common.Finalize.code),
-    (Common.Hash.entryLabel, Common.Hash.code),
-    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
-    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)
-  ]
   let mut secs : List (FlatSec Instr ConstExpr) := []
-  for (sym, prog) in fnSpecs do
+  for (sym, prog) in scheme.fns do
     let v ← IO.ofExcept ((← IO.ofExcept (funcsJson.getObjVal? sym)).getObjValAs? Nat "vaddr")
     secs := secs ++ [{ vaddr := v, prog := prog, dirSizes := [], byteLen := countArmInstrs prog * 4 }]
-  let rc ← IO.ofExcept (rodataJson.getObjValAs? Nat "rc")
-  let one ← IO.ofExcept (rodataJson.getObjValAs? Nat "one")
-  let frame ← IO.ofExcept (rodataJson.getObjValAs? Nat "frame")
-  secs := secs ++ [
-    { vaddr := rc, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [], byteLen := roundConstsBytes.length },
-    { vaddr := one, prog := [.label oneByteLabel, .byteArray ⟨oneByteBytes.toArray⟩], dirSizes := [], byteLen := oneByteBytes.length },
-    { vaddr := frame, prog := [.label frameLabel, .byteArray ⟨frameBytes.toArray⟩], dirSizes := [], byteLen := frameBytes.length }]
+  let mut tables : List (UInt64 × String × List UInt8) := []
+  for (key, lbl, bytes) in scheme.tables do
+    let v ← IO.ofExcept (rodataJson.getObjValAs? Nat key)
+    secs := secs ++ [{ vaddr := v, prog := [.label lbl, .byteArray ⟨bytes.toArray⟩], dirSizes := [], byteLen := bytes.length }]
+    tables := tables ++ [(UInt64.ofNat v, lbl, bytes)]
   let sorted := sortByVaddr secs
   let exe : Executable := Kraken.Layout.apply (arm4Layout (flatStartAddr sorted)) (flattenProg (.int64 0) sorted)
   let mut pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)) := {}
@@ -141,9 +181,7 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
       pend := #[]
   let labels : Labels := { label := fun l => labelMap.getD l (-1) }
   let slowLabels := Executable.labels exe
-  for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
-      Common.Hash.entryLabel, Sphincs.WotsLeaf.entryLabel, Sphincs.TreeFold.entryLabel,
-      roundConstantsLabel, oneByteLabel, frameLabel] do
+  for l in scheme.fns.map (·.1) ++ scheme.tables.map (·.2.1) do
     if labels.label l != slowLabels.label l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
@@ -151,29 +189,27 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
   let pk ← IO.FS.readBinFile pkPath
   let msg ← IO.FS.readBinFile msgPath
   let sig ← IO.FS.readBinFile sigPath
-  if pk.size != pkSize || msg.size != msgSize || sig.size != sigSize then
-    IO.eprintln s!"input sizes {pk.size}, {msg.size}, {sig.size}: expected {pkSize}, {msgSize}, {sigSize}"
+  if pk.size != scheme.pkSize || msg.size != scheme.msgSize || sig.size != scheme.sigSize then
+    IO.eprintln s!"input sizes {pk.size}, {msg.size}, {sig.size}: expected {scheme.pkSize}, {scheme.msgSize}, {scheme.sigSize}"
     return 2
   let stackLow := stackTop - UInt64.ofNat stackRegion
   let mut d : DataMem := ∅
   d := storeArr d stackLow ⟨Array.replicate stackRegion 0xa5⟩
-  d := storeArr d (UInt64.ofNat rc) ⟨roundConstsBytes.toArray⟩
-  d := storeArr d (UInt64.ofNat one) ⟨oneByteBytes.toArray⟩
-  d := storeArr d (UInt64.ofNat frame) ⟨frameBytes.toArray⟩
+  for (v, _, bytes) in tables do
+    d := storeArr d v ⟨bytes.toArray⟩
   d := storeArr d pkAddr pk
   d := storeArr d msgAddr msg
   d := storeArr d sigAddr sig
-  let frameLow := stackTop - UInt64.ofNat sphincsStackSize
-  let readRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize), (pkAddr, pkSize), (msgAddr, msgSize),
-    (sigAddr, sigSize), (UInt64.ofNat rc, roundConstsBytes.length), (UInt64.ofNat one, oneByteBytes.length),
-    (UInt64.ofNat frame, frameBytes.length)]
-  let writeRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize)]
+  let frameLow := stackTop - UInt64.ofNat scheme.stackSize
+  let readRegions : List (UInt64 × Nat) := [(frameLow, scheme.stackSize), (pkAddr, scheme.pkSize),
+    (msgAddr, scheme.msgSize), (sigAddr, scheme.sigSize)] ++ tables.map fun (v, _, bytes) => (v, bytes.length)
+  let writeRegions : List (UInt64 × Nat) := [(frameLow, scheme.stackSize)]
   let regs : Reg64s := {
     SP := stackTop, X0 := pkAddr, X1 := msgAddr, X2 := sigAddr, X30 := retAddr
     X19 := calleeSaved 0, X20 := calleeSaved 1, X21 := calleeSaved 2, X22 := calleeSaved 3
     X23 := calleeSaved 4, X24 := calleeSaved 5, X25 := calleeSaved 6, X26 := calleeSaved 7
     X27 := calleeSaved 8, X28 := calleeSaved 9, X29 := calleeSaved 10 }
-  let entry : MachineState := ⟨{ regs := regs, dmem := d }, labels.label Sphincs.SphincsVerify.entryLabel⟩
+  let entry : MachineState := ⟨{ regs := regs, dmem := d }, labels.label scheme.entry⟩
   let out ← IO.getStdout
   let mut st := entry
   out.write (record st)
@@ -215,12 +251,18 @@ end LockstepArm
 
 open LockstepArm in
 public def main (args : List String) : IO UInt32 := do
-  match args with
-  | ["--layout", l, "--pk", pk, "--msg", msg, "--sig", sig, "--expect", e] =>
+  let usage := "usage: lockstep-arm [--scheme sphincs|xmss] --layout FILE --pk FILE --msg FILE --sig FILE --expect 0|1"
+  let (scheme?, rest) := match args with
+    | "--scheme" :: "sphincs" :: rest => (some sphincs, rest)
+    | "--scheme" :: "xmss" :: rest => (some xmss, rest)
+    | "--scheme" :: _ => (none, [])
+    | rest => (some sphincs, rest)
+  match scheme?, rest with
+  | some scheme, ["--layout", l, "--pk", pk, "--msg", msg, "--sig", sig, "--expect", e] =>
     match e with
-    | "0" => run l pk msg sig 0
-    | "1" => run l pk msg sig 1
+    | "0" => run scheme l pk msg sig 0
+    | "1" => run scheme l pk msg sig 1
     | _ => IO.eprintln "--expect takes 0 or 1"; return 2
-  | _ =>
-    IO.eprintln "usage: lockstep-arm --layout FILE --pk FILE --msg FILE --sig FILE --expect 0|1"
+  | _, _ =>
+    IO.eprintln usage
     return 2
