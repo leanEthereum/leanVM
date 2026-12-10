@@ -503,6 +503,7 @@ LX_LEAF_TYPE = LX_LEAF_TYPE_PLACEHOLDER
 SP_TARGET_SUM = SP_TARGET_SUM_PLACEHOLDER
 SP_V = SP_V_PLACEHOLDER
 SP_CHAIN_STEPS = SP_CHAIN_STEPS_PLACEHOLDER
+SP_CHAIN_LENGTH = SP_CHAIN_STEPS + 1
 # A codeword's digits are dispatched one at a time, the encoding's first cell holding 2 SP_CELL_GROUPS of them, two a
 # byte.
 SP_CELL_GROUPS = 16
@@ -680,7 +681,7 @@ def fs_grind_squeeze(sp, rate, k: Const, cursor, tabs, bits: Const):
 @inline
 def fs_perm_pending(rec):
     # The permutation of a PEND_SLOTS record: its sponge, then the full rate waiting.
-    sp = fs_load(rec, 0, 1)
+    sp = rec[GEN ** 0]
     nxt = StackBuf(KECCAK_STATE)
     keccak([rec[GEN ** 1], rec[GEN ** 2]], [rec[GEN ** 3], rec[GEN ** 4]], nxt, tail=[rec[GEN ** 5], rec[GEN ** 6], rec[GEN ** 7], rec[GEN ** 8]], state=sp)
     return nxt
@@ -694,16 +695,9 @@ def fs_ptr(sp):
 
 
 @inline
-def fs_load(rec, field: Const, stride: Const):
-    # A record's carried sponge, at `field`.
-    sp = rec[GEN ** (field * stride)]
-    return sp
-
-
-@inline
 def fs_store(rec, field: Const, stride: Const, sp):
-    # Store permutation output `sp`'s carried sponge as fs_load reads it.
-    p = fs_ptr(sp)
+    # Store permutation output `sp`'s carried sponge, a pointer to its cells, at `field`.
+    p = addr(sp)
     rec[GEN ** (field * stride)] = p
     return
 
@@ -1137,7 +1131,7 @@ def sumcheck_round4(rd, msg_cursor, claim, tabs):
     # split h(0) + h(1) == claim fixes, so the verifier derives that one and reads h
     # at the challenge by Horner. Nothing is reapplied: no eq factor, no separate
     # term for the tables still waiting, and the eq point is not read here at all.
-    sp = fs_load(rd, ROUND_FS, 1)
+    sp = rd[GEN ** ROUND_FS]
     rate = StackBuf(8)
     c0, msg_cursor = fs_next(rate, 0, msg_cursor)
     c2, msg_cursor = fs_next(rate, 1, msg_cursor)
@@ -1150,11 +1144,10 @@ def sumcheck_round4(rd, msg_cursor, claim, tabs):
     return msg_cursor, c0 + y * (claim + y1 * (c2 + y1 * c3)), y
 
 
-def batch_sumcheck(fs0, msgs, running, point, tabs, n_rounds: Const):
+def batch_sumcheck(sp, msgs, running, point, tabs, n_rounds: Const):
     # The rounds of a claim-batching sumcheck: two hinted values per round
     # (g(1) and g(inf)) and the degree-two round's nonce, if any, the split fixing the
     # third against the running claim, and the challenges collected into `point`.
-    sp = fs0
     for rd in unroll(0, n_rounds):
         rate = StackBuf(8)
         msg_g1, c = fs_next(rate, 0, msgs * GEN ** (BC_ROUND_WORDS * rd))
@@ -1228,10 +1221,9 @@ def verify_merkle_cap(cap, flags, depth: Const):
 
 
 @inline
-def opening_round(fs0, cursor, claim, tabs, alphas, coefs):
+def opening_round(sp, cursor, claim, tabs, alphas, coefs):
     # One fold round: the four scalars [u0, w, c0, c1], grind, then alpha, beta. The
     # row folds read alpha, beta at coefs[0..2]; alpha is also the point's coordinate.
-    sp = fs0
     msg = StackBuf(8)
     u0, cursor = fs_next(msg, 0, cursor)
     w, cursor = fs_next(msg, 1, cursor)
@@ -1248,11 +1240,10 @@ def opening_round(fs0, cursor, claim, tabs, alphas, coefs):
     return fs_ptr(sp), cursor, out
 
 
-def opening_message(fs0, cursor, out, n: Const, nonce: Const):
+def opening_message(sp, cursor, out, n: Const, nonce: Const):
     # n stream words into out, then, with `nonce`, a grinding nonce, then the
     # permutation the next challenge comes from. Returns that output's first cell (the
     # challenge), its second (where the proof of work is), its pointer (`fs_ptr`) and the cursor.
-    sp = fs0
     rate = StackBuf(8)
     for pos in unroll(0, n):
         if pos % 4 == 0:
@@ -1275,13 +1266,12 @@ def opening_message(fs0, cursor, out, n: Const, nonce: Const):
     return sp[0], sp[1], fs_ptr(sp), cursor
 
 
-def squeeze_point_from(fs0, first, point, n: Const):
+def squeeze_point_from(sp, first, point, n: Const):
     # n challenges whose first, `first`, a permutation already drew, the sponge its
     # state: the other n - 1 are fresh squeezes.
     point[GEN ** 0] = first
-    sp = fs0
     if const(n // 2 == 0):
-        out = fs0
+        out = sp
     else:
         no_rate = StackBuf(8)
         for x in unroll(1, n):
@@ -1291,11 +1281,10 @@ def squeeze_point_from(fs0, first, point, n: Const):
     return out
 
 
-def opening_tail_round(fs0, cursor, claim, tabs):
+def opening_tail_round(sp, cursor, claim, tabs):
     # One round of the closing sumcheck: h(0) + h(1) == claim fixes h's linear
     # coefficient, so c0 and c2 are sent and h(r) = c0 + r (claim + (1 + r) c2). Then
     # the round's grind.
-    sp = fs0
     rate = StackBuf(8)
     c0, cursor = fs_next(rate, 0, cursor)
     c2, cursor = fs_next(rate, 1, cursor)
@@ -1784,14 +1773,14 @@ def level_positions(word0, fs0, queries, tabs, squeezes_g, depth: Const, cap_dep
     decode_query_windows(word0, queries, tabs, depth, cap_depth)
     for xs in mul_range(GEN, squeezes_g):
         row = sqz * xs
-        row_cap = fs_load(row, 0, 1)
+        row_cap = row[GEN ** 0]
         no_rate = StackBuf(8)
         row_sp, packed_word = squeeze(row_cap, no_rate, 0)
         fs_store(row * GEN, 0, 1, row_sp)
         query_ptr = xs ** (FIELD_BITS // depth)
         decode_query_windows(packed_word, queries * query_ptr, tabs, depth, cap_depth)
-    sp = fs_load(sqz * squeezes_g, 0, 1)
-    return sp
+    last = sqz * squeezes_g
+    return last[GEN ** 0]
 
 
 def level_queries(lam, coefs, hs, queries, zeros, tabs, n_queries: Const, base: Const, folds: Const, leaf_cells: Const, depth: Const, cap_depth: Const, mu: Const, n_hs: Const, hs_bits: Const, final: Const):
@@ -1937,8 +1926,7 @@ def open_stacked(m_idx: Const, rate_sel, fs0, target, commit_root_0, commit_root
             level_roots[GEN ** (2 * lvl + 2)] = sent[GEN ** 0]
             level_roots[GEN ** (2 * lvl + 3)] = sent[GEN ** 1]
             ood_row = ood_z * GEN ** ((lvl + 1) * LIG_LOG_MSG_COLS_CAP)
-            fs0 = squeeze_point_from(fs0, z_first, ood_row, mu)
-            sp = fs0
+            sp = squeeze_point_from(fs0, z_first, ood_row, mu)
             rate = StackBuf(8)
             ood_y, cursor = fs_next(rate, 0, cursor)
             sp = fs_absorb_nonce(sp, rate, 1, cursor[GEN ** 0])
@@ -1952,9 +1940,8 @@ def open_stacked(m_idx: Const, rate_sel, fs0, target, commit_root_0, commit_root
         fs0 = match(log(rate_sel), range(0, LIG_N_RATES), lambda r: level_positions(word0, fs0, lvl_queries, tabs, squeezes_g, LIG_TREE_DEPTH[ml + r * LIG_RATE_STRIDE], LIG_CAP_DEPTH[ml + r * LIG_RATE_STRIDE]))
         if const(lvl != last):
             # The level's batching challenge, the query message's last squeeze.
-            sp = fs0
             no_rate = StackBuf(8)
-            sp, lam = squeeze(sp, no_rate, 0)
+            sp, lam = squeeze(fs0, no_rate, 0)
             lam_inv = 1 / (lam + is_zero(lam))  # any value at lam = 0, which scales every use
             fs0 = fs_ptr(sp)
         else:
@@ -2217,7 +2204,7 @@ def gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, g_bus_mu, tabs, stream
     # cell more; so each step's eight rounds read the cells the previous layer's wrote.
     x_layer = x_j * x_j * start_g
     layer = layers * x_layer ** LAYER_SLOTS
-    layer_cap = fs_load(layer, LAYER_FS, 1)
+    layer_cap = layer[GEN ** LAYER_FS]
     layer_rate = StackBuf(8)
     layer_sp, layer_lam, layer_cur = fs_grind_squeeze(layer_cap, layer_rate, 0, layer[GEN ** LAYER_CURSOR], tabs, GKR_COMBINER_GRIND_BITS)
     layer_vals = StackBuf(N_GKR_TREES)
@@ -2246,7 +2233,7 @@ def gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, g_bus_mu, tabs, stream
         y8 = y4 * y4
         pt = qrow * y8
         npt = nqrow * y8
-        sp = fs_load(rd, ROUND_FS, 1)
+        sp = rd[GEN ** ROUND_FS]
         cur = rd[GEN ** ROUND_CURSOR]
         claim = rd[GEN ** ROUND_CLAIM]
         for q in unroll(0, 8):
@@ -2262,7 +2249,7 @@ def gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, g_bus_mu, tabs, stream
     m8 = m4 * m4
     tpt = qrow * m8
     ntpt = nqrow * m8
-    tail_sp = fs_load(rd_last, ROUND_FS, 1)
+    tail_sp = rd_last[GEN ** ROUND_FS]
     tcur = rd_last[GEN ** ROUND_CURSOR]
     tclaim = rd_last[GEN ** ROUND_CLAIM]
     for q in unroll(0, 2 - odd):
@@ -2305,7 +2292,7 @@ def gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, g_bus_mu, tabs, stream
     return
 
 
-def verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, tabs, stream):
+def verify_bus_gkr(sp, cursor, g_bus_mu, zeta, tabs, stream):
     # ONE GKR grand product over the N_GKR_TREES trees (push, pull, then count), batched by powers of a combiner. Push and pull have
     # equal depth (matched blocks) and the count tree is padded with identity leaves
     # up to it (product unchanged), so a single sumcheck serves them all. Radix four
@@ -2325,7 +2312,6 @@ def verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, tabs, stream):
     assert log(g_bus_mu) < COUNT_BITS
     rounds = HeapBuf(gkr_sizes[g_bus_mu])
     gkr_pts = HeapBuf(gkr_sizes[g_bus_mu * GEN ** COUNT_BITS])
-    sp = fs0
     rate = StackBuf(8)
     # Push and pull's one root, then the count's.
     vals = StackBuf(N_GKR_TREES)
@@ -2572,7 +2558,7 @@ def padding_weight(rows, zeta, tau: Const):
     return (1 + top) * pad, lead, rest
 
 
-def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idxc_tab, gkr_leaves, tabs, bc_point, stream):
+def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idxc_tab, gkr_leaves, tabs, bc_point, stream):
     # Settle the bus against the six tables, in four steps: certify each side's
     # leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE
     # table sumcheck they all reduce to, and bind the public input. Pooled claims land
@@ -2589,7 +2575,6 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
     # decompose below pins each block's selector bits against this offset, forcing
     # κ-alignment. Pull's blocks mirror push's and share zeta, so only push and
     # count need offsets (pull's slots go unread).
-    sp = fs0
     rate = StackBuf(8)
     kb = StackBuf(N_TABLES + 2)  # kappa_base, in the frame
     kb[0] = 1
@@ -2938,7 +2923,7 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
         # cprod is the weight of a table that joins here; peq below is the rest
         zc_cprod[xk * GEN] = zc_cprod[xk] * rk
     zc_last = zc_rounds * g_zc_n ** ROUND_SLOTS
-    sp = fs_load(zc_last, ROUND_FS, 1)
+    sp = zc_last[GEN ** ROUND_FS]
     rate = StackBuf(8)
     cursor = zc_last[GEN ** ROUND_CURSOR]
     claim = zc_last[GEN ** ROUND_CLAIM]
@@ -3208,7 +3193,7 @@ def slice_weight(slices, top, top1, z: Const):
     return w
 
 
-def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, stream, first: Const):
+def keccak_layer(sp, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, stream, first: Const):
     # One layer (verifier::keccak::verify_layer): the claim on the states after
     # a round becomes one on the states before it. A claim's position weights are
     # never written out: they are the transpose of the linear layer applied to a
@@ -3216,7 +3201,6 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
     # record keeps, and what `keccak_form` evaluates them from.
     # The first layer starts with the committed outputs' value waiting in the sponge, its
     # two rate cells p0 and p1.
-    sp = fs0
     rate = StackBuf(8)
     if first == 1:
         rate[0] = p0
@@ -3280,7 +3264,7 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
         rd = rounds * xs
         pp = prev_point * xs ** KR_STEP
         pt = point * xs ** KR_STEP
-        round_sp = fs_load(rd, KR_FS, KR_CAP)
+        round_sp = rd[GEN ** (KR_FS * KR_CAP)]
         cur_i = rd[GEN ** (KR_CURSOR * KR_CAP)]
         run = rd[GEN ** (KR_CLAIM * KR_CAP)]
         for q in unroll(0, KR_STEP):
@@ -3307,7 +3291,7 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
     for x1 in mul_range(1, rem_g):
         rd = rem_rounds * x1
         r_eq = rem_prev[x1]
-        round_sp = fs_load(rd, KR_FS, KR_CAP)
+        round_sp = rd[GEN ** (KR_FS * KR_CAP)]
         cur_i = rd[GEN ** (KR_CURSOR * KR_CAP)]
         rate = StackBuf(8)
         g_1, cur_i = fs_next(rate, 0, cur_i)
@@ -3320,7 +3304,7 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
         nxt[GEN ** (KR_CURSOR * KR_CAP)] = cur_i
         nxt[GEN ** (KR_CLAIM * KR_CAP)] = rd[GEN ** (KR_CLAIM * KR_CAP)] + gap * g_1 + (r_eq + challenge * challenge) * g_2
     last = rem_rounds * rem_g
-    sp = fs_load(last, KR_FS, KR_CAP)
+    sp = last[GEN ** (KR_FS * KR_CAP)]
     cursor = last[GEN ** (KR_CURSOR * KR_CAP)]
     value = last[GEN ** (KR_CLAIM * KR_CAP)]
     # The bit position: degree three, the weights being one more multilinear factor.
@@ -3413,9 +3397,8 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
     return fs_ptr(sp), cursor
 
 
-def keccak_plain_rounds(fs0, cursor, value, point, tabs, n: Const):
+def keccak_plain_rounds(sp, cursor, value, point, tabs, n: Const):
     # n rounds of a degree-2 sumcheck with no equality factor, each grinding for its degree.
-    sp = fs0
     for i in unroll(0, n):
         rate = StackBuf(8)
         c0, cursor = fs_next(rate, 0, cursor)
@@ -3427,14 +3410,13 @@ def keccak_plain_rounds(fs0, cursor, value, point, tabs, n: Const):
     return fs_ptr(sp), cursor, value
 
 
-def keccak_claims(fs0, words, weights):
+def keccak_claims(sp, words, weights):
     # The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched
     # by the eq table e of KECCAK_WORD_BITS fresh challenges into a claim on the output words, weighed by e from 0, and
     # one on the input words, weighed by e from KECCAK_INPUT_BASE: what the Keccak reduction takes. `words` are the
     # table's column evaluations from its output words on, the output words then the input words. Writes the output
     # words' weights into `weights`, then the input words' from KECCAK_OUT_WORDS on, and returns the sponge and what the
     # input words and the output words sum to under them.
-    sp = fs0
     no_rate = StackBuf(8)
     r_w = HeapBuf(KECCAK_WORD_BITS)
     for i in unroll(0, KECCAK_WORD_BITS):
@@ -3477,7 +3459,7 @@ def keccak_claims(fs0, words, weights):
     return fs_ptr(sp), in_value, out_value
 
 
-def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream):
+def verify_keccak(sp, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream):
     # KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down
     # to the committed states, every segment at once, then one opening of them. The last segment's output is the
     # permutation's: the table's claim on it at its point rho[..tau] (`keccak_claims`) weighs its words by `weights`'
@@ -3488,7 +3470,6 @@ def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals,
     # tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
     # The ring-switching map's challenges are drawn after it, by the caller, under
     # the batch grind.
-    sp = fs0
     no_rate = StackBuf(8)
     pack_g = tau_g * INV_GEN ** KECCAK_PACK_LOG
     y_g = pack_g * GEN ** KECCAK_SEG_LOG
@@ -3614,8 +3595,7 @@ def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals,
         rd_next[GEN ** OPEN_EQ_INST] = rd[GEN ** OPEN_EQ_INST] * (challenge1 + point[xt])
     opened = rounds * pack_g ** OPEN_SLOTS
     slot = z_vals * tau_g
-    fs0, cursor, value = keccak_plain_rounds(opened[GEN ** ROUND_FS], opened[GEN ** ROUND_CURSOR], opened[GEN ** ROUND_CLAIM], slot, tabs, QKECCAK_SLOT_LOG)
-    sp = fs0
+    sp, cursor, value = keccak_plain_rounds(opened[GEN ** ROUND_FS], opened[GEN ** ROUND_CURSOR], opened[GEN ** ROUND_CLAIM], slot, tabs, QKECCAK_SLOT_LOG)
     rate = StackBuf(8)
     for z in unroll(0, BASE_FIELD_BITS):
         if z % 4 == 0:
@@ -4057,7 +4037,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     fs0 = match(log(size_sel), range(0, LIG_N_LOG_SIZES), lambda s: squeeze_point_from(fs_out, z_first, ood_z, LIG_MIN_LOG_SIZE + s))
     ood_value = HeapBuf(1)
     # The bus's grind nonce joins the value: its permutation draws the first weight.
-    word0, pow_word, fs0, cursor = opening_message(fs0, cursor, ood_value, 1, 1)
+    word0, pow_word, sp, cursor = opening_message(fs0, cursor, ood_value, 1, 1)
 
     # ---- bus challenges ----
     # They fail with probability at most 2^mu / |E| (verifier::bus), so a grind of
@@ -4067,7 +4047,6 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     bus_grind = g_bus_mu * INV_GEN ** BUS_MIN_MU
     assert log(bus_grind) < BUS_GRIND_ARMS
     done = match(log(bus_grind), range(0, BUS_GRIND_ARMS), lambda d: bus_grind_check(pow_word, tabs, d))  # a match needs a target
-    sp = fs0
     no_rate = StackBuf(8)
     fp_w = HeapBuf(N_TUPLE_SLOTS)
     fp_w[GEN ** 0] = word0
@@ -4097,8 +4076,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
         rho[xk] = chi[xk]
     word_weights = HeapBuf(KECCAK_OUT_WORDS + KECCAK_IN_WORDS)
     fs0, in_value, out_value = keccak_claims(fs0, col_eval_words * GEN ** (KECCAK_OUT_POOL - N_BUS_CLAIMS), word_weights)
-    fs0, cursor = verify_keccak(fs0, cursor, tau_keccak_g, rho, word_weights, in_value, out_value, z_vals, slices, tabs, stream)
-    sp = fs0
+    sp, cursor = verify_keccak(fs0, cursor, tau_keccak_g, rho, word_weights, in_value, out_value, z_vals, slices, tabs, stream)
 
     # ---- stacked mixed opening: ring-switch front + claim combination ----
     # The opening's slices were read and bound above; this block only binds
@@ -4214,31 +4192,40 @@ def wots_chain(c0, tc, stream, i: Const, d: Const, steps: Const):
 
 
 @inline
-def th_node(c0, t, kn, a, cur, sib, out, z: Const, bit: Const, top: Const, at: Const, place: Const):
+def th_node(c0, t, kn, a, cur, sib, out, z: Const, bit: Const, at: Const, place: Const):
     # Node z of a tree, over node z - 1 (the slot cur[2 z - 2..2 z]) and its sibling, the left one by `bit`: T cell t,
-    # address word a, the padding past the values `kn`. Writes into the fresh slot cur[2 z..2 z + 2], or, when `top`,
-    # into out[at..at + 2] at byte `place`.
-    if const(top == 1):
-        if const(bit == 0):
-            keccak_row([c0, t, a, 0, kn[0], kn[1], kn[2], kn[3], CLOSE], out[at:at + 2], x0=cur[2 * z - 2:2 * z], x1=sib[2 * z - 2:2 * z], val=1, out_two=1, place=place)
-        else:
-            keccak_row([c0, t, a, 0, kn[0], kn[1], kn[2], kn[3], CLOSE], out[at:at + 2], x0=sib[2 * z - 2:2 * z], x1=cur[2 * z - 2:2 * z], val=1, out_two=1, place=place)
+    # address word a, the padding past the values `kn`. Writes out[at..at + 2] at byte `place`: a node below the top
+    # the fresh slot cur[2 z..2 z + 2] at byte 0.
+    if const(bit == 0):
+        keccak_row([c0, t, a, 0, kn[0], kn[1], kn[2], kn[3], CLOSE], out[at:at + 2], x0=cur[2 * z - 2:2 * z], x1=sib[2 * z - 2:2 * z], val=1, out_two=1, place=place)
     else:
-        if const(bit == 0):
-            keccak_row([c0, t, a, 0, kn[0], kn[1], kn[2], kn[3], CLOSE], cur[2 * z:2 * z + 2], x0=cur[2 * z - 2:2 * z], x1=sib[2 * z - 2:2 * z], val=1, out_two=1, place=0)
-        else:
-            keccak_row([c0, t, a, 0, kn[0], kn[1], kn[2], kn[3], CLOSE], cur[2 * z:2 * z + 2], x0=sib[2 * z - 2:2 * z], x1=cur[2 * z - 2:2 * z], val=1, out_two=1, place=0)
+        keccak_row([c0, t, a, 0, kn[0], kn[1], kn[2], kn[3], CLOSE], out[at:at + 2], x0=sib[2 * z - 2:2 * z], x1=cur[2 * z - 2:2 * z], val=1, out_two=1, place=place)
+    return
+
+
+@inline
+def key_blocks(c0, t, grid, states, n: Const):
+    # A one-time key's first n blocks over its input [c0, t] | grid, block b reading its cells from input cell 17 b // 2
+    # in the layout of its parity, the shared half cell through the limb with no lane. Block b writes its state into
+    # states[13 b..13 b + 13] in the next block's layout, whose rate cells the next XORs its cells into and whose
+    # capacity cells it reads. The caller writes the last block.
+    keccak_row([c0, t, grid[0], grid[1], grid[2], grid[3], grid[4], grid[5], grid[6]], states[0:KECCAK_STATE], out_all=1, out_odd=1)
+    for b in unroll(1, n):
+        m = 17 * b // 2 - 2
+        at = KECCAK_STATE * (b - 1)
+        x = StackBuf(9)
+        for j in unroll(0, 9):
+            x[j] = grid[m + j] + states[at + j]
+        keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], states[at + KECCAK_STATE:at + 2 * KECCAK_STATE], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, out_all=1, out_odd=(b + 1) % 2)
     return
 
 
 @inline
 def lx_group(c0, tc, stream, powers, product, encoded, g: Const, v: Const):
-    # The four chains of byte g of the digest at the digits of its value v, most significant first. Folds the digits'
-    # sum into `product`, in the exponent, and v into `encoded` where the digest holds byte g.
-    wots_chain(c0, tc, stream, const(4 * g), const((v // 64 % 4)), CHAIN_STEPS)
-    wots_chain(c0, tc, stream, const(4 * g + 1), const((v // 16 % 4)), CHAIN_STEPS)
-    wots_chain(c0, tc, stream, const(4 * g + 2), const((v // 4 % 4)), CHAIN_STEPS)
-    wots_chain(c0, tc, stream, const(4 * g + 3), const((v // 1 % 4)), CHAIN_STEPS)
+    # The DIGIT_GROUP chains of byte g of the digest at the digits of its value v, most significant first. Folds the
+    # digits' sum into `product`, in the exponent, and v into `encoded` where the digest holds byte g.
+    for r in unroll(0, DIGIT_GROUP):
+        wots_chain(c0, tc, stream, const(DIGIT_GROUP * g + r), const(v // CHAIN_LENGTH ** (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH), CHAIN_STEPS)
     return product * powers[DIGIT_SUMS[v]], encoded + const(v * 2 ** (8 * (g % CELL_GROUPS)))
 
 
@@ -4253,12 +4240,12 @@ def lx_levels(c, tt, kn, cur, sib, p, q, w: Const, b: Const):
         own = be_word(b, 0, s)
         k = const(z * 2 ** 24) + own
         if const(z == LX_HEIGHT):
-            th_node(c[0], tt, kn, k, cur, sib, c, z, b // 2 ** (s - 1) % 2, 1, 3, 4)
+            th_node(c[0], tt, kn, k, cur, sib, c, z, b // 2 ** (s - 1) % 2, 3, 4)
         else:
             if const(w + 1 == LX_WINDOWS):
-                th_node(c[0], tt, kn, k, cur, sib, cur, z, b // 2 ** (s - 1) % 2, 0, 0, 0)
+                th_node(c[0], tt, kn, k, cur, sib, cur, z, b // 2 ** (s - 1) % 2, 2 * z, 0)
             else:
-                th_node(c[0], tt, kn, k + p[LX_WINDOW * w + s - 1], cur, sib, cur, z, b // 2 ** (s - 1) % 2, 0, 0, 0)
+                th_node(c[0], tt, kn, k + p[LX_WINDOW * w + s - 1], cur, sib, cur, z, b // 2 ** (s - 1) % 2, 2 * z, 0)
         if const(w != 0):
             pin = be_word(b, const(LX_WINDOW * w), s)
             q[LX_WINDOW * (w - 1) + s - 1] = pin
@@ -4366,24 +4353,17 @@ def verify_lean_xmss(signer, byte_bits):
     digest[1] = encoded_hi
     assert digit_product == GEN ** LX_TARGET_SUM
 
-    # The one-time public key, Th(P, (WOTS_PK, leaf, 0, 0), ends): WOTS_BLOCKS rows over the grid, block b reading its
-    # cells from input cell 17 b // 2 in the layout of its parity, the shared half cell through the limb with no lane.
-    # A block but the last writes its state in the next block's layout, whose rate cells the next XORs its cells into
-    # and whose capacity cells it reads. The last, the leaf, writes node 0's slot.
+    # The one-time public key, Th(P, (WOTS_PK, leaf, 0, 0), ends): WOTS_BLOCKS rows over the grid (`key_blocks`). The
+    # last, the leaf, writes node 0's slot.
     cur = StackBuf(2 * LX_HEIGHT)
     states = StackBuf(KECCAK_STATE * (WOTS_BLOCKS - 1))
-    keccak_row([c[0], tpk, stream[0], stream[1], stream[2], stream[3], stream[4], stream[5], stream[6]], states[0:KECCAK_STATE], out_all=1, out_odd=1)
-    xs = StackBuf(9 * (WOTS_BLOCKS - 1))
-    for b in unroll(1, WOTS_BLOCKS):
-        m = 17 * b // 2 - 2
-        at = KECCAK_STATE * (b - 1)
-        o = 9 * (b - 1)
-        for j in unroll(0, 9):
-            xs[o + j] = stream[m + j] + states[at + j]
-        if const(b + 1 != WOTS_BLOCKS):
-            keccak_row([xs[o], xs[o + 1], xs[o + 2], xs[o + 3], xs[o + 4], xs[o + 5], xs[o + 6], xs[o + 7], xs[o + 8]], states[at + KECCAK_STATE:at + 2 * KECCAK_STATE], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, out_all=1, out_odd=(b + 1) % 2)
-        else:
-            keccak_row([xs[o], xs[o + 1], xs[o + 2], xs[o + 3], xs[o + 4], xs[o + 5], xs[o + 6], xs[o + 7], xs[o + 8]], cur[0:2], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, out_two=1, place=0)
+    key_blocks(c[0], tpk, stream, states, WOTS_BLOCKS - 1)
+    m = 17 * (WOTS_BLOCKS - 1) // 2 - 2
+    at = KECCAK_STATE * (WOTS_BLOCKS - 2)
+    x = StackBuf(9)
+    for j in unroll(0, 9):
+        x[j] = stream[m + j] + states[at + j]
+    keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], cur[0:2], cap=states[at + 9:at + KECCAK_STATE], odd=(WOTS_BLOCKS - 1) % 2, out_two=1, place=0)
 
     # The path, a window at a time, over the hinted siblings. A node's address word below the top window adds the
     # windows above it: p[LX_WINDOW w + s - 1] = x^(LX_WINDOW w) (q's cells of every window above w, at s), q's cells
@@ -4449,7 +4429,7 @@ def sp_fors_low(c0, tf, kn, sec, cur, sib, fq, ch: Const, b: Const):
         if const(z == 0):
             keccak_row([c0, tf, k + fq[0], 0, 0, 0, 0, 0, CLOSE], cur[0:2], x0=sec[0:2], x1=[1, 0], val=1, out_two=1, place=0)
         else:
-            th_node(c0, tf, kn, k + fq[z], cur, sib, cur, z, b // 2 ** (z - 1) % 2, 0, 0, 0)
+            th_node(c0, tf, kn, k + fq[z], cur, sib, cur, z, b // 2 ** (z - 1) % 2, 2 * z, 0)
     return
 
 
@@ -4480,9 +4460,9 @@ def sp_fors_high(c0, tf, kn, cur, sib, fq, roots, acc, ch: Const, h: Const, q: C
         tree = be_word(ch, SP_FORS_HEIGHT, z)
         k = const(z * 2 ** 24) + own + tree
         if const(z == SP_FORS_HEIGHT):
-            th_node(c0, tf, kn, k, cur, sib, roots, z, h // 2 ** (z - 1 - SP_FORS_HALF) % 2, 1, (8 + 18 * ch) // 16, (8 + 2 * ch) % 16)
+            th_node(c0, tf, kn, k, cur, sib, roots, z, h // 2 ** (z - 1 - SP_FORS_HALF) % 2, (8 + 18 * ch) // 16, (8 + 2 * ch) % 16)
         else:
-            th_node(c0, tf, kn, k, cur, sib, cur, z, h // 2 ** (z - 1 - SP_FORS_HALF) % 2, 0, 0, 0)
+            th_node(c0, tf, kn, k, cur, sib, cur, z, h // 2 ** (z - 1 - SP_FORS_HALF) % 2, 2 * z, 0)
     return sp_md_bits(acc, ch, 1, h, q)
 
 
@@ -4541,28 +4521,21 @@ def sp_layer(c0, ep1, key, m0, m1, byte_bits):
     digits = StackBuf(SP_V)
     hint_witness(digits, "sp_digits")
     for i in unroll(0, SP_V):
-        assert log(digits[i]) < 16
+        assert log(digits[i]) < SP_CHAIN_LENGTH
     digit_product = 1
     encoded_lo = 0
     encoded_hi = 0
     for i in unroll(0, 2 * SP_CELL_GROUPS):
-        digit_product, encoded_lo = match(log(digits[i]), range(0, 16), lambda v: sp_digit(c0, tc, stream, digit_product, encoded_lo, i, v))
+        digit_product, encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, tc, stream, digit_product, encoded_lo, i, v))
     for i in unroll(2 * SP_CELL_GROUPS, SP_V):
-        digit_product, encoded_hi = match(log(digits[i]), range(0, 16), lambda v: sp_digit(c0, tc, stream, digit_product, encoded_hi, i, v))
+        digit_product, encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, tc, stream, digit_product, encoded_hi, i, v))
     enc[0] = encoded_lo
     enc[1] = encoded_hi
     assert digit_product == GEN ** SP_TARGET_SUM
-    # The key's blocks, as leanXMSS's (`verify_lean_xmss`). The last one's cells are the grid's last cell, then the
-    # padding's first byte, zeros and the closing byte, XORed into the state's cells.
+    # The key's blocks (`key_blocks`). The last one's cells are the grid's last cell, then the padding's first byte,
+    # zeros and the closing byte, XORed into the state's cells.
     states = StackBuf(KECCAK_STATE * (SP_WOTS_BLOCKS - 1))
-    keccak_row([c0, tpk, stream[0], stream[1], stream[2], stream[3], stream[4], stream[5], stream[6]], states[0:KECCAK_STATE], out_all=1, out_odd=1)
-    for b in unroll(1, SP_WOTS_BLOCKS - 1):
-        m = 17 * b // 2 - 2
-        at = KECCAK_STATE * (b - 1)
-        x = StackBuf(9)
-        for j in unroll(0, 9):
-            x[j] = stream[m + j] + states[at + j]
-        keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], states[at + KECCAK_STATE:at + 2 * KECCAK_STATE], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, out_all=1, out_odd=(b + 1) % 2)
+    key_blocks(c0, tpk, stream, states, SP_WOTS_BLOCKS - 1)
     at = KECCAK_STATE * (SP_WOTS_BLOCKS - 2)
     leaf = StackBuf(2)
     keccak_row([stream[SP_WOTS_STREAM - 1] + states[at], states[at + 1] + 1, states[at + 2], states[at + 3], states[at + 4], states[at + 5], states[at + 6], states[at + 7], states[at + 8] + CLOSE_HI], leaf, cap=states[at + 9:at + KECCAK_STATE], odd=1, out_two=1, place=0)
@@ -4579,9 +4552,9 @@ def sp_low_path(c0, t, kn, cur, sib, out, acc, at: Const, b: Const):
         own = be_word(const(b % 32), 0, z)
         k = const(z * 2 ** 24) + own
         if const(z == 5):
-            th_node(c0, t, kn, k, cur, sib, out, z, b // 2 ** (z - 1) % 2, 1, 0, 0)
+            th_node(c0, t, kn, k, cur, sib, out, z, b // 2 ** (z - 1) % 2, 0, 0)
         else:
-            th_node(c0, t, kn, k, cur, sib, cur, z, b // 2 ** (z - 1) % 2, 0, 0, 0)
+            th_node(c0, t, kn, k, cur, sib, cur, z, b // 2 ** (z - 1) % 2, 2 * z, 0)
     return const(b % 32), acc + const(b * 2 ** (8 * at))
 
 
@@ -4599,14 +4572,14 @@ def sp_top_window(c, t, kn, cur, sib, pa, qt, g, h, acc, wi: Const, lo: Const, n
         own = be_word(const(b % 2 ** n), lo, z)
         k = const(z * 2 ** 24) + own
         if const(wi == 0):
-            th_node(c[0], t, kn, k + pa[z - 1], cur, sib, cur, z, b // 2 ** r % 2, 0, 0, 0)
+            th_node(c[0], t, kn, k + pa[z - 1], cur, sib, cur, z, b // 2 ** r % 2, 2 * z, 0)
         if const(wi == 1):
-            th_node(c[0], t, kn, k + qt[z + 2], cur, sib, cur, z, b // 2 ** r % 2, 0, 0, 0)
+            th_node(c[0], t, kn, k + qt[z + 2], cur, sib, cur, z, b // 2 ** r % 2, 2 * z, 0)
         if const(wi == 2):
             if const(r + 1 == n):
-                th_node(c[0], t, kn, k, cur, sib, c, z, b // 2 ** r % 2, 1, 3, 4)
+                th_node(c[0], t, kn, k, cur, sib, c, z, b // 2 ** r % 2, 3, 4)
             else:
-                th_node(c[0], t, kn, k, cur, sib, cur, z, b // 2 ** r % 2, 0, 0, 0)
+                th_node(c[0], t, kn, k, cur, sib, cur, z, b // 2 ** r % 2, 2 * z, 0)
     part = be24(const(b % 2 ** n), lo)
     g[wi] = part
     if const(wi == 1):
@@ -4692,11 +4665,7 @@ def verify_lean_sphincs(signer, byte_bits):
             acc1, none = sp_fors_tree(c[0], tf, kn, fw, roots, acc1, 0, ch)
     tr = c[1] + Y_TOWER * (key0 + SP_ROOTS_TYPE)
     fk = StackBuf(2 * KECCAK_STATE)
-    keccak_row([c[0], tr, roots[0], roots[1], roots[2], roots[3], roots[4], roots[5], roots[6]], fk[0:KECCAK_STATE], out_all=1, out_odd=1)
-    x = StackBuf(9)
-    for j in unroll(0, 9):
-        x[j] = roots[6 + j] + fk[j]
-    keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], fk[KECCAK_STATE:2 * KECCAK_STATE], cap=fk[9:KECCAK_STATE], odd=1, out_all=1)
+    key_blocks(c[0], tr, roots, fk, 2)
     signed0 = StackBuf(2)
     s = KECCAK_STATE
     keccak_row([roots[15] + fk[s], roots[16] + fk[s + 1], roots[17] + fk[s + 2], roots[18] + fk[s + 3], fk[s + 4], fk[s + 5], fk[s + 6], fk[s + 7], fk[s + 8] + CLOSE], signed0, cap=fk[s + 9:2 * KECCAK_STATE], out_two=1, place=0)
