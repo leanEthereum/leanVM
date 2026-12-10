@@ -206,6 +206,16 @@ theorem accepted_root (h : Hash) (pk : PublicKeyFields) (m : Message) (sig : Sig
       eval_hash, simulateQ_pure, Common.pure_id, eval_fold] at ok
     exact of_decide_eq_true ok
 
+/-- An opening that differs from its honest value, selected before any verification
+chain is evaluated. Identical vectors use a default index. -/
+noncomputable def mismatchIndex (submitted honest : ChainIndex → Digest) : ChainIndex := by
+  classical exact if h : ∃ i, submitted i ≠ honest i then h.choose else ⟨0,by decide⟩
+
+theorem mismatchIndex_spec (submitted honest : ChainIndex → Digest)
+    (h : ∃ i, submitted i ≠ honest i) :
+    submitted (mismatchIndex submitted honest) ≠ honest (mismatchIndex submitted honest) := by
+  classical simpa only [mismatchIndex, dite_eq_left h] using h.choose_spec
+
 /-- Collision witnesses at an authentication node, the leaf, or an addressed chain step.
 Each attempted input is computed from the submitted signature. Each target is the honest input
 at the corresponding location. -/
@@ -220,7 +230,8 @@ def StructuralHit (h : Hash) (p : PublicParameter) (sig : SignatureFields) (d : 
     (pathInput p k l (fold h p k (sibling sig.authenticationPath) l (output h actual)) (sibling sig.authenticationPath l))
     (pathInput p k l (fold h p k (sibling path) l (output h honest)) (sibling path l))) ∨
   Hit h actual honest ∨
-  ∃ i, ∃ j : Fin (3-(d i).val), ∃ lt : (d i).val + j.val < 3,
+  ∃ i, i = mismatchIndex sig.chainValues (fun t ↦ walk h p k t 0 (d t).val (starts t)) ∧
+    ∃ j : Fin (3-(d i).val), ∃ lt : (d i).val + j.val < 3,
     Hit h (chainInput p k i ⟨_,lt⟩ (walk h p k i (d i).val j.val (sig.chainValues i)))
       (chainInput p k i ⟨_,lt⟩ (walk h p k i 0 ((d i).val+j.val) (starts i)))
 
@@ -244,7 +255,9 @@ theorem classify_openings (h : Hash) (p : PublicParameter) (m : Message) (sig : 
       by_cases aligned : ∀ i, sig.chainValues i = walk h p k i 0 (d i).val (starts i)
       · refine Or.inr ⟨funext fun i ↦ ?_,aligned⟩
         simpa only [sibling, i.isLt, dite_true] using sibs i.val i.isLt
-      · obtain ⟨i,ne⟩ := Classical.not_forall.mp aligned
+      · let actual := fun t ↦ walk h p k t 0 (d t).val (starts t)
+        let i := mismatchIndex sig.chainValues actual
+        have ne := mismatchIndex_spec sig.chainValues actual (Classical.not_forall.mp aligned)
         have range : (d i).val + (3-(d i).val) = 3 := Nat.add_sub_of_le (by have b : (d i).val < 4 := (d i).isLt; omega)
         have meet := congrFun endpoints i
         change walk h p k i (d i).val _ _ = walk h p k i 0 3 (starts i) at meet
@@ -252,7 +265,7 @@ theorem classify_openings (h : Hash) (p : PublicParameter) (m : Message) (sig : 
         rw [range] at joined
         replace meet := meet.trans joined.symm
         obtain ⟨j,lt,hit⟩ := (chain_witness h p k i (d i).val (3-(d i).val) _ _ range.le meet).resolve_left ne
-        exact Or.inl (Or.inr (Or.inr ⟨i,j,lt, by simpa only [walk_join] using hit⟩))
+        exact Or.inl (Or.inr (Or.inr ⟨i,rfl,j,lt, by simpa only [walk_join] using hit⟩))
     · exact Or.inl (Or.inr (Or.inl ⟨eq,leaf⟩))
   · exact Or.inl (Or.inl hit)
 

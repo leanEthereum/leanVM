@@ -141,29 +141,41 @@ def observedHit {α : Type} (p root : PublicParameter) (honest : StructuralSite 
 
 attribute [local irreducible] liveHit recordedFee
 
-/-- The cache witness at the end of the stopped transcript is bounded by the
-expected sum of its direct-query and first-request charges. The induction
-carries the same cache and disclosed depths through every signing response. -/
-theorem observed_until_le_risk {α : Type} (p : PublicParameter) (u : Position → Digest) (ends : Ends)
-    (high : Position → BitVec 112) (ctx : SigningContext)
-    (honest : StructuralSite → HashInput) (target : StructuralSite → Digest) (x : OracleComp TranscriptCalls α)
-    (st : DisclosureState) (c : HashSpec.QueryCache) (reg : Registered p ctx.root (entries st) c)
+private theorem step_allowance {α β : Type} (step : ProbComp α) (tail : α → ProbComp β)
+    (bad : α → Prop) (event : β → Prop) (limit charge : ℝ≥0∞) (future : α → ℝ≥0∞)
+    (now : Pr{let z ← step}[bad z] ≤ charge)
+    (later : ∀ z ∈ support step, ¬ bad z → Pr{let w ← tail z}[event w] ≤ limit + future z) :
+    Pr{let w ← step >>= tail}[event w] ≤ limit + (charge + mean step future) := by
+  refine (step_tail _ _ _ _ _ _ now later).trans_eq ?_
+  simp only [mean,mul_add,tsum_add,ENNReal.tsum_mul_right,tsum_prEvent_eq_one,one_mul]
+  rw [add_left_comm]
+
+/-- All signing and direct-query charges of the prefix are added to a bound that
+holds for a clean registered state at submission. -/
+theorem prefix_with_allowance {α β : Type} (p : PublicParameter) (u : Position → Digest)
+    (ends : Ends) (high : Position → BitVec 112) (ctx : SigningContext)
+    (honest : StructuralSite → HashInput) (target : StructuralSite → Digest)
+    (x : OracleComp TranscriptCalls α) (st : DisclosureState) (c : HashSpec.QueryCache)
+    (doneStep : α → DisclosureState → OracleComp World (Option β))
+    (event : Option β × HashSpec.QueryCache → Prop) (halted : ∀ last, ¬ event (none,last))
+    (limit : ℝ≥0∞)
+    (done_bound : ∀ v s last, Registered p ctx.root (entries s) last →
+      ¬ liveHit p ctx.root honest target (entries s) last →
+      Pr{let z ← backed (doneStep v s) last}[event z] ≤ limit)
+    (reg : Registered p ctx.root (entries st) c)
     (clean : ¬ liveHit p ctx.root honest target (entries st) c) :
-    Pr{let z ← backed (installedUntilWith none p u ends high ctx true x st (fun v s ↦ pure (some (v,s)))) c}[
-      observedHit p ctx.root honest target z] ≤ transcriptRisk p u ends high ctx honest x st c := by
+    Pr{let z ← backed (installedUntilWith none p u ends high ctx true x st doneStep) c}[event z] ≤
+      limit + transcriptRisk p u ends high ctx honest x st c := by
   induction x using OracleComp.inductionOn generalizing st c with
-  | pure v =>
-    change Pr{let z ← (pure (some (v,st),c) : ProbComp _)}[_] ≤ 0
-    simp [observedHit,clean]
+  | pure v => exact (done_bound v st c reg clean).trans le_self_add
   | query_bind t k ih =>
-    let doneStep := fun (v : α) (s : DisclosureState) ↦ (pure (some (v,s)) : OracleComp OracleWorld _)
     let cont := fun (v : TranscriptCalls.Range t) (s : DisclosureState) ↦ installedUntilWith none p u ends high ctx true (k v) s doneStep
-    change _ ≤ transcriptRisk p u ends high ctx honest (.queryBind t k) st c
+    change _ ≤ limit + transcriptRisk p u ends high ctx honest (.queryBind t k) st c
     rcases t with (coin | x) | req
     · let step := (HashSpec.romImpl (.inl coin)).run c
       change Pr{let z ← backed ((liftM (OracleWorld.query (.inl coin)) : OracleComp OracleWorld _) >>= fun v ↦ cont v st) c}[_] ≤ _
       rw [backed,simulateQ_bind,simulateQ_spec_query,StateT.run_bind]
-      apply le_trans (step_tail step (fun z ↦ backed (cont z.1 st) z.2) (fun z ↦ liveHit p ctx.root honest target (entries st) z.2) _ 0 (fun z ↦ transcriptRisk p u ends high ctx honest (k z.1) st z.2) ?_ ?_) (zero_add _).le
+      apply le_trans (step_allowance step (fun z ↦ backed (cont z.1 st) z.2) (fun z ↦ liveHit p ctx.root honest target (entries st) z.2) _ limit 0 (fun z ↦ transcriptRisk p u ends high ctx honest (k z.1) st z.2) ?_ ?_) (by rw [zero_add]; rfl)
       · change Pr{let z ← (fun w ↦ (w,c)) <$> (liftM (unifSpec.query coin) : ProbComp _)}[liveHit p ctx.root honest target (entries st) z.2] ≤ 0
         simp [clean]
       · intro z hz safe
@@ -174,9 +186,9 @@ theorem observed_until_le_risk {α : Type} (p : PublicParameter) (u : Position �
       rw [transcriptRisk]
       simp only [Bool.true_and]
       split
-      · simp [backed,observedHit]
+      · simp [backed,halted]
       · rw [backed,simulateQ_bind,StateT.run_bind]
-        apply step_tail _ _ (fun z ↦ liveHit p ctx.root honest target (entries st) z.2)
+        apply step_allowance _ _ (fun z ↦ liveHit p ctx.root honest target (entries st) z.2)
         · exact installed_step_le p ctx.root u ends high x honest target st c reg clean
         · intro z hz safe
           have inc := le_of_mem_support_run _ _ hz
@@ -185,13 +197,27 @@ theorem observed_until_le_risk {α : Type} (p : PublicParameter) (u : Position �
       let next := fun z : Option Signature × Depths ↦ (⟨z.2,st.log ++ [⟨req,z.1⟩]⟩ : DisclosureState)
       change Pr{let z ← backed (sign >>= fun z ↦ cont z.1 (next z)) c}[_] ≤ _
       rw [backed,simulateQ_bind,StateT.run_bind,transcriptRisk]
-      apply step_tail _ _ (fun z ↦ liveHit p ctx.root honest target (entries (next z.1)) z.2)
+      apply step_allowance _ _ (fun z ↦ liveHit p ctx.root honest target (entries (next z.1)) z.2)
       · simpa only [next,entries] using
           signing_live_step p u ends ctx req st.depths c honest target (entries st) reg clean
       · intro z hz safe
         apply ih z.1.1 (next z.1) z.2 _ safe
         simpa only [next,entries] using
           signing_registers_append p u ends ctx req st.depths (entries st) c reg z hz
+
+/-- The cache witness at the end of the stopped transcript is bounded by the
+expected sum of its direct-query and first-request charges. The induction
+carries the same cache and disclosed depths through every signing response. -/
+theorem observed_until_le_risk {α : Type} (p : PublicParameter) (u : Position → Digest) (ends : Ends)
+    (high : Position → BitVec 112) (ctx : SigningContext)
+    (honest : StructuralSite → HashInput) (target : StructuralSite → Digest) (x : OracleComp TranscriptCalls α)
+    (st : DisclosureState) (c : HashSpec.QueryCache) (reg : Registered p ctx.root (entries st) c)
+    (clean : ¬ liveHit p ctx.root honest target (entries st) c) :
+    Pr{let z ← backed (installedUntilWith none p u ends high ctx true x st (fun v s ↦ pure (some (v,s)))) c}[
+      observedHit p ctx.root honest target z] ≤ transcriptRisk p u ends high ctx honest x st c := by
+  refine (prefix_with_allowance p u ends high ctx honest target x st c _ _ (fun _ => id) 0 ?_ reg clean).trans_eq (zero_add _)
+  intro v s last _ safe
+  simp [backed,observedHit,safe]
 
 end XmssSecurity.Bridge.PackedAccounting
 end

@@ -17,10 +17,11 @@ are not charged to `q`. Its proof passes through the random-oracle model at the 
 count (`leanXmss_rom_adversary_bound`, a step), then VCVio's game (`leanXmss_rpm_security_vcv`),
 which the statement's is once read in VCVio (`leanXmssStronglyUnforgeable_iff_vcv`).
 
-`packed_direct_bits_137` bounds forgery by `q / 2^137` for every positive direct-query
-budget with unrestricted signing requests. `packed_direct_min_bound` gives the concrete
+`packed_direct_bits_138` bounds forgery by `q / 2^138` for every positive direct-query
+budget with unrestricted signing requests. `packed_direct_selected_bound` gives the concrete
 bound for all budgets, including zero. Its verifier allowance uses the smaller of
-173 digest units and the expected charge from disclosed chain suffixes.
+173 digest units and a bound that charges collisions on one selected chain, the leaf
+and the authentication path.
 `packed_setup_bound` counts key generation together with direct queries.
 `LeanXmss.Correctness.verify_of_sign` covers successful signatures for every permutation function.
 `LeanXmss.SigningFailure.pr_adaptive_sign_none_le` bounds signing failure after a randomized,
