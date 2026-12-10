@@ -501,12 +501,13 @@ def HoldsPublicInput {program : LeanIsaProgram} (input : PublicInput)
     execution.memory.read (addressOfIndex 1) = some input.word1
 
 /-- **A valid execution** on the public input: the run, with the execution's hinted values,
-reaches the final state. -/
+reaches the final state, and the hinted values are at most `2^30` entries, a table's cap. -/
 def ValidExecution (program : LeanIsaProgram) (input : PublicInput)
     (execution : Execution program) : Prop :=
   HoldsPublicInput input execution ∧
     run program execution.memory execution.keccakFreeAt execution.stepCount Registers.initial =
-      some (Registers.final program)
+      some (Registers.final program) ∧
+    execution.keccakFree.length ≤ 2 ^ 30
 
 /-! ## Instruction counts -/
 
