@@ -128,13 +128,13 @@ impl FnLower<'_> {
         }
         let (m, run, b8) = self.block_operands(&cells);
         let cap = match kwargs.get("cap") {
-            Some(e) => match self.try_cell_run(e) {
-                Ok(CellRun::Stack { base, len: CAP_CELLS }) => base,
-                Ok(CellRun::Heap {
+            Some(e) => match self.cell_run(e) {
+                CellRun::Stack { base, len: CAP_CELLS } => base,
+                CellRun::Heap {
                     ptr,
                     lo,
                     len: CAP_CELLS,
-                }) => self.heap_to_stack(ptr, lo, CAP_CELLS),
+                } => self.heap_to_stack(ptr, lo, CAP_CELLS),
                 _ => self.fail(format!("keccak_row cap= is a run of {CAP_CELLS} cells")),
             },
             None => self.keccak_pad_run() + 1,
@@ -375,7 +375,7 @@ impl FnLower<'_> {
         &mut self,
         mut cells: Vec<SpongeCell>,
         final_len: Option<u32>,
-        state: Option<Off>,
+        mut state: Option<Off>,
         out: &KeccakOut,
         imm: u64,
     ) {
@@ -402,7 +402,6 @@ impl FnLower<'_> {
         }
         // Block `k` is read in the layout of its parity, so each block but the last writes its state in the next
         // one's layout; a state the last block writes is in the even layout.
-        let mut state = state;
         for k in 0..blocks {
             let last = k + 1 == blocks;
             let block = &cells[17 * k / 2..][..BLOCK_CELLS as usize];
@@ -718,14 +717,6 @@ impl FnLower<'_> {
             }
         }
         cells
-    }
-
-    /// [`Self::cell_run`], or the reason it is not one, without failing.
-    fn try_cell_run(&mut self, e: &Expr) -> Result<CellRun, ()> {
-        match e {
-            Expr::Var(_) | Expr::Slice(..) => Ok(self.cell_run(e)),
-            _ => Err(()),
-        }
     }
 
     /// A frame cell holding `c`.
