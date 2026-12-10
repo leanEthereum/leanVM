@@ -72,6 +72,14 @@ name = "rustcX64WrapperAligns"
 path = "rustc/asm/wrapper-x86_64.aligns"
 
 [[input_file]]
+name = "rustcArmXmssWrapperAligns"
+path = "rustc/asm/xmss-wrapper-aarch64.aligns"
+
+[[input_file]]
+name = "rustcX64XmssWrapperAligns"
+path = "rustc/asm/xmss-wrapper-x86_64.aligns"
+
+[[input_file]]
 name = "rustcArmXmssWrapperInputs"
 path = "rustc/asm/xmss-wrapper-aarch64.s"
 
@@ -171,13 +179,13 @@ globs = [
 name = "NativeRustcArmCode"
 roots = ["NativeRustcArm.Code"]
 globs = ["NativeRustcArm.Code.*", "NativeRustcArm.Wrapper.Code.+"]
-needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns", "@/rustcArmXmssWrapperInputs"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns", "@/rustcArmXmssWrapperInputs", "@/rustcArmXmssWrapperAligns"]
 
 [[lean_lib]]
 name = "NativeRustcX64Code"
 roots = ["NativeRustcX64.Code"]
 globs = ["NativeRustcX64.Code.*", "NativeRustcX64.Wrapper.Code.+"]
-needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns", "@/rustcX64XmssWrapperInputs"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns", "@/rustcX64XmssWrapperInputs", "@/rustcX64XmssWrapperAligns"]
 
 [[lean_exe]]
 name = "print-rustc-code-arm"

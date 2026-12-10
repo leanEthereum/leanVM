@@ -53,7 +53,7 @@ The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms 
 
 `xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, pinned as `asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`.
 
-`XmssAsm.{X64,Arm}.linkedElfVerifyConfined` proves `LinkedElfVerifyConfined` (`XmssAsm/Statement/Binary{X64,Arm}.lean`): on the `Host` built from a layout that `verify{X64,Arm}Elf` accepts, the conclusion of `VerifyConfined` holds. `XmssAsm/Witness/Arm.lean` (library `XmssAsmWitness`) shows that its hypotheses hold together on the layout of a linked AArch64 ELF. No x86-64 file of this pin has an accepted layout: `xmss_verify` has two alignment directives that pad zero bytes, which Kraken's layout cannot place (`TCB.md`).
+`XmssAsm.{X64,Arm}.linkedElfVerifyConfined` proves `LinkedElfVerifyConfined` (`XmssAsm/Statement/Binary{X64,Arm}.lean`): on the `Host` built from a layout that `verify{X64,Arm}Elf` accepts, the conclusion of `VerifyConfined` holds. `XmssAsm/Witness/Arm.lean` (library `XmssAsmWitness`) shows that its hypotheses hold together on the layout of a linked AArch64 ELF. `check-linked-elf-xmss-{x64,arm}` accept a linked file of each architecture (`run/xmss-check.sh`); there is no x86-64 witness yet (`TCB.md`).
 
 ## The shared functions: what a caller establishes
 

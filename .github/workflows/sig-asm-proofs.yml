@@ -166,9 +166,9 @@ jobs:
       - name: Run the leanXMSS gate mutation tests
         working-directory: formal/lean_sig_asm
         run: ./run/test-gates-mutation-xmss.sh
-      # Links `xmss_verify` from the pinned assembly into a static ELF for each architecture and checks it: the
-      # bytes against the proved programs, kernel-checked witnesses of the two theorems on its layout, and the
-      # compiled checker of `LinkedElfVerifyConfined`. x86-64's witness and compiled checker are skipped while
+      # Links `xmss_verify` from the pinned assembly for each architecture and checks the files: the bytes against
+      # the proved programs, kernel-checked witnesses of the two theorems on the AArch64 layout, and the compiled
+      # checkers of `LinkedElfVerifyConfined` on both architectures. The generated x86-64 witness is skipped while
       # `xmss_verify` has alignment directives that pad zero bytes (the script says so).
       - name: Check leanXMSS on a linked ELF
         working-directory: formal/lean_sig_asm
