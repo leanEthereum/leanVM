@@ -1,0 +1,21 @@
+name: Download linked-ELF checkers
+description: Install the leanSPHINCS and leanVM checkers built for the runner's architecture.
+inputs:
+  path:
+    description: Directory for the checker executables.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
+        path: ${{ inputs.path }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: check-linked-elf-vm-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
+        path: ${{ inputs.path }}
+    - shell: bash
+      env:
+        BIN_DIR: ${{ inputs.path }}
+      run: chmod +x "$BIN_DIR"/check-linked-elf-*

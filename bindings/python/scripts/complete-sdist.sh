@@ -11,6 +11,8 @@
 # - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s}:
 #   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS
 #   assembly and its wrappers from these files.
+# - formal/lean_vm_asm/rustc/{SHA256SUMS,vm/asm/vm-*.s}: bindings/proved_vm/build.rs assembles and
+#   verifies the proved Linux leanVM verifier assembly from these files.
 # - rust-toolchain.toml, with the channel of bindings/python/rust-toolchain.toml, rustup's minimal
 #   profile and only the llvm-tools component: pip builds from the sdist's root, and build.rs takes
 #   llvm-objcopy from llvm-tools, which this file makes rustup install, without the tools that only
@@ -49,5 +51,10 @@ cp "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-x86_64.s" \
    "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-x86_64.s" \
    "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-aarch64.s" \
    "$work/$name/formal/lean_sig_asm/rustc/asm/"
+mkdir -p "$work/$name/formal/lean_vm_asm/rustc/vm/asm"
+cp "$repo_dir/formal/lean_vm_asm/rustc/SHA256SUMS" "$work/$name/formal/lean_vm_asm/rustc/"
+cp "$repo_dir/formal/lean_vm_asm/rustc/vm/asm/vm-x86_64.s" \
+   "$repo_dir/formal/lean_vm_asm/rustc/vm/asm/vm-aarch64.s" \
+   "$work/$name/formal/lean_vm_asm/rustc/vm/asm/"
 tar -czf "$sdist" -C "$work" "$name"
 echo "completed $sdist"

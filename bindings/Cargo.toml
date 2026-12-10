@@ -3,6 +3,7 @@
 # `docall` and `fmt --all` never build the bindings.
 members = [
     "proved_sphincs",
+    "proved_vm",
     "python",
     "native",
     "node",
@@ -23,6 +24,8 @@ lean_sphincs = { path = "../crates/lean_sphincs" }
 lean_vrf = { path = "../crates/lean_vrf" }
 lean-pq = { path = "rust" }
 proved-sphincs = { path = "proved_sphincs" }
+proved-vm = { path = "proved_vm" }
+native_vm = { package = "leanvm-native-vm", path = "../formal/lean_vm_asm/rustc/vm" }
 
 [profile.release]
 lto = "thin"

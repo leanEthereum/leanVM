@@ -154,6 +154,12 @@ fn build_guest() -> Result<(), Error> {
     Ok(())
 }
 
+/// The aggregation guest's program, prepared once for the proved verifier (`proved_vm::prepare`).
+fn prepared_guest() -> &'static [u64] {
+    static PREPARED: OnceLock<Vec<u64>> = OnceLock::new();
+    PREPARED.get_or_init(|| proved_vm::prepare(aggregation::unified_guest().stacked_bytecode()))
+}
+
 /// Fails in a process forked from the one that claimed `owner`.
 fn unclaimed_or_ours(owner: &AtomicU32) -> Result<(), Error> {
     match owner.load(Ordering::Acquire) {
@@ -296,7 +302,11 @@ impl Aggregate {
         build_guest()?;
         let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
         let claims = statement(xmss_claims, sphincs_claims);
-        if !proof.verify(&claims) {
+        // The stark proof is checked by the proved machine code of the verifier on Linux `x86_64` and `aarch64`.
+        let execution = |_: &_, public_input: &[u8; 32], bytes: &[u8]| {
+            proved_vm::verify_execution(prepared_guest(), public_input, bytes)
+        };
+        if !proof.__verify_with(&claims, execution) {
             return Err(Error::AggregateRejected);
         }
         Ok(Self { claims, proof })

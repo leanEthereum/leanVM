@@ -4,6 +4,7 @@ use super::deferred::{DeferredBytecodeClaim, bytecode_vars};
 use super::guest::unified_guest;
 use super::statement::statement_digest;
 use claims::AggregateClaims;
+use isa::Program;
 use lean_vm_core::cpu::public_input_bytes;
 use primitives::field::F128;
 
@@ -59,12 +60,26 @@ impl AggregateProof {
 
     /// Whether this proves `claims`: the lists are sorted, the stark proof is valid, and the deferred claim holds.
     pub fn verify(&self, claims: &AggregateClaims) -> bool {
+        self.__verify_with(claims, |program, public_input, proof| {
+            verifier::verify_execution(program.bytecode(), public_input, proof)
+                .inspect_err(|error| tracing::debug!(%error, "the proof does not verify"))
+                .is_ok()
+        })
+    }
+
+    /// [`Self::verify`], the stark proof checked by `execution(guest, public_input, proof)`, which must accept exactly
+    /// when `verifier::verify_execution` does: the bindings pass the proved machine code of the verifier.
+    #[doc(hidden)]
+    pub fn __verify_with(
+        &self,
+        claims: &AggregateClaims,
+        execution: impl FnOnce(&Program, &[u8; 32], &[u8]) -> bool,
+    ) -> bool {
         if !is_sorted(claims) {
             return false;
         }
         let public_input = public_input_bytes(&statement_digest(claims, &self.defer));
-        if let Err(error) = verifier::verify_execution(unified_guest().bytecode(), &public_input, &self.proof) {
-            tracing::debug!(%error, "the proof does not verify");
+        if !execution(unified_guest(), &public_input, &self.proof) {
             return false;
         }
         // Last, so that only a valid proof buys this pass over the bytecode, at a point the sender chose.

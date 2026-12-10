@@ -81,6 +81,8 @@ fn public_api_end_to_end() {
     const { assert!(PROTOCOL_VERSION >= 1) };
     let received = AggregateProof::from_bytes(&proof.to_bytes()).unwrap();
     assert!(received.verify(&claims));
+    // The bindings check the stark proof with the proved machine code of the verifier, through `__verify_with`.
+    assert!(!received.__verify_with(&claims, |_, _, _| false));
     let on = |message| claims.lean_xmss.iter().filter(|(_, m)| *m == message).count();
     assert_eq!((on(MSG_0), on(MSG_1), on(MSG_2)), (3, 4, 1));
     // Claims the proof does not prove fail, here one signature claim short.
