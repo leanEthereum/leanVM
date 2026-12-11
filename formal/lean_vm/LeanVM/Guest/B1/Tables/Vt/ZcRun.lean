@@ -153,8 +153,6 @@ waiting. -/
 def vtXiFs (S4 : KeccakState) (σ : Val) : Fs :=
   (⟨S4, []⟩ : Fs).absorb (σ (.n (val% «verify_tables» "x@8"))) dsObserve
 
-theorem vtXiBits_eq : vtXiBits = 0 := by decide
-
 /-- **The batching challenge `ξ`**, squeezed with no grind (`XI_GRIND_BITS = 0`) from the state at
 the bytecode sumcheck's last returned pointer, the bytecode's value waiting: the permutation's
 output run is a run of the state after the squeeze. -/
@@ -166,20 +164,20 @@ theorem vt_xi {rd : Reader} {σ : Val} (h : VtH rd σ) {S4 : KeccakState}
       RunOf σ (vRun (val% «verify_tables» "nxt[0]@3") 13) ((vtXiFs S4 σ).grindSqueeze vtXiBits 0).2.state ∧
       ((vtXiFs S4 σ).grindSqueeze vtXiBits 0).2.pend = [] := by
   have hz := vt_padRun h
-  obtain ⟨_, hl⟩ := h.sliceAt 2251 (stLoadT (.n (val% «verify_tables» "bfs0@3"))
-    (val% «verify_tables» "s54.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0")) (by decide +kernel)
+  obtain ⟨_, hl⟩ := h.sliceAt 2347 (stLoadT (.n (val% «verify_tables» "bfs0@3"))
+    (val% «verify_tables» "s53.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0")) (by decide +kernel)
   rw [holds_stLoadT] at hl
-  have r := vt_rate_words (bs := [val% «verify_tables» "x@8"]) (by simp) hz (by decide) fun b hb ↦ by
+  have r := vt_rate_words (bs := [val% «verify_tables» "x@8"]) (by simp) (by simp) hz (by decide) fun b hb ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     subst hb
     exact hpv
-  have k := perm_ptr (o := val% «verify_tables» "nxt[0]@3") (length_rateIns (by simp)
-    (by simp [length_vtCells]) _) r ht.ptrOf hl.1 (h.sliceAt 2256 _ (by decide +kernel))
+  have k := perm_ptr (o := val% «verify_tables» "nxt[0]@3") (z := vtZ) (length_rateIns (by simp)
+    (by simp [length_vtCells]) _) r ht.ptrOf hl.1 (h.sliceAt 2352 _ (by decide +kernel))
   have hF : vtXiFs S4 σ = ⟨S4, [val% «verify_tables» "x@8"].map fun b ↦ (σ (.n b), dsObserve)⟩ := by
     simp [vtXiFs, Fs.absorb, rateScalars]
   rw [vtXiBits_eq, hF]
   simp only [Fs.grindSqueeze, ↓reduceIte, Fs.squeeze]
-  exact ⟨Or.inl rfl, runOf_cell0 k, k, rfl⟩
+  exact ⟨Or.inl rfl, runOf_cell0 k, k, trivial⟩
 
 /-- **The table sumcheck**, from the run of the state after `ξ`, `S`. -/
 theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 34)
@@ -190,42 +188,42 @@ theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 3
       σ (.n (val% «verify_tables» "nxt[0]@3")) ^ 4 * σ (.n (val% «verify_tables» "bus_table_total[2]")) ∧
     ∃ (xs pts : List E) (claimN : E) (SN : KeccakState),
       RunsTo (sumcheck (σ (.n (val% «verify_tables» "bus_target@3"))) 4 (List.replicate n none)) ⟨S, []⟩ xs (pts, claimN) ⟨SN, []⟩ ∧
-      PtrOf rd (σ (.n (val% «verify_tables» "sp"))) SN ∧
+      PtrOf rd (σ (.n (val% «verify_tables» "sp@2"))) SN ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "cursor@4")) * gen) xs ∧ xs.length = 3 * n ∧ pts.length = n ∧
       σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "cursor@4")) * gen * gen ^ (3 * n) ∧ σ (.n (val% «verify_tables» "claim")) = claimN ∧
       (∀ i < n, LoadHolds rd (σ (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0)) ∧
       (∀ j ≤ n, LoadHolds rd (σ (.n (val% «verify_tables» "zc_cprod"))) j ((pts.take j).prod)) ∧
       EqPrefix rd (σ (.n (val% «verify_tables» "zc_peq"))) 1 (σ (.n (val% «verify_tables» "chi"))) (σ (.n (val% «verify_tables» "zeta1"))) n := by
-  have a1911 := h.atomAt 2255 (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by decide +kernel)
-  have a1912 := h.atomAt 2256 (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a1913 := h.atomAt 2257 (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a1914 := h.atomAt 2258 (.mul (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a1915 := h.atomAt 2259 (.mul (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a1925 := h.atomAt 2260 (.mul (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "bus_table_total[0]"))) (by decide +kernel)
-  have a1926 := h.atomAt 2261 (.mul (.n (val% «verify_tables» "bus_target@2~0")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "bus_table_total[1]"))) (by decide +kernel)
-  have a1927 := h.atomAt 2262 (.add (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "bus_target@2~0"))) (by decide +kernel)
-  have a1928 := h.atomAt 2263 (.mul (.n (val% «verify_tables» "bus_target@3~0")) (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "bus_table_total[2]"))) (by decide +kernel)
-  have a1929 := h.atomAt 2264 (.add (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@3~0"))) (by decide +kernel)
-  have hadr := h.atomAt 2269 (.frameAddr (.n (val% «verify_tables» "s62.i0:fs_store.s0.i0:fs_ptr.s0#0")) (vRun (val% «verify_tables» "nxt[0]@3") 13)) (by decide +kernel)
-  have a1932 := h.atomAt 2270 (.load (.n (val% «verify_tables» "s62.i0:fs_store.s0.i0:fs_ptr.s0#0")) (.n (val% «verify_tables» "zc_rounds")) 0) (by decide +kernel)
-  have a1933 := h.atomAt 2271 (.const (.n (val% «verify_tables» "s63#0")) (word 2 0)) (by decide +kernel)
-  have a1934 := h.atomAt 2272 (.mul (.n (val% «verify_tables» "s63#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s63#0"))) (by decide +kernel)
-  have a1935 := h.atomAt 2273 (.load (.n (val% «verify_tables» "s63#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
-  have a1936 := h.atomAt 2274 (.load (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "zc_rounds")) 2) (by decide +kernel)
-  have a1937 := h.atomAt 2275 (.const (.n (val% «verify_tables» "s65#0")) (word 1 0)) (by decide +kernel)
-  have a1938 := h.atomAt 2276 (.load (.n (val% «verify_tables» "s65#0")) (.n (val% «verify_tables» "zc_cprod")) 0) (by decide +kernel)
-  have a1940 := h.atomAt 2278 (.const (.n (val% «verify_tables» "s67#0")) (word 1 0)) (by decide +kernel)
-  have a1941 := h.atomAt 2279 (.add (.n (val% «verify_tables» "s67#1")) (.n (val% «verify_tables» "s67#0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have a1942 := h.atomAt 2280 (.const (.n (val% «verify_tables» "s67#2")) (word 1 0)) (by decide +kernel)
-  have a1944 := h.atomAt 2282 (.mul (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have a1945 := h.atomAt 2283 (.mul (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have a1946 := h.atomAt 2284 (.mul (.n (val% «verify_tables» "zc_last")) (.n (val% «verify_tables» "zc_rounds")) (.n (val% «verify_tables» "zc_last~1"))) (by decide +kernel)
-  have a1947 := h.atomAt 2285 (.load (.n (val% «verify_tables» "sp")) (.n (val% «verify_tables» "zc_last")) 0) (by decide +kernel)
-  have a1948 := h.atomAt 2286 (.load (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "zc_last")) 1) (by decide +kernel)
-  have a1949 := h.atomAt 2287 (.load (.n (val% «verify_tables» "claim")) (.n (val% «verify_tables» "zc_last")) 2) (by decide +kernel)
-  have hloop := h.callIfAt 2281 (.n (val% «verify_tables» "s67#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s67#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"),
+  have a1911 := h.atomAt 2353 (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by decide +kernel)
+  have a1912 := h.atomAt 2354 (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a1913 := h.atomAt 2355 (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a1914 := h.atomAt 2356 (.mul (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a1915 := h.atomAt 2357 (.mul (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a1925 := h.atomAt 2358 (.mul (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "bus_table_total[0]"))) (by decide +kernel)
+  have a1926 := h.atomAt 2359 (.mul (.n (val% «verify_tables» "bus_target@2~0")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "bus_table_total[1]"))) (by decide +kernel)
+  have a1927 := h.atomAt 2360 (.add (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "bus_target@2~0"))) (by decide +kernel)
+  have a1928 := h.atomAt 2361 (.mul (.n (val% «verify_tables» "bus_target@3~0")) (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "bus_table_total[2]"))) (by decide +kernel)
+  have a1929 := h.atomAt 2362 (.add (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@3~0"))) (by decide +kernel)
+  have hadr := h.atomAt 2365 (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@3") 13)) (by decide +kernel)
+  have a1932 := h.atomAt 2366 (.load (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (.n (val% «verify_tables» "zc_rounds")) 0) (by decide +kernel)
+  have a1933 := h.atomAt 2367 (.const (.n (val% «verify_tables» "s62#0")) (word 2 0)) (by decide +kernel)
+  have a1934 := h.atomAt 2368 (.mul (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s62#0"))) (by decide +kernel)
+  have a1935 := h.atomAt 2369 (.load (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
+  have a1936 := h.atomAt 2370 (.load (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "zc_rounds")) 2) (by decide +kernel)
+  have a1937 := h.atomAt 2371 (.const (.n (val% «verify_tables» "s64#0")) (word 1 0)) (by decide +kernel)
+  have a1938 := h.atomAt 2372 (.load (.n (val% «verify_tables» "s64#0")) (.n (val% «verify_tables» "zc_cprod")) 0) (by decide +kernel)
+  have a1940 := h.atomAt 2374 (.const (.n (val% «verify_tables» "s66#0")) (word 1 0)) (by decide +kernel)
+  have a1941 := h.atomAt 2375 (.add (.n (val% «verify_tables» "s66#1")) (.n (val% «verify_tables» "s66#0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
+  have a1942 := h.atomAt 2376 (.const (.n (val% «verify_tables» "s66#2")) (word 1 0)) (by decide +kernel)
+  have a1944 := h.atomAt 2378 (.mul (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
+  have a1945 := h.atomAt 2379 (.mul (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
+  have a1946 := h.atomAt 2380 (.mul (.n (val% «verify_tables» "zc_last")) (.n (val% «verify_tables» "zc_rounds")) (.n (val% «verify_tables» "zc_last~1"))) (by decide +kernel)
+  have a1947 := h.atomAt 2381 (.load (.n (val% «verify_tables» "sp@2")) (.n (val% «verify_tables» "zc_last")) 0) (by decide +kernel)
+  have a1948 := h.atomAt 2382 (.load (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "zc_last")) 1) (by decide +kernel)
+  have a1949 := h.atomAt 2383 (.load (.n (val% «verify_tables» "claim")) (.n (val% «verify_tables» "zc_last")) 2) (by decide +kernel)
+  have hloop := h.callIfAt 2377 (.n (val% «verify_tables» "s66#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"),
       .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")] (by decide +kernel)
-  have hchain := h.callAt 2289 fn_idx% «eq_prefix_chain_rev» [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")] []
+  have hchain := h.callAt 2385 fn_idx% «eq_prefix_chain_rev» [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")] []
     (by decide +kernel)
   have hst := addrT_stateAt (by simp) hadr ht
   simp only [Atom.Holds] at a1911 a1912 a1913 a1914 a1915
@@ -249,10 +247,10 @@ theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 3
   have hB : ∀ j < n, L10B rd (σ (.n (val% «verify_tables» "zc_rounds"))) (σ (.n (val% «verify_tables» "tabs"))) (σ (.n (val% «verify_tables» "zc_rk"))) (σ (.n (val% «verify_tables» "zc_cprod"))) (gen ^ j) := by
     rcases Nat.eq_zero_or_pos n with rfl | hn0
     · intro j hj; omega
-    · have hr := hloop.2 (hne hn0 (σ (.n (val% «verify_tables» "s67#0"))) _ (by rw [a1940, word_one]) (by rw [a1941, hgn]))
+    · have hr := hloop.2 (hne hn0 (σ (.n (val% «verify_tables» "s66#0"))) _ (by rw [a1940, word_one]) (by rw [a1941, hgn]))
       rw [a1942, word_one, hgn] at hr
       exact l10_loop hn0 (by omega) hr
-  have h00 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 0 (σ (.n (val% «verify_tables» "s62.i0:fs_store.s0.i0:fs_ptr.s0#0"))) := by
+  have h00 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 0 (σ (.n (val% «verify_tables» "s61.i0:fs_store.s1#0"))) := by
     rw [Nat.mul_zero, pow_zero, mul_one]; exact a1932
   have hcur0 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 1 (σ (.n (val% «verify_tables» "cursor@4")) * gen) := by
     rw [Nat.mul_zero, pow_zero, mul_one, ← B1.word_gen, ← a1933, ← a1934]

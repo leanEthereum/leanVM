@@ -24,9 +24,9 @@ import Mathlib.Algebra.Order.BigOperators.Group.List
 # The columns' logs, from the placement and the stack's log
 
 `vsPlaceT_known`: from `kappa_base = [1, g^logMem, d_0, …, d_5]` (`logMem ≤ 32`, the `d_t` hinted
-words) and the exponent table, `vsPlaceT`'s statements — `certify_placement` (its range checks make
+words) and the exponent table, `vsPlaceT`'s statements give `m ≤ 30`: `certify_placement` (its range checks make
 the `d_t` powers `g^τ_t`, `τ_t < 34`), `m = max 16 (log2Ceil total)` in the exponent, and
-`g^(m - 20)` range-checked below `g^11` — give `m ≤ 30`, so every committed column's log is below
+`g^(m - 20)` range-checked below `g^11`. So every committed column's log is below
 `31` (`hypKappa_holds`): the memory's `logMem ≤ 30`, each table's `τ_t ≤ 30` and the Keccak
 table's `τ_5 + 6 ≤ 30` (`q_keccak`). `kb_bounds`: `kappa_base`'s entries are then below `kbBound`,
 what `check_opening_terminal`'s dispatches on `kb[i]`, `kb[0]·g^19` and `kb[7]·g^6` need.
@@ -101,14 +101,14 @@ below `25` (dispatched as `kb[7]·g^6`). -/
 def kbBound (i : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 25].getD i 0
 
 /-- What the placement and the size check give of the base: the table logs `hs`, the memory's log
-at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_total` (`203`),
-`col_offsets` (`204`) and `g^m` (`205`). -/
+at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_total` (`286`),
+`col_offsets` (`287`) and `g^m` (`288`). -/
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = Tables.nTables ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 31) ∧
     hs.getD 5 0 ≤ 24 ∧
-    ∃ off, σ (.n 274) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
-      σ (.n 275) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
-      σ (.n 276) = gen ^ max 16 (log2Ceil
+    ∃ off, σ (.n 286) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
+      σ (.n 287) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
+      σ (.n 288) = gen ^ max 16 (log2Ceil
         (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ∧
       max 16 (log2Ceil (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ≤ 30
 
@@ -133,7 +133,7 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
     PlaceKnown rd σ logMem ds ∧ next := by
   simp only [vsPlaceT, Stmt.HoldsList, Stmt.Holds, vsCall, vsConst, vsMul, vsRange,
     List.map_cons, List.map_nil, Atom.Holds] at h
-  obtain ⟨c1, c2, e206, m207, e208, r207, hn⟩ := h
+  obtain ⟨c1, c2, e289, m290, e291, r290, hn⟩ := h
   refine ⟨?_, hn⟩
   -- the placement
   have hsq : ReadsAt rd (σ (.n 4)) Tables.gSquaresList := fun k hk ↦ by
@@ -145,20 +145,20 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
     simpa [Tables.rankKeysList] using hexp.2.2.1 k hk
   obtain ⟨hs, hsl, hds, hh34, off, hr, hP⟩ := hcp logMem ds _ _ _ hm hl hkb hsq hrk (hC _ _ _ c1)
   simp only [List.cons.injEq, and_true] at hr
-  obtain ⟨h203, h204⟩ := hr
+  obtain ⟨h286, h287⟩ := hr
   -- the stack's log
   have hST0 := kn_stackTotal_lt (Tables.columnKappas_length logMem Tables.guestLogBytecode hs)
     (kn_columnKappas_le hh34 hm)
   have hr2 := (log2_holds.2 hκ hκ6 L _ _ (hrd ▸ hexp) rd hrd _).1 (hC _ _ _ c2)
-  rw [h203, meaningLog2CeilExp_pow (by norm_num) hST0] at hr2
+  rw [h286, meaningLog2CeilExp_pow (by norm_num) hST0] at hr2
   simp only [List.cons.injEq, and_true] at hr2
   obtain ⟨hlt34, hr2⟩ := hr2
-  obtain ⟨e, he, h207⟩ := rc_pow hκ L hrd (a := 10) (by norm_num)
-    (by rw [e208, show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by norm_num)]) r207
+  obtain ⟨e, he, h290⟩ := rc_pow hκ L hrd (a := 10) (by norm_num)
+    (by rw [e291, show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by norm_num)]) r290
   have hm30 : max 16 (log2Ceil (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs)))
       = e + 20 := by
-    have := congrArg (· * gen ^ 20) (m207.symm.trans h207)
-    simp only [hr2, e206, mul_assoc, vsGinv20_mul, mul_one, ← pow_add] at this
+    have := congrArg (· * gen ^ 20) (m290.symm.trans h290)
+    simp only [hr2, e289, mul_assoc, vsGinv20_mul, mul_one, ← pow_add] at this
     exact gen_pow_inj (by omega) (by omega) this
   have h30 : log2Ceil (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs)) ≤ 30 := by
     omega
@@ -185,7 +185,7 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
   simp only [s0, a0, s4, a4, s5, a5, s18, a18, s31, a31, s38, a38, s52, a52, s66, a66,
     List.getD_cons_succ, List.getD_cons_zero, Nat.add_zero] at k0 k4 k5 k18 k31 k38 k52 k66
   refine ⟨_, hsl, hds, by omega, ?_, by simp only [List.getD_cons_succ, List.getD_cons_zero]; omega,
-    off, h203, h204, hP, hr2, by omega⟩
+    off, h286, h287, hP, hr2, by omega⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false]
   rintro x (rfl | rfl | rfl | rfl | rfl | rfl) <;> omega
 

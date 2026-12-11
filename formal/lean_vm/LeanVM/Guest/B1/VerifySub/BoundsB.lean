@@ -25,10 +25,11 @@ The definitions `VerifySub/CompleteB` proves `verify_sub`'s completeness within,
 proof's imports, for the budget (`Budget/VsCount`).
 
 `VsWordsOs`: `VsWords` with `open_stacked`'s leaves' and residual loops' facts. `vsBsWith W Bvk os`:
-the fifteen callees' bounds, `os` `open_stacked`'s, in call order (`fn% «verify_sub»`): two `g_power_of_word`s,
+the sixteen callees' bounds, `os` `open_stacked`'s, in call order (`fn% «verify_sub»`): two `g_power_of_word`s,
 `log2_ceil_in_the_exponent__L0_L34`, `certify_placement`, `log2_ceil_in_the_exponent__L16_L34`,
 the `squeeze_point_from` dispatch, `opening_message__L1_L1`, the
-`bus_grind_check` dispatch, `verify_bus_gkr`, `verify_tables`, `verify_shift`, `verify_keccak`,
+`bus_grind_check` dispatch, `verify_bus_gkr`, `verify_tables`, the point-copy loop (`32` iterations at
+most), `keccak_claims`, `verify_keccak`,
 `ring_switch_target`, the `open_stacked` dispatch and the terminal; the maxima over the honest
 children's depths (`Tables.vbgMax`, `Tables.vtMax`) or a dispatch's arms (`armMax`, `busGrindMax`) where a callee's bound depends on them; `vsBsAt W Bvk μ r`: `open_stacked`'s at the arm of the stack
 log `μ`. `vsBoundAt W Bvk μ r = fs fn_idx% «verify_sub» + vsOwnBufs + (vsBsAt W Bvk μ r).sum`: the frame,
@@ -75,7 +76,8 @@ noncomputable def vsBsWith {fs : FnId → ℕ} (W : VsWordsOs fs) (Bvk os : ℕ)
     fs fn_idx% «certify_placement» + Tables.cpSizes.sum,
     fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» + 2 * fs fn_idx% «assert_small_g_power»,
     armMax W.Kst squeezeNames, W.Kst fn_idx% «opening_message__L1_L1»,
-    busGrindMax fs, Tables.vbgMax fs W.vbg, Tables.vtMax fs W.vt, W.Bsh, Bvk,
+    busGrindMax fs, Tables.vbgMax fs W.vbg, Tables.vtMax fs W.vt,
+    32 * W.Krho + fs fn_idx% «verify_sub_loop0», W.Kst fn_idx% «keccak_claims», Bvk,
     fs fn_idx% «ring_switch_target» + rstBufs + W.B14, os,
     termBound fs W.Beqc W.K15 W.Bcs W.Brs]
 
@@ -96,7 +98,7 @@ def vsNames (μ _r d : ℕ) : List FnId :=
   [fn_idx% «g_power_of_word», fn_idx% «g_power_of_word», fn_idx% «log2_ceil_in_the_exponent__L0_L34», fn_idx% «certify_placement»,
     fn_idx% «log2_ceil_in_the_exponent__L16_L34», squeezeNames.getD (μ - 20) 0,
     fn_idx% «opening_message__L1_L1», busGrindNames.getD d 0, fn_idx% «verify_bus_gkr», fn_idx% «verify_tables»,
-    fn_idx% «verify_shift», fn_idx% «verify_keccak», fn_idx% «ring_switch_target», B1.Whir.openName μ,
+    fn_idx% «verify_sub_loop0», fn_idx% «keccak_claims», fn_idx% «verify_keccak», fn_idx% «ring_switch_target», B1.Whir.openName μ,
     fn_idx% «check_opening_terminal»]
 
 /-- **`verify_sub`'s callees' predicates**: `verify_tables`' tree within `vtWB`, the terminal's
@@ -105,7 +107,7 @@ callees are within their bounds (`OsWithin`). -/
 noncomputable def vsPs {fs : FnId → ℕ} (W : VsWordsOs fs) (μ : ℕ) : List (Tree → Prop) :=
   List.replicate 9 (fun _ ↦ True) ++
     [fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t] ++
-    List.replicate 3 (fun _ ↦ True) ++ [OsWithin fs W.Bnd (μ - Whir.minOpenLog)] ++
+    List.replicate 4 (fun _ ↦ True) ++ [OsWithin fs W.Bnd (μ - Whir.minOpenLog)] ++
     [fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t]
 
 /-- **`verify_sub`'s callees' trees**: callee `j` a call of its name within its bound satisfying

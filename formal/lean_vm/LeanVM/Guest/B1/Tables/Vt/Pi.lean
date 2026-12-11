@@ -14,6 +14,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
@@ -73,7 +74,7 @@ theorem vt_eval {rd : Reader} {σ : Val} (h : VtF rd σ) {k : ℕ} (hk : k < vtN
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hr
   exact ⟨hl, hp, hr⟩
 
-theorem vtNEv_eq : vtNEv = 205 := rfl
+theorem vtNEv_eq : vtNEv = 189 := rfl
 
 theorem length_vtRate (k n : ℕ) : (vtRate k n).length = 2 * n := by simp [vtRate, length_vtCells]
 
@@ -92,10 +93,11 @@ theorem vt_cap {rd : Reader} {σ : Val} (h : VtF rd σ) : StLoadOk rd σ (.n vtS
 /-- The rate cells of `n` evaluations from `k`, each packed by `fs_pack`, past them the padding
 run's zeros: the rate of the evaluations waiting. -/
 theorem vt_rate {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1)) {k n : ℕ}
-    (hn : n ≤ 4) (hk : k + n ≤ vtNEv) :
+    (hn : n ≤ 4) (h3 : n ≠ 3) (hk : k + n ≤ vtNEv) :
     (rateIns n (vtRate k n) vtZ).map σ =
       rateOf ((List.range n).map fun i ↦ (σ (.n (vtEvB (k + i))), dsObserve)) := by
-  have e := vt_rate_words (bs := (List.range n).map fun i ↦ vtEvB (k + i)) (by simpa using hn) hz
+  have e := vt_rate_words (bs := (List.range n).map fun i ↦ vtEvB (k + i)) (by simpa using hn)
+    (by simpa using h3) hz
     (by decide) fun b hb ↦ by
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
       exact (vt_eval h (k := k + i) (by simp at hi; omega)).2.1
@@ -122,9 +124,9 @@ theorem vt_perm_step {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ 
       (⟨S, (vtEvChunk σ j).map (·, dsObserve)⟩ : Fs).perm := by
   have hj' : 4 * j + 4 ≤ vtNEv := by simp only [vtNPerm] at hj; omega
   obtain ⟨_, hs⟩ := h.sliceAt _ [vtPermT j] (vtPerm_check j hj) (vtPerm_inF j hj)
-  rw [vtPermT, holds_permA (length_vtIns (by omega) j) (by simp)] at hs
-  refine permA_carried (by simp) ?_ hs.1
-  rw [List.map_append, hc, vt_rate h hz (by omega) hj', vt_four_eq σ hj]
+  rw [vtPermT] at hs
+  refine permA_carried (by simp) ?_ (permHolds_of (length_vtIns (by omega) j) hs).1
+  rw [List.map_append, hc, vt_rate h hz (by omega) (by omega) hj', vt_four_eq σ hj]
   rfl
 
 /-- **The evaluations up to permutation `j`**: from the state `S` whose cells `8 .. 12` the first
@@ -174,41 +176,41 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The sponge after the evaluations, from the state `S` the table sumcheck leaves. -/
 def vtEvalFs (S : KeccakState) (σ : Val) : Fs := (⟨S, []⟩ : Fs).absorbAll (vtEvs σ) dsObserve
 
-theorem vtW205 : word 62316544 0 = gen ^ vtNEv := by
+theorem vtWNEv : word 11529215046068470712 0 = gen ^ vtNEv := by
   rw [word_eOfNat]
-  show ofK (K.ofBits 62316544) = gen ^ 205
-  rw [gen_pow_eq_ofK, show K.ofBits 62316544 = Parameters.addressOfIndex 205 by decide +kernel]
+  show ofK (K.ofBits 11529215046068470712) = gen ^ 189
+  rw [gen_pow_eq_ofK, show K.ofBits 11529215046068470712 = Parameters.addressOfIndex 189 by decide +kernel]
 
 /-- **All the evaluations**: the state the last permutation reads, the last evaluation waiting. -/
 theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
     {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     ∃ S' : KeccakState, (vtStateIn vtNPerm).map σ = capOf S' ∧
-      vtEvalFs S σ = ⟨S', [(σ (.n (vtEvB 204)), dsObserve)]⟩ := by
-  obtain ⟨S50, hc50, hs⟩ := vt_evals h hz hc 50 (by decide)
-  have hr := vt_perm_step h hz (j := 50) (by decide) hc50
-  refine ⟨(⟨S50, (vtEvChunk σ 50).map (·, dsObserve)⟩ : Fs).perm, ?_, ?_⟩
-  · rw [vtStateIn, ite_eq_right_of_eq_false _ _ (eq_false (by decide)), show vtNPerm - 1 = 50 by decide, ← vRun_drop8,
+      vtEvalFs S σ = ⟨S', [(σ (.n (vtEvB 188)), dsObserve)]⟩ := by
+  obtain ⟨S46, hc46, hs⟩ := vt_evals h hz hc 46 (by decide)
+  have hr := vt_perm_step h hz (j := 46) (by decide) hc46
+  refine ⟨(⟨S46, (vtEvChunk σ 46).map (·, dsObserve)⟩ : Fs).perm, ?_, ?_⟩
+  · rw [vtStateIn, ite_eq_right_of_eq_false _ _ (eq_false (by decide)), show vtNPerm - 1 = 46 by decide, ← vRun_drop8,
       hr.cap_eq (by simp)]
-  have e : vtEvs σ = (vtEvs σ).take 204 ++ [σ (.n (vtEvB 204))] := by
+  have e : vtEvs σ = (vtEvs σ).take 188 ++ [σ (.n (vtEvB 188))] := by
     apply List.ext_getElem (by simp [vtEvs, vtNEv_eq])
     intro i h1 h2
     simp only [vtEvs, List.length_map, List.length_range, vtNEv_eq] at h1
-    rcases Nat.lt_or_ge i 204 with hi | hi
+    rcases Nat.lt_or_ge i 188 with hi | hi
     · rw [List.getElem_append_left (by simp [vtEvs, vtNEv_eq]; omega)]
       simp [vtEvs]
     · rw [List.getElem_append_right (by simp [vtEvs, vtNEv_eq]; omega)]
-      obtain rfl : i = 204 := by omega
+      obtain rfl : i = 188 := by omega
       simp [vtEvs, vtNEv_eq]
-  rw [vtEvalFs, e, fs_absorbAll_append, show 204 = 4 * (50 + 1) by rfl, hs,
-    vt_absorbAll_full (by simp [vt_four_eq σ (show 50 < vtNPerm by decide)]),
+  rw [vtEvalFs, e, fs_absorbAll_append, show 188 = 4 * (46 + 1) by rfl, hs,
+    vt_absorbAll_full (by simp [vt_four_eq σ (show 46 < vtNPerm by decide)]),
     absorbAll_short _ _ _ (by simp)]
   rfl
 
 /-- The last permutation's rate: the last evaluation's, the padding run's zeros past it. -/
 theorem vt_lastRate {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1)) :
     (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ).map σ =
-      rateOf [(σ (.n (vtEvB 204)), dsObserve)] := by
-  rw [vt_rate h hz (by decide) (by decide)]
+      rateOf [(σ (.n (vtEvB 188)), dsObserve)] := by
+  rw [vt_rate h hz (by decide) (by decide) (by decide)]
   rfl
 
 /-- The first permutation's state cells, read through the table sumcheck's sponge pointer naming
@@ -221,58 +223,59 @@ theorem vt_cap_capOf {rd : Reader} {σ : Val} (h : VtF rd σ) {S : KeccakState}
 evaluations reads. -/
 theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
     (hc : (vtStateIn 0).map σ = capOf S) :
-    σ (.n (val% «verify_tables» "nxt[0]@55")) = (vtEvalFs S σ).squeeze.1 ∧
-      StateAt rd (σ (.n (val% «verify_tables» "s86#0"))) (vtEvalFs S σ).squeeze.2.state ∧
-      σ (.n (val% «verify_tables» "s86#0[1]")) = σ (.n (val% «verify_tables» "cursor@5")) * gen ^ vtNEv ∧
-      σ (.n (val% «verify_tables» "s86#0[2]")) = σ (.n (val% «verify_tables» "g_zc_n")) ∧
-      σ (.n (val% «verify_tables» "s86#0[3]")) = σ (.n (val% «verify_tables» "x@8")) ∧
-      σ (.n (val% «verify_tables» "s86#0[4]")) = σ (.n (val% «verify_tables» "nxt[0]@55")) ∧
-      σ (.n (val% «verify_tables» "s86#0[5]")) = σ (.n (val% «verify_tables» "cursor@5")) ∧
-      LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 209 (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0),
-        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "nxt[0]@55"))]) ∧
-      LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 210 (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
-        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "nxt[0]@55"))]) := by
+    σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) = (vtEvalFs S σ).squeeze.1 ∧
+      StateAt rd (σ (.n (val% «verify_tables» "s85#0"))) (vtEvalFs S σ).squeeze.2.state ∧
+      σ (.n (val% «verify_tables» "s85#0[1]")) = σ (.n (val% «verify_tables» "cursor@5")) * gen ^ vtNEv ∧
+      σ (.n (val% «verify_tables» "s85#0[2]")) = σ (.n (val% «verify_tables» "g_zc_n")) ∧
+      σ (.n (val% «verify_tables» "s85#0[3]")) = σ (.n (val% «verify_tables» "x@8")) ∧
+      σ (.n (val% «verify_tables» "s85#0[4]")) = σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) ∧
+      σ (.n (val% «verify_tables» "s85#0[5]")) = σ (.n (val% «verify_tables» "cursor@5")) ∧
+      LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 193 (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0),
+        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0"))]) ∧
+      LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 194 (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
+        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0"))]) := by
   have hz := vt_padRun h
   obtain ⟨S', hc', he⟩ := vt_evalFs h.toF hz hc
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
-  rw [vtLastT, holds_permA (length_vtIns (by decide) _) (by simp)] at hk
-  have hr : RunOf σ (vRun vtLastOut 13) (⟨S', [(σ (.n (vtEvB 204)), dsObserve)]⟩ : Fs).perm :=
-    permA_carried (by simp) (by rw [List.map_append, vt_lastRate h.toF hz, hc']) hk.1
+  rw [vtLastT] at hk
+  have hr : RunOf σ (vRun vtLastOut 13) (⟨S', [(σ (.n (vtEvB 188)), dsObserve)]⟩ : Fs).perm :=
+    permA_carried (by simp) (by rw [List.map_append, vt_lastRate h.toF hz, hc'])
+      (permHolds_of (length_vtIns (by decide) _) hk).1
   rw [← he] at hr
   have ha := h.atomAt vtPtrAt (.frameAddr (.n vtPtr) (vRun vtLastOut 13)) vtPtr_check
   have hst := addrT_stateAt (by simp) ha hr
-  obtain ⟨_, s6⟩ := h.sliceAt 5673 (splitLimbsT (.n (val% «verify_tables» "pi_0")) (val% «verify_tables» "lo[0]@1")) (by decide +kernel)
-  obtain ⟨_, s7⟩ := h.sliceAt 5678 (splitLimbsT (.n (val% «verify_tables» "pi_1")) (val% «verify_tables» "lo[0]@2")) (by decide +kernel)
+  obtain ⟨_, s6⟩ := h.sliceAt 5715 (splitLimbsT (.n (val% «verify_tables» "pi_0")) (val% «verify_tables» "lo[0]@1")) (by decide +kernel)
+  obtain ⟨_, s7⟩ := h.sliceAt 5720 (splitLimbsT (.n (val% «verify_tables» "pi_1")) (val% «verify_tables» "lo[0]@2")) (by decide +kernel)
   rw [holds_splitLimbsT] at s6 s7
   obtain ⟨⟨l6, -, -, h6⟩, -⟩ := s6
   obtain ⟨⟨l7, -, -, h7⟩, -⟩ := s7
-  have a0 := h.atomAt 5683 (.add (.n (val% «verify_tables» "s82#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))) (by decide +kernel)
-  have a1 := h.atomAt 5684 (.mul (.n (val% «verify_tables» "s82#1")) (.n (val% «verify_tables» "nxt[0]@55")) (.n (val% «verify_tables» "s82#0"))) (by decide +kernel)
-  have a2 := h.atomAt 5685 (.add (.n (val% «verify_tables» "s82#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s82#1"))) (by decide +kernel)
-  have a3 := h.atomAt 5686 (.load (.n (val% «verify_tables» "s82#2")) (.n (val% «verify_tables» "claim_pool")) 209) (by decide +kernel)
-  have b0 := h.atomAt 5687 (.add (.n (val% «verify_tables» "s84#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))) (by decide +kernel)
-  have b1 := h.atomAt 5688 (.mul (.n (val% «verify_tables» "s84#1")) (.n (val% «verify_tables» "nxt[0]@55")) (.n (val% «verify_tables» "s84#0"))) (by decide +kernel)
-  have b2 := h.atomAt 5689 (.add (.n (val% «verify_tables» "s84#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s84#1"))) (by decide +kernel)
-  have b3 := h.atomAt 5690 (.load (.n (val% «verify_tables» "s84#2")) (.n (val% «verify_tables» "claim_pool")) 210) (by decide +kernel)
-  have r0 := h.atomAt 5692 (.copy (.n (val% «verify_tables» "s86#0")) (.n vtPtr)) (by decide +kernel)
-  have c1 := h.atomAt 5693 (.const (.n (val% «verify_tables» "s86#2")) (word 62316544 0)) (by decide +kernel)
-  have m1 := h.atomAt 5694 (.mul (.n (val% «verify_tables» "s86#3")) (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "s86#2"))) (by decide +kernel)
-  have r1 := h.atomAt 5695 (.copy (.n (val% «verify_tables» "s86#0[1]")) (.n (val% «verify_tables» "s86#3"))) (by decide +kernel)
-  have r2 := h.atomAt 5696 (.copy (.n (val% «verify_tables» "s86#0[2]")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have r3 := h.atomAt 5697 (.copy (.n (val% «verify_tables» "s86#0[3]")) (.n (val% «verify_tables» "x@8"))) (by decide +kernel)
-  have r4 := h.atomAt 5698 (.copy (.n (val% «verify_tables» "s86#0[4]")) (.n (val% «verify_tables» "nxt[0]@55"))) (by decide +kernel)
-  have r5 := h.atomAt 5699 (.copy (.n (val% «verify_tables» "s86#0[5]")) (.n (val% «verify_tables» "cursor@5"))) (by decide +kernel)
+  have a0 := h.atomAt 5725 (.add (.n (val% «verify_tables» "s81#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))) (by decide +kernel)
+  have a1 := h.atomAt 5726 (.mul (.n (val% «verify_tables» "s81#1")) (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) (.n (val% «verify_tables» "s81#0"))) (by decide +kernel)
+  have a2 := h.atomAt 5727 (.add (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s81#1"))) (by decide +kernel)
+  have a3 := h.atomAt 5728 (.load (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "claim_pool")) 193) (by decide +kernel)
+  have b0 := h.atomAt 5729 (.add (.n (val% «verify_tables» "s83#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))) (by decide +kernel)
+  have b1 := h.atomAt 5730 (.mul (.n (val% «verify_tables» "s83#1")) (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) (.n (val% «verify_tables» "s83#0"))) (by decide +kernel)
+  have b2 := h.atomAt 5731 (.add (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s83#1"))) (by decide +kernel)
+  have b3 := h.atomAt 5732 (.load (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "claim_pool")) 194) (by decide +kernel)
+  have r0 := h.atomAt 5734 (.copy (.n (val% «verify_tables» "s85#0")) (.n vtPtr)) (by decide +kernel)
+  have c1 := h.atomAt 5735 (.const (.n (val% «verify_tables» "s85#2")) (word 11529215046068470712 0)) (by decide +kernel)
+  have m1 := h.atomAt 5736 (.mul (.n (val% «verify_tables» "s85#3")) (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "s85#2"))) (by decide +kernel)
+  have r1 := h.atomAt 5737 (.copy (.n (val% «verify_tables» "s85#0[1]")) (.n (val% «verify_tables» "s85#3"))) (by decide +kernel)
+  have r2 := h.atomAt 5738 (.copy (.n (val% «verify_tables» "s85#0[2]")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
+  have r3 := h.atomAt 5739 (.copy (.n (val% «verify_tables» "s85#0[3]")) (.n (val% «verify_tables» "x@8"))) (by decide +kernel)
+  have r4 := h.atomAt 5740 (.copy (.n (val% «verify_tables» "s85#0[4]")) (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0"))) (by decide +kernel)
+  have r5 := h.atomAt 5741 (.copy (.n (val% «verify_tables» "s85#0[5]")) (.n (val% «verify_tables» "cursor@5"))) (by decide +kernel)
   simp only [Atom.Holds] at a0 a1 a2 a3 b0 b1 b2 b3 r0 c1 m1 r1 r2 r3 r4 r5
-  have hc0 : σ (.n (val% «verify_tables» "nxt[0]@55")) = (vtEvalFs S σ).squeeze.1 := runOf_cell0 hr
-  refine ⟨hc0, by rw [r0]; exact hst, by rw [r1, m1, c1, vtW205], r2, r3, r4, r5, ?_, ?_⟩
-  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "nxt[0]@55"))] =
-        σ (.n (val% «verify_tables» "s82#2")) := by
+  have hc0 : σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) = (vtEvalFs S σ).squeeze.1 := runOf_cell0 hr
+  refine ⟨hc0, by rw [r0]; exact hst, by rw [r1, m1, c1, vtWNEv], r2, r3, r4, r5, ?_, ?_⟩
+  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0"))] =
+        σ (.n (val% «verify_tables» "s81#2")) := by
       rw [a2, a1, a0, ← l6, ← l7]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring
     rw [e]; exact a3
-  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "nxt[0]@55"))] =
-        σ (.n (val% «verify_tables» "s84#2")) := by
+  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0"))] =
+        σ (.n (val% «verify_tables» "s83#2")) := by
       rw [b2, b1, b0, ← h6, ← h7]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring

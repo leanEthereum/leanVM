@@ -276,7 +276,7 @@ theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl 
   have hKs : (cpKs lm hs).length = nCommittedCols := by rw [cpKs_eq hl]; simp
   have hκ : ∀ j < 9, ∀ x, cpC0 j ≤ x → x < cpC0 (j + 1) → (cpKs lm hs).getD x 0 = cpKg lm hs j := by
     intro j hj x h1 h2
-    have hx : x < 82 := lt_of_lt_of_le h2 (cpC0_le j hj)
+    have hx : x < 99 := lt_of_lt_of_le h2 (cpC0_le j hj)
     obtain ⟨e1, e2⟩ := cp_group_const j hj x hx h1 h2
     rw [cpKs_eq hl, List.getD_eq_getElem _ _ (by simpa using hx), List.getElem_map, List.getElem_range]
     simp only [cpKc, cpKg, e1, e2, cpSrc, cpAdj]

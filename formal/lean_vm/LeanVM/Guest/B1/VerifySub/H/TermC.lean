@@ -2,20 +2,20 @@
   LeanVM.Guest.B1.VerifySub.H.TermC
 
   `check_opening_terminal` on an honest child: the WHIR terminal equation, its precondition on
-  the honest memory, and its slot (`honQ.term`) as a call on those words.
+  the honest memory, and its slot (`honQ.term`) complete within its bound.
 -/
 
 module
 
-import LeanVM.Guest.B1.VerifySub.H.TermCtx
+public import LeanVM.Guest.B1.VerifySub.H.TermCtx
 public import LeanVM.Guest.B1.VerifySub.H.Slots
 public import LeanVM.Guest.B1.VerifySub.H.WhirLen
+public import LeanVM.Guest.B1.VerifySub.KidsA
+public import LeanVM.Guest.B1.Exact.Terminal
 import LeanVM.Guest.B1.VerifySub.TermGlue
 import LeanVM.Guest.B1.VerifySub.RunId
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.B1.VerifySub.H.Vt
-import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.Placement.Kappas
 
 /-!
@@ -23,11 +23,12 @@ import LeanVM.Guest.B1.Placement.Kappas
 
 `batchBasis_eq`: the stacked opening's batched weight is the terminal's `stackWeight`.
 `ChildSegs.fin`: the WHIR terminal equation on the honest child (`ChildSegs.acc`), over the claims
-`verify_tables` sends (`Tables.sentClaims`).
+the opening batches (`openedClaims`).
 `ChildSegs.termPre`: on a memory holding `certify_placement`'s buffers, `open_stacked`'s points
 and the terminal's words (`termLin`), `TermPre` holds of the honest child.
 `ChildSegs.term_via`: the terminal's slot, entered (`termOk`), is a call on those words and
-arguments, its precondition and regions holding.
+arguments, its precondition and regions holding. `ChildSegs.term_kidOk`: the slot within `termBound` by a
+tree within its weights and exact at every node (`check_opening_terminal_completeAtBWE`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -77,23 +78,10 @@ theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^
     simp only [Option.getD_some]
     omega
 
-theorem keccakIdx_virtual : Tables.keccakIdxColumn ∈ keccakVirtualColumns := by decide +kernel
-
-/-- The claims the opening batches are those of the claims `verify_tables` sends: `KECCAK`'s `idx`
-is a virtual column. -/
-theorem openedClaims_sent (l : List ColumnClaim) : openedClaims l = openedClaims l := by
-  unfold openedClaims Tables.sentClaims
-  rw [List.filter_filter]
-  refine List.filter_congr fun c _ ↦ ?_
-  by_cases h : c.column ∈ keccakVirtualColumns
-  · simp [h]
-  · have : c.column ≠ Tables.keccakIdxColumn := fun e ↦ h (e ▸ keccakIdx_virtual)
-    simp [h, this]
-
 /-- Every return of `verifyKeccak τ` has a point of `τ + qkeccakSlotBits` coordinates. -/
 theorem always_verifyKeccak (τ : ℕ) (inst : List E) (output inputs : List E × E) :
     AlwaysR (verifyKeccak τ inst output inputs) fun r ↦ r.1.length = τ + qkeccakSlotBits := by
-  rw [verifyKeccak_eq]
+  rw [VerifySub.verifyKeccak_eq]
   simp only [VerifierProgram.bind_eq]
   refine always_bind_all fun _ ↦ always_bind_all fun _ ↦ always_bind_all fun _ ↦
     always_bind_all fun _ ↦ ?_
@@ -107,8 +95,7 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 /-- **The Keccak reduction's point has `τ + qkeccakSlotBits` coordinates.** -/
 theorem kc_point_length : S.kc.2.1.length = S.τ + qkeccakSlotBits := by
-  obtain ⟨sp, hsp⟩ := Tables.RunsTo.carries S.runSh S.c5
-  obtain ⟨_, -, e⟩ := S.runKk sp hsp [] [] []
+  obtain ⟨_, -, e⟩ := S.runKk ⟨S.sKc.state, S.sKc.pend, none⟩ ⟨rfl, rfl, rfl⟩ [] [] []
   exact always_verifyKeccak _ _ _ _ _ (returns_of_runId e)
 
 /-- **The WHIR terminal equation**, on the honest child. -/
@@ -117,7 +104,6 @@ theorem fin : (S.w.inner + stackWeight S.layout (openedClaims S.claims) S.kc.2.1
   have h := S.acc
   unfold Whir.WhirEnd.Accepts at h
   rw [S.ood_inv.2.2.1, S.ring_inv.2.2.2.2, S.hkc1, batchBasis_eq] at h
-  rw [openedClaims_sent]
   exact h
 
 theorem layout_logMemory : S.layout.logMemory = S.logMem := by rw [S.hlayout]; rfl
@@ -160,7 +146,7 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ)
   have mO := hm (vb bs 6, S.oodZ) (by simp [ChildSegs.termLin])
   have hd := S.d_bounds hbl
   obtain ⟨-, -, hpl, -⟩ := S.gkr_inv hbl
-  obtain ⟨hbus, -, -⟩ := S.H_spec hbl
+  obtain ⟨hbus, -⟩ := S.H_spec (congrArg Fs.pend (S.gkr_inv hbl).2.1)
   have hhs := S.hs_lt33 hbl
   have hwl := S.w_point_length
   have hexp : ExpTables rd (ptr sqE) := ((expTabAll_iff rd _).2 fun o ho ↦ by
@@ -194,7 +180,7 @@ theorem regionL_of {L : Main.Layout} {q : ℕ × List E} (hq : q ∈ L) {i : ℕ
 
 theorem bus_point_length (hbl : bytecode.length = 2 ^ 23) : S.bus.point.length = S.d := by
   obtain ⟨-, -, hpl, -⟩ := S.gkr_inv hbl
-  obtain ⟨hbus, -, -⟩ := S.H_spec hbl
+  obtain ⟨hbus, -⟩ := S.H_spec (congrArg Fs.pend (S.gkr_inv hbl).2.1)
   rw [hbus]; exact hpl
 
 theorem bus_point_le34 (hbl : bytecode.length = 2 ^ 23) : S.bus.point.length ≤ 34 := by
@@ -204,8 +190,8 @@ theorem bus_point_le34 (hbl : bytecode.length = 2 ^ 23) : S.bus.point.length ≤
 /-- **The terminal's slot, entered, is a call on its honest words**: any property `Q` of a call of
 `check_opening_terminal` on words `Lin` holding its precondition and its regions, at its honest
 arguments. -/
-theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E)
-    (pv : List (List E × Main.Layout)) (ht : ((S.honQ bs sqE tk).term pv).taken = true)
+theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
+    (pv : List (List E × Main.Layout)) (ht : ((S.honQ bs sqE a).term pv).taken = true)
     (Q : FnId → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
     (hQ : ∀ (Lin : Main.Layout) (B : TermBases),
       (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.lam S.kc.2.1
@@ -213,15 +199,15 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (t
       (∀ i, TermRegion B S.bus.point.length S.nT (S.layout.tableLogHeights.getD opKeccak 0)
         S.layout.stackLog i → Main.RegionL Lin i) →
       Q fn_idx% «check_opening_terminal» Lin (S.termArgsH B) (Returns [])) :
-    Q ((S.honQ bs sqE tk).term pv).f ((S.honQ bs sqE tk).term pv).Lin
-      ((S.honQ bs sqE tk).term pv).args ((S.honQ bs sqE tk).term pv).Out := by
+    Q ((S.honQ bs sqE a).term pv).f ((S.honQ bs sqE a).term pv).Lin
+      ((S.honQ bs sqE a).term pv).args ((S.honQ bs sqE a).term pv).Out := by
   have hok : S.termOk pv := @of_decide_eq_true _ (Classical.propDecidable _) ht
-  have hLin : ((S.honQ bs sqE tk).term pv).Lin =
+  have hLin : ((S.honQ bs sqE a).term pv).Lin =
       (ChildSegs.cpRes pv).2 ++ (ChildSegs.osRes pv).2 ++ S.termLin bs sqE := by
     show @ite _ _ (Classical.propDecidable _) _ _ = _
     rw [@ite_pos' _ _ (Classical.propDecidable _) _ _ hok]
   obtain ⟨⟨e10, e11, e134, e135, e291, -, hL3⟩, ⟨pb, pb1, -, hL14⟩⟩ := hok
-  have hargs : ((S.honQ bs sqE tk).term pv).args = S.termArgsH (termBases bs sqE e291 pb pb1) := by
+  have hargs : ((S.honQ bs sqE a).term pv).args = S.termArgsH (termBases bs sqE e291 pb pb1) := by
     show termArgs (ChildSegs.termB bs sqE pv) _ _ _ _ _ _ _ _ _ _ = _
     simp only [ChildSegs.termB, ChildSegs.termBs, hL3, hL14]
     rfl
@@ -270,6 +256,22 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (t
         (by simp) h.1 (by simp [hwl, Whir.pointCap]; omega)
     · exact regionL_of (hT (vb bs 6, S.oodZ) (by simp [ChildSegs.termLin])) h.1
         (by rw [S.oodZ_length]; exact h.2)
+
+/-- **The terminal's slot on an honest child**: entered, within `termBound` by a tree within its weights and
+exact at every node; skipped, its tail frame within that bound. -/
+theorem term_kidOk {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ)
+    (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ) :
+    KidOk fs cert κ (S.honQ bs sqE a).term (termBound fs W.Beqc W.K15 W.Bcs W.Brs)
+      (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
+        t.Every (ExactAt coreProgram rd)) := fun pv ↦
+  ⟨fun ht ↦ S.term_via hbl bs sqE a pv ht (fun f L as O ↦ CompleteAtDTBR fs cert κ f L as O
+      (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
+        t.Every (ExactAt coreProgram rd))
+      (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
+    check_opening_terminal_completeAtBWE κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
+      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) S.fin W.hEqc W.hL15 W.hCsF
+      W.hrs W.ωv W.Weqc W.W15 W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.h15W W.hrswW,
+    fun _ ↦ (W.htl fn_idx% «check_opening_terminal»).trans (by unfold termBound; omega)⟩
 
 end ChildSegs
 

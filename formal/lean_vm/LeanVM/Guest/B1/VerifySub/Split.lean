@@ -20,8 +20,8 @@ import LeanVM.Guest.B1.Common.Run
 phases grouped as `verify_sub` runs them: the announced sizes (`readAnnouncedSizes`), the stack's
 commitment and its out-of-domain sample (`readOod`: a grind, the point, the value), the bus's
 depth check, grind, slot weights and `β`, the bus's GKR (`gkrPhase`, `verify_bus_gkr`), the bus's
-rest, the table sumcheck and the public input (`tablesSeg`, `verify_tables`), the output lanes'
-sumcheck and the Keccak reduction (`keccakPhaseClaims`, `verify_shift` and `verify_keccak`), the ring switch (a grind
+rest, the table sumcheck and the public input (`tablesSeg`, `verify_tables`), the `KECCAK` table's
+claims and the Keccak reduction (`keccakPhaseClaims`, `keccak_claims` and `verify_keccak`), the ring switch (a grind
 and its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
 `open_stacked`, and the terminal's check, `check_opening_terminal`), then the bus's bytecode claim.
 

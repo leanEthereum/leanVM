@@ -139,13 +139,12 @@ end LeanVM.Guest.B1.Tables
 /-!
 # The honest memory
 
-`VtBases`: the caller's token word and buffers' addresses (the cursor, `zeta`, `dims_g`,
+`VtBases`: the state run `fs0` points at and the caller's buffers' addresses (the cursor, `zeta`, `dims_g`,
 `table_rows`, `g_squares` (the exponent table), `fp_w`, `claim_pool`, `chi`, `idxc_tab`,
-`gkr_leaves`, `bc_point`, `stream`; `tabs` is `g_squares`' window section) and the first word of
-`verify_tables`' own buffers. `VtHonest.args`: the 18 arguments. `VtHonest.linL`: the caller's
-buffers' honest words. `vtAllocVars`: the 95 allocations' values, in order (`vt_allocs`, by the
-kernel); `VtHonest.sizes`, `VtHonest.ownW`: their sizes and honest words; `VtHonest.ownL`: them
-at the bump allocator's positions. Token words are free: the honest ones are `0`.
+`gkr_leaves`, `bc_point`, `stream`; `tabs` is `g_squares`' window section). `VtHonest.args`: the 18
+arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 129 allocations' values,
+in order (`vt_allocs`, by the kernel); `VtHonest.sizes`, `VtHonest.ownW tr`: their sizes and honest words, the
+round records naming the sponge states by `tr`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -197,9 +196,25 @@ theorem vt_expTablesAt {rd : Reader} {sq : E} (h : ReadsAt rd sq expTableWordsW)
       List.getElem_map, List.getElem_range] at this
     exact this
 
-/-- The caller's token word, its buffers' addresses and the first word of the function's own. -/
+/-- **The deployed shapes.** -/
+structure VtShape (H : VtHonest) : Prop where
+  hlm : H.lm ≤ 32
+  hlmμ : H.lm ≤ H.point.length
+  h19 : 19 ≤ H.point.length
+  hμ33 : H.point.length < 33
+  hr : H.rows.length = 6
+  hτ31 : ∀ t < 6, vtHt H.rows t < 31
+  hτμ : ∀ t < 6, vtHt H.rows t ≤ H.point.length
+  hwl : H.weights.length = 16
+  hll : H.values.length = 3
+  hfitP : ((vtSizesP H.lm (vtHt H.rows)).map (2 ^ ·)).sum ≤ 2 ^ H.point.length
+  hfitC : ((vtSizesC (vtHt H.rows)).map (2 ^ ·)).sum ≤ 2 ^ H.point.length
+  hbc : H.bc.length = 2 ^ 23
+
+/-- The caller's buffers' addresses, the state run `fs0` points at first, and the first word of
+the function's own. -/
 structure VtBases where
-  tok : E
+  fsE : ℕ
   cur : ℕ
   zeta : ℕ
   dims : ℕ
@@ -222,19 +237,19 @@ def vtAllocVars : List ℕ :=
     val% «verify_tables» "group_order"] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
     [val% «verify_tables» "zeta1", val% «verify_tables» "block_index_mle"] ++
     (List.range 3).map (fun b ↦ vtFwW b + 6) ++
-    (List.range 38).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
-    (List.range 32).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++
+    (List.range 55).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
+    (List.range 49).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++
     [val% «verify_tables» "zc_rounds", val% «verify_tables» "zc_cprod", val% «verify_tables» "zc_rk",
       val% «verify_tables» "zc_peq"]
 
-theorem vtAllocVars_length : vtAllocVars.length = 95 := by decide
+theorem vtAllocVars_length : vtAllocVars.length = 129 := by decide +kernel
 
 /-- **The allocations, by the kernel.** -/
 theorem vt_allocs : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
     vtAllocVars.map V.n := by decide +kernel
 
-/-- The cursor the table sumcheck's rounds start at: past the nonce. -/
-noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex B.cur) * gen ^ 13 * gen ^ 2
+/-- The cursor the table sumcheck's rounds start at: past the bytecode's value. -/
+noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex (B.cur + 14))
 
 namespace VtHonest
 
@@ -254,7 +269,7 @@ def offC : List ℕ := (stackOffsets (vtSizesC H.τ)).1
 
 /-- The arguments. -/
 noncomputable def args : List E :=
-  [B.tok, ofK (addressOfIndex B.cur), (digestHalves H.pi).1, (digestHalves H.pi).2,
+  [ofK (addressOfIndex B.fsE), ofK (addressOfIndex B.cur), (digestHalves H.pi).1, (digestHalves H.pi).2,
     ofK (addressOfIndex B.zeta), gen ^ H.μ, ofK (addressOfIndex B.dims), ofK (addressOfIndex B.rows),
     ofK (addressOfIndex B.sq), ofK (addressOfIndex B.fpw), H.beta, ofK (addressOfIndex B.pool),
     ofK (addressOfIndex B.chi), ofK (addressOfIndex B.idxc), ofK (addressOfIndex B.leaves),
@@ -281,9 +296,15 @@ noncomputable def chiW : List E := zcChis H.Sz H.target H.xsR H.n
 
 /-- **The caller's buffers.** -/
 noncomputable def linL : TLay :=
-  [(B.cur, H.curW), (B.zeta, H.point), (B.dims, H.dimsW), (B.rows, H.rows.map eOfNat),
+  [(B.fsE, cellsList H.S), (B.cur, H.curW), (B.zeta, H.point), (B.dims, H.dimsW), (B.rows, H.rows.map eOfNat),
     (B.sq, expTableWordsW), (B.fpw, H.weights), (B.pool, H.poolW), (B.chi, H.chiW),
     (B.idxc, vtIdxcW), (B.leaves, H.values), (B.bcp, H.slots)]
+
+/-- **The caller's buffers**, the state run `fs0` points at holding any `S₀` (`verify_tables` reads
+only its capacity cells). -/
+noncomputable def linLAt (S₀ : KeccakState) : TLay := (B.fsE, cellsList S₀) :: (H.linL B).tail
+
+theorem linLAt_self : H.linLAt B H.S = H.linL B := rfl
 
 /-- The shared tables' sizes, table by table: `8(n + 1)` and `4(n + 1)` words for a run of `n`. -/
 def shSizes : List ℕ := (List.range 6).flatMap fun t ↦ [8 * (H.μ - H.τ t + 1), 4 * (H.μ - H.τ t + 1)]
@@ -293,30 +314,36 @@ def shW : List (List E) := (List.range 6).flatMap fun t ↦ [vtShEqW H.point H.�
 
 /-- The own buffers' sizes, in allocation order. -/
 def sizes : List ℕ :=
-  [24, 24, 24, 24] ++ H.shSizes ++ [H.μ, 114, 34, 34, 34] ++ List.replicate 70 9 ++
+  [24, 24, 24, 24] ++ H.shSizes ++ [H.μ, 165, 34, 34, 34] ++ List.replicate 104 9 ++
     [105, 35, 34, 35]
 
-/-- **The own buffers' honest words**, in allocation order. -/
-noncomputable def ownW : List (List E) :=
+/-- **The own buffers' honest words**, in allocation order, the round records naming the sponge
+states by `tr`. -/
+noncomputable def ownW (tr : ℕ → E) : List (List E) :=
   [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ] ++ H.shW ++
     [H.point.map (1 + ·), vtIdxBufW H.point H.lm] ++
     (List.range 3).map (fun b ↦ offBits (H.offP.getD b 0)) ++
-    (List.range 38).map (fun i ↦ offDigits (H.offP.getD (3 + i) 0)
+    (List.range 55).map (fun i ↦ offDigits (H.offP.getD (3 + i) 0)
       (H.τ (vtPushSel.getD i default).2.2.2.1)) ++
-    (List.range 32).map (fun i ↦ offDigits (H.offC.getD i 0)
+    (List.range 49).map (fun i ↦ offDigits (H.offC.getD i 0)
       (H.τ (vtCountSel.getD i default).2.2.2.1)) ++
-    [(zcRoundsW (fun _ ↦ 0) H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
+    [(zcRoundsW tr H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
         List.replicate (105 - 3 * (H.n + 1)) 0,
       (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
       (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0,
       ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
         List.replicate (35 - (H.n + 1)) 0]
 
-/-- The own buffers' bases. -/
-def ownB : List ℕ := LeanVM.Guest.Memory.bases B.own H.sizes
+/-- Where the tables' column evaluations start in the stream: after the framework's four words,
+the bytecode share's ten and the table sumcheck's rounds. -/
+def cewAt : ℕ := 14 + 3 * H.n
 
-/-- **The own buffers at the bump allocator's positions.** -/
-noncomputable def ownL : TLay := (H.ownB B).zip (H.ownW B)
+/-- **What `verify_tables` returns**: a pointer to a run of the state after the public input's
+challenge, the cursor past its words, `g^n`, the bytecode's value, the public input's challenge and
+where the column evaluations start; the run is its returned layout. -/
+noncomputable def vtOut (rets : List E) (L : TLay) : Prop :=
+  ∃ q, rets = [ofK (addressOfIndex q), ofK (addressOfIndex B.cur) * gen ^ H.words.length, gen ^ H.n,
+    H.bv, H.rm, ofK (addressOfIndex B.cur) * gen ^ H.cewAt] ∧ L = [(q, cellsList H.S')]
 
 end VtHonest
 

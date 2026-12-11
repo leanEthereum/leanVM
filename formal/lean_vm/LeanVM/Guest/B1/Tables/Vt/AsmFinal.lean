@@ -151,11 +151,11 @@ theorem vt_weight_guest {rd : Reader} {σ : Val} {point pts : List E} {n : ℕ}
 /-- The batching challenge's powers `ξ^0 .. ξ^4`. -/
 theorem vt_xi_pow {rd : Reader} {σ : Val} (h : VtP rd σ) :
     ∀ k < 5, σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) = σ (.n (val% «verify_tables» "nxt[0]@3")) ^ k := by
-  have a0 := h.atomAt 2255 (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by decide +kernel)
-  have a1 := h.atomAt 2256 (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a2 := h.atomAt 2257 (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a3 := h.atomAt 2258 (.mul (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
-  have a4 := h.atomAt 2259 (.mul (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a0 := h.atomAt 2353 (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by decide +kernel)
+  have a1 := h.atomAt 2354 (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a2 := h.atomAt 2355 (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a3 := h.atomAt 2356 (.mul (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
+  have a4 := h.atomAt 2357 (.mul (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "nxt[0]@3"))) (by decide +kernel)
   simp only [Atom.Holds] at a0 a1 a2 a3 a4
   have step : ∀ k < 4, σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + (k + 1))) =
       σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) * σ (.n (val% «verify_tables» "nxt[0]@3")) := by
@@ -195,9 +195,9 @@ theorem vt_constraints (ev : List E) : (tables.getD 0 default).constraints ev = 
 theorem vt_asm_final_acc {rd : Reader} {σ : Val} (hV : VtF rd σ) (bc : List K)
     (hbc : bc.length = 2 ^ 23) {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     (hkbt : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ vtHt rows t)
-    (hP : ∀ i < 51, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < 55, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
-    (hC : ∀ i < 45, σ (.n (vtCountPadData.getD i default).2.2.1) =
+    (hC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ)
     (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
@@ -213,19 +213,19 @@ theorem vt_asm_final_acc {rd : Reader} {σ : Val} (hV : VtF rd σ) (bc : List K)
       (List.zip (vtRows (tableHeightsOf rows)
         (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
           [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-          (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s47.u0.s5#0"))) (σ (.n (val% «verify_tables» "s47.u1.s5#0")))
-          (σ (.n (val% «verify_tables» "s47.u2.s5#0")))).1 point pts) (vtEvsT σ)) 0 0 []).1 =
+          (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
+          (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1 point pts) (vtEvsT σ)) 0 0 []).1 =
       σ (.n (val% «verify_tables» "air_acc@6")) := by
   set F := (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
           [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-          (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s47.u0.s5#0"))) (σ (.n (val% «verify_tables» "s47.u1.s5#0")))
-          (σ (.n (val% «verify_tables» "s47.u2.s5#0")))).1 with hF
+          (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
+          (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1 with hF
   have hFv : ∀ t < 6, (F.getD t []).map (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := fun t ht ↦
     vt_forms_val hV bc hbc hr hP hC hpull hwl hW ht
   have hF7 := (vt_forms3_shape bc lm hr weights (σ (.n (val% «verify_tables» "beta"))) point
     [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-    (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s47.u0.s5#0"))) (σ (.n (val% «verify_tables» "s47.u1.s5#0"))) (σ (.n (val% «verify_tables» "s47.u2.s5#0")))).1
+    (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0"))) (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1
   have hH7 : (tableHeightsOf rows).length = 6 := vt_tableHeightsOf_length hr
   set Wt := tableWeights (tableHeightsOf rows) point pts.reverse with hWt
   have hW7 : Wt.length = 6 := by rw [hWt, length_tableWeights, hH7]
@@ -242,7 +242,7 @@ theorem vt_asm_final_acc {rd : Reader} {σ : Val} (hV : VtF rd σ) (bc : List K)
   obtain ⟨x2, c2, p2, v2⟩ := vtAir2 hV
   obtain ⟨x3, c3, p3, v3⟩ := vtAir3 hV
   obtain ⟨x4, c4, p4, v4⟩ := vtAir4 (ev := ((vtEvT σ 4).getD · 0)) hV (vt_hev4 σ)
-  obtain ⟨x5, c5, p5, v5⟩ := vtAir5 (ev := ((vtEvT σ 5).getD · 0)) hV (vt_hev5 σ)
+  obtain ⟨x5, c5, p5, v5⟩ := vtAir5 hV
   have w0 := hwt 0 (by norm_num) x0 c0 p0
   have w1 := hwt 1 (by norm_num) x1 c1 p1
   have w2 := hwt 2 (by norm_num) x2 c2 p2
@@ -300,8 +300,8 @@ theorem vt_asm_final {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd �
       (List.zip (vtRows (tableHeightsOf rows)
         (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
           [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-          (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s47.u0.s5#0"))) (σ (.n (val% «verify_tables» "s47.u1.s5#0")))
-          (σ (.n (val% «verify_tables» "s47.u2.s5#0")))).1 point pts) (vtEvsT σ)) 0 0 []).1 =
+          (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
+          (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1 point pts) (vtEvsT σ)) 0 0 []).1 =
       σ (.n (val% «verify_tables» "claim")) := by
   obtain ⟨-, -, -, -, -, -, -, -, hP, -, hC, -⟩ :=
     vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb

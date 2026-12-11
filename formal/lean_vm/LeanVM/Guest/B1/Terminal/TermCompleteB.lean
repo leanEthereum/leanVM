@@ -140,12 +140,12 @@ theorem eqc_kid_completeB (κ : ℕ) (hκ : 6 ≤ κ) {b ba bb : ℕ} {s : E} {a
     (hrd : ∀ rd, LowDef κ rd → MemL rd L → ReadsAt rd (ofK (addressOfIndex ba)) as ∧ ReadsAt rd (ofK (addressOfIndex bb)) bs)
     (hR : ∀ i, (ba ≤ i ∧ i < ba + as.length) ∨ (bb ≤ i ∧ i < bb + as.length) → RegionL L i)
     {Beqc : ℕ} (hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ => Beqc) :
-    CompleteAtB fs cert κ fn_idx% «eq_prefix_chain» ((b, eqChain s as bs) :: L)
+    CompleteAtB fs cert κ fn_idx% «eq_prefix_chain» ((b, eqPrefixW s as bs) :: L)
       [ofK (addressOfIndex b), s, ofK (addressOfIndex ba), ofK (addressOfIndex bb), cg]
           (Returns []) Beqc := by
   refine (completeAtDTB_of_relIn eqc_pure List.mem_cons_self
     (fun rd t rets' hn hv hb => hEqc rd t _ rets' hn hv hb) fun rd hl hm => ?_).toCompleteAtB
-  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (eqChain s as bs) := hm (b, _) List.mem_cons_self
+  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (eqPrefixW s as bs) := hm (b, _) List.mem_cons_self
   have hmL : MemL rd L := fun q hq => hm q (List.mem_cons_of_mem _ hq)
   obtain ⟨ha, hb⟩ := hrd rd hl hmL
   subst hcg
@@ -155,7 +155,7 @@ theorem eqc_kid_completeB (κ : ℕ) (hκ : 6 ≤ κ) {b ba bb : ℕ} {s : E} {a
     · exact regionL_head hi.1 (by rw [eqChain_length]; omega)
     · exact regionL_cons _ (hR i hi)
   · have := hm0 j (by rw [eqChain_length]; omega)
-    simpa [eqChain] using this
+    simpa [eqPrefixW] using this
 
 /-- **The public input's chain's loop, complete, placed, within `m·K15` and its frame**,
 `check_opening_terminal_loop0`'s run's words at most `K15` per unit of its

@@ -51,7 +51,7 @@ applies. `commitStack_runId`: the stack's commitment reads the root's two words.
 
 `ChildSegs`: on an accepted run, the child's stream is the concatenation of the segments' words
 along `flatPre` (Split.lean's `deferredFlat`): the announced sizes, the stack's root, the
-out-of-domain sample, the bus's challenges, its GKR, the tables, the Keccak reduction, the ring
+out-of-domain sample, the bus's challenges, its GKR, the tables, the `KECCAK` claims' batch and reduction, the ring
 switch, then the stacked opening from the batching challenge's state, each a carried run
 (`RunsTo`); the opening a `RunsWith` with `open_stacked`'s hypothesis (`StepsAgree`) and an end
 passing the terminal's check. `child_segments`: every
@@ -336,7 +336,7 @@ def keccakVirt (claims : List ColumnClaim) : List ColumnClaim :=
 
 /-- **An honest child's accepted run, cut into `verify_sub`'s segments** (`pi` the child's
 statement's digest): the announced sizes, the stack's root, the out-of-domain sample, the bus's
-challenges, its GKR, the tables, the Keccak reduction, the ring switch, then the stacked opening
+challenges, its GKR, the tables, the `KECCAK` claims' batch and reduction, the ring switch, then the stacked opening
 from the batching challenge's state. -/
 structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type where
   /-- The memory's log-size, the tables' row counts, the rate. -/
@@ -392,20 +392,18 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   runK : RunsTo (keccakPhaseClaims layout claims) s5 xsK kc s6
   /-- The claims the reduction keeps: the non-virtual ones. -/
   hkc1 : kc.1 = claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
-  /-- The same segment cut in two: the shift's run, then the reduction's. -/
-  xsSh : List E
-  sh : List E × (List E × E) × (List E × E)
-  sSh : Fs
-  runSh : RunsTo (verifyShift ((keccakVirt claims).headD default).point
+  /-- The same segment cut in two: the `KECCAK` claims' batch, then the reduction's. -/
+  xsKc : List E
+  kcw : (List E × E) × (List E × E)
+  sKc : Fs
+  runKc : RunsTo (keccakClaims
     ((List.range keccakOutputWords).map fun w ↦ ((keccakVirt claims).map (·.value)).getD w 0)
     ((List.range keccakInputWords).map fun v ↦
-      ((keccakVirt claims).map (·.value)).getD (keccakInw - keccakOut + v) 0)
-    ((List.range keccakPrevWords.length).map fun p ↦
-      ((keccakVirt claims).map (·.value)).getD (keccakPrev - keccakOut + p) 0)) s5 xsSh sh sSh
+      ((keccakVirt claims).map (·.value)).getD (keccakInw - keccakOut + v) 0)) s5 xsKc kcw sKc
   xsKk : List E
-  runKk : RunsTo (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) sh.1 sh.2.1 sh.2.2) sSh xsKk
-    (kc.2.1, kc.2.2) s6
-  hxsK : xsK = xsSh ++ xsKk
+  runKk : RunsTo (verifyKeccak (layout.tableLogHeights.getD opKeccak 0)
+    ((keccakVirt claims).headD default).point kcw.1 kcw.2) sKc xsKk (kc.2.1, kc.2.2) s6
+  hxsK : xsK = xsKc ++ xsKk
   /-- The ring switch. -/
   xsR : List E
   rs : E × (List E → E)
@@ -455,10 +453,6 @@ theorem seg_runsTo {α : Type} {p : VerifierProgram α} (hp : NoCommit p) (he : 
 theorem carries_fsOfT {sp : Sponge} (hg : sp.ground = none) : (Tables.fsOfT sp).Carries sp :=
   ⟨rfl, rfl, hg⟩
 
-/-- Two carried sponges of one Spec sponge are one. -/
-theorem fs_eq_of_carries {s : Fs} {sp : Sponge} (h : s.Carries sp) : s = Tables.fsOfT sp :=
-  (Tables.eq_fsOfT h).1
-
 /-- The stack's log-size (`hmu30` weakened). -/
 theorem ChildSegs.hmu32 {bytecode : List K} {iv : Digest256} {c : Node.Child}
     (S : ChildSegs bytecode iv c) : S.layout.stackLog ≤ 32 := by have := S.hmu30; omega
@@ -497,11 +491,9 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨x0, x1, hsB, -, hspB, hrB, hoB⟩ := commitStack_runId hB
   have hg2 : st2.sponge.ground = none := by
     rw [hspB, absorb_ground, absorb_ground]; exact hg1
-  have hc2 : ((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve =
-      Tables.fsOfT st2.sponge := by
+  have hc2 : (((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve).Carries st2.sponge := by
     have := carries_absorb (carries_absorb (carries_fsOfT hg1) x0 dsObserve) x1 dsObserve
-    rw [← hspB] at this
-    exact fs_eq_of_carries this
+    rwa [← hspB] at this
   -- the out-of-domain sample
   obtain ⟨ood, st3, hC, h⟩ := runId_bind_some h
   obtain ⟨xsO, hxsO, hO3, hR3, hg3, runO⟩ :=
@@ -525,25 +517,25 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
     seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
-  -- the shift and the reduction
+  -- the claims' batch and the reduction
   unfold keccakPhaseClaims at hG
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq] at hG
   obtain ⟨-, hG⟩ := runId_require_bind hG
-  obtain ⟨sh, stSh, hSh, hG⟩ := runId_bind_some hG
-  obtain ⟨xsSh, hxsSh, -, -, hgSh, runSh⟩ :=
-    seg_runsTo (noCommit_verifyShift _ _ _ _) (endsAny_verifyShift _ _ _ _).clear hg6 hSh
-  obtain ⟨i1, o1, n1⟩ := sh
+  obtain ⟨kcw, stKc, hKc, hG⟩ := runId_bind_some hG
+  obtain ⟨xsKc, hxsKc, -, -, hgKc, runKc⟩ :=
+    seg_runsTo (noCommit_keccakClaims _ _) (endsAny_keccakClaims _ _).clear hg6 hKc
+  obtain ⟨o1, i1⟩ := kcw
   obtain ⟨kp, stKk, hKk, hG⟩ := runId_bind_some hG
   obtain ⟨xsKk, hxsKk, -, -, -, runKk⟩ :=
-    seg_runsTo (noCommit_verifyKeccak _ _ _ _) (endsAny_verifyKeccak _ _ _ _).clear hgSh hKk
+    seg_runsTo (noCommit_verifyKeccak _ _ _ _) (endsAny_verifyKeccak _ _ _ _).clear hgKc hKk
   obtain ⟨pt, sl⟩ := kp
   obtain ⟨hkc, hst7⟩ := runId_ret_inv hG
   subst hst7
   have e : (pt, sl) = (kc.2.1, kc.2.2) := by rw [hkc]
   rw [e] at runKk
-  have hxsK2 : xsK = xsSh ++ xsKk := by
+  have hxsK2 : xsK = xsKc ++ xsKk := by
     have e := hxsK
-    rw [hxsSh, hxsKk, ← List.append_assoc] at e
+    rw [hxsKc, hxsKk, ← List.append_assoc] at e
     exact (List.append_cancel_right e).symm
   -- the ring switch
   obtain ⟨rs, st8, hH, h⟩ := runId_bind_some h
@@ -600,8 +592,8 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     exact List.mem_append_left _ hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
-    hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
-    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
+    runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩⟩
   have h0 : Coverage.childStream bytecode iv c =

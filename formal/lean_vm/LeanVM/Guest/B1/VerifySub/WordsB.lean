@@ -20,7 +20,7 @@ import LeanVM.Guest.LitRef
 What the budget's instances (`Count/VsWords`, `Count/VsWB`) and `verify_tables`' bounded
 completeness need of `VerifySub/CompleteB`, without its proof's imports.
 
-`VsWords fs`: the words facts of `verify_sub`'s callees' pure callees and of `verify_shift`, at the frame sizes `fs`
+`VsWords fs`: the words facts of `verify_sub`'s callees' pure callees, at the frame sizes `fs`
 (`TotalLe`, `TotalLeOn`), with their constants, and the weights of `verify_tables`' and the
 terminal's callees. `vsStaticS`: the statically bounded callees `Kst` bounds, the grind checks,
 the opening message and the arms of the `squeeze_point_from` and `bus_grind_check` dispatches
@@ -47,9 +47,9 @@ def busGrindNames : List FnId :=
   [fn_idx% «bus_grind_check__L0», fn_idx% «bus_grind_check__L1», fn_idx% «bus_grind_check__L2», fn_idx% «bus_grind_check__L3», fn_idx% «bus_grind_check__L4», fn_idx% «bus_grind_check__L5», fn_idx% «bus_grind_check__L6», fn_idx% «bus_grind_check__L7», fn_idx% «bus_grind_check__L8», fn_idx% «bus_grind_check__L9», fn_idx% «bus_grind_check__L10», fn_idx% «bus_grind_check__L11», fn_idx% «bus_grind_check__L12», fn_idx% «bus_grind_check__L13»]
 
 /-- **`verify_sub`'s statically bounded callees** but `g_power_of_word`, `log2_ceil_in_the_exponent`
-and `certify_placement`: the opening message and the two dispatches' arms. -/
+and `certify_placement`: the opening message, `keccak_claims` and the two dispatches' arms. -/
 def vsStaticS : List FnId :=
-  [fn_idx% «opening_message__L1_L1»] ++ squeezeNames ++ busGrindNames
+  [fn_idx% «opening_message__L1_L1», fn_idx% «keccak_claims»] ++ squeezeNames ++ busGrindNames
 
 /-- A dispatch's bound: the largest of its arms'. -/
 def armMax (K : FnId → ℕ) (names : List FnId) : ℕ := lmax (names.map K)
@@ -62,9 +62,9 @@ theorem le_armMax (K : FnId → ℕ) {names : List FnId} {f : FnId} (h : f ∈ n
 
 /-- **`verify_sub`'s callees' words facts**, at the frame sizes `fs`: `g_power_of_word`'s (`Bg`),
 the statically bounded callees' (`Kst`), `verify_bus_gkr`'s and `verify_tables`' words interfaces (`vbg`,
-`vt`), `verify_shift`'s on a table of height `2^τ`, `0 < τ ≤ 28` (`Bsh`), `ring_switch_target`'s loop (`B14`),
+`vt`), the point-copy loop's words per iteration (`Krho`), `ring_switch_target`'s loop (`B14`),
 the terminal's pure callees (`Beqc`,
-`K15`, `Bcs`, `Brs`) — a loop's words per iteration, its run's one phantom frame charged once by the
+`K15`, `Bcs`, `Brs`): a loop's words per iteration, its run's one phantom frame charged once by the
 `TotalLeOn … LoopPre` fact; and, at the weights `ωv op` (an opcode's instructions per frame), the
 weights interface of `verify_tables` (`vtW`) and the weights of the terminal's callees (`Weqc`, `W15`,
 `Wst`, `Wcs`, `Wrsw`), which bound those two callees' trees (`vtWB`, `termWB`). -/
@@ -75,9 +75,9 @@ structure VsWords (fs : FnId → ℕ) : Type where
   hst : ∀ g ∈ vsStaticS, TotalLe coreProgram fs g fun _ ↦ Kst g
   vbg : Tables.VbgWords fs
   vt : Tables.VtWords fs
-  Bsh : ℕ
-  hsh : TotalLeOn coreProgram fs fn_idx% «verify_shift»
-    (fun a ↦ ∃ τ, 0 < τ ∧ τ ≤ 28 ∧ a.getD 2 0 = gen ^ τ) fun _ ↦ Bsh
+  Krho : ℕ
+  hrho : TotalLeOn coreProgram fs fn_idx% «verify_sub_loop0» LoopPre
+    fun a ↦ logG (a.getD 1 0) * Krho + fs fn_idx% «verify_sub_loop0»
   B14 : ℕ
   hl14 : TotalLeOn coreProgram fs fn_idx% «ring_switch_target_loop0» (fun a ↦ a.getD 0 0 = 1) fun _ ↦
       B14

@@ -36,12 +36,12 @@ open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 @[expose] public section
 
 /-- The tail before its `ret`. -/
-def termTailPre : List Stmt := (termTailT 1574 1572 1573).dropLast
+def termTailPre : List Stmt := (termTailT 1744 1742 1743).dropLast
 
 /-- **`check_opening_terminal`'s statements before its `ret`.** -/
 def termPre : List Stmt := termHeadT ⧺ selsT ⧺ termClaims.1 ⧺ termTailPre
 
-theorem termTail_split : termTailT 1574 1572 1573 = termTailPre ⧺ [.ret []] := by
+theorem termTail_split : termTailT 1744 1742 1743 = termTailPre ⧺ [.ret []] := by
   simp only [termTailPre, termTailT]; rfl
 
 theorem termT_split : termT = termPre ⧺ [.ret []] := by
@@ -72,13 +72,13 @@ theorem termPre_body : termPre = (fn% «check_opening_terminal»).body.dropLast 
   rw [term_body', List.dropLast_concat]
 
 /-- The body's facts below, by one kernel evaluation of the core data. -/
-private theorem term_facts : chk 20 termT = some 1584 ∧ storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] ∧
+private theorem term_facts : chk 20 termT = some 1754 ∧ storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] ∧
     termPre.all Stmt.flat = true ∧ termPre.filterMap Main.Stmt.addrS = [] ∧
     termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 31)] := by
   rw [termT_body, termPre_body]
   decide +kernel
 
-theorem term_chk : chk 20 termT = some 1584 := term_facts.1
+theorem term_chk : chk 20 termT = some 1754 := term_facts.1
 
 theorem term_stores : storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] := term_facts.2.1
 
@@ -124,7 +124,7 @@ theorem claims_callS : termClaims.1.filterMap Main.Stmt.callS = [] := claims_fac
 
 theorem tail_callS : termTailPre.filterMap Main.Stmt.callS =
     [(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "s23#2")], [.n (val% «check_opening_terminal» "s23#0")]),
-      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@122"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] := by
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@139"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] := by
   decide +kernel
 
 /-- Committed column `c`'s selector's call. -/
@@ -157,7 +157,7 @@ theorem term_callSF (σ : Val) : termPre.filterMap (Stmt.callSF σ) =
       (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] : List (Option V × FnId × List V × List V)) ++
     (List.range Tables.nCommittedCols).map (selCall σ) ++
     ([(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "s23#2")], [.n (val% «check_opening_terminal» "s23#0")]),
-      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@122"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@139"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
       List (Option V × FnId × List V × List V)) := by
   rw [termPre, List.filterMap_append, List.filterMap_append, List.filterMap_append,
     callSF_of_noDisp σ head_noDisp, head_callS, sels_callSF, callSF_of_noDisp σ claims_noDisp,

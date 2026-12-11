@@ -67,10 +67,10 @@ theorem vtS_complete (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} (
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0) ∧
       (∀ i < 4, σv (.n ((val% «verify_tables» "group_key") + i)) = w ((val% «verify_tables» "group_key") + i)) ∧
-      (∀ x < 41, σv (.n (vtBoffV x)) =
-        gen ^ (stackOffsets ((List.range 41).map (vtKap lm τ))).1.getD x 0) ∧
-      (∀ x < 32, σv (.n (vtBoffV (82 + x))) =
-        gen ^ (stackOffsets ((List.range 32).map fun c ↦ vtKap lm τ (82 + c))).1.getD x 0) ∧
+      (∀ x < 58, σv (.n (vtBoffV x)) =
+        gen ^ (stackOffsets ((List.range 58).map (vtKap lm τ))).1.getD x 0) ∧
+      (∀ x < 49, σv (.n (vtBoffV (116 + x))) =
+        gen ^ (stackOffsets ((List.range 49).map fun c ↦ vtKap lm τ (116 + c))).1.getD x 0) ∧
       (∀ t < 6, σv (.n (vtPadV t)) = paddingWeight (point.take (τ t)) (n t)) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (point.length - τ t)) ∧
       σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧
@@ -91,7 +91,7 @@ theorem vtS_complete (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} (
     rw [vtTauList_getD ht]
   obtain ⟨h2, hpw, hsl, e703, e705, e706⟩ := vtS_p2 hl hlow point hμ33 τ n hτ hτ31
     hτμ hkbt hz h9 hrows hE.1 hwp hz1 hw704 hrun hpad
-  exact ⟨forall_slice_join (a := 0) (l1 := 530) (l2 := 177) h1 h2, hkb, hal, hP, hC,
+  exact ⟨forall_slice_join (a := 0) (l1 := 566) (l2 := 177) h1 h2, hkb, hal, hP, hC,
     hpw, hsl, e703, e705, e706⟩
 
 end

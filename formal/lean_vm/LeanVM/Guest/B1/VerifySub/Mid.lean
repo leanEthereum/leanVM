@@ -132,7 +132,7 @@ theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : 
 
 /-! ## The push total -/
 
-theorem blockKappaSrc_lt : ∀ b < 54, Tables.blockKappaSrc.getD b 0 < 8 := by
+theorem blockKappaSrc_lt : ∀ b < 58, Tables.blockKappaSrc.getD b 0 < 8 := by
   decide +kernel
 
 theorem kbase_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32) (s : ℕ) :
@@ -148,14 +148,14 @@ theorem kbase_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm 
     · exact hm
     · have := hh x hmem; omega
 
-theorem push_adj : ∀ b < 54, Tables.blockKappaAdj b ≠ 0 → Tables.blockKappaSrc.getD b 0 = 0 := by
+theorem push_adj : ∀ b < 58, Tables.blockKappaAdj b ≠ 0 → Tables.blockKappaSrc.getD b 0 = 0 := by
   decide +kernel
 
-theorem push_adj_le : ∀ b < 54, Tables.blockKappaAdj b ≤ 19 := by
+theorem push_adj_le : ∀ b < 58, Tables.blockKappaAdj b ≤ 19 := by
   decide +kernel
 
 theorem pushKappa_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    {b : ℕ} (hb : b < 54) : pushKappa logMem hs b < 34 := by
+    {b : ℕ} (hb : b < 58) : pushKappa logMem hs b < 34 := by
   unfold pushKappa
   by_cases h0 : Tables.blockKappaAdj b = 0
   · have := kbase_le hh hm (Tables.blockKappaSrc.getD b 0); omega
@@ -175,7 +175,7 @@ theorem push_read (hexp : ExpTables rd (σ (.n 4))) {kb q a : V} {k adj : ℕ} (
 theorem push_block (hexp : ExpTables rd (σ (.n 4))) {logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     (hkbv : ∀ s < 8, σ (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
-    {b : ℕ} (hb : b < 54) {q a : V}
+    {b : ℕ} (hb : b < 58) {q a : V}
     (ha : σ a = σ (.n 4) * σ (.n (84 + Tables.blockKappaSrc.getD b 0)))
     (hq : LoadHolds rd (σ a) (Tables.blockKappaAdj b) (σ q)) :
     σ q = gen ^ 2 ^ pushKappa logMem hs b :=
@@ -184,7 +184,7 @@ theorem push_block (hexp : ExpTables rd (σ (.n 4))) {logMem : ℕ} {hs : List �
 theorem push_loop (hexp : ExpTables rd (σ (.n 4))) {logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     (hkbv : ∀ s < 8, σ (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0)) :
-    ∀ n < 54, ∀ {nx : Prop},
+    ∀ n < 58, ∀ {nx : Prop},
       Stmt.HoldsList C rd σ ((List.range (n + 1)).flatMap vsPushStep) nx kret →
       σ (.n (vsPV n)) = gen ^ ((List.range (n + 1)).map fun b ↦ 2 ^ pushKappa logMem hs b).sum ∧ nx := by
   intro n
@@ -196,7 +196,7 @@ theorem push_loop (hexp : ExpTables rd (σ (.n 4))) {logMem : ℕ} {hs : List �
       ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, vsLd, vsMul] at h
     obtain ⟨m, l, hn⟩ := h
     refine ⟨?_, hn⟩
-    rw [show vsPV 0 = 71 from rfl, push_block hexp hh hm hkbv (b := 0) (by norm_num) m l]
+    rw [show vsPV 0 = 93 from rfl, push_block hexp hh hm hkbv (b := 0) (by norm_num) m l]
     simp
   | succ n ih =>
     intro hn nx h
@@ -217,7 +217,7 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
     pushTotal logMem hs < 2 ^ 40 := by
   unfold pushTotal
   rw [nPush_eq]
-  have hle := List.sum_le_length_nsmul ((List.range 54).map fun b ↦ 2 ^ pushKappa logMem hs b)
+  have hle := List.sum_le_length_nsmul ((List.range 58).map fun b ↦ 2 ^ pushKappa logMem hs b)
     (2 ^ 33) (by
       intro x hx
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hx
@@ -226,23 +226,26 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
   simp only [List.length_map, List.length_range, smul_eq_mul] at hle
   omega
 
-/-- **The push total**: the bus depth (`192`) is `g^(log2Ceil Σ)` over the push blocks'
+theorem vsPV_last : vsPV (nPush - 1) + 1 = 265 := by decide
+
+/-- **The push total**: the bus depth (`265`) is `g^(log2Ceil Σ)` over the push blocks'
 `Σ 2^κ_b`. -/
 theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hexp : ExpTables rd (σ (.n 4)))
     {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     (hkbv : ∀ s < 8, σ (.n (84 + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     (h : Stmt.HoldsList C rd σ vsPushT next kret) :
-    σ (.n 253) = gen ^ log2Ceil (pushTotal logMem hs) ∧ log2Ceil (pushTotal logMem hs) < 34 ∧
+    σ (.n 265) = gen ^ log2Ceil (pushTotal logMem hs) ∧ log2Ceil (pushTotal logMem hs) < 34 ∧
       next := by
   unfold vsPushT at h
   rw [holdsList_append, nPush_eq] at h
-  obtain ⟨hp, h⟩ := push_loop hexp hh hm hkbv 40 (by norm_num) h
+  obtain ⟨hp, h⟩ := push_loop hexp hh hm hkbv 57 (by norm_num) h
   simp only [Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc, List.map_cons, List.map_nil, Atom.Holds,
     true_and] at h
   obtain ⟨hc, hn⟩ := h
-  replace hp : σ (.n 213) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
+  replace hp : σ (.n 264) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
   have hr := (log2_holds.1 hκ hκ6 L _ _ (hrd ▸ hexp) rd hrd _).1 (hC _ _ _ hc)
+  rw [show vsPV (58 - 1) = 264 from rfl] at hr
   rw [hp, meaningLog2CeilExp_pow (by norm_num) (by have := push_sum_lt hh hm; omega)] at hr
   simp only [List.cons.injEq, and_true, Nat.zero_max] at hr
   exact ⟨hr.2, hr.1, hn⟩

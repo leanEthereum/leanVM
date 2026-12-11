@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 `vs_allocs` (by the kernel): `verify_sub`'s eighteen allocations, in order, are `claim_pool` (`N_CLAIMS` words), `stream`
 (`STREAM_CAP`), `table_rows` (`N_TABLES`), `dims_g` (`N_TABLES + 1`), `kappa_base` (`N_TABLES + 2`), `zeta`, `ood_z`,
-`ood_value`, `fp_w`, `chi`, `idx_tab`, `bc_point`, `z_vals`, `slices`, `rho`, `shift_weights`, the ring map's
+`ood_value`, `fp_w`, `chi`, `idx_tab`, `bc_point`, `z_vals`, `slices`, `rho`, `word_weights`, the ring map's
 challenges and `c_table`, all of static sizes (`vsSizes`).
 
 Words fixed by the run alone (`vsStreamW`, `vsDimsW`, `vsKbW`): the stream padded to `childStreamCap`
@@ -39,7 +39,7 @@ def vsAllocVars : List ℕ :=
 
 /-- The own buffers' sizes. -/
 def vsSizes : List ℕ :=
-  [225, 8192, 6, 7, 8, 34, 30, 1, 16, 34, 34, 4, 39, 64, 35, 74, 16, 64]
+  [195, 8192, 6, 7, 8, 34, 30, 1, 16, 34, 34, 4, 39, 64, 35, 56, 16, 64]
 
 /-- **The allocations, by the kernel**: their values and sizes. -/
 theorem vs_allocs : vsCPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz =

@@ -16,8 +16,10 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # Flat bodies, placed, by a tree of honest shape
 
-`relAtInT_flat`: `relAtIn_flat` by the node at the valuation, its callees' trees satisfying `Ts`
-(`KidsT`). `completeAt_flatDTB`, `completeAt_flatOutDTB`: a flat function complete, placed, returning no buffer or one,
+`relAtInT_flatA`: `relAtIn_flat` by the node at the valuation, its callees' trees satisfying `Ts`
+(`KidsT`), its `frameAddr`s the addresses of their runs in its frame, its loads and its callees reading the own
+data (`ownData`: the buffers and the runs); `relAtInT_flat`: without a `frameAddr`. `completeAt_flatDTB`,
+`completeAt_flatOutDTB`: a flat function complete, placed, returning no buffer or one,
 with the callees complete within their bounds by trees satisfying `Ts` (`KidsDTB`) and the
 valuation satisfying `Q`; the tree is then `NodeHonest coreProgram f Q
 (flatCalls pre) (fun _ ↦ sizes) Ts`, its calls the walk's (`flatCalls`). `completeAt_flatDTBR`, `completeAt_flatOutDTBR`: `Q` a property of the memory too (`CompleteAtDTBR`), so the valuation can be tied to the buffers the memory holds.
@@ -42,6 +44,53 @@ theorem kidsFromInT_mono {rd : Reader} {σ : Val} {R R' : ℕ → Prop} (hR : �
     obtain ⟨m, n', Rk, Dk, hn, hRk, hc, hs⟩ := h
     exact ⟨m, n', Rk, Dk, hn, fun i hi => (hRk i hi).imp_left (hR i), hc, kidsFromInT_mono hR hs⟩
 
+/-- **`relAtIn_flat` by the node at `σ`, its `frameAddr`s in its frame**: each `frameAddr` the address of its run
+in the frame (`haddr`), the callees and the loads reading the caller's words, the own data (the buffers and the
+frame's runs, `ownData`) or the callees' data `Dk`, its callees' trees satisfying `Ts` (`KidsT`). -/
+theorem relAtInT_flatA {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId} {fn : Fn}
+    (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false) {args rets : List E}
+    {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hst : pre.all Stmt.flat = true)
+    {sizes : List ℕ} {C : CallRel} {σ : Val}
+    (hp : fn.params.map σ = args) (hdo : ∀ s ∈ pre, DispOk σ s)
+    (hh : Stmt.HoldsList C rd σ fn.body False (fun r => r = rets))
+    (hsz : (pre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = sizes)
+    (hbuf : ((pre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
+      (bases (fp + fs f) sizes).map (fun b => ofK (addressOfIndex b)))
+    (haddr : ∀ q ∈ pre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert f q.2)))
+    (Ts : List (Tree → Prop))
+    (hk : KidsFromInT coreProgram fs cert rd σ
+      (fun i => R i ∨ ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i)
+      (fun _ => False) (flatCalls pre σ) Ts (fp + fs f + sizes.sum) N Dk)
+    (hld : ∀ q ∈ pre.flatMap (loadsEv σ), ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
+      (R i ∨ ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i ∨ Dk i))
+    (hD : ∀ i, D i → ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i ∨ Dk i) :
+    RelAtInT coreProgram fs cert rd R D fp (fs f + sizes.sum + N) f args rets
+      (fun t => ∃ ks, t = .node f σ sizes ks ∧ KidsT (flatCalls pre σ) Ts ks) := by
+  have hw : walk σ fn.body = .ret (pre.flatMap (flEvs σ)) vs := hb ▸ walk_flat σ vs pre hst hdo
+  obtain ⟨i1, i2, i3, i4, i5⟩ := flat_parts σ pre hst
+  have hsat := walk_sat (P := coreProgram) fn.body (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hh
+  rw [hw] at hsat
+  have hal : allocs σ (pre.flatMap (flEvs σ)) = sizes := by rw [i2, hsz]
+  have hk' : KidsFromInT coreProgram fs cert rd σ
+      (fun i => R i ∨ ownData cert fp (fp + fs f) f (allocs σ (pre.flatMap (flEvs σ))) (pre.flatMap (flEvs σ)) i)
+      (fun _ => False) (calls (pre.flatMap (flEvs σ))) Ts (fp + fs f + (allocs σ (pre.flatMap (flEvs σ))).sum)
+      N Dk := by
+    rw [hal, i4]
+    exact hk
+  obtain ⟨t, ht, ks, rfl, hkT⟩ := relAtInWT_of_walk (R := R) (D := D) (Dk := Dk) coreProgram_wf hf (Or.inl hl) hp hw hsat.2
+    (fun e he => (hsat.1 e he).1) (by rw [hal, i1]; exact hbuf) (by rw [i3]; exact haddr) Ts hk'
+    (fun A hA => by
+      rw [i5] at hA
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
+      obtain ⟨i, hi, h | h | h⟩ := hld q hq
+      · exact ⟨i, hi, Or.inr (Or.inl h)⟩
+      · exact ⟨i, hi, Or.inl (by rw [hal]; exact h)⟩
+      · exact ⟨i, hi, Or.inr (Or.inr h)⟩)
+    (fun i hi => by rw [hal]; exact hD i hi)
+  rw [hal] at ht
+  rw [i4] at hkT
+  exact ⟨_, ht, ks, rfl, hkT⟩
+
 /-- **`relAtIn_flat` by the node at `σ`**, its callees' trees satisfying `Ts` (`KidsT`). -/
 theorem relAtInT_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false) {args rets : List E}
@@ -59,34 +108,14 @@ theorem relAtInT_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : Fn
       (R i ∨ RegionL (bufL (fp + fs f) sizes own) i ∨ Dk i))
     (hD : ∀ i, D i → RegionL (bufL (fp + fs f) sizes own) i ∨ Dk i) :
     RelAtInT coreProgram fs cert rd R D fp (fs f + sizes.sum + N) f args rets
-      (fun t => ∃ ks, t = .node f σ sizes ks ∧ KidsT (flatCalls pre σ) Ts ks) := by
-  have hw : walk σ fn.body = .ret (pre.flatMap (flEvs σ)) vs := hb ▸ walk_flat σ vs pre hst hdo
-  obtain ⟨i1, i2, i3, i4, i5⟩ := flat_parts σ pre hst
-  have hsat := walk_sat (P := coreProgram) fn.body (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hh
-  rw [hw] at hsat
-  have hal : allocs σ (pre.flatMap (flEvs σ)) = sizes := by rw [i2, hsz]
+      (fun t => ∃ ks, t = .node f σ sizes ks ∧ KidsT (flatCalls pre σ) Ts ks) :=
   have hown' : ∀ i, RegionL (bufL (fp + fs f) sizes own) i →
       ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i :=
     fun i hi => Or.inl (bufL_region _ _ _ hown i hi)
-  have hk' : KidsFromInT coreProgram fs cert rd σ
-      (fun i => R i ∨ ownData cert fp (fp + fs f) f (allocs σ (pre.flatMap (flEvs σ))) (pre.flatMap (flEvs σ)) i)
-      (fun _ => False) (calls (pre.flatMap (flEvs σ))) Ts (fp + fs f + (allocs σ (pre.flatMap (flEvs σ))).sum)
-      N Dk := by
-    rw [hal, i4]
-    exact kidsFromInT_mono (fun i h => h.imp_right (hown' i)) hk
-  obtain ⟨t, ht, ks, rfl, hkT⟩ := relAtInWT_of_walk (R := R) (D := D) (Dk := Dk) coreProgram_wf hf (Or.inl hl) hp hw hsat.2
-    (fun e he => (hsat.1 e he).1) (by rw [hal, i1]; exact hbuf) (by rw [i3, haddrs]; simp) Ts hk'
-    (fun A hA => by
-      rw [i5] at hA
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
-      obtain ⟨i, hi, h | h | h⟩ := hld q hq
-      · exact ⟨i, hi, Or.inr (Or.inl h)⟩
-      · exact ⟨i, hi, Or.inl (by rw [hal]; exact hown' i h)⟩
-      · exact ⟨i, hi, Or.inr (Or.inr h)⟩)
-    (fun i hi => by rw [hal]; exact (hD i hi).imp_left (hown' i))
-  rw [hal] at ht
-  rw [i4] at hkT
-  exact ⟨_, ht, ks, rfl, hkT⟩
+  relAtInT_flatA hf hl hb hst hp hdo hh hsz hbuf (by rw [haddrs]; simp) Ts
+    (kidsFromInT_mono (fun i h => h.imp_right (hown' i)) hk)
+    (fun q hq => (hld q hq).imp fun _ h => ⟨h.1, h.2.imp_right (Or.imp_left (hown' _))⟩)
+    (fun i hi => (hD i hi).imp_left (hown' i))
 
 /-- **`completeAt_flatDTB` with properties of the frame pointer and the memory**: the node's valuation satisfies
 `Q fp rd` on each memory `rd`, and its callees' trees `Ts fp`, at the frame pointer `fp` the tree is placed at. -/

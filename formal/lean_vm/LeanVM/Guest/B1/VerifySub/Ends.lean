@@ -266,12 +266,10 @@ theorem endsAny_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : L
     | with_reducible (refine endsAny_bind_right fun _ ↦ ?_))
   ends
 
-theorem endsAny_verifyShift (tau out input prev : List E) :
-    EndsAny (verifyShift tau out input prev) := by
-  unfold verifyShift
+theorem endsAny_keccakClaims (out input : List E) : EndsAny (keccakClaims out input) := by
+  unfold keccakClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
-  exact endsAny_readE.bind fun _ ↦ endsClear_ret _
+  exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
 
 theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     EndsAny (keccakPhaseClaims layout claims) := by

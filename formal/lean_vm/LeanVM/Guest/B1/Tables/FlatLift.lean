@@ -431,7 +431,7 @@ theorem FlatFn.fixCallsK (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.leng
   -- one memory holding the layout, where there is one
   obtain ⟨rdS, hS⟩ : ∃ rdS : ℕ → Reader, ∀ fp, (∃ rd, LowDef κ rd ∧ MemL rd (L fp)) →
       LowDef κ (rdS fp) ∧ MemL (rdS fp) (L fp) :=
-    ⟨fun fp ↦ if h : ∃ rd, LowDef κ rd ∧ MemL rd (L fp) then h.choose else Reader.freeOf fun _ ↦ none,
+    ⟨fun fp ↦ if h : ∃ rd, LowDef κ rd ∧ MemL rd (L fp) then h.choose else fun _ ↦ none,
       fun fp h ↦ by simp only [h, ↓reduceDIte]; exact h.choose_spec⟩
   refine ⟨fun fp ↦ F.σ (rdS fp) (w fp) args, fun fp rd0 hl0 hL0 ↦ ?_⟩
   beta_reduce

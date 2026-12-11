@@ -119,7 +119,7 @@ theorem termKids_getD_ood (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
     (termKids Lin D b0).getD (Tables.nCommittedCols + 5) noKid = fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 105)), D.sO, ofK (addressOfIndex D.B.oz),
         ofK (addressOfIndex D.B.pt1), D.gm],
-      (b0 + 105, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩ := by
+      (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩ := by
   rw [termKids, getD_seg _ _ _ _ rfl (by simp), ite_neg' (by omega), ite_neg' (by omega)]
   rfl
 
@@ -138,10 +138,10 @@ theorem kbWords_getD {layout : Layout} (hl : layout.tableLogHeights.length = Tab
 /-- An honest prefix chain's word `n`: the seed times the eq weight of the prefixes. -/
 theorem eqChain_value {s : E} {as x : List E} {n : ℕ} (hn : n ≤ as.length)
     (hx : x.length ≤ termPointCap) (hnx : n ≤ x.length) :
-    (eqChain s as ((p1Of x).take as.length)).getD n 0 = s * eqEval (as.take n) (x.take n) := by
+    (eqPrefixW s as ((p1Of x).take as.length)).getD n 0 = s * eqEval (as.take n) (x.take n) := by
   have hpl : (p1Of x).length = 40 := p1Of_length hx
   have hx' : x.length ≤ 40 := hx
-  simp only [eqChain]
+  simp only [eqPrefixW]
   rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range,
     prefixProd_seed]
   refine congrArg (s * ·) (prefixProd_eq hn (by simp [hpl]; omega) hnx fun i hi => ?_)
@@ -327,13 +327,13 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   rw [termBuf_eq] at hBuf
   have rB : ∀ i, RegionL (termBufs D b0) i → R i := fun i h =>
     Or.inr (Or.inl (by rw [termBuf_eq]; exact h))
-  have m0 : (b0, eqChain (word 1 0) bus.point ((p1Of x).take bus.point.length)) ∈ termBufs D b0 :=
+  have m0 : (b0, eqPrefixW (word 1 0) bus.point ((p1Of x).take bus.point.length)) ∈ termBufs D b0 :=
     List.mem_cons_self
-  have m1 : (b0 + 35, eqChain (word 1 0) chis' ((p1Of x).take chis'.length)) ∈ termBufs D b0 :=
+  have m1 : (b0 + 35, eqPrefixW (word 1 0) chis' ((p1Of x).take chis'.length)) ∈ termBufs D b0 :=
     List.mem_cons_of_mem _ List.mem_cons_self
   have m2 : (b0 + 70, piW rm (p1Of x) m) ∈ termBufs D b0 :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have m3 : (b0 + 105, eqChain D.sO oodPoint ((p1Of x).take oodPoint.length)) ∈ termBufs D b0 :=
+  have m3 : (b0 + 105, eqPrefixW D.sO oodPoint ((p1Of x).take oodPoint.length)) ∈ termBufs D b0 :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   -- the head
   have h14 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "point1"))) 0 ((p1Of x).getD 0 0) := by
@@ -441,7 +441,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     claimsStart 15 9 (by decide) (by decide) (by decide) (fun j hj => List.mem_range.mp hj) hin gC
   -- the tail
   have hchD : LoadHolds rd (ofK (addressOfIndex (b0 + 105))) layout.stackLog
-      ((eqChain D.sO oodPoint ((p1Of x).take oodPoint.length)).getD layout.stackLog 0) :=
+      ((eqPrefixW D.sO oodPoint ((p1Of x).take oodPoint.length)).getD layout.stackLog 0) :=
     readsAt_getD (hBuf _ m3) (by rw [eqChain_length]; omega)
   obtain ⟨hTs, hTl, eSw1, eRs, eOod, eV', eFin⟩ :=
     tail_complete (R := R) hS rfl rfl gT e7' (by rw [e19, hgm]) hchD
@@ -513,7 +513,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [eRs, h1]
     show ringWeight ringPoint ((((padPoint x).map (1 + ·)).take (τ + 6)).map (1 + ·)) coeffs = _
     rw [map_one_take (by omega)]
-  have hV' : (eqChain D.sO oodPoint ((p1Of x).take oodPoint.length)).getD layout.stackLog 0 =
+  have hV' : (eqPrefixW D.sO oodPoint ((p1Of x).take oodPoint.length)).getD layout.stackLog 0 =
       lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
     rw [show layout.stackLog = oodPoint.length from hodl.symm,
       eqChain_value le_rfl hxl40 (by omega), List.take_of_length_le le_rfl,
@@ -621,7 +621,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
           rw [eRs, (hOK ht).1]; rfl
       · rw [termKids_getD_ood] at hOK ⊢
         refine ⟨rfl, rfl, fun ht => ⟨?_, (hOK ht).1.symm⟩⟩
-        show [σ (.n (val% «check_opening_terminal» "ood_chain")), σ (.n (val% «check_opening_terminal» "lam_pow@122")), σ (.n (val% «check_opening_terminal» "ood_z")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "gmv"))] =
+        show [σ (.n (val% «check_opening_terminal» "ood_chain")), σ (.n (val% «check_opening_terminal» "lam_pow@139")), σ (.n (val% «check_opening_terminal» "ood_z")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "gmv"))] =
           [ofK (addressOfIndex (b0 + 105)), lamCl ^ (1 + poolRank Tables.nClaims),
             ofK (addressOfIndex B.oz), ofK (addressOfIndex B.pt1), gm]
         rw [eOod, hlamO, e18, e14, e19, hlamC]
