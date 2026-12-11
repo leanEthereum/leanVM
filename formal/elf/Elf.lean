@@ -3,6 +3,7 @@ module
 public import Elf.ReadRegions
 public import Elf.MemMono
 public import Elf.ElfWitness
+public import Elf.Binary.Elf64
 public import Elf.Infix
 public import RustcIngest.Core
 public import RustcIngest.Command

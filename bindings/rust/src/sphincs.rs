@@ -23,9 +23,9 @@
 use std::fmt;
 
 use lean_sphincs::{
-    key_gen, sign as sphincs_sign, verify as sphincs_verify, LeanSphincsPublicKey,
-    LeanSphincsSignature, SecretKey as UpstreamSecretKey, PUB_KEY_SIZE,
-    SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    key_gen, sign as sphincs_sign, LeanSphincsPublicKey, LeanSphincsSignature,
+    SecretKey as UpstreamSecretKey, PUB_KEY_SIZE, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN,
+    SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
@@ -89,11 +89,19 @@ impl PublicKey {
 
     /// Checks a signature of a message under this key.
     ///
+    /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
+    /// `wrapperStackSize` bytes of stack below its entry (22320 on `x86_64`, 22208 on `aarch64`;
+    /// `formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
+    /// also leaves headroom for its own frames and for the conversion frames of this method, which
+    /// sit outside that budget.
+    ///
     /// # Errors
     ///
     /// Fails when the signature does not verify.
     pub fn verify(&self, message: &Message, signature: &Signature) -> Result<(), Error> {
-        if sphincs_verify(&self.0, message, &signature.0) {
+        let pk_bytes = self.0.to_bytes();
+        let sig_bytes = signature.0.to_bytes();
+        if proved_sphincs::verify_bytes(&pk_bytes, message, &sig_bytes) {
             Ok(())
         } else {
             Err(Error::SphincsVerify)

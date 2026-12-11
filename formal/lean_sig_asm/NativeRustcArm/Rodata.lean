@@ -1,13 +1,17 @@
 module
 
 public import NativeRustcArm.Spec.Keccak
+public import NativeRustcArm.Code.Sphincs
+public import NativeRustcArm.SphincsVerify.Basic
 
 /-!
-# The round constants in rustc's data
+# The read-only data in rustc's programs
 
 `Common.rc_data`: the table rustc's assembly holds at `NativeRustcArm.roundConstantsLabel`, in the shared
 functions' program (`Common.rodata`), is Keccak's round constants (`rcBytes`). So `rcTable`, that table, is
 `rcBytes` (`rcTable_eq`), and a loader that puts it at its label meets `RcAt` (`RcAt.of_table`).
+`Sphincs.lh_data`: the table at `NativeRustcArm.layerHeightsLabel` in the leanSPHINCS program's data
+(`Sphincs.rodata`) is `LAYER_HEIGHTS`' `lhBytes` (`Sphincs.lhTable_eq`).
 -/
 
 namespace NativeRustcArm
@@ -28,5 +32,14 @@ public theorem RcAt.of_table [Labels] {m : MachineData} {n : Nat} (hb : BytesAt 
   have hlen : rcTable.length = 192 := by rw [rcTable_eq]; decide +kernel
   rw [hlen] at hw ha
   exact ⟨rcTable_eq ▸ hb, hw, ha⟩
+
+/-- The layer heights in rustc's leanSPHINCS data are `LAYER_HEIGHTS`. -/
+public theorem Sphincs.lh_data :
+    dataAt NativeRustcArm.layerHeightsLabel Sphincs.rodata = some SphincsVerifyProof.lhBytes := by
+  decide +kernel
+
+public theorem Sphincs.lhTable_eq :
+    tableAt NativeRustcArm.layerHeightsLabel Sphincs.rodata = SphincsVerifyProof.lhBytes :=
+  tableAt_of_dataAt Sphincs.lh_data
 
 end NativeRustcArm
