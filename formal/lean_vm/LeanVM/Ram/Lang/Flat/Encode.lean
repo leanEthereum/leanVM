@@ -175,11 +175,14 @@ theorem flatSphincsClaim_eq (c : LeanSphincsClaim) (tail : List ℕ) :
   rw [flatSphincsClaim, flatBytes_vector, flatBytes_vector, ← List.append_assoc]
   rfl
 
-/-- A statement's claim: its digest. -/
-def flatClaim (c : Claim) (tail : List ℕ) : List ℕ := flatDigest c tail
+/-- A statement's claim: its five cells. -/
+def flatClaim (c : Claim) (tail : List ℕ) : List ℕ :=
+  flatE c[0] (flatE c[1] (flatE c[2] (flatE c[3] (flatE c[4] tail))))
 
-theorem flatClaim_eq (c : Claim) (tail : List ℕ) : flatClaim c tail = encode c ++ tail :=
-  flatDigest_eq c tail
+theorem flatClaim_eq (c : Claim) (tail : List ℕ) : flatClaim c tail = encode c ++ tail := by
+  obtain ⟨⟨l⟩, hl⟩ := c
+  match l, hl with
+  | [a, b, c, d, e], _ => rfl
 
 /-- A statement's claims, then `tail`. -/
 def flatClaims : List Claim → List ℕ → List ℕ
