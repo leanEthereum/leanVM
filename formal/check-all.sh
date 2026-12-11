@@ -27,6 +27,8 @@
 # which ends before the next build starts.
 #
 # CHECK_ALL_LOG_DIR keeps each run's logs and timed step markers in a fresh subdirectory.
+# CHECK_ALL_REPLAY=0 leaves out the kernel replays of `elf`, `lean_sig_asm` and `lean_vm_asm`, for a caller that
+# runs them elsewhere (`vm-asm-proofs.yml`, whose nightly and manual runs keep them).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 if [ -n "${CHECK_ALL_LOG_DIR:-}" ]; then
@@ -290,7 +292,10 @@ lean_da() {
 # build added without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build
 # writes `elf`'s modules too, so with both projects `lean_sig_asm` builds `elf` first and runs `elf`'s checks that read
 # its build after its own build.
-replay() { bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"; }
+replay() {
+  if [ "${CHECK_ALL_REPLAY:-1}" = 0 ]; then step "$*: kernel replay left out (CHECK_ALL_REPLAY=0)"; return; fi
+  bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"
+}
 elf_checks() {
   local axioms_in=""
   axioms elf Elf.X64.BinaryBridge NativeRustcX64.BinaryBridge.verifyX64Elf_layout \

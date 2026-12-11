@@ -58,7 +58,7 @@ Check the final linked Linux ELF, not just the object or archive that enters the
 
 ## Where each check runs
 
-`formal/check-all.sh lean_vm_asm` defines the local gate: source and statement scans, assembly reproduction, build and witness checks, faithful ingestion, axiom checks and kernel replay. The `lean-vm-asm-formalization` job in `.github/workflows/lean.yml` calls `.github/workflows/vm-asm-proofs.yml`, which runs that gate when selected and invokes `run/empirical-check.sh`. That script checks fixtures and a linked x86-64 native library, observes one entry with the caller probe, and generates Lean facts about a captured live layout, memory and ABI. The live witness checks those facts, not a CPU execution trace or equality of the captured program to `prepare bytecode`.
+`formal/check-all.sh lean_vm_asm` defines the local gate: source and statement scans, assembly reproduction, build and witness checks, faithful ingestion, axiom checks and kernel replay. The `lean-vm-asm-formalization` job in `.github/workflows/lean.yml` calls `.github/workflows/vm-asm-proofs.yml`, which runs that gate when selected and invokes `run/empirical-check.sh`. The job leaves the kernel replay out (`CHECK_ALL_REPLAY=0`) except in nightly and manual runs. That script checks fixtures and a linked x86-64 native library, observes one entry with the caller probe, and generates Lean facts about a captured live layout, memory and ABI. The live witness checks those facts, not a CPU execution trace or equality of the captured program to `prepare bytecode`.
 
 ## Pins
 

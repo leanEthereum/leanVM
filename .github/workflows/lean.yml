@@ -466,6 +466,7 @@ jobs:
     with:
       cold: ${{ inputs.cold == true }}
       run: ${{ needs.changes.outputs.vm_asm != 'false' }}
+      replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:

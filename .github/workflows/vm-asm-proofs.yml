@@ -13,6 +13,11 @@ on:
         description: Run the proofs (`lean.yml`'s job selection)
         type: boolean
         default: true
+      # `lean.yml`'s nightly and manual runs replay every module through the kernel, as for its other projects.
+      replay:
+        description: Replay every module through the kernel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -65,9 +70,12 @@ jobs:
           use-mathlib-cache: false
       - name: Test the kernel replay
         run: formal/tools/test-kernel-replay.sh
-      # The pinned assembly, statement fence, build and witnesses, faithful ingestion, axiom checks,
-      # and kernel replay use the same gate as a local run.
+      # The pinned assembly, statement fence, build and witnesses, faithful ingestion and axiom checks
+      # use the same gate as a local run. The gate's last step, the kernel replay of every module of
+      # `formal/lean_vm_asm` and of its Kraken closure, runs when `replay` is set.
       - name: Build and check the VM assembly proofs
+        env:
+          CHECK_ALL_REPLAY: ${{ inputs.replay && '1' || '0' }}
         run: formal/check-all.sh lean_vm_asm
       - uses: actions/upload-artifact@v4
         with:

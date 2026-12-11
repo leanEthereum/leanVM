@@ -52,4 +52,4 @@ formal/lean_vm_asm/run/check.sh --arch arm
 formal/lean_vm_asm/run/empirical-check.sh
 ```
 
-`formal/check-all.sh lean_vm_asm` is the gate CI runs (`.github/workflows/vm-asm-proofs.yml`). After a change to the Rust, the compiler or Kraken, follow `.agents/skills/formal-vm-asm-repair`.
+`formal/check-all.sh lean_vm_asm` is the gate CI runs (`.github/workflows/vm-asm-proofs.yml`), with its kernel replay in nightly and manual runs only. After a change to the Rust, the compiler or Kraken, follow `.agents/skills/formal-vm-asm-repair`.
