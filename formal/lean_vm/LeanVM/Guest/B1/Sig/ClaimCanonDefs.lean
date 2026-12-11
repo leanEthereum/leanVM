@@ -17,8 +17,9 @@ import LeanVM.Guest.Data.Consts
 # The canonical claim rows
 
 For a raw signature the guest hints its claim's cells `c[0..8]` and the pieces `c[8..]` the rows
-of `canonical_claim` and its callers read (`lx_claim`, 21 cells; `sp_claim`, 18), and hashes
-`c[0], c[1], c[2] + c[15], c[3], …, c[7]` (`canonCells`). The rows' seventeen cells are in
+of `canonical_claim` and its callers read (`lx_claim`, 21 cells; `sp_claim`, 18); the claim's cells
+are `c[0], c[1], c[2] + c[15], c[3], …, c[7]` (`canonCells`), from which the check writes the claim
+(`lxRaw`, `spRaw`). The rows' seventeen cells are in
 `KECCAK`'s order: message cells `0` to `8`, capacity cells `9` to `12`, slot `x0` `13` and `14`,
 slot `x1` `15` and `16`.
 -/
@@ -78,7 +79,7 @@ def spCanonA (c : ℕ → E) : List E :=
   [word 0 0, word 0 0, word 0 0, word 0 0, c 12, c 13, c 14, c 15, word 0 0, word 0 0, word 0 0, word 0 0,
     word 0 0, c 15, c 16, c 16, c 17]
 
-/-- The cells the guest hashes as the claim: `c[2] + c[15]` third. -/
+/-- The claim's cells the rows pin: `c[2] + c[15]` third. -/
 def canonCells (c : ℕ → E) : List E := [c 0, c 1, c 2 + c 15, c 3, c 4, c 5, c 6, c 7]
 
 /-- **The claim the guest writes for a leanXMSS check** (`verify_lean_xmss`) from its claim cells

@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Sig.ClaimCanonHonest
 
   An honest claim's hint passes the canonical claim rows (`canonical_claim`, `verify_lean_xmss`,
-  `verify_lean_sphincs`) and hashes the claim's cells.
+  `verify_lean_sphincs`), its claim cells (`canonCells`) the claim's.
 -/
 
 module

@@ -2,8 +2,7 @@
   LeanVM.Guest.B1.Sig.ClaimCanon
 
   A raw signature's canonical claim rows (`canonical_claim`, `verify_lean_xmss`,
-  `verify_lean_sphincs`): the cells they leave hashed are a claim's, and an honest claim's hint
-  passes them.
+  `verify_lean_sphincs`): the claim cells they pin are a claim's.
 -/
 
 module
@@ -26,14 +25,14 @@ import Mathlib.Tactic.IntervalCases
 # Canonical claim cells
 
 For a raw signature the guest hints its claim's cells `c[0..8]` and the pieces `c[8..]` the rows
-of `canonical_claim` and its callers read, and hashes `c[0], c[1], c[2] + c[15], c[3], …, c[7]`
-(`canonCells`). Two `out_all` rows writing the same cells read the same input (V1 even with `val`,
+of `canonical_claim` and its callers read; the claim's cells are `c[0], c[1], c[2] + c[15], c[3],
+…, c[7]` (`canonCells`), from which the check writes the claim (`lxRaw`, `spRaw`). Two `out_all` rows writing the same cells read the same input (V1 even with `val`,
 Q1 odd), so `c[2]` and `c[3]`'s low bytes copy `P`; value reads range check the pieces; `c[4]`,
 `c[5]` (leanXMSS) and `c[7]` are rebuilt from them and the claim's constant bytes.
 
-* `lx_canon_claim`, `sp_canon_claim`: the rows and the rebuilds make the hashed cells a claim's.
-* `lx_canon_complete`, `sp_canon_complete`: an honest claim's hint (`lxClaimHint`, `spClaimHint`)
-  passes the rows' reads, satisfies the rebuilds, and hashes the claim's cells.
+* `lx_canon_claim`, `sp_canon_claim`: the rows and the rebuilds make `canonCells` a claim's.
+
+An honest claim's hint passes them (`ClaimCanonHonest.lean`).
 
 Everything is byte by byte (`cellByte`): a claim's cells are the bytes of its key and message and
 constant bytes (`lx_cellByte`, `sp_cellByte`), so cells are a claim's exactly when their bytes have
@@ -565,7 +564,7 @@ theorem sp_shape_of_cells {cl : Node.LeanSphincsClaim} {h0 h1 h2 h3 h4 h5 h6 h7 
 
 end Claims
 
-/-! ## The rows make the hashed cells a claim's -/
+/-! ## The rows make the claim cells a claim's -/
 
 section Sound
 
@@ -638,7 +637,7 @@ private theorem byte_tail {w : UInt64} (h : w >>> 16 = 0) : ∀ k, 2 ≤ k → k
 private theorem byte_lo32 {w : UInt64} (h : w &&& 0xFFFFFFFF = 0) : ∀ k < 4, byteOf w k = 0 :=
   fun _ hk ↦ byteOf_lo32 h hk
 
-/-- **`P`'s copies**: rows V1 and Q1 give the hashed cells' `PShape`. -/
+/-- **`P`'s copies**: rows V1 and Q1 give the claim cells' `PShape`. -/
 theorem canon_pshape {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hfV : fV.val = true)
     (hfQ : fQ.odd = true) (hV : keccakInput fV (cellsOf (canonV1 c)) = some s)
     (hQ : keccakInput fQ (cellsOf (canonQ1 c)) = some s) : PShape (c 0) (c 1) (c 2 + c 15) (c 3) := by
@@ -704,7 +703,7 @@ theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakSta
   rw [h7, cellByte_add, cellByte_add, mul_x16W t17' t17, spPad7_byte r hr]
   interval_cases r <;> simp [cellByte_lo, cellByte_hi, byteOf_shl16, t16', b16, b17]
 
-/-- **The canonical rows make the hashed cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
+/-- **The canonical rows make the claim cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
 read from them has them as its cells. -/
 theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
     (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
@@ -734,7 +733,7 @@ theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
     ∃ cl : Node.LeanXmssClaim, cl.cells = canonCells c :=
   ⟨_, lx_canon_sound hV hQ hA hB h4 h5 h7⟩
 
-/-- **The canonical rows make the hashed cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
+/-- **The canonical rows make the claim cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
 theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
     (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
     (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
