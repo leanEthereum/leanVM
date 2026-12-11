@@ -21,6 +21,12 @@ public import Elf.Arm.ByteMachine.Axioms
 public import Elf.Arm.Loader
 public import Elf.Arm.Loader.File
 public import Elf.Arm.Loader.Axioms
+public import Elf.Arm.Encoding
+public import Elf.Arm.Encoding.Sound
+public import Elf.Arm.Encoding.Det
+public import Elf.Arm.EncMachine
+public import Elf.Arm.EncMachine.Sim
+public import Elf.Arm.EncMachine.Axioms
 public import Elf.Arm.Sym
 public import RustcIngest.Arm
 
