@@ -238,6 +238,31 @@ theorem sph_re_inK (j : ℕ) : IsInK (sphHonest rd bb p pk m σ (.re j)) := by
 
 /-! ## The prologue -/
 
+/-- **`canonical_claim`'s rows and rebuilds, the check row A and `c[7]`'s rebuild hold at the
+honest words** (`sp_canon_complete`): the state and A's output are Keccak-f of the rows' inputs. -/
+theorem sph_canon : Cmd.SatList rd (sphHonest rd bb p pk m σ) spCanon := by
+  obtain ⟨⟨s, hV, hQ⟩, ⟨sA, hA⟩, h4, h7, -⟩ :=
+    sp_canon_complete (pk, m) (c := fun i => sphHonest rd bb p pk m σ (.c i)) fun _ => rfl
+  have e : shCanonIn pk m = s := by
+    rw [shCanonIn, show canonV1 (shHint pk m) = canonV1 (fun i => sphHonest rd bb p pk m σ (.c i)) from rfl, hV]
+    rfl
+  have eA : shCanonAIn pk m = sA := by
+    rw [shCanonAIn, show spCanonA (shHint pk m) = spCanonA (fun i => sphHonest rd bb p pk m σ (.c i)) from rfl,
+      hA]
+    rfl
+  have hst : ∀ c : Fin 13, (((List.range 13).map spSt).map (Tm.eval (sphHonest rd bb p pk m σ))).getD c 0 =
+      cellsOfState (keccakF1600 s) false c := fun c => by
+    rw [List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range c.isLt,
+      Option.map_some, Option.getD_some, Function.comp_apply]
+    exact (sph_tmp c.isLt).trans (by rw [e])
+  refine ⟨⟨rfl, rfl, s, hV, fun c _ => hst c⟩, ⟨rfl, rfl, s, hQ, fun c _ => hst c⟩, h4,
+    ⟨rfl, rfl, sA, hA, fun c hc => ?_⟩, h7, trivial⟩
+  have hc0 : c = 0 := Fin.ext (by have : c.val < 1 := hc; omega)
+  subst hc0
+  show sphHonest rd bb p pk m σ (.tmp 13) = _
+  rw [sph_tmpA, eA]
+  rfl
+
 theorem sph_prologue (hm : MemOK rd 256) (hbb : ByteBits rd bb)
     (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanSphincsClaim.cells (pk, m)))) :
     Cmd.SatList rd (sphHonest rd bb p pk m σ) spPrologue := by
@@ -250,7 +275,7 @@ theorem sph_prologue (hm : MemOK rd 256) (hbb : ByteBits rd bb)
   rw [Cmd.satList_append] at hcl
   unfold spPrologue
   simp only [Cmd.satList_append]
-  refine ⟨⟨⟨⟨⟨⟨hcl.1, hcl.2⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+  refine ⟨⟨⟨⟨⟨⟨⟨sph_canon, hcl.1⟩, hcl.2⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
   · exact sph_win_ranges hm (fun j hj => shWin_le hj) (fun _ _ => rfl) (fun _ _ _ _ => rfl)
   · refine sph_rand hm hbb hr (fun j hj => ?_) (fun _ _ _ _ => rfl) (fun _ _ => rfl)
     interval_cases j <;> rfl

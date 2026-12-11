@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsHonestPath
 public import LeanVM.Guest.B1.Sig.SphincsMdBits
 public import LeanVM.Guest.B1.Sig.SphincsDigest
+public import LeanVM.Guest.B1.Sig.ClaimCanonHonest
 import LeanVM.Guest.B1.Sig.SpValues
 import LeanVM.Guest.B1.Sig.SphincsVerify
 import LeanVM.Protocol.KeccakHash
@@ -23,9 +24,10 @@ From a key `pk`, a message `m` and a signature `σ`, what the honest prover comp
 windows `shWin`, the FORS halves `shFw`), the FORS trees' openings and nodes (`shFors`), their roots
 and the FORS key, each layer's part of the signature and the slot it signs (`shSigned`, `shD`), its
 path's nodes. `sphHonest` gives every name of `sphincsRef` its word: the hints as
-`Prover.sphincsHints` pushes them, the slots as their values' canonical cells, the accumulators as
-their constants' sums, the FORS key's states as the honest states, the range checks' witnesses from
-memory. A name no command reads is `0`.
+`Prover.sphincsHints` pushes them (the claim's as `Prover.spClaimHint`), `canonical_claim`'s state
+and the check row A's output as Keccak-f of their rows' inputs, the slots as their values' canonical
+cells, the accumulators as their constants' sums, the FORS key's states as the honest states, the
+range checks' witnesses from memory. A name no command reads is `0`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -137,6 +139,22 @@ def slotCell (v : List UInt8) (j : ℕ) : E := (Prover.bytesCells v).getD j 0
 /-- The claim's cells. -/
 def shCells : List E := Node.LeanSphincsClaim.cells (pk, m)
 
+/-- The claim's hint (`sp_claim`), cell `i`. -/
+def shHint (i : ℕ) : E := (Prover.spClaimHint (shCells pk m)).getD i 0
+
+/-- The input of `canonical_claim`'s rows V1 and Q1, and of the check row A, at the honest hint. -/
+noncomputable def shCanonIn : KeccakState :=
+  (keccakInput (.ofBits { val := true, outAll := true }) (cellsOf (canonV1 (shHint pk m)))).getD
+    (Vector.replicate 25 0)
+noncomputable def shCanonAIn : KeccakState :=
+  (keccakInput (.ofBits { val := true }) (cellsOf (spCanonA (shHint pk m)))).getD (Vector.replicate 25 0)
+
+/-- `canonical_claim`'s state cell `j < 13`, Keccak-f of its rows' input, and the check row A's output
+cell, at `13`. -/
+noncomputable def shTmp (j : ℕ) : E :=
+  if h : j < 13 then cellsOfState (keccakF1600 (shCanonIn pk m)) false ⟨j, h⟩
+  else cellsOfState (keccakF1600 (shCanonAIn pk m)) false 0
+
 /-- The FORS key's T cell `c[1] + y (key0 + SP_ROOTS_TYPE)`. -/
 def shTr : E :=
   (shCells pk m).getD 1 0 + yW * (Prover.treeWord (shTree pk m σ) + Prover.indexWord (shLeaf pk m σ) +
@@ -152,7 +170,7 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) (pk : Sphincs.PublicKey) (m
   | .signer => p
   | .bb => bb
   | .sk j => (rd (p.limb 0 * addressOfIndex j)).getD 0
-  | .c i => (shCells pk m).getD i 0
+  | .c i => shHint pk m i
   | .hx j => Prover.lowWord (shHx pk m σ j)
   | .win j => Prover.count (shWin pk m σ j)
   | .rcw j k => rcWord rd (spWinMax j) (shWin pk m σ j) k
@@ -178,6 +196,7 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) (pk : Sphincs.PublicKey) (m
   | .qt k => (Prover.windowQ (shIndex pk m σ / 2 ^ 10) (Prover.spTopWindows.getD 1 0) 3 ++
       Prover.windowQ (shIndex pk m σ / 2 ^ 10) (Prover.spTopWindows.getD 2 0) 11).getD k 0
   | .junk => ofK (K.ofLane (littleEndianLane (shDigest pk m σ) 3))
+  | .tmp j => shTmp pk m j
   | _ => 0
 
 /-! ## The index's words -/
@@ -226,8 +245,16 @@ theorem sph_key {l : ℕ} (hl : l < 3) : (spKeyTm l).eval (sphHonest rd bb p pk 
 
 /-! ## The T cells -/
 
-/-- The honest claim cells are the claim's. -/
-theorem sph_cs : spCs (sphHonest rd bb p pk m σ) = Node.LeanSphincsClaim.cells (pk, m) := rfl
+/-- The honest claim cells are the claim's: `canonical_claim` rebuilds them from the hint. -/
+theorem sph_cs : spCs (sphHonest rd bb p pk m σ) = Node.LeanSphincsClaim.cells (pk, m) :=
+  (sp_canon_complete (pk, m) (c := fun i => sphHonest rd bb p pk m σ (.c i)) fun _ => rfl).2.2.2.2
+
+/-- `canonical_claim`'s state cell `j` at the honest words, and the check row A's output. -/
+theorem sph_tmp {j : ℕ} (h : j < 13) :
+    sphHonest rd bb p pk m σ (.tmp j) = cellsOfState (keccakF1600 (shCanonIn pk m)) false ⟨j, h⟩ :=
+  show shTmp pk m j = _ by simp only [shTmp, h, ↓reduceDIte]
+theorem sph_tmpA : sphHonest rd bb p pk m σ (.tmp 13) = cellsOfState (keccakF1600 (shCanonAIn pk m)) false 0 :=
+  show shTmp pk m 13 = _ from rfl
 
 /-- `ep + y (x + t)`'s limbs, with `ep`'s high limb zero and `x` in `K`. -/
 theorem sph_tcell_limbs {ep x : E} (hep : ep.limb 1 = 0) (hx : IsInK x) (t : ℕ) :
