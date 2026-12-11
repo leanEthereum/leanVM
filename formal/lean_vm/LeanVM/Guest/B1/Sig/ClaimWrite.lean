@@ -96,22 +96,22 @@ theorem e_add_add_self (a b : E) : a + b + b = a := by
 /-- **A leanXMSS check's written claim is its claim cells' `lxRaw`**: the rows and rebuilds that make
 `canonCells c` a claim's (`lx_canon_sound`) pin the pieces the check writes. -/
 theorem lx_write_sound {c : ℕ → E} {outs oA oB : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
-    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
     lxRaw (canonCells c) =
       #v[c 2, c 3, c 5 + lxM0Frame + c 17, c 6, c 18 + c 19 * x16W + c 12 * yInvW] := by
-  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
-    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
+    (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
   obtain ⟨sB, hB', -⟩ := hB
-  obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows (fV := .ofBits {val := true, outAll := true})
-    (fQ := .ofBits {odd := true, outAll := true}) rfl rfl hV' hQ'
-  obtain ⟨-, r12, r12', -, -, t17, t17'⟩ := check_row (f := .ofBits {val := true}) rfl hA'
-  obtain ⟨-, -, -, t18, t18', t19, t19'⟩ := check_row (f := .ofBits {val := true}) rfl hB'
+  obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) rfl rfl hV' hQ'
+  obtain ⟨-, r12, r12', -, -, t17, t17'⟩ := check_row (f := .mk {val := true}) rfl hA'
+  obtain ⟨-, -, -, t18, t18', t19, t19'⟩ := check_row (f := .mk {val := true}) rfl hB'
   obtain ⟨p15, p12⟩ := canon_pieces t15 t15' r12 r12'
     (fun r hr => by rw [lxD3Frame_byte r (by omega)]; simp [hr]) h4
   obtain ⟨p17, p18, p19⟩ := lx_pieces7 t17 t17' t18 t18' t19 t19' h7
@@ -122,17 +122,17 @@ theorem lx_write_sound {c : ℕ → E} {outs oA oB : List E}
 
 /-- **A leanSPHINCS check's written claim is its claim cells' `spRaw`** (`sp_canon_sound`'s rows). -/
 theorem sp_write_sound {c : ℕ → E} {outs oA : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame) :
     spRaw (canonCells c) = #v[c 2, c 3, c 5, c 6, c 7 + spPad7 + c 12 * yInvW] := by
-  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
-    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
+    (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
-  obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows (fV := .ofBits {val := true, outAll := true})
-    (fQ := .ofBits {odd := true, outAll := true}) rfl rfl hV' hQ'
-  obtain ⟨-, r12, r12', -, -, -, -⟩ := check_row (f := .ofBits {val := true}) rfl hA'
+  obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) rfl rfl hV' hQ'
+  obtain ⟨-, r12, r12', -, -, -, -⟩ := check_row (f := .mk {val := true}) rfl hA'
   obtain ⟨p15, p12⟩ := canon_pieces t15 t15' r12 r12'
     (fun r hr => by rw [spD3Frame_byte r (by omega)]; simp [hr]) h4
   rw [show spRaw (canonCells c) = #v[c 2 + c 15 + Prover.piece16 (c 4).c0.lane, c 3, c 5, c 6,
