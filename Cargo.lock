@@ -35,6 +35,7 @@ dependencies = [
 name = "allocator"
 version = "0.1.0"
 dependencies = [
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
 ]
 

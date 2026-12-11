@@ -26,9 +26,13 @@ LINKED_RANGES = (
     ("admission", 0x4003D1, 120, READ_EXECUTE, "91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4"),
     ("allocator divq", 0x400535, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
     ("allocator divl", 0x40053E, 2, READ_EXECUTE, "f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a"),
-    ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("rust_begin_unwind ud2", 0x400580, 2, READ_EXECUTE, "54468dbf4fa476a33fda462613e3906e78c91c71147953fd83a2a92b2fcc2e32"),
+    ("capacity_overflow", 0x4006A0, 9, READ_EXECUTE, "7a0d1cdf254f021b81a6392ccfdeac111314abdcacc010589398b642f5955d22"),
+    ("slice_index_fail and panic_bounds_check", 0x4006B0, 18, READ_EXECUTE, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"),
+    ("panic_nounwind_fmt", 0x4006D0, 9, READ_EXECUTE, "18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880"),
     ("driftsort_main prefix", 0x4006E0, 100, READ_EXECUTE, "5b06bdd6d443aeda0bf88336b88bb1cbf319589d81de8ab3210ff66d1e946cfa"),
     ("drift::sort prefix", 0x4007D0, 53, READ_EXECUTE, "1ec6375c8805ffb84a81baa579606736381096bd52002ca3a057471cebb94c48"),
+    ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -213,9 +217,13 @@ def check_linked_range_controls(data, image, layout):
         ("admission", 0x3D1 + 3),
         ("allocator divq", 0x535 + 2),
         ("allocator divl", 0x53E + 1),
-        ("sort divq", 0x802),
+        ("rust_begin_unwind ud2", 0x580 + 1),
+        ("capacity_overflow", 0x6A0 + 5),
+        ("slice_index_fail and panic_bounds_check", 0x6B9),
+        ("panic_nounwind_fmt", 0x6D0 + 5),
         ("driftsort_main prefix", 0x6E0 + 0x5F),
         ("drift::sort prefix", 0x7D0 + 0x11),
+        ("sort divq", 0x802),
         ("case records", 0x3000 + 8),
     )
     ranges = {name: (start - 0x400000, size) for name, start, size, _, _ in LINKED_RANGES}
@@ -240,7 +248,7 @@ def check_linked_range_controls(data, image, layout):
             raise RuntimeError(f"unexpected linked range control failures in {image} for {target}: {failures}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides, the sort entry prefixes and the case records"
+        " divides, the four panic ranges, the sort entry prefixes and the case records"
     )
 
 
@@ -400,8 +408,8 @@ def main():
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
             print(
-                f"{name}: body, case selector, admission bytes, divides, sort entry prefixes and case records match"
-                " their pinned digests"
+                f"{name}: body, case selector, admission bytes, divides, panic ranges, sort entry prefixes and case"
+                " records match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
         phoff, headers, _ = layout

@@ -36,3 +36,6 @@ public meta def arm : Arch Instr ConstExpr where
 
 elab "ingest_arm " ns:str path:str : command =>
   Ingest.elaborateModule arm "aarch64" ns.getString path.getString
+
+elab "ingest_arm_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
+  Ingest.elaborateSingleFn arm stem.getString "aarch64" ns.getString dir.getString fnSym.getString short.getString

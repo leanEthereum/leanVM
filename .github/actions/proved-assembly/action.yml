@@ -1,15 +1,12 @@
-name: Check or generate proved assembly
+name: Check proved assembly
 description: >
-  Installs the pinned rustc toolchain from rust-toolchain.toml, verifies that freshly compiled
-  assembly from this commit's Rust matches SHA256SUMS, and optionally runs the two-tree
-  reproducibility check (`build.sh --check`).
+  Installs the pinned rustc toolchain from rust-toolchain.toml and runs the two-tree
+  reproducibility check (`build.sh --check`): assembly freshly compiled from this commit's Rust in
+  two fresh trees must match SHA256SUMS and, if present, the committed assembly.
 inputs:
   rustc-dir:
     description: Path to the directory containing build.sh, rust-toolchain.toml, and SHA256SUMS.
     default: formal/lean_sig_asm/rustc
-  check:
-    description: Also rebuild in two fresh trees and compare with SHA256SUMS and committed assembly.
-    default: "false"
 runs:
   using: composite
   steps:
@@ -20,12 +17,6 @@ runs:
         rustup toolchain install "$toolchain" --profile minimal \
           --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
     - name: Verify assembly matches SHA256SUMS (two-tree check)
-      if: inputs.check == 'true'
       shell: bash
       run: |
         "${{ inputs.rustc-dir }}/build.sh" --check
-    - name: Generate assembly and verify SHA256SUMS
-      if: inputs.check != 'true'
-      shell: bash
-      run: |
-        "${{ inputs.rustc-dir }}/build.sh"
