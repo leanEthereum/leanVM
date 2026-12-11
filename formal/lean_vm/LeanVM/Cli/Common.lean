@@ -91,17 +91,16 @@ def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
-/-- The `KECCAK` flags of a flag word (`keccakFlagWord`'s inverse where it is one; a word it does
-not give decodes to flags of another word, which `decodeProgram`'s re-encoding rejects). -/
+/-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word with a bit
+past the thirteen flags, two `place` bits, or flags that are no valid combination. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
   let bit (k : Nat) : Bool := (word.lane >>> k.toUInt64) &&& 1 == 1
-  let one (k : Nat) : Option (Fin 8) := (List.finRange 8).find? fun s ↦ bit (k + s.val)
-  if 2 ^ 29 ≤ word.lane.toNat then none
+  let places := (List.finRange 8).filter fun c ↦ bit (5 + c.val)
+  if 2 ^ 13 ≤ word.lane.toNat ∨ 1 < places.length then none
   else
     let f : KeccakFlagBits :=
-      { odd := bit 0, w0 := bit 1, w1 := bit 2, trunc := bit 3, st := bit 4, outOdd := bit 5,
-        kp := bit 6, start := bit 7, chain := bit 8, nodeL := bit 9, nodeR := bit 10,
-        shift := one 11, dig := bit 19, sw := one 20, enc := bit 28 }
+      { odd := bit 0, outOdd := bit 1, outTwo := bit 2, outAll := bit 3, val := bit 4,
+        place := places.head? }
     if h : f.valid = true then some ⟨f, h⟩ else none
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
@@ -118,7 +117,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
     let flags ← keccakFlagsOf? (x 11)
-    some (.keccak #v[x 1, x 2, x 3, x 4, x 5, x 6] (x 7) (x 8) (x 9) (x 10) (x 12) flags)
+    some (.keccak #v[x 1, x 2, x 3, x 4] (x 5) (x 6) (x 7) (x 8) #v[x 9, x 10] flags)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

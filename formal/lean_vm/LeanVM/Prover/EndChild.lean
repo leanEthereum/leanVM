@@ -111,12 +111,11 @@ section Prove
 
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
-/-- **The prover with the oracle calls is the specification** at the execution's witness: on an
-execution whose run reaches the final state (`RunsToFinal`, a valid execution's) within the cap at
-a valid rate, `proveWithHash callKeccak256 callKeccakF1600` is
+/-- **The prover with the oracle calls is the specification** at the execution's witness: on a
+valid execution within the cap at a valid rate, `proveWithHash callKeccak256 callKeccakF1600` is
 `Rom.honestComp?` of the specification's honest strategy at `skelWitness`, its sizes and its
 stack. -/
-theorem prove_eq_honestComp (hv : RunsToFinal prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
+theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
     {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (fuel : ℕ) :
     proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel =
       Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
@@ -143,8 +142,8 @@ end
 /-!
 ## The honest prover's children
 
-The statement's honest prover is the specification at a child's witness on every execution whose
-run reaches the final state from its public input, within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`). Where the
+The statement's honest prover is the specification at a child's witness on every valid execution
+within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`). Where the
 verifier accepts the honest proof, the deferring verifier accepts it with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), so a child carrying it that `NodeRelation` admits has
 a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/HonestChildren.lean`).
@@ -162,7 +161,7 @@ section Prove
 theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ
     fuel : ℕ) :
     ChildSpec oracleProver prog input t ρ fuel := by
-  by_cases h : RunsToFinal prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4
+  by_cases h : ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4
   · exact .inr ⟨_, _, childFor_trace h.1 h.2.1 h.2.2, prove_eq_honestComp h.1 h.2.1 h.2.2 fuel⟩
   · left
     show proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel = pure none

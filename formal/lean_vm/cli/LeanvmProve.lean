@@ -2,8 +2,6 @@ import Statement.Prover.Prove
 import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Verifier
 import LeanVM.Cli.Common
-import LeanVM.Cli.Execute
-import LeanVM.Prover.Advice
 
 /-!
 # `leanvm-prove`: the statement's honest prover on a program, an input and a trace
@@ -16,8 +14,6 @@ import LeanVM.Prover.Advice
 * `public_input.bin`: the public input's 32 bytes;
 * `memory.bin`: the execution's memory, 16 bytes per cell;
 * `trace.txt`: `<log2 cells> <steps> <rate>`;
-* `advice.txt`: the advice (`CompiledProgram::export_hints`), which the statement's executor runs
-  on for the `KECCAK` steps' hinted values (`Execution.keccakFree`; the Rust exports none);
 
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),
 compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), at
@@ -51,13 +47,7 @@ def main (args : List String) : IO UInt32 := do
     let nums := (((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ")).filterMap String.toNat?
     let [κ, steps, ρ] := nums | do IO.eprintln "bad trace.txt"; return 2
     unless mem.size = 2 ^ κ do IO.eprintln "the memory is not 2^κ cells"; return 2
-    let adv ← match LeanVM.Prover.parseAdvice (← IO.FS.readFile (dir ++ "/advice.txt")) with
-      | .ok adv => pure adv
-      | .error e => do IO.eprintln e; return 2
-    let free ← match LeanVM.Cli.executeWith (LeanVM.Cli.opsOf prog) prog input adv with
-      | .ok e => pure e.keccakFree
-      | .error (pc, _) => do IO.eprintln s!"{dir}: the executor fails at pc {pc}"; return 1
-    let t : Execution prog := ⟨κ, fun i ↦ mem.getD i.val 0, steps, free⟩
+    let t : Execution prog := ⟨κ, fun i ↦ mem.getD i.val 0, steps⟩
     let start ← IO.monoMsNow
     let some proof := LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel
       | do

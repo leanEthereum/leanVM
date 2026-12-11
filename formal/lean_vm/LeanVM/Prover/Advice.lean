@@ -91,7 +91,6 @@ def hint : P Hint := do
   | "we" => return .windowsExp (← nat) (← dest) (← nat) (← nat) (← nat) (← nat)
   | "fl" => return .fieldLimbs (← nat) (← nat) (← nat)
   | "iv" => return .inverse (← nat) (← nat)
-  | "kf" => .keccakFree <$> tok
   | t => throw s!"advice: not a hint: `{t}`"
 
 def advice : P Advice := do

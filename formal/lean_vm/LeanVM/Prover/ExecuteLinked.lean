@@ -260,11 +260,6 @@ theorem runHint_sound {C : Ctx} {s s' : St} {hint : Hint} (h : s.mem.Sound)
     simp only [runHint, bind_ok] at e
     obtain ⟨c, -, d, hd, e⟩ := e
     exact withPut_sound h (cellAt_ok hd).2 e
-  | keccakFree name =>
-    simp only [runHint, bind_ok, pure_ok] at e
-    obtain ⟨⟨v, s1⟩, h1, rfl⟩ := e
-    show s1.mem.Sound
-    rw [(pop_memEq h1).1]; exact h
 
 /-- The hints at a `pc`, in order. -/
 theorem hints_sound {C : Ctx} :
@@ -374,16 +369,12 @@ theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sou
       show s3.mem.Sound
       rw [St.logOr_mem e3, St.logOr_mem e2]
       exact h1
-  | keccak ins out imm f =>
-    obtain ⟨cells, output, m1, hcu, -, -, -, -, hcap, -, hm1, rfl⟩ := keccak_ok e
+  | keccak ins out f =>
+    obtain ⟨cells, output, m1, hcu, -, -, -, hcap, -, hm1, rfl⟩ := keccak_ok e
     have h1 : m1.Sound := Mem.Sound.foldlM _ (fun x : ℕ × E ↦ x.1 < maxCells)
       (fun m x m' hm hx e ↦ hm.put hx e) _ s.mem m1 h
       (fun x hx ↦ hcap _ (List.mem_map_of_mem hx)) hm1
-    exact h1.foldl_ensure _ fun c hc' ↦ by
-      rcases List.mem_append.mp hc' with hc' | hc'
-      · obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc'
-        exact hcu d (by simpa using (List.mem_filter.mp hd).2)
-      · exact hcap c hc'
+    exact h1.foldl_ensure _ hcu
 
 /-- **A step keeps the memory sound.** -/
 theorem step_sound {C : Ctx} {s s' : St} (hs : s.Good) (h : s.mem.Sound) (e : step C s = .ok s') :

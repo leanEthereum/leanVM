@@ -4,12 +4,15 @@ public import Statement.Prover.Execute
 import LeanVM.Parameters.Field
 import LeanVM.Semantics.Lemmas
 import Common.Lanes
+import Common.KBits
+import LeanVM.Protocol.KeccakHash
 
 /-!
-# A stream write's cells
+# A placed write's cells
 
-`streamWindow_streamCells`: the window a stream write's two cells hold at its byte is the value
-it wrote there.
+`placedBytes_placedCells`: the bytes a placed write's two cells hold at its byte are the value it
+wrote there. `placedCells_placedBytes`: conversely, a placed write of the value two cells hold, into
+cells holding their other bytes, gives those cells.
 -/
 
 namespace LeanVM.Prover.Exec
@@ -18,9 +21,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-- The two cells a stream write at byte `2c` leaves of the cells `a` and `b`: `value` at bytes
+/-- The two cells a placed write at byte `2c` leaves of the cells `a` and `b`: `value` at bytes
 `2c` to `2c + 17`, the others as they were. -/
-def streamCells (c : Fin 8) (a b : E) (value : List UInt8) : E × E :=
+def placedCells (c : Fin 8) (a b : E) (value : List UInt8) : E × E :=
   let bytes := a.toBytes ++ b.toBytes
   let bytes := bytes.take (2 * c.val) ++ value ++ bytes.drop (2 * c.val + 18)
   let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
@@ -54,15 +57,46 @@ theorem toBytes_words (l : List UInt8) (hl : l.length = 32) :
   rw [List.take_of_length_le (l := l.drop 24) (by simp; omega)]
   rfl
 
-/-- **A stream write reads back**: its window holds the value it wrote. -/
-theorem streamWindow_streamCells (c : Fin 8) (a b : E) {value : List UInt8} (hv : value.length = 18) :
-    streamWindow c (streamCells c a b value).1 (streamCells c a b value).2 = value := by
+/-- **A placed write reads back**: its bytes are the value it wrote. -/
+theorem placedBytes_placedCells (c : Fin 8) (a b : E) {value : List UInt8}
+    (hv : value.length = 18) :
+    placedBytes c (placedCells c a b value).1 (placedCells c a b value).2 = value := by
   have hab : (a.toBytes ++ b.toBytes).length = 32 := rfl
   have hc := c.isLt
-  unfold streamWindow streamCells
+  unfold placedBytes placedCells
   dsimp only
   rw [toBytes_words _ (by simp [hab, hv]; omega), List.append_assoc,
     List.drop_left' (by simp [hab]; omega), List.take_left' hv]
+
+theorem eToBytes_length (x : E) : x.toBytes.length = 16 := rfl
+
+/-- A word is its bytes. -/
+theorem eToBytes_injective {x y : E} (h : x.toBytes = y.toBytes) : x = y := by
+  obtain ⟨h0, h1⟩ := List.append_inj h rfl
+  rw [← ofLimbs_limb x, ← ofLimbs_limb y, K.lane_injective (wordBytes_injective h0),
+    K.lane_injective (wordBytes_injective h1)]
+
+/-- **A placed write of two cells' value into cells holding their other bytes gives the two
+cells.** -/
+theorem placedCells_placedBytes (c : Fin 8) {a b a' b' : E}
+    (h1 : (a'.toBytes ++ b'.toBytes).take (2 * c.val) = (a.toBytes ++ b.toBytes).take (2 * c.val))
+    (h2 : (a'.toBytes ++ b'.toBytes).drop (2 * c.val + 18) =
+      (a.toBytes ++ b.toBytes).drop (2 * c.val + 18)) :
+    placedCells c a b (placedBytes c a' b') = (a', b') := by
+  have hc := c.isLt
+  have hab : (a'.toBytes ++ b'.toBytes).length = 32 := rfl
+  have hl : (placedCells c a b (placedBytes c a' b')).1.toBytes ++
+      (placedCells c a b (placedBytes c a' b')).2.toBytes = a'.toBytes ++ b'.toBytes := by
+    unfold placedCells
+    dsimp only
+    rw [toBytes_words _ (by simp only [placedBytes, List.length_append, List.length_take,
+      List.length_drop, eToBytes_length]; omega), ← h1, ← h2]
+    unfold placedBytes
+    conv_rhs => rw [← List.take_append_drop (2 * c.val) (a'.toBytes ++ b'.toBytes),
+      ← List.take_append_drop 18 ((a'.toBytes ++ b'.toBytes).drop (2 * c.val))]
+    rw [List.drop_drop, List.append_assoc]
+  obtain ⟨e1, e2⟩ := List.append_inj hl rfl
+  exact Prod.ext (eToBytes_injective e1) (eToBytes_injective e2)
 
 end
 
