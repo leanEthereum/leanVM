@@ -35,8 +35,8 @@ theorem verify_lean_xmss_sound :
   have he : xMap.rho σ .signer = σ xSigner := hp (xSigner.idx, .signer) (List.mem_cons_self ..)
   have hbb : xMap.rho σ .bb = σ xBb :=
     hp (xBb.idx, .bb) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-  obtain ⟨hc, hv⟩ := xmssRef_out hs
-  refine ⟨hr, he ▸ hc, fun pk m h hi hB => hv pk m h hi (hbb ▸ hB)⟩
+  obtain ⟨hc, hcl, hv⟩ := xmssRef_out hs
+  refine ⟨hr, he ▸ hc, hcl, fun pk m h hi hB => hv pk m h hi (hbb ▸ hB)⟩
 
 end
 end LeanVM.Guest.B1.Sig
