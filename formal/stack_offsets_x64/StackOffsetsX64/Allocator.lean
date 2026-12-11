@@ -23,15 +23,15 @@ Under explicit premises on the state, each run below goes straight to the addres
 come from the fixture's runtime (`replay/src/runtime.rs`): `NEXT` starts at `HEAP_START`, `0x20000000`, and an
 allocation advances it only up to `HEAP_END`, `0x78000000`.
 
-* `rustAllocReturns`: `__rust_alloc` with alignment 8 and the cursor at most `0x78000000` returns the cursor
-  rounded up to 8 and advances `NEXT` by the size when the block ends at or below `0x78000000`, and returns zero
-  with memory unchanged otherwise. A cursor below `2 ^ 32` selects the `div %esi` path, so the `div %rsi` path is
-  unreachable under the runtime's bounds.
-* `rustAllocZeroedReachesMemsetOrReturnsNull`: `__rust_alloc_zeroed` with a nonzero cursor at most `0x78000000`
-  advances `NEXT` and jumps through the GOT to `memset` with the arguments (block, 0, size), or returns zero. The
-  function has no overflow check, so the theorem takes the premise `noWrap`, that the rounded cursor plus the size
-  is below `2 ^ 64`: Rust's `Layout` keeps a size at most `isize::MAX`, which gives it for a cursor at most
-  `0x78000000`.
+* `rustAllocReturns`: `__rust_alloc` with alignment 8 and the cursor at most `0x78000000` returns the cursor rounded up
+  to 8 and sets `NEXT` to that plus the size, past any padding that the rounding skips, when the block ends at or below
+  `0x78000000`, and returns zero with memory unchanged otherwise. A cursor below `2 ^ 32` selects the `div %esi` path,
+  so the `div %rsi` path is unreachable under the runtime's bounds.
+* `rustAllocZeroedReachesMemsetOrReturnsNull`: `__rust_alloc_zeroed` with a nonzero cursor at most `0x78000000` sets
+  `NEXT` to the rounded cursor plus the size and jumps through the GOT to `memset` with the arguments (block, 0, size),
+  or returns zero. The function has no overflow check, so the theorem takes the premise `noWrap`, that the rounded
+  cursor plus the size is below `2 ^ 64`: Rust's `Layout` keeps a size at most `isize::MAX`, which gives it for a cursor
+  at most `0x78000000`.
 * `memsetQwordIteration` and `memsetFills`: one iteration of `memset`'s qword loop, and its whole qword path, which
   for an aligned destination and a length `8 * count` stores the low byte of RSI, repeated eight times, at each
   qword (`fillWords`) and returns the destination. `memsetFills` applies only to a length that is a multiple of 8.
@@ -203,8 +203,8 @@ theorem allocatorBranchTargets :
       , (0x400671, 0x40069d), (0x40069b, 0x400690) ] := by
   decide +kernel
 
-/-- The RIP-relative rows and their targets: the three accesses to `NEXT` at `0x405000` and the tail jump
-through the GOT slot at `0x404d10`. -/
+/-- The RIP-relative rows and their targets: the four accesses to `NEXT` at `0x405000`, a load and a store in each
+of `__rust_alloc` and `__rust_alloc_zeroed`, and the tail jump through the GOT slot at `0x404d10`. -/
 theorem allocatorRipTargets :
     rustAllocCode.filterMap ripTarget? = [(0x400520, 0x405000), (0x40056a, 0x405000)] ∧
     rustAllocZeroedCode.filterMap ripTarget? = [(0x400590, 0x405000), (0x4005bb, 0x405000), (0x4005cf, 0x404d10)] ∧
@@ -578,7 +578,7 @@ def ScratchFrame (s t : MachineData) : Prop :=
 
 /-- The state at which `__rust_alloc` returns, from `s` with the cursor `cursor` and the return address
 `returnAddress`: at `returnAddress` with RSP eight bytes up, the other registers but the scratch ones
-unchanged, and either RAX the aligned cursor and `NEXT` advanced by the size in RDI, when the allocation ends at
+unchanged, and either RAX the aligned cursor and `NEXT` that plus the size in RDI, when the allocation ends at
 or below `0x78000000`, or RAX zero and memory unchanged. -/
 def RustAllocReturned (s : MachineData) (cursor : Nat) (returnAddress : Int64) (t : MachineState) : Prop :=
   t.pc = returnAddress ∧ t.data.regs.rsp = s.regs.rsp + 8 ∧ ScratchFrame s t.data ∧
@@ -744,8 +744,8 @@ private theorem lowThreeBits (cursor : Nat) (small : cursor < 2 ^ 32) :
 
 /-- The state at which `__rust_alloc_zeroed` leaves, from `s` with the cursor `cursor`: when the allocation of the
 size in RDI ends at or below `0x78000000`, at `memset` (`0x400640`) with RDI the aligned cursor, RSI zero, RDX the
-size, RSP unchanged and `NEXT` advanced; otherwise at `returnAddress` with RAX zero, RSP eight bytes up and memory
-unchanged. Either way the registers but the scratch ones are unchanged. -/
+size, RSP unchanged and `NEXT` the aligned cursor plus the size; otherwise at `returnAddress` with RAX zero, RSP
+eight bytes up and memory unchanged. Either way the registers but the scratch ones are unchanged. -/
 def RustAllocZeroedLeft (s : MachineData) (cursor : Nat) (returnAddress : Int64) (t : MachineState) : Prop :=
   ScratchFrame s t.data ∧
     if alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 then
@@ -760,8 +760,8 @@ def RustAllocZeroedLeft (s : MachineData) (cursor : Nat) (returnAddress : Int64)
 function does not check it; Rust's `Layout` keeps the size at most `isize::MAX`), the GOT slot at
 `0x404d10` holds `memset`'s address `0x400640` when the allocation fits, and the eight bytes at RSP hold
 `returnAddress` when it does not: running from `0x400590` eventually reaches `RustAllocZeroedLeft`, that is `memset`
-with the arguments (rounded cursor, 0, size) and `NEXT` advanced when the allocation ends at or below `0x78000000`,
-and `returnAddress` with RAX zero and memory unchanged otherwise. -/
+with the arguments (rounded cursor, 0, size) and `NEXT` the rounded cursor plus the size when the allocation ends
+at or below `0x78000000`, and `returnAddress` with RAX zero and memory unchanged otherwise. -/
 theorem rustAllocZeroedReachesMemsetOrReturnsNull {e : Executable} (placed : RustAllocZeroedAt e) (s : MachineData)
     (cursor : Nat)
     (nextSlot : s.dmem.loadInt 0x405000#64 8 = some (cursor : Int))
