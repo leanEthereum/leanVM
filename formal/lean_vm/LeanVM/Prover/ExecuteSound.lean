@@ -193,7 +193,6 @@ theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advic
   simp only [execute, bind_ok] at h
   obtain ⟨C, hC, h⟩ := h
   obtain ⟨hsize, hdec⟩ := ctx_of_spec hC
-  unfold executeIn at h
   split_ifs at h with hmf
   · simp [bind_ok] at h
   simp only [bind_ok] at h

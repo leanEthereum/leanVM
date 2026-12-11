@@ -332,7 +332,6 @@ theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv 
         adv.mainFrame, ∅, 0⟩ = .ok sf := ef
     unfold execute
     rw [hC, ok_bind]
-    unfold executeIn
     dsimp only
     rw [ite_eq_right (not_le.mpr hmain), e1]
     change (Except.mapError _ (m1.put 1 input.word1) >>= _) = _

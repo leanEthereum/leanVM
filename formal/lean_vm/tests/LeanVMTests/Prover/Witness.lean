@@ -91,7 +91,7 @@ def el (n : ℕ) : E :=
   E.ofLimbs (K.ofBits (n * 2654435761 + 1)) (K.ofBits (n * 40503 + 5))
 
 /-- Every global column, `2^τ_t` pseudo-random cells. -/
-def cols : Array (Array K) := Array.ofFn (n := columnCount) fun c ↦
+def cols : Array (Array K) := Array.ofFn (n := 194) fun c ↦
   Array.ofFn (n := 2 ^ logs.getD (tableOf c.val) 0) fun j ↦
     K.ofBits (c.val * 1000003 + j.val * 7919 + 17)
 

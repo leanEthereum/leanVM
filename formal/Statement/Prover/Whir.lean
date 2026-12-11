@@ -29,8 +29,8 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 /-! ## Ring switching -/
 
-/-- What ring switching leaves of the claim for the opening: the target `Σ_i x^i Φ(s_i)`, the
-claim's point on `q_keccak`, and the map's challenges `f` and `g`. -/
+/-- What ring switching leaves for the opening: the target `Σ_i x^i Φ(s_i)`, the Keccak
+reduction's point on `q_keccak`, and the map's challenges `f` and `g`. -/
 structure RingOut where
   target : E
   point : List E
@@ -38,8 +38,7 @@ structure RingOut where
   g : List E
 
 /-- **The honest prover of ring switching** (`ringSwitch`): it sends nothing; a grind, then the
-sixteen challenges, `f` then `g`; the claim `(point, slices)`'s target with the point and the
-challenges. -/
+sixteen challenges, `f` then `g`; the target with the point and the challenges. -/
 def ringFast (point slices : List E) : Script RingOut := do
   Script.grindBits Whir.batchGrindingBits
   let challenges ← Script.sampleN (2 * ringMapWidth)

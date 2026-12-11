@@ -55,8 +55,8 @@ def jumpTerms (cp : List E) : List (List Nat × E) :=
 def formTerms (fp : List E) (forms : List Form) : List (List Nat × E) :=
   (fp.zip forms).flatMap fun wf ↦ wf.2.terms.map fun term ↦ (term.1, wf.1 * term.2)
 
-/-- Table `t`'s polynomial in its row: its batched constraints (`JUMP`'s, the only table with
-any) and its batched forms, the terms the verifier's loop (`tableTerms`) evaluates. -/
+/-- Table `t`'s polynomial in its row: its batched constraints (only `JUMP` has any) and its
+batched forms, the terms the verifier's loop (`tableTerms`) evaluates. -/
 def rowTerms (cp fp : List E) (forms : List (List Form)) (t : Nat) : List (List Nat × E) :=
   (if t = 4 then jumpTerms cp else []) ++ formTerms fp (forms.getD t [])
 
@@ -131,7 +131,7 @@ def tableSigma (e : List E) (n h : Nat) (terms : List (List Nat × E)) (F : Arra
 def finalEvals (F : Array (Array E)) : List E :=
   F.toList.map (·.getD 0 0)
 
-/-- Every table's column evaluations at the end, which the prover sends, in table order. -/
+/-- Every table's column evaluations at the end, in table order. -/
 def tableEvals (st : TableState) : List E :=
   (List.range 6).flatMap fun t ↦ finalEvals (st.cols.getD t #[])
 

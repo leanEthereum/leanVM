@@ -44,13 +44,13 @@ abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
 /-- **The committed size of an execution**: the number of cells the honest prover commits to, every
 committed column at its table's height, the least power of two holding the table's rows (`1` for no
 row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`, `Verifier/Layout.lean`). The
-memory has three columns of `2^κ` rows (its two limbs and its final counts) and the bytecode's
+memory has three columns of `2^κ` rows (its two limbs and its final counts), and the bytecode's
 counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table of one row per instruction
 of that opcode the execution executes (`Execution.opcodeCount`), with `13, 13, 7, 14, 14, 33`
-committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the `KECCAK`
-table's `47` committed columns, `14` ride `q_keccak`'s spare slots; its `25` input lanes are
-`q_keccak`'s slots, and its output and input words are not committed);
-and `q_keccak` has `2^6` rows per row of the `KECCAK` table. -/
+committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the
+`KECCAK` table's `128` columns, the `25` input lanes and `14` more ride `q_keccak`'s slots and the
+`35` output words and `21` input words are not committed); and `q_keccak` has `2^6` rows per row
+of the `KECCAK` table. -/
 noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
     (execution : Execution program) : Nat :=
   let height (op : Opcode) : Nat := 2 ^ log2Ceil (execution.opcodeCount op)
