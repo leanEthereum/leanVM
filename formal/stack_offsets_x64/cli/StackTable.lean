@@ -8,8 +8,9 @@ import StackOffsetsX64.StackTable
 `lake exe stack-table PATH` writes the stack table that the stub reads: for each length `n` below
 `stackTableLength`, the entry `stackRequired n` as an eight-byte little-endian word. `replay/replay.sh`
 assembles the output into the stub (`replay/start-stack-table.S` includes it with `.incbin`), and
-`replay/check-image.py` compares the linked table with it. The entries are the test values of
-`StackTable.lean`, not proved stack bounds.
+`replay/check-image.py` compares the linked table with it. `replay/replay-stack-table.sh`, in the gate,
+compares the SHA-256 of its output with the table's pinned digest, which `check-image.py` also checks in the
+linked images. The entries are the test values of `StackTable.lean`, not proved stack bounds.
 -/
 
 /-- Writes the `stackTableLength` entries `stackRequired n` to the file named by the one argument, as

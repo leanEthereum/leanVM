@@ -1,9 +1,10 @@
 name: Stack offsets x86-64 proofs
 
 # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), and their checks,
-# in one job: the scanners, the build, the replays that check the Lean stub bytes against the linked stub's digest and
-# the instruction encodings against GNU binutils, the axiom footprint, and the kernel replay of every module of the
-# project and of its Kraken closure. `lean.yml` calls it (job `lean-stack-offsets-x64-formalization`).
+# in one job: the scanners, the build, the replays that check the Lean stub bytes against the linked stub's digest,
+# the instruction encodings against GNU binutils and the written stack table against its pinned digest, the axiom
+# footprint, and the kernel replay of every module of the project and of its Kraken closure. `lean.yml` calls it
+# (job `lean-stack-offsets-x64-formalization`).
 on:
   workflow_call:
     inputs:
@@ -60,10 +61,11 @@ jobs:
         run: |
           as --version | head -n 1
           ld --version | head -n 1
-      - name: Replay the stub bytes and the encodings
+      - name: Replay the stub bytes, the encodings and the stack table
         run: |
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh
+          formal/stack_offsets_x64/replay/replay-stack-table.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
       - name: Check the axiom footprint
