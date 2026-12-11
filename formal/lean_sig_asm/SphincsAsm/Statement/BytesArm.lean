@@ -36,10 +36,11 @@ def closedSpec : ArmElfSpec :=
       NativeRustcArm.deadLabels.map fun l => (l, [])
     allowExt := fun _ => false }
 
-/-- `VerifyConfinedOn` on the byte machine over the code memory `code`: the hypotheses and the
-postcondition of `VerifyConfinedOn`, with every run of the byte machine (`ByteMachine.Run`) in
-place of every run of the host, and the code memory unchanged at the end. -/
-def VerifyConfinedBytesOn (code : CodeMem) [NativeRustcArm.Host] : Prop :=
+/-- `VerifyConfinedOn` on a machine over the code memory `code`: the hypotheses and the
+postcondition of `VerifyConfinedOn`, with every run of the machine (`Run post s`: every run from
+`s` reaches `post`) in place of every run of the host, and the code memory unchanged at the end. -/
+def VerifyConfinedRunOn (Run : @Post ByteMachine.State → ByteMachine.State → Prop) (code : CodeMem)
+    [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
     RetOutside initState verifyCodes →
@@ -57,7 +58,7 @@ def VerifyConfinedBytesOn (code : CodeMem) [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    ByteMachine.Run
+    Run
       (fun final ↦
         final.code = code ∧
         final.cpu.pc = retOf confinedState ∧
@@ -67,6 +68,11 @@ def VerifyConfinedBytesOn (code : CodeMem) [NativeRustcArm.Host] : Prop :=
           (InRange (stackBottom confinedState sphincsStackSize) sphincsStackSize) ∧
         Saved confinedState final.cpu.data)
       ⟨code, ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩⟩
+
+/-- `VerifyConfinedRunOn` for the byte machine of `Elf.Arm.ByteMachine`, which decodes with
+`decodeArmWord`. -/
+def VerifyConfinedBytesOn (code : CodeMem) [NativeRustcArm.Host] : Prop :=
+  VerifyConfinedRunOn ByteMachine.Run code
 
 /-- **The contract of `sphincs_verify` on the byte machine.** Let `lay` be a layout that passes the
 structural checks for `closedSpec`, and `code` a code memory that holds, at the address `lay` gives
