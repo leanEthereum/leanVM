@@ -1247,6 +1247,66 @@ fn aggregate_boundary_leaf_indices() {
     assert_eq!(prove(&[], &signers, &[]).0.lean_xmss.len(), indices.len());
 }
 
+/// A leanSPHINCS signature at top leaf `top`, which no honest signer reaches, as it keeps only the first `2^10` top
+/// leaves: the key's top tree has a real one-time key there and made-up siblings, and the randomizer is searched until
+/// the digest picks that leaf.
+fn lean_sphincs_signer_at_top_leaf(top: u32) -> LeanSphincsSigner {
+    use lean_sphincs::internals::*;
+    let seed = [0x5A; lean_sphincs::SECRET_KEY_LEN];
+    let sk = expand_key(&seed);
+    let pk_seed = *pk_seed(&lean_sphincs::key_gen(&seed));
+    let top_key = OtsKey {
+        layer: LAYERS - 1,
+        tree: 0,
+        leaf: top,
+    };
+    let top_leaf = wots_pk(&pk_seed, &top_key, &wots_open(&sk, &top_key, &[CHAIN_LEN as u8 - 1; V]));
+    let top_path: [Digest; LAYER_HEIGHTS[LAYERS - 1]] = std::array::from_fn(|z| [z as u8 + 1; N]);
+    let root = tree_fold(&pk_seed, &top_key, top_leaf, &top_path);
+    let pk = lean_sphincs::LeanSphincsPublicKey::from_bytes(&[pk_seed, root].concat().try_into().unwrap());
+    let message = [0x3C; lean_sphincs::MESSAGE_LEN];
+    let (r, idx, leaves) = (0u64..)
+        .find_map(|i| {
+            let mut r = [0; N];
+            r[..8].copy_from_slice(&i.to_le_bytes());
+            let (idx, leaves) = digest_fields(&message_digest(&r, &pk_seed, &root, &message));
+            (OtsKey::of_index(LAYERS - 1, idx).leaf == top).then_some((r, idx, leaves))
+        })
+        .unwrap();
+    let (mut signed, fors) = fors_open(&sk, &OtsKey::of_index(0, idx), &leaves);
+    let mut bytes = r.to_vec();
+    for tree in &fors {
+        bytes.extend(tree.secret());
+        bytes.extend(tree.path().as_flattened());
+    }
+    for (layer, &height) in LAYER_HEIGHTS.iter().enumerate() {
+        let key = OtsKey::of_index(layer, idx);
+        let (counter, x) = (0..)
+            .find_map(|c| codeword(&encoding(&pk_seed, &key, &signed, c)).map(|x| (c, x)))
+            .unwrap();
+        bytes.extend(counter.to_be_bytes());
+        bytes.extend(wots_open(&sk, &key, &x).as_flattened());
+        if layer + 1 < LAYERS {
+            let levels = tree_levels(&sk, &key);
+            bytes.extend((0..height).flat_map(|z| levels[z][(key.leaf as usize >> z) ^ 1]));
+            signed = levels[height][0];
+        } else {
+            bytes.extend(top_path.as_flattened());
+        }
+    }
+    let sig = LeanSphincsSignature::from_bytes(&bytes.try_into().unwrap());
+    assert!(lean_sphincs::verify(&pk, &message, &sig), "top leaf {top:#x}");
+    (pk, message, sig)
+}
+
+/// leanSPHINCS signatures at top leaves `2^10` and above, which the native verifier accepts, aggregate: the guest's top
+/// path windows above the kept subtree run.
+#[test]
+fn aggregate_unkept_top_leaves() {
+    let signers = [0x3FFFF, 0x2A5C3].map(lean_sphincs_signer_at_top_leaf);
+    assert_eq!(prove(&[], &[], &signers).0.lean_sphincs.len(), signers.len());
+}
+
 /// The guest reads each child's root off its statement and publishes the one the
 /// node picks, which must be its own with blobs: a child's root other than the one
 /// its proof carries, a pick past the children, a child's root picked over the
@@ -2638,7 +2698,7 @@ fn a_child_walk_cannot_step_back() {
 }
 
 /// A list hashes as [`claim_list_digest`] at every shape of its split: a last group alone, whole groups, big frames,
-/// each with or without a partial last group. A node's own list, and a child's on both walks.
+/// and every size of the last group. A node's own list, and a child's on both walks.
 #[test]
 fn claim_lists_hash_as_the_host_at_every_split() {
     const SLOTS: usize = 320;
@@ -2667,15 +2727,8 @@ fn claim_lists_hash_as_the_host_at_every_split() {
         std::array::from_fn(|k| F128::new(i as u64 * 7919 + k as u64 + 1, k as u64))
     };
     let big = CLAIM_GROUP * BIG_GROUPS;
-    for n in [
-        0,
-        1,
-        CLAIM_GROUP,
-        2 * CLAIM_GROUP + 1,
-        big,
-        big + CLAIM_GROUP + 1,
-        2 * big + 2 * CLAIM_GROUP + 5,
-    ] {
+    let shapes = [big, big + CLAIM_GROUP + 1, 2 * big + 2 * CLAIM_GROUP + 5];
+    for n in (0..=2 * CLAIM_GROUP + 1).chain(shapes) {
         let digest = claim_list_digest((0..n).map(claim));
         let mut hints = Hints::default();
         hints.push("n", vec![count(n)]);
