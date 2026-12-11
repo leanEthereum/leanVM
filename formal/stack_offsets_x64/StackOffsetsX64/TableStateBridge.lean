@@ -10,8 +10,9 @@ The linked image holds the stack table at virtual address `0x4049f8` and file of
 little-endian 64-bit words, 784 bytes, `stockTableBytes`. `stockTableLoadOfMappedFile` turns two premises
 into the budget guard's load premise: the file holds `stockTableBytes` at offset `0x49f8`, and memory at
 `0x4049f8 + i` returns the file's byte at `0x49f8 + i`. Then the eight-byte load of the entry for a length
-below 98 returns `stackRequired n`. The premises do not model the loader. `replay.sh` checks that both
-linked images hold the bytes that `lake exe stack-table` writes from the same definitions.
+below 98 returns `stackRequired n`. The premises do not model the loader. `lake exe stack-table` writes
+`stockTableBytes`, `replay-stack-table.sh` compares the SHA-256 of its output with the table's pinned digest,
+and `check-image.py` checks that digest in both linked images.
 -/
 
 @[expose] public section

@@ -210,7 +210,7 @@ The Lean modules model these ranges of the stock images, all but `memcpy`, whose
 | `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` | `selectCaseLea` to `selectCaseLength` |
 | `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` | `stockAdmissionBytes` |
 | `[0x4005e0, 0x400632)`, `memcpy`, which the sort calls through the GOT | `0x5e0` | 82 | `9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708` |  |
-| `[0x4049f8, 0x404d08)`, the stack table | `0x49f8` | 784 | `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037` | `stackRequired`, through `lake exe stack-table` |
+| `[0x4049f8, 0x404d08)`, the stack table | `0x49f8` | 784 | `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037` | `stockTableBytes` |
 
 To compute a digest by hand, give its offset and length:
 
