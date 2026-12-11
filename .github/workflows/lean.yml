@@ -459,9 +459,10 @@ jobs:
       run: ${{ needs.changes.outputs.sig_asm != 'false' }}
       replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
-  # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`): their build and
-  # every check of it, in their own workflow. The job id names the required check, skipped as
-  # `lean-sig-asm-formalization` is.
+  # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), in their own
+  # workflow: their build, the scans, the Lean replays, the axiom footprint and the kernel replay. None of these links
+  # or runs a native image: the native replay (`formal/stack_offsets_x64/replay/README.md`) runs by hand. The job id
+  # names the required check, skipped as `lean-sig-asm-formalization` is.
   lean-stack-offsets-x64-formalization:
     needs: changes
     if: ${{ !cancelled() }}

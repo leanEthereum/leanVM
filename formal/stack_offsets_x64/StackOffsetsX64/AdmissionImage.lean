@@ -14,8 +14,9 @@ pairs them. The two conditional branches compute their targets by sign-extending
 displacement and adding it to the instruction's end (`decodeStockRel32`): `0x400501` (`reject_range`,
 `stockRangeRel32`) and `0x4004fa` (`reject_input`, `stockBudgetRel32`).
 
-`StockAdmissionPlacement e readCode` collects what the guard and call-setup proofs need of an executable:
-each row's bytes read through `readCode`, each row's directive at its address, and the two rejection labels.
+`StockAdmissionPlacement e readCode` collects each row's bytes read through `readCode`, each row's directive at
+its address, and the two rejection labels. The guard and call-setup proofs use the directives and the labels,
+and no proof reads the bytes.
 `stockAdmissionFileBytesAt` derives every row's bytes from one equality: the 120 bytes at file offset
 `0x3d1` are `stockAdmissionBytes`. Its reader (`readStockAdmissionFile`) translates virtual address
 `0x4003d1` to file offset `0x3d1` and checks that each read fits in the slice.
@@ -129,7 +130,10 @@ theorem stockBudgetRel32 :
 
 /-- The stock admission instructions placed in `e`: `readCode` returns each row's bytes at its address,
 `e` holds each row's directive alone at its address, and the labels `reject_range` and `reject_input` resolve
-to the decoded branch targets. -/
+to the decoded branch targets. No proof reads `bytesAt`: the runs use the directives and the labels. It ties
+the placement to a file only through `readCode`: with `readStockAdmissionFile file`, as in
+`stockStubFilePlacements`, it states that `file` holds each row's bytes at its file offset, while a reader
+bound to no file, such as a lookup in `stockAdmissionRows`, satisfies it as well. -/
 structure StockAdmissionPlacement (e : Executable)
     (readCode : Int64 → Nat → Option (List UInt8)) : Prop where
   bytesAt : ∀ row ∈ stockAdmissionPlan, readCode row.pc row.bytes.length = some row.bytes
