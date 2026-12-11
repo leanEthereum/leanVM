@@ -233,17 +233,6 @@ theorem bodyTextAt : BodyAt bodyText where
   labelAt _ _ label :=
     TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp textLabels _ label))
 
-private theorem interpLabels [Kraken.Labels] (names : List Label) (ds : List (Kraken.Sized Directive))
-    (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects) :
-    Directives.interp ((names.map fun name => ⟨.label name, 0⟩) ++ ds) s pc ret =
-      Directives.interp ds s pc ret := by
-  induction names with
-  | nil => rfl
-  | cons name names ih =>
-    simp only [List.map_cons, List.cons_append, Directives.interp, Directive.interp]
-    rw [show pc + Int64.ofNat 0 = pc by simp]
-    exact ih
-
 /-- Under `BodyAt e`, a step of `e` at the address of a row of the body interprets that row's
 directive alone, with the labels of `e`. -/
 theorem bodyStep {e : Executable} (placed : BodyAt e)
@@ -252,7 +241,7 @@ theorem bodyStep {e : Executable} (placed : BodyAt e)
     e.step ⟨s, pc⟩ next = @Directives.interp e.labels [instr] s pc (fun pc s => next ⟨s, pc⟩) := by
   simp only [Executable.step, placed.directiveAt pc instr row, bodyLabelsAt]
   letI := e.labels
-  have labels := interpLabels ((bodyLabels.filter (·.2 == pc)).map Prod.fst) [instr] s pc
+  have labels := TextLookup.interp_labels_append ((bodyLabels.filter (·.2 == pc)).map Prod.fst) [instr] s pc
     (fun pc s => next ⟨s, pc⟩)
   simpa only [List.map_map, Function.comp_def] using labels
 

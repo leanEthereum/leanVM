@@ -212,10 +212,10 @@ axioms_of() {
 # Its generated guest data is heavy, so its modules are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
-  step "lakefiles: no option that skips the kernel, the statement requires nothing, the proofs require it alone"
+  step "lakefiles: no option that skips the kernel or loads code into Lean, pinned requirements, the statement requires nothing, the proofs require it alone"
   bash tools/test-lakefile-scan.sh >&2 || fail "lakefile-scan.py misses a planted violation"
   python3 -I tools/lakefile-scan.py . \
-    || fail "a lakefile skips the kernel, the statement requires a package, or a proof project can build against another statement"
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
 }
 
 statement() {
@@ -283,13 +283,21 @@ lean_da() {
     LeanDa.leanDaPositionBinding_iff_vcv LeanDa.leanDaMembershipSound_iff_vcv
 }
 
-# The machine-code proofs of the functions that the signature verifiers share: the ELF and ingestion package (`elf`)
-# and the proofs over the pinned assembly (`lean_sig_asm`), each its own workspace outside lean_vm's, so built and
-# asked for their axioms there, as `.github/workflows/sig-asm-proofs.yml` does. Every module of each, and of its
-# Kraken closure, is replayed through the kernel (`tools/kernel-replay.sh`): a declaration that the build added
-# without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build writes `elf`'s
-# modules too, so with both projects `lean_sig_asm` builds `elf` first and replays both after its own build.
+# The machine-code proofs of the functions that the signature verifiers share and of the leanSPHINCS verifier: the ELF
+# and ingestion package (`elf`) and the proofs over the pinned assembly (`lean_sig_asm`), each its own workspace outside
+# lean_vm's, so built and asked for their axioms there, as `.github/workflows/sig-asm-proofs.yml` does. Every module of
+# each, and of its Kraken closure, is replayed through the kernel (`tools/kernel-replay.sh`): a declaration that the
+# build added without the kernel fails there, though `#print axioms` lists no axiom for it. `lean_sig_asm`'s build
+# writes `elf`'s modules too, so with both projects `lean_sig_asm` builds `elf` first and runs `elf`'s checks that read
+# its build after its own build.
 replay() { bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"; }
+elf_checks() {
+  local axioms_in=""
+  axioms elf Elf.X64.BinaryBridge NativeRustcX64.BinaryBridge.verifyX64Elf_layout \
+    NativeRustcX64.BinaryBridge.checkLinkedElfX64_verify
+  axioms elf Elf.Arm.BinaryBridge NativeRustcArm.BinaryBridge.verifyArmElf_layout \
+    NativeRustcArm.BinaryBridge.checkLinkedElfArm_verify
+}
 # The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
 modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
@@ -300,7 +308,10 @@ elf() {
   axioms elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
     NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
   axioms elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
-  if ! wants lean_sig_asm; then replay elf; fi
+  if ! wants lean_sig_asm; then
+    elf_checks
+    replay elf
+  fi
 }
 
 # The assembly the proofs read is rustc's, reproduced from this commit's Rust in two fresh trees and pinned by
@@ -325,12 +336,16 @@ lean_sig_asm() {
   assembly
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
-  build lean_sig_asm '(Native)'
+  build lean_sig_asm '(SphincsAsm|Native)'
+  step "lean_sig_asm: the axioms module and the linked-ELF witnesses"
+  python3 -I lake-build.py lean_sig_asm +NativeRustcArm.SphincsVerify.Axioms SphincsAsmWitness
   step "lakefiles: again, with the packages the build fetched"
-  python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
+  python3 -I tools/lakefile-scan.py . \
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
+  if wants elf; then elf_checks; fi
   axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
     NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
@@ -346,6 +361,14 @@ lean_sig_asm() {
     NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
     NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
     NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
+  axioms lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
+    SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
+    NativeRustcX64.SphincsVerifier.verify_confined
+  axioms lean_sig_asm SphincsAsm.Arm SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined \
+    SphincsAsm.Arm.verifyConfined_iff_verifyCorrect NativeRustcArm.SphincsVerifier.verify_correct \
+    NativeRustcArm.SphincsVerifier.verify_confined
+  axioms lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
+  axioms lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 
@@ -359,10 +382,12 @@ stack_offsets_x64() {
   lakefiles
   build stack_offsets_x64 '(StackOffsetsX64)'
   step "lakefiles: again, with the packages the build fetched"
-  python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
-  step "stack_offsets_x64: the stub bytes and the encodings (replay-admission.sh, replay-body.sh, replay-panic.sh)"
+  python3 -I tools/lakefile-scan.py . \
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
+  step "stack_offsets_x64: the stub bytes and the encodings (replay-admission.sh, replay-body.sh, replay-div.sh, replay-panic.sh)"
   stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
+  stack_offsets_x64/replay/replay-div.sh || fail "stack_offsets_x64: replay-div.sh"
   stack_offsets_x64/replay/replay-panic.sh || fail "stack_offsets_x64: replay-panic.sh"
   axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
     StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
@@ -373,6 +398,9 @@ stack_offsets_x64() {
     StackOffsetsX64.Admission.stockHostAtSatisfiable StackOffsetsX64.Admission.hostSetupCallSatisfiable \
     StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
     StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero \
+    StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
+    StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
+    StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
     StackOffsetsX64.PanicPaths.panicTextAt StackOffsetsX64.PanicPaths.panicCallTargets \
     StackOffsetsX64.PanicPaths.panicNounwindFmtReachesUd2 StackOffsetsX64.PanicPaths.panicBoundsCheckReachesUd2 \
     StackOffsetsX64.PanicPaths.capacityOverflowReachesUd2 StackOffsetsX64.PanicPaths.bodyBoundsCheckCallReachesUd2 \

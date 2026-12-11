@@ -64,6 +64,7 @@ jobs:
         run: |
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh
+          formal/stack_offsets_x64/replay/replay-div.sh
           formal/stack_offsets_x64/replay/replay-panic.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
@@ -80,6 +81,9 @@ jobs:
             StackOffsetsX64.Admission.stockHostAtSatisfiable StackOffsetsX64.Admission.hostSetupCallSatisfiable \
             StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
             StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero \
+            StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
+            StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
+            StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
             StackOffsetsX64.PanicPaths.panicTextAt StackOffsetsX64.PanicPaths.panicCallTargets \
             StackOffsetsX64.PanicPaths.panicNounwindFmtReachesUd2 StackOffsetsX64.PanicPaths.panicBoundsCheckReachesUd2 \
             StackOffsetsX64.PanicPaths.capacityOverflowReachesUd2 StackOffsetsX64.PanicPaths.bodyBoundsCheckCallReachesUd2 \

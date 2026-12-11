@@ -1,6 +1,7 @@
 module
 
 public import Kraken.Layout
+public import Kraken.X64.Semantics
 
 /-!
 # Directive and label lookups that the kernel decides
@@ -12,6 +13,9 @@ address, and the address it binds to a label, then follow from a closed equation
 `directivesAtAddress_of_keys` and `label?_of_labelAt`.
 
 `keysAt` compares each directive with its size as a pair, since `Sized` derives no `DecidableEq`.
+
+`interp_labels_append` drops the size-zero label directives that precede a row at its address: Kraken's step
+there interprets the row alone.
 -/
 
 @[expose] public section
@@ -42,7 +46,7 @@ def keysAt (e : Executable Instr Const) (pc : Int64) : List (Directive Instr Con
   keys (((addressed e.startAddr e.program).dropWhile (·.addr ≠ pc)).takeWhile (·.addr = pc) |>.map (·.toSized))
 
 /-- `e.labels.label? name`, computed over `addressed`. -/
-def labelAt (e : Executable Instr Const) (name : Label) : Option Int64 :=
+def labelAt (e : Executable Instr Const) (name : Kraken.Label) : Option Int64 :=
   (addressed e.startAddr e.program).findSome? fun d => if d.directive.isLabel name then some d.addr else none
 
 private theorem keys_inj {xs ys : List (Sized (Directive Instr Const))} (h : keys xs = keys ys) : xs = ys := by
@@ -64,10 +68,22 @@ theorem directivesAtAddress_of_keys {e : Executable Instr Const} {pc : Int64}
   rw [← h, keysAt, Executable.directivesAtAddress, withAddresses_eq]
 
 /-- If `labelAt e name` is `some addr`, then `e` binds the label `name` to `addr`. -/
-theorem label?_of_labelAt {e : Executable Instr Const} {name : Label} {addr : Int64}
+theorem label?_of_labelAt {e : Executable Instr Const} {name : Kraken.Label} {addr : Int64}
     (h : labelAt e name = some addr) : e.labels.label? name = some addr := by
   change e.withAddresses.findSome? _ = _
   rw [withAddresses_eq]
   exact h
+
+/-- Size-zero label directives before `ds` leave the interpretation of `ds` unchanged. -/
+theorem interp_labels_append [Labels] (names : List Kraken.Label) (ds : List (Sized _root_.Directive))
+    (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects) :
+    Directives.interp ((names.map fun name => ⟨.label name, 0⟩) ++ ds) s pc ret =
+      Directives.interp ds s pc ret := by
+  induction names with
+  | nil => rfl
+  | cons name names ih =>
+    simp only [List.map_cons, List.cons_append, Directives.interp, Directive.interp]
+    rw [show pc + Int64.ofNat 0 = pc by simp]
+    exact ih
 
 end StackOffsetsX64.TextLookup

@@ -1,8 +1,3 @@
-// jemalloc configured for proving.
-#[cfg(unix)]
-#[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
-
 use lean_pq::{sphincs, vrf, xmss, Message};
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyValueError};
@@ -333,6 +328,17 @@ fn set_low_memory(on: bool) {
     lean_pq::set_low_memory(on);
 }
 
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+/// seconds after that aggregation ends. Call `setup` first to choose the thread count. Does nothing
+/// on Windows.
+#[pyfunction]
+fn warm_memory(py: Python<'_>, bytes: &Bound<'_, PyInt>) -> PyResult<()> {
+    let bytes = bytes.extract::<usize>().map_err(|_| {
+        PyValueError::new_err(format!("bytes must be a non-negative integer, got {bytes}"))
+    })?;
+    py.detach(|| lean_pq::warm_memory(bytes)).map_err(api_error)
+}
+
 #[pyfunction]
 #[pyo3(signature = (threads = None), text_signature = "(threads=0)")]
 fn setup(py: Python<'_>, threads: Option<&Bound<'_, PyInt>>) -> PyResult<()> {
@@ -470,6 +476,7 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyAggregate>()?;
     module.add_function(wrap_pyfunction!(setup, module)?)?;
     module.add_function(wrap_pyfunction!(set_low_memory, module)?)?;
+    module.add_function(wrap_pyfunction!(warm_memory, module)?)?;
     module.add_function(wrap_pyfunction!(xmss_verify, module)?)?;
     module.add_function(wrap_pyfunction!(sphincs_verify, module)?)?;
     module.add_function(wrap_pyfunction!(vrf_verify, module)?)?;

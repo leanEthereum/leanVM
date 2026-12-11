@@ -103,7 +103,8 @@ PREFIXES = {
     "lean_da": ("PqDas", "LeanDa"),
     "lean_vm": ("LeanVM", "LeanVMTests"),
     "elf": ("Elf", "RustcIngest"),
-    "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64"),
+    "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
+                     "SphincsAsmStatement", "SphincsAsmWitness"),
     "stack_offsets_x64": ("StackOffsetsX64",),
 }
 GLOB = re.compile(r"Statement(\.\w+)+(\.\+)?", re.ASCII)
