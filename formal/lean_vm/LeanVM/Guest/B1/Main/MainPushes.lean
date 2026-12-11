@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.RawAt
 public import LeanVM.Guest.B1.Main.RelAtInP
 public import LeanVM.Guest.B1.Sig.XmssComplete
+import LeanVM.Guest.B1.Sig.ClaimRaw
 import LeanVM.Guest.B1.Sig.XmssVerify
 public import LeanVM.Guest.B1.Sig.PopsKit
 import LeanVM.Guest.ValRef
@@ -92,12 +93,13 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
   have hs := D.slot_lt i hi
   set T : CallRel := fun _ _ _ => True with hT
   have hsg : l2σ rd i nrx X cv tb bb (D.slot i) Sig.xSigner = gen ^ (tb + claimCells * D.slot i) := by
-    show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i) = _
-    rw [← pow_add, ← pow_add, claimCells_two, two_mul]
+    show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i * (gen ^ D.slot i * gen ^ D.slot i) * gen ^ D.slot i) = _
+    simp only [← pow_add]
+    congr 1; simp only [claimCells]; ring
   have hv := (Sig.xmss_verifyFields_iff _ _ _).mpr ((Sig.xmss_verify_iff _ _ _).mp (D.verify i hi))
   have hc : Sig.ClaimAt rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xSigner)
-      (Node.cellsDigest (Node.LeanXmssClaim.cells ((D.pk i).toPublicKey, D.msg i))) := by
-    rw [hsg]; exact D.claim rd hl hL i hi
+      (Sig.lxRaw (Node.LeanXmssClaim.cells ((D.pk i).toPublicKey, D.msg i))) := by
+    rw [hsg, Sig.lxRaw_cells]; exact D.claim rd hl hL i hi
   have hbb : Sig.ByteBits rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xBb) := D.bytes rd hl hL
   obtain ⟨σ', hext, ⟨hσ', hpops⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := T)
     (fun j hj => hl j (by omega)) hbb hc hv
@@ -211,8 +213,8 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
       rw [hext.apply (k := val% «main_loop2» "s2#0") (by simp only [Sig.xLo]; omega)]
       show gen ^ cv * gen ^ D.slot i = _; rw [← pow_add]
     have h2 : σ' Sig.xSigner = gen ^ (tb + claimCells * D.slot i) := by
-      rw [show Sig.xSigner = .n (val% «main_loop2» "s3#1") from rfl,
-        hext.apply (k := val% «main_loop2» "s3#1") (by simp only [Sig.xLo]; omega)]
+      rw [show Sig.xSigner = .n (val% «main_loop2» "s3#3") from rfl,
+        hext.apply (k := val% «main_loop2» "s3#3") (by simp only [Sig.xLo]; omega)]
       exact hsg
     have hld := l2_loads (Lin := Lin) hfb' Lift.loop2Seg_leafOk h1 h2 (D.regCover i hi) (D.regClaim i hi)
       (l2_tabs hv hσ') D.regBytes
@@ -480,12 +482,12 @@ lists', the duplicates', the raw signatures', the DA check's, the children's, th
 theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     {pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop} (he : pe = []) (hst : pst = [])
     (hx : SameStreams px (Hints.listPushes "claims"
-      (s.claims.xmss.map digestCells)))
+      (s.claims.xmss.map (·.toList))))
     (hs : SameStreams ps (Hints.listPushes "claims"
-      (s.claims.sphincs.map digestCells)))
-    (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", digestCells c)))
+      (s.claims.sphincs.map (·.toList))))
+    (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)))
     (h1 : SameStreams p1
-      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", digestCells c)))
+      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)))
     (h2 : SameStreams p2 ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)))
@@ -536,10 +538,10 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
       ("fiat_shamir_iv", digestCells iv)] ++
-    Hints.listPushes "claims" (s.claims.xmss.map digestCells) ++
-    Hints.listPushes "claims" (s.claims.sphincs.map digestCells) ++
-    ((xPlan s w).duplicates.map digestCells ++
-      (sPlan s w).duplicates.map digestCells).map ("dup_claims", ·) ++
+    Hints.listPushes "claims" (s.claims.xmss.map (·.toList)) ++
+    Hints.listPushes "claims" (s.claims.sphincs.map (·.toList)) ++
+    ((xPlan s w).duplicates.map (·.toList) ++
+      (sPlan s w).duplicates.map (·.toList)).map ("dup_claims", ·) ++
     (w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields) ++

@@ -167,13 +167,15 @@ theorem coverS_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
   cover_load h (hCover_takerS s w hk)
 
 /-- A claims table (`hOwn`'s first two buffers) holds the claim at slot `t`. -/
-theorem table_claim {rd : Reader} {p : E} {cs : List Claim} (h : ReadsAt rd p (cs.flatMap digestCells))
+theorem table_claim {rd : Reader} {p : E} {cs : List Claim} (h : ReadsAt rd p (cs.flatMap Vector.toList))
     {t : ℕ} {c : Claim} (ht : cs[t]? = some c) :
     Sig.ClaimAt rd (p * gen ^ (claimCells * t)) c := by
   obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
-  have hr := B1.Main.readsAt_flatMap_of (f := digestCells) (w := claimCells) _
+  have hr := B1.Main.readsAt_flatMap_of (f := Vector.toList) (w := claimCells) _
     (fun a _ => claimCells_length a) h t htl
-  exact ⟨hr 0 (by rw [claimCells_length]; decide), hr 1 (by rw [claimCells_length]; decide)⟩
+  intro i hi
+  have := hr i (by rw [claimCells_length]; exact hi)
+  simpa [List.getD_eq_getElem?_getD, hi] using this
 
 /-- The leanXMSS table holds the claim at slot `t`. -/
 theorem tableX_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : Claim}
@@ -186,9 +188,10 @@ theorem tableX_region {t k : ℕ} (ht : t < rX s w) (hk : k < claimCells) :
   rw [Nat.add_assoc]
   refine hOwn_region (i := 0) (by omega) ?_
   show claimCells * t + k < ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of (f := digestCells) _ fun a _ => claimCells_length a, List.length_append]
+  rw [length_flatMap_of (f := Vector.toList) _ fun a _ => claimCells_length a, List.length_append]
   simp only [rX] at ht
-  rw [claimCells_two] at hk ⊢
+  have e : claimCells = 5 := rfl
+  rw [e] at hk ⊢
   omega
 
 /-- The leanSPHINCS table holds the claim at slot `t`. -/
@@ -202,9 +205,10 @@ theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < claimCells) :
   rw [Nat.add_assoc]
   refine hOwn_region (i := 1) (by omega) ?_
   show claimCells * t + k < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of (f := digestCells) _ fun a _ => claimCells_length a, List.length_append]
+  rw [length_flatMap_of (f := Vector.toList) _ fun a _ => claimCells_length a, List.length_append]
   simp only [rY] at ht
-  rw [claimCells_two] at hk ⊢
+  have e : claimCells = 5 := rfl
+  rw [e] at hk ⊢
   omega
 
 /-- The window table's first word: `exponent_tables`' table at `WIN_TAB_AT`. -/

@@ -71,7 +71,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest
 `q.px`, the list's honest pushes. -/
 theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
-    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map digestCells)) :
+    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map (·.toList))) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
       (Returns (digestCells (hm fs fp iv s w).xd)) (mainPredsHP fs SB SK Bv Pvs iv s w q).Px
@@ -83,7 +83,7 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   refine CompleteAtDTB.withPops (mainGoalClXTB fs cert fp iv s w hL hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have e : (hOwn iv s w).getD 0 [] =
-      s.claims.xmss.flatMap digestCells ++ (xPlan s w).duplicates.flatMap digestCells := by
+      s.claims.xmss.flatMap Vector.toList ++ (xPlan s w).duplicates.flatMap Vector.toList := by
     rw [← List.flatMap_append]; rfl
   have hr := mf_reads fs fp iv s w hM (i := 0) (by omega)
   rw [e] at hr
@@ -94,7 +94,7 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
 popping `q.ps`, the list's honest pushes. -/
 theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
-    (hq : ∀ rd, q.ps rd = Hints.listPushes "claims" (s.claims.sphincs.map digestCells)) :
+    (hq : ∀ rd, q.ps rd = Hints.listPushes "claims" (s.claims.sphincs.map (·.toList))) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
       (Returns (digestCells (hm fs fp iv s w).sd)) (mainPredsHP fs SB SK Bv Pvs iv s w q).Ps
@@ -106,7 +106,7 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   refine CompleteAtDTB.withPops (mainGoalClSTB fs cert fp iv s w hL hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have e : (hOwn iv s w).getD 1 [] =
-      s.claims.sphincs.flatMap digestCells ++ (sPlan s w).duplicates.flatMap digestCells := by
+      s.claims.sphincs.flatMap Vector.toList ++ (sPlan s w).duplicates.flatMap Vector.toList := by
     rw [← List.flatMap_append]; rfl
   have hr := mf_reads fs fp iv s w hM (i := 1) (by omega)
   rw [e] at hr
@@ -115,14 +115,14 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
 
 /-- `MainSegs.cx` for `q.px` the leanXMSS list's pushes. -/
 theorem mainSegs_cx {q : MainPops}
-    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map digestCells)) (rd : Reader) :
-    SameStreams (q.px rd) (Hints.listPushes "claims" (s.claims.xmss.map digestCells)) :=
+    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map (·.toList))) (rd : Reader) :
+    SameStreams (q.px rd) (Hints.listPushes "claims" (s.claims.xmss.map (·.toList))) :=
   SameStreams.of_eq (hq rd)
 
 /-- `MainSegs.cs` for `q.ps` the leanSPHINCS list's pushes. -/
 theorem mainSegs_cs {q : MainPops}
-    (hq : ∀ rd, q.ps rd = Hints.listPushes "claims" (s.claims.sphincs.map digestCells)) (rd : Reader) :
-    SameStreams (q.ps rd) (Hints.listPushes "claims" (s.claims.sphincs.map digestCells)) :=
+    (hq : ∀ rd, q.ps rd = Hints.listPushes "claims" (s.claims.sphincs.map (·.toList))) (rd : Reader) :
+    SameStreams (q.ps rd) (Hints.listPushes "claims" (s.claims.sphincs.map (·.toList))) :=
   SameStreams.of_eq (hq rd)
 
 end

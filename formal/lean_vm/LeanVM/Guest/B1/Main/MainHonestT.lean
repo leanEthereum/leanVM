@@ -141,9 +141,9 @@ abbrev hP (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
     ReadsAt rd (gen ^ hP fs fp iv s w 0)
-      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap digestCells) ∧
+      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap Vector.toList) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
-      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells) ∧
+      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap Vector.toList) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 3)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧

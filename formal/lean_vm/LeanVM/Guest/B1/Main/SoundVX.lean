@@ -320,7 +320,7 @@ variable {csOf : Val → List E} {sigOf : Val → LeanXmss.SignatureFields}
   {layersOf : Val → FrameMap → ℕ → Sig.LName → E}
 
 /-- A raw leanXMSS iteration's `Loop2Out`, off the frame map. -/
-theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) (.n 5) csOf sigOf)
+theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
     {rd : Reader}
     {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     {args : List E} (h : C fn_idx% «main_loop2» args []) :
@@ -330,7 +330,7 @@ theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «mai
 
 /-- A raw leanSPHINCS iteration's `Loop3Out`, off the frame map of a memory
 image. -/
-theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1")) (.n 6) spCsOf
+theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) spCsOf
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf)
     (hly : LayersOfV Layers layersOf)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
@@ -343,8 +343,8 @@ theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «
 /-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
 body under its precondition has holds at each child's frame of a run of `main`'s body. -/
 theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) (.n 5) csOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1")) (.n 6) spCsOf
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) spCsOf
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap),
@@ -368,8 +368,8 @@ and leanSPHINCS checks' statements, the layer valuations' reader (`LayersOfV`), 
 `verify_sub`'s with its proof named, at a run whose `sp_layer` calls are in its relation
 (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) (.n 5) csOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1")) (.n 6) spCsOf
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) spCsOf
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hv : SubSoundW bytecode piOf) :

@@ -82,7 +82,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
+open LeanVM.Guest.Hints (cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
 open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)

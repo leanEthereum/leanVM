@@ -32,7 +32,7 @@ import LeanVM.Guest.Value.Bits
 # `main_loop3`, placed with its pops
 
 `main_loop3`'s body is its prelude (`l3PreT`: the slot hinted and range-checked, the cover word,
-the signer `ls_table · g^(2s)`), the leanSPHINCS check inline (`Sig.sphSeg`), its epilogue
+the signer `ls_table · g^(5s)`), the leanSPHINCS check inline (`Sig.sphSeg`), its epilogue
 (`l3PostA`, then the self-call `l3Call`). An iteration (`rawS_stepPQ`) starts from `l3σ`, every
 value outside the check; the check's completeness (`Sig.verify_lean_sphincs_complete`, the call
 relation reading `sp_layer` as `Sig.spLayerR`) changes only its own values, `sphLo ..< sphHi`, and
@@ -84,7 +84,7 @@ theorem l3_params : (fn% «main_loop3»).params = (List.range 7).map V.n := by d
 theorem main_loop3_loop : coreProgram.loop fn_idx% «main_loop3» = true := by decide +kernel
 
 /-- `main_loop3`'s prelude: the slot hinted, range-checked below the region, `cover[g^s]` the
-counter, the signer `ls_table · g^(2s)`. -/
+counter, the signer `ls_table · g^(5s)`. -/
 def l3PreT : List Stmt := [
   .atom (.hint (.witness "sp_raw_index" (.stack [.n (val% «main_loop3» "off_hint")]))),
   .atom (.const (.n (val% «main_loop3» "s1#0")) (word 9223372036854775821 0)),
@@ -96,8 +96,10 @@ def l3PreT : List Stmt := [
   .atom (.mul (.n (val% «main_loop3» "s2#1")) (.n (val% «main_loop3» "sp_cover")) (.n (val% «main_loop3» "off_hint"))),
   .atom (.load (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "s2#1")) 0),
   .atom (.mul (.n (val% «main_loop3» "s3#0")) (.n (val% «main_loop3» "off_hint")) (.n (val% «main_loop3» "off_hint"))),
-  .atom (.mul (.n (val% «main_loop3» "s3#1")) (.n (val% «main_loop3» "lean_sphincs_table"))
-    (.n (val% «main_loop3» "s3#0")))]
+  .atom (.mul (.n (val% «main_loop3» "s3#1")) (.n (val% «main_loop3» "s3#0")) (.n (val% «main_loop3» "s3#0"))),
+  .atom (.mul (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "s3#1")) (.n (val% «main_loop3» "off_hint"))),
+  .atom (.mul (.n (val% «main_loop3» "s3#3")) (.n (val% «main_loop3» "lean_sphincs_table"))
+    (.n (val% «main_loop3» "s3#2")))]
 
 /-- `main_loop3`'s epilogue before its self-call: the next counter and the guard. -/
 def l3PostA : List Stmt := [
@@ -198,7 +200,8 @@ noncomputable def l3σ (rd : Reader) (j nrs Y cv X nrx tb bb s : ℕ) : Val := f
   else if v.idx < Sig.sphLo then
     [gen ^ s, ginvW, gen ^ Y * ginvW, gen ^ (Y - 1 - s), (rd (addressOfIndex s)).getD 0,
       (rd (addressOfIndex (Y - 1 - s))).getD 0, gen ^ nrx * gen ^ j, gen ^ (cv + X) * gen ^ s,
-      gen ^ s * gen ^ s, gen ^ tb * (gen ^ s * gen ^ s)].getD (v.idx - 7) 0
+      gen ^ s * gen ^ s, gen ^ s * gen ^ s * (gen ^ s * gen ^ s), gen ^ s * gen ^ s * (gen ^ s * gen ^ s) * gen ^ s,
+      gen ^ tb * (gen ^ s * gen ^ s * (gen ^ s * gen ^ s) * gen ^ s)].getD (v.idx - 7) 0
   else if Sig.sphHi ≤ v.idx then
     [word 2 0, gen ^ j * word 2 0, gen ^ j * word 2 0 + gen ^ nrs, word 2 0,
       gen ^ j * word 2 0].getD (v.idx - Sig.sphHi) 0
@@ -266,10 +269,11 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   have hm : Sig.MemOK rd 256 := fun i hi => hl i (by omega)
   have hv := D.verify j hj
   have hsg : σ0 Sig.sphSigner = gen ^ (tb + claimCells * s) := by
-    show gen ^ tb * (gen ^ s * gen ^ s) = _
-    rw [← pow_add, ← pow_add, claimCells_two, two_mul]
+    show gen ^ tb * (gen ^ s * gen ^ s * (gen ^ s * gen ^ s) * gen ^ s) = _
+    simp only [← pow_add]
+    congr 1; simp only [claimCells]; ring
   have hc : Sig.ClaimAt rd (σ0 Sig.sphSigner)
-      (Node.cellsDigest (Node.LeanSphincsClaim.cells (D.pk j, D.msg j))) := by
+      (Node.LeanSphincsClaim.toClaim (D.pk j, D.msg j)) := by
     rw [hsg]; exact D.claim rd hl hL j hj
   have hbb : Sig.ByteBits rd (σ0 Sig.sphBb) := D.bytes rd hl hL
   obtain ⟨σ', hext, ⟨hσ', hsplice⟩, hseg⟩ := Sig.verify_lean_sphincs_complete (C := C') (σ := σ0)
@@ -435,8 +439,8 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
             rw [← pow_add, Nat.add_assoc]
           refine ⟨cv + (X + s), ?_, Or.inr (Or.inl (D.regCover j hj))⟩
           rw [e1, limb0_gen_pow_mul]; rfl
-        · have e1 : σ' (.n (val% «main_loop3» "s3#1")) = gen ^ (tb + claimCells * s) := by
-            rw [hext.apply (k := val% «main_loop3» "s3#1") (by simp only [Sig.sphLo]; omega)]
+        · have e1 : σ' (.n (val% «main_loop3» "s3#3")) = gen ^ (tb + claimCells * s) := by
+            rw [hext.apply (k := val% «main_loop3» "s3#3") (by simp only [Sig.sphLo]; omega)]
             exact hsg
           exact ⟨_, by rw [e1, limb0_gen_pow_mul], Or.inr (Or.inl (D.regClaim j hj off hoff'))⟩
         · have hk' : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by

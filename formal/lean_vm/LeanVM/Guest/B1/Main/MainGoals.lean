@@ -129,8 +129,8 @@ def hData : MainData where
 
 /-- **`main`'s honest buffers' words**, in allocation order. -/
 def hOwn : List (List E) :=
-  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap digestCells,
-    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells,
+  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap Vector.toList,
+    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap Vector.toList,
     hCover s w,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
@@ -141,15 +141,13 @@ def hOwn : List (List E) :=
 
 /-! ## A claim's cells -/
 
-/-- A claim's cells are two. -/
-theorem claimCells_length (c : Claim) : (digestCells c).length = 2 := rfl
+/-- A claim's cells are five. -/
+theorem claimCells_length (c : Claim) : c.toList.length = 5 := by simp
 
 /-- **A claim list's digest is its cells'.** -/
 theorem claimList_cells (l : List Claim) :
-    claimListDigest l = keccak256 (cellsBytes (l.flatMap digestCells)) := by
+    claimListDigest l = keccak256 (cellsBytes (l.flatMap Vector.toList)) := by
   rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
-  refine congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ ?_)
-  rw [claimBytes, digestBytes_eq_cells]
   rfl
 
 end
