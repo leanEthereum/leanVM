@@ -83,9 +83,9 @@ RULES = [
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | {"lean_vm"}, None),
-    # Both jobs build `lean-pq-native`, which links both proved crates. The signature job also
-    # runs the Go bindings and checks the published headers.
-    (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|rust|proved_sphincs|proved_vm)/.*)",
+    # Both jobs build `lean-pq-native`, which links both proved crates, assembled by `proved_build`. The signature job
+    # also runs the Go bindings and checks the published headers.
+    (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|rust|proved_build|proved_sphincs|proved_vm)/.*)",
      {"sig_asm", "vm_asm"}, None),
     (r"bindings/go/.*|bindings/(nim|zig)/include/.*", {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"

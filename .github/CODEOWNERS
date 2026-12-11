@@ -53,7 +53,8 @@
 /formal/lean_vm_asm/lake-manifest.json @codygunton @dhsorens
 /formal/lean_vm_asm/lean-toolchain @codygunton @dhsorens
 
-# The bindings' crate that links the proved machine code
+# The bindings' crates that link the proved machine code, and the build steps they share
+/bindings/proved_build/ @codygunton @dhsorens
 /bindings/proved_sphincs/ @codygunton @dhsorens
 /bindings/proved_vm/ @codygunton @dhsorens
 

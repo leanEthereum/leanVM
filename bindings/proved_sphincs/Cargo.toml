@@ -10,6 +10,9 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 lean_sphincs = { workspace = true }
 
+[build-dependencies]
+proved-build = { workspace = true }
+
 [lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"

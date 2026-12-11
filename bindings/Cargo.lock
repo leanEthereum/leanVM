@@ -942,10 +942,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "proved-build"
+version = "0.0.0"
+
+[[package]]
 name = "proved-sphincs"
 version = "0.0.0"
 dependencies = [
  "lean_sphincs",
+ "proved-build",
 ]
 
 [[package]]
@@ -953,6 +958,7 @@ name = "proved-vm"
 version = "0.0.0"
 dependencies = [
  "leanvm-native-vm",
+ "proved-build",
 ]
 
 [[package]]

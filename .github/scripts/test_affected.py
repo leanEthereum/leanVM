@@ -198,7 +198,8 @@ class OtherTests(unittest.TestCase):
         self.assertEqual(select("formal/lean_vm_asm/TCB.md"), {"vm_asm"})
         for path in ("bindings/README.md", "bindings/Cargo.lock", "bindings/.cargo/config.toml",
                      "bindings/native/src/lib.rs", "bindings/rust/src/aggregate.rs",
-                     "bindings/proved_sphincs/build.rs", "bindings/proved_vm/build.rs"):
+                     "bindings/proved_sphincs/build.rs", "bindings/proved_vm/build.rs",
+                     "bindings/proved_build/src/lib.rs"):
             self.assertEqual(select(path), {"sig_asm", "vm_asm"}, path)
 
     def test_an_empty_diff_selects_nothing(self):
