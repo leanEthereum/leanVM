@@ -264,6 +264,8 @@ lean_xmss() {
     XmssSecurity.packed_direct_selected_bound XmssSecurity.packed_direct_bits_138 XmssSecurity.directQuerySecurity_iff_vcv XmssSecurity.packed_direct_min_bound XmssSecurity.packed_direct_bits_137 XmssSecurity.packed_direct_weighted_bound \
     XmssSecurity.packed_direct_bound_103 XmssSecurity.packed_direct_bits_136 XmssSecurity.packed_direct_bound XmssSecurity.packed_direct_bits XmssSecurity.packed_setup_bound \
     LeanXmss.Pruned.verify_of_prunedSign LeanXmss.Pruned.exterior_bound LeanXmss.Pruned.exterior_forgery_bound \
+    LeanXmss.Pruned.inside_byte_witness LeanXmss.Pruned.pr_signed_badPath_le LeanXmss.Pruned.range_forgery_le_rom \
+    LeanXmss.Pruned.rangeKeys_independent LeanXmss.Pruned.pr_two_parameters_equal LeanXmss.Pruned.pr_range_parameter_collision_le LeanXmss.Pruned.pr_range_shared_input_le \
     LeanXmss.Correctness.verify_of_sign LeanXmss.SigningFailure.pr_adaptive_sign_none_le
 }
 

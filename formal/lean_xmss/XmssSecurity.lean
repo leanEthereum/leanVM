@@ -4,6 +4,8 @@ public import XmssSecurity.EndRpm
 public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
 public import LeanXmss.PrunedCorrectness
+public import XmssSecurity.PrunedInterior
+public import XmssSecurity.PrunedKeySchedule
 public import XmssSecurity.PrunedExteriorForgery
 public import XmssSecurity.PrunedWitness
 public import XmssSecurity.PrunedHashReplay
@@ -39,6 +41,10 @@ bound is `(q + 33)/2^144 + Q²/2^509`, where `Q` includes setup, the work of `n`
 signatures, direct queries, and verification. The 33 digest comparisons are the leaf
 and its 32 parents. For an out-of-range strong forgery,
 `LeanXmss.Pruned.exterior_forgery_bound` requires only the direct-query budget.
+`LeanXmss.Pruned.inside_byte_witness` classifies accepted in-range openings and
+`LeanXmss.Pruned.pr_signed_badPath_le` bounds altered paths in the hash-oracle game.
+`LeanXmss.Pruned.rangeKeys_independent` gives the joint distribution of range key
+material derived from distinct fresh inputs in the two-hash model.
 The winning condition bounds the number of distinct signing leaves by the lifetime. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=

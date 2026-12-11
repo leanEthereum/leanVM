@@ -10,8 +10,8 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- The trusted leanXMSS unforgeability statement covers the full tree of `2^32` leaves. For one fixed contiguous range, `LeanXmss.Pruned.verify_of_prunedSign` proves honest-signature correctness and `LeanXmss.Pruned.exterior_forgery_bound` bounds strong forgeries outside the range. Strong unforgeability inside a proper subrange remains open.
-- Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
+- The trusted leanXMSS unforgeability statement covers the full tree of `2^32` leaves. For one fixed contiguous range, `LeanXmss.Pruned.verify_of_prunedSign` proves honest-signature correctness and `LeanXmss.Pruned.exterior_forgery_bound` bounds strong forgeries outside the range. For accepted signatures inside the range, the byte verifier has a collision-or-honest-opening theorem. The hash-oracle game bounds altered authentication paths; a numerical strong-unforgeability bound for an in-range submission with the honest path remains open.
+- Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Distinct pruned ranges derived from one seed have independent parameter and PRF-key pairs on fresh inputs in the two-hash model. For `m` distinct ranges, their public parameters collide with probability at most `choose(m, 2) / 2^144` in that model. Bounding forgery after signing under several such keys in the shared permutation remains open.
 - The leanXMSS correctness theorem covers every signature returned by the full-key signer. Correctness of honest leanSPHINCS signatures remains open.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
