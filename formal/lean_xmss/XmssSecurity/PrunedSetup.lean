@@ -174,17 +174,57 @@ theorem setup_clean (r : LeafRange) (p : PublicParameter) (starts : LeafIndex �
     _ ∅ run (fun t v ht => by simp [ht]) x w rfl stored
   exact setup_read r p starts missing _ _ _ le_rfl (by decide) x s loc read active
 
-/-- Construct the root of the pruned tree, give the reference tree and encoded key to the caller,
-and verify its submission with the same random oracle. -/
-def setupOutsideGame (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
-    (missing : NodeTable) (caller : NodeTable → PublicKey → OracleComp (unifSpec + HashSpec) Forgery) :
+/-- Generate the range tree and pass its public key and reference nodes to the caller.
+The filter selects submissions to check against the same hash cache. -/
+def setupCheckedPathGame (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+    (missing : NodeTable) (skip : NodeTable → Forgery → Prop) [∀ nodes, DecidablePred (skip nodes)]
+    (caller : NodeTable → PublicKey → OracleComp (unifSpec + HashSpec) Forgery) :
     ProbComp (Bool × HashSpec.QueryCache) := do
   let (root,c) ← (simulateQ HashSpec.romImpl (liftM (setupNode r p starts missing logLifetime 0) :
     OracleComp (unifSpec + HashSpec) Digest)).run ∅
   let pk : PublicKeyFields := ⟨root,p⟩
   let nodes : NodeTable := fun n j => simulateQ (r := Id) (fun x => (c x).getD 0)
     (setupNode r p starts missing n j)
-  (simulateQ HashSpec.romImpl (outsideGame r pk (caller nodes pk.toPublicKey))).run c
+  (simulateQ HashSpec.romImpl (checkedPathGame pk (caller nodes pk.toPublicKey) (skip nodes))).run c
+
+/-- Construct the root of the pruned tree, give the reference tree and encoded key to the caller,
+and verify its submission with the same random oracle. -/
+def setupOutsideGame (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+    (missing : NodeTable) (caller : NodeTable → PublicKey → OracleComp (unifSpec + HashSpec) Forgery) :
+    ProbComp (Bool × HashSpec.QueryCache) :=
+  setupCheckedPathGame r p starts missing (fun _ f =>
+    r.first.val ≤ f.signature.fields.leafIndex.val ∧ f.signature.fields.leafIndex.val ≤ r.last.val) caller
+
+/-- With fixed chain starts and surrogate digests, hashing the pruned tree before
+an adaptive attack costs no security loss. Only eligible leaf and parent queries consume the budget, even
+when the caller can inspect the complete reference tree. -/
+theorem pr_setup_checkedPath_le (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
+    (skip : NodeTable → Forgery → Prop) [∀ nodes, DecidablePred (skip nodes)]
+    (canonical : ∀ nodes f, (r.first.val ≤ f.signature.fields.leafIndex.val ∧ f.signature.fields.leafIndex.val ≤ r.last.val) →
+      (∀ l : Fin logLifetime, f.signature.fields.authenticationPath l =
+        nodes l.val (f.signature.fields.leafIndex.val / 2^l.val ^^^ 1)) → skip nodes f)
+    (caller : NodeTable → PublicKey → OracleComp (unifSpec + HashSpec) Forgery) (q : Nat)
+    (budget : ∀ nodes pk, QueryCostAtMost (caller nodes pk) (pathFee r p nodes) q) :
+    Pr{let z ← setupCheckedPathGame r p starts missing skip caller}[z.1 = true] ≤
+      ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
+  unfold setupCheckedPathGame
+  apply prEvent_bind_le_of_forall_le_of_support
+  rintro ⟨root,c⟩ supported
+  let h : Hash := fun x => (c x).getD 0
+  let nodes : NodeTable := fun n j => simulateQ (r := Id) h (setupNode r p starts missing n j)
+  have agrees (x : HashInput) (w : HashOutput) (hw : c x = some w) : h x = w := by simp [h,hw]
+  have eq : nodes logLifetime 0 = root :=
+    (replay_reads h _ ∅ supported agrees).1
+  change Pr{let z ← (simulateQ HashSpec.romImpl (checkedPathGame ⟨root,p⟩
+    (caller nodes (PublicKeyFields.toPublicKey ⟨root,p⟩)) (skip nodes))).run c}[z.1 = true] ≤ _
+  rw [← eq]
+  apply pr_checkedPathGame_le r p nodes _ c q
+  · exact setup_clean r p starts missing (root,c) supported
+  · exact budget nodes _
+  · intro hash f kept ok
+    exact (accepted_path_or_hit r p nodes hash f.message f.signature.fields ok).resolve_left
+      (fun valid => kept (canonical nodes f valid.1 valid.2))
 
 /-- With fixed chain starts and surrogate digests, hashing the pruned tree before
 an adaptive attack costs no security loss. Only eligible leaf and parent queries consume the budget, even
@@ -195,20 +235,9 @@ theorem pr_setup_outside_verify_le (r : LeafRange) (p : PublicParameter)
     (budget : ∀ nodes pk, QueryCostAtMost (caller nodes pk) (pathFee r p nodes) q) :
     Pr{let z ← setupOutsideGame r p starts missing caller}[z.1 = true] ≤
       ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
-  unfold setupOutsideGame
-  apply prEvent_bind_le_of_forall_le_of_support
-  rintro ⟨root,c⟩ supported
-  let h : Hash := fun x => (c x).getD 0
-  let nodes : NodeTable := fun n j => simulateQ (r := Id) h (setupNode r p starts missing n j)
-  have agrees (x : HashInput) (w : HashOutput) (hw : c x = some w) : h x = w := by simp [h,hw]
-  have eq : nodes logLifetime 0 = root :=
-    (replay_reads h _ ∅ supported agrees).1
-  change Pr{let z ← (simulateQ HashSpec.romImpl (outsideGame r ⟨root,p⟩
-    (caller nodes (PublicKeyFields.toPublicKey ⟨root,p⟩)))).run c}[z.1 = true] ≤ _
-  rw [← eq]
-  apply pr_outside_verify_le r p nodes _ c q
-  · exact setup_clean r p starts missing (root,c) supported
-  · exact budget nodes _
+  apply pr_setup_checkedPath_le r p starts missing
+    (fun _ f => r.first.val ≤ f.signature.fields.leafIndex.val ∧ f.signature.fields.leafIndex.val ≤ r.last.val)
+    (fun _ _ inside _ => inside) caller q budget
 
 /-- info: 'LeanXmss.Pruned.pr_setup_outside_verify_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -272,7 +272,7 @@ private theorem finish_probability (r : LeafRange) (p : PublicParameter) (root :
     (c : HashSpec.QueryCache) :
     Pr{let z ← (simulateQ HashSpec.romImpl (caller >>= finish r (PublicKeyFields.toPublicKey ⟨root,p⟩))).run c}[z.1 = true] =
       Pr{let z ← (simulateQ HashSpec.romImpl (outsideGame r ⟨root,p⟩ caller)).run c}[z.1 = true] := by
-  simp only [outsideGame,simulateQ_bind,StateT.run_bind]
+  simp only [outsideGame,checkedPathGame,simulateQ_bind,StateT.run_bind]
   rw [OracleComp.prEvent_bind_eq_tsum,OracleComp.prEvent_bind_eq_tsum]
   congr 1
   funext z

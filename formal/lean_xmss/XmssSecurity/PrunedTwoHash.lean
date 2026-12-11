@@ -15,7 +15,8 @@ open Common.TwoHash (SchemeWithTwoHashes)
 
 private abbrev Alg := OracleComp LeanXmss.TwoHash
 
-private def rangeKeys (r : LeafRange) (sk : SecretKey) : Alg (PublicParameter × List UInt8) :=
+/-- The packed range's public parameter and secret PRF key in the two-hash game. -/
+def rangeKeys (r : LeafRange) (sk : SecretKey) : OracleComp LeanXmss.TwoHash (PublicParameter × List UInt8) :=
   keysOfOutput <$> shakeWithHash (rangeKeyInput sk r.first r.last) .keys
 
 /-- The surrogate takes the first 18 SHAKE bytes. The 50-byte key read fits in the
@@ -130,10 +131,11 @@ def outsideRange (r : LeafRange) (f : Forgery) : Bool :=
   !(decide (r.first.val ≤ f.signature.fields.leafIndex.val ∧
     f.signature.fields.leafIndex.val ≤ r.last.val))
 
-/-- The concrete exterior-acceptance probability is at most the two-hash experiment's
+/-- The concrete probability of any verified transcript event is at most the two-hash experiment's
 probability plus the sponge comparison for all permutation calls, including honest work.
 The ideal adversary is the simulator's translation of the same real caller. -/
-theorem exterior_le_rom (r : LeafRange)
+theorem verified_event_le_rom (r : LeafRange)
+    (event : Rpm.SufCma.SigningLog SigningRequest (Option Signature) → Forgery → Bool)
     (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q n : Nat)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
     (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
@@ -142,11 +144,11 @@ theorem exterior_le_rom (r : LeafRange)
     let ideal := Common.TwoHash.romAdvOf digestBytesEquivBitVec XmssSecurity.xofReading
       fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
     ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
-      { scheme r with winningCondition := fun _ ↦ outsideRange r } a)) (· = true)) ≤
-      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) ideal}[z.1 = true]
+      { scheme r with winningCondition := event } a)) (· = true)) ≤
+      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun log f => event (log.map Rpm.SufCma.logEntry) f)) ideal}[z.1 = true]
         + (Q : ENNReal)^2 / 2^509 := by
   intro Q ideal
-  let win : QueryLog SigningOracleSpec → Forgery → Bool := fun _ ↦ outsideRange r
+  let win : QueryLog SigningOracleSpec → Forgery → Bool := fun log f => event (log.map Rpm.SufCma.logEntry) f
   let main := fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
   have cost := game_cost_for_event r sampleSecretKeyVcv win main q n
     (fun pk ↦ by
@@ -162,11 +164,28 @@ theorem exterior_le_rom (r : LeafRange)
     exact cost
   have bound := (Common.TwoHash.forgeryGame_le_rom digestBytesEquivBitVec XmssSecurity.xofReading
     (twoHashScheme r win) main Q calls).1
-  rw [Rpm.Pr_run, (game_evalDistEq_for_event r (fun _ ↦ outsideRange r) a).prEvent_eq]
+  rw [Rpm.Pr_run, (game_evalDistEq_for_event r event a).prEvent_eq]
   change Pr{let b ← runWithRandomPermutation (SufCma.forgeryGame
     { schemeVcv r with winningCondition := win } main)}[b = true] ≤ _
   rw [← over]
   exact bound
+
+/-- The concrete exterior-acceptance probability is at most the two-hash experiment's
+probability plus the sponge comparison for all permutation calls, including honest work.
+The ideal adversary is the simulator's translation of the same real caller. -/
+theorem exterior_le_rom (r : LeafRange)
+    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q n : Nat)
+    (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
+    (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
+    let Q := Common.XmssCost.KeyGenerationAndSigning.keygenCost +
+      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) + Common.XmssCost.Verification.verifyCost
+    let ideal := Common.TwoHash.romAdvOf digestBytesEquivBitVec XmssSecurity.xofReading
+      fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
+    ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
+      { scheme r with winningCondition := fun _ ↦ outsideRange r } a)) (· = true)) ≤
+      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) ideal}[z.1 = true]
+        + (Q : ENNReal)^2 / 2^509 :=
+  verified_event_le_rom r (fun _ => outsideRange r) a q n direct requests
 
 /-- It suffices to bound the real two-hash caller with SHAKE answered by any fixed
 function. Keccak-256 retains its lazy cache and the caller keeps its private randomness. -/

@@ -5,12 +5,12 @@ import XmssSecurity.SigningRequests
 import all XmssSecurity.PrunedRange
 import all Statement.LeanXmss
 
-/-! # Out-of-range strong forgery with arbitrary signing queries -/
+/-! # Strong forgery for a packed range key with arbitrary signing queries -/
 
 public section
 namespace LeanXmss.Pruned
 
-open Common OracleComp OracleSpec
+open Common OracleComp OracleSpec HashSig
 
 private abbrev Adv := Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery
 private abbrev Event := Rpm.SufCma.SigningLog SigningRequest (Option Signature) → Forgery → Bool
@@ -30,6 +30,54 @@ private theorem read_event (r : LeafRange) (event : Event) (a : Adv) :
   rw [Rpm.Pr_run]
   exact (game_evalDistEq_for_event r event a).prEvent_eq _
 
+private theorem cap_forgery (r : LeafRange) (eligible : Forgery → Bool) (a : Adv) (q : Nat)
+    (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    let event : Event := fun log f => (scheme r).winningCondition log f && eligible f
+    ∃ b : Adv, (∀ pk, (b pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) ∧
+      (∀ pk, (b pk).QueryCostAtMost Rpm.SufCma.signingRequestCost lifetime) ∧
+      Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame { scheme r with winningCondition := event } a)) (· = true) ≤
+        Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame { scheme r with winningCondition := event } b)) (· = true) := by
+  intro event
+  let liftEvent := fun (E : Event) (log : QueryLog SigningOracleSpec) f => E (log.map Rpm.SufCma.logEntry) f
+  have loses (log : QueryLog SigningOracleSpec) (f : Forgery) (h : lifetime < log.length) :
+      liftEvent event log f = false := by
+    have reused : ¬ SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) := by
+      intro hn
+      have bound := hn.length_le_card
+      simp only [List.length_map, Fintype.card_fin] at bound
+      omega
+    change (decide (SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) ∧
+      ¬Rpm.SufCma.SignerReturnedForgery SigningRequest.message (log.map Rpm.SufCma.logEntry) f.message f.signature) && eligible f) = false
+    simp [reused]
+  exact RequestLimit.exists_capped_for_event
+    { scheme r with winningCondition := event } { schemeVcv r with winningCondition := liftEvent event }
+    (read_event r event) loses a q direct
+
+/-- Strong forgery on any chosen subset of submissions reduces to the corresponding
+two-hash game. The permutation adversary has only a direct-query budget. Leaf reuse
+makes a transcript lose, so the sponge cost allows at most one lifetime of signing. -/
+theorem range_forgery_le_rom (r : LeafRange) (eligible : Forgery → Bool)
+    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
+    (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    let event := fun log f => (scheme r).winningCondition log f && eligible f
+    let Q := Common.XmssCost.KeyGenerationAndSigning.keygenCost +
+      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * lifetime) + Common.XmssCost.Verification.verifyCost
+    ∃ ideal : PublicKey → OracleComp (Common.TwoHash.World HashOutput ShakeOutput + SigningOracleSpec) Forgery,
+      (∀ pk, QueryCostAtMost (ideal pk) Common.TwoHash.advHashCalls q) ∧
+      ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
+        { scheme r with winningCondition := event } a)) (· = true)) ≤
+        Pr{let z ← (Common.TwoHash.romExperiment cut
+          (twoHashScheme r (fun log f => event (log.map Rpm.SufCma.logEntry) f)) ideal)}[z.1 = true] +
+          (Q : ENNReal)^2 / 2^509 := by
+  intro event Q
+  obtain ⟨b,bd,br,keep⟩ := cap_forgery r eligible a q direct
+  refine ⟨_, ?_, (ENNReal.ofReal_le_ofReal (Rat.cast_le.mpr keep)).trans
+    (verified_event_le_rom r event b q lifetime bd br)⟩
+  intro pk
+  apply Common.TwoHash.romAdvOf_advHashCalls
+  rw [← Rpm.SufCma.queryCostAtMost_adversary_iff, ← Rpm.SufCma.adversaryPermutationCost_eq]
+  exact bd pk
+
 /-- An out-of-range SUF-CMA forgery under a single packed range key needs no hypothesis
 on the number of signing requests. Every winning transcript uses distinct signing leaves.
 The sponge comparison therefore charges at most a lifetime's worth of honest signing. -/
@@ -45,23 +93,11 @@ theorem exterior_forgery_bound (r : LeafRange)
   let event := exteriorForgery r
   let weakened : Event := fun _ => outsideRange r
   let liftEvent := fun (E : Event) (log : QueryLog SigningOracleSpec) f => E (log.map Rpm.SufCma.logEntry) f
-  have loses (log : QueryLog SigningOracleSpec) (f : Forgery) (h : lifetime < log.length) :
-      liftEvent event log f = false := by
-    have reused : ¬ SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) := by
-      intro hn
-      have bound := hn.length_le_card
-      simp only [List.length_map, Fintype.card_fin] at bound
-      omega
-    change (decide (SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) ∧
-      ¬Rpm.SufCma.SignerReturnedForgery SigningRequest.message (log.map Rpm.SufCma.logEntry) f.message f.signature) && outsideRange r f) = false
-    simp [reused]
-  obtain ⟨b,bd,br,keep⟩ := RequestLimit.exists_capped_for_event
-    { scheme r with winningCondition := event } { schemeVcv r with winningCondition := liftEvent event }
-    (read_event r event) loses a q direct
+  obtain ⟨b,bd,br,keep⟩ := cap_forgery r (outsideRange r) a q direct
   apply keep.trans (le_trans _ (exterior_bound r b q lifetime bd br))
   apply (Rat.cast_le (K := ℝ)).mp
   apply (ENNReal.ofReal_le_ofReal_iff (Rat.cast_nonneg.mpr (Rpm.Pr_nonneg _ _))).mp
-  rw [read_event r event, read_event r weakened]
+  rw [read_event r (fun log f => (scheme r).winningCondition log f && outsideRange r f), read_event r weakened]
   apply RequestLimit.forgeryGame_event_mono (schemeVcv r) (liftEvent event) (liftEvent weakened)
   intro log f win
   exact (Bool.and_eq_true_iff.mp win).2

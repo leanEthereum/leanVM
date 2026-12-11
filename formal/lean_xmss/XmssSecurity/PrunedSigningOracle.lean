@@ -111,6 +111,20 @@ def rangeDirectCost : ((unifSpec + HashSpec) + (SigningRequest →ₒ Option Sig
   | .inl (.inr _) => 1
   | _ => 0
 
+private theorem serveRange_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
+    (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (nodes : NodeTable) (client : RangeClient) (q : Nat) (budget : QueryCostAtMost client rangeDirectCost q) :
+    QueryCostAtMost (serveRange r p root key starts nodes client) (pathFee r p nodes) q := by
+  apply isWeightBound_simulateQ _ rangeDirectCost _ _ budget
+  rintro ((n|x)|req)
+  · exact isWeightBound_query ..
+  · apply (isWeightBound_query ..).mono
+    classical
+    change (if _ then 1 else 0) ≤ 1
+    split <;> decide
+  · exact isWeightBound_simulateQ _ _ _ (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
+      (sign_free r p _ key keyLength starts nodes req)
+
 /-- Out-of-range forgery with arbitrary adaptive signing requests. The SHAKE-derived
 inputs are fixed before the Keccak-256 random oracle is sampled. -/
 theorem pr_signed_outside_le (r : LeafRange) (p : PublicParameter) (key : List UInt8)
@@ -121,16 +135,28 @@ theorem pr_signed_outside_le (r : LeafRange) (p : PublicParameter) (key : List U
       serveRange r p pk.fields.root key starts nodes (adversary pk))}[z.1 = true] ≤
       ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
   apply pr_setup_outside_verify_le
-  intro nodes pk
-  apply isWeightBound_simulateQ _ rangeDirectCost _ _ (budget pk)
-  rintro ((n|x)|req)
-  · exact isWeightBound_query ..
-  · apply (isWeightBound_query ..).mono
-    classical
-    change (if _ then 1 else 0) ≤ 1
-    split <;> decide
-  · exact isWeightBound_simulateQ _ _ _ (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
-      (sign_free r p _ key keyLength starts nodes req)
+  exact fun nodes pk => serveRange_cost r p pk.fields.root key keyLength starts nodes (adversary pk) q (budget pk)
+
+/-- A submitted index belongs to the interval and each sibling equals the digest supplied
+by the reference tree at that height. -/
+def authenticPath (r : LeafRange) (nodes : NodeTable) (f : Forgery) : Prop :=
+  let s := f.signature.fields
+  (r.first.val ≤ s.leafIndex.val ∧ s.leafIndex.val ≤ r.last.val) ∧
+    ∀ l : Fin logLifetime, s.authenticationPath l = nodes l.val (s.leafIndex.val / 2^l.val ^^^ 1)
+
+open Classical in
+/-- After arbitrarily many adaptive range signatures, acceptance outside the range or
+with any altered authentication sibling inside the range costs at most one path match.
+The SHAKE-derived values are fixed before the shared Keccak-256 random oracle is sampled. -/
+theorem pr_signed_badPath_le (r : LeafRange) (p : PublicParameter) (key : List UInt8)
+    (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (missing : NodeTable) (adversary : PublicKey → RangeClient) (q : Nat)
+    (budget : ∀ pk, QueryCostAtMost (adversary pk) rangeDirectCost q) :
+    Pr{let z ← setupCheckedPathGame r p starts missing (authenticPath r) (fun nodes pk =>
+      serveRange r p pk.fields.root key starts nodes (adversary pk))}[z.1 = true] ≤
+      ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
+  apply pr_setup_checkedPath_le r p starts missing _ (fun _ _ inside path => ⟨inside,path⟩)
+  exact fun nodes pk => serveRange_cost r p pk.fields.root key keyLength starts nodes (adversary pk) q (budget pk)
 
 /-- info: 'LeanXmss.Pruned.pr_signed_outside_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
