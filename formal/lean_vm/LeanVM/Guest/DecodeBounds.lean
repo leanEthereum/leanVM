@@ -51,7 +51,7 @@ witness `decWitN`, so its length is a sum of:
   opening a sampled query, a level-0 leaf of at most `127` words, a deeper one of `2 I`, a path of
   the level's depth);
 * the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`1966` numbers a
-  leanXMSS one, `5718` a leanSPHINCS one) or its eight cells (`17`);
+  leanXMSS one, `5718` a leanSPHINCS one);
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `97`.
 -/
 
@@ -144,32 +144,6 @@ theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
   show (encode p.1 ++ encode p.2.bytes).length = 5718
   rw [List.length_append, length_encode_sphincsClaim, length_encode_bytes]
   rfl
-
-/-- **A split of raw checks**: those `p` keeps as `f`'s values, the others as `g`'s, each value's
-encoding at most `c` numbers: at most `c` numbers a check, and the two lists' lengths. -/
-theorem length_split_le {α β γ : Type} [Encode β] [Encode γ] (p : α → Prop) [DecidablePred p]
-    (f : α → β) (g : α → γ) (c : ℕ) :
-    ∀ l : List α, (∀ a ∈ l, p a → (encode (f a)).length ≤ c) →
-      (∀ a ∈ l, ¬ p a → (encode (g a)).length ≤ c) →
-      (encode (l.filterMap fun a ↦ if p a then some (f a) else none)).length +
-        (encode (l.filterMap fun a ↦ if p a then none else some (g a))).length ≤ 2 + l.length * c
-  | [], _, _ => by simp [length_encode_list]
-  | a :: l, hf, hg => by
-    have ih := length_split_le p f g c l (fun b hb ↦ hf b (List.mem_cons_of_mem a hb))
-      (fun b hb ↦ hg b (List.mem_cons_of_mem a hb))
-    rw [length_encode_list, length_encode_list] at ih ⊢
-    rw [List.length_cons, Nat.succ_mul]
-    by_cases hp : p a
-    · have := hf a List.mem_cons_self hp
-      simp only [List.filterMap_cons, hp, ite_true, List.map_cons, List.sum_cons]
-      omega
-    · have := hg a List.mem_cons_self hp
-      simp only [List.filterMap_cons, hp, ite_false, List.map_cons, List.sum_cons]
-      omega
-
-/-- Eight cells are encoded as `17` numbers. -/
-theorem length_encode_cells {cs : List E} (h : cs.length = 8) : (encode cs).length = 17 := by
-  rw [length_encode_Es, h]
 
 /-! ## A child's proof -/
 
@@ -507,42 +481,19 @@ theorem length_children_le {M P : ℕ} (hc : ValidCounts σ M)
   have := Nat.mul_le_mul_right (109 + P + 4 * M) hn
   omega
 
-/-- The raw leanXMSS checks: their signatures and their other cells, at most `1966` numbers a
-check (its cells eight, `xCsA`). -/
+/-- The raw leanXMSS signatures: `1966` numbers a check. -/
 theorem length_xmssRaws :
-    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length +
-      (encode (decWitN bytecode σ rd Vn cl).xmssOtherCells).length ≤ 2 + nRawX σ * 1966 := by
-  have h := length_split_le (fun r : List E × LeanXmss.SignatureFields ↦
-      (LeanXmssClaim.ofCells r.1).cells = r.1) (fun r ↦ (LeanXmssClaim.ofCells r.1, r.2.toSignature))
-    (·.1) 1966 ((List.range (nRawX σ)).map (rawXmss σ fun args ↦
-      (xCsA xmssTabs (Vn (fn_idx% main_loop2) args []),
-        xmssSigOfA xmssTabs (Vn (fn_idx% main_loop2) args []))))
-    (fun p _ _ ↦ (length_encode_xmssRaw _).le)
-    (fun r hr _ ↦ by
-      obtain ⟨j, -, rfl⟩ := List.mem_map.1 hr
-      rw [length_encode_cells (by simp [rawXmss, xCsA])]
-      omega)
-  rw [List.length_map, List.length_range] at h
-  exact h
+    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 1966 := by
+  show (encode (sigsXmss ((List.range (nRawX σ)).map _))).length = _
+  rw [length_encode_list_eq _ 1966 fun p _ ↦ length_encode_xmssRaw p, sigsXmss, List.length_map,
+    List.length_map, List.length_range]
 
-/-- The raw leanSPHINCS checks: at most `5718` numbers a check (its cells eight, `spCsA`). -/
+/-- The raw leanSPHINCS signatures: `5718` numbers a check. -/
 theorem length_sphincsRaws :
-    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length +
-      (encode (decWitN bytecode σ rd Vn cl).sphincsOtherCells).length ≤
-        2 + nRawS σ * 5718 := by
-  have h := length_split_le (fun r : List E × Sphincs.Signature ↦
-      (LeanSphincsClaim.ofCells r.1).cells = r.1) (fun r ↦ (LeanSphincsClaim.ofCells r.1, r.2))
-    (·.1) 5718 ((List.range (nRawS σ)).map (rawSphincs σ fun args ↦
-      let τ := Vn (fn_idx% main_loop3) args []
-      (spCsA spTabs τ, spSigOfA spTabs τ
-        (fun l ↦ Vn (fn_idx% sp_layer) (spLayerArgsA spTabs τ l) (spLayerRetsA spTabs τ l)))))
-    (fun p _ _ ↦ (length_encode_sphincsRaw _).le)
-    (fun r hr _ ↦ by
-      obtain ⟨j, -, rfl⟩ := List.mem_map.1 hr
-      rw [length_encode_cells (by simp [rawSphincs, spCsA])]
-      omega)
-  rw [List.length_map, List.length_range] at h
-  exact h
+    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 5718 := by
+  show (encode (sigsSphincs ((List.range (nRawS σ)).map _))).length = _
+  rw [length_encode_list_eq _ 5718 fun p _ ↦ length_encode_sphincsRaw p, sigsSphincs, List.length_map,
+    List.length_map, List.length_range]
 
 theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 1048609 := by
   have hsyms : ∀ i h, (dvSymsPN σ' Vn i h).length = 128 := by

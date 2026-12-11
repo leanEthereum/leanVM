@@ -465,11 +465,14 @@ theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
   link_norm
   omega
 
-/-- **A raw leanSPHINCS check off its frame**: the claim's eight cells, the signature's bytes, their
-array. -/
+/-- **A raw leanSPHINCS check off its frame**: the claim's eight cells, the third plus a word, the
+signature's bytes, their array. -/
 theorem sphincsCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) (fo : Option K) : sphincsCheckRC.price T d L fo ≤ 4600000 := by
   have e0 := siteWordsR_le (h L) hT.sphincsFrame fo 8 0 (by norm_num)
+  have e5 := siteAt_le hT.sphincsFrame (k := 440) (by norm_num)
+  have e6 := fwR_le (h L) fo (siteAt_lt14 hT.sphincsFrame 440)
+  have e7 := addThird_le (siteWordsR d L fo T.sphincsFrame 8 0) (swR T d L fo 440)
   have e1 := sphincsBytesR_le (h L) hT fo
   have hl := length_sphincsBytesR T d L fo
   have hn : Sphincs.signatureByteCount = 5646 := by decide

@@ -656,9 +656,9 @@ ranges over an IV and a field element, so almost every public input is one's. -/
 example (iv : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode iv (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
-  refine ⟨⟨[], [], [], none, hints, [], []⟩, ?_⟩
+  refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
-  refine ⟨⟨by simp, by simp, by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
+  refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
     ⟨[], by simp [emptyStatement], by simp⟩⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]

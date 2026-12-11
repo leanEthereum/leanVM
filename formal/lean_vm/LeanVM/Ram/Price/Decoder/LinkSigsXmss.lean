@@ -282,6 +282,11 @@ theorem siteWordsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {a : Array ℕ} (ha : 
     rw [Nat.succ_mul n]
     omega
 
+/-- **A claim's cells, the third plus a word** (`addThird`). -/
+theorem addThird_le (cs : List E) (x : E) : addThird.c0.price cs x ≤ 1000 := by
+  rcases cs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩ <;> rw [addThird.c0.price_eq] <;> dsimp only <;>
+    link_norm <;> omega
+
 /-- A grid's name's entry (`Fast.xNameIdx`), its index below `2^64`. -/
 theorem xNameIdx_le {x : Guest.B1.Sig.XName} (hx : ∀ k, x = .st k ∨ x = .edge k → k < 2 ^ 32) :
     Auto.LeanVM.Guest.Fast.xNameIdx.c0.price x ≤ 300 := by
@@ -456,11 +461,16 @@ theorem xSibsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
 /-- **A raw leanXMSS check off its frame**: `30` words and their exponents off the lane table,
 `72` chains' and `32` siblings' digests, the claim's `8` words, the randomizer's bytes. -/
 theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 1031000 := by
+    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 1035000 := by
   have hF := hT.xmssFrame
   have w0 := siteWordsR_le (h L) hF fo 4 8 (by norm_num)
   have w1 := siteWordsR_le (h L) hF fo 18 12 (by norm_num)
   have w2 := siteWordsR_le (h L) hF fo 8 0 (by norm_num)
+  have w4 : Auto.LeanVM.Guest.Fast.xCvIdx.c0.price 72 0 0 ≤ 150 := by
+    rw [Auto.LeanVM.Guest.Fast.xCvIdx.c0.price_eq]; bound_ops; link_norm; omega
+  have w5 := siteAt_le hF (k := Guest.Fast.xC15Idx) (by decide)
+  have w6 := fwR_le (h L) fo (siteAt_lt14 hF Guest.Fast.xC15Idx)
+  have w7 := addThird_le (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo Guest.Fast.xC15Idx)
   have l0 := logGTList_le (h L) (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 4 8)
   have l1 := logGTList_le (h L) (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 18 12)
   have hwin := logGTList_lt d (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 4 8)

@@ -87,14 +87,14 @@ theorem xSibsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K)
   | n + 1, z => by rw [xSibsR, xSibsR_eq T d L fo n (z + 1), List.range'_succ, List.map_cons]
 
 /-- **A raw leanXMSS check, off `main_loop2`'s frame `fo`** (`Fast.xCsA`, `Fast.xmssSigOfA`): the
-claim's cells and the signature. -/
+claim's cells, the third `c 2 + c 15`, and the signature. -/
 def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     List E × LeanXmss.SignatureFields :=
   let wins := (logGTList d 256 (siteWordsR d L fo T.xmssFrame 4 8)).toArray
   let arms := (logGTList d 256 (siteWordsR d L fo T.xmssFrame 18 12)).toArray
   let chains := (xChainsR T d L fo arms 72 0).toArray
   let sibs := (xSibsR T d L fo 32 0).toArray
-  (siteWordsR d L fo T.xmssFrame 8 0,
+  (addThird (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo xC15Idx),
     ⟨⟨(wins.getD 0 0 + 2 ^ 8 * wins.getD 1 0 + 2 ^ 16 * wins.getD 2 0 + 2 ^ 24 * wins.getD 3 0) %
         LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
       HashSig.ofLittleEndianBytes 18 ((xwR T d L fo 112).toBytes ++
@@ -142,10 +142,13 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
   dsimp only
   rw [Prod.mk.injEq]
   refine ⟨?_, ?_⟩
-  · rw [siteWordsR_eq, ← List.range_eq_range']
+  · rw [siteWordsR_eq, ← List.range_eq_range', addThird_map_range]
     unfold xCsA
-    exact List.map_congr_left fun j hj ↦ hw j (by
-      have := List.mem_range.1 hj; unfold xWordsSize xCvIdx; omega)
+    refine List.map_congr_left fun j hj ↦ ?_
+    have hj := List.mem_range.1 hj
+    split
+    · exact congrArg₂ (· + ·) (hw 2 (by decide)) (hw xC15Idx (by decide))
+    · exact hw j (by unfold xWordsSize xCvIdx; omega)
   · unfold xmssSigOfA
     refine xSigFields_congr ?_ ?_ (funext fun i ↦ ?_) (funext fun z ↦ ?_)
     · simp only [xIdxA, hwin 0 (by omega), hwin 1 (by omega), hwin 2 (by omega),

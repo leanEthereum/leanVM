@@ -159,23 +159,19 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 /-! ## The witness -/
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
-`outs`, the raw checks split by their cells (`splitXmss`, `splitSphincs`). -/
+`outs`, the raw checks as signatures (`sigsXmss`, `sigsSphincs`). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
-  let xs := splitXmss (rawXmssR T d L (l2ArgsR T d L)
-    (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1)
-  let ss := splitSphincs (rawSphincsR T d L (l3ArgsR T d L)
-    (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1)
   { children := kidsR T d L dl₀ rg.1 rg.2 outs 0
-    xmssSignatures := xs.1
-    sphincsSignatures := ss.1
+    xmssSignatures := sigsXmss (rawXmssR T d L (l2ArgsR T d L)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1)
+    sphincsSignatures := sigsSphincs (rawSphincsR T d L (l3ArgsR T d L)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1)
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
       (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
-        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s60.e.s0#1"]) [])
-    xmssOtherCells := xs.2
-    sphincsOtherCells := ss.2 }
+        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s60.e.s0#1"]) []) }
 
 theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
     subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by
@@ -254,7 +250,7 @@ theorem decWitR_eq (bytecode : List K) :
   rw [h1, rawXmssR_eq, rawSphincsR_eq, ← List.range_eq_range', ← List.range_eq_range']
   simp only [xmssCheckR_eq hls, sphincsCheckR_eq hls]
   rw [NodeWitness.mk.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
   · simp only [l2ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
@@ -265,10 +261,6 @@ theorem decWitR_eq (bytecode : List K) :
     simp only [tabsR, mw_eq d L, gLogR_eq hdl, dvWitR_eq hdl]
     rfl
   · rw [aggHintsR_eq, mwList_eq d L]
-    rfl
-  · simp only [l2ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
-    rfl
-  · simp only [l3ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
 
 end Witness
