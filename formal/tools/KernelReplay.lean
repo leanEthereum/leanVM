@@ -3,19 +3,16 @@ import Lean
 /-!
 # Kernel replay of compiled modules
 
-`kernel-replay.sh` runs this program with `lean --run`, in two modes:
+`kernel-replay.sh` compiles this program and runs it in two modes:
 
 * `list SEARCH_PATH PROJECT_DIR INCLUDE_DIR...` prints each module to replay, one per line: the
   modules that `PROJECT_DIR` builds into `PROJECT_DIR/.lake/build/lib/lean` and has a source file
   for, and each module of their import closure whose `.olean` lies in an `INCLUDE_DIR`. It fails if
   an `INCLUDE_DIR` does not exist or holds no module of the closure: `kernel-replay.sh` passes one
-  for a package that the project requires, so its modules must be replayed. A line is `prefix M`
-  when the search path holds another `.olean` whose name extends `M`, and `module M` otherwise.
-  `leanchecker M` replays every module whose name `M` is a prefix of, at once, and
-  crashes on some of them: a `prefix` module needs the `replay` mode.
-* `replay SEARCH_PATH MODULE...` adds the constants of each module, one module after the other, to
-  the environment of its imports through the kernel, as `leanchecker` does for one module. It
-  prints `error: M: ...` for each module that the kernel rejects.
+  for a package that the project requires, so its modules must be replayed.
+* `replay SEARCH_PATH MODULE` checks one module against the import view of the batch build.
+  It checks the exports against the full declarations, then replays the full declarations
+  through the kernel. It prints `error: MODULE: ...` if the check fails.
 
 Both modes read the project's compiled modules from `SEARCH_PATH` (the project's `LEAN_PATH`).
 -/
@@ -102,61 +99,76 @@ unsafe def list (projectPath : String) (projectDir : FilePath) (includeDirs : Li
   for d in includeDirs, r in reached.extract 1 do
     unless r do
       throw <| IO.userError s!"no module that the project imports lies in {d}"
-  -- Every strict prefix of every module name in the search path, as `leanchecker` finds them.
-  let sp ← searchPathRef.get
-  let mut prefixes : NameSet := {}
-  for f in ← sp.findAllWithExt "olean" do
-    if let some n ← searchModuleNameOfFileName f sp then
-      let mut p := n.getPrefix
-      while !p.isAnonymous && !prefixes.contains p do
-        prefixes := prefixes.insert p
-        p := p.getPrefix
   for m in closure.qsort (·.toString < ·.toString) do
-    IO.println s!"{if prefixes.contains m then "prefix" else "module"} {m}"
+    IO.println m
   return 0
 
-/-- Replays one module's constants, as `leanchecker`'s `replayFromImports` does. -/
+/-- Tests whether an export is the full declaration or its axiom form in
+`Lean.AddDecl.addDeclCore`. -/
+private def matchesExport (exported full : ConstantInfo) : Bool :=
+  exported == full ||
+    match exported with
+    | .axiomInfo a =>
+      a.name == full.name && a.levelParams == full.levelParams && a.type == full.type &&
+        match full with
+        | .thmInfo _ => !a.isUnsafe
+        | .defnInfo d => a.isUnsafe == (d.safety != .safe)
+        | .opaqueInfo o => a.isUnsafe == o.isUnsafe
+        | _ => false
+    | _ => false
+
+/-- Replays the full declarations against the imports of the batch build. -/
 unsafe def replayOne (module : Name) : IO Unit := do
   let mFile ← findOLean module
   unless ← mFile.pathExists do
     throw <| IO.userError s!"object file '{mFile}' does not exist"
-  let mut fnames := #[mFile]
-  let sFile := OLeanLevel.server.adjustFileName mFile
-  if ← sFile.pathExists then
-    fnames := fnames.push sFile
+  let (exported, exportedRegion) ← readModuleData mFile
+  let full ← if exported.isModule then do
+    -- Lean's `readModuleDataPartsOfMod` reads each part with its preceding regions.
+    let sFile := OLeanLevel.server.adjustFileName mFile
+    unless ← sFile.pathExists do
+      throw <| IO.userError s!"object file '{sFile}' does not exist"
+    let (_, serverRegion) ← CompactedRegion.read (α := ModuleData) sFile #[exportedRegion]
     let pFile := OLeanLevel.private.adjustFileName mFile
-    if ← pFile.pathExists then
-      fnames := fnames.push pFile
-  let parts ← readModuleDataParts fnames
-  if h : parts.size = 0 then throw <| IO.userError "failed to read module data" else
-  let (mod, _) := parts[0]
-  let (_, s) ← importModulesCore mod.imports |>.run
-  let env ← finalizeImport s mod.imports {} 0 false false (isModule := true)
-  -- The last part (the most private one) holds every constant of the earlier parts.
-  let last := parts[parts.size - 1].1
-  let mut newConstants := {}
-  for name in last.constNames, ci in last.constants do
+    unless ← pFile.pathExists do
+      throw <| IO.userError s!"object file '{pFile}' does not exist"
+    let (full, _) ← CompactedRegion.read (α := ModuleData) pFile #[exportedRegion, serverRegion]
+    unless full.isModule == exported.isModule && full.imports == exported.imports do
+      throw <| IO.userError s!"private module header in '{pFile}' does not match '{mFile}'"
+    pure full
+  else pure exported
+  unless full.constNames.size == full.constants.size do
+    throw <| IO.userError "full module data has different numbers of names and constants"
+  let mut newConstants : Std.HashMap Name ConstantInfo := Std.HashMap.emptyWithCapacity full.constants.size
+  for name in full.constNames, ci in full.constants do
+    unless name == ci.name do
+      throw <| IO.userError s!"constant key '{name}' does not match declaration '{ci.name}'"
+    if newConstants.contains name then
+      throw <| IO.userError s!"duplicate constant '{name}'"
     newConstants := newConstants.insert name ci
+  if exported.isModule then
+    unless exported.constNames.size == exported.constants.size do
+      throw <| IO.userError "exported module data has different numbers of names and constants"
+    for name in exported.constNames, ci in exported.constants do
+      unless name == ci.name && (newConstants[name]?).any (matchesExport ci) do
+        throw <| IO.userError s!"exported constant '{name}' does not match its private counterpart"
+  let level : OLeanLevel := if exported.isModule then .exported else .private
+  let env ← Lean.importModules exported.imports {} (level := level)
   discard <| env.toKernelEnv.replay newConstants
-  env.freeRegions
-
-unsafe def replay (projectPath : String) (modules : List String) : IO UInt32 := do
-  setSearchPath projectPath
-  let mut failed := false
-  for m in modules do
-    try
-      replayOne m.toName
-    catch e =>
-      IO.eprintln s!"error: {m}: {e}"
-      failed := true
-  return if failed then 1 else 0
 
 unsafe def main (args : List String) : IO UInt32 := do
   match args with
   | "list" :: projectPath :: projectDir :: includeDirs =>
     list projectPath projectDir (includeDirs.map FilePath.mk)
-  | "replay" :: projectPath :: modules => replay projectPath modules
+  | ["replay", projectPath, m] =>
+    try
+      setSearchPath projectPath
+      replayOne m.toName
+      return 0
+    catch e =>
+      IO.eprintln s!"error: {m}: {e}"
+      return 1
   | _ =>
-    IO.eprintln "usage: KernelReplay.lean list SEARCH_PATH PROJECT_DIR INCLUDE_DIR..."
-    IO.eprintln "       KernelReplay.lean replay SEARCH_PATH MODULE..."
+    IO.eprintln "usage: kernel-replay list SEARCH_PATH PROJECT_DIR INCLUDE_DIR..."
+    IO.eprintln "       kernel-replay replay SEARCH_PATH MODULE"
     return 2

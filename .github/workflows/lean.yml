@@ -138,6 +138,7 @@ jobs:
         run: python3 -I ../lake-build.py .
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh Statement
       - name: Save the Lake build
@@ -202,6 +203,7 @@ jobs:
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh common
 
@@ -266,6 +268,7 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_xmss
       - uses: actions/upload-artifact@v4
@@ -325,6 +328,7 @@ jobs:
             FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_sphincs
       - name: Save the Lake build
@@ -389,6 +393,7 @@ jobs:
             LeanDa.leanDaMembershipSound_iff_vcv 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_da
       - name: Save the Lake build
@@ -510,6 +515,7 @@ jobs:
           ! git status --porcelain --untracked-files=all | grep .
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_vm
       # A manual run also proves the node case end to end with the statement's guest prover, on the Rust's
