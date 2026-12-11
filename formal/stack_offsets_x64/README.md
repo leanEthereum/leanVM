@@ -59,9 +59,13 @@ The premises are consistent, and the success branch is satisfiable: `stockEntryS
 
 ## What is not proved
 
-- What `stack_offsets` computes, its stack use, the ownership of the buffer it returns, and the code it calls: the allocator beyond the runs and steps above, and the sort, beyond the step of its divide and the sort entry through the divide of `drift::sort`. That the body reaches `driftsort_main` with these arguments is not composed with the sort entry theorems. Of the panic paths, that a run of the body reaches its panic calls with the stack bytes present, and the `ud2` and what follows it.
+- What `stack_offsets` computes, its stack use and the ownership of the buffer it returns.
+- What holds at each step before a run's end: each theorem states that a run reaches an address, or that a step gives a state, and no theorem states a safety property of every prefix of a run.
+- The composition of the body's six calls with the theorems about their callees: that the body reaches `__rust_alloc` (`0x40014b`), `__rust_alloc_zeroed` (`0x40021e`) or `driftsort_main` (`0x4002cd`, for the lengths 21 to 96) in states that meet the premises of `rustAllocReturns`, `rustAllocZeroedReachesMemsetOrReturnsNull` or `sortEntryRunsDivide`, and what the body does after they return. Of the panic paths, that a run of the body reaches its panic calls with the stack bytes present, and the `ud2` and what follows it.
+- Of the allocator: the `div %rsi` path of `__rust_alloc` (a cursor of `2^32` or more), another alignment than 8, `memset`'s byte path for an unaligned destination or length, and the composition of `__rust_alloc_zeroed` with `memset`.
+- Of the sort: `insertion_sort_shift_left` at `0x401fc0`, with which the body sorts inputs shorter than those it passes to `driftsort_main` (its call at `0x4002b8`), and the rest of the sort code after the divide of `drift::sort`.
 - That the exec loader builds a state that meets the entry premises: the entry stack, the mapped stub, `StockEntryImage`, and `mmap` request ranges free of other mappings.
-- Read, write and execute access to any byte.
+- Read, write and execute access to any byte: Kraken checks no page permissions, and `check-image.py` checks the segments outside Lean.
 - The `fail` and `exit` paths, and the checks after `stack_offsets` returns.
 - A stack bound. The table entries are test values, `4096 + 128 n` (`stackRequired`, `StackTable.lean`), not bounds derived from the code: the stub admits lengths up to 96 because of these values alone.
 
@@ -90,8 +94,9 @@ formal/stack_offsets_x64/replay/replay-allocator-encoding.sh
 - `replay-panic.sh` runs `lake exe panic-encoding` (`cli/PanicEncodingReplay.lean`), which does as `body-encoding` does for the 13 panic rows, range by range, and compares each range's digest with that of the linked range (`replay/README.md`, "Linked byte ranges"), which `check-image.py` also checks in both linked images.
 - `replay-sort-entry.sh` runs `lake exe sort-entry-encoding` (`cli/SortEntryEncodingReplay.lean`), which assembles `sortEntryText` and compares the digests of the reassembled prefixes, 100 bytes at `0x4006e0` and 53 at `0x4007d0`, with those of the linked prefixes, `5b06bdd6d443aeda0bf88336b88bb1cbf319589d81de8ab3210ff66d1e946cfa` and `1ec6375c8805ffb84a81baa579606736381096bd52002ca3a057471cebb94c48`, which `check-image.py` also checks in both linked images, with three mutation controls (the call's displacement plus one, `jb` for `jae`, and the displacement `0x48` for `0x4c` in the store of R8D).
 - `replay-allocator-encoding.sh` runs `lake exe allocator-encoding` (`cli/AllocatorEncodingReplay.lean`), which assembles the rows of `__rust_alloc`, `__rust_alloc_zeroed` and `memset` and compares each function's bytes, boundaries and labels with the linked ones, by the digests that `check-image.py` also checks in both linked images, with four mutation controls that each must fail the digest and change only their own row: the displacement of the load of `NEXT`, the arena bound `0x78000001`, the displacement of the GOT jump and the scale of `memset`'s qword store.
+- The six encoding replays share their steps, from printing a row to comparing digests, through `cli/StackOffsetsX64/EncodingReplay.lean`, in the Lake library `EncodingReplay`, which no theorem imports.
 - All six need GNU binutils for x86-64. GNU as 2.42 passes them.
 
-`check-all.sh` also checks that every `StackOffsetsX64` declaration depends on no axiom beyond Lean's three standard ones, names in that check each result that this README presents (whose axioms the root module `StackOffsetsX64.lean` also pins), so that a deleted or renamed result fails the gate, and replays every module of the project and of its Kraken closure through the kernel (`tools/kernel-replay.sh`).
+`check-all.sh` also checks that every `StackOffsetsX64` declaration depends on no axiom beyond Lean's three standard ones, names in that check each of the 50 results that this README presents (whose axioms the root module `StackOffsetsX64.lean` also pins), so that a deleted or renamed result fails the gate, and replays every module of the project and of its Kraken closure through the kernel (`tools/kernel-replay.sh`).
 
 The replay that builds the entry object, links the images with both linkers and runs them is outside the gate: [`replay/README.md`](replay/README.md).
