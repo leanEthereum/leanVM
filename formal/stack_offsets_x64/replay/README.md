@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the seven Lean replays, `replay-admission.sh`, `replay-body.sh`, `replay-div.sh`, `replay-panic.sh`, `replay-sort-entry.sh`, `replay-allocator-encoding.sh` and `replay-stack-table.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the seven Lean replays, `replay-admission.sh`, `replay-body.sh`, `replay-div.sh`, `replay-panic.sh`, `replay-sort-entry.sh`, `replay-allocator-encoding.sh` and `replay-stack-table.sh`, and `check-digests.py`, which checks that `check-image.py`, the Lean replays and the table in "Linked byte ranges" give the linked ranges the same digests (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -202,7 +202,7 @@ ld.lld.elf: stack-path call to 0x4007d0, DIV RSI at 0x400802 (48 f7 f6)
 
 ## Linked byte ranges
 
-The Lean modules model these ranges of the stock images, all but `memcpy`, whose digest pins the callee of the sort's calls through the GOT. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`.
+The Lean modules model these ranges of the stock images, all but `memcpy`, whose digest pins the callee of the sort's calls through the GOT. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`, and `check-digests.py`, in the gate, checks that this table, `check-image.py` and the Lean replays agree.
 
 | range (virtual address) | file offset | bytes | SHA-256 | Lean |
 | --- | --- | --- | --- | --- |

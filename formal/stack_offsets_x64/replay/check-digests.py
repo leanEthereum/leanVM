@@ -1,0 +1,199 @@
+"""Check that the three copies of the linked ranges' digests agree, and that the check rejects a mismatch.
+
+`check-image.py` pins each linked range by its address, length and SHA-256 (`STUB_SHA256`, `LINKED_RANGES`) and
+checks those digests in the linked images, outside the gate. The encoding replays (`cli/*EncodingReplay.lean`)
+compare the reassembled Lean rows with the same ranges, by digest or by the linked bytes themselves, and the
+README's table "Linked byte ranges" (`replay/README.md`) lists them. This script, which the gate runs, checks that:
+
+- the README's table lists exactly the ranges that `check-image.py` pins, with the same address, length, file
+  offset and digest, and the README states the digest of the case records that `check-image.py` pins;
+- every range that a Lean replay compares (`LEAN_REPLAYED`) appears there with the address, length and digest that
+  `check-image.py` pins, where a replay that holds the linked bytes counts with the SHA-256 of those bytes, and
+  every digest literal of the Lean replays belongs to one of them.
+
+It then runs controls that each change one copy of one digest, address or byte in memory, and each must fail.
+"""
+import hashlib
+from pathlib import Path
+import re
+import sys
+
+
+FIXTURE = Path(__file__).resolve().parent.parent
+# The pinned ranges that no Lean replay compares: `memcpy`, which no Lean module models, and the stack table,
+# whose digest `replay-stack-table.sh` compares with the output of `lake exe stack-table`.
+NOT_REPLAYED = {"memcpy", "stack table"}
+SOURCES = {
+    "check-image.py": "replay/check-image.py",
+    "README.md": "replay/README.md",
+    "admission": "cli/AdmissionEncodingReplay.lean",
+    "admission rows": "StackOffsetsX64/AdmissionImage.lean",
+    "body": "cli/BodyEncodingReplay.lean",
+    "div": "cli/DivEncodingReplay.lean",
+    "panic": "cli/PanicEncodingReplay.lean",
+    "sort entry": "cli/SortEntryEncodingReplay.lean",
+    "allocator": "cli/AllocatorEncodingReplay.lean",
+}
+HEX = r"0x[0-9a-f]+"
+DIGEST = r"[0-9a-f]{64}"
+BYTES = r"\[((?:0x[0-9a-f]{2}(?:, )?)+)\]"
+
+
+def sha256(data):
+    return hashlib.sha256(bytes(data)).hexdigest()
+
+
+def byte_list(text):
+    return [int(byte, 16) for byte in text.split(", ")]
+
+
+def pinned_ranges(source):
+    """The ranges that `check-image.py` pins, by name: address, length and digest, and the case records' digest."""
+    namespace = {"__name__": "check_image"}
+    exec(compile(source, "check-image.py", "exec"), namespace)
+    ranges = {"stub": (namespace["STUB"][0], namespace["STUB"][1] - namespace["STUB"][0], namespace["STUB_SHA256"])}
+    for name, start, size, _, digest in namespace["LINKED_RANGES"]:
+        if name in ranges:
+            raise ValueError(f"check-image.py pins {name} twice")
+        ranges[name] = (start, size, digest)
+    return ranges, namespace["CASE_RECORDS_SHA256"]
+
+
+def readme_ranges(source):
+    """The rows of the README's table "Linked byte ranges": address, end, file offset, length and digest."""
+    section = source.split("\n## Linked byte ranges\n", 1)[1].split("\n## ", 1)[0]
+    rows = []
+    for line in section.splitlines():
+        if not line.startswith("| `["):
+            continue
+        match = re.match(rf"\| `\[({HEX}), ({HEX})\)`, [^|]*\| `({HEX})` \| (\d+) \| `({DIGEST})` \|", line)
+        if match is None:
+            raise ValueError(f"README.md: unexpected row of the linked-range table: {line}")
+        start, end, offset = (int(match[i], 16) for i in (1, 2, 3))
+        rows.append((start, end, offset, int(match[4]), match[5]))
+    return rows, section
+
+
+def lean_ranges(sources):
+    """The ranges that the Lean replays compare, each as (address, length, digest, file), and the digest literals
+    that none of them accounts for."""
+    ranges = []
+    literals = {}
+    for key in ("admission", "body", "div", "panic", "sort entry", "allocator"):
+        literals[key] = re.findall(rf'"({DIGEST})"', sources[key])
+
+    def add(key, start, size, digest):
+        ranges.append((start, size, digest, SOURCES[key]))
+        if digest in literals[key]:
+            literals[key].remove(digest)
+
+    stub = re.search(rf'assembleRows directory rows \[\] ({HEX}) ({HEX})\n\s+let assembled ← assemble rows\n'
+                     rf'\s+let expected := "({DIGEST})"', sources["admission"])
+    if stub:
+        add("admission", 0x400000 + int(stub[1], 16), int(stub[2], 16) - int(stub[1], 16), stub[3])
+    selector = re.findall(rf"⟨({HEX}), {BYTES}, selectCase\w+⟩", sources["admission"])
+    if selector:
+        data = [byte for _, row in selector for byte in byte_list(row)]
+        add("admission", int(selector[0][0], 16), len(data), sha256(data))
+    rows = sources["admission rows"].split("def stockAdmissionRows", 1)[1].split("\n\n", 1)[0]
+    admission = re.findall(rf"\(({HEX}), {BYTES}\)", rows)
+    if admission:
+        data = [byte for _, row in admission for byte in byte_list(row)]
+        add("admission", int(admission[0][0], 16), len(data), sha256(data))
+    fields = (("Start", "Nat", HEX), ("Stop", "Nat", HEX), ("Digest", "String", f'"{DIGEST}"'))
+    body = [re.search(rf"private def body{field} : {kind} := ({pattern})", sources["body"])
+            for field, kind, pattern in fields]
+    if all(body):
+        start, stop = int(body[0][1], 16), int(body[1][1], 16)
+        add("body", 0x400000 + start, stop - start, body[2][1].strip('"'))
+    for address, row in re.findall(rf"\(({HEX}), {BYTES}\)", sources["div"]):
+        data = byte_list(row)
+        add("div", int(address, 16), len(data), sha256(data))
+    for start, stop, digest in re.findall(rf'⟨({HEX}), ({HEX}), "({DIGEST})"⟩', sources["panic"]):
+        add("panic", int(start, 16), int(stop, 16) - int(start, 16), digest)
+    for offset, size, digest in re.findall(rf'\("[^"]+", ({HEX}), (\d+), "({DIGEST})"\)', sources["sort entry"]):
+        add("sort entry", 0x400000 + int(offset, 16), int(size), digest)
+    for start, stop, digest in re.findall(rf'⟨"[^"]+", \w+, \w+, ({HEX}), ({HEX}),\s+"({DIGEST})"⟩',
+                                          sources["allocator"]):
+        add("allocator", int(start, 16), int(stop, 16) - int(start, 16), digest)
+    unplaced = [(SOURCES[key], digest) for key, rest in literals.items() for digest in rest]
+    return ranges, unplaced
+
+
+def digest_failures(sources):
+    """Every disagreement between the three copies, each as one message."""
+    failures = []
+    pinned, case_records = pinned_ranges(sources["check-image.py"])
+    rows, section = readme_ranges(sources["README.md"])
+    expected_rows = sorted((start, start + size, start - 0x400000, size, digest)
+                           for start, size, digest in pinned.values())
+    for row in sorted(set(expected_rows) - set(rows)):
+        failures.append(f"README.md does not list the pinned range [{row[0]:#x}, {row[1]:#x}) with digest {row[4]}")
+    for row in sorted(set(rows) - set(expected_rows)):
+        failures.append(f"README.md lists the range [{row[0]:#x}, {row[1]:#x}) with digest {row[4]}, which"
+                        " check-image.py does not pin")
+    if len(rows) != len(set(rows)):
+        failures.append("README.md lists a linked range twice")
+    if f"`{case_records}`" not in section:
+        failures.append(f"README.md does not state the case records' digest {case_records}")
+    replayed, unplaced = lean_ranges(sources)
+    for name, (start, size, digest) in sorted(pinned.items()):
+        if name not in NOT_REPLAYED and not any(entry[:3] == (start, size, digest) for entry in replayed):
+            failures.append(f"no Lean replay compares {name}, [{start:#x}, {start + size:#x}), with digest {digest}")
+    for start, size, digest, path in replayed:
+        if (start, size, digest) not in pinned.values():
+            failures.append(f"{path} compares [{start:#x}, {start + size:#x}) with digest {digest}, which"
+                            " check-image.py does not pin")
+    for path, digest in unplaced:
+        failures.append(f"{path} holds the digest {digest}, which check-digests.py does not place")
+    return failures
+
+
+def flip(text, old, new):
+    if text.count(old) != 1:
+        raise RuntimeError(f"the control's text occurs {text.count(old)} times: {old}")
+    return text.replace(old, new)
+
+
+def check_controls(sources, pinned):
+    memset = pinned["memset"][2]
+    changed_memset = ("f" if memset[0] != "f" else "e") + memset[1:]
+    controls = (
+        ("check-image.py", "the memset digest in check-image.py", memset, changed_memset,
+         f"README.md does not list the pinned range [0x400640, 0x40069e) with digest {changed_memset}"),
+        ("README.md", "the memset digest in README.md", memset, changed_memset,
+         f"README.md lists the range [0x400640, 0x40069e) with digest {changed_memset}, which check-image.py does"
+         " not pin"),
+        ("allocator", "the memset digest in AllocatorEncodingReplay.lean", memset, changed_memset,
+         f"no Lean replay compares memset, [0x400640, 0x40069e), with digest {memset}"),
+        ("README.md", "the memcpy row's address in README.md", "| `[0x4005e0, 0x400632)`", "| `[0x4005e1, 0x400633)`",
+         "README.md does not list the pinned range [0x4005e0, 0x400632) with digest " + pinned["memcpy"][2]),
+        ("div", "a byte of the divide at 0x40053e in DivEncodingReplay.lean", "(0x40053e, [0xf7, 0xf6])",
+         "(0x40053e, [0xf7, 0xf1])",
+         "no Lean replay compares allocator divl, [0x40053e, 0x400540), with digest " + pinned["allocator divl"][2]),
+        ("panic", "the end of the ud2 range in PanicEncodingReplay.lean", "⟨0x400580, 0x400582,",
+         "⟨0x400580, 0x400583,",
+         "no Lean replay compares rust_begin_unwind ud2, [0x400580, 0x400582), with digest "
+         + pinned["rust_begin_unwind ud2"][2]),
+    )
+    for key, description, old, new, expected in controls:
+        changed = dict(sources, **{key: flip(sources[key], old, new)})
+        failures = digest_failures(changed)
+        if expected not in failures:
+            raise RuntimeError(f"the digest check did not reject {description} as expected: {failures}")
+        print(f"Rejected {description}: {expected}")
+
+
+def main():
+    sources = {key: (FIXTURE / path).read_text() for key, path in SOURCES.items()}
+    failures = digest_failures(sources)
+    if failures:
+        sys.exit("error: " + "\nerror: ".join(failures))
+    pinned, _ = pinned_ranges(sources["check-image.py"])
+    print(f"check-image.py, the README's linked-range table and the Lean replays agree on the {len(pinned)} pinned"
+          f" ranges; {len(pinned) - len(NOT_REPLAYED)} of them are compared by a Lean replay.")
+    check_controls(sources, pinned)
+
+
+if __name__ == "__main__":
+    main()

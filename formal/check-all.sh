@@ -393,6 +393,9 @@ stack_offsets_x64() {
   stack_offsets_x64/replay/replay-sort-entry.sh || fail "stack_offsets_x64: replay-sort-entry.sh"
   stack_offsets_x64/replay/replay-allocator-encoding.sh || fail "stack_offsets_x64: replay-allocator-encoding.sh"
   stack_offsets_x64/replay/replay-stack-table.sh || fail "stack_offsets_x64: replay-stack-table.sh"
+  step "stack_offsets_x64: the linked ranges' digests agree in check-image.py, the Lean replays and replay/README.md" \
+    "(check-digests.py)"
+  python3 -I stack_offsets_x64/replay/check-digests.py || fail "stack_offsets_x64: check-digests.py"
   axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
     StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
     StackOffsetsX64.Admission.stockStubFileAdmissionOutcome StackOffsetsX64.Admission.stockAdmissionRunOutcome \
