@@ -1,10 +1,12 @@
+import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import signal
 import struct
 import subprocess
-import sys
+import tempfile
 import time
 
 
@@ -79,6 +81,9 @@ MEMSET_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memse
 NEXT = 0x405000
 NEXT_SYMBOL = "_ZN7x1entry7runtime4NEXT17h6b462ab609bd49c9E.0"
 HEAP_START = 0x20000000
+# The instruction before the first call, `mov %rbx,%rsi` (`48 89 de`). The start control changes its opcode byte to
+# `0x81`, which makes it `sbb $imm32,%rsi`: its four-byte immediate covers the first four bytes of the call.
+MEMCPY_START_CONTROL = (MEMCPY_CALLS[0] - 3, bytes.fromhex("48 89 de"), 1, 0x81)
 
 PROGRAM_HEADER = struct.Struct("<IIQQQQQQ")
 ADMISSION_INSTRUCTIONS = (
@@ -221,6 +226,64 @@ def check_memcpy_call_controls(data, symbols, image, layout):
         else:
             raise RuntimeError(f"memcpy call check accepted a changed {description} in {image}")
         print(f"{image}: rejected the changed {description}: {expected_error}")
+
+
+def instruction_starts(tool, image, separator):
+    """The instruction starts, as hexadecimal strings in listing order, that `tool -d --no-show-raw-insn` prints for
+    `image`, where `separator` is the character class that follows the colon of an instruction line."""
+    listing = subprocess.check_output([tool, "-d", "--no-show-raw-insn", str(image)], text=True)
+    return re.findall(rf"^ *([0-9a-f]+):{separator}", listing, re.M)
+
+
+def agreed_instruction_starts(image, llvm_objdump):
+    """The instruction starts of `image` in every executable section, which GNU objdump and `llvm-objdump` must
+    decode alike. Only the starts are compared, not the operands."""
+    gnu = instruction_starts("objdump", image, "\t")
+    if not gnu or gnu != instruction_starts(llvm_objdump, image, "[ \t]"):
+        raise ValueError("GNU and LLVM objdump decode different instruction starts")
+    return [int(start, 16) for start in gnu]
+
+
+def check_memcpy_call_starts(starts):
+    """Check that each of the four calls in `MEMCPY_CALLS` starts an instruction in the agreed disassembly `starts`,
+    so that the six bytes that `check_memcpy_calls` reads there are the call that runs."""
+    starts = set(starts)
+    for site in MEMCPY_CALLS:
+        if site not in starts:
+            raise ValueError(
+                f"the GOT call at {site:#x} is not among the instruction starts that GNU and LLVM objdump decode"
+            )
+
+
+def check_memcpy_call_start_control(data, symbols, image, layout, llvm_objdump):
+    # The control changes the opcode of the `mov` before the first call so that its immediate covers the call. The
+    # bytes of the four calls stay, so `check_memcpy_calls` accepts the copy, and both disassemblers still decode the
+    # same starts. Only the check that each call starts an instruction must reject it.
+    _, _, loads = layout
+    address, expected, index, replacement = MEMCPY_START_CONTROL
+    offset = load_offset(loads, address, len(expected), READ_EXECUTE, "instruction before the first GOT call")
+    if data[offset : offset + len(expected)] != expected:
+        raise RuntimeError(f"the instruction at {address:#x} in {image} is not the expected mov %rbx,%rsi")
+    changed = bytearray(data)
+    changed[offset + index] = replacement
+    check_memcpy_calls(changed, symbols, layout)
+    expected_error = (
+        f"the GOT call at {MEMCPY_CALLS[0]:#x} is not among the instruction starts that GNU and LLVM objdump decode"
+    )
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "start-control.elf"
+        path.write_bytes(changed)
+        try:
+            check_memcpy_call_starts(agreed_instruction_starts(path, llvm_objdump))
+        except ValueError as error:
+            if str(error) != expected_error:
+                raise RuntimeError(f"unexpected GOT call start control failure in {image}") from error
+        else:
+            raise RuntimeError(f"GOT call start check accepted a mov whose immediate covers a call in {image}")
+    print(
+        f"{image}: rejected the byte at {address + index:#x} changed to {replacement:#x}, which makes the mov at"
+        f" {address:#x} cover the call at {MEMCPY_CALLS[0]:#x}: {expected_error}"
+    )
 
 
 def image_layout(data, stack_size):
@@ -561,9 +624,17 @@ def check_live_guard(image):
 
 
 def main():
-    stock_admission = sys.argv[1:2] == ["--stock-admission"]
-    table_path, image, small_image, inspect_image = sys.argv[2 if stock_admission else 1:]
-    expected = Path(table_path).read_bytes()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--stock-admission", action="store_true")
+    parser.add_argument("--llvm-objdump", required=True)
+    parser.add_argument("table")
+    parser.add_argument("image")
+    parser.add_argument("small_image")
+    parser.add_argument("inspect_image")
+    arguments = parser.parse_args()
+    stock_admission, image = arguments.stock_admission, arguments.image
+    small_image, inspect_image = arguments.small_image, arguments.inspect_image
+    expected = Path(arguments.table).read_bytes()
     for name, stack_size in (
         (image, STACK_SIZE),
         (small_image, PAGE_SIZE),
@@ -603,6 +674,11 @@ def main():
                 " 0x400640, and the file-backed initial NEXT word at 0x405000 is 0x20000000"
             )
             check_allocator_got_and_cursor_controls(data, symbols, name, layout)
+            starts = agreed_instruction_starts(name, arguments.llvm_objdump)
+            print(f"{name}: GNU and LLVM objdump decode the same {len(starts)} instruction starts")
+            check_memcpy_call_starts(starts)
+            print(f"{name}: the four GOT calls at {', '.join(f'{site:#x}' for site in MEMCPY_CALLS)} are among them")
+            check_memcpy_call_start_control(data, symbols, name, layout, arguments.llvm_objdump)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size
         mutations = [
