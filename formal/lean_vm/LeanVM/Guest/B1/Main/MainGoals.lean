@@ -27,8 +27,8 @@ For a statement `s` held by a witness `w` under the IV `iv`:
 * the coverage table's word at each slot is `g` to the global index of the claim that takes it
   (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
   then child by child;
-* the tables hold the declared claims then the duplicates, a claim its digest's two cells
-  (`digestCells`), `da_digests` the children's DA digests then the own one (`hOwnDa`), the
+* the tables hold the declared claims then the duplicates, a claim its five cells
+  (`Vector.toList`), `da_digests` the children's DA digests then the own one (`hOwnDa`), the
   children's buffers their statements' digests, fresh claims and deferred claims;
 * a claim list's digest is its cells' (`claimList_cells`).
 -/

@@ -603,7 +603,7 @@ theorem sphincs_covered (hm : MemOk rd)
     omega
 
 /-- **The decoded witness holds the decoded signature claims** (`SignatureClaimsHeld`): the raw
-signatures' claims are their checks' cells' digests (`sigsXmss_claims`). -/
+signatures' claims are the ones their checks write (`sigsXmss_claims`). -/
 theorem signatures_held (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     SignatureClaimsHeld (decStmt σ rd) (decWit σ rd wX wS wD wV wA) :=

@@ -36,7 +36,7 @@ import Mathlib.Tactic.Ring
 `RawXData nrx X cv tb bb Lin`: per raw leanXMSS signature `i < nrx`, its slot below `X` (the
 leanXMSS region's size), the public key, message and signature (verifying), and on every memory
 defined below `2^23` holding the caller's words `Lin`: the coverage word at `cv + slot i` is
-`g^i`, the claim's digest cells at `tb + CLAIM_CELLS · slot i`, the window table at `bb`; those
+`g^i`, the claim's cells at `tb + CLAIM_CELLS · slot i`, the window table at `bb`; those
 words are among `Lin`'s.
 `RawSData nrs Y X nrx cv tb bb Lin`: per raw leanSPHINCS signature `j < nrs`, its slot below `Y`,
 the coverage word at `cv + X + slot j` is `g^(nrx + j)`, the claim at `tb + CLAIM_CELLS · slot j`,
