@@ -486,12 +486,12 @@ noncomputable def spIndicesOf (ρ : SphName → E) : List ℕ :=
   (List.range spTrees).map fun c => 32 * spFwArm ρ (2 * c + 1) + spFwArm ρ (2 * c)
 
 /-- What `Sphincs.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
-def spMdOf (d : Sphincs.Bytes) : ℕ × List ℕ :=
+def spMdOf (d : HashSig.HashInput) : ℕ × List ℕ :=
   (Sphincs.toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5,
     (List.range Sphincs.forsTreeCount).map fun c =>
       Sphincs.toNat (d.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
 
-theorem messageDigest_eq (π : KeccakState → KeccakState) (R P root msg : Sphincs.Bytes) :
+theorem messageDigest_eq (π : KeccakState → KeccakState) (R P root msg : HashSig.HashInput) :
     Id.run (Sphincs.messageDigest (m := Id) π R P root msg) =
       spMdOf (Id.run (Sphincs.keccak (m := Id) π (Sphincs.messageDigestInput R P root msg))) := rfl
 

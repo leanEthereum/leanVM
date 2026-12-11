@@ -29,6 +29,7 @@ The signature the check reads (`spSigBytes`) is such a concatenation (`spSigByte
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics Sphincs
+open HashSig (HashInput)
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ variable (π : KeccakState → KeccakState)
 
 /-- **A layer reaches its root**: its WOTS+C signature, the counter and the chains, reaches the leaf
 `pk`, and the path climbs from it to `root`. -/
-theorem verifyLayer_of {P : Bytes} {index l : Nat} {M ctr chains path pk root : Bytes}
+theorem verifyLayer_of {P : HashInput} {index l : Nat} {M ctr chains path pk root : HashInput}
     (hctr : ctr.length = 4) (hch : chains.length = chainCount * valueBytes)
     (hw : Id.run (wotsPublicKeyFromSignature (m := Id) π P l (position index l).1 (position index l).2 M
       (ctr ++ chains)) = some pk)
@@ -49,12 +50,12 @@ theorem verifyLayer_of {P : Bytes} {index l : Nat} {M ctr chains path pk root : 
   exact congrArg some hc
 
 /-- **Verification by parts**: the digest, the FORS key, the three layers, the top root. -/
-theorem verifyBytes_of {pk msg R fors L0 L1 L2 : Bytes} (hpk : pk.length = 36) (hm : msg.length = 36)
+theorem verifyBytes_of {pk msg R fors L0 L1 L2 : HashInput} (hpk : pk.length = 36) (hm : msg.length = 36)
     (hR : R.length = valueBytes) (hf : fors.length = forsTreeCount * (forsTreeHeight + 1) * valueBytes)
     (h0 : L0.length = 4 + chainCount * valueBytes + 5 * valueBytes)
     (h1 : L1.length = 4 + chainCount * valueBytes + 5 * valueBytes)
     (h2 : L2.length = 4 + chainCount * valueBytes + 18 * valueBytes)
-    {index : Nat} {indices : List Nat} {M0 M1 M2 : Bytes}
+    {index : Nat} {indices : List Nat} {M0 M1 M2 : HashInput}
     (hd : Id.run (messageDigest (m := Id) π R (pk.take valueBytes) (pk.drop valueBytes) msg) =
       (index, indices))
     (hF : Id.run (forsPublicKeyFromSignature (m := Id) π (pk.take valueBytes) (position index 0).1
@@ -83,7 +84,7 @@ theorem verifyBytes_of {pk msg R fors L0 L1 L2 : Bytes} (hpk : pk.length = 36) (
 /-! ## The signature the check reads -/
 
 /-- `n` pieces of `k` bytes each have `n k` bytes. -/
-theorem length_flatMap_range {f : ℕ → Bytes} {k : ℕ} (hf : ∀ i, (f i).length = k) :
+theorem length_flatMap_range {f : ℕ → HashInput} {k : ℕ} (hf : ∀ i, (f i).length = k) :
     ∀ n, ((List.range n).flatMap f).length = n * k
   | 0 => by simp
   | n + 1 => by
@@ -91,7 +92,7 @@ theorem length_flatMap_range {f : ℕ → Bytes} {k : ℕ} (hf : ∀ i, (f i).le
     simp [hf, Nat.succ_mul]
 
 /-- Piece `i` of `n` pieces of `k` bytes. -/
-theorem drop_take_flatMap {f : ℕ → Bytes} {k : ℕ} (hf : ∀ i, (f i).length = k) : ∀ n i, i < n →
+theorem drop_take_flatMap {f : ℕ → HashInput} {k : ℕ} (hf : ∀ i, (f i).length = k) : ∀ n i, i < n →
     (((List.range n).flatMap f).drop (k * i)).take k = f i
   | 0, _, h => absurd h (Nat.not_lt_zero _)
   | n + 1, i, h => by
@@ -110,7 +111,7 @@ theorem drop_take_flatMap {f : ℕ → Bytes} {k : ℕ} (hf : ∀ i, (f i).lengt
       rw [List.drop_left' (by rw [hA, Nat.mul_comm]), List.take_of_length_le (by simp [hf])]
 
 /-- **`n` pieces of `k > 0` bytes cut in chunks of `k`** are the pieces. -/
-theorem chunks_flatMap {f : ℕ → Bytes} {k : ℕ} (hk : 0 < k) (hf : ∀ i, (f i).length = k) (n : ℕ) :
+theorem chunks_flatMap {f : ℕ → HashInput} {k : ℕ} (hk : 0 < k) (hf : ∀ i, (f i).length = k) (n : ℕ) :
     chunks ((List.range n).flatMap f) k = (List.range n).map f := by
   unfold chunks
   rw [length_flatMap_range hf, show (n * k + k - 1) / k = n by
@@ -119,20 +120,20 @@ theorem chunks_flatMap {f : ℕ → Bytes} {k : ℕ} (hk : 0 < k) (hf : ∀ i, (
   exact List.map_congr_left fun i hi => drop_take_flatMap hf n i (List.mem_range.mp hi)
 
 /-- The FORS signature: per tree its secret and its path. -/
-noncomputable def spForsBytes (ρ : SphName → E) : Bytes :=
+noncomputable def spForsBytes (ρ : SphName → E) : HashInput :=
   (List.range forsTreeCount).flatMap fun ch => slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) ++
     (List.range forsTreeHeight).flatMap fun z => slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1)))
 
 /-- Layer `l`'s chains' values. -/
-noncomputable def spChainBytes (ρl : LName → E) : Bytes :=
+noncomputable def spChainBytes (ρl : LName → E) : HashInput :=
   (List.range chainCount).flatMap fun i => spChainValue ρl i
 
 /-- Layer `l`'s path. -/
-noncomputable def spPathBytes (ρ : SphName → E) (l : ℕ) : Bytes :=
+noncomputable def spPathBytes (ρ : SphName → E) (l : ℕ) : HashInput :=
   (List.range (layerHeights.getD l 0)).flatMap fun z => slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))
 
 /-- Layer `l`'s signature: its counter, its chains, its path. -/
-noncomputable def spLayerBytes (ρ : SphName → E) (ρl : ℕ → LName → E) (l : ℕ) : Bytes :=
+noncomputable def spLayerBytes (ρ : SphName → E) (ρl : ℕ → LName → E) (l : ℕ) : HashInput :=
   spCounterBytes (ρl l) ++ spChainBytes (ρl l) ++ spPathBytes ρ l
 
 theorem spSigBytes_eq (ρ : SphName → E) (ρl : ℕ → LName → E) :

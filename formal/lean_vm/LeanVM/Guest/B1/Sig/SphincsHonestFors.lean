@@ -35,15 +35,15 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHa
 /-! ## A climb's nodes -/
 
 /-- Node `z` of the climb from `v` at the index `s` over the siblings `sib`. -/
-def climbAt (node : ℕ → ℕ → Sphincs.Bytes → Id Sphincs.Bytes) (v : Sphincs.Bytes) (s : ℕ)
-    (sib : ℕ → Sphincs.Bytes) : ℕ → Sphincs.Bytes
+def climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
+    (sib : ℕ → HashSig.HashInput) : ℕ → HashSig.HashInput
   | 0 => v
   | z + 1 => Id.run (node (z + 1) (s / 2 ^ (z + 1))
       (if s / 2 ^ z % 2 = 0 then climbAt node v s sib z ++ sib z else sib z ++ climbAt node v s sib z))
 
 /-- **A climb reaches its last node.** -/
-theorem climb_climbAt (node : ℕ → ℕ → Sphincs.Bytes → Id Sphincs.Bytes) (v : Sphincs.Bytes) (s : ℕ)
-    (sib : ℕ → Sphincs.Bytes) (n : ℕ) :
+theorem climb_climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
+    (sib : ℕ → HashSig.HashInput) (n : ℕ) :
     Id.run (Sphincs.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
   climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
 

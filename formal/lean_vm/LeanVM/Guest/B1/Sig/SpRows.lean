@@ -27,7 +27,7 @@ encoding's digits are the nibbles of the encoding row's output value (`sp_digits
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs
-open HashSig (bigEndian address)
+open HashSig (HashInput bigEndian address)
 
 @[expose] public section
 
@@ -44,22 +44,22 @@ theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 18 :=
 
 /-- **Keccak-256 of a message shorter than a block**, in `Id`: the digest of one permutation of
 its padded block. -/
-theorem sp_keccak_one (data : Bytes) (h : data.length < 136) :
+theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
     Id.run (Sphincs.keccak (m := Id) keccakF1600 data) =
       digestBytes (digestOf (keccakF1600 (xorRate zeroState (padBlock data)))) := by
   rw [← keccak256_one data h]
   rfl
 
 /-- **`Th(P, ADRS, x)` is one step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
-theorem sp_th_kstep {P adr x : Bytes} (h : (P ++ adr ++ x).length < 136) :
+theorem sp_th_kstep {P adr x : HashInput} (h : (P ++ adr ++ x).length < 136) :
     Id.run (tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
   show (Id.run (Sphincs.keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
   rw [sp_keccak_one _ h, kstep, outputValue_eq_take]
   rfl
 
 /-- **A chain is its steps' walk**, from a value of 18 bytes, over `P ‖ ADRS(chain i, step j)`. -/
-theorem sp_chain_kWalk {P : Bytes} (hP : P.length = 18) (layer tree leaf i : ℕ) :
-    ∀ (n start : ℕ) (x : Bytes), x.length = 18 →
+theorem sp_chain_kWalk {P : HashInput} (hP : P.length = 18) (layer tree leaf i : ℕ) :
+    ∀ (n start : ℕ) (x : HashInput), x.length = 18 →
       Id.run (chain (m := Id) keccakF1600 P layer tree leaf i x start (start + n)) =
         kWalk (fun j => P ++ address layer tree AddressType.chain leaf i j) start n x
   | 0, start, x, _ => by simp [chain, kWalk]
@@ -79,14 +79,14 @@ theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
   simp
 
 /-- A tree node, over two children's 36 bytes. -/
-theorem sp_treeNode_kstep {P : Bytes} (hP : P.length = 18) (layer tree z i : ℕ) {x : Bytes}
+theorem sp_treeNode_kstep {P : HashInput} (hP : P.length = 18) (layer tree z i : ℕ) {x : HashInput}
     (hx : x.length = 36) :
     Id.run (treeNode (m := Id) keccakF1600 P layer tree z i x) =
       kstep (P ++ address layer tree AddressType.tree 0 z i) x :=
   sp_th_kstep (by simp [hP, hx])
 
 /-- A FORS node or leaf, over at most 36 bytes. -/
-theorem sp_forsNode_kstep {P : Bytes} (hP : P.length = 18) (tree leaf c z i : ℕ) {x : Bytes}
+theorem sp_forsNode_kstep {P : HashInput} (hP : P.length = 18) (tree leaf c z i : ℕ) {x : HashInput}
     (hx : x.length ≤ 36) :
     Id.run (forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
       kstep (P ++ address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i)) x :=
@@ -94,7 +94,7 @@ theorem sp_forsNode_kstep {P : Bytes} (hP : P.length = 18) (tree leaf c z i : �
 
 /-! ## The digits -/
 
-theorem foldl_toNat (b : Bytes) : ∀ init : ℕ,
+theorem foldl_toNat (b : HashInput) : ∀ init : ℕ,
     b.foldl (fun v byte => 256 * v + byte.toNat) init = init * 256 ^ b.length + toNat b := by
   induction b with
   | nil => intro; simp [toNat]
@@ -104,11 +104,11 @@ theorem foldl_toNat (b : Bytes) : ∀ init : ℕ,
     rw [ih, ih (256 * 0 + c.toNat), List.length_cons, pow_succ]
     ring
 
-theorem toNat_append (a b : Bytes) : toNat (a ++ b) = toNat a * 256 ^ b.length + toNat b := by
+theorem toNat_append (a b : HashInput) : toNat (a ++ b) = toNat a * 256 ^ b.length + toNat b := by
   simp only [toNat, List.foldl_append]
   exact foldl_toNat b _
 
-theorem toNat_lt (a : Bytes) : toNat a < 256 ^ a.length := by
+theorem toNat_lt (a : HashInput) : toNat a < 256 ^ a.length := by
   induction a using List.reverseRecOn with
   | nil => simp [toNat]
   | append_singleton a c ih =>
@@ -120,7 +120,7 @@ theorem toNat_lt (a : Bytes) : toNat a < 256 ^ a.length := by
     nlinarith
 
 /-- Byte `k` of a big-endian number. -/
-theorem toNat_div_mod (d : Bytes) {k : ℕ} (hk : k < d.length) :
+theorem toNat_div_mod (d : HashInput) {k : ℕ} (hk : k < d.length) :
     toNat d / 256 ^ (d.length - 1 - k) % 256 = (d[k]).toNat := by
   have e : d = (d.take k ++ [d[k]]) ++ d.drop (k + 1) := by
     rw [List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hk, List.take_append_drop]
@@ -140,11 +140,11 @@ theorem toNat_div_mod (d : Bytes) {k : ℕ} (hk : k < d.length) :
   omega
 
 /-- Nibble `i` of a byte string: byte `i / 2`'s high nibble at `i` even, else its low. -/
-def nibble (o : Bytes) (i : ℕ) : ℕ :=
+def nibble (o : HashInput) (i : ℕ) : ℕ :=
   if i % 2 = 0 then (o.getD (i / 2) 0).toNat / 16 else (o.getD (i / 2) 0).toNat % 16
 
 /-- **The digits are the nibbles of the encoding row's output value**. -/
-theorem sp_digits_nibbles {P : Bytes} (layer tree leaf : ℕ) {M counter : Bytes}
+theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : HashInput}
     (h : (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter).length < 136) :
     Id.run (digits (m := Id) keccakF1600 P layer tree leaf M counter) =
       (List.range chainCount).map (nibble (outputValue (keccakF1600 (xorRate zeroState
