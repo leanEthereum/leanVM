@@ -7,7 +7,7 @@ import Kraken.X64.PrintATT
 # The encoding replay of the allocator rows
 
 `lake exe allocator-encoding` (run by `replay/replay-allocator-encoding.sh`) prints the rows of `__rust_alloc`,
-`__rust_alloc_zeroed` and `memset` (`rustAllocCode`, `allocZeroedCode`, `memsetCode`), each row after the labels
+`__rust_alloc_zeroed` and `memset` (`rustAllocCode`, `rustAllocZeroedCode`, `memsetCode`), each row after the labels
 bound at its address, with Kraken's AT&T printer, with three exceptions. Kraken prints the GOT jump without the `*`
 that GNU as requires for an indirect jump, so the replay writes `jmp *0x473b(%rip)`. A NOP row of at most 11 bytes
 is rendered as GNU as `.nops n`; a longer one, which `.nops` would split, as the bytes of the single long NOP that
@@ -38,7 +38,7 @@ private structure Slice where
 private def slices : List Slice :=
   [ ⟨"__rust_alloc", rustAllocCode, rustAllocLabels, 0x400520, 0x400575,
       "dc309fbd3373068c31eb9a30a2bebeab4abfa86a03c261c77b4fb642aa9a0fe8"⟩
-  , ⟨"__rust_alloc_zeroed", allocZeroedCode, allocZeroedLabels, 0x400590, 0x4005d8,
+  , ⟨"__rust_alloc_zeroed", rustAllocZeroedCode, rustAllocZeroedLabels, 0x400590, 0x4005d8,
       "fffa51b996e64b84f50506b28cdf1249c5690f6509e5cbb4c6b501f32892f39e"⟩
   , ⟨"memset", memsetCode, memsetLabels, 0x400640, 0x40069e,
       "703be714605af6c304f59d9124ceaf62968ccffbc6432ecb0aed07ae2cb812b7"⟩ ]

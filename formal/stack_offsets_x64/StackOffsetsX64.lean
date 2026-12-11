@@ -145,9 +145,10 @@ at most: a deleted or renamed result fails the build and that check.
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Allocator.rustAllocTextAt
 
-/-- info: 'StackOffsetsX64.Allocator.allocZeroedTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'StackOffsetsX64.Allocator.rustAllocZeroedTextAt' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms StackOffsetsX64.Allocator.allocZeroedTextAt
+#print axioms StackOffsetsX64.Allocator.rustAllocZeroedTextAt
 
 /-- info: 'StackOffsetsX64.Allocator.memsetTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -166,17 +167,25 @@ at most: a deleted or renamed result fails the build and that check.
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Allocator.rustAllocReturns
 
-/-- info: 'StackOffsetsX64.Allocator.allocZeroedReachesMemsetOrReturnsNull' depends on axioms:
+/-- info: 'StackOffsetsX64.Allocator.rustAllocZeroedReachesMemsetOrReturnsNull' depends on axioms:
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms StackOffsetsX64.Allocator.allocZeroedReachesMemsetOrReturnsNull
+#print axioms StackOffsetsX64.Allocator.rustAllocZeroedReachesMemsetOrReturnsNull
 
 /-- info: 'StackOffsetsX64.Allocator.memsetQwordIteration' depends on axioms:
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Allocator.memsetQwordIteration
 
-/-- info: 'StackOffsetsX64.Allocator.memsetFills' depends on axioms:
-  [propext, Classical.choice, Quot.sound] -/
+/-- info: 'StackOffsetsX64.Allocator.memsetFills' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Allocator.memsetFills
+
+/-- info: 'StackOffsetsX64.Allocator.allocatorTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.allocatorTextAt
+
+/-- info: 'StackOffsetsX64.Allocator.allocatorPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.allocatorPremisesSatisfiable

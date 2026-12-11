@@ -11,28 +11,37 @@ import all Kraken.Mem
 # The allocator path of the stack_offsets image
 
 The linked `__rust_alloc` (`0x400520` to `0x400575`), `__rust_alloc_zeroed` (`0x400590` to `0x4005d8`) and
-`memset` (`0x400640` to `0x40069e`) are laid out as Kraken directive rows (`rustAllocCode`, `allocZeroedCode`,
+`memset` (`0x400640` to `0x40069e`) are laid out as Kraken directive rows (`rustAllocCode`, `rustAllocZeroedCode`,
 `memsetCode`). `decide +kernel` over `TextLookup` places each in an executable (`rustAllocTextAt`,
-`allocZeroedTextAt`, `memsetTextAt`), and computes from the rows the jump targets (`allocatorBranchTargets`) and
+`rustAllocZeroedTextAt`, `memsetTextAt`), and computes from the rows the jump targets (`allocatorBranchTargets`) and
 the RIP-relative ones: the bump cursor `NEXT` at `0x405000` and the GOT slot of `memset` at `0x404d10`
 (`allocatorRipTargets`). The bytes of each row rest on the encoding replay `replay/replay-allocator-encoding.sh`.
 Kraken prints the GOT jump as `jmp 0x473b(%rip)`, without the `*` that GNU as requires, and the NOP rows as
 `nop n`; the replay renders those rows itself.
 
-Under explicit premises on the state, each run below goes straight to the address it names:
+Under explicit premises on the state, each run below goes straight to the address it names. The cursor bounds
+come from the fixture's runtime (`replay/src/runtime.rs`): `NEXT` starts at `HEAP_START`, `0x20000000`, and an
+allocation advances it only up to `HEAP_END`, `0x78000000`.
 
 * `rustAllocReturns`: `__rust_alloc` with alignment 8 and the cursor at most `0x78000000` returns the cursor
   rounded up to 8 and advances `NEXT` by the size when the block ends at or below `0x78000000`, and returns zero
-  with memory unchanged otherwise.
-* `allocZeroedReachesMemsetOrReturnsNull`: `__rust_alloc_zeroed` with the cursor in the arena advances `NEXT` and
-  jumps through the GOT to `memset` with the arguments (block, 0, size), or returns zero.
+  with memory unchanged otherwise. A cursor below `2 ^ 32` selects the `div %esi` path, so the `div %rsi` path is
+  unreachable under the runtime's bounds.
+* `rustAllocZeroedReachesMemsetOrReturnsNull`: `__rust_alloc_zeroed` with a nonzero cursor at most `0x78000000`
+  advances `NEXT` and jumps through the GOT to `memset` with the arguments (block, 0, size), or returns zero. The
+  function has no overflow check, so the theorem takes the premise `noWrap`, that the rounded cursor plus the size
+  is below `2 ^ 64`: Rust's `Layout` keeps a size at most `isize::MAX`, which gives it for a cursor at most
+  `0x78000000`.
 * `memsetQwordIteration` and `memsetFills`: one iteration of `memset`'s qword loop, and its whole qword path, which
-  for an aligned destination and a length `8 * count` stores the repeated fill byte at each qword (`fillWords`)
-  and returns the destination.
+  for an aligned destination and a length `8 * count` stores the low byte of RSI, repeated eight times, at each
+  qword (`fillWords`) and returns the destination. `memsetFills` applies only to a length that is a multiple of 8.
+* `allocatorTextAt` and `allocatorPremisesSatisfiable`: one executable places the body and the three functions
+  together, and one machine state with it meets every premise of the three run theorems at once.
 
-Not proved here: `__rust_alloc` with a cursor of `2 ^ 32` or more (its `divq` path) or another alignment,
-`memset`'s byte path for an unaligned destination or length, any statement over every prefix of a run, and the
-page permissions of the image.
+Not proved here: the composition of `__rust_alloc_zeroed` with `memset`, whose run would need `memsetFills` for
+any size; `__rust_alloc` with a cursor of `2 ^ 32` or more (its `div %rsi` path) or another alignment; `memset`'s
+byte path for an unaligned destination or length; any statement over every prefix of a run; and the page
+permissions of the image.
 -/
 
 @[expose] public section
@@ -68,6 +77,17 @@ theorem rowsStep {code : List (Int64 × Kraken.Sized Directive)} {labels : List 
   have labels := TextLookup.interp_labels_append ((labels.filter (·.2 == pc)).map Prod.fst) [instr] s pc
     (fun pc s => next ⟨s, pc⟩)
   simpa only [List.map_map, Function.comp_def] using labels
+
+/-- `RowsAt code labels e` from the two kernel-checkable tables: each row's keys at its address, and each label's
+address. -/
+private theorem RowsAt.of_all {code : List (Int64 × Kraken.Sized Directive)} {labels : List (Label × Int64)}
+    {e : Executable}
+    (rows : code.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt e pc = TextLookup.keys (labelsAt labels pc ++ [instr]))) = true)
+    (labelRows : labels.all (fun (name, addr) => decide (TextLookup.labelAt e name = some addr)) = true) :
+    RowsAt code labels e where
+  directiveAt _ _ row := TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp rows _ row))
+  labelAt _ _ label := TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp labelRows _ label))
 
 /-- The 28 rows of `__rust_alloc`, from `0x400520` to `0x400575`. -/
 def rustAllocCode : List (Int64 × Kraken.Sized Directive) :=
@@ -122,14 +142,11 @@ private theorem rustAllocLabelRows :
   decide +kernel
 
 /-- `rustAllocText` satisfies `RustAllocAt`. -/
-theorem rustAllocTextAt : RustAllocAt rustAllocText where
-  directiveAt _ _ row :=
-    TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp rustAllocRows _ row))
-  labelAt _ _ label :=
-    TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp rustAllocLabelRows _ label))
+theorem rustAllocTextAt : RustAllocAt rustAllocText :=
+  RowsAt.of_all rustAllocRows rustAllocLabelRows
 
 /-- The 20 rows of `__rust_alloc_zeroed`, from `0x400590` to `0x4005d8`. -/
-def allocZeroedCode : List (Int64 × Kraken.Sized Directive) :=
+def rustAllocZeroedCode : List (Int64 × Kraken.Sized Directive) :=
   [ (0x400590, ⟨⸨dir| mov 0x4a69(%rip),%rcx⸩, 7⟩)
   , (0x400597, ⟨⸨dir| mov %ecx,%edx⸩, 2⟩)
   , (0x400599, ⟨⸨dir| and $0x7,%edx⸩, 3⟩)
@@ -152,32 +169,29 @@ def allocZeroedCode : List (Int64 × Kraken.Sized Directive) :=
   , (0x4005d7, ⟨⸨dir| ret⸩, 1⟩) ]
 
 /-- The jump target of `__rust_alloc_zeroed`, bound to a label named after its address. -/
-def allocZeroedLabels : List (Label × Int64) :=
+def rustAllocZeroedLabels : List (Label × Int64) :=
   [("zeroed_4005d5", 0x4005d5)]
 
 /-- `__rust_alloc_zeroed` as an executable at `0x400590`. -/
-def allocZeroedText : Executable := rowsText 0x400590 allocZeroedCode allocZeroedLabels
+def rustAllocZeroedText : Executable := rowsText 0x400590 rustAllocZeroedCode rustAllocZeroedLabels
 
 /-- `__rust_alloc_zeroed` placed in `e`. -/
-abbrev AllocZeroedAt (e : Executable) : Prop := RowsAt allocZeroedCode allocZeroedLabels e
+abbrev RustAllocZeroedAt (e : Executable) : Prop := RowsAt rustAllocZeroedCode rustAllocZeroedLabels e
 
-private theorem allocZeroedRows :
-    allocZeroedCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt allocZeroedText pc =
-        TextLookup.keys (labelsAt allocZeroedLabels pc ++ [instr]))) = true := by
+private theorem rustAllocZeroedRows :
+    rustAllocZeroedCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt rustAllocZeroedText pc =
+        TextLookup.keys (labelsAt rustAllocZeroedLabels pc ++ [instr]))) = true := by
   decide +kernel
 
-private theorem allocZeroedLabelRows :
-    allocZeroedLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt allocZeroedText name = some addr)) = true := by
+private theorem rustAllocZeroedLabelRows :
+    rustAllocZeroedLabels.all (fun (name, addr) =>
+      decide (TextLookup.labelAt rustAllocZeroedText name = some addr)) = true := by
   decide +kernel
 
-/-- `allocZeroedText` satisfies `AllocZeroedAt`. -/
-theorem allocZeroedTextAt : AllocZeroedAt allocZeroedText where
-  directiveAt _ _ row :=
-    TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp allocZeroedRows _ row))
-  labelAt _ _ label :=
-    TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp allocZeroedLabelRows _ label))
+/-- `rustAllocZeroedText` satisfies `RustAllocZeroedAt`. -/
+theorem rustAllocZeroedTextAt : RustAllocZeroedAt rustAllocZeroedText :=
+  RowsAt.of_all rustAllocZeroedRows rustAllocZeroedLabelRows
 
 /-- The 26 rows of `memset`, from `0x400640` to `0x40069e`. The NOP rows at `0x400653` and `0x400687` are
 Kraken's `nop n`. -/
@@ -232,11 +246,8 @@ private theorem memsetLabelRows :
   decide +kernel
 
 /-- `memsetText` satisfies `MemsetAt`. -/
-theorem memsetTextAt : MemsetAt memsetText where
-  directiveAt _ _ row :=
-    TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp memsetRows _ row))
-  labelAt _ _ label :=
-    TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp memsetLabelRows _ label))
+theorem memsetTextAt : MemsetAt memsetText :=
+  RowsAt.of_all memsetRows memsetLabelRows
 
 /-- The address and the target of a row with a RIP-relative memory operand and a numeric displacement:
 `pc + size + displacement`. -/
@@ -254,8 +265,8 @@ theorem allocatorBranchTargets :
     rustAllocCode.filterMap (fun row => (Body.branchLabel? row).bind fun (pc, name) =>
       (rustAllocLabels.lookup name).map (pc, ·)) =
       [(0x40052e, 0x40053a), (0x400538, 0x400540), (0x400562, 0x40056a)] ∧
-    allocZeroedCode.filterMap (fun row => (Body.branchLabel? row).bind fun (pc, name) =>
-      (allocZeroedLabels.lookup name).map (pc, ·)) = [(0x4005b9, 0x4005d5), (0x4005c5, 0x4005d5)] ∧
+    rustAllocZeroedCode.filterMap (fun row => (Body.branchLabel? row).bind fun (pc, name) =>
+      (rustAllocZeroedLabels.lookup name).map (pc, ·)) = [(0x4005b9, 0x4005d5), (0x4005c5, 0x4005d5)] ∧
     memsetCode.filterMap (fun row => (Body.branchLabel? row).bind fun (pc, name) =>
       (memsetLabels.lookup name).map (pc, ·)) =
       [ (0x40064a, 0x40066e), (0x40064f, 0x40069d), (0x40066a, 0x400660), (0x40066c, 0x40069d)
@@ -266,7 +277,7 @@ theorem allocatorBranchTargets :
 through the GOT slot at `0x404d10`. -/
 theorem allocatorRipTargets :
     rustAllocCode.filterMap ripTarget? = [(0x400520, 0x405000), (0x40056a, 0x405000)] ∧
-    allocZeroedCode.filterMap ripTarget? = [(0x400590, 0x405000), (0x4005bb, 0x405000), (0x4005cf, 0x404d10)] ∧
+    rustAllocZeroedCode.filterMap ripTarget? = [(0x400590, 0x405000), (0x4005bb, 0x405000), (0x4005cf, 0x404d10)] ∧
     memsetCode.filterMap ripTarget? = [] := by
   decide +kernel
 
@@ -391,8 +402,6 @@ private theorem differenceZero (a b : BitVec 64) : (a - b == BitVec.zero 64) = d
   · simp [eq]
   · have : a - b ≠ 0#64 := by bv_omega
     simp [eq, this, BitVec.zero_eq]
-
-private theorem truncate64 (x : BitVec 64) : x.truncate 64 = x := BitVec.setWidth_eq x
 
 private theorem isZero (x : BitVec 64) : (x == 0#64) = decide (x = 0#64) := by
   by_cases zero : x = 0#64 <;> simp [zero]
@@ -691,7 +700,8 @@ private theorem toIntSmall (x : BitVec 64) (small : x.toNat < 2 ^ 63) : x.toInt 
 
 /-- `__rust_alloc` returns on its eight-byte-alignment path. For an executable that places `__rust_alloc`, when
 the eight bytes of `NEXT` at `0x405000` hold `cursor`, at most `0x78000000`, the alignment in RSI is 8, the eight
-bytes at RSP hold `returnAddress`, and that slot is apart from `NEXT`: running from `0x400520` eventually reaches
+bytes at RSP hold `returnAddress`, and, when the allocation fits, that slot is apart from `NEXT`: running from
+`0x400520` eventually reaches
 `returnAddress` with RSP eight bytes up, only scratch registers, the flags and memory changed, and either, when
 `cursor` rounded up to 8 plus the size in RDI is at most `0x78000000`, RAX the rounded cursor and `NEXT` that sum,
 or RAX zero and memory unchanged. -/
@@ -699,7 +709,8 @@ theorem rustAllocReturns {e : Executable} (placed : RustAllocAt e) (s : MachineD
     (nextSlot : s.dmem.loadInt 0x405000#64 8 = some (cursor : Int)) (arena : cursor ≤ 0x78000000)
     (align : s.regs.rsi = 8) (returnAddress : Int64)
     (returnSlot : s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (returnAddress.toBitVec.toNat : Int))
-    (apart : s.regs.rsp.toNat + 8 ≤ 0x405000 ∨ 0x405008 ≤ s.regs.rsp.toNat ∧ s.regs.rsp.toNat + 8 ≤ 2 ^ 64) :
+    (apart : alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 →
+      s.regs.rsp.toNat + 8 ≤ 0x405000 ∨ 0x405008 ≤ s.regs.rsp.toNat ∧ s.regs.rsp.toNat + 8 ≤ 2 ^ 64) :
     Eventually (step1 e) (RustAllocReturned s cursor returnAddress) ⟨s, 0x400520⟩ := by
   have small : cursor < 2 ^ 32 := by omega
   refine stepThen (loadRipStep (placed.executes (i := 0) rfl) (by decide) s nextSlot _ ?_)
@@ -774,7 +785,7 @@ theorem rustAllocReturns {e : Executable} (placed : RustAllocAt e) (s : MachineD
     refine stepThen (movRR64Step (placed.executes (i := 26) rfl) _ _ ?_)
     normalize
     have kept := storeKeepsLoad s.dmem 0x405000#64 s.regs.rsp.toBitVec
-      (BitVec.ofNat 64 (alignUp8 cursor) + s.regs.rdi.toBitVec).toInt (by simpa using apart)
+      (BitVec.ofNat 64 (alignUp8 cursor) + s.regs.rdi.toBitVec).toInt (by simpa using apart fits)
     rw [returnSlot] at kept
     refine stepThen (retStep (placed.executes (i := 27) rfl) _ (by exact kept) _ ?_)
     normalize
@@ -800,7 +811,6 @@ theorem rustAllocReturns {e : Executable} (placed : RustAllocAt e) (s : MachineD
     rw [ite_eq_right fits]
     exact ⟨rfl, rfl⟩
 
-
 /-! ## `__rust_alloc_zeroed` -/
 
 private theorem lowThreeBits (cursor : Nat) (small : cursor < 2 ^ 32) :
@@ -819,7 +829,7 @@ private theorem lowThreeBits (cursor : Nat) (small : cursor < 2 ^ 32) :
 size in RDI ends at or below `0x78000000`, at `memset` (`0x400640`) with RDI the aligned cursor, RSI zero, RDX the
 size, RSP unchanged and `NEXT` advanced; otherwise at `returnAddress` with RAX zero, RSP eight bytes up and memory
 unchanged. Either way the registers but the scratch ones are unchanged. -/
-def AllocZeroedLeft (s : MachineData) (cursor : Nat) (returnAddress : Int64) (t : MachineState) : Prop :=
+def RustAllocZeroedLeft (s : MachineData) (cursor : Nat) (returnAddress : Int64) (t : MachineState) : Prop :=
   ScratchFrame s t.data ∧
     if alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 then
       t.pc = 0x400640 ∧ t.data.regs.rdi = .ofNat (alignUp8 cursor) ∧ t.data.regs.rsi = 0 ∧
@@ -828,23 +838,24 @@ def AllocZeroedLeft (s : MachineData) (cursor : Nat) (returnAddress : Int64) (t 
     else t.pc = returnAddress ∧ t.data.regs.rax = 0 ∧ t.data.regs.rsp = s.regs.rsp + 8 ∧ t.data.dmem = s.dmem
 
 /-- `__rust_alloc_zeroed` tail-calls `memset` or returns null. For an executable that places
-`__rust_alloc_zeroed`, when the eight bytes of `NEXT` at `0x405000` hold `cursor` within the arena
-`[0x20000000, 0x78000000]`, `cursor` rounded up to 8 plus the size in RDI is below `2 ^ 64`, the GOT slot at
+`__rust_alloc_zeroed`, when the eight bytes of `NEXT` at `0x405000` hold a nonzero `cursor` at most `0x78000000`
+(the runtime's cursor starts at `0x20000000`), `cursor` rounded up to 8 plus the size in RDI is below `2 ^ 64` (the
+function does not check it; Rust's `Layout` keeps the size at most `isize::MAX`), the GOT slot at
 `0x404d10` holds `memset`'s address `0x400640` when the allocation fits, and the eight bytes at RSP hold
-`returnAddress` when it does not: running from `0x400590` eventually reaches `AllocZeroedLeft`, that is `memset`
+`returnAddress` when it does not: running from `0x400590` eventually reaches `RustAllocZeroedLeft`, that is `memset`
 with the arguments (rounded cursor, 0, size) and `NEXT` advanced when the allocation ends at or below `0x78000000`,
 and `returnAddress` with RAX zero and memory unchanged otherwise. -/
-theorem allocZeroedReachesMemsetOrReturnsNull {e : Executable} (placed : AllocZeroedAt e) (s : MachineData)
+theorem rustAllocZeroedReachesMemsetOrReturnsNull {e : Executable} (placed : RustAllocZeroedAt e) (s : MachineData)
     (cursor : Nat)
     (nextSlot : s.dmem.loadInt 0x405000#64 8 = some (cursor : Int))
-    (arena : 0x20000000 ≤ cursor ∧ cursor ≤ 0x78000000)
+    (arena : 0 < cursor ∧ cursor ≤ 0x78000000)
     (noWrap : alignUp8 cursor + s.regs.rdi.toNat < 2 ^ 64)
     (gotSlot : alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 →
       s.dmem.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int))
     (returnAddress : Int64)
     (returnSlot : ¬alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 →
       s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (returnAddress.toBitVec.toNat : Int)) :
-    Eventually (step1 e) (AllocZeroedLeft s cursor returnAddress) ⟨s, 0x400590⟩ := by
+    Eventually (step1 e) (RustAllocZeroedLeft s cursor returnAddress) ⟨s, 0x400590⟩ := by
   have small : cursor < 2 ^ 32 := by omega
   refine stepThen (loadRipStep (placed.executes (i := 0) rfl) (by decide) s nextSlot _ ?_)
   normalize
@@ -976,10 +987,18 @@ def fillWords (m : DataMem) (dst word : BitVec 64) : Nat → DataMem
   | 0 => m
   | k + 1 => (fillWords m dst word k).storeInt (dst + BitVec.ofNat 64 (8 * k)) 8 word.toInt
 
-/-- The word that `memset` stores with the fill value in RSI: its low byte repeated eight times, as
-`imul` of `0x0101010101010101` by the zero-extended byte computes it. -/
-def memsetWord (c : UInt64) : BitVec 64 :=
+/-- The word that `memset` stores with the fill value in RSI, as `imul` of `0x0101010101010101` by the
+zero-extended low byte computes it. -/
+private def memsetWord (c : UInt64) : BitVec 64 :=
   (0x101010101010101 : Int64).toBitVec * ((c.toBitVec.setWidth 8).setWidth 32).setWidth 64
+
+private theorem byteTimesOnes : ∀ b : BitVec 8,
+    (0x101010101010101 : Int64).toBitVec * (b.setWidth 32).setWidth 64 = BitVec.replicate 8 b := by
+  decide +kernel
+
+/-- `memsetWord c` is the low byte of `c` repeated eight times. -/
+private theorem memsetWordReplicate (c : UInt64) : memsetWord c = BitVec.replicate 8 (c.toBitVec.setWidth 8) :=
+  byteTimesOnes _
 
 private theorem fillKeepsLoad (m : DataMem) (dst word address : BitVec 64) (j : Nat)
     (apart : ∀ k < j, address.toNat + 8 ≤ dst.toNat + 8 * k ∧ dst.toNat + 8 * k + 8 ≤ 2 ^ 64 ∨
@@ -1075,17 +1094,20 @@ private def memsetLoopEntry (s : MachineData) : MachineData :=
   { s with regs := { s.regs with rax := s.regs.rdi, rcx := ⟨memsetWord s.regs.rsi⟩, rsi := 0 } }
 
 /-- `memset` has returned to `returnAddress` from `s`, with `count` qwords filled: the stack pointer is eight up,
-RAX is the destination RDI, memory is `s`'s with the fill words stored at RDI, RDI + 8, and so on, and only
+RAX is the destination RDI, memory is `s`'s with the low byte of RSI, repeated eight times, stored at RDI, RDI + 8, and so on, and only
 scratch registers, the flags and memory differ from `s`. -/
 def MemsetReturned (s : MachineData) (count : Nat) (returnAddress : Int64) (t : MachineState) : Prop :=
   t.pc = returnAddress ∧ t.data.regs.rsp = s.regs.rsp + 8 ∧ t.data.regs.rax = s.regs.rdi ∧
-    t.data.dmem = fillWords s.dmem s.regs.rdi.toBitVec (memsetWord s.regs.rsi) count ∧ ScratchFrame s t.data
+    t.data.dmem =
+      fillWords s.dmem s.regs.rdi.toBitVec (BitVec.replicate 8 (s.regs.rsi.toBitVec.setWidth 8)) count ∧
+    ScratchFrame s t.data
 
 /-- `memset` fills memory on its qword path. For an executable that places `memset`, when the destination RDI is
 eight-byte aligned, the length RDX is `8 * count` and the range fits below `2 ^ 64`, every qword of the range is
 present, the eight bytes at RSP hold `returnAddress`, and that slot is apart from the range: running from
 `0x400640` eventually reaches `returnAddress`, with RAX the destination and memory filled by `fillWords` with
-the low byte of RSI repeated (`memsetWord`). -/
+the low byte of RSI repeated eight times. Lengths that are not a multiple of 8 take the byte path, which this
+theorem does not cover. -/
 theorem memsetFills {e : Executable} (placed : MemsetAt e) (s : MachineData) (count : Nat)
     (aligned : s.regs.rdi.toNat % 8 = 0) (length : s.regs.rdx.toNat = 8 * count)
     (inRange : s.regs.rdi.toNat + 8 * count ≤ 2 ^ 64)
@@ -1150,6 +1172,142 @@ theorem memsetFills {e : Executable} (placed : MemsetAt e) (s : MachineData) (co
       s.regs.rsp.toBitVec 8 = some (returnAddress.toBitVec.toNat : Int) := by
     rw [fillKeepsLoad _ _ _ _ _ fun k hk => by simpa only [UInt64.toNat_toBitVec] using apart k hk, returnSlot]
   refine stepThen (retStep (placed.executes (i := 25) rfl) _ (by exact kept) _ ?_)
-  exact .done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+  exact .done _ ⟨rfl, rfl, rfl, (by rw [← memsetWordReplicate]; rfl), rfl⟩
+
+/-! ## Placing the functions together, and a state that meets every premise -/
+
+/-- The zero bytes from `pc` to `next` as one byte array. -/
+def allocatorGap (pc next : Int64) : List (Kraken.Sized Directive) :=
+  let n := (next - pc).toBitVec.toNat
+  [⟨.byteArray ⟨Array.replicate n 0⟩, n⟩]
+
+/-- The body and the three functions in one executable at `0x400120`, with zero bytes in place of the code and
+padding between them, which the rows do not model. -/
+def allocatorText : Executable :=
+  ⟨0x400120, Body.bodyText.program ++ allocatorGap 0x4002e4 0x400520 ++ rustAllocText.program ++
+    allocatorGap 0x400575 0x400590 ++ rustAllocZeroedText.program ++ allocatorGap 0x4005d8 0x400640 ++
+    memsetText.program⟩
+
+private theorem allocatorBodyRows :
+    Body.bodyCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (Body.bodyLabelsAt pc ++ [instr]))) = true := by
+  decide +kernel
+
+private theorem allocatorBodyLabels :
+    Body.bodyLabels.all (fun (name, addr) =>
+      decide (TextLookup.labelAt allocatorText name = some addr)) = true := by
+  decide +kernel
+
+private theorem allocatorRustAllocRows :
+    rustAllocCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (labelsAt rustAllocLabels pc ++ [instr]))) =
+      true := by
+  decide +kernel
+
+private theorem allocatorRustAllocLabels :
+    rustAllocLabels.all (fun (name, addr) => decide (TextLookup.labelAt allocatorText name = some addr)) = true := by
+  decide +kernel
+
+private theorem allocatorZeroedRows :
+    rustAllocZeroedCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (labelsAt rustAllocZeroedLabels pc ++ [instr]))) =
+      true := by
+  decide +kernel
+
+private theorem allocatorZeroedLabels :
+    rustAllocZeroedLabels.all (fun (name, addr) => decide (TextLookup.labelAt allocatorText name = some addr)) =
+      true := by
+  decide +kernel
+
+private theorem allocatorMemsetRows :
+    memsetCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (labelsAt memsetLabels pc ++ [instr]))) =
+      true := by
+  decide +kernel
+
+private theorem allocatorMemsetLabels :
+    memsetLabels.all (fun (name, addr) => decide (TextLookup.labelAt allocatorText name = some addr)) = true := by
+  decide +kernel
+
+/-- The placement premises of the body's lemmas and of the three run theorems hold together: `allocatorText`
+places the body and `__rust_alloc`, `__rust_alloc_zeroed` and `memset`. -/
+theorem allocatorTextAt :
+    Body.BodyAt allocatorText ∧ RustAllocAt allocatorText ∧ RustAllocZeroedAt allocatorText ∧
+      MemsetAt allocatorText :=
+  ⟨⟨fun _ _ row =>
+      TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp allocatorBodyRows _ row)),
+    fun _ _ label =>
+      TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp allocatorBodyLabels _ label))⟩,
+   RowsAt.of_all allocatorRustAllocRows allocatorRustAllocLabels,
+   RowsAt.of_all allocatorZeroedRows allocatorZeroedLabels,
+   RowsAt.of_all allocatorMemsetRows allocatorMemsetLabels⟩
+
+private theorem loadStoreSame (m : DataMem) (a : BitVec 64) (v : Int) :
+    (m.storeInt a 8 v).loadInt a 8 =
+      (((List.range 8).map fun i => (Int.toBytes 8 v)[i]?).mapM id).map Int.ofBytes := by
+  simp only [Mem.loadInt, Mem.loadBytes]
+  congr 2
+  apply List.map_congr_left
+  intro i hi
+  have below : i < 8 := List.mem_range.mp hi
+  change (m ∪ (Int.toBytes 8 v).At a)[a + BitVec.ofNat 64 i]? = _
+  rw [Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by simp [Int.toBytes_length])]
+  have offset : (a + BitVec.ofNat 64 i - a).toNat = i := by
+    rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega
+  rw [offset, List.getElem?_eq_getElem (by simp [Int.toBytes_length]; omega)]
+  rfl
+
+/-- The witness memory: `NEXT` holds `0x20000000`, the stack slot `0x10010ff8` the return address `0x400449`, the
+GOT slot `0x404d10` `memset`'s address, and the qword at `0x20000000` zero. -/
+private def witnessMemory : DataMem :=
+  ((((∅ : DataMem).storeInt 0x405000#64 8 0x20000000).storeInt 0x10010ff8#64 8 0x400449).storeInt
+    0x404d10#64 8 0x400640).storeInt 0x20000000#64 8 0
+
+/-- The witness state: RDI `0x20000000`, the size for the allocators and the destination for `memset`; RSI 8,
+the alignment; RDX 8, the length; RSP `0x10010ff8`. -/
+private def witnessState : MachineData :=
+  { regs := { rdi := 0x20000000, rsi := 8, rdx := 8, rsp := 0x10010ff8 }, dmem := witnessMemory }
+
+/-- The premises of `rustAllocReturns`, `rustAllocZeroedReachesMemsetOrReturnsNull` and `memsetFills` hold together:
+for `allocatorText`, one machine state, the cursor `0x20000000` (the runtime's `HEAP_START`), one qword and the
+return address `0x400449` meet every premise of the three theorems, with an allocation that fits. -/
+theorem allocatorPremisesSatisfiable :
+    ∃ (e : Executable) (s : MachineData) (cursor count : Nat) (returnAddress : Int64),
+      (Body.BodyAt e ∧ RustAllocAt e ∧ RustAllocZeroedAt e ∧ MemsetAt e) ∧
+      (s.dmem.loadInt 0x405000#64 8 = some (cursor : Int) ∧ cursor ≤ 0x78000000 ∧ s.regs.rsi = 8 ∧
+        s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (returnAddress.toBitVec.toNat : Int) ∧
+        (alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 →
+          s.regs.rsp.toNat + 8 ≤ 0x405000 ∨ 0x405008 ≤ s.regs.rsp.toNat ∧ s.regs.rsp.toNat + 8 ≤ 2 ^ 64)) ∧
+      ((0 < cursor ∧ cursor ≤ 0x78000000) ∧ alignUp8 cursor + s.regs.rdi.toNat < 2 ^ 64 ∧
+        (alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 →
+          s.dmem.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int)) ∧
+        (¬alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 →
+          s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (returnAddress.toBitVec.toNat : Int))) ∧
+      (s.regs.rdi.toNat % 8 = 0 ∧ s.regs.rdx.toNat = 8 * count ∧ s.regs.rdi.toNat + 8 * count ≤ 2 ^ 64 ∧
+        (∀ j < count, ∃ v, s.dmem.loadInt (s.regs.rdi.toBitVec + BitVec.ofNat 64 (8 * j)) 8 = some v) ∧
+        (∀ k < count, s.regs.rsp.toNat + 8 ≤ s.regs.rdi.toNat + 8 * k ∧ s.regs.rdi.toNat + 8 * k + 8 ≤ 2 ^ 64 ∨
+          s.regs.rdi.toNat + 8 * k + 8 ≤ s.regs.rsp.toNat ∧ s.regs.rsp.toNat + 8 ≤ 2 ^ 64)) ∧
+      alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 ∧ 0 < count := by
+  have next : witnessMemory.loadInt 0x405000#64 8 = some (0x20000000 : Int) := by
+    rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), storeKeepsLoad _ _ _ _ (by decide),
+      storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
+    rfl
+  have stack : witnessMemory.loadInt 0x10010ff8#64 8 = some ((0x400449 : Int64).toBitVec.toNat : Int) := by
+    rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
+    rfl
+  have got : witnessMemory.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int) := by
+    rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
+    rfl
+  have qword : witnessMemory.loadInt 0x20000000#64 8 = some 0 := by
+    rw [witnessMemory, loadStoreSame]
+    rfl
+  refine ⟨allocatorText, witnessState, 0x20000000, 1, 0x400449, allocatorTextAt,
+    ⟨next, by decide, rfl, stack, fun _ => by decide⟩,
+    ⟨by decide, by decide, fun _ => got, fun _ => stack⟩,
+    ⟨by decide, by decide, by decide, fun j hj => ?_, fun k hk => ?_⟩, by decide, by decide⟩
+  · obtain rfl : j = 0 := by omega
+    exact ⟨0, qword⟩
+  · obtain rfl : k = 0 := by omega
+    decide
 
 end StackOffsetsX64.Allocator

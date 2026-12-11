@@ -202,7 +202,7 @@ The Lean modules model these ranges of the stock images. Each has the same bytes
 | `[0x40053e, 0x400540)`, `div esi` in `__rust_alloc`, `f7 f6` | `0x53e` | 2 | `f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a` | `divRows` |
 | `[0x400802, 0x400805)`, `div rsi` in `drift::sort`, `48 f7 f6` | `0x802` | 3 | `e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3` | `divRows` |
 | `[0x400520, 0x400575)`, `__rust_alloc` | `0x520` | 85 | `dc309fbd3373068c31eb9a30a2bebeab4abfa86a03c261c77b4fb642aa9a0fe8` | `rustAllocCode` |
-| `[0x400590, 0x4005d8)`, `__rust_alloc_zeroed` | `0x590` | 72 | `fffa51b996e64b84f50506b28cdf1249c5690f6509e5cbb4c6b501f32892f39e` | `allocZeroedCode` |
+| `[0x400590, 0x4005d8)`, `__rust_alloc_zeroed` | `0x590` | 72 | `fffa51b996e64b84f50506b28cdf1249c5690f6509e5cbb4c6b501f32892f39e` | `rustAllocZeroedCode` |
 | `[0x400640, 0x40069e)`, `memset` | `0x640` | 94 | `703be714605af6c304f59d9124ceaf62968ccffbc6432ecb0aed07ae2cb812b7` | `memsetCode` |
 
 To compute a digest by hand, give its offset and length:

@@ -378,11 +378,12 @@ stack_offsets_x64() {
     StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
     StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
     StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
-    StackOffsetsX64.Allocator.rustAllocTextAt StackOffsetsX64.Allocator.allocZeroedTextAt \
+    StackOffsetsX64.Allocator.rustAllocTextAt StackOffsetsX64.Allocator.rustAllocZeroedTextAt \
     StackOffsetsX64.Allocator.memsetTextAt StackOffsetsX64.Allocator.allocatorBranchTargets \
     StackOffsetsX64.Allocator.allocatorRipTargets StackOffsetsX64.Allocator.rustAllocReturns \
-    StackOffsetsX64.Allocator.allocZeroedReachesMemsetOrReturnsNull StackOffsetsX64.Allocator.memsetQwordIteration \
-    StackOffsetsX64.Allocator.memsetFills
+    StackOffsetsX64.Allocator.rustAllocZeroedReachesMemsetOrReturnsNull \
+    StackOffsetsX64.Allocator.memsetQwordIteration StackOffsetsX64.Allocator.memsetFills \
+    StackOffsetsX64.Allocator.allocatorTextAt StackOffsetsX64.Allocator.allocatorPremisesSatisfiable
   replay stack_offsets_x64
 }
 
