@@ -105,8 +105,7 @@ jobs:
               ;;
             signing)
               build() { cargo build --release -p leanvm-bench && cp target/release/leanvm-bench "ab/$1/bench"; }
-              # Built to ask the base's CLI whether it has the subcommand.
-              has() { build base && ab/base/bench --prover stable sign --help > /dev/null 2>&1; }
+              has() { [ -f bench/src/signing.rs ]; }
               ;;
           esac
           mkdir -p ab/head ab/base

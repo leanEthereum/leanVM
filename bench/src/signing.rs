@@ -1,5 +1,6 @@
-//! Key generation and signing of leanXMSS and leanSPHINCS through the schemes' public API, at their production
-//! parameters, each key generated and each signature signed as one task of the prover's thread pool.
+//! Key generation and signing of leanXMSS and leanSPHINCS through the schemes' public API, each key generated and
+//! each signature signed as one task of the prover's thread pool. A leanXMSS key is pruned to `LEAN_XMSS_LEAVES`
+//! leaf indices, so its key generation is not the specification's.
 
 use bench_harness::{Metric, Plan, Timing, bencher_json};
 use isa::{Prover, pretty_f64, pretty_integer};
@@ -18,7 +19,7 @@ fn secret_key(scheme: u64, k: usize) -> [u8; 32] {
     StdRng::seed_from_u64(scheme << 32 ^ k as u64).random()
 }
 
-/// `n` tasks of `f` on `P`'s pool in each pass of `plan`, and the time of one task, the pass's time over `n`.
+/// `n` tasks of `f` on `P`'s pool in each pass of `plan`, and the pass's time over `n`: one task's time on one thread.
 fn measure<P: Prover, T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sync) -> (Vec<T>, Timing) {
     let (out, pass) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
