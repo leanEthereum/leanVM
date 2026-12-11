@@ -131,8 +131,9 @@ jobs:
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
           if-no-files-found: error
 
-  # A pull request runs the Linux x86-64 platform of each binding; main, the nightly and the release pull request run
-  # every platform (each matrix's `pull_request: false` entries, and the Windows jobs).
+  # A pull request runs the Linux x86-64 platform of each binding; main runs every platform but macOS (each matrix's
+  # `pull_request: false` entries, and the Windows jobs), so that a push does not wait for a macOS runner; the nightly,
+  # a manual run and the release pull request run macOS too.
   elf-verifier-aarch64:
     name: Build Lean ELF verifiers for AArch64 hosts
     if: github.event_name != 'pull_request'
@@ -251,6 +252,8 @@ jobs:
           - { event: pull_request, os: windows-11-arm }
           - { event: pull_request, python: "3.12" }
           - { event: pull_request, python: "3.13" }
+          # A push to main: no macOS.
+          - { event: push, os: macos-15 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -568,6 +571,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -645,6 +649,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -725,6 +730,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     env:
       NIM_VERSION: "2.2.12"
@@ -850,6 +856,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     defaults:
       run:

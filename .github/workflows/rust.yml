@@ -266,13 +266,11 @@ jobs:
           done
           if ((${#failed[@]})); then echo "::error::Clippy failed for: ${failed[*]}"; exit 1; fi
 
-  # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner. A pull request runs it
-  # only when it changes that code, the allocator or the dependencies (`affected.py`'s `macos`); main and the nightly
-  # always do.
+  # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner: in the nightly and
+  # manual runs only, so that neither a pull request nor a push to main waits for a macOS runner.
   isa-macos:
     name: Clippy (apple-m1)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.macos != 'false' }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     env:
       RUSTFLAGS: -C target-cpu=apple-m1
