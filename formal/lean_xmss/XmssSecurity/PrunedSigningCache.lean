@@ -1,9 +1,9 @@
 module
 
 public import XmssSecurity.PrunedReplay
-import all XmssSecurity.PrunedSigningOracle
-import all XmssSecurity.PrunedSetup
-import all XmssSecurity.Proof.Bridge.Seed
+import XmssSecurity.PrunedSigningOracle
+import XmssSecurity.PrunedSetup
+import XmssSecurity.Proof.Bridge.Seed
 import XmssSecurity.Proof.PackedSelection
 import XmssSecurity.Proof.PackedVerifierCost
 
@@ -11,7 +11,7 @@ import XmssSecurity.Proof.PackedVerifierCost
 
 Key generation has already cached the WOTS prefixes used by every successful signature.
 The randomizer search and base derivation use separate input domains. Together these
-facts let the caller spend its entire structural budget on direct queries.
+facts let the adversary spend its entire structural budget on direct queries.
 -/
 
 public section
@@ -20,18 +20,19 @@ open HashSig HashSig.OverPermutation Verification KeyGenerationAndSigning Verifi
 open OracleComp OracleSpec Common XmssSecurity.Seeded DeterministicSigning
 open XmssSecurity.Bridge (packedSelection)
 open scoped ENNReal
-set_option backward.isDefEq.respectTransparency false
 
 private def signCached (r : LeafRange) (p root : Digest) (key : List UInt8)
     (ref : RangeReference) (req : SigningRequest) : OracleComp HashSpec (Option Signature) := do
   let k := req.leafIndex
-  if r.first.val ≤ k.val ∧ k.val ≤ r.last.val then
+  if r.Contains k then
     let base ← randomizerBaseWithHash key p req.message k
     let some (rho,d) ← packedSelection p root k req.message base randomizerAttemptLimit 0 | return none
     let path := fun l : Fin logLifetime => ref.nodes l.val ((k.val / 2^l.val) ^^^ 1)
     return some (SignatureFields.toSignature ⟨k,rho,fun i => ref.chains k i (d i).val,path⟩)
   else return none
 
+-- Identify the lifted oracle computations with their concrete handlers.
+set_option backward.isDefEq.respectTransparency false in
 private theorem erase_openings (r : LeafRange) (p root : Digest) (key : List UInt8)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (req : SigningRequest)
     (c : HashSpec.QueryCache) (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root) :
@@ -69,13 +70,11 @@ private theorem cached_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
 
 private def serveCached (r : LeafRange) (p root : Digest) (key : List UInt8)
     (ref : RangeReference) (a : RangeClient) : OracleComp (unifSpec + HashSpec) Forgery :=
-  simulateQ (fun t => match t with
-    | .inl x => (unifSpec + HashSpec).query x
-    | .inr req => liftM (signCached r p root key ref req)) a
+  serveWith (signCached r p root key ref) a
 
 /-- Charge direct queries at the public parameter's structural addresses. Message
 digests, PRF inputs, private coins and honest signing have weight zero. -/
-noncomputable def rangeStructuralCost (p : PublicParameter) :
+@[expose] noncomputable def rangeStructuralCost (p : PublicParameter) :
     ((unifSpec + HashSpec) + (SigningRequest →ₒ Option Signature)).Domain → Nat
   | .inl (.inr x) => by classical exact if ∃ s, AtSite p s x then 1 else 0
   | _ => 0
@@ -93,11 +92,10 @@ private theorem serve_cached_cost (r : LeafRange) (p root : Digest) (key : List 
     (size : key.length = prfKeyByteCount) (ref : RangeReference) (a : RangeClient) (q : Nat)
     (budget : QueryCostAtMost a (rangeStructuralCost p) q) :
     QueryCostAtMost (serveCached r p root key ref a) (siteFee p (ref.eligibleInput r p)) q := by
-  apply isWeightBound_simulateQ _ (rangeStructuralCost p) _ _ budget
-  rintro ((n|x)|req)
-  · exact isWeightBound_query ..
-  · apply (isWeightBound_query ..).mono
-    classical
+  apply serveWith_cost _ _ _ _ _ (cached_cost r p root key size ref) budget
+  rintro (n | x)
+  · exact le_rfl
+  · classical
     change (if ∃ s, AtSite p s x ∧ ref.eligibleInput r p s x then 1 else 0) ≤
       (if ∃ s, AtSite p s x then 1 else 0)
     split
@@ -105,12 +103,11 @@ private theorem serve_cached_cost (r : LeafRange) (p root : Digest) (key : List 
         obtain ⟨s,addr,_⟩ := h
         rw [ite_eq_left (show ∃ t, AtSite p t x from ⟨s,addr⟩)]
     · exact Nat.zero_le _
-  · exact isWeightBound_simulateQ _ _ _ (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
-      (cached_cost r p root key size ref req)
 
-/-- With a fixed SHAKE-derived key, the actual range signer and any number of
-adaptive signing requests add zero to the collision budget. The continuation can
-inspect the submission and run verification. Its eligible calls have budget `b`. -/
+/-- With fixed parameter, PRF key, chain starts and surrogates, an eligible structural match
+has probability at most `(q+b)/2^144` in the Keccak-256 random oracle. The adversary spends
+at most `q` on structural queries and may request signatures adaptively. Its continuation
+spends at most `b` on eligible queries. -/
 theorem pr_signed_structural_le {α : Type} (r : LeafRange) (p : PublicParameter)
     (key : List UInt8) (size : key.length = prfKeyByteCount)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
@@ -126,17 +123,15 @@ theorem pr_signed_structural_le {α : Type} (r : LeafRange) (p : PublicParameter
   rintro ⟨root,c⟩ hc
   let ref := setupReference r p starts missing (fun x => (c x).getD 0)
   let pk := PublicKeyFields.toPublicKey ⟨root,p⟩
-  have resolved : Resolves c (setupNode r p starts missing logLifetime 0) root := by
-    apply resolves_of_run _ ∅ (root,c)
-    rw [← XmssSecurity.simulate_lift_hash]
-    exact hc
+  have resolved : Resolves c (setupNode r p starts missing logLifetime 0) root :=
+    resolves_of_hash_run _ ∅ hc
   have fields : pk.fields.root = root := by simp [pk,PublicKeyFields.toPublicKey_fields]
   have same (client : RangeClient) : Erases (worldKnown c)
       (serveRange r p root key starts ref.nodes client) (serveCached r p root key ref client) := by
     induction client using OracleComp.inductionOn with
     | pure => exact .pure _
     | query_bind t k ih =>
-      simp only [serveCached,serveRange,simulateQ_bind,simulateQ_spec_query] at ih ⊢
+      simp only [serveCached,serveRange,serveWith,simulateQ_bind,simulateQ_spec_query] at ih ⊢
       apply Erases.bind _ _ _ ih
       cases t with
       | inl => exact .refl _ _
@@ -160,28 +155,25 @@ private theorem verifier_site_cost (p : PublicParameter) (allow : StructuralSite
   have tweak (d : HashDomain) (v : HashInput) : QueryCostAtMost (spec := HashSpec)
       (tweakableHashWithHash pk.parameter d v) (fun x => siteFee p allow (.inr x)) 1 := by
     apply ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0) (fun _ => isWeightBound_pure _ _ 0)).mono
-    change (if _ then 1 else 0) ≤ 1
-    split <;> decide
+    exact siteFee_le_one ..
   apply verify_by_role pk f.message f.signature.fields _ 0 1 1 1
   · apply ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0) (fun _ => isWeightBound_pure _ _ 0)).mono
-    change (if _ then 1 else 0) ≤ 0
-    apply (ite_eq_right _).le
-    rintro ⟨s,loc,_⟩
-    exact atSite_ne_digest loc _ _ _ _ _ rfl
+    exact (siteFee_digest ..).le
   · exact fun _ _ _ => tweak ..
   · intro ends; unfold leafHashWithHash; exact tweak ..
   · exact fun _ _ _ _ => tweak ..
 
 /-- The setup reference, submitted forgery, verifier decision and final shared cache. -/
-def observedSubmission (r : LeafRange) (p : PublicParameter) (key : List UInt8)
+@[expose] def observedSubmission (r : LeafRange) (p : PublicParameter) (key : List UInt8)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (a : PublicKey → RangeClient) :=
   structuralExperiment r p starts missing (fun ref pk => do
       let f ← serveRange r p pk.fields.root key starts ref.nodes (a pk)
       let ok ← (liftM (verifyWithHash (m := OracleComp HashSpec) pk.fields f.message f.signature.fields) : OracleComp (unifSpec + HashSpec) Bool)
       pure (f,ok))
 
-/-- One query budget covers every structural target through the end of verification:
-69 WOTS steps, one leaf and 32 parents. The message digest has a separate domain. -/
+/-- With the parameter, PRF key, chain starts and surrogates fixed, the probability of an
+eligible structural match in the final Keccak-256 random-oracle cache is at most
+`(q+102)/2^144` for `q` direct adversary queries and unrestricted signing requests. -/
 theorem pr_verified_structural_le (r : LeafRange) (p : PublicParameter)
     (key : List UInt8) (size : key.length = prfKeyByteCount)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)

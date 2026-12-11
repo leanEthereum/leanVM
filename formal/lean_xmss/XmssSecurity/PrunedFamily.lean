@@ -1,17 +1,16 @@
 module
 
 public import XmssSecurity.PrunedRange
-import all XmssSecurity.PrunedRange
-import all Statement.LeanXmss
+import Statement.LeanXmss
 import Common.SequenceFin
 
-/-! # Strong forgery under several packed range keys derived from one seed -/
+/-! # Strong forgery under several range keys derived from one seed -/
 
 public section
 namespace LeanXmss.Pruned
 open HashSig HashSig.OverPermutation
 
-/-- Fixed public intervals with distinct endpoints as pairs. Intervals may overlap. -/
+/-- Fixed public ranges with distinct endpoints as pairs. Intervals may overlap. -/
 abbrev RangeFamily (m : Nat) := Fin m ↪ LeafRange
 
 /-- A valid history spends each (range handle, leaf) pair at most once, including
@@ -25,7 +24,7 @@ def familyWin {m : Nat}
 
 /-- The keys, signers and final verifier share one permutation. The adversary sees
 every public key, selects a handle for each request, and names the target in its
-submission. The handles index fixed ranges; the game draws a single master seed. -/
+submission. The handles index fixed ranges. The game draws a single master seed. -/
 def familyScheme {m : Nat} (ranges : RangeFamily m) :
     Rpm.SufCma.Scheme SecretKey (Fin m → PublicKey) SecretKey (Fin m × SigningRequest)
       (Option Signature) (Fin m × Forgery) where
@@ -158,8 +157,8 @@ theorem singleFamilyAdversary_surjective : Function.Surjective singleFamilyAdver
   have constant : (fun _ : Fin 1 => keys 0) = keys := funext fun i => congrArg keys (Subsingleton.elim 0 i)
   simp only [singleFamilyAdversary,constant,tag_untag]
 
-/-- In the one-handle game whose interval is the entire tree, every adversary
-inherits the full-key bound, with no limit on signing requests. -/
+/-- For a single handle covering the full tree, forgery has probability at most `q/2^138`
+for every positive direct permutation-query budget `q` and unrestricted signing requests. -/
 theorem family_full_direct_bits (ranges : RangeFamily 1)
     (full : ranges 0 = ⟨fullFirst,fullLast,Nat.zero_le _⟩)
     (a : Rpm.SufCma.Adversary (Fin 1 → PublicKey) (Fin 1 × SigningRequest) (Option Signature) (Fin 1 × Forgery))

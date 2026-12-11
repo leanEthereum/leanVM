@@ -3,7 +3,10 @@ module
 public import LeanXmss.Pruned
 import Mathlib.Data.Nat.Bitwise
 
-/-! # Full-range agreement for packed leanXMSS keys -/
+/-! # Full-range agreement for packed leanXMSS keys
+
+All nodes in the full tree are real, so the range algorithms specialize to the full-key algorithms.
+-/
 
 public section
 
@@ -19,7 +22,7 @@ private theorem treeNode_eq_buildTree (parameter : PublicParameter) (seed : Secr
       (fun level j ↦ tweakableHash π parameter (.node (level + 1) j)) :=
   rfl
 
-/-- A node of the key over every leaf that lies within the `2^32` leaves is real. -/
+/-- A node of the full key that lies within the `2^32` leaves is real. -/
 private theorem real_full {l j : Nat} (hj : (j + 1) * 2 ^ l ≤ lifetime) : IsReal fullFirst fullLast l j := by
   have hpos := Nat.two_pow_pos l
   refine ⟨by simp [fullFirst], (Nat.le_div_iff_mul_le hpos).mpr ?_⟩
@@ -27,19 +30,19 @@ private theorem real_full {l j : Nat} (hj : (j + 1) * 2 ^ l ≤ lifetime) : IsRe
   rw [Nat.add_mul, Nat.one_mul] at hj
   omega
 
-/-- Every node of the key over every leaf is the full tree's. -/
+/-- Every node of the full key is the full tree's. -/
 private theorem prunedNode_full (parameter : PublicParameter) (seed : SecretKey) :
     ∀ l j, (j + 1) * 2 ^ l ≤ lifetime →
       prunedNode π parameter seed fullFirst fullLast l j = treeNode π parameter seed l j
   | 0, j, hj => by
-    rw [prunedNode, ite_eq_left_of_eq_true _ _ (eq_true (real_full hj)), treeNode_eq_buildTree, buildTree]
+    rw [prunedNode_zero, ite_eq_left_of_eq_true _ _ (eq_true (real_full hj)), treeNode_eq_buildTree, buildTree]
   | l + 1, j, hj => by
     have key : (2 * j + 1 + 1) * 2 ^ l = (j + 1) * 2 ^ (l + 1) := by
       rw [Nat.pow_succ, show 2 * j + 1 + 1 = (j + 1) * 2 by omega, Nat.mul_assoc,
         Nat.mul_comm 2 (2 ^ l)]
     have hc : ∀ i ≤ 2 * j + 1, (i + 1) * 2 ^ l ≤ lifetime := fun i hi ↦
       Nat.le_trans (Nat.mul_le_mul_right _ (by omega)) (key ▸ hj)
-    rw [prunedNode, ite_eq_left_of_eq_true _ _ (eq_true (real_full hj)),
+    rw [prunedNode_succ, ite_eq_left_of_eq_true _ _ (eq_true (real_full hj)),
       prunedNode_full parameter seed l _ (hc _ (by omega)),
       prunedNode_full parameter seed l _ (hc _ le_rfl), treeNode_eq_buildTree, buildTree]
 
@@ -51,12 +54,12 @@ private theorem prunedRoot_full (parameter : PublicParameter) (seed : SecretKey)
 private theorem deriveRangeKeys_full (sk : SecretKey) :
     deriveRangeKeys π sk fullFirst fullLast = deriveKeys π sk := rfl
 
-/-- Generating a full-range key runs the same queries as the full-key generator. -/
+/-- Generating a full key runs the same queries as the full-key generator. -/
 theorem prunedKeygen_full (sk : SecretKey) :
     prunedKeygen π sk fullFirst fullLast = keygen π sk := by
   simp only [prunedKeygen, prunedKeygenFields, deriveRangeKeys_full, prunedRoot_full, keygen, keygenFields]
 
-/-- The path of every leaf in the key over every leaf is the specification's. -/
+/-- The path of every leaf in the full key is the specification's. -/
 private theorem prunedPath_full (parameter : PublicParameter) (seed : SecretKey) (key : LeafIndex) :
     prunedPath π parameter seed fullFirst fullLast key = treePath π parameter seed key := by
   unfold prunedPath treePath
@@ -78,7 +81,7 @@ private theorem prunedSignWithKeys_full (sk : SecretKey) (p : PublicParameter) (
   simp only [prunedSignWithKeys, signWithKeys, prunedPath_full]
   rfl
 
-/-- Signing at any leaf of a full-range key runs the same queries as the full-key signer. -/
+/-- Signing at any leaf of a full key runs the same queries as the full-key signer. -/
 theorem prunedSign_full (sk : SecretKey) (key : LeafIndex) (msg : Message) :
     prunedSign π sk fullFirst fullLast key msg = sign π sk key msg := by
   have h : fullFirst.val ≤ key.val ∧ key.val ≤ fullLast.val :=

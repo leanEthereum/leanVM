@@ -1,10 +1,12 @@
 module
 
 public import XmssSecurity.PrunedRange
-import all XmssSecurity.PrunedRange
 import XmssSecurity.Natural
 
-/-! # The byte-level range-key forgery game in VCVio -/
+/-! # The byte-level range-key forgery game in VCVio
+
+The interpretation preserves the probability of each transcript event on the shared permutation.
+-/
 
 public section
 namespace LeanXmss.Pruned
@@ -21,74 +23,75 @@ open RandomPermutationModel
 
 open Rpm
 
-private theorem rangeKeys_read (sk : SecretKey) (r : LeafRange) :
-    toOracleComp (deriveRangeKeys Rpm.queryPermutation sk r.first r.last) =
-      deriveRangeKeys Common.queryPermutation sk r.first r.last := by
-  simp only [deriveRangeKeys, toOracleComp_bind, toOracleComp_pure,
-    shake256_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind,
-    toOracleComp_queryPermutation]
+section Natural
 
-private theorem surrogate_read (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
-    toOracleComp (surrogate Rpm.queryPermutation p sk l j) =
-      surrogate Common.queryPermutation p sk l j := by
-  change @toOracleComp (BitVec (8 * 18)) _ = _
-  unfold surrogate
-  rw [toOracleComp_bind]
-  simp only [toOracleComp_pure,
-    shake256_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind,
-    toOracleComp_queryPermutation]
+open LeanVM.Semantics (KeccakState)
 
-private theorem node_read (p : PublicParameter) (sk : SecretKey) (r : LeafRange) (l j : Nat) :
-    toOracleComp (prunedNode Rpm.queryPermutation p sk r.first r.last l j) =
-      prunedNode Common.queryPermutation p sk r.first r.last l j := by
-  induction l generalizing j with
-  | zero =>
-    simp only [prunedNode]
+variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad n]
+  (φ : ∀ {α}, m α → n α) (hpure : ∀ {α} (x : α), φ (pure x) = pure x)
+  (hbind : ∀ {α β} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun v ↦ φ (f v))
+  (π : KeccakState → m KeccakState)
+
+include hpure hbind
+
+omit [LawfulMonad m] [LawfulMonad n] in
+private theorem deriveRangeKeys_natural (sk : SecretKey) (r : LeafRange) :
+    φ (deriveRangeKeys π sk r.first r.last) = deriveRangeKeys (fun x ↦ φ (π x)) sk r.first r.last := by
+  simp only [deriveRangeKeys, hbind, hpure, shake256_natural φ hpure hbind]
+
+/-- Interpreting the range tree commutes with its leaf, parent and surrogate operations. -/
+theorem prunedNode_natural (r : LeafRange) (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
+    φ (prunedNode π p sk r.first r.last l j) =
+      prunedNode (fun x ↦ φ (π x)) p sk r.first r.last l j := by
+  apply rangeTree_map _ (fun _ _ => hbind ..)
+  · intro j
+    simp only [leafNode, hbind, oneTimePublicKey_natural φ hpure hbind, leafHash_natural φ hpure hbind]
+  · intro l j x y
+    simp only [tweakableHash, th_natural φ hpure hbind]
+  · intro l j
+    change @φ (BitVec (8 * 18)) _ = _
+    unfold surrogate
+    rw [hbind]
+    simp only [hpure, shake256_natural φ hpure hbind]
+
+/-- The serialized range public key commutes with any interpretation preserving pure and bind. -/
+theorem prunedKeygen_natural (r : LeafRange) (sk : SecretKey) :
+    φ (prunedKeygen π sk r.first r.last) =
+      prunedKeygen (fun x ↦ φ (π x)) sk r.first r.last := by
+  simp only [prunedKeygen, prunedKeygenFields, map_natural φ hpure hbind, hbind, hpure,
+    deriveRangeKeys_natural φ hpure hbind π sk r, prunedNode_natural φ hpure hbind π r]
+
+/-- Interpreting the range signer preserves its failure and its returned signature bytes. -/
+theorem prunedSign_natural (r : LeafRange) (sk : SecretKey) (req : SigningRequest) :
+    φ (prunedSign π sk r.first r.last req.leafIndex req.message) =
+      prunedSign (fun x ↦ φ (π x)) sk r.first r.last req.leafIndex req.message := by
+  simp only [prunedSign, prunedSignFields, map_natural φ hpure hbind]
+  split
+  · simp only [hbind, deriveRangeKeys_natural φ hpure hbind π sk r,
+      prunedNode_natural φ hpure hbind π r, prunedSignWithKeys, otsSign_natural φ hpure hbind]
+    refine congrArg _ (bind_congr fun keys ↦ bind_congr fun root ↦ bind_congr fun ots ↦ ?_)
     split
-    · simp only [leafNode, toOracleComp_bind,
-        oneTimePublicKey_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind,
-        leafHash_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind,
-        toOracleComp_queryPermutation]
-    · exact surrogate_read ..
-  | succ l ih =>
-    simp only [prunedNode]
-    split
-    · simp only [toOracleComp_bind, ih, tweakableHash,
-        th_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind,
-        toOracleComp_queryPermutation]
-    · exact surrogate_read ..
+    · simp only [prunedPath, hbind, hpure, sequenceFin_natural φ hpure hbind,
+        prunedNode_natural φ hpure hbind π r]
+    · exact hpure _
+  · rw [hpure]
+
+end Natural
 
 private theorem keys_read (r : LeafRange) (sk : SecretKey) :
     toOracleComp ((scheme r).generateKeys sk) = (schemeVcv r).generateKeys sk := by
-  simp only [scheme, schemeVcv, prunedKeygen, prunedKeygenFields, toOracleComp_map, toOracleComp_bind,
-    toOracleComp_pure, rangeKeys_read, node_read]
+  simp only [scheme, schemeVcv, toOracleComp_map,
+    prunedKeygen_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind _ r,
+    toOracleComp_queryPermutation]
 
 private theorem sign_read (r : LeafRange) (sk : SecretKey) (req : SigningRequest) :
     toOracleComp ((scheme r).sign sk req) = (schemeVcv r).sign sk req := by
-  simp only [scheme, schemeVcv, prunedSign, toOracleComp_map, prunedSignFields]
-  split
-  · simp only [toOracleComp_bind, rangeKeys_read, node_read, prunedSignWithKeys,
-      otsSign_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind,
-      toOracleComp_queryPermutation]
-    refine congrArg _ (bind_congr fun keys ↦ bind_congr fun root ↦ bind_congr fun o ↦ ?_)
-    split
-    · simp only [prunedPath, toOracleComp_bind, toOracleComp_pure,
-        sequenceFin_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind, node_read]
-    · exact toOracleComp_pure _
-  · rfl
+  simpa only [scheme, schemeVcv, toOracleComp_queryPermutation] using
+    prunedSign_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind
+      Rpm.queryPermutation r sk req
 
-/-- Interpreting the byte game preserves its sequence of queries. Its seed sampler here
-is the statement's sampler interpreted in VCVio. -/
-theorem game_read (r : LeafRange)
-    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) :
-    toOracleComp (Rpm.SufCma.forgeryGame (scheme r) a) = Common.SufCma.forgeryGame
-      { schemeVcv r with sampleSeed := (scheme r).sampleSeed.toProbComp }
-      fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk) :=
-  Rpm.SufCma.toOracleComp_forgeryGame _ _ (keys_read r) (sign_read r)
-    toOracleComp_verify sufCmaScheme_winningCondition a
-
-/-- The shared-permutation interpretation also preserves events that distinguish the
-submitted leaf, with failed requests present in the transcript in both models. -/
+/-- For every event on the signing log and submission, the byte game and its VCVio
+interpretation have the same distribution under a shared random permutation. -/
 theorem game_evalDistEq_for_event (r : LeafRange)
     (event : Rpm.SufCma.SigningLog SigningRequest (Option Signature) → Forgery → Bool)
     (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) :
@@ -100,16 +103,6 @@ theorem game_evalDistEq_for_event (r : LeafRange)
   Rpm.SufCma.run_forgeryGame_evalDistEq { scheme r with winningCondition := event }
     { schemeVcv r with winningCondition := fun log f ↦ event (log.map Rpm.SufCma.logEntry) f }
     toProbComp_sampleSecretKey (keys_read r) (sign_read r) toOracleComp_verify (fun _ _ ↦ rfl) a
-
-/-- Running the range-key game of the byte specification gives the same distribution as
-its VCVio interpretation, for every interactive caller, including inverse queries. -/
-theorem game_evalDistEq (r : LeafRange)
-    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) :
-    Common.runWithRandomPermutation (toOracleComp (Rpm.SufCma.forgeryGame (scheme r) a)) =ᵈ
-      Common.runWithRandomPermutation (Common.SufCma.forgeryGame (schemeVcv r)
-        fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)) :=
-  Rpm.SufCma.run_forgeryGame_evalDistEq _ _ toProbComp_sampleSecretKey (keys_read r) (sign_read r)
-    toOracleComp_verify sufCmaScheme_winningCondition a
 
 end LeanXmss.Pruned
 end

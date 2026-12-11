@@ -17,7 +17,8 @@ public section
 namespace LeanXmss.VerifierWitness
 open OracleSpec OracleComp HashSig HashSig.OverPermutation Verification
 
-private theorem bigEndianBytes_injective (byteCount : Nat) : Function.Injective (bigEndianBytes byteCount) := by
+/-- Equal fixed-width big-endian encodings represent equal words. -/
+theorem bigEndianBytes_injective (byteCount : Nat) : Function.Injective (bigEndianBytes byteCount) := by
   intro left right heq
   have hbytes :
       (fun index : Fin byteCount =>

@@ -5,10 +5,11 @@ public import XmssSecurity.Proof.PackedStructural
 import XmssSecurity.Proof.PackedStructureReads
 import XmssSecurity.Proof.PackedVerifierCost
 import Mathlib.Data.Nat.Bitwise
-import all Common.WithHash
-import all XmssSecurity.Proof.OpeningRead
-import all XmssSecurity.Proof.VerifierWitness
-import all XmssSecurity.Proof.PackedStructural
+import Common.WithHash
+public import XmssSecurity.Proof.OpeningRead
+public import XmssSecurity.Proof.ConsistentQueryBound
+import XmssSecurity.Proof.Bridge.Seed
+import XmssSecurity.Proof.VerifierWitness
 
 /-! # Out-of-range verification against a fixed pruned tree in the random-oracle model
 
@@ -21,30 +22,34 @@ public section
 namespace LeanXmss.Pruned
 open HashSig HashSig.OverPermutation Verification VerifierWitness OracleComp OracleSpec Common
 open scoped ENNReal
-set_option backward.isDefEq.respectTransparency false
 
 /-- Reference digests indexed by height and horizontal position. -/
 abbrev NodeTable := Nat → Nat → Digest
 
-private def target (nodes : NodeTable) : StructuralSite → Digest
+/-- The reference digest at a leaf or parent on an authentication path. -/
+@[expose] def target (nodes : NodeTable) : StructuralSite → Digest
   | .leaf k => nodes 0 k.val
   | .node l j => nodes (l.val+1) j.val
   | .chain .. => 0
 
-private def canonical (p : PublicParameter) (nodes : NodeTable) (l j : Nat) : HashInput :=
+/-- The addressed parent input formed from its two reference children. -/
+@[expose] def canonical (p : PublicParameter) (nodes : NodeTable) (l j : Nat) : HashInput :=
   thInput p (hashDomainFields (.node (l+1) j)) (nodePayload (nodes l (2*j)) (nodes l (2*j+1)))
 
-private def eligible (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
+/-- The leaf and parent inputs at which a different path can meet the reference tree. -/
+@[expose] def eligible (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
     (s : StructuralSite) (x : HashInput) : Prop :=
   match s with
   | .chain .. => False
-  | .leaf k => ¬(r.first.val ≤ k.val ∧ k.val ≤ r.last.val)
+  | .leaf k => ¬(r.Contains k)
   | .node l j => ¬ IsReal r.first r.last (l.val+1) j.val ∨ x ≠ canonical p nodes l.val j.val
 
 /-- A hash reply matches the designated digest at an eligible addressed input. -/
-def PathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (x : HashInput) (w : HashOutput) : Prop :=
+@[expose] def PathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (x : HashInput) (w : HashOutput) : Prop :=
   ∃ s, AtSite p s x ∧ eligible r p nodes s x ∧ w.extractLsb' 0 144 = target nodes s
 
+-- Identify the concrete byte fields used by the verifier and the reference tree.
+set_option backward.isDefEq.respectTransparency false in
 /-- Acceptance without a path hit fixes the physical leaf digest as well as its
 index and every authentication sibling. -/
 theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
@@ -52,7 +57,7 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
     (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
     (∃ d, Codeword.decode (output h (messageInput p (nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = some d ∧
       output h (leafInput p sig.leafIndex (recovered h p sig d)) = nodes 0 sig.leafIndex.val ∧
-      (r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val) ∧
+      (r.Contains sig.leafIndex) ∧
       (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1))) ∨
     ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
   let k := sig.leafIndex
@@ -68,7 +73,7 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
   have miss (x) (read : Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig)) (matchVal : PathHit r p nodes x (h x)) :
       False := hit ⟨x,read,matchVal⟩
   have descend (n : Nat) (bound : n ≤ logLifetime) (agree : value n = nodes n (idx n)) :
-      (r.first.val ≤ k.val ∧ k.val ≤ r.last.val) ∧
+      (r.Contains k) ∧
       value 0 = nodes 0 k.val ∧ ∀ l < n, path l = nodes l (idx l ^^^ 1) := by
     induction n with
     | zero =>
@@ -117,7 +122,7 @@ its canonical siblings. This implication holds for any reference table. -/
 theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
     (m : Message) (sig : SignatureFields)
     (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
-    (r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val) ∧
+    (r.Contains sig.leafIndex) ∧
       (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∨
     ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
   exact (accepted_leaf_or_path_hit r p nodes h m sig ok).imp_left
@@ -126,18 +131,18 @@ theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : Node
 /-- The physical lookup on an accepted out-of-range path that matches its reference digest. -/
 theorem outside_read (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
     (m : Message) (sig : SignatureFields)
-    (outside : ¬(r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val))
+    (outside : ¬(r.Contains sig.leafIndex))
     (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
     ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
   exact (accepted_path_or_hit r p nodes h m sig ok).resolve_left (fun valid => outside valid.1)
 
 /-- A cached answer witnesses a match at a pruned position or a noncanonical parent input. -/
-def CachedPathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
+@[expose] def CachedPathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
     (cache : HashSpec.QueryCache) : Prop :=
   SiteMatch p (eligible r p nodes) (target nodes) cache
 
 /-- Only eligible leaf and node queries can create a path match. -/
-noncomputable def pathFee (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) :=
+@[expose] noncomputable def pathFee (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) :=
   siteFee p (eligible r p nodes)
 
 private theorem verifier_cost (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
@@ -171,39 +176,42 @@ private theorem verifier_cost (r : LeafRange) (p : PublicParameter) (nodes : Nod
     exact ((isWeightBound_query (spec := HashSpec) weight _).bind (b := 0)
       (fun _ => isWeightBound_pure _ _ 0)).mono (unit _)
 
-private theorem replay_reads {α : Type} (h : Hash) (x : OracleComp HashSpec α)
+/-- The final Keccak-256 cache resolves every query of a supported hash computation. -/
+theorem resolves_of_hash_run {α : Type} (x : OracleComp HashSpec α) (c : HashSpec.QueryCache)
+    {z : α × HashSpec.QueryCache}
+    (run : z ∈ support ((simulateQ HashSpec.romImpl
+      (liftM x : OracleComp (unifSpec + HashSpec) α)).run c)) :
+    DeterministicSigning.Resolves z.2 x z.1 := by
+  apply DeterministicSigning.resolves_of_run x c z
+  exact (congrArg (fun impl => z ∈ support (StateT.run impl c))
+    (XmssSecurity.simulate_lift_hash x)) ▸ run
+
+/-- Replaying a supported hash computation against consistent answers recovers the result.
+Every input along that execution has its reply in the final cache. -/
+theorem replay_reads {α : Type} (h : Hash) (x : OracleComp HashSpec α)
     (c : HashSpec.QueryCache) {z : α × HashSpec.QueryCache}
     (run : z ∈ support ((simulateQ HashSpec.romImpl (liftM x : OracleComp (unifSpec + HashSpec) α)).run c))
     (agrees : ∀ t w, z.2 t = some w → h t = w) :
     simulateQ h x = z.1 ∧ ∀ t, Read h t x → z.2 t = some (h t) := by
-  induction x using OracleComp.inductionOn generalizing c z with
-  | pure a =>
-    have eq : z = (a,c) := by simpa using run
-    subst z
-    exact ⟨rfl, by simp [Read]⟩
-  | query_bind s k ih =>
-    rw [liftM_bind,simulateQ_bind,StateT.run_bind,mem_support_bind_iff] at run
-    obtain ⟨mid,step,tail⟩ := run
-    change mid ∈ support ((simulateQ HashSpec.romImpl (hq (hs := HashSpec) s)).run c) at step
-    rw [run_hq] at step
-    have stored := (le_of_mem_support_run _ _ tail) (le_of_mem_support_roStep s c step).2
-    have chosen := agrees s mid.1 stored
-    obtain ⟨result,reads⟩ := ih mid.1 mid.2 tail agrees
-    constructor
-    · change simulateQ h (k (h s)) = _
-      rw [chosen]
-      exact result
-    · intro t ht
-      rw [Read,tableQueryLog_query_bind,List.mem_cons] at ht
+  obtain ⟨value, last⟩ := z
+  have known : DeterministicSigning.Resolves last x value := resolves_of_hash_run x c run
+  have reads {comp : OracleComp HashSpec α} {v : α}
+      (proof : DeterministicSigning.Resolves last comp v) :
+      ∀ t, Read h t comp → last t = some (h t) := by
+    induction proof with
+    | pure => simp [Read]
+    | query s w stored k v tail ih =>
+      intro t ht
+      rw [Read, tableQueryLog_query_bind, List.mem_cons] at ht
       obtain first | later := ht
-      · have eq : t = s := congrArg Sigma.fst first
-        subst t
-        exact chosen.symm ▸ stored
-      · rw [chosen] at later
-        exact reads t later
+      · cases congrArg Sigma.fst first
+        rwa [agrees s w stored]
+      · rw [agrees s w stored] at later
+        exact ih _ later
+  exact ⟨known.eval h agrees, reads known⟩
 
-/-- Verify the caller's submission when it passes the selected forgery-event filter. -/
-def checkedPathGame (pk : PublicKeyFields)
+/-- The verifier checks the submission unless `skip f` holds, in which case the game returns false. -/
+@[expose] def checkedPathGame (pk : PublicKeyFields)
     (caller : OracleComp (unifSpec + HashSpec) Forgery) (skip : Forgery → Prop) [DecidablePred skip] :
     OracleComp (unifSpec + HashSpec) Bool := do
   let f ← caller
@@ -212,10 +220,10 @@ def checkedPathGame (pk : PublicKeyFields)
 
 /-- Run an adaptive caller followed by the packed verifier, succeeding only for an
 accepted signature whose leaf index lies outside the range. Both share the hash cache. -/
-def outsideGame (r : LeafRange) (pk : PublicKeyFields)
+@[expose] def outsideGame (r : LeafRange) (pk : PublicKeyFields)
     (caller : OracleComp (unifSpec + HashSpec) Forgery) : OracleComp (unifSpec + HashSpec) Bool :=
   checkedPathGame pk caller fun f =>
-    r.first.val ≤ f.signature.fields.leafIndex.val ∧ f.signature.fields.leafIndex.val ≤ r.last.val
+    r.Contains f.signature.fields.leafIndex
 
 /-- Every retained accepted submission must produce a path hit visible among the verifier reads. -/
 theorem pr_checkedPathGame_le (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
@@ -259,7 +267,7 @@ theorem pr_outside_verify_le (r : LeafRange) (p : PublicParameter) (nodes : Node
     Pr{let z ← (simulateQ HashSpec.romImpl (outsideGame r ⟨nodes logLifetime 0,p⟩ caller)).run c}[z.1 = true] ≤
       ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
   apply pr_checkedPathGame_le r p nodes caller c q clean budget
-    (fun f => r.first.val ≤ f.signature.fields.leafIndex.val ∧ f.signature.fields.leafIndex.val ≤ r.last.val)
+    (fun f => r.Contains f.signature.fields.leafIndex)
   intro h f skip ok
   exact outside_read r p nodes h f.message f.signature.fields skip ok
 

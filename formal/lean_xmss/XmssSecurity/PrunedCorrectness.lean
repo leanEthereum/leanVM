@@ -4,7 +4,10 @@ public import LeanXmss.Pruned
 import XmssSecurity.Correctness
 import Common.SequenceFin
 
-/-! # Verification of successful signatures from packed range keys -/
+/-! # Verification of successful signatures from range keys
+
+A successful WOTS opening and its authentication path reconstruct the range public key.
+-/
 
 public section
 namespace LeanXmss.Pruned
@@ -23,19 +26,19 @@ private theorem range_path_root (p : PublicParameter) (sk : SecretKey) (first la
   have leaf : nodes 0 key.val =
       leafHash (m := Id) π p key (oneTimePublicKey (m := Id) π p key sk) := by
     have h0 : IsReal first last 0 key.val := by simpa only [Nat.pow_zero, Nat.div_one] using active 0
-    simp only [nodes, prunedNode, ite_eq_left h0, leafNode, bind_id, Nat.mod_eq_of_lt key.isLt]
+    simp only [nodes, prunedNode_zero, ite_eq_left h0, leafNode, bind_id, Nat.mod_eq_of_lt key.isLt]
   rw [← leaf]
   unfold treeFold
   conv => rhs; rw [← Nat.div_eq_of_lt (show key.val < 2^logLifetime from key.isLt)]
   apply Correctness.foldPath_nodes nodes _ _ logLifetime _ _ _ le_rfl
   · intro l _
-    simp only [nodes, prunedNode, ite_eq_left (active (l+1)), bind_id]
+    simp only [nodes, prunedNode_succ, ite_eq_left (active (l+1)), bind_id]
     rfl
   · intro l hl
     simp only [hl, dite_true, prunedPath, sequence_id]
     rfl
 
-/-- For any fixed function on Keccak states, a signature returned by the packed range signer
+/-- For any fixed function on Keccak states, a signature returned by the range signer
 verifies under the public key from the same seed and range. -/
 theorem verify_of_prunedSign (sk : SecretKey) (first last key : LeafIndex)
     (msg : Message) (sig : Signature)
@@ -57,11 +60,9 @@ theorem verify_of_prunedSign (sk : SecretKey) (first last key : LeafIndex)
       obtain ⟨r, values⟩ := pair
       have eqSig := Option.some.inj hs
       subst sig
-      have hl := Correctness.otsLeaf_of_otsSign π p keys.2 root key sk msg r values ht
-      change verify (m := Id) π (PublicKeyFields.toPublicKey ⟨root,p⟩) msg _ = true
-      rw [Verification.verify_toPublicKey, SignatureFields.toSignature_fields]
-      simp only [verifyFields, bind_id, pure_id, hl, range_path_root π p sk first last key hk]
-      exact decide_eq_true rfl
+      change verify (m := Id) π (PublicKeyFields.toPublicKey ⟨root, p⟩) msg _ = true
+      exact Correctness.verify_of_ots_path π p root keys.2 sk key msg r values _ ht
+        (range_path_root π p sk first last key hk)
   · simp only [prunedSign, prunedSignFields, ite_eq_right hk] at hs
     exact nomatch hs
 

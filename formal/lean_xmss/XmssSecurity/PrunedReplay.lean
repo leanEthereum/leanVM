@@ -1,23 +1,19 @@
 module
 
-public import XmssSecurity.PrunedHashReplay
-import all XmssSecurity.PrunedSetup
-import all XmssSecurity.PrunedOracle
+public import XmssSecurity.PrunedSigningOracle
+import XmssSecurity.PrunedSetup
+import XmssSecurity.PrunedOracle
 import XmssSecurity.Proof.Bridge.Seed
 
-/-! # Cached subtrees in the range-key signing oracle -/
+/-! # Cached subtrees in the range-key signing oracle
+
+After key generation the cache resolves each real subtree and every honest authentication sibling.
+-/
 
 public section
 namespace LeanXmss.Pruned
 open HashSig HashSig.OverPermutation OracleComp OracleSpec Common VerifierWitness
 open DeterministicSigning
-
-private theorem parent_real (r : LeafRange) (l j : Nat) (hj : IsReal r.first r.last l j) :
-    IsReal r.first r.last (l+1) (j/2) := by
-  rcases hj with ⟨lo,hi⟩
-  change r.first.val / 2^(l+1) ≤ j/2 ∧ j/2 ≤ r.last.val / 2^(l+1)
-  rw [pow_succ, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul]
-  exact ⟨Nat.div_le_div_right lo, Nat.div_le_div_right hi⟩
 
 /-- Key generation has already made every Keccak-256 query needed to recompute a subtree
 at a valid position. This includes every sibling returned by an in-range signing request. -/
@@ -37,18 +33,18 @@ theorem setup_resolves_nodes (r : LeafRange) (p : PublicParameter)
       exact ⟨root, by simpa only [N, show n = logLifetime by omega] using resolved⟩
     | succ gap ih =>
       by_cases real : IsReal r.first r.last n k
-      · have hr := parent_real r n k real
+      · have hr := isReal_parent n k real
         obtain ⟨v,par⟩ := ih (n+1) (k/2) (by omega) (by rw [pow_succ] at hk; omega)
         change Resolves c (setupNode r p starts missing (n+1) (k/2)) v at par
-        rw [setupNode, ite_eq_left hr] at par
+        rw [setupNode_succ, ite_eq_left hr] at par
         obtain ⟨left,hl,rest⟩ := par.of_bind
         obtain ⟨right,hr,_⟩ := rest.of_bind
         rcases Nat.mod_two_eq_zero_or_one k with even | odd
         · exact ⟨left, (show 2*(k/2) = k by omega) ▸ hl⟩
         · exact ⟨right, (show 2*(k/2)+1 = k by omega) ▸ hr⟩
-      · cases n <;> exact ⟨_, by
-          change Resolves c (setupNode r p starts missing _ _) _
-          rw [setupNode, ite_eq_right real]
+      · exact ⟨_, by
+          change Resolves c (setupNode r p starts missing n k) _
+          rw [setupNode_of_not_real _ _ _ real]
           exact .pure _⟩
   obtain ⟨v,hv⟩ := all (logLifetime-l) l j (by omega) index
   have eq : simulateQ (r := Id) (fun x ↦ (c x).getD 0) (N l j) = v :=
@@ -93,13 +89,13 @@ honest signing request can return the selected openings without further oracle r
 theorem setup_resolves_openings (r : LeafRange) (p : PublicParameter)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (c : HashSpec.QueryCache) (root : Digest)
     (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root)
-    (k : LeafIndex) (inside : r.first.val ≤ k.val ∧ k.val ≤ r.last.val)
+    (k : LeafIndex) (inside : r.Contains k)
     (steps : ChainIndex → Nat) (depth : ∀ i, steps i ≤ 3) :
     Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (steps i) (starts k i))
       (fun i => (setupReference r p starts missing (fun x => (c x).getD 0)).chains k i (steps i)) := by
   have leaf := setup_resolves_nodes _ _ _ _ _ _ resolved 0 k.val (by decide) (by exact k.isLt)
-  have real : IsReal r.first r.last 0 k.val := by simpa [IsReal] using inside
-  simp only [setupNode,ite_eq_left real,Nat.mod_eq_of_lt k.isLt] at leaf
+  have real : IsReal r.first r.last 0 k.val := by simpa [IsReal, LeafRange.Contains] using inside
+  simp only [setupNode_zero,ite_eq_left real,Nat.mod_eq_of_lt k.isLt] at leaf
   obtain ⟨ends,walks,_⟩ := leaf.of_bind
   change Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (chainLength-1) (starts k i)) _ at walks
   rw [XmssSecurity.Bridge.sequenceFin_eq] at walks ⊢

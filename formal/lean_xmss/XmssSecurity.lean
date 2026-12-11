@@ -3,15 +3,13 @@ module
 public import XmssSecurity.EndRpm
 public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
-public import LeanXmss.PrunedCorrectness
+public import XmssSecurity.PrunedCorrectness
 public import XmssSecurity.PrunedInterior
 public import XmssSecurity.PrunedFamily
 public import XmssSecurity.PrunedJointTargets
 public import XmssSecurity.PrunedSelectedBudget
 public import XmssSecurity.PrunedKeySchedule
 public import XmssSecurity.PrunedExteriorForgery
-public import XmssSecurity.PrunedWitness
-public import XmssSecurity.PrunedHashReplay
 public import XmssSecurity.SigningFailure.Adaptive
 public import Common.WithHash
 
@@ -38,9 +36,9 @@ and the authentication path.
 adaptive choice of key, leaf and message on the shared permutation.
 
 For a contiguous range key, `LeanXmss.Pruned.exterior_bound` bounds the probability
-that the byte verifier accepts a signature outside the interval after adaptive signing.
+that the byte verifier accepts a signature outside the range after adaptive signing.
 For at most `q` direct permutation queries and `n` signing requests on each path, the
-bound is `(q + 33)/2^144 + Q²/2^509`, where `Q` includes setup, the work of `n` honest
+bound is `(q + 33)/2^144 + Q^2/2^509`, where `Q` includes setup, the work of `n` honest
 signatures, direct queries, and verification. The 33 digest comparisons are the leaf
 and its 32 parents. For an out-of-range strong forgery,
 `LeanXmss.Pruned.exterior_forgery_bound` requires only the direct-query budget.
@@ -50,9 +48,10 @@ and its 32 parents. For an out-of-range strong forgery,
 material derived from distinct fresh inputs in the two-hash model.
 `LeanXmss.Pruned.pr_noncanonical_accept_le` bounds acceptance outside the range or
 with any altered sibling or WOTS opening by `(q+36)/2^144` after adaptive range signing
-in the hash-oracle game with fixed key material.
+in the Keccak-256 random oracle. The adversary may depend on the fixed public parameter,
+PRF key, chain starts and surrogates. Here `q` counts its direct queries.
 `LeanXmss.Pruned.familyScheme` uses one seed and one permutation for a fixed family of
-distinct ranges. The caller chooses a range for each signing request and for its submission. -/
+distinct ranges. The adversary chooses a range for each signing request and for its submission. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security

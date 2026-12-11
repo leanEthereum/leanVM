@@ -22,7 +22,7 @@ open HashSig.OverPermutation OracleComp Verification
 abbrev Hash := QueryImpl HashSpec Id
 
 /-- The 144 bits of the raw oracle answer used by verification. -/
-def output (h : Hash) (a : HashInput) : Digest := (h a).extractLsb' 0 144
+@[expose] def output (h : Hash) (a : HashInput) : Digest := (h a).extractLsb' 0 144
 
 /-- Distinct physical query inputs with equal truncated answers. -/
 @[expose] def Hit (h : Hash) (a b : HashInput) : Prop := a ≠ b ∧ output h a = output h b
@@ -52,10 +52,11 @@ private theorem ends_inj {x y : ChainIndex → Digest} (eq : digestsPayload x = 
   thInput p (hashDomainFields (.chain k i s)) (littleEndianBytes 18 v)
 
 /-- Iterate the verifier's chain oracle with a fixed hash function. -/
-def walk (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex) :=
+@[expose] def walk (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex) :=
   walkChain (m := Id) fun (s : ChainStep) v ↦ output h (chainInput p k i s v)
 
-private theorem walk_succ (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
+/-- An additional WOTS step queries the addressed input at the current chain value. -/
+theorem walk_succ (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
     (a n : Nat) (x : Digest) (lt : a+n < 3) :
     walk h p k i a (n+1) x = output h (chainInput p k i ⟨a+n, lt⟩ (walk h p k i a n x)) := by
   change a+n < HashSig.chainLength - 1 at lt
@@ -83,12 +84,12 @@ theorem chain_witness (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : Chai
       · simpa only [Fin.val_last, walk_succ h p k i a n _ lt] using meet
 
 /-- Physical hash input at a Merkle node with the children ordered by the leaf index. -/
-def pathInput (p : PublicParameter) (k : LeafIndex) (l : Nat) (cur sibling : Digest) :=
+@[expose] def pathInput (p : PublicParameter) (k : LeafIndex) (l : Nat) (cur sibling : Digest) :=
   thInput p (hashDomainFields (.node (l+1) (k.val / 2^(l+1))))
     (if k.val.testBit l then nodePayload sibling cur else nodePayload cur sibling)
 
 /-- Intermediate digests at successive levels of the verifier's authentication path. -/
-def fold (h : Hash) (p : PublicParameter) (k : LeafIndex) (path : Nat → Digest) :
+@[expose] def fold (h : Hash) (p : PublicParameter) (k : LeafIndex) (path : Nat → Digest) :
     Nat → Digest → Digest
   | 0, v => v
   | l+1, v => output h (pathInput p k l (fold h p k path l v) (path l))
@@ -124,7 +125,8 @@ theorem eval_walk (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainInd
   rw [walkChain_natural (fun z ↦ simulateQ h z) (fun _ ↦ simulateQ_pure ..) (fun _ _ ↦ simulateQ_bind ..)]
   simp only [eval_hash, chainInput]
 
-private theorem walk_join (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
+/-- Consecutive WOTS walks compose when the second starts at the first walk’s depth. -/
+theorem walk_join (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
     (a b : Nat) (x : Digest) :
     walk h p k i a b (walk h p k i 0 a x) = walk h p k i 0 (a+b) x := by
   induction b with
@@ -135,8 +137,32 @@ private theorem walk_join (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : 
     rfl
 
 /-- All 72 chain endpoints are compressed at one leaf address. -/
-def leafInput (p : PublicParameter) (k : LeafIndex) (ends : ChainIndex → Digest) :=
+@[expose] def leafInput (p : PublicParameter) (k : LeafIndex) (ends : ChainIndex → Digest) :=
   thInput p (hashDomainFields (.leaf k)) (digestsPayload ends)
+
+/-- At a fixed leaf the hash input uniquely identifies the entire vector of chain endpoints. -/
+theorem leafInput_inj {p : PublicParameter} {k : LeafIndex} {x y : ChainIndex → Digest}
+    (eq : leafInput p k x = leafInput p k y) : x = y :=
+  ends_inj (by simpa only [leafInput, thInput, hasherInput, List.append_cancel_left_eq] using eq)
+
+/-- A differing opening at the signed depth that recovers the reference endpoint gives
+a collision on a remaining step of that chain. -/
+theorem chain_hit_of_mismatch (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
+    (digit : WinternitzDigit) (v : Digest) (chain : Nat → Digest)
+    (trajectory : ∀ n, n ≤ 3 → walk h p k i 0 n (chain 0) = chain n)
+    (different : v ≠ chain digit.val)
+    (endpoint : walk h p k i digit.val (3 - digit.val) v = chain 3) :
+    ∃ j : Fin (3 - digit.val), ∃ lt : digit.val + j.val < 3,
+      Hit h (chainInput p k i ⟨_,lt⟩ (walk h p k i digit.val j.val v))
+        (chainInput p k i ⟨_,lt⟩ (chain (digit.val + j.val))) := by
+  have depth : digit.val ≤ 3 := by have bound : digit.val < 4 := digit.isLt; omega
+  have limit := Nat.add_sub_of_le depth
+  have segment (n : Nat) (hn : digit.val + n ≤ 3) :
+      walk h p k i digit.val n (chain digit.val) = chain (digit.val+n) := by
+    rw [← trajectory _ depth, walk_join, trajectory _ hn]
+  have meet := endpoint.trans ((segment _ limit.le).trans (congrArg chain limit)).symm
+  obtain ⟨j,lt,ne,eq⟩ := (chain_witness h p k i _ _ _ _ limit.le meet).resolve_left different
+  exact ⟨j,lt,by simpa only [Hit, segment _ lt.le] using And.intro ne eq⟩
 
 /-- Leaf compression in the oracle simulator evaluates the physical leaf query. -/
 theorem eval_leaf (h : Hash) (p : PublicParameter) (k : LeafIndex) (ends : ChainIndex → Digest) :
@@ -158,7 +184,7 @@ theorem eval_message (h : Hash) (p root : Digest) (k : LeafIndex) (m : Message) 
 @[expose] def sibling (path : Fin logLifetime → Digest) (l : Nat) := if hl : l < logLifetime then path ⟨l,hl⟩ else 0
 
 /-- Chain endpoints computed by the submitted openings and the decoded message. -/
-def recovered (h : Hash) (p : PublicParameter) (sig : SignatureFields) (digits : Encoding) (i : ChainIndex) :=
+@[expose] def recovered (h : Hash) (p : PublicParameter) (sig : SignatureFields) (digits : Encoding) (i : ChainIndex) :=
   walk h p sig.leafIndex i (digits i).val (3-(digits i).val) (sig.chainValues i)
 
 /-- Root from fully evaluating honest chains and folding their leaf with the indicated siblings. -/
@@ -252,21 +278,17 @@ theorem classify_openings (h : Hash) (p : PublicParameter) (m : Message) (sig : 
   rcases path_witness h p k (sibling sig.authenticationPath) (sibling path)
       (output h (leafInput p k got)) (output h (leafInput p k ends)) logLifetime root with ⟨leaf,sibs⟩ | hit
   · by_cases eq : leafInput p k got = leafInput p k ends
-    · have endpoints : got = ends := ends_inj (by simpa only [leafInput, thInput, hasherInput, List.append_cancel_left_eq] using eq)
+    · have endpoints : got = ends := leafInput_inj eq
       by_cases aligned : ∀ i, sig.chainValues i = walk h p k i 0 (d i).val (starts i)
       · refine Or.inr ⟨funext fun i ↦ ?_,aligned⟩
         simpa only [sibling, i.isLt, dite_true] using sibs i.val i.isLt
       · let actual := fun t ↦ walk h p k t 0 (d t).val (starts t)
         let i := mismatchIndex sig.chainValues actual
         have ne := mismatchIndex_spec sig.chainValues actual (Classical.not_forall.mp aligned)
-        have range : (d i).val + (3-(d i).val) = 3 := Nat.add_sub_of_le (by have b : (d i).val < 4 := (d i).isLt; omega)
-        have meet := congrFun endpoints i
-        change walk h p k i (d i).val _ _ = walk h p k i 0 3 (starts i) at meet
-        have joined := walk_join h p k i (d i).val (3-(d i).val) (starts i)
-        rw [range] at joined
-        replace meet := meet.trans joined.symm
-        obtain ⟨j,lt,hit⟩ := (chain_witness h p k i (d i).val (3-(d i).val) _ _ range.le meet).resolve_left ne
-        exact Or.inl (Or.inr (Or.inr ⟨i,rfl,j,lt, by simpa only [walk_join] using hit⟩))
+        exact Or.inl (Or.inr (Or.inr ⟨i, rfl,
+          chain_hit_of_mismatch h p k i (d i) _ (fun n => walk h p k i 0 n (starts i))
+            (fun n _ => congrArg (walk h p k i 0 n) (show walk h p k i 0 0 (starts i) = starts i by unfold walk; rfl))
+            ne (congrFun endpoints i)⟩))
     · exact Or.inl (Or.inr (Or.inl ⟨eq,leaf⟩))
   · exact Or.inl (Or.inl hit)
 

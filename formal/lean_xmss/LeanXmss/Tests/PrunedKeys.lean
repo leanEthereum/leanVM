@@ -1,4 +1,7 @@
+module
+
 import LeanXmss.Pruned
+meta import LeanXmss.Pruned
 
 /-! # Known public keys for packed, range-restricted leanXMSS
 
@@ -27,5 +30,19 @@ def publicKeyHex (k : UInt8) (first last : LeafIndex) : String :=
   "9dc856154ef3b9e617facb0cdf6f3417fdb24ff89e2f937f77e207861a3bb513f2e0a8ae"
 #guard publicKeyHex 3 ⟨lifetime - 3, by decide⟩ ⟨lifetime - 1, by decide⟩ =
   "f116a42a6db9608d4eca851e31cd1fcc3a42b808797a84d801f326557a535698bbd5476a"
+
+/-- The sibling at `level` on the authentication path of the singleton range [7, 7]. -/
+def singletonSiblingHex (level : Fin logLifetime) : String :=
+  let k : LeafIndex := ⟨7, by decide⟩
+  let sk : SecretKey := ⟨Vector.replicate 32 0⟩
+  let π := LeanVM.Semantics.keccakF1600
+  let (p, _) := deriveRangeKeys (m := Id) π sk k k
+  let path := prunedPath (m := Id) π p sk k k k
+  hex (HashSig.littleEndianBytes 18 (path level))
+
+-- SHAKE256(P || ADRSc(SURROGATE, 0, level, sibling) || S), truncated to 18 bytes.
+#guard singletonSiblingHex ⟨0, by decide⟩ = "37f3c65318bbd84479ecc628e62deae9b656"
+#guard singletonSiblingHex ⟨2, by decide⟩ = "5f2d13c77c5629d348208c80e1b82bf66401"
+#guard singletonSiblingHex ⟨31, by decide⟩ = "8b94ae00d65cc71fff3d22733ec5f93c34d6"
 
 end LeanXmss.Tests.PrunedKeys

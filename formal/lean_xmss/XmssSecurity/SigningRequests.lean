@@ -54,7 +54,9 @@ private theorem budgets (d : Forgery) (p : OracleComp Inputs Forgery) :
       exact ⟨⟨ht, fun u => (ih u _ _ (h.2 u)).1⟩, h.1, fun u => (ih u _ _ (h.2 u)).2⟩
     next => simp [QueryCostAtMost]
 
-private noncomputable abbrev play (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (p : OracleComp Inputs Forgery)
+private abbrev Signer := SigningRequest → OracleComp RandomPermutationOracles (Option Signature)
+
+private noncomputable abbrev play (sign : Signer) (p : OracleComp Inputs Forgery)
     (k : Forgery → Log → OracleComp RandomPermutationOracles Bool) :=
   (simulateQ (QueryImpl.ofLift RandomPermutationOracles
     (WriterT Log (OracleComp RandomPermutationOracles)) +
@@ -66,13 +68,13 @@ private def fragment (t : Inputs.Domain) (r : Inputs.Range t) : Log :=
   | .inl _ => []
   | .inr s => [⟨s, r⟩]
 
-private noncomputable def step (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (t : Inputs.Domain) :
+private noncomputable def step (sign : Signer) (t : Inputs.Domain) :
     OracleComp RandomPermutationOracles (Inputs.Range t) :=
   match t with
   | .inl w => liftM (RandomPermutationOracles.query w)
   | .inr s => sign s
 
-private theorem play_step (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (t : Inputs.Domain)
+private theorem play_step (sign : Signer) (t : Inputs.Domain)
     (p : Inputs.Range t → OracleComp Inputs Forgery)
     (k : Forgery → Log → OracleComp RandomPermutationOracles Bool) :
     play sign (liftM (Inputs.query t) >>= p) k = step sign t >>= fun r =>
@@ -101,7 +103,7 @@ private theorem win_bind_zero {α : Type} (p : OracleComp RandomPermutationOracl
   rw [run'_simulateQ_bind]
   exact prEvent_bind_le_of_forall_le _ _ _ fun x => (h x.1 x.2).le
 
-private theorem win_clip (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (d : Forgery) (p : OracleComp Inputs Forgery) :
+private theorem win_clip (sign : Signer) (d : Forgery) (p : OracleComp Inputs Forgery) :
     ∀ n (k : Forgery → Log → OracleComp RandomPermutationOracles Bool) e,
     (∀ f log, n < log.length → ∀ s, win (k f log) s = 0) →
     win (play sign p k) e ≤ win (play sign (clip d n p) k) e := by
@@ -162,9 +164,9 @@ private theorem vcv_win (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Opti
     toProbComp_sampleSecretKey toOracleComp_generateKeys toOracleComp_sign toOracleComp_verify
     sufCmaScheme_winningCondition a).prEvent_eq _
 
-/-- An XMSS scheme with any signer and key generator admits lifetime truncation
-whenever every transcript longer than the lifetime loses. The comparison preserves
-the adversary's direct-call bound and uses the same shared permutation. -/
+/-- A leanXMSS game admits lifetime truncation when its VCVio interpretation preserves
+winning probabilities for every adversary and every transcript longer than the lifetime loses.
+The comparison preserves the adversary's direct-call bound and uses the same shared permutation. -/
 theorem exists_capped_for_event
     (C : Rpm.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery)
     (V : Common.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery)
@@ -214,6 +216,14 @@ theorem exists_capped_for_event
   intro b s
   simp [loses log f h, win, StateT.run'_eq]
 
+/-- A log with more requests than leaves must repeat a leaf, irrespective of the responses. -/
+theorem reused_of_lifetime_lt {α : Type} (log : List α) (leaf : α → LeafIndex)
+    (h : lifetime < log.length) : ¬ (log.map leaf).Nodup := by
+  intro nodup
+  have bound := nodup.length_le_card
+  simp only [List.length_map, Fintype.card_fin] at bound
+  exact Nat.not_lt_of_ge bound h
+
 /-- Every adversary with a direct-query bound has a lifetime-capped adversary with the same
 direct-query bound and at least as much probability of winning the real byte-level game. -/
 theorem exists_capped (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
@@ -225,11 +235,8 @@ theorem exists_capped (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option
         Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme b)) (· = true) := by
   apply exists_capped_for_event sufCmaScheme sufCmaSchemeVcv vcv_win _ a q hd
   intro log f h
-  have invalid : ¬ SigningTranscript.NoLeafIndexReusedVcv log := by
-    intro hn
-    have bound := hn.length_le_card
-    simp only [List.length_map, Fintype.card_fin] at bound
-    omega
+  have invalid : ¬ SigningTranscript.NoLeafIndexReusedVcv log :=
+    reused_of_lifetime_lt log _ h
   change decide (SigningTranscript.NoLeafIndexReusedVcv log ∧ _) = false
   simp [invalid]
 

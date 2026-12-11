@@ -2,10 +2,9 @@ module
 
 public import XmssSecurity.PrunedExterior
 import XmssSecurity.SigningRequests
-import all XmssSecurity.PrunedRange
-import all Statement.LeanXmss
+import Statement.LeanXmss
 
-/-! # Strong forgery for a packed range key with arbitrary signing queries -/
+/-! # Strong forgery for a range key with arbitrary signing queries -/
 
 public section
 namespace LeanXmss.Pruned
@@ -41,11 +40,8 @@ private theorem cap_forgery (r : LeafRange) (eligible : Forgery → Bool) (a : A
   let liftEvent := fun (E : Event) (log : QueryLog SigningOracleSpec) f => E (log.map Rpm.SufCma.logEntry) f
   have loses (log : QueryLog SigningOracleSpec) (f : Forgery) (h : lifetime < log.length) :
       liftEvent event log f = false := by
-    have reused : ¬ SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) := by
-      intro hn
-      have bound := hn.length_le_card
-      simp only [List.length_map, Fintype.card_fin] at bound
-      omega
+    have reused : ¬ SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) :=
+      RequestLimit.reused_of_lifetime_lt _ _ (by simpa only [List.length_map] using h)
     change (decide (SigningTranscript.NoLeafIndexReused (log.map Rpm.SufCma.logEntry) ∧
       ¬Rpm.SufCma.SignerReturnedForgery SigningRequest.message (log.map Rpm.SufCma.logEntry) f.message f.signature) && eligible f) = false
     simp [reused]
@@ -54,8 +50,8 @@ private theorem cap_forgery (r : LeafRange) (eligible : Forgery → Bool) (a : A
     (read_event r event) loses a q direct
 
 /-- Strong forgery on any chosen subset of submissions reduces to the corresponding
-two-hash game. The permutation adversary has only a direct-query budget. Leaf reuse
-makes a transcript lose, so the sponge cost allows at most one lifetime of signing. -/
+two-hash game with additive loss `Q^2/2^509`. The permutation adversary has a direct-query
+budget `q`. The total `Q` includes key generation, a lifetime of signing, those direct calls and verification. -/
 theorem range_forgery_le_rom (r : LeafRange) (eligible : Forgery → Bool)
     (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
@@ -78,9 +74,10 @@ theorem range_forgery_le_rom (r : LeafRange) (eligible : Forgery → Bool)
   rw [← Rpm.SufCma.queryCostAtMost_adversary_iff, ← Rpm.SufCma.adversaryPermutationCost_eq]
   exact bd pk
 
-/-- An out-of-range SUF-CMA forgery under a single packed range key needs no hypothesis
-on the number of signing requests. Every winning transcript uses distinct signing leaves.
-The sponge comparison therefore charges at most a lifetime's worth of honest signing. -/
+/-- For one range key and at most `q` direct forward or inverse permutation queries, the
+probability of a strong forgery outside the range is at most `(q+33)/2^144 + Q^2/2^509`.
+Here `Q` includes key generation, a lifetime of signing, verification, and direct queries.
+The adversary may make arbitrarily many signing requests. -/
 theorem exterior_forgery_bound (r : LeafRange)
     (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :

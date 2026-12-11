@@ -146,6 +146,20 @@ theorem otsLeaf_of_otsSign (π : KeccakState → KeccakState) (p : PublicParamet
   scan_leaf π p root key sk msg _ randomizerAttemptLimit 0 r values
     (by simpa only [otsSign, bind_id] using hs)
 
+/-- An honest WOTS opening verifies with any authentication path that reconstructs
+the advertised root. -/
+theorem verify_of_ots_path (π : KeccakState → KeccakState) (p root : Digest) (prf : List UInt8)
+    (sk : SecretKey) (key : LeafIndex) (msg : Message) (r : Randomizer)
+    (values : ChainIndex → Digest) (path : Fin logLifetime → Digest)
+    (signed : otsSign (m := Id) π p prf root key sk msg = some (r, values))
+    (fold : treeFold (m := Id) π p key path logLifetime
+      (leafHash (m := Id) π p key (oneTimePublicKey (m := Id) π p key sk)) = root) :
+    verify (m := Id) π (PublicKeyFields.toPublicKey ⟨root, p⟩) msg
+      (SignatureFields.toSignature ⟨key, r, values, path⟩) = true := by
+  rw [Verification.verify_toPublicKey, SignatureFields.toSignature_fields]
+  simp only [verifyFields, bind_id, pure_id, otsLeaf_of_otsSign π p prf root key sk msg r values signed, fold]
+  exact decide_eq_true trivial
+
 /-- **Every signature the signer returns verifies** for its message under the public key of the
 same secret key. -/
 theorem verify_of_sign : LeanXmssCorrect := by
@@ -164,12 +178,8 @@ theorem verify_of_sign : LeanXmssCorrect := by
     obtain ⟨r, values⟩ := pair
     have heq := Option.some.inj hs
     subst sig
-    have hl := otsLeaf_of_otsSign π p keys.2 root key secretKey msg r values ht
-    change verify (m := Id) π
-      (PublicKeyFields.toPublicKey ⟨root, p⟩) msg _ = true
-    rw [Verification.verify_toPublicKey, SignatureFields.toSignature_fields]
-    simp only [verifyFields, bind_id, pure_id, hl, tree_root]
-    exact decide_eq_true rfl
+    change verify (m := Id) π (PublicKeyFields.toPublicKey ⟨root, p⟩) msg _ = true
+    exact verify_of_ots_path π p root keys.2 secretKey key msg r values _ ht (tree_root ..)
 
 /-- info: 'LeanXmss.Correctness.verify_of_sign' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

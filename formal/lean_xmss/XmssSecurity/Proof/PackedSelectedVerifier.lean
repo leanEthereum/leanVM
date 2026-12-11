@@ -131,7 +131,7 @@ theorem selected_hash_cost (pk : PublicKeyFields) (s : SignatureFields) (word : 
 theorem selected_remainder_cost (pk : PublicKeyFields) (s : SignatureFields) (word : HashOutput)
     (u : Position → Digest) (ends : Ends) (high : Position → BitVec 112) (depth : Depths) (i : ChainIndex) :
     QueryCostAtMost (stoppedHashes pk.parameter u ends high depth (Verification.afterDigest pk s word)) (keptFee pk.parameter i) 36 := by
-  exact stopped_cost _ _ _ _ _ _ _ _ (selected_hash_cost pk s word i)
+  exact stopped_cost pk.parameter u ends high depth i _ 36 (selected_hash_cost pk s word i)
 
 end XmssSecurity.Bridge.PackedAccounting
 end

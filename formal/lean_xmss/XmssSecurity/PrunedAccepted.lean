@@ -1,37 +1,40 @@
 module
 
 public import XmssSecurity.PrunedSigningCache
-import all XmssSecurity.PrunedSigningCache
-import all XmssSecurity.PrunedOracle
-import all XmssSecurity.PrunedSetup
-import all XmssSecurity.Proof.VerifierWitness
+import XmssSecurity.PrunedOracle
+import XmssSecurity.PrunedSetup
+import XmssSecurity.Proof.VerifierWitness
 import XmssSecurity.Proof.Bridge.Seed
-import all XmssSecurity.Proof.PackedCollisionWitness
+import XmssSecurity.Proof.PackedCollisionWitness
 
-/-! # Noncanonical submissions in the packed range signing game -/
+/-! # Noncanonical submissions in the packed range signing game
+
+An accepted submission with an altered opening or sibling identifies an eligible site in the final cache.
+-/
 
 public section
 namespace LeanXmss.Pruned
 open HashSig HashSig.OverPermutation Verification VerifierWitness OracleComp OracleSpec Common
 open DeterministicSigning
 open scoped ENNReal
-set_option backward.isDefEq.respectTransparency false
 
 /-- The submitted leaf is real, the sibling path is authentic, and every WOTS
 opening is the setup chain value at the digit selected by the submitted digest. -/
-def canonicalSubmission (r : LeafRange) (p : PublicParameter) (ref : RangeReference)
+@[expose] def canonicalSubmission (r : LeafRange) (p : PublicParameter) (ref : RangeReference)
     (h : Hash) (f : Forgery) : Prop :=
   let s := f.signature.fields
   ∃ d, Codeword.decode (output h (messageInput p (ref.nodes logLifetime 0) s.leafIndex f.message s.randomizer)) = some d ∧
-    (r.first.val ≤ s.leafIndex.val ∧ s.leafIndex.val ≤ r.last.val) ∧
+    (r.Contains s.leafIndex) ∧
     (∀ l : Fin logLifetime, s.authenticationPath l = ref.nodes l.val (s.leafIndex.val / 2^l.val ^^^ 1)) ∧
     ∀ i, s.chainValues i = ref.chains s.leafIndex i (d i).val
 
 /-- Keep all leaf and parent sites and the chain selected by the submitted digest. -/
-def selectedInput (ref : RangeReference) (r : LeafRange) (p : PublicParameter)
+@[expose] def selectedInput (ref : RangeReference) (r : LeafRange) (p : PublicParameter)
     (s : SignatureFields) (w : HashOutput) (site : StructuralSite) (x : HashInput) : Prop :=
   ref.eligibleInput r p site x ∧ XmssSecurity.Bridge.selectedSite (ref.selectedChain s (truncateHash w)) site
 
+-- Identify byte fields and the corresponding cached values through the signing handler.
+set_option backward.isDefEq.respectTransparency false in
 private theorem cached_witness (r : LeafRange) (p root : Digest)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
     (c before last : HashSpec.QueryCache) (f : Forgery)
@@ -73,12 +76,11 @@ theorem noncanonical_selected (r : LeafRange) (p : PublicParameter) (key : List 
       f.message f.signature.fields.randomizer)).getD 0
     SiteMatch p (selectedInput z.1 r p f.signature.fields word) z.1.digest z.2.2 := by
   obtain ⟨accepted,noncanonical⟩ := won
-  rw [observedSubmission,structuralExperiment,mem_support_bind_iff] at support
-  obtain ⟨⟨root,c⟩,setup,rest⟩ := support
-  simp only [bind_pure_comp,support_map,Set.mem_image] at rest
-  obtain ⟨⟨⟨f,ok⟩,last⟩,run,rfl⟩ := rest
+  rw [observedSubmission, mem_support_structuralExperiment] at support
+  obtain ⟨⟨root,c⟩,setup,⟨⟨f,ok⟩,last⟩,run,rfl⟩ := support
   dsimp only at accepted noncanonical ⊢
   subst ok
+  simp only [bind_pure_comp] at run
   simp only [simulateQ_bind,StateT.run_bind,mem_support_bind_iff] at run
   obtain ⟨⟨submitted,before⟩,client,rest⟩ := run
   simp only [simulateQ_map, StateT.run_map, support_map,Set.mem_image] at rest
@@ -86,10 +88,8 @@ theorem noncanonical_selected (r : LeafRange) (p : PublicParameter) (key : List 
   change ((submitted,ok),last') = ((f,true),last) at matchResult
   cases matchResult
   rw [PublicKeyFields.toPublicKey_fields] at verified
-  have resolved : Resolves c (setupNode r p starts missing logLifetime 0) root := by
-    apply resolves_of_run _ ∅ (root,c)
-    rw [← XmssSecurity.simulate_lift_hash]
-    exact setup
+  have resolved : Resolves c (setupNode r p starts missing logLifetime 0) root :=
+    resolves_of_hash_run _ ∅ setup
   exact (cached_witness r p root starts missing c before last f resolved
     (le_of_mem_support_run _ _ client) verified).resolve_left noncanonical
 

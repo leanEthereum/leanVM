@@ -1,22 +1,25 @@
 module
 
 public import XmssSecurity.PrunedAccepted
-import all XmssSecurity.PrunedAccepted
-import all XmssSecurity.PrunedOracle
-import all XmssSecurity.PrunedSigningCache
-import all XmssSecurity.PrunedSetup
-import all XmssSecurity.Proof.PackedSelectedVerifier
-import all XmssSecurity.Proof.PackedSelectedCache
-import all XmssSecurity.Proof.VerifierWitness
+import XmssSecurity.PrunedOracle
+import XmssSecurity.PrunedSigningCache
+import XmssSecurity.PrunedSetup
+import XmssSecurity.Proof.PackedSelectedVerifier
+import XmssSecurity.Proof.PackedSelectedCache
+import XmssSecurity.Proof.VerifierWitness
 
-/-! # The selected verifier chain for a packed range key -/
+/-! # The selected verifier chain for a range key
+
+For fixed parameter, PRF key, chain starts and surrogates, acceptance outside the range or with
+an altered opening or sibling has probability at most `(q+36)/2^144` in the Keccak-256 random
+oracle. Here `q` may count only direct structural queries.
+-/
 
 public section
 namespace LeanXmss.Pruned
 open HashSig HashSig.OverPermutation Verification VerifierWitness OracleComp OracleSpec Common
 open XmssSecurity.Bridge.PackedAccounting (keptFee kept_site selected_hash_cost)
 open scoped ENNReal
-set_option backward.isDefEq.respectTransparency false
 
 private abbrev Checkpoint := RangeReference × (PublicKey × Forgery × HashOutput) × HashSpec.QueryCache
 
@@ -34,8 +37,6 @@ private def finishChains (z : Checkpoint) : ProbComp (RangeReference × (Forgery
   let (ref,(pk,f,word),c) := z
   (fun (ok,last) => (ref,(f,ok),last)) <$> (simulateQ HashSpec.romImpl (liftM
     (afterDigest pk.fields f.signature.fields word) : OracleComp (unifSpec + HashSpec) Bool)).run c
-
-attribute [local irreducible] afterDigest serveRange setupNode setupReference Codeword.decode RangeReference.selectedChain
 
 private theorem split_verification (r : LeafRange) (p : PublicParameter) (key : List UInt8)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (a : PublicKey → RangeClient) :
@@ -56,12 +57,11 @@ private theorem checkpoint_valid (r : LeafRange) (p : PublicParameter) (key : Li
     (ref : RangeReference) (pk : PublicKey) (f : Forgery) (w : HashOutput) (last : HashSpec.QueryCache)
     (seen : (ref,(pk,f,w),last) ∈ support (beforeChains r p key starts missing a)) :
     pk.fields = ⟨ref.nodes logLifetime 0,p⟩ ∧ last (submittedDigest pk f) = some w := by
-  rw [beforeChains,structuralExperiment,mem_support_bind_iff] at seen
-  obtain ⟨⟨root,c⟩,setup,rest⟩ := seen
-  simp only [bind_pure_comp,support_map,Set.mem_image] at rest
-  obtain ⟨⟨⟨pk',submitted,word⟩,out⟩,run,eq⟩ := rest
+  rw [beforeChains, mem_support_structuralExperiment] at seen
+  obtain ⟨⟨root,c⟩,setup,⟨⟨pk',submitted,word⟩,out⟩,run,eq⟩ := seen
   simp only [Prod.mk.injEq] at eq
   obtain ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ := eq
+  simp only [bind_pure_comp] at run
   rw [simulateQ_bind,StateT.run_bind,mem_support_bind_iff] at run
   obtain ⟨⟨sent,mid⟩,_,rest⟩ := run
   simp only [simulateQ_map,StateT.run_map,support_map,Set.mem_image,simulateQ_spec_query] at rest
@@ -132,9 +132,10 @@ private theorem selected_tail (r : LeafRange) (p : PublicParameter) (ref : Range
           rw [ite_eq_left ((kept_site addr).2 ok.2)]
       · exact Nat.zero_le _
 
-/-- Acceptance outside the range or with a noncanonical sibling or WOTS opening
-costs one target per direct query. After the digest fixes one chain, only its
-three steps, the leaf, and the 32 parents can supply the structural witness. -/
+/-- In the Keccak-256 random oracle, acceptance outside the range or with an altered path
+or WOTS opening has probability at most `(q+36)/2^144`. The adversary may depend on the
+fixed parameter, PRF key, chain starts and surrogates, request signatures adaptively, and
+make up to `q` direct structural queries. -/
 theorem pr_noncanonical_accept_le_of_structural_cost (r : LeafRange) (p : PublicParameter)
     (key : List UInt8) (size : key.length = prfKeyByteCount)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
@@ -152,8 +153,10 @@ theorem pr_noncanonical_accept_le_of_structural_cost (r : LeafRange) (p : Public
   · rw [Nat.cast_add,ENNReal.add_div]
     exact add_le_add (clean_before r p key size starts missing a q direct) le_rfl
 
-/-- In terms of the full direct-query budget, the same bound holds for any
-adaptive adversary and any number of range-signing requests. -/
+/-- For at most `q` direct Keccak-256 random-oracle queries, the probability of acceptance
+outside the range or with an altered path or WOTS opening is at most `(q+36)/2^144`. The
+adversary may depend on the fixed parameter, PRF key, chain starts and surrogates, and may
+make arbitrarily many signing requests. -/
 theorem pr_noncanonical_accept_le (r : LeafRange) (p : PublicParameter)
     (key : List UInt8) (size : key.length = prfKeyByteCount)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)

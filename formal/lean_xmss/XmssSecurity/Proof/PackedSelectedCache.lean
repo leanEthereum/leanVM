@@ -52,7 +52,8 @@ private theorem kept_registered {p root : PublicParameter} {log : PackedLog} {c 
   rw [QueryCache.filter_apply,ite_eq_left (kept_header (header_input p root r.leafIndex r.message s.randomness) i)]
   exact hw
 
-noncomputable def keptFee (p : PublicParameter) (i : ChainIndex) : World.Domain → Nat
+/-- Direct hash queries at retained inputs cost one. A private random draw costs zero. -/
+@[expose] noncomputable def keptFee (p : PublicParameter) (i : ChainIndex) : World.Domain → Nat
   | .inl _ => 0
   | .inr x => by classical exact if Kept p i x then 1 else 0
 

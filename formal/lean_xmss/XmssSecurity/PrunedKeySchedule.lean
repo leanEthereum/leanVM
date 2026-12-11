@@ -1,21 +1,22 @@
 module
 
 public import XmssSecurity.PrunedTwoHash
-import all XmssSecurity.PrunedTwoHash
 import XmssSecurity.Proof.Bridge.Real
-import all XmssSecurity.Proof.ChainSampling
+import XmssSecurity.Proof.ChainSampling
 import Common.RomComm
 import Common.Codec
 
-/-! # SHAKE key derivation for a family of packed ranges -/
+/-! # SHAKE key derivation for a family of packed ranges
+
+Distinct ranges have distinct SHAKE input labels, even when their leaf ranges overlap.
+-/
 
 public section
 namespace LeanXmss.Pruned
-set_option backward.isDefEq.respectTransparency false
 open OracleComp OracleSpec HashSig KeyGenerationAndSigning Common
 
-/-- A fixed secret seed and two distinct intervals give distinct SHAKE inputs,
-including when the intervals overlap or share an endpoint. -/
+/-- A fixed secret seed and two distinct ranges give distinct SHAKE inputs,
+including when the ranges overlap or share an endpoint. -/
 theorem rangeKeyInput_injective (sk : SecretKey) :
     Function.Injective (fun r : LeafRange => rangeKeyInput sk r.first r.last) := by
   rintro ⟨a,b,hab⟩ ⟨c,d,hcd⟩ eq
@@ -30,6 +31,8 @@ theorem rangeKeyInput_injective (sk : SecretKey) :
   cases same (List.append_cancel_right right)
   rfl
 
+-- Identify the byte-vector and bit-vector encodings of a SHAKE reply.
+set_option backward.isDefEq.respectTransparency false in
 /-- Distinct range parameters separate all addressed hash inputs, including the
 one-time-key derivations at an overlapping leaf and the surrogate-node derivations. -/
 theorem thInput_ne_of_parameter_ne {p t : PublicParameter} (different : p ≠ t)
@@ -40,6 +43,7 @@ theorem thInput_ne_of_parameter_ne {p t : PublicParameter} (different : p ≠ t)
   apply different
   simpa only [ofLittleEndianBytes_littleEndianBytes_digest] using congrArg (ofLittleEndianBytes 18) eq
 
+/-- SHAKE outputs cached by their exact byte inputs. -/
 abbrev ShakeCache := (HashInput →ₒ ShakeOutput).QueryCache
 
 /-- Read each range's public parameter and PRF key from the same lazy SHAKE table. -/
@@ -101,6 +105,7 @@ private theorem rangeKeySchedule_cons (sk : SecretKey) (r : LeafRange) (rs : Lis
   simp [rangeKeySchedule,List.mapM_cons,StateT.run'_eq,StateT.run_bind]
   rfl
 
+set_option backward.isDefEq.respectTransparency false in
 /-- On distinct, previously unread labels the joint distribution of the range-key
 material equals independent uniform public parameters and independent uniform PRF keys. -/
 theorem rangeKeySchedule_independent (sk : SecretKey) (rs : List LeafRange) (c : ShakeCache)
@@ -142,6 +147,7 @@ theorem rangeKeys_independent (sk : SecretKey) (rs : List LeafRange) (c : HashSp
   rw [StateT.run'_eq,rangeKeys_run,Functor.map_map]
   exact rangeKeySchedule_independent sk rs d distinct fresh
 
+set_option backward.isDefEq.respectTransparency false in
 private theorem pr_parameter (p : PublicParameter) :
     Pr{let keys ← independentRangeKey}[p = keys.1] = 1 / (2:ENNReal)^144 := by
   unfold independentRangeKey
@@ -161,18 +167,6 @@ private theorem pr_parameter (p : PublicParameter) :
   change ((Fintype.card (BitVec 144) : Nat) : ENNReal)⁻¹ = _
   rw [Fintype.card_bitVec,Nat.cast_pow,Nat.cast_ofNat]
   rw [one_div]
-
-/-- The two range-specific public parameters coincide with probability exactly
-`2^-144` in a fresh SHAKE oracle, even for overlapping intervals. -/
-theorem pr_two_parameters_equal (sk : SecretKey) (r t : LeafRange) (ne : r ≠ t) :
-    Pr{let keys ← (simulateQ (RoSpec HashOutput ShakeOutput).romImpl
-      (simulateQ (hashW cut) ([r,t].mapM (fun u => rangeKeys u sk)))).run'
-        (QueryCache.addEquiv _ _ (∅,∅))}[
-      (keys.map Prod.fst).head? = (keys.map Prod.fst)[1]?] = 1 / (2:ENNReal)^144 := by
-  rw [(rangeKeys_independent sk [r,t] ∅ ∅ (by simp [ne]) (by simp)).prEvent_eq]
-  simp only [List.mapM_cons,List.mapM_nil,bind_pure_comp]
-  refine prEvent_bind_eq_of_forall_eq _ (prEvent_true_eq_one _) _ _ fun k => ?_
-  simpa using pr_parameter k.1
 
 private noncomputable abbrev independentKeys (rs : List LeafRange) := rs.mapM fun _ => independentRangeKey
 
@@ -231,7 +225,6 @@ theorem pr_range_parameter_collision_le (sk : SecretKey) (rs : List LeafRange) (
   rw [(rangeKeys_independent sk rs c d distinct fresh).prEvent_eq]
   exact pr_repeated rs
 
-
 /-- In the two-hash model the same bound covers a shared addressed input at any
 two range keys. Addresses and payloads can be chosen after the parameters are seen. -/
 theorem pr_range_shared_input_le (sk : SecretKey) (rs : List LeafRange) (c : HashSpec.QueryCache)
@@ -245,7 +238,6 @@ theorem pr_range_shared_input_le (sk : SecretKey) (rs : List LeafRange) (c : Has
   apply shared
   have pairs := List.pairwise_map.mp (show List.Pairwise (· ≠ ·) (keys.map Prod.fst) from unique)
   exact pairs.imp fun ne => thInput_ne_of_parameter_ne ne
-
 
 end LeanXmss.Pruned
 end

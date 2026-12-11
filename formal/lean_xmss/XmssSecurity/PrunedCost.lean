@@ -4,7 +4,7 @@ public import XmssSecurity.PrunedGame
 public import Common.XmssCost
 import Common.TwoHash.AdvBudget
 
-/-! # Permutation-call budgets for contiguous-range keys -/
+/-! # Permutation-call budgets for range keys -/
 
 public section
 
@@ -29,14 +29,14 @@ private theorem prunedNode_cost (p : PublicParameter) (sk : SecretKey) (first la
       (nodeCalls l) := by
   induction l generalizing j with
   | zero =>
-    rw [prunedNode]
+    rw [prunedNode_zero]
     split
     · unfold leafNode
       simpa only [nodeCalls, pow_zero, one_mul, Nat.sub_self, Nat.zero_mul, Nat.add_zero] using
         (oneTimePublicKey_cost p _ sk).bind fun _ ↦ Common.XmssCost.Verification.leafHash_cost _ _ _
     · exact (surrogate_cost ..).mono (by decide)
   | succ l ih =>
-    rw [prunedNode]
+    rw [prunedNode_succ]
     split
     · refine ((ih _).bind fun _ ↦ (ih _).bind fun _ ↦
         th_cost _ _ _ (by simp [nodePayload, littleEndianBytes])).mono ?_
@@ -57,24 +57,12 @@ private theorem prunedNode_cost_le (p : PublicParameter) (sk : SecretKey) (first
   unfold nodeCalls treeNodeCost
   gcongr
 
-private theorem readKeys_eq (input : List UInt8) :
-    (do
-      let bytes ← shake256 queryPermutation input (18 + prfKeyByteCount)
-      pure (ofLittleEndianBytes 18 (bytes.take 18), bytes.drop 18)) =
-      (fun bytes : List UInt8 ↦ (ofLittleEndianBytes 18 (bytes.take 18),
-        (bytes.take (18 + prfKeyByteCount)).drop 18)) <$>
-      shake256 queryPermutation input (18 + prfKeyByteCount) := by
-  simp only [bind_pure_comp]
-  apply shake256_map_congr
-  intro b hb
-  rw [List.take_of_length_le hb.le]
-
 /-- Any inclusive range fits the full-key setup budget on every execution path. -/
 theorem prunedKeygen_cost (sk : SecretKey) (first last : LeafIndex) :
     QueryCostAtMost (prunedKeygen queryPermutation sk first last) permutationCallCost keygenCost := by
   unfold prunedKeygen prunedKeygenFields
   apply isWeightBound_map
-  rw [deriveRangeKeys, readKeys_eq, bind_map_left]
+  rw [deriveRangeKeys, split_key_read, bind_map_left]
   refine ((TwoHash.shake256_cost _ _).bind fun _ ↦
     (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
   simp [keygenCost, rangeKeyInput, bigEndianBytes, addressBytes, prfKeyByteCount]
@@ -86,7 +74,7 @@ theorem prunedSign_cost (sk : SecretKey) (first last k : LeafIndex) (m : Message
   unfold prunedSign prunedSignFields
   apply isWeightBound_map
   split
-  · rw [deriveRangeKeys, readKeys_eq, bind_map_left]
+  · rw [deriveRangeKeys, split_key_read, bind_map_left]
     refine ((TwoHash.shake256_cost _ _).bind fun b ↦
       (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind (b := otsSignCost + treePathCost) fun root ↦ ?_).mono ?_
     · unfold prunedSignWithKeys
@@ -117,27 +105,6 @@ theorem game_cost_for_event (r : LeafRange) (seed : ProbComp SecretKey)
     exact Common.XmssCost.Verification.verifyFields_cost pk.fields f.message f.signature.fields
   · exact direct
   · exact requests
-
-/-- All forward and inverse permutation calls of the byte-level game, including the
-honest work, fit the full-key budget for the same number of signing requests. -/
-theorem forgeryGame_cost (r : LeafRange)
-    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q n : Nat)
-    (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
-    (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
-    QueryCostAtMost (Rpm.toOracleComp (Rpm.SufCma.forgeryGame (scheme r) a)) permutationCallCost
-      (keygenCost + (q + signCost * n) + Common.XmssCost.Verification.verifyCost) := by
-  rw [game_read]
-  apply game_cost_for_event
-  · intro pk
-    rw [← Rpm.SufCma.queryCostAtMost_adversary_iff, ← Rpm.SufCma.adversaryPermutationCost_eq]
-    exact direct pk
-  · intro pk
-    rw [← Rpm.SufCma.queryCostAtMost_adversary_iff, ← Rpm.SufCma.signingRequestCost_eq]
-    exact requests pk
-
-/-- info: 'LeanXmss.Pruned.forgeryGame_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms forgeryGame_cost
 
 end LeanXmss.Pruned
 end

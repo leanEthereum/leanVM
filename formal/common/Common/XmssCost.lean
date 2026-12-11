@@ -134,17 +134,27 @@ theorem deriveKeys_cost (secretKey : SecretKey) :
   refine ((Common.TwoHash.shake256_cost _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
   simp [keysTag, addressBytes, bigEndianBytes, prfKeyByteCount]
 
+/-- Splitting a SHAKE key read at byte 18 gives the public parameter and PRF key. -/
+theorem split_key_read (input : List UInt8) :
+    (do
+      let bytes ← shake256 queryPermutation input (18 + prfKeyByteCount)
+      pure (ofLittleEndianBytes 18 (bytes.take 18), bytes.drop 18)) =
+      (fun bytes : List UInt8 ↦ (ofLittleEndianBytes 18 (bytes.take 18),
+        (bytes.take (18 + prfKeyByteCount)).drop 18)) <$>
+      shake256 queryPermutation input (18 + prfKeyByteCount) := by
+  simp only [bind_pure_comp]
+  apply shake256_map_congr
+  intro b hb
+  rw [List.take_of_length_le hb.le]
+
 /-- `deriveKeys` with `SK.prf` read from the first `18 + 32` bytes, which every output has. -/
 theorem deriveKeys_eq (secretKey : SecretKey) :
     deriveKeys queryPermutation secretKey =
       (fun bytes : List UInt8 ↦ (ofLittleEndianBytes 18 (bytes.take 18),
         (bytes.take (18 + prfKeyByteCount)).drop 18)) <$>
         shake256 queryPermutation (keysTag ++ addressBytes (keygenDomainFields .keys) ++
-          secretKey.bytes.toList) (18 + prfKeyByteCount) := by
-  rw [deriveKeys]
-  simp only [bind_pure_comp]
-  exact shake256_map_congr queryPermutation _ _ _ _ fun bytes hbytes ↦ by
-    rw [List.take_of_length_le hbytes.le]
+          secretKey.bytes.toList) (18 + prfKeyByteCount) :=
+  split_key_read _
 
 /-- The calls of a one-time key's secrets: one SHAKE256 call of `72` bytes, read to `1296`. -/
 def otsSecretsCost : ℕ := 10

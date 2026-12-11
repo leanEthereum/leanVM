@@ -269,7 +269,7 @@ jobs:
             LeanXmss.Pruned.RangeReference.accepted_or_match LeanXmss.Pruned.pr_verified_structural_le LeanXmss.Pruned.pr_family_site_match_le \
             LeanXmss.Pruned.pr_noncanonical_accept_le LeanXmss.Pruned.pr_noncanonical_accept_le_of_structural_cost LeanXmss.Pruned.pr_derived_family_site_match_le \
             LeanXmss.Pruned.familyGame_single LeanXmss.Pruned.familyWin_length_le LeanXmss.Pruned.family_full_direct_bits \
-            LeanXmss.Pruned.rangeKeys_independent LeanXmss.Pruned.pr_two_parameters_equal LeanXmss.Pruned.pr_range_parameter_collision_le LeanXmss.Pruned.pr_range_shared_input_le \
+            LeanXmss.Pruned.rangeKeys_independent LeanXmss.Pruned.pr_range_parameter_collision_le LeanXmss.Pruned.pr_range_shared_input_le \
             LeanXmss.Correctness.verify_of_sign LeanXmss.SigningFailure.pr_adaptive_sign_none_le \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel

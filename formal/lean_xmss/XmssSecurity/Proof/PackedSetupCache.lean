@@ -5,7 +5,7 @@ public import XmssSecurity.Proof.PackedOpenings
 import all Common.WithHash
 import all XmssSecurity.Proof.PackedStructural
 import all XmssSecurity.Proof.PackedOpenings
-import all XmssSecurity.Proof.OpeningRead
+public import XmssSecurity.Proof.OpeningRead
 import all XmssSecurity.Proof.VerifierWitness
 import all XmssSecurity.Proof.ConsistentQueryBound
 
@@ -22,7 +22,8 @@ namespace XmssSecurity.Bridge
 set_option backward.isDefEq.respectTransparency false
 open OracleComp OracleSpec Common LeanXmss.VerifierWitness LeanXmss.ProgrammedChains
 
-private theorem read_of_insert {α : Type} (h : Hash) (x : OracleComp HashSpec α)
+/-- A newly cached entry arose from a read on the supported execution. -/
+theorem read_of_insert {α : Type} (h : Hash) (x : OracleComp HashSpec α)
     (c : HashSpec.QueryCache) {z : α × HashSpec.QueryCache}
     (run : z ∈ support ((simulateQ HashSpec.romImpl (liftM x : OracleComp OracleWorld α)).run c))
     (ext : ∀ t w, z.2 t = some w → h t = w) (t : HashInput) (w : HashOutput)
@@ -68,12 +69,8 @@ theorem canonicalInput_atSite (h : Hash) (p : PublicParameter) (u : Position →
   | node => exact node_atSite ..
 
 private theorem only_tweak (h : Hash) (p : PublicParameter) (d : HashDomain) (xs x : HashInput)
-    (read : Read h x (Concrete.tweakableHash (m := OracleComp HashSpec) p d xs)) : x = tweakableHashInput p d xs := by
-  obtain read | read := (read_bind ..).mp read
-  · change _ ∈ tableQueryLog (liftM (HashSpec.query _) : OracleComp HashSpec HashOutput) h at read
-    rw [tableQueryLog_query,List.mem_singleton] at read
-    exact congrArg Sigma.fst read
-  · simp [Read] at read
+    (read : Read h x (Concrete.tweakableHash (m := OracleComp HashSpec) p d xs)) : x = tweakableHashInput p d xs :=
+  digest_read h _ x read
 
 private theorem canonical_of_read (h : Hash) (p : PublicParameter) (u : Position → Digest)
     (ends : Ends) (n : Nat) (j : MerkleNode) (x : HashInput)

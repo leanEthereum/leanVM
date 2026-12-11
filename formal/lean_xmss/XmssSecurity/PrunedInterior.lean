@@ -2,11 +2,14 @@ module
 
 public import XmssSecurity.PrunedSetup
 public import XmssSecurity.Proof.VerifierWitness
-import all XmssSecurity.PrunedSetup
 import XmssSecurity.Correctness
 import Common.SchemeNaturality
 
-/-! # Authentication inside a packed range key -/
+/-! # Authentication inside a range key
+
+Folding an honest in-range leaf and path gives the range root. An altered opening or path
+that verifies must agree at an addressed hash output or disclose honest chain values.
+-/
 
 public section
 namespace LeanXmss.Pruned
@@ -25,7 +28,7 @@ def rangeSiblings (nodes : NodeTable) (k : LeafIndex) (l : Fin logLifetime) : Di
 
 /-- Each leaf inside the range authenticates to the generated root, for every choice
 of surrogate digests, including surrogates adjacent to the authentication path. -/
-theorem referenceRoot_inside (k : LeafIndex) (inside : r.first.val ≤ k.val ∧ k.val ≤ r.last.val) :
+theorem referenceRoot_inside (k : LeafIndex) (inside : r.Contains k) :
     let nodes := rangeNodes r h p starts missing
     referenceRoot h p k (starts k) (rangeSiblings nodes k) = nodes logLifetime 0 := by
   let nodes := rangeNodes r h p starts missing
@@ -33,7 +36,7 @@ theorem referenceRoot_inside (k : LeafIndex) (inside : r.first.val ≤ k.val ∧
     ⟨Nat.div_le_div_right inside.1, Nat.div_le_div_right inside.2⟩
   have leaf : nodes 0 k.val = output h (leafInput p k (fun i => walk h p k i 0 3 (starts k i))) := by
     have real : IsReal r.first r.last 0 k.val := by simpa using active 0
-    simp only [nodes,rangeNodes,setupNode,ite_eq_left real,Nat.mod_eq_of_lt k.isLt,
+    simp only [nodes,rangeNodes,setupNode_zero,ite_eq_left real,Nat.mod_eq_of_lt k.isLt,
       openings,simulateQ_bind, Common.bind_id,eval_sequence,eval_walk]
     rfl
   dsimp only
@@ -42,7 +45,7 @@ theorem referenceRoot_inside (k : LeafIndex) (inside : r.first.val ≤ k.val ∧
   conv => rhs; rw [← Nat.div_eq_of_lt (show k.val < 2^logLifetime from k.isLt)]
   apply Correctness.foldPath_nodes nodes _ _ logLifetime _ _ _ le_rfl
   · intro l _
-    simp only [nodes,rangeNodes,setupNode,ite_eq_left (active (l+1)),simulateQ_bind,Common.bind_id]
+    simp only [nodes,rangeNodes,setupNode_succ,ite_eq_left (active (l+1)),simulateQ_bind,Common.bind_id]
     rfl
   · intro l hl
     simp only [sibling,hl,dite_true,rangeSiblings,nodes]
@@ -50,7 +53,7 @@ theorem referenceRoot_inside (k : LeafIndex) (inside : r.first.val ≤ k.val ∧
 /-- An accepted in-range submission either collides with an honest hash input at the
 same address, or supplies all honest openings at its decoded depths and the honest path. -/
 theorem inside_verification_witness (msg : Message) (sig : SignatureFields)
-    (inside : r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val)
+    (inside : r.Contains sig.leafIndex)
     (accept : simulateQ h (verifyWithHash ⟨rangeNodes r h p starts missing logLifetime 0,p⟩ msg sig) = true) :
     let nodes := rangeNodes r h p starts missing
     let k := sig.leafIndex
@@ -86,7 +89,7 @@ private theorem eval_verify (π : LeanVM.Semantics.KeccakState → LeanVM.Semant
 The honest siblings include the surrogate nodes derived from the very same seed. -/
 theorem inside_byte_witness (π : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState)
     (sk : SecretKey) (r : LeafRange) (msg : Message) (sig : Signature)
-    (inside : r.first.val ≤ sig.fields.leafIndex.val ∧ sig.fields.leafIndex.val ≤ r.last.val)
+    (inside : r.Contains sig.fields.leafIndex)
     (accept : verify (m := Id) π (prunedKeygen (m := Id) π sk r.first r.last) msg sig = true) :
     let h : Hash := fun x => keccakHash (m := Id) π x
     let p := (deriveRangeKeys (m := Id) π sk r.first r.last).1

@@ -70,7 +70,7 @@ private theorem target_fixed (back : Hash) (p : PublicParameter) (u : Position �
 
 /-- The checker charges chain collisions only at the preselected opening.
 Leaf and tree collisions remain eligible at all sites. -/
-def selectedSite (i : ChainIndex) : StructuralSite → Prop
+@[expose] def selectedSite (i : ChainIndex) : StructuralSite → Prop
   | .chain _ j _ => j = i
   | _ => True
 

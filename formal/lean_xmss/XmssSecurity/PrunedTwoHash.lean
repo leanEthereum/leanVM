@@ -13,49 +13,47 @@ open HashSig HashSig.OverPermutation Verification KeyGenerationAndSigning Random
 open OracleComp OracleSpec Common Common.SufCma
 open Common.TwoHash (SchemeWithTwoHashes)
 
-private abbrev Alg := OracleComp LeanXmss.TwoHash
+/-- Range-key computations with separate SHAKE and Keccak-256 queries. -/
+abbrev RangeHashComp := OracleComp LeanXmss.TwoHash
 
 /-- The packed range's public parameter and secret PRF key in the two-hash game. -/
-def rangeKeys (r : LeafRange) (sk : SecretKey) : OracleComp LeanXmss.TwoHash (PublicParameter × List UInt8) :=
+@[expose] def rangeKeys (r : LeafRange) (sk : SecretKey) : OracleComp LeanXmss.TwoHash (PublicParameter × List UInt8) :=
   keysOfOutput <$> shakeWithHash (rangeKeyInput sk r.first r.last) .keys
 
 /-- The surrogate takes the first 18 SHAKE bytes. The 50-byte key read fits in the
 same rate block and exposes only that prefix to the tree computation. -/
-private def missingNode (p : PublicParameter) (sk : SecretKey) (l j : Nat) : Alg Digest :=
+@[expose] def surrogateWithHash (p : PublicParameter) (sk : SecretKey) (l j : Nat) : RangeHashComp Digest :=
   Prod.fst <$> (keysOfOutput <$> shakeWithHash (thInput p (addressFields 8 0 l j) sk.bytes.toList) .keys)
 
-private def node (r : LeafRange) (p : PublicParameter) (sk : SecretKey) : Nat → Nat → Alg Digest
-  | 0, j => if IsReal r.first r.last 0 j then do
-      let k : LeafIndex := ⟨j % lifetime, Nat.mod_lt _ (by decide)⟩
-      leafHashWithHash p k (← oneTimePublicKeyWithHash p k sk)
-    else missingNode p sk 0 j
-  | l+1, j => if IsReal r.first r.last (l+1) j then do
-      let left ← node r p sk l (2*j)
-      let right ← node r p sk l (2*j+1)
-      tweakableHashWithHash p (.node (l+1) j) (nodePayload left right)
-    else missingNode p sk (l+1) j
+/-- Evaluate the range tree with SHAKE derivations and Keccak-256 compression. -/
+@[expose] def nodeWithHashes (r : LeafRange) (p : PublicParameter) (sk : SecretKey) : Nat → Nat → RangeHashComp Digest :=
+  rangeTree r.first r.last (fun j => do
+    let k : LeafIndex := ⟨j % lifetime, Nat.mod_lt _ (by decide)⟩
+    leafHashWithHash p k (← oneTimePublicKeyWithHash p k sk))
+    (fun l j x y => tweakableHashWithHash p (.node l j) (nodePayload x y)) (surrogateWithHash p sk)
 
-private def signHashes (r : LeafRange) (sk : SecretKey) (req : SigningRequest) :
-    Alg (Option Signature) := do
-  if r.first.val ≤ req.leafIndex.val ∧ req.leafIndex.val ≤ r.last.val then
+/-- The byte signer interpreted with separate SHAKE and Keccak-256 queries. -/
+@[expose] def signHashes (r : LeafRange) (sk : SecretKey) (req : SigningRequest) :
+    RangeHashComp (Option Signature) := do
+  if r.Contains req.leafIndex then
     let (p, key) ← rangeKeys r sk
-    let root ← node r p sk logLifetime 0
+    let root ← nodeWithHashes r p sk logLifetime 0
     let some (rho, opens) ← otsSignWithHash p key root req.leafIndex sk req.message | return none
     let path ← sequenceFin fun l : Fin logLifetime ↦
-      node r p sk l.val (Nat.xor (req.leafIndex.val / 2 ^ l.val) 1)
+      nodeWithHashes r p sk l.val (Nat.xor (req.leafIndex.val / 2 ^ l.val) 1)
     return some (SignatureFields.toSignature ⟨req.leafIndex, rho, opens, path⟩)
   else return none
 
 /-- The range-key algorithms with addressed Keccak-256 and SHAKE queries. The parameter
 `win` selects the transcript event, for example unforgeability or acceptance outside the range. -/
-noncomputable def twoHashScheme (r : LeafRange)
+@[expose] noncomputable def twoHashScheme (r : LeafRange)
     (win : QueryLog SigningOracleSpec → Forgery → Bool) :
     SchemeWithTwoHashes HashOutput ShakeOutput ShakeRead SecretKey PublicKey SecretKey
       SigningRequest (Option Signature) Forgery where
   sample := sampleSecretKeyVcv
   keygen sk := do
     let (p, _) ← rangeKeys r sk
-    let root ← node r p sk logLifetime 0
+    let root ← nodeWithHashes r p sk logLifetime 0
     return (PublicKeyFields.toPublicKey ⟨root, p⟩, sk)
   sign := signHashes r
   verify pk f := verifyWithHash pk.fields f.message f.signature.fields
@@ -64,47 +62,41 @@ noncomputable def twoHashScheme (r : LeafRange)
 local notation "σ" => Common.TwoHash.twoHashOverPermutation digestBytesEquivBitVec
   ShakeRead.bytes shakeOutputOf
 
-private theorem readKeys_sim (input : HashInput) :
-    simulateQ σ (keysOfOutput <$> shakeWithHash (m := Alg) input .keys) =
-      (do let b ← shake256 queryPermutation input (18 + prfKeyByteCount)
-          pure (ofLittleEndianBytes 18 (b.take 18), b.drop 18)) := by
-  simp only [simulateQ_map, simulateQ_shakeWithHash, Functor.map_map, bind_pure_comp]
-  refine shake256_map_congr _ _ _ _ _ fun b hb ↦ ?_
-  have len := take_toList_shakeOutputOf ShakeRead.keys b (by
-    rw [hb]; simp [ShakeRead.bytes, prfKeyByteCount, chainCount])
-  simp only [keysOfOutput, ← hb, len]
-
-private theorem missing_sim (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
-    simulateQ σ (missingNode p sk l j) = surrogate queryPermutation p sk l j := by
-  unfold missingNode
-  rw [simulateQ_map]
-  erw [readKeys_sim]
-  simp [surrogate, shake256, prfKeyByteCount, LeanVM.Protocol.KeccakHash.rate, List.take_take]
-  erw [map_bind]
+/-- SHAKE reads ending in the same rate block agree on their common prefix. -/
+private theorem shake256_take (input : HashInput) (n length : Nat) (le : n ≤ length)
+    (block : (n - 1) / LeanVM.Protocol.KeccakHash.rate =
+      (length - 1) / LeanVM.Protocol.KeccakHash.rate) :
+    List.take n <$> shake256 queryPermutation input length =
+      shake256 queryPermutation input n := by
+  simp only [shake256, block, bind_pure_comp, map_bind]
   apply bind_congr
   intro state
+  simp only [Functor.map_map, List.take_take, Nat.min_eq_left le]
+
+private theorem missing_sim (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
+    simulateQ σ (surrogateWithHash p sk l j) = surrogate queryPermutation p sk l j := by
+  unfold surrogateWithHash surrogate
+  rw [simulateQ_map]
+  erw [simulateQ_keyRead]
+  simp only [bind_pure_comp]
+  rw [← shake256_take _ 18 (18 + prfKeyByteCount) (by decide) (by decide), Functor.map_map]
   erw [Functor.map_map]
+  rfl
 
 private theorem node_sim (r : LeafRange) (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
-    simulateQ σ (node r p sk l j) = prunedNode queryPermutation p sk r.first r.last l j := by
-  induction l generalizing j with
-  | zero =>
-    simp only [node, prunedNode]
-    split
-    · simp only [leafNode, simulateQ_bind, simulateQ_leafHashWithHash,
-        simulateQ_oneTimePublicKeyWithHash]
-    · exact missing_sim ..
-  | succ l ih =>
-    simp only [node, prunedNode]
-    split
-    · simp only [simulateQ_bind, ih, simulateQ_tweakableHashWithHash]
-    · exact missing_sim ..
+    simulateQ σ (nodeWithHashes r p sk l j) = prunedNode queryPermutation p sk r.first r.last l j := by
+  apply rangeTree_map _ (fun _ _ => simulateQ_bind ..)
+  · intro j
+    simp only [leafNode, simulateQ_bind, simulateQ_leafHashWithHash, simulateQ_oneTimePublicKeyWithHash]
+  · intro l j x y
+    exact simulateQ_tweakableHashWithHash ..
+  · exact missing_sim p sk
 
 private theorem sign_sim (r : LeafRange) (sk : SecretKey) (req : SigningRequest) :
     simulateQ σ (signHashes r sk req) = prunedSign queryPermutation sk r.first r.last req.leafIndex req.message := by
   unfold signHashes prunedSign prunedSignFields
   split
-  · simp only [simulateQ_bind, rangeKeys, readKeys_sim, deriveRangeKeys, prunedSignWithKeys,
+  · simp only [simulateQ_bind, rangeKeys, simulateQ_keyRead, deriveRangeKeys, prunedSignWithKeys,
       map_bind, bind_assoc, pure_bind, node_sim, simulateQ_otsSignWithHash]
     refine bind_congr fun b ↦ bind_congr fun root ↦ bind_congr fun signed ↦ ?_
     rcases signed with _ | ⟨rho, opens⟩
@@ -122,14 +114,13 @@ theorem twoHashScheme_overPermutation (r : LeafRange) (win : QueryLog SigningOra
   congr 1
   · funext sk
     simp only [prunedKeygen, prunedKeygenFields, deriveRangeKeys, rangeKeys, simulateQ_bind,
-      simulateQ_pure, readKeys_sim, node_sim, map_bind, map_pure, bind_assoc, pure_bind]
+      simulateQ_pure, simulateQ_keyRead, node_sim, map_bind, map_pure, bind_assoc, pure_bind]
   · exact funext fun sk ↦ funext (sign_sim r sk)
   · exact funext fun pk ↦ funext fun f ↦ simulateQ_verifyWithHash pk.fields f.message f.signature.fields
 
-/-- The verifier accepts a submitted leaf outside the inclusive key range. -/
-def outsideRange (r : LeafRange) (f : Forgery) : Bool :=
-  !(decide (r.first.val ≤ f.signature.fields.leafIndex.val ∧
-    f.signature.fields.leafIndex.val ≤ r.last.val))
+/-- The submitted leaf index lies outside the inclusive range. -/
+@[expose] def outsideRange (r : LeafRange) (f : Forgery) : Bool :=
+  !(decide (r.Contains f.signature.fields.leafIndex))
 
 /-- The concrete probability of any verified transcript event is at most the two-hash experiment's
 probability plus the sponge comparison for all permutation calls, including honest work.
@@ -188,7 +179,7 @@ theorem exterior_le_rom (r : LeafRange)
   verified_event_le_rom r (fun _ => outsideRange r) a q n direct requests
 
 /-- It suffices to bound the real two-hash caller with SHAKE answered by any fixed
-function. Keccak-256 retains its lazy cache and the caller keeps its private randomness. -/
+function. Keccak-256 retains its lazy cache and the adversary keeps its private randomness. -/
 theorem romExterior_le_of_fixed_shake (r : LeafRange)
     (main : PublicKey → OracleComp
       (Common.TwoHash.World HashOutput ShakeOutput + SigningOracleSpec) Forgery) (b : ENNReal)

@@ -29,6 +29,48 @@ def fullLast : LeafIndex := ⟨lifetime - 1, by decide⟩
 abbrev IsReal (first last : LeafIndex) (level j : Nat) : Prop :=
   first.val / 2 ^ level ≤ j ∧ j ≤ last.val / 2 ^ level
 
+/-- The parent of a real node is real. -/
+theorem isReal_parent {first last : LeafIndex} (l j : Nat) (hj : IsReal first last l j) :
+    IsReal first last (l+1) (j/2) := by
+  rcases hj with ⟨lo,hi⟩
+  change first.val / 2^(l+1) ≤ j/2 ∧ j/2 ≤ last.val / 2^(l+1)
+  rw [Nat.pow_succ, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul]
+  exact ⟨Nat.div_le_div_right lo, Nat.div_le_div_right hi⟩
+
+/-- A range tree evaluates the leaf and parent operations only at real positions. Evaluating
+a surrogate terminates that subtree. The parent receives its level and index. -/
+def rangeTree {m : Type → Type} [Monad m] (first last : LeafIndex) (leaf : Nat → m Digest)
+    (parent : Nat → Nat → Digest → Digest → m Digest) (missing : Nat → Nat → m Digest) :
+    Nat → Nat → m Digest
+  | 0, j => if IsReal first last 0 j then leaf j else missing 0 j
+  | l + 1, j => if IsReal first last (l + 1) j then do
+      let left ← rangeTree first last leaf parent missing l (2 * j)
+      let right ← rangeTree first last leaf parent missing l (2 * j + 1)
+      parent (l + 1) j left right
+    else missing (l + 1) j
+
+/-- A map preserving the two child binds commutes with range-tree evaluation whenever
+it commutes with the leaf, parent and surrogate operations. -/
+theorem rangeTree_map {m n : Type → Type} [Monad m] [Monad n] (φ : m Digest → n Digest)
+    (bind_map : ∀ (x : m Digest) (f : Digest → m Digest), φ (x >>= f) = (φ x >>= fun y => φ (f y)))
+    {first last : LeafIndex} {a : Nat → m Digest} {b : Nat → n Digest}
+    {u : Nat → Nat → Digest → Digest → m Digest} {v : Nat → Nat → Digest → Digest → n Digest}
+    {c : Nat → Nat → m Digest} {d : Nat → Nat → n Digest}
+    (leaf : ∀ j, φ (a j) = b j) (parent : ∀ l j x y, φ (u l j x y) = v l j x y)
+    (missing : ∀ l j, φ (c l j) = d l j) (l j : Nat) :
+    φ (rangeTree first last a u c l j) = rangeTree first last b v d l j := by
+  induction l generalizing j with
+  | zero =>
+    simp only [rangeTree]
+    split
+    · exact leaf _
+    · exact missing _ _
+  | succ l ih =>
+    simp only [rangeTree]
+    split
+    · simp only [bind_map, ih, parent]
+    · exact missing _ _
+
 section Algorithms
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
@@ -57,14 +99,25 @@ def leafNode (parameter : PublicParameter) (seed : SecretKey) (nodeIndex : Nat) 
 /-- Node `j` of `level` of the key over `[first, last]`: real nodes as `treeNode` builds them,
 surrogates elsewhere. -/
 def prunedNode (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex) :
-    Nat → Nat → m Digest
-  | 0, j => if IsReal first last 0 j then leafNode π parameter seed j
-      else surrogate π parameter seed 0 j
-  | l + 1, j => if IsReal first last (l + 1) j then do
-        let left ← prunedNode parameter seed first last l (2 * j)
-        let right ← prunedNode parameter seed first last l (2 * j + 1)
+    Nat → Nat → m Digest :=
+  rangeTree first last (leafNode π parameter seed)
+    (fun l j x y => tweakableHash π parameter (.node l j) (nodePayload x y))
+    (surrogate π parameter seed)
+
+/-- The range tree at a leaf position. -/
+theorem prunedNode_zero (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex) (j : Nat) :
+    prunedNode π parameter seed first last 0 j =
+    if IsReal first last 0 j then leafNode π parameter seed j
+      else surrogate π parameter seed 0 j := rfl
+
+/-- The range tree at a parent position. -/
+theorem prunedNode_succ (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex) (l j : Nat) :
+    prunedNode π parameter seed first last (l + 1) j =
+    if IsReal first last (l + 1) j then do
+        let left ← prunedNode π parameter seed first last l (2 * j)
+        let right ← prunedNode π parameter seed first last l (2 * j + 1)
         tweakableHash π parameter (.node (l + 1) j) (nodePayload left right)
-      else surrogate π parameter seed (l + 1) j
+      else surrogate π parameter seed (l + 1) j := rfl
 
 /-- The path of key `key` in the key over `[first, last]`. -/
 def prunedPath (parameter : PublicParameter) (seed : SecretKey) (first last key : LeafIndex) :

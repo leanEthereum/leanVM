@@ -2,17 +2,16 @@ module
 
 public import XmssSecurity.PrunedTwoHash
 public import XmssSecurity.PrunedReplay
-import all XmssSecurity.PrunedTwoHash
-import all XmssSecurity.PrunedSetup
-import all XmssSecurity.PrunedSigningOracle
-import all XmssSecurity.Proof.Bridge.Verify
+import XmssSecurity.PrunedSetup
+import XmssSecurity.PrunedSigningOracle
+import XmssSecurity.Proof.Bridge.Verify
 import Mathlib.Tactic.Positivity
 
 /-! # Out-of-range acceptance in the shared-permutation game
 
 Conditioning on SHAKE fixes the public parameter, chain starts, and surrogate nodes.
 The Keccak-256 cache produced by key generation already resolves each root and path
-recomputation during signing. Erasing these cache hits gives the caller in
+recomputation during signing. Erasing these cache hits gives the adversary in
 `pr_outside_verify_le`. The sponge comparison transfers the bound to the byte game.
 -/
 
@@ -22,7 +21,6 @@ open HashSig HashSig.OverPermutation Verification KeyGenerationAndSigning Verifi
 open OracleComp OracleSpec Common
 open XmssSecurity.Seeded DeterministicSigning
 open XmssSecurity.Bridge (packedSelection)
-set_option backward.isDefEq.respectTransparency false
 
 variable (g : HashInput → ShakeOutput)
 
@@ -40,62 +38,61 @@ private def frozenMissing (p : PublicParameter) (sk : SecretKey) (l j : Nat) :=
   (keysOfOutput (cut .keys (g (thInput p (addressFields 8 0 l j) sk.bytes.toList)))).1
 
 private theorem hash_frozen (x : HashInput) :
-    simulateQ (frozen g) (oracleHashWithHash (m := Alg) x) = HashSpec.query x := by
+    simulateQ (frozen g) (oracleHashWithHash (m := RangeHashComp) x) = HashSpec.query x := by
   rw [oracleHashWithHash,simulateQ_hashQuery]
   rfl
 
 private theorem shake_frozen (x : HashInput) (k : ShakeRead) :
-    simulateQ (frozen g) (shakeWithHash (m := Alg) x k) = pure (cut k (g x)) := by
+    simulateQ (frozen g) (shakeWithHash (m := RangeHashComp) x k) = pure (cut k (g x)) := by
   rw [shakeWithHash,simulateQ_shakeQuery]
   rfl
 
 private theorem tweak_frozen (p : PublicParameter) (a : AddressFields) (xs : HashInput) :
-    simulateQ (frozen g) (thWithHash (m := Alg) p a xs) =
+    simulateQ (frozen g) (thWithHash (m := RangeHashComp) p a xs) =
       thWithHash (m := OracleComp HashSpec) p a xs := by
   simp only [thWithHash,simulateQ_bind,simulateQ_pure,hash_frozen]
   rfl
 
 private theorem walk_frozen (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
     (s n : Nat) (v : Digest) :
-    simulateQ (frozen g) (chainWalkWithHash (m := Alg) p k i s n v) =
+    simulateQ (frozen g) (chainWalkWithHash (m := RangeHashComp) p k i s n v) =
       chainWalkWithHash (m := OracleComp HashSpec) p k i s n v := by
   simp only [chainWalkWithHash, LeanXmss.simulateQ_walkChain,tweakableHashWithHash,tweak_frozen]
 
 private theorem message_frozen (p root : Digest) (k : LeafIndex) (m : Message) (rho : Randomizer) :
-    simulateQ (frozen g) (messageDigestWithHash (m := Alg) p root k m rho) =
+    simulateQ (frozen g) (messageDigestWithHash (m := RangeHashComp) p root k m rho) =
       messageDigestWithHash (m := OracleComp HashSpec) p root k m rho := by
   simp only [messageDigestWithHash,simulateQ_bind,simulateQ_pure,hash_frozen]
   rfl
 
 private theorem starts_frozen (p : PublicParameter) (sk : SecretKey) (k : LeafIndex) :
-    simulateQ (frozen g) (otsSecretsWithHash (m := Alg) p k sk) = pure (frozenStarts g p sk k) := by
+    simulateQ (frozen g) (otsSecretsWithHash (m := RangeHashComp) p k sk) = pure (frozenStarts g p sk k) := by
   simp only [otsSecretsWithHash,simulateQ_map,shake_frozen,map_pure,frozenStarts]
 
 private theorem keys_frozen (r : LeafRange) (sk : SecretKey) :
     simulateQ (frozen g) (rangeKeys r sk) = pure (frozenKeys g r sk) := by
   simp only [rangeKeys,simulateQ_map,shake_frozen,map_pure,frozenKeys]
 
+-- Identify the lifted oracle computations with their concrete handlers.
+set_option backward.isDefEq.respectTransparency false in
 private theorem node_frozen (r : LeafRange) (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
-    simulateQ (frozen g) (node r p sk l j) =
+    simulateQ (frozen g) (nodeWithHashes r p sk l j) =
       setupNode r p (frozenStarts g p sk) (frozenMissing g p sk) l j := by
-  induction l generalizing j with
-  | zero =>
-    simp only [node,setupNode]
-    split
-    · simp only [oneTimePublicKeyWithHash,simulateQ_bind,starts_frozen,pure_bind,
-        LeanXmss.simulateQ_sequenceFin,walk_frozen,leafHashWithHash,tweakableHashWithHash,tweak_frozen]
-      rfl
-    · simp only [missingNode,simulateQ_map,shake_frozen,map_pure,frozenMissing]
-  | succ l ih =>
-    simp only [node,setupNode]
-    split
-    · simp only [simulateQ_bind,ih,tweakableHashWithHash,tweak_frozen]
-      rfl
-    · simp only [missingNode,simulateQ_map,shake_frozen,map_pure,frozenMissing]
+  apply rangeTree_map _ (fun _ _ => simulateQ_bind ..)
+  · intro j
+    simp only [oneTimePublicKeyWithHash, simulateQ_bind, starts_frozen, pure_bind,
+      LeanXmss.simulateQ_sequenceFin, walk_frozen, leafHashWithHash, tweakableHashWithHash, tweak_frozen]
+    rfl
+  · intros
+    simp only [tweakableHashWithHash, tweak_frozen]
+    rfl
+  · intros
+    simp only [surrogateWithHash, simulateQ_map, shake_frozen, map_pure, frozenMissing]
 
+set_option backward.isDefEq.respectTransparency false in
 private theorem openings_frozen (p root : Digest) (sk : SecretKey) (req : SigningRequest)
     (base : Randomizer) (n t : Nat) :
-    simulateQ (frozen g) (otsSignFromWithHash (m := Alg) p root req.leafIndex sk req.message base n t) =
+    simulateQ (frozen g) (otsSignFromWithHash (m := RangeHashComp) p root req.leafIndex sk req.message base n t) =
       signedOpenings p root (frozenStarts g p sk) req base n t := by
   induction n generalizing t with
   | zero => rw [otsSignFromWithHash_zero, simulateQ_pure, signedOpenings, packedSelection, pure_bind]
@@ -110,6 +107,7 @@ private theorem openings_frozen (p root : Digest) (sk : SecretKey) (req : Signin
       simp only [simulateQ_bind,starts_frozen,pure_bind,LeanXmss.simulateQ_sequenceFin,walk_frozen,simulateQ_pure]
       rfl
 
+set_option backward.isDefEq.respectTransparency false in
 private theorem sign_erases (r : LeafRange) (sk : SecretKey) (c : HashSpec.QueryCache)
     (root : Digest) (req : SigningRequest) :
     let keys := frozenKeys g r sk
@@ -144,7 +142,7 @@ private abbrev W := unifSpec + HashSpec
 private abbrev Both := Common.TwoHash.World HashOutput ShakeOutput
 private abbrev S := Both + SigningOracleSpec
 
-private theorem freeze_honest {α : Type} (x : Alg α) :
+private theorem freeze_honest {α : Type} (x : RangeHashComp α) :
     simulateQ (Common.TwoHash.fixSecond g) (simulateQ (Common.TwoHash.hashW cut) x) =
       (liftM (simulateQ (frozen g) x) : OracleComp W α) := by
   induction x using OracleComp.inductionOn with
@@ -158,8 +156,9 @@ private theorem freeze_honest {α : Type} (x : Alg α) :
       simp only [Common.TwoHash.hashW,simulateQ_map,simulateQ_spec_query,
         Common.TwoHash.fixSecond,map_pure,frozen,liftM_pure]
 
+set_option backward.isDefEq.respectTransparency false in
 private theorem freeze_verify (pk : PublicKeyFields) (f : Forgery) :
-    simulateQ (frozen g) (verifyWithHash (m := Alg) pk f.message f.signature.fields) =
+    simulateQ (frozen g) (verifyWithHash (m := RangeHashComp) pk f.message f.signature.fields) =
       verifyWithHash (m := OracleComp HashSpec) pk f.message f.signature.fields := by
   unfold verifyWithHash otsLeafWithHash
   simp only [simulateQ_bind,message_frozen,bind_assoc]
@@ -208,6 +207,7 @@ private theorem freeze_caller (r : LeafRange) (sk : SecretKey) (a : OracleComp S
     rw [← each,bind_map_left]
     exact bind_congr fun z => ih z.1
 
+set_option backward.isDefEq.respectTransparency false in
 private theorem caller_erases (r : LeafRange) (sk : SecretKey) (c : HashSpec.QueryCache)
     (root : Digest) (a : OracleComp S Forgery) :
     let keys := frozenKeys g r sk
@@ -277,8 +277,9 @@ private theorem finish_probability (r : LeafRange) (p : PublicParameter) (root :
   congr 1
   funext z
   congr 1
-  by_cases inside : r.first.val ≤ z.1.signature.fields.leafIndex.val ∧ z.1.signature.fields.leafIndex.val ≤ r.last.val
-  · simp [finish,outsideRange,inside]
+  by_cases inside : r.Contains z.1.signature.fields.leafIndex
+  · rw [ite_eq_left inside]
+    simp [finish, outsideRange, inside]
   · simp only [finish,outsideRange,ite_eq_right inside,decide_eq_false inside,Bool.not_false,Bool.true_and,bind_pure]
     simp only [PublicKeyFields.toPublicKey_fields]
 
@@ -299,6 +300,7 @@ private theorem masked_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
   · exact isWeightBound_simulateQ _ _ _ (fun x => isWeightBound_query (spec := W) _ (.inr x))
       (sign_free r p _ key size starts nodes req)
 
+set_option backward.isDefEq.respectTransparency false in
 private theorem per_seed (r : LeafRange) (a : PublicKey → OracleComp S Forgery)
     (sk : SecretKey) (q : Nat) (budget : ∀ pk, QueryCostAtMost (a pk) Common.TwoHash.advHashCalls q) :
     Pr{let z ← (simulateQ HashSpec.romImpl (seededGame g r a sk)).run ∅}[z.1 = true] ≤
@@ -354,10 +356,10 @@ theorem rom_exterior_bound (r : LeafRange)
   apply prEvent_bind_le_of_forall_le_of_support
   exact fun sk _ => per_seed g r a sk q budget
 
-/-- Out-of-range acceptance for the byte-level signer and verifier sharing one lazy
-permutation. The adversary has at most `q` direct forward or inverse calls and at most
-`n` signing requests on each path. The sponge loss counts every permutation call,
-including honest key generation, signing, and verification. -/
+set_option backward.isDefEq.respectTransparency false in
+/-- For one range key, the probability of accepting an out-of-range submission is at most
+`(q+33)/2^144 + Q^2/2^509` in the shared-permutation game. Each path has at most `q` direct
+permutation queries and `n` signing requests. The budget `Q` includes the honest work. -/
 theorem exterior_bound (r : LeafRange)
     (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q n : Nat)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)

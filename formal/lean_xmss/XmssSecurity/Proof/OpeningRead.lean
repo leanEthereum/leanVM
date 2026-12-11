@@ -17,14 +17,22 @@ namespace LeanXmss.VerifierWitness
 open OracleComp OracleSpec HashSig HashSig.OverPermutation Verification
 
 /-- The physical input and its full reply occur in the recorded hash execution. -/
-def Read {α : Type} (h : Hash) (t : HashSig.HashInput) (x : OracleComp HashSpec α) : Prop :=
+@[expose] def Read {α : Type} (h : Hash) (t : HashSig.HashInput) (x : OracleComp HashSpec α) : Prop :=
   ⟨t,h t⟩ ∈ tableQueryLog x h
 
-private theorem read_bind {α β : Type} (h : Hash) (t : HashSig.HashInput) (x : OracleComp HashSpec α)
+/-- A bind reads an input in the first computation or in the selected continuation. -/
+theorem read_bind {α β : Type} (h : Hash) (t : HashSig.HashInput) (x : OracleComp HashSpec α)
     (k : α → OracleComp HashSpec β) :
     Read h t (x >>= k) ↔ Read h t x ∨ Read h t (k (simulateQ h x)) := by
   simp only [Read, tableQueryLog_bind, List.mem_append]
   rfl
+
+/-- Reading a truncated hash reply observes only the input to that query. -/
+theorem digest_read (h : Hash) (x t : HashInput) (read : Read h t (do return (← HashSpec.query x).extractLsb' 0 144 : OracleComp HashSpec Digest)) : t = x := by
+  obtain first | last := (read_bind ..).mp read
+  · rw [Read,tableQueryLog_query,List.mem_singleton] at first
+    exact congrArg Sigma.fst first
+  · simp [Read] at last
 
 private theorem read_hash (h : Hash) (p : PublicParameter) (d : HashDomain) (payload : HashSig.HashInput) :
     Read h (thInput p (hashDomainFields d) payload) (tweakableHashWithHash p d payload) := by
