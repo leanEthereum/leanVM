@@ -184,9 +184,6 @@ open LeanVM.Protocol.Verifier in
 theorem keccakInLit : keccakIn = 16 := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem keccakFlagColumnLit : keccakFlagColumn = 2 := by decide +kernel
-
-open LeanVM.Protocol.Verifier in
 theorem keccakSlotOfLit (l : ℕ) : keccakSlotOf l =
     if 16 ≤ l ∧ l < 16 + 25 then some (l - 16)
     else ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l).map (50 + ·) := by

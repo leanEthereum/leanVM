@@ -261,9 +261,9 @@ structure Decoding where
   statement : NodeStatement
   witness : NodeWitness
 
-/-- **The candidate collisions** of two statements' digests: the pairs of inputs of the hashes the
-digests compute, the outer one and the two claim lists'. The DA digest enters the preimage as it
-is. -/
+/-- **The candidate collisions** of two statements' digests: the pairs of inputs of the three
+hashes the digests compute, the outer one and the two claim lists'. The DA digest enters the
+preimage as it is. -/
 def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Digest256)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
   [(statementPreimage iv statement, statementPreimage iv' statement'),

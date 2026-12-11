@@ -42,8 +42,7 @@ deferring verifier accepts every child's proof), within the deployed limits (`De
 executor's run of the guest program on the advice made from the statement and the witness
 (`LeanVM.Guest.guestExecution`, `LeanVmGuestProver.lean`) returns a valid execution of the guest
 program on the statement's digest, of committed size at most `2^30`, the sizes the honest prover
-proves. Proved by
-`LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
+proves. Proved by `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →

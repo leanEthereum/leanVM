@@ -6,7 +6,7 @@ public import Statement.Verifier.Transcript
 /-!
 # Ring switching
 
-The 64 values `s[i] = z(i, point)` on `q_keccak`'s bit slices become one dense claim
+The 64 claims `s[i] = z(i, point)` on `q_keccak`'s bit slices become one dense claim
 `Σ_u W(u) q_keccak(u) = target` on the committed column. The map is `Φ(v) = Σ_p f_p Ψ(v)^(2^(8p))`
 of the inner stage `Ψ(v) = Σ_b g_b v^(2^b)`, sixteen challenges, `f` then `g` (Annex A).
 -/
@@ -51,15 +51,16 @@ def ringWeight (r rPrime coefficients : List E) : E :=
     (acc.1 + product, acc.2.map fun value ↦ value * value)) (0, r)).1
 
 /-- Ring switching: one grind for the map's sixteen challenges and the stacked opening's batching
-challenge drawn next, the map, then the claim `(point, s)`'s target `T` and its weight
-`W(u) = Φ(eq(point, u))` as a function of the opening point. -/
+challenge drawn next, the map, and the target `T` and the weight `W(u) = Φ(eq(point, u))` as a
+function of the opening point. -/
 def ringSwitch (point s : List E) : VerifierProgram (E × (List E → E)) := do
   VerifierProgram.grindProofOfWork Whir.batchGrindingBits
   let challenges ← VerifierProgram.sampleChallenges (2 * ringMapWidth)
   let f := challenges.take ringMapWidth
   let g := challenges.drop ringMapWidth
   let coefficients := ringCoefficients f g
-  return (ringTarget s f g, fun rPrime ↦ ringWeight point rPrime coefficients)
+  let target := ringTarget s f g
+  return (target, fun rPrime ↦ ringWeight point rPrime coefficients)
 
 end LeanVM.Protocol.Verifier
 

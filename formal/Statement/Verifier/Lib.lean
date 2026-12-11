@@ -73,12 +73,9 @@ def keccakWordBits : Nat := 7
 def keccakInputBase : Nat := 48
 
 /-- **The `KECCAK` table's claims** on its output words `out` and its input words `input`, at the
-table's point, as one claim on the output's bits and one on the input words, batched by an
-equality table `e` over `keccakWordBits` challenges (degree `7` in them, with no grind): what the
-Keccak reduction takes. The output's claim is a weight per bit (`keccakOutputWeights` of `e`'s
-first `keccakOutputWords` entries) and its value `Σ_w e_w out_w`, the input words' a weight per
-word (`e`'s entries from `keccakInputBase`) and its value `Σ_v e_(base + v) in_v`. The prover sends
-nothing. -/
+table's point, as one claim on the output's bits and one on the input words, batched by an equality
+table `e` over `keccakWordBits` challenges (degree `7` in them, with no grind): what the Keccak
+reduction takes. Each is its weights, per bit and per word, and its value. -/
 def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List E × E)) := do
   let weights := eqKernel (← VerifierProgram.sampleChallenges keccakWordBits)
   let outputWeights := weights.take keccakOutputWords
@@ -86,9 +83,8 @@ def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List 
   return ((keccakOutputWeights outputWeights, dot outputWeights out),
     (inputWeights, dot inputWeights input))
 
-/-- Step 6, `KECCAK`'s validity: the `KECCAK` table's claims on its output and input words become a
-claim on the output and one on the input words at the table's point (`keccakClaims`), which the
-Keccak reduction takes. It leaves `q_keccak`'s `64` slices at a point, for ring switching. -/
+/-- Step 6, `KECCAK`'s validity: the table's claims on its output and input words (`keccakClaims`)
+go to the Keccak reduction, which leaves `q_keccak`'s `64` slices at a point, for ring switching. -/
 def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     VerifierProgram (List E × List E) := do
   let (point, values) := evaluations.getD opKeccak ([], [])
@@ -123,9 +119,9 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
   -- 6] KECCAK validity: the table's claims, then GKR over the rounds
-  let (point, slices) ← keccakPhase layout evaluations
+  let (opening, slices) ← keccakPhase layout evaluations
   -- 7] ring switching, then one opening of the stack for every claim with a placement
-  let (target, weight) ← ringSwitch point slices
+  let (target, weight) ← ringSwitch opening slices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout) ++ [ood])
   -- 8] the bus's bytecode claim

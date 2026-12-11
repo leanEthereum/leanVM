@@ -181,16 +181,13 @@ def keccakFirstClaim (inst segment : List E) (output : List E × E) (committed :
   ⟨committed + (eqKernel segment).getD (keccakSegments - 1) 0 * output.2, eqKernel (inst.take 4),
     inst.drop 4 ++ segment, output.1⟩
 
-/-- **The reduction**: a claim on every segment's output at `inst`, `keccakDepth` layers down to
-the committed states, then one opening of them. Of the two segments (`keccakSegments`), the
-last's output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane
-`j / 64`) and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part
-`committed` sent after the segment's challenge. `inputs.1` weighs the input words (`inputWords`)
-and `inputs.2` claims their weighted sum at `inst`. Three claims on `q_keccak`, the inputs' the
-layers leave and at `inst` the committed outputs' and the input words', batched by the powers of
-`gamma`: one sumcheck over the step then the slot, then the `64` slices there. It returns the
-opening's point and its slices (for ring switching). The `KECCAK` table's point and claims
-(`keccakClaims`) always have the shape the reduction needs, the table's log-height at least
+/-- **The reduction**: a claim on every segment's output at `inst`, `keccakDepth` layers down to the
+committed states, then one opening of them. Of the two segments (`keccakSegments`), the last's
+output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane `j / 64`)
+and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part `committed`.
+`inputs.1` weighs the input words (`inputWords`) and `inputs.2` claims their weighted sum at `inst`.
+It returns the opening's point and its slices (for ring switching). The `KECCAK` table's point and
+claims (`keccakClaims`) always have the shape the reduction needs, the table's log-height at least
 `keccakMinStepsLog`, so the shape is not checked. -/
 def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) :
     VerifierProgram (List E × List E) := do
