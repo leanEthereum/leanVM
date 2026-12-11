@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the two Lean replays, `replay-admission.sh` and `replay-body.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the three Lean replays, `replay-admission.sh`, `replay-body.sh` and `replay-stack-table.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -20,9 +20,9 @@ The output directory must not exist. `build.sh`, with the same two arguments, bu
 b94c52c1c8bf779163caa782f0b23a05e49eb0269204b695f15b07a98f8b241d
 ```
 
-`src/` holds the entry crate (`entry.rs`), its runtime, its memory routines and a bare standard-library facade. Do not edit them: rustc records their paths and contents in the object, so any change, a comment included, changes its hash. The build copies them to the source paths that the object records. The `x1` names in the object stay for the same reason: the crate name `x1entry`, the metadata values `x1entry` and `x1stdfacade`, the `x1_vm` cfg that `src/` tests, the `x1_` exports in `src/` and the source directory `doc/asm_verification/experiments/E-X1-coverage/src`. Renaming any of them changes the object's symbols or recorded paths, and so its hash. The build compiles for `x86_64-unknown-none` with target CPU `x86-64`, the target's default relocation model and fat LTO. The files in `src/` are under the MIT license in [`src/LICENSE-MIT`](src/LICENSE-MIT).
+`src/` holds the entry crate (`entry.rs`), its runtime, its memory routines and a bare standard-library facade. What guards the object is `build.sh`'s check of its SHA-256, not the sources: the object records neither the contents nor the paths of `src/`, so a change that leaves the compiled code alone, such as a comment, an added line or another source directory, gives the same object, and a change to the code fails the check. The build copies `src/` to `doc/asm_verification/experiments/E-X1-coverage/src` in its output directory. The `x1` names stay: the crate name `x1entry`, the metadata values `x1entry` and `x1stdfacade` and the `x1_` exports in `src/` reach the object's symbols, so renaming any of them changes its hash, and the `x1_vm` cfg that `src/` tests keeps the name of the build that this one reproduces. The build compiles for `x86_64-unknown-none` with target CPU `x86-64`, the target's default relocation model and fat LTO. The files in `src/` are under the MIT license in [`src/LICENSE-MIT`](src/LICENSE-MIT).
 
-`replay.sh` writes into the output directory the ELF images, the section inventories, the relocations, the program headers and the disassembly of the entry stub. It reads sections with the pinned toolchain's `llvm-readobj` (`llvm-tools`).
+`replay.sh` writes into the output directory the ELF images, the section inventories, the relocations, the program headers and the disassembly of the entry stub. It reads sections with the pinned toolchain's `llvm-readobj` and disassembles with its `llvm-objdump` (`llvm-tools`).
 
 ## Input sections
 
@@ -53,7 +53,7 @@ Each linker builds three static non-PIE images from the same object: the stock i
 In every image it checks:
 
 - the ELF header and load segments: a little-endian x86-64 `ET_EXEC` image, one writable non-executable stack header, and no load segment that overlaps the stack or the arena. It rejects a header table that is malformed or a `PT_LOAD` whose file size exceeds its memory size, as Linux's `binfmt_elf` does.
-- the stack table: the linked bytes are the output of `lake exe stack-table` (`StackTable.lean`).
+- the stack table: the linked bytes are those of the file that `replay.sh` writes with `lake exe stack-table` (`cli/StackTable.lean`).
 - five RIP-relative transfers through the GOT: the tail jump in `__rust_alloc_zeroed` reaches the image's `memset`, and two calls each in `drift::sort` and `stable::quicksort` reach its `memcpy`. The instructions and their targets lie in read-only executable pages, and both slots in read-only pages. The check takes the symbol addresses from `nm`.
 
 In the stock image only, it checks:
@@ -62,15 +62,16 @@ In the stock image only, it checks:
 - the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest that `replay-admission.sh` checks for `stockStubBytes`.
 - the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes of `stockAdmissionRows`, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
 - the case records: the pointer and length of each of the 11 records at `0x403000` are those of `stockCaseArguments`. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
-- the other modeled ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)` and the admission bytes `[0x4003d1, 0x400449)` lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
+- the other ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)`, the admission bytes `[0x4003d1, 0x400449)` and `memcpy` `[0x4005e0, 0x400632)` lie in a file-backed read-execute segment, and the stack table `[0x4049f8, 0x404d08)` in a file-backed read-only one, at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below. With the check of every image above, this pins the file that `replay.sh` writes, and `replay-stack-table.sh` checks in the gate that `lake exe stack-table` writes the pinned bytes. A change to the table in both the file and the image fails here.
+- the calls of `memcpy`: `drift::sort` and `stable::quicksort` are at `0x4007d0` and `0x400f80` by their symbols, and the six bytes at each of their four calls of `memcpy`, at `0x400c10`, `0x400dd3`, `0x40140e` and `0x40179e`, are `call *disp(%rip)` (`ff 15`). Each call's end plus its displacement is `0x404d08`, and the eight-byte little-endian word that the read-only load segment maps there is `0x4005e0`, the start of the pinned `memcpy` range and the address of `memcpy`'s symbol. This check reads the slot at its decoded address, not at the symbol addresses from `nm`.
 
 The load segment, admission and case record checks of the stock image run under `--stock-admission`, which `replay.sh` passes.
 
 In the inspection image only, it runs the image on case 4 until the stub stops itself, and checks in `/proc/<pid>/maps` that the guard page `[0x10000000, 0x10001000)` is mapped inaccessible and the 64 KiB above it readable and writable, then resumes it, and the run must exit with status 0.
 
-Each check has controls that change one value in a copy of the image, and each control must fail at the expected condition. In every image, the controls change the table entry for `n = 94` and each GOT slot. In the stock image, they change the range immediate, a branch displacement, a case pointer, a stub byte, a byte of the body, of the selector, of the admission bytes and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages and a zero-fill range that ends before `selected_case`.
+Each check has controls that change one value in a copy of the image, and each control must fail at the expected condition. In every image, the controls change the table entry for `n = 94` and each GOT slot. In the stock image, they change the range immediate, a branch displacement, a case pointer, a stub byte, a byte of the body, of the selector, of the admission bytes, of `memcpy`, of the stack table and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages and a zero-fill range that ends before `selected_case`. Five more check the calls of `memcpy`: one moves `memcpy`'s symbol and its GOT word together to `0x4005e1`, a change that the GOT check from `nm` accepts, and four flip one bit of the displacement of one call each; each must fail the check from the bytes. One more sets the table entry for `n = 95` to zero in both the expected table and the image: the comparison of the two passes, and the table's digest must reject it.
 
-GNU and LLVM disassembly agree on the instruction boundaries and operands of both images. Both linked images have no relocations left.
+In both stock images, GNU objdump and the pinned toolchain's `llvm-objdump` decode the same instruction starts in every executable section, which `replay.sh` checks. The operands are not compared. Both linked images have no relocations left.
 
 ## The runs
 
@@ -188,10 +189,10 @@ python3 -I formal/stack_offsets_x64/replay/check-sort-path.py "$scratch/replay"
 
 It checks the object's hash, pins the instruction prefixes in the object and both images, and resolves the call on the stack path to the linked `drift::sort`. The table holds stack requirements within the 16 KiB budget for the lengths 0 to 96 exactly.
 
-Take a valid entry of `driftsort_main` with RSI a length `n` from 21 to 96 and a writable stack. Its prefix computes `max(min(n, 1_000_000), n - floor(n/2)) = n`. The compare at offset `0x3e` and the unsigned branch at `0x45` test whether the request is at least 513 elements, so these lengths use the 512-element stack scratch and reach the call at offset `0x5f` without the heap branch. The call passes `n` in RSI. In `drift::sort` the prefix up to offset `0x32` has no branch or call, sets `RDX:RAX` to `2^62`, leaves RSI unchanged and runs `48 f7 f6` (`div rsi`): the divisor is nonzero and the quotient fits in 64 bits. The check prints:
+Take a valid entry of `driftsort_main` with RSI a length `n` from 21 to 96 and a writable stack. Its prefix computes `max(min(n, 1_000_000), n - floor(n/2)) = n`. The compare at offset `0x3e` and the unsigned branch at `0x45` test whether the request is at least 513 elements, so these lengths use the 512-element stack scratch and reach the call at offset `0x5f` without the heap branch. The call passes `n` in RSI. In `drift::sort` the prefix up to offset `0x32` has no branch or call, sets `RDX:RAX` to `2^62`, leaves RSI unchanged and runs `48 f7 f6` (`div rsi`): the divisor is nonzero and the quotient fits in 64 bits. This paragraph reads the pinned prefixes: the check does not evaluate them. It prints:
 
 ```text
-Entry object hash and prefixes match. Lengths 21 through 96 use the stack scratch path.
+Entry object hash and prefixes match. The table admits the lengths 0 through 96.
 ld.bfd.elf: stack-path call to 0x4007d0, DIV RSI at 0x400802 (48 f7 f6)
 ld.lld.elf: stack-path call to 0x4007d0, DIV RSI at 0x400802 (48 f7 f6)
 ```
@@ -200,7 +201,7 @@ Not proved: a contract of the sort, and any proof about its linked code.
 
 ## Linked byte ranges
 
-The Lean modules model these ranges of the stock images. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`.
+The Lean modules model these ranges of the stock images, all but `memcpy`, whose digest pins the callee of the sort's calls through the GOT. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`.
 
 | range (virtual address) | file offset | bytes | SHA-256 | Lean |
 | --- | --- | --- | --- | --- |
@@ -208,6 +209,8 @@ The Lean modules model these ranges of the stock images. Each has the same bytes
 | `[0x4002f0, 0x40051b)`, the stub | `0x2f0` | 555 | `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e` | `stockStubBytes` |
 | `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` | `selectCaseLea` to `selectCaseLength` |
 | `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` | `stockAdmissionBytes` |
+| `[0x4005e0, 0x400632)`, `memcpy`, which the sort calls through the GOT | `0x5e0` | 82 | `9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708` |  |
+| `[0x4049f8, 0x404d08)`, the stack table | `0x49f8` | 784 | `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037` | `stockTableBytes` |
 
 To compute a digest by hand, give its offset and length:
 
