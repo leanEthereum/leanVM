@@ -180,42 +180,64 @@ def check_stub(data, symbols, layout):
         raise ValueError("linked stub does not match the pinned digest")
 
 
-def check_linked_ranges(data, layout):
+def linked_range_failures(data, layout):
+    """The digest failures of every linked range and of the case records, each as its error message."""
     _, _, loads = layout
+    failures = []
     for name, start, size, flags, digest in LINKED_RANGES:
         offset = load_offset(loads, start, size, flags, f"linked {name}")
         if offset != start - 0x400000:
             raise ValueError(f"linked {name} is not at its stock file offset")
         if hashlib.sha256(data[offset : offset + size]).hexdigest() != digest:
-            raise ValueError(f"linked {name} does not match the pinned digest")
+            failures.append(f"linked {name} does not match the pinned digest")
     offset = load_offset(loads, CASE_RECORDS, 32 * 11, READ_ONLY, "linked case records")
     words = b"".join(data[offset + 32 * index : offset + 32 * index + 16] for index in range(11))
     if hashlib.sha256(words).hexdigest() != CASE_RECORDS_SHA256:
-        raise ValueError("linked case records do not match the pinned digest")
+        failures.append("linked case records do not match the pinned digest")
+    return failures
+
+
+def check_linked_ranges(data, layout):
+    failures = linked_range_failures(data, layout)
+    if failures:
+        raise ValueError(failures[0])
 
 
 def check_linked_range_controls(data, image, layout):
+    # Each control flips one byte inside the range it names. The ranges may overlap ("sort divq" lies inside the
+    # "drift::sort prefix"), so a control must make exactly the ranges that contain its byte fail, whatever the
+    # order of LINKED_RANGES, and the named range must be one of them.
     controls = (
-        (0x120 + 0x10, "linked body does not match the pinned digest"),
-        (0x3BE + 3, "linked case selector does not match the pinned digest"),
-        (0x3D1 + 3, "linked admission does not match the pinned digest"),
-        (0x535 + 2, "linked allocator divq does not match the pinned digest"),
-        (0x53E + 1, "linked allocator divl does not match the pinned digest"),
-        (0x802, "linked sort divq does not match the pinned digest"),
-        (0x6E0 + 0x5F, "linked driftsort_main prefix does not match the pinned digest"),
-        (0x7D0 + 0x11, "linked drift::sort prefix does not match the pinned digest"),
-        (0x3000 + 8, "linked case records do not match the pinned digest"),
+        ("body", 0x120 + 0x10),
+        ("case selector", 0x3BE + 3),
+        ("admission", 0x3D1 + 3),
+        ("allocator divq", 0x535 + 2),
+        ("allocator divl", 0x53E + 1),
+        ("sort divq", 0x802),
+        ("driftsort_main prefix", 0x6E0 + 0x5F),
+        ("drift::sort prefix", 0x7D0 + 0x11),
+        ("case records", 0x3000 + 8),
     )
-    for offset, expected_error in controls:
+    ranges = {name: (start - 0x400000, size) for name, start, size, _, _ in LINKED_RANGES}
+    ranges["case records"] = (CASE_RECORDS - 0x400000, 32 * 11)
+    if linked_range_failures(data, layout):
+        raise RuntimeError(f"linked range controls need an image that passes: {image}")
+    for target, offset in controls:
+        start, size = ranges[target]
+        if not start <= offset < start + size:
+            raise RuntimeError(f"linked range control for {target} lies outside it")
+        expected = {
+            "linked case records do not match the pinned digest"
+            if name == "case records"
+            else f"linked {name} does not match the pinned digest"
+            for name, (lo, length) in ranges.items()
+            if lo <= offset < lo + length
+        }
         changed = bytearray(data)
         changed[offset] ^= 1
-        try:
-            check_linked_ranges(changed, layout)
-        except ValueError as error:
-            if str(error) != expected_error:
-                raise RuntimeError(f"unexpected linked range control failure in {image}") from error
-        else:
-            raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
+        failures = linked_range_failures(changed, layout)
+        if set(failures) != expected or len(failures) != len(expected):
+            raise RuntimeError(f"unexpected linked range control failures in {image} for {target}: {failures}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
         " divides, the sort entry prefixes and the case records"

@@ -33,9 +33,9 @@ row's directive alone at its address and the label binding, and `sortEntryTextAt
 ## The runs
 
 The three theorems hold for any executable with `SortEntryAt`. Each takes the length `n` in RSI and a stack
-premise `StackPresent`: every byte of a range below the entry RSP is present in memory. Kraken checks no write
-permission and no stack alignment, so the stack premise only makes the stored bytes present, and the theorems
-assume no alignment.
+premise `StackPresent`: every byte of the span below the entry RSP, down to the run's lowest store, is present in
+memory. The span is contiguous, so it also covers the bytes that the run skips. Kraken checks no write permission
+and no stack alignment, so the stack premise only makes the stores land, and the theorems assume no alignment.
 
 - `driftsortMainEntersDriftSort`: from `0x4006e0`, with `n ≤ 512` and the 4144 bytes below RSP present, the run
   reaches `drift::sort` at `0x4007d0` in `driftSortEntryState`, for each value of the status flags. Its prefix
@@ -44,12 +44,12 @@ assume no alignment.
   writes zero to the probe slot at entry RSP - 4128, pushes RAX, and calls with RDI unchanged, RSI `n`, RDX entry
   RSP - 4128 (the stack scratch), RCX 512, R8 1 if `n < 65` and 0 otherwise, R9 the entry RDX, and the return
   address `0x400744` at entry RSP - 4144 (`driftsortMainWrites`).
-- `driftSortRunsDivide`: from `0x4007d0`, with `n ≥ 1` and the 808 bytes below RSP present, the run reaches
+- `driftSortRunsDivide`: from `0x4007d0`, with `n ≥ 1` and the 792 bytes below RSP present, the run reaches
   `0x400805`, after the divide, in `driftSortAfterDivide`, for each value of the status flags: RAX `2^62 / n` and
   RDX `2^62 % n` (`StackOffsetsX64.DivSteps.sortDivqPow62`), RSP lowered by 808, R9 the entry RCX and R11 the entry
   RDX. It pushes RBP, R15, R14, R13, R12 and RBX, and stores R9, R8D and RDI at RSP + `0x10`, `0x4c` and `0x20`
   after the frame is reserved (`driftSortWrites`).
-- `sortEntryRunsDivide` composes both: from `0x4006e0`, with `1 ≤ n ≤ 512` and the 4952 bytes below RSP present,
+- `sortEntryRunsDivide` composes both: from `0x4006e0`, with `1 ≤ n ≤ 512` and the 4936 bytes below RSP present,
   the run reaches `0x400805` in `sortEntryAfterDivide`.
 
 The fixture's lengths for which the body calls `driftsort_main`, 21 to 96, lie in this range: the body sorts
@@ -175,7 +175,8 @@ private theorem stepThen {e : Executable} {post : MachineState → Prop} {s : Ma
     (step : step1 e s (Eventually (step1 e) post)) : Eventually (step1 e) post s :=
   .step s _ step (fun _ next => next)
 
-/-- Every byte of the `size` bytes below `top`, from `top - size` to `top - 1`, is present in `m`. -/
+/-- Every byte of the `size` bytes below `top`, from `top - size` to `top - 1`, is present in `m`. The theorems take
+for `size` the span down to the run's lowest store. -/
 def StackPresent (m : DataMem) (top : BitVec 64) (size : Nat) : Prop :=
   ∀ k, 1 ≤ k → k ≤ size → (m.get? (top - BitVec.ofNat 64 k)).isSome
 
@@ -414,35 +415,36 @@ def driftSortAfterDivide (s : MachineData) (status : StatusFlags) : MachineData 
     dmem := driftSortWrites s }
 
 /-- The prefix of `drift::sort` through its divide as a run. For an executable with `SortEntryAt`, when RSI is
-positive and the 808 bytes below RSP are present: if `post` eventually holds from `driftSortAfterDivide s status`
-at `0x400805` for each `status`, it eventually holds from `0x4007d0`. -/
+positive and the 792 bytes below RSP, the span down to the lowest store at RSP - 792, are present: if `post`
+eventually holds from `driftSortAfterDivide s status` at `0x400805` for each `status`, it eventually holds from
+`0x4007d0`. -/
 theorem driftSortRunsDivide {e : Executable} (placed : SortEntryAt e) (s : MachineData)
-    (positive : 0 < s.regs.rsi.toNat) (stack : StackPresent s.dmem s.regs.rsp.toBitVec 808)
+    (positive : 0 < s.regs.rsi.toNat) (stack : StackPresent s.dmem s.regs.rsp.toBitVec 792)
     (post : MachineState → Prop)
     (continueFrom : ∀ status, Eventually (step1 e) post ⟨driftSortAfterDivide s status, 0x400805⟩) :
     Eventually (step1 e) post ⟨s, 0x4007d0⟩ := by
   sort_step placed 26
-  sort_store stack s.regs.rsp.toBitVec 808 8
+  sort_store stack s.regs.rsp.toBitVec 792 8
   sort_step placed 27
-  sort_store stack s.regs.rsp.toBitVec 808 16
+  sort_store stack s.regs.rsp.toBitVec 792 16
   sort_step placed 28
-  sort_store stack s.regs.rsp.toBitVec 808 24
+  sort_store stack s.regs.rsp.toBitVec 792 24
   sort_step placed 29
-  sort_store stack s.regs.rsp.toBitVec 808 32
+  sort_store stack s.regs.rsp.toBitVec 792 32
   sort_step placed 30
-  sort_store stack s.regs.rsp.toBitVec 808 40
+  sort_store stack s.regs.rsp.toBitVec 792 40
   sort_step placed 31
-  sort_store stack s.regs.rsp.toBitVec 808 48
+  sort_store stack s.regs.rsp.toBitVec 792 48
   sort_step placed 32
   refine forgetStatus fun _ => ?_
   sort_step placed 33
-  sort_store stack s.regs.rsp.toBitVec 808 792
+  sort_store stack s.regs.rsp.toBitVec 792 792
   sort_step placed 34
-  sort_store stack s.regs.rsp.toBitVec 808 732
+  sort_store stack s.regs.rsp.toBitVec 792 732
   sort_step placed 35
   sort_step placed 36
   sort_step placed 37
-  sort_store stack s.regs.rsp.toBitVec 808 776
+  sort_store stack s.regs.rsp.toBitVec 792 776
   sort_step placed 38
   sort_step placed 39
   intro _
@@ -477,11 +479,12 @@ def sortEntryAfterDivide (s : MachineData) (status : StatusFlags) : MachineData 
   driftSortAfterDivide (driftSortEntryState s s.status) status
 
 /-- The sort entry from `driftsort_main` through the divide of `drift::sort` as a run. For an executable with
-`SortEntryAt`, when RSI is from 1 to 512 and the 4952 bytes below RSP are present: if `post` eventually holds from
-`sortEntryAfterDivide s status` at `0x400805` for each `status`, it eventually holds from `0x4006e0`. -/
+`SortEntryAt`, when RSI is from 1 to 512 and the 4936 bytes below RSP, the span down to the lowest store, are
+present: if `post` eventually holds from `sortEntryAfterDivide s status` at `0x400805` for each `status`, it
+eventually holds from `0x4006e0`. -/
 theorem sortEntryRunsDivide {e : Executable} (placed : SortEntryAt e) (s : MachineData)
     (positive : 0 < s.regs.rsi.toNat) (bound : s.regs.rsi.toNat ≤ 512)
-    (stack : StackPresent s.dmem s.regs.rsp.toBitVec 4952) (post : MachineState → Prop)
+    (stack : StackPresent s.dmem s.regs.rsp.toBitVec 4936) (post : MachineState → Prop)
     (continueFrom : ∀ status, Eventually (step1 e) post ⟨sortEntryAfterDivide s status, 0x400805⟩) :
     Eventually (step1 e) post ⟨s, 0x4006e0⟩ := by
   have mainStack : StackPresent s.dmem s.regs.rsp.toBitVec 4144 := by
@@ -489,7 +492,7 @@ theorem sortEntryRunsDivide {e : Executable} (placed : SortEntryAt e) (s : Machi
   refine driftsortMainEntersDriftSort placed s bound mainStack post fun entryStatus => ?_
   refine driftSortRunsDivide placed (driftSortEntryState s entryStatus) positive ?_ post
     fun status => continueFrom status
-  have shifted := stackBelow stack 4144 808 (by decide)
+  have shifted := stackBelow stack 4144 792 (by decide)
   simp only [driftSortEntryState, driftsortMainWrites, UInt64.toBitVec_sub]
   repeat apply stackStore
   exact shifted
