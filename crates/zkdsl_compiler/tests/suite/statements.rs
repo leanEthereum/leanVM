@@ -2,7 +2,7 @@
 //! these compiled clean before, so the pin is that they are now REJECTED: a
 //! diagnostic is the whole fix.
 
-use crate::common::compile;
+use crate::common::{compile, compile_error, prove_and_verify};
 use lean_vm_core::cpu::{execute, prove, verify};
 use primitives::field::{F128, g_pow};
 use zkdsl_compiler::parse;
@@ -184,10 +184,8 @@ def main():
 ";
     // Cell 2 is written on the taken arm (the branch-local `w = GEN`); cell 3 on
     // the other, from the outer `w`.
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(g_pow(1)), F128::from(g_pow(3))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the else arm reads the outer binding");
+    prove_and_verify(src, &[], want);
 }
 
 /// Nor does a binding that never runs: the other arm of a compile-time `if`, an `unroll` over nothing.
@@ -246,11 +244,9 @@ def main():
     p[GEN] = b
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     // y·x, i.e. the tower coefficient shifted, NOT g^65.
     let want = [F128::new(0, 2); 2];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("2^64 is the tower element y, not g^64");
+    prove_and_verify(src, &[], want);
 }
 
 /// An operator missing a side says which operator and which side.
@@ -313,17 +309,15 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let program = compile(&parse(looped).expect("parse"));
     let witness = [(
         "w".to_string(),
         vec![vec![g_pow(1).into()], vec![g_pow(2).into()], vec![g_pow(3).into()]],
     )];
     let want = [g_pow(2).into(), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     // `mul_range(1, 8)` is g^0..g^3, so THREE iterations and all three entries
     // are popped. With `mul_range(1, 4)` the third would sit unread and mask an
     // off-by-one in that direction.
-    verify(&program, &want, &proof).expect("one hint per iteration");
+    prove_and_verify(looped, &witness, want);
 }
 
 /// A trailing factor after a `hint_witness` call may not vanish into the
@@ -379,11 +373,9 @@ fn the_scalar_hint_binds_like_any_other_binder() {
     let inlined = format!(
         "@inline\ndef pick():\n    m = hint_witness(\"m\")\n    return m\n\ndef main():\n    r = pick()\n{tail}"
     );
-    let program = compile(&parse(&inlined).expect("an @inline body may bind a hint"));
     let witness = [("m".to_string(), vec![vec![g_pow(5).into()]])];
     let want = [g_pow(5).into(), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the inlined binding fires");
+    prove_and_verify(&inlined, &witness, want);
 
     // A `for` body that shadows an enclosing StackBuf's name from inside an arm
     // is not capturing it, which is what `binds_anywhere` exists to notice.
@@ -402,11 +394,8 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let program = compile(&parse(shadowed).expect("shadowing is not capturing"));
     let witness = [("w".to_string(), vec![vec![g_pow(7).into()], vec![g_pow(8).into()]])];
-    let want = [g_pow(1).into(), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the outer StackBuf is untouched");
+    prove_and_verify(shadowed, &witness, [g_pow(1).into(), g_pow(0).into()]);
 
     // Return-shape inference, the third walker: rebinding a `StackBuf` name to a
     // scalar hint has to REPLACE the shape, or the callee is inferred to return a
@@ -415,11 +404,9 @@ def main():
     let rebound = format!(
         "def pick():\n    s = StackBuf(2)\n    s[0] = GEN ** 1\n    s[1] = GEN ** 2\n    s = hint_witness(\"m\")\n    return s\n\ndef main():\n    r = pick()\n{tail}"
     );
-    let program = compile(&parse(&rebound).expect("a hint may rebind a StackBuf name"));
     let witness = [("m".to_string(), vec![vec![g_pow(6).into()]])];
     let want = [g_pow(6).into(), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the rebound name returns as a scalar");
+    prove_and_verify(&rebound, &witness, want);
 }
 
 /// A bit-decomposition hint checks its heap destination, like its stack one.
@@ -445,11 +432,7 @@ fn a_bit_decomposition_cannot_overrun_its_heap_destination() {
         )
     };
     for (decl, dest, want) in [("2", "hb", "0:8"), ("8", "hb * GEN ** 4", "4:12")] {
-        let ast = parse(&prog(decl, dest)).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("HeapBuf({decl}) accepted 8 bits at `{dest}`");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&prog(decl, dest));
         assert!(msg.contains(want) && msg.contains("out of bounds"), "got `{msg}`");
     }
     // Both forms still compile where the buffer really does hold the bits.
@@ -483,12 +466,7 @@ fn a_program_names_what_it_means() {
     // A call to something that will never be lowered died in the assembler as a
     // bare `no entry found for key`, with no line.
     for callee in ["nosuchfn(1)", "assert_in_k(GEN ** 1, GEN ** 1)"] {
-        let src = format!("def main():\n    x = {callee}\n{tail}");
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("`{callee}` was accepted");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&format!("def main():\n    x = {callee}\n{tail}"));
         assert!(msg.contains("no function named"), "{callee}: got `{msg}`");
     }
 
@@ -506,10 +484,8 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let program = compile(&parse(captured).expect("a constant may be captured"));
     let want = [F128::new(5, 0), g_pow(0).into()];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the captured constant reaches the body");
+    prove_and_verify(captured, &[], want);
 }
 
 /// Three ways a program could read a frame or heap cell it does not own.
@@ -528,11 +504,7 @@ def main():
 #[test]
 fn a_program_cannot_reach_a_cell_it_does_not_own() {
     let rejected = |src: &str, want: &str| {
-        let ast = parse(src).unwrap_or_else(|e| panic!("should parse: {e}"));
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "got `{msg}`, wanted `{want}`");
     };
     let tail = "    p = GEN ** 0\n    p[1] = GEN ** 0\n    p[GEN] = GEN ** 0\n    return\n";
@@ -580,11 +552,9 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let program = compile(&parse(ok).expect("parse"));
     let witness = [("w".to_string(), vec![vec![F128::new(1234, 0), F128::new(5678, 0)]])];
     let want = [F128::new(1234, 0), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("an in-bounds runtime-start slice still works");
+    prove_and_verify(ok, &witness, want);
 }
 
 /// A `for` body that assigns to an enclosing name says why that cannot work.
@@ -607,11 +577,7 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let ast = parse(accumulator).expect("parses");
-    let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-        panic!("a loop-carried accumulator was accepted");
-    };
-    let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+    let msg = compile_error(accumulator);
     assert!(msg.contains("the loop cannot carry it"), "got `{msg}`");
 
     // So is a folded `if` that assigns to a name the body has read from outside, its bindings outliving it: one
@@ -622,11 +588,7 @@ def main():
     let run = "def main():\n    p = GEN ** 0\n    t = [1, 2]\n    for i in mul_range(1, 8):\n        p[i] = t[0]\n        t = [3, 4]\n    return\n";
     let whole = "def main():\n    o = StackBuf(2)\n    t = [1, 2]\n    for i in mul_range(1, 8):\n        keccak(t, t, o)\n        t = [3, 4]\n    return\n";
     for src in [folded, unrolled, run, whole] {
-        let ast = parse(src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("a value was carried to the next iteration:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(
             msg.starts_with("line 5 ") && msg.contains("unbound variable `t`") && msg.contains("cannot carry it"),
             "got `{msg}`"
@@ -677,11 +639,7 @@ def main():
     // A real typo, outside any loop, still gets the plain message, indexed or not.
     for read in ["nosuch", "nosuch[0]"] {
         let typo = format!("def main():\n    p = GEN ** 0\n    p[1] = {read}\n    p[GEN] = GEN ** 0\n    return\n");
-        let ast = parse(&typo).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("a typo was accepted");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&typo);
         assert!(
             msg.contains("unbound variable `nosuch`") && !msg.contains("loop"),
             "got `{msg}`"
@@ -773,11 +731,7 @@ fn a_value_may_ask_for_the_integer_regime() {
     assert!(accepted("const(i - 1)", 2));
 
     let rejected = |src: &str, want: &str| {
-        let ast = parse(src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted: {src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "wanted `{want}`, got `{msg}`");
     };
     // A `const(...)` that is not a compile-time integer names itself.
@@ -882,12 +836,7 @@ fn an_ambiguous_compile_time_branch_must_be_declared() {
         "1 + 1 == 8 // 4",
         "1 + 1 == 9 % 7",
     ] {
-        let src = prog(cond);
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("`{cond}` was accepted");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&prog(cond));
         assert!(msg.contains("where a value is wanted"), "{cond}: got `{msg}`");
     }
     // A near miss of the wrapper says the word, where the ordinary parse error
@@ -903,18 +852,10 @@ fn an_ambiguous_compile_time_branch_must_be_declared() {
     fold("2 == const(1 + 1)");
     // A variable that merely starts with `const` is not a near miss.
     let plain = "def main():\n    const = 4\n    hb = HeapBuf(4)\n    if const == 4:\n        hb[GEN ** 0] = 5\n    else:\n        hb[GEN ** 0] = 7\n    p = GEN ** 0\n    p[1] = hb[GEN ** 0]\n    p[GEN] = GEN ** 0\n    return\n";
-    let program = compile(&parse(plain).expect("a name beginning with `const` is an ordinary name"));
-    let want = [F128::new(5, 0), g_pow(0).into()];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("`const == 4` is a comparison, not a wrapper");
+    prove_and_verify(plain, &[], [F128::new(5, 0), g_pow(0).into()]);
 
     // Declared, but not actually decidable while compiling.
-    let src = prog("const(hb == 4)");
-    let ast = parse(&src).expect("parses");
-    let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-        panic!("a runtime `if const(...)` was accepted");
-    };
-    let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+    let msg = compile_error(&prog("const(hb == 4)"));
     assert!(msg.contains("asks for a compile-time decision"), "got `{msg}`");
 }
 
@@ -937,11 +878,9 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let program = compile(&parse(src).expect("a `,`, `#` or `]` inside a string is part of the name"));
     let witness = [("x,y#z]w".to_string(), vec![vec![F128::new(7, 0)]])];
     let want = [F128::new(7, 0), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the stream name survived parsing intact");
+    prove_and_verify(src, &witness, want);
 }
 
 /// Naming a constant may not change what it means.
@@ -972,7 +911,6 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let witness = [
         ("r".to_string(), vec![vec![g_pow(0).into()]]),
         ("vals".to_string(), vec![(10u64..14).map(|v| F128::new(v, 0)).collect()]),
@@ -980,8 +918,7 @@ def main():
     // `r` is 1, so the index is `K` itself: cell 1, holding 11. Reading the
     // integer view instead would name cell 2, holding 12.
     let want = [F128::new(11, 0), g_pow(0).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the index means what the value means");
+    prove_and_verify(src, &witness, want);
 }
 
 /// A loop body that merely SHADOWS an enclosing `StackBuf` never touches it, so
@@ -1102,14 +1039,7 @@ fn a_multi_line_placeholder_is_rejected() {
 fn a_lowering_error_names_its_source_line() {
     // 1 blank, 2 def, 3 let, 4 store, 5 blank, 6 let, 7 the unbound read.
     let src = "\ndef main():\n    hb = HeapBuf(4)\n    hb[GEN] = 7\n\n    p = GEN ** 0\n    p[1] = nope\n    return\n";
-    let err = std::panic::catch_unwind(|| {
-        compile(&parse(src).expect("parse"));
-    })
-    .expect_err("an unbound variable must abort");
-    let msg = err
-        .downcast_ref::<String>()
-        .cloned()
-        .unwrap_or_else(|| err.downcast_ref::<&str>().map(|s| s.to_string()).unwrap_or_default());
+    let msg = compile_error(src);
     assert!(msg.starts_with("line 7:"), "{msg}");
 }
 

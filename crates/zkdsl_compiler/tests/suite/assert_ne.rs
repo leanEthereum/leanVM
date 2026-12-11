@@ -3,8 +3,8 @@
 //! conflict on `p` being the assertion. Sound whatever the hint: `x = 0` forces
 //! `p = 0`, which cannot then be set to `1`. Three rows and no `JUMP`.
 
-use crate::common::compile;
-use lean_vm_core::cpu::{Op, prove, verify};
+use crate::common::{compile, prove_and_verify};
+use lean_vm_core::cpu::Op;
 use primitives::field::{F64, F128, g_pow};
 use zkdsl_compiler::parse;
 
@@ -23,10 +23,8 @@ def main():
     p[GEN] = x
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(g_pow(12)), F128::from(g_pow(5))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("inequality program verifies");
+    prove_and_verify(src, &[], want);
 }
 
 /// `assert a != b` inside a `mul_range` body: the check is emitted once per
@@ -44,10 +42,8 @@ def main():
     p[GEN] = 7
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(F64(5)), F128::from(F64(7))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("loop inequality verifies");
+    prove_and_verify(src, &[], want);
 }
 
 /// A compile-time-equal literal pair (e.g. after `Const`-arg substitution) is a

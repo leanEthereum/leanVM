@@ -114,10 +114,7 @@ def main():
     p[1] = echo(wide)
     return
 ";
-    let program = compile(&parse(source).unwrap());
-    let want = [F128::new(1, 1), F128::ZERO];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).unwrap();
+    crate::common::prove_and_verify(source, &[], [F128::new(1, 1), F128::ZERO]);
 }
 
 /// A constant may reference an earlier constant (chaining). `B = A` gives `B`
@@ -244,11 +241,7 @@ fn const_is_transparent_where_the_reading_is_already_integer() {
     // Transparent means transparent: an illegal value is still illegal, so the
     // wrapper is no route past a bound the bare spelling would fail.
     for b in ["0", "const(0)"] {
-        let ast = parse(&bound(b)).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("`{b}` was accepted as a bound");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = crate::common::compile_error(&bound(b));
         assert!(msg.contains("empty set"), "{b}: got `{msg}`");
     }
 }

@@ -1,7 +1,7 @@
 //! Programs that compiled to something other than what they say, or crashed the
 //! compiler. Each is now rejected with a diagnostic, or compiled as written.
 
-use crate::common::compile;
+use crate::common::{compile, compile_error};
 use lean_vm_core::cpu::execute;
 use primitives::field::{F64, F128, g_pow};
 use zkdsl_compiler::parse;
@@ -107,11 +107,7 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "takes no len= or pad_tail=",
         ),
     ] {
-        let ast = parse(src).unwrap();
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "`{msg}` does not say `{want}`, for:\n{src}");
     }
 }
@@ -200,11 +196,7 @@ fn valued_return_in_main_is_rejected() {
         "def main():\n    x = hint_witness(\"x\")\n    return 1 / (x + 2)\n".to_string(),
         "def main():\n    return 0\n".to_string(),
     ] {
-        let ast = parse(&src).expect("parse");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("compiled: {src:?}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains("`return` in `main` takes no value"), "{msg}, for {src:?}");
     }
     compile(
