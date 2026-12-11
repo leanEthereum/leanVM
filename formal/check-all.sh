@@ -383,6 +383,13 @@ lean_sig_asm() {
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
+  axioms lean_sig_asm SphincsAsm.EncArm SphincsAsm.BytesArm.loadedVerifyConfined \
+    SphincsAsm.FileArm.fileVerifyConfined SphincsAsm.FileArm.fileBytesVerifyConfined \
+    SphincsAsm.FileArm.tablesFromFile_iff SphincsAsm.EncArm.loadedVerifyConfinedEnc \
+    SphincsAsm.EncArm.fileVerifyConfinedEnc SphincsAsm.EncArm.fileBytesVerifyConfinedEnc
+  axioms lean_sig_asm SphincsAsm.Witness.EncArm SphincsAsm.Witness.BytesArm.hypotheses_hold_together \
+    SphincsAsm.Witness.FileArm.hypotheses_hold_together SphincsAsm.Witness.FileArm.verifyConfinedFileOn \
+    SphincsAsm.Witness.EncArm.verifyConfinedFileEncOn
   axioms lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
   axioms lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
   axioms lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
