@@ -54,9 +54,10 @@ and no stack alignment, so the stack premise only makes the stores land, and the
 
 The fixture's lengths for which the body calls `driftsort_main`, 21 to 96, lie in this range. By the body's rows
 (`Body.bodyCode`), the lengths 0 and 1 skip sorting: the `je` at `0x400136` takes 0 past the allocation, and 1 falls
-through the `jne` at `0x400215` that takes longer inputs to the sort. When `__rust_alloc` returns a block, the `jae` at
-`0x4002aa`, which compares the length with 21, sends the lengths 2 to 20 to `insertion_sort_shift_left` and the longer
-ones to `driftsort_main`; the stub admits lengths up to 96.
+through the `jne` at `0x400215`. When `__rust_alloc` returns a block, every longer length reaches the dispatch at
+`0x4002a6`, the multiples of 8 by the `je` at `0x4001e0` and the others by that `jne`. There the `jae` at `0x4002aa`,
+which compares the length with 21, sends the lengths 2 to 20 to `insertion_sort_shift_left` and the longer ones to
+`driftsort_main`; the stub admits lengths up to 96.
 
 No Lean theorem derives these rows from file bytes: the encoding replay (`replay/replay-sort-entry.sh`, which runs
 `cli/SortEntryEncodingReplay.lean`) checks that GNU as assembles them to the linked prefixes, whose digests
