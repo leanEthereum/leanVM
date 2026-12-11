@@ -20,7 +20,7 @@ Under them, from `_start` at `0x4002f0`, every run of the stub reaches its failu
 | `stockEntryOutcome` | `EntrySetup` | the same outcome for any executable with the typed placements of the stub's rows |
 | `stockStubFileAdmissionOutcome`, `stockAdmissionRunOutcome` | `StubFileBinding`, `AdmissionRun` | the three-way outcome from the stack-window check at `0x400393`, under `StockHostAt` |
 | `stockStubFilePlacements` | `StubFileBinding` | an accepted file slice gives every placement that the admission run needs, and `StockAdmissionPlacement`'s reader `readStockAdmissionFile file` returns each admission row's bytes from the same file; no run theorem reads those bytes, and the run theorems take the placement for any reader |
-| `stockStubTextAdmissionAvoidsFixture` | `AdmissionRun` | a rejected run of `stockStubText` never executes `0x400120`, and an admitted run reaches it only as its last state |
+| `stockStubTextAdmissionAvoidsFixture` | `AdmissionRun` | under `StockHostAt`, a run of `stockStubText` from `0x400393` that is rejected never executes `0x400120`, and one that is admitted reaches it only as its last state |
 | `bodyTextAt`, `bodyStep` | `Body` | the 116 rows of the linked body, `0x400120` to `0x4002e4`, are where `bodyText` places them, and a step at a row's address is that row's step |
 | `bodyBranchTargets`, `bodyCallTargets` | `Body` | the body's 15 jumps and 6 calls go to the linked targets |
 | `bodyBsrNonzero`, `bodyBsrZero` | `Body` | the step of the body's `bsr %rdx,%rcx`, for a nonzero and for a zero source |
