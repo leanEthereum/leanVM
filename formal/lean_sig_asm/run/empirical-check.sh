@@ -36,7 +36,13 @@ done
 
 tmp=$(mktemp -d)
 go_staged_lib=""
+bg_pids=()
+bg_logs=()
 cleanup() {
+  if ((${#bg_pids[@]})); then
+    kill -- "${bg_pids[@]/#/-}" 2>/dev/null || true
+    cat "${bg_logs[@]}" 2>/dev/null || true
+  fi
   rm -rf "$tmp"
   if [[ -n "$go_staged_lib" ]]; then
     rm -f "$go_staged_lib"
@@ -256,10 +262,49 @@ python3 "$here/elf_witness.py" --arch aarch64 \
   --out "$tmp/w_arm.lean"
 check_witness_axioms "$tmp/w_arm.lean" "$tmp/w_arm.log"
 
+# Runs a command in the background, its output into `$tmp/NAME.log`, in its own process group, so that `cleanup` stops
+# the processes it starts too.
+in_background() {
+  local log=$tmp/$1.log
+  shift
+  setsid -w "$@" >"$log" 2>&1 &
+  bg_pids+=($!)
+  bg_logs+=("$log")
+}
+
+# Waits for the background commands, prints their logs in the order they started, and fails if one failed.
+wait_background() {
+  local i failed=0
+  for i in "${!bg_pids[@]}"; do
+    wait "${bg_pids[$i]}" || { failed=1; echo "FAILED: ${bg_logs[$i]##*/}" >&2; }
+    cat "${bg_logs[$i]}"
+  done
+  bg_pids=() bg_logs=()
+  return "$failed"
+}
+
 echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken step1 differential check ==="
-python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
-python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid.txt"
-python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 --unexecuted "$here/sites/x64-tamper-sig0.txt"
+echo "=== 8. AArch64 Kraken step1 against Unicorn, and across all 23 KAT vectors ==="
+echo "Sections 5 and 8 run concurrently; their logs follow."
+in_background diff-valid-seed0 python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
+in_background diff-valid-seedmax python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 \
+  --unexecuted "$here/sites/x64-valid.txt"
+in_background diff-tamper-sig0 python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 \
+  --unexecuted "$here/sites/x64-tamper-sig0.txt"
+in_background lockstep-arm bash "$here/lockstep-arm.sh"
+# `run-elf-arm` runs its vectors one after another, the longest run of the block: `shards` processes share them.
+shards=8
+for ((shard = 0; shard < shards; shard++)); do
+  in_background "run-elf-arm-$shard" "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" \
+    --crates "$crates" --shard "$shard/$shards"
+done
+wait_background
+# Each shard lists the opcodes its vectors do not execute: those that no vector executes are in every list.
+python3 - "$tmp"/run-elf-arm-*.log <<'EOF'
+import re, sys
+lists = [set(re.search(r"unexecuted=\[(.*)\]", open(p).read()).group(1).split(", ")) - {""} for p in sys.argv[1:]]
+print(f"run-elf-arm, all {len(lists)} shards: unexecuted={sorted(set.intersection(*lists))}")
+EOF
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
 python3 "$here/diff_callees_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-callees.txt"
@@ -283,10 +328,6 @@ digest1=$(PYTHONHASHSEED=1 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)
 digest2=$(PYTHONHASHSEED=2 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)
 [[ -n $digest1 && $digest1 == "$digest2" ]]
 bash "$here/test-gates-mutation.sh"
-
-echo "=== 8. AArch64 Kraken step1 against Unicorn, and across all 23 KAT vectors ==="
-bash "$here/lockstep-arm.sh"
-"$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"
 
 echo "=== 9. Kraken's test modules at the pin ==="
 bash "$here/kraken-tests.sh"
