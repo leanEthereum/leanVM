@@ -79,20 +79,14 @@ for linker in ld.bfd ld.lld; do
     "$linker" "${flags[@]}" -o "$small_image" start-small-stack-table.o "$object"
     "$linker" "${flags[@]}" -o "$inspect_image" start-inspect-stack-table.o "$object"
 
-    python3 -I "$fixture/check-image.py" --stock-admission stack-table.bin "$image" "$small_image" "$inspect_image"
+    python3 -I "$fixture/check-image.py" --stock-admission --llvm-objdump "$llvm_objdump" \
+        stack-table.bin "$image" "$small_image" "$inspect_image"
     for path in "$image" "$small_image" "$inspect_image"; do
         if [[ $(readelf -rW "$path") != *'There are no relocations in this file.' ]]; then
             printf '%s has relocations\n' "$path" >&2
             exit 1
         fi
     done
-    gnu_starts=$(objdump -d --no-show-raw-insn "$image" | sed -nE 's/^ *([0-9a-f]+):\t.*/\1/p')
-    llvm_starts=$("$llvm_objdump" -d --no-show-raw-insn "$image" | sed -nE 's/^ *([0-9a-f]+):[ \t].*/\1/p')
-    if [[ -z $gnu_starts || $gnu_starts != "$llvm_starts" ]]; then
-        printf '%s: GNU and LLVM objdump decode different instruction starts\n' "$image" >&2
-        exit 1
-    fi
-    printf '%s: GNU and LLVM objdump decode the same %d instruction starts\n' "$image" "$(wc -l <<< "$gnu_starts")"
     readelf -lW "$image" > "$linker-program-headers.txt"
     objdump -d --disassemble=_start -Mintel "$image" > "$linker-start-disassembly.txt"
 
