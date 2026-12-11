@@ -5,7 +5,7 @@ An aggregate proof certifies signature claims and the correct encoding of blob d
 
 \subsection{Recursive aggregation}\label{sec:recursion}\label{sec:xmss-agg}\label{sec:sphincs-agg}
 
-A signature claim identifies what was signed and by whom. For both leanXMSS, an XMSS~\cite{rfc8391} tree, and SPHINCS+~\cite{sphincs}, it is a $(\text{public key},\text{message})$ pair, held in the statement as a hash (\S\ref{sec:rec-stmt}). Each leanXMSS signature carries the leaf index it was made at, so its Merkle path is its own, and the guest derives that signature's addresses from the index's bits; the claim does not record it.
+A signature claim identifies what was signed and by whom. For both leanXMSS, an XMSS~\cite{rfc8391} tree, and SPHINCS+~\cite{sphincs}, it is a $(\text{public key},\text{message})$ pair, held in the statement as its bytes (\S\ref{sec:rec-stmt}). Each leanXMSS signature carries the leaf index it was made at, so its Merkle path is its own, and the guest derives that signature's addresses from the index's bits; the claim does not record it.
 
 A node may publish any subset of the signature claims supported by its raw signatures and verified children. The default is their sorted, deduplicated union. The essential condition is coverage: every published claim must be justified, either directly at this node or recursively through a child.
 
@@ -27,12 +27,26 @@ $(\kbc+5)\times16$ bytes & deferred bytecode point and value\\
 \end{center}
 The deferred claim lets recursion postpone an expensive polynomial evaluation until the final verification (\S\ref{sec:deferred-claims}).
 
-Each list digest is the hash of that scheme's claim list, two cells a claim (\S\ref{sec:prog-hashing}). A claim is the hash of its eight \emph{claim cells}, $128$ bytes:
+Each list digest is the hash of that scheme's claim list, five cells a claim (\S\ref{sec:prog-hashing}). A claim is its $72$ bytes $P\Vert\mathit{root}\Vert M$: the key's $18$-byte value $P$ (leanXMSS's public parameter, leanSPHINCS's $\mathrm{PK.seed}$), the key's $18$-byte root and the $36$-byte message $M$. Its five cells hold the following, at byte $0$ unless stated otherwise, every other byte zero:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\hline
+cell & leanXMSS & leanSPHINCS\\
+\hline
+$0$ & \multicolumn{2}{l}{$P_{0..14}$ from byte $2$}\\
+$1$ & \multicolumn{2}{l}{$P_{14..18}\Vert\mathit{root}_{0..12}$}\\
+$2$ & $\mathit{root}_{12..18}$, $M_{30..36}$ from byte $8$ & $\mathit{root}_{12..18}$, $M_{32..36}$ from byte $8$\\
+$3$ & $M_{0..14}$ from byte $2$ & $M_{0..16}$\\
+$4$ & $M_{14..30}$ & $M_{16..32}$\\
+\hline
+\end{tabular}
+\end{center}
+A raw signature's check (\S\ref{sec:sig-verify}) holds the claim in eight \emph{claim cells}, $128$ bytes:
 \begin{itemize}
-\item $(P_{0..8},P_{8..16})$ and $(P_{16..18},0)$: the key's $18$-byte value $P$ (leanXMSS's public parameter, leanSPHINCS's $\mathrm{PK.seed}$) as cells $0$ and $1$ of a hash input hold it, with the address bytes zero;
+\item $(P_{0..8},P_{8..16})$ and $(P_{16..18},0)$: $P$ as cells $0$ and $1$ of a hash input hold it, with the address bytes zero;
 \item six cells, two lanes each, of the message digest's padded block with the randomizer $R$ and the leaf index zero: lanes $2$ to $7$ and $10$ to $15$ of leanXMSS's $R\Vert P\Vert\mathit{root}\Vert\mathrm{FRAME}\Vert M\Vert\mathrm{BE}_{32}(\mathit{leaf})$, and lanes $2$ to $7$ and $12$ to $16$ of leanSPHINCS's $R\Vert P\Vert\mathit{root}\Vert\mathrm{FRAME}\Vert M$, the last high limb zero.
 \end{itemize}
-These lanes hold $P$, the key's root and the $36$-byte message $M$. The lanes left out are the same for every claim of a scheme. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
+These lanes hold $P$, the key's root and $M$. The lanes left out are the same for every claim of a scheme. The claim's five cells are linear in its claim cells: its cells $0$, $1$ and $4$ are claim cells $2$, $3$ and $6$; its cell $3$ is claim cell $5$, less $\mathrm{FRAME}$'s two bytes for leanXMSS; its cell $2$ is claim cell $4$ plus $y$ times claim cell $7$, each less its constant bytes, so its low limb holds the root's last bytes and its high limb $M$'s. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
 
 \subsubsection{Checking coverage}
 
@@ -40,41 +54,41 @@ Every published claim needs support from a direct check or a recursively verifie
 
 Each occurrence of a supporting claim needs its own slot. If two children prove the same published claim, one occurrence uses its published slot and the other uses an extra slot. Every occurrence of a claim the parent omits uses an extra slot. These claims are still verified; only the published prefixes enter the parent's list digests.
 
-The prover supplies the extra claims and assigns each supporting occurrence to a slot. The guest checks that they match, confines the assignment to the correct region, and writes a distinct counter value there. Write-once memory prevents slot reuse. Requiring as many writes as slots ensures that every slot is covered, including every published claim. A raw signature's check hashes its claim cells into the claim of the slot it covers, and pins every claim cell to the key's $P$, its root, the message and the claim's constants (\S\ref{sec:sig-verify}). So a claim is held only by a signature verifying exactly that key and message, or by a child. A child's claims are read from the slots it covers into the lists hashed into its statement. So every published claim is backed by a valid signature on its message under its key, directly or in a child.
+The prover supplies the extra claims and assigns each supporting occurrence to a slot. The guest checks that they match, confines the assignment to the correct region, and writes a distinct counter value there. Write-once memory prevents slot reuse. Requiring as many writes as slots ensures that every slot is covered, including every published claim. A raw signature's check pins every claim cell to the key's $P$, its root, the message and the claim's constants (\S\ref{sec:sig-verify}), and writes the claim's five cells, computed from them, into the slot it covers. So a claim is held only by a signature verifying exactly that key and message, or by a child. A child's claims are read from the slots it covers into the lists hashed into its statement. So every published claim is backed by a valid signature on its message under its key, directly or in a child.
 
 \subsubsection{Verifying a signature}\label{sec:sig-verify}
 
 The guest computes every hash the native verifier computes, on the same bytes. A hash input is packed (\S\ref{sec:prog-hashing}): $P\Vert A\Vert X$, with $A$ FIPS~205's $22$-byte compressed address, its fields big endian, and $X$ the $18$-byte values. Every byte is pinned:
 \begin{itemize}
-\item Cell $0$ is the claim's first cell. Cell $1$, a \emph{T cell}, is the claim's second cell plus the address's layer byte, tree, type and key pair, built from index pieces the path pins.
+\item Cell $0$ is claim cell $0$. Cell $1$, a \emph{T cell}, is claim cell $1$ plus the address's layer byte, tree, type and key pair, built from index pieces the path pins.
 \item Cell $2$'s low limb, the \emph{address word}, holds the address's last $8$ bytes ($w_2$, $w_3$): a constant of the dispatch arm, plus, below a path's top window, the index bits of the windows above, each hinted and pinned by a \texttt{SET} in its window's arm. A key's address word is zero, its cell being $y$ times a hinted limb in $\K$.
 \item A computed value reaches the next hash by a placed write (\S\ref{sec:prog-hashing}).
 \item Other values (chain values, siblings, FORS secrets, the randomizer, counters) are hinted, and any choice is a signature's: a slot's bytes past its value are read as zero, a packed input's bytes no write reaches are chain ends at their last position, and the randomizer's last two bytes and the counter bytes are each hinted in the exponent, range checked and read from a table of the $256$ bytes.
 \item The padding is constant, except the byte after an encoding's counter, in the counter's slot, and the first padding byte of a leanXMSS one-time key's or a FORS key's input, which shares a cell with the last value: a hinted limb in $\K$ plus the constant high limb.
 \item The claim cells are hinted, and every byte is pinned: $P$ and $M$ are data, the root is the one the top node writes, and every other byte is the claim's constant. Two rows write their whole state ($\kflag{out}_{\mathrm{all}}$) to the same $13$ cells, so, Keccak-f being a permutation, they read the same lanes: one reads claim cells $0$ and $1$ as its slot $x_1$, putting $P$ at input byte $58$, and the other reads claim cells $2$ to $5$ in the odd layout, putting the digest block's copy of $P$ there too. A limb holding message or root bytes beside constant ones is rebuilt from pieces read as values, which range checks them (a slot's second cell holds $16$ bits, message cell $4$ under $\kflag{val}$ holds $32$), in the first row and in check rows whose output nothing reads: two for leanXMSS, one for leanSPHINCS.
-\item The message digest takes $M$ from the claim's cells and leanXMSS's leaf index bytes from the pinned index. Its other bytes are constants.
+\item The message digest takes $M$ from the claim cells and leanXMSS's leaf index bytes from the pinned index. Its other bytes are constants.
 \end{itemize}
 So the guest accepts a signature exactly when the native verifier does.
 
-\paragraph{leanXMSS.} A signature costs $117$ \texttt{KECCAK}s: the claim, the four rows pinning its cells and the native verifier's $112$ hashes.
+\paragraph{leanXMSS.} A signature costs $116$ \texttt{KECCAK}s: the four rows pinning its claim cells and the native verifier's $112$ hashes.
 \begin{itemize}
-\item The message digest is one row over the claim's cells and constants, a hinted cell holding the randomizer's first $16$ bytes. The randomizer's last two bytes are added to the claim cell where it is zero, and the leaf index's four bytes (input bytes $118$ to $121$) to the last claim cell. The row writes the digest under $\kflag{place}_{0}$.
+\item The message digest is one row over the claim cells and constants, a hinted cell holding the randomizer's first $16$ bytes. The randomizer's last two bytes are added to the claim cell where it is zero, and the leaf index's four bytes (input bytes $118$ to $121$) to the last claim cell. The row writes the digest under $\kflag{place}_{0}$.
 \item The digits are dispatched four at a time, on a byte hinted in the exponent and range checked. Each arm walks four chains, rebuilds the digest, which must be the one written, and multiplies their sum into a product that must be $\gen^{T}$.
 \item A step of chain $i$ from position $j$ is a row under $\kflag{val}$, its T cell holding the leaf index and its address word $(i,j)$. Its $x_0$ is the previous step's output or the hinted start, its $x_1$ the slot $[\mathtt{0x01},0]$. The last step writes end $i$ at byte $40+18i$ of the one-time key's input ($\kflag{place}_{(8+2i)\bmod16}$). A chain at position $3$ is hinted there.
 \item The one-time key is $10$ continued rows.
 \item The path is dispatched on the index $8$ levels at a time. Node $z$ is a row under $\kflag{val}$ over the child's slot and the hinted sibling's, ordered by the index bit, its cells $4$ to $7$ a constant run holding byte $76$'s padding. Its address is $(\mathrm{TREE},0,z,\lfloor\mathit{leaf}/2^{z}\rfloor)$: for $z=8w+s$, the arm's constant plus, below the top window, $x^{8w}\sum_{m>w}Q_{m,s}$, with $Q_{m,s}$ window $m$'s bits shifted down $s$ levels, hinted and pinned in window $m$'s arm.
-\item The top node writes the root into the claim's cells under $\kflag{place}_{4}$.
+\item The top node writes the root into the claim cells under $\kflag{place}_{4}$.
 \end{itemize}
 The index is hinted shifted to each window's first level, and each window pins its shift against the next one's and its own bits. So the index's byte $w$, which the digest and the T cells read, is the shift at window $w$ plus $x^{8}$ times the one at window $w+1$.
 
-\paragraph{leanSPHINCS.} A signature costs $833$ \texttt{KECCAK}s: the claim, the three rows pinning its cells and the native verifier's $829$ hashes. The T cells hold the layer's byte and the key's tree and leaf.
+\paragraph{leanSPHINCS.} A signature costs $832$ \texttt{KECCAK}s: the three rows pinning its claim cells and the native verifier's $829$ hashes. The T cells hold the layer's byte and the key's tree and leaf.
 \begin{itemize}
-\item $H_{\mathrm{msg}}$ is one row over the claim's cells and $\mathrm{FRAME}$'s constants, the randomizer as in leanXMSS.
+\item $H_{\mathrm{msg}}$ is one row over the claim cells and $\mathrm{FRAME}$'s constants, the randomizer as in leanXMSS.
 \item Each of the $16$ FORS trees is a leaf row over the hinted secret's slot and $10$ node rows. Its leaf index is dispatched in two halves of $5$ bits: the low arm hashes the leaf and nodes $1$ to $5$, the high arm nodes $6$ to $10$, pinning its part of the low nodes' address words. The top nodes write the roots into the FORS key's input, which is $3$ continued rows.
 \item Each of the three layers signs the value below it. The encoding is a row under $\kflag{val}$ over that value's slot and a slot of the counter's four hinted bytes and the padding byte. It writes the codeword its digits must rebuild. Each digit is dispatched alone, its arm walking up to $15$ steps, and the one-time key is $6$ continued rows.
 \item The paths are dispatched on windows of at most $8$ levels, each a byte of the digest or part of one: the bottom layer's $5$ levels on byte $23$, the middle layer's on its leaf, the top layer's $18$ on windows of $3$, $8$ and $7$ levels, the last on byte $20$. An arm hashes the same rows for both values of a byte's unused bits. Address words are as in leanXMSS, constants of the arm below the top layer.
 \item The hinted index pieces (the three layers' leaves, and the top leaf above each of its first two windows) are pinned by their window's arms, as are the windows' parts of the top leaf's big-endian bytes, which the two upper layers' T cells read. The bottom layer's tree, the digest's bytes $20$ to $22$, is a sum of shifted pieces.
-\item The top layer's root, $\mathrm{PK.root}$, is written into the claim's cells.
+\item The top layer's root, $\mathrm{PK.root}$, is written into the claim cells.
 \item Last, the guest rebuilds $H_{\mathrm{msg}}$'s output from the dispatched windows, its unused last $8$ bytes a hinted limb in $\K$, and checks it.
 \end{itemize}
 
