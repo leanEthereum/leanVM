@@ -51,7 +51,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: sync Cargo.lock with the release version" -- Cargo.lock
-          git push origin "HEAD:${{ needs.release-please.outputs.pr_branch }}"
+          git push origin "HEAD:$PR_BRANCH"
+        env:
+          PR_BRANCH: ${{ needs.release-please.outputs.pr_branch }}
 
   # A pull request or push made with GITHUB_TOKEN starts no workflow, so the release pull request
   # would get no CI; a dispatch is the one start that token allows. Its runs report on the pull

@@ -60,8 +60,9 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; C
     ]
 }
 
-/// The cells a claim of either scheme has in a list: its 72 bytes `P | root | M` ([`lean_xmss_raw_cells`],
-/// [`lean_sphincs_raw_cells`]).
+/// The cells a claim of either scheme has in a list, 80 bytes: `root[12..14] | P | root[0..12]`, the message's first 32
+/// bytes (leanXMSS's from byte 30, wrapped), then `M[32..36] | root[14..18]` and eight zero bytes
+/// ([`lean_xmss_raw_cells`], [`lean_sphincs_raw_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
 /// The claim cells a raw signature's check hints and pins ([`lean_xmss_claim_input`], [`lean_sphincs_claim_input`]).
 pub(super) const CLAIM_INPUT: usize = 8;
@@ -166,7 +167,7 @@ pub(super) fn lean_xmss_frame_cell() -> F128 {
     pack_16_bytes(&lean_xmss::internals::FRAME[10..])
 }
 
-/// A leanXMSS claim's cells in a list: its 72 bytes `P | root | M` ([`lean_xmss_raw_cells`]).
+/// A leanXMSS claim's cells in a list, laid out as [`lean_xmss_raw_cells`] writes them ([`CLAIM_CELLS`]).
 pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; CLAIM_CELLS] {
     lean_xmss_raw_cells(lean_xmss_claim_input(claim))
 }
@@ -218,7 +219,7 @@ const _: () = {
     assert!(DIGEST_INPUT_LEN == 122 && keccak256::RATE == 136);
 };
 
-/// A leanSPHINCS claim's cells in a list: its 72 bytes `P | root | M` ([`lean_sphincs_raw_cells`]).
+/// A leanSPHINCS claim's cells in a list, laid out as [`lean_sphincs_raw_cells`] writes them ([`CLAIM_CELLS`]).
 pub(super) fn lean_sphincs_claim_cells(claim: &LeanSphincsClaim) -> [F128; CLAIM_CELLS] {
     lean_sphincs_raw_cells(lean_sphincs_claim_input(claim))
 }

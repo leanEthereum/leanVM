@@ -449,7 +449,9 @@ KECCAK_STATE = KECCAK_STATE_PLACEHOLDER
 # CLAIM_GROUP a frame, then a `match` on the last group's count.
 CLAIM_GROUP = CLAIM_GROUP_PLACEHOLDER
 BIG_GROUPS = BIG_GROUPS_PLACEHOLDER
-# A claim's cells in a list: its 72 bytes P | root | M, which a raw signature's check writes (`verify_lean_xmss`).
+# A claim's cells in a list, 80 bytes: root[12..14] | P | root[0..12], the message's first 32 bytes (leanXMSS's from
+# byte 30, wrapped), then M[32..36] | root[14..18] and eight zero bytes. A raw signature's check writes them
+# (`verify_lean_xmss`, `verify_lean_sphincs`).
 CLAIM_CELLS = CLAIM_CELLS_PLACEHOLDER
 CLAIM_BIG = CLAIM_GROUP * BIG_GROUPS
 # A child list's walk record: the sponge state, then a coverage slot and a table entry.

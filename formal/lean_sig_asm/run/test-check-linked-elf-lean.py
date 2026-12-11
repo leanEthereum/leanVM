@@ -21,6 +21,8 @@ Verifies:
   record, so a library linked with `-z lazy` whose `DT_PLTGOT` or `DT_TLSDESC_GOT` puts such a word
   on a proved GOT slot MUST fail, while the same library unchanged, or linked with `-z now`, MUST
   pass.
+- `PT_DYNAMIC`: glibc's loader writes it with no relocation record (`DT_DEBUG`, for one), so a
+  library whose `PT_DYNAMIC` covers a proved GOT slot MUST fail.
 - Relocation write widths: `R_X86_64_TLSDESC` (16 bytes) at a GOT slot or a `.rodata` table less
   8, `R_AARCH64_TLSDESC` at a `.rodata` table less 8, a relocation type outside the allow list, and
   a static `ET_EXEC` with an `IRELATIVE` record, in an allocated relocation section of another
@@ -31,12 +33,12 @@ Verifies:
         exec/absent `PT_GNU_STACK`, `.dynsym` export (with and without `e_shnum=0`), NEON word,
         relocations overlapping `.text`/`.rodata`, `R_X86_64_RELATIVE` `symIdx!=0` / `addend<0`.
   19.   Real GNU `ld.bfd` relaxed `GOTPCRELX` (`movq@GOTPCREL -> leaq`) when `--no-relax` omitted.
-  20-36. Targeted `PT_DYNAMIC` corruptions (`DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`,
+  20-38. Targeted `PT_DYNAMIC` corruptions (`DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`,
         `DT_PLTREL=DT_REL`, `DT_JMPREL` without `DT_PLTREL`, bad `DT_RELAENT`/`DT_SYMENT`,
         out-of-bounds `DT_SYMTAB`/`DT_STRTAB`/`DT_RELA`/`DT_STRSZ`/`DT_HASH`/`DT_GNU_HASH`,
-        `PT_DYNAMIC` past EOF / misaligned, missing `PT_DYNAMIC` on `ET_DYN`, duplicate
-        `PT_DYNAMIC`).
-  37.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
+        `PT_DYNAMIC` past EOF / misaligned / ending before its `DT_NULL`, missing `PT_DYNAMIC` on
+        `ET_DYN`, duplicate `PT_DYNAMIC`).
+  39.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
 - Caller check and copies: every synthetic binary links an exported entry that calls both wrappers
   (`run/linked-elf-caller.c`); `run/linked-elf-evil.c`, an entry that never calls them, MUST fail
   (and pass with `--no-require-caller`); a second, renamed copy of the proved objects (renamed with
@@ -613,8 +615,24 @@ def main() -> int:
                     expect_ok(label, BIN_X64, [str(p)])
                 else:
                     expect_fail(label, BIN_X64, [str(p)], "which lazy binding writes")
-        pos_extra_caller = 11
-        neg_extra_caller = 14
+        # glibc's loader writes `PT_DYNAMIC` with no relocation record (`DT_DEBUG`, for one), so a
+        # GOT slot inside it MUST fail: the segment, grown over the `.got` that follows it, reaches
+        # the `memcpy` slot.
+        so = build_shared(clang, lld, "x86_64", d, hide_all=True)
+        slot = parse_summary_addrs(expect_ok("x86-64 .so", BIN_X64, [str(so)]))[2]["memcpy"]
+        b = bytearray(so.read_bytes())
+        ph, _ = parse_elf_phdrs(bytes(b))
+        (dyn,) = [p for p in ph if p[1] == 2]
+        assert dyn[4] < slot, f"expected .got after .dynamic in {so}"
+        size = (slot + 8 - dyn[4] + 15) // 16 * 16
+        struct.pack_into("<QQ", b, dyn[0] + 32, size, size)
+        p = d / "got-in-dynamic.so"
+        p.write_bytes(b)
+        expect_fail(
+            "x86-64 .so whose PT_DYNAMIC covers the memcpy GOT slot", BIN_X64, [str(p)], "overlaps PT_DYNAMIC"
+        )
+        pos_extra_caller = 12
+        neg_extra_caller = 15
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
@@ -991,7 +1009,7 @@ def main() -> int:
         pos_extra += 2
         neg_extra += 6
 
-        # 5. Targeted & randomized PT_DYNAMIC header fuzzing (17 targeted corruptions + 100 fuzz cases)
+        # 5. Targeted & randomized PT_DYNAMIC header fuzzing (19 targeted corruptions + 100 fuzz cases)
         dyn_ph = [p for p in x64_phdrs if p[1] == 2][0]  # PT_DYNAMIC = 2
         dyn_ph_off, _, _, dyn_off, dyn_va, dyn_filesz, _ = dyn_ph
         # Parse existing Elf64_Dyn entries from `x64_bytes`
@@ -1074,6 +1092,15 @@ def main() -> int:
         p.write_bytes(b)
         expect_ok("PT_DYNAMIC DT_JMPREL with DT_PLTREL = DT_RELA", BIN_X64, [str(p)])
         pos_extra += 1
+
+        # The loader reads entries up to the first `DT_NULL`, whatever `p_filesz` says, so a
+        # `PT_DYNAMIC` that ends before its `DT_NULL` MUST fail.
+        b = bytearray(x64_bytes)
+        struct.pack_into("<QQ", b, dyn_ph_off + 32, null_idx * 16, null_idx * 16)
+        p = d / "dyn_no_DT_NULL.so"
+        p.write_bytes(b)
+        expect_fail("PT_DYNAMIC ending before its DT_NULL", BIN_X64, [str(p)], "no DT_NULL")
+        neg_extra += 1
 
         # PT_DYNAMIC p_filesz extending past EOF
         b = bytearray(x64_bytes)
