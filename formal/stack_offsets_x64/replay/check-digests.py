@@ -8,11 +8,13 @@ README's table "Linked byte ranges" (`replay/README.md`) lists them. This script
 - the README's table lists exactly the ranges that `check-image.py` pins, with the same address, length, file
   offset and digest, where the stub's file offset is `check-image.py`'s `STUB_OFFSET` and that of every other range
   is its address minus `0x400000`, and the README states the digest of the case records that `check-image.py` pins;
-- outside comments in `EntrySetup.lean` and `StubFileBinding.lean`, the files whose statements read the stub's
-  bytes from a file, every `drop` of a natural number literal, in any base and parentheses, drops `STUB_OFFSET`,
-  the stub's end `STUB_OFFSET + 555`, or the offset of another range these files read (`stub_offset_failures`);
-  a literal `take` right after it takes that range's length; each file reads the stub at `STUB_OFFSET` at least
-  once; and the witness's file in `EntrySetup.lean` holds `stockStubBytes` at `[STUB_OFFSET, STUB_OFFSET + 555)`;
+- by a text check of `EntrySetup.lean` and `StubFileBinding.lean`, the files whose statements read the stub's bytes
+  from a file, with their comments removed (`stub_offset_failures`): every `drop` has a number literal argument,
+  in any base and parentheses, or is one of the listed forms that read no file at a fixed offset; each literal
+  `drop` drops `STUB_OFFSET`, the stub's end `STUB_OFFSET + 555`, or the offset of another range these files read,
+  and the `take` right after it has a number literal argument, that range's length; each file reads the stub at
+  `STUB_OFFSET` at least once; and the witness's file in `EntrySetup.lean` holds `stockStubBytes` at
+  `[STUB_OFFSET, STUB_OFFSET + 555)`;
 - every range that a Lean replay compares (`LEAN_REPLAYED`) appears there with the address, length and digest that
   `check-image.py` pins, where a replay that holds the linked bytes counts with the SHA-256 of those bytes, and
   every digest literal of the Lean replays belongs to one of them.
@@ -122,12 +124,19 @@ def literal_argument(code, index):
     return lean_nat(match[2]), closing.end()
 
 
+# The `drop`s of `EntrySetup.lean` and `StubFileBinding.lean` whose argument is not a number literal, by their exact
+# text: none of them reads a file at a fixed offset.
+NON_LITERAL_DROPS = ("BitVec.drop]", "l.drop k =", ").drop (k - 0x51b)")
+
+
 def stub_offset_failures(sources, pinned, stub_offset):
-    """The places in `EntrySetup.lean` and `StubFileBinding.lean`, outside comments, that read a file from an offset
-    that this check does not place, or that take another number of bytes there than the range at that offset has.
-    The offsets it places are `STUB_OFFSET` (555 bytes, the stub), its end `STUB_OFFSET + 555` (with no take), the
-    file offsets of the stack table (784 bytes) and of the admission bytes (120 bytes), and the admission bytes'
-    offset in the stub (120 bytes)."""
+    """A text check of `EntrySetup.lean` and `StubFileBinding.lean` with their comments removed. Every `drop` must
+    have a number literal argument (in any base, possibly in parentheses) or be one of `NON_LITERAL_DROPS`, and every
+    `take` right after a literal `drop` must have a number literal argument. Each literal `drop` must be at an offset
+    that this check places, with the length of the range there: `STUB_OFFSET` (555 bytes, the stub), its end
+    `STUB_OFFSET + 555` (with no take), the file offsets of the stack table (784 bytes) and of the admission bytes
+    (120 bytes), and the admission bytes' offset in the stub (120 bytes). It does not evaluate Lean: a `drop` or
+    `take` spelled without those words, such as through a definition, is not seen."""
     stub_start, stub_size, _ = pinned["stub"]
     table_start, table_size, _ = pinned["stack table"]
     admission_start, admission_size, _ = pinned["admission"]
@@ -140,6 +149,10 @@ def stub_offset_failures(sources, pinned, stub_offset):
         for drop in re.finditer(r"\bdrop\b", code):
             argument = literal_argument(code, drop.end())
             if argument is None:
+                if not any(code[drop.start() - entry.index("drop") : drop.start() - entry.index("drop") + len(entry)]
+                           == entry for entry in NON_LITERAL_DROPS):
+                    text = code[drop.start() : drop.end() + 20].split("\n", 1)[0]
+                    failures.append(f"{SOURCES[key]} drops a count that is not a number literal: {text}")
                 continue
             offset, after = argument
             take = re.compile(r"(?:\s*\))*\s*\.take\b").match(code, after)
@@ -153,7 +166,10 @@ def stub_offset_failures(sources, pinned, stub_offset):
                 failures.append(f"{SOURCES[key]} takes bytes from offset {offset:#x}, the end of the stub")
             else:
                 count = literal_argument(code, take.end())
-                if count is not None and count[0] != sizes[offset]:
+                if count is None:
+                    failures.append(f"{SOURCES[key]} takes a count that is not a number literal from offset"
+                                    f" {offset:#x}")
+                elif count[0] != sizes[offset]:
                     failures.append(f"{SOURCES[key]} takes {count[0]} bytes from offset {offset:#x}, not"
                                     f" {sizes[offset]}")
                 stub_reads += offset == stub_offset
@@ -309,6 +325,10 @@ def check_controls(sources, pinned):
          "(file.drop (753)).take (555)) = some e) (s : MachineData)",
          f"{SOURCES['stub binding']} reads a file from offset 0x2f1, which check-digests.py does not place;"
          " STUB_OFFSET is 0x2f0"),
+        ("entry setup", "the stub's file offset written as a sum in stockStubFileEntryOutcome",
+         "(file.drop 0x2f0).take 555) = some e) (s : MachineData)",
+         "(file.drop (752 + 1)).take 555) = some e) (s : MachineData)",
+         f"{SOURCES['entry setup']} drops a count that is not a number literal: drop (752 + 1)).take 555"),
     )
     for key, description, old, new, *expected in controls:
         changed = dict(sources, **{key: flip(sources[key], old, new)})
