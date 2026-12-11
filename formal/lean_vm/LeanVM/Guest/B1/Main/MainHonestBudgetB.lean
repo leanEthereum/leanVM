@@ -223,21 +223,22 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
   t : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)
 
 /-- **`claim_list_digest` on the declared claims of buffer `i` (`0` leanXMSS, `1` leanSPHINCS), by a
-tree of honest shape, within `clB`.** -/
-theorem mainGoalClTB {i : ℕ} (hi : i < 2) {L : List Claim} {dups : List Claim}
-    (he : (hOwn iv s w).getD i [] = L.flatMap Vector.toList ++ dups.flatMap Vector.toList) (hn : L.length < 2 ^ 23)
-    {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
+tree of honest shape, within `clB`**: a claim's cells `f c`, whose bytes are the claim's. -/
+theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UInt8} {f : α → Claim}
+    (hf : ∀ c, Node.cellBytes (f c) = bytes c) {L dups : List α}
+    (he : (hOwn iv s w).getD i [] = L.flatMap (fun c ↦ (f c).toList) ++ dups.flatMap (fun c ↦ (f c).toList))
+    (hn : L.length < 2 ^ 23) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
-      [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest L))) (clHonest L.length)
-      (clB fs SB SK L.length) := by
-  have hl : (L.flatMap Vector.toList).length = claimCells * L.length :=
-    mf_length_flatMap Vector.toList claimCells_length L
+      [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest bytes L)))
+      (clHonest L.length) (clB fs SB SK L.length) := by
+  have hl : (L.flatMap fun c ↦ (f c).toList).length = claimCells * L.length :=
+    mf_length_flatMap (fun c ↦ (f c).toList) (fun c ↦ claimCells_length (f c)) L
   exact claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w) (eP := mfB fs fp iv s w i) hn hl
     (fun rd h => by
       have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
       rw [he] at h1
       exact (readsAt_append'.mp h1).1)
-    hS.ls hS.l0 hS.l1 hS.t (by rw [claimList_cells]; rfl)
+    hS.ls hS.l0 hS.l1 hS.t (by rw [claimList_cells hf]; rfl)
 
 /-- **`claim_list_digest` on the leanXMSS table's declared claims.** -/
 theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
@@ -246,8 +247,8 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) (dups := (xPlan s w).duplicates)
-    (by rw [← List.flatMap_append]; rfl) hn hS
+  exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) LeanXmssClaim.cellBytes_toClaim
+    (dups := (xPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
 theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
@@ -256,8 +257,8 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) (dups := (sPlan s w).duplicates)
-    (by rw [← List.flatMap_append]; rfl) hn hS
+  exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) LeanSphincsClaim.cellBytes_toClaim
+    (dups := (sPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 end
 end LeanVM.Guest.B1.Main

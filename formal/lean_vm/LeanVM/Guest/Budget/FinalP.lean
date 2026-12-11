@@ -47,14 +47,12 @@ def MainCompleteP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree �
 entered popping `[]`. -/
 structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
     (rd : Reader) : Prop where
-  cx : SameStreams (q.px rd) (Hints.listPushes "claims"
-    (s.claims.xmss.map (·.toList)))
-  cs : SameStreams (q.ps rd) (Hints.listPushes "claims"
-    (s.claims.sphincs.map (·.toList)))
+  cx : SameStreams (q.px rd) (Hints.listPushes "claims" (s.claims.xmss.map B1.Main.xCells))
+  cs : SameStreams (q.ps rd) (Hints.listPushes "claims" (s.claims.sphincs.map B1.Main.sCells))
   d0 : SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
-    ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList))
+    ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", B1.Main.xCells c))
   d1 : SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
-    ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList))
+    ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", B1.Main.sCells c))
   r2 : SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
     ((w.xmssSignatures.zip (B1.Main.xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦

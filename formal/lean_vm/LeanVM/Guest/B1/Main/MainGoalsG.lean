@@ -166,46 +166,48 @@ theorem coverS_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
     LoadHolds rd (hm fs fp iv s w).a117 (rX s w + (slotsOf (sPlan s w))[k]) (gen ^ hMarkS s w k) :=
   cover_load h (hCover_takerS s w hk)
 
-/-- A claims table (`hOwn`'s first two buffers) holds the claim at slot `t`. -/
-theorem table_claim {rd : Reader} {p : E} {cs : List Claim} (h : ReadsAt rd p (cs.flatMap Vector.toList))
-    {t : ℕ} {c : Claim} (ht : cs[t]? = some c) :
-    Sig.ClaimAt rd (p * gen ^ (claimCells * t)) c := by
+/-- A claims table (`hOwn`'s first two buffers) holds the cells `f c` of the claim `c` at slot `t`. -/
+theorem table_claim {α : Type} {f : α → Claim} {rd : Reader} {p : E} {cs : List α}
+    (h : ReadsAt rd p (cs.flatMap fun c ↦ (f c).toList)) {t : ℕ} {c : α} (ht : cs[t]? = some c) :
+    Sig.ClaimAt rd (p * gen ^ (claimCells * t)) (f c) := by
   obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
-  have hr := B1.Main.readsAt_flatMap_of (f := Vector.toList) (w := claimCells) _
-    (fun a _ => claimCells_length a) h t htl
+  have hr := B1.Main.readsAt_flatMap_of (f := fun c ↦ (f c).toList) (w := claimCells) _
+    (fun a _ => claimCells_length (f a)) h t htl
   intro i hi
   have := hr i (by rw [claimCells_length]; exact hi)
   simpa [List.getD_eq_getElem?_getD, hi] using this
 
 /-- The leanXMSS table holds the claim at slot `t`. -/
-theorem tableX_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : Claim}
+theorem tableX_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : LeanXmssClaim}
     (ht : (s.claims.xmss ++ (xPlan s w).duplicates)[t]? = some c) :
-    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + claimCells * t)) c := by
-  rw [pow_add]; exact table_claim (hOwn_reads h (i := 0) (by omega)) ht
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + claimCells * t)) c.toClaim := by
+  rw [pow_add]; exact table_claim (f := LeanXmssClaim.toClaim) (hOwn_reads h (i := 0) (by omega)) ht
 
 theorem tableX_region {t k : ℕ} (ht : t < rX s w) (hk : k < claimCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + claimCells * t + k) := by
   rw [Nat.add_assoc]
   refine hOwn_region (i := 0) (by omega) ?_
   show claimCells * t + k < ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of (f := Vector.toList) _ fun a _ => claimCells_length a, List.length_append]
+  rw [length_flatMap_of (f := fun c : LeanXmssClaim ↦ c.toClaim.toList) _ fun a _ => claimCells_length a.toClaim,
+    List.length_append]
   simp only [rX] at ht
   have e : claimCells = 5 := rfl
   rw [e] at hk ⊢
   omega
 
 /-- The leanSPHINCS table holds the claim at slot `t`. -/
-theorem tableS_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : Claim}
+theorem tableS_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : LeanSphincsClaim}
     (ht : (s.claims.sphincs ++ (sPlan s w).duplicates)[t]? = some c) :
-    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + claimCells * t)) c := by
-  rw [pow_add]; exact table_claim (hOwn_reads h (i := 1) (by omega)) ht
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + claimCells * t)) c.toClaim := by
+  rw [pow_add]; exact table_claim (f := LeanSphincsClaim.toClaim) (hOwn_reads h (i := 1) (by omega)) ht
 
 theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < claimCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + claimCells * t + k) := by
   rw [Nat.add_assoc]
   refine hOwn_region (i := 1) (by omega) ?_
   show claimCells * t + k < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of (f := Vector.toList) _ fun a _ => claimCells_length a, List.length_append]
+  rw [length_flatMap_of (f := fun c : LeanSphincsClaim ↦ c.toClaim.toList) _ fun a _ => claimCells_length a.toClaim,
+    List.length_append]
   simp only [rY] at ht
   have e : claimCells = 5 := rfl
   rw [e] at hk ⊢
@@ -278,16 +280,16 @@ theorem regions_lt (hl : GuestLimits s w) : rX s w + rY s w < 2 ^ 23 := by
 
 theorem xslot {i : ℕ} (hi : i < (hRawX s w).length) :
     ∃ hk : i < (slotsOf (xPlan s w)).length,
-      (s.claims.xmss ++ (xPlan s w).duplicates)[(slotsOf (xPlan s w))[i]]? = some ((hRawX s w)[i]).1.toClaim := by
-  obtain ⟨hk', hs, e, hc⟩ := plan_raw s.claims.xmss ((hRawX s w).map (·.1.toClaim))
+      (s.claims.xmss ++ (xPlan s w).duplicates)[(slotsOf (xPlan s w))[i]]? = some ((hRawX s w)[i]).1 := by
+  obtain ⟨hk', hs, e, hc⟩ := plan_raw s.claims.xmss ((hRawX s w).map (·.1))
     (w.children.map (·.statement.claims.xmss)) (k := i) (by simpa using hi)
   rw [← e, List.getElem_map] at hc
   exact ⟨hs, hc⟩
 
 theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
     ∃ hk : i < (slotsOf (sPlan s w)).length,
-      (s.claims.sphincs ++ (sPlan s w).duplicates)[(slotsOf (sPlan s w))[i]]? = some ((hRawS s w)[i]).1.toClaim := by
-  obtain ⟨hk', hs, e, hc⟩ := plan_raw s.claims.sphincs ((hRawS s w).map (·.1.toClaim))
+      (s.claims.sphincs ++ (sPlan s w).duplicates)[(slotsOf (sPlan s w))[i]]? = some ((hRawS s w)[i]).1 := by
+  obtain ⟨hk', hs, e, hc⟩ := plan_raw s.claims.sphincs ((hRawS s w).map (·.1))
     (w.children.map (·.statement.claims.sphincs)) (k := i) (by simpa using hi)
   rw [← e, List.getElem_map] at hc
   exact ⟨hs, hc⟩
