@@ -1,6 +1,6 @@
 module
 
-public import LeanXmss.Codec
+public import Statement.LeanXmss
 
 /-!
 # Packed leanXMSS keys for a contiguous leaf range

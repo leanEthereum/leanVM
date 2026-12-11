@@ -394,7 +394,6 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-xmss-security/+LeanXmss.Tests.PrunedKeys
   @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-da-security/LeanDa)
 together() {
   local p

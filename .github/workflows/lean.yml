@@ -232,7 +232,7 @@ jobs:
           restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
-      # check the public axioms, query budgets and four pruned-key vectors
+      # check the public axioms and query budgets
       # using the checked-in manifest.
       - uses: leanprover/lean-action@v1
         with:

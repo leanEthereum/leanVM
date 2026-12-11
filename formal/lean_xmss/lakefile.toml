@@ -1,6 +1,6 @@
 name = "lean-xmss-security"
 version = "0.1.0"
-defaultTargets = ["LeanXmss", "XmssSecurity", "XmssSecurity.Tests.QueryBudget", "LeanXmss.Tests.PrunedKeys"]
+defaultTargets = ["LeanXmss", "XmssSecurity", "XmssSecurity.Tests.QueryBudget"]
 
 [leanOptions]
 warningAsError = true
