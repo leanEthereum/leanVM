@@ -61,7 +61,8 @@ namespace XmssSecurity
 
 /-- In the two-hash model, an adversary making at most `q` direct calls to Keccak-256 or SHAKE256
 and at most `lifetime` signing requests on every path forges with probability at most
-`(q + (2^32 - 1)) / 2^143`. The direct budget counts calls to the two oracles together.
+`(q + (2^32 - 1)) / 2^143`. The direct budget sums the adversary's own calls to both oracles.
+Key generation, the signing oracle and final verification make no charge against that budget.
 The proof gives `2^31 + 104` in place of `2^32 - 1`: the hash-game bound contributes
 103, and the two secret-guess terms together contribute at most `2^31 + 1` units of `2^-143`. -/
 public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)
