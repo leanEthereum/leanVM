@@ -332,7 +332,6 @@ private theorem choice_frame {c : Prop} [Decidable c] {α : Type} [NondetSupport
     intro x
     exact hk x (h x)
 
-set_option maxHeartbeats 800000 in
 private theorem operation_interp_frame [Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
     (op : Operation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)
@@ -1245,7 +1244,6 @@ private theorem repString_preserves_zmms_df [address_size : AddressSize]
   · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h ⊢
     exact repeatString_preserves_zmms_df step hstep _ hnext h
 
-set_option maxHeartbeats 800000 in
 private theorem operation_preserves_zmms_df [Labels] [AddressSize] {w : Width}
     (op : Operation w) (hno : noZmmsDf (.instr (.regular AddressSize.address_size w op)) = true)
     (p : Std.Rco Int64) {m : MachineData}
