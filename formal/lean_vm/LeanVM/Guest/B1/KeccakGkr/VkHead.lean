@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkT
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Data.List.GetD
@@ -18,8 +19,8 @@ import Mathlib.Tactic.IntervalCases
 
 With the table's height `τ` (`tau_g = g^τ`), `pack_g = g^(τ - 4)` and `y_g = g^(τ - 3)`; the
 hinted bits of `y = τ - 3`, pinned boolean, give `step_g = g^(y / 8)` and `rem_g = g^(y % 8)`,
-which `assert step_g⁸·rem_g = y_g` ties back to `y`. Then the segment's squeeze with `in_value`
-waiting and the committed outputs' value.
+which `assert step_g⁸·rem_g = y_g` ties back to `y`. Then the segment's squeeze from the five
+words loaded through the pointer and the committed outputs' value.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -125,59 +126,52 @@ theorem vkRounds_holds {next : Prop} {kret : List E → Prop}
   simp only [vkRoundsT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   exact h.2.2.2.2.2.2
 
-/-- **The segment** and the committed outputs' value, on a table's reader from a token naming
-`S`: with `in_value` waiting, the permutation squeezes the segment coordinate `63`, stored at
-`rho·g^4·pack_g` (`59`), the token `65` naming the state after; the value `66` read at the cursor,
-its cells `67`, `68`. -/
-theorem vkSeg_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {S : KeccakState}
-    (ht : rd.TokenOf (σ (.n 0)) S) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ vkSegT next kret) :
-    σ (.n 59) = σ (.n 3) * gen ^ 4 * σ (.n 12) ∧ σ (.n 60) = word 1 0 ∧ σ (.n 61) = 0 ∧
-      σ (.n 62) = 0 ∧
-      (∃ S1, (⟨S, [(σ (.n 5), dsObserve)]⟩ : Fs).squeeze = (σ (.n 63), ⟨S1, []⟩) ∧
-        rd.TokenOf (σ (.n 65)) S1) ∧
-      LoadHolds rd (σ (.n 59)) 0 (σ (.n 63)) ∧
-      (LoadHolds rd (σ (.n 1)) 0 (σ (.n 66)) ∧ FsPackOk σ (.n 66) 67 dsObserve) ∧ next := by
-  rw [vkSegT, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at h
-  obtain ⟨p55, h⟩ := (holds_fsPackT _ _ _ _ _).1 h
+/-- **The segment** and the committed outputs' value, from a pointer naming `S`: the five words
+loaded through it (`58`), the padding run at `63`, the permutation squeezing the segment coordinate
+`68`, stored at `rho·g^4·pack_g` (`57`), its run from `68`; the value `81` read at the cursor,
+its cells `82`, `83`. -/
+theorem vkSeg_holds {S : KeccakState} (ht : PtrOf rd (σ (.n 0)) S) {next : Prop}
+    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ vkSegT next kret) :
+    σ (.n 57) = σ (.n 3) * gen ^ 4 * σ (.n 12) ∧ PadRunOk σ 63 ∧
+      (⟨S, []⟩ : Fs).squeeze = (σ (.n 68), ⟨(⟨S, []⟩ : Fs).perm, []⟩) ∧
+      RunOf σ (vRun 68 13) (⟨S, []⟩ : Fs).perm ∧
+      LoadHolds rd (σ (.n 57)) 0 (σ (.n 68)) ∧
+      (LoadHolds rd (σ (.n 1)) 0 (σ (.n 81)) ∧ FsPackOk σ (.n 81) 82 dsObserve) ∧ next := by
+  rw [vkSegT] at h
+  simp only [holdsList_append] at h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨e57, e58, e59, h⟩ := h
-  obtain ⟨⟨z60, z61, z62⟩, h⟩ := (holds_padRunT _ _ _).1 h
-  obtain ⟨hp, h⟩ := (holds_permA (C := C) (rd := rd) (σ := σ)
-    (msgs := permIns 1 [.n 55, .n 56] 61) (tok := .n 0) (c := .n 63) (d := .n 64) (t' := .n 65)
-    (by simp [permIns]) _ kret).1 h
-  obtain ⟨l63, h⟩ := h
-  obtain ⟨⟨l66, p66⟩, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
-  set s0 : Fs := ⟨S, [(σ (.n 5), dsObserve)]⟩ with hs0
-  have hmsg : (permIns 1 [.n 55, .n 56] 61).map σ = permMsgs s0.pend := by
-    rw [permMsgs_eq _ (by simp [hs0])]
-    have c55 := fsPackT_cells p55
-    simp only [Prod.ext_iff] at c55
-    simp [permIns, pendCells, hs0, c55.1, c55.2, z61, z62]
-  rw [hmsg] at hp
-  obtain ⟨q1, q2, q3⟩ := hp.squeeze hf hrows (by simp [hs0]) ht
-  refine ⟨by rw [e59, e58, e57, word_16], z60, z61, z62, ⟨_, ?_, q2⟩, l63, ⟨l66, p66⟩, hn⟩
-  rw [q1]
-  exact congrArg (Prod.mk _) (Fs.eq_of_pend q3)
+  obtain ⟨e55, e56, e57, h⟩ := h
+  obtain ⟨hst, h⟩ := (holds_stLoadT _ _ _ _).1 h
+  obtain ⟨hpad, h⟩ := (holds_padRunT _ _ _).1 h
+  simp only [permA, Stmt.Holds] at h
+  obtain ⟨hk, l68, h⟩ := h
+  obtain ⟨⟨l81, p81⟩, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
+  have hz : σ (.n 64) = 0 ∧ σ (.n (64 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
+  have hr : (rateIns 0 [] 64).map σ = rateOf (⟨S, []⟩ : Fs).pend :=
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 64) (by simp) (by simp) hpad (by omega)
+      (by simp)
+  have hrun := permV (s := ⟨S, []⟩) hr (capV_of_load hst ht) hz hk
+  obtain ⟨c68, -, -⟩ := runOf_vRun hrun
+  refine ⟨?_, hpad, by rw [c68]; rfl, hrun, l68, ⟨l81, p81⟩, hn⟩
+  rw [e57, e56, e55, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num)]
 
-/-- **`verify_keccak`'s head**, on a table's reader from a token naming `S`. -/
-theorem vkHeadT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {S : KeccakState}
-    (ht : rd.TokenOf (σ (.n 0)) S) {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
-    (htg : σ (.n 2) = gen ^ τ) {next : Prop} {kret : List E → Prop}
+/-- **`verify_keccak`'s head**, from a pointer naming `S`. -/
+theorem vkHeadT_holds {S : KeccakState} (ht : PtrOf rd (σ (.n 0)) S) {τ : ℕ} (hτ1 : 9 ≤ τ)
+    (hτ2 : τ ≤ 28) (htg : σ (.n 2) = gen ^ τ) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ vkHeadT next kret) :
     σ (.n 12) = gen ^ (τ - 4) ∧ σ (.n 14) = gen ^ (τ - 3) ∧
     σ (.n 28) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 42) = gen ^ ((τ - 3) % krStep) ∧
-    σ (.n 59) = σ (.n 3) * gen ^ τ ∧ σ (.n 60) = word 1 0 ∧ σ (.n 61) = 0 ∧ σ (.n 62) = 0 ∧
-    (∃ S1, (⟨S, [(σ (.n 5), dsObserve)]⟩ : Fs).squeeze = (σ (.n 63), ⟨S1, []⟩) ∧
-      rd.TokenOf (σ (.n 65)) S1) ∧
-    LoadHolds rd (σ (.n 59)) 0 (σ (.n 63)) ∧
-    (LoadHolds rd (σ (.n 1)) 0 (σ (.n 66)) ∧ FsPackOk σ (.n 66) 67 dsObserve) ∧ next := by
+    σ (.n 57) = σ (.n 3) * gen ^ τ ∧ PadRunOk σ 63 ∧
+    (⟨S, []⟩ : Fs).squeeze = (σ (.n 68), ⟨(⟨S, []⟩ : Fs).perm, []⟩) ∧
+    RunOf σ (vRun 68 13) (⟨S, []⟩ : Fs).perm ∧
+    LoadHolds rd (σ (.n 57)) 0 (σ (.n 68)) ∧
+    (LoadHolds rd (σ (.n 1)) 0 (σ (.n 81)) ∧ FsPackOk σ (.n 81) 82 dsObserve) ∧ next := by
   rw [vkHeadT, holdsList_append, holdsList_append] at h
   obtain ⟨h12, h14, h28, h42, h⟩ := vkBits_holds hτ1 hτ2 htg h
   have h := vkRounds_holds h
-  obtain ⟨e59, h⟩ := vkSeg_holds hf hrows ht h
+  obtain ⟨e57, h⟩ := vkSeg_holds ht h
   refine ⟨h12, h14, h28, h42, ?_, h⟩
-  rw [e59, h12, mul_assoc, ← pow_add, show 4 + (τ - 4) = τ by omega]
+  rw [e57, h12, mul_assoc, ← pow_add, show 4 + (τ - 4) = τ by omega]
 
 end
 end LeanVM.Guest.B1.VerifySub

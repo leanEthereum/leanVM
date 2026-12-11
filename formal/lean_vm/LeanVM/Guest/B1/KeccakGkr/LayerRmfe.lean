@@ -19,7 +19,7 @@ import Mathlib.Data.Nat.Bitwise
 # The instance weights
 
 The two specializations of `keccak_layer` share this block up to an offset `o` of their values
-(`LayOff`: `0` for `__L0`, `5` for `__L1`; `s` the value `o + 416`, `out` the parameter `8`): the powers `s^0 .. s^5`, the eight factors
+(`LayOff`: `127` for `__L0`, `142` for `__L1`; `s` the value `o + 406`, `out` the parameter `8`): the powers `s^0 .. s^5`, the eight factors
 (`KECCAK_FAC_START`, `KECCAK_FAC_IDX`), their products (`KECCAK_EMB_A`, `KECCAK_EMB_B`), the
 embeddings stored (`KECCAK_EMB_OUT`) and summed. Its values are binary polynomials in `s` (`Mask`); by
 kernel evaluation (`rmfeCheck`) the sixteen stored at `out[6 + i]` are the embeddings
@@ -296,14 +296,14 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- The block from `s = o + 416` (`o` the specialization's offset). -/
+/-- The block from `s = o + 406` (`o` the specialization's offset). -/
 def rmfeBlockT (o : ℕ) : List Stmt :=
   [.atom (.const (.n (o + 483)) (word 1 0)),
-    .atom (.copy (.n (o + 484)) (.n (o + 416))),
-    .atom (.mul (.n (o + 485)) (.n (o + 484)) (.n (o + 416))),
-    .atom (.mul (.n (o + 486)) (.n (o + 485)) (.n (o + 416))),
-    .atom (.mul (.n (o + 487)) (.n (o + 486)) (.n (o + 416))),
-    .atom (.mul (.n (o + 488)) (.n (o + 487)) (.n (o + 416))),
+    .atom (.copy (.n (o + 484)) (.n (o + 406))),
+    .atom (.mul (.n (o + 485)) (.n (o + 484)) (.n (o + 406))),
+    .atom (.mul (.n (o + 486)) (.n (o + 485)) (.n (o + 406))),
+    .atom (.mul (.n (o + 487)) (.n (o + 486)) (.n (o + 406))),
+    .atom (.mul (.n (o + 488)) (.n (o + 487)) (.n (o + 406))),
     .atom (.copy (.n (o + 489)) (.n (o + 484))),
     .atom (.add (.n (o + 490)) (.n (o + 483)) (.n (o + 484))),
     .atom (.copy (.n (o + 491)) (.n (o + 490))),
@@ -404,12 +404,12 @@ def rmfeStores : List ℕ :=
 /-- The sum of the embeddings, as a mask. -/
 def embedXor : ℕ := embedLit.foldl (· ^^^ ·) 0
 
-/-- The offsets of `keccak_layer`'s two specializations past `s`: `0` (`__L0`), `5` (`__L1`). -/
-def LayOff (o : ℕ) : Prop := o = 0 ∨ o = 5
+/-- The block's offsets in `keccak_layer`'s two specializations: `127` (`__L0`), `142` (`__L1`). -/
+def LayOff (o : ℕ) : Prop := o = 127 ∨ o = 142
 
 /-- The block's masks, checked. -/
 def rmfeCheck (o : ℕ) : Bool :=
-  match maskRun (.n (o + 416)) [(.n (o + 416), 2)] (rmfeBlockT o) with
+  match maskRun (.n (o + 406)) [(.n (o + 406), 2)] (rmfeBlockT o) with
   | some st => (List.range 16).all (fun i ↦ st.lookup (.n (o + rmfeStores.getD i 0)) ==
       some (embedLit.getD i 0)) && st.lookup (.n (o + 563)) == some embedXor
   | none => false
@@ -476,13 +476,13 @@ claim's record holds `keccakInstanceWeights s` at `out[6 + i]` and their sum at 
 theorem rmfeBlock_holds {o : ℕ} (ho : LayOff o) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (rmfeBlockT o) next kret) :
     (∀ i < 16, LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) (6 + i)
-      ((keccakInstanceWeights (σ (.n (o + 416)))).getD i 0)) ∧
-    LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 1 (sumE (keccakInstanceWeights (σ (.n (o + 416))))) := by
+      ((keccakInstanceWeights (σ (.n (o + 406)))).getD i 0)) ∧
+    LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 1 (sumE (keccakInstanceWeights (σ (.n (o + 406))))) := by
   have hc := rmfeCheck_true ho
   unfold rmfeCheck at hc
   split at hc
   · rename_i st hst
-    have hok0 : MaskOk σ (σ (.n (o + 416))) [(.n (o + 416), 2)] := by
+    have hok0 : MaskOk σ (σ (.n (o + 406))) [(.n (o + 406), 2)] := by
       intro p hp
       rw [List.mem_singleton] at hp
       subst hp

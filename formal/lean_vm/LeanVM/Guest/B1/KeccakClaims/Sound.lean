@@ -125,7 +125,7 @@ theorem keccak_claims_holds (rd : Reader) : keccak_claims_SpecP coreProgram rd :
   rw [pow_zero, mul_one] at hr'
   have hrs' : rs' = rs := readsAt_unique hr' hrs7 (by rw [hl', hrsl]; rfl)
   rw [List.nil_append, hrs'] at hk
-  obtain ⟨xs, hxl, hxr, hwts, hk⟩ := kcW_sound 76 0 [] hk
+  obtain ⟨xs, hxl, hxr, hwts, hk⟩ := kcW_sound 56 0 [] hk
   rw [pow_zero, mul_one] at hxr
   have hxs : xs = outs ++ ins :=
     readsAt_unique hxr hw (by rw [hxl, List.length_append, ho, hi]; rfl)

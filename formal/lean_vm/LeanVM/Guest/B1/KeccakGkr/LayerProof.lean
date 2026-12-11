@@ -252,15 +252,16 @@ theorem lowT_holds {loc : V} {B : ℕ} {locPt : List E} (hloc : ReadsAt rd (σ l
 theorem blocksT_holds {loc : V} {B : ℕ} {locPt : List E} (hloc : ReadsAt rd (σ loc) locPt)
     (hlocL : locPt.length = 11) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (blocksT loc B) next kret) :
-    (∀ k, 1 ≤ k → k ≤ 4 → σ (.n (blkV B k)) = blockQ (locPt.take 6) k) ∧ next := by
+    (∀ k, k ≤ 4 → σ (.n (blkV B k)) = blockQ (locPt.take 6) k) ∧ next := by
   obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, rfl⟩ : ∃ x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10,
       locPt = [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10] := by
     match locPt, hlocL with
     | [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10], _ =>
       exact ⟨x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, rfl⟩
   simp only [blocksT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨l4, l5, c2, a3, c4, a5, m6, c7, m8, m9, a10, c11, m12, m13, a14, c15, m16, m17, a18, hn⟩ := h
-  refine ⟨fun k hk1 hk4 ↦ ?_, hn⟩
+  obtain ⟨l4, l5, c2, a3, c4, a5, z6, m6, c7, m8, m9, a10, c11, m12, m13, a14, c15, m16, m17, a18,
+    hn⟩ := h
+  refine ⟨fun k hk4 ↦ ?_, hn⟩
   have e4 := lay_load_word hloc (by simp) l4
   have e5 := lay_load_word hloc (by simp) l5
   simp only [List.getD_cons_succ, List.getD_cons_zero] at e4 e5
@@ -272,7 +273,7 @@ theorem blocksT_holds {loc : V} {B : ℕ} {locPt : List E} (hloc : ReadsAt rd (�
   unfold blockQ
   rw [hd]
   interval_cases k <;>
-    simp [blkV, Finset.sum_range_succ, eqAt_cons, a18, a14, a10, m6, m17, m13, m9, m8, m12, m16,
+    simp [blkV, Finset.sum_range_succ, eqAt_cons, z6, a18, a14, a10, m6, m17, m13, m9, m8, m12, m16,
       a3, a5, c2, c4, c7, c11, c15, e4, e5]
 
 /-- `Σ_lane f[lane]·words[lane]`. -/
@@ -318,35 +319,28 @@ section windows
 
 variable {lp : V} {blk : ℕ → ℕ} {words : List E} {Q : ℕ → E}
   (hlp : ReadsAt rd (σ lp) words) (hwl : words.length = keccakOutputWords)
-  (hblk : ∀ j, 1 ≤ j → j ≤ 4 → σ (.n (blk j)) = Q j) (hQ0 : Q 0 = 0)
-include hlp hwl hblk hQ0
+  (hblk : ∀ j, j ≤ 4 → σ (.n (blk j)) = Q j)
+include hlp hwl hblk
 
 theorem owinCore_holds {k b : ℕ} (hk : k < owN) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (owinCore lp blk k b).1 next kret) :
     σ (.n (owinCore lp blk k b).2) = layOwX words Q k ∧ next := by
   obtain ⟨hw, he16, he64, hem, hfm, hfe⟩ := lay_ow_facts k hk
-  have hE := hblk (owEnd k / 16) (by omega) (by omega)
+  have hE := hblk (owEnd k / 16) (by omega)
+  have hF := hblk (owFrom k / 16) (by omega)
   have hld : ∀ {v}, LoadHolds rd (σ lp) (owWord k) v → v = words.getD (owWord k) 0 :=
     fun hv ↦ lay_load_word hlp (by omega) hv
   unfold owinCore at h ⊢
-  by_cases hF : owFrom k = 0 <;> by_cases hS : owScaleW k = (1, 0) <;>
-    simp only [hF, hS, ↓reduceIte, List.nil_append, List.cons_append, Stmt.HoldsList, Stmt.Holds,
+  by_cases hS : owScaleW k = (1, 0) <;>
+    simp only [hS, ↓reduceIte, List.nil_append, List.cons_append, Stmt.HoldsList, Stmt.Holds,
       Atom.Holds] at h ⊢
-  · obtain ⟨l0, m1, hn⟩ := h
+  · obtain ⟨l0, a1, m2, hn⟩ := h
     refine ⟨?_, hn⟩
-    rw [m1, hld l0, hE]
-    simp only [layOwX, owScale, hS, hF, Nat.zero_div, hQ0, add_zero, word_one, mul_one]
-  · obtain ⟨l0, c1, m2, m3, hn⟩ := h
-    refine ⟨?_, hn⟩
-    rw [m3, m2, hld l0, c1, hE]
-    simp only [layOwX, hF, Nat.zero_div, hQ0, add_zero]
-  · obtain ⟨a0, l1, m2, hn⟩ := h
-    refine ⟨?_, hn⟩
-    rw [m2, hld l1, a0, hE, hblk (owFrom k / 16) (by omega) (by omega)]
+    rw [m2, a1, hld l0, hE, hF]
     simp only [layOwX, owScale, hS, word_one, mul_one]
-  · obtain ⟨a0, l1, c2, m3, m4, hn⟩ := h
+  · obtain ⟨l0, c1, m2, a3, m4, hn⟩ := h
     refine ⟨?_, hn⟩
-    rw [m4, m3, hld l1, c2, a0, hE, hblk (owFrom k / 16) (by omega) (by omega)]
+    rw [m4, m2, a3, hld l0, c1, hE, hF]
     rfl
 
 theorem owinT_holds {k b : ℕ} (hk : k < owN) {acc : Option ℕ} {next : Prop} {kret : List E → Prop}
@@ -354,11 +348,11 @@ theorem owinT_holds {k b : ℕ} (hk : k < owN) {acc : Option ℕ} {next : Prop} 
     σ (.n (owinT lp blk k b acc).2.2) = layOptV σ acc + layOwX words Q k ∧ next := by
   cases acc with
   | none =>
-    obtain ⟨hv, hn⟩ := owinCore_holds hlp hwl hblk hQ0 hk h
+    obtain ⟨hv, hn⟩ := owinCore_holds hlp hwl hblk hk h
     exact ⟨by rw [layOptV, zero_add]; exact hv, hn⟩
   | some t =>
     simp only [owinT, holdsList_append] at h ⊢
-    obtain ⟨hv, h⟩ := owinCore_holds hlp hwl hblk hQ0 hk h
+    obtain ⟨hv, h⟩ := owinCore_holds hlp hwl hblk hk h
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
     obtain ⟨a, hn⟩ := h
     exact ⟨by rw [a, hv, layOptV], hn⟩
@@ -370,7 +364,7 @@ theorem owinsT_holds : ∀ (ks : List ℕ) (b : ℕ) (acc : Option ℕ), (∀ k 
   | [], b, acc, _, next, kret, h => by simpa [owinsT, Stmt.HoldsList] using h
   | k :: ks, b, acc, hks, next, kret, h => by
     simp only [owinsT, holdsList_append] at h ⊢
-    obtain ⟨hv, h⟩ := owinT_holds hlp hwl hblk hQ0 (hks k (List.mem_cons_self ..)) h
+    obtain ⟨hv, h⟩ := owinT_holds hlp hwl hblk (hks k (List.mem_cons_self ..)) h
     obtain ⟨hv', hn⟩ := owinsT_holds ks _ _ (fun k' hk' ↦ hks k' (List.mem_cons_of_mem _ hk')) h
     refine ⟨?_, hn⟩
     rw [hv', layOptV, hv, List.map_cons, List.sum_cons, add_assoc]
@@ -386,7 +380,7 @@ theorem owinsT_none (lp : V) (blk : ℕ → ℕ) : ∀ (ks : List ℕ) (b : ℕ)
 
 theorem lanesWinT_holds {lp : V} {blk f : ℕ → ℕ} {words : List E} {Q : ℕ → E}
     (hlp : ReadsAt rd (σ lp) words) (hwl : words.length = keccakOutputWords)
-    (hblk : ∀ j, 1 ≤ j → j ≤ 4 → σ (.n (blk j)) = Q j) (hQ0 : Q 0 = 0) :
+    (hblk : ∀ j, j ≤ 4 → σ (.n (blk j)) = Q j) :
     ∀ (ls : List ℕ) (b tot : ℕ) {next : Prop} {kret : List E → Prop},
     Stmt.HoldsList C rd σ (lanesWinT lp blk f ls b tot).1 next kret →
     σ (.n (lanesWinT lp blk f ls b tot).2.2) = σ (.n tot) +
@@ -399,17 +393,17 @@ theorem lanesWinT_holds {lp : V} {blk f : ℕ → ℕ} {words : List E} {Q : ℕ
     rcases hr : owinsT lp blk (owLanes l) b none with ⟨s, b', _ | w⟩
     · obtain ⟨he, -⟩ := owinsT_none lp blk (owLanes l) b none (by rw [hr])
       simp only [lanesWinT, hr] at h ⊢
-      obtain ⟨hv, hn⟩ := lanesWinT_holds hlp hwl hblk hQ0 ls b tot h
+      obtain ⟨hv, hn⟩ := lanesWinT_holds hlp hwl hblk ls b tot h
       refine ⟨?_, hn⟩
       rw [hv, List.map_cons, List.sum_cons, he]
       simp
     · simp only [lanesWinT, hr, holdsList_append] at h ⊢
       rw [show s = (owinsT lp blk (owLanes l) b none).1 by rw [hr]] at h
-      obtain ⟨hv, h⟩ := owinsT_holds hlp hwl hblk hQ0 (owLanes l) b none hks h
+      obtain ⟨hv, h⟩ := owinsT_holds hlp hwl hblk (owLanes l) b none hks h
       rw [hr] at hv
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
       obtain ⟨m, a, h⟩ := h
-      obtain ⟨hv', hn⟩ := lanesWinT_holds hlp hwl hblk hQ0 ls _ _ h
+      obtain ⟨hv', hn⟩ := lanesWinT_holds hlp hwl hblk ls _ _ h
       refine ⟨?_, hn⟩
       simp only [layOptV, zero_add] at hv
       rw [hv', a, m, hv, List.map_cons, List.sum_cons, add_assoc]
@@ -432,8 +426,8 @@ theorem lanesEqT_holds {lp loc : V} {f : ℕ → ℕ} {B : ℕ} {lanes locPt : L
   obtain ⟨hblk, h⟩ := blocksT_holds hloc hlocL h
   obtain ⟨hsum, h⟩ := lanesSumT_holds hfl hlanes (by rw [hlen]; decide) h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨m116, h⟩ := h
-  obtain ⟨hw, h⟩ := lanesWinT_holds hlanes hlen hblk (by simp [blockQ]) (List.range 25) _ _ h
+  obtain ⟨m117, h⟩ := h
+  obtain ⟨hw, h⟩ := lanesWinT_holds hlanes hlen hblk (List.range 25) _ _ h
   obtain ⟨mf, hn⟩ := h
   have hS : ((List.range 25).map fun l ↦ σ (.n (f l)) *
       ((owLanes l).map (layOwX lanes (blockQ (locPt.take 6)))).sum).sum =
@@ -443,7 +437,7 @@ theorem lanesEqT_holds {lp loc : V} {f : ℕ → ℕ} {B : ℕ} {lanes locPt : L
     rw [← Finset.sum_range_eq_sum_map_range]
     exact Finset.sum_congr rfl fun l hl ↦ by rw [hfl l (Finset.mem_range.1 hl)]; rfl
   refine ⟨?_, hn⟩
-  rw [mf, hw, hS, hlow, m116, show B + 115 = B + 42 + 73 by omega, hsum, hblk 4 (by omega) le_rfl]
+  rw [mf, hw, hS, hlow, m117, show B + 116 = B + 43 + 73 by omega, hsum, hblk 4 le_rfl]
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -494,39 +488,39 @@ theorem lflipBlk_noRet (lp : V) (sl : ℕ → ℕ) (top top1 i b : ℕ) (s : Stm
   · rw [noRetList_append, noRetList_flatten_map _ (fun k ↦ rfl)]
     rfl
 
-/-- **The tail**, on a table's reader from the token the local rounds leave. -/
-theorem tailT_holds (hrf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {o W wv z : ℕ}
+/-- **The tail**, from the capacity the local rounds leave. -/
+theorem tailT_holds {o W wv z : ℕ}
     {locPt : List E} {SR : KeccakState} (hlocL : locPt.length = 11)
-    (hloc : ReadsAt rd (σ (.n (o + 680))) locPt)
+    (hloc : ReadsAt rd (σ (.n (o + 808))) locPt)
     (hf : ∀ i < 25, σ (.n (laneW o i)) = eqAt (locPt.drop 6) i)
-    (htR : rd.TokenOf (σ (.n (o + 892))) SR) (hz0 : σ (.n z) = 0) (hz1 : σ (.n (z + 1)) = 0)
-    (p1 : FsPackOk σ (.n (o + 901)) (o + 901 + 1) dsObserve)
-    (p2 : FsPackOk σ (.n (o + 904)) (o + 904 + 1) dsObserve)
-    (p3 : FsPackOk σ (.n (o + 907)) (o + 907 + 1) dsObserve)
+    (hcR : CapV σ (vRun (o + 1175) 5) SR) (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (p1 : FsPackOk σ (.n (o + 1188)) (o + 1188 + 1) dsObserve)
+    (p2 : FsPackOk σ (.n (o + 1191)) (o + 1191 + 1) dsObserve)
+    (p3 : FsPackOk σ (.n (o + 1194)) (o + 1194 + 1) dsObserve)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (tailT o W wv z) next kret) :
-      σ (.n wv) * (σ (.n (o + 563)) * σ (.n (o + 901)) +
-        (σ (.n (o + 563)) + σ (.n (o + 904))) * σ (.n (o + 907))) = σ (.n (o + 900)) ∧
+      σ (.n wv) * (σ (.n (o + 690)) * σ (.n (o + 1188)) +
+        (σ (.n (o + 690)) + σ (.n (o + 1191))) * σ (.n (o + 1194))) = σ (.n (o + 1187)) ∧
       ((⟨SR, []⟩ : Fs).absorbAll
-        [σ (.n (o + 901)), σ (.n (o + 904)), σ (.n (o + 907))] dsObserve).squeeze.1 =
-        σ (.n (W + 5)) ∧
+        [σ (.n (o + 1188)), σ (.n (o + 1191)), σ (.n (o + 1194))] dsObserve).squeeze.1 =
+        σ (.n (W + 9)) ∧
       ((⟨SR, []⟩ : Fs).absorbAll
-        [σ (.n (o + 901)), σ (.n (o + 904)), σ (.n (o + 907))] dsObserve).squeeze.2.pend = [] ∧
-      rd.TokenOf (σ (.n (W + 7))) ((⟨SR, []⟩ : Fs).absorbAll
-        [σ (.n (o + 901)), σ (.n (o + 904)), σ (.n (o + 907))] dsObserve).squeeze.2.state ∧
-      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 0 (σ (.n (o + 901)) + σ (.n (W + 5)) *
-        (σ (.n (o + 904)) + σ (.n (W + 5)) * σ (.n (o + 907)))) ∧
-      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 2 (σ (.n (o + 657))) ∧
-      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 4 (σ (.n (o + 680))) ∧
-      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 3 (σ (.n (W + 12))) ∧
-      ReadsAt rd (σ (.n (W + 12))) (lanesOut locPt (σ (.n (W + 5)))) ∧
-      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 5 (σ (.n (topV W + 3))) ∧
-      ReadsAt rd (σ (.n (topV W + 3)))
-        (flipsOf (laterWeights (lanesOut locPt (σ (.n (W + 5)))) (eqKernel (locPt.take 6)))) ∧
-      kret [σ (.n (W + 7)), σ (.n (o + 678)) * gen ^ 36] := by
-  simp only [tailT, holdsList_append, List.append_assoc] at h
-  simp only [Stmt.HoldsList, Stmt.Holds] at h
-  obtain ⟨e0, e2, e3, e4, e5, heq, hk, h⟩ := h
+        [σ (.n (o + 1188)), σ (.n (o + 1191)), σ (.n (o + 1194))] dsObserve).squeeze.2.pend = [] ∧
+      StateAt rd (σ (.n (topV (W + 14) + 306))) ((⟨SR, []⟩ : Fs).absorbAll
+        [σ (.n (o + 1188)), σ (.n (o + 1191)), σ (.n (o + 1194))] dsObserve).squeeze.2.state ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 0 (σ (.n (o + 1188)) + σ (.n (W + 9)) *
+        (σ (.n (o + 1191)) + σ (.n (W + 9)) * σ (.n (o + 1194)))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 2 (σ (.n (o + 784))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 4 (σ (.n (o + 808))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 3 (σ (.n (W + 26))) ∧
+      ReadsAt rd (σ (.n (W + 26))) (lanesOut locPt (σ (.n (W + 9)))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 5 (σ (.n (topV (W + 14) + 3))) ∧
+      ReadsAt rd (σ (.n (topV (W + 14) + 3)))
+        (flipsOf (laterWeights (lanesOut locPt (σ (.n (W + 9)))) (eqKernel (locPt.take 6)))) ∧
+      kret [σ (.n (topV (W + 14) + 306)), σ (.n (o + 806)) * gen ^ 36] := by
+  simp only [tailT, holdsList_append, List.append_assoc, holds_tail3T] at h
+  simp only [permA, addrT, Stmt.HoldsList, Stmt.Holds] at h
+  obtain ⟨e0, e2, e3, e4, e5, heq, ht, hk, h⟩ := h
   obtain ⟨o1, o2, o3, o4, lo0, lo2, lo4, -, h⟩ := h
   simp only [Atom.Holds] at e0 e2 e3 e4 e5 heq o1 o2 o3 o4 lo0 lo2 lo4
   obtain ⟨hl, h⟩ := lanesOutT_holds h
@@ -538,11 +532,15 @@ theorem tailT_holds (hrf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {o W wv
   rw [lflipsT, holdsList_range_flatten _ _ (fun i ↦ by rw [lflipBlk_noRet]; rfl)] at h
   obtain ⟨hfl, lo5, h⟩ := h
   simp only [Atom.Holds] at lo5
-  obtain ⟨hcp, c0', c1', c2', hret⟩ := h
+  obtain ⟨hA, hcp, c0', c1', c2', hret⟩ := h
   simp only [Atom.Holds] at hcp c0' c1' c2'
-  obtain ⟨q1, q2, q3⟩ := sq3_perm hrf hrows (a := o + 901) p1
-    (by simpa [Nat.add_assoc] using p2) (by simpa [Nat.add_assoc] using p3) hz0 hz1
-    hk.2.2 htR
+  obtain ⟨q1, q2, q3⟩ := sq3_run (a := o + 1188) p1
+    (by simpa [Nat.add_assoc] using p2) (by simpa [Nat.add_assoc] using p3)
+    (by simpa [Nat.add_assoc] using ht) hz hcR hk
+  have hst : StateAt rd (σ (.n (topV (W + 14) + 306))) ((⟨SR, []⟩ : Fs).absorbAll
+      [σ (.n (o + 1188)), σ (.n (o + 1191)), σ (.n (o + 1194))] dsObserve).squeeze.2.state := by
+    rw [hcp]
+    exact addrT_stateAt (by simp) hA (by simpa [Nat.add_assoc] using q2)
   have hrs5 : rs = locPt.take 5 := by
     apply List.ext_getElem (by simp [hrsL, hlocL])
     intro k h1 h2
@@ -550,10 +548,10 @@ theorem tailT_holds (hrf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {o W wv
     simp only [Nat.zero_add] at hrs
     rw [List.getElem_take]
     exact loadHolds_unique (hrs k h1) this
-  have htop : σ (.n (topV W)) = locPt.getD 5 0 := by
+  have htop : σ (.n (topV (W + 14))) = locPt.getD 5 0 := by
     rw [List.getD_eq_getElem _ _ (by omega)]
     exact loadHolds_unique ltop (hloc 5 (by omega))
-  have hlanes : ReadsAt rd (σ (.n (W + 12))) (lanesOut locPt (σ (.n (W + 5)))) := by
+  have hlanes : ReadsAt rd (σ (.n (W + 26))) (lanesOut locPt (σ (.n (W + 9)))) := by
     intro k hk
     simp only [lanesOut, List.length_map, List.length_range] at hk
     have := (hl k hk).2
@@ -561,16 +559,17 @@ theorem tailT_holds (hrf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {o W wv
       hf ((k % 5 + 3) % 5 + 5 * (k / 5)) (by omega)] at this
     simp only [lanesOut, List.getElem_map, List.getElem_range]
     exact this
-  refine ⟨?_, q1.symm, q3, by simpa [Nat.add_assoc] using q2, ?_, lo2, lo4, lo3, hlanes, lo5, ?_,
+  refine ⟨?_, by simpa [Nat.add_assoc] using q1.symm, q3, hst, ?_, lo2, lo4, lo3, hlanes, lo5, ?_,
     ?_⟩
   · rw [← eq_of_add_eq_zero' heq, e5, e4, e3, e2, e0]
   · rw [o4, o3, o2, o1] at lo0
-    exact lo0
+    simpa [Nat.add_assoc] using lo0
   · intro i hi
     simp only [flipsOf, List.length_map, List.length_range] at hi
     have hb := hfl i hi
     rw [holdsList_append] at hb
-    obtain ⟨hv, hst⟩ := lflipT_holds (lanesOut_length _ _) hlanes hb
+    have hlanes' : ReadsAt rd (σ (.n (W + 14 + 12))) (lanesOut locPt (σ (.n (W + 9)))) := hlanes
+    obtain ⟨hv, hst⟩ := lflipT_holds (lanesOut_length _ _) hlanes' hb
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at hst
     simp only [flipsOf, List.getElem_map, List.getElem_range]
     rw [laterWeights_flip _ _ (by simp [hlocL]) hi]
@@ -587,7 +586,7 @@ theorem tailT_holds (hrf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {o W wv
     · rfl
     · rw [etop, c1, word_one]
   · convert hret using 1
-    simp only [List.map_cons, List.map_nil, c2', c1', c0', hcp, word_2p36]
+    simp only [List.map_cons, List.map_nil, c2', c1', c0', word_2p36]
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -611,13 +610,13 @@ open LeanVM.Protocol.KeccakGkr Finset
 @[expose] public section
 
 /-- **What the weight section must compute**: from the claim's record and the local point (at
-`loc`, `o + 680`, its lane weights at `laneW o`), the weight value is the claim's weights against
+`loc`, `o + 808`, its lane weights at `laneW o`), the weight value is the claim's weights against
 the local point's equality weights. -/
 def WeightOk (first o : ℕ) : Prop :=
   ∀ (C : CallRel) (rd : Reader) (σ : Val) (c : KeccakClaim) (y : ℕ) (locPt : List E)
     (next : Prop) (kret : List E → Prop),
     ClaimRec rd (first = 1) (σ (.n (valf% «keccak_layer» "claim"))) c y → locPt.length = 11 →
-    ReadsAt rd (σ (.n (o + 680))) locPt →
+    ReadsAt rd (σ (.n (o + 808))) locPt →
     (∀ i < 25, σ (.n (laneW o i)) = eqAt (locPt.drop 6) i) →
     Stmt.HoldsList C rd σ (weightT first o) next kret →
     σ (.n (weightVal first o)) = dot ((eqKernel locPt).take keccakBits) c.weights ∧ next
@@ -633,7 +632,7 @@ theorem weightOk_one (o : ℕ) : WeightOk 1 o := by
   rw [← loadHolds_unique hl3 hlp] at hlanes
   obtain ⟨hv, hn⟩ := lanesEqT_holds hf hlanes hlen hloc hlocL h
   refine ⟨?_, hn⟩
-  rw [show weightVal 1 o = (firstWins (.n (o + 979)) (laneW o) (o + 980)).2.1 by simp [weightVal],
+  rw [show weightVal 1 o = (firstWins (.n (o + 1266)) (laneW o) (o + 1267)).2.1 by simp [weightVal],
     hv, hw, firstWeight_eq locPt lanes hlocL]
 
 theorem fsNext_load {cur : V} {off b : ℕ} {next : Prop} {kret : List E → Prop} {C : CallRel}
@@ -642,7 +641,8 @@ theorem fsNext_load {cur : V} {off b : ℕ} {next : Prop} {kret : List E → Pro
   (holds_fsNextT cur off b next kret).1 h
 
 /-- **A layer, assembled.** -/
-theorem layer_sound {first : ℕ} (hfirst : first < 2) (hW : WeightOk first (layOff first))
+theorem layer_sound {first : ℕ} (hfirst : first < 2)
+    (hW : WeightOk first (layOff first))
     {fn : Fn} (hfind : coreProgram.find? (layerName first) = some fn)
     (hbody : fn.body = layerT first)
     (hparams : fn.params = (List.range 12).map V.n)
@@ -656,55 +656,67 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2) (hW : WeightOk first (lay
     List.cons_append] at hpar
   subst hpar
   simp only [MeaningKeccakLayer]
-  intro hf hrows S htok htabs y step c w hy1 hy32 hyg hsg hrg hcr hw hiota
+  intro S htok htabs y step c w hy1 hy32 hyg hsg hrg hcr hw hiota
   rw [hbody, layerT] at hb
   rw [holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
     holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
+  rw [layerLocalT, loc0Pre] at hb
   generalize ho : layOff first = o at hb hW
-  have hoff : LayOff o := by
+  have hoff : LayOff (o + 127) := by
     subst ho
     interval_cases first
     · exact Or.inl rfl
     · exact Or.inr rfl
   -- the product, the grind and `s`
-  replace hb := layerA_holds hf hrows hfirst (S := S) htok hcr hw hgr htabs hb
+  replace hb := layerA_holds hfirst (S := S) htok hcr hw hgr htabs hb
   rw [ho] at hb
-  obtain ⟨hrd, hproj, hnl, hgrind, hsq1, hsq2, hsq3, hz0, hz1, hb⟩ := hb
+  obtain ⟨hrd, hproj, hnl, hgrind, hsq1, hsq2, hsq3, hpad, hb⟩ := hb
+  have hz : σ (.n (zeroV first)) = 0 ∧ σ (.n (zeroV first + 1)) = 0 := by
+    interval_cases first <;> exact ⟨hpad.2.1, hpad.2.2.1⟩
   obtain ⟨hl, -⟩ := prodTab_facts first hfirst
   -- the instance weights
   obtain ⟨hmuOut, hkapOut⟩ := rmfeBlock_holds hoff hb
-  have hkap := atom_of_block (rmfeBlock_atoms o) hb _ (rmfeBlock_kappa hoff)
+  have hkap := atom_of_block (rmfeBlock_atoms (o + 127)) hb _ (rmfeBlock_kappa hoff)
   simp only [Atom.Holds] at hkap
-  replace hb := ((holdsList_atoms (allAtoms_of_all (rmfeBlock_atoms o)) _ _).1 hb).2
+  simp only [show o + 127 + 406 = o + 533 by omega, show o + 127 + 563 = o + 690 by omega]
+    at hmuOut hkapOut hkap
+  replace hb := ((holdsList_atoms (allAtoms_of_all (rmfeBlock_atoms (o + 127))) _ _).1 hb).2
   -- Horner
   replace hb := hornerT_holds (cs := (prodTab first).map fun p ↦ σ (.n p.a))
     (by simp [hl]) (fun k hk ↦ by
       rw [List.getD_eq_getElem ((prodTab first).map _) _ (by simp [hl]; omega), List.getElem_map,
         List.getD_eq_getElem (prodTab first) _ (by omega)]) hb
   obtain ⟨hhor, hb⟩ := hb
-  have e655 : σ (.n (o + 655)) =
-      polyEval ((prodTab first).map fun p ↦ σ (.n p.a)) (σ (.n (o + 416))) := hhor
+  have e777 : σ (.n (o + 782)) =
+      polyEval ((prodTab first).map fun p ↦ σ (.n p.a)) (σ (.n (o + 533))) := hhor
   clear hhor
   have hprodL : ((prodTab first).map fun p ↦ σ (.n p.a)).length = productBits := by simp [hl]; rfl
-  generalize (prodTab first).map (fun p ↦ σ (.n p.a)) = prod at hrd hproj hsq1 hsq2 hsq3 e655 hprodL hgrind
+  generalize (prodTab first).map (fun p ↦ σ (.n p.a)) = prod at hrd hproj hsq1 hsq2 hsq3 e777 hprodL hgrind
   clear hl
   -- the pack rounds
   replace hb := packSetupT_holds hb
-  obtain ⟨hpp, hrec0, hik, hloopC, e664, hik', hremC, hb⟩ := hb
+  obtain ⟨hpp, hrec0, hA, hik, hloopC, e787, hik', hremC, hb⟩ := hb
   replace hb := lastT_holds hb
-  obtain ⟨e676, hlastR, hb⟩ := hb
-  rw [e676, e664] at hlastR
+  obtain ⟨e799, hlastR, hb⟩ := hb
+  rw [e799, e787] at hlastR
   obtain ⟨-, hptL, -, -, -, ⟨pp', hpp', hppR⟩, -⟩ := id hcr
-  have epp : σ (.n (o + 656)) = pp' := loadHolds_unique hpp hpp'
-  rw [e655, ← hsq1] at hrec0
+  have epp : σ (.n (o + 783)) = pp' := loadHolds_unique hpp hpp'
+  rw [e777, ← hsq1] at hrec0
+  have hp0 := (addrT_stateAt (by simp) hA hsq3).ptrOf
   obtain ⟨msgsP, chs, hmL, hmR, hchR, hchL, hcurL, SL, hpack, htL⟩ :=
-    pack_chain hf hrows hfirst hsg hrg hy32 hptL (epp ▸ hppR) hrec0 hsq3 ⟨hik, hloopC⟩
+    pack_chain hfirst hsg hrg hy32 hptL (epp ▸ hppR) hrec0 hp0 ⟨hik, hloopC⟩
       ⟨hik', hremC⟩ hlastR
   -- the local rounds
-  replace hb := localRounds_run hf hrows htL hz0 hz1 11 (by omega) hb
-  obtain ⟨⟨msgs, hmL', hmR', hlocR, hvR, hpeR, htR⟩, hb⟩ := hb
-  simp only [show o + 681 + 20 * (11 - 1) + 19 = o + 900 by omega,
-    show o + 681 + 20 * (11 - 1) + 11 = o + 892 by omega] at hvR htR
+  have hpre : AllAtoms (stLoadT (.n (o + 805)) (o + 818)) := allAtoms_of_all rfl
+  replace hb := localRounds_run (S := SL) hpre (fun H ↦ by
+    have hst : StLoadOk rd σ (.n (o + 805)) (o + 818) := fun j hj ↦
+      H (.load (.n (o + 818 + j)) (.n (o + 805)) (8 + j))
+        (by interval_cases j <;> simp [stLoadT])
+    exact ⟨capV_of_load hst htL, hz⟩) 11 (by omega) hb
+  obtain ⟨⟨msgs, hmL', hmR', hlocR, hvR, hpeR, hcR, -, -⟩, hb⟩ := hb
+  have e10 : lrC (o + 809) (o + 827) (11 - 1) = o + 1167 := by simp [lrC, lrA]
+  rw [e10, show o + 1167 + 20 = o + 1187 by omega] at hvR
+  rw [e10, show o + 1167 + 8 = o + 1175 by omega] at hcR
   -- `t`
   rw [tReadsT, holdsList_append, holdsList_append] at hb
   replace hb := fsNext_load hb
@@ -716,7 +728,7 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2) (hW : WeightOk first (lay
   -- the lane weights of the local point
   replace hb := eqfT_holds (by omega) (by omega) (by decide) (by decide) hb
   obtain ⟨⟨rs, hrsL, hrs, hent⟩, hb⟩ := hb
-  generalize hlp : (localRunF msgs (σ (.n (o + 679))) ⟨SL, []⟩).1.1 = locPt at hlocR
+  generalize hlp : (localRunF msgs (σ (.n (o + 807))) ⟨SL, []⟩).1.1 = locPt at hlocR
   have hlocL : locPt.length = 11 := by rw [← hlp, localRunF_length, hmL']
   have hrs6 : rs = locPt.drop 6 := by
     apply List.ext_getElem (by simp [hrsL, hlocL])
@@ -734,11 +746,11 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2) (hW : WeightOk first (lay
   -- the tail
   generalize weightEnd first o = WE at hb
   generalize weightVal first o = WV at hb hwv
-  replace hb := tailT_holds hf hrows hlocL hlocR hf' htR hz0 hz1 p1 p2 p3 hb
+  replace hb := tailT_holds hlocL hlocR hf' hcR hz p1 p2 p3 hb
   obtain ⟨hfinal, hb1, hb2, hb3, hout0, hout2, hout4, hout3, hlanes, hout5, hflips, hret⟩ := hb
-  have hk563 : σ (.n (o + 563)) = sumE (keccakInstanceWeights (σ (.n (o + 416)))) :=
+  have hk685 : σ (.n (o + 690)) = sumE (keccakInstanceWeights (σ (.n (o + 533)))) :=
     loadHolds_unique hkap hkapOut
-  have hcur : σ (.n (o + 678)) =
+  have hcur : σ (.n (o + 806)) =
       σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (productBits + 1 + 2 * c.point.length) := by
     rw [hcurL, hptL, mul_assoc, ← pow_add]
     rfl
@@ -753,28 +765,28 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2) (hW : WeightOk first (lay
       hgrind := hgrind
       hmuOut := by rw [hsq1]; exact hmuOut
       hkapOut := by rw [hsq1]; exact hkapOut
-      pt := σ (.n (o + 657))
+      pt := σ (.n (o + 784))
       msgsP := msgsP
       chs := chs
       hmPL := hmL.trans hptL.symm
       hmP := hmR
       hchR := hchR
       hchL := hchL.trans hptL.symm
-      vL := σ (.n (o + 679))
+      vL := σ (.n (o + 807))
       SL := SL
       hpack := by rw [Fs.eq_of_pend hsq2]; exact hpack
       msgs := msgs
       hmsgsL := hmL'
       hmsgs := by rw [← hcur]; exact hmR'
-      loc := σ (.n (o + 680))
+      loc := σ (.n (o + 808))
       locPt := locPt
-      vR := σ (.n (o + 900))
-      SR := (localRunF msgs (σ (.n (o + 679))) ⟨SL, []⟩).2.state
+      vR := σ (.n (o + 1187))
+      SR := (localRunF msgs (σ (.n (o + 807))) ⟨SL, []⟩).2.state
       hlocal := Prod.ext (Prod.ext hlp hvR) (Fs.eq_of_pend hpeR)
       hloc := hlocR
-      t0 := σ (.n (o + 901))
-      t1 := σ (.n (o + 904))
-      t2 := σ (.n (o + 907))
+      t0 := σ (.n (o + 1188))
+      t1 := σ (.n (o + 1191))
+      t2 := σ (.n (o + 1194))
       ht := by
         rw [pow_add, ← mul_assoc, ← hcur, readsAt_gen_pow_mul]
         intro k hk
@@ -783,18 +795,18 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2) (hW : WeightOk first (lay
         · exact lt0
         · exact lt1
         · exact lt2
-      hfin := by rw [hsq1, ← hk563, ← hwv]; exact hfinal
-      beta := σ (.n (WE + 5))
-      SB := ((⟨(localRunF msgs (σ (.n (o + 679))) ⟨SL, []⟩).2.state, []⟩ : Fs).absorbAll
-        [σ (.n (o + 901)), σ (.n (o + 904)), σ (.n (o + 907))] dsObserve).squeeze.2.state
+      hfin := by rw [hsq1, ← hk685, ← hwv]; exact hfinal
+      beta := σ (.n (WE + 9))
+      SB := ((⟨(localRunF msgs (σ (.n (o + 807))) ⟨SL, []⟩).2.state, []⟩ : Fs).absorbAll
+        [σ (.n (o + 1188)), σ (.n (o + 1191)), σ (.n (o + 1194))] dsObserve).squeeze.2.state
       hbeta := Prod.ext hb1 (Fs.eq_of_pend hb2)
-      tB := σ (.n (WE + 7))
+      tB := σ (.n (topV (WE + 14) + 306))
       htB := hb3
       hout0 := hout0
       hout2 := hout2
       hout4 := hout4
-      lo := σ (.n (WE + 12))
-      fl := σ (.n (topV WE + 3))
+      lo := σ (.n (WE + 26))
+      fl := σ (.n (topV (WE + 14) + 3))
       hout3 := hout3
       hlanes := hlanes
       hout5 := hout5

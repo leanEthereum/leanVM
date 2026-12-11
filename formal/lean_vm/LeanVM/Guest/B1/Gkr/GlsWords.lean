@@ -82,6 +82,86 @@ theorem glsB_le_KL (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) {o n r : ℕ} 
   (List.foldl_max_ge _ 0).2 _ (List.mem_flatMap.2 ⟨o, List.mem_range.2 ho, List.mem_flatMap.2
     ⟨n, List.mem_range.2 (by omega), List.mem_map.2 ⟨r, List.mem_range.2 hr, rfl⟩⟩⟩)
 
+/-! ## The placed words -/
+
+/-- Layer `j`'s placed words: its frame, its loop's `j / 4` iterations' frames and the loop's
+phantom frame. -/
+def glHB (fs : FnId → ℕ) (o j : ℕ) : ℕ :=
+  fs (glLayerName (j % 4) o) + (j / 4 * fs (glLoopName (j % 4) o) + fs (tailKey (glLoopName (j % 4) o)))
+
+/-- Layers `j0 .. j0 + r - 1`'s placed words. -/
+def glHBs (fs : FnId → ℕ) (o : ℕ) : ℕ → ℕ → List ℕ
+  | _, 0 => []
+  | j0, r + 1 => glHB fs o j0 :: glHBs fs o (j0 + 1) r
+
+/-- The placed words of `gkr_layers__L{o}`'s loop's iterations from `c` on, `k` of them. -/
+def glLW (fs : FnId → ℕ) (o : ℕ) : ℕ → ℕ → ℕ
+  | _, 0 => fs (tailKey (glcLsLN o))
+  | c, k + 1 => fs (glcLsLN o) + (glHBs fs o (4 * c) 4).sum + glLW fs o (c + 1) k
+
+/-- `gkr_layers__L{o}`'s placed words at `g^n`, `g^r`: its frame, its loop's run (or its skipped
+frame) and the last layers'. -/
+def glsPB (fs : FnId → ℕ) (o n r : ℕ) : ℕ :=
+  fs (glcLsN o) + ((if 0 < n then glLW fs o 0 n else fs (tailKey (glcLsLN o))) +
+    (fs (glcLastN r o) + (glHBs fs o (4 * n) r).sum))
+
+section Placed
+variable {fs : FnId → ℕ} {Kg : ℕ → ℕ → ℕ} (htk : ∀ f, fs (tailKey f) ≤ fs f)
+  (hKg : ∀ p < 4, ∀ o < 2, fs (glLoopName p o) ≤ Kg p o)
+
+theorem glHBs_eq (o : ℕ) : ∀ j0 r, glHBs fs o j0 r = (List.range r).map fun p ↦ glHB fs o (j0 + p)
+  | _, 0 => rfl
+  | j0, r + 1 => by
+    rw [glHBs, glHBs_eq o (j0 + 1) r, List.range_succ_eq_map, List.map_cons, List.map_map]
+    congr 1
+    refine List.map_congr_left fun p _ => ?_
+    simp [Nat.add_assoc, Nat.add_comm 1 p]
+
+theorem sum_map_le {f g : ℕ → ℕ} : ∀ {l : List ℕ}, (∀ p ∈ l, f p ≤ g p) → (l.map f).sum ≤ (l.map g).sum
+  | [], _ => le_rfl
+  | p :: l, h => by
+    simp only [List.map_cons, List.sum_cons]
+    exact Nat.add_le_add (h p List.mem_cons_self) (sum_map_le fun q hq => h q (List.mem_cons_of_mem _ hq))
+
+include htk hKg
+
+/-- Layers `4n .. 4n + r - 1`'s placed words are within their words. -/
+theorem glHBs_le {o : ℕ} (ho : o < 2) (n : ℕ) {r : ℕ} (hr : r ≤ 4) :
+    (glHBs fs o (4 * n) r).sum ≤ glWs fs Kg o n r := by
+  rw [glHBs_eq, glWs]
+  refine sum_map_le fun p hp => ?_
+  rw [List.mem_range] at hp
+  unfold glHB glWB
+  rw [show (4 * n + p) % 4 = p by omega, show (4 * n + p) / 4 = n by omega]
+  have h1 := Nat.mul_le_mul_left n (hKg p (by omega) o ho)
+  have h2 := htk (glLoopName p o)
+  omega
+
+/-- The placed words of `gkr_layers__L{o}`'s loop's iterations are within their words. -/
+theorem glLW_le {o : ℕ} (ho : o < 2) : ∀ k c,
+    glLW fs o c k ≤ Budget.iterSum (glsIter fs Kg o) c k + fs (glcLsLN o)
+  | 0, c => by simpa [glLW, Budget.iterSum] using htk (glcLsLN o)
+  | k + 1, c => by
+    rw [glLW, Budget.iterSum_succ, glsIter]
+    have := glHBs_le htk hKg ho c (le_refl 4)
+    have := glLW_le ho k (c + 1)
+    omega
+
+/-- **`gkr_layers__L{o}`'s placed words are within its words.** -/
+theorem glsPB_le_glsB {o n r : ℕ} (ho : o < 2) (hr : r < 4) : glsPB fs o n r ≤ glsB fs Kg o n r := by
+  unfold glsPB glsB glsLast
+  have h1 := glHBs_le htk hKg ho n hr.le
+  split_ifs with hn
+  · have := glLW_le htk hKg ho n 0
+    omega
+  · obtain rfl : n = 0 := by omega
+    have := htk (glcLsLN o)
+    simp only [Budget.iterSum, List.range_zero, List.map_nil, List.sum_nil]
+    omega
+
+end Placed
+
+
 /-! ## A flat node -/
 
 /-- Not a dispatch. -/
@@ -212,11 +292,11 @@ theorem gw_f2_map {α β : Type} {R : α → β → Prop} {F : ℕ → α} {G : 
 /-! ## `gkr_layer__L{p}_L{o}` -/
 
 /-- The value the loop's guard adds `x_m` to (`1`). -/
-def glOne (p : ℕ) : ℕ := if p = 0 then 41 else 43 + 58 * p
+def glOne (p : ℕ) : ℕ := if p = 0 then 59 else 61 + 78 * p
 
 /-- The loop's arguments past the start and end. -/
 def glLRest (p : ℕ) : List V :=
-  if p = 0 then [.n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 45, .n (valf% «gkr_layer» "tabs")] else [.n (valf% «gkr_layer» "head"), .n (glOne p + 4), .n (glOne p + 6), .n (valf% «gkr_layer» "tabs")]
+  if p = 0 then [.n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 63, .n (valf% «gkr_layer» "tabs")] else [.n (valf% «gkr_layer» "head"), .n (glOne p + 4), .n (glOne p + 6), .n (valf% «gkr_layer» "tabs")]
 
 /-- `gkr_layer__L{p}_L{o}`. -/
 noncomputable def glFn : ℕ → ℕ → Fn

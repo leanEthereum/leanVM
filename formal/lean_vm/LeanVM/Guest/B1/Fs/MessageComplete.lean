@@ -232,7 +232,7 @@ private theorem om_holds_1 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (1, 1)) (j := idx% «opening_message__L1_L1»)
     (f := Fn.«opening_message__L1_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact om_iff 1 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_6 (rd : Reader) (args rets : List E) :
@@ -240,7 +240,7 @@ private theorem om_holds_6 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (6, 1)) (j := idx% «opening_message__L6_L1»)
     (f := Fn.«opening_message__L6_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact om_iff 6 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_8 (rd : Reader) (args rets : List E) :
@@ -248,7 +248,7 @@ private theorem om_holds_8 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (8, 1)) (j := idx% «opening_message__L8_L1»)
     (f := Fn.«opening_message__L8_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact om_iff 8 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_12 (rd : Reader) (args rets : List E) :
@@ -256,7 +256,7 @@ private theorem om_holds_12 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (12, 1)) (j := idx% «opening_message__L12_L1»)
     (f := Fn.«opening_message__L12_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact om_iff 12 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_20 (rd : Reader) (args rets : List E) :
@@ -264,7 +264,7 @@ private theorem om_holds_20 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (20, 1)) (j := idx% «opening_message__L20_L1»)
     (f := Fn.«opening_message__L20_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact om_iff 20 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_36 (rd : Reader) (args rets : List E) :
@@ -272,7 +272,7 @@ private theorem om_holds_36 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (36, 1)) (j := idx% «opening_message__L36_L1»)
     (f := Fn.«opening_message__L36_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact om_iff 36 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- `opening_message__L{n}_L{nonce}`'s core IR is its meaning, for every deployed message. -/

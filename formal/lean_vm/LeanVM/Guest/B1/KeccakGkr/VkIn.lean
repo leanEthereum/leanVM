@@ -51,47 +51,48 @@ theorem range_map_take (f : ℕ → E) (g : ℕ) :
   rw [show 4 * (g + 1) = 4 * g + 4 by ring, List.range_add, List.map_append, List.map_map]
   rfl
 
-/-- A group's permutation reads its four words' cells and the zero `z`. -/
-theorem slGroup_msgs {b g z : ℕ} (h71 : σ (.n z) = 0)
+/-- A group's permutation reads its four words' cells. -/
+theorem slGroup_rate {b g : ℕ}
     (hp : ∀ j < 4, FsPackOk σ (.n (slB b (4 * g + j))) (slB b (4 * g + j) + 1) dsObserve) :
-    (permIns 4 (slCells b g) z).map σ = obsMsgs (slWords σ b g) dsObserve := by
+    (slCells b g).map σ = rateOf ((slWords σ b g).map (·, dsObserve)) := by
   obtain ⟨a0, b0⟩ := hp 0 (by omega)
   obtain ⟨a1, b1⟩ := hp 1 (by omega)
   obtain ⟨a2, b2⟩ := hp 2 (by omega)
   obtain ⟨a3, b3⟩ := hp 3 (by omega)
-  rw [show (permIns 4 (slCells b g) z).map σ = [σ (.n (slB b (4 * g + 0) + 1)),
+  rw [rateOf_full (by simp [slWords]), show (slCells b g).map σ = [σ (.n (slB b (4 * g + 0) + 1)),
       σ (.n (slB b (4 * g + 0) + 1 + 1)), σ (.n (slB b (4 * g + 1) + 1)),
       σ (.n (slB b (4 * g + 1) + 1 + 1)), σ (.n (slB b (4 * g + 2) + 1)),
       σ (.n (slB b (4 * g + 2) + 1 + 1)), σ (.n (slB b (4 * g + 3) + 1)),
-      σ (.n (slB b (4 * g + 3) + 1 + 1)), σ (.n z)] from rfl, a0, b0, a1, b1, a2, b2, a3, b3, h71]
+      σ (.n (slB b (4 * g + 3) + 1 + 1))] from rfl, a0, b0, a1, b1, a2, b2, a3, b3]
   rfl
 
-/-- **The slices**: read at the cursor, stored, and absorbed four to a permutation from the token
-`tok` naming `S`; the last permutation's token names the state after the last full queue. -/
-theorem slicesT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {cur dst : V}
-    {zc tok b : ℕ} {S : KeccakState} (ht : rd.TokenOf (σ (.n tok)) S) (h71 : σ (.n zc) = 0)
-    {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (slicesT cur dst zc tok b) next kret) :
+/-- **The slices**: read at the cursor, stored, and absorbed four to a permutation, the first on
+the five words loaded through the pointer `ptr` naming `S`, each later one on the run before's cells
+`8..12`; the last run holds the state after the last full queue. -/
+theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf rd (σ ptr) S)
+    (hz : σ (.n 64) = 0 ∧ σ (.n (64 + 1)) = 0) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (slicesT cur dst ptr b) next kret) :
     ReadsAt rd (σ cur) ((List.range 64).map fun z ↦ σ (.n (slB b z))) ∧
       (∀ z < 64, LoadHolds rd (σ dst) z (σ (.n (slB b z)))) ∧
       ((⟨S, []⟩ : Fs).absorbAll ((List.range 64).map fun z ↦ σ (.n (slB b z)))
         dsObserve).pend.length = rateScalars ∧
-      rd.TokenOf (σ (.n (slP b 15 + 2))) ((⟨S, []⟩ : Fs).absorbAll
+      RunOf σ (vRun (slP b 15) 13) ((⟨S, []⟩ : Fs).absorbAll
         ((List.range 64).map fun z ↦ σ (.n (slB b z))) dsObserve).perm ∧ next := by
   rw [slicesT, holdsList_range_flatten _ _ (fun g ↦ by
-    rw [noRetList_append, noRetList_flatten_map _ (fun j ↦ rfl)]; rfl)] at h
+    rw [noRetList_append, noRetList_append, noRetList_flatten_map _ (fun j ↦ rfl)]
+    split <;> rfl)] at h
   obtain ⟨hg, hn⟩ := h
   -- each group
-  have G : ∀ g < 16, PermR rd (σ (.n (slTok tok b g))) (obsMsgs (slWords σ b g) dsObserve)
-        (σ (.n (slP b g))) (σ (.n (slP b g + 1))) (σ (.n (slP b g + 2))) ∧
-      ∀ j < 4, (LoadHolds rd (σ cur) (4 * g + j) (σ (.n (slB b (4 * g + j)))) ∧
+  have G : ∀ g < 16, (∀ j < 4, (LoadHolds rd (σ cur) (4 * g + j) (σ (.n (slB b (4 * g + j)))) ∧
         FsPackOk σ (.n (slB b (4 * g + j))) (slB b (4 * g + j) + 1) dsObserve) ∧
-        LoadHolds rd (σ dst) (4 * g + j) (σ (.n (slB b (4 * g + j)))) := by
+        LoadHolds rd (σ dst) (4 * g + j) (σ (.n (slB b (4 * g + j))))) ∧
+      (g = 0 → StLoadOk rd σ ptr (b + 12)) ∧
+      (Atom.keccak (slCells b g ++ slCap b g ++ zeroSlots 64) (vRun (slP b g) 13) fsFlags).Holds
+        rd σ := by
     intro g hg16
     have hgg := hg g hg16
-    rw [holdsList_append, holdsList_range_flatten _ _ (fun j ↦ rfl),
-      holds_permA (by rfl)] at hgg
-    obtain ⟨hr, hp, -⟩ := hgg
+    rw [holdsList_append, holdsList_append, holdsList_range_flatten _ _ (fun j ↦ rfl)] at hgg
+    obtain ⟨hr, hgg⟩ := hgg
     have R : ∀ j < 4, (LoadHolds rd (σ cur) (4 * g + j) (σ (.n (slB b (4 * g + j)))) ∧
         FsPackOk σ (.n (slB b (4 * g + j))) (slB b (4 * g + j) + 1) dsObserve) ∧
         LoadHolds rd (σ dst) (4 * g + j) (σ (.n (slB b (4 * g + j)))) := by
@@ -100,57 +101,55 @@ theorem slicesT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {cur d
       rw [holdsList_append, holds_fsNextT] at hrj
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hrj
       exact ⟨hrj.1, hrj.2⟩
-    rw [slGroup_msgs h71 (fun j hj ↦ (R j hj).1.2)] at hp
-    exact ⟨hp, R⟩
+    rcases Nat.eq_zero_or_pos g with rfl | hpos
+    · simp only [↓reduceIte] at hgg
+      obtain ⟨hst, hgg⟩ := (holds_stLoadT _ _ _ _).1 hgg
+      simp only [permA, Stmt.HoldsList, Stmt.Holds, and_true] at hgg
+      exact ⟨R, fun _ ↦ hst, hgg⟩
+    · simp only [show g ≠ 0 by omega, ↓reduceIte, permA, Stmt.HoldsList, Stmt.Holds,
+        and_true] at hgg
+      exact ⟨R, fun h0 ↦ absurd h0 (by omega), hgg⟩
   set f : ℕ → E := fun z ↦ σ (.n (slB b z)) with hf'
   have hw : ∀ g, slWords σ b g = (List.range 4).map fun j ↦ f (4 * g + j) := fun g ↦ rfl
-  -- the invariant: after group `g`, its four words wait on some state, and the token after its
-  -- permutation names the state they make
-  have inv : ∀ g < 16, (∃ X, (⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1))).map f) dsObserve =
-      ⟨X, (slWords σ b g).map (·, dsObserve)⟩) ∧
-      rd.TokenOf (σ (.n (slP b g + 2)))
-        ((⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1))).map f) dsObserve).perm := by
+  -- the invariant: after group `g`, its four words wait on a state whose capacity group `g`'s
+  -- permutation reads
+  have inv : ∀ g < 16, ∃ X, (⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1))).map f) dsObserve =
+      ⟨X, (slWords σ b g).map (·, dsObserve)⟩ ∧ CapV σ (slCap b g) X := by
     intro g
     induction g with
     | zero =>
       intro _
-      have e : (⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (0 + 1))).map f) dsObserve =
-          ⟨S, (slWords σ b 0).map (·, dsObserve)⟩ := by
-        rw [absorbAll_short _ _ _ (by simp)]
+      refine ⟨S, ?_, ?_⟩
+      · rw [absorbAll_short _ _ _ (by simp)]
         rfl
-      refine ⟨⟨S, e⟩, ?_⟩
-      have hp := (G 0 (by omega)).1
-      rw [obsMsgs_eq _ _ (by simp [slWords])] at hp
-      rw [e]
-      exact (hp.sound (s := ⟨S, (slWords σ b 0).map (·, dsObserve)⟩) hf hrows (by simp [slWords])
-        (by simpa [slTok] using ht)).2.2
+      · exact capV_of_load ((G 0 (by omega)).2.1 rfl) ht
     | succ g ih =>
       intro hg1
-      obtain ⟨⟨X, hX⟩, htg⟩ := ih (by omega)
+      obtain ⟨X, hX, hc⟩ := ih (by omega)
       have hlen : ((⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1))).map f) dsObserve).pend.length
           = 4 := by rw [hX]; simp [slWords]
-      have e : (⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1 + 1))).map f) dsObserve =
-          ⟨((⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1))).map f) dsObserve).perm,
-            (slWords σ b (g + 1)).map (·, dsObserve)⟩ := by
-        rw [range_map_take, absorbAll_append, ← hw, slWords_cons, absorbAll_full hlen,
+      refine ⟨((⟨S, []⟩ : Fs).absorbAll ((List.range (4 * (g + 1))).map f) dsObserve).perm, ?_, ?_⟩
+      · rw [range_map_take, absorbAll_append, ← hw, slWords_cons, absorbAll_full hlen,
           ← slWords_cons, absorbAll_short _ _ _ (by simp [slWords])]
         rfl
-      refine ⟨⟨_, e⟩, ?_⟩
-      have hp := (G (g + 1) hg1).1
-      rw [obsMsgs_eq _ _ (by simp [slWords])] at hp
-      rw [e]
-      exact (hp.sound (s := ⟨_, (slWords σ b (g + 1)).map (·, dsObserve)⟩) hf hrows
-        (by simp [slWords]) (by simpa [slTok] using htg)).2.2
-  have hz : ∀ z < 64, (LoadHolds rd (σ cur) z (f z) ∧ FsPackOk σ (.n (slB b z)) (slB b z + 1)
+      · have hrun := permV (s := ⟨X, (slWords σ b g).map (·, dsObserve)⟩)
+          (slGroup_rate fun j hj ↦ ((G g (by omega)).1 j hj).1.2) hc hz (G g (by omega)).2.2
+        rw [← hX] at hrun
+        have := (runOf_vRun hrun).2.2
+        simpa [slCap] using this
+  have hZ : ∀ z < 64, (LoadHolds rd (σ cur) z (f z) ∧ FsPackOk σ (.n (slB b z)) (slB b z + 1)
       dsObserve) ∧ LoadHolds rd (σ dst) z (f z) := by
     intro z hz
-    have := (G (z / 4) (by omega)).2 (z % 4) (Nat.mod_lt _ (by norm_num))
+    have := (G (z / 4) (by omega)).1 (z % 4) (Nat.mod_lt _ (by norm_num))
     rwa [Nat.div_add_mod] at this
-  obtain ⟨⟨X, hX⟩, htok⟩ := inv 15 (by omega)
-  simp only [show 4 * (15 + 1) = 64 from rfl] at hX htok
-  refine ⟨fun z hz' ↦ ?_, fun z hz' ↦ (hz z (by simpa using hz')).2, ?_, htok, hn⟩
+  obtain ⟨X, hX, hc⟩ := inv 15 (by omega)
+  have hrun := permV (s := ⟨X, (slWords σ b 15).map (·, dsObserve)⟩)
+    (slGroup_rate fun j hj ↦ ((G 15 (by omega)).1 j hj).1.2) hc hz (G 15 (by omega)).2.2
+  rw [← hX] at hrun
+  simp only [show 4 * (15 + 1) = 64 from rfl] at hX hrun
+  refine ⟨fun z hz' ↦ ?_, fun z hz' ↦ (hZ z (by simpa using hz')).2, ?_, hrun, hn⟩
   · simp only [List.length_map, List.length_range] at hz'
-    simpa using (hz z hz').1.1
+    simpa using (hZ z hz').1.1
   · rw [hX]; simp [slWords, rateScalars]
 
 end

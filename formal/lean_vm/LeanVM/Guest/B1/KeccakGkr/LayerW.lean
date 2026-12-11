@@ -17,10 +17,10 @@ import LeanVM.Protocol.Keccak.Rmfe
 # A layer, from its facts
 
 `LayerW` collects, for one reading of `keccak_layer`'s arguments (the claim `c`, the state `S`
-its token names, the waiting word `w`), the facts its body gives: the product read, the
+its pointer names, the waiting word `w`), the facts its body gives: the product read, the
 projection check, the squeeze after the product, the instance weights written, the pack rounds
 (`packRunF`, `pack_chain`), the eleven position rounds, `t`, the final check, the squeeze `β`, the
-token naming the state after it and the next claim's record. `layer_of_w` turns them into the
+address of a run of the state after it and the next claim's record. `layer_of_w` turns them into the
 meaning: `layer_runsTo`, and the record of `layerClaim` (`batch_factor`).
 -/
 
@@ -78,7 +78,7 @@ structure LayerW (first : ℕ) (rd : Reader) (S : KeccakState) (cur out iota : E
   SB : KeccakState
   hbeta : ((⟨SR, []⟩ : Fs).absorbAll [t0, t1, t2] dsObserve).squeeze = (beta, ⟨SB, []⟩)
   tB : E
-  htB : rd.TokenOf tB SB
+  htB : StateAt rd tB SB
   hout0 : LoadHolds rd out 0 (t0 + beta * (t1 + beta * t2))
   hout2 : LoadHolds rd out 2 pt
   hout4 : LoadHolds rd out 4 loc
@@ -100,7 +100,7 @@ theorem layer_of_w {first : ℕ} {rd : Reader} {S : KeccakState} {cur claim out 
     (W : LayerW first rd S cur out iota rets c w) :
     ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState) (t' : E), ReadsAt rd cur xs ∧
       RunsTo (verifyKeccakLayer (y + 3) step c) (plainStart first S w) xs c' ⟨S', []⟩ ∧
-      rd.TokenOf t' S' ∧ ClaimRec rd false out c' y ∧ rets = [t', cur * gen ^ xs.length] := by
+      PtrOf rd t' S' ∧ ClaimRec rd false out c' y ∧ rets = [t', cur * gen ^ xs.length] := by
   obtain ⟨-, hptL, -, -, -, -, -⟩ := hcr
   have hP : layerPack c (plainStart first S w) W.prod W.nonce W.msgsP =
       ((W.vL, W.chs), ⟨W.SL, []⟩) := by
@@ -124,7 +124,7 @@ theorem layer_of_w {first : ℕ} {rd : Reader} {S : KeccakState} {cur claim out 
     have := localRunF_length W.msgs W.vL ⟨W.SL, []⟩
     rw [W.hlocal, W.hmsgsL] at this
     exact this
-  refine ⟨_, _, W.SB, W.tB, ?_, hrun, W.htB, ?_, ?_⟩
+  refine ⟨_, _, W.SB, W.tB, ?_, hrun, W.htB.ptrOf, ?_, ?_⟩
   · simp only [List.append_assoc]
     rw [readsAt_append, readsAt_append, readsAt_append, readsAt_append, W.hprodL,
       List.length_singleton, flatMap_pairs_length, W.hmPL, flatMap_triples_length, W.hmsgsL]

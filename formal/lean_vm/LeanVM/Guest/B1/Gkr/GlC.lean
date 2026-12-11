@@ -97,12 +97,12 @@ def GlItM (rd : Reader) (head qrow nqrow : E) (i : ℕ) : Prop :=
 theorem tb_isInK_y (i : ℕ) (xm : E) (hx : IsInK xm) : IsInK (gen ^ i * gen + xm) :=
   isInK_add (isInK_mul (gen_pow_isInK _) (by simpa using gen_pow_isInK 1)) hx
 
-/-- **An iteration, completely**, at `y = g^i`, given the next call when the guard passes. -/
-theorem glIter_complete {rd : Reader} {d : ℕ} {nm : FnId} {i : ℕ}
+/-- **An iteration, completely**, at `y = g^i`, given the next call under `C` when the guard
+passes. -/
+theorem glIter_complete {C : CallRel} {rd : Reader} {nm : FnId} {i : ℕ}
     {xm head qrow nqrow tabs : E} (hx : IsInK xm) (hI : GlItM rd head qrow nqrow i)
-    (hnext : gen ^ i * gen + xm ≠ 0 →
-      coreProgram.relN rd d nm [gen ^ i * gen, xm, head, qrow, nqrow, tabs] []) :
-    GlIterV rd d nm (gen ^ i) xm head qrow nqrow tabs := by
+    (hnext : gen ^ i * gen + xm ≠ 0 → C nm [gen ^ i * gen, xm, head, qrow, nqrow, tabs] []) :
+    GlIterV C rd nm (gen ^ i) xm head qrow nqrow tabs := by
   obtain ⟨t, cur, claim, t', cs, es, S, hl, hel, h4, ht, hS, hcur, hcl, hcs, hes, hrs, ht', hst',
     hc', hf'⟩ := hI
   have e3 : gen ^ i * gen ^ i * gen ^ i = gen ^ (3 * i) := by ring

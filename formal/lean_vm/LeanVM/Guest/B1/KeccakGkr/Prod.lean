@@ -12,20 +12,23 @@ public import LeanVM.Protocol.Keccak.Rmfe
 public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Fs.Templates
-import LeanVM.Guest.B1.KeccakGkr.Lib
+public import LeanVM.Guest.B1.KeccakGkr.Lib
 import VCVio.EvalDist.ProbabilityNotation
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The product polynomial
 
 Position `k < 47` (`PPos`): the coefficient read into `a` (`cursor[k]`); with a full queue first
-the permutation of the waiting scalars (`kc`: its nine message values, the token it continues and
-its first output), the first one after the padding run (`pad`, `padRunT`); the coefficient packed
-(`fs_pack` from `fb`), the reader `Σ_{i ∈ idx} μ_i` (a chain of additions from `rb`, `readerT`), the
-product `r = reader·a` and the running projection `acc = accPrev + r` (`prodPosT`).
-`prodPos_facts` reads the facts off a position; `spChain_sound` follows the sponge through the
-positions (its token and its waiting cells, `SpOk`).
+the permutation of the waiting scalars (`kc`: its eight rate values, the first of the five
+capacity values it reads and the first of its thirteen outputs, its value slots at the padding
+run's zeros `z`, `z + 1`), the first one after the five loads of the state's cells `8..12` through
+the sponge's pointer and the padding run (`ld`, `stLoadT`, `padRunT (z - 1)`); the coefficient
+packed (`fs_pack` from `fb`), the reader `Σ_{i ∈ idx} μ_i` (a chain of additions from `rb`,
+`readerT`), the product `r = reader·a` and the running projection `acc = accPrev + r`
+(`prodPosT`). `prodPos_facts` reads the facts off a position; `spChain_sound` follows the sponge
+through the positions (its capacity values and its waiting cells, `SpOk`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -41,7 +44,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 /-- One position of the product's section: its value numbers. -/
 structure PPos where
   a : ℕ
-  pad : Option ℕ
+  ld : Option ℕ
   kc : Option (List ℕ × ℕ × ℕ)
   fb : ℕ
   idx : List ℕ
@@ -68,14 +71,14 @@ def readerOut (muB : ℕ) (idx : List ℕ) (rb : ℕ) : ℕ :=
   | [i] => muB + i
   | _ => rb + idx.length - 2
 
-/-- Position `k`. -/
-def prodPosT (cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
+/-- Position `k`, the sponge's pointer `fs`, the padding run's first zero `z`. -/
+def prodPosT (fs cur : V) (muB z k : ℕ) (p : PPos) : List Stmt :=
   [.atom (.load (.n p.a) cur k)] ⧺
-    (match p.pad with
-      | some b => padRunT b
+    (match p.ld with
+      | some b => stLoadT fs b ⧺ padRunT (z - 1)
       | none => []) ⧺
     (match p.kc with
-      | some (ins, t, o) => [permA (ins.map .n) (.n t) [.n o, .n (o + 1), .n (o + 2)]]
+      | some (ins, cb, o) => [permA (ins.map .n ++ vRun cb 5) (vRun o 13) z]
       | none => []) ⧺
     fsPackT (.n p.a) p.fb dsObserve ⧺ readerT muB p.idx p.rb ⧺
     [.atom (.mul (.n p.r) (.n (readerOut muB p.idx p.rb)) (.n p.a))] ⧺
@@ -84,12 +87,12 @@ def prodPosT (cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
       | none => [])
 
 /-- The positions of a table from position `k`. -/
-def prodTFrom (cur : V) (muB : ℕ) : ℕ → List PPos → List Stmt
+def prodTFrom (fs cur : V) (muB z : ℕ) : ℕ → List PPos → List Stmt
   | _, [] => []
-  | k, p :: ps => prodPosT cur muB k p ++ prodTFrom cur muB (k + 1) ps
+  | k, p :: ps => prodPosT fs cur muB z k p ++ prodTFrom fs cur muB z (k + 1) ps
 
 /-- The section: the positions of a table. -/
-def prodT (cur : V) (muB : ℕ) (tab : List PPos) : List Stmt := prodTFrom cur muB 0 tab
+def prodT (fs cur : V) (muB z : ℕ) (tab : List PPos) : List Stmt := prodTFrom fs cur muB z 0 tab
 
 /-! ## The reader -/
 
@@ -140,25 +143,34 @@ theorem allAtoms_fsPackT (x : V) (b t : ℕ) : AllAtoms (fsPackT x b t) := by
   rcases hs with rfl | rfl <;> exact ⟨_, rfl⟩
 
 /-- The facts of position `k`. -/
-theorem prodPos_facts {cur : V} {muB k : ℕ} {p : PPos}
-    (H : ∀ a, Stmt.atom a ∈ prodPosT cur muB k p → a.Holds rd σ) :
+theorem prodPos_facts {fs cur : V} {muB z k : ℕ} {p : PPos}
+    (H : ∀ a, Stmt.atom a ∈ prodPosT fs cur muB z k p → a.Holds rd σ) :
     LoadHolds rd (σ cur) k (σ (.n p.a)) ∧
-    (∀ ins t o, p.kc = some (ins, t, o) →
-      (Atom.keccak (ins.map .n) (.n t) [.n o, .n (o + 1), .n (o + 2)] 0 fsFlags).Holds rd σ) ∧
+    (∀ b, p.ld = some b → StLoadOk rd σ fs b ∧ PadRunOk σ (z - 1)) ∧
+    (∀ ins cb o, p.kc = some (ins, cb, o) →
+      (Atom.keccak (ins.map .n ++ vRun cb 5 ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) ∧
     FsPackOk σ (.n p.a) p.fb dsObserve ∧
     (∀ a, Stmt.atom a ∈ readerT muB p.idx p.rb → a.Holds rd σ) ∧
     σ (.n p.r) = σ (.n (readerOut muB p.idx p.rb)) * σ (.n p.a) ∧
     (∀ q, p.accPrev = some q → σ (.n p.acc) = σ (.n q) + σ (.n p.r)) := by
   have hm : ∀ a, (Stmt.atom a ∈ fsPackT (.n p.a) p.fb dsObserve ∨
-      Stmt.atom a ∈ readerT muB p.idx p.rb) → Stmt.atom a ∈ prodPosT cur muB k p := by
+      Stmt.atom a ∈ readerT muB p.idx p.rb) → Stmt.atom a ∈ prodPosT fs cur muB z k p := by
     intro a ha
     simp only [prodPosT, List.mem_append]
     rcases ha with ha | ha
     · exact Or.inl (Or.inl (Or.inl (Or.inr ha)))
     · exact Or.inl (Or.inl (Or.inr ha))
-  refine ⟨?_, ?_, ?_, fun a ha ↦ H a (hm a (Or.inr ha)), ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, fun a ha ↦ H a (hm a (Or.inr ha)), ?_, ?_⟩
   · exact H (.load (.n p.a) cur k) (by simp [prodPosT])
-  · intro ins t o hk
+  · intro b hb
+    refine ⟨fun j hj ↦ H (.load (.n (b + j)) fs (8 + j))
+      (by interval_cases j <;> simp [prodPosT, hb, stLoadT]), ?_⟩
+    exact ⟨H (.const (.n (z - 1)) keccakPadValue) (by simp [prodPosT, hb, padRunT]),
+      H (.const (.n (z - 1 + 1)) 0) (by simp [prodPosT, hb, padRunT]),
+      H (.const (.n (z - 1 + 2)) 0) (by simp [prodPosT, hb, padRunT]),
+      H (.const (.n (z - 1 + 3)) 0) (by simp [prodPosT, hb, padRunT]),
+      H (.const (.n (z - 1 + 4)) 0) (by simp [prodPosT, hb, padRunT])⟩
+  · intro ins cb o hk
     exact H _ (by simp [prodPosT, hk, permA])
   · have := (holdsList_atoms (C := fun _ _ _ ↦ True) (allAtoms_fsPackT (.n p.a) p.fb dsObserve) True
       (fun _ ↦ False)).2 ⟨fun a ha ↦ H a (hm a (Or.inl ha)), trivial⟩
@@ -167,18 +179,18 @@ theorem prodPos_facts {cur : V} {muB k : ℕ} {p : PPos}
   · intro q hq
     exact H (.add (.n p.acc) (.n q) (.n p.r)) (by simp [prodPosT, hq])
 
-theorem prodTFrom_cons_mem {cur : V} {muB k : ℕ} {p : PPos} {ps : List PPos}
-    (H : ∀ a, Stmt.atom a ∈ prodTFrom cur muB k (p :: ps) → a.Holds rd σ) :
-    (∀ a, Stmt.atom a ∈ prodPosT cur muB k p → a.Holds rd σ) ∧
-      ∀ a, Stmt.atom a ∈ prodTFrom cur muB (k + 1) ps → a.Holds rd σ :=
+theorem prodTFrom_cons_mem {fs cur : V} {muB z k : ℕ} {p : PPos} {ps : List PPos}
+    (H : ∀ a, Stmt.atom a ∈ prodTFrom fs cur muB z k (p :: ps) → a.Holds rd σ) :
+    (∀ a, Stmt.atom a ∈ prodPosT fs cur muB z k p → a.Holds rd σ) ∧
+      ∀ a, Stmt.atom a ∈ prodTFrom fs cur muB z (k + 1) ps → a.Holds rd σ :=
   ⟨fun a ha ↦ H a (by rw [prodTFrom]; exact List.mem_append_left _ ha),
     fun a ha ↦ H a (by rw [prodTFrom]; exact List.mem_append_right _ ha)⟩
 
 /-! ## The loads -/
 
 /-- Position `k + j` reads its coefficient at `cur·g^(k + j)`. -/
-theorem prodTFrom_loads {cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ),
-    (∀ a, Stmt.atom a ∈ prodTFrom cur muB k ps → a.Holds rd σ) →
+theorem prodTFrom_loads {fs cur : V} {muB z : ℕ} : ∀ (ps : List PPos) (k : ℕ),
+    (∀ a, Stmt.atom a ∈ prodTFrom fs cur muB z k ps → a.Holds rd σ) →
     ∀ j (hj : j < ps.length), LoadHolds rd (σ cur) (k + j) (σ (.n ps[j].a))
   | [], _, _, j, hj => absurd hj (by simp)
   | p :: ps, k, H, j, hj => by
@@ -189,6 +201,17 @@ theorem prodTFrom_loads {cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ),
       rw [show k + 1 + j = k + (j + 1) by omega] at this
       simpa using this
 
+/-- A position's loads of the state's cells through the pointer `fs`. -/
+theorem prodTFrom_ld {fs cur : V} {muB z : ℕ} : ∀ (ps : List PPos) (k : ℕ),
+    (∀ a, Stmt.atom a ∈ prodTFrom fs cur muB z k ps → a.Holds rd σ) →
+    ∀ p ∈ ps, ∀ b, p.ld = some b → StLoadOk rd σ fs b ∧ PadRunOk σ (z - 1)
+  | [], _, _, _, hp => absurd hp (by simp)
+  | p :: ps, k, H, q, hq => by
+    obtain ⟨H0, H1⟩ := prodTFrom_cons_mem H
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact (prodPos_facts H0).2.1
+    · exact prodTFrom_ld ps (k + 1) H1 q hq
+
 /-! ## The sponge -/
 
 /-- The cell values of waiting scalars, in order. -/
@@ -197,22 +220,23 @@ def pendCellsV (pv : List (V × V)) : List V := pv.flatMap fun c ↦ [c.1, c.2]
 /-- The cells a position's `fs_pack` writes. -/
 def cellsOfPos (p : PPos) : V × V := (.n p.fb, .n (p.fb + 1))
 
-/-- One position on the guest's sponge (its token, its waiting cells), the zero cell `z`: with a
-full queue, the permutation of the waiting cells continuing the token first. -/
-def spStep (z : ℕ) (st : V × List (V × V)) (p : PPos) : Option (V × List (V × V)) :=
+/-- One position on the guest's sponge (its capacity values, its waiting cells): with a full
+queue, the permutation of the waiting cells and the capacity first, its output run's cells `8..12`
+the next capacity. -/
+def spStep (st : List V × List (V × V)) (p : PPos) : Option (List V × List (V × V)) :=
   match p.kc with
-  | some (ins, t, o) =>
-      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ++ [.n z] ∧ V.n t = st.1 then
-        some (.n (o + 2), [cellsOfPos p])
+  | some (ins, cb, o) =>
+      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ∧ vRun cb 5 = st.1 then
+        some (vRun (o + 8) 5, [cellsOfPos p])
       else none
   | none => if st.2.length < 4 then some (st.1, st.2 ++ [cellsOfPos p]) else none
 
 /-- The positions on the guest's sponge. -/
-def spChain (z : ℕ) : V × List (V × V) → List PPos → Option (V × List (V × V))
+def spChain : List V × List (V × V) → List PPos → Option (List V × List (V × V))
   | st, [] => some st
   | st, p :: ps =>
-      match spStep z st p with
-      | some st' => spChain z st' ps
+      match spStep st p with
+      | some st' => spChain st' ps
       | none => none
 
 /-- The waiting scalars against their cells' values: the scalar's rate cells. -/
@@ -222,10 +246,10 @@ def PendOk (σ : Val) : List (E × ℕ) → List (V × V) → Prop
       (σ c.1, σ c.2) = Keccak.scalarCells q.1 q.2 ∧ PendOk σ qs cs
   | _, _ => False
 
-/-- The sponge `s` against the guest's cells: its token names `s.state`, and its waiting cells
-are `s.pend`'s. -/
-def SpOk (rd : Reader) (σ : Val) (s : Fs) (st : V × List (V × V)) : Prop :=
-  rd.TokenOf (σ st.1) s.state ∧ PendOk σ s.pend st.2
+/-- The sponge `s` against the guest's values: its capacity values hold `capOf s.state`, and its
+waiting cells are `s.pend`'s. -/
+def SpOk (σ : Val) (s : Fs) (st : List V × List (V × V)) : Prop :=
+  CapV σ st.1 s.state ∧ PendOk σ s.pend st.2
 
 theorem pendOk_length : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk σ qs cs →
     qs.length = cs.length
@@ -256,46 +280,38 @@ theorem pendOk_cells : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk �
   | [], _ :: _, h => h.elim
   | _ :: _, [], h => h.elim
 
-/-- **A permutation of the guest's cells**: on the waiting cells (zeros past them) continuing the
-token, its words are the sponge's next permutation's challenge and second cell, and a token
-naming it. -/
-theorem spOk_perm (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {s : Fs}
-    {st : V × List (V × V)} (h : SpOk rd σ s st) {ins : List V} {c d t' : E}
-    (hk : PermR rd (σ st.1) (ins.map σ) c d t') {zs : List V}
-    (hin : ins = pendCellsV st.2 ++ zs)
-    (hz : zs.map σ = List.replicate (9 - 2 * st.2.length) 0) (hl : st.2.length ≤ 4) :
-    c = challengeOf s.perm ∧ d = powCell s.perm ∧ rd.TokenOf t' s.perm := by
+/-- **A permutation of a full queue**: on the waiting cells and the capacity values, its output run
+from `o` is a run of `s.perm`. -/
+theorem spOk_perm_full {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st)
+    (hl : st.2.length = 4) {o z : ℕ} (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hk : (Atom.keccak (pendCellsV st.2 ++ st.1 ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 13) s.perm := by
   have hlen := pendOk_length h.2
-  have hm : ins.map σ = permMsgs s.pend := by
-    rw [permMsgs_eq _ (by omega), hin, List.map_append, pendOk_cells h.2, hz, hlen]
-  rw [hm] at hk
-  exact hk.sound hf hrows (by omega) h.1
+  exact permV (by rw [pendOk_cells h.2, rateOf_full (by omega)]) h.1 hz hk
 
 /-- One position on the sponge. -/
-theorem spStep_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {z : ℕ}
-    (hz : σ (.n z) = 0) {st st' : V × List (V × V)} {p : PPos} (hs : spStep z st p = some st')
-    {s : Fs} (h : SpOk rd σ s st)
-    (hk : ∀ ins t o, p.kc = some (ins, t, o) →
-      (Atom.keccak (ins.map .n) (.n t) [.n o, .n (o + 1), .n (o + 2)] 0 fsFlags).Holds rd σ)
+theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep st p = some st')
+    {s : Fs} (h : SpOk σ s st) {z : ℕ} (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hk : ∀ ins cb o, p.kc = some (ins, cb, o) →
+      (Atom.keccak (ins.map .n ++ vRun cb 5 ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ)
     (hp : FsPackOk σ (.n p.a) p.fb dsObserve) :
-    SpOk rd σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
+    SpOk σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
   have hcells : (σ (cellsOfPos p).1, σ (cellsOfPos p).2) =
       Keccak.scalarCells (σ (.n p.a)) dsObserve := fsPackT_cells hp
   have hlen := pendOk_length h.2
   unfold spStep at hs
   split at hs
-  · rename_i ins t o hkc
+  · rename_i ins cb o hkc
     split at hs
     · rename_i hc
       cases hs
-      obtain ⟨hl4, hin, ht⟩ := hc
-      have hk' := hk ins t o hkc
-      rw [ht] at hk'
-      obtain ⟨-, -, htok⟩ := spOk_perm hf hrows h hk'.2.2 (zs := [.n z]) hin
-        (by rw [hl4]; simp [hz]) (by omega)
+      obtain ⟨hl4, hin, hcb⟩ := hc
+      have hk' := hk ins cb o hkc
+      rw [hin, hcb] at hk'
+      have hrun := spOk_perm_full h hl4 hz hk'
       have hfull : s.pend.length = rateScalars := by rw [hlen, hl4]; rfl
       simp only [Fs.absorb, hfull, ↓reduceIte]
-      exact ⟨htok, hcells, trivial⟩
+      exact ⟨(runOf_vRun hrun).2.2, hcells, trivial⟩
     · cases hs
   · split at hs
     · rename_i hl
@@ -305,24 +321,23 @@ theorem spStep_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {z : �
       exact ⟨h.1, pendOk_append h.2 hcells⟩
     · cases hs
 
-/-- **The positions on the sponge**: from the guest's cells of `s`, the positions absorb their
-coefficients, to the cells `spChain` computes. -/
-theorem spChain_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {z : ℕ}
-    (hz : σ (.n z) = 0) {cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ)
-    (st stF : V × List (V × V)) (s : Fs), spChain z st ps = some stF → SpOk rd σ s st →
-    (∀ a, Stmt.atom a ∈ prodTFrom cur muB k ps → a.Holds rd σ) →
-    SpOk rd σ (s.absorbAll (ps.map fun p ↦ σ (.n p.a)) dsObserve) stF
-  | [], _, st, stF, s, hc, h, _ => by
+/-- **The positions on the sponge**: from the guest's values of `s`, the positions absorb their
+coefficients, to the values `spChain` computes. -/
+theorem spChain_sound {fs cur : V} {muB z : ℕ} : ∀ (ps : List PPos) (k : ℕ)
+    (st stF : List V × List (V × V)) (s : Fs), spChain st ps = some stF → SpOk σ s st →
+    (σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) →
+    (∀ a, Stmt.atom a ∈ prodTFrom fs cur muB z k ps → a.Holds rd σ) →
+    SpOk σ (s.absorbAll (ps.map fun p ↦ σ (.n p.a)) dsObserve) stF
+  | [], _, st, stF, s, hc, h, _, _ => by
     simp only [spChain, Option.some.injEq] at hc
     subst hc; exact h
-  | p :: ps, k, st, stF, s, hc, h, H => by
+  | p :: ps, k, st, stF, s, hc, h, hz, H => by
     obtain ⟨H0, H1⟩ := prodTFrom_cons_mem H
-    obtain ⟨-, hk, hp, -⟩ := prodPos_facts H0
+    obtain ⟨-, -, hk, hp, -⟩ := prodPos_facts H0
     simp only [spChain] at hc
     split at hc
     · rename_i st' hs
-      exact spChain_sound hf hrows hz ps (k + 1) st' stF _ hc
-        (spStep_sound hf hrows hz hs h hk hp) H1
+      exact spChain_sound ps (k + 1) st' stF _ hc (spStep_sound hs h hz hk hp) hz H1
     · cases hc
 
 /-! ## The projection -/
@@ -348,15 +363,15 @@ def accLast : Option ℕ → List PPos → Option ℕ
   | _, p :: ps => accLast (some p.acc) ps
 
 /-- **The running sum**: the readers times the coefficients. -/
-theorem accOk_sound {cur : V} {muB : ℕ} {R : ℕ → List ℕ} : ∀ (ps : List PPos) (prev : Option ℕ)
+theorem accOk_sound {fs cur : V} {muB z : ℕ} {R : ℕ → List ℕ} : ∀ (ps : List PPos) (prev : Option ℕ)
     (k : ℕ), accOk R prev k ps = true →
-    (∀ a, Stmt.atom a ∈ prodTFrom cur muB k ps → a.Holds rd σ) →
+    (∀ a, Stmt.atom a ∈ prodTFrom fs cur muB z k ps → a.Holds rd σ) →
     ov σ (accLast prev ps) = ov σ prev + ((List.range ps.length).map fun j ↦
       ((R (k + j)).map fun i ↦ σ (.n (muB + i))).sum * σ (.n (ps.getD j default).a)).sum
   | [], prev, _, _, _ => by simp [accLast]
   | p :: ps, prev, k, hok, H => by
     obtain ⟨H0, H1⟩ := prodTFrom_cons_mem H
-    obtain ⟨-, -, -, hrd, hr, hacc⟩ := prodPos_facts H0
+    obtain ⟨-, -, -, -, hrd, hr, hacc⟩ := prodPos_facts H0
     simp only [accOk, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, Bool.or_eq_true,
       Option.isSome_iff_ne_none] at hok
     obtain ⟨⟨⟨⟨hprev, hidx⟩, hne⟩, hfirst⟩, hrest⟩ := hok

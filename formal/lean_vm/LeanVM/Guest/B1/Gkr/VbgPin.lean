@@ -25,8 +25,7 @@ them.
 
 * `vbgW_iff`: its condition (`VbgW`; `VbgFourW`, `VbgTwoW` the root-most layer at an even and an
   odd depth, `VbgTailW` the rest), `vc`, then the kernel compares;
-* `vbgW_val`: a valuation of the pinned body, holding the pins;
-* `vbgW_rel`: the pinned relation gives `verify_bus_gkr`'s.
+* `vbgW_val`: a valuation of the pinned body, holding the pins.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -87,11 +86,11 @@ def vbgPinVs : List V :=
     .n (val% «verify_bus_gkr» "four_bounds"), .n (val% «verify_bus_gkr» "four_rem"),
     .n (val% «verify_bus_gkr» "odd_g~0"), .n (val% «verify_bus_gkr» "odd_g"),
     .n (val% «verify_bus_gkr» "start_g"), .n (val% «verify_bus_gkr» "nxt"),
-    .n (val% «verify_bus_gkr» "s28#1"), .n (val% «verify_bus_gkr» "n_four~0"),
+    .n (val% «verify_bus_gkr» "s27#1"), .n (val% «verify_bus_gkr» "n_four~0"),
     .n (val% «verify_bus_gkr» "n_four"), .n (val% «verify_bus_gkr» "rem_g~0"),
     .n (val% «verify_bus_gkr» "rem_g"), .n (val% «verify_bus_gkr» "done"),
     .n (val% «verify_bus_gkr» "last"), .n (val% «verify_bus_gkr» "final_point_row"),
-    .n (val% «verify_bus_gkr» "s36#1"), .n (val% «verify_bus_gkr» "s36#2"),
+    .n (val% «verify_bus_gkr» "s35#1"), .n (val% «verify_bus_gkr» "s35#2"),
     .n (val% «verify_bus_gkr» "leaves")]
 
 /-- A pinned value, by its place in `vbgPinVs`. -/
@@ -106,17 +105,17 @@ noncomputable def vbgFnW : Fn :=
 
 /-- The rest, its values pinned: `n_four`, `rem_g`, the radix-four layers, the last slot, the
 point's copy and the values' buffer. -/
-def VbgTailW (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
+def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
   p.np = p.bnd * gmu ∧ LoadHolds rd p.np 0 p.nfour ∧ p.rp2 = p.rem * gmu ∧
   LoadHolds rd p.rp2 0 p.remg ∧
   (∃ j, p.oddg = ofK (addressOfIndex j) ∧ ∃ (_ : j < 2),
-    coreProgram.Rel rd [glsName 0, glsName 1][j]
+    Cl [glsName 0, glsName 1][j]
       [p.layers, p.rounds, p.pts, p.nfour, p.remg, p.start, gmu, tabs, stream] [p.done]) ∧
   p.last = p.layers * vbgLast p.nfour p.remg p.start ∧
   ∃ x397, LoadHolds rd p.last 1 x397 ∧
   p.fpr = p.pts * pow40 (sqE (sqE p.nfour) * p.remg * gen) ∧
   p.c408 = 1 + gmu ∧ p.one = 1 ∧ IsInK p.c408 ∧
-  (p.c408 ≠ 0 → coreProgram.Rel rd vbgLoopName [p.one, gmu, zeta, p.fpr] []) ∧
+  (p.c408 ≠ 0 → Cl vbgLoopName [p.one, gmu, zeta, p.fpr] []) ∧
   ∃ x411, LoadHolds rd p.last 2 x411 ∧ LoadHolds rd p.leaves 0 x411 ∧
   ∃ x412, LoadHolds rd p.last 3 x412 ∧ LoadHolds rd p.leaves 1 x412 ∧
   ∃ x413, LoadHolds rd p.last 4 x413 ∧ LoadHolds rd p.leaves 2 x413 ∧
@@ -124,7 +123,7 @@ def VbgTailW (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPins) (rets : List
 
 /-- The radix-four root layer (an even depth), from the combiner's state `C`, its values pinned,
 then the rest. -/
-def VbgFourW (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
+def VbgFourW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
     (p : VbgPins) (rets : List E) : Prop :=
   ∃ x224, LoadHolds rd cur 2 x224 ∧ ∃ x228, LoadHolds rd cur 3 x228 ∧
   ∃ x232, LoadHolds rd cur 4 x232 ∧ ∃ x236, LoadHolds rd cur 5 x236 ∧
@@ -148,11 +147,11 @@ def VbgFourW (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tab
   LoadHolds rd p.nxt 3 (glVal x243 x247 x251 x255 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
   LoadHolds rd p.nxt 4 (glVal x262 x266 x270 x274 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
   LoadHolds rd p.nxt 5 (word 8 0) ∧
-  VbgTailW rd gmu zeta tabs stream p rets
+  VbgTailW Cl rd gmu zeta tabs stream p rets
 
 /-- The binary root layer (an odd depth), from the combiner's state `C`, its values pinned, then
 the rest. -/
-def VbgTwoW (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
+def VbgTwoW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
     (p : VbgPins) (rets : List E) : Prop :=
   ∃ x330, LoadHolds rd cur 2 x330 ∧ ∃ x334, LoadHolds rd cur 3 x334 ∧
   ∃ x338, LoadHolds rd cur 4 x338 ∧ ∃ x342, LoadHolds rd cur 5 x342 ∧
@@ -169,10 +168,10 @@ def VbgTwoW (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs
   LoadHolds rd p.nxt 3 (x338 + cellsOfState Y0 false 0 * (x338 + x342)) ∧
   LoadHolds rd p.nxt 4 (x349 + cellsOfState Y0 false 0 * (x349 + x353)) ∧
   LoadHolds rd p.nxt 5 (word 8 0) ∧
-  VbgTailW rd gmu zeta tabs stream p rets
+  VbgTailW Cl rd gmu zeta tabs stream p rets
 
 /-- **`verify_bus_gkr`'s condition, its values pinned.** -/
-def VbgW (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
+def VbgW (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
   p.lsz = sqE (sqE (gmu * word 4 0) * (gmu * word 4 0)) ∧ StoresV rd (vbgSizeStores p.sizes) (
   ∃ x80 x81, LoadHolds rd gmu 0 x81 ∧ word 4294967296 0 = gmu * x80 ∧
   ∃ x82, LoadHolds rd x80 0 x82 ∧
@@ -185,13 +184,13 @@ def VbgW (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : 
   StoresV rd (vbgTabs p.odd p.bnd p.rem) (
   p.op = p.odd * gmu ∧ LoadHolds rd p.op 0 p.oddg ∧ word 4 0 = p.start * p.oddg ∧
   p.nxt = p.layers * sqE (sqE p.start * p.start) ∧ p.c223 = p.oddg + 1 ∧ IsInK p.c223 ∧
-  (p.c223 = 0 → VbgFourW rd fs0 cur x89 x94 C gmu zeta tabs stream p rets) ∧
-  (p.c223 ≠ 0 → VbgTwoW rd fs0 cur x89 x94 C gmu zeta tabs stream p rets)))
+  (p.c223 = 0 → VbgFourW Cl rd fs0 cur x89 x94 C gmu zeta tabs stream p rets) ∧
+  (p.c223 ≠ 0 → VbgTwoW Cl rd fs0 cur x89 x94 C gmu zeta tabs stream p rets)))
 
 /-- **`verify_bus_gkr`'s body, its values pinned, is its condition.** -/
-theorem vbgW_iff (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) :
-    vbgFnW.Sem (coreProgram.Rel rd) rd ([fs0, cur, gmu, zeta, tabs, stream] ++ p.vals) rets ↔
-      VbgW rd fs0 cur gmu zeta tabs stream p rets := by
+theorem vbgW_iff (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) :
+    vbgFnW.Sem Cl rd ([fs0, cur, gmu, zeta, tabs, stream] ++ p.vals) rets ↔
+      VbgW Cl rd fs0 cur gmu zeta tabs stream p rets := by
   simp only [VbgPins.vals, List.cons_append, List.nil_append]
   unfold vbgFnW vbgPinVs
   vc [word_gen, word_zero, word_one]
@@ -219,13 +218,6 @@ theorem vbgW_val {C : CallRel} {rd : Reader} {args : List E} {p : VbgPins} {rets
 theorem vbg_find : coreProgram.find? fn_idx% «verify_bus_gkr» = some (fn% «verify_bus_gkr») :=
   coreProgram_find?_nth (j := idx% «verify_bus_gkr») (f := fn% «verify_bus_gkr») (by kernel_rfl)
     (by kernel_rfl)
-
-/-- **The pinned relation gives `verify_bus_gkr`'s.** -/
-theorem vbgW_rel {rd : Reader} {args : List E} {p : VbgPins} {rets : List E}
-    (h : vbgFnW.Sem (coreProgram.Rel rd) rd (args ++ p.vals) rets) :
-    coreProgram.Rel rd fn_idx% «verify_bus_gkr» args rets := by
-  obtain ⟨σ, hp, -, hh⟩ := vbgW_val h
-  exact (rel_iff_sem vbg_find args rets).mpr ⟨σ, hp, hh⟩
 
 end
 end LeanVM.Guest.B1.Tables

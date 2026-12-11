@@ -65,9 +65,9 @@ def kcPart (rs xs : List E) (ps : List ℕ) : E :=
 def kcOut (rs xs : List E) : E :=
   kcQuarter rs 0 * kcPart rs xs (List.range' 0 32) + kcQuarter rs 1 * kcPart rs xs (List.range' 32 3)
 
-/-- The input words' sum, on quarters `1` (places `35 … 50`) and `2` (places `51 … 75`). -/
+/-- The input words' sum, on quarters `1` (places `35 … 50`) and `2` (places `51 … 55`). -/
 def kcIn (rs xs : List E) : E :=
-  kcQuarter rs 1 * kcPart rs xs (List.range' 35 16) + kcQuarter rs 2 * kcPart rs xs (List.range' 51 25)
+  kcQuarter rs 1 * kcPart rs xs (List.range' 35 16) + kcQuarter rs 2 * kcPart rs xs (List.range' 51 5)
 
 /-! ## The equality table -/
 
@@ -110,7 +110,7 @@ theorem kcWt_eq {rs : List E} (h : rs.length = keccakWordBits) {p : ℕ}
       ((eqKernel rs).drop keccakInputBase).take keccakInputWords).getD p 0 := by
   have hW := eqKernel_length' h
   have hO : keccakOutputWords = 35 := rfl
-  have hI : keccakInputWords = 41 := rfl
+  have hI : keccakInputWords = 21 := rfl
   have hB : keccakInputBase = 48 := rfl
   rw [hO, hI] at hp
   rw [kcWt, kcIdx, hO, hI, hB]
@@ -173,7 +173,7 @@ theorem kcIn_eq {rs : List E} (h : rs.length = keccakWordBits) {outs ins : List 
     kcIn rs (outs ++ ins) = dot (((eqKernel rs).drop keccakInputBase).take keccakInputWords) ins := by
   have hW := eqKernel_length' h
   have hO : keccakOutputWords = 35 := rfl
-  have hI : keccakInputWords = 41 := rfl
+  have hI : keccakInputWords = 21 := rfl
   have hB : keccakInputBase = 48 := rfl
   rw [hO] at ho
   rw [hI] at hi ⊢
@@ -183,16 +183,16 @@ theorem kcIn_eq {rs : List E} (h : rs.length = keccakWordBits) {outs ins : List 
   have hidx : ∀ v, kcIdx (35 + v) = 48 + v := fun v ↦ by
     rw [kcIdx, ite_eq_right (by rw [hO]; omega), hO, hB, Nat.add_sub_cancel_left]
   rw [dot_eq _ _ (by simp [hW, hi]), List.length_take, List.length_drop, hW,
-    show min 41 (128 - 48) = 16 + 25 from rfl, sum_range_add, kcIn, kcPart_eq, kcPart_eq, mul_sum, mul_sum]
+    show min 21 (128 - 48) = 16 + 5 from rfl, sum_range_add, kcIn, kcPart_eq, kcPart_eq, mul_sum, mul_sum]
   refine congrArg₂ (· + ·) ?_ ?_
   · refine sum_congr rfl fun v hv ↦ ?_
     have := mem_range.mp hv
-    rw [hidx, hx, getD_take_lt _ (by omega : v < 41), getD_drop',
+    rw [hidx, hx, getD_take_lt _ (by omega : v < 21), getD_drop',
       ← kc_eq h (by unfold keccakWordBits; omega), show (48 + v) / 32 = 1 by omega]
     ring
   · refine sum_congr rfl fun v hv ↦ ?_
     have := mem_range.mp hv
-    rw [show 51 + v = 35 + (16 + v) by omega, hidx, hx, getD_take_lt _ (by omega : 16 + v < 41), getD_drop',
+    rw [show 51 + v = 35 + (16 + v) by omega, hidx, hx, getD_take_lt _ (by omega : 16 + v < 21), getD_drop',
       ← kc_eq h (by unfold keccakWordBits; omega), show (48 + (16 + v)) / 32 = 2 by omega]
     ring
 

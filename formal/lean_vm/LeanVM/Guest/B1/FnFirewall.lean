@@ -25,7 +25,6 @@ import LeanVM.Guest.B1.Sig.SpLayerLinks0
 import LeanVM.Guest.B1.Sig.SpLayerLinks1
 import LeanVM.Guest.B1.Sig.SpLayerLinks2
 import LeanVM.Guest.B1.Sig.SpLayerLinks3
-import LeanVM.Guest.B1.Sig.SpLayerLinks4
 import LeanVM.Guest.B1.Sig.SpLayerLinksAll
 import LeanVM.Guest.B1.Sig.SpLayerMeaning
 import LeanVM.Guest.B1.Sig.SphincsRef
@@ -34,9 +33,9 @@ import LeanVM.Guest.B1.Sig.SphincsLinksAll
 import LeanVM.Guest.B1.Sig.SphincsMdBits
 import LeanVM.Guest.B1.Sig.SphincsDigest
 import LeanVM.Guest.B1.Sig.SphincsVerify
-import LeanVM.Guest.B1.Sig.LinkAt
-import LeanVM.Guest.B1.Sig.XmssAt
-import LeanVM.Guest.B1.Sig.SphincsAt
+import LeanVM.Guest.B1.Sig.XmssRef
+import LeanVM.Guest.B1.Sig.XmssLinks
+import LeanVM.Guest.B1.Sig.XmssLinksAll
 
 import LeanVM.Guest.B1.Merkle.CapLinks
 import LeanVM.Guest.B1.Merkle.CapRef

@@ -17,7 +17,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The pack rounds (`keccak_layer`)
 
-`keccak_layer` writes the record `rounds` (the token after the squeeze, the cursor past the
+`keccak_layer` writes the record `rounds` (the address of the squeeze's run, the cursor past the
 product and the product's value at `s`), runs
 `keccak_layer__L1_loop0`/`keccak_layer__L0_loop0` for `xs = g^j`, `j < ⌊y/8⌋` (`Pack8Step`: eight
 rounds on the coordinates `8j ..`), then `keccak_layer__L1_loop1`/`keccak_layer__L0_loop1` for `x1 =
@@ -25,8 +25,8 @@ g^k`, `k < y % 8`, on `rounds·g^⌊y/8⌋` (`PackRemStep`: one round on the coo
 and reads the record `rounds·g^⌊y/8⌋·g^(y % 8)`.
 
 * `PackInv j n`: after `j` records and `n` coordinates, the messages and challenges so far, the
-  record `j`, and `packRunF` of the first `n` coordinates, ending at the state record `j`'s token
-  names; `packInv_extend`: a chain of rounds (`EqChainR`) from record `j` to record `j + 1`
+  record `j`, and `packRunF` of the first `n` coordinates, ending at the state record `j`'s pointer
+  names; `packInv_extend`: a loop's iteration (`PackStep`) from record `j` to record `j + 1`
   extends it;
 * `pack_chain`: the records chain into `packRunF` of the claim's point, the messages read from the
   cursor and the challenges stored at `point`.
@@ -90,36 +90,36 @@ theorem flatMap_pairs_length (msgs : List (E × E)) :
   | cons m ms ih => simp [List.flatMap_cons, ih]; ring
 
 /-- The invariant after `j` records and `n` coordinates: the messages and challenges so far, the
-record `j`, and `packRunF` of the first `n` coordinates from `S₀`, ending at the state its token
+record `j`, and `packRunF` of the first `n` coordinates from `S₀`, ending at the state its pointer
 names. -/
 def PackInv (rd : Reader) (rec pt cur hv : E) (S0 : KeccakState) (pts : List E) (j n : ℕ) :
     Prop :=
   ∃ (msgs : List (E × E)) (chs : List E) (t cl : E) (S : KeccakState), msgs.length = n ∧
     chs.length = n ∧ ReadsAt rd cur (msgs.flatMap fun m ↦ [m.1, m.2]) ∧ ReadsAt rd pt chs ∧
     RoundRec rd (rec * gen ^ j) 0 t (cur * gen ^ (2 * n)) cl ∧
-    packRunF (pts.take n) msgs hv ⟨S0, []⟩ = ((cl, chs), ⟨S, []⟩) ∧ rd.TokenOf t S
+    packRunF (pts.take n) msgs hv ⟨S0, []⟩ = ((cl, chs), ⟨S, []⟩) ∧ PtrOf rd t S
 
 theorem packInv_zero {rec pt cur hv t0 : E} {S0 : KeccakState} {pts : List E}
-    (h0 : RoundRec rd rec 0 t0 cur hv) (ht : rd.TokenOf t0 S0) :
+    (h0 : RoundRec rd rec 0 t0 cur hv) (ht : PtrOf rd t0 S0) :
     PackInv rd rec pt cur hv S0 pts 0 0 :=
   ⟨[], [], t0, hv, S0, rfl, rfl, readsAt_nil _ _, readsAt_nil _ _, by simpa using h0, rfl, ht⟩
 
-/-- **A chain of rounds extends the invariant**: from record `j`, the coordinates `n ..` of the
+/-- **A loop's iteration extends the invariant**: from record `j`, the coordinates `n ..` of the
 point, the messages at the cursor and the challenges at `point·g^n`, to record `j + 1`. -/
-theorem packInv_extend (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec pt cur hv : E}
-    {S0 : KeccakState} {pts : List E} {j n : ℕ}
-    (hI : PackInv rd rec pt cur hv S0 pts j n) {rs : List E} {ms : List (E × E)}
-    {chs' : List E} {t0 t' cur0 cl0 cl' : E}
-    (hrec0 : RoundRec rd (rec * gen ^ j) 0 t0 cur0 cl0)
-    (hrs : ∀ k (hk : k < rs.length), pts[n + k]? = some rs[k]) (hlen : n + rs.length ≤ pts.length)
-    (hms : ReadsAt rd cur0 (ms.flatMap fun m ↦ [m.1, m.2]))
-    (hch : EqChainR rd rs ms cl0 t0 chs' cl' t') (hchs : ReadsAt rd (pt * gen ^ n) chs')
-    (hnext : RoundRec rd (rec * gen ^ j) 1 t' (cur0 * gen ^ (2 * rs.length)) cl') :
-    PackInv rd rec pt cur hv S0 pts (j + 1) (n + rs.length) := by
+theorem packInv_extend {rec pt cur hv : E} {S0 : KeccakState} {pts : List E} {j n m : ℕ}
+    (hI : PackInv rd rec pt cur hv S0 pts j n) {pp : E}
+    (hS : PackStep rd m (rec * gen ^ j) pp (pt * gen ^ n))
+    (hrs : ∀ rs : List E, rs.length = m → ReadsAt rd pp rs →
+      ∀ k (hk : k < rs.length), pts[n + k]? = some rs[k])
+    (hlen : n + m ≤ pts.length) :
+    PackInv rd rec pt cur hv S0 pts (j + 1) (n + m) := by
   obtain ⟨msgs, chs, t, cl, S, hml, hcl, hrm, hrc, hrec, hrun, htk⟩ := hI
+  obtain ⟨t0, cur0, cl0, rs, ms, hrec0, hrl, hmsl, hpp, hms, -, hstep⟩ := hS
   obtain ⟨rfl, hcur, rfl⟩ := roundRec_unique hrec0 hrec
-  obtain ⟨hmsl, hchl⟩ := eqChainR_length hch
-  obtain ⟨S', hrun', htk'⟩ := hch.sound hf hrows htk
+  obtain ⟨S', hrun', hchs, t', hst', hnext⟩ := hstep S htk
+  have hrs' := hrs rs hrl hpp
+  subst hrl
+  have hchl := packRunF_chs_length rs ms cl0 ⟨S, []⟩ hmsl
   have htake : pts.take (n + rs.length) = pts.take n ++ rs := by
     apply List.ext_getElem?
     intro k
@@ -131,13 +131,14 @@ theorem packInv_extend (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec 
       simp only [List.length_take, show min n pts.length = n by omega]
       rcases Nat.lt_or_ge k (n + rs.length) with hk' | hk'
       · simp only [hk', ↓reduceIte]
-        have := hrs (k - n) (by omega)
+        have := hrs' (k - n) (by omega)
         rw [show n + (k - n) = k by omega] at this
         rw [this, List.getElem?_eq_getElem (by omega)]
       · simp only [show ¬ k < n + rs.length by omega, ↓reduceIte]
         rw [List.getElem?_eq_none (by omega)]
-  refine ⟨msgs ++ ms, chs ++ chs', t', cl', S', by simp [hml, hmsl], by simp [hcl, hchl], ?_, ?_,
-    ?_, ?_, htk'⟩
+  refine ⟨msgs ++ ms, chs ++ (packRunF rs ms cl0 ⟨S, []⟩).1.2, t',
+    (packRunF rs ms cl0 ⟨S, []⟩).1.1, S', by simp [hml, hmsl], by simp [hcl, hchl], ?_, ?_, ?_, ?_,
+    hst'.ptrOf⟩
   · rw [List.flatMap_append, readsAt_append, flatMap_pairs_length, hml]
     exact ⟨hrm, hcur ▸ hms⟩
   · rw [readsAt_append, hcl]
@@ -148,7 +149,7 @@ theorem packInv_extend (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec 
     exact this
   · rw [htake, packRunF_append _ _ _ _ _ _ (by simp [hml]; omega), hrun]
     simp only
-    rw [hrun']
+    rw [← hrun']
 
 /-- The coordinates read at `pp·g^n` are the point's from `n`. -/
 theorem coords_of_reads {pp : E} {pts rs : List E} {n : ℕ} (hpp : ReadsAt rd pp pts)
@@ -162,52 +163,34 @@ theorem coords_of_reads {pp : E} {pts rs : List E} {n : ℕ} (hpp : ReadsAt rd p
 theorem gen_pow_pow (j m : ℕ) : (gen ^ j) ^ m = gen ^ (m * j) := by rw [← pow_mul, mul_comm]
 
 /-- **An iteration of the eight-round loop extends the invariant.** -/
-theorem packInv_succ8 (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec pp pt cur hv : E}
-    {S0 : KeccakState} {pts : List E} {j : ℕ}
+theorem packInv_succ8 {rec pp pt cur hv : E} {S0 : KeccakState} {pts : List E} {j : ℕ}
     (hI : PackInv rd rec pt cur hv S0 pts j (8 * j)) (hS : Pack8Step rd rec pp pt (gen ^ j))
     (hpp : ReadsAt rd pp pts) (hj : 8 * j + 8 ≤ pts.length) :
     PackInv rd rec pt cur hv S0 pts (j + 1) (8 * (j + 1)) := by
-  obtain ⟨t0, cur0, cl0, rs, ms, chs, cl', t', hrec0, hrl, hrr, hms, hch, hchs, hnext⟩ :=
-    hS
-  rw [gen_pow_pow] at hrr hchs
-  have := packInv_extend hf hrows hI hrec0 (coords_of_reads hpp hrr (by omega)) (by omega) hms hch hchs
-    (by rw [hrl]; exact hnext)
-  rwa [hrl, show 8 * j + 8 = 8 * (j + 1) by ring] at this
+  unfold Pack8Step at hS
+  simp only [gen_pow_pow] at hS
+  have := packInv_extend hI hS (fun rs hl hr ↦ coords_of_reads hpp hr (by omega)) (by omega)
+  rwa [show 8 * j + 8 = 8 * (j + 1) by ring] at this
 
 /-- **An iteration of the remainder loop extends the invariant.** -/
-theorem packInv_succR (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {rec pp pt cur hv : E}
-    {S0 : KeccakState} {pts : List E} {s k : ℕ}
+theorem packInv_succR {rec pp pt cur hv : E} {S0 : KeccakState} {pts : List E} {s k : ℕ}
     (hI : PackInv rd rec pt cur hv S0 pts (s + k) (8 * s + k))
     (hS : PackRemStep rd (rec * gen ^ s) (pp * gen ^ (8 * s)) (pt * gen ^ (8 * s)) (gen ^ k))
     (hpp : ReadsAt rd pp pts) (hk : 8 * s + k + 1 ≤ pts.length) :
     PackInv rd rec pt cur hv S0 pts (s + k + 1) (8 * s + k + 1) := by
-  obtain ⟨t0, cur0, cl0, r, g1, g2, ch, d, t', hrec0, hr, hms, hp, hst, hnext⟩ := hS
-  rw [mul_assoc, ← pow_add] at hrec0 hr hst hnext
-  have hrr : ReadsAt rd (pp * gen ^ (8 * s + k)) [r] := by
-    intro i hi
-    simp only [List.length_cons, List.length_nil] at hi
-    interval_cases i
-    exact hr
-  have hch : EqChainR rd [r] [(g1, g2)] cl0 t0 [ch] (cl0 + (r + ch) * g1 + (r + ch * ch) * g2)
-      t' := ⟨ch, d, t', [], hp, rfl, rfl, rfl, rfl⟩
-  have hchs : ReadsAt rd (pt * gen ^ (8 * s + k)) [ch] := by
-    intro i hi
-    simp only [List.length_cons, List.length_nil] at hi
-    interval_cases i
-    exact hst
-  have := packInv_extend hf hrows hI hrec0 (coords_of_reads hpp hrr (by simp; omega))
-    (by simp; omega) (by simpa using hms) hch hchs (by simpa using hnext)
-  simpa using this
+  unfold PackRemStep at hS
+  rw [mul_assoc, ← pow_add, mul_assoc, ← pow_add, mul_assoc, ← pow_add] at hS
+  exact packInv_extend hI hS (fun rs hl hr ↦ coords_of_reads hpp hr (by omega)) (by omega)
 
 /-- **The pack rounds**: the loops' records chain into `packRunF` of the claim's point `pts`, the
 messages read from the cursor and the challenges stored at `point`; the last record
 (`rounds·step_g·rem_g`) holds its result. -/
-theorem pack_chain (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first : ℕ}
+theorem pack_chain {first : ℕ}
     (hfirst : first < 2) {rec pp pt sg rg cur hv curL vL t0 tL : E} {S0 : KeccakState}
     {pts : List E} {y : ℕ}
     (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep)) (hy32 : y < 32)
     (hpts : pts.length = y) (hpp : ReadsAt rd pp pts)
-    (h0 : RoundRec rd rec 0 t0 cur hv) (ht0 : rd.TokenOf t0 S0) {tb : E}
+    (h0 : RoundRec rd rec 0 t0 cur hv) (ht0 : PtrOf rd t0 S0) {tb : E}
     (hloop : IsInK (1 + sg) ∧
       (1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt, tb] []))
     (hrem : IsInK (1 + rg) ∧
@@ -217,7 +200,7 @@ theorem pack_chain (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first : 
     ∃ (msgs : List (E × E)) (chs : List E), msgs.length = y ∧
       ReadsAt rd cur (msgs.flatMap fun m ↦ [m.1, m.2]) ∧ ReadsAt rd pt chs ∧ chs.length = y ∧
       curL = cur * gen ^ (2 * y) ∧ ∃ S', packRunF pts msgs hv ⟨S0, []⟩ = ((vL, chs), ⟨S', []⟩) ∧
-        rd.TokenOf tL S' := by
+        PtrOf rd tL S' := by
   have hlt : ∀ m, m < 32 → m < ordG := fun m hm ↦ by unfold ordG; omega
   have hsteps : ∀ j < y / krStep, Pack8Step rd rec pp pt (gen ^ j) := by
     intro j hj
@@ -243,14 +226,14 @@ theorem pack_chain (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first : 
     induction j with
     | zero => exact packInv_zero h0 ht0
     | succ j ih =>
-      exact packInv_succ8 hf hrows (ih (by omega)) (hsteps j (by omega)) hpp (by simp [krStep] at hj; omega)
+      exact packInv_succ8 (ih (by omega)) (hsteps j (by omega)) hpp (by simp [krStep] at hj; omega)
   have hinvR : ∀ k ≤ y % krStep, PackInv rd rec pt cur hv S0 pts (y / krStep + k)
       (8 * (y / krStep) + k) := by
     intro k hk
     induction k with
     | zero => exact hinv8 _ le_rfl
     | succ k ih =>
-      have := packInv_succR hf hrows (s := y / krStep) (k := k) (ih (by omega))
+      have := packInv_succR (s := y / krStep) (k := k) (ih (by omega))
         (by rw [← gen_pow_pow, ← hsg]; exact hrems k (by omega)) hpp
         (by simp [krStep] at hk ⊢; omega)
       simpa [Nat.add_assoc] using this

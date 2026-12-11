@@ -18,7 +18,11 @@ import Mathlib.Tactic.IntervalCases
 # The Keccak GKR proofs' shared lemmas
 
 * `rateOf_nil` … `rateOf_four`: the rate cells of `k ≤ 4` waiting scalars (`Keccak.scalarCells`);
-* `fsNext_scalar`: `fs_next`'s two cells are the scalar's rate cells.
+* `fsNext_scalar`: `fs_next`'s two cells are the scalar's rate cells;
+* `CapV σ cap S`: the five values a permutation reads as its state's cells `8..12` hold `capOf S`
+  (loaded through a pointer naming `S`, `capV_of_load`, or the cells `8..12` of a run of `S`,
+  `runOf_vRun`); `permV`: a permutation of the rate values of the waiting scalars and such a
+  capacity writes the run of the next state, its challenge at the run's first value.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -209,6 +213,54 @@ rate cells with the tag `DS_OBSERVE`. -/
 theorem fsNext_scalar {b : ℕ} (h : FsPackOk σ (.n b) (b + 1) dsObserve) :
     (σ (.n (b + 1)), σ (.n (b + 2))) = Keccak.scalarCells (σ (.n b)) dsObserve :=
   fsPackT_cells h
+
+/-! ## A sponge in values -/
+
+/-- The five values `cap` a permutation reads as cells `8..12` hold the state `S`'s `capOf`. -/
+def CapV (σ : Val) (cap : List V) (S : KeccakState) : Prop := cap.map σ = capOf S
+
+theorem length_capOf (S : KeccakState) : (capOf S).length = 5 := by simp [capOf]
+
+theorem CapV.length {cap : List V} {S : KeccakState} (h : CapV σ cap S) : cap.length = 5 := by
+  have := congrArg List.length h
+  rwa [List.length_map, length_capOf] at this
+
+/-- **The five loads through a pointer naming `S`** (`stLoadT`) hold its `capOf`. -/
+theorem capV_of_load {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p b)
+    (hp : PtrOf rd (σ p) S) : CapV σ (vRun b 5) S :=
+  stLoadT_capOf h hp
+
+/-- **A run of `S`** from `o` (a permutation's thirteen outputs): its challenge, its second cell,
+and its cells `8..12`, the capacity the next permutation reads. -/
+theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
+    σ (.n o) = challengeOf S ∧ σ (.n (o + 1)) = powCell S ∧ CapV σ (vRun (o + 8) 5) S := by
+  have hc := h.cap_eq (by simp)
+  refine ⟨?_, ?_, ?_⟩
+  · have := h 0 (by omega)
+    rw [List.getD_eq_getElem _ _ (by simp), getElem_vRun, Nat.add_zero] at this
+    rw [this, show (⟨0, _⟩ : Fin 13) = 0 from rfl, cellsOfState_zero]
+  · have := h 1 (by omega)
+    rw [List.getD_eq_getElem _ _ (by simp), getElem_vRun] at this
+    rw [this, show (⟨1, _⟩ : Fin 13) = 1 from rfl, cellsOfState_one]
+  · unfold CapV
+    rw [← hc]
+    congr 1
+
+/-- **A permutation of the sponge `s`** (`permA`): on the rate values of its waiting scalars and the
+capacity of its state, its output run from `o` is a run of `s.perm`. -/
+theorem permV {rate cap : List V} {o z : ℕ} {s : Fs} (hr : rate.map σ = rateOf s.pend)
+    (hc : CapV σ cap s.state) (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hk : (Atom.keccak (rate ++ cap ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 13) s.perm := by
+  have hrl : rate.length = 8 := by simpa [rateOf] using congrArg List.length hr
+  rw [holds_keccak_permA (by simp [hrl, hc.length]) (by simp) hz] at hk
+  exact permA_carried (S := s.state) (pend := s.pend) (by simp) (by rw [List.map_append, hr, hc])
+    hk
+
+/-- The rate values of a full queue of waiting scalars: their cells. -/
+theorem rateOf_full {pend : List (E × ℕ)} (h : pend.length = 4) : rateOf pend = pendCells pend := by
+  rw [rateOf_eq_cells _ (by omega), h]
+  simp
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -10,7 +10,9 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakDuplex
 public import LeanVM.Guest.B1.Common.Typed
+public import LeanVM.Guest.Vc
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Data.List.GetD
 
 /-!
 # The sponge the guest carries
@@ -73,6 +75,14 @@ def capOf (S : KeccakState) : List E :=
 
 /-- The state one `KECCAK` in the even layouts writes from the thirteen cells it reads. -/
 def permOf (cells : List E) : KeccakState := keccakF1600 (stateOfCells (cells13 cells) false)
+
+/-- A permutation reads only its first thirteen cells: the value slots past them leave it. -/
+theorem permOf_append {cells : List E} (h : cells.length = 13) (rest : List E) :
+    permOf (cells ++ rest) = permOf cells := by
+  have hc : cells13 (cells ++ rest) = cells13 cells := by
+    funext c
+    exact List.getD_append _ _ _ _ (by omega)
+  rw [permOf, permOf, hc]
 
 /-- The eight rate cells of the waiting scalars: scalar `k`'s two cells at `2k`, `2k + 1`
 (`fs_pack`), zero past them. -/
