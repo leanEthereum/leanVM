@@ -3,6 +3,7 @@ module
 public import StackOffsetsX64.EntrySetup
 public import StackOffsetsX64.Body
 public import StackOffsetsX64.DivSteps
+public import StackOffsetsX64.Allocator
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -16,7 +17,9 @@ case's input pointer, RDX its length, RSP `0x10010ff8` and the return address `0
 `stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from these
 proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked `stack_offsets` body
 is laid out as Kraken directives (`StackOffsetsX64.Body`), and the three linked divides of `__rust_alloc` and
-`drift::sort` as Kraken directive rows with the steps of their instructions (`StackOffsetsX64.DivSteps`). The bytes
+`drift::sort` as Kraken directive rows with the steps of their instructions (`StackOffsetsX64.DivSteps`). The
+linked `__rust_alloc`, `__rust_alloc_zeroed` and `memset` are laid out the same way, with their straight-line runs
+under explicit premises on the state (`StackOffsetsX64.Allocator`). The bytes
 of each directive rest on the encoding replays: `README.md` says what is proved, assumed and not proved.
 
 The results that `README.md` presents are pinned below, and `check-all.sh` names each of them in its axiom
@@ -137,3 +140,43 @@ at most: a deleted or renamed result fails the build and that check.
 /-- info: 'StackOffsetsX64.DivSteps.sortDivqPow62' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.DivSteps.sortDivqPow62
+
+/-- info: 'StackOffsetsX64.Allocator.rustAllocTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.rustAllocTextAt
+
+/-- info: 'StackOffsetsX64.Allocator.allocZeroedTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.allocZeroedTextAt
+
+/-- info: 'StackOffsetsX64.Allocator.memsetTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.memsetTextAt
+
+/-- info: 'StackOffsetsX64.Allocator.allocatorBranchTargets' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.allocatorBranchTargets
+
+/-- info: 'StackOffsetsX64.Allocator.allocatorRipTargets' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.allocatorRipTargets
+
+/-- info: 'StackOffsetsX64.Allocator.rustAllocReturns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.rustAllocReturns
+
+/-- info: 'StackOffsetsX64.Allocator.allocZeroedReachesMemsetOrReturnsNull' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.allocZeroedReachesMemsetOrReturnsNull
+
+/-- info: 'StackOffsetsX64.Allocator.memsetQwordIteration' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.memsetQwordIteration
+
+/-- info: 'StackOffsetsX64.Allocator.memsetFills' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.memsetFills

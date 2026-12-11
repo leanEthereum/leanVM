@@ -27,6 +27,10 @@ LINKED_RANGES = (
     ("allocator divq", 0x400535, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
     ("allocator divl", 0x40053E, 2, READ_EXECUTE, "f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a"),
     ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("__rust_alloc", 0x400520, 85, READ_EXECUTE, "dc309fbd3373068c31eb9a30a2bebeab4abfa86a03c261c77b4fb642aa9a0fe8"),
+    ("__rust_alloc_zeroed", 0x400590, 72, READ_EXECUTE,
+     "fffa51b996e64b84f50506b28cdf1249c5690f6509e5cbb4c6b501f32892f39e"),
+    ("memset", 0x400640, 94, READ_EXECUTE, "703be714605af6c304f59d9124ceaf62968ccffbc6432ecb0aed07ae2cb812b7"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -200,6 +204,9 @@ def check_linked_range_controls(data, image, layout):
         (0x535 + 2, "linked allocator divq does not match the pinned digest"),
         (0x53E + 1, "linked allocator divl does not match the pinned digest"),
         (0x802, "linked sort divq does not match the pinned digest"),
+        (0x520 + 3, "linked __rust_alloc does not match the pinned digest"),
+        (0x590 + 3, "linked __rust_alloc_zeroed does not match the pinned digest"),
+        (0x690, "linked memset does not match the pinned digest"),
         (0x3000 + 8, "linked case records do not match the pinned digest"),
     )
     for offset, expected_error in controls:
@@ -214,7 +221,7 @@ def check_linked_range_controls(data, image, layout):
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides and the case records"
+        " divides, __rust_alloc, __rust_alloc_zeroed, memset and the case records"
     )
 
 
@@ -373,7 +380,10 @@ def main():
             print(f"{name}: executable load segment maps file offset 0x2f0 at _start, stub matches pinned digest")
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
-            print(f"{name}: body, case selector, admission bytes, divides and case records match their pinned digests")
+            print(
+                f"{name}: body, case selector, admission bytes, divides, allocator functions and case records match"
+                " their pinned digests"
+            )
             check_linked_range_controls(data, name, layout)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size
