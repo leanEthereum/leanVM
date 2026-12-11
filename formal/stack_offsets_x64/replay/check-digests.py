@@ -8,10 +8,11 @@ README's table "Linked byte ranges" (`replay/README.md`) lists them. This script
 - the README's table lists exactly the ranges that `check-image.py` pins, with the same address, length, file
   offset and digest, where the stub's file offset is `check-image.py`'s `STUB_OFFSET` and that of every other range
   is its address minus `0x400000`, and the README states the digest of the case records that `check-image.py` pins;
-- outside comments, every slice of 555 bytes in `EntrySetup.lean` and `StubFileBinding.lean`, the files whose
-  statements read the stub's bytes from a file, is `(… .drop d).take 555` or `List.take 555 (List.drop d …)` with
-  `d = STUB_OFFSET`, each file has at least one, and the witness's file in `EntrySetup.lean` holds `stockStubBytes`
-  at `[STUB_OFFSET, STUB_OFFSET + 555)`;
+- outside comments in `EntrySetup.lean` and `StubFileBinding.lean`, the files whose statements read the stub's
+  bytes from a file, every `drop` of a natural number literal, in any base and parentheses, drops `STUB_OFFSET`,
+  the stub's end `STUB_OFFSET + 555`, or the offset of another range these files read (`stub_offset_failures`);
+  a literal `take` right after it takes that range's length; each file reads the stub at `STUB_OFFSET` at least
+  once; and the witness's file in `EntrySetup.lean` holds `stockStubBytes` at `[STUB_OFFSET, STUB_OFFSET + 555)`;
 - every range that a Lean replay compares (`LEAN_REPLAYED`) appears there with the address, length and digest that
   `check-image.py` pins, where a replay that holds the linked bytes counts with the SHA-256 of those bytes, and
   every digest literal of the Lean replays belongs to one of them.
@@ -108,25 +109,55 @@ def lean_code(source):
     return "".join(code)
 
 
-def stub_offset_failures(sources, stub_size, stub_offset):
-    """The places in the Lean statements that read the stub's bytes from a file at another offset than
-    `STUB_OFFSET`, or that take `stub_size` bytes in a form this check does not read."""
+def literal_argument(code, index):
+    """The value of the natural number literal at `code[index:]`, possibly in parentheses and after spaces, and the
+    index after it and its closing parentheses; `None` if the argument there is not such a literal."""
+    match = re.compile(rf"\s*((?:\(\s*)*)({LEAN_NAT})\b").match(code, index)
+    if match is None:
+        return None
+    closing = re.compile(r"(?:\s*\)){%d}" % match[1].count("(")).match(code, match.end())
+    if closing is None:
+        return None
+    return lean_nat(match[2]), closing.end()
+
+
+def stub_offset_failures(sources, pinned, stub_offset):
+    """The places in `EntrySetup.lean` and `StubFileBinding.lean`, outside comments, that read a file from an offset
+    that this check does not place, or that take another number of bytes there than the range at that offset has.
+    The offsets it places are `STUB_OFFSET` (555 bytes, the stub), its end `STUB_OFFSET + 555` (with no take), the
+    file offsets of the stack table (784 bytes) and of the admission bytes (120 bytes), and the admission bytes'
+    offset in the stub (120 bytes)."""
+    stub_start, stub_size, _ = pinned["stub"]
+    table_start, table_size, _ = pinned["stack table"]
+    admission_start, admission_size, _ = pinned["admission"]
+    sizes = {stub_offset: stub_size, stub_offset + stub_size: None, table_start - 0x400000: table_size,
+             admission_start - 0x400000: admission_size, admission_start - stub_start: admission_size}
     failures = []
     for key in ("entry setup", "stub binding"):
         code = lean_code(sources[key])
-        slices = re.findall(rf"\.drop\s+({LEAN_NAT})\s*\)\s*\.take\s+({LEAN_NAT})\b", code)
-        slices += [(drop, take) for take, drop in
-                   re.findall(rf"List\.take\s+({LEAN_NAT})\s*\(\s*List\.drop\s+({LEAN_NAT})\b", code)]
-        offsets = [lean_nat(drop) for drop, take in slices if lean_nat(take) == stub_size]
-        takes = [take for take in re.findall(rf"\btake\s+({LEAN_NAT})\b", code) if lean_nat(take) == stub_size]
-        if not offsets:
-            failures.append(f"{SOURCES[key]} reads the stub's {stub_size} bytes from no file offset")
-        if len(takes) != len(offsets):
-            failures.append(f"{SOURCES[key]} takes {stub_size} bytes {len(takes)} times, {len(offsets)} of them in a"
-                            " slice whose file offset check-digests.py reads")
-        for offset in sorted(set(offsets) - {stub_offset}):
-            failures.append(f"{SOURCES[key]} reads the stub's {stub_size} bytes at file offset {offset:#x}, while"
-                            f" check-image.py's STUB_OFFSET is {stub_offset:#x}")
+        stub_reads = 0
+        for drop in re.finditer(r"\bdrop\b", code):
+            argument = literal_argument(code, drop.end())
+            if argument is None:
+                continue
+            offset, after = argument
+            take = re.compile(r"(?:\s*\))*\s*\.take\b").match(code, after)
+            if offset not in sizes:
+                failures.append(f"{SOURCES[key]} reads a file from offset {offset:#x}, which check-digests.py does not"
+                                f" place; STUB_OFFSET is {stub_offset:#x}")
+            elif take is None:
+                if sizes[offset] is not None:
+                    failures.append(f"{SOURCES[key]} reads a file from offset {offset:#x} with no take")
+            elif sizes[offset] is None:
+                failures.append(f"{SOURCES[key]} takes bytes from offset {offset:#x}, the end of the stub")
+            else:
+                count = literal_argument(code, take.end())
+                if count is not None and count[0] != sizes[offset]:
+                    failures.append(f"{SOURCES[key]} takes {count[0]} bytes from offset {offset:#x}, not"
+                                    f" {sizes[offset]}")
+                stub_reads += offset == stub_offset
+        if not stub_reads:
+            failures.append(f"{SOURCES[key]} reads the stub's bytes from no file offset")
     splices = re.findall(rf"\.take\s+({LEAN_NAT})\s*\+\+\s*stockStubBytes\s*\+\+\s*[\w.']+\.drop\s+({LEAN_NAT})\b",
                          lean_code(sources["entry setup"]))
     if not splices:
@@ -135,7 +166,7 @@ def stub_offset_failures(sources, stub_size, stub_offset):
         if (lean_nat(start), lean_nat(end)) != (stub_offset, stub_offset + stub_size):
             failures.append(f"{SOURCES['entry setup']} splices stockStubBytes into a file at [{lean_nat(start):#x},"
                             f" {lean_nat(end):#x}), while check-image.py's STUB_OFFSET is {stub_offset:#x}")
-    return failures
+    return list(dict.fromkeys(failures))
 
 
 def readme_ranges(source):
@@ -226,7 +257,7 @@ def digest_failures(sources):
                             " check-image.py does not pin")
     for path, digest in unplaced:
         failures.append(f"{path} holds the digest {digest}, which check-digests.py does not place")
-    failures += stub_offset_failures(sources, pinned["stub"][1], stub_offset)
+    failures += stub_offset_failures(sources, pinned, stub_offset)
     return failures
 
 
@@ -261,16 +292,21 @@ def check_controls(sources, pinned):
         ("check-image.py", "the stub's file offset in check-image.py", "STUB_OFFSET = 0x2F0", "STUB_OFFSET = 0x2F1",
          "README.md does not list the pinned range [0x4002f0, 0x40051b) at file offset 0x2f1 with digest "
          + pinned["stub"][2],
-         f"{SOURCES['entry setup']} reads the stub's 555 bytes at file offset 0x2f0, while check-image.py's"
+         f"{SOURCES['entry setup']} reads a file from offset 0x2f0, which check-digests.py does not place;"
          " STUB_OFFSET is 0x2f1",
-         f"{SOURCES['stub binding']} reads the stub's 555 bytes at file offset 0x2f0, while check-image.py's"
+         f"{SOURCES['stub binding']} reads a file from offset 0x2f0, which check-digests.py does not place;"
          " STUB_OFFSET is 0x2f1",
          f"{SOURCES['entry setup']} splices stockStubBytes into a file at [0x2f0, 0x51b), while check-image.py's"
          " STUB_OFFSET is 0x2f1"),
         ("entry setup", "the stub's file offset written in decimal in stockStubFileEntryOutcome",
          "(file.drop 0x2f0).take 555) = some e) (s : MachineData)",
          "(file.drop 753).take 555) = some e) (s : MachineData)",
-         f"{SOURCES['entry setup']} reads the stub's 555 bytes at file offset 0x2f1, while check-image.py's"
+         f"{SOURCES['entry setup']} reads a file from offset 0x2f1, which check-digests.py does not place;"
+         " STUB_OFFSET is 0x2f0"),
+        ("stub binding", "the stub's file offset and length written in parentheses in StubFileBinding.lean",
+         "(file.drop 0x2f0).take 555) = some e) (s : MachineData)",
+         "(file.drop (753)).take (555)) = some e) (s : MachineData)",
+         f"{SOURCES['stub binding']} reads a file from offset 0x2f1, which check-digests.py does not place;"
          " STUB_OFFSET is 0x2f0"),
     )
     for key, description, old, new, *expected in controls:
