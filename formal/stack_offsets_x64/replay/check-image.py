@@ -51,14 +51,16 @@ GOT_SITES = (
     (QUICKSORT, 0x48E, b"\xff\x15", "memcpy"),
     (QUICKSORT, 0x81E, b"\xff\x15", "memcpy"),
 )
-# The stock image's facts that the allocator theorems take as premises (`StackOffsetsX64.Allocator`): the tail jump
-# of `__rust_alloc_zeroed`, `jmp *disp(%rip)` at its fixed address, reads the GOT slot `0x404d10`, which holds
-# `memset`'s entry `0x400640`; and the file-backed initial word of the bump cursor `NEXT` is `HEAP_START`
-# (`src/runtime.rs`).
+# Two facts of the stock image about the allocator (`StackOffsetsX64.Allocator`). The tail jump of
+# `__rust_alloc_zeroed`, `jmp *disp(%rip)` at its fixed address, reads the GOT slot `0x404d10`, which holds `memset`'s
+# entry `0x400640`, the start of the pinned `memset` range: `rustAllocZeroedReachesMemsetOrReturnsNull` takes that
+# word as a premise when the block fits. And the file-backed initial word of the bump cursor `NEXT` is `HEAP_START`
+# (`src/runtime.rs`): the loaded image's initial cursor, the one that `allocatorPremisesSatisfiable`'s witness uses.
+# It meets the run theorems' cursor bounds; those theorems hold for any cursor within them.
 ALLOC_ZEROED_ENTRY = 0x400590
-MEMSET_JUMP = 0x4005CF
+MEMSET_JUMP = ALLOC_ZEROED_ENTRY + next(relative for source, relative, *_ in GOT_SITES if source == ALLOC_ZEROED)
 MEMSET_SLOT = 0x404D10
-MEMSET_ENTRY = 0x400640
+MEMSET_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memset")
 NEXT = 0x405000
 NEXT_SYMBOL = "_ZN7x1entry7runtime4NEXT17h6b462ab609bd49c9E.0"
 HEAP_START = 0x20000000
@@ -271,10 +273,17 @@ def check_linked_range_controls(data, image, layout):
     )
 
 
-def check_allocator_premises(data, symbols, layout):
-    """Check, from the bytes, the GOT slot and the initial cursor that the allocator theorems take as premises."""
+def symbol_address(symbols, name):
+    if name not in symbols:
+        raise ValueError(f"the image has no symbol {name}")
+    return symbols[name]
+
+
+def check_allocator_got_and_cursor(data, symbols, layout):
+    """Check, from the bytes, the GOT word that `rustAllocZeroedReachesMemsetOrReturnsNull` takes as a premise and the
+    file-backed initial word of `NEXT`."""
     _, _, loads = layout
-    if symbols[ALLOC_ZEROED] != ALLOC_ZEROED_ENTRY or ALLOC_ZEROED_ENTRY + 0x3F != MEMSET_JUMP:
+    if symbol_address(symbols, ALLOC_ZEROED) != ALLOC_ZEROED_ENTRY:
         raise ValueError("__rust_alloc_zeroed is not at its fixed address")
     jump = load_offset(loads, MEMSET_JUMP, 6, READ_EXECUTE, "GOT jump of __rust_alloc_zeroed")
     opcode, displacement = struct.unpack_from("<2si", data, jump)
@@ -285,41 +294,49 @@ def check_allocator_premises(data, symbols, layout):
     slot = load_offset(loads, MEMSET_SLOT, 8, READ_ONLY, "memset GOT slot")
     if struct.unpack_from("<Q", data, slot)[0] != MEMSET_ENTRY:
         raise ValueError("the GOT slot 0x404d10 does not hold 0x400640")
-    memset_starts = [start for name, start, *_ in LINKED_RANGES if name == "memset"]
-    if memset_starts != [MEMSET_ENTRY] or symbols["memset"] != MEMSET_ENTRY:
-        raise ValueError("0x400640 is not the start of the pinned memset range and memset's symbol")
-    if symbols[NEXT_SYMBOL] != NEXT:
+    if symbol_address(symbols, "memset") != MEMSET_ENTRY:
+        raise ValueError("memset's symbol is not at 0x400640")
+    if symbol_address(symbols, NEXT_SYMBOL) != NEXT:
         raise ValueError("NEXT is not at 0x405000")
     cursor = load_offset(loads, NEXT, 8, READ_WRITE, "initial NEXT word")
     if struct.unpack_from("<Q", data, cursor)[0] != HEAP_START:
         raise ValueError("the initial NEXT word is not 0x20000000")
 
 
-def check_allocator_premise_controls(data, symbols, image, layout):
-    # Each control flips one bit and must fail at its own condition: a changed GOT word, a changed jump displacement,
-    # which moves the decoded slot to 0x404d0f, and a changed initial NEXT word.
-    _, _, loads = layout
+def check_allocator_got_and_cursor_controls(data, symbols, image, layout):
+    # Each control changes one value and must fail at its own condition: one bit of the GOT word, one bit of the jump
+    # displacement, which moves the decoded slot to 0x404d0f, one bit of the initial NEXT word, and the writable
+    # segment's file size, cut so that NEXT lies in its zero-fill part.
+    phoff, headers, loads = layout
+    rw = next(i for i, (kind, flags, _, va, _, _, memsz, _) in enumerate(headers)
+              if kind == 1 and flags == READ_WRITE and va <= NEXT < va + memsz)
     controls = (
-        ("GOT word", load_offset(loads, MEMSET_SLOT, 8, READ_ONLY, "memset GOT slot"),
+        ("GOT word", load_offset(loads, MEMSET_SLOT, 8, READ_ONLY, "memset GOT slot"), None,
          "the GOT slot 0x404d10 does not hold 0x400640"),
         ("jump displacement", load_offset(loads, MEMSET_JUMP, 6, READ_EXECUTE, "GOT jump of __rust_alloc_zeroed") + 2,
-         "the GOT jump of __rust_alloc_zeroed does not read 0x404d10"),
-        ("NEXT initializer", load_offset(loads, NEXT, 8, READ_WRITE, "initial NEXT word") + 3,
+         None, "the GOT jump of __rust_alloc_zeroed does not read 0x404d10"),
+        ("NEXT initializer", load_offset(loads, NEXT, 8, READ_WRITE, "initial NEXT word") + 3, None,
          "the initial NEXT word is not 0x20000000"),
+        ("writable segment's file size", phoff + rw * PROGRAM_HEADER.size + 32,
+         struct.pack("<Q", NEXT - headers[rw][3]),
+         "initial NEXT word is outside its expected file-backed load region"),
     )
-    check_allocator_premises(data, symbols, layout)
-    for description, offset, expected_error in controls:
+    check_allocator_got_and_cursor(data, symbols, layout)
+    for description, offset, replacement, expected_error in controls:
         changed = bytearray(data)
-        changed[offset] ^= 1
+        if replacement is None:
+            changed[offset] ^= 1
+        else:
+            changed[offset : offset + len(replacement)] = replacement
         try:
-            check_allocator_premises(changed, symbols, layout)
+            check_allocator_got_and_cursor(changed, symbols, image_layout(bytes(changed), STACK_SIZE))
         except ValueError as error:
             if str(error) != expected_error:
                 raise RuntimeError(
-                    f"unexpected allocator premise control failure in {image} for the {description}"
+                    f"unexpected allocator GOT or cursor control failure in {image} for the {description}"
                 ) from error
         else:
-            raise RuntimeError(f"allocator premise check accepted a changed {description} in {image}")
+            raise RuntimeError(f"allocator GOT and cursor check accepted a changed {description} in {image}")
         print(f"{image}: rejected the changed {description}: {expected_error}")
 
 
@@ -483,12 +500,12 @@ def main():
                 " prefixes and case records match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
-            check_allocator_premises(data, symbols, layout)
+            check_allocator_got_and_cursor(data, symbols, layout)
             print(
                 f"{name}: the jmp *disp(%rip) at 0x4005cf reads the GOT slot 0x404d10, which holds memset's entry"
                 " 0x400640, and the file-backed initial NEXT word at 0x405000 is 0x20000000"
             )
-            check_allocator_premise_controls(data, symbols, name, layout)
+            check_allocator_got_and_cursor_controls(data, symbols, name, layout)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size
         mutations = [
